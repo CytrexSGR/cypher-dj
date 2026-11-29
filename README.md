@@ -112,6 +112,20 @@ command-line player (`djk-spiel plan`) and offers it to you as a proposal, which
 
 ![Production with a group, a reverb return and the routing matrix: outputs, sends, sidechain keys and resampling per strip](docs/screens/production-routing.png)
 
+**Skills for your agent.** The folder [`skills/`](skills/) holds five skills that teach an agent the studio and the
+music. Copy a folder into the skills folder of your agent (for Claude Code `.claude/skills` in your home directory):
+
+| Skill | What it teaches |
+|---|---|
+| [`djk-live`](skills/djk-live/SKILL.md) | playing together with you over the decks: build up, break, drop, react to your words |
+| [`djk-jam`](skills/djk-jam/SKILL.md) | jamming in a module with eight tracks and scenes, and turning a take into a song draft |
+| [`djk-production`](skills/djk-production/SKILL.md) | building a track in the arrangement: read, change, play, measure, correct |
+| [`track-analysis`](skills/track-analysis/SKILL.md) | turning a recording into loops, stems and cue points that close cleanly |
+| [`djk-craft`](skills/djk-craft/SKILL.md) | what to play: 142 cards for genres, grooves, bass, chords and melody, sequences, arrangement, motion, sound and mix |
+
+For [Hermes Agent](https://github.com/NousResearch/hermes-agent) there is a ready profile with all five skills and an
+operating manual for the model: [`hermes/`](hermes/README.md).
+
 The full list, our own instruments and effects, what was measured and every known limit:
 [docs/features.md](docs/features.md). More pages: [Production, warp and stems](docs/production.md) ·
 [Cypher Modular](docs/cypher-modular.md) · [Track analysis](docs/analysis.md) · [Screenshots](docs/gallery.md)

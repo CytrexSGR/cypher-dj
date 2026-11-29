@@ -3,6 +3,16 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-11-29, night, twenty-ninth update (source only, no new package)
+
+**Agent**
+- The start page lists the five agent skills with a link to each, and the Hermes README links the `skills/` folder the
+  profile takes them from.
+- The `SOUL.md` of the Hermes profile `music` is a working manual now, not only a list of rules: the agent's role (it
+  plays, the human steers), how a piece comes about from the brief to the arc, how to work with the human's ear (what
+  plays and what they like stays, a wish is about one element, a remark is a direction for the next phrase, save a
+  praised state before changing it), and the levels it keeps without being asked.
+
 ## 2026-11-29, late, twenty-eighth update (source only, no new package)
 
 **Agent**
