@@ -1,0 +1,93 @@
+---
+name: djk-craft
+description: 'Use when the question is musical, not technical: what to play in a genre, how a groove, a percussion layer, a bassline, a chord progression, a melody, a hypnotic sequence, an arrangement or a mix is made, while jamming (djk-jam), playing live (djk-live) or producing (djk-production) in the cypher-dj studio. Also when the human says something sounds stumbling, stiff, boring, cheesy, muddy, thin, too busy or "like a loop", or names a genre or a feeling ("hypnotic", "deep", "acid", "more groove"). Not for operating the studio (tools, refusals, saving): that stays in the other djk skills.'
+---
+
+# djk craft: how the music is made
+
+The other djk skills tell you how to work the studio. This one tells you what to play. It is a set of **cards**: each card is
+one technique with a pattern that plays as it stands, the reason it works, the knobs to vary it, and what to check. Load only
+the file you need; do not read them all.
+
+**A new piece always takes two files:** the genre card in `references/genres.md`, and `references/motion.md` before you
+save the first scene or build a draft. A groove that is right for eight bars is boring after two minutes when nothing in it
+moves; measured drafts that skipped this changed in one bar out of forty.
+
+## Where to look
+
+| The request is about | Read |
+|---|---|
+| a genre or a mood ("hypnotic techno", "deep house", "dub", "acid") | `references/genres.md` first, then the files it points to |
+| drums, groove, swing, percussion, fills | `references/rhythm.md` |
+| the bassline, sub, rumble, kick and bass together | `references/bass.md` |
+| key, chords, stabs, pads, turning chords into a melody | `references/harmony.md` |
+| synth sequences, riffs, arpeggios, a counter line, hypnotic repetition | `references/sequences.md` |
+| form: intro, build, break, drop, transitions, "it is only a loop" | `references/arrangement.md` |
+| keeping it alive over minutes: fills, variations, rides, takes instead of scene stitching | `references/motion.md` |
+| choosing and shaping a sound (patch, envelope, filter, saturation) | `references/sound.md` |
+| levels, EQ, space, sidechain, loudness, "muddy", "thin" | `references/mix.md` |
+
+When the human describes a problem in their words, start here:
+
+| They say | Usually | Card file |
+|---|---|---|
+| "stumbling", "off", "it trips" | a part sits on the wrong grid positions or its notes are too long for the gaps | `rhythm.md`, `harmony.md` (stabs) |
+| "stiff", "no groove" | every hit at the same velocity, no offbeat or syncopation, no swing on the hats | `rhythm.md` |
+| "boring", "gets old", "only a loop" | nothing changes at the end of 8 or 16 bars, no ride under the sections, a draft stitched from scenes | `motion.md`, `arrangement.md` |
+| "cheesy", "too happy" | wide major intervals, too many notes; try minor, the flat second, fewer tones | `harmony.md`, `sequences.md` |
+| "muddy" | two parts share the low end, or reverb on the bass | `mix.md`, `bass.md` |
+| "too busy" | too many elements or every part plays every step | `arrangement.md`, `rhythm.md` |
+| "thin", "no power" | the sub is missing or the kick and bass are not tuned to the key | `bass.md`, `sound.md` |
+
+## Eight rules that hold in every genre
+
+1. **The order follows the tonal centre.** If the kick and the bass carry the track (most techno), build kick, bass, groove, and
+   only then (or never) harmony. If a chord progression carries it (melodic techno, progressive, deep house), build the chords
+   with a plain sound first, then the bass on their roots, then the drums. Decide this before the first note.
+2. **Plain sound first.** Notes and rhythm must work with a simple patch. Sound design comes after the idea holds.
+3. **A formula, then variation.** Start from a basic figure that repeats. Vary one thing at a time: velocity, note length,
+   pitch, or one step. Repetition with small changes is what makes electronic music hypnotic, not a lack of ideas.
+4. **Few elements, each with a job.** Kick, bass, one or two percussion layers, one main riff or chord part, one counter part.
+   Each element gets its own place in time (which steps) and in frequency (which range).
+5. **Mix while you write.** Every element enters at a sensible level, with its EQ pocket and its sends. There is no later mix
+   pass that rescues a crowded arrangement.
+6. **Nothing stands still for more than eight bars.** A small change every 4 to 8 bars (a fill, one riff note, an open hat),
+   a bigger one every 16 or 32 (a layer in or out), and one slow ride under the sections. Write variations into the
+   patterns (4- and 8-bar cycles) and play a take with rides instead of only stitching scenes (`motion.md`). A drop needs
+   a break before it, and a break needs something to take away.
+7. **One step, then listen.** Change one thing, let it play for a few bars, measure. You do not hear: say what you measured and
+   let the human's ear decide.
+8. **The human's word is a direction for one element.** "More groove" changes the groove, not the whole track.
+
+## Writing a card's pattern in this studio
+
+A card's pattern is a Strudel pattern for **one jam track** (`jam {spur: n, muster: "..."}`), and it also works as a stream
+pattern (`strudel`) or as a clip (`proj_muster`). What you need to know:
+
+- **One cycle is one bar** (four beats). `"x*16"` is sixteen 16th steps, `"x*8"` eighths. Step 1 of 16 is the downbeat, steps
+  5, 9 and 13 are beats 2, 3 and 4; steps 3, 7, 11 and 15 are the offbeat eighths.
+- **Mini-notation:** `~` rest, `[a b]` split a step, `<a b>` one per bar in turn, `a*4` repeat inside the step, `a!3` repeat as
+  steps, `a@3` hold for three steps, `a(3,8)` three hits spread over eight steps (Euclid), `{a b c}%16` a three-step cycle
+  laid over sixteen steps, `a?` maybe. `[c,e,g]` is a chord.
+- **Pitched tracks:** `note("f2 ab2")` with note names, or scale degrees with `n("0 2 4").scale("F2:minor")` (0 = root, 7 =
+  the octave above in a seven-tone scale, negative numbers go down). Degrees keep a pattern in key when you change the key.
+- **Drum tracks** (`kit:<name>`): `s("bd hh sd hh")` with the standard names `bd sd cp hh oh rim rd cr lt mt ht`; some kits have
+  more (`perc`, `sh`). The answer of a refused write lists the names the kit has.
+- **Dynamics:** `.velocity("0.9 0.5")` (0..1) for accents; `.clip(0.5)` shortens notes to half their step, `.clip(1)` makes
+  them touch.
+- **Periods of 1, 2, 4, 8 or 16 bars.** Any other period is cut at 16 bars and jumps there (the answer says `naht: true`).
+  Three-against-four figures are written to close inside one bar (see `sequences.md`).
+- **Randomness is frozen.** `rand`, `?`, `degradeBy`, `sometimes` are evaluated once and then repeat with the clip, so a random
+  velocity is a fixed accent pattern. To make it repeat sooner, take a slice: `rand.segment(16).ribbon(seed, 0.5)` repeats every
+  half bar.
+- **`room` and `delay` in the text need a send** of the track to a hall or delay return; `cutoff` and `resonance` need an
+  RB-338 track or a Baukasten graph with such a knob. Otherwise the field is ignored and the answer says so.
+- **Not played:** sample functions (`speed`, `begin`, `end`, `chop`) and tempo (`setcps`, `cpm`). The tempo is the project's.
+
+A card names the key it was written in (`// key: F:minor`). Moving it to another key: change the scale, not the degrees.
+
+## How to use a card
+
+Read **When** to see whether it fits. Write **Play** into the track that has that job, with a label. Let it run, then read
+**Check** and measure what it names. Use **Vary** for the next step when the human asks for more or the section changes. A card
+is a starting point that works, not the only answer: the human's taste overrides it.

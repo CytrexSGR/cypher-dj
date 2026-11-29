@@ -1,0 +1,256 @@
+# Sequences: rolling figures, three against four, counter lines
+
+Synth sequences for hypnotic, raw, minimal and dub-leaning techno: short figures that repeat and roll forward. The method is
+always the same. First fix the rhythm by alternating **on-beat** notes (on a 16th that starts a beat or an eighth),
+**offbeat** notes (the eighth between beats) and **syncopations** (16ths between them). Only when the rhythm stands, add
+variation through velocity, note length and pitch, one at a time. Peak-time and melodic techno use other figures, built from
+chords (see `harmony.md`).
+
+All examples sit in F at a register for a mid synth (F2 to F3). Move them with the scale, not the numbers.
+
+## S1: On-beat plus two syncopations
+
+**When:** you need a first rolling sequence that keeps time and grooves on its own; the most common hypnotic figure.
+
+**Play:**
+
+```strudel
+// key: F:minor
+n("[0 ~ ~ 0 ~ 0 ~ ~]*2").scale("F2:minor")
+```
+
+**Why it works:** one note lands on the beat and anchors it; the next two sit off the grid and pull forward, so the figure
+seems to run even though it is only three notes in each half bar.
+
+**Vary:** turn it around (S2); stretch it to two bars (S3); add the flat second (S4); short delay on a send makes it gallop.
+
+**Check:** `jam` answer `periode_takte: 1`; the human should hear a figure that runs, not a stutter. If it feels stiff, the
+velocities are all equal (S5).
+
+**Pitfall:** filling the gaps. The rests are the groove.
+
+## S2: Turn it around
+
+**When:** S1 works and you want a second figure with the same feel, or an answer in the next bar.
+
+**Play:**
+
+```strudel
+// key: F:minor
+n("[~ 0 ~ 0 0 ~ ~ ~]*2").scale("F2:minor")
+```
+
+**Why it works:** the two syncopations come first and the on-beat note closes them, so the weight moves to the end of the
+group. Same material, different push.
+
+**Vary:** play S1 in one bar and this in the next (S3); keep both and put them on two tracks an octave apart.
+
+**Check:** the downbeat should still be clear from the kick; if the figure fights the kick, move it up an octave.
+
+## S3: Longer sequence by mirroring, not copying
+
+**When:** a one-bar figure gets tiring; you want a two-bar phrase without new material.
+
+**Play:**
+
+```strudel
+// key: F:minor
+// bars: 2
+n("<[0 ~ ~ 0 ~ 0 ~ ~]*2 [~ ~ 0 ~ 0 ~ ~ 0]*2>").scale("F2:minor")
+```
+
+**Why it works:** the second bar is the first one played backwards. The ear recognises the material but cannot predict it,
+so the phrase feels longer than it is.
+
+**Vary:** mirror only the last half bar; mirror every fourth bar (`<a a a b>`) for a phrase-end turn.
+
+**Check:** `periode_takte: 2`.
+
+## S4: The flat second for tension
+
+**When:** the figure is too neutral or too "nice"; you want darkness and pull.
+
+**Play:**
+
+```strudel
+// key: F:phrygian
+n("[0 ~ ~ 0 ~ 1 ~ ~]*2").scale("F2:phrygian")
+```
+
+**Why it works:** one note a half step above the root rubs against it and wants to fall back. Plain minor has a whole step
+there; the phrygian mode has the half step, so switch the scale instead of writing a wrong note.
+
+**Vary:** put the second only in the last half bar of a phrase; use it as the single moving tone over a one-chord track.
+
+**Check:** every note in F phrygian; listen that the rub resolves back to the root within the bar.
+
+**Pitfall:** the second on a long, loud note sounds like a mistake; keep it short.
+
+## S5: Velocity and note length as groove
+
+**When:** the rhythm is right but it sounds mechanical.
+
+**Play:**
+
+```strudel
+// key: F:minor
+n("[0 ~ ~ 0 ~ 0 ~ ~]*2").scale("F2:minor").velocity("[0.95 ~ ~ 0.6 ~ 0.75 ~ ~]*2").clip("[0.4 ~ ~ 0.9 ~ 0.6 ~ ~]*2")
+```
+
+**Why it works:** accents and lengths decide which note leads and which follows. A short loud on-beat and a longer soft
+syncopation give the figure a swing without moving any note.
+
+**Vary:** swap which note is long; on an instrument whose filter follows velocity the accents also change the colour.
+
+**Check:** some patches ignore velocity: if the human hears no difference, change the length or the patch, not the velocities.
+
+## S6: Three against four
+
+**When:** you want a figure that never seems to repeat in the same place, the most hypnotic trick in this file.
+
+**Play:**
+
+```strudel
+// key: F:minor
+n("0 -7 7 0 -7 7 0 -7 7 0 -7 7 0 -7 7 0").scale("F2:minor")
+```
+
+**Why it works:** a three-step cell (root, an octave down, an octave up) in a sixteen-step bar lands on a different beat
+each time it starts. The last step is a single root so the bar closes and the clip loops cleanly.
+
+**Vary:** replace one octave with the flat second (`.scale("F2:phrygian")`, `0 -7 1`) when the octaves sound too cheesy;
+add S7 velocities; leave the last step empty if the human wants the gap.
+
+**Check:** `periode_takte: 1`. On a live stream (`strudel`) you may write `n("{0 -7 7}%16")`, which drifts over three bars;
+in a jam track that period is cut at 16 bars (`naht: true`), so close it in one bar as above.
+
+## S7: Random velocity, but repeating
+
+**When:** you want the human-like unevenness of random accents without the figure turning wild.
+
+**Play:**
+
+```strudel
+// key: F:minor
+n("0 -7 7 0 -7 7 0 -7 7 0 -7 7 0 -7 7 0").scale("F2:minor").velocity(rand.segment(16).ribbon(7, 0.5).range(0.45, 1))
+```
+
+**Why it works:** random values over all sixteen steps sound restless; over eight steps, repeated twice per bar, they become
+an accent pattern the ear can learn. Randomness is frozen in this studio, so the result is the same every bar.
+
+**Vary:** change the seed (the first number of `ribbon`) until the accents fall well, like rolling dice and keeping a good
+throw; narrow the range (0.7 to 1) for a calmer line.
+
+**Check:** play two bars and let the human choose the seed; write down the one they like in the label.
+
+## S8: A sparse counter line above
+
+**When:** one sequence keeps time and rolls; you want a second part that adds interest without crowding it.
+
+**Play:**
+
+```strudel
+// key: F:minor
+n("[~ ~ 7 ~ ~ 0 ~ ~]").scale("F3:minor")
+```
+
+**Why it works:** the time keeper is busy and low; the counter is sparse and high, with one note on an offbeat eighth and one
+on a syncopation. They interlock instead of doubling, and the space between the counter notes is where the effects live.
+
+**Vary:** give it a lot of delay and reverb (sends to a delay and a hall return, then `delay`/`room` in the text); move one
+note an octave or two up, or by a half step; flip it with S9.
+
+**Check:** `spektrum`: the counter should sit clearly above the main sequence; it works alone and together with S1.
+
+## S9: Offbeat and syncopation, then flipped
+
+**When:** the counter line should answer itself over two bars.
+
+**Play:**
+
+```strudel
+// key: F:minor
+// bars: 2
+n("<[~ ~ 0 ~ ~ ~ 7 ~] [~ 7 ~ ~ ~ 0 ~ ~]>").scale("F3:minor")
+```
+
+**Why it works:** the first bar places the two notes one way, the second bar mirrors them. Two notes per bar are enough
+because the ear connects them across the bar line.
+
+**Vary:** the octave in the second bar, or the flat second (phrygian) instead of the octave.
+
+**Check:** `periode_takte: 2`.
+
+## S10: Leave the root
+
+**When:** the counter line works but everything sits on one tone; you want harmony and tension against the base sequence.
+
+**Play:**
+
+```strudel
+// key: F:minor
+// bars: 2
+n("<[~ ~ 2 ~ ~ 4 ~ ~] [~ ~ 4 ~ ~ 6 ~ ~]>").scale("F3:minor")
+```
+
+**Why it works:** the base sequence holds the root; the counter picks other tones of the scale (third, fifth, seventh), so
+the two together imply a chord without a chord part.
+
+**Vary:** one tone per bar only; the third gives colour, the seventh gives longing, the second gives rub.
+
+**Check:** all notes in the key; if the track has a chord progression, the counter's tones should be chord tones of the
+chord under them (see `harmony.md`).
+
+## S11: Arpeggio as a base
+
+**When:** a figure built from a chord should carry a section; a common base for both hypnotic and melodic tracks.
+
+**Play:**
+
+```strudel
+// key: F:minor
+n("0 2 4 7 4 2 0 2 4 7 4 2 0 2 4 7").scale("F2:minor").clip(0.6)
+```
+
+**Why it works:** the chord tones in turn give harmony and motion at once; a six-step cell over sixteen steps shifts like S6.
+
+**Vary:** drop single steps to make rests; put one tone up an octave as a peak; change the chord every two bars with `<>`.
+
+**Check:** `periode_takte: 1`.
+
+## S12: A phrase-end turn
+
+**When:** the sequence should change at the end of every four bars without the human noticing a new part.
+
+**Play:**
+
+```strudel
+// key: F:minor
+// bars: 4
+n("<[0 ~ ~ 0 ~ 0 ~ ~]*2 [0 ~ ~ 0 ~ 0 ~ ~]*2 [0 ~ ~ 0 ~ 0 ~ ~]*2 [0 ~ ~ 0 ~ 0 ~ 3]*2>").scale("F2:minor")
+```
+
+**Why it works:** three bars of repetition build an expectation; one changed note in the fourth bar marks the phrase end and
+makes the return to bar one feel like a new start.
+
+**Vary:** the change can be a rest, an octave, the flat second or a single long note.
+
+**Check:** `periode_takte: 4`; the change sits at the end, not in the middle.
+
+## S13: The patch makes the sequence
+
+**When:** the notes are right but the sequence sounds flat, or the human wants "the same, but different".
+
+**Play:** keep the pattern, change the sound. A short decay and a closed filter make S1 a pluck that ticks; a longer decay
+with some resonance makes it roll; an open filter with drive makes it aggressive. Use `klang` on the track's instrument, or
+ride `cutoff` over bars with `geraet_param_setzen` (see `sound.md`).
+
+**Why it works:** in this music the timbre carries as much of the idea as the notes. The same three notes can be the whole
+track if the sound moves.
+
+**Check:** one sound change at a time, a few bars each; the human picks.
+
+## The rule behind this file
+
+Fix the rhythm with on-beat, offbeat and syncopation first. Then add variation through velocity, note length and pitch, one
+at a time. A sequence that keeps time needs a reduced counter line above it, not a second busy line beside it.

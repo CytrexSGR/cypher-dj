@@ -273,9 +273,12 @@ of the beta. The short version is the [README](../README.md).
   every 8 bars and announce it first. A second skill, [`skills/track-analysis/`](skills/track-analysis/SKILL.md), teaches how
   to measure a track's tempo, grid and phase and cut it into loops and one-shots that close cleanly. A third,
   [`skills/djk-production/`](skills/djk-production/SKILL.md), is the working loop for building a track in the arrangement: read,
-  change with one command list, play, measure, correct. Copy a folder into the
+  change with one command list, play, measure, correct. A fourth, [`skills/djk-craft/`](skills/djk-craft/SKILL.md), is the
+  musical craft: 142 cards for twelve genres, drums and percussion, bass, chords and melody, hypnotic sequences,
+  arrangement, motion over minutes, sound and mix. The 129 Strudel patterns among them play in a jam track as written (all
+  of them are checked by `djk/tools/craft/check_cards.mjs` with the same evaluator a jam track uses). Copy a folder into the
   skills folder of Claude Code (`.claude/skills` in your home directory) to use it
-- A ready profile for [Hermes Agent](hermes/README.md), `music`: the three skills, a short operating manual for the model and
+- A ready profile for [Hermes Agent](hermes/README.md), `music`: the studio skills, a short operating manual for the model and
   the studio's MCP server in one install command. It has no shell and no file access; the studio is its whole workplace. The
   model is your choice
 
@@ -677,7 +680,7 @@ Labs features without a control in the page (hardware, operations, or only reach
 - Cypher Labor (experimental block)
 - Device tool `geraete_lage` (audio and MIDI inputs)
 - Demo overlay on the page (`ansage`)
-- Agent skills shipped with the public package (`djk-live`, `djk-jam`, `djk-production`, `track-analysis`)
+- Agent skills shipped with the public package (`djk-live`, `djk-jam`, `djk-production`, `track-analysis`, `djk-craft`)
 - Hermes Agent profile `music` (`hermes/`): the studio's agent as a ready profile for any model
 - Command-line player for the agent (`player_cli`)
 - Emergency guide

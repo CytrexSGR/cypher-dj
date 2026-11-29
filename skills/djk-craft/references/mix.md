@@ -1,0 +1,468 @@
+# Mix: levels, pockets, space, loudness
+
+How to mix kick-driven music while you write it: the order of steps, gain staging, high-pass, EQ pockets, kick and bass,
+mono low end, sends, panning, saturation, compression, the master chain and loudness, and how to read the studio's meters.
+Every number is a starting value to measure against, not a verdict. Where common practice differs, the card says when each side
+holds. The ear of the human has the last word on everything a meter cannot judge (X16).
+
+## X1: The order of the mix steps
+
+**When:** You start a mix, or a mix has grown without a plan and nothing sits right.
+
+**Play:**
+
+Steps. Mix while you write: every new part enters with a level, a pocket and its sends. In a finished sketch, work in this order:
+
+```
+1. names, groups (drums, bass, music, fx) and returns (hall, delay) exist before the first fader move
+2. high-pass what is not bass (X3) and check mono (X8)
+3. drums alone: kick first, the rest relative to it (X2)
+4. kick and bass together: settle the low end (X6, X7)
+5. leads, pads, fx by importance: level first, then pan (X10)
+6. EQ and masking (X4, X5), then dynamics (X12), then space (X9)
+7. rides and automation (X17), reference check, master (X13)
+```
+
+**Why it works:** Everything above 200 Hz sits on top of the low end, so the low end comes first. Level and arrangement fix more
+than EQ does, and space comes last because reverb hides problems you then cannot find. Fix masking by leaving a part out, entering
+it later or lowering it before you reach for an EQ.
+
+**Vary:** For music led by a chord progression, mix the chords first with a plain sound, then bass on their roots, then drums.
+A bus compressor on the sum is not a day-one tool.
+
+**Check:** `proj_lage` shows groups and returns before the clips are mixed. The answer of each `proj_aendern` has a `label` that
+says which step it was. Listen: after step 4, does the track already feel finished without reverb?
+
+**Pitfall:** A "mix pass" at the end that is meant to rescue a crowded arrangement. Thin the arrangement (A16) first.
+
+## X2: Gain staging and headroom
+
+**When:** Faders sit near the top, the master clips, or a new part makes everything else sound small.
+
+**Play:**
+
+Start with the kick alone and set its level; everything else follows relative to it.
+
+```strudel
+// kit
+// bars: 1
+s("bd*4")
+```
+
+**Why it works:** Headroom is a budget. A new track starts around -12 dB on its fader and comes up after you measure it. Put the
+kick near -20 dBFS peak as a start (peak or RMS is a matter of habit, so measure) and set the other drums against it.
+Keep the sum before any master processing around -12 to -6 dBFS peak. Lower a stage's output or the part's fader; do not raise
+everything else. One group fader per role (drums, bass, music, fx) leaves few faders to move.
+
+**Vary:** Raise loudness only at the master, as the last step. Never turn a kick channel up because the room is quiet: turn the
+monitor up.
+
+**Check:** `pegel` (`max_db` and `median_db` per `spur/n`, `grp/n`, `pm`) after the fader. `proj_lautheit` per track gives
+`lufs_i` and `spitze_db`; a track far above or below the others is the first thing to fix. Check the worst case: the loudest
+section, not the average. Listen: does the kick lead and the bass sit just under it?
+
+**Pitfall:** Judging a part solo. Only the mix counts.
+
+## X3: High-pass everything that is not bass
+
+**When:** The mix is muddy, boomy or heavy, and many parts have energy below 100 Hz that nothing needs.
+
+**Play:**
+
+Steps. Put an EQ stage on each part (`proj_aendern`: `insert_setzen {strang_id, art: "eq", werte: {"b1/an": 1, "b1/typ": 3,
+"b1/freq": 100}}`, type 3 is a low cut; `"b1/steil"` 0 to 3 sets 12 to 48 dB per octave). Start around:
+
+```
+pads, leads, chords    100 Hz  (a lead can go to 200 to 400 Hz)
+snare, clap            150 Hz
+hats, percussion       higher, by ear
+kick, bass             about 30 Hz, only against rumble you cannot hear
+```
+
+**Why it works:** Low energy from parts that do not play low adds up and eats headroom, so the kick and bass sound smaller. A
+steep cut can ring near its corner. When you thin the bass range of a part, a gentle low shelf (`"b1/typ": 1`, a few dB of cut)
+often sounds cleaner than a steep low cut.
+
+**Vary:** Raise a corner until the part just starts to sound thin, then back off a little. The usual corner for what is not bass lies between
+100 and 150 Hz; take 100 and go higher for snare, hats and clap.
+
+**Check:** `spektrum` of the sum: the bands below 40 Hz should come from the kick and bass only. `proj_analyse` on a pad strip shows
+its low-band energy. Listen: does the kick come through more clearly after the cuts?
+
+**Pitfall:** Using the same corner for everything. Hats need a much higher one than pads.
+
+## X4: EQ pockets per role
+
+**When:** Two parts fight, or you want to decide where each part lives.
+
+**Play:**
+
+Steps. Orientation, not a target curve:
+
+```
+20 to 60 Hz     kick and sub only; no boosts below 40 Hz
+60 to 120 Hz    foundation of kick and bass; they collide here (X6)
+120 to 250 Hz   body and warmth; a lift of the bass at 120 to 180 Hz gives punch, a cut thins it
+200 to 500 Hz   mud and boxiness; cuts at 300 to 400 Hz clear most mixes
+500 Hz to 2 kHz honk; cut near 800 Hz, 1 kHz, 2 kHz
+2 to 4 kHz      transients: the bite of the kick, the snap of percussion
+4 to 7 kHz      presence; lift = closer, cut = further away
+7 to 20 kHz     hats and air; a gentle shelf at 12 kHz adds shine without fatigue
+```
+
+Per role: kick body 50 to 65 Hz and a click near 3 to 5 kHz; snare and clap body 400 Hz to 1 kHz and snap above 2 kHz; hats
+energy at 6 to 16 kHz; bass punch at 120 to 180 Hz and a rasp at 200 to 300 Hz.
+
+**Why it works:** Each part gets its own band to be heard in, so you hear every part at a lower level than you would need if
+they all lived in the same range. Octave bands are easier to work with than lists of instruments.
+
+**Vary:** For two parts competing at 1 to 3 kHz, lower one by about 3 dB and lift the other by about 3 dB in the same band;
+the more important part stays.
+
+**Check:** `spektrum` has 29 bands from about 25 Hz to 16 kHz; `proj_analyse {alle_paare: true}` shows which pairs of strips
+overlap most. Listen: can you point at each part in turn without straining?
+
+**Pitfall:** Boosting to find a place for a part. Cut the other part first.
+
+## X5: Cut first, find the resonance
+
+**When:** A part sounds harsh, boxy or nasal and you do not know where.
+
+**Play:**
+
+Steps. On the part's EQ stage: a narrow bell (`"b2/typ": 0`, `"b2/q"` about 4 to 8), boost 6 to 8 dB, sweep `"b2/freq"` slowly
+through the range, stop where it sounds worst, then set the gain to a cut of 2 to 4 dB.
+
+**Why it works:** A boost makes a resonance easy to hear, and then a small cut removes it. Cutting is gentler than lifting what
+you like, and it makes room for the other parts. Where the problem moves with the notes (a melody), a static cut is wrong.
+
+**Vary:** For moving resonances use a dynamic band: `"d2/dyn": 1`, with `"d2/schwelle"` and `"d2/bereich"` (a cut that only
+acts above the threshold). `proj_analyse {quelle}` of a strip can return a ready suggestion for such bands in
+`vorschlaege.resonanz`; read it and apply what you agree with.
+
+**Check:** `spektrum` before and after: the peak is gone, the neighbours are unchanged. Listen: did the part keep its character?
+
+**Pitfall:** A reduction of gain on the whole part to cure a masked one. It rarely helps; move it in time or cut a band.
+
+## X6: Kick and bass: one owner of the low octave
+
+**When:** The low end is muddy, one of the two disappears, or the kick is weak whenever the bass plays.
+
+**Play:**
+
+An offbeat bass: its onsets never land on a kick step (kick on 1, 5, 9, 13).
+
+```strudel
+// key: F:minor
+// bars: 2
+n("~ ~ 0 ~ ~ ~ 0 ~ ~ ~ 0 ~ ~ ~ <0 4> ~").scale("F1:minor").clip(0.5)
+```
+
+**Why it works:** Two sounds cannot own the same low frequencies at the same time. Solve it in this order: arrangement first
+(bass between the kicks, notes that end before the next kick), then tuning (the kick's pitch on a scale note of the key, moved
+by at most a semitone), then EQ (the kick keeps 50 to 65 Hz, the bass is cut there by 6 dB or more with a shelf at 50 to 70
+Hz), then ducking (X7). For a long sub bass do the opposite: shorten the kick to under 120 ms and lift its 2 to 4 kHz click.
+
+**Vary:** A bass with more notes is fine if its onsets stay off the kick steps. Compare a bass that shares kick steps with a long
+tail: it needs the ducking of X7.
+
+**Check:** `proj_lautheit`: kick and bass `lufs_i` close to each other (an 808-style kick has a peak that misleads, loudness does
+not). `spektrum` of kick alone and of bass alone shows where each puts its energy. Listen: at the kick, does the bass get
+out of the way?
+
+**Pitfall:** Setting the low end at loud monitor level. It fools the ear; check at moderate volume.
+
+## X7: Ducking the bass under the kick
+
+**When:** Kick and bass share steps or a long tail, and arrangement alone does not free the low end.
+
+**Play:**
+
+Steps, in the project (a jam module has no inserts: keep the bass off the kick steps there, as in X6).
+
+```
+duck_durch_kick {spur_id: <bass>, kick_id: <kick>}      a compressor on the bass, keyed by the kick, in one undo step
+```
+
+Its preset starts at threshold -30 dB, ratio 8, attack 1 ms, release 150 ms. Other routes: a `komp` stage with `key`, or a
+dynamic EQ band of the bass keyed by the kick (`"d1/dyn": 3`, a low shelf), which ducks only the bass range. Live: `regler`
+`duck/tiefe` (dB, -6 to -9 is usual) and `duck/release` (ms); every `bd` in the drum pattern ducks bass and melody.
+
+**Why it works:** The kick pushes the bass down for a moment, so both are clear. Start around: attack 0.1 to 5 ms, release
+about a quarter note (461 ms at 130 BPM) for an audible swell, gain reduction 6 to 12 dB. Do not go deeper than it takes to
+close the gap between kick and bass.
+
+**Vary:** A faster release for tight music, a slower one for pump. Feed the detector from the kick only (a high-pass on the key,
+`schp` on a `komp` stage). Keep the effect on pads for a pump that you can hear on purpose.
+
+**Check:** After setting it, measure the bass alone with `proj_lautheit`: a long kick tail can hold the compressor down all
+the time (the bass drops a lot). If so, raise the threshold toward the kick peak and lower the ratio, then measure again.
+Listen: does the bass breathe in the gaps?
+
+**Pitfall:** Opinions split here: some call ducking a lazy fix because it leaves side effects, others build their low end on it.
+It suits pumping house and techno; for a dry tight sound prefer the arrangement.
+
+## X8: Mono low end
+
+**When:** The low end is blurry on a club system, or loud in stereo and weak in mono.
+
+**Play:**
+
+Steps. Kick fully mono. Bass mono below a crossover and wide above it. On the bass strip: `insert_setzen {strang_id, art:
+"utility", werte: {mono_unter: 120}}` (everything below 120 Hz is summed to mono). Or an EQ band with `"b1/platz": 2` set to a
+low cut at 120 Hz: that cuts the low end of the sides only.
+
+**Why it works:** Low frequencies carry the most energy and are the most sensitive to phase. Mono bass is stable on every
+system. Start around 120 Hz; practice ranges from 60 Hz (a kick-heavy sub) to 200 Hz (a split mid bass), so move the
+crossover until the correlation below it is high.
+
+**Vary:** Width (`breite` on a utility stage) goes on groups such as music, drums or the hall return, never on kick, bass or the
+master. A width above 2 raises the side part and the peak. Do not ride `mono_unter`.
+
+**Check:** `mischung` returns `korrelation`; the low end should be close to +1. Test the mono sum (a utility `breite: 0` on the
+master for a moment): it should lose very little (start around 2 dB or less), and nothing important should vanish. Listen: is
+anything missing in mono?
+
+**Pitfall:** A sound with an inverted channel disappears in mono. Check the part when one side drops out.
+
+## X9: Reverb and delay on sends only
+
+**When:** The mix is washy, the bass is blurred, or the space has no depth.
+
+**Play:**
+
+A clap with a hall send: the field only sounds if the track has a send to a hall return.
+
+```strudel
+// kit
+// bars: 1
+s("~ cp ~ cp").room(0.3)
+```
+
+Steps: `proj_aendern`: `return_neu` (the hall), then `send_setzen {strang_id: <track>, return_id: <return>, db: -12}`; a delay
+return with `return_neu {name: "Delay", effekt: {graph: "fx-delay-sync"}}`.
+
+**Why it works:** A return keeps the dry part clean and lets many parts share one space, with one filter for all. The return is
+100 per cent wet, the sends are after the fader (so a fader move takes the space along), and an EQ stage on the return (low cut
+at 200 to 300 Hz, a soft cut above) keeps the space out of the low end. Never put reverb or delay on the sub or the kick body.
+
+**Vary:** A short pre-delay keeps the front of the part dry; a longer one (above about 25 ms) separates the space. Delay times
+come from the tempo: an eighth is 60000 / BPM / 2 ms (231 ms at 130), dotted is 1.5 times that. Duck the return so it opens in the
+gaps. Use a different return for a different part.
+
+**Check:** `pegel` of `ret/n` against the parts that feed it; start the sends around -12 to -6 dB. Mute the return: the mix
+should get a little thinner, not very different. Listen: is the space a blend and not an effect?
+
+**Pitfall:** `room` or `delay` in a text without a send: the answer says `kein_send` and nothing sounds.
+
+## X10: Panning and width
+
+**When:** Everything sits in the middle, or the sides are noisy and the centre is thin.
+
+**Play:**
+
+Steps. Per part: `spur_aendern {spur_id, pan}` (-1 to 1). Plan it:
+
+```
+centre, mono       kick, bass below the crossover, snare, clap
+centred or slight  main bass line, lead
+wide allowed       hats, shaker, ride, risers, fx, chords, pads above the crossover
+```
+
+**Why it works:** Percussion carries the pulse and stays mostly mono for power; hats and shakers off to the sides leave the
+centre free; chords and pads give breadth. Each part has a place in the frequency range and a place in the image.
+
+**Vary:** More width in the cores, less in the break or build (width as an arrangement tool). Width on a group with a utility
+stage, never on one kick or bass.
+
+**Check:** `mischung` `korrelation` stays clearly positive; a mono check (X8) loses little. Listen: do the hats sit out to the
+side without pulling at the head?
+
+**Pitfall:** Wide effects on low parts. They smear the low end and vanish in mono.
+
+## X11: Saturation in stages
+
+**When:** A part is thin or lost on small speakers, or a single hard drive sounds harsh.
+
+**Play:**
+
+Steps. Two moderate stages in a row beat one hard one. On a part: band-limit first (high-pass and low-pass), then saturation,
+then a limiter, then a second saturation, then a limiter, each stage with its own output level. The effect graph `fx-crunch`
+is exactly this chain (find it with `graphen {art: "effekt"}`, place it with `insert_setzen {strang_id, art: "bk", graph:
+"fx-crunch"}`). Or `saett` and `lim` stages, one after the other.
+
+**Why it works:** Saturation makes new overtones from what it is given, so filter before it, not after. The first stage rounds, the
+limiter catches the peaks, and the second stage works on a signal that is already dense. A level per stage keeps the drive from
+only making the part louder.
+
+**Vary:** For a bass that must carry on small speakers, saturate lightly and then low-pass, and lift the range 120 to 300 Hz
+instead of only the sub. To cut the low range of a part, use a shelf and not a steep low cut: some steep cuts ring.
+
+**Check:** Level in and out (`pegel`) should match with the effect on and off. Read `ins_gr` in `lage` (`ins/saett/<n>`: how far
+the stage goes over its ceiling). Listen: does it add edge or only loudness? Compare at equal level.
+
+**Pitfall:** Drive without an equal level: louder always sounds better for a moment.
+
+## X12: Compression: starting values
+
+**When:** A part jumps out, the drums feel loose, or the sum needs glue.
+
+**Play:**
+
+Steps. `insert_setzen {strang_id, art: "komp", werte: {schwelle, ratio, attack, release}}` on the part, group or master, with
+`mix` below 1 for parallel compression. Starting points:
+
+```
+kick, snare       ratio 2:1; attack 5 to 10 ms keeps the transient (or a 1/64 note, about 29 ms at 130 BPM); release a 1/16 note (115 ms)
+techno kick       ratio 4:1; attack long enough to let the click pass and catch the decay
+drum bus          compress hard in parallel (a quick, grabby setting; mix 0.2 to 0.5) and blend in
+mix bus (glue)    ratio 2:1 or less, slow attack, auto release (`auto: 1`), 2 to 3 dB of reduction at most
+```
+
+**Why it works:** The attack decides how much of the hit passes before the compressor acts; the release decides how fast it lets
+go. A release that is too short pumps and distorts the low end. Two common attacks differ (5 to 10 ms, or a note value);
+both are starting points, so pick by measuring.
+
+**Vary:** Less compression in the break, more in the core (rides on the stage's values). Stronger pump only as a style choice.
+
+**Check:** `proj_analyse {quelle}` gives `crest_db`: compare before and after. `lage` `ins_gr` shows the gain reduction. Listen for
+hits losing their front, pumping, and low-end weight lost.
+
+**Pitfall:** A bus compressor from the first minute. It hides the problems the rest of the mix still has.
+
+## X13: The master chain and loudness
+
+**When:** The track has to be loud enough and safe to export, or the human asks "is it loud?".
+
+**Play:**
+
+Steps. A gentle chain on the master:
+
+```
+broad, soft EQ  ->  (optional) glue compressor, 2 to 3 dB at most  ->  limiter as the last stage
+```
+
+Limiter: `insert_setzen {strang_id: "master", art: "lim", werte: {decke, abklingen}}`. Nothing after it. If you must change a level
+or an EQ after the limiter, go back in front of it.
+
+**Why it works:** Mastering is the last small step, not a repair. The limiter should work little: average gain reduction up to
+about 3 dB, peaks up to 6 dB, and with a release not much above 150 ms at 130 BPM, so it does not pump. Start the ceiling at
+about -1 dBTP (a rule from broadcast; for lossy files stay at or below it). Aim for a peak to short-term loudness ratio near 8
+and do not chase a fixed club loudness: copying a favourite track's value is poor advice.
+
+**Vary:** Streaming services normalise to roughly -14 LUFS, with others around -15 and -16, and turn louder files down. Do not
+squash the track to a platform value; keep the dynamics. Only if broadcast is asked for: -23 LUFS integrated.
+
+**Check:** `proj_export` returns `lufs_i`, `lra`, `true_peak_dbtp`, and `ueber_decke` and `limiter_db_max`; measure the file and
+do not trust the limiter's display. The export is taken after the master fader and before the set limiter. A true peak above
+-1 dBTP is a fault you name. Two versions (with and without master processing) keep both options open.
+
+**Pitfall:** A master fader above 0 dB, or loudness chased with the limiter while the mix is still crowded.
+
+## X14: Reading the meters
+
+**When:** You want to know what the numbers say and what they cannot say.
+
+**Play:**
+
+Steps. Wait until the change has landed (`takt_ab`), then:
+
+```
+pegel {sek}      level per channel after the fader: max_db and median_db; a silent channel reads -200
+spektrum         29 bands (about 25 Hz to 16 kHz): the shape of the sum or one strip
+mischung {takte, ziel}   the master against a rough genre curve: baender, korrelation, lufs_s, peak_db, urteil
+proj_lautheit    offline, per track and sum: lufs_i, lra, true_peak_dbtp, spitze_db; the transport must stand
+proj_analyse     one strip against another: loudness, crest_db, spectrum, overlap
+```
+
+**Why it works:** The tools find faults (a clipping sum, an empty band, a track 12 dB too loud, a phase problem); they do not
+find quality. `mischung` compares the sub-to-air tilt with a hand-set curve, in dB relative to 1 kHz at 30, 60, 125, 250 Hz and
+1, 4, 10, 16 kHz:
+
+```
+techno       10  12   8  4  0  -4  -9 -14       house        8  11   8  4  0  -3  -8 -13
+deep_house    9  12   9  5  0  -5 -11 -16       dub         12  13   9  4  0  -6 -12 -18
+techstep      9  11   7  3  0  -2  -6 -11       minimal      9  11   7  3  0  -4  -9 -14
+```
+
+**Vary:** Pick the genre curve that matches the target. Use the difference as a direction ("a little heavy under 60 Hz"), not as
+a mark.
+
+**Check:** The answer of `mischung` carries `ziel_grob: true`: the curves are rough and not measured from tracks. A low `korrelation`
+means a phase or width problem. `proj_lautheit` reads silent tracks as `stumm: true`, not as a low level.
+
+**Pitfall:** Reading a measurement taken before the fader, or behind a closed one (-200 dB). Note where you measured.
+
+## X15: Muddy, harsh, thin, boxy
+
+**When:** The human says one of these words, or a meter points at one.
+
+**Play:**
+
+Steps. Find the cause before touching an EQ:
+
+```
+muddy    200 to 400 Hz too strong, or two parts in the low end, or reverb on the bass   -> arrangement, X6, cut at 300 to 400 Hz, X9
+harsh    2 to 5 kHz too strong, a resonance, or too much drive                          -> X5, take the drive back (X11), cut 8 to 10 kHz on hats
+thin     no sub, the kick and bass out of tune with the key, over-cut high-pass        -> X6, check the lowest note with spektrum, X3
+boxy     300 to 500 Hz bulge on a drum or a pad                                         -> narrow cut (X5)
+dull     no 4 to 7 kHz or air                                                          -> a gentle shelf at 12 kHz, check the part's high-pass in the wrong place
+```
+
+**Why it works:** Words map to places: mud is a lot of low-mid energy, harshness sits in the upper mids, thinness is a missing low
+end or a missing octave. The measured band tells you where to look; the cause is usually a clash, not a lack.
+
+**Vary:** Compare a band's level with a reference at equal loudness: a band 3 dB or more above it is a candidate (start around).
+
+**Check:** `spektrum` or `mischung` `baender` before and after one change; `proj_analyse` overlap for the clash. Listen: did the word
+the human used go away?
+
+**Pitfall:** Cutting the mud on the whole sum when two parts are the cause.
+
+## X16: What to listen for with the human
+
+**When:** The measuring is done and a judgement is needed that no meter can give.
+
+**Play:**
+
+Steps. Ask for one thing at a time, with the bar to listen at:
+
+```
+groove and punch            "bar 17: does the kick hit and do the hats swing?"
+kick and bass balance       "at the club level you plan for, not louder"
+colour of the distortion    "does the edge help or sting?"
+size of the space           "is the hall a blend or an effect?"
+mono                        "is anything missing when summed?"
+```
+
+**Why it works:** Meters cannot judge feel, taste or balance in a room. Say which of your results are measured and which are
+untested ("not checked: groove, punch, kick and bass balance") and let the human decide. Ask what the music will be played on
+(speakers, which headphones) before you weigh the low end.
+
+**Vary:** Level-match the track against one or two references of the same genre and switch at once between them; the difference
+is your list. Listen again at a low level (balance shows) and at moderate volume (low end).
+
+**Check:** Report numbers with the tool they came from and the section they belong to. After a change, one more listen.
+
+**Pitfall:** Asking "can you hear it?" Ask whether they like it, and where.
+
+## X17: Mix across sections
+
+**When:** The track has sections, and one of them is loud or thin compared with the others.
+
+**Play:**
+
+Steps. Mix the densest section first (the drop or biggest core), then judge the others against it without moving the stage
+thresholds. Write the static mix before any ride; add rides (`auto_neu` lanes on fader, `send.<id>`, `insert.<id>.<param>`) later.
+
+**Why it works:** If the loudest part works, the rest only needs to be a step down. Early detailed rides cost time and are hard to
+change. Builds should grow through density, filter, effects and width, not through the fader; lower the energy before them so the
+drop has room to rise.
+
+**Vary:** Less compression in a break; the filter high-pass on the loop in an intro, off at the drop (A8); more width in cores. Keep
+the fader away from the bottom of its scale so rides stay fine.
+
+**Check:** `proj_lautheit` over each section's range: the section order follows the plan of the energy curve (A12). Short-term
+loudness (`proj_analyse` `lufs_s_max`) rises into the drop and does not jump by accident at a seam. Listen: are the seams clean?
+
+**Pitfall:** Fixing a quiet break by raising it. First check whether a part is missing.

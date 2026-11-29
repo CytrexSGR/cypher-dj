@@ -1,0 +1,404 @@
+# Rhythm: drums, groove and percussion
+
+Cards for the drum track of a jam or a clip: the four-on-the-floor frame, hats, backbeat, ghost notes, swing, syncopation,
+percussion that interlocks, broken kicks, fills and velocity. Every pattern is for one kit track (`kit:<name>`). Steps are
+counted in sixteenths: 1, 5, 9, 13 are the beats, 3, 7, 11, 15 the offbeat eighths. Tempo is the project's, so none of these
+cards sets it.
+
+## R1: Four on the floor and what sits around it
+
+**When:** A house or techno loop from nothing, or "give me a beat". Also the check when a drum track feels empty.
+
+**Play:**
+
+```strudel
+// kit
+stack(
+  s("bd*4"),
+  s("~ cp ~ cp"),
+  s("[~ oh]*4"),
+  s("hh*16").velocity("[0.6 0.35 0.9 0.35]*4")
+)
+```
+
+**Why it works:** The kick marks every beat and is the clock. Everything else lives in the gaps it leaves: the clap on steps
+5 and 13 is the backbeat, the open hat sits on the offbeat eighths between the kicks, and the closed hat fills the sixteenths
+with moving accents. Each part owns its own steps, so together they fill the bar without covering each other.
+
+**Vary:** Less energy: take the clap out first (many techno loops have none), then the closed hat. More: add the closed hat
+before the open hat, then a rim or perc layer (R8). Another feel: swing the hats, never the kick (R6).
+
+**Check:** `jam {}` answers `periode_takte: 1`. Count in the text: four kicks, two claps, four open hats, up to sixteen
+closed hats. `pegel` on the drum track: the kick should be the loudest hit. Listen for hats that bury the kick.
+
+**Pitfall:** Giving every part the same loudness. A loop where all hits are equal sounds like a metronome.
+
+## R2: Offbeat open hat
+
+**When:** The loop has a kick and nothing that makes it move, or the hat is on the beat and fights the kick.
+
+**Play:**
+
+```strudel
+// kit
+stack(
+  s("bd*4"),
+  s("[~ oh]*4").clip(0.5).velocity("0.9 0.6 0.9 0.6")
+)
+```
+
+**Why it works:** The offbeat eighth is the one place between two kicks where a bright sound can ring without touching either.
+The ear hears kick, hat, kick, hat as one forward-leaning pulse. Cutting the tail with `clip` keeps the hat tight; a quieter
+alternate hit adds a small dynamic wave for free.
+
+**Vary:** Full length (`clip(1)`) for a loose, open feel. Closed hat on the same steps for a drier, tighter groove. Only every
+second offbeat (`[~ oh] ~ [~ oh] ~`) for a sparser deep feel. A short delay return under the hat fills the room without more
+notes.
+
+**Check:** `spektrum`: the hat energy sits high and does not add to the band under 100 Hz. Listen at the kick: no hat tail
+may run into the next kick.
+
+## R3: 16th hats with accent velocities
+
+**When:** The hats are there but the loop is stiff, or you want the groove to move without adding a part.
+
+**Play:**
+
+```strudel
+// kit
+s("hh*16").velocity("[0.6 0.35 0.9 0.35]*4")
+```
+
+**Why it works:** Sixteen hits at one level are a ruler. A repeating accent figure (here the third sixteenth of each beat is
+the loud one, which is the offbeat eighth) gives the hat a shape of its own. Use at least three different levels; two levels
+only sounds like a toggle.
+
+**Vary:** Next section: a two-bar version `.velocity("<[0.6 0.35 0.9 0.35]*4 [0.5 0.35 0.9 0.5]*4>")`. Thin it out by writing
+rests (`[hh hh ~ hh]*4`). Layer a second hat loop of another figure so the hats change inside the bar. For tension, raise the
+quiet steps instead of the loud ones.
+
+**Check:** Read the pattern back from `jam {}`: three or more different values. Listen for a figure that repeats so evenly that
+the ear stops hearing it; change one step every four or eight bars.
+
+**Pitfall:** Random velocity in every step. It is frozen (see R13) and then sounds like a mistake that repeats.
+
+## R4: Clap or snare on 2 and 4, and the variants
+
+**When:** The loop needs a backbeat, or a backbeat is there and feels heavy-handed.
+
+**Play:**
+
+```strudel
+// kit
+s("~ cp ~ cp").early(0.005)
+```
+
+**Why it works:** The clap on steps 5 and 13 pulls the pulse into a half-time frame over the kick. Pulling it a few
+milliseconds early (here 0.005 of a bar, about 10 ms at 128 BPM) while the kick stays dead on the grid makes the loop lean
+forward. It is a starting value: more than a few tens of milliseconds sounds like a mistake.
+
+**Vary:** The variants, from heavy to light: clap and snare layered (`~ [cp sd] ~ [cp sd]`); clap only on the fourth beat
+(`~ ~ ~ cp`); a rim or open hat on an offbeat instead of a clap; no backbeat at all, which is normal in hard and hypnotic
+techno. In melodic styles try one syncopated hit at the end of two bars and a double hit at the end of four.
+
+**Check:** Clap steps 5 and 13 in the text; the kick has no offset. Listen to whether the clap is felt as a push or heard as
+a flam. If it flams, reduce `early`.
+
+**Pitfall:** A big reverb on a clap that is on every backbeat. The tail fills every gap and the loop loses its air.
+
+## R5: Ghost notes
+
+**When:** A snare or clap backbeat is there and the bar still sounds square, or the human asks for "more groove" in a
+breakbeat or house feel.
+
+**Play:**
+
+```strudel
+// kit
+stack(
+  s("~ sd ~ sd").velocity(1),
+  s("[~ ~ ~ sd] ~ [~ ~ ~ sd] [~ ~ sd ~]").velocity(0.3)
+)
+```
+
+**Why it works:** The main hits state the frame; the quiet hits (steps 4, 12 and 15) lean into it. They are felt more than
+heard: the human notices the groove, not the extra notes. The gap in loudness between a ghost and a main hit is what keeps
+them from becoming a second backbeat.
+
+**Vary:** Move one ghost per four bars. Use a brighter sound for the ghosts than for the main hit. In a drum-and-bass frame let
+the ghosts dance around the main snare and keep the main loop plain, while the hat and perc layers may be busier.
+
+**Check:** Ghost velocity well below the main hit (here 0.3 against 1). `pegel`: the drum peak must not move when the ghosts
+are added.
+
+**Pitfall:** Ghosts at nearly full level: the pattern becomes a fast fill and the backbeat is lost.
+
+## R6: Swing and shuffle written in mini-notation
+
+**When:** The loop is stiff, or the human wants a rolling, shuffled or "jacking" feel.
+
+**Play:**
+
+```strudel
+// kit
+stack(
+  s("bd*4"),
+  s("[~ oh]*4"),
+  s("hh*16").late("[0 0.01]*8").velocity("[0.6 0.35 0.9 0.35]*4")
+)
+```
+
+**Why it works:** Swing delays every second sixteenth. `.late("[0 0.01]*8")` pushes each odd sixteenth back by 0.01 of a bar
+(a sixteenth is 0.0625 of a bar), which is about 58 percent swing. The kick and the offbeat eighths stay on the grid, so the
+pulse holds while the hat leans.
+
+**Vary:** Start around the values in this table, then trust the ear. Every swung part gets the same amount.
+
+| Feel | Swing | `late` per bar |
+|---|---|---|
+| straight | 50 | 0 |
+| dark, tight techno | 54 | 0.005 |
+| house, hard groove | 58 to 62 | 0.01 to 0.015 |
+| full shuffle | 66 | 0.02 |
+
+For an exact triplet shuffle write the pair as two thirds and one third: `s("[hh@2 hh]*8")`. For a heavier feel use `@3`.
+Sources differ: some tutorials keep techno almost straight and take the groove from velocity and delay, others swing a lot.
+Genre decides, not a rule.
+
+**Check:** Timing does not show in `spektrum` or `pegel`, so read the text: the swung steps are 2, 4, 6 and so on, the kick
+steps unchanged. Listen to whether hats and any shaker agree with each other, and say what you changed.
+
+**Pitfall:** Swinging the kick, or swinging each part by a different amount. The loop then feels sloppy, not loose.
+
+## R7: Syncopation and Euclidean percussion
+
+**When:** The grid is right but predictable, or a percussion lane should sound handmade without being random.
+
+**Play:**
+
+```strudel
+// kit
+s("rim(5,16)").velocity(0.6)
+```
+
+**Why it works:** Syncopation means hits on the weak steps (the offbeat, the sixteenth before a beat) and rests where the ear
+expects one. `rim(5,16)` spreads five hits as evenly as possible over sixteen steps: gaps of 3, 3, 3, 3 and 4. It is
+lopsided in a way the ear reads as groove. `rim(3,8)` gives 3, 3, 2 and is the same idea in half a bar.
+
+**Vary:** The third number rotates the figure: `rim(5,16,3)` starts later. Try `(7,16)` for busier, `(3,16)` for sparser.
+Put a Euclidean figure on a hat or tom, never on the kick. Change the lane every eight bars by changing the rotation.
+
+**Check:** Count the hits in the text: five. Under a four-on-the-floor kick two of them land on kick steps; lower their level,
+rotate, or move the figure to a higher sound (R8). Listen for the figure's lopsided shape, not its notes.
+
+**Pitfall:** Two Euclidean lanes with the same rotation. They double each other instead of interlocking.
+
+## R8: Rim and perc layers that interlock, not double
+
+**When:** The loop needs a percussion layer and every attempt so far made it busier but not better.
+
+**Play:**
+
+```strudel
+// kit
+stack(
+  s("bd*4"),
+  s("~ ~ ~ rim ~ ~ rim ~ ~ ~ rim ~ ~ ~ ~ rim").velocity(0.6),
+  s("~ ~ ~ ~ ~ ~ ~ ~ ~ lt ~ ~ ~ lt ~ ~").velocity(0.7)
+)
+```
+
+**Why it works:** Kick, rim and tom use different steps (kick 1, 5, 9, 13; rim 4, 7, 11, 16; tom 10 and 14), so no two parts
+hit together and each hit is heard. A rim that never lands on a kick plays against it like a counter-voice. One rhythmic job
+per instrument: the kick the beat, the hat the offbeat, the rim the syncopation, the tom the accent.
+
+**Vary:** Keep every hit short; a layer of long hits turns to wash. Change the pitch of the tom per bar, a little. Give the
+rim lane its own two-bar length by writing a second bar that moves one hit.
+
+**Check:** Write down the step set of each lane: the intersection of any two should be empty, or a deliberate accent. Listen
+with the kick muted: the layer should still make rhythmic sense on its own.
+
+**Pitfall:** Layers that copy the hat pattern at another pitch. That is volume, not groove.
+
+## R9: Call and response in percussion
+
+**When:** The groove is fine for four bars and then wears out, but a full change would be too much.
+
+**Play:**
+
+```strudel
+// kit
+s("<[~ ~ ~ rim ~ ~ rim ~ ~ ~ rim ~ ~ ~ ~ ~]!3 [~ ~ ~ rim ~ ~ rim ~ ~ ~ rim ~ ~ ~ rim rim]>").velocity(0.6)
+```
+
+**Why it works:** The same figure calls for three bars and the fourth bar answers with a small change at the end (two extra
+hits). The ear learns the call and waits for the answer, so a tiny change reads as an event. It is the cheapest way to make
+four bars feel like a phrase.
+
+**Vary:** Another lane may call over half a bar or over two bars. Stretch the call to seven bars and answer in the eighth for
+a longer phrase. Answer in a different sound for more contrast.
+
+**Check:** `jam {}` answers `periode_takte: 4`. The answer bar differs from the others in the text. Listen to whether the
+change at bar 4 pulls into bar 5.
+
+**Pitfall:** Periods that are not 1, 2, 4, 8 or 16 bars are cut at 16 bars (`naht: true`). Write odd-length figures out as a
+full four or eight bars.
+
+## R10: Broken kick patterns
+
+**When:** Breakbeat, garage, two-step, drum and bass or broken techno, or the human finds four-on-the-floor too straight.
+
+**Play:**
+
+```strudel
+// kit
+stack(
+  s("bd ~ ~ ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ ~ ~"),
+  s("~ sd ~ sd"),
+  s("hh*8").velocity("[0.8 0.5]*4")
+)
+```
+
+**Why it works:** The kick (steps 1, 7 and 11) no longer states every beat. It plays around the snare, sometimes on a beat
+and sometimes beside it. The snare on steps 5 and 13 keeps the frame, so the loop is broken and still readable. The
+irregular kick spacing (6, 4, 6) is what the dancer feels as swagger.
+
+**Vary:** Add one kick an eighth before the snare on the fourth beat (step 11 is exactly that). Move the second kick one
+sixteenth later for a looser feel. In fast styles such as drum and bass keep the main loop plain and let hats and percussion
+carry the detail.
+
+**Check:** Snare steps 5 and 13 are fixed; only the kick moves. With the kick muted the pattern should still be countable.
+
+**Pitfall:** Moving the kick and the snare at once. Change one, listen, then the other.
+
+## R11: Fills and the end-of-phrase change
+
+**When:** A loop of eight or sixteen bars repeats without a turn, or a section needs to announce its end.
+
+**Play:**
+
+```strudel
+// kit
+stack(
+  s("bd bd bd <bd bd bd ~>"),
+  s("[~ oh]*4"),
+  s("~ cp ~ cp"),
+  s("hh*16").velocity("[0.6 0.35 0.9 0.35]*4"),
+  s("~ ~ ~ [sd*4]").velocity("~ ~ ~ [0.4 0.55 0.75 1]").mask("<0 0 0 1>")
+)
+```
+
+**Why it works:** Something small happens every four bars and something larger every eight. Here bar 4 loses its last kick and
+gets a rising snare roll on the fourth beat, and the listener hears the phrase end before it ends. A missing hit is as good a
+marker as an extra one.
+
+**Vary:** Other markers for the last bar: a crash on the first step of the next bar, a reversed crash before it, extra
+percussion, or removing the hats. Mark bar 8 or 16 with a bigger change than bar 4. New elements enter right after a marker,
+never in the middle of a group of bars.
+
+**Check:** `jam {}` answers `periode_takte: 4`. The last bar differs in the text. Listen to whether the first beat of the next
+bar lands with weight. If the kick returns timidly, the fill was too long.
+
+**Pitfall:** Every fill identical. By the third time it is a loop inside the loop.
+
+## R12: The groove that stumbles
+
+**When:** The human says it trips, drags or is off, although no single part sounds wrong.
+
+**Play:**
+
+```strudel
+// kit
+stack(
+  s("bd*4"),
+  s("[~ oh]*4").clip(0.5),
+  s("hh*16").late("[0 0.01]*8").velocity("[0.6 0.35 0.9 0.35]*4")
+)
+```
+
+**Why it works:** This is the repaired version. The usual causes are: a ringing hat or perc hit that runs into the next one
+(shorten with `clip`); a part on steps that belong to another part; swing on the kick, or a different swing on each part; a
+figure whose period is not 1, 2, 4, 8 or 16 bars and jumps at the seam; a bass that plays on kick steps (see the bass cards).
+
+**Vary:** Take one part out at a time: the groove settles when the offender is gone. If a seam is the cause, rewrite the figure
+as a full four bars. If the cause is feel and not timing, change one velocity step, not the structure.
+
+**Check:** `jam {}`: `naht` must be absent. Intersect the step sets of kick and bass. Count: every hit ends before the next
+one starts. Say what you found and leave the verdict to the ear.
+
+**Pitfall:** Tidying the grid until nothing leans any more. A little swing and push are not stumbling.
+
+## R13: Velocity work with frozen randomness
+
+**When:** Velocity should vary, but nothing should be left to chance that you cannot hear back.
+
+**Play:**
+
+```strudel
+// kit
+s("hh*16").velocity(rand.segment(16).ribbon(7, 0.5).range(0.35, 0.9))
+```
+
+**Why it works:** In this studio randomness is evaluated once and then repeats with the clip, so a random velocity is just a
+fixed accent figure you did not choose. `ribbon(7, 0.5)` takes half a bar of the random line, from seed 7, and repeats it, so
+the figure comes back every eight steps and the ear can follow it. Change the seed to get another figure.
+
+**Vary:** Try seeds until the figure feels right, then keep it. For a figure that changes, write two bars with `<...>`
+instead of hoping for random movement. Mix a written accent grid with a small random addition for a human feel.
+
+**Check:** Read `jam {}`: the period stays 1 bar. Listen for a figure with one obvious accent that repeats too evenly; change
+the seed.
+
+**Pitfall:** `?`, `degradeBy` and `sometimes` used as endless variation. They are evaluated once and repeat.
+
+## R14: A minimal groove with few hits
+
+**When:** The mix is crowded, or the human wants it deep and hypnotic, with space.
+
+**Play:**
+
+```strudel
+// kit
+stack(
+  s("bd*4"),
+  s("[~ hh]*4").velocity(0.5),
+  s("<~ [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ rim ~ ~ ~ ~ ~]>").velocity(0.6)
+)
+```
+
+**Why it works:** Three parts with three jobs: the kick keeps the pulse, the hat marks the offbeat quietly, and one rim hit
+every second bar is the only event. Space is part of the groove; every hit that stays out makes the others weigh more. The
+repetition is the point, and one small change keeps it alive.
+
+**Vary:** More: a second rim hit, then a closed hat on sixteenths. Less: the hat only on every second offbeat. Move the rim
+hit one sixteenth every eight bars.
+
+**Check:** Count the hits per bar (eight or fewer). `pegel`: the kick stays loud and the rest is well below it. Listen at low
+volume: the groove should still be there.
+
+**Pitfall:** Treating it as a starting point and adding parts out of boredom. Add a part only when the human asks for one.
+
+## R15: Ride and swung hats as the groove layer
+
+**When:** A hard-groove or house feel: the loop should roll, not just keep time.
+
+**Play:**
+
+```strudel
+// kit
+stack(
+  s("bd*4"),
+  s("rd*8").velocity("[0.9 0.55]*4"),
+  s("hh*16").late("[0 0.012]*8").velocity(0.35)
+)
+```
+
+**Why it works:** The ride on eighths with a loud-quiet pair sets a steady, metallic pulse, and the quiet swung hats add the
+roll between them. The kick stays straight while the layers above it lean, so the loop swings against a fixed floor.
+
+**Vary:** Ride on quarters only for a deeper feel. Duck the ride under the kick (`duck_durch_kick`) for a pumping tail. Add
+percussion with a different swing amount only if you can hear why.
+
+**Check:** `spektrum`: the ride and hats keep above the kick's band. Listen for whether the swung hats agree with any shaker.
+
+**Pitfall:** A ride that rings through the whole bar. Shorten it or duck it.

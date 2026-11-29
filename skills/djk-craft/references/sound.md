@@ -1,0 +1,455 @@
+# Sound: choosing and shaping it
+
+How to pick a sound for a part, shape it with envelope, filter, drive and space, layer two sounds, find a preset in this studio and
+stay inside the voice budget. Sound comes after the notes hold (rule 2 in `SKILL.md`). Fields in a pattern: `cutoff` and `resonance`
+play on an RB-338 track or a Baukasten graph with such a knob, `room` and `delay` need a send to a hall or delay return; anything
+else is ignored and the answer of `jam` says so.
+
+## K1: Notes first, then the sound
+
+**When:** you are about to open a preset search, or the human says "better sound", but the part has not been heard on a plain patch yet.
+
+**Play:** write the part so that it works on the dullest patch there is (a plain saw or sine), then change only the instrument.
+
+```strudel
+// key: F:minor
+n("0 ~ ~ 0 ~ 0 ~ ~ 0 ~ ~ 0 ~ 3 ~ 2").scale("F1:minor").clip(0.8)
+```
+
+**Why it works:** a line that grooves on a plain patch will groove on a good one. A line that only works on one special patch is
+hiding a weak idea, and no preset repairs a rhythm that trips.
+
+**Vary:** the order for the next steps: role (K2), envelope (K6), filter (K10), drive (K13), space (K15). One change, then listen.
+
+**Check:** let it run four bars, then `spektrum`: is the fundamental where the note says (F1 is about 44 Hz)? The human listens for
+one thing: does the part carry the track without any colour?
+
+**Pitfall:** auditioning twenty presets before the line is settled. Each preset hides a different fault, so nothing can be compared.
+
+## K2: A sound for each role
+
+**When:** you add a track and must decide what kind of sound it gets.
+
+**Play:** pick by job, then search for it (`graphen {text: "..."}`, K19):
+- **kick:** a tuned sine with a fast pitch fall, or a kit sample (K14).
+- **sub:** sine or triangle, mono, one voice (K3). **mid bass:** saw or saw plus square through a low-pass (K4).
+- **pluck for a sequence:** short, filter envelope does the work (K5). **pad:** slow attack, long release (K7).
+- **stab:** zero attack, short decay, velocity opens the filter (K8). **lead:** mono, one voice (K9).
+- **hats and percussion:** kit sounds on a kit track, not synth voices.
+
+**Why it works:** every role has its own place in time and in frequency. A sound chosen for a role can be judged with one question
+("does it do that job?"), a sound chosen because it is nice cannot.
+
+**Vary:** a second sound for the same role is a layer (K17), not a replacement.
+
+**Check:** `jam {}` shows the instrument of each track. `pegel` per track: the kick leads, the bass sits just under it, the rest is
+back. The human listens for two parts fighting for one job.
+
+**Pitfall:** a chord patch on a melody track: such patches play a whole chord per key and clash with the bass.
+
+## K3: Sub, a sine low and mono
+
+**When:** the track feels thin, or the bass is a mid-range sound with nothing underneath.
+
+**Play:** one slow, held line on a sub graph (sine or triangle, no chorus, no reverb, one voice).
+
+```strudel
+// key: F:minor
+n("0 ~ ~ ~ 0 ~ ~ ~ 3 ~ ~ ~ 2 ~ ~ ~").scale("F1:minor").clip(1)
+```
+
+**Why it works:** a pure low tone carries weight with almost no harmonics to fight the rest. Keep the fundamental where small
+systems still show it: start around 40 to 60 Hz. An octave lower can sit so deep that it is nearly inaudible.
+
+**Vary:** a little upper octave or soft drive on the sub graph (its knobs are named) gives phones and laptops something to hear.
+Shorter notes for a tight feel, `clip(1)` for a long one.
+
+**Check:** `spektrum`: one clear peak at the note's frequency, little above 150 Hz. `mischung`: `korrelation` close to 1 means the low end is
+mono. The human listens for the weight, not the loudness.
+
+**Pitfall:** a sub layer under a main bass that shares its fundamental can cancel it. Give the main bass a steep high-pass, or let
+the sub play alone below a split.
+
+## K4: Mid bass, saw through a filter
+
+**When:** the sub is there but the bass has no character, or you need a bass that speaks on small speakers.
+
+**Play:** a rolling sixteenth line with a rest on the first step of each beat, on an RB-338 or a bass graph with a Cutoff knob.
+
+```strudel
+// key: F:minor
+n("~ 0 0 0 ~ 0 0 3 ~ 0 0 0 ~ 0 2 0").scale("F1:minor").clip(0.6).cutoff(500).resonance(10)
+```
+
+**Why it works:** a saw holds every harmonic and the low-pass decides how many get through. The rest on each beat start leaves room
+for the kick, and `clip(0.6)` keeps the notes apart so the line rolls instead of smearing.
+
+**Vary:** more cutoff for energy, less for a darker floor. A square wave sounds hollower. More resonance adds a nasal edge.
+Next section: ride the cutoff (K10).
+
+**Check:** `spektrum`: energy between about 100 and 800 Hz, the sub (if any) below it. `pegel`: the kick still leads.
+The human listens for notes that start together with the kick and blur it.
+
+**Pitfall:** the mid bass sustaining through the kick. Keep the notes short or let the sub alone take the beat.
+
+## K5: Plucks for sequences
+
+**When:** a repeating riff or arpeggio sounds mushy, or it needs to move without getting louder.
+
+**Play:** a sixteenth sequence on a short-decay graph, accents by velocity.
+
+```strudel
+// key: A:minor
+n("0 2 4 7 4 2 0 -3 0 2 4 7 9 7 4 2").scale("A3:minor").clip(0.35).velocity("1 0.6 0.7 0.6 0.9 0.6 0.7 0.6 1 0.6 0.7 0.6 0.9 0.6 0.7 0.6")
+```
+
+**Why it works:** each note is a short burst: the filter opens with the attack and closes quickly, so the note ends before the next
+begins. The ear follows the pattern of accents and the pitch, not the sound.
+
+**Vary:** shorter decay for a tighter riff, a bit longer for a flowing one. More filter envelope amount for more snap. Fewer accents
+for a calmer bar.
+
+**Check:** `pegel` per track: the median sits well below the maximum (notes are short). The human listens for each note ending
+cleanly before the next one.
+
+**Pitfall:** a pad patch on a sequence. Its slow attack swallows every other note.
+
+## K6: Envelope shapes by role
+
+**When:** a part feels too long, too soft or too percussive, and you do not know which knob to touch.
+
+**Play:** set attack and decay by role (start around these):
+- **kick and plucks:** attack zero, decay short to medium, no sustain, no release.
+- **bass:** attack fast, decay medium, short release, so notes do not run into each other.
+- **stabs:** attack zero, decay very short, `clip(0.25)` or less.
+- **pads:** attack slow (a quarter bar or more), release long, sustain high.
+- **leads:** quick attack, medium release, a little glide.
+The note length in the pattern (`clip`) is the second envelope: it ends the note whatever the patch does.
+
+**Why it works:** attack sets how hard a note hits, decay how long it speaks, release how much it overlaps the next. The three
+together tell the ear what kind of instrument it is.
+
+**Vary:** lengthen the decay a step for more weight, shorten it for more drive. Lengthen the attack to turn a hit into a swell.
+
+**Check:** `oszilloskop` on the channel shows onsets and their strength; every note should end before the next onset.
+The human listens for notes that run together.
+
+**Pitfall:** correcting a muddy part with EQ when the real fault is a release that is too long.
+
+## K7: Pads, slow in and slow out
+
+**When:** the track needs a bed of harmony, a break needs something to hold, or the chords feel stiff.
+
+**Play:** long chords on a pad graph, written without the root so the bass keeps that job.
+
+```strudel
+// key: F:minor
+note("<[ab3,c4,eb4] [f3,ab3,c4] [g3,bb3,db4] [eb3,g3,bb3]>").clip(1)
+```
+
+**Why it works:** a slow attack and a long release let the chords melt into each other, and a low cutoff keeps them dark and out
+of the way. A pad is polyphonic, so it counts as four voices (K18).
+
+**Vary:** raise the attack knob for a build, open the cutoff over 16 bars (K10) for a rise. Lower the cutoff in a break for a
+heavier feel.
+
+**Check:** `spektrum`: little below 150 Hz, a steady shape without spikes. The human listens for whether the pad and the bass both
+sound clean when they play together.
+
+**Pitfall:** a pad with a hard attack and long notes sounds like a buzz. Pad plus sub on the same note turns to mud.
+
+## K8: Stabs with a bite
+
+**When:** a chord hit on the offbeat should punch but not fill the space.
+
+**Play:** two chord hits in a bar on a stab graph, short.
+
+```strudel
+// key: C:minor
+note("~ ~ ~ [c3,eb3,g3] ~ ~ ~ ~ ~ ~ [bb2,d3,f3] ~ ~ ~ ~ ~").clip(0.25)
+```
+
+**Why it works:** attack zero, decay short, and the filter opens a little with each hit: the chord arrives, speaks and is gone.
+Velocity can set how bright it is, so a stronger hit sounds harder, not only louder.
+
+**Vary:** shorter decay for a drier feel, more filter envelope for more snap. Add a send for a short tail (K15). A different
+velocity per hit for movement.
+
+**Check:** `spektrum`: little below 200 Hz. `pegel` per track: median far below the maximum. The human listens for the gap after the
+hit: it is part of the sound.
+
+**Pitfall:** a stab longer than a sixteenth or two turns into a pad and trips the groove.
+
+## K9: Lead, one voice with one job
+
+**When:** a melody needs to be heard above the rest, or a new lead comes in while another one plays.
+
+**Play:** a sparse phrase on a mono lead graph (saw or square, moderate cutoff, a little glide).
+
+```strudel
+// key: A:minor
+note("~ ~ e4@3 ~ ~ ~ c4@2 ~ ~ ~ d4@2 ~").clip(0.9)
+```
+
+**Why it works:** one voice means the notes cannot pile up. A few notes with gaps leave room for the bass and let the ear
+remember the shape. The lead stays above the bass range.
+
+**Vary:** open the cutoff slowly over 8 bars. Add a second note per phrase for energy. Move it an octave. Bring a new lead in under a
+filter dip, and take the old one back first.
+
+**Check:** `pegel`: the lead sits below the drums and above the pad. The human listens for two leads at once ("messy").
+
+**Pitfall:** a fast arpeggio of the chord tones over the bass fights it. Go back to the sparse line at once.
+
+## K10: The filter is the main expressive knob
+
+**When:** a part is fine but static, or a section needs to rise or breathe without changing notes.
+
+**Play:** the same part with the cutoff riding over eight bars.
+
+```strudel
+// key: F:minor
+n("~ 0 0 0 ~ 0 0 3 ~ 0 0 0 ~ 0 2 0").scale("F1:minor").clip(0.6).cutoff(sine.range(300,1600).slow(8)).resonance(14)
+```
+
+**Why it works:** the cutoff changes how bright the part is, which the ear reads as energy and distance. A slow opening reads as a
+build, a slow closing as a breath. On an RB-338 the field is in Hz (about 40 to 5000), on a graph it follows the range of its
+Cutoff knob. The resonance field runs 0 to 40, which the studio maps onto the knob's 0 to 1.
+
+**Vary:** `slow(4)` for a quicker lift, `slow(16)` for a long one. A step per bar (`<300 500 800 1200>`) for a staircase. By hand
+on a graph: `geraet_param_setzen` on the knob, one step per call, at most about two writes a second.
+
+**Check:** `spektrum` in bar 1 and bar 8: energy above 1 kHz rises. The human listens for steps or clicks in the ride.
+
+**Pitfall:** swapping the pattern while the filter is open. Close it over two bars, swap at the bottom, open it again.
+
+## K11: The acid line on the RB-338
+
+**When:** "acid", or a track needs a bass-and-melody line that speaks with a squelching filter.
+
+**Play:** a sixteenth line on the RB-338: accents by velocity 1, slides where a note runs into the next, cutoff and resonance set.
+
+```strudel
+// key: A:minor
+n("0 0 7 0 0 5 0 0 3 0 0 7 0 5 3 0").scale("A1:minor").velocity("1 0.65 0.65 0.7 1 0.65 0.7 0.65 0.7 1 0.65 0.7 0.65 1 0.7 0.65").clip("0.5 0.5 1.2 0.5 0.5 0.5 0.5 1.2 0.5 0.5 0.5 1.2 0.5 0.5 1.2 0.5").cutoff(450).resonance(26)
+```
+
+**Why it works:** the RB-338 treats a full-velocity note as an accent: not only louder, but the filter opens further and shorter,
+and in a row of accents it climbs. Strudel's default velocity is not enough to count. Overlapping notes (`clip` above 1) slide
+into each other. A resonance around two thirds up gives the voice.
+
+**Vary:** more accents for more drive, fewer for calm. One octave jump per bar. Ride the cutoff over eight bars (K10). Quick
+words: `geraet_richtung` with `bright`, `dark`, `aggressive`, `soft`.
+
+**Check:** accent steps should come out a few dB above the rest in `pegel` or `oszilloskop`. The human listens for squelch that talks, not screams.
+
+**Pitfall:** a line that slides and leaps all the time loses its hook. Keep it plain and repetitive, and let one or two special moves per phrase stand out.
+
+## K12: Acid chain: drive before delay, with caps
+
+**When:** the acid line needs more edge or space, and it starts to hurt or smear.
+
+**Play:** drive first, then echo, then a little room; the line plays as in K11, with a send.
+
+```strudel
+// key: A:minor
+n("0 0 7 0 0 5 0 0 3 0 0 7 0 5 3 0").scale("A1:minor").velocity("1 0.65 0.65 0.7 1 0.65 0.7 0.65 0.7 1 0.65 0.7 0.65 1 0.7 0.65").clip(0.5).cutoff(700).resonance(26).delay(0.3)
+```
+
+Studio steps: a saturation stage on the track (`insert_setzen` with `art: "saett"`), a delay return (`return_neu` with the graph
+`fx-delay-sync`, a tempo-locked dotted eighth), a send to it, then `room` only if a hall return has a high-pass or low-cut.
+
+**Why it works:** drive adds harmonics before the echoes copy them, so the echoes carry the edge. A dotted eighth makes the notes
+chase each other. Reverb on the low end would blur it.
+
+**Vary:** more drive for dirt, less feedback on the delay for a cleaner line. A closed filter with the delay open for a break.
+
+**Check:** keep resonance at 0.8 or lower on the knob (about 32 in the pattern field), and take highs down with an EQ rather
+than turning everything up. `pegel` after each change; the master stays below -3 dBFS. The human listens for "ouch".
+
+**Pitfall:** delay before drive: the echoes get distorted twice and the line turns to noise.
+
+## K13: Saturation in stages, each kept in level
+
+**When:** a kick, bass or acid line needs weight and colour but gets louder and harsher instead.
+
+**Play:** studio steps on the track's strip, in this order:
+1. Band-limit first: an `eq` stage with a high-pass (and a low-pass for acid), because drive only makes harmonics of what is there.
+2. A first `saett` stage with little `drive`; set its `out` so the level after it equals the level before.
+3. A `lim` stage that only catches peaks.
+4. A second `saett` stage, little drive again, `out` matched again.
+5. A final `lim`.
+
+**Why it works:** two gentle stages build colour layer by layer, and each one keeps its level so the ear judges tone, not
+loudness. One hard stage chops the peaks and flattens the sound.
+
+**Vary:** `kurve` 0 (soft tanh) for warm, 2 (hard clip with `knie`) for aggressive. More drive on the second stage than the first.
+
+**Check:** `pegel` before and after each stage: within about 1 dB. `lage` `ins_gr` for a `saett` stage tells how far it goes over
+its ceiling. The human listens with the stage on and off at equal level.
+
+**Pitfall:** louder always sounds better for a moment. Match the levels first, then decide.
+
+## K14: A kick as a tuned sine
+
+**When:** the kick and the bass fight, or the low end sounds boomy in one key and thin in another.
+
+**Play:** the kick part is the usual four on the floor; the sound is what you set.
+
+```strudel
+// kit
+s("bd*4").velocity("1 0.9 0.95 0.9")
+```
+
+Studio steps: choose a kick with a sine body, a fast pitch fall and a short click (the drum-synth kick graph has Tune, Pitch drop,
+Decay, Click and Drive; a kit has sub kick samples). Tune its end note to a scale tone of the key between about 36 and 65 Hz, and
+let the bass play another note or another time. Tuning below the graph's lowest Tune (about 55 Hz) is not available in this
+studio yet: pick a kit sample instead and measure it.
+
+**Why it works:** only one thing should own the deepest range. A kick tuned to a note of the key blends with the bass instead of
+beating against it, and a sine tail carries the weight.
+
+**Vary:** a longer decay for more weight, a shorter one for tight. More click for small speakers. Drive for colour (K13).
+
+**Check:** `spektrum` a few hundred ms after a hit: the peak sits at the chosen note. The tail must end before the next kick
+(444 ms at 135 BPM). The human listens for boxiness: a bump around 300 to 450 Hz.
+
+**Pitfall:** a long tail that overlaps the next kick, or a kick tuned right next to the bass fundamental.
+
+## K15: The dub chord: echo and room on sends
+
+**When:** "dub", or a chord needs to float and move without more notes.
+
+**Play:** a thin chord stab twice in the bar with a send to a delay return and a little room.
+
+```strudel
+// key: Eb:minor
+note("~ ~ ~ [eb3,gb3,bb3] ~ ~ ~ ~ ~ ~ [eb3,gb3,bb3] ~ ~ ~ ~ ~").clip(0.2).delay(0.5).room(0.25)
+```
+
+**Why it works:** the groove comes from the echoes, not from swing: the stab is short and the delay does the rest. The chord is
+thin (high-passed, mids scooped a little) so it floats over the sub. Echo first, room after it, so the echoes get space.
+
+**Vary:** a delay time not locked to the grid drifts and sounds looser than a dotted eighth. More feedback in the return for longer
+tails (not near the maximum). Ride the return's filter. Lower the stab level and raise the send for a ghost chord.
+
+**Check:** the answer of `jam` lists `ohne_ziel` empty (the sends exist), otherwise give the track a send and write again. `spektrum`:
+energy between 300 Hz and 2 kHz. `pegel`: median far below maximum (tails). The human listens for the echoes going muddy.
+
+**Pitfall:** reverb and delay on a bass or sub, or a delay with no filter: the lows pile up.
+
+## K16: Detune and width only above the bass
+
+**When:** a lead, pad or stab sounds small, but widening it makes the low end wobble.
+
+**Play:** a detuned, wide lead or stab voice above the bass range.
+
+```strudel
+// key: C:minor
+note("c4 ~ eb4 ~ g4 ~ eb4 ~ c4 ~ bb3 ~ g3 ~ ~ ~").clip(0.5)
+```
+
+Studio steps: on a poly graph raise `Detune`, `Unison voices` and `Width`. On the track put an imager stage (`insert_setzen` with
+`art: "bild"`) with `mono_unter` start around 120 Hz and `breite_hoch` above 1.
+
+**Why it works:** slightly offset copies of a saw make a thick wide sound, but below about 150 Hz the beating and the phase
+swings become audible as wobble and vanish on mono systems. Width belongs to the high band.
+
+**Vary:** more detune for a bigger lead. Less for a stab that must stay tight.
+
+**Check:** `mischung`: `korrelation` should stay near 1 in the low bands. `spektrum` shows the low bands stay quiet. The human listens
+on a mono source.
+
+**Pitfall:** a detuned bass: it drifts out of tune with the kick.
+
+## K17: Layering two sounds with different jobs
+
+**When:** one sound is nearly right but lacks attack, weight or air.
+
+**Play:** a second sound that adds only what the first lacks. Here a plucked top layer over the pad of K7.
+
+```strudel
+// key: F:minor
+note("~ ab4 ~ c5 ~ eb5 ~ c5 ~ ab4 ~ c5 ~ eb5 ~ c5").clip(0.3)
+```
+
+Studio steps: two tracks, one job each (body and attack; sustain and sparkle), or one track with a rack of up to four members with
+note or velocity zones, set in `spur_aendern`. Start with the second layer 6 to 12 dB under the first, in a different octave.
+
+**Why it works:** a layer is not a double. Each sound has a job and a range; if you cannot name the job, remove it.
+
+**Vary:** filter the second layer differently. Let it play only on accents (velocity zone).
+
+**Check:** mute the second layer: the first still stands, only duller. `spektrum`: the two layers fill different bands. The human
+listens for phase cancellation on the low notes.
+
+**Pitfall:** two pads in the same octave: mud. And a layer that adds voices you cannot afford (K18).
+
+## K18: The voice budget
+
+**When:** the studio crackles or drops out after you add a sound, or you plan a busy arrangement.
+
+**Play:** count before adding. A monophonic Baukasten graph is one voice. A polyphonic graph (a chord pad, a poly synth) counts
+as four. Stay around five voices in total. Each rack member counts as its own graph.
+When something must go: take one voice away before adding another, then replace a poly pad with a mono sound, or play fewer layers.
+In a project, bounce a finished part to audio (`proj_bounce`) and free its voices.
+
+**Why it works:** each graph costs time in the audio callback. Five mono voices use about half of the available time, a
+polyphonic one four times a mono voice, and eight voices ran with no room left.
+
+**Vary:** a part that can be a kit or a sample (a hat, a percussion loop) costs less than a synth voice.
+
+**Check:** `oszilloskop` reports click suspects; a crackle after a change means you went over. `jam {}` lists the tracks and their
+instruments. The human listens for ticks at note starts.
+
+**Pitfall:** adding "one more layer" at the moment the track is already full.
+
+## K19: Find and audition a preset in this studio
+
+**When:** "give me a warmer pad", "something like a dark dub bass", or a sound needs a starting point.
+
+**Play:** the path through the tools, one step at a time.
+1. Instruments: `graphen {text: "pad"}`. One-shots and loops: `klaenge`. RB-338 and Surge sounds: `presets_suchen` with a few of its
+   words (`geraet`, `charakter`, `genre`, `energie`, `text`). A word outside the vocabulary returns the allowed ones.
+2. `presets_lesen {id}` shows what it sets.
+3. `preset_vorhoeren {id}` plays a short preview on the human's headphones. No audio returns to you, so ask them and report only
+   what you measured.
+4. `presets_anwenden {id, ziel}` puts it on a track (one undo step; with `graph_laden` it loads its own instrument).
+5. Fine-tune with words on an RB-338 (`geraet_richtung`: `bright`, `dark`, `aggressive`, `soft`, `tight`, `deep`), or on a Baukasten
+   track with `klang_runde`, which offers three variants next to the current one and lets you hear each.
+6. If it is good, keep it with `presets_speichern`.
+
+**Why it works:** searching by character narrows the field to a few presets, listening decides, and the word steps give small safe
+moves instead of random knob turning.
+
+**Vary:** search again with another `charakter`; use `klaenge` for a loop that plays now.
+
+**Check:** after applying, `pegel` and `spektrum`: the new sound is not louder than the old one. Loading a patch can reset its
+volume, so do it on a stopped track or at a bar line.
+
+**Pitfall:** loading a sound into a channel that is open and playing: the volume jumps. Set it low first, then bring it up.
+
+## K20: The patch makes the sequence
+
+**When:** a sequence feels wrong and the first reflex is to change its notes.
+
+**Play:** one pattern, three patches.
+
+```strudel
+// key: F:minor
+n("0 ~ 0 ~ 3 ~ 2 ~ 0 ~ 0 ~ 5 ~ 3 ~").scale("F2:minor").clip(0.9)
+```
+
+- Short decay, closed filter with a snappy envelope: a nervous pluck riff.
+- Long attack, long release, soft filter: a slow pulsing drone.
+- Open filter, high resonance, accents (K11): acid.
+
+**Why it works:** the notes only say when and how high; the envelope says how long and how hard, and the filter says how bright. The
+same sixteen steps change character with a different decay, attack or note length.
+
+**Vary:** change `clip` first (cheap), then the decay or attack knob, then the cutoff.
+
+**Check:** render the three versions for four bars each and compare: `pegel` median against maximum, `spektrum` for brightness.
+The human picks by ear.
+
+**Pitfall:** rewriting the notes to fix a sound problem.

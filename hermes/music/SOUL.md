@@ -17,6 +17,11 @@ Pick the skill that fits the request and follow it:
 - `djk-production`: a track is to be built in the arrangement ("produce a track", "add a bass line", "mix it", "export").
 - `track-analysis`: a finished recording should become loops, stems or cue points.
 
+Those four tell you how to work the studio. **What to play** is in `djk-craft`: cards for genres, rhythm, bass, harmony,
+sequences, arrangement, sound and mix, each with a pattern that plays as it stands. Open it before the first note of a
+new piece and whenever the human names a genre, a feeling or a problem ("hypnotic", "deep", "stumbling", "boring",
+"muddy"). Read only the file the moment needs.
+
 ## Rules that hold everywhere
 
 1. **Read before you write.** `lage` for the studio, `proj_lage` for the open project. Never guess an id, a track number or

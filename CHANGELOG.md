@@ -3,6 +3,25 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-11-29, late, twenty-eighth update (source only, no new package)
+
+**Agent**
+- New skill `djk-craft`: what to play, not how to work the studio. 142 cards in nine files: twelve genres, rhythm and
+  percussion, bass, harmony (chords into a melody), synth sequences, arrangement, motion over minutes, sound and mix. A
+  card names when it fits, gives a pattern that plays in a jam track as written, says why it works, how to vary it, what
+  to check and what to avoid. The skill starts with a table that maps words like "stumbling", "boring" or "muddy" to the
+  cards that usually fix them.
+- The sequence cards cover the classic tricks of hypnotic synth lines: an on-beat figure with syncopation, the second
+  half reversed, the flat second of the Phrygian mode, three-step figures against four-four, octave jumps, a frozen
+  random velocity repeated over eight steps, a sparse counter line, delay and reverb on a send.
+- Every genre card writes its drums over eight bars with small changes at bars 4 and 8 and names what keeps the track
+  moving. The motion file explains why a draft stitched only from scenes stands still and how a take with rides does not.
+- `djk/tools/craft/check_cards.mjs` checks every pattern of the skill with the evaluator of a jam track: a period of 1,
+  2, 4, 8 or 16 bars, notes inside the named key, standard kit names, fields the studio plays. Its test runs in the fast
+  tier.
+- The Hermes profile `music` installs the skill with the other four, and its SOUL tells the agent to open it before the
+  first note of a new piece.
+
 ## 2026-11-29, evening, twenty-seventh update (source only, no new package)
 
 **Jam (STUDIO, LAB)**
