@@ -8,6 +8,7 @@ import { geraetFx } from '../devices_parameter.ts';
 import { renderProgramm } from '../paths.ts';
 import { pruefeProjekt, sucheSpur, type Projekt } from './model.ts';
 import { reglerAusProjekt, rendere, RenderFehler, schluesselPlan } from './render.ts';
+import { klingendesProjekt } from './jam_state.ts';
 import { schreibeWiedergabe, uebersetze, WiedergabeFehler } from './playback.ts';
 
 export class RenderDateiFehler extends Error {
@@ -62,7 +63,7 @@ export async function rendereProjektDatei(a: RenderDateiAuftrag): Promise<Render
   try {
     const reglerDatei = path.join(a.arbeitsOrdner, 'regler.json');
     fs.writeFileSync(reglerDatei, JSON.stringify(regler));
-    schreibeWiedergabe(a.arbeitsOrdner, uebersetze(sicht, {
+    schreibeWiedergabe(a.arbeitsOrdner, uebersetze(klingendesProjekt(sicht), {   // a resting clip plays nothing
       geraetFx, nr: 1, audioOrdner: path.join(a.arbeitsOrdner, 'audio'), arbeitsordner: a.arbeitsOrdner }));
     const dauerMs = (a.bisBeat - a.vonBeat) * 60_000 / p.tempo_bpm;
     const r = await rendere({ programm: [programm], nr: 1, von_beat: a.vonBeat, bis_beat: a.bisBeat, bpm: p.tempo_bpm, aus: a.ziel,

@@ -133,6 +133,7 @@ void Kern::einsortieren(const Befehl& c) {
         const RampeEintrag& e = plan_.eintrag(i);
         quittung(e.id, e.quelle, 7, sample_, beat0, "abbruch");
       }
+      arr_ab_verwerfen(sample_, beat0);  // studio jam: a pending /k/arr/laden_ab counts in beats of the old axis
       set_neu_teile_ab();  // Scheibe 25: Planteile der alten Zeitachse ebenso
       decks_set_neu();     // Scheibe 31: wartende Deck-Befehle ebenso; geladene Decks bleiben geladen
       erz_->leeren();      // Plan 2026-09-27: Erzeuger-Ereignisse der alten Zeitachse ebenso

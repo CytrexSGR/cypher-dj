@@ -22,6 +22,7 @@ import { type Haken, type Meta, type Verlauf, type Wirkung, aendere } from '../.
 import { HostVerwaltung, insertAusfuehren, pluginIdVon, sockAnfrage } from '../../plugins/hostverwaltung.ts';
 import { InstrumentWirte, instrumenteStart, wirtSockAnfrage, wirtStandLesen } from '../../plugins/instrumentwirte.ts';
 import { Katalog, type Zeile } from '../../catalog.ts';
+import { JamLauf } from './jam.ts';
 import { KernLage } from './state.ts';
 import { KernWeg, type Quelle, type Quittung, type ReglerErgebnis, quittungAbgelehnt } from './core_path.ts';
 import { MasterAbMarke } from './master_ab_marker.ts';
@@ -154,6 +155,8 @@ export class ProjSitzung {
   private readonly hostVorab = new Map<number, { zwischen: number | null; konflikt: number[]; eintritt: number[]; geraeumt: number[];
     span: Map<number, number> }>();
 
+  readonly jam: JamLauf;   // studio jam (areas/proj/jam.ts): the pending changes of a module and its routes
+
   constructor(ctx: BereichKontext, opt: ProjOptionen = {}) {
     const instanz = opt.instanz ?? process.env.CYPHERDJ_INSTANZ ?? '';
     this.ctx = ctx;
@@ -262,6 +265,25 @@ export class ProjSitzung {
     this.auto = new SitzungAuto({ aendern: (d, q, erwartet) => this.aendern(d, q, erwartet), aufAuto: this.aufAuto,
       brauchOffen: () => this.brauchOffen(), ctx: this.ctx, kern: this.kern, get offen() { return s.offen; }, riegel: (q) => this.riegel(q),
       uebersteuert: this.uebersteuert });
+    this.jam = new JamLauf({ lage: this.lage, offen: () => this.offen, ladenAb: (nr, ab, q) => this.kern.ladenAb(nr, ab, q),
+      aendern: (d, q) => this.aendern(d, q), ladeNeu: async () => { await this.ladeLiveNeuFrei(); },
+      riegel: (q) => this.riegel(q), seriell: (f) => this.seriell(f), musterVorlauf: (b, p) => this.musterVorlauf(b, p), projekte: this.projekte,
+      schreibeWiedergabe: (p) => this.schreibeVorschau(p), verteile: (e) => this.ctx.verteile(e), log: (z) => this.ctx.log(z),
+      umgebung: { transienten: this.transienten, presetLies: this.presetLies, pluginIndex: this.pluginIndex,
+        ordner: (slug) => path.resolve(this.projekte.wurzelPfad, slug) } }, opt.jam);
+    this.beiOffen((slug) => { if (slug !== null && this.offen) this.jam.geoeffnet(this.offen); });
+    this.beiSchliessen(() => this.jam.geschlossen());
+  }
+
+  // A jam preview is a playback file the core loads only at its bar (/k/arr/laden_ab), not through ladeNr: the host bookkeeping of the real loads
+  // (the slot map and the record of the number) stays as it was, so repeated planning leaves nothing behind
+  private schreibeVorschau(p: Projekt): number | Record<string, unknown> {
+    const belegt = this.hostBelegt, stifte = this.offen?.merk.stifte;
+    const r = this.schreibeNeueWiedergabe(p);
+    this.hostBelegt = belegt;
+    if (typeof r === 'number') this.hostVorab.delete(r);
+    if (this.offen && stifte !== undefined) this.offen.merk.stifte = stifte;
+    return r;
   }
 
   // The base value of the project for fields of armed tracks (D10/D13a), through the same queue as every regulator write of the page (aendern, uebernimm):
@@ -296,6 +318,8 @@ export class ProjSitzung {
     if (!this.offen) throw new ProjFehler(409, 'kein_projekt');
     return this.offen;
   }
+  // Stop Cypher was set (areas/live/instrument_host.ts nachKiWechsel): what Cypher left waiting for its bar is dropped at once
+  beiKiStopp(): void { this.jam.beiKiStopp(); }
   // Spec 3.5 / 2.12: bei KI-Stopp schreibt Cypher nichts
   private riegel(quelle: Quelle): void {
     if (quelle === 'cypher' && this.ctx.kiGestoppt()) throw new ProjFehler(409, 'ki_gestoppt');
@@ -706,7 +730,7 @@ export class ProjSitzung {
   autoArm(d: Koerper, quelle: Quelle): Promise<Antwort> { return this.auto.autoArm(d, quelle); }
   autoGeste(d: Koerper, quelle: Quelle): Antwort { return this.auto.autoGeste(d, quelle); }
 
-  ereignis(adresse: string, f: Record<string, unknown>): void { return ereignis.call(this, adresse, f); }
+  ereignis(adresse: string, f: Record<string, unknown>): void { ereignis.call(this, adresse, f); this.jam.ereignis(adresse, f); }
   private rueckweg(pfad: string, wert: number, quelle: Quelle = 'andreas'): void { return rueckweg.call(this, pfad, wert, quelle); }
   private rueckwegSpeichern(): void { return rueckwegSpeichern.call(this); }
 

@@ -5,6 +5,7 @@ import { type Quelle, type Quittung, quittungAbgelehnt } from './core_path.ts';
 import { type Soll, alleRegler, reglerZuBefehl } from './mapping.ts';
 import { type Wiedergabe, WiedergabeFehler, schreibeWiedergabe, uebersetze } from '../../project/playback.ts';
 import { abNachLauf } from '../../project/master_ab.ts';
+import { klingendesProjekt } from '../../project/jam_state.ts';
 import { geraetFx } from '../../devices_parameter.ts';
 import { grundText } from '../../http/reasons.ts';
 import { type Offen, ProjFehler, bkGraphenFehlen, reglerBefund, schlaf } from './session_helpers.ts';
@@ -131,7 +132,10 @@ export function uebersetzeFuer(this: ProjSitzung, p: Projekt, nr: number, vorhoe
   // note editor B4: a translation for the live playback starts a new record of the files its clips were given (an audition is not that playback)
   const notenLive = live && !vorhoeren;
   this.notenRender?.beginne?.(notenLive);
-  return uebersetze(p, {
+  // a resting clip plays nothing, on every path (live, export, render); a live playback also holds the jam changes the kern swapped but the project
+  // has not applied yet (PD10), applied before the rest is cut off so that a change that ends a rest brings its notes back
+  const klingend = klingendesProjekt(live && !vorhoeren ? this.jam.fuerWiedergabe(p) : p);
+  return uebersetze(klingend, {
     geraetFx, nr, audioOrdner: path.join(this.arbeitsordner, 'audio'), frames: (sha) => this.cache.frames(sha),
     transienten: this.transienten,
     arbeitsordner: this.arbeitsordner, ...(vorhoeren ? { vorhoeren } : {}),
@@ -172,6 +176,8 @@ export async function ladeNr(this: ProjSitzung, ladeNr: number, quelle: Quelle, 
   }
   const q = await this.kern.laden(ladeNr, quelle);
   if (v) for (const s of v.geraeumt) this.hostFreiMs.set(s, Date.now());
+  // PD10: a jam snapshot that waits in the kern for its bar is sent again from this project; a failure here must not fail the load that succeeded
+  try { await this.jam.nachLaden(); } catch (x) { this.ctx.log({ typ: 'jam_nachladen_fehler', fehler: (x as Error).message }); }
   return q;
 }
 

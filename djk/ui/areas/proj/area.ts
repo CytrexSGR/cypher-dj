@@ -23,6 +23,7 @@ import { grundText } from '../../http/reasons.ts';
 import { wirtLage } from './instrument_host.ts';
 import { MIDI_KOERPER_MAX, midiImport } from './midi_import.ts';
 import { steckfeldSicht } from './steckfeld.ts';
+import { jamRouten } from './jam_route.ts';
 import { trackerRouten } from './tracker_routes.ts';
 import { ProjFehler, ProjSitzung, steckfeldLookup, TRANSIENTEN_MAX, hkKurz, type Antwort, type AusgabeLauf, type ProjOptionen } from './session.ts';
 
@@ -316,6 +317,7 @@ export function projBereich(ctx: BereichKontext, opt: ProjOptionen = {}): Bereic
       // tracker view (task 9): GET /tracker/song, GET and POST /tracker/text (areas/proj/tracker_routes.ts)
       ...trackerRouten({ zugang, antworte, leseKoerper, quelle: () => ctx.quelle(), kurz: kurzeAntwort,
         importMod: { sitzung: s, ordner: () => ({ ordner: opt.samplerOrdner?.() }), kiGestoppt: () => ctx.kiGestoppt() } }),
+      ...jamRouten({ jam: s.jam, lies, schreib }),   // studio jam: GET /proj/jam, POST /proj/jam/muster, ruhe, quelle (areas/proj/jam_route.ts)
       schreib('/proj/undo', (d, quelle) => s.umkehr('undo', d, quelle), kurzeAntwort),
       schreib('/proj/redo', (d, quelle) => s.umkehr('redo', d, quelle), kurzeAntwort),
       // 1.8 S4b.1a: vorzaehl_beats is the internal key of the recording area; from outside it is refused, so a count-in cannot widen a plain transport call

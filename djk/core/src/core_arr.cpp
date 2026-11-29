@@ -90,20 +90,12 @@ void Kern::einsortieren_arr(const Befehl& c, double beat0) {
   switch (c.art) {
     case Befehl::ARR_LADEN: {
       const auto* neu = static_cast<const ArrSnapshot*>(c.zeiger);
+      if (c.an == 1) return arr_ab_setzen(c, beat0);   // studio jam: pending until ab_beat (core_arr_ab.cpp)
       if (ist_cypher(c.quelle) && sw_->ki_gestoppt()) {   // Spec 2.12
         arr_alt_melden(neu);
         return ab("ki_gestoppt");
       }
-      arr_alt_melden(arr_->tausche(neu, sample_, k));
-      if (neu)   // initial mute of the playback (stumm_start): the mixer row of the track shows it, beside the fade the swap set to 0 (the page and the row must not disagree)
-        for (int i = 0; i < ARR_SPUREN; ++i)
-          if (neu->spur[i].nr > 0 && neu->spur[i].stumm_start) {
-            char pfad[24];
-            std::snprintf(pfad, sizeof pfad, "spur/%d/mute", i + 1);
-            // the same three writes as Kern::regler_setzen, inline: core_state.cpp is not in every target that links this file
-            const int r = sw_->tabelle().suche(pfad);
-            if (r >= 0) { sw_->setze_direkt(r, 1.0f); mixer_->setze_sofort(r, 1.0f); arr_->setze_sofort(r, 1.0f); }
-          }
+      arr_tauschen(neu, sample_);
       quittung(c.id, c.quelle, 1, sample_, beat0);
       quittung(c.id, c.quelle, 3, sample_, beat0);
       return;
@@ -136,6 +128,7 @@ void Kern::einsortieren_arr(const Befehl& c, double beat0) {
     }
     case Befehl::ARR_STOPP:   // Spec 6.27: auch von cypher während des KI-Stopps (Anhalten ist die sichere Richtung)
       if (c.politik < 0 || c.politik > 2) return ab("ausserhalb_bereich");
+      arr_ab_verwerfen(sample_, beat0);   // studio jam: a stop drops the pending playback (7 abbruch)
       quittung(c.id, c.quelle, 1, sample_, beat0);
       if (arr_->status() == ArrStatus::steht) {   // nichts zu stoppen: sofort fertig
         quittung(c.id, c.quelle, 3, sample_, beat0);

@@ -34,6 +34,7 @@ struct ArrAuftrag {
   int32_t spur, kennung;
   int32_t strang_art, punkt;   // 1.10 slice 7, art ABGRIFF: kind of the strip (0 track, 1 group, 2 return, 3 PM) and point (0 pre, 1 post); the strip number is `spur`
   double von_beat, bis_beat;
+  int32_t ab = 0; double ab_beat = 0.0;   // studio jam, art LADEN: ab 1 = /k/arr/laden_ab, swap at ab_beat
 };
 
 struct ArrErgebnis {

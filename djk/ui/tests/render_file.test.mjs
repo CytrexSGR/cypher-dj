@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { rendereProjektDatei, RenderDateiFehler } from '../project/render_file.ts';
 import { neuesProjekt } from '../project/model.ts';
-import { tmpOrdner } from './support/project.mjs';
+import { tmpOrdner, kopie } from './support/project.mjs';
 
 // A fake cypherdj-render: arg parsing as the real one needs (--aus), writes a WAV (mode from FAKE_MODE), prints the renderer's JSON line.
 const FAKE = `#!/usr/bin/env node
@@ -84,4 +84,24 @@ test('a silent WAV measures -200, a garbage file throws and does not exit the pr
   await mit(t, { CYPHERDJ_RENDER: prog, FAKE_MODE: 'muell' }, async () => {
     await assert.rejects(rendereProjektDatei(auftrag()), (e) => e instanceof RenderDateiFehler && e.grund === 'render_fehlgeschlagen');
   });
+});
+
+test('a resting clip plays nothing in the rendered playback (export path)', async (t) => {
+  const { prog, auftrag } = aufbau(t);
+  const projekt = kopie(neuesProjekt('t'));
+  projekt.spuren.push({ id: 's2', nr: 2, name: 'Bass', farbe: '#3b8de0', art: 'instrument', geraet: { art: 'intern', name: 'rb338', parameter: {} },
+    fader_db: 0, pan: 0, mute: false, solo: false,
+    clips: [{ id: 'c2', art: 'midi', name: 'bass', start_beat: 0, laenge_beats: 16, noten: [{ id: 'n1', beat: 0, laenge: 0.5, ton: 36, vel: 100 }] }] });
+  projekt.naechste_id = { spur: 3, clip: 3, gruppe: 1 }; projekt.naechste_noten_id = 2;
+  projekt.spuren[0].clips[0].ruht = true;
+  const a = auftrag({ projekt });
+  await mit(t, { CYPHERDJ_RENDER: prog, FAKE_MODE: 'sinus' }, () => rendereProjektDatei(a));
+  const w = JSON.parse(fs.readFileSync(path.join(a.arbeitsOrdner, 'wiedergabe-1.json'), 'utf8'));
+  const bass = w.spuren.find((x) => x.nr === 2);
+  assert.ok(!bass || bass.noten.length === 0, 'the resting clip contributes no notes');
+  delete projekt.spuren[0].clips[0].ruht;
+  const b = auftrag({ projekt });
+  await mit(t, { CYPHERDJ_RENDER: prog, FAKE_MODE: 'sinus' }, () => rendereProjektDatei(b));
+  const w2 = JSON.parse(fs.readFileSync(path.join(b.arbeitsOrdner, 'wiedergabe-1.json'), 'utf8'));
+  assert.ok(w2.spuren.find((x) => x.nr === 2).noten.length > 0, 'the same clip without the rest has notes');
 });

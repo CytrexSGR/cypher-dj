@@ -3,6 +3,18 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-11-29, twenty-sixth update (source only, no new package)
+
+**Jam (STUDIO, LAB)**
+- Jam in STUDIO: a track of a loop workbench module can play Strudel text. A pattern field above the notes takes the text, a change lands on the next bar line, and a REST key silences a track while its text stays. A jam head shows the take, the bar and what is pending. Scenes save what every track plays and launch it on the next bar; they are renamed from the context menu. Every take is written down with the label and the writer of each change. Marked LAB: not yet tried on a running studio by a person.
+- A jam can become a song draft: TO PRODUCTION builds a new production project from a take or from a scene order. Every track plays what it played, from the bar it played it; every scene is a marker; every clip that came from a pattern keeps its text and can be regenerated in PRODUCTION. The agent does it with `jam {nach_produktion: true}` (the last take, or `take`, or `szenen` with `takte`, an entry may be `{szene, takte}` for its own length) and reads the takes with `jam {takes: true}`. The jam keeps playing; opening the draft switches the project. A section that enters in the middle of a loop becomes a short head clip plus the loop, so held notes stay whole. Tempo changes inside the take and fader moves are not carried over yet.
+- New tool `jam` in the MCP server (121 tools now): read the module, create one, add tracks, write a pattern, rest a track, save and launch scenes, stop. New skill `djk-jam`, shipped with the other skills and the Hermes profile. A track the human has touched by hand is refused with `handarbeit_vorhanden` until they say otherwise.
+
+**Agent**
+- A profile for Hermes Agent, `music` (`hermes/`): one script installs an agent that plays and produces in the studio with the model of your choice. It carries the studio's MCP server, the skills and a short operating manual with a glossary of the German tool names, and it has no shell and no file access.
+- What the first agent session found, fixed in the studio: an agent can no longer silence a sounding live set by opening another project (refused `live_laeuft`, with the way through in the text); `graphen` answers a short list by default and takes `art`, `text` and `name`, so the catalogue of more than 150 graphs fits one answer; `instrumente {produktion: [1, 2]}` starts the Surge hosts of the production slots, which an agent without a shell could not do before (`wirt_fehlt` now names that tool). The surprises it noted went into the skill `djk-live` (`references/studio-gotchas.md`, a section on moving from the jam to a production project, the 32 bar arc shape).
+- New skill `djk-production`: the working loop for building a track in the arrangement (read, change with one command list, play, measure, correct), with a first track step by step and a table of the refusals an agent meets. It ships over MCP like the other two skills.
+
 ## 2026-11-28, twenty-fifth update (source only, no new package)
 
 **Mix bus**

@@ -665,7 +665,7 @@ export class Ausgabe {
       if (u.fatal !== null) {
         fehl('wirt_fehler', `the Surge host for slot ${slot} stopped with an error (${u.fatal}); fix it and start it with djk-instrumente --arr${slot}`);
       }
-      fehl('wirt_fehlt', `the Surge host for production slot ${slot} is not running; start it with djk-instrumente --arr${slot}`);
+      fehl('wirt_fehlt', `the Surge host for production slot ${slot} is not running; start it with djk-instrumente --arr${slot} (agent tool: instrumente)`);
     }
   }
 

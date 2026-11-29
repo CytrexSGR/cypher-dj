@@ -2,10 +2,11 @@
 // The handlers reach each other through PRO_BEFEHL (commands_helpers.ts) at call time; commands.ts merges the tables.
 import {
   type Ziel, GAIN_MAX, GAIN_MIN, LOOP_MIN, MAX_BEAT, MUSTER_CODE_MAX, istObjekt, neueId, neueNotenId, warpPruefung, entstehungPruefung,
-  type Entstehung, type AudioClip, type Clip, type FxEintrag, type MidiClip, type Note, type Spur, type Warp, type Zeile,
+  type Entstehung, type AudioClip, type Clip, type FxEintrag, type MidiClip, type Note, type Spur, type Warp, type Zeile, sucheClip,
 } from './model.ts';
 import { seqSichtPruefung, type SeqSicht } from './seq.ts';
 import { wendeMusterAn, musterAbdruck, type KitKlang } from './pattern_clip.ts';
+import { clipAusMusterJam, clipAusMusterEntwurf } from './jam_loop.ts';
 import { entknuepfe, kopiereInhalt } from './verbund.ts';
 import { rasteEin } from '../public/harmonie.js';
 import {
@@ -78,7 +79,10 @@ export const CLIP = {
   // (+ code, takte): the notes and envelopes of that clip are replaced, the clip keeps id, start and length; without code it is generated again from
   // its stored muster.code. 1 cycle = 1 bar. takte absent: a new clip is as long as the pattern takes to repeat (capped), an existing clip keeps its length.
   clip_aus_muster(p, a, ctx) {
-    erlaube(a, 'spur_id', 'start_beat', 'clip_id', 'code', 'takte', 'name', 'ueberschreiben');
+    erlaube(a, 'spur_id', 'start_beat', 'clip_id', 'code', 'takte', 'name', 'ueberschreiben', 'jam');
+    if (a.jam !== undefined) return clipAusMusterJam(p, a, ctx);
+    const vorhanden = typeof a.clip_id === 'string' && a.spur_id === undefined ? sucheClip(p, a.clip_id)?.clip : undefined;
+    if (vorhanden?.art === 'midi' && vorhanden.muster?.loop_takte !== undefined) return clipAusMusterEntwurf(p, a, ctx);   // a song draft clip (stage 2)
     if (a.ueberschreiben !== undefined && typeof a.ueberschreiben !== 'boolean') ab('argument_ungueltig', 'ueberschreiben: true or false expected');
     if ((a.spur_id === undefined) === (a.clip_id === undefined)) ab('argument_ungueltig',
       'give spur_id (a new clip) or clip_id (generate an existing clip again), not both');

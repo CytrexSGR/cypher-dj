@@ -139,7 +139,7 @@ test('T4 host check names the slot of the Surge member; freeze and export of the
   const { a, id } = await rackAufbau(t);
   const r = await ruf(() => a.ausgabe.freeze({ spur_id: id, an: true }));
   assert.deepEqual([r.code, r.body.fehler], [409, 'wirt_fehlt']);
-  assert.match(r.body.text, /production slot 1 is not running; start it with djk-instrumente --arr1$/);
+  assert.match(r.body.text, /production slot 1 is not running; start it with djk-instrumente --arr1 \(agent tool: instrumente\)$/);
   assert.equal(a.freezes().length, 0, 'refused before any core command');
   const ex = await ruf(() => a.ausgabe.exportiere({}));
   assert.deepEqual([ex.code, ex.body.fehler], [409, 'wirt_fehlt'], 'an unfrozen rack with a Surge member is refused like a Surge track');

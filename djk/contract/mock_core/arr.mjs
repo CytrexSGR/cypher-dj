@@ -166,6 +166,35 @@ function punktStand(K, spur, ziel) {
   return K.arr.punkte.get(key);
 }
 
+// A load takes effect at sample s (receipt 3, /zustand/arr, the lanes of the file): the body of /k/arr/laden and of the swap of a pending /k/arr/laden_ab.
+function ladenTausch(K, s, nr, b) {
+  K.arr.nr = nr;
+  if (K.arr.freeze) { K.arr.status = 0; freezeEnde(K, s, false); }
+  K.q(b, 3, '', s);
+  melde(K, s);
+  const lanen = lanenAusDatei(K, nr);
+  if (lanen) lanenTauschen(K, lanen);
+}
+// Studio jam (/k/arr/laden_ab): the pending load waits for its master beat on the mock clock. A newer one replaces it, /k/arr/stopp and /k/set/neu drop it (7 abbruch).
+function abVerwerfen(K, s) {
+  const w = K.arr.ab;
+  if (!w) return;
+  K.arr.ab = null;
+  K.q(w.b, 7, 'abbruch', s);
+}
+function abPunkte(K, s0, s1) {
+  const w = K.arr.ab;
+  if (!w || w.sample >= s1) return [];
+  const s = Math.max(w.sample, s0);
+  return [{ s, prio: 2, seq: 0, tu: () => {
+    if (K.arr.ab !== w) return;   // replaced or dropped in the meantime
+    K.arr.ab = null;
+    if (w.b.quelle === 'cypher' && K.ki?.gestoppt) return K.q(w.b, 6, 'ki_gestoppt', s);
+    if (w.spaet) K.q(w.b, 5, '', s);
+    ladenTausch(K, s, w.nr, w.b);
+  } }];
+}
+
 const modul = {
   name: 'arr',
   init(K) {
@@ -180,7 +209,8 @@ const modul = {
       zellenWarten: new Map(),   // loop deck V0: spur -> the one pending launch { art: 'start' | 'stopp', zelle, versatz_beats, ab_beat, sample, spaet, b } (a newer command for the same track replaces it)
       arm: new Map(),      // 1.12 Slice 3 (D11): armed tracks, spur 1..128 -> mode (0 touch, 1 latch, 2 write); a new core generation (a new stand-in) starts empty
       punkte: new Map(),   // 1.12 Slice 3 (D12): "spur/ziel" -> { gemeldet: sample of the block end that sent the last point, halt: the held point or null }
-      lanen: new Set() };  // the fields that have a lane in the loaded playback, same keys
+      lanen: new Set(),    // the fields that have a lane in the loaded playback, same keys
+      ab: null };          // studio jam: the one pending /k/arr/laden_ab { b, nr, ab_beat, sample, spaet } or null
     // 1.12 Slice 3 test hook: declares the lanes (pairs [spur, ziel]) as a load would; overridden fields without a lane go (D6) with /e/auto 0
     K.arrLanen = (paare) => { lanenTauschen(K, new Set(paare.map(([sp, z]) => `${sp}/${AUTO_ZIELE.indexOf(z)}`))); };
     // 1.12 Slice 3 test hook (D12, INTERFACES 5.13 /e/auto_punkt): a grip of the hand with its project beat and value, as the core sees it inside the current block.
@@ -231,6 +261,7 @@ const modul = {
     const a = K.arr;
     a.punkte.clear();   // the rate windows count in samples of the old axis
     zelleAbbrechen(K, 0);   // loop deck V0: pending launches count in samples of the old axis
+    abVerwerfen(K, 0);   // studio jam: a pending laden_ab counts in beats of the old axis
     if (!a.freeze || K.mutation.has('arr_freeze_set_neu_bleibt')) return;
     a.status = 0;
     freezeEnde(K, 0, false);
@@ -240,15 +271,16 @@ const modul = {
     '/k/arr/laden': (K, a, b) => {
       if (!(a.nr >= 0)) return K.q(b, 6, 'ausserhalb_bereich');
       K.q(b, 1);   // like beidesQ, but the lane events of a load follow the receipt 3 (as in the core: events leave at the end of the cycle)
-      K.sofortQ.push(() => {
-        const s = K.stempel;
-        K.arr.nr = a.nr;
-        if (K.arr.freeze) { K.arr.status = 0; freezeEnde(K, s, false); }
-        K.q(b, 3);
-        melde(K, s);
-        const lanen = lanenAusDatei(K, a.nr);
-        if (lanen) lanenTauschen(K, lanen);
-      });
+      K.sofortQ.push(() => ladenTausch(K, K.stempel, a.nr, b));
+    },
+    // Studio jam (§4.11): like /k/arr/laden, but the swap waits for the master beat ab_beat. 1 at once; 3 at the swap (5 first when ab_beat had passed); 7 abbruch when replaced or dropped
+    // (the pending load is separate from a plain load, which swaps at once and leaves it); 6 ki_gestoppt at the beat for cypher during Stop Cypher. The stand-in reads no file.
+    '/k/arr/laden_ab': (K, a, b) => {
+      if (!(a.nr >= 0) || !(Number.isFinite(a.ab_beat) && a.ab_beat >= 0)) return K.q(b, 6, 'ausserhalb_bereich');
+      abVerwerfen(K, K.jetzt);
+      K.q(b, 1);
+      const sample = llround(K.uhr.sample(a.ab_beat));
+      K.arr.ab = { b, nr: a.nr, ab_beat: a.ab_beat, sample: Math.max(sample, K.jetzt), spaet: sample < K.jetzt };
     },
     '/k/arr/start': (K, a, b) => {
       if (!(a.start_beat >= 0) || !(a.quant >= 0 && a.quant <= 2)) return K.q(b, 6, 'ausserhalb_bereich');
@@ -271,7 +303,7 @@ const modul = {
     },
     '/k/arr/stopp': (K, a, b) => {
       if (!(a.quant >= 0 && a.quant <= 2)) return K.q(b, 6, 'ausserhalb_bereich');
-      beidesQ(K, b, (s) => { startAbbrechen(K, s, 'abbruch'); K.arr.status = 0; freezeEnde(K, s, false); });
+      beidesQ(K, b, (s) => { startAbbrechen(K, s, 'abbruch'); K.arr.status = 0; freezeEnde(K, s, false); abVerwerfen(K, s); });
     },
     '/k/arr/loop': (K, a, b) => {
       if ((a.an !== 0 && a.an !== 1) || !(a.von_beat >= 0) || !(a.bis_beat - a.von_beat >= 1)) return K.q(b, 6, 'ausserhalb_bereich');
@@ -420,7 +452,7 @@ const modul = {
     if (Math.ceil(s0 / ZELLE_ABSTAND) * ZELLE_ABSTAND < s1) for (const spur of K.arr.zellen.keys()) zelleMelde(K, spur);   // loop deck V0: 2 Hz per track in the map
   },
   punkte(K, s0, s1) {
-    return [...modul._transport(K, s0, s1), ...zellenPunkte(K, s0, s1)];
+    return [...modul._transport(K, s0, s1), ...zellenPunkte(K, s0, s1), ...abPunkte(K, s0, s1)];
   },
   // the transport's own points (start onset, end of a freeze)
   _transport(K, s0, s1) {

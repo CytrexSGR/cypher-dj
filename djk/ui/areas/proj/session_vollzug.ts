@@ -122,6 +122,7 @@ export async function vollziehe(this: ProjSitzung, o: Offen, quelle: Quelle, reg
   }
   this.hosts.abgleich(neu);                  // plan 1.11 task 7: after the playback is loaded (a removed stage is gone from the core before its host stops)
   this.ctx.verteile({ a: 'proj', f: { slug: o.slug, rev: neu.rev, label: w.eintrag.label, quelle } });
+  this.jam.nachAenderung(alt, neu);   // studio jam: the stored scenes changed (a save, an undo ...)
   if (nach.length) {
     // the core refused a container source after the swap: the change is taken back (one undo step), so a refusal never leaves the project changed
     const grund = { fehler: 'kern_lehnt_ab', text: 'the core refused the container change; the project was set back', container: nach[0].container,

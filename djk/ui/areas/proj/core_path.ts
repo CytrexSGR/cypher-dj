@@ -120,6 +120,13 @@ export class KernWeg {
     const id = this.ctx.sende('/k/arr/laden', { quelle, nr });
     return this.ctx.warteQuittung(id, this.beat() + WEIT_BEATS);
   }
+  // Studio jam: like laden, but the core swaps the playback when its master beat reaches abBeat (receipt 3; 5 when the beat had passed; 7 when a newer
+  // one replaced it). Receipt 1 is only "pending", so it is not waited out: the wait ends at the first other receipt, and the cap follows the distance.
+  async ladenAb(nr: number, abBeat: number, quelle: Quelle): Promise<Quittung> {
+    const id = this.ctx.sende('/k/arr/laden_ab', { quelle, nr, ab_beat: abBeat });
+    const maxMs = Math.max(0, (abBeat - this.beat()) * 60000 / this.bpm()) + 2000;
+    return this.ctx.warteQuittung(id, undefined, false, maxMs);
+  }
   // Container core (§4.10): what feeds container 1..4 (A..D): art 0 empty, 1 player, 2 module. The receipt is final at once (status 6 = refused).
   async containerQuelle(container: number, art: number, quelle: Quelle): Promise<Quittung> {
     const id = this.ctx.sende('/k/container/quelle', { quelle, container, art });

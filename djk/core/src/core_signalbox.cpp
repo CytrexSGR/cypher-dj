@@ -781,7 +781,7 @@ bool Kern::auto_uebersteuern(int spur, int feld, bool uebersteuern) {
 void Kern::audio(int64_t n0, int n) {
   const Karte& karte = plan_.karte();
   for (int off = 0; off < n;) {
-    const int m = std::min(n - off, MIX_BLOCK);
+    const int m = arr_ab_teil(n0 + off, std::min(n - off, MIX_BLOCK));  // studio jam: cut at the sample of a pending swap, which runs before this sub-block
     const int64_t s0 = n0 + off;
     ein_bank_.messe(s0, off, m);  // I08: Spitzen und Flanke der Eingänge ein_1..4
     // Hand am Versatz (§7.3 Punkt 1, ADR 023 Punkt 2): jeder Griff wirkt an seinem Sample, nicht am Blockanfang

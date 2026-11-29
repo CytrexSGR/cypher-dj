@@ -28,6 +28,10 @@ Replace `/path/to/cypher-dj` with your checkout. Restart the session; the tools 
 }
 ```
 
+**Hermes Agent**, one script: `bash hermes/install.sh` installs a profile named `music` that carries the MCP server, the three
+studio skills and a short operating manual for the model. Choose a model with `hermes -p music setup`, then
+`hermes -p music chat`. Details in [`hermes/README.md`](../../hermes/README.md).
+
 `--seite` is the address of the studio page. A second studio instance on another port gets its own entry with its own
 `--seite`. If the studio is not running, every tool answers that the page cannot be reached: start the studio, not the agent.
 

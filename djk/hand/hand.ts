@@ -17,6 +17,7 @@ import { WERKZEUGE_BIBLIOTHEK } from './hand_library.ts';
 import { WERKZEUGE_PROJ } from './hand_proj.ts';
 import { WERKZEUGE_PROJ_CLIPS } from './hand_proj_clips.ts';
 import { WERKZEUGE_SAMPLER } from './hand_sampler.ts';
+import { WERKZEUGE_JAM } from './hand_jam.ts';
 
 let aufrufZaehler = 0;
 const W: Werkzeug[] = [
@@ -25,6 +26,7 @@ const W: Werkzeug[] = [
   ...WERKZEUGE_PROJ,
   ...WERKZEUGE_PROJ_CLIPS,
   ...WERKZEUGE_SAMPLER,
+  ...WERKZEUGE_JAM,
 ];
 
 // Ergebnis → MCP: HTTP ≥ 400 oder eine Quittung mit Fehlerstatus ist ein Werkzeugfehler mit Grund
@@ -75,7 +77,7 @@ serveStdio(() => {
     const w = W.find((x) => x.name === req.params.name);
     if (!w) return { content: [{ type: 'text', text: `unknown tool ${req.params.name}` }], isError: true };
     const args = (req.params.arguments ?? {}) as Json;
-    const kopf = { werkzeug: w.name, aktion: typeof args.aktion === 'string' ? args.aktion : null, aufruf: `${AUFRUF_PRAEFIX}-${++aufrufZaehler}` };
+    const kopf = { werkzeug: w.name, aktion: w.aktion?.(args) ?? (typeof args.aktion === 'string' ? args.aktion : null), aufruf: `${AUFRUF_PRAEFIX}-${++aufrufZaehler}` };
     try { return antwort(await AUFRUF.run(kopf, () => w.lauf(args))); }
     catch (e) { return { content: [{ type: 'text', text: JSON.stringify({ fehler: 'seite_nicht_erreichbar', text: (e as Error).message, seite: SEITE }) }], isError: true }; }
   });

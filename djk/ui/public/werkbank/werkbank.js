@@ -23,6 +23,7 @@ import { bindeExport } from './export.js';
 import { bindeZuSeq } from './zu_seq.js';
 import { bindeAnalyse } from './analysis.js';
 import { bindeKlangRunde } from './sound_runde.js';
+import { bindeJam } from './jam.js';
 import { fokus } from '../controller_fokus.js';
 
 export const WERKBANK_TEXT = {
@@ -38,11 +39,12 @@ export const istModul = (p) => p?.werkbank?.schema === 1;
 
 // The order is the contract (D15): top bar, shelf, tracks, notes, sound plumbing (panel source, faces, cut strip), the cut/kit dialog, the windows, the dock.
 // EXPORT, then TO SEQ DECK, then ANALYZE, then FIND SOUND, then the SHELF button append their controls to the top bar in this order (the dock and the windows use what sound.js puts on ctx).
-const BINDER = [bindeKopf, bindeRegal, bindeSpuren, bindeRaster, bindeKlang, bindeSchnittKit, bindeFenster, bindeDock, bindeExport, bindeZuSeq, bindeAnalyse, bindeKlangRunde, bindeRegalSchublade];
+const BINDER = [bindeKopf, bindeRegal, bindeSpuren, bindeRaster, bindeKlang, bindeSchnittKit, bindeFenster, bindeDock, bindeExport, bindeZuSeq, bindeAnalyse, bindeKlangRunde, bindeRegalSchublade, bindeJam];
 
 const GERUEST = `
 <div class="w-kopf" data-w="kopf" role="toolbar" aria-label="Workbench"></div>
 <div class="w-pan w-spuren" data-w="spuren" aria-label="Tracks"></div>
+<div class="w-pan w-jam" data-w="jam-feld" aria-label="Pattern" hidden></div>
 <div class="w-pan w-noten" data-w="noten" aria-label="Notes"></div>
 <div class="w-pan w-dock" data-w="dock" aria-label="Device dock"></div>
 <div class="w-klang" data-w="klang" aria-label="Sound" hidden></div>
@@ -55,7 +57,7 @@ const GERUEST = `
 const lies = (k, v) => { try { return localStorage.getItem(k) ?? v; } catch { return v; } };
 const merke = (k, v) => { try { localStorage.setItem(k, v); } catch { /* without storage: only now */ } };
 
-export function bindeWerkbank({ post, wurzel = document.querySelector('#werkbank'), frage = (t) => globalThis.confirm?.(t) ?? false, zeigeDj = () => {} }) {
+export function bindeWerkbank({ post, wurzel = document.querySelector('#werkbank'), frage = (t) => globalThis.confirm?.(t) ?? false, zeigeDj = () => {}, zeigeProduktion = () => {} }) {
   wurzel.innerHTML = GERUEST;
   const $ = (n) => wurzel.querySelector(`[data-w="${n}"]`);
   // projekt: the open module or null; fremd: a project that is no module is open (the empty state says so, nothing is written to it)
@@ -76,7 +78,7 @@ export function bindeWerkbank({ post, wurzel = document.querySelector('#werkbank
   const kopf = new Kopf();
   let arrZeit = null;
   const ctx = {
-    st, $, holeJson, holeGet, melde, lies, merke, antwortText, frage: (t) => frage(t), zeigeDj: () => zeigeDj(),
+    st, $, wurzel, holeJson, holeGet, melde, lies, merke, antwortText, frage: (t) => frage(t), zeigeDj: () => zeigeDj(), zeigeProduktion: () => zeigeProduktion(),
     beimProjekt: [], beimEreignis: [], vorBild: [], beiWahl: [], beimSichtwechsel: [],
     info: () => null,   // task 4 (bindeSpuren) replaces it with the instrument info cache
   };

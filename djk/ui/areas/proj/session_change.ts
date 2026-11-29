@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { JAM_TAKTE } from '../../project/jam_loop.ts';
 import path from 'node:path';
 import type { AnalyseEintrag, AnalyseEnde, Anforderung, Wunsch } from './analysis.ts';
 import { type Anfrage, ausCache, uebersetzeAusCache, vorlauf } from './pattern_run.ts';
@@ -119,7 +120,8 @@ export async function musterVorlauf(this: ProjSitzung, befehle: unknown[], proje
     const x = b as Koerper;
     const g = typeof x.clip_id === 'string' ? sucheClip(projekt, x.clip_id) : undefined;
     const code = typeof x.code === 'string' ? x.code : g?.clip.art === 'midi' ? g.clip.muster?.code : undefined;
-    const takte = typeof x.takte === 'number' ? x.takte : g ? g.clip.laenge_beats / 4 : null;
+    const entwurf = g?.clip.art === 'midi' && g.clip.muster?.loop_takte !== undefined;   // a song draft clip: 32 bars, as the jam
+    const takte = x.jam === true || entwurf ? JAM_TAKTE : typeof x.takte === 'number' ? x.takte : g ? g.clip.laenge_beats / 4 : null;   // jam: always 32 bars
     if (typeof code === 'string' && code.trim() !== '' && code.length <= 8192 && (takte === null || (Number.isFinite(takte) && takte > 0))) {
       bekannt.push({ code, takte });
     }

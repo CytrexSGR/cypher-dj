@@ -1,6 +1,6 @@
 ---
 name: djk-live
-description: 'Use when a human wants to make music live with you in the cypher-dj studio: "play something", "build it up", "give me drums", "now a piano", "quieter", "more reverb", "acid", "keep going on your own", "stop everything". Also when they redirect or take over while you play and then hand the controls back, and when something sounds off-beat, inaudible, stressful or on the wrong channel. Not for building new studio features, and not for producing finished songs.'
+description: 'Use when a human wants to make music live with you in the cypher-dj studio: "play something", "build it up", "give me drums", "now a piano", "quieter", "more reverb", "acid", "keep going on your own", "stop everything". Also when they redirect or take over while you play and then hand the controls back, and when something sounds off-beat, inaudible, stressful or on the wrong channel. A jam that should become a song, played in a module with eight tracks, belongs to djk-jam. Not for building new studio features, and not for producing finished songs.'
 ---
 
 # djk live: playing with a human
@@ -171,6 +171,13 @@ every layer of an arc): the name is what the human reads on the channel strip, f
 5. `mischung {takte: 4, ziel}` checks the master once in a while (sub to air against the genre curve, key match, peak); it
    changes nothing, and the curves are rough.
 
+**A 32-bar shape that carried again and again:** bars 1 to 8 restate the patterns that already run, so the arc opens
+without a seam; bar 9 adds one drive layer with `.rein(4)` (16th hats over the 8ths) and a `fahrten` ride that closes one
+channel's `filter` across those eight bars; bar 17 a 2 to 4 bar `bruch` whose `behalte` names only the streams that stay;
+the drop brings the drums back with `.rein(2)` on the new element while the ride opens the filter again. A replaced
+layer needs `bis_takt`: layers on one stream stack. Often the strongest moment is the thinnest one: a few bars of a held
+chord alone. A new voice (a Baukasten graph on stream 5) changes a piece more than any pattern edit; bring it in early.
+
 ## Keep the channels honest
 
 DRUMS, BASS and MELODY are groups in the human's head. Each channel carries one instrument. If something has to go onto
@@ -222,6 +229,30 @@ After a core restart the four container channel faders (`deck/1`, `deck/2`, `pad
 a stream on a live place measures at its track and group but is silent at `pm` and `master` until its container fader
 is raised again (as a ramp of at least 1 bar). `aufbau laden` raises them: it opens the four faders as 2-bar ramps; a fader on a track place needs a hearing check and then comes back under `ausgelassen` with `kein_hoerschein`. A restart also creates a new agent key; an MCP server started before it
 must be reconnected.
+
+## From the jam to a production project
+
+A jam that is meant to become a song does not start here: play it in a module with the tool `jam` and the skill `djk-jam`.
+The rest of this section is the way out of a live set that already runs on the DJ streams.
+
+The live container IS the open project: its strips carry the streams and the modules. Opening or creating another project
+takes them away and the room falls silent, although the patterns keep running. While the live container sounds, the
+studio refuses that switch for you with `live_laeuft`. The way through:
+
+1. Save: `aufbau sichern {name}` and `szene sichern {name}` (both cheap, neither changes the sound). The pattern texts
+   from `studio` are the deepest copy: they are what `clip_aus_muster` writes into a production project.
+2. Say in a message of its own that the room will go silent for the production step, and wait for a word.
+3. `stille` (saves `_vor_stille` by itself), then the whole production block in one go.
+4. `aufbau laden {name}` brings the jam back in one call; check with `pegel`.
+
+Hopping between live and production costs the room every time. Production tracks render offline from `kit`, RB-338 and
+Baukasten graphs; a Surge track needs the production hosts (`instrumente {produktion: [1]}`, else `wirt_fehlt`).
+
+## Surprises worth knowing
+
+`references/studio-gotchas.md` lists tool behaviour that does not do what it looks like (effects on one stream, chord
+patches, arcs, measuring). Read it before you reach for FX, a chord patch or a mix verdict. When a call surprises you,
+add a line there: what you tried, what came back, what to do instead.
 
 ## Without the MCP server
 

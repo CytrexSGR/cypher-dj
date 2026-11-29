@@ -32,6 +32,7 @@ HIER = pathlib.Path(__file__).resolve().parent
 ECHTZEIT = [
     "src/core.cpp",
     "src/core_arr.cpp",
+    "src/core_arr_ab.cpp",   # studio jam: the pending playback and its swap inside the block
     "src/arrangement.cpp",
     "src/arr_voices.cpp",
     "src/arr_launcher.cpp",   # loop deck K2/K3: launcher voices run in the callback

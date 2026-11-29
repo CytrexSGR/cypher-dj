@@ -19,7 +19,7 @@ test('wirt_fehlt: /proj/freeze ohne Wirt arr1 → 409 mit Text, nichts gesendet,
   const a = await aufbau(t, { tempo: 120, mitWirt: false });
   const r = await ruf(() => a.ausgabe.freeze({ spur_id: 's3', an: true }));
   assert.deepEqual([r.code, r.body.fehler], [409, 'wirt_fehlt']);
-  assert.match(r.body.text, /production slot 1 is not running; start it with djk-instrumente --arr1$/);
+  assert.match(r.body.text, /production slot 1 is not running; start it with djk-instrumente --arr1 \(agent tool: instrumente\)$/);
   assert.ok(GRUND_TEXT.wirt_fehlt.includes('arr1') && GRUND_TEXT.wirt_fehlt.includes('arr2'), 'auch der Rückfalltext in http/reasons.ts steht (1.9: beide Slots)');
   assert.ok(GRUND_TEXT.wirt_fehler.includes('arr1') && GRUND_TEXT.wirt_fehler.includes('arr2'), '1.9: the text of wirt_fehler');
   assert.equal(a.freezes().length, 0, 'kein /k/arr/freeze');
@@ -95,7 +95,7 @@ test('AK-W4 wirt_fehlt per slot: only arr1 running -> the slot-1 track freezes, 
   schreibeWirtStatus(a.wirtDir, { slot: 1, pid: (await starteWirtProzess(t)).pid });
   const z = await frage(a, 's4');
   assert.deepEqual([z.code, z.body.fehler], [409, 'wirt_fehlt']);
-  assert.match(z.body.text, /production slot 2 is not running; start it with djk-instrumente --arr2$/);
+  assert.match(z.body.text, /production slot 2 is not running; start it with djk-instrumente --arr2 \(agent tool: instrumente\)$/);
   assert.equal(a.freezes().length, 0, 'the refusal came before any core command');
   assert.equal((await frage(a, 's3')).code, 200, 'slot 1 is alive: its track freezes');
   assert.equal(a.freezes().length, 1);
@@ -104,7 +104,7 @@ test('AK-W4 wirt_fehlt per slot: only arr1 running -> the slot-1 track freezes, 
   schreibeWirtStatus(b.wirtDir, { slot: 2, pid: (await starteWirtProzess(t)).pid });
   const e1 = await frage(b, 's3');
   assert.deepEqual([e1.code, e1.body.fehler], [409, 'wirt_fehlt']);
-  assert.match(e1.body.text, /--arr1$/);
+  assert.match(e1.body.text, /--arr1 \(agent tool: instrumente\)$/);
   assert.equal((await frage(b, 's4')).code, 200, 'slot 2 alive: its track freezes');
 });
 
@@ -140,7 +140,7 @@ test('AK-W4 export and loudness check the slots of the tracks they must freeze, 
   for (const was of ['exportiere', 'lautheit']) {
     const r = await ruf(() => a.ausgabe[was]({}));
     assert.deepEqual([r.code, r.body.fehler], [409, 'wirt_fehlt'], was);
-    assert.match(r.body.text, /--arr2$/);
+    assert.match(r.body.text, /--arr2 \(agent tool: instrumente\)$/);
     assert.equal(a.freezes().length, 0, `${was}: the slot-1 track was NOT frozen before the slot-2 host was found missing`);
     assert.equal(a.projekt().spuren.find((x) => x.id === 's3').freeze, null, 'nothing stored');
   }

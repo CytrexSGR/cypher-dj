@@ -1,0 +1,27 @@
+# Hermes profile "music": plays and produces in a running Cypher DJ studio.
+# No model is set here on purpose: choose one with `hermes -p music setup` or `hermes -p music model`.
+
+agent:
+  # The studio is the whole workplace: no shell, no files, no browser.
+  disabled_toolsets:
+    - terminal
+    - file
+    - code_execution
+    - browser
+    - web
+    - image_gen
+    - delegation
+    - cronjob
+    - computer_use
+    - kanban
+    - connections
+
+mcp_servers:
+  djk-hand:
+    command: node
+    args:
+      - ${CYPHER_DJ_HOME}/djk/hand/hand.ts
+      - --seite
+      - http://127.0.0.1:47300
+    # `warte` and the offline measurements answer after bars or after a render, not at once.
+    timeout: 900

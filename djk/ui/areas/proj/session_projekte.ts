@@ -231,8 +231,16 @@ export function liveOeffnenOhneTempo(this: ProjSitzung, quelle: Quelle, bestaeti
 
 // The live container plays a loop in a set: while its transport runs (status 1 or 2) and a deck plays, opening or creating another project would
 // stop it. Cypher is always refused; Andreas only with bestaetigt (the page's confirm), then the switch goes through and stops the transport as always.
+// A live set without a transport sounds too: the streams and modules play through the strips of the live container, and those strips leave with it.
+// So Cypher is also refused while the open live container is audible (a track, a group or its master peaked within the last two seconds). Andreas is
+// not asked here: he hears the room, and the page keeps its own confirm for the running transport.
 export function sperreLiveLaeuft(this: ProjSitzung, quelle: Quelle, bestaetigt: boolean): void {
   const a = this.lage.arr;
+  if (this.offen?.projekt.live && quelle === 'cypher' && this.lage.projektKlingt()) {
+    throw new ProjFehler(409, 'live_laeuft', { text: 'the live container is sounding; another project would take its strips away and the room '
+      + 'would fall silent. Save the set first (aufbau sichern, szene sichern), say what you are about to do and wait for a word, then silence it yourself '
+      + '(stille) or let the person switch on the page. aufbau laden brings the set back' });
+  }
   if (!this.offen?.projekt.live || !a || !(a.status === 1 || a.status === 2) || !this.lage.djLaeuft()) return;
   if (quelle === 'andreas' && bestaetigt) return;
   throw new ProjFehler(409, 'live_laeuft', { text: 'the live container is running while a deck plays; opening another project would stop it '

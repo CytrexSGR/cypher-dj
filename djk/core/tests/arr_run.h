@@ -41,6 +41,19 @@ struct Lauf : k35::Lauf {
     b.arr_nr = nr;
     return sende(b);
   }
+  // studio jam: /k/arr/laden_ab, the twin of laden() with an = 1 and the master beat of the swap in ab_beat
+  int64_t laden_ab(int64_t nr, const std::string& spuren, double ab_beat, const char* quelle = "andreas") {
+    ordner.wiedergabe(nr, spuren);
+    cdj::ArrLadeErgebnis e = cdj::lade_wiedergabe(ordner.pfad, nr, cache);
+    PRUEF(e.snap != nullptr);
+    if (!e.snap) return -1;
+    cdj::Befehl b = neu(cdj::Befehl::ARR_LADEN, quelle);
+    b.zeiger = e.snap.release();
+    b.arr_nr = nr;
+    b.an = 1;
+    b.ab_beat = ab_beat;
+    return sende(b);
+  }
   // 1.10: Wiedergabe /2 mit Gruppen-Liste (JSON-Elemente ohne eckige Klammern)
   int64_t laden2(int64_t nr, const std::string& spuren, const std::string& gruppen, const char* quelle = "andreas") {
     ordner.wiedergabe2(nr, spuren, gruppen);

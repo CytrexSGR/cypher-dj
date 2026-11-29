@@ -16,6 +16,7 @@ import {
   notenAn, setzeBefehle, dupliziereBefehle, ziehWerte, ziehBefehle, rampeWerte, rampeBefehle, cursorBewegung, bereichDaten, bereichBefehl, bereichAusBefehl,
   WERKZEUGE_NOTE, kopfZelle, laengeBefehle, langeNoteBefehle, schiebeNotenBefehle, akkordBefehle, formeBefehle, arpBefehle, findeTonart,
 } from './grid_seq.js';
+import { JAM_TEXT } from './jam_logic.js';
 import { TON_NAMEN, SKALEN, SKALA_TEXT, ARP_MODI, akkord, tonartOk, tonartText } from '../harmonie.js';
 import {
   fenster, blaettere, taktWahl, leiste, zaehlung, drumZeilen, tonZeilen, startOben, radOben, oktavLeiste, zustand, zellen, wertZellen, musterTakte, zuLang,
@@ -304,7 +305,8 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
     // LENGTH exists in the note and slice grids, REVERSE and PITCH in the slice grid only, a knob lane while its knob has one
     if (!TABS[art].includes(ts.feld) && !knopfLanes(a).includes(knopfNr(ts.feld))) a.feld = ts.feld = 'vel';
     akt = a;
-    const text = zust === 'gesperrt' ? `<p class="w-rtext" data-w="r-text">${RASTER_TEXT.gesperrt}</p>` : '';
+    const hinweis = zust === 'gesperrt' ? RASTER_TEXT.gesperrt : zust === 'strudel' ? JAM_TEXT.nurStrudel : '';
+    const text = hinweis ? `<p class="w-rtext" data-w="r-text">${hinweis}</p>` : '';
     host.innerHTML = `${kopfHtml(a)}${text}<div class="${klassen('w-raster', `sicht-${f.sicht}`, REIHEN_ART(art) && 'reihen', zust !== 'muster' && 'gesperrt')}" data-w="r-raster">${leisteHtml(a)}${bereichHtml(a)}${zaehlungHtml(a)}${zeilenHtml(a)}${wertHtml(a)}</div>`;
     setzeKopf(kopfSchrittJetzt(performance.now()));
   }

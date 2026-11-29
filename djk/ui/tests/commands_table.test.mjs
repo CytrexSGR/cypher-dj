@@ -15,6 +15,7 @@ import { TRACKER } from '../project/commands_tracker.ts';
 import { LOOPDECK } from '../project/commands_loopdeck.ts';
 import { CONTAINER } from '../project/commands_container.ts';
 import { AUDIO_NOTEN } from '../project/commands_audio_notes.ts';
+import { JAM } from '../project/commands_jam.ts';
 import { neuesProjekt } from '../project/model.ts';
 import { mergeTabellen, PRO_BEFEHL as REGISTER } from '../project/commands_helpers.ts';
 import fs from 'node:fs';
@@ -92,8 +93,10 @@ const NAMEN_MIDI = ['midi_stufe_setzen'];
 const NAMEN_HARMONIE = ['harmonie_setzen'];
 // the modulator commands (family AUTO, strand 6 task 1.1)
 const NAMEN_MOD = ['mod_aendern', 'mod_loeschen', 'mod_neu'];
+// the studio jam commands (family JAM, studio jam stage 1: the rest, STEP source, hand notes, scenes)
+const NAMEN_JAM = ['clip_ruht', 'jam_noten_setzen', 'jam_szene_loeschen', 'jam_szene_setzen', 'jam_szene_umbenennen', 'muster_hand'];
 const NAMEN_ALLE = [...NAMEN_MAIN, ...NAMEN_SZENEN, ...NAMEN_TRACKER, ...NAMEN_ABSCHNITTE, ...NAMEN_VERBUND, ...NAMEN_FX, ...NAMEN_LOOPDECK,
-  ...NAMEN_CONTAINER, ...NAMEN_SESSION, ...NAMEN_STECKFELD, ...NAMEN_AUDIO_NOTEN, ...NAMEN_ABGABE, ...NAMEN_ROLLE, ...NAMEN_MARKER, ...NAMEN_PLUGIN, ...NAMEN_MIDI, ...NAMEN_HARMONIE, ...NAMEN_MOD];
+  ...NAMEN_CONTAINER, ...NAMEN_SESSION, ...NAMEN_STECKFELD, ...NAMEN_AUDIO_NOTEN, ...NAMEN_ABGABE, ...NAMEN_ROLLE, ...NAMEN_MARKER, ...NAMEN_PLUGIN, ...NAMEN_MIDI, ...NAMEN_HARMONIE, ...NAMEN_MOD, ...NAMEN_JAM];
 
 test('PRO_BEFEHL holds the 82 commands of the table before the split plus the 3 scene commands, the tracker command, the 8 time and section commands the 2 linked-clip commands and the effect command, the 8 loop deck commands, the 3 container commands, the 7 session commands, the 4 note editor commands, the release metadata command, the 2 piano roll tool commands and the 2 marker commands', () => {
   assert.equal(NAMEN_MAIN.length, ZAHLEN.befehle_main, pinText('NAMEN_MAIN length differs from tests/zaehlstaende.json'));
@@ -104,7 +107,7 @@ test('PRO_BEFEHL holds the 82 commands of the table before the split plus the 3 
 });
 
 test('every command is defined in exactly one family table; BEFEHL_NAMEN is the key list of the registry', () => {
-  const familien = { SPUR, CLIP, GRUPPE, INSERT, AUTO, TRANSPORT, SZENEN, TRACKER, LOOPDECK, CONTAINER, SESSION, AUDIO_NOTEN };
+  const familien = { SPUR, CLIP, GRUPPE, INSERT, AUTO, TRANSPORT, SZENEN, TRACKER, LOOPDECK, CONTAINER, SESSION, AUDIO_NOTEN, JAM };
   for (const [name, t] of Object.entries(familien)) assert.ok(Object.keys(t).length > 0, `${name} is not empty`);
   const alle = Object.values(familien).flatMap((t) => Object.keys(t));
   assert.equal(new Set(alle).size, alle.length, 'no command twice');

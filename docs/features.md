@@ -271,8 +271,13 @@ of the beta. The short version is the [README](../README.md).
 - A skill for Claude Code in [`skills/djk-live/`](skills/djk-live/SKILL.md) that teaches an agent how to play
   *with* a human: think about what a move does before making it, crossfade instead of swapping, one change
   every 8 bars and announce it first. A second skill, [`skills/track-analysis/`](skills/track-analysis/SKILL.md), teaches how
-  to measure a track's tempo, grid and phase and cut it into loops and one-shots that close cleanly. Copy a folder into the
+  to measure a track's tempo, grid and phase and cut it into loops and one-shots that close cleanly. A third,
+  [`skills/djk-production/`](skills/djk-production/SKILL.md), is the working loop for building a track in the arrangement: read,
+  change with one command list, play, measure, correct. Copy a folder into the
   skills folder of Claude Code (`.claude/skills` in your home directory) to use it
+- A ready profile for [Hermes Agent](hermes/README.md), `music`: the three skills, a short operating manual for the model and
+  the studio's MCP server in one install command. It has no shell and no file access; the studio is its whole workplace. The
+  model is your choice
 
 ## Own instruments and effects
 
@@ -371,6 +376,14 @@ The lists above are the headline. Also in there:
   has an insert chain of up to five effects, an instrument can be swapped while its notes stay, and a shelf drawer
   holds the saved modules (SAVE AS keeps a copy, DELETE moves a module to a bin folder). EXPORT WAV and EXPORT MIDI
   write the module as a sum and per track
+- **Jam (STUDIO, LAB)**: each track of a module can take its notes from Strudel text instead of the grid. A pattern field
+  above the notes holds the text; a change lands on the next bar line, so it never cuts a bar in half. A REST key silences a
+  track without touching its text, and switching a track back to STEP keeps the text, greyed out. A jam head shows the take, the
+  bar and what is pending. Scenes save what every track plays (text, notes or rest) and launch it on the next bar; a scene is
+  renamed from its context menu. Everything that is played is written into a log of the take, with the label of each change and
+  who made it (you or Cypher), so a jam is never lost and can become a song: TO PRODUCTION builds a new project from a take or from a scene order, with the
+  arrangement running as the take did, a marker per scene and every pattern clip keeping its text (tempo changes and fader moves in the
+  take are not carried over). The agent plays the same module with the tool `jam` and the skill [`skills/djk-jam/`](skills/djk-jam/SKILL.md)
 - **Step sequencer (STUDIO)**: on a drum track every row has its own length, so rows of different length drift
   against each other, its own swing, a direction (forward, or forward and back) and SHIFT buttons that move its hits
   by a step. Per step: velocity, chance, offset and roll (several hits inside one step), shown in the step and
@@ -450,7 +463,7 @@ The lists above are the headline. Also in there:
 - **Extra pattern streams**: five more channels (erz/5 to erz/7, erz/9 and erz/10) can each carry a Cypher
   Modular graph, started with `djk-start --strudel --bk-stroeme`; they can be recorded onto production tracks. The
   graph knobs can be learned onto a MIDI controller, and a project remembers which graph sits on which channel
-- **The agent's side**: 120 tools in the MCP server. Besides playing it can measure a deck behind its
+- **The agent's side**: 121 tools in the MCP server. Besides playing it can measure a deck behind its
   closed fader, read the levels of the last seconds, wait on the master clock for a number of bars, run
   automation tracks and ramps over bars, and cancel everything it started. The MCP tools have no proposal call: a plan
   is offered as a proposal through the conductor (`djk-spiel plan`), and the human accepts or rejects it with one key.
@@ -627,6 +640,7 @@ Features with a control in the page:
 - Plugin parameter learning and panels
 - ANALYZE window (a view of the analysis)
 - FIND SOUND: a variant round to improve a Cypher Modular sound
+- Jam in STUDIO: Strudel text on a track, rest, scenes, jam log, song draft from a take or a scene order
 - Remix device (graph on the FX 3 insert)
 - Traktor S8 (HID, displays, LEDs, loop deck mode) (its row in the CONTROLLERS list)
 - Akai LPD8 (its row in the CONTROLLERS list)
@@ -664,7 +678,8 @@ Labs features without a control in the page (hardware, operations, or only reach
 - Cypher Labor (experimental block)
 - Device tool `geraete_lage` (audio and MIDI inputs)
 - Demo overlay on the page (`ansage`)
-- Agent skills shipped with the public package (`djk-live`, `track-analysis`)
+- Agent skills shipped with the public package (`djk-live`, `djk-jam`, `djk-production`, `track-analysis`)
+- Hermes Agent profile `music` (`hermes/`): the studio's agent as a ready profile for any model
 - Command-line player for the agent (`player_cli`)
 - Emergency guide
 - Fast test tier (`fast.py`: only the tests a change touches)

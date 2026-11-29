@@ -381,6 +381,11 @@
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
       {"name": "nr", "typ": "i", "einheit": "nummer", "bereich": [0, null], "notiz": "Wiedergabe-Nummer der Instanz (D1 6.1): lädt <arr_ordner>/wiedergabe-<nr>.json, deren Schlüssel nr gleich ist; kein Pfad im OSC (D1 2.9)"}]},
+    {"adresse": "/k/arr/laden_ab", "typen": ",hsid", "abschnitt": "4.11", "richtung": "an_kern", "felder": [
+      {"name": "id", "typ": "h", "einheit": "kennung"},
+      {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
+      {"name": "nr", "typ": "i", "einheit": "nummer", "bereich": [0, null], "notiz": "playback number as in /k/arr/laden: loads <arr_ordner>/wiedergabe-<nr>.json and keeps it pending"},
+      {"name": "ab_beat", "typ": "d", "einheit": "beat", "bereich": [0.0, null], "notiz": "master beat axis (the axis of /uhr beat and of start_beat of /k/arr/start): the swap happens at the sample where the master beat reaches it, inside a block; receipts 1 pending, 3 at the swap, 5 when ab_beat had already passed (swapped at once), 7 abbruch when replaced or dropped, 6 ki_gestoppt at the beat for cypher during Stop Cypher"}]},
     {"adresse": "/k/arr/start", "typen": ",hsdi", "abschnitt": "4.11", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},

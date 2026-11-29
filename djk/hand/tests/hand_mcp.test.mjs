@@ -24,7 +24,7 @@ const NAMEN = ['lage', 'bestand', 'laden', 'deck_start', 'deck_stopp', 'sprung',
   'live_oeffnen', 'modul_export', 'modul_leeren', 'modul_stems', 'modul_stand', 'modul_tonart', 'modul_blend',
   'module_suchen', 'modul_einsetzen', 'modul_speichern',
   'oszilloskop', 'seq', 'tracker', 'sampler', 'proj_analyse', 'analyse_live', 'analyse_referenz', 'klang_runde', 'steckfeld', 'loopdeck', 'session',
-  'import_datei', 'bibliothek_bauen', 'proj_dateien', 'proj_umbenennen', 'proj_versionen', 'proj_version_sichern', 'proj_version_zurueck', 'kits', 'preset_vorhoeren', 'tags', 'verwandt', 'mix_aufnahme'];   // browser plan 2   // ANALYZE slices 1 and 2; FIND SOUND: klang_runde;   // live-module task 10; SEQ deck slice 1 task 6: seq; Sampler A1 task 9: sampler
+  'import_datei', 'bibliothek_bauen', 'proj_dateien', 'proj_umbenennen', 'proj_versionen', 'proj_version_sichern', 'proj_version_zurueck', 'kits', 'preset_vorhoeren', 'tags', 'verwandt', 'jam', 'mix_aufnahme'];   // browser plan 2   // ANALYZE slices 1 and 2; FIND SOUND: klang_runde;   // live-module task 10; SEQ deck slice 1 task 6: seq; Sampler A1 task 9: sampler
   //   // 1.16 rest U5; 1.9 T2.5 proj_kits; 1.14 comping S1 T9; D1 S2 (Spec 3.5), Paket 1.18 E-b, Paket 1.13 Warp, Slice 6 Stems
 
 async function aufbau(t, antworten, env) {
@@ -260,6 +260,31 @@ test('djk-hand instrumente: AUTO aus auf Strom 2 → auto_aus, Skript nicht geru
   const x = await c.callTool({ name: 'instrumente', arguments: { melodie: 'orgel' } });
   assert.equal(x.isError, true);
   assert.equal(fs.readFileSync(spur, 'utf8').split('\n').length - 1, 2);   // zwei Aufrufe; die ungültige Wahl ruft das Skript nicht
+});
+
+test('djk-hand instrumente produktion: starts only the production hosts (--arr1 --arr2), even with AUTO off on the live streams; bad lists and Stop Cypher call nothing', async (t) => {
+  const fs = await import('node:fs'); const os = await import('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-instr-')); const spur = path.join(dir, 'gerufen');
+  const skript = path.join(dir, 'djk-instrumente');
+  fs.writeFileSync(skript, `#!/bin/sh\necho "$@" >> ${spur}\necho "  wirt arr1    started"\n`, { mode: 0o755 });
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let gestoppt = false;
+  const lage = () => [200, { ki: { gestoppt }, studio: { stroeme: [{ strom: 2, autonom: false }, { strom: 3, autonom: false }] } }];
+  const { c } = await aufbau(t, (m, u) => (u === '/lage' ? lage() : undefined), { DJK_INSTRUMENTE: skript });
+  const r = await c.callTool({ name: 'instrumente', arguments: { produktion: [2, 1, 2] } });
+  assert.ok(!r.isError, r.content[0].text);
+  assert.equal(fs.readFileSync(spur, 'utf8').trim(), '--arr1 --arr2');
+  const eins = await c.callTool({ name: 'instrumente', arguments: { produktion: [1] } });
+  assert.ok(!eins.isError, eins.content[0].text);
+  assert.equal(fs.readFileSync(spur, 'utf8').trim().split('\n').at(-1), '--arr1');
+  for (const falsch of [{ produktion: [] }, { produktion: [3] }, { produktion: [1], melodie: 'surge' }]) {
+    const x = await c.callTool({ name: 'instrumente', arguments: falsch });
+    assert.equal(x.isError, true, JSON.stringify(falsch));
+  }
+  gestoppt = true;
+  const g = await c.callTool({ name: 'instrumente', arguments: { produktion: [1] } });
+  assert.equal(g.isError, true); assert.match(g.content[0].text, /gestoppt/);
+  assert.equal(fs.readFileSync(spur, 'utf8').trim().split('\n').length, 2, 'only the two valid calls reached the script');
 });
 
 test('djk-hand bibliothek/vorbereiten: Query an GET /mediathek, POST dann Status bis fertig', async (t) => {
@@ -1171,6 +1196,29 @@ test('djk-hand proj_zusammenfuehren (Automation Slice 2): lanes_verworfen from t
   assert.equal(JSON.parse(r.content[0].text).lanes_verworfen, 2);
 });
 
+test('djk-hand graphen: short list by default, art and text narrow it and add the text, name gives one full entry, an unknown name is graph_unbekannt', async (t) => {
+  const katalog = { graphen: [
+    { name: 'bass-acid', art: 'instrument', kategorie: 'bass', text: 'Acid bass with a squelchy filter.', regler_namen: { 1: 'Cutoff' } },
+    { name: 'juno-pad', art: 'instrument', kategorie: 'pad', text: 'Warm string pad.', regler_namen: { 1: 'Attack' } },
+    { name: 'fx-hall', art: 'effekt', kategorie: 'raum', text: 'Plate reverb.', regler_namen: { 1: 'Size' } },
+  ], uebersprungen: [], geladen: { 'erz/5': 'bass-acid' }, geladen_geprueft_vor_ms: 40 };
+  const { c } = await aufbau(t, (m, u) => (u === '/graphen' ? [200, katalog] : null));
+  const ruf = async (a) => { const r = await c.callTool({ name: 'graphen', arguments: a }); return { fehler: r.isError === true, j: JSON.parse(r.content[0].text) }; };
+  const kurz = await ruf({});
+  assert.deepEqual(kurz.j.graphen, [{ name: 'bass-acid', art: 'instrument', kategorie: 'bass' }, { name: 'juno-pad', art: 'instrument', kategorie: 'pad' },
+    { name: 'fx-hall', art: 'effekt', kategorie: 'raum' }]);
+  assert.deepEqual([kurz.j.zahl, kurz.j.gesamt, kurz.j.geladen], [3, 3, { 'erz/5': 'bass-acid' }]);
+  const eff = await ruf({ art: 'effekt' });
+  assert.deepEqual(eff.j.graphen, [{ name: 'fx-hall', art: 'effekt', kategorie: 'raum', text: 'Plate reverb.' }]);
+  assert.deepEqual((await ruf({ text: 'SQUELCHY' })).j.graphen.map((x) => x.name), ['bass-acid']);
+  assert.deepEqual((await ruf({ text: 'pad warm' })).j.graphen.map((x) => x.name), ['juno-pad'], 'every word must match');
+  assert.deepEqual((await ruf({ text: 'bass', art: 'effekt' })).j.graphen, []);
+  const eins = await ruf({ name: 'juno-pad' });
+  assert.deepEqual(eins.j.graphen, [katalog.graphen[1]]);
+  const weg = await ruf({ name: 'juno' });
+  assert.equal(weg.fehler, true); assert.match(JSON.stringify(weg.j), /graph_unbekannt/);
+});
+
 test('djk-hand S12: graphen reads GET /graphen, graph posts {kanal, name}; a kern refusal and ki_gestoppt become tool errors', async (t) => {
   const { c, gesehen } = await aufbau(t, (m, u) => {
     if (u === '/graphen') return [200, { graphen: [{ name: 'inst', art: 'instrument', regler_namen: {} }], uebersprungen: [], geladen: {} }];
@@ -1180,6 +1228,9 @@ test('djk-hand S12: graphen reads GET /graphen, graph posts {kanal, name}; a ker
   const g = await c.callTool({ name: 'graphen', arguments: {} });
   assert.ok(!g.isError, g.content[0].text);
   assert.equal(JSON.parse(g.content[0].text).graphen[0].name, 'inst');
+  assert.deepEqual(Object.keys(JSON.parse(g.content[0].text).graphen[0]).sort(), ['art', 'kategorie', 'name'], 'short by default');
+  const voll = JSON.parse((await c.callTool({ name: 'graphen', arguments: { voll: true } })).content[0].text);
+  assert.deepEqual(voll.graphen[0].regler_namen, {});
   const l = await c.callTool({ name: 'graph', arguments: { kanal: 'erz/3', name: 'inst' } });
   assert.ok(!l.isError, l.content[0].text);
   const e = await c.callTool({ name: 'graph', arguments: { kanal: 'erz/3', name: '' } });

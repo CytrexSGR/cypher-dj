@@ -72,9 +72,19 @@ export const WERKZEUGE_BIBLIOTHEK: Werkzeug[] = [
   { name: 'set_vorbereiten', description: 'Queue every not-yet-prepared track of a set for the workshop (two at a time, about a minute each). Returns how many were queued; watch progress with set_zeige.',
     inputSchema: { type: 'object', required: ['slug'], properties: { slug: { type: 'string' } } },
     lauf: (p) => http('POST', `/sammlungen/${encodeURIComponent(String(p.slug))}/vorbereiten`, {}) },
-  { name: 'instrumente', description: 'Load the Surge XT instruments into the RUNNING studio without stopping anything else: starts the bass and melody hosts, wires them to the core, and restarts only the bass (strom 2) and melody (strom 3) instances so they play into Surge instead of the sample kit. Patterns are kept and sound through Surge from the next bar (say so before). Drums, decks and the core keep running. Idempotent: already loaded parts are skipped. Afterwards klang works. Refused while Stop Cypher is set or AUTO of instance 2 or 3 is off. melodie: surge or fluegel (omitted: the melody host keeps the kind its status file says, Surge if there is none) ; fluegel = a real sampled grand piano (Ableton Core Library, 4 velocity layers) on the melody instance (strom 3) instead of Surge; switching only restarts the melody host, the pattern keeps playing. With fluegel klang does not work on melodie (no Surge there), velocity("<0.3 0.9>") picks the piano layer.',
-    inputSchema: { type: 'object', properties: { melodie: { type: 'string', enum: ['surge', 'fluegel'] } } },
+  { name: 'instrumente', description: 'Two jobs. (1) With produktion [1] and/or [2]: start the Surge hosts of the PRODUCTION slots arr1/arr2, which proj_freeze, proj_export and proj_lautheit need for a Surge track of the arrangement (without them wirt_fehlt); nothing live is touched. (2) Without produktion: load the Surge XT instruments into the RUNNING studio without stopping anything else: starts the bass and melody hosts, wires them to the core, and restarts only the bass (strom 2) and melody (strom 3) instances so they play into Surge instead of the sample kit. Patterns are kept and sound through Surge from the next bar (say so before). Drums, decks and the core keep running. Idempotent: already loaded parts are skipped. Afterwards klang works. Refused while Stop Cypher is set or AUTO of instance 2 or 3 is off. melodie: surge or fluegel (omitted: the melody host keeps the kind its status file says, Surge if there is none) ; fluegel = a real sampled grand piano (Ableton Core Library, 4 velocity layers) on the melody instance (strom 3) instead of Surge; switching only restarts the melody host, the pattern keeps playing. With fluegel klang does not work on melodie (no Surge there), velocity("<0.3 0.9>") picks the piano layer.',
+    inputSchema: { type: 'object', properties: { melodie: { type: 'string', enum: ['surge', 'fluegel'] },
+      produktion: { type: 'array', items: { type: 'integer', enum: [1, 2] }, description: 'start the Surge hosts of the PRODUCTION slots instead (1 = arr1, 2 = arr2): the hosts proj_freeze, proj_export and proj_lautheit need for a Surge track of the arrangement (refused wirt_fehlt without them). The live streams, bass and melody are not touched.' } } },
     lauf: async (p) => {
+      if (p.produktion !== undefined) {
+        const slots = Array.isArray(p.produktion) ? [...new Set(p.produktion)] : [];
+        if (!slots.length || !slots.every((x) => x === 1 || x === 2) || p.melodie !== undefined) {
+          return { code: 400, j: { fehler: 'argument_ungueltig', text: 'produktion: a list of 1 and/or 2, without melodie' } };
+        }
+        const l = (await http('GET', '/lage')).j as { ki?: { gestoppt?: boolean } };
+        if (l.ki?.gestoppt) return { code: 409, j: { fehler: 'gestoppt', text: 'Stop Cypher is set' } };
+        return instrumenteLaden(slots.sort().map((x) => `--arr${x}`));
+      }
       if (p.melodie !== undefined && p.melodie !== 'surge' && p.melodie !== 'fluegel') return { code: 400, j: { fehler: 'melodie', text: 'melodie: surge or fluegel' } };
       const l = (await http('GET', '/lage')).j as { ki?: { gestoppt?: boolean }; studio?: { stroeme?: Json[] } };
       if (l.ki?.gestoppt) return { code: 409, j: { fehler: 'gestoppt', text: 'Stop Cypher is set' } };

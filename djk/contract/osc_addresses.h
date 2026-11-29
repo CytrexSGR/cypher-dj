@@ -168,6 +168,9 @@ static_assert(k_graph_frage.typen.size() - 1 == k_graph_frage.felder);
 // §4.11 /k/arr/laden ,hsi
 inline constexpr Adresse k_arr_laden{"/k/arr/laden", ",hsi", Richtung::an_kern, false, 3};
 static_assert(k_arr_laden.typen.size() - 1 == k_arr_laden.felder);
+// §4.11 /k/arr/laden_ab ,hsid
+inline constexpr Adresse k_arr_laden_ab{"/k/arr/laden_ab", ",hsid", Richtung::an_kern, false, 4};
+static_assert(k_arr_laden_ab.typen.size() - 1 == k_arr_laden_ab.felder);
 // §4.11 /k/arr/start ,hsdi
 inline constexpr Adresse k_arr_start{"/k/arr/start", ",hsdi", Richtung::an_kern, false, 4};
 static_assert(k_arr_start.typen.size() - 1 == k_arr_start.felder);
@@ -400,7 +403,7 @@ static_assert(test_hand.typen.size() - 1 == test_hand.felder);
 inline constexpr Adresse test_klick{"/test/klick", ",hssi", Richtung::an_kern, true, 4};
 static_assert(test_klick.typen.size() - 1 == test_klick.felder);
 
-inline constexpr std::array<Adresse, 126> alle{
+inline constexpr std::array<Adresse, 127> alle{
     k_hallo,
     k_tschuess,
     k_willkommen,
@@ -450,6 +453,7 @@ inline constexpr std::array<Adresse, 126> alle{
     k_kanal_graph,
     k_graph_frage,
     k_arr_laden,
+    k_arr_laden_ab,
     k_arr_start,
     k_arr_stopp,
     k_arr_loop,
@@ -587,6 +591,7 @@ namespace k_container_quelle { enum : std::size_t { id = 0, quelle = 1, containe
 namespace k_kanal_graph { enum : std::size_t { id = 0, quelle = 1, kanal = 2, name = 3 }; }
 namespace k_graph_frage { enum : std::size_t { id = 0, quelle = 1 }; }
 namespace k_arr_laden { enum : std::size_t { id = 0, quelle = 1, nr = 2 }; }
+namespace k_arr_laden_ab { enum : std::size_t { id = 0, quelle = 1, nr = 2, ab_beat = 3 }; }
 namespace k_arr_start { enum : std::size_t { id = 0, quelle = 1, start_beat = 2, quant = 3 }; }
 namespace k_arr_stopp { enum : std::size_t { id = 0, quelle = 1, quant = 2 }; }
 namespace k_arr_loop { enum : std::size_t { id = 0, quelle = 1, an = 2, von_beat = 3, bis_beat = 4 }; }
@@ -704,6 +709,7 @@ namespace k_fx_zuweisung { inline constexpr double einheit_min = 1; inline const
 namespace k_fx_routing { inline constexpr double routing_min = 0; inline constexpr double routing_max = 1; }
 namespace k_container_quelle { inline constexpr double container_min = 1; inline constexpr double container_max = 4; inline constexpr double art_min = 0; inline constexpr double art_max = 2; }
 namespace k_arr_laden { inline constexpr double nr_min = 0; }
+namespace k_arr_laden_ab { inline constexpr double nr_min = 0; inline constexpr double ab_beat_min = 0.0; }
 namespace k_arr_start { inline constexpr double start_beat_min = 0.0; inline constexpr double quant_min = 0; inline constexpr double quant_max = 2; }
 namespace k_arr_stopp { inline constexpr double quant_min = 0; inline constexpr double quant_max = 2; }
 namespace k_arr_loop { inline constexpr double an_min = 0; inline constexpr double an_max = 1; inline constexpr double von_beat_min = 0.0; }

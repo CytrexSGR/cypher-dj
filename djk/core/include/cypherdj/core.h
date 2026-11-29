@@ -26,6 +26,7 @@
 #include "cypherdj/arrangement.h"
 #include "cypherdj/auto_pickup.h"
 #include "cypherdj/recording.h"
+#include "cypherdj/arr_ab_load.h"
 #include "cypherdj/arr_bk_sink.h"
 #include "cypherdj/arr_intern_sink.h"
 #include "cypherdj/arr_kit_sink.h"
@@ -84,7 +85,7 @@ struct Befehl {
     FX_ROUTING = 33,  // Ohr T17 (§4.10 /k/fx/routing): an = routing (0 Post Fader, 1 Insert); nur Andreas' Hand
     // 34, 35: frei
     DECK_TAUSCH = 36,  // Welle 3 (ADR 028, §4.4 /k/deck/basis_tausch): deck, bpm = basis_bpm, fassung, ab_beat
-    // D1 K1 (§4.11): ARR_LADEN zeiger = ArrSnapshot*, arr_nr; ARR_START ab_beat = start_beat, politik = quant;
+    // D1 K1 (§4.11): ARR_LADEN zeiger = ArrSnapshot*, arr_nr (an = 1: pending until ab_beat, studio jam); ARR_START ab_beat = start_beat, politik = quant;
     // ARR_STOPP politik = quant; ARR_LOOP an, arr_von, arr_bis; ARR_METRONOM an, wert = pegel_db, nr = ziel
     ARR_LADEN = 37, ARR_START = 38, ARR_STOPP = 39, ARR_LOOP = 40, ARR_METRONOM = 41,
     ARR_FREEZE = 42,  // Paket K3 (§4.11 /k/arr/freeze): zeiger = ArrFreeze* (Auftrag samt Puffer, im Lade-Faden angelegt, 6.29)
@@ -726,15 +727,16 @@ class Kern {
   // Review MINOR 8.2/10.2: ein wartender Start, der ohne Einsatz endet, bekommt 7 mit Grund; jede id endet genau einmal
   void arr_start_abbrechen(int64_t s, double b, const char* grund);
   void arr_alt_melden(const ArrSnapshot* s);
-  // Review MINOR 8.2: ist der Ereignisring voll, wartet die Rückgabe auf arr_alt_offen_ und geht in jedem Zyklus erneut;
-  // solange der Platz belegt ist, warten /k/arr/*-Befehle in arr_warte_ (in ihrer Reihenfolge), damit kein Tausch
-  // einen zweiten Schnappschuss ohne Platz ablöst. Echtzeit: feste Felder, keine Allokation.
+  // Review MINOR 8.2: ist der Ereignisring voll, wartet die Rückgabe auf arr_alt_offen_ und geht in jedem Zyklus erneut; solange der Platz belegt ist, warten
+  // /k/arr/*-Befehle in arr_warte_ (in ihrer Reihenfolge), damit kein Tausch einen zweiten Schnappschuss ohne Platz ablöst. Echtzeit: feste Felder, keine Allokation.
   void arr_nachreichen();
   bool arr_befehl_wartet(const Befehl& c);   // true: c ist eingereiht (später ausgeführt)
-  // Paket K3 (core_arr.cpp): /k/arr/freeze. Quittung 1 bei Annahme, 2 am Einsatz, 3 am Ende des Nachlaufs, 7 bei Abbruch,
-  // 6 bei Ablehnung; jeder Auftrag geht genau einmal als ARR_FREEZE zurück. Passt er nicht in den Ring, wartet er hier in
-  // einer Kette über ArrFreeze::rueck_naechster (Fix 2/P1: ohne Obergrenze, keine Rückgabe geht verloren, auch nicht die
-  // des laufenden; vorher vier Plätze, der Rest zählte als verloren und sein Puffer blieb belegt, Fall 9).
+  // studio jam (core_arr_ab.cpp): the one pending /k/arr/laden_ab; arr_ab_teil cuts the sub-block at its sample and swaps before the next one starts
+  void arr_ab_setzen(const Befehl& c, double beat0); int arr_ab_teil(int64_t s0, int m); void arr_ab_verwerfen(int64_t s, double beat);
+  void arr_ab_faellig(int64_t s); void arr_tauschen(const ArrSnapshot* neu, int64_t s); ArrAbLaden arr_ab_;
+  // Paket K3 (core_arr.cpp): /k/arr/freeze. Quittung 1 bei Annahme, 2 am Einsatz, 3 am Ende des Nachlaufs, 7 bei Abbruch, 6 bei Ablehnung; jeder Auftrag geht genau einmal
+  // als ARR_FREEZE zurück. Passt er nicht in den Ring, wartet er hier in einer Kette über ArrFreeze::rueck_naechster (Fix 2/P1: ohne Obergrenze, keine Rückgabe geht verloren,
+  // auch nicht die des laufenden; vorher vier Plätze, der Rest zählte als verloren und sein Puffer blieb belegt, Fall 9).
   // Ein Freeze reiht sich wie die übrigen /k/arr/*-Befehle hinter ein wartendes Laden (arr_warte_), die Reihenfolge bleibt.
   void einsortieren_freeze(const Befehl& c, double beat0);
   void arr_freeze_quittungen(const Karte& k);
@@ -745,8 +747,7 @@ class Kern {
   ArrFreeze* freeze_kopf_ = nullptr;     // älteste wartende Rückgabe (Reihenfolge bleibt)
   ArrFreeze* freeze_schwanz_ = nullptr;
   int freeze_wartend_ = 0;
-  // 1.10 slice 7 (core_arr.cpp): /k/arr/abgriff, the sibling of the freeze: the same receipts (1, 2 at the onset, 3 at the end, 7 on abort, 6 on refusal), every job
-  // goes back exactly once as ARR_ABGRIFF, waiting in a chain over ArrAbgriff::rueck_naechster when the event ring is full. Waits behind a pending load like the freeze.
+  // 1.10 slice 7 (core_arr.cpp): /k/arr/abgriff, the sibling of the freeze: the same receipts (1, 2 at the onset, 3 at the end, 7 on abort, 6 on refusal), every job goes back exactly once as ARR_ABGRIFF, waiting in a chain over ArrAbgriff::rueck_naechster when the event ring is full. Waits behind a pending load like the freeze.
   void einsortieren_abgriff(const Befehl& c, double beat0);
   void arr_abgriff_quittungen(const Karte& k);
   void abgriff_melden(ArrAbgriff* f, int32_t status);
@@ -756,8 +757,7 @@ class Kern {
   ArrAbgriff* abgriff_kopf_ = nullptr;
   ArrAbgriff* abgriff_schwanz_ = nullptr;
   int abgriff_wartend_ = 0;
-  // plan 1.11 T12 (core_arr.cpp): /k/arr/export_lauf, the third sibling of the freeze: the same receipts (1, 2 at the onset, 3 at the end, 7 on abort, 6 on refusal). The job goes back to
-  // its writer thread through its own atomic phase (ArrExportLauf), so no event and no chain are needed; a refusal tells the writer through ArrExportLauf::verwerfen.
+  // plan 1.11 T12 (core_arr.cpp): /k/arr/export_lauf, the third sibling of the freeze: the same receipts (1, 2 at the onset, 3 at the end, 7 on abort, 6 on refusal). The job goes back to its writer thread through its own atomic phase (ArrExportLauf), so no event and no chain are needed; a refusal tells the writer through ArrExportLauf::verwerfen.
   void einsortieren_export(const Befehl& c, double beat0);
   void arr_export_quittungen(const Karte& k);
   int64_t arr_export_id_ = 0;

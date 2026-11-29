@@ -115,6 +115,51 @@ for (const weg of ['oeffnen', 'neu']) {
   });
 }
 
+// A jam on the streams runs no transport and no deck: the live container sounds through its own strips, and a switch would silence the room.
+async function klingt(t, kanal = 'spur/3', db = -12) {
+  const z = sitzung(t, { arrFristMs: 30 });
+  await z.s.neu('Other', 'andreas');
+  await z.s.liveOeffnen('andreas');
+  let uhr = 1000000;
+  z.s.lage.jetzt = () => uhr;
+  z.s.ereignis('/pegel', { kanal, spitze_db: db });
+  z.k.leere();
+  return { ...z, weiter: (ms) => { uhr += ms; } };
+}
+for (const weg of ['oeffnen', 'neu']) {
+  const schritt = (z, quelle) => (weg === 'oeffnen' ? z.s.oeffnen('other', quelle, true) : z.s.neu('Third', quelle, true));
+  test(`sounding live set (${weg}): Cypher gets 409 live_laeuft with what to do, nothing opened; Andreas passes`, async (t) => {
+    for (const kanal of ['spur/3', 'grp/1', 'pm']) {
+      const z = await klingt(t, kanal);
+      const r = await versuch(() => schritt(z, 'cypher'));
+      assert.deepEqual([r.code, r.j.fehler], [409, 'live_laeuft'], kanal);
+      assert.match(r.j.text, /^[\x20-\x7e]+$/);
+      assert.match(r.j.text, /aufbau sichern/);
+      assert.match(r.j.text, /stille/);
+      assert.equal(z.s.aktuell('rev').j.slug, 'live');
+    }
+    const z = await klingt(t);
+    assert.equal((await schritt(z, 'andreas')).code, 200);
+  });
+  test(`sounding live set (${weg}), negative controls: quiet, two seconds ago, a channel outside the project, a flat project`, async (t) => {
+    let z = await klingt(t, 'spur/3', -60);
+    assert.equal((await schritt(z, 'cypher')).code, 200, 'at -60 dBFS the project counts as silent');
+    z = await klingt(t);
+    z.weiter(1999);
+    assert.equal((await versuch(() => schritt(z, 'cypher'))).j.fehler, 'live_laeuft', 'still inside the two seconds');
+    z.weiter(1);
+    assert.equal((await schritt(z, 'cypher')).code, 200, 'two seconds without a level: silent');
+    for (const kanal of ['master', 'strom/1', 'deck/1', 'spur/x', 'cue']) {
+      z = await klingt(t, kanal);
+      assert.equal((await schritt(z, 'cypher')).code, 200, `${kanal} is not a level of the open project`);
+    }
+    z = sitzung(t, { arrFristMs: 30 });
+    await z.s.neu('Other', 'andreas'); await z.s.neu('Flat2', 'andreas');
+    z.s.ereignis('/pegel', { kanal: 'spur/1', spitze_db: -6 });
+    assert.equal((await z.s.oeffnen('other', 'cypher')).code, 200, 'a production project may be left while it sounds');
+  });
+}
+
 test('route: POST /live/oeffnen answers slug and slots; Cypher\'s open of another project during the set is 409 live_laeuft', async (t) => {
   const st = await stapel(t);
   const { o, url } = st;

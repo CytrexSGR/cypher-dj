@@ -57,7 +57,7 @@ export class El {
   appendChild(c) { this.append(c); return c; }
   prepend(c) { c.parent = this; this.children.unshift(c); }
   after(c) { const p = this.parent; if (p) p.insertBefore(c, this.nextElementSibling); }   // sampler C: the ROOT box sits after the strip
-  insertBefore(c, ref) { c.parent = this; const i = this.children.indexOf(ref); this.children.splice(i < 0 ? this.children.length : i, 0, c); return c; }
+  insertBefore(c, ref) { if (ref && !this.children.includes(ref)) throw new Error('NotFoundError: the reference node is not a child'); c.parent = this; const i = this.children.indexOf(ref); this.children.splice(i < 0 ? this.children.length : i, 0, c); return c; }
   replaceChildren(...k) { this.children = []; this.append(...k); }
   entferne(c) { this.children = this.children.filter((x) => x !== c); }
   remove() { this.parent?.entferne(this); this.parent = null; }

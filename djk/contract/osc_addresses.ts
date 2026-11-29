@@ -57,6 +57,7 @@ export const ADRESSEN = {
   '/k/kanal/graph': { typen: ',hsss', abschnitt: '4.10', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'kanal', 'name'], bereiche: {} },
   '/k/graph/frage': { typen: ',hs', abschnitt: '4.10', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle'], bereiche: {} },
   '/k/arr/laden': { typen: ',hsi', abschnitt: '4.11', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'nr'], bereiche: { nr: [0, null] } },
+  '/k/arr/laden_ab': { typen: ',hsid', abschnitt: '4.11', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'nr', 'ab_beat'], bereiche: { nr: [0, null], ab_beat: [0.0, null] } },
   '/k/arr/start': { typen: ',hsdi', abschnitt: '4.11', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'start_beat', 'quant'], bereiche: { start_beat: [0.0, null], quant: [0, 2] } },
   '/k/arr/stopp': { typen: ',hsi', abschnitt: '4.11', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'quant'], bereiche: { quant: [0, 2] } },
   '/k/arr/loop': { typen: ',hsidd', abschnitt: '4.11', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'an', 'von_beat', 'bis_beat'], bereiche: { an: [0, 1], von_beat: [0.0, null] } },
@@ -189,6 +190,7 @@ export interface Werte {
   '/k/kanal/graph': [id: bigint, quelle: string, kanal: string, name: string];
   '/k/graph/frage': [id: bigint, quelle: string];
   '/k/arr/laden': [id: bigint, quelle: string, nr: number];
+  '/k/arr/laden_ab': [id: bigint, quelle: string, nr: number, ab_beat: number];
   '/k/arr/start': [id: bigint, quelle: string, start_beat: number, quant: number];
   '/k/arr/stopp': [id: bigint, quelle: string, quant: number];
   '/k/arr/loop': [id: bigint, quelle: string, an: number, von_beat: number, bis_beat: number];

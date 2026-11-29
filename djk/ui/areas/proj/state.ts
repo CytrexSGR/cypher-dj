@@ -18,6 +18,8 @@ export type ZielLage = ZielEingang;
 export interface MidiZaehler { gehalten: number; ein: number; aus: number; verloren: number }
 
 const ERZ_STROEME = ['erz/1', 'erz/2', 'erz/3'];  // Studio-Ströme 1 bis 3 (Strudel), Spec 2.2 „Studio-Strom“
+const PROJEKT_KANAL = /^(?:(?:spur|grp)\/\d+|pm)$/;   // the level channels of the open project, all after their fader
+const KLINGT_AB_DB = -60, KLINGT_FRIST_MS = 2000;
 
 export class KernLage {
   uhr: { beat: number; bpm: number } | null = null;
@@ -33,6 +35,9 @@ export class KernLage {
   private readonly regler = new Map<string, number>();
   private readonly mod = new Map<number, number>();   // strand 6: the latest /zustand/mod output per modulator number (-1..1, before depth)
   private readonly midi = new Map<number, MidiZaehler>();   // strand 7 task 3.3: the latest /zustand/arr/midi per track slot (1..128)
+  // When the open project was last audible: a track, a group or the production master peaked above KLINGT_AB_DB (/pegel spur/N, grp/N, pm).
+  jetzt: () => number = Date.now;
+  private klingtMs = -Infinity;
 
   // Liefert neustart: true bei /e/neustart mit neuer Generation (wie server.ts vomKern: „neuerKern“)
   nimm(adresse: string, f: Record<string, unknown>): { neustart: boolean } {
@@ -41,6 +46,7 @@ export class KernLage {
       case '/zustand/deck': this.decks.set(Number(f.deck), Number(f.status)); break;
       case '/zustand/mod': if (Number.isFinite(Number(f.nr)) && Number.isFinite(Number(f.wert))) this.mod.set(Number(f.nr), Number(f.wert)); break;
       case '/e/regler': this.regler.set(String(f.pfad), Number(f.wert)); break;
+      case '/pegel': if (PROJEKT_KANAL.test(String(f.kanal)) && Number(f.spitze_db) > KLINGT_AB_DB) this.klingtMs = this.jetzt(); break;
       case '/zustand/arr/midi': {
         const spur = Number(f.spur), z = { gehalten: Number(f.gehalten), ein: Number(f.ein), aus: Number(f.aus), verloren: Number(f.verloren) };
         if (Number.isInteger(spur) && Object.values(z).every(Number.isFinite)) this.midi.set(spur, z);
@@ -90,6 +96,8 @@ export class KernLage {
   reglerWert(pfad: string): number | null { return this.regler.get(pfad) ?? null; }
   midiZaehler(spur: number): MidiZaehler | null { return this.midi.get(spur) ?? null; }   // null while the core has reported none for this track
   deckLaeuft(): boolean { for (const s of this.decks.values()) if (s >= 2) return true; return false; }
+  // The open project sounded within the last two seconds (a pattern with rests longer than that reads as silent: the guard is a help, not a lock).
+  projektKlingt(): boolean { return this.jetzt() - this.klingtMs < KLINGT_FRIST_MS; }
   // Spec 2.2: quant 2, sobald ein Deck oder ein Studio-Strom läuft. Den Strom sieht der Server nur am offenen Kanal
   // (erz/1..3 Fader über −200 dB): ein Strom auf geschlossenem Kanal ist nicht zu hören, Takt-Treue zu ihm ist dann ohne Wirkung.
   djLaeuft(): boolean {

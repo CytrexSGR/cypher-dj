@@ -739,6 +739,7 @@ export interface Kontext {
 export interface MusterMeldung {
   clip_id: string; spur_id: string; noten_zahl: number; takte: number; loop_beats: number | null;
   huellkurven: string[]; ohne_ziel: string[]; hinweise: string[];
+  periode_takte?: number | null; loop_takte?: number; naht?: boolean;   // only with jam: true (studio jam)
 }
 export interface PluginEintrag {
   format: 'vst3' | 'lv2'; pfad: string; uid: string; name: string; art: string; status: string; grund?: string; klasse?: number;

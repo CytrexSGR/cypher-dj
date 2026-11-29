@@ -1,0 +1,9 @@
+name: music
+version: 0.1.0
+description: "Musician and producer for the Cypher DJ studio: plays live, builds tracks and prepares recordings through the studio's MCP tools"
+hermes_requires: ">=0.22.0"
+author: "Infinimind Creations"
+license: "AGPL-3.0-or-later"
+
+# No model and no key ship with the agent: pick your own with `hermes -p music setup`.
+env_requires: []

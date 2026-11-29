@@ -197,7 +197,8 @@ export const proTaktVon = (lage: unknown): number => {
   return Array.isArray(n) && Number.isInteger(n[0]) && n[0] >= 1 ? n[0] : 4;
 };
 export const MISCHUNG_ZIELE = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'mischung_ziele.json'), 'utf8')) as Ziele;   // ROUGH genre curves
-export interface Werkzeug { name: string; description: string; inputSchema: Json; lauf: (p: Json) => Promise<{ code: number; j: Json; text?: string; roh?: string }> }
+// aktion: the class action of a tool that has no `aktion` argument (header x-djk-aktion), null when the call has none (hand_klassen.ts)
+export interface Werkzeug { name: string; description: string; inputSchema: Json; aktion?: (args: Json) => string | null; lauf: (p: Json) => Promise<{ code: number; j: Json; text?: string; roh?: string }> }
 
 export const fehlerAntwort = (code: number, fehler: string, text: string, detail?: unknown): { code: number; j: Json } => ({ code, j: { fehler, text, ...(detail === undefined ? {} : { detail }) } });
 

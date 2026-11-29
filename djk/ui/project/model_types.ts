@@ -308,6 +308,7 @@ export interface AudioClip {
 export interface MidiClip {
   id: string; art: 'midi'; name: string; start_beat: number; laenge_beats: number; loop_beats?: number | null; naechste_noten_id?: number; noten: Note[];
   huellkurven?: Huellkurve[];                                  // 1.12 slice 5 (/2 only, D7): clip envelopes, absent when none
+  ruht?: true;                                                 // jam: the clip keeps notes and text and plays nothing; absent when false
   muster?: MusterHerkunft;                                     // strudel-clip (/2 only): the Strudel pattern the notes were generated from; absent when none
   zeilen?: Record<string, Zeile>;                              // workbench row settings per pitch; absent when none
   seq?: SeqSicht;                                              // SEQ deck v2 (/2 only): view of the lanes in the SEQ place, no music, absent when none
@@ -345,11 +346,16 @@ export const VERBUND_ID = /^v[0-9]{1,9}$/;
 // Not playback (spurSicht lists only the fields it knows). clip_aus_muster with the clip_id alone generates the clip again from `code`.
 export const MUSTER_CODE_MAX = 8192;
 // abdruck: fingerprint of the notes and envelopes as the pattern made them (pattern_clip.ts musterAbdruck); a later difference means hand work
-export interface MusterHerkunft { code: string; ohne_ziel?: string[]; abdruck?: string }
+// loop_takte / phase_takte (a song draft clip, stage 2): the loop of the jam in bars and the bar of that loop where clip beat 0 starts; both or neither
+const MUSTER_FELDER = ['code', 'ohne_ziel', 'abdruck', 'hand', 'loop_takte', 'phase_takte'];
+export const MUSTER_LOOP_TAKTE = [1, 2, 4, 8, 16];
+export interface MusterHerkunft {
+  code: string; ohne_ziel?: string[]; abdruck?: string; hand?: true; loop_takte?: 1 | 2 | 4 | 8 | 16; phase_takte?: number;
+}
 export function musterPruefung(x: unknown): { grund: string; text: string } | null {
   const ab = (grund: string, text: string) => ({ grund, text });
   if (!istObjekt(x)) return ab('argument_ungueltig', 'muster: object expected');
-  for (const k of Object.keys(x)) if (k !== 'code' && k !== 'ohne_ziel' && k !== 'abdruck') return ab('argument_unbekannt', `muster.${k}`);
+  for (const k of Object.keys(x)) if (!MUSTER_FELDER.includes(k)) return ab('argument_unbekannt', `muster.${k}`);
   if (typeof x.code !== 'string' || x.code.trim().length < 1 || x.code.length > MUSTER_CODE_MAX) {
     return ab('argument_ungueltig', `muster.code: text of 1..${MUSTER_CODE_MAX} characters expected`);
   }
@@ -359,6 +365,16 @@ export function musterPruefung(x: unknown): { grund: string; text: string } | nu
   }
   if ('abdruck' in x && (typeof x.abdruck !== 'string' || !/^[0-9a-f]{16,64}$/.test(x.abdruck))) {
     return ab('argument_ungueltig', 'muster.abdruck: 16 to 64 hex characters expected');
+  }
+  if ('hand' in x && x.hand !== true) return ab('argument_ungueltig', 'muster.hand: true or absent expected');
+  if ('loop_takte' in x !== 'phase_takte' in x) return ab('argument_ungueltig', 'muster.loop_takte and muster.phase_takte: both or neither');
+  if ('loop_takte' in x) {
+    if (typeof x.loop_takte !== 'number' || !MUSTER_LOOP_TAKTE.includes(x.loop_takte)) {
+      return ab('argument_ungueltig', `muster.loop_takte: one of ${MUSTER_LOOP_TAKTE.join(', ')} expected`);
+    }
+    if (typeof x.phase_takte !== 'number' || !Number.isInteger(x.phase_takte) || x.phase_takte < 0 || x.phase_takte >= x.loop_takte) {
+      return ab('argument_ungueltig', 'muster.phase_takte: a whole number 0 <= phase_takte < loop_takte expected');
+    }
   }
   return null;
 }

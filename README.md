@@ -18,7 +18,7 @@ Built in Germany by Andreas, a DJ, and Cypher, an AI agent (Claude models), sinc
 
 One real-time core in C++ and Rust keeps a single sample clock for everything: the decks, the pattern channels and
 the arrangement. The browser page and the agent sit on the same functions. The agent reaches them through an MCP
-server with 120 tools, so nearly everything you can click, it can do too (a few controls such as the headphone level stay
+server with 121 tools, so nearly everything you can click, it can do too (a few controls such as the headphone level stay
 in your hand), and anything it does shows up on your page. When it
 cannot do something it answers with a reason (for example `sidechain_zyklus` for a sidechain that would depend on
 itself) instead of guessing. When you grab a fader, your
@@ -223,6 +223,7 @@ Features with a control in the page:
 - Plugin parameter learning and panels
 - ANALYZE window (a view of the analysis)
 - FIND SOUND: a variant round to improve a Cypher Modular sound
+- Jam in STUDIO: Strudel text on a track, rest, scenes, jam log, song draft from a take or a scene order
 - Remix device (graph on the FX 3 insert)
 - Traktor S8 (HID, displays, LEDs, loop deck mode) (its row in the CONTROLLERS list)
 - Akai LPD8 (its row in the CONTROLLERS list)
@@ -260,7 +261,8 @@ Labs features without a control in the page (hardware, operations, or only reach
 - Cypher Labor (experimental block)
 - Device tool `geraete_lage` (audio and MIDI inputs)
 - Demo overlay on the page (`ansage`)
-- Agent skills shipped with the public package (`djk-live`, `track-analysis`)
+- Agent skills shipped with the public package (`djk-live`, `djk-jam`, `djk-production`, `track-analysis`)
+- Hermes Agent profile `music` (`hermes/`): the studio's agent as a ready profile for any model
 - Command-line player for the agent (`player_cli`)
 - Emergency guide
 - Fast test tier (`fast.py`: only the tests a change touches)

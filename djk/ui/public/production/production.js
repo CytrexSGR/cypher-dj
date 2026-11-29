@@ -226,6 +226,13 @@ export const FEHLER_TEXT = {
   modul_ohne_instrument: 'The module has no instrument track a SEQ deck can play', modul_unbekannt: 'No module with that id is saved', modul_nicht_einsetzbar: 'This module holds something the project cannot take',   // task 10
   rampe_laeuft: 'That live slot is already being cleared or blended', kein_neuer_pfad: 'That stem has no new instrument path to blend to',
   unbekanntes_deck: 'There is no such deck',
+  // jam scenes and the jam page (areas/proj/jam.ts, project/commands_jam.ts): same words as http/reasons.ts, first letter capitalised
+  szene_vorhanden: 'A scene of that name exists: a live scene is replaced with aktion ersetzen, a jam scene by saving it without nur_neu; or pick another name',
+  szene_unbekannt: 'No scene of that name in the open project (a live scene or a jam scene of the module); read the scene names first',
+  szenen_voll: 'A module holds at most 16 jam scenes; delete one, or save under the name of an existing scene to overwrite it',
+  kein_modul: 'No workbench module is open',
+  kein_take: 'The module has no such take (or no take at all): play one first',
+  entwurf_ungueltig: 'The song draft could not be built or stored; nothing was written',
   kein_deck: 'No deck is playing on the master, so there is no key to adapt to', tonart_unbekannt: 'The key of the module or of the deck is unknown',
   kanal_offen: 'The channel of that live slot is open: close its fader first (PFL does not matter)',   // DJ view places task 7
   zu_gross: AUSGABE_FEHLER.zu_gross, server_fehler: 'The project server did not answer: showing the last state', netz: 'Page server unreachable', keine_antwort: 'No answer from the core',

@@ -41,7 +41,7 @@ bool quelle_ok(const char* q) {
 }  // namespace
 
 bool Netz::arr_paket(const v::Adresse* a, const osc::Nachricht& m) {
-  const bool laden = a->pfad == v::k_arr_laden.pfad, start = a->pfad == v::k_arr_start.pfad;
+  const bool laden_ab = a->pfad == v::k_arr_laden_ab.pfad, laden = a->pfad == v::k_arr_laden.pfad || laden_ab, start = a->pfad == v::k_arr_start.pfad;
   const bool stopp = a->pfad == v::k_arr_stopp.pfad, loop = a->pfad == v::k_arr_loop.pfad;
   const bool metronom = a->pfad == v::k_arr_metronom.pfad, auto_ = a->pfad == v::k_arr_auto.pfad, arm = a->pfad == v::k_arr_arm.pfad;
   if (a->pfad == v::k_arr_freeze.pfad) return arr_freeze_paket(m);    // Paket K3
@@ -68,7 +68,8 @@ bool Netz::arr_paket(const v::Adresse* a, const osc::Nachricht& m) {
 #endif
   if (laden) {
     const int32_t nr = m.werte[v::feld::k_arr_laden::nr].i;
-    if (nr < 0) return ab("ausserhalb_bereich");
+    const double ab_beat = laden_ab ? m.werte[v::feld::k_arr_laden_ab::ab_beat].d : 0.0;
+    if (nr < 0 || !(ab_beat >= 0.0) || !std::isfinite(ab_beat)) return ab("ausserhalb_bereich");
 #ifdef CYPHERDJ_MUTATION_ARR_KI_NACH_BEREICH
     if (!std::strcmp(b.quelle, "cypher") && ki_gestoppt_) return ab("ki_gestoppt");   // Fehlerfall: erst der Bereich
 #endif
@@ -80,6 +81,8 @@ bool Netz::arr_paket(const v::Adresse* a, const osc::Nachricht& m) {
     au.id = b.id;
     std::memcpy(au.quelle, b.quelle, sizeof au.quelle);
     au.nr = nr;
+    au.ab = laden_ab ? 1 : 0;
+    au.ab_beat = ab_beat;
     if (!arr_ringe_->auftraege.schiebe(au)) {
       quittung(b.id, b.quelle, 4, stand_sample_, stand_beat_, "zu_spaet");   // 16 Aufträge offen: der Lader hängt
       return true;
@@ -210,6 +213,8 @@ void Netz::arr_zyklus() {
     b.id = e.auftrag.id;
     std::memcpy(b.quelle, e.auftrag.quelle, sizeof b.quelle);
     b.arr_nr = e.auftrag.nr;
+    b.an = e.auftrag.ab;
+    b.ab_beat = e.auftrag.ab_beat;
     b.zeiger = e.snap;
     if (!einreihen(b)) arr_zurueck(e.snap);   // einreihen hat zu_spaet gemeldet
   }

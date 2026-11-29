@@ -316,7 +316,7 @@ list(APPEND ARR_QUELLEN src/arr_bk_sink.cpp src/arr_kit_sink.cpp src/arr_intern_
 test_mutation(test_klick_mutation test_click CYPHERDJ_MUTATION_KLICK_BLOCKANFANG src/click.cpp src/clock.cpp)
 test_mutation(test_tempoplan_mutation test_tempo_plan CYPHERDJ_MUTATION_RAMPE_IN_SAMPLES src/tempo_plan.cpp src/clock.cpp)
 test_mutation(test_befehle_mutation test_commands CYPHERDJ_MUTATION_TAKT_AUS_KARTE
-              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp ${ARR_QUELLEN} src/mixer.cpp src/beatfx.cpp src/parts.cpp src/click.cpp src/tempo_plan.cpp
+              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp ${ARR_QUELLEN} src/mixer.cpp src/beatfx.cpp src/parts.cpp src/click.cpp src/tempo_plan.cpp
               src/clock.cpp  # Scheibe 25: core.cpp braucht Stellwerk-Anbindung, Mixer und Schatten
               src/core_deck.cpp src/core_mix.cpp src/deck.cpp src/loader.cpp src/rendition.cpp  # Scheibe 31: und die Decks
               src/core_hand.cpp src/hand_in.cpp  # Scheibe 35: Kern-Hand
@@ -457,7 +457,7 @@ test_mutation(test_selbstwaechter_mutation_rand test_self_guard CYPHERDJ_MUTATIO
 # Mutation muss scheitern.
 kern_mutation(cypherdj-kern-mutation-hand CYPHERDJ_MUTATION_HAND_BLOCKANFANG)
 test_mutation(test_kern_hand_mutation test_core_hand CYPHERDJ_MUTATION_HAND_BLOCKANFANG
-              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp ${ARR_QUELLEN} src/mixer.cpp src/beatfx.cpp src/parts.cpp src/click.cpp src/tempo_plan.cpp src/clock.cpp
+              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp ${ARR_QUELLEN} src/mixer.cpp src/beatfx.cpp src/parts.cpp src/click.cpp src/tempo_plan.cpp src/clock.cpp
               src/core_deck.cpp src/core_mix.cpp src/deck.cpp src/loader.cpp src/rendition.cpp  # Scheibe 31
               src/core_hand.cpp src/hand_in.cpp  # Scheibe 35
               stub/stretcher_stub.cpp)  # Keylock Task 2: Fabrik ohne Rubber Band
@@ -555,7 +555,7 @@ test_mutation(test_mixer_kleber_in_summe_mutation test_mixer_glue CYPHERDJ_MUTAT
 test_mutation(test_mixer_kleber_sofort_aus_mutation test_mixer_glue CYPHERDJ_MUTATION_KLEBER_SOFORT_AUS src/mixer.cpp src/beatfx.cpp)
 # K2 Task 1.5: Kern-Verdrahtung. Der Auslöser geht ohne Sample-Versatz an den Mixer; test_core_duck muss scheitern.
 test_mutation(test_kern_duck_mutation test_core_duck CYPHERDJ_MUTATION_DUCK_VERSATZ_NULL
-              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp ${ARR_QUELLEN} src/mixer.cpp src/beatfx.cpp src/parts.cpp src/click.cpp src/tempo_plan.cpp src/clock.cpp
+              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp ${ARR_QUELLEN} src/mixer.cpp src/beatfx.cpp src/parts.cpp src/click.cpp src/tempo_plan.cpp src/clock.cpp
               src/core_deck.cpp src/core_mix.cpp src/deck.cpp src/loader.cpp src/rendition.cpp
               src/core_hand.cpp src/hand_in.cpp src/arr_playback.cpp
               stub/stretcher_stub.cpp)
@@ -695,7 +695,7 @@ kern_mutation(cypherdj-kern-mutation-drift CYPHERDJ_MUTATION_DECK_DRIFT)
 # Mutation muss scheitern (Klick und Quittung 2 am Blockanfang); der Kern damit fährt start_quell_beat rot.
 kern_mutation(cypherdj-kern-mutation-start CYPHERDJ_MUTATION_START_BLOCKANFANG)
 test_mutation(test_kern_deck_mutation test_core_deck CYPHERDJ_MUTATION_START_BLOCKANFANG
-              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp ${ARR_QUELLEN} src/core_deck.cpp src/core_mix.cpp src/mixer.cpp src/beatfx.cpp src/parts.cpp src/click.cpp
+              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp ${ARR_QUELLEN} src/core_deck.cpp src/core_mix.cpp src/mixer.cpp src/beatfx.cpp src/parts.cpp src/click.cpp
               src/tempo_plan.cpp src/clock.cpp src/deck.cpp src/loader.cpp src/rendition.cpp src/core_hand.cpp src/hand_in.cpp
               stub/stretcher_stub.cpp)  # Keylock Task 2: Fabrik ohne Rubber Band
 # Scheibe 31: Vergleichsmessung der Zykluskosten ohne JACK mit vier spielenden Decks (kein Test; die Messung im Callback
@@ -758,7 +758,7 @@ endif()
 # Scheibe 35, Fehlerfall der Abnahme (Plan 35 E2): das MIDI-Ereignis wirkt am Anfang des Folgeblocks statt an seinem
 # Versatz (sample = s0 + n, wie 19 M01). test_core_midi gegen diese Mutation muss scheitern (Griff bei 142 848 statt
 # 142 777); cypherdj-kern-mutation-folgeblock ist der Kern für den Fehlerfall am Ziel.
-set(KERN_QUELLEN35_OHNE_DEHNER src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp ${ARR_QUELLEN} src/core_deck.cpp src/core_mix.cpp src/core_hand.cpp src/hand_in.cpp src/mixer.cpp src/beatfx.cpp
+set(KERN_QUELLEN35_OHNE_DEHNER src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp ${ARR_QUELLEN} src/core_deck.cpp src/core_mix.cpp src/core_hand.cpp src/hand_in.cpp src/mixer.cpp src/beatfx.cpp
     src/parts.cpp src/click.cpp src/tempo_plan.cpp src/clock.cpp src/deck.cpp src/loader.cpp src/rendition.cpp)
 # Keylock Task 2 (Vertrag 13): core_deck.cpp ruft die Fabrik dehner_neu; ohne Rubber Band liefert der Stub nullptr.
 set(KERN_QUELLEN35 ${KERN_QUELLEN35_OHNE_DEHNER} stub/stretcher_stub.cpp)
@@ -1635,7 +1635,7 @@ test_mutation(test_kern_arr_warte_mutation test_core_arr CYPHERDJ_MUTATION_ARR_W
               src/arr_playback.cpp)
 # D1 K1 Fix 4 (Spec 6.27): KI-Stopp prüft nur laden und start; test_core_arr_ai Fall 7 muss scheitern. Seit K1-Fix-2
 # fährt Fall 8 das Netz mit: core_arr.cpp mutiert als eigenes Objekt vor der Bibliothek (Muster test_net_arr_gap).
-add_executable(test_kern_arr_ki_mutation tests/test_core_arr_ai.cpp src/core_arr.cpp)
+add_executable(test_kern_arr_ki_mutation tests/test_core_arr_ai.cpp src/core_arr.cpp src/core_arr_ab.cpp)
 target_include_directories(test_kern_arr_ki_mutation PRIVATE include tests)
 target_compile_definitions(test_kern_arr_ki_mutation PRIVATE CYPHERDJ_MUTATION_ARR_KI_NUR_LADEN_START=1 CYPHERDJ_DJK="${DJK}")
 target_link_libraries(test_kern_arr_ki_mutation PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)

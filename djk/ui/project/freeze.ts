@@ -24,7 +24,7 @@ export const istWirt = (s: Spur): boolean => wirtSlots(s).length > 0;
 const grenze = (c: MidiClip): number => c.loop_beats ?? c.laenge_beats;
 export function klingendeNoten(s: Spur): number {
   let n = 0;
-  for (const c of s.clips) if (c.art === 'midi') for (const x of c.noten) if (x.beat < grenze(c)) n++;
+  for (const c of s.clips) if (c.art === 'midi' && !c.ruht) for (const x of c.noten) if (x.beat < grenze(c)) n++;
   return n;
 }
 // Eine Wirt-Spur ohne Freeze, die klingt, muss vor einem Export eingefroren werden (Spec 2.5); eine stumme braucht es nicht.
@@ -36,7 +36,7 @@ export const brauchtFreeze = (s: Spur): boolean => istWirt(s) && !s.freeze && kl
 export function freezeBereich(s: Spur): { von_beat: number; bis_beat: number } | null {
   let von = Infinity, bis = -Infinity;
   for (const c of s.clips) {
-    if (c.art !== 'midi' || !c.noten.some((n) => n.beat < grenze(c))) continue;
+    if (c.art !== 'midi' || c.ruht || !c.noten.some((n) => n.beat < grenze(c))) continue;
     von = Math.min(von, c.start_beat);
     bis = Math.max(bis, c.start_beat + c.laenge_beats);
   }

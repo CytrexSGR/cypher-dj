@@ -1,0 +1,157 @@
+---
+name: djk-jam
+description: 'Use when a human wants to make music with you in the cypher-dj studio that may later become a song: "play something", "build it up", "jam with me", "give me a beat and a bass", "make a break", "drop it". Also when a write to a jam track was refused (muster_fehler, handarbeit_vorhanden, spur_voll), when a change does not sound yet, or when the human wants silence. Not for playing over running decks (djk-live, tool strudel), not for building a track from the arrangement (djk-production) and not for cutting recordings (track-analysis).'
+---
+
+# djk jam: playing in a module that can become a song
+
+You jam through the MCP server **`djk-hand`** with one tool, **`jam`**. It works in a workbench module of STUDIO: up to eight
+tracks, each with its own instrument, each playing a Strudel pattern as notes. Every change lands on the next bar line, the
+human sees it on the page at once and can take over any track by hand. Everything you play is written down (a log of the
+take), so a jam is never lost.
+
+Playing over running decks with the DJ streams is a different job: that is `djk-live` and the tool `strudel`. If the aim is
+music that can become a song, you are here.
+
+## The loop
+
+1. **Read.** `jam {}` shows the module: tempo, loop length, transport, take and bar, per track its number, instrument, source
+   (`strudel`, `hand` or `leer`), text, label and author, any change still pending, and the saved scenes. With no module it says
+   so and names `neu`.
+2. **One step.** One call, one change.
+3. **Listen, then measure.** Let it play a few bars (`warte {takte: 2}`), then `pegel`, `spektrum` or `mischung`. You do not
+   hear: say what you measured and leave the verdict to the human's ear.
+4. **Next step.** Read `jam {}` again when the human may have touched something: the source of a track tells you whose
+   hands it is in.
+
+**Label every write.** `bezeichnung` is a few words ("bass, offbeat", "hats open up"). The human reads it on the page and it
+stays in the log; without it the take cannot be read back.
+
+## Starting
+
+`jam {neu: "Night drive", tempo: 128}` creates and opens a module. `jam {neu: "Night drive", vorlage: "techno-130-start"}`
+starts from a ready kit: drums and a bass, four bars, 130 BPM. Refused with `live_laeuft` while the live set sounds: that
+switch silences the room, so say it in a message of its own and wait for a word (see `djk-live`).
+
+Add tracks one at a time:
+
+```
+jam {spur: 1, instrument: "kit:starter"}
+jam {spur: 1, muster: "s(\"bd*4\")", bezeichnung: "four on the floor"}
+jam {spur: 2, instrument: "rb338"}
+jam {spur: 2, muster: "note(\"c2 [~ c2] eb2 g2\")", bezeichnung: "bass"}
+jam {start: true}
+```
+
+Instruments are `bk:<graph>` (a Baukasten graph from `graphen`), `kit:<name>` (`proj_kits`), `rb338` and `surge:<patch>` (needs
+its production host: `instrumente {produktion: [1]}`, else `wirt_fehlt`). Track `n` is the next free number or an existing
+one (then only its instrument changes); a ninth track is `spur_voll`.
+
+**Keep to five voices of Baukasten graphs, and count a polyphonic graph as four.** Each graph costs processing time in the
+audio callback: measured on one machine at a block of 256 samples, five monophonic voices use about half of the block time,
+one polyphonic graph (`synth-poly`) costs as much as four monophonic ones, and eight voices ran without a dropout but with no
+room left. When the studio starts to drop out, take a voice away before you add another. Faders, sends, inserts and sound parameters are not part of `jam`: use `regler`, `proj_aendern` and `klang`.
+
+## Reading the answer of a write
+
+`jam {spur: n, muster: ...}` answers:
+
+- `takt_ab`: the bar the change lands on. `null` with `sofort: true` means the transport stands and the change applied at once.
+  Do not measure before that bar has passed; a measurement right after the call still shows the old sound.
+- `periode_takte` and `loop_takte`: how long the pattern is before it repeats. The module gets this length if it was shorter.
+- `naht: true`: the pattern has no period of 1, 2, 4, 8 or 16 bars, so it is cut at 16 bars and jumps at that seam.
+  Rewrite it to a clean length if the seam is audible.
+- `ohne_ziel`: the Strudel fields in your text that this studio does not play. Do not rely on them.
+- `bereich_gesetzt`: the human set a loop region; it was left alone.
+
+A pattern error (`muster_fehler`, also `muster_zu_gross`, `muster_zeit`) changes nothing: the old pattern keeps playing and the
+answer holds the evaluation text. Fix the text and send it again. `handarbeit_vorhanden` means the human has put notes into the
+track by hand: ask before you send again with `ueberschreiben: true`.
+
+## What a track cannot do
+
+- **No endless variation.** Randomness is frozen: `?`, `degradeBy` and `sometimes` are evaluated once and the result repeats
+  with the clip. Write the variation out in the pattern (a longer cycle, `<a b>` alternation) or in scenes.
+- **No sample functions** (`speed`, `begin`, `end`, `chop`).
+- **No `setcps`.** The tempo is the project's: `jam {neu: ..., tempo}` at the start, `proj_aendern` with `tempo_setzen` later.
+- **No `room` or `delay` from the text.** Reverb and delay are sends and inserts of the mixer: `regler`, `proj_aendern`.
+
+## The arc: scenes
+
+A whole section is one call with scenes, not one call per track. Build the states first, save each, then launch them.
+
+1. Set up the tracks for the first section and let it play. `jam {szene: "build", sichern: true}` saves what every track plays now.
+2. Change what the next section needs (take the drums out with `stumm: true`, write a sparser bass), then `jam {szene: "break", sichern: true}`.
+3. Build the section after that and save it as `drop`.
+4. Now play: `jam {szene: "build"}`, a few bars, `jam {szene: "break"}`, `jam {szene: "drop"}`. The answer names the bar (`takt_ab`)
+   and the tracks that change. A launch is one step: after it, listen for the length of the section.
+
+A scene holds, per track, a pattern, notes or a rest. A track that already is in that state is not touched, and a track created
+after the scene was saved keeps playing what it plays. A scene with the same name is overwritten; at most 16 scenes
+(`szenen_voll`). `jam {szene: name, loeschen: true}` removes one. A scene that does not exist is `szene_unbekannt`: read the names
+from `jam {}`. The human can launch your scenes by button when the room wants it.
+
+A section of 8 or 16 bars needs a change at its end (a new element, a fill, a track dropping out), or it is a loop and not a
+song. A drop needs a break before it, and a break needs something to take away.
+
+## When the human redirects
+
+A human who touches a track takes it: its source in `jam {}` turns `hand`, and a write of yours is refused with
+`handarbeit_vorhanden`. A word of theirs ("more bass", "the hats are too much") is a direction for one element: change that one,
+at the next bar, and leave everything else as it is. Never take away what is playing because they asked for one more element.
+
+## Silence on request
+
+When they say stop, silence comes first and words after: one call, `jam {stopp: true}`. It needs no module read before it. With
+the transport stopped a write applies at once and nothing swaps; the next start plays the state as it is.
+`ki_gestoppt` means the human pressed Stop Cypher: your writes are refused until they lift it.
+
+## Timing
+
+A change lands on the next bar line, or one bar later when the evaluation is slow: the answer names the bar it really lands on.
+Wait for that bar with `warte`; do not write the same track again to "make it come". A second write to a track before the first
+has landed replaces the pending one.
+
+## The song
+
+A jam can become a song draft: a new production project beside the module, made with one call.
+
+**When.** After the jam, or in the middle of it for the take that is running now. `jam {takes: true}` lists the takes of the module
+(`take`, `zeit`, `takte`, `wer`, `laeuft`), newest last.
+
+**How.** One call:
+
+```
+jam {nach_produktion: true}               the last take
+jam {nach_produktion: true, take: 2}      take 2 of the list
+```
+
+The answer is `{slug, name, takte}` and a `hinweis`. The module stays open and keeps playing; the draft is only created.
+
+**What comes out.** An arrangement that runs like the take: every track plays what it played, from the bar it played it, and rests where it
+rested. Every scene you launched is a marker with its name. Every clip that came from a pattern carries its text and can be regenerated in
+PRODUCTION (`clip_aus_muster`), so the notes stay a pattern and not a pile of notes. From there it is an ordinary project: build it
+further with `djk-production`.
+
+**What does not carry over.** A tempo change inside the take, and fader moves. Reverb and delay from the pattern text were never played
+in the jam (see above), so they are not in the draft either; sends and inserts of the mixer are part of the project as they are.
+
+**Without a take: a scene order.** If you saved scenes, the draft can be built from them without playing a take:
+
+```
+jam {nach_produktion: true, szenen: [{szene: "intro", takte: 8}, {szene: "build", takte: 16}, {szene: "break", takte: 4}, {szene: "drop", takte: 16}]}
+```
+
+Each scene starts where the one before ended; a plain name gets `takte` bars (call level, default 8), `{szene, takte}` its own (1 to 64). Every section is a marker; the same name repeated in a row is one section. A track a scene does not name keeps its
+previous state. An unknown scene name is `szene_unbekannt` with the name in `detail`.
+
+**Do not open the draft on your own while the music plays.** Opening it with `proj_oeffnen {slug}` switches the project and silences the
+jam. Say that the draft is ready, say that opening it stops the jam, and wait for a word. Then open it.
+
+## Refusals at a glance
+
+`kein_modul` (create one with `neu`), `spur_unbekannt`, `spur_voll`, `muster_fehler`, `szene_unbekannt`, `szenen_voll`,
+`handarbeit_vorhanden`, `wirt_fehlt`, `ki_gestoppt`, `live_laeuft`, `argument_ungueltig` (one thing per call: `neu`, `spur`,
+`szene`, `start`, `stopp`, `takes` or `nach_produktion`; `take`, `szenen` and `takte` belong to `nach_produktion`), `kein_take` (no take
+yet, or that number is unknown: a take exists after `jam {start: true}` and some play, `jam {takes: true}` shows the list). Every
+refusal names the next step. Read it, do that, and do not repeat the same call.

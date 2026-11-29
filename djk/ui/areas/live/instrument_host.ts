@@ -100,6 +100,7 @@ export function handStand(this: Oberflaeche): { gestoppt: boolean; bremse: boole
 export function nachKiWechsel(this: Oberflaeche, war: boolean): void {
   if (this.kiGestoppt && !war) this.fahrtEnde.clear();
   if (this.kiGestoppt && !war) void this.cypherSpurenAbbrechen();   // Studio S6 F1: Stop Cypher hält auch Wirt und Muster
+  if (this.kiGestoppt && !war) this.proj.sitzung.beiKiStopp();   // Studio jam: what Cypher left waiting for its bar is dropped now
   this.verteile({ a: 'hand', f: this.handStand() });
 }
 /** Music plays: an open deck runs (same test as the ear) or the arrangement plays or counts in. */

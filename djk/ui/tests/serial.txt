@@ -11,6 +11,7 @@ reverb_pool_state.test.mjs
 ins_gr_stream.test.mjs
 ins_level_stream.test.mjs
 instance.test.mjs
+jam_route.test.mjs
 channel_limiter_state.test.mjs
 catalog.test.mjs
 collections_area.test.mjs
@@ -168,3 +169,8 @@ szene.test.mjs
 bezeichnung.test.mjs
 bogen_route.test.mjs
 setup.test.mjs
+jam_wait.test.mjs
+jam_aufzeichnung.test.mjs
+jam_szenen_route.test.mjs
+jam_fix_b.test.mjs
+jam_production_route.test.mjs

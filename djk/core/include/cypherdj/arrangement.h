@@ -366,9 +366,8 @@ class Arrangement {
   // ---- Befehle, im Callback am Blockanfang s
   // Tauscht den Schnappschuss und gibt den alten zurück (Freigabe im Netz-/Lade-Faden, nie im Callback).
   const ArrSnapshot* tausche(const ArrSnapshot* neu, int64_t s, const Karte& k);
-  // Start nach der Start-Regel (Spec 2.2): Einsatz frühestens am ersten Quant-Punkt ≥ s + vorhalt + n. quant 0 sofort,
-  // 1 nächster Kern-Beat, 2 Takt mit (Kern-Beat − start_beat) ≡ 0 mod 4. Ein laufender Transport endet bei s mit
-  // Kurzblende. false: kein Schnappschuss geladen.
+  void vorschau(const ArrSnapshot* neu, int64_t s) noexcept { vor_ = neu; vor_s_ = s; }   // studio jam: the pending playback and its swap sample; sinks with a lead plan from it from s on
+  // Start nach der Start-Regel (Spec 2.2): Einsatz frühestens am ersten Quant-Punkt ≥ s + vorhalt + n. quant 0 sofort, 1 nächster Kern-Beat, 2 Takt mit (Kern-Beat − start_beat) ≡ 0 mod 4. Ein laufender Transport endet bei s mit Kurzblende. false: kein Schnappschuss geladen.
   // 1.8 S4a (D7): vorzaehl_beats > 0 is the count-in. The entry moves that many CORE beats behind the first quant point (ursprung_ = kb + vorzaehl_beats), the status is
   // wartet until then, and while it waits the metronome clicks on the core beats kb .. kb + vorzaehl_beats - 1 (accent on the first of each bar), also with the switch off.
   // 0 (the default) is byte-identical to the code before the parameter (test_arr_start_golden).
@@ -1240,6 +1239,7 @@ class Arrangement {
   Offen offen_[ARR_OFFEN];
   int n_offen_ = 0;
   int64_t gesendet_bis_[ARR_SPUREN] = {};   // je Spur: Noten mit Ziel-Sample < gesendet_bis sind hinaus
+  const ArrSnapshot* vor_ = nullptr; int64_t vor_s_ = 0;   // vorschau()
   uint64_t noten_verloren_ = 0;
   uint64_t noten_stumm_ = 0;     // note-ons not sent because their track was muted at their sample (note_stumm)
   bool stumm_ruhe_ = true;

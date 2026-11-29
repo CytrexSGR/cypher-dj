@@ -63,6 +63,8 @@ export interface ProjOptionen {
   instrument?: { abhaengig?: Partial<InstrumentAbhaengig>; zeiten?: Partial<InstrumentZeiten> };   // plan 1.11 task 17: the plugin instrument hosts
   host?: { abhaengig?: Partial<HostAbhaengig>; zeiten?: Partial<HostZeiten>; befehl?: string };
   einsammler?: Einsammler;     // storage layout A5: collects sources of a removable disk into the project in the background (server.ts)
+  // test seams (studio jam): vorAnwenden is awaited between the swap of the kern and the apply of a pending change; vorlaufMs replaces JAM_VORLAUF_MS
+  jam?: { vorAnwenden?: () => Promise<void>; vorlaufMs?: number };
   uhrStillMs?: number;         // Spec 6.30: läuft /uhr so lange nicht weiter, bricht das Warten auf die Rampe ab (503 kein_kern, Vorgabe 1 s)
 }
 // merk (Spec 6.30, 6.31): was die Freeze-Sperre aufgeschoben hat und nach der letzten Freigabe nachgeholt wird. Es gehört zum offenen Projekt und

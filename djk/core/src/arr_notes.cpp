@@ -271,9 +271,20 @@ void Arrangement::noten_block(const Karte& k, int64_t s0, int m) {
     // statt 600 gesendet); node.lock-quantum verhindert den Fall im Betrieb. Sinkt das Quantum, geht nichts verloren, die
     // schon gesendeten Noten kommen um die Differenz der Vorhalte zu früh (Probe 512 -> 256: höchstens 512 Samples).
     const int64_t von = std::max(s0 + v, gesendet_bis_[i]), bis = s0 + m + v;
-    if (bis > von) {
-      noten_fenster(k, i, se, von, bis);
-      fx_fenster(k, i, se, von, bis);   // tracker task 16: the bend and pegel events of the same window
+    // Studio jam: a sink with a lead (v > 0) has sent the notes up to sample s0 + m + v before the swap of a pending playback at vor_s_. From vor_s_ on it plans from the pending
+    // snapshot (same sink, no MIDI stage on the track), so the first beat after the swap is the new one and the old one is never sent. The sinks without a lead swap at vor_s_ itself.
+    const bool vor = vor_ && v > 0 && bis > vor_s_ && senke_fuer(vor_, i) == se && !snap_->spur[i].midi.an && !vor_->spur[i].midi.an;
+    const int64_t mitte = vor ? std::clamp(vor_s_, von, bis) : bis;
+    if (mitte > von) {
+      noten_fenster(k, i, se, von, mitte);
+      fx_fenster(k, i, se, von, mitte);   // tracker task 16: the bend and pegel events of the same window
+    }
+    if (vor && bis > mitte) {
+      const ArrSnapshot* jetzt = snap_;
+      snap_ = vor_;
+      noten_fenster(k, i, se, mitte, bis);
+      fx_fenster(k, i, se, mitte, bis);
+      snap_ = jetzt;
     }
     gesendet_bis_[i] = std::max(gesendet_bis_[i], bis);
   }

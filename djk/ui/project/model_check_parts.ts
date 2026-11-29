@@ -480,7 +480,7 @@ export function pruefeClip(c: unknown, wo: string, spurArt: string, warpErlaubt:
     pruefeHuellkurven(o, wo, warpErlaubt, spur);
     return o as unknown as Clip;
   }
-  const o = felder(c, wo, [...basis, 'noten'], ['loop_beats', 'naechste_noten_id', 'huellkurven', 'muster', 'seq', 'zeilen', 'verbund', 'fx']);
+  const o = felder(c, wo, [...basis, 'noten'], ['loop_beats', 'naechste_noten_id', 'huellkurven', 'muster', 'seq', 'zeilen', 'verbund', 'fx', 'ruht']);
   if ('verbund' in o) {                                         // tracker patterns: /2 only, like seq
     if (!warpErlaubt) werfe(`${wo}.verbund`, `unknown field (verbund exists only from ${FORMAT} on)`);
     if (typeof o.verbund !== 'string' || !VERBUND_ID.test(o.verbund)) werfe(`${wo}.verbund`, 'v<1..9 digits> expected');
@@ -495,6 +495,10 @@ export function pruefeClip(c: unknown, wo: string, spurArt: string, warpErlaubt:
     if (!warpErlaubt) werfe(`${wo}.seq`, `unknown field (seq exists only from ${FORMAT} on)`);
     const f = seqSichtPruefung(o.seq);
     if (f) werfe(`${wo}.seq`, f.text);
+  }
+  if ('ruht' in o) {                                            // jam rest: like muster, /2 only, true only
+    if (!warpErlaubt) werfe(`${wo}.ruht`, `unknown field (ruht exists only from ${FORMAT} on)`);
+    if (o.ruht !== true) werfe(`${wo}.ruht`, 'true or absent expected');
   }
   if ('muster' in o) {                                          // strudel-clip: like huellkurven, /2 only
     if (!warpErlaubt) werfe(`${wo}.muster`, `unknown field (muster exists only from ${FORMAT} on)`);

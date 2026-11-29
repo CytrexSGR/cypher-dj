@@ -136,3 +136,23 @@ test('a symlinked project folder is not listed and opens by slug', (t) => {
   assert.deepEqual(pr.liste().map((e) => e.slug), ['echt']);
   assert.equal(pr.lies('link').rev, 0);
 });
+
+test('kopiere: jam.jsonl and undo.jsonl stay behind; `ersatz` is written instead of the source; a failed write leaves no folder', () => {
+  const wurzel = fs.mkdtempSync(path.join(os.tmpdir(), 'ablage-jam-'));
+  try {
+    const projekte = new Projekte(wurzel);
+    const { slug } = projekte.lege('Quelle');
+    fs.writeFileSync(path.join(wurzel, slug, 'jam.jsonl'), '{"art":"take"}\n');
+    fs.writeFileSync(path.join(wurzel, slug, 'dabei.txt'), 'x');
+    const ersatz = { ...projekte.lies(slug), tempo_bpm: 99 };
+    const k = projekte.kopiere(slug, 'Entwurf', ersatz);
+    assert.deepEqual([k.projekt.name, k.projekt.tempo_bpm, k.projekt.wiedergabe_rev], ['Entwurf', 99, 0]);
+    assert.deepEqual([projekte.lies(k.slug).tempo_bpm, fs.existsSync(path.join(wurzel, k.slug, 'jam.jsonl')), fs.readFileSync(path.join(wurzel, k.slug, 'undo.jsonl'), 'utf8'),
+      fs.existsSync(path.join(wurzel, k.slug, 'dabei.txt'))], [99, false, '', true]);
+    assert.equal(fs.existsSync(path.join(wurzel, slug, 'jam.jsonl')), true, 'the source keeps its log');
+    const kaputt = { ...ersatz }; kaputt.selbst = kaputt;   // cannot be written
+    const vorher = fs.readdirSync(wurzel).sort();
+    assert.throws(() => projekte.kopiere(slug, 'Halb', kaputt));
+    assert.deepEqual(fs.readdirSync(wurzel).sort(), vorher, 'no half folder');
+  } finally { fs.rmSync(wurzel, { recursive: true, force: true }); }
+});

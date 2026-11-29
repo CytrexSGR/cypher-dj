@@ -86,7 +86,7 @@ function wendeSurgeAn(parameter: Readonly<Record<string, number>>, wort: string,
     if (alt === null) {
       return { grund: 'wirt_wert_unbekannt',
         text: `the current value of ${s.param} is not in the project and the Surge host did not tell it; `
-          + 'start the host (djk-instrumente --arr<slot>) or set the parameter first' };
+          + 'start the host (djk-instrumente --arr<slot>, agents: instrumente with produktion) or set the parameter first' };
     }
     const ziel = rundSurge(Math.min(b[1], Math.max(b[0], alt + s.vorzeichen * s.schritt * staerke)));
     if (ziel !== alt) bewegt = true;

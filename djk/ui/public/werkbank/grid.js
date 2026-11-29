@@ -5,6 +5,7 @@
 import { musterLaenge, reglerBasis, SeqFehler } from '../seq_logic.js';
 import { tonName } from '../production/pianoroll.js';
 import { inSkala, istGrundton, tonartOk } from '../harmonie.js';
+import { jamQuelle } from './jam_logic.js';
 
 export const SCHRITT = 0.25;                 // beats per step
 export const SCHRITTE_TAKT = 16;             // steps per bar (the default resolution; the model stays in sixteenths)
@@ -111,7 +112,8 @@ export function oktavLeiste(oben, clip) {
 }
 
 // ---------- cells ----------
-// 'muster': editable with a clip; 'kein_clip': editable, the first edit creates the clip; 'gesperrt': not a pattern (read-only, never sends a command).
+// 'muster': editable with a clip; 'kein_clip': editable, the first edit creates the clip; 'gesperrt': not a pattern (read-only, never sends a command);
+// 'strudel': a Strudel text plays the track (read-only, never sends a command).
 // A pattern track is an instrument track with no clip or exactly one MIDI clip from beat 0 that is at least 64 beats long (a module of more than 16 bars
 // grows its clip past the 64 beats of the SEQ deck).
 const KLIPP_MIN = 64;
@@ -124,6 +126,7 @@ export function folgeEditierbar(spur) {
 }
 export function zustand(spur) {
   if (!folgeEditierbar(spur)) return 'gesperrt';
+  if (jamQuelle(spur) === 'strudel') return 'strudel';   // the text plays the track: read-only, never sends
   return (spur.clips ?? []).length === 0 ? 'kein_clip' : 'muster';
 }
 export const musterTakte = (clip) => musterLaenge(clip) / 4;

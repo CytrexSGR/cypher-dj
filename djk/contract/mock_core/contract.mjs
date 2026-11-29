@@ -63,6 +63,7 @@ export const BEFEHLE = {
   '/k/graph/frage': f('hs', 'id quelle'),   // Baukasten S16 (§4.10)
   '/k/loop/rec': f('hsisi', 'id quelle beats name summe'),
   '/k/arr/laden': f('hsi', 'id quelle nr'),                                       // D1 K1 (§4.11)
+  '/k/arr/laden_ab': f('hsid', 'id quelle nr ab_beat'),                          // studio jam stage 1 (§4.11)
   '/k/arr/start': f('hsdi', 'id quelle start_beat quant'),
   '/k/arr/stopp': f('hsi', 'id quelle quant'),
   '/k/arr/loop': f('hsidd', 'id quelle an von_beat bis_beat'),

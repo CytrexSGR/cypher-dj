@@ -121,6 +121,7 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   steckfeld: { ...S, aktionen: { zeige: L } },
   tags: { ...S, aktionen: { lesen: L, suchen: L, vokabular: L, gespeichert: L } },
   bibliothek_bauen: { ...S, aktionen: { stand: L, quellen: L } },
+  jam: { ...S, aktionen: { stopp: stoppt('stops the transport of the module'), nach_produktion: S, takes: L } },
 };
 
 /** The class of a tool call: the aktion override if there is one, else the entry of the tool, else null (unknown tool). */
