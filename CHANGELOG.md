@@ -3,6 +3,23 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-11-29, evening, twenty-seventh update (source only, no new package)
+
+**Jam (STUDIO, LAB)**
+- Rides come back in the draft: a fader, a send or a device knob of a Baukasten track that is moved while a take runs (by hand or by the agent) is written into the log of the take and becomes a lane of the draft at the same bars and beats. Long rides are thinned; the draft answer lists in `hinweise` what was thinned, dropped or not recorded (a target that has a lane in the module is not recorded).
+- In the pattern text, `room` and `delay` now play on the track's send into a hall or a delay return, and `cutoff` and `resonance` on the Cutoff and Resonance knob of a Baukasten graph; the jam, the draft and PRODUCTION evaluate the same text the same way. A send can carry a clip envelope for this. A workbench module has no returns of its own: `room` and `delay` sound only after the track has a send to a hall or delay return. Without one the pattern still plays, the field is ignored, and the status line says `kein_send` with the next step (give the track such a send, then write the pattern again). A track without a filter knob gets `kein_filter` the same way.
+- The status line of a track and the answer of a pattern write give the reason for every ignored control (`ohne_ziel_gruende`), and the envelope editor of PRODUCTION offers the send of a track as a target.
+- New call `jam {zurueck: bar, take?}`: brings back what every track played at that bar of a take (the running or the last one by default), at the next bar line, like a scene launch. It brings back the tracks, not the mixer: faders, sends and knobs keep their values. A stored text that no longer evaluates is `muster_fehler` and nothing is launched; a bad bar is `takt_ungueltig`.
+- Still not carried into the draft: a tempo change inside a take.
+
+**Production**
+- The lane head of an automation lane has two rows now, so the target picker is no longer squeezed by the + Mod button.
+- The pressed PLAY key is readable again: the label no longer turns green on green while it plays.
+
+**Agent**
+- Journey 5 now says what the agent may turn on the mixer: the master level, the bus faders and the effect routing, but no jump of more than 6 dB on the master, a bus fader or a loops or stems container (a raise that large has to be a ramp of at least one bar). The headphone level, the AUTO switch, MIDI learn, pairing and the plugin scan stay with you.
+- The saturation pool is 32 stages per project; the documentation still said 4.
+
 ## 2026-11-29, twenty-sixth update (source only, no new package)
 
 **Jam (STUDIO, LAB)**

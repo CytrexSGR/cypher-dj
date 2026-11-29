@@ -74,8 +74,10 @@ test('auto_neu send.<id> is refused with a literal text: no such send, unknown r
   lehntAb(p, { befehl: 'auto_neu', spur_id: 's1', ziel: 'sendr1' }, 'ziel_unbekannt');
   const mit = lauf(p, { befehl: 'auto_neu', spur_id: 's1', ziel: 'send.r1' });
   lehntAb(mit, { befehl: 'auto_neu', spur_id: 's1', ziel: 'send.r1' }, 'lane_doppelt');
-  // a clip envelope cannot name a send: a send lane can never become a relative (summed) lane
-  assert.throws(() => lauf(mit, { befehl: 'huellkurve_setzen', clip_id: 'c1', ziel: 'send.r1', punkte: [{ beat: 0, wert: -6 }] }), BefehlFehler);
+  // studio jam stage 3 (S2): a clip envelope may name a send; it is absolute and folded into the send lane by the playback (envelope_send.ts),
+  // so a send lane never becomes a relative (summed) lane
+  const hk = lauf(mit, { befehl: 'huellkurve_setzen', clip_id: 'c1', ziel: 'send.r1', punkte: [{ beat: 0, wert: -6 }] });
+  assert.ok(hk.spuren.find((s) => s.id === 's1').clips.find((c) => c.id === 'c1').huellkurven.some((h) => h.ziel === 'send.r1'));
 });
 
 test('the lane limit counts send lanes; eight sends and four mixer lanes fit the 12', () => {

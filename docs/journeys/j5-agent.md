@@ -60,7 +60,9 @@ nothing changes.
 - It cannot press Stop Cypher. Only you can.
 - It cannot open a closed channel on its own: opening a deck fader needs a valid hearing check. You open the fader, then the
   agent can move it.
-- It cannot move the master level or switch the effect routing. Those are yours.
+- It may move the master level, the bus faders and the effect routing, but it cannot jump the master, a bus fader or a
+  loops or stems container up by more than 6 dB: a raise that large has to be a ramp of at least one bar.
+- It cannot touch the headphone level, the AUTO switch, MIDI learn, pairing or the plugin scan. Those stay yours.
 - It cannot stop a transport you started; it stops only its own.
 - It cannot touch a stream while AUTO is off for it: AUTO off means you hold that stream.
 - It cannot touch a control you are holding (see the next section).

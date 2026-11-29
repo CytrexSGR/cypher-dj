@@ -128,6 +128,13 @@ export const INSERT = {
       st.automation = st.automation.filter((l) => l.ziel !== `send.${r.id}`);
       if (st.automation.length === 0) delete st.automation;
     }
+    for (const st of p.spuren) {   // stage 3 (S2): a send envelope of a clip or take goes with the return, in the same undo step
+      for (const c of [...st.clips, ...(st.takes ?? []).flatMap((t) => t.clips)]) {
+        if (!c.huellkurven?.some((h) => h.ziel === `send.${r.id}`)) continue;
+        c.huellkurven = c.huellkurven.filter((h) => h.ziel !== `send.${r.id}`);
+        if (c.huellkurven.length === 0) delete c.huellkurven;
+      }
+    }
     for (const st of [...p.spuren, ...(p.gruppen ?? [])]) {
       if (!st.sends) continue;
       st.sends = st.sends.filter((x) => x.id !== r.id);

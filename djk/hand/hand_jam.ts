@@ -7,10 +7,16 @@ import { type Json, http, mitRev, fehlerAntwort, type Werkzeug } from './hand_co
 type Antwort = { code: number; j: Json };
 
 const MAX_SPUREN = 8;
-const ARGUMENTE = ['neu', 'tempo', 'vorlage', 'spur', 'instrument', 'name', 'muster', 'bezeichnung', 'ueberschreiben', 'stumm', 'szene', 'sichern', 'loeschen', 'start', 'stopp', 'nach_produktion', 'take', 'takes', 'szenen', 'takte'];
+const ARGUMENTE = ['neu', 'tempo', 'vorlage', 'spur', 'instrument', 'name', 'muster', 'bezeichnung', 'ueberschreiben', 'stumm', 'szene', 'sichern', 'loeschen', 'start', 'stopp', 'nach_produktion', 'zurueck', 'take', 'takes', 'szenen', 'takte'];
 const KEIN_MODUL = 'no module is open: create one with jam {neu: "<name>"} (a workbench module for jamming)';
 const KEIN_TAKE = 'a take exists once the transport has played with the jam open: start it with jam {start: true} and play (a take also counts while it runs); jam {takes: true} lists the takes';
 const HINWEIS_ENTWURF = 'The module is still open and keeps playing. Open the draft with proj_oeffnen {slug}: opening switches the project and silences the jam, so say so first and wait for a word.';
+// One sentence per reason code of ohne_ziel_gruende: what is missing and the next step (the server's own texts name the track)
+const GRUND_SATZ: Record<string, string> = {
+  kein_send: 'the track has no send to a hall or delay return, so the effect cannot sound (a workbench module has no returns of its own); give the track a send to a hall or delay return in the mixer, then write the pattern again',
+  kein_filter: 'the track has no filter knob that the text can drive (RB-338 tracks and Baukasten graphs with a Cutoff or Resonance knob have one); use such a track or instrument',
+};
+const HINWEIS_FAHRTEN = 'The list hinweise names rides that were thinned, dropped or not recorded: tell the person.';
 const ungueltig = (text: string): Antwort => fehlerAntwort(400, 'argument_ungueltig', text);
 
 const istText = (x: unknown): x is string => typeof x === 'string' && x.trim() !== '';
@@ -62,10 +68,13 @@ function pruefe(p: Json): Antwort | null {
     return ungueltig('szenen: a list of scene names or {szene, takte} (takte 1 to 64), at least one, expected');
   }
   if (p.takte !== undefined && (typeof p.takte !== 'number' || !Number.isInteger(p.takte) || p.takte < 1 || p.takte > 64)) return ungueltig('takte: a whole number from 1 to 64 expected');
-  const gruppen = [p.neu !== undefined, p.spur !== undefined, p.szene !== undefined, start, stopp, takes, produktion].filter(Boolean).length;
-  if (gruppen > 1) return ungueltig('one thing per call: neu, spur, szene, start, stopp, takes or nach_produktion');
-  if (gruppen === 0) return ungueltig('nothing to do: give neu, spur, szene, start, stopp, takes or nach_produktion (jam {} reads the module)');
-  if ((p.take !== undefined || p.szenen !== undefined || p.takte !== undefined) && !produktion) return ungueltig('take, szenen and takte belong to nach_produktion');
+  if (p.zurueck !== undefined && (typeof p.zurueck !== 'number' || !Number.isInteger(p.zurueck) || p.zurueck < 1)) return ungueltig('zurueck: a bar number (whole number from 1) expected');
+  const zurueck = p.zurueck !== undefined;
+  const gruppen = [p.neu !== undefined, p.spur !== undefined, p.szene !== undefined, start, stopp, takes, produktion, zurueck].filter(Boolean).length;
+  if (gruppen > 1) return ungueltig('one thing per call: neu, spur, szene, start, stopp, takes, nach_produktion or zurueck');
+  if (gruppen === 0) return ungueltig('nothing to do: give neu, spur, szene, start, stopp, takes, nach_produktion or zurueck (jam {} reads the module)');
+  if (p.take !== undefined && !produktion && !zurueck) return ungueltig('take belongs to nach_produktion or zurueck');
+  if ((p.szenen !== undefined || p.takte !== undefined) && !produktion) return ungueltig('szenen and takte belong to nach_produktion');
   if (p.take !== undefined && p.szenen !== undefined) return ungueltig('take or szenen, not both');
   if (p.takte !== undefined && p.szenen === undefined) return ungueltig('takte belongs to szenen');
   if ((p.tempo !== undefined || p.vorlage !== undefined) && p.neu === undefined) return ungueltig('tempo and vorlage belong to neu');
@@ -87,6 +96,22 @@ function sprich(r: Antwort): Antwort {
   if (r.j.fehler === 'kein_take') return { code: r.code, j: { ...r.j, text: `${r.j.text ?? 'no such take'}; ${KEIN_TAKE}` } };
   if (r.j.fehler === 'wirt_fehlt') return { code: r.code, j: { ...r.j, text: `${r.j.text ?? 'the Surge host is not running'}; start it with instrumente {produktion}` } };
   return r;
+}
+
+// A pattern answer with ohne_ziel_gruende gets one sentence per field in ohne_ziel_saetze
+function sprichZiele(r: Antwort): Antwort {
+  const g = r.j.ohne_ziel_gruende;
+  if (r.code >= 400 || typeof g !== 'object' || g === null) return r;
+  const saetze = Object.entries(g as Record<string, string>).map(([feld, grund]) => `${feld}: ${GRUND_SATZ[grund] ?? grund}`);
+  return saetze.length ? { code: r.code, j: { ...r.j, ohne_ziel_saetze: saetze } } : r;
+}
+
+// A stored text of a track that no longer evaluates: name the track by its number (the page's spur_id is not a tool argument)
+async function zurueckSpur(r: Antwort): Promise<Antwort> {
+  if (r.code < 400 || r.j.fehler !== 'muster_fehler' || typeof r.j.spur_id !== 'string') return r;
+  const l = await lageLesen();
+  const nr = 'fehler' in l ? undefined : l.spuren.findIndex((s) => s.spur_id === r.j.spur_id) + 1;
+  return nr ? { code: r.code, j: { ...r.j, text: `${r.j.text ?? 'the stored text does not evaluate'} (track ${nr}); nothing was launched, rewrite that track with jam {spur: ${nr}, muster: ...}` } } : r;
 }
 
 type Spur = { spur_id: string; nr: number; name: string };
@@ -142,7 +167,7 @@ async function spurStufen(p: Json, spuren: Spur[]): Promise<Antwort> {
     ? await http('POST', '/proj/jam/muster', { spur_id: spurId, code: p.muster, ...(p.bezeichnung === undefined ? {} : { bezeichnung: p.bezeichnung }),
       ...(p.ueberschreiben === undefined ? {} : { ueberschreiben: p.ueberschreiben }) })
     : await http('POST', '/proj/jam/ruhe', { spur_id: spurId, ruht: p.stumm });
-  const s = sprich(r);
+  const s = sprichZiele(sprich(r));
   return s.code >= 400 || angelegt === undefined ? s : { code: s.code, j: { ...s.j, instrument_gesetzt: angelegt } };
 }
 
@@ -158,8 +183,10 @@ async function jam(p: Json): Promise<Antwort> {
   if (p.nach_produktion === true) {
     const r = sprich(await http('POST', '/proj/jam/produktion', p.szenen !== undefined ? { szenen: p.szenen, ...(p.takte === undefined ? {} : { takte: p.takte }) }
       : p.take !== undefined ? { take: p.take } : {}));
-    return r.code < 400 ? { code: r.code, j: { ...r.j, hinweis: HINWEIS_ENTWURF } } : r;
+    const rides = Array.isArray(r.j.hinweise) && r.j.hinweise.length > 0;
+    return r.code < 400 ? { code: r.code, j: { ...r.j, hinweis: rides ? `${HINWEIS_ENTWURF} ${HINWEIS_FAHRTEN}` : HINWEIS_ENTWURF } } : r;
   }
+  if (p.zurueck !== undefined) return zurueckSpur(sprich(await http('POST', '/proj/jam/zurueck', { takt: p.zurueck, ...(p.take === undefined ? {} : { take: p.take }) })));
   const l = await lageLesen();
   if ('fehler' in l) return l.fehler;
   if (p.start === true || p.stopp === true) return sprich(await http('POST', '/proj/transport', { aktion: p.start === true ? 'start' : 'stopp' }));
@@ -187,7 +214,10 @@ export const WERKZEUGE_JAM: Werkzeug[] = [
     + '{nach_produktion: true, szenen: [names or {szene, takte}], takte?} builds it from scenes in that order (takte per scene, 1 to 64, default 8; an entry may be {szene, takte} for its own length; repeated names in a row form one section, one marker). Answers slug, name, takte; the module stays open and keeps playing, '
     + 'and opening the draft (proj_oeffnen {slug}) switches the project and silences the jam: say so first and wait for a word. {takes: true} lists the takes (take, zeit, takte, wer, laeuft). '
     + '{start: true} / {stopp: true} start and stop the transport of the module (start waits for the next bar). '
-    + 'Faders, sends, inserts and sound parameters stay with regler, proj_aendern and klang. Refusals carry a reason and a next step: kein_modul, spur_voll, spur_unbekannt, muster_fehler, szene_unbekannt, szenen_voll, kein_take, '
+    + '{zurueck: bar, take?} brings back what every track played at that bar of a take (default the running or last take) at the next bar line, like a scene launch; answers takt_ab, sofort, spuren, take, takt; '
+    + 'it brings back the tracks, not the mixer (faders, sends and knobs keep their values; a tempo change inside a take is not carried either; refused with takt_ungueltig, kein_take, muster_fehler). '
+    + 'The text controls room and delay play only on a send of the track to a hall or delay return (a workbench module has none of its own: without one the answer lists ohne_ziel_saetze with kein_send); cutoff and resonance need an RB-338 track or a Baukasten graph with a Cutoff or Resonance knob. '
+    + 'Faders, sends, inserts and sound parameters stay with regler, proj_aendern and klang. Refusals carry a reason and a next step: kein_modul, spur_voll, spur_unbekannt, muster_fehler, szene_unbekannt, szenen_voll, kein_take, takt_ungueltig, '
     + 'handarbeit_vorhanden, wirt_fehlt, ki_gestoppt, live_laeuft, argument_ungueltig.',
     inputSchema: { type: 'object', additionalProperties: false, properties: {
       neu: { type: 'string', description: 'create and open a workbench module of this name' },
@@ -206,13 +236,14 @@ export const WERKZEUGE_JAM: Werkzeug[] = [
       start: { type: 'boolean', description: 'true starts the transport of the module (waits for the next bar)' },
       stopp: { type: 'boolean', description: 'true stops the transport of the module' },
       nach_produktion: { type: 'boolean', description: 'true builds a song draft (a new production project) from the last take, or from take or szenen' },
-      take: { type: 'integer', minimum: 1, description: 'with nach_produktion: the take number from jam {takes: true} (default: the last take, also a running one)' },
+      take: { type: 'integer', minimum: 1, description: 'with nach_produktion or zurueck: the take number from jam {takes: true} (default: the running or last take)' },
       szenen: {
         type: 'array', minItems: 1, description: 'with nach_produktion: scene names in the order they play, instead of a take; an entry may be {szene, takte} for its own length',
         items: { anyOf: [{ type: 'string' }, { type: 'object', properties: { szene: { type: 'string' }, takte: { type: 'integer', minimum: 1, maximum: 64 } },
           required: ['szene', 'takte'], additionalProperties: false }] },
       },
       takte: { type: 'integer', minimum: 1, maximum: 64, description: 'with szenen: bars per scene (default 8)' },
+      zurueck: { type: 'integer', minimum: 1, description: 'bar of a take whose track states come back at the next bar line (the mixer is not reset); with take n for another take' },
       takes: { type: 'boolean', description: 'true lists the takes of the module (take, zeit, takte, wer, laeuft)' },
     } },
     aktion: (p) => (p.stopp === true ? 'stopp' : p.nach_produktion === true ? 'nach_produktion' : p.takes === true ? 'takes' : null),

@@ -5,6 +5,7 @@
 import { AblageFehler, type Projekte } from '../../project/storage.ts';
 import { laneStart } from '../../project/commands_helpers.ts';
 import { baueEntwurf, type StrudelNoten } from '../../project/jam_draft.ts';
+import { legeFahrtenAn } from '../../project/jam_ride_lanes.ts';
 import { JAM_TAKTE, jamSchleife, schleifenErgebnis } from '../../project/jam_loop.ts';
 import type { Projekt, Spur, Ziel } from '../../project/model.ts';
 import { pruefeProjekt } from '../../project/model_check_project.ts';
@@ -13,6 +14,8 @@ import { modulLaenge } from '../../project/werkbank.ts';
 import { grundCode } from './mapping.ts';
 import { leseTake, szenenFolge, takeListe, type EntwurfQuelle, type Laufend, type SzenenEintrag } from './jam_read.ts';
 import { kitKlaenge } from './kits.ts';
+import { bkReglerVon } from './bk_controls.ts';
+import { musterZiele } from '../../project/pattern_targets.ts';
 import { type Anfrage, uebersetzeAusCache, vorlauf } from './pattern_run.ts';
 import { type Antwort, type Koerper, type Offen, ProjFehler } from './session_helpers.ts';
 import { taktBeats } from './szenen_bar.ts';
@@ -55,7 +58,7 @@ export function takes(d: ProduktionDeps): Antwort {
 
 // The notes of a pattern text on one track as the jam looped them (the cycles 0 .. loop, as `clip_aus_muster` of a draft clip makes them again).
 // Every text was evaluated before (vorlauf), so this only reads the cache. A refusal names the track.
-function strudelNotenVon(): StrudelNoten {
+function strudelNotenVon(modul: Projekt): StrudelNoten {
   return (code, loopTakte, spur?: Spur) => {
     if (!spur) throw new Error('the track of the pattern is missing');
     const abweisen = (grund: string, detail: string): never => { throw new ProjFehler(grundCode(grund), grund, { detail, spur_id: spur.id }); };
@@ -65,10 +68,12 @@ function strudelNotenVon(): StrudelNoten {
     let klaenge: KitKlang[] | null = null;
     if (kit !== null) { klaenge = kitKlaenge(kit); if (klaenge === null) return abweisen('kit_unbekannt', kit); }
     const loop = loopTakte === 0 ? jamSchleife(erg).loop_takte : loopTakte;
-    const r = wendeMusterAn(schleifenErgebnis(erg, loop), spur, klaenge, kit, (ziel) => laneStart(spur, ziel as Ziel));
+    const r = wendeMusterAn(schleifenErgebnis(erg, loop), spur, klaenge, kit, (ziel) => laneStart(spur, ziel as Ziel), undefined,
+      musterZiele(modul, spur, bkReglerVon));
     if ('grund' in r) return abweisen(r.grund, r.text);
     const noten = r.noten.map((n) => ({ beat: n.beat, laenge: n.laenge, ton: n.ton, vel: n.vel }));
-    return { noten, loop_takte: loop, huellkurven: r.huellkurven, ohne_ziel: r.ohne_ziel };
+    const gruende = r.ohne_ziel_gruende ? { ohne_ziel_gruende: r.ohne_ziel_gruende } : {};
+    return { noten, loop_takte: loop, huellkurven: r.huellkurven, ohne_ziel: r.ohne_ziel, ...gruende };
   };
 }
 
@@ -115,7 +120,13 @@ export async function produktion(d: ProduktionDeps, k: Koerper): Promise<Antwort
   return d.seriell(async () => {
     if (d.offen() !== o) throw new ProjFehler(409, 'projekt_gewechselt');
     let gebaut: Projekt;
-    try { gebaut = baueEntwurf(o.projekt, q, strudelNotenVon()); } catch (e) {
+    const gruende: Record<string, Record<string, string>> = {};
+    const merke = (id: string, g: Record<string, string>): void => { gruende[id] = { ...gruende[id], ...g }; };
+    let hinweise: string[];
+    try {
+      gebaut = baueEntwurf(o.projekt, q, strudelNotenVon(o.projekt), merke);
+      hinweise = [...(q.hinweise ?? []), ...legeFahrtenAn(gebaut, q)];
+    } catch (e) {
       if (e instanceof ProjFehler) throw e;
       throw new ProjFehler(500, 'entwurf_ungueltig', { detail: (e as Error).message });
     }
@@ -124,7 +135,8 @@ export async function produktion(d: ProduktionDeps, k: Koerper): Promise<Antwort
     if ('fehler' in g) throw new ProjFehler(500, 'entwurf_ungueltig', { detail: g.fehler });
     try {
       const neu = d.projekte.kopiere(o.slug, name, g.projekt);   // a failure inside removes the new folder again
-      return { code: 200, j: { slug: neu.slug, name: neu.projekt.name, takte: q.takte } };
+      const mitGruenden = Object.keys(gruende).length ? { ohne_ziel_gruende: gruende } : {};
+      return { code: 200, j: { slug: neu.slug, name: neu.projekt.name, takte: q.takte, hinweise, ...mitGruenden } };
     } catch (e) {
       if (e instanceof AblageFehler) throw e;
       throw new ProjFehler(500, 'entwurf_ungueltig', { detail: (e as Error).message });

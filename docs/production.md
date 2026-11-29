@@ -65,9 +65,9 @@ Limits:
 ## Inserts, sidechain, macros
 
 Each track, group, return and the production master has an insert chain of up to five stages. A stage is one of our own
-devices from a pool that the whole project shares: 160 compressors and 160 EQs (one of each for every track, group, return and the master), 4 saturators, 8 limiters, 8 utilities (stereo width and bass mono), 16 noise gates and 8 multiband compressors (three bands: Low, Mid, High), plus a Cypher Modular effect graph as a stage. The chain of a
+devices from a pool that the whole project shares: 160 compressors and 160 EQs (one of each for every track, group, return and the master), 32 saturators, 8 limiters, 8 utilities (stereo width and bass mono), 16 noise gates and 8 multiband compressors (three bands: Low, Mid, High), plus a Cypher Modular effect graph as a stage. The chain of a
 return sits after its Hall, the chain of the master before the master fader (so the export carries it). A bypass is a
-10 ms blend; every stage shows its gain reduction. Stages that add latency (EQ and saturator 69 samples, limiter 86
+10 ms blend; every stage shows its gain reduction. Stages that add latency (EQ 69 samples, saturator 80, limiter 86
 samples at 48 kHz) are compensated across tracks and groups, up to 1024 samples per place. The limiter looks ahead 1.5 ms
 and detects true peaks between the samples (4x oversampled); a test tone at +6 dBFS stays under a ceiling of -1 dBFS. Because the master chain runs before the master fader, the ceiling holds with the fader at 0 dB or below.
 

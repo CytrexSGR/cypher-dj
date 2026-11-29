@@ -1,11 +1,17 @@
 // Studio jam stage 2: a take of jam.jsonl or a scene order as the list of states the song draft is built from (plan E2).
 import type { Projekt } from '../../project/model.ts';
+import type { Punkt } from '../../project/lane.ts';
 import { standVon, type JamStand } from '../../project/jam_state.ts';
 import { leseZeilen, type JamQuelleAutor } from './jam_log.ts';
 
 // `takt` is a 1-based jam bar. `loop_takte: 0` in a strudel state of a scene order means "decided by the evaluation" (filled in by the builder).
 export type EntwurfStand = { takt: number; spur: string; stand: JamStand; quelle?: string; bezeichnung?: string };
-export type EntwurfQuelle = { takte: number; tempo_bpm: number; staende: EntwurfStand[]; szenen: { takt: number; name: string }[] };
+// A ride of one target over the take (stage 3, I-F): `start` is the value at PLAY, `punkte` are in beats of the draft (beat 0 = bar 1).
+export type Fahrt = { spur: string; ziel: string; start: number; punkte: Punkt[] };
+export type EntwurfQuelle = {
+  takte: number; tempo_bpm: number; staende: EntwurfStand[]; szenen: { takt: number; name: string }[];
+  fahrten?: Fahrt[]; hinweise?: string[];
+};
 export type Laufend = { take: number; takt: number };
 export type TakeInfo = { take: number; zeit: string; takte: number; wer: JamQuelleAutor[]; laeuft: boolean };
 
@@ -26,7 +32,22 @@ function standOk(x: unknown): x is JamStand {
 type Gelesen = {
   take: number; zeit: string; tempo: number; kopf: EntwurfStand[]; zeilen: EntwurfStand[]; szenen: { takt: number; name: string }[];
   letzter: number; ende: number | null;
+  taktBeats: number; fahrten: Map<string, Fahrt>; aus: string[];
 };
+
+const zahl = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+
+// A `fahrt` line: points [[beat, wert], ...] with finite numbers and strictly rising beats, else null (the whole line is skipped).
+function fahrtPunkte(x: unknown): Punkt[] | null {
+  if (!Array.isArray(x) || x.length === 0) return null;
+  const aus: Punkt[] = [];
+  for (const q of x) {
+    if (!Array.isArray(q) || !zahl(q[0]) || !zahl(q[1])) return null;
+    if (aus.length > 0 && q[0] <= aus[aus.length - 1].beat) return null;
+    aus.push({ beat: q[0], wert: q[1] });
+  }
+  return aus;
+}
 
 // All takes of the file by number, in file order. A take number written twice starts anew with its later head; lines of a take with no head are ignored.
 function lese(ordner: string): Gelesen[] {
@@ -42,12 +63,27 @@ function lese(ordner: string): Gelesen[] {
       m.set(z.take, {
         take: z.take, zeit: typeof z.zeit === 'string' ? z.zeit : '', tempo: typeof z.tempo === 'number' ? z.tempo : 120,
         kopf, zeilen: [], szenen: [], letzter: 1, ende: null,
+        taktBeats: typeof z.takt_laenge === 'number' && z.takt_laenge > 0 ? z.takt_laenge : 4, fahrten: new Map(), aus: [],
       });
       continue;
     }
     const g = m.get(z.take);
     if (!g) continue;
     if (z.art === 'ende') { if (takt(z.takte)) g.ende = z.takte; continue; }
+    if (z.art === 'fahrt' || z.art === 'fahrt_aus') {
+      if (typeof z.spur !== 'string' || typeof z.ziel !== 'string') continue;
+      if (z.art === 'fahrt_aus') {
+        g.aus.push(`${z.spur} ${z.ziel}: the module has a lane there; its moves were not recorded`);
+        continue;
+      }
+      const punkte = fahrtPunkte(z.punkte);
+      if (!punkte) continue;
+      const schluessel = `${z.spur}\n${z.ziel}`;
+      const alt = g.fahrten.get(schluessel);
+      if (alt) alt.punkte.push(...punkte);
+      else g.fahrten.set(schluessel, { spur: z.spur, ziel: z.ziel, start: zahl(z.start) ? z.start : punkte[0].wert, punkte });
+      continue;
+    }
     if (!takt(z.takt)) continue;
     if (z.art === 'stand') {
       if (typeof z.spur !== 'string' || !standOk(z.stand)) continue;
@@ -89,7 +125,10 @@ export function leseTake(ordner: string, take: number, modulTakte: number, laufe
   const letzte = new Map<string, number>();
   alle.forEach((s, i) => letzte.set(`${s.spur}\n${s.takt}`, i));
   const staende = alle.filter((s, i) => letzte.get(`${s.spur}\n${s.takt}`) === i).sort((a, b) => a.takt - b.takt);
-  return { takte, tempo_bpm: g.tempo, staende, szenen: g.szenen.filter((s) => s.takt <= takte) };
+  const grenze = takte * g.taktBeats;
+  const fahrten = [...g.fahrten.values()]
+    .map((f) => ({ ...f, punkte: f.punkte.filter((q) => q.beat <= grenze) })).filter((f) => f.punkte.length > 0);
+  return { takte, tempo_bpm: g.tempo, staende, szenen: g.szenen.filter((s) => s.takt <= takte), fahrten, hinweise: [...g.aus] };
 }
 
 // QD8: scenes play one after the other; an entry is a name (it gets `takte` bars) or {szene, takte}. Scene i starts where scene i-1 ended.

@@ -21,8 +21,12 @@ export interface KitKlang { note: number; name: string }
 export type Umrechnung =
   | { art: 'rb_norm'; parameter: string }
   | { art: 'linear'; von: [number, number]; nach: [number, number] }
-  | { art: 'gain_db'; min_db: number };
-export interface Zuordnung { ziel: string; umrechnung: Umrechnung; basis?: 'spur'; basis_ziel?: string; nur_stetig?: boolean }
+  | { art: 'gain_db'; min_db: number }
+  | { art: 'log'; min: number; max: number };
+// basis_start: the base of an untouched knob (the graph's start position); absent = the track's value
+export interface Zuordnung { ziel: string; umrechnung: Umrechnung; basis?: 'spur'; basis_ziel?: string; basis_start?: number; nur_stetig?: boolean }
+// The resolver of a track (project/pattern_targets.ts): a target, a refusal with its reason, or undefined = the table row
+export type MusterZiele = (feld: string) => Zuordnung | { grund: 'kein_filter' | 'kein_send'; text: string } | undefined;
 export interface Tabelle { schema: 1; felder: Record<string, Zuordnung> }
 
 let tabelleGeladen: Tabelle | null = null;
@@ -35,6 +39,7 @@ export function ladeZuordnung(): Tabelle {
 export interface MusterNote { beat: number; laenge: number; ton: number; vel: number }
 export interface MusterClip {
   noten: MusterNote[]; huellkurven: Huellkurve[]; ohne_ziel: string[]; hinweise: string[];
+  ohne_ziel_gruende?: Record<string, 'kein_filter' | 'kein_send'>;   // only the fields of ohne_ziel that have a reason
 }
 export interface MusterAblehnung { grund: string; text: string }
 
@@ -49,6 +54,7 @@ function umrechnen(u: Umrechnung, v: number): number {
     const [a, b] = u.von, [c, d] = u.nach;
     return klemme(c + ((v - a) / (b - a)) * (d - c), Math.min(c, d), Math.max(c, d));
   }
+  if (u.art === 'log') return Math.log(klemme(v, u.min, u.max) / u.min) / Math.log(u.max / u.min);
   return v <= 0 ? u.min_db : Math.max(u.min_db, 20 * Math.log10(v));
 }
 
@@ -67,7 +73,7 @@ const baenkeText = (b: Map<string, KitKlang[]>): string =>
 
 /** what the track is: a kit (klaenge given) or a pitched instrument */
 export function wendeMusterAn(erg: MusterErgebnis, spur: Spur, klaenge: readonly KitKlang[] | null, kitName: string | null,
-  basisWert: (ziel: string) => number, tabelle: Tabelle = ladeZuordnung()): MusterClip | MusterAblehnung {
+  basisWert: (ziel: string) => number, tabelle: Tabelle = ladeZuordnung(), ziele?: MusterZiele): MusterClip | MusterAblehnung {
   const hinweise = [...erg.hinweise];
   const ohne = new Set<string>(erg.komplex);
   const kit = klaenge !== null;
@@ -139,8 +145,11 @@ export function wendeMusterAn(erg: MusterErgebnis, spur: Spur, klaenge: readonly
   for (const e of erg.ereignisse) for (const k of Object.keys(e.werte)) if (!verbraucht.has(k)) felder.add(k);
   const huellkurven: Huellkurve[] = [];
   const belegt = new Set<string>();
+  const gruende: Record<string, 'kein_filter' | 'kein_send'> = {};
   for (const feld of [...felder].sort()) {
-    const z = tabelle.felder[feld];
+    const wahl = ziele?.(feld);
+    if (wahl && 'grund' in wahl) { ohne.add(feld); gruende[feld] = wahl.grund; hinweise.push(wahl.text); continue; }
+    const z = wahl ?? tabelle.felder[feld];
     if (!z || (z.nur_stetig && !stetig.has(feld))) { ohne.add(feld); continue; }
     if (!hkZielErlaubt(z.ziel, { art: 'midi', laenge_beats: erg.laenge_beats }, spur)) {
       ohne.add(feld);
@@ -148,7 +157,7 @@ export function wendeMusterAn(erg: MusterErgebnis, spur: Spur, klaenge: readonly
       continue;
     }
     if (belegt.has(z.ziel)) { ohne.add(feld); hinweise.push(`${feld}: the target ${z.ziel} is already taken by another field`); continue; }
-    const basis = z.basis === 'spur' ? basisWert(z.basis_ziel ?? z.ziel) : 0;
+    const basis = z.basis === 'spur' ? (z.basis_start ?? basisWert(z.basis_ziel ?? z.ziel)) : 0;
     const { min, max } = HK_BEREICH(z.ziel);
     const punkte: Punkt[] = [];
     let konflikte = 0;
@@ -167,7 +176,9 @@ export function wendeMusterAn(erg: MusterErgebnis, spur: Spur, klaenge: readonly
     belegt.add(z.ziel);
     huellkurven.push({ ziel: z.ziel, punkte });
   }
-  return { noten, huellkurven, ohne_ziel: [...ohne].sort(), hinweise };
+  const ohneZiel = [...ohne].sort();
+  const gruendeJetzt = Object.fromEntries(Object.entries(gruende).filter(([f]) => ohne.has(f)));
+  return { noten, huellkurven, ohne_ziel: ohneZiel, hinweise, ...(Object.keys(gruendeJetzt).length ? { ohne_ziel_gruende: gruendeJetzt } : {}) };
 }
 
 // --- hand work -----------------------------------------------------------------------------------------------------------------------------

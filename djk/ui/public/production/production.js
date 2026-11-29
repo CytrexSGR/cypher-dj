@@ -148,6 +148,7 @@ export const ladeNachEreignis = (a, sichtbar) => !!sichtbar && LADE_EREIGNISSE.h
 // zeigt die Seite „Rejected: <code>“ (tests/production_root.test.mjs hält die Liste beisammen).
 export const FEHLER_TEXT = {
   ...MIDI_FEHLER,   // MIDI import (midi_import.js)
+  lane_vorhanden: 'The module track has a lane on this target; its moves are not recorded',   // studio jam stage 3 (jam_log.ts)
   sha_stimmt_nicht: 'That file does not have the content the project expects',   // browser plan 2: project files (areas/proj/files.ts)
   datei_unlesbar: 'That path is not a readable file',
   kein_lernen: 'This server has no controller learning',   // strand 2 task 2.4

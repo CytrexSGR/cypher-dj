@@ -307,3 +307,67 @@ test('the class row: schreiben, only stopp is destructive (stops sound)', () => 
   assert.equal(klasseVon('jam', 'nach_produktion').stufe, 'schreiben');
   assert.equal(klasseVon('jam', 'nach_produktion').art, undefined);
 });
+
+test('zurueck sends {takt} to /proj/jam/zurueck and the answer comes through', async (t) => {
+  const antwort = { takt_ab: 9, sofort: false, spuren: [{ spur_id: 's1' }], take: 2, takt: 5 };
+  const { ruf, posts } = await aufbau(t, (m, u) => (u === '/proj/jam/zurueck' ? [200, antwort] : null));
+  const r = await ruf({ zurueck: 5 });
+  assert.ok(!r.isError, text(r));
+  assert.deepEqual(JSON.parse(text(r)), antwort);
+  assert.deepEqual(posts().map((x) => [x.pfad, x.quelle, x.koerper]), [['/proj/jam/zurueck', 'cypher', { takt: 5 }]]);
+});
+
+test('zurueck with take sends {takt, take}', async (t) => {
+  const { ruf, posts } = await aufbau(t, (m, u) => (u === '/proj/jam/zurueck' ? [200, { takt_ab: 3, sofort: true, spuren: [], take: 1, takt: 2 }] : null));
+  const r = await ruf({ zurueck: 2, take: 1 });
+  assert.ok(!r.isError, text(r));
+  assert.deepEqual(posts().map((x) => x.koerper), [{ takt: 2, take: 1 }]);
+});
+
+test('zurueck with spur or other groups is refused locally; bad bar or take too', async (t) => {
+  const { ruf, gesehen } = await aufbau(t);
+  for (const args of [{ zurueck: 2, spur: 1, stumm: true }, { zurueck: 2, start: true }, { zurueck: 2, szene: 'a' }, { zurueck: 2, nach_produktion: true },
+    { zurueck: 0 }, { zurueck: 1.5 }, { zurueck: 'x' }, { zurueck: 2, take: 0 }, { zurueck: 2, szenen: ['a'] }, { zurueck: 2, takte: 8 }]) {
+    const r = await ruf(args);
+    assert.equal(r.isError, true, JSON.stringify(args));
+    assert.match(text(r), /argument_ungueltig/, JSON.stringify(args));
+  }
+  assert.deepEqual(gesehen, []);
+});
+
+test('takt_ungueltig and muster_fehler of zurueck come through with their text', async (t) => {
+  let k = await aufbau(t, (m, u) => (u === '/proj/jam/zurueck' ? [400, { fehler: 'takt_ungueltig', text: 'the bar is not a whole number from 1 to the length of that take' }] : null));
+  let r = await k.ruf({ zurueck: 99 });
+  assert.equal(r.isError, true);
+  assert.match(text(r), /takt_ungueltig/);
+  assert.match(text(r), /from 1 to the length of that take/);
+  k = await aufbau(t, (m, u) => (u === '/proj/jam/zurueck' ? [400, { fehler: 'muster_fehler', text: 'bad token', spur_id: 's2' }] : null));
+  r = await k.ruf({ zurueck: 2 });
+  assert.match(JSON.parse(text(r)).text, /bad token \(track 2\); nothing was launched/);
+  k = await aufbau(t, (m, u) => (u === '/proj/jam/zurueck' ? [404, { fehler: 'kein_take', text: 'no such take' }] : null));
+  r = await k.ruf({ zurueck: 2 });
+  assert.match(text(r), /jam \{takes: true\}/);
+});
+
+test('nach_produktion prints the hints of thinned, dropped or unrecorded rides', async (t) => {
+  const hinweise = ['fader of T1: 3 rides thinned', 'send of T2: not recorded, the track has a lane'];
+  const { ruf } = await aufbau(t, (m, u) => (u === '/proj/jam/produktion' ? [200, { slug: 's', name: 'S', takte: 8, hinweise }] : null));
+  const j = JSON.parse(text(await ruf({ nach_produktion: true })));
+  assert.deepEqual(j.hinweise, hinweise);
+  assert.match(j.hinweis, /hinweise/);
+  const leer = await aufbau(t, (m, u) => (u === '/proj/jam/produktion' ? [200, { slug: 's', name: 'S', takte: 8, hinweise: [] }] : null));
+  const k = JSON.parse(text(await leer.ruf({ nach_produktion: true })));
+  assert.deepEqual(k.hinweise, []);
+  assert.doesNotMatch(k.hinweis, /hinweise/);
+});
+
+test('muster prints the reasons of ignored controls as one sentence per field', async (t) => {
+  const antwort = { takt_ab: 5, sofort: false, periode_takte: 2, loop_takte: 2, naht: false, ohne_ziel: ['room', 'cutoff', 'x'], ohne_ziel_gruende: { room: 'kein_send', cutoff: 'kein_filter' } };
+  const { ruf } = await aufbau(t, (m, u) => (u === '/proj/jam/muster' ? [200, antwort] : null));
+  const j = JSON.parse(text(await ruf({ spur: 1, muster: 's("bd").room(.3)' })));
+  assert.deepEqual(j.ohne_ziel_gruende, antwort.ohne_ziel_gruende);
+  assert.equal(j.ohne_ziel_saetze.length, 2);
+  assert.match(j.ohne_ziel_saetze[0], /^room: .*send.*hall or delay return/);
+  assert.match(j.ohne_ziel_saetze[1], /^cutoff: .*filter/);
+  assert.ok(!j.ohne_ziel_saetze.some((s) => s.startsWith('x')));
+});

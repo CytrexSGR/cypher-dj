@@ -61,7 +61,7 @@ room left. When the studio starts to drop out, take a voice away before you add 
 - `periode_takte` and `loop_takte`: how long the pattern is before it repeats. The module gets this length if it was shorter.
 - `naht: true`: the pattern has no period of 1, 2, 4, 8 or 16 bars, so it is cut at 16 bars and jumps at that seam.
   Rewrite it to a clean length if the seam is audible.
-- `ohne_ziel`: the Strudel fields in your text that this studio does not play. Do not rely on them.
+- `ohne_ziel`: the Strudel fields in your text that this studio does not play. Do not rely on them. `ohne_ziel_gruende` gives the reason per field and `ohne_ziel_saetze` one sentence each with the next step (`kein_send`, `kein_filter`; see the controls below).
 - `bereich_gesetzt`: the human set a loop region; it was left alone.
 
 A pattern error (`muster_fehler`, also `muster_zu_gross`, `muster_zeit`) changes nothing: the old pattern keeps playing and the
@@ -74,7 +74,13 @@ track by hand: ask before you send again with `ueberschreiben: true`.
   with the clip. Write the variation out in the pattern (a longer cycle, `<a b>` alternation) or in scenes.
 - **No sample functions** (`speed`, `begin`, `end`, `chop`).
 - **No `setcps`.** The tempo is the project's: `jam {neu: ..., tempo}` at the start, `proj_aendern` with `tempo_setzen` later.
-- **No `room` or `delay` from the text.** Reverb and delay are sends and inserts of the mixer: `regler`, `proj_aendern`.
+- **`room` and `delay` need a send.** A workbench module has no returns of its own, so these two sound only after the track has a send to a
+  hall return (`room`) or a delay return (`delay`): with none, the pattern still plays, the field is ignored and the answer says
+  `kein_send` with the next step (give the track such a send with `proj_aendern`, then write the pattern again). Nothing is created for you: no
+  return and no send. The value is an absolute send level (`room(0.5)` is about -6 dB, 0 is off) and it steps with the events. Delay time, feedback and
+  room size are the return's own settings, not the text's: `regler`, `proj_aendern`.
+- **`cutoff` and `resonance` need a filter knob.** They play on an RB-338 track, and on a Baukasten graph with a knob labelled Cutoff or Resonance;
+  any other track (a kit, Surge, another graph) answers `kein_filter`.
 
 ## The arc: scenes
 
@@ -99,6 +105,16 @@ song. A drop needs a break before it, and a break needs something to take away.
 A human who touches a track takes it: its source in `jam {}` turns `hand`, and a write of yours is refused with
 `handarbeit_vorhanden`. A word of theirs ("more bass", "the hats are too much") is a direction for one element: change that one,
 at the next bar, and leave everything else as it is. Never take away what is playing because they asked for one more element.
+
+## Going back to a bar
+
+`jam {zurueck: 9}` brings back what every track played at bar 9 of a take (the running take, else the last one; `take: n` for another), at the
+next bar line, like a scene launch. It is for "that was better a minute ago". The answer is `takt_ab`, `sofort`, the tracks that change, the take and the
+bar. A bar outside the take is `takt_ungueltig`; a stored text that no longer evaluates is `muster_fehler` and nothing is launched.
+
+It brings back **what the tracks played, not the mixer**: faders, sends and knobs keep the values they have now, and so does the tempo. If the person
+wants the old balance back, move the faders yourself. A track the take names but the module lacks is skipped; a module track the take never names keeps
+playing. No scene is written for it, but the `stand` lines of the tracks that change are, so a draft shows what came back.
 
 ## Silence on request
 
@@ -133,8 +149,17 @@ rested. Every scene you launched is a marker with its name. Every clip that came
 PRODUCTION (`clip_aus_muster`), so the notes stay a pattern and not a pile of notes. From there it is an ordinary project: build it
 further with `djk-production`.
 
-**What does not carry over.** A tempo change inside the take, and fader moves. Reverb and delay from the pattern text were never played
-in the jam (see above), so they are not in the draft either; sends and inserts of the mixer are part of the project as they are.
+**Rides come back as automation.** A fader, a send or a device knob (Baukasten tracks) that was moved while the take ran, by hand or by you,
+becomes a lane of the draft at the same bars and beats. Long rides are thinned. The answer holds `hinweise`: what was thinned, dropped or not
+recorded (a target that has a lane in the module is not recorded). Read it and tell the person. `room`, `delay`, `cutoff` and `resonance` from the
+text play in the draft the same way as in the jam, on the same sends and knobs.
+
+To ride a knob yourself, write `proj_aendern` with `geraet_param_setzen {spur_id, param: "k<n>", wert}`, one step at a time (your writes are
+limited to about two per second, so your ride is a staircase of half-second steps). A knob changed with `spur_aendern` and the whole `geraet` reloads
+the device and is not recorded as a ride. A fader ride is `spur_aendern {spur_id, fader_db}`.
+
+**What does not carry over.** A tempo change inside the take is not carried into the draft yet (the draft has one tempo). Pan, mute and solo
+moves, and rides of RB-338 and Surge parameters or of inserts, are not recorded.
 
 **Without a take: a scene order.** If you saved scenes, the draft can be built from them without playing a take:
 
@@ -152,6 +177,6 @@ jam. Say that the draft is ready, say that opening it stops the jam, and wait fo
 
 `kein_modul` (create one with `neu`), `spur_unbekannt`, `spur_voll`, `muster_fehler`, `szene_unbekannt`, `szenen_voll`,
 `handarbeit_vorhanden`, `wirt_fehlt`, `ki_gestoppt`, `live_laeuft`, `argument_ungueltig` (one thing per call: `neu`, `spur`,
-`szene`, `start`, `stopp`, `takes` or `nach_produktion`; `take`, `szenen` and `takte` belong to `nach_produktion`), `kein_take` (no take
+`szene`, `start`, `stopp`, `takes`, `nach_produktion` or `zurueck`; `take` belongs to `nach_produktion` or `zurueck`, `szenen` and `takte` to `nach_produktion`), `takt_ungueltig` (the bar is not from 1 to the length of that take), `kein_take` (no take
 yet, or that number is unknown: a take exists after `jam {start: true}` and some play, `jam {takes: true}` shows the list). Every
 refusal names the next step. Read it, do that, and do not repeat the same call.

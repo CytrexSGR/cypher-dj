@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HK_ANZEIGE, HK_TEXT, hkZiele, hkGeste, hkBefehl, verknuepftBefehl, loopBefehl, loopText, HkWahl, normiert, hkPfad } from '../public/production/envelopes.js';
+import { HK_ANZEIGE, hkAnzeige, HK_TEXT, hkZiele, hkGeste, hkBefehl, verknuepftBefehl, loopBefehl, loopText, HkWahl, normiert, hkPfad } from '../public/production/envelopes.js';
 import { HK_BEREICH, HK_ZIELE, hkWert } from '../project/envelope.ts';
 import { laneWert } from '../public/production/lanes.js';
 import { fuehreAus } from '../project/commands.ts';
@@ -26,6 +26,20 @@ test('U10 T10.1 targets: audio -> Gain, Track Volume, Track Pan; MIDI on RB-338 
   // the page table is a copy of the server ranges (project/envelope.ts HK_BEREICH)
   assert.deepEqual(Object.keys(HK_ANZEIGE).sort(), [...HK_ZIELE].sort());
   for (const z of HK_ZIELE) assert.deepEqual({ min: HK_ANZEIGE[z].min, max: HK_ANZEIGE[z].max }, HK_BEREICH(z), z);
+});
+
+test('a send envelope is listed with the return\'s name and does not throw', () => {
+  const returns = [{ id: 'r1', name: 'Hall' }, { id: 'r2', name: 'Echo' }];
+  const spur = { ...wirt, sends: [{ id: 'r1', db: -12 }, { id: 'gone', db: -6 }] };
+  const ziele = hkZiele(midi, spur, returns);
+  assert.deepEqual(ziele.slice(3), ['send.r1'], 'only a send into an existing return');
+  assert.deepEqual(hkZiele(midi, spur), hkZiele(midi, wirt), 'without returns nothing is added');
+  assert.equal(hkAnzeige('send.r1', returns).label, 'Send Hall');
+  assert.equal(hkAnzeige('send.zz', returns).label, 'Send zz');
+  assert.equal(hkAnzeige('spur_pan').label, 'Track Pan');
+  assert.doesNotThrow(() => normiert([{ beat: 0, wert: -20 }], 'send.r1'));
+  assert.ok(normiert([{ beat: 0, wert: 6 }], 'send.r1')[0].wert === 1);
+  assert.equal(new HkWahl().ziel({ ...midi, huellkurven: [{ ziel: 'send.r1', punkte: [] }] }, spur, returns), 'send.r1');
 });
 
 test('U10 T10.2 LINKED toggle and LOOP field: commands, 1/16 .. clip length, invalid input sends nothing', () => {

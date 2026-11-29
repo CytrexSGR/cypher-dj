@@ -11,6 +11,7 @@ import {
   type Note, type Projekt, type Return, type Spur, type Warp, HOST_PFAD_ZEICHEN, HOST_UID_ZEICHEN, wirtSlots, EXTERN_MODI, type EingangExtern,
   type EingangIntern, type EingangMidi,
 } from './model.ts';
+import type { ReglerBereiche } from '../graphs.ts';
 import { type KitKlang, type MusterErgebnis, type MusterFehlschlag } from './pattern_clip.ts';
 import { createHash } from 'node:crypto';
 import { pruefeSchluessel, type SchluesselFrage } from './routing_rules.ts';
@@ -731,6 +732,9 @@ export interface Kontext {
   // (null = no such kit) and a collector of the report of each generated clip
   musterUebersetze?: (a: { code: string; takte: number | null }) => MusterErgebnis | MusterFehlschlag;
   kitKlaenge?: (name: string) => KitKlang[] | null;
+  // strudel text, stage 3 S1: the knob labels and ranges of a bk graph (findeGraph, reglerVonGraph), null = no such graph;
+  // absent = no filter knob is known
+  bkRegler?: (graph: string) => { namen: Record<string, string>; bereiche: ReglerBereiche } | null;
   musterMeldung?: (m: MusterMeldung) => void;
   // absolute project folder of the open project (absent in pure tests): commands that turn an absolute file path into a project-relative one
   ordner?: string;
@@ -739,6 +743,7 @@ export interface Kontext {
 export interface MusterMeldung {
   clip_id: string; spur_id: string; noten_zahl: number; takte: number; loop_beats: number | null;
   huellkurven: string[]; ohne_ziel: string[]; hinweise: string[];
+  ohne_ziel_gruende?: Record<string, 'kein_filter' | 'kein_send'>;   // the reason of each field of ohne_ziel that has one
   periode_takte?: number | null; loop_takte?: number; naht?: boolean;   // only with jam: true (studio jam)
 }
 export interface PluginEintrag {

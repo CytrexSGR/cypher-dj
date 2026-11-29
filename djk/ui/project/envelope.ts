@@ -12,11 +12,16 @@ export interface Huellkurve { ziel: string; verknuepft?: false; loop_beats?: num
 export const HK_GERAET = ['geraet.lautstaerke', 'geraet.cutoff', 'geraet.resonanz', 'geraet.env_mod',
   ...Array.from({ length: 64 }, (_, i) => `geraet.k${i + 1}`)];
 export const HK_ZIELE = ['gain', 'transpose', 'spur_fader', 'spur_pan', ...HK_GERAET];
+// stage 3 (S2): `send.<return id>`, the absolute send level in dB of a MIDI clip; the playback folds it into the track's send lane (envelope_send.ts)
+export const SEND_HK = /^send\.[A-Za-z][A-Za-z0-9_-]{0,31}$/;
+/** the return id of a `send.<id>` envelope target, or null */
+export const sendHkVon = (ziel: string): string | null => (SEND_HK.test(ziel) ? ziel.slice(5) : null);
 export function HK_BEREICH(ziel: string): { min: number; max: number } {
   if (ziel === 'gain') return { min: -200, max: 0 };
   if (ziel === 'transpose') return { min: -48, max: 48 };
   if (ziel === 'spur_fader') return { min: -60, max: 6 };
   if (ziel === 'spur_pan') return { min: -2, max: 2 };
+  if (SEND_HK.test(ziel)) return { min: -200, max: 6 };
   return { min: -1, max: 1 };
 }
 // modulation targets act relative to the track's value (a relative lane in the playback, D9); gain and transpose are absolute
@@ -27,6 +32,7 @@ type SpurArt = { art: string; geraet?: unknown };
 // (RB-338: four, bk: k1..k64); spur_* on every clip.
 // spur null: the track is not known here (the model checks the RB rule in pruefeSpur).
 export function hkZielErlaubt(ziel: string, clip: ClipArt, spur: SpurArt | null): boolean {
+  if (SEND_HK.test(ziel)) return clip.art === 'midi';   // the model checks that the return exists (it knows the project)
   if (!HK_ZIELE.includes(ziel)) return false;
   if (ziel === 'gain') return clip.art === 'audio';
   if (ziel === 'transpose') return clip.art === 'midi';

@@ -106,13 +106,21 @@ const BK_KNOEPFE = Array.from({ length: 64 }, (_, i) => `geraet.k${i + 1}`);   /
 const istRb = (spur) => spur?.art === 'instrument' && spur.geraet?.art === 'intern' && spur.geraet.name === 'rb338';
 const istBk = (spur) => spur?.art === 'instrument' && spur.geraet?.art === 'intern' && spur.geraet.name === 'bk';
 // T10.1: the targets of a clip in menu order (gain on audio, transpose on MIDI, the device targets on MIDI clips of RB-338 tracks (four) and bk tracks (knobs 1 to 64))
-export function hkZiele(clip, spur) {
+// `returns` (optional, the project's returns): a MIDI clip also lists `send.<id>` for every send of its track into an existing return (stage 3, S2)
+export function hkZiele(clip, spur, returns) {
   if (clip?.art === 'audio') return ['gain', 'spur_fader', 'spur_pan'];
-  return ['transpose', 'spur_fader', 'spur_pan', ...(istRb(spur) ? GERAET : istBk(spur) ? BK_KNOEPFE : [])];
+  const sends = (spur?.sends ?? []).filter((s) => (returns ?? []).some((r) => r.id === s.id)).map((s) => `send.${s.id}`);
+  return ['transpose', 'spur_fader', 'spur_pan', ...(istRb(spur) ? GERAET : istBk(spur) ? BK_KNOEPFE : []), ...sends];
+}
+// The display entry of a target: the table row, or for `send.<id>` the send level in dB named after its return (`Send <return name>`, else the id).
+export function hkAnzeige(ziel, returns) {
+  if (HK_ANZEIGE[ziel]) return HK_ANZEIGE[ziel];
+  const id = String(ziel).slice(5), r = (returns ?? []).find((x) => x.id === id);
+  return { min: -200, max: 6, anzeigeMin: -60, label: `Send ${r?.name || id}`, einheit: 'dB' };
 }
 
 const runde = (x) => Math.round(x * 1000) / 1000;
-const norm = (wert, ziel) => { const { max, anzeigeMin } = HK_ANZEIGE[ziel]; return Math.min(1, Math.max(0, (wert - anzeigeMin) / (max - anzeigeMin))); };
+const norm = (wert, ziel) => { const { max, anzeigeMin } = hkAnzeige(ziel); return Math.min(1, Math.max(0, (wert - anzeigeMin) / (max - anzeigeMin))); };
 export const normiert = (punkte, ziel) => punkte.map((q) => ({ ...q, wert: norm(q.wert, ziel) }));
 const kopf = (clip, hk, ziel) => ({ befehl: 'huellkurve_setzen', clip_id: clip.id, ziel,
   ...(hk?.verknuepft === false ? { verknuepft: false } : {}), ...(hk?.loop_beats !== undefined ? { loop_beats: hk.loop_beats } : {}) });
@@ -121,7 +129,7 @@ const kopf = (clip, hk, ziel) => ({ befehl: 'huellkurve_setzen', clip_id: clip.i
 export function hkBefehl(clip, hk, laneBefehl, ziel = hk?.ziel) {
   if (!laneBefehl) return null;
   const alt = hk?.punkte ?? [];
-  const { max, anzeigeMin } = HK_ANZEIGE[ziel];
+  const { max, anzeigeMin } = hkAnzeige(ziel);
   const zurueck = (q) => {
     const war = alt.find((x) => x.beat === q.beat && norm(x.wert, ziel) === q.wert);
     return { ...q, wert: war ? war.wert : runde(anzeigeMin + q.wert * (max - anzeigeMin)) };
@@ -172,8 +180,8 @@ export class HkWahl {
   constructor() { this.reiter = 'clip'; this.proClip = new Map(); }
   setzeReiter(r) { this.reiter = r; }
   waehle(clipId, ziel) { this.proClip.set(clipId, ziel); }
-  ziel(clip, spur) {
-    const erlaubt = hkZiele(clip, spur), gewaehlt = this.proClip.get(clip.id);
+  ziel(clip, spur, returns) {
+    const erlaubt = hkZiele(clip, spur, returns), gewaehlt = this.proClip.get(clip.id);
     if (erlaubt.includes(gewaehlt)) return gewaehlt;
     return (clip.huellkurven ?? []).map((h) => h.ziel).find((z) => erlaubt.includes(z)) ?? erlaubt[0];
   }

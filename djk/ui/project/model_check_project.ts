@@ -15,6 +15,7 @@ import {
   alleInserts, alleRacks, alleStraenge, entferneLeereTakes, loopDeckGruppe, neueId, setzeFehlendeZaehler, uebernimmNotenZaehler,
 } from './model_ids.ts';
 import { modulatorenPruefung } from './model_modulator.ts';
+import { sendHkVon } from './envelope.ts';
 import {
   Fehl, NEU_TRIM_MAX, NEU_TRIM_MIN, boolean, felder, kettenLanen, kettenLanen_, normalisiereLane, pruefeClip, pruefeFreeze, pruefeGeraet,
   pruefeInserts, pruefeLanen, pruefeRack, pruefeReturn, pruefeSends, pruefeTake, text, werfe, zahlIn,
@@ -713,6 +714,15 @@ function pruefeAlles(x: unknown): void {
       returnIds.add(r.id); returnNrs.add(r.nr);
       laneZaehle(r, `returns[${i}]`);
     });
+  }
+  // stage 3 (S2): a send envelope names a return of the project (the clip check alone knows the form only)
+  for (const [i, sx] of (o.spuren as Spur[]).entries()) {
+    for (const [k, c] of [...sx.clips, ...(sx.takes ?? []).flatMap((t) => t.clips)].entries()) {
+      for (const h of c.huellkurven ?? []) {
+        const rid = sendHkVon(h.ziel);
+        if (rid !== null && !returnIds.has(rid)) werfe(`spuren[${i}].clips[${k}].huellkurven`, `${h.ziel}: unbekannter Return ${rid}`);
+      }
+    }
   }
   if ('baukasten' in o) { const f = pruefeBkListe(o.baukasten); if (f) werfe(f.wo, f.text); }   // S17
   const sendRefs = (liste: { sends?: Send[] }[], wo: string) => liste.forEach((e, i) => (e.sends ?? []).forEach((sd, k) => {

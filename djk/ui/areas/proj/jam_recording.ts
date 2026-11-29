@@ -6,6 +6,7 @@ import type { Projekt, Spur } from '../../project/model.ts';
 import { instrumentText, jamLoopClip, standGleich, standVon, type JamStand } from '../../project/jam_state.ts';
 import { type Ersetzt, type JamQuelleAutor, endeZeile, haengeAn, naechsterTake, standZeile, szenenZeile, takeZeile, tempoZeile } from './jam_log.ts';
 import { jamTakt, phaseTakte, projektBeatAmTakt, startKernBeat, type TakeUhr } from './jam_bar.ts';
+import { FahrtSammler } from './jam_ride.ts';
 import type { KernLage } from './state.ts';
 import { taktBeats } from './szenen_bar.ts';
 
@@ -24,6 +25,7 @@ type Take = {
   nr: number; ordner: string; uhr: TakeUhr; offset: number;
   takt: number; geprueft: number; bpm: number; zuletzt: Map<string, JamStand>;   // takt: the last bar seen; geprueft: the last bar that was checked
   phasen: Map<string, { takt: number; phase: number }>;   // the bar and phase of the last line per track: the phase the next bars should show
+  fahrt: FahrtSammler;    // the rides of the take (jam_ride.ts)
 };
 
 // The snap to the bar line is a span of time (the jitter of the clock is), so its length in beats follows the tempo; the cap keeps it small at high tempo.
@@ -44,8 +46,10 @@ export class JamAufnahme {
     const z = this.d.lage.zielLage({ von_beat: 0, bis_beat: 0 }), pb = Number(f.projekt_beat), start = Number(f.start_beat);
     if (!z || !Number.isFinite(pb) || !Number.isFinite(start)) return false;
     const tb = taktBeats(p.taktart);
-    const t: Take = { nr: naechsterTake(ordner), ordner, uhr: { startKernBeat: startKernBeat(z.offset + pb, pb, start), taktBeats: tb }, offset: z.offset,
-      takt: 1, geprueft: 1, bpm: p.tempo_bpm, zuletzt: new Map(), phasen: new Map() };
+    const nr = naechsterTake(ordner);
+    const t: Take = { nr, ordner, uhr: { startKernBeat: startKernBeat(z.offset + pb, pb, start), taktBeats: tb }, offset: z.offset,
+      takt: 1, geprueft: 1, bpm: p.tempo_bpm, zuletzt: new Map(), phasen: new Map(),
+      fahrt: new FahrtSammler(nr, p, () => this.t?.bpm ?? p.tempo_bpm) };
     const spuren = this.spuren(p).map((s) => {
       const stand = this.standAm(s, p, t, 1);
       this.merke(t, s.id, stand, 1);
@@ -61,6 +65,7 @@ export class JamAufnahme {
     const t = this.t;
     if (!t) return;
     this.t = null;
+    for (const z of t.fahrt.rest()) this.schreibe(z, t);
     const beat = this.d.lage.uhr?.beat;
     this.schreibe(endeZeile(t.nr, Math.max(t.takt, beat !== undefined && Number.isFinite(beat) ? jamTakt(t.uhr, beat) : 1)), t);
   }
@@ -72,10 +77,18 @@ export class JamAufnahme {
     const takt = jamTakt(t.uhr, beat);
     if (takt > t.takt) {
       t.takt = takt;
+      // the rides before this bar line, then the bar check (a line of the take is never written after the end line)
+      for (const z of t.fahrt.bis((takt - 1) * t.uhr.taktBeats)) this.schreibe(z, t);
       this.d.verteile({ a: 'jam', f: { art: 'takt', take: t.nr, takt } });
     }
     if (p.tempo_bpm !== t.bpm) { t.bpm = p.tempo_bpm; this.schreibe(tempoZeile(t.nr, t.takt, p.tempo_bpm)); }
     if (takt >= 1) this.pruefe(t.takt, p);
+  }
+
+  // A /e/regler event of the kern (a fader, send or knob row): a point of a ride of this take, placed by the kern's own beat
+  regler(f: Record<string, unknown>, p: Projekt): void {
+    const t = this.t;
+    if (t) t.fahrt.ereignis(f, p, Number(f.beat) - t.uhr.startKernBeat);
   }
 
   // A scene launch swapped at bar `takt`: its line comes before the `stand` lines of the tracks it changed

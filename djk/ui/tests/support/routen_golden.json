@@ -121,6 +121,7 @@
   "POST /proj/jam/ruhe",
   "POST /proj/jam/quelle",
   "POST /proj/jam/szene",
+  "POST /proj/jam/zurueck",
   "GET /proj/jam/takes",
   "POST /proj/jam/produktion",
   "POST /proj/undo",

@@ -382,8 +382,7 @@ The lists above are the headline. Also in there:
   bar and what is pending. Scenes save what every track plays (text, notes or rest) and launch it on the next bar; a scene is
   renamed from its context menu. Everything that is played is written into a log of the take, with the label of each change and
   who made it (you or Cypher), so a jam is never lost and can become a song: TO PRODUCTION builds a new project from a take or from a scene order, with the
-  arrangement running as the take did, a marker per scene and every pattern clip keeping its text (tempo changes and fader moves in the
-  take are not carried over). The agent plays the same module with the tool `jam` and the skill [`skills/djk-jam/`](skills/djk-jam/SKILL.md)
+  arrangement running as the take did, a marker per scene and every pattern clip keeping its text. A fader, a send or a device knob that is moved while a take runs comes back in the draft as automation at the same bars and beats (a target that has a lane in the module is not recorded, and the answer says so); a tempo change inside a take is not carried over. In the pattern text, `room` and `delay` play on the track's send into a hall or a delay return and `cutoff` and `resonance` on the Cutoff and Resonance knob of a Baukasten graph, the same in the jam and in the draft; a workbench module has no returns of its own, so without a send to such a return the status line says `no send to a hall return` and names the next step. `jam {zurueck: bar}` brings back what every track played at that bar of a take, at the next bar line (the tracks, not the mixer). The agent plays the same module with the tool `jam` and the skill [`skills/djk-jam/`](skills/djk-jam/SKILL.md)
 - **Step sequencer (STUDIO)**: on a drum track every row has its own length, so rows of different length drift
   against each other, its own swing, a direction (forward, or forward and back) and SHIFT buttons that move its hits
   by a step. Per step: velocity, chance, offset and roll (several hits inside one step), shown in the step and
@@ -575,7 +574,7 @@ mostly against a silent test sink. Not benchmarks.
 - The build-out of the synthesizers (12 and 18 November) was measured on synthetic signals; its new controls have not been judged
   by a listener yet. The Cypher Modular VST3 plug-in exposes all 64 knob parameters.
 - Production: two hosted instrument slots (Surge XT or a third-party plugin). Our own insert devices come from a
-  pool per project: 160 compressors and 160 EQs (one of each for every track, group, return and the master), 4 saturators, 8 limiters, 8 utilities, 16 gates and 8 three-band compressors, at most five stages per strip. Third-party
+  pool per project: 160 compressors and 160 EQs (one of each for every track, group, return and the master), 32 saturators, 8 limiters, 8 utilities, 16 gates and 8 three-band compressors, at most five stages per strip. Third-party
   plugins: at most eight effect hosts at a time, at most 16 lanes and 16 controller knobs per plugin stage (lanes
   change in steps of 20 ms, not sample-accurate), a sidechain key only for plugins with four audio inputs, no CLAP, a
   multi-plugin VST3 bundle needs the shim module from the install (without it only its first plugin loads), and a

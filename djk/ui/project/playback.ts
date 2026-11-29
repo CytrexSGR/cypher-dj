@@ -14,6 +14,7 @@ import { BEATS_VORGABE, MAX_AUTO_PUNKTE, MAX_FX_PUNKTE, ZIEL_BEREICH, MAX_CLIPS,
 import { zellBeatsAusFrames } from './scheiben.ts';
 import { MAX_BEATS_EINHEITEN, beatsEinheiten, beatsEinheitenZahl } from './warp.ts';
 import { hkStrecke, hkWert, istModulation, modulationsZiel, type Huellkurve } from './envelope.ts';
+import { sendLanen } from './envelope_send.ts';
 import { hatFxArbeit, rolleFxAus, type FxRahmen } from './fx_ausrollen.ts';
 import { geraetFx as geraetFxRegister } from '../devices_parameter.ts';   // default device mode of `uebersetze` (a caller cannot forget it)
 import { trackerEinstellung } from '../public/tracker/grid_model.js';   // LPB and TICKS of the project (task 1)
@@ -23,7 +24,6 @@ import { skalaMaske } from '../public/harmonie.js';
 import type { GliedGeraet, MidiStufe, Modulator, AudioClip, Clip, Insert,
   InsertTraeger, Lane, Ziel, MidiClip, Note, Projekt, Punkt, Spur, Warp, Zelle } from './model.ts';
 import type { Stift } from '../steckfeld.ts';
-
 export const WIEDERGABE_FORMAT = 'cypherdj-arr/1';
 // /2, wenn das Projekt Gruppen hat oder eine Spur nicht auf master zeigt (1.10, P2) oder ein Audio-Clip Warp an trägt (1.13); sonst /1 byteweise wie bisher
 export const WIEDERGABE_FORMAT_2 = 'cypherdj-arr/2';
@@ -398,7 +398,7 @@ function beatsFeld(c: AudioClip, o: UebersetzOptionen, frames: number): { e?: [n
 }
 
 // 1.14 comping (R8): the clips a track plays live: its main lane, or the clips of the auditioned take when the map names a take the track has
-const spurClips = (s: Spur, vorhoeren?: ReadonlyMap<string, string>): readonly Clip[] => {
+export const spurClips = (s: Spur, vorhoeren?: ReadonlyMap<string, string>): readonly Clip[] => {
   const id = vorhoeren?.get(s.id);
   return id === undefined ? s.clips : s.takes?.find((t) => t.id === id)?.clips ?? s.clips;
 };
@@ -699,7 +699,7 @@ function fxLanen(panWert: number, lanen: WAuto[], fx: SpurFx): WAuto[] {
 // A send lane `send.<return id>` is written as the core's `send.<return number>`; `retNr` maps the ids of the returns the playback has to their number.
 // A lane whose return the playback does not have (a parked live return) is left out, and without the map (the counting pass) no send lane is written.
 // strand 2 slice 1: a plugin lane is never written (a server-side player drives the host)
-const eigeneLanen = (s: Spur, retNr?: ReadonlyMap<string, number>): WAuto[] => (s.automation ?? [])
+export const eigeneLanen = (s: Spur, retNr?: ReadonlyMap<string, number>): WAuto[] => (s.automation ?? [])
   .filter((l) => !istKettenZiel(l.ziel) && !istPluginZiel(l.ziel))
   .flatMap((l): WAuto[] => {
   const punkte = (form: (q: { form?: string }) => number): [number, number, number][] =>
@@ -918,7 +918,7 @@ function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
     }
     // Automation: `auto` only with a lane, else the file stays the previous one. Effect commands add pan and role lanes (task 14)
     const fxS = fxJe.get(s.id);
-    const absolut = fxS ? fxLanen(s.pan, eigeneLanen(s, retNr), fxS) : eigeneLanen(s, retNr);
+    const absolut = sendLanen(fxS ? fxLanen(s.pan, eigeneLanen(s, retNr), fxS) : eigeneLanen(s, retNr), spurClips(s, o.vorhoeren), s, retNr);
     if (absolut.length) {
       autoPunkte += absolut.reduce((n, l) => n + l.punkte.length, 0);
       w = { ...w, auto: [...(w.auto ?? []), ...absolut] };

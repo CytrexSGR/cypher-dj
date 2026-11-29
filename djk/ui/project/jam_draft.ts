@@ -16,7 +16,8 @@ type OhneId = Omit<Note, 'id'>;
 // What the evaluation of a pattern text on one track gives over `loopTakte` bars, as the jam looped it: the notes, and the envelopes and the fields that had
 // no target (`wendeMusterAn`). With `loopTakte` 0 (a scene order: the loop is decided by the evaluation) the answer is an object with `loop_takte`;
 // for a known loop a plain list of notes is enough. `spur` is the track the notes are for (a kit track maps sound names to its lanes).
-export type Auswertung = { noten: OhneId[]; loop_takte?: number; huellkurven?: Huellkurve[]; ohne_ziel?: string[] };
+export type Auswertung = { noten: OhneId[]; loop_takte?: number; huellkurven?: Huellkurve[]; ohne_ziel?: string[];
+  ohne_ziel_gruende?: Record<string, 'kein_filter' | 'kein_send'> };
 export type StrudelNoten = (code: string, loopTakte: number, spur?: Spur) => OhneId[] | Auswertung;
 
 const NAME_MAX = 80;
@@ -25,7 +26,9 @@ const MUSTER_PERIODEN = [1, 2, 4, 8, 16];
 // One stretch of one track: the state that starts it, its resolved loop in bars, and the bars it runs.
 type Strecke = { von: number; bis: number; stand: JamStand; loop: number; phase: number; bezeichnung?: string };
 
-export function baueEntwurf(modul: Projekt, q: EntwurfQuelle, strudelNoten: StrudelNoten): Projekt {
+export type GruendeMeldung = (spurId: string, gruende: NonNullable<Auswertung['ohne_ziel_gruende']>) => void;
+/** `meldung` hears the reasons (`ohne_ziel_gruende`) of every pattern text that had controls without a target; the draft itself does not store them. */
+export function baueEntwurf(modul: Projekt, q: EntwurfQuelle, strudelNoten: StrudelNoten, meldung?: GruendeMeldung): Projekt {
   const p = structuredClone(modul) as Projekt;
   const taktBeats = p.taktart[0] * 4 / p.taktart[1];
   delete p.werkbank;
@@ -107,6 +110,7 @@ export function baueEntwurf(modul: Projekt, q: EntwurfQuelle, strudelNoten: Stru
         if (st.quelle === 'strudel') {
           const muster: MusterHerkunft = { code: st.code };
           if (a.ohne_ziel?.length) muster.ohne_ziel = a.ohne_ziel;
+          if (a.ohne_ziel_gruende) meldung?.(spur.id, a.ohne_ziel_gruende);
           if (MUSTER_PERIODEN.includes(s.loop) && Number.isInteger(phase)) {
             muster.loop_takte = s.loop as MusterHerkunft['loop_takte'];
             muster.phase_takte = phase;

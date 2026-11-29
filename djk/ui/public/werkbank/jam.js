@@ -434,7 +434,7 @@ export function bindeJam(ctx) {
       zeigeAlleRuhe();
     }
     // what landed: the notes of the answer (ignored parts) stay, the "lands at" part goes
-    if (f.art === 'geschaltet') for (const id of f.spur_ids ?? []) { const x = antworten.get(id); if (x && !x.fehler) antworten.set(id, { ohne_ziel: x.ohne_ziel ?? [] }); }
+    if (f.art === 'geschaltet') for (const id of f.spur_ids ?? []) { const x = antworten.get(id); if (x && !x.fehler) antworten.set(id, { ohne_ziel: x.ohne_ziel ?? [], ohne_ziel_gruende: x.ohne_ziel_gruende }); }
     leseLage();   // 'ausstehend', 'geschaltet', 'verworfen' and 'szenen' (saved, deleted, renamed, undone) all re-read the lage
   });
 }

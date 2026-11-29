@@ -16,6 +16,13 @@ export const standZeile = (take: number, takt: number, spur: string, stand: JamS
 
 export const szenenZeile = (take: number, takt: number, name: string) => ({ art: 'szene', take, takt, name });
 export const tempoZeile = (take: number, takt: number, bpm: number) => ({ art: 'tempo', take, takt, bpm });
+// I-F: one ride line (points [beat, value] of one target, beats relative to the take start) and the note that a target is not recorded
+export const fahrtZeile = (take: number, spur: string, ziel: string, punkte: [number, number][], wer: JamQuelleAutor, start?: number) => ({
+  art: 'fahrt', take, spur, ziel, punkte, wer, ...(start !== undefined ? { start } : {}),
+});
+export const fahrtAusZeile = (take: number, spur: string, ziel: string) => ({
+  art: 'fahrt_aus', take, spur, ziel, grund: 'lane_vorhanden', text: 'the module track has a lane on this target; its moves are not recorded',
+});
 export const endeZeile = (take: number, takte: number) => ({ art: 'ende', take, takte });
 
 // One line at the end of the file; the file is created when missing.

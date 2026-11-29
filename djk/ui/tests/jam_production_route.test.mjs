@@ -309,3 +309,24 @@ test('a kit track: the pattern gives the notes of the kit lanes in the draft, an
   await vorlauf([{ code: CODE, takte: 32 }]);
   for (const c of [kopf, schleife]) assert.deepEqual(noten(neuErzeugt(roh, c, [{ name: 'bd:0', note: 0 }, { name: 'bd:1', note: 1 }, { name: 'hh:0', note: 3 }])), noten(c));
 });
+
+test('a ride in a take comes back as a lane', async (t) => {
+  const e = await modul(t);
+  await spielt(e);
+  // the fader of the first track moves while the take runs (a project write reaches the kern as a page write; the stand-in reports it as /e/regler)
+  for (const db of [-12, -9, -6]) {
+    const rev = (await aktuell(e.url)).rev;
+    const r = await ruf(e.url, 'POST', '/proj/aendern', { rev, label: 'Ride', befehle: [{ befehl: 'spur_aendern', spur_id: e.leer, fader_db: db }] });
+    assert.equal(r.code, 200, JSON.stringify(r.j));
+    await warte(150);
+  }
+  await stopp(e);
+  const fahrt = art(e, 'fahrt').filter((z) => z.spur === e.leer && z.ziel === 'fader');
+  assert.ok(fahrt.length > 0, `the take logged the ride: ${JSON.stringify(art(e, 'fahrt'))}`);
+  const r = await entwurf(e);
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.deepEqual(r.j.hinweise, []);
+  const lane = draft(e, r.j.slug).spuren.find((s) => s.id === e.leer).automation?.find((l) => l.ziel === 'fader');
+  assert.ok(lane && lane.punkte.length >= 2, `the draft holds the fader lane: ${JSON.stringify(lane)}`);
+  assert.equal(lane.punkte.at(-1).wert, -6);
+});

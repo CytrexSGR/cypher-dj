@@ -58,6 +58,19 @@ test('statusZeile: playing, pending, error and ignored parts', () => {
   assert.equal(JAM_TEXT.ignoriert(['room', 'delay']), 'ignored: room, delay');
 });
 
+test('the status line names the reason', () => {
+  const l = lageSpur('s1');
+  const a = { takt_ab: null, sofort: true, ohne_ziel: ['room', 'cutoff'], ohne_ziel_gruende: { room: 'kein_send', cutoff: 'kein_filter' } };
+  assert.equal(statusZeile(l, a).text, 'plays · ignored: room (no send to a hall return), cutoff (no filter knob)');
+});
+
+test('a field without reason as today', () => {
+  const l = lageSpur('s1');
+  const a = { takt_ab: null, sofort: true, ohne_ziel: ['room', 'orbit'], ohne_ziel_gruende: { room: 'kein_send' } };
+  assert.equal(statusZeile(l, a).text, 'plays · ignored: room (no send to a hall return), orbit');
+  assert.equal(statusZeile(l, { ...a, ohne_ziel_gruende: undefined }).text, 'plays · ignored: room, orbit');
+});
+
 test('jamQuelle: strudel iff muster without hand, hand iff notes otherwise, leer else', () => {
   assert.equal(jamQuelle(spur('a', 1, null)), 'leer');
   assert.equal(jamQuelle(spur('a', 1, clip())), 'leer');

@@ -1,7 +1,7 @@
 // PRODUCTION (1.12 automation slice 5, plan PLAN-1.12-slices4-5-7.md U10): the wiring of the ENVELOPES tab (target menu, LINKED, LOOP, delete,
 // the envelope row on a canvas with the clip as the time frame). The pure parts and the commands live in envelopes.js. Every gesture sends ONE
 // huellkurve_setzen with the whole point list; envelopes have no lock (the spec has none).
-import { HK_ANZEIGE, HK_TEXT, hkZiele, hkGeste, hkBefehl, hkPfad, normiert, verknuepftBefehl, loopBefehl, loopText } from './envelopes.js';
+import { hkAnzeige, HK_TEXT, hkZiele, hkGeste, hkBefehl, hkPfad, normiert, verknuepftBefehl, loopBefehl, loopText } from './envelopes.js';
 import { trefferPunkt, wertZuY } from './lanes.js';
 import { loeschBefehl, punktMenue } from './lanes_operation.js';
 import { oeffneMenue } from './context_menu.js';
@@ -24,7 +24,7 @@ export function bindeHuellkurven(ctx, behaelter, wahl) {
   const h = (n) => behaelter.querySelector(`[data-h="${n}"]`);
   const canvas = h('canvas'), g2 = canvas.getContext('2d');
   let gezeigt = null, entwurf = null;          // gezeigt: {spur, clip}; entwurf: the point list while dragging
-  const ziel = () => (gezeigt ? wahl.ziel(gezeigt.clip, gezeigt.spur) : null);
+  const ziel = () => (gezeigt ? wahl.ziel(gezeigt.clip, gezeigt.spur, st.projekt?.returns) : null);
   const hk = () => (gezeigt?.clip.huellkurven ?? []).find((x) => x.ziel === ziel()) ?? null;
   const rahmen = () => {
     const breite = canvas.clientWidth || 600, hoehe = canvas.clientHeight || 120, laenge = gezeigt.clip.laenge_beats;
@@ -121,14 +121,14 @@ export function bindeHuellkurven(ctx, behaelter, wahl) {
   function zeige(t) {
     gezeigt = t; entwurf = null;
     if (!t) return;
-    const ziele = hkZiele(t.clip, t.spur), z = ziel(), vorhanden = new Set((t.clip.huellkurven ?? []).map((x) => x.ziel));
+    const ziele = hkZiele(t.clip, t.spur, st.projekt?.returns), z = ziel(), vorhanden = new Set((t.clip.huellkurven ?? []).map((x) => x.ziel));
     const sel = h('ziel');
     const schluessel = JSON.stringify([ziele, [...vorhanden]]);
     if (sel.dataset.optionen !== schluessel) {
       sel.dataset.optionen = schluessel;
       sel.replaceChildren(...ziele.map((x) => {
         const o = document.createElement('option');
-        o.value = x; o.textContent = `${HK_ANZEIGE[x].label}${vorhanden.has(x) ? ' ●' : ''}`;
+        o.value = x; o.textContent = `${hkAnzeige(x, st.projekt?.returns).label}${vorhanden.has(x) ? ' ●' : ''}`;
         return o;
       }));
     }

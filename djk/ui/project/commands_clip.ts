@@ -5,6 +5,7 @@ import {
   type Entstehung, type AudioClip, type Clip, type FxEintrag, type MidiClip, type Note, type Spur, type Warp, type Zeile, sucheClip,
 } from './model.ts';
 import { seqSichtPruefung, type SeqSicht } from './seq.ts';
+import { musterZiele } from './pattern_targets.ts';
 import { wendeMusterAn, musterAbdruck, type KitKlang } from './pattern_clip.ts';
 import { clipAusMusterJam, clipAusMusterEntwurf } from './jam_loop.ts';
 import { entknuepfe, kopiereInhalt } from './verbund.ts';
@@ -118,7 +119,7 @@ export const CLIP = {
     }
     const erg = ctx.musterUebersetze!({ code: code as string, takte });
     if (!erg.ok) return ab(erg.grund, erg.fehler);
-    const r = wendeMusterAn(erg, spur, klaenge, kitName, (ziel) => laneStart(spur, ziel as Ziel));
+    const r = wendeMusterAn(erg, spur, klaenge, kitName, (ziel) => laneStart(spur, ziel as Ziel), undefined, musterZiele(p, spur, ctx.bkRegler));
     if ('grund' in r) return ab(r.grund, r.text);
     const clip: MidiClip = bestehend ?? {
       id: neueId(p, 'clip'), art: 'midi', name: name ?? 'Pattern', start_beat: start, laenge_beats: erg.laenge_beats, noten: [],
@@ -136,7 +137,8 @@ export const CLIP = {
     clip.muster = { code: code as string, ...(r.ohne_ziel.length ? { ohne_ziel: r.ohne_ziel } : {}), abdruck: musterAbdruck(clip) };
     if (!bestehend) spur.clips.push(clip);
     ctx.musterMeldung?.({ clip_id: clip.id, spur_id: spur.id, noten_zahl: clip.noten.length, takte: erg.takte, loop_beats: erg.loop_beats,
-      huellkurven: r.huellkurven.map((h) => h.ziel), ohne_ziel: r.ohne_ziel, hinweise: r.hinweise });
+      huellkurven: r.huellkurven.map((h) => h.ziel), ohne_ziel: r.ohne_ziel, hinweise: r.hinweise,
+      ...(r.ohne_ziel_gruende ? { ohne_ziel_gruende: r.ohne_ziel_gruende } : {}) });
   },
 
   clip_aendern(p, a) {

@@ -4,6 +4,7 @@
 //   POST /proj/jam/ruhe    {spur_id, ruht}                                   a rest on or off, at the next bar while the transport plays
 //   POST /proj/jam/quelle  {spur_id, quelle: 'hand'}                         STRUDEL to STEP, at once
 //   POST /proj/jam/szene   {aktion: sichern|starten|loeschen|umbenennen, name, neu?, nur_neu?}   scenes; a launch lands at the next bar
+//   POST /proj/jam/zurueck  {takt, take?}  what every track played at that bar of a take, launched like a scene at the next bar line
 //   GET  /proj/jam/takes   {takes: [{take, zeit, takte, wer, laeuft}]}  the takes of the module's log, newest last (409 kein_modul)
 //   POST /proj/jam/produktion  {take?} or {szenen, takte?}  the song draft as a new project beside the module: {slug, name, takte} (stage 2, spec 5.6)
 import type { Route } from '../../http/router.ts';
@@ -24,6 +25,7 @@ export function jamRouten(o: JamRoutenOpt): Route[] {
     o.schreib('/proj/jam/ruhe', (d, q) => o.jam.ruhe(d, q)),
     o.schreib('/proj/jam/quelle', (d, q) => o.jam.quelle(d, q)),
     o.schreib('/proj/jam/szene', (d, q) => o.jam.szene(d, q)),
+    o.schreib('/proj/jam/zurueck', (d, q) => o.jam.zurueck(d, q)),
     o.lies('/proj/jam/takes', () => o.jam.takes()),
     o.schreib('/proj/jam/produktion', (d, q) => o.jam.produktion(d, q)),
   ];

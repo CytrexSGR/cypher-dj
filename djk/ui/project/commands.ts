@@ -17,7 +17,11 @@ import { INSERT_ARTEN } from './insert_key.ts';
 import { unterschied, type Patch, pfadSegment } from './patch.ts';
 import { hkPunkteZahl } from './envelope.ts';
 import { faechertAus, weite, kopiereInhalt, mitglieder, raeumeVerbuende } from './verbund.ts';
-import { MAX_WARP_PUNKTE, gainHkPunkte, relativeLanen, zaehleAusgerollt, zaehleFx, fxKollisionen, zaehleWarpMarker, type GeraetFxFn } from './playback.ts';
+import { sendLanen } from './envelope_send.ts';
+import {
+  MAX_WARP_PUNKTE, WiedergabeFehler, eigeneLanen, spurClips, gainHkPunkte, relativeLanen, zaehleAusgerollt, zaehleFx, fxKollisionen,
+  zaehleWarpMarker, type GeraetFxFn,
+} from './playback.ts';
 import {
   BefehlFehler, ab, laneRuhewerte, hatLaneRuhewerte, laneHinweise, GRUPPE_LEICHT, MIXER, PRO_BEFEHL, mergeTabellen, type ReglerAenderung, type StiftAenderung,
   type BefehlErgebnis, type LaneHinweis, type Befehl, type Args, type Kontext,
@@ -483,6 +487,7 @@ export function pruefeGrenzen(entwurf: Projekt, o: { transienten?: TransientenQu
   // The total counts the points as the translator writes them (gain_hk per copy, relative lanes): the roll-out adds points at every period edge.
   if (hk > 0) {
     let ausgerollt = 0;
+    const retNr = new Map((entwurf.returns ?? []).map((r) => [r.id, r.nr] as const));
     for (const s of entwurf.spuren) {
       for (const l of relativeLanen(s.clips)) {
         const n = l.punkte.length;
@@ -490,6 +495,14 @@ export function pruefeGrenzen(entwurf: Projekt, o: { transienten?: TransientenQu
         ausgerollt += l.punkte.length;
       }
       for (const c of s.clips) ausgerollt += gainHkPunkte(c);
+      // stage 3 (S2): the playback folds the send envelopes into one absolute lane per return; the same fold counts here (it throws at MAX_LANE_PUNKTE)
+      const basis = eigeneLanen(s, retNr);
+      try {
+        ausgerollt += sendLanen(basis, spurClips(s), s, retNr).reduce((n, l) => n + l.punkte.length, 0) - basis.reduce((n, l) => n + l.punkte.length, 0);
+      } catch (e) {
+        if (!(e instanceof WiedergabeFehler)) throw e;
+        ab('zu_gross', e.message.replace(/^zu_gross: /, ''));
+      }
     }
     if (ausgerollt + lanen > MAX_AUTO_PUNKTE) ab('zu_gross', `${lanen} lane points and ${ausgerollt} rolled-out envelope points (at most ${MAX_AUTO_PUNKTE})`);
   }
@@ -503,7 +516,7 @@ export function fuehreListeAus(projekt: Projekt, befehle: unknown[],
     presetLies?: Kontext['presetLies']; surgeBereich?: Kontext['surgeBereich']; surgeIst?: Kontext['surgeIst'];
     surgeFilter1An?: Kontext['surgeFilter1An']; surgePatchDa?: Kontext['surgePatchDa']; pluginDa?: Kontext['pluginDa'];
     pluginIndex?: Kontext['pluginIndex']; musterUebersetze?: Kontext['musterUebersetze']; kitKlaenge?: Kontext['kitKlaenge'];
-    musterMeldung?: Kontext['musterMeldung']; geraetFx?: GeraetFxFn; steckfeldVon?: Kontext['steckfeldVon'];
+    bkRegler?: Kontext['bkRegler']; musterMeldung?: Kontext['musterMeldung']; geraetFx?: GeraetFxFn; steckfeldVon?: Kontext['steckfeldVon'];
     ordner?: Kontext['ordner'] } = {}): BefehlErgebnis {
   if (!Array.isArray(befehle) || befehle.length === 0) ab('argument_ungueltig', 'befehle: nicht leere Liste erwartet');
   if (!o.voll && befehle.every((b) => istLeicht(projekt, b))) return fuehreLeichtAus(projekt, befehle);
@@ -514,6 +527,7 @@ export function fuehreListeAus(projekt: Projekt, befehle: unknown[],
     ...(o.surgeFilter1An ? { surgeFilter1An: o.surgeFilter1An } : {}), ...(o.surgePatchDa ? { surgePatchDa: o.surgePatchDa } : {}),
     ...(o.pluginDa ? { pluginDa: o.pluginDa } : {}), ...(o.pluginIndex ? { pluginIndex: o.pluginIndex } : {}),
     ...(o.musterUebersetze ? { musterUebersetze: o.musterUebersetze } : {}), ...(o.kitKlaenge ? { kitKlaenge: o.kitKlaenge } : {}),
+    ...(o.bkRegler ? { bkRegler: o.bkRegler } : {}),
     ...(o.musterMeldung ? { musterMeldung: o.musterMeldung } : {}), ...(o.steckfeldVon ? { steckfeldVon: o.steckfeldVon } : {}),
     ...(o.ordner ? { ordner: o.ordner } : {}) };
   const hinweise: LaneHinweis[] = [];

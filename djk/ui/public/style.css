@@ -1189,7 +1189,7 @@ body.geraet-fenster #geraet-fenster { display: block; padding: 8px 12px 14px; }
 /* Play and stop look the same everywhere (Andreas 2026-11-18: "die play und stop tasten könnte überall farbig gleich aussehen mit anderer farbe als jetzt"):
    PLAY green, STOP red; a running play is filled. Transport of PRODUCTION and the workbench, deck PLAY, LIVE pattern PLAY/STOP, automation lanes. */
 :root { --play: #3ddc84; --stopp: #ff5f56; }
-body :is([data-p="play"], [data-w="play"], .taste.play, .muster-senden, #muster-senden, .spielen) { border-color: var(--play); color: var(--play); }
+body :is([data-p="play"], [data-w="play"], .taste.play, .muster-senden, .spielen) { border-color: var(--play); color: var(--play); }
 body :is([data-p="stopp"], [data-w="stopp"], .taste-c.stopp, .muster-stopp, #muster-stopp, .halten) { border-color: var(--stopp); color: var(--stopp); }
 body :is([data-p="play"], [data-w="play"], .taste.play, .spielen):is(.an, [aria-pressed="true"]) { background: var(--play); border-color: var(--play); color: #04150b; }
 body :is([data-p="play"], [data-w="play"], [data-p="stopp"], [data-w="stopp"]):disabled { opacity: .45; }

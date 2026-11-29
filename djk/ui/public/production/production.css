@@ -307,11 +307,18 @@ body.produktion .preset-kopf select { max-width: 14ch; }
 .p-lanentitel { font-weight: 700; flex: 1; }
 .p-lanenkopf button { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px; }
 .p-lanenkopf button[hidden] { display: none; }
+/* the lane head holds two rows: target, + Lane, lock, DRAW and remove on top, the modulator row below (before, + Mod squeezed the
+   target picker to 2 px and an open modulator ran out of the head) */
+.p-lanenkopf { flex-wrap: wrap; align-content: center; row-gap: 3px; column-gap: 4px; padding: 0 4px 0 8px; }
+.p-lanenkopf > button { flex: none; }
+.p-lanenkopf .p-modzeile { flex: 1 0 100%; flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.p-lanenkopf .p-modsteuer { flex: none; }
 
 /* Automation Slice 2: the lane selector, "+ Lane", the lock, AUTO in front of the pan value */
 .p-kopf.auto-pan .p-panwert::before { content: "AUTO "; color: var(--a); font-weight: 800; letter-spacing: .06em; }
 .p-lanenwahl, .p-lane-neu { font-size: 10px; max-width: 96px; min-width: 0; }
-.p-lanenwahl { flex: 1; }
+.p-lanenwahl { flex: 1 1 0; min-width: 60px; }
+.p-lanenkopf .p-lane-neu { flex: 0 0 60px; }
 .p-lanenwahl[hidden], .p-lane-neu[hidden] { display: none; }
 .p-lane-sperre.an { background: var(--a); color: #0e0f12; border-color: var(--a); }
 .p-lane-zeichnen.an { background: var(--a); color: #0e0f12; border-color: var(--a); }   /* 1.12 slice 4: draw mode */

@@ -346,3 +346,11 @@ test('the draft plays like the jam, bar by bar: hold notes, phases 1 and 3 of 4 
   assert.ok(clips(p, 's3').every((c) => c.noten.length > 0), 'the kit clips have notes');
   assert.ok(clips(p, 's3').some((c) => c.noten.length >= 8), 'a "bd*4?" loop of 4 bars has many notes');
 });
+test('the reasons of ignored controls (ohne_ziel_gruende) reach the caller per track', () => {
+  const gehoert = {};
+  const gruende = { room: 'kein_send' };
+  baueEntwurf(modul(), quelle(8, [e(1, 's1', S('p2', 2)), e(1, 's2', S('p2', 2))]),
+    (code, loop, spur) => ({ ...auswertung(code, loop, spur), ohne_ziel: spur.id === 's1' ? ['room'] : [], ...(spur.id === 's1' ? { ohne_ziel_gruende: gruende } : {}) }),
+    (id, g) => { gehoert[id] = g; });
+  assert.deepEqual(gehoert, { s1: gruende });
+});

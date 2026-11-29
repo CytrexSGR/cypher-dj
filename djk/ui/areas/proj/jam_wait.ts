@@ -7,6 +7,7 @@ import type { Quelle } from './core_path.ts';
 
 export type Ausstehend = {
   spurId: string; art: 'muster' | 'ruhe' | 'szene'; befehle: unknown[]; bezeichnung?: string; quelle: Quelle; taktAb: number; szene?: string;
+  sammel?: string;   // the history label of an unsaved launch (zurueck): the entries with the same one are one history entry
 };
 
 export class JamWarte {

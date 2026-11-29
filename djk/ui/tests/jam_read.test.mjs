@@ -186,3 +186,68 @@ test('a scene order with a length per scene: running starts, one marker per sect
   assert.equal(q.staende.some((s) => s.takt === 13), true, 'the repetition still starts a scene at bar 13');
   assert.deepEqual(szenenFolge(p, ['Intro', { szene: 'Nope', takte: 4 }], 8), { grund: 'szene_unbekannt', text: 'no jam scene of that name in the module', name: 'Nope' });
 });
+
+// Stage 3, task F2: the rides of a take (line format I-F).
+const fahrt = (take, spur, ziel, punkte, extra = {}) => ({ art: 'fahrt', take, spur, ziel, punkte, wer: 'andreas', ...extra });
+
+test('two lines of one target are one ride', (t) => {
+  const o = schreibe(t, [
+    kopf(1, [sp('s1', hand())]),
+    fahrt(1, 's1', 'fader', [[1, -6], [2, -3]], { start: -12 }), fahrt(1, 's1', 'send.r1', [[1, -20]], { start: -200 }),
+    fahrt(1, 's1', 'fader', [[5, -9]]), { art: 'ende', take: 1, takte: 8 },
+  ]);
+  assert.deepEqual(leseTake(o, 1, 4).fahrten, [
+    { spur: 's1', ziel: 'fader', start: -12, punkte: [{ beat: 1, wert: -6 }, { beat: 2, wert: -3 }, { beat: 5, wert: -9 }] },
+    { spur: 's1', ziel: 'send.r1', start: -200, punkte: [{ beat: 1, wert: -20 }] },
+  ]);
+  // a first line without start takes its first point's value
+  const k = schreibe(t, [kopf(1, [sp('s1', hand())]), fahrt(1, 's1', 'geraet.k1', [[0.5, 0.25], [1, 0.5]])]);
+  assert.equal(leseTake(k, 1, 4).fahrten[0].start, 0.25);
+});
+
+test('a ride is cut at the take end', (t) => {
+  // 2 bars of 4 beats: points up to beat 8 stay
+  const o = schreibe(t, [kopf(1, [sp('s1', hand())]), fahrt(1, 's1', 'fader', [[6, -6], [8, -5], [8.5, -4], [12, -3]], { start: -9 }), { art: 'ende', take: 1, takte: 2 }]);
+  assert.deepEqual(leseTake(o, 1, 4).fahrten[0].punkte, [{ beat: 6, wert: -6 }, { beat: 8, wert: -5 }]);
+  // a target with no point left is not a ride
+  const k = schreibe(t, [kopf(1, [sp('s1', hand())]), fahrt(1, 's1', 'fader', [[9, -6]], { start: -9 }), { art: 'ende', take: 1, takte: 2 }]);
+  assert.deepEqual(leseTake(k, 1, 4).fahrten, []);
+});
+
+test('rides of another take are ignored', (t) => {
+  const o = schreibe(t, [
+    kopf(1, [sp('s1', hand())]), fahrt(1, 's1', 'fader', [[1, -6]], { start: -9 }),
+    kopf(2, [sp('s1', hand())]), fahrt(2, 's1', 'fader', [[2, -1]], { start: -3 }), fahrt(3, 's1', 'fader', [[2, -2]]),
+  ]);
+  assert.deepEqual(leseTake(o, 1, 4).fahrten, [{ spur: 's1', ziel: 'fader', start: -9, punkte: [{ beat: 1, wert: -6 }] }]);
+  assert.deepEqual(leseTake(o, 2, 4).fahrten, [{ spur: 's1', ziel: 'fader', start: -3, punkte: [{ beat: 2, wert: -1 }] }]);
+});
+
+test('fahrt_aus becomes a hint', (t) => {
+  const o = schreibe(t, [
+    kopf(1, [sp('s1', hand())]), { art: 'fahrt_aus', take: 1, spur: 's1', ziel: 'send.r1', grund: 'lane_vorhanden' },
+    { art: 'fahrt_aus', take: 2, spur: 's1', ziel: 'fader', grund: 'lane_vorhanden' },
+  ]);
+  const q = leseTake(o, 1, 4);
+  assert.deepEqual(q.hinweise, ['s1 send.r1: the module has a lane there; its moves were not recorded']);
+  assert.deepEqual(q.fahrten, []);
+});
+
+test('a broken line is skipped', (t) => {
+  const o = schreibe(t, [
+    kopf(1, [sp('s1', hand())]),
+    { art: 'fahrt', take: 1, spur: 's1', ziel: 'fader' },
+    fahrt(1, 's1', 'fader', [[2, -6], [1, -5]]), fahrt(1, 's1', 'fader', [[1, 'x']]), fahrt(1, 's1', 'fader', [[1, null]]),
+    fahrt(1, 's1', 'fader', [[1, Infinity]]), fahrt(1, 's1', 'fader', [[1]]), fahrt(1, 's1', 'fader', []),
+    fahrt(1, 's1', 'fader', [[1, -4]], { start: -8 }),
+  ], '{"art":"fahrt","take":1,"spur":"s1","ziel":"fader","punkte":[[1\n');
+  assert.deepEqual(leseTake(o, 1, 4).fahrten, [{ spur: 's1', ziel: 'fader', start: -8, punkte: [{ beat: 1, wert: -4 }] }]);
+});
+
+test('a running take reads its rides up to its current bar; a ride does not move the end', (t) => {
+  const o = schreibe(t, [kopf(1, [sp('s1', hand())]), stand(1, 2, 's1', STUMM), fahrt(1, 's1', 'fader', [[1, -6], [7, -5], [13, -4]], { start: -9 })]);
+  assert.deepEqual(leseTake(o, 1, 4, { take: 1, takt: 3 }).fahrten[0].punkte, [{ beat: 1, wert: -6 }, { beat: 7, wert: -5 }]);
+  // no end line: the end stays by the stand line (bar 2 plus module length 4)
+  assert.equal(leseTake(o, 1, 4).takte, 6);
+  assert.equal(leseTake(o, 1, 4).fahrten[0].punkte.length, 3);
+});

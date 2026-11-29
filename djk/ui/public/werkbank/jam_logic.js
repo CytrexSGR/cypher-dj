@@ -1,12 +1,14 @@
 // STUDIO jam (package C1), the pure part: the texts, the source rule of a track and the status line. Browser and node, no DOM, no fetch.
 // The source rule is the page's copy of jamQuelle in project/jam_state.ts (I-M): 'strudel' iff the loop clip has `muster` without `hand`, 'hand' iff it has
 // notes and is not 'strudel', 'leer' otherwise.
+// the short reasons of `ohne_ziel_gruende` (the answer's own long text names the next step; the status line stays one line)
+const GRUND_TEXT = { kein_send: 'no send to a hall return', kein_filter: 'no filter knob' };
 export const JAM_TEXT = {
   spielt: 'plays',
   landet: (n) => `lands at bar ${n}`,
   du: 'you',
   cypher: 'Cypher',
-  ignoriert: (f) => `ignored: ${f.join(', ')}`,
+  ignoriert: (f, gruende) => `ignored: ${f.map((x) => (GRUND_TEXT[gruende?.[x]] ? `${x} (${GRUND_TEXT[gruende[x]]})` : x)).join(', ')}`,
   fragen: 'This track has notes made by hand. Replace them with the pattern?',
   titel: 'PATTERN',
   platz: 's("bd*4")',
@@ -76,7 +78,7 @@ export function statusZeile(spurLage, antwort) {
   const teile = [JAM_TEXT.spielt];
   if (spurLage?.bezeichnung) teile.push(spurLage.bezeichnung);
   if (AUTOR[spurLage?.autor]) teile.push(AUTOR[spurLage.autor]);
-  if (antwort?.ohne_ziel?.length) teile.push(JAM_TEXT.ignoriert(antwort.ohne_ziel));
+  if (antwort?.ohne_ziel?.length) teile.push(JAM_TEXT.ignoriert(antwort.ohne_ziel, antwort.ohne_ziel_gruende));
   return { text: teile.join(' · '), art: 'spielt' };
 }
 

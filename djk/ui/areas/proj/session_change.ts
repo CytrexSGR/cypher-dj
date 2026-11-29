@@ -11,6 +11,7 @@ import { surgeBereich } from './surge.ts';
 import { ankunftBefehle, klingtGerade } from '../../project/warp_analysis.ts';
 import { geraetFx } from '../../devices_parameter.ts';
 import { kitDa, kitKlaenge } from './kits.ts';
+import { bkReglerVon } from './bk_controls.ts';
 import { pultContainerPfad } from '../../../contract/pult.ts';
 import { schreibeEinsKorrektur } from './sources.ts';
 import { steckfeldVon } from '../../graphs.ts';
@@ -59,7 +60,7 @@ export function aendern(this: ProjSitzung, d: Koerper, quelle: Quelle, erwartet?
       geraetFx, quelle, ordner: path.resolve(this.projekte.wurzelPfad, o.slug), transienten: this.transienten, graphArt, steckfeldVon: steckfeldLookup, kitDa,
       presetLies: this.presetLies, surgeBereich,
       surgePatchDa, pluginDa: (pl) => pl.format !== 'vst3' || fs.existsSync(pl.pfad),
-      musterUebersetze: uebersetzeAusCache, kitKlaenge, musterMeldung: (m) => musterBerichte.push(m),
+      musterUebersetze: uebersetzeAusCache, kitKlaenge, bkRegler: bkReglerVon, musterMeldung: (m) => musterBerichte.push(m),
       ...(this.pluginIndex ? { pluginIndex: this.pluginIndex } : {}),
       ...(surgeIst ? { surgeIst: surgeIst.ist, surgeFilter1An: surgeIst.filter1An } : {}) });
     if (probe.vor.length === 0) {
@@ -131,7 +132,7 @@ export async function musterVorlauf(this: ProjSitzung, befehle: unknown[], proje
     const fehlend: Anfrage[] = [];
     try {
       fuehreListeAus(projekt, befehle, { transienten: this.transienten, graphArt, steckfeldVon: steckfeldLookup, kitDa, presetLies: this.presetLies,
-        surgeBereich, kitKlaenge,
+        surgeBereich, kitKlaenge, bkRegler: bkReglerVon,
         musterUebersetze: (a) => { const r = ausCache(a); if (!r) fehlend.push(a); return r ?? uebersetzeAusCache(a); } });
     } catch { /* the real run reports its own refusals; here only the missing patterns count */ }
     if (fehlend.length === 0) return;

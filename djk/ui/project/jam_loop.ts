@@ -1,6 +1,7 @@
 // Studio jam: how the evaluation of a pattern over JAM_TAKTE bars becomes the loop of a workbench clip (decision PD5), and which note ids survive a
 // new pattern (PD6). Pure: no Strudel, no project.
 import { MUSTER_CODE_MAX, type MidiClip, type Note, type Projekt, type Spur, type Ziel } from './model.ts';
+import { musterZiele } from './pattern_targets.ts';
 import { wendeMusterAn, musterAbdruck, type KitKlang, type MusterErgebnis, type MusterEreignis, type MusterNote } from './pattern_clip.ts';
 import type { MusterHerkunft } from './model_types.ts';
 import { huellkurvePruefung, type Huellkurve } from './envelope.ts';
@@ -133,7 +134,7 @@ export function clipAusMusterJam(p: Projekt, a: Args, ctx: Kontext): void {
   if (kit !== null) { klaenge = ctx.kitKlaenge?.(kit) ?? null; if (klaenge === null) ab('kit_unbekannt', kit); }
   const erg = ctx.musterUebersetze({ code, takte: JAM_TAKTE });
   if (!erg.ok) return ab(erg.grund, erg.fehler);
-  const r = wendeMusterAn(jamErgebnis(erg), spur, klaenge, kit, (ziel) => laneStart(spur, ziel as Ziel));
+  const r = wendeMusterAn(jamErgebnis(erg), spur, klaenge, kit, (ziel) => laneStart(spur, ziel as Ziel), undefined, musterZiele(p, spur, ctx.bkRegler));
   if ('grund' in r) return ab(r.grund, r.text);
   const j = jamSchleife(erg, r.noten);
   const alt = clip.noten;
@@ -149,6 +150,7 @@ export function clipAusMusterJam(p: Projekt, a: Args, ctx: Kontext): void {
   clip.muster = { code, ...(r.ohne_ziel.length ? { ohne_ziel: r.ohne_ziel } : {}), abdruck: musterAbdruck(clip) };
   ctx.musterMeldung?.({ clip_id: clip.id, spur_id: spur.id, noten_zahl: clip.noten.length, takte: j.loop_takte, loop_beats: j.loop_beats,
     huellkurven: r.huellkurven.map((h) => h.ziel), ohne_ziel: r.ohne_ziel, hinweise: r.hinweise,
+    ...(r.ohne_ziel_gruende ? { ohne_ziel_gruende: r.ohne_ziel_gruende } : {}),
     periode_takte: j.periode_takte, loop_takte: j.loop_takte, naht: j.naht });
 }
 
@@ -176,7 +178,8 @@ export function clipAusMusterEntwurf(p: Projekt, a: Args, ctx: Kontext): void {
   if (!erg.ok) return ab(erg.grund, erg.fehler);
   const loopTakte = a.code === undefined ? muster.loop_takte : jamSchleife(erg).loop_takte;
   const phase = muster.phase_takte % loopTakte;
-  const r = wendeMusterAn(schleifenErgebnis(erg, loopTakte), spur, klaenge, kit, (ziel) => laneStart(spur, ziel as Ziel));
+  const r = wendeMusterAn(schleifenErgebnis(erg, loopTakte), spur, klaenge, kit, (ziel) => laneStart(spur, ziel as Ziel), undefined,
+    musterZiele(p, spur, ctx.bkRegler));
   if ('grund' in r) return ab(r.grund, r.text);
   const alt = clip.noten;
   if (name !== undefined) clip.name = name;
@@ -195,5 +198,6 @@ export function clipAusMusterEntwurf(p: Projekt, a: Args, ctx: Kontext): void {
   clip.muster = { code, ...(r.ohne_ziel.length ? { ohne_ziel: r.ohne_ziel } : {}), loop_takte: loopTakte as MusterHerkunft['loop_takte'], phase_takte: phase,
     abdruck: musterAbdruck(clip) };
   ctx.musterMeldung?.({ clip_id: clip.id, spur_id: spur.id, noten_zahl: clip.noten.length, takte: loopTakte, loop_beats: clip.loop_beats ?? null,
-    huellkurven: kurven.map((h) => h.ziel), ohne_ziel: r.ohne_ziel, hinweise: r.hinweise, loop_takte: loopTakte, phase_takte: phase });
+    huellkurven: kurven.map((h) => h.ziel), ohne_ziel: r.ohne_ziel, hinweise: r.hinweise,
+    ...(r.ohne_ziel_gruende ? { ohne_ziel_gruende: r.ohne_ziel_gruende } : {}), loop_takte: loopTakte, phase_takte: phase });
 }

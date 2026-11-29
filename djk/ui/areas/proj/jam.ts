@@ -12,15 +12,17 @@ import { BefehlFehler, type MusterMeldung, fuehreListeAus } from '../../project/
 import type { Projekt, Spur, MidiClip } from '../../project/model.ts';
 import { geraetFx } from '../../devices_parameter.ts';
 import { instrumentText, jamLoopClip, jamQuelle, szeneKlingt, szenenBefehle, szenenStandVon } from '../../project/jam_state.ts';
-import { JAM_SZENE_NAME_MAX, type SzenenStand, modulLaenge } from '../../project/werkbank.ts';
+import { JAM_SZENE_NAME_MAX, type JamSzene, type SzenenStand, modulLaenge } from '../../project/werkbank.ts';
 import { grundCode } from './mapping.ts';
 import { JamAufnahme } from './jam_recording.ts';
 import { produktion, takes } from './jam_production.ts';
 import { type Ersetzt, type JamQuelleAutor, letzteStaende } from './jam_log.ts';
 import { jamTakt } from './jam_bar.ts';
+import { zurueckSzene } from './jam_zurueck.ts';
 import { type Ausstehend, JamWarte } from './jam_wait.ts';
 import { type Quelle, type Quittung, quittungAbgelehnt } from './core_path.ts';
 import { kitDa, kitKlaenge } from './kits.ts';
+import { bkReglerVon } from './bk_controls.ts';
 import type { KernLage } from './state.ts';
 import { uebersetzeAusCache } from './pattern_run.ts';
 import { type Antwort, type Koerper, MAX_MUSTER_JE_AUFRUF, type Offen, type ProjOptionen, ProjFehler, REV_JETZT, graphArt, steckfeldLookup,
@@ -52,7 +54,7 @@ export interface JamDeps {
 
 type Platz = { takt_ab: number | null; sofort: boolean };
 type Plan = { offen: Offen; quelle: Quelle; art: 'muster' | 'ruhe' | 'szene'; eintraege: { spurId: string; befehle: unknown[] }[]; bezeichnung?: string;
-  label: string; szene?: string };
+  label: string; szene?: string; sammel?: string };
 
 // The source of a state for the kern: Cypher only when every change in it is Cypher's (else Stop Cypher would refuse the work of a person)
 const quelleVon = (liste: readonly Ausstehend[]): Quelle => (liste.length > 0 && liste.every((e) => e.quelle === 'cypher') ? 'cypher' : 'andreas');
@@ -104,7 +106,8 @@ export class JamLauf {
       ...(bezeichnung !== undefined ? { bezeichnung } : {}) });
     if ('code' in platz) return platz;
     return { code: 200, j: { ...platz, periode_takte: bericht?.periode_takte ?? null, loop_takte: loopTakte, naht: bericht?.naht === true,
-      ohne_ziel: bericht?.ohne_ziel ?? [], ...(bereichGesetzt ? { bereich_gesetzt: true } : {}) } };
+      ohne_ziel: bericht?.ohne_ziel ?? [], ...(bericht?.ohne_ziel_gruende ? { ohne_ziel_gruende: bericht.ohne_ziel_gruende } : {}),
+      ...(bereichGesetzt ? { bereich_gesetzt: true } : {}) } };
   }
 
   async ruhe(d: Koerper, quelle: Quelle): Promise<Antwort> {
@@ -172,6 +175,11 @@ export class JamLauf {
   private async starte(o: Offen, name: string, quelle: Quelle): Promise<Antwort> {
     const sz = o.projekt.werkbank?.jam_szenen?.find((s) => s.name.toLowerCase() === name.toLowerCase());
     if (!sz) throw new ProjFehler(400, 'szene_unbekannt', { detail: name });
+    return this.starteSzene(o, sz, quelle, `Scene ${sz.name}`, sz.name);
+  }
+
+  // `szene` is the name written to the log as the `szene` line; a scene that is not stored (zurueck) gives none
+  private async starteSzene(o: Offen, sz: JamSzene, quelle: Quelle, label: string, szene?: string, sammeln = false): Promise<Antwort> {
     const aus = szenenBefehle(sz, o.projekt);
     if (aus.length === 0) return { code: 200, j: { takt_ab: null, sofort: true, spuren: [] } };
     const alle = aus.flatMap((x) => x.befehle), nMuster = alle.filter((b) => b.befehl === 'clip_aus_muster').length;
@@ -192,9 +200,23 @@ export class JamLauf {
     const bereich = await this.laenge(o, Math.max(1, ...berichte.map((m) => m.loop_takte ?? 1), ...handTakte), quelle);
     if ('code' in bereich) return bereich;
     const platz = await this.plane({ offen: o, quelle, art: 'szene', eintraege: aus.map((x) => ({ spurId: x.spurId, befehle: x.befehle })),
-      bezeichnung: sz.name, label: `Scene ${sz.name}`, szene: sz.name });
+      bezeichnung: sz.name, label, szene, ...(sammeln ? { sammel: label } : {}) });
     if ('code' in platz) return platz;
     return { code: 200, j: { ...platz, spuren: aus.map((x) => x.spurId), ...(bereich.bereichGesetzt ? { bereich_gesetzt: true } : {}) } };
+  }
+
+  // POST /proj/jam/zurueck {takt, take?}: what every track played at that bar of a take, launched like a scene at the next bar line (PD-C1)
+  async zurueck(d: Koerper, quelle: Quelle): Promise<Antwort> {
+    const o = this.modul();
+    this.d.riegel(quelle);
+    const takte = Math.max(1, Math.round(modulLaenge(o.projekt) / taktBeats(o.projekt.taktart)));
+    const sz = zurueckSzene(this.d.umgebung.ordner(o.slug), d, takte, this.produktionsDeps().laufend());
+    const { take, ...szene } = sz;
+    const r = await this.starteSzene(o, szene, quelle, `Back to bar ${d.takt}`, undefined, true);   // one history entry for the whole launch
+    if (r.code !== 200) return r;
+    const j = r.j as Record<string, unknown>;
+    const leer = Array.isArray(j.spuren) && j.spuren.length === 0;
+    return { code: 200, j: { ...j, ...(leer ? { takt_ab: null, sofort: false, hinweis: 'nothing differs from what plays now' } : {}), take, takt: d.takt } };
   }
 
   // PD19: the module grows to a loop of `loopTakte` bars (its own history step), unless a range is set; then the answer says so
@@ -255,6 +277,7 @@ export class JamLauf {
   // its bars follow /uhr, its end is the stop (or geschlossen)
   ereignis(adresse: string, f: Record<string, unknown>): void {
     const o = this.d.offen(), modul = o?.projekt.werkbank ? o : null;
+    if (adresse === '/e/regler' && modul) this.aufnahme.regler(f, modul.projekt);
     if (adresse === '/uhr') { this.uhrMs = this.d.lage.jetzt(); if (modul) this.aufnahme.beiUhr(Number(f.beat), modul.projekt); return; }
     if (adresse !== '/zustand/arr') return;
     const status = Number(f.status);
@@ -314,7 +337,7 @@ export class JamLauf {
       return fuehreListeAus(p, befehle, {
         geraetFx, quelle, ordner: o ? u.ordner(o.slug) : '', transienten: u.transienten, graphArt, steckfeldVon: steckfeldLookup,
         kitDa, presetLies: u.presetLies, surgeBereich, surgePatchDa, pluginDa: (pl) => pl.format !== 'vst3' || fs.existsSync(pl.pfad),
-        musterUebersetze: uebersetzeAusCache, kitKlaenge, ...(musterMeldung ? { musterMeldung } : {}),
+        musterUebersetze: uebersetzeAusCache, kitKlaenge, bkRegler: bkReglerVon, ...(musterMeldung ? { musterMeldung } : {}),
         ...(u.pluginIndex ? { pluginIndex: u.pluginIndex } : {}) }).projekt;
     } catch (e) {
       // The table text answers; the evaluation message (line and column) travels as detail
@@ -357,7 +380,8 @@ export class JamLauf {
       this.verwirf(this.warte.bereinige(p));   // what no longer fits the project must not fail this write
       const gesetzt = a.eintraege.map((x) => {
         const e: Ausstehend = { spurId: x.spurId, art: a.art, befehle: x.befehle, quelle: a.quelle, taktAb: 0,
-          ...(a.bezeichnung !== undefined ? { bezeichnung: a.bezeichnung } : {}), ...(a.szene !== undefined ? { szene: a.szene } : {}) };
+          ...(a.bezeichnung !== undefined ? { bezeichnung: a.bezeichnung } : {}), ...(a.szene !== undefined ? { szene: a.szene } : {}),
+          ...(a.sammel !== undefined ? { sammel: a.sammel } : {}) };
         const alt = this.warte.setze(x.spurId, e);
         if (alt) this.vorgaenger.set(e, alt);
         if (alt) this.ersetzt.set(e, { quelle: autorVon(alt.quelle), ...(alt.bezeichnung !== undefined ? { bezeichnung: alt.bezeichnung } : {}) });
@@ -515,14 +539,14 @@ export class JamLauf {
     const geschaltet: string[] = [], verworfen: string[] = [], geloggt: Ausstehend[] = [], gruppen = new Map<string | Ausstehend, Ausstehend[]>();
     let misslungen = false;
     for (const e of eigene) {
-      const k = e.art === 'szene' && e.szene !== undefined ? `szene:${e.szene}` : e;
+      const k = e.sammel !== undefined ? `sammel:${e.sammel}` : e.art === 'szene' && e.szene !== undefined ? `szene:${e.szene}` : e;
       gruppen.set(k, [...(gruppen.get(k) ?? []), e]);
     }
     for (const g of gruppen.values()) {
       const [erste] = g;
       let gut = false;
       try {
-        const label = erste.art === 'szene' ? `Scene ${erste.szene}` : labelVon(erste);
+        const label = erste.sammel ?? (erste.art === 'szene' ? `Scene ${erste.szene}` : labelVon(erste));
         const r = await this.d.aendern({ rev: REV_JETZT, label, befehle: g.flatMap((e) => e.befehle) }, erste.quelle);
         gut = r.code === 200;
         if (!gut) this.d.log({ typ: 'jam_anwenden_abgelehnt', spur: erste.spurId, spuren: g.map((e) => e.spurId), antwort: r.j });
