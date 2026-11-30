@@ -42,6 +42,7 @@ pub mod ms20;
 pub mod wahl;
 pub mod zweige;
 pub mod trommeln;
+pub mod trommeln_808;
 pub mod falter;
 pub mod labor;
 pub mod remix;

@@ -21,7 +21,11 @@
    "thin",
    "wide"
   ],
-  "genre": [],
+  "genre": [
+   "house",
+   "techno",
+   "disco"
+  ],
   "einsatz": [
    "drop"
   ],

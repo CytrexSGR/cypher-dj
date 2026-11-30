@@ -82,6 +82,16 @@ test('a refusal of muster is the tool error with its reason and evaluation text'
   assert.match(text(r), /bad token at 3/);
 });
 
+test('a pattern answer from a resting track keeps ruht and the hinweis; the tool text names them', async (t) => {
+  const hinweis = 'track rests, jam {spur, stumm: false} to hear it';
+  const { c, ruf } = await aufbau(t, (m, url) => (url === '/proj/jam/muster' ? [200, { sofort: true, takt_ab: null, ruht: true, hinweis }] : null));
+  const r = await ruf({ spur: 1, muster: 's("bd")' });
+  assert.ok(!r.isError, text(r));
+  const j = JSON.parse(text(r));
+  assert.deepEqual([j.ruht, j.hinweis], [true, hinweis]);
+  assert.match((await c.listTools()).tools.find((x) => x.name === 'jam').description, /ruht true with a hinweis/);
+});
+
 test('stumm true and false go to /proj/jam/ruhe', async (t) => {
   const { ruf, posts } = await aufbau(t, (m, u) => (u === '/proj/jam/ruhe' ? [200, { takt_ab: 3, sofort: false }] : null));
   let r = await ruf({ spur: 2, stumm: true });

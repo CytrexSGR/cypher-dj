@@ -376,6 +376,7 @@ fn neu_ist_fuer_alle_vorhandenen_beispiele_unveraendert() {
             std::fs::write(w.join("orchester-schlag-schichten.f32"), std::fs::read(w.join("d.f32")).unwrap()).unwrap();
             std::fs::write(w.join("feder-ir.f32"), baukasten_dsp::proben::bytes(&baukasten_dsp::proben::feder_ir(48_000.0))).unwrap();
             baukasten_dsp::proben::schreibe_amiga_werk(&w);
+            baukasten_dsp::proben::schreibe_vcsl_werk(&w);   // the acoustic key graphs read their packs
             baukasten_dsp::proben::schreibe_space_werk(&w);   // fx-space and its three rooms read their impulse response
             let (h2, f) = neu_wurzel(&text, Some(&w));
             assert!(!h2.is_null(), "{p:?}: {f}");
@@ -580,6 +581,7 @@ fn fnv_bits(d: &[f32]) -> u64 {
 
 /// Fingerprint of a graph without `rastet` (saw x knob 1), recorded on the tree before this task: notes, a `cypher_bk_regler`
 /// jump in the middle of a block, a second jump, `regler_sofort`. The glide of every knob stays as it was.
+/// Re-pinned 2026-11-30: the saw oscillator now uses a table BLEP (alias fix); same value on two hosts, the glide is untouched.
 #[test]
 fn glide_unchanged_without_rastet() {
     let h = neu(GR);
@@ -602,7 +604,7 @@ fn glide_unchanged_without_rastet() {
     assert!(aus.iter().any(|v| v.abs() > 0.05), "silent fingerprint is blind");
     let f = fnv_bits(&aus);
     println!("FINGERPRINT {f:#018x}");
-    assert_eq!(f, 0xdc5c_c1ea_ab96_9be1, "fingerprint");
+    assert_eq!(f, 0x86a1_15fc_d6c7_e9fd, "fingerprint");
 }
 
 /// A 480 Hz sine of 90 000 frames (stereo, 16 slices of 5625 frames) read as note-chosen slices; knob 3 (-12..12 semitones,

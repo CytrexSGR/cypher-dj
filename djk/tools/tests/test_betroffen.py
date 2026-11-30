@@ -380,3 +380,27 @@ def test_a_new_source_literal_in_the_names_checker_counts_without_a_table_edit(t
     b._namenslisten_cache.clear()
     assert b.namenslisten_quelle("djk/ui/neu_quelle.ts") and not b.namenslisten_quelle("djk/ui/server.ts")
     b._namenslisten_cache.clear()
+
+
+def test_a_source_is_paired_with_the_test_that_carries_its_name():
+    g, suites, dateien, nichts = plan("djk/hand/hand_jam.ts")
+    assert not g, g
+    assert "djk/hand/tests/hand_jam.test.mjs" in gewaehlt(dateien) or any(f.endswith("hand_jam.test.mjs") for f in gewaehlt(dateien))
+
+
+def test_a_data_file_no_area_owns_selects_the_code_that_names_it_and_escalates_only_without_a_reader():
+    g, suites, dateien, nichts = plan("djk/tests/zaehlstaende.json")
+    assert not g, g
+    assert dateien or suites
+    g, suites, dateien, nichts = plan("djk/tests/zz_" + "unread" + "_data.json")
+    assert g and "no suite covers this path" in g[0]
+    g, suites, dateien, nichts = plan("djk/config/kern.toml")
+    assert g
+
+
+def test_a_change_under_the_standalone_hand_build_selects_core_hand():
+    for rel in ("djk/core/hand/src/names.cpp", "djk/core/hand/tests/test_mapping.cpp", "djk/core/signalbox/include/cypherdj/signalbox/controls.h"):
+        g, suites, _, _ = plan(rel)
+        assert not g and "core-hand" in suites and "core" in suites, rel
+    g, suites, _, _ = plan("djk/core/src/net.cpp")
+    assert not g and "core-hand" not in suites

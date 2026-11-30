@@ -53,7 +53,8 @@ export function loeseAlias(p: Projekt | null, pfad: string, graphKind: (kanal: s
     return zeile(`spur/${spur.nr}/send/${ret.nr}`);
   }
   if (KOMP.test(suffix)) {
-    if (!(spur.inserts ?? []).some((i) => i.art === 'komp')) return fehler('keine_komp_stufe', `the strom track of stream ${n} has no compressor insert`);
+    // no project compressor insert: the live stream stage (strom/<n>/komp/*, off by default, no undo step, no project change)
+    if (!(spur.inserts ?? []).some((i) => i.art === 'komp')) return zeile(`strom/${n}/${suffix}`);
     return { art: 'insert', strom: n, spur_id: spur.id, insert: 'komp', param: suffix.slice(5) };
   }
   const bk = BK.exec(suffix);

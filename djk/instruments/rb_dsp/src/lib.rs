@@ -6,6 +6,7 @@ pub mod noten;
 pub mod osz;
 pub mod parameter;
 pub mod stimme;
-pub use filter::Ladder;
+pub mod w1_referenz;
+pub use filter::{Ladder, MoogLadder};
 pub use osz::Osz;
 pub use stimme::{Stimme, StimmParams, ACCENT_AB};

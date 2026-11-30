@@ -23,7 +23,7 @@ const NAMEN = ['lage', 'bestand', 'laden', 'deck_start', 'deck_stopp', 'sprung',
   'presets_suchen', 'presets_lesen', 'presets_speichern', 'presets_anwenden', 'kollektionen', 'kollektion_aendern', 'plugins',
   'live_oeffnen', 'modul_export', 'modul_leeren', 'modul_stems', 'modul_stand', 'modul_tonart', 'modul_blend',
   'module_suchen', 'modul_einsetzen', 'modul_speichern',
-  'oszilloskop', 'seq', 'tracker', 'sampler', 'proj_analyse', 'analyse_live', 'analyse_referenz', 'klang_runde', 'steckfeld', 'loopdeck', 'session',
+  'oszilloskop', 'seq', 'tracker', 'sampler', 'proj_analyse', 'analyse_live', 'analyse_referenz', 'klang_runde', 'mix_runde', 'steckfeld', 'loopdeck', 'session',
   'import_datei', 'bibliothek_bauen', 'proj_dateien', 'proj_umbenennen', 'proj_versionen', 'proj_version_sichern', 'proj_version_zurueck', 'kits', 'preset_vorhoeren', 'tags', 'verwandt', 'jam', 'mix_aufnahme'];   // browser plan 2   // ANALYZE slices 1 and 2; FIND SOUND: klang_runde;   // live-module task 10; SEQ deck slice 1 task 6: seq; Sampler A1 task 9: sampler
   //   // 1.16 rest U5; 1.9 T2.5 proj_kits; 1.14 comping S1 T9; D1 S2 (Spec 3.5), Paket 1.18 E-b, Paket 1.13 Warp, Slice 6 Stems
 
@@ -1321,7 +1321,7 @@ test('S18 djk-hand: strudel enum is the stream table, graph names erz/5..7 and p
   for (const s of ['erz/5', 'erz/6', 'erz/7', 'pad/1', 'pad/2', 'djk-stroeme']) assert.match(graph.description, new RegExp(s.replace('/', '\\/')), s);
   assert.match(graph.description, /ordinary streams/);
   assert.doesNotMatch(graph.description, /summed with the loop/);
-  assert.match(tools.find((x) => x.name === 'pegel').description, /erz\/5\.\.7/, 'pegel lists the new channels');
+  assert.match(tools.find((x) => x.name === 'pegel').description, /strom\/<n>/, 'pegel names the stream channels as the core reports them (strom/<n>, not erz/<n>)');
   assert.equal(tools.length, NAMEN.length)   // merge S17+S18: S18 adds no tool, the count follows the name list;
 });
 

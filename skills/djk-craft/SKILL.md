@@ -38,6 +38,12 @@ When the human describes a problem in their words, start here:
 | "muddy" | two parts share the low end, or reverb on the bass | `mix.md`, `bass.md` |
 | "too busy" | too many elements or every part plays every step | `arrangement.md`, `rhythm.md` |
 | "thin", "no power" | the sub is missing or the kick and bass are not tuned to the key | `bass.md`, `sound.md` |
+| "cold", "sterile" | no saturation, everything dry and straight on the grid | `mix.md` X15, `sound.md`, `rhythm.md` |
+| "flat", "narrow" | everything in the middle, or width on the low parts | `mix.md` X10 |
+| "no punch" | the kick transient is lost, or kick and bass hit at the same moment | `mix.md` X12, X6 |
+| "the reverb smears" | the tail runs into the next hit, or reverb on low parts | `mix.md` X9 |
+| "a bit more", "a little less" | one named step on the same control, not a new idea | `mix.md` X18 |
+| "which of these is it?", "muddy" with several plausible causes | three candidates from different corners, heard by the owner and picked | `mix.md` X19 |
 
 ## Eight rules that hold in every genre
 

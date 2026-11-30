@@ -20,9 +20,10 @@ const lies = (geraet, slug) => ({ id: `werk:${geraet}/${slug}`, ...werk.lies('we
 const fehler = (f, grund) => { try { f(); } catch (e) { assert.ok(e instanceof PresetFehler, String(e)); assert.equal(e.fehler, grund); return e; } assert.fail(`expected ${grund}`); };
 
 // ---- T3a.1 rb338 mapping ----
-// Evaluates the few Rust expressions defs() uses: literals, db_zu_faktor(x), schief(x), schief_pegel(a, b) (f32 maths in Rust, f64 here)
-function rustWert(x) {
+// Evaluates the few Rust expressions defs() uses: literals, constants of parameter.rs, db_zu_faktor(x), schief(x), schief_pegel(a, b) (f32 maths in Rust, f64 here)
+function rustWert(x, konst = {}) {
   const t = x.trim();
+  if (/^[A-Z][A-Z0-9_]*$/.test(t) && t in konst) return rustWert(konst[t], konst);
   const db = (d) => (d > -100 ? 10 ** (d * 0.05) : 0);
   let m;
   if ((m = /^db_zu_faktor\((-?[\d.]+)\)$/.exec(t))) return db(Number(m[1]));
@@ -36,10 +37,11 @@ function rustWert(x) {
 }
 function rustDefs() {
   const src = fs.readFileSync(path.join(REPO, 'djk/instruments/rb_dsp/src/parameter.rs'), 'utf8');
+  const konst = Object.fromEntries([...src.matchAll(/^pub const ([A-Z][A-Z0-9_]*): f32 = ([^;]+);/gm)].map((m) => [m[1], m[2]]));
   const rumpf = /pub fn defs\(\) -> \[Def; 7\] \{([\s\S]*?)\n\}/.exec(src)[1];
   const aus = {};
   for (const m of rumpf.matchAll(/Def \{ id: "(\w+)",[^]*?vorgabe: ([^,]+(?:\([^)]*\))?),\s*bereich: Bereich::(\w+)(?: \{ min: ([^,]+(?:\([^)]*\))?), max: ([^,]+(?:\([^)]*\))?)(?:, faktor: ([^}]+?))? \})?,/g)) {
-    aus[m[1]] = { vorgabe: rustWert(m[2]), art: m[3], ...(m[4] ? { min: rustWert(m[4]), max: rustWert(m[5]) } : {}), ...(m[6] ? { faktor: rustWert(m[6]) } : {}) };
+    aus[m[1]] = { vorgabe: rustWert(m[2], konst), art: m[3], ...(m[4] ? { min: rustWert(m[4], konst), max: rustWert(m[5], konst) } : {}), ...(m[6] ? { faktor: rustWert(m[6], konst) } : {}) };
   }
   return aus;
 }

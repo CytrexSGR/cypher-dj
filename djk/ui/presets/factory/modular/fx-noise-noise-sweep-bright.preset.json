@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "name": "Noise Sweep Bright",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-noise",
+ "werte": {
+  "knob1": 0.85,
+  "knob2": 0.5,
+  "knob3": 0.7,
+  "knob4": 0.45,
+  "knob5": 0.3
+ },
+ "beschreibung": {
+  "art": "fx",
+  "unterart": "noise",
+  "charakter": [
+   "bright",
+   "airy",
+   "aggressive"
+  ],
+  "genre": [
+   "techno",
+   "tech_house",
+   "dnb"
+  ],
+  "einsatz": [
+   "build",
+   "transition"
+  ],
+  "energie": 3,
+  "text": "Bright noise with a fast swell: the hat-like hiss that opens before a drop."
+ },
+ "tags": [
+  "fx-noise"
+ ],
+ "notiz": "Source rule: recipe card `fx.noise` (Welsh [B1] p. 108); high cutoff, fast swell rate, short attack; measured by render, not heard yet (2026-11-30).",
+ "angelegt": "2026-11-30T00:00:00.000Z",
+ "geaendert": "2026-11-30T00:00:00.000Z"
+}

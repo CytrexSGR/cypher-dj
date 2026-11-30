@@ -22,7 +22,11 @@
    "airy",
    "thin"
   ],
-  "genre": [],
+  "genre": [
+   "ambient",
+   "downtempo",
+   "progressive"
+  ],
   "einsatz": [
    "breakdown",
    "intro"

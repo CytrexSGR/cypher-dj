@@ -181,6 +181,19 @@ test('two tracks in one bar: the newer snapshot carries both, the older one is r
   assert.deepEqual((await lage(e.url)).spuren.map((s) => [s.autor, s.ausstehend]), [['andreas', undefined], ['cypher', undefined]]);
 });
 
+test('a pattern written on a resting track says so: ruht true and the way to hear it', async (t) => {
+  const e = await modul(t);
+  const frei = await ruf(e.url, 'POST', '/proj/jam/muster', { spur_id: e.leer, code: 'note("c2*4")' });
+  assert.equal(frei.code, 200, JSON.stringify(frei.j));
+  assert.equal(frei.j.ruht, undefined, 'a track that plays gets nothing extra');
+  assert.equal(frei.j.hinweis, undefined);
+  assert.equal((await ruf(e.url, 'POST', '/proj/jam/ruhe', { spur_id: e.leer, ruht: true })).code, 200);
+  const r = await ruf(e.url, 'POST', '/proj/jam/muster', { spur_id: e.leer, code: 'note("e2*4")' });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.equal(r.j.ruht, true);
+  assert.equal(r.j.hinweis, 'track rests, jam {spur, stumm: false} to hear it');
+});
+
 test('rest: playing it waits for the bar, stopped it applies at once', async (t) => {
   const e = await modul(t);
   assert.equal((await ruf(e.url, 'POST', '/proj/jam/muster', { spur_id: e.leer, code: 'note("c2*4")' })).code, 200);

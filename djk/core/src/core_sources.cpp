@@ -5,7 +5,7 @@
 //   4. the host returns rueck(e) into strom[e - 1] for e in {1,2,3,5,6,7}; rueck(4) (production) reaches no stream, rueck(8) is the previewer service
 //   5. the previewer return into the PFL sum (Mixer::vorhoer_eingang): never master, bus, send or beat FX
 //   6. the four external input pairs into ein[0..3] (a missing port stays missing for the consumers: ein_da_)
-//   7. the duck: the kick events of this sub-block trigger it, it acts on the buffers of streams 2 and 3 (DUCK_STROEME)
+//   7. the duck: the kick events of this sub-block trigger it, it acts on the buffers of streams 2 and 3 (DUCK_STROEME); then the live stream compressors (stream_comp.h)
 //   8. the players go into the container inputs in stage 3 (core_container.cpp); the stream buffers reach no mixer input
 // Real-time safe: no allocation, no I/O.
 #include <algorithm>
@@ -79,6 +79,7 @@ void Kern::quellen_block(int64_t s0, int m, int off, ErzAusloeser& ausl) noexcep
   for (int i = 0; i < ausl.n; ++i) mixer_->duck_ausloesen(ausl.sample[i] - s0);
 #endif
   mixer_->duck_quellen(quell_.strom_l, quell_.strom_r, DUCK_STROEME, 2, m);
+  mixer_->strom_stufen(quell_.strom_l, quell_.strom_r, m);   // live stream compressors strom/<n>/komp/*: skipped while off, bit for bit
   for (int s = 0; s < QP_STROEME; ++s) {   // K4: the peak of a set stream for /pegel, taken from the final stream buffer (after the host return and the duck)
     if (!erz_->strom_gesetzt(s + 1)) continue;
     float sp = strom_spitze_[s];

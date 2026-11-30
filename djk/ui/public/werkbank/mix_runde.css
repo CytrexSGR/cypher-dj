@@ -1,0 +1,9 @@
+/* Workbench FIND MIX window (mix_runde.js): reuses the FIND SOUND classes (sound_runde.css); only what is new is prefixed w-mix-. */
+#werkbank .w-fenster[data-fenster-id="mix"] .w-fenster-koerper { width: 720px; max-width: 100%; }
+#werkbank .w-mix-wort { color: var(--text); font-weight: 600; }
+#werkbank .w-mix-staerke { color: var(--dim); font-variant-numeric: tabular-nums; }
+#werkbank .w-mix-grund { color: var(--warn); min-height: 1.2em; overflow-wrap: anywhere; }
+#werkbank .w-mix-platz.w-mix-grau { opacity: .5; }
+#werkbank .w-mix-streifen { color: var(--dim); font-size: .9em; overflow-wrap: anywhere; }
+#werkbank .w-mix-tag { color: var(--warn); font-size: .85em; border: 1px solid currentColor; border-radius: 3px; padding: 0 4px; margin-right: 4px; }
+#werkbank .w-mix-gleich { color: var(--dim); font-style: italic; }

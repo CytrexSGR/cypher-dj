@@ -166,6 +166,7 @@ def auswahl_voll(dateien):
             continue
         treffer = set(nennt(alle, stamm)) if len(stamm) >= 4 else set()
         treffer |= set(nennt_pfad(alle, stamm))
+        treffer |= {t for t in alle if t.name.split(".")[0] in (stamm, "test_" + stamm)}    # the test that carries the source's name (X.ts -> X.test.mjs, x.py -> test_x.py)
         if art == "node":
             treffer |= set(importeure([rel]))
         if not treffer:

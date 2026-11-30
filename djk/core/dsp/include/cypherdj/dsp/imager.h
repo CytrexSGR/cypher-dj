@@ -35,7 +35,7 @@ namespace cypherdj::dsp {
 
 inline constexpr float kBildGrenzeMinHz = 20.0f;
 inline constexpr float kBildBreiteTiefMax = 1.0f, kBildBreiteMax = 2.0f;
-inline constexpr float kBildMonoUnterMinHz = 20.0f, kBildMonoUnterMaxHz = 500.0f;
+inline constexpr float kBildMonoUnterMinHz = 1.0f, kBildMonoUnterMaxHz = 300.0f;
 inline constexpr double kBildRampeMs = 10.0;
 
 struct ImagerParameter {
@@ -44,7 +44,7 @@ struct ImagerParameter {
     float breite_tief = 1.0f;    // 0..1
     float breite_mitte = 1.0f;   // 0..2
     float breite_hoch = 1.0f;    // 0..2
-    float mono_unter_hz = 0.0f;  // 0 = off, else 20..500
+    float mono_unter_hz = 0.0f;  // 0 = off, else 1..300 (the contract row ins/bild/<n>/mono_unter is 0..300)
 };
 
 class Imager {

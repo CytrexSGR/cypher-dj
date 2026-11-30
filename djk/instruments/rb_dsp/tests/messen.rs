@@ -58,6 +58,9 @@ fn sinus_durch(f: &mut Ladder, hz: f32, cutoff: f32, reso: f32) -> f32 {
     rms_db(&aus[n / 2..]) - rms_db(&[0.1 / std::f32::consts::SQRT_2])
 }
 
+// Re-pinned 2026-11-30 (TB-303 diode ladder, klangpruefstand section 5): the -3 dB point at k = 0 stays where the old Moog ladder
+// had it (0.435 * cutoff, brightness parity), but the 303 curve is gentler above it and its pole frequencies are spread.
+// Targets from |H_tb| with the warped frequency, see pruefstand_303.rs.
 #[test]
 fn ladder_durchlass_und_sperre() {
     let mut f = Ladder::default();
@@ -65,19 +68,30 @@ fn ladder_durchlass_und_sperre() {
     assert!(unten.abs() < 1.0, "50 Hz unter 1 kHz: {unten} dB");
     let mut f = Ladder::default();
     let grenze = sinus_durch(&mut f, 1000.0, 1000.0, 0.0);
-    assert!((grenze + 12.0).abs() < 3.0, "an der Grenze ~ −12 dB (4 Pole): {grenze} dB");
+    // old: -12 dB +- 3 (measured -12.0); new: -8.27 dB (|H_tb| at w = 0.2887)
+    assert!((grenze + 8.27).abs() < 0.3, "an der Grenze: {grenze} dB");
     let mut f = Ladder::default();
     let oben = sinus_durch(&mut f, 4000.0, 1000.0, 0.0);
-    assert!(oben < -36.0, "zwei Oktaven drüber: {oben} dB");
+    // old: < -36 dB; new: -24.5 dB (|H_tb| at w = 1.180, the 303 ladder is gentler above its cutoff than four equal poles)
+    assert!((oben + 24.5).abs() < 0.7, "zwei Oktaven drüber: {oben} dB");
 }
 
+// Re-pinned 2026-11-30: at reso 0.9 (k = 15.6) the resonance no longer lifts the level AT the cutoff (the 303 loses its bass,
+// DC gain 1/(1+k): -23.9 dB); it lifts the peak at 1.153 omega_c (3912 Hz at cutoff 1000 Hz) 26 dB in the linear small-signal
+// response (+2.1 dB, see pruefstand_303.rs); with this test's 0.1 amplitude the input tanh compresses it (see PEAK below).
 #[test]
 fn ladder_resonanz_hebt_grenze_und_bleibt_endlich() {
     let mut f = Ladder::default();
     let ohne = sinus_durch(&mut f, 1000.0, 1000.0, 0.0);
     let mut f = Ladder::default();
     let mit = sinus_durch(&mut f, 1000.0, 1000.0, 0.9);
-    assert!(mit > ohne + 6.0, "Resonanz 0.9 hebt die Grenze: {ohne} → {mit}");
+    assert!((mit + 23.9).abs() < 0.7, "Resonanz 0.9 frisst den Bass an der Grenze: {ohne} → {mit}");
+    let mut f = Ladder::default();
+    let spitze_ohne = sinus_durch(&mut f, 3912.0, 1000.0, 0.0);
+    let mut f = Ladder::default();
+    let spitze_mit = sinus_durch(&mut f, 3912.0, 1000.0, 0.9);
+    assert!((spitze_mit + 8.3).abs() < 1.0, "Spitze bei Resonanz 0.9 (tanh-komprimiert): {spitze_mit} dB");
+    assert!(spitze_mit > spitze_ohne + 12.0, "Resonanz 0.9 hebt die Spitze: {spitze_ohne} → {spitze_mit}");
     let mut f = Ladder::default();
     let mut max = 0f32;
     for i in 0..48_000 {
@@ -87,6 +101,7 @@ fn ladder_resonanz_hebt_grenze_und_bleibt_endlich() {
         max = max.max(y.abs());
     }
     assert!(max < 4.0, "Impulsantwort bei Resonanz 1 bleibt begrenzt: {max}");
+    eprintln!("impulse response max at reso 1: {max}");
 }
 
 use rb_dsp::{Stimme, StimmParams};

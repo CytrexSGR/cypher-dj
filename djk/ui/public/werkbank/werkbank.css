@@ -12,6 +12,7 @@
 @import url('export.css');
 @import url('analysis.css');
 @import url('sound_runde.css');
+@import url('mix_runde.css');
 @import url('jam.css');
 
 #werkbank { display: none; }

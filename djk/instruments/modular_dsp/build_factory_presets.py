@@ -80,8 +80,8 @@ for graph, tab in B.items():
                'angelegt': p.get('datum', '2026-11-11') + 'T00:00:00.000Z', 'geaendert': p.get('datum', '2026-11-11') + 'T00:00:00.000Z'}
         open(os.path.join(ziel, slug + '.preset.json'), 'w').write(json.dumps(doc, indent=1, ensure_ascii=False) + '\n'); n += 1
 # recipe presets: patches/recipes-patches.json (build_rezept_presets.py), every entry carries its own graph and description
-rez = os.path.join(M, 'recipes-patches.json')
-if os.path.exists(rez):
+for rez in [os.path.join(M, f) for f in ('recipes-patches.json', 'klang-patches.json')]:
+  if os.path.exists(rez):
     for p in json.load(open(rez)):
         graph = p['graph']
         # the store allows 48 characters of slug; the name's parenthesis (cowbell / claves ...) is not part of it
@@ -90,5 +90,7 @@ if os.path.exists(rez):
                'werte': {f'knob{int(k)}': round(float(v), 4) for k, v in sorted(p['knobs'].items(), key=lambda kv: int(kv[0]))},
                'beschreibung': p['beschreibung'], 'tags': [graph], 'notiz': p['notiz'],
                'angelegt': p['datum'] + 'T00:00:00.000Z', 'geaendert': p['datum'] + 'T00:00:00.000Z'}
+        if p.get('stifte'):
+            doc['stifte'] = p['stifte']
         open(os.path.join(ziel, slug + '.preset.json'), 'w').write(json.dumps(doc, indent=1, ensure_ascii=False) + '\n'); n += 1
 print(n, 'presets in', ziel)

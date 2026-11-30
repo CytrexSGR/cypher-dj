@@ -63,6 +63,7 @@ room left. When the studio starts to drop out, take a voice away before you add 
   Rewrite it to a clean length if the seam is audible.
 - `ohne_ziel`: the Strudel fields in your text that this studio does not play. Do not rely on them. `ohne_ziel_gruende` gives the reason per field and `ohne_ziel_saetze` one sentence each with the next step (`kein_send`, `kein_filter`; see the controls below).
 - `bereich_gesetzt`: the human set a loop region; it was left alone.
+- `ruht: true` with a `hinweis`: the track rests, so the new pattern is written but stays silent until you lift the rest with `jam {spur, stumm: false}`. Without the field the track plays.
 
 A pattern error (`muster_fehler`, also `muster_zu_gross`, `muster_zeit`) changes nothing: the old pattern keeps playing and the
 answer holds the evaluation text. Fix the text and send it again. `handarbeit_vorhanden` means the human has put notes into the

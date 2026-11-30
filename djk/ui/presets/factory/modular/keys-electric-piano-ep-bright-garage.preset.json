@@ -1,0 +1,38 @@
+{
+ "schema": 1,
+ "name": "EP Bright Garage",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "keys-electric-piano",
+ "werte": {
+  "knob1": 0.8,
+  "knob2": 0.7,
+  "knob3": 0.3,
+  "knob4": 0.15
+ },
+ "beschreibung": {
+  "art": "keys",
+  "unterart": "electric_piano",
+  "charakter": [
+   "bright",
+   "tight",
+   "clean"
+  ],
+  "genre": [
+   "garage",
+   "house",
+   "disco"
+  ],
+  "einsatz": [
+   "drop"
+  ],
+  "energie": 3,
+  "text": "Bright, short electric piano: choppy offbeat chords for garage and disco house."
+ },
+ "tags": [
+  "keys-electric-piano"
+ ],
+ "notiz": "Source rule: recipe card `keys.electric_piano` (Welsh [B1] p. 74); higher cutoff, shorter decay; measured by render, not heard yet (2026-11-30).",
+ "angelegt": "2026-11-30T00:00:00.000Z",
+ "geaendert": "2026-11-30T00:00:00.000Z"
+}

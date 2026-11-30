@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "name": "Organ Soft Bed",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "keys-organ",
+ "werte": {
+  "knob1": 0.6,
+  "knob2": 0.75,
+  "knob3": 0.2,
+  "knob4": 0.1,
+  "knob5": 0.4
+ },
+ "beschreibung": {
+  "art": "keys",
+  "unterart": "organ",
+  "charakter": [
+   "soft",
+   "warm",
+   "smooth"
+  ],
+  "genre": [
+   "deep_house",
+   "downtempo",
+   "ambient"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "Slow organ with a long release and little drive: a held bed under melodic parts."
+ },
+ "tags": [
+  "keys-organ"
+ ],
+ "notiz": "Source rule: recipe card `keys.organ` (Welsh [B1] p. 75); slow attack, long release, no drive; measured by render, not heard yet (2026-11-30).",
+ "angelegt": "2026-11-30T00:00:00.000Z",
+ "geaendert": "2026-11-30T00:00:00.000Z"
+}

@@ -38,7 +38,7 @@ use crate::vocoder::Vocoder;
 use crate::wavetable::{Stimme as WtStimme, TABELLEN};
 use crate::resonator::{Satz, Stimme as RsStimme, SAETZE};
 use crate::saite::{Stimme as SaStimme, ANREGER, KOERPER};
-use rb_dsp::Ladder;
+use rb_dsp::MoogLadder as Ladder; // the "ladder" block stays the Moog-type W1 ladder; rb_dsp::Ladder is now the TB-303 diode ladder
 use saett_dsp::Adaa1;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;

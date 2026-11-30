@@ -21,7 +21,11 @@
    "punchy",
    "aggressive"
   ],
-  "genre": [],
+  "genre": [
+   "techno",
+   "tech_house",
+   "trance"
+  ],
   "einsatz": [
    "build",
    "drop"

@@ -124,14 +124,16 @@ fn rueckgesetzt_an_der_stelle(fm: f64, fs_von: f64, fs_bis: f64) -> (f64, usize)
     }
     let inc_m = (fm as f32 / SR) as f64;
     let (mut schlimmst, mut geprueft) = (0.0f64, 0usize);
-    for i in 3..n - 3 {
-        // the master's jump lies in (i, i + 1] when the drop from i to i + 1 is the big one (PolyBLEP spreads the drop of 2
-        // over three steps; the middle one is always at least 1, the outer ones at most 1). Its sample i − 1 is clean.
-        if !(x[i].0 - x[i + 1].0 > 1.0) {
+    for i in 400..n - 3 {  // the slave has the table BLEP until its first reset, 2-point afterwards
+        // the master's jump lies in (i, i + 1] when the drop from i to i + 1 is the big one (the table BLEP spreads the drop of 2
+        // over about three big steps; the middle one is always at least 1, the outer ones at most 1).
+        let drop = |k: usize| x[k].0 - x[k + 1].0;
+        if !(drop(i) > 0.8 && drop(i) > drop(i - 1) && drop(i) >= drop(i + 1)) {
             continue;
         }
-        let pm0 = (x[i - 1].0 as f64 + 1.0) / 2.0;
-        let t_master = (i - 1) as f64 + (1.0 - pm0) / inc_m;
+        // the master saw has the table BLEP (4 samples either side of the jump): sample i - 5 is clean, phase (y + 1) / 2
+        let pm0 = (x[i - 5].0 as f64 + 1.0) / 2.0;
+        let t_master = (i - 5) as f64 + (1.0 - pm0) / inc_m;
         // slave: the sample i + 2 is more than one sample after the reset (which lies in (i, i + 1])
         let inc_s = (fs[i] / SR) as f64;
         let inc_s2 = (fs[i + 1] / SR) as f64;
@@ -449,7 +451,8 @@ fn folger_trifft_die_unabhaengige_referenz() {
         let b = (0.5 + 0.45 * pwm).clamp(0.02, 0.98) as f64;
         let soll = referenz(art, b, &inc, &hart);
         // sample 0 is left out: the oscillators start at phase 0, which the old code reads as a wrap exactly on the sample
-        let (abw, bei) = aus.iter().zip(&soll).enumerate().skip(1).fold((0.0f64, 0), |m, (i, (a, s))| if (a - s).abs() > m.0 { ((a - s).abs(), i) } else { m });
+        let erste = hart.iter().position(|h| *h >= 1.0).unwrap_or(0) + 8; // the slave plays with the table BLEP until its first reset
+        let (abw, bei) = aus.iter().zip(&soll).enumerate().skip(erste).fold((0.0f64, 0), |m, (i, (a, s))| if (a - s).abs() > m.0 { ((a - s).abs(), i) } else { m });
         let resets = hart.iter().filter(|h| **h >= 1.0).count();
         println!("MESS reference {art} pwm {pwm}: {resets} resets, largest difference {abw:.2e} (sample {bei})");
         assert!(resets > 400, "{art}: only {resets} resets");

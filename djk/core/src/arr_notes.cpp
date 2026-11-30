@@ -389,7 +389,7 @@ void Arrangement::stufen_lauf(const Karte& k, int64_t s0, int m) noexcept {
     r.n = 0;
     const bool lane = folgt_lane(snap_, i);   // task 5.2
     if (p.arp && p.sync) stufe_raster(k, p.rate_beats, von, bis, r, lane);
-    if (lane && p.arp && !p.sync) r.maske_frei = lane_maske_bei(von);
+    if (lane && p.arp && !p.sync) lane_frei(r, von, bis);
     stufen_->st[i].lauf(p, r, bis);
     stufe_bis_[i] = std::max(stufe_bis_[i], bis);
   }
@@ -425,12 +425,45 @@ ArrMidiZaehler Arrangement::midi_zaehler(int spur0) const noexcept {
   return z;
 }
 
-// Task 5.2: the lane's mask at sample s (a live key, a free arp step): while the transport plays and s lies at or after its entry, the project beat of s from the
-// block noten_block worked on last (linear inside it; a loop seam inside that block is not followed); otherwise the mask at start_beat_.
+// Task 5.2: the lane's beat at sample s (a live key, a free arp step): while the transport plays and s lies at or after its entry, the project beat of s from the
+// block noten_block worked on last (linear inside it); a loop seam ahead of it is followed (past the loop end the beat wraps to the loop start); otherwise start_beat_.
+double Arrangement::lane_beat_bei(int64_t s) const noexcept {
+  if (!lane_laeuft_ || s < lane_ab_) return start_beat_;
+  double b = lane_b0_ + static_cast<double>(s - lane_s0_) * lane_bps_;
+  if (klammer() && bis_ > von_ && lane_b0_ < bis_ + EPS && b >= bis_ - EPS) b = von_ + std::fmod(std::max(0.0, b - bis_), bis_ - von_);
+  return b;
+}
+
 uint16_t Arrangement::lane_maske_bei(int64_t s) const noexcept {
   if (!snap_ || snap_->n_harmonie == 0) return 0;
-  if (!lane_laeuft_ || s < lane_ab_) return harmonie_maske(*snap_, start_beat_);
-  return harmonie_maske(*snap_, lane_b0_ + static_cast<double>(s - lane_s0_) * lane_bps_);
+  return harmonie_maske(*snap_, lane_beat_bei(s));
+}
+
+// Free arp steps follow the lane at their own sample: the mask at the start of the run [von, bis) and every change inside it, at the sample of the change (a step's
+// target sample is a project sample whatever the lead of its sink, like the target of a clip note or a live key). A loop seam inside the run restarts the lane at the
+// loop start's mask. Past MIDI_RASTER_FREI_MAX changes the later ones wait for the next run.
+void Arrangement::lane_frei(MidiRaster& r, int64_t von, int64_t bis) const noexcept {
+  r.frei_n = 0;
+  r.maske_frei = lane_maske_bei(von);
+  if (!snap_ || !lane_laeuft_ || !(lane_bps_ > 0.0) || bis <= von) return;
+  const int n = snap_->n_harmonie;
+  const double* bt = snap_->harmonie_beat;
+  const int64_t ref = std::max(von, lane_ab_);   // before the entry the lane stands at start_beat_
+  const double bl = lane_beat_bei(ref), bh = bl + static_cast<double>(bis - ref) * lane_bps_;
+  auto rein = [&](double beat, uint16_t maske) {
+    const int64_t sc = ref + std::llround((beat - bl) / lane_bps_);
+    if (sc <= von || sc >= bis || r.frei_n >= MIDI_RASTER_FREI_MAX) return;
+    r.frei_s[r.frei_n] = sc;
+    r.frei_maske[r.frei_n] = maske;
+    ++r.frei_n;
+  };
+  const bool naht = klammer() && bis_ > von_ && bl < bis_ - EPS && bh >= bis_ - EPS;
+  const double ende = naht ? bis_ : bh;
+  for (int i = static_cast<int>(std::upper_bound(bt, bt + n, bl + EPS) - bt); i < n && bt[i] < ende - EPS; ++i) rein(bt[i], snap_->harmonie_maske[i]);
+  if (!naht) return;
+  rein(bis_, harmonie_maske(*snap_, von_));   // the seam: the loop start's mask
+  const double rest = von_ + (bh - bis_);
+  for (int i = static_cast<int>(std::upper_bound(bt, bt + n, von_ + EPS) - bt); i < n && bt[i] < rest - EPS; ++i) rein(bis_ + (bt[i] - von_), snap_->harmonie_maske[i]);
 }
 
 bool Arrangement::stufen_ruhig() const noexcept {

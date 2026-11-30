@@ -275,6 +275,42 @@ pub fn schreibe_amiga_werk(wurzel: &std::path::Path) {
     }
 }
 
+// ---- Acoustic key instruments (VCSL, CC0) -------------------------------------------------------------------------------------
+// The five sample packs `vcsl/<name>.f32` of this crate are built on the user's machine from the CC0 VCSL sources
+// (build_vcsl_samples.py, run by djk-starter; vcsl/packs.json holds the sha256 of every source and every pack): no audio is stored
+// in the repository. The test sample roots get stand-ins of the same length instead, so a root helper does not copy 34 MB:
+// the zone tables stay valid because they only name frames.
+
+/// The packs of the acoustic key graphs `demos/vcsl-*.json`: file name and frames (48 kHz, stereo).
+pub const VCSL_DATEIEN: [(&str, usize); 5] = [
+    ("vcsl-grand-piano.f32", 1_060_800),
+    ("vcsl-upright-piano.f32", 1_060_800),
+    ("vcsl-harpsichord.f32", 480_000),
+    ("vcsl-pipe-organ.f32", 806_400),
+    ("vcsl-vibraphone.f32", 844_800),
+];
+
+/// One stand-in pack: a plucked sine with a different pitch per name, repeated every 0.5 s (deterministic, audible, never silent).
+pub fn vcsl_stellvertreter(nr: usize) -> Vec<f32> {
+    let (_, frames) = VCSL_DATEIEN[nr];
+    let hz = 110.0 * 2f64.powf(nr as f64 / 5.0);
+    let mut d = Vec::with_capacity(frames * 2);
+    for i in 0..frames {
+        let t = (i % 24_000) as f64 / 48_000.0;
+        let v = (0.3 * (std::f64::consts::TAU * hz * i as f64 / 48_000.0).sin() * (-t * 6.0).exp()) as f32;
+        d.push(v);
+        d.push(v);
+    }
+    d
+}
+
+/// Writes the stand-in packs of the acoustic key graphs into `wurzel` (a sample root).
+pub fn schreibe_vcsl_werk(wurzel: &std::path::Path) {
+    for (nr, (name, _)) in VCSL_DATEIEN.iter().enumerate() {
+        std::fs::write(wurzel.join(name), bytes(&vcsl_stellvertreter(nr))).expect("vcsl stand-in pack not writable");
+    }
+}
+
 // ---- Shipped impulse responses of `fx-space` (Cypher Space) ----------------------------------------------------------------
 // Synthetic, deterministic (xorshift32 with fixed seeds, f64 arithmetic), no third-party IR file. Interleaved 48 kHz stereo,
 // every IR normalised to the same energy so the four spaces play at similar loudness through the same graph.

@@ -19,7 +19,11 @@
    "aggressive",
    "airy"
   ],
-  "genre": [],
+  "genre": [
+   "house",
+   "tech_house",
+   "garage"
+  ],
   "einsatz": [
    "drop"
   ],

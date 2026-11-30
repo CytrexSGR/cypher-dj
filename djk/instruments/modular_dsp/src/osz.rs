@@ -1,6 +1,16 @@
 //! Oszillatoren des Baukastens: Säge und Puls mit PolyBLEP, Dreieck mit PolyBLAMP (Spec E9), Sinus mit linearer FM
 //! durch null, weißes Rauschen. Die Säge rechnet ohne Sync bitgleich wie `rb_dsp::Osz::saege` (Slice 1).
 //!
+//! Band limit of `saege` and `puls` (without sync): a stateless table BLEP, the step response of a Kaiser-windowed sinc low-pass
+//! (cut-off 0.38 of the sample rate, support +-4 samples) instead of the two-point polyBLEP. The correction of a sample is
+//! read off the phase as before (no state, no latency), but covers 4 samples on each side of an edge and so band-limits much
+//! harder: the highest alias line of the saw above f0 (< 20 kHz), re the fundamental, is -81 / -71 / -57 dB at 110 Hz / 1 kHz /
+//! 5 kHz at 44.1 kHz (two-point polyBLEP: -56 / -38 / -24 dB; Valimaki limit -41 dB), below f0 it stays under -84 dB (limit -64).
+//! The edge of the filter lies above 16 kHz at 44.1 kHz, so the harmonic series of low notes is untouched. An oscillator that has
+//! ever been reset by `sync` or by a `hart` event keeps the two-point polyBLEP for good (`synchron`): the corrections of the table read
+//! the phase for 4 samples before and after an edge, which a reset invalidates (the band-limited hard sync below corrects exactly
+//! the two samples around the reset and the natural edges). Until its first reset a synced oscillator sounds like a free one.
+//!
 //! Harter Sync: ein Eingang `sync` ≥ 1 setzt die Phase zurück. Was über 1 liegt, ist der Bruchteil des Samples seit dem
 //! Rücksetzen, so wie ihn der Ausgang `zyklus` eines Leit-Oszillators liefert (1 + Bruchteil im Sample nach dem
 //! Phasenüberlauf, sonst 0); ein einfacher Trigger (1,0) setzt auf den Sampleanfang. Geglättet wird nur die Hälfte nach
@@ -28,6 +38,101 @@ fn blep(t: f32, dt: f32) -> f32 {
     } else {
         0.0
     }
+}
+
+/// Half-width of the table BLEP in samples.
+const BLEP_H: usize = 4;
+/// Table points per sample.
+const BLEP_PPU: usize = 64;
+/// Cut-off of the low-pass in units of the sample rate and Kaiser beta of its window.
+const BLEP_FC: f64 = 0.38;
+const BLEP_BETA: f64 = 5.0;
+
+/// Residual `2 (Phi(x) - u(x))` of the band-limited step against the ideal one, for x in samples after the edge: `nach` for
+/// x in [0, H] (index x * PPU), `vor` for x in [-H, 0] (index -x * PPU). Phi is the running integral of the kernel; both sides are
+/// continuous, the jump of -1 at the edge itself sits between the two tables (so no interpolation crosses it).
+struct BlepTabelle {
+    nach: [f32; BLEP_H * BLEP_PPU + 2],
+    vor: [f32; BLEP_H * BLEP_PPU + 2],
+}
+
+fn bessel_i0(x: f64) -> f64 {
+    let (mut term, mut sum) = (1.0f64, 1.0f64);
+    for k in 1..60 {
+        term *= (x / (2.0 * k as f64)).powi(2);
+        sum += term;
+    }
+    sum
+}
+
+fn baue_tabelle() -> BlepTabelle {
+    let n = BLEP_H * BLEP_PPU;
+    // kernel on the grid -H..H, 2 n + 1 points, trapezoid integration to Phi
+    let h: Vec<f64> = (0..=2 * n)
+        .map(|i| {
+            let x = (i as f64 - n as f64) / BLEP_PPU as f64;
+            let w = bessel_i0(BLEP_BETA * (1.0 - (x / BLEP_H as f64).powi(2)).max(0.0).sqrt()) / bessel_i0(BLEP_BETA);
+            let a = 2.0 * BLEP_FC * x;
+            let sinc = if a == 0.0 { 1.0 } else { (std::f64::consts::PI * a).sin() / (std::f64::consts::PI * a) };
+            2.0 * BLEP_FC * sinc * w
+        })
+        .collect();
+    let summe: f64 = h.iter().sum::<f64>() - 0.5 * (h[0] + h[2 * n]);
+    let mut phi = vec![0.0f64; 2 * n + 1];
+    for i in 1..=2 * n {
+        phi[i] = phi[i - 1] + 0.5 * (h[i - 1] + h[i]) / summe;
+    }
+    let mut t = BlepTabelle { nach: [0.0; BLEP_H * BLEP_PPU + 2], vor: [0.0; BLEP_H * BLEP_PPU + 2] };
+    for j in 0..=n {
+        t.nach[j] = (2.0 * (phi[n + j] - 1.0)) as f32; // x = +j / PPU, after the edge: Phi - 1
+        t.vor[j] = (2.0 * phi[n - j]) as f32; // x = -j / PPU, before the edge: Phi
+    }
+    // one guard point past the end (value 0) so that the interpolation of the last cell never reads out of the table
+    t
+}
+
+fn blep_tabelle() -> &'static BlepTabelle {
+    static T: std::sync::OnceLock<BlepTabelle> = std::sync::OnceLock::new();
+    T.get_or_init(baue_tabelle)
+}
+
+/// Linear interpolation in one half table at `x` samples from the edge (0 <= x < H).
+#[inline]
+fn tab(t: &[f32], x: f32) -> f32 {
+    let p = x * BLEP_PPU as f32;
+    let i = p as usize;
+    let f = p - i as f32;
+    t[i] + (t[i + 1] - t[i]) * f
+}
+
+/// Band-limited replacement of `blep`: the same sign convention (residual of a jump of -2 at phase 0/1), but with the support of
+/// +-`BLEP_H` samples on each side, summed over the edges of every period that reach the sample.
+#[inline]
+fn blep_breit(t: f32, dt: f32) -> f32 {
+    let h = BLEP_H as f32;
+    // far from the edge: nothing (the common case at low pitch)
+    if !(dt > 0.0) || !(t < h * dt || t > 1.0 - h * dt) {
+        return 0.0;
+    }
+    let tab_ = blep_tabelle();
+    let inv = 1.0 / dt;
+    let mut r = 0.0f32;
+    // edges before the sample (x = (t + j) / dt samples after the edge), j = 0, 1, ...
+    // (bounded: at most two edges on each side reach a sample at dt <= 0.5)
+    let mut x = t * inv;
+    for _ in 0..4 {
+        if x >= h { break; }
+        r += tab(&tab_.nach, x);
+        x += inv;
+    }
+    // edges ahead (x = (j - t) / dt samples before the edge), j = 1, 2, ...
+    let mut x = (1.0 - t) * inv;
+    for _ in 0..4 {
+        if x >= h { break; }
+        r += tab(&tab_.vor, x);
+        x += inv;
+    }
+    r
 }
 
 /// Nur die Hälfte nach dem Sprung (für Sync).
@@ -62,7 +167,7 @@ fn blamp(t: f32, dt: f32) -> f32 {
 fn bruch(x: f32) -> f32 { x - x.floor() }
 
 /// Phase 0..1 mit Merker für den Überlauf; gemeinsam für Säge, Puls und Dreieck.
-#[derive(Default, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub struct Osz {
     phase: f32,
     /// zyklus-Wert für das laufende Sample (1 + Bruchteil nach dem Überlauf, sonst 0)
@@ -74,6 +179,17 @@ pub struct Osz {
     /// hard sync path: the last interval held a reset, so the next sample adds `nach` instead of reading the post-halves
     /// of its natural edges off the phase
     nach_gilt: bool,
+    /// the oscillator has been reset by `sync` or `hart` at least once: it keeps the two-point polyBLEP (see the module doc)
+    synchron: bool,
+}
+
+/// `default` builds the BLEP table on the first call: the graph translation creates every oscillator off the audio thread,
+/// so the real-time path only ever reads the finished table (tests/keine_allokation.rs).
+impl Default for Osz {
+    fn default() -> Self {
+        let _ = blep_tabelle();
+        Osz { phase: 0.0, zyklus: 0.0, hart: 0.0, nach: 0.0, nach_gilt: false, synchron: false }
+    }
 }
 
 impl Osz {
@@ -83,6 +199,7 @@ impl Osz {
         if sync < 1.0 {
             return None;
         }
+        self.synchron = true;
         let d = (sync - 1.0).clamp(0.0, 1.0);
         let vorher = bruch(self.phase + (1.0 - d) * inc);
         self.phase = d * inc;
@@ -150,6 +267,7 @@ impl Osz {
         self.zyklus = 0.0;
         self.hart = 0.0;
         if hart >= 1.0 {
+            self.synchron = true;
             // reset at τ = hart − 1; a value above 2 counts as the end of the interval
             let tau = (hart - 1.0).min(1.0);
             // before the reset: natural edges between p and the phase at the reset
@@ -218,6 +336,7 @@ impl Osz {
     pub fn saege(&mut self, inc: f32, sync: f32) -> (f32, f32) {
         let z = self.zyklus;
         let y = match self.sync(sync, inc) {
+            None if !self.synchron => 2.0 * self.phase - 1.0 - blep_breit(self.phase, inc),
             None => 2.0 * self.phase - 1.0 - blep(self.phase, inc),
             // Sprung von 2·vorher − 1 auf −1: Höhe −2·vorher
             Some(vorher) => 2.0 * self.phase - 1.0 - vorher * blep_nach(self.phase, inc),
@@ -234,6 +353,8 @@ impl Osz {
         let gesprungen = self.sync(sync, inc);
         let t = self.phase;
         let mut y = if t < b { 1.0 } else { -1.0 };
+        let breit = !self.synchron;
+        let blep = |t: f32, dt: f32| if breit { blep_breit(t, dt) } else { blep(t, dt) };
         match gesprungen {
             None => y += blep(t, inc),
             // Sprung von −1 auf +1 nur, wenn die Phase schon hinter der fallenden Flanke stand

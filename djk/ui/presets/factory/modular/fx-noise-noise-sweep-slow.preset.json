@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "name": "Noise Sweep Slow",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-noise",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.5,
+  "knob3": 0.15,
+  "knob4": 0.8,
+  "knob5": 0.5
+ },
+ "beschreibung": {
+  "art": "fx",
+  "unterart": "noise",
+  "charakter": [
+   "airy",
+   "smooth",
+   "wide"
+  ],
+  "genre": [
+   "house",
+   "deep_house",
+   "progressive"
+  ],
+  "einsatz": [
+   "intro",
+   "build"
+  ],
+  "energie": 2,
+  "text": "Slow swelling noise bed that fades in over more than a second; a sweep under a long build."
+ },
+ "tags": [
+  "fx-noise"
+ ],
+ "notiz": "Source rule: recipe card `fx.noise` (Welsh [B1] p. 108); slow swell rate, long attack, medium hall; measured by render, not heard yet (2026-11-30).",
+ "angelegt": "2026-11-30T00:00:00.000Z",
+ "geaendert": "2026-11-30T00:00:00.000Z"
+}

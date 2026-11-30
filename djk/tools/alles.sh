@@ -27,7 +27,8 @@
 # The suites that bind the live PipeWire graph (EXKLUSIV below) hold one lock ($ZIEL/.pipewire.lock): never two at once.
 # Not covered: djk/fallback/tests (needs a live PipeWire instance) and djk/core/tests/**/test_*.py (driven by ctest).
 # Failures listed in djk/tools/quarantaene.txt are reported but do not fail the gate.
-# Flaky retry: after the pool and the quiet stage, every failed unit (ctest test, pytest or node test file, cargo test) runs once more, serially, on the idle machine.
+# Flaky retry: after the pool and the quiet stage, every failed unit (ctest test, pytest or node test file, cargo test) runs once more on the idle machine: the
+# ctest, cargo and py-carla units one after the other first, then the node and pytest units side by side (RERUN_J at a time, default 6; each page shard keeps its own instance letter).
 # Passes the second time: reported as flaky (SUMMARY.md section, flaky.txt, the job log), the gate stays green. Fails again: red. More than 30 failed units: no
 # rerun, red (a breakage, not a flake). Crashed or not-run suites are never rerun. Shell suites and doc tests are not rerun.
 # Exit 0: no failure outside quarantine and nothing skipped for load. 1: at least one failure. 2: usage. 3: no failure, but tests
@@ -54,7 +55,7 @@ UI_SHARDS="ui-seriell-a ui-seriell-b ui-seriell-c ui-seriell-d ui-seriell-e ui-s
 # Slowest first: the pool starts suites in this order, so the long ones begin at once and the short ones fill the gaps.
 # Order = start order: the longest first (measured seconds in a full run: instruments 950, ui-seriell-g 734, py-tools 617, mock_core 537, core 513,
 # py-key_energy 495, py-contract 467, hand 347). The four long weight-1 suites used to start 6 to 9 minutes late, behind the weights of the big ones.
-ALLE="instruments core $UI_SHARDS py-tools mock_core py-key_energy py-contract hand ui-seite py-workshop py-carla generator conductor py-bibliothek py-sound cues py-starter start-sh py-start loops py-generator py-structure_suggestion py-testbench player_cli py-ablage py-hand_bruecke py-loops py-quellen py-third_party tools-node core-ruhig ui-ruhig generator-ruhig"
+ALLE="instruments core $UI_SHARDS py-tools mock_core py-key_energy py-contract hand core-hand ui-seite py-workshop py-carla generator conductor py-bibliothek py-sound cues py-starter start-sh py-start loops py-generator py-structure_suggestion py-testbench player_cli py-ablage py-hand_bruecke py-loops py-quellen py-third_party tools-node core-ruhig ui-ruhig generator-ruhig"
 # The slow stage (--langsam): the tests labelled langsam in core (warp fuzz and the other long ones, see the end of core/CMakeLists.txt). The gate leaves them out.
 LANGSAM_SUITES="core-langsam"
 # Run one after the other once the pool has drained: tests that assert real-time budgets or response windows fail when the other suites load the machine
@@ -149,6 +150,8 @@ suite_befehl() {
       echo "ctest|cmake -DCYPHERDJ_MUTATIONEN=OFF '$D/core/build' > /dev/null; ninja -k 0 -j$BAU_J -C '$D/core/build'; b=\$?; ctest --test-dir '$D/core/build' -j$CORE_J --timeout 600 --output-on-failure -E _mutation -L ruhig; c=\$?; [ \$b = 0 ] && exit \$c; exit 1" ;;
     core-langsam)
       echo "ctest|cmake -DCYPHERDJ_MUTATIONEN=OFF '$D/core/build' > /dev/null; ninja -k 0 -j$BAU_J -C '$D/core/build'; b=\$?; ctest --test-dir '$D/core/build' -j$CORE_J --output-on-failure -L langsam; c=\$?; [ \$b = 0 ] && exit \$c; exit 1" ;;
+    # the standalone hand build (djk/core/hand, HAND_TESTS=ON) in a build folder of its own, removed afterwards
+    core-hand) echo "ctest|B=\$(mktemp -d) && trap 'rm -rf \"\$B\"' EXIT && cmake -S '$D/core/hand' -B \"\$B\" -DHAND_TESTS=ON -G Ninja > /dev/null && ninja -j$BAU_J -C \"\$B\" && ctest --test-dir \"\$B\" --timeout 300 --output-on-failure" ;;
     conductor) echo "node|cd '$D/conductor' && node --test --test-reporter=tap --test-concurrency=1 $(dateien_oder conductor 'tests/*.test.ts ../announcement/tests/*.test.ts')" ;;
     player_cli) echo "node|cd '$D/player_cli' && node --test --test-reporter=tap --test-concurrency=1 $(dateien_oder player_cli 'tests/*.test.ts')" ;;
     # hand's tests default to the test instances c, e and f, which the ui-seriell shards own: it runs on g and takes turns with shard g (lock below).
@@ -314,6 +317,8 @@ for s in $WAHL; do ist_nach "$s" && ( lauf_eine "$s" ); done
 RERUN="$ZIEL/rerun"
 lauf_nochmal() {
   local s=$1 kind=$2 cmd t0 rc
+  # the same locks as the first run (this function runs in its own subshell when units run side by side): shard g and hand take turns on instance g
+  case "$s" in hand|ui-seriell-g) exec 6>"$ZIEL/.inst-g.lock"; flock 6 ;; esac
   case "$kind" in
     node|pytest) cmd=$( TEST_J=1; BETR="$RERUN/betr"; suite_befehl "$s" ) || return 0; cmd=${cmd#*|} ;;
     ctest)
@@ -327,8 +332,28 @@ lauf_nochmal() {
   printf 'kind=%s\nseconds=%s\nexit=%s\n' "$kind" "$(( $(date +%s) - t0 ))" "$rc" > "$RERUN/$s.meta"
   echo "alles: rerun $s exit $rc"
 }
+# The rerun units of the plan (stdin: "<suite> <kind>" per line) run in two groups. First, one after the other: ctest (core: real-time deadlines, one build
+# folder), cargo (the heaviest process) and py-carla (takes the first free test instance letter, so it must not meet every shard's letter in use). Then the node
+# and pytest units side by side, RERUN_J at a time: each page shard has its own instance letter (a..h), hand and shard g take turns on g (lauf_nochmal), the
+# other suites use no letter. A rerun that took 8 minutes one after the other takes as long as its longest unit (CI 5296: 496 s in a row, longest unit 138 s).
+RERUN_J=${RERUN_J:-6}
+nochmal_alle() {
+  local zeile rs rk n=0
+  local -a einzeln=() parallel=()
+  while read -r rs rk; do
+    [ -n "$rs" ] || continue
+    case "$rk:$rs" in ctest:*|cargo:*|*:py-carla) einzeln+=("$rs $rk") ;; *) parallel+=("$rs $rk") ;; esac
+  done
+  for zeile in "${einzeln[@]+"${einzeln[@]}"}"; do lauf_nochmal $zeile; done
+  for zeile in "${parallel[@]+"${parallel[@]}"}"; do
+    while [ "$n" -ge "$RERUN_J" ]; do wait -n || true; n=$((n - 1)); done
+    ( lauf_nochmal $zeile ) &
+    n=$((n + 1))
+  done
+  wait
+}
 python3 "$HIER/alles_report.py" --ziel "$ZIEL" --quarantaene "$HIER/quarantaene.txt" --rerun-plan > "$ZIEL/rerun-plan.out" || true
-while read -r rs rk; do [ -n "$rs" ] && lauf_nochmal "$rs" "$rk"; done < "$ZIEL/rerun-plan.out"
+nochmal_alle < "$ZIEL/rerun-plan.out"
 command -v cargo >/dev/null || NICHT+=(--nicht-gelaufen "instruments: cargo not found")
 
 python3 "$HIER/alles_report.py" --ziel "$ZIEL" --quarantaene "$HIER/quarantaene.txt" --skips "$HIER/skips_decke.txt" --erwartet "$WAHL" "${NICHT[@]}"

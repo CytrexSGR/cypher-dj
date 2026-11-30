@@ -1,10 +1,14 @@
 """The shipped Cypher Modular graphs and their sample files, copied into the user's graph folder."""
 from __future__ import annotations
 
+import hashlib
+import importlib.util
+import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -92,3 +96,49 @@ def installiere_proben(ziel: Path) -> list[str]:
             if quelle.is_file() and schreibe_wenn_fehlt(quelle.read_bytes(), samples / n):
                 neu.append(n)
     return neu
+
+
+VCSL_BAUER = Path(__file__).resolve().parents[1] / "instruments" / "modular_dsp" / "build_vcsl_samples.py"
+VCSL_MANIFEST = VCSL_BAUER.parent / "vcsl" / "packs.json"
+
+
+def _sha256(pfad: Path) -> str:
+    h = hashlib.sha256()
+    with open(pfad, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def lade_vcsl_bauer():
+    """The pack builder as a module (loaded by path; it needs numpy, scipy and soundfile, which djk/requirements.txt lists)."""
+    spec = importlib.util.spec_from_file_location("baue_vcsl_proben", VCSL_BAUER)
+    modul = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(modul)
+    except ImportError as e:
+        raise WerkzeugFehlt("python", f"acoustic keys skipped: the sample builder needs numpy, scipy and soundfile ({e}); "
+                                      "install djk/requirements.txt and run djk-starter again") from e
+    return modul
+
+
+def installiere_vcsl(ziel: Path, manifest: Path = VCSL_MANIFEST, lader=lade_vcsl_bauer) -> list[str]:
+    """The acoustic key packs (VCSL, CC0) in <ziel>/samples, the folder the graphs read; returns the names built now."""
+    return baue_vcsl_packs(ziel / "samples", manifest, lader)
+
+
+def baue_vcsl_packs(samples: Path, manifest: Path = VCSL_MANIFEST, lader=lade_vcsl_bauer) -> list[str]:
+    """Makes sure the five acoustic key packs are in `samples` with the sha256 of packs.json; returns the names built now.
+    Nothing is stored in the repository: the builder downloads the source notes (CYPHERDJ_VCSL names a local copy),
+    verifies source and result and installs atomically. Nothing to do (no imports, no network) when all packs are in place.
+    Raises WerkzeugFehlt (offline, missing libraries, hash mismatch); the caller skips the acoustic keys and goes on."""
+    soll = {k: v["sha256"] for k, v in json.loads(manifest.read_text(encoding="utf-8")).items() if not k.startswith("_")}
+    if all((samples / f"{n}.f32").is_file() and _sha256(samples / f"{n}.f32") == h for n, h in soll.items()):
+        return []
+    bauer = lader()
+    samples.mkdir(parents=True, exist_ok=True)
+    try:
+        r = bauer.sorge_fuer_packs(str(samples), melde=lambda t: print(t, file=sys.stderr, flush=True))
+    except bauer.BauFehler as e:
+        raise WerkzeugFehlt("vcsl", f"acoustic keys skipped: {e}") from e
+    return [f"{n}.f32" for n, was in r.items() if was == "neu"]

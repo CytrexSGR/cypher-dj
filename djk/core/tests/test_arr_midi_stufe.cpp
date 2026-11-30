@@ -14,6 +14,10 @@
 //      skala_maske (A minor) before it; without skala_lane the lane is ignored; a snapshot without the lane plays as before
 //  10  task 5.2, arp up 1/16 of a 70 held 6..10 across the change at 8: 69 on every step before 8, 70 from the first step at or after 8 on
 //  11  task 5.2, live keys: stopped (start_beat 0) -> A minor; while playing at beat 9 -> D minor, at beat 2 -> A minor
+//  13  task 5.2 follow-up, FREE arp (sync off, 400 Hz = 120 samples per step) of a held 70 across the change at 8: every step before the change sample plays 69,
+//      every step at or after it 70 (the change applies at its sample, not at the start of the block that holds it)
+//  15  free arp in a loop whose lane changes on the loop end beat: no step after a seam plays the chord of the loop end
+//  14  task 5.2 follow-up, live keys 10 samples before and after the change sample (inside one block): 69, then 70
 //  12  transport start 337 samples (0.06 step) after a clock grid point: the held chord fires once on project step 0, not also at once on the clock step (16 ONs)
 //   M  no allocation, lock or sleep in block() and tausche() with stages running (positive control: the watcher counts)
 #include <cstdio>
@@ -425,6 +429,91 @@ int main() {
     std::printf("11: %zu ons: %d %d %d\n", on.size(), on.size() > 0 ? on[0].ton : -1, on.size() > 1 ? on[1].ton : -1, on.size() > 2 ? on[2].ton : -1);
     PRUEF(on.size() == 3 && on[0].ton == 69 && on[1].ton == 69 && on[2].ton == 70);
     PRUEF(keine_haengende(rb));
+  }
+  for (const int64_t vorhalt : {int64_t{0}, int64_t{537}, int64_t{1200}}) {   // 13: free arp across the change at beat 8, on an intern sink and on host sinks with a lead
+    Treiber t;
+    PruefSenke rb(vorhalt);
+    t.senken.push_back(&rb);
+    if (vorhalt == 0) t.arr.setze_senke_intern(&rb);
+    else t.arr.setze_senke_wirt(1, &rb);
+    Bau b;
+    if (vorhalt == 0) b.spur(1, ArrArt::intern);
+    else b.spur(1, ArrArt::wirt, 1);
+    b.note(1, "a/1", 6.0, 4.0, 70);
+    cdj::ArrMidiParam p = arp();
+    p.sync = false;
+    p.rate_hz = 400.0;
+    p.skala_maske = A_MOLL;
+    p.skala_lane = true;
+    b.midi(1, p);
+    lane(b.s.get(), {{0.0, A_MOLL}, {8.0, D_MOLL}});
+    t.laden(b.fertig());
+    t.arr.start(0.0, 2, false, 0, V, 256, t.k);
+    t.lauf(START + 11 * SPB);
+    const int64_t wechsel = START + 8 * SPB;   // a step's ziel is a project sample, whatever the lead of its sink
+    int falsch = 0, vor = 0, nach = 0;
+    for (const auto& e : rb.ons()) {
+      if (e.ziel < START + 6 * SPB) continue;
+      if (e.ziel < wechsel) {
+        ++vor;
+        falsch += e.ton != 69;
+      } else {
+        ++nach;
+        falsch += e.ton != 70;
+      }
+    }
+    std::printf("13: sink lead %lld: free arp %d steps before the change, %d from it, %d with the wrong mask\n", static_cast<long long>(vorhalt), vor, nach, falsch);
+    PRUEF(vor > 100 && nach > 100 && falsch == 0);
+    PRUEF(keine_haengende(rb));
+  }
+  {  // 15: free arp in a loop 0..4 with chords {0: A minor, 4: D minor}: the change on the loop end beat never plays, every pass starts and stays in A minor
+    Treiber t;
+    PruefSenke rb(0);
+    t.senken.push_back(&rb);
+    t.arr.setze_senke_intern(&rb);
+    Bau b;
+    b.spur(1, ArrArt::intern);
+    b.note(1, "a/1", 0.0, 4.0, 70);
+    cdj::ArrMidiParam p = arp();
+    p.sync = false;
+    p.rate_hz = 400.0;
+    p.skala_maske = A_MOLL;
+    p.skala_lane = true;
+    b.midi(1, p);
+    lane(b.s.get(), {{0.0, A_MOLL}, {4.0, D_MOLL}});
+    t.laden(b.fertig());
+    t.arr.loop(true, 0.0, 4.0, t.s, t.k);
+    t.arr.start(0.0, 2, false, 0, V, 256, t.k);
+    t.lauf(START + 3 * 4 * SPB - 5000);
+    int falsch = 0, nach_naht = 0;
+    for (const auto& e : rb.ons()) {
+      falsch += e.ton != 69;
+      nach_naht += e.ziel >= START + 4 * SPB;
+    }
+    std::printf("15: loop seam: %zu ons, %d after the first seam, %d in D minor\n", rb.ons().size(), nach_naht, falsch);
+    PRUEF(rb.ons().size() > 300 && nach_naht > 100 && falsch == 0);
+  }
+  {  // 14: live keys on both sides of the change sample, inside one block
+    Treiber t;
+    PruefSenke rb(0);
+    t.senken.push_back(&rb);
+    t.arr.setze_senke_intern(&rb);
+    Bau b;
+    b.spur(1, ArrArt::intern);
+    b.midi(1, skala(maske_von({0, 2, 4, 5, 7, 9, 11}), true));
+    lane(b.s.get(), {{0.0, A_MOLL}, {8.0, D_MOLL}});
+    t.laden(b.fertig());
+    t.arr.start(0.0, 2, false, 0, V, 256, t.k);
+    const int64_t wechsel = START + 8 * SPB;
+    t.lauf(wechsel - 200);
+    t.arr.live_note(0, wechsel - 10, 70, 90, true);
+    t.arr.live_note(0, wechsel + 10, 70, 90, true);
+    t.lauf(wechsel + 2000);
+    t.arr.live_note(0, wechsel + 2010, 70, 0, false);
+    t.lauf(wechsel + 3000);
+    const auto on = rb.ons();
+    std::printf("14: %zu ons: %d %d\n", on.size(), on.size() > 0 ? on[0].ton : -1, on.size() > 1 ? on[1].ton : -1);
+    PRUEF(on.size() == 2 && on[0].ton == 69 && on[1].ton == 70);
   }
   {  // 12: start next to the clock grid. Clock point 45 000 (8 steps); the start at block 44 544 with quant 0 enters at 44 544 + 537 + 256 = 45 337
     Treiber t;

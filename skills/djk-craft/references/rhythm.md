@@ -165,6 +165,12 @@ For an exact triplet shuffle write the pair as two thirds and one third: `s("[hh
 Sources differ: some tutorials keep techno almost straight and take the groove from velocity and delay, others swing a lot.
 Genre decides, not a rule.
 
+**One voice ahead or behind (microtiming).** `late` and `early` count in bars, so their milliseconds depend on the tempo:
+one bar is 240000 / BPM ms (1846 ms at 130 BPM), and a shift of x bars is x * 240000 / BPM ms; back the other way,
+ms * BPM / 240000 bars. Keep the kick on the grid as the anchor and move one other voice as a whole: snare or clap
+`late(0.004)` to `late(0.008)` (about 7 to 15 ms at 130 BPM) leans back and feels relaxed, hats `early(0.003)` (about 5 ms)
+push and feel urgent. Name the shift in ms when you report it, so the human can ask for "5 ms more" and you know what that is.
+
 **Check:** Timing does not show in `spektrum` or `pegel`, so read the text: the swung steps are 2, 4, 6 and so on, the kick
 steps unchanged. Listen to whether hats and any shaker agree with each other, and say what you changed.
 

@@ -19,7 +19,11 @@
    "aggressive",
    "thin"
   ],
-  "genre": [],
+  "genre": [
+   "disco",
+   "electro",
+   "breaks"
+  ],
   "einsatz": [
    "drop"
   ],

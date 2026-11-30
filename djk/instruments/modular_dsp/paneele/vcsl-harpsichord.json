@@ -1,0 +1,67 @@
+{
+  "format": "cypherdj-panel/2",
+  "geraet": {
+    "art": "bk",
+    "graph": "vcsl-harpsichord"
+  },
+  "title": "Harpsichord",
+  "akzent": "blau",
+  "layout": {
+    "rows": [
+      [
+        "env",
+        "tone"
+      ]
+    ]
+  },
+  "sections": [
+    {
+      "id": "env",
+      "title": "AMP ENV",
+      "cols": 2,
+      "controls": [
+        {
+          "id": "hue",
+          "type": "huelle",
+          "span": 2,
+          "label": "Envelope",
+          "of": {
+            "a": 0.001,
+            "d": 10,
+            "s": 1,
+            "r": "release"
+          }
+        },
+        {
+          "id": "release",
+          "type": "knob",
+          "label": "Release",
+          "bind": {
+            "param": "k1"
+          },
+          "format": "raw",
+          "unit": "s",
+          "default": 0.5
+        }
+      ]
+    },
+    {
+      "id": "tone",
+      "title": "TONE",
+      "cols": 1,
+      "controls": [
+        {
+          "id": "tone",
+          "type": "knob",
+          "label": "Tone",
+          "bind": {
+            "param": "k2"
+          },
+          "format": "raw",
+          "unit": "Hz",
+          "default": 1.0
+        }
+      ]
+    }
+  ]
+}

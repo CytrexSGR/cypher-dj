@@ -266,7 +266,7 @@ export function wertText(art, name, v) {
   if (art === 'trans' && name === 'tempo') return `${v >= 100 ? v.toFixed(0) : v.toFixed(1)} ms`;
   if (art === 'bild') {   // widths as percentages (100 % = unchanged), mono below as a frequency or off
     if (name.startsWith('breite')) return `${Math.round(v * 100)} %`;
-    if (name === 'mono_unter') return v < 1 ? 'off' : `${Math.round(Math.max(v, 20))} Hz`;
+    if (name === 'mono_unter') return v <= 0 ? 'off' : `${Math.round(Math.max(v, 1))} Hz`;
   }
   if (art === 'lim' && name === 'abklingen') return `${Math.round(v)} ms`;
   if (art === 'utility') {   // width as a percentage (100 % = unchanged), mono below as a frequency or off, balance as a side and an amount

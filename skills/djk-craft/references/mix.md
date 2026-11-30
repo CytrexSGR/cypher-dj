@@ -321,7 +321,9 @@ mix bus (glue)    ratio 2:1 or less, slow attack, auto release (`auto: 1`), 2 to
 
 **Why it works:** The attack decides how much of the hit passes before the compressor acts; the release decides how fast it lets
 go. A release that is too short pumps and distorts the low end. Two common attacks differ (5 to 10 ms, or a note value);
-both are starting points, so pick by measuring.
+both are starting points, so pick by measuring. "Attack" means two things in this studio: here a time (ms, how long the hit
+passes before the compressor acts), at the transient stage `trans` an amount (`angriff`, dB -24..24, how much louder the hit
+gets). When the human asks for "more attack", it is usually the second: more `angriff`, or a longer compressor attack.
 
 **Vary:** Less compression in the break, more in the core (rides on the stage's values). Stronger pump only as a style choice.
 
@@ -393,7 +395,7 @@ means a phase or width problem. `proj_lautheit` reads silent tracks as `stumm: t
 
 **Pitfall:** Reading a measurement taken before the fader, or behind a closed one (-200 dB). Note where you measured.
 
-## X15: Muddy, harsh, thin, boxy
+## X15: Muddy, harsh, thin, boxy, cold, smeared
 
 **When:** The human says one of these words, or a meter points at one.
 
@@ -407,6 +409,10 @@ harsh    2 to 5 kHz too strong, a resonance, or too much drive                  
 thin     no sub, the kick and bass out of tune with the key, over-cut high-pass        -> X6, check the lowest note with spektrum, X3
 boxy     300 to 500 Hz bulge on a drum or a pad                                         -> narrow cut (X5)
 dull     no 4 to 7 kHz or air                                                          -> a gentle shelf at 12 kHz, check the part's high-pass in the wrong place
+cold     no saturation, every part dry and straight on the grid                         -> X11 (little drive, curve 0), a short room on a send (X9), R6
+narrow   everything in the middle, or width on the wrong parts                          -> X10 (width on pads, hats, returns; bass and kick stay mono)
+no punch kick transient lost, or kick and bass share the attack                          -> X12 attack longer, `trans` `angriff` up, X6/X7
+smeared  reverb tail runs into the next hit, or reverb on low parts                      -> X9: shorter decay, high-pass the return, pre-delay
 ```
 
 **Why it works:** Words map to places: mud is a lot of low-mid energy, harshness sits in the upper mids, thinness is a missing low
@@ -466,3 +472,86 @@ the fader away from the bottom of its scale so rides stay fine.
 loudness (`proj_analyse` `lufs_s_max`) rises into the drop and does not jump by accident at a seam. Listen: are the seams clean?
 
 **Pitfall:** Fixing a quiet break by raising it. First check whether a part is missing.
+
+## X18: What "a little" means per control
+
+**When:** The human says "a bit more", "a little less" or "too much" about a control you just moved.
+
+**Play:** Move the same control by one named step, in the same direction or back; do not start a new idea.
+
+```
+fader, send, makeup, out     1 dB (2 dB when it is clearly too much)
+EQ gain                      1.5 dB (a bell), 1 dB (a shelf)
+EQ frequency, filter cutoff  a third of an octave (x 1.26 or / 1.26)
+comp threshold               2 dB;  ratio one step: 2, 3, 4, 6, 8
+comp attack, release         x 2 or / 2
+saett drive                  10 percent of its range
+reverb or delay send         2 dB;  decay x 1.5 or / 1.5
+timing (late, early)         0.002 bar (about 4 ms at 130 BPM)
+width (ins/bild breite_*)    0.1
+```
+
+**Why it works:** A named step makes the correction a second reading of the same control, so the human's next word ("more",
+"back", "there") has a clear meaning. A new idea after "a little more" resets the comparison.
+
+**Check:** Report the old and new value ("bass fader -6 to -5 dB"). Read the same meter as before (djk-measure, step 5).
+
+**Pitfall:** Doubling the step after every "more". Two "more" in a row is two steps; after the third, ask whether the control is
+the right one.
+
+## X19: Three places for a word
+
+**When:** The human names an impression ("muddy", "harsh", "no punch", "smeared") and more than one cause is plausible, or the question
+is one of taste. Not for a fault with a measured single cause: a clipping sum or a resonance with a ready proposal is applied directly
+(X5, X14), because a round is for taste, not for faults.
+
+**Play:**
+
+Steps. Build up to three candidates from different corners, each with concrete values (the table of X15 gives the corners for a
+word): arrangement or level, EQ, dynamics, space, saturation. Start the round, say in one sentence what B, C and D are, and let the
+human switch and pick.
+
+```
+mix_runde {aktion: "start", grund: "muddy",
+  kandidaten: [
+    {text: "bass 9 dB down at 300 Hz",  befehle: [ ...proj_aendern commands: an added eq stage on the bass ]},
+    {text: "drums 4 dB quieter",        befehle: [ ...fader command ]},
+    {text: "a little drive on the bass", befehle: [ ...an added saett stage on the bass ]}]}
+mix_runde {aktion: "lage"}      the places: text, wort, staerke, hoerbar, pegel_db, streifen, hinweise, gleich_wie, abgelehnt
+mix_runde {aktion: "hoeren", platz: "B"}
+mix_runde {aktion: "waehlen", platz: "B"}   only what the human chose
+mix_runde {aktion: "ende"}
+```
+
+Allowed in a candidate: values and on/off of existing stages, send levels, faders, pan, hall and delay values; adding an insert stage
+(`komp`, `eq`, `saett`, `lim`, `utility`, `gate`, `mb`, `trans`, `bild`, `bk`) to a track, group, return or the master; adding a return
+with sends to it. Refused per candidate, with a reason: removing or reordering stages, notes, clips, patterns, tempo, routing,
+instrument or knob changes (`nicht_vorhoerbar`); a union chain over five stages or an exhausted pool (`kette_voll`); a control that an
+automation lane drives (`automation`); a host plugin stage or a row of a stream track (`nicht_vorhoerbar`); a command the project
+refuses (`befehl_fehler`). A refused candidate leaves the others standing.
+
+What the human sees: the window FIND MIX opens by itself with the places A to D. Keys 1 to 4 switch (while the focus is in the window),
+`c` or COMPARE alternates one bar of A and one bar of the place, PICK applies the place as one undo step. Nothing is written to the
+project before the pick. The audition is level-matched on the master fader, so a place is not chosen for being louder.
+
+**Why it works:** Three different causes heard one after the other, at equal level, with the old mix one key away, let the human find
+the cause by ear instead of by your guess. The words of the answer (`wort`: narrower, brighter, quieter) say what each place does.
+A change on one strip is diluted in the sum, so a place counts as audible when the master or the touched strip (`streifen`) reaches
+the subtle level (1.2), or the level moved by 1.5 dB (`pegel_db`).
+
+**Vary:** Two candidates are enough when only two causes are plausible. After one pick and a listen, a second round for the next
+word. `gleich_wie` names a place that sounds practically like another: replace it with a different corner.
+
+**Check:** Read `lage` after the start: the measuring takes some seconds, and the places can be heard before it is done. Look at
+`hoerbar`, `hinweise` (`true_peak`, `mono_tief`, `pegel_ungeglichen`) and `abgelehnt` before you describe the places. After the pick,
+report the move as element, intervention, values and purpose ("bass, bell cut 9 dB at 300 Hz, takes the mud out of the low mids").
+
+**Pitfall:** a word that means the notes. "Monotonous", "boring", "it just loops", "wrong instrument" name the part itself: no
+filter, echo or level makes a one-bar arpeggio into a melody. Read the pattern first (how many bars before it repeats, does it follow
+the chords); if the cause is there, rewrite the part (H13, K9) or change the instrument, and do not start a round.
+**Pitfall:** `hoerbar: false` on an echo or a hall. The measure compares the spectrum averaged over the loop, and a repeat of the
+same material barely changes it. Say that the measure is blind there and let the human judge.
+
+**Pitfall:** Making a place that reads not audible stronger silently. Offer it anyway and say it is subtle; if the human wants
+more, start a new round with stronger values. One round, one pick, then listen; do not stack a second round on an unchosen
+place (one correction at a time). A send move is measured as its track only, not as the return it feeds.

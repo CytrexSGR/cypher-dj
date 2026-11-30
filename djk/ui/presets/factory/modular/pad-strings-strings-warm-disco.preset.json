@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "name": "Strings Warm Disco",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "pad-strings",
+ "werte": {
+  "knob1": 0.6,
+  "knob2": 0.3,
+  "knob3": 0.4,
+  "knob4": 0.4,
+  "knob5": 0.5
+ },
+ "beschreibung": {
+  "art": "pad",
+  "unterart": "strings",
+  "charakter": [
+   "warm",
+   "soft",
+   "wide"
+  ],
+  "genre": [
+   "disco",
+   "house",
+   "garage"
+  ],
+  "einsatz": [
+   "intro",
+   "drop"
+  ],
+  "energie": 2,
+  "text": "String section pad with a soft attack: long disco house chords in the background."
+ },
+ "tags": [
+  "pad-strings"
+ ],
+ "notiz": "Source rule: recipe card `pad.strings` (Snoman [B3] p. 437–438); medium cutoff, low resonance, medium hall; measured by render, not heard yet (2026-11-30).",
+ "angelegt": "2026-11-30T00:00:00.000Z",
+ "geaendert": "2026-11-30T00:00:00.000Z"
+}

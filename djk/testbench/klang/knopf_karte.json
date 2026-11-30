@@ -1,0 +1,985 @@
+{
+ "meta": {
+  "purpose": "Maps every target condition of sollwerte.json to a hit on our drum graphs: note, velocity, knob travel (0..1).",
+  "travel": {
+   "LO": 0.0,
+   "MID": 0.5,
+   "HIGH": 1.0,
+   "12_oclock": 0.5
+  },
+  "rule": "Knobs not listed in a condition stay at the graph default (travel 0.5 for plain knobs, level knobs 0 dB). Knob numbers and labels were read from the regler nodes and regler_namen of the demo graphs; testbench.py re-checks every listed knob against the graph at run time.",
+  "hit_time_s": 0.1,
+  "note_off_s": 0.125,
+  "accent": "The kits have no accent knob; the accent conditions play velocity 1.0 instead of 0.9."
+ },
+ "analysis_by_voice": {
+  "bd": {
+   "f0_band": [
+    25,
+    200
+   ],
+   "pitch": {
+    "lowpass_hz": 500,
+    "first_ms": 40
+   }
+  },
+  "lt": {
+   "f0_band": [
+    50,
+    150
+   ]
+  },
+  "mt": {
+   "f0_band": [
+    80,
+    250
+   ]
+  },
+  "ht": {
+   "f0_band": [
+    110,
+    350
+   ]
+  },
+  "lc": {
+   "f0_band": [
+    130,
+    300
+   ]
+  },
+  "mc": {
+   "f0_band": [
+    200,
+    450
+   ]
+  },
+  "hc": {
+   "f0_band": [
+    300,
+    600
+   ]
+  },
+  "sd": {
+   "peaks": {
+    "n": 4,
+    "fmin": 100,
+    "fmax": 1200,
+    "win_ms": 120
+   }
+  },
+  "rs": {
+   "peaks": {
+    "n": 4,
+    "fmin": 300,
+    "fmax": 3000,
+    "win_ms": 30
+   }
+  },
+  "cb": {
+   "peaks": {
+    "n": 4,
+    "fmin": 300,
+    "fmax": 1500,
+    "win_ms": 150
+   }
+  },
+  "cl": {
+   "peaks": {
+    "n": 3,
+    "fmin": 1200,
+    "fmax": 4500,
+    "win_ms": 40
+   }
+  }
+ },
+ "devices": {
+  "style-808": {
+   "graph": "djk/instruments/modular_dsp/demos/drums-808.json",
+   "note_map": {
+    "bd": 36,
+    "boom": 35,
+    "rs": 37,
+    "sd": 38,
+    "cp": 39,
+    "lt": 41,
+    "mt": 45,
+    "ht": 48,
+    "ch": 42,
+    "oh": 46,
+    "cy": 49,
+    "cb": 56,
+    "cl": 75
+   },
+   "not_available": [
+    "lc",
+    "mc",
+    "hc",
+    "ma"
+   ],
+   "knobs": {
+    "bd.tune": [
+     1,
+     "Kick Tune"
+    ],
+    "bd.decay": [
+     2,
+     "Kick Decay"
+    ],
+    "bd.punch": [
+     3,
+     "Kick Punch"
+    ],
+    "bd.pitch_time": [
+     9,
+     "Kick Pitch Time"
+    ],
+    "bd.click": [
+     10,
+     "Kick Click"
+    ],
+    "boom.decay": [
+     25,
+     "Boom Decay"
+    ],
+    "boom.tune": [
+     26,
+     "Boom Tune"
+    ],
+    "sd.tune": [
+     5,
+     "Snare Tune"
+    ],
+    "sd.snappy": [
+     4,
+     "Snare Snappy"
+    ],
+    "sd.decay": [
+     11,
+     "Snare Decay"
+    ],
+    "sd.tone": [
+     12,
+     "Snare Tone"
+    ],
+    "cp.decay": [
+     13,
+     "Clap Decay"
+    ],
+    "cp.tone": [
+     14,
+     "Clap Tone"
+    ],
+    "cp.spread": [
+     32,
+     "Clap Spread"
+    ],
+    "lt.tune": [
+     15,
+     "Tom Low Tune"
+    ],
+    "mt.tune": [
+     16,
+     "Tom Mid Tune"
+    ],
+    "ht.tune": [
+     17,
+     "Tom High Tune"
+    ],
+    "toms.decay": [
+     18,
+     "Tom Decay"
+    ],
+    "toms.punch": [
+     19,
+     "Tom Punch"
+    ],
+    "oh.decay": [
+     6,
+     "Hat Decay"
+    ],
+    "ch.decay": [
+     21,
+     "Closed Hat Decay"
+    ],
+    "hats.tone": [
+     20,
+     "Hat Tone"
+    ],
+    "hats.tune": [
+     31,
+     "Hat Tune"
+    ],
+    "cy.decay": [
+     22,
+     "Cymbal Decay"
+    ],
+    "cb.tune": [
+     23,
+     "Cowbell Tune"
+    ],
+    "cb.decay": [
+     24,
+     "Cowbell Decay"
+    ],
+    "cl.tune": [
+     27,
+     "Clave Tune"
+    ],
+    "rs.tune": [
+     28,
+     "Rim Tune"
+    ],
+    "level.kick": [
+     33,
+     "Kick Level"
+    ],
+    "level.snare": [
+     34,
+     "Snare Level"
+    ],
+    "level.clap": [
+     35,
+     "Clap Level"
+    ],
+    "level.tom": [
+     36,
+     "Tom Level"
+    ],
+    "level.hat": [
+     37,
+     "Hat Level"
+    ],
+    "level.cymbal": [
+     38,
+     "Cymbal Level"
+    ],
+    "level.perc": [
+     39,
+     "Perc Level"
+    ]
+   },
+   "knob_ranges": {
+    "1": "34..74 Hz log",
+    "2": "100..3000 ms to -60 dB, log",
+    "5": "126..257 Hz log",
+    "6": "80..1800 ms log",
+    "11": "70..820 ms log",
+    "15": "56..114 Hz log",
+    "16": "84..171 Hz log",
+    "17": "116..235 Hz log",
+    "18": "140..1800 ms log",
+    "21": "12..170 ms log",
+    "22": "800..6000 ms log",
+    "24": "80..1300 ms log",
+    "27": "1800..3500 Hz log",
+    "28": "320..650 Hz log",
+    "23": "0.5..2 log"
+   },
+   "conditions": {
+    "bd_mid": {
+     "voice": "bd",
+     "note": 36,
+     "velocity": 0.9,
+     "knobs": {
+      "1": 0.5,
+      "2": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "tune 12 o'clock, decay 12 o'clock"
+    },
+    "bd_dec_lo": {
+     "voice": "bd",
+     "note": 36,
+     "velocity": 0.9,
+     "knobs": {
+      "1": 0.5,
+      "2": 0
+     },
+     "duration_s": 4.0,
+     "text": "tune 12 o'clock, decay LO"
+    },
+    "bd_dec_hi": {
+     "voice": "bd",
+     "note": 36,
+     "velocity": 0.9,
+     "knobs": {
+      "1": 0.5,
+      "2": 1
+     },
+     "duration_s": 7.0,
+     "text": "tune 12 o'clock, decay HIGH"
+    },
+    "bd_acc": {
+     "voice": "bd",
+     "note": 36,
+     "velocity": 1.0,
+     "knobs": {
+      "1": 0.5,
+      "2": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "accent proxy: velocity 1.0"
+    },
+    "sd_mid": {
+     "voice": "sd",
+     "note": 38,
+     "velocity": 0.9,
+     "knobs": {
+      "5": 0.5,
+      "11": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "tune and decay 12 o'clock, snappy at graph default"
+    },
+    "sd_acc": {
+     "voice": "sd",
+     "note": 38,
+     "velocity": 1.0,
+     "knobs": {
+      "5": 0.5,
+      "11": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "accent proxy: velocity 1.0"
+    },
+    "lt_lo": {
+     "voice": "lt",
+     "note": 41,
+     "velocity": 0.9,
+     "knobs": {
+      "15": 0.0,
+      "18": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "tuning LO, decay 12 o'clock"
+    },
+    "lt_mid": {
+     "voice": "lt",
+     "note": 41,
+     "velocity": 0.9,
+     "knobs": {
+      "15": 0.5,
+      "18": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "tuning 12 o'clock, decay 12 o'clock"
+    },
+    "lt_hi": {
+     "voice": "lt",
+     "note": 41,
+     "velocity": 0.9,
+     "knobs": {
+      "15": 1.0,
+      "18": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "tuning HI, decay 12 o'clock"
+    },
+    "mt_lo": {
+     "voice": "mt",
+     "note": 45,
+     "velocity": 0.9,
+     "knobs": {
+      "16": 0.0,
+      "18": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "tuning LO, decay 12 o'clock"
+    },
+    "mt_mid": {
+     "voice": "mt",
+     "note": 45,
+     "velocity": 0.9,
+     "knobs": {
+      "16": 0.5,
+      "18": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "tuning 12 o'clock, decay 12 o'clock"
+    },
+    "mt_hi": {
+     "voice": "mt",
+     "note": 45,
+     "velocity": 0.9,
+     "knobs": {
+      "16": 1.0,
+      "18": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "tuning HI, decay 12 o'clock"
+    },
+    "ht_lo": {
+     "voice": "ht",
+     "note": 48,
+     "velocity": 0.9,
+     "knobs": {
+      "17": 0.0,
+      "18": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "tuning LO, decay 12 o'clock"
+    },
+    "ht_mid": {
+     "voice": "ht",
+     "note": 48,
+     "velocity": 0.9,
+     "knobs": {
+      "17": 0.5,
+      "18": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "tuning 12 o'clock, decay 12 o'clock"
+    },
+    "ht_hi": {
+     "voice": "ht",
+     "note": 48,
+     "velocity": 0.9,
+     "knobs": {
+      "17": 1.0,
+      "18": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "tuning HI, decay 12 o'clock"
+    },
+    "rs_mid": {
+     "voice": "rs",
+     "note": 37,
+     "velocity": 0.9,
+     "knobs": {
+      "28": 0.5
+     },
+     "duration_s": 2.0,
+     "text": "rim tune 12 o'clock"
+    },
+    "rs_acc": {
+     "voice": "rs",
+     "note": 37,
+     "velocity": 1.0,
+     "knobs": {
+      "28": 0.5
+     },
+     "duration_s": 2.0,
+     "text": "accent proxy: velocity 1.0"
+    },
+    "cp_mid": {
+     "voice": "cp",
+     "note": 39,
+     "velocity": 0.9,
+     "knobs": {
+      "13": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "clap decay 12 o'clock"
+    },
+    "ch_mid": {
+     "voice": "ch",
+     "note": 42,
+     "velocity": 0.9,
+     "knobs": {
+      "21": 0.5
+     },
+     "duration_s": 2.0,
+     "text": "closed hat decay 12 o'clock"
+    },
+    "ch_acc": {
+     "voice": "ch",
+     "note": 42,
+     "velocity": 1.0,
+     "knobs": {
+      "21": 0.5
+     },
+     "duration_s": 2.0,
+     "text": "accent proxy: velocity 1.0"
+    },
+    "oh_dec_lo": {
+     "voice": "oh",
+     "note": 46,
+     "velocity": 0.9,
+     "knobs": {
+      "6": 0.0
+     },
+     "duration_s": 6.0,
+     "text": "decay LO"
+    },
+    "cy_dec_lo": {
+     "voice": "cy",
+     "note": 49,
+     "velocity": 0.9,
+     "knobs": {
+      "22": 0.0
+     },
+     "duration_s": 9.0,
+     "text": "decay LO"
+    },
+    "oh_mid": {
+     "voice": "oh",
+     "note": 46,
+     "velocity": 0.9,
+     "knobs": {
+      "6": 0.5
+     },
+     "duration_s": 6.0,
+     "text": "decay 12 o'clock"
+    },
+    "cy_mid": {
+     "voice": "cy",
+     "note": 49,
+     "velocity": 0.9,
+     "knobs": {
+      "22": 0.5
+     },
+     "duration_s": 9.0,
+     "text": "decay 12 o'clock"
+    },
+    "oh_dec_hi": {
+     "voice": "oh",
+     "note": 46,
+     "velocity": 0.9,
+     "knobs": {
+      "6": 1.0
+     },
+     "duration_s": 6.0,
+     "text": "decay HIGH"
+    },
+    "cy_dec_hi": {
+     "voice": "cy",
+     "note": 49,
+     "velocity": 0.9,
+     "knobs": {
+      "22": 1.0
+     },
+     "duration_s": 9.0,
+     "text": "decay HIGH"
+    },
+    "oh_acc": {
+     "voice": "oh",
+     "note": 46,
+     "velocity": 1.0,
+     "knobs": {
+      "6": 0.5
+     },
+     "duration_s": 6.0,
+     "text": "accent proxy: velocity 1.0"
+    },
+    "cy_acc": {
+     "voice": "cy",
+     "note": 49,
+     "velocity": 1.0,
+     "knobs": {
+      "22": 0.5
+     },
+     "duration_s": 9.0,
+     "text": "accent proxy: velocity 1.0"
+    },
+    "cb_mid": {
+     "voice": "cb",
+     "note": 56,
+     "velocity": 0.9,
+     "knobs": {
+      "23": 0.5,
+      "24": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "cowbell tune and decay 12 o'clock"
+    },
+    "cb_acc": {
+     "voice": "cb",
+     "note": 56,
+     "velocity": 1.0,
+     "knobs": {
+      "23": 0.5,
+      "24": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "accent proxy: velocity 1.0"
+    },
+    "cl_mid": {
+     "voice": "cl",
+     "note": 75,
+     "velocity": 0.9,
+     "knobs": {
+      "27": 0.5
+     },
+     "duration_s": 2.0,
+     "text": "clave tune 12 o'clock"
+    },
+    "cl_acc": {
+     "voice": "cl",
+     "note": 75,
+     "velocity": 1.0,
+     "knobs": {
+      "27": 0.5
+     },
+     "duration_s": 2.0,
+     "text": "accent proxy: velocity 1.0"
+    }
+   }
+  },
+  "style-909": {
+   "graph": "djk/instruments/modular_dsp/demos/drums-909.json",
+   "note_map": {
+    "bd": 36,
+    "rs": 37,
+    "sd": 38,
+    "cp": 39,
+    "lt": 41,
+    "mt": 45,
+    "ht": 48,
+    "ch": 42,
+    "oh": 46,
+    "crash": 49,
+    "ride": 51
+   },
+   "not_available": [],
+   "knobs": {
+    "bd.tune": [
+     1,
+     "Kick Tune"
+    ],
+    "bd.decay": [
+     2,
+     "Kick Decay"
+    ],
+    "bd.punch": [
+     3,
+     "Kick Punch"
+    ],
+    "bd.pitch_time": [
+     9,
+     "Kick Pitch Time"
+    ],
+    "bd.click": [
+     10,
+     "Kick Click"
+    ],
+    "bd.drive": [
+     32,
+     "Kick Drive"
+    ],
+    "sd.tune": [
+     5,
+     "Snare Tune"
+    ],
+    "sd.snappy": [
+     4,
+     "Snare Snappy"
+    ],
+    "sd.decay": [
+     11,
+     "Snare Decay"
+    ],
+    "sd.tone": [
+     12,
+     "Snare Tone"
+    ],
+    "cp.decay": [
+     13,
+     "Clap Decay"
+    ],
+    "cp.tone": [
+     14,
+     "Clap Tone"
+    ],
+    "cp.spread": [
+     26,
+     "Clap Spread"
+    ],
+    "rs.tune": [
+     25,
+     "Rim Tune"
+    ],
+    "lt.tune": [
+     15,
+     "Tom Low Tune"
+    ],
+    "mt.tune": [
+     16,
+     "Tom Mid Tune"
+    ],
+    "ht.tune": [
+     17,
+     "Tom High Tune"
+    ],
+    "toms.decay": [
+     18,
+     "Tom Decay"
+    ],
+    "toms.punch": [
+     19,
+     "Tom Punch"
+    ],
+    "oh.decay": [
+     6,
+     "Hat Decay"
+    ],
+    "ch.decay": [
+     22,
+     "Closed Hat Decay"
+    ],
+    "hats.tone": [
+     20,
+     "Hat Tone"
+    ],
+    "hats.tune": [
+     21,
+     "Hat Tune"
+    ],
+    "hats.noise": [
+     30,
+     "Hat Noise"
+    ],
+    "crash.decay": [
+     23,
+     "Crash Decay"
+    ],
+    "crash.tune": [
+     28,
+     "Crash Tune"
+    ],
+    "ride.decay": [
+     24,
+     "Ride Decay"
+    ],
+    "ride.tune": [
+     29,
+     "Ride Tune"
+    ]
+   },
+   "knob_ranges": {
+    "1": "36..81 Hz log",
+    "2": "60..2400 ms to -60 dB, log",
+    "9": "2..100 ms log",
+    "5": "120..300 Hz log",
+    "6": "80..1800 ms log",
+    "11": "60..800 ms log",
+    "22": "15..200 ms log",
+    "23": "600..5400 ms log",
+    "24": "400..4200 ms log"
+   },
+   "conditions": {
+    "bd_mid": {
+     "voice": "bd",
+     "note": 36,
+     "velocity": 0.9,
+     "knobs": {
+      "1": 0.5,
+      "2": 0.5,
+      "9": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "tune, decay, pitch time 12 o'clock"
+    },
+    "bd_tune_lo": {
+     "voice": "bd",
+     "note": 36,
+     "velocity": 0.9,
+     "knobs": {
+      "1": 0.0,
+      "2": 0.5,
+      "9": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "tune LO (knob 1), other kick knobs 12 o'clock"
+    },
+    "bd_tune_hi": {
+     "voice": "bd",
+     "note": 36,
+     "velocity": 0.9,
+     "knobs": {
+      "1": 1.0,
+      "2": 0.5,
+      "9": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "tune HIGH (knob 1), other kick knobs 12 o'clock"
+    },
+    "bd_pt_lo": {
+     "voice": "bd",
+     "note": 36,
+     "velocity": 0.9,
+     "knobs": {
+      "1": 0.5,
+      "2": 0.5,
+      "9": 0.0
+     },
+     "duration_s": 4.0,
+     "text": "pitch time LO (knob 9), tune 12 o'clock"
+    },
+    "bd_pt_hi": {
+     "voice": "bd",
+     "note": 36,
+     "velocity": 0.9,
+     "knobs": {
+      "1": 0.5,
+      "2": 0.5,
+      "9": 1.0
+     },
+     "duration_s": 4.0,
+     "text": "pitch time HIGH (knob 9), tune 12 o'clock"
+    },
+    "sd_mid": {
+     "voice": "sd",
+     "note": 38,
+     "velocity": 0.9,
+     "knobs": {
+      "5": 0.5,
+      "11": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "tune and decay 12 o'clock, snappy at graph default"
+    },
+    "lt_mid": {
+     "voice": "lt",
+     "note": 41,
+     "velocity": 0.9,
+     "knobs": {
+      "15": 0.5,
+      "18": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "tune and decay 12 o'clock"
+    },
+    "mt_mid": {
+     "voice": "mt",
+     "note": 45,
+     "velocity": 0.9,
+     "knobs": {
+      "16": 0.5,
+      "18": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "tune and decay 12 o'clock"
+    },
+    "ht_mid": {
+     "voice": "ht",
+     "note": 48,
+     "velocity": 0.9,
+     "knobs": {
+      "17": 0.5,
+      "18": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "tune and decay 12 o'clock"
+    },
+    "rs_mid": {
+     "voice": "rs",
+     "note": 37,
+     "velocity": 0.9,
+     "knobs": {
+      "25": 0.5
+     },
+     "duration_s": 2.0,
+     "text": "rim tune 12 o'clock"
+    },
+    "cp_mid": {
+     "voice": "cp",
+     "note": 39,
+     "velocity": 0.9,
+     "knobs": {
+      "13": 0.5
+     },
+     "duration_s": 4.0,
+     "text": "clap decay 12 o'clock"
+    },
+    "ch_mid": {
+     "voice": "ch",
+     "note": 42,
+     "velocity": 0.9,
+     "knobs": {
+      "22": 0.5
+     },
+     "duration_s": 2.0,
+     "text": "closed hat decay 12 o'clock"
+    },
+    "oh_mid": {
+     "voice": "oh",
+     "note": 46,
+     "velocity": 0.9,
+     "knobs": {
+      "6": 0.5
+     },
+     "duration_s": 6.0,
+     "text": "open hat decay 12 o'clock"
+    },
+    "crash_mid": {
+     "voice": "crash",
+     "note": 49,
+     "velocity": 0.9,
+     "knobs": {
+      "23": 0.5
+     },
+     "duration_s": 9.0,
+     "text": "crash decay 12 o'clock"
+    },
+    "ride_mid": {
+     "voice": "ride",
+     "note": 51,
+     "velocity": 0.9,
+     "knobs": {
+      "24": 0.5
+     },
+     "duration_s": 9.0,
+     "text": "ride decay 12 o'clock"
+    }
+   }
+  }
+ },
+ "references": {
+  "fischer": {
+   "device": "style-808",
+   "positions": "file digits = dial positions, 50 = 12 o'clock, 00 = LO, 10 = HIGH (README FILENAME INFO); two knobs: tune/tone then decay/snappy",
+   "files": {
+    "bd_mid": "bd8/BD5050.WAV",
+    "bd_dec_lo": "bd8/BD5000.WAV",
+    "bd_dec_hi": "bd8/BD5010.WAV",
+    "sd_mid": "sd8/SD5050.WAV",
+    "rs_mid": "rs8/RS.WAV",
+    "cp_mid": "cp8/CP.WAV",
+    "ch_mid": "ch8/CH.WAV",
+    "cb_mid": "cb8/CB.WAV",
+    "cl_mid": "cl8/CL.WAV",
+    "oh_dec_lo": "oh8/OH00.WAV",
+    "oh_mid": "oh8/OH50.WAV",
+    "oh_dec_hi": "oh8/OH10.WAV",
+    "cy_dec_lo": "cy8/CY5000.WAV",
+    "cy_mid": "cy8/CY5050.WAV",
+    "cy_dec_hi": "cy8/CY5010.WAV",
+    "lt_lo": "lt8/LT00.WAV",
+    "lt_mid": "lt8/LT50.WAV",
+    "lt_hi": "lt8/LT10.WAV",
+    "mt_lo": "mt8/MT00.WAV",
+    "mt_mid": "mt8/MT50.WAV",
+    "mt_hi": "mt8/MT10.WAV",
+    "ht_lo": "ht8/HT00.WAV",
+    "ht_mid": "ht8/HT50.WAV",
+    "ht_hi": "ht8/HT10.WAV",
+    "lc_lo": "lc8/LC00.WAV",
+    "lc_mid": "lc8/LC50.WAV",
+    "lc_hi": "lc8/LC10.WAV",
+    "mc_lo": "mc8/MC00.WAV",
+    "mc_mid": "mc8/MC50.WAV",
+    "mc_hi": "mc8/MC10.WAV",
+    "hc_lo": "hc8/HC00.WAV",
+    "hc_mid": "hc8/HC50.WAV",
+    "hc_hi": "hc8/HC10.WAV"
+   },
+   "root_from": "local config (see testbench.py REFERENZ_CONFIG); reference audio is never part of the repository"
+  },
+  "lib-a": {
+   "positions": "names carry Tone/Tune step numbers whose scale is not documented; files with a trailing letter variant are skipped",
+   "subdirs": {
+    "style-808": "Drum Machines/808",
+    "style-909": "Drum Machines/909"
+   },
+   "root_from": "local config (see testbench.py REFERENZ_CONFIG); reference audio is never part of the repository"
+  },
+  "lib-b": {
+   "positions": "none documented",
+   "root_from": "local config (see testbench.py REFERENZ_CONFIG); reference audio is never part of the repository"
+  },
+  "lib-c": {
+   "positions": "none documented",
+   "root_from": "local config (see testbench.py REFERENZ_CONFIG); reference audio is never part of the repository"
+  }
+ }
+}

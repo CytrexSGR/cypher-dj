@@ -22,7 +22,11 @@
    "thin",
    "aggressive"
   ],
-  "genre": [],
+  "genre": [
+   "house",
+   "deep_house",
+   "garage"
+  ],
   "einsatz": [
    "drop",
    "build"

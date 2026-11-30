@@ -16,7 +16,6 @@
 64.2 strudel_module_route.test.mjs
 46.5 sampler_route.test.mjs
 45.7 media_library.test.mjs
-36.3 proj_recording_vorzaehler.test.mjs
 30.9 proj_auto_overdriven.test.mjs
 30.7 proj_recording_auto_hand.test.mjs
 30.0 proj_fix_b4_performance.test.mjs

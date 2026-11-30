@@ -1,8 +1,8 @@
-//! Focused measurements of the `diode` block (TB-303 diode-ladder low-pass) on synthetic signals. Every number is printed
+//! Focused measurements of the `diode` block (TB-303 diode-ladder low-pass, exact H_tb of Stinchcombe) on synthetic signals. Every number is printed
 //! as a `MESS <key> <value>` line (run with `--nocapture`), the asserts are the pass limits.
 use baukasten_dsp::diode::{Diode, K_MAX};
 use baukasten_dsp::{uebersetze, Programm};
-use rb_dsp::Ladder;
+use rb_dsp::MoogLadder as Ladder; // the "ladder" block stays the Moog-type W1 ladder; rb_dsp::Ladder is now the TB-303 diode ladder
 
 const SR: f32 = 48_000.0;
 
@@ -30,7 +30,7 @@ fn db(g: f64) -> f64 { 20.0 * g.max(1e-12).log10() }
 
 #[test]
 fn ecke_und_flanke_bei_reso_null() {
-    // cutoff 1000: the -3 dB corner of the chain sits at 0.1008 * cutoff (documented, see diode.rs)
+    // cutoff 1000: the -3 dB corner sits at 0.1008 * cutoff (kept from the chain the block had before the exact H_tb, see diode.rs)
     let a = 1e-3; // small: tanh is linear
     let tief = gain(5.0, a, 1000.0, 0.0, 0.0, 0.0);
     mess("reso0_dc_gain", tief);
@@ -44,7 +44,7 @@ fn ecke_und_flanke_bei_reso_null() {
     let ecke = (lo * hi).sqrt();
     mess("reso0_ecke_hz_bei_cutoff_1000", ecke);
     assert!((ecke / 100.8 - 1.0).abs() < 0.04, "corner {ecke} Hz, expected 100.8 Hz");
-    // slope: dB per octave between 4 and 8 kHz and between 8 and 16 kHz (poles at 0.1 / 0.84 / 2.0 / 3.0 kHz)
+    // slope: dB per octave between 4 and 8 kHz and between 8 and 16 kHz (poles of H_tb at 0.10 / 0.83 / 1.86 / 2.59 kHz)
     let g4 = db(gain(4000.0, a, 1000.0, 0.0, 0.0, 0.0));
     let g8 = db(gain(8000.0, a, 1000.0, 0.0, 0.0, 0.0));
     let g16 = db(gain(16000.0, a, 1000.0, 0.0, 0.0, 0.0));
@@ -61,7 +61,7 @@ fn ecke_und_flanke_bei_reso_null() {
 #[test]
 fn resonanzspitze_lage_und_pegel() {
     let a = 1e-3;
-    for (reso, soll_lage, soll_gain) in [(0.5f32, 0.74, 0.238), (0.75, 0.89, 0.378), (1.0, 1.0, 2.267)] {
+    for (reso, soll_lage, soll_gain) in [(0.5f32, 0.721, 0.2612), (0.75, 0.862, 0.4713), (0.9, 0.925, 1.2748)] {
         // fine sweep around the expected position
         let (mut best_f, mut best_g) = (0.0, 0.0);
         let mut f = 500.0;
@@ -72,16 +72,16 @@ fn resonanzspitze_lage_und_pegel() {
         }
         mess(&format!("reso{reso}_spitze_hz"), best_f);
         mess(&format!("reso{reso}_spitze_gain"), best_g);
-        // positions and levels of the continuous model (python, same poles); the sampled sweep is coarse in frequency
+        // positions and levels of H_tb (python, k = 17.34 reso, omega_c = 0.80195 cutoff); the sampled sweep is coarse in frequency
         assert!((best_f / (1000.0 * soll_lage) - 1.0).abs() < 0.06, "reso {reso}: peak at {best_f} Hz");
-        assert!((best_g / soll_gain - 1.0).abs() < 0.2, "reso {reso}: peak gain {best_g}, expected {soll_gain}");
+        assert!((best_g / soll_gain - 1.0).abs() < 0.1, "reso {reso}: peak gain {best_g}, expected {soll_gain}");
     }
 }
 
 #[test]
-fn resonanz_saettigt_und_schwingt_nicht_von_selbst() {
+fn resonanz_saettigt_und_schwingt_von_selbst() {
     // level limit: the same sine at the peak with growing level; the gain must fall (feedback saturates)
-    let fp = 1000.0 * 1.0;
+    let fp = 1000.0 * 0.96;
     let (g1, g2, g3) = (gain(fp, 1e-3, 1000.0, 1.0, 0.0, 0.0), gain(fp, 0.3, 1000.0, 1.0, 0.0, 0.0), gain(fp, 3.0, 1000.0, 1.0, 0.0, 0.0));
     mess("reso1_gain_klein", g1);
     mess("reso1_gain_0.3", g2);
@@ -92,26 +92,30 @@ fn resonanz_saettigt_und_schwingt_nicht_von_selbst() {
     let spitze = rauschen(96_000, 7).iter().map(|&x| d.prozess(x * 4.0, 800.0, 1.0, 24.0, 0.0, SR).abs()).fold(0.0f32, f32::max);
     mess("reso1_spitze_laut_rauschen_24db", spitze as f64);
     assert!(spitze < 4.0, "peak {spitze}");
-    // it does not oscillate by itself: a hard kick, then silence; the ring dies away
-    let mut d = Diode::default();
-    for i in 0..48 { d.prozess(if i < 48 { 1.0 } else { 0.0 }, 450.0, 1.0, 0.0, 0.0, SR); }
-    let mut huelle = Vec::new();
-    for _ in 0..10 {
-        let m = (0..4_800).map(|_| d.prozess(0.0, 450.0, 1.0, 0.0, 0.0, SR).abs()).fold(0.0f32, f32::max);
-        huelle.push(m);
-    }
+    // reso 1 is 2 % past the edge of self-oscillation (k_self 17.00, K_MAX 17.34): a hard kick, then silence; the ring does not die
+    // away but settles at a level set by the feedback saturation
+    let ring = |reso: f32| {
+        let mut d = Diode::default();
+        for i in 0..48 { d.prozess(if i < 48 { 1.0 } else { 0.0 }, 450.0, reso, 0.0, 0.0, SR); }
+        (0..10).map(|_| (0..4_800).map(|_| d.prozess(0.0, 450.0, reso, 0.0, 0.0, SR).abs()).fold(0.0f32, f32::max)).collect::<Vec<f32>>()
+    };
+    let huelle = ring(1.0);
     mess("ring_max_0_100ms", huelle[0] as f64);
     mess("ring_max_400_500ms", huelle[4] as f64);
     mess("ring_max_900_1000ms", huelle[9] as f64);
-    assert!(huelle[0] > 0.01, "the resonance must ring ({})", huelle[0]);
-    assert!(huelle[9] < 1e-4 * huelle[0], "still ringing after 1 s: {} against {}", huelle[9], huelle[0]);
-    // from noise without input after the noise ends: same
+    assert!(huelle[9] > 0.05 && huelle[9] < 2.0, "sustained ring level {} out of the expected band", huelle[9]);
+    assert!((huelle[9] / huelle[4] - 1.0).abs() < 0.05, "ring level not settled: {} then {}", huelle[4], huelle[9]);
+    // just below the edge (reso 0.97 = k 16.82 < 17.00) it still decays
+    let darunter = ring(0.97);
+    mess("reso0.97_ring_900_1000ms", darunter[9] as f64);
+    assert!(darunter[9] < 0.1 * darunter[0], "reso 0.97 must decay: {} against {}", darunter[9], darunter[0]);
+    // from noise without input after the noise ends: it keeps singing at full resonance
     let mut d = Diode::default();
     for x in rauschen(48_000, 3) { d.prozess(x, 450.0, 1.0, 0.0, 0.0, SR); }
     for _ in 0..48_000 { d.prozess(0.0, 450.0, 1.0, 0.0, 0.0, SR); }
     let rest = (0..4_800).map(|_| d.prozess(0.0, 450.0, 1.0, 0.0, 0.0, SR).abs()).fold(0.0f32, f32::max);
     mess("rest_nach_rauschen_1s", rest as f64);
-    assert!(rest < 1e-5, "self-oscillation: {rest}");
+    assert!(rest > 0.05, "no self-oscillation at reso 1: {rest}");
 }
 
 #[test]

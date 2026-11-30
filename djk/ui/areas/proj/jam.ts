@@ -107,7 +107,8 @@ export class JamLauf {
     if ('code' in platz) return platz;
     return { code: 200, j: { ...platz, periode_takte: bericht?.periode_takte ?? null, loop_takte: loopTakte, naht: bericht?.naht === true,
       ohne_ziel: bericht?.ohne_ziel ?? [], ...(bericht?.ohne_ziel_gruende ? { ohne_ziel_gruende: bericht.ohne_ziel_gruende } : {}),
-      ...(bereichGesetzt ? { bereich_gesetzt: true } : {}) } };
+      ...(bereichGesetzt ? { bereich_gesetzt: true } : {}),
+      ...(clip.ruht === true ? { ruht: true, hinweis: 'track rests, jam {spur, stumm: false} to hear it' } : {}) } };
   }
 
   async ruhe(d: Koerper, quelle: Quelle): Promise<Antwort> {

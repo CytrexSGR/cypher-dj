@@ -1,4 +1,4 @@
-"""Tool lookup for the starter: the Rust examples of baukasten_dsp, built once on demand."""
+"""Tool lookup for the starter: the Rust examples of baukasten_dsp, built once per process."""
 from __future__ import annotations
 
 import os
@@ -19,23 +19,36 @@ class WerkzeugFehlt(Exception):
         self.hinweis = hinweis
 
 
+_GEBAUT: set[str] = set()  # crates whose examples were built in this process
+
+
 def ziel_ordner() -> Path:
     return Path(os.environ.get("CARGO_TARGET_DIR") or INSTRUMENTE / "target")
 
 
-def cargo_beispiel(name: str) -> Path:
-    """Path of the release example `name` of baukasten_dsp; builds all examples once when it is missing."""
+def cargo_beispiel(name: str, paket: str = "baukasten_dsp") -> Path:
+    """Path of the release example `name` of crate `paket` (default baukasten_dsp).
+
+    The examples of a crate are built once per process: cargo is a no-op when they are current, and an
+    existing binary from an older checkout would otherwise render with stale parameter ranges. Without
+    a usable cargo an existing binary is still used."""
     pfad = ziel_ordner() / "release" / "examples" / name
-    if pfad.is_file() and os.access(pfad, os.X_OK):
+    vorhanden = pfad.is_file() and os.access(pfad, os.X_OK)
+    if paket in _GEBAUT and vorhanden:
         return pfad
     try:
-        r = subprocess.run(["nice", "-n", "10", "cargo", "build", "--release", "-j6", "-p", "baukasten_dsp",
+        r = subprocess.run(["nice", "-n", "10", "cargo", "build", "--release", "-j6", "-p", paket,
                             "--examples"], cwd=INSTRUMENTE, capture_output=True, text=True)
     except (FileNotFoundError, OSError) as e:
+        if vorhanden:
+            return pfad
         raise WerkzeugFehlt("cargo", HINWEIS_CARGO) from e
     if r.returncode != 0:
+        if vorhanden:
+            return pfad
         ende = "\n".join((r.stderr or "").strip().splitlines()[-8:])  # cargo's own words, the end of them
         raise WerkzeugFehlt("cargo", HINWEIS_CARGO + (f"\ncargo said:\n{ende}" if ende else ""))
+    _GEBAUT.add(paket)
     if not pfad.is_file():
         raise WerkzeugFehlt("cargo", HINWEIS_CARGO)
     return pfad

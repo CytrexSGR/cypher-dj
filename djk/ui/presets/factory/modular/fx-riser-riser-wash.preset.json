@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "name": "Riser Wash",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-riser",
+ "werte": {
+  "knob1": 0.3,
+  "knob2": 0.65,
+  "knob3": 0.4,
+  "knob4": 0.85
+ },
+ "beschreibung": {
+  "art": "fx",
+  "unterart": "riser",
+  "charakter": [
+   "soft",
+   "airy",
+   "wet",
+   "evolving"
+  ],
+  "genre": [
+   "ambient",
+   "downtempo",
+   "idm"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "Slow swell of filtered noise inside a deep hall, six seconds; a wash that lifts a scene without a hard edge."
+ },
+ "tags": [
+  "fx-riser"
+ ],
+ "notiz": "Source rule: recipe card `fx.riser` (Snoman [B3] p. 301); rise time about 6 s, low start, hall near its maximum; measured by render, not heard yet (2026-11-30).",
+ "angelegt": "2026-11-30T00:00:00.000Z",
+ "geaendert": "2026-11-30T00:00:00.000Z"
+}

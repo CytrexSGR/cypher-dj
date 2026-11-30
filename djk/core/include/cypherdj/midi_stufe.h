@@ -38,12 +38,23 @@ bool gleich(const ArrMidiParam& a, const ArrMidiParam& b) noexcept;   // field b
 
 // grid samples of this run, ascending, nr = step count since transport start. Slice 5 (task 5.2): maske = the harmony lane's mask at the project beat of each
 // grid point, maske_frei = the one at the start of the run for free arp steps; both read only when ArrMidiParam::skala_lane is set (0 = use skala_maske)
+constexpr int MIDI_RASTER_FREI_MAX = 8;   // lane changes per run that free arp steps follow at their own sample (more: the later ones wait for the next run)
+
 struct MidiRaster {
   int n = 0;
   int64_t s[MIDI_RASTER_MAX];
   uint64_t nr[MIDI_RASTER_MAX];
   uint16_t maske[MIDI_RASTER_MAX] = {};
   uint16_t maske_frei = 0;
+  // free arp steps: the lane changes inside the run, ascending: from sample frei_s[i] on the mask is frei_maske[i] (a step at or after it takes it)
+  int frei_n = 0;
+  int64_t frei_s[MIDI_RASTER_FREI_MAX];
+  uint16_t frei_maske[MIDI_RASTER_FREI_MAX] = {};
+  uint16_t frei_bei(int64_t t) const noexcept {
+    uint16_t m = maske_frei;
+    for (int i = 0; i < frei_n && frei_s[i] <= t; ++i) m = frei_maske[i];
+    return m;
+  }
 };
 
 class MidiStufe {

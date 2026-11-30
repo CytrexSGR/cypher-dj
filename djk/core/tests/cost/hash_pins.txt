@@ -6,15 +6,15 @@
 # A host without an entry here is not an error: hash_pruefen.cmake then checks only that every variant gives the bits of the plain run.
 host ryzen-7800x3d 7800X3D
 host i9-13900hx i9-13900HX
-pin ryzen-7800x3d arr32ins 256 2d44698d80f7b018 fd46b667dcc57b7d
-pin ryzen-7800x3d arr32ins 128 aedabde710c666b9 7336201a7640fbe6
-pin ryzen-7800x3d arr32rack 256 3a9ba50cc0b1e03b 8e3d8adb1adcbe03
-pin ryzen-7800x3d arr32rack 128 720006d2bc3611f3 3479cf6b3ef02d03
-pin ryzen-7800x3d arr32bk 256 305d3b08dd467b8b f9ae3d7ccd277223
-pin ryzen-7800x3d arr32bk 128 9a64e2baa1908553 692fc05b23c4e2e7
-pin i9-13900hx arr32ins 256 9a3d9889b331308b b8374af2e875f8b4
-pin i9-13900hx arr32ins 128 85e19788cbcf1b05 a6d7a89de96f3a69
-pin i9-13900hx arr32rack 256 0b489968030f994f 0808091c3dfefaab
-pin i9-13900hx arr32rack 128 b5de7d51b09cdb6f 9560f5d1013aea27
-pin i9-13900hx arr32bk 256 64a83e91cb5e1c8b 7aed26480ed80a5b
-pin i9-13900hx arr32bk 128 b38ee0e39ce0778b 4d362897d4ca17b3
+pin ryzen-7800x3d arr32ins 256 252a095f324e6794 6de2f90f968ac2bb
+pin ryzen-7800x3d arr32ins 128 e117ccfc3d15ec54 bc8c94fb9a86b469
+pin ryzen-7800x3d arr32rack 256 c2517557642c8b77 9ea94308a52b01a7
+pin ryzen-7800x3d arr32rack 128 666a6515ffc83b33 08fd74e2b60823c7
+pin ryzen-7800x3d arr32bk 256 0bae202edcacb12f 4450e7fd9c5507cb
+pin ryzen-7800x3d arr32bk 128 a6fae85c3d07509b 7ea74d292ac05a5f
+pin i9-13900hx arr32ins 256 44f196f57dade83b 5198358e21b3776d
+pin i9-13900hx arr32ins 128 fde9ded7d05ee1a3 188189f40df63b81
+pin i9-13900hx arr32rack 256 c2517557642c8b77 9ea94308a52b01a7
+pin i9-13900hx arr32rack 128 666a6515ffc83b33 08fd74e2b60823c7
+pin i9-13900hx arr32bk 256 0bae202edcacb12f 4450e7fd9c5507cb
+pin i9-13900hx arr32bk 128 a6fae85c3d07509b 7ea74d292ac05a5f

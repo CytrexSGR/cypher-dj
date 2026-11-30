@@ -161,7 +161,7 @@ Mixer::Mixer(const sw::ReglerTabelle& tab) : tab_(tab), n_regler_(tab.anzahl()) 
           z.rolle = MixRolle::fx_rueckweg;
           z.fx = static_cast<int8_t>(std::min(3, std::max(0, d.pfad[3] - '1')));   // Pfad fx/<1..4>/rueckweg
           break;
-        default: z.rolle = MixRolle::spaeter; break;   // fx/notenwert, fx/rueckkopplung (Scheibe 47)
+        default: z = (d.rolle >= sw::Rolle::strom_komp_an && d.rolle <= sw::Rolle::strom_komp_sc) ? strom_komp_zuweisung(d.pfad, static_cast<int>(d.rolle) - static_cast<int>(sw::Rolle::strom_komp_an)) : MixZuweisung{MixRolle::spaeter}; break;   // strom/<n>/komp/*; fx/notenwert, fx/rueckkopplung (Scheibe 47) stay later
       }
     }
     setze_sofort(r, d.vorgabe);   // Vorgaben aus §1.5 über die Tabelle des Stellwerks

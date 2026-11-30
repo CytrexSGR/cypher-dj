@@ -18,7 +18,11 @@
     "mono",
     "clean"
    ],
-   "genre": [],
+   "genre": [
+    "dnb",
+    "dubstep",
+    "techno"
+   ],
    "einsatz": [
     "drop",
     "breakdown"
@@ -51,7 +55,10 @@
     "deep",
     "evolving"
    ],
-   "genre": [],
+   "genre": [
+    "dnb",
+    "dubstep"
+   ],
    "einsatz": [
     "drop"
    ],
@@ -81,7 +88,10 @@
     "dirty",
     "thin"
    ],
-   "genre": [],
+   "genre": [
+    "acid",
+    "techno"
+   ],
    "einsatz": [
     "drop",
     "build"
@@ -111,7 +121,11 @@
     "tight",
     "clean"
    ],
-   "genre": [],
+   "genre": [
+    "house",
+    "garage",
+    "electro"
+   ],
    "einsatz": [
     "drop"
    ],
@@ -142,7 +156,11 @@
     "punchy",
     "evolving"
    ],
-   "genre": [],
+   "genre": [
+    "dubstep",
+    "dnb",
+    "breaks"
+   ],
    "einsatz": [
     "drop"
    ],
@@ -171,7 +189,11 @@
     "smooth",
     "punchy"
    ],
-   "genre": [],
+   "genre": [
+    "house",
+    "deep_house",
+    "disco"
+   ],
    "einsatz": [
     "drop"
    ],
@@ -201,7 +223,11 @@
     "thick",
     "smooth"
    ],
-   "genre": [],
+   "genre": [
+    "techno",
+    "trance",
+    "progressive"
+   ],
    "einsatz": [
     "drop"
    ],
@@ -230,7 +256,11 @@
     "bright",
     "thick"
    ],
-   "genre": [],
+   "genre": [
+    "progressive",
+    "tech_house",
+    "garage"
+   ],
    "einsatz": [
     "drop"
    ],
@@ -260,7 +290,11 @@
     "clean",
     "mono"
    ],
-   "genre": [],
+   "genre": [
+    "disco",
+    "house",
+    "electro"
+   ],
    "einsatz": [
     "drop"
    ],
@@ -290,7 +324,10 @@
     "smooth",
     "bright"
    ],
-   "genre": [],
+   "genre": [
+    "house",
+    "disco"
+   ],
    "einsatz": [
     "drop",
     "breakdown"
@@ -322,7 +359,10 @@
     "aggressive",
     "evolving"
    ],
-   "genre": [],
+   "genre": [
+    "trance",
+    "progressive"
+   ],
    "einsatz": [
     "drop",
     "build"
@@ -353,7 +393,11 @@
     "thin",
     "dirty"
    ],
-   "genre": [],
+   "genre": [
+    "acid",
+    "techno",
+    "trance"
+   ],
    "einsatz": [
     "build",
     "drop"
@@ -383,7 +427,10 @@
     "metallic",
     "thin"
    ],
-   "genre": [],
+   "genre": [
+    "trance",
+    "electro"
+   ],
    "einsatz": [
     "drop"
    ],
@@ -414,7 +461,11 @@
     "aggressive",
     "smooth"
    ],
-   "genre": [],
+   "genre": [
+    "idm",
+    "downtempo",
+    "dnb"
+   ],
    "einsatz": [
     "drop",
     "breakdown"
@@ -445,7 +496,11 @@
     "punchy",
     "smooth"
    ],
-   "genre": [],
+   "genre": [
+    "trance",
+    "progressive",
+    "techno"
+   ],
    "einsatz": [
     "build",
     "drop"
@@ -477,7 +532,11 @@
     "soft",
     "evolving"
    ],
-   "genre": [],
+   "genre": [
+    "house",
+    "disco",
+    "trance"
+   ],
    "einsatz": [
     "breakdown",
     "intro"
@@ -509,7 +568,11 @@
     "airy",
     "thin"
    ],
-   "genre": [],
+   "genre": [
+    "ambient",
+    "downtempo",
+    "progressive"
+   ],
    "einsatz": [
     "breakdown",
     "intro"
@@ -541,7 +604,11 @@
     "metallic",
     "thin"
    ],
-   "genre": [],
+   "genre": [
+    "ambient",
+    "dnb",
+    "idm"
+   ],
    "einsatz": [
     "intro",
     "breakdown"
@@ -572,7 +639,11 @@
     "evolving",
     "smooth"
    ],
-   "genre": [],
+   "genre": [
+    "deep_house",
+    "downtempo",
+    "progressive"
+   ],
    "einsatz": [
     "breakdown",
     "intro"
@@ -602,7 +673,10 @@
     "smooth",
     "thick"
    ],
-   "genre": [],
+   "genre": [
+    "ambient",
+    "idm"
+   ],
    "einsatz": [
     "intro",
     "breakdown"
@@ -634,7 +708,11 @@
     "evolving",
     "thick"
    ],
-   "genre": [],
+   "genre": [
+    "ambient",
+    "techno",
+    "minimal"
+   ],
    "einsatz": [
     "intro",
     "breakdown"
@@ -663,7 +741,11 @@
     "punchy",
     "thin"
    ],
-   "genre": [],
+   "genre": [
+    "house",
+    "deep_house",
+    "downtempo"
+   ],
    "einsatz": [
     "breakdown",
     "drop"
@@ -694,7 +776,11 @@
     "metallic",
     "wide"
    ],
-   "genre": [],
+   "genre": [
+    "deep_house",
+    "downtempo",
+    "disco"
+   ],
    "einsatz": [
     "breakdown",
     "drop"
@@ -725,7 +811,11 @@
     "smooth",
     "clean"
    ],
-   "genre": [],
+   "genre": [
+    "house",
+    "garage",
+    "deep_house"
+   ],
    "einsatz": [
     "drop",
     "breakdown"
@@ -757,7 +847,11 @@
     "thin",
     "smooth"
    ],
-   "genre": [],
+   "genre": [
+    "ambient",
+    "idm",
+    "downtempo"
+   ],
    "einsatz": [
     "drop",
     "breakdown"
@@ -788,7 +882,11 @@
     "punchy",
     "aggressive"
    ],
-   "genre": [],
+   "genre": [
+    "techno",
+    "tech_house",
+    "trance"
+   ],
    "einsatz": [
     "build",
     "drop"
@@ -819,7 +917,11 @@
     "aggressive",
     "smooth"
    ],
-   "genre": [],
+   "genre": [
+    "ambient",
+    "idm",
+    "progressive"
+   ],
    "einsatz": [
     "breakdown",
     "intro"
@@ -850,7 +952,11 @@
     "punchy",
     "tight"
    ],
-   "genre": [],
+   "genre": [
+    "progressive",
+    "trance",
+    "tech_house"
+   ],
    "einsatz": [
     "drop",
     "build"
@@ -883,7 +989,11 @@
     "metallic",
     "smooth"
    ],
-   "genre": [],
+   "genre": [
+    "downtempo",
+    "idm",
+    "minimal"
+   ],
    "einsatz": [
     "drop"
    ],
@@ -913,7 +1023,11 @@
     "metallic",
     "smooth"
    ],
-   "genre": [],
+   "genre": [
+    "downtempo",
+    "ambient",
+    "garage"
+   ],
    "einsatz": [
     "drop"
    ],
@@ -944,7 +1058,11 @@
     "thin",
     "aggressive"
    ],
-   "genre": [],
+   "genre": [
+    "house",
+    "deep_house",
+    "garage"
+   ],
    "einsatz": [
     "drop",
     "build"
@@ -977,7 +1095,11 @@
     "clean",
     "thick"
    ],
-   "genre": [],
+   "genre": [
+    "techno",
+    "house",
+    "trance"
+   ],
    "einsatz": [
     "drop"
    ],
@@ -1007,7 +1129,11 @@
     "aggressive",
     "thick"
    ],
-   "genre": [],
+   "genre": [
+    "dnb",
+    "breaks",
+    "techno"
+   ],
    "einsatz": [
     "drop"
    ],
@@ -1037,7 +1163,11 @@
     "thin",
     "wide"
    ],
-   "genre": [],
+   "genre": [
+    "house",
+    "techno",
+    "disco"
+   ],
    "einsatz": [
     "drop"
    ],
@@ -1066,7 +1196,11 @@
     "aggressive",
     "tight"
    ],
-   "genre": [],
+   "genre": [
+    "techno",
+    "house",
+    "dnb"
+   ],
    "einsatz": [
     "drop"
    ],
@@ -1096,7 +1230,11 @@
     "airy",
     "thin"
    ],
-   "genre": [],
+   "genre": [
+    "trance",
+    "dnb",
+    "progressive"
+   ],
    "einsatz": [
     "build",
     "drop"
@@ -1125,7 +1263,11 @@
     "punchy",
     "thick"
    ],
-   "genre": [],
+   "genre": [
+    "techno",
+    "breaks",
+    "electro"
+   ],
    "einsatz": [
     "drop",
     "build"
@@ -1154,7 +1296,11 @@
     "aggressive",
     "airy"
    ],
-   "genre": [],
+   "genre": [
+    "house",
+    "tech_house",
+    "garage"
+   ],
    "einsatz": [
     "drop"
    ],
@@ -1182,7 +1328,11 @@
     "tight",
     "dark"
    ],
-   "genre": [],
+   "genre": [
+    "deep_house",
+    "disco",
+    "downtempo"
+   ],
    "einsatz": [
     "drop"
    ],
@@ -1210,7 +1360,11 @@
     "tight",
     "metallic"
    ],
-   "genre": [],
+   "genre": [
+    "minimal",
+    "tech_house",
+    "idm"
+   ],
    "einsatz": [
     "drop"
    ],
@@ -1238,7 +1392,11 @@
     "aggressive",
     "thin"
    ],
-   "genre": [],
+   "genre": [
+    "disco",
+    "electro",
+    "breaks"
+   ],
    "einsatz": [
     "drop"
    ],
@@ -1268,7 +1426,11 @@
     "evolving",
     "aggressive"
    ],
-   "genre": [],
+   "genre": [
+    "techno",
+    "trance",
+    "dnb"
+   ],
    "einsatz": [
     "build"
    ],
@@ -1298,7 +1460,11 @@
     "soft",
     "deep"
    ],
-   "genre": [],
+   "genre": [
+    "house",
+    "progressive",
+    "dubstep"
+   ],
    "einsatz": [
     "breakdown",
     "outro"
@@ -1330,7 +1496,11 @@
     "dark",
     "aggressive"
    ],
-   "genre": [],
+   "genre": [
+    "techno",
+    "dubstep",
+    "trance"
+   ],
    "einsatz": [
     "drop",
     "transition"
@@ -1362,7 +1532,11 @@
     "smooth",
     "evolving"
    ],
-   "genre": [],
+   "genre": [
+    "ambient",
+    "downtempo",
+    "deep_house"
+   ],
    "einsatz": [
     "intro",
     "breakdown"
@@ -1395,7 +1569,11 @@
     "wide",
     "airy"
    ],
-   "genre": [],
+   "genre": [
+    "ambient",
+    "idm",
+    "minimal"
+   ],
    "einsatz": [
     "intro",
     "breakdown"

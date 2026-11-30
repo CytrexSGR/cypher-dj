@@ -14,6 +14,7 @@ import { vorlagenListe } from '../../project/werkbank.ts';
 import { PatchFehler } from '../../project/patch.ts';
 import type { Haken, Meta, Verlauf, Wirkung } from '../../project/history.ts';
 import type { Projekt } from '../../project/model.ts';
+import type { ReglerAenderung } from '../../project/commands_helpers.ts';
 import { VerlaufFehler } from '../../project/history.ts';
 import { grundCode } from './mapping.ts';
 import { listeKits } from './kits.ts';
@@ -76,6 +77,12 @@ export interface ProjZugang {
   // master A/B: sets the transient core rows pm/fader and the switches ins/<art>/<slot>/an of master insert stages, no project write
   masterAbMarke?: AbMarkeZugang;   // the marker file of a running master A/B (a restart of the page server reads it)
   hoereMaster?(zeilen: readonly { pfad: string; wert: number }[], quelle: 'andreas' | 'cypher'): Promise<void>;
+  // mix round: read-only run of a command list (BefehlFehler with grund and index on a refusal), load of a union playback (null: the stored one
+  // again), control rows of a place switch (409 regler_abgelehnt on a refused row), the playback number of the open project
+  probe?(befehle: readonly unknown[]): Projekt;
+  ladeUnion?(u: Projekt | null, quelle: 'andreas' | 'cypher'): Promise<void>;
+  hoereZeilen?(zeilen: readonly ReglerAenderung[], quelle: 'andreas' | 'cypher'): Promise<void>;
+  wiedergabeRev?(): number | null;
 }
 export const KOERPER_MAX = 1024 * 1024;   // Spec 3.4: 1 MiB
 
@@ -164,6 +171,8 @@ export function projBereich(ctx: BereichKontext, opt: ProjOptionen = {}): Bereic
     ladeEchtzeitSicht: (p) => s.ladeEchtzeitSicht(p), ladeLiveNeu: () => s.ladeLiveNeu(),
     hoereBk: (spurId, werte, quelle, faderDb) => s.hoereBk(spurId, werte, quelle, faderDb),
     hoereMaster: (zeilen, quelle) => s.hoereMaster(zeilen, quelle), masterAbMarke: s.masterAbMarke,
+    probe: (befehle) => s.probe(befehle), ladeUnion: (u, quelle) => s.ladeUnion(u, quelle), hoereZeilen: (zeilen, quelle) => s.hoereZeilen(zeilen, quelle),
+    wiedergabeRev: () => s.wiedergabeRev(),
   };
   const antworte = async (a: http.ServerResponse, f: () => Antwort | Promise<Antwort>): Promise<void> => {
     let r: Antwort;

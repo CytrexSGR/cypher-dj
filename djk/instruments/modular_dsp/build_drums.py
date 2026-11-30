@@ -9,11 +9,13 @@ import json
 import sys
 
 
-def L(lo, hi): return (lo, hi, 1)
-def N(lo, hi): return (lo, hi, 0)
+def L(lo, hi, mid=None): return (lo, hi, 1, mid)
+def N(lo, hi, mid=None): return (lo, hi, 0, mid)
+# `mid` (optional) is the value at knob travel 0.5 (the regler `mitte`): 0..0.5 runs lo..mid, 0.5..1 runs mid..hi, each half log or linear.
+# It lets a knob hit three measured values (LO, 12 o'clock, HIGH) that are not the geometric middle of the range.
 
 
-# knob nr: (label, input, (min, max, log), panel format, unit)
+# knob nr: (label, input, (min, max, log, mid), panel format, unit)
 KNOBS_909 = {
     1: ("Kick Tune", "kick_tune", L(36, 81), "hz", ""),
     2: ("Kick Decay", "kick_decay", L(60, 2400), "ms", ""),
@@ -23,7 +25,7 @@ KNOBS_909 = {
     6: ("Hat Decay", "oh_decay", L(80, 1800), "ms", ""),
     7: ("Drive", "drive", N(0, 1), "percent", ""),
     8: ("Filter", "filter", N(0, 1), "percent", ""),
-    9: ("Kick Pitch Time", "kick_pdecay", L(2, 100), "ms", ""),
+    9: ("Kick Pitch Time", "kick_pdecay", L(2, 100, 10.5), "ms", ""),
     10: ("Kick Click", "kick_click", N(0, 1), "percent", ""),
     11: ("Snare Decay", "snare_decay", L(60, 800), "ms", ""),
     12: ("Snare Tone", "snare_tone", N(0, 1), "percent", ""),
@@ -57,29 +59,29 @@ KNOBS_909 = {
 }
 KNOBS_808 = {
     1: ("Kick Tune", "kick_tune", L(34, 74), "hz", ""),
-    2: ("Kick Decay", "kick_decay", L(100, 3000), "ms", ""),
+    2: ("Kick Decay", "kick_decay", L(95, 2880, 1237), "ms", ""),
     3: ("Kick Punch", "kick_punch", N(0, 24), "raw", "st"),
     4: ("Snare Snappy", "snare_snappy", N(0, 1), "percent", ""),
     5: ("Snare Tune", "snare_tune", L(126, 257), "hz", ""),
-    6: ("Hat Decay", "oh_decay", L(80, 1800), "ms", ""),
+    6: ("Hat Decay", "oh_decay", L(152, 853, 556), "ms", ""),
     7: ("Drive", "drive", N(0, 1), "percent", ""),
     8: ("Filter", "filter", N(0, 1), "percent", ""),
     9: ("Kick Pitch Time", "kick_pdecay", L(6, 130), "ms", ""),
     10: ("Kick Click", "kick_click", N(0, 1), "percent", ""),
-    11: ("Snare Decay", "snare_decay", L(70, 820), "ms", ""),
+    11: ("Snare Decay", "snare_decay", L(70, 820, 205), "ms", ""),
     12: ("Snare Tone", "snare_tone", N(0, 1), "percent", ""),
     13: ("Clap Decay", "clap_decay", L(60, 960), "ms", ""),
     14: ("Clap Tone", "clap_tone", N(0, 1), "percent", ""),
-    15: ("Tom Low Tune", "tomlo_tune", L(56, 114), "hz", ""),
-    16: ("Tom Mid Tune", "tommid_tune", L(84, 171), "hz", ""),
-    17: ("Tom High Tune", "tomhi_tune", L(116, 235), "hz", ""),
+    15: ("Tom Low Tune", "tomlo_tune", L(81.5, 98.9, 88.4), "hz", ""),
+    16: ("Tom Mid Tune", "tommid_tune", L(124.8, 153.2, 135.3), "hz", ""),
+    17: ("Tom High Tune", "tomhi_tune", L(170.6, 212.8, 187.9), "hz", ""),
     18: ("Tom Decay", "tom_decay", L(140, 1800), "ms", ""),
     19: ("Tom Punch", "tom_punch", N(0, 16), "raw", "st"),
     20: ("Hat Tone", "hat_tone", N(0, 1), "percent", ""),
-    21: ("Closed Hat Decay", "ch_decay", L(12, 170), "ms", ""),
-    22: ("Cymbal Decay", "crash_decay", L(800, 6000), "ms", ""),
+    21: ("Closed Hat Decay", "ch_decay", L(12, 280, 107), "ms", ""),
+    22: ("Cymbal Decay", "crash_decay", L(1242, 3811, 2780), "ms", ""),
     23: ("Cowbell Tune", "cow_tune", L(0.5, 2), "raw", "x"),
-    24: ("Cowbell Decay", "cow_decay", L(80, 1300), "ms", ""),
+    24: ("Cowbell Decay", "cow_decay", L(80, 1300, 548), "ms", ""),
     25: ("Boom Decay", "boom_decay", L(800, 6000), "ms", ""),
     26: ("Boom Tune", "boom_tune", L(30, 56), "hz", ""),
     27: ("Clave Tune", "clave_tune", L(1800, 3500), "hz", ""),
@@ -98,12 +100,12 @@ KNOBS_808 = {
 }
 # fixed values of the parameters that have no knob (the model's own character)
 FIX_909 = {"ride_tune": 1.0, "crash_tune": 1.0, "cow_tune": 1.0, "cow_decay": 320, "boom_tune": 41, "boom_decay": 2200, "clave_tune": 2500}
-FIX_808 = {"kick_drive": 0.35, "crash_tune": 1.0, "ride_tune": 1.0, "ride_decay": 1300}
+FIX_808 = {"kick_drive": 0.35, "rim_decay": 11, "crash_tune": 1.0, "ride_tune": 1.0, "ride_decay": 1300}
 # start position (0..1) of the level knobs; 0.5 is exactly 0 dB (-12 + 24 * 0.5). Knobs that are not listed start in the middle.
 VORGABE = {"drums-909": {}, "drums-808": {}}
 LEVEL_KNOBS = range(33, 40)
 # the Level knob runs 0..2 * PEGEL, so knob 0.5 gives PEGEL
-PEGEL = {"drums-909": 1.0, "drums-808": 1.0}
+PEGEL = {"drums-909": 1.0, "drums-808": 1.2}
 
 
 def graph(modell, knobs, fix, name):
@@ -113,12 +115,14 @@ def graph(modell, knobs, fix, name):
     kn.append(kit)
     ka = [{"von": "note.trig", "nach": "kit.trig"}, {"von": "note.vel", "nach": "kit.vel"}, {"von": "note.hz", "nach": "kit.hz"}]
     names = {}
-    for nr, (label, inp, (lo, hi, log), fmt, unit) in knobs.items():
+    for nr, (label, inp, (lo, hi, log, mid), fmt, unit) in knobs.items():
         if inp == "pegel":
             hi = hi * PEGEL[name]
         r = {"id": "k_" + inp, "art": "regler", "nr": nr, "min": lo, "max": round(hi, 6)}
         if log:
             r["log"] = 1
+        if mid is not None:
+            r["mitte"] = mid
         if nr in LEVEL_KNOBS:
             r["vorgabe"] = VORGABE[name].get(nr, 0.5)
         kn.append(r)

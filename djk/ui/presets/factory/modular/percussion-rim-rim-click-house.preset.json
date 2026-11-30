@@ -1,0 +1,39 @@
+{
+ "schema": 1,
+ "name": "Rim Click House",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "percussion-rim",
+ "werte": {
+  "knob1": 0.6,
+  "knob2": 0.4,
+  "knob3": 0.3,
+  "knob4": 0.35
+ },
+ "beschreibung": {
+  "art": "percussion",
+  "unterart": "rim",
+  "charakter": [
+   "tight",
+   "warm",
+   "dry"
+  ],
+  "genre": [
+   "house",
+   "garage",
+   "disco"
+  ],
+  "einsatz": [
+   "drop",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "Warm rim click with a short room: the side stick on the offbeat in a house groove."
+ },
+ "tags": [
+  "percussion-rim"
+ ],
+ "notiz": "Source rule: recipe card `percussion.rim` (Welsh [B1] p. 88); medium cutoff and decay, small room; measured by render, not heard yet (2026-11-30).",
+ "angelegt": "2026-11-30T00:00:00.000Z",
+ "geaendert": "2026-11-30T00:00:00.000Z"
+}

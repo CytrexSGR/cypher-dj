@@ -1,0 +1,294 @@
+{
+ "format": "baukasten/2",
+ "name": "vcsl-vibraphone",
+ "stimmen": 8,
+ "regler_namen": {
+  "1": "Release",
+  "2": "Tone"
+ },
+ "knoten": [
+  {
+   "id": "note",
+   "art": "note"
+  },
+  {
+   "id": "k_release",
+   "art": "regler",
+   "nr": 1,
+   "min": 0.08,
+   "max": 2.5,
+   "log": 1,
+   "mitte": 0.4,
+   "vorgabe": 0.5
+  },
+  {
+   "id": "k_tone",
+   "art": "regler",
+   "nr": 2,
+   "min": 1500,
+   "max": 18000,
+   "log": 1,
+   "vorgabe": 1.0
+  },
+  {
+   "id": "smp",
+   "art": "sampler",
+   "datei": "vcsl-vibraphone.f32",
+   "zonen": [
+    0,
+    76800,
+    53.012,
+    0,
+    55,
+    1,
+    127,
+    1,
+    0,
+    0,
+    0,
+    0,
+    76800,
+    153600,
+    57,
+    56,
+    58,
+    1,
+    127,
+    1,
+    0,
+    0,
+    0,
+    0,
+    153600,
+    230400,
+    59.995,
+    59,
+    61,
+    1,
+    127,
+    1,
+    0,
+    0,
+    0,
+    0,
+    230400,
+    307200,
+    63.999,
+    62,
+    65,
+    1,
+    127,
+    1,
+    0,
+    0,
+    0,
+    0,
+    307200,
+    384000,
+    66.999,
+    66,
+    68,
+    1,
+    127,
+    1,
+    0,
+    0,
+    0,
+    0,
+    384000,
+    460800,
+    70.999,
+    69,
+    72,
+    1,
+    127,
+    1,
+    0,
+    0,
+    0,
+    0,
+    460800,
+    537600,
+    73.999,
+    73,
+    75,
+    1,
+    127,
+    1,
+    0,
+    0,
+    0,
+    0,
+    537600,
+    614400,
+    77,
+    76,
+    78,
+    1,
+    127,
+    1,
+    0,
+    0,
+    0,
+    0,
+    614400,
+    691200,
+    80.999,
+    79,
+    82,
+    1,
+    127,
+    1,
+    0,
+    0,
+    0,
+    0,
+    691200,
+    768000,
+    83.999,
+    83,
+    85,
+    1,
+    127,
+    1,
+    0,
+    0,
+    0,
+    0,
+    768000,
+    844800,
+    87.999,
+    86,
+    127,
+    1,
+    127,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "loop_blende": 20
+  },
+  {
+   "id": "env",
+   "art": "adsr",
+   "a": 0.001,
+   "d": 0,
+   "s": 1,
+   "r": 0.3
+  },
+  {
+   "id": "vl",
+   "art": "mul"
+  },
+  {
+   "id": "vr",
+   "art": "mul"
+  },
+  {
+   "id": "fl",
+   "art": "svf",
+   "pole": 2,
+   "reso": 0
+  },
+  {
+   "id": "fr",
+   "art": "svf",
+   "pole": 2,
+   "reso": 0
+  },
+  {
+   "id": "pl",
+   "art": "mul",
+   "b": 1.0
+  },
+  {
+   "id": "pr",
+   "art": "mul",
+   "b": 1.0
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "note.hz",
+   "nach": "smp.hz"
+  },
+  {
+   "von": "note.trig",
+   "nach": "smp.trig"
+  },
+  {
+   "von": "note.gate",
+   "nach": "smp.gate"
+  },
+  {
+   "von": "note.vel",
+   "nach": "smp.vel"
+  },
+  {
+   "von": "note.gate",
+   "nach": "env.gate"
+  },
+  {
+   "von": "note.trig",
+   "nach": "env.trig"
+  },
+  {
+   "von": "k_release.aus",
+   "nach": "env.r"
+  },
+  {
+   "von": "smp.l",
+   "nach": "vl.a"
+  },
+  {
+   "von": "smp.r",
+   "nach": "vr.a"
+  },
+  {
+   "von": "env.aus",
+   "nach": "vl.b"
+  },
+  {
+   "von": "env.aus",
+   "nach": "vr.b"
+  },
+  {
+   "von": "vl.aus",
+   "nach": "fl.x"
+  },
+  {
+   "von": "vr.aus",
+   "nach": "fr.x"
+  },
+  {
+   "von": "k_tone.aus",
+   "nach": "fl.cutoff"
+  },
+  {
+   "von": "k_tone.aus",
+   "nach": "fr.cutoff"
+  },
+  {
+   "von": "fl.tp",
+   "nach": "pl.a"
+  },
+  {
+   "von": "fr.tp",
+   "nach": "pr.a"
+  },
+  {
+   "von": "pl.aus",
+   "nach": "aus.l"
+  },
+  {
+   "von": "pr.aus",
+   "nach": "aus.r"
+  }
+ ]
+}

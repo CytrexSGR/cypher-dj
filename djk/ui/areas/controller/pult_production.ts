@@ -9,7 +9,7 @@
 //   POST /controller/pult/bank {schritt | bank}
 //   POST /controller/pult/arm {nr}      toggles the arm of track <nr> (project command, label "Arm <name>" like the track head)
 //   POST /controller/pult/laden         the kern reads the desk mapping again (/k/mapping with the name of kern.toml controller_geraet): a changed pult.json
-//                                      takes effect without a kern restart
+//                                      takes effect without a kern restart; with a strudel module in a container the map is the resolved one (pult_map.ts)
 // A change of the view, the bank or the transport is sent as the event `pult` (the PRODUCTION page frames the tracks of the bank).
 import type http from 'node:http';
 import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
@@ -17,6 +17,7 @@ import { json } from '../../http/transport.ts';
 import { leseKoerper } from '../proj/area.ts';
 import { MAX_SPUREN, type Projekt } from '../../project/model.ts';
 import type { ZurueckZugang } from './zurueck.ts';
+import type { PultKarte } from './pult_map.ts';
 
 export const BANK_BREITE = 8;
 export const SPUR_ZEILEN = MAX_SPUREN;   // the kern has spur/<n>/* rows for n = 1..128 (D13: the APC20 reaches every track)
@@ -37,7 +38,7 @@ export const klemmeBank = (bank: number, n: number): number => Math.min(bankenVo
 
 export interface PultBereich extends Bereich { lage(): Record<string, unknown> }
 
-export function pultBereich(ctx: BereichKontext, opt: { zugang?: ZurueckZugang; pult?: () => string | null } = {}): PultBereich {
+export function pultBereich(ctx: BereichKontext, opt: { zugang?: ZurueckZugang; pult?: () => string | null; karte?: PultKarte } = {}): PultBereich {
   let ansicht: string | null = null;
   let bank = 0;
   let laeuft = false;   // the arrangement runs or waits to start (/zustand/arr status 1 or 2)
@@ -86,7 +87,8 @@ export function pultBereich(ctx: BereichKontext, opt: { zugang?: ZurueckZugang; 
       post('/controller/pult/laden', async (_d, a) => {
         const geraet = opt.pult?.() ?? null;
         if (!geraet) { fehler(a, 409, 'kein_pult', 'kern.toml names no controller_geraet'); return; }
-        const q = await ctx.warteQuittung(ctx.sende('/k/mapping', { geraet }));
+        // with the page server's map resolver the core gets the map that fits the open project (erz/<n> resolved onto the strom tracks, pult_map.ts)
+        const q = opt.karte ? await opt.karte.laden() : await ctx.warteQuittung(ctx.sende('/k/mapping', { geraet }));
         json(a, q && q.status !== 6 ? 200 : 409, { geraet, quittung: q });
       }),
       post('/controller/pult/arm', async (d, a) => {
@@ -104,6 +106,7 @@ export function pultBereich(ctx: BereichKontext, opt: { zugang?: ZurueckZugang; 
       }),
     ],
     ereignis(adresse: string, f: Record<string, unknown>): void {
+      opt.karte?.ereignis(adresse, f);
       if (adresse === '/zustand/arr') {
         const neu = Number(f.status) === 1 || Number(f.status) === 2;
         laeuft = neu;

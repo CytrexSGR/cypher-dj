@@ -1,0 +1,1 @@
+{"schema":1,"name":"vcsl-vibraphone","modell":"lc3","art":"instrument","graph":"vcsl-vibraphone","eintraege":[{"regler":"Enc 1","knopf":1},{"regler":"Enc 2","knopf":2}],"seiten":{"main":[{"regler":"Enc 1","knopf":1},{"regler":"Enc 2","knopf":2}]},"programme":[{"name":"AMP ENV \u00b7 TONE","seite":"main","eintraege":[{"regler":"Enc 1","knopf":1},{"regler":"Enc 2","knopf":2}]}]}

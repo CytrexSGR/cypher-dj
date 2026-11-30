@@ -27,6 +27,7 @@ constexpr int MAX_REGLER = 24576;   // 2026-10-11: 384 → 512 für komp/* je Qu
                                    // strand 13 slice 1: + 320 rows ins/komp/<n>/{glue,auto} (23 526 rows); the ceiling, CDJ_Z_REGLER and the version stay.
                                    // strand 13 slice 2: + 32 rows ins/saett/<n>/knie (23 558 rows); the ceiling, CDJ_Z_REGLER and the version stay.
                                    // strand 13 slice 4: + 80 rows ins/mb/<n>/u<m>/{schwelle,ratio,bereich} and ins/mb/<n>/sc (23 638 rows); the ceiling, CDJ_Z_REGLER and the version stay.
+                                   // live stream compressor: + 128 rows strom/<n>/komp/<field> (8 fields x 16 streams); the ceiling, CDJ_Z_REGLER and the version stay.
 constexpr int MAX_KANAELE = 20;     // deck/1..4, erz/1..8, pad/1..2, bus/1..4, master, cue
 
 enum class Rolle : uint8_t {
@@ -130,12 +131,17 @@ enum class Rolle : uint8_t {
   // Strand 13 slice 4 (appended after ins_saett_knie, now the last role: the order stays). The upward compression of multiband band m,
   // ins/mb/<n>/u<m>/{schwelle,ratio,bereich} (parameters 24 + (m - 1) * 3 + 0..2; ratio 1 = off), and the key of the stage ins/mb/<n>/sc
   // (0 = its own signal, 1..128 as ins_komp_sc; parameter 33).
-  ins_mb_u_schwelle, ins_mb_u_ratio, ins_mb_u_bereich, ins_mb_sc
+  ins_mb_u_schwelle, ins_mb_u_ratio, ins_mb_u_bereich, ins_mb_sc,
+  // Live stream compressor (appended after ins_mb_sc, now the last role: the order stays). strom/<n>/komp/{an,schwelle,ratio,attack,release,makeup,mix,sc}, n = 1..16:
+  // the channel compressor of Erzeuger stream n, same fields and ranges as <container>/komp/*, except sc (0 = own signal, 1..16 = the stream whose raw buffer is the key).
+  // The eight roles are consecutive in the field order (the mixer takes the field from the distance to strom_komp_an).
+  strom_komp_an, strom_komp_schwelle, strom_komp_ratio, strom_komp_attack, strom_komp_release, strom_komp_makeup, strom_komp_mix, strom_komp_sc
 };
 // strand 2 slice 2: plug/<h>/k<m>. The hosts are ARR_INS_HOST of arr_playback.h (8), which this library cannot include; the knob count is
 // MAX_PLUGIN_REGLER of djk/ui/project/model.ts (16).
 constexpr int REGLER_PLUG_HOSTS = 8;
 constexpr int REGLER_PLUG_KNOEPFE = 16;
+constexpr int STROM_KOMP_FELDER = 8;   // strom/<n>/komp/{an,schwelle,ratio,attack,release,makeup,mix,sc}, n = 1..STROM_BK_STROEME, appended behind the plug rows
 constexpr int STROM_BK_STROEME = 16;   // container core K2: strom/<n>/bk/<k>, n = 1..16 (ERZ_STROEME of generator.h), appended behind spur/32/eq/hoch, n outer, k inner
 constexpr int SPUR_BK_SLOTS = 16;     // Baukasten slots of spur/<slot>/bk/<k>: one per bk track (8 until 2026-11-21, then = ARR_BK_MAX; static_assert in arr_playback.h)
 constexpr int SPUR_BK_KNOEPFE = 64;   // knobs of a slot reachable as a live override: spur/<slot>/bk/1..64 (32 until 2026-11-16; production plan task 8)

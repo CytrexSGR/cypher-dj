@@ -1214,8 +1214,10 @@ body :is([data-p="play"], [data-w="play"], [data-p="stopp"], [data-w="stopp"]):d
 .strom-reiter .strom-plus { margin: 0 0 0 4px; align-self: center; }
 .instanz[hidden] { display: none; }
 body:not(.studio) #deck-c .instanz:not([hidden]) { flex: 1 1 auto; min-height: 0; }
-body:not(.studio) #deck-c .instanz:not([hidden]) > .instanz-koerper { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+body:not(.studio) #deck-c .instanz:not([hidden]) > .instanz-koerper { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(min-content, 1fr); align-items: stretch; }
 body:not(.studio) #deck-c .instanz-editor > .muster-feld { flex: 1 1 auto; min-height: 80px; }
+/* The key row (AUTO, PLAY, STOP, REVERT, SAVE) of a live tool never hides below the fold: the body grows to its content (min-content row) and the row sticks to the bottom of the scrolling stream area. */
+body:not(.studio) #deck-c .instanz-editor > .musterzeile { position: sticky; bottom: 0; z-index: 2; background: var(--panel); padding: 3px 0 2px; }
 
 .sq-zu { min-width: 22px; padding: 0 6px; }
 .sq-unbenutzt.an { border-color: var(--text); }

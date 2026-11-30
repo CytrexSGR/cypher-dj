@@ -1,0 +1,483 @@
+{
+ "version": 1,
+ "license": "CC0-1.0",
+ "rate": 48000,
+ "bits": 24,
+ "velocity": 0.9,
+ "note_off_s": 0.125,
+ "vorlauf_s": 0.1,
+ "positions": [
+  0,
+  0.25,
+  0.5,
+  0.75,
+  1
+ ],
+ "drums": {
+  "knopf_karte": "testbench/klang/knopf_karte.json",
+  "styles": {
+   "style-808": {
+    "graph": "drums-808",
+    "voices": [
+     {
+      "voice": "bd",
+      "note": 36,
+      "dauer_s": 4.0,
+      "grid": [
+       {
+        "nr": 1,
+        "rolle": "tune",
+        "einheit": "Hz"
+       },
+       {
+        "nr": 2,
+        "rolle": "decay",
+        "einheit": "ms to -60 dB"
+       }
+      ],
+      "lang": {
+       "knob": 2,
+       "ab": 0.75,
+       "dauer_s": 7.0
+      }
+     },
+     {
+      "voice": "sd",
+      "note": 38,
+      "dauer_s": 4.0,
+      "grid": [
+       {
+        "nr": 12,
+        "rolle": "tone",
+        "einheit": null
+       },
+       {
+        "nr": 4,
+        "rolle": "snappy",
+        "einheit": null
+       }
+      ]
+     },
+     {
+      "voice": "cy",
+      "note": 49,
+      "dauer_s": 9.0,
+      "line": [
+       {
+        "nr": 22,
+        "rolle": "decay",
+        "einheit": "ms to -60 dB"
+       }
+      ]
+     },
+     {
+      "voice": "lt",
+      "note": 41,
+      "dauer_s": 4.0,
+      "line": [
+       {
+        "nr": 15,
+        "rolle": "tune",
+        "einheit": "Hz"
+       }
+      ]
+     },
+     {
+      "voice": "mt",
+      "note": 45,
+      "dauer_s": 4.0,
+      "line": [
+       {
+        "nr": 16,
+        "rolle": "tune",
+        "einheit": "Hz"
+       }
+      ]
+     },
+     {
+      "voice": "ht",
+      "note": 48,
+      "dauer_s": 4.0,
+      "line": [
+       {
+        "nr": 17,
+        "rolle": "tune",
+        "einheit": "Hz"
+       }
+      ]
+     },
+     {
+      "voice": "oh",
+      "note": 46,
+      "dauer_s": 6.0,
+      "line": [
+       {
+        "nr": 6,
+        "rolle": "decay",
+        "einheit": "ms"
+       }
+      ]
+     },
+     {
+      "voice": "boom",
+      "note": 35,
+      "dauer_s": 8.0
+     },
+     {
+      "voice": "rs",
+      "note": 37,
+      "dauer_s": 2.0
+     },
+     {
+      "voice": "cp",
+      "note": 39,
+      "dauer_s": 4.0
+     },
+     {
+      "voice": "ch",
+      "note": 42,
+      "dauer_s": 2.0
+     },
+     {
+      "voice": "cb",
+      "note": 56,
+      "dauer_s": 4.0
+     },
+     {
+      "voice": "cl",
+      "note": 75,
+      "dauer_s": 2.0
+     }
+    ]
+   },
+   "style-909": {
+    "graph": "drums-909",
+    "voices": [
+     {
+      "voice": "bd",
+      "note": 36,
+      "dauer_s": 4.0,
+      "grid": [
+       {
+        "nr": 1,
+        "rolle": "tune",
+        "einheit": "Hz"
+       },
+       {
+        "nr": 2,
+        "rolle": "decay",
+        "einheit": "ms to -60 dB"
+       }
+      ],
+      "lang": {
+       "knob": 2,
+       "ab": 0.75,
+       "dauer_s": 7.0
+      },
+      "series": [
+       {
+        "name": "pitchtime",
+        "knob": {
+         "nr": 9,
+         "rolle": "pitchtime",
+         "einheit": "ms"
+        },
+        "fest": {
+         "1": 0.5,
+         "2": 0.5
+        }
+       },
+       {
+        "name": "decay",
+        "knob": {
+         "nr": 2,
+         "rolle": "decay",
+         "einheit": "ms to -60 dB"
+        },
+        "fest": {
+         "1": 0.5
+        }
+       }
+      ]
+     },
+     {
+      "voice": "sd",
+      "note": 38,
+      "dauer_s": 4.0,
+      "grid": [
+       {
+        "nr": 12,
+        "rolle": "tone",
+        "einheit": null
+       },
+       {
+        "nr": 4,
+        "rolle": "snappy",
+        "einheit": null
+       }
+      ]
+     },
+     {
+      "voice": "crash",
+      "note": 49,
+      "dauer_s": 9.0,
+      "grid": [
+       {
+        "nr": 23,
+        "rolle": "decay",
+        "einheit": "ms to -60 dB"
+       },
+       {
+        "nr": 28,
+        "rolle": "tune",
+        "einheit": "x"
+       }
+      ]
+     },
+     {
+      "voice": "ride",
+      "note": 51,
+      "dauer_s": 9.0,
+      "grid": [
+       {
+        "nr": 24,
+        "rolle": "decay",
+        "einheit": "ms to -60 dB"
+       },
+       {
+        "nr": 29,
+        "rolle": "tune",
+        "einheit": "x"
+       }
+      ]
+     },
+     {
+      "voice": "lt",
+      "note": 41,
+      "dauer_s": 4.0,
+      "line": [
+       {
+        "nr": 15,
+        "rolle": "tune",
+        "einheit": "Hz"
+       }
+      ]
+     },
+     {
+      "voice": "mt",
+      "note": 45,
+      "dauer_s": 4.0,
+      "line": [
+       {
+        "nr": 16,
+        "rolle": "tune",
+        "einheit": "Hz"
+       }
+      ]
+     },
+     {
+      "voice": "ht",
+      "note": 48,
+      "dauer_s": 4.0,
+      "line": [
+       {
+        "nr": 17,
+        "rolle": "tune",
+        "einheit": "Hz"
+       }
+      ]
+     },
+     {
+      "voice": "oh",
+      "note": 46,
+      "dauer_s": 6.0,
+      "line": [
+       {
+        "nr": 6,
+        "rolle": "decay",
+        "einheit": "ms"
+       }
+      ]
+     },
+     {
+      "voice": "rs",
+      "note": 37,
+      "dauer_s": 2.0
+     },
+     {
+      "voice": "cp",
+      "note": 39,
+      "dauer_s": 4.0
+     },
+     {
+      "voice": "ch",
+      "note": 42,
+      "dauer_s": 2.0
+     }
+    ]
+   }
+  }
+ },
+ "tonal": {
+  "quellen": [
+   {
+    "ordner": "ui/presets/factory/modular",
+    "praefix": ""
+   },
+   {
+    "ordner": "ui/presets/factory/rb338",
+    "praefix": "rb338-"
+   }
+  ],
+  "graph_ordner": [
+   "instruments/modular_dsp/demos",
+   "instruments/modular_dsp/demos/recipes"
+  ],
+  "ueberspringe_arten": [
+   "drums",
+   "reverb",
+   "delay",
+   "saturation",
+   "modulation"
+  ],
+  "ohne_f0_woerter": [
+   "noise",
+   "fx",
+   "detuned",
+   "detune",
+   "supersaw"
+  ],
+  "arten": {
+   "bass": {
+    "noten": [
+     24,
+     36
+    ],
+    "gate_s": 1.0,
+    "dauer_s": 5.0,
+    "f0": true
+   },
+   "lead": {
+    "noten": [
+     48,
+     60
+    ],
+    "gate_s": 1.0,
+    "dauer_s": 5.0,
+    "f0": true
+   },
+   "pluck": {
+    "noten": [
+     48,
+     60
+    ],
+    "gate_s": 1.0,
+    "dauer_s": 5.0,
+    "f0": true
+   },
+   "keys": {
+    "noten": [
+     48,
+     60
+    ],
+    "gate_s": 1.0,
+    "dauer_s": 5.0,
+    "f0": true
+   },
+   "pad": {
+    "noten": [
+     48
+    ],
+    "gate_s": 4.0,
+    "dauer_s": 12.0,
+    "f0": false,
+    "akkord": {
+     "name": "Cm",
+     "noten": [
+      48,
+      51,
+      55
+     ]
+    }
+   },
+   "fx": {
+    "noten": [
+     48
+    ],
+    "gate_s": 4.0,
+    "dauer_s": 12.0,
+    "f0": false
+   },
+   "percussion": {
+    "noten": [
+     60
+    ],
+    "gate_s": 0.1,
+    "dauer_s": 3.0,
+    "f0": false
+   }
+  },
+  "stab": {
+   "arten": [
+    "keys",
+    "pluck",
+    "pad"
+   ],
+   "noten": [
+    48,
+    51,
+    55
+   ],
+   "akkord_name": "Cm",
+   "gate_s": 0.25,
+   "dauer_s": 8.0
+  },
+  "wurzeln": [
+   "instruments/modular_dsp/vcsl"
+  ]
+ },
+ "pruefung": {
+  "stille_ab_dbfs": -40.0,
+  "dc_max_dbfs": -50.0,
+  "ende_ms": 20,
+  "ende_max_db": -60.0,
+  "roh_spitze_max_dbfs": 6.0,
+  "f0_cent": 25,
+  "f0_linie_rel_db": 20.0
+ },
+ "akustisch": "not rendered; see README (VCSL, CC0)",
+ "namen": [
+  [
+   "(^|-)ms-20(?=-|$)",
+   ""
+  ],
+  [
+   "(^|-)303(?=-|$)",
+   ""
+  ],
+  [
+   "juno",
+   "chorus"
+  ],
+  [
+   "(^|-)sem(?=-|$)",
+   "\\1svf"
+  ],
+  [
+   "amiga",
+   "tracker"
+  ],
+  [
+   "(^|-)nes(?=-|$)",
+   "\\1chip"
+  ],
+  [
+   "--+",
+   "-"
+  ],
+  [
+   "-$",
+   ""
+  ]
+ ]
+}

@@ -29,7 +29,7 @@ export function bildKurve(e) {
 export const bildFader = () => ['breite_tief', 'breite_mitte', 'breite_hoch'].map((n) => ({ name: n, label: bildQ(n).label, max: bildQ(n).max }));
 
 /** {name: {name, label, min, max, log, einheit, vorgabe}} for the knob plate: the crossovers are logarithmic. */
-export const bildParameterTabelle = (liste = BILD_PARAMETER) => Object.fromEntries(liste.map((q) => [q.name, { name: q.name, label: q.label, min: q.min, max: q.max, log: q.skala === 'log', einheit: q.einheit, vorgabe: q.vorgabe }]));
+export const bildParameterTabelle = (liste = BILD_PARAMETER) => Object.fromEntries(liste.map((q) => [q.name, { name: q.name, label: q.label, min: q.min, max: q.max, log: q.skala === 'log', einheit: q.einheit, vorgabe: q.vorgabe, ...(q.name === 'mono_unter' ? { nullText: 'off' } : {}) }]));
 
 const LOKAL_MS = 800;   // a value the hand just set is shown for this long, before the project echoes it
 const hzText = (hz) => (hz >= 1000 ? `${(hz / 1000).toFixed(hz >= 10000 ? 1 : 2)} kHz` : `${Math.round(hz)} Hz`);

@@ -28,7 +28,7 @@ use crate::resonator::{Eingabe as RsEingabe, Einstellung as RsEinstellung, Satz,
 use crate::metall::{Einstellung as MtEinstellung, Stimme as MtStimme};
 use crate::granular::{Eingabe as GrEingabe, Einstellung as GrEinstellung, Material as GrMaterial, Stimme as GrStimme};
 use crate::saite::{Eingabe as SaEingabe, Einstellung as SaEinstellung, Stimme as SaStimme};
-use rb_dsp::Ladder;
+use rb_dsp::MoogLadder as Ladder; // the "ladder" block stays the Moog-type W1 ladder; rb_dsp::Ladder is now the TB-303 diode ladder
 use saett_dsp::Adaa1;
 
 /// Höchstzahl der Stimmen eines Graphen; `stimmen` im JSON darf 1..=MAX_STIMMEN sein.

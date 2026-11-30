@@ -55,6 +55,32 @@ def test_cargo_failure_shows_the_end_of_cargos_stderr(tmp_path, monkeypatch):
     assert "could not compile baukasten_dsp (boom)" in e.value.hinweis
 
 
+# an existing binary from an older checkout is rebuilt once per process, not used stale
+def test_existing_example_is_rebuilt_once_per_process(tmp_path, monkeypatch):
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    zaehler = tmp_path / "aufrufe"
+    _skript(bin_ / "cargo", f'echo x >> "{zaehler}"\n')
+    monkeypatch.setenv("PATH", f"{bin_}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setenv("CARGO_TARGET_DIR", str(tmp_path / "t"))
+    monkeypatch.setattr(werkzeuge, "_GEBAUT", set())
+    (tmp_path / "t" / "release" / "examples").mkdir(parents=True)
+    alt = _skript(tmp_path / "t" / "release" / "examples" / "render_kit", "exit 0\n")
+    assert werkzeuge.cargo_beispiel("render_kit") == alt
+    assert werkzeuge.cargo_beispiel("render_kit") == alt
+    assert zaehler.read_text().count("x") == 1
+
+
+# without cargo an existing binary is still used
+def test_existing_example_is_used_when_cargo_is_missing(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", str(tmp_path / "leer"))
+    monkeypatch.setenv("CARGO_TARGET_DIR", str(tmp_path / "t"))
+    monkeypatch.setattr(werkzeuge, "_GEBAUT", set())
+    monkeypatch.setattr(werkzeuge.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError("cargo")))
+    (tmp_path / "t" / "release" / "examples").mkdir(parents=True)
+    alt = _skript(tmp_path / "t" / "release" / "examples" / "render_kit", "exit 0\n")
+    assert werkzeuge.cargo_beispiel("render_kit") == alt
+
 # leftovers of a killed run are cleaned by the next run
 def _probe_programm(tmp_path: Path) -> Path:
     return _skript(tmp_path / "probe", 'for n in orchester-schlag.f32 orchester-schlag-schichten.f32 feder-ir.f32; do echo x > "$1/$n"; done\n')

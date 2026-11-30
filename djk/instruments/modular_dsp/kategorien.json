@@ -548,5 +548,30 @@
   "kategorie": "drums",
   "prinzip": "analog",
   "text": "NES-style noise channel: long and short LFSR, pitch sweep and 4-bit level envelope."
+ },
+ "vcsl-grand-piano": {
+  "kategorie": "keys",
+  "prinzip": "sampler",
+  "text": "Grand piano sampled from CC0 VCSL recordings, 13 zones, soft release."
+ },
+ "vcsl-upright-piano": {
+  "kategorie": "keys",
+  "prinzip": "sampler",
+  "text": "Upright piano sampled from CC0 VCSL recordings, 13 zones, close and woody."
+ },
+ "vcsl-harpsichord": {
+  "kategorie": "keys",
+  "prinzip": "sampler",
+  "text": "English harpsichord sampled from CC0 VCSL recordings, 10 zones, short and bright."
+ },
+ "vcsl-pipe-organ": {
+  "kategorie": "keys",
+  "prinzip": "sampler",
+  "text": "Single 8-foot flue organ rank from CC0 VCSL recordings, looped sustain, 14 zones."
+ },
+ "vcsl-vibraphone": {
+  "kategorie": "keys",
+  "prinzip": "sampler",
+  "text": "Vibraphone with soft mallets from CC0 VCSL recordings, 11 zones, long ring."
  }
 }

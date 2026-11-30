@@ -22,7 +22,11 @@
    "dark",
    "aggressive"
   ],
-  "genre": [],
+  "genre": [
+   "techno",
+   "dubstep",
+   "trance"
+  ],
   "einsatz": [
    "drop",
    "transition"

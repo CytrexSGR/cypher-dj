@@ -1,0 +1,291 @@
+{
+ "vcsl-grand-piano": {
+  "frames": 1060800,
+  "bytes": 8486400,
+  "zones": 13,
+  "sha256": "e6325a97ded7e29b261962515f9615ad50eb07ed7f92ee23d3f7aa8d1dc7d58f",
+  "sources": [
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C2_vl3_rr1.wav",
+    "sha256": "6d27c3cc5fec4abb27e96e9a0246840804e5925de1e46d1733cc61373d13ee9c"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E2_vl3_rr1.wav",
+    "sha256": "6303029e8926b8b30dd6062d50c3d6dbf87ed4ec6a9d2309854a21be6a72c667"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#2_vl3_rr1.wav",
+    "sha256": "728d6c855648b125d0eb9516f26d99963b0193a6bb940ee68c287b0ed63602e0"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C3_vl3_rr1.wav",
+    "sha256": "9910a6e13c4572d78ed336f053132b3b806fa0483cc32a52730fdf18b4e72489"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E3_vl3_rr1.wav",
+    "sha256": "10cfd9b20d0c477407cae841b6e08e5131cca58390fc4963eca2772cd8803470"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#3_vl3_rr1.wav",
+    "sha256": "76a501e9bd19eefff87e103a89065b04ede5fab359040dc31184df0436d3ad86"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C4_vl3_rr1.wav",
+    "sha256": "1e7ec3baf2c9bb784d5c5bc1e3ff2a2dff70ceb2a9c887281a89b6a5df5a2e88"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E4_vl3_rr1.wav",
+    "sha256": "27cdbe9e92b07d0412f3378c1206f467f7ec4cda64580615d9797914affad2c4"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#4_vl3_rr1.wav",
+    "sha256": "654604eb87a5907fcb81c1a188de34c9bc1d07ad2b519c316d2028230ab2f37a"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C5_vl3_rr1.wav",
+    "sha256": "c1251ce77aac2a28d475f12ccd7d183e427ac79950cb8776187a0ccd79f1328e"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E5_vl3_rr1.wav",
+    "sha256": "f6b18118f863401320dec215597f14643ac94d7b9dff43d9496b12d0f0916859"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#5_vl3_rr1.wav",
+    "sha256": "1d3959d90d2832bfa4b800bf055440aecb5f045eebf29a8e622c14aa63de3f98"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C6_vl3_rr1.wav",
+    "sha256": "5c162458135f81ae20a52851412f79a7b360ca9254af54f6b5c5cb7ffee45d3f"
+   }
+  ]
+ },
+ "vcsl-upright-piano": {
+  "frames": 1060800,
+  "bytes": 8486400,
+  "zones": 13,
+  "sha256": "1e30c35cc3304361600647473db9d3bc86b007ac7114d1218a624106a7f7b4e2",
+  "sources": [
+   {
+    "path": "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_A1.wav",
+    "sha256": "9accd92b779985736589d7bf25b93f1d6d508830d2f2aad3e76a481549cc1ca2"
+   },
+   {
+    "path": "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_C#2.wav",
+    "sha256": "0bdf66b89c2cd8042118b2cf9898aab334820fff7538b8553655a3d11d2ba107"
+   },
+   {
+    "path": "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_F2.wav",
+    "sha256": "87b90b8161b5ddac5f1e81cce7895c726aff220e735586059c7ed684a5ae82dc"
+   },
+   {
+    "path": "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_A2.wav",
+    "sha256": "fb39ae501f7dde4aa3626d2e382b3709962cbe5d48b6c001ba7c911d1ffb6aeb"
+   },
+   {
+    "path": "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_C#3.wav",
+    "sha256": "dc314226819e7af0768cd7fc08933f5e5b550083145e05af630fd7556f4d3913"
+   },
+   {
+    "path": "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_F3.wav",
+    "sha256": "9a4e03fa389b7e59ea6b3a6719eef52be8d607844283c7163662030f57b60942"
+   },
+   {
+    "path": "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_A3.wav",
+    "sha256": "a00ae1a2b2a78c154b067a9709afc1ce2d3be9f08d9f4ad3c9c869a7db80eb75"
+   },
+   {
+    "path": "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_C#4.wav",
+    "sha256": "4e668e75c3922c79ef06bd46806224dbf8dbfa0be1569847a1cd17e573a967ec"
+   },
+   {
+    "path": "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_F4.wav",
+    "sha256": "84fe87bd24dc93d354213f730517a29f485c40715d5959af97976b364110b70a"
+   },
+   {
+    "path": "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_A4.wav",
+    "sha256": "4b558995c108f7f1dcede12c7e0444caa2658205fea34a314abf485dc6b7e710"
+   },
+   {
+    "path": "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_C#5.wav",
+    "sha256": "8a4b127b8420c276d8935495d13b4e493c3eaa8f8aaef75bbc4f74d6437160f2"
+   },
+   {
+    "path": "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_F5.wav",
+    "sha256": "c5305eb820902b66b0a55768733956ff21d98692810d6e2cec24d68879ef5fcd"
+   },
+   {
+    "path": "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_A5.wav",
+    "sha256": "87ef3cb2e7f234b56ca70ff323e2714bccd80d771fc6ac02dfef3405c217085c"
+   }
+  ]
+ },
+ "vcsl-harpsichord": {
+  "frames": 480000,
+  "bytes": 3840000,
+  "zones": 10,
+  "sha256": "dd8299eeae4da14ef803d652600b9e0707033ec0bcde61118b051267d57943c6",
+  "sources": [
+   {
+    "path": "Chordophones/Zithers/Harpsichord, English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_C2_rr1.wav",
+    "sha256": "8601887542f1d51238c5e771d17007303874908d8f40373a31b01eb96edbe1f4"
+   },
+   {
+    "path": "Chordophones/Zithers/Harpsichord, English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_E2_rr1.wav",
+    "sha256": "195849bf5869bdaf3b39a34cf9500a18800686eb20593c4673e1746b56bf94f8"
+   },
+   {
+    "path": "Chordophones/Zithers/Harpsichord, English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_G#2_rr1.wav",
+    "sha256": "7ee41fcb3ad3af3418c10161d6c4f10f209e5dd01a0536c85f3d9e9fb14c87d6"
+   },
+   {
+    "path": "Chordophones/Zithers/Harpsichord, English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_C3_rr1.wav",
+    "sha256": "a5d93c1ce51c01fee2b83a369cdd1b8fdc3155d46f4e9a16e42e26878108ac83"
+   },
+   {
+    "path": "Chordophones/Zithers/Harpsichord, English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_E3_rr1.wav",
+    "sha256": "6cdb5734c697deb49289f47e00c274b5926e886d6c2eb6cae1d12680077c6f9e"
+   },
+   {
+    "path": "Chordophones/Zithers/Harpsichord, English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_G#3_rr1.wav",
+    "sha256": "4783dc50d519b5166063cd7555e39042f7b1d04b3a1ee90534ea0b19bab677f3"
+   },
+   {
+    "path": "Chordophones/Zithers/Harpsichord, English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_C4_rr1.wav",
+    "sha256": "e6d49fcd8e2efe5a49839d241caf2f244e8921e8cdecb869c4549835b38b6f8d"
+   },
+   {
+    "path": "Chordophones/Zithers/Harpsichord, English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_E4_rr1.wav",
+    "sha256": "9a6ab80a9356ab9bce87f90cd0c140c62ef697ab52ee5026cbc8f4caf8b6992d"
+   },
+   {
+    "path": "Chordophones/Zithers/Harpsichord, English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_G#4_rr1.wav",
+    "sha256": "379a46af2c518bc4b83249e71d83803fc4018ab7c001d249f1d33ce340542466"
+   },
+   {
+    "path": "Chordophones/Zithers/Harpsichord, English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_C5_rr1.wav",
+    "sha256": "2df658ea8f0a168af97fa3d3f6dc6110098a8795e927ae61b944e6bf0152130b"
+   }
+  ]
+ },
+ "vcsl-pipe-organ": {
+  "frames": 806400,
+  "bytes": 6451200,
+  "zones": 14,
+  "sha256": "31fd146fb3549354f223514d5646f1ed8ede5aea8d6a740f1206da5ef21577b9",
+  "sources": [
+   {
+    "path": "Aerophones/Edge-blown Aerophones/Renaissance Organ/8'/RenOrgan_8foot_Room_C1_rr1.wav",
+    "sha256": "00ff84dc8cf5738dbc88901bbcd3cd2d84eb83b5202db245bbcc8f44e1156faa"
+   },
+   {
+    "path": "Aerophones/Edge-blown Aerophones/Renaissance Organ/8'/RenOrgan_8foot_Room_E1_rr1.wav",
+    "sha256": "80f3f28807b7ff57c7346faa09899a0dfe3092129cd7188afea6588fc892f259"
+   },
+   {
+    "path": "Aerophones/Edge-blown Aerophones/Renaissance Organ/8'/RenOrgan_8foot_Room_G#1_rr1.wav",
+    "sha256": "8a63983124b6269104a67b5291f5cbcd0de3f8ec6aa4481e45f849e1b48a703e"
+   },
+   {
+    "path": "Aerophones/Edge-blown Aerophones/Renaissance Organ/8'/RenOrgan_8foot_Room_C2_rr1.wav",
+    "sha256": "c70dd11e9ad2a61868fa456c9ddc0795ac82ebb83a851ef2730e99f8eb0b0b1f"
+   },
+   {
+    "path": "Aerophones/Edge-blown Aerophones/Renaissance Organ/8'/RenOrgan_8foot_Room_E2_rr1.wav",
+    "sha256": "0e32b2de65d08a1d847be3c1d87ff43aaa4e43abf9f047d3c612d131e2255919"
+   },
+   {
+    "path": "Aerophones/Edge-blown Aerophones/Renaissance Organ/8'/RenOrgan_8foot_Room_G#2_rr1.wav",
+    "sha256": "ebf0190603ab851c7dacb3d017351f15eb78ff8cb6d76be59d0b401414be7caa"
+   },
+   {
+    "path": "Aerophones/Edge-blown Aerophones/Renaissance Organ/8'/RenOrgan_8foot_Room_C3_rr1.wav",
+    "sha256": "90e36226d3448f39800afd68aad68f1902cb280899430789cb77d1ab93bdbb34"
+   },
+   {
+    "path": "Aerophones/Edge-blown Aerophones/Renaissance Organ/8'/RenOrgan_8foot_Room_E3_rr1.wav",
+    "sha256": "6c47300483421155fc3216b4116c56d702872c0fd9516c1e136bf40ec3d09854"
+   },
+   {
+    "path": "Aerophones/Edge-blown Aerophones/Renaissance Organ/8'/RenOrgan_8foot_Room_G#3_rr1.wav",
+    "sha256": "faafc6b653401a31f96e6e4c7564c852c660840d85a04a2956d5ff1126f37c81"
+   },
+   {
+    "path": "Aerophones/Edge-blown Aerophones/Renaissance Organ/8'/RenOrgan_8foot_Room_C4_rr1.wav",
+    "sha256": "7681f5c04c3c1e04c0bf089582a6e91b5aa40cfdcb020c568c6bffe4249ef7dc"
+   },
+   {
+    "path": "Aerophones/Edge-blown Aerophones/Renaissance Organ/8'/RenOrgan_8foot_Room_E4_rr1.wav",
+    "sha256": "c1b86855ff9d4efd410443cd3ea6629de1456e65871704c3365dba245ebb114f"
+   },
+   {
+    "path": "Aerophones/Edge-blown Aerophones/Renaissance Organ/8'/RenOrgan_8foot_Room_G#4_rr1.wav",
+    "sha256": "fad359f7b62955081dff5467e9c4219660c7fc56fdd3134cc527abda7cd3912d"
+   },
+   {
+    "path": "Aerophones/Edge-blown Aerophones/Renaissance Organ/8'/RenOrgan_8foot_Room_C5_rr1.wav",
+    "sha256": "6c157740d810c68b14bd08d69f77d8fd2d879fa901d9811985ac35e293793987"
+   },
+   {
+    "path": "Aerophones/Edge-blown Aerophones/Renaissance Organ/8'/RenOrgan_8foot_Room_E5_rr1.wav",
+    "sha256": "21bb6dd3186cbe3e634a9f72527f8f939760c74800d708236c21b57d727df5c4"
+   }
+  ]
+ },
+ "vcsl-vibraphone": {
+  "frames": 844800,
+  "bytes": 6758400,
+  "zones": 11,
+  "sha256": "81834a04004364638eb8800523c5e986b54aa33ab50eabf470dbc86963d78f57",
+  "sources": [
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_F2_v2_rr1_Main.wav",
+    "sha256": "14c3f7a2492f6a87aecd6463611bbbbfe2094383bfa267a2df67f94766e00df5"
+   },
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_A2_v2_rr1_Main.wav",
+    "sha256": "683d2b5a9ece5e5bcf421a9ae62d74e5004b40493e1b5893f125bb96fd52cb64"
+   },
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_C3_v2_rr1_Main.wav",
+    "sha256": "83950902ab4323f372bbf81b924fc05c6bd0ea42c9742db44464d562c20414bf"
+   },
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_E3_v2_rr1_Main.wav",
+    "sha256": "268f0a703ca5e394533913bce3760e8c06661a5d72841601ade887ea72a00312"
+   },
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_G3_v2_rr1_Main.wav",
+    "sha256": "ecd350b0fec96ce465a185c44a9c3b2ee966d6b56784c27c17d42e9b5d887882"
+   },
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_B3_v2_rr1_Main.wav",
+    "sha256": "9d2466c4d3375f2eb24c57f17e15736052a5492d6c84b876c1d0a4997eea99a0"
+   },
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_D4_v2_rr1_Main.wav",
+    "sha256": "aa5626038a653de08057e1dae8a7160b12f2ce26c85a525bc545b8d14843ce80"
+   },
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_F4_v2_rr1_Main.wav",
+    "sha256": "76c2813ea1e87870dfbf3035360af46aee54214eda5e95b03bffb83f64a89b1c"
+   },
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_A4_v2_rr1_Main.wav",
+    "sha256": "fb507c5cb2f2023289fdf1384092f3c5e13f03a2b5b1c39f6792cc57aa77d58d"
+   },
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_C5_v2_rr1_Main.wav",
+    "sha256": "129c5661e386f3c08a4f777c108815f174d96e02f5fb4b4026a9437905327847"
+   },
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_E5_v2_rr1_Main.wav",
+    "sha256": "7e854b01269cd206cd863025c5b61416bba90362fa965597a7b174851d07648e"
+   }
+  ]
+ },
+ "_werkzeuge": {
+  "numpy": "2.4.5",
+  "scipy": "1.17.1",
+  "soundfile": "0.14.0"
+ }
+}

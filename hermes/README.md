@@ -8,10 +8,11 @@ What the profile carries:
 
 - **The studio's tools.** The MCP server `djk/hand/hand.ts` of this checkout, with all its tools. Hermes keeps them behind
   its tool search, so the model loads only the ones it needs.
-- **Five skills**, from the folder [`skills/`](../skills/) of this repository (the installer copies them into the
+- **Six skills**, from the folder [`skills/`](../skills/) of this repository (the installer copies them into the
   profile). `djk-live` (playing together with you over the decks), `djk-jam` (jamming in a module with eight tracks and scenes), `djk-production` (building a track in the arrangement),
   `track-analysis` (turning a recording into loops, stems and cue points) and `djk-craft` (what to play: genres, grooves, bass,
-  chords and melody, sequences, arrangement, sound and mix, as cards with patterns that play).
+  chords and melody, sequences, arrangement, sound and mix, as cards with patterns that play) and `djk-measure` (which meter
+  answers which question about the sound).
 - **An operating manual for the model** ([`SOUL.md`](music/SOUL.md)): its role in the room (it plays, you steer), how a
   piece comes about from the brief to the arc, how to work with your ear (what plays and what you like stays, a wish is
   about one element, a remark is a direction for the next phrase), the levels it keeps, the rules of the studio (read

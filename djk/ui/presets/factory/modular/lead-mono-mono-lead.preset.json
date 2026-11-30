@@ -21,7 +21,11 @@
    "clean",
    "mono"
   ],
-  "genre": [],
+  "genre": [
+   "disco",
+   "house",
+   "electro"
+  ],
   "einsatz": [
    "drop"
   ],

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs the Hermes profile "music" for this Cypher DJ checkout.
-# It puts the profile files and the five studio skills into one folder, hands that folder to
+# It puts the profile files and the six studio skills into one folder, hands that folder to
 # `hermes profile install`, and writes the path of this checkout into the profile's .env.
 #
 #   hermes/install.sh            install as profile "music"
@@ -25,7 +25,7 @@ bau="$(mktemp -d)"
 trap 'rm -rf "$bau"' EXIT
 cp -r "$hier/music/." "$bau/"
 mkdir -p "$bau/skills"
-for s in djk-live djk-jam djk-production track-analysis djk-craft; do cp -r "$skills/$s" "$bau/skills/"; done
+for s in djk-live djk-jam djk-production track-analysis djk-craft djk-measure; do cp -r "$skills/$s" "$bau/skills/"; done
 
 profil="${HERMES_HOME:-$HOME/.hermes}/profiles/$name"
 # A second run is an update: the config of an installed profile (your model, your settings) stays yours.

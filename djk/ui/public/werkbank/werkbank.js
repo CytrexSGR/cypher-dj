@@ -23,6 +23,7 @@ import { bindeExport } from './export.js';
 import { bindeZuSeq } from './zu_seq.js';
 import { bindeAnalyse } from './analysis.js';
 import { bindeKlangRunde } from './sound_runde.js';
+import { bindeMixRunde } from './mix_runde.js';
 import { bindeJam } from './jam.js';
 import { fokus } from '../controller_fokus.js';
 
@@ -39,7 +40,7 @@ export const istModul = (p) => p?.werkbank?.schema === 1;
 
 // The order is the contract (D15): top bar, shelf, tracks, notes, sound plumbing (panel source, faces, cut strip), the cut/kit dialog, the windows, the dock.
 // EXPORT, then TO SEQ DECK, then ANALYZE, then FIND SOUND, then the SHELF button append their controls to the top bar in this order (the dock and the windows use what sound.js puts on ctx).
-const BINDER = [bindeKopf, bindeRegal, bindeSpuren, bindeRaster, bindeKlang, bindeSchnittKit, bindeFenster, bindeDock, bindeExport, bindeZuSeq, bindeAnalyse, bindeKlangRunde, bindeRegalSchublade, bindeJam];
+const BINDER = [bindeKopf, bindeRegal, bindeSpuren, bindeRaster, bindeKlang, bindeSchnittKit, bindeFenster, bindeDock, bindeExport, bindeZuSeq, bindeAnalyse, bindeKlangRunde, bindeMixRunde, bindeRegalSchublade, bindeJam];
 
 const GERUEST = `
 <div class="w-kopf" data-w="kopf" role="toolbar" aria-label="Workbench"></div>

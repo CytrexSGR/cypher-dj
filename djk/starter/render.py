@@ -1,6 +1,7 @@
 """Renders one drum sound with the render_kit example of baukasten_dsp."""
 from __future__ import annotations
 
+import json
 import struct
 import subprocess
 from pathlib import Path
@@ -41,11 +42,36 @@ def schreibe_wav_f32(x: np.ndarray, rate: int = 48000) -> bytes:
     return kopf + b"data" + struct.pack("<I", len(daten)) + daten
 
 
-def render_hits(graph: Path, aus: Path, hits: list[tuple[int, float, float]], dauer_s: float, off_s: float) -> None:
-    """Plays `hits` (note, seconds, velocity) through `graph`; writes a 48 kHz stereo float WAV to `aus`."""
+def render_hits(graph: Path, aus: Path, hits: list[tuple[int, float, float]], dauer_s: float, off_s: float,
+                knobs: dict[int, float] | None = None, stifte: list | None = None, wurzel: Path | None = None) -> None:
+    """Plays `hits` (note, seconds, velocity) through `graph`; writes a 48 kHz stereo float WAV to `aus`.
+    `knobs` maps a knob number to its travel 0..1, set before playing. `stifte` is the `stifte` array of a preset (pins
+    `[set, row, column, value]`, applied the way the studio does); `wurzel` is the sample root of graphs with file nodes."""
     programm = werkzeuge.cargo_beispiel("render_kit")
     liste = ",".join(f"{n}@{t}:{v}" for n, t, v in hits)
+    regler = [f"{nr}={w}" for nr, w in sorted((knobs or {}).items())]
+    extra: list[str] = []
+    if stifte:
+        extra += ["--stifte", json.dumps(stifte, separators=(",", ":"))]
+    if wurzel is not None:
+        extra += ["--wurzel", str(wurzel)]
     r = subprocess.run(["nice", "-n", "10", str(programm), str(graph), str(aus), "--hits", liste,
-                        "--dauer", str(dauer_s), "--off", str(off_s)], capture_output=True, text=True)
+                        "--dauer", str(dauer_s), "--off", str(off_s), *extra, *regler], capture_output=True, text=True)
     if r.returncode != 0:
         raise WerkzeugFehlt("render_kit", f"render_kit failed for {graph.name}: " + (r.stderr.strip() or f"exit {r.returncode}"))
+
+
+def render_rb(aus: Path, noten: list[tuple[int, float, float, float]], dauer_s: float, werte: dict) -> None:
+    """Plays `noten` (note, start s, gate s, velocity) through the RB-338 voice with the preset values `werte`
+    (lautstaerke = linear output gain, wellenform = square, cutoff Hz, resonanz, env_mod, decay s, accent); writes a mono float WAV."""
+    programm = werkzeuge.cargo_beispiel("rb_render", "rb_dsp")
+    liste = ",".join(f"{n}@{t}:{g}:{v}" for n, t, g, v in noten)
+    opt = ["--square", "1" if werte.get("wellenform") else "0"]
+    for schluessel, flagge in (("cutoff", "--cutoff"), ("resonanz", "--reso"), ("env_mod", "--envmod"), ("decay", "--decay"),
+                               ("accent", "--accent"), ("lautstaerke", "--vol")):
+        if schluessel in werte:
+            opt += [flagge, str(float(werte[schluessel]))]
+    r = subprocess.run(["nice", "-n", "10", str(programm), str(aus), "--notes", liste, "--dauer", str(dauer_s), *opt],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise WerkzeugFehlt("rb_render", "rb_render failed: " + (r.stderr.strip() or f"exit {r.returncode}"))

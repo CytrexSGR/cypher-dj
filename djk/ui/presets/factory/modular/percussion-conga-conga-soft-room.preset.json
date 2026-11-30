@@ -1,0 +1,39 @@
+{
+ "schema": 1,
+ "name": "Conga Soft Room",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "percussion-conga",
+ "werte": {
+  "knob1": 0.4,
+  "knob2": 0.35,
+  "knob3": 0.7,
+  "knob4": 0.8
+ },
+ "beschreibung": {
+  "art": "percussion",
+  "unterart": "conga",
+  "charakter": [
+   "soft",
+   "warm",
+   "wet"
+  ],
+  "genre": [
+   "downtempo",
+   "ambient",
+   "idm"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "Soft conga with a long decay in a roomy space: slow hand percussion for downtempo and ambient."
+ },
+ "tags": [
+  "percussion-conga"
+ ],
+ "notiz": "Source rule: recipe card `percussion.conga` (Welsh [B1] p. 82); longer decay, dark cutoff, room mix high; measured by render, not heard yet (2026-11-30).",
+ "angelegt": "2026-11-30T00:00:00.000Z",
+ "geaendert": "2026-11-30T00:00:00.000Z"
+}

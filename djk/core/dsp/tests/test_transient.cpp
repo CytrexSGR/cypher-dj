@@ -153,6 +153,13 @@ int main() {
         PRUEF(t->parameter().angriff_db == 24.0f);
         PRUEF(t->parameter().tempo_ms == 15.0f);
         p = TransientParameter{};
+        p.tempo_ms = 150.0f;   // the contract row ins/trans/<n>/tempo is 1..100 ms
+        t->setze(p);
+        PRUEF(t->parameter().tempo_ms == 100.0f);
+        p.tempo_ms = 0.2f;
+        t->setze(p);
+        PRUEF(t->parameter().tempo_ms == 1.0f);
+        p = TransientParameter{};
         p.angriff_db = 12.0f; p.halten_db = -12.0f; p.mix = 0.0f;
         t->setze(p);
         t->leeren();   // leeren() takes mix and output level to their set values at once

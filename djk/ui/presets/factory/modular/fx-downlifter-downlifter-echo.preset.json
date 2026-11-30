@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "name": "Downlifter Echo",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-downlifter",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.5,
+  "knob3": 0.5,
+  "knob4": 0.35,
+  "knob5": 0.9
+ },
+ "beschreibung": {
+  "art": "fx",
+  "unterart": "downlifter",
+  "charakter": [
+   "dark",
+   "wide",
+   "evolving"
+  ],
+  "genre": [
+   "techno",
+   "minimal",
+   "idm"
+  ],
+  "einsatz": [
+   "transition",
+   "breakdown"
+  ],
+  "energie": 3,
+  "text": "Falling noise sweep that throws its tail into the echo: the tail keeps repeating after the sweep is gone."
+ },
+ "tags": [
+  "fx-downlifter"
+ ],
+ "notiz": "Source rule: recipe card `fx.downlifter` (Snoman [B3] p. 301); delay at its maximum, fall time about 4 s; measured by render, not heard yet (2026-11-30).",
+ "angelegt": "2026-11-30T00:00:00.000Z",
+ "geaendert": "2026-11-30T00:00:00.000Z"
+}

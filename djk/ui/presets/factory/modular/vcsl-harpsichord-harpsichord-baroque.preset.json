@@ -1,0 +1,37 @@
+{
+ "schema": 1,
+ "name": "Harpsichord Baroque",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "vcsl-harpsichord",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 1.0
+ },
+ "beschreibung": {
+  "art": "keys",
+  "unterart": "piano",
+  "charakter": [
+   "bright",
+   "thin",
+   "tight"
+  ],
+  "genre": [
+   "idm",
+   "downtempo",
+   "ambient"
+  ],
+  "einsatz": [
+   "breakdown",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "English harpsichord from CC0 recordings: plucked, bright and short; counter lines and odd-meter figures."
+ },
+ "tags": [
+  "vcsl-harpsichord"
+ ],
+ "notiz": "VCSL (CC0) English harpsichord, normal sustains: ZuckermannKitHarpsi_Normal_Sus_<note>_rr1.wav for C2 E2 G#2 C3 E3 G#3 C4 E4 G#4 C5; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
+ "angelegt": "2026-11-30T00:00:00.000Z",
+ "geaendert": "2026-11-30T00:00:00.000Z"
+}

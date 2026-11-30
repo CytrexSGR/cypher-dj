@@ -25,6 +25,13 @@ export function pruefeRev(this: ProjSitzung, o: Offen, rev: unknown): void {
   if (rev !== o.projekt.rev) throw new ProjFehler(409, 'rev_veraltet', { rev: o.projekt.rev });
 }
 
+// The options of the command run that /proj/aendern and the read-only probe (session_mix.ts) share: the lookups of the session, nothing per call.
+export function aenderOptionen(this: ProjSitzung, o: Offen, quelle: Quelle): NonNullable<Parameters<typeof fuehreListeAus>[2]> {
+  return { geraetFx, quelle, ordner: path.resolve(this.projekte.wurzelPfad, o.slug), transienten: this.transienten, graphArt, steckfeldVon: steckfeldLookup,
+    kitDa, presetLies: this.presetLies, surgeBereich, surgePatchDa, pluginDa: (pl) => pl.format !== 'vst3' || fs.existsSync(pl.pfad),
+    musterUebersetze: uebersetzeAusCache, kitKlaenge, bkRegler: bkReglerVon, ...(this.pluginIndex ? { pluginIndex: this.pluginIndex } : {}) };
+}
+
 // `erwartet`: the project the caller means (the take collector); checked inside the serialized write, where the open project cannot change any more
 export function aendern(this: ProjSitzung, d: Koerper, quelle: Quelle, erwartet?: Offen): Promise<Antwort> {
   return this.seriell(async () => {
@@ -56,12 +63,7 @@ export function aendern(this: ProjSitzung, d: Koerper, quelle: Quelle, erwartet?
     if (this.offen !== o) throw new ProjFehler(409, 'projekt_gewechselt');
     this.pruefeRev(o, d.rev);
     // quelle: Herkunft für spur_neu (Spec 6.22)
-    const probe = fuehreListeAus(o.projekt, befehle, {
-      geraetFx, quelle, ordner: path.resolve(this.projekte.wurzelPfad, o.slug), transienten: this.transienten, graphArt, steckfeldVon: steckfeldLookup, kitDa,
-      presetLies: this.presetLies, surgeBereich,
-      surgePatchDa, pluginDa: (pl) => pl.format !== 'vst3' || fs.existsSync(pl.pfad),
-      musterUebersetze: uebersetzeAusCache, kitKlaenge, bkRegler: bkReglerVon, musterMeldung: (m) => musterBerichte.push(m),
-      ...(this.pluginIndex ? { pluginIndex: this.pluginIndex } : {}),
+    const probe = fuehreListeAus(o.projekt, befehle, { ...aenderOptionen.call(this, o, quelle), musterMeldung: (m) => musterBerichte.push(m),
       ...(surgeIst ? { surgeIst: surgeIst.ist, surgeFilter1An: surgeIst.filter1An } : {}) });
     if (probe.vor.length === 0) {
       this.starteAnalysen(o, quelle, wuensche, alt);
@@ -99,7 +101,8 @@ export function aendern(this: ProjSitzung, d: Koerper, quelle: Quelle, erwartet?
       (h) => aendere(o.verlauf, projekt, befehle as never, meta, h, { ergebnis: probe }), quellen, probe.betrifft_wiedergabe,
         probe.stift_aenderungen ?? [], probe.projekt);
     if (antwort.code === 200) this.starteAnalysen(o, quelle, wuensche, alt);
-    const alle = antwort.code === 200 ? [...hinweise, ...(probe.hinweise ?? []), ...this.einsRueckweg(o, d.befehle, quelle)] : hinweise;
+    const stufen = antwort.code === 200 ? await this.stromKompLiveAus(alt, o.projekt) : [];
+    const alle = antwort.code === 200 ? [...hinweise, ...(probe.hinweise ?? []), ...this.einsRueckweg(o, d.befehle, quelle), ...stufen] : hinweise;
     const mitMuster = (j: object): object => (musterBerichte.length ? { ...j, muster: musterBerichte } : j);   // strudel-clip: one report per generated clip
     return antwort.code === 200 && (alle.length || musterBerichte.length)
       ? { code: 200, j: mitMuster(alle.length ? { ...(antwort.j as object), hinweise: alle } : (antwort.j as object)) } : antwort;
@@ -143,6 +146,19 @@ export async function musterVorlauf(this: ProjSitzung, befehle: unknown[], proje
 // Slice 3b (D3, F6): Set 1.1.1 Here geht als Zeile art = eins in die Korrekturen des Decks, wenn der Bestand den Track kennt. Das Projekt ist da
 // schon geändert; ein Schreibfehler kippt es nicht, er kommt als Hinweis eins_rueckweg_fehler. Ohne Rückweg sagt eins_nur_hier, dass nur der Clip
 // sich änderte.
+// A komp insert that appears on a strom track takes erz/<n>/komp/* over from the live stream stage (stream_alias.ts): a live stage that is still on would
+// compress twice and could only be reached through strom/<n>/komp/an. So the stage is switched off (the core fades it out) and the answer says so.
+export async function stromKompLiveAus(this: ProjSitzung, alt: Projekt, neu: Projekt): Promise<Hinweis[]> {
+  const hat = (p: Projekt, s: { strom?: number }): boolean =>
+    p.spuren.some((x) => x.art === 'strom' && x.strom === s.strom && (x.inserts ?? []).some((i) => i.art === 'komp'));
+  const neue = neu.spuren.filter((s) => s.art === 'strom' && s.strom !== undefined && hat(neu, s) && !hat(alt, s)).map((s) => s.strom as number);
+  if (neue.length === 0) return [];
+  // housekeeping of the page, like the other core writes of this session
+  await this.kern.setzeRegler(neue.map((n) => ({ pfad: `strom/${n}/komp/an`, wert: 0 })), 'andreas');
+  return neue.map((n) => ({ index: 0, hinweis: 'strom_komp_live_aus', strom: n,
+    text: `the live stream compressor strom/${n}/komp/an was switched off: the project compressor of stream ${n} takes erz/${n}/komp/* over` }));
+}
+
 export function einsRueckweg(this: ProjSitzung, o: Offen, roh: unknown[], quelle: Quelle): Hinweis[] {
   const aus: Hinweis[] = [];
   roh.forEach((b, index) => {

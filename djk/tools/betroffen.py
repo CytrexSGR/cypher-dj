@@ -375,13 +375,19 @@ def plane(dateien, ui_shards=None, auswahl_fn=schnell.auswahl_voll, zeilen_fn=No
         s = suite_von(rel)
         if s:
             suites.add(s)
+            if rel.startswith(("djk/core/hand/", "djk/core/signalbox/")):
+                suites.add("core-hand")   # the standalone hand build (cmake -S djk/core/hand) compiles both folders on its own
             if rel.startswith("djk/start/") and rel.endswith(".py"):
                 suites.add("py-start")
         elif schnell.bereich(rel) is None:
             if harmlos(rel, not (REPO / rel).exists()):
                 nichts.append(rel)
             else:
-                gruende.append(f"{rel}: no suite covers this path")
+                leser = namen_leser([Path(rel).name], alle_pfade) if rel.startswith("djk/tests/") else []    # only the gate's own data folder; config and core inputs keep escalating
+                if leser:
+                    abgeleitet += leser     # a data file no area owns: the code that names it decides which tests run
+                else:
+                    gruende.append(f"{rel}: no suite covers this path")
     node, py, kern, luecken = auswahl_fn(dateien)
     for rel in luecken:
         if not harmlos(rel, not (REPO / rel).exists()):

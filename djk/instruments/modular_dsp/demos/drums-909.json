@@ -14,7 +14,7 @@
     {"id": "k_oh_decay", "art": "regler", "nr": 6, "min": 80, "max": 1800, "log": 1},
     {"id": "k_drive", "art": "regler", "nr": 7, "min": 0, "max": 1},
     {"id": "k_filter", "art": "regler", "nr": 8, "min": 0, "max": 1},
-    {"id": "k_kick_pdecay", "art": "regler", "nr": 9, "min": 2, "max": 100, "log": 1},
+    {"id": "k_kick_pdecay", "art": "regler", "nr": 9, "min": 2, "max": 100, "log": 1, "mitte": 10.5},
     {"id": "k_kick_click", "art": "regler", "nr": 10, "min": 0, "max": 1},
     {"id": "k_snare_decay", "art": "regler", "nr": 11, "min": 60, "max": 800, "log": 1},
     {"id": "k_snare_tone", "art": "regler", "nr": 12, "min": 0, "max": 1},

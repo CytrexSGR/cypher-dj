@@ -1,0 +1,37 @@
+{
+ "schema": 1,
+ "name": "Shaker Break Fast",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "percussion-shaker",
+ "werte": {
+  "knob1": 0.75,
+  "knob2": 0.15,
+  "knob3": 0.1
+ },
+ "beschreibung": {
+  "art": "percussion",
+  "unterart": "shaker",
+  "charakter": [
+   "bright",
+   "tight",
+   "dry"
+  ],
+  "genre": [
+   "dnb",
+   "breaks"
+  ],
+  "einsatz": [
+   "drop",
+   "build"
+  ],
+  "energie": 3,
+  "text": "Very short bright shaker for sixteenth runs at 170 bpm and broken-beat hats."
+ },
+ "tags": [
+  "percussion-shaker"
+ ],
+ "notiz": "Source rule: recipe card `percussion.shaker` (Welsh [B1] p. 85); shortest decay, high cutoff, dry; measured by render, not heard yet (2026-11-30).",
+ "angelegt": "2026-11-30T00:00:00.000Z",
+ "geaendert": "2026-11-30T00:00:00.000Z"
+}

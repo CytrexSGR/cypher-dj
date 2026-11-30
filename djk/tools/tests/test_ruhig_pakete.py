@@ -18,8 +18,17 @@ import alles_verteilen as av  # noqa: E402
 UI = REPO / "djk" / "ui" / "tests"
 
 
-def alles(*args, **kw):
-    return subprocess.run(["bash", str(ALLES), *args], capture_output=True, text=True, timeout=120, **kw)
+# alles.sh exports its run state (BETR = the --betroffen selection, ZIEL, REPO, PW_SCHLOSS); when the gate runs this file, an inner alles.sh
+# must not inherit them, or it narrows the quiet packages to the outer selection (CI 5365: sound_live.test.mjs missing).
+AUSSEN = ("BETR", "ZIEL", "REPO", "PW_SCHLOSS")
+
+
+def sauber(env=None):
+    return {k: v for k, v in (env or os.environ).items() if k not in AUSSEN}
+
+
+def alles(*args, env=None, **kw):
+    return subprocess.run(["bash", str(ALLES), *args], capture_output=True, text=True, timeout=120, env=sauber(env), **kw)
 
 
 def test_paket_listing_names_the_suites_of_each_package():

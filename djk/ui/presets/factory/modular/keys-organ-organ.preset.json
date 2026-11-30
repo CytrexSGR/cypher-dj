@@ -21,7 +21,11 @@
    "smooth",
    "clean"
   ],
-  "genre": [],
+  "genre": [
+   "house",
+   "garage",
+   "deep_house"
+  ],
   "einsatz": [
    "drop",
    "breakdown"

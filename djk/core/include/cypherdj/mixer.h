@@ -24,6 +24,7 @@
 #pragma once
 
 #include "cypherdj/comp.h"
+#include "cypherdj/stream_comp.h"
 #include "cypherdj/pult_table.h"
 #include <cmath>
 #include <cstdint>
@@ -91,6 +92,9 @@ struct MixZuweisung {
   int8_t feld = -1;                                      // MixRolle::komp: 0 an, 1 schwelle … 6 mix, 7 sc; MixRolle::werkzeug: field inside the tool
   MixWerkzeug werkzeug = MixWerkzeug::gate;               // only for MixRolle::werkzeug: the tool, feld is the field inside the tool
 };
+
+// strom/<n>/komp/<field> (feld 0..7: an ... sc, the order of the rows) as a mixer assignment: MixRolle::komp on the stream's slot after the strips (stream_comp.cpp)
+MixZuweisung strom_komp_zuweisung(const char* pfad, int feld) noexcept;
 
 class Mixer {
  public:
@@ -181,6 +185,11 @@ class Mixer {
   // Container core K3 (F3): the duck acts on the source buffers of stage 1, not on a mixer strip. l/r are the 16 stream buffers (index = stream - 1), `stroeme` the
   // 1-based streams to duck (DUCK_STROEME), n the frame count of this sub-block. Once per sub-block, after duck_ausloesen and BEFORE the streams are handed on.
   void duck_quellen(float* const* l, float* const* r, const int* stroeme, int ns, int n) noexcept;
+  // Live stream compressor (stream_comp.h): runs the compressors of the streams that are switched on in place over the 16 stream buffers (n samples each), once per sub-block after the duck.
+  // Nothing is touched while every strom/<n>/komp/an is 0 and the fades are over. strom_komp_gr_db(s): gain reduction of stream s + 1 in dB (0 when off), any thread.
+  void strom_stufen(float* const* l, float* const* r, int n) noexcept;
+  float strom_komp_gr_db(int s) const noexcept { return strom_komp_ ? strom_komp_->gr_db(s) : 0.0f; }
+  bool strom_komp_lief(int s) const noexcept { return strom_komp_ && strom_komp_->lief(s); }
   // Container core K3 (F3): the previewer service. The preview pair goes into the PFL sum only (never master, bus, send or beat FX), raw: no strip.
   void vorhoer_eingang(const float* l, const float* r, int n) noexcept;
   // Container core K3 (F3, D-K5): the production service. The sum of the arrangement goes into a hidden strip that is always neutral (fader 0 dB, every other
@@ -368,7 +377,8 @@ class Mixer {
   // Kompressor je Quellkanal (Plan 2026-10-11-effekt-sektion.md): zwischen verarbeite_vor und verarbeite_nach
   static constexpr int KOMP_FELDER = 8;                  // an, schwelle, ratio, attack, release, makeup, mix, sc
   std::unique_ptr<Komp> komp_[MIX_QUELLEN];              // im Konstruktor angelegt, nie im Callback
-  Wert komp_w_[MIX_QUELLEN][KOMP_FELDER];
+  static_assert(StromKomp::FELDER == KOMP_FELDER, "the stream compressor takes the fields of the strip compressor");
+  Wert komp_w_[MIX_QUELLEN + StromKomp::STROEME][KOMP_FELDER];   // the strips, then the 16 streams (strom/<n>/komp/<field>, kanal MIX_QUELLEN + n - 1)
   // 1.15 A1b: slots of the mix-tool controllers (value and per-sample course like the compressor's); A3 reads the gate and utility
   // fields, the multiband and limiter fields follow with their tasks. [channel][wz_versatz(tool) + field], and the one global spectrum source.
   Wert wz_w_[MIX_ZUEGE][WZ_FELDER_JE_KANAL];
@@ -429,6 +439,8 @@ class Mixer {
   void lim_block(int k, int n, bool an, const float* ein_l, const float* ein_r, float* l, float* r);
   void lim_zuruecksetzen(int b) noexcept;
   bool komp_lief_[MIX_QUELLEN] = {};
+  static_assert(StromKomp::MAX_BLOCK == MIX_BLOCK, "the stream compressor scratch is one mixer block");
+  std::unique_ptr<StromKomp> strom_komp_ = std::make_unique<StromKomp>();   // built with the mixer, never in the callback
   // Sleep state (see schlaf_schritt in mixer.cpp). stumm_[k]: the strip's tap and final output were exact zeros in its last awake block.
   bool schlaf_schritt(int k, int n, bool komp_an, bool gate_an, bool util_an, bool mb_laeuft, bool bk_an, int fzi);
   bool schlaf_an_ = true;

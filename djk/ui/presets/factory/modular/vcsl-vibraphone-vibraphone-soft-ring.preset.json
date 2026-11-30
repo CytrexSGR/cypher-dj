@@ -1,0 +1,37 @@
+{
+ "schema": 1,
+ "name": "Vibraphone Soft Ring",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "vcsl-vibraphone",
+ "werte": {
+  "knob1": 0.7997,
+  "knob2": 1.0
+ },
+ "beschreibung": {
+  "art": "keys",
+  "unterart": "mallet",
+  "charakter": [
+   "warm",
+   "soft",
+   "smooth"
+  ],
+  "genre": [
+   "downtempo",
+   "deep_house",
+   "ambient"
+  ],
+  "einsatz": [
+   "breakdown",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "Vibraphone with soft mallets and a long ring; chords and slow figures."
+ },
+ "tags": [
+  "vcsl-vibraphone"
+ ],
+ "notiz": "VCSL (CC0) vibraphone, soft mallets, velocity layer 2: Vibes_soft_<note>_v2_rr1_Main.wav for F2 A2 C3 E3 G3 B3 D4 F4 A4 C5 E5; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
+ "angelegt": "2026-11-30T00:00:00.000Z",
+ "geaendert": "2026-11-30T00:00:00.000Z"
+}

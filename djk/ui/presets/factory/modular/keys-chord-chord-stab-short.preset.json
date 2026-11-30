@@ -1,0 +1,39 @@
+{
+ "schema": 1,
+ "name": "Chord Stab Short",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "keys-chord",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.3,
+  "knob3": 0.05,
+  "knob4": 0.4,
+  "knob5": 0.2
+ },
+ "beschreibung": {
+  "art": "keys",
+  "unterart": "chord",
+  "charakter": [
+   "punchy",
+   "tight",
+   "bright"
+  ],
+  "genre": [
+   "house",
+   "tech_house",
+   "garage"
+  ],
+  "einsatz": [
+   "drop"
+  ],
+  "energie": 4,
+  "text": "Stacked saw chord with the shortest release: short stabs on the offbeat."
+ },
+ "tags": [
+  "keys-chord"
+ ],
+ "notiz": "Source rule: recipe card `keys.chord` (Welsh [B1] p. 94); shortest release, light detune, a little delay; measured by render, not heard yet (2026-11-30).",
+ "angelegt": "2026-11-30T00:00:00.000Z",
+ "geaendert": "2026-11-30T00:00:00.000Z"
+}

@@ -1,0 +1,2117 @@
+[
+ {
+  "graph": "vcsl-grand-piano",
+  "name": "Grand Piano Concert",
+  "knobs": {
+   "1": 0.5907,
+   "2": 1.0
+  },
+  "beschreibung": {
+   "art": "keys",
+   "unterart": "piano",
+   "charakter": [
+    "warm",
+    "clean",
+    "smooth"
+   ],
+   "genre": [
+    "downtempo",
+    "ambient",
+    "dnb"
+   ],
+   "einsatz": [
+    "intro",
+    "breakdown"
+   ],
+   "energie": 2,
+   "text": "Concert grand from CC0 recordings: thirteen zones, natural release, full tone; for slow chords and breakdowns."
+  },
+  "notiz": "VCSL (CC0) Steinway B sustains, close microphone, velocity layer 3: JHPiano_Sus_Close_<note>_vl3_rr1.wav for C2 E2 G#2 C3 E3 G#3 C4 E4 G#4 C5 E5 G#5 C6; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "vcsl-grand-piano",
+  "name": "Grand Piano House Stab",
+  "knobs": {
+   "1": 0.1374,
+   "2": 0.7211
+  },
+  "beschreibung": {
+   "art": "keys",
+   "unterart": "piano",
+   "charakter": [
+    "bright",
+    "punchy",
+    "tight"
+   ],
+   "genre": [
+    "house",
+    "deep_house",
+    "garage"
+   ],
+   "einsatz": [
+    "drop"
+   ],
+   "energie": 3,
+   "text": "Grand piano with a short release and a rounded top: minor seventh chord stabs for house and garage."
+  },
+  "notiz": "VCSL (CC0) Steinway B sustains, close microphone, velocity layer 3: JHPiano_Sus_Close_<note>_vl3_rr1.wav for C2 E2 G#2 C3 E3 G#3 C4 E4 G#4 C5 E5 G#5 C6; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "vcsl-upright-piano",
+  "name": "Upright Piano Felt",
+  "knobs": {
+   "1": 0.5678,
+   "2": 0.341
+  },
+  "beschreibung": {
+   "art": "keys",
+   "unterart": "piano",
+   "charakter": [
+    "warm",
+    "soft",
+    "smooth"
+   ],
+   "genre": [
+    "deep_house",
+    "downtempo",
+    "ambient"
+   ],
+   "einsatz": [
+    "intro",
+    "breakdown"
+   ],
+   "energie": 2,
+   "text": "Upright piano with the top rolled off: close, woody and soft; chords and slow lines."
+  },
+  "notiz": "VCSL (CC0) Knight upright sustains, velocity layer 1: Player_vl1_rr1_<note>.wav for A1 C#2 F2 A2 C#3 F3 A3 C#4 F4 A4 C#5 F5 A5; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "vcsl-upright-piano",
+  "name": "Upright Piano Dry",
+  "knobs": {
+   "1": 0.0844,
+   "2": 0.8368
+  },
+  "beschreibung": {
+   "art": "keys",
+   "unterart": "piano",
+   "charakter": [
+    "bright",
+    "tight",
+    "dry"
+   ],
+   "genre": [
+    "house",
+    "garage",
+    "disco"
+   ],
+   "einsatz": [
+    "drop"
+   ],
+   "energie": 3,
+   "text": "Dry upright piano with a very short release: choppy house chords and rolling piano riffs."
+  },
+  "notiz": "VCSL (CC0) Knight upright sustains, velocity layer 1: Player_vl1_rr1_<note>.wav for A1 C#2 F2 A2 C#3 F3 A3 C#4 F4 A4 C#5 F5 A5; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "vcsl-harpsichord",
+  "name": "Harpsichord Baroque",
+  "knobs": {
+   "1": 0.5,
+   "2": 1.0
+  },
+  "beschreibung": {
+   "art": "keys",
+   "unterart": "piano",
+   "charakter": [
+    "bright",
+    "thin",
+    "tight"
+   ],
+   "genre": [
+    "idm",
+    "downtempo",
+    "ambient"
+   ],
+   "einsatz": [
+    "breakdown",
+    "intro"
+   ],
+   "energie": 2,
+   "text": "English harpsichord from CC0 recordings: plucked, bright and short; counter lines and odd-meter figures."
+  },
+  "notiz": "VCSL (CC0) English harpsichord, normal sustains: ZuckermannKitHarpsi_Normal_Sus_<note>_rr1.wav for C2 E2 G#2 C3 E3 G#3 C4 E4 G#4 C5; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "vcsl-pipe-organ",
+  "name": "Organ Eight Foot",
+  "knobs": {
+   "1": 0.5,
+   "2": 1.0
+  },
+  "beschreibung": {
+   "art": "keys",
+   "unterart": "organ",
+   "charakter": [
+    "warm",
+    "smooth",
+    "clean"
+   ],
+   "genre": [
+    "house",
+    "deep_house",
+    "garage"
+   ],
+   "einsatz": [
+    "drop",
+    "intro"
+   ],
+   "energie": 3,
+   "text": "Single 8-foot flue rank with a looped sustain: organ chords and stabs for house and garage."
+  },
+  "notiz": "VCSL (CC0) Renaissance organ 8': RenOrgan_8foot_Room_<note>_rr1.wav for C1 E1 G#1 C2 E2 G#2 C3 E3 G#3 C4 E4 G#4 C5 E5; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "vcsl-pipe-organ",
+  "name": "Organ Long Hall",
+  "knobs": {
+   "1": 0.9117,
+   "2": 0.2056
+  },
+  "beschreibung": {
+   "art": "keys",
+   "unterart": "organ",
+   "charakter": [
+    "soft",
+    "dark",
+    "warm"
+   ],
+   "genre": [
+    "ambient",
+    "downtempo"
+   ],
+   "einsatz": [
+    "intro",
+    "breakdown"
+   ],
+   "energie": 1,
+   "text": "The 8-foot rank with a long release and a closed top: a held organ bed for ambient work."
+  },
+  "notiz": "VCSL (CC0) Renaissance organ 8': RenOrgan_8foot_Room_<note>_rr1.wav for C1 E1 G#1 C2 E2 G#2 C3 E3 G#3 C4 E4 G#4 C5 E5; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "vcsl-vibraphone",
+  "name": "Vibraphone Soft Ring",
+  "knobs": {
+   "1": 0.7997,
+   "2": 1.0
+  },
+  "beschreibung": {
+   "art": "keys",
+   "unterart": "mallet",
+   "charakter": [
+    "warm",
+    "soft",
+    "smooth"
+   ],
+   "genre": [
+    "downtempo",
+    "deep_house",
+    "ambient"
+   ],
+   "einsatz": [
+    "breakdown",
+    "intro"
+   ],
+   "energie": 2,
+   "text": "Vibraphone with soft mallets and a long ring; chords and slow figures."
+  },
+  "notiz": "VCSL (CC0) vibraphone, soft mallets, velocity layer 2: Vibes_soft_<note>_v2_rr1_Main.wav for F2 A2 C3 E3 G3 B3 D4 F4 A4 C5 E5; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "vcsl-vibraphone",
+  "name": "Vibraphone Short",
+  "knobs": {
+   "1": 0.2847,
+   "2": 1.0
+  },
+  "beschreibung": {
+   "art": "keys",
+   "unterart": "mallet",
+   "charakter": [
+    "bright",
+    "tight",
+    "clean"
+   ],
+   "genre": [
+    "dnb",
+    "idm",
+    "downtempo"
+   ],
+   "einsatz": [
+    "drop",
+    "build"
+   ],
+   "energie": 3,
+   "text": "Vibraphone damped after a short release: tight mallet figures for liquid and broken beats."
+  },
+  "notiz": "VCSL (CC0) vibraphone, soft mallets, velocity layer 2: Vibes_soft_<note>_v2_rr1_Main.wav for F2 A2 C3 E3 G3 B3 D4 F4 A4 C5 E5; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "bass-rolling",
+  "name": "Rolling Trance Offbeat",
+  "knobs": {
+   "1": 0.55,
+   "2": 0.3,
+   "3": 0.4,
+   "4": 0.25,
+   "5": 0.6
+  },
+  "beschreibung": {
+   "art": "bass",
+   "unterart": "rolling",
+   "charakter": [
+    "tight",
+    "punchy",
+    "deep"
+   ],
+   "genre": [
+    "trance",
+    "progressive"
+   ],
+   "einsatz": [
+    "drop"
+   ],
+   "energie": 4,
+   "text": "Short rolling bass with a quick decay: the three-note offbeat figure under a trance groove."
+  },
+  "notiz": "Source rule: recipe card `bass.rolling` (Snoman [B3] p. 443); short decay, more sub, medium cutoff; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "bass-sub",
+  "name": "Sub Progressive Tight",
+  "knobs": {
+   "1": 0.5,
+   "2": 0.3,
+   "3": 0.5,
+   "4": 0.3,
+   "5": 0.2
+  },
+  "beschreibung": {
+   "art": "bass",
+   "unterart": "sub",
+   "charakter": [
+    "deep",
+    "tight",
+    "clean"
+   ],
+   "genre": [
+    "progressive",
+    "trance",
+    "tech_house"
+   ],
+   "einsatz": [
+    "drop",
+    "intro"
+   ],
+   "energie": 3,
+   "text": "Clean sub with a short decay and a little upper octave: a quiet foundation for progressive tracks."
+  },
+  "notiz": "Source rule: recipe card `bass.sub` (Snoman [B3] p. 443); short decay and release, little upper octave; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "bass-sub",
+  "name": "Sub Drone Soft",
+  "knobs": {
+   "1": 0.4,
+   "2": 0.1,
+   "3": 0.4,
+   "4": 0.9,
+   "5": 0.6
+  },
+  "beschreibung": {
+   "art": "bass",
+   "unterart": "sub",
+   "charakter": [
+    "deep",
+    "soft",
+    "smooth"
+   ],
+   "genre": [
+    "ambient",
+    "downtempo"
+   ],
+   "einsatz": [
+    "intro",
+    "breakdown"
+   ],
+   "energie": 1,
+   "text": "Soft sub with the longest decay and almost no upper octave: a held low note under pads."
+  },
+  "notiz": "Source rule: recipe card `bass.sub` (Snoman [B3] p. 443); long decay and release, lowest upper octave; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "bass-analog",
+  "name": "Analog Warm Slow",
+  "knobs": {
+   "1": 0.35,
+   "2": 0.2,
+   "3": 0.8,
+   "4": 0.4
+  },
+  "beschreibung": {
+   "art": "bass",
+   "unterart": "analog",
+   "charakter": [
+    "warm",
+    "soft",
+    "smooth"
+   ],
+   "genre": [
+    "downtempo",
+    "ambient",
+    "idm"
+   ],
+   "einsatz": [
+    "intro",
+    "breakdown"
+   ],
+   "energie": 2,
+   "text": "Warm analog bass with a closed filter and a slow release: slow notes for downtempo and ambient."
+  },
+  "notiz": "Source rule: recipe card `bass.analog` (Snoman [B3] p. 294); low cutoff, long release, some chorus; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "fx-riser",
+  "name": "Riser Short",
+  "knobs": {
+   "1": 0.6,
+   "2": 0.25,
+   "3": 0.5,
+   "4": 0.3
+  },
+  "beschreibung": {
+   "art": "fx",
+   "unterart": "riser",
+   "charakter": [
+    "bright",
+    "tight",
+    "aggressive"
+   ],
+   "genre": [
+    "techno",
+    "tech_house",
+    "house"
+   ],
+   "einsatz": [
+    "build",
+    "transition"
+   ],
+   "energie": 3,
+   "text": "Two second noise riser, bright band-pass sweep and a small tail; hold the key about two seconds for the lift into the next bar group."
+  },
+  "notiz": "Source rule: recipe card `fx.riser` (Snoman [B3] p. 301); rise time moved to about 2 s, brighter start, less hall; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "fx-riser",
+  "name": "Riser Long Climb",
+  "knobs": {
+   "1": 0.35,
+   "2": 0.78,
+   "3": 0.7,
+   "4": 0.6
+  },
+  "beschreibung": {
+   "art": "fx",
+   "unterart": "riser",
+   "charakter": [
+    "wide",
+    "evolving",
+    "wet"
+   ],
+   "genre": [
+    "trance",
+    "progressive"
+   ],
+   "einsatz": [
+    "build"
+   ],
+   "energie": 4,
+   "text": "Eight second noise riser that opens slowly from a dark start into a long hall: for the build before a trance drop."
+  },
+  "notiz": "Source rule: recipe card `fx.riser` (Snoman [B3] p. 301); rise time about 9 s, darker start, more hall; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "fx-riser",
+  "name": "Riser Snap",
+  "knobs": {
+   "1": 0.8,
+   "2": 0.12,
+   "3": 0.8,
+   "4": 0.15
+  },
+  "beschreibung": {
+   "art": "fx",
+   "unterart": "riser",
+   "charakter": [
+    "bright",
+    "dry",
+    "aggressive"
+   ],
+   "genre": [
+    "dnb",
+    "breaks",
+    "dubstep"
+   ],
+   "einsatz": [
+    "build",
+    "transition"
+   ],
+   "energie": 4,
+   "text": "Very short bright riser, about 1.5 s and almost dry; hold the key as long as the rise for the snap before a drum fill."
+  },
+  "notiz": "Source rule: recipe card `fx.riser` (Snoman [B3] p. 301); rise time about 1.5 s, high start, almost no hall; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "fx-riser",
+  "name": "Riser Wash",
+  "knobs": {
+   "1": 0.3,
+   "2": 0.65,
+   "3": 0.4,
+   "4": 0.85
+  },
+  "beschreibung": {
+   "art": "fx",
+   "unterart": "riser",
+   "charakter": [
+    "soft",
+    "airy",
+    "wet",
+    "evolving"
+   ],
+   "genre": [
+    "ambient",
+    "downtempo",
+    "idm"
+   ],
+   "einsatz": [
+    "intro",
+    "breakdown"
+   ],
+   "energie": 2,
+   "text": "Slow swell of filtered noise inside a deep hall, six seconds; a wash that lifts a scene without a hard edge."
+  },
+  "notiz": "Source rule: recipe card `fx.riser` (Snoman [B3] p. 301); rise time about 6 s, low start, hall near its maximum; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "fx-downlifter",
+  "name": "Downlifter Short",
+  "knobs": {
+   "1": 0.55,
+   "2": 0.25,
+   "3": 0.5,
+   "4": 0.3,
+   "5": 0.2
+  },
+  "beschreibung": {
+   "art": "fx",
+   "unterart": "downlifter",
+   "charakter": [
+    "smooth",
+    "tight",
+    "bright"
+   ],
+   "genre": [
+    "house",
+    "garage",
+    "tech_house"
+   ],
+   "einsatz": [
+    "transition",
+    "breakdown"
+   ],
+   "energie": 3,
+   "text": "Two second falling noise sweep with a short tail; hold the key for the fall, then it sits on the last beats of a section."
+  },
+  "notiz": "Source rule: recipe card `fx.downlifter` (Snoman [B3] p. 301); fall time about 2 s, little hall, a touch of delay; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "fx-downlifter",
+  "name": "Downlifter Long Fall",
+  "knobs": {
+   "1": 0.4,
+   "2": 0.78,
+   "3": 0.6,
+   "4": 0.6,
+   "5": 0.5
+  },
+  "beschreibung": {
+   "art": "fx",
+   "unterart": "downlifter",
+   "charakter": [
+    "wide",
+    "wet",
+    "evolving"
+   ],
+   "genre": [
+    "trance",
+    "progressive"
+   ],
+   "einsatz": [
+    "breakdown",
+    "transition"
+   ],
+   "energie": 3,
+   "text": "Long falling sweep, about eight seconds, into a wide hall: takes the energy out of a trance section."
+  },
+  "notiz": "Source rule: recipe card `fx.downlifter` (Snoman [B3] p. 301); fall time about 9 s, more hall; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "fx-downlifter",
+  "name": "Downlifter Echo",
+  "knobs": {
+   "1": 0.5,
+   "2": 0.5,
+   "3": 0.5,
+   "4": 0.35,
+   "5": 0.9
+  },
+  "beschreibung": {
+   "art": "fx",
+   "unterart": "downlifter",
+   "charakter": [
+    "dark",
+    "wide",
+    "evolving"
+   ],
+   "genre": [
+    "techno",
+    "minimal",
+    "idm"
+   ],
+   "einsatz": [
+    "transition",
+    "breakdown"
+   ],
+   "energie": 3,
+   "text": "Falling noise sweep that throws its tail into the echo: the tail keeps repeating after the sweep is gone."
+  },
+  "notiz": "Source rule: recipe card `fx.downlifter` (Snoman [B3] p. 301); delay at its maximum, fall time about 4 s; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "fx-downlifter",
+  "name": "Downlifter Snap",
+  "knobs": {
+   "1": 0.85,
+   "2": 0.12,
+   "3": 0.8,
+   "4": 0.1,
+   "5": 0.5
+  },
+  "beschreibung": {
+   "art": "fx",
+   "unterart": "downlifter",
+   "charakter": [
+    "bright",
+    "dry",
+    "punchy"
+   ],
+   "genre": [
+    "dnb",
+    "breaks",
+    "dubstep"
+   ],
+   "einsatz": [
+    "transition"
+   ],
+   "energie": 4,
+   "text": "Quick falling sweep under two seconds, nearly dry; hold the key for the fall to close a drum fill into a halftime drop."
+  },
+  "notiz": "Source rule: recipe card `fx.downlifter` (Snoman [B3] p. 301); fall time under 2 s, bright and dry; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "fx-impact",
+  "name": "Impact Sub Drop",
+  "knobs": {
+   "1": 0.2,
+   "2": 0.8,
+   "3": 0.8,
+   "4": 0.1,
+   "5": 0.3,
+   "6": 0.5
+  },
+  "beschreibung": {
+   "art": "fx",
+   "unterart": "impact",
+   "charakter": [
+    "deep",
+    "thick",
+    "punchy"
+   ],
+   "genre": [
+    "dubstep",
+    "dnb",
+    "breaks"
+   ],
+   "einsatz": [
+    "drop"
+   ],
+   "energie": 5,
+   "text": "Low impact with a long pitch fall and a long decay: a sub boom on the first beat of a drop."
+  },
+  "notiz": "Source rule: recipe card `fx.impact` (derived); low tune, large pitch drop, long decay, little debris; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "fx-impact",
+  "name": "Impact Short Hit",
+  "knobs": {
+   "1": 0.6,
+   "2": 0.4,
+   "3": 0.2,
+   "4": 0.3,
+   "5": 0.65,
+   "6": 0.15
+  },
+  "beschreibung": {
+   "art": "fx",
+   "unterart": "impact",
+   "charakter": [
+    "punchy",
+    "tight",
+    "dry"
+   ],
+   "genre": [
+    "techno",
+    "tech_house",
+    "house"
+   ],
+   "einsatz": [
+    "drop",
+    "transition"
+   ],
+   "energie": 4,
+   "text": "Short driven hit with a small pitch fall and almost no hall: accent for the downbeat after a break."
+  },
+  "notiz": "Source rule: recipe card `fx.impact` (derived); short decay, more drive, hall nearly off; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "fx-impact",
+  "name": "Impact Cinema",
+  "knobs": {
+   "1": 0.35,
+   "2": 0.7,
+   "3": 0.95,
+   "4": 0.65,
+   "5": 0.2,
+   "6": 0.8
+  },
+  "beschreibung": {
+   "art": "fx",
+   "unterart": "impact",
+   "charakter": [
+    "wide",
+    "wet",
+    "thick"
+   ],
+   "genre": [
+    "trance",
+    "progressive",
+    "ambient"
+   ],
+   "einsatz": [
+    "drop",
+    "breakdown"
+   ],
+   "energie": 4,
+   "text": "Large impact with debris and a three second decay into a big hall: marks a section change in slow music."
+  },
+  "notiz": "Source rule: recipe card `fx.impact` (derived); longest decay, more debris, hall at 80 percent; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "fx-noise",
+  "name": "Noise Sweep Slow",
+  "knobs": {
+   "1": 0.5,
+   "2": 0.5,
+   "3": 0.15,
+   "4": 0.8,
+   "5": 0.5
+  },
+  "beschreibung": {
+   "art": "fx",
+   "unterart": "noise",
+   "charakter": [
+    "airy",
+    "smooth",
+    "wide"
+   ],
+   "genre": [
+    "house",
+    "deep_house",
+    "progressive"
+   ],
+   "einsatz": [
+    "intro",
+    "build"
+   ],
+   "energie": 2,
+   "text": "Slow swelling noise bed that fades in over more than a second; a sweep under a long build."
+  },
+  "notiz": "Source rule: recipe card `fx.noise` (Welsh [B1] p. 108); slow swell rate, long attack, medium hall; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "fx-noise",
+  "name": "Noise Wind Dark",
+  "knobs": {
+   "1": 0.25,
+   "2": 0.5,
+   "3": 0.3,
+   "4": 0.6,
+   "5": 0.7
+  },
+  "beschreibung": {
+   "art": "fx",
+   "unterart": "noise",
+   "charakter": [
+    "dark",
+    "soft",
+    "wet",
+    "evolving"
+   ],
+   "genre": [
+    "ambient",
+    "downtempo",
+    "minimal"
+   ],
+   "einsatz": [
+    "intro",
+    "breakdown"
+   ],
+   "energie": 1,
+   "text": "Dark wind: low-passed noise with a slow swell in a deep hall; fills the gaps in sparse tracks."
+  },
+  "notiz": "Source rule: recipe card `fx.noise` (Welsh [B1] p. 108); low cutoff, slow swell, deep hall; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "fx-noise",
+  "name": "Noise Sweep Bright",
+  "knobs": {
+   "1": 0.85,
+   "2": 0.5,
+   "3": 0.7,
+   "4": 0.45,
+   "5": 0.3
+  },
+  "beschreibung": {
+   "art": "fx",
+   "unterart": "noise",
+   "charakter": [
+    "bright",
+    "airy",
+    "aggressive"
+   ],
+   "genre": [
+    "techno",
+    "tech_house",
+    "dnb"
+   ],
+   "einsatz": [
+    "build",
+    "transition"
+   ],
+   "energie": 3,
+   "text": "Bright noise with a fast swell: the hat-like hiss that opens before a drop."
+  },
+  "notiz": "Source rule: recipe card `fx.noise` (Welsh [B1] p. 108); high cutoff, fast swell rate, short attack; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "percussion-shaker",
+  "name": "Shaker Trance Open",
+  "knobs": {
+   "1": 0.7,
+   "2": 0.7,
+   "3": 0.3
+  },
+  "beschreibung": {
+   "art": "percussion",
+   "unterart": "shaker",
+   "charakter": [
+    "bright",
+    "airy",
+    "thin"
+   ],
+   "genre": [
+    "trance",
+    "progressive"
+   ],
+   "einsatz": [
+    "drop",
+    "build"
+   ],
+   "energie": 3,
+   "text": "Open shaker with a longer decay and a bright top: fills the offbeat gaps of a trance groove."
+  },
+  "notiz": "Source rule: recipe card `percussion.shaker` (Welsh [B1] p. 85); longer decay, high cutoff; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "percussion-tom",
+  "name": "Tom Trance Fill",
+  "knobs": {
+   "1": 0.6,
+   "2": 0.5,
+   "3": 0.35,
+   "4": 0.5,
+   "5": 0.2
+  },
+  "beschreibung": {
+   "art": "percussion",
+   "unterart": "tom",
+   "charakter": [
+    "punchy",
+    "tight",
+    "dry"
+   ],
+   "genre": [
+    "trance",
+    "progressive"
+   ],
+   "einsatz": [
+    "build",
+    "transition"
+   ],
+   "energie": 3,
+   "text": "Tight mid tom with a short pitch fall: for fills at the end of eight-bar phrases."
+  },
+  "notiz": "Source rule: recipe card `percussion.tom` (Welsh [B1] p. 83); mid tune, short decay, little room; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "percussion-metallic",
+  "name": "Metallic Offbeat Tick",
+  "knobs": {
+   "1": 0.75,
+   "2": 0.3,
+   "3": 0.2,
+   "4": 0.4
+  },
+  "beschreibung": {
+   "art": "percussion",
+   "unterart": "metallic",
+   "charakter": [
+    "metallic",
+    "bright",
+    "tight"
+   ],
+   "genre": [
+    "trance",
+    "progressive",
+    "tech_house"
+   ],
+   "einsatz": [
+    "drop"
+   ],
+   "energie": 3,
+   "text": "Short high metal tick for the offbeat: sits between kick and hat without covering either."
+  },
+  "notiz": "Source rule: recipe card `percussion.metallic` (Welsh [B1] p. 87); tune up, short decay, little room; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "percussion-rim",
+  "name": "Rim Progressive Click",
+  "knobs": {
+   "1": 0.55,
+   "2": 0.5,
+   "3": 0.2,
+   "4": 0.3
+  },
+  "beschreibung": {
+   "art": "percussion",
+   "unterart": "rim",
+   "charakter": [
+    "tight",
+    "dry",
+    "bright"
+   ],
+   "genre": [
+    "progressive",
+    "trance",
+    "minimal"
+   ],
+   "einsatz": [
+    "drop",
+    "intro"
+   ],
+   "energie": 2,
+   "text": "Dry rim click with a short decay: the quiet ticking pattern between the main drums."
+  },
+  "notiz": "Source rule: recipe card `percussion.rim` (Welsh [B1] p. 88); short decay, medium cutoff, little room; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "percussion-shaker",
+  "name": "Shaker Break Fast",
+  "knobs": {
+   "1": 0.75,
+   "2": 0.15,
+   "3": 0.1
+  },
+  "beschreibung": {
+   "art": "percussion",
+   "unterart": "shaker",
+   "charakter": [
+    "bright",
+    "tight",
+    "dry"
+   ],
+   "genre": [
+    "dnb",
+    "breaks"
+   ],
+   "einsatz": [
+    "drop",
+    "build"
+   ],
+   "energie": 3,
+   "text": "Very short bright shaker for sixteenth runs at 170 bpm and broken-beat hats."
+  },
+  "notiz": "Source rule: recipe card `percussion.shaker` (Welsh [B1] p. 85); shortest decay, high cutoff, dry; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "percussion-conga",
+  "name": "Conga Dry Break",
+  "knobs": {
+   "1": 0.55,
+   "2": 0.6,
+   "3": 0.25,
+   "4": 0.1
+  },
+  "beschreibung": {
+   "art": "percussion",
+   "unterart": "conga",
+   "charakter": [
+    "dry",
+    "warm",
+    "tight"
+   ],
+   "genre": [
+    "breaks",
+    "dnb",
+    "garage"
+   ],
+   "einsatz": [
+    "drop"
+   ],
+   "energie": 3,
+   "text": "Dry conga with a short decay: ghost-note percussion for broken beats and liquid dnb."
+  },
+  "notiz": "Source rule: recipe card `percussion.conga` (Welsh [B1] p. 82); short decay, closed cutoff, dry; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "percussion-rim",
+  "name": "Rim Snap Break",
+  "knobs": {
+   "1": 0.8,
+   "2": 0.7,
+   "3": 0.15,
+   "4": 0.1
+  },
+  "beschreibung": {
+   "art": "percussion",
+   "unterart": "rim",
+   "charakter": [
+    "bright",
+    "punchy",
+    "dry"
+   ],
+   "genre": [
+    "dnb",
+    "breaks",
+    "dubstep"
+   ],
+   "einsatz": [
+    "drop"
+   ],
+   "energie": 3,
+   "text": "Bright, hard rim snap: a second snare accent for halftime and dubstep patterns."
+  },
+  "notiz": "Source rule: recipe card `percussion.rim` (Welsh [B1] p. 88); high cutoff, more env amount, short decay; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "percussion-conga",
+  "name": "Conga Soft Room",
+  "knobs": {
+   "1": 0.4,
+   "2": 0.35,
+   "3": 0.7,
+   "4": 0.8
+  },
+  "beschreibung": {
+   "art": "percussion",
+   "unterart": "conga",
+   "charakter": [
+    "soft",
+    "warm",
+    "wet"
+   ],
+   "genre": [
+    "downtempo",
+    "ambient",
+    "idm"
+   ],
+   "einsatz": [
+    "intro",
+    "breakdown"
+   ],
+   "energie": 2,
+   "text": "Soft conga with a long decay in a roomy space: slow hand percussion for downtempo and ambient."
+  },
+  "notiz": "Source rule: recipe card `percussion.conga` (Welsh [B1] p. 82); longer decay, dark cutoff, room mix high; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "percussion-metallic",
+  "name": "Metallic Bell Tick",
+  "knobs": {
+   "1": 0.3,
+   "2": 0.85,
+   "3": 0.7,
+   "4": 0.5
+  },
+  "beschreibung": {
+   "art": "percussion",
+   "unterart": "metallic",
+   "charakter": [
+    "metallic",
+    "soft",
+    "wet"
+   ],
+   "genre": [
+    "ambient",
+    "idm",
+    "downtempo"
+   ],
+   "einsatz": [
+    "breakdown",
+    "intro"
+   ],
+   "energie": 2,
+   "text": "Metal tick with a long, ringing decay in a room: sparse bell-like accents."
+  },
+  "notiz": "Source rule: recipe card `percussion.metallic` (Welsh [B1] p. 87); tune down, long decay, room mix high; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "percussion-tom",
+  "name": "Tom Soft Low",
+  "knobs": {
+   "1": 0.25,
+   "2": 0.3,
+   "3": 0.75,
+   "4": 0.5,
+   "5": 0.7
+  },
+  "beschreibung": {
+   "art": "percussion",
+   "unterart": "tom",
+   "charakter": [
+    "deep",
+    "soft",
+    "warm"
+   ],
+   "genre": [
+    "downtempo",
+    "ambient"
+   ],
+   "einsatz": [
+    "intro",
+    "breakdown"
+   ],
+   "energie": 2,
+   "text": "Low tom with a slow decay and warm room: a heartbeat figure under pads."
+  },
+  "notiz": "Source rule: recipe card `percussion.tom` (Welsh [B1] p. 83); low tune, long decay, room mix high; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "percussion-tom",
+  "name": "Tom Techno Low",
+  "knobs": {
+   "1": 0.3,
+   "2": 0.45,
+   "3": 0.4,
+   "4": 0.5,
+   "5": 0.2
+  },
+  "beschreibung": {
+   "art": "percussion",
+   "unterart": "tom",
+   "charakter": [
+    "deep",
+    "tight",
+    "dry"
+   ],
+   "genre": [
+    "techno",
+    "minimal"
+   ],
+   "einsatz": [
+    "drop"
+   ],
+   "energie": 3,
+   "text": "Low, dry tom for rolling techno patterns: tuned near the kick so it supports it."
+  },
+  "notiz": "Source rule: recipe card `percussion.tom` (Welsh [B1] p. 83); low tune, short decay, dry; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "percussion-rim",
+  "name": "Rim Click House",
+  "knobs": {
+   "1": 0.6,
+   "2": 0.4,
+   "3": 0.3,
+   "4": 0.35
+  },
+  "beschreibung": {
+   "art": "percussion",
+   "unterart": "rim",
+   "charakter": [
+    "tight",
+    "warm",
+    "dry"
+   ],
+   "genre": [
+    "house",
+    "garage",
+    "disco"
+   ],
+   "einsatz": [
+    "drop",
+    "intro"
+   ],
+   "energie": 2,
+   "text": "Warm rim click with a short room: the side stick on the offbeat in a house groove."
+  },
+  "notiz": "Source rule: recipe card `percussion.rim` (Welsh [B1] p. 88); medium cutoff and decay, small room; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "drums-909",
+  "name": "Trance Rolling Kit",
+  "knobs": {
+   "1": 0.5,
+   "2": 0.45,
+   "3": 0.7,
+   "4": 0.4,
+   "5": 0.5,
+   "6": 0.35,
+   "7": 0.25,
+   "8": 0.5,
+   "9": 0.4,
+   "10": 0.7,
+   "11": 0.35,
+   "12": 0.5,
+   "13": 0.55,
+   "14": 0.5,
+   "15": 0.5,
+   "16": 0.5,
+   "17": 0.5,
+   "18": 0.5,
+   "19": 0.5,
+   "20": 0.7,
+   "21": 0.5,
+   "22": 0.3,
+   "23": 0.5,
+   "24": 0.5,
+   "25": 0.5,
+   "26": 0.5,
+   "27": 0.5,
+   "28": 0.5,
+   "29": 0.5,
+   "30": 0.5,
+   "31": 0.5,
+   "32": 0.5,
+   "33": 0.5,
+   "34": 0.5,
+   "35": 0.5,
+   "36": 0.5,
+   "37": 0.5,
+   "38": 0.5,
+   "39": 0.5
+  },
+  "beschreibung": {
+   "art": "drums",
+   "unterart": "kit",
+   "charakter": [
+    "punchy",
+    "bright",
+    "tight"
+   ],
+   "genre": [
+    "trance",
+    "progressive"
+   ],
+   "einsatz": [
+    "drop"
+   ],
+   "energie": 4,
+   "text": "Round kick with a clear click, tight hats and a long clap: a straight four on the floor for 138 bpm."
+  },
+  "notiz": "Variation of the factory graph `drums-909`: kick, hat and clap settings for 138 bpm; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "drums-909",
+  "name": "Progressive Soft Kit",
+  "knobs": {
+   "1": 0.4,
+   "2": 0.55,
+   "3": 0.5,
+   "4": 0.3,
+   "5": 0.5,
+   "6": 0.45,
+   "7": 0.15,
+   "8": 0.5,
+   "9": 0.5,
+   "10": 0.4,
+   "11": 0.45,
+   "12": 0.5,
+   "13": 0.65,
+   "14": 0.5,
+   "15": 0.5,
+   "16": 0.5,
+   "17": 0.5,
+   "18": 0.5,
+   "19": 0.5,
+   "20": 0.45,
+   "21": 0.5,
+   "22": 0.35,
+   "23": 0.5,
+   "24": 0.5,
+   "25": 0.5,
+   "26": 0.5,
+   "27": 0.5,
+   "28": 0.5,
+   "29": 0.5,
+   "30": 0.5,
+   "31": 0.5,
+   "32": 0.5,
+   "33": 0.5,
+   "34": 0.5,
+   "35": 0.5,
+   "36": 0.5,
+   "37": 0.5,
+   "38": 0.5,
+   "39": 0.5
+  },
+  "beschreibung": {
+   "art": "drums",
+   "unterart": "kit",
+   "charakter": [
+    "warm",
+    "soft",
+    "smooth"
+   ],
+   "genre": [
+    "progressive",
+    "trance",
+    "deep_house"
+   ],
+   "einsatz": [
+    "intro",
+    "drop"
+   ],
+   "energie": 3,
+   "text": "Warm, softer kick with less click, long smooth clap and rounded hats: for progressive builds and long intros."
+  },
+  "notiz": "Variation of the factory graph `drums-909`: softer kick, lower drive, longer clap; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "drums-808",
+  "name": "Garage Shuffle Kit",
+  "knobs": {
+   "1": 0.45,
+   "2": 0.45,
+   "3": 0.5,
+   "4": 0.6,
+   "5": 0.5,
+   "6": 0.35,
+   "7": 0.2,
+   "8": 0.5,
+   "9": 0.5,
+   "10": 0.5,
+   "11": 0.35,
+   "12": 0.5,
+   "13": 0.45,
+   "14": 0.5,
+   "15": 0.5,
+   "16": 0.5,
+   "17": 0.5,
+   "18": 0.5,
+   "19": 0.5,
+   "20": 0.5,
+   "21": 0.3,
+   "22": 0.5,
+   "23": 0.5,
+   "24": 0.5,
+   "25": 0.5,
+   "26": 0.5,
+   "27": 0.5,
+   "28": 0.5,
+   "29": 0.5,
+   "30": 0.5,
+   "31": 0.5,
+   "32": 0.5,
+   "33": 0.5,
+   "34": 0.5,
+   "35": 0.5,
+   "36": 0.5,
+   "37": 0.5,
+   "38": 0.5,
+   "39": 0.5
+  },
+  "beschreibung": {
+   "art": "drums",
+   "unterart": "kit",
+   "charakter": [
+    "warm",
+    "punchy",
+    "dry"
+   ],
+   "genre": [
+    "garage",
+    "house",
+    "deep_house"
+   ],
+   "einsatz": [
+    "drop",
+    "intro"
+   ],
+   "energie": 3,
+   "text": "808-style kit with a round kick, dry snare and short hats: shuffled house and garage patterns."
+  },
+  "notiz": "Variation of the factory graph `drums-808`: kick, snare and hat settings for shuffled patterns; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "keys-electric-piano",
+  "name": "EP Deep House Min7",
+  "knobs": {
+   "1": 0.55,
+   "2": 0.5,
+   "3": 0.5,
+   "4": 0.3
+  },
+  "beschreibung": {
+   "art": "keys",
+   "unterart": "electric_piano",
+   "charakter": [
+    "warm",
+    "smooth",
+    "soft"
+   ],
+   "genre": [
+    "deep_house",
+    "house"
+   ],
+   "einsatz": [
+    "drop",
+    "intro"
+   ],
+   "energie": 3,
+   "text": "Electric piano with a round attack and medium decay: minor seventh chords for deep house."
+  },
+  "notiz": "Source rule: recipe card `keys.electric_piano` (Welsh [B1] p. 74); cutoff and decay moved to the middle, small room; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "keys-electric-piano",
+  "name": "EP Bright Garage",
+  "knobs": {
+   "1": 0.8,
+   "2": 0.7,
+   "3": 0.3,
+   "4": 0.15
+  },
+  "beschreibung": {
+   "art": "keys",
+   "unterart": "electric_piano",
+   "charakter": [
+    "bright",
+    "tight",
+    "clean"
+   ],
+   "genre": [
+    "garage",
+    "house",
+    "disco"
+   ],
+   "einsatz": [
+    "drop"
+   ],
+   "energie": 3,
+   "text": "Bright, short electric piano: choppy offbeat chords for garage and disco house."
+  },
+  "notiz": "Source rule: recipe card `keys.electric_piano` (Welsh [B1] p. 74); higher cutoff, shorter decay; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "keys-organ",
+  "name": "Organ House Stab",
+  "knobs": {
+   "1": 0.0,
+   "2": 0.1,
+   "3": 0.8,
+   "4": 0.6,
+   "5": 0.2
+  },
+  "beschreibung": {
+   "art": "keys",
+   "unterart": "organ",
+   "charakter": [
+    "punchy",
+    "thick",
+    "bright"
+   ],
+   "genre": [
+    "house",
+    "garage",
+    "deep_house"
+   ],
+   "einsatz": [
+    "drop"
+   ],
+   "energie": 4,
+   "text": "Organ with the fastest attack and a short release, rotary on: the classic house chord stab."
+  },
+  "notiz": "Source rule: recipe card `keys.organ` (Welsh [B1] p. 75); fastest attack, short release, drive up; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "keys-organ",
+  "name": "Organ Soft Bed",
+  "knobs": {
+   "1": 0.6,
+   "2": 0.75,
+   "3": 0.2,
+   "4": 0.1,
+   "5": 0.4
+  },
+  "beschreibung": {
+   "art": "keys",
+   "unterart": "organ",
+   "charakter": [
+    "soft",
+    "warm",
+    "smooth"
+   ],
+   "genre": [
+    "deep_house",
+    "downtempo",
+    "ambient"
+   ],
+   "einsatz": [
+    "intro",
+    "breakdown"
+   ],
+   "energie": 2,
+   "text": "Slow organ with a long release and little drive: a held bed under melodic parts."
+  },
+  "notiz": "Source rule: recipe card `keys.organ` (Welsh [B1] p. 75); slow attack, long release, no drive; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "keys-chord",
+  "name": "Chord Stab Short",
+  "knobs": {
+   "1": 0.5,
+   "2": 0.3,
+   "3": 0.05,
+   "4": 0.4,
+   "5": 0.2
+  },
+  "beschreibung": {
+   "art": "keys",
+   "unterart": "chord",
+   "charakter": [
+    "punchy",
+    "tight",
+    "bright"
+   ],
+   "genre": [
+    "house",
+    "tech_house",
+    "garage"
+   ],
+   "einsatz": [
+    "drop"
+   ],
+   "energie": 4,
+   "text": "Stacked saw chord with the shortest release: short stabs on the offbeat."
+  },
+  "notiz": "Source rule: recipe card `keys.chord` (Welsh [B1] p. 94); shortest release, light detune, a little delay; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "keys-chord",
+  "name": "Chord Warm Wide",
+  "knobs": {
+   "1": 0.7,
+   "2": 0.6,
+   "3": 0.5,
+   "4": 0.3,
+   "5": 0.5
+  },
+  "beschreibung": {
+   "art": "keys",
+   "unterart": "chord",
+   "charakter": [
+    "warm",
+    "wide",
+    "smooth"
+   ],
+   "genre": [
+    "deep_house",
+    "house",
+    "progressive"
+   ],
+   "einsatz": [
+    "intro",
+    "breakdown"
+   ],
+   "energie": 3,
+   "text": "Detuned chord with a slow pulse width movement and some hall: a warm minor seventh bed."
+  },
+  "notiz": "Source rule: recipe card `keys.chord` (Welsh [B1] p. 94); more detune and pulse width movement, more hall; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "pluck-stab",
+  "name": "Stab Minor Deep",
+  "knobs": {
+   "1": 0.35,
+   "2": 0.5,
+   "3": 0.4,
+   "4": 0.6,
+   "5": 0.5,
+   "6": 0.5
+  },
+  "beschreibung": {
+   "art": "pluck",
+   "unterart": "stab",
+   "charakter": [
+    "deep",
+    "warm",
+    "smooth"
+   ],
+   "genre": [
+    "deep_house",
+    "house",
+    "garage"
+   ],
+   "einsatz": [
+    "drop"
+   ],
+   "energie": 3,
+   "text": "Dark, round chord stab with a medium decay and an echo: deep house minor seventh chords."
+  },
+  "notiz": "Source rule: recipe card `pluck.stab` (Cann [B4] p. 44); lower cutoff, longer decay, room and delay at half; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "pluck-stab",
+  "name": "Stab Tight Short",
+  "knobs": {
+   "1": 0.65,
+   "2": 0.7,
+   "3": 0.5,
+   "4": 0.1,
+   "5": 0.15,
+   "6": 0.1
+  },
+  "beschreibung": {
+   "art": "pluck",
+   "unterart": "stab",
+   "charakter": [
+    "punchy",
+    "tight",
+    "bright",
+    "dry"
+   ],
+   "genre": [
+    "house",
+    "tech_house",
+    "techno"
+   ],
+   "einsatz": [
+    "drop"
+   ],
+   "energie": 4,
+   "text": "Very short bright stab, nearly dry: percussive chord hits for tech house."
+  },
+  "notiz": "Source rule: recipe card `pluck.stab` (Cann [B4] p. 44); shortest decay, higher cutoff, little space; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "pluck-stab",
+  "name": "Stab Break Echo",
+  "knobs": {
+   "1": 0.55,
+   "2": 0.6,
+   "3": 0.6,
+   "4": 0.3,
+   "5": 0.2,
+   "6": 0.7
+  },
+  "beschreibung": {
+   "art": "pluck",
+   "unterart": "stab",
+   "charakter": [
+    "punchy",
+    "thin",
+    "wide"
+   ],
+   "genre": [
+    "dnb",
+    "breaks"
+   ],
+   "einsatz": [
+    "drop",
+    "build"
+   ],
+   "energie": 3,
+   "text": "Short stab that repeats in the delay: a chord hit with an echo for dnb and broken beats."
+  },
+  "notiz": "Source rule: recipe card `pluck.stab` (Cann [B4] p. 44); short decay, delay mix high; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "pluck-synth",
+  "name": "Pluck House Bright",
+  "knobs": {
+   "1": 0.7,
+   "2": 0.3,
+   "3": 0.5,
+   "4": 0.35,
+   "5": 0.2,
+   "6": 0.3
+  },
+  "beschreibung": {
+   "art": "pluck",
+   "unterart": "synth",
+   "charakter": [
+    "bright",
+    "tight",
+    "clean"
+   ],
+   "genre": [
+    "house",
+    "garage",
+    "tech_house"
+   ],
+   "einsatz": [
+    "drop"
+   ],
+   "energie": 3,
+   "text": "Bright short pluck with a little delay: melodic house riffs."
+  },
+  "notiz": "Source rule: recipe card `pluck.synth` (Cann [B4] p. 217); higher cutoff, lower resonance, short decay; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "pluck-synth",
+  "name": "Pluck Liquid",
+  "knobs": {
+   "1": 0.55,
+   "2": 0.4,
+   "3": 0.5,
+   "4": 0.45,
+   "5": 0.4,
+   "6": 0.3
+  },
+  "beschreibung": {
+   "art": "pluck",
+   "unterart": "synth",
+   "charakter": [
+    "smooth",
+    "airy",
+    "clean"
+   ],
+   "genre": [
+    "dnb",
+    "breaks",
+    "downtempo"
+   ],
+   "einsatz": [
+    "drop",
+    "breakdown"
+   ],
+   "energie": 3,
+   "text": "Round pluck with a medium decay and some hall: arpeggio and chord figures for liquid dnb."
+  },
+  "notiz": "Source rule: recipe card `pluck.synth` (Cann [B4] p. 217); medium cutoff and decay, hall and delay; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "lead-mono",
+  "name": "Mono Lead Short",
+  "knobs": {
+   "1": 0.55,
+   "2": 0.3,
+   "3": 0.05,
+   "4": 0.35,
+   "5": 0.2
+  },
+  "beschreibung": {
+   "art": "lead",
+   "unterart": "mono",
+   "charakter": [
+    "bright",
+    "tight",
+    "mono"
+   ],
+   "genre": [
+    "house",
+    "tech_house",
+    "garage"
+   ],
+   "einsatz": [
+    "drop"
+   ],
+   "energie": 3,
+   "text": "Mono lead with the shortest release: short melodic figures that leave room for the groove."
+  },
+  "notiz": "Source rule: recipe card `lead.mono` (Welsh [B1] p. 91); shortest release, lower drive; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "lead-poly",
+  "name": "Poly Lead Pluck",
+  "knobs": {
+   "1": 0.4,
+   "2": 0.35,
+   "3": 0.5,
+   "4": 0.3,
+   "5": 0.2
+  },
+  "beschreibung": {
+   "art": "lead",
+   "unterart": "poly",
+   "charakter": [
+    "warm",
+    "bright",
+    "tight"
+   ],
+   "genre": [
+    "house",
+    "deep_house",
+    "garage"
+   ],
+   "einsatz": [
+    "drop"
+   ],
+   "energie": 3,
+   "text": "Poly lead with a quick filter decay, plucked: short chord riffs and top lines for house."
+  },
+  "notiz": "Source rule: recipe card `lead.poly` (Welsh [B1] p. 91); lower filter, shorter filter envelope; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "lead-fm",
+  "name": "FM Lead Bite",
+  "knobs": {
+   "1": 0.8,
+   "2": 0.7,
+   "3": 0.3,
+   "4": 0.2,
+   "5": 0.2
+  },
+  "beschreibung": {
+   "art": "lead",
+   "unterart": "fm",
+   "charakter": [
+    "aggressive",
+    "bright",
+    "metallic",
+    "tight"
+   ],
+   "genre": [
+    "dnb",
+    "dubstep",
+    "breaks"
+   ],
+   "einsatz": [
+    "drop"
+   ],
+   "energie": 4,
+   "text": "Hard FM lead with a high index and a short decay: a cutting stab for neuro and dubstep drops."
+  },
+  "notiz": "Source rule: recipe card `lead.fm` (Reid [B2] part 13); high index and bite, short decay; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "lead-sync",
+  "name": "Sync Lead Break",
+  "knobs": {
+   "1": 0.6,
+   "2": 0.7,
+   "3": 0.5,
+   "4": 0.3,
+   "5": 0.2
+  },
+  "beschreibung": {
+   "art": "lead",
+   "unterart": "sync",
+   "charakter": [
+    "aggressive",
+    "bright",
+    "thin"
+   ],
+   "genre": [
+    "dnb",
+    "breaks",
+    "dubstep"
+   ],
+   "einsatz": [
+    "drop"
+   ],
+   "energie": 4,
+   "text": "Hard sync lead with the filter well open: a screaming line for dnb breaks."
+  },
+  "notiz": "Source rule: recipe card `lead.sync` (Welsh [B1] p. 93); sync pitch raised, filter open; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "pad-drone",
+  "name": "Pad Drone Dark Techno",
+  "knobs": {
+   "1": 0.45,
+   "2": 0.5,
+   "3": 0.5,
+   "4": 0.6,
+   "5": 0.5
+  },
+  "beschreibung": {
+   "art": "pad",
+   "unterart": "drone",
+   "charakter": [
+    "dark",
+    "deep",
+    "evolving"
+   ],
+   "genre": [
+    "techno",
+    "minimal",
+    "tech_house"
+   ],
+   "einsatz": [
+    "intro",
+    "breakdown"
+   ],
+   "energie": 2,
+   "text": "Dark drone with a slow attack: a held fifth under a techno break."
+  },
+  "notiz": "Source rule: recipe card `pad.drone` (Welsh [B1] p. 102); cutoff and attack moved up, hall at half; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "pad-analog",
+  "name": "Pad Analog Minimal",
+  "knobs": {
+   "1": 0.4,
+   "2": 0.35,
+   "3": 0.3,
+   "4": 0.4,
+   "5": 0.3
+  },
+  "beschreibung": {
+   "art": "pad",
+   "unterart": "analog",
+   "charakter": [
+    "dark",
+    "smooth",
+    "thin"
+   ],
+   "genre": [
+    "minimal",
+    "techno",
+    "tech_house"
+   ],
+   "einsatz": [
+    "intro",
+    "breakdown"
+   ],
+   "energie": 2,
+   "text": "Quiet analog pad with a closed filter: a thin tone bed for minimal tracks."
+  },
+  "notiz": "Source rule: recipe card `pad.analog` (Welsh [B1] p. 101); low cutoff, short release, little hall; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "pad-atmosphere",
+  "name": "Atmosphere Liquid",
+  "knobs": {
+   "1": 0.5,
+   "2": 0.5,
+   "3": 0.5,
+   "4": 0.7,
+   "5": 0.5
+  },
+  "beschreibung": {
+   "art": "pad",
+   "unterart": "atmosphere",
+   "charakter": [
+    "airy",
+    "wide",
+    "soft",
+    "wet"
+   ],
+   "genre": [
+    "dnb",
+    "breaks",
+    "downtempo"
+   ],
+   "einsatz": [
+    "intro",
+    "breakdown"
+   ],
+   "energie": 2,
+   "text": "Airy atmosphere with a deep hall: the floating bed for liquid dnb intros and breakdowns."
+  },
+  "notiz": "Source rule: recipe card `pad.atmosphere` (Welsh [B1] p. 99); hall high, medium attack; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "pad-strings",
+  "name": "Strings Dub Pad",
+  "knobs": {
+   "1": 0.4,
+   "2": 0.4,
+   "3": 0.5,
+   "4": 0.5,
+   "5": 0.5
+  },
+  "beschreibung": {
+   "art": "pad",
+   "unterart": "strings",
+   "charakter": [
+    "dark",
+    "wide",
+    "soft"
+   ],
+   "genre": [
+    "dubstep",
+    "dnb",
+    "breaks"
+   ],
+   "einsatz": [
+    "breakdown",
+    "intro"
+   ],
+   "energie": 2,
+   "text": "Slow strings with a darker filter and a deep hall: a sustained bed for halftime breakdowns."
+  },
+  "notiz": "Source rule: recipe card `pad.strings` (Snoman [B3] p. 437–438); lower cutoff, longer filter attack; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "pad-analog",
+  "name": "Pad Analog Warm House",
+  "knobs": {
+   "1": 0.55,
+   "2": 0.3,
+   "3": 0.25,
+   "4": 0.6,
+   "5": 0.5
+  },
+  "beschreibung": {
+   "art": "pad",
+   "unterart": "analog",
+   "charakter": [
+    "warm",
+    "smooth",
+    "wide"
+   ],
+   "genre": [
+    "house",
+    "deep_house",
+    "disco"
+   ],
+   "einsatz": [
+    "intro",
+    "breakdown"
+   ],
+   "energie": 2,
+   "text": "Warm analog pad with a gentle filter and a slow release: a chord cushion under house stabs."
+  },
+  "notiz": "Source rule: recipe card `pad.analog` (Welsh [B1] p. 101); medium cutoff, low resonance, long release; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ },
+ {
+  "graph": "pad-strings",
+  "name": "Strings Warm Disco",
+  "knobs": {
+   "1": 0.6,
+   "2": 0.3,
+   "3": 0.4,
+   "4": 0.4,
+   "5": 0.5
+  },
+  "beschreibung": {
+   "art": "pad",
+   "unterart": "strings",
+   "charakter": [
+    "warm",
+    "soft",
+    "wide"
+   ],
+   "genre": [
+    "disco",
+    "house",
+    "garage"
+   ],
+   "einsatz": [
+    "intro",
+    "drop"
+   ],
+   "energie": 2,
+   "text": "String section pad with a soft attack: long disco house chords in the background."
+  },
+  "notiz": "Source rule: recipe card `pad.strings` (Snoman [B3] p. 437–438); medium cutoff, low resonance, medium hall; measured by render, not heard yet (2026-11-30).",
+  "datum": "2026-11-30"
+ }
+]

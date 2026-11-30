@@ -36,6 +36,7 @@ export function anzeigeWert(p, norm) {
 export function anzeigeText(p, norm) {
   if (Array.isArray(p.stufen) && p.stufen.length) return p.stufen[diskretIndex(norm, p.stufen.length)] ?? '-';
   const w = anzeigeWert(p, norm);
+  if (p.nullText !== undefined && p.einheit === 'Hz' && Math.abs(w) < 0.5) return p.nullText;   // 0 Hz means off (e.g. Mono below)
   switch (p.einheit) {
     case 'log2 s': return formatiereWert(2 ** w * 1000, 'ms');   // Surge envelope times: display value x is 2^x seconds (measured)
     case 'amp3': return w <= 0 ? '-inf dB' : formatiereWert(60 * Math.log10(w), 'db');   // Surge levels: amplitude is x^3 (measured), so dB = 60 log10 x

@@ -110,6 +110,7 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
     lesendePost: ['/analyse/referenz/messen'],
   },
   klang_runde: { ...S, aktionen: { lage: L } },
+  mix_runde: { ...S, aktionen: { lage: L } },
   proj_transport: { ...S, aktionen: { stopp: stoppt('stops the transport of the open project') } },
   proj_bk: { ...L, aktionen: { merken: S, laden: S } },
   plugins: { ...L, aktionen: { param: S } },

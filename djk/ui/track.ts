@@ -31,6 +31,8 @@ export function stromVonZiel(ziel: string): number | null {
   if (e) return stromVonKanal(e[1]);
   const w = WIRT_ZIEL.exec(ziel);
   if (w) return w[1] === 'bass' ? 2 : 3;
+  const d = /^strom\/([1-9]|1[0-6])\/(?:komp|bk)\//.exec(ziel);   // the direct core rows of a stream: its live compressor and its graph knobs
+  if (d) return Number(d[1]);
   const s = STROM_ZIEL.exec(ziel);
   return s ? Number(s[1]) : null;
 }

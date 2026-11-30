@@ -440,6 +440,23 @@ ReglerTabelle::ReglerTabelle() {
       std::snprintf(p, sizeof p, "plug/%d/k%d", h, m);
       neu(p, -1, Rolle::plug_regler, 0, 1, 0, 0, false, false, false, false, linear(0, 1));
     }
+  // Live stream compressor: strom/<n>/komp/<field>, n = 1..16, the same eight fields, ranges, defaults and ramps as the container rows <container>/komp/*, but global rows (channel -1)
+  // and sc = 0..16 (0 own signal, else the stream whose raw buffer is the key). Appended at the very end, n outer, field inner: no index moves. Everybody may write. Not stored in the state
+  // file and not restored (core_state.cpp): a restart never brings a compressor back on.
+  for (int strom = 1; strom <= STROM_BK_STROEME; strom++) {
+    auto sk = [&](const char* feld, Rolle rolle, float mn, float mx, float vorgabe, int32_t ramp, bool schalt, const Kurve& kurve) {
+      std::snprintf(p, sizeof p, "strom/%d/komp/%s", strom, feld);
+      neu(p, -1, rolle, mn, mx, vorgabe, ramp, false, false, schalt, schalt, kurve);
+    };
+    sk("an", Rolle::strom_komp_an, 0, 1, 0, 0, true, K_SCHALTER);
+    sk("schwelle", Rolle::strom_komp_schwelle, -60, 0, -18, MS(10), false, linear(-60, 0));
+    sk("ratio", Rolle::strom_komp_ratio, 1, 20, 4, MS(10), false, linear(1, 20));
+    sk("attack", Rolle::strom_komp_attack, 0.1f, 100, 10, MS(10), false, linear(0.1f, 100));
+    sk("release", Rolle::strom_komp_release, 10, 1000, 120, MS(10), false, linear(10, 1000));
+    sk("makeup", Rolle::strom_komp_makeup, 0, 24, 0, MS(10), false, linear(0, 24));
+    sk("mix", Rolle::strom_komp_mix, 0, 1, 1, MS(10), false, linear(0, 1));
+    sk("sc", Rolle::strom_komp_sc, 0, 16, 0, 0, true, stufen(0, 16));
+  }
   for (int i = 0; i < n_; i++) sortiert_[i] = static_cast<int16_t>(i);
   std::sort(sortiert_, sortiert_ + n_, [&](int16_t a, int16_t b) { return std::strcmp(def_[a].pfad, def_[b].pfad) < 0; });
 }

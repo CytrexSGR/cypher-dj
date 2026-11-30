@@ -39,6 +39,8 @@ export interface KlangRundeAbhaengig {
   kiGestoppt?: () => boolean;
   /** Throws ki_gestoppt when Cypher may not write (checked before a round starts and before listening). */
   pruefeSchreiben?: () => void;
+  /** One round per server: ends the mix round (areas/proj/runden.ts); called without waiting when a round starts. */
+  andereEnde?: () => Promise<unknown>;
   /** Reduces one rendered WAV to features and the third-octave picture (default: the analysis worker, `merkmale` and `bildVon`). */
   merkmaleVon?: (datei: string, frames: number) => Promise<Messung>;
   /** The audibility D of a variant against A (default hoerDiff; tests inject). */
@@ -278,6 +280,7 @@ export class KlangRunde {
     if (d.schritt !== undefined && !istSchritt(d.schritt)) fehl('argument_ungueltig', 'schritt: fein, normal or grob is required');
     const schritt: Schritt = (d.schritt as Schritt | undefined) ?? 'normal';
     this.a.pruefeSchreiben?.();
+    void this.a.andereEnde?.();
     const o = this.a.zugang.offen() ?? fehl('kein_projekt', 'no project is open');
     const s = sucheSpur(o.projekt, d.spur_id as string) ?? fehl('spur_unbekannt', `there is no track ${String(d.spur_id)}`);
     if (!istBk(s)) fehl('geraet_falsch', `${s.id} is not a Cypher Modular track`);

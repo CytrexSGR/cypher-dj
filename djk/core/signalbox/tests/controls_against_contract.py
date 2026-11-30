@@ -29,7 +29,8 @@ import sys
 SPUREN = [0]   # E3: Zahl der Spur-Slots, aus dem Vertragstext gelesen (`spur/<n>/*` ... n = 1 bis N), nicht fest verdrahtet
 GRUPPEN = [0]   # 1.10: Zahl der Gruppen-Slots, aus dem Vertragstext gelesen (`grp/<n>/*` ... n = 1 bis N)
 RACKS = [0]   # 1.10 slice 4c: number of racks, read from the contract text (`rack/<k>/m<n>` (k = 1 to N; ...); 4 macro rows each
-INSERTS = {'komp': 0, 'eq': 0, 'saett': 0, 'lim': 0, 'host': 0, 'utility': 0, 'bk': 0}   # 1.10 slice 4a/4b: pool size per insert kind, read from the contract text (`ins/<art>/<n>/*` ... n = 1 to N)
+INSERTS = {'komp': 0, 'eq': 0, 'saett': 0, 'lim': 0, 'host': 0, 'utility': 0, 'bk': 0, 'gate': 0, 'mb': 0, 'trans': 0, 'bild': 0}   # 1.10 slice 4a/4b: pool size per insert kind, read from the contract text (`ins/<art>/<n>/*` ... n = 1 to N)
+PLUG = [0, 0]   # strand 2 slice 2: plugin knob rows `plug/<h>/k<m>`, h = 1 to PLUG[0], m = 1 to PLUG[1], read from the contract text
 RETURNS = [0]   # 1.10 Slice 3: Zahl der Returns, aus dem Vertragstext gelesen (`ret/<r>/*` ... r = 1 to N)
 BK_KNOEPFE = 64  # S14: graph knobs per channel / per send return (`regler nr 1..64` of the Baukasten library; 1..8, then 1..32 before 2026-11-11)
 CONTAINER = ['deck/1', 'deck/2', 'pad/1', 'pad/2']   # container core: the four containers A to D (pult.json); the strip suffixes are the same for containers and buses
@@ -92,15 +93,20 @@ def expandiere(p):
         return [f'{k}/{rest}' for k in KANAELE if not (k.startswith('bus/') and (rest == 'ziel' or rest.startswith('komp/')))]
     if p.startswith('deck/<n>/'):
         return [f'deck/{i}/{p[9:]}' for i in range(1, 5)]
+    if p.startswith('strom/<n>/komp/'):                 # live stream compressor, n = 1..16 (the bk row of the stream is expanded by bk_pfade)
+        return [f'strom/{i}/{p[10:]}' for i in range(1, 17)]
     if p.startswith('spur/<n>/'):                       # D1 K1: Spur-Regler des Arrangements, n = 1..128
         return [q for i in range(1, SPUREN[0] + 1) for q in expandiere_r(f'spur/{i}/{p[9:]}')]
     if p.startswith('grp/<n>/'):                        # 1.10 Slice 1: Gruppen-Regler des Arrangements, n = 1..16 (9..16 since nested groups)
         return [q for i in range(1, GRUPPEN[0] + 1) for q in expandiere_r(f'grp/{i}/{p[8:]}')]
     if p.startswith('ret/<r>/'):                        # 1.10 Slice 3: return strips, r = 1..4
         return [f'ret/{i}/{p[8:]}' for i in range(1, RETURNS[0] + 1)]
-    m = re.match(r'ins/(komp|eq|saett|lim|host|utility|bk)/<n>/(.*)$', p)
-    if m:                                               # 1.10 slice 4a/4b: insert pools, n = 1..pool size; the EQ band rows b<m>/... expand over the 8 bands
-        rest = [m.group(2).replace('<m>', str(b)) for b in range(1, 9)] if '<m>' in m.group(2) else [m.group(2)]
+    if p == 'plug/<h>/k<m>':                            # strand 2 slice 2: plugin knobs of the effect hosts
+        return [f'plug/{h}/k{k}' for h in range(1, PLUG[0] + 1) for k in range(1, PLUG[1] + 1)]
+    m = re.match(r'ins/(komp|eq|saett|lim|host|utility|bk|gate|mb|trans|bild)/<n>/(.*)$', p)
+    if m:                                               # 1.10 slice 4a/4b: insert pools, n = 1..pool size; the EQ band rows b<m>/... expand over the 8 bands, the multiband rows over its 3
+        baender = 3 if m.group(1) == 'mb' else 8
+        rest = [m.group(2).replace('<m>', str(b)) for b in range(1, baender + 1)] if '<m>' in m.group(2) else [m.group(2)]
         return [f'ins/{m.group(1)}/{i}/{r}' for i in range(1, INSERTS[m.group(1)] + 1) for r in rest]
     if p == 'rack/<k>/m<n>':                            # 1.10 slice 4c: the macro knobs of the rack pool, k = 1..RACKS, n = 1..4
         return [f'rack/{k}/m{i}' for k in range(1, RACKS[0] + 1) for i in range(1, 5)]
@@ -137,9 +143,9 @@ def bk_pfade(p, z):
         mk = re.search(r'n = 1 to (\d+), k = 1 to (\d+)', z[0])
         assert mk and int(mk.group(1)) == 16 and int(mk.group(2)) == BK_KNOEPFE, 'contract §1.5: row `strom/<n>/bk/<k>` without "n = 1 to 16, k = 1 to 64"'
         return [f'strom/{n}/bk/{k}' for n in range(1, int(mk.group(1)) + 1) for k in range(1, int(mk.group(2)) + 1)]
-    if p == 'spur/<s>/bk/<k>':   # production plan task 8: slot s = 1 to 8, knob k = 1 to 64 (the transient override rows)
+    if p == 'spur/<s>/bk/<k>':   # production plan task 8 (slots 1 to 16 since 2026-11-21): slot s, knob k = 1 to 64 (the transient override rows)
         ms_ = re.search(r's = 1 to (\d+), k = 1 to (\d+)', z[0])
-        assert ms_ and int(ms_.group(1)) == 8 and int(ms_.group(2)) == 64, 'contract §1.5: row `spur/<s>/bk/<k>` without "s = 1 to 8, k = 1 to 64"'
+        assert ms_ and int(ms_.group(1)) == 16 and int(ms_.group(2)) == 64, 'contract §1.5: row `spur/<s>/bk/<k>` without "s = 1 to 16, k = 1 to 64"'
         return [f'spur/{s}/bk/{k}' for s in range(1, int(ms_.group(1)) + 1) for k in range(1, int(ms_.group(2)) + 1)]
     return None
 
@@ -216,6 +222,9 @@ def vertrag(text):
         mi = re.search(r'`ins/' + art + r'/<n>/\*` \(n = 1 to (\d+)', text[ab:bis])
         assert mi, f'Vertrag §1.5: der Satz "`ins/{art}/<n>/*` (n = 1 to N; ...)" fehlt'
         INSERTS[art] = int(mi.group(1))
+    mp = re.search(r'`plug/<h>/k<m>` \(h = 1 to (\d+), m = 1 to (\d+)', text[ab:bis])
+    assert mp, 'contract §1.5: the sentence "`plug/<h>/k<m>` (h = 1 to N, m = 1 to M; ...)" is missing'
+    PLUG[0], PLUG[1] = int(mp.group(1)), int(mp.group(2))
     mk = re.search(r'`rack/<k>/m<n>` \(k = 1 to (\d+)', text[ab:bis])
     assert mk, 'Vertrag §1.5: der Satz "`rack/<k>/m<n>` (k = 1 to N; ...)" fehlt'
     RACKS[0] = int(mk.group(1))
@@ -231,6 +240,9 @@ def vertrag(text):
             for q in (bk_pfade(p, z) or werkzeug_pfade(p, z) or expandiere(p)):
                 nh = nur_hand_alle   # strand 11: only whole rows are nur_hand (cue/pegel); the bus fader is free
                 erg[q] = (lo, hi, vorgabe, ms(z[4]), 1 if nh else 0)
+    for h in range(1, PLUG[0] + 1):   # strand 2 slice 2: the plugin knob rows are described in a paragraph, not in a table row: 0 to 1 linear, default 0, no ramp, everybody
+        for k in range(1, PLUG[1] + 1):
+            erg[f'plug/{h}/k{k}'] = (0.0, 1.0, 0.0, 0.0, 0)
     return erg
 
 
@@ -271,9 +283,9 @@ def main():
         '| 10 ms | alle; Cypher: Anhebung über 6 dB nur als Rampe ab 1 Takt (`nur_rampe`, §16.2) |', '| 10 ms | nur Hand |')
     assert falsch != text, 'Selbsttest: Zeilen im Vertrag nicht gefunden'
     f_falsch = abgleich(bib, vertrag(falsch))
-    soll = {p for p in bib if '/kill/' in p} | {p for p in bib if p.endswith('/fader') and not p.startswith(('spur/', 'grp/', 'pm/', 'ret/'))}
+    soll = {p for p in bib if '/kill/' in p} | {p for p in bib if p.endswith('/fader') and not p.startswith(('spur/', 'grp/', 'pm/', 'ret/'))} | {'master/pegel'}   # master/pegel carries the same cell text
     ist = {f.split(':')[0] for f in f_falsch}
-    print(f'Selbsttest verfälschter Vertrag: {len(f_falsch)} Abweichungen, erwartet {len(soll)} (alle Kills, alle Container- und Bus-Fader)')
+    print(f'Selbsttest verfälschter Vertrag: {len(f_falsch)} Abweichungen, erwartet {len(soll)} (all kills, all container and bus faders, master/pegel)')
     if ist != soll or len(f_falsch) != len(soll):
         print('FEHLER: der Abgleich sieht den verfälschten Vertrag nicht wie erwartet', sorted(ist ^ soll)[:5])
         return 1

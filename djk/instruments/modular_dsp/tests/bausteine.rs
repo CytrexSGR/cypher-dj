@@ -77,13 +77,32 @@ fn regler_linear_und_logarithmisch_und_nur_der_eigene() {
     assert!((p.sample() - 200.0 * 10000.0).abs() < 1.0);
 }
 
+/// The saw without sync is no longer bit-identical to `rb_dsp::Osz::saege` (slice 1, two-point polyBLEP): it has the wider table BLEP
+/// (+-4 samples around an edge, see osz.rs). Re-pinned: outside that window both are the naive saw bit for bit; inside, the
+/// two differ by the residual only (below 1).
 #[test]
-fn saege_ohne_sync_bitgleich_mit_slice_1() {
+fn saege_ohne_sync_wie_slice_1_ausser_am_sprung() {
     let x = osz("saege", 1234.5, "");
     let mut alt = rb_dsp::Osz::default();
     let inc = 1234.5 / SR;
     let alt: Vec<f32> = (0..1000 + N).map(|_| alt.saege(inc)).skip(1000).collect();
-    assert_eq!(x, alt);
+    let mut t = 0.0f32;
+    let (mut gleich, mut anders) = (0usize, 0usize);
+    for i in 0..1000 + N {
+        if i >= 1000 {
+            let k = i - 1000;
+            if t >= 4.0 * inc && t <= 1.0 - 4.0 * inc {
+                assert_eq!(x[k].to_bits(), alt[k].to_bits(), "sample {k} (phase {t}) away from the edge");
+                gleich += 1;
+            } else {
+                assert!((x[k] - alt[k]).abs() < 1.0, "sample {k}: {} against {}", x[k], alt[k]);
+                if x[k] != alt[k] { anders += 1; }
+            }
+        }
+        t += inc;
+        if t >= 1.0 { t -= 1.0; }
+    }
+    assert!(gleich > N / 2 && anders > 10, "{gleich} identical, {anders} different");
 }
 
 #[test]

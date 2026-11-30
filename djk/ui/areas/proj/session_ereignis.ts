@@ -26,7 +26,7 @@ export function ereignis(this: ProjSitzung, adresse: string, f: Record<string, u
   if (neustart || (adresse === '/k/willkommen' && vorherGeneration !== null && Number(f.generation) !== vorherGeneration)) {
     this.uebersteuert.clear();
     if (this.aufAuto.istArm()) this.ctx.verteile({ a: 'proj', f: { auto_arm: { modus: 'touch', spuren: [] } } });   // D11: the new core starts unarmed
-    this.aufAuto.verwirf(); this.basisWartend.clear();
+    this.aufAuto.verwirf(); this.basisWartend.clear(); this.stromTeil.clear();
   }
   if (adresse === '/k/willkommen' && vorherGeneration === null) {
     void this.autoFreiMitLog();
@@ -46,11 +46,26 @@ export function ereignis(this: ProjSitzung, adresse: string, f: Record<string, u
   // D10: an armed track that plays keeps the hand value for the take, not for the project base value
   // M8 / C1: a row of a strom track also follows Cypher's moves (halter cypher, or plan:<id> of a ramp) into the project, coalesced like the hand, so a
   // later playback swap does not reset the fader. The one place where this lane writes a project from a core echo for Cypher.
+  // The echo at the START of a part reports the value at the start sample (5.7), and a Setzen of a dB fader ramps over 10 ms: under halter cypher /
+  // plan:<id> the start echo still carries the OLD core value, the target arrives only with halter frei at the end. Following the start echo wrote the
+  // stale value over the project (after `proj_oeffnen` the sync parts echoed the previous project's 0 over -9; an explicit set left the project one
+  // step behind the core). So the first echo of a part is skipped, the later ones (ramp values) are followed, and so is the settled value (frei).
+  const pfad = String(f.pfad);
   const stromHalter = f.halter === 'cypher' || String(f.halter).startsWith('plan:');
-  if (adresse === '/e/regler' && (f.halter === 'mensch' || (stromHalter && istStromZeile(this.offen?.projekt ?? null, String(f.pfad))))
-    && istMixerRegler(String(f.pfad)) && !this.aufAuto.unterdrueckt(String(f.pfad))) {
+  const stromZeile = adresse === '/e/regler' && !huelleSpiegel && istStromZeile(this.offen?.projekt ?? null, pfad);
+  const slug = this.offen?.slug ?? null;
+  let folge = false;
+  if (adresse === '/e/regler' && f.halter === 'mensch') { this.stromTeil.delete(pfad); folge = true; }
+  else if (stromZeile && stromHalter) {
+    folge = this.stromTeil.get(pfad) === slug;   // not the first echo of this part
+    this.stromTeil.set(pfad, slug);
+  } else if (stromZeile && f.halter === 'frei') {
+    folge = this.stromTeil.get(pfad) === slug;   // the settled value of a part of this project (a row nobody moved stays unfollowed)
+    this.stromTeil.delete(pfad);
+  }
+  if (folge && istMixerRegler(pfad) && !this.aufAuto.unterdrueckt(pfad)) {
     // the follow-up keeps the source of the move that caused it
-    this.rueckweg(String(f.pfad), Number(f.wert), f.halter === 'mensch' ? 'andreas' : 'cypher');
+    this.rueckweg(pfad, Number(f.wert), f.halter === 'mensch' ? 'andreas' : 'cypher');
   }
   // /zustand/arr status 0 setzt transportQuelle bewusst nicht zurück; ein neuer Start überschreibt die Quelle.
   // Spec 6.37 (REVIEW-5-opus M2): die Hand-Taste am Gerät führt der Kern selbst aus (core_arr.cpp arr_hand_start_stopp) und meldet danach

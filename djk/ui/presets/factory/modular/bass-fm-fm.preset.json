@@ -20,7 +20,11 @@
    "tight",
    "clean"
   ],
-  "genre": [],
+  "genre": [
+   "house",
+   "garage",
+   "electro"
+  ],
   "einsatz": [
    "drop"
   ],

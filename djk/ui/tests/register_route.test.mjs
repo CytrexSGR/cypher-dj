@@ -46,6 +46,7 @@ test('register: roles, order, edges, LEDs and the broken fixtures of the folder'
   w('foreign.json', '{"version": 2}');
   w('lernen.json.bak', kern('lernen', [cc(1, 1, 'deck/1/trim')]));
   w('host_ziele.json', '{"version":1,"ziele":{}}');
+  w('pult.aufgeloest.json', kern('pult', [cc(5, 7, 'spur/5/fader')]));   // the generated copy of the desk map (pult_map.ts) is no device
   const r = await hole(url, '/register');
   assert.equal(r.code, 200);
   const j = r.j;

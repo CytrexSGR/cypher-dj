@@ -18,7 +18,7 @@ Built in Germany by Andreas, a DJ, and Cypher, an AI agent (Claude models), sinc
 
 One real-time core in C++ and Rust keeps a single sample clock for everything: the decks, the pattern channels and
 the arrangement. The browser page and the agent sit on the same functions. The agent reaches them through an MCP
-server with 121 tools, so nearly everything you can click, it can do too (a few controls such as the headphone level stay
+server with 122 tools, so nearly everything you can click, it can do too (a few controls such as the headphone level stay
 in your hand), and anything it does shows up on your page. When it
 cannot do something it answers with a reason (for example `sidechain_zyklus` for a sidechain that would depend on
 itself) instead of guessing. When you grab a fader, your
@@ -112,7 +112,7 @@ command-line player (`djk-spiel plan`) and offers it to you as a proposal, which
 
 ![Production with a group, a reverb return and the routing matrix: outputs, sends, sidechain keys and resampling per strip](docs/screens/production-routing.png)
 
-**Skills for your agent.** The folder [`skills/`](skills/) holds five skills that teach an agent the studio and the
+**Skills for your agent.** The folder [`skills/`](skills/) holds six skills that teach an agent the studio and the
 music. Copy a folder into the skills folder of your agent (for Claude Code `.claude/skills` in your home directory):
 
 | Skill | What it teaches |
@@ -122,8 +122,9 @@ music. Copy a folder into the skills folder of your agent (for Claude Code `.cla
 | [`djk-production`](skills/djk-production/SKILL.md) | building a track in the arrangement: read, change, play, measure, correct |
 | [`track-analysis`](skills/track-analysis/SKILL.md) | turning a recording into loops, stems and cue points that close cleanly |
 | [`djk-craft`](skills/djk-craft/SKILL.md) | what to play: 142 cards for genres, grooves, bass, chords and melody, sequences, arrangement, motion, sound and mix |
+| [`djk-measure`](skills/djk-measure/SKILL.md) | which meter answers which question about the sound: peak, loudness, masking, key, pumping, width, reference, and when a reading is stale |
 
-For [Hermes Agent](https://github.com/NousResearch/hermes-agent) there is a ready profile with all five skills and an
+For [Hermes Agent](https://github.com/NousResearch/hermes-agent) there is a ready profile with all six skills and an
 operating manual for the model: [`hermes/`](hermes/README.md).
 
 The full list, our own instruments and effects, what was measured and every known limit:
@@ -275,7 +276,7 @@ Labs features without a control in the page (hardware, operations, or only reach
 - Cypher Labor (experimental block)
 - Device tool `geraete_lage` (audio and MIDI inputs)
 - Demo overlay on the page (`ansage`)
-- Agent skills shipped with the public package (`djk-live`, `djk-jam`, `djk-production`, `track-analysis`, `djk-craft`)
+- Agent skills shipped with the public package (`djk-live`, `djk-jam`, `djk-production`, `track-analysis`, `djk-craft`, `djk-measure`)
 - Hermes Agent profile `music` (`hermes/`): the studio's agent as a ready profile for any model
 - Command-line player for the agent (`player_cli`)
 - Emergency guide

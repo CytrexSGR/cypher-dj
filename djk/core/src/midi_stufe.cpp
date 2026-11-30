@@ -473,7 +473,7 @@ void MidiStufe::lauf(const ArrMidiParam& p, const MidiRaster& r, int64_t bis) no
     const double hz = p_.rate_hz > 0.0 ? p_.rate_hz : 8.0;
     int64_t laenge = static_cast<int64_t>(std::llround(MIDI_SR / hz));
     if (laenge < 1) laenge = 1;
-    schritt(t, frei_nr_++, laenge, r.maske_frei);
+    schritt(t, frei_nr_++, laenge, r.frei_bei(t));
     frei_naechst_ = t + laenge;
   }
 }

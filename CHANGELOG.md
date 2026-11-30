@@ -3,6 +3,33 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-11-30, thirtieth update (source, and the CC0 work pack as a release download)
+
+**Sounds**
+- New: the work pack, our own one-shot samples, dedicated to the public domain under CC0 1.0. `djk-starter werkpaket`
+  renders it on your machine from the shipped graphs and presets, measures every sound and keeps only those that pass:
+  808-style and 909-style drums at documented knob positions, basses, leads, keys, plucks, pads, chord stabs and
+  effects. Every sound has a JSON sidecar with its settings, note, length and the measured values (peak, level, pitch,
+  decay times, the checks it passed). `--zip FILE` packs the folder. The same pack is attached to the release
+  `werkpaket-2026-11-30` for anyone who does not want to render it.
+- Acoustic instruments (grand piano, upright piano, harpsichord, pipe organ, vibraphone) are sampler graphs on the
+  Versilian Community Sample Library (CC0), downloaded at a pinned version the first time they are needed.
+- A sound test bench (`djk/testbench/klang/`) measures drum and bass voices against target values: envelopes, decay
+  times, pitch over time, spectral peaks and brightness.
+- The 808-style kit is retuned against those targets, and every voice now sits at a usable level next to the kick; the
+  909-style kit passes all its targets. The RB-338 follows the classic acid bass values for filter, accent and slide, and
+  its notes start on the grid.
+- Baukasten: the saw oscillator is band-limited (aliasing far below hearing), the diode ladder filter matches its
+  reference response, and the ladder filter reaches self-oscillation at full resonance.
+- 63 new factory presets, at least three for every genre family and role, so a first track needs no samples.
+
+**Mix**
+- New tool `mix_runde` (FIND MIX in LAB): up to four candidate mix moves for one word like "muddy" or "too thin", each
+  rendered and measured on the master and on the touched strip, played back as A/B places; the place you pick is written
+  back, the others are cleaned up.
+- After a project switch, a fader of an instrument stream keeps its saved value instead of taking the value of the
+  project before.
+
 ## 2026-11-29, night, twenty-ninth update (source only, no new package)
 
 **Agent**

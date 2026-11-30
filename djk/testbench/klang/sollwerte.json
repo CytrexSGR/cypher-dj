@@ -1,0 +1,1664 @@
+{
+ "meta": {
+  "source_report": "klangpruefstand-sollwerte-808-909-303 (2026-11-30), sections 2, 3, 4, 7.2; csv alongside",
+  "source_tags": {
+   "V1": "primary source read (service notes)",
+   "V2": "paper or book read in full text",
+   "R": "own calculation from V1/V2 values",
+   "own": "own setting",
+   "M": "measured with this bench on a real-hardware or real-PCM reference set (Fischer TR-808 samples, Ableton 909 one shots)"
+  },
+  "tolerance_types": {
+   "rel": "fraction of the target",
+   "abs": "same unit as the target",
+   "cents": "pitch difference in cents",
+   "max": "measured must not exceed the target (or `limit` if given)",
+   "min": "measured must not fall below the target",
+   "info": "reported, never pass or fail",
+   "exact": "must be equal"
+  },
+  "quantities": {
+   "f0_late": "fundamental in the last third of the span peak..-40 dB (Hz)",
+   "decay_ms": "time from envelope peak to the last 1 ms block above peak-40 dB and peak-60 dB; criterion `either` passes if one of both is inside the tolerance",
+   "peak_hz": "nearest of the strongest spectral peaks to the target",
+   "level_rel": "peak dBFS of the condition minus peak dBFS of ref_condition (dB)",
+   "accent_gain": "peak dBFS of the accent condition minus the normal condition (dB)",
+   "pitch_peak_min": "highest pitch in the first 40 ms after the onset (Hz)",
+   "pitch_back_max_ms": "time after the pitch peak until the pitch stays within 1 semitone of f0_late (ms)",
+   "pitch_tau_ms": "time after the pitch peak until the excess over f0_late is 1/e of the peak excess (ms)",
+   "f0_invariance": "f0_late(condition) / f0_late(ref_condition) - 1",
+   "hf_ratio_max_db": "energy above 15 kHz relative to total energy (dB)",
+   "deterministic": "two renders identical sample for sample"
+  },
+  "levels": {
+   "style-808": "Vpp column of the service table used as relative level to the bass drum at normal level, e.g. snare = 20 log10(3 / 3.5) = -1.34 dB. No absolute reference level is assumed.",
+   "style-909": "no per-voice levels in the source; only the bass drum about 8 dB below the snare as a weak working target (own tolerance 3 dB)."
+  },
+  "relative_level_tolerance_db": 1.5,
+  "decay_tolerance": "20 % (own setting)",
+  "positions": "position of a check: lo / mid / hi (dial position of the condition) or any; sample packs without dial information are compared on `mid` and `any` checks only",
+  "primary": {
+   "hardware": "target = what the real machine or its recorded samples measure with this bench (first choice for style-808 where the bench has it)",
+   "service_notes": "target = the Roland service-note value; used where no hardware measurement exists or the hardware set is not comparable (levels)"
+  },
+  "extra_fields": {
+   "primary": "hardware or service_notes: which source the target comes from",
+   "why": "one line on why this source and value",
+   "secondary": "the other source's value, information only",
+   "criterion": "decay_ms: either (default, -40 or -60 dB inside the tolerance) or d40 (the -40 dB time alone)",
+   "na": "reason text: the check does not apply to this device; reported as N/A with the numbers shown",
+   "weak": "true: working target nobody acts on; reported as WEAK"
+  }
+ },
+ "devices": {
+  "style-808": {
+   "checks": [
+    {
+     "id": "bd.f0_late",
+     "voice": "bd",
+     "quantity": "f0_late",
+     "condition": "bd_mid",
+     "target": 49.5,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.03
+     },
+     "tolerance_source": "report",
+     "source": "V2",
+     "condition_text": "tuning 12 o'clock, decay 12 o'clock",
+     "position": "mid",
+     "note": "last third of the span peak..-40 dB; Werner et al. 2014 calculate 49.5 Hz for the bridged-T circuit",
+     "primary": "hardware",
+     "why": "Fischer BD at 12 o'clock measures 49.6 Hz and Werner et al. 2014 calculate 49.5 Hz; the service-note value of 56 Hz (18 ms period reading) is info only",
+     "secondary": {
+      "service_notes": 56.0
+     }
+    },
+    {
+     "id": "bd.decay.dec_lo",
+     "voice": "bd",
+     "quantity": "decay_ms",
+     "condition": "bd_dec_lo",
+     "target": 71.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.2
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "decay LO",
+     "position": "dec_lo",
+     "criterion": "d40",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): BD with the decay knob at 0 (file BD5000, second digit pair = decay), -40 dB time 71.0 ms; the service table value is info only (it names no level criterion)",
+     "secondary": {
+      "service_notes": 50.0
+     }
+    },
+    {
+     "id": "bd.decay.mid",
+     "voice": "bd",
+     "quantity": "decay_ms",
+     "condition": "bd_mid",
+     "target": 1002.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.2
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "decay 12 o'clock",
+     "position": "mid",
+     "criterion": "d40",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): BD with the decay knob at 5 (BD5050), -40 dB time 1002.0 ms; the service table value is info only (it names no level criterion)",
+     "secondary": {
+      "service_notes": 300.0
+     }
+    },
+    {
+     "id": "bd.decay.dec_hi",
+     "voice": "bd",
+     "quantity": "decay_ms",
+     "condition": "bd_dec_hi",
+     "target": 2335.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.2
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "decay HIGH",
+     "position": "dec_hi",
+     "criterion": "d40",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): BD with the decay knob at 10 (BD5010), -40 dB time 2335.0 ms; the service table value is info only (it names no level criterion)",
+     "secondary": {
+      "service_notes": 800.0
+     }
+    },
+    {
+     "id": "bd.pitch_peak",
+     "voice": "bd",
+     "quantity": "pitch_peak_min",
+     "condition": "bd_mid",
+     "target": 112.0,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "min"
+     },
+     "tolerance_source": "report",
+     "source": "V2",
+     "condition_text": "first 10 ms after the onset",
+     "position": "mid",
+     "note": "more than one octave above 56 Hz (Werner et al. 2014, 8.1); zero-crossing track, resolution = half period",
+     "primary": "service_notes",
+     "why": "service-note minimum 112 Hz; the Fischer BD peaks at 113.9 Hz, so both agree"
+    },
+    {
+     "id": "bd.pitch_back",
+     "voice": "bd",
+     "quantity": "pitch_back_max_ms",
+     "condition": "bd_mid",
+     "target": 35.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.3
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "time from the pitch peak until within 1 semitone of f0_late",
+     "position": "mid",
+     "note": "time after the pitch peak until within 1 semitone of f0_late",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): the BD pitch stays within a semitone of f0 35 ms after the peak (same function); the 8 ms service-note limit is a different reading and info only",
+     "secondary": {
+      "service_notes": 8.0
+     }
+    },
+    {
+     "id": "sd.level_rel_bd",
+     "voice": "sd",
+     "quantity": "level_rel",
+     "condition": "sd_mid",
+     "target": -1.34,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "normal level, relative to the bass drum at normal level",
+     "position": "mid",
+     "ref_condition": "bd_mid",
+     "note": "service notes 3.0 Vpp against 3.5 Vpp of the bass drum; peak level of the mono signal",
+     "primary": "service_notes",
+     "why": "service-note Vpp table at normal level; the Fischer files are normalised per voice by the recording, so their levels are not comparable (cp -0.2 dB against +4.68)"
+    },
+    {
+     "id": "lt.level_rel_bd",
+     "voice": "lt",
+     "quantity": "level_rel",
+     "condition": "lt_mid",
+     "target": 0.0,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "normal level, relative to the bass drum at normal level",
+     "position": "mid",
+     "ref_condition": "bd_mid",
+     "note": "service notes 3.5 Vpp against 3.5 Vpp of the bass drum; peak level of the mono signal",
+     "primary": "service_notes",
+     "why": "service-note Vpp table at normal level; the Fischer files are normalised per voice by the recording, so their levels are not comparable (cp -0.2 dB against +4.68)"
+    },
+    {
+     "id": "mt.level_rel_bd",
+     "voice": "mt",
+     "quantity": "level_rel",
+     "condition": "mt_mid",
+     "target": -1.34,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "normal level, relative to the bass drum at normal level",
+     "position": "mid",
+     "ref_condition": "bd_mid",
+     "note": "service notes 3.0 Vpp against 3.5 Vpp of the bass drum; peak level of the mono signal",
+     "primary": "service_notes",
+     "why": "service-note Vpp table at normal level; the Fischer files are normalised per voice by the recording, so their levels are not comparable (cp -0.2 dB against +4.68)"
+    },
+    {
+     "id": "ht.level_rel_bd",
+     "voice": "ht",
+     "quantity": "level_rel",
+     "condition": "ht_mid",
+     "target": 0.0,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "normal level, relative to the bass drum at normal level",
+     "position": "mid",
+     "ref_condition": "bd_mid",
+     "note": "service notes 3.5 Vpp against 3.5 Vpp of the bass drum; peak level of the mono signal",
+     "primary": "service_notes",
+     "why": "service-note Vpp table at normal level; the Fischer files are normalised per voice by the recording, so their levels are not comparable (cp -0.2 dB against +4.68)"
+    },
+    {
+     "id": "lc.level_rel_bd",
+     "voice": "lc",
+     "quantity": "level_rel",
+     "condition": "lc_mid",
+     "target": 0.0,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "normal level, relative to the bass drum at normal level",
+     "position": "mid",
+     "ref_condition": "bd_mid",
+     "note": "service notes 3.5 Vpp against 3.5 Vpp of the bass drum; peak level of the mono signal",
+     "reference_only": true,
+     "primary": "service_notes",
+     "why": "reference only: this kit has no congas; used to read the reference packs"
+    },
+    {
+     "id": "mc.level_rel_bd",
+     "voice": "mc",
+     "quantity": "level_rel",
+     "condition": "mc_mid",
+     "target": -1.34,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "normal level, relative to the bass drum at normal level",
+     "position": "mid",
+     "ref_condition": "bd_mid",
+     "note": "service notes 3.0 Vpp against 3.5 Vpp of the bass drum; peak level of the mono signal",
+     "reference_only": true,
+     "primary": "service_notes",
+     "why": "reference only: this kit has no congas; used to read the reference packs"
+    },
+    {
+     "id": "hc.level_rel_bd",
+     "voice": "hc",
+     "quantity": "level_rel",
+     "condition": "hc_mid",
+     "target": 0.0,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "normal level, relative to the bass drum at normal level",
+     "position": "mid",
+     "ref_condition": "bd_mid",
+     "note": "service notes 3.5 Vpp against 3.5 Vpp of the bass drum; peak level of the mono signal",
+     "reference_only": true,
+     "primary": "service_notes",
+     "why": "reference only: this kit has no congas; used to read the reference packs"
+    },
+    {
+     "id": "rs.level_rel_bd",
+     "voice": "rs",
+     "quantity": "level_rel",
+     "condition": "rs_mid",
+     "target": -1.34,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "normal level, relative to the bass drum at normal level",
+     "position": "mid",
+     "ref_condition": "bd_mid",
+     "note": "service notes 3.0 Vpp against 3.5 Vpp of the bass drum; peak level of the mono signal",
+     "primary": "service_notes",
+     "why": "service-note Vpp table at normal level; the Fischer files are normalised per voice by the recording, so their levels are not comparable (cp -0.2 dB against +4.68)"
+    },
+    {
+     "id": "cp.level_rel_bd",
+     "voice": "cp",
+     "quantity": "level_rel",
+     "condition": "cp_mid",
+     "target": 4.68,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "normal level, relative to the bass drum at normal level",
+     "position": "mid",
+     "ref_condition": "bd_mid",
+     "note": "service notes 6.0 Vpp against 3.5 Vpp of the bass drum; peak level of the mono signal",
+     "primary": "service_notes",
+     "why": "service-note Vpp table at normal level; the Fischer files are normalised per voice by the recording, so their levels are not comparable (cp -0.2 dB against +4.68)"
+    },
+    {
+     "id": "cl.level_rel_bd",
+     "voice": "cl",
+     "quantity": "level_rel",
+     "condition": "cl_mid",
+     "target": -2.92,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "normal level, relative to the bass drum at normal level",
+     "position": "mid",
+     "ref_condition": "bd_mid",
+     "note": "service notes 2.5 Vpp against 3.5 Vpp of the bass drum; peak level of the mono signal",
+     "primary": "service_notes",
+     "why": "service-note Vpp table at normal level; the Fischer files are normalised per voice by the recording, so their levels are not comparable (cp -0.2 dB against +4.68)"
+    },
+    {
+     "id": "cb.level_rel_bd",
+     "voice": "cb",
+     "quantity": "level_rel",
+     "condition": "cb_mid",
+     "target": 0.0,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "normal level, relative to the bass drum at normal level",
+     "position": "mid",
+     "ref_condition": "bd_mid",
+     "note": "service notes 3.5 Vpp against 3.5 Vpp of the bass drum; peak level of the mono signal",
+     "primary": "service_notes",
+     "why": "service-note Vpp table at normal level; the Fischer files are normalised per voice by the recording, so their levels are not comparable (cp -0.2 dB against +4.68)"
+    },
+    {
+     "id": "cy.level_rel_bd",
+     "voice": "cy",
+     "quantity": "level_rel",
+     "condition": "cy_mid",
+     "target": 0.0,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "normal level, relative to the bass drum at normal level",
+     "position": "mid",
+     "ref_condition": "bd_mid",
+     "note": "service notes 3.5 Vpp against 3.5 Vpp of the bass drum; peak level of the mono signal",
+     "primary": "service_notes",
+     "why": "service-note Vpp table at normal level; the Fischer files are normalised per voice by the recording, so their levels are not comparable (cp -0.2 dB against +4.68)"
+    },
+    {
+     "id": "oh.level_rel_bd",
+     "voice": "oh",
+     "quantity": "level_rel",
+     "condition": "oh_mid",
+     "target": 0.0,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "normal level, relative to the bass drum at normal level",
+     "position": "mid",
+     "ref_condition": "bd_mid",
+     "note": "service notes 3.5 Vpp against 3.5 Vpp of the bass drum; peak level of the mono signal",
+     "primary": "service_notes",
+     "why": "service-note Vpp table at normal level; the Fischer files are normalised per voice by the recording, so their levels are not comparable (cp -0.2 dB against +4.68)"
+    },
+    {
+     "id": "ch.level_rel_bd",
+     "voice": "ch",
+     "quantity": "level_rel",
+     "condition": "ch_mid",
+     "target": -1.34,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "normal level, relative to the bass drum at normal level",
+     "position": "mid",
+     "ref_condition": "bd_mid",
+     "note": "service notes 3.0 Vpp against 3.5 Vpp of the bass drum; peak level of the mono signal",
+     "primary": "service_notes",
+     "why": "service-note Vpp table at normal level; the Fischer files are normalised per voice by the recording, so their levels are not comparable (cp -0.2 dB against +4.68)"
+    },
+    {
+     "id": "bd.accent_gain",
+     "voice": "bd",
+     "quantity": "accent_gain",
+     "condition": "bd_acc",
+     "target": 9.12,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "accent against normal (velocity 1.0 against 0.9)",
+     "position": "any",
+     "ref_condition": "bd_mid",
+     "note": "service notes 10 Vpp accent against 3.5 Vpp normal; our kits have no accent knob",
+     "primary": "service_notes",
+     "why": "service-note accent level; the kit has no accent input, velocity is linear (decision: not implemented)",
+     "na": "no accent path; velocity is linear"
+    },
+    {
+     "id": "sd.accent_gain",
+     "voice": "sd",
+     "quantity": "accent_gain",
+     "condition": "sd_acc",
+     "target": 10.46,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "accent against normal (velocity 1.0 against 0.9)",
+     "position": "any",
+     "ref_condition": "sd_mid",
+     "note": "service notes 10 Vpp accent against 3.0 Vpp normal; our kits have no accent knob",
+     "primary": "service_notes",
+     "why": "service-note accent level; the kit has no accent input, velocity is linear (decision: not implemented)",
+     "na": "no accent path; velocity is linear"
+    },
+    {
+     "id": "rs.accent_gain",
+     "voice": "rs",
+     "quantity": "accent_gain",
+     "condition": "rs_acc",
+     "target": 10.46,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "accent against normal (velocity 1.0 against 0.9)",
+     "position": "any",
+     "ref_condition": "rs_mid",
+     "note": "service notes 10 Vpp accent against 3.0 Vpp normal; our kits have no accent knob",
+     "primary": "service_notes",
+     "why": "service-note accent level; the kit has no accent input, velocity is linear (decision: not implemented)",
+     "na": "no accent path; velocity is linear"
+    },
+    {
+     "id": "cl.accent_gain",
+     "voice": "cl",
+     "quantity": "accent_gain",
+     "condition": "cl_acc",
+     "target": 10.1,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "accent against normal (velocity 1.0 against 0.9)",
+     "position": "any",
+     "ref_condition": "cl_mid",
+     "note": "service notes 8 Vpp accent against 2.5 Vpp normal; our kits have no accent knob",
+     "primary": "service_notes",
+     "why": "service-note accent level; the kit has no accent input, velocity is linear (decision: not implemented)",
+     "na": "no accent path; velocity is linear"
+    },
+    {
+     "id": "cb.accent_gain",
+     "voice": "cb",
+     "quantity": "accent_gain",
+     "condition": "cb_acc",
+     "target": 10.7,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "accent against normal (velocity 1.0 against 0.9)",
+     "position": "any",
+     "ref_condition": "cb_mid",
+     "note": "service notes 12 Vpp accent against 3.5 Vpp normal; our kits have no accent knob",
+     "primary": "service_notes",
+     "why": "service-note accent level; the kit has no accent input, velocity is linear (decision: not implemented)",
+     "na": "no accent path; velocity is linear"
+    },
+    {
+     "id": "cy.accent_gain",
+     "voice": "cy",
+     "quantity": "accent_gain",
+     "condition": "cy_acc",
+     "target": 6.02,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "accent against normal (velocity 1.0 against 0.9)",
+     "position": "any",
+     "ref_condition": "cy_mid",
+     "note": "service notes 7 Vpp accent against 3.5 Vpp normal; our kits have no accent knob",
+     "primary": "service_notes",
+     "why": "service-note accent level; the kit has no accent input, velocity is linear (decision: not implemented)",
+     "na": "no accent path; velocity is linear"
+    },
+    {
+     "id": "oh.accent_gain",
+     "voice": "oh",
+     "quantity": "accent_gain",
+     "condition": "oh_acc",
+     "target": 6.02,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "accent against normal (velocity 1.0 against 0.9)",
+     "position": "any",
+     "ref_condition": "oh_mid",
+     "note": "service notes 7 Vpp accent against 3.5 Vpp normal; our kits have no accent knob",
+     "primary": "service_notes",
+     "why": "service-note accent level; the kit has no accent input, velocity is linear (decision: not implemented)",
+     "na": "no accent path; velocity is linear"
+    },
+    {
+     "id": "ch.accent_gain",
+     "voice": "ch",
+     "quantity": "accent_gain",
+     "condition": "ch_acc",
+     "target": 6.02,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.5
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "accent against normal (velocity 1.0 against 0.9)",
+     "position": "any",
+     "ref_condition": "ch_mid",
+     "note": "service notes 6 Vpp accent against 3.0 Vpp normal; our kits have no accent knob",
+     "primary": "service_notes",
+     "why": "service-note accent level; the kit has no accent input, velocity is linear (decision: not implemented)",
+     "na": "no accent path; velocity is linear"
+    },
+    {
+     "id": "sd.peak_hz.1",
+     "voice": "sd",
+     "quantity": "peak_hz",
+     "condition": "sd_mid",
+     "target": 172.0,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.05
+     },
+     "tolerance_source": "report",
+     "source": "M",
+     "condition_text": "tuning 12 o'clock",
+     "position": "mid",
+     "note": "4.2 ms period",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): the SD modes sit at 172 and 339 Hz; the service-note 238/476 Hz are info only",
+     "secondary": {
+      "service_notes": 238.0
+     }
+    },
+    {
+     "id": "sd.peak_hz.2",
+     "voice": "sd",
+     "quantity": "peak_hz",
+     "condition": "sd_mid",
+     "target": 339.0,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.05
+     },
+     "tolerance_source": "report",
+     "source": "M",
+     "condition_text": "tuning 12 o'clock",
+     "position": "mid",
+     "note": "2.1 ms period",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): the SD modes sit at 172 and 339 Hz; the service-note 238/476 Hz are info only",
+     "secondary": {
+      "service_notes": 476.0
+     }
+    },
+    {
+     "id": "sd.decay",
+     "voice": "sd",
+     "quantity": "decay_ms",
+     "condition": "sd_mid",
+     "target": 129.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.2
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "decay 12 o'clock",
+     "position": "mid",
+     "criterion": "d40",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): SD at tone 5, snappy 5 (SD5050; the snare has no decay knob on the 808, the second pair is snappy), -40 dB time 129.0 ms; the service table value is info only (it names no level criterion)",
+     "secondary": {
+      "service_notes": 60.0
+     }
+    },
+    {
+     "id": "lc.f0_late.lo",
+     "voice": "lc",
+     "quantity": "f0_late",
+     "condition": "lc_lo",
+     "target": 165.0,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "cents",
+      "value": 15
+     },
+     "tolerance_source": "report",
+     "source": "V1",
+     "condition_text": "tuning LO",
+     "position": "lo",
+     "reference_only": true,
+     "primary": "service_notes",
+     "why": "reference only: this kit has no congas; used to read the reference packs"
+    },
+    {
+     "id": "lc.f0_late.mid",
+     "voice": "lc",
+     "quantity": "f0_late",
+     "condition": "lc_mid",
+     "target": 185.0,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "cents",
+      "value": 15
+     },
+     "tolerance_source": "report",
+     "source": "V1",
+     "condition_text": "tuning 12 o'clock",
+     "position": "mid",
+     "reference_only": true,
+     "primary": "service_notes",
+     "why": "reference only: this kit has no congas; used to read the reference packs"
+    },
+    {
+     "id": "lc.f0_late.hi",
+     "voice": "lc",
+     "quantity": "f0_late",
+     "condition": "lc_hi",
+     "target": 220.0,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "cents",
+      "value": 15
+     },
+     "tolerance_source": "report",
+     "source": "V1",
+     "condition_text": "tuning HIGH",
+     "position": "hi",
+     "reference_only": true,
+     "primary": "service_notes",
+     "why": "reference only: this kit has no congas; used to read the reference packs"
+    },
+    {
+     "id": "lc.decay",
+     "voice": "lc",
+     "quantity": "decay_ms",
+     "condition": "lc_mid",
+     "target": 180.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.2
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "decay 12 o'clock",
+     "position": "mid",
+     "reference_only": true,
+     "criterion": "either",
+     "primary": "service_notes",
+     "why": "reference only: this kit has no congas; used to read the reference packs"
+    },
+    {
+     "id": "lt.f0_late.lo",
+     "voice": "lt",
+     "quantity": "f0_late",
+     "condition": "lt_lo",
+     "target": 81.5,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "cents",
+      "value": 25
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "tuning LO",
+     "position": "lo",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): tuning knob at 0 gives 81.5 Hz; the service-note value 80 Hz agrees within about 30 cents at 12 o'clock. 25 cents is our own tolerance (real toms scatter 20 to 75 cents)",
+     "secondary": {
+      "service_notes": 80.0
+     }
+    },
+    {
+     "id": "lt.f0_late.mid",
+     "voice": "lt",
+     "quantity": "f0_late",
+     "condition": "lt_mid",
+     "target": 88.4,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "cents",
+      "value": 25
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "tuning 12 o'clock",
+     "position": "mid",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): tuning knob at 5 gives 88.4 Hz; the service-note value 90 Hz agrees within about 30 cents at 12 o'clock. 25 cents is our own tolerance (real toms scatter 20 to 75 cents)",
+     "secondary": {
+      "service_notes": 90.0
+     }
+    },
+    {
+     "id": "lt.f0_late.hi",
+     "voice": "lt",
+     "quantity": "f0_late",
+     "condition": "lt_hi",
+     "target": 98.9,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "cents",
+      "value": 25
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "tuning HIGH",
+     "position": "hi",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): tuning knob at 10 gives 98.9 Hz; the service-note value 100 Hz agrees within about 30 cents at 12 o'clock. 25 cents is our own tolerance (real toms scatter 20 to 75 cents)",
+     "secondary": {
+      "service_notes": 100.0
+     }
+    },
+    {
+     "id": "lt.decay",
+     "voice": "lt",
+     "quantity": "decay_ms",
+     "condition": "lt_mid",
+     "target": 390.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.2
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "decay 12 o'clock",
+     "position": "mid",
+     "criterion": "d40",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): LT (single knob = tuning, the toms have no decay knob; the decay at 12 o'clock is the machine's own), -40 dB time 390.0 ms; the service table value is info only (it names no level criterion)",
+     "secondary": {
+      "service_notes": 200.0
+     }
+    },
+    {
+     "id": "mc.f0_late.lo",
+     "voice": "mc",
+     "quantity": "f0_late",
+     "condition": "mc_lo",
+     "target": 250.0,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "cents",
+      "value": 15
+     },
+     "tolerance_source": "report",
+     "source": "V1",
+     "condition_text": "tuning LO",
+     "position": "lo",
+     "reference_only": true,
+     "primary": "service_notes",
+     "why": "reference only: this kit has no congas; used to read the reference packs"
+    },
+    {
+     "id": "mc.f0_late.mid",
+     "voice": "mc",
+     "quantity": "f0_late",
+     "condition": "mc_mid",
+     "target": 280.0,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "cents",
+      "value": 15
+     },
+     "tolerance_source": "report",
+     "source": "V1",
+     "condition_text": "tuning 12 o'clock",
+     "position": "mid",
+     "reference_only": true,
+     "primary": "service_notes",
+     "why": "reference only: this kit has no congas; used to read the reference packs"
+    },
+    {
+     "id": "mc.f0_late.hi",
+     "voice": "mc",
+     "quantity": "f0_late",
+     "condition": "mc_hi",
+     "target": 310.0,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "cents",
+      "value": 15
+     },
+     "tolerance_source": "report",
+     "source": "V1",
+     "condition_text": "tuning HIGH",
+     "position": "hi",
+     "reference_only": true,
+     "primary": "service_notes",
+     "why": "reference only: this kit has no congas; used to read the reference packs"
+    },
+    {
+     "id": "mc.decay",
+     "voice": "mc",
+     "quantity": "decay_ms",
+     "condition": "mc_mid",
+     "target": 100.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.2
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "decay 12 o'clock",
+     "position": "mid",
+     "reference_only": true,
+     "criterion": "either",
+     "primary": "service_notes",
+     "why": "reference only: this kit has no congas; used to read the reference packs"
+    },
+    {
+     "id": "mt.f0_late.lo",
+     "voice": "mt",
+     "quantity": "f0_late",
+     "condition": "mt_lo",
+     "target": 124.8,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "cents",
+      "value": 25
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "tuning LO",
+     "position": "lo",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): tuning knob at 0 gives 124.8 Hz; the service-note value 120 Hz agrees within about 30 cents at 12 o'clock. 25 cents is our own tolerance (real toms scatter 20 to 75 cents)",
+     "secondary": {
+      "service_notes": 120.0
+     }
+    },
+    {
+     "id": "mt.f0_late.mid",
+     "voice": "mt",
+     "quantity": "f0_late",
+     "condition": "mt_mid",
+     "target": 135.3,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "cents",
+      "value": 25
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "tuning 12 o'clock",
+     "position": "mid",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): tuning knob at 5 gives 135.3 Hz; the service-note value 135 Hz agrees within about 30 cents at 12 o'clock. 25 cents is our own tolerance (real toms scatter 20 to 75 cents)",
+     "secondary": {
+      "service_notes": 135.0
+     }
+    },
+    {
+     "id": "mt.f0_late.hi",
+     "voice": "mt",
+     "quantity": "f0_late",
+     "condition": "mt_hi",
+     "target": 153.2,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "cents",
+      "value": 25
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "tuning HIGH",
+     "position": "hi",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): tuning knob at 10 gives 153.2 Hz; the service-note value 160 Hz agrees within about 30 cents at 12 o'clock. 25 cents is our own tolerance (real toms scatter 20 to 75 cents)",
+     "secondary": {
+      "service_notes": 160.0
+     }
+    },
+    {
+     "id": "mt.decay",
+     "voice": "mt",
+     "quantity": "decay_ms",
+     "condition": "mt_mid",
+     "target": 262.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.2
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "decay 12 o'clock",
+     "position": "mid",
+     "criterion": "d40",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): MT (single knob = tuning, the toms have no decay knob; the decay at 12 o'clock is the machine's own), -40 dB time 262.0 ms; the service table value is info only (it names no level criterion)",
+     "secondary": {
+      "service_notes": 130.0
+     }
+    },
+    {
+     "id": "hc.f0_late.lo",
+     "voice": "hc",
+     "quantity": "f0_late",
+     "condition": "hc_lo",
+     "target": 370.0,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "cents",
+      "value": 15
+     },
+     "tolerance_source": "report",
+     "source": "V1",
+     "condition_text": "tuning LO",
+     "position": "lo",
+     "reference_only": true,
+     "primary": "service_notes",
+     "why": "reference only: this kit has no congas; used to read the reference packs"
+    },
+    {
+     "id": "hc.f0_late.mid",
+     "voice": "hc",
+     "quantity": "f0_late",
+     "condition": "hc_mid",
+     "target": 400.0,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "cents",
+      "value": 15
+     },
+     "tolerance_source": "report",
+     "source": "V1",
+     "condition_text": "tuning 12 o'clock",
+     "position": "mid",
+     "reference_only": true,
+     "primary": "service_notes",
+     "why": "reference only: this kit has no congas; used to read the reference packs"
+    },
+    {
+     "id": "hc.f0_late.hi",
+     "voice": "hc",
+     "quantity": "f0_late",
+     "condition": "hc_hi",
+     "target": 455.0,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "cents",
+      "value": 15
+     },
+     "tolerance_source": "report",
+     "source": "V1",
+     "condition_text": "tuning HIGH",
+     "position": "hi",
+     "reference_only": true,
+     "primary": "service_notes",
+     "why": "reference only: this kit has no congas; used to read the reference packs"
+    },
+    {
+     "id": "hc.decay",
+     "voice": "hc",
+     "quantity": "decay_ms",
+     "condition": "hc_mid",
+     "target": 80.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.2
+     },
+     "tolerance_source": "own",
+     "source": "V1",
+     "condition_text": "decay 12 o'clock",
+     "position": "mid",
+     "reference_only": true,
+     "criterion": "either",
+     "primary": "service_notes",
+     "why": "reference only: this kit has no congas; used to read the reference packs"
+    },
+    {
+     "id": "ht.f0_late.lo",
+     "voice": "ht",
+     "quantity": "f0_late",
+     "condition": "ht_lo",
+     "target": 170.6,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "cents",
+      "value": 25
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "tuning LO",
+     "position": "lo",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): tuning knob at 0 gives 170.6 Hz; the service-note value 165 Hz agrees within about 30 cents at 12 o'clock. 25 cents is our own tolerance (real toms scatter 20 to 75 cents)",
+     "secondary": {
+      "service_notes": 165.0
+     }
+    },
+    {
+     "id": "ht.f0_late.mid",
+     "voice": "ht",
+     "quantity": "f0_late",
+     "condition": "ht_mid",
+     "target": 187.9,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "cents",
+      "value": 25
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "tuning 12 o'clock",
+     "position": "mid",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): tuning knob at 5 gives 187.9 Hz; the service-note value 185 Hz agrees within about 30 cents at 12 o'clock. 25 cents is our own tolerance (real toms scatter 20 to 75 cents)",
+     "secondary": {
+      "service_notes": 185.0
+     }
+    },
+    {
+     "id": "ht.f0_late.hi",
+     "voice": "ht",
+     "quantity": "f0_late",
+     "condition": "ht_hi",
+     "target": 212.8,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "cents",
+      "value": 25
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "tuning HIGH",
+     "position": "hi",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): tuning knob at 10 gives 212.8 Hz; the service-note value 220 Hz agrees within about 30 cents at 12 o'clock. 25 cents is our own tolerance (real toms scatter 20 to 75 cents)",
+     "secondary": {
+      "service_notes": 220.0
+     }
+    },
+    {
+     "id": "ht.decay",
+     "voice": "ht",
+     "quantity": "decay_ms",
+     "condition": "ht_mid",
+     "target": 220.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.2
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "decay 12 o'clock",
+     "position": "mid",
+     "criterion": "d40",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): HT (single knob = tuning, the toms have no decay knob; the decay at 12 o'clock is the machine's own), -40 dB time 220.0 ms; the service table value is info only (it names no level criterion)",
+     "secondary": {
+      "service_notes": 100.0
+     }
+    },
+    {
+     "id": "cl.peak_hz",
+     "voice": "cl",
+     "quantity": "peak_hz",
+     "condition": "cl_mid",
+     "target": 2500.0,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.05
+     },
+     "tolerance_source": "report",
+     "source": "V1",
+     "condition_text": "clave",
+     "position": "mid",
+     "note": "0.4 ms period",
+     "primary": "service_notes",
+     "why": "service-note frequency; the Fischer partials sit within 3 to 6 % of it, so one value serves both"
+    },
+    {
+     "id": "cl.decay",
+     "voice": "cl",
+     "quantity": "decay_ms",
+     "condition": "cl_mid",
+     "target": 34.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.2
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "clave",
+     "position": "mid",
+     "criterion": "d40",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): CL (no knob), -40 dB time 34.0 ms; the service table value is info only (it names no level criterion)",
+     "secondary": {
+      "service_notes": 25.0
+     }
+    },
+    {
+     "id": "rs.peak_hz.1",
+     "voice": "rs",
+     "quantity": "peak_hz",
+     "condition": "rs_mid",
+     "target": 455.0,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.05
+     },
+     "tolerance_source": "report",
+     "source": "V1",
+     "condition_text": "rim shot",
+     "position": "mid",
+     "note": "2.2 ms period",
+     "primary": "service_notes",
+     "why": "service-note frequency; the Fischer partials sit within 3 to 6 % of it, so one value serves both"
+    },
+    {
+     "id": "rs.peak_hz.2",
+     "voice": "rs",
+     "quantity": "peak_hz",
+     "condition": "rs_mid",
+     "target": 1667.0,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.05
+     },
+     "tolerance_source": "report",
+     "source": "V1",
+     "condition_text": "rim shot",
+     "position": "mid",
+     "note": "0.6 ms period",
+     "primary": "service_notes",
+     "why": "service-note frequency; the Fischer partials sit within 3 to 6 % of it, so one value serves both"
+    },
+    {
+     "id": "rs.decay",
+     "voice": "rs",
+     "quantity": "decay_ms",
+     "condition": "rs_mid",
+     "target": 11.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.2
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "rim shot",
+     "position": "mid",
+     "criterion": "d40",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): RS (no knob), -40 dB time 11.0 ms; the service table value is info only (it names no level criterion)",
+     "secondary": {
+      "service_notes": 10.0
+     }
+    },
+    {
+     "id": "cb.peak_hz.1",
+     "voice": "cb",
+     "quantity": "peak_hz",
+     "condition": "cb_mid",
+     "target": 540.0,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.05
+     },
+     "tolerance_source": "report",
+     "source": "V1",
+     "condition_text": "cowbell",
+     "position": "mid",
+     "note": "1.85 ms period",
+     "primary": "service_notes",
+     "why": "service-note frequency; the Fischer partials sit within 3 to 6 % of it, so one value serves both"
+    },
+    {
+     "id": "cb.peak_hz.2",
+     "voice": "cb",
+     "quantity": "peak_hz",
+     "condition": "cb_mid",
+     "target": 800.0,
+     "unit": "Hz",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.05
+     },
+     "tolerance_source": "report",
+     "source": "V1",
+     "condition_text": "cowbell",
+     "position": "mid",
+     "note": "1.25 ms period",
+     "primary": "service_notes",
+     "why": "service-note frequency; the Fischer partials sit within 3 to 6 % of it, so one value serves both"
+    },
+    {
+     "id": "cb.decay",
+     "voice": "cb",
+     "quantity": "decay_ms",
+     "condition": "cb_mid",
+     "target": 319.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.2
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "cowbell",
+     "position": "mid",
+     "criterion": "d40",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): CB (no knob), -40 dB time 319.0 ms; the service table value is info only (it names no level criterion)",
+     "secondary": {
+      "service_notes": 50.0
+     }
+    },
+    {
+     "id": "ch.decay",
+     "voice": "ch",
+     "quantity": "decay_ms",
+     "condition": "ch_mid",
+     "target": 73.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.2
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "closed hat",
+     "position": "mid",
+     "criterion": "d40",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): CH (no knob), -40 dB time 73.0 ms; the service table value is info only (it names no level criterion)",
+     "secondary": {
+      "service_notes": 50.0
+     }
+    },
+    {
+     "id": "oh.decay.lo",
+     "voice": "oh",
+     "quantity": "decay_ms",
+     "condition": "oh_dec_lo",
+     "target": 98.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.2
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "open hat decay LO",
+     "position": "dec_lo",
+     "criterion": "d40",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): OH with the decay knob at 0 (OH00), -40 dB time 98.0 ms; the service table value is info only (it names no level criterion)",
+     "secondary": {
+      "service_notes": 90.0
+     }
+    },
+    {
+     "id": "oh.decay.mid",
+     "voice": "oh",
+     "quantity": "decay_ms",
+     "condition": "oh_mid",
+     "target": 341.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.2
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "open hat decay MID",
+     "position": "mid",
+     "criterion": "d40",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): OH with the decay knob at 5 (OH50), -40 dB time 341.0 ms; the service table value is info only (it names no level criterion)",
+     "secondary": {
+      "service_notes": 450.0
+     }
+    },
+    {
+     "id": "oh.decay.hi",
+     "voice": "oh",
+     "quantity": "decay_ms",
+     "condition": "oh_dec_hi",
+     "target": 558.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.2
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "open hat decay HI",
+     "position": "dec_hi",
+     "criterion": "d40",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): OH with the decay knob at 10 (OH10), -40 dB time 558.0 ms; the service table value is info only (it names no level criterion)",
+     "secondary": {
+      "service_notes": 600.0
+     }
+    },
+    {
+     "id": "cy.decay.lo",
+     "voice": "cy",
+     "quantity": "decay_ms",
+     "condition": "cy_dec_lo",
+     "target": 712.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.2
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "cymbal decay LO",
+     "position": "dec_lo",
+     "criterion": "d40",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): CY with the decay knob at 0 (CY5000, second digit pair = decay), -40 dB time 712.0 ms; the service table value is info only (it names no level criterion)",
+     "secondary": {
+      "service_notes": 350.0
+     }
+    },
+    {
+     "id": "cy.decay.mid",
+     "voice": "cy",
+     "quantity": "decay_ms",
+     "condition": "cy_mid",
+     "target": 1628.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.2
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "cymbal decay MID",
+     "position": "mid",
+     "criterion": "d40",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): CY with the decay knob at 5 (CY5050, second digit pair = decay), -40 dB time 1628.0 ms; the service table value is info only (it names no level criterion)",
+     "secondary": {
+      "service_notes": 800.0
+     }
+    },
+    {
+     "id": "cy.decay.hi",
+     "voice": "cy",
+     "quantity": "decay_ms",
+     "condition": "cy_dec_hi",
+     "target": 2336.0,
+     "unit": "ms",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.2
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "cymbal decay HI",
+     "position": "dec_hi",
+     "criterion": "d40",
+     "primary": "hardware",
+     "why": "Fischer TR-808 set (real hardware, documented knob positions): CY with the decay knob at 10 (CY5010, second digit pair = decay), -40 dB time 2336.0 ms; the service table value is info only (it names no level criterion)",
+     "secondary": {
+      "service_notes": 1200.0
+     }
+    }
+   ]
+  },
+  "style-909": {
+   "checks": [
+    {
+     "id": "bd.f0_invariance",
+     "voice": "bd",
+     "quantity": "f0_invariance",
+     "condition": "bd_tune_hi",
+     "target": 0.0,
+     "unit": "rel",
+     "tolerance": {
+      "type": "rel",
+      "value": 0.03
+     },
+     "tolerance_source": "report",
+     "source": "V2",
+     "condition_text": "kick tune at HIGH against LO",
+     "position": "any",
+     "ref_condition": "bd_tune_lo",
+     "note": "Whittle 2018: Tune changes the pitch-envelope decay, not the late fundamental; f0_late may differ by 3 % at most",
+     "primary": "service_notes",
+     "why": "the 909 kick knob 1 is the pitch of the device and existing presets depend on it; the original 'Tune' is emulated by the Kick Pitch Time knob 9 in the sample pack",
+     "na": "device: N/A, pack: emulated by Kick Pitch Time knob"
+    },
+    {
+     "id": "bd.pitch_tau",
+     "voice": "bd",
+     "quantity": "pitch_tau_ms",
+     "condition": "bd_mid",
+     "target": 4.95,
+     "unit": "ms",
+     "tolerance": {
+      "type": "abs",
+      "value": 1.0
+     },
+     "tolerance_source": "report",
+     "source": "R",
+     "condition_text": "12 o'clock",
+     "position": "mid",
+     "note": "R28 150k x C12 33n = 4.95 ms; assignment to the bass drum not certain in the source; zero-crossing resolution is coarse",
+     "primary": "hardware",
+     "why": "1/e time of the original 909 kick pitch sweep (about 4.95 ms); the bench track steps in 2.5 ms, so the tolerance of 1 ms accepts exactly 5.0 ms"
+    },
+    {
+     "id": "bd.level_rel_sd",
+     "voice": "bd",
+     "quantity": "level_rel",
+     "condition": "bd_mid",
+     "target": -8.0,
+     "unit": "dB",
+     "tolerance": {
+      "type": "abs",
+      "value": 3.0
+     },
+     "tolerance_source": "own",
+     "source": "R",
+     "condition_text": "bass drum against snare, both 12 o'clock",
+     "position": "mid",
+     "ref_condition": "sd_mid",
+     "note": "weak working target from the scope scales (200 against 500 mV/div); tolerance widened to 3 dB (own)",
+     "weak": true,
+     "primary": "service_notes",
+     "why": "weak working target (no per-voice levels in the source): reported, not acted on"
+    },
+    {
+     "id": "ch.hf_ratio",
+     "voice": "ch",
+     "quantity": "hf_ratio_max_db",
+     "condition": "ch_mid",
+     "target": -12.15,
+     "unit": "dB",
+     "tolerance": {
+      "type": "max",
+      "limit": -8.15
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "energy above 15 kHz against the total",
+     "position": "mid",
+     "note": "the originals play PCM at about 30 kHz, so little energy is left above 15 kHz; the -40 dB limit is our own setting",
+     "primary": "hardware",
+     "why": "Ableton real 909 sample Hihat Closed 909.aif (PCM, 96 kHz file) has -12.15 dB above 15 kHz; limit = that + 4 dB. One-sided: ours is darker than the sample, which is not acted on here"
+    },
+    {
+     "id": "oh.hf_ratio",
+     "voice": "oh",
+     "quantity": "hf_ratio_max_db",
+     "condition": "oh_mid",
+     "target": -10.98,
+     "unit": "dB",
+     "tolerance": {
+      "type": "max",
+      "limit": -6.98
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "energy above 15 kHz against the total",
+     "position": "mid",
+     "note": "the originals play PCM at about 30 kHz, so little energy is left above 15 kHz; the -40 dB limit is our own setting",
+     "primary": "hardware",
+     "why": "Ableton real 909 sample Hihat Open 909.aif (PCM, 96 kHz file) has -10.98 dB above 15 kHz; limit = that + 4 dB. One-sided: ours is darker than the sample, which is not acted on here"
+    },
+    {
+     "id": "crash.hf_ratio",
+     "voice": "crash",
+     "quantity": "hf_ratio_max_db",
+     "condition": "crash_mid",
+     "target": -15.94,
+     "unit": "dB",
+     "tolerance": {
+      "type": "max",
+      "limit": -11.94
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "energy above 15 kHz against the total",
+     "position": "mid",
+     "note": "the originals play PCM at about 30 kHz, so little energy is left above 15 kHz; the -40 dB limit is our own setting",
+     "primary": "hardware",
+     "why": "Ableton real 909 sample Crash 909.aif (PCM, 96 kHz file) has -15.94 dB above 15 kHz; limit = that + 4 dB. One-sided: ours is darker than the sample, which is not acted on here"
+    },
+    {
+     "id": "ride.hf_ratio",
+     "voice": "ride",
+     "quantity": "hf_ratio_max_db",
+     "condition": "ride_mid",
+     "target": -12.13,
+     "unit": "dB",
+     "tolerance": {
+      "type": "max",
+      "limit": -8.13
+     },
+     "tolerance_source": "own",
+     "source": "M",
+     "condition_text": "energy above 15 kHz against the total",
+     "position": "mid",
+     "note": "the originals play PCM at about 30 kHz, so little energy is left above 15 kHz; the -40 dB limit is our own setting",
+     "primary": "hardware",
+     "why": "Ableton real 909 sample Ride 909.aif (PCM, 96 kHz file) has -12.13 dB above 15 kHz; limit = that + 4 dB. One-sided: ours is darker than the sample, which is not acted on here"
+    },
+    {
+     "id": "sd.deterministic",
+     "voice": "sd",
+     "quantity": "deterministic",
+     "condition": "sd_mid",
+     "target": true,
+     "unit": "bool",
+     "tolerance": {
+      "type": "exact"
+     },
+     "tolerance_source": "report",
+     "source": "V2",
+     "condition_text": "two renders of the same hit",
+     "position": "any",
+     "note": "digital noise source: two renders must be sample-identical",
+     "primary": "service_notes",
+     "why": "service-note or report value"
+    }
+   ]
+  }
+ }
+}

@@ -30,7 +30,7 @@ inline constexpr double kTransientStilleDb = -80.0;        // detector level bel
 struct TransientParameter {
     float angriff_db = 0.0f;   // attack gain, [-24, 24]
     float halten_db = 0.0f;    // sustain gain, [-24, 24]
-    float tempo_ms = 15.0f;    // detector time, [1, 200]
+    float tempo_ms = 15.0f;    // detector time, [1, 100] (the contract row ins/trans/<n>/tempo)
     float ausgang_db = 0.0f;   // output level, [-24, 24]
     float mix = 1.0f;          // dry/wet, [0, 1]
 };

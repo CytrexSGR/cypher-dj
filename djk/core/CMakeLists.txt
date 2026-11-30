@@ -268,7 +268,7 @@ function(test_mutation name test schalter)
   set(tm_quellen)
   set(tm_libs)
   foreach(q ${ARGN})
-    if(q MATCHES "^(PkgConfig|cypherdj)::")
+    if(q MATCHES "^(PkgConfig|cypherdj)::" OR q STREQUAL "cypherdj_kernbib")
       list(APPEND tm_libs ${q})
     else()
       list(APPEND tm_quellen ${q})
@@ -316,7 +316,7 @@ list(APPEND ARR_QUELLEN src/arr_bk_sink.cpp src/arr_kit_sink.cpp src/arr_intern_
 test_mutation(test_klick_mutation test_click CYPHERDJ_MUTATION_KLICK_BLOCKANFANG src/click.cpp src/clock.cpp)
 test_mutation(test_tempoplan_mutation test_tempo_plan CYPHERDJ_MUTATION_RAMPE_IN_SAMPLES src/tempo_plan.cpp src/clock.cpp)
 test_mutation(test_befehle_mutation test_commands CYPHERDJ_MUTATION_TAKT_AUS_KARTE
-              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp ${ARR_QUELLEN} src/mixer.cpp src/beatfx.cpp src/parts.cpp src/click.cpp src/tempo_plan.cpp
+              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp ${ARR_QUELLEN} src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp src/parts.cpp src/click.cpp src/tempo_plan.cpp
               src/clock.cpp  # Scheibe 25: core.cpp braucht Stellwerk-Anbindung, Mixer und Schatten
               src/core_deck.cpp src/core_mix.cpp src/deck.cpp src/loader.cpp src/rendition.cpp  # Scheibe 31: und die Decks
               src/core_hand.cpp src/hand_in.cpp  # Scheibe 35: Kern-Hand
@@ -351,22 +351,22 @@ test_mutation(test_erzeuger_bk_zweiter_wechsel_leck_mutation test_generator_bk C
 test_mutation(test_erzeuger_bk_kappe_mutation test_generator_bk CYPHERDJ_MUTATION_ERZ_KAPPE_IGNORIERT src/generator.cpp src/kit.cpp src/clock.cpp)
 test_mutation(test_erzeuger_bk_kappe_nicht_aufgehoben_mutation test_generator_bk CYPHERDJ_MUTATION_ERZ_KAPPE_NICHT_AUFGEHOBEN src/generator.cpp src/kit.cpp src/clock.cpp)
 # Baukasten S3c Task 4: Kanal-Graph im Mixer. test_mixer_bk gegen diese Mutationen muss scheitern.
-test_mutation(test_mixer_bk_blende_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_KANAL_BLENDE_AUS src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_bk_klemme_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_KANAL_KLEMME_AUS src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_bk_takt_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_KANAL_TAKT_AUS src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_bk_doppel_alt_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_KANAL_DOPPEL_ALT src/mixer.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_blende_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_KANAL_BLENDE_AUS src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_klemme_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_KANAL_KLEMME_AUS src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_takt_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_KANAL_TAKT_AUS src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_doppel_alt_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_KANAL_DOPPEL_ALT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 # Baukasten S6 Task 1: effect graphs on the send returns fx/3, fx/4. test_mixer_bk against these must fail.
-test_mutation(test_mixer_bk_send_rueckgabe_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_RUECKGABE_AUS src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_bk_send_rueckweg_ignoriert_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_RUECKWEG_IGNORIERT src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_bk_send_rueckweg_w_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_RUECKWEG_W src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_bk_send_bus_vertauscht_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_BUS_VERTAUSCHT src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_bk_send_blende_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_BLENDE_AUS src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_bk_send_klemme_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_KLEMME_AUS src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_bk_send_gate_wie_hall_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_GATE_WIE_HALL src/mixer.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_send_rueckgabe_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_RUECKGABE_AUS src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_send_rueckweg_ignoriert_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_RUECKWEG_IGNORIERT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_send_rueckweg_w_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_RUECKWEG_W src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_send_bus_vertauscht_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_BUS_VERTAUSCHT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_send_blende_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_BLENDE_AUS src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_send_klemme_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_KLEMME_AUS src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_send_gate_wie_hall_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_GATE_WIE_HALL src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 # Baukasten S14: send graphs report their own knob rows (fx/3/bk, fx/4/bk). test_mixer_bk (w) must fail against each.
 foreach(mut NUTZT_DECK_REGLER ZEILE_VERTAUSCHT OHNE_REGLER WAECHTER_ALT)
   string(TOLOWER ${mut} mut_klein)
-  test_mutation(test_mixer_bk_send_${mut_klein}_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_${mut} src/mixer.cpp src/beatfx.cpp)
+  test_mutation(test_mixer_bk_send_${mut_klein}_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_${mut} src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 endforeach()
 # Baukasten S3b Task 1: Fehlerfälle des Graph-Werks (test_graph_factory).
 test_mutation(test_graph_werk_ohne_stehlen_mutation test_graph_factory CYPHERDJ_MUTATION_GW_OHNE_STEHLEN src/graph_factory.cpp)
@@ -457,7 +457,7 @@ test_mutation(test_selbstwaechter_mutation_rand test_self_guard CYPHERDJ_MUTATIO
 # Mutation muss scheitern.
 kern_mutation(cypherdj-kern-mutation-hand CYPHERDJ_MUTATION_HAND_BLOCKANFANG)
 test_mutation(test_kern_hand_mutation test_core_hand CYPHERDJ_MUTATION_HAND_BLOCKANFANG
-              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp ${ARR_QUELLEN} src/mixer.cpp src/beatfx.cpp src/parts.cpp src/click.cpp src/tempo_plan.cpp src/clock.cpp
+              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp ${ARR_QUELLEN} src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp src/parts.cpp src/click.cpp src/tempo_plan.cpp src/clock.cpp
               src/core_deck.cpp src/core_mix.cpp src/deck.cpp src/loader.cpp src/rendition.cpp  # Scheibe 31
               src/core_hand.cpp src/hand_in.cpp  # Scheibe 35
               stub/stretcher_stub.cpp)  # Keylock Task 2: Fabrik ohne Rubber Band
@@ -465,18 +465,18 @@ test_mutation(test_kern_hand_mutation test_core_hand CYPHERDJ_MUTATION_HAND_BLOC
 # gegen diese Mutation muss scheitern (heißes Signal über −1 dBTP); cypherdj-kern-mutation-limiter für die Messung an der
 # Fassung (tests/limiter/).
 kern_mutation(cypherdj-kern-mutation-limiter CYPHERDJ_MUTATION_OHNE_LIMITER)
-test_mutation(test_limiter25_mutation test_limiter25 CYPHERDJ_MUTATION_OHNE_LIMITER src/mixer.cpp src/beatfx.cpp)
+test_mutation(test_limiter25_mutation test_limiter25 CYPHERDJ_MUTATION_OHNE_LIMITER src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 # K2 Task 1.5: Duck ohne Wirkung auf den Kanälen. test_mixer_duck (vom Glob angelegt) gegen diese Mutation muss scheitern.
-test_mutation(test_mixer_duck_mutation test_mixer_duck CYPHERDJ_MUTATION_DUCK_AUS src/mixer.cpp src/beatfx.cpp)
+test_mutation(test_mixer_duck_mutation test_mixer_duck CYPHERDJ_MUTATION_DUCK_AUS src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 # Sleep state of silent strips: without the ruhig() and holder checks only the zero input decides, so a strip with a colour tail or a
 # noise colour move sleeps although it makes sound. test_mixer_sleep (from the glob) against this mutation must fail.
-test_mutation(test_mixer_schlaf_mutation test_mixer_sleep CYPHERDJ_MUTATION_SCHLAF_OHNE_RUHIG src/mixer.cpp src/beatfx.cpp)
+test_mutation(test_mixer_schlaf_mutation test_mixer_sleep CYPHERDJ_MUTATION_SCHLAF_OHNE_RUHIG src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 # K2 Task 2.2: Rückweg fx/2 ohne Hall in der Summe. test_mixer_reverb (vom Glob angelegt) gegen diese Mutation muss scheitern.
-test_mutation(test_mixer_hall_mutation test_mixer_reverb CYPHERDJ_MUTATION_HALL_TOT src/mixer.cpp src/beatfx.cpp)
+test_mutation(test_mixer_hall_mutation test_mixer_reverb CYPHERDJ_MUTATION_HALL_TOT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 # FX3 (insert on fx/3): each failure case below must turn test_mixer_fx3 red.
 foreach(mut OHNE_BLENDE OHNE_RUECKFALL KOPIE OHNE_XFADER SCHLAF_BLENDE_UEBERSEHEN)
   string(TOLOWER ${mut} mut_klein)
-  test_mutation(test_mixer_fx3_${mut_klein}_mutation test_mixer_fx3 CYPHERDJ_MUTATION_FX3_${mut} src/mixer.cpp src/beatfx.cpp)
+  test_mutation(test_mixer_fx3_${mut_klein}_mutation test_mixer_fx3 CYPHERDJ_MUTATION_FX3_${mut} src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 endforeach()
 # Container core K0: the console oracle prints the rustc version of the hall and compressor libraries in its toolchain string.
 if(TARGET test_mixer_orakel)
@@ -486,58 +486,58 @@ endif()
 #   gate behind the compressor (G5), sidechain key = the own input (G3), utility called although neutral (U1 only: a neutral call is
 #   bit-identical to the input, so the golden digest cannot see it; measured 2026-11-03),
 #   mix-tool slots not carried on at the end of the block (review obligation 1).
-test_mutation(test_mixer_gate_nach_komp_mutation test_mixer_gate CYPHERDJ_MUTATION_GATE_NACH_KOMP src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_gate_sc_eigen_mutation test_mixer_gate CYPHERDJ_MUTATION_GATE_SC_EIGEN src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_utility_immer_mutation test_mixer_utility CYPHERDJ_MUTATION_UTIL_IMMER src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_wz_nachfuehren_mutation test_mixer_wz_track CYPHERDJ_MUTATION_WZ_OHNE_NACHFUEHREN src/mixer.cpp src/beatfx.cpp)
+test_mutation(test_mixer_gate_nach_komp_mutation test_mixer_gate CYPHERDJ_MUTATION_GATE_NACH_KOMP src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_gate_sc_eigen_mutation test_mixer_gate CYPHERDJ_MUTATION_GATE_SC_EIGEN src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_utility_immer_mutation test_mixer_utility CYPHERDJ_MUTATION_UTIL_IMMER src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_wz_nachfuehren_mutation test_mixer_wz_track CYPHERDJ_MUTATION_WZ_OHNE_NACHFUEHREN src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 # A3 fix round (reviews of 2026-11-03): each of these was a mutation the first version's tests let through.
-test_mutation(test_mixer_utility_gate_ohne_guard_mutation test_mixer_utility CYPHERDJ_MUTATION_GATE_OHNE_GUARD src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_gate_start_zu_mutation test_mixer_gate CYPHERDJ_MUTATION_GATE_START_ZU src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_gate_kein_reset_mutation test_mixer_gate CYPHERDJ_MUTATION_GATE_KEIN_RESET src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_gate_f01_ohne_werkzeuge_mutation test_mixer_gate CYPHERDJ_MUTATION_F01_OHNE_WERKZEUGE src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_gate_wz_wert_nur_w_mutation test_mixer_gate CYPHERDJ_MUTATION_WZ_WERT_NUR_W src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_gate_util_nach_gate_mutation test_mixer_gate CYPHERDJ_MUTATION_UTIL_NACH_GATE src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_wz_felder_hold_attack_mutation test_mixer_wz_fields CYPHERDJ_MUTATION_WZ_HOLD_ATTACK_VERTAUSCHT src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_wz_felder_phaser_dc_mutation test_mixer_wz_fields CYPHERDJ_MUTATION_WZ_PHASER_DC_VERTAUSCHT src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_gate_leeren_vor_setze_mutation test_mixer_gate CYPHERDJ_MUTATION_GATE_LEEREN_VOR_SETZE src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_gate_f01_ohne_gate_mutation test_mixer_gate CYPHERDJ_MUTATION_F01_OHNE_GATE src/mixer.cpp src/beatfx.cpp)
+test_mutation(test_mixer_utility_gate_ohne_guard_mutation test_mixer_utility CYPHERDJ_MUTATION_GATE_OHNE_GUARD src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_gate_start_zu_mutation test_mixer_gate CYPHERDJ_MUTATION_GATE_START_ZU src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_gate_kein_reset_mutation test_mixer_gate CYPHERDJ_MUTATION_GATE_KEIN_RESET src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_gate_f01_ohne_werkzeuge_mutation test_mixer_gate CYPHERDJ_MUTATION_F01_OHNE_WERKZEUGE src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_gate_wz_wert_nur_w_mutation test_mixer_gate CYPHERDJ_MUTATION_WZ_WERT_NUR_W src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_gate_util_nach_gate_mutation test_mixer_gate CYPHERDJ_MUTATION_UTIL_NACH_GATE src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_wz_felder_hold_attack_mutation test_mixer_wz_fields CYPHERDJ_MUTATION_WZ_HOLD_ATTACK_VERTAUSCHT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_wz_felder_phaser_dc_mutation test_mixer_wz_fields CYPHERDJ_MUTATION_WZ_PHASER_DC_VERTAUSCHT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_gate_leeren_vor_setze_mutation test_mixer_gate CYPHERDJ_MUTATION_GATE_LEEREN_VOR_SETZE src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_gate_f01_ohne_gate_mutation test_mixer_gate CYPHERDJ_MUTATION_F01_OHNE_GATE src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 # Package 1.15 task A4: multiband compressor on the buses. Each of these must turn exactly the named test red:
 #   the three the task names (bands in the wrong order, makeup applied when bypassed, crossfade length 0) and the ones the A3 reviews call for:
 #   field constants swapped, D1 order (before the utility, behind the fader), D6 no reset on the way back, D9 slot value only, F01 guard
 #   without the multiband, and a multiband that swallows a NaN. The index guard (mb_[k - 14] for a source) has no registered mutant: its
 #   error case is undefined behaviour, shown by hand under CYPHERDJ_SANITIZE (CYPHERDJ_MUTATION_MB_OHNE_GUARD).
-test_mutation(test_mixer_multiband_baender_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_BAENDER_VERTAUSCHT src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_makeup_umgehen_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_MAKEUP_BEI_UMGEHEN src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_ausgleich_aus_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_AUSGLEICH_AUS src/mixer.cpp src/beatfx.cpp)   # mb-ausgleich fix: M3b
-test_mutation(test_mixer_multiband_blende_null_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_BLENDE_NULL src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_vor_util_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_VOR_UTIL src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_nach_fader_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_NACH_FADER src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_kein_reset_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_KEIN_RESET src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_f01_ohne_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_F01_OHNE src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_nan_verschluckt_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_NAN_VERSCHLUCKT src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_wz_wert_nur_w_mutation test_mixer_multiband CYPHERDJ_MUTATION_WZ_WERT_NUR_W src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_wz_felder_mb_grenzen_mutation test_mixer_wz_fields CYPHERDJ_MUTATION_MB_GRENZEN_VERTAUSCHT src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_wz_felder_mb_attack_release_mutation test_mixer_wz_fields CYPHERDJ_MUTATION_MB_ATTACK_RELEASE_VERTAUSCHT src/mixer.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_baender_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_BAENDER_VERTAUSCHT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_makeup_umgehen_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_MAKEUP_BEI_UMGEHEN src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_ausgleich_aus_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_AUSGLEICH_AUS src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)   # mb-ausgleich fix: M3b
+test_mutation(test_mixer_multiband_blende_null_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_BLENDE_NULL src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_vor_util_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_VOR_UTIL src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_nach_fader_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_NACH_FADER src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_kein_reset_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_KEIN_RESET src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_f01_ohne_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_F01_OHNE src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_nan_verschluckt_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_NAN_VERSCHLUCKT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_wz_wert_nur_w_mutation test_mixer_multiband CYPHERDJ_MUTATION_WZ_WERT_NUR_W src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_wz_felder_mb_grenzen_mutation test_mixer_wz_fields CYPHERDJ_MUTATION_MB_GRENZEN_VERTAUSCHT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_wz_felder_mb_attack_release_mutation test_mixer_wz_fields CYPHERDJ_MUTATION_MB_ATTACK_RELEASE_VERTAUSCHT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 # A4 M5 fix (crossover change by crossfade of two objects): the old behaviour, the dynamics not handed over, the newest target lost.
-test_mutation(test_mixer_multiband_grenze_sofort_mutation test_mixer_multiband_limits CYPHERDJ_MUTATION_MB_GRENZE_SOFORT src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_dynamik_nicht_kopiert_mutation test_mixer_multiband_limits CYPHERDJ_MUTATION_MB_DYNAMIK_NICHT_KOPIERT src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_vormerken_verloren_mutation test_mixer_multiband_limits CYPHERDJ_MUTATION_MB_VORMERKEN_VERLOREN src/mixer.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_grenze_sofort_mutation test_mixer_multiband_limits CYPHERDJ_MUTATION_MB_GRENZE_SOFORT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_dynamik_nicht_kopiert_mutation test_mixer_multiband_limits CYPHERDJ_MUTATION_MB_DYNAMIK_NICHT_KOPIERT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_vormerken_verloren_mutation test_mixer_multiband_limits CYPHERDJ_MUTATION_MB_VORMERKEN_VERLOREN src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 # fix round 1: the warm-up must not restart at every new target; the guard must reset the second object too; the dynamics are carried over whole
-test_mutation(test_mixer_multiband_warm_neu_start_mutation test_mixer_multiband_limits CYPHERDJ_MUTATION_MB_WARM_NEU_START src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_f01_nur_erstes_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_F01_NUR_ERSTES src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_dynamik_nur_rampen_mutation test_mixer_multiband_limits CYPHERDJ_MUTATION_MB_DYNAMIK_NUR_RAMPEN src/mixer.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_warm_neu_start_mutation test_mixer_multiband_limits CYPHERDJ_MUTATION_MB_WARM_NEU_START src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_f01_nur_erstes_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_F01_NUR_ERSTES src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_dynamik_nur_rampen_mutation test_mixer_multiband_limits CYPHERDJ_MUTATION_MB_DYNAMIK_NUR_RAMPEN src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 # fix round 2: the warm-up rule (anchor, both crossovers, big steps only pending)
-test_mutation(test_mixer_multiband_klass_nur_tief_mutation test_mixer_multiband_run_in CYPHERDJ_MUTATION_MB_KLASSE_NUR_TIEF src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_vergleich_letztes_ziel_mutation test_mixer_multiband_run_in CYPHERDJ_MUTATION_MB_VERGLEICH_LETZTES_ZIEL src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_gross_angewendet_mutation test_mixer_multiband_run_in CYPHERDJ_MUTATION_MB_GROSS_ANGEWENDET src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_einlauf_warm_neu_start_mutation test_mixer_multiband_run_in CYPHERDJ_MUTATION_MB_WARM_NEU_START src/mixer.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_klass_nur_tief_mutation test_mixer_multiband_run_in CYPHERDJ_MUTATION_MB_KLASSE_NUR_TIEF src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_vergleich_letztes_ziel_mutation test_mixer_multiband_run_in CYPHERDJ_MUTATION_MB_VERGLEICH_LETZTES_ZIEL src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_gross_angewendet_mutation test_mixer_multiband_run_in CYPHERDJ_MUTATION_MB_GROSS_ANGEWENDET src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_einlauf_warm_neu_start_mutation test_mixer_multiband_run_in CYPHERDJ_MUTATION_MB_WARM_NEU_START src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 # Package 1.15 task A5a: the latency account. Each of these must turn test_mixer_latency_account red (WILL_FAIL):
 #   the four the task names (PFL ring without + L, metronome undelayed, bus_sum_ not merged, the merge in front of the hall return), a ring
 #   read one sample off, (fix round 1) the clamp removed, the same value clearing the lines, no check in front of the metronome line, the PFL ring not
 #   cleared by F01, the send-graph return after the merge, a PFL ring sized for vh = 84, a PFL ring that was not enlarged (stable red only through the wrong delay; under CYPHERDJ_SANITIZE the bounds check aborts), and the F01 guard without the delay lines / without the check in front of them.
 foreach(mut F01_PFL_RING_AUCH_L0 PFL_RING_VH84 KLEMME_AUS GLEICHER_WERT_LEERT METRO_OHNE_PRUEFUNG F01_OHNE_PFL_RING SEND_NACH_MERGE PFL_RING_KLEIN PFL_OHNE_L METRO_OHNE BUS_SUM_UEBERSPRUNGEN MERGE_VOR_HALL RING_PLUS_EINS F01_OHNE_RINGE F01_ERST_NACH_RING)
   string(TOLOWER ${mut} mut_klein)
-  test_mutation(test_mixer_latenzkonto_${mut_klein}_mutation test_mixer_latency_account CYPHERDJ_MUTATION_LATENZ_${mut} src/mixer.cpp src/beatfx.cpp)
+  test_mutation(test_mixer_latenzkonto_${mut_klein}_mutation test_mixer_latency_account CYPHERDJ_MUTATION_LATENZ_${mut} src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 endforeach()
 # Package 1.15 task A5b: the channel limiter. Each of these must turn test_mixer_channel_limiter red (WILL_FAIL): the limiter in front of the fader (L3, L7), no crossfade
 #   (L5), lim/an 0 without the delay (the task names A5a's test_mixer_latency_account C1; it is also red here via L2/L4), the F01 guard without the limiter reset (F), the
@@ -545,36 +545,36 @@ endforeach()
 #   Fix round 1: no leeren() on the switch-off (R), warm-up of L/2 (L5 fine), all buses on lim_[0] (I), an overshoot window a crossfade longer (U), a reduction reported in the warm-up (W).
 foreach(mut VOR_FADER BLENDE_NULL F01_OHNE DECKE_EINMAL RED_BEI_AUS L_OHNE_ECHTSPITZE WARM_OHNE AUS_OHNE_VERZOEGERUNG AUS_OHNE_LEEREN WARM_HALB GETEILT FENSTER_LANG RED_WARM)
   string(TOLOWER ${mut} mut_klein)
-  test_mutation(test_mixer_kanal_limiter_${mut_klein}_mutation test_mixer_channel_limiter CYPHERDJ_MUTATION_LIM_${mut} src/mixer.cpp src/beatfx.cpp)
+  test_mutation(test_mixer_kanal_limiter_${mut_klein}_mutation test_mixer_channel_limiter CYPHERDJ_MUTATION_LIM_${mut} src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 endforeach()
-test_mutation(test_mixer_latenzkonto_lim_aus_ohne_verzoegerung_mutation test_mixer_latency_account CYPHERDJ_MUTATION_LIM_AUS_OHNE_VERZOEGERUNG src/mixer.cpp src/beatfx.cpp)
+test_mutation(test_mixer_latenzkonto_lim_aus_ohne_verzoegerung_mutation test_mixer_latency_account CYPHERDJ_MUTATION_LIM_AUS_OHNE_VERZOEGERUNG src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 # K2 Task 3.3: Kleber in der Summe abgeschaltet. test_mixer_glue (vom Glob angelegt) gegen diese Mutation muss scheitern.
-test_mutation(test_mixer_kleber_mutation test_mixer_glue CYPHERDJ_MUTATION_KLEBER_AUS src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_kleber_in_summe_mutation test_mixer_glue CYPHERDJ_MUTATION_KLEBER_IN_SUMME src/mixer.cpp src/beatfx.cpp)
+test_mutation(test_mixer_kleber_mutation test_mixer_glue CYPHERDJ_MUTATION_KLEBER_AUS src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_kleber_in_summe_mutation test_mixer_glue CYPHERDJ_MUTATION_KLEBER_IN_SUMME src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 # K2 Umbau: Kleber beim Ausschalten sofort überspringen (Gain-Stufe). test_mixer_glue (Fall i) muss dagegen scheitern.
-test_mutation(test_mixer_kleber_sofort_aus_mutation test_mixer_glue CYPHERDJ_MUTATION_KLEBER_SOFORT_AUS src/mixer.cpp src/beatfx.cpp)
+test_mutation(test_mixer_kleber_sofort_aus_mutation test_mixer_glue CYPHERDJ_MUTATION_KLEBER_SOFORT_AUS src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 # K2 Task 1.5: Kern-Verdrahtung. Der Auslöser geht ohne Sample-Versatz an den Mixer; test_core_duck muss scheitern.
 test_mutation(test_kern_duck_mutation test_core_duck CYPHERDJ_MUTATION_DUCK_VERSATZ_NULL
-              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp ${ARR_QUELLEN} src/mixer.cpp src/beatfx.cpp src/parts.cpp src/click.cpp src/tempo_plan.cpp src/clock.cpp
+              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp ${ARR_QUELLEN} src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp src/parts.cpp src/click.cpp src/tempo_plan.cpp src/clock.cpp
               src/core_deck.cpp src/core_mix.cpp src/deck.cpp src/loader.cpp src/rendition.cpp
               src/core_hand.cpp src/hand_in.cpp src/arr_playback.cpp
               stub/stretcher_stub.cpp)
 # Scheibe 25: test_mixer am Mixer ohne Limiter (siehe oben beim Einsammeln der Tests); kein WILL_FAIL.
-add_executable(test_mixer tests/test_mixer.cpp src/mixer.cpp src/beatfx.cpp)
+add_executable(test_mixer tests/test_mixer.cpp src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 target_include_directories(test_mixer PRIVATE include tests)
 target_compile_definitions(test_mixer PRIVATE CYPHERDJ_MUTATION_OHNE_LIMITER=1)
 target_link_libraries(test_mixer PRIVATE cypherdj::dsp cypherdj::stellwerk cypherdj_dsp_messer)
 add_test(NAME test_mixer COMMAND test_mixer)
 # Container core K3 (F3): the previewer service. mixer.cpp mutated as its own object before the library: the preview goes into the master sum instead of the PFL sum,
 # test_core_prelisten (master exactly 0) must fail.
-add_executable(test_kern_vorhoeren_mutation tests/test_core_prelisten.cpp src/mixer.cpp)
+add_executable(test_kern_vorhoeren_mutation tests/test_core_prelisten.cpp src/mixer.cpp src/stream_comp.cpp)
 target_include_directories(test_kern_vorhoeren_mutation PRIVATE include tests)
 target_compile_definitions(test_kern_vorhoeren_mutation PRIVATE CYPHERDJ_MUTATION_VORHOER_AUF_MASTER=1 CYPHERDJ_DJK="${DJK}")
 target_link_libraries(test_kern_vorhoeren_mutation PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)
 add_test(NAME test_kern_vorhoeren_mutation COMMAND test_kern_vorhoeren_mutation)
 set_tests_properties(test_kern_vorhoeren_mutation PROPERTIES WILL_FAIL TRUE)
 # Container core K3 (D-K5): the production sum bypasses its hidden strip (into the master sum); the set digest of the K0 reference must change.
-add_executable(test_render_produktion_bitgleich_mutation tests/test_render_production_bit_exact.cpp src/mixer.cpp)
+add_executable(test_render_produktion_bitgleich_mutation tests/test_render_production_bit_exact.cpp src/mixer.cpp src/stream_comp.cpp)
 target_include_directories(test_render_produktion_bitgleich_mutation PRIVATE include tests)
 target_compile_definitions(test_render_produktion_bitgleich_mutation PRIVATE CYPHERDJ_MUTATION_PRODUKTION_OHNE_ZUG=1 CYPHERDJ_DJK="${DJK}")
 target_link_libraries(test_render_produktion_bitgleich_mutation PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)
@@ -582,7 +582,7 @@ add_test(NAME test_render_produktion_bitgleich_mutation COMMAND test_render_prod
 set_tests_properties(test_render_produktion_bitgleich_mutation PROPERTIES WILL_FAIL TRUE)
 # Scheibe 25: Master-Limiter an einer echten Fassung (Werkzeug, kein Test; tests/limiter/measure.sh)
 foreach(v IN ITEMS kern_limiter_fassung kern_limiter_fassung_ohne)
-  add_executable(${v} tests/limiter/limiter_rendition.cpp src/mixer.cpp src/beatfx.cpp)
+  add_executable(${v} tests/limiter/limiter_rendition.cpp src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
   target_include_directories(${v} PRIVATE include)
   target_link_libraries(${v} PRIVATE cypherdj::dsp cypherdj::stellwerk cypherdj_dsp_messer)
 endforeach()
@@ -695,7 +695,7 @@ kern_mutation(cypherdj-kern-mutation-drift CYPHERDJ_MUTATION_DECK_DRIFT)
 # Mutation muss scheitern (Klick und Quittung 2 am Blockanfang); der Kern damit fährt start_quell_beat rot.
 kern_mutation(cypherdj-kern-mutation-start CYPHERDJ_MUTATION_START_BLOCKANFANG)
 test_mutation(test_kern_deck_mutation test_core_deck CYPHERDJ_MUTATION_START_BLOCKANFANG
-              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp ${ARR_QUELLEN} src/core_deck.cpp src/core_mix.cpp src/mixer.cpp src/beatfx.cpp src/parts.cpp src/click.cpp
+              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp ${ARR_QUELLEN} src/core_deck.cpp src/core_mix.cpp src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp src/parts.cpp src/click.cpp
               src/tempo_plan.cpp src/clock.cpp src/deck.cpp src/loader.cpp src/rendition.cpp src/core_hand.cpp src/hand_in.cpp
               stub/stretcher_stub.cpp)  # Keylock Task 2: Fabrik ohne Rubber Band
 # Scheibe 31: Vergleichsmessung der Zykluskosten ohne JACK mit vier spielenden Decks (kein Test; die Messung im Callback
@@ -758,7 +758,7 @@ endif()
 # Scheibe 35, Fehlerfall der Abnahme (Plan 35 E2): das MIDI-Ereignis wirkt am Anfang des Folgeblocks statt an seinem
 # Versatz (sample = s0 + n, wie 19 M01). test_core_midi gegen diese Mutation muss scheitern (Griff bei 142 848 statt
 # 142 777); cypherdj-kern-mutation-folgeblock ist der Kern für den Fehlerfall am Ziel.
-set(KERN_QUELLEN35_OHNE_DEHNER src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp ${ARR_QUELLEN} src/core_deck.cpp src/core_mix.cpp src/core_hand.cpp src/hand_in.cpp src/mixer.cpp src/beatfx.cpp
+set(KERN_QUELLEN35_OHNE_DEHNER src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp ${ARR_QUELLEN} src/core_deck.cpp src/core_mix.cpp src/core_hand.cpp src/hand_in.cpp src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp
     src/parts.cpp src/click.cpp src/tempo_plan.cpp src/clock.cpp src/deck.cpp src/loader.cpp src/rendition.cpp)
 # Keylock Task 2 (Vertrag 13): core_deck.cpp ruft die Fabrik dehner_neu; ohne Rubber Band liefert der Stub nullptr.
 set(KERN_QUELLEN35 ${KERN_QUELLEN35_OHNE_DEHNER} stub/stretcher_stub.cpp)
@@ -1410,7 +1410,7 @@ target_link_libraries(test_netz_arr_arm_cypher_mutation PRIVATE cypherdj_kernbib
 add_test(NAME test_netz_arr_arm_cypher_mutation COMMAND test_netz_arr_arm_cypher_mutation)
 set_tests_properties(test_netz_arr_arm_cypher_mutation PROPERTIES WILL_FAIL TRUE)
 test_mutation(test_arr_metronom_takt_mutation test_arr_metronom CYPHERDJ_MUTATION_ARR_METRONOM_KERN_TAKT ${ARR_QUELLEN} src/clock.cpp)
-test_mutation(test_arr_wiedergabe_ref_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_CACHE_OHNE_REF src/arr_playback.cpp)
+test_mutation(test_arr_wiedergabe_ref_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_CACHE_OHNE_REF src/arr_playback.cpp cypherdj_kernbib)
 # Paket 1.13 Warp, Slice 1: Fehlerfälle des gewarpten Weges (RE-PITCH) und des /2-Laders; jeder muss den Test rot machen (WILL_FAIL)
 test_mutation(test_arr_warp_tausch_mutation test_arr_warp CYPHERDJ_MUTATION_ARR_WARP_TAUSCH_GLEICH ${ARR_QUELLEN} src/clock.cpp)
 test_mutation(test_arr_warp_naht_mutation test_arr_warp CYPHERDJ_MUTATION_ARR_NAHT_HART ${ARR_QUELLEN} src/clock.cpp)
@@ -1530,12 +1530,12 @@ endif()
 test_mutation(test_arr_warp_lader_ohne_maschine test_arr_warp_loader CYPHERDJ_TEST_OHNE_MASCHINE src/arr_playback.cpp)
 set_tests_properties(test_arr_warp_lader_ohne_maschine PROPERTIES WILL_FAIL FALSE)
 test_mutation(test_arr_warp_lader_maschine_still_mutation test_arr_warp_loader CYPHERDJ_MUTATION_ARR_WARP_MASCHINE_STILL src/arr_playback.cpp)
-test_mutation(test_arr_wiedergabe_konto_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_OHNE_KONTO src/arr_playback.cpp)
-test_mutation(test_arr_wiedergabe_ordner_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_ORDNER_ROH src/arr_playback.cpp)
-test_mutation(test_arr_wiedergabe_bereich_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_GAIN_ALT src/arr_playback.cpp)
-test_mutation(test_arr_wiedergabe_endlich_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_OHNE_ENDLICH src/arr_playback.cpp)
-test_mutation(test_arr_wiedergabe_schnappschuss_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_SCHNAPPSCHUSS_OFFEN src/arr_playback.cpp)
-test_mutation(test_arr_wiedergabe_audio_kopf_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_AUDIO_KOPF_OFFEN src/arr_playback.cpp)
+test_mutation(test_arr_wiedergabe_konto_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_OHNE_KONTO src/arr_playback.cpp cypherdj_kernbib)
+test_mutation(test_arr_wiedergabe_ordner_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_ORDNER_ROH src/arr_playback.cpp cypherdj_kernbib)
+test_mutation(test_arr_wiedergabe_bereich_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_GAIN_ALT src/arr_playback.cpp cypherdj_kernbib)
+test_mutation(test_arr_wiedergabe_endlich_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_OHNE_ENDLICH src/arr_playback.cpp cypherdj_kernbib)
+test_mutation(test_arr_wiedergabe_schnappschuss_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_SCHNAPPSCHUSS_OFFEN src/arr_playback.cpp cypherdj_kernbib)
+test_mutation(test_arr_wiedergabe_audio_kopf_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_AUDIO_KOPF_OFFEN src/arr_playback.cpp cypherdj_kernbib)
 # 1.12 slice 5 U8a T8.2 / T8.4: the gain envelope of the voice (test_arr_envelope); each error case makes it red
 # integration of AK33 F4 (in-place gain edit) with the gain envelope: the in-place branch must rebind the envelope cursor (test_arr_gain_swap_hk)
 test_mutation(test_arr_gain_tausch_hk_bindung_mutation test_arr_gain_swap_hk CYPHERDJ_MUTATION_ARR_GAIN_HK_BINDUNG_OHNE ${ARR_QUELLEN} src/clock.cpp)
@@ -1666,21 +1666,21 @@ target_link_libraries(test_netz_ins_gr_mutation PRIVATE cypherdj_kernbib cypherd
 add_test(NAME test_netz_ins_gr_mutation COMMAND test_netz_ins_gr_mutation)
 set_tests_properties(test_netz_ins_gr_mutation PROPERTIES WILL_FAIL TRUE)   # 1.10 slice 4a S2: a dropped INS_GR must turn test_net_ins_gr red
 # the Mixer getters (mixer.h): sign, band index, "ran in the last block" (the range guard is shown under CYPHERDJ_SANITIZE, not here)
-test_mutation(test_mixer_mix_reduktion_vorzeichen_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_GATE_VORZEICHEN src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_mix_reduktion_ohne_lief_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_GATE_OHNE_LIEF src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_mix_reduktion_band_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_MB_BAND_VERSCHOBEN src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_mix_reduktion_gate_oberkante_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_GATE_OBERKANTE src/mixer.cpp src/beatfx.cpp)
-test_mutation(test_mixer_mix_reduktion_mb_oberkante_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_MB_OBERKANTE src/mixer.cpp src/beatfx.cpp)
+test_mutation(test_mixer_mix_reduktion_vorzeichen_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_GATE_VORZEICHEN src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_mix_reduktion_ohne_lief_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_GATE_OHNE_LIEF src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_mix_reduktion_band_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_MB_BAND_VERSCHOBEN src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_mix_reduktion_gate_oberkante_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_GATE_OBERKANTE src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_mix_reduktion_mb_oberkante_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_MB_OBERKANTE src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 if(CYPHERDJ_SANITIZE)   # the range guards: without them UBSan/ASan abort on the out-of-bounds read (in a plain build the read may pass by luck)
-  test_mutation(test_mixer_mix_reduktion_gate_guard_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_GATE_OHNE_GUARD src/mixer.cpp src/beatfx.cpp)
-  test_mutation(test_mixer_mix_reduktion_mb_guard_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_MB_OHNE_GUARD src/mixer.cpp src/beatfx.cpp)
+  test_mutation(test_mixer_mix_reduktion_gate_guard_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_GATE_OHNE_GUARD src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+  test_mutation(test_mixer_mix_reduktion_mb_guard_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_MB_OHNE_GUARD src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
 endif()
 # 1.15 A7b (spectrum path): mixer.cpp / net.cpp mutated as their own object before the library (pattern test_kern_arr_ki_mutation); each must turn
 # test_mixer_spectrum red: cut 0 (stale samples stay), generation never bumped, tap writes while the selector is 0, tap on the neighbour channel (mixer.cpp);
 # leeren() only instead of verwerfe_bis(), no second generation read, tag from the current selection (net.cpp)
 foreach(m SPEK_SCHNITT_NULL SPEK_GEN_STUMM SPEK_IMMER_SCHREIBEN SPEK_TAP_VERSCHOBEN SPEK_OHNE_UNGERADE SPEK_MASTER_VERSETZT)
   string(TOLOWER ${m} ml)
-  add_executable(test_mixer_spektrum_${ml}_mutation tests/test_mixer_spectrum.cpp src/mixer.cpp)
+  add_executable(test_mixer_spektrum_${ml}_mutation tests/test_mixer_spectrum.cpp src/mixer.cpp src/stream_comp.cpp)
   target_include_directories(test_mixer_spektrum_${ml}_mutation PRIVATE include tests)
   target_compile_definitions(test_mixer_spektrum_${ml}_mutation PRIVATE CYPHERDJ_MUTATION_${m}=1 CYPHERDJ_DJK="${DJK}")
   target_link_libraries(test_mixer_spektrum_${ml}_mutation PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)
@@ -2242,7 +2242,7 @@ kit_lader_mutation(test_arr_kit_lader_teilen_mutation CYPHERDJ_MUTATION_ARR_KIT_
 kit_lader_mutation(test_arr_kit_lader_leser_mutation CYPHERDJ_MUTATION_ARR_KIT_FREI_OHNE_LESER)    # free without asking the sink: case 5
 kit_lader_mutation(test_arr_kit_lader_ref_mutation CYPHERDJ_MUTATION_ARR_KIT_OHNE_REF)              # no kit_gib in gib_wiedergabe: case 7
 kit_lader_mutation(test_arr_kit_lader_fehler_mutation CYPHERDJ_MUTATION_ARR_KIT_FEHLER_OHNE_GIB)    # no kit_gib on the error exits of lade_wiedergabe: case 8
-test_mutation(test_arr_wiedergabe_kit_name_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_KIT_NAME_UNGEPRUEFT src/arr_playback.cpp)   # kit name not checked by the parser: the bad-name refusal text
+test_mutation(test_arr_wiedergabe_kit_name_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_KIT_NAME_UNGEPRUEFT src/arr_playback.cpp cypherdj_kernbib)   # kit name not checked by the parser: the bad-name refusal text
 # the mutated arr_loader.cpp is linked before the library (own object, like test_arr_lader_werk_mutation): without the kit_nachholen call case 10 goes red
 add_executable(test_arr_kit_lader_nachholen_mutation tests/test_arr_kit_loader.cpp src/arr_loader.cpp)
 target_include_directories(test_arr_kit_lader_nachholen_mutation PRIVATE include tests)
@@ -2498,8 +2498,8 @@ test_mutation(test_arr_spur_lane_color_starr_mutation test_arr_track_lane CYPHER
 test_mutation(test_arr_spur_lane_fx_schwanz_mutation test_arr_track_lane CYPHERDJ_MUTATION_ARR_FX_OHNE_SCHWANZ ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)     # case 3: closing the row cuts the tail
 test_mutation(test_arr_spur_lane_fx3_blende_mutation test_arr_track_lane CYPHERDJ_MUTATION_ARR_FX3_OHNE_BLENDE ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)     # case 4: the assignment jumps
 test_mutation(test_arr_spur_lane_fx3_kopie_mutation test_arr_track_lane CYPHERDJ_MUTATION_ARR_FX3_KOPIE ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)           # case 4: the share is copied, not moved
-test_mutation(test_mixer_fx3_lane_ohne_fader_mutation test_mixer_fx3_lane CYPHERDJ_MUTATION_ARR_FX3_OHNE_FADER src/mixer.cpp src/beatfx.cpp)                         # the share skips the strip's fader
-test_mutation(test_mixer_fx3_lane_ohne_xfader_mutation test_mixer_fx3_lane CYPHERDJ_MUTATION_ARR_FX3_OHNE_XFADER src/mixer.cpp src/beatfx.cpp)                       # the share ignores the crossfader weight
+test_mutation(test_mixer_fx3_lane_ohne_fader_mutation test_mixer_fx3_lane CYPHERDJ_MUTATION_ARR_FX3_OHNE_FADER src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)                         # the share skips the strip's fader
+test_mutation(test_mixer_fx3_lane_ohne_xfader_mutation test_mixer_fx3_lane CYPHERDJ_MUTATION_ARR_FX3_OHNE_XFADER src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)                       # the share ignores the crossfader weight
 
 # Slow tests (measured 2026-11-23 on the gate machine, seconds alone: the three warp fuzz runs 1000 + 700 + 350 and test_deck_planned 291, test_warp_factory_arr 154,
 # test_deck_keylock 118, test_core_keylock_threads 114) carry the ctest label `langsam`: the default gate leaves them out (ctest -LE langsam), the slow stage

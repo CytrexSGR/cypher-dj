@@ -147,6 +147,8 @@ export const ladeNachEreignis = (a, sichtbar) => !!sichtbar && LADE_EREIGNISSE.h
 // Texte zu den Gründen der Projekt-API: die Gründe aus S2-Kern (project/commands.ts, history.ts) und Spec 3.4. Fehlt einer,
 // zeigt die Seite „Rejected: <code>“ (tests/production_root.test.mjs hält die Liste beisammen).
 export const FEHLER_TEXT = {
+  kandidaten_leer: 'A mix round needs at least one candidate', platz_abgelehnt: 'That candidate was turned down',   // mix round (areas/proj/mix_runde.ts)
+  befehl_fehler: 'A command of this candidate failed',
   ...MIDI_FEHLER,   // MIDI import (midi_import.js)
   lane_vorhanden: 'The module track has a lane on this target; its moves are not recorded',   // studio jam stage 3 (jam_log.ts)
   sha_stimmt_nicht: 'That file does not have the content the project expects',   // browser plan 2: project files (areas/proj/files.ts)

@@ -69,12 +69,13 @@ test('xseite, ziel, stem/*, transport and unknown suffixes are kein_alias_ziel',
   for (const s of ['xseite', 'ziel', 'stem/drums', 'transport', 'gate/an', 'nonsense']) assert.equal(gib(p, `erz/2/${s}`).code, 'kein_alias_ziel', s);
 });
 
-test('komp/<param> is a project insert of the track; without a komp insert it is keine_komp_stufe', () => {
+test('komp/<param> is a project insert of the track; without a komp insert it is the live stream row strom/<n>/komp/<param>', () => {
   const p = fixture();
   for (const k of ['an', 'schwelle', 'ratio', 'attack', 'release', 'makeup', 'mix', 'sc']) {
     assert.deepEqual(gib(p, `erz/2/komp/${k}`), { art: 'insert', strom: 2, spur_id: id(p, 2), insert: 'komp', param: k }, k);
   }
-  assert.equal(gib(p, 'erz/5/komp/an').code, 'keine_komp_stufe');
+  assert.deepEqual(gib(p, 'erz/5/komp/an'), { art: 'zeile', pfad: 'strom/5/komp/an', strom: 5, spur_id: id(p, 5) });
+  assert.equal(rueckAlias(p, 'strom/5/komp/ratio'), null);   // the live stage keeps its own mirror key: erz/5/komp/* is the project insert's
 });
 
 test('bk/<k> with an instrument graph is strom/<n>/bk/<k>, with an effect graph the bk insert of the track, neither is kein_graph', () => {

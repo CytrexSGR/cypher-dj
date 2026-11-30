@@ -325,6 +325,12 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   ab_veraltet: 'the project changed since the measurement; start A/B again',
   ab_nicht_an: 'A/B is not on; switch it on first',
   // Find sound (areas/proj/sound_runde.ts)
+  nicht_vorhoerbar: 'that candidate cannot be heard as a place: it changes more than the controls of the mix and the stages it adds',   // FIND MIX
+  automation: 'that candidate moves a control that an automation lane of the project drives',
+  befehl_fehler: 'a command of that candidate was refused by the project',
+  kandidaten_leer: 'at least one candidate with commands is required',
+  projekt_still: 'the master of the current mix is silent, so there is nothing to compare against',
+  platz_abgelehnt: 'that place was refused and cannot be heard',
   keine_runde: 'no sound round is running; start one first',
   platz_leer: 'that place has no sound yet; wait until it is measured',
   runde_veraltet: 'the project changed since this round was measured; start a new round',

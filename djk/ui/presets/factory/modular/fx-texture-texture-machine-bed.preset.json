@@ -23,7 +23,11 @@
    "wide",
    "airy"
   ],
-  "genre": [],
+  "genre": [
+   "ambient",
+   "idm",
+   "minimal"
+  ],
   "einsatz": [
    "intro",
    "breakdown"

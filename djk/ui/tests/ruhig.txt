@@ -29,3 +29,4 @@ decks_vier.test.mjs              # /hoeren partner of deck 3 (6 s of decoding) f
 wave.test.mjs                   # B2 "eight fast switches with abort": at most one decoder at a time failed once in the live CI run (load); passes alone
 proj_recording_auto_hand.test.mjs # the mouse time base across a tempo ramp against the stand-in /uhr failed once in the live CI run (load); passes alone
 instrument_track.test.mjs         # Surge host swap before the patch lade failed once in the live CI run (load); passes alone
+proj_recording_vorzaehler.test.mjs # S4b.1a: the wait of 4 s plus 0.4 s is asserted in wall time (under 5.6 s); the pool load stretched it to 5.6 and 6.8 s in CI runs 5296 and 5309; passes alone

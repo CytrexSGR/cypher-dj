@@ -39,7 +39,7 @@ import { SitzungAuto } from './session_auto.ts';
 import { SitzungQuellen } from './session_sources.ts';
 import { SitzungVorhoeren } from './session_prelisten.ts';
 import type { Soll } from './mapping.ts';
-import type { StiftAenderung } from '../../project/commands_helpers.ts';
+import type { ReglerAenderung, StiftAenderung } from '../../project/commands_helpers.ts';
 import { SurgeSpiegel } from './surge.ts';
 import type { TempoQuelle } from '../../project/warp.ts';
 import { TransientenLager } from '../../project/transients.ts';
@@ -67,13 +67,14 @@ import {
   betrifftWiedergabe, deckelDekodiert, dekodiertEreignis, gleicheDekodiertAb, katalogQuelle, meldeEinsammeln, offeneShas, projektQuellPfad,
   quellPfad, tempoQuelleFuer,
 } from './session_dekodiert.ts';
-import { aendern, analyseEnde, ankunft, einsRueckweg, musterVorlauf, pruefeRev, starteAnalysen } from './session_change.ts';
+import { aendern, analyseEnde, ankunft, einsRueckweg, musterVorlauf, pruefeRev, starteAnalysen, stromKompLiveAus } from './session_change.ts';
 import { reglerZurueck, stifteZurueck, umkehr, umkehrVollzug } from './session_umkehr.ts';
 import {
   holeNach, pruefeAufnahmeSpuren, pruefeMarkerInQuelle, pruefeSperre, sperreFremderStart, sperreLaden, sperreTransport, tempoVorStart,
   transport,
 } from './session_transport.ts';
 import { aktuell, bkLaden, bkLage, bkMerken, modAutoLage, verlaufListe } from './session_state.ts';
+import { hoereZeilen, ladeUnion, probe } from './session_mix.ts';
 import { autoLage, hoereBk, hoereMaster, neu, schreibeWiedergabeFuer, uebernimm, vollziehe, warpLage } from './session_vollzug.ts';
 import { ereignis, meldeRegler, meldeStand, nachNeustart, rueckweg, rueckwegSpeichern, wacheStart } from './session_ereignis.ts';
 
@@ -121,6 +122,8 @@ export class ProjSitzung {
   readonly aufAuto: AutoAufnahme;   // 1.12 slice 3 (task 8): arm state and the take collector
   // Rückweg: letzter Wert je Pfad und wer ihn bewegt hat, noch nicht gespeichert
   private readonly rueckwegWartend = new Map<string, { wert: number; quelle: Quelle }>();
+  // strom rows of the open project that a part of Cypher holds (path -> slug); the first echo of a part is the stale start value, see ereignis()
+  private readonly stromTeil = new Map<string, string | null>();
   private rueckwegTimer: ReturnType<typeof setTimeout> | null = null;
   private wirtWache: ReturnType<typeof setInterval> | null = null;   // audit U07: asks for a Surge sync when a host got a new pid
   private readonly wirtWacheMs: number;
@@ -559,6 +562,7 @@ export class ProjSitzung {
   aendern(d: Koerper, quelle: Quelle, erwartet?: Offen): Promise<Antwort> { return aendern.call(this, d, quelle, erwartet); }
   private musterVorlauf(befehle: unknown[], projekt: Projekt): Promise<void> { return musterVorlauf.call(this, befehle, projekt); }
   private einsRueckweg(o: Offen, roh: unknown[], quelle: Quelle): Hinweis[] { return einsRueckweg.call(this, o, roh, quelle); }
+  private stromKompLiveAus(alt: Projekt, neu: Projekt): Promise<Hinweis[]> { return stromKompLiveAus.call(this, alt, neu); }
   private starteAnalysen(o: Offen, quelle: Quelle, wuensche: Anforderung[], alt: Projekt): void {
     return starteAnalysen.call(this, o, quelle, wuensche, alt);
   }
@@ -631,6 +635,11 @@ export class ProjSitzung {
     return hoereBk.call(this, spurId, werte, quelle, faderDb);
   }
   hoereMaster(zeilen: readonly { pfad: string; wert: number }[], quelle: Quelle): Promise<void> { return hoereMaster.call(this, zeilen, quelle); }
+  // mix round: read-only probe of a command list, load of the union playback, control rows of a place switch
+  probe(befehle: readonly unknown[]): Projekt { return probe.call(this, befehle); }
+  ladeUnion(u: Projekt | null, quelle: Quelle): Promise<void> { return ladeUnion.call(this, u, quelle); }
+  hoereZeilen(zeilen: readonly ReglerAenderung[], quelle: Quelle): Promise<void> { return hoereZeilen.call(this, zeilen, quelle); }
+  wiedergabeRev(): number | null { return this.offen?.projekt.wiedergabe_rev ?? null; }
   // Spec 6.34: S3 meldet Beginn (art, beim Freeze spur_id) und Ende (null) jedes Laufs; nur diese Form geht an die Seite
   setzeAufnahmeLauf(l: unknown): void { this.aufnahmeLauf = l; }
   aufnahmeAktiv(): boolean { return this.aufnahmeLauf !== null || this.sperrenAufnahme > 0; }

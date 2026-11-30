@@ -1,0 +1,38 @@
+{
+ "schema": 1,
+ "name": "Conga Dry Break",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "percussion-conga",
+ "werte": {
+  "knob1": 0.55,
+  "knob2": 0.6,
+  "knob3": 0.25,
+  "knob4": 0.1
+ },
+ "beschreibung": {
+  "art": "percussion",
+  "unterart": "conga",
+  "charakter": [
+   "dry",
+   "warm",
+   "tight"
+  ],
+  "genre": [
+   "breaks",
+   "dnb",
+   "garage"
+  ],
+  "einsatz": [
+   "drop"
+  ],
+  "energie": 3,
+  "text": "Dry conga with a short decay: ghost-note percussion for broken beats and liquid dnb."
+ },
+ "tags": [
+  "percussion-conga"
+ ],
+ "notiz": "Source rule: recipe card `percussion.conga` (Welsh [B1] p. 82); short decay, closed cutoff, dry; measured by render, not heard yet (2026-11-30).",
+ "angelegt": "2026-11-30T00:00:00.000Z",
+ "geaendert": "2026-11-30T00:00:00.000Z"
+}

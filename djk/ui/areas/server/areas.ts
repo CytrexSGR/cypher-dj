@@ -17,6 +17,7 @@ import { neuerTastenArm } from '../controller/tasten.ts';
 import { hostlernenBereich } from '../hostlernen/area.ts';
 import { HostSpeicher } from '../hostlernen/store.ts';
 import { registerBereich, aktivesPult } from '../controller/register.ts';
+import { PultKarte } from '../controller/pult_map.ts';
 import { presetInhaltVon, presetsBereich } from '../../presets/area.ts';
 import { PresetSpeicher } from '../../presets/store.ts';
 import { PresetVorhoerer } from '../../presets/prelisten.ts';
@@ -221,7 +222,10 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
   // controller presets and follow: /controller/*; re-resolves on the kern event /e/graph, on every change of the open project and on a change of the devices file
   const controller = controllerBereich(this.bereichKontext(), lernBereich, { geraeteKonfig: opt.lernen?.geraeteKonfig, werk: opt.lernen?.werkOrdner, nutzer: opt.lernen?.presetOrdner, zugang: this.proj.zugang, tasten: tastenArm });
   this.router.melde(controller);
-  this.router.melde(pultBereich(this.bereichKontext(), { zugang: this.proj.zugang, pult: () => aktivesPult(inst) }));   // the APC20 in PRODUCTION: /controller/ansicht, /controller/pult (pult_production.ts)
+  // the desk map with erz/<n> resolved onto the strom tracks of the strudel module (pult_map.ts): loaded again whenever the project changes
+  const pultKarte = new PultKarte(this.bereichKontext(), { ordner: lernBereich.speicher.ordner, pult: () => aktivesPult(inst), graphArt: (k) => this.graphArt(k) });
+  this.proj.zugang.beiStand(() => { void pultKarte.abgleich(); });
+  this.router.melde(pultBereich(this.bereichKontext(), { zugang: this.proj.zugang, pult: () => aktivesPult(inst), karte: pultKarte }));   // the APC20 in PRODUCTION: /controller/ansicht, /controller/pult (pult_production.ts)
   controllerAnstoss = () => { void controller.anstoss(); };
   this.proj.zugang.beiStand(() => controllerAnstoss());
   this.router.melde(hostlernenBereich(this.bereichKontext(), lernBereich, { ordner: lernBereich.speicher.ordner }));   // host learn: /lernen/host, host_ziele.json next to lernen.json

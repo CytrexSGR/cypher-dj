@@ -25,7 +25,7 @@ Transient::Transient(double fs) : fs_(fs) {
 void Transient::setze(const TransientParameter& p) {
     uebernimm(p_.angriff_db, p.angriff_db, -24.0f, 24.0f);
     uebernimm(p_.halten_db, p.halten_db, -24.0f, 24.0f);
-    uebernimm(p_.tempo_ms, p.tempo_ms, 1.0f, 200.0f);
+    uebernimm(p_.tempo_ms, p.tempo_ms, 1.0f, 100.0f);
     uebernimm(p_.ausgang_db, p.ausgang_db, -24.0f, 24.0f);
     uebernimm(p_.mix, p.mix, 0.0f, 1.0f);
     neu_rechnen();

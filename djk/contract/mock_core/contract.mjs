@@ -250,6 +250,13 @@ export const BK_REGLER_N = pultBkN;   // knobs per strip: <k>/bk/1..64
 export const BK_KANAELE = [...pultContainerPfad];
 for (const k of BK_KANAELE) for (let n = 1; n <= BK_REGLER_N; n++) REGLER.set(`${k}/bk/${n}`, { ...R(LIN, 0, 1, 0.5), kanal: k });
 for (let s = 1; s <= pultStroeme; s++) for (let n = 1; n <= BK_REGLER_N; n++) REGLER.set(`strom/${s}/bk/${n}`, { ...R(LIN, 0, 1, 0.5), kanal: null });
+// live stream compressor: strom/<1..16>/komp/<field>, the fields and ranges of <container>/komp/* (sc: 0..16, 0 own signal, else the key stream); global, everybody may
+for (let s = 1; s <= pultStroeme; s++) {
+  for (const [f, info] of Object.entries({
+    an: R(SCHALTER, 0, 1, 0), schwelle: R(LIN, -60, 0, -18), ratio: R(LIN, 1, 20, 4), attack: R(LIN, 0.1, 100, 10),
+    release: R(LIN, 10, 1000, 120), makeup: R(LIN, 0, 24, 0), mix: R(LIN, 0, 1, 1), sc: R(STUFE, 0, pultStroeme, 0),
+  })) REGLER.set(`strom/${s}/komp/${f}`, { ...info, kanal: null });
+}
 // S14 (§1.5): 64 graph knobs fx/<n>/bk/<m> per send return fx/3, fx/4; global (no channel), alle dürfen, 0..1, default 0.5
 export const BK_SEND_KANAELE = ['fx/3', 'fx/4'];
 for (const k of BK_SEND_KANAELE) for (let n = 1; n <= BK_REGLER_N; n++) REGLER.set(`${k}/bk/${n}`, { ...R(LIN, 0, 1, 0.5), kanal: null });

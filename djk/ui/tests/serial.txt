@@ -8,6 +8,7 @@ e_auto_stream.test.mjs
 devices_route.test.mjs
 graphs.test.mjs
 reverb_pool_state.test.mjs
+arr_midi_stream.test.mjs
 ins_gr_stream.test.mjs
 ins_level_stream.test.mjs
 instance.test.mjs
@@ -100,7 +101,6 @@ state_in_stream.test.mjs
 state_mix_stream.test.mjs
 presets_area.test.mjs
 presets_page.test.mjs
-proj_recording_vorzaehler.test.mjs
 project_recording18_session.test.mjs
 proj_recording_midi.test.mjs
 proj_recording_lock18.test.mjs
@@ -135,6 +135,7 @@ seq_deck_free.test.mjs
 seq_szenen_stack.test.mjs
 taktart_server.test.mjs
 proj_sound_runde_route.test.mjs
+proj_mix_runde_route.test.mjs
 server_zerlegt.test.mjs
 suche_route.test.mjs
 taktart_4_server.test.mjs
@@ -175,3 +176,5 @@ jam_szenen_route.test.mjs
 jam_fix_b.test.mjs
 jam_production_route.test.mjs
 jam_zurueck_route.test.mjs
+proj_recording_vorzaehler.test.mjs
+proj_mix_access.test.mjs

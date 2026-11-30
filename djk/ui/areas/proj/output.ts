@@ -52,8 +52,8 @@ import { abZeilen } from '../../project/master_ab.ts';
 import { MasterAB } from './master_ab.ts';
 import { ROLLEN, istRefQuelle, quellenSchluessel, type AnalyseQuelle, type RefQuelle } from '../../project/sound_contract.ts';
 import { KlangAnalyse } from './sound_analysis.ts';
-import { KlangRunde } from './sound_runde.ts';
-import { TaktUhr, baueTaktZugang } from './sound_bar.ts';
+import { baueRunden } from './runden.ts';
+import { TaktUhr } from './sound_bar.ts';
 import { KlangReferenz, dauerLesen, nameRolleLesen, refQuelleLesen } from './sound_reference.ts';
 import {
   baueMergeProjekt, MergeFehler, mergePlan, mergeRegler, mergeWiedergabe, pruefeMergeNochGleich,
@@ -104,7 +104,7 @@ const STATUS: Record<string, number> = {
   merge_keine_spur_frei: 409,
   resample_leer: 409, resample_fehler: 502,                                  // 1.10 slice 7 (T6)
   freeze_fehler: 502, render_fehler: 502, export_host_ausfall: 502, export_luecke: 502,   // plan 1.11 T13
-  keine_runde: 404, platz_leer: 409, runde_veraltet: 409, vergleich_steht: 409, kein_stammbaum: 409, spur_still: 409,   // FIND SOUND
+  keine_runde: 404, kandidaten_leer: 400, platz_leer: 409, runde_veraltet: 409, vergleich_steht: 409, kein_stammbaum: 409, spur_still: 409,   // FIND SOUND
   export_leer: 409, keine_arbeitsflaeche: 409,                                // file export (MIDI / per track), show folder
   bounce_nur_audio: 409, bounce_ziel_art: 409, takes_voll: 409, ersetzen_loop: 409, gruppe_unbekannt: 400,   // 1.14 slice 4 (spec D12)
   return_unbekannt: 400, freeze_noetig: 409,                                                      // ANALYZE slice 1
@@ -1545,7 +1545,7 @@ export class Ausgabe {
 
   // The run both analysis renders share: lock `{art: 'analyse'}`, checks, the project (with its export playback `w` when `mitWiedergabe`), a temporary
   // folder and `render` (one offline render of a loaded playback). Everything temporary is gone when this returns, whatever happens.
-  private async analyseLauf<T>(quellen: AnalyseQuelle[], ohneFreeze: boolean, mitWiedergabe: boolean,
+  async analyseLauf<T>(quellen: AnalyseQuelle[], ohneFreeze: boolean, mitWiedergabe: boolean,
     lauf: (k: { jetzt: ProjOffen; p: Projekt; w: { nr: number; datei: string } | null;
       render: (name: string, regler: Record<string, number>, nrW: number, nurSchluessel?: string[], trockenAus?: boolean)
         => Promise<{ datei: string; spitze_db: number; frames: number }> }) => Promise<T>, von: number, bis: number): Promise<T> {
@@ -1868,7 +1868,7 @@ export class Ausgabe {
   }
 }
 
-async function leseKoerper(q: http.IncomingMessage): Promise<Record<string, unknown>> {
+export async function leseKoerper(q: http.IncomingMessage): Promise<Record<string, unknown>> {
   try { return await koerper(q); } catch (e) {                         // RR2: http/transport.ts meldet deutsch, der text bleibt englisch (6.34)
     const m = (e as Error).message;
     throw new AusgabeFehler('argument_ungueltig', m === 'zu groß' ? 'unreadable request body (larger than 32 KiB)'
@@ -1888,9 +1888,7 @@ export function ausgabeBereich(ctx: BereichKontext, zugang: ProjZugang, opt: Aus
   const k = new KlangAnalyse(a, { ffmpeg: opt.ffmpeg, referenz: ref });
   // FIND SOUND: the one round of the open project
   const uhr = new TaktUhr();
-  const runde = new KlangRunde({ ausgabe: a, zugang, quelle: () => ctx.quelle(), log: (z) => ctx.log(z), takt: baueTaktZugang(ctx, uhr, () => zugang.offen()),
-    kiGestoppt: () => ctx.kiGestoppt(),
-    pruefeSchreiben: () => { if (ctx.quelle() === 'cypher' && ctx.kiGestoppt()) fehl('ki_gestoppt', 'Stop Cypher is set'); } });
+  const rr = baueRunden(ctx, a, zugang, uhr);
   // master A/B: needs the output area for the two renders and the access for the transient rows (absent without a core connection: refused)
   const ab = new MasterAB({ ausgabe: a, marke: zugang.masterAbMarke, quelle: () => ctx.quelle(), log: (z) => ctx.log(z),
     zugang: { offen: () => zugang.offen(),
@@ -1943,14 +1941,7 @@ export function ausgabeBereich(ctx: BereichKontext, zugang: ProjZugang, opt: Aus
       { methode: 'GET', pfad: '/proj/master_ab', schutz: 'offen', handler: async (_q, r) => {
         try { json(r, 200, ab.lage()); } catch (e) { const x = alsAntwort(e); json(r, x.code, x.body); }
       } },
-      { methode: 'POST', pfad: '/proj/klang/runde', schutz: 'fremdePost', handler: antworte(async (d) => runde.starte(d)) },
-      { methode: 'GET', pfad: '/proj/klang/runde', schutz: 'offen', handler: async (_q, r) => {
-        try { json(r, 200, runde.lage()); } catch (e) { const x = alsAntwort(e); json(r, x.code, x.body); }
-      } },
-      { methode: 'POST', pfad: '/proj/klang/hoeren', schutz: 'fremdePost', handler: antworte((d) => runde.hoere(d)) },
-      { methode: 'POST', pfad: '/proj/klang/waehlen', schutz: 'fremdePost', handler: antworte(async (d) => runde.waehle(d)) },
-      { methode: 'POST', pfad: '/proj/klang/zurueck', schutz: 'fremdePost', handler: antworte(async (d) => runde.zurueck(d)) },
-      { methode: 'POST', pfad: '/proj/klang/ende', schutz: 'fremdePost', handler: antworte(() => runde.ende()) },
+      ...rr.routen,
       { methode: 'POST', pfad: '/analyse/referenz/messen', schutz: 'fremdePost', handler: antworte(async (d) => {
         for (const x of Object.keys(d)) if (x !== 'quelle' && x !== 'dauer_s') fehl('argument_ungueltig', `unknown field ${x}`);
         return { messung: await ref.messe(refQuelleLesen(d.quelle, 'quelle'), dauerLesen(d.dauer_s)) };
@@ -1982,6 +1973,6 @@ export function ausgabeBereich(ctx: BereichKontext, zugang: ProjZugang, opt: Aus
         return schmal;
       }) },
     ],
-    ereignis: (adresse, felder) => { a.ereignis(adresse, felder); uhr.nimm(adresse, felder); runde.ereignis(adresse, felder); },
+    ereignis: (ad, f) => { a.ereignis(ad, f); uhr.nimm(ad, f); rr.klang.ereignis(ad, f); rr.mix.ereignis(ad, f); },
   };
 }

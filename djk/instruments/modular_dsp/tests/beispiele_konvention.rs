@@ -82,6 +82,7 @@ fn probe_wurzel() -> PathBuf {
         std::fs::write(w.join("orchester-schlag-schichten.f32"), baukasten_dsp::proben::bytes(&baukasten_dsp::proben::orchester_schlag_schichten(48_000.0))).unwrap();
         // the factory bank of the `amiga` device (tracker stage 4)
         baukasten_dsp::proben::schreibe_amiga_werk(&w);
+        baukasten_dsp::proben::schreibe_vcsl_werk(&w);   // the acoustic key graphs read their packs
         // fx-space reads its shipped IRs from the graph folder
         baukasten_dsp::proben::schreibe_space_werk(&w);
         // S21 fx-federhall reads its spring IR from the graph folder (merge S13 + S21).

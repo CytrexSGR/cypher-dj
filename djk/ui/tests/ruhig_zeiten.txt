@@ -29,3 +29,4 @@
 0.4 ins_level_stream.test.mjs
 0.3 sound_live.test.mjs
 0.1 proj_s3_a17b_transport_window.test.mjs
+36.3 proj_recording_vorzaehler.test.mjs

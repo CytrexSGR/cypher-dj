@@ -138,7 +138,8 @@ int main() {
     float a1 = 0, a2 = 0;
     for (int64_t i = S1; i < T1; ++i) a1 = std::max(a1, std::fabs(k.aus[i]));
     for (int64_t i = S2; i < T2; ++i) a2 = std::max(a2, std::fabs(k.aus[i]));
-    PRUEF(a1 > 0.5f * (100.0f / 127.0f) && a2 > 0.0f && a2 < a1 && a1 <= 100.0f / 127.0f + 1e-3f);   // the velocity scales the level
+    // the velocity scales the level; the band-limited saw (table BLEP) overshoots its nominal peak by about 12 %
+    PRUEF(a1 > 0.5f * (100.0f / 127.0f) && a2 > 0.0f && a2 < a1 && a1 <= 1.15f * (100.0f / 127.0f));
     PRUEF(k.erz.tasten_offen() == 0);
     PRUEF(k.aus[T1 + 8] == 0.0f);
     k.frei();

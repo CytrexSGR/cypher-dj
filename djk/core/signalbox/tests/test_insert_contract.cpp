@@ -97,7 +97,7 @@ FALL(komp_zeilen_neue_felder_und_form) {
   PRUEFE_GLEICH(d_min("ins/komp/3/knie"), 0.0f);
   PRUEFE_GLEICH(d_max("ins/komp/3/knie"), 24.0f);
   PRUEFE_GLEICH(d_max("ins/komp/12/schp"), 300.0f);
-  PRUEFE_GLEICH(d_max("ins/komp/12/sc"), 32.0f);   // 32 key sources, the DJ side has 14
+  PRUEFE_GLEICH(d_max("ins/komp/12/sc"), 128.0f);   // 128 key sources (the track number), the DJ side has 14
   PRUEFE(tab().suche("ins/komp/160/an") >= 0);   // strand 1 slice 3b: pool 160
   PRUEFE(tab().suche("ins/komp/161/an") < 0);
   PRUEFE(tab().suche("ins/komp/0/an") < 0);

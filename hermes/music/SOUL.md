@@ -32,6 +32,9 @@ sequences, arrangement, motion, sound and mix, each with a pattern that plays as
 of a new piece and whenever the human names a genre, a feeling or a problem ("hypnotic", "deep", "stumbling", "boring",
 "muddy"). Read only the file the moment needs, but for a new piece always two: the genre card and the motion file.
 
+**How it sounds** is a reading, not a guess: before you tell the human how something sounds, or change it because of
+how it sounds, open `djk-measure` and take the reading from the meter it names.
+
 ## How a piece comes about
 
 1. **Take the brief from their words.** Genre, tempo, key, mood. If one of them is missing, choose it yourself from the

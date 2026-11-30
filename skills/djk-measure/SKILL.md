@@ -1,0 +1,81 @@
+---
+name: djk-measure
+description: 'Use before you say how something in the cypher-dj studio sounds, or change it because of how it sounds: too loud or too quiet, clipping, masked or muddy low end, a clash with the key, pumping, a click, too wide or not mono in the bass, a resonance, not like the reference. Also when you do not know which measuring tool answers a question, and when a meter reads silent, old or impossible. Not for cutting loops or trusting a beat grid (track-analysis).'
+---
+
+# djk measure: which meter answers which question
+
+Your ears are not at the computer. A sentence about how something sounds is a **reading** from a meter, or a guess. This
+skill tells you which meter gives the reading, what it costs, and when the reading is not worth the number it shows.
+
+## Every reading, in this order
+
+1. **Name the question** in one line, as the human would ask it ("does the new bass mask the kick?"). A reading without
+   a question is noise you will then misread. Name the decision that hangs on it too ("if the kick is masked, I duck the
+   bass"); when no reading would change what you do next, do not measure.
+2. **Pick the meter** from the table below: the live set (decks, streams, master as it goes out) or the project
+   (tracks, groups, returns, rendered offline). Live meters see one moment or a few bars; project meters see a range.
+3. **Check freshness** before you read a single value. A meter answers from a buffer, and a buffer can be old or empty:
+   `steht: true` (analyse_live: the engine wrote nothing new), `veraltet: true` or `leer: true` (spektrum), `luecke_s`
+   above 0 (master meter: seconds it did not see), `-200` (silence or a closed fader, never "very quiet"), `kein_ring`
+   (the core is off), `unter_messgrenze` (below -70 LUFS). A stale reading is no reading: say so and measure again.
+4. **Compare, do not judge alone.** A number means something against a second number: the same meter before and after
+   your change, the running track against the new one, the strip against a reference. Absolute targets in this studio
+   are coarse (see the traps).
+5. **Change one thing, then read the same meter over the same window again.** Report the reading with its meter and its
+   limit ("pegel, 3 s: master peak -4.1 dBFS; sample peak, not loudness").
+
+Corrections go one at a time, in this order: tracks, then groups, then the master. One pass through the list, then the human's
+ear: more rounds of measuring and correcting do not make it better, and a few targeted changes beat a full check of everything.
+
+The reading is done when you can name the meter, the window, the fresh value and what it was compared with.
+
+## Question to meter
+
+| Question | Meter | Read |
+|---|---|---|
+| Does it clip? Is the master under -3 dBFS? Does the kick lead? | `pegel` | `max_db` per channel; sample peak after the fader |
+| Is a channel playing at all? | `pegel {nur_hoerbar: true}`, `spektrum` | `-200` = silent; the stream itself is `strom/<n>` |
+| True peak, integrated loudness of the set going out | `analyse_live` (call `reset` at the start, read again and again while it plays) | `master.lufs_i`, `master.tp_max_dbtp`, `luecke_s` |
+| Bass mono? Phase trouble? How wide? | `analyse_live` live, `proj_analyse` in the project | `stereo.baender[0]` (below 120 Hz), `korrelation_min`; `hinweise bass_nicht_mono` |
+| Where does the energy sit, is the low end empty or crowded? | `spektrum` (one source, one frame), `analyse_live {fein: true}` (master, 1/12 octave) | bands in dB, a full-scale sine reads 0 dB |
+| Does the new track mask the running one, is it louder, may the fader open? | `hoeren {deck, takte}` | `ueberdeckung` per band, `vergleich.trim_vorschlag_db`, `urteil` |
+| Do two tracks of the project mask each other? Worst conflict in the whole project? | `proj_analyse {quelle, vergleich}`; `{alle_paare: true}` | `ueberdeckung.anteil`, `maskierung[].vorschlag.befehle` |
+| Does a track ring (a resonance)? | `proj_analyse` | `hinweise resonanz`, `vorschlaege.resonanz` |
+| Does it sound like the reference track? | `analyse_referenz {aktion: merken}`, then `proj_analyse {vergleich: {art: referenz}}` | tonal difference per band, loudness taken out (`versatz_db`) |
+| Is it louder than the reference, track by track and in sum? | `proj_lautheit`; `proj_analyse` for one strip | `lufs_i`, `lra`, `true_peak_dbtp` |
+| Is the master balanced for the genre, does the key fit? | `mischung {takte, ziel, tonart}` | `baender` to the genre target, `tonart.passt` 0..1 |
+| Notes outside the harmony lane? | `studio` → `status.harmonie.fremd`, together with `mischung.tonart.passt` | a count, not a sound |
+| Does the sidechain pump? Do the hits land? A click? | `oszilloskop {kanal, sek}` | `pump` per beat, onsets, click suspects |
+| Does a Baukasten knob change the sound at all? | `klang_runde`, offline `regler_analyse` | per knob: none / quiet / clear / strong |
+| Is an input of the interface alive? | `geraete_lage` | `pegel_db`, `verbunden`, `frei_fuer_cypher` |
+
+Every meter, its fields, cost and traps: `references/meters.md`. Read the row of the meter you are about to use the first
+time in a session.
+
+## Traps that cost a set
+
+- **Peak is not loudness.** `pegel` shows the sample peak after the fader: an 808 kick and a quiet pad can show the same
+  peak. Loudness comes from `proj_lautheit`, `proj_analyse` or the master meter of `analyse_live`.
+- **`pegel` names a stream three ways, none of them `erz/<n>`:** `strom/<n>` is the stream's own output (before the fader,
+  and hot), `spur/<k>` its track and `grp/<k>` its group, both after the fader. `regler erz/5/fader` shows up on a `spur/<k>`.
+- **The genre curves of `mischung` are a direction, never a fader target.** They are `ziel_grob`; the bass band is driven
+  by the kick body (60 to 250 Hz). Balance against a reference instead: kick leads, bass just under it.
+- **A tone reading does not survive a change of layers.** Read the same value again in every phase of the arrangement.
+- **The master meter only advances while someone reads it.** `lufs_i` over a whole set needs reads during the playback;
+  `luecke_s` says how much it missed.
+- **`hoeren.sync` is not validated** (it jumped up to 9.75 ms between windows). Do not trust it for the grid; the grid is
+  `track-analysis` work.
+- **`oszilloskop` sees the 1 ms envelope, not samples.** A click is a suspect there; a real jump in the sample values is
+  invisible. It taps after EQ and filter, before the fader.
+- **Soloing changes what you measure and what the audience hears.** Measure a strip with `proj_analyse` instead of soloing
+  it in the live set.
+- **Every live reading costs real time:** `mischung {takte: 4}` runs four bars, and a few round trips are 10 to 30 bars.
+  Decide per phrase, not per bar.
+
+## What no meter here does
+
+- Check that a loop closes, or that a beat grid sits on the beat: the workshop procedure in `track-analysis`.
+- Hear a resonance live and tame it in real time: `proj_analyse` finds it in the project and proposes dynamic EQ bands.
+- Tell you whether the human likes it. When the readings agree and the human says it sounds wrong, the human is right;
+  ask what they hear and look for the meter that shows it.

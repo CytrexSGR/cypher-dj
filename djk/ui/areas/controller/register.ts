@@ -14,6 +14,7 @@ import { KATALOG, usbGeraete, usbPasst } from './catalog.ts';
 import { echteGeraeteErlaubt } from '../devices/lock.ts';
 import { knopfName } from '../learn/beschriftung.ts';
 import { AKTIONS_PFADE, zielArt } from '../learn/targets.ts';
+import { AUFGELOEST } from './pult_map.ts';   // <device>.aufgeloest.json is a generated copy of the desk map, not a device
 
 export interface RegisterOptionen {
   ordner: string;                              // the controller folder
@@ -66,7 +67,7 @@ export function registerBereich(ctx: BereichKontext, opt: RegisterOptionen): Ber
     const geraete: Geraet[] = [];
     const kanten = new Map<string, Kante[]>();
     const leds: Led[] = [];
-    for (const datei of namen.filter((n) => n.endsWith('.json') && !n.includes('.bak') && n !== 'host_ziele.json')) {
+    for (const datei of namen.filter((n) => n.endsWith('.json') && !n.includes('.bak') && !n.endsWith(`${AUFGELOEST}.json`) && n !== 'host_ziele.json')) {
       const id = datei.slice(0, -5);
       const rolle: Rolle = id === aktiv ? 'basis' : /^lernen(-[2-8])?$/.test(id) ? 'lernen' : id === 'bruecke' ? 'bruecke' : 'inaktiv';   // lernen-<k>: the learn table of controller place k
       const g: Geraet = { id, datei, rolle, eintraege: 0, leds: 0, fehler: null };

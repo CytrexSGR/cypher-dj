@@ -68,8 +68,11 @@ test('alias rows: erz/<n>/<suffix> for the alias streams, marked alias, with the
 });
 
 test('strom/1..16/bk/1..64 are global graph knobs, 0..1, default 0.5', () => {
-  const rows = [...REGLER.keys()].filter((p) => p.startsWith('strom/'));
+  const rows = [...REGLER.keys()].filter((p) => p.startsWith('strom/') && p.includes('/bk/'));
   assert.equal(rows.length, pultStroeme * pultBkN);
+  const komp = [...REGLER.keys()].filter((p) => p.startsWith('strom/') && p.includes('/komp/'));
+  assert.equal(komp.length, pultStroeme * 8);   // live stream compressor, 8 fields per stream
+  assert.deepEqual([reglerInfo('strom/3/komp/sc')!.max, reglerInfo('strom/3/komp/an')!.vorgabe, reglerInfo('strom/3/komp/ratio')!.vorgabe], [16, 0, 4]);
   const i = reglerInfo('strom/16/bk/64')!;
   assert.deepEqual([i.einheit, i.min, i.max, i.vorgabe, i.nurHand, i.kanal], ['linear', 0, 1, 0.5, false, null]);
   assert.equal(REGLER.has('strom/17/bk/1'), false);

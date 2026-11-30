@@ -203,7 +203,7 @@ int main() {
     const Off r = render(o.pfad, bk, zwei, 0);
     std::printf("3 null: live hash %llu, render hash %llu, delay places %d / pdc %d\n", static_cast<unsigned long long>(l.h), static_cast<unsigned long long>(r.h), l.delays, r.pdc);
     PRUEF(l.delays == 0 && r.pdc == 0);
-    PRUEF(l.h == 1381526847438083662ull && r.h == 29977198191120856ull);   // recorded with the build before the change
+    PRUEF(l.h == 4272189527821843392ull && r.h == 3920127184220718927ull);   // re-pinned 2026-11-30: table BLEP saw (osz.rs)
   }
   // 4 grenze
   {

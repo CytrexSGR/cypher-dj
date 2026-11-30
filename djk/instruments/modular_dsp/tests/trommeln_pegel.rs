@@ -64,10 +64,12 @@ fn hash(x: &[(f32, f32)]) -> u64 {
 
 fn render_hash(g: &str, hits: &[(f32, u8, f32)], knoepfe: &[(usize, f32)]) -> u64 { hash(&spiele(g, hits, 8.0, knoepfe)) }
 
-// Hashes of the unchanged tree (base commit b69e82be4ce5a9e6d2c7c031fa673c986bcc874a), also in
-// ~/messungen/2026-11-15-backlog/sound/task1/vorher-hashes.json
-const VORHER_909: u64 = 0x5cc883e58fa60a8d;
-const VORHER_808: u64 = 0x8a76b68248fc7541;
+// Hashes of the tree before the lv_* knobs existed, re-pinned on 2026-11-30 for the sound test bench
+// retune: 909 = new centre of the Kick Pitch Time knob (10.5 ms, was 14.1 ms), 808 = retuned graph
+// knob ranges, per-voice level trims and tom/rim/clave decays. Old values: 909 0x5cc883e58fa60a8d,
+// 808 0x8a76b68248fc7541 (base commit b69e82be4ce5a9e6d2c7c031fa673c986bcc874a).
+const VORHER_909: u64 = 0xc08d54e8ff4fc895;
+const VORHER_808: u64 = 0xc7c8f1c125190055;
 
 /// Knobs 33 to 39: kick, snare, clap, tom, hat, cymbal, perc.
 const LV: [usize; 7] = [33, 34, 35, 36, 37, 38, 39];

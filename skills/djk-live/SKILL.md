@@ -23,6 +23,7 @@ which port (instance a: 48300) and with which flags.
   this.
 - An instance that runs without `--strudel` accepts patterns but stays silent (`studio.status` null, `pegel` at −200
   everywhere). It needs a restart with the flags, which interrupts sound: ask first.
+- A live compressor per stream: `regler erz/<n>/komp/an 1`, then `schwelle`, `ratio`, `attack`, `release`, `makeup`, `mix`; it is off by default, switches without a click, and `erz/<n>/komp/an 0` takes it out again (no undo step, the project stays untouched); the stream EQ is `erz/<n>/eq/*`.
 - After a start the faders are down. The pattern channels `erz/1..3` may be opened by you (`regler … nach:-6
   takte:0`). Faders are in dB (−200 to 0); a value 0..1 comes back as `ausserhalb_bereich`. Deck faders need a hearing
   check first; the faders of a loop deck's place (`pad/*`) you may open freely only while it plays your own recordings.

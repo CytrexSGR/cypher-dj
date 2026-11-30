@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "name": "Pad Analog Warm House",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "pad-analog",
+ "werte": {
+  "knob1": 0.55,
+  "knob2": 0.3,
+  "knob3": 0.25,
+  "knob4": 0.6,
+  "knob5": 0.5
+ },
+ "beschreibung": {
+  "art": "pad",
+  "unterart": "analog",
+  "charakter": [
+   "warm",
+   "smooth",
+   "wide"
+  ],
+  "genre": [
+   "house",
+   "deep_house",
+   "disco"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "Warm analog pad with a gentle filter and a slow release: a chord cushion under house stabs."
+ },
+ "tags": [
+  "pad-analog"
+ ],
+ "notiz": "Source rule: recipe card `pad.analog` (Welsh [B1] p. 101); medium cutoff, low resonance, long release; measured by render, not heard yet (2026-11-30).",
+ "angelegt": "2026-11-30T00:00:00.000Z",
+ "geaendert": "2026-11-30T00:00:00.000Z"
+}

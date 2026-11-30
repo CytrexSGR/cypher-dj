@@ -89,7 +89,8 @@ fn falsche_werte_werden_abgelehnt() {
 #[test]
 fn kick_und_toms_sind_gestimmt() {
     // knob 0.5 = the node default of the graph; FFT line of the settled part (0.2..0.5 s), within 1.5 %
-    for (g, name, soll_kick, tom) in [(G909, "909", 54.0, [85.0, 127.3, 190.9]), (G808, "808", 50.2, [80.0, 120.0, 165.4])] {
+    // (808 toms: Fischer mid-tune values 88.4 / 135.3 / 187.9 Hz, was 80 / 120 / 165.4)
+    for (g, name, soll_kick, tom) in [(G909, "909", 54.0, [85.0, 127.3, 190.9]), (G808, "808", 50.2, [88.4, 135.3, 187.9])] {
         let k = spiele(g, &[(0.0, 36, 0.9)], 0.8, &[]);
         let f = grundton(&k, 0.2, 0.5);
         println!("MESS {name} kick fundamental {f:.2} Hz (target {soll_kick})");

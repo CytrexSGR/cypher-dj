@@ -165,7 +165,7 @@ int main() {
 // from docs/interfaces/insert_module.json (iz::ZEILEN_GESAMT, generated: no row count of an insert stage is typed here) + the trailing track and plug rows.
   PRUEF(tab->anzahl() == 3958 + iz::ZEILEN_GESAMT +
         (cypherdj::stellwerk::SPUR_REGLER_SPUREN - cypherdj::stellwerk::SPUR_REGLER_SPUREN_ALT) * 24 +
-        cypherdj::stellwerk::REGLER_PLUG_HOSTS * cypherdj::stellwerk::REGLER_PLUG_KNOEPFE);
+        cypherdj::stellwerk::REGLER_PLUG_HOSTS * cypherdj::stellwerk::REGLER_PLUG_KNOEPFE + cypherdj::stellwerk::STROM_BK_STROEME * cypherdj::stellwerk::STROM_KOMP_FELDER);
   PRUEF(voll == 0);
   PRUEF_ENDE();
 }

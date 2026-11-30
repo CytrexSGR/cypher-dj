@@ -73,6 +73,8 @@ export interface TaktZugang {
   zielBeat(): number | null;
   /** Beats of one bar of the open project. */
   takt(): number;
+  /** Schedules arbitrary rows at `abBeat` (dauer 0, politik 1, as `teile` does) and resolves with the final receipt: ausgefuehrt = every row was executed. */
+  zeilen(plan: string, quelle: Quelle, abBeat: number, zeilen: readonly { pfad: string; wert: number }[]): Promise<{ ausgefuehrt: boolean }>;
   /** Schedules the knob rows (and the fader row) of one side at `abBeat` and resolves with the final receipt: ausgefuehrt = every row was executed. */
   teile(plan: string, quelle: Quelle, abBeat: number, spurId: string, werte: Readonly<Record<string, number>>,
     faderDb?: number): Promise<{ ausgefuehrt: boolean }>;
@@ -90,12 +92,7 @@ export function baueTaktZugang(ctx: Pick<BereichKontext, 'sende' | 'warteQuittun
       return o && l ? zielBeat(l, takteBeats(o.projekt.taktart)) : null;
     },
     takt: () => { const o = offen(); return o ? takteBeats(o.projekt.taktart) : 4; },
-    async teile(plan, quelle, abBeat, spurId, werte, faderDb) {
-      const o = offen();
-      const spur = o ? sucheSpur(o.projekt, spurId) : undefined, slot = o ? bkSlot(o.projekt, spurId) : null;
-      if (!o || !spur || slot === null) return { ausgefuehrt: false };
-      const zeilen = Object.entries(werte).map(([k, wert]) => ({ pfad: `spur/${slot}/bk/${Number(k.slice(1))}`, wert }));
-      if (faderDb !== undefined) zeilen.push({ pfad: `spur/${spur.nr}/fader`, wert: faderDb });
+    async zeilen(plan, quelle, abBeat, zeilen) {
       if (!zeilen.length) return { ausgefuehrt: true };
       const ids = zeilen.map((z) => ctx.sende('/k/teil', { quelle, plan, teil: 0, pfad: z.pfad, ab_beat: abBeat, dauer_beats: 0, nach: z.wert, form: 0,
         politik: 1, gruppe: '', hoerschein: '' }));
@@ -103,6 +100,14 @@ export function baueTaktZugang(ctx: Pick<BereichKontext, 'sende' | 'warteQuittun
       const u = uhr.beat(), ms = u ? Math.max(0, (abBeat - u.beat) * 1000) : 0;
       const q = await Promise.all(ids.map((id) => ctx.warteQuittung(id, abBeat, true, ms + 1000)));
       return { ausgefuehrt: q.every((x) => x !== null && AUSGEFUEHRT.has(x.status)) };
+    },
+    teile(plan, quelle, abBeat, spurId, werte, faderDb) {
+      const o = offen();
+      const spur = o ? sucheSpur(o.projekt, spurId) : undefined, slot = o ? bkSlot(o.projekt, spurId) : null;
+      if (!o || !spur || slot === null) return Promise.resolve({ ausgefuehrt: false });
+      const zeilen = Object.entries(werte).map(([k, wert]) => ({ pfad: `spur/${slot}/bk/${Number(k.slice(1))}`, wert }));
+      if (faderDb !== undefined) zeilen.push({ pfad: `spur/${spur.nr}/fader`, wert: faderDb });
+      return this.zeilen(plan, quelle, abBeat, zeilen);
     },
     async abbruch(plan, quelle) {
       await ctx.warteQuittung(ctx.sende('/k/abbruch', { quelle, plan, teile: '*' }));

@@ -306,6 +306,9 @@ test('face/transient.js and face/imager.js (strand 5 slice 3): plates, live gain
   assert.equal(bildEinstellung({ breite_tief: 1.7, breite_hoch: NaN, grenze_tief: 5 }).breite_tief, 1, 'the low width is clamped to 0..1');
   assert.equal(bildEinstellung({ breite_hoch: NaN }).breite_hoch, 1); assert.equal(bildEinstellung({ grenze_tief: 5 }).grenze_tief, 40);
   assert.deepEqual(Object.values(bildParameterTabelle()).filter((x) => x.log).map((x) => x.name), ['grenze_tief', 'grenze_hoch']);
+  const { anzeigeText } = await import('../public/panel_display.js');
+  assert.ok(anzeigeText(bildParameterTabelle().mono_unter, 0) === 'off', 'Mono below at 0 Hz reads off');
+  assert.ok(anzeigeText(bildParameterTabelle().mono_unter, 0.4) === '120 Hz', 'and a set value keeps its Hz text');
   const stand2 = { an: true }, b = quelleVon(BILD_PARAMETER, bildParameterTabelle, stand2);
   dok = neuesDokument();
   const g = oeffneFace({ id: 'b', titel: 'IMAGER', wurzel: dok, takt, an: b.q.an, bauen: (inhalt) => (bau = baueImagerFace(inhalt, b.q)) });

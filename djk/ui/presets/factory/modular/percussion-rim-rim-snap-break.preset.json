@@ -1,0 +1,38 @@
+{
+ "schema": 1,
+ "name": "Rim Snap Break",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "percussion-rim",
+ "werte": {
+  "knob1": 0.8,
+  "knob2": 0.7,
+  "knob3": 0.15,
+  "knob4": 0.1
+ },
+ "beschreibung": {
+  "art": "percussion",
+  "unterart": "rim",
+  "charakter": [
+   "bright",
+   "punchy",
+   "dry"
+  ],
+  "genre": [
+   "dnb",
+   "breaks",
+   "dubstep"
+  ],
+  "einsatz": [
+   "drop"
+  ],
+  "energie": 3,
+  "text": "Bright, hard rim snap: a second snare accent for halftime and dubstep patterns."
+ },
+ "tags": [
+  "percussion-rim"
+ ],
+ "notiz": "Source rule: recipe card `percussion.rim` (Welsh [B1] p. 88); high cutoff, more env amount, short decay; measured by render, not heard yet (2026-11-30).",
+ "angelegt": "2026-11-30T00:00:00.000Z",
+ "geaendert": "2026-11-30T00:00:00.000Z"
+}

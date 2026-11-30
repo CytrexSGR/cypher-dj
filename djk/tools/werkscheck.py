@@ -501,6 +501,10 @@ def erzeuge_proben(beispiele: Path, ziel: Path) -> None:
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode != 0:
             raise RuntimeError(f"sample generation failed: {r.stderr[-300:]}")
+    # the acoustic packs (CC0, VCSL) are not stored in the repository: built into the sample root (download once, cached; CYPHERDJ_VCSL names a local copy)
+    r = subprocess.run([sys.executable, str(MODULAR_DIR / "build_vcsl_samples.py"), "--aus", str(ziel)], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"acoustic pack build failed: {r.stderr[-300:]}")
 
 
 def layout_zu_presets(fabrik):

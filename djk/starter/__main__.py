@@ -23,13 +23,20 @@ def stufe_graphen() -> int:
         print(f"kept {name}")
     for name in r["uebersprungen"]:
         print(f"skipped {name}: not a valid graph name", file=sys.stderr)
+    rc = 0
     try:
         for n in graphen.installiere_proben(ordner):
             print(f"installed samples/{n}")
     except WerkzeugFehlt as e:
         print(e.hinweis, file=sys.stderr)
-        return 4
-    return 0
+        rc = 4
+    try:  # the acoustic key packs (VCSL, CC0) are built on this machine; offline they are skipped, the rest still works
+        for n in graphen.installiere_vcsl(ordner):
+            print(f"installed samples/{n}")
+    except WerkzeugFehlt as e:
+        print(e.hinweis, file=sys.stderr)
+        rc = 4
+    return rc
 
 
 def stufe_kits() -> int:
@@ -124,6 +131,13 @@ UMGESETZT = {"graphen": stufe_graphen, "kits": stufe_kits, "loops": stufe_loops,
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "werkpaket":  # the CC0 work pack: its own options, see werkpaket.py
+        from . import werkpaket
+        return werkpaket.main(argv[1:])
+    if argv and argv[0] == "kernauswahl":  # the two best factory presets per genre family and role, plus listening phrases
+        from . import kernauswahl
+        return kernauswahl.main(argv[1:])
     p = argparse.ArgumentParser(prog="djk-starter", description="Install the starter pack into the user's folders.")
     p.add_argument("--nur", action="append", choices=STUFEN, metavar="|".join(STUFEN),
                    help="only this step (repeatable); default: all")

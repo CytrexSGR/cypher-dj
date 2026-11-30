@@ -1,0 +1,36 @@
+{
+ "schema": 1,
+ "name": "Organ Long Hall",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "vcsl-pipe-organ",
+ "werte": {
+  "knob1": 0.9117,
+  "knob2": 0.2056
+ },
+ "beschreibung": {
+  "art": "keys",
+  "unterart": "organ",
+  "charakter": [
+   "soft",
+   "dark",
+   "warm"
+  ],
+  "genre": [
+   "ambient",
+   "downtempo"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 1,
+  "text": "The 8-foot rank with a long release and a closed top: a held organ bed for ambient work."
+ },
+ "tags": [
+  "vcsl-pipe-organ"
+ ],
+ "notiz": "VCSL (CC0) Renaissance organ 8': RenOrgan_8foot_Room_<note>_rr1.wav for C1 E1 G#1 C2 E2 G#2 C3 E3 G#3 C4 E4 G#4 C5 E5; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
+ "angelegt": "2026-11-30T00:00:00.000Z",
+ "geaendert": "2026-11-30T00:00:00.000Z"
+}

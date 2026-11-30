@@ -513,7 +513,8 @@ test('S18 review fix: AUTO off holds the new streams for /regler and /spur (stre
 
 test('S18 review fix: stromVonZiel follows the shared table; erz/4, erz/8, decks and unknown pads are no stream', () => {
   const erwartet = { 'erz/1/fader': 1, 'erz/3/trim': 3, 'erz/5/fader': 5, 'erz/6/eq/low': 6, 'erz/7/fader': 7, 'erz/9/fader': 9, 'erz/10/trim': 10,
-    'pad/1/fader': null, 'pad/2/trim': null, 'erz/4/fader': null, 'erz/8/fader': null, 'pad/3/fader': null, 'deck/1/fader': null, 'master/fader': null, 'wirt:bass/cutoff': 2, 'wirt:melodie/cutoff': 3, 'strom:2': 2 };
+    'pad/1/fader': null, 'pad/2/trim': null, 'erz/4/fader': null, 'erz/8/fader': null, 'pad/3/fader': null, 'deck/1/fader': null, 'master/fader': null, 'wirt:bass/cutoff': 2, 'wirt:melodie/cutoff': 3, 'strom:2': 2,
+    'strom/3/komp/an': 3, 'strom/16/komp/sc': 16, 'strom/5/bk/7': 5, 'strom/17/komp/an': null, 'strom/0/bk/1': null, 'strom/3/fader': null };
   for (const [ziel, strom] of Object.entries(erwartet)) assert.equal(stromVonZiel(ziel), strom, ziel);
 });
 

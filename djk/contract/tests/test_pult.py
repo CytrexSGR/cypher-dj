@@ -41,12 +41,12 @@ def test_regler_listen_haben_die_gepinnte_groesse():
     assert len(ohne(r["zug"])) == 40 and len(ohne(r["bus"])) == 49 and len(ohne(r["player"])) == 5
     for fam in ("zug", "bus", "player"):
         assert len(set(r[fam])) == len(r[fam])
-    assert r["zug"][-1] == "bk/<k>" and r["strom"] == ["bk/<k>"]
+    assert r["zug"][-1] == "bk/<k>" and r["strom"] == erzeuge_pult.STROM_KOMP + ["bk/<k>"]
     assert len(erzeuge_pult.regler_pfade(d, "zug")) == 4 * 40 + 4 * 64 == 416
     assert len(erzeuge_pult.regler_pfade(d, "bus")) == 4 * 49 == 196
     assert len(erzeuge_pult.regler_pfade(d, "player")) == 4 * 5 == 20
     strom = erzeuge_pult.regler_pfade(d, "strom")
-    assert len(strom) == 16 * 64 == 1024
+    assert len(strom) == 16 * (8 + 64) == 1152
     assert "strom/16/bk/64" in strom and "strom/17/bk/1" not in strom
 
 
@@ -206,7 +206,7 @@ def test_liste_ist_sortiert_und_eindeutig():
                        timeout=30)
     assert r.returncode == 0, r.stderr
     zeilen = r.stdout.splitlines()
-    assert zeilen == sorted(zeilen) and len(set(zeilen)) == len(zeilen) == 416 + 196 + 20 + 1024
+    assert zeilen == sorted(zeilen) and len(set(zeilen)) == len(zeilen) == 416 + 196 + 20 + 1152
 
 
 def test_alias_strome_und_mix_index_laufzeit():

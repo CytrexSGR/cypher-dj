@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "name": "FM Lead Bite",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "lead-fm",
+ "werte": {
+  "knob1": 0.8,
+  "knob2": 0.7,
+  "knob3": 0.3,
+  "knob4": 0.2,
+  "knob5": 0.2
+ },
+ "beschreibung": {
+  "art": "lead",
+  "unterart": "fm",
+  "charakter": [
+   "aggressive",
+   "bright",
+   "metallic",
+   "tight"
+  ],
+  "genre": [
+   "dnb",
+   "dubstep",
+   "breaks"
+  ],
+  "einsatz": [
+   "drop"
+  ],
+  "energie": 4,
+  "text": "Hard FM lead with a high index and a short decay: a cutting stab for neuro and dubstep drops."
+ },
+ "tags": [
+  "lead-fm"
+ ],
+ "notiz": "Source rule: recipe card `lead.fm` (Reid [B2] part 13); high index and bite, short decay; measured by render, not heard yet (2026-11-30).",
+ "angelegt": "2026-11-30T00:00:00.000Z",
+ "geaendert": "2026-11-30T00:00:00.000Z"
+}

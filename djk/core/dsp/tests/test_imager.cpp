@@ -89,6 +89,29 @@ int main() {
         for (std::size_t i = 0; i < x.size(); ++i) d = std::max(d, std::fabs(static_cast<double>(a.l[i]) - a.r[i]));
         PRUEF(d == 0.0);
     }
+    // 2b) mono_unter follows the contract row ins/bild/<n>/mono_unter 0..300 Hz: 0 = off (no mono band), 10 Hz stays 10 (not 20), 500 is clamped to 300
+    {
+        auto im = std::make_unique<Imager>(kFs);
+        ImagerParameter p;
+        p.mono_unter_hz = 10.0f;
+        im->setze(p);
+        PRUEF_NAH(im->parameter().mono_unter_hz, 10.0, 0.0);
+        p.mono_unter_hz = 500.0f;
+        im->setze(p);
+        PRUEF_NAH(im->parameter().mono_unter_hz, 300.0, 0.0);
+        p.mono_unter_hz = 0.0f;
+        im->setze(p);
+        PRUEF_NAH(im->parameter().mono_unter_hz, 0.0, 0.0);
+        // off: antiphase 60 Hz stays antiphase (correlation -1), nothing is made mono
+        std::vector<float> l(24000), r(24000);
+        for (std::size_t i = 0; i < l.size(); ++i) {
+            l[i] = static_cast<float>(0.5 * std::sin(2.0 * 3.14159265358979 * 60.0 * static_cast<double>(i) / kFs));
+            r[i] = -l[i];
+        }
+        const Lauf a = durch(*im, l, r);
+        PRUEF(rms(a.l, 12000, 24000) > 0.1);
+        PRUEF(im->korrelation_tief() < -0.9f);
+    }
     // 3) breite_tief = 2 is clamped to 1: low band side unchanged
     {
         auto a = std::make_unique<Imager>(kFs), b = std::make_unique<Imager>(kFs);

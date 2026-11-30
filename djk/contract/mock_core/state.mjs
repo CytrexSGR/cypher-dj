@@ -9,13 +9,15 @@ import { Karte, SR } from './clock.mjs';
 import { REGLER } from './contract.mjs';
 
 const VERSION = 1;
+const STROM_KOMP = /^strom\/\d+\/komp\//;   // the live stream compressor rows: like the real core (core_state.cpp strom_komp_zeile) never stored, never restored
+
 const ersetze = (k, v) => (typeof v === 'bigint' ? { $big: v.toString() } : v === Infinity ? { $inf: 1 } : Number.isNaN(v) ? { $nan: 1 } : v);
 const belebe = (k, v) => (v && typeof v === 'object' && '$big' in v ? BigInt(v.$big) : v && typeof v === 'object' && '$inf' in v ? Infinity : v && typeof v === 'object' && '$nan' in v ? NaN : v);
 
 export function sichere(K) {
   const teile = K.teile.map(({ vorher, ...t }) => t);
   const r = [];
-  for (const [pfad, x] of K.r ?? []) if (x.spur || x.halter !== 'frei' || x.wert !== REGLER.get(pfad).vorgabe) r.push([pfad, { wert: x.wert, halter: x.halter, spur: x.spur, letzteHand: x.letzteHand }]);
+  for (const [pfad, x] of K.r ?? []) if (!STROM_KOMP.test(pfad) && (x.spur || x.halter !== 'frei' || x.wert !== REGLER.get(pfad).vorgabe)) r.push([pfad, { wert: x.wert, halter: x.halter, spur: x.spur, letzteHand: x.letzteHand }]);
   return JSON.stringify({
     version: VERSION, generation: K.generation, anker: K.anker, jetzt: K.jetzt, seq: K.seq,
     karte: K.uhr.sicher(), befehle: [...K.befehle.values()], teile,
@@ -33,7 +35,7 @@ export function stelleWieder(K, text, { jetztNs }) {
   const befehle = new Map(z.befehle.map((b) => [b.key, b]));
   K.teile = z.teile.map((t) => ({ ...t, b: t.b.intern ? t.b : befehle.get(t.b.key) ?? t.b }));
   K.befehle = befehle;
-  if (K.r) for (const [pfad, x] of z.r) Object.assign(K.r.get(pfad), x);
+  if (K.r) for (const [pfad, x] of z.r) if (!STROM_KOMP.test(pfad)) Object.assign(K.r.get(pfad), x);
   if (z.decks) K.decks = z.decks;
   if (K.hand) K.hand.q = z.hand;
   if (K.hs) K.hs = new Map(z.hs.map((h) => [h.hs_id, h]));

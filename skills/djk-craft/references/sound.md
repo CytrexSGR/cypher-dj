@@ -283,7 +283,10 @@ than turning everything up. `pegel` after each change; the master stays below -3
 **Why it works:** two gentle stages build colour layer by layer, and each one keeps its level so the ear judges tone, not
 loudness. One hard stage chops the peaks and flattens the sound.
 
-**Vary:** `kurve` 0 (soft tanh) for warm, 2 (hard clip with `knie`) for aggressive. More drive on the second stage than the first.
+**Vary:** `kurve` 0 (tanh) for warm and round, 1 (soft clip) between the two, 2 (hard clip with `knie`) for biting and aggressive.
+More drive on the second stage than the first. All three curves are symmetric, so they add odd harmonics only; the studio has no
+asymmetric (tube or tape style) curve that adds even harmonics. "Warm" here means curve 0 with little drive, not another
+harmonic series: say so when the human asks for tube warmth.
 
 **Check:** `pegel` before and after each stage: within about 1 dB. `lage` `ins_gr` for a `saett` stage tells how far it goes over
 its ceiling. The human listens with the stage on and off at equal level.

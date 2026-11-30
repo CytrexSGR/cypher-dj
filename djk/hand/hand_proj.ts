@@ -6,6 +6,25 @@ import {
   type Json, schluessel, http, httpGrund, FRIST_VORGABE_MS, fristText, httpLang, zahl, deck, raster, definiert, type Werkzeug, fehlerAntwort, mitRev,
 } from './hand_core.ts';
 
+// FIND MIX: the answer of `start` as lines, one per place, closed by one line that tells the assistant what to do next
+interface MixPlatzZeile { platz?: string; text?: string; wort?: string; staerke?: number; hoerbar?: boolean; pegel_db?: number; gemessen?: boolean;
+  abgelehnt?: { grund?: string; text?: string } }
+function mixText(j: Json): string {
+  const plaetze = Array.isArray(j.plaetze) ? (j.plaetze as MixPlatzZeile[]) : [];
+  const db = (x: number | undefined): string => `${(x ?? 0) >= 0 ? '+' : ''}${(x ?? 0).toFixed(1)} dB`;
+  const zeile = (q: MixPlatzZeile): string => {
+    if (q.abgelehnt) return `${q.platz}  refused: ${q.abgelehnt.grund} · ${q.abgelehnt.text}`;
+    if (q.platz === 'A') return `A  ${q.text}`;
+    if (q.gemessen === false) return `${q.platz}  ${q.text} · not measured yet`;
+    return `${q.platz}  ${q.text} · ${q.wort || 'no clear word'} · strength ${(q.staerke ?? 0).toFixed(1)}${q.hoerbar === false ? ' · not audible' : ''} · ${db(q.pegel_db)}`;
+  };
+  const kopf = `runde ${String(j.runde)} · ${String(j.zustand)}${j.zustand === 'misst' ? ' (still measuring, call lage to wait further)' : ''}`
+    + `${j.zustand === 'fehler' ? ` · ${String(j.fehler ?? '')} ${String(j.text ?? '')}`.trimEnd() : ''}`;
+  return [kopf, ...plaetze.map(zeile),
+    'Next: tell the human in one sentence what the places are, let them switch with keys 1 to 4 in the FIND MIX window (or switch for them with hoeren), and pick only what the human chose.',
+  ].join('\n');
+}
+
 export const WERKZEUGE_PROJ: Werkzeug[] = [
   // D1 S2 (Spec 3.5): Produktion. Schreiben sperrt Stop Cypher (409 ki_gestoppt, Seiten-Server); Projekt löschen gibt es hier nicht.
   { name: 'proj_liste', description: 'Production projects (PRODUCTION view): slug, name, last change (geaendert), last opened (zuletzt); the most recently opened is first.',
@@ -426,6 +445,77 @@ export const WERKZEUGE_PROJ: Werkzeug[] = [
         default: return fehlt('aktion must be start, lage, hoeren, waehlen, zurueck or ende');
       }
     } },
+  // FIND MIX part 1: a round of up to three candidate mixes of the open project, measured and offered as places B, C and D (routes /proj/mix/*)
+  { name: 'mix_runde', description: 'Find a better mix of the open project by a round of candidates: you build up to three candidate changes of the mix for a word the owner said '
+    + '(brighter, more air, tighter low end, ...), the server renders the loop range of the open module with each candidate, measures them and offers them as places B, C and D next to A, the mix as it is now. '
+    + 'A candidate may change values and on/off of existing stages, send levels, faders, pan and hall values, and may add an insert stage or a return; '
+    + 'it is refused when it removes or reorders stages or changes notes, clips, tempo, routing or an instrument, and the place then says why. '
+    + 'The knowledge which moves fit which word is in the djk-craft card mix.md. '
+    + 'start {kandidaten: [{text, befehle}], grund?}: text is the line the owner reads (at most 80 characters), befehle are the project commands of that candidate (at most 20), grund is the word of the owner. '
+    + 'The call waits until the measuring is done (up to 60 s; the answer then still says misst, call lage to wait further). '
+    + 'The answer names the round (runde) and per place the text, the word, whether it is audible (hoerbar) and the level difference to A, a refused place with its reason, and one line that says what to do next. '
+    + 'hoeren {platz: A | B | C | D, runde?, vergleich?} lets the studio play that place now; it does not write the project (no undo step, no new revision); '
+    + 'vergleich true alternates A and that place bar by bar while the transport runs (refused with vergleich_steht when it stands). '
+    + 'waehlen {platz: B | C | D, runde?} writes the pick into the project as one undo step (label "Find mix: <text>") and ends the round; only pick what the owner chose. '
+    + 'lage reads the state {runde, rev, zustand: misst | fertig | veraltet | fehler, grund, aktiv, plaetze, vergleich} (also of a round the owner started in the window FIND MIX); ende drops the round and puts the played values back. '
+    + 'runde is the number of the round from start or lage; leave it out and the tool reads it for you. '
+    + 'Refusals as a tool error {fehler, text}, among them keine_runde (404), kandidaten_leer, platz_abgelehnt, platz_leer, runde_veraltet, kein_projekt, host_insert_echtzeit, regler_abgelehnt, ki_gestoppt, rev_veraltet, argument_ungueltig.',
+    inputSchema: { type: 'object', required: ['aktion'], properties: {
+      aktion: { type: 'string', enum: ['start', 'lage', 'hoeren', 'waehlen', 'ende'] },
+      kandidaten: { type: 'array', minItems: 1, maxItems: 3, description: 'start: one to three candidates for the places B, C and D',
+        items: { type: 'object', required: ['text', 'befehle'], properties: { text: { type: 'string', maxLength: 80, description: 'the line the owner reads' },
+          befehle: { type: 'array', maxItems: 20, items: { type: 'object' }, description: 'project commands of this candidate, as proj_aendern takes them' } } } },
+      grund: { type: 'string', description: 'start: the word of the owner this round answers' },
+      platz: { type: 'string', enum: ['A', 'B', 'C', 'D'], description: 'hoeren: any place; waehlen: B, C or D' },
+      vergleich: { type: 'boolean', description: 'hoeren: true = COMPARE, alternate A and this place every bar; omitted or false = play the place steadily' },
+      runde: { type: 'integer', description: 'hoeren, waehlen: the number runde of the state you read; optional, read from the server when left out' } } },
+    lauf: async (p) => {
+      const fehlt = (text: string): { code: number; j: Json } => ({ code: 400, j: { fehler: 'argument_ungueltig', text: `${String(p.aktion)}: ${text}` } });
+      const nur = (...k: string[]): Json => Object.fromEntries(k.filter((x) => p[x] !== undefined).map((x) => [x, p[x] as Json]));
+      if (p.platz !== undefined && !['A', 'B', 'C', 'D'].includes(String(p.platz))) return fehlt('platz must be A, B, C or D');
+      if (p.vergleich !== undefined && typeof p.vergleich !== 'boolean') return fehlt('vergleich must be true or false');
+      if (p.grund !== undefined && typeof p.grund !== 'string') return fehlt('grund must be a string');
+      if (p.runde !== undefined && !Number.isInteger(p.runde)) return fehlt('runde must be an integer');
+      const mitRunde = async (): Promise<{ code: number; j: Json } | number> => {
+        if (typeof p.runde === 'number') return p.runde;
+        const g = await http('GET', '/proj/mix/runde');
+        return g.code === 200 && Number.isInteger(g.j.runde) ? (g.j.runde as number) : g.code === 200 ? fehlt('the server state carries no runde') : g;
+      };
+      switch (p.aktion) {
+        case 'start': {
+          const k = p.kandidaten;
+          if (!Array.isArray(k) || k.length < 1) return fehlt('kandidaten is required: one to three {text, befehle}');
+          if (k.some((x) => typeof x?.text !== 'string' || !Array.isArray(x?.befehle))) return fehlt('every candidate needs a text and a list befehle');
+          let r = await http('POST', '/proj/mix/runde', nur('grund', 'kandidaten'));
+          const frist = Date.now() + (Number(process.env.DJK_HAND_MIX_FRIST_MS) || 60_000);   // the env override is for the test only
+          while (r.code === 200 && r.j.zustand === 'misst' && Date.now() < frist) {
+            await new Promise((ok) => setTimeout(ok, 500));
+            r = await http('GET', '/proj/mix/runde');
+          }
+          return r.code === 200 ? { ...r, text: mixText(r.j) } : r;
+        }
+        case 'lage': return http('GET', '/proj/mix/runde');
+        case 'hoeren': {
+          if (typeof p.platz !== 'string') return fehlt('platz is required');
+          const n = await mitRunde();
+          return typeof n === 'number' ? http('POST', '/proj/mix/hoeren', { ...nur('platz'), runde: n, ...nur('vergleich') }) : n;
+        }
+        case 'waehlen': {
+          if (typeof p.platz !== 'string' || p.platz === 'A') return fehlt('platz is required: B, C or D');
+          const n = await mitRunde();
+          if (typeof n !== 'number') return n;
+          const pr = await http('POST', '/proj/mix/waehlen', { ...nur('platz'), runde: n });
+          if (pr.code !== 200) return pr;
+          const pl = pr.j as { rev?: unknown; label?: unknown; befehle?: unknown };
+          const w = await mitRev({ rev: pl.rev }, '/proj/aendern', { label: pl.label, befehle: pl.befehle });
+          if (w.code !== 200) return w;
+          const e = await http('POST', '/proj/mix/ende', {});
+          return e.code === 200 ? { code: 200, j: { label: pl.label, rev: (w.j as { rev?: unknown }).rev } as Json } : e;
+        }
+        case 'ende': return http('POST', '/proj/mix/ende', {});
+        default: return fehlt('aktion must be start, lage, hoeren, waehlen or ende');
+      }
+    } },
   // Paket 1.13 Slice 7: merge selected tracks into one new audio track by an isolated render (one undo step)
   { name: 'proj_zusammenfuehren', description: 'Merge selected tracks of the open project into ONE new audio track (merge, AK27): the server renders exactly '
     + 'these tracks '
@@ -512,7 +602,7 @@ export const WERKZEUGE_PROJ: Werkzeug[] = [
       ? (typeof p.datei !== 'string' || p.datei === '' ? { code: 400, j: { fehler: 'datei_fehlt', text: 'gerettet_platzieren needs datei, the WAV file name of a recovered take' } } : http('POST', '/proj/gerettet_platzieren', { datei: p.datei }))
       : p.aktion !== 'start' && p.aktion !== 'stopp' ? { code: 400, j: { fehler: 'aktion_unbekannt', text: 'aktion must be start, stopp or gerettet_platzieren' } } : http('POST', '/proj/aufnahme', p.aktion === 'start' ? { aktion: 'start', ...(p.von_beat !== undefined ? { von_beat: p.von_beat } : {}) } : { aktion: 'stopp' })) },
   // Baukasten S15: bounce of a bk instrument stream into an audio track of the open project, composed of existing page routes only
-  { name: 'proj_strom_aufnehmen', description: 'Record a Baukasten instrument into the open project in one call (a stream bounce). Puts the instrument graph on stream 2 (erz/2) or 3 (erz/3), plays the Strudel pattern on that stream, records the stream after the graph into an audio track for the given number of bars (real time) and stores where the take came from on its clip (entstehung: graph, the graph knob values (up to 64), the Strudel code, the project tempo). All checks are reads and come first, so a refusal changes nothing: ki_gestoppt (Stop Cypher), auto_aus (AUTO of that stream is off), kein_projekt, unbekannt (no such graph), falsche_art (the graph is an effect, or the track is an instrument track), aufnahme_laeuft (a recording is running), andere_scharf (other tracks are armed: they would be recorded too and get their clips replaced; disarm them with proj_aendern spur_aendern arm false), spur_belegt (the track already has clips in the recorded range: the recording would replace them; use a free range via von_beat or another track), plus argument errors strom, takte, graph, code, code_zu_lang (above 20000 characters), spur, von_beat. Then it loads the graph (a stream whose erzeuger runs in kit mode refuses with kein_midi_strom: run instrumente first), sends the pattern, finds the track by id or exact name (spur, created as an audio track when missing), arms it on erz/<strom>, waits for the next bar so the pattern is playing, reads the knob values, records takte bars from von_beat (default 0), stops and disarms the track again (also on every failure path after the arm; a disarm that fails is answered as warnung, or detail.disarm_fehler in a tool error). The wait for the next bar keeps a margin of half a beat (a new pattern starts at the first bar line after about 0.5 beat), so the take opens on the new pattern. The stop is sent even when the wait fails. Knob values are what the page server knows (lage regler erz/<strom>/bk/<k>; a knob never moved reads 0.5); the kern is not asked. The graph and the pattern STAY on the stream afterwards (remove them with graph and strudel if they should not keep playing). Notes of MIDI clips on instrument tracks do NOT sound through a Baukasten graph in this version: this bounce is the production path for bk instruments today. Effect graphs (fx-*) are for the DJ side and are refused. Answers {spur_id, clip_id, take {frames, luecken, status, datei}, entstehung, spur_neu, graph_quittung}. A tool error after the first write carries detail.getan (what was already done: graph, strudel, spur_neu, arm, aufnahme).',
+  { name: 'proj_strom_aufnehmen', description: 'Record a Baukasten instrument into the open project in one call (a stream bounce). Puts the instrument graph on stream 2 (erz/2) or 3 (erz/3), plays the Strudel pattern on that stream, records the stream after the graph into an audio track for the given number of bars (real time) and stores where the take came from on its clip (entstehung: graph, the graph knob values (up to 64), the Strudel code, the project tempo). All checks are reads and come first, so a refusal changes nothing: ki_gestoppt (Stop Cypher), auto_aus (AUTO of that stream is off), kein_projekt, unbekannt (no such graph), falsche_art (the graph is an effect, or the track is an instrument track), aufnahme_laeuft (a recording is running), andere_scharf (other tracks are armed: they would be recorded too and get their clips replaced; disarm them with proj_aendern spur_aendern arm false), spur_belegt (the track already has clips in the recorded range: the recording would replace them; use a free range via von_beat or another track), plus argument errors strom, takte, graph, code, code_zu_lang (above 20000 characters), spur, von_beat. Then it loads the graph (a stream whose erzeuger runs in kit mode refuses with kein_midi_strom: run instrumente first), sends the pattern, finds the track by id or exact name (spur, created as an audio track when missing), arms it on erz/<strom>, waits for the next bar so the pattern is playing, reads the knob values, records takte bars from von_beat (default 0), stops and disarms the track again (also on every failure path after the arm; a disarm that fails is answered as warnung, or detail.disarm_fehler in a tool error). The wait for the next bar keeps a margin of half a beat (a new pattern starts at the first bar line after about 0.5 beat), so the take opens on the new pattern. The stop is sent even when the wait fails. Knob values are what the page server knows (lage regler erz/<strom>/bk/<k>; a knob never moved reads 0.5); the kern is not asked. The graph and the pattern STAY on the stream afterwards (remove them with graph and strudel if they should not keep playing). Notes of MIDI clips on a Baukasten instrument track (geraet bk) already sound through their graph in the core, in playback and in proj_export, with no freeze and no stream bounce; use this bounce only when you want the take as an audio clip (a stream recording with its knob values stored as entstehung). Effect graphs (fx-*) are for the DJ side and are refused. Answers {spur_id, clip_id, take {frames, luecken, status, datei}, entstehung, spur_neu, graph_quittung}. A tool error after the first write carries detail.getan (what was already done: graph, strudel, spur_neu, arm, aufnahme).',
     inputSchema: { type: 'object', required: ['spur', 'strom', 'graph', 'code', 'takte'], properties: {
       spur: { type: 'string', minLength: 1, maxLength: 80, description: 'audio track id (e.g. s3) or its exact name; a name that does not exist is created as an audio track' },
       strom: { type: 'integer', enum: [2, 3], description: '2 = bass stream (erz/2), 3 = melody stream (erz/3)' },

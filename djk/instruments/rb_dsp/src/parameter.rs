@@ -5,6 +5,11 @@
 //! Rechenwege wie nih-plug (FloatRange::unnormalize, util::db_to_gain, Smoother), damit die Bits stimmen.
 use crate::StimmParams;
 
+/// Shortest decay time of the decay knob (s). An accented note forces the filter envelope to this value (Whittle 1999).
+pub const DECAY_MIN_S: f32 = 0.2;
+/// Longest decay time of the decay knob (s).
+pub const DECAY_MAX_S: f32 = 2.0;
+
 /// Die IDs in der Reihenfolge des Plugins (`#[id = …]` in Rb338Params).
 pub const IDS: [&str; 7] = ["lautstaerke", "wellenform", "cutoff", "resonanz", "env_mod", "decay", "accent"];
 pub const LAUTSTAERKE: usize = 0;
@@ -81,7 +86,7 @@ pub fn defs() -> [Def; 7] {
               glaettung: Glaettung::Linear(20.0) },
         Def { id: "env_mod", name: "Env Mod", vorgabe: 0.4, bereich: Bereich::Linear { min: 0.0, max: 1.0 },
               glaettung: Glaettung::Linear(20.0) },
-        Def { id: "decay", name: "Decay", vorgabe: 0.6, bereich: Bereich::Schief { min: 0.2, max: 2.0, faktor: schief(-1.0) },
+        Def { id: "decay", name: "Decay", vorgabe: 0.6, bereich: Bereich::Schief { min: DECAY_MIN_S, max: DECAY_MAX_S, faktor: schief(-1.0) },
               glaettung: Glaettung::Keine },
         Def { id: "accent", name: "Accent", vorgabe: 0.6, bereich: Bereich::Linear { min: 0.0, max: 1.0 }, glaettung: Glaettung::Keine },
     ]

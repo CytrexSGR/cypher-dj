@@ -71,7 +71,7 @@ pub const PARAMETER: [(&str, f32, f32, f32); 45] = [
     ("clap_spread", 0.5, 0.0, 1.0),
     // rim
     ("rim_tune", 480.0, 200.0, 1500.0),
-    ("rim_decay", 50.0, 15.0, 400.0),
+    ("rim_decay", 50.0, 8.0, 400.0),
     // toms
     ("tomlo_tune", 85.0, 40.0, 300.0),
     ("tommid_tune", 128.0, 60.0, 400.0),
@@ -137,9 +137,9 @@ const I_CLAP_TONE: usize = 18;
 const I_CLAP_SPREAD: usize = 19;
 const I_RIM_TUNE: usize = 20;
 const I_RIM_DECAY: usize = 21;
-const I_TOMLO: usize = 22;
-const I_TOMMID: usize = 23;
-const I_TOMHI: usize = 24;
+pub(crate) const I_TOMLO: usize = 22;
+pub(crate) const I_TOMMID: usize = 23;
+pub(crate) const I_TOMHI: usize = 24;
 const I_TOM_DECAY: usize = 25;
 const I_TOM_PUNCH: usize = 26;
 const I_HAT_TUNE: usize = 27;
@@ -447,11 +447,11 @@ impl Stimme {
         self.art = w.art;
         self.n = 0;
         self.lvl = endlich(vel, 0.0).clamp(0.0, 1.0);
-        self.gain = gruppen_gain(w.art, p);
+        self.gain = gruppen_gain(w.art, p) * crate::trommeln_808::trim(e.modell, w.art, w.tom);
+        let m808 = e.modell == 1;
         self.ph = [0.0; 3];
         self.env = [0.0; 5];
         self.par = [0.0; 6];
-        let m808 = e.modell == 1;
         let tm = 2f64.powf(w.st as f64 / 12.0);
         match w.art {
             Art::Kick | Art::Boom => {
@@ -530,7 +530,7 @@ impl Stimme {
                 self.k[0] = std::f64::consts::SQRT_2;
             }
             Art::Tom => {
-                let (i, d) = match w.tom { 0 => (I_TOMLO, 1.0), 1 => (I_TOMMID, 0.85), _ => (I_TOMHI, 0.7) };
+                let (i, d) = match w.tom { 0 => (I_TOMLO, 1.0), _ => crate::trommeln_808::tom_dauer(w.tom, m808) };
                 self.fq[0] = par(p, i) as f64 * tm;
                 self.par[0] = par(p, I_TOM_PUNCH);
                 self.env[1] = 1.0;
@@ -594,7 +594,7 @@ impl Stimme {
                 self.fq[0] = f;
                 self.fq[1] = f * 1.52;
                 self.env[0] = 1.0;
-                self.dec[0] = t60(55.0, sr);
+                self.dec[0] = t60(45.0, sr);
                 self.env[1] = 1.0;
                 self.dec[1] = t60(30.0, sr);
                 self.env[2] = 1.0;

@@ -128,6 +128,14 @@ for (const n of PULT_ALIAS_STROEME) {
 for (let n = 1; n <= pultStroeme; n++) {
   for (let m = 1; m <= BK_REGLER_N; m++) setze(`strom/${n}/bk/${m}`, null, BK_ZEILE);
 }
+// strom/<1..16>/komp/*: the live stream compressor (same fields as the container strips, sc = key stream 0..16), global, off by default
+const STROM_KOMP: Record<string, Eintrag> = {
+  an: ZUG['komp/an'], schwelle: ZUG['komp/schwelle'], ratio: ZUG['komp/ratio'], attack: ZUG['komp/attack'], release: ZUG['komp/release'],
+  makeup: ZUG['komp/makeup'], mix: ZUG['komp/mix'], sc: r('stufe', 0, 16, 0),
+};
+for (let n = 1; n <= pultStroeme; n++) {
+  for (const f of Object.keys(STROM_KOMP)) setze(`strom/${n}/komp/${f}`, null, STROM_KOMP[f]);
+}
 // S14 (§1.5): 64 graph knobs fx/<n>/bk/<m> per send return fx/3, fx/4; global (no channel), linear 0..1, default 0.5, everybody may
 export const BK_SEND_KANAELE: readonly string[] = ['fx/3', 'fx/4'];
 for (const k of BK_SEND_KANAELE) {
