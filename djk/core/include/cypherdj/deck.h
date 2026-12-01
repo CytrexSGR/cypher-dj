@@ -331,7 +331,7 @@ class Deck {
   // geplanten Sprungs liegen kann (Entscheid der Hauptinstanz: Ausblende wie ohne Plan statt hartem Schnitt).
   uint64_t keylock_abbruch_ausblende() const noexcept { return kl_abbr_ausblende_; }
   uint64_t keylock_plan_abgelehnt() const noexcept { return kl_plan_abgelehnt_; }  // kl_plane ohne Plan (Ring nicht stabil usw.)
-  // Diagnose: Ablehnungen je Prüfung in kl_plane (Index = Reihenfolge der Prüfungen in deck.cpp)
+  // Diagnose: Ablehnungen je Prüfung in kl_plane (Index = Reihenfolge der Prüfungen in kl_plane, deck_keylock.cpp)
   uint64_t keylock_plan_grund(int i) const noexcept { return i >= 0 && i < 16 ? kl_plan_grund_[i] : 0; }
 #ifdef CYPHERDJ_PRUEF_GEN
   uint64_t keylock_leser_gen_verletzt() const noexcept { return kl_les_gen_verletzt_; }  // Leser hält einen freigegebenen Platz

@@ -80,7 +80,8 @@ CODE_ENDUNG = (".ts", ".mjs", ".js", ".cjs", ".py", ".sh", ".cpp", ".c", ".h", "
 # A path under djk/contract or docs/interfaces that no row matches escalates, as before.
 PC, MC = "py-contract", "mock_core"
 _INSERT_OUT = ["djk/core/signalbox/src/insert_zeilen.inc", "djk/ui/project/insert_key.ts", "djk/conductor/src/insert_controls.ts",
-               "djk/contract/mock_core/insert_controls.mjs"]
+               "djk/contract/mock_core/insert_controls.mjs", "djk/core/signalbox/include/cypherdj/signalbox/insert_zahlen.h",
+               "djk/core/src/arr_ins_bindung.inc", "djk/core/include/cypherdj/ins_param.inc"]
 _PULT_OUT = ["djk/contract/pult.ts", "djk/ui/public/pult.js", "djk/core/include/cypherdj/pult_table.h"]
 _OSC_OUT = ["djk/contract/osc_addresses.h", "djk/contract/osc_addresses.ts"]
 _SCHLUESSEL_OUT = ["djk/core/include/cypherdj/schluessel_regeln.inc", "djk/ui/project/key_table.ts"]
@@ -275,22 +276,26 @@ def listen_eintraege(rel, zeilen):
 
 _namenslisten_cache = {}
 NAMENSLISTEN_PRUEFER = "djk/contract/check_name_lists.py"
+NAMENSLISTEN_TEILE = "djk/contract/pruefe_namenslisten*.py"   # the checker is split into parts that carry their own string literals
 _PFAD_RX = re.compile(r"(?:djk|docs)/[\w./@+-]+")
 
 
 def namenslisten_quellen():
     """Paths the names checker djk/contract/check_name_lists.py reads by name, taken from its string literals (q.lies("..."), the folders it
     globs, file://@@/ imports): every path inside a literal that starts with djk/ or docs/. A literal without a file ending is a folder (all below
-    it counts). Derived, not kept by hand, so a new source in the checker counts at once. -> set of paths."""
+    it counts). Derived, not kept by hand, so a new source in the checker counts at once. The literals of every part
+    djk/contract/pruefe_namenslisten*.py count (the checker is split into parts). -> set of paths."""
     if REPO not in _namenslisten_cache:
         quellen = {NAMENSLISTEN_PRUEFER}
-        try:
-            baum = ast.parse((REPO / NAMENSLISTEN_PRUEFER).read_text(encoding="utf-8"))
-        except (OSError, SyntaxError):
-            baum = None
-        for n in ast.walk(baum) if baum else ():
-            if isinstance(n, ast.Constant) and isinstance(n.value, str):
-                quellen |= {m.rstrip("/.") for m in _PFAD_RX.findall(n.value)}
+        for teil in sorted(REPO.glob(NAMENSLISTEN_TEILE)):
+            quellen.add(teil.relative_to(REPO).as_posix())
+            try:
+                baum = ast.parse(teil.read_text(encoding="utf-8"))
+            except (OSError, SyntaxError):
+                continue
+            for n in ast.walk(baum):
+                if isinstance(n, ast.Constant) and isinstance(n.value, str):
+                    quellen |= {m.rstrip("/.") for m in _PFAD_RX.findall(n.value)}
         _namenslisten_cache[REPO] = quellen
     return _namenslisten_cache[REPO]
 
@@ -322,7 +327,7 @@ def suite_von(rel):
         return None
     if t[1] == "core":
         return "core"
-    if t[1] == "instruments" and rel.endswith((".rs", ".toml")):
+    if t[1] == "instruments" and (rel.endswith((".rs", ".toml")) or (rel.endswith(".json") and "demos" in t[2:-1])):
         return "instruments"
     if t[1] == "start" and not rel.endswith(".md"):
         return "start-sh"
@@ -360,10 +365,42 @@ def auswahl_einstieg(dateien, basis_fn=schnell.auswahl_voll, importeure_fn=None)
     return node, py, kern, rest
 
 
-SCHMAL_WURZEL = "djk/ui/areas/"
+def ordner_leser(rels, tests_fn=None):
+    """{node package folder: tests} for node tests that read a whole source folder (readdirSync) the changed files live in. Such a test names the folder
+    through one of its files (`'project/storage.ts'`, path.dirname of it: the export renames folders), so neither an import nor the changed file's own name
+    reaches it. 2026-12-01: a new file with long lines in djk/ui/project/ passed its quick run, and the line-length test in project_fix.test.mjs turned
+    main red. A test counts when it calls readdirSync and names `'<folder>/<file>'` of a file in the same folder (the changed one or a sibling) as a string of
+    its own: an import ('../project/ablage.ts') does not count, the import scan already covers it."""
+    ordner = {}
+    for rel in rels:
+        p = REPO / rel
+        b = schnell.bereich(rel)
+        if not b or b[0] != "node" or "/tests/" in rel or not p.parent.is_dir():
+            continue
+        ordner.setdefault(p.parent, set())
+    aus = {}
+    if not ordner:
+        return aus
+    for d in ordner:
+        namen = {f"{d.name}/{f.name}" for f in d.iterdir() if f.is_file()}
+        ordner[d] = [re.compile(r"""['"`]""" + re.escape(n) + r"""['"`]""") for n in sorted(namen)]
+    for t in (tests_fn or schnell.node_tests_aller_pakete)():
+        txt = t.read_text(errors="ignore")
+        if "readdirSync" not in txt:
+            continue
+        if any(rx.search(txt) for rxs in ordner.values() for rx in rxs):
+            w = schnell.wurzel_von(t)
+            if w:
+                aus.setdefault(w, set()).add(t)
+    return aus
+
+
+SCHMAL_WURZEL = ("djk/ui/areas/", "djk/ui/project/", "djk/ui/http/")
 # modules that only assemble the areas: every test that starts the server imports them, so they are no step of the narrow import chain
 SCHMAL_NABEN = ("djk/ui/areas/server/areas.ts", "djk/ui/server.ts", "djk/ui/server_kopf.ts")
 SCHMAL_TIEFE = 2
+# a changed source with this many direct importers (project/model.ts: every command and view reads the project model) keeps the wide selection
+SCHMAL_WEIT_AB = 300
 _rueck = {}
 schmal_notiz = []     # (rel, narrow count, wide count) of the last auswahl_schmal call
 
@@ -382,12 +419,12 @@ def import_rueck():
 
 
 def schmal_tests(rel, rueck=None, tiefe=SCHMAL_TIEFE, naben=SCHMAL_NABEN):
-    """Page tests the narrow selection runs for a changed source below djk/ui/areas/: named (word, path or file name of the source), importing it directly,
+    """Page tests the narrow selection runs for a changed source below djk/ui/areas/, project/ or http/: named (word, path or file name of the source), importing it directly,
     or importing a source that imports it (`tiefe` steps, the assembling modules `naben` are no step). Set of absolute paths."""
     rueck = import_rueck() if rueck is None else rueck
     start = str(schnell.REPO / rel)
     gesehen, front = {start}, {start}
-    nabenpfade = tuple(str(schnell.REPO / n) for n in naben)
+    nabenpfade = {str(schnell.REPO / n) for n in naben}
     for _ in range(tiefe):
         neu = set()
         for x in front:
@@ -407,10 +444,12 @@ def schmal_tests(rel, rueck=None, tiefe=SCHMAL_TIEFE, naben=SCHMAL_NABEN):
 
 
 def auswahl_schmal(dateien, basis_fn=auswahl_einstieg):
-    """auswahl_einstieg, but a source below djk/ui/areas/ gets the narrow page test set (schmal_tests) when it is not empty."""
+    """auswahl_einstieg, but a non-hub source below areas/, project/ or http/ gets the narrow page test set (schmal_tests) when it is not empty."""
     schmal_notiz.clear()
+    rueck = import_rueck()
+    weit = {k for k, v in rueck.items() if len(v) >= SCHMAL_WEIT_AB}
     eigene = [r for r in dateien if r.startswith(SCHMAL_WURZEL) and r.endswith(schnell.JS_ENDUNG) and not schnell.ist_test(Path(r))
-              and (schnell.REPO / r).is_file()]
+              and (schnell.REPO / r).is_file() and str(schnell.REPO / r) not in weit]
     node, py, kern, luecken = basis_fn([r for r in dateien if r not in eigene])
     for rel in eigene:
         eng = schmal_tests(rel)
@@ -463,6 +502,37 @@ def lies_auch_dateien(pfad, suites):
         if ok:
             aus[s] = fs
     return aus
+
+
+def ui_einordnung(ui_shards=None):
+    """-> (quiet page files, {serial page file: shard letter}) as the lists of djk/ui/tests say today."""
+    shards = ui_shards or alles_verteilen.SHARD_BUCHSTABEN
+    ruhig_ui = alles_verteilen.lies_ruhig(schnell.DJK / "ui/tests/ruhig.txt")
+    serial = alles_verteilen.ohne_ruhig(alles_verteilen.lies_serial(schnell.DJK / "ui/tests/serial.txt"), schnell.DJK / "ui/tests/ruhig.txt")
+    verteilung = alles_verteilen.verteile(serial, alles_verteilen.lies_zeiten(schnell.DJK / "ui/tests/serial_zeiten.txt"), shards,
+                                          alles_verteilen.lies_fest(schnell.DJK / "ui/tests/serial_instanz.txt"), alles_verteilen.VORLAST)
+    return ruhig_ui, {f: s for s, fs in verteilung.items() for f in fs}
+
+
+def ui_suite_von(f, ruhig_ui, shard_von):
+    """The page suite a test file (name below ui/tests) belongs to: quiet stage, a serial shard, or the parallel page suite."""
+    return "ui-ruhig" if f in ruhig_ui else f"ui-seriell-{shard_von[f]}" if f in shard_von else "ui-seite"
+
+
+def ui_auch_neu_einordnen(auch):
+    """The failed files of the red run come with the suite they failed in; the lists may have moved the file since (CI 245: reference_groove_route.test.mjs
+    failed in the parallel page suite, then went onto serial.txt, and the rerun put it back into ui-seite beside the others: instance h taken twice). The page
+    files are classified again by today's lists. -> {suite: files}."""
+    ruhig_ui, shard_von = ui_einordnung()
+    neu = {}
+    for s, fs in auch.items():
+        if s == "ui-seite" or s == "ui-ruhig" or s.startswith("ui-seriell-"):
+            for r in fs:
+                f = r[len("tests/"):] if r.startswith("tests/") else None
+                neu.setdefault(ui_suite_von(f, ruhig_ui, shard_von), set()).add(r)
+        else:
+            neu.setdefault(s, set()).update(fs)
+    return neu
 
 
 def plane(dateien, ui_shards=None, auswahl_fn=auswahl_einstieg, zeilen_fn=None):
@@ -543,6 +613,8 @@ def plane(dateien, ui_shards=None, auswahl_fn=auswahl_einstieg, zeilen_fn=None):
         return gruende, set(), {}, []
     for w, ts in doku_node.items():
         node.setdefault(w, set()).update(ts)
+    for w, ts in ordner_leser(dateien).items():
+        node.setdefault(w, set()).update(ts)
     if abgeleitet:
         # files a contract or core-build change reaches (generated files, readers by name): their tests run; one that no test names is no reason to escalate
         node2, py2, kern2, _ = auswahl_fn(sorted(set(abgeleitet)))
@@ -568,20 +640,15 @@ def plane(dateien, ui_shards=None, auswahl_fn=auswahl_einstieg, zeilen_fn=None):
         # the names checker reads these by name, with no import edge: its ctest (core) and its python test (py-contract) turn red with them
         suites |= {"core", PC}
     datei = {}
-    shards = ui_shards or list("abcdefgh")
-    ruhig_ui = alles_verteilen.lies_ruhig(schnell.DJK / "ui/tests/ruhig.txt")
+    ruhig_ui, shard_von = ui_einordnung(ui_shards)
     ruhig_gen = alles_verteilen.lies_ruhig(schnell.DJK / "generator/tests/ruhig.txt")
-    serial = alles_verteilen.ohne_ruhig(alles_verteilen.lies_serial(schnell.DJK / "ui/tests/serial.txt"), schnell.DJK / "ui/tests/ruhig.txt")
-    verteilung = alles_verteilen.verteile(serial, alles_verteilen.lies_zeiten(schnell.DJK / "ui/tests/serial_zeiten.txt"), shards,
-                                          alles_verteilen.lies_fest(schnell.DJK / "ui/tests/serial_instanz.txt"))
-    shard_von = {f: s for s, fs in verteilung.items() for f in fs}
     for wurzel, ts in node.items():
         rel_w = str(wurzel.relative_to(DJK))
         for t in ts:
             r = str(t.relative_to(wurzel))
             if rel_w == "ui":
                 f = r[len("tests/"):] if r.startswith("tests/") else None
-                name = "ui-ruhig" if f in ruhig_ui else f"ui-seriell-{shard_von[f]}" if f in shard_von else "ui-seite"
+                name = ui_suite_von(f, ruhig_ui, shard_von)
             elif rel_w == "generator" and r.startswith("tests/") and r[len("tests/"):] in ruhig_gen:
                 name = "generator-ruhig"
             elif rel_w in NODE_SUITE:
@@ -619,10 +686,14 @@ def main(argv=None):
         print("ESKALATION " + "; ".join(gruende[:3]) + (f" (+{len(gruende) - 3} more)" if len(gruende) > 3 else ""))
         return 0
     auch = {}
+    leer = []
     if a.auch_dateien:
-        auch = {s: fs for s, fs in lies_auch_dateien(a.auch_dateien, set(a.auch.split(","))).items() if s not in suites}
+        roh = lies_auch_dateien(a.auch_dateien, set(a.auch.split(",")))
+        auch = {s: fs for s, fs in ui_auch_neu_einordnen(roh).items() if s not in suites}
         for s, fs in auch.items():
             datei.setdefault(s, set()).update(fs)
+        # a suite of the red run whose files all moved to other suites runs nothing of its own (alles.sh runs a --auch suite whole unless an AUCHDATEIEN line names it)
+        leer = sorted(s for s in roh if s not in suites and s not in auch)
     for s in sorted(suites):
         print(f"SUITE {s}")
     for s in sorted(datei):
@@ -632,6 +703,8 @@ def main(argv=None):
             Path(a.ziel, f"{s}.txt").write_text("".join(f + "\n" for f in sorted(datei[s])))
     for s in sorted(auch):
         print(f"AUCHDATEIEN {s} {len(auch[s])}")
+    for s in leer:
+        print(f"AUCHDATEIEN {s} 0")
     if a.schmal and schmal_notiz:
         print(f"SCHMAL {len(schmal_notiz)} files: " + ", ".join(f"{Path(r).name} {e}/{b}" for r, e, b in schmal_notiz[:6]))
     for n in nichts:

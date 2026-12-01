@@ -1,7 +1,7 @@
 // 1.15 "Mix tools" (A1b): the one flat table of the 201 tool rows of the controller table, INTERFACES section 1.5.
 // Source of the numbers: docs/architecture/INTERFACES.md section 1.5 (the mix-tool rows). Defaults equal the library defaults, ranges its clamps
 // (gate.h, utility.h, multiband.h, channel_limiter.h). The Stellwerk loops in controls.cpp create the rows from it, the Mixer
-// (mixer.cpp) maps them from it (matched on the path after the channel). One row per line, so a script can parse it.
+// (mixer_setup.cpp) maps them from it (matched on the path after the channel). One row per line, so a script can parse it.
 //
 // Channel sets: gate on the four containers (deck/1, deck/2, pad/1, pad/2), utility on those plus bus/1..4 (8), multiband and channel
 // limiter on bus/1..4, spectrum one global row.

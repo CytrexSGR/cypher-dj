@@ -215,12 +215,12 @@ test('proj_auto_return_schreiben_und_lesen: a return fader lane is written and r
   assert.equal((await ruf(url, 'GET', `/proj/auto?lane_id=${laneId}`)).j.punkte_zahl, 4);
 });
 
-test('proj_auto_master_abgelehnt: the master and a group take no fader lane, a return takes no pan lane; nothing changes', async (t) => {
+test('proj_auto_master_abgelehnt: the master takes no fader lane, a group takes no pan lane, a return takes no mute lane; nothing changes', async (t) => {
   const { url, rev } = await aufbau(t);
   const p = await aendern(url, rev, [{ befehl: 'return_neu', name: 'Hall' }, { befehl: 'gruppenspur_neu', name: 'G' }]);
   assert.equal(p.code, 200, JSON.stringify(p.j));
   const nach = (await ruf(url, 'GET', '/proj/aktuell?nur=rev')).j.rev;
-  for (const [strang, ziel, grund] of [['master', 'fader', 'ziel_unbekannt'], ['g1', 'fader', 'ziel_unbekannt'], ['r1', 'pan', 'ziel_unbekannt']]) {
+  for (const [strang, ziel, grund] of [['master', 'fader', 'ziel_unbekannt'], ['g1', 'pan', 'ziel_unbekannt'], ['r1', 'mute', 'ziel_unbekannt']]) {
     const x = await aendern(url, nach, [{ befehl: 'auto_neu', strang_id: strang, ziel }]);
     assert.notEqual(x.code, 200, `${strang} ${ziel}`);
     assert.equal(x.j.fehler, grund, `${strang} ${ziel}: ${JSON.stringify(x.j)}`);
@@ -229,4 +229,10 @@ test('proj_auto_master_abgelehnt: the master and a group take no fader lane, a r
   assert.equal((await ruf(url, 'GET', '/proj/aktuell?nur=rev')).j.rev, nach, 'the refused commands changed nothing');
   // negative control: the same project takes the lane on the return
   assert.equal((await aendern(url, nach, [{ befehl: 'auto_neu', strang_id: 'r1', ziel: 'fader' }])).code, 200);
+  // a return takes a pan lane too (8E-6)
+  const rev1 = (await ruf(url, 'GET', '/proj/aktuell?nur=rev')).j.rev;
+  assert.equal((await aendern(url, rev1, [{ befehl: 'auto_neu', strang_id: 'r1', ziel: 'pan' }])).code, 200);
+  // and on the group (W2-K1)
+  const rev2 = (await ruf(url, 'GET', '/proj/aktuell?nur=rev')).j.rev;
+  assert.equal((await aendern(url, rev2, [{ befehl: 'auto_neu', strang_id: 'g1', ziel: 'fader' }])).code, 200);
 });

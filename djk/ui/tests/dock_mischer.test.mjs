@@ -47,3 +47,15 @@ test('levelStand reads the strip of the project at the playhead', () => {
   const host = { schalter: { mischer: true }, projekt: () => ({ gruppen: [g], returns: [] }), kopfBeat: () => 8 };
   assert.deepEqual(levelStand(host, grp), { db: laneWert(punkte, 8, 'fader'), auto: true });
 });
+
+test('a group with a fader lane made by auto_neu shows treibt at the playhead and the lane value (W2-K1)', async () => {
+  const { fuehreAus } = await import('../project/commands.ts');
+  const { neuesProjekt } = await import('../project/model.ts');
+  let p = fuehreAus(neuesProjekt('T'), { befehl: 'gruppenspur_neu', name: 'G' }).projekt;
+  const gid = p.gruppen[0].id;
+  p = fuehreAus(p, { befehl: 'auto_neu', strang_id: gid, ziel: 'fader', punkte }).projekt;
+  const host = { schalter: { mischer: true }, projekt: () => p, kopfBeat: () => 8 };
+  const z = levelZustand(p.gruppen[0], 8);
+  assert.equal(z.treibt, true); assert.equal(z.auto, true);
+  assert.deepEqual(levelStand(host, { art: 'grp', id: gid, name: 'G' }), { db: laneWert(punkte, 8, 'fader'), auto: true });
+});

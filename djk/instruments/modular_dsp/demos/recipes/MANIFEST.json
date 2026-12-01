@@ -1769,7 +1769,8 @@
         "2": "Pitch drop",
         "3": "Decay",
         "4": "Env amount",
-        "5": "Room mix"
+        "5": "Room mix",
+        "6": "Key follow"
       },
       "naeherung": [
         "Timpani [B1] p. 83 turned into a tom: squares at the tune pitch and -10 st, ladder 800 Hz / 45 % with env 35 % (42 st) D 0.35 s.",
@@ -1855,7 +1856,8 @@
         "1": "Tune",
         "2": "Cutoff",
         "3": "Decay",
-        "4": "Room mix"
+        "4": "Room mix",
+        "5": "Key follow"
       },
       "naeherung": [
         "Welsh Conga: squares at the tune pitch and +1 oct +2 st (the second at 0.47 = -6.5 dB), ladder 300 Hz / 40 %, env 50 % (60 st) D 0.02 s S 80 %.",
@@ -1900,7 +1902,8 @@
         "1": "Cutoff",
         "2": "Env amount",
         "3": "Decay",
-        "4": "Room mix"
+        "4": "Room mix",
+        "5": "Key follow"
       },
       "naeherung": [
         "Welsh Side Stick: noise into a self-oscillating ladder at 2.7 kHz (resonance 100 %), env 85 % (102 st) D 1.19 s, amp D 90 ms.",
@@ -1944,7 +1947,8 @@
         "1": "Tune",
         "2": "Decay",
         "3": "Room mix",
-        "4": "Drive"
+        "4": "Drive",
+        "5": "Key follow"
       },
       "naeherung": [
         "Cowbell: pulses of 10 % and 35 % at the CR-8000's measured 587 and 845 Hz (the card's frequency cross-check) instead of Welsh's +5 st.",

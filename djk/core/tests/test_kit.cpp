@@ -1,4 +1,6 @@
 // Plan 2026-09-27 Task 2: Kit laden (ADR 024). Gutes Kit mit zwei Klängen; jede Prüfung einzeln verletzt.
+// 8E-4d T1 (schema 2): k1 every new field read back, k2 schema 1 refuses a new key by name, k3 tasten builds aliases, k4 a tasten overlap
+// is refused, k5 the window limits, k6 lade_kits moves an alias of b to 128 + n with its source. Mutation KIT_TASTEN_IGNORIERT: k3 red.
 #include <unistd.h>
 
 #include <cmath>
@@ -52,13 +54,29 @@ int main() {
     return t;
   };
   const std::string ok1 = R"({"note":0,"name":"bd:0","datei":"bd_0.f32","frames":2})";
-  PRUEF(fall("schema", R"({"schema":2,"klaenge":[)" + ok1 + "]}").find("schema") != std::string::npos);
+  PRUEF(fall("schema", R"({"schema":3,"klaenge":[)" + ok1 + "]}").find("schema") != std::string::npos);
   PRUEF(fall("leer", R"({"schema":1,"klaenge":[]})").find("keine klaenge") != std::string::npos);
   PRUEF(fall("note", R"({"schema":1,"klaenge":[{"note":128,"name":"x","datei":"bd_0.f32","frames":2}]})").find("note 128") != std::string::npos);
   PRUEF(fall("doppelt", R"({"schema":1,"klaenge":[)" + ok1 + "," + ok1 + "]}").find("doppelt") != std::string::npos);
   PRUEF(fall("pfad", R"({"schema":1,"klaenge":[{"note":0,"name":"x","datei":"../gut/bd_0.f32","frames":2}]})").find("unzulaessig") != std::string::npos);
   PRUEF(fall("groesse", R"({"schema":1,"klaenge":[{"note":0,"name":"x","datei":"bd_0.f32","frames":3}]})").find("Groesse") != std::string::npos);
   PRUEF(fall("fehlt", R"({"schema":1,"klaenge":[)" + ok1 + "]}", false).find("fehlt") != std::string::npos);
+  // Load-time length limit (60 s = 2 880 000 frames per sound): 59 s loads, 61 s is refused before a byte is read
+  {
+    fs::create_directories(dir / "lang");
+    const int64_t f59 = 59 * 48000;
+    f32(dir / "lang/lang.f32", std::vector<float>((size_t)f59 * 2, 0.25f));
+    text(dir / "lang/kit.json", R"({"schema":1,"name":"lang","klaenge":[{"note":0,"name":"x:0","datei":"lang.f32","frames":)" + std::to_string(f59) + "}]}");
+    std::string fl;
+    auto kl = cdj::lade_kit((dir / "lang").string(), &fl);
+    PRUEF(kl && fl.empty() && kl->klang[0].frames == f59 && kl->klang[0].daten.size() == (size_t)f59 * 2);
+    PRUEF(cdj::KIT_MAX_FRAMES == 60 * 48000);
+    const int64_t f61 = 61 * 48000;
+    text(dir / "lang/kit.json", R"({"schema":1,"name":"lang","klaenge":[{"note":0,"name":"x:0","datei":"lang.f32","frames":)" + std::to_string(f61) + "}]}");
+    const std::string t61 = fehler_von(dir / "lang");
+    PRUEF(t61.find("frames " + std::to_string(f61)) != std::string::npos);
+    fs::remove(dir / "lang/lang.f32");
+  }
   fs::create_directories(dir / "nan");
   f32(dir / "nan/bd_0.f32", {0.5f, NAN, 0.25f, 0.25f});
   text(dir / "nan/kit.json", R"({"schema":1,"klaenge":[)" + ok1 + "]}");
@@ -112,6 +130,79 @@ int main() {
     // zweites Kit vorhanden, aber kaputt → Fehler (nicht still ohne es weiter)
     std::string f4;
     PRUEF(!cdj::lade_kits((dir / "gut").string(), (dir / "schema").string(), &f4) && f4.find("schema") != std::string::npos);
+  }
+  // 8E-4d T1: schema 2
+  {
+    fs::create_directories(dir / "s2");
+    f32(dir / "s2/a.f32", std::vector<float>(2 * 100, 0.5f));
+    f32(dir / "s2/b.f32", std::vector<float>(2 * 50, 0.25f));
+    text(dir / "s2/kit.json", R"({"schema":2,"name":"s2","klaenge":[
+      {"note":0,"name":"a:0","datei":"a.f32","frames":100,"halbton":-3.5,"start":10,"ende":90,"attack_ms":5,"release_ms":20.5,"halten":true,"choke":7,"tasten":[0,12]},
+      {"note":20,"name":"b:0","datei":"b.f32","frames":50}]})");
+    std::string f2;
+    auto k2 = cdj::lade_kit((dir / "s2").string(), &f2);
+    std::printf("k1: %s\n", f2.c_str());
+    PRUEF(k2 && f2.empty());   // k1
+    if (k2) {
+      const cdj::KitKlang& a = k2->klang[0];
+      PRUEF(a.halbton == -3.5 && a.start == 10 && a.ende == 90 && a.attack_ms == 5.0f && a.release_ms == 20.5f && a.halten && a.choke == 7);
+      PRUEF(a.tasten_lo == 0 && a.tasten_hi == 12 && k2->hat_halten && k2->n == 2);
+      PRUEF(k2->klang[20].ende == 50 && k2->klang[20].start == 0 && !k2->klang[20].halten && k2->klang[20].quelle == -1);
+      PRUEF(k2->klang[5].quelle == 0 && k2->klang[5].folge == 5.0f && k2->klang[5].frames == 0);   // k3
+      PRUEF(k2->klang[12].quelle == 0 && k2->klang[12].folge == 12.0f && k2->klang[13].quelle == -1);
+      cdj::KitEinsatz e;
+      PRUEF(cdj::kit_einsatz(*k2, 5, cdj::KitEvParam{}, &e) && e.klang == &k2->klang[0] && e.a == 10 && e.b == 90 && e.halten && e.gruppe == 7);
+      PRUEF(std::fabs(e.rate - std::exp2(1.5 / 12.0)) < 1e-12 && e.att == 240 && e.rel == 984);
+      PRUEF(!cdj::kit_einsatz(*k2, 13, cdj::KitEvParam{}, &e));   // outside the range: no sound
+      PRUEF(cdj::kit_einsatz(*k2, 20, cdj::KitEvParam{}, &e) && e.rate == 1.0 && e.a == 0 && e.b == 50 && !e.halten && e.gruppe == 0);
+    }
+    // schema 1 kits keep their meaning: no alias, no hold, the window is the whole sound
+    if (k) PRUEF(!k->hat_halten && k->klang[0].ende == 2 && k->klang[1].quelle == -1);
+  }
+  const std::string ok2 = R"({"note":0,"name":"bd:0","datei":"bd_0.f32","frames":2)";
+  {  // k2: schema 1 with a schema 2 key is refused by name
+    const std::string t = fall("s1halbton", R"({"schema":1,"klaenge":[)" + ok2 + R"(,"halbton":3}]})");
+    PRUEF(t.find("halbton") != std::string::npos && t.find("schema 2") != std::string::npos);
+    PRUEF(fall("s1choke", R"({"schema":1,"klaenge":[)" + ok2 + R"(,"choke":1}]})").find("choke gibt es erst in schema 2") != std::string::npos);
+    PRUEF(fall("s2halb", R"({"schema":2,"klaenge":[)" + ok2 + R"(,"halbton":49}]})").find("halbton") != std::string::npos);
+    PRUEF(fall("s2choke", R"({"schema":2,"klaenge":[)" + ok2 + R"(,"choke":256}]})").find("choke") != std::string::npos);
+    PRUEF(fall("s2tasten", R"({"schema":2,"klaenge":[)" + ok2 + R"(,"tasten":[1,5]}]})").find("tasten") != std::string::npos);
+  }
+  {  // k4: a tasten range over another sound's note, and two ranges that overlap
+    fs::create_directories(dir / "ueber");
+    f32(dir / "ueber/x.f32", std::vector<float>(16, 0.1f));
+    text(dir / "ueber/kit.json", R"({"schema":2,"klaenge":[{"note":0,"name":"x:0","datei":"x.f32","frames":8,"tasten":[0,5]},
+      {"note":3,"name":"y:0","datei":"x.f32","frames":8}]})");
+    const std::string t1 = fehler_von(dir / "ueber");
+    std::printf("k4: %s\n", t1.c_str());
+    PRUEF(t1.find("tasten") != std::string::npos && t1.find("x:0") != std::string::npos && t1.find("y:0") != std::string::npos);
+    text(dir / "ueber/kit.json", R"({"schema":2,"klaenge":[{"note":0,"name":"x:0","datei":"x.f32","frames":8,"tasten":[0,5]},
+      {"note":9,"name":"y:0","datei":"x.f32","frames":8,"tasten":[4,9]}]})");
+    const std::string t2 = fehler_von(dir / "ueber");
+    std::printf("k4: %s\n", t2.c_str());
+    PRUEF(t2.find("ueberlappen") != std::string::npos);
+  }
+  {  // k5: window limits
+    fs::create_directories(dir / "fenster");
+    f32(dir / "fenster/x.f32", std::vector<float>(16, 0.1f));
+    text(dir / "fenster/kit.json", R"({"schema":2,"klaenge":[{"note":0,"name":"x:0","datei":"x.f32","frames":8,"ende":9}]})");
+    PRUEF(fehler_von(dir / "fenster").find("ende 9 > frames 8") != std::string::npos);
+    text(dir / "fenster/kit.json", R"({"schema":2,"klaenge":[{"note":0,"name":"x:0","datei":"x.f32","frames":8,"start":2,"ende":5}]})");
+    PRUEF(fehler_von(dir / "fenster").find("ende - start < 4") != std::string::npos);
+    text(dir / "fenster/kit.json", R"({"schema":2,"klaenge":[{"note":0,"name":"x:0","datei":"x.f32","frames":8,"start":2,"ende":6}]})");
+    std::string f5;
+    PRUEF(cdj::lade_kit((dir / "fenster").string(), &f5) != nullptr);
+  }
+  {  // k6: lade_kits moves an alias of b with its source
+    std::string f6;
+    auto m = cdj::lade_kits((dir / "gut").string(), (dir / "s2").string(), &f6);
+    PRUEF(m && f6.empty());
+    if (m) {
+      PRUEF(m->klang[128 + 5].quelle == 128 && m->klang[128 + 5].folge == 5.0f && m->klang[128].frames == 100 && m->hat_halten);
+      cdj::KitEinsatz e;
+      PRUEF(cdj::kit_einsatz(*m, 128 + 5, cdj::KitEvParam{}, &e) && e.klang == &m->klang[128]);
+      PRUEF(m->n == 4);   // 2 + 2 sounds, aliases do not count
+    }
   }
   fs::remove_all(dir);
   PRUEF_ENDE();

@@ -7,7 +7,7 @@
 //   // key: F:phrygian      every note must lie in this scale (root C..B with # or b; modes below)
 //   // kit                  a drum pattern for a kit track: every event needs s(...) with a standard kit name
 //   // bars: 2              the period must be exactly this many bars
-//   // seam-ok              a period outside 1/2/4/8/16 is intended (the card says why)
+//   // seam-ok              a period that is none, above 16 or does not divide 32 (so it jumps at the module wrap) is intended (the card says why)
 //   // out-of-key: 1        this many notes outside the key are intended (the card says why)
 //
 // usage: node check_cards.mjs <file.md|dir> ...   (exit 1 when a block fails)
@@ -60,7 +60,7 @@ export function pruefe({ code }) {
   if (!r.ereignisse.length) fehler.push('no events');
   const p = r.periode_takte;
   if (d.bars && p !== Number(d.bars)) fehler.push(`period ${p} bars, expected ${d.bars}`);
-  if (!d['seam-ok'] && ![1, 2, 4, 8, 16].includes(p)) fehler.push(`period ${p ?? 'none'} bars: the jam cuts it at 16 bars (naht); make it 1, 2, 4, 8 or 16 bars or mark seam-ok`);
+  if (!d['seam-ok'] && ![1, 2, 4, 8, 16].includes(p)) fehler.push(`period ${p ?? 'none'} bars: the jam loop jumps at the 32-bar wrap or is cut at 16 bars (naht); make it 1, 2, 4, 8 or 16 bars for a clean loop or mark seam-ok`);
   if (r.komplex.length) fehler.push(`not played: ${r.komplex.join(', ')}`);
   const fremd = new Set();
   for (const e of r.ereignisse) for (const k of Object.keys(e.werte)) if (!FELDER.has(k)) fremd.add(k);

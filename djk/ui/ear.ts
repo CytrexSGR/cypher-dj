@@ -231,8 +231,8 @@ export interface DeckLage {
   laeuft: boolean;
   offen: boolean;
 }
-// What the page server knows about the place N of a /hoeren request. A place that carries a SEQ deck (a top group of the live container with
-// seq.platz N, ADR 038) has no track on the deck player, yet the group plays into the channel strip deck/N: the ear reads that channel as well.
+// What the page server knows about the place N of a /hoeren request. A place that carries a SEQ deck (a top group of the live container that
+// the project's `plaetze` table puts in place N, ADR 038) has no track on the deck player, yet the group plays into the channel strip deck/N: the ear reads that channel as well.
 export interface HoerQuelle {
   geladen: boolean;     // a track sits on deck N
   laeuft: boolean;      // deck N plays

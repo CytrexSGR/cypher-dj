@@ -177,11 +177,68 @@ export function richtung(K, t) {
   return 0;
 }
 
+// A control is active when a ramp runs on it (spur) or a human holder has a last hand time (the 32-beat return). Only active
+// controls are visited per block. spur, halter and letzteHand are accessor properties (own, enumerable, so spreads, Object.assign
+// and JSON see them) whose setters put the path into K.rAktiv; the writers need no call. Entries are dropped lazily in aktiveRegler.
+const istAktiv = (spur, halter, letzteHand) => spur !== null || (halter === 'mensch' && letzteHand !== null);
+
+const ST = Symbol('reglerStand');
+const merke = (z) => { if (istAktiv(z.spur, z.halter, z.letzteHand)) z.K.rAktiv.add(z.pfad); };
+const FELDER = {
+  spur: { enumerable: true, configurable: true, get() { return this[ST].spur; }, set(v) { const z = this[ST]; z.spur = v; merke(z); } },
+  halter: { enumerable: true, configurable: true, get() { return this[ST].halter; }, set(v) { const z = this[ST]; z.halter = v; merke(z); } },
+  letzteHand: { enumerable: true, configurable: true, get() { return this[ST].letzteHand; }, set(v) { const z = this[ST]; z.letzteHand = v; merke(z); } },
+};
+
+function neuerRegler(K, pfad, info) {
+  const r = { wert: info.vorgabe, physisch: null, punkt: null, gemeldet: -Infinity, handGemeldet: -Infinity };
+  Object.defineProperty(r, ST, { value: { K, pfad, spur: null, halter: 'frei', letzteHand: null } });   // not enumerable: spreads and JSON skip it
+  return Object.defineProperties(r, FELDER);
+}
+
+const LEER = [];
+
+// The active controls (as [pfad, r]) that satisfy bedingung, in REGLER order. Check mode (ATTRAPPE_PRUEFE_AKTIV=1) compares the
+// result with the full scan and throws on a difference.
+function aktiveRegler(K, bedingung) {
+  let liste = LEER;
+  if (K.rAktiv.size > 0) {
+    const pfade = [];
+    for (const pfad of K.rAktiv) {
+      const r = K.r.get(pfad);
+      if (istAktiv(r.spur, r.halter, r.letzteHand)) pfade.push(pfad);
+      else K.rAktiv.delete(pfad);
+    }
+    if (pfade.length > 1) pfade.sort((a, b) => K.rNr.get(a) - K.rNr.get(b));
+    liste = [];
+    for (const pfad of pfade) {
+      const r = K.r.get(pfad);
+      if (bedingung(r)) liste.push([pfad, r]);
+    }
+  }
+  if (K.pruefeAktiv && K.pruefeZaehler++ % K.pruefeAktiv === 0) {
+    const voll = [];
+    for (const [pfad, r] of K.r) if (bedingung(r)) voll.push(pfad);
+    const ist = liste.map(([pfad]) => pfad);
+    if (voll.length !== ist.length || voll.some((x, i) => x !== ist[i])) throw new Error(`rAktiv: index ${JSON.stringify(ist.slice(0, 8))} (${ist.length}) differs from full scan ${JSON.stringify(voll.slice(0, 8))} (${voll.length})`);
+  }
+  return liste;
+}
+
 export default {
   name: 'regler',
   init(K) {
     K.r = new Map();
-    for (const [pfad, info] of REGLER) K.r.set(pfad, { wert: info.vorgabe, halter: 'frei', spur: null, physisch: null, punkt: null, letzteHand: null, gemeldet: -Infinity, handGemeldet: -Infinity });
+    K.rAktiv = new Set();                 // paths of the controls that need per-block attention (see aktiviere)
+    K.rNr = new Map();                    // path -> position in REGLER (order of the golden message sequences)
+    // check mode: ATTRAPPE_PRUEFE_AKTIV=1 compares every call with the full scan, =N (N > 1) every Nth call (long runs in tests)
+    K.pruefeAktiv = Math.max(0, Math.floor(Number(process.env.ATTRAPPE_PRUEFE_AKTIV) || 0));
+    K.pruefeZaehler = 0;
+    for (const [pfad, info] of REGLER) {
+      K.rNr.set(pfad, K.rNr.size);
+      K.r.set(pfad, neuerRegler(K, pfad, info));
+    }
+    K.aktiveRegler = (bedingung) => aktiveRegler(K, bedingung);
   },
   befehle: {
     '/k/teil': (K, a, b) => {
@@ -198,7 +255,7 @@ export default {
   },
   arten: { regler: reglerArt },
   ausgaben(K, s0) {
-    for (const [pfad, r] of K.r) if (r.spur && r.spur.halt === undefined && s0 - r.gemeldet >= MELDE_ABSTAND) meldeRegler(K, pfad, s0);
+    for (const [pfad] of K.aktiveRegler((r) => r.spur && r.spur.halt === undefined && s0 - r.gemeldet >= MELDE_ABSTAND)) meldeRegler(K, pfad, s0);
   },
   schnappschuss(K, s) {
     const w = {};

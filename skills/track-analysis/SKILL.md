@@ -21,14 +21,14 @@ Six steps. Each one ends with a measurement.
 |---|---|---|
 | 1 | **Separate stems** (BS-RoFormer) | four to six files exist, each exactly as long as the original |
 | 2 | **Find the beats** | the residual against the fitted line is known, not guessed |
-| 3 | **Measure the structure** | energy per bar and stem, block boundaries visible |
+| 3 | **Measure the structure** (`analyse_referenz {aktion: groove}` for the groove of a stems group, bar by bar) | energy per bar and stem, block boundaries visible |
 | 4 | **Cut loops** | each one sample-exact at its target length |
 | 5 | **Wire them in** | the target file is provably fetched by the player |
 | 6 | **Listen** | level measured against a real zero point, or the human |
 
 In cypher-dj: `djk/workshop/werkstatt/stems.py` separates a range on the GPU (or Separate Stems in the PRODUCTION
 view; there is no CPU path), `kick_meter.py` finds where the kick of each expected beat starts, `phase.py` measures the grid's phase against
-the hits.
+the hits. `analyse_referenz {aktion: groove, gruppe_id}` measures the groove of the Drums and Bass stems of a stems group per bar (`takt1_beat` is the project beat of bar 1), and `analyse_referenz {aktion: kicks, referenz, ordner}` ranks kick files by how well they fit that reference.
 
 ## Is the grid constant? Measure, then decide
 

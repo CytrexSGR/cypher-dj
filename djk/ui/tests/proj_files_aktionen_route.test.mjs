@@ -227,3 +227,28 @@ test('aufraeumen: while a bounce, resample or stems job runs the move is refused
   laeuft = false;
   assert.equal((await ruf(x.url, 'POST', '/proj/aufraeumen', {})).j.verschoben, true);
 });
+
+test('aufraeumen: while a groove or kicks run is going the move is refused 409 aufraeumen_laeuft_arbeit (ref5)', async (t) => {
+  let los; const halte = new Promise((r) => { los = r; });
+  let gestartet = false;
+  const laufe = async (modul, argv) => {
+    gestartet = true; await halte;
+    fs.writeFileSync(argv[argv.indexOf('--aus') + 1], '{}');
+    return { rc: 0, fehl: '', zeile: { status: 'ok', gelesen: 1, rang: [] } };
+  };
+  let x;
+  const erlaubt = () => [{ name: 'test', pfad: fs.realpathSync(x.d) }];
+  x = await aufbau(t, { projExtra: { groove: { laufe, erlaubt, referenzOrdner: () => path.join(os.tmpdir(), 'djk-ref5-ref') } } });
+  const datei = schreibe(x.projOrdner, 'bounce/orphan.wav');
+  const ref = schreibe(x.d, 'ref.wav', 'r'), k = schreibe(x.d, 'k.wav', 'k');
+  const lauf = ruf(x.url, 'POST', '/analyse/referenz/kicks', { referenz: { pfad: ref }, dateien: [k] });
+  for (let i = 0; i < 200 && !gestartet; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.ok(gestartet, 'the kicks run started');
+  try {
+    const r = await ruf(x.url, 'POST', '/proj/aufraeumen', {});
+    assert.deepEqual([r.code, r.j.grund], [409, 'aufraeumen_laeuft_arbeit']);
+    assert.ok(fs.existsSync(datei));
+  } finally { los(); }
+  assert.equal((await lauf).code, 200);
+  assert.equal((await ruf(x.url, 'POST', '/proj/aufraeumen', {})).j.verschoben, true);
+});

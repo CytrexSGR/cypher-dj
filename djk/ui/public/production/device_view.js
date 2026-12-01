@@ -145,7 +145,9 @@ export function spurAdapter(ctx, spur, parameter = [], opt = {}) {
     const rechne = (p) => {
       const s = (p?.spuren ?? []).find((x) => x.id === spur.id);
       if (!s || geraetSchluessel(s.geraet) !== schluessel) return null;   // the device changed or the track is gone: send nothing
-      return { label: `${spur.name}: ${opt.label?.(param) ?? param}`, befehle: [{ befehl: 'geraet_param_setzen', spur_id: spur.id, param, wert }] };
+      // kurzProjekt: the project with the knob set, for the short answer of the server (the light command changes nothing else; the writer takes the answered rev)
+      const kurzProjekt = { ...p, spuren: p.spuren.map((x) => (x.id === spur.id ? { ...x, geraet: { ...x.geraet, parameter: { ...(x.geraet.parameter ?? {}), [param]: wert } } } : x)) };
+      return { label: `${spur.name}: ${opt.label?.(param) ?? param}`, befehle: [{ befehl: 'geraet_param_setzen', spur_id: spur.id, param, wert }], kurzProjekt };
     };
     if (!live()) { angezeigt.delete(param); return undefined; }
     const antwort = typeof ctx.aendereAus === 'function'
@@ -153,11 +155,26 @@ export function spurAdapter(ctx, spur, parameter = [], opt = {}) {
       : Promise.resolve().then(() => { const x = rechne(ctx.st?.projekt); return x ? ctx.aendere(x.label, x.befehle) : false; });
     return Promise.resolve(antwort).then((ok) => fertigLive(param, wert, ok), () => fertigLive(param, wert, false));
   };
+  // at most ONE live write in flight (a write of a real project costs ~15 ms on the server and a ~320 KB answer that the page parses and draws, so a send every 30 ms
+  // piled up in the writer queue and the sound lagged behind the hand): while one is unanswered the newest value only waits in `lebend` (values in between are dropped)
+  // and goes out when the answer is in. The returned promise of an in-flight write also covers the write that follows it, so ende() resolves after the last value.
+  let imFlug = null;
   const leereLebend = () => {
     if (timer !== null) { zeitgeber.clearTimeout(timer); timer = null; }
+    if (imFlug !== null) return [imFlug];
     const jobs = [...lebend];
     lebend.clear();
-    return jobs.map(([param, wert]) => schickeLive(param, wert)).filter((x) => x !== undefined);
+    const antworten = jobs.map(([param, wert]) => schickeLive(param, wert)).filter((x) => x !== undefined);
+    if (!antworten.length) return [];
+    const flug = Promise.all(antworten).then(async (r) => {
+      imFlug = null;
+      const ok = r.every((x) => x === true);
+      if (!ok || lebend.size === 0) return ok;
+      const weiter = await Promise.all(leereLebend());
+      return weiter.every((x) => x === true);
+    });
+    imFlug = flug;
+    return [flug];
   };
   // Patch field pins (control `matrix`, bk tracks only). A pin is [satz, zeile, spalte, wert]; its place is satz * 256 + zeile * 16 + spalte. stifte() = the pins as shown: the
   // track's own list (else the graph defaults of opt.steckfeld), over it the sets written but not answered yet, over that the single pins moved but not answered yet.

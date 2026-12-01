@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
-import { vorlauf, ausCache, uebersetzeAusCache, pruefeAntwort, vergiss, messung, netzsperre, MUSTER_KINDER_MAX, MUSTER_RSS_MAX_KB, MUSTER_ZEITLIMIT_MS } from '../areas/proj/pattern_run.ts';
+import { vorlauf, ausCache, uebersetzeAusCache, pruefeAntwort, vergiss, messung, netzsperre, MUSTER_KINDER_MAX, MUSTER_RSS_MAX_KB, MUSTER_ZEITLIMIT_MS, MUSTER_WAND_MS } from '../areas/proj/pattern_run.ts';
 import { sitzung } from './support/proj_context.mjs';
 
 // longest gap between two beats of a 5 ms timer while f runs, in ms: how long the event loop stood still
@@ -48,6 +48,33 @@ test('a pattern that never ends: time limit after 5 s, cached, loop free', { tim
   const r = uebersetzeAusCache(a);
   assert.equal(r.grund, 'muster_zeitlimit'); assert.match(r.fehler, new RegExp(`${MUSTER_ZEITLIMIT_MS / 1000} s`));
   assert.ok(still < STILL_MAX_MS, `${still} ms`);
+});
+
+// The limit counts the processor time of the child, not the wall clock: a child that is starved by a loaded machine (CI: 3.7 to 5 s of wall clock for 0.35 s of CPU)
+// is no runaway pattern, and its refusal would stay in the cache for every later ask. A blocking wait costs wall clock and almost no CPU.
+test('a pattern that waits 5.6 s without using the processor is not over the time limit (the limit is processor time)', { timeout: 30000 }, async () => {
+  vergiss();
+  const a = frage('(Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5600), s("bd"))');
+  const t0 = performance.now();
+  await vorlauf([a]);
+  const r = uebersetzeAusCache(a);
+  assert.ok(performance.now() - t0 > MUSTER_ZEITLIMIT_MS, 'the wall clock ran past the limit');
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(messung.cpuMaxMs > 0 && messung.cpuMaxMs < MUSTER_ZEITLIMIT_MS / 2, `the watcher saw ${messung.cpuMaxMs} ms of processor time`);
+});
+
+test('a pattern that blocks for ever is killed at the wall clock ceiling (MUSTER_WAND_MS, here 1.5 s), the answer is the time limit', { timeout: 20000 }, async () => {
+  vergiss();
+  assert.ok(MUSTER_WAND_MS >= 4 * MUSTER_ZEITLIMIT_MS, 'the ceiling sits far above the processor limit');
+  process.env.MUSTER_WAND_MS = '1500';
+  try {
+    const a = frage('(Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0), s("bd"))');
+    const t0 = performance.now();
+    await vorlauf([a]);
+    const dauer = performance.now() - t0;
+    assert.equal(uebersetzeAusCache(a).grund, 'muster_zeitlimit');
+    assert.ok(dauer >= 1400 && dauer < MUSTER_ZEITLIMIT_MS, `${dauer} ms`);
+  } finally { delete process.env.MUSTER_WAND_MS; }
 });
 
 test('memory outside the heap (a 3 GB buffer) is killed by the RSS watcher far below 3 GB', { timeout: 20000 }, async () => {

@@ -7,7 +7,7 @@ IDs are the first word of a name (H1, B2, ...); without IDs all run. Results: RE
 import subprocess, sys, os, re
 ROOT = sys.argv[1]
 DSP = os.path.join(ROOT, "modular_dsp")
-OS = "src/osz.rs"; UE = "src/uebersetzen.rs"; PR = "src/programm.rs"
+OS = "src/osz.rs"; UE = "src/uebersetzen.rs"; PR = "src/programm.rs"; PS = "src/programm/schritt.rs"
 STUFEN = "--test hartsync sync_fahrt_in_stufen"
 REF = "--test hartsync folger_trifft_die_unabhaengige_referenz"
 M = [
@@ -50,7 +50,7 @@ M = [
  ("R2 a fixed hart value accepted", UE,
   "\"saege\" | \"puls\" | \"dreieck\" if k.werte.contains_key(\"hart\") =>", "\"saege\" | \"puls\" | \"dreieck\" if false && k.werte.contains_key(\"hart\") =>",
   "--test hartsync hart_nimmt_nur_kanten"),
- ("Z1 zuruecksetzen leaves the oscillators", PR,
+ ("Z1 zuruecksetzen leaves the oscillators", PS,
   "Schritt::Saege { osz, .. } | Schritt::Puls { osz, .. } | Schritt::Dreieck { osz, .. } => *osz = [Osz::default(); MAX_STIMMEN],",
   "Schritt::Saege { .. } | Schritt::Puls { .. } | Schritt::Dreieck { .. } => {}",
   "--test arten zuruecksetzen_gleich_frisch_hartsync"),

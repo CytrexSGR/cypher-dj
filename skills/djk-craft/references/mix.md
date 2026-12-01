@@ -188,6 +188,12 @@ Its preset starts at threshold -30 dB, ratio 8, attack 1 ms, release 150 ms. Oth
 dynamic EQ band of the bass keyed by the kick (`"d1/dyn": 3`, a low shelf), which ducks only the bass range. Live: `regler`
 `duck/tiefe` (dB, -6 to -9 is usual) and `duck/release` (ms); every `bd` in the drum pattern ducks bass and melody.
 
+Any track can be the source, not only a kick. To duck an atmosphere under a voice: `duck_durch_kick {spur_id: <atmo>, kick_id: <voice>}`
+(the name is historic), or with your own values and the key taken after the voice's inserts and fader:
+`insert_setzen {strang_id: <atmo>, pos: 0, art: "komp", werte: {schwelle: -30, ratio: 4, release: 200}, key: {quelle: "spur", nr: <voice nr>,
+punkt: "post"}}`. `nr` is the track number from `proj_lage`, not the id; `quelle` may also be `grp` or `ret`. `insert_info {art: "komp"}`
+shows `schluessel`; a refused key names `sidechain_spaet`, `sidechain_zyklus` or `sidechain_quelle`. Exact calls: skill `djk-production`.
+
 **Why it works:** The kick pushes the bass down for a moment, so both are clear. Start around: attack 0.1 to 5 ms, release
 about a quarter note (461 ms at 130 BPM) for an audible swell, gain reduction 6 to 12 dB. Do not go deeper than it takes to
 close the gap between kick and bass.
@@ -346,6 +352,9 @@ broad, soft EQ  ->  (optional) glue compressor, 2 to 3 dB at most  ->  limiter a
 
 Limiter: `insert_setzen {strang_id: "master", art: "lim", werte: {decke, abklingen}}`. Nothing after it. If you must change a level
 or an EQ after the limiter, go back in front of it.
+
+Gain into the limiter: `lim` has no input gain. Put a `utility` stage in front of it, `insert_setzen {strang_id: "master", pos: 0,
+art: "utility", werte: {gain: 3}}`, so the order is utility, then `lim`; `gain` reaches +24 dB. Never put the `utility` after `lim`.
 
 **Why it works:** Mastering is the last small step, not a repair. The limiter should work little: average gain reduction up to
 about 3 dB, peaks up to 6 dB, and with a release not much above 150 ms at 130 BPM, so it does not pump. Start the ceiling at

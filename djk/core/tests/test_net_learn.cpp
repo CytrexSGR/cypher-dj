@@ -15,6 +15,9 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "cypherdj/net.h"
 #include "hand/mapping.h"
@@ -66,6 +69,20 @@ int main() {
       PRUEF(bef->hole(b) && b.art == cdj::Befehl::MAPPING && b.id == 710 + k && b.zeiger != nullptr);
       PRUEF(b.nr == (k == 9 ? 0 : k));
       if (b.zeiger) delete static_cast<const hand::Mapping*>(b.zeiger);
+    }
+    // 7a3) the resolved copy of a learn table (page server, pult_map.ts) keeps the slot of its table; lernen-9.aufgeloest and a
+    // resolved copy of the base map stay on slot 0
+    for (const auto& [name, slot] : std::vector<std::pair<std::string, int>>{
+             {"lernen.aufgeloest", 1}, {"lernen-2.aufgeloest", 2}, {"lernen-8.aufgeloest", 8}, {"lernen-9.aufgeloest", 0}, {"softcontroller.aufgeloest", 0}}) {
+      fs::copy_file(djk + "/core/tests/hand/mappings/lernen_bk.json", dir / (name + ".json"), fs::copy_options::overwrite_existing);
+      mapping_senden(netz, 730 + slot, "andreas", name.c_str());
+      PRUEF(bef->hole(b) && b.art == cdj::Befehl::MAPPING && b.id == 730 + slot && b.zeiger != nullptr);
+      PRUEF(b.nr == slot);
+      if (b.zeiger) {
+        const auto* m = static_cast<const hand::Mapping*>(b.zeiger);
+        PRUEF(std::string(m->geraet) == "lernen");   // the device name inside the file is what the file says
+        delete m;
+      }
     }
     // 7b) negative control: another device name stays on slot 0
     mapping_senden(netz, 72, "andreas", "softcontroller");

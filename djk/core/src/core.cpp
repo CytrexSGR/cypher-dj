@@ -21,11 +21,7 @@ Kern::Kern(double start_bpm, cdj_ring_kopf* ring, Befehlsring* befehle, Ereignis
   quell_mem_.reset(new float[static_cast<size_t>(QP_PUFFER) * MIX_BLOCK]());   // K3 (F2): the 48 source buffers, once, not in the callback
   quell_.binde(quell_mem_.get());
   static_assert(ARR_SCHLUESSEL == QP_PLAYER + QP_STROEME && QP_STROEME == ERZ_STROEME, "the key table is the four containers and the sixteen streams");
-  for (int i = 0; i < QP_PLAYER; ++i) {
-    schl_l_[i] = quell_.player_l[i];
-    schl_r_[i] = quell_.player_r[i];
-  }
-  for (int s = 0; s < QP_STROEME; ++s) {
+  for (int s = 0; s < QP_STROEME; ++s) {   // the container slots 0..QP_PLAYER - 1 start as nullptr: container_schluessel sets them per sub-block (P3 T1)
     schl_l_[QP_PLAYER + s] = quell_.strom_l[s];
     schl_r_[QP_PLAYER + s] = quell_.strom_r[s];
   }
@@ -65,7 +61,7 @@ Kern::Kern(double start_bpm, cdj_ring_kopf* ring, Befehlsring* befehle, Ereignis
     mixer_->setze_bk_wert(bk_wert_);
     erz_->setze_bk_wert(&bk_wert_[KERN_BK_STROM0]);
   }
-  arr_ = std::make_unique<Arrangement>(sw_->tabelle());  // D1 K1: fixed buffers (sizeof(Arrangement) grows with ARR_SPUREN (now 128): it is 9,832,640 bytes at 128 tracks since strand 5 slice 4 (EQ key: INS_PARAM_MAX 86, the key arrays cover the 160 eq slots; ArrInserts 2,519,816; measured 2026-11-27), 9,811,328 since strand 5 slice 3 (insert pool 456 slots: saett 32, trans 32, bild 16; regler_ins_ int32_t; 9,433,472 before it, measured 2026-11-27), 9,144,640 bytes since strand 2 task 3.3 (structural key of the host stages, +256; 9,144,384 in strand 1 slice 6; measured 2026-11-26, -O3 -std=gnu++20 -DCYPHERDJ_BUNGEE=1); the older figures below were measured at 32 tracks: 5,502,016 bytes at 32 tracks since strand 1 slice 5 (eight effect hosts, insert pool 380 slots), 5,225,472 since slice 4 at 376 slots (5,119,360 in slice 3b at 346 slots) and table 24576 rows (4,590,912 in slice 3 at 218 slots, 4,043,584 at 64 slots; measured 2026-11-26, -O3 -std=gnu++20 -DCYPHERDJ_BUNGEE=1), 1,925,440 bytes since the 64-knob widening (1,882,176 after the 32-knob one, ArrSnapshot 94,016 -> 134,976 bytes because ARR_PARAMETER went from 32 to 64), 1,882,176 bytes since the 32-knob widening (1,857,600 before it: the device-lane cursors auto_g_/auto_gr_ grew from 8 to 32 parameters; ArrSnapshot 63,296 -> 94,016 bytes because ARR_PARAMETER went from 8 to 32), 1,358,656 bytes with 32 tracks at the time of D1 K1 (1,327,296 before 1.10 slice 4a), of which 512 KiB lane buffers and 16 KiB event ring; measured 2026-11-04 with -O2 -std=gnu++20 -DCYPHERDJ_BUNGEE=1), not in the callback
+  arr_ = std::make_unique<Arrangement>(sw_->tabelle());  // D1 K1: fixed buffers (sizeof(Arrangement) grows with ARR_SPUREN (now 128): it is 10,444,992 bytes since W2-K1 (16 group automation slots, ARR_AUTO_SLOTS 136 -> 152; measured 2026-12-01 in test_arr_auto_eingriff_kern), 9,832,640 bytes at 128 tracks since strand 5 slice 4 (EQ key: INS_PARAM_MAX 86, the key arrays cover the 160 eq slots; ArrInserts 2,519,816; measured 2026-11-27), 9,811,328 since strand 5 slice 3 (insert pool 456 slots: saett 32, trans 32, bild 16; regler_ins_ int32_t; 9,433,472 before it, measured 2026-11-27), 9,144,640 bytes since strand 2 task 3.3 (structural key of the host stages, +256; 9,144,384 in strand 1 slice 6; measured 2026-11-26, -O3 -std=gnu++20 -DCYPHERDJ_BUNGEE=1); the older figures below were measured at 32 tracks: 5,502,016 bytes at 32 tracks since strand 1 slice 5 (eight effect hosts, insert pool 380 slots), 5,225,472 since slice 4 at 376 slots (5,119,360 in slice 3b at 346 slots) and table 24576 rows (4,590,912 in slice 3 at 218 slots, 4,043,584 at 64 slots; measured 2026-11-26, -O3 -std=gnu++20 -DCYPHERDJ_BUNGEE=1), 1,925,440 bytes since the 64-knob widening (1,882,176 after the 32-knob one, ArrSnapshot 94,016 -> 134,976 bytes because ARR_PARAMETER went from 32 to 64), 1,882,176 bytes since the 32-knob widening (1,857,600 before it: the device-lane cursors auto_g_/auto_gr_ grew from 8 to 32 parameters; ArrSnapshot 63,296 -> 94,016 bytes because ARR_PARAMETER went from 8 to 32), 1,358,656 bytes with 32 tracks at the time of D1 K1 (1,327,296 before 1.10 slice 4a), of which 512 KiB lane buffers and 16 KiB event ring; measured 2026-11-04 with -O2 -std=gnu++20 -DCYPHERDJ_BUNGEE=1), not in the callback
   arr_pickup_.arr = arr_.get();   // 1.12 S3 (D2): the Stellwerk asks the Arrangement for the lane value at the first applied hand step
   arr_pickup_.sperre = &nachreichen_sperre_;
   sw_->setze_pickup(&arr_pickup_);
@@ -312,10 +308,10 @@ void Kern::einsortieren(const Befehl& c) {
     case Befehl::REC_SPUR:
     case Befehl::REC_START:
     case Befehl::REC_STOPP:
-      einsortieren_rec(c, beat0);   // 1.8 (core_arr.cpp)
+      einsortieren_rec(c, beat0);   // 1.8 (core_arr_rec.cpp)
       break;
     default:
-      einsortieren25(c);  // Scheibe 25: Teile, Abbruch, KI, Hand (core_signalbox.cpp)
+      einsortieren25(c);  // Scheibe 25: Teile, Abbruch, KI, Hand (core_commands25.cpp)
       break;
   }
 }

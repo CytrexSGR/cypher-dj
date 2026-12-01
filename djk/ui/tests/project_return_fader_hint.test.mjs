@@ -56,3 +56,18 @@ test('hinweis_im_toast: the page says it (meldeNachSchreiben) and it is no error
   assert.doesNotMatch(gemeldet[0][0], /\ba1\b/, 'the toast names the lane by its readable name, not its id');
   assert.equal(gemeldet[0][1], false);
 });
+
+test('hinweis_gruppe_fader_lane: the write to the fader of a group with a fader lane is kept and answered with lane_treibt; without a lane there is none', () => {
+  let p = ok(neuesProjekt('T'), { befehl: 'spur_neu', art: 'audio', name: 'A' }).projekt;
+  p = ok(p, { befehl: 'gruppenspur_neu', name: 'G' }).projekt;
+  const gid = p.gruppen[0].id;
+  const schreibe = (q, db) => ok(q, { befehl: 'gruppenspur_aendern', gruppe_id: gid, fader_db: db });
+  assert.equal(schreibe(p, -3).hinweise, undefined, 'a group without the lane');
+  const mit = ok(p, { befehl: 'auto_neu', strang_id: gid, ziel: 'fader' }).projekt;
+  const r = schreibe(mit, -3);
+  assert.equal(r.projekt.gruppen[0].fader_db, -3, 'the value is stored as the rest value');
+  assert.equal(r.hinweise?.length, 1);
+  assert.deepEqual({ ...r.hinweise[0], text: undefined }, { index: 0, hinweis: 'lane_treibt', lane_id: 'a1', ziel: 'fader', strang_id: gid, text: undefined });
+  assert.equal(schreibe(mit, 0).projekt.gruppen[0].fader_db, 0);
+  assert.equal(ok(mit, { befehl: 'gruppenspur_aendern', gruppe_id: gid, pan: 0.5 }).hinweise, undefined, 'another field');
+});

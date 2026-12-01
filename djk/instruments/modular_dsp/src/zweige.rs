@@ -50,7 +50,7 @@ pub enum Wirkung {
     /// own time constant (it is the difference between the filter that ran unheard and one that starts cold)
     Vergessend,
     /// the state is a free-running phase or a noise stream: while the branch is skipped only that moves (`phase_weiter` in
-    /// programm.rs), and a re-entry does not reset it, so the step is exactly where the reference has it
+    /// programm/schritt.rs), and a re-entry does not reset it, so the step is exactly where the reference has it
     Phase,
 }
 

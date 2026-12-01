@@ -9,6 +9,7 @@
 //   6. a free rate restarts at every transport start: two runs from the same start give the same course.
 //   7. no modulator: nothing is written (auto_buf_ untouched, 0 dB); a modulator of depth 0 gives the master output bit for bit of the run without it.
 //   8. edges: a fader at -200 dB with a bipolar modulator stays silent; pan is clamped to -1..1; a modulator on a return fader; unipolar polarity.
+//      (A pan modulator on a return plays in test_arr_auto_ret_pan (g); the reader case is in 9.)
 //   9. the reader: the key `mod` of a playback file (valid file, and the refusals).
 #include <algorithm>
 #include <cmath>
@@ -431,7 +432,16 @@ void lader() {   // 9.
   PRUEF(lade("cypherdj-arr/3", m1("{\"spur\":1,\"ziel\":\"pan\",\"tiefe\":1.5}")) == "format");        // depth range (pan)
   PRUEF(lade("cypherdj-arr/3", m1("{\"spur\":3,\"ziel\":\"fader\",\"tiefe\":-6.0}")) == "format");     // no such track
   PRUEF(lade("cypherdj-arr/3", m1("{\"ret\":2,\"ziel\":\"fader\",\"tiefe\":-6.0}")) == "format");      // no such return
-  PRUEF(lade("cypherdj-arr/3", m1("{\"ret\":1,\"ziel\":\"pan\",\"tiefe\":0.5}")) == "format");         // a return: fader only
+  {  // 8E-6: a return takes a pan modulator too: slot ARR_SPUREN, field 1, its own buffer next to the return fader
+    auto k = std::make_unique<cdj::ArrSnapshot>();
+    PRUEF(lade("cypherdj-arr/3", m1("{\"ret\":1,\"ziel\":\"pan\",\"tiefe\":0.5},{\"ret\":1,\"ziel\":\"fader\",\"tiefe\":3.0}"), k.get()) == "+snap");
+    const cdj::ArrModZiel* z = k->mod[0].z;
+    PRUEF(k->n_mod == 1 && k->mod[0].n == 2 && k->n_mod_felder == 2);
+    PRUEF(z[0].art == 0 && z[0].slot == cdj::ARR_SPUREN && z[0].feld == 1 && z[0].tiefe == 0.5f && z[0].puffer == 0);
+    PRUEF(z[1].slot == cdj::ARR_SPUREN && z[1].feld == 0 && z[1].puffer == 1);
+  }
+  PRUEF(lade("cypherdj-arr/3", m1("{\"ret\":1,\"ziel\":\"pan\",\"tiefe\":1.5}")) == "format");         // depth range (pan)
+  PRUEF(lade("cypherdj-arr/3", m1("{\"ret\":1,\"ziel\":\"mute\",\"tiefe\":1.0}")) == "format");        // a return: fader or pan only
   PRUEF(lade("cypherdj-arr/3", m1("{\"spur\":1,\"ziel\":\"geraet.cutoff\",\"tiefe\":0.5}")) == "format");   // the device target needs its device
   PRUEF(lade("cypherdj-arr/3", m1("{\"spur\":1,\"ziel\":\"send.1\",\"tiefe\":3.0}")) == "+snap");      // slice 4 (task 4.1): a send to a return in the playback
   PRUEF(lade("cypherdj-arr/3", m1("{\"spur\":1,\"ziel\":\"send.2\",\"tiefe\":3.0}")) == "format");     // return 2 is not in the playback

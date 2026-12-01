@@ -1,0 +1,7 @@
+# Word transcript (werkstatt.worte): faster-whisper large-v3 on the GPU, model from the local cache only (local_files_only).
+# Installed with --no-deps (numpy, soundfile, soxr, scipy, onnxruntime and torch are already there). Versions as in the live studio venv.
+faster-whisper==1.2.1
+ctranslate2==4.9.0
+av==19.0.2
+tokenizers==0.22.2
+huggingface_hub==1.12.0

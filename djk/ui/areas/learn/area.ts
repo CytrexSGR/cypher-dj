@@ -18,7 +18,7 @@ import { LernFehler, LernSpeicher, PLAETZE, type Neu } from './store.ts';
 import { eintragsArt, zielArt } from './targets.ts';
 
 // werkOrdner / presetOrdner are read by the controller Bereich (areas/controller/sequences.ts), which rides on the same options: the factory folder and the user folder of the controller presets.
-export interface LernenOptionen { ordner?: string; geraeteKonfig?: string; fristMs?: number; zeit?: Zeit; werkOrdner?: string; presetOrdner?: string }
+export interface LernenOptionen { ordner?: string; geraeteKonfig?: string; fristMs?: number; zeit?: Zeit; werkOrdner?: string; presetOrdner?: string; kartenName?: (name: string) => string | Promise<string> }
 
 // What the capture can arm: a continuous target (a graph knob bk/1..64 or any control of the table whose unit is not a switch). A switch needs a button.
 const erfassbar = (p: unknown): p is string => zielArt(p) === 'regler';
@@ -46,7 +46,7 @@ export interface LernenBereich extends Bereich {
 export function lernenBereich(ctx: BereichKontext, opt: LernenOptionen = {}): LernenBereich {
   const speicher = new LernSpeicher(opt.ordner ?? controllerOrdner());
   const geraete = new GeraeteSpeicher(opt.geraeteKonfig ?? geraeteDatei());
-  const ablauf = new LernAblauf(ctx, speicher, { fristMs: opt.fristMs, zeit: opt.zeit });
+  const ablauf = new LernAblauf(ctx, speicher, { fristMs: opt.fristMs, zeit: opt.zeit, kartenName: opt.kartenName });
   const midiPort = (): string | null => { try { return geraete.lies().midi.port; } catch { return null; } };   // a damaged devices file means: no port known
   const controller = (): ControllerZeile[] => { try { return controllerPlaetze(geraete.lies()); } catch { return []; } };
 

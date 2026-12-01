@@ -30,7 +30,7 @@ async function aufbau(t) {
   fs.writeFileSync(path.join(d.kits, 'k', 'kit.json'), JSON.stringify({ schema: 1, name: 'k', klaenge }));
   const kick = path.join(d.aussen, 'Kick 01.wav'), lang = path.join(d.aussen, 'lang.wav'), weg = path.join(d.aussen, 'weg.wav');
   sinusWav(kick, { hz: 110, sekunden: 0.5, rate: 44100, kanaele: 1 });
-  sinusWav(lang, { hz: 110, sekunden: 11, rate: 44100, kanaele: 1 });
+  sinusWav(lang, { hz: 110, sekunden: 61, rate: 44100, kanaele: 1 });
   sinusWav(weg, { hz: 110, sekunden: 0.5, rate: 44100, kanaele: 1 });
   const katalog = baueKatalog(path.join(root, 'kat'), [
     { n: 1, typ: 'oneshot', name: 'Kick 01', instrument: 'kick', pfad: kick },
@@ -136,7 +136,7 @@ test('pad: refusals of the sha and the sound leave no kit and no history step', 
   assert.deepEqual(await g({ spur_id: id, ton: 36, sha: '0'.repeat(64) }), [404, 'quelle_unbekannt']);
   assert.deepEqual(await g({ spur_id: id, ton: 36, sha: z.sha(3) }), [422, 'format_falsch'], 'protected');
   assert.deepEqual(await g({ spur_id: id, ton: 36, sha: 'abc' }), [400, 'sha_ungueltig']);
-  assert.deepEqual(await g({ spur_id: id, ton: 36, sha: z.sha(2) }), [400, 'klang_zu_lang']);
+  assert.deepEqual(await g({ spur_id: id, ton: 36, sha: z.sha(2) }), [422, 'zu_lang'], 'a sound over 60 s is refused by the file loader, whose limit equals the kit sound limit');
   fs.rmSync(z.weg);
   assert.deepEqual(await g({ spur_id: id, ton: 36, sha: z.sha(4) }), [404, 'quelle_unbekannt'], 'the file vanished after listing');
   for (const ton of [-1, 128, 1.5, '36', undefined]) assert.deepEqual(await g({ spur_id: id, ton, sha: z.sha(1) }), [400, 'argument_ungueltig']);

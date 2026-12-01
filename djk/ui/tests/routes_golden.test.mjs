@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Oberflaeche } from '../server.ts';
 import { schreibeLeerenRing } from './support/ring.mjs';
-import { K, TEST_INSTANZ, belegeTestInstanz } from './support/instance.mjs';
+import { K, TEST_INSTANZ, belegeTestInstanz, starteOberflaeche } from './support/instance.mjs';
 import { pinsSchreiben, pinText } from './support/pins.mjs';
 
 belegeTestInstanz();
@@ -53,7 +53,7 @@ export async function probe() {
     digitalout: path.join(tmp('rg-do-'), 'nix'), kernPruefmodus: true,
     geraete: { konfigPfad: path.join(tmp('rg-ger-'), 'geraete.json'), kantenPfad: path.join(tmp('rg-ger-'), 'eingaenge-kanten'), cacheMs: 0, erkenne: async () => ({ audio: [], midi: [] }) },
     lernen: { ordner: path.join(tmp('rg-lern-'), 'controller'), geraeteKonfig: path.join(tmp('rg-lern-'), 'geraete.json') }, log: (z) => log.push(z) });
-  await o.starte();
+  await starteOberflaeche(o);
   const url = `http://127.0.0.1:${47300 + K}`;
   async function ruf(methode, pfad, kopf = {}, body) {
     const ac = new AbortController();

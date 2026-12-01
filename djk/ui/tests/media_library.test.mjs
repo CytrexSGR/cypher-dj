@@ -80,7 +80,7 @@ test('Mediathek: pfad_da false bei fehlender Datei und bei Fundort eines fremden
 
 test('Mediathek: im_bestand aus index.sqlite; vorhanden → POST 200 ohne Lauf', async (t) => {
   const m = tmpMt(t);
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-mtb-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-mtb-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   const bestand = baueBestand(path.join(tmp, 'bestand'), [{ material_id: mid(2), titel: 'Tech Wolf' }]);
   const e = baueEinleser(tmp);
   const s = await stapel(t, { mediathek: m.db, python: e.skript, bestand });
@@ -94,7 +94,7 @@ test('Mediathek: im_bestand aus index.sqlite; vorhanden → POST 200 ohne Lauf',
 
 test('Vorbereiten: Riegel (415, 403), Eingaben (400, 404, 409 datei_fehlt) — nichts gestartet, nichts an den Kern', async (t) => {
   const m = tmpMt(t);
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-mtb-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-mtb-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   const e = baueEinleser(tmp);
   const s = await stapel(t, { mediathek: m.db, python: e.skript });
   const gesendet = s.o.gesendet;
@@ -112,7 +112,7 @@ test('Vorbereiten: Riegel (415, 403), Eingaben (400, 404, 409 datei_fehlt) — n
 
 test('Vorbereiten: Doppel-POST → ein Lauf; Befehlszeile ohne Shell; Stand laeuft → neu', async (t) => {
   const m = tmpMt(t);
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-mtb-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-mtb-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   const e = baueEinleser(tmp, { schlaf: 1 });
   const s = await stapel(t, { mediathek: m.db, python: e.skript });
   const gesendet = s.o.gesendet;
@@ -138,7 +138,7 @@ test('Vorbereiten: Doppel-POST → ein Lauf; Befehlszeile ohne Shell; Stand laeu
 
 test('Vorbereiten: Einleser meldet fehler → Stand fehler mit Grund, Anzeige fehler:<grund>; ohne JSON → exit_<rc>', async (t) => {
   const m = tmpMt(t);
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-mtb-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-mtb-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   const e = baueEinleser(tmp, { ausgabe: '{"status":"fehler","material_id":"x","grund":"format"}', rc: 1 });
   const s = await stapel(t, { mediathek: m.db, python: e.skript });
   assert.equal((await post(s.url, '/mediathek/vorbereiten', { material_id: mid(5) })).code, 202);
@@ -148,6 +148,9 @@ test('Vorbereiten: Einleser meldet fehler → Stand fehler mit Grund, Anzeige fe
   assert.deepEqual(await hole(s.url, '/mediathek/vorbereiten?material_id=0123456789abcdef'), { code: 404, j: { fehler: 'unbekannt' } });
   // nach einem Fehler darf es erneut versucht werden
   assert.equal((await post(s.url, '/mediathek/vorbereiten', { material_id: mid(5) })).code, 202);
+  // let the second run end before the after hooks: it writes into tmp, and a failing rmSync there skipped the hook that stops the stand-in
+  // (CI 236: the stand-in kept the port, every later stapel() of the package ended with rc 3 EADDRINUSE)
+  for (let i = 0; i < 100 && (await hole(s.url, `/mediathek/vorbereiten?material_id=${mid(5)}`)).j.status === 'laeuft'; i++) await warte(50);
   assert.equal(e.laeufe().length >= 1, true);
 });
 
@@ -169,7 +172,7 @@ test('Vorbereiten: höchstens 2 gleichzeitig → dritte mid 429 ausgelastet', as
   db.prepare('INSERT INTO objekt(inhalt_sha256, werk_id, dauer_s, erstmals_gesehen) VALUES (?,?,?,?)').run(sha(9), 2, 100, '2026-03-01');
   db.prepare('INSERT INTO fundort(host, pfad, inhalt_sha256, erreichbar) VALUES (?,?,?,1)').run(HOST, extra, sha(9));
   db.close();
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-mtb-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-mtb-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   const e = baueEinleser(tmp, { schlaf: 2 });
   const s = await stapel(t, { mediathek: m.db, python: e.skript });
   assert.equal((await post(s.url, '/mediathek/vorbereiten', { material_id: mid(2) })).code, 202);
@@ -196,7 +199,7 @@ test('Mediathek: liegt das ZWEITE Objekt eines Werks im Bestand, liefert der Tre
   // Werk 1: Objekt 1 (Datei fehlt) und Objekt 2 (Datei da). Zusätzlich Objekt 1 ERSTES mit existierender Datei machen,
   // damit "erste existierende" (Objekt 1) NICHT das im Bestand liegende (Objekt 2) ist.
   fs.writeFileSync(path.join(m.daten, 'gibt-es-nicht-a1.mp3'), 'x');
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-mtb-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-mtb-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   const bestand = baueBestand(path.join(tmp, 'bestand'), [{ material_id: mid(2), titel: 'Tech Wolf' }]);
   const e = baueEinleser(tmp);
   const s = await stapel(t, { mediathek: m.db, python: e.skript, bestand });

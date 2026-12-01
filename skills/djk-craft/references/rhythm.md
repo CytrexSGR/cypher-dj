@@ -247,7 +247,7 @@ a longer phrase. Answer in a different sound for more contrast.
 **Check:** `jam {}` answers `periode_takte: 4`. The answer bar differs from the others in the text. Listen to whether the
 change at bar 4 pulls into bar 5.
 
-**Pitfall:** Periods that are not 1, 2, 4, 8 or 16 bars are cut at 16 bars (`naht: true`). Write odd-length figures out as a
+**Pitfall:** Periods that are not 1, 2, 4, 8 or 16 bars jump where the 32-bar module wraps (`naht: true`; no period up to 16 bars: cut at 16 bars). Write odd-length figures out as a
 full four or eight bars.
 
 ## R10: Broken kick patterns
@@ -324,7 +324,7 @@ stack(
 
 **Why it works:** This is the repaired version. The usual causes are: a ringing hat or perc hit that runs into the next one
 (shorten with `clip`); a part on steps that belong to another part; swing on the kick, or a different swing on each part; a
-figure whose period is not 1, 2, 4, 8 or 16 bars and jumps at the seam; a bass that plays on kick steps (see the bass cards).
+figure whose period is not 1, 2, 4, 8 or 16 bars and jumps at the module wrap; a bass that plays on kick steps (see the bass cards).
 
 **Vary:** Take one part out at a time: the groove settles when the offender is gone. If a seam is the cause, rewrite the figure
 as a full four bars. If the cause is feel and not timing, change one velocity step, not the structure.

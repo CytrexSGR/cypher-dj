@@ -23,7 +23,7 @@ Why the null is exact (the harness `measure_null.py` checks it bit for bit):
     input at once.
 
 The semantic constants and the node set of the existing graphs are described in docs/presets/devices/ and bestand.md; the engine
-side of `vorgabe` and `mitte` is `Schritt::Regler` in src/programm.rs.
+side of `vorgabe` and `mitte` is `Schritt::Regler` in src/programm/schritt.rs.
 """
 import math
 

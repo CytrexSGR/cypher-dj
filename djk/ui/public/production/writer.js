@@ -39,16 +39,19 @@ export function neuerSchreiber({ holeJson, beiProjekt, beiFehler, beiVerworfen =
         try { x = a.rechne(); } catch { x = null; }
         if (!x || !Array.isArray(x.befehle) || x.befehle.length === 0) { a.ende(false); continue; }
         a.label = x.label; a.befehle = x.befehle;
+        // a light write (live knob) computed its own result: the short answer (?antwort=kurz, no 300 KB project to parse and draw) is enough, the page takes this state with the answered rev
+        a.kurzProjekt = x.kurzProjekt && typeof x.kurzProjekt === 'object' ? x.kurzProjekt : null;
         if (typeof x.rev === 'number') sendeRev = x.rev;
       }
       const koerper = a.weg === '/proj/aendern' ? { rev: sendeRev, label: a.label, befehle: a.befehle } : { rev };
       let r;
       gesendet = koerper.rev;
-      try { r = await holeJson(a.weg, koerper); } catch (e) { r = { status: 0, j: { fehler: 'netz', text: e.message } }; }
+      try { r = await holeJson(a.kurzProjekt && a.weg === '/proj/aendern' ? '/proj/aendern?antwort=kurz' : a.weg, koerper); } catch (e) { r = { status: 0, j: { fehler: 'netz', text: e.message } }; }
       gesendet = null;
       const offen = vorlaeufig; vorlaeufig = [];
       const bestaetigt = r.status === 200 && r.j && typeof r.j.rev === 'number' ? r.j.rev : null;
       for (const [vs, vr] of offen) if (vr !== bestaetigt) beiFremdeRev(vs, vr);
+      if (r.status === 200 && r.j && typeof r.j.rev === 'number' && !r.j.projekt && a.kurzProjekt) { r.j = { ...r.j, projekt: { ...a.kurzProjekt, rev: r.j.rev } }; }
       if (r.status === 200 && r.j && typeof r.j.rev === 'number' && r.j.projekt) {
         rev = r.j.rev;
         // D1 V2 Nachzug (7c): die ganze Antwort (kern) für den Hinweis. A view hook that throws must not strand the queue: the write is done,

@@ -128,9 +128,10 @@ export function rolleFxAus(c: MidiClip, rahmen: FxRahmen, f: (id: string, beat: 
 
   // 5. state pass in time order: resets at note starts, the commands of each row
   type Zustand = {
-    bend: number; pegel: number; vibT: number; trmT: number; vibX: number; vibY: number; trmX: number; trmY: number; gldV: number; ziel: number | null;
+    bend: number; pegel: number; vibT: number; vibEnde: number; trmT: number; trmEnde: number;
+    vibX: number; vibY: number; trmX: number; trmY: number; gldV: number; ziel: number | null;
   };
-  const st: Zustand = { bend: 0, pegel: 1, vibT: 0, trmT: 0, vibX: 0, vibY: 0, trmX: 0, trmY: 0, gldV: 0, ziel: null };
+  const st: Zustand = { bend: 0, pegel: 1, vibT: 0, vibEnde: -1, trmT: 0, trmEnde: -1, vibX: 0, vibY: 0, trmX: 0, trmY: 0, gldV: 0, ziel: null };
   let letzterBend = 0, letzterPegel = 1;
   const setzeBend = (beat: number, v: number, gleit: number): void => {
     if (Math.abs(v - letzterBend) < EPS) return;
@@ -185,6 +186,10 @@ export function rolleFxAus(c: MidiClip, rahmen: FxRahmen, f: (id: string, beat: 
       else if (e.code === 'PAN') aus.pan.push([r, w === 255 ? 1 : (w - 128) / 128]);
     }
     if (lvl !== null) st.pegel = lvl;
+    // a VIB row that does not directly continue the previous VIB row (gap row between) starts a fresh vibrato at phase 0: the bend was back on 0
+    if (vibAn && Math.abs(r - st.vibEnde) > ZEIT_EPS) st.vibT = 0;
+    // same for TRM: a row after a gap row starts a fresh tremolo at phase 0
+    if (trmAn && Math.abs(r - st.trmEnde) > ZEIT_EPS) st.trmT = 0;
     const T = ticks, vibV = st.vibX / 64, trmV = st.trmX / 64;
     const hp: number[] = [st.bend], hl: number[] = [st.pegel];
     for (let k = 1; k <= T; k++) {
@@ -229,8 +234,8 @@ export function rolleFxAus(c: MidiClip, rahmen: FxRahmen, f: (id: string, beat: 
       if (Math.abs(hl[T] - hl[0]) > EPS) setzePegel(r, hl[T], ersterZeitpunkt(hl) * tk);
     }
     st.bend = hp[T]; st.pegel = hl[T];
-    if (vibAn) st.vibT += T * vibV;
-    if (trmAn) st.trmT += T * trmV;
+    if (vibAn) { st.vibT += T * vibV; st.vibEnde = r + zeilenLaenge; }
+    if (trmAn) { st.trmT += T * trmV; st.trmEnde = r + zeilenLaenge; }
   }
 
   // 6. role values at the sounding start of notes (the start of a note is its beat from the callback, versatz included)

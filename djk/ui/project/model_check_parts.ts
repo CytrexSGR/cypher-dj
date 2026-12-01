@@ -730,8 +730,8 @@ export function pruefeTake(t: unknown, wo: string, warpErlaubt: boolean, spurArt
 // slice 2 (E3, 1.12): geraet.* only on tracks whose device owns the parameter (`geraet`; slice 7: RB-338 or bk);
 // 1.12 slice 6: a chain target needs its stage or rack on this strip, and the
 // parameter of a stage a macro drives has one writer (the macro), so it takes no lane (param_gemappt)
-// Return fader lane (return automation slice 2): a return also takes its own `fader` lane (the volume of the return strip); the master and a group take no
-// volume curve and no other device target, only chain lanes (and a stem group its blend lane)
+// Fader lane (return automation slice 2, group fader lane W2-K1): a return or a group also takes its own `fader` lane (the volume of the strip);
+// the master takes no volume curve and no other device target, only chain lanes (a stem group also its blend lane)
 export type StrangArt = 'spur' | 'return' | 'gruppe' | 'master';
 type LaneStrang = { inserts?: Insert[]; rack?: Rack; sends?: Send[] };
 export function pruefeLanen(automation: unknown, wo: string, strang: LaneStrang, geraet: unknown, art: StrangArt = 'spur'): void {
@@ -749,10 +749,13 @@ export function pruefeLanen(automation: unknown, wo: string, strang: LaneStrang,
       if (istSpur || ziel !== `blend:${(strang as { id?: string }).id}`) {
         werfe(`${wo}.automation[${i}].ziel`, `${ziel}: only on the stem group it names (ziel_unbekannt)`);
       }
-    } else if (!istSpur && !istKettenZiel(ziel) && !istPluginZiel(ziel) && !(art === 'return' && ziel === 'fader')) {   // (a send lane is a track's)
+    // (a send lane is a track's)
+    } else if (!istSpur && !istKettenZiel(ziel) && !istPluginZiel(ziel)
+      && !(((art === 'return' || art === 'gruppe') && ziel === 'fader') || (art === 'return' && ziel === 'pan'))) {
       werfe(`${wo}.automation[${i}].ziel`, ziel === 'fader'
-        ? 'fader: the master and groups take no volume curve (ziel_unbekannt)'
-        : `${ziel}: a group or master takes insert and rack lanes only, a return insert, rack and fader lanes (ziel_unbekannt)`);
+        ? 'fader: the master takes no volume curve (ziel_unbekannt)'
+        : `${ziel}: the master takes insert and rack lanes only, a return takes insert, rack, fader and pan lanes, `
+          + 'a group insert, rack and fader lanes (ziel_unbekannt)');
     }
     if (istGeraetZiel(ziel) && !passtGeraetZiel(ziel, geraet)) {
       werfe(`${wo}.automation[${i}].ziel`, `${ziel}: only on a track with the device it belongs to (RB-338 parameters, bk k1 to k64)`);

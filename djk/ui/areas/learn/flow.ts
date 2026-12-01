@@ -8,7 +8,10 @@ import type { BereichKontext } from '../../http/router.ts';
 import { LernFehler, lernName, type Art, type LernSpeicher, type Neu, type Typ } from './store.ts';
 
 export interface Zeit { setzen(f: () => void, ms: number): unknown; loeschen(h: unknown): void }
-export interface AblaufOptionen { fristMs?: number; zeit?: Zeit }
+// kartenName: the name the kern is asked to load for a table. The page server writes a resolved copy <table>.aufgeloest.json (erz/<n> targets turned into
+// spur/<nr>, pult_map.ts) and the kern takes it for the slot of its table (net.cpp lern_slot); the hook gives the resolved name when the copy is current
+// for this table, else the plain name. Without the hook the plain name is loaded.
+export interface AblaufOptionen { fristMs?: number; zeit?: Zeit; kartenName?: (name: string) => string | Promise<string> }
 type Ausgang = { stand: 'fertig' | 'ohne_antwort' } | { stand: 'abgelehnt'; grund: string };
 interface Wartet { pfad: string; id: number; gen: number | null; timer: unknown }
 
@@ -25,12 +28,14 @@ export class LernAblauf {
   private kette: Promise<unknown> = Promise.resolve();   // writes one after the other
   private readonly fristMs: number;
   private readonly zeit: Zeit;
+  private readonly kartenName: (name: string) => string | Promise<string>;
   private readonly ctx: BereichKontext;
   private readonly speicher: LernSpeicher;
   constructor(ctx: BereichKontext, speicher: LernSpeicher, opt: AblaufOptionen = {}) {
     this.ctx = ctx;
     this.speicher = speicher;
     this.fristMs = opt.fristMs ?? 20000;
+    this.kartenName = opt.kartenName ?? ((n) => n);
     this.zeit = opt.zeit ?? { setzen: (f, ms) => { const t = setTimeout(f, ms); t.unref?.(); return t; }, loeschen: (h) => clearTimeout(h as NodeJS.Timeout) };
   }
 
@@ -155,16 +160,22 @@ export class LernAblauf {
     return a;
   }
 
+  // The name the kern is asked to load for a place: the resolved copy the page server wrote for its table, else the plain table name.
+  private async ladeName(platz: number): Promise<string> {
+    const n = lernName(platz);
+    try { return (await this.kartenName(n)) || n; } catch { return n; }
+  }
+
   // The reload itself: one /k/mapping per changed place; the failure events go out here, the success event is the caller's.
   private async kernLaden(plaetze: number[], pfad: string): Promise<Ausgang> {
     for (const p of plaetze) {
       if (p >= 2 && !this.mehrPlaetze) continue;   // see mehrPlaetze: the file is kept, the kern loads it at its next start
-      const id = this.ctx.sende('/k/mapping', { geraet: lernName(p) });
+      const id = this.ctx.sende('/k/mapping', { geraet: await this.ladeName(p) });
       const q = await this.ctx.warteQuittung(id, undefined, true);
       if (q === null) { this.ctx.verteile({ a: 'lernen', f: { stand: 'ohne_antwort', pfad } }); return { stand: 'ohne_antwort' }; }   // files kept: the kern loads them at its next start
       if (q.status === 3 || q.status === 5) continue;
       this.speicher.stelleWiederHer(plaetze);   // the kern refused a new file: the tables stay what they were, and so do the files
-      for (const r of plaetze) if (r !== p && (r === 1 || this.mehrPlaetze)) this.ctx.sende('/k/mapping', { geraet: lernName(r) });   // and the kern takes the old ones back
+      for (const r of plaetze) if (r !== p && (r === 1 || this.mehrPlaetze)) this.ctx.sende('/k/mapping', { geraet: await this.ladeName(r) });   // and the kern takes the old ones back
       this.ctx.verteile({ a: 'lernen', f: { stand: 'abgelehnt', pfad, grund: q.grund || 'abgelehnt' } });
       return { stand: 'abgelehnt', grund: q.grund || 'abgelehnt' };
     }

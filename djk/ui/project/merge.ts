@@ -8,7 +8,7 @@ import {
   MAX_SPUREN, istSendZiel, SAMPLERATE, herkunft, kanonisch, spurSicht, sucheSpur, type Gruppe, type Herkunft, type Projekt, type Spur,
 } from './model.ts';
 
-// Das Pan-Gesetz der Spur (cos/sin über (pan+1)·π/4, arr_output.cpp:2, :26-33) senkt jeden Kanal bei Pan 0 um 20·log10(√2).
+// Das Pan-Gesetz der Spur (cos/sin über (pan+1)·π/4, arr_output.cpp:2, arr_mischen_track.cpp pan_gain) senkt jeden Kanal bei Pan 0 um 20·log10(√2).
 // Der Render enthält das Gesetz der Quellen schon; die neue Spur wendet es mit Pan 0 ein zweites Mal an.
 // Dieser Gain am Clip hebt das auf (P2).
 export const PAN_MITTE_DB = 20 * Math.log10(Math.SQRT2);

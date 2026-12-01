@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Belegt den laufenden Kern für die Kostenmessung der Scheibe 25 (tests/target/kosten25.sh) und hält ihn als Abonnent:
-Prüfklick (ROADMAP Z1) in 16 Kanälen (deck/1..4, erz/1..8, pad/1..2, bus/1..2), Fader der 14 Quellen per /k/teil
-(leitstand, Setzen 2 Beats voraus) auf 0 dB, Fader von bus/1 und bus/2 per /test/hand (nur Hand, §1.5; erster Wert nur
+Prüfklick (ROADMAP Z1) in 16 Kanälen (K9: deck/1, deck/2, pad/1, pad/2, bus/1..4), Fader der 4 Container per /k/teil
+(leitstand, Setzen 2 Beats voraus) auf 0 dB, Fader von bus/1..4 per /test/hand (nur Hand, §1.5; erster Wert nur
 Stellung, §7.3 Punkt 2). --rampen: dazu je Kanal eine Rampe an eq/tief über 1 000 Beats (Stellwerk rechnet je Sample).
 --leer: nichts belegen, nur abonnieren (Negativ-Kontrolle). Läuft --sekunden lang, meldet sich dann ab.
 --regler (Baukasten S5r): ramps deck/1..4/bk/1 and bk/2 over 1 000 beats (needs --graph).
@@ -43,7 +43,7 @@ RE_WERT = re.compile(r"[A-Za-z0-9._+-]+")
 RE_PFAD = re.compile(r"[a-z0-9_]+(/[a-z0-9_]+)*")
 RE_ZAHL = re.compile(r"-?[0-9]+(\.[0-9]+)?")
 # rows each shipped layout must have; a lost line turns the run red (the shell and cost25.cpp pin the same numbers)
-ZEILEN_SOLL = {"aus": 0, "limiter-gebaut": 4, "typisch": 19, "voll": 76}
+ZEILEN_SOLL = {"aus": 0, "limiter-gebaut": 4, "typisch": 19, "voll": 49}
 
 
 def lies_layouts(datei: Path) -> dict[str, tuple[list[tuple[str, str]], list[tuple[str, float]]]]:
@@ -97,8 +97,8 @@ def lies_layouts(datei: Path) -> dict[str, tuple[list[tuple[str, str]], list[tup
     return ergebnis
 
 
-KANAELE = ["deck/1", "deck/2", "deck/3", "deck/4", "erz/1", "erz/2", "erz/3", "erz/4", "erz/5", "erz/6", "erz/7",
-           "erz/8", "pad/1", "pad/2", "bus/1", "bus/2"]
+# The strips of the console since K9 (pult.json: PULT_CONTAINER_PFAD, PULT_BUS_PFAD). deck/3, deck/4 and erz/* have no strip any more (the kern answers 6).
+KANAELE = ["deck/1", "deck/2", "pad/1", "pad/2", "bus/1", "bus/2", "bus/3", "bus/4"]
 
 
 def main() -> int:
@@ -200,7 +200,7 @@ def main() -> int:
     while time.monotonic() < ende:
         k.pumpe()
     abgelehnt = [m.roh() for m in k.eingang if m.adresse == "/q" and m.werte[2] in (4, 6, 7)]
-    print(f"belegt: {'nein' if a.leer else '16 Kanäle'}, Rampen {'ja' if a.rampen else 'nein'}, Regler {'ja' if a.regler else 'nein'}, "
+    print(f"belegt: {'nein' if a.leer else f'{len(KANAELE)} Kanäle'}, Rampen {'ja' if a.rampen else 'nein'}, Regler {'ja' if a.regler else 'nein'}, "
           f"Ablehnungen {len(abgelehnt)} {abgelehnt[:3]}")
     for z in graph_aus:
         print(z)
@@ -215,8 +215,8 @@ def main() -> int:
                 werkzeug_aus.append(f"werkzeug {pfad} angenommen")
             else:
                 werkzeug_aus.append(f"werkzeug {pfad} abgelehnt keine_ausfuehrung")
-    if a.werkzeuge and not a.leer:   # evidence that the decks were opened: the four deck fader rows were started (same rule as the tool rows)
-        for i in range(4):
+    if a.werkzeuge and not a.leer:   # evidence that the decks were opened: the two deck fader rows (deck/1, deck/2) were started (same rule as the tool rows)
+        for i in range(2):
             st = wz_status(id0 + 100 + i)
             grund = next((m.werte[5] or str(m.werte[2]) for m in k.eingang
                           if m.adresse == "/q" and m.werte[0] == id0 + 100 + i and m.werte[2] in (4, 6, 7, 8)), "")

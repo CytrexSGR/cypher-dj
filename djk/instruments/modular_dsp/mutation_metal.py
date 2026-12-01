@@ -8,7 +8,7 @@ A mutation is a list of (old, new) replacements in one file; each old text must 
 import subprocess, sys, os, re
 ROOT = sys.argv[1]
 DSP = os.path.join(ROOT, "modular_dsp")
-MT = "src/metall.rs"; PR = "src/programm.rs"
+MT = "src/metall.rs"; PR = "src/programm/schritt.rs"
 M = [
  ("A1 naive squares (no BLEP)", MT, [("ring[(k + j) % RING] += h * if j >= HALB { c - 1.0 } else { c };", "let _ = (h, c, k, ring.len());")], "--test metall aliasing_unter_minus_90"),
  ("A2 BLEP kernel cut-off at 0.55 sr instead of 0.48", MT, [("const BLEP_FC: f64 = 0.48;", "const BLEP_FC: f64 = 0.55;")], "--test metall aliasing_unter_minus_80_db_bei_44"),

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TEST = 'tests/project_inserts.test.mjs';
-const B = 'project/commands.ts', H = 'project/commands_helpers.ts', I = 'project/commands_insert.ts', M = 'project/model.ts', W = 'project/playback.ts', Z = 'project/merge.ts';
+const B = 'project/commands.ts', H = 'project/commands_helpers.ts', I = 'project/commands_insert.ts', M = 'project/model_view.ts', W = 'project/playback.ts', Z = 'project/merge.ts';
 
 export const MUTANTEN = [
   { name: 'slot_doppelt', erwartet: 'slot_eindeutig', datei: I, alt: '.filter((x) => x.insert.art === art &&', neu: '.filter((x) => false &&',
@@ -19,15 +19,15 @@ export const MUTANTEN = [
     was: 'values of a stage that comes back (new slot occupant) are not sent to the pool row' },
   { name: 'merge_ignoriert_kette', erwartet: 'merge_inserts', datei: Z, alt: 'if (spuren.some((s) => (s.inserts ?? []).length > 0)) {', neu: 'if (false) {',
     was: 'the merge does not look at the chain' },
-  { name: 'an_in_sicht', erwartet: 'wiedergabe_traegt_kette', datei: M, alt: 'liste.map((i) => ({ art: i.art, slot: i.slot }))', neu: 'liste.map((i) => ({ art: i.art, slot: i.slot, an: i.an }))',
+  { name: 'an_in_sicht', erwartet: 'wiedergabe_traegt_kette', datei: M, alt: 'liste.map((i) => ({ art: i.art, slot: i.slot, ...(i.key', neu: 'liste.map((i) => ({ art: i.art, slot: i.slot, an: i.an, ...(i.key',
     was: 'bypass counts as playback structure (would swap on every bypass click)' },
   { name: 'pre_nicht_in_sicht', erwartet: 'return_aendern pre', datei: M, alt: '...(r.pre ? { pre: true } : {}), ', neu: '',
     was: 'pre/post is not part of the playback view (no new playback on the switch)' },
-  { name: 'kette_nicht_in_anfrage', erwartet: 'wiedergabe_traegt_kette', datei: W, alt: 'return { ...w, ...kette(s.inserts) };', neu: 'return w;',
+  { name: 'kette_nicht_in_anfrage', erwartet: 'wiedergabe_traegt_kette', datei: W, alt: 'return { ...w, ...ke };', neu: 'return w;',
     was: 'the track chain is missing from the playback request' },
   // package 1.16 rest U2 (optional per-mutant `test`, default TEST)
-  { name: 'werte_setzen_bereich', erwartet: 'insert_werte_setzen: partial values', datei: B,
-    alt: 'neu[q.name] = zahl(werte, q.name, q.min, q.max)!;', neu: 'neu[q.name] = werte[q.name] as number;',
+  { name: 'werte_setzen_bereich', erwartet: 'insert_werte_setzen: partial values', datei: I,
+    alt: 'neu[q.name] = insertZahl(insert.art as InsertPoolArt, q, werte, q.name);', neu: 'neu[q.name] = werte[q.name] as number;',
     was: 'insert_werte_setzen skips the range check' },
   { name: 'preset_in_sicht', erwartet: 'preset_nicht_in_sicht', datei: M, alt: 'geraet: ohnePreset(s.geraet) ?? null', neu: 'geraet: s.geraet ?? null',
     was: 'the device preset counts as playback (a new playback on every apply of equal values)' },

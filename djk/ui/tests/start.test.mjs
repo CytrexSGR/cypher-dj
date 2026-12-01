@@ -41,7 +41,7 @@ test('main(): Ports aus der Instanz (47300/47100/47150/47200 + 1000·k), /konfig
 test('main(): Startfehler enden mit 2 und nennen den Grund (Instanz z, --kern-pruefmodus vielleicht, Port belegt)', { timeout: 20000 }, async (t) => {   // Zeitgrenze: ein Mutant, der trotz belegtem Port startet, soll rot werden, nicht hängen
   const z = starte(t, [], { CYPHERDJ_INSTANZ: 'z' });
   assert.equal((await z.ende).code, 2);
-  assert.match(z.err(), /^oberflaeche: Startfehler: CYPHERDJ_INSTANZ=z: erlaubt sind a bis i/);
+  assert.match(z.err(), /^oberflaeche: Startfehler: CYPHERDJ_INSTANZ=z: erlaubt sind a bis m/);
   const pm = starte(t, ['--kern-pruefmodus', 'vielleicht']);
   assert.equal((await pm.ende).code, 2);
   assert.match(pm.err(), /--kern-pruefmodus vielleicht: erlaubt sind an oder aus/);

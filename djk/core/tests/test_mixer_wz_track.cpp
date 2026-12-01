@@ -1,5 +1,5 @@
 // 1.15 A3, review obligation 1 (A1b): the mix-tool slots (wz_w_, wz_spektrum_kanal_) are carried on at the end of the block like
-// every other slot of the Mixer (Mixer::verarbeite, lambda nachfuehren). Same path as Kern::audio (core_signalbox.cpp:623-642):
+// every other slot of the Mixer (Mixer::verarbeite, lambda nachfuehren). Same path as Kern::audio (core_signalbox.cpp, the hand/prozess/aenderungen block):
 // sw_->hand, sw_->prozess, aenderungen -> mixer_->verlauf, mixer_->verarbeite.
 // After a hand movement of a tool row, the block must leave .w at the new value (the course's last sample) and the course
 // pointer cleared (it points into a stellwerk buffer that is rewritten by the next prozess). Rows: gate/schwelle (ramp),

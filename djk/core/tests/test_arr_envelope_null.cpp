@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <memory>
@@ -164,7 +165,27 @@ void aufbau(Lauf1& l, const std::string& ab, const char* name, int kind, double 
 
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+  // --teil k/N: run only the units u with u % N == k-1 (ctest runs N entries, no argument runs all). Units are counted in a fixed order, so the parts are
+  // disjoint and their union is exactly the whole test; the unit total is pinned at the end.
+  int teil_k = 0, teil_n = 1, u_zaehl = 0, u_lief = 0;
+  if (argc == 3 && !std::strcmp(argv[1], "--teil")) {
+    int k = 0, n = 0;
+    if (std::sscanf(argv[2], "%d/%d", &k, &n) != 2 || n < 1 || k < 1 || k > n) {
+      std::fprintf(stderr, "usage: test_arr_huellkurve_null [--teil k/N]\n");
+      return 2;
+    }
+    teil_k = k - 1;
+    teil_n = n;
+  } else if (argc != 1) {
+    std::fprintf(stderr, "usage: test_arr_huellkurve_null [--teil k/N]\n");
+    return 2;
+  }
+  auto mein = [&]() {
+    const bool ja = (u_zaehl++ % teil_n) == teil_k;
+    u_lief += ja;
+    return ja;
+  };
   k35::Arbeitsbestand ab("test_arr_huellkurve_null");
   if (!cdj::warp_werk_neu({})) std::printf("note: this build has no Bungee: the COMPLEX and TONES cases are skipped\n");
   const Huelle rampe = {{0.0, -30.0, 0}, {14.0, 0.0, 0}};
@@ -173,7 +194,8 @@ int main() {
     if (kind >= 3 && !cdj::warp_werk_neu({})) continue;
     for (double bpm : {128.0, 120.0}) {
       const std::string tag = std::string("test_arr_huellkurve_null_") + std::to_string(kind) + (bpm == 128.0 ? "a" : "b");
-      {  // 1. main probe, ramp
+      if (mein())
+      {  // 1. main probe, ramp and 3. negative control (one unit per path and tempo)
         Lauf1 l;
         aufbau(l, ab.pfad, (tag + "_r").c_str(), kind, bpm, rampe);
         const cdj::RenderErgebnis r = cdj::rendere(auftrag(*l.x, l.v, bpm));
@@ -191,7 +213,8 @@ int main() {
         std::printf("Case 3 (%s, render without the envelope against live with it, %.0f BPM): %s rest %.1f dB\n", kind_name(kind), bpm, cdj::null_urteil_text(ohne.urteil), ohne.rest_db);
         PRUEF(ohne.urteil == cdj::NullUrteil::rot && ohne.rest_db > -40.0);
       }
-      {  // 2. counter-check with the jump: the render gets the envelope 1/48000 s later
+      if (mein())
+      {  // 2. counter-check with the jump (the next unit): the render gets the envelope 1/48000 s later
         Lauf1 l;
         aufbau(l, ab.pfad, (tag + "_s").c_str(), kind, bpm, sprung);
         const cdj::NullErgebnis gleich = vergleiche(l.v, cdj::rendere(auftrag(*l.x, l.v, bpm)));
@@ -206,6 +229,7 @@ int main() {
       }
     }
   }
+  if (mein())
   {  // 2b. the ramp alone: a shift of 1 sample is already red (hold steps of 0.03 dB move by a sample): -69.4 dB measured
     Lauf1 l;
     aufbau(l, ab.pfad, "test_arr_huellkurve_null_rs", 0, 128.0, rampe);
@@ -214,6 +238,7 @@ int main() {
     std::printf("Case 2b (plain, ramp shifted by 1 sample): %s rest %.1f dB\n", cdj::null_urteil_text(e.urteil), e.rest_db);
     PRUEF(e.urteil == cdj::NullUrteil::rot && e.rest_db >= cdj::NULL_SCHWELLE_DB && e.rest_db < -50.0);
   }
+  if (mein())
   {  // 4. silence in both runs: invalid, not passed
     Lauf1 l;
     aufbau(l, ab.pfad, "test_arr_huellkurve_null_still", 0, 128.0, {{0.0, -200.0, 0}, {17.0, -200.0, 0}});
@@ -221,5 +246,9 @@ int main() {
     std::printf("Case 4 (envelope -200 dB): %s cause %s\n", cdj::null_urteil_text(e.urteil), e.ursache.c_str());
     PRUEF(e.urteil == cdj::NullUrteil::ungueltig);
   }
+  // coverage: 5 paths x 2 tempi x 2 units + 2b + 4 = 22 units (2 x 2 x 2 = 8 of them need the Bungee build); the parts of one N are disjoint and add up
+  std::printf("TEIL %d/%d: %d of %d units\n", teil_k + 1, teil_n, u_lief, u_zaehl);
+  PRUEF(u_zaehl == (cdj::warp_werk_neu({}) ? 22 : 14));
+  PRUEF(u_lief > 0 || teil_n > u_zaehl);
   PRUEF_ENDE();
 }

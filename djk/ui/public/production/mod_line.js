@@ -16,13 +16,13 @@ const SEND_Z = /^send\.[A-Za-z][A-Za-z0-9_-]{0,31}$/, INSERT_Z = /^insert\.[A-Za
 const RACK_Z = /^rack\.m[1-4]$/, PLUGIN_Z = /^plugin\.[A-Za-z][A-Za-z0-9_-]{0,31}\.(?:0|[1-9][0-9]{0,4})$/;
 const art = (ziel) => (ziel === 'fader' || ziel === 'pan' ? ziel : /^geraet\./.test(ziel) ? 'geraet' : SEND_Z.test(ziel) ? 'send' : INSERT_Z.test(ziel) ? 'insert'
   : RACK_Z.test(ziel) ? 'rack' : PLUGIN_Z.test(ziel) ? 'plugin' : null);
-/** true when the page offers "+ Mod" on the shown target: fader, pan and device knobs of a track, the fader of a return; send.* on a track; insert.*, rack.* and plugin.* on any strip
+/** true when the page offers "+ Mod" on the shown target: fader, pan and device knobs of a track, the fader and pan of a return; send.* on a track; insert.*, rack.* and plugin.* on any strip
  *  (the server refuses what the strip does not carry: a host stage has no insert.* target, a mapped parameter is param_gemappt) */
 export const modZielOk = (strangArt, ziel) => {
   const a = art(ziel);
   if (a === 'insert' || a === 'rack' || a === 'plugin') return true;
   if (a === 'send') return strangArt === 'spur';
-  return strangArt === 'return' ? ziel === 'fader' : strangArt === 'spur' && a !== null;
+  return strangArt === 'return' ? (ziel === 'fader' || ziel === 'pan') : strangArt === 'spur' && a !== null;
 };
 /** the depth range of a target (= MOD_TIEFE of model.ts) or null */
 export const tiefeBereich = (ziel) => { const a = art(ziel); return a ? MOD_TIEFE[a] : null; };

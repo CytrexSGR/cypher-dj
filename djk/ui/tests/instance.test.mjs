@@ -1,4 +1,4 @@
-// Test-Instanz aus der Umgebung (Plan 2026-10-10-mediathek-browser, Task 2.0): CYPHERDJ_TEST_INSTANZ=a..i, Vorgabe h
+// Test-Instanz aus der Umgebung (Plan 2026-10-10-mediathek-browser, Task 2.0): CYPHERDJ_TEST_INSTANZ=a..m (j..m: shards of alles.sh), Vorgabe h
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -10,6 +10,9 @@ test('Vorgabe h (K 8000, Seite 55300), per Umgebung g (K 7000); Unsinn bricht ab
   const ohne = { ...process.env }; delete ohne.CYPHERDJ_TEST_INSTANZ;
   assert.deepEqual(JSON.parse(execFileSync(process.execPath, ['-e', `import(${JSON.stringify(hilfe)}).then((m) => console.log(JSON.stringify({ i: m.TEST_INSTANZ, k: m.K })))`], { env: ohne }).toString()), { i: 'h', k: 8000 });
   assert.deepEqual(lies({ CYPHERDJ_TEST_INSTANZ: 'g' }), { i: 'g', k: 7000 });
+  assert.deepEqual(lies({ CYPHERDJ_TEST_INSTANZ: 'j' }), { i: 'j', k: 10000 });   // the new shard letters: page port 57300, kernel stand-in 57100
+  assert.deepEqual(lies({ CYPHERDJ_TEST_INSTANZ: 'm' }), { i: 'm', k: 13000 });
+  assert.throws(() => lies({ CYPHERDJ_TEST_INSTANZ: 'n' }), /CYPHERDJ_TEST_INSTANZ/);
   assert.throws(() => lies({ CYPHERDJ_TEST_INSTANZ: 'z' }), /CYPHERDJ_TEST_INSTANZ/);
 });
 
@@ -20,13 +23,13 @@ test('Vorgabe h (K 8000, Seite 55300), per Umgebung g (K 7000); Unsinn bricht ab
 const stapelMit = (env) => JSON.parse(execFileSync(process.execPath, ['-e', `import(${JSON.stringify(hilfe)}).then((m) => console.log(JSON.stringify(m.STAPEL_INSTANZ)))`],
   { env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'CYPHERDJ_STAPEL_INSTANZ')), ...env }, stdio: ['ignore', 'pipe', 'pipe'] }).toString());
 test('STAPEL_INSTANZ: nie die eigene Test-Instanz, nie h, g oder i; die Kollisionen sind genau die dokumentierten', () => {
-  const bild = Object.fromEntries([...'abcdefgh'].map((b) => [b, stapelMit({ CYPHERDJ_TEST_INSTANZ: b })]));
+  const bild = Object.fromEntries([...'abcdefghjklm'].map((b) => [b, stapelMit({ CYPHERDJ_TEST_INSTANZ: b })]));
   for (const [b, s] of Object.entries(bild)) assert.notEqual(s, b, `${b}: der Prüfstapel nimmt nicht die Instanz der Server-Tests`);
   for (const [b, s] of Object.entries(bild)) assert.ok(/^[a-f]$/.test(s), `${b} → ${s}: weder h (Vorgabe) noch g (Abnahme) noch i (Browser-Probe)`);
   const je = {};
   for (const [b, s] of Object.entries(bild)) (je[s] ??= []).push(b);
   const kollisionen = Object.fromEntries(Object.entries(je).filter(([, q]) => q.length > 1).map(([z, q]) => [z, q.join('')]));
-  assert.deepEqual(kollisionen, { a: 'bg', f: 'eh' }, 'zwei Sessions teilen sich einen Stapel nur hier: b und g auf a, e und h auf f');
+  assert.deepEqual(kollisionen, { a: 'bg', c: 'dj', d: 'ck', e: 'fl', f: 'ehm' }, 'zwei Sessions teilen sich einen Stapel nur hier: b und g auf a, d und j auf c, c und k auf d, f und l auf e, e, h und m auf f');
   const ohne = { ...process.env }; delete ohne.CYPHERDJ_TEST_INSTANZ; delete ohne.CYPHERDJ_STAPEL_INSTANZ;
   assert.equal(JSON.parse(execFileSync(process.execPath, ['-e', `import(${JSON.stringify(hilfe)}).then((m) => console.log(JSON.stringify(m.STAPEL_INSTANZ)))`], { env: ohne }).toString()), 'f', 'Vorgabe h → f wie bisher');
 });

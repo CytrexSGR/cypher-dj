@@ -271,7 +271,7 @@ test('CUT AGAIN sends the method and count, shows the text, offers the original 
   const methode = () => knopf('schnitt-methode'), zahl = () => knopf('schnitt-zahl'), empf = () => knopf('schnitt-empf'), neu = () => knopf('schnitt-neu');
   // the controls show the cut: GRID, 16 slices, the count selector on, the sensitivity off
   assert.equal(methode().value, 'raster');
-  assert.deepEqual(methode().querySelectorAll('option').map((o) => o.textContent), ['GRID', 'HITS']);
+  assert.deepEqual(methode().querySelectorAll('option').map((o) => o.textContent), ['GRID', 'HITS', 'PAUSES', 'WORDS']);
   assert.equal(zahl().value, '16');
   assert.deepEqual(zahl().querySelectorAll('option').map((o) => o.value), ['4', '8', '16', '32', '64']);
   assert.ok(!zahl().disabled && empf().disabled);
@@ -322,8 +322,8 @@ test('a hand cut asks twice, and the first click disarms after 3 s', async () =>
   w.zeige(); await ruhe();
   const neu = () => knopf('schnitt-neu');
   const optionen = knopf('schnitt-methode').querySelectorAll('option');
-  assert.deepEqual(optionen.map((o) => o.textContent), ['GRID', 'HITS', 'HAND']);
-  assert.ok(optionen[2].disabled && !optionen[0].disabled, 'HAND is shown, not selectable');
+  assert.deepEqual(optionen.map((o) => o.textContent), ['GRID', 'HITS', 'PAUSES', 'WORDS', 'HAND']);
+  assert.ok(optionen[4].disabled && !optionen[0].disabled, 'HAND is shown, not selectable');
   assert.equal(knopf('schnitt-methode').value, 'hand');
   assert.ok(neu().disabled, 'no method to cut by chosen yet');
   knopf('schnitt-methode').value = 'raster'; knopf('schnitt-methode').dispatch('change');
@@ -504,4 +504,53 @@ test('a double click on a slice hears it once: the second click of the pair does
   klick(el, { detail: 1 }); klick(el, { detail: 2 }); el.dispatch('dblclick', { clientX: 30 }); await ruhe();
   assert.equal(POSTS('/sampler/hoeren').length, 1);
   assert.equal(POSTS('/sampler/marke').length, 1);
+});
+
+// P3 task 4: the speech methods
+const mitWorten = (n, extra = {}) => mit(n, { methode: 'wort', einheit: 'wort', worte: [[0, 5000, 'one'], [5625, 9000, 'two']], scheiben_text: Array.from({ length: n }, (_, i) => (i === 0 ? 'one' : i === 1 ? 'two' : '')), ...extra });
+
+test('PAUSES and WORDS: WORDS is disabled with a tooltip without worte; the ms input shows for PAUSES only, the unit toggle for WORDS only', async () => {
+  aufbau(zweiSpuren());
+  w.zeige(); await ruhe();
+  const methode = () => knopf('schnitt-methode'), pause = () => knopf('schnitt-pause'), einheit = () => knopf('schnitt-einheit'), neu = () => knopf('schnitt-neu');
+  const opt = methode().querySelectorAll('option');
+  assert.deepEqual(opt.map((o) => o.value), ['raster', 'anschlag', 'pause', 'wort']);
+  assert.ok(opt[3].disabled && !opt[2].disabled);
+  assert.match(opt[3].getAttribute('title'), /transcript/);
+  assert.ok(pause().hidden && einheit().hidden);
+  methode().value = 'pause'; methode().dispatch('change');
+  assert.ok(!pause().hidden && einheit().hidden);
+  assert.equal(pause().value, '120');
+  pause().value = '250'; pause().dispatch('input');
+  attrappe.antworten['POST /sampler/neu_schneiden'] = { j: { schnitt: mit(5, { methode: 'pause', pause_ms: 250, schwelle_db: -30 }), spuren: [], text: 'Cut again: 5 slices by pauses.' } };
+  setzeSchnitt('x', mit(5, { methode: 'pause', pause_ms: 250, schwelle_db: -30 }));
+  neu().dispatch('click'); await ruhe();
+  assert.deepEqual(letzter('POST /sampler/neu_schneiden').koerper, { id: 'x', methode: 'pause', pause_ms: 250 });
+  assert.equal(methode().value, 'pause'); assert.equal(pause().value, '250');
+  // a length outside 30..1000 is not sent
+  pause().value = '20'; pause().dispatch('input');
+  const n = POSTS('/sampler/neu_schneiden').length;
+  neu().dispatch('click'); await ruhe();
+  assert.equal(POSTS('/sampler/neu_schneiden').length, n);
+});
+
+test('WORDS: a cut with worte offers it, the unit is sent, and each slice shows its word as the title', async () => {
+  aufbau(zweiSpuren(), { schnitte: { x: mitWorten(4, { einheit: 'silbe' }), y: schnittJson('y', 8) } });
+  w.zeige(); await ruhe();
+  const methode = () => knopf('schnitt-methode'), einheit = () => knopf('schnitt-einheit'), pause = () => knopf('schnitt-pause');
+  assert.ok(!methode().querySelectorAll('option').find((o) => o.value === 'wort').disabled);
+  assert.equal(methode().value, 'wort'); assert.equal(einheit().value, 'silbe');
+  assert.ok(!einheit().hidden && pause().hidden);
+  assert.deepEqual(einheit().querySelectorAll('option').map((o) => o.textContent), ['WORD', 'SYLLABLE']);
+  assert.match(scheibeEl(0).getAttribute('title'), /^one · /);
+  assert.match(scheibeEl(1).getAttribute('title'), /^two · /);
+  assert.equal(scheibeEl(2).getAttribute('title'), scheibeEl(3).getAttribute('title'));
+  einheit().value = 'wort'; einheit().dispatch('change');
+  attrappe.antworten['POST /sampler/neu_schneiden'] = { j: { schnitt: mitWorten(4), spuren: [], text: 'Cut again: 4 slices by words.' } };
+  knopf('schnitt-neu').dispatch('click'); await ruhe();
+  assert.deepEqual(letzter('POST /sampler/neu_schneiden').koerper, { id: 'x', methode: 'wort', einheit: 'wort' });
+  // a plain grid cut: no word titles
+  aufbau(zweiSpuren());
+  w.zeige(); await ruhe();
+  assert.match(scheibeEl(0).getAttribute('title'), /^Click to hear/);
 });

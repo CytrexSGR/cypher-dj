@@ -31,7 +31,8 @@ const char* const MAPPING = R"({"version":1,"geraet":"test","quelle_port":"q",
   {"nachricht":{"typ":"note","kanal":1,"nr":44},"ziel":"deck/1/play","art":"taste"},
   {"nachricht":{"typ":"cc","kanal":3,"nr":50},"ziel":"strom/5/bk/3","art":"taste","stufen":3},
   {"nachricht":{"typ":"cc","kanal":0,"nr":9},"ziel":"deck/1/fader","art":"absolut"},
-  {"nachricht":{"typ":"note","kanal":3,"nr":51},"ziel":"strom/5/bk/4","art":"taste","stufen":16}]})";
+  {"nachricht":{"typ":"note","kanal":3,"nr":51},"ziel":"strom/5/bk/4","art":"taste","stufen":16},
+  {"nachricht":{"typ":"cc","kanal":3,"nr":52},"ziel":"strom/5/bk/5","art":"taste","stufen":2}]})";
 
 // Ein Stellwerk an einer simulierten Uhr (128 BPM), Zyklen zu 256 Samples; MIDI geht wie im Kern hinein
 struct Kern {
@@ -57,8 +58,9 @@ struct Kern {
     if (u->ereignis(d, 3, sw->jetzt(), static_cast<uint32_t>(sample - sw->jetzt()), 256, &aus) != 1) return;
     const int reg = m->eintrag[aus.eintrag].regler;   // -1 bei Deck, Tempo, Taste
     Griff g{};
-    if (zu_griff(aus, *m, reg >= 0 ? sw->wert(reg) : 0.0f, &g)) sw->hand(g);
+    if (zu_griff(aus, *m, reg >= 0 ? sw->wert(reg) : 0.0f, &g, &merker, sw->jetzt())) sw->hand(g);
   }
+  StufenMerker merker;
   void bis(int64_t s) {
     while (sw->jetzt() < s) {
       sw->prozess(sw->jetzt(), 256);
@@ -193,6 +195,81 @@ FALL(stufen_taste_geht_reihum_und_springt_zurueck) {
   k.midi(t + 3000, 0x92, 51, 100);
   k.bis(t + 5000);
   PRUEFE_NAH(k.sw->wert(r2), 0.0, 1e-5);
+}
+
+FALL(stufen_n2_wechselt_zwischen_zwei_stellungen) {
+  // stufen 2: 0 -> 1 -> 0; a value between the two steps rounds to the nearer one first (0.6 -> 1 -> next is 0)
+  Kern k;
+  const int r = k.r("strom/5/bk/5");
+  k.sw->setze_direkt(r, 0.0f);
+  const double soll[] = {1.0, 0.0, 1.0, 0.0};
+  int64_t t = 1000;
+  for (double s : soll) {
+    k.midi(t, 0xB2, 52, 127);
+    k.bis(t + 2000);
+    PRUEFE_NAH(k.sw->wert(r), s, 1e-5);
+    t += 3000;
+  }
+  k.sw->setze_direkt(r, 0.6f);
+  k.midi(t, 0xB2, 52, 127);
+  k.bis(t + 2000);
+  PRUEFE_NAH(k.sw->wert(r), 0.0, 1e-5);
+}
+
+FALL(zwei_stufen_tasten_im_selben_zyklus_zaehlen_zweimal) {
+  // two presses of a stufen key before one process call = two steps (cycle 1024..1279: samples 1030 and 1100)
+  Kern k;
+  const int r = k.r("strom/5/bk/3");   // stufen 3: 0, 0.5, 1
+  k.sw->setze_direkt(r, 0.0f);
+  k.midi(1030, 0xB2, 50, 127);
+  k.midi(1100, 0xB2, 50, 127);
+  k.bis(3000);
+  PRUEFE_NAH(k.sw->wert(r), 1.0, 1e-5);
+  // two steps across the wrap: 0.5 -> 1 -> 0
+  k.sw->setze_direkt(r, 0.5f);
+  k.midi(4100, 0xB2, 50, 127);
+  k.midi(4150, 0xB2, 50, 127);
+  k.bis(6000);
+  PRUEFE_NAH(k.sw->wert(r), 0.0, 1e-5);
+  // from the last step: 1 -> 0 -> 0.5 (a clamped relative grip would stop at 0)
+  k.sw->setze_direkt(r, 1.0f);
+  k.midi(7100, 0xB2, 50, 127);
+  k.midi(7150, 0xB2, 50, 127);
+  k.bis(9000);
+  PRUEFE_NAH(k.sw->wert(r), 0.5, 1e-5);
+  // three presses in one cycle on 16 steps, and a press with its release in between changes nothing more
+  const int r2 = k.r("strom/5/bk/4");
+  k.sw->setze_direkt(r2, 0.0f);
+  k.midi(10100, 0x92, 51, 100);
+  k.midi(10110, 0x82, 51, 0);
+  k.midi(10120, 0x92, 51, 100);
+  k.midi(10130, 0x92, 51, 100);
+  k.bis(12000);
+  PRUEFE_NAH(k.sw->wert(r2), 3.0 / 15.0, 1e-5);
+  // the next cycle starts from the real value again
+  k.midi(13000, 0x92, 51, 100);
+  k.bis(15000);
+  PRUEFE_NAH(k.sw->wert(r2), 4.0 / 15.0, 1e-5);
+}
+
+FALL(stufen_taste_in_laufender_rampe_bricht_den_plan_und_haelt_mensch) {
+  // teil_rampe on a stufen target (strom/5/bk/3, 0 -> 1 over 32 beats from beat 0): a press mid-ramp cancels the plan at the press sample,
+  // the holder becomes mensch, and the step is taken from the current ramp value, not from the plan's end
+  Kern k;
+  const int r = k.r("strom/5/bk/3");
+  k.sw->setze_direkt(r, 0.0f);
+  k.sw->teil(stellwerk::TeilBefehl{9, stellwerk::Quelle::cypher, "p", 0, "strom/5/bk/3", 0.0, 32.0, 1.0f, 0, 0, "", ""});
+  const int64_t druck = 400000;   // mid-ramp (32 beats at 128 BPM = 720000 samples)
+  k.midi(druck, 0xB2, 50, 127);
+  k.bis(druck + 20000);
+  PRUEFE_GLEICH(k.quittung(9, stellwerk::Status::abgebrochen), druck);
+  PRUEFE_GLEICH(k.quittung(9, stellwerk::Status::fertig), -1);
+  PRUEFE(k.sw->halter(r).art == stellwerk::HalterArt::mensch);
+  const double w = k.sw->wert(r);
+  const bool auf_stufe = std::fabs(w - 0.0) < 1e-5 || std::fabs(w - 0.5) < 1e-5 || std::fabs(w - 1.0) < 1e-5;
+  PRUEFE(auf_stufe);
+  k.bis(900000);   // the plan stays cancelled: the value does not run on to 1
+  PRUEFE_NAH(k.sw->wert(r), w, 1e-5);
 }
 
 FALL(kanal_0_eintrag_nimmt_den_ersten_wert_nur_als_stellung) {

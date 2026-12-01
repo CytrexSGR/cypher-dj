@@ -132,7 +132,7 @@ test('refusals of mod_neu: ranges, takt and hz together, bad and duplicate targe
   lehntAb(p, b({ ziele: [fader('s1'), fader('s1', 2)] }), 'argument_ungueltig');
   // targets this slice does not take, unknown strips, device targets that the device does not have
   for (const z of [{ strang_id: 's9', ziel: 'fader', tiefe: 1 }, { strang_id: 's1', ziel: 'mute', tiefe: 1 },
-    { strang_id: 'r1', ziel: 'pan', tiefe: 0.5 }, { strang_id: 'master', ziel: 'fader', tiefe: 1 },
+    { strang_id: 'r1', ziel: 'mute', tiefe: 1 }, { strang_id: 'master', ziel: 'fader', tiefe: 1 },
     { strang_id: 's1', ziel: 'geraet.k3', tiefe: 0.5 }, { strang_id: 's4', ziel: 'geraet.k3', tiefe: 0.5 },
     { strang_id: 's5', ziel: 'geraet.cutoff', tiefe: 0.5 }, { strang_id: 's1', ziel: 'send.r1', tiefe: 1 },
     { strang_id: 's1', ziel: 'rack.m1', tiefe: 0.5 }, { strang_id: 's1', ziel: 'plugin.i1.3', tiefe: 0.5 }]) {

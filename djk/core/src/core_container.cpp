@@ -75,6 +75,41 @@ void Kern::container_fuellen(int m) noexcept {
   }
 }
 
+// P3 T1: the DJ key of each container is what it hears from its PLAYER (the module part is the arrangement's own output, a cycle: never a key). Steady player: the player buffer
+// itself (pointer, bit-identical to the binding before); steady modul or leer: nullptr, the arrangement's silent key; during a blend: the player times the player weight, stepped
+// exactly like container_fuellen (the sample first, then the step) from the weight this sub-block starts with. The weight is NOT stored: container_fuellen steps the real one later
+// in the same sub-block. Like the container input before it, the key excludes the loudness calibration auto_g. Real-time: pointer stores, in a blend at most 2 x m multiplies.
+void Kern::container_schluessel(int m) noexcept {
+  for (int c = 0; c < PULT_CONTAINER; ++c) {
+    const int p = PULT_CONTAINER_PLAYER[c] - 1;
+#ifdef CYPHERDJ_MUTATION_CONTAINER_SCHLUESSEL_PLAYER   // error case: the old fixed binding, the key stays the player buffer whatever the container hears
+    schl_l_[c] = quell_.player_l[p];
+    schl_r_[c] = quell_.player_r[p];
+    continue;
+#endif
+    const int zp = container_art_[c] == CONTAINER_ART_PLAYER ? CONTAINER_BLENDE : 0;
+    int g = container_gp_[c];
+    if (g == zp) {
+      schl_l_[c] = g > 0 ? quell_.player_l[p] : nullptr;
+      schl_r_[c] = g > 0 ? quell_.player_r[p] : nullptr;
+      continue;
+    }
+    constexpr float EINS = 1.0f / static_cast<float>(CONTAINER_BLENDE);
+    const float* pl = quell_.player_l[p];
+    const float* pr = quell_.player_r[p];
+    float* kl = schl_cont_l_[c];
+    float* kr = schl_cont_r_[c];
+    for (int i = 0; i < m; ++i) {
+      const float w = static_cast<float>(g) * EINS;
+      kl[i] = pl[i] * w;
+      kr[i] = pr[i] * w;
+      if (g != zp) g += g < zp ? 1 : -1;
+    }
+    schl_l_[c] = kl;
+    schl_r_[c] = kr;
+  }
+}
+
 // player d (0-based) is what its container hears: the container whose PULT_CONTAINER_PLAYER is d + 1 has art player
 bool Kern::player_gehoert(int d) const noexcept {
   for (int c = 0; c < PULT_CONTAINER; ++c)

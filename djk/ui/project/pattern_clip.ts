@@ -15,7 +15,7 @@ export interface MusterErgebnis {
   ereignisse: MusterEreignis[]; stetig: string[]; komplex: string[]; hinweise: string[];
 }
 export interface MusterFehlschlag { ok: false; grund: string; fehler: string }
-export interface KitKlang { note: number; name: string }
+export interface KitKlang { note: number; name: string; tasten?: [number, number] }
 
 // --- the mapping table (muster_zuordnung.json) --------------------------------------------------------------------------------------
 export type Umrechnung =
@@ -37,12 +37,14 @@ export function ladeZuordnung(): Tabelle {
 
 // --- result -----------------------------------------------------------------------------------------------------------------------------
 export interface MusterNote { beat: number; laenge: number; ton: number; vel: number }
+export type OhneZielGrund = 'kein_filter' | 'kein_send' | 'kein_kit_parameter';
 export interface MusterClip {
   noten: MusterNote[]; huellkurven: Huellkurve[]; ohne_ziel: string[]; hinweise: string[];
-  ohne_ziel_gruende?: Record<string, 'kein_filter' | 'kein_send'>;   // only the fields of ohne_ziel that have a reason
+  ohne_ziel_gruende?: Record<string, OhneZielGrund>;   // only the fields of ohne_ziel that have a reason
 }
 export interface MusterAblehnung { grund: string; text: string }
 
+const KIT_FELDER = new Set(['begin', 'end', 'speed', 'cut', 'unit', 'attack', 'release']);
 const MIN_LAENGE = 1 / 64;
 const runde6 = (x: number): number => Math.round(x * 1e6) / 1e6;
 const klemme = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x));
@@ -81,10 +83,13 @@ export function wendeMusterAn(erg: MusterErgebnis, spur: Spur, klaenge: readonly
   const quellEnde = erg.loop_beats ?? erg.laenge_beats;
 
   // which Strudel fields the notes consume; the rest goes through the table or into ohne_ziel
-  const verbraucht = new Set<string>(kit ? ['s', 'n', 'velocity', 'gain', 'clip'] : ['note', 'n', 'freq', 'velocity', 'gain', 'clip']);
+  // On a kit track the per-note sample settings (begin, end, speed, cut, unit, attack, release) play only on live streams: they are
+  // refused with a reason, not mapped (P3-kit T3). note/freq become the key of a sound with `tasten`.
+  const verbraucht = new Set<string>(kit ? ['s', 'n', 'velocity', 'gain', 'clip', 'note', 'freq'] : ['note', 'n', 'freq', 'velocity', 'gain', 'clip']);
   const gainAlsKurve = stetig.has('gain') && tabelle.felder.gain !== undefined && tabelle.felder.gain.nur_stetig === true;
   if (gainAlsKurve) verbraucht.delete('gain');
 
+  const gruende: Record<string, OhneZielGrund> = {};
   const noten: MusterNote[] = [];
   let verworfen = 0;
   if (kit) {
@@ -111,9 +116,29 @@ export function wendeMusterAn(erg: MusterErgebnis, spur: Spur, klaenge: readonly
     for (const e of erg.ereignisse) {
       const bank = baenke.get(e.werte.s as string)!;
       const n = Math.max(0, Math.floor(Number(e.werte.n ?? 0)) || 0) % bank.length;
+      const klang = bank[n];
       // like the erzeuger on a kit target (planner.mjs)
       const g = !gainAlsKurve && zahl(e.werte.gain) ? e.werte.gain : zahl(e.werte.velocity) ? e.werte.velocity : 1;
-      noten.push({ beat: e.beat, laenge: e.laenge * (zahl(e.werte.clip) ? e.werte.clip : 1), ton: bank[n].note, vel: g });
+      let ton = klang.note;
+      const mitNote = e.ton !== null && (e.werte.note !== undefined || e.werte.freq !== undefined);
+      if (mitNote) {
+        // note c3 (MIDI 48) is 12 semitones above the sound's own pitch (36); with `tasten` that is the key (note + 12) of the sound's range
+        if (klang.tasten) {
+          const t = klang.note + (e.ton! - 36);
+          if (t < klang.tasten[0] || t > klang.tasten[1]) {
+            return {
+              grund: 'klang_ausserhalb_tasten',
+              text: `sound ${klang.name} of kit ${kitName ?? ''} plays the keys ${klang.tasten[0]}..${klang.tasten[1]}; `
+                + `the note ${e.ton} asks for the key ${t}. `
+                + 'Write a note inside that range, or widen tasten (kits klang_einstellen)',
+            };
+          }
+          ton = t;
+        } else {
+          for (const f of ['note', 'freq']) if (e.werte[f] !== undefined) { ohne.add(f); gruende[f] = 'kein_kit_parameter'; }
+        }
+      }
+      noten.push({ beat: e.beat, laenge: e.laenge * (zahl(e.werte.clip) ? e.werte.clip : 1), ton, vel: g });
     }
   } else {
     for (const e of erg.ereignisse) {
@@ -145,8 +170,8 @@ export function wendeMusterAn(erg: MusterErgebnis, spur: Spur, klaenge: readonly
   for (const e of erg.ereignisse) for (const k of Object.keys(e.werte)) if (!verbraucht.has(k)) felder.add(k);
   const huellkurven: Huellkurve[] = [];
   const belegt = new Set<string>();
-  const gruende: Record<string, 'kein_filter' | 'kein_send'> = {};
   for (const feld of [...felder].sort()) {
+    if (kit && KIT_FELDER.has(feld)) { ohne.add(feld); gruende[feld] = 'kein_kit_parameter'; continue; }
     const wahl = ziele?.(feld);
     if (wahl && 'grund' in wahl) { ohne.add(feld); gruende[feld] = wahl.grund; hinweise.push(wahl.text); continue; }
     const z = wahl ?? tabelle.felder[feld];

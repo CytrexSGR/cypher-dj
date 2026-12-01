@@ -348,9 +348,10 @@ export const MUSTER_CODE_MAX = 8192;
 // abdruck: fingerprint of the notes and envelopes as the pattern made them (pattern_clip.ts musterAbdruck); a later difference means hand work
 // loop_takte / phase_takte (a song draft clip, stage 2): the loop of the jam in bars and the bar of that loop where clip beat 0 starts; both or neither
 const MUSTER_FELDER = ['code', 'ohne_ziel', 'abdruck', 'hand', 'loop_takte', 'phase_takte'];
-export const MUSTER_LOOP_TAKTE = [1, 2, 4, 8, 16];
+// every whole number of bars 1..32 (the jam is 32 bars; older projects only hold 1/2/4/8/16, all still valid)
+export const MUSTER_LOOP_TAKTE: readonly number[] = Array.from({ length: 32 }, (_, i) => i + 1);
 export interface MusterHerkunft {
-  code: string; ohne_ziel?: string[]; abdruck?: string; hand?: true; loop_takte?: 1 | 2 | 4 | 8 | 16; phase_takte?: number;
+  code: string; ohne_ziel?: string[]; abdruck?: string; hand?: true; loop_takte?: number; phase_takte?: number;
 }
 export function musterPruefung(x: unknown): { grund: string; text: string } | null {
   const ab = (grund: string, text: string) => ({ grund, text });
@@ -370,7 +371,7 @@ export function musterPruefung(x: unknown): { grund: string; text: string } | nu
   if ('loop_takte' in x !== 'phase_takte' in x) return ab('argument_ungueltig', 'muster.loop_takte and muster.phase_takte: both or neither');
   if ('loop_takte' in x) {
     if (typeof x.loop_takte !== 'number' || !MUSTER_LOOP_TAKTE.includes(x.loop_takte)) {
-      return ab('argument_ungueltig', `muster.loop_takte: one of ${MUSTER_LOOP_TAKTE.join(', ')} expected`);
+      return ab('argument_ungueltig', 'muster.loop_takte: a whole number of bars 1..32 expected');
     }
     if (typeof x.phase_takte !== 'number' || !Number.isInteger(x.phase_takte) || x.phase_takte < 0 || x.phase_takte >= x.loop_takte) {
       return ab('argument_ungueltig', 'muster.phase_takte: a whole number 0 <= phase_takte < loop_takte expected');
@@ -745,11 +746,14 @@ export const HARMONIE_MAX = 512;
 
 /** A named point on the arrangement timeline (project/marker.ts): stored sorted by beat, one per beat, ids m<n>. */
 export interface Marker { id: string; beat: number; name: string; farbe?: number }
+/** A note at a beat of the arrangement (project/kommentar.ts): stored sorted by beat, ids k<n>, text 1..280 characters, zeit ISO (UTC), quelle = who wrote
+ *  it, erledigt only when true. Andreas leaves them while listening; the AI instance reads and closes them (hand tool proj_kommentare). */
+export interface Kommentar { id: string; beat: number; text: string; zeit: string; quelle: Herkunft; erledigt?: true }
 export interface AbgabeMeta { titel?: string; kuenstler?: string; album?: string; jahr?: number; genre?: string; isrc?: string }
 export interface Projekt {
   format: typeof FORMAT; name: string; rev: number; wiedergabe_rev: number; tempo_bpm: number; taktart: [number, number];
   naechste_id?: { spur?: number; clip?: number; gruppe?: number; lane?: number; return?: number; insert?: number; take?: number; verbund?: number;
-    zelle?: number; szene?: number; marker?: number; mod?: number };
+    zelle?: number; szene?: number; marker?: number; mod?: number; kommentar?: number };
   naechste_noten_id?: number;
   loop: { an: boolean; von_beat: number; bis_beat: number };
   metronom: { an: boolean; pegel_db: number; ziel: 'master' | 'cue' };
@@ -770,6 +774,8 @@ export interface Projekt {
   abgabe_meta?: AbgabeMeta;   // release metadata for the tags of delivery files (project/abgabe.ts): only in /2, never empty, absent when no field is set
   session?: SessionEinstellung;   // session view: global grid and the 8 scenes; only in a live project, written with the first session command
   marker?: Marker[];        // arrangement markers (project/marker.ts): current format /3, not in the live container, never empty; no part of the playback
+  // arrangement comments (project/kommentar.ts): optional (older projects have none), not in the live container, never empty; no part of the playback
+  kommentare?: Kommentar[];
   szenen?: (Szene | null)[];   // SEQ scenes (project/commands_szenen.ts): exactly SZENEN_SLOTS entries when present, absent until the first save; only in /2
   modulatoren?: Modulator[];   // strand 6: project-level modulators (commands_auto.ts mod_*), current format /3 only, never empty
 }

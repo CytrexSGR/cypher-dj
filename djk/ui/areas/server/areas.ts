@@ -35,6 +35,7 @@ import { versionenBereich } from '../proj/versionen.ts';
 import { rettungBereich, starteRettung, gerettetListe as gerettetListeVon } from '../proj/recording_rettung.ts';
 import { stemsBereich } from '../proj/stems.ts';
 import { notenBereich } from '../proj/notes.ts';
+import { grooveBereich, type GrooveOptionen } from '../proj/reference_groove.ts';
 import { NotenRender } from '../proj/notes_render.ts';
 import { speichereModul, modulBasis } from '../../project/module_storage.ts';
 import { bibliothekBereich } from '../live/library.ts';
@@ -44,6 +45,8 @@ import { samplerBereich, schnittKurz } from '../sampler/area.ts';
 import { legeKitAusAudio } from '../../sampler/kit.ts';
 import { wavKopf } from '../../project/recording.ts';
 import { samplerKitBereich } from '../sampler/kit_routes.ts';
+import { scheibenSpurBereich } from '../sampler/scheiben_track_routes.ts';
+import { voxBereich } from '../sampler/vox_routes.ts';
 import { portabelBereich } from '../proj/portabel_routes.ts';
 import { kitsBereich } from '../kits/area.ts';
 import { mitschnittBereich } from '../mitschnitt/area.ts';
@@ -116,7 +119,7 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
   // browser plan 2: GET /proj/dateien and the project file actions. The recovered-take listing is plan 4's (areas/proj/recording_rettung.ts); a test may hand a stub through opt.proj.
   this.router.melde(dateienBereich(this.bereichKontext(), this.proj.zugang, { quellPfad: (sha, hinweis) => this.proj.sitzung.quellePfadVon(sha, hinweis),
     katalogName: (sha) => this.proj.sitzung.katalogQuelle(sha)?.name ?? null, katalogDa: () => fs.existsSync(opt.katalog ?? katalogVorgabe(opt.mediathek ?? mediathekVorgabe())), wurzel: () => opt.proj?.wurzel ?? projektWurzelVorgabe(inst),
-    arbeitLaeuft: (opt.proj as { arbeitLaeuft?: () => boolean } | undefined)?.arbeitLaeuft ?? (() => this.ausgabe.ausgabe.zustand().lauf !== null || this.stems.stems.laeuft() || this.noten.analyse.laeuft()),   // a test may hand a stub
+    arbeitLaeuft: (opt.proj as { arbeitLaeuft?: () => boolean } | undefined)?.arbeitLaeuft ?? (() => this.ausgabe.ausgabe.zustand().lauf !== null || this.stems.stems.laeuft() || this.noten.analyse.laeuft() || this.groove.analyse.laeuft()),   // a test may hand a stub
     gerettetListe: (opt.proj as { gerettetListe?: (ordner: string) => Promise<{ datei: string; spur_id: string; gerettet: true }[]> } | undefined)?.gerettetListe ?? ((o) => gerettetListeVon(o, (z) => opt.log?.(z))) }));
   this.ausgabe = ausgabeBereich(this.bereichKontext(), this.proj.zugang, { wirtOrdner: () => this.wirtBasis(),
     katalogPfad: (sha) => this.proj.sitzung.katalogQuelle(sha),
@@ -141,6 +144,10 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
     ...(notenOpt.killMs !== undefined ? { killMs: notenOpt.killMs } : {}) });
   this.noten = notenBereich(this.bereichKontext(), this.proj.zugang, { ...notenOpt, render: this.notenRender });   // note editor B2: /proj/noten/*
   this.router.melde(this.noten);
+  // P3-ref T4: /analyse/referenz/groove and /analyse/referenz/kicks (the Python modules of werkstatt on the stems of a group); a test may hand a runner through opt.proj.groove
+  this.groove = grooveBereich(this.bereichKontext(), this.proj.zugang, { python, cwd: REPO_PFADE.werkstatt, stemsLaeuft: () => this.stems.stems.laeuft(),
+    quellPfad: (sha, hinweis) => this.proj.sitzung.quellePfadVon(sha, hinweis), ...(opt.proj as { groove?: Partial<GrooveOptionen> } | undefined)?.groove });
+  this.router.melde(this.groove);
   this.router.melde(liveBereich(this.bereichKontext(), this.proj.zugang, this.stems.stems, {   // plan live-module task 2: /modul/export, /modul/stems, /modul/stand
     loopOrdner: () => this.loopOrdner(),   // task 10: POST /modul/loop reads the loop library
     kanalOffen: (k) => this.kanalGeoeffnet(k),   // DJ view places task 7: an open channel refuses the export (PFL is no reason; a planned or running ramp counts)
@@ -191,6 +198,11 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
   this.router.melde(samplerBereich(this.bereichKontext(), { sitzung: this.proj.sitzung, zugang: this.proj.zugang, katalog: this.katalog,
     get ordner() { return opt.samplerOrdner; }, get loops() { return opt.loops ?? loopOrdnerVorgabe(inst); }, get module() { return modulBasisVon(opt.modulOrdner, inst); } }));
   this.router.melde(samplerKitBereich(this.bereichKontext(), { get ordner() { return opt.samplerOrdner; } }));   // sampler B task 2: /sampler/kit/vorschlag, /sampler/kit
+  this.router.melde(scheibenSpurBereich(this.bereichKontext(), { sitzung: this.proj.sitzung, zugang: this.proj.zugang,   // slice to track on a production project: /sampler/scheiben_spur
+    get ordner() { return opt.samplerOrdner; }, get loops() { return opt.loops ?? loopOrdnerVorgabe(inst); }, get module() { return modulBasisVon(opt.modulOrdner, inst); } }));
+  this.vox = voxBereich(this.bereichKontext(), { python, cwd: REPO_PFADE.werkstatt, get ordner() { return opt.samplerOrdner; },   // P3 vox: /vox/transkript, /vox/regionen, /vox/woerter, /vox/loop
+    get loops() { return opt.loops ?? loopOrdnerVorgabe(inst); }, get module() { return modulBasisVon(opt.modulOrdner, inst); }, get vox() { return opt.vox; } });
+  this.router.melde(this.vox);
   // browser plan 5: /kits (list, export, import; rename, copy, delete, preview and from-folder follow); the same kit folder as the sampler kit route
   this.router.melde(kitsBereich(this.bereichKontext(), { kitsOrdner: opt.kits ?? kitsOrdnerVorgabe(), projektOrdner: () => this.proj.zugang.offen()?.ordner ?? null, port: () => this.opt.port,
     projekteWurzel: () => this.opt.proj?.wurzel ?? projektWurzelVorgabe(instanz()),
@@ -214,7 +226,8 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
     geraetFenster: (id, d, q) => this.proj.sitzung.geraetFenster(id, d, q) }, { port: () => this.opt.port, erlaubt: () => erlaubteWurzeln() }));   // 1.11 task 10; plan 6: plugin folders (the roots of the folder picker): /plugins, the parameter list and the window
   let controllerAnstoss: () => void = () => {};   // set below: the devices file may change a place's follow flag or its device
   this.router.melde(geraeteBereich(this.bereichKontext(), { ...(opt.geraete ?? {}), beiAenderung: () => controllerAnstoss() }));   // I08: /geraete
-  const lernBereich = lernenBereich(this.bereichKontext(), opt.lernen ?? {});
+  let pultKarte: PultKarte | null = null;   // built below; the learn flow asks it for the resolved name of a table it has just written
+  const lernBereich = lernenBereich(this.bereichKontext(), { ...(opt.lernen ?? {}), kartenName: (n) => pultKarte?.lernName(n) ?? n });
   this.router.melde(lernBereich);   // S19: /lernen
   this.proj.sitzung.reglerLernen = { pruefeBereit: () => lernBereich.pruefeBereit(), arme: (p) => lernBereich.arme(p), wartet: () => lernBereich.wartet(),
     abbrechen: () => lernBereich.abbrechen(), loesche: (p) => lernBereich.loesche(p),
@@ -223,9 +236,9 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
   const controller = controllerBereich(this.bereichKontext(), lernBereich, { geraeteKonfig: opt.lernen?.geraeteKonfig, werk: opt.lernen?.werkOrdner, nutzer: opt.lernen?.presetOrdner, zugang: this.proj.zugang, tasten: tastenArm });
   this.router.melde(controller);
   // the desk map with erz/<n> resolved onto the strom tracks of the strudel module (pult_map.ts): loaded again whenever the project changes
-  const pultKarte = new PultKarte(this.bereichKontext(), { ordner: lernBereich.speicher.ordner, pult: () => aktivesPult(inst), graphArt: (k) => this.graphArt(k) });
-  this.proj.zugang.beiStand(() => { void pultKarte.abgleich(); });
-  this.router.melde(pultBereich(this.bereichKontext(), { zugang: this.proj.zugang, pult: () => aktivesPult(inst), karte: pultKarte }));   // the APC20 in PRODUCTION: /controller/ansicht, /controller/pult (pult_production.ts)
+  const karte = pultKarte = new PultKarte(this.bereichKontext(), { ordner: lernBereich.speicher.ordner, pult: () => aktivesPult(inst), graphArt: (k) => this.graphArt(k) });
+  this.proj.zugang.beiStand(() => { void karte.abgleich(); });
+  this.router.melde(pultBereich(this.bereichKontext(), { zugang: this.proj.zugang, pult: () => aktivesPult(inst), karte }));   // the APC20 in PRODUCTION: /controller/ansicht, /controller/pult (pult_production.ts)
   controllerAnstoss = () => { void controller.anstoss(); };
   this.proj.zugang.beiStand(() => controllerAnstoss());
   this.router.melde(hostlernenBereich(this.bereichKontext(), lernBereich, { ordner: lernBereich.speicher.ordner }));   // host learn: /lernen/host, host_ziele.json next to lernen.json

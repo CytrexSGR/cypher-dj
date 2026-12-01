@@ -18,12 +18,13 @@ export interface ZielEingang {
 
 const EPS = 1e-9;
 
-// The CORE beat of the next project bar at least `vorlauf` (default vorlaufBeats(bpm)) ahead of kBeat; null = the transport does not play (apply at once).
+// THE bar clock of the studio (COMPARE in sound_bar.ts and the scene launch use this one function).
+// The CORE beat of the next project bar of `takt` beats at least `vorlauf` (default vorlaufBeats(bpm)) ahead of kBeat; null = the transport does not play
+// (apply at once) or the bar is not a length.
 // Seam rule: a bar target behind the loop end becomes the loop end itself when the loop length is not a whole number of bars (the bar grid
 // shifts after the seam); with a whole-bar loop the grid carries over and the target stays (the core beat K is continuous over the seam).
-export function szenenZielBeat(p: ZielEingang): number | null {
-  if (!p.laeuft) return null;
-  const takt = taktBeats(p.taktart);
+export function rasterZiel(p: ZielEingang, takt: number): number | null {
+  if (!p.laeuft || !(takt > 0)) return null;
   const frueh = p.kBeat + (p.vorlauf ?? vorlaufBeats(p.bpm)) - p.offset;          // earliest safe project beat, as if there were no seam
   let ziel = Math.ceil(frueh / takt - EPS) * takt;
   if (p.loopAn && ziel > p.loopBis + EPS && frueh <= p.loopBis + EPS) {
@@ -32,3 +33,6 @@ export function szenenZielBeat(p: ZielEingang): number | null {
   }
   return ziel + p.offset;
 }
+
+// The scene launch target: the bar of the open project's meter.
+export const szenenZielBeat = (p: ZielEingang): number | null => rasterZiel(p, taktBeats(p.taktart));

@@ -4,7 +4,7 @@ import {
   AUTO_ZIELE, MAX_LANES_PRO_SPUR, MAX_KETTEN_LANEN, istGeraetZiel, passtGeraetZiel, normalisiereLane, punktePruefung, istKettenZiel, istBlendZiel,
   istSendZiel, sendZielVon, sendZielBereich, istPluginZiel, pluginZielVon, pluginZielBereich, pluginLanen, MAX_PLUGIN_LANEN,
   blendPfad, zerlegeKettenZiel, kettenZielBereich, zielBereichVon, alleStraenge, type Lane, type Punkt, MAX_BEAT, insertWertParameter,
-  type InsertPoolArt, sucheStrang, makroFaehig, makroVon, istObjekt, neueId, sucheSpur, type InsertTraeger, type Return, type Spur,
+  type InsertPoolArt, sucheStrang, makroFaehig, makroVon, istObjekt, neueId, sucheSpur, type InsertTraeger, type Return, type Gruppe, type Spur,
   MAX_MODULATOREN, MOD_FELDER_NUR, MOD_TAKT_VORGABE, modulatorenPruefung, type Modulator,
 } from './model.ts';
 import { huellkurvePruefung, type Huellkurve } from './envelope.ts';
@@ -47,14 +47,17 @@ export const AUTO = {
         `${String(a.ziel)} (${AUTO_ZIELE.join(' | ')} | insert.<stage id>.<param> | rack.m1..m4 | send.<return id> | plugin.<host stage id>.<index>)`);
     }
     const s = strang as Spur;
-    // return fader lane: a return also takes `fader` (the volume of the return strip); the master and groups take no volume curve, and no
-    // other device target belongs to a return
+    // fader lane: a return or a group also takes `fader` (the volume of the strip); the master takes no volume curve, and no
+    // other device target belongs to a return or a group
     const istReturn = (p.returns ?? []).includes(strang as Return);
+    const istGruppe = (p.gruppen ?? []).includes(strang as Gruppe);
     const geraetig = !kettig && !pluginZiel && !istBlendZiel(a.ziel) && !istSendZiel(a.ziel);   // a device lane: fader, pan, mute, solo, geraet.*
-    if (geraetig && !(a.ziel === 'fader' && istReturn) && (strang === p.master || sucheSpur(p, kennung) !== strang)) {
+    if (geraetig && !((a.ziel === 'fader' && (istReturn || istGruppe)) || (a.ziel === 'pan' && istReturn))
+      && (strang === p.master || sucheSpur(p, kennung) !== strang)) {
       ab('ziel_unbekannt', a.ziel === 'fader'
-        ? `fader (the master and groups take no volume curve: a fader lane belongs to a track or a return; ${kennung} is neither)`
-        : `${String(a.ziel)} (a device lane belongs to a track${istReturn ? ' (a return takes a fader lane only)' : ''}; ${kennung} is not one)`);
+        ? `fader (the master takes no volume curve: a fader lane belongs to a track, a return or a group; ${kennung} is none of them)`
+        : `${String(a.ziel)} (a device lane belongs to a track`
+          + `${istReturn ? ' (a return takes a fader or pan lane only)' : istGruppe ? ' (a group takes a fader lane only)' : ''}; ${kennung} is not one)`);
     }
     if (geraetig && istGeraetZiel(a.ziel as string) && !(s.art === 'instrument' && passtGeraetZiel(a.ziel as string, s.geraet))) {
       ab('ziel_unbekannt', `${String(a.ziel)} (only on a track whose device has that parameter: RB-338 lautstaerke, cutoff, resonanz, env_mod; bk k1 to k64)`);

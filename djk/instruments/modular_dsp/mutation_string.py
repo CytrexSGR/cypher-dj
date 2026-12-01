@@ -8,7 +8,7 @@ A mutation is a list of (file, old, new) replacements; each old text must occur 
 import subprocess, sys, os, re
 ROOT = sys.argv[1]
 DSP = os.path.join(ROOT, "modular_dsp")
-SA = "src/saite.rs"; PR = "src/programm.rs"
+SA = "src/saite.rs"; PR = "src/programm/schritt.rs"
 M = [
  ("P1 textbook allpass coefficient (1 - D) / (1 + D)", [(SA, ".min_by(|x, y| (x - eta0).abs().total_cmp(&(y - eta0).abs()))?;", ".min_by(|x, y| (x - eta0).abs().total_cmp(&(y - eta0).abs())).map(|_| (1.0 - delta) / (1.0 + delta))?;")], "--test saite tonhoehe"),
  ("P2 tuning on the unit circle (phase delay of L and allpass coefficient at w0, not at the pole)", [(SA, "let rest = d + (1.0 / (1.0 + a * u)).arg() / w;", "let rest = d - pol(-a, w).0 + 0.0 * (1.0 / (1.0 + a * u)).arg();"),
@@ -35,7 +35,7 @@ M = [
  ("B1 noise burst ignores brightness", [(SA, "self.ek = if hell >= 1.0 { 1.0 } else { 1.0 - (-std::f32::consts::TAU * fc / sr).exp() };", "self.ek = if hell >= 1.0 { 1.0 } else { 1.0 + 0.0 * fc };")], "--test saite hell_macht"),
  ("Z1 zuruecksetzen leaves the delay line", [(SA, "        self.buf.iter_mut().for_each(|x| *x = 0.0);\n", "")], "--test arten zuruecksetzen_gleich_frisch"),
  ("Z2 zuruecksetzen leaves the noise generator", [(SA, "        self.zufall = if s == 0 { 0x2545_F491 } else { s };\n        self.kz", "        if self.zufall == 1 { self.zufall = if s == 0 { 0x2545_F491 } else { s }; }\n        self.kz")], "--test arten zuruecksetzen_gleich_frisch"),
- ("Z3 no reset arm in programm.rs", [(PR, "Schritt::Saite { s, e, .. } => s.iter_mut().enumerate().for_each(|(i, v)| v.zuruecksetzen(i, e)),", "Schritt::Saite { .. } => {}")], "--test arten zuruecksetzen_gleich_frisch"),
+ ("Z3 no reset arm in programm/schritt.rs", [(PR, "Schritt::Saite { s, e, .. } => s.iter_mut().enumerate().for_each(|(i, v)| v.zuruecksetzen(i, e)),", "Schritt::Saite { .. } => {}")], "--test arten zuruecksetzen_gleich_frisch"),
  ("V1 seed ignored", [(SA, "let s = 0x9E37_79B9u32 ^ (stimme as u32 + 1).wrapping_mul(0x85EB_CA6B) ^ e.saat.wrapping_mul(0xC2B2_AE35);", "let s = 0x9E37_79B9u32 ^ (stimme as u32 + 1).wrapping_mul(0x85EB_CA6B) ^ e.saat.wrapping_mul(0);")], "--test saite gleicher_graph"),
  ("A1 allocation in the audio path", [(SA, "        let d = sr / f0;\n        if x.trig > 0.5 {", "        let d = sr / f0;\n        std::hint::black_box(Vec::<u8>::with_capacity(1));\n        if x.trig > 0.5 {")], "--test keine_allokation"),
 ]

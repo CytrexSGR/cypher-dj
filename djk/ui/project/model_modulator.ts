@@ -12,7 +12,7 @@ import {
 type ModAblehnung = { grund: string; text: string };
 const MOD_FELDER_GEMEINSAM = ['id', 'nr', 'name', 'art', 'glatt_ms', 'an', 'ziele'];
 const MOD_ZIEL_FELDER = ['strang_id', 'ziel', 'tiefe', 'polaritaet'];
-// is `ziel` a target a modulator takes on the strip `strangId` (null = yes): fader and pan of a track, the fader of a return, a geraet.* parameter that
+// is `ziel` a target a modulator takes on the strip `strangId` (null = yes): fader and pan of a track or a return, a geraet.* parameter that
 // the track's device carries, send.<return id> of a send the track has (the core takes send targets on tracks only), insert.<stage id>.<param> of a
 // continuous parameter of a built-in stage and rack.m1..m4 on any strip that carries the stage or rack, plugin.<host stage id>.<index> of a host stage
 // of the strip (task 4.2). A stage parameter a rack macro drives is refused (param_gemappt): the core refuses it, the macro is its one writer.
@@ -30,7 +30,7 @@ function modZielFehler(p: Projekt, strangId: string, ziel: string): ModAblehnung
   }
   if (k) return null;
   if (istSendZiel(ziel)) return spur ? null : nein(`${ziel} on ${strangId}: only the send of a track is modulated`);
-  if (ret) return ziel === 'fader' ? null : nein(`${ziel} on ${strangId}: a return takes fader, insert.* and rack.* only`);
+  if (ret) return ziel === 'fader' || ziel === 'pan' ? null : nein(`${ziel} on ${strangId}: a return takes fader, pan, insert.* and rack.* only`);
   if (!spur) return nein(`${ziel} on ${strangId}: a group or the master takes insert.*, rack.* and plugin.* only`);
   if (ziel === 'fader' || ziel === 'pan') return null;
   if (istGeraetZiel(ziel)) {
@@ -60,7 +60,7 @@ export function modulatorPruefung(x: unknown, p: Projekt): ModAblehnung | null {
   if ('takt' in x && 'hz' in x) return ug('takt and hz: give one of them (beats per period or a free rate)');
   if ('takt' in x && !istZahl(x.takt, MOD_TAKT_MIN, MOD_TAKT_MAX)) return ug(`takt: beats per period 1/64..${MOD_TAKT_MAX} expected`);
   if ('hz' in x && !istZahl(x.hz, MOD_HZ_MIN, MOD_HZ_MAX)) return ug(`hz: ${MOD_HZ_MIN}..${MOD_HZ_MAX} expected`);
-  // the core reads phase in [0, 1) (arr_playback.cpp): 1 is the position of 0, so it is refused rather than written twice
+  // the core reads phase in [0, 1) (arr_playback_read.cpp): 1 is the position of 0, so it is refused rather than written twice
   if ('phase' in x && !(istZahl(x.phase, 0, 1) && (x.phase as number) < 1)) return ug('phase: 0 up to below 1 expected');
   if ('glatt_ms' in x && !istZahl(x.glatt_ms, 0, MOD_GLATT_MAX)) return ug(`glatt_ms: 0..${MOD_GLATT_MAX} expected`);
   if ('an' in x && x.an !== false) return ug('an: only false is written (absent = on)');

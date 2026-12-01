@@ -30,11 +30,71 @@ if [ "${1:-}" = "--rerun" ]; then
   exit $rc
 fi
 cd "$1" || exit 2
+# CI only: cargo bakes env!("CARGO_MANIFEST_DIR") into the test binaries, and it takes it from getcwd(). The runner gives every job a new checkout path, while the
+# cargo target volume (and the mtime manifest below) outlive the job: binaries kept as fresh would point at the path of an earlier, deleted job. im_container.sh
+# therefore mounts the checkout (and the target volume) a second time at a path that is the same in every job (CDJCI_REPO_FIXED); cargo runs from there.
+# A bind mount, not a symlink: getcwd() returns the real path. Never on a developer tree (needs CDJCI_CONTAINER=1); without the mount nothing changes.
+if [ "${CDJCI_CONTAINER:-}" = 1 ] && [ -n "${CDJCI_REPO_FIXED:-}" ] && [ -d "$CDJCI_REPO_FIXED" ]; then
+  wurzel_echt=$(cd -P "${CDJCI_REPO_REAL:-/nonexistent}" 2>/dev/null && pwd -P); hier_echt=$(pwd -P)
+  case "$hier_echt/" in "$wurzel_echt"/*) [ -d "$CDJCI_REPO_FIXED${hier_echt#"$wurzel_echt"}" ] && cd -P "$CDJCI_REPO_FIXED${hier_echt#"$wurzel_echt"}" ;; esac
+fi
 PAR=${2:-4}; BAU=${3:-4}
 export CARGO_NET_OFFLINE=true
 # tests whose assertion is a time budget: they must not share the machine with the rest of the pass
 ZEIT=(kosten_je_stimme sechzehn_treffer_gleichzeitig_weit_unter_echtzeit)
 ZEIT_PAKET=baukasten_dsp; ZEIT_BINARIES=(drum_synth trommeln)   # where they live (modular_dsp/tests/drum_synth.rs, trommeln.rs)
+
+# CI only (im_container.sh sets CDJCI_CONTAINER=1; never on a developer's studio tree): give the tracked files of the workspace stable mtimes before cargo runs.
+# Cargo decides "dirty" by comparing source mtimes with its fingerprint, and a fresh checkout stamps every file with the checkout time, so every job rebuilt
+# all workspace crates. Rule, with a manifest (sha256 and mtime per file) kept in the target folder, which is the cargo-target volume and so outlives the job:
+# a file whose content equals the manifest entry gets the mtime the manifest recorded (older than the build that used it: cargo sees it as fresh); a new or
+# changed file gets the current time (newer than every earlier build: cargo rebuilds exactly what depends on it); no manifest (first run, new volume): everything
+# gets the current time, i.e. a full rebuild. A fixed old stamp or the commit time (a shallow checkout has one commit time for all files) would be unsafe or useless.
+# The manifest is written before the build, so a failed build keeps the mtimes it assigned. Any problem here only costs the speed-up, never correctness.
+normiere_mtimes() {
+  git -C "$1" rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "alles_cargo: mtime normalising skipped (not a git checkout)"; return 0; }
+  python3 - "$1" "${CARGO_TARGET_DIR:-$1/target}/.cdjci-mtimes.tsv" <<'PY' || echo "alles_cargo: mtime normalising failed, cargo may rebuild more than needed"
+import sys, os, hashlib, subprocess, time
+wurzel, manifest = sys.argv[1], sys.argv[2]
+jetzt = time.time()
+alt = {}
+try:
+    for z in open(manifest, encoding="utf-8", newline="\n"):
+        z = z.rstrip("\n")
+        if z.count("\t") >= 2:
+            h, t, pfad = z.split("\t", 2)
+            alt[pfad] = (h, float(t))
+except OSError:
+    pass
+liste = subprocess.run(["git", "-C", wurzel, "ls-files", "-z", "--", "."], check=True, capture_output=True).stdout.split(b"\0")
+neu, behalten, geaendert = {}, 0, 0
+for b in liste:
+    if not b:
+        continue
+    pfad = os.fsdecode(b)
+    voll = os.path.join(wurzel, pfad)
+    if os.path.islink(voll) or not os.path.isfile(voll):
+        continue
+    with open(voll, "rb") as f:
+        h = hashlib.sha256(f.read()).hexdigest()
+    if pfad in alt and alt[pfad][0] == h:
+        t = alt[pfad][1]
+        behalten += 1
+    else:
+        t = jetzt
+        geaendert += 1
+    os.utime(voll, (t, t))
+    neu[pfad] = (h, t)
+os.makedirs(os.path.dirname(manifest), exist_ok=True)
+tmp = manifest + ".tmp"
+with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+    for pfad in sorted(neu):
+        f.write("%s\t%.6f\t%s\n" % (neu[pfad][0], neu[pfad][1], pfad))
+os.replace(tmp, manifest)
+print("alles_cargo: mtimes normalised: %d files kept their old mtime, %d new or changed" % (behalten, geaendert))
+PY
+}
+[ "${CDJCI_CONTAINER:-}" = 1 ] && normiere_mtimes "$PWD"
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 cargo test --workspace --no-run --jobs "$BAU" --message-format=json > "$TMP/artefakte.json" || { echo "alles_cargo: the build of the test binaries failed" >&2; exit 1; }

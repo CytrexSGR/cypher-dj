@@ -15,6 +15,12 @@
 D=${1:-.ci-ergebnis}; N=${2:-lauf}; SHA=${3:-}; ART=${4:-full}; REF=${5:-}
 Z=${CI_ERGEBNISSE:-$HOME/cypherdj-ci/ci-ergebnis}
 [ -d "$D" ] || exit 0
+# A candidate serial time table from this run's shard logs (djk/tools/serial_times_off_run.py); copy it over djk/ui/tests/serial_zeiten.txt when the shards drift.
+REPO=$(cd "$(dirname "$0")/../../.." && pwd)
+if ls "$D"/ui-seriell-*.log > /dev/null 2>&1; then
+  python3 "$REPO/djk/tools/serial_times_off_run.py" --out "$D/serial_zeiten.kandidat.txt" --alt "$REPO/djk/ui/tests/serial_zeiten.txt" \
+    --plan-zeiten "$REPO/djk/ui/tests/serial_zeiten.txt" "$D" > /dev/null 2>&1 || true
+fi
 mkdir -p "$Z" && rm -rf "${Z:?}/$N" && cp -r "$D" "$Z/$N"
 [ -s "$D/flaky.txt" ] && sed "s#^#$(date -u +%FT%TZ) $N\t#" "$D/flaky.txt" >> "$Z/flaky-verlauf.txt"
 ls -dt "$Z"/*/ 2>/dev/null | tail -n +7 | xargs -r rm -rf
@@ -24,7 +30,7 @@ if [ -n "$SHA" ] && grep -q '^Result: GREEN' "$D/SUMMARY.md" 2>/dev/null; then
 fi
 if [ -n "$SHA" ] && grep -q '^Result: RED' "$D/SUMMARY.md" 2>/dev/null && ! grep -q '^## Not run' "$D/SUMMARY.md"; then
   # suites: the "### <suite>" headings of the section "## Failing tests (gate)"; a heading that is no suite name (e.g. "folder ruhig-1") makes the list unusable
-  SU=$(awk '/^## /{f=($0 ~ /^## Failing tests \(gate\)/)} f && /^### /{sub(/^### /,""); print}' "$D/SUMMARY.md" | sed 's/^ui-ruhig-[0-9][0-9]*$/ui-ruhig/' | sort -u)
+  SU=$(awk '/^## /{f=($0 ~ /^## Failing tests \(gate\)/)} f && /^### /{sub(/^### /,""); print}' "$D/SUMMARY.md" | sed -e 's/^ui-ruhig-[0-9][0-9]*$/ui-ruhig/' -e 's/^\(mock_core\|py-contract\|py-tools\|hand\)-[0-9]$/\1/' | sort -u)
   if [ -n "$SU" ] && ! printf '%s\n' "$SU" | grep -qv '^[a-z0-9_-]*$'; then
     R=${CI_ROT:-$HOME/cypherdj-ci/rot}; mkdir -p "$R" && printf '%s\nbasis=%s\nref=%s\nsuites=%s\n' "$N" "$ART" "$REF" "$(printf '%s' "$SU" | paste -sd,)" > "$R/$SHA"
     # the test files that failed in the first run (alles_report.py --rerun-plan wrote them to rerun/betr/<suite>.txt, the quiet page packages to ruhig-N/rerun/betr/ui-ruhig-N.txt):
@@ -33,7 +39,7 @@ if [ -n "$SHA" ] && grep -q '^Result: RED' "$D/SUMMARY.md" 2>/dev/null && ! grep
     {
       for f in "$D"/rerun/betr/*.txt "$D"/ruhig-*/rerun/betr/ui-ruhig-*.txt; do
         [ -s "$f" ] || continue
-        su=$(basename "$f" .txt | sed 's/^ui-ruhig-[0-9][0-9]*$/ui-ruhig/')
+        su=$(basename "$f" .txt | sed -e 's/^ui-ruhig-[0-9][0-9]*$/ui-ruhig/' -e 's/^\(mock_core\|py-contract\|py-tools\|hand\)-[0-9]$/\1/')
         printf '%s\n' "$SU" | grep -qx "$su" || continue
         sed 's#^.*/\(tests/\)#\1#' "$f" | sed "s#^#$su\t#"
       done

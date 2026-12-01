@@ -7,6 +7,7 @@
 //   3. negative control: a render of the playback WITHOUT the lane against the live run WITH it is red.
 //   4. a /2 project with two returns and no return lane renders bit-identically to the code before the return slots: the hash of the output was taken with the
 //      code before this slice (render_ohne_ret_lane_bitgleich).
+//   5. 8E-6: the same set-up with a PAN lane on return 1 (-1 at beat 0 to +1 at beat 14): rest under -90 dB at 128 BPM; L in beat 15 more than 30 dB below L in beat 1.
 // Mutation RENDER_GEGENPROBE_AUTO_BLIND: case 2 goes red.
 #include <algorithm>
 #include <cmath>
@@ -60,8 +61,9 @@ std::string spur_text(const arrdatei::Ordner& o, double bpm) {
   return "{\"nr\":1,\"art\":\"audio\",\"clips\":[" + o.clip("c1", 0.0, 17.0, a, 18 * spb) + "]}";
 }
 // return 1 over a pre send; `lane` empty: no lane
+const char* g_ziel = "fader";   // case 5 sets "pan": the target of the return lane
 std::string returns_text(const Lane& lane) {
-  return std::string("{\"nr\":1,\"ausgang\":{\"art\":\"master\"},\"pre\":true") + (lane.empty() ? "" : ",\"auto\":[" + arrdatei::Ordner::auto_lane(lane) + "]") + "}";
+  return std::string("{\"nr\":1,\"ausgang\":{\"art\":\"master\"},\"pre\":true") + (lane.empty() ? "" : ",\"auto\":[" + arrdatei::Ordner::auto_lane(lane, g_ziel) + "]") + "}";
 }
 const char* format_von(const Lane& lane) { return lane.empty() ? "cypherdj-arr/2" : "cypherdj-arr/3"; }
 
@@ -230,6 +232,26 @@ int main() {
     std::printf("case 4: render without a return lane: hash %016llx, peak %.3f, %lld frames\n", static_cast<unsigned long long>(h), spitze, static_cast<long long>(r.frames));
     PRUEF(spitze > 0.05);   // not silence
     PRUEF(h == HASH_RENDER_OHNE_RET_LANE_VOR);
+  }
+  {  // 5. render_ret_pan: a pan lane on return 1, live against rendere() at 128 BPM
+    g_ziel = "pan";
+    Lauf1 l = aufbau(ab.pfad, "test_render_ret_fader_p128", 128.0, {{0.0, -1.0, 0}, {14.0, 1.0, 0}});
+    const cdj::RenderErgebnis r = cdj::rendere(auftrag(*l.x, l.v, 128.0));
+    PRUEF(r.fehler.empty());
+    const cdj::NullErgebnis e = vergleiche(l.v, r);
+    std::printf("case 5 (return pan lane, 128 BPM): %s rest %.1f dB, signal %.1f dB\n", cdj::null_urteil_text(e.urteil), e.rest_db, e.signal_db);
+    PRUEF(e.urteil == cdj::NullUrteil::bestanden && e.rest_db < cdj::NULL_SCHWELLE_DB && e.signal_db > -30.0);
+    const int64_t spb = static_cast<int64_t>(std::ceil(48000.0 * 60.0 / 128.0));
+    auto rms = [&](const std::vector<float>& k, int64_t von, int64_t n) {
+      double q = 0.0;
+      for (int64_t i = von; i < von + n; ++i) q += static_cast<double>(k[i]) * k[i];
+      return 10.0 * std::log10(q / static_cast<double>(n) + 1e-30);
+    };
+    const double l1 = rms(r.l, 0, spb), l15 = rms(r.l, 14 * spb, spb), r15 = rms(r.r, 14 * spb, spb);
+    std::printf("case 5: render L in beat 1 %.1f dB, L in beat 15 %.1f dB, R in beat 15 %.1f dB\n", l1, l15, r15);
+    PRUEF(l1 - l15 > 30.0);
+    PRUEF(r15 > l1 - 1.0);   // the right side keeps the level: it is the pan, not a fade
+    g_ziel = "fader";
   }
   PRUEF_ENDE();
 }

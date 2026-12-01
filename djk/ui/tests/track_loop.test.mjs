@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Oberflaeche } from '../server.ts';
 import { schreibeLeerenRing } from './support/ring.mjs';
-import { K, TEST_INSTANZ, belegeTestInstanz, serverInstanzSetzen } from './support/instance.mjs';
+import { K, TEST_INSTANZ, belegeTestInstanz, serverInstanzSetzen, starteOberflaeche } from './support/instance.mjs';
 import { pruefeWirtOrdner } from './support/instrument_host_sock.mjs';
 
 belegeTestInstanz();
@@ -50,7 +50,7 @@ async function stapel(t, { wirtOrdner } = {}) {
     mutationen: [], loops: tmpd('loops'), kits: tmpd('kits'), welleCache: tmpd('welle'), musterOrdner: tmpd('muster'), hotcueOrdner: tmpd('hc'),
     rasterOrdner: tmpd('raster'), huellen, wirtOrdner: wirtOrdner ?? tmpd('wirt'), baukastenOrdner: tmpd('baukasten'),
     log: (z) => log.push({ ...z, _beat: o?.kern.uhr?.beat ?? null }) });
-  await o.starte();
+  await starteOberflaeche(o);
   laufend = o;
   for (let i = 0; i < 100 && o.kern.zustand !== 'verbunden'; i++) await warte(20);
   assert.equal(o.kern.zustand, 'verbunden');
@@ -65,7 +65,7 @@ async function neustart(t, o, pauseMs = 0) {
   const log = [];
   let o2 = null;
   o2 = new Oberflaeche({ ...o.opt, log: (z) => log.push({ ...z, _beat: o2?.kern.uhr?.beat ?? null }) });
-  await o2.starte();
+  await starteOberflaeche(o2);
   for (let i = 0; i < 100 && o2.kern.zustand !== 'verbunden'; i++) await warte(20);
   for (let i = 0; i < 100 && !o2.kern.uhr; i++) await warte(20);
   t.after(() => o2.stoppe());

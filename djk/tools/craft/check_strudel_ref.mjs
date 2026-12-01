@@ -4,7 +4,8 @@
 //
 // Block kinds (the language tag after the fence decides; any other tag, or none, fails: nothing in the file goes unchecked):
 //   ```strudel        one pattern. The craft-card rules of check_cards.mjs apply (// key:, // kit, // bars:, ...): it evaluates, has a period
-//                     of 1/2/4/8/16 bars, plays only fields a jam track consumes, stays in its key or in the standard kit names.
+//                     of 1/2/4/8/16 bars (the periods that close cleanly at the 32-bar module wrap; any other needs // seam-ok),
+//                     plays only fields a jam track consumes, stays in its key or in the standard kit names.
 //   ```strudel-lines  one pattern per line (blank lines and lines starting with // are skipped). Each must evaluate and make events.
 //   ```strudel-check  one case per line:   <code>  // expect: <claim> ; <claim> ...
 //                     The code is run through the real evaluator, the jam mapping (ui/project/pattern_clip.ts with the track kinds below)

@@ -443,3 +443,82 @@ test('programs: a place takes program 1, POST /controller/programm steps it and 
   await x.fokus({ spur_id: 's2' });
   assert.deepEqual(x.ziele(2), ['spur/2/bk/1'], 'another synth starts at program 1');
 });
+
+// ---- step keys start from the project value (card t_7135275d, point 1) ----
+const stufenPreset = (x) => x.werkPreset('lc3', BKG.graph, { schema: 1, name: BKG.graph, modell: 'lc3', art: 'instrument', graph: BKG.graph,
+  eintraege: [{ regler: 'Enc 1', knopf: 1 }, { regler: 'Btn 1', knopf: 14, stufen: 3 }] });
+const zeilenTeile = (x, pfad) => x.sendet.filter((s) => s.a === '/k/teil' && s.f.pfad === pfad).map((s) => s.f.nach);
+const stufenProjekt = (wave) => ({ spuren: [spurMit('s1', 1, { ...BKG, parameter: wave === undefined ? {} : { k14: wave } })] });
+
+test('step keys: Osc1 wave stands on Tri (0) in the project: following writes the row of the step target to 0, with the hold released first; the rows of plain knobs stay', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: stufenProjekt(0) } });
+  stufenPreset(x);
+  await x.post('/geraete/controller', { platz: 2, folgen: true });
+  await x.fokus({ spur_id: 's1' });
+  assert.deepEqual(zeilenTeile(x, 'spur/1/bk/14'), [0], 'the row starts from the project value, not from 0.5');
+  assert.deepEqual(zeilenTeile(x, 'spur/1/bk/1'), [], 'a plain knob row is not touched');
+  const i = x.sendet.findIndex((s) => s.a === '/k/hand/frei' && s.f.pfade === 'spur/1/bk/14');
+  assert.ok(i >= 0 && i < x.sendet.findIndex((s) => s.a === '/k/teil' && s.f.pfad === 'spur/1/bk/14'), 'the hold is released before the write');
+  assert.equal(x.sendet.find((s) => s.a === '/k/teil').f.quelle, 'andreas');
+});
+
+test('step keys: a project without a value for the knob gives the default 0.5; the same focus again writes nothing more', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: stufenProjekt() } });
+  stufenPreset(x);
+  await x.post('/geraete/controller', { platz: 2, folgen: true });
+  await x.fokus({ spur_id: 's1' });
+  assert.deepEqual(zeilenTeile(x, 'spur/1/bk/14'), [0.5]);
+  await x.fokus({ spur_id: 's1' });
+  await x.cb.anstoss();
+  assert.deepEqual(zeilenTeile(x, 'spur/1/bk/14'), [0.5]);
+});
+
+test('step keys: undo or a preset load (the project value changes, the hook runs) puts the row on the new project value', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: stufenProjekt(0) } });
+  stufenPreset(x);
+  await x.post('/geraete/controller', { platz: 2, folgen: true });
+  await x.fokus({ spur_id: 's1' });
+  x.cb.ereignis('/e/regler', { pfad: 'spur/1/bk/14', wert: 0.5, halter: 'mensch' });   // a press stepped the row
+  x.st.projekt.spuren[0].geraet.parameter.k14 = 0.5;                                      // ... and the project followed
+  await x.cb.anstoss();
+  assert.deepEqual(zeilenTeile(x, 'spur/1/bk/14'), [0], 'row and project agree: nothing written');
+  x.st.projekt.spuren[0].geraet.parameter.k14 = 0;                                        // undo
+  await x.cb.anstoss();
+  assert.deepEqual(zeilenTeile(x, 'spur/1/bk/14'), [0, 0], 'the undone value reaches the row');
+});
+
+test('step keys: a core restart (row back on 0.5) writes the project value again', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: stufenProjekt(0) } });
+  stufenPreset(x);
+  await x.post('/geraete/controller', { platz: 2, folgen: true });
+  await x.fokus({ spur_id: 's1' });
+  x.cb.ereignis('/e/neustart', {});
+  await x.cb.anstoss();
+  assert.deepEqual(zeilenTeile(x, 'spur/1/bk/14'), [0, 0]);
+});
+
+test('step keys: no focus left but the table still holds the target: a project change still reaches the row', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: stufenProjekt(0) } });
+  stufenPreset(x);
+  await x.post('/geraete/controller', { platz: 2, folgen: true });
+  await x.fokus({ spur_id: 's1' });
+  await x.fokus({});
+  x.st.projekt.spuren[0].geraet.parameter.k14 = 1;
+  await x.cb.anstoss();
+  assert.deepEqual(zeilenTeile(x, 'spur/1/bk/14'), [0, 1]);
+});
+
+test('step keys: a knob a lane drives is not written; a project without a bk track at the slot writes nothing', async (t) => {
+  const p = stufenProjekt(0);
+  p.spuren[0].automation = [{ ziel: 'geraet.k14' }];
+  const x = await aufbau(t, { stand: { projekt: p } });
+  stufenPreset(x);
+  await x.post('/geraete/controller', { platz: 2, folgen: true });
+  await x.fokus({ spur_id: 's1' });
+  assert.deepEqual(zeilenTeile(x, 'spur/1/bk/14'), []);
+  const y = await aufbau(t, { stand: { projekt: null } });
+  stufenPreset(y);
+  await y.post('/geraete/controller', { platz: 2, folgen: true });
+  await y.fokus({ kanal: 'erz/5' });
+  assert.deepEqual(y.sendet.filter((s) => s.a === '/k/teil'), [], 'a live channel has no project value');
+});

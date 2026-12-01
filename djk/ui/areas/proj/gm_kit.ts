@@ -30,7 +30,7 @@ interface KitKlangJson { note: number; name?: string; datei: string; frames: num
 function leseKitJson(ordner: string): KitKlangJson[] | null {
   try {
     const j = JSON.parse(fs.readFileSync(path.join(ordner, 'kit.json'), 'utf8')) as { schema?: unknown; klaenge?: unknown };
-    if (j.schema !== 1 || !Array.isArray(j.klaenge)) return null;
+    if ((j.schema !== 1 && j.schema !== 2) || !Array.isArray(j.klaenge)) return null;
     const k = j.klaenge as KitKlangJson[];
     return k.every((x) => Number.isInteger(x?.note) && typeof x.datei === 'string' && Number.isInteger(x.frames) && x.frames > 0) ? k : null;
   } catch { return null; }

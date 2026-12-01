@@ -45,6 +45,20 @@ export const freierName = (p: Projekt, name: string): string => {
   }
 };
 const arg = (text: string): ProjFehler => new ProjFehler(400, 'argument_ungueltig', { text });
+const SPUR_METHODEN = ['raster', 'anschlag', 'pause', 'wort'];
+/** Each option belongs to one method: scheiben to raster (also when no method is given), empfindlichkeit to anschlag, pause_ms and schwelle_db to pause,
+ *  einheit to wort. The ranges are the method's own checks. */
+const optionenZurMethode = (d: Record<string, unknown>): void => {
+  const m = d.methode ?? 'raster';
+  if (d.scheiben !== undefined && m !== 'raster') throw arg('scheiben: only with the method raster; the other methods decide the count');
+  if (d.empfindlichkeit !== undefined && m !== 'anschlag') throw arg('empfindlichkeit: only with the method anschlag');
+  if (d.pause_ms !== undefined && m !== 'pause') throw arg('pause_ms: only with the method pause');
+  if (d.schwelle_db !== undefined && m !== 'pause') throw arg('schwelle_db: only with the method pause');
+  if (d.einheit !== undefined && m !== 'wort') throw arg('einheit: only with the method wort');
+};
+/** The options of the body that the cut methods read. */
+const schnittOptionen = (d: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(['scheiben', 'empfindlichkeit', 'pause_ms', 'schwelle_db', 'einheit'].filter((k) => d[k] !== undefined).map((k) => [k, d[k]]));
 const nurSchluessel = (d: Record<string, unknown>, ...erlaubt: string[]): void => {
   for (const k of Object.keys(d)) if (!erlaubt.includes(k)) throw new ProjFehler(400, 'argument_unbekannt', { text: `${k}: the request has no field of that name`, detail: k });
 };
@@ -153,20 +167,19 @@ export function samplerBereich(ctx: BereichKontext, opt: SamplerOptionen): Berei
 
   const spur = async (d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> => {
     const mitId = d.id !== undefined;
-    if (mitId) nurSchluessel(d, 'id'); else nurSchluessel(d, 'quelle', 'name', 'scheiben', 'methode', 'empfindlichkeit');
+    if (mitId) nurSchluessel(d, 'id'); else nurSchluessel(d, 'quelle', 'name', 'scheiben', 'methode', 'empfindlichkeit', 'pause_ms', 'schwelle_db', 'einheit');
     // `hand` is not a way to cut a source: its bounds come from marker edits. The method's own checks (range of the sensitivity) are the cut's.
-    if (!mitId && d.methode !== undefined && d.methode !== 'raster' && d.methode !== 'anschlag') {
-      throw new ProjFehler(400, 'methode_unbekannt', { text: `methode: raster or anschlag expected, not ${typeof d.methode === 'string' ? d.methode : JSON.stringify(d.methode)}` });
+    if (!mitId && d.methode !== undefined && !SPUR_METHODEN.includes(d.methode as string)) {
+      throw new ProjFehler(400, 'methode_unbekannt', { text: `methode: raster, anschlag, pause or wort expected, not ${typeof d.methode === 'string' ? d.methode : JSON.stringify(d.methode)}` });
     }
-    if (d.scheiben !== undefined && d.methode === 'anschlag') throw arg('scheiben: only with the method raster; the hits decide the count');
-    if (d.empfindlichkeit !== undefined && d.methode !== 'anschlag') throw arg('empfindlichkeit: only with the method anschlag');
+    optionenZurMethode(d);
     gesperrt(quelle);
     werkbank(offen());                                                  // before anything is created
     let s: Schnitt, neu = false;
     if (mitId) s = holeSchnitt(d.id);
     else {
       s = legeSchnitt({ quelle: d.quelle as never, name: d.name as string | undefined, methode: d.methode as string | undefined,
-        optionen: { ...(d.scheiben === undefined ? {} : { scheiben: d.scheiben }), ...(d.empfindlichkeit === undefined ? {} : { empfindlichkeit: d.empfindlichkeit }) } }, ordner());
+        optionen: schnittOptionen(d) }, ordner());
       neu = true;
     }
     try {
@@ -311,18 +324,17 @@ export function samplerBereich(ctx: BereichKontext, opt: SamplerOptionen): Berei
   const spurNamen = (id: string): string[] => { const o = opt.zugang.offen(); return o ? o.projekt.spuren.filter((x) => istSpur(x, id)).map((x) => x.name) : []; };
 
   const neuSchneiden = (d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> => nacheinander(async () => {
-    nurSchluessel(d, 'id', 'methode', 'scheiben', 'empfindlichkeit');
-    if (d.methode !== 'raster' && d.methode !== 'anschlag') throw new ProjFehler(400, 'methode_unbekannt', { text: 'methode: raster or anschlag expected' });
-    if (d.scheiben !== undefined && d.methode !== 'raster') throw arg('scheiben: only with the method raster; the hits decide the count');
-    if (d.empfindlichkeit !== undefined && d.methode !== 'anschlag') throw arg('empfindlichkeit: only with the method anschlag');
+    nurSchluessel(d, 'id', 'methode', 'scheiben', 'empfindlichkeit', 'pause_ms', 'schwelle_db', 'einheit');
+    if (d.methode !== 'raster' && d.methode !== 'anschlag' && d.methode !== 'pause' && d.methode !== 'wort') throw new ProjFehler(400, 'methode_unbekannt', { text: 'methode: raster, anschlag, pause or wort expected' });
+    optionenZurMethode(d);
     gesperrt(quelle);
     const alt = holeSchnitt(d.id);
-    const s = schneideNeu(alt.id, { methode: d.methode, optionen: { ...(d.scheiben === undefined ? {} : { scheiben: d.scheiben }), ...(d.empfindlichkeit === undefined ? {} : { empfindlichkeit: d.empfindlichkeit }) } }, ordner());
+    const s = schneideNeu(alt.id, { methode: d.methode, optionen: schnittOptionen(d) }, ordner());
     await ladeNeu(s.id);
     meldeSchnitt(s);
     const n = s.grenzen.length - 1;
     return { code: 200, j: { schnitt: s, spuren: spurNamen(s.id),
-      text: `Cut again: ${n} slices by ${d.methode === 'raster' ? 'grid' : 'hits'}. The patterns keep their slice numbers; WRITE ORIGINAL ORDER puts the new order on a track.` } };
+      text: `Cut again: ${n} slices by ${{ raster: 'grid', anschlag: 'hits', pause: 'pauses', wort: d.einheit === 'silbe' ? 'syllables' : 'words' }[d.methode]}. The patterns keep their slice numbers; WRITE ORIGINAL ORDER puts the new order on a track.` } };
   });
 
   const marke = (d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> => nacheinander(async () => {

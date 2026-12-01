@@ -18,6 +18,10 @@
 //   RENDER_ATTRAPPE_RC=<n>             mit Rückgabe n und einer Zeile auf stderr enden, ohne Datei (nach dem Protokoll)
 //   RENDER_ATTRAPPE_PROTOKOLL=<datei>  hängt je Aufruf eine JSON-Zeile an: argv, Instanz, Inhalt der Spur-Regler-Datei, Wiedergabe
 //   RENDER_ATTRAPPE_SCHLAF_MS=<n>      vor dem Schreiben warten (Zeitlimit-Tests)
+//   RENDER_ATTRAPPE_GLEICHZEIT=<ordner>  counts the renders alive at once without a clock: each run puts a marker lauf-<pid> into the folder at its start and removes it
+//                                      at its end, and appends the highest count it saw to <ordner>/spitze.jsonl (one JSON line {pid, n}); the peak is the largest n
+//   RENDER_ATTRAPPE_TREFFEN=<n>        (with GLEICHZEIT) a run does not go on before n runs are alive at once (up to RENDER_ATTRAPPE_TREFFEN_MS, Vorgabe 30000):
+//                                      overlap is proven by the meeting itself, not by the time it took, so load cannot make it fail
 //   RENDER_ATTRAPPE_AUSGABE=kaputt     WAV schreiben, Rückgabe 0, aber keine JSON-Zeile (Aufräumen nach unlesbarer Antwort)
 //   RENDER_ATTRAPPE_HEISS=1            1.10: Standard-Sinus heiß: Amplitude 1,4125 (+3 dBFS) am Abgriff produktion, 0,8913 (−1 dBFS, wie hinter dem Set-Limiter) am Abgriff set;
 //                                      ueber_decke ist nur am Abgriff produktion wahr, limiter_db_max 3 (sonst 0)
@@ -99,6 +103,25 @@ if (!(von >= 0) || !(bis - von >= 1) || !(bis - von <= RENDER_MAX_BEATS) || !(bp
 if (!w) ende(4, `Render: datei_fehlt: ${wdatei}`);
 const wirt = (w.spuren ?? []).find((s) => s.art === 'wirt');
 if (wirt) ende(5, `Render: wirt_nicht_eingefroren: Spur ${wirt.nr} ist eine Wirt-Spur (erst einfrieren)`);
+const gleich = process.env.RENDER_ATTRAPPE_GLEICHZEIT;
+if (gleich) {
+  fs.mkdirSync(gleich, { recursive: true });
+  const marke = path.join(gleich, `lauf-${process.pid}`);
+  fs.writeFileSync(marke, '');
+  process.on('exit', () => { try { fs.rmSync(marke, { force: true }); } catch { /* best effort */ } });
+  const lebend = () => fs.readdirSync(gleich).filter((n) => n.startsWith('lauf-')).length;
+  const treffen = Number(process.env.RENDER_ATTRAPPE_TREFFEN ?? 0);
+  const frist = Date.now() + Number(process.env.RENDER_ATTRAPPE_TREFFEN_MS ?? 30000);
+  // the first run that sees n alive leaves a `getroffen` note, so the ones that were waiting leave too even if it has already ended again
+  const getroffen = path.join(gleich, 'getroffen');
+  let gesehen = lebend();
+  while (treffen > 0 && !fs.existsSync(getroffen) && Date.now() < frist) {
+    gesehen = Math.max(gesehen, lebend());
+    if (gesehen >= treffen) { fs.writeFileSync(getroffen, ''); break; }
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  fs.appendFileSync(path.join(gleich, 'spitze.jsonl'), `${JSON.stringify({ pid: process.pid, n: gesehen })}\n`);
+}
 const schlaf = Number(process.env.RENDER_ATTRAPPE_SCHLAF_MS ?? 0);
 if (schlaf > 0) await new Promise((r) => setTimeout(r, schlaf));
 

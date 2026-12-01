@@ -9,6 +9,9 @@
 //   (h) allocation guard with overrides in play: 0 inside Kern::zyklus (grips, page path, re-enable)
 //   (a3) resend of the known position is no grip; one 7-bit step is
 //   (b3) the page path sets no value for a lane that has not played
+//   (r) a hand step on ret/1/fader overrides the return fader lane (slot ARR_SPUREN + 0)
+//   (g) the same on grp/1/fader: the group fader lane (slot ARR_AUTO_GRP0 + 0), through the Stellwerk and Kern::arr_griffe_pruefen
+//   (p) the same on ret/1/pan: the return pan lane (slot ARR_SPUREN + 0, field 1, 8E-6)
 // Mutations (WILL_FAIL): ARR_AUTO_SETZE_OHNE_WAR (b3), ARR_AUTO_UEBER_PICKUP_IMMER (a, a2), ARR_AUTO_UEBER_NACHREICHEN_GRIFF (c).
 #include <unistd.h>
 
@@ -258,6 +261,101 @@ int main() {
         PRUEF(v[2] > v[1] + 0.5 && v[3] > v[2] + 0.5);       // every message moves ON
         x.zyklen((x.kern->sample() / N + 2) * N + 40 * N);
         PRUEF_NAH(x.wert("ret/1/fader"), v[3], 1e-4);        // the hand holds its value, the lane no longer pulls it
+      }
+    }
+    std::remove(mapping.c_str());
+  }
+  {  // (g) a hand step on grp/1/fader while its lane plays is a grip: the override starts (slot ARR_AUTO_GRP0 + 0), the value moves ON from the pickup value (like (r))
+    const char* name = "test_arr_auto_eingriff_kern_g";
+    k35::Arbeitsbestand ab(name);
+    const std::string mapping = "/dev/shm/" + std::string(name) + "_" + std::to_string(getpid()) + ".json";
+    std::ofstream(mapping) << R"({"version":1,"geraet":"eingriff_grp","quelle_port":"q","ziel_port":"z","eintraege":[
+      {"nachricht":{"typ":"cc","kanal":1,"nr":10},"ziel":"grp/1/fader","art":"absolut","kurve":{"typ":"fader_db","min":-200.0,"max":0.0}}],"leds":[]})";
+    {
+      arr35::Lauf x(ab.pfad, name, mapping.c_str());
+      x.teil("grp/1/fader", 0.0f, 0.0, 0.0);   // base value 0 dB
+      const std::string au = x.ordner.audio('a', 800000, 0.1f);
+      const std::string spur = "{\"nr\":1,\"art\":\"audio\",\"ausgang\":{\"art\":\"gruppe\",\"nr\":1},\"clips\":[" + x.ordner.clip("c1", 0.0, 30.0, au, 800000) + "]}";
+      const std::string grp = "{\"nr\":1,\"ausgang\":{\"art\":\"master\"},\"auto\":[" + arrdatei::Ordner::auto_lane({{0.0, 0.0, 0}, {16.0, -30.0, 0}}) + "]}";
+      x.ordner.wiedergabe2(1, spur, grp, "cypherdj-arr/3");
+      cdj::ArrLadeErgebnis e = cdj::lade_wiedergabe(x.ordner.pfad, 1, x.cache);
+      PRUEF(e.snap != nullptr);
+      if (e.snap) {
+        cdj::Befehl b = x.neu(cdj::Befehl::ARR_LADEN, "andreas");
+        b.zeiger = e.snap.release();
+        b.arr_nr = 1;
+        x.sende(b);
+        x.start(0.0, 0);
+        x.zyklen(560 * N);   // about beat 6
+        const cdj::Arrangement& arr = x.kern->arrangement();
+        const int SLOT = cdj::ARR_AUTO_GRP0;
+        PRUEF(arr.auto_gespielt(SLOT, 0));
+        PRUEF(!arr.auto_gespielt(cdj::ARR_SPUREN, 0));   // the return slot 0 stays empty: the group has its own slot
+        const double lane0 = arr.auto_letzter_wert(SLOT, 0);
+        PRUEF(lane0 < -3.0 && lane0 > -25.0);
+        float roh = 0.5f;
+        double v[4] = {};
+        for (int k = 0; k < 4; ++k) {
+          const int64_t sm = (x.kern->sample() / N + 2) * N;
+          x.test_hand("grp/1/fader", roh, sm + 10);
+          x.zyklen(sm + 2 * N);
+          v[k] = x.wert("grp/1/fader");
+          std::printf("g: message %d raw %.2f -> %.3f dB, overridden %d, lane %.3f\n", k + 1, roh, v[k], arr.auto_uebersteuert(SLOT, 0) ? 1 : 0, arr.auto_letzter_wert(SLOT, 0));
+          roh += 0.02f;
+        }
+        PRUEF(arr.auto_uebersteuert(SLOT, 0));
+        PRUEF(v[1] > lane0 + 0.5 && v[1] < lane0 + 14.0);   // from the lane value (pickup), not from the base 0 dB
+        PRUEF(v[2] > v[1] + 0.5 && v[3] > v[2] + 0.5);       // every message moves ON
+        x.zyklen((x.kern->sample() / N + 2) * N + 40 * N);
+        PRUEF_NAH(x.wert("grp/1/fader"), v[3], 1e-4);        // the hand holds its value, the lane no longer pulls it
+      }
+    }
+    std::remove(mapping.c_str());
+  }
+  {  // (p) a hand step on ret/1/pan while its pan lane plays is a grip: the override starts (slot ARR_SPUREN + 0, field 1), the value moves ON from the pickup value
+    const char* name = "test_arr_auto_eingriff_kern_p";
+    k35::Arbeitsbestand ab(name);
+    const std::string mapping = "/dev/shm/" + std::string(name) + "_" + std::to_string(getpid()) + ".json";
+    std::ofstream(mapping) << R"({"version":1,"geraet":"eingriff_ret_pan","quelle_port":"q","ziel_port":"z","eintraege":[
+      {"nachricht":{"typ":"cc","kanal":1,"nr":11},"ziel":"ret/1/pan","art":"absolut","kurve":{"typ":"linear","min":-1.0,"max":1.0}}],"leds":[]})";
+    {
+      arr35::Lauf x(ab.pfad, name, mapping.c_str());
+      x.teil("ret/1/pan", 0.0f, 0.0, 0.0);   // base value centre
+      const std::string au = x.ordner.audio('a', 800000, 0.1f);
+      const std::string spur = "{\"nr\":1,\"art\":\"audio\",\"clips\":[" + x.ordner.clip("c1", 0.0, 30.0, au, 800000) + "]}";
+      const std::string ret = "{\"nr\":1,\"ausgang\":{\"art\":\"master\"},\"auto\":[" + arrdatei::Ordner::auto_lane({{0.0, -1.0, 0}, {16.0, 1.0, 0}}, "pan") + "]}";
+      x.ordner.wiedergabe2_ret(1, spur, "", ret, "cypherdj-arr/3");
+      cdj::ArrLadeErgebnis e = cdj::lade_wiedergabe(x.ordner.pfad, 1, x.cache);
+      PRUEF(e.snap != nullptr);
+      if (e.snap) {
+        cdj::Befehl b = x.neu(cdj::Befehl::ARR_LADEN, "andreas");
+        b.zeiger = e.snap.release();
+        b.arr_nr = 1;
+        x.sende(b);
+        x.start(0.0, 0);
+        x.zyklen(560 * N);   // about beat 6: the lane is near -0.25
+        const cdj::Arrangement& arr = x.kern->arrangement();
+        const int SLOT = cdj::ARR_SPUREN, PAN = cdj::ARR_AUTO_PAN;
+        PRUEF(arr.auto_gespielt(SLOT, PAN));
+        PRUEF(!arr.auto_gespielt(SLOT, cdj::ARR_AUTO_FADER));   // the fader of return 1 has no lane
+        const double lane0 = arr.auto_letzter_wert(SLOT, PAN);
+        PRUEF(lane0 < -0.1 && lane0 > -0.5);
+        float roh = 0.5f;
+        double v[4] = {};
+        for (int k = 0; k < 4; ++k) {
+          const int64_t sm = (x.kern->sample() / N + 2) * N;
+          x.test_hand("ret/1/pan", roh, sm + 10);
+          x.zyklen(sm + 2 * N);
+          v[k] = x.wert("ret/1/pan");
+          std::printf("p: message %d raw %.2f -> %.3f, overridden %d, lane %.3f\n", k + 1, roh, v[k], arr.auto_uebersteuert(SLOT, PAN) ? 1 : 0, arr.auto_letzter_wert(SLOT, PAN));
+          roh += 0.02f;
+        }
+        PRUEF(arr.auto_uebersteuert(SLOT, PAN));
+        PRUEF(!arr.auto_uebersteuert(SLOT, cdj::ARR_AUTO_FADER));
+        PRUEF(v[1] > lane0 + 0.01 && v[1] < lane0 + 0.3);   // from the lane value (pickup), not from the base 0
+        PRUEF(v[2] > v[1] + 0.01 && v[3] > v[2] + 0.01);     // every message moves ON
+        x.zyklen((x.kern->sample() / N + 2) * N + 40 * N);
+        PRUEF_NAH(x.wert("ret/1/pan"), v[3], 1e-4);          // the hand holds its value, the lane no longer pulls it
       }
     }
     std::remove(mapping.c_str());

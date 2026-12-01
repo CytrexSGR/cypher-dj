@@ -185,3 +185,12 @@ test('T4: the draft of a point edit on a return lane and a master lane shows the
   assert.equal('returns' in entwurf({ spuren: [{ id: 's1', clips: [] }] }, [{ befehl: 'auto_punkte', lane_id: 'x', setze: [] }]), false);
   assert.equal('master' in entwurf({ spuren: [{ id: 's1', clips: [] }] }, [{ befehl: 'auto_punkte', lane_id: 'x', setze: [] }]), false);
 });
+
+test('W2-K1: the "+ Lane" menu of a group offers Volume first while it has no fader lane; the master never gets it', async () => {
+  const { freieZieleGruppe } = await import('../public/production/lanes.js');
+  const g = { id: 'g1', nr: 1, name: 'G1', inserts: [{ id: 'i1', art: 'eq' }], automation: [] };
+  assert.equal(freieZieleGruppe(g)[0], 'fader');
+  assert.ok(!freieZieleGruppe(g).some((z) => ['pan', 'mute', 'solo'].includes(z)), 'group pan, mute and solo stay out');
+  assert.ok(!freieZieleGruppe({ ...g, automation: [{ id: 'a1', ziel: 'fader', punkte: [] }] }).includes('fader'), 'no target twice');
+  assert.ok(!freieZieleGruppe({ inserts: g.inserts, automation: [] }).includes('fader'), 'the master (no id) takes chain targets only');
+});

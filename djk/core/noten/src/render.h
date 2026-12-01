@@ -1,5 +1,5 @@
 // cdj_noten: render of the engine `teilton-2` (task A6, time edits strand 8 T2): port of the edit of BERICHT_teilton2.md section 8, B
-// (steps 6 to 13) and of the time edit of m21_k_teilton.py. The envelope reading (hull.cpp) and the phase reading (phase.cpp) are one function each, so that a later improvement
+// (steps 6 to 13) and of the time edit of m21_k_teilton.py. The implementation is split over render.cpp (groups, the render), render_group.cpp and render_mischung.cpp. The envelope reading (hull.cpp) and the phase reading (phase.cpp) are one function each, so that a later improvement
 // replaces only them. Builds on the partial analysis of teiltoene.h.
 #pragma once
 #include <cstdint>

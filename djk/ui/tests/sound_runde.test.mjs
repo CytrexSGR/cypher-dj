@@ -456,3 +456,25 @@ test('the module keeps lines within 160 characters', () => {
     readFileSync(new URL(f, import.meta.url), 'utf8').split('\n').forEach((z, i) => assert.ok(z.length <= 160, `${f}:${i + 1} has ${z.length}`));
   }
 });
+
+test('a place keeps its word across rounds as long as its feature still names it (merk)', () => {
+  const e = eVon({ hoehen: SKALA.hoehen * 1.2, hell: SKALA.hell * 1.1 });
+  assert.equal(wortFrei(e, new Set()), 'more highs');                                  // the stronger feature, round 1
+  const e2 = eVon({ hoehen: SKALA.hoehen * 1.0, hell: SKALA.hell * 1.1 });
+  assert.equal(wortFrei(e2, new Set()), 'brighter', 'without memory the word flips when the other feature gets stronger');
+  assert.equal(wortFrei(e2, new Set(), 'more highs'), 'more highs', 'the remembered word holds while its feature is clearly present');
+  assert.equal(wortFrei(e2, new Set(['more highs']), 'more highs'), 'brighter', 'a word taken by another place is not kept');
+  assert.equal(wortFrei(eVon({ hoehen: SKALA.hoehen * 0.2, hell: SKALA.hell * 2 }), new Set(), 'more highs'), 'brighter',
+    'its feature is gone (under WORT_MIN): the word changes');
+  assert.equal(wortFrei(eVon({ hoehen: -SKALA.hoehen * 2, hell: SKALA.hell * 1.1 }), new Set(), 'more highs'), 'fewer highs',
+    'the opposite direction of the feature is another word');
+});
+
+test('annehmbar and auffuellen take the remembered word of the key', () => {
+  const x = gem('k1', 1, { hoehen: SKALA.hoehen * 1.0, hell: SKALA.hell * 1.1 });
+  assert.equal(x.wort, 'brighter');
+  assert.equal(annehmbar(x, [], 0.1, new Map([[schluesselVon(x), 'more highs']])), 'more highs');
+  assert.equal(annehmbar(x, [], 0.1), 'brighter');
+  const r = auffuellen([x], [], 0.1, 3, new Map([[schluesselVon(x), 'more highs']]));
+  assert.equal(r[0].wort, 'more highs');
+});

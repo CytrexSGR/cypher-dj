@@ -129,3 +129,36 @@ def test_missing_cargo_is_tool_missing_not_traceback(tmp_path, monkeypatch):
     with pytest.raises(WerkzeugFehlt):
         kits.baue_kits(tmp_path / "kits")
     assert not (tmp_path / "kits" / "starter").exists()
+
+
+def _kit(ordner: Path, aendere=None, schema=1):
+    ordner.mkdir(parents=True, exist_ok=True)
+    (ordner / "36.f32").write_bytes(np.full((100, 2), 0.25, dtype="<f4").tobytes())
+    (ordner / "37.f32").write_bytes(np.full((100, 2), 0.25, dtype="<f4").tobytes())
+    j = {"schema": schema, "name": "t", "klaenge": [
+        {"note": 36, "name": "bd:0", "datei": "36.f32", "frames": 100},
+        {"note": 37, "name": "sd:0", "datei": "37.f32", "frames": 100}]}
+    if aendere:
+        aendere(j)
+    (ordner / "kit.json").write_text(json.dumps(j))
+    return ordner
+
+
+def test_reader_accepts_schema_2_and_names_schema_2_keys_in_schema_1(tmp_path):
+    ok = _kit(tmp_path / "ok", lambda j: j["klaenge"][0].update(halbton=-7.5, start=4, ende=90, attack_ms=3, release_ms=50, halten=True, choke=2, tasten=[34, 36]), schema=2)
+    assert ablage.pruefe_kit(ok) is None
+    assert ablage.pruefe_kit(_kit(tmp_path / "s1")) is None
+    grund = ablage.pruefe_kit(_kit(tmp_path / "alt", lambda j: j["klaenge"][0].update(choke=2)))
+    assert grund is not None and "choke" in grund
+    assert ablage.pruefe_kit(_kit(tmp_path / "s3", schema=3)) is not None
+
+
+@pytest.mark.parametrize("aendere", [
+    lambda j: j["klaenge"][0].update(ende=101),
+    lambda j: j["klaenge"][0].update(start=10, ende=13),
+    lambda j: j["klaenge"][0].update(halbton=49),
+    lambda j: j["klaenge"][0].update(tasten=[37, 40]),
+    lambda j: j["klaenge"][0].update(tasten=[36, 37]),
+])
+def test_reader_refuses_broken_schema_2_values(tmp_path, aendere):
+    assert ablage.pruefe_kit(_kit(tmp_path / "k", aendere, schema=2)) is not None

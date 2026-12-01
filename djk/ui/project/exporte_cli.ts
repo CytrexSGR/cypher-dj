@@ -37,7 +37,7 @@ function main(argv: string[]): number {
     try { if (!fs.statSync(ordner).isDirectory()) continue; } catch { continue; }
     const r = raeumeExporteAuf({ exportOrdner: ordner, papierkorb: papierkorbVon(w, slug), genannt, trocken: !ausfuehren,
       log: (z) => process.stderr.write(`${JSON.stringify(z)}\n`) });
-    process.stdout.write(`${slug}  ${r.behalten}  ${r.verschoben.length}\n`);
+    process.stdout.write(`${slug}  ${r.behalten}  ${r.exporte}\n`);
   }
   return 0;
 }

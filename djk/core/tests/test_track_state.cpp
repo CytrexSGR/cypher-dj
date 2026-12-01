@@ -63,10 +63,13 @@ void lade24(arr35::Lauf& x) {
 
 // the time gates of the scheduler (late start, hard limit, join wait) use the real clock: on a loaded machine they would switch the account off in the middle of a case that is about
 // the report. Every case with a forking pool turns them off (10 s); the account then only goes off where the case switches it off itself.
+// The serial phase with the account off is measured on the real clock as well (ArrSpurLauf::seriell_gemessen): one that is preempted for most of a period would switch
+// the account on again at once, so its duration is fixed too (seriell_ns, 1 ns).
 cdj::SpurTest kein_tor() {
   cdj::SpurTest t;
   t.grenze_ns = 10'000'000'000LL;
   t.warte_spaet_ns = 10'000'000'000LL;
+  t.seriell_ns = 1;
   return t;
 }
 

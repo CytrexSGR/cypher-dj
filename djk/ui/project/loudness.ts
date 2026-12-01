@@ -74,13 +74,16 @@ const NULL = { lufs_i: null, lra: null, true_peak_dbtp: null };
 // o.frames: an array that receives every frame of the file (for loudness per window, see fensterWerte). The same single ffmpeg pass also gives the
 // whole-file summary, so a curve costs no second measurement. The returned Lautheit does not change with it.
 export function messeLautheit(datei: string, ffmpeg: string[] = ['ffmpeg'], zeitlimitMs = 120_000,
-  o: { maxima?: boolean; von_s?: number; dauer_s?: number; frames?: LautheitFrame[] } = {}): Promise<Lautheit> {
+  o: { maxima?: boolean; von_s?: number; dauer_s?: number; frames?: LautheitFrame[]; abbruch?: AbortSignal } = {}): Promise<Lautheit> {
   return new Promise((ok) => {
+    if (o.abbruch?.aborted) return ok({ ...NULL, loudness_fehler: 'abgebrochen' });   // the server is shutting down: no ffmpeg at all
     const mx = !!o.maxima, laut = mx || o.frames !== undefined;
     const k = spawn('nice', ['-n', '19', ...ffmpeg, '-nostdin', '-hide_banner', '-nostats', ...(laut ? ['-loglevel', 'verbose'] : []),
       ...(o.von_s !== undefined ? ['-ss', String(o.von_s)] : []), ...(o.dauer_s !== undefined ? ['-t', String(o.dauer_s)] : []), '-i', datei,
       '-af', `ebur128=peak=true:framelog=${laut ? 'verbose' : 'quiet'}`, '-f', 'null', '-'], { stdio: ['ignore', 'ignore', 'pipe'] });
-    let err = '', abgelaufen = false, rest = '';
+    let err = '', abgelaufen = false, abgebrochen = false, rest = '';
+    const ab = (): void => { abgebrochen = true; k.kill('SIGKILL'); };   // an abort kills ffmpeg, the measurement answers `abgebrochen`
+    o.abbruch?.addEventListener('abort', ab, { once: true });
     const stand = { s: null as number | null, m: null as number | null };
     const nimmZeile = (l: string): void => {
       if (mx) leseMaxima(l, stand);
@@ -96,9 +99,11 @@ export function messeLautheit(datei: string, ffmpeg: string[] = ['ffmpeg'], zeit
       err = (err + t).slice(-65536);
     });
     const uhr = setTimeout(() => { abgelaufen = true; k.kill('SIGKILL'); }, zeitlimitMs);
-    k.once('error', (e) => { clearTimeout(uhr); ok({ ...NULL, loudness_fehler: `ffmpeg_fehlt: ${e.message}` }); });
+    k.once('error', (e) => { clearTimeout(uhr); o.abbruch?.removeEventListener('abort', ab); ok({ ...NULL, loudness_fehler: `ffmpeg_fehlt: ${e.message}` }); });
     k.once('close', (rc) => {
       clearTimeout(uhr);
+      o.abbruch?.removeEventListener('abort', ab);
+      if (abgebrochen) return ok({ ...NULL, loudness_fehler: 'abgebrochen' });
       if (abgelaufen) return ok({ ...NULL, loudness_fehler: `zeitlimit: ${zeitlimitMs} ms` });
       // nice meldet 127, wenn das Programm fehlt (GNU coreutils), 126, wenn es nicht ausführbar ist
       if (rc === 127 || rc === 126) return ok({ ...NULL, loudness_fehler: `ffmpeg_fehlt: ${ffmpeg[0]}` });
@@ -133,7 +138,9 @@ export function leseZiel(v: unknown): LautheitZiel {
   return z;
 }
 
-export const rund1 = (x: number): number => Math.round(x * 10) / 10 + 0;   // + 0 turns -0 into 0
+// Rounded to 0.1, halves away from zero (Math.round alone takes -0.25 to -0.2 but 0.25 to 0.3); the 1e-9 lets 1.15, which a double holds as
+// 1.149999..., round up as it reads. + 0 turns -0 into 0.
+export const rund1 = (x: number): number => Math.sign(x) * Math.round(Math.abs(x) * 10 + 1e-9) / 10 + 0;
 
 // Measured minus target (positive = louder than the target), rounded to 0.1. tp_ueber: false without a true peak target, null when a target is set
 // and nothing was measured.

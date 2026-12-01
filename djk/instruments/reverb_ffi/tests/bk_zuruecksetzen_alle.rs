@@ -5,20 +5,23 @@
 use hall_ffi::baukasten::*;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::ffi::CString;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::cell::Cell;
 
 struct Zaehler;
-static ANFORDERUNGEN: AtomicUsize = AtomicUsize::new(0);
+// Per thread: the graphs run on several threads at once, and the reset of one graph is counted on the thread that calls it.
+thread_local! { static ANFORDERUNGEN: Cell<usize> = const { Cell::new(0) }; }
+fn zaehle() { let _ = ANFORDERUNGEN.try_with(|n| n.set(n.get() + 1)); }
+fn gezaehlt() -> usize { ANFORDERUNGEN.with(|n| n.get()) }
 unsafe impl GlobalAlloc for Zaehler {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
-        ANFORDERUNGEN.fetch_add(1, Ordering::SeqCst);
+        zaehle();
         System.alloc(l)
     }
     unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
         System.dealloc(p, l)
     }
     unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
-        ANFORDERUNGEN.fetch_add(1, Ordering::SeqCst);
+        zaehle();
         System.realloc(p, l, n)
     }
 }
@@ -97,6 +100,38 @@ fn bit_gleich(a: &[f32], b: &[f32]) -> Option<(usize, f32, f32)> {
     a.iter().zip(b).position(|(x, y)| x.to_bits() != y.to_bits()).map(|i| (i, a[i], b[i]))
 }
 
+/// One graph: returns (failures, is instrument, has hall node, hall graph differs from fresh without reset).
+fn pruefe_graph(p: &std::path::Path, w: &std::path::Path) -> (Vec<String>, bool, bool, bool) {
+    let mut fehlgeschlagen = Vec::new();
+    let (mut instrument, mut anders) = (false, false);
+    let name = p.file_stem().unwrap().to_string_lossy().into_owned();
+    let json = std::fs::read_to_string(p).unwrap();
+    let hat_hall = json.contains("\"art\":\"hall\"") || json.contains("\"art\": \"hall\"");
+    // 100 blocks of 256: more than enough for several hall frames, echo repeats, LFO periods
+    let frisch = { let h = neu(&json, w); let x = lauf(h, 100, 7, 0.0); cypher_bk_frei(h); x };
+    // played with other material (other noise seed, other beat), then reset
+    let h = neu(&json, w);
+    if cypher_bk_hat_eingang(h) == 0 { instrument = true; }
+    let _ = lauf(h, 150, 99, 13.37);
+    // control: without reset the same run is NOT the fresh one (else the play left no state and the test would be blind)
+    let ohne = lauf(h, 100, 7, 0.0);
+    let h2 = neu(&json, w);
+    let _ = lauf(h2, 150, 99, 13.37);
+    let vor = gezaehlt();
+    cypher_bk_zuruecksetzen(h2);
+    let allok = gezaehlt() - vor;
+    let nach = lauf(h2, 100, 7, 0.0);
+    cypher_bk_frei(h);
+    cypher_bk_frei(h2);
+    if allok != 0 { fehlgeschlagen.push(format!("{name}: reset allocated {allok}")); }
+    if let Some((i, a, b)) = bit_gleich(&frisch, &nach) {
+        fehlgeschlagen.push(format!("{name}: sample {i}: fresh {a}, after play+reset {b}"));
+    }
+    assert!(frisch.iter().any(|v| *v != 0.0), "{name}: positive control: the graph sounds");
+    if hat_hall && bit_gleich(&frisch, &ohne).is_some() { anders = true; }
+    (fehlgeschlagen, instrument, hat_hall, anders)
+}
+
 #[test]
 fn zuruecksetzen_wie_frisch_fuer_jeden_beispielgraphen() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../modular_dsp/demos");
@@ -104,37 +139,31 @@ fn zuruecksetzen_wie_frisch_fuer_jeden_beispielgraphen() {
     namen.sort();
     assert!(namen.len() >= 22, "positive control: all shipped example graphs found, not {}", namen.len());
     let w = wurzel();
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).min(4);
+    let naechster = std::sync::atomic::AtomicUsize::new(0);
+    // (failures, is instrument, has hall, hall differs without reset) per graph, in graph order
+    let ergebnisse: Vec<(usize, Vec<String>, bool, bool, bool)> = std::thread::scope(|s| {
+        let hs: Vec<_> = (0..threads).map(|_| s.spawn(|| {
+            let mut mein = Vec::new();
+            loop {
+                let i = naechster.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let Some(p) = namen.get(i) else { break };
+                let (f, instr, hall, anders) = pruefe_graph(p, &w);
+                mein.push((i, f, instr, hall, anders));
+            }
+            mein
+        })).collect();
+        let mut alle: Vec<_> = hs.into_iter().flat_map(|h| h.join().unwrap()).collect();
+        alle.sort_by_key(|e| e.0);
+        alle
+    });
     let mut fehlgeschlagen = Vec::new();
     let (mut mit_hall, mut mit_hall_ohne_reset_anders, mut instrumente) = (0, 0, 0);
-    for p in &namen {
-        let name = p.file_stem().unwrap().to_string_lossy().into_owned();
-        let json = std::fs::read_to_string(p).unwrap();
-        let hat_hall = json.contains("\"art\":\"hall\"") || json.contains("\"art\": \"hall\"");
-        // 600 blocks of 256 = 3.2 s: more than enough for several hall frames, echo repeats, LFO periods
-        let frisch = { let h = neu(&json, &w); let x = lauf(h, 100, 7, 0.0); cypher_bk_frei(h); x };
-        // played with other material (other noise seed, other beat), then reset
-        let h = neu(&json, &w);
-        if cypher_bk_hat_eingang(h) == 0 { instrumente += 1; }
-        let _ = lauf(h, 150, 99, 13.37);
-        // control: without reset the same run is NOT the fresh one (else the play left no state and the test would be blind)
-        let ohne = lauf(h, 100, 7, 0.0);
-        let h2 = neu(&json, &w);
-        let _ = lauf(h2, 150, 99, 13.37);
-        let vor = ANFORDERUNGEN.load(Ordering::SeqCst);
-        cypher_bk_zuruecksetzen(h2);
-        let allok = ANFORDERUNGEN.load(Ordering::SeqCst) - vor;
-        let nach = lauf(h2, 100, 7, 0.0);
-        cypher_bk_frei(h);
-        cypher_bk_frei(h2);
-        if allok != 0 { fehlgeschlagen.push(format!("{name}: reset allocated {allok}")); }
-        if let Some((i, a, b)) = bit_gleich(&frisch, &nach) {
-            fehlgeschlagen.push(format!("{name}: sample {i}: fresh {a}, after play+reset {b}"));
-        }
-        assert!(frisch.iter().any(|v| *v != 0.0), "{name}: positive control: the graph sounds");
-        if hat_hall {
-            mit_hall += 1;
-            if bit_gleich(&frisch, &ohne).is_some() { mit_hall_ohne_reset_anders += 1; }
-        }
+    for (_, f, instr, hall, anders) in ergebnisse {
+        fehlgeschlagen.extend(f);
+        if instr { instrumente += 1; }
+        if hall { mit_hall += 1; }
+        if anders { mit_hall_ohne_reset_anders += 1; }
     }
     assert!(instrumente >= 11, "positive control: instrument graphs {instrumente}");
     assert!(mit_hall >= 4, "positive control: graphs with a hall node: {mit_hall}");

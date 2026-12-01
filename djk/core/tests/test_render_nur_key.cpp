@@ -2,7 +2,7 @@
 // running for its key point and still add nothing to the output. RenderAuftrag::nur_schluessel lists the key sources: bare = the strip captures its key points normally and
 // writes zero into its target and its sends; ":ziel" keeps the target (a member that feeds a key-only group), ":sends" keeps the sends (a track that feeds a key-only return).
 // Cases: the ducked bass (track key post); a group key (group 2 post on a PM stage, group 2 pre on a group stage); a return key (return 1 post on a PM stage); the project
-// without the flag is bit-equal, and an id of a source that does not exist is ignored. Mutation NUR_SCHLUESSEL_STUMM (arr_output.cpp): the mask zeroes the key as well, the
+// without the flag is bit-equal, and an id of a source that does not exist is ignored. Mutation NUR_SCHLUESSEL_STUMM (arr_mischen_*.cpp): the mask zeroes the key as well, the
 // ducked-bass case goes red. T10 (--trocken-aus, the return as the mix feeds it): see the case "dry-out"; the unflagged renders keep their bit pattern (checksums printed at the end).
 #include <cmath>
 #include <cstdint>

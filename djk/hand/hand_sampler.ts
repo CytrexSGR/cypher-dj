@@ -2,6 +2,9 @@
 import path from 'node:path';
 import { type Json, http, httpGrund, zahl, deck, raster, isObj, type Werkzeug, fehlerAntwort, mitRev } from './hand_core.ts';
 
+// The one table of valid actions: the schema enum and the aktion_unbekannt text both read it.
+const AKTIONEN = ['quellen', 'liste', 'neu', 'lies', 'spur', 'kit', 'kit_spur', 'ton', 'schneiden', 'marke', 'ursprung', 'loeschen', 'dateien', 'instrument'] as const;
+
 export const WERKZEUGE_SAMPLER: Werkzeug[] = [
   // Live modules task 8 (decisions 7, 16): the blend of one stem of a module between the original and the new instrument path
   { name: 'modul_blend', description: 'Blend one stem of a live module between the original stem and its new instrument path (Drums: drums-909, Bass: synth-neuro, '
@@ -26,13 +29,15 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
     + 'the slice as it is with a 5 ms fade at its end; answers {kit, klaenge: [{scheibe, note, name, datei, frames}]} (scheibe is 0-based) and the text "kit <name>: bd:0 = slice 1 (note 36), sd:0 = slice 3 (note 37)". '
     + 'namen (one bank per number, a-z, 0-9 and _, starting with a letter, at most 16 characters, e.g. bd, sd, hh, cp, perc) are the banks; absent, every bank is proposed from the low/mid/high balance of the first 100 ms of the slice (bd, sd, hh or perc). '
     + 'Numbers are given per bank in slice order (banks bd, sd, bd become bd:0, sd:0, bd:1), so write the bank only, never bd:1. kit is the kit name (a-z, 0-9, _ and -, 1 to 32 characters); absent, it is made from the name of the cut. '
-    + 'A slice may be at most 10 s (klang_zu_lang); an existing kit name is refused (kit_vorhanden) and nothing is written. To place the kit on a track: proj_aendern werkbank_spur_neu {name, geraet: {art: \'intern\', name: \'kit\', kit}}. '
+    + 'A slice may be at most 60 s (klang_zu_lang); an existing kit name is refused (kit_vorhanden) and nothing is written. To place the kit on a track: proj_aendern werkbank_spur_neu {name, geraet: {art: \'intern\', name: \'kit\', kit}}. '
     + 'To play it from a Strudel text: proj_muster on that track with s("bd sd"); bd:1 is the second sound of the bank bd. The live DRUMS stream does not see a new kit: its base kit is fixed when the studio starts. '
+    + 'kit_spur {id, nummern?, namen?, kit?, name?, start_beat?} = SLICE TO TRACK IN A PRODUCTION PROJECT: writes the kit like kit (nummern default: every slice, namen and kit as there), puts it on a new instrument track of the open production project and gives that track one MIDI clip as long as the cut that plays the pads in the original order of the slices (one undo step; start_beat is where the clip starts, default 0; name is the name of the track and clip, default the name of the cut); answers {rev, projekt, spur_id, clip_id, schnitt_id, kit, klaenge, tempo} and a text like kit. The hits and the clip length are placed at slice start x project BPM / BPM of the cut, so each slice starts at the time it had in the source; the pads do not stretch, so when the two tempos differ `tempo.text` says the slices keep their pitch and length (no stretch). A refusal of the project (kein_projekt, nur_produktion for a workbench module or the live container, ki_gestoppt) writes no kit; in a workbench module use kit and proj_aendern werkbank_spur_neu instead. '
     + 'ton {id, von, bis?, grund?, name?, spur?} = TONE: slice von (or the run von..bis of neighbouring slices, numbered from 1) of the cut id becomes a playable tone: a generated 8-voice sampler device that plays that piece at the pitch of the note you play, relative to its root note. grund = the root, a MIDI note 16 to 95 (60 = C3), by default proposed from a pitch detection, else from the key of the cut, else C3. spur (default true) also puts it on a new NOTE track of the open workbench module with one note at the root (one undo step; kein_werkbank and werkbank_voll as for spur); spur false only makes the tone; name is the name of the tone and of that track (default made from the cut and the slices). The answer text names the device (graph), root and how it was found, the detected note and its confidence (0 to 1). '
     + 'Numbering: slices are numbered from 1 in every text and grid; slice n plays on note n - 1 and reversed on note n + 63 (note 0..63 forward, 64..127 reversed). '
     + 'spur needs an open workbench module (kein_werkbank otherwise) with a free instrument slot (werkbank_voll); it changes the project in one undo step. '
     + 'Patterns of slice notes (a new order, repeats, reversed hits) are written with proj_aendern (noten_neu, noten_aendern) on that track, with ton = slice number - 1 (reversed: + 64). '
     + 'Names that look alike: scheiben (count of slices of a new cut, with neu and spur) is not scheibe (marke: the number of one slice, from 2) and not the 0-based scheibe in the kit answer; von and bis (ton) and nummern (kit) are slice numbers from 1; the field spur (ton: also make a track) is not the aktion spur and not spur_id (ursprung: the id of an existing track). '
+    + 'Speech cuts: methode pause (neu, spur with quelle, schneiden) cuts at the pauses of speech: a slice per phrase; pause_ms (default 120) is the shortest pause, schwelle_db (default -30) the level below the loud parts that counts as silent; no pause is refused keine_pausen (422). methode wort cuts at the words of the transcript of the source file (made by the vox tool; einheit silbe also splits long words at their syllables); the cut text then shows the words; without a transcript it is refused keine_worte (422). '
     + 'Sampler A2: methode anschlag (neu, spur with quelle, schneiden) cuts at the hits found in the audio instead of the grid; empfindlichkeit 0..1 (default 0.5) sets how many are found; no hit at all is refused keine_anschlaege (422) and nothing is written. '
     + 'Every slice of a cut has a strength 0..1 (the hit at its marker; 0 = no hit there) and a grid distance in beats (to the nearest 1/16 step; 0 = on the grid), both shown by lies and by the answers below. '
     + 'schneiden {id, methode, scheiben?, empfindlichkeit?} = cut the same audio again under the same id (the cut, its generated device and its tracks follow); the patterns keep their slice numbers; answers the route text and then the cut as text. '
@@ -43,9 +48,9 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
     + 'ursprung {spur_id} = write the original order again on that track: its first MIDI clip gets one note per slice, in cut order (the old notes of that clip are replaced, one undo step); needs an open workbench module; refused spur_unbekannt (404), kein_schnitt_geraet (409, the track does not play a cut), kein_clip (409). '
     + 'Sample player: dateien {wurzel?, ordner?, suche?} = the sample files of the sample roots (GET /sampler/dateien): without wurzel it lists the roots, {wurzeln: [{name, fehlt?}]}; with wurzel it lists that folder (ordner = a path inside the root, default the root itself), {wurzel, ordner, ordner_liste, ordner_zahl, dateien, instrument?, mehr?}, and instrument is present when the folder reads as a multisample instrument; with suche (words that all occur in the path) it searches below ordner instead, {dateien, mehr?} (at most 300 hits). ordner and suche need wurzel. '
     + 'instrument {wurzel, ordner?, name?, release?, spur?} = INSTRUMENT FROM FILES (POST /sampler/instrument): the audio files of that folder become a playable multisample instrument (a generated sampler device, one zone per file or pitch), answers the text of the instrument and the JSON; release true also builds the release sounds (default false); spur true also puts the instrument on a new NOTE track of the open workbench module (one undo step; kein_projekt, kein_werkbank, werkbank_voll; default false: only the instrument is made). Stop Cypher is refused (409 ki_gestoppt). '
-    + 'Refused: argument_ungueltig (400, also locally without a request: spur needs exactly one of id and quelle, lies needs id, neu needs quelle, kit needs id and nummern from 1 and namen of the same length when given, ton needs id and von from 1, bis not before von, grund 16 to 95; schneiden needs id and methode raster or anschlag; marke schieben and weg need scheibe from 2, schieben and neu need beat, weg takes no beat; ursprung needs spur_id; loeschen needs exactly one of id and ton_graph; scheiben only with raster, empfindlichkeit only with anschlag), aktion_unbekannt, schnitt_unbekannt (404), kein_projekt, kein_werkbank, werkbank_voll, ki_gestoppt (Stop Cypher is set: wait for Andreas); the kit refusals klang_zu_lang (400) and kit_vorhanden (409); the ton refusals toene_voll (409) and ton_in_gebrauch (409, also from loeschen); the cut refusals zu_lang, kein_raster, quelle_unbekannt and the rest answer with their reason and an English text.',
+    + 'Refused: argument_ungueltig (400, also locally without a request: spur needs exactly one of id and quelle, lies needs id, neu needs quelle, kit needs id and nummern from 1 and namen of the same length when given, ton needs id and von from 1, bis not before von, grund 16 to 95; schneiden needs id and methode raster, anschlag, pause or wort; marke schieben and weg need scheibe from 2, schieben and neu need beat, weg takes no beat; ursprung needs spur_id; loeschen needs exactly one of id and ton_graph; scheiben only with raster, empfindlichkeit only with anschlag, pause_ms and schwelle_db only with pause, einheit only with wort), aktion_unbekannt, schnitt_unbekannt (404), kein_projekt, kein_werkbank, werkbank_voll, ki_gestoppt (Stop Cypher is set: wait for Andreas); the kit refusals klang_zu_lang (400) and kit_vorhanden (409); the ton refusals toene_voll (409) and ton_in_gebrauch (409, also from loeschen); the cut refusals zu_lang, kein_raster, quelle_unbekannt and the rest answer with their reason and an English text.',
     inputSchema: { type: 'object', required: ['aktion'], properties: {
-      aktion: { type: 'string', enum: ['quellen', 'liste', 'neu', 'lies', 'spur', 'kit', 'ton', 'schneiden', 'marke', 'ursprung', 'loeschen', 'dateien', 'instrument'] },
+      aktion: { type: 'string', enum: [...AKTIONEN] },
       id: { type: 'string', description: 'cut id from neu or liste (lies, spur, kit, ton, schneiden, marke, loeschen)' },
       quelle: { type: 'object', required: ['art', 'ref'], description: 'what to cut (neu, spur): a library loop or the audio of a module',
         properties: { art: { type: 'string', enum: ['loop', 'modul'] }, ref: { type: 'string', description: 'loop name (art loop) or module id (art modul), from quellen' },
@@ -54,13 +59,17 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
       scheiben: { type: 'integer', enum: [4, 8, 16, 32, 64], description: 'number of slices (neu, spur with quelle); default: the finest grid step with at most 64 slices' },
       nummern: { type: 'array', items: { type: 'integer', minimum: 1 }, description: 'kit: the slice numbers from 1 (as in lies) that become the sounds of the kit, at most 92' },
       namen: { type: 'array', items: { type: 'string' }, description: 'kit: one bank per number (bd, sd, hh, cp, perc ...; the bank only, the number follows from the slice order); absent: proposed from the sound' },
-      kit: { type: 'string', description: 'kit: the kit name (a-z, 0-9, _ and -, 1 to 32 characters); absent: made from the name of the cut' },
+      start_beat: { type: 'number', minimum: 0, description: 'kit_spur: the beat where the clip starts (default 0)' },
+      kit: { type: 'string', description: 'kit, kit_spur: the kit name (a-z, 0-9, _ and -, 1 to 32 characters); absent: made from the name of the cut' },
       von: { type: 'integer', minimum: 1, description: 'ton: the first slice, numbered from 1' },
       bis: { type: 'integer', minimum: 1, description: 'ton: the last slice of a run of neighbouring slices (default: von)' },
       grund: { type: 'integer', minimum: 16, maximum: 95, description: 'ton: root note, MIDI 16 to 95 (60 = C3); default: proposed' },
       spur: { type: 'boolean', description: 'ton: also put the tone on a new NOTE track (default true); instrument: also put the instrument on a new NOTE track (default false); this is a flag of the ton action and has nothing to do with the aktion spur (SLICE TO TRACK) or with spur_id' },
       // Sampler A2 task 9
-      methode: { type: 'string', enum: ['raster', 'anschlag'], description: 'neu, spur with quelle, schneiden: raster = equal steps of the beat grid, anschlag = one slice per hit found in the audio (the count follows the hits). hand is never given: it is the state of a cut after marker edits' },
+      methode: { type: 'string', enum: ['raster', 'anschlag', 'pause', 'wort'], description: 'neu, spur with quelle, schneiden: raster = equal steps of the beat grid, anschlag = one slice per hit found in the audio (the count follows the hits), pause = one slice per phrase between pauses of speech, wort = one slice per word of the transcript of the source (made by the vox tool). hand is never given: it is the state of a cut after marker edits' },
+      pause_ms: { type: 'integer', minimum: 30, maximum: 1000, description: 'with methode pause only: the shortest pause that cuts, in ms (default 120)' },
+      schwelle_db: { type: 'number', minimum: -60, maximum: -6, description: 'with methode pause only: how far below the loud parts counts as silent, in dB (default -30)' },
+      einheit: { type: 'string', enum: ['wort', 'silbe'], description: 'with methode wort only: wort (default) or silbe (words longer than 0.3 s are also split at their envelope valleys)' },
       empfindlichkeit: { type: 'number', minimum: 0, maximum: 1, description: 'with methode anschlag only: hit sensitivity 0..1 (default 0.5; higher finds more hits)' },
       art: { type: 'string', enum: ['schieben', 'neu', 'weg'], description: 'marke: schieben = move a marker (scheibe, beat), neu = add a marker (beat), weg = remove a marker (scheibe)' },
       scheibe: { type: 'integer', minimum: 2, description: 'marke schieben and weg: the number (from 1, as in lies) of the slice that starts at the marker, 2 to the slice count; slice 1 starts at 0 and has no marker' },
@@ -78,6 +87,23 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
       const hat = (k: string) => Object.prototype.hasOwnProperty.call(p, k) && p[k] !== undefined;
       if (p.aktion === 'quellen') return http('GET', '/sampler/quellen');
       if (p.aktion === 'liste') return http('GET', '/sampler/liste');
+      if (p.aktion === 'kit_spur') {
+        if (typeof p.id !== 'string' || p.id === '') return nein('id must be a non-empty string (the id of a cut, from neu or liste)');
+        const n = p.nummern;
+        if (hat('nummern') && (!Array.isArray(n) || n.length === 0 || n.some((x) => typeof x !== 'number' || !Number.isInteger(x) || x < 1))) return nein('nummern must be a non-empty list of slice numbers from 1');
+        if (hat('namen') && (!hat('nummern') || !Array.isArray(p.namen) || p.namen.length !== (n as number[]).length || p.namen.some((x) => typeof x !== 'string'))) {
+          return nein('namen must be a list of strings, one bank per number in nummern (and needs nummern)');
+        }
+        if (hat('kit') && typeof p.kit !== 'string') return nein('kit must be a string (the kit name)');
+        if (hat('name') && typeof p.name !== 'string') return nein('name must be a string (the name of the track)');
+        if (hat('start_beat') && (typeof p.start_beat !== 'number' || !Number.isFinite(p.start_beat) || p.start_beat < 0)) return nein('start_beat must be a number from 0 (beats)');
+        const r = await http('POST', '/sampler/scheiben_spur', { id: p.id, ...(hat('nummern') ? { scheiben: (n as number[]).map((x) => x - 1) } : {}), ...(hat('namen') ? { banken: p.namen } : {}),
+          ...(hat('kit') ? { kit: p.kit } : {}), ...(hat('name') ? { name: p.name } : {}), ...(hat('start_beat') ? { start_beat: p.start_beat } : {}) });
+        if (r.code !== 200 || !Array.isArray(r.j.klaenge)) return r;
+        const zeilen = (r.j.klaenge as Json[]).map((k) => `${String(k.name)} = slice ${Number(k.scheibe) + 1} (note ${String(k.note)})`);
+        const tempoText = (r.j.tempo as { text?: string } | undefined)?.text;   // set when the cut tempo differs from the project tempo
+        return { ...r, text: `kit ${String(r.j.kit)} on track ${String(r.j.spur_id)}: ${zeilen.join(', ')}${tempoText ? `\n${tempoText}` : ''}\n${JSON.stringify({ ...r.j, projekt: undefined })}` };
+      }
       if (p.aktion === 'kit') {
         // slices from 1 as in lies; the server counts from 0
         if (typeof p.id !== 'string' || p.id === '') return nein('id must be a non-empty string (the id of a cut, from neu or liste)');
@@ -94,14 +120,22 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
       }
       // Sampler A2 task 9: methode, scheiben and empfindlichkeit as the routes take them (the routes refuse the same; this saves the request)
       const optionenFehler = (): { code: number; j: Json } | null => {
-        if (hat('methode') && p.methode !== 'raster' && p.methode !== 'anschlag') return nein('methode must be raster or anschlag');
-        if (hat('scheiben') && p.methode === 'anschlag') return nein('scheiben: only with methode raster; the hits decide the count');
+        if (hat('methode') && !['raster', 'anschlag', 'pause', 'wort'].includes(p.methode as string)) return nein('methode must be raster, anschlag, pause or wort');
+        if (hat('scheiben') && hat('methode') && p.methode !== 'raster') return nein('scheiben: only with methode raster; the other methods decide the count');
+        if ((hat('pause_ms') || hat('schwelle_db')) && p.methode !== 'pause') return nein('pause_ms and schwelle_db: only with methode pause');
+        if (hat('pause_ms') && (typeof p.pause_ms !== 'number' || !(p.pause_ms >= 30 && p.pause_ms <= 1000))) return nein('pause_ms must be a number from 30 to 1000');
+        if (hat('schwelle_db') && (typeof p.schwelle_db !== 'number' || !(p.schwelle_db >= -60 && p.schwelle_db <= -6))) return nein('schwelle_db must be a number from -60 to -6');
+        if (hat('einheit')) {
+          if (p.methode !== 'wort') return nein('einheit: only with methode wort');
+          if (p.einheit !== 'wort' && p.einheit !== 'silbe') return nein('einheit must be wort or silbe');
+        }
         if (hat('empfindlichkeit')) {
           if (p.methode !== 'anschlag') return nein('empfindlichkeit: only with methode anschlag');
           if (typeof p.empfindlichkeit !== 'number' || !(p.empfindlichkeit >= 0 && p.empfindlichkeit <= 1)) return nein('empfindlichkeit must be a number from 0 to 1');
         }
         return null;
       };
+      const speech = (): Json => ({ ...(hat('pause_ms') ? { pause_ms: p.pause_ms } : {}), ...(hat('schwelle_db') ? { schwelle_db: p.schwelle_db } : {}), ...(hat('einheit') ? { einheit: p.einheit } : {}) });
       // the answer text of a cut change, then the cut as text (the cut text is left out when it cannot be read)
       const mitSchnittText = async (r: { code: number; j: Json }, id: string): Promise<{ code: number; j: Json; text?: string }> => {
         if (r.code !== 200 || typeof r.j.text !== 'string') return r;
@@ -110,11 +144,11 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
       };
       if (p.aktion === 'schneiden') {
         if (typeof p.id !== 'string' || p.id === '') return nein('id must be a non-empty string (the id of a cut, from neu or liste)');
-        if (p.methode !== 'raster' && p.methode !== 'anschlag') return nein('methode must be raster or anschlag');
+        if (!['raster', 'anschlag', 'pause', 'wort'].includes(p.methode as string)) return nein('methode must be raster, anschlag, pause or wort');
         if (hat('scheiben') && ![4, 8, 16, 32, 64].includes(p.scheiben as number)) return nein('scheiben must be 4, 8, 16, 32 or 64');
         const f = optionenFehler();
         if (f) return f;
-        return mitSchnittText(await http('POST', '/sampler/neu_schneiden', { id: p.id, methode: p.methode, ...(hat('scheiben') ? { scheiben: p.scheiben } : {}), ...(hat('empfindlichkeit') ? { empfindlichkeit: p.empfindlichkeit } : {}) }), p.id);
+        return mitSchnittText(await http('POST', '/sampler/neu_schneiden', { id: p.id, methode: p.methode, ...(hat('scheiben') ? { scheiben: p.scheiben } : {}), ...(hat('empfindlichkeit') ? { empfindlichkeit: p.empfindlichkeit } : {}), ...speech() }), p.id);
       }
       if (p.aktion === 'marke') {
         if (typeof p.id !== 'string' || p.id === '') return nein('id must be a non-empty string (the id of a cut, from neu or liste)');
@@ -181,7 +215,7 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
           ...(hat('release') ? { release: p.release } : {}), ...(hat('spur') ? { spur: p.spur } : {}) });
         return r.code === 200 && typeof r.j.text === 'string' ? { ...r, text: r.j.text } : r;
       }
-      if (p.aktion !== 'neu' && p.aktion !== 'lies' && p.aktion !== 'spur' && p.aktion !== 'ton') return fehlerAntwort(400, 'aktion_unbekannt', 'aktion is one of quellen, liste, neu, lies, spur, kit, ton, schneiden, marke, ursprung, loeschen, dateien, instrument');
+      if (p.aktion !== 'neu' && p.aktion !== 'lies' && p.aktion !== 'spur' && p.aktion !== 'ton') return fehlerAntwort(400, 'aktion_unbekannt', `aktion is one of ${AKTIONEN.join(', ')}`);
       const idOk = (): boolean => typeof p.id === 'string' && p.id !== '';
       if (p.aktion === 'lies') {
         if (!idOk()) return nein('id must be a non-empty string (the id of a cut, from neu or liste)');
@@ -213,7 +247,7 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
         if (!hat('id') && !hat('quelle')) return nein('give id (a cut from neu or liste) or quelle (a cut to make)');
         if (mitId) {
           if (!idOk()) return nein('id must be a non-empty string (the id of a cut, from neu or liste)');
-          if (hat('name') || hat('scheiben') || hat('methode') || hat('empfindlichkeit')) return nein('name, scheiben, methode and empfindlichkeit belong to a new cut: leave them out with id');
+          if (hat('name') || hat('scheiben') || hat('methode') || hat('empfindlichkeit') || hat('pause_ms') || hat('schwelle_db') || hat('einheit')) return nein('name, scheiben, methode and its options belong to a new cut: leave them out with id');
           return http('POST', '/sampler/spur', { id: p.id });
         }
       }
@@ -223,7 +257,7 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
       if (typeof q.ref !== 'string' || q.ref === '') return nein('quelle.ref must be a non-empty string (a loop name or a module id from quellen)');
       if (q.stem !== undefined && typeof q.stem !== 'string') return nein('quelle.stem must be a string (drums, bass, other, vocals, guitar or piano)');
       const koerper = { quelle: q, ...(hat('name') ? { name: p.name } : {}), ...(hat('scheiben') ? { scheiben: p.scheiben } : {}),
-        ...(hat('methode') ? { methode: p.methode } : {}), ...(hat('empfindlichkeit') ? { empfindlichkeit: p.empfindlichkeit } : {}) };
+        ...(hat('methode') ? { methode: p.methode } : {}), ...(hat('empfindlichkeit') ? { empfindlichkeit: p.empfindlichkeit } : {}), ...speech() };
       return http('POST', p.aktion === 'neu' ? '/sampler/schnitt' : '/sampler/spur', koerper);
     } },
   // Kraken patch field task 5: the pin matrix of a Baukasten track (block `matrix`, 16 x 16, two sets A/B). Shapes of the page server: GET /proj/steckfeld, project commands geraet_stift_setzen / geraet_stifte_setzen.

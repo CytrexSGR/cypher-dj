@@ -459,7 +459,7 @@ int main() {
   // unter −90 dBFS (Nachzug N7: erz/4 ist nur im Betrag neutral, die Phase dreht der LR8-Isolator; ein Sample-Vergleich produktion gegen set ist nie null),
   // ueber_decke aus (Negativ-Kontrolle)
   {
-    const std::string heiss = o.audio('b', 300000, 1.5f), leise = o.audio('c', 300000, 0.2f);   // sha nur aus Hex-Zeichen (arr_playback.cpp)
+    const std::string heiss = o.audio('b', 300000, 1.5f), leise = o.audio('c', 300000, 0.2f);   // sha nur aus Hex-Zeichen (arr_playback_read.cpp)
     o.wiedergabe(10, "{\"nr\":1,\"art\":\"audio\",\"clips\":[" + o.clip("c1", 0.0, 4.0, heiss, 300000) + "]}");
     o.wiedergabe(11, "{\"nr\":1,\"art\":\"audio\",\"clips\":[" + o.clip("c1", 0.0, 4.0, leise, 300000) + "]}");
     auto lauf = [&](int64_t nr, cdj::RenderAbgriff ab) {

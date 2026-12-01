@@ -7,7 +7,7 @@ IDs are the first word of a name (P1, S2, ...); without IDs all run. Results: RE
 import subprocess, sys, os, re
 ROOT = sys.argv[1]
 DSP = os.path.join(ROOT, "modular_dsp")
-FM = "src/fm.rs"; PR = "src/programm.rs"
+FM = "src/fm.rs"; PR = "src/programm/schritt.rs"
 M = [
  # pitch
  ("P1 fine detune in 1/1000 octave instead of cent", FM, 'v(o, "verh") * (v(o, "fein") / 1200.0).exp2()', 'v(o, "verh") * (v(o, "fein") / 1000.0).exp2()', "--test fm tonhoehe"),

@@ -8,11 +8,11 @@ import { kitsOrdnerVorgabe } from '../../paths.ts';
 
 export interface KitEintrag { name: string; klaenge: number }
 
-// The shape lade_kit demands first: an object, schema 1, klaenge an array with at least one entry that has an integer note.
+// The shape lade_kit demands first: an object, schema 1 or 2, klaenge an array with at least one entry that has an integer note.
 export function leseKit(ordner: string): number | null {
   try {
     const j = JSON.parse(fs.readFileSync(path.join(ordner, 'kit.json'), 'utf8')) as { schema?: unknown; klaenge?: unknown };
-    if (typeof j !== 'object' || j === null || j.schema !== 1 || !Array.isArray(j.klaenge) || j.klaenge.length === 0) return null;
+    if (typeof j !== 'object' || j === null || (j.schema !== 1 && j.schema !== 2) || !Array.isArray(j.klaenge) || j.klaenge.length === 0) return null;
     if (!j.klaenge.every((k) => typeof k === 'object' && k !== null && Number.isInteger((k as { note?: unknown }).note))) return null;
     return j.klaenge.length;
   } catch { return null; }
@@ -39,12 +39,14 @@ export function listeKits(): KitEintrag[] {
 }
 
 // strudel-clip: the sounds of a kit as clip_aus_muster resolves Strudel names against them: {note, name: "bd:0"}; null = no such kit or an unreadable kit.json.
-export function kitKlaenge(name: string): { note: number; name: string }[] | null {
+export function kitKlaenge(name: string): { note: number; name: string; tasten?: [number, number] }[] | null {
   if (!KIT_NAME.test(name)) return null;
   try {
     const j = JSON.parse(fs.readFileSync(path.join(kitsOrdnerVorgabe(), name, 'kit.json'), 'utf8')) as { klaenge?: unknown };
     if (!Array.isArray(j.klaenge)) return null;
-    return j.klaenge.filter((k): k is { note: number; name: string } => typeof k === 'object' && k !== null && Number.isInteger((k as { note?: unknown }).note)
-      && typeof (k as { name?: unknown }).name === 'string').map((k) => ({ note: k.note, name: k.name }));
+    return j.klaenge.filter((k): k is { note: number; name: string; tasten?: unknown } =>
+      typeof k === 'object' && k !== null && Number.isInteger((k as { note?: unknown }).note)
+      && typeof (k as { name?: unknown }).name === 'string').map((k) => ({ note: k.note, name: k.name,
+      ...(Array.isArray(k.tasten) && k.tasten.length === 2 ? { tasten: [k.tasten[0], k.tasten[1]] as [number, number] } : {}) }));
   } catch { return null; }
 }

@@ -71,6 +71,8 @@ const knopfNr = (k: string): number => Number(k.slice(1));
 
 interface Gedaechtnis {
   vorwissen: Map<string, number>;
+  /** the word each key (knob and direction) was last offered with: a place keeps it across rounds while its feature holds */
+  worte: Map<string, string>;
   versatz: number;
   nicht: Set<string>;
   basis: string;
@@ -317,7 +319,7 @@ export class KlangRunde {
   // memory per slug, track and graph: strengths, rounds started, offered keys for the current basis and the reverse of the last pick
   private gedaechtnisVon(schluessel: string, basis: Werte, schritt: Schritt): Gedaechtnis {
     let g = this.gedaechtnis.get(schluessel);
-    if (!g) { g = { vorwissen: new Map(), versatz: 0, nicht: new Set(), basis: '', umkehr: null }; this.gedaechtnis.set(schluessel, g); }
+    if (!g) { g = { vorwissen: new Map(), worte: new Map(), versatz: 0, nicht: new Set(), basis: '', umkehr: null }; this.gedaechtnis.set(schluessel, g); }
     // what was offered counts per basis and step size: another step size offers the same knobs again
     const b = basisSchluessel(basis), bs = `${b}|${schritt}`;
     if (g.umkehr && g.umkehr.basis === b) { g.nicht = new Set([g.umkehr.schluessel]); g.basis = bs; g.umkehr = null; }
@@ -406,7 +408,7 @@ export class KlangRunde {
         // the next try of this knob (wider when under the target, narrower when far over it); a too strong try is not accepted while a narrower one is due
         const n = teile[i].still || r.angenommen.some((x) => x.param === g.param) ? null : weiter(g, r.schwelle);
         const zuStark = n !== null && g.staerke > UEBERSCHUSS * r.schwelle * (1 + 1e-9);
-        const wort = r.angenommen.length < 3 && !zuStark ? annehmbar(g, r.angenommen, r.schwelle) : null;
+        const wort = r.angenommen.length < 3 && !zuStark ? annehmbar(g, r.angenommen, r.schwelle, r.gedaechtnis.worte) : null;
         if (wort !== null) r.angenommen.push({ ...g, wort });
         else if (n) naechste.push(n);
       });
@@ -416,7 +418,7 @@ export class KlangRunde {
       if (this.veraltet(r)) { r.zustand = 'veraltet'; return 'ende'; }
       if (r.angenommen.length >= 3) break;
     }
-    this.setzePlaetze(r, auffuellen(r.gemessen, r.angenommen, r.schwelle, 3));
+    this.setzePlaetze(r, auffuellen(r.gemessen, r.angenommen, r.schwelle, 3, r.gedaechtnis.worte));
     if (r.gemessen.length && !r.gemessen.some((g) => taugt(g, ZIELE.fein))) r.hinweis = KEIN_KNOPF_TEXT;
     r.zustand = 'fertig';
     return 'ende';
@@ -428,7 +430,7 @@ export class KlangRunde {
     r.gewaehlt = [...liste];
     r.plaetze = [platzA(a), ...liste.map((g, i) => {
       const p = r.tabelle.find((x) => x.name === g.param) as Parameter;
-      r.gedaechtnis.nicht.add(schluesselVon(g));
+      r.gedaechtnis.nicht.add(schluesselVon(g)); r.gedaechtnis.worte.set(schluesselVon(g), g.wort);
       const platz = bauePlatz((['B', 'C', 'D'] as const)[i], g, { label: p.label, basisWert: r.basis[g.param], basis: a,
         anzeige: (n) => anzeigeWert(p, n) });
       return fader === null ? platz : { ...platz, ausgleich_db: ausgleichDb(platz.pegel_db, fader) };

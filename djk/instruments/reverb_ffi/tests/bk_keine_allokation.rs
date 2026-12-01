@@ -3,20 +3,31 @@
 use hall_ffi::baukasten::*;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::ffi::CString;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 struct Zaehler;
-static ANFORDERUNGEN: AtomicUsize = AtomicUsize::new(0);
+// Der Zähler gehört dem Test-Thread, nicht dem Prozess: libtests Haupt-Thread allokiert nebenher (Test starten, auf das
+// Ergebnis warten), und ein globaler Zähler schrieb das dem Echtzeitpfad gut. Das war selten (2 bis 4 Anforderungen in
+// einem von einigen hundert Läufen, häufiger unter Last) und traf jedes Mal eine andere Datei. const-initialisierte Cell
+// ohne Destruktor: das Lesen im Allokator selbst allokiert nicht.
+thread_local! {
+    static ANFORDERUNGEN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+fn zaehle() {
+    let _ = ANFORDERUNGEN.try_with(|c| c.set(c.get() + 1));
+}
+fn angefordert() -> usize {
+    ANFORDERUNGEN.with(|c| c.get())
+}
 unsafe impl GlobalAlloc for Zaehler {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
-        ANFORDERUNGEN.fetch_add(1, Ordering::SeqCst);
+        zaehle();
         System.alloc(l)
     }
     unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
         System.dealloc(p, l)
     }
     unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
-        ANFORDERUNGEN.fetch_add(1, Ordering::SeqCst);
+        zaehle();
         System.realloc(p, l, n)
     }
 }
@@ -27,13 +38,13 @@ static A: Zaehler = Zaehler;
 fn bk_block_allokiert_nicht() {
     let json = CString::new(include_str!("../../modular_dsp/demos/juno-pad.json")).unwrap();
     let mut fehler = [0 as std::ffi::c_char; 256];
-    let vor = ANFORDERUNGEN.load(Ordering::SeqCst);
+    let vor = angefordert();
     let h = cypher_bk_neu(json.as_ptr(), 48_000.0, fehler.as_mut_ptr(), fehler.len());
     assert!(!h.is_null());
-    assert!(ANFORDERUNGEN.load(Ordering::SeqCst) > vor, "Positivkontrolle: neu muss allokieren, sonst ist der Zähler blind");
+    assert!(angefordert() > vor, "Positivkontrolle: neu muss allokieren, sonst ist der Zähler blind");
     let (mut l, mut r) = (vec![0f32; 256], vec![0f32; 256]);
     let mut klang = false;
-    let start = ANFORDERUNGEN.load(Ordering::SeqCst);
+    let start = angefordert();
     for b in 0..200u32 {
         if b % 2 == 0 { cypher_bk_note_an(h, (b * 7) % 256, (40 + b % 30) as u8, 0.8); }
         if b % 3 == 0 { cypher_bk_note_aus(h, (b * 13) % 300, (40 + (b / 3) % 30) as u8); }
@@ -49,7 +60,7 @@ fn bk_block_allokiert_nicht() {
         assert!(cypher_bk_block(h, l.as_mut_ptr(), r.as_mut_ptr(), 256) == 0);
         klang |= l.iter().any(|v| *v != 0.0);
     }
-    let danach = ANFORDERUNGEN.load(Ordering::SeqCst);
+    let danach = angefordert();
     let verloren = cypher_bk_verloren(h);
     cypher_bk_frei(h);
     assert_eq!(danach - start, 0, "Allokationen im Echtzeitpfad: {}", danach - start);
@@ -66,7 +77,7 @@ fn bk_block_allokiert_nicht() {
         let (mut l, mut r) = (vec![0f32; 256], vec![0f32; 256]);
         let mut klang = false;
         cypher_bk_note_an(h, 0, 57, 0.9);
-        let start = ANFORDERUNGEN.load(Ordering::SeqCst);
+        let start = angefordert();
         for b in 0..200u32 {
             assert_eq!(cypher_bk_stift(h, b % 2, (b / 2) % 16, (b / 3) % 16, ((b % 21) as f32 - 10.0) / 10.0), 0);
             assert_eq!(cypher_bk_stift_sofort(h, (b + 1) % 2, (b / 5) % 16, b % 16, ((b % 7) as f32 - 3.0) / 3.0), 0);
@@ -76,7 +87,7 @@ fn bk_block_allokiert_nicht() {
             assert!(cypher_bk_block(h, l.as_mut_ptr(), r.as_mut_ptr(), 256) == 0);
             klang |= l.iter().any(|v| *v != 0.0);
         }
-        let danach = ANFORDERUNGEN.load(Ordering::SeqCst);
+        let danach = angefordert();
         cypher_bk_frei(h);
         assert_eq!(danach - start, 0, "Allokationen im Echtzeitpfad (Stifte): {}", danach - start);
         assert!(klang, "Positivkontrolle: die Matrix klingt");
@@ -92,14 +103,14 @@ fn bk_block_allokiert_nicht() {
         let ein: Vec<f32> = (0..256).map(|i| (i as f32 * 0.05).sin() * 0.5).collect();
         let (mut l, mut r) = (vec![0f32; 256], vec![0f32; 256]);
         let mut klang = false;
-        let start = ANFORDERUNGEN.load(Ordering::SeqCst);
+        let start = angefordert();
         for b in 0..200u32 {
             assert_eq!(cypher_bk_regler(h, 1 + b % 8, ((b * 53) % 100) as f32 / 100.0), 0);
             cypher_bk_takt(h, b as f64 * 256.0 * 2.0 / 48_000.0, 2.0 / 48_000.0);
             assert!(cypher_bk_effekt(h, ein.as_ptr(), ein.as_ptr(), l.as_mut_ptr(), r.as_mut_ptr(), 256) == 0);
             klang |= l.iter().any(|v| *v != 0.0);
         }
-        let danach = ANFORDERUNGEN.load(Ordering::SeqCst);
+        let danach = angefordert();
         cypher_bk_frei(h);
         assert_eq!(danach - start, 0, "Allokationen im Echtzeitpfad: {}", danach - start);
         assert!(klang, "Positivkontrolle: der Effekt gibt Signal");
@@ -122,7 +133,7 @@ fn bk_block_allokiert_nicht() {
         let (mut l, mut r) = (vec![0f32; 256], vec![0f32; 256]);
         let mut klang = false;
         let (mut abgewiesen, mut verloren_vorher) = (0, 0);
-        let start = ANFORDERUNGEN.load(Ordering::SeqCst);
+        let start = angefordert();
         for b in 0..2000u32 {
             assert_eq!(cypher_bk_regler_bei(h, (b * 11) % 256, 3, ((b * 37) % 100) as f32 / 100.0), 0);
             cypher_bk_note_an(h, (b * 11) % 256, (b % 16) as u8, 0.8);
@@ -136,7 +147,7 @@ fn bk_block_allokiert_nicht() {
             klang |= l.iter().any(|v| *v != 0.0);
             if b == 1000 { verloren_vorher = cypher_bk_verloren(h); }
         }
-        let danach = ANFORDERUNGEN.load(Ordering::SeqCst);
+        let danach = angefordert();
         let verloren = cypher_bk_verloren(h);
         cypher_bk_frei(h);
         assert_eq!(danach - start, 0, "Allokationen im Echtzeitpfad mit regler_bei: {}", danach - start);
@@ -157,7 +168,7 @@ fn bk_block_allokiert_nicht() {
         assert!(!h.is_null());
         let (mut l, mut r) = (vec![0f32; 256], vec![0f32; 256]);
         let mut klang = false;
-        let start = ANFORDERUNGEN.load(Ordering::SeqCst);
+        let start = angefordert();
         for b in 0..1000u32 {
             cypher_bk_note_an(h, (b * 11) % 256, 40 + (b % 40) as u8, 0.2 + (b % 5) as f32 * 0.2);
             if b % 3 == 0 { cypher_bk_note_aus(h, (b * 29) % 256, 40 + (b % 40) as u8); }
@@ -165,7 +176,7 @@ fn bk_block_allokiert_nicht() {
             assert!(cypher_bk_block(h, l.as_mut_ptr(), r.as_mut_ptr(), 256) == 0);
             klang |= l.iter().any(|v| *v != 0.0);
         }
-        let danach = ANFORDERUNGEN.load(Ordering::SeqCst);
+        let danach = angefordert();
         cypher_bk_frei(h);
         assert_eq!(danach - start, 0, "Allokationen im Echtzeitpfad mit Zonen: {}", danach - start);
         assert!(klang, "Positivkontrolle: der Zonen-Sampler klingt");
@@ -184,7 +195,7 @@ fn bk_block_allokiert_nicht() {
         assert!(!h.is_null());
         let (mut l, mut r) = (vec![0f32; 256], vec![0f32; 256]);
         let mut klang = false;
-        let start = ANFORDERUNGEN.load(Ordering::SeqCst);
+        let start = angefordert();
         for b in 0..1000u32 {
             cypher_bk_note_an(h, (b * 11) % 256, 40 + (b % 40) as u8, 0.2 + (b % 5) as f32 * 0.2);
             if b % 3 == 0 { cypher_bk_note_aus(h, (b * 29) % 256, 40 + (b % 40) as u8); }
@@ -192,7 +203,7 @@ fn bk_block_allokiert_nicht() {
             assert!(cypher_bk_block(h, l.as_mut_ptr(), r.as_mut_ptr(), 256) == 0);
             klang |= l.iter().any(|v| *v != 0.0);
         }
-        let danach = ANFORDERUNGEN.load(Ordering::SeqCst);
+        let danach = angefordert();
         cypher_bk_frei(h);
         assert_eq!(danach - start, 0, "Allokationen im Echtzeitpfad mit Schleife und Release: {}", danach - start);
         assert!(klang, "Positivkontrolle: der Zonen-Sampler klingt");

@@ -14,7 +14,7 @@ import numpy as np
 import ablage as tabelle  # the storage table package djk/ablage (absolute import; not the sibling module starter/storage.py)
 
 KIT_NOTEN = 128
-KIT_MAX_FRAMES = 480000  # kit.h:14
+KIT_MAX_FRAMES = 2880000  # 60 s at 48 kHz; source of truth: KIT_MAX_FRAMES in djk/core/include/cypherdj/kit.h
 KIT_MAX_BYTES = 256 << 20  # kit.h:15
 
 
@@ -23,14 +23,58 @@ def kit_ordner() -> Path:
     return tabelle.ordner("kits")
 
 
+SCHEMA2_SCHLUESSEL = ("halbton", "start", "ende", "attack_ms", "release_ms", "halten", "choke", "tasten")
+
+
+def _num(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _pruefe_klang_parameter(k: dict, note: int, frames: int, schema: int) -> str | None:
+    """8E-4d: the per-sound keys of kit.json schema 2, same rules as kit.cpp lade_kit; refused by name in schema 1."""
+    wer = f"note {note}: "
+    if schema < 2:
+        for key in SCHEMA2_SCHLUESSEL:
+            if key in k:
+                return f"{wer}{key} exists only in schema 2"
+        return None
+    if "halbton" in k and not (_num(k["halbton"]) and -48 <= k["halbton"] <= 48):
+        return f"{wer}halbton outside -48..48"
+    if "start" in k and not (type(k["start"]) is int and k["start"] >= 0):
+        return f"{wer}start is not an integer >= 0"
+    if "ende" in k and type(k["ende"]) is not int:
+        return f"{wer}ende is not an integer"
+    start, ende = k.get("start", 0), k.get("ende", frames)
+    if ende > frames:
+        return f"{wer}ende {ende} > frames {frames}"
+    if ("start" in k or "ende" in k) and ende - start < 4:
+        return f"{wer}ende - start < 4"
+    if "attack_ms" in k and not (_num(k["attack_ms"]) and 0 <= k["attack_ms"] <= 2000):
+        return f"{wer}attack_ms outside 0..2000"
+    if "release_ms" in k and not (_num(k["release_ms"]) and 0 <= k["release_ms"] <= 10000):
+        return f"{wer}release_ms outside 0..10000"
+    if "halten" in k and type(k["halten"]) is not bool:
+        return f"{wer}halten is not a bool"
+    if "choke" in k and not (type(k["choke"]) is int and 0 <= k["choke"] <= 255):
+        return f"{wer}choke outside 0..255"
+    if "tasten" in k:
+        t = k["tasten"]
+        if not (isinstance(t, list) and len(t) == 2 and all(type(x) is int for x in t)):
+            return f"{wer}tasten is not [lo, hi]"
+        if not (0 <= t[0] <= note <= t[1] < KIT_NOTEN):
+            return f"{wer}tasten {t} does not hold the note or lies outside 0..127"
+    return None
+
+
 def pruefe_kit(ordner: Path) -> str | None:
     """None when the core would load this kit folder, else the first reason (same rules as kit.cpp:30-60)."""
     try:
         j = json.loads((ordner / "kit.json").read_text())
     except (OSError, ValueError) as e:
         return f"kit.json: {e}"
-    if not isinstance(j, dict) or j.get("schema") != 1:
-        return "kit.json: schema is not 1"
+    if not isinstance(j, dict) or j.get("schema") not in (1, 2):
+        return "kit.json: schema is not 1 or 2"
+    schema = j["schema"]
     klaenge = j.get("klaenge")
     if not isinstance(klaenge, list) or not klaenge:
         return "kit.json: no sounds"
@@ -52,6 +96,9 @@ def pruefe_kit(ordner: Path) -> str | None:
         frames = k.get("frames")
         if type(frames) is not int or not 0 < frames <= KIT_MAX_FRAMES:
             return f"{datei}: frames {frames}"
+        grund = _pruefe_klang_parameter(k, note, frames, schema)
+        if grund is not None:
+            return grund
         gesamt += frames * 8
         if gesamt > KIT_MAX_BYTES:
             return "kit larger than 256 MiB"
@@ -63,6 +110,19 @@ def pruefe_kit(ordner: Path) -> str | None:
             return f"{datei}: size does not match frames"
         if not np.all(np.isfinite(np.frombuffer(roh, dtype="<f4"))):
             return f"{datei}: NaN or Inf"
+    belegt: dict[int, int] = {}
+    eigene = {k["note"] for k in klaenge}
+    for k in klaenge:
+        if "tasten" not in k:
+            continue
+        for t in range(k["tasten"][0], k["tasten"][1] + 1):
+            if t == k["note"]:
+                continue
+            if t in eigene:
+                return f"tasten of note {k['note']} cover note {t}, which is a sound of its own"
+            if t in belegt:
+                return f"tasten of note {k['note']} and note {belegt[t]} overlap on note {t}"
+            belegt[t] = k["note"]
     return None
 
 

@@ -4,39 +4,19 @@
 import type { BereichKontext } from '../../http/router.ts';
 import { bkSlot, sucheSpur, type Projekt } from '../../project/model.ts';
 import type { Quelle } from '../../project/history.ts';
-import { vorlaufBeats } from '../../tempo_ramp.ts';
+import { rasterZiel, type ZielEingang } from './szenen_bar.ts';
 
-/** What the bar target needs: the core beat now, the offset core beat - project beat, the tempo and the loop. */
-export interface ZielEingang {
-  kBeat: number;
-  offset: number;
-  bpm: number;
-  loopVon: number;
-  loopBis: number;
-  loopAn: boolean;
-  /** The arrangement plays. */
-  laeuft: boolean;
-}
+export type { ZielEingang };
 
-const EPS = 1e-9;
 /** The final receipts that mean the part was executed (2 running, 3 done, 5 executed late). */
 const AUSGEFUEHRT = new Set([2, 3, 5]);
 
 /** Beats of one bar of the project (taktart [numerator, denominator]; the project beat is a quarter). */
 export const takteBeats = (taktart: readonly [number, number]): number => (taktart[0] * 4) / taktart[1];
 
-/** The CORE beat of the next project bar line at least one lead (vorlaufBeats) ahead of kBeat; null = the transport does not play. A bar target behind
- *  the loop end becomes the loop end itself when the loop is not a whole number of bars (the bar grid shifts at the seam). */
-export function zielBeat(p: ZielEingang, takt: number): number | null {
-  if (!p.laeuft || !(takt > 0)) return null;
-  const frueh = p.kBeat + vorlaufBeats(p.bpm) - p.offset;
-  let ziel = Math.ceil(frueh / takt - EPS) * takt;
-  if (p.loopAn && ziel > p.loopBis + EPS && frueh <= p.loopBis + EPS) {
-    const rest = (p.loopBis - p.loopVon) / takt;
-    if (Math.abs(rest - Math.round(rest)) > EPS) ziel = p.loopBis;
-  }
-  return ziel + p.offset;
-}
+/** The CORE beat of the next project bar line at least one lead (vorlaufBeats) ahead of kBeat; null = the transport does not play. It is the one bar
+ *  clock of szenen_bar.ts (rasterZiel), the same as the scene launch. */
+export const zielBeat = (p: ZielEingang, takt: number): number | null => rasterZiel(p, takt);
 
 /** The clock of the core as the events report it. The core sends /uhr and then /zustand/arr in one cycle: a /zustand/arr pairs with the newest /uhr
  *  that arrived since the previous /zustand/arr, and the pair gives the offset core beat - project beat. A new core forgets it. */

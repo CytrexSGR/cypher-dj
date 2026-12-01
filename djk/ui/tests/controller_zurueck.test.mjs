@@ -122,3 +122,16 @@ test('verwirf drops the waiting values', async () => {
   await warte();
   assert.equal(x.aendern.length, 0);
 });
+
+test('wartet: true from the grip until its write-back is done, false for other rows and after the project was replaced', async () => {
+  const x = bau(projekt([bk('s1', 1)]));
+  assert.equal(x.z.wartet('spur/1/bk/2'), false);
+  x.z.ereignis(ev('spur/1/bk/2', 0.8));
+  assert.equal(x.z.wartet('spur/1/bk/2'), true, 'waiting for the rest');
+  assert.equal(x.z.wartet('spur/1/bk/3'), false);
+  await warte();
+  assert.equal(x.z.wartet('spur/1/bk/2'), false, 'written back');
+  x.z.ereignis(ev('spur/1/bk/2', 0.1));
+  x.z.verwirf();
+  assert.equal(x.z.wartet('spur/1/bk/2'), false);
+});

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Scheibe 25: Callback-Kosten im echten JACK-Callback (ARCHITECTURE §7: p99,9 unter 20 % der Periode, 1,07 ms bei 256;
 # Maximum unter 50 %, 2,67 ms). Eigene Null-Senke, Notbahn, Kern mit Prüfmodus bei Quantum 256; cost25_sender.py belegt
-# 16 Kanäle (oder keinen: --leer) und hält den Kern --sekunden lang; dann SIGTERM, und die Schlusszeile des Kerns nennt
+# 8 Kanäle (K9: deck/1, deck/2, pad/1, pad/2, bus/1..4; oder keinen: --leer) und hält den Kern --sekunden lang; dann SIGTERM, und die Schlusszeile des Kerns nennt
 # cb_p50_us, cb_p99_us, cb_p999_us, cb_max_us über alle Zyklen (Verteilung im Netz-Faden, telemetry.h) sowie die
 # selbst gezählten Frame-Lücken. Hält das Echtzeit-Schloss, Fremdlast vorher und nachher (ROADMAP §8.5).
 # Aufruf: cost25.sh --lauf NAME [--kern PROGRAMM] [--leer] [--rampen] [--last] [--sekunden 60] [--konfig-sed AUSDRUCK]
@@ -18,7 +18,7 @@
 #   --werkzeuge LAYOUT  Plan A (A10): sets the rows of LAYOUT from werkzeug_layouts.txt with the OSC message of the hand's server path
 #              (/k/teil, quelle andreas), implies --decks-offen, and writes the layout's kern.toml lines (kanal_limiter_vorhalt_ms, kanal_limiter_echtspitze) into the run's kern.toml.
 #              Layouts: aus (tools off, limiters not built) · limiter-gebaut (limiters built, all lim/an 0) · typisch (2 gates hard,
-#              4 utilities, 1 multiband, 1 limiter without true peak, spectrum on master) · voll (13 gates ratio, 17 utilities with bass
+#              4 utilities, 1 multiband, 1 limiter without true peak, spectrum on master) · voll (4 gates ratio, 8 utilities with bass
 #              mono, 4 multibands, 4 limiters with true peak, spectrum). ergebnis.json carries werkzeug_angenommen, werkzeug_soll, decks_offen and
 #              konfig_effektiv; a row counts only when the kern started it (see the sender); unequal, a missing konfig line or a failed sender:
 #              POSITIVPROBE GERISSEN and return 1 (a broken layout file or sender: return 4). --layouts-datei PFAD uses another layout file (probe tests with a broken layout).
@@ -55,7 +55,7 @@ case "$WERKZEUGE" in *[!A-Za-z0-9_-]*) echo "--werkzeuge $WERKZEUGE: only letter
 # then "ZEILEN n"; layout missing: "FEHLT".
 layout_lesen() {
   awk -v l="$1" 'function f(m) { printf("werkzeug_layouts: %s:%d: %s: %s\n", FILENAME, NR, m, $0) > "/dev/stderr"; bad = 1; exit 4 }
-    BEGIN { soll["aus"] = 0; soll["limiter-gebaut"] = 4; soll["typisch"] = 19; soll["voll"] = 76 }
+    BEGIN { soll["aus"] = 0; soll["limiter-gebaut"] = 4; soll["typisch"] = 19; soll["voll"] = 49 }
     { raw = $0; sub(/#.*/, ""); gsub(/^[ \t]+|[ \t]+$/, ""); if ($0 == "") next; n = split($0, t, /[ \t]+/)
       if (t[1] == "layout") {
         if (n != 2 || t[2] !~ /^[A-Za-z0-9_-]+$/) { $0 = raw; f("layout needs exactly one name") }
@@ -182,7 +182,7 @@ wz_text = ""
 if werkzeuge:   # Positivprobe (A10): the kern started every row of the layout and got the konfig lines; else the layout result is worthless
     e["werkzeuge"] = werkzeuge
     e["sender_rc"] = int(sender_rc)
-    e["decks_offen"] = sum(1 for z in e["sender"].splitlines() if z.startswith("deckfader deck/") and z.endswith(" angenommen")) == 4   # the sender's evidence: four deck faders started
+    e["decks_offen"] = sum(1 for z in e["sender"].splitlines() if z.startswith("deckfader deck/") and z.endswith(" angenommen")) == 2   # the sender's evidence: the two deck faders (deck/1, deck/2) started
     e["werkzeug_angenommen"] = sum(1 for z in e["sender"].splitlines() if z.startswith("werkzeug ") and z.endswith(" angenommen"))
     e["werkzeug_soll"] = int(wz_soll)
     soll_konfig = dict(p.split("=", 1) for p in wz_konfig.split(",") if p)

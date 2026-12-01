@@ -43,6 +43,7 @@ The reading is done when you can name the meter, the window, the fresh value and
 | Do two tracks of the project mask each other? Worst conflict in the whole project? | `proj_analyse {quelle, vergleich}`; `{alle_paare: true}` | `ueberdeckung.anteil`, `maskierung[].vorschlag.befehle` |
 | Does a track ring (a resonance)? | `proj_analyse` | `hinweise resonanz`, `vorschlaege.resonanz` |
 | Does it sound like the reference track? | `analyse_referenz {aktion: merken}`, then `proj_analyse {vergleich: {art: referenz}}` | tonal difference per band, loudness taken out (`versatz_db`) |
+| Which kick of a folder fits the reference, how does its groove sit? | `analyse_referenz {aktion: kicks, referenz: {gruppe_id}, ordner}`; `{aktion: groove, gruppe_id}` | ranking, best first (`kits {aktion: aus_dateien, dateien, name, normieren_db}` takes the winners); groove per bar and `takt1_beat` |
 | Is it louder than the reference, track by track and in sum? | `proj_lautheit`; `proj_analyse` for one strip | `lufs_i`, `lra`, `true_peak_dbtp` |
 | Is the master balanced for the genre, does the key fit? | `mischung {takte, ziel, tonart}` | `baender` to the genre target, `tonart.passt` 0..1 |
 | Notes outside the harmony lane? | `studio` → `status.harmonie.fremd`, together with `mischung.tonart.passt` | a count, not a sound |

@@ -133,3 +133,43 @@ test('PultKarte: without a device or a readable map nothing is sent', async () =
     assert.deepEqual(t.k.gesendet, []);
   } finally { t.ende(); }
 });
+
+test('PultKarte: learn tables with erz rows are resolved to <name>.aufgeloest and loaded; plain tables and a removed module follow', async () => {
+  const t = lauf2(mitModul());
+  try {
+    fs.writeFileSync(path.join(t.ordner, 'lernen.json'), JSON.stringify(karteDatei()));
+    fs.writeFileSync(path.join(t.ordner, 'lernen-3.json'), JSON.stringify(karteDatei()));
+    const schlicht = karteDatei(); schlicht.eintraege = schlicht.eintraege.filter((e) => !e.ziel.startsWith('erz/'));
+    fs.writeFileSync(path.join(t.ordner, 'lernen-2.json'), JSON.stringify(schlicht));
+    await t.pk.abgleich();
+    assert.deepEqual(t.k.gesendet.map((g) => g[1]), [`pult${AUFGELOEST}`, `lernen${AUFGELOEST}`, `lernen-3${AUFGELOEST}`]);   // lernen-2 has nothing to resolve
+    const l = JSON.parse(fs.readFileSync(path.join(t.ordner, `lernen${AUFGELOEST}.json`), 'utf8'));
+    assert.ok(l.eintraege.every((e) => !e.ziel.startsWith('erz/')));
+    assert.ok(JSON.parse(fs.readFileSync(path.join(t.ordner, 'lernen.json'), 'utf8')).eintraege[0].ziel === 'erz/1/fader');   // the source stays
+    await t.pk.abgleich();
+    assert.ok(t.k.gesendet.length === 3);
+    t.k.projekt = live();   // module gone: every resolved map is replaced by the plain one
+    await t.pk.abgleich();
+    assert.deepEqual(t.k.gesendet.slice(3).map((g) => g[1]), ['pult', 'lernen', 'lernen-3']);
+  } finally { t.ende(); }
+});
+
+test('PultKarte.lernName: resolves the table fresh on every call (a rewritten table is never answered from an old copy); plain name without module or entry', () => {
+  const t = lauf2(mitModul());
+  try {
+    fs.writeFileSync(path.join(t.ordner, 'lernen.json'), JSON.stringify(karteDatei()));
+    assert.equal(t.pk.lernName('lernen'), `lernen${AUFGELOEST}`);
+    const kopie = path.join(t.ordner, `lernen${AUFGELOEST}.json`);
+    const eins = JSON.parse(fs.readFileSync(kopie, 'utf8')).eintraege.length;
+    const mehr = karteDatei(); mehr.eintraege = [...mehr.eintraege, { ...mehr.eintraege[0], nr: 99 }];
+    fs.writeFileSync(path.join(t.ordner, 'lernen.json'), JSON.stringify(mehr));   // as after a learn write: the table is newer than the copy
+    assert.equal(t.pk.lernName('lernen'), `lernen${AUFGELOEST}`);
+    assert.equal(JSON.parse(fs.readFileSync(kopie, 'utf8')).eintraege.length, eins + 1);
+    const schlicht = karteDatei(); schlicht.eintraege = schlicht.eintraege.filter((e) => !e.ziel.startsWith('erz/'));
+    fs.writeFileSync(path.join(t.ordner, 'lernen-2.json'), JSON.stringify(schlicht));
+    assert.equal(t.pk.lernName('lernen-2'), 'lernen-2');
+    assert.equal(t.pk.lernName('lernen-5'), 'lernen-5');   // no file
+    t.k.projekt = live();
+    assert.equal(t.pk.lernName('lernen'), 'lernen');
+  } finally { t.ende(); }
+});

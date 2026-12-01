@@ -6,6 +6,8 @@
 // checked to have exercised the tools (gate and utility in use in a good part of the blocks, outputs finite).
 // Under ASan/TSan the interception is missing: "skipped", never "passed".
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -32,7 +34,28 @@ uint32_t zufall(uint32_t& x) {
 }
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+  // --teil k/N: the test is three units (0: the 10^5-block run, 1: continuous turning with the triangle sweep, 2: continuous turning with random
+  // targets); part k of N runs the units u with u % N == k-1, every part runs the positive control and the setup. No argument runs all three.
+  int teil_k = 0, teil_n = 1;
+  if (argc == 3 && !std::strcmp(argv[1], "--teil")) {
+    int k = 0, n = 0;
+    if (std::sscanf(argv[2], "%d/%d", &k, &n) != 2 || n < 1 || k < 1 || k > n) {
+      std::fprintf(stderr, "usage: test_mixer_werkzeug_alloc [--teil k/N]\n");
+      return 2;
+    }
+    teil_k = k - 1;
+    teil_n = n;
+  } else if (argc != 1) {
+    std::fprintf(stderr, "usage: test_mixer_werkzeug_alloc [--teil k/N]\n");
+    return 2;
+  }
+  int units_lief = 0;
+  auto mein = [&](int u) {
+    const bool ja = (u % teil_n) == teil_k;
+    units_lief += ja;
+    return ja;
+  };
   if (!ALLOC_ABFANG_VERFUEGBAR) {
     std::printf("skipped (sanitizer build): allocation watcher not available\n");
     return 0;
@@ -83,10 +106,11 @@ int main() {
     s0 += 64;
   }
   const long BLOECKE = 100000;
+  const bool haupt = mein(0);   // unit 0
   const int groessen[] = {1, 256, 17, 1024, 64, 255, 512, 3, 128, 1000, 33, 256, 800, 2, 129};
   AbfangZahlen summe;
   long gate_bloecke = 0, util_bloecke = 0, mb_bloecke = 0, mb_ausgeblendet = 0, mb_gblenden = 0, nicht_endlich = 0;
-  for (long b = 0; b < BLOECKE; ++b) {
+  for (long b = 0; haupt && b < BLOECKE; ++b) {
     const int n = groessen[b % 15];
     for (int k = 0; k < cdj::MIX_KANAELE; ++k)
       for (int i = 0; i < n; ++i) {   // fill the inputs (not counted: plain stores)
@@ -123,7 +147,7 @@ int main() {
     for (int i = 0; i < n; ++i) endlich = endlich && std::isfinite(ml[i]) && std::isfinite(mr[i]);
     nicht_endlich += !endlich;
   }
-  std::printf("%ld blocks: %ld allocations, %ld frees, %ld locks, %ld sleeps; gate in use in %ld blocks, utility in %ld, multiband in %ld (of those mid-crossfade %ld, with a crossover crossfade running %ld, crossfades started %u); blocks with non-finite output %ld\n",
+  if (haupt) std::printf("%ld blocks: %ld allocations, %ld frees, %ld locks, %ld sleeps; gate in use in %ld blocks, utility in %ld, multiband in %ld (of those mid-crossfade %ld, with a crossover crossfade running %ld, crossfades started %u); blocks with non-finite output %ld\n",
               BLOECKE, summe.alloc, summe.frei, summe.sperren, summe.schlafen, gate_bloecke, util_bloecke, mb_bloecke, mb_ausgeblendet, mb_gblenden, m->mb_blenden(4) + m->mb_blenden(5) + m->mb_blenden(6) + m->mb_blenden(7), nicht_endlich);
   // 1.15 A4 fix round (M7 with continuous turning): all eight crossover rows of the four buses are moved a little in EVERY block, as a
   // knob dragged by hand does (the warm-up of the second object gets a new target in place in nearly every block, the crossfades run one
@@ -138,11 +162,13 @@ int main() {
     for (int z : an_zeilen) {
       PRUEF(z >= 0);
       st->hand(sw::Griff{s0 + 5, static_cast<int16_t>(z), sw::GriffArt::absolut, 1.0f, nullptr});
+      m->setze_sofort(z, 1.0f);   // multiband on in the mixer too: a part that skipped the 10^5-block run has not had it switched on by random grips
     }
     for (int z : dreh_zeilen) PRUEF(z >= 0);
     st->prozess(s0, 64);
     s0 += 64;
   for (const bool zufall_modus : {false, true}) {
+    if (!mein(zufall_modus ? 2 : 1)) continue;
     const unsigned vorher = m->mb_blenden(4) + m->mb_blenden(5) + m->mb_blenden(6) + m->mb_blenden(7);
     AbfangZahlen dreh;
     long dreh_gblenden = 0, dreh_nicht_endlich = 0;
@@ -190,15 +216,19 @@ int main() {
     PRUEF(dreh_nicht_endlich == 0);
   }
   }
-  PRUEF(summe.alloc == 0);
-  PRUEF(summe.frei == 0);
-  PRUEF(summe.sperren == 0);
-  PRUEF(summe.schlafen == 0);
-  PRUEF(gate_bloecke > BLOECKE / 4);   // the run really exercised the tools
-  PRUEF(util_bloecke > BLOECKE / 4);
-  PRUEF(mb_bloecke > BLOECKE / 4);   // 1.15 A4: the multiband ran in a good part of the blocks, and some of them inside a crossfade
-  PRUEF(mb_ausgeblendet > 100);
-  PRUEF(mb_gblenden > 100);   // 1.15 A4 M5 fix: crossover crossfades (the second object, the dry copy) ran during hand grips on the crossover rows
-  PRUEF(nicht_endlich == 0);
+  std::printf("TEIL %d/%d: %d of 3 units\n", teil_k + 1, teil_n, units_lief);
+  PRUEF(teil_n > 3 || units_lief > 0);   // a part with no unit would pass for nothing
+  if (haupt) {
+    PRUEF(summe.alloc == 0);
+    PRUEF(summe.frei == 0);
+    PRUEF(summe.sperren == 0);
+    PRUEF(summe.schlafen == 0);
+    PRUEF(gate_bloecke > BLOECKE / 4);   // the run really exercised the tools
+    PRUEF(util_bloecke > BLOECKE / 4);
+    PRUEF(mb_bloecke > BLOECKE / 4);   // 1.15 A4: the multiband ran in a good part of the blocks, and some of them inside a crossfade
+    PRUEF(mb_ausgeblendet > 100);
+    PRUEF(mb_gblenden > 100);   // 1.15 A4 M5 fix: crossover crossfades (the second object, the dry copy) ran during hand grips on the crossover rows
+    PRUEF(nicht_endlich == 0);
+  }
   PRUEF_ENDE();
 }

@@ -33,11 +33,16 @@ ECHTZEIT = [
     "src/core.cpp",
     "src/core_arr.cpp",
     "src/core_arr_ab.cpp",   # studio jam: the pending playback and its swap inside the block
+    "src/core_arr_rec.cpp",   # recording: command intake, receipts and /zustand/rec inside the block
     "src/arrangement.cpp",
     "src/arr_voices.cpp",
     "src/arr_launcher.cpp",   # loop deck K2/K3: launcher voices run in the callback
     "src/arr_warp.cpp",   # 1.13 Slice 2: Seite des Arrangements am Warp-Werk (nicht warp_factory.cpp: das ist der Arbeitsfaden)
     "src/arr_output.cpp",
+    "src/arr_mischen_track.cpp",      # Z-plan W2-K2: the phases of mischen() run in the callback
+    "src/arr_mischen_groups.cpp",
+    "src/arr_mischen_returns.cpp",
+    "src/arr_mischen_intern.h",
     "src/arr_monitor.cpp",   # 1.8 S3: the monitor of the external inputs runs in the callback
     "src/arr_notes.cpp",
     "src/midi_stufe.cpp",           # strand 7 task 1.3: the MIDI stage runs in the callback, in front of every ArrSenke::note

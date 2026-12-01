@@ -34,8 +34,8 @@ for (let i = 0; i < args.length; i++) {
 }
 
 const instanz = process.env.CYPHERDJ_INSTANZ ?? '';
-if (instanz !== '' && !/^[a-i]$/.test(instanz)) abbruch(`CYPHERDJ_INSTANZ=${instanz}: erlaubt sind a bis i oder leer`, 2);
-const k = instanz ? 'abcdefghi'.indexOf(instanz) + 1 : 0;
+if (instanz !== '' && !/^[a-m]$/.test(instanz)) abbruch(`CYPHERDJ_INSTANZ=${instanz}: erlaubt sind a bis m oder leer`, 2);
+const k = instanz ? 'abcdefghijklm'.indexOf(instanz) + 1 : 0;
 const z2 = (p) => (instanz ? p.replace(/cypherdj\//g, `cypherdj-${instanz}/`) : p);
 
 const konfig = opt.konfig ?? path.join(os.homedir(), '.config', instanz ? `cypherdj-${instanz}` : 'cypherdj', 'kern.toml');

@@ -10,7 +10,7 @@
 //   (6.28) ends a sounding tail without a step when the start lies in the next block.
 //   Change of instance (another graph, a changed graph file, the track leaves bk or the sink): the old instance is rendered for one more
 //   block with a linear fade to 0, then released. The block publishes the instance in use (nutzt): the loader frees an instance only when no
-//   snapshot holds it and the sink does not use it. A tail inside the graph (delay, reverb) is cut by this fade.
+//   snapshot holds it and the sink does not use it. A tail inside the graph (delay, reverb) is cut by this fade. An instance at rest (below) has no tail: no fade block.
 //   Rest: with the transport standing and 1 s of exact silence the instance is reset and not computed any more until a note or a start.
 //   The takt (beat at the block start, beats per sample) comes from the kern before the arrangement block.
 //   Pin matrix (graph with a `matrix` block, kraken patch field): the pins of the snapshot (ArrSpur::stifte_da, ArrSnapshot::stifte) are applied at a take-over and whenever the serial of the snapshot (ArrSnapshot::folge)
@@ -48,13 +48,13 @@ class ArrBkSenke final : public ArrSenke, public ArrBkLeser {
   void transport_start(int spur, int64_t ziel) noexcept override;
   void transport_abbruch(int spur) noexcept override;   // audit U33: a stop while the start waits cancels it (start and fade state)
   void block(int spur, int64_t s0, int m, float* l, float* r) noexcept override;   // = block_bahn on the own lane-0 struct
-  // Track phase on the pool lanes: touches only the track's own slot sp_[spur], the relaxed counter verloren_ and the scratch of `a`; another bk track may run on another lane meanwhile.
+  // Track phase on the pool lanes: touches only the track's own slot sp_[spur], the relaxed counters verloren_ and blenden_, and the scratch of `a`; another bk track may run on another lane meanwhile.
   void block_bahn(int spur, int64_t s0, int m, float* l, float* r, ArrArbeit& a) noexcept override;
-  // A lane unit only when the track plays an instance (aktiv) and no change of instance is due or in flight: the snapshot holds that very instance in that generation, the track is
-  // not told to leave (spur_weg) and no fade is running (blende). Until the first block took the instance over, and in the block of a swap, the track runs in the serial remainder;
-  // after that block the Arrangement asks again (spur_nach_join) and the track joins a lane list. Caller thread only, while no lane unit runs (plan builder, after the join).
+  // A lane unit whenever the snapshot gives the track an instance, also in the block that takes it over or swaps it (fade of the old one, card t_7458afe1): all of that is the
+  // slot's own state and the lane's scratch. Caller thread only, while no lane unit runs (plan builder, after the join).
   bool parallel_faehig(int spur) const noexcept override;
-  // No work at all in the next block: no instance in use, or an instance at rest (reset after 1 s of silence) with no event and no start pending. A woken or fading track counts as load.
+  // No work at all in the next block: no instance in use and none to take over, or an instance at rest (reset after 1 s of silence) with no event, no start and no swap pending.
+  // A woken, fading or newly taken-over track counts as load.
   bool leer(int spur) const noexcept override;
   bool spur_weg(int spur, int64_t s, bool andere_spur) noexcept override;   // true: this track still has an instance to fade out
   // 1.9 U8 T9 (E12): the value of knob `param` (0..63 = k1..k64) of the slot for the next block(): a value reported in a block wins over the knob of the snapshot in that block (also at a
@@ -85,6 +85,7 @@ class ArrBkSenke final : public ArrSenke, public ArrBkLeser {
     bps_ = bps;
   }
   uint64_t verloren() const { return verloren_.load(std::memory_order_relaxed); }   // events over ARR_BK_WARTE or refused by the FFI
+  uint64_t blenden() const { return blenden_.load(std::memory_order_relaxed); }     // fade blocks of an old instance rendered at a change (an instance at rest has none)
   int ruhend() const;                                // tracks whose instance rests (reset after 1 s of silence)
   int spielend() const;                              // tracks that hold an instance
 
@@ -143,6 +144,7 @@ class ArrBkSenke final : public ArrSenke, public ArrBkLeser {
   Spur sp_[ARR_SENKEN_PLAETZE];
   double beat0_ = 0.0, bps_ = 0.0;
   std::atomic<uint64_t> verloren_{0};
+  std::atomic<uint64_t> blenden_{0};
   ArrArbeit arbeit0_;   // lane 0 struct of block()
 };
 

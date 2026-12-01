@@ -39,13 +39,15 @@ import { SESSION } from './commands_session.ts';
 import { CONTAINER } from './commands_container.ts';
 import { AUDIO_NOTEN } from './commands_audio_notes.ts';
 import { JAM } from './commands_jam.ts';
+import { KOMMENTAR } from './commands_kommentar.ts';
+import { SCHEIBEN } from './commands_scheiben.ts';
 export { BefehlFehler, bereinigeGliedZiele, DUCK_DURCH_KICK_WERTE, laneStart, COMP_FADE_S, teileClipsAn, compFade } from './commands_helpers.ts';
 export type {
   ReglerAenderung, StiftAenderung, BefehlErgebnis, LaneHinweis, Befehl, PresetInhalt, MusterMeldung, ClipMeldung, PluginEintrag,
 } from './commands_helpers.ts';
 export { PRO_BEFEHL } from './commands_helpers.ts';
 
-mergeTabellen(PRO_BEFEHL, SPUR, CLIP, GRUPPE, INSERT, AUTO, TRANSPORT, SZENEN, TRACKER, LOOPDECK, CONTAINER, SESSION, AUDIO_NOTEN, JAM);
+mergeTabellen(PRO_BEFEHL, SPUR, CLIP, GRUPPE, INSERT, AUTO, TRANSPORT, SZENEN, TRACKER, LOOPDECK, CONTAINER, SESSION, AUDIO_NOTEN, JAM, KOMMENTAR, SCHEIBEN);
 export const BEFEHL_NAMEN: readonly string[] = Object.keys(PRO_BEFEHL);
 
 // Ein eingefrorener Wirt-Spur-Klang gilt nur zu genau den Noten, dem Gerät und dem Tempo, mit denen er entstanden ist

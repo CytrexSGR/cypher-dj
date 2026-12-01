@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Baukasten S3b Task 4 (Plan D13, D14): Callback-Kosten mit N Baukasten-Strömen bk:juno-pad im echten JACK-Callback.
-# Nimmt das Echtzeit-Schloss einmal, startet cost25.sh (16 Prüfklick-Kanäle wie Scheibe 25) mit graph_faeden F und
-# dazu N Erzeuger, je einer pro Strom k = 1..N auf erz/k mit Ziel bk:juno-pad und einem gehaltenen Akkord aus 8 Tönen.
+# Nimmt das Echtzeit-Schloss einmal, startet cost25.sh (8 Prüfklick-Kanäle wie Scheibe 25: deck/1, deck/2, pad/1, pad/2, bus/1..4) mit graph_faeden F und
+# dazu N Erzeuger, je einer pro Strom auf den freien Strömen 1, 2, 3, 5, 6, 7, 9, 10 (der k-te davon für k = 1..N) mit Ziel bk:juno-pad und einem gehaltenen Akkord aus 8 Tönen.
 # Der Kern liest Graphen aus ~/.config/cypherdj/baukasten/<name>.json OHNE Instanz (main.cpp): das Skript legt
 # juno-pad.json dort nur an, wenn sie fehlt, und entfernt beim Räumen nur, was es selbst angelegt hat (Review M5).
 # Aufruf: CYPHERDJ_INSTANZ=d cost_bk.sh --lauf NAME --stroeme N [--faeden F] [--kern PROGRAMM] [--sekunden 60]
 # Ergebnis: eine Zeile je Lauf auf stdout (p50, p99,9, Maximum, gehalten, Zählerzeile Graph-Werk, loadavg vorher);
 # Rohdaten in tests/target/laeufe/<NAME>-<datum>/. Rückgabe wie cost25.sh (0 gehalten, 1 gerissen oder Positivprobe gerissen,
-# 3 Schloss, 4 Aufbau). Ströme: höchstens 6, auf erz/1, 2, 3, 5, 6, 7 (erz/4 reserviert, erz/8 Vorhöreingang).
+# 3 Schloss, 4 Aufbau). Ströme: höchstens 8, auf strom/1, 2, 3, 5, 6, 7, 9, 10 (Strom 4 gehört der Produktion, 8 war der Vorhöreingang, 11..16 ohne Verbraucher; net_erz.cpp).
 . "$(dirname "$0")/../../../config/realtime_lock.sh"
 set -uo pipefail
 HIER=$(cd "$(dirname "$0")" && pwd)
@@ -23,11 +23,11 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$LAUF" ] || { echo "--lauf fehlt" >&2; exit 4; }
-# Kanäle der Ströme: erz/4 gehört der Produktion (net_erz.cpp lehnt ihn als "reserviert" ab), erz/8 ist der Vorhöreingang.
-KANAL=(0 1 2 3 5 6 7)   # Strom k (1..6) -> erz/${KANAL[k]}
-case "$N" in ''|*[!0-9]*) echo "--stroeme $N: ganze Zahl 0 bis 6" >&2; exit 4;; esac
+# Ströme: Strom 4 gehört der Produktion (net_erz.cpp lehnt ihn als "reserviert" ab), 8 war der Vorhöreingang; frei sind 1, 2, 3, 5, 6, 7, 9, 10.
+STROM=(0 1 2 3 5 6 7 9 10)   # k-ter Erzeuger (1..8) -> Strom ${STROM[k]}
+case "$N" in ''|*[!0-9]*) echo "--stroeme $N: ganze Zahl 0 bis 8" >&2; exit 4;; esac
 case "$F" in ''|*[!0-9]*) echo "--faeden $F: ganze Zahl 0 bis 8" >&2; exit 4;; esac
-[ "$N" -le 6 ] || { echo "--stroeme $N: höchstens 6 (erz/4 reserviert, erz/8 Vorhöreingang)" >&2; exit 4; }
+[ "$N" -le 8 ] || { echo "--stroeme $N: höchstens 8 (Strom 4 reserviert, 8 Vorhöreingang)" >&2; exit 4; }
 [ "$F" -le 8 ] || { echo "--faeden $F: höchstens 8" >&2; exit 4; }
 BK_ORDNER=$HOME/.config/cypherdj/baukasten
 GRAPH=$BK_ORDNER/juno-pad.json
@@ -61,7 +61,7 @@ for _ in $(seq 1 100); do ss -uln | grep -q ":$KPORT " && break; sleep 0.1; done
 ss -uln | grep -q ":$KPORT " || { echo "[$LAUF] Kern-Port $KPORT lauscht nicht" >&2; exit 4; }
 for k in $(seq 1 "$N"); do
   CYPHERDJ_INSTANZ=$I node "$DJK/generator/generator.mjs" --kern-port "$KPORT" --abo-port $((47160 + 1000 * K + k)) \
-    --name "kosten-$k" --strom "$k" --ziel bk:juno-pad --muster "$MUSTER_ORDNER/akkord.js" \
+    --name "kosten-$k" --strom "${STROM[k]}" --ziel bk:juno-pad --muster "$MUSTER_ORDNER/akkord.js" \
     2> "$MUSTER_ORDNER/erz$k.log" & ERZ+=($!)
 done
 wait "$KP"; RC=$?; KP=""
@@ -91,7 +91,7 @@ else:
 probe = f"POSITIVPROBE GERISSEN ({', '.join(fehler)})" if fehler else "Positivprobe ok"
 print(f"{lauf} stroeme={n} faeden={f}: p50 {e['cb_p50_us']} p99,9 {e['cb_p999_us']} max {e['cb_max_us']} us, "
       f"luecken {e.get('frame_luecken_gesamt')}, gehalten {e['gehalten']}, load {vor} | {gw[-1] if gw else 'Graph-Werk: KEINE ZÄHLERZEILE'} | "
-      f"{probe} | Pegel erz/k: ungeprüft (kosten25 legt keinen Ereignis-Mitschnitt ab)")
+      f"{probe} | Pegel der Ströme: ungeprüft (kosten25 legt keinen Ereignis-Mitschnitt ab)")
 sys.exit(1 if fehler else 0)
 PY
 PRC=$?

@@ -1,5 +1,5 @@
 // Export delivery engine: derives WAV / FLAC / MP3 files with a chosen bit depth, sample rate and dither from the float master
-// (WAV, 48 kHz, 32 bit float) with ffmpeg. The caller is schreibeAbgaben in areas/proj/output.ts (POST /proj/export with `abgabe`);
+// (WAV, 48 kHz, 32 bit float) with ffmpeg. The caller is schreibeAbgaben in areas/proj/output_export.ts (POST /proj/export with `abgabe`);
 // the release tags of a delivery file come from abgabeTags (project field `abgabe_meta`). ffmpeg runs as an argument vector
 // (no shell) under `nice -n 19`, like messeLautheit in loudness.ts. A target file is never replaced: write `<ziel>.<pid>.teil`,
 // hard-link it to the target, remove the `.teil`.
@@ -93,6 +93,8 @@ export function abgabeName(masterDatei: string, a: Abgabe): string {
   return `${masterDatei.replace(/\.wav$/i, '')}.${tag}.${a.format}`;
 }
 
+const BEXT_TAGS = new Set(['description', 'originator', 'originator_reference', 'origination_date', 'origination_time', 'time_reference', 'umid']);
+
 /** ffmpeg arguments after the program name. */
 export function abgabeArgumente(a: Abgabe, quelle: string, ziel: string, tags?: Readonly<Record<string, string>>): string[] {
   const dither = a.format !== 'mp3' && a.bits === 16 && a.dither === 'tpdf' ? ':dither_method=triangular' : '';
@@ -106,7 +108,8 @@ export function abgabeArgumente(a: Abgabe, quelle: string, ziel: string, tags?: 
   else r.push('-c:a', 'libmp3lame', '-b:a', `${a.kbps}k`, '-id3v2_version', '3', '-f', 'mp3');
   const t = Object.entries(tags ?? {});
   for (const [k, v] of t) r.push('-metadata', `${k}=${v}`);
-  if (a.format === 'wav' && t.length) r.push('-write_bext', '1');
+  // the bext chunk only when a tag has its place there (broadcast fields); a title alone is an INFO tag and needs no bext
+  if (a.format === 'wav' && t.some(([k]) => BEXT_TAGS.has(k))) r.push('-write_bext', '1');
   r.push(ziel);
   return r;
 }

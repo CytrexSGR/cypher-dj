@@ -25,7 +25,7 @@ def test_kit_json_meets_core_rules(tmp_path):
     assert len(set(noten)) == len(noten) and all(type(n) is int and 0 <= n <= 127 for n in noten)
     for k in j["klaenge"]:
         assert k["datei"] == f"{k['note']}.f32"
-        assert 0 < k["frames"] <= 480000
+        assert 0 < k["frames"] <= 2880000
         raw = (kit / k["datei"]).read_bytes()
         assert len(raw) == k["frames"] * 8
         assert np.all(np.isfinite(np.frombuffer(raw, dtype="<f4")))
@@ -41,7 +41,7 @@ def test_core_rules_refuse_bad_kits(tmp_path):
 
 def test_too_long_or_bad_note_is_refused_before_publishing(tmp_path):
     with pytest.raises(ValueError):
-        ablage.schreibe_kit(tmp_path, "lang", [(36, "x", np.zeros((480001, 2), "float32"))])
+        ablage.schreibe_kit(tmp_path, "lang", [(36, "x", np.zeros((2_880_001, 2), "float32"))])
     with pytest.raises(ValueError):
         ablage.schreibe_kit(tmp_path, "note", [(128, "x", np.zeros((10, 2), "float32"))])
     assert not (tmp_path / "lang").exists() and not (tmp_path / "note").exists()
@@ -124,3 +124,15 @@ def test_vorgaben_aus_tabelle(tmp_path, monkeypatch):
     # a test instance keeps its own places
     assert loops.loop_ordner("f") == Path("/dev/shm/cypherdj-f/loops")
     assert demo.projekt_wurzel("f") == Path("/dev/shm/cypherdj-f/projekte")
+
+
+def test_sound_limit_is_60_seconds(tmp_path):
+    n = 2_880_000
+    big = [(36, "bd:0", np.zeros((n, 2), dtype="float32"))]
+    assert ablage.KIT_MAX_FRAMES == n
+    assert ablage.schreibe_kit(tmp_path, "gross", big) == "neu"
+    assert ablage.pruefe_kit(tmp_path / "gross") is None
+    j = json.loads((tmp_path / "gross" / "kit.json").read_text())
+    j["klaenge"][0]["frames"] = n + 1
+    (tmp_path / "gross" / "kit.json").write_text(json.dumps(j))
+    assert "frames" in ablage.pruefe_kit(tmp_path / "gross")

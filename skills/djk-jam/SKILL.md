@@ -59,7 +59,7 @@ room left. When the studio starts to drop out, take a voice away before you add 
 - `takt_ab`: the bar the change lands on. `null` with `sofort: true` means the transport stands and the change applied at once.
   Do not measure before that bar has passed; a measurement right after the call still shows the old sound.
 - `periode_takte` and `loop_takte`: how long the pattern is before it repeats. The module gets this length if it was shorter.
-- `naht: true`: the pattern has no period of 1, 2, 4, 8 or 16 bars, so it is cut at 16 bars and jumps at that seam.
+- `naht: true`: the loop jumps at the wrap of the 32-bar module: its period does not divide 32 (3, 5, 6, 12 bars and so on), or the pattern has no period up to 16 bars and is cut at 16 bars. Whole periods of 1 to 16 bars are kept as they are; 1, 2, 4, 8 and 16 close cleanly.
   Rewrite it to a clean length if the seam is audible.
 - `ohne_ziel`: the Strudel fields in your text that this studio does not play. Do not rely on them. `ohne_ziel_gruende` gives the reason per field and `ohne_ziel_saetze` one sentence each with the next step (`kein_send`, `kein_filter`; see the controls below).
 - `bereich_gesetzt`: the human set a loop region; it was left alone.

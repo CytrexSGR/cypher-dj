@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Oberflaeche } from '../server.ts';
 import { schreibeLeerenRing } from './support/ring.mjs';
-import { K, TEST_INSTANZ, belegeTestInstanz } from './support/instance.mjs';
+import { K, TEST_INSTANZ, belegeTestInstanz, starteOberflaeche } from './support/instance.mjs';
 import { setzeAutonom } from '../../generator/src/pattern_state.mjs';
 
 belegeTestInstanz();
@@ -41,7 +41,7 @@ async function stapel(t) {
     kernPruefmodus: true, geraete: { konfigPfad: path.join(tmp('bkn-ger-'), 'geraete.json'), kantenPfad: path.join(tmp('bkn-ger-'), 'kanten'), cacheMs: 0, erkenne: async () => ({ audio: [], midi: [] }) },
     log: (z) => log.push(z) });
   Object.defineProperty(o.kern, 'zustand', { get: () => 'verbunden', configurable: true });   // the default rows need a kern; the pump below answers for it
-  await o.starte();
+  await starteOberflaeche(o);
   t.after(async () => {
     await o.stoppe();
     if (alt.inst === undefined) delete process.env.CYPHERDJ_INSTANZ; else process.env.CYPHERDJ_INSTANZ = alt.inst;

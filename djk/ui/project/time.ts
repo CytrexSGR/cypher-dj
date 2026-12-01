@@ -36,6 +36,18 @@ export function grenzText(p: Projekt, beats: number[]): string | null {
 
 // --- time ---------------------------------------------------------------------------------------------------------------------------------
 
+/** The comments (`kommentare`, sorted by beat) follow the markers:
+ * `ziel` maps a beat to its new beat or null (the comment goes); the last one takes the field with it. */
+function bewegeKommentare(p: Projekt, ziel: (beat: number) => number | null): void {
+  if (!p.kommentare) return;
+  const neu = [];
+  for (const k of p.kommentare) {
+    const b = ziel(k.beat);
+    if (b !== null) neu.push({ ...k, beat: b });
+  }
+  if (neu.length === 0) delete p.kommentare; else p.kommentare = neu;
+}
+
 /** Insert `beats` of empty time at `beat`: everything at or after it moves later. A clip that crosses `beat` is refused (zeit_schnitt). */
 export function zeitEinfuegen(p: Projekt, beat: number, beats: number): void {
   const t = grenzText(p, [beat]);
@@ -52,6 +64,12 @@ export function zeitEinfuegen(p: Projekt, beat: number, beats: number): void {
   bewegeMarker(p, (b) => {          // markers move like lane points: at or behind the insert point later
     const n = b >= beat - EPS ? runde9(b + beats) : b;
     if (n > MAX_BEAT) ab('zu_gross', `marker ${markerId.get(b)} would end past beat ${MAX_BEAT}`);
+    return n;
+  });
+  const kommentarId = new Map((p.kommentare ?? []).map((k) => [k.beat, k.id]));
+  bewegeKommentare(p, (b) => {      // comments the same way as the markers
+    const n = b >= beat - EPS ? runde9(b + beats) : b;
+    if (n > MAX_BEAT) ab('zu_gross', `comment ${kommentarId.get(b)} would end past beat ${MAX_BEAT}`);
     return n;
   });
   // the loop and the punch range: a start at or after the beat moves, an end behind it moves (an end exactly at the beat is the end of what lies before)
@@ -94,6 +112,7 @@ export function zeitEntfernen(p: Projekt, beat: number, beats: number): void {
   for (const { strang } of alleStraenge(p)) for (const l of strang.automation ?? []) entferneAusLane(l, beat, e, beats);
   // markers follow the lane points: [beat, end) goes (also a marker on `beat`), a marker on the end lands on `beat`, later ones move earlier
   bewegeMarker(p, (b) => (b < beat - EPS ? b : b < e - EPS ? null : runde9(b - beats)));
+  bewegeKommentare(p, (b) => (b < beat - EPS ? b : b < e - EPS ? null : runde9(b - beats)));   // comments the same way
   const hin = (x: number): number => (x <= beat + EPS ? x : x >= e - EPS ? runde9(x - beats) : beat);
   const von = hin(p.loop.von_beat), bis = hin(p.loop.bis_beat);
   if (bis - von < 1) {        // the loop lay inside the removed time: it has no place any more, so it is switched off (a loop is at least 1 beat)

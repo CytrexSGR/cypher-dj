@@ -8,7 +8,8 @@
   ]},
   "sections": [
     { "id": "tone", "title": "TONE", "cols": 2, "controls": [
-      {"id": "tune", "type": "knob", "label": "Tune", "span": 2, "bind": {"param": "k1"}, "format": "raw", "unit": "st", "default": 0.5, "scale": {"labels": ["-12", "0", "+12"]}}
+      {"id": "tune", "type": "knob", "label": "Tune", "span": 2, "bind": {"param": "k1"}, "format": "raw", "unit": "st", "default": 0.5, "scale": {"labels": ["-12", "0", "+12"]}},
+      {"id": "kf", "type": "knob", "label": "Key follow", "span": 2, "bind": {"param": "k5"}, "format": "percent", "default": 0, "scale": {"labels": ["off", "1:1"]}}
     ]},
     { "id": "amp", "title": "AMP", "cols": 2, "controls": [
       {"id": "hue", "type": "huelle", "span": 2, "label": "Envelope", "of": {"a": 0.0005, "d": "decay", "s": 0, "r": 0.04}},

@@ -144,28 +144,37 @@ void ArrBkSenke::fx(int spur, int64_t ziel, bool pegel, float wert, int64_t glei
 
 void ArrBkSenke::block(int spur, int64_t s0, int m, float* l, float* r) noexcept { block_bahn(spur, s0, m, l, r, arbeit0_); }
 
-// What the plan builder reads is the published instance (aktiv, blende: acquire) and the plain fields weg and gen_last. The plain fields are written only by block_bahn() and spur_weg()
-// of this very track, which run before the join of the previous block or on the caller itself: the join (or the caller's own order) is what orders them before this read, as for every
-// other state of the sinks the plan builder looks at (ArrRbSenke::parallel_faehig reads sp_[spur].h the same way). A lock is not needed.
+// What the plan builder reads: the snapshot and the plain fields of the slot (h_last, gen_last, weg), written only by block_bahn() and spur_weg() of this very track, which run before
+// the join of the previous block or on the caller itself: the join (or the caller's own order) orders them before this read, as for every other state of the sinks the plan builder
+// looks at (ArrRbSenke::parallel_faehig reads sp_[spur].h the same way). A lock is not needed.
+// Card t_7458afe1: a take-over or a change of instance is lane work too. Everything such a block touches belongs to the slot (h_last, gen_last, the queues) or to the lane (the
+// scratch of `a`), and the loader reads only the atomics aktiv and blende, in the order that is safe on any thread. In the serial remainder a project open computed every graph
+// of the project in one block on the callback (one period lost). The loader keys an instance by its slot (track number, member slot), so an instance never moves to another
+// slot; should one ever do (a test can build that), the slot that takes it over while another slot still plays or fades it stays serial: two lanes never render one instance.
 bool ArrBkSenke::parallel_faehig(int spur) const noexcept {
   if (spur < 0 || spur >= ARR_SENKEN_PLAETZE) return false;
-  const Spur& p = sp_[spur];
-  const CypherBk* in_use = p.aktiv.load(std::memory_order_acquire);
-  if (!in_use) return false;   // no instance taken over yet (its first block runs in the remainder), or the track has none
   const ArrSnapshot* snap = arr_.snapshot();
   if (!snap) return false;
   const ArrSpur& x = snap->platz(spur);
   if (x.art != ArrArt::intern || std::strcmp(x.geraet, "bk") != 0 || !x.bk) return false;
-#ifndef CYPHERDJ_MUTATION_BK_BAHN_IM_TAUSCH
-  if (p.blende.load(std::memory_order_acquire)) return false;   // a fade is in flight (never seen between blocks, but the answer must not depend on it)
-  if (p.weg || x.bk != in_use || x.bk_gen != p.gen_last) return false;   // a change of instance is due in the next block: it runs in the serial remainder
-#endif   // error case: the sink says yes during a swap, the plan puts the swap block on a lane
+  const Spur& p = sp_[spur];
+#ifdef CYPHERDJ_MUTATION_BK_TAUSCH_SERIELL
+  // error case: the old rule, a take-over or a swap runs in the serial remainder
+  if (!p.aktiv.load(std::memory_order_acquire) || p.weg || x.bk != p.h_last || x.bk_gen != p.gen_last) return false;
+#endif
+  if (x.bk != p.h_last)
+    for (int i = 0; i < ARR_SENKEN_PLAETZE; ++i)
+      if (i != spur && sp_[i].h_last == x.bk) return false;
   return true;
 }
 
 bool ArrBkSenke::leer(int spur) const noexcept {
   if (spur < 0 || spur >= ARR_SENKEN_PLAETZE) return true;
   const Spur& p = sp_[spur];
+  const ArrSnapshot* snap = arr_.snapshot();
+  const ArrSpur* x = snap ? &snap->platz(spur) : nullptr;
+  const CypherBk* h = x && x->art == ArrArt::intern && std::strcmp(x->geraet, "bk") == 0 ? x->bk : nullptr;
+  if (h && (h != p.h_last || x->bk_gen != p.gen_last || p.weg)) return false;   // a take-over or a swap is due: the next block computes (both instances in a swap)
   if (!p.aktiv.load(std::memory_order_acquire)) return true;
   return p.ruht && p.n == 0 && p.start < 0;
 }
@@ -210,20 +219,29 @@ void ArrBkSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, Arr
 #ifndef CYPHERDJ_MUTATION_ARR_BK_OHNE_AKTIV
     p.aktiv.store(h_neu, std::memory_order_release);
 #endif
-    {
-      cypherdj::dsp::DenormalSchutz schutz;
-      cypher_bk_block(alt, puf_l, puf_r, static_cast<size_t>(m));
-    }
-    for (int i = 0; i < m; ++i) {
-#ifdef CYPHERDJ_MUTATION_ARR_BK_WECHSEL_HART
-      const float g = 0.0f;   // error case: the old tail ends with a step at the start of the block
+    // Card t_7458afe1: an instance at rest was reset when it went to rest and sounds nothing (the rest rule), so it has no tail to fade: a project open while
+    // the transport stands does not compute every graph of the project before once more.
+#ifndef CYPHERDJ_MUTATION_BK_BLENDE_IN_RUHE
+    if (!p.ruht) {
 #else
-      const float g = static_cast<float>(m - 1 - i) / static_cast<float>(m);
+    {   // error case: the resting instance is rendered and reset for its (silent) fade
 #endif
-      l[i] += g * puf_l[i];
-      r[i] += g * puf_r[i];
+      blenden_.fetch_add(1, std::memory_order_relaxed);
+      {
+        cypherdj::dsp::DenormalSchutz schutz;
+        cypher_bk_block(alt, puf_l, puf_r, static_cast<size_t>(m));
+      }
+      for (int i = 0; i < m; ++i) {
+#ifdef CYPHERDJ_MUTATION_ARR_BK_WECHSEL_HART
+        const float g = 0.0f;   // error case: the old tail ends with a step at the start of the block
+#else
+        const float g = static_cast<float>(m - 1 - i) / static_cast<float>(m);
+#endif
+        l[i] += g * puf_l[i];
+        r[i] += g * puf_r[i];
+      }
+      cypher_bk_zuruecksetzen(alt);
     }
-    cypher_bk_zuruecksetzen(alt);
     p.blende.store(nullptr, std::memory_order_release);
     p.weg = false;
     p.stumm = false;

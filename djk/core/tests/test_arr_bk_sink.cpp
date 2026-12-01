@@ -13,12 +13,12 @@
 //     in the same cycle (two swaps before one block): the old tail fades, the new note plays.
 //   6 rest: with the transport standing and 1 s of exact silence the instance is reset and not computed (ruhend()); a running
 //     transport never rests (long pause between two notes); a new start wakes it.
-//   9 lane membership (parallel_faehig, leer; 7 and 8 are the knob cases below): a track whose instance no block has taken over, a bk track without an
-//     instance, an empty slot and out-of-range tracks are not lane-capable; a track with an instance in use is, and stops being it while a swap is
-//     pending (another instance, another generation, spur_weg, the track left the playback) until the block ran; leer: true without an instance in use and
-//     for a rested instance with no event or start pending, false while anything is queued, in use or fading.
+//   9 lane membership (parallel_faehig, leer; 7 and 8 are the knob cases below): a bk track without an instance, an empty slot, a track that left the
+//     playback and out-of-range tracks are not lane-capable; a track whose snapshot gives it an instance is, also before a block took it over and while a
+//     swap is pending (another instance, another generation, spur_weg; card t_7458afe1: the take-over and the fade are the slot's own work); leer: true
+//     without an instance in use or to take over and for a rested instance with no event or start pending, false while anything is queued, due, in use or fading.
 // Mutations: ARR_BK_VERSATZ_NULL (1), ARR_BK_OHNE_ZURUECKSETZEN (2), ARR_BK_REGLER_NUR_START (3), ARR_BK_WECHSEL_HART (4),
-// ARR_BK_OHNE_AKTIV (4), BK_BAHN_IM_TAUSCH (9: the sink says lane-capable during a swap).
+// ARR_BK_OHNE_AKTIV (4).
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -436,32 +436,32 @@ int main() {
       t.laden(sn);
     };
     lade(1, h, 1, true);
-    PRUEF(!bk.parallel_faehig(0) && bk.leer(0));      // an instance in the snapshot, but no block took it over: not in use
+    PRUEF(bk.parallel_faehig(0) && !bk.leer(0));      // an instance in the snapshot, no block took it over yet: the take-over is due (lane work)
     PRUEF(!bk.parallel_faehig(1) && bk.leer(1));      // bk track without an instance
     PRUEF(!bk.parallel_faehig(2) && bk.leer(2));      // no such track in the snapshot
     PRUEF(!bk.parallel_faehig(-1) && bk.leer(-1));
     PRUEF(!bk.parallel_faehig(cdj::ARR_SENKEN_PLAETZE) && bk.leer(cdj::ARR_SENKEN_PLAETZE));
     bk.transport_start(0, s0);
     bk.note(0, s0 + 10, 57, 100, true);
-    PRUEF(bk.leer(0) && !bk.parallel_faehig(0));      // still no instance in use (the events wait for the take-over)
+    PRUEF(!bk.leer(0) && bk.parallel_faehig(0));      // still no instance in use (the events wait for the take-over)
     blocke(0);
     blocke(1);
     s0 += 256;
     PRUEF(bk.parallel_faehig(0) && !bk.leer(0));      // in use and sounding
     PRUEF(!bk.parallel_faehig(1) && bk.leer(1));      // still no instance
-    lade(2, h2, 1, true);                             // another instance: the swap is pending
-    PRUEF(!bk.parallel_faehig(0));
+    lade(2, h2, 1, true);                             // another instance: the swap is pending (lane work)
+    PRUEF(bk.parallel_faehig(0));
     PRUEF(!bk.leer(0));                               // the old instance still has a fade to render
     blocke(0);
     s0 += 256;
     PRUEF(bk.parallel_faehig(0) && !bk.leer(0));
     lade(3, h2, 2, true);                             // the same instance, another generation: the block swaps (fade and reset)
-    PRUEF(!bk.parallel_faehig(0));
+    PRUEF(bk.parallel_faehig(0) && !bk.leer(0));
     blocke(0);
     s0 += 256;
     PRUEF(bk.parallel_faehig(0));
     PRUEF(bk.spur_weg(0, s0, false));                 // the track is told to leave while the snapshot still holds it (it comes back within the cycle)
-    PRUEF(!bk.parallel_faehig(0));
+    PRUEF(bk.parallel_faehig(0) && !bk.leer(0));
     blocke(0);
     s0 += 256;
     PRUEF(bk.parallel_faehig(0));

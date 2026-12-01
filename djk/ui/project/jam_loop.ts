@@ -3,14 +3,17 @@
 import { MUSTER_CODE_MAX, type MidiClip, type Note, type Projekt, type Spur, type Ziel } from './model.ts';
 import { musterZiele } from './pattern_targets.ts';
 import { wendeMusterAn, musterAbdruck, type KitKlang, type MusterErgebnis, type MusterEreignis, type MusterNote } from './pattern_clip.ts';
-import type { MusterHerkunft } from './model_types.ts';
+import { MUSTER_LOOP_TAKTE, type MusterHerkunft } from './model_types.ts';
 import { huellkurvePruefung, type Huellkurve } from './envelope.ts';
 import { laneWert } from './lane.ts';
 import { ab, clipVon, fuegeNotenEinMitIds, idArg, laneStart, midiVon, text, type Args, type Kontext } from './commands_helpers.ts';
 
 export const JAM_TAKTE = 32;
-export const ERLAUBTE_PERIODEN = [1, 2, 4, 8, 16];
-const SEITE_BEATS = 64;   // a loop without an allowed period is the first 16 bars
+// Every whole period up to 16 bars is a loop of its own. 16 is the limit of the evidence: the 32-bar evaluation shows a period p twice only for p <= 16
+// (above that one cycle match would pass, e.g. `s("bd?")` "repeating" after 31 bars). Only a period that divides 32 closes at the wrap of the
+// 32-bar module; any other one jumps there (`naht`).
+export const ERLAUBTE_PERIODEN: readonly number[] = MUSTER_LOOP_TAKTE.filter((p) => p <= JAM_TAKTE / 2);
+const SEITE_BEATS = 64;   // a loop without a period is the first 16 bars
 const runde6 = (x: number): number => Math.round(x * 1e6) / 1e6;
 
 export interface JamSchleife {
@@ -41,7 +44,7 @@ export function jamSchleife(erg: MusterErgebnis, noten?: readonly MusterNote[]):
   const aus = noten ?? ereignisse.filter((e) => e.ton !== null)
     .map((e) => ({ beat: e.beat, laenge: e.laenge, ton: e.ton as number, vel: 127 }));
   return { noten: aus.map((n) => ({ beat: n.beat, laenge: n.laenge, ton: n.ton, vel: n.vel })), loop_beats, loop_takte: loop_beats / 4,
-    periode_takte: p, naht: !erlaubt, ereignisse };
+    periode_takte: p, naht: !erlaubt || JAM_TAKTE % (p ?? 1) !== 0, ereignisse };
 }
 
 // The evaluation as wendeMusterAn should see it: the events of the loop and its length.
@@ -195,7 +198,7 @@ export function clipAusMusterEntwurf(p: Projekt, a: Args, ctx: Kontext): void {
     if (f) ab(f.grund, f.text);
   }
   if (kurven.length) clip.huellkurven = kurven; else delete clip.huellkurven;
-  clip.muster = { code, ...(r.ohne_ziel.length ? { ohne_ziel: r.ohne_ziel } : {}), loop_takte: loopTakte as MusterHerkunft['loop_takte'], phase_takte: phase,
+  clip.muster = { code, ...(r.ohne_ziel.length ? { ohne_ziel: r.ohne_ziel } : {}), loop_takte: loopTakte, phase_takte: phase,
     abdruck: musterAbdruck(clip) };
   ctx.musterMeldung?.({ clip_id: clip.id, spur_id: spur.id, noten_zahl: clip.noten.length, takte: loopTakte, loop_beats: clip.loop_beats ?? null,
     huellkurven: kurven.map((h) => h.ziel), ohne_ziel: r.ohne_ziel, hinweise: r.hinweise,

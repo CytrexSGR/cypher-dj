@@ -34,6 +34,7 @@ import { bindeComp } from './takes_operation.js';
 import { bindeDetail } from './detail.js';
 import { bindeAusgabe } from './freeze_export.js';
 import { bindeMidiImport, MIDI_FEHLER } from './midi_import.js';
+import { bindeSlicesSpur, SLICES_FEHLER } from './slices_track.js';
 import { bindeVariantenReihen } from './variants.js';
 import { bindeGeraete } from './devices.js';
 import { bindeAufnahme } from './recording.js';
@@ -43,7 +44,7 @@ import { neuerClipWaehler } from './clip_waehlen.js';
 import { bindeMasterMeter } from './master_meter.js';   // permanent master meter at the end of the transport bar
 import { registriereHost } from '../browser/host.js';   // browser plan 2: what the docked browser needs from this view
 
-const BINDER = [bindeZeitachse, bindeProjektwahl, bindeSpuren, bindeMatrix, bindeInsertDienste, bindeDockProduktion, bindeAblage, bindeTransport, bindeMarker, bindeHarmonie, bindeVerlauf, bindeLanen, bindeComp, bindeClips, bindeEditWerkzeuge, bindeDetail, bindeAusgabe, bindeMidiImport, bindeVariantenReihen, bindeGeraete, bindeAufnahme,
+const BINDER = [bindeZeitachse, bindeProjektwahl, bindeSpuren, bindeMatrix, bindeInsertDienste, bindeDockProduktion, bindeAblage, bindeTransport, bindeMarker, bindeHarmonie, bindeVerlauf, bindeLanen, bindeComp, bindeClips, bindeEditWerkzeuge, bindeDetail, bindeAusgabe, bindeMidiImport, bindeSlicesSpur, bindeVariantenReihen, bindeGeraete, bindeAufnahme,
   bindeGeraeteBrowser, bindePresetHost, bindePresetMarken, bindeKollektionen, bindeEinklappen, bindeRecOptionen, bindeMasterMeter];
 
 const GERUEST = `
@@ -150,6 +151,7 @@ export const FEHLER_TEXT = {
   kandidaten_leer: 'A mix round needs at least one candidate', platz_abgelehnt: 'That candidate was turned down',   // mix round (areas/proj/mix_runde.ts)
   befehl_fehler: 'A command of this candidate failed',
   ...MIDI_FEHLER,   // MIDI import (midi_import.js)
+  ...SLICES_FEHLER,   // slice to track (slices_track.js)
   lane_vorhanden: 'The module track has a lane on this target; its moves are not recorded',   // studio jam stage 3 (jam_log.ts)
   sha_stimmt_nicht: 'That file does not have the content the project expects',   // browser plan 2: project files (areas/proj/files.ts)
   datei_unlesbar: 'That path is not a readable file',
@@ -172,6 +174,11 @@ export const FEHLER_TEXT = {
   gpu_belegt: 'The GPU is busy (4.5 GB free needed): nothing was changed, try again later',
   keine_gpu: 'No GPU available for stems: nothing was changed',
   stems_fehler: 'The stem separation failed: nothing was changed',
+  stems_fehlen: 'The group needs its Drums (and for the groove Bass) stems, each as one audio clip with its file on disk',
+  raster_fehlt: 'The Drums stem clip needs a warp that is on with at least 4 beats',
+  groove_fehler: 'The groove analysis failed: nothing was changed',
+  kein_ordner: 'That path is not a folder',
+  ordner_leer: 'The folder holds no audio file that could be read',
   stems_loop: 'Switch the clip loop off before separating stems',
   stems_zu_gross: 'The range to separate is longer than 600 s: choose a shorter range',
   stems_zeitlimit: 'The stem separation took too long and was stopped: nothing was changed',
@@ -247,7 +254,7 @@ export const FEHLER_TEXT = {
   sidechain_zyklus: 'That key would depend on the stage itself: its own strip, its own group, the master, or two tracks keying each other',
   sidechain_quelle: 'That key source is not available in the arrangement (erz/2, erz/3, erz/5 to erz/8 and pad/1, pad/2 come after the mixer)',
   kette_voll: 'The insert chain of that strip is full (five stages at most)', ins_voll: 'All stages of that kind are in use (160 compressors, 160 EQs, 32 saturators, eight limiters, eight utilities, 16 gates, eight multibands, 32 transient shapers, 16 imagers and eight effect graphs at most)',
-  kein_loopdeck: 'That group or track does not belong to a loop deck', platz_belegt: 'That place already holds a loop deck',
+  kein_loopdeck: 'That group or track does not belong to a loop deck', platz_belegt: 'That place already holds a loop deck, strudel or module, or both loop decks are already shown',
   zelle_leer: 'That loop deck cell is empty', modul_nicht_umwandelbar: 'That module cannot become a loop deck cell; it is left untouched',
   zelle_voll: 'That slot holds a cell: empty it first', zeilen_voll: 'All 8 rows are in use; 16 rows come with the next slice',
   huelle_ungueltig: 'That envelope is not valid: a known target, at most 4 envelopes per cell, at most 64 points, beats rising inside the cell, values inside the range of the target',
@@ -293,7 +300,7 @@ export const FEHLER_TEXT = {
   muster_nicht_verfuegbar: 'This server cannot translate patterns', klang_unbekannt: 'A sound of the pattern is not in the kit of this track',
   warp_marker: 'The warp markers are not valid', warp_faktor: 'A warp segment has a tempo outside 15 to 800 BPM',
   transienten_fehlen: 'The audio is not decoded yet, so its transients are unknown', keine_transienten: 'There is no transient in that range',
- marker_unbekannt: 'There is no warp marker at that beat any more', songmarker_unbekannt: 'That marker does not exist any more', marker_beat_belegt: 'Another marker already sits on that beat', marker_zu_viele: 'A project holds at most 64 markers', warp_modus: 'That warp mode does not exist yet',
+ marker_unbekannt: 'There is no warp marker at that beat any more', songmarker_unbekannt: 'That marker does not exist any more', marker_beat_belegt: 'Another marker already sits on that beat', marker_zu_viele: 'A project holds at most 64 markers', kommentar_unbekannt: 'That comment does not exist any more', kommentar_zu_viele: 'A project holds at most 256 comments', nur_produktion: 'This works in a production project, not in a workbench module or the live container', warp_modus: 'That warp mode does not exist yet',
   beats_einheiten: 'Too many BEATS units in this clip: choose a coarser grid', quantisieren_konflikt: 'Quantizing would put two markers in the wrong order: choose a smaller range or a finer grid',
   transpose_repitch: 'RE-PITCH follows the tempo: no transpose here', kein_warp: 'That clip has no warp yet', offset_bei_warp: 'The clip is warped: use its offset in beats',
   kein_tempo: 'No tempo found for this sample (no analysis, no Traktor grid, no bars, no library BPM): it stays unwarped', warp_auto_neuer_clip: 'Auto-warp a new clip with its own clip_neu',
@@ -459,7 +466,7 @@ export function bindeProduktion({ post, bpm, stoebern, bibliothek = null, preset
   window.djkProdBild = [];        // Zeichendauer je Bild in ms, Ring 600
   let meldeUhr = 0;
   function melde(text, fehler = false) {
-    const m = $('meldung'); m.textContent = text; m.classList.toggle('fehler', fehler);
+    const m = $('meldung'); m.textContent = text; m.title = text; m.classList.toggle('fehler', fehler);   // title: the full text where the line cuts it off
     clearTimeout(meldeUhr); meldeUhr = setTimeout(() => { m.textContent = ''; }, 6000);
   }
   // Server weg: die dauerhafte Anzeige OFFLINE bleibt, bis der Strom wieder verbunden ist und neu geladen wurde (die Meldung

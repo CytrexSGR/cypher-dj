@@ -16,20 +16,48 @@ def liste():
 
 def test_suite_set_is_unchanged():
     # the order moved; no suite may get lost or appear twice
-    erwartet = set("""core ui-seriell-a ui-seriell-b ui-seriell-c ui-seriell-d ui-seriell-e ui-seriell-f ui-seriell-g ui-seriell-h instruments ui-seite py-tools
+    erwartet = set("""core ui-seriell-a ui-seriell-b ui-seriell-c ui-seriell-d ui-seriell-e ui-seriell-f ui-seriell-g ui-seriell-h ui-seriell-j ui-seriell-k ui-seriell-l ui-seriell-m instruments ui-seite py-tools
         py-workshop hand core-hand py-contract mock_core py-carla generator conductor py-bibliothek py-sound cues py-starter start-sh py-key_energy py-start loops
         py-generator py-structure_suggestion py-testbench player_cli py-ablage py-hand_bruecke py-loops py-quellen py-third_party tools-node core-ruhig
         ui-ruhig generator-ruhig""".split())
     l = liste()
-    assert len(l) == len(set(l)) and set(l) == erwartet
+    assert len(l) == len(set(l))
+    assert {re.sub(r"^(mock_core|py-contract|py-tools|hand)-\d$", r"\1", x) for x in l} == erwartet   # the long suites are listed as parts (alles_parts.py)
 
 
-def test_long_suites_start_before_the_page_suite_and_the_small_ones():
-    l = liste()
-    for lang in ("instruments", "core", "py-tools", "mock_core", "py-key_energy", "py-contract", "hand"):
-        assert l.index(lang) < l.index("ui-seite") < l.index("py-workshop"), lang
-    assert [l.index(f"ui-seriell-{c}") for c in "abcdefgh"] == sorted(l.index(f"ui-seriell-{c}") for c in "abcdefgh")
-    assert l[-3:] == ["core-ruhig", "ui-ruhig", "generator-ruhig"]   # the quiet stage keeps its order
+# measured seconds of CI 254 (all suites beside each other; parts of py-tools, hand and mock_core as the table of teile_zeiten.txt predicts), short suites rounded
+SEKUNDEN = {"instruments": 525, "py-workshop": 510, "py-contract-1": 484, "core": 479, "hand-1": 462, "hand-2": 462, "ui-seite": 465, "py-tools-1": 295, "py-tools-2": 295,
+            "py-tools-3": 295, "py-key_energy": 122, "py-contract-2": 108, "py-sound": 91, "start-sh": 91, "generator": 82, "conductor": 78, "py-carla": 75, "mock_core-1": 67,
+            "mock_core-2": 67, "mock_core-3": 67, "py-starter": 64, "cues": 52, "core-hand": 32, "py-bibliothek": 31, "py-generator": 31, "tools-node": 29, "py-start": 16}
+
+
+def _pool(reihenfolge, sekunden, jobs=32):
+    """The strict in-order pool of alles.sh (a suite starts when its weight fits; a shard weighs 0): -> (start per suite, end of the pool)."""
+    import heapq
+    gew = {"core": 8, "instruments": 8, "ui-seite": 8}
+    t, belegt, lauf, start = 0, 0, [], {}
+    for s in reihenfolge:
+        w = 0 if s.startswith("ui-seriell-") else gew.get(s, 1)
+        while belegt > 0 and belegt + w > jobs:
+            e, _, x = heapq.heappop(lauf)
+            t, belegt = max(t, e), belegt - x
+        start[s] = t
+        heapq.heappush(lauf, (t + sekunden.get(s, 400 if s.startswith("ui-seriell-") else 5), s, w))
+        belegt += w
+    return start, max(e for e, _, _ in lauf)
+
+
+def test_long_suites_start_at_once_and_the_pool_ends_with_the_longest_suite():
+    l = [x for x in liste() if x not in ("core-ruhig", "ui-ruhig", "generator-ruhig", "ui-seriell-g")]
+    start, ende = _pool(l, SEKUNDEN)
+    # CI 254: ui-seite (weight 8) stood behind 13 suites of weight 1, did not fit and started at 115 s, py-workshop behind it at 121 s: the pool ended at 631 s, not at the
+    # 525 s of instruments. Every suite of 400 s or more must start at once, so the longest one sets the end.
+    for s, sek in SEKUNDEN.items():
+        if sek >= 400:
+            assert start[s] == 0, (s, start[s])
+    assert ende <= 535, ende
+    assert [l.index(f"ui-seriell-{c}") for c in "abcdefhjklm"] == sorted(l.index(f"ui-seriell-{c}") for c in "abcdefhjklm")
+    assert liste()[-3:] == ["core-ruhig", "ui-ruhig", "generator-ruhig"]   # the quiet stage keeps its order
 
 
 def test_weights_follow_the_load():
@@ -38,13 +66,59 @@ def test_weights_follow_the_load():
     assert "CORE_W=${CORE_W:-$CORE_J}" in QUELLE and "UI_W=${UI_W:-$TEST_J}" in QUELLE   # lighter weights slowed the pool (CI 5178)
 
 
+def _gewichte(jobs_flag=""):
+    """Run the real gewicht() of alles.sh with the defaults of its variables (and SHARD_W as --jobs would set it); -> {suite: weight}."""
+    funktion = re.search(r"^gewicht\(\) \{.*?^\}", QUELLE, re.S | re.M).group(0)
+    skript = f"""CORE_W=8; UI_W=8; SHARD_W=${{SHARD_W:-0}}; {jobs_flag}
+{funktion}
+for s in core instruments ui-seite ui-seriell-a ui-seriell-m py-tools-1 hand-1; do echo "$s $(gewicht $s)"; done
+"""
+    out = subprocess.run(["bash", "-c", skript], capture_output=True, text=True, check=True).stdout.split()
+    return {out[i]: int(out[i + 1]) for i in range(0, len(out), 2)}
+
+
+def test_a_page_shard_weighs_nothing_in_the_pool_unless_a_job_limit_is_given():
+    # the shards wait most of the time (3 to 4 of 32 cores for all twelve, measured on the runner); twelve slots of weight 1 kept py-workshop, ui-seite and hand-1 from starting
+    # for 500 s (CI 242: pool 800 s, core and instruments 496 s). With --jobs N the caller wants a limit: the shards weigh 1 again, so --jobs 1 still runs one suite at a time.
+    assert _gewichte() == {"core": 8, "instruments": 8, "ui-seite": 8, "ui-seriell-a": 0, "ui-seriell-m": 0, "py-tools-1": 1, "hand-1": 1}
+    assert _gewichte("SHARD_W=1")["ui-seriell-a"] == 1
+    assert re.search(r"--jobs\).*JOBS=\$2; SHARD_W=1;", QUELLE)
+
+
+def test_a_shard_command_sets_the_receipt_bound_and_the_quiet_page_tests_do_not(tmp_path):
+    # the page server waits up to 4 s for a core receipt; a shard has no core. The quiet stage and ui-seite keep the 4 s (timing tests, files side by side).
+    node = tmp_path / "bin" / "node"
+    node.parent.mkdir()
+    node.write_text('#!/bin/bash\necho "KAPPE=${CYPHERDJ_QUITTUNG_KAPPE_MS-unset} INSTANZ=$CYPHERDJ_TEST_INSTANZ"\n')
+    node.chmod(0o755)
+    env = {**{k: v for k, v in os.environ.items() if k not in ("BETR", "ZIEL", "REPO", "PW_SCHLOSS")}, "PATH": f"{node.parent}:{os.environ['PATH']}"}
+    lies = {}
+    for suite in ("ui-seriell-a", "ui-ruhig-1"):
+        z = tmp_path / suite
+        r = subprocess.run(["bash", str(SKRIPT), "--intern", suite, "--ziel", str(z)], capture_output=True, text=True, env=env, timeout=120)
+        assert r.returncode == 0, r.stderr
+        lies[suite] = (z / f"{suite}.log").read_text().strip()
+    assert lies["ui-seriell-a"] == "KAPPE=1000 INSTANZ=a"
+    assert lies["ui-ruhig-1"] == "KAPPE=unset INSTANZ=h"
+    assert "ui-seite) echo" in QUELLE and "CYPHERDJ_QUITTUNG_KAPPE_MS" not in re.search(r"if \[ \"\$s\" = ui-seite \]; then(.*?)\n      else", QUELLE, re.S).group(1)
+
+
 def test_hand_shares_instance_g_with_shard_g_and_leaves_i_free():
-    # i stays free in the pool: py-carla takes the first free letter, and with shards a..h plus hand on i it found none (CI 5148, 52 skips)
+    # i stays free in the pool: py-carla takes the first free letter, and with shards a..h plus hand on i it found none; i also stays out of the shards j..m (CI 5148, 52 skips)
     hand = re.search(r"^\s*hand\) echo \"node\|(.*)\" ;;$", QUELLE, re.M).group(1)
     assert "CYPHERDJ_TEST_INSTANZ=g " in hand
     assert ".inst-g.lock" in QUELLE
-    # no shard uses i: the shards are a..h
-    assert re.search(r'UI_SHARDS="(ui-seriell-[a-h] ?){8}"', QUELLE)
+    # no shard uses i: the shards are a..h and j..m (12, each on its own port block; m = 60300 is the last)
+    assert re.search(r'UI_SHARDS="(ui-seriell-[a-hj-m] ?){12}"', QUELLE)
+    assert re.search(r'UI_SHARDS="[^"]*ui-seriell-i', QUELLE) is None
+
+
+def test_py_carla_has_its_own_letter_f_which_no_shard_gets():
+    # CI 256: py-carla picks a free letter of e d c b a i h g f at import time; with hand on g and a shard on every other letter it found none and skipped 94 tests (ceiling 42)
+    carla = re.search(r"^\s*carla\) (.*) ;;$", QUELLE, re.M).group(1)
+    assert 'env="CYPHERDJ_TEST_INSTANZ=f "' in carla and "dir=hosts/carla" in carla
+    assert "${env}'$py' -m pytest" in QUELLE
+    # the shards keep away from f in test_alles_verteilen (VORLAST); the letter list of alles.sh still names ui-seriell-f, which alles.sh skips without a file
 
 
 def _nochmal_alle(plan, rerun_j, tmp_path):
@@ -100,7 +174,44 @@ def test_rerun_with_an_empty_plan_runs_nothing(tmp_path):
 
 def test_rerun_of_hand_and_shard_g_takes_the_instance_g_lock():
     f = re.search(r"^lauf_nochmal\(\) \{.*?^\}", QUELLE, re.S | re.M).group(0)
-    assert re.search(r'hand\|ui-seriell-g\) exec 6>"\$ZIEL/\.inst-g\.lock"; flock 6', f)   # the same lock as lauf_eine: g is one test instance
+    assert re.search(r'hand\|hand-1\|ui-seriell-g\) exec 6>"\$ZIEL/\.inst-g\.lock"; flock 6', f)   # the same lock as lauf_eine: g is one test instance
+
+
+def _lauf_nochmal_befehl(tmp_path, kind, suite, befehl, rerun_dateien):
+    """The command line the real lauf_nochmal() hands to bash -c, with a stand-in suite_befehl that prints the files of $BETR/<suite>.txt (as dateien_oder does)."""
+    rerun = tmp_path / "rerun"
+    rerun.mkdir()
+    for name, text in rerun_dateien.items():
+        (rerun / name).parent.mkdir(exist_ok=True)
+        (rerun / name).write_text(text)
+    funktion = re.search(r"^lauf_nochmal\(\) \{.*?^\}", QUELLE, re.S | re.M).group(0)
+    skript = f"""set -u
+ZIEL='{tmp_path}'; RERUN='{rerun}'; HIER=/x; D=/x
+suite_befehl() {{ echo "{kind}|{befehl} $(tr '\n' ' ' < "$BETR/$1.txt")"; }}
+nice() {{ shift 2; "$@"; }}
+timeout() {{ shift 3; "$@"; }}
+{funktion}
+lauf_nochmal {suite} {kind}
+"""
+    subprocess.run(["bash", "-c", skript], check=True, timeout=30, capture_output=True)
+    return (rerun / f"{suite}.log").read_text()
+
+
+def test_rerun_of_a_pytest_suite_runs_the_node_ids_and_without_them_the_files(tmp_path):
+    ids = "'t/a.py::t[x y]'\nt/b.py::t2\n"
+    out = _lauf_nochmal_befehl(tmp_path, "pytest", "py-tools", "echo ARGS", {"betr/py-tools.txt": "t/a.py\nt/b.py\n", "knoten/py-tools.txt": ids})
+    assert out.strip() == "ARGS t/a.py::t[x y] t/b.py::t2"
+    out = _lauf_nochmal_befehl(tmp_path / "ohne", "pytest", "py-tools", "echo ARGS", {"betr/py-tools.txt": "t/a.py\nt/b.py\n"}) if (tmp_path / "ohne").mkdir() is None else ""
+    assert out.strip() == "ARGS t/a.py t/b.py"
+
+
+def test_rerun_of_a_node_suite_adds_the_name_pattern_and_without_it_runs_the_files(tmp_path):
+    muster = r"^(?:top \(x\) \[y\] a\.b|c&d)$"
+    out = _lauf_nochmal_befehl(tmp_path, "node", "hand", "printf '%s\\n'; cd . && printf '%s\\n' node --test --test-force-exit", {"betr/hand.txt": "tests/a.test.mjs\n", "hand.muster": muster})
+    assert f"--test-name-pattern={muster}" in out.split("\n")
+    (tmp_path / "ohne").mkdir()
+    out = _lauf_nochmal_befehl(tmp_path / "ohne", "node", "hand", "printf '%s\\n' node --test --test-force-exit", {"betr/hand.txt": "tests/a.test.mjs\n"})
+    assert "--test-name-pattern" not in out
 
 
 def _alles_auch(tmp_path, dateien_text, auch):
@@ -122,11 +233,17 @@ def _alles_auch(tmp_path, dateien_text, auch):
     return r, ziel
 
 
+def _teile_log(ziel, basis):
+    """The logs of all parts of a split suite, together (hand runs as hand-1 and hand-2; a part without a file does not run)."""
+    return "".join(p.read_text() for p in sorted(ziel.glob(f"{basis}-[0-9].log")))
+
+
 def test_auch_with_a_file_list_runs_only_those_files_and_a_suite_without_one_runs_whole(tmp_path):
     r, ziel = _alles_auch(tmp_path, "hand\ttests/audit_warte_langsam.test.mjs\n", "hand,ui-seite")
     assert r.returncode == 0, r.stdout + r.stderr
     # MUST: the suite with a listed file runs that file only; the plan names it
-    assert "tests/audit_wait_langsam.test.mjs" in (ziel / "hand.log").read_text() and (ziel / "hand.log").read_text().count(".test.mjs") == 1
+    assert "tests/audit_wait_langsam.test.mjs" in _teile_log(ziel, "hand") and _teile_log(ziel, "hand").count(".test.mjs") == 1   # in whichever part it belongs; the other part does not start
+    assert len(list(ziel.glob("hand-[0-9].log"))) == 1
     assert "AUCHDATEIEN hand 1" in (ziel / "betroffen.txt").read_text()
     # must NOT: a suite named in --auch without files stays a whole suite (many files)
     assert (ziel / "ui-seite.log").read_text().count(".test.mjs") > 20 and "AUCHDATEIEN ui-seite" not in (ziel / "betroffen.txt").read_text()
@@ -136,4 +253,4 @@ def test_auch_with_a_stale_file_runs_the_whole_suite(tmp_path):
     # must NOT narrow: a listed file that no longer exists makes the suite run whole
     r, ziel = _alles_auch(tmp_path, "hand\ttests/gibt_es_nicht.test.mjs\n", "hand")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert (ziel / "hand.log").read_text().count(".test.mjs") > 5 and "AUCHDATEIEN" not in (ziel / "betroffen.txt").read_text()
+    assert _teile_log(ziel, "hand").count(".test.mjs") > 5 and len(list(ziel.glob("hand-[0-9].log"))) == 2 and "AUCHDATEIEN" not in (ziel / "betroffen.txt").read_text()

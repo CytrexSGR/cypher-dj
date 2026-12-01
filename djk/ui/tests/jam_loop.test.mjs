@@ -17,7 +17,7 @@ const sNamen = (j) => j.ereignisse.map((e) => [e.beat, e.werte.s]);
 
 test('constants', () => {
   assert.equal(JAM_TAKTE, 32);
-  assert.deepEqual(ERLAUBTE_PERIODEN, [1, 2, 4, 8, 16]);
+  assert.deepEqual(ERLAUBTE_PERIODEN, Array.from({ length: 16 }, (_, i) => i + 1));
 });
 
 test('allowed periods give the loop of the period, no seam', () => {
@@ -31,15 +31,22 @@ test('allowed periods give the loop of the period, no seam', () => {
   assert.equal(j.loop_takte, 16); assert.equal(j.naht, false); assert.equal(j.loop_beats, 64);
 });
 
-test('a period that is not allowed tiles to 16 bars with a seam', () => {
+test('a period that does not divide 32 is a loop of its own, with a seam at the module wrap', () => {
+  for (const [code, p] of [['s("<bd sd hh>")', 3], ['s("<bd sd hh cp oh>")', 5]]) {
+    const j = jamSchleife(auswerten(code));
+    assert.equal(j.periode_takte, p, code); assert.equal(j.loop_takte, p, code); assert.equal(j.loop_beats, 4 * p, code);
+    assert.ok(j.naht === true, code);
+  }
   const j = jamSchleife(auswerten('s("<bd sd hh>")'));
-  assert.equal(j.loop_beats, 64); assert.equal(j.loop_takte, 16); assert.ok(j.naht === true); assert.equal(j.periode_takte, 3);
-  const nach = sNamen(j);
-  assert.deepEqual(nach.slice(0, 5), [[0, 'bd'], [4, 'sd'], [8, 'hh'], [12, 'bd'], [16, 'sd']]);
-  assert.equal(nach.length, 16);
-  assert.ok(nach.every(([b]) => b < 64));
-  const j5 = jamSchleife(auswerten('s("<bd sd hh cp oh>")'));
-  assert.ok(j5.naht === true); assert.equal(j5.loop_beats, 64);
+  assert.deepEqual(sNamen(j), [[0, 'bd'], [4, 'sd'], [8, 'hh']]);
+});
+
+test('periods 6 and 12 keep their bars; a divisor of 32 closes, others do not', () => {
+  const lang = (n) => `s("<${Array.from({ length: n }, (_, i) => `b${i}`).join(' ')}>")`;
+  for (const [n, naht] of [[6, true], [12, true], [3, true], [16, false], [4, false]]) {
+    const j = jamSchleife(auswerten(lang(n)));
+    assert.equal(j.loop_takte, n, String(n)); assert.equal(j.naht, naht, String(n));
+  }
 });
 
 test('no period: the first 16 bars with a seam', () => {
@@ -109,7 +116,7 @@ test('jam keeps the span', () => {
   lauf(r.projekt, [{ befehl: 'clip_aus_muster', clip_id: clip.id, code: 'note("<c2 e2 g2>")', jam: true }]);
   fuehreListeAus(r.projekt, [{ befehl: 'clip_aus_muster', clip_id: clip.id, code: 'note("<c2 e2 g2>")', jam: true }],
     { ...ctx, musterMeldung: (m) => meld.push(m) });
-  assert.equal(meld[0].periode_takte, 3); assert.equal(meld[0].loop_takte, 16); assert.ok(meld[0].naht === true);
+  assert.equal(meld[0].periode_takte, 3); assert.equal(meld[0].loop_takte, 3); assert.ok(meld[0].naht === true);
 });
 
 test('jam refuses hand work', () => {

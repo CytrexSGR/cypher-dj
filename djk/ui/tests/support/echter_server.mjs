@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Oberflaeche } from '../../server.ts';
 import { schreibeLeerenRing } from './ring.mjs';
-import { K, TEST_INSTANZ } from './instance.mjs';
+import { K, TEST_INSTANZ, starteOberflaeche } from './instance.mjs';
 
 export const hol = (u, o = {}) => fetch(u, { ...o, headers: { connection: 'close', ...(o.headers ?? {}) } });
 
@@ -27,7 +27,7 @@ export async function echterServer(t, praefix = 'es', versatz = 0) {
     proj: { wurzel: path.join(tmp('proj'), 'projekte'), arbeitsordner: path.join(tmp('arr'), 'arr') },
     kernPruefmodus: true, geraete: { konfigPfad: path.join(tmp('ger'), 'geraete.json'), kantenPfad: path.join(tmp('ger'), 'kanten'), cacheMs: 0, erkenne: async () => ({ audio: [], midi: [] }) },
     log: (z) => log.push(z) });
-  await o.starte();
+  await starteOberflaeche(o);
   t.after(async () => {
     await o.stoppe();
     if (alt.inst === undefined) delete process.env.CYPHERDJ_INSTANZ; else process.env.CYPHERDJ_INSTANZ = alt.inst;

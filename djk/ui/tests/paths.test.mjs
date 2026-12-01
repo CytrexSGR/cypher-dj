@@ -35,7 +35,8 @@ test('pfade: Instanz zur Laufzeit gelesen; ungültige Instanz wirft mit dem alte
   assert.equal(mitInstanz(undefined, () => P.shmOrdner()), '/dev/shm/cypherdj');
   assert.equal(mitInstanz('', () => P.versatz()), 0);
   assert.equal(P.versatz('i'), 9000);
-  assert.throws(() => mitInstanz('z', () => P.ports()), { message: 'CYPHERDJ_INSTANZ=z: erlaubt sind a bis i (ROADMAP Z2)' });
+  assert.throws(() => mitInstanz('z', () => P.ports()), { message: 'CYPHERDJ_INSTANZ=z: erlaubt sind a bis m (ROADMAP Z2; j bis m nur für die Seiten-Tests)' });
+  assert.equal(P.versatz('m'), 13000);   // the last page-test shard letter: page port 60300
 });
 
 test('pfade: Repo-Pfade zeigen in dieses Repo (server.ts liegt in HIER)', () => {
@@ -197,11 +198,11 @@ test('ablage: every module default equals the table', async () => {
       assert.equal(INDEX_VORGABE(), P.festerPfad('plugin_index'));
     });
     // CYPHERDJ_HEIM plus a test table with vorgabe neu: projects follow, kern kinds stay
-    const h = tmpHome();
-    mitEnv({ HOME: h, CYPHERDJ_HEIM: '/tmp/h' }, () => {
+    const h = tmpHome(); const hm = path.join(h, 'platte'); fs.mkdirSync(hm); fs.writeFileSync(path.join(hm, '.cypherdj-heim'), 'x\n');   // a set home needs its marker
+    mitEnv({ HOME: h, CYPHERDJ_HEIM: hm }, () => {
       const opt = { tabelle: neuTabelle(), log: () => {} };
-      assert.equal(projektWurzelVorgabe('', opt), '/tmp/h/werke/projekte');
-      assert.equal(nutzerVorgabe('', opt), '/tmp/h/werke/presets');
+      assert.equal(projektWurzelVorgabe('', opt), `${hm}/werke/projekte`);
+      assert.equal(nutzerVorgabe('', opt), `${hm}/werke/presets`);
       assert.equal(P.kitsOrdnerVorgabe(opt), path.join(h, '.config/cypherdj/kits'));
     });
     // instance paths unchanged
@@ -256,6 +257,23 @@ test('ablage: an already moved home (old places are links) resolves every kind t
         assert.equal(fs.realpathSync(py), vorher, `python ${a}`);
         assert.equal(fs.readFileSync(path.join(P.ablageOrdner(a), 'marker'), 'utf8'), a);
       }
+    });
+  });
+});
+
+test('ablage: a CYPHERDJ_HEIM without marker file .cypherdj-heim refuses to resolve a place in it (UI server alone, no djk-start)', () => {
+  mitEnv(ohneEnv, () => {
+    const h = tmpHome(); const heim = path.join(h, 'platte', 'heim'); fs.mkdirSync(heim, { recursive: true });   // an empty mount point
+    mitEnv({ HOME: h, CYPHERDJ_HEIM: heim }, () => {
+      const opt = { tabelle: neuTabelle(), log: () => {} };
+      assert.throws(() => P.ablageOrdner('presets', opt), /has no marker file \.cypherdj-heim: is the disk mounted/);
+      assert.throws(() => P.ablageOrdner('mitschnitte'), /has no marker file/);   // a kind without an old place
+      assert.deepEqual(fs.readdirSync(heim), []);
+      fs.writeFileSync(path.join(heim, '.cypherdj-heim'), 'x\n');
+      assert.equal(P.ablageOrdner('presets', opt), path.join(heim, 'werke', 'presets'));
+    });
+    mitEnv({ HOME: h, CYPHERDJ_HEIM: path.join(h, 'cypherdj') }, () => {   // the default home needs no marker
+      assert.equal(P.ablageOrdner('presets', { tabelle: neuTabelle(), log: () => {} }), path.join(h, 'cypherdj', 'werke', 'presets'));
     });
   });
 });

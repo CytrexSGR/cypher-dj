@@ -45,12 +45,14 @@ test('erster Klang heißt rec0, bekommt die erste freie Note und ist per s("rec0
 test('Negativ: Bankname aus dem Basis-Kit, doppelter Name, falscher Name, zu lang, Loop fehlt', () => {
   const w = welt();
   w.loop('c-1', 1000);
-  w.loop('lang', 480001);
+  w.loop('lang', 2880001);
+  w.loop('grenze', 2880000);
   assert.throws(() => w.auf('c-1', 'bd'), /bd ist im Kit basis schon ein Klang/);
   w.auf('c-1', 'x1');
   assert.throws(() => w.auf('c-1', 'x1'), /x1 gibt es im Kit rec schon/);
   assert.throws(() => w.auf('c-1', 'Gross'), /Name Gross/);
-  assert.throws(() => w.auf('lang'), /länger als 10 s/);
+  assert.throws(() => w.auf('lang'), /länger als 60 s/);
+  assert.doesNotThrow(() => w.auf('grenze', 'g1'));   // exactly 60 s fits
   assert.throws(() => w.auf('fehlt'), /Loop fehlt/);
 });
 
@@ -135,4 +137,16 @@ test('F08 (Glanz 2.4.2): Basis mit 112 Klängen, Zusatz auf denselben Noten: all
   assert.equal(noteFuer(k, { s: 'bat73' }), 73);
   assert.equal(noteFuer(k, { s: 'rec0' }), 128 + 73);
   assert.ok(noten.every((n) => n >= 0 && n <= 255));
+});
+
+test('8E-4d: tasten [0,3] auf Note 0 im Zusatz-Kit belegt Note 1 bis 3, der neue Klang bekommt Note 4', () => {
+  const w = welt();
+  fs.mkdirSync(path.join(w.kits, 'rec'), { recursive: true });
+  fs.writeFileSync(path.join(w.kits, 'rec', 'kit.json'), JSON.stringify({ schema: 2, name: 'rec', klaenge: [
+    { note: 0, name: 'x:0', datei: 'x_0.f32', frames: 1, tasten: [0, 3] }] }));
+  w.loop('c-1', 1000);
+  assert.deepEqual(w.auf('c-1'), { klang: 'rec0', note: 4 });
+  const j = JSON.parse(fs.readFileSync(path.join(w.kits, 'rec', 'kit.json'), 'utf8'));
+  assert.equal(j.schema, 2);
+  assert.deepEqual(j.klaenge[0].tasten, [0, 3]);
 });

@@ -7,7 +7,7 @@ IDs are the first word of a name (C1, P2, ...); without IDs all run. Results: RE
 import subprocess, sys, os, re
 ROOT = sys.argv[1]
 DSP = os.path.join(ROOT, "modular_dsp")
-GR = "src/granular.rs"; PR = "src/programm.rs"
+GR = "src/granular.rs"; PR = "src/programm/schritt.rs"
 M = [
  # grain count against density
  ("C1 start clock drops its remainder", GR, "self.takt -= self.ziel;", "self.takt = 0.0;", "--lib granular::tests::kornzahl_folgt"),

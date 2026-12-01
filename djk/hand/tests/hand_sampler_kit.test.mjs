@@ -32,7 +32,7 @@ test('schema: aktion has kit, nummern is an integer array, namen a string array,
   const { c } = await verbinde(t);
   const x = (await c.listTools()).tools.find((y) => y.name === 'sampler');
   const p = x.inputSchema.properties;
-  assert.deepEqual(p.aktion.enum, ['quellen', 'liste', 'neu', 'lies', 'spur', 'kit', 'ton', 'schneiden', 'marke', 'ursprung', 'loeschen', 'dateien', 'instrument']);
+  assert.deepEqual(p.aktion.enum, ['quellen', 'liste', 'neu', 'lies', 'spur', 'kit', 'kit_spur', 'ton', 'schneiden', 'marke', 'ursprung', 'loeschen', 'dateien', 'instrument']);
   assert.equal(p.nummern.type, 'array');
   assert.equal(p.nummern.items.type, 'integer');
   assert.equal(p.nummern.items.minimum, 1);
@@ -44,12 +44,12 @@ test('schema: aktion has kit, nummern is an integer array, namen a string array,
   assert.equal(tools.length, WERKZEUGE_IM_CODE, 'the tool count is the number of entries in hand.ts');
 });
 
-test('description: proposed banks, per-bank numbers, 10 s, kit_vorhanden, the way to a track and to a Strudel text, the live stream', async (t) => {
+test('description: proposed banks, per-bank numbers, 60 s, kit_vorhanden, the way to a track and to a Strudel text, the live stream', async (t) => {
   const { c } = await verbinde(t);
   const d = (await c.listTools()).tools.find((y) => y.name === 'sampler').description;
   assert.match(d, /low\/mid\/high/);
   assert.match(d, /bd, sd, bd become bd:0, sd:0, bd:1/);
-  assert.match(d, /at most 10 s/);
+  assert.match(d, /at most 60 s/);
   assert.match(d, /kit_vorhanden/);
   assert.match(d, /proj_aendern werkbank_spur_neu \{name, geraet: \{art: 'intern', name: 'kit', kit\}\}/);
   assert.match(d, /proj_muster/);
@@ -117,4 +117,33 @@ test('kit without id, with nummern empty, holding 0 or a non-integer, or namen o
     assert.equal(JSON.parse(r.content[0].text).fehler, 'argument_ungueltig', JSON.stringify(args));
   }
   assert.equal(gesehen.length, 0, 'no request was sent');
+});
+
+test('kit_spur: numbers from 1 become 0-based scheiben, optional fields are passed on, the answer text names the track and the pads', async (t) => {
+  const { c, gesehen } = await verbinde(t, () => [200, { ...GESCHRIEBEN, rev: 5, spur_id: 's3', clip_id: 'c1', schnitt_id: 'amen-0001', projekt: { rev: 5 } }]);
+  const r = await sampler(c, { aktion: 'kit_spur', id: 'amen-0001', nummern: [1, 3], namen: ['bd', 'sd'], kit: 'brk', name: 'Chops', start_beat: 8 });
+  assert.ok(!r.isError, JSON.stringify(r));
+  assert.deepEqual(gesehen.map((g) => [g.methode, g.pfad, g.koerper]), [['POST', '/sampler/scheiben_spur', { id: 'amen-0001', scheiben: [0, 2], banken: ['bd', 'sd'], kit: 'brk', name: 'Chops', start_beat: 8 }]]);
+  const text = r.content.map((x) => x.text).join('\n');
+  assert.match(text, /kit brk on track s3: bd:0 = slice 1 \(note 36\), sd:0 = slice 3 \(note 37\)/);
+  assert.doesNotMatch(text, /no stretch/);
+  // a tempo remark of the page reaches the text
+  const t2 = await verbinde(t, () => [200, { ...GESCHRIEBEN, spur_id: 's3', projekt: {}, tempo: { faktor: 1.0159, text: 'the slices keep their pitch and length (no stretch)' } }]);
+  assert.match((await sampler(t2.c, { aktion: 'kit_spur', id: 'amen-0001' })).content.map((x) => x.text).join('\n'), /no stretch\)\n\{/);
+  // without nummern every slice is meant: the request carries no scheiben
+  await sampler(c, { aktion: 'kit_spur', id: 'amen-0001' });
+  assert.deepEqual(gesehen[1].koerper, { id: 'amen-0001' });
+});
+
+test('kit_spur: a wrong shape is refused without a request; a refusal of the page is passed on', async (t) => {
+  const { c, gesehen } = await verbinde(t, () => [409, { fehler: 'nur_produktion', text: 'the open project is not a production project' }]);
+  for (const a of [{}, { id: '' }, { id: 'x', nummern: [] }, { id: 'x', nummern: [0] }, { id: 'x', namen: ['bd'] }, { id: 'x', nummern: [1], namen: [] },
+    { id: 'x', kit: 3 }, { id: 'x', name: 3 }, { id: 'x', start_beat: -1 }]) {
+    const r = await sampler(c, { aktion: 'kit_spur', ...a });
+    assert.match(r.content.map((x) => x.text).join(''), /argument_ungueltig/, JSON.stringify(a));
+  }
+  assert.equal(gesehen.length, 0);
+  const r = await sampler(c, { aktion: 'kit_spur', id: 'x' });
+  assert.match(r.content.map((x) => x.text).join(''), /nur_produktion/);
+  assert.equal(gesehen.length, 1);
 });

@@ -37,6 +37,9 @@ const ERLAUBT = [
   { datei: 'hand/hand_live.ts', fragment: '01..32', grund: 'tool text: INS column slot digits' },
   { datei: 'hand/hand_proj.ts', fragment: 'platz? 1..32', grund: 'tool text: sampler slot number' },
   { datei: 'hand/hand_proj.ts', fragment: 'platz (1..32,', grund: 'tool text: sampler slot number' },
+  // loop lengths are bar counts (a pattern period of 1..32 bars, the jam is 32 bars), not knobs
+  { datei: 'ui/project/model_types.ts', fragment: 'every whole number of bars 1..32', grund: 'comment: pattern period in bars' },
+  { datei: 'ui/project/model_types.ts', fragment: 'a whole number of bars 1..32 expected', grund: 'message: pattern period in bars' },
   // name lengths: graph, kit and group names are 1..32 characters
   { datei: '', fragment: '1..32 characters', grund: 'name length of a graph, kit or group' },
   { datei: '', fragment: '_ -, 1..32)', grund: 'graph name length' },

@@ -87,7 +87,11 @@ export const TABLET_VERBOTEN: readonly { pfad: string; warum: string }[] = [
   { pfad: '/kits/export', warum: 'downloads a kit as a zip (browser plan 5)' }, { pfad: '/kits/import', warum: 'uploads a kit zip (browser plan 5)' },
   { pfad: '/kits/umbenennen', warum: 'renames a kit' }, { pfad: '/kits/kopie', warum: 'copies a kit' }, { pfad: '/kits/loeschen', warum: 'deletes a kit' },
   { pfad: '/proj/export_zip', warum: 'downloads the open project as a zip (browser plan 5)' }, { pfad: '/proj/import_zip', warum: 'uploads a project zip (browser plan 5)' },
-  { pfad: '/kits/aus_ordner', warum: 'reads a folder of this computer' }, { pfad: '/kits/vorhoeren', warum: 'pre-listening player' },
+  { pfad: '/kits/aus_ordner', warum: 'reads a folder of this computer' }, { pfad: '/kits/aus_dateien', warum: 'reads files of this computer' }, { pfad: '/kits/vorhoeren', warum: 'pre-listening player' },
+  { pfad: '/kits/pad_bearbeiten', warum: 'rewrites the sound file of a kit pad' }, { pfad: '/kits/klang_einstellen', warum: 'writes the sound settings of a kit pad into kit.json' },
+  { pfad: '/sampler', warum: 'sampler writes: cuts sounds into pads, kits and tracks of the project, saves reverb impulses' },
+  { pfad: '/vox', warum: 'speech transcription and loop cutting (spawns processes, writes loops)' },
+  { pfad: '/analyse/referenz/kicks', warum: 'reads a folder or files of this computer and ranks them against a reference' },
   { pfad: '/mitschnitt', warum: 'starts and stops a recording; the state names a folder of this computer' },
 ];
 // The POSTs a tablet may send at all: the knobs of the device page. Everything else is refused as well, so a route added later is closed until it is named here.

@@ -321,13 +321,13 @@ export const freieZiele = (spur) => [
   ...freieKettenZiele(spur),
   ...sendZieleVon(spur).filter((z) => !laneFuer(spur, z)),   // one per existing send that has no lane yet (a lane needs the send, the server refuses it otherwise)
 ];
-// Task 7 (D4): a group offers only the chain targets (the model refuses fader, pan, mute and solo lanes on a group)
-export const freieZieleGruppe = (gruppe) => (gruppe ? freieKettenZiele(gruppe) : []);
-// Automation rows of returns and master (slice 1): the same rule, chain targets only (no fader lane on a return or the master in this wave)
-export const freieZieleStrang = freieZieleGruppe;
-// Return fader lane: a return also takes the fader (Volume) lane, listed first while it has none. The master shares freieZieleStrang and the model refuses a
-// fader lane there (and on a group), so this is its own rule and not an addition to the shared one.
-export const freieZieleReturn = (ret) => (ret ? [...(laneFuer(ret, 'fader') ? [] : ['fader']), ...freieKettenZiele(ret)] : []);
+// Automation rows of the master (slice 1): chain targets only (the master takes no fader lane)
+export const freieZieleStrang = (strang) => (strang ? freieKettenZiele(strang) : []);
+// Fader lane: a return or a group also takes the fader (Volume) lane, listed first while it has none; a return also takes a pan lane (8E-6), listed after the fader (group pan, mute and solo stay refused). The master shares
+// freieZieleStrang and the model refuses a fader lane there, so this is its own rule and not an addition to the shared one.
+export const freieZieleReturn = (ret) => (ret ? [...(laneFuer(ret, 'fader') ? [] : ['fader']), ...(laneFuer(ret, 'pan') ? [] : ['pan']), ...freieKettenZiele(ret)] : []);
+// the master object has no id: it shares the group menu in the page and stays chain-only
+export const freieZieleGruppe = (strang) => (strang?.id === undefined ? freieZieleStrang(strang) : [...(laneFuer(strang, 'fader') ? [] : ['fader']), ...freieKettenZiele(strang)]);
 // the lane with this id in the project, with its strand: {art: 'spur'|'gruppe'|'return'|'master', id (the strand id, 'master' for the master), strang, lane}, or null
 export function laneMitId(projekt, id) {
   for (const [art, straenge] of [['spur', projekt?.spuren], ['gruppe', projekt?.gruppen], ['return', projekt?.returns], ['master', projekt?.master ? [projekt.master] : []]]) {

@@ -52,9 +52,9 @@ def test_schwanz_von_erz_ev_steht_in_beiden_erzeugten_dateien():
     assert ev["typen"] == ",iiiiddf" and ev["schwanz"]["typen"] == "if"
     dateien = erzeuge_osc.erzeuge(daten)
     assert 'inline constexpr std::string_view erz_ev = "if";' in dateien["osc_addresses.h"]
-    assert "enum class ErzParameter : std::int32_t { begin = 0, end = 1 };" in dateien["osc_addresses.h"]
+    assert "enum class ErzParameter : std::int32_t { begin = 0, end = 1, speed = 2, halbton = 3, cut = 4, attack = 5, release = 6, halten = 7, laenge_beats = 8 };" in dateien["osc_addresses.h"]
     assert "schwanz: 'if'" in dateien["osc_addresses.ts"]
-    assert "export const ERZ_PARAMETER = { begin: 0, end: 1 } as const;" in dateien["osc_addresses.ts"]
+    assert "export const ERZ_PARAMETER = { begin: 0, end: 1, speed: 2, halbton: 3, cut: 4, attack: 5, release: 6, halten: 7, laenge_beats: 8 } as const;" in dateien["osc_addresses.ts"]
 
 
 def test_schwanz_mit_falschem_typ_ist_rot(tmp_path):

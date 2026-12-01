@@ -8,7 +8,7 @@ import {
   VARIATION_NAME_MAX, type Rack, type RackZiel, BK_GRAPH_NAME, BK_PARAMETER, KIT_NAME, RB_PARAMETER, WIRT_SLOTS, SURGE_NAME, SURGE_PARAMETER_MAX,
   istPatchName, TAKE_NAME_MAX, type Take, istObjekt, neueId, notenNummer, notenZaehler, sucheClip, sucheSpur, warpPruefung, type AudioClip, type Clip,
   type Glied, type RackGeraet, type Gruppe, type Herkunft, type Geraet, type Insert, type InsertSchluessel, type InsertTraeger, type MidiClip,
-  type Note, type Projekt, type Return, type Spur, type Warp, HOST_PFAD_ZEICHEN, HOST_UID_ZEICHEN, wirtSlots, EXTERN_MODI, type EingangExtern,
+  type Note, type Projekt, type Return, type Gruppe, type Spur, type Warp, HOST_PFAD_ZEICHEN, HOST_UID_ZEICHEN, wirtSlots, EXTERN_MODI, type EingangExtern,
   type EingangIntern, type EingangMidi,
 } from './model.ts';
 import type { ReglerBereiche } from '../graphs.ts';
@@ -40,17 +40,20 @@ export interface BefehlErgebnis {
  *  kept, but it is only the rest value of the parameter. While the arrangement plays, the lane drives the parameter in every block and holds its first and
  *  last value beyond its points; the value applies while the transport is stopped and after the lane is removed. `index` is the command in the list. */
 export interface LaneHinweis { index: number; hinweis: 'lane_treibt'; lane_id: string; ziel: string; strang_id: string; text: string }
-/** the fader lane of a RETURN: the core ignores the return fader while it plays and there is no hand override for returns, so the fader is a rest value like a
- *  chain parameter. A track has the override and the master and groups take no fader lane, so this holds for returns only. */
-const istReturnFaderLane = (p: Projekt, strang: InsertTraeger, l: Lane): boolean => l.ziel === 'fader' && (p.returns ?? []).includes(strang as Return);
-/** the stored value of every lane-driven parameter, keyed by strip and lane id (chain and knob lanes and the fader lane of a return; the lanes of a track
- *  fader, pan, mute and solo have the hand override) */
+/** the fader lane of a RETURN or a GROUP, and the pan lane of a RETURN (8E-6): while the arrangement plays, the lane drives the fader in every block,
+ *  so the stored fader value is only a rest value (it applies while the transport is stopped and after the lane is removed), like a chain parameter.
+ *  Hand override (a grip on the fader) exists for all of them, but it does not change what the hint is about. The master takes no fader lane. */
+const istStrangMischLane = (p: Projekt, strang: InsertTraeger, l: Lane): boolean =>
+  (l.ziel === 'fader' && ((p.returns ?? []).includes(strang as Return) || (p.gruppen ?? []).includes(strang as Gruppe)))
+  || (l.ziel === 'pan' && (p.returns ?? []).includes(strang as Return));
+/** the stored value of every lane-driven parameter, keyed by strip and lane id (chain and knob lanes and the fader lane of a return or group;
+ *  the lanes of a track fader, pan, mute and solo have the hand override) */
 export function laneRuhewerte(p: Projekt): Map<string, { wert: number | undefined; lane: Lane; strangId: string }> {
   const aus = new Map<string, { wert: number | undefined; lane: Lane; strangId: string }>();
   for (const { strang, strangId } of alleStraenge(p)) {
     for (const l of strang.automation ?? []) {
       let wert: number | undefined;
-      if (istReturnFaderLane(p, strang, l)) wert = (strang as Return).fader_db;
+      if (istStrangMischLane(p, strang, l)) wert = l.ziel === 'pan' ? (strang as Return).pan : (strang as Return | Gruppe).fader_db;
       else if (istKettenZiel(l.ziel)) {
         const z = zerlegeKettenZiel(l.ziel);
         if (z && 'makro' in z) wert = strang.rack?.werte[z.makro - 1];
@@ -65,7 +68,7 @@ export function laneRuhewerte(p: Projekt): Map<string, { wert: number | undefine
   return aus;
 }
 export const hatLaneRuhewerte = (p: Projekt): boolean =>
-  alleStraenge(p).some(({ strang }) => (strang.automation ?? []).some((l) => istReturnFaderLane(p, strang, l) || istKettenZiel(l.ziel)
+  alleStraenge(p).some(({ strang }) => (strang.automation ?? []).some((l) => istStrangMischLane(p, strang, l) || istKettenZiel(l.ziel)
     || /^geraet\.k([1-9]|[1-5][0-9]|6[0-4])$/.test(l.ziel)));
 /** the hints of one command: every lane-driven parameter whose stored value the command changed (a lane the command created or removed has none) */
 function laneHinweise(vorher: Map<string, { wert: number | undefined; lane: Lane; strangId: string }> | null, nachher: Projekt, index: number): LaneHinweis[] {
@@ -748,7 +751,7 @@ export interface ClipMeldung {
 export interface MusterMeldung {
   clip_id: string; spur_id: string; noten_zahl: number; takte: number; loop_beats: number | null;
   huellkurven: string[]; ohne_ziel: string[]; hinweise: string[];
-  ohne_ziel_gruende?: Record<string, 'kein_filter' | 'kein_send'>;   // the reason of each field of ohne_ziel that has one
+  ohne_ziel_gruende?: Record<string, 'kein_filter' | 'kein_send' | 'kein_kit_parameter'>;   // the reason of each field of ohne_ziel that has one
   periode_takte?: number | null; loop_takte?: number; naht?: boolean;   // only with jam: true (studio jam)
 }
 export interface PluginEintrag {

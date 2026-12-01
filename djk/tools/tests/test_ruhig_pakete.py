@@ -33,15 +33,15 @@ def alles(*args, env=None, **kw):
 
 def test_paket_listing_names_the_suites_of_each_package():
     assert [alles("--paket", f"{n}/4", "--liste").stdout.split() for n in range(1, 6)] == [
-        ["ui-ruhig-1"], ["ui-ruhig-2"], ["ui-ruhig-3"], ["ui-ruhig-4"], ["core-ruhig", "generator-ruhig"]]
-    assert [alles("--paket", f"{n}/2", "--liste").stdout.split() for n in range(1, 4)] == [["ui-ruhig-1"], ["ui-ruhig-2"], ["core-ruhig", "generator-ruhig"]]
+        ["ui-ruhig-1"], ["ui-ruhig-2"], ["ui-ruhig-3"], ["ui-ruhig-4"], ["core-ruhig", "generator-ruhig", "ui-ruhig-5"]]   # package 5 = the core package: it takes page files too
+    assert [alles("--paket", f"{n}/2", "--liste").stdout.split() for n in range(1, 4)] == [["ui-ruhig-1"], ["ui-ruhig-2"], ["core-ruhig", "generator-ruhig", "ui-ruhig-3"]]
 
 
 def test_the_package_count_is_one_variable_and_defaults_to_four():
     e = {**os.environ, "RUHIG_PAKETE": "2"}
-    assert alles("--paket", "3", "--liste", env=e).stdout.split() == ["core-ruhig", "generator-ruhig"]
+    assert alles("--paket", "3", "--liste", env=e).stdout.split() == ["core-ruhig", "generator-ruhig", "ui-ruhig-3"]
     e.pop("RUHIG_PAKETE")
-    assert alles("--paket", "5", "--liste", env=e).stdout.split() == ["core-ruhig", "generator-ruhig"]
+    assert alles("--paket", "5", "--liste", env=e).stdout.split() == ["core-ruhig", "generator-ruhig", "ui-ruhig-5"]
     assert alles("--paket", "6", "--liste", env=e).returncode == 2
 
 
@@ -58,7 +58,7 @@ def test_the_package_commands_cover_every_quiet_file_once_on_instance_h(tmp_path
     node.chmod(0o755)
     env = {**os.environ, "PATH": f"{node.parent}:{os.environ['PATH']}"}
     gesehen = []
-    for n in range(1, 5):
+    for n in range(1, 6):   # packages 1..4 and the core package 5, which takes a share of the page files too
         z = tmp_path / f"z{n}"
         r = alles("--paket", f"{n}/4", "--intern", f"ui-ruhig-{n}", "--ziel", str(z), env=env)
         assert r.returncode == 0, r.stderr
@@ -222,7 +222,7 @@ def test_ci_yml_runs_the_quiet_stage_as_its_own_step_after_the_pool():
         steps = jobs[job]
         i = next(k for k, s in enumerate(steps) if "--ohne-ruhig" in s)
         q = steps[i + 1]
-        assert "ruhig_pakete.sh" in q and re.search(r"RUHIG_PAKETE:\s*4\b", q) and "always()" in q
+        assert "ruhig_pakete.sh" in q and re.search(r"RUHIG_PAKETE:\s*6\b", q) and "always()" in q
         assert "Summary" in steps[i + 2].splitlines()[0]
     # the slow stage has no quiet stage and stays as it was
     assert all("--ohne-ruhig" not in s for s in jobs["slow"] + jobs["nightly"])

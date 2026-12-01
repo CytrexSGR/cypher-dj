@@ -70,11 +70,9 @@ test('a new note gets the next name of its bank', () => {
   assert.equal(r2.name, `${bank}:${Number(n) + 1}`);
 });
 
-test('a sound over 10 s is 400 klang_zu_lang and leaves no folder', () => {
+test('a sound of exactly 60 s is written (the pad route refuses longer files in the loader: zu_lang)', () => {
   const { o } = neu();
-  wirft(() => kitMitKlang({ kit: 'k', ton: 36, daten: new Float32Array((KLANG_MAX_FRAMES + 1) * 2), quelle: 'q' }, o), 400, 'klang_zu_lang');
-  assert.deepEqual(fs.readdirSync(o.kits), ['k']);
-  assert.equal(kitMitKlang({ kit: 'k', ton: 36, daten: stereo(KLANG_MAX_FRAMES, () => 0.1), quelle: 'q' }, o).kit, 'k-2', 'exactly 10 s is fine');
+  assert.equal(kitMitKlang({ kit: 'k', ton: 36, daten: stereo(KLANG_MAX_FRAMES, () => 0.1), quelle: 'q' }, o).kit, 'k-2');
 });
 
 test('a folder without kit.json is 409 kit_fremd; a new note in a kit of 92 sounds is 409 kit_voll', () => {
@@ -90,4 +88,40 @@ test('a folder without kit.json is 409 kit_fremd; a new note in a kit of 92 soun
   assert.deepEqual(fs.readdirSync(v.o.kits), ['k'], 'no folder left');
   assert.equal(kitMitKlang({ kit: 'k', ton: 100, daten: klick, quelle: 'q' }, v.o).neu, false, 'replacing in a full kit is fine');
   for (const ton of [-1, 128, 1.5, '36']) wirft(() => kitMitKlang({ kit: 'k', ton, daten: klick, quelle: 'q' }, neu().o), 400, 'argument_ungueltig');
+});
+
+// P3-kit T3: kit.json of schema 2 (halbton, tasten, ...) is accepted when a sound is added or replaced; the other sounds keep every field
+function neuSchema2() {
+  const { o } = neu();
+  const p = path.join(o.kits, 'k', 'kit.json');
+  const j = JSON.parse(fs.readFileSync(p, 'utf8'));
+  j.schema = 2;
+  Object.assign(j.klaenge[0], { halbton: 3, start: 10, ende: 90, attack_ms: 5, choke: 2, tasten: [36, 40] });
+  Object.assign(j.klaenge[1], { release_ms: 120, halten: true });
+  j.klaenge[1].note = 50; j.klaenge[1].datei = '50.f32';
+  fs.renameSync(path.join(o.kits, 'k', '37.f32'), path.join(o.kits, 'k', '50.f32'));
+  fs.writeFileSync(p, JSON.stringify(j, null, 1));
+  return { o, j };
+}
+
+test('kitMitKlang on a schema 2 kit: a new sound is appended, the copy stays schema 2 and the other sounds keep their fields', () => {
+  const { o, j } = neuSchema2();
+  const r = kitMitKlang({ kit: 'k', ton: 60, daten: klick, quelle: 'datei:abc' }, o);
+  const n = JSON.parse(fs.readFileSync(path.join(o.kits, r.kit, 'kit.json'), 'utf8'));
+  assert.equal(n.schema, 2);
+  assert.deepEqual(n.klaenge.slice(0, 2), j.klaenge);
+  assert.deepEqual([n.klaenge[2].note, n.klaenge[2].frames], [60, 2400]);
+});
+
+test('kitMitKlang on a schema 2 kit: a replaced sound keeps its settings but loses start and ende (they count frames of the old audio)', () => {
+  const { o } = neuSchema2();
+  const r = kitMitKlang({ kit: 'k', ton: 36, daten: klick, quelle: 'datei:abc' }, o);
+  const n = JSON.parse(fs.readFileSync(path.join(o.kits, r.kit, 'kit.json'), 'utf8'));
+  assert.deepEqual(n.klaenge[0], { halbton: 3, attack_ms: 5, choke: 2, tasten: [36, 40], note: 36, name: 'bd:0', datei: '36.f32', frames: 2400, quelle: 'datei:abc' });
+});
+
+test('kitMitKlang: a note inside the tasten of another sound is refused (kit_fremd), nothing is written', () => {
+  const { o } = neuSchema2();
+  wirft(() => kitMitKlang({ kit: 'k', ton: 38, daten: klick, quelle: 'x' }, o), 409, 'kit_fremd');
+  assert.deepEqual(fs.readdirSync(o.kits), ['k']);
 });

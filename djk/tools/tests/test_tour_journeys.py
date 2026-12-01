@@ -195,6 +195,9 @@ class TestJ0:
         monkeypatch.setattr(modul, "KATALOG_FRIST_S", 1.5)
         monkeypatch.setattr(modul, "IMPORT_FRIST_S", 1.5)
         monkeypatch.setattr(modul, "LOOP_SEK", 3)
+        uhr = UhrZeit()     # the fake page never answers by time: every wait of the step only advances the virtual clock
+        monkeypatch.setattr(modul, "time", uhr)
+        monkeypatch.setattr(L, "time", uhr)
         self.kit_anlegen(tmp_path / "kits")
         seite = TestJ0.Seite()
         seite.kit_ordner = str(tmp_path / "kits")
@@ -894,7 +897,7 @@ for z in sys.stdin:
     print(json.dumps({"jsonrpc": "2.0", "id": m["id"], "result": r}), flush=True)
 '''
 
-ZEITRAFFER = 8.0      # the fake clock runs 8 times faster than real time: a bar of the fake (120 BPM) takes 0.25 s
+ZEITRAFFER = 2.0      # the virtual clock (UhrZeit) runs at twice the speed of the tempo: a bar of the fake (120 BPM) takes 1 s of it, and one 0.25 s poll of the tour moves it by one beat, fine enough for the bar readings
 
 
 class SeiteJ5:
@@ -905,7 +908,8 @@ class SeiteJ5:
     over: ramp stopped, holder for 32 beats), /tempo, /taste, /proj/transport. Switches are plain attributes.
     """
 
-    def __init__(self):
+    def __init__(self, uhr=time):
+        self.uhr = uhr                       # the clock the beats follow: the module `time`, or the virtual UhrZeit the waits of the tour advance
         self.pegel_modus = "clip"            # clip: loud over the clip, laut: always -12 dB, still: always -200 dB
         self.takte_klingen = 8               # bars of the clip that sound (1: only bar 1)
         self.rampe_ignoriert_halter = False  # a grab does not stop the running ramp
@@ -922,7 +926,7 @@ class SeiteJ5:
         self.griff_pos = {}
         self.klip = None                     # (start_beat, laenge_beats)
         self.aufrufe = []
-        self._t0 = time.monotonic()
+        self._t0 = self.uhr.monotonic()
         self._beat0 = 100.0
         self._b = self._beat0
         self._t = self._t0
@@ -1000,7 +1004,7 @@ class SeiteJ5:
 
     # -- the clock: beats advance with the (sped up) real time, the tempo may change on the way
     def _uhr_fortschreiben(self):
-        jetzt = time.monotonic()
+        jetzt = self.uhr.monotonic()
         self._b += (jetzt - self._t) * ZEITRAFFER * self.bpm / 60.0
         self._t = jetzt
 
@@ -1101,7 +1105,10 @@ class SeiteJ5:
 @pytest.fixture
 def j5env(tmp_path, monkeypatch):
     from tour import j5
-    seite = SeiteJ5()
+    uhr = UhrZeit()     # virtual: the waits of the tour advance the page's beats, nothing sleeps for real
+    monkeypatch.setattr(j5, "time", uhr)
+    monkeypatch.setattr(L, "time", uhr)
+    seite = SeiteJ5(uhr)
     skript = tmp_path / "fake_mcp_j5.py"
     skript.write_text(FAKE_MCP_J5)
     monkeypatch.setenv("FAKE_SEITE", seite.url)
@@ -1111,7 +1118,7 @@ def j5env(tmp_path, monkeypatch):
     def fahre(live_url="http://127.0.0.1:1", **kw):
         t = L.Tour("j5", inst, tmp_path / "aus", kurz=True)
         rc = t.fuehre(lambda tt: j5.schritte(tt, befehl=[sys.executable, str(skript)], live_url=live_url,
-                                          **{"frist_s": 0.5, "tempo_frist_s": 0.5, "anlauf_s": 0.3, **kw}))
+                                          **{"frist_s": 0.5, "tempo_frist_s": 0.5, "anlauf_s": 5.0, **kw}))
         return rc, {s["kennung"]: s for s in t.bericht().schritte}
 
     try:

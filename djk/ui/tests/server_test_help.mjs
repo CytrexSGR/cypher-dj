@@ -5,7 +5,7 @@ import { Oberflaeche } from '../server.ts';
 import { baueBestand } from './support/inventory.mjs';
 import { schreibeLeerenRing } from './support/ring.mjs';
 import { K as OHR_K } from '../ear.ts';
-import { K, TEST_INSTANZ, belegeTestInstanz, serverInstanzSetzen } from './support/instance.mjs';
+import { K, TEST_INSTANZ, belegeTestInstanz, serverInstanzSetzen, starteOberflaeche } from './support/instance.mjs';
 import { pruefeWirtOrdner } from './support/instrument_host_sock.mjs';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
@@ -80,7 +80,7 @@ export async function stapel(t, mutationen = [], { bestand = BESTAND, vorher, ke
   const o = new Oberflaeche({ port: 47300 + K, kernPort: 47100 + K, aboPort: 47150 + K, leitstandWs: 47200 + K, bestand, arbeitsbestand: ab, mutationen, kernPruefmodus, zielKurve, loops: loops ?? tmpd('loops'), kits: kits ?? tmpd('kits'), welleCache: welleCache ?? tmpd('welle'), musterOrdner: musterOrdner ?? tmpd('muster'), hotcueOrdner: hotcueOrdner ?? tmpd('hc'), rasterOrdner: rasterOrdner ?? tmpd('raster'), huellen: huellenPfad, wirtOrdner: wirt, klangBefehl, digitalout, baukastenOrdner: baukastenOrdner ?? tmpd('baukasten'),
     // live: an own project folder (the instance's live container stays untouched); the live project is opened at the end of the stapel
     ...(live ? { proj: { wurzel: path.join(tmpd('projekte'), 'projekte'), arbeitsordner: path.join(tmp, 'arr') } } : {}), log: (z) => log.push(z) });
-  await o.starte();
+  await starteOberflaeche(o);
   laufend = o;
   for (let i = 0; i < 100 && o.kern.zustand !== 'verbunden'; i++) await warte(20);
   assert.equal(o.kern.zustand, 'verbunden');
@@ -164,7 +164,7 @@ export async function neustart(t, o) {
   await o.stoppe();
   const log = [];
   const o2 = new Oberflaeche({ ...o.opt, log: (z) => log.push(z) });
-  await o2.starte();
+  await starteOberflaeche(o2);
   for (let i = 0; i < 100 && o2.kern.zustand !== 'verbunden'; i++) await warte(20);
   assert.equal(o2.kern.zustand, 'verbunden');
   for (let i = 0; i < 100 && !o2.kern.uhr; i++) await warte(20);

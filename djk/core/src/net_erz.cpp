@@ -309,6 +309,12 @@ void Netz::erz_bundle(const char* p, size_t n) {
       e.dauer = m.werte[f::dauer_beats].d;
       e.begin = 0.0f;
       e.end = 1.0f;
+      e.speed = 1.0f;
+      e.halbton = 0.0f;
+      e.cut = -1;
+      e.halten = -1;
+      e.attack = e.release = -1.0f;
+      e.laenge_beats = 0.0f;
       bool param_ok = true;
       for (int k = (int)v::erz_ev.felder; k + 1 < m.anzahl; k += 2) {  // Scheibe 3: Schwanz (nr, wert), §4.8
         const float w = m.werte[k + 1].f;
@@ -317,6 +323,14 @@ void Netz::erz_bundle(const char* p, size_t n) {
         switch (m.werte[k].i) {
           case (int32_t)v::werte::ErzParameter::begin: e.begin = w; param_ok = param_ok && !std::isnan(w); break;
           case (int32_t)v::werte::ErzParameter::end: e.end = w; param_ok = param_ok && !std::isnan(w); break;
+          // 8E-4d: kit parameters (codes 2 to 8). NaN is a format error like above; ±Inf is clamped to the range of the field.
+          case (int32_t)v::werte::ErzParameter::speed: e.speed = std::clamp(w, -1000.0f, 1000.0f); param_ok = param_ok && !std::isnan(w); break;
+          case (int32_t)v::werte::ErzParameter::halbton: e.halbton = std::clamp(w, -96.0f, 96.0f); param_ok = param_ok && !std::isnan(w); break;
+          case (int32_t)v::werte::ErzParameter::cut: e.cut = (int16_t)std::lround(std::clamp(w, 0.0f, 255.0f)); param_ok = param_ok && !std::isnan(w); break;
+          case (int32_t)v::werte::ErzParameter::attack: e.attack = std::clamp(w, 0.0f, 2.0f); param_ok = param_ok && !std::isnan(w); break;
+          case (int32_t)v::werte::ErzParameter::release: e.release = std::clamp(w, 0.0f, 10.0f); param_ok = param_ok && !std::isnan(w); break;
+          case (int32_t)v::werte::ErzParameter::halten: e.halten = (int8_t)(w != 0.0f ? 1 : 0); param_ok = param_ok && !std::isnan(w); break;
+          case (int32_t)v::werte::ErzParameter::laenge_beats: e.laenge_beats = std::clamp(w, 0.0f, 10000.0f); param_ok = param_ok && !std::isnan(w); break;
           default: break;  // unbekannte nr: überlesen (ein neuerer Erzeuger bleibt spielbar)
         }
       }

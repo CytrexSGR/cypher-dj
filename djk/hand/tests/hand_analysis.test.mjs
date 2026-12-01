@@ -216,11 +216,45 @@ test('analyse_referenz: schema and description', async (t) => {
   const x = (await c.listTools()).tools.find((y) => y.name === 'analyse_referenz');
   assert.ok(x);
   assert.deepEqual(x.inputSchema.required, ['aktion']);
-  assert.deepEqual(x.inputSchema.properties.aktion.enum, ['liste', 'messen', 'merken', 'loeschen']);
+  assert.deepEqual(x.inputSchema.properties.aktion.enum, ['liste', 'messen', 'merken', 'loeschen', 'groove', 'kicks']);
   assert.deepEqual(x.inputSchema.properties.rolle.enum, ['kick', 'bass', 'drums', 'perc', 'lead', 'pad', 'chord', 'vocal', 'fx', 'master', 'other']);
   for (const wort of ['vergleich {art: referenz', 'dauer_s', 'loudest window', 'whole file', '900', 'fest', 'laut', 'ganz', 'kick', 'bin folder', '1/3 octave', 'fein', 'proj_analyse']) {
     assert.ok(x.description.includes(wort), `the description names ${wort}`);
   }
+});
+
+// P3-ref T4: groove and kicks
+test('analyse_referenz groove and kicks: method, path and body, only the named fields', async (t) => {
+  const { c, gesehen } = await verbinde(t, () => [200, { status: 'ok' }]);
+  await referenz(c, { aktion: 'groove', gruppe_id: 'g1', bass_takte: 4, fenster_takt: 8, neu: true, name: 'ignored' });
+  await referenz(c, { aktion: 'groove', gruppe_id: 'g1' });
+  await referenz(c, { aktion: 'kicks', referenz: { gruppe_id: 'g1', fenster_takt: 16 }, ordner: '/home/x/kicks', anzahl: 5 });
+  await referenz(c, { aktion: 'kicks', referenz: { pfad: '/a.wav' }, dateien: ['/k1.wav', '/k2.wav'] });
+  assert.deepEqual(gesehen.map((g) => [g.methode, g.pfad, g.koerper]), [
+    ['POST', '/analyse/referenz/groove', { gruppe_id: 'g1', bass_takte: 4, fenster_takt: 8, neu: true }],
+    ['POST', '/analyse/referenz/groove', { gruppe_id: 'g1' }],
+    ['POST', '/analyse/referenz/kicks', { referenz: { gruppe_id: 'g1', fenster_takt: 16 }, ordner: '/home/x/kicks', anzahl: 5 }],
+    ['POST', '/analyse/referenz/kicks', { referenz: { pfad: '/a.wav' }, dateien: ['/k1.wav', '/k2.wav'] }]]);
+});
+
+test('analyse_referenz groove and kicks: missing arguments are refused before any request', async (t) => {
+  const { c, gesehen } = await verbinde(t, () => [200, {}]);
+  for (const args of [{ aktion: 'groove' }, { aktion: 'kicks' }, { aktion: 'kicks', referenz: { pfad: '/a.wav' } },
+    { aktion: 'kicks', ordner: '/x' }, { aktion: 'kicks', referenz: { pfad: '/a.wav' }, ordner: '/x', dateien: ['/y.wav'] }]) {
+    const r = await referenz(c, args);
+    assert.equal(r.isError, true, JSON.stringify(args));
+    assert.match(r.content[0].text, /argument_ungueltig/);
+  }
+  assert.equal(gesehen.length, 0);
+});
+
+test('analyse_referenz groove and kicks: described, with the long wait and the kit chain', async (t) => {
+  const { c } = await verbinde(t);
+  const x = (await c.listTools()).tools.find((y) => y.name === 'analyse_referenz');
+  for (const wort of ['groove (', 'kicks (', 'gruppe_id', 'takt1_beat', 'aus_dateien', 'normieren_db', 'DJK_HAND_FRIST_ANALYSE_KICKS_MS', 'stems_fehlen']) {
+    assert.ok(x.description.includes(wort), `the description names ${wort}`);
+  }
+  for (const f of ['gruppe_id', 'bass_takte', 'fenster_takt', 'neu', 'ordner', 'dateien', 'anzahl']) assert.ok(f in x.inputSchema.properties, f);
 });
 
 test('proj_analyse passes a reference vergleich through and keeps abgleich and bereich', async (t) => {

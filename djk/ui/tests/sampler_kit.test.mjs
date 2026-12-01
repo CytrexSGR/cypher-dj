@@ -49,7 +49,7 @@ const wirft = (f, code, grund, teil) => {
 };
 
 test('the constants', () => {
-  assert.deepEqual([ERSTE_NOTE, KLANG_MAX_FRAMES, AUSBLENDE_FRAMES, BANK_LISTE], [36, 480000, 240, ['bd', 'sd', 'hh', 'cp', 'perc']]);
+  assert.deepEqual([ERSTE_NOTE, KLANG_MAX_FRAMES, AUSBLENDE_FRAMES, BANK_LISTE], [36, 2880000, 240, ['bd', 'sd', 'hh', 'cp', 'perc']]);
   assert.ok(BANK.test('bd') && BANK.test('a_1') && !BANK.test('BD') && !BANK.test('9x') && !BANK.test('') && !BANK.test('bd:2') && !BANK.test('a'.repeat(17)));
 });
 
@@ -156,11 +156,11 @@ test('kit name: default from the cut name, next free, existing refused (review f
 
 test('refusals write nothing (review focus 1, 3)', () => {
   const { o } = neu();
-  // slice 0 of this cut is 480 001 frames (the proposal marks it, the writer refuses it)
-  schreibeSchnitt(o, 'l-0001', [0, 480001, 480011], new Float32Array(480011 * 2), 'Long');
+  // slice 0 of this cut is 2 880 001 frames (the proposal marks it, the writer refuses it)
+  schreibeSchnitt(o, 'l-0001', [0, 2880001, 2880011], new Float32Array(2880011 * 2), 'Long');
   const lang = kitVorschlag('l-0001', [0, 1], o);
   assert.deepEqual(lang.klaenge.map((k) => k.zu_lang), [true, false]);
-  wirft(() => legeKit({ id: 'l-0001', scheiben: [1, 0], kit: 'lang' }, o), 400, 'klang_zu_lang', ['slice 1', '10.0 s']);
+  wirft(() => legeKit({ id: 'l-0001', scheiben: [1, 0], kit: 'lang' }, o), 400, 'klang_zu_lang', ['slice 1', '60.0 s']);
   const nichts = () => assert.deepEqual(eintraege(o), []);
   nichts();
   const schlecht = (a, grund = 'argument_ungueltig', code = 400, text) => { wirft(() => legeKit({ id: 'x-0001', ...a }, o), code, grund, text); nichts(); };

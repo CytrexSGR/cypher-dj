@@ -221,6 +221,24 @@ test('VIB with a gap row, smooth: the glide of the first row still runs back to 
   assert.ok(Math.abs(z[z.length - 1][1]) < 1e-9);
 });
 
+test('VIB after a gap row restarts from phase 0: no jump to the remembered phase (7458 12)', () => {
+  const c = clip([note('n1', 0, 2, 60)], [e(0, 'VIB', 0x48), e(0.5, 'VIB', 0x48)]);
+  const bend = lauf(c, rahmen()).aus.bend;
+  const bei = bend.filter((q) => Math.abs(q[0] - 0.5) < 1e-9);
+  assert.ok(bei.length > 0 && bei[0][2] > 0 && Math.abs(bei[0][1] - Math.sin(2 * Math.PI * 4 / 64)) < 1e-9, `first entry is a glide from 0 to tick 1, not a jump: of the second VIB row ${JSON.stringify(bei)}`);
+  const z = bend.filter((q) => q[0] >= 0.5 - 1e-9 && q[0] + q[2] < 0.75 - 1e-9);   // the second row is a fresh vibrato: on the sine from phase 0
+  for (const q of z) assert.ok(Math.abs(q[1] - Math.sin(2 * Math.PI * Math.round((q[0] + q[2] - 0.5) / TK) * 4 / 64)) < 1e-3, `on the sine ${JSON.stringify(q)}`);
+});
+
+test('TRM after a gap row restarts from phase 0: the level sine of the second row begins at the held level', () => {
+  const c = clip([note('n1', 0, 2, 60)], [e(0, 'LVL', 0x80), e(0, 'TRM', 0x44), e(0.5, 'TRM', 0x44)]);
+  const pegel = lauf(c, rahmen()).aus.pegel;
+  const b = 128 / 255;
+  const z = pegel.filter((q) => q[0] >= 0.5 - 1e-9 && q[0] + q[2] < 0.75 - 1e-9);   // the second row is a fresh tremolo: on the sine from phase 0
+  assert.ok(z.length > 0);
+  for (const q of z) assert.ok(Math.abs(q[1] - (b + 0.25 * Math.sin(2 * Math.PI * Math.round((q[0] + q[2] - 0.5) / TK) * 4 / 64))) < 1e-3, `on the sine ${JSON.stringify(q)}`);
+});
+
 test('Note.platz: slot role point (platz - 1) / 31 at the sounding start', () => {
   const c = clip([note('n1', 0, 1, 60, { platz: 3 }), note('n2', 1, 1, 60)], [e(1, 'PAN', 0x80)]);
   const { aus } = lauf(c, rahmen({ rollen: { slot: 5 } }));

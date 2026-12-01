@@ -108,43 +108,76 @@ fn ist_kit(json: &str) -> bool {
     knoten(&j).iter().any(|k| k["art"] == "trommeln")
 }
 
+/// The probe driver. It steps one or two programs (lockstep) through the probe; after every output sample `f` sees the
+/// samples of all programs and returns `false` to stop the probe early. Every action is applied to every program, in the same order.
+struct Treiber<'a, F: FnMut(&[(f32, f32)]) -> bool> { ps: Vec<&'a mut Programm>, f: F, aus: bool }
+impl<F: FnMut(&[(f32, f32)]) -> bool> Treiber<'_, F> {
+    fn sample(&mut self) {
+        if self.aus { return; }
+        let mut ys = [(0.0f32, 0.0f32); 2];
+        for (i, p) in self.ps.iter_mut().enumerate() { ys[i] = p.sample_stereo(); }
+        if !(self.f)(&ys[..self.ps.len()]) { self.aus = true; }
+    }
+    fn spiele(&mut self, s: f32) { for _ in 0..(s * SR) as usize { self.sample(); } }
+    fn an(&mut self, n: u8, v: f32) { for p in self.ps.iter_mut() { p.note_an(n, v); } }
+    fn ab(&mut self, n: u8) { for p in self.ps.iter_mut() { p.note_aus(n); } }
+    fn alle_aus(&mut self) { for p in self.ps.iter_mut() { p.alle_aus(); } }
+}
+
 /// Kit probe: every drum of the kit once, a quarter of a second apart (kick, snare, clap, rim, three toms, closed hat, open hat,
 /// pedal hat, crash, ride, cowbell, clave, plus note 35 = 808 Boom; velocity 0.8), then a stack of kick + snare + closed hat + clap struck together,
 /// then 1.5 s of tail. Notes the kit does not play (cowbell and clave on the 909) stay silent.
-fn spiele_kit_probe(p: &mut Programm, y: &mut Vec<(f32, f32)>) {
-    let mut spiele = |p: &mut Programm, s: f32| for _ in 0..(s * SR) as usize { y.push(p.sample_stereo()); };
+fn spiele_kit_probe<F: FnMut(&[(f32, f32)]) -> bool>(t: &mut Treiber<F>) {
     for n in [36u8, 35, 38, 39, 37, 41, 45, 48, 42, 46, 44, 49, 51, 56, 75] {
-        p.note_an(n, 0.8);
-        spiele(p, 0.125);
-        p.note_aus(n);
-        spiele(p, 0.125);
+        t.an(n, 0.8);
+        t.spiele(0.125);
+        t.ab(n);
+        t.spiele(0.125);
     }
-    for n in [36u8, 38, 42, 39] { p.note_an(n, 0.8); }
-    spiele(p, 0.125);
-    p.alle_aus();
-    spiele(p, 1.5);
+    for n in [36u8, 38, 42, 39] { t.an(n, 0.8); }
+    t.spiele(0.125);
+    t.alle_aus();
+    t.spiele(1.5);
+}
+
+/// Play the probe through the programs `ps` (knobs as set by the caller; all the same graph, so `hat_eingang` is the same) and call `f`
+/// after every output sample until it returns `false`. `kit`: use the kit probe.
+fn treibe_probe<F: FnMut(&[(f32, f32)]) -> bool>(ps: Vec<&mut Programm>, kit: bool, f: F) {
+    let mut t = Treiber { ps, f, aus: false };
+    for p in t.ps.iter_mut() { p.setze_takt(0.0, 2.0 / SR as f64); }
+    if kit {
+        spiele_kit_probe(&mut t);
+    } else if t.ps[0].hat_eingang() {
+        for v in gemeinsam::musik_probe().into_iter().chain(std::iter::repeat(0.0).take(72_000)) {
+            for p in t.ps.iter_mut() { p.setze_eingang(v, v); }
+            t.sample();
+        }
+    } else {
+        for n in [45u8, 49, 52, 57] { t.an(n, 0.8); t.spiele(0.5); t.ab(n); }
+        for n in [45u8, 49, 52, 57] { t.an(n, 0.8); }
+        t.spiele(1.5);
+        t.alle_aus();
+        t.spiele(1.5);
+    }
 }
 
 /// Play the probe through `p` (knobs as set by the caller) and return the stereo output. `kit`: use the kit probe.
 fn spiele_probe(p: &mut Programm, kit: bool) -> Vec<(f32, f32)> {
-    p.setze_takt(0.0, 2.0 / SR as f64);
     let mut y: Vec<(f32, f32)> = Vec::new();
-    if kit {
-        spiele_kit_probe(p, &mut y);
-    } else if p.hat_eingang() {
-        for v in gemeinsam::musik_probe().into_iter().chain(std::iter::repeat(0.0).take(72_000)) {
-            p.setze_eingang(v, v);
-            y.push(p.sample_stereo());
-        }
-    } else {
-        let mut spiele = |p: &mut Programm, s: f32| for _ in 0..(s * SR) as usize { y.push(p.sample_stereo()); };
-        for n in [45u8, 49, 52, 57] { p.note_an(n, 0.8); spiele(p, 0.5); p.note_aus(n); }
-        for n in [45u8, 49, 52, 57] { p.note_an(n, 0.8); }
-        spiele(p, 1.5);
-        p.alle_aus();
-        spiele(p, 1.5);
-    }
+    treibe_probe(vec![p], kit, |s| { y.push(s[0]); true });
     y
+}
+
+/// Play the probe through `a` and `b` in lockstep and stop at the first sample where they differ in any bit-visible value
+/// (`!=` on the floats, the same test as the old `max |a - b| == 0`, except NaN). Returns (sample index, a, b), or `None` when the whole probe is identical.
+fn erster_unterschied(a: &mut Programm, b: &mut Programm, kit: bool) -> Option<(usize, (f32, f32), (f32, f32))> {
+    let (mut i, mut gefunden) = (0usize, None);
+    treibe_probe(vec![a, b], kit, |s| {
+        if s[0].0 != s[1].0 || s[0].1 != s[1].1 { gefunden = Some((i, s[0], s[1])); return false; }
+        i += 1;
+        true
+    });
+    gefunden
 }
 
 /// Render the probe at the default knobs and measure peak (pre-clamp), RMS over the active frames and DC (largest side).
@@ -409,10 +442,10 @@ const DRIVE_CRUSH_RATE: &str = "the Crush rate is read by the Crush curve only; 
 const DRIVE_BAENDER_VOLL: &str = "the crossovers and the band drive offsets act in three-band mode only; the 0.5 fill of Bands is Full (mitte 0.2). tests/fx_drive.rs sweeps them with Bands on Three bands";
 const WAVE_HUELLE_AUS: &str = "the wave envelope times only act while Wave env amount (knob 7) is away from its centre; the probe leaves it at 0.5 = amount 0 (off by design, so old presets keep their sound)";
 
-fn probe_mit_regler(name: &str, json: &str, nr: usize, wert: f32) -> Vec<(f32, f32)> {
+fn programm_mit_regler(name: &str, json: &str, nr: usize, wert: f32) -> Programm {
     let mut p = lade(name, json);
     p.setze_regler(nr, wert);
-    spiele_probe(&mut p, ist_kit(json))
+    p
 }
 
 #[test]
@@ -429,9 +462,13 @@ fn jeder_regler_aendert_den_klang_auf_der_probe() {
     let gesehen = faelle.len();
     let tot: Vec<String> = parallel(&faelle, |(name, json, nr)| {
         let nr = *nr;
-        let (a, b) = (probe_mit_regler(name, json, nr, 0.0), probe_mit_regler(name, json, nr, 1.0));
-        let diff = a.iter().zip(&b).fold(0.0f32, |m, (x, y)| m.max((x.0 - y.0).abs()).max((x.1 - y.1).abs()));
-        println!("MESS sweep {name:20} knob {nr}: max |0 - 1| {diff:.5}");
+        let (mut a, mut b) = (programm_mit_regler(name, json, nr, 0.0), programm_mit_regler(name, json, nr, 1.0));
+        let erster = erster_unterschied(&mut a, &mut b, ist_kit(json));
+        match &erster {
+            Some((i, x, y)) => println!("MESS sweep {name:20} knob {nr}: first difference at sample {i}: |0 - 1| {:.5}", (x.0 - y.0).abs().max((x.1 - y.1).abs())),
+            None => println!("MESS sweep {name:20} knob {nr}: identical over the full probe"),
+        }
+        let diff = if erster.is_some() { 1.0f32 } else { 0.0 };
         let erlaubt = REGLER_OHNE_WIRKUNG_AUF_DER_PROBE.iter().any(|(n, k, grund)| { assert!(!grund.is_empty()); *n == name && *k == nr });
         if diff == 0.0 && !erlaubt { Some(format!("{name}: knob {nr} is dead on the probe (output bit-identical at 0 and 1)")) }
         else if diff != 0.0 && erlaubt { Some(format!("{name}: knob {nr} is allow-listed as dead but changes the sound (stale entry)")) }

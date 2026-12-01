@@ -75,7 +75,17 @@ static bool quelle_bekannt(const char* q) {
 
 // S19: mapping slot of a device name in /k/mapping. "lernen" = 1 (learn table of midi_ein_1), "lernen-2".."lernen-8" = 2..8
 // (midi_ein_2..8; the range is MIDI_EIN_PORTS), every other name (also lernen-1, lernen-9, lernen-02) = 0, the base mapping on hand_in.
+// A resolved copy written by the page server (strudel streams erz/<n> resolved onto spur/<slot>, pult_map.ts) carries the suffix
+// ".aufgeloest" after the table name ("lernen.aufgeloest", "lernen-3.aufgeloest") and keeps the slot of its table.
 static int lern_slot(const char* g) {
+  static const char AUFGELOEST[] = ".aufgeloest";
+  char name[32];
+  const size_t l = std::strlen(g), sl = sizeof AUFGELOEST - 1;
+  if (l > sl && l - sl < sizeof name && std::strcmp(g + l - sl, AUFGELOEST) == 0) {
+    std::memcpy(name, g, l - sl);
+    name[l - sl] = '\0';
+    g = name;
+  }
   if (std::strcmp(g, "lernen") == 0) return 1;
   if (std::strncmp(g, "lernen-", 7) == 0 && g[7] >= '2' && g[7] <= '0' + MIDI_EIN_PORTS && g[8] == '\0') return g[7] - '0';
   return 0;

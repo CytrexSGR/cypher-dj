@@ -62,17 +62,31 @@ const ArrAutoLane* geraet_rel(const ArrSpur& sp, int param) {
     if (sp.auto_lanes[k].ziel == ARR_AUTO_GERAET && sp.auto_lanes[k].param == param && sp.auto_lanes[k].relativ) return &sp.auto_lanes[k];
   return nullptr;
 }
-// The lane of an automation slot (0..ARR_AUTO_SLOTS - 1): a track slot is the track, slot ARR_SPUREN + r is return r with field 0 (fader) only, absolute, no relative lane.
-// ArrSnapshot::ret_fader is the one place of a return lane.
+// The lane of an automation slot (0..ARR_AUTO_SLOTS - 1): a track slot is the track; slot ARR_SPUREN + r is return r with field 0 (fader) and field 1 (pan, 8E-6); slot
+// ARR_AUTO_GRP0 + g is group g with field 0 only. All absolute, no relative lane. ArrSnapshot::ret_fader, ::ret_pan and ::grp_fader are the one place of these lanes.
 const ArrAutoLane* slot_lane(const ArrSnapshot& sn, int slot, int feld) {
   if (slot < ARR_SPUREN) return feld_lane(sn.spur[slot], feld);
+  if (slot >= ARR_AUTO_GRP0) {
+    if (feld != ARR_AUTO_FADER) return nullptr;
+#ifdef CYPHERDJ_MUTATION_ARR_GRP_FADER_SLOT_VERSATZ   // error case: a group reads the fader lane of the next group
+    const int g = (slot - ARR_AUTO_GRP0 + 1) % ARR_GRUPPEN;
+#else
+    const int g = slot - ARR_AUTO_GRP0;
+#endif
+    return sn.grp_fader_da[g] ? &sn.grp_fader[g] : nullptr;
+  }
+  const int r = slot - ARR_SPUREN;
+#ifdef CYPHERDJ_MUTATION_ARR_RET_PAN_ALS_FADER   // error case: on a return slot the pan lane is served for the fader field and nothing for pan
+  return feld == ARR_AUTO_FADER && sn.ret_pan_da[r] ? &sn.ret_pan[r] : nullptr;
+#endif
+  if (feld == ARR_AUTO_PAN) return sn.ret_pan_da[r] ? &sn.ret_pan[r] : nullptr;
   if (feld != ARR_AUTO_FADER) return nullptr;
 #ifdef CYPHERDJ_MUTATION_ARR_RET_FADER_SLOT_VERSATZ   // error case: a return reads the fader lane of the next return
-  const int r = (slot - ARR_SPUREN + 1) % ARR_RETURNS;
+  const int rf = (r + 1) % ARR_RETURNS;
 #else
-  const int r = slot - ARR_SPUREN;
+  const int rf = r;
 #endif
-  return sn.ret_fader_da[r] ? &sn.ret_fader[r] : nullptr;
+  return sn.ret_fader_da[rf] ? &sn.ret_fader[rf] : nullptr;
 }
 const ArrAutoLane* slot_rel(const ArrSnapshot& sn, int slot, int feld) { return slot < ARR_SPUREN ? feld_rel(sn.spur[slot], feld) : nullptr; }
 // The end of the value stack: the sum is clamped to the range of the target (the ranges of the absolute lanes: fader -200..6 dB, pan -1..1, device 0..1).
@@ -138,7 +152,7 @@ void Arrangement::auto_segment(const Karte& k, int64_t a, int64_t b, int64_t s0)
 }
 
 void Arrangement::auto_tausch(const ArrSnapshot* neu, int64_t s) {
-  for (int i = 0; i < ARR_AUTO_SLOTS; ++i)   // the tracks and the returns (slot ARR_SPUREN + r)
+  for (int i = 0; i < ARR_AUTO_SLOTS; ++i)   // the tracks, the returns (slot ARR_SPUREN + r) and the groups (slot ARR_AUTO_GRP0 + g)
     for (int f = 0; f < AUTO_FELDER; ++f) {
       const bool alt_lane = snap_ && slot_lane(*snap_, i, f);
       const ArrAutoLane* nl = neu ? slot_lane(*neu, i, f) : nullptr;
@@ -423,8 +437,9 @@ void Arrangement::auto_ueber_setzen(int i, int f, bool an, int64_t sample) {
   auto_ereignis_melden(i, f, an, sample);
 }
 
-// From here on `spur` of the override calls is an automation SLOT (slot_lane): a track index, or ARR_SPUREN + r for the fader lane of return r (the hand overrides a
-// return fader lane like a track fader lane). The OSC side (/k/arr/auto, /e/auto) stays at tracks 1..ARR_SPUREN: it never names a slot above ARR_SPUREN - 1.
+// From here on `spur` of the override calls is an automation SLOT (slot_lane): a track index, ARR_SPUREN + r for the fader and pan lane of return r, or ARR_AUTO_GRP0 + g for
+// the fader lane of group g (the hand overrides these like a track fader or pan lane). The OSC side (/k/arr/auto, /e/auto) stays at tracks 1..ARR_SPUREN: it
+// never names a slot above ARR_SPUREN - 1.
 bool Arrangement::auto_lane_da(int spur, int feld) const {
   return spur >= 0 && spur < ARR_AUTO_SLOTS && feld >= 0 && feld < AUTO_FELDER && snap_ && slot_lane(*snap_, spur, feld);
 }
@@ -472,10 +487,9 @@ float Arrangement::auto_letzter_wert(int spur, int feld) const {
 bool Arrangement::auto_lane_wert(int regler, float& wert) {
   if (status_ != ArrStatus::spielt || !snap_ || regler < 0 || regler >= cypherdj::stellwerk::MAX_REGLER) return false;
   const int streifen = regler_spur_[regler], fe = regler_feld_[regler];
-  const int sp = streifen >= ARR_RET0 && streifen < ARR_RET0 + ARR_RETURNS ? ARR_SPUREN + (streifen - ARR_RET0) : streifen;   // strip index -> automation slot
-  // only spur/1..128/{fader,pan,mute,solo} and ret/<r>/fader
-  if (sp < 0 || sp >= ARR_AUTO_SLOTS || (sp >= ARR_SPUREN && streifen < ARR_RET0) || fe < 0 || fe >= AUTO_FELDER || spur_regler_[sp][fe] != regler)
-    return false;
+  const int sp = streifen_auto_slot(streifen);   // strip index -> automation slot (-1: the PM)
+  // only spur/1..128/{fader,pan,mute,solo}, ret/<r>/fader and grp/<g>/fader (spur_regler_ holds exactly those, regler_binden)
+  if (sp < 0 || fe < 0 || fe >= AUTO_FELDER || spur_regler_[sp][fe] != regler) return false;
   if (!slot_lane(*snap_, sp, fe)) return false;
 #ifndef CYPHERDJ_MUTATION_ARR_AUTO_UEBER_PICKUP_IMMER
   if (auto_ueber_[sp][fe] || auto_pickup_[sp][fe] || !auto_war_[sp][fe]) return false;   // overridden, already picked up, or the lane has not played yet
@@ -537,7 +551,7 @@ void Arrangement::auto_block(int64_t s0, int m) {
       }
   for (int i = 0; i < ARR_AUTO_SLOTS; ++i)
     for (int f = 0; f < AUTO_FELDER; ++f) {
-      Wert& w = i < ARR_SPUREN ? w_[i][f] : w_[ARR_RET0 + i - ARR_SPUREN][f];   // the strip of the slot (a return: the same fields 0..3, only the fader has a lane)
+      Wert& w = w_[auto_slot_streifen(i)][f];   // the strip of the slot (a return or a group: the same fields 0..3, only the fader has a lane)
       const bool lane = laeuft && slot_lane(*snap_, i, f);
       const bool rel = laeuft && slot_rel(*snap_, i, f) != nullptr;   // 1.12 slice 5: the summand lane of the field (fader, pan)
       // 1.12 S3 (D6): the lane override. alt = state at the block start, neu = state after the pending changes, at block samples t_ue and t_ue2 (n = 0, 1 or 2 changes)

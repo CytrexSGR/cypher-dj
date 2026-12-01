@@ -612,7 +612,7 @@ const MUTATIONEN: &[(&str, &str, &[Mut])] = &[
     ("percussion.shaker", "decay 0.3 s", &[Mut::Knopf("k_decay", 0.3)]),
     ("percussion.conga", "sustain 100 %", &[Mut::Wert("env", "s", 1.0)]),
     ("percussion.rim", "decay 0.5 s", &[Mut::Knopf("k_decay", 0.5)]),
-    ("percussion.metallic", "second pulse at 587 Hz", &[Mut::Wert("ton2", "hz", 587.0)]),
+    ("percussion.metallic", "second pulse at 587 Hz", &[Mut::Wert("hz2", "a", 587.0)]),
     ("fx.riser", "env amount 0", &[Mut::Knopf("k_env_amount", 0.0)]),
     ("fx.downlifter", "env amount 0", &[Mut::Knopf("k_env_amount", 0.0)]),
     ("fx.impact", "pitch drop 0", &[Mut::Knopf("k_pitch_drop", 0.0)]),

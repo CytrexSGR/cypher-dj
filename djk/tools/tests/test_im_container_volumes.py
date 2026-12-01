@@ -29,15 +29,15 @@ def lauf(tmp: Path, **env):
 def test_target_volume_carries_the_image_id(tmp_path):
     a = lauf(tmp_path)
     repo = str(SKRIPT.parents[3])
-    assert f"cdjci-cargo-target-0123456789ab:{repo}/djk/instruments/target" in a
+    assert f"cdjci-cargo-target-p2-0123456789ab:{repo}/djk/instruments/target" in a
     assert "cdjci-ccache:/home/bau/.cache/ccache" in a   # the old caches stay
 
 
 def test_other_images_volumes_are_removed(tmp_path):
     lauf(tmp_path)
-    assert sorted((tmp_path / "entfernt").read_text().split()) == ["cdjci-cargo-target-aaaaaaaaaaaa", "cdjci-cargo-target-bbbbbbbbbbbb"]
+    assert sorted((tmp_path / "entfernt").read_text().split()) == ["cdjci-cargo-target-0123456789ab", "cdjci-cargo-target-aaaaaaaaaaaa", "cdjci-cargo-target-bbbbbbbbbbbb"]   # also the same image's volume of the older path layout
 
 
 def test_unknown_image_id_still_gives_a_volume(tmp_path):
     a = lauf(tmp_path, STUB_ID="")
-    assert any(x.startswith("cdjci-cargo-target-noid:") for x in a)
+    assert any(x.startswith("cdjci-cargo-target-p2-noid:") for x in a)

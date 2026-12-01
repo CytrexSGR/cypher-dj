@@ -97,6 +97,15 @@ constexpr int INS_MB_PARAM = INS_MB_SC + 1;   // 34 since strand 13 slice 4 (24 
 static_assert(INS_MB_AUF0 == 24 && INS_MB_AUF0 + 2 * INS_MB_AUF_PARAM == 30 && INS_MB_SC == 33 && INS_MB_PARAM == 34, "the upward rows follow the 24 of before, the key row comes last (strand 13 plan D10)");
 constexpr int INS_TRANS_PARAM = 6;        // strand 5 slice 3: an, angriff, halten, tempo, out, mix (the order of the roles ins_trans_*)
 constexpr int INS_BILD_PARAM = 7;         // strand 5 slice 3: an, grenze_tief, grenze_hoch, breite_tief, breite_mitte, breite_hoch, mono_unter (the order of the roles ins_bild_*)
+// Z-plan G2: the generated parameter index of every row (INS_P_<ART>_<NAME>, djk/contract/generate_insert.py from docs/interfaces/insert_module.json).
+// The hand names above stay; each one equals its generated twin, so a contract change that moves a row fails here, not in the sound.
+#include "cypherdj/ins_param.inc"
+static_assert(INS_KOMP_SC == INS_P_KOMP_SC && INS_KOMP_GLUE == INS_P_KOMP_GLUE && INS_KOMP_AUTO == INS_P_KOMP_AUTO, "komp rows equal the contract");
+static_assert(INS_EQ_BAND_PARAM == INS_P_EQ_B_SCHRITT && INS_EQ_DYN_PARAM == INS_P_EQ_D_SCHRITT && INS_EQ_DYN0 == INS_P_EQ_D0 && INS_EQ_DYN_ATTACK == INS_P_EQ_DYN_ATTACK &&
+              INS_EQ_DYN_RELEASE == INS_P_EQ_DYN_RELEASE && INS_EQ_SC == INS_P_EQ_SC, "eq rows equal the contract");
+static_assert(INS_SAETT_KNIE == INS_P_SAETT_KNIE, "saett rows equal the contract");
+static_assert(INS_MB_BAND_PARAM == INS_P_MB_B_SCHRITT && INS_MB_AUF_PARAM == INS_P_MB_U_SCHRITT && INS_MB_AUF0 == INS_P_MB_U0 && INS_MB_SC == INS_P_MB_SC,
+              "mb rows equal the contract");
 constexpr int INS_PARAM_MAX_EQ = INS_EQ_PARAM;   // see INS_PARAM_MAX below (the maximum over all stage kinds, defined after INS_BK_PARAM)
 constexpr int INS_HOST_PARAM = 1;         // plan 1.11: an (host stages have no mapped parameter rows)
 constexpr int INS_BK_PARAM = 65;          // arr-bk slice 3: an, k1..k64 (the knobs of the Baukasten graph, 0..1; parameter index of kn = n; 9 = an, k1..k8 before the 32-knob widening, 33 before the 64-knob widening)

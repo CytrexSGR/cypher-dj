@@ -18,6 +18,7 @@ sys.path.insert(0, str(HIER.parent))
 sys.path.insert(0, str(HIER.parent.parent))
 import ablage  # noqa: E402
 import umzug  # noqa: E402
+import umzug_platte  # noqa: E402
 
 
 class Abbruch(Exception):
@@ -59,6 +60,10 @@ def welt(tmp_path, monkeypatch):
         ablage.heim().mkdir(parents=True, exist_ok=True)
         return lambda p: 2 if str(p).startswith(str(ablage.heim())) else 1
     w.platten = platten
+    eingehaengt = set()
+    echt = os.path.ismount
+    monkeypatch.setattr(os.path, "ismount", lambda p: str(p).rstrip("/") in eingehaengt or echt(p))   # mount points are faked, never real ones
+    w.einhaengen = lambda p: eingehaengt.add(str(p))
     return w
 
 
@@ -175,6 +180,7 @@ def test_fremder_link_abgelehnt(welt):
 
 def test_pfad_mit_leerzeichen(welt, monkeypatch):
     monkeypatch.setenv("CYPHERDJ_HEIM", str(welt.tmp / "mein heim"))
+    welt.einhaengen(welt.tmp / "mein heim")
     assert umzug.main(["heim-anlegen"]) == 0
     vorher = baum(fuelle(welt.alt("presets")))
     assert umzug.main(["presets", "--ausfuehren"], belegt=frei) == 0
@@ -486,11 +492,33 @@ def test_heim_ohne_marker_abgelehnt_nichts_geschrieben(welt, monkeypatch, capsys
 
 def test_heim_anlegen_schreibt_marker_dann_bereit(welt, monkeypatch):
     monkeypatch.setenv("CYPHERDJ_HEIM", str(welt.tmp / "platte" / "heim"))
+    welt.einhaengen(welt.tmp / "platte")
     assert umzug.heim_bereit() is not None
     assert umzug.main(["heim-anlegen"]) == 0
     assert (welt.tmp / "platte" / "heim" / ".cypherdj-heim").is_file()
     assert umzug.heim_bereit() is None
     assert umzug.main(["einrichten", "--still"]) == 0
+
+
+def test_heim_anlegen_unter_mnt_ohne_eingehaengte_platte_abgelehnt(welt, monkeypatch, capsys):
+    """Below /mnt (media, run/media) with only "/" mounted the disk is missing: exit 6, nothing written."""
+    monkeypatch.setattr(os.path, "ismount", lambda p: str(p) == "/")
+    for wurzel in ("/mnt", "/media/user", "/run/media/user"):
+        assert umzug_platte.nicht_eingehaengt(Path(wurzel) / "nixda-cdj" / "heim", str(welt.home), False) is not None
+    monkeypatch.setenv("CYPHERDJ_HEIM", "/mnt/nixda-cdj/heim")
+    assert umzug.main(["heim-anlegen"]) == 6
+    o = capsys.readouterr()
+    assert "no disk is mounted there" in o.out + o.err
+    assert not os.path.exists("/mnt/nixda-cdj")
+    monkeypatch.setattr(os.path, "ismount", lambda p: str(p) in ("/", "/mnt/nixda-cdj"))   # the disk is there
+    assert umzug_platte.nicht_eingehaengt(Path("/mnt/nixda-cdj/heim"), str(welt.home), False) is None
+
+
+def test_heim_anlegen_in_eigenem_home_ordner_wird_angelegt(welt, monkeypatch):
+    """A custom home below HOME (same mount as HOME) is never refused; the marker is written."""
+    monkeypatch.setenv("CYPHERDJ_HEIM", str(welt.home / "Musik" / "cypherdj"))
+    assert umzug.main(["heim-anlegen"]) == 0
+    assert (welt.home / "Musik" / "cypherdj" / ".cypherdj-heim").is_file()
 
 
 def test_standard_heim_wird_ohne_marker_angenommen_trockenlauf_liest_nur(welt):

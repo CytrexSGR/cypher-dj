@@ -17,11 +17,13 @@
 
 #include "cypherdj/arr_arbeit.h"
 #include "cypherdj/arr_auto.h"
+#include "cypherdj/arr_auto_slot.h"   // ARR_AUTO_SLOTS, ARR_AUTO_GRP0 and the slot <-> strip mapping
 #include "cypherdj/arr_export_run.h"
 #include "cypherdj/arr_inserts.h"
 #include "cypherdj/arr_pdc.h"
 #include "cypherdj/arr_returns.h"
 #include "cypherdj/arr_track_phase.h"
+#include "cypherdj/arr_types.h"   // W2-K1: the sink interface, freeze, tap, state and launcher types
 #include "cypherdj/arr_playback.h"
 #include "cypherdj/midi_stufe.h"
 #include "cypherdj/pult_table.h"
@@ -49,10 +51,6 @@ constexpr int ARR_ZIEL_BLENDE = 480;    // 1.10: Ziel-Wechsel einer Spur (master
 constexpr int ARR_PM = ARR_SPUREN + ARR_GRUPPEN;   // strip index of the production master: 0..127 tracks, 128..143 groups, 144 PM (returns 145..152)
 constexpr int ARR_RET0 = ARR_PM + 1;              // 1.10 Slice 3 (P2): the return strips follow the PM, no existing index moves
 constexpr int ARR_STREIFEN = ARR_PM + 1 + ARR_RETURNS;
-// Automation slots: the lane machinery (auto_block and its state arrays) runs over the ARR_SPUREN tracks (slot = track) and the ARR_RETURNS returns (slot
-// ARR_SPUREN + r, field 0 = fader only).
-// Groups and the PM have no slot: the master takes no volume curve.
-constexpr int ARR_AUTO_SLOTS = ARR_SPUREN + ARR_RETURNS;
 // Fields per strip: 0 fader (dB), 1 pan, 2 mute, 3 solo. Tracks and groups: 4..7 send to return 1..4 (dB), 13..16 send to return 5..8. Returns: 4 hall on, 5..10 hall pre, decay, size, low, highcut, tail.
 constexpr int ARR_FELDER = 24;   // loop deck channel strip KZ1: 11 -> 13 (the track EQ fields 10..12); container core K6: 13 -> 17 (the sends to returns 5..8, fields 13..16); K7: 17 -> 21 (track trim, fields 17..20: ARR_F_TRIM and the three kill fields; the track pfl rides on ARR_F_CUE); loop lane strip K1: 21 -> 24 (fields 21..23: spur/<n>/fx/1..3)
 constexpr int ARR_F_SEND0 = 4;
@@ -78,239 +76,11 @@ static_assert(ARR_BLOCK == ARR_RET_BLOCK, "the return buffers must match the blo
 static_assert(ARR_BLOCK == INS_BLOCK && sizeof(ArrArbeit::rb_l) == sizeof(float) * ARR_BLOCK, "the per-lane scratch buffers must match the block size");
 static_assert(sizeof(ArrArbeit::rack_l) == sizeof(float) * ARR_BLOCK && sizeof(ArrArbeit::kit_l) == sizeof(float) * ARR_BLOCK, "the rack and Kit lane scratch must match the block size");
 
-// Wohin Noten gehen (Spec 2.4). K2 hängt die RB-FFI (intern) und die Wirt-Slots an, Tests eine Prüfsenke. Alle
-// Methoden laufen im Callback: keine Allokation, keine Sperre, kein I/O.
-class ArrSenke {
- public:
-  virtual ~ArrSenke() = default;
-  // Noten mit Ziel-Sample T kommen im Block an, der T − vorhalt() enthält (Wirt: Rundweg 2n; intern: 0).
-  virtual int64_t vorhalt() const noexcept = 0;
-  virtual void note(int spur, int64_t ziel, uint8_t ton, uint8_t vel, bool an) noexcept = 0;
-  virtual void alle_aus(int spur, int64_t ziel) noexcept = 0;            // Stopp: All-Notes-Off der Spur
-  // kraken patch field: pin [satz][zeile][spalte] of the matrix of the track's graph to wert (-1..1), `gen` = Arrangement::snapshot_generation() when the pin was sent. Callback thread, before block(). Default: ignored.
-  virtual void stift(int spur, int satz, int zeile, int spalte, float wert, uint64_t gen) noexcept {
-    (void)spur; (void)satz; (void)zeile; (void)spalte; (void)wert; (void)gen;
-  }
-  virtual void transport_start(int spur, int64_t ziel) noexcept = 0;     // K2: Zustand zurücksetzen (RB-FFI, Spec 2.4)
-  // audit U33: the start announced by transport_start() is cancelled before it took effect (stop while the start was waiting): forget the pending
-  // start and the fade prepared for it. Default: nothing to forget.
-  virtual void transport_abbruch(int spur) noexcept { (void)spur; }
-  // Audio der Spur für [s0, s0 + m) in den Spur-Eingang addieren (RB rendert, Wirt-Rückweg kopiert)
-  virtual void block(int spur, int64_t s0, int m, float* l, float* r) noexcept = 0;
-  // Mehrkern slice 3.1: may block_bahn() of this track run on another lane at the same time as block_bahn() of another track? Only
-  // sinks whose block touches nothing but the track's own state and the lane struct say true. Default false (serial, in order).
-  virtual bool parallel_faehig(int spur) const noexcept {
-    (void)spur;
-    return false;
-  }
-  // Mehrkern slice 3.2: would block_bahn() of this track do no work at all (no sink state behind the slot)? A unit that does work counts as live load for the track
-  // phase whatever the mixer does with its signal afterwards: mute and solo act in mischen, the sink computes the track either way. Default false.
-  virtual bool leer(int spur) const noexcept {
-    (void)spur;
-    return false;
-  }
-  // The same as block(), with every piece of shared scratch taken from the lane struct `a`. Default: block(), ignoring `a`.
-  virtual void block_bahn(int spur, int64_t s0, int m, float* l, float* r, ArrArbeit& a) noexcept {
-    (void)a;
-    block(spur, s0, m, l, r);
-  }
-  // Mehrkern slice 3 task 6b: work of a sink that touches the state of more than one track and so must not run inside a lane unit (the rack sink's abgaenge() of a new
-  // snapshot). The Arrangement calls it on the caller at the start of phase Q, before any unit or serial track runs. true: it did work, the plan is rebuilt.
-  virtual bool vor_phase(int64_t s0) noexcept {
-    (void)s0;
-    return false;
-  }
-  // Fix F2 (Spec 6.28): die Spur spielt ab s nicht mehr auf dieser Senke (Tausch: andere Art, anderer Slot, leer).
-  // andere_spur: eine weitere Spur der neuen Wiedergabe spielt dieselbe Senke. Vorgabe: All-Notes-Off der Spur, wenn
-  // keine weitere sie spielt. true: die Senke braucht für diese Spur noch einen block() (Ausblende), das Modul ruft ihn
-  // im nächsten Block einmal.
-  virtual bool spur_weg(int spur, int64_t s, bool andere_spur) noexcept {
-    if (!andere_spur) alle_aus(spur, s);
-    return false;
-  }
-  // Automation slice 2 (E9): spur is the 0-based track index (as in block(i, ...)); the value of the `geraet` lane `param` (0..3 = ARR_GERAET_PARAM_NAME, normalised 0..1) of the track at the
-  // project beat of the last RUNNING sample of the block, once per block and lane, before block() of the same block. No call in a block
-  // without a running transport and for a track without that lane. Default: ignored (the host sink has no device parameters).
-  virtual void auto_parameter(int spur, int param, float wert) noexcept {
-    (void)spur;
-    (void)param;
-    (void)wert;
-  }
-  // 1.12 slice 5 (D9): a device parameter with a RELATIVE lane and no absolute one. `delta` is the relative lane at the same project beat as auto_parameter would use, in device units
-  // (-1..1); the sink adds it to its own base value of the parameter (it knows the base, the core does not) and clamps to 0..1. An absolute lane with a relative one arrives stacked and
-  // clamped through auto_parameter. Same call rules as auto_parameter (once per block and lane, before block(), none without a running sample). Default: ignored.
-  virtual void auto_parameter_summand(int spur, int param, float delta) noexcept {
-    (void)spur;
-    (void)param;
-    (void)delta;
-  }
-  // Strand 6 task 1.4 (D3): the summed offset of the project modulators on device parameter `param` (the index space of auto_parameter: 0..3 RB-338, 0..63 Baukasten knobs) of track
-  // `spur`, in device units (-1..1). The sink adds it AFTER its whole stack (the reported value or its base value, plus a relative summand), clamps to 0..1, and keeps it for its next
-  // block() only. Called by the Arrangement on the caller thread once per block and (track, parameter), before bk_ueber_melden, auto_geraet and block(), whether the transport runs or
-  // not; no call: no offset in that block. Default: ignored.
-  virtual void mod_summand(int spur, int param, float delta) noexcept {
-    (void)spur;
-    (void)param;
-    (void)delta;
-  }
-  // sampler A2 (E8.3): the value of a LATCHED device knob (ArrSpur::bk_rastet) at the project beat of the note-on that is sent with it, evaluated by the core from the device lane
-  // at that beat. `param` is 0..63 (k1..k64), `ziel` the target sample of the note-on (same sample, same offset rule), `relativ` true: `wert` is a summand (-1..1) the sink adds
-  // to its base value of the knob (a relative lane without an absolute one); false: `wert` is the final value (0..1, absolute lane, clamped sum with a relative one). Called by the
-  // Arrangement on the caller thread right BEFORE note() of the same note-on; never for a live note, never for a track without a latched knob. Default: ignored (a sink that
-  // does not latch knobs keeps the block value of auto_parameter).
-  virtual void note_regler(int spur, int64_t ziel, int param, float wert, bool relativ) noexcept {
-    (void)spur;
-    (void)ziel;
-    (void)param;
-    (void)wert;
-    (void)relativ;
-  }
-  // Tracker task 16: a pitch (pegel false: bend in semitones) or level (pegel true: factor) event of the track at sample `ziel`, handed by the Arrangement like note() (same sample rule, same
-  // lead). `gleit_samples` 0 jumps to `wert`, above 0 the value is reached linearly after that many samples from the value in force at `ziel`. Only for a bk track with events; never from a
-  // lane unit. Default: ignored (only the Baukasten sink has a pitch and a level).
-  virtual void fx(int spur, int64_t ziel, bool pegel, float wert, int64_t gleit_samples) noexcept {
-    (void)spur;
-    (void)ziel;
-    (void)pegel;
-    (void)wert;
-    (void)gleit_samples;
-  }
-  // 1.9 U8 T9 (E12): a rack macro drives a parameter of member `glied` (0-based index) of the rack track `spur`. `param` is the index space of ArrGliedZiel (0..3 RB-338, 8..15 knobs,
-  // 16 gain in dB), `wert` the real value (0..1, or dB). Called by the Arrangement on the caller thread once per block and target, before phase Q and before any block() of the
-  // block, whether the transport runs or not; never from a lane unit. A sink that is no rack sink ignores it. Default: ignored.
-  virtual void glied_parameter(int spur, int glied, int param, float wert) noexcept {
-    (void)spur;
-    (void)glied;
-    (void)param;
-    (void)wert;
-  }
-};
+}  // namespace cdj
 
-enum class ArrStatus : int32_t { steht = 0, wartet = 1, spielt = 2, freeze = 3 };
+#include "cypherdj/arr_intern.h"   // W2-K1: the private value types of the Arrangement (they need ARR_NAHT and ARR_EIN above)
 
-// Paket K3 (Spec D1 2.5, 3.1 /k/arr/freeze): ein Freeze ist ein Echtzeit-Durchlauf ab von_beat nach der Start-Regel mit
-// ausgesetzter Loop-Klammer; das Spur-Signal vor dem Fader geht ab dem Einsatz-Sample (bis − von + ARR_FREEZE_NACHLAUF)
-// Beats lang in daten. Der Arrangement-Lade-Faden legt den Auftrag samt Puffer an (Spec 6.29; nie der Callback, nie der
-// Netz-Faden), der Kern gibt ihn genau einmal als Ereignis ARR_FREEZE zurück (Fix 2/P1: auch bei vollem Ereignisring,
-// die Rückgabe wartet im Kern); der Netz-Faden reicht ihn an den Lade-Faden, der schreibt die Datei und gibt frei.
-constexpr double ARR_FREEZE_NACHLAUF = 2.0;      // Beats nach bis_beat (Spec 3.1)
-constexpr double ARR_FREEZE_MAX_BEATS = 256.0;   // bis − von höchstens: Puffer für 60 BPM rund 99 MB
-struct ArrFreeze {
-  int spur = 0;                    // 1..128 (ARR_SPUREN)
-  int32_t kennung = 0;             // Datei <arr_ordner>/freeze-<spur>-<kennung>.f32
-  double von_beat = 0.0, bis_beat = 0.0;
-  std::vector<float> daten;        // 2 · kap Werte, L und R verschränkt
-  int64_t kap = 0;                 // Frames
-  int64_t start_s = -1;            // Kern-Sample des Einsatzes (p = von_beat)
-  int64_t frames = 0;              // Länge ab start_s: (bis − von + Nachlauf) Beats
-  int64_t ende_s = -1;             // Kern-Sample, an dem der Durchlauf endete (fertig oder abgebrochen)
-  int32_t status = 0;              // 0 fertig, 1 abgebrochen
-  // Fix 2/P1: nur der Kern-Faden, solange die Rückgabe auf Platz im Ereignisring wartet (Kern::freeze_melden); der Auftrag
-  // ist dann sein eigener Listenknoten, darum wartet jede Rückgabe ohne Obergrenze und ohne Allokation
-  ArrFreeze* rueck_naechster = nullptr;
-  int32_t rueck_status = 0;        // Status des wartenden Ereignisses ARR_FREEZE (0, 1 oder ARR_FREEZE_ABGELEHNT)
-};
-
-// 1.10 slice 7 (T5, /k/arr/abgriff): the sibling of ArrFreeze for ONE point of ONE strip. art 0 track, 1 group, 2 return, 3 production master (PM);
-// nr counts from 1 inside the kind (the PM: 1); punkt 0 pre (the strip input in front of its chain), 1 post (what the strip sends on to its target).
-// daten (2 * kap values, L and R interleaved) is zero-filled or prefilled by the loader thread, never by the callback. The window is [start_s, start_s + frames):
-// start_s is the first sample of the run shifted by the path latency of the tapped point (abgriff_ankunft), frames = the range length exactly, no tail. The hand-over
-// is the one of ArrFreeze: the kern returns the job exactly once as event ARR_ABGRIFF (status published with the event ring's release/acquire), the load thread writes
-// the file and frees the buffer.
-struct ArrAbgriff {
-  int art = 0, nr = 1, punkt = 1;
-  int32_t kennung = 0;             // file <arr_ordner>/abgriff-<art>-<nr>-<kennung>.f32
-  double von_beat = 0.0, bis_beat = 0.0;
-  std::vector<float> daten;
-  int64_t kap = 0;                 // frames
-  int64_t start_s = -1;            // core sample of the first captured frame (onset + arrival)
-  int64_t frames = 0;              // length from start_s
-  int64_t ende_s = -1;             // core sample at which the run ended (done or aborted)
-  int32_t status = 0;              // 0 done, 1 aborted
-  ArrAbgriff* rueck_naechster = nullptr;   // kern thread only, while the return waits for room in the event ring (as ArrFreeze)
-  int32_t rueck_status = 0;
-};
-constexpr int32_t ARR_ABGRIFF_ABGELEHNT = 3;   // event ARR_ABGRIFF of a refused job (the receipt 6 came already): free only
-
-struct ArrMidiZaehler {   // strand 7 task 3.3, /zustand/arr/midi (§5.13): one MIDI stage; ein, aus, verloren since the snapshot was loaded, wrapping
-  int32_t gehalten = 0, ein = 0, aus = 0, verloren = 0;
-};
-
-struct ArrZustand {                     // /zustand/arr (INTERFACES §5.13)
-  int64_t nr;                          // −1 ohne Schnappschuss
-  ArrStatus status;
-  bool loop_an;
-  double projekt_beat;
-  int64_t ursprung_sample;              // Kern-Sample des Transport-Starts (p = start_beat im ersten Durchlauf), −1 ohne
-  double start_beat;
-  bool metronom_an;
-};
-
-// 1.12 slice 3 (D6): a state change of the lane override of one track field, for the net thread (task 3). zustand 1: the lane is overridden, 0: it plays again
-// (re-enabled, or the lane is gone). spur is the 0-based track index, feld the mixer field 0..3 (fader, pan, mute, solo), sample the core sample of the change.
-struct ArrAutoEreignis {
-  int16_t spur;
-  int8_t feld;
-  int8_t zustand;
-  int64_t sample;
-};
-
-// 1.12 S3 (§4.11 /k/arr/auto, §5.13 /e/auto): OSC counts the tracks 1..128 (0 = all), the Arrangement 0..127. The ONE place of that conversion; the field
-// names live in the
-// generated list v::werte::auto_ziel (index = field 0..3, see AUTO_FELDER), nowhere else in C++.
-inline constexpr int auto_spur_index(int osc_spur) { return osc_spur - 1; }
-inline constexpr int auto_spur_osc(int index) { return index + 1; }
-
-// Loop deck K2: the launcher plays cells (loops, one-shots) on its own voices, independent of the transport and of the clip pool.
-constexpr int ARR_LAUNCH_SPUREN = 8;      // 2 decks x 4 tracks
-// Loop lane strip K3/K4: the beat FX units of the launcher tracks. One BeatFx is about 5.6 MB resident (echo line 2.9 MB, Cypher Hall 2.6 MB, flanger), so the arrangement holds a POOL of ARR_FX_POOL instances per unit,
-// not one per track: a track gets a slot while it is a launcher track (it has cells); the pool is the 8 launcher tracks, 2 units x 8 = 16 instances. A track without a slot plays dry on spur/<n>/fx/1 and /2.
-constexpr int ARR_FX_EINHEITEN = 2;       // beat FX unit 1 and 2 (the Mixer's FX_EINHEITEN)
-constexpr int ARR_FX_POOL = ARR_LAUNCH_SPUREN;
-constexpr int ARR_FX3_BLENDE = 480;       // the assign / release blend of the FX 3 share, S-curve: the Mixer's MIX_ZIEL_BLENDE (static_assert in core_container.cpp)
-constexpr int ARR_LAUNCH_STIMMEN = 24;    // per track: playing + incoming + fading tails
-constexpr int ARR_LAUNCH_PAESSE = 48;     // K3: keylock passes (one werk voice each) shared by all launcher voices
-constexpr int ARR_LAUNCH_PAESSE_JE = 4;   // K3: passes one keylock voice holds at a time (playing, its successor after a tempo change, the next ones)
-enum class LaunchGrund : uint8_t { ok = 0, zelle_leer, spur_bereich, ausserhalb_bereich, nicht_geladen };
-struct LaunchMeldung { int64_t id; int status; int64_t sample; double beat; LaunchGrund grund; };   // status 3 (takes effect), 5 (late), 7 (replaced)
-struct LaunchStand {
-  uint64_t kennung;
-  char text[33];
-  int zelle;            // 0 silent
-  bool verwaist;        // K5
-  double ab_beat, versatz_beats;
-  int wartend;          // -1 none, 0 stop, 1..8 start
-  double wartend_ab;
-  uint64_t meldungen_verloren;   // K5: receipts dropped because the 128-entry buffer was full (same value in every entry; for K6 and diagnosis)
-};
-
-// S1b K5: the gain envelope of a launcher voice on the re-pitch paths (plain and fallback) is read per sample on the cell position. At a discontinuity (the loop wrap of a
-// sawtooth, a step form) the factor glides linearly over ARR_NAHT samples from the factor played before it, as the keylock passes do by cross-fading. The state lives in the
-// voice, so a discontinuity on a block boundary is seen too. Without a discontinuity the factor passes unchanged (bit-equal).
-struct ZellGainGlatt {
-  float vor = -1.0f;   // the envelope factor of the last sample read (-1: none yet)
-  float aus = 1.0f;    // the factor played at the last sample
-  float alt = 1.0f;    // the factor played just before the last discontinuity
-  int64_t ab = -1;     // the sample of the last discontinuity, -1: none
-  float an(float lin, int64_t t) {
-    if (vor >= 0.0f && std::fabs(lin - vor) > 0.02f * std::max(lin, vor)) {
-      alt = aus;
-      ab = t;
-    }
-    vor = lin;
-    float g = lin;
-    if (ab >= 0 && t - ab < ARR_NAHT) g = alt + (lin - alt) * static_cast<float>(t - ab) / static_cast<float>(ARR_NAHT);
-    aus = g;
-    return g;
-  }
-};
-
-// Strand 6 (arr_mod.cpp, D5, D6): the shared modulator formulas, pinned by djk/contract/mod_ref.json. splitmix32 in u32 arithmetic; the synced output of an LFO at a project beat,
-// t = frac(beat / takt + phase): form 0 sin(2 pi t), 1 1 - 4 |t - 0.5|, 2 2t - 1, 3 t < 0.5 ? 1 : -1, 4 splitmix32(saat + n) / 2^32 * 2 - 1 with n = floor(beat / takt + phase); the
-// offset of a target: bipolar tiefe * out, unipolar tiefe * (out + 1) / 2.
-uint32_t arr_mod_splitmix32(uint32_t x) noexcept;
-float arr_mod_form(int form, double beat, double takt, double phase, uint32_t saat) noexcept;
-float arr_mod_versatz(float out, float tiefe, bool uni) noexcept;
+namespace cdj {
 
 struct ArrPruefZugang;   // nur Tests (test_warp_werk_folgen): liest Spur-Busse und Stimmen, schreibt nichts
 
@@ -447,7 +217,7 @@ class Arrangement {
     q.aufnahme = aufnahme_laeuft;
   }
   // ---- 1.10 slice 5 U2b, K4: sources of a sidechain key (plan E2, E6, E7; D-V3). Before block() of the same cycle the kernel hands ARR_SCHLUESSEL buffers: l[i], r[i] for i = 0..3 are the containers
-  // A..D (deck/1..4 in the file), i = 4..19 the stream buffers 1..16 (strom/1..16, erz/1 = stream 1). The pointers are valid for this one block, a nullptr (or l = r = nullptr) is a silent input.
+  // A..D (deck/1..4 in the file: what the container hears from its player, nullptr under modul and leer, P3 T1), i = 4..19 the stream buffers 1..16 (strom/1..16, erz/1 = stream 1). The pointers are valid for this one block, a nullptr (or l = r = nullptr) is a silent input.
   // The kernel hands them ALWAYS, live and in a render: a render has no deck playing and its inputs are silent by construction (E7).
   void dj_schluessel(const float* const* l, const float* const* r);
   // ---- DJ view places (decision 7, ADR 038; K5): the DJ outputs = the containers. Before block() of the same cycle the kernel hands the four stereo pairs (index i = container i + 1 = A..D, each of the
@@ -684,43 +454,7 @@ class Arrangement {
   void segment(const Karte& k, int64_t a, int64_t b, int64_t s0);   // Teilblock ohne Transport-Ereignis
 
   // Audio-Clip-Stimmen (arr_voices.cpp)
-  struct Stimme {
-    bool aktiv = false;
-    int spur = 0;
-    uint64_t clip_id = 0;
-    const ArrClip* clip = nullptr;   // nullptr: Ausklang aus eigener Kopie
-    int64_t clip_s0 = 0;             // (bei Einstieg vergangenes) Kern-Sample des Clip-Anfangs
-    int64_t ende = 0;                // Kern-Sample des Clip-Endes
-    int64_t ein_n = 0, aus_n = 0;    // Ein- und Ausblende des Clips in Samples
-    int64_t ramp_ein_ab = -1;        // Kurz-Einblende ab diesem Sample, −1: keine
-    int64_t ab_aus = -1;             // Kurzblende (Stopp) beginnt hier, ARR_NAHT lang, −1: keine
-    double p_off = 0.0;              // Paket 1.13: start_beat_ − ursprung_ beim Start dieser Stimme (ein Neustart ändert beides, die Ausblende behält ihre Abbildung)
-    // Paket 1.13 Slice 2 (Warp-Werk): die Stimme liest ihren Ring, nicht das Audio. Nach dem Start liest sie den Clip nie wieder (der Schnappschuss
-    // darf gehen): Gain und Abbildung stehen hier.
-    int werk = -1;                   // Platz im Warp-Werk, −1: keiner
-    int64_t werk_ab = 0;             // erstes Sample, das das Werk für diese Stimme liefert (s_h)
-    float gain = 1.0f;               // Clip-Gain
-    int ramp_n = ARR_EIN;            // Länge der Einblende ab ramp_ein_ab (Werk-Stimmen, und seit Nachbesserung 6 auch RE-PITCH-Stimmen: stimme_starten setzt sie)
-    double beat_versatz = 0.0;       // Clip-Beat b(m) = karte.beat_at(m) + beat_versatz (für ein Neuansetzen mit anderer Karte)
-    bool naechste = false;           // vorab für den Durchlauf nach der Naht angesetzt
-    bool tausch_bruecke = false;     // Nachbesserung 4: gelöst von einem Tausch (der alte Inhalt gilt nicht mehr), sonst von einer neuen Karte (nur das Raster ist alt)
-    float gain_alt = 1.0f;           // Nachbesserung 4 (R3): ein Tausch, der nur den Gain ändert, bindet neu; der Gain gleitet ab gain_ab über ARR_NAHT von gain_alt auf gain
-    int64_t gain_ab = -1;
-    bool luecke = false;             // der Ring war zuletzt zu leer (Stille mit Blende), die nächste Strecke blendet ein
-    bool gelesen = false;            // hat schon Audio aus dem Ring bekommen (warp_spaet gegen warp_unterlauf)
-    int fade_ein = 0;                // noch zu blendende Samples nach einer Lücke
-    bool nachfolgerin = false;       // Nachbesserung 5: von werk_decken als Nachfolgerin einer Brücke angesetzt; solange sie stumm ist, kann ein längerer Einsatz sie bei vollem Pool verdrängen (ihre Brücke holt nach)
-    bool spaet_deckung = false;      // Nachbesserung 5: der Ring war zum Einsatz leer (spät): der Clip klingt als RE-PITCH aus dem Clip, bis der Ring liefert, dann Überblendung über ARR_NAHT
-    // 1.12 slice 5 (D8): the gain envelope of the clip the voice plays (plain path). hk is a cursor on ArrClip::hk of v.clip and is rebound at every swap (never left on
-    // the table of a snapshot that may go); hk_db/hk_lin are the held dB value and its linear gain (pow only when the value moved by more than AUTO_HALT_DB);
-    // a swap that changes only the table glides over ARR_NAHT from hk_alt (the factor played at the swap) starting at hk_ab (-1: no glide).
-    AutoLane hk;
-    float hk_db = 1e9f, hk_lin = 1.0f, hk_alt = 1.0f;   // hk_db 1e9: nothing held yet, the first sample takes the exact value
-    int64_t hk_ab = -1;
-    bool hk_fest = false;   // 1.12 slice 5 (U8b): a bridge of the werk (v.clip == nullptr) holds the factor hk_lin it had when it was released (its table lives in a snapshot that may go)
-    int ak_n = 0, ak_pos = 0;        // Ausklang
-    float ak[2 * ARR_NAHT] = {};
-  };
+  using Stimme = ArrStimme;   // arr_intern.h
   void clips_starten(const Karte& k, int64_t a, int64_t b);
   Stimme* stimme_starten(const Karte& k, const ArrClip& c, int spur, int64_t s_start, int64_t clip_s0, bool rampe,
                        int ramp_n = ARR_EIN);   // nullptr: Pool voll; ramp_n: Länge der Einblende (Nachbesserung 6: ARR_NAHT, wo sie eine Ausblende über ARR_NAHT ablöst)
@@ -757,25 +491,21 @@ class Arrangement {
   void werk_decken(const Karte& k, int64_t s0, int m);             // Nachbesserung 4: DIE Stelle der Invariante (je Block): jede Brücke hat ihre Nachfolgerin; Nachbesserung 5: kein Platz ohne Klang
   bool werk_am_start(double start_beat) const;                     // klingt am Start ein Werk-Clip (oder setzt er binnen kurzem ein)?
 
-  // Spur-Mixer (arr_output.cpp)
+  // Spur-Mixer (arr_output.cpp, arr_mischen_*.cpp; regler_binden: arr_bindung.cpp)
   struct Wert {
     float w = 0.0f;
     const float* vl = nullptr;
     const float* sw_vl = nullptr;    // Automation Slice 1: the stellwerk course of this block (vl may be replaced by a lane buffer); w stays the base value
   };
   void regler_binden(const cypherdj::stellwerk::ReglerTabelle& tab);
+  struct MischLage; struct MischSend;   // Z-plan W2-K2: the block state mischen() shares with its phases, a send of a strip (src/arr_mischen_intern.h)
+  void mischen_spur(const MischLage& L, int i), mischen_gruppen(const MischLage& L, float* aus_l, float* aus_r), mischen_returns(const MischLage& L);   // arr_mischen_{spur,gruppen,returns}.cpp
+  int sends_bereiten(const MischLage& L, int streifen, MischSend* sd, int dj);   // a strip's sends into the returns (arr_mischen_returns.cpp)
   void mischen(int m, float* aus_l, float* aus_r);
   void verlaeufe_nachfuehren(int m);
   // 1.8 S3 (arr_monitor.cpp): the monitor of the external inputs. block() decides per track after freeze_abgriff (monitor_planen: mon_[i].klingt), mischen() adds the source of
   // a track after its insert chain and its PDC delay and before its fader loop (monitor_spur_addieren, 1.8 T1 slice 3b-lite)
-  struct MonQuelle {
-    const float* l = nullptr;
-    const float* r = nullptr;
-    int8_t modus = 0;
-    int8_t monitor = 1;
-    bool aufnahme = false;
-    bool klingt = false;   // decided by monitor_planen for this block: the source is added by mischen()
-  };
+  using MonQuelle = ArrMonQuelle;   // arr_intern.h
   MonQuelle mon_[ARR_SPUREN];
   void monitor_planen(const Karte& k, int64_t s0, int m);                       // per track: off / auto / sounds -> mon_[i].klingt
   void monitor_spur_addieren(int i, int m, float* dl, float* dr) const;          // adds the source of track i (channel mode applied) into dl/dr
@@ -808,14 +538,7 @@ class Arrangement {
   void mod_ketten();                                    // after auto_kette(): the stage and macro offsets (art 3, 4) go to ArrInserts for this block (task 4.1)
 
   // Noten (arr_notes.cpp)
-  struct Offen {
-    uint64_t id;
-    int spur;
-    uint8_t ton;
-    int64_t an, aus;                 // Ziel-Samples
-    double ende_beat;                // Projekt-Beat des Endes (Vergleich beim Tausch)
-    ArrSenke* senke;
-  };
+  using Offen = ArrOffen;   // arr_intern.h
   ArrSenke* senke_fuer(const ArrSnapshot* s, int spur) const;
   // mehrkern slice 3: phase Q. Every track sink of the block, through the sticky plan: on the Hall pool lanes (3.2, a rack with its members is one
   // unit), or serially on the callback; either way bit-equal to the old loop.
@@ -885,59 +608,9 @@ class Arrangement {
   bool einstieg_ = false;            // am nächsten Teilblock Clips ansetzen, die am laufenden Ort schon klingen müssten
   Stimme st_[ARR_STIMMEN];
   // Loop deck K2: the launcher pool, separate from st_ (E0: no clip-voice routine touches it). A voice owns copies of what it plays.
-  struct LStimme {
-    bool aktiv = false;
-    bool aktuell = false;     // the voice the track state refers to (not a fading tail)
-    int spur = 0;             // track index at launch time
-    ArrZelle z;
-    double anker = 0.0;       // core beat of sample t0 (phase origin)
-    double versatz = 0.0;     // position inside the cell at the anchor, beats
-    int64_t t0 = 0;           // un-clamped effect sample (one-shot frame 0)
-    int64_t start = 0;        // first sounding sample
-    int64_t ein_n = 0;        // 0: hard onset, else fade-in length from start
-    int64_t aus_ab = -1;      // fade-out start (ARR_NAHT long), -1: none
-    // K3 (keylock): a loop cell with the warp works plays one werk voice per pass (LPass). The pass numbers count from the first pass, which starts at
-    // q0 = core beat of the anchor - versatz; pass p starts at the core beat q0 + p * beats. ps indexes lp_ (-1: free).
-    bool kl = false;
-    bool vorab = false;       // prepared for a pending launch, not yet in effect (never played)
-    double q0 = 0.0;
-    int64_t nr_next = 0;      // the next pass number to set up
-    int ps[ARR_LAUNCH_PAESSE_JE] = {-1, -1, -1, -1};
-    // Passes without a pass slot or werk slot (pool full): they play as re-pitch from the cell, one range [fb_von, fb_ende) of consecutive passes. The joins
-    // with keylock passes cross-fade over ARR_NAHT: fb_ein_ab fades the range in, fb_aus_ab fades it out (the range then ends at fb_aus_ab + ARR_NAHT).
-    int64_t fb_von = -1, fb_ende = -1;          // first sounding sample, end of the last pass (exclusive); fb_ende <= fb_von: none
-    int64_t fb_ein_ab = -1, fb_aus_ab = -1;     // -1: none
-    int64_t fb_nr0 = 0, fb_nr1 = 0;             // first and last pass number of the range
-    ZellGainGlatt gl;                           // S1b K5: the glide of the gain envelope at a discontinuity (re-pitch and fallback reads)
-  };
-  struct LPass {
-    bool belegt = false;
-    int platz = -1;           // the werk slot of this pass (kept after the werk gave it back: werk_stimme_spielen sets Stimme::werk to -1)
-    bool warte = false;       // freed, but the werk thread may still read c and w (an order of that werk slot is open): the slot stays taken until launch_ernten sees it closed
-    int64_t nr = 0;
-    int64_t von = 0, ende = 0;   // first sounding sample and end sample (exclusive) of the pass on the core clock
-    Stimme s;                 // the werk voice; s.clip points at c
-    ArrClip c;                // the copy the werk reads (start_beat 0, laenge_beats = cell beats, 2-marker warp)
-    ArrWarp w;
-    double wb[2] = {0.0, 0.0}, wf[2] = {0.0, 0.0};
-    ZellKarte zk;             // K4: the cell's read map the werk thread copies at the takeover (WarpAnsatz::zell_karte); freed with the pass (warte), like c and w
-  };
-  struct LSpur {
-    bool belegt = false;
-    uint64_t kennung = 0;
-    char text[33] = {};
-    int zelle = 0;
-    bool verwaist = false;
-    double ab_beat = 0.0, versatz = 0.0;
-    int wartend = -1;         // -1 none, 0 stop, 1..8 start
-    double wartend_ab = 0.0, wartend_versatz = 0.0;
-    int64_t wartend_id = 0;
-    bool wartend_cypher = false;
-    int wartend_spur = 0;
-    ArrZelle wartend_z;
-    int vorab = -1;           // K3: index in v of the voice prepared for the pending start, -1: none
-    LStimme v[ARR_LAUNCH_STIMMEN];
-  };
+  using LStimme = ArrLStimme;   // arr_intern.h
+  using LPass = ArrLPass;   // arr_intern.h
+  using LSpur = ArrLSpur;   // arr_intern.h
   static constexpr int LAUNCH_MELDUNGEN = 128;
   LSpur ls_[ARR_LAUNCH_SPUREN];
   LPass lp_[ARR_LAUNCH_PAESSE];
@@ -977,18 +650,13 @@ class Arrangement {
       if (feld == arr_f_send(r)) return 1 + r;
     return -1;
   }
-  struct ZellUeber {
-    bool da = false;     // the strip reads w (end of block) and zell_buf_ (per sample) instead of the knob
-    bool frei = false;   // this block is the release ramp back to the knob; the flag ends at the next block
-    float w = 0.0f;      // value at the end of the last block
-    int8_t zeile = -1;   // the row of zell_buf_ holding the ramp of this block
-  };
+  using ZellUeber = ArrZellUeber;   // arr_intern.h
   static constexpr int ZELL_ZEILEN = 80;   // 8 launcher tracks * (filter + ARR_RETURNS sends) = 72 fields at most, one row each (a release block reuses the row of its field)
   ZellUeber zell_ueber_[ARR_SPUREN][ARR_FELDER];
   float zell_buf_[ZELL_ZEILEN][ARR_BLOCK] = {};   // 320 KiB (80 rows * ARR_BLOCK * 4 B), a member: no allocation in the callback
   bool zell_zeile_[ZELL_ZEILEN] = {};             // row taken
   bool zell_an_ = false;                                     // some zell_ueber_ is set (the release scan can be skipped otherwise)
-  // Automation: 8 KiB of project beats per block (ap_); the lane buffers auto_buf_ below are ARR_AUTO_SLOTS (136) * 4 fields * 1024 * 4 B = 2176 KiB at 128
+  // Automation: 8 KiB of project beats per block (ap_); the lane buffers auto_buf_ below are ARR_AUTO_SLOTS (152) * 4 fields * 1024 * 4 B = 2432 KiB at 128
   // tracks
   double ap_[ARR_BLOCK] = {};                      // project beat per sample of the block (only filled while a lane plays)
   // Automation slice 2: the fields 0..3 of a track (fader dB, pan, mute 0/1, solo 0/1) can each play a lane. One buffer per track and field (E7, members: no
@@ -1004,11 +672,7 @@ class Arrangement {
   AutoLane auto_k_[ARR_KLANES_MAX];                // 1.12 slice 6: cursor per insert / rack lane of the current snapshot (index = ArrSnapshot::klane)
   // Send automation (ARR_AUTO_SEND, arr_auto.cpp auto_send): per track and return ONE gain ramp per block, fixed-size members, no buffer per sample. The plan is what sends_bereiten reads.
   // The gain runs a0 -> b0 over the samples [0, ts) and, when a loop seam lies inside the block, a1 -> b1 over [ts, m); without a seam ts = m and the second part is unused.
-  struct SendPlan {
-    float a0 = 0.0f, b0 = 0.0f, a1 = 0.0f, b1 = 0.0f;   // linear gains at the start and end of the two ramp parts
-    int ts = 0;                                          // first sample of the second part (the loop seam), m: none
-    bool da = false;                                     // the lane (or its ramp back to the knob) rules this send in this block
-  };
+  using SendPlan = ArrSendPlan;   // arr_intern.h
   SendPlan send_plan_[ARR_SPUREN][ARR_RETURNS];
   AutoLane auto_s_[ARR_SPUREN][ARR_RETURNS];           // cursor per track and send lane of the current snapshot (reset in auto_tausch, searched anew per block)
   float send_lin_[ARR_SPUREN][ARR_RETURNS] = {};       // the lane gain at the end of the last block (held while the transport stands)
@@ -1119,7 +783,7 @@ class Arrangement {
   Wert w_[ARR_STREIFEN][ARR_FELDER];   // per strip (track, group, PM, return) see ARR_FELDER; the PM has field 0 only
   int16_t regler_spur_[cypherdj::stellwerk::MAX_REGLER];
   int8_t regler_feld_[cypherdj::stellwerk::MAX_REGLER];
-  int16_t spur_regler_[ARR_AUTO_SLOTS][4];   // 1.12 S3: the regulator of spur/<n>/{fader,pan,mute,solo} and (slot ARR_SPUREN + r, field 0) of ret/<r+1>/fader, -1: none (regler_binden)
+  int16_t spur_regler_[ARR_AUTO_SLOTS][4];   // 1.12 S3: the regulator of spur/<n>/{fader,pan,mute,solo}, (slot ARR_SPUREN + r, field 0) of ret/<r+1>/fader and (slot ARR_AUTO_GRP0 + g, field 0) of grp/<g+1>/fader, -1: none (regler_binden)
   bool trocken_aus_ = false;                       // 1.10 T10: render-only dry-out armed (setze_trocken_aus); implies nur_schl_, never true in the live kern
   bool nur_schl_ = false;                          // 1.10 T9: render-only key mask armed (setze_nur_schluessel); never true in the live kern
   bool nur_ziel_aus_[ARR_STREIFEN] = {};           // the strip adds nothing into its target
@@ -1173,11 +837,7 @@ class Arrangement {
   // bk_ueber_[slot][k]: the written value and flag; the flag is cleared by every tausche(). bk_slot_[i]: slot (0..SPUR_BK_SLOTS-1) of track index i in the CURRENT snapshot (the running number among
   // the tracks with the device bk, ascending track number), -1: not a bk track (every bk track has a slot: SPUR_BK_SLOTS == ARR_BK_MAX). bk_ueber_melden() reports every written value to the bk sink in every block, before auto_geraet().
   static constexpr int BK_UEBER_SLOTS = cypherdj::stellwerk::SPUR_BK_SLOTS, BK_UEBER_KNOEPFE = cypherdj::stellwerk::SPUR_BK_KNOEPFE;
-  struct BkUeber {
-    float wert = 0.0f;
-    bool da = false;
-    const float* vl = nullptr;   // verlauf(): the course of this block, the last sample is taken (bk_ueber_nehmen)
-  };
+  using BkUeber = ArrBkUeber;   // arr_intern.h
   int16_t feld_regler_[ARR_SPUREN][ARR_FELDER];   // S1b K6: inverse of regler_spur_/regler_feld_ for the track strips (-1: no regulator)
   int16_t regler_bkz_[cypherdj::stellwerk::MAX_REGLER];
   BkUeber bk_ueber_[BK_UEBER_SLOTS][BK_UEBER_KNOEPFE];
@@ -1228,10 +888,6 @@ class Arrangement {
   // Block blendet jede dieser Senken die Spur einmal aus. Wechselt eine Spur in einem Zyklus mehrmals (zwei /k/arr/laden vor
   // demselben Block), bleibt jede verlassene Senke stehen, nicht nur die letzte. Feste Größe, keine Allokation; ein Paar
   // (Senke, Spur) steht höchstens einmal, darum reicht eine Spur je Senke (intern und die Wirt-Slots).
-  struct ArrWeg {
-    ArrSenke* senke;
-    int spur;
-  };
   static constexpr int ARR_WEG_MAX = ARR_SPUREN * (2 + ARR_WIRT_SLOTS);   // intern, rack and the Wirt slots
   ArrWeg weg_[ARR_WEG_MAX] = {};
   int n_weg_ = 0;
@@ -1248,18 +904,13 @@ class Arrangement {
   bool note_stumm(int spur, const ArrSenke* se, int64_t an) const;
   // 1.8 T7b: the live table, per track and key the sink that got the live On (nullptr = not held) and the stamp of that On (live_aus_bis leaves a key that has not begun at the
   // stop sample). On the heap, made by the constructor: 64 KB inside the object would push test mains that hold a dozen Arrangements on the stack over the 8 MB limit.
-  struct LiveTab {
-    ArrSenke* senke[ARR_SPUREN][128] = {};
-    int64_t an[ARR_SPUREN][128] = {};
-  };
+  using LiveTab = ArrLiveTab;   // arr_intern.h
   std::unique_ptr<LiveTab> live_tab_{new LiveTab()};
   ArrSenke* (&live_)[ARR_SPUREN][128] = live_tab_->senke;
   int64_t (&live_an_)[ARR_SPUREN][128] = live_tab_->an;
   int n_live_ = 0;
   // strand 7 task 1.3: one MIDI stage per track, on the heap like the live table (128 x ~10 KB), made by the constructor, never in the callback
-  struct MidiStufen {
-    MidiStufe st[ARR_SPUREN];
-  };
+  using MidiStufen = ArrMidiStufen;   // arr_intern.h
   std::unique_ptr<MidiStufen> stufen_{new MidiStufen()};
   int64_t stufe_bis_[ARR_SPUREN] = {};   // per track: the stage ran up to this sample (exclusive)
   uint64_t stufe_basis_[ARR_SPUREN][3] = {};   // strand 7 task 3.3: ein, aus, verloren of each stage when the current snapshot was swapped in

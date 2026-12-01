@@ -152,7 +152,7 @@ test('Loop-Raster (Plan 2026-10-21): stehendes Deck neben dem Beat → Start auf
   assert.equal(log.filter((z) => z.typ === 'an_kern').at(-1).adresse, '/k/deck/loop_laenge');
   await zustand(o, (x) => !Number.isFinite(x.beats_bis_ende));   // GET /deck/loop zeigt erst, wenn der Kern den Loop hält (loopScharf)
   assert.deepEqual(await (await fetch(`${url}/deck/loop?deck=1`)).json(), { start: e + 8, laenge: 4 });
-  // Die Ankunft im Kern am stehenden Deck ist hier nicht beobachtbar (ein Start beendet den Loop, decks.mjs:114, deck.cpp:356);
+  // Die Ankunft im Kern am stehenden Deck ist hier nicht beobachtbar (ein Start beendet den Loop, decks.mjs:114, Deck::start in deck.cpp);
   // sie zeigt der zweite Test am laufenden Deck über dieselbe Adresse.
   // Negativ-Kontrolle: Raster 0 bei stehendem Deck → alter Weg, Start am Kopf
   await postJson(url, '/deck/loop', { deck: 1, laenge: 0, raster: 0 });

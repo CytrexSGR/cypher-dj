@@ -105,8 +105,9 @@ export function dialogVorgabe(projekt, gespeichert) {
   const pm = projekt?.abgabe_meta ?? {};
   const meta = {};
   for (const k of META_FELDER) meta[k] = pm[k] === undefined ? '' : String(pm[k]);
-  if (meta.kuenstler === '') meta.kuenstler = kuenstler;
-  const r = { ...z, modus, meta };
+  let vorbelegt = '';   // the remembered artist the field starts with while the project has none (metaBefehl: not written when the tags are off)
+  if (meta.kuenstler === '') { meta.kuenstler = kuenstler; vorbelegt = kuenstler; }
+  const r = { ...z, modus, meta, ...(vorbelegt ? { vorbelegt } : {}) };
   if (ok && typeof g.ordner === 'string' && g.ordner !== '') r.ordner = g.ordner;   // "Export to": a remembered folder; anything else is no folder
   return r;
 }
@@ -141,7 +142,15 @@ export function jahrNormal(text) {
   const n = /^[0-9]{4}$/.test(t) ? Number(t) : NaN;
   return n >= 1900 && n <= 2100 ? n : null;
 }
-export const metaPruefung = (meta) => ({ jahr: jahrNormal(meta?.jahr) !== null, isrc: isrcNormal(meta?.isrc) !== null });
+// a text field the server would refuse (project/abgabe_meta.ts: no control character, a tab included, inside the value; the ends are trimmed first)
+const STEUER = /[\u0000-\u001f\u007f]/;
+export const metaPruefung = (meta) => ({ jahr: jahrNormal(meta?.jahr) !== null, isrc: isrcNormal(meta?.isrc) !== null,
+  ...Object.fromEntries(['titel', 'kuenstler', 'album', 'genre'].map((k) => [k, !STEUER.test(String(meta?.[k] ?? '').trim())])) });
+export const META_FEHLER_TEXT = { jahr: 'Year: a whole year from 1900 to 2100', isrc: 'ISRC: 12 characters like DEXXX2600001',
+  titel: 'Title: no tab or line break allowed', kuenstler: 'Artist: no tab or line break allowed', album: 'Album: no tab or line break allowed',
+  genre: 'Genre: no tab or line break allowed' };
+// what the remembered custom rows of the mix (`eigene`) become after the rows changed: the set shows ONE row and must not overwrite them
+export const eigeneNach = (z, eigene) => (z.modus === 'spuren' ? eigene : kopie(z.zeilen));
 
 // → { befehl: 'abgabe_meta_setzen', ... } with the fields that differ from the project (emptied: null; all emptied: aus), or null when nothing differs
 export function metaBefehl(projekt, z) {
@@ -151,6 +160,7 @@ export function metaBefehl(projekt, z) {
     const t = String(z.meta?.[k] ?? '').trim();
     const v = k === 'jahr' ? jahrNormal(t) : k === 'isrc' ? isrcNormal(t) : t;
     if (v === null) { if (alt[k] !== undefined) neu[k] = alt[k]; continue; }   // invalid: keep what the project has (startErlaubt blocks before this is sent)
+    if (k === 'kuenstler' && z.mit_meta === false && alt[k] === undefined && v !== '' && v === z.vorbelegt) continue;   // only the remembered artist: no silent write
     if (v !== '') neu[k] = v;
   }
   const aenderung = {};
@@ -168,8 +178,7 @@ export function startErlaubt(z, lauf) {
   if (lauf) return false;
   if (z.modus === 'spuren') return true;   // one row, the metadata rows are hidden and not used
   if (doppelteZeilen(z.zeilen)) return false;   // the server refuses two rows with one file name
-  const p = metaPruefung(z.meta);
-  return p.jahr && p.isrc;
+  return Object.values(metaPruefung(z.meta)).every(Boolean);
 }
 
 // the range line: what the server will export (it decides; this mirrors st.projekt.loop)
@@ -226,7 +235,7 @@ export function bindeExportDialog(ctx, starte) {
     z.zeilen.forEach((zl, i) => {
       const s = zeilenSteuerung(zl), r = el('div', 'p-export-abgabe');
       r.dataset.p = 'export-abgabe';
-      const setze = (feld, w) => { z.zeilen[i] = zeileAendern(z.zeilen[i], feld, w); eigeneZeilen = kopie(z.zeilen); zeichneZeilen(); };
+      const setze = (feld, w) => { z.zeilen[i] = zeileAendern(z.zeilen[i], feld, w); eigeneZeilen = eigeneNach(z, eigeneZeilen); zeichneZeilen(); };
       r.append(auswahl(formate, zl.format, (w) => setze('format', w), 'export-format'));
       if (s.bits) r.append(auswahl(s.bits.map((b) => [b, `${b} bit`]), zl.bits, (w) => setze('bits', Number(w)), 'export-bits'));
       r.append(auswahl(s.raten.map((x) => [x, RATE_TEXT(x)]), zl.rate_hz, (w) => setze('rate_hz', Number(w)), 'export-rate'));
@@ -234,14 +243,14 @@ export function bindeExportDialog(ctx, starte) {
       if (s.kbps) r.append(auswahl(s.kbps.map((k) => [k, `${k} kbit/s`]), zl.kbps, (w) => setze('kbps', Number(w)), 'export-kbps'));
       if (z.zeilen.length > 1 && !spuren()) {
         const x = el('button', 'p-export-klein', '×'); x.type = 'button'; x.title = 'Remove this row'; x.dataset.p = 'export-zeile-weg';
-        x.addEventListener('click', () => { z.zeilen.splice(i, 1); eigeneZeilen = kopie(z.zeilen); zeichneZeilen(); });
+        x.addEventListener('click', () => { z.zeilen.splice(i, 1); eigeneZeilen = eigeneNach(z, eigeneZeilen); zeichneZeilen(); });
         r.append(x);
       }
       d.zeilen.append(r);
     });
     if (z.zeilen.length < ZEILEN_MAX && !spuren()) {   // the set takes one row
       const p = el('button', 'p-export-klein', '+ Add format'); p.type = 'button'; p.dataset.p = 'export-zeile-neu';
-      p.addEventListener('click', () => { z.zeilen.push(naechsteZeile(z.zeilen)); eigeneZeilen = kopie(z.zeilen); zeichneZeilen(); });
+      p.addEventListener('click', () => { z.zeilen.push(naechsteZeile(z.zeilen)); eigeneZeilen = eigeneNach(z, eigeneZeilen); zeichneZeilen(); });
       d.zeilen.append(p);
     }
     const doppelt = doppelteZeilen(z.zeilen);
@@ -249,7 +258,7 @@ export function bindeExportDialog(ctx, starte) {
     sperre();
   }
   function waehleVorgabe(v) {
-    if (z.vorgabe === 'eigen') eigeneZeilen = kopie(z.zeilen);
+    if (z.vorgabe === 'eigen') eigeneZeilen = eigeneNach(z, eigeneZeilen);
     if (v === 'eigen') z.zeilen = kopie(eigeneZeilen ?? (z.zeilen.length ? z.zeilen : FORMAT_VORGABEN.release));   // the rows of the last preset are the start of a custom set
     else z.zeilen = kopie(FORMAT_VORGABEN[v]);
     if (v === 'eigen' && spuren()) z.zeilen = wechselModus({ vorgabe: 'eigen', zeilen: z.zeilen }, 'spuren', null).zeilen;
@@ -286,11 +295,12 @@ export function bindeExportDialog(ctx, starte) {
   function markiere() {
     const p = metaPruefung(lies().meta);
     let erstes = null;
-    for (const k of ['jahr', 'isrc']) {
+    for (const k of Object.keys(p)) {
       d[k].classList.toggle('fehler', !p[k]); d[k].setAttribute('aria-invalid', String(!p[k]));
       if (!p[k] && !erstes) erstes = d[k];
     }
-    d.meldung.textContent = !p.jahr ? 'Year: a whole year from 1900 to 2100' : !p.isrc ? 'ISRC: 12 characters like DEXXX2600001' : '';
+    const schlecht = Object.keys(p).find((k) => !p[k]);
+    d.meldung.textContent = schlecht ? META_FEHLER_TEXT[schlecht] : '';
     erstes?.focus();
   }
   function sperre() {

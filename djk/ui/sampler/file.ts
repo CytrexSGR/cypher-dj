@@ -334,7 +334,7 @@ export function ladeDateiPfad(pfad: string, o: Ordner = {}): QuellAudio {
   }
   const tempo = o.tempo ?? 120;
   const beats = Math.max(0.125, Math.round(frames / SR * tempo / 60 * 8) / 8);
-  return { daten: roh.slice(start * 2), frames, bpm: tempo, beats, name: dateiName(pfad) };
+  return { daten: roh.slice(start * 2), frames, bpm: tempo, beats, name: dateiName(pfad), pfad, start_frames: start };
 }
 
 /** The file name without its extension, within the name limit of a cut. */

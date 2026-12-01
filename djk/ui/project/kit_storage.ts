@@ -14,6 +14,7 @@ import { zaehleKitBezuege } from './kit_bezug.ts';
 import { wavKopf } from './recording.ts';
 import { freierKitName } from '../sampler/kit.ts';
 import { kitSchreibGrund } from '../sampler/bk_schutz.ts';
+import { hatKlangParameter, rendereKlang, type KlangParam } from './kit_sound_render.ts';
 
 /** A refusal with HTTP code and reason code; `text` is one English sentence (never foreign text, that goes into `detail`). */
 export class KitFehler extends Error {
@@ -27,9 +28,56 @@ export type KitZeile = { name: string; pads: number; quelle: 'global' | 'projekt
 export type Einspielung = { name: string; neu: boolean; umbenannt: { alt: string; neu: string } | null };
 
 export const KIT_MAX_BYTES = 256 * 2 ** 20;
-const KIT_MAX_FRAMES = 480_000;
+const KIT_MAX_FRAMES = 2_880_000;   // 60 s at 48 kHz (core/include/cypherdj/kit.h)
 const RESERVE = 256 * 2 ** 20;
 export const kitsOrdnerVon = (o?: KitOpt): string => o?.kitsOrdner ?? kitsOrdnerVorgabe();
+
+// 8E-4d: the per-sound keys that exist only in kit.json schema 2 (core kit.cpp SCHEMA2_SCHLUESSEL)
+export const SCHEMA2_SCHLUESSEL = ['halbton', 'start', 'ende', 'attack_ms', 'release_ms', 'halten', 'choke', 'tasten'] as const;
+
+/** Mirror of the schema 2 rules of kit.cpp lade_kit for one sound; null when fine, else the sentence. `kl` is the raw entry, `frames` already checked. */
+export function pruefeKlangParameter(kl: Record<string, unknown>, note: number, frames: number, schema: number): string | null {
+  const wer = `note ${note}: `;
+  if (schema < 2) {
+    for (const key of SCHEMA2_SCHLUESSEL) if (Object.hasOwn(kl, key)) return `${wer}${key} exists only in schema 2`;
+    return null;
+  }
+  const has = (k: string): boolean => Object.hasOwn(kl, k);
+  if (has('halbton') && !(typeof kl.halbton === 'number' && kl.halbton >= -48 && kl.halbton <= 48)) return `${wer}halbton outside -48..48`;
+  if (has('start') && !(Number.isInteger(kl.start) && (kl.start as number) >= 0)) return `${wer}start is not an integer >= 0`;
+  if (has('ende') && !Number.isInteger(kl.ende)) return `${wer}ende is not an integer`;
+  const start = has('start') ? kl.start as number : 0, ende = has('ende') ? kl.ende as number : frames;
+  if (ende > frames) return `${wer}ende ${ende} > frames ${frames}`;
+  if ((has('start') || has('ende')) && ende - start < 4) return `${wer}ende - start < 4 (start ${start}, ende ${ende})`;
+  if (has('attack_ms') && !(typeof kl.attack_ms === 'number' && kl.attack_ms >= 0 && kl.attack_ms <= 2000)) return `${wer}attack_ms outside 0..2000`;
+  if (has('release_ms') && !(typeof kl.release_ms === 'number' && kl.release_ms >= 0 && kl.release_ms <= 10000)) return `${wer}release_ms outside 0..10000`;
+  if (has('halten') && typeof kl.halten !== 'boolean') return `${wer}halten is not a bool`;
+  if (has('choke') && !(Number.isInteger(kl.choke) && (kl.choke as number) >= 0 && (kl.choke as number) <= 255)) return `${wer}choke outside 0..255`;
+  if (has('tasten')) {
+    const t = kl.tasten;
+    if (!Array.isArray(t) || t.length !== 2 || !Number.isInteger(t[0]) || !Number.isInteger(t[1])) return `${wer}tasten is not [lo, hi]`;
+    if (!(t[0] >= 0 && t[0] <= note && note <= t[1] && t[1] <= 127)) return `${wer}tasten [${t[0]}, ${t[1]}] does not hold the note or lies outside 0..127`;
+  }
+  return null;
+}
+
+/** Key-follow ranges must not cover another sound's note nor overlap each other (core: refused at load). */
+export function pruefeTasten(klaenge: { note: number; name?: string; tasten?: unknown }[]): string | null {
+  const eigen = new Map(klaenge.map((k) => [k.note, k]));
+  const besetzt = new Map<number, number>();
+  for (const k of klaenge) {
+    if (!Array.isArray(k.tasten)) continue;
+    const [lo, hi] = k.tasten as [number, number];
+    for (let t = lo; t <= hi; t++) {
+      if (t === k.note) continue;
+      if (eigen.has(t)) return `tasten of note ${k.note} cover note ${t}, which is a sound of its own`;
+      const von = besetzt.get(t);
+      if (von !== undefined) return `tasten of note ${k.note} and note ${von} overlap on note ${t}`;
+      besetzt.set(t, k.note);
+    }
+  }
+  return null;
+}
 
 // the core's datei_name_ok: ends in .f32, 5 to 64 characters, no / and no ..
 const dateiNameOk = (d: string): boolean => d.length >= 5 && d.length <= 64 && !d.includes('/') && !d.includes('..') && d.endsWith('.f32');
@@ -45,7 +93,7 @@ async function pruefeIntern(ordner: string): Promise<Pruefung> {
     return kaputt('kit.json is not readable JSON');
   }
   const k = j as { schema?: unknown; klaenge?: unknown };
-  if (typeof j !== 'object' || j === null || k.schema !== 1) return kaputt('kit.json must be an object with schema 1');
+  if (typeof j !== 'object' || j === null || (k.schema !== 1 && k.schema !== 2)) return kaputt('kit.json must be an object with schema 1 or 2');
   if (!Array.isArray(k.klaenge) || k.klaenge.length === 0) return kaputt('kit.json needs a non-empty list "klaenge"');
   const noten = new Set<number>(), dateien: string[] = [];
   let bytes = 0;
@@ -66,6 +114,7 @@ async function pruefeIntern(ordner: string): Promise<Pruefung> {
     if (!Number.isInteger(kl.frames) || (kl.frames as number) < 1 ||
       (kl.frames as number) > KIT_MAX_FRAMES) return kaputt(`${kl.datei}: frames must be 1 to ${KIT_MAX_FRAMES}`);
     const frames = kl.frames as number;
+    { const g = pruefeKlangParameter(e as Record<string, unknown>, note, frames, k.schema as number); if (g !== null) return kaputt(g); }
     bytes += frames * 8;
     if (bytes > KIT_MAX_BYTES) return kaputt('the sounds are larger than 256 MiB');
     let roh: Buffer;
@@ -76,6 +125,7 @@ async function pruefeIntern(ordner: string): Promise<Pruefung> {
     else { for (let i = 0; i < roh.length; i += 4) if (!Number.isFinite(roh.readFloatLE(i))) return kaputt(`${kl.datei} holds NaN or infinity`); }
     dateien.push(kl.datei);
   }
+  { const g = pruefeTasten(k.klaenge as { note: number; tasten?: unknown }[]); if (g !== null) return kaputt(g); }
   return { ok: true, pads: k.klaenge.length, bytes, dateien };
 }
 
@@ -343,7 +393,8 @@ export async function renderKitVorschau(name: string, pad: number | null, o?: Ve
   const { ordner } = holeKit(name, o);
   const p = await pruefeIntern(ordner);
   if (!p.ok) throw new KitFehler(400, p.grund, p.text);
-  const j = JSON.parse(await fs.promises.readFile(path.join(ordner, 'kit.json'), 'utf8')) as { klaenge: { note: number; datei: string; frames: number }[] };
+  const j = JSON.parse(await fs.promises.readFile(path.join(ordner, 'kit.json'), 'utf8')) as
+    { klaenge: ({ note: number; datei: string; frames: number } & KlangParam)[] };
   let klaenge = [...j.klaenge].sort((a, b) => a.note - b.note);
   if (pad !== null) {
     klaenge = klaenge.filter((k) => k.note === pad);
@@ -353,6 +404,12 @@ export async function renderKitVorschau(name: string, pad: number | null, o?: Ve
   let frames = 0;
   for (const [i, k] of klaenge.entries()) {
     if (i > 0) { teile.push(Buffer.alloc(VORSCHAU_PAUSE_FRAMES * 8)); frames += VORSCHAU_PAUSE_FRAMES; }
+    if (hatKlangParameter(k)) {   // 8E-4d: the static parameters of schema 2 (pitch, window, envelope), the same formulas as the core
+      const roh = await fs.promises.readFile(path.join(ordner, k.datei));
+      const f = rendereKlang(new Float32Array(roh.buffer.slice(roh.byteOffset, roh.byteOffset + roh.length)), k, VORSCHAU_KLANG_FRAMES);
+      teile.push(Buffer.from(f.buffer)); frames += f.length >> 1;
+      continue;
+    }
     const n = Math.min(k.frames, VORSCHAU_KLANG_FRAMES);
     const fd = await fs.promises.open(path.join(ordner, k.datei), 'r');
     try {

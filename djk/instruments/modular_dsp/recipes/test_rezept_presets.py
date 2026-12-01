@@ -18,21 +18,24 @@ REZEPTE = MOD / "demos" / "recipes"
 MANIFEST = json.loads((REZEPTE / "MANIFEST.json").read_text())["patches"]
 VOK = json.loads((MOD.parents[1] / "ui" / "presets" / "vokabular.json").read_text())["inhalt"]
 GRAPHEN = {p["datei"][:-5] for p in MANIFEST}
+# the presets the recipe builder owns: one (graph, name) per recipe in patches/recipes-patches.json. Other builders add more presets
+# on the same graphs (variants, genre sets), those are not recipe presets.
+EIGENE = {(e["graph"], e["name"]) for e in json.loads((MOD / "patches" / "recipes-patches.json").read_text())}
 
 
 def rezept_presets():
     out = []
     for f in sorted(WERK.glob("*.preset.json")):
         d = json.loads(f.read_text())
-        if d["graph"] in GRAPHEN:
+        if (d["graph"], d["name"]) in EIGENE:
             out.append((f, d))
     return out
 
 
-def test_46_presets_one_per_recipe_graph():
+def test_one_preset_per_recipe_graph():
     ps = rezept_presets()
-    assert len(MANIFEST) == 46
-    assert len(ps) == 46
+    assert len(EIGENE) == len(MANIFEST)
+    assert len(ps) == len(MANIFEST)
     assert sorted(d["graph"] for _, d in ps) == sorted(GRAPHEN)
 
 
@@ -59,7 +62,7 @@ def test_character_words_are_in_the_vocabulary_and_notiz_names_the_card():
     for p in MANIFEST:
         d = ps[p["datei"][:-5]]
         assert set(d["beschreibung"]["charakter"]) <= wort, d["name"]
-        assert d["beschreibung"]["genre"] == []
+        assert d["beschreibung"]["genre"] and set(d["beschreibung"]["genre"]) <= set(VOK["genre"]), d["name"]   # genres were added to the recipe presets
         assert d["notiz"].startswith(f"Source rule: recipe card `{p['karte']}`, {p['zitat']}."), d["name"]
         assert "not yet heard" in d["notiz"]
         assert d["name"] == p["titel"][0].upper() + p["titel"][1:]
@@ -95,8 +98,8 @@ def test_builder_leaves_every_preset_it_does_not_own_byte_identical(tmp_path):
     assert "synth-mono-dub-bass.preset.json" not in namen
     assert "synth-mono-evolving-lead.preset.json" not in namen
     # and the recipe presets are owned by it
-    assert sum(1 for _, d in rezept_presets() if f"{d['graph']}" in GRAPHEN) == 46
-    assert len([n for n in namen if n.split(".")[0] in {f.name.split(".")[0] for f, _ in rezept_presets()}]) == 46
+    assert sum(1 for _, d in rezept_presets() if f"{d['graph']}" in GRAPHEN) == len(MANIFEST)
+    assert len([n for n in namen if n.split(".")[0] in {f.name.split(".")[0] for f, _ in rezept_presets()}]) >= len(MANIFEST)
 
 
 def test_recipe_patch_builder_is_deterministic(tmp_path):

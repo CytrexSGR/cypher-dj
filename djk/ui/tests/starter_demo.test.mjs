@@ -78,7 +78,7 @@ test('real render of the demo: the mix and each track alone are audible, the mix
   assert.ok(intro <= drop - 4, `intro ${intro} must be 4 dB under the drop ${drop}`);
   assert.ok(pause <= drop - 6, `break ${pause} must be clearly (6 dB) under the drop ${drop}`);
   assert.ok(aufbau <= drop - 2, `build ${aufbau} must be under the drop ${drop}`);
-  // no graph of the demo may have a latency: the core refuses one on a project track (arr_playback.cpp:787); a render that succeeds
+  // no graph of the demo may have a latency: the core refuses one on a project track (arr_playback_read.cpp); a render that succeeds
   // for every track alone is the proof (synth-neuro, latency 69 samples, fails here, which is why the bass is not synth-neuro).
   const solo = {};
   for (const s of projekt.spuren) {

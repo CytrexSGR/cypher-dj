@@ -4,7 +4,7 @@
 //  (E2) small steps were compared with the LAST target and so could add up (tief 400 -> 20 in steps of x0.90: peak 0.586 at n = 128)
 //  (E3) a big step shortly before the cap got no full warm-up (peak 0.526..0.546)
 //  (E4) the pins held for n = 256 only; below that the least rest of 240 samples kept the warm-up open up to the cap (lag 119..120 ms, not 37 ms)
-// The rule now (mixer.cpp, mb_block): the ANCHOR is the pair of crossovers at the last leeren() of the second object. A new target during the
+// The rule now (mixer_dynamik.cpp, mb_block): the ANCHOR is the pair of crossovers at the last leeren() of the second object. A new target during the
 // warm-up is small when BOTH crossovers are within 10 percent of the anchor: it goes in place, and the warm-up is extended only while it has run
 // no longer than its base length + 240 samples. Otherwise it is only kept pending (the object is not touched); after the crossfade a new cycle
 // starts with leeren() and the full warm-up.

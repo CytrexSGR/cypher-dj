@@ -1,10 +1,10 @@
 // Return fader automation (slice 2 of auto-return-master, core and model part): a fader lane on a RETURN strip.
 // Wire: format cypherdj-arr/3, `returns[].auto = [{"ziel":"fader","punkte":[[beat, dB, form],...]}]`, absolute, one lane per return, only the fader.
 // The core plays it like a track fader lane (the same auto_block: blend, step hold, look-ahead, cursors); while it plays it wins over the Stellwerk row ret/<nr>/fader.
-// The master (pm, and a group) never takes a volume curve: the loader refuses `auto` there.
+// The master (pm) never takes a volume curve: the loader refuses `auto` there. A group fader lane has its own test (test_arr_auto_gruppe).
 // Cases:
 //   L  loader      /3 loads a lane (ret_fader_da, points, n_auto_lanes); /2 with returns[].auto is refused; an unknown format (what an old core says to /3) is refused with reason `format`;
-//                  a lane on another target (pan), a relative lane, a lane twice, `auto` on the PM, on a group and on `master` are refused; /3 without a lane loads like /2
+//                  a lane on another target (pan), a relative lane, a lane twice, `auto` on the PM and on `master` are refused; /3 without a lane loads like /2
 //   C  core        envelope of a return lane (-200 dB to 0 dB over 4 bars) against the expected curve; no lane: bit-identical; stop back to the Stellwerk; swap without a click; no allocation;
 //                  jump form; the render path (rendere) equals the live run
 // Mutation (CMakeLists.txt): ARR_RET_FADER_SLOT_VERSATZ (C envelope red): the return reads the lane of the next slot.
@@ -88,8 +88,8 @@ static void lader_faelle() {
   PRUEF(grund("", ret(1, gut), "cypherdj-arr/5") == "format");   // K5: /4 is valid now, /5 is the first unknown format
   PRUEF(grund("", ret(1, gut), "cypherdj-arr/9") == "format");
   PRUEF(grund("", ret(1, ""), "cypherdj-arr/") == "format");
-  // lader_ret_ziel_pan_abgelehnt, the other targets, relative, twice
-  PRUEF(grund("", ret(1, lane("[[0,0,0]]", "pan")), V3) == "format");
+  // lader_ret_ziel_pan_ok (8E-6: a return takes a pan lane too, test_arr_auto_ret_pan); the other targets, relative, twice
+  PRUEF(grund("", ret(1, lane("[[0,0,0]]", "pan")), V3) == "+snap");
   PRUEF(grund("", ret(1, lane("[[0,0,2]]", "mute")), V3) == "format");
   PRUEF(grund("", ret(1, lane("[[0,0,2]]", "solo")), V3) == "format");
   PRUEF(grund("", ret(1, lane("[[0,0,0]]", "geraet.cutoff")), V3) == "format");
@@ -98,7 +98,7 @@ static void lader_faelle() {
   // lader_ret_relativ_abgelehnt
   PRUEF(grund("", ret(1, lane("[[0,0,0]]", "fader", ",\"relativ\":true")), V3) == "format");
   PRUEF(grund("", ret(1, lane("[[0,0,0]]", "fader", ",\"relativ\":false")), V3) == "+snap");
-  PRUEF(grund("", ret(1, gut + "," + gut), V3) == "format");                              // one lane per return
+  PRUEF(grund("", ret(1, gut + "," + gut), V3) == "format");                              // one fader lane per return (ziel fader twice)
   PRUEF(grund("", ret(1, "{\"ziel\":\"fader\"}"), V3) == "format");                       // no points
   PRUEF(grund("", ret(1, lane("[]")), V3) == "format");
   PRUEF(grund("", ret(1, lane("[[0,7,0]]")), V3) == "format");                            // above +6 dB
@@ -111,18 +111,13 @@ static void lader_faelle() {
   {  // `auto` that is not a list
     PRUEF(grund("", "{\"nr\":1,\"ausgang\":{\"art\":\"master\"},\"auto\":{}}", V3) == "format");
   }
-  // lader_master_auto_abgelehnt: no volume curve on the master (pm), on a group, or on a `master` object; the same files without `auto` load
+  // lader_master_auto_abgelehnt: no volume curve on the master (pm) or on a `master` object; the same files without `auto` load (a group lane: test_arr_auto_gruppe)
   const std::string pm_ohne = ",\"pm\":{\"chain\":[]}";
   PRUEF(grund("", ret(1, ""), V3, pm_ohne) == "+snap");
   PRUEF(grund("", ret(1, ""), V3, ",\"pm\":{\"chain\":[],\"auto\":[" + gut + "]}") == "format");
   PRUEF(grund("", ret(1, ""), V3, ",\"pm\":{\"auto\":[]}") == "format");                  // even an empty list: the key does not belong there
   PRUEF(grund("", ret(1, ""), V3, ",\"master\":{\"auto\":[" + gut + "]}") == "format");
   PRUEF(grund("", ret(1, ""), V2, ",\"pm\":{\"chain\":[],\"auto\":[" + gut + "]}") == "format");
-  const std::string grp_ok = "{\"nr\":1,\"ausgang\":{\"art\":\"master\"}}";
-  const std::string grp_auto = "{\"nr\":1,\"ausgang\":{\"art\":\"master\"},\"auto\":[" + gut + "]}";
-  PRUEF(grund(grp_ok, ret(1, ""), V3) == "+snap");
-  PRUEF(grund(grp_auto, ret(1, ""), V3) == "format");
-  PRUEF(grund(grp_auto, ret(1, ""), V2) == "format");
   // the budget: the return lane points count against the lane limits
   {
     std::string viele = "[";

@@ -180,7 +180,7 @@ RenderErgebnis rendere(const RenderAuftrag& a) {
     }
     e.regler_quelle = "projekt";
   }
-  // 1.10 T9 (AK24): the render-only key mask (arr_output.cpp). The ids are checked before the kern runs: a malformed one is the caller's error, a strip that does not
+  // 1.10 T9 (AK24): the render-only key mask (arr_mischen_*.cpp). The ids are checked before the kern runs: a malformed one is the caller's error, a strip that does not
   // exist is ignored (it has no key to feed).
   for (const std::string& id : a.nur_schluessel) {
     const size_t sl = id.find('/');
@@ -202,7 +202,7 @@ RenderErgebnis rendere(const RenderAuftrag& a) {
     const int streifen = art == "spur" ? n - 1 : art == "grp" ? ARR_SPUREN + n - 1 : ARR_RET0 + n - 1;
     kern->setze_arr_nur_schluessel(streifen, suf != "ziel", suf != "sends");   // bare: both off; ":ziel" keeps the target; ":sends" keeps the sends
   }
-  if (a.trocken_aus) kern->setze_arr_trocken_aus();   // 1.10 T10: the wet signal only (arr_output.cpp); the flag is the render's alone
+  if (a.trocken_aus) kern->setze_arr_trocken_aus();   // 1.10 T10: the wet signal only (arr_mischen_track.cpp, arr_mischen_groups.cpp); the flag is the render's alone
 #ifndef CYPHERDJ_MUTATION_ARR_RENDER_OHNE_DJ_MASTER   // error case: the render does not set the switch (test_render_dj_kanal)
   kern->setze_arr_dj_als_master();   // DJ view places (decision 8): a DJ-channel output of a live project sums into the master offline (export, loudness, merge, bounce, the level offset of level.ts)
 #endif

@@ -77,11 +77,16 @@ void ArrInternSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r,
 
 // A track is in a device-change transition only when zuletzt_ is set AND differs from the sink the snapshot gives it: block() sets
 // zuletzt_ to the current sink in every block, so "zuletzt_ empty" would be false for every track that ever played.
+// Card t_7458afe1: a transition is lane work like any other block of the track. block_() touches zuletzt_[spur], the old sink's slot of this track (spur_weg
+// and its fade block, both per track in rb338, bk and kit) and the new sink's slot; the scratch comes from the lane. In the serial remainder a project open that put
+// Baukasten tracks where rb338 or kit tracks were computed all of them on the callback in one block.
 bool ArrInternSenke::parallel_faehig(int spur) const noexcept {
   ArrSenke* cur = innen(spur);
   if (!cur) return false;
+#ifdef CYPHERDJ_MUTATION_INTERN_WECHSEL_SERIELL
   const ArrSenke* z = zuletzt_[spur];
-  if (z && z != cur) return false;
+  if (z && z != cur) return false;   // error case: the old rule, a device change runs in the serial remainder
+#endif
   return cur->parallel_faehig(spur);
 }
 

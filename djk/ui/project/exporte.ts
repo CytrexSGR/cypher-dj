@@ -46,12 +46,14 @@ function begleiter(eintraege: fs.Dirent[], master: string): string[] {
 
 /** Moves every export but the newest `behalte` (default 3) to `papierkorb`. A name in `genannt` stays and does not count; `neu` (the export just
  *  written) always stays. With `trocken` nothing moves and `verschoben` lists what would. A failing move leaves the entry, logs once and stops.
- *  A master's delivery files move after it (name order) and never count; `behalten` counts the exports that stay, no companions. */
+ *  A master's delivery files move after it (name order) and never count; `behalten` counts the exports that stay, no companions. `exporte` counts
+ *  the exports that moved (masters and folders), companions not. A move that fails inside a group (master and companions) puts the part of the
+ *  group that already moved back, so a master never goes without its companions. */
 export function raeumeExporteAuf(a: { exportOrdner: string; papierkorb: string; behalte?: number; genannt?: ReadonlySet<string>; neu?: string;
   trocken?: boolean; umbenenne?: (von: string, nach: string) => void; log?: (z: Record<string, unknown>) => void }):
-  { verschoben: string[]; behalten: number } {
+  { verschoben: string[]; behalten: number; exporte: number } {
   let eintraege: fs.Dirent[];
-  try { eintraege = fs.readdirSync(a.exportOrdner, { withFileTypes: true }); } catch { return { verschoben: [], behalten: 0 }; }
+  try { eintraege = fs.readdirSync(a.exportOrdner, { withFileTypes: true }); } catch { return { verschoben: [], behalten: 0, exporte: 0 }; }
   const zaehlt = eintraege.filter((e) => !a.genannt?.has(e.name) && zaehltAlsExport(a.exportOrdner, e)).map((e) => e.name).sort(neuerAls);
   const weg = zaehlt.slice(a.behalte ?? 3).filter((n) => n !== a.neu), verschoben: string[] = [];
   const rename = a.umbenenne ?? fs.renameSync;
@@ -63,20 +65,26 @@ export function raeumeExporteAuf(a: { exportOrdner: string; papierkorb: string; 
     const gruppe = [n, ...begleiter(eintraege, n)];
     if (a.trocken) { verschoben.push(...gruppe); mastersVerschoben++; continue; }
     let name = n;
+    const gelegt: [string, string][] = [];   // [where it came from, where it went] of the group so far
     try {
       fs.mkdirSync(a.papierkorb, { recursive: true });
       for (name of gruppe) {
-        rename(path.join(a.exportOrdner, name), freierName(a.papierkorb, name));
-        verschoben.push(name);
-        if (name === n) mastersVerschoben++;
+        const von = path.join(a.exportOrdner, name), nach = freierName(a.papierkorb, name);
+        rename(von, nach);
+        gelegt.push([von, nach]);
       }
+      verschoben.push(...gruppe);
+      mastersVerschoben++;
     } catch (e) {
       a.log?.({ typ: 'export_aufraeumen_fehler', name, fehler: (e as Error).message });   // stays where it is, never removed
+      for (const [von, nach] of gelegt.reverse()) {
+        try { rename(nach, von); } catch (r) { a.log?.({ typ: 'export_aufraeumen_rueckgabe_fehler', name: path.basename(von), fehler: (r as Error).message }); }
+      }
       break;
     }
   }
   if (!binDa && !a.trocken) { try { fs.rmdirSync(a.papierkorb); } catch { /* has content or is gone */ } }
-  return { verschoben, behalten: eintraege.length - alleBegleiter.size - mastersVerschoben };
+  return { verschoben, behalten: eintraege.length - alleBegleiter.size - mastersVerschoben, exporte: mastersVerschoben };
 }
 
 /** Every token that matches EXPORT_NAME in a `*.md` below the folders (recursively, links not followed). A path token counts by its last element. */

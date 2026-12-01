@@ -498,7 +498,10 @@ int Arrangement::spur_bahnen() const {
 void Arrangement::spur_plan_bauen() {
   const ArrSenke* senken[ARR_SPUREN];
   for (int i = 0; i < ARR_SPUREN; ++i) senken[i] = senke_fuer(snap_, i);
-  spur_plan_.baue(senken, spur_bahnen());
+  bool weg[ARR_SPUREN] = {};   // card t_7458afe1: a track a sink fades out in the next block is a rest track (its fade, then its new sink, in that order on its bus)
+  for (int w = 0; w < n_weg_; ++w)
+    if (weg_[w].spur >= 0 && weg_[w].spur < ARR_SPUREN) weg[weg_[w].spur] = true;
+  spur_plan_.baue(senken, spur_bahnen(), weg);
   spur_plan_gueltig_ = true;
 }
 
@@ -531,13 +534,19 @@ void Arrangement::glied_makros_(int64_t s0, int m) {
 // Member slots (>= ARR_SPUREN, 1.9 racks) are not plan units: the plan covers the tracks only. A member is rendered by its rack track's sink inside
 // that sink's block() or block_bahn(): a rack track whose members are all internal and lane-capable and whose sink is clean (ArrRackSenke::parallel_faehig) is one
 // unit of a lane list with all its members, every other rack track is a rest track and renders its members in block() on the caller, as on main.
-// Phase Q, serial. A block in which a sink fades a track out (n_weg_ > 0) runs the whole phase in the old order, one sink after the other,
-// and the plan is rebuilt at the start of the next block. Otherwise: the lane lists in lane order on the lane-0 struct, then the serial
-// remainder (bk, Wirt, racks that are not lane-capable, tracks in a device-change transition) in track order. The tracks write their own bus only, so the bus content is
-// the same as the old loop. A track of the remainder that has become able to run on a lane (transition over, sink ready, rack clean again) clears the flag in spur_nach_join().
+// Phase Q, serial. A block without a snapshot runs the whole phase in the old order, one sink after the other (the fades of a playback that was unloaded).
+// Otherwise: the lane lists in lane order on the lane-0 struct, then the serial remainder (Wirt, racks that are not lane-capable, tracks in a device-change transition, and
+// the tracks a sink fades out in this block: the fade, then the new sink) in track order. The tracks write their own bus only, so the bus content is the same as the old loop.
+// A track of the remainder that has become able to run on a lane (transition over, sink ready, rack clean again) clears the flag in spur_nach_join(); a block with fades
+// rebuilds the plan for the next one. Card t_7458afe1: until then a fade made the whole phase serial, and a project open (which fades the tracks of the project before)
+// computed every track of both projects on the callback in one block.
 void Arrangement::spur_quelle(int64_t s0, int m) {
   if (snap_ && senke_rack_ && senke_rack_->vor_phase(s0)) spur_plan_gueltig_ = false;   // caller, before any unit: the rack sink's work that touches other tracks' state
-  if (n_weg_ > 0 || !snap_) {
+#ifdef CYPHERDJ_MUTATION_SPUR_WEG_SERIELL
+  if (n_weg_ > 0 || !snap_) {   // error case: the old rule, a fading track makes the whole phase serial
+#else
+  if (!snap_) {
+#endif
     if (n_weg_ > 0) ++spur_lauf_.z.seriell_weg;
     for (int i = 0; i < ARR_SPUREN; ++i) {
       ArrSenke* se = senke_fuer(snap_, i);
@@ -570,6 +579,7 @@ void Arrangement::spur_quelle(int64_t s0, int m) {
     spur_rest_lauf();
     if (messen) spur_lauf_.seriell_gemessen(spur_lauf_.jetzt() - t0, m);
     spur_nach_join();
+    if (n_weg_ > 0) spur_plan_gueltig_ = false;   // the fading tracks were rest tracks for this block only
     return;
   }
   uint32_t mxcsr = 0;
@@ -578,6 +588,7 @@ void Arrangement::spur_quelle(int64_t s0, int m) {
 #endif
   spur_lauf_.laufen(spur_plan_, *spur_pool_, spur_arbeit_.get(), &Arrangement::spur_einheit, this, &Arrangement::spur_rest, this, mxcsr, zyklus_start_ns_, m);
   spur_nach_join();   // laufen() returns only when every started job is FERTIG (warte reports a missed limit but never returns before): no unit runs any more
+  if (n_weg_ > 0) spur_plan_gueltig_ = false;
 }
 
 // The reason the phase stays on the caller, counted; false = fork. The order of the reasons is the order of the checks.
@@ -665,12 +676,14 @@ void Arrangement::spur_einheit(void* ctx, int spur, ArrArbeit& a) {
 
 void Arrangement::spur_rest(void* ctx) { static_cast<Arrangement*>(ctx)->spur_rest_lauf(); }
 
-// The serial remainder (bk, Wirt, a rack that is not lane-capable, tracks in a device-change transition) in track order, on the caller. It overlaps with the workers:
+// The serial remainder (Wirt, a rack that is not lane-capable, tracks in a device-change transition, tracks a sink fades out) in track order, on the caller. It overlaps with the workers:
 // it touches nothing but its own tracks and their member slots. Whether a rest track may go back to a lane is asked in spur_nach_join(), after the join.
 void Arrangement::spur_rest_lauf() {
   for (int k = 0; k < spur_plan_.n_rest(); ++k) {
     const int i = spur_plan_.rest(k);
     ArrSenke* se = senke_fuer(snap_, i);
+    for (int w = 0; w < n_weg_; ++w)   // Fix F2: every sink the track left fades it out in this block, before its new sink (the order of the old serial loop)
+      if (weg_[w].spur == i && weg_[w].senke != se) weg_[w].senke->block(i, q_s0_, q_m_, bus_l_[i], bus_r_[i]);
     if (!se) continue;
     se->block(i, q_s0_, q_m_, bus_l_[i], bus_r_[i]);
 #ifdef CYPHERDJ_MUTATION_SPUR_RACK_REST_EINZELN

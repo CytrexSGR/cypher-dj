@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Oberflaeche } from '../server.ts';
 import { schreibeLeerenRing } from './support/ring.mjs';
-import { K, TEST_INSTANZ, belegeTestInstanz } from './support/instance.mjs';
+import { K, TEST_INSTANZ, belegeTestInstanz, starteOberflaeche } from './support/instance.mjs';
 import { setzeAutonom, schreibeLebt, schreibeStatus } from '../../generator/src/pattern_state.mjs';
 import { listeGraphen, graphenOrdner, normalisierePanel, graphLatenz } from '../graphs.ts';
 import { stromVonZiel } from '../track.ts';
@@ -51,7 +51,7 @@ async function stapel(t, { bkOrdner = baueOrdner() } = {}) {
     mediathek: path.join(tmp('bk12-med-'), 'nix.sqlite'), katalog: path.join(tmp('bk12-kat-'), 'nix.sqlite'), digitalout: path.join(tmp('bk12-do-'), 'nix'),
     kernPruefmodus: true, geraete: { konfigPfad: path.join(tmp('bk12-ger-'), 'geraete.json'), kantenPfad: path.join(tmp('bk12-ger-'), 'kanten'), cacheMs: 0, erkenne: async () => ({ audio: [], midi: [] }) },
     log: (z) => log.push(z) });
-  await o.starte();
+  await starteOberflaeche(o);
   t.after(async () => {
     await o.stoppe();
     if (alt.inst === undefined) delete process.env.CYPHERDJ_INSTANZ; else process.env.CYPHERDJ_INSTANZ = alt.inst;
@@ -259,6 +259,9 @@ test('kern refusal: quittung 6 pruefung answers 200 with the quittung, geladen u
 });
 
 test('no quittung within the wait: ok with quittung null, geladen NOT set (C11)', async (t) => {
+  // This test pins the real 4 s wait: the CI shards shorten the wait (CYPHERDJ_QUITTUNG_KAPPE_MS, see areas/live/controls.ts), here it stays at 4 s.
+  const kappe = process.env.CYPHERDJ_QUITTUNG_KAPPE_MS; delete process.env.CYPHERDJ_QUITTUNG_KAPPE_MS;
+  t.after(() => { if (kappe !== undefined) process.env.CYPHERDJ_QUITTUNG_KAPPE_MS = kappe; });
   const { post, geladen } = await stapel(t);
   const t0 = Date.now();
   const r = await post({ kanal: 'erz/3', name: 'inst' });

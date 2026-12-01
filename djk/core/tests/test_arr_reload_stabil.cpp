@@ -189,9 +189,34 @@ void info_reset_vor_laden(Welt& w, const Treiber* r, int64_t p, int64_t vor, int
               static_cast<long long>(e.n), static_cast<long long>(e.erste), static_cast<long long>(e.letzte), e.spitze, e.rms_a);
 }
 
+// --teil k/N: run only the units u with u % N == k-1 (ctest runs N entries; no argument runs all). The units are counted in a fixed order, so the
+// parts are disjoint and their union is exactly the whole test; the unit total is pinned below, a change of the case list must change it knowingly.
+struct Teil {
+  int k = 0, n = 1;   // 0-based part, number of parts
+  int u = 0, lief = 0;   // units seen, units run
+  bool mein() {
+    const bool ja = (u++ % n) == k;
+    lief += ja;
+    return ja;
+  }
+};
+
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+  Teil teil;
+  if (argc == 3 && !std::strcmp(argv[1], "--teil")) {
+    int k = 0, n = 0;
+    if (std::sscanf(argv[2], "%d/%d", &k, &n) != 2 || n < 1 || k < 1 || k > n) {
+      std::fprintf(stderr, "usage: test_arr_reload_stabil [--teil k/N]\n");
+      return 2;
+    }
+    teil.k = k - 1;
+    teil.n = n;
+  } else if (argc != 1) {
+    std::fprintf(stderr, "usage: test_arr_reload_stabil [--teil k/N]\n");
+    return 2;
+  }
   const int64_t BIS = 40 * SPB;   // 40 beats: through the seam of the copies (beat 32)
   // swap positions (block starts): early, in the middle, shortly before the copy seam, after it
   const int64_t P[] = {6 * SPB + 1280, 15 * SPB + 5120, 31 * SPB + 4608, 33 * SPB + 768};
@@ -200,30 +225,49 @@ int main() {
     const double schwelle = variante == 0 ? 0.0 : 1e-6;
     const bool zu = variante == 1;
     std::printf("== B %s\n", variante == 0 ? "silent" : "audible, module fader -200 dB");
-    const std::unique_ptr<Treiber> r = fahre(*w, {{0, true, BTeil::keiner}}, BIS, false);
+    // run R once per part and variant, only if this part has a unit in the variant (the unit count of a variant is 12 + 1 (+ 3 info) + 1 + 1)
+    std::unique_ptr<Treiber> r;
+    auto ref = [&]() -> const Treiber* {
+      if (!r) {
+        r = fahre(*w, {{0, true, BTeil::keiner}}, BIS, false);
+        if (r) PRUEF(r->l.size() > 0);   // the reference run plays (no warp engine in this build: fall() prints SKIP, as before)
+      }
+      return r.get();
+    };
     for (int64_t p : P) {
-      const Fall f1 = fall(*w, r.get(), "1 B appears (loop + stems)", {{0, true, BTeil::keiner}, {p, true, BTeil::voll}}, zu, BIS, schwelle);
-      PRUEF(f1.l.n == 0 && f1.r.n == 0);
-      const Fall f2 = fall(*w, r.get(), "2 B grows (loop -> stems)", {{0, true, BTeil::nur_loop}, {p, true, BTeil::voll}}, zu, BIS, schwelle);
-      PRUEF(f2.l.n == 0 && f2.r.n == 0);
-      const Fall f3 = fall(*w, r.get(), "3 B goes (leeren)", {{0, true, BTeil::voll}, {p, true, BTeil::keiner}}, zu, BIS, schwelle);
-      if (!zu) PRUEF(f3.l.n == 0 && f3.r.n == 0);
-      else PRUEF(f3.l.n == 0 || (f3.l.erste >= p && f3.l.letzte < p + cdj::ARR_NAHT + 256 && f3.r.letzte < p + cdj::ARR_NAHT + 256));   // KNOWN: the tail, bounded
+      if (teil.mein()) {
+        const Fall f1 = fall(*w, ref(), "1 B appears (loop + stems)", {{0, true, BTeil::keiner}, {p, true, BTeil::voll}}, zu, BIS, schwelle);
+        PRUEF(f1.l.n == 0 && f1.r.n == 0);
+      }
+      if (teil.mein()) {
+        const Fall f2 = fall(*w, ref(), "2 B grows (loop -> stems)", {{0, true, BTeil::nur_loop}, {p, true, BTeil::voll}}, zu, BIS, schwelle);
+        PRUEF(f2.l.n == 0 && f2.r.n == 0);
+      }
+      if (teil.mein()) {
+        const Fall f3 = fall(*w, ref(), "3 B goes (leeren)", {{0, true, BTeil::voll}, {p, true, BTeil::keiner}}, zu, BIS, schwelle);
+        if (!zu) PRUEF(f3.l.n == 0 && f3.r.n == 0);
+        else PRUEF(f3.l.n == 0 || (f3.l.erste >= p && f3.l.letzte < p + cdj::ARR_NAHT + 256 && f3.r.letzte < p + cdj::ARR_NAHT + 256));   // KNOWN: the tail, bounded
+      }
     }
     if (zu)
-      for (int64_t vor : {512, 1024, 2048}) info_reset_vor_laden(*w, r.get(), P[1], vor, BIS);
-    {  // 4: one stem track of B goes, its group stays (a removed vocals track: the tail of one track)
-      const Fall f4 = fall(*w, r.get(), "4 one B stem goes", {{0, true, BTeil::voll}, {P[1], true, BTeil::ohne_stimme}}, zu, BIS, schwelle);
+      for (int64_t vor : {512, 1024, 2048})
+        if (teil.mein()) info_reset_vor_laden(*w, ref(), P[1], vor, BIS);
+    if (teil.mein()) {  // 4: one stem track of B goes, its group stays (a removed vocals track: the tail of one track)
+      const Fall f4 = fall(*w, ref(), "4 one B stem goes", {{0, true, BTeil::voll}, {P[1], true, BTeil::ohne_stimme}}, zu, BIS, schwelle);
       if (!zu) PRUEF(f4.l.n == 0 && f4.r.n == 0);
       else PRUEF(f4.l.n == 0 || (f4.l.erste >= P[1] && f4.l.letzte < P[1] + cdj::ARR_NAHT + 256));
     }
-    {  // 5: B changes every third block for 60 blocks, A never moves (the silent variant is exact; the closed one is measured only, it carries the tails of the goings)
+    if (teil.mein()) {  // 5: B changes every third block for 60 blocks, A never moves (the silent variant is exact; the closed one is measured only, it carries the tails of the goings)
       std::vector<Schritt> plan = {{0, true, BTeil::keiner}};
       const BTeil folge[] = {BTeil::nur_loop, BTeil::voll, BTeil::keiner, BTeil::voll};
       for (int i = 0; i < 60; ++i) plan.push_back({31 * SPB + 3072 + i * 3 * 256, true, folge[i % 4]});
-      const Fall f5 = fall(*w, r.get(), "5 B changes every 3rd block", plan, zu, BIS, schwelle);
+      const Fall f5 = fall(*w, ref(), "5 B changes every 3rd block", plan, zu, BIS, schwelle);
       if (!zu) PRUEF(f5.l.n == 0 && f5.r.n == 0);
     }
   }
+  // coverage: the whole test is 2 x 14 + 3 units; this part ran `lief` of them (the parts of one N are disjoint and add up to the total)
+  std::printf("TEIL %d/%d: %d of %d units\n", teil.k + 1, teil.n, teil.lief, teil.u);
+  PRUEF(teil.u == 31);
+  PRUEF(teil.lief > 0 || teil.n > teil.u);
   PRUEF_ENDE();
 }

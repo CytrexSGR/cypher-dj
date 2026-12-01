@@ -223,6 +223,13 @@ test('Negativ-Kontrolle: zustand (RPC lage) sendet 0 Nachrichten an den Kern; Po
     'leitstand:',
   );
   await warte(400);
+  // The leitstand pushes its start state (/k/ki/*, /k/led, /k/vorschlag_kanal) after the handshake; on a slow host that lands after the 400 ms
+  // above and would be counted as a result of zustand (CI 238: 26 messages). Wait until the stream has been quiet for 400 ms (at most 8 s).
+  for (let still = 0, n = -1, i = 0; still < 400 && i < 80; i++) {
+    await warte(50);
+    still = gezaehlt.length === n ? still + 50 : 0;
+    n = gezaehlt.length;
+  }
 
   try {
     const vorZustand = gezaehlt.length;

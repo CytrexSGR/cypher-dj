@@ -1,4 +1,4 @@
-// 1.15 A3 fix round: the field constants of Mixer::kanal (mixer.cpp, G_* and U_*) pinned by their EFFECT, through the Mixer. A swap of
+// 1.15 A3 fix round: the field constants of Mixer::kanal (mixer_intern.h, G_* and U_*) pinned by their EFFECT, through the Mixer. A swap of
 // two fields of the same range (hold/attack, phase_r/dc) is invisible to every table test; here each row must do its own job.
 //  (F1) gate/hold: the gate stays open for the hold time after the signal drops, then closes (hold 400 ms)
 //  (F2) gate/attack: from closed to open the gain rises over the attack time (200 ms): about -12 dB after 50 ms

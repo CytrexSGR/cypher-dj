@@ -17,7 +17,7 @@ rerun is `flaky` (listed in SUMMARY.md and flaky.txt, the gate stays green), one
 A suite that crashed, ran no test or has an unnamed failure is never rerun.
 Log formats: node TAP, pytest, ctest, cargo test, shell runner lines (`SHELL ok|FAIL <file>`).
 """
-import argparse, re, sys
+import argparse, re, shlex, sys
 from pathlib import Path
 
 
@@ -35,10 +35,11 @@ def parse_quarantaene(text):
 
 
 def grundsuite(suite):
-    """Suites that alles.sh splits keep one quarantine name: `ui-seriell-c` (a shard of the serial page tests) is `ui-seriell`, `core-langsam` (the slow stage) and `core-ruhig` (the quiet stage) are `core`, `ui-ruhig` and the packages `ui-ruhig-<n>` are `ui-seite`, `generator-ruhig` is `generator`."""
+    """Suites that alles.sh splits keep one quarantine name: `hand-2` (a part of the long suites mock_core, hand, py-contract, py-tools) is `hand`, `ui-seriell-c` (a shard of the serial page tests) is `ui-seriell`, `core-langsam` (the slow stage) and `core-ruhig` (the quiet stage) are `core`, `ui-ruhig` and the packages `ui-ruhig-<n>` are `ui-seite`, `generator-ruhig` is `generator`."""
     suite = re.sub(r"^ui-ruhig(-\d+)?$", "ui-seite", suite)   # ui-ruhig-<n>: package n of the parallel quiet stage
     suite = {"generator-ruhig": "generator"}.get(suite, suite)
-    return re.sub(r"^(ui-seriell)-[a-h]$|^(core)-(?:langsam|ruhig)$", lambda m: m.group(1) or m.group(2), suite)
+    suite = re.sub(r"^(mock_core|py-contract|py-tools|hand)-\d$", r"\1", suite)   # parts of the long suites (alles_parts.py)
+    return re.sub(r"^(ui-seriell)-[a-hj-m]$|^(core)-(?:langsam|ruhig)$", lambda m: m.group(1) or m.group(2), suite)
 
 
 def ist_quarantaene(suite, namen, quarantaene):
@@ -172,7 +173,7 @@ def lies_skips(text):
 
 def pruefe_skips(rows, decke):
     """-> ({base suite: [message]}, [note]). More skipped tests than the pinned ceiling of the base suite is red (a missing entry means ceiling 0);
-    fewer is fine and only noted. The shards of a split suite (ui-seriell-a..h, core-ruhig, ui-ruhig ...) count together."""
+    fewer is fine and only noted. The shards of a split suite (ui-seriell-a..m without i, core-ruhig, ui-ruhig ...) count together."""
     summe = {}
     for r in rows:
         g = grundsuite(r["suite"])
@@ -238,6 +239,23 @@ def cargo_einheiten(text):
     return out if ok else None
 
 
+def pytest_knoten(fehler, suite, quarantaene):
+    """The pytest arguments of the rerun: the node id of every failed test that is not quarantined. A file with an id that parse_pytest cut short at a space
+    (unbalanced `[`) is run whole instead, so is a failure that names no test (`ERROR <file>`)."""
+    ids = list(dict.fromkeys(n for n, d in fehler if not ist_quarantaene(suite, (n, d), quarantaene)))
+    ganz = {n.split("::")[0] for n in ids if "::" not in n or n.count("[") != n.count("]")}
+    return [n for n in ids if n.split("::")[0] not in ganz] + sorted(ganz)
+
+
+def node_muster(fehler, suite, quarantaene):
+    """JS regex for --test-name-pattern that selects the top-level tests (or suites: their subtests run with them) that failed, or None when a top-level name
+    is a file (it failed as a whole): then the files run whole."""
+    tops = list(dict.fromkeys(d for n, d in fehler if not ist_quarantaene(suite, (n, d), quarantaene)))
+    if not tops or any(re.search(r"\.m?[jt]s$", t) for t in tops):
+        return None
+    return "^(?:" + "|".join(re.sub(r"[.*+?^${}()|[\]\\/]", r"\\\g<0>", t) for t in tops) + ")$"
+
+
 def rerun_plan(ziel, quarantaene, grenze=RERUN_GRENZE):
     """-> (plan, einheiten, cap). plan: {suite: dict(kind, units, namen)}; einheiten: number of failed units over all suites; cap: True when more than
     `grenze` (then plan is empty: no rerun, the gate is red). Only suites with named failures and a unit for every one of them are rerun."""
@@ -265,6 +283,10 @@ def rerun_plan(ziel, quarantaene, grenze=RERUN_GRENZE):
         gesamt += len(units or h)
         if units:
             plan[suite] = dict(kind=kind, units=units, namen=list(dict.fromkeys(h)))
+            if kind == "pytest":
+                plan[suite]["knoten"] = pytest_knoten(fehler, suite, quarantaene)
+            elif kind == "node":
+                plan[suite]["muster"] = node_muster(fehler, suite, quarantaene)
     if gesamt > grenze:
         return {}, gesamt, True
     return plan, gesamt, False
@@ -274,7 +296,8 @@ def schreibe_rerun(ziel, plan):
     """The files alles.sh reads: rerun/plan.txt (`suite kind`), rerun/betr/<suite>.txt (node, pytest), rerun/<suite>.einheiten, rerun/<suite>.namen."""
     d = Path(ziel) / "rerun"
     (d / "betr").mkdir(parents=True, exist_ok=True)
-    for f in list(d.glob("*")):
+    (d / "knoten").mkdir(exist_ok=True)
+    for f in list(d.glob("*")) + list((d / "knoten").glob("*")):
         if f.is_file():
             f.unlink()
     zeilen = []
@@ -283,6 +306,10 @@ def schreibe_rerun(ziel, plan):
         (d / f"{suite}.namen").write_text("\n".join(e["namen"]) + "\n")
         if e["kind"] in ("node", "pytest"):
             (d / "betr" / f"{suite}.txt").write_text("\n".join(e["units"]) + "\n")
+            if e.get("knoten"):   # one test at a time: node ids, quoted because alles.sh joins the lines and bash -c parses them
+                (d / "knoten" / f"{suite}.txt").write_text("\n".join(shlex.quote(k) for k in e["knoten"]) + "\n")
+            if e.get("muster"):
+                (d / f"{suite}.muster").write_text(e["muster"])
         elif e["kind"] == "ctest":
             (d / f"{suite}.einheiten").write_text("\n".join(e["units"]) + "\n")
         elif e["kind"] == "cargo":

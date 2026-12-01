@@ -157,8 +157,10 @@ test('TRACKER_VORLAGEN: both templates have four tracks and a text', () => {
   assert.ok(TRACKER_VORLAGEN.every((v) => v.text.length > 10 && v.tempo_bpm === 125));
 });
 
-test('track level: the 8-BIT template sits at -9 dB per track (offline render: the master limiter took 2.0 dB off at -6 and nothing at -9), CHIP stays at -6', () => {
+test('track level: the 8-BIT template sits at -11 dB per track (offline master peak -2.3 dBFS at -9 dB, target below -3), CHIP stays at -6', () => {
   const pegel = (id) => bau(id).spuren.map((s) => s.fader_db);
-  assert.deepEqual(pegel('8bit-4kanal'), [-9, -9, -9, -9]);
+  assert.deepEqual(pegel('8bit-4kanal'), [-11, -11, -11, -11]);
   assert.deepEqual(pegel('chip'), [-6, -6, -6, -6]);
+  // the limiter is idle at -9 dB, so the master peak moves 1:1 with the track level: -2.3 dBFS measured at -9 dB
+  assert.ok(-2.3 + (pegel('8bit-4kanal')[0] - -9) < -3, 'predicted master peak below -3 dBFS');
 });

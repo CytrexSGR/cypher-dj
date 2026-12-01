@@ -4,7 +4,7 @@
 //
 // Markup: div[data-w="kit-dialog"] appended to the SOUND region, hidden when closed. It holds input[data-w="kit-name"] (the kit name), one
 // div[data-w="kit-klang"][data-scheibe=<0-based>] per slice (span kit-nr = slice number, input kit-bank with a datalist, span kit-voll = "bd:1 · note 37",
-// button kit-hoeren "▶", span kit-lang for a slice longer than 10 s), p[data-w="kit-text"] and the buttons kit-schreiben "WRITE KIT", kit-spur
+// button kit-hoeren "▶", span kit-lang for a slice longer than 60 s), p[data-w="kit-text"] and the buttons kit-schreiben "WRITE KIT", kit-spur
 // "KIT TO TRACK", kit-zu "CLOSE". The user edits the bank only; the number follows from the slice order (the numbers of a bank run 0, 1, 2 ...).
 // The dialog closes when the selected track or its cut changes (also the same cut with other bounds, ctx.beiSchnittGeaendert), or the module changes, and sends nothing more after that. UI texts English.
 import { neueSpurBefehl, NEU_TEXT } from './tracks.js';
@@ -19,7 +19,7 @@ export const KIT_TEXT = {
   zu: 'CLOSE', zuTitel: 'Close this dialog',
   laedt: 'Reading the proposal…',
   hinweis: 'The banks are proposed from the sound of each slice. Change them as you like; a kit name that exists is refused.',
-  zuLang: 'Longer than 10 s: remove it from the selection',
+  zuLang: 'Longer than 60 s: remove it from the selection',
   bankFalsch: 'A bank is a to z, 0 to 9 and _, starting with a letter, at most 16 characters; the number is given in slice order',
   nameFalsch: 'A kit name is a to z, 0 to 9, _ and -, 1 to 32 characters',
   nichtGelegt: 'The track could not be added',

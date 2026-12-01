@@ -83,8 +83,10 @@ struct Bau {
   std::vector<L> ls;
   struct FXL { int spur; std::vector<cdj::ArrFxPunkt> bend, pegel; };   // tracker task 16: the bend and pegel events of a bk track
   std::vector<FXL> fxl;
-  struct RL { int ret; std::vector<cdj::ArrAutoPunkt> p; };   // return fader automation (cypherdj-arr/3): the fader lane of return `ret` (1..ARR_RETURNS); the return exists then (ret_da)
+  struct RL { int ret; std::vector<cdj::ArrAutoPunkt> p; uint8_t feld = cdj::ARR_AUTO_FADER; };   // return automation (cypherdj-arr/3): the fader or pan lane of return `ret` (1..ARR_RETURNS); the return exists then (ret_da)
   std::vector<RL> rls;
+  struct GL { int grp; std::vector<cdj::ArrAutoPunkt> p; };   // group fader automation (cypherdj-arr/3): the fader lane of group `grp` (1..ARR_GRUPPEN)
+  std::vector<GL> gls;
   struct KL { int strip; int stufe, param, makro; std::vector<cdj::ArrAutoPunkt> p; };   // 1.12 slice 6: an insert-parameter or rack-macro lane of the strip with this chain index
   std::vector<KL> kls;
   explicit Bau(int64_t nr = 1) { s->nr = nr; }
@@ -157,9 +159,14 @@ struct Bau {
   }
   Bau& ret_dj(int r, int nr) { s->ret_da[r - 1] = true; s->ret_dj[r - 1] = static_cast<uint8_t>(nr); s->live = true; return *this; }   // loop deck channel strip KZ3: return r exists and leads into DJ channel nr (1..4); the head flag live is set (the loader requires it)
   Bau& ret(int r) { s->ret_da[r - 1] = true; return *this; }   // return r exists (ret_da), without a lane
-  // Return fader automation: the fader lane of return r (1..4), points as lane(); sets ret_da of the return. At most one per return.
-  Bau& ret_lane(int r, std::vector<cdj::ArrAutoPunkt> p) {
-    rls.push_back({r, std::move(p)});
+  // Return automation: the fader (or with feld ARR_AUTO_PAN the pan) lane of return r (1..8), points as lane(); sets ret_da of the return. At most one each per return.
+  Bau& ret_lane(int r, std::vector<cdj::ArrAutoPunkt> p, uint8_t feld = cdj::ARR_AUTO_FADER) {   // feld ARR_AUTO_FADER or ARR_AUTO_PAN (-1..1)
+    rls.push_back({r, std::move(p), feld});
+    return *this;
+  }
+  // Group fader automation: the fader lane of group g (1..ARR_GRUPPEN), points as lane(). At most one per group; the group is used only if a track routes into it (ausgang).
+  Bau& grp_lane(int g, std::vector<cdj::ArrAutoPunkt> p) {
+    gls.push_back({g, std::move(p)});
     return *this;
   }
   // 1.12 slice 6: a lane on stage `stufe` parameter `param` of the strip with chain index `strip` (track nr - 1, group ARR_SPUREN + g - 1, PM ARR_KETTE_PM, return ARR_KETTE_RET0 + r - 1)
@@ -188,6 +195,7 @@ struct Bau {
     for (const L& l : ls) n_ap += l.p.size();
     for (const KL& l : kls) n_ap += l.p.size();
     for (const RL& l : rls) n_ap += l.p.size();
+    for (const GL& l : gls) n_ap += l.p.size();
     s->auto_lane_liste.reserve(ls.size());   // Automation Slice 1: pointers into these vectors, they never grow afterwards
     s->auto_punkte.reserve(n_ap);
     size_t n_hk = 0;
@@ -281,16 +289,27 @@ struct Bau {
           ++s->n_auto_lanes;
         }
     }
-    for (const RL& l : rls) {   // return fader lanes: after the track lanes, like the loader (returns come last)
+    for (const RL& l : rls) {   // return fader and pan lanes: after the track lanes, like the loader (returns come last)
+      const size_t p0 = s->auto_punkte.size();
+      s->auto_punkte.insert(s->auto_punkte.end(), l.p.begin(), l.p.end());
+      cdj::ArrAutoLane al{};
+      al.ziel = l.feld;
+      al.n = static_cast<int>(l.p.size());
+      al.p = s->auto_punkte.data() + p0;
+      (l.feld == cdj::ARR_AUTO_PAN ? s->ret_pan : s->ret_fader)[l.ret - 1] = al;
+      (l.feld == cdj::ARR_AUTO_PAN ? s->ret_pan_da : s->ret_fader_da)[l.ret - 1] = true;
+      s->ret_da[l.ret - 1] = true;
+      ++s->n_auto_lanes;
+    }
+    for (const GL& l : gls) {   // group fader lanes: after the return lanes, like the loader
       const size_t p0 = s->auto_punkte.size();
       s->auto_punkte.insert(s->auto_punkte.end(), l.p.begin(), l.p.end());
       cdj::ArrAutoLane al{};
       al.ziel = cdj::ARR_AUTO_FADER;
       al.n = static_cast<int>(l.p.size());
       al.p = s->auto_punkte.data() + p0;
-      s->ret_fader[l.ret - 1] = al;
-      s->ret_fader_da[l.ret - 1] = true;
-      s->ret_da[l.ret - 1] = true;
+      s->grp_fader[l.grp - 1] = al;
+      s->grp_fader_da[l.grp - 1] = true;
       ++s->n_auto_lanes;
     }
     for (const KL& l : kls) {   // 1.12 slice 6: the insert and rack lanes behind the track lanes

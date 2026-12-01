@@ -1,4 +1,4 @@
-// E3 Task 7: Verlaufs-Deckel MAX_BEWEGT. Projekt öffnen setzt bei 32 Spuren 4 * 32 Spur-Regler plus 16 erz/4-Regler
+// E3 Task 7: Verlaufs-Deckel MAX_BEWEGT. Projekt öffnen setzt bei 32 Spuren 4 * 32 Spur-Regler plus 16 pad/1-Regler
 // in einem Zyklus (dauer_beats = 0, Politik 1); jeder braucht einen Verlauf-Slot, sonst erfährt der Mixer nichts (still).
 // Vorlage: ~/messungen/2026-10-20-e3-karte/messung/bewegt.cpp.
 #include <algorithm>
@@ -43,9 +43,9 @@ void fahre(Stellwerk& sw, SimUhr& uhr, const std::vector<Soll>& soll, std::set<i
 
 std::vector<Soll> projekt_oeffnen() {
   std::vector<Soll> soll;
-  const char* e4[] = {"erz/4/fader", "erz/4/trim", "erz/4/eq/tief", "erz/4/eq/mitte", "erz/4/eq/hoch", "erz/4/kill/tief",
-                      "erz/4/kill/mitte", "erz/4/kill/hoch", "erz/4/filter", "erz/4/komp/an", "erz/4/send/1", "erz/4/send/2",
-                      "erz/4/send/3", "erz/4/send/4", "erz/4/ziel", "erz/4/xseite"};
+  const char* e4[] = {"pad/1/fader", "pad/1/trim", "pad/1/eq/tief", "pad/1/eq/mitte", "pad/1/eq/hoch", "pad/1/kill/tief",
+                      "pad/1/kill/mitte", "pad/1/kill/hoch", "pad/1/filter", "pad/1/komp/an", "pad/1/send/1", "pad/1/send/2",
+                      "pad/1/send/3", "pad/1/send/4", "pad/1/ziel", "pad/1/xseite"};
   for (const char* p : e4) soll.push_back({p, std::strstr(p, "send") ? -200.0f : (std::strstr(p, "xseite") ? 1.0f : 0.0f)});
   for (int n = 1; n <= SPUR_REGLER_SPUREN_ALT; ++n) {
     char p[32];
@@ -164,7 +164,7 @@ FALL(projekt_oeffnen_mit_gruppen_177_regler_alle_mit_verlauf) {
 // ---- 1.10 Slice 3 (plan F5, I16, I21): opening the maximum project sets 381 controls; the Teile ceiling is 256 ----
 
 namespace {
-// the maximum project: erz/4 (16), 32 tracks x 4, 8 groups x 4, pm/fader, 128 + 32 sends, 16 return controls, 28 hall values
+// the maximum project: pad/1 (16), 32 tracks x 4, 8 groups x 4, pm/fader, 128 + 32 sends, 16 return controls, 28 hall values
 std::vector<Soll> maximalprojekt_oeffnen() {
   std::vector<Soll> soll = projekt_oeffnen();
   for (int n = 1; n <= GRP_REGLER_GRUPPEN; ++n) {

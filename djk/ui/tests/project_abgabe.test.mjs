@@ -41,7 +41,7 @@ test('abgabeArgumente builds the documented vectors', () => {
   assert.deepEqual(abgabeArgumente({ format: 'wav', bits: 16, rate_hz: 48000, dither: 'aus' }, 'in.wav', 'out.teil'),
     [...kopf, '-af', 'aresample=48000:resampler=soxr:precision=28', '-c:a', 'pcm_s16le', '-f', 'wav', 'out.teil']);
   assert.deepEqual(abgabeArgumente({ format: 'wav', bits: 32, rate_hz: 96000 }, 'in.wav', 'out.teil', { title: 'T' }),
-    [...kopf, '-af', 'aresample=96000:resampler=soxr:precision=28', '-c:a', 'pcm_f32le', '-f', 'wav', '-metadata', 'title=T', '-write_bext', '1', 'out.teil']);
+    [...kopf, '-af', 'aresample=96000:resampler=soxr:precision=28', '-c:a', 'pcm_f32le', '-f', 'wav', '-metadata', 'title=T', 'out.teil']);
   assert.deepEqual(abgabeArgumente({ format: 'flac', bits: 24, rate_hz: 44100 }, 'in.wav', 'out.teil'),
     [...kopf, '-af', 'aresample=44100:resampler=soxr:precision=28', '-c:a', 'flac', '-compression_level', '8', '-sample_fmt', 's32', '-bits_per_raw_sample', '24', '-f', 'flac', 'out.teil']);
   assert.deepEqual(abgabeArgumente({ format: 'flac', bits: 16, rate_hz: 44100, dither: 'tpdf' }, 'in.wav', 'out.teil').slice(8),

@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Oberflaeche } from '../server.ts';
 import { schreibeLeerenRing } from './support/ring.mjs';
-import { K, TEST_INSTANZ, belegeTestInstanz } from './support/instance.mjs';
+import { K, TEST_INSTANZ, belegeTestInstanz, starteOberflaeche } from './support/instance.mjs';
 
 belegeTestInstanz();
 const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
@@ -25,7 +25,7 @@ async function start(t, hand) {
     geraete: { konfigPfad: path.join(tmp('kt-ger-'), 'geraete.json'), kantenPfad: path.join(tmp('kt-ger-'), 'eingaenge-kanten'), cacheMs: 0, erkenne: async () => ({ audio: [], midi: [] }) },
     lernen: { ordner: path.join(tmp('kt-lern-'), 'controller'), geraeteKonfig: path.join(tmp('kt-lern-'), 'geraete.json') }, log: (z) => log.push(z),
     });
-  await o.starte();
+  await starteOberflaeche(o);
   t.after(async () => {
     await o.stoppe();
     if (alt === undefined) delete process.env.CYPHERDJ_INSTANZ; else process.env.CYPHERDJ_INSTANZ = alt;

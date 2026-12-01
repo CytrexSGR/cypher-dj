@@ -5,12 +5,13 @@
 #   zeile PATH NUMBER      one row set with the OSC message of the hand's server path (/k/teil, quelle andreas, a beat ahead)
 # Strict grammar, the same in cost25.sh, cost25_sender.py and cost25.cpp: '#' comments and blank lines only; unknown keyword, wrong token
 # count, malformed or non-numeric value, CR/VT/FF outside a comment (CRLF files), a line before the first layout, duplicate layout/key/path are errors (exit 4). Row counts are
-# pinned in all three: aus 0, limiter-gebaut 4, typisch 19, voll 76.
+# pinned in all three: aus 0, limiter-gebaut 4, typisch 19, voll 49.
 # Paths and ranges: docs/architecture/stand/mix-werkzeuge.md and the 345-row table (plan A, section 3); every value is inside its range.
 # aus             tools off, all rows at default, limiters not built (kanal_limiter_vorhalt_ms 0): today's cost
 # limiter-gebaut  limiters built (vorhalt 5 ms), all four lim/an explicitly 0: the pure cost of the latency account
 # typisch         2 gates (hard), 4 utilities, 1 multiband compressing, 1 limiter (no true peak), spectrum on master
-# voll            13 gates (ratio mode), 17 utilities with bass mono, 4 multibands compressing, 4 limiters with true peak, spectrum
+# voll            4 gates (ratio mode, every container), 8 utilities with bass mono (4 containers, 4 buses), 4 multibands compressing, 4 limiters with true peak, spectrum
+#                 (K9: the tools sit on deck/1, deck/2, pad/1, pad/2 and bus/1..4 only, see tool_controls.h; spektrum/kanal is 0..9, 9 = master sum)
 
 layout aus
 # no rows
@@ -47,49 +48,22 @@ zeile bus/1/mb/mitte/schwelle -24
 zeile bus/1/mb/hoch/ratio 3
 zeile bus/1/mb/hoch/schwelle -24
 zeile bus/1/lim/an 1
-zeile spektrum/kanal 19
+zeile spektrum/kanal 9
 
 layout voll
-# 13 gates ratio mode, 17 utilities bass mono, 4 multibands compressing, 4 limiters true peak, spectrum master
+# 4 gates ratio mode, 8 utilities bass mono, 4 multibands compressing, 4 limiters true peak, spectrum master
 konfig kanal_limiter_vorhalt_ms 5
 konfig kanal_limiter_echtspitze true
 zeile deck/1/gate/an 1
 zeile deck/1/gate/ratio 4
 zeile deck/2/gate/an 1
 zeile deck/2/gate/ratio 4
-zeile deck/3/gate/an 1
-zeile deck/3/gate/ratio 4
-zeile deck/4/gate/an 1
-zeile deck/4/gate/ratio 4
-zeile erz/1/gate/an 1
-zeile erz/1/gate/ratio 4
-zeile erz/2/gate/an 1
-zeile erz/2/gate/ratio 4
-zeile erz/3/gate/an 1
-zeile erz/3/gate/ratio 4
-zeile erz/4/gate/an 1
-zeile erz/4/gate/ratio 4
-zeile erz/5/gate/an 1
-zeile erz/5/gate/ratio 4
-zeile erz/6/gate/an 1
-zeile erz/6/gate/ratio 4
-zeile erz/7/gate/an 1
-zeile erz/7/gate/ratio 4
 zeile pad/1/gate/an 1
 zeile pad/1/gate/ratio 4
 zeile pad/2/gate/an 1
 zeile pad/2/gate/ratio 4
 zeile deck/1/util/bassmono 120
 zeile deck/2/util/bassmono 120
-zeile deck/3/util/bassmono 120
-zeile deck/4/util/bassmono 120
-zeile erz/1/util/bassmono 120
-zeile erz/2/util/bassmono 120
-zeile erz/3/util/bassmono 120
-zeile erz/4/util/bassmono 120
-zeile erz/5/util/bassmono 120
-zeile erz/6/util/bassmono 120
-zeile erz/7/util/bassmono 120
 zeile pad/1/util/bassmono 120
 zeile pad/2/util/bassmono 120
 zeile bus/1/util/bassmono 120
@@ -128,4 +102,4 @@ zeile bus/4/mb/mitte/schwelle -30
 zeile bus/4/mb/hoch/ratio 4
 zeile bus/4/mb/hoch/schwelle -30
 zeile bus/4/lim/an 1
-zeile spektrum/kanal 19
+zeile spektrum/kanal 9

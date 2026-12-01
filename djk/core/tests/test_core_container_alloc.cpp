@@ -2,7 +2,7 @@
 //  - a playing deck 1 and deck 3 (player buffers, stage 1 quellen_block),
 //  - a stream track in a group on DJ output 3 (stream buffer) and a group on DJ output 1 (module pair),
 //  - the four containers switching art (player, module, nothing) every 150 cycles, so blends run in all of them,
-//  - a compressor keyed by deck/1 (key read from the player buffer).
+//  - a compressor keyed by deck/1 (P3 T1: the key follows the art of container A; during a blend it is a weighted copy in the kernel's own buffer, counted below).
 // Counted only inside kern->zyklus() (alloc_intercept.h); the snapshot is built outside. Positive control: a malloc is counted.
 // Under ASan/TSan the guard is missing: then "skipped", never "passed".
 #include <cmath>
@@ -61,6 +61,7 @@ int main() {
 
   long im_zyklus = 0;
   int wechsel = 0;
+  int key_in_blende = 0;   // cycles that ended with container A inside a blend: Kern::container_schluessel wrote the weighted key copy of A inside the guarded window
   const int arten[3] = {2, 0, 1};
   for (int i = 0; i < 2400; ++i) {
     if (i % 150 == 0) {   // every container changes its art, staggered, so some blend is running nearly all the time
@@ -83,6 +84,10 @@ int main() {
     abfang_an();
     x.kern->zyklus(N, n0 * 20833);
     im_zyklus += abfang_aus();
+    {
+      const int gp = x.kern->container_gewicht_player(0);
+      if (gp > 0 && gp < cdj::CONTAINER_BLENDE) ++key_in_blende;
+    }
     cdj::Ereignis e;
     while (x.ere->hole(e))
       if (e.art == cdj::Ereignis::ARR_ALT) cdj::gib_wiedergabe(static_cast<cdj::ArrSnapshot*>(const_cast<void*>(e.zeiger)), x.cache);
@@ -93,7 +98,9 @@ int main() {
   std::free(p);
   int art_ok = 0;
   for (int c = 0; c < 4; ++c) art_ok += x.kern->container_art(c) >= 0 && x.kern->container_art(c) <= 2;
-  std::printf("container_alloc: %ld allocations in 2400 cycles with %d art changes, positive control %ld\n", im_zyklus, wechsel, positiv);
+  std::printf("container_alloc: %ld allocations in 2400 cycles with %d art changes, positive control %ld, cycles ending inside a blend of A (weighted key copy) %d\n", im_zyklus, wechsel, positiv,
+              key_in_blende);
+  PRUEF(key_in_blende > 0);
   PRUEF(positiv >= 1);
   PRUEF(wechsel >= 64);
   PRUEF(art_ok == 4);

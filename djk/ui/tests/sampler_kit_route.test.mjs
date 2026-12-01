@@ -24,7 +24,7 @@ function schreibeLoop(loops, name, beats) {
   fs.writeFileSync(path.join(loops, name, 'loop.f32'), Buffer.from(f.buffer));
   fs.writeFileSync(path.join(loops, name, 'loop.json'), JSON.stringify({ schema: 1, bpm: 128, beats, frames, datei: 'loop.f32', quelle: 'test', erstellt: '2026-11-16T10:00:00Z' }));
 }
-// a cut written by hand (frames of a slice = bounds), for the case that no source makes: a slice longer than 10 s
+// a cut written by hand (frames of a slice = bounds), for the case that no source makes: a slice longer than 60 s
 function schreibeSchnitt(d, id, grenzen) {
   fs.mkdirSync(path.join(d.sampler, id), { recursive: true });
   fs.mkdirSync(path.join(d.bk, 'samples'), { recursive: true });
@@ -137,8 +137,8 @@ test('refusals: existing kit, too long, Stop Cypher, unknown key', async (t) => 
   await nein({ id: 'nix-0000', scheiben: [0] }, 404, 'schnitt_unbekannt');
   await nein({ id, scheiben: [9] }, 400, 'argument_ungueltig');
   await nein({ id, scheiben: [] }, 400, 'argument_ungueltig');
-  // a slice longer than 10 s: the proposal marks it, the writer refuses it and writes nothing
-  schreibeSchnitt(z.d, 'long-0001', [0, 480001, 480011]);
+  // a slice longer than 60 s: the proposal marks it, the writer refuses it and writes nothing
+  schreibeSchnitt(z.d, 'long-0001', [0, 2880001, 2880011]);
   const v = (await ruf(z.url, 'GET', '/sampler/kit/vorschlag?id=long-0001&scheiben=0,1')).j;
   assert.deepEqual(v.klaenge.map((k) => k.zu_lang), [true, false]);
   await nein({ id: 'long-0001', scheiben: [0, 1], kit: 'lang' }, 400, 'klang_zu_lang', undefined, 'slice 1');

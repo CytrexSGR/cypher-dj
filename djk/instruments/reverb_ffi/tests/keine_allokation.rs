@@ -1,20 +1,31 @@
 //! Echtzeit-Gegenprobe für den Kern: block, setze und leeren fordern keinen Speicher an; neu schon (Positivkontrolle).
 use hall_ffi::*;
 use std::alloc::{GlobalAlloc, Layout, System};
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 struct Zaehler;
-static ANFORDERUNGEN: AtomicUsize = AtomicUsize::new(0);
+// Der Zähler gehört dem Test-Thread, nicht dem Prozess: libtests Haupt-Thread allokiert nebenher (Test starten, auf das
+// Ergebnis warten), und ein globaler Zähler schrieb das dem Echtzeitpfad gut. Das war selten (2 bis 4 Anforderungen in
+// einem von einigen hundert Läufen, häufiger unter Last) und traf jedes Mal eine andere Datei. const-initialisierte Cell
+// ohne Destruktor: das Lesen im Allokator selbst allokiert nicht.
+thread_local! {
+    static ANFORDERUNGEN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+fn zaehle() {
+    let _ = ANFORDERUNGEN.try_with(|c| c.set(c.get() + 1));
+}
+fn angefordert() -> usize {
+    ANFORDERUNGEN.with(|c| c.get())
+}
 unsafe impl GlobalAlloc for Zaehler {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
-        ANFORDERUNGEN.fetch_add(1, Ordering::SeqCst);
+        zaehle();
         System.alloc(l)
     }
     unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
         System.dealloc(p, l)
     }
     unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
-        ANFORDERUNGEN.fetch_add(1, Ordering::SeqCst);
+        zaehle();
         System.realloc(p, l, n)
     }
 }
@@ -23,13 +34,13 @@ static A: Zaehler = Zaehler;
 
 #[test]
 fn echtzeitpfad_allokiert_nicht() {
-    let vor = ANFORDERUNGEN.load(Ordering::SeqCst);
+    let vor = angefordert();
     let h = cypher_hall_neu(48000.0);
     assert!(!h.is_null());
-    assert!(ANFORDERUNGEN.load(Ordering::SeqCst) > vor, "Positivkontrolle: neu muss allokieren, sonst ist der Zähler blind");
+    assert!(angefordert() > vor, "Positivkontrolle: neu muss allokieren, sonst ist der Zähler blind");
     let (mut il, mut ir, mut ol, mut or) = (vec![0f32; 256], vec![0f32; 256], vec![0f32; 256], vec![0f32; 256]);
     let mut e = cypher_hall_vorgabe();
-    let start = ANFORDERUNGEN.load(Ordering::SeqCst);
+    let start = angefordert();
     let mut z = 1u32;
     for b in 0..400 {
         for i in 0..256 {
@@ -50,7 +61,7 @@ fn echtzeitpfad_allokiert_nicht() {
         }
         unsafe { cypher_hall_block(h, il.as_ptr(), ir.as_ptr(), ol.as_mut_ptr(), or.as_mut_ptr(), 256) };
     }
-    let danach = ANFORDERUNGEN.load(Ordering::SeqCst);
+    let danach = angefordert();
     unsafe { cypher_hall_frei(h) };
     assert_eq!(danach - start, 0, "Allokationen im Echtzeitpfad: {}", danach - start);
     assert!(ol.iter().any(|v| *v != 0.0), "Positivkontrolle: der Hall liefert Signal");

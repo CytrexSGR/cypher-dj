@@ -192,7 +192,7 @@ test('Lautheit G3: Solo auf Spur 2 macht Spur 1 stumm (kein Render), Spur 2 wird
   assert.equal(renderAufrufe(a).length, 3, 'ohne Solo: zwei Spuren und die Summe');
 });
 
-// 1.10 Gesamtreview M2: die Vorprüfung rechnet Solo wie der Mischer (arr_output.cpp Schritt 1: solo_irgendwo && !solo && !gruppe_solo).
+// 1.10 Gesamtreview M2: die Vorprüfung rechnet Solo wie der Mischer (arr_mischen_track.cpp Schritt 1: solo_irgendwo && !solo && !gruppe_solo).
 test('Lautheit 1.10: Solo auf einer Gruppe macht Spuren außerhalb stumm und lässt ihre Mitglieder klingen; Spur-Solo daneben hält Gruppen-Mitglieder', async (t) => {
   const a = await aufbau(t, { tempo: 120 });
   await a.aendern([{ befehl: 'gruppenspur_neu', name: 'G', mitglieder: ['s2'] }], 'Gruppe');
@@ -235,7 +235,7 @@ test('S2 T5 AK9: the single render of track A carries no lanes of track B but it
   const einzel = (n) => einzelAufruf(aufrufe, n);
   assert.deepEqual(ziele(einzel(1), 1), ['pan'], 'track A keeps its own lane');
   assert.deepEqual(ziele(einzel(1), 2), [], 'no lane of track B in the render of track A');
-  assert.equal('auto' in spurW(einzel(1), 2), false);
+  assert.equal(spurW(einzel(1), 2), undefined, 'track B is not in the reduced render of track A');
   assert.deepEqual(ziele(einzel(2), 2), ['mute', 'fader'], 'track B keeps its own lanes in its own render');
   assert.deepEqual(ziele(einzel(2), 1), [], 'no lane of track A in the render of track B');
   const summe = summeAufruf(aufrufe);

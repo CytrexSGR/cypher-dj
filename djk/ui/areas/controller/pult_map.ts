@@ -5,8 +5,8 @@
 //     one (<device>.aufgeloest.json) and loads it into the core (/k/mapping with that name)
 //   - the module or its strom tracks move (every project change), or the core restarts: the map is resolved and loaded again, when it differs from the loaded one
 //   - no module placed: the plain map is loaded again (the entries stay skipped, the strips do nothing)
-// The learn tables (lernen.json, lernen-<k>.json) are NOT resolved here: the core derives the slot of a table from the exact file name (net.cpp lern_slot),
-// so a resolved copy needs a name the core does not know yet.
+// The learn tables (lernen.json, lernen-2..8.json) are resolved the same way: a table with erz/<n> entries gets a copy <name>.aufgeloest.json, which the core
+// takes for the slot of its table (net.cpp lern_slot accepts the suffix); a table without a resolvable entry, or without a module, is left alone.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { BereichKontext } from '../../http/router.ts';
@@ -38,6 +38,8 @@ export function loeseKarte(quelle: unknown, p: Projekt | null, graphKind: (kanal
   return { karte: { ...k, eintraege }, aufgeloest, verworfen };
 }
 
+const LERN_TABELLEN = ['lernen', ...[2, 3, 4, 5, 6, 7, 8].map((k) => `lernen-${k}`)];
+
 const modulPlatziert = (p: Projekt | null): boolean => !!p && !!p.live && (() => { const g = strudelGruppe(p); return !!g && platzVonGruppe(p, g.id) !== null; })();
 
 export interface PultKarteOptionen {
@@ -47,7 +49,7 @@ export interface PultKarteOptionen {
 }
 
 export class PultKarte {
-  private geladen = 'einfach';   // what the core holds: 'einfach' (the plain map, as at its start) or the text of the resolved map
+  private geladen = new Map<string, string>();   // per map name, what the core holds: 'einfach' (the plain map, as at its start; also when absent) or the text of the resolved map
   private kette: Promise<unknown> = Promise.resolve();
   private readonly ctx: Pick<BereichKontext, 'sende' | 'warteQuittung' | 'log' | 'projekt'>;
   private readonly opt: PultKarteOptionen;
@@ -67,16 +69,42 @@ export class PultKarte {
     return lauf;
   }
 
+  /** The name the learn flow sends to the core for one learn table (lernen, lernen-2..8): the table is resolved fresh from its file on every call (a learn
+   *  write has just made it newer than any copy), the copy <name>.aufgeloest.json is written and its name returned; the plain name when no module is placed,
+   *  no entry resolves, or the file is unreadable. */
+  lernName(name: string): string {
+    const p = this.ctx.projekt?.() ?? null;
+    if (!modulPlatziert(p)) return name;
+    try {
+      const r = loeseKarte(JSON.parse(fs.readFileSync(path.join(this.opt.ordner, `${name}.json`), 'utf8')), p, this.opt.graphArt);
+      if (r.aufgeloest === 0) return name;
+      schreibeAtomar(path.join(this.opt.ordner, `${name}${AUFGELOEST}.json`), JSON.stringify(r.karte));
+      return name + AUFGELOEST;
+    } catch (e) { this.ctx.log({ typ: 'pult_karte', geraet: name, fehler: (e as Error).message }); return name; }
+  }
+
   /** The core restarted: it holds the plain map again. */
   ereignis(adresse: string, _f: Record<string, unknown>): void {
     if (adresse !== '/e/neustart') return;
-    this.geladen = 'einfach';
+    this.geladen.clear();
     void this.abgleich();
   }
 
   private async gleiche(erzwingen: boolean): Promise<{ status: number; grund: string } | null> {
     const geraet = this.opt.pult();
     if (!geraet) return null;
+    const q = await this.gleicheKarte(geraet, erzwingen, true);
+    for (const name of LERN_TABELLEN) {
+      if (!fs.existsSync(path.join(this.opt.ordner, `${name}.json`))) continue;
+      await this.gleicheKarte(name, erzwingen, false);
+    }
+    return q;
+  }
+
+  /** One map file: the plain name or its resolved copy is loaded, when it differs from what the core holds. `basis`: a missing or unreadable file is a
+   *  logged refusal; a learn table without a resolvable entry loads nothing (the learn flow loads the plain one itself). */
+  private async gleicheKarte(geraet: string, erzwingen: boolean, basis: boolean): Promise<{ status: number; grund: string } | null> {
+    const bisher = this.geladen.get(geraet) ?? 'einfach';
     let text = 'einfach', name = geraet;
     let quelle: unknown = null;
     if (modulPlatziert(this.ctx.projekt?.() ?? null)) {
@@ -84,10 +112,11 @@ export class PultKarte {
       const r = loeseKarte(quelle, this.ctx.projekt?.() ?? null, this.opt.graphArt);
       if (r.aufgeloest > 0) { text = JSON.stringify(r.karte); name = geraet + AUFGELOEST; }
     }
-    if (!erzwingen && text === this.geladen) return null;
+    if (!basis && text === 'einfach' && bisher === 'einfach') return null;
+    if (!erzwingen && text === bisher) return null;
     if (name !== geraet) schreibeAtomar(path.join(this.opt.ordner, `${name}.json`), text);
     const q = await this.ctx.warteQuittung(this.ctx.sende('/k/mapping', { geraet: name }));
-    if (q && (q.status === 3 || q.status === 5)) this.geladen = text;   // a refusal or silence: tried again at the next change
+    if (q && (q.status === 3 || q.status === 5)) this.geladen.set(geraet, text);   // a refusal or silence: tried again at the next change
     return q;
   }
 }

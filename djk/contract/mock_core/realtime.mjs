@@ -46,8 +46,8 @@ for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { for (const k of
 export function instanzK() {
   const i = process.env.CYPHERDJ_INSTANZ ?? '';
   if (i === '') return 0;
-  if (!/^[a-i]$/.test(i)) throw new Error(`CYPHERDJ_INSTANZ=${i}: erlaubt sind a bis i oder leer`);
-  return 'abcdefghi'.indexOf(i) + 1;
+  if (!/^[a-m]$/.test(i)) throw new Error(`CYPHERDJ_INSTANZ=${i}: erlaubt sind a bis m oder leer`);   // j..m: the page-test shards of alles.sh
+  return 'abcdefghijklm'.indexOf(i) + 1;
 }
 
 function feldIndex(adresse) {

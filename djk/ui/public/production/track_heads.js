@@ -509,7 +509,7 @@ export function bindeKoepfe(behaelter, { aendere, aendereAus, offen = () => new 
     sel.dataset.optionen = schluessel;
     sel.replaceChildren(...opts.map(([wert, text]) => { const o = document.createElement('option'); o.value = wert; o.textContent = text; return o; }));
   };
-  // the targets the "+ Lane" menu of a strip offers: a track has its own list, a return adds Volume, a group and the master offer chain targets only
+  // the targets the "+ Lane" menu of a strip offers: a track has its own list, a return or a group adds Volume, the master offers chain targets only
   const freieZieleArt = (s, art) => (art === 'spur' ? freieZiele(s) : art === 'return' ? freieZieleReturn(s) : freieZieleGruppe(s));
   function zeigeLane(el, s, art = 'spur') {
     const q = (x) => el.querySelector(x), gezeigt = gezeigteLane(s, wahl(s.id)), lanen = s.automation ?? [];

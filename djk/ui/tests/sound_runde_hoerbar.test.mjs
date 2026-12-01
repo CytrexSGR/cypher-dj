@@ -84,3 +84,17 @@ test('calibration on the verdict of 2026-11-18', () => {
   if (!F.kontrolle.ok) assert.match(vertrag, /PROVISIONAL/, 'the calibration is not validated: the contract must say so');
   else assert.doesNotMatch(vertrag, /PROVISIONAL/, 'the controls pass: no provisional marking');
 });
+
+// Masking (card ea5f, point 2): the same knob step measures audible on the track alone and inaudible inside a mix with a loud kick, so the round must
+// judge the soloed render (ausgabe.rendereKlangVarianten renders the track alone). The mix picture is the power sum of the bass and a kick that
+// sits 15 dB over the loudest bass band and falls 3 dB per third-octave band (a synthetic stand-in; the bass pictures are the recorded ones).
+test('the same knob step is audible on the track alone and under the threshold in a mix with a loud kick', () => {
+  const sum = (x, y) => x.map((l, i) => 10 * Math.log10(10 ** (l / 10) + 10 ** (y[i] / 10)));
+  const top = Math.max(...F.a.bild30), kick = F.a.bild30.map((_, i) => top + 15 - 3 * i);
+  const coarse = F.kandidaten.find((c) => c.schritt === 'grob' && c.name.startsWith('Brightness'));
+  const solo = hoerDiff(von(F.a), von(coarse)).d;
+  const mix = hoerDiff({ m: F.a.merkmale, bild: sum(F.a.bild30, kick) }, { m: coarse.merkmale, bild: sum(coarse.bild30, kick) }).d;
+  assert.ok(solo >= ZIELE.fein, `solo D ${solo.toFixed(2)} must reach the subtle level ${ZIELE.fein}`);
+  assert.ok(mix < ZIELE.fein, `D in the mix ${mix.toFixed(2)} must stay under the subtle level ${ZIELE.fein}`);
+  assert.ok(mix < 0.6 * solo, 'the kick, not the knob, makes the difference small');
+});

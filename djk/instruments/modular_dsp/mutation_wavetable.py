@@ -7,7 +7,7 @@ IDs are the first word of a name (M1, P2, ...); without IDs all run. Results: RE
 import subprocess, sys, os, re
 ROOT = sys.argv[1]
 DSP = os.path.join(ROOT, "modular_dsp")
-WT = "src/wavetable.rs"; PR = "src/programm.rs"
+WT = "src/wavetable.rs"; PR = "src/programm/schritt.rs"
 M = [
  ("M1 mip selection off (always level 0)", WT, "if k > 0 && self.harm[k - 1] * f <= grenze { k - 1 } else { k }", "{ let _ = k; 0 }", "--test wavetable saege_aliasing"),
  ("M2 linear instead of cubic B-spline read", WT, "(u * u * u * y0 + (3.0 * t3 - 6.0 * t2 + 4.0) * y1 + (-3.0 * t3 + 3.0 * t2 + 3.0 * t + 1.0) * y2 + t3 * y3) * (1.0 / 6.0)", "{ let _ = (u, t3, y0, y3); y1 + (y2 - y1) * t }", "--test wavetable saege_aliasing"),

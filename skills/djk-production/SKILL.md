@@ -95,6 +95,42 @@ with its arguments. Movement inside a part comes from automation (`proj_auto`), 
 - `proj_export {}` renders the loop range to a WAV file and reports `lufs_i`, `lra` and `true_peak_dbtp`. A true peak
   above -1 dBTP or a loudness far from what the human asked for is a fault you name.
 
+### Duck any track under any other track (sidechain)
+
+Two routes, both in one `proj_aendern` list and one undo step. Read `proj_lage` first: `spur_id` is a track id (`s2`), a
+`key` names a track by its **number** `nr` (the `nr` field of the same track in `proj_lage`).
+
+1. Preset compressor. `duck_durch_kick` takes any track as the key, not only a kick (the name is historic):
+   `{"befehl": "duck_durch_kick", "spur_id": "<atmo id>", "kick_id": "<voice id>"}`. It appends a `komp` stage to
+   `spur_id` keyed by the input of `kick_id` (threshold -30 dB, ratio 8, attack 1 ms, release 150 ms). The two ids must differ.
+2. Own values and key point. A `komp` stage with a `key` object `{quelle, nr, punkt}`; `quelle` is `spur`, `grp`
+   (group) or `ret` (return), `punkt` is `pre` or `post` (after the source's own inserts and fader), so a ducked voice
+   keys the compressor with what is really heard:
+   `{"befehl": "insert_setzen", "strang_id": "<atmo id>", "pos": 0, "art": "komp", "werte": {"schwelle": -30, "ratio": 4, "release": 200}, "key": {"quelle": "spur", "nr": 3, "punkt": "post"}}`
+   (`pos` is required: 0 puts the stage first, a later stage moves back; `duck_durch_kick` appends at the end.) A stage has one key: `key` and `sc` exclude each other.
+   Change the key later with `insert_param_setzen {insert_id, param: "key", wert: {...}}`; `wert: null` removes it.
+
+`insert_info {art: "komp"}` lists the value names and ranges and, under `schluessel`, the shape of `key`. `duck_durch_kick` keys the input of the source track (`pre`); use route 2 for `post`, a group or a return. A key that
+cannot work is refused with a reason: `sidechain_spaet` (the source is computed after the stage), `sidechain_zyklus`
+(the source depends on the stage, e.g. a track keyed by its own post), `sidechain_quelle` (the source is not available).
+Fix: key a track or a group that comes before the stage, or use `punkt: "pre"`. Read the compressor's gain reduction while
+the voice plays with `proj_routing {stufe: <insert_id>}`.
+
+### Level before the limiter
+
+The `lim` stage has only `decke` (ceiling) and `abklingen` (release) and no input gain. To drive it, put a `utility`
+stage in front of it (`gain` in dB, -60 to +24) and measure with `proj_export` (`lufs_i`, `true_peak_dbtp`, `limiter_db_max`):
+
+```json
+{"label": "Master gain before limiter", "befehle": [
+  {"befehl": "insert_setzen", "strang_id": "master", "pos": 0, "art": "utility", "werte": {"gain": 3}},
+  {"befehl": "insert_setzen", "strang_id": "master", "pos": 1, "art": "lim", "werte": {"decke": -1, "abklingen": 120}}
+]}
+```
+
+`pos` counts from 0 in the chain; a stage already in the chain moves back. Keep the `utility` before `lim`: a gain after the limiter breaks
+the ceiling. Raise `gain` in small steps; the limiter should reduce by about 3 dB on average, not more (skill `djk-craft`, `mix.md` X13).
+
 ## When something goes wrong
 
 | Reason | What it means | What you do |

@@ -92,8 +92,9 @@ long dauerlauf(Pruefer* p, int zyklen) {
   for (int r = 0; r < t.anzahl() && n < 64; r++)
     if (!t.def(r).nur_hand && !t.def(r).keine_rampe && t.def(r).deck == 0) regler[n++] = r;
   PRUEFE_GLEICH(n, 64);
-  sw->ki_spur(1, Quelle::leitstand, "erz/5,erz/6");
-  const int hand1 = t.suche("erz/7/eq/mitte"), hand2 = t.suche("erz/8/eq/mitte");
+  sw->ki_spur(1, Quelle::leitstand, "pad/1,pad/2");
+  const int hand1 = t.suche("bus/1/eq/mitte"), hand2 = t.suche("bus/2/eq/mitte");
+  PRUEFE(hand1 >= 0 && hand2 >= 0);   // the hand rows must exist; a stale path would turn the hand grips into no-ops
   zahl = 0;
   int64_t id = 10;
   int welle = 0;

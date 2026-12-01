@@ -172,9 +172,9 @@ test('a too long slice blocks WRITE KIT; a refusal shows its text (review focus 
   klick(kitKnopf()); await ruhe();
   assert.equal(alle('kit-lang').length, 1);
   assert.equal(zeilen()[0].querySelectorAll('[data-w="kit-lang"]').length, 1, 'on the row of the long slice');
-  assert.equal(alle('kit-lang')[0].textContent, 'Longer than 10 s: remove it from the selection');
+  assert.equal(alle('kit-lang')[0].textContent, 'Longer than 60 s: remove it from the selection');
   assert.equal($w('kit-schreiben').disabled, true);
-  assert.ok($w('kit-text').textContent.includes('Longer than 10 s'));
+  assert.ok($w('kit-text').textContent.includes('Longer than 60 s'));
   klick($w('kit-schreiben')); await ruhe();
   assert.equal(POSTS('/sampler/kit').length, 0, 'a disabled WRITE KIT sends nothing');
   // the server's refusal of an existing name: its text, the dialog stays open and can write again

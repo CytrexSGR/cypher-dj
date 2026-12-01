@@ -118,11 +118,11 @@ test('Bundles bleiben mit Schwanz unter 1 400 Bytes und lückenlos', () => {
   assert.equal(f.flatMap((x) => x.evs).length, 40);
 });
 
-test('unbekannte Strudel-Felder werden gemeldet (speed), bekannte nicht', () => {
+test('unbekannte Strudel-Felder werden gemeldet (crush), bekannte nicht (speed seit P3-kit)', () => {
   const w = welt();
-  w.p.setze(m('s("bd").speed(2).begin(0.5).gain(0.8)'), -Infinity);
+  w.p.setze(m('s("bd").speed(2).crush(4).begin(0.5).gain(0.8)'), -Infinity);
   w.p.takt(0);
-  assert.deepEqual([...w.p.felder], ['speed']);
+  assert.deepEqual([...w.p.felder], ['crush']);
 });
 
 // Task 1.4 Review Fund 1: Felder sammeln über alle Takte des Musters, nicht nur bis zur ersten Meldung

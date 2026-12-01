@@ -4,6 +4,7 @@ import { bkInsertAuffuellen, pruefeBkListe } from './modular.ts';
 import { ersterUngueltigerSchluessel } from './routing_verdict.ts';
 import { insertSpaeterAuffuellen } from './insert_spaeter.ts';
 import { markerFehler } from './marker.ts';
+import { kommentareFehler } from './kommentar.ts';
 import { metaFehler } from './abgabe_meta.ts';
 import { pruefeStammbaum } from './sound_runde_contract.ts';
 import { seqPruefung } from './seq.ts';
@@ -523,7 +524,7 @@ function pruefeAlles(x: unknown): void {
   const pflicht = ['format', 'name', 'rev', 'wiedergabe_rev', 'tempo_bpm', 'taktart', 'loop', 'metronom', 'spuren', ...(neu2 ? ['gruppen', 'master'] : [])];
   // returns, baukasten in /1: unknown field
   const nur2 = ['returns', 'baukasten', 'aufnahme', 'live', 'werkbank', 'tracker', 'tonart',
-    'harmonie', 'abgabe_meta', 'marker', 'szenen', 'plaetze', 'session',
+    'harmonie', 'abgabe_meta', 'marker', 'kommentare', 'szenen', 'plaetze', 'session',
     'modulatoren'];
   const o = felder(x, 'projekt', pflicht, ['naechste_id', 'naechste_noten_id', ...(neu2 ? nur2 : [])]);
   if ('szenen' in o) pruefeSzenen(o.szenen);
@@ -542,6 +543,11 @@ function pruefeAlles(x: unknown): void {
     if (f) throw new Fehl(f);
     if (o.live === true) werfe('marker', 'unknown field (the live container has no markers)');
   }
+  if ('kommentare' in o) {
+    const f = kommentareFehler(o.kommentare, MAX_BEAT);
+    if (f) throw new Fehl(f);
+    if (o.live === true) werfe('kommentare', 'unknown field (the live container has no comments)');
+  }
   if ('live' in o && o.live !== true) werfe('live', 'true expected (absent when not a live container)');
   if ('plaetze' in o && o.live !== true) werfe('plaetze', 'unknown field (places exist only in the live container)');
   if (o.live === true && !('plaetze' in o)) werfe('plaetze', 'fehlt (a live project holds its four places)');
@@ -558,7 +564,7 @@ function pruefeAlles(x: unknown): void {
   }
   if ('naechste_noten_id' in o) zahlIn(o.naechste_noten_id, 'naechste_noten_id', 1, Number.MAX_SAFE_INTEGER, true);
   if ('naechste_id' in o) {
-    const zaehler = ['spur', 'clip', 'gruppe', 'lane', 'return', 'insert', 'take', 'verbund', 'zelle', 'szene', 'marker', 'mod'];
+    const zaehler = ['spur', 'clip', 'gruppe', 'lane', 'return', 'insert', 'take', 'verbund', 'zelle', 'szene', 'marker', 'mod', 'kommentar'];
     const z = felder(o.naechste_id, 'naechste_id', [], zaehler);
     for (const k of zaehler) {
       if (k in z) zahlIn(z[k], `naechste_id.${k}`, 1, Number.MAX_SAFE_INTEGER, true);

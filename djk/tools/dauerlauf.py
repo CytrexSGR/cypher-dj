@@ -303,8 +303,8 @@ class Treiber:
                 self.tot.add(name)
                 self.zaehle(False, name)
         t = threading.Thread(target=rumpf, daemon=True, name=f"treiber-{name}")
+        t.start()   # started BEFORE it is listed: a listed worker that has not started yet would read as a dead one in lebt()
         (self.faeden if arbeiter else self.aufbau_faden).append(t)
-        t.start()
         return t
 
     def lebt(self):

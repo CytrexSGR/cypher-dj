@@ -12,7 +12,7 @@ import { Oberflaeche } from '../server.ts';
 import { schreibeLeerenRing } from './support/ring.mjs';
 import { innen } from './support/inside.mjs';
 import { baueBestand } from './support/inventory.mjs';
-import { K, TEST_INSTANZ, belegeTestInstanz, serverInstanzSetzen } from './support/instance.mjs';
+import { K, TEST_INSTANZ, belegeTestInstanz, serverInstanzSetzen, starteOberflaeche } from './support/instance.mjs';
 belegeTestInstanz();
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
@@ -48,7 +48,7 @@ async function stapel(t, { loops, musterOrdner, wirtOrdner, klangBefehl, hotcueO
     mutationen: [], loops: loops ?? tmp('djk-loops-'), kits: tmp('djk-kits-'), welleCache: tmp('djk-welle-'), musterOrdner: musterOrdner ?? tmp('djk-muster-'),
     hotcueOrdner: hotcueOrdner ?? tmp('djk-hc-'), rasterOrdner: tmp('djk-raster-'), huellen, wirtOrdner: wirtOrdner ?? tmp('djk-wirt-'), klangBefehl, log: (z) => log.push(z),
     ...(live ? { proj: { wurzel: path.join(tmp('djk-s0-proj-'), 'projekte'), arbeitsordner: path.join(t1, 'arr') } } : {}) });
-  await o.starte();
+  await starteOberflaeche(o);
   laufend = o;
   const i = innen(o);
   for (let n = 0; n < 100 && i.kern.zustand !== 'verbunden'; n++) await warte(20);

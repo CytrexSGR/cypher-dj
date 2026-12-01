@@ -81,6 +81,8 @@ test('Cypher opens after a grip: the holder stays and the refusal stays visible 
   await griff(url, 'spur/1/fader', 0);
   await griff(url, 'spur/1/fader', -3);
   assert.ok(await bis(() => regler(strom, 'spur/1/fader')?.halter === 'mensch'));
+  // One open, no retry: a second open of the same project is a restart (the core plays its playback already) and writes no fader again. The wait of the
+  // open counts the quarter beat after ab_beat from the moment the core clock passed it (warteQuittung, GNADE_MS), so a stand-in that answers late is still heard.
   const r = await ruf(url, 'POST', '/proj/oeffnen', { slug: a }, CYPHER);
   assert.equal(r.code, 200, JSON.stringify(r.j));
   assert.ok(r.j.kern.regler_fehler.some((x) => x.pfad === 'spur/1/fader' && x.quittung.grund === 'regler_beim_menschen'), JSON.stringify(r.j.kern.regler_fehler));

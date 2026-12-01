@@ -167,6 +167,7 @@ export async function stoppe(this: Oberflaeche): Promise<void> {
   if (this.planTimer) { clearTimeout(this.planTimer); this.planTimer = null; this.sichereNeustartStand(); }   // what was changed in the last 300 ms
   this.aufnahme.aufnahme.schliesse();
   this.stems.stems.schliesse();
+  this.vox.schliesse();   // P3 vox: kills a running transcript child (it holds the GPU), not after its deadline of up to 240 s
   this.noten.analyse.schliesse();
   this.notenRender.schliesse();
   this.tagsStopp();   // a running tag scan takes no further slice

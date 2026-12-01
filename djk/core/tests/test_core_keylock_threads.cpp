@@ -1056,7 +1056,7 @@ void test_zaehler() {
 }
 
 // ------------------------------------------------------------------------------------------ knopf_spaet (Task 3b)
-// Prüfung 3 (MINOR 2): der Knopf steht schon aus, BEVOR die Dehner hängen (keylock_uebernehmen, core_deck.cpp `an &&
+// Prüfung 3 (MINOR 2): der Knopf steht schon aus, BEVOR die Dehner hängen (keylock_uebernehmen, core_keylock.cpp `an &&
 // w.knopf`). a) Betriebsweg, Knopf aus vor keylock_bauen: nach dem Anhängen nie Ring, Varispeed (+53,3 ct); Gegenprobe Knopf
 // an -> Ring. b) Neustart mit gespeichertem keylock 0 (Zustandsdatei), Bau danach: nie Ring.
 void test_knopf_spaet() {

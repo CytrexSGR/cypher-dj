@@ -5,12 +5,14 @@
 // a handle per interior bound is dragged to move it, a double click on a handle removes it, a double click on a slice adds one.
 //
 // Markup: div[data-w="schnitt"] (the host, hidden unless the track has a cut) holding a head and the field.
-//   Head: span[data-w="schnitt-titel"]; span[data-w="schnitt-steuer"] with select[data-w="schnitt-methode"] (GRID, HITS, and HAND shown disabled while the cut
-//   is a hand cut), select[data-w="schnitt-zahl"] (GRID only), input[data-w="schnitt-empf"] range 0..1 (HITS only), button[data-w="schnitt-neu"] CUT AGAIN
+//   Head: span[data-w="schnitt-titel"]; span[data-w="schnitt-steuer"] with select[data-w="schnitt-methode"] (GRID, HITS, PAUSES, WORDS, and HAND shown disabled while
+//   the cut is a hand cut; WORDS is disabled with a tooltip while the cut holds no `worte`), select[data-w="schnitt-zahl"] (GRID only),
+//   input[data-w="schnitt-empf"] range 0..1 (HITS only), input[data-w="schnitt-pause"] number, the shortest pause in ms 30..1000 (PAUSES only, hidden otherwise),
+//   select[data-w="schnitt-einheit"] WORD / SYLLABLE (WORDS only, hidden otherwise), button[data-w="schnitt-neu"] CUT AGAIN
 //   (CONFIRM for 3 s after the first click on a hand cut); the buttons FIT [data-w="schnitt-fit"] and one button[data-w="schnitt-aktion"] per entry of
 //   ctx.schnittAktionen. p[data-w="schnitt-text"]: loading or refusal text of the cut, or the text of the last answer of an edit, then with
 //   button[data-w="schnitt-ursprung"] WRITE ORIGINAL ORDER after CUT AGAIN. Field: div[data-w="schnitt-feld"] with the canvas, a span[data-w="schnitt-treffer"]
-//   per stored hit, one button[data-w="schnitt-scheibe"][data-scheibe=<0-based index>] per slice (holding span[data-w="schnitt-nr"] (index + 1) and, for a
+//   per stored hit, one button[data-w="schnitt-scheibe"][data-scheibe=<0-based index>] per slice (its title is its word when the cut has `scheiben_text`; holding span[data-w="schnitt-nr"] (index + 1) and, for a
 //   measured marker, span[data-w="schnitt-guete"][data-marke=<index>]) and one button[data-w="schnitt-marke"][data-marke=<bound index 1..n-1>] per
 //   interior bound; the class `bewegt` (amber) marks a bound that is not in the cut's `ursprung`, `ohne-treffer` a marker with no hit within reach.
 //   Marker 0 is the start of the audio: the detector never finds a hit at frame 0, so its strength 0 is not drawn.
@@ -33,7 +35,10 @@ export const SCHNITT_TEXT = {
   fit: 'FIT', fitTitel: 'Set SPEED so that the cut plays at the project tempo',
   laedt: 'Reading the cut…',
   hoerenTitel: 'Click to hear · shift-click adds or removes the slice from the selection · double-click adds a marker here (hold Alt: no snap)',
-  methodeTitel: 'How CUT AGAIN cuts the audio: GRID in equal slices, HITS at the hits of the audio',
+  methodeTitel: 'How CUT AGAIN cuts the audio: GRID in equal slices, HITS at the hits of the audio, PAUSES at the pauses of speech, WORDS at the words of its transcript',
+  wortTitel: 'Needs a transcript of the audio: this cut holds no words (run vox transkript on the source file, then cut by words)',
+  pauseTitel: 'Shortest pause in ms that gets a bound (PAUSES): 30 to 1000', pauseFalsch: 'Pause length: a number from 30 to 1000 ms expected',
+  einheitTitel: 'Cut at every word or also inside long words at syllables (WORDS)',
   zahlTitel: 'Number of equal slices (GRID)', empfTitel: 'Sensitivity of the hit detection (HITS): higher finds more hits',
   neu: 'CUT AGAIN', neuTitel: 'Cut the same audio again with this method; the patterns keep their slice numbers',
   neuBestaetigen: 'CONFIRM', neuBestaetigenTitel: 'Your marker edits of this cut are replaced by the new cut: click again within 3 s to confirm',
@@ -42,6 +47,7 @@ export const SCHNITT_TEXT = {
 export const ZAHLEN = [4, 8, 16, 32, 64];       // the counts the grid method accepts (RASTER_ZAHLEN of the server)
 export const BESTAETIGEN_MS = 3000;
 const VORGABE_EMPF = 0.5;
+const VORGABE_PAUSE_MS = 120;
 const ZUG_PX = 3;                                // a pointer that moved this far or less is a click, not a drag
 
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text !== undefined) e.textContent = text; return e; };
@@ -80,14 +86,20 @@ export function bindeSchnittStreifen(ctx, host) {
   const zahl = markiere(el('select', 'w-schnitt-wahl'), 'schnitt-zahl');
   const empf = markiere(el('input', 'w-schnitt-empf'), 'schnitt-empf');
   const empfWert = markiere(el('span', 'w-schnitt-empfwert'), 'schnitt-empf-wert');
+  const pause = markiere(el('input', 'w-schnitt-pause'), 'schnitt-pause');
+  const einheit = markiere(el('select', 'w-schnitt-wahl'), 'schnitt-einheit');
   const neu = markiere(el('button', 'w-effekt-knopf', SCHNITT_TEXT.neu), 'schnitt-neu');
   methode.setAttribute('title', SCHNITT_TEXT.methodeTitel); methode.setAttribute('aria-label', 'Method');
   zahl.setAttribute('title', SCHNITT_TEXT.zahlTitel); zahl.setAttribute('aria-label', 'Slices');
   empf.type = 'range'; empf.setAttribute('type', 'range'); empf.setAttribute('min', '0'); empf.setAttribute('max', '1'); empf.setAttribute('step', '0.05');
   empf.setAttribute('title', SCHNITT_TEXT.empfTitel); empf.setAttribute('aria-label', 'Sensitivity');
+  pause.type = 'number'; pause.setAttribute('type', 'number'); pause.setAttribute('min', '30'); pause.setAttribute('max', '1000'); pause.setAttribute('step', '10');
+  pause.setAttribute('title', SCHNITT_TEXT.pauseTitel); pause.setAttribute('aria-label', 'Pause length in ms');
+  einheit.setAttribute('title', SCHNITT_TEXT.einheitTitel); einheit.setAttribute('aria-label', 'Unit');
+  for (const [wert, t] of [['wort', 'WORD'], ['silbe', 'SYLLABLE']]) { const o = el('option', '', t); o.value = wert; einheit.append(o); }
   neu.type = 'button';
   const steuer = markiere(el('span', 'w-schnitt-steuer'), 'schnitt-steuer');
-  steuer.append(methode, zahl, empf, empfWert, neu);
+  steuer.append(methode, zahl, empf, empfWert, pause, einheit, neu);
   const knoepfe = markiere(el('span', 'w-schnitt-knoepfe'), 'schnitt-knoepfe');
   const kopf = el('div', 'w-schnitt-kopf');
   kopf.append(titel, steuer, knoepfe);
@@ -272,17 +284,32 @@ export function bindeSchnittStreifen(ctx, host) {
       return;
     }
     entwaffne(); zeichneSteuer();
-    const m = methode.value === 'anschlag' ? 'anschlag' : 'raster';
-    aendereSchnitt('/sampler/neu_schneiden', { id: s.id, methode: m, ...(m === 'raster' ? { scheiben: Number(zahl.value) } : { empfindlichkeit: Number(empf.value) }) }, { ursprungAngebot: true });
+    const m = ['anschlag', 'pause', 'wort'].includes(methode.value) ? methode.value : 'raster';
+    let opt;
+    if (m === 'raster') opt = { scheiben: Number(zahl.value) };
+    else if (m === 'anschlag') opt = { empfindlichkeit: Number(empf.value) };
+    else if (m === 'wort') opt = { einheit: einheit.value === 'silbe' ? 'silbe' : 'wort' };
+    else {
+      const ms = Number(pause.value);
+      if (pause.value === '' || !Number.isFinite(ms) || ms < 30 || ms > 1000) { ctx.melde(SCHNITT_TEXT.pauseFalsch, true); return; }
+      opt = { pause_ms: ms };
+    }
+    aendereSchnitt('/sampler/neu_schneiden', { id: s.id, methode: m, ...opt }, { ursprungAngebot: true });
   }
   // the controls follow the cut that arrived; HAND is only an entry while the cut is a hand cut, and not one to choose
   function gleicheSteuerAb(s) {
     const n = s.grenzen.length - 1;
     methode.replaceChildren();
-    for (const [wert, t] of [['raster', 'GRID'], ['anschlag', 'HITS'], ...(s.methode === 'hand' ? [['hand', 'HAND']] : [])]) {
-      const o = el('option', '', t); o.value = wert; if (wert === 'hand') o.disabled = true; methode.append(o);
+    const hatWorte = Array.isArray(s.worte) && s.worte.length > 0;
+    for (const [wert, t] of [['raster', 'GRID'], ['anschlag', 'HITS'], ['pause', 'PAUSES'], ['wort', 'WORDS'], ...(s.methode === 'hand' ? [['hand', 'HAND']] : [])]) {
+      const o = el('option', '', t); o.value = wert;
+      if (wert === 'hand' || (wert === 'wort' && !hatWorte)) o.disabled = true;
+      if (wert === 'wort' && !hatWorte) o.setAttribute('title', SCHNITT_TEXT.wortTitel);
+      methode.append(o);
     }
-    methode.value = ['raster', 'anschlag', 'hand'].includes(s.methode) ? s.methode : 'raster';
+    methode.value = ['raster', 'anschlag', 'pause', 'wort', 'hand'].includes(s.methode) ? s.methode : 'raster';
+    pause.value = String(typeof s.pause_ms === 'number' ? s.pause_ms : VORGABE_PAUSE_MS);
+    einheit.value = s.einheit === 'silbe' ? 'silbe' : 'wort';
     zahl.replaceChildren();
     for (const z of ZAHLEN) { const o = el('option', '', String(z)); o.value = String(z); zahl.append(o); }
     zahl.value = String(naechste(n));
@@ -293,6 +320,8 @@ export function bindeSchnittStreifen(ctx, host) {
   function zeichneSteuer() {
     zahl.disabled = methode.value !== 'raster';
     empf.disabled = methode.value !== 'anschlag';
+    pause.hidden = methode.value !== 'pause';
+    einheit.hidden = methode.value !== 'wort';
     empfWert.textContent = Number(empf.value).toFixed(2);
     neu.disabled = methode.value === 'hand' || schreibt || !schnittJetzt();
     neu.textContent = bewaffnet ? SCHNITT_TEXT.neuBestaetigen : SCHNITT_TEXT.neu;
@@ -303,6 +332,9 @@ export function bindeSchnittStreifen(ctx, host) {
   zahl.addEventListener('change', aenderung);
   empf.addEventListener('input', aenderung);
   empf.addEventListener('change', aenderung);
+  pause.addEventListener('input', aenderung);
+  pause.addEventListener('change', aenderung);
+  einheit.addEventListener('change', aenderung);
   neu.addEventListener('click', () => neuKlick());
 
   // ---- markers ----
@@ -358,6 +390,8 @@ export function bindeSchnittStreifen(ctx, host) {
     for (let i = 0; i < n; i++) {
       const b = markiere(el('button', 'w-scheibe'), 'schnitt-scheibe');
       b.type = 'button'; b.setAttribute('data-scheibe', String(i)); b.setAttribute('title', SCHNITT_TEXT.hoerenTitel);
+      const wort = s.scheiben_text?.[i];
+      if (typeof wort === 'string' && wort !== '' && wort !== '-') b.setAttribute('title', `${wort} · ${SCHNITT_TEXT.hoerenTitel}`);   // the word(s) of a cut by words
       b.style.left = prozent(s.grenzen[i] / frames); b.style.width = prozent((s.grenzen[i + 1] - s.grenzen[i]) / frames);
       b.append(markiere(el('span', 'w-scheibe-nr', String(i + 1)), 'schnitt-nr'));
       const staerke = s.guete?.[i]?.staerke;

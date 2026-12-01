@@ -605,7 +605,7 @@ class Mixer {
   int spek_ist_ = 0;                     // audio thread: the selector value of the last block
   void spek_blockanfang(int n) noexcept;                       // detects a change of spektrum/kanal (call first in verarbeite)
   void spek_abgriff(int k, int n) noexcept;                    // channel tap: right after kanal(k, n)
-  void spek_master(int n) noexcept;                            // master tap: master_summe_l()/r() level (after master FX and metronome, before the Kleber), see mixer.cpp
+  void spek_master(int n) noexcept;                            // master tap: master_summe_l()/r() level (after master FX and metronome, before the Kleber), see mixer_spectrum.cpp
 };
 
 // Crossfader-Gewicht einer Seite (xseite 0 = A, 1 = durch, 2 = B) bei Stellung x in −1..+1 (Mixxx additiv, Exponent 1).

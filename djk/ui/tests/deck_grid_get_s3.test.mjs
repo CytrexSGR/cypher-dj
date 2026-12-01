@@ -13,7 +13,7 @@ import { Oberflaeche } from '../server.ts';
 import { baueBestand } from './support/inventory.mjs';
 import { schreibeLeerenRing } from './support/ring.mjs';
 import { innen } from './support/inside.mjs';
-import { K, belegeTestInstanz, serverInstanzSetzen } from './support/instance.mjs';
+import { K, belegeTestInstanz, serverInstanzSetzen, starteOberflaeche } from './support/instance.mjs';
 
 belegeTestInstanz();
 
@@ -27,7 +27,7 @@ async function ohneKern(t) {
     arbeitsbestand: d('ab'), kernPruefmodus: true, loops: d('loops'), kits: d('kits'), welleCache: d('welle'), musterOrdner: d('muster'), hotcueOrdner: d('hc'),
     rasterOrdner: d('raster'), huellen, wirtOrdner: d('wirt'), mediathek: path.join(tmp, 'keine.sqlite'), katalog: path.join(tmp, 'kein-k.sqlite'),
     proj: { wurzel: d('proj'), arbeitsordner: path.join(tmp, 'arr') }, log: () => {} });
-  await o.starte();
+  await starteOberflaeche(o);
   t.after(async () => { await o.stoppe(); fs.rmSync(tmp, { recursive: true, force: true }); });
   return { o, url: `http://127.0.0.1:${47300 + K}` };
 }

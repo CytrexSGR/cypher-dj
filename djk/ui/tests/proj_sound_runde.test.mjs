@@ -64,6 +64,15 @@ test('three places on three knobs in the order found, with text', async (t) => {
   assert.deepEqual([l.stammbaum, l.weg, l.zurueck_moeglich, l.spur_name], [null, [], false, 'Bass']);
 });
 
+test('every variant is measured from the render of the track alone (the kick of the mix does not enter the audibility)', async (t) => {
+  const { r, log } = aufbauRunde(t, { W: FEIN });
+  r.starte({ spur_id: 's1' });
+  await r.warteFertig();
+  assert.ok(log.render.length >= 1);
+  for (const x of log.render) assert.equal(x.spurId, 's1', 'one render per track under test, never the master or other tracks');
+  assert.equal(r.lage().zustand, 'fertig');
+});
+
 test('inaudible candidates are widened to their range end, the round stops at the budget of renders, then fills up', async (t) => {
   const W = { k1: { hell: 10 }, k2: { hell: 10 } };
   for (let i = 3; i <= 20; i++) W[`k${i}`] = { hell: i % 2 ? 10 : 0 };   // odd knobs go up (brighter, the same direction as k1), even ones do nothing

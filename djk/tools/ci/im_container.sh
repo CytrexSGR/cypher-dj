@@ -12,6 +12,11 @@
 # changed toolchain starts a fresh folder (the volumes of other images are removed). Cargo keys the workspace crates relative to the workspace
 # root, so the registry and git crates stay built across jobs although every job has its own checkout path. The core build folder is NOT a volume:
 # CMake refuses a cache made for another source path, and the runner gives every job a new path.
+# CCACHE_BASEDIR (the checkout path) and CCACHE_NOHASHDIR make ccache keys independent of the per-job checkout path, so the cdjci-ccache volume hits across jobs;
+# The checkout (and the target volume inside it) is mounted a second time at the fixed path /home/bau/repo (CDJCI_REPO_FIXED, CDJCI_REPO_REAL = the
+# per-job path): cargo bakes env!("CARGO_MANIFEST_DIR") into test binaries, and the cached binaries would otherwise point at the deleted checkout of an
+# earlier job; alles_cargo.sh runs cargo from the fixed path, so the path cargo sees is the same in every job.
+# CDJCI_CONTAINER=1 tells alles_cargo.sh it runs in a CI checkout (mtime normalising for cargo).
 # The image is only used, never built or changed here. The CI job calls this script, so a change of
 # what CI runs is a change of the command in the workflow, not of this script.
 set -eu
@@ -34,7 +39,10 @@ S=${CI_STRUDEL:-$HOME/strudel}
 # Cache volume of the target folder, named after the image id (not the tag: `latest` moves). Without an id (stub, odd podman) a fixed suffix.
 IH=$(podman image inspect --format '{{.Id}}' "$IMAGE" 2>/dev/null | head -n 1 | sed 's/^sha256://' | tr -cd 'a-f0-9' | cut -c1-12)
 IH=${IH:-noid}
-TARGET_VOL="cdjci-cargo-target-$IH"
+# "p2": layout generation 2 = the fixed in-container repo path /home/bau/repo. Test binaries bake env!("CARGO_MANIFEST_DIR") in, and cargo's
+# fingerprint of a workspace member does not change with the absolute path, so binaries built under an older job path survived the switch
+# (CI 238: NotFound under work/<old job>); a new name starts one cold target. Bump the generation whenever the path layout changes again.
+TARGET_VOL="cdjci-cargo-target-p2-$IH"
 # best effort: the target folders of earlier images are dead weight (several GB each); a volume in use is kept by podman
 podman volume ls -q 2>/dev/null | grep '^cdjci-cargo-target-' | grep -vxF "$TARGET_VOL" | xargs -r podman volume rm >/dev/null 2>&1 || true
 # No exec: this shell stays as the parent so a cancelled job (the runner sends TERM/INT and deletes the workdir) stops the container
@@ -47,10 +55,16 @@ trap halt TERM INT HUP
 setsid bash -c 'while kill -0 "$1" 2>/dev/null; do sleep 2; done; podman stop -t 5 "$2" >/dev/null 2>&1' im-container-waechter "$$" "$NAME" \
   </dev/null >/dev/null 2>&1 &
 WAECHTER=$!
+# The fixed test ports (instances a..m: 47100..60300) lie inside the ephemeral range 32768..60999: an outgoing loopback connect of any
+# process could take one as its source port and a page test then fails with EADDRINUSE (CI 239, 241: whole files red, green on the rerun).
+# The container has its own network namespace, so it reserves them itself, without root on the runner.
 podman run --rm --init --userns=keep-id --memory "$MEM" --memory-swap "$MEM" --shm-size "${CI_SHM:-12g}" "${CPUS[@]}" "${GPU[@]}" "${GEW[@]}" "${STR[@]}" \
   --name "$NAME" --ulimit nofile=65536:65536 \
+  --sysctl net.ipv4.ip_local_reserved_ports=47000-60999 \
+  -e CDJCI_CONTAINER=1 -e CDJCI_REPO_FIXED=/home/bau/repo -e "CDJCI_REPO_REAL=$REPO" -e "CCACHE_BASEDIR=$REPO" -e CCACHE_NOHASHDIR=1 \
   -v cdjci-ccache:/home/bau/.cache/ccache -v cdjci-cargo-reg:/home/bau/.cargo/registry -v cdjci-cargo-git:/home/bau/.cargo/git \
   -v "$TARGET_VOL:$REPO/djk/instruments/target" \
+  -v "$TARGET_VOL:/home/bau/repo/djk/instruments/target" -v "$REPO:/home/bau/repo" \
   -v "$REPO:$REPO" -w "$REPO" "$IMAGE" "$@" &
 rc=0
 wait $! || rc=$?   # a trap only runs between commands, so wait in the foreground of a background child; || keeps set -e from leaving before the cleanup

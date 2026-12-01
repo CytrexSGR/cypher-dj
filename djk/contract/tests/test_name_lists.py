@@ -10,6 +10,7 @@ import pytest
 
 HIER = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HIER))
+import names_cache as nc  # noqa: E402
 import check_name_lists as pn  # noqa: E402
 
 WURZEL = pn.HIER.parents[1]   # Repo-Wurzel dieses Arbeitsbaums (auch im Worktree)
@@ -17,6 +18,14 @@ WURZEL = pn.HIER.parents[1]   # Repo-Wurzel dieses Arbeitsbaums (auch im Worktre
 # The parsers read the German contract text; the public export carries only the English edition (same skip as the command line).
 if pn.ist_englische_ausgabe(pn.Quelle(WURZEL)):
     pytest.skip(pn.SKIP_GRUND, allow_module_level=True)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def node_cache():
+    """One cache for the whole module: most mutations touch files no evaluated module imports, so node runs once per distinct input."""
+    pn.NODE_CACHE = {}
+    yield pn.NODE_CACHE
+    pn.NODE_CACHE = None
 
 
 @pytest.fixture(scope="module")
@@ -729,3 +738,63 @@ def test_attrappe_regler_gleich_pult(kopie):
     mutiere(kopie, VERTRAG_MJS, "'komp/mix': R(LIN, 0, 1, 1), ", "")
     f = pn.pruefe_roh(pn.Quelle(kopie))
     assert f"Regler=pult.json: {R03} fehlt: deck/1/komp/mix" in f
+
+
+# ---- node result cache (NODE_CACHE): the key must follow exactly the files an expression imports
+
+class _NodeZaehler:
+    """Counts node subprocess calls and records the cache key of every expression."""
+
+    def __init__(self, monkeypatch):
+        self.aufrufe = 0
+        self.schluessel: list[str | None] = []
+        echt_run = subprocess.run
+        echt_key = nc.schluessel
+
+        def run(cmd, *a, **k):
+            if cmd and cmd[0] == "node" and "--input-type=module" in cmd:
+                self.aufrufe += 1
+            return echt_run(cmd, *a, **k)
+
+        def key(wurzel, ausdruck):
+            s = echt_key(wurzel, ausdruck)
+            self.schluessel.append(s)
+            return s
+
+        monkeypatch.setattr(pn.subprocess, "run", run)
+        monkeypatch.setattr(nc, "schluessel", key)
+
+
+def test_cache_mutation_in_transitiv_importierter_datei_aendert_schluessel(kopie, monkeypatch):
+    monkeypatch.setattr(pn, "NODE_CACHE", {})   # own empty cache, the module cache comes back afterwards
+    z = _NodeZaehler(monkeypatch)
+    assert pn.pruefe_roh(pn.Quelle(kopie)) == []
+    erste, n0 = list(z.schluessel), z.aufrufe
+    assert n0 > 0 and all(erste)
+    z.schluessel.clear()
+    # INS_MJS is imported by contract.mjs only through insert_controls.mjs: a transitive import of every expression that names contract.mjs
+    mutiere(kopie, INS_MJS, "  ['ins/komp/1/mix', 'lin', 0, 1, 1],\n", "")
+    f = pn.pruefe_roh(pn.Quelle(kopie))
+    assert any("Insert-Regler=Kern: R03 Attrappe REGLER fehlt: ins/komp/1/mix" in x for x in f), f
+    assert z.aufrufe > n0, "node did not run again although a transitively imported file changed"
+    assert z.schluessel != erste and len(set(z.schluessel) - set(erste)) >= 1
+
+
+def test_cache_mutation_in_namen_cpp_aendert_keinen_schluessel(kopie, monkeypatch):
+    monkeypatch.setattr(pn, "NODE_CACHE", {})   # own empty cache, the module cache comes back afterwards
+    z = _NodeZaehler(monkeypatch)
+    assert pn.pruefe_roh(pn.Quelle(kopie)) == []
+    erste, n0 = list(z.schluessel), z.aufrufe
+    assert len(erste) == 13 and all(erste), erste
+    z.schluessel.clear()
+    mutiere(kopie, NAMEN_CPP, '"kiste_laden", ', "")
+    f = pn.pruefe_roh(pn.Quelle(kopie))
+    assert any("T05 names.cpp fehlt: kiste_laden" in x for x in f), f
+    assert z.schluessel == erste, "a .cpp mutation changed a node cache key"
+    assert z.aufrufe == n0, "node ran again for a mutation no evaluated module imports"
+
+
+def test_cache_cacht_nie_dateilesende_ausdruecke():
+    assert nc.NICHT_CACHEN.search("import fs from 'node:fs'; fs.readFileSync(x)")
+    assert nc.NICHT_CACHEN.search("import d from './a.json' with { type: 'json' }")
+    assert not nc.NICHT_CACHEN.search("import { REGLER } from '@@/djk/contract/mock_core/contract.mjs'")

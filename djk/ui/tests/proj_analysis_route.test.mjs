@@ -37,7 +37,13 @@ test('proj/analyse: route in proj-ausgabe with fremdePost; unreadable body 400; 
 
 test('analyse/referenz: the four routes are in proj-ausgabe with their guards; reads and refusals work in the real server; the tablet may not post', async (t) => {
   const { o, url } = await stapel(t);
-  const paare = o.routen().filter((r) => r.pfad.startsWith('/analyse/referenz')).map((r) => [r.bereich, r.methode, r.pfad, r.schutz]);
+  const alle = o.routen().filter((r) => r.pfad.startsWith('/analyse/referenz')).map((r) => [r.bereich, r.methode, r.pfad, r.schutz]);
+  // groove and kicks (reference groove) are the routes of their own area proj-referenz-groove, with the same guard
+  assert.deepEqual(alle.filter(([b]) => b === 'proj-referenz-groove').sort(), [
+    ['proj-referenz-groove', 'POST', '/analyse/referenz/groove', 'fremdePost'],
+    ['proj-referenz-groove', 'POST', '/analyse/referenz/kicks', 'fremdePost'],
+  ]);
+  const paare = alle.filter(([b]) => b === 'proj-ausgabe');
   assert.deepEqual(paare.sort(), [
     ['proj-ausgabe', 'GET', '/analyse/referenzen', 'offen'],
     ['proj-ausgabe', 'POST', '/analyse/referenz/loeschen', 'fremdePost'],

@@ -7,7 +7,7 @@
 
 namespace cdj {
 
-void ArrSpurPlan::baue(const ArrSenke* const* senken, int bahnen) noexcept {
+void ArrSpurPlan::baue(const ArrSenke* const* senken, int bahnen, const bool* rest) noexcept {
   if (bahnen < 1) bahnen = 1;
   if (bahnen > BAHNEN) bahnen = BAHNEN;
   const bool behalten = gebaut_ && bahnen == bahnen_;   // the old lanes only mean something for the same lane count
@@ -23,6 +23,10 @@ void ArrSpurPlan::baue(const ArrSenke* const* senken, int bahnen) noexcept {
   for (int i = 0; i < ARR_SPUREN; ++i) {
     bahn_von_[i] = -1;
     const ArrSenke* s = senken[i];
+    if (rest && rest[i]) {   // a track the caller must run itself (a fade in this block), also one without a sink now
+      rest_[n_rest_++] = i;
+      continue;
+    }
     if (!s) continue;
     if (!s->parallel_faehig(i)) {
       rest_[n_rest_++] = i;
@@ -277,9 +281,11 @@ void ArrSpurLauf::laufen(const ArrSpurPlan& plan, HallPool& pool, ArrArbeit* arb
     gesandt[w] = pool.schicke(w, &ArrSpurLauf::job, this, lane, HallPool::SPUR, mxcsr);
   }
   const uint64_t n0 = lane_n_[0].n;
+  // Card t_7458afe1: the serial remainder first, it overlaps with the workers; no worker can take it, while they can steal the caller's list. In a swap block the
+  // remainder holds the fades of the tracks that left: started last it came on top of the caller's share of the lane units.
+  rest(rest_ctx);
   bahn_laufen(0);   // the caller's own list, then whatever the workers have not claimed
   z.einheiten_caller += lane_n_[0].n - n0;
-  rest(rest_ctx);   // the serial remainder overlaps with the workers
   // The join. A job that never started is taken back (nothing waits for an unstarted job); it counts late only when the worker missed its deadline. A job that
   // started is waited for, never abandoned: it holds a unit or is about to claim one. The wait after the caller ran dry is the stall signal below the hard limit.
   bool gestartet = false, gewartet = false;

@@ -278,10 +278,10 @@ test('Task 7 laneAnlegen: art gruppe sends strang_id, a track keeps spur_id, wae
   assert.equal(gewaehlt.length, 1, 'a refusal does not switch the shown target');
 });
 test('Task 7 targets of a group: none without inserts, the chain targets of an EQ insert, no target twice', () => {
-  assert.deepEqual(freieZieleGruppe({ id: 'g1', inserts: [], automation: [] }), []);
-  assert.deepEqual(freieZieleGruppe(gEq()), [...kettenZieleVon(gEq()).keys()]);
+  assert.deepEqual(freieZieleGruppe({ id: 'g1', inserts: [], automation: [] }), ['fader']);
+  assert.deepEqual(freieZieleGruppe(gEq()), ['fader', ...kettenZieleVon(gEq()).keys()]);
   assert.ok(freieZieleGruppe(gEq()).includes('insert.i1.b1/freq'));
-  assert.ok(!freieZieleGruppe(gEq()).includes('fader'), 'no fader, pan, mute or solo on a group (D4)');
+  assert.ok(freieZieleGruppe(gEq()).includes('fader') && !freieZieleGruppe(gEq()).some((z) => ['pan', 'mute', 'solo'].includes(z)), 'a group takes fader, but no pan, mute or solo lane');
   const mit = gEq({ automation: [{ id: 'l1', ziel: 'insert.i1.b1/freq', punkte: [{ beat: 0, wert: 100 }] }] });
   assert.ok(!freieZieleGruppe(mit).includes('insert.i1.b1/freq'), 'a target that has a lane is not offered again');
   assert.deepEqual(freieZieleGruppe(null), []);
@@ -305,7 +305,7 @@ test('send lanes: freieZiele lists one send target per send of the track, none w
   assert.deepEqual(freieZiele({ id: 's1', art: 'audio' }), ['fader', 'pan', 'mute', 'solo'], 'a track without a sends field');
   const nurLane = { id: 's1', art: 'audio', sends: [{ id: 'r2', db: 0 }], automation: [{ id: 'a1', ziel: 'send.r1', punkte: [] }] };
   assert.ok(!freieZiele(nurLane).includes('send.r1'), 'no target for a send the track does not have');
-  assert.deepEqual(freieZieleGruppe({ id: 'g1', sends: [{ id: 'r1', db: 0 }], automation: [] }), [], 'a group offers no send target');
+  assert.deepEqual(freieZieleGruppe({ id: 'g1', sends: [{ id: 'r1', db: 0 }], automation: [] }), ['fader'], 'a group offers no send target (Volume only)');
 });
 test('send lanes: the display entry carries the return name, unit dB and the range; a renamed return changes the label', () => {
   setzeKettenZiele(sendProjekt());

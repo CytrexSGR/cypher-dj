@@ -46,5 +46,5 @@ test('T2 free targets of a return or the master: chain targets only, empty witho
   assert.ok(frei.includes(ZIEL)); assert.ok(!frei.includes('fader'));
   assert.ok(!freieZieleStrang(p.master).includes(ZIEL), 'the master already has a lane on that target');
   assert.deepEqual(freieZieleStrang({ id: 'r3', rack: {}, automation: [] }), ['rack.m1', 'rack.m2', 'rack.m3', 'rack.m4']);
-  assert.deepEqual(freieZieleStrang(p.returns[0]), freieZieleGruppe(p.returns[0]), 'same rule as a group');
+  assert.deepEqual(freieZieleStrang(p.returns[0]), freieZieleGruppe(p.returns[0]).filter((z) => z !== 'fader'), 'same chain rule as a group');
 });

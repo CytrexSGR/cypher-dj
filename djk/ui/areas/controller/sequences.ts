@@ -9,6 +9,13 @@
 // Re-resolve hooks (a changed signature is applied): the focus message itself, the kern event /e/graph (another graph on an instrument channel), the
 // project's change listener (a track added, removed or given another graph: the slot or graph of the focused track moved) and a change of the devices file
 // (a place starts following, another device on a place). Without a hook, a change is only seen at the next focus message.
+//
+// Step keys (entries with `stufen`): the core steps from the value of the row spur/<slot>/bk/<k>, and that row does not know the project value (after a
+// core restart it holds 0.5, after a preset load or an undo the value written last). So the page server puts the row of every step target on the
+// project value: when the table was written, when the project value changes (the project listener calls anstoss) and after a core restart. A row is
+// written only when the last value seen on it differs (events /e/regler, or our own write), never while a controller grip on it waits for its
+// write-back (that value is the newer truth), never for a knob a lane or clip envelope drives. The hold of the hand (32 beats) is released first
+// with /k/hand/frei, as the write-back does, since the core refuses a /k/teil on a held row.
 import type http from 'node:http';
 import path from 'node:path';
 import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
@@ -16,7 +23,7 @@ import { grundText } from '../../http/reasons.ts';
 import { json } from '../../http/transport.ts';
 import { geraeteDatei } from '../../paths.ts';
 import { BK_KANAELE } from '../../../conductor/src/controls_info.ts';
-import { bkSlot, BK_LIVE_SLOTS } from '../../project/model.ts';
+import { bkSlot, BK_KNOPF_VORGABE, BK_LIVE_SLOTS } from '../../project/model.ts';
 import { leseKoerper } from '../proj/area.ts';
 import { ProjFehler } from '../proj/session.ts';
 import { GeraeteFehler, GeraeteSpeicher, controllerPlaetze, folgenVon, type Konfig } from '../devices/store.ts';
@@ -25,7 +32,7 @@ import { LernFehler, PLAETZE, type Neu, type Zuordnung } from '../learn/store.ts
 import { KATALOG } from './catalog.ts';
 import { bank, loese, type Uebersprungen } from './preset_aufloesen.ts';
 import { ControllerPresets, SEITE, slugVon, type InstrumentEintrag, type Preset } from './preset_store.ts';
-import { ReglerZurueck, type ZurueckZugang } from './zurueck.ts';
+import { ReglerZurueck, laneTreibt, spurDerZeile, type ZurueckZugang } from './zurueck.ts';
 import { tastenSenke, type TastenArm } from './tasten.ts';
 import { sendeLiveTasten, stromVonKanal } from './tasten_live.ts';
 
@@ -73,6 +80,7 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
   let liveFehl: { kanal: string; grund: 'kern_alt' } | null = null;   // the core refused that channel: not tried again until the focus or the core changes
   const angewandt = new Map<number, { sig: string; preset: string | null; programm?: { nr: number; von: number; name: string } }>();
   let kette: Promise<unknown> = Promise.resolve();
+  const zeilenIst = new Map<string, number>();   // step-target row -> the value last seen on it (event or own write); unknown after a core start
 
   // ---- focus ----
   function leite(e: Eingabe): Fokus | null {
@@ -167,6 +175,7 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
         const r = await lern.ersetze(c.platz, aufg.eintraege, 'bk');
         if (r.stand === 'abgelehnt') { angewandt.delete(c.platz); continue; }
         const pl = treffer && pi !== null ? treffer.preset.programme! : null;
+        for (const e of aufg.eintraege) zeilenIst.delete(e.pfad);   // the table was written: the step rows start from the project value again
         angewandt.set(c.platz, { sig, preset: treffer ? treffer.id : 'bank', ...(pl ? { programm: { nr: pi! + 1, von: pl.length, name: pl[pi!].name } } : {}) });
         for (const p of r.plaetze) if (p > c.platz) angewandt.delete(p);   // a higher place lost a target to this one: it resolves again, below
       } catch (e) {
@@ -176,14 +185,51 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
     }
   }
 
+  // ---- step keys: rows start from the project value ----
+  const STUFEN_ZEILE = /^spur\/([1-9][0-9]?)\/bk\/([1-9][0-9]?)$/;
+  async function stufenSetzen(): Promise<void> {
+    let projekt = null;
+    try { projekt = ctx.projekt?.() ?? null; } catch { /* no project known */ }
+    if (!projekt) return;
+    const soll = new Map<string, { id: string; wert: number }>();
+    for (const z of lern.speicher.lies().zuordnungen) {
+      if (z.art !== 'taste' || !z.stufen) continue;
+      const m = STUFEN_ZEILE.exec(z.pfad);
+      if (!m) continue;
+      const s = spurDerZeile(projekt, Number(m[1]));
+      if (!s) continue;
+      const param = `k${Number(m[2])}`;
+      if (laneTreibt(s.spur, param)) continue;
+      const w = (s.spur.geraet as { parameter?: Record<string, number> } | undefined)?.parameter?.[param] ?? BK_KNOPF_VORGABE;
+      soll.set(z.pfad, { id: s.id, wert: Math.min(1, Math.max(0, w)) });
+    }
+    for (const [pfad, s] of soll) {
+      if (zurueck?.wartet(pfad)) continue;                                 // a grip waits to be written back: it is newer than the project
+      const ist = zeilenIst.get(pfad);
+      if (ist !== undefined && Math.abs(ist - s.wert) < 1e-6) continue;
+      await ctx.warteQuittung(ctx.sende('/k/hand/frei', { quelle: 'andreas', pfade: pfad }));
+      if (zurueck?.wartet(pfad)) continue;                                 // a grip came in while the hold was released
+      const id = ctx.sende('/k/teil', { quelle: 'andreas', plan: '', teil: 0, pfad, ab_beat: 0, dauer_beats: 0, nach: s.wert, form: 0, politik: 1, gruppe: '', hoerschein: '' });
+      const q = await ctx.warteQuittung(id);
+      if (q && ![4, 6, 7, 8].includes(q.status)) zeilenIst.set(pfad, s.wert);
+      else if (q) ctx.log({ typ: 'controller_stufe_zeile_abgelehnt', pfad, grund: q.grund });
+    }
+  }
+  const stufenLauf = (): Promise<void> => {
+    const lauf = kette.then(stufenSetzen).catch((e) => ctx.log({ typ: 'controller_folgen_fehler', fehler: (e as Error)?.message ?? String(e) }));
+    kette = lauf;
+    return lauf;
+  };
+
   // One pass: derive the focus again, apply, and tell the pages when the state changed. Passes run one after the other.
   function durchlauf(neu?: Eingabe | undefined, immer = false): Promise<void> {
-    if (neu === undefined && eingabe === null && !immer) return kette.then(() => undefined);   // a hook without a focus has nothing to do
+    if (neu === undefined && eingabe === null && !immer) return stufenLauf();   // a hook without a focus: only the step rows (the table may still hold targets)
     const lauf = kette.then(async () => {
       const vorher = JSON.stringify(lage());
       if (neu !== undefined) eingabe = neu;
       fokus = leite(eingabe);
       await wende();
+      await stufenSetzen();
       await tasten();
       if (JSON.stringify(lage()) !== vorher) ctx.verteile({ a: 'controller_fokus', f: lage() });
     }).catch((e) => ctx.log({ typ: 'controller_folgen_fehler', fehler: (e as Error)?.message ?? String(e) }));
@@ -358,8 +404,11 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
     ],
     ereignis(adresse: string, felder: Record<string, unknown>): void {
       if (adresse === '/e/graph') void durchlauf();   // another graph on a channel: the focused one may be it
-      if (adresse === '/e/regler') zurueck?.ereignis(felder);
-      if (adresse === '/k/willkommen' || adresse === '/e/neustart') { liveKanal = null; liveFehl = null; void durchlauf(); }   // a new core generation starts with no live-key target (N2)
+      if (adresse === '/e/regler') {
+        if (typeof felder.pfad === 'string' && typeof felder.wert === 'number' && STUFEN_ZEILE.test(felder.pfad)) zeilenIst.set(felder.pfad, felder.wert);   // the row's value, whoever moved it
+        zurueck?.ereignis(felder);
+      }
+      if (adresse === '/k/willkommen' || adresse === '/e/neustart') { liveKanal = null; liveFehl = null; zeilenIst.clear(); void durchlauf(); }   // a new core generation starts with no live-key target (N2)
     },
   };
 }

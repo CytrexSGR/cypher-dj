@@ -43,6 +43,16 @@ try:
 except ModuleNotFoundError:  # started without the launcher: the package sits one level up
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     import ablage
+try:
+    import umzug_platte
+except ModuleNotFoundError:  # PYTHONSAFEPATH=1: the script folder is not on the path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import umzug_platte
+try:
+    import umzug_weiter
+except ModuleNotFoundError:  # PYTHONSAFEPATH=1: the script folder is not on the path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import umzug_weiter
 
 LINK = ".umzug-link"                # temporary link next to the old place, renamed onto it in the last step
 TEIL = ".umzug-teil"                # part copy next to the new place (cross-device move)
@@ -196,17 +206,7 @@ def _schreibe_marker(h: Path) -> None:
 def heim_anlegen(env=None) -> dict:
     """Creates the home folder and its marker. The one deliberate step for a home on a removable disk: run it with the disk mounted."""
     b = _bericht(None, "heim-anlegen", None, ausgefuehrt=True)
-    h = ablage.heim(env)
-    if h.is_symlink() and not h.exists():
-        _ablehnen(b, f"CYPHERDJ_HEIM ({h}) is a link that leads nowhere: is the disk mounted?", 6)
-        return b
-    if h.exists() and not h.is_dir():
-        _ablehnen(b, f"CYPHERDJ_HEIM ({h}) exists and is not a folder", 4)
-        return b
-    _schreibe_marker(h)
-    b["ergebnis"] = "ok"
-    b["neu"] = str(h)
-    return b
+    return umzug_platte.anlegen(b, ablage.heim(env), _home(env), _standard_heim(env), _ablehnen, _schreibe_marker, MARKER)
 
 
 def _journal_pfad(art: str, env) -> Path:
@@ -525,101 +525,7 @@ def _zurueck(b: dict, o: dict, art: str, z: str, ausfuehren: bool, g, env) -> No
 # ---- continuation after an abort -----------------------------------------------------------------------------------------
 
 def _setze_fort(b: dict, o: dict, art: str, ausfuehren: bool, g, env) -> None:
-    alt, neu = o["alt"], o["neu"]
-    j = _lies_journal(art, env) or {}
-    richtung, schritt = j.get("richtung"), j.get("schritt")
-    b.update(aktion="fortsetzung", modus=j.get("modus"))
-    a = "link" if _link_auf(alt, neu) else "echt" if _echt(alt) else "fehlt" if not os.path.lexists(alt) else "fremd"
-    n = "echt" if _echt(neu) else "fehlt" if not os.path.lexists(neu) else "fremd"
-    link, teil = os.path.lexists(alt + LINK), os.path.lexists(neu + TEIL)
-    kopien = sorted(glob.glob(glob.escape(alt + ALTKOPIE) + "*"))
-    rueck, rueck_teil = _echt(alt + ZURUECK), os.path.lexists(alt + ZURUECK_TEIL)
-    eintraege = {"journal": f"{richtung}/{schritt}", "alt": a, "neu": n, "umzug_link": link, "umzug_teil": teil,
-                 "umzug_alt": len(kopien), "umzug_zurueck": rueck, "umzug_zurueck_teil": rueck_teil}
-    regel = "U7"
-    if a == "link" and n == "echt" and not (link or teil or rueck or rueck_teil):
-        regel = "U3"
-    elif richtung == "hin" and not (rueck or rueck_teil):
-        if schritt == "begonnen" and a == "echt" and n == "fehlt" and not teil:
-            regel = "U1"
-        elif schritt == "begonnen" and a == "echt" and n == "fehlt" and teil and not link:
-            regel = "U4"
-        elif schritt in ("begonnen", "kopiert", "verschoben") and a == "fehlt" and n == "echt" and link and not teil:
-            regel = "U2"                                                 # "kopiert": a second crash, inside rule U6
-        elif schritt in ("begonnen", "kopiert") and j.get("modus") == "kopie" and a == "echt" and n == "echt" \
-                and not (link or teil):
-            regel = "U5"                                                 # "begonnen": the crash came right after s3c
-        elif schritt in ("kopiert", "verschoben") and a == "fehlt" and n == "echt" and kopien and not (link or teil):
-            regel = "U6"                                                 # "kopiert": the crash came right after s4c
-    elif richtung == "zurueck" and not (link or teil):
-        if schritt in ("begonnen", "verschoben") and a == "link" and n == "fehlt" and rueck and not rueck_teil:
-            regel = "Z1"
-        elif schritt == "verschoben" and a == "fehlt" and n == "fehlt" and rueck and not rueck_teil:
-            regel = "Z2"
-        elif schritt == "begonnen" and a == "link" and n == "echt" and rueck_teil and not rueck:
-            regel = "Z3"
-        elif schritt == "verschoben" and a == "echt" and n == "fehlt" and not (rueck or rueck_teil):
-            regel = "Z4"                                                 # the crash came right after r3: all is back
-        elif schritt == "begonnen" and a == "link" and n == "echt" and rueck and not rueck_teil:
-            regel = "Z5"                                                 # cross device: copied back, the home not yet set aside
-    b["regel"] = regel
-    if regel == "U7":
-        hinweis = (f"Nothing was changed. The entries show what exists at {alt} and {neu}. By hand: make sure the data is "
-                   f"complete in one of them (a real folder at the old place, or the new place with the old one as a link to "
-                   f"it), remove leftover *.umzug-* entries you have checked, then delete {_journal_pfad(art, env)}.")
-        return _ablehnen(b, "unterbrochen_unklar", 4, eintraege=eintraege, hinweis=hinweis)
-    gruende = g.belegt(Path(alt))
-    if gruende:
-        return _ablehnen(b, "; ".join(gruende), 3)
-    if not ausfuehren:
-        b["ergebnis"] = "ok"
-        return
-    if regel == "U1":
-        if link:
-            os.unlink(alt + LINK)
-        _starte_hin(b, o, art, True, g, env)
-    elif regel == "U4":
-        shutil.rmtree(neu + TEIL)
-        _starte_hin(b, o, art, True, g, env)
-    elif regel == "U2":
-        _s4(b, o, art, env)
-    elif regel == "U3":
-        _journal(art, env, schritt="fertig")
-        b["ergebnis"] = "ok"
-    elif regel == "U5":
-        m = manifest(alt)
-        diff = _unterschiede(m, manifest(neu))
-        if diff:                                                         # the old place went on after the copy: the copy is stale
-            shutil.rmtree(neu)                                           # neu is only the copy here (alt is real, no link yet)
-            b["verworfen"] = diff[:5]
-            _starte_hin(b, o, art, True, g, env)
-        else:
-            _schreibe_manifest(art, env, m, alt)
-            _journal(art, env, schritt="kopiert")
-            _s4c(b, o, art, g, env)
-    elif regel == "U6":
-        _s5c(b, o, art, g, env)
-    elif regel in ("Z1", "Z2"):
-        _journal(art, env, schritt="verschoben")                         # before r2, so a second crash finds rule Z2 or Z4
-        _r2_r3(b, o, art, g, env)
-    elif regel == "Z4":
-        _journal(art, env, schritt="fertig")
-        b["ergebnis"] = "ok"
-    elif regel == "Z5":
-        diff = vergleiche(neu, alt + ZURUECK)
-        if diff:                                                         # the new place went on after the copy back: copy again
-            shutil.rmtree(alt + ZURUECK)                                 # only the copy; the data is at neu, alt links to it
-            b["verworfen"] = diff[:5]
-            _setze_journal(art, env, {**j, "schritt": "fertig"})
-            _starte_zurueck(b, o, art, True, g, env)
-        else:
-            _neu_beiseite(b, o, g)
-            _journal(art, env, schritt="verschoben")
-            _r2_r3(b, o, art, g, env)
-    elif regel == "Z3":
-        shutil.rmtree(alt + ZURUECK_TEIL)
-        _setze_journal(art, env, {**j, "schritt": "fertig"})             # back to "moved", then start the way back again
-        _starte_zurueck(b, o, art, True, g, env)
+    return umzug_weiter.setze_fort(sys.modules[__name__], b, o, art, ausfuehren, g, env)   # rules U1..U7, Z1..Z5
 
 
 # ---- public functions ------------------------------------------------------------------------------------------------------

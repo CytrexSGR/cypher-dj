@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { aufbau } from './support/output_setup.mjs';
 import { alsAntwort, kurvenFenster, ruhendeClips } from '../areas/proj/output.ts';
+import { stilleAngaben } from '../areas/proj/loudness_kurve.ts';
 
 // TMPDIR of its own: proj_lautheit_ablauf counts the djk-lautheit-* folders of the shared temp dir and would see ours while this file runs beside it
 // (and this file counts its own the same way)
@@ -43,13 +44,21 @@ test('kurvenFenster: windows of N bars from von, the last one takes the rest; a 
 
 test('ruhendeClips: the resting clips that touch the range, and whether anything else sounds there', () => {
   const midi = (id, start, laenge, extra = {}) => ({ id, art: 'midi', start_beat: start, laenge_beats: laenge, noten: [{ beat: 0, laenge: 1, ton: 60, vel: 90 }], ...extra });
-  assert.deepEqual(ruhendeClips({ clips: [midi('c1', 0, 8, { ruht: true })] }, 0, 4), { ruhend: ['c1'], spielt: false });
-  assert.deepEqual(ruhendeClips({ clips: [midi('c1', 0, 8, { ruht: true }), midi('c2', 8, 8)] }, 0, 16), { ruhend: ['c1'], spielt: true });
-  assert.deepEqual(ruhendeClips({ clips: [midi('c1', 0, 8, { ruht: true }), midi('c2', 8, 8)] }, 0, 8), { ruhend: ['c1'], spielt: false }, 'the playing clip is outside');
+  assert.deepEqual(ruhendeClips({ clips: [midi('c1', 0, 8, { ruht: true })] }, 0, 4), { ruhend: ['c1'], stumm: [], spielt: false });
+  assert.deepEqual(ruhendeClips({ clips: [midi('c1', 0, 8, { ruht: true }), midi('c2', 8, 8)] }, 0, 16), { ruhend: ['c1'], stumm: [], spielt: true });
+  assert.deepEqual(ruhendeClips({ clips: [midi('c1', 0, 8, { ruht: true }), midi('c2', 8, 8)] }, 0, 8), { ruhend: ['c1'], stumm: [], spielt: false }, 'the playing clip is outside');
   assert.deepEqual(ruhendeClips({ clips: [midi('c1', 0, 8, { ruht: true }), { id: 'c3', art: 'audio', start_beat: 2, laenge_beats: 2 }] }, 0, 8),
-    { ruhend: ['c1'], spielt: true }, 'an audio clip sounds');
-  assert.deepEqual(ruhendeClips({ clips: [midi('c1', 0, 8, { ruht: true })], freeze: { von_beat: 0, frames: 48000 } }, 0, 4), { ruhend: [], spielt: true }, 'a freeze plays');
-  assert.deepEqual(ruhendeClips({ clips: [midi('c1', 0, 8)] }, 0, 4), { ruhend: [], spielt: true });
+    { ruhend: ['c1'], stumm: [], spielt: true }, 'an audio clip sounds');
+  assert.deepEqual(ruhendeClips({ clips: [midi('c1', 0, 8, { ruht: true })], freeze: { von_beat: 0, frames: 48000 } }, 0, 4), { ruhend: [], stumm: [], spielt: true }, 'a freeze plays');
+  assert.deepEqual(ruhendeClips({ clips: [midi('c1', 0, 8)] }, 0, 4), { ruhend: [], stumm: [], spielt: true });
+  // C5-2: a muted audio clip (stumm: true) plays nothing (the translator leaves it out) and is named in stumm
+  const aud = (id, extra = {}) => ({ id, art: 'audio', start_beat: 0, laenge_beats: 8, ...extra });
+  assert.deepEqual(ruhendeClips({ clips: [aud('a1', { stumm: true })] }, 0, 4), { ruhend: [], stumm: ['a1'], spielt: false });
+  assert.deepEqual(ruhendeClips({ clips: [aud('a1', { stumm: true }), aud('a2')] }, 0, 4), { ruhend: [], stumm: ['a1'], spielt: true }, 'a second audio clip sounds');
+  assert.deepEqual(stilleAngaben(ruhendeClips({ clips: [aud('a1', { stumm: true })] }, 0, 4)), { grund: 'clip_stumm', stumme_clips: ['a1'] });
+  assert.deepEqual(stilleAngaben(ruhendeClips({ clips: [aud('a1', { stumm: true }), midi('c1', 0, 8, { ruht: true })] }, 0, 4)),
+    { grund: 'ruht', ruht_clips: ['c1'], stumme_clips: ['a1'] }, 'a mix: the resting reason wins, both lists stand');
+  assert.deepEqual(stilleAngaben(ruhendeClips({ clips: [aud('a1')] }, 0, 4)), {}, 'nothing resting or muted: no field');
 });
 
 test('je_takte: wrong values are refused before anything is rendered', async (t) => {
@@ -133,25 +142,31 @@ test('je_takte: a failing render aborts the run, throws the render error and lea
   assert.equal(a.s.aktuell().j.ausgabe_lauf, null);
 });
 
+// Overlap is counted, not timed: the stand-in notes how many renders are alive at once (RENDER_ATTRAPPE_GLEICHZEIT). With renderParallel 3 the three
+// renders (two tracks and the sum) wait for each other (RENDER_ATTRAPPE_TREFFEN 3): they can only all start if the run really has them in flight at
+// the same time, however slow the machine is. With renderParallel 1 they sleep 400 ms each and a second one must never be seen alive.
+const spitzeVon = (a) => {
+  const datei = path.join(a.tmp, 'gleichzeitig', 'spitze.jsonl');
+  return fs.existsSync(datei) ? Math.max(...fs.readFileSync(datei, 'utf8').trim().split('\n').map((z) => JSON.parse(z).n)) : 0;
+};
 test('renders of one run overlap (at most renderParallel at once) and the answer keeps the order of the strips', async (t) => {
   const a = await aufbau(t, { tempo: 120, opt: { renderParallel: 3 } });
-  const r = await mitUmgebung(ZEITLICH(a, { RENDER_ATTRAPPE_SCHLAF_MS: '400' }), async () => {
-    const start = Date.now();
-    const x = await ruf(() => a.ausgabe.lautheit({ von_beat: 0, bis_beat: 4 }));
-    return { ...x, ms: Date.now() - start };
-  });
+  const gleichA = { RENDER_ATTRAPPE_GLEICHZEIT: path.join(a.tmp, 'gleichzeitig') };
+  const r = await mitUmgebung(ZEITLICH(a, { ...gleichA, RENDER_ATTRAPPE_TREFFEN: '3' }), () => ruf(() => a.ausgabe.lautheit({ von_beat: 0, bis_beat: 4 })));
   assert.equal(r.code, 200, JSON.stringify(r.body));
   assert.deepEqual(r.body.spuren.map((s) => s.nr), [1, 2]);
-  // 3 renders (two tracks and the sum) that each sleep 400 ms: serially at least 1200 ms, side by side about 400 ms plus the freeze and the processes
-  assert.ok(r.ms < 1150, `${r.ms} ms: the renders did not overlap`);
+  assert.equal(renderAufrufe(a).length, 3, 'two tracks and the sum');
+  assert.equal(spitzeVon(a), 3, 'the three renders were alive at the same time');
   const b = await aufbau(t, { tempo: 120, opt: { renderParallel: 1 } });
-  const s = await mitUmgebung(ZEITLICH(b, { RENDER_ATTRAPPE_SCHLAF_MS: '400' }), async () => {
+  const s = await mitUmgebung(ZEITLICH(b, { RENDER_ATTRAPPE_GLEICHZEIT: path.join(b.tmp, 'gleichzeitig'), RENDER_ATTRAPPE_SCHLAF_MS: '400' }), async () => {
     const start = Date.now();
     const x = await ruf(() => b.ausgabe.lautheit({ von_beat: 0, bis_beat: 4 }));
     return { ...x, ms: Date.now() - start };
   });
   assert.equal(s.code, 200);
-  assert.ok(s.ms >= 1200, `${s.ms} ms: renderParallel 1 runs one after the other`);
+  assert.equal(renderAufrufe(b).length, 3);
+  assert.equal(spitzeVon(b), 1, 'renderParallel 1: never two renders alive at once');
+  assert.ok(s.ms >= 1200, `${s.ms} ms: three renders of 400 ms one after the other`);   // a lower bound: slowness cannot break it
   assert.deepEqual(s.body.spuren.map((x) => x.nr), [1, 2]);
 });
 
@@ -184,4 +199,16 @@ test('ruht: a track whose clips all rest reports grund ruht with the clip ids an
   const t2 = teil.body.spuren.find((s) => s.nr === 2);
   assert.deepEqual([t2.stumm, t2.grund, t2.ruht_clips], [false, undefined, [bass]]);
   assert.equal(typeof t2.lufs_i, 'number');
+});
+
+test('clip_stumm: a track whose only clip is a muted audio clip answers grund clip_stumm with stumme_clips and is not rendered', async (t) => {
+  const a = await aufbau(t, { tempo: 120 });
+  const kick = a.offen().projekt.spuren.find((s) => s.id === 's1').clips[0];
+  kick.stumm = true;
+  const r = await mitUmgebung(ZEITLICH(a), () => ruf(() => a.ausgabe.lautheit({ von_beat: 0, bis_beat: 4 })));
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  const k = r.body.spuren.find((s) => s.nr === 1);
+  assert.deepEqual([k.stumm, k.grund, k.stumme_clips, k.lufs_i, k.spitze_db], [true, 'clip_stumm', [kick.id], null, -200]);
+  assert.equal('ruht_clips' in k, false);
+  assert.equal(renderAufrufe(a).length, 2, 'the Bass and the sum: the track with the muted clip is not rendered');
 });

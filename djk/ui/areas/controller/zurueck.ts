@@ -25,7 +25,7 @@ export interface ZurueckZugang {
 }
 
 /** The track (id) of a core row spur/<slot>/bk/<k> in the project, or null (no such bk track, slot beyond the live rows). */
-function spurDerZeile(p: Projekt, slot: number): { id: string; spur: Projekt['spuren'][number] } | null {
+export function spurDerZeile(p: Projekt, slot: number): { id: string; spur: Projekt['spuren'][number] } | null {
   const bk = p.spuren.filter((s) => s.geraet?.art === 'intern' && s.geraet.name === 'bk').sort((a, b) => a.nr - b.nr);
   const s = bk[slot - 1];
   return s && slot <= BK_LIVE_SLOTS && bkSlot(p, s.id) === slot ? { id: s.id, spur: s } : null;
@@ -44,6 +44,7 @@ export class ReglerZurueck {
   private readonly ruheMs: number;
   private readonly letzt = new Map<string, number>();                       // path -> last value seen in any /e/regler event
   private readonly wartend = new Map<string, { wert: number; timer: NodeJS.Timeout }>();
+  private readonly schreibend = new Map<string, number>();                          // rows whose write-back is in flight
   private kette: Promise<unknown> = Promise.resolve();
 
   constructor(ctx: BereichKontext, zugang: ZurueckZugang, ruheMs = RUHE_MS) { this.ctx = ctx; this.zugang = zugang; this.ruheMs = ruheMs; }
@@ -61,11 +62,15 @@ export class ReglerZurueck {
     if (alt) clearTimeout(alt.timer);
     const timer = setTimeout(() => {
       this.wartend.delete(pfad);
-      this.kette = this.kette.then(() => this.schreibe(pfad, wert)).catch((e) => this.ctx.log({ typ: 'controller_zurueck_fehler', pfad, fehler: (e as Error).message }));
+      this.schreibend.set(pfad, (this.schreibend.get(pfad) ?? 0) + 1);
+      this.kette = this.kette.then(() => this.schreibe(pfad, wert)).finally(() => { const n = (this.schreibend.get(pfad) ?? 1) - 1; if (n > 0) this.schreibend.set(pfad, n); else this.schreibend.delete(pfad); }).catch((e) => this.ctx.log({ typ: 'controller_zurueck_fehler', pfad, fehler: (e as Error).message }));
     }, this.ruheMs);
     timer.unref();
     this.wartend.set(pfad, { wert, timer });
   }
+
+  /** True while a controller value for the row waits for its write-back (a grip that has not rested yet, or one being written). */
+  wartet(pfad: string): boolean { return this.wartend.has(pfad) || this.schreibend.has(pfad); }
 
   /** Forget a waiting value (the project was closed or replaced). */
   verwirf(): void { for (const w of this.wartend.values()) clearTimeout(w.timer); this.wartend.clear(); }

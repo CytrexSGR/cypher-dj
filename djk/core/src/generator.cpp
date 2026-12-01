@@ -246,11 +246,45 @@ float Erzeuger::huelle(const Stimme& v, int64_t p) {
 #endif
 }
 
+// 8E-4d: the F46/F50 ramps on the general path, by output sample t since the onset (the fast path keeps huelle by frame)
+float Erzeuger::klick(const Stimme& v, int64_t t) {
+#ifdef CYPHERDJ_MUTATION_ERZ_OHNE_RAMPE
+  (void)t;
+  return v.g;
+#else
+  float g = v.g;
+  const int64_t j = v.les.laenge - 1 - t;
+  if (t < v.ein) g *= (float)(t + 1) / (float)(v.ein + 1);
+  if (j < v.aus) g *= (float)(j + 1) / (float)(v.aus + 1);
+  return g;
+#endif
+}
+
+// 8E-4d: one output sample of the general path: KitLeser (rate, window, envelope, hold) times velocity and the click ramps
+bool Erzeuger::schritt(Stimme& v, float& l, float& r) {
+  const int64_t t = v.les.t;
+  float sl, sr;
+  if (!v.les.schritt(sl, sr)) return false;
+  const float g = klick(v, t);
+  l = sl * g;
+  r = sr * g;
+  return true;
+}
+
 void Erzeuger::spiele(Stimme& v, int von, int bis, float* const* ein_l, float* const* ein_r) {
   if (!v.klang) return;
   float* l = ein_l[v.strom];
   float* r = ein_r[v.strom];
   if (!l || !r) { v.pos = v.ende; v.klang = nullptr; return; }   // no output buffer: the voice ends silently
+  if (!v.les.schnell) {   // 8E-4d: pitch, envelope or hold
+    for (int t = von; t < bis; ++t) {
+      float sl, sr;
+      if (!schritt(v, sl, sr)) { v.klang = nullptr; return; }
+      l[t] += sl;
+      r[t] += sr;
+    }
+    return;
+  }
   const float* d = v.klang->daten.data();
   const int64_t ende = v.ende;
   for (int t = von; t < bis && v.pos < ende; ++t, ++v.pos) {
@@ -265,7 +299,23 @@ void Erzeuger::spiele(Stimme& v, int von, int bis, float* const* ein_l, float* c
 // ERZ_AUSKLANG/(ERZ_AUSKLANG+1)). Platz: ein freier (es gibt ERZ_AUSKLAENGE = 2 · ERZ_STIMMEN), als letzter Riegel bei Überlauf der mit dem kürzesten Rest. Läuft im Callback: nur feste
 // Felder, keine Allokation (Erhebung-Prototyp: Schwanz-Kopie 5 us beim Kit-Tausch).
 void Erzeuger::ausklingen(Stimme& v) {
-  if (v.klang && v.pos < v.ende) {
+  if (v.klang && !v.les.schnell) {   // 8E-4d: 240 OUTPUT samples, stepped on a copy of the voice (the old Kit is not read afterwards)
+    Ausklang* a = &ak_[0];
+    for (Ausklang& x : ak_) {
+      if (x.pos >= x.n) { a = &x; break; }
+      if (x.n - x.pos < a->n - a->pos) a = &x;
+    }
+    Stimme c = v;
+    int i = 0;
+    for (float sl, sr; i < ERZ_AUSKLANG && schritt(c, sl, sr); ++i) {
+      const float g = (float)(ERZ_AUSKLANG - i) / (float)(ERZ_AUSKLANG + 1);
+      a->d[2 * i] = sl * g;
+      a->d[2 * i + 1] = sr * g;
+    }
+    a->strom = v.strom;
+    a->n = i;
+    a->pos = 0;
+  } else if (v.klang && v.pos < v.ende) {
     Ausklang* a = &ak_[0];
 #ifndef CYPHERDJ_MUTATION_ERZ_AUSKLANG_PLATZ0  // Fehlerfall der Abnahme: jeder Ausklang auf Platz 0 überschreibt den vorigen
     for (Ausklang& x : ak_) {
@@ -395,23 +445,42 @@ void Erzeuger::block(const Karte& k, int64_t n0, int n, float* const* ein_l, flo
         continue;
       }
       if (!s.kit || !s.gesetzt) continue;  // Strom ohne Kit: das Ereignis verfällt still
-      const KitKlang& kl = s.kit->klang[e.note & (KIT_KLAENGE - 1)];
-      if (kl.frames <= 0) continue;         // Note ohne Klang im Kit
+      // 8E-4d: the note resolves through kit_einsatz (key-follow alias, static window and parameters, the tail of this event)
+      KitEvParam ep;
+      ep.begin = e.begin;
+      ep.end = e.end;
+#ifdef CYPHERDJ_MUTATION_ERZ_BEGIN_IGNORIERT
+      ep.begin = 0.0;  // Fehlerfall am Ziel: Ausschnitt ignoriert
+      ep.end = 1.0;
+#endif
+#ifndef CYPHERDJ_MUTATION_ERZ_SPEED_IGNORIERT
+      ep.speed = e.speed;
+#endif
+      ep.halbton = e.halbton;
+      ep.cut = e.cut;
+      ep.halten = e.halten;
+      ep.attack_ms = e.attack >= 0.0f ? e.attack * 1000.0f : -1.0f;
+      ep.release_ms = e.release >= 0.0f ? e.release * 1000.0f : -1.0f;
+      KitEinsatz ez;
+      if (!kit_einsatz(*s.kit, e.note & (KIT_KLAENGE - 1), ep, &ez)) continue;   // Note ohne Klang, leerer Ausschnitt oder speed 0
+      if (e.laenge_beats > 0.0f) {   // D5/D9: the window plays in laenge_beats beats of the tempo map at the onset (sign and semitones stay)
+        const double dauer_s = k.sample_at(e.beat + (double)e.laenge_beats) - k.sample_at(e.beat);
+        if (dauer_s > 0.0) {
+          const double r = ez.rate * (double)(ez.b - ez.a) / dauer_s;
+          const double m = std::clamp(std::fabs(r), KIT_RATE_MIN, KIT_RATE_MAX);
+          ez.rate = r < 0.0 ? -m : m;
+        }
+      }
+      const KitKlang& kl = *ez.klang;
 #ifdef CYPHERDJ_MUTATION_ERZ_BLOCKANFANG
       const int von = 0;  // Fehlerfall der Abnahme: Einsatz am Blockanfang statt am Sample
 #else
       const int von = smp < n0 ? 0 : static_cast<int>(smp - n0);
 #endif
-      // Scheibe 3 (§4.8 begin/end): Ausschnitt [floor(begin · frames), floor(end · frames)), auf [0, 1] geklemmt
-      const double b0 = std::clamp((double)e.begin, 0.0, 1.0), b1 = std::clamp((double)e.end, 0.0, 1.0);
-#ifdef CYPHERDJ_MUTATION_ERZ_BEGIN_IGNORIERT
-      const int64_t start = 0, ende = kl.frames;  // Fehlerfall am Ziel: Ausschnitt ignoriert
-      (void)b0; (void)b1;
-#else
-      const int64_t start = (int64_t)std::floor(b0 * (double)kl.frames);
-      const int64_t ende = (int64_t)std::floor(b1 * (double)kl.frames);
-#endif
-      if (ende <= start) continue;  // leerer Bereich: kein Ton
+      // Scheibe 3 (§4.8 begin/end): Ausschnitt [floor(begin · frames), floor(end · frames)) (kit_einsatz: of the static window)
+      const int64_t start = ez.a, ende = ez.b;
+      KitLeser les;
+      if (!les.starte(ez)) continue;
       if (ausl && kl.duck && ausl->n < ErzAusloeser::MAX) {  // K2 Task 1.2: der Klang steht fest und wird gespielt
 #ifdef CYPHERDJ_MUTATION_DUCK_BLOCKANFANG
         ausl->sample[ausl->n++] = n0;  // Fehlerfall der Abnahme: Auslöser am Blockanfang statt am Sample
@@ -419,6 +488,13 @@ void Erzeuger::block(const Karte& k, int64_t n0, int n, float* const* ein_l, flo
         ausl->sample[ausl->n++] = smp < n0 ? n0 : smp;
 #endif
       }
+      if (ez.gruppe > 0)   // D7 choke (Strudel cut): every voice of THIS stream in the same group fades out (5 ms, ausklingen)
+        for (Stimme& x : sti_)
+#ifdef CYPHERDJ_MUTATION_ERZ_CHOKE_FREMDER_STROM
+          if (x.klang && x.gruppe == ez.gruppe) ausklingen(x);   // error case: the choke reaches other streams
+#else
+          if (x.klang && x.strom == si && x.gruppe == ez.gruppe) ausklingen(x);
+#endif
       Stimme* vp = nullptr;
 #ifndef CYPHERDJ_MUTATION_ERZ_OHNE_FREIE  // Fehlerfall der Abnahme: die älteste wird geraubt, auch wenn Stimmen frei sind
       for (Stimme& x : sti_)  // F16 (Glanz 2.5.2): zuerst eine freie Stimme
@@ -440,10 +516,22 @@ void Erzeuger::block(const Karte& k, int64_t n0, int n, float* const* ein_l, flo
       const int64_t len = ende - start;
       v = Stimme{};
       v.klang = &kl; v.strom = si; v.pos = start; v.start = start; v.ende = ende; v.g = e.velocity; v.nr = ++gezaehlt_;
-      // F46: Einblende nur bei begin > 0 und lauter Kante (Anschläge am Klanganfang bleiben hart)
-      v.ein = (start > 0 && laut(start)) ? (int)std::min<int64_t>(ERZ_EIN, len / 4) : 0;
-      // F46 + F50 Kernseite: Ende des gespielten Bereichs, auch das Dateiende eines Mitschnitts
-      v.aus = laut(ende - 1) ? (int)std::min<int64_t>(ERZ_AUS, len / 4) : 0;
+      v.les = les;
+      v.gruppe = ez.gruppe;
+      if (v.les.schnell) {
+        // F46: Einblende nur bei begin > 0 und lauter Kante (Anschläge am Klanganfang bleiben hart)
+        v.ein = (start > 0 && laut(start)) ? (int)std::min<int64_t>(ERZ_EIN, len / 4) : 0;
+        // F46 + F50 Kernseite: Ende des gespielten Bereichs, auch das Dateiende eines Mitschnitts
+        v.aus = laut(ende - 1) ? (int)std::min<int64_t>(ERZ_AUS, len / 4) : 0;
+      } else {   // 8E-4d: the same rule by output sample: the first and the last frame the voice plays
+        const int64_t erst = les.rate > 0.0 ? start : ende - 1, letzt = les.rate > 0.0 ? ende - 1 : start;
+        v.ein = ((les.rate < 0.0 || start > 0) && laut(erst)) ? (int)std::min<int64_t>(ERZ_EIN, les.laenge / 4) : 0;
+        v.aus = laut(letzt) ? (int)std::min<int64_t>(ERZ_AUS, les.laenge / 4) : 0;
+        if (les.halten) {   // the hold ends at dauer (D6): release from that output sample on
+          const int64_t los = std::llround(k.sample_at(e.beat + (e.dauer > 0.0 ? e.dauer : 0.25))) - (smp < n0 ? n0 : smp);
+          v.les.loslassen_bei(los);
+        }
+      }
       spiele(v, von, n, ein_l, ein_r);
     }
     if (s.kappe && std::llround(k.sample_at(s.kappe_beat)) - vor < n0 + n) kappe_anwenden(s, k, vor);   // die Kappe liegt in diesem Block, kein späteres Ereignis folgt

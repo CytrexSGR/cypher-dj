@@ -11,7 +11,15 @@
 //     (f1 between blocks, f2 a reader thread against the swap block, with the sound data of the old Kit poisoned the moment nutzt says no)
 //   g negative control: a track without notes outputs exact zeros; a track that is not a kit track stays silent and unused
 //   h change of Kit: the old voices fade out linearly over one block, the new Kit plays its note, then exact silence of the old one
-// Mutations: ARR_KIT_BLOCKANFANG (a), ARR_KIT_RAUB_JUENGSTE (c), ARR_KIT_START_OHNE_LEEREN (d), ARR_KIT_NUTZT_FALSCH (f2).
+//   8E-4d T1 (kit.json schema 2):
+//   i pitch: a 1 kHz sine with halbton 12 plays at 2000 Hz (+-0.5 %) and lasts frames/2 (+-1)
+//   j choke: a second sound of group 1 at 4800 fades the first out within 240 samples, no step above the input step
+//   k halten: a held sound with release_ms 10 and a note off at 2400 is silent from 2400 + 480 on
+//   l window: start 4800, ende 9600 plays exactly the source frames 4800..9599, bit for bit (rate 1, fast path)
+//   m no allocation in note/block with rate != 1
+//   n a held sound whose window ends before its note off (or less than the release before it) ends with a ramp, no click at the window end
+// Mutations: ARR_KIT_BLOCKANFANG (a), ARR_KIT_RAUB_JUENGSTE (c), ARR_KIT_START_OHNE_LEEREN (d), ARR_KIT_NUTZT_FALSCH (f2),
+// ARR_KIT_OHNE_TONHOEHE (i), ARR_KIT_OHNE_CHOKE (j), ARR_KIT_HALTEN_IGNORIERT (k).
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -135,6 +143,60 @@ std::vector<float> fall_d1(const cdj::Kit* kit, bool vorleben) {
     l.insert(l.end(), bl.begin(), bl.end());
   }
   return l;
+}
+
+// 8E-4d: one sound of a synthetic Kit from samples (both channels equal)
+void klang_setzen(cdj::Kit& k, int note, const std::vector<float>& m) {
+  cdj::KitKlang& kl = k.klang[note];
+  kl.name = "x:" + std::to_string(note);
+  kl.frames = static_cast<int64_t>(m.size());
+  kl.ende = kl.frames;
+  kl.daten.resize(m.size() * 2);
+  for (size_t i = 0; i < m.size(); ++i) kl.daten[2 * i] = kl.daten[2 * i + 1] = m[i];
+  ++k.n;
+}
+
+struct Ereignis {
+  int64_t s;
+  uint8_t ton;
+  bool an;
+};
+
+// 8E-4d: the sink alone on track slot 1 (track 2), events in the block that holds their sample, blocks of 256; returns the left output
+std::vector<float> sink_lauf(const cdj::Kit* kit, const std::vector<Ereignis>& ev, int bloecke) {
+  Treiber t;
+  cdj::ArrKitSenke se(t.arr);
+  cdj::ArrSnapshot* a = Bau().spur(2, ArrArt::intern).fertig();
+  kit_spur(a, 2, kit, 1);
+  t.laden(a);
+  std::vector<float> l;
+  for (int64_t s0 = 0; s0 < 256LL * bloecke; s0 += 256) {
+    for (const Ereignis& e : ev)
+      if (e.s >= s0 && e.s < s0 + 256) se.note(1, e.s, e.ton, 127, e.an);
+    std::vector<float> bl(256, 0.0f), br(256, 0.0f);
+    se.block(1, s0, 256, bl.data(), br.data());
+    l.insert(l.end(), bl.begin(), bl.end());
+  }
+  return l;
+}
+
+std::vector<float> sinus(int64_t n, double hz) {
+  std::vector<float> m(static_cast<size_t>(n));
+  for (int64_t i = 0; i < n; ++i) m[static_cast<size_t>(i)] = static_cast<float>(0.5 * std::sin(2.0 * M_PI * hz * static_cast<double>(i) / 48000.0));
+  return m;
+}
+
+// frequency from the sign changes in [von, bis)
+double nulldurchgang_hz(const std::vector<float>& v, size_t von, size_t bis) {
+  size_t erster = 0, letzter = 0;
+  int n = 0;
+  for (size_t i = von + 1; i < bis && i < v.size(); ++i)
+    if ((v[i - 1] < 0.0f) != (v[i] < 0.0f)) {
+      if (n == 0) erster = i;
+      letzter = i;
+      ++n;
+    }
+  return n > 1 ? 48000.0 * (n - 1) / 2.0 / static_cast<double>(letzter - erster) : 0.0;
 }
 
 }  // namespace
@@ -427,6 +489,123 @@ int main() {
     for (int i = 256; i < 512; ++i) danach = danach && t.l[T + i] == neu_pegel;
     std::printf("kit change: before %d, fade of the old voice %d, new note over the fade %d, afterwards only the new Kit %d\n", davor, fade, neu_ok, danach);
     PRUEF(davor && fade && neu_ok && danach);
+  }
+  {  // i: pitch
+    auto k = std::make_unique<cdj::Kit>();
+    k->name = "ton";
+    klang_setzen(*k, 0, sinus(9600, 1000.0));
+    k->klang[0].halbton = 12.0;
+    const std::vector<float> l = sink_lauf(k.get(), {{1000, 0, true}}, 40);
+    int64_t erst = -1, letzt = -1;
+    for (size_t i = 0; i < l.size(); ++i)
+      if (l[i] != 0.0f) {
+        if (erst < 0) erst = static_cast<int64_t>(i);
+        letzt = static_cast<int64_t>(i);
+      }
+    const double hz = nulldurchgang_hz(l, 2000, 5000);
+    std::printf("i pitch: %.2f Hz, length %lld samples (from %lld)\n", hz, static_cast<long long>(letzt - 1000 + 1), static_cast<long long>(erst));
+    PRUEF(std::fabs(hz / 2000.0 - 1.0) < 0.005);
+    PRUEF(erst >= 1000 && erst <= 1001 && std::llabs((letzt - 1000 + 1) - 4800) <= 1);
+  }
+  {  // j: choke
+    auto k = std::make_unique<cdj::Kit>();
+    k->name = "choke";
+    klang_setzen(*k, 0, std::vector<float>(48000, 0.25f));
+    klang_setzen(*k, 1, std::vector<float>(48000, 0.5f));
+    k->klang[0].choke = 1;
+    k->klang[1].choke = 1;
+    const std::vector<float> l = sink_lauf(k.get(), {{0, 0, true}, {4800, 1, true}}, 40);
+    bool nur_zweiter = true;
+    for (size_t i = 4800 + 240; i < 9000; ++i) nur_zweiter = nur_zweiter && l[i] == 0.5f;
+    float dmax = 0.0f;
+    for (size_t i = 4801; i < 4800 + 260; ++i) dmax = std::fmax(dmax, std::fabs(l[i] - l[i - 1]));
+    std::printf("j choke: before %.4f, at the onset %.4f, after 240 only the new sound %d, largest step in the fade %.6f\n", l[4799], l[4800], nur_zweiter, dmax);
+    PRUEF(l[4799] == 0.25f);
+    PRUEF(nur_zweiter);
+    PRUEF(l[4800] - l[4799] <= 0.5f && dmax < 0.01f);
+  }
+  {  // k: halten, release after the note off
+    auto k = std::make_unique<cdj::Kit>();
+    k->name = "halten";
+    klang_setzen(*k, 3, std::vector<float>(48000, 0.5f));
+    k->klang[3].halten = true;
+    k->klang[3].release_ms = 10.0f;
+    k->hat_halten = true;
+    const std::vector<float> l = sink_lauf(k.get(), {{0, 3, true}, {2400, 3, false}}, 40);
+    bool still = true;
+    for (size_t i = 2400 + 480; i < l.size(); ++i) still = still && l[i] == 0.0f;
+    std::printf("k halten: before the off %.4f, 240 into the release %.4f, silent from 2880 on %d\n", l[2399], l[2400 + 240], still);
+    PRUEF(l[2399] == 0.5f && l[100] == 0.5f);
+    PRUEF(l[2400 + 240] > 0.2f && l[2400 + 240] < 0.3f);
+    PRUEF(still);
+  }
+  {  // n: held voice at the window end: the largest step of the output stays near the ramp step (0.5 / 241), never the level 0.5
+    auto k = std::make_unique<cdj::Kit>();
+    k->name = "n";
+    klang_setzen(*k, 3, std::vector<float>(4800, 0.5f));
+    k->klang[3].halten = true;
+    k->hat_halten = true;
+    auto groesster = [](const std::vector<float>& l, size_t von, size_t bis) {
+      float m = 0.0f;
+      for (size_t i = von + 1; i < bis && i < l.size(); ++i) m = std::fmax(m, std::fabs(l[i] - l[i - 1]));
+      return m;
+    };
+    const std::vector<float> ohne_off = sink_lauf(k.get(), {{100, 3, true}}, 40);   // the hold outlasts the window
+    const std::vector<float> spaet = sink_lauf(k.get(), {{100, 3, true}, {100 + 4800 - 100, 3, false}}, 40);   // the off 100 samples before the end
+    const float s1 = groesster(ohne_off, 101, 6000), s2 = groesster(spaet, 101, 6000);
+    std::printf("n held voice at the window end: largest step without an off %.5f, with an off 100 before the end %.5f (ramp step %.5f)\n", s1, s2,
+                0.5f / 241.0f);
+    PRUEF(ohne_off[100] == 0.5f && ohne_off[100 + 4000] == 0.5f);   // it holds the full level before the end ramp
+    PRUEF(s1 < 0.005f && s2 < 0.005f);
+    PRUEF(ohne_off[100 + 4800] == 0.0f && spaet[100 + 4800] == 0.0f);
+  }
+  {  // l: window, bit for bit
+    auto k = std::make_unique<cdj::Kit>();
+    k->name = "fenster";
+    std::vector<float> m(20000);
+    for (size_t i = 0; i < m.size(); ++i) m[i] = static_cast<float>(i + 1) / 100000.0f;
+    klang_setzen(*k, 7, m);
+    k->klang[7].start = 4800;
+    k->klang[7].ende = 9600;
+    const std::vector<float> l = sink_lauf(k.get(), {{300, 7, true}}, 40);
+    bool gleich = true;
+    for (int i = 0; i < 4800; ++i) gleich = gleich && l[300 + static_cast<size_t>(i)] == m[4800 + static_cast<size_t>(i)];
+    bool rest_still = l[299] == 0.0f;
+    for (size_t i = 300 + 4800; i < l.size(); ++i) rest_still = rest_still && l[i] == 0.0f;
+    std::printf("l window: frames 4800..9599 bit for bit %d, silent outside %d\n", gleich, rest_still);
+    PRUEF(gleich && rest_still);
+  }
+  {  // m: no allocation with rate != 1 (steals, choke, held voices and offs on the general path)
+    auto k = std::make_unique<cdj::Kit>();
+    k->name = "m";
+    for (int i = 0; i < 8; ++i) {
+      klang_setzen(*k, i, sinus(6000, 500.0 + 100.0 * i));
+      k->klang[i].halbton = 0.5 + i;
+      k->klang[i].choke = i % 2;
+      k->klang[i].halten = i % 3 == 0;
+      k->klang[i].attack_ms = 2.0f;
+      k->klang[i].release_ms = 3.0f;
+    }
+    k->hat_halten = true;
+    Treiber t;
+    cdj::ArrKitSenke se(t.arr);
+    cdj::ArrSnapshot* a = Bau().spur(2, ArrArt::intern).fertig();
+    kit_spur(a, 2, k.get(), 1);
+    t.laden(a);
+    std::vector<float> bl(256), br(256);
+    g_allokationen = 0;
+    g_waechter = true;
+    for (int64_t s0 = 0; s0 < 256 * 80; s0 += 256) {
+      for (int i = 0; i < 6; ++i) {
+        se.note(1, s0 + 30 * i, static_cast<uint8_t>((s0 / 256 + i) % 8), 100, true);
+        se.note(1, s0 + 30 * i + 7, static_cast<uint8_t>((s0 / 256 + i + 3) % 8), 0, false);
+      }
+      se.block(1, s0, 256, bl.data(), br.data());
+    }
+    g_waechter = false;
+    std::printf("m: allocations with rate != 1: %ld, voices %d, fading %d\n", g_allokationen.load(), se.stimmen(1), se.ausklingend(1));
+    PRUEF(g_allokationen.load() == 0);
+    PRUEF(se.stimmen(1) > 0);
   }
   PRUEF_ENDE();
 }

@@ -9,7 +9,7 @@ import path from 'node:path';
 import { Oberflaeche } from '../server.ts';
 import { serverQuelle } from './support/server_source.mjs';
 import { schreibeLeerenRing } from './support/ring.mjs';
-import { K, TEST_INSTANZ, belegeTestInstanz } from './support/instance.mjs';
+import { K, TEST_INSTANZ, belegeTestInstanz, starteOberflaeche } from './support/instance.mjs';
 import { Kopplung, LINK_MS, COOKIE, GERAET_MAX_MS, heimAdresse, istPrivat, tabletVerboten, TABLET_VERBOTEN, TABLET_POST_ERLAUBT } from '../http/coupling.ts';
 // The private 192 prefix and a CGNAT address are assembled from parts so that the public export sieve, which flags every such literal, stays strict.
 const P192 = ['192', '168'].join('.');
@@ -135,7 +135,7 @@ test('deny list: every golden POST route is classified, every entry names someth
   }
   for (const v of TABLET_VERBOTEN) {
     if (v.pfad === '/kopplung') continue;   // not a golden route, tested below
-    assert.ok(pfade.some((p) => p === v.pfad || p.startsWith(`${v.pfad}/`)) || GOLDEN.some((e) => e.p.split('?')[0].startsWith(v.pfad)) || ['/proj', '/analyse', '/plugins', '/presets', '/kollektionen', '/ansage', '/import', '/dateisystem', '/bibliothek/bauen', '/bibliothek/quellen', '/bibliothek/midi', '/plugins/pfade', '/kits/export', '/kits/import', '/kits/umbenennen', '/kits/kopie', '/kits/loeschen', '/kits/aus_ordner', '/kits/vorhoeren', '/proj/export_zip', '/proj/import_zip', '/mitschnitt'].includes(v.pfad), `deny entry ${v.pfad} matches a known route`);
+    assert.ok(pfade.some((p) => p === v.pfad || p.startsWith(`${v.pfad}/`)) || GOLDEN.some((e) => e.p.split('?')[0].startsWith(v.pfad)) || ['/proj', '/analyse', '/plugins', '/presets', '/kollektionen', '/ansage', '/import', '/dateisystem', '/bibliothek/bauen', '/bibliothek/quellen', '/bibliothek/midi', '/plugins/pfade', '/kits/export', '/kits/import', '/kits/umbenennen', '/kits/kopie', '/kits/loeschen', '/kits/aus_ordner', '/kits/aus_dateien', '/analyse/referenz/kicks', '/kits/pad_bearbeiten', '/kits/klang_einstellen', '/sampler', '/vox', '/kits/vorhoeren', '/proj/export_zip', '/proj/import_zip', '/mitschnitt'].includes(v.pfad), `deny entry ${v.pfad} matches a known route`);
   }
   for (const e of GOLDEN.filter((x) => x.m === 'GET' && !x.p.startsWith('/kopplung') && !x.p.startsWith('/quellen') && !x.p.startsWith('/hand'))) assert.equal(tabletVerboten('GET', e.p.split('?')[0]), false, `GET ${e.p}`);
   for (const m of ['GET', 'POST']) for (const p of ['/kopplung', '/kopplung/loeschen']) assert.equal(tabletVerboten(m, p), true);
@@ -164,7 +164,7 @@ async function start(t, tabletOpt, an = true) {
     lernen: { ordner: path.join(tmp('kt-lern-'), 'controller'), geraeteKonfig: path.join(tmp('kt-lern-'), 'geraete.json') }, log: (z) => log.push(z),
     ...(tabletOpt === undefined ? {} : { tablet: { konfigPfad: path.join(konf, 'tablet.json'), kopplungPfad: path.join(konf, 'kopplung.json'), port: PORT_TABLET, bindeAn: '127.0.0.1',
       schnittstellen: () => ({ lo: [nic('127.0.0.1', true)], eth0: [nic(ADR)] }), ...tabletOpt } }) });
-  await o.starte();
+  await starteOberflaeche(o);
   t.after(async () => {
     await o.stoppe();
     if (alt === undefined) delete process.env.CYPHERDJ_INSTANZ; else process.env.CYPHERDJ_INSTANZ = alt;

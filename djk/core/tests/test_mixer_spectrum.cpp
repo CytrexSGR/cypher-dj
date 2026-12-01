@@ -21,7 +21,7 @@
 //  (window) the audio thread's change is a seqlock (odd while written): a tick inside the change at any of its three stages serves nothing and takes nothing over; after it, the right source with the right cut
 //  (race stage 0) a change between the generation read and the loads of source and cut is not served in that tick
 // Mutations (registered in CMakeLists.txt, each turns this test red): SPEK_SCHNITT_NULL, SPEK_GEN_STUMM, SPEK_IMMER_SCHREIBEN, SPEK_TAP_VERSCHOBEN,
-// SPEK_OHNE_UNGERADE (mixer.cpp); SPEKTRUM_NUR_LEEREN, SPEKTRUM_OHNE_G1, SPEKTRUM_ETIKETT_AKTUELL, SPEKTRUM_OHNE_TAKT, SPEKTRUM_OHNE_NEULESEN (net.cpp).
+// SPEK_OHNE_UNGERADE (mixer_spectrum.cpp); SPEKTRUM_NUR_LEEREN, SPEKTRUM_OHNE_G1, SPEKTRUM_ETIKETT_AKTUELL, SPEKTRUM_OHNE_TAKT, SPEKTRUM_OHNE_NEULESEN (net.cpp).
 #include <algorithm>
 #include <chrono>
 #include <cmath>

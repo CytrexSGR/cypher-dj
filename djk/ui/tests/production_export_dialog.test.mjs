@@ -283,3 +283,10 @@ test('the export dialog opens the folder picker inside its own <dialog> (top lay
   assert.match(q, /export-ordner-wahl/); assert.match(q, /export-ordner-projekt/);
   assert.match(q, /addEventListener\('cancel'/, 'the native cancel is held while the picker is open');
 });
+
+test('the message line shows its full text: title on every message, an error wraps instead of an ellipsis', () => {
+  const js = fs.readFileSync(new URL('../public/production/production.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../public/production/production.css', import.meta.url), 'utf8');
+  assert.match(js, /m\.textContent = text; m\.title = text;/);
+  assert.match(css, /\.p-meldung\.fehler \{[^}]*white-space: normal;[^}]*overflow-wrap: anywhere;/);
+});

@@ -51,7 +51,10 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 HIER = Path(__file__).resolve().parent
 sys.path.insert(0, str(HIER))
+if __name__ == "__main__":   # run by path: the moved parts import this module by name, they must get this very module
+    sys.modules.setdefault("pruefe_namenslisten", sys.modules[__name__])
 import generate_pult as erzeuge_pult  # noqa: E402
+import names_cache as namen_cache  # noqa: E402
 import contract_text as vertragstext  # noqa: E402
 
 # ---- begründete Ausnahmen: (Liste, Name) -> Grund. Jede Ausnahme MUSS einen Befund unterdrücken, den _diff sonst
@@ -66,6 +69,9 @@ AUSNAHMEN = {
 # Annahme-Weg der Seite: genau diese vier Knöpfe (server.ts:1685-1688), sonst 400 unbekannte_taste. Festes Soll statt
 # Wildcard: Schrumpfen bis zur leeren Liste fällt auf.
 ANNAHME_SOLL = ["annehmen", "freigabe", "stopp", "verwerfen"]
+
+
+NODE_CACHE: dict | None = None   # optional node result cache (see names_cache.py); off by default, the tests set a dict
 
 
 class ParserFehler(Exception):
@@ -123,14 +129,7 @@ class Quelle:
             raise ParserFehler("node-Auswertung nur im Arbeitsbaum")
         for rel in re.findall(r"@@/([^'\"]+)", ausdruck):
             self._mit_importen(rel)
-        r = subprocess.run(["node", "--input-type=module", "-e", ausdruck.replace("@@", self.wurzel.as_posix())],
-                           capture_output=True, text=True, timeout=20)
-        if r.returncode != 0:
-            raise ParserFehler(f"node-Auswertung fehlgeschlagen (Exit {r.returncode}): {r.stderr.strip()[:600]}")
-        try:
-            return json.loads(r.stdout)
-        except ValueError as fehler:
-            raise ParserFehler(f"node-Auswertung lieferte kein JSON ({fehler}): {r.stdout.strip()[:300]}") from fehler
+        return namen_cache.node_json(self.wurzel, ausdruck, NODE_CACHE, ParserFehler)
 
 
 def _strip_cpp(text: str) -> str:
@@ -639,199 +638,6 @@ def _pruefe_spur_regler(q: Quelle, befunde: list[str]) -> None:
             befunde.append(f"Spur-Regler: R07 defs.schema.json regler_pfad nimmt {falsch} an")
 
 
-# ---------------------------------------------------------------- 1.10 Slice 1: Gruppen-Regler und PM in allen Fundorten (A11)
-def routing_regler_listen(q: Quelle) -> tuple[int, dict[str, list[str]]]:
-    """grp/<n>/* und pm/fader je Fundort; n = GRP_REGLER_GRUPPEN aus controls.h. Nur im Arbeitsbaum (node)."""
-    regler_h = q.lies("djk/core/signalbox/include/cypherdj/signalbox/controls.h")
-    n = (int(_such(r"constexpr int GRP_REGLER_GRUPPEN = (\d+);", regler_h, "controls.h").group(1))
-         + int(_such(r"constexpr int GRP_REGLER_GRUPPEN_NEU = (\d+);", regler_h, "controls.h").group(1)))   # nested groups task 1: groups 9..16 are the second constant
-    cpp = q.lies("djk/core/signalbox/src/controls.cpp")
-    felder = re.findall(r'"grp/%d/([a-z_]+)"', cpp)
-    if not felder:
-        raise ParserFehler("controls.cpp: kein Pfad grp/%d/…, Parser blind oder Quelle umgebaut")
-    if '"pm/fader"' not in cpp:
-        raise ParserFehler("controls.cpp: kein Pfad pm/fader, Parser blind oder Quelle umgebaut")
-    spec = q.lies("docs/architecture/INTERFACES.md")
-    teil = spec[_index(spec, "### 1.5 Kanäle und Regler-Pfade", "§1.5"):_index(spec, "### 1.6", "§1.5")]
-    zeilen = re.findall(r"^\| `grp/<n>/([a-z_]+)` \|", teil, re.M)
-    if not zeilen or not re.search(r"^\| `pm/fader` \|", teil, re.M):
-        raise ParserFehler("INTERFACES §1.5: keine Zeile grp/<n>/… oder pm/fader, Parser blind oder Quelle umgebaut")
-    alle = lambda fs: sorted([f"grp/{i}/{f}" for i in range(1, n + 1) for f in fs] + ["pm/fader"])   # noqa: E731
-    aus = q.node_json(
-        "const v=await import('file://@@/djk/contract/mock_core/contract.mjs');"
-        "const k=await import('file://@@/djk/ui/public/curves.js');"
-        "const l=await import('file://@@/djk/conductor/src/controls_info.ts');"
-        "const s=(m)=>[...m].filter((p)=>(p.startsWith('grp/')&&!p.includes('/send/'))||p==='pm/fader');"
-        "console.log(JSON.stringify({a:s(v.REGLER.keys()),z:s(k.ZIELE),l:s(l.REGLER.keys())}))")
-    return n, {"R01 Kern controls.cpp": alle(felder), "R02 INTERFACES §1.5": alle(zeilen),
-               "R03 Attrappe REGLER": sorted(aus["a"]), "R04 curves.js ZIELE": sorted(aus["z"]),
-               "R05 controls_info.ts": sorted(aus["l"])}
-
-
-def routing_fader_bereiche(q: Quelle) -> dict[str, tuple[float, float, float]]:
-    """(min, max, vorgabe) von pm/fader je Fundort mit Wertebereich (−200..+6, Vorgabe 0). Nur im Arbeitsbaum."""
-    cpp = q.lies("djk/core/signalbox/src/controls.cpp")
-    m = _such(r'neu\("pm/fader", -1, Rolle::pm_fader, (-?[\d.]+)f?, (-?[\d.]+)f?, (-?[\d.]+)f?,', cpp, "controls.cpp pm_fader")
-    spec = q.lies("docs/architecture/INTERFACES.md")
-    teil = spec[_index(spec, "### 1.5 Kanäle und Regler-Pfade", "§1.5"):_index(spec, "### 1.6", "§1.5")]
-    z = _such(r"^\| `pm/fader` \| dB \| (\S+) bis (\S+) \| (\S+) \|", teil, "INTERFACES §1.5 pm/fader", re.M)
-    aus = q.node_json(
-        "const v=await import('file://@@/djk/contract/mock_core/contract.mjs');"
-        "const k=await import('file://@@/djk/ui/public/curves.js');"
-        "const l=await import('file://@@/djk/conductor/src/controls_info.ts');"
-        "const p='pm/fader',a=v.REGLER.get(p),r=l.REGLER.get(p);"
-        "console.log(JSON.stringify({a:[a.min,a.max,a.vorgabe],l:[r.min,r.max,r.vorgabe],"
-        "k:[k.wertAusMidi(p,0),k.wertAusMidi(p,1),k.vorgabe(p)]}))")
-    return {"R01 Kern controls.cpp": (_db(m.group(1)), _db(m.group(2)), _db(m.group(3))),
-            "R02 INTERFACES §1.5": (_db(z.group(1)), _db(z.group(2)), _db(z.group(3))),
-            "R03 Attrappe REGLER": tuple(aus["a"]), "R04 curves.js (Griff 0 und 1, Vorgabe)": tuple(aus["k"]),
-            "R05 controls_info.ts": tuple(aus["l"])}
-
-
-def _pruefe_routing_regler(q: Quelle, befunde: list[str]) -> None:
-    for name, ist in (bereiche := routing_fader_bereiche(q)).items():
-        if any(abs(a - b) > 1e-3 for a, b in zip(ist, bereiche["R01 Kern controls.cpp"])):
-            befunde.append(f"Routing-Fader-Bereich=Kern: {name} (min, max, vorgabe) {ist} statt {bereiche['R01 Kern controls.cpp']}")
-    n, listen = routing_regler_listen(q)
-    soll = listen["R01 Kern controls.cpp"]
-    for name, ist in listen.items():
-        if name != "R01 Kern controls.cpp":
-            _diff(befunde, "Routing-Regler=Kern", soll, ist, name)
-    pfad = re.compile(_such(r"export const PFAD = /(.*)/;", q.lies("djk/ui/hand_operation.ts"),
-                            "hand_operation.ts").group(1).replace("\\/", "/"))
-    try:
-        schema = json.loads(q.lies("djk/contract/schemas/defs.schema.json"))["$defs"]["regler_pfad"]["pattern"]
-    except (ValueError, KeyError) as fehler:
-        raise ParserFehler(f"defs.schema.json: kein $defs.regler_pfad.pattern ({fehler})") from fehler
-    for name in soll:
-        if not pfad.search(name):
-            befunde.append(f"Routing-Regler: R06 hand_bedienung.PFAD lehnt {name} ab")
-        if not re.fullmatch(schema, name):
-            befunde.append(f"Routing-Regler: R07 defs.schema.json regler_pfad lehnt {name} ab")
-    for falsch in (f"grp/{n + 1}/fader", "grp/0/fader", "grp/1/trim", "pm/pan", "pm/fader/x"):   # Gegenprobe: kein Muster zu weit
-        if pfad.search(falsch):
-            befunde.append(f"Routing-Regler: R06 hand_bedienung.PFAD nimmt {falsch} an")
-        if re.fullmatch(schema, falsch):
-            befunde.append(f"Routing-Regler: R07 defs.schema.json regler_pfad nimmt {falsch} an")
-
-
-# ---------------------------------------------------------------- 1.10 Slice 3: Sends, Returns und Hall-Regler in allen Fundorten (A11)
-RET_HALL_FELDER = ("an", "pre", "decay", "groesse", "tief", "highcut", "fahne")
-
-
-def _kern_return_regler(q: Quelle) -> tuple[list[str], dict[str, tuple[float, float, float]]]:
-    """Pfade und (min, max, vorgabe) der Send-, Return- und Hall-Regler aus controls.cpp (Quelle der Wahrheit). Nur im Arbeitsbaum."""
-    regler_h = q.lies("djk/core/signalbox/include/cypherdj/signalbox/controls.h")
-    nr = int(_such(r"constexpr int RET_REGLER_RETURNS = (\d+);", regler_h, "controls.h").group(1))
-    ns = int(_such(r"constexpr int SPUR_REGLER_SPUREN = (\d+);", regler_h, "controls.h").group(1))
-    ng = (int(_such(r"constexpr int GRP_REGLER_GRUPPEN = (\d+);", regler_h, "controls.h").group(1))
-         + int(_such(r"constexpr int GRP_REGLER_GRUPPEN_NEU = (\d+);", regler_h, "controls.h").group(1)))   # nested groups task 1: groups 9..16 are the second constant
-    cpp = q.lies("djk/core/signalbox/src/controls.cpp")
-    for muster in ('"spur/%d/send/%d"', '"grp/%d/send/%d"'):
-        if muster not in cpp:
-            raise ParserFehler(f"controls.cpp: kein Pfad {muster}, Parser blind oder Quelle umgebaut")
-    felder = re.findall(r'"ret/%d/([a-z_]+)"', cpp)
-    if not felder or "ret/%d/hall/an" not in cpp or "ret/%d/hall/%s" not in cpp:
-        raise ParserFehler("controls.cpp: keine ret/%d/…-Pfade, Parser blind oder Quelle umgebaut")
-    alle = re.findall(r'\{"([a-z]+)", Rolle::ret_hall_[a-z]+, (-?[\d.]+)f?\}', cpp)
-    # two tables: returns 1..4 (old rows) and returns 5..8 (appended by K6), six values each and identical
-    if len(alle) != 12 or alle[:6] != alle[6:]:
-        raise ParserFehler(f"controls.cpp: {len(alle)} Hall-Werte statt 2x6 gleiche, Parser blind oder Quelle umgebaut")
-    hall = [("an", None)] + alle[:6]
-    pfade: list[str] = []
-    snd = _such(r"Rolle::snd_spur, (-?[\d.]+)f?, (-?[\d.]+)f?, (-?[\d.]+)f?,", cpp, "controls.cpp snd_spur")
-    retf = _such(r"Rolle::ret_fader, (-?[\d.]+)f?, (-?[\d.]+)f?, (-?[\d.]+)f?,", cpp, "controls.cpp ret_fader")
-    for r in range(1, nr + 1):
-        pfade += [f"spur/{n}/send/{r}" for n in range(1, ns + 1)] + [f"grp/{n}/send/{r}" for n in range(1, ng + 1)]
-        pfade += [f"ret/{r}/{f}" for f in felder] + [f"ret/{r}/hall/{f}" for f, _ in hall]
-    bereich: dict[str, tuple[float, float, float]] = {
-        "spur/1/send/1": tuple(_db(snd.group(i)) for i in (1, 2, 3)),
-        "ret/1/fader": tuple(_db(retf.group(i)) for i in (1, 2, 3)),
-        "ret/1/hall/an": (0.0, 1.0, 1.0),
-    }
-    for f, v in hall[1:]:
-        bereich[f"ret/1/hall/{f}"] = (0.0, 1.0, _db(v))
-    return sorted(pfade), bereich
-
-
-def return_regler_listen(q: Quelle) -> tuple[dict[str, list[str]], dict[str, dict[str, tuple[float, float, float]]]]:
-    """Pfade und Wertebereiche je Fundort. Nur im Arbeitsbaum (node)."""
-    kern, kbereich = _kern_return_regler(q)
-    spec = q.lies("docs/architecture/INTERFACES.md")
-    teil = spec[_index(spec, "### 1.5 Kanäle und Regler-Pfade", "§1.5"):_index(spec, "### 1.6", "§1.5")]
-    zeilen = re.findall(r"^\| `ret/<r>/([a-z_/]+)`", teil, re.M)
-    if not zeilen:
-        raise ParserFehler("INTERFACES §1.5: keine Zeile ret/<r>/…, Parser blind oder Quelle umgebaut")
-    hat_snd = {w: bool(re.search(rf"^\| `{w}/<n>/send/<r>`", teil, re.M)) for w in ("spur", "grp")}
-    if not any(hat_snd.values()):
-        raise ParserFehler("INTERFACES §1.5: keine Zeile spur|grp/<n>/send/<r>, Parser blind oder Quelle umgebaut")
-    regler_h = q.lies("djk/core/signalbox/include/cypherdj/signalbox/controls.h")
-    nr = int(_such(r"constexpr int RET_REGLER_RETURNS = (\d+);", regler_h, "controls.h").group(1))
-    spec_pfade = [f"ret/{r}/{f}" for r in range(1, nr + 1) for f in zeilen]
-    spec_pfade += [p for p in kern if "/send/" in p and hat_snd[p.split("/")[0]]]
-    sbereich: dict[str, tuple[float, float, float]] = {}
-    for pfad_spec, key in (("spur/<n>/send/<r>", "spur/1/send/1"), ("ret/<r>/fader", "ret/1/fader")):
-        z = _such(rf"^\| `{re.escape(pfad_spec)}`[^|]*\| dB \| (\S+) (?:bis|to) (\S+) \| (\S+) \|", teil,
-                  f"INTERFACES §1.5 {pfad_spec}", re.M)
-        sbereich[key] = tuple(_db(z.group(i)) for i in (1, 2, 3))
-    z = _such(r"^\| `ret/<r>/hall/an`[^|]*\|[^|]*\| (\S+)/(\S+) \| (\S+) \|", teil, "INTERFACES §1.5 ret/<r>/hall/an", re.M)
-    sbereich["ret/1/hall/an"] = tuple(_db(z.group(i)) for i in (1, 2, 3))
-    for f in RET_HALL_FELDER[1:]:
-        z = re.search(rf"^\| `ret/<r>/hall/{f}`[^|]*\|[^|]*\| (\S+) (?:bis|to) (\S+) \| (\S+) \|", teil, re.M)
-        if z:   # a missing row is reported as a missing path by the list comparison, not as a blind parser
-            sbereich[f"ret/1/hall/{f}"] = tuple(_db(z.group(i)) for i in (1, 2, 3))
-    probe = list(kbereich)
-    aus = q.node_json(
-        "const v=await import('file://@@/djk/contract/mock_core/contract.mjs');"
-        "const k=await import('file://@@/djk/ui/public/curves.js');"
-        "const l=await import('file://@@/djk/conductor/src/controls_info.ts');"
-        "const s=(m)=>[...m].filter((p)=>/^(spur|grp)\\/[0-9]+\\/send\\/[0-9]+$/.test(p)||p.startsWith('ret/'));"
-        f"const ps={json.dumps(probe)};"
-        "const b=(m)=>Object.fromEntries(ps.map((p)=>[p,[m.get(p)?.min,m.get(p)?.max,m.get(p)?.vorgabe]]));"
-        "const kb=Object.fromEntries(ps.map((p)=>[p,[k.wertAusMidi(p,0),k.wertAusMidi(p,1),k.vorgabe(p)]]));"
-        "console.log(JSON.stringify({a:s(v.REGLER.keys()),z:s(k.ZIELE),l:s(l.REGLER.keys()),ab:b(v.REGLER),lb:b(l.REGLER),kb}))")
-    listen = {"R01 Kern controls.cpp": kern, "R02 INTERFACES §1.5": sorted(spec_pfade), "R03 Attrappe REGLER": sorted(aus["a"]),
-              "R04 curves.js ZIELE": sorted(aus["z"]), "R05 controls_info.ts": sorted(aus["l"])}
-    bereiche = {"R01 Kern controls.cpp": kbereich, "R02 INTERFACES §1.5": sbereich,
-                "R03 Attrappe REGLER": {p: tuple(w) for p, w in aus["ab"].items()},
-                "R04 curves.js (Griff 0 und 1, Vorgabe)": {p: tuple(w) for p, w in aus["kb"].items()},
-                "R05 controls_info.ts": {p: tuple(w) for p, w in aus["lb"].items()}}
-    return listen, bereiche
-
-
-def _pruefe_return_regler(q: Quelle, befunde: list[str]) -> None:
-    listen, bereiche = return_regler_listen(q)
-    soll = listen["R01 Kern controls.cpp"]
-    for name, ist in listen.items():
-        if name != "R01 Kern controls.cpp":
-            _diff(befunde, "Return-Regler=Kern", soll, ist, name)
-    kern_b = bereiche["R01 Kern controls.cpp"]
-    for name, bs in bereiche.items():
-        for pfad, wert in bs.items():
-            erwartet = kern_b[pfad]
-            if name.startswith("R04") and erwartet[0] == -200.0 and erwartet[1] == 6.0:
-                erwartet = (-200.0, 6.0, erwartet[2])   # the grip travel of a dB control starts silent
-            if any(w is None or abs(w - e) > 1e-3 for w, e in zip(wert, erwartet)):
-                befunde.append(f"Return-Bereich=Kern: {name} {pfad} (min, max, vorgabe) {wert} statt {erwartet}")
-    pfad_re = re.compile(_such(r"export const PFAD = /(.*)/;", q.lies("djk/ui/hand_operation.ts"),
-                               "hand_operation.ts").group(1).replace("\\/", "/"))
-    try:
-        schema = json.loads(q.lies("djk/contract/schemas/defs.schema.json"))["$defs"]["regler_pfad"]["pattern"]
-    except (ValueError, KeyError) as fehler:
-        raise ParserFehler(f"defs.schema.json: kein $defs.regler_pfad.pattern ({fehler})") from fehler
-    for name in soll:
-        if not pfad_re.search(name):
-            befunde.append(f"Return-Regler: R06 hand_bedienung.PFAD lehnt {name} ab")
-        if not re.fullmatch(schema, name):
-            befunde.append(f"Return-Regler: R07 defs.schema.json regler_pfad lehnt {name} ab")
-    for falsch in ("spur/129/send/1", "spur/1/send/9", "spur/1/send/0", "grp/17/send/1", "ret/9/fader", "ret/0/fader", "ret/1/hall/mix",
-                   "ret/1/send/1", "ret/1/trim"):   # Gegenprobe: kein Muster zu weit
-        if pfad_re.search(falsch):
-            befunde.append(f"Return-Regler: R06 hand_bedienung.PFAD nimmt {falsch} an")
-        if re.fullmatch(schema, falsch):
-            befunde.append(f"Return-Regler: R07 defs.schema.json regler_pfad nimmt {falsch} an")
-
-
 # ---------------------------------------------------------------- S5r: Graph-Regler <kanal>/bk/<1..64> (A11), container core V6
 KERN_TEST = "add_test(NAME test_regler_gegen_pult"   # the core test that compares the whole control table with pult.json (container core K9)
 KERN_TEST_CMAKE = "djk/core/signalbox/CMakeLists.txt"
@@ -1016,437 +822,48 @@ def _pruefe_spur_bk_regler(q: Quelle, befunde: list[str]) -> None:
             befunde.append(f"Spur-bk-Regler: R07 defs.schema.json regler_pfad nimmt {falsch} an")
 
 
-# ---------------------------------------------------------------- 1.15 A2: mix-tool controls (345 rows, plan A v2 section 3)
-_WZ_KOPF = "djk/core/signalbox/include/cypherdj/signalbox/tool_controls.h"
-_WZ_ZEILE = re.compile(r'^\{WzTool::[a-z]+, "([a-z_/]+)", (-?[0-9.]+)f?, (-?[0-9.]+)f?, (-?[0-9.]+)f?, KurvenTyp::(?:schalter|stufen|linear), '
-                       r'[0-9]+, (?:true|false), WzKanalart::(quellen|quellen_busse|busse|global)\},$')
-_WZ_FILTER_JS = "(p)=>(!p.startsWith('ins/')&&/\\/(gate|util|mb|lim)\\//.test(p))||p.startsWith('spektrum/')"   # ins/lim/... is an insert row, not a mix tool
-
-
-def _wz_kopf(q: Quelle) -> dict[str, tuple[float, float, float]]:
-    """The 345 paths of the one flat table tool_controls.h -> (min, max, default). One row per line; a line of the block this parser
-    cannot read, an empty block or a missing channel array is a ParserFehler, never an empty green."""
-    kopf = q.lies(_WZ_KOPF)
-    von = _index(kopf, "WERKZEUG_ZEILEN[] = {", _WZ_KOPF)
-    bis = _index(kopf, "\n};", _WZ_KOPF, von)
-    kanaele = {}
-    for name in ("QUELLEN", "BUSSE"):
-        m = _such(r"WERKZEUG_" + name + r"\[\] = \{([^}]*)\}", kopf, _WZ_KOPF + " " + name)
-        kanaele[name] = re.findall(r'"([a-z]+/\d+)"', m.group(1))
-        if not kanaele[name]:
-            raise ParserFehler(f"{_WZ_KOPF}: WERKZEUG_{name} ohne Kanäle, Parser blind oder Quelle umgebaut")
-    cpp = q.lies("djk/core/signalbox/src/controls.cpp")
-    for marke in ("for (const WerkzeugZeile& z : WERKZEUG_ZEILEN)", "WERKZEUG_QUELLEN", "WERKZEUG_BUSSE"):
-        if marke not in cpp:
-            raise ParserFehler(f"controls.cpp: {marke!r} nicht gefunden, die Tabelle wird nicht (mehr) aus tool_controls.h gebaut")
-    aus: dict[str, tuple[float, float, float]] = {}
-    zeilen = [z.strip() for z in kopf[von:bis].split("\n")[1:] if z.strip()]
-    for zeile in zeilen:
-        zeile = re.sub(r"//.*$", "", zeile).strip()
-        if not zeile:
-            continue
-        m = _WZ_ZEILE.match(zeile)
-        if not m:
-            raise ParserFehler(f"{_WZ_KOPF}: Zeile nicht lesbar: {zeile!r}")
-        werte = (float(m.group(2)), float(m.group(3)), float(m.group(4)))
-        art = m.group(5)
-        ks = {"quellen": kanaele["QUELLEN"], "quellen_busse": kanaele["QUELLEN"] + kanaele["BUSSE"], "busse": kanaele["BUSSE"],
-              "global": [""]}[art]
-        for k in ks:
-            pfad = f"{k}/{m.group(1)}" if k else m.group(1)
-            if pfad in aus:
-                raise ParserFehler(f"{_WZ_KOPF}: Pfad {pfad} doppelt")
-            aus[pfad] = werte
-    if not aus:
-        raise ParserFehler(f"{_WZ_KOPF}: keine Zeilen gelesen, Parser blind oder Quelle umgebaut")
-    return aus
-
-
-def _wz_vertrag(q: Quelle) -> list[str]:
-    """The tool rows of INTERFACES section 1.5, expanded over the channel list of their own "Wer darf" cell ('containers' = the four
-    containers of pult.json, 'buses' = bus/1..4, '<b>' over 'b = tief, mitte, hoch'). A tool row it cannot read is a ParserFehler."""
-    d = _pult(q)
-    spec = q.lies("docs/architecture/INTERFACES.md")
-    teil = spec[_index(spec, "### 1.5 Kanäle und Regler-Pfade", "§1.5"):_index(spec, "### 1.6", "§1.5")]
-    aus: list[str] = []
-    for zeile in teil.split("\n"):
-        if not re.match(r"^\| `(<k>/(gate|util)/|bus/<n>/(mb|lim)/|spektrum/)", zeile):
-            continue
-        z = [c.strip() for c in zeile.strip().strip("|").split("|")]
-        m = re.match(r"^`([^`]+)`(?: \(b = ([a-z]+(?:, [a-z]+)*)\))?$", z[0]) if len(z) == 6 else None
-        if not m:
-            raise ParserFehler(f"INTERFACES §1.5: Werkzeug-Zeile nicht lesbar: {zeile[:80]!r}")
-        pfad, baender, wer = m.group(1), m.group(2), z[5]
-        if pfad == "spektrum/kanal":
-            aus.append(pfad)
-            continue
-        ks: list[str] = []
-        if "containers" in wer:
-            ks += _container_pfade(d)
-        if "buses" in wer:
-            ks += list(d["busse"])
-        if not ks:
-            raise ParserFehler(f"INTERFACES §1.5: keine Kanäle in der Zelle 'Wer darf' der Zeile {pfad}: {wer!r}")
-        rest = pfad.split("/", 2)[2] if pfad.startswith("bus/<n>/") else pfad[4:]
-        if "<b>" in rest and not baender:
-            raise ParserFehler(f"INTERFACES §1.5: Zeile {pfad} ohne 'b = tief, mitte, hoch'")
-        for k in ks:
-            aus += [f"{k}/{rest.replace('<b>', b)}" for b in (baender.split(", ") if baender else [""])] if "<b>" in rest else [f"{k}/{rest}"]
-    if not aus:
-        raise ParserFehler("INTERFACES §1.5: keine Werkzeug-Zeilen gefunden, Parser blind oder Quelle umgebaut")
-    return aus
-
-
-def _wz_node(q: Quelle) -> dict[str, dict[str, list[float]]]:
-    """Tool rows of the Attrappe (a) and of controls_info.ts (l) as path -> [min, max, default]."""
-    return q.node_json(
-        "const v=await import('file://@@/djk/contract/mock_core/contract.mjs');"
-        "const l=await import('file://@@/djk/conductor/src/controls_info.ts');"
-        f"const f={_WZ_FILTER_JS};"
-        "const s=(m)=>Object.fromEntries([...m.entries()].filter(([p])=>f(p)).map(([p,i])=>[p,[i.min,i.max,i.vorgabe]]));"
-        "console.log(JSON.stringify({a:s(v.REGLER),l:s(l.REGLER)}))")
-
-
-WZ_R01 = "R01 Kern controls.cpp (tool_controls.h)"   # the header table is part of lane K's core table; one label keeps it pending with K
-
-
-def _wz_soll(d: dict) -> list[str]:
-    """The mix-tool paths pult.json describes: gate and util on the containers, util, mb and lim on the buses, plus the global spektrum/kanal."""
-    zug = [p for p in erzeuge_pult.regler_pfade(d, "zug") if re.search(r"/(gate|util)/", p)]
-    bus = [p for p in erzeuge_pult.regler_pfade(d, "bus") if re.search(r"/(util|mb|lim)/", p)]
-    return sorted(zug + bus + ["spektrum/kanal"])
-
-
-def werkzeug_regler_listen(q: Quelle) -> dict[str, list[str]]:
-    """The mix-tool paths per location. WZ_R01 is the header (the table the Stellwerk is built from), R02 the contract text, R03 the
-    Attrappe, R05 controls_info.ts; R06 (PFAD) and R07 (schema) are acceptance patterns and are tested in _pruefe_werkzeug_regler. The expected
-    set is built from pult.json (_wz_soll). Working tree only."""
-    aus = _wz_node(q)
-    return {WZ_R01: sorted(_wz_kopf(q)), "R02 INTERFACES §1.5": sorted(_wz_vertrag(q)),
-            "R03 Attrappe REGLER": sorted(aus["a"]), "R05 controls_info.ts": sorted(aus["l"])}
-
-
-def _wz_universum(soll: list[str]) -> list[str]:
-    """Every tool suffix on every channel number around the real ones (deck/0..5, erz/0..10, pad/0..3, bus/0..5), the families' unknown
-    siblings, and the global row with a suffix: whatever a pattern accepts out of this and is not in the expected set is too wide."""
-    suffixe = sorted({p.split("/", 2)[2] for p in soll if p != "spektrum/kanal"})
-    fremd = ["gate/zz", "util/zz", "util/gain_db", "mb/zz", "mb/solo", "mb/tief/solo", "mb/zz/ratio", "lim/zz", "lim/vorhalt_ms", "lim/echtspitze"]
-    kanaele = ([f"deck/{n}" for n in range(0, 6)] + [f"erz/{n}" for n in range(0, 11)] + [f"pad/{n}" for n in range(0, 4)]
-               + [f"bus/{n}" for n in range(0, 6)])
-    u = {f"{k}/{x}" for k in kanaele for x in suffixe + fremd}
-    u |= {"spektrum", "spektrum/kanal/1", "spektrum/zz", "deck/1/spektrum/kanal", "master/gate/an", "fx/1/util/dc"}
-    return sorted(u - set(soll))
-
-
-def _pruefe_werkzeug_regler(q: Quelle, befunde: list[str]) -> None:
-    listen = werkzeug_regler_listen(q)
-    soll = _wz_soll(_pult(q))
-    for name, ist in listen.items():
-        _diff(befunde, "Werkzeug-Regler=Kern", soll, ist, name)
-    # range and default in the Attrappe and in controls_info.ts equal the header (within 1e-6: the header writes float literals like 0.1f)
-    kopf = _wz_kopf(q)
-    zahlen = _wz_node(q)
-    for ort, schluessel in (("R03 Attrappe REGLER", "a"), ("R05 controls_info.ts", "l")):
-        for name in sorted(set(kopf) & set(zahlen[schluessel])):
-            ist = zahlen[schluessel][name]
-            if any(abs(x - y) > 1e-6 for x, y in zip(ist, kopf[name])):
-                befunde.append(f"Werkzeug-Regler: {ort} Bereich oder Vorgabe von {name} ist {ist}, {WZ_R01} sagt {list(kopf[name])}")
-    pfad, schema = _pfad_und_schema(q)
-    for name in soll:
-        if not pfad.search(name):
-            befunde.append(f"Werkzeug-Regler: R06 hand_bedienung.PFAD lehnt {name} ab")
-        if not re.fullmatch(schema, name):
-            befunde.append(f"Werkzeug-Regler: R07 defs.schema.json regler_pfad lehnt {name} ab")
-    for falsch in _wz_universum(soll):   # Gegenprobe: kein Muster zu weit
-        if pfad.search(falsch):
-            befunde.append(f"Werkzeug-Regler: R06 hand_bedienung.PFAD nimmt {falsch} an")
-        if re.fullmatch(schema, falsch):
-            befunde.append(f"Werkzeug-Regler: R07 defs.schema.json regler_pfad nimmt {falsch} an")
-
-
-# ---------------------------------------------------------------- D-V3: the source selectors komp/sc, gate/sc and spektrum/kanal
-SC_BEREICH = {"komp/sc": (0, 4), "gate/sc": (0, 4), "spektrum/kanal": (0, 9)}   # 0 own signal (spektrum: off), then containers A..D; spektrum 5..8 buses, 9 master
-
-
-def _sc_zeile(zeile: str, ort: str, lo: float, hi: float, befunde: list[str]) -> None:
-    slo, shi = SC_BEREICH[zeile]
-    if (lo, hi) != (slo, shi):
-        befunde.append(f"sc-Bereich: {ort} {zeile} {lo:g}..{hi:g}, expected {slo:g}..{shi:g} (D-V3)")
-
-
-def _pruefe_sc_bereiche(q: Quelle, befunde: list[str]) -> None:
-    d = _pult(q)
-    k1 = _container_pfade(d)[0]
-    kopf = _wz_kopf(q)
-    for zeile in ("gate/sc", "spektrum/kanal"):   # the header carries the tool rows
-        pfad = zeile if zeile == "spektrum/kanal" else f"{k1}/{zeile}"
-        if pfad not in kopf:
-            raise ParserFehler(f"tool_controls.h: Zeile {pfad} nicht gelesen, Parser blind oder Quelle umgebaut")
-        _sc_zeile(zeile, WZ_R01, kopf[pfad][0], kopf[pfad][1], befunde)
-    cpp = q.lies("djk/core/signalbox/src/controls.cpp")
-    m = _such(r"Rolle::komp_sc, (-?\d+), (-?\d+), -?\d+, [^;]*stufen\((-?\d+), (-?\d+)\)", cpp, "controls.cpp komp/sc row")
-    _sc_zeile("komp/sc", "R01 Kern controls.cpp", float(m.group(1)), float(m.group(2)), befunde)
-    if (m.group(3), m.group(4)) != (m.group(1), m.group(2)):
-        befunde.append(f"sc-Bereich: R01 Kern controls.cpp komp/sc row: range {m.group(1)}..{m.group(2)} but curve stufen({m.group(3)}, {m.group(4)})")
-    spec = q.lies("docs/architecture/INTERFACES.md")
-    teil = spec[_index(spec, "### 1.5 Kanäle und Regler-Pfade", "§1.5"):_index(spec, "### 1.6", "§1.5")]
-    for zeile, anfang in (("komp/sc", "| `<k>/komp/sc` |"), ("gate/sc", "| `<k>/gate/sc` |"), ("spektrum/kanal", "| `spektrum/kanal` |")):
-        treffer = [z for z in teil.split("\n") if z.startswith(anfang)]
-        if len(treffer) != 1:
-            raise ParserFehler(f"INTERFACES §1.5: Zeile {anfang!r} {len(treffer)}x gefunden, Parser blind oder Quelle umgebaut")
-        zellen = [c.strip() for c in treffer[0].strip().strip("|").split("|")]
-        r = re.fullmatch(r"(\d+) (?:bis|to) (\d+)", zellen[2]) if len(zellen) == 6 else None
-        if not r:
-            raise ParserFehler(f"INTERFACES §1.5: Bereich der Zeile {zeile} nicht lesbar: {treffer[0][:90]!r}")
-        _sc_zeile(zeile, "R02 INTERFACES §1.5", float(r.group(1)), float(r.group(2)), befunde)
-    aus = q.node_json(
-        "const v=await import('file://@@/djk/contract/mock_core/contract.mjs');"
-        "const l=await import('file://@@/djk/conductor/src/controls_info.ts');"
-        f"const z=['{k1}/komp/sc','{k1}/gate/sc','spektrum/kanal'];"
-        "const s=(m)=>z.map((p)=>m.get(p)?[m.get(p).min,m.get(p).max]:null);"
-        "console.log(JSON.stringify({a:s(v.REGLER),l:s(l.REGLER)}))")
-    for ort, schluessel in (("R03 Attrappe REGLER", "a"), ("R05 controls_info.ts", "l")):
-        for zeile, werte in zip(("komp/sc", "gate/sc", "spektrum/kanal"), aus[schluessel]):
-            if werte is None:
-                befunde.append(f"sc-Bereich: {ort} {zeile} fehlt")
-            else:
-                _sc_zeile(zeile, ort, werte[0], werte[1], befunde)
-
-
-# ---------------------------------------------------------------- 1.10 Slice 4a/4b: insert controls ins/komp|eq|saett|lim/<n>/* (T6, T12)
-# Global project-only rows (spec section 3/4): R01 is the generated row table the Stellwerk is built from (insert_zeilen.inc, from
-# docs/interfaces/insert_module.json), R02 the contract text, R03 the Attrappe, R05 controls_info.ts; R06 (PFAD) and R07 (schema) are
-# acceptance patterns, tested here. No curves.js ZIELE (like the mix tools): the page edits an insert through the project command, not a grip.
-_INS_INC = "djk/core/signalbox/src/insert_zeilen.inc"
-_INS_ZEILE = re.compile(r'^\{"(ins/[a-z]+/[0-9]+/[a-z0-9_/]+|rack/[0-9]+/m[1-4])", Rolle::[a-z_0-9]+, (-?[0-9.]+)f, (-?[0-9.]+)f, (-?[0-9.]+)f, '
-                        r'KurvenTyp::(?:schalter|stufen|linear), [0-9]+, (?:true|false)\},$')
-
-
-def _ins_inc(q: Quelle) -> dict[str, tuple[float, float, float]]:
-    """The rows of the generated table insert_zeilen.inc -> (min, max, default). One row per line; a line of the block this parser cannot
-    read, a duplicate or an empty block is a ParserFehler, never an empty green. controls.cpp must still build the table from it."""
-    inc = q.lies(_INS_INC)
-    von = _index(inc, "INSERT_ZEILEN[] = {", _INS_INC)
-    bis = _index(inc, "\n};", _INS_INC, von)
-    cpp = q.lies("djk/core/signalbox/src/controls.cpp")
-    for marke in ('#include "insert_zeilen.inc"', "INSERT_ZEILEN"):
-        if marke not in cpp:
-            raise ParserFehler(f"controls.cpp: {marke!r} nicht gefunden, die Tabelle wird nicht (mehr) aus insert_zeilen.inc gebaut")
-    aus: dict[str, tuple[float, float, float]] = {}
-    for zeile in (z.strip() for z in inc[von:bis].split("\n")[1:]):
-        if not zeile:
-            continue
-        m = _INS_ZEILE.match(zeile)
-        if not m:
-            raise ParserFehler(f"{_INS_INC}: Zeile nicht lesbar: {zeile!r}")
-        if m.group(1) in aus:
-            raise ParserFehler(f"{_INS_INC}: Pfad {m.group(1)} doppelt")
-        aus[m.group(1)] = (float(m.group(2)), float(m.group(3)), float(m.group(4)))
-    if not aus:
-        raise ParserFehler(f"{_INS_INC}: keine Zeilen gelesen, Parser blind oder Quelle umgebaut")
-    return aus
-
-
-def _ins_vertrag(q: Quelle) -> dict[str, tuple[float, float, float]]:
-    """The rows `ins/komp/<n>/<name>` of INTERFACES section 1.5 expanded over n = 1 to N (N read from the sentence under the table)
-    -> (min, max, default). A row it cannot read is a ParserFehler."""
-    spec = q.lies("docs/architecture/INTERFACES.md")
-    teil = spec[_index(spec, "### 1.5 Kanäle und Regler-Pfade", "§1.5"):_index(spec, "### 1.6", "§1.5")]
-    n = {art: int(_such(r"`ins/" + art + r"/<n>/\*` \(n = 1 to (\d+);", teil, f"INTERFACES §1.5 ins/{art}/<n>/*").group(1))
-         for art in ("komp", "eq", "saett", "lim", "host", "utility", "bk", "gate", "mb", "trans", "bild")}
-    racks = int(_such(r"`rack/<k>/m<n>` \(k = 1 to (\d+);", teil, "INTERFACES §1.5 rack/<k>/m<n>").group(1))
-    aus: dict[str, tuple[float, float, float]] = {}
-    for zeile in teil.split("\n"):
-        if zeile.startswith("| `rack/"):   # slice 4c: the macro rows rack/<k>/m<n>, k = 1..racks, n = 1..4
-            z = [c.strip() for c in zeile.strip().strip("|").split("|")]
-            if len(z) != 6 or z[0] != "`rack/<k>/m<n>`":
-                raise ParserFehler(f"INTERFACES §1.5: Rack-Zeile nicht lesbar: {zeile[:80]!r}")
-            b = re.fullmatch(r"(\S+) to (\S+)", z[2].replace("−", "-"))
-            if not b:
-                raise ParserFehler(f"INTERFACES §1.5: Bereich der Rack-Zeile nicht lesbar: {z[2]!r}")
-            for k in range(1, racks + 1):
-                for i in range(1, 5):
-                    if f"rack/{k}/m{i}" in aus:
-                        raise ParserFehler(f"INTERFACES §1.5: Rack-Zeile rack/{k}/m{i} doppelt")
-                    aus[f"rack/{k}/m{i}"] = (float(b.group(1)), float(b.group(2)), float(z[3]))
-            continue
-        if not zeile.startswith("| `ins/"):
-            continue
-        z = [c.strip() for c in zeile.strip().strip("|").split("|")]
-        m = re.match(r"^`ins/(komp|eq|saett|lim|host|utility|bk|gate|mb|trans|bild)/<n>/((?:[bdu](?:<m>|[1-8])/)?[a-z0-9_]+)`$", z[0]) if len(z) == 6 else None
-        if not m:
-            raise ParserFehler(f"INTERFACES §1.5: Insert-Zeile nicht lesbar: {zeile[:80]!r}")
-        b = re.fullmatch(r"(?:(\S+) to (\S+)|0/1)", z[2].replace("−", "-"))
-        if not b:
-            raise ParserFehler(f"INTERFACES §1.5: Bereich der Zeile {m.group(1)} nicht lesbar: {z[2]!r}")
-        lo, hi = (float(b.group(1)), float(b.group(2))) if b.group(1) else (0.0, 1.0)
-        werte = (lo, hi, float(z[3].replace("−", "-")))
-        namen = [m.group(2).replace("<m>", str(b)) for b in range(1, 4 if m.group(1) == "mb" else 9)] if "<m>" in m.group(2) else [m.group(2)]   # b<m>: the 8 EQ bands, the 3 multiband bands; d<m> (strand 5 slice 2): the dynamic rows of the 8 EQ bands; u<m> (strand 13 slice 4): the upward rows of the 3 multiband bands
-        for i in range(1, n[m.group(1)] + 1):
-            for name in namen:
-                if f"ins/{m.group(1)}/{i}/{name}" in aus:
-                    raise ParserFehler(f"INTERFACES §1.5: Insert-Zeile ins/{m.group(1)}/{i}/{name} doppelt")
-                aus[f"ins/{m.group(1)}/{i}/{name}"] = werte
-    if not aus:
-        raise ParserFehler("INTERFACES §1.5: keine Insert-Zeilen gefunden, Parser blind oder Quelle umgebaut")
-    return aus
-
-
-def _ins_node(q: Quelle) -> dict[str, dict[str, list[float]]]:
-    """Insert rows of the Attrappe (a) and of controls_info.ts (l) as path -> [min, max, default]. Working tree only. Both modules build the rows from the
-    generated lists insert_controls.mjs / insert_controls.ts; they are registered as read so that the mutation test copies them."""
-    q.lies("djk/contract/mock_core/insert_controls.mjs")
-    q.lies("djk/conductor/src/insert_controls.ts")
-    return q.node_json(
-        "const v=await import('file://@@/djk/contract/mock_core/contract.mjs');"
-        "const l=await import('file://@@/djk/conductor/src/controls_info.ts');"
-        "const s=(m)=>Object.fromEntries([...m.entries()].filter(([p])=>p.startsWith('ins/')||p.startsWith('rack/'))"
-        ".map(([p,i])=>[p,[i.min,i.max,i.vorgabe]]));"
-        "console.log(JSON.stringify({a:s(v.REGLER),l:s(l.REGLER)}))")
-
-
-def insert_regler_listen(q: Quelle) -> dict[str, dict[str, tuple[float, float, float]]]:
-    """Path -> (min, max, default) of the insert controls per location (R01 Kern, R02 contract text, R03 Attrappe, R05 controls_info.ts)."""
-    aus = _ins_node(q)
-    return {"R01 Kern insert_zeilen.inc": _ins_inc(q), "R02 INTERFACES §1.5": _ins_vertrag(q),
-            "R03 Attrappe REGLER": {p: tuple(w) for p, w in aus["a"].items()},
-            "R05 controls_info.ts": {p: tuple(w) for p, w in aus["l"].items()}}
-
-
-def _ins_universum(kern: dict[str, tuple[float, float, float]]) -> list[str]:
-    """What a pattern must refuse: instance numbers just outside, sibling names, a suffix, a kind that has no table rows, the
-    rack family just outside its numbers."""
-    u: set[str] = set()
-    for art in ("komp", "eq", "saett", "lim", "host", "utility", "bk", "gate", "mb", "trans", "bild"):
-        namen = sorted({p.split("/", 3)[3] for p in kern if p.split("/")[1] == art})
-        n = max(int(p.split("/")[2]) for p in kern if p.split("/")[1] == art)
-        u |= {f"ins/{art}/{i}/{x}" for i in (0, n + 1) for x in namen}
-        u |= {f"ins/{art}/1/{x}" for x in ("zz", "an/x", "sc2", "schwelle/x", "")}
-        u |= {f"ins/{art}/1", f"ins/{art}", f"ins/{art}/01/an"}
-    u |= {f"ins/eq/1/b{b}/{x}" for b in (0, 9) for x in ("an", "freq")}   # band numbers just outside
-    u |= {f"ins/eq/1/d{b}/{x}" for b in (0, 9) for x in ("dyn", "bereich")} | {"ins/eq/1/d1", "ins/eq/1/d1/zz", "ins/eq/1/d1/an", "ins/eq/1/b1/dyn", "ins/eq/1/d1/dyn_attack", "ins/mb/1/d1/dyn"}   # strand 5 slice 2: the dynamic EQ rows
-    u |= {f"ins/mb/1/b{b}/{x}" for b in (0, 4) for x in ("schwelle", "umgehen")} | {"ins/mb/1/b1", "ins/mb/1/b1/zz", "ins/gate/1/b1/an", "ins/gate/1/sc", "ins/mb/1/sc"}
-    u |= {f"ins/mb/1/u{b}/{x}" for b in (0, 4) for x in ("schwelle", "bereich")} | {"ins/mb/1/u1", "ins/mb/1/u1/zz", "ins/mb/1/u1/knie", "ins/mb/1/b1/bereich", "ins/eq/1/u1/schwelle", "ins/mb/1/sc/x"}   # strand 13 slice 4: the upward rows
-    u |= {"ins/eq/1/b1", "ins/eq/1/b1/zz", "ins/eq/1/b11/an", "ins/saett/1/b1/an", "ins/trans/1/b1/an", "ins/bild/1/b1/breite", "ins/bild/1/breite", "ins/trans/1/sc", "ins/komp/1/b1/an", "ins/rack/1/an", "komp/1/an"}
-    # the rack macro family: instance numbers and macro numbers just outside, a sibling name, a suffix
-    u |= {"rack/0/m1", "rack/13/m1", "rack/01/m1", "rack/1/m0", "rack/1/m5", "rack/1/m11", "rack/1/m1/x", "rack/1/m", "rack/1", "rack", "rack/1/zz", "rack/1/m1x"}
-    return sorted(u - set(kern))
-
-
-def _pruefe_insert_regler(q: Quelle, befunde: list[str]) -> None:
-    listen = insert_regler_listen(q)
-    kern = listen["R01 Kern insert_zeilen.inc"]
-    for name, ist in listen.items():
-        if name != "R01 Kern insert_zeilen.inc":
-            _diff(befunde, "Insert-Regler=Kern", sorted(kern), sorted(ist), name)
-            for p in sorted(set(kern) & set(ist)):
-                if any(abs(a - b) > 1e-6 for a, b in zip(ist[p], kern[p])):
-                    befunde.append(f"Insert-Regler: {name} Bereich oder Vorgabe von {p} ist {list(ist[p])}, insert_zeilen.inc sagt {list(kern[p])}")
-    pfad = re.compile(_such(r"export const PFAD = /(.*)/;", q.lies("djk/ui/hand_operation.ts"),
-                            "hand_operation.ts").group(1).replace("\\/", "/"))
-    try:
-        schema = json.loads(q.lies("djk/contract/schemas/defs.schema.json"))["$defs"]["regler_pfad"]["pattern"]
-    except (ValueError, KeyError) as fehler:
-        raise ParserFehler(f"defs.schema.json: kein $defs.regler_pfad.pattern ({fehler})") from fehler
-    for name in sorted(kern):
-        if not pfad.search(name):
-            befunde.append(f"Insert-Regler: R06 hand_bedienung.PFAD lehnt {name} ab")
-        if not re.fullmatch(schema, name):
-            befunde.append(f"Insert-Regler: R07 defs.schema.json regler_pfad lehnt {name} ab")
-    for falsch in _ins_universum(kern):   # Gegenprobe: kein Muster zu weit
-        if pfad.search(falsch):
-            befunde.append(f"Insert-Regler: R06 hand_bedienung.PFAD nimmt {falsch} an")
-        if re.fullmatch(schema, falsch):
-            befunde.append(f"Insert-Regler: R07 defs.schema.json regler_pfad nimmt {falsch} an")
-
-
-# ---------------------------------------------------------------- D1 K1: Gründe (A11)
-# String literals the reason patterns catch that are not reasons: `cypher` is a command source compared inside a quittung call
-# (core_signalbox.cpp: `!std::strcmp(c.quelle, "cypher") ? "nur_hand" : ...`).
-_KEINE_GRUENDE = {"cypher"}
-_GRUND_LITERALE = [r'quittung\([^;]*?"([a-z_]+)"\s*\)', r'\bab\("([a-z_]+)"\)', r'Abbruch\("([a-z_]+)"',
-                   r'\bgrund = "([a-z_]+)"']
-
-
-def gruende_listen(q: Quelle) -> dict[str, list[str]]:
-    listen: dict[str, list[str]] = {}
-    try:
-        listen["G01 osc.json"] = json.loads(q.lies("djk/contract/osc.json"))["werte"]["gruende"]["liste"]
-    except (ValueError, KeyError) as fehler:
-        raise ParserFehler(f"osc.json: keine Liste werte.gruende ({fehler})") from fehler
-    spec = q.lies("docs/architecture/INTERFACES.md")
-    unter = spec[_index(spec, "### 16.2", "§16.2"):_index(spec, "### 16.3", "§16.2")]
-    kern: set[str] = set()
-    for zeile in unter.split("\n"):
-        if zeile.startswith("| `"):
-            spalten = vertragstext._tabellenspalten(zeile)
-            if "Kern" in spalten[1]:
-                kern |= set(vertragstext._namen(spalten[0]))
-    if not kern:
-        raise ParserFehler("INTERFACES §16.2: keine Zeile mit Vergeber Kern")
-    listen["G02 §16.2 vom Kern"] = sorted(kern)
-    literale: set[str] = set()
-    for rel in q.dateien("djk/core/src", ".cpp"):
-        text = q.lies(rel)
-        for muster in _GRUND_LITERALE:
-            literale |= set(re.findall(muster, text))
-    if "ki_gestoppt" not in literale or len(literale) < 15:
-        raise ParserFehler(f"djk/core/src: nur {len(literale)} Grund-Literale, Parser blind oder Quelle umgebaut")
-    literale -= _KEINE_GRUENDE
-    listen["G03 Kern-Quelltext"] = sorted(literale)
-    try:
-        listen["G05 defs.schema.json grund"] = json.loads(q.lies("djk/contract/schemas/defs.schema.json"))["$defs"]["grund"]["enum"]
-    except (ValueError, KeyError) as fehler:
-        raise ParserFehler(f"defs.schema.json: kein $defs.grund.enum ({fehler})") from fehler
-    listen["G04 Attrappe GRUENDE"] = sorted(q.node_json(
-        "const v=await import('file://@@/djk/contract/mock_core/contract.mjs');"
-        "console.log(JSON.stringify([...v.GRUENDE]))"))
-    return listen
-
-
-def _pruefe_gruende(q: Quelle, befunde: list[str]) -> None:
-    listen = gruende_listen(q)
-    vertrag = set(listen["G01 osc.json"])
-    for code in listen["G03 Kern-Quelltext"]:
-        if code not in vertrag:
-            befunde.append(f"Gründe: Kern-Quelltext vergibt {code}, osc.json kennt es nicht")
-    _diff(befunde, "Gründe=osc.json", sorted(vertrag), listen["G05 defs.schema.json grund"], "G05 defs.schema.json grund")
-    attrappe = listen["G04 Attrappe GRUENDE"]
-    for code in listen["G02 §16.2 vom Kern"]:
-        if code not in attrappe:
-            befunde.append(f"Gründe: Attrappe GRUENDE fehlt: {code} (§16.2 nennt den Kern als Vergeber)")
-    for code in attrappe:
-        if code not in vertrag:
-            befunde.append(f"Gründe: Attrappe GRUENDE kennt {code}, osc.json nicht")
-
-
-# ---------------------------------------------------------------- D1 K1: Hand-Zielart arr/<aktion> (A11)
-def zielart_listen(q: Quelle) -> dict[str, list[str]]:
-    wo = "INTERFACES §7.2"
-    spec = q.lies("docs/architecture/INTERFACES.md")
-    start = _index(spec, "- `ziel`: ein Regler-Pfad (§1.5)", wo)
-    stueck = spec[start:_index(spec, "- `quant`", wo, start)]
-    listen = {"Z01 INTERFACES §7.2": sorted(set(re.findall(r"`(arr/[a-z_]+)`", stueck)))}
-    if not listen["Z01 INTERFACES §7.2"]:
-        raise ParserFehler(f"{wo}: keine Zielart arr/<aktion> in der ziel-Zeile, Parser blind oder Quelle umgebaut")
-    listen["Z02 mapping.cpp"] = sorted(set(re.findall(r'strcmp\(z, "(arr/[a-z_]+)"\)', q.lies("djk/core/hand/src/mapping.cpp"))))
-    listen["Z03 hand_in.h /test/hand"] = sorted(set(re.findall(r'strcmp\(p, "(arr/[a-z_]+)"\)',
-                                                              q.lies("djk/core/include/cypherdj/hand_in.h"))))
-    listen["Z04 hand.mjs ARR_ZIELE"] = sorted(_namen(_such(r"const ARR_ZIELE = new Set\(\[([^\]]*)\]\)",
-                                                          q.lies("djk/contract/mock_core/hand.mjs"), "hand.mjs").group(1)))
-    enum = _such(r"enum class ZielArt : uint8_t \{([^}]*)\}", _strip_cpp(q.lies("djk/core/hand/include/hand/mapping.h")),
-                 "mapping.h ZielArt").group(1)
-    listen["Z05 mapping.h ZielArt"] = [x.strip() for x in enum.split(",") if x.strip()]
-    return listen
-
-
-def _pruefe_zielarten(q: Quelle, befunde: list[str]) -> None:
-    listen = zielart_listen(q)
-    soll = listen["Z01 INTERFACES §7.2"]
-    for name in ("Z02 mapping.cpp", "Z03 hand_in.h /test/hand", "Z04 hand.mjs ARR_ZIELE"):
-        _diff(befunde, "Zielarten=§7.2", soll, listen[name], name)
-    if "arr" not in listen["Z05 mapping.h ZielArt"]:
-        befunde.append("Zielarten: Z05 mapping.h ZielArt kennt arr nicht, §7.2 nennt arr/<aktion>")
+# ---- moved parts (re-exported here, the tests and the checker read them through this module)
+from check_name_lists_controls import (  # noqa: E402,F401
+    routing_regler_listen,
+    routing_fader_bereiche,
+    _pruefe_routing_regler,
+    RET_HALL_FELDER,
+    _kern_return_regler,
+    return_regler_listen,
+    _pruefe_return_regler,
+)
+from check_name_lists_wz import (  # noqa: E402,F401
+    _WZ_KOPF,
+    _WZ_ZEILE,
+    _WZ_FILTER_JS,
+    _wz_kopf,
+    _wz_vertrag,
+    _wz_node,
+    WZ_R01,
+    _wz_soll,
+    werkzeug_regler_listen,
+    _wz_universum,
+    _pruefe_werkzeug_regler,
+    SC_BEREICH,
+    _sc_zeile,
+    _pruefe_sc_bereiche,
+    _INS_INC,
+    _INS_ZEILE,
+    _ins_inc,
+    _ins_vertrag,
+    _ins_node,
+    insert_regler_listen,
+    _ins_universum,
+    _pruefe_insert_regler,
+)
+from check_name_lists_reasons import (  # noqa: E402,F401
+    _KEINE_GRUENDE,
+    _GRUND_LITERALE,
+    gruende_listen,
+    _pruefe_gruende,
+    zielart_listen,
+    _pruefe_zielarten,
+)
 
 
 def pruefe(q: Quelle) -> list[str]:

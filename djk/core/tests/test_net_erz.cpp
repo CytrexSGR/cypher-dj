@@ -337,7 +337,7 @@ int main() {
       cdj::osc::Schreiber p1("/erz/ev", "iiiiddfifif");
       p1.i(1).i(3).i(4).i(0).d(8.0).d(0.25).f(1.0f).i(0).f(0.5f).i(1).f(0.75f);
       cdj::osc::Schreiber p2("/erz/ev", "iiiiddfif");
-      p2.i(1).i(3).i(5).i(0).d(9.0).d(0.25).f(1.0f).i(7).f(3.0f);
+      p2.i(1).i(3).i(5).i(0).d(9.0).d(0.25).f(1.0f).i(9).f(3.0f);   // 8E-4d: 7 is halten now, 9 stays unknown
       const std::string t3 = std::string("iiiiddf") + "ifififififififififif";  // zehn Paare
       cdj::osc::Schreiber p3("/erz/ev", t3.c_str());
       p3.i(1).i(3).i(6).i(0).d(10.0).d(0.25).f(1.0f);
@@ -388,6 +388,46 @@ int main() {
       if (b.zeiger) {
         const auto* fe = static_cast<const cdj::ErzFenster*>(b.zeiger);
         PRUEF(fe->n == 1 && std::isinf(fe->ev[0].begin));
+        delete fe;
+      }
+    }
+    // 14b. 8E-4d: the kit codes 2 to 8 arrive (±Inf clamped), NaN on any of them is a format error, code 9 is still skipped
+    {
+      cdj::osc::Schreiber k("/erz/ev", "iiiiddfififififififif");
+      k.i(1).i(3).i(11).i(0).d(8.0).d(0.25).f(1.0f).i(2).f(-2.0f).i(3).f(12.0f).i(4).f(3.0f).i(5).f(0.01f).i(6).f(INFINITY).i(7).f(1.0f)
+          .i(8).f(2.0f);
+      const auto paket_k = bundle({&f, &k});
+      netz.paket(paket_k.data(), paket_k.size());
+      b = cdj::Befehl{};
+      PRUEF(bef->hole(b) && b.art == cdj::Befehl::ERZ_FENSTER && b.zeiger);
+      if (b.zeiger) {
+        const auto* fe = static_cast<const cdj::ErzFenster*>(b.zeiger);
+        PRUEF(fe->n == 1);
+        if (fe->n == 1) {
+          const cdj::ErzEv& e = fe->ev[0];
+          PRUEF(e.speed == -2.0f && e.halbton == 12.0f && e.cut == 3 && e.attack == 0.01f && e.release == 10.0f && e.halten == 1 &&
+                e.laenge_beats == 2.0f);
+          PRUEF(e.begin == 0.0f && e.end == 1.0f);
+        }
+        delete fe;
+      }
+      for (int code = 2; code <= 8; ++code) {
+        cdj::osc::Schreiber nn("/erz/ev", "iiiiddfif");
+        nn.i(1).i(3).i(12).i(0).d(8.0).d(0.25).f(1.0f).i(code).f(std::nanf(""));
+        const auto paket_n = bundle({&f, &nn});
+        netz.paket(paket_n.data(), paket_n.size());
+        PRUEF(g.warte("/e/protokollfehler", 200) && !std::strcmp(g.s(1), "protokoll"));
+        PRUEF(!bef->hole(b));
+      }
+      cdj::osc::Schreiber neun("/erz/ev", "iiiiddfif");
+      neun.i(1).i(3).i(13).i(0).d(8.0).d(0.25).f(1.0f).i(9).f(std::nanf(""));
+      const auto paket_9 = bundle({&f, &neun});
+      netz.paket(paket_9.data(), paket_9.size());
+      b = cdj::Befehl{};
+      PRUEF(bef->hole(b) && b.art == cdj::Befehl::ERZ_FENSTER && b.zeiger);
+      if (b.zeiger) {
+        const auto* fe = static_cast<const cdj::ErzFenster*>(b.zeiger);
+        PRUEF(fe->n == 1 && fe->ev[0].speed == 1.0f && fe->ev[0].cut == -1 && fe->ev[0].halten == -1);
         delete fe;
       }
     }

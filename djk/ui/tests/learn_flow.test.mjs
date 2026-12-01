@@ -155,3 +155,19 @@ test('direct assignment of a pad: setze writes a note "taste" entry, reloads the
   await assert.rejects(y.a.setze('deck/1/cue', 1, 37, 1, { typ: 'note', art: 'taste' }), (e) => e.grund === 'lernen_abgelehnt' && e.code === 409);
   assert.equal(fs.readFileSync(y.datei, 'utf8'), vorher, 'restored');
 });
+
+test('learn name: the kartenName hook gives the resolved copy, which the kern is asked to load; a failing hook or an empty name falls back to the plain name', async (t) => {
+  const x = aufbau(t);
+  const z = (kartenName) => new LernAblauf({ sende: (a, f) => { x.sendet.push({ a, f }); return 1; }, warteQuittung: async () => ({ status: 3, grund: '' }), quelle: () => 'andreas',
+    kiGestoppt: () => false, verteile: () => {}, log: () => {} }, x.speicher, { zeit: { setzen: () => ({}), loeschen: () => {} }, kartenName });
+  const geladen = () => x.sendet.filter((s) => s.a === '/k/mapping').map((s) => s.f.geraet);
+  const arm = (a) => { a.scharf('deck/1/pfl'); return a; };
+  const ein = async (a, id) => { a.ereignis('/e/gelernt', gelernt(id)); await still(); };
+  const a1 = arm(z((n) => n + '.aufgeloest'));
+  await ein(a1, 1);
+  assert.deepEqual(geladen(), ['lernen.aufgeloest']);
+  x.sendet.length = 0;
+  const a2 = arm(z(async () => { throw new Error('x'); }));
+  await ein(a2, 1);
+  assert.deepEqual(geladen(), ['lernen']);
+});

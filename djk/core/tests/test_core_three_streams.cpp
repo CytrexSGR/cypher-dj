@@ -65,7 +65,7 @@ static Ergebnis lauf(const std::string& ab, bool mit_ereignissen) {
 int main() {
   Arbeitsbestand ab("test_kern_drei_stroeme");
   const Ergebnis e = lauf(ab.pfad, true);
-  std::printf("drei Ströme: Einsätze %zu, Pegel erz/1 %.1f erz/2 %.1f erz/3 %.1f, FX1 erz/2 %d erz/3 %d\n",
+  std::printf("drei Ströme: Einsätze %zu, Pegel strom/1 %.1f strom/2 %.1f strom/3 %.1f, FX pad/1 %d pad/2 %d\n",
               e.einsaetze.size(), e.pegel[0], e.pegel[1], e.pegel[2], e.fx2, e.fx3);
   PRUEF(e.einsaetze.empty());   // no strip, no track: nothing reaches the master
   PRUEF(e.pegel[1] > -20.0f && e.pegel[1] <= -5.9f);   // Impuls 0,5 nach dem Isolator, wie test_kern_erzeuger

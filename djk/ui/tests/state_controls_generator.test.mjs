@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Oberflaeche } from '../server.ts';
 import { schreibeLeerenRing } from './support/ring.mjs';
-import { K, TEST_INSTANZ, belegeTestInstanz } from './support/instance.mjs';
+import { K, TEST_INSTANZ, belegeTestInstanz, starteOberflaeche } from './support/instance.mjs';
 
 belegeTestInstanz();
 const hol = (u, o = {}) => fetch(u, { ...o, headers: { connection: 'close', ...(o.headers ?? {}) } });
@@ -30,7 +30,7 @@ async function realerServer(t) {
     mediathek: path.join(tmp('le57-med-'), 'nix.sqlite'), katalog: path.join(tmp('le57-kat-'), 'nix.sqlite'), digitalout: path.join(tmp('le57-do-'), 'nix'),
     kernPruefmodus: true, geraete: { konfigPfad: path.join(tmp('le57-ger-'), 'geraete.json'), kantenPfad: path.join(tmp('le57-ger-'), 'kanten'), cacheMs: 0, erkenne: async () => ({ audio: [], midi: [] }) },
     log: (z) => log.push(z) });
-  await o.starte();
+  await starteOberflaeche(o);
   t.after(async () => {
     await o.stoppe();
     if (alt.inst === undefined) delete process.env.CYPHERDJ_INSTANZ; else process.env.CYPHERDJ_INSTANZ = alt.inst;

@@ -98,15 +98,17 @@ test('group head (real page): A opens an empty lane head under the header, a sec
 });
 
 
-test('group lane (real page): no insert says what to do; with an EQ insert "+ Lane" creates a lane on the group (strang_id)', opt, async (t) => {
+test('group lane (real page): without an insert the group offers its volume lane; with an EQ insert "+ Lane" creates a lane on the group (strang_id)', opt, async (t) => {
   const s = await seite(t, flach());
   await klickMit(s, `${kopf('g1')} .p-lane`);
-  assert.equal(await s.w(`document.querySelector('.p-lanenkopf .p-lanentitel').textContent`), 'This group has no insert yet: add an effect in INSERTS first');
+  // W2-K1 (group fader lane): a group without inserts still offers Volume, so the row is the normal lane head, not the "no insert" hint
+  assert.equal(await s.w(`document.querySelector('.p-lanenkopf .p-lanentitel').textContent`), 'Automation');
+  assert.deepEqual(await s.w(`[...document.querySelector('.p-lanenkopf .p-lane-neu').options].map((o) => o.value).filter((v) => v)`), ['fader'], 'only the volume lane');
   const mitEq = fertig(lauf(JSON.parse(JSON.stringify(flach())), [{ befehl: 'insert_setzen', strang_id: 'g1', pos: 0, art: 'eq' }]));
   await s.saat(mitEq);
   const optionen = await s.w(`[...document.querySelector('.p-lanenkopf .p-lane-neu').options].map((o) => o.value)`);
   assert.ok(optionen.includes('insert.i1.b1/freq'), `targets of the EQ: ${optionen.slice(0, 4)}`);
-  assert.ok(!optionen.includes('fader'), 'no fader lane on a group');
+  assert.ok(optionen.includes('fader'), 'the volume lane is offered beside the EQ targets');
   await s.w(`(() => { const e = document.querySelector('.p-lanenkopf .p-lane-neu'); e.value = 'insert.i1.b1/freq'; e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   assert.ok(await s.bis(async () => ((await s.projekt()).gruppen[0].automation ?? []).length === 1), 'the group has one lane');
 });

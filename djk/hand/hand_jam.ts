@@ -14,6 +14,7 @@ const HINWEIS_ENTWURF = 'The module is still open and keeps playing. Open the dr
 // One sentence per reason code of ohne_ziel_gruende: what is missing and the next step (the server's own texts name the track)
 const GRUND_SATZ: Record<string, string> = {
   kein_send: 'the track has no send to a hall or delay return, so the effect cannot sound (a workbench module has no returns of its own); give the track a send to a hall or delay return in the mixer, then write the pattern again',
+  kein_kit_parameter: 'per-note sample settings play only on live streams; set pitch, start, end, envelope and choke on the sound (kits klang_einstellen) or cut the sample into pads',
   kein_filter: 'the track has no filter knob that the text can drive (RB-338 tracks and Baukasten graphs with a Cutoff or Resonance knob have one); use such a track or instrument',
 };
 const HINWEIS_FAHRTEN = 'The list hinweise names rides that were thinned, dropped or not recorded: tell the person.';

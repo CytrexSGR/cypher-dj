@@ -10,18 +10,42 @@
 // Both were recorded with the base cypherdj-render (`schreibe digest out.wav` on its WAV, --ohne-zustand, the regler.json of the
 // fixture) and confirmed against rendere() on the base tree, so they hold for the CLI and for this test.
 // Never re-record to make a failing run green after a change to the core: a different digest means the production path changed.
+//
+// Toolchain guard (K0 follow-up, as in test_mixer_orakel): the digests hold only on the toolchain they were recorded on (ORAKEL_KETTE).
+// The run always prints its toolchain. Same toolchain: the digests are strict. Another toolchain: the run says "NOT bit-exact" and compares
+// the four pinned sums per tap (sum and absolute sum, L and R) at 1e-4 relative instead; a digest cannot be judged there.
+// `--aufnehmen` prints the sums for pinning and refuses (red) unless both digests still equal the pinned ones, so sums can only be
+// pinned from a tree that is bit-equal to the reference. The digests are never re-recorded.
+// CYPHERDJ_ORAKEL_KETTE_FREMD=1 (test targets only) makes the run treat the recorded toolchain as another one, to exercise the tolerance branch.
+// That target fails on its exit code (review 2026-12-01: a PASS_REGULAR_EXPRESSION made ctest ignore the sums check): it must take the
+// tolerance branch, its sums must be near the pinned ones, and the comparison must reject sums moved by 1e-3 (positive control), so a
+// mispinned or drifted sum turns the gate red (the target has no "mutation" in its name: it is built and run with CYPHERDJ_MUTATIONEN=OFF).
 #include <cinttypes>
+#include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <string>
 
 #include "arr_file.h"
 #include "cypherdj/render.h"
 #include "daten/produktion_orakel/generate.h"
 #include "check.h"
+#include "toolchain_text.h"
 
 static const uint64_t DIGEST_SET = 0x32e8afd05d51fb35ull;
 static const uint64_t DIGEST_PRODUKTION = 0x61a21e34d6d9da9bull;
+// the toolchain the two digests and the sums below were recorded on (rustc 1.93.1 at the time). The rustc part is left out of the compare:
+// no Rust DSP runs in this render (review 2026-12-01, checked under gdb: none of the cypher_*_block functions of the Rust library is
+// called), while the CI image installs an unpinned stable rustc.
+static const char* ORAKEL_KETTE = "gcc 13.3.0 | opt=on | fma=none | std=gnu | x86_64 | glibc 2.39";
+// sums of the interleaved output per tap: L, R, |L|, |R|
+struct Summen {
+  double summe[2], betrag[2];
+};
+static const Summen SUMMEN_SET = {{0x1.5c215e982dbc8p+3, 0x1.27d0970e6ef8p+4}, {0x1.5ce0f1046e78ep+14, 0x1.6f9adb3ed7a32p+14}};
+static const Summen SUMMEN_PRODUKTION = {{0x1.5664e9ba89d18p+3, 0x1.151001caee8bcp+4}, {0x1.5cd10c276e2e5p+14, 0x1.6f50cd31be612p+14}};
 
 namespace {
 
@@ -37,6 +61,41 @@ uint64_t digest(const cdj::RenderErgebnis& e) {
       }
     }
   return h;
+}
+
+Summen summen(const cdj::RenderErgebnis& e) {
+  Summen r = {{0, 0}, {0, 0}};
+  for (size_t i = 0; i < e.l.size(); ++i) {
+    r.summe[0] += e.l[i];
+    r.summe[1] += e.r[i];
+    r.betrag[0] += std::fabs(static_cast<double>(e.l[i]));
+    r.betrag[1] += std::fabs(static_cast<double>(e.r[i]));
+  }
+  return r;
+}
+
+bool nah(double ist, double soll, double rel) { return std::fabs(ist - soll) <= rel * std::fmax(std::fabs(soll), 1e-12); }
+
+bool summen_nah(const Summen& ist, const Summen& soll, double rel) {
+  bool ok = true;
+  for (int k = 0; k < 2; ++k) ok = ok && nah(ist.summe[k], soll.summe[k], rel) && nah(ist.betrag[k], soll.betrag[k], rel);
+  return ok;
+}
+
+// the toolchain text without its rustc part
+std::string ohne_rustc(const std::string& tc) {
+  const size_t p = tc.find(" | rustc ");
+  return p == std::string::npos ? tc : tc.substr(0, p);
+}
+
+// true: the strict branch (bit-exact digests) applies to the toolchain tc against the recorded one; rustc does not count
+bool streng(const std::string& tc, const std::string& aufgenommen) { return ohne_rustc(tc) == ohne_rustc(aufgenommen); }
+
+// tc with its rustc part replaced by r (the review check: the rustc version alone must not decide the branch)
+std::string mit_rustc(const std::string& tc, const char* r) { return ohne_rustc(tc) + " | rustc " + r; }
+
+void druck_summen(const char* tap, const Summen& s) {
+  std::printf("sums %s: summe %a %a betrag %a %a\n", tap, s.summe[0], s.summe[1], s.betrag[0], s.betrag[1]);
 }
 
 }  // namespace
@@ -62,10 +121,50 @@ int main(int argc, char** argv) {
   PRUEF(set.fehler.empty() && prod.fehler.empty());
   PRUEF(set.frames == 384000 && set.l.size() == 384000 && prod.l.size() == 384000);
   const uint64_t ds = digest(set), dp = digest(prod);
+  const Summen ss = summen(set), sp = summen(prod);
+  const std::string tc = toolchain::toolchain_text();
+#ifdef CYPHERDJ_ORAKEL_KETTE_FREMD
+  const std::string aufgenommen = "gcc 0.0 | simulated other toolchain";   // test target: exercises the tolerance branch on this machine
+#else
+  const std::string aufgenommen = ORAKEL_KETTE;
+#endif
+  std::printf("toolchain: %s\n", tc.c_str());
   std::printf("digest set 0x%016" PRIx64 " produktion 0x%016" PRIx64 "\n", ds, dp);
-  if (argc > 1 && !std::strcmp(argv[1], "--aufnehmen")) PRUEF_ENDE();   // prints only; never to turn a red run green
-  PRUEF(ds == DIGEST_SET);
-  PRUEF(dp == DIGEST_PRODUKTION);
+  druck_summen("set", ss);
+  druck_summen("produktion", sp);
+  if (argc > 1 && !std::strcmp(argv[1], "--aufnehmen")) {
+    // prints only; the sums may be pinned (with the toolchain line above) only while both digests still equal the pinned ones
+    std::printf("ORAKEL_KETTE = \"%s\"\n", ohne_rustc(tc).c_str());
+    PRUEF(ds == DIGEST_SET);
+    PRUEF(dp == DIGEST_PRODUKTION);
+    PRUEF_ENDE();
+  }
+  // review 2026-12-01: no Rust DSP runs in this render (no cypher_*_block call: hall, komp, eq, saett, bk, rb, checked under gdb), so the
+  // rustc version of the CI image must not move the run into the tolerance branch
+  PRUEF(streng(tc, aufgenommen) == streng(mit_rustc(tc, "0.0.0-other"), aufgenommen));
+  bool toleranz = false;
+  // the branch, always printed, so the gate log shows which check ran
+  std::printf("branch: %s\n", streng(tc, aufgenommen) ? "strict (bit-exact digests, toolchain without rustc equals the recorded one)"
+                                                       : "tolerance (sums at 1e-4 relative, another toolchain)");
+  if (streng(tc, aufgenommen)) {
+    PRUEF(ds == DIGEST_SET);   // same toolchain: bit-exact, no tolerance
+    PRUEF(dp == DIGEST_PRODUKTION);
+  } else {
+    toleranz = true;
+    std::printf("NOT bit-exact: oracle from another toolchain (recorded: %s; this: %s). Comparing sums with 1e-4 relative.\n", aufgenommen.c_str(),
+                tc.c_str());
+    PRUEF(summen_nah(ss, SUMMEN_SET, 1e-4));
+    PRUEF(summen_nah(sp, SUMMEN_PRODUKTION, 1e-4));
+    for (int k = 0; k < 4; ++k) {   // positive control: the same comparison rejects sums that moved by 1e-3 (one value at a time)
+      Summen f = ss;
+      double& w = k < 2 ? f.summe[k] : f.betrag[k - 2];
+      w *= 1.001;
+      PRUEF(!summen_nah(f, SUMMEN_SET, 1e-4));
+    }
+  }
+#ifdef CYPHERDJ_ORAKEL_KETTE_FREMD
+  PRUEF(toleranz);   // this target exists to run the tolerance branch
+#endif
   PRUEF(set.spitze > 0.05f);   // the output carries signal
   PRUEF_ENDE();
 }

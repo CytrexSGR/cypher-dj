@@ -39,6 +39,7 @@
 #werkbank .w-schnitt-wahl { font-size: 11px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
 #werkbank .w-schnitt-wahl:disabled, #werkbank .w-schnitt-empf:disabled { opacity: .4; }
 #werkbank .w-schnitt-empf { width: 80px; accent-color: var(--d3); }
+#werkbank .w-schnitt-pause { width: 58px; font-size: 11px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
 #werkbank .w-schnitt-empfwert { font: 10px ui-monospace, monospace; color: var(--dim); min-width: 28px; }
 #werkbank .w-schnitt-text .w-effekt-knopf { margin-left: 6px; }
 #werkbank .w-treffer { position: absolute; bottom: 0; width: 1px; height: 9px; background: var(--d3); opacity: .8; pointer-events: none; }

@@ -168,10 +168,12 @@ def test_driver_is_alive_after_its_setup_thread_finished_normally(monkeypatch):
         if t.aufbau_fertig and len(t.faeden) >= 3:
             break
         D.time.sleep(0.05)
-    assert t.aufbau_fertig and t.lebt() is True
-    assert {f.name for f in t.faeden} == {"treiber-knopf", "treiber-deck", "treiber-muster"}
-    t.faeden[0].join(0.01)
-    stop.set()
+    try:
+        assert t.aufbau_fertig and t.lebt() is True
+        assert {f.name for f in t.faeden} == {"treiber-knopf", "treiber-deck", "treiber-muster"}
+        t.faeden[0].join(0.01)
+    finally:
+        stop.set()   # a red assert must not leave workers running: they would feed the patched http of the next test
     t.warte_auf()
     assert t.tot == set()
 

@@ -51,7 +51,7 @@ def test_changed_node_test_runs_itself():
 def test_changed_serial_page_test_goes_to_its_shard_only():
     serial = av.ohne_ruhig(av.lies_serial(f"{UI}/serial.txt"), f"{UI}/ruhig.txt")
     f = serial[0]
-    verteilung = av.verteile(serial, av.lies_zeiten(f"{UI}/serial_zeiten.txt"), list("abcdefgh"), av.lies_fest(f"{UI}/serial_instanz.txt"))
+    verteilung = av.verteile(serial, av.lies_zeiten(f"{UI}/serial_zeiten.txt"), av.SHARD_BUCHSTABEN, av.lies_fest(f"{UI}/serial_instanz.txt"), av.VORLAST)
     shard = next(s for s, fs in verteilung.items() if f in fs)
     g, suites, dateien, _ = plan(f"djk/ui/tests/{f}")
     assert not g and dateien == {f"ui-seriell-{shard}": {f"tests/{f}"}}
@@ -382,6 +382,16 @@ def test_a_new_source_literal_in_the_names_checker_counts_without_a_table_edit(t
     b._namenslisten_cache.clear()
 
 
+def test_a_source_literal_in_a_part_of_the_split_names_checker_counts_too(tmp_path, monkeypatch):
+    (tmp_path / "djk/contract").mkdir(parents=True)
+    (tmp_path / "djk/contract/check_name_lists.py").write_text('x = q.lies("djk/ui/server.ts")\n')
+    (tmp_path / "djk/contract/check_name_lists_wz.py").write_text('x = q.lies("djk/ui/nur_im_teil.ts")\n')
+    monkeypatch.setattr(b, "REPO", tmp_path)
+    b._namenslisten_cache.clear()
+    assert b.namenslisten_quelle("djk/ui/nur_im_teil.ts") and b.namenslisten_quelle("djk/contract/check_name_lists_wz.py")
+    b._namenslisten_cache.clear()
+
+
 def test_a_source_is_paired_with_the_test_that_carries_its_name():
     g, suites, dateien, nichts = plan("djk/hand/hand_jam.ts")
     assert not g, g
@@ -476,6 +486,30 @@ def test_the_wide_rule_stays_the_default_and_the_narrow_one_only_applies_below_a
     assert not b.schmal_notiz
 
 
+def test_narrowing_reaches_project_and_http_and_a_hub_stays_wide():
+    for rel in ("djk/ui/project/pool.ts", "djk/ui/http/coupling.ts"):
+        assert (b.schnell.REPO / rel).is_file()
+        eng = b.schmal_tests(rel)
+        breit = {t for ts in b.auswahl_einstieg([rel])[0].values() for t in ts}
+        assert eng and len(eng) < len(breit) / 3
+        node, *_ = b.auswahl_schmal([rel])
+        assert {t for ts in node.values() for t in ts} == eng and b.schmal_notiz
+    _, _, datei, _ = b.plane(["djk/ui/project/pool.ts"], auswahl_fn=b.auswahl_schmal)
+    assert sum(len(v) for k, v in datei.items() if k.startswith("ui-seriell") or k == "ui-ruhig") <= 20
+    # must NOT narrow: a hub (many direct importers) takes the wide rule
+    hub = "djk/ui/project/model.ts"
+    assert len(b.import_rueck()[str(b.schnell.REPO / hub)]) >= b.SCHMAL_WEIT_AB
+    assert b.auswahl_schmal([hub])[0] == b.auswahl_einstieg([hub])[0] and not b.schmal_notiz
+
+
+def test_instrument_demo_json_selects_the_instruments_suite():
+    g, suites, dateien, _ = plan("djk/instruments/modular_dsp/demos/amiga.json")
+    assert not g and suites == {"instruments"}
+    g, suites, dateien, _ = plan("djk/instruments/modular_dsp/demos/recipes/x.json")
+    assert not g and suites == {"instruments"}
+    assert b.suite_von("djk/instruments/modular_dsp/Cargo.json") is None   # must NOT: only json under a demos folder
+
+
 def test_a_gate_file_still_escalates_under_the_narrow_selection():
     g, *_ = b.plane(["djk/ui/areas/proj/jam_bar.ts", "djk/tools/alles.sh"], auswahl_fn=b.auswahl_schmal)
     assert g
@@ -518,3 +552,42 @@ def test_main_adds_the_failed_files_to_the_selection_and_prints_them(tmp_path, m
     assert any(z.startswith("DATEIEN hand ") for z in out) and "AUCHDATEIEN hand 1" in out
     assert not any(z.startswith("AUCHDATEIEN ui-seite") for z in out)   # no file list for ui-seite: alles.sh runs it whole
     assert "tests/audit_wait_langsam.test.mjs" in (tmp_path / "z" / "hand.txt").read_text().splitlines()
+
+
+def test_a_failed_page_file_that_moved_to_serial_txt_runs_in_its_shard_not_in_the_parallel_suite(tmp_path, monkeypatch, capsys):
+    # CI 245: reference_groove_route.test.mjs failed in ui-seite, went onto serial.txt, and the rerun put it back into ui-seite (instance h taken twice, flake)
+    serial = [z for z in av.lies_serial(os.path.join(UI, "serial.txt")) if z not in av.lies_ruhig(os.path.join(UI, "ruhig.txt"))][0]
+    f = tmp_path / "d"
+    f.write_text(f"ui-seite\ttests/{serial}\n")
+    monkeypatch.setattr(b.schnell, "basis", lambda g: "HEAD")
+    monkeypatch.setattr(b.schnell, "geaendert", lambda ref: ["djk/hand/hand_proj_clips.ts"])
+    monkeypatch.setattr(b, "git_zeilen", lambda ref: None)
+    assert b.main(["--auch", "ui-seite", "--auch-dateien", str(f), "--ziel", str(tmp_path / "z")]) == 0
+    out = capsys.readouterr().out.splitlines()
+    shard = [z.split()[1] for z in out if z.startswith("AUCHDATEIEN ui-seriell-")]
+    assert len(shard) == 1 and (tmp_path / "z" / f"{shard[0]}.txt").read_text().split() == [f"tests/{serial}"]
+    assert "AUCHDATEIEN ui-seite 0" in out   # ui-seite has no file of its own left: alles.sh must not run it whole
+    assert f"tests/{serial}" not in (tmp_path / "z" / "ui-seite.txt").read_text().split()
+
+
+def test_a_test_that_reads_the_whole_folder_runs_for_a_new_file_in_it():
+    # 2026-12-01: insert_schema.ts (new in djk/ui/project/) got long lines past its quick run; the line-length test reads the folder by a sibling's path
+    _, _, datei, _ = plan("djk/ui/project/insert_schema.ts")
+    alle = {f for fs in datei.values() for f in fs}
+    assert "tests/project_fix.test.mjs" in alle
+
+
+def test_folder_readers_need_readdirsync_and_a_file_of_that_folder(tmp_path):
+    ui = sn.DJK / "ui"
+    liest = tmp_path / "liest.test.mjs"
+    liest.write_text("const d = path.dirname('project/storage.ts'); fs.readdirSync(d);\n")
+    nennt_nur = tmp_path / "nennt.test.mjs"
+    nennt_nur.write_text("import x from '../project/ablage.ts';\n")
+    anderer = tmp_path / "anderer.test.mjs"
+    anderer.write_text("fs.readdirSync(path.dirname('areas/deck/bereich.ts'));\n")
+    import unittest.mock as um
+    with um.patch.object(b.schnell, "wurzel_von", lambda t: ui):
+        aus = b.ordner_leser(["djk/ui/project/insert_schema.ts"], tests_fn=lambda: [liest, nennt_nur, anderer])
+    assert aus == {ui: {liest}}
+    assert b.ordner_leser(["djk/ui/tests/project_fix.test.mjs"], tests_fn=lambda: [liest]) == {}
+    assert b.ordner_leser(["djk/core/src/gibt_es_nicht.cpp"], tests_fn=lambda: [liest]) == {}

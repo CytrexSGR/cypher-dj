@@ -50,7 +50,7 @@ export function punktAusStelle(x, y, breite, hoehe, beats, [lo, hi]) {
   const wert = lo + (1 - Math.min(1, Math.max(0, y / hoehe))) * (hi - lo);
   return [beat, Math.round(wert * 100) / 100];
 }
-export const KOMP_KNIE_DB = 6;   // im Kern fest (mixer.cpp komp_block)
+export const KOMP_KNIE_DB = 6;   // im Kern fest (mixer_dynamik.cpp komp_block)
 
 // Statische Kennlinie (Giannoulis Gl. 4), wie komp_dsp::gain_computer
 export function kennlinie(x, t, r, w = KOMP_KNIE_DB) {

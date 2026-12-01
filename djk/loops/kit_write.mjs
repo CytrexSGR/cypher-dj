@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const MAX_FRAMES = 480000;  // Kit-Grenze (§4.8): 10 s je Klang
+const MAX_FRAMES = 2880000;  // kit limit: 60 s per sound at 48 kHz; source of truth: KIT_MAX_FRAMES in djk/core/include/cypherdj/kit.h
 const NAME = /^[a-z][a-z0-9_]{0,15}$/;
 
 const lies = (ordner) => {
@@ -56,7 +56,7 @@ function schreibe({ loopOrdner, kitsOrdner, basis, zusatz, loop, klang }) {
   }
   const frames = Number(lj.frames);
   if (!Number.isInteger(frames) || frames <= 0) throw new Error(`Loop ${loop}: frames ${lj.frames}`);
-  if (frames > MAX_FRAMES) throw new Error(`Loop ${loop}: ${frames} Frames, länger als 10 s (Kit-Grenze)`);
+  if (frames > MAX_FRAMES) throw new Error(`Loop ${loop}: ${frames} Frames, länger als 60 s (Kit-Grenze)`);
   const kb = lies(path.join(kitsOrdner, basis));
   if (!kb) throw new Error(`Basis-Kit ${basis} fehlt`);
   const zOrdner = path.join(kitsOrdner, zusatz);
@@ -74,6 +74,8 @@ function schreibe({ loopOrdner, kitsOrdner, basis, zusatz, loop, klang }) {
   if (baenkeZusatz.has(name)) throw new Error(`${name} gibt es im Kit ${zusatz} schon`);
   // F08 (Glanz 2.4.2): das Zusatz-Kit hat einen eigenen Notenraum (Kern und Erzeuger legen es auf 128 + note)
   const belegt = new Set(kz.klaenge.map((k) => k.note));
+  // 8E-4d: a note inside a key-follow range (`tasten`, kit.json schema 2) plays that sound at another pitch: it is taken as well
+  for (const k of kz.klaenge) if (Array.isArray(k.tasten) && Number.isInteger(k.tasten[0]) && Number.isInteger(k.tasten[1])) for (let t = k.tasten[0]; t <= k.tasten[1]; t++) belegt.add(t);
   let note = 0;
   while (belegt.has(note)) ++note;
   if (note > 127) throw new Error(`keine freie Note mehr (128 Klänge im Kit ${zusatz})`);

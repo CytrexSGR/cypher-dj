@@ -184,6 +184,30 @@ test('zeit_entfernen that drops every marker removes the field; no two markers e
   assert.equal(pruefeFehler(s), null);
 });
 
+const kom = (beat, text) => ({ befehl: 'kommentar_setzen', beat, text });
+const mitKommentaren = (p, ...bs) => lauf(p, ...bs.map((b, i) => kom(b, `C${i + 1}`))).projekt;
+const kbeats = (p) => (p.kommentare ?? []).map((k) => k.beat);
+
+test('zeit_einfuegen moves the comments like the markers: at or behind the insert point later, earlier ones stay, ids and fields kept', () => {
+  const p = mitKommentaren(mitClips(), 8, 16, 16, 40);
+  const q = lauf(p, { befehl: 'zeit_einfuegen', beat: 16, beats: 4 }).projekt;
+  assert.deepEqual(kbeats(q), [8, 20, 20, 44]);
+  assert.deepEqual(q.kommentare.map((k) => k.id), ['k1', 'k2', 'k3', 'k4']);
+  assert.deepEqual(q.kommentare.map((k) => k.text), ['C1', 'C2', 'C3', 'C4']);
+  assert.equal(pruefeFehler(q), null);
+  assert.equal(grund(mitKommentaren(neuesProjekt('x'), 99999), { befehl: 'zeit_einfuegen', beat: 0, beats: 5 }), 'zu_gross');
+  assert.match(detail(mitKommentaren(neuesProjekt('x'), 99999), { befehl: 'zeit_einfuegen', beat: 0, beats: 5 }), /comment k1/);
+});
+
+test('zeit_entfernen: a comment on the start beat or inside goes, one on the end beat lands on the start, later ones move earlier', () => {
+  const p = mitKommentaren(mitClips(), 8, 16, 20, 32, 40);
+  const q = lauf(p, { befehl: 'zeit_entfernen', beat: 16, beats: 16 }).projekt;
+  assert.deepEqual(q.kommentare.map((k) => [k.id, k.beat]), [['k1', 8], ['k4', 16], ['k5', 24]]);
+  assert.equal(pruefeFehler(q), null);
+  const r = lauf(mitKommentaren(mitClips(), 16, 20), { befehl: 'zeit_entfernen', beat: 16, beats: 16 }).projekt;
+  assert.equal('kommentare' in r, false, 'the last comment takes the field with it');
+});
+
 test('section commands move the markers with the material and keep them sorted', () => {
   let p = lauf(mitClips(), { befehl: 'abschnitt_umbenennen', id: 'a1', name: 'A' }).projekt;       // list a1 a2 a3 of 16 beats each
   p = mitMarkern(p, 5, 21, 40);

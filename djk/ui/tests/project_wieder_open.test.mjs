@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Oberflaeche } from '../server.ts';
-import { TEST_INSTANZ } from './support/instance.mjs';
+import { TEST_INSTANZ, starteOberflaeche } from './support/instance.mjs';
 import { stapel } from './support/media_library.mjs';
 import { bis, ruf as rufRoh, anKern } from './support/proj_stack.mjs';
 // a kept-alive socket to the stopped server would fail the next request: close every connection
@@ -23,7 +23,7 @@ async function neuerLauf(t, st, vor, { vorStart } = {}) {
   // the server of this second life must never be the live studio: stapel(t) set the test instance for this test, keep it so (pin: stack_instance.test.mjs)
   if (process.env.CYPHERDJ_INSTANZ !== TEST_INSTANZ) process.env.CYPHERDJ_INSTANZ = TEST_INSTANZ;
   const o = new Oberflaeche({ ...st.optionen, log: (z) => log.push(z) });
-  await o.starte();
+  await starteOberflaeche(o);
   t.after(() => o.stoppe());
   await o.projektWieder;
   return { o, log };
@@ -119,7 +119,7 @@ test('no kern within the wait: the server starts empty, logs the failure and sho
   if (process.env.CYPHERDJ_INSTANZ !== TEST_INSTANZ) process.env.CYPHERDJ_INSTANZ = TEST_INSTANZ;
   // a kern port nobody listens on; the wait for the kern is cut to 300 ms
   const o = new Oberflaeche({ ...st.optionen, kernPort: st.optionen.kernPort + 60, aboPort: st.optionen.aboPort + 60, wiederOeffnenFristMs: 300, log: (z) => log.push(z) });
-  await o.starte();
+  await starteOberflaeche(o);
   t.after(() => o.stoppe());
   await o.projektWieder;
   assert.equal(o.proj.sitzung.offen, null);

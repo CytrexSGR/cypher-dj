@@ -134,7 +134,7 @@ export default {
       else bleiben.push(e);
     }
     K.hand.q = bleiben;
-    for (const [pfad, r] of K.r) {                  // Rückgabe nach 32 Beats ohne Handbewegung (§7.3 Punkt 4)
+    for (const [pfad, r] of K.aktiveRegler((x) => x.halter === 'mensch' && x.letzteHand !== null)) {                  // Rückgabe nach 32 Beats ohne Handbewegung (§7.3 Punkt 4)
       if (r.halter !== 'mensch' || r.letzteHand === null) continue;
       const sf = llround(K.uhr.sample(K.uhr.beat(r.letzteHand) + RUHE_BEATS));
       if (sf < s1) {

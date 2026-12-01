@@ -45,7 +45,7 @@ test('review R1 negative control: a split where the loop fits both parts keeps l
 });
 
 // R2: relativeLanen assumed clips on a track never overlap (D9); the model allows overlap, and the merged lane then had falling beats, which the core
-// refuses for the whole playback (arr_playback.cpp "beats fall"). Rule now: the clip that starts later takes the modulation over from its start.
+// refuses for the whole playback (arr_playback_read.cpp "beats fall"). Rule now: the clip that starts later takes the modulation over from its start.
 const steigt = (l) => l.punkte.every((q, i) => i === 0 || q[0] >= l.punkte[i - 1][0]);
 test('review R2: modulation envelopes of overlapping clips give a relative lane with rising beats; the later clip takes over at its start', () => {
   let p = mitClips(audio('c1', 0, 8), audio('c2', 4, 8));

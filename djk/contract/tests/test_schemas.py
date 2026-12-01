@@ -1,4 +1,5 @@
 """Schemas gegen die Beispiele im Vertragstext: grün am echten Text, rot bei jeder der Mutationen unten."""
+import json
 import pathlib
 import sys
 
@@ -57,3 +58,21 @@ def test_unbekanntes_zusatzfeld_ist_erlaubt():
     wahl = {"id": "w9", "von": "cypher", "material_id": "3fa1c09b2e7d4410", "spielart": "sicher", "start_takt": 113,
             "hoerschein": "h12", "einstieg_quell_beat": 64.0, "deck": 2, "neu_in_version_1_1": True}
     assert sl.validator("wahl.schema.json").is_valid(wahl)
+
+
+def test_zuordnung_ohne_doppelte_schluessel():
+    """A duplicate key in demos/zuordnung.json silently shadows the earlier entry (json.loads keeps the last): the loader refuses it."""
+    import collections
+    import pytest
+    doppelt = []
+
+    def hook(paare):
+        doppelt.extend(k for k, n in collections.Counter(k for k, _ in paare).items() if n > 1)
+        return dict(paare)
+
+    roh = (ps.BEISPIELE / "zuordnung.json").read_text(encoding="utf-8")
+    json.loads(roh, object_pairs_hook=hook)
+    assert doppelt == [], f"{len(doppelt)} doppelte Schluessel: {doppelt}"
+    with pytest.raises(ValueError, match="doppelte Schluessel: a"):
+        ps.lade_json_ohne_doppelte('{"a": 1, "a": 2, "b": {"c": 1}}')
+    assert len(ps.lade_zuordnung()["ausserhalb"]) == 222

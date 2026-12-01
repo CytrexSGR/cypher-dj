@@ -17,6 +17,8 @@ import { geraetGraph, geraetName, geraetPanel } from './device.ts';
 import { ladeDatei, ladeDateiPfad } from './file.ts';
 import { leseWavF32 } from './wav.ts';
 import { pruefeBkSchreiben } from './bk_schutz.ts';
+import { findePausen, wortGrenzen } from './sprache_schnitt.ts';
+import { WorteUngueltig, leseLoopWorte, leseWorte, sha256Datei, woerterInFrames, type WortFrames } from './worte.ts';
 
 /** `katalog`: `ref` is the 64 hex sha of a catalog row; made only by the routes `/sampler/datei/*`, which hand `Ordner.katalogPfad` in. */
 export type Quelle = { art: 'loop' | 'modul' | 'datei' | 'katalog'; ref: string; stem?: string };
@@ -25,12 +27,15 @@ export type Quelle = { art: 'loop' | 'modul' | 'datei' | 'katalog'; ref: string;
 export type Guete = { staerke: number | null; raster_abstand_beats: number };
 export type Schnitt = {
   schema: 1; id: string; name: string; quelle: Quelle; bpm: number; beats: number; tonart?: string; frames: number;
-  methode: 'raster' | 'anschlag' | 'hand' | 'ganz'; grenzen: number[]; guete: Guete[]; erstellt: string;
+  methode: 'raster' | 'anschlag' | 'pause' | 'wort' | 'hand' | 'ganz'; grenzen: number[]; guete: Guete[]; erstellt: string;
   /** The bounds as the method made them (written at every (re)cut, kept by marker edits), the hits used for `guete` and snapping (frames), the
    *  sensitivity of an `anschlag` cut, the time of the last change. All optional: cuts of plan A1 have none of them. */
   ursprung?: number[]; treffer?: number[]; empfindlichkeit?: number; geaendert?: string;
   /** The method that made `ursprung`, kept while marker edits make the cut `hand`; the bounds back on `ursprung` restore it. */
-  ursprung_methode?: 'raster' | 'anschlag' | 'ganz';
+  ursprung_methode?: 'raster' | 'anschlag' | 'pause' | 'wort' | 'ganz';
+  /** Speech cuts: the options of a `pause` cut; the unit of a `wort` cut; the words of the audio in frames `[von, bis, text]` (no `zweifel` words; kept when the
+   *  cut is cut again, so a cut can go to `wort` without its source); the words of each slice of a `wort` cut. */
+  pause_ms?: number; schwelle_db?: number; einheit?: 'wort' | 'silbe'; worte?: [number, number, string][]; scheiben_text?: string[];
 };
 
 export const SCHNITT_ID = /^[a-z0-9][a-z0-9-]{0,27}$/;
@@ -56,7 +61,7 @@ export function samplerOrdner(): string {
   return ablageOrdner('sampler');
 }
 
-/** Reason codes: quelle_unbekannt, zu_lang, kein_raster, format_falsch, argument_ungueltig, methode_unbekannt, schnitt_unbekannt, keine_anschlaege. `code` is the HTTP status. */
+/** Reason codes: quelle_unbekannt, zu_lang, kein_raster, format_falsch, argument_ungueltig, methode_unbekannt, schnitt_unbekannt, keine_anschlaege, keine_pausen, keine_worte. `code` is the HTTP status. */
 export class SchnittFehler extends Error {
   readonly code: number; readonly grund: string; readonly text: string;
   constructor(code: number, grund: string, text: string) { super(`${grund}: ${text}`); this.code = code; this.grund = grund; this.text = text; }
@@ -68,7 +73,10 @@ const arg = (text: string): SchnittFehler => new SchnittFehler(400, 'argument_un
 export type Ordner = { ordner?: string; bk?: string; loops?: string; module?: string; tempo?: number; dateiMaxFrames?: number; packMaxBytes?: number; zonenMax?: number;
   /** The file of a catalog sha (null: unknown); only the routes of the file part hand it in. */ katalogPfad?: (sha: string) => string | null };
 
-export type QuellAudio = { daten: Float32Array; frames: number; bpm: number; beats: number; tonart?: string; name: string };
+/** `pfad` and `start_frames` (the leading silence that was trimmed) belong to a file source, `loop_ordner` and `versatz_frames` to a library loop: where its
+ *  transcript is looked up and how its times map to the frames of `daten`. */
+export type QuellAudio = { daten: Float32Array; frames: number; bpm: number; beats: number; tonart?: string; name: string;
+  pfad?: string; start_frames?: number; loop_ordner?: string; versatz_frames?: number };
 
 /** The audio of a source (D5), as the cut will hold it. A library loop is rotated so that frame 0 is its beat 1 (`versatz_frames`, "grid later by so many
  *  frames"); a module track is the WAV of its clip, its bpm follows from the frames and `herkunft.laenge_beats` (herkunft.bpm can differ from the audio). */
@@ -91,7 +99,7 @@ export function ladeQuellAudio(q: Quelle, o: Ordner = {}): QuellAudio {
     const daten = new Float32Array(l.frames * 2);
     daten.set(quelle.subarray(start * 2), 0);
     daten.set(quelle.subarray(0, start * 2), (l.frames - start) * 2);
-    return { daten, frames: l.frames, bpm: 128, beats: l.beats, name: l.name };
+    return { daten, frames: l.frames, bpm: 128, beats: l.beats, name: l.name, loop_ordner: path.dirname(l.datei), versatz_frames: l.versatz_frames };
   }
   if (q.art !== 'modul') throw arg(`quelle.art: loop, modul or datei expected`);
   if (q.stem !== undefined && !STEMS.includes(q.stem)) throw arg(`quelle.stem: ${STEMS.join(', ')} expected`);
@@ -116,7 +124,21 @@ export function ladeQuellAudio(q: Quelle, o: Ordner = {}): QuellAudio {
   if (!(bpm >= 40 && bpm <= 300)) throw new SchnittFehler(422, 'kein_raster', `module ${q.ref}: ${beats} beats in ${frames} frames is ${bpm.toFixed(2)} BPM, outside 40..300`);
   const titel = m.herkunft?.titel ?? m.gruppen[0].name;
   return { daten, frames, bpm, beats, ...(m.herkunft?.tonart ? { tonart: m.herkunft.tonart } : {}),
-    name: `${titel} · ${q.stem === undefined ? 'Loop' : stemName}`.slice(0, NAME_MAX) };
+    name: `${titel} · ${q.stem === undefined ? 'Loop' : stemName}`.slice(0, NAME_MAX), pfad: datei, start_frames: 0 };
+}
+
+/** The words of a source in the frames of its `QuellAudio` (a library loop: its `worte.json` rotated like the audio; a file: the transcript stored under the sha256
+ *  of the file, minus the trimmed leading silence), null when it has none. Words that leave the audio are dropped. */
+export function worteDerQuelle(q: QuellAudio, o: Ordner = {}): WortFrames[] | null {
+  try {
+    if (q.loop_ordner !== undefined) return leseLoopWorte(q.loop_ordner, q.frames, q.versatz_frames ?? 0);
+    if (q.pfad === undefined) return null;
+    const t = leseWorte(sha256Datei(q.pfad), o.ordner ?? samplerOrdner());
+    return t === null ? null : woerterInFrames(t, q.start_frames ?? 0, q.frames);
+  } catch (e) {
+    if (e instanceof WorteUngueltig) throw new SchnittFehler(422, 'format_falsch', e.message);
+    throw e;
+  }
 }
 
 /** Default grid count: the finest of 1/16, 1/8, 1/4, 1/2 and 1 note (0.25, 0.5, 1, 2, 4 beats) that divides the loop into at most 64 whole slices; a
@@ -129,8 +151,10 @@ export function standardZahl(beats: number): number {
   throw new SchnittFehler(422, 'kein_raster', `no grid for ${beats} beats`);
 }
 
-type Audio = { frames: number; beats: number; daten: Float32Array };
-type Methode = (a: Audio, opt: Record<string, unknown>) => { grenzen: number[]; guete: Guete[]; treffer: number[]; empfindlichkeit?: number };
+/** `worte`: the words of the audio in its frames (only for the method `wort`; undefined = none known). */
+type Audio = { frames: number; beats: number; daten: Float32Array; worte?: WortFrames[] };
+type Methode = (a: Audio, opt: Record<string, unknown>) => { grenzen: number[]; guete: Guete[]; treffer: number[]; empfindlichkeit?: number;
+  pause_ms?: number; schwelle_db?: number; einheit?: 'wort' | 'silbe'; scheiben_text?: string[] };
 
 /** Jump threshold in dB for a sensitivity (E1): 9 - 8 * e, so 0.5 is the production value 5 dB. */
 export const sprungDbVon = (e: number): number => 9 - 8 * e;
@@ -183,6 +207,28 @@ export const SCHNITT_METHODEN: Record<string, Methode> = {
     const grenzen = [0, ...framesVon(innen).sort((p, q) => p - q), a.frames];
     return { grenzen, guete: guete(a, grenzen, t), treffer: framesVon(t), empfindlichkeit: e };
   },
+  /** Bounds at the pauses of speech (P3): `pause_ms` 30..1000 (default 120) is the shortest gap, `schwelle_db` -60..-6 (default -30) the level of "voiced" below
+   *  the loud parts. No pause: refused `keine_pausen`. */
+  pause(a, opt) {
+    const ms = opt.pause_ms === undefined ? 120 : opt.pause_ms, db = opt.schwelle_db === undefined ? -30 : opt.schwelle_db;
+    if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 30 || ms > 1000) throw arg('pause_ms: a number from 30 to 1000 expected');
+    if (typeof db !== 'number' || !Number.isFinite(db) || db < -60 || db > -6) throw arg('schwelle_db: a number from -60 to -6 expected');
+    const innen = findePausen(a.daten, a.frames, ms, db);
+    if (innen.length === 0) throw new SchnittFehler(422, 'keine_pausen', `no pause of at least ${ms} ms found at ${db} dB; cut by words (vox transkript first) or hits instead, or shorten pause_ms, or raise schwelle_db`);
+    const grenzen = [0, ...innen, a.frames];
+    const t = trefferVon(a, EMPFINDLICHKEIT_VORGABE);
+    return { grenzen, guete: guete(a, grenzen, t), treffer: framesVon(t), pause_ms: ms, schwelle_db: db };
+  },
+  /** Bounds at the words of a transcript of the audio (P3): `einheit` word (default) or syllable. No usable word: refused `keine_worte`. */
+  wort(a, opt) {
+    const einheit = opt.einheit === undefined ? 'wort' : opt.einheit;
+    if (einheit !== 'wort' && einheit !== 'silbe') throw arg('einheit: wort or silbe expected');
+    if (!a.worte || !a.worte.some((w) => !w.zweifel)) throw new SchnittFehler(422, 'keine_worte', 'no transcript for this audio: run vox transkript on the source file, or cut by pauses');
+    const r = wortGrenzen(a.daten, a.frames, a.worte, einheit);
+    const grenzen = [0, ...r.grenzen, a.frames];
+    const t = trefferVon(a, EMPFINDLICHKEIT_VORGABE);
+    return { grenzen, guete: guete(a, grenzen, t), treffer: framesVon(t), einheit, scheiben_text: r.scheibenText };
+  },
   /** Bounds given by the caller (E4): integers, 2..65 entries, first 0, last `frames`, strictly rising, every slice at least 4 frames. */
   hand(a, opt) {
     const g = opt.grenzen;
@@ -218,6 +264,15 @@ const dateien = (id: string, o: Ordner): { schnitt: string; audio: string; graph
     graph: path.join(bk, `${geraetName(id)}.json`), panel: path.join(bk, 'panels', `${geraetName(id)}.json`) };
 };
 
+/** The fields of the speech methods on a cut: their options, the slice words of `wort`, and the words of the audio (without `zweifel` words) once they are known. */
+function sprachFelder(s: Schnitt, m: ReturnType<Methode>, worte: WortFrames[] | null | undefined): void {
+  if (m.pause_ms !== undefined) s.pause_ms = m.pause_ms;
+  if (m.schwelle_db !== undefined) s.schwelle_db = m.schwelle_db;
+  if (m.einheit !== undefined) s.einheit = m.einheit;
+  if (m.scheiben_text !== undefined) s.scheiben_text = m.scheiben_text;
+  if (worte) s.worte = worte.filter((w) => !w.zweifel).map((w) => [w.von, w.bis, w.text]);
+}
+
 /** Makes a cut: source audio, slicing method (default `raster`), the four files. Refusals (SchnittFehler) leave every folder as it was. */
 export function legeSchnitt(a: { quelle: Quelle; name?: string; methode?: string; optionen?: Record<string, unknown> }, o: Ordner = {}): Schnitt {
   const methode = a.methode ?? 'raster';
@@ -227,7 +282,8 @@ export function legeSchnitt(a: { quelle: Quelle; name?: string; methode?: string
   if (typeof optionen !== 'object' || optionen === null || Array.isArray(optionen)) throw arg('optionen: object expected');
   if (a.quelle?.art === 'katalog' && !o.katalogPfad) throw arg('quelle.art: loop, modul or datei expected');   // catalog sources come only from /sampler/datei/*
   const q = ladeQuellAudio(a.quelle, o);
-  const m = SCHNITT_METHODEN[methode](q, optionen);
+  const worte = methode === 'wort' ? worteDerQuelle(q, o) : null;
+  const m = SCHNITT_METHODEN[methode](worte ? { ...q, worte } : q, optionen);
   const name = a.name?.trim() ?? q.name;
   const store = o.ordner ?? samplerOrdner();
   fs.mkdirSync(store, { recursive: true });
@@ -241,6 +297,7 @@ export function legeSchnitt(a: { quelle: Quelle; name?: string; methode?: string
     erstellt: new Date().toISOString() };
   s.ursprung = [...m.grenzen]; s.treffer = m.treffer;
   if (m.empfindlichkeit !== undefined) s.empfindlichkeit = m.empfindlichkeit;
+  sprachFelder(s, m, worte);
   s.geaendert = s.erstellt;
   const f = dateien(id, o);
   try {
@@ -297,18 +354,36 @@ export function schreibeGeaendert(s: Schnitt, o: Ordner = {}): void {
   }
 }
 
-/** Cuts the audio of an existing cut again by `raster` or `anschlag`, in place (E5): the id, the audio and the pattern stay, the bounds, quality, `ursprung`,
- *  `treffer` and `empfindlichkeit` are new. Every refusal (SchnittFehler) comes before the first write. */
-export function schneideNeu(id: string, a: { methode: 'raster' | 'anschlag'; optionen?: Record<string, unknown> }, o: Ordner = {}): Schnitt {
+/** Cuts the audio of an existing cut again by `raster`, `anschlag`, `pause` or `wort`, in place (E5): the id, the audio and the pattern stay, the bounds, quality,
+ *  `ursprung`, `treffer` and the options of the method are new. `wort` takes the words stored on the cut, else the transcript of its source. Every refusal
+ *  (SchnittFehler) comes before the first write. */
+export function schneideNeu(id: string, a: { methode: 'raster' | 'anschlag' | 'pause' | 'wort'; optionen?: Record<string, unknown> }, o: Ordner = {}): Schnitt {
   const alt = liesSchnitt(id, o);
   if (!alt) throw new SchnittFehler(404, 'schnitt_unbekannt', `cut ${String(id)} does not exist`);
-  if (a.methode !== 'raster' && a.methode !== 'anschlag') throw new SchnittFehler(400, 'methode_unbekannt', `method ${String(a.methode)} cannot cut again: raster or anschlag expected`);
+  if (a.methode !== 'raster' && a.methode !== 'anschlag' && a.methode !== 'pause' && a.methode !== 'wort') {
+    throw new SchnittFehler(400, 'methode_unbekannt', `method ${String(a.methode)} cannot cut again: raster, anschlag, pause or wort expected`);
+  }
   const optionen = a.optionen ?? {};
   if (typeof optionen !== 'object' || optionen === null || Array.isArray(optionen)) throw arg('optionen: object expected');
-  const m = SCHNITT_METHODEN[a.methode]({ frames: alt.frames, beats: alt.beats, daten: ladeSchnittAudio(alt, o) }, optionen);
-  const { empfindlichkeit: _weg, ursprung_methode: _um, ...rest } = alt;
+  let worte: WortFrames[] | null = null;
+  if (a.methode === 'wort') {
+    if (alt.worte) worte = alt.worte.map(([von, bis, text]) => ({ von, bis, text, zweifel: false }));
+    else {
+      // No words on the cut: they come from the source, but only while the source is still the audio this cut holds (its words are in the frames of that audio).
+      const q = ladeQuellAudio(alt.quelle, o);
+      const mein = ladeSchnittAudio(alt, o);
+      if (q.frames !== alt.frames || q.daten.byteLength !== mein.byteLength || Buffer.compare(Buffer.from(q.daten.buffer, q.daten.byteOffset, q.daten.byteLength), Buffer.from(mein.buffer, mein.byteOffset, mein.byteLength)) !== 0) {
+        throw new SchnittFehler(409, 'quelle_geaendert', `the source of cut ${id} has changed since the cut was made, so its words do not fit the audio of the cut; cut the source again as a new cut`);
+      }
+      worte = worteDerQuelle(q, o);
+    }
+    if (worte) worte = worte.filter((w) => w.von < alt.frames);
+  }
+  const m = SCHNITT_METHODEN[a.methode]({ frames: alt.frames, beats: alt.beats, daten: ladeSchnittAudio(alt, o), ...(worte ? { worte } : {}) }, optionen);
+  const { empfindlichkeit: _weg, ursprung_methode: _um, pause_ms: _pm, schwelle_db: _sd, einheit: _ei, scheiben_text: _st, ...rest } = alt;
   const s: Schnitt = { ...rest, methode: a.methode, grenzen: m.grenzen, guete: m.guete, ursprung: [...m.grenzen], treffer: m.treffer,
     ...(m.empfindlichkeit !== undefined ? { empfindlichkeit: m.empfindlichkeit } : {}) };
+  sprachFelder(s, m, worte);
   schreibeGeaendert(s, o);
   return s;
 }

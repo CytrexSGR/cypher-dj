@@ -260,3 +260,13 @@ def test_dateien_werden_mit_dem_marker_aufgeraeumt(tmp_path):
     names = {p.name for p in r.iterdir()}
     assert d.exists() and "old00" not in names and "old00.dateien" not in names and "old54" in names and "old54.dateien" in names
     assert sum(1 for n in names if not n.endswith(".dateien")) == 50
+
+
+def test_rot_marker_und_dateien_tragen_den_basisnamen_der_teile(tmp_path):
+    # the parts of the long suites (py-tools-2, hand-1 ...) are written under their base name, their failed files too
+    d = sichere_mit_betr(tmp_path, "r3", rot_summary("py-tools-2", "mock_core-1", "mock_core-3", "hand-2"),
+                         {"py-tools-2": ["tests/test_zipwerk.py"], "mock_core-1": ["tests/deadline.test.mjs"], "mock_core-3": ["tests/clock.test.mjs"],
+                          "hand-2": ["tests/hand_x.test.mjs"]})
+    assert (tmp_path / "rot" / "r3").read_text().split()[-1] == "suites=hand,mock_core,py-tools"
+    assert sorted(d.read_text().splitlines()) == sorted(["py-tools\ttests/test_zipwerk.py", "mock_core\ttests/frist.test.mjs",
+                                                       "mock_core\ttests/uhr.test.mjs", "hand\ttests/hand_x.test.mjs"])

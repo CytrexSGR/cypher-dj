@@ -57,7 +57,7 @@
     "auto_ziel": {"abschnitt": "4.11", "liste": ["fader", "pan", "mute", "solo"]},
     "urteil": {"abschnitt": "4.5", "liste": ["ok"]},
     "led_zustand": {"abschnitt": "4.7", "codes": {"0": "aus", "1": "an", "2": "blinkt", "3": "blinkt_schnell"}},
-    "erz_parameter": {"abschnitt": "4.8", "codes": {"0": "begin", "1": "end"}},
+    "erz_parameter": {"abschnitt": "4.8", "codes": {"0": "begin", "1": "end", "2": "speed", "3": "halbton", "4": "cut", "5": "attack", "6": "release", "7": "halten", "8": "laenge_beats"}},
     "erz_modus": {"abschnitt": "4.8", "codes": {"66": "B"}},
     "status": {"abschnitt": "5.1", "codes": {"1": "angenommen", "2": "gestartet", "3": "fertig", "4": "verspaetet_verworfen", "5": "verspaetet_ausgefuehrt", "6": "abgelehnt", "7": "abgebrochen", "8": "storniert"}},
     "status_stand": {"abschnitt": "5.1", "codes": {"1": "wartet", "2": "laeuft"}},

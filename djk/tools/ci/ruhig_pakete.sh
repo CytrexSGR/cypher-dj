@@ -4,12 +4,13 @@
 #   djk/tools/ci/ruhig_pakete.sh <ziel> [alles.sh options, e.g. --betroffen REF]
 #
 # Runs `alles.sh --paket n/M` for the packages 1..M+1 (M = $RUHIG_PAKETE, default 4: the quiet page test files split over M packages by their measured
-# seconds, package M+1 = core-ruhig and generator-ruhig), every one in its own container (own network, own /dev/shm, so every one may use test instance h)
+# seconds, package M+1 = core-ruhig and generator-ruhig and then its own share of the page files, so the core container does not idle for the last two
+# minutes while the page packages still run: alles_verteilen.py KERN_RUHIG_S), every one in its own container (own network, own /dev/shm, so every one may use test instance h)
 # with its own result folder <ziel>/ruhig-<n> and a CPU cap, all at once. It waits for all of them, prints their output, then merges the folders
 # (<ziel> itself holds the pool's results: alles.sh --ohne-ruhig) with alles_report.py into <ziel>/SUMMARY.md. Exit: the report's (0 green, 1 red,
 # 3 skipped for load); 1 as well when a container ended with a code the report does not explain.
 # The package count drops to 2 with RUHIG_PAKETE=2 when the quiet tests turn out flaky in parallel.
-#   RUHIG_PAKETE (4), RUHIG_CPUS (4: page packages), RUHIG_CPUS_KERN (8: the core package, its ctest runs 8 at a time), RUHIG_MEMORY (8g per container),
+#   RUHIG_PAKETE (4; the CI workflow sets 6: 6 x RUHIG_CPUS 4 + 8 for the core package = 32 of the runner's 32 cores), RUHIG_CPUS (4: page packages), RUHIG_CPUS_KERN (8: the core package, its ctest runs 8 at a time), RUHIG_MEMORY (8g per container),
 #   RUHIG_CONTAINER (the command that runs a command in a container, default im_container.sh next to this script; a stub in the tests).
 set -u
 HIER=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

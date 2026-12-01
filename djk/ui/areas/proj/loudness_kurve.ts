@@ -23,8 +23,11 @@ export const RENDER_PARALLEL = 2;
 // ruht_clips names the resting clips that touch the range, also on a track that still sounds (only some of its clips rest).
 // the value is a constant so that the reason-literal checks (tests/proj_gruende_text) do not take this answer field for an error reason
 export const GRUND_RUHT = 'ruht';
+// grund 'clip_stumm' (C5-2): every clip that touches the range is a muted audio clip (`stumm: true`, the translator leaves it out) or a resting midi clip,
+// and none rests: the track plays nothing and is not rendered. stumme_clips names the muted audio clips that touch the range (also on a sounding track).
+export const GRUND_CLIP_STUMM = 'clip_stumm';
 export interface SpurLautheit extends Lautheit { spur_id: string; nr: number; name: string; spitze_db: number; stumm: boolean; unter_messgrenze: boolean;
-  grund?: 'ruht'; ruht_clips?: string[] }
+  grund?: 'ruht' | 'clip_stumm'; ruht_clips?: string[]; stumme_clips?: string[] }
 // 1.10 T10 (AK24): the entry of a group (its members, the group strip, its target chain and the returns they feed)
 // or of a return (as the mix feeds it, wet only)
 export type GruppenLautheit = Lautheit & { nr: number; name: string; spitze_db: number; stumm: boolean; unter_messgrenze: boolean }
@@ -91,19 +94,25 @@ export function kurvenReihe(frames: readonly LautheitFrame[], k: Kurve, von: num
 }
 export const leereReihe = (k: Kurve): VerlaufReihe => ({ lufs: k.grenzen.slice(1).map(() => null), true_peak: k.grenzen.slice(1).map(() => null) });
 
-// Clips of `s` that touch [von, bis) and rest, and whether anything else sounds there: an audio clip or a midi clip with notes that does not rest.
-// A track with a freeze plays the freeze, so its clips do not count (no resting clips reported).
-export function ruhendeClips(s: Spur, von: number, bis: number): { ruhend: string[]; spielt: boolean } {
-  if (s.freeze) return { ruhend: [], spielt: true };
-  const ruhend: string[] = [];
+// Clips of `s` that touch [von, bis) and rest or are muted, and whether anything else sounds there: an audio clip that is not muted or a midi clip with
+// notes that does not rest. A track with a freeze plays the freeze, so its clips do not count (nothing reported).
+export function ruhendeClips(s: Spur, von: number, bis: number): { ruhend: string[]; stumm: string[]; spielt: boolean } {
+  if (s.freeze) return { ruhend: [], stumm: [], spielt: true };
+  const ruhend: string[] = [], stumm: string[] = [];
   let spielt = false;
   for (const c of s.clips) {
     if (!(c.start_beat < bis && c.start_beat + c.laenge_beats > von)) continue;
-    if (c.art === 'audio') spielt = true;
+    if (c.art === 'audio') { if (c.stumm === true) stumm.push(c.id); else spielt = true; }
     else if (c.ruht) ruhend.push(c.id);
     else if (c.noten.length > 0) spielt = true;
   }
-  return { ruhend, spielt };
+  return { ruhend, stumm, spielt };
+}
+// the reason and the clip lists of one track entry from ruhendeClips: 'ruht' when a clip rests (as before), else 'clip_stumm'; the lists stand whenever
+// they are not empty. The caller sets the reason only on a track that plays nothing.
+export function stilleAngaben(ru: { ruhend: string[]; stumm: string[] }): { grund?: 'ruht' | 'clip_stumm'; ruht_clips?: string[]; stumme_clips?: string[] } {
+  return { ...(ru.ruhend.length ? { grund: GRUND_RUHT as 'ruht' } : ru.stumm.length ? { grund: GRUND_CLIP_STUMM as 'clip_stumm' } : {}),
+    ...(ru.ruhend.length ? { ruht_clips: ru.ruhend } : {}), ...(ru.stumm.length ? { stumme_clips: ru.stumm } : {}) };
 }
 
 // One measured render: the numbers of the whole range and, with a curve, the series of the windows. The WAV is deleted as soon as it is measured

@@ -1,5 +1,5 @@
 //! 808-only voicing of the `trommeln` kit, measured against the hardware (sound test bench, djk/testbench/klang): per-drum output
-//! trims and the shorter ring of the higher toms. Kept apart from trommeln.rs, which must not grow (djk/tools/grosse_dateien.txt).
+//! trims and the shorter ring of the higher toms. Kept apart from trommeln.rs to keep that file small.
 use crate::trommeln::{Art, I_TOMHI, I_TOMMID};
 
 /// Gain factor of the per-drum trim for `modell` (1 = 808); 1.0 for the 909.

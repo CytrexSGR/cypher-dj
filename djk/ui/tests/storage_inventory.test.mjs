@@ -15,7 +15,7 @@ for (const [art, f] of Object.entries(FIXTURE)) {
   test(`ablage ${art}: env wins, then a non-empty old place inside the repo root, else the new place`, () => {
     const t = fs.mkdtempSync(path.join(os.tmpdir(), 'ablage-neu-'));
     const repo = path.join(t, 'repo'); const heim = path.join(t, 'heim');
-    fs.mkdirSync(repo);
+    fs.mkdirSync(repo); fs.mkdirSync(heim); fs.writeFileSync(path.join(heim, '.cypherdj-heim'), 'x\n');   // a set home carries its marker
     const env = { HOME: t, CYPHERDJ_HEIM: heim, CYPHERDJ_INSTANZ: undefined, [f.env]: undefined };
     try {
       mitEnv(env, () => {

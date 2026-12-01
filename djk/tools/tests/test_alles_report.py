@@ -1,5 +1,6 @@
 """alles_report.py: quarantine file parser, log parsers and the summary writer."""
 import os
+import shlex
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -23,6 +24,7 @@ def test_split_suites_use_the_quarantine_name_of_their_base_suite():
     assert ab.ist_quarantaene("core-langsam", ("test_x",), q)
     assert ab.ist_quarantaene("core-ruhig", ("test_x",), q)
     assert ab.grundsuite("ui-ruhig") == "ui-seite" and ab.grundsuite("generator-ruhig") == "generator"
+    assert ab.ist_quarantaene("ui-seriell-m", ("case", "tests/a.test.mjs"), q)   # the shards j..m count as ui-seriell too
     assert not ab.ist_quarantaene("ui-seriell-i", ("case", "tests/a.test.mjs"), q)
     assert not ab.ist_quarantaene("ui-seite", ("case", "tests/a.test.mjs"), q)
 
@@ -319,6 +321,60 @@ def test_rerun_units_per_runner(tmp_path):
     assert (r / "instruments.einheiten").read_text() == "/w/instruments/a|/b/x-1|m::bad\n"
 
 
+def _tap_top(*namen):
+    """TAP of top-level tests that failed (no nested result): `not ok n - <name>` with the location line node prints."""
+    return "".join(f"not ok {i} - {n}\n  ---\n  location: '/w/djk/hand/tests/a.test.mjs:{i}:1'\n  ...\n" for i, n in enumerate(namen, 1)) + "# pass 3\n# fail 1\n# skipped 0\n"
+
+
+def test_a_node_rerun_names_the_failed_top_level_tests_with_regex_characters_escaped(tmp_path):
+    _lauf(tmp_path, "hand", "node", _tap_top("plain case", "top (x) [y] a.b | c/d$"), 1)
+    _plan_und_bericht(tmp_path)
+    r = tmp_path / "rerun"
+    muster = (r / "hand.muster").read_text()
+    assert muster == r"^(?:plain case|top \(x\) \[y\] a\.b \| c\/d\$)$"
+    import re
+    assert re.search(muster, "top (x) [y] a.b | c/d$") and not re.search(muster, "top (x) [y] aXb | c/d$") and not re.search(muster, "plain case two")
+    assert (r / "betr" / "hand.txt").read_text() == "/w/djk/hand/tests/a.test.mjs\n"   # the file list stays file-exact
+
+
+def test_a_nested_node_failure_is_rerun_by_its_top_level_name(tmp_path):
+    tap = ("    not ok 1 - inner case\n      ---\n      location: '/w/djk/hand/tests/a.test.mjs:84:3'\n      ...\n"
+           "not ok 1 - group\n  ---\n  location: '/w/djk/hand/tests/a.test.mjs:80:1'\n  ...\n# pass 3\n# fail 1\n# skipped 0\n")
+    _lauf(tmp_path, "hand", "node", tap, 1)
+    _plan_und_bericht(tmp_path)
+    assert (tmp_path / "rerun" / "hand.muster").read_text() == "^(?:group)$"
+
+
+def test_a_node_file_that_failed_as_a_whole_has_no_pattern(tmp_path):
+    _lauf(tmp_path, "hand", "node", _tap_fehler("/w/djk/hand/tests/a.test.mjs"), 1)   # top-level name = the file
+    _plan_und_bericht(tmp_path)
+    r = tmp_path / "rerun"
+    assert (r / "betr" / "hand.txt").exists() and not (r / "hand.muster").exists()
+
+
+def test_a_pytest_rerun_runs_the_failed_node_ids_only_and_betr_stays_file_exact(tmp_path):
+    _lauf(tmp_path, "py-tools", "pytest", "FAILED t/test_a.py::TestX::test_x[1] - boom\nFAILED t/test_a.py::test_y - boom\nFAILED t/test_b.py::test_z - b\n3 failed, 5 passed in 0.3s\n", 1)
+    _plan_und_bericht(tmp_path)
+    r = tmp_path / "rerun"
+    assert shlex.split((r / "knoten" / "py-tools.txt").read_text()) == ["t/test_a.py::TestX::test_x[1]", "t/test_a.py::test_y", "t/test_b.py::test_z"]
+    assert (r / "betr" / "py-tools.txt").read_text() == "t/test_a.py\nt/test_b.py\n"
+
+
+def test_a_pytest_id_cut_at_a_space_runs_its_file_whole(tmp_path):
+    # parse_pytest reads up to the first space, so the id of `test_x[a b]` arrives as `...test_x[a`: not an id pytest finds
+    _lauf(tmp_path, "py-tools", "pytest", "FAILED t/test_a.py::test_x[a b] - boom\nFAILED t/test_a.py::test_y - boom\nFAILED t/test_b.py::test_z - b\n3 failed in 0.3s\n", 1)
+    _plan_und_bericht(tmp_path)
+    assert shlex.split((tmp_path / "rerun" / "knoten" / "py-tools.txt").read_text()) == ["t/test_b.py::test_z", "t/test_a.py"]
+
+
+def test_a_quarantined_pytest_failure_is_not_in_the_node_ids(tmp_path):
+    _lauf(tmp_path, "py-tools", "pytest", "FAILED t/test_a.py::test_x - boom\nFAILED t/test_a.py::test_y - boom\n2 failed in 0.3s\n", 1)
+    q = tmp_path / "q.txt"
+    q.write_text("py-tools test_x # known\n")
+    assert ab.main(["--ziel", str(tmp_path), "--quarantaene", str(q), "--rerun-plan"]) == 0
+    assert (tmp_path / "rerun" / "knoten" / "py-tools.txt").read_text() == "t/test_a.py::test_y\n"
+
+
 def test_a_failing_doc_test_is_not_rerun(tmp_path):
     cargo = "     Running /b/x-1  [cwd=/w/i/a]\ntest result: ok. 3 passed\n   Doc-tests a\ntest d ... FAILED\ntest result: FAILED. 0 passed; 1 failed\n"
     _lauf(tmp_path, "instruments", "cargo", cargo, 101)
@@ -411,3 +467,13 @@ def test_a_suite_expected_but_missing_from_every_folder_is_red_and_the_rerun_pla
     assert ab.main(args + ["--erwartet", "hand ui-ruhig-1"]) == 0
     assert ab.main(args + ["--erwartet", "hand ui-ruhig-1 core-ruhig"]) == 1
     assert ab.main(args + ["--rerun-plan"]) == 2
+
+
+def test_the_parts_of_the_long_suites_use_the_name_quarantine_and_skip_ceiling_of_their_base():
+    for basis in ("mock_core", "hand", "py-contract", "py-tools"):
+        assert ab.grundsuite(f"{basis}-1") == basis and ab.grundsuite(f"{basis}-3") == basis
+    assert ab.grundsuite("hand-x") == "hand-x" and ab.grundsuite("py-tools-12") == "py-tools-12"
+    assert ab.ist_quarantaene("hand-2", ("case", "tests/a.test.mjs"), [("hand", "tests/a.test.mjs")])
+    rows = [{"suite": "hand-1", "skipped": 1}, {"suite": "hand-2", "skipped": 0}]
+    assert ab.pruefe_skips(rows, {"hand": 1})[0] == {}
+    assert "hand" in ab.pruefe_skips(rows, {})[0]

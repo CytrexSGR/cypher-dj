@@ -7,11 +7,13 @@
 //   double click   rename in place (Enter keeps, Escape leaves); double click on the empty strip: a new marker at the snapped beat
 //   drag           from 4 px, snapped to the arrangement GRID, display only until release, then ONE marker_setzen {id, beat}
 //   Delete/Backspace on a focused flag, context menu (Rename, Delete marker): marker_loeschen
+//   Alt + click on the empty strip, flags of comments: kommentar.js (bound from here)
 // Keys act only on a focused flag or the open name field and stop there; Space on a flag does not click it (the library preview owns Space).
 import { markerBereich, markerNameFehler, markerVorgabeName, markerZielBeat, markerZugErkannt, markerSichtbar, MARKER_NAME_MAX } from './marker.js';
 import { beatZuX, xZuBeat, rasten, rasterBeats, beatsProTakt } from './timeline.js';
 import { oeffneMenue } from './context_menu.js';
 import { KABEL_FARBEN } from '../panel.js';
+import { bindeKommentare } from './kommentar.js';
 
 export const KEIN_BEREICH_TEXT = 'No range behind this marker';
 export const LIVE_TEXT = 'The live container has no markers';
@@ -199,4 +201,5 @@ export function bindeMarker(ctx) {
     neu.title = p?.live ? LIVE_TEXT : NEU_TEXT;
   });
   ctx.beimBild.push(zeichne);
+  bindeKommentare(ctx, leiste);   // the comment flags share the strip (Alt + click adds one)
 }

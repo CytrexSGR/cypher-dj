@@ -28,7 +28,7 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   // read
   lage: L, bestand: L, modul_stand: L, spuren: L, studio: L, loops: L, pegel: L, spektrum: L, oszilloskop: L, hoeren: L,
   warte: L, graphen: L, bibliothek: L, anschluss: L, stoebern: L, klaenge: L, bestand_karte: L, sets: L, set_zeige: L,
-  proj_liste: L, module_suchen: L, proj_kits: L, proj_lage: L, insert_info: L, proj_routing: L, proj_verlauf: L, proj_versionen: L,
+  proj_liste: L, module_suchen: L, proj_kits: L, proj_lage: L, insert_info: L, proj_routing: L, proj_verlauf: L, proj_versionen: L, proj_kommentare: L,
   proj_warp: L, proj_auto: L, geraete_lage: L, presets_suchen: L, presets_lesen: L, kollektionen: L, verwandt: L,
   // read, but sends a POST that only measures or resets a meter
   proj_analyse: { ...L, lesendePost: ['/proj/analyse'] },
@@ -105,9 +105,11 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
     aktionen: {
       liste: L,
       messen: { ...L },
+      groove: { ...L },   // P3-ref T4: reads the stems, writes only its cache file
+      kicks: { ...L },
       loeschen: loescht('deletes a stored reference measurement'),
     },
-    lesendePost: ['/analyse/referenz/messen'],
+    lesendePost: ['/analyse/referenz/messen', '/analyse/referenz/groove', '/analyse/referenz/kicks'],
   },
   klang_runde: { ...S, aktionen: { lage: L } },
   mix_runde: { ...S, aktionen: { lage: L } },
@@ -123,6 +125,7 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   tags: { ...S, aktionen: { lesen: L, suchen: L, vokabular: L, gespeichert: L } },
   bibliothek_bauen: { ...S, aktionen: { stand: L, quellen: L } },
   jam: { ...S, aktionen: { stopp: stoppt('stops the transport of the module'), nach_produktion: S, takes: L } },
+  vox: { ...S, aktionen: { regionen: L, woerter: L } },   // transkript stores a transcript in the cache, loop writes new loop files; regionen and woerter only read
 };
 
 /** The class of a tool call: the aktion override if there is one, else the entry of the tool, else null (unknown tool). */

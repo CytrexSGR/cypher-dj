@@ -129,7 +129,10 @@ const musterMit = (namen: string[], graphen: string[], pans: (number | undefined
 export const TRACKER_VORLAGEN: readonly TrackerVorlage[] = [{
   id: '8bit-4kanal', name: '8-BIT · 4 CHANNELS', text: 'Four amiga channels (bass, arpeggio, melody, drums), A minor, 125 BPM, 64 rows',
   tempo_bpm: 125,
-  fader_db: -9,   // four sample voices sum to a peak that the master limiter pulled down by 2 dB at -6 dB (offline render 2026-11-19); at -9 dB it stays idle
+  // four sample voices sum to a peak that the master limiter pulled down by 2 dB at -6 dB; at -9 dB the limiter idles
+  // but the offline master peak was -2.3 dBFS (hard pans add no attenuation);
+  // -11 dB gives -4.3 dBFS (target below -3)
+  fader_db: -11,
   spuren: musterMit(['Ch 1', 'Ch 2', 'Ch 3', 'Ch 4'], ['amiga', 'amiga', 'amiga', 'amiga'], [-1, 1, 1, -1], [3, 1, 2, 4]),
 }, {
   id: 'chip', name: 'CHIP', text: 'Two pulse voices (arpeggio, lead), triangle bass and noise drums, A minor, 125 BPM, 64 rows',

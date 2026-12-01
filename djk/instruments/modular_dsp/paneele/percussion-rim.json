@@ -9,7 +9,8 @@
   "sections": [
     { "id": "tone", "title": "TONE", "cols": 2, "controls": [
       {"id": "cutoff", "type": "knob", "label": "Cutoff", "bind": {"param": "k1"}, "format": "hz", "default": 0.5},
-      {"id": "env", "type": "knob", "label": "Filter env amount", "bind": {"param": "k2"}, "format": "raw", "unit": "st", "default": 0.5}
+      {"id": "env", "type": "knob", "label": "Filter env amount", "bind": {"param": "k2"}, "format": "raw", "unit": "st", "default": 0.5},
+      {"id": "kf", "type": "knob", "label": "Key follow", "span": 2, "bind": {"param": "k5"}, "format": "percent", "default": 0, "scale": {"labels": ["off", "1:1"]}}
     ]},
     { "id": "amp", "title": "AMP", "cols": 2, "controls": [
       {"id": "hue", "type": "huelle", "span": 2, "label": "Envelope", "of": {"a": 0.0005, "d": "decay", "s": 0, "r": 0.01}},

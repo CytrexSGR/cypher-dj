@@ -15,8 +15,10 @@
 //  11 the loudness trim of a load is the auto gain of the PLAYER (player branch, trim_auto_db, event <strip>/trim_auto); the strip trim is the hand's part and survives container change and load
 //  13 restart: the hand's strip trim comes back, auto is derived again   14 an old state file (trim_stand 0): its strip trim is discarded   15 hand 0 to +1 dB is +1 dB on top of the auto part
 //  16 the incoming module or loop behind the same strip never passes the player's trim: no burst, no step; the outgoing player keeps its trim until it is silent
+//  17 schluessel_folgt_art (P3 T1): the DJ key deck/1 of an arrangement compressor is what container A hears from its player: (a) art player: the player, the compressor ducks;
+//     (b) art modul with the player still running: the key is silent once the 480 blend is over, no gain reduction; (c) no step in the key during the blend; (d) art leer: silent
 // (Case 6, the events after /e/neustart, is test_net_container.cpp.)
-// Mutations (CMakeLists.txt): CONTAINER_OHNE_BLENDE (3: hard switch), DECKLADEN_IGNORIERT_ART (10: the load closes the fader in art modul), AUTO_TRIM_AM_STREIFEN (11, 16: the auto trim on the strip, a burst and a step behind the module).
+// Mutations (CMakeLists.txt): CONTAINER_SCHLUESSEL_PLAYER (17b: the old fixed binding to the player buffer), CONTAINER_OHNE_BLENDE (3: hard switch), DECKLADEN_IGNORIERT_ART (10: the load closes the fader in art modul), AUTO_TRIM_AM_STREIFEN (11, 16: the auto trim on the strip, a burst and a step behind the module).
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -479,6 +481,77 @@ int main() {
     std::printf("16 outgoing player: auto against hand 18.5, largest difference %.6f (peak %.4f)\n", d, p);
     PRUEF(p > 0.05);
     PRUEF(d < 1e-4);
+  }
+  {  // 17 schluessel_folgt_art: a track with a compressor keyed {"q":"deck","nr":1}; deck 1 (20 Hz on the right, 0.9) plays in container A
+    arr35::Lauf x(ab.pfad, "test_kern_container_17");
+    spiele_deck(x, 1, MID1, 0);
+    const std::string bass = x.ordner.audio('b', 1200000, 0.5f);
+    x.laden(1, "{\"nr\":1,\"art\":\"audio\",\"chain\":[{\"art\":\"komp\",\"slot\":1,\"key\":{\"q\":\"deck\",\"nr\":1}}],\"clips\":[" + x.ordner.clip("c1", 0.0, 40.0, bass, 1200000) + "]}",
+            "andreas", true);
+    x.teil("ins/komp/1/an", 1.0f, 0.0, 0.0);
+    x.teil("ins/komp/1/schwelle", -30.0f, 0.0, 0.0);
+    x.teil("ins/komp/1/ratio", 8.0f, 0.0, 0.0);
+    x.teil("ins/komp/1/knie", 0.0f, 0.0, 0.0);
+    x.teil("ins/komp/1/attack", 1.0f, 0.0, 0.0);
+    x.teil("ins/komp/1/release", 5.0f, 0.0, 0.0);
+    x.teil("ins/komp/1/mix", 1.0f, 0.0, 0.0);
+    x.teil("ins/komp/1/sc", 1.0f, 0.0, 0.0);   // the external key
+    x.start(0.0, 0);
+    std::vector<float> key;   // the right channel of the key, index = core sample (one block of N per cycle)
+    auto lauf_bis = [&](int64_t b) {
+      while (x.kern->sample() < b) {
+        const int64_t s0 = x.kern->sample();
+        x.lauf(s0 + N);
+        const float* kr = x.kern->arrangement().inserts().schluessel_puffer(0, true);
+        PRUEF(kr != nullptr);
+        if (!kr) return;
+        if (key.size() < static_cast<size_t>(s0)) key.resize(static_cast<size_t>(s0), 0.0f);
+        key.insert(key.end(), kr, kr + N);
+      }
+    };
+    auto gr_ab = [&](size_t ev0) {
+      float g = 0.0f;
+      for (size_t i = ev0; i < x.ev.size(); ++i)
+        if (x.ev[i].art == cdj::Ereignis::INS_GR && std::string(x.ev[i].pfad) == "ins/komp/1") g = std::max(g, x.ev[i].wert);
+      return g;
+    };
+    lauf_bis(100000);
+    const size_t ev_a = x.ev.size();
+    lauf_bis(160000);
+    const double key_a = spitze(key, 100000, 160000), schritt_a = groesster_schritt(key, 100000, 160000);
+    const float gr_a = gr_ab(ev_a);
+    std::printf("17a art player: key peak %.4f, largest key step %.5f, gain reduction %.1f dB\n", key_a, schritt_a, gr_a);
+    PRUEF(key_a > 0.1);
+    PRUEF(gr_a > 6.0f);
+    // (b) A to modul; the player keeps running (nobody hears it)
+    const int64_t id = quelle(x, 1, MODUL);
+    lauf_bis(x.kern->sample() + 4 * N);
+    const k35::Q* q = x.quittung(id, 1);
+    PRUEF(q != nullptr);
+    const int64_t sw = q ? q->sample : x.kern->sample();   // the block start at which the art took effect
+    lauf_bis(sw + 30000);   // the gain reduction reading falls with the meter's own decay (about 0.5 s from 25 dB); the key itself is silent from sw + 480
+    const size_t ev_b = x.ev.size();
+    lauf_bis(sw + 60000);
+    const double key_b = spitze(key, static_cast<size_t>(sw + 480), static_cast<size_t>(sw + 60000));
+    const float gr_b = gr_ab(ev_b + 0);
+    std::printf("17b art modul: key peak after the blend %.6f, gain reduction %.2f dB\n", key_b, gr_b);
+    PRUEF(key_b == 0.0);
+    PRUEF(gr_b < 0.5f);
+    // (c) no step during the blend: at most the steady step of the sine plus one blend step of its amplitude
+    const double schritt_c = groesster_schritt(key, static_cast<size_t>(sw - 2 * N), static_cast<size_t>(sw + 480 + N));
+    std::printf("17c blend: largest key step %.5f (steady %.5f, blend slope %.5f)\n", schritt_c, schritt_a, key_a / 480.0);
+    PRUEF(schritt_c <= schritt_a + key_a / 480.0 + 1e-6);
+    PRUEF(spitze(key, static_cast<size_t>(sw - 2 * N), static_cast<size_t>(sw)) > 0.1);   // the key was there right before the switch
+    // (d) art leer: back to player first (the key returns), then leer: silent
+    quelle(x, 1, PLAYER);
+    lauf_bis(x.kern->sample() + 30000);
+    const double key_zurueck = spitze(key, key.size() - 10000, key.size());
+    quelle(x, 1, LEER);
+    lauf_bis(x.kern->sample() + 30000);
+    const double key_d = spitze(key, key.size() - 20000, key.size());
+    std::printf("17d back to player: key peak %.4f; art leer: key peak %.6f\n", key_zurueck, key_d);
+    PRUEF(key_zurueck > 0.1);
+    PRUEF(key_d == 0.0);
   }
   PRUEF_ENDE();
 }

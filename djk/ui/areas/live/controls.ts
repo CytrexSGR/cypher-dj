@@ -36,6 +36,20 @@ export function merkeQuittung(this: Oberflaeche, f: Felder): void {
   l.push(f); this.quittungen.set(id, l);
   if (this.quittungen.size > 200) this.quittungen.delete(this.quittungen.keys().next().value as number);
 }
+// Upper bound of every receipt wait (ms): a core that never answers ends the wait here. CYPHERDJ_QUITTUNG_KAPPE_MS shortens it for the page-test shards of alles.sh:
+// their server has a core stand-in only where a test builds one, so every other wait ran into the full 4 s (a sampler or loop-deck test spends 20 to 60 s of its
+// run in these waits; the shard wall time does not depend on the load). The default stays 4 s: the operation never sets the variable.
+// A maxMs of up to 4 s (the sampler graph load) is cut to the same bound; a longer maxMs (a recording's count-in) keeps its own length.
+// The bound only applies while no core clock (kern.uhr) ever came: a test with a core stand-in has it answer on its own beat (the draft of a jam take needs
+// that wait whole), so there the 4 s stay. Measured: plaetze_route 319 s -> 139 s, regler_alias_route_zwei 263 s -> 104 s; sampler_route and jam_fix_b do not gain.
+function quittungKappeMs(): number {
+  const v = Number(process.env.CYPHERDJ_QUITTUNG_KAPPE_MS);
+  return Number.isInteger(v) && v >= 200 ? Math.min(v, 4000) : 4000;
+}
+function maxMsBegrenzt(maxMs: number | undefined, kappe: number): number | undefined {
+  return maxMs !== undefined && maxMs <= 4000 ? Math.min(maxMs, kappe) : maxMs;
+}
+const GNADE_MS = 1500;
 // Erste Quittung mit Status ≠ 1 (angenommen). Review Hand M2: Ablehnungen am Start (ki_stopp, regler_beim_menschen …)
 // kommen erst zum ab_beat; darum bis ab_beat + ¼ Beat warten (höchstens 4 s), dann die letzte; null, wenn keine kam.
 // bisEnde: nur der Endstatus zählt (nicht 1 angenommen, nicht 2 gestartet): ein Teil belegt seinen Stellwerk-Platz bis dahin (1.10 Slice 3, P11)
@@ -44,13 +58,22 @@ export function merkeQuittung(this: Oberflaeche, f: Felder): void {
 // the upper bound for no receipt at all
 export async function warteQuittung(this: Oberflaeche, id: number, abBeat?: number, bisEnde = false, maxMs?: number, ersteGenuegt = false): Promise<{ status: number; grund: string } | null> {
   const t0 = Date.now();
+  let tReif = 0;   // wall time at which the core clock first passed abBeat + 1/4 beat
+  const kappe = this.kern.uhr == null ? quittungKappeMs() : 4000;   // only where no core clock ever came: a stand-in core answers on its beat, that wait stays whole
+  maxMs = maxMsBegrenzt(maxMs, kappe);
   for (;;) {
     const l = this.quittungen.get(id);
     const x = l?.find((q) => (ersteGenuegt ? true : bisEnde ? Number(q.status) > 2 : Number(q.status) !== 1));
     if (x) return { status: Number(x.status), grund: String(x.grund ?? '') };
     const beat = (this.kern.uhr as unknown as { beat: number } | null)?.beat ?? 0;
-    const faellig = abBeat === undefined ? Date.now() - t0 >= (maxMs ?? 400) : beat >= abBeat + 0.25;   // S12: maxMs for slow loads (sampler graphs)
-    if (faellig || Date.now() - t0 >= Math.max(4000, maxMs ?? 0)) {
+    const beatReif = abBeat !== undefined && beat >= abBeat + 0.25;
+    if (beatReif && tReif === 0) tReif = Date.now();
+    // The clock reaches ab + 1/4 beat in wall time only when its ticks arrive in time. Under load a core (or its stand-in) delivers a burst of ticks first and
+    // answers the command after them: the clock is past the window although no end status came yet (CI 248/250: the refusal of a held fader missed by 60 ms).
+    // For the end status (bisEnde) the window therefore only counts as over GNADE_MS after the clock passed it; a healthy core has answered before.
+    const gnade = bisEnde && beatReif && Date.now() - tReif < GNADE_MS;
+    const faellig = abBeat === undefined ? Date.now() - t0 >= (maxMs ?? 400) : beatReif && !gnade;   // S12: maxMs for slow loads (sampler graphs)
+    if (faellig || Date.now() - t0 >= Math.max(kappe, maxMs ?? 0)) {
       const y = l?.at(-1);
       return y ? { status: Number(y.status), grund: String(y.grund ?? '') } : null;
     }

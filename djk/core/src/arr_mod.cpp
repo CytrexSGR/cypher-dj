@@ -155,7 +155,7 @@ void Arrangement::mod_ketten() {
 void Arrangement::mod_block(int m) {
   if (!snap_ || (snap_->n_mod == 0 && mod_rest_n_ == 0)) return;
   const ArrSnapshot& sn = *snap_;
-  const auto wert_von = [this](int slot, int feld) -> Wert& { return slot < ARR_SPUREN ? w_[slot][feld] : w_[ARR_RET0 + slot - ARR_SPUREN][feld]; };
+  const auto wert_von = [this](int slot, int feld) -> Wert& { return w_[auto_slot_streifen(slot)][feld]; };
   // 1. the output per sample of every modulator with a fader/pan target
   for (int k = 0; k < sn.n_mod; ++k) {
     const ArrMod& md = sn.mod[k];

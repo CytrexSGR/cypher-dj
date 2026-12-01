@@ -291,3 +291,21 @@ test('kit export carries only kit.json and the files it names, and refuses a bro
   const kaputt = await s.ruf('GET', '/kits/export?name=k');
   assert.deepEqual([kaputt.code, kaputt.j.grund], [409, 'kit_ungueltig']);
 });
+
+test('POST /kits/aus_dateien builds the kit in the given order and answers gain_db; a path outside the roots is refused 403', async (t) => {
+  const dec = async (p) => { const b = fs.readFileSync(p); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+  const d0 = tmpOrdner(t, 'kits-ad-');
+  const q = path.join(d0, 'q'); fs.mkdirSync(q);
+  for (const [n, w] of [['b.wav', 0.3], ['a.wav', 0.9]]) {
+    const f = new Float32Array(8000); f.fill(w); f[1] = -w;
+    fs.writeFileSync(path.join(q, n), Buffer.from(f.buffer));
+  }
+  const s = await stapel(t, { bereich: { ausOrdner: { erlaubt: () => [{ name: 'q', pfad: fs.realpathSync(q) }], dekodiere: dec } } });
+  const r = await s.post('/kits/aus_dateien', { dateien: [path.join(q, 'b.wav'), path.join(q, 'a.wav')], name: 'dat', normieren_db: -3 });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.deepEqual([r.j.ok, r.j.name, r.j.pads, r.j.begrenzt], [true, 'dat', 2, []]);
+  assert.equal(r.j.gain_db.length, 2);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(s.kits, 'dat', 'kit.json'), 'utf8')).klaenge[0].note, 36);
+  const v = await s.post('/kits/aus_dateien', { dateien: ['/etc/hostname'], name: 'x2' });
+  assert.deepEqual([v.code, v.j.fehler], [403, 'pfad_verboten']);
+});

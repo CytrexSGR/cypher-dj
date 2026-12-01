@@ -122,7 +122,7 @@ each time it starts. The last step is a single root so the bar closes and the cl
 add S7 velocities; leave the last step empty if the human wants the gap.
 
 **Check:** `periode_takte: 1`. On a live stream (`strudel`) you may write `n("{0 -7 7}%16")`, which drifts over three bars;
-in a jam track that period is cut at 16 bars (`naht: true`), so close it in one bar as above.
+in a jam track that period jumps where the 32-bar module wraps (`naht: true`), so close it in one bar as above.
 
 ## S7: Random velocity, but repeating
 

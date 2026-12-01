@@ -13,6 +13,7 @@ import type { LernenOptionen } from './areas/learn/area.ts';
 import type { PresetOptionen } from './presets/area.ts';
 import type { KollektionBereichOptionen } from './collections/area.ts';
 import type { StemsOptionen } from './areas/proj/stems.ts';
+import type { VoxOptionen } from './areas/sampler/vox_routes.ts';
 import type { NotenOptionen } from './areas/proj/notes.ts';
 import { modulBasis } from './project/module_storage.ts';
 import type { ScanBefehl } from './plugins/index.ts';
@@ -117,6 +118,7 @@ export interface ServerOptionen {
   loopWerkzeug?: ImportOptionen['werkzeug'];   // Tests: Attrappen vor ffmpeg/rubberband des Loop-Imports (S6)
   katalog?: string;      // Browser (Plan 2026-10-10): katalog.sqlite, Vorgabe $CYPHERDJ_KATALOG bzw. neben der Mediathek
   stems?: Partial<StemsOptionen>;   // 1.13 Slice 6: Tests biegen zusatzArgs (Prüftrenner, P3) und killMs um
+  vox?: Partial<VoxOptionen>;   // P3 vox: tests bend the programs, the time limit and the readable roots of /vox/*
   noten?: Partial<NotenOptionen>;   // note editor (slice 1, B2): tests bend the program, the network command and the times
   geraete?: GeraeteOptionen;   // I08: Pfade und Erkennung (Tests geben eigene)
   lernen?: LernenOptionen;     // S19: controller folder (lernen.json) and the devices file (Tests give their own)

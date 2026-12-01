@@ -27,7 +27,7 @@ export const REPO_PFADE = {
 export function instanz(): string { return process.env.CYPHERDJ_INSTANZ ?? ''; }
 export function versatz(i: string = instanz()): number {
   if (i === '') return 0;
-  if (!/^[a-i]$/.test(i)) throw new Error(`CYPHERDJ_INSTANZ=${i}: erlaubt sind a bis i (ROADMAP Z2)`);
+  if (!/^[a-m]$/.test(i)) throw new Error(`CYPHERDJ_INSTANZ=${i}: erlaubt sind a bis m (ROADMAP Z2; j bis m nur für die Seiten-Tests)`);
   return 1000 * (i.charCodeAt(0) - 96);
 }
 export function ports(i: string = instanz()): { port: number; kernPort: number; aboPort: number; leitstandWs: number } {
@@ -93,13 +93,13 @@ export function katalogUmgebung(i: string = instanz(), basis: NodeJS.ProcessEnv 
 // Cache je Instanz (S5-Review B4): Prüfinstanzen nie im Cache des Betriebs.
 export function welleCacheVorgabe(i: string): string {
   if (i === '') return path.join(os.homedir(), '.cache', 'cypherdj', 'welle');
-  if (!/^[a-i]$/.test(i)) throw new Error(`Instanz ${i}: erlaubt sind a bis i`);
+  if (!/^[a-m]$/.test(i)) throw new Error(`Instanz ${i}: erlaubt sind a bis m`);
   return `/dev/shm/cypherdj-${i}/welle`;
 }
 // Preset preview cache (rendered two-bar phrases), same scheme as welleCacheVorgabe: a test instance never writes into the live cache.
 export function vorhoerCacheVorgabe(i: string): string {
   if (i === '') return path.join(os.homedir(), '.cache', 'cypherdj', 'vorhoeren');
-  if (!/^[a-i]$/.test(i)) throw new Error(`Instanz ${i}: erlaubt sind a bis i`);
+  if (!/^[a-m]$/.test(i)) throw new Error(`Instanz ${i}: erlaubt sind a bis m`);
   return `/dev/shm/cypherdj-${i}/vorhoeren`;
 }
 export function arbeitsbestandVorgabe(i: string): string {
@@ -133,6 +133,17 @@ export function heimOrdner(): string {
   if (e === '' || !e.startsWith('/')) throw new Error('CYPHERDJ_HEIM must be an absolute path');
   return e;
 }
+// Home guard (like djk-umzug heim_bereit): a CYPHERDJ_HEIM that is set must carry the marker file .cypherdj-heim, else an unmounted disk would be
+// mistaken for the home. The default home {HOME}/cypherdj is adopted without it. Throws instead of resolving a place inside an unmarked home.
+export const HEIM_MARKE = '.cypherdj-heim';
+export function heimPruefen(): void {
+  const roh = process.env.CYPHERDJ_HEIM;
+  if (roh === undefined || roh === '') return;
+  const h = heimOrdner();
+  if (h === path.join(os.homedir(), 'cypherdj')) return;
+  let ok = false; try { ok = fs.statSync(path.join(h, HEIM_MARKE)).isFile(); } catch { ok = false; }
+  if (!ok) throw new Error(`CYPHERDJ_HEIM (${h}) has no marker file ${HEIM_MARKE}: is the disk mounted? Nothing was written. Run \`djk-umzug heim-anlegen\` with the disk mounted.`);
+}
 const fuelle = (vorlage: string, repo: string = REPO): string => {
   const home = os.homedir();
   return vorlage.replace(/\{HOME\}/g, home).replace(/\{REPO\}/g, () => repo).replace(/\{KONFIG\}/g, `${home}/.config/cypherdj`).replace(/\{HEIM\}/g, () => heimOrdner());
@@ -155,10 +166,10 @@ export function ablageOrdner(art: AblageArt, o: AblageOptionen = {}): string {
   if (e !== '') return e;
   const inst = o.instanz ?? instanz();
   if (inst !== '' && (!orte.kern || orte.kern_env === true)) return `${shmOrdner(inst)}/${art}`;   // core kinds (kits, loops) stay: the kern reads the one real folder. geraete is a core kind with kern_env: the kern takes CYPHERDJ_BK_ORDNER, so an instance gets its own folder and djk-start hands that env to its units
-  if (orte.alt === '') return orte.neu;   // a kind without an old place (mitschnitte) lives at neu under every vorgabe
+  if (orte.alt === '') { heimPruefen(); return orte.neu; }   // a kind without an old place (mitschnitte) lives at neu under every vorgabe
   if (orte.kern || t.vorgabe !== 'neu') return orte.alt;
   if (linkOhneZiel(orte.alt)) throw new Error(`${art}: ${orte.alt} is a link to a missing target: is the disk mounted? Aborting instead of choosing another place`);
-  if (!echterOrdner(orte.alt)) return orte.neu;
+  if (!echterOrdner(orte.alt)) { heimPruefen(); return orte.neu; }
   if (nichtLeer(orte.neu)) {
     const gewarnt = o.gewarnt ?? gewarntVorgabe;
     if (!gewarnt.has(art)) { gewarnt.add(art); (o.log ?? logVorgabe)({ typ: 'ablage_beide', art, alt: orte.alt, neu: orte.neu }); }

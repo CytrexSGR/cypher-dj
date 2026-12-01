@@ -1,5 +1,5 @@
 // F18 (Audit 2026-10-01, Welle 2 Slice 2.3), Ankunft: Kill-Taste der Hand -> Stellwerk -> Verlauf -> Kanalzug, derselbe Weg
-// wie Kern::audio (core_signalbox.cpp:315-327: sw_->hand, sw_->prozess, aenderungen -> mixer_->verlauf -> Kanalzug::verlauf).
+// wie Kern::audio (core_signalbox.cpp, the hand/prozess/aenderungen block: sw_->hand, sw_->prozess, aenderungen -> mixer_->verlauf -> Kanalzug::verlauf).
 // Griff wie die echte Taste (hand_in.cpp:40, seam_signalbox.cpp:26-28: relativ +1). Reiz 60 Hz 0,5, Griff in Block 6 bei
 // Sample 100; Maß: größte zweite Differenz um den Griff gegen die ruhigen Blöcke 2..5 (Erhebung probe_kz).
 // Vorher (hand.cpp:139 Stufe): Erhebung x14685, rot. Positiv-Kontrolle des Instruments: dieselbe Stufe direkt als Verlauf

@@ -111,8 +111,12 @@ export function wirkung(a: Merkmale, v: Merkmale): { e: Merkmale; staerke: numbe
 }
 
 /** The word of an effect that is not taken yet: the strongest feature whose word is free and whose effect is at least WORT_MIN and half of the
- *  strongest one. Null when there is none: such a candidate is not offered (a word is never repeated in one round). */
-export function wortFrei(e: Merkmale, vergeben: ReadonlySet<string>): string | null {
+ *  strongest one. Null when there is none: such a candidate is not offered (a word is never repeated in one round). `gemerkt` is the word the same
+ *  place (key) carried in an earlier round: it is kept while its feature still reaches WORT_MIN, so a place does not change its word from round to round. */
+export function wortFrei(e: Merkmale, vergeben: ReadonlySet<string>, gemerkt?: string): string | null {
+  // the word this place carried in an earlier round holds while its feature (that direction) is still clearly present and the word is free
+  if (gemerkt !== undefined && !vergeben.has(gemerkt)
+    && OHNE_PEGEL.some((n) => WORTE[n][e[n] > 0 ? 0 : 1] === gemerkt && Math.abs(e[n]) >= WORT_MIN)) return gemerkt;
   const reihe = OHNE_PEGEL.map((n) => ({ n, b: Math.abs(e[n]) })).sort((x, y) => y.b - x.b);
   const grenze = Math.max(WORT_MIN, 0.5 * reihe[0].b);
   for (const { n, b } of reihe) {
@@ -226,9 +230,9 @@ export function weiter(g: Gemessen, schwelle: number): Kandidat | null {
 
 /** A measured candidate is accepted when it is audible (D >= schwelle), on a new knob, points another way than every accepted one and gets a word
  *  no accepted place carries. Returns that word, null when it is not accepted. */
-export function annehmbar(k: Gemessen, angenommen: readonly Gemessen[], schwelle: number): string | null {
+export function annehmbar(k: Gemessen, angenommen: readonly Gemessen[], schwelle: number, merk?: ReadonlyMap<string, string>): string | null {
   if (!taugt(k, schwelle) || !angenommen.every((a) => a.param !== k.param && kosinus(k.e, a.e) < COS_GLEICH)) return null;
-  return wortFrei(k.e, new Set(angenommen.map((a) => a.wort)));
+  return wortFrei(k.e, new Set(angenommen.map((a) => a.wort)), merk?.get(schluesselVon(k)));
 }
 
 /** A measured candidate is a sound variant at all: audible (D at least `schwelle`), and not silent or far quieter than A (a level, gate or
@@ -246,7 +250,8 @@ export function anschlagPlatz(k: Gemessen, schwelle: number): boolean {
 /** Extends the accepted ones to `ziel` from the measured ones, in four passes: audible ones on a new knob, range-end fallbacks (anschlagPlatz) on a new
  *  knob, audible ones on a new key of a knob already offered, fallbacks on such a key; each pass strongest first. A place from another knob is preferred
  *  to a second place from the same knob, and a candidate that reaches the target to a fallback. A fallback carries `anschlag: true`. */
-export function auffuellen(gemessen: readonly Gemessen[], angenommen: readonly Gemessen[], schwelle: number, ziel = 3): Gemessen[] {
+export function auffuellen(gemessen: readonly Gemessen[], angenommen: readonly Gemessen[], schwelle: number, ziel = 3,
+  merk?: ReadonlyMap<string, string>): Gemessen[] {
   const aus = [...angenommen];
   const reihe = (f: (k: Gemessen) => boolean): Gemessen[] => gemessen.map((k, i) => ({ k, i })).filter((x) => f(x.k))
     .sort((a, b) => b.k.staerke - a.k.staerke || a.i - b.i).map((x) => x.k);
@@ -256,7 +261,7 @@ export function auffuellen(gemessen: readonly Gemessen[], angenommen: readonly G
     for (const k of liste) {
       if (aus.length >= ziel) break;
       if (schluessel.has(schluesselVon(k)) || (neuerKnopf && knoepfe.has(k.param))) continue;
-      const wort = wortFrei(k.e, new Set(aus.map((a) => a.wort)));
+      const wort = wortFrei(k.e, new Set(aus.map((a) => a.wort)), merk?.get(schluesselVon(k)));
       if (wort === null) continue;
       aus.push({ ...k, wort, ...(anschlag ? { anschlag: true } : {}) }); knoepfe.add(k.param); schluessel.add(schluesselVon(k));
     }

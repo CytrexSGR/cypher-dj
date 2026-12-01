@@ -91,13 +91,13 @@ FALL(e_teil_und_setze_direkt_sind_kein_griff) {
   int64_t s = -1;
   l.teil(R, 0.0, 1.0, -6.0f, "p", 0, "", Quelle::andreas);   // starts at beat 0.. within the next cycles
   l.teil("deck/2/fader", 0.0, 1.0, -6.0f, "p", 1, "", Quelle::cypher);
-  l.sw->setze_direkt(l.r("deck/3/fader"), -12.0f);
+  l.sw->setze_direkt(l.r("pad/1/fader"), -12.0f);
   for (int i = 0; i < 8; i++) {
-    l.sw->setze_direkt(l.r("deck/3/fader"), -12.0f - static_cast<float>(i));   // directly before the cycle that must not flag it
+    l.sw->setze_direkt(l.r("pad/1/fader"), -12.0f - static_cast<float>(i));   // directly before the cycle that must not flag it
     l.zyklus();
     PRUEFE(!griff(l, R, s));
     PRUEFE(!griff(l, "deck/2/fader", s));
-    PRUEFE(!griff(l, "deck/3/fader", s));
+    PRUEFE(!griff(l, "pad/1/fader", s));
   }
   PRUEFE(l.zahl(EreignisArt::quittung) > 0);   // the parts really ran
 }

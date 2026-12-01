@@ -38,8 +38,8 @@
 //                             equal to serial; afterwards all nine are. The TSan gate of SPUR_RACK_OHNE_SAUBER runs this case alone (race in ArrRbSenke::note).
 //  15 glied_makros_bahn (1.9 U8 T9): 8 rack tracks with 4 member macro targets each (RB-338 cutoff and resonance, member gains incl. a kit) on the Hall pool lanes, macro rows moving every block,
 //                             two swaps (the second drops a member: its targets are ignored), pool against the serial reference bit for bit; control: the same run without targets differs. TSan: the hook writes on the caller only.
-//  16 rack_bk_bahn:           racks with Baukasten members (member slots beyond ARR_SPUREN, three instances) are lane units: not lane-capable while a bk member has no
-//                             instance in use or a swap of its instance is pending, lane-capable after the block that took it over; two real threads run the two racks at
+//  16 rack_bk_bahn:           racks with Baukasten members (member slots beyond ARR_SPUREN, three instances) are lane units, also in the block that takes a member's
+//                             instance over or swaps it (card t_7458afe1: the take-over is the member slot's own work); two real threads run the two racks at
 //                             once on lanes 1 and 2 (a barrier per block) over a transport start, notes with offsets and an instance swap in the middle of each bk member:
 //                             bit-equal to the serial run of each rack. The TSan build runs this case with the others.
 // With an argument (a case number) the program runs that case only.
@@ -1349,13 +1349,13 @@ void fall16(const cdj::Kit* kit) {
     auto w = std::make_unique<Welt>();
     w->laden(snap_bau(1, racks(x, 0), {}, {}, kit, 0), 0);
     w->rack.vor_phase(0);
-    PRUEF(!w->rack.parallel_faehig(0) && !w->rack.parallel_faehig(1));   // the bk members have no instance in use yet
+    PRUEF(w->rack.parallel_faehig(0) && w->rack.parallel_faehig(1));   // the bk members have no instance in use yet: the take-over is lane work (card t_7458afe1)
     for (int blk = 0; blk < BL; ++blk) {
       const int64_t s0 = static_cast<int64_t>(blk) * M;
       if (blk == TAUSCH) {   // every bk member gets another instance
         w->laden(snap_bau(2, racks(x, 1), {}, {}, kit, 0), s0);
         w->rack.vor_phase(s0);
-        PRUEF(!w->rack.parallel_faehig(0) && !w->rack.parallel_faehig(1));
+        PRUEF(w->rack.parallel_faehig(0) && w->rack.parallel_faehig(1));   // a pending swap of the members' instances is lane work too
       }
       for (int k = 0; k < 2; ++k) speise_rack(w->rack, spur[k], blk, s0);
       for (int k = 0; k < 2; ++k) {
@@ -1397,7 +1397,7 @@ void fall16(const cdj::Kit* kit) {
       if (blk == TAUSCH) {
         w->laden(snap_bau(2, racks(x, 1), {}, {}, kit, 0), s0);
         w->rack.vor_phase(s0);
-        PRUEF(!w->rack.parallel_faehig(0) && !w->rack.parallel_faehig(1));
+        PRUEF(w->rack.parallel_faehig(0) && w->rack.parallel_faehig(1));   // a pending swap of the members' instances is lane work too
       }
       for (int k = 0; k < 2; ++k) speise_rack(w->rack, spur[k], blk, s0);
       bar.arrive_and_wait();

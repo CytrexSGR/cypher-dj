@@ -20,7 +20,7 @@ reads is dropped. One cycle is one bar, 4 beats. Tempo is the project's, never t
 Jam and `proj_muster` run the same code: one pattern gives the same notes and envelopes in both. The paths differ here:
 
 - **Jam and clips** turn the pattern into notes and envelopes once. A random pattern becomes a 16-bar loop; a pattern that
-  repeats after 3 bars is cut at 16 bars and jumps at the seam (`naht`). Fields no target reads come back in `ohne_ziel`.
+  repeats after 3 bars loops at 3 bars and jumps where the 32-bar module wraps (`naht`); 1, 2, 4, 8 and 16 bars close cleanly. Fields no target reads come back in `ohne_ziel`.
 - **Streams** query the pattern bar by bar, so randomness differs from bar to bar. Fields the stream does not play are
   listed in `studio` as `status.taub` (a lower bound). Streams above 3 sound only through a Baukasten graph (`graph`).
 
@@ -82,7 +82,7 @@ s("bd sd").hurry(2)
 
 Also working: `slow`, `early`, `press`, `linger`, `inside`, `outside`, `palindrome`, `scramble`, `shuffle`, `swing`, `euclidRot`, `euclidLegato`, `fastGap`,
 `compress`, `zoom`, `plyWith`, `pressBy`, `ribbon`, `stut`, `when`, `always`, `never`, `seq`, `fastcat`, `phrygian`, `lydian` and the other modes. `hurry` adds a `speed` field and `echo`
-and `stut` add `gain`: the speed is deaf (section 4), the gain plays.
+and `stut` add `gain`: the speed plays on a kit stream only (section 4), the gain plays.
 
 ### Pitch and scales
 
@@ -263,10 +263,10 @@ replaces the label, and a write without one clears it.
 
 | Field | Live stream | Jam track / clip |
 |---|---|---|
-| `s n note freq` | play | play (kit tracks need `s`, instrument tracks need a note) |
+| `s n note freq` | play (`note` on a kit stream shifts the sound by semitones from c2 = 36) | play (kit tracks need `s`, instrument tracks need a note; `note` on a kit track plays the key of a sound with `tasten`, a note outside them is refused with `klang_ausserhalb_tasten`) |
 | `gain`, `velocity` | level of the note | note velocity; a `gain` driven by a signal is a fader ride instead |
 | `clip` (also `legato`) | deaf | shortens the note (`clip` times its step) |
-| `begin`, `end` | play on kit streams | deaf |
+| `begin`, `end`, `speed`, `cut`, `attack`, `release`, `unit` | play on kit streams (`speed` also reverses, `cut` is a cut group per stream, `attack` and `release` are seconds; `loopAt` and `fit` set the window length in beats) | `ohne_ziel`, reason `kein_kit_parameter` |
 | `pan` | deaf | track pan ride |
 | `cutoff` (`lpf`), `resonance` (`lpq`) | deaf | ride on an RB-338 or a graph with a Cutoff / Resonance knob; else `kein_filter` |
 | `room`, `delay` | deaf | ride on the track's send to a hall or delay return; else `kein_send` |
@@ -287,22 +287,21 @@ note("c2*4").pan(.2) // expect: jam[bk]=curve:spur_pan ; stream[midi]=deaf:pan
 s("bd*4").pan(.2) // expect: jam[kit]=curve:spur_pan ; stream[kit]=deaf:pan
 note("c2*4").clip(.5) // expect: jam[bk]=played ; stream[midi]=deaf:clip
 note("c2*4").legato(.5) // expect: jam[bk]=played ; stream[midi]=deaf:clip
-s("bd*4").begin(.25) // expect: jam[kit]=deaf:begin ; stream[kit]=played
-s("bd*4").speed(2) // expect: jam[kit]=deaf:speed ; stream[kit]=deaf:speed
+s("bd*4").begin(.25) // expect: jam[kit]=reason:begin:kein_kit_parameter ; stream[kit]=played
+s("bd*4").speed(2) // expect: jam[kit]=reason:speed:kein_kit_parameter ; stream[kit]=played
 s("hh*8").gain(sine.range(.4,1)) // expect: jam[kit]=curve:spur_fader ; stream[kit]=played
 s("hh*8").gain(.6) // expect: jam[kit]=played ; stream[kit]=played
 ```
 
-Deaf on a jam track (they land in `ohne_ziel` with no reason): `hpf hpq size delaytime delayfeedback speed begin end cut
-attack release decay sustain shape distort crush coarse vowel orbit postgain nudge bank fm duck`. `chop(n)` cuts an event
+Deaf on a jam track (they land in `ohne_ziel` with no reason): `hpf hpq size delaytime delayfeedback decay sustain shape distort crush coarse vowel orbit postgain nudge bank fm duck`. `chop(n)` cuts an event
 into n hits that carry `begin` and `end`: on a drum stream the slices sound, on a jam track they are n identical hits. On a
-live stream everything except `s n gain velocity note freq begin end` is deaf, and `begin` / `end` only matter for kit
+live stream everything except `s n gain velocity note freq begin end clip legato` is deaf, and on a kit stream also `speed cut attack release` and `unit c` (`loopAt`, `fit`, `splice`) play; `begin` / `end` / `speed` / `cut` only matter for kit
 samples. Do not rely on any of them: shape the sound with the device (`klang`, `graph`, `regler`).
 
 ```strudel-check
-s("bd*4").hpf(300).hpq(2).size(.8).speed(2).cut(1).attack(.1).release(.2).shape(.3).distort(.2).crush(4).coarse(4).orbit(2).postgain(1) // expect: jam[kit]=deaf:hcutoff,hresonance,roomsize,speed,cut,attack,release,shape,distort,crush,coarse,orbit,postgain ; stream[kit]=deaf:hcutoff,speed,shape
+s("bd*4").hpf(300).hpq(2).size(.8).speed(2).cut(1).attack(.1).release(.2).shape(.3).distort(.2).crush(4).coarse(4).orbit(2).postgain(1) // expect: jam[kit]=deaf:hcutoff,hresonance,roomsize,shape,distort,crush,coarse,orbit,postgain ; jam[kit]=reason:speed:kein_kit_parameter ; jam[kit]=reason:cut:kein_kit_parameter ; jam[kit]=reason:attack:kein_kit_parameter ; jam[kit]=reason:release:kein_kit_parameter ; stream[kit]=deaf:hcutoff,shape
 s("bd*4").decay(.2).sustain(.5).vowel("a").nudge(.1).bank("x").fm(2).duck(1).delayfeedback(.4) // expect: jam[kit]=deaf:bank,decay,delayfeedback,duckorbit,fmi,nudge,sustain,vowel
-s("bd*2").chop(4) // expect: jam[kit]=deaf:begin,end ; stream[kit]=played
+s("bd*2").chop(4) // expect: jam[kit]=reason:begin:kein_kit_parameter ; jam[kit]=reason:end:kein_kit_parameter ; stream[kit]=played
 ```
 
 ## 5. Ten patterns that play as written
@@ -378,12 +377,12 @@ Each case shows the symptom an agent sees.
    banks; a drum stream plays only the `bd` and says nothing. Read the kit list first.
 2. **A note on a kit track, a sound on an instrument track.** `note("c2")` on a kit track and `s("bd*4")` on a bass track
    are `muster_ziel_passt_nicht`. Drums need `s`, pitched tracks need `note` or `n().scale()`.
-3. **Tone fields in the pattern.** `lpf`, `room`, `pan`, `speed` on a live stream: no error, no sound change, `taub` in
-   `studio`. On a jam track: `ohne_ziel`, or `kein_filter` / `kein_send` with the next step. Put the tone in the device.
+3. **Tone fields in the pattern.** `lpf`, `room`, `pan` on a live stream: no error, no sound change, `taub` in
+   `studio`. On a jam track: `ohne_ziel`, or `kein_filter` / `kein_send` / `kein_kit_parameter` with the next step. Put the tone in the device.
 4. **Arithmetic after `.scale`.** `n("0 2").scale("C2:minor").add(7)` plays the plain notes and warns in `hinweise`.
    Add before `.scale`, or `.add(note(7))`.
-5. **A period that is not a power of two.** `s("bd*4").slow(3)` repeats every 3 bars: the jam cuts it at 16 bars and jumps
-   at the seam (`naht: true`). Pick 1, 2, 4, 8 or 16 bars, or write `cat(...)` of equal parts.
+5. **A period that does not divide 32.** `s("bd*4").slow(3)` repeats every 3 bars: the jam keeps the 3-bar loop but it jumps
+   where the 32-bar module wraps (`naht: true`). For a clean loop pick 1, 2, 4, 8 or 16 bars.
 
 ```strudel-check
 s("bd perc") // expect: jam[kit]=refused:klang_unbekannt ; stream[kit]=dropped:perc

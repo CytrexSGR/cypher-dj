@@ -81,7 +81,7 @@ pattern (`strudel`) or as a clip (`proj_muster`). What you need to know:
   more (`perc`, `sh`). The answer of a refused write lists the names the kit has.
 - **Dynamics:** `.velocity("0.9 0.5")` (0..1) for accents; `.clip(0.5)` shortens notes to half their step, `.clip(1)` makes
   them touch.
-- **Periods of 1, 2, 4, 8 or 16 bars.** Any other period is cut at 16 bars and jumps there (the answer says `naht: true`).
+- **Periods of 1, 2, 4, 8 or 16 bars close cleanly.** Any other whole period up to 16 bars (3, 6, 12 ...) is kept but jumps where the 32-bar module wraps (the answer says `naht: true`); a pattern with no period up to 16 bars is cut at 16 bars.
   Three-against-four figures are written to close inside one bar (see `sequences.md`).
 - **Randomness loops after 16 bars.** `rand`, `?`, `degradeBy`, `sometimes` differ from bar to bar, but the clip keeps 16 bars of
   them and then repeats exactly: a 16-bar random sequence, not an endless one. To make it repeat sooner, take a slice: `rand.segment(16).ribbon(seed, 0.5)` repeats every

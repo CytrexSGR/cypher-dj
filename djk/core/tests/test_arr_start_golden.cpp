@@ -65,6 +65,10 @@ int main(int argc, char** argv) {
   cypherdj::stellwerk::ReglerTabelle tab;
   Zufall z;
   std::vector<std::string> zeilen;
+  // One Arrangement for all cases (the constructor is 98 % of the run time, about 48 ms each). Every case resets it through the live path:
+  // stopp, loop off with von = bis = 0 (the state of a fresh Arrangement: start() reads the old bis_ for klammer_vorn_), work set or cleared.
+  auto arr_h = std::make_unique<cdj::Arrangement>(tab, false);   // on the heap: about 9 MB since 128 tracks (8 MB stack)
+  cdj::Arrangement& arr = *arr_h;
   for (int j = 0; j < 2000; ++j) {
     const double bpm = 60.0 + 140.0 * z.u();
     const double start_beat = z.u() < 0.5 ? static_cast<double>(z.i(0, 40)) : 40.0 * z.u();
@@ -76,9 +80,9 @@ int main(int argc, char** argv) {
     const bool mit_werk = z.u() < 0.5;
     const int64_t vorhalt = z.i(0, 20000);
     cdj::Karte k(bpm, 0);
-    auto arr_h = std::make_unique<cdj::Arrangement>(tab, false);   // on the heap: about 9 MB since 128 tracks (8 MB stack)
-    cdj::Arrangement& arr = *arr_h;
-    if (mit_werk) arr.setze_warp_werk(&stumm);
+    arr.stopp(0, s, k);
+    arr.loop(false, 0.0, 0.0, s, k);
+    arr.setze_warp_werk(mit_werk ? &stumm : nullptr);
     arr.tausche(mit_werk ? snap_werk.get() : snap_plain.get(), 0, k);
     if (loop) arr.loop(true, loop_von, loop_bis, s, k);
     const bool ok = arr.start(start_beat, quant, false, s, vorhalt, n, k);

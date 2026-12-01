@@ -73,6 +73,8 @@ body.produktion .preset-kopf select { max-width: 14ch; }
 .p-position { font: 700 18px ui-monospace, monospace; min-width: 8ch; text-align: right; }
 .p-meldung { flex: 1; min-width: 10ch; color: var(--dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .p-meldung.fehler { color: var(--kill); }
+/* an error carries its detail (export: the entry at fault): it wraps instead of being cut off with an ellipsis */
+.p-meldung.fehler { white-space: normal; overflow-wrap: anywhere; }
 .p-offline { font-size: 11px; font-weight: 700; letter-spacing: .08em; padding: 2px 8px; border-radius: 4px; color: var(--kill); border: 1px solid var(--kill); }
 .p-offline[hidden] { display: none; }
 .p-kern { color: var(--dim); font-size: 11px; }

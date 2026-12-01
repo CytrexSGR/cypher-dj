@@ -11,7 +11,7 @@ import { liveAufbau } from './support/live_module.mjs';
 import { warteBis } from './support/proj_context.mjs';
 import { Oberflaeche } from '../server.ts';
 import { schreibeLeerenRing } from './support/ring.mjs';
-import { K, TEST_INSTANZ, belegeTestInstanz } from './support/instance.mjs';
+import { K, TEST_INSTANZ, belegeTestInstanz, starteOberflaeche } from './support/instance.mjs';
 
 belegeTestInstanz();
 
@@ -126,7 +126,7 @@ async function realerServer(t) {
     proj: { wurzel: path.join(tmp('cq-proj-'), 'projekte'), arbeitsordner: path.join(tmp('cq-arr-'), 'arr') },   // own project folder: the live container of the instance stays untouched
     kernPruefmodus: true, geraete: { konfigPfad: path.join(tmp('cq-ger-'), 'geraete.json'), kantenPfad: path.join(tmp('cq-ger-'), 'kanten'), cacheMs: 0, erkenne: async () => ({ audio: [], midi: [] }) },
     log: () => {} });
-  await o.starte();
+  await starteOberflaeche(o);
   t.after(async () => {
     await o.stoppe();
     if (alt.inst === undefined) delete process.env.CYPHERDJ_INSTANZ; else process.env.CYPHERDJ_INSTANZ = alt.inst;

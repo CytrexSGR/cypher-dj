@@ -712,7 +712,7 @@ class Kern {
   float limiter_db_min_ = 0.0f, limiter_halte_db_ = 0.0f;
   int64_t limiter_halte_bis_ = -1;
   bool limiter_lampe_ = false, limiter_wechsel_ = false;
-  // 1.8: Aufnahme (core_arr.cpp). Abgriff und Quittungen je Teilblock in audio(); Befehle am Blockanfang in einsortieren_rec().
+  // 1.8: Aufnahme (core_arr_rec.cpp). Abgriff und Quittungen je Teilblock in audio(); Befehle am Blockanfang in einsortieren_rec().
   void einsortieren_rec(const Befehl& c, double beat0);
   void rec_alt_melden(RecSpur* p);
   void rec_midi_alt_melden(RecMidi* p);   // 1.8 T7a: REC_ALT with fassung = 1
@@ -893,8 +893,8 @@ class Kern {
   int container_art_[4] = {CONTAINER_ART_PLAYER, CONTAINER_ART_PLAYER, CONTAINER_ART_PLAYER, CONTAINER_ART_PLAYER};
   int container_gp_[4] = {CONTAINER_BLENDE, CONTAINER_BLENDE, CONTAINER_BLENDE, CONTAINER_BLENDE};
   int container_gm_[4] = {};
-  // Stage 3 helper (core_container.cpp): the container inputs of this sub-block into the mixer inputs, after Arrangement::block and before the test clicks.
-  void container_fuellen(int m) noexcept;
+  void container_fuellen(int m) noexcept;   // stage 3 helper (core_container.cpp): the container inputs of this sub-block into the mixer inputs, after Arrangement::block and before the test clicks
+  void container_schluessel(int m) noexcept;   // P3 T1: the DJ keys 0..3 just before Arrangement::dj_schluessel: player buffer (art player), nullptr (modul, leer), in a blend a weighted copy in schl_cont_*
   // K8 review F-B: container c (0-based) went back to art player. A track in its player then meets the strip like a fresh load on an open channel: the fader is closed
   // (as the load does), so the hearing license (I3a) cannot be bypassed by a detour over art modul. Same rule as the load, neither stricter nor looser.
   // The hand (andreas) is the exception that §4.4 deck_hoerbar makes for a deck that runs and is open: a switch by the hand never silences what is audible.
@@ -905,7 +905,7 @@ public:
   float trim_auto_db(int d) const noexcept;           // the auto part of the deck's loudness trim in dB (0 without material); a gain on the player branch, the strip trim is the hand's and adds to it
 private:
   bool player_gehoert(int d) const noexcept;   // player d (0-based) is what its container hears (art player)
-  // K4: the key sources handed to the arrangement each sub-block (index 0..3 containers A..D = player buffers until K8, 4..19 streams 1..16), bound once in the constructor
+  // K4: the key sources handed to the arrangement each sub-block: 4..19 the streams 1..16, bound once in the constructor; 0..3 the containers A..D, set per sub-block (container_schluessel)
   const float* schl_l_[ARR_SCHLUESSEL] = {};
   const float* schl_r_[ARR_SCHLUESSEL] = {};
   float strom_spitze_[QP_STROEME] = {};   // K4: peak of every stream buffer since the last /pegel report (only streams that are set are measured)
@@ -938,10 +938,10 @@ private:
   int nachreichen_in_ = 0;         // Neustart: im zweiten Zyklus der Generation Teile ins Stellwerk nachreichen
   float pm_abgriff_l_[MAX_BLOCK] = {};   // 1.10 Slice 2: Kopie des PM-Ausgangs je Zyklus (Export-Abgriff)
   float pm_abgriff_r_[MAX_BLOCK] = {};
-  // DJ view places (decision 7, ADR 038): the four DJ pairs of the arrangement exit (K5: index i = container i + 1 = A..D), sized at construction; zeroed and handed to Arrangement::dj_ausgang()
-  // per sub-block when a group of the snapshot leads into the channel, then added into the channel input (Mixer::eingang_l/r of that container) after the loop boxes, the streams and the decks, before the strip
+  // DJ view places (decision 7, ADR 038; K5: index i = container A..D): the DJ pairs of the arrangement exit, zeroed and handed to Arrangement::dj_ausgang() per sub-block, then weighted into the container input by container_fuellen (K8)
   float dj_aus_l_[Arrangement::DJ_KANAELE][MAX_BLOCK] = {};
   float dj_aus_r_[Arrangement::DJ_KANAELE][MAX_BLOCK] = {};
+  float schl_cont_l_[PULT_CONTAINER][MIX_BLOCK] = {}, schl_cont_r_[PULT_CONTAINER][MIX_BLOCK] = {};   // P3 T1: the weighted player copy, the DJ key of a container during a blend (container_schluessel)
   float dj_fx3_l_[Arrangement::DJ_KANAELE][MAX_BLOCK] = {};   // loop lane strip K4: the share of the tracks of the channel that goes into the fx/3 bus input (Arrangement::dj_fx3_ausgang), weighted and handed to the mixer by container_fuellen
   float dj_fx3_r_[Arrangement::DJ_KANAELE][MAX_BLOCK] = {};
   int dj_kanal_[Arrangement::DJ_KANAELE];   // mixer index of the DJ channel nr = c + 1: container A..D = deck/1, deck/2, pad/1, pad/2 (K5, interim); every entry is set in the constructor (core.cpp), -1 = none

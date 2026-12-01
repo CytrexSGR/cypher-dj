@@ -10,6 +10,7 @@
 #include "cypherdj/cypher_bk_ffi.h"
 #include "cypherdj/graph_factory.h"
 #include "cypherdj/kit.h"
+#include "cypherdj/kit_voice.h"
 #include "cypherdj/mixer.h"
 #include "cypherdj/clock.h"
 
@@ -72,6 +73,14 @@ struct ErzEv {
   float velocity;
   float begin = 0.0f, end = 1.0f;  // Scheibe 3: Anteil der Klanglänge (§4.8 Parameter-Schwanz, nr 0 und 1)
   double dauer = 0.0;  // Studio S5: Länge in Beats (§4.8 dauer_beats), für das Note-Off eines MIDI-Stroms
+  // 8E-4d (§4.8 tail codes 2 to 8): per-event kit parameters, neutral defaults (an event without them plays as before)
+  float speed = 1.0f;          // 2: multiplies the rate, < 0 reversed, 0 no voice
+  float halbton = 0.0f;        // 3: semitones, added to the sound's
+  int16_t cut = -1;            // 4: choke group of this voice (0 none), -1: the sound's choke
+  int8_t halten = -1;          // 7: 1 hold until dauer, then release; 0 one-shot; -1: the sound's halten
+  float attack = -1.0f;        // 5: seconds, -1: the sound's attack_ms
+  float release = -1.0f;       // 6: seconds, -1: the sound's release_ms
+  float laenge_beats = 0.0f;   // 8: > 0: the window plays in this many beats (rate from the tempo map at the onset)
 };
 
 // Ein Fenster-Bundle, im Netz-Faden gebaut und geprüft: ev nach beat aufsteigend, jedes in [ab_beat, bis_beat).
@@ -186,8 +195,11 @@ class Erzeuger {
     bool taste_zu = false;
   };
   struct Stimme {
-    const KitKlang* klang = nullptr;
+    const KitKlang* klang = nullptr;   // the sound whose data play (the source of a key-follow alias)
     int strom = 0;   // 0-based stream index: the output buffer ein_l[strom]
+    // 8E-4d: the general reader (rate != 1, envelope, hold) through KitLeser; schnell: the old frame loop below, bit for bit
+    KitLeser les;
+    int gruppe = 0;  // choke group, 0 none
     int64_t pos = 0;
     int64_t ende = 0;  // Scheibe 3: floor(end · frames), die Stimme endet dort
     float g = 0.0f;
@@ -203,6 +215,8 @@ class Erzeuger {
   void kappe_anwenden(Strom& s, const Karte& k, int64_t vor);
   static void spiele(Stimme& v, int von, int bis, float* const* ein_l, float* const* ein_r);
   static float huelle(const Stimme& v, int64_t p);
+  static float klick(const Stimme& v, int64_t t);                // 8E-4d: the F46/F50 ramps of the general path, by output sample t
+  static bool schritt(Stimme& v, float& l, float& r);            // 8E-4d: one output sample of the general path (gain included)
   void ausklingen(Stimme& v);
   Strom st_[ERZ_STROEME];
   Stimme sti_[ERZ_STIMMEN];

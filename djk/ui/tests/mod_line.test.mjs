@@ -54,7 +54,7 @@ test('modFuer finds the modulator of a target', () => {
 
 test('which targets get "+ Mod"', () => {
   assert.ok(modZielOk('spur', 'fader') && modZielOk('spur', 'pan') && modZielOk('spur', 'geraet.k3') && modZielOk('return', 'fader'));
-  assert.ok(!modZielOk('return', 'pan') && !modZielOk('spur', 'mute') && !modZielOk('spur', 'send.1') && !modZielOk('gruppe', 'fader') && !modZielOk('master', 'fader'));
+  assert.ok(modZielOk('return', 'pan') && !modZielOk('return', 'mute') && !modZielOk('spur', 'mute') && !modZielOk('spur', 'send.1') && !modZielOk('gruppe', 'fader') && !modZielOk('master', 'fader'));
 });
 
 test('16 modulators: the limit', () => {

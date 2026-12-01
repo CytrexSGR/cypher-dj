@@ -110,6 +110,7 @@ export function setzeFehlendeZaehler(p: Projekt): void {
     ...(z?.zelle !== undefined ? { zelle: z.zelle } : {}),         // loop deck: same, it arises with the first cell
     ...(z?.szene !== undefined ? { szene: z.szene } : {}),         // session view: same, it arises with the first scene command
     ...(z?.marker !== undefined ? { marker: z.marker } : {}),      // arrangement markers: same, it arises with the first marker
+    ...(z?.kommentar !== undefined ? { kommentar: z.kommentar } : {}),   // arrangement comments: same, it arises with the first comment
     ...(z?.mod !== undefined ? { mod: z.mod } : {}),               // strand 6 modulators: same, it arises with the first modulator
   };
   if (p.naechste_noten_id === undefined) p.naechste_noten_id = notenZaehler(p);

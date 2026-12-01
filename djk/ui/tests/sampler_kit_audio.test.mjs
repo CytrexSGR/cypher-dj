@@ -26,14 +26,14 @@ test('one sound per range from note 36, the range frames with the end fade, kit.
   assert.equal(AUSBLENDE_FRAMES, 240);
 });
 
-test('refusals come before anything is written: empty list, range outside the audio, a sound over 10 s, a taken name', (t) => {
+test('refusals come before anything is written: empty list, range outside the audio, a sound over 60 s, a taken name', (t) => {
   const kits = ordner(t);
   const gut = { name: 'x', daten, quelle: 'q' };
   assert.throws(() => legeKitAusAudio({ ...gut, scheiben: [] }, { kits }), /non-empty/);
   assert.throws(() => legeKitAusAudio({ ...gut, scheiben: [{ von: 0, bis: 5000 }] }, { kits }), /inside the audio/);
   assert.throws(() => legeKitAusAudio({ ...gut, scheiben: [{ von: 10, bis: 10 }] }, { kits }), /inside the audio/);
-  const lang = new Float32Array(2 * 500_000);
-  assert.throws(() => legeKitAusAudio({ name: 'x', daten: lang, quelle: 'q', scheiben: [{ von: 0, bis: 500_000 }] }, { kits }), (e) => e.grund === 'klang_zu_lang');
+  const lang = new Float32Array(2 * 2_900_000);
+  assert.throws(() => legeKitAusAudio({ name: 'x', daten: lang, quelle: 'q', scheiben: [{ von: 0, bis: 2_900_000 }] }, { kits }), (e) => e.grund === 'klang_zu_lang');
   assert.deepEqual(fs.existsSync(kits) ? fs.readdirSync(kits) : [], []);
   legeKitAusAudio({ ...gut, kit: 'dup', scheiben: [{ von: 0, bis: 1000 }] }, { kits });
   assert.throws(() => legeKitAusAudio({ ...gut, kit: 'dup', scheiben: [{ von: 0, bis: 1000 }] }, { kits }), (e) => e.grund === 'kit_vorhanden');

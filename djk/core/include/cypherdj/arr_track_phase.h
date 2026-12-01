@@ -23,8 +23,8 @@ class ArrSpurPlan {
   // track with a sink goes to the serial remainder, in track order. Sticky: a track that was in a lane list of the previous plan keeps
   // its lane as long as the lane count stays the same; the others go to the lane with the fewest tracks so far (ties: the lowest lane).
   // For a fresh plan that is round robin over the lane-capable tracks in track order; it equals "track index modulo lanes" only when
-  // the capable tracks are consecutive from track 0.
-  void baue(const ArrSenke* const* senken, int bahnen) noexcept;
+  // the capable tracks are consecutive from track 0. rest[i] (optional) puts track i into the remainder whatever its sink says, also without a sink.
+  void baue(const ArrSenke* const* senken, int bahnen, const bool* rest = nullptr) noexcept;
 
   int bahnen() const noexcept { return bahnen_; }
   int n(int bahn) const noexcept { return bahn >= 0 && bahn < BAHNEN ? n_[bahn] : 0; }

@@ -1,6 +1,6 @@
 # djk/core: der Echtzeit-Kern. Nur Strang A schreibt hier, eine Scheibe zugleich (ROADMAP §8.2).
 # Quellen und Tests werden eingesammelt (CONFIGURE_DEPENDS): neue Dateien unter src/ und tests/test_*.cpp kommen beim
-# nächsten Bau ohne Änderung dieser Datei hinzu. src/main.cpp ist das Programm, alles andere unter src/ die Bibliothek.
+# nächsten Bau ohne Änderung dieser Datei hinzu. src/main.cpp und src/programm/ sind das Programm, alles andere unter src/ die Bibliothek.
 # Scheibe 08: Fremdquellen aus djk/third_party (toml++, nlohmann/json), Vertrag aus djk/contract (osc_addresses.h),
 # Mutationen für die Fehlerfälle der Abnahme, ThreadSanitizer-Bau für den Befehlsring.
 # Mutation programs share the objects their switch does not touch: see cmake/README.md and cmake/mutation_geteilt.cmake.
@@ -162,7 +162,7 @@ target_link_libraries(cypherdj_kernbib PUBLIC PkgConfig::JACK Threads::Threads c
                       cypherdj_dsp_messer cypherdj::hand PRIVATE cypherdj::toml cypherdj::json PkgConfig::CRYPTO PkgConfig::RUBBERBAND)  # messer: Master-Limiter (14); Scheibe 31: Lader, fassung.json; Keylock Slice 3: loop_stretch
 target_compile_options(cypherdj_kernbib PRIVATE -Wall -Wextra)
 
-add_executable(cypherdj-kern src/main.cpp)
+add_executable(cypherdj-kern src/main.cpp src/programm/process.cpp src/programm/start.cpp)  # src/programm/: program code, not globbed into the library
 target_link_libraries(cypherdj-kern PRIVATE cypherdj_kernbib)
 target_compile_options(cypherdj-kern PRIVATE -Wall -Wextra)
 
@@ -182,7 +182,7 @@ set(KERN_MUT_LIBS PkgConfig::JACK Threads::Threads cypherdj::toml cypherdj::dsp 
     PkgConfig::CRYPTO cypherdj::hand PkgConfig::RUBBERBAND)  # 25, 31, 35; Keylock Slice 3: KERN_QUELLEN contains net_loop.cpp and loop_stretch.cpp
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/mutation_geteilt.cmake)
 function(kern_mutation name schalter)
-  kern_mut_exe(${name} QUELLEN src/main.cpp ${KERN_QUELLEN} SCHALTER ${schalter} INCLUDES include ${DJK}/contract LIBS ${KERN_MUT_LIBS})
+  kern_mut_exe(${name} QUELLEN src/main.cpp src/programm/process.cpp src/programm/start.cpp ${KERN_QUELLEN} SCHALTER ${schalter} INCLUDES include ${DJK}/contract LIBS ${KERN_MUT_LIBS})
 endfunction()
 kern_mutation(cypherdj-kern-mutation CYPHERDJ_MUTATION_KLICK_BLOCKANFANG)       # Scheibe 01: Klick auf den Blockanfang
 kern_mutation(cypherdj-kern-mutation-rampe CYPHERDJ_MUTATION_RAMPE_IN_SAMPLES)  # Scheibe 08: Rampe in Samples statt Beats
@@ -205,6 +205,11 @@ if(CYPHERDJ_TSAN)
   find_program(SETARCH setarch REQUIRED)
   set(TSAN_START ${SETARCH} ${CMAKE_HOST_SYSTEM_PROCESSOR} -R)
 endif()
+# T7-E2b: these tests take --teil k/N and run as N ctest entries (<name>_teil<k>) instead of one; a part runs its positive controls, the union of the parts is the whole test.
+set(KERN_TEILE_test_arr_reload_stabil 4)
+set(KERN_TEILE_test_mixer_werkzeug_alloc 3)   # three units: the 10^5-block run and the two continuous-turning runs
+set(KERN_TEILE_test_arr_huellkurve_null 4)
+set(KERN_TEILE_test_arr_auto_vorausschau 4)
 foreach(pfad ${KERN_TESTS})
   get_filename_component(t ${pfad} NAME_WE)
   add_executable(${t} ${pfad})
@@ -214,30 +219,32 @@ foreach(pfad ${KERN_TESTS})
   # 1.8 T3: the recording threads (callback, net thread swapping RecSpur, AufnahmeFaden) and the monitor of the external inputs run under TSan too; only names in this list
   # start through setarch -R and carry the failure pattern, any other test would run plain and could abort with "unexpected memory mapping" or hide TSan lines
   # mehrkern plan: the HallPool and its callers run under TSan too (test_reverb_pool, test_arr_returns, test_reverb_state)
-  if(CYPHERDJ_TSAN AND (t STREQUAL "test_freeze_tsan" OR t STREQUAL "test_arr_tap" OR t STREQUAL "test_arr_tap_pool" OR t STREQUAL "test_core_arr_tap" OR t STREQUAL "test_net_arr_tap" OR t STREQUAL "test_arr_auto_tsan" OR t STREQUAL "test_reverb_pool" OR t STREQUAL "test_arr_returns" OR t STREQUAL "test_reverb_state" OR t STREQUAL "test_arr_track_path" OR t STREQUAL "test_arr_inserts_path" OR t STREQUAL "test_arr_host_stufe" OR t STREQUAL "test_arr_host_ausfall" OR t STREQUAL "test_arr_host_measurement" OR t STREQUAL "test_arr_track_phase" OR t STREQUAL "test_arr_track_pool" OR t STREQUAL "test_arr_rack_path" OR t STREQUAL "test_arr_rack_macro" OR t STREQUAL "test_arr_auto_chain" OR t STREQUAL "test_arr_auto_send" OR t STREQUAL "test_arr_auto_return" OR t STREQUAL "test_arr_auto_bk_button" OR t STREQUAL "test_arr_bk_sink" OR t STREQUAL "test_core_track_time" OR t STREQUAL "test_track_state" OR t STREQUAL "test_recording_tsan" OR t STREQUAL "test_recording_thread" OR t STREQUAL "test_core_rec" OR t STREQUAL "test_arr_monitor" OR t STREQUAL "test_render_nur_key" OR t STREQUAL "test_arr_export_run" OR t STREQUAL "test_net_arr_export_run"))
+  if(CYPHERDJ_TSAN AND (t STREQUAL "test_freeze_tsan" OR t STREQUAL "test_arr_tap" OR t STREQUAL "test_arr_tap_pool" OR t STREQUAL "test_core_arr_tap" OR t STREQUAL "test_net_arr_tap" OR t STREQUAL "test_arr_auto_tsan" OR t STREQUAL "test_reverb_pool" OR t STREQUAL "test_arr_returns" OR t STREQUAL "test_reverb_state" OR t STREQUAL "test_arr_track_path" OR t STREQUAL "test_arr_inserts_path" OR t STREQUAL "test_arr_host_stufe" OR t STREQUAL "test_arr_host_ausfall" OR t STREQUAL "test_arr_host_measurement" OR t STREQUAL "test_arr_track_phase" OR t STREQUAL "test_arr_track_pool" OR t STREQUAL "test_arr_rack_path" OR t STREQUAL "test_arr_rack_macro" OR t STREQUAL "test_arr_auto_chain" OR t STREQUAL "test_arr_auto_send" OR t STREQUAL "test_arr_auto_return" OR t STREQUAL "test_arr_auto_group" OR t STREQUAL "test_arr_auto_ret_pan" OR t STREQUAL "test_arr_auto_bk_button" OR t STREQUAL "test_arr_bk_sink" OR t STREQUAL "test_core_track_time" OR t STREQUAL "test_track_state" OR t STREQUAL "test_recording_tsan" OR t STREQUAL "test_recording_thread" OR t STREQUAL "test_core_rec" OR t STREQUAL "test_arr_monitor" OR t STREQUAL "test_render_nur_key" OR t STREQUAL "test_arr_export_run" OR t STREQUAL "test_net_arr_export_run" OR t STREQUAL "test_core_container" OR t STREQUAL "test_arr_swap_path"))
     add_test(NAME ${t} COMMAND ${TSAN_START} $<TARGET_FILE:${t}>)
     set_tests_properties(${t} PROPERTIES FAIL_REGULAR_EXPRESSION "ThreadSanitizer")   # jede TSan-Zeile ist ein Befund
+  elseif(DEFINED KERN_TEILE_${t})
+    foreach(teil_k RANGE 1 ${KERN_TEILE_${t}})
+      add_test(NAME ${t}_teil${teil_k} COMMAND ${t} --teil ${teil_k}/${KERN_TEILE_${t}})
+    endforeach()
   else()
     add_test(NAME ${t} COMMAND ${t})
   endif()
 endforeach()
-# 2026-11-19: the Stellwerk tests under signalbox/tests only build when signalbox is the top project (STELLWERK_TESTS), so test_i3 (I3a rules, hearing
-# pass register) was never a ctest target of the kernel build. It needs only the Stellwerk library and its simulated clock.
-if(TARGET cypherdj_stellwerk_sim AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/signalbox/tests/test_i3.cpp)
-  add_executable(stellwerk_test_i3 signalbox/tests/test_i3.cpp)
-  target_include_directories(stellwerk_test_i3 PRIVATE signalbox/tests)
-  target_link_libraries(stellwerk_test_i3 PRIVATE cypherdj::stellwerk cypherdj::stellwerk_sim)
-  add_test(NAME test_i3 COMMAND stellwerk_test_i3)
-endif()
-# Review fix (K0..K2 review): test_controls (the row table: counts, the first 1258 hashed rows, the appended blocks) was never a ctest target of the kernel build either.
-if(TARGET cypherdj_stellwerk AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/signalbox/tests/test_controls.cpp)
-  add_executable(stellwerk_test_regler signalbox/tests/test_controls.cpp)
-  target_include_directories(stellwerk_test_regler PRIVATE signalbox/tests)
-  target_link_libraries(stellwerk_test_regler PRIVATE cypherdj::stellwerk)
-  if(TARGET cypherdj::stellwerk_sim)
-    target_link_libraries(stellwerk_test_regler PRIVATE cypherdj::stellwerk_sim)
-  endif()
-  add_test(NAME test_controls COMMAND stellwerk_test_regler)
+# Stellwerk tests: every signalbox/tests/test_*.cpp is a ctest target named stellwerk_<name> (they only build in the signalbox top project otherwise).
+# They need the Stellwerk library and its simulated clock. test_realtime replaces operator new, so it must never join a sanitizer or TSan list
+# (precedent: signalbox/CMakeLists.txt, STELLWERK_SANITIZE).
+if(TARGET cypherdj_stellwerk AND TARGET cypherdj_stellwerk_sim)
+  file(GLOB STELLWERK_TESTDATEIEN CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/signalbox/tests/test_*.cpp)
+  foreach(f ${STELLWERK_TESTDATEIEN})
+    get_filename_component(n ${f} NAME_WE)
+    if((CYPHERDJ_SANITIZE OR CYPHERDJ_TSAN) AND n STREQUAL "test_realtime")
+      continue()   # replaces operator new and malloc: red under ASan, not meaningful under TSan
+    endif()
+    add_executable(stellwerk_${n} ${f})
+    target_include_directories(stellwerk_${n} PRIVATE signalbox/tests signalbox/werkzeug signalbox/tool)
+    target_link_libraries(stellwerk_${n} PRIVATE cypherdj::stellwerk cypherdj::stellwerk_sim)
+    add_test(NAME stellwerk_${n} COMMAND ${TSAN_START} stellwerk_${n})   # TSAN_START is empty without CYPHERDJ_TSAN
+  endforeach()
 endif()
 # Keylock Task 1b (Prüfung F3): test_stretcher misst die Lage gegen eine nackte Rubber-Band-Instanz (Referenz „rohes R3“).
 target_link_libraries(test_stretcher PRIVATE PkgConfig::RUBBERBAND)
@@ -264,6 +271,11 @@ set_tests_properties(test_net_self_subscription PROPERTIES TIMEOUT 20)
 # Angelegt erst, wenn die Testdatei und alle Quellen da sind (die Tasks des Plans bringen sie nacheinander).
 # Argumente nach dem Schalter: Quellen; Einträge der Form PkgConfig::X sind Bibliotheken zum Binden (Keylock Task 1:
 # PkgConfig::RUBBERBAND für Ziele mit src/stretcher.cpp).
+# The deck translation units (split out of deck.cpp, W1-K5); every target that names deck.cpp takes all three.
+set(DECK_QUELLEN src/deck.cpp src/deck_keylock.cpp src/deck_scrub.cpp)
+# The mixer translation units (split out of mixer.cpp, W2-K6); every target that names mixer.cpp takes all five.
+set(MIXER_QUELLEN src/mixer.cpp src/mixer_setup.cpp src/mixer_dynamik.cpp src/mixer_graph.cpp src/mixer_spectrum.cpp)
+
 function(test_mutation name test schalter)
   set(tm_quellen)
   set(tm_libs)
@@ -292,7 +304,11 @@ function(test_mutation name test schalter)
 endfunction()
 # D1 K1: Quellen des Moduls Arrangement (arrangement.h); die Ziele mit eigener Quellenliste brauchen sie, sobald der Kern
 # das Modul hält (Slice 8). Wächst mit den Slices 4 bis 7.
+# The playback loader is one logical unit of several files; every target that links it takes the whole list.
+set(ARR_WIEDERGABE_QUELLEN src/arr_playback.cpp src/arr_playback_read.cpp src/arr_audio_cache.cpp)
 set(ARR_QUELLEN src/arrangement.cpp src/arr_voices.cpp src/arr_output.cpp src/arr_notes.cpp src/arr_metronom.cpp
+    src/arr_bindung.cpp # Z-plan W2-G1: regler_binden and the generated insert binding (moved out of arr_output.cpp)
+    src/arr_mischen_track.cpp src/arr_mischen_groups.cpp src/arr_mischen_returns.cpp # Z-plan W2-K2: the phases of mischen() (moved out of arr_output.cpp)
     src/arr_freeze.cpp  # Paket K3: Freeze
     src/arr_tap.cpp # 1.10 slice 7: the real-time tap of any strip
     src/arr_export_run.cpp # plan 1.11 T12: the real-time export run of the production master (the writer thread is arr_export_writer.cpp, in the library only)
@@ -301,6 +317,7 @@ set(ARR_QUELLEN src/arrangement.cpp src/arr_voices.cpp src/arr_output.cpp src/ar
     src/arr_returns.cpp # 1.10 Slice 3: Cypher Hall of the return strips
     src/reverb_pool.cpp   # mehrkern task 4: the return Halls compute on the HallPool
     src/arr_inserts.cpp # 1.10 slice 4a: pooled compressor inserts of the strips
+    src/arr_inserts_dsp.cpp # Z-plan W2-K4: the DSP setters of the inserts (setze_dsp, setze_komp), moved out of arr_inserts.cpp
     src/arr_host_stufe.cpp # plan 1.11 T4: the effect-host insert stage (send, return guard, delayed dry path)
     src/arr_host_measurement.cpp # plan 1.11 T5: the round-trip measurement of an effect host
     src/arr_track_phase.cpp # mehrkern slice 3.1: the sticky plan of the track phase
@@ -316,14 +333,17 @@ list(APPEND ARR_QUELLEN src/arr_bk_sink.cpp src/arr_kit_sink.cpp src/arr_intern_
 test_mutation(test_klick_mutation test_click CYPHERDJ_MUTATION_KLICK_BLOCKANFANG src/click.cpp src/clock.cpp)
 test_mutation(test_tempoplan_mutation test_tempo_plan CYPHERDJ_MUTATION_RAMPE_IN_SAMPLES src/tempo_plan.cpp src/clock.cpp)
 test_mutation(test_befehle_mutation test_commands CYPHERDJ_MUTATION_TAKT_AUS_KARTE
-              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp ${ARR_QUELLEN} src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp src/parts.cpp src/click.cpp src/tempo_plan.cpp
+              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_commands25.cpp src/core_melden.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp src/core_arr_rec.cpp ${ARR_QUELLEN} ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp src/parts.cpp src/click.cpp src/tempo_plan.cpp
               src/clock.cpp  # Scheibe 25: core.cpp braucht Stellwerk-Anbindung, Mixer und Schatten
-              src/core_deck.cpp src/core_mix.cpp src/deck.cpp src/loader.cpp src/rendition.cpp  # Scheibe 31: und die Decks
+              src/core_deck.cpp src/core_keylock.cpp src/core_mix.cpp ${DECK_QUELLEN} src/loader.cpp src/rendition.cpp  # Scheibe 31: und die Decks
               src/core_hand.cpp src/hand_in.cpp  # Scheibe 35: Kern-Hand
-              stub/stretcher_stub.cpp)  # Keylock Task 2: core_deck.cpp ruft die Fabrik (Vertrag 13)
+              stub/stretcher_stub.cpp)  # Keylock Task 2: core_deck.cpp and core_keylock.cpp call die Fabrik (Vertrag 13)
 test_mutation(test_ausgang_mutation test_output CYPHERDJ_MUTATION_OHNE_RIEGEL)
 # Plan 2026-09-27 (Strudel Stufe 1), Fehlerfall: Erzeuger-Einsatz am Blockanfang statt am Sample des Beats.
 test_mutation(test_erzeuger_mutation test_generator CYPHERDJ_MUTATION_ERZ_BLOCKANFANG src/generator.cpp src/kit.cpp src/clock.cpp)
+# 8E-4d T2: kit voices of the Erzeuger with the per-event tail (WILL_FAIL): speed ignored (case a), choke across streams (case d)
+test_mutation(test_erzeuger_kitklang_speed_mutation test_generator_kitklang CYPHERDJ_MUTATION_ERZ_SPEED_IGNORIERT src/generator.cpp src/kit.cpp src/clock.cpp)
+test_mutation(test_erzeuger_kitklang_choke_mutation test_generator_kitklang CYPHERDJ_MUTATION_ERZ_CHOKE_FREMDER_STROM src/generator.cpp src/kit.cpp src/clock.cpp)
 # K2 Task 1.2, Fehlerfall: Kick-Auslöser am Blockanfang statt am Sample.
 test_mutation(test_erzeuger_duck_mutation test_generator_duck CYPHERDJ_MUTATION_DUCK_BLOCKANFANG src/generator.cpp src/kit.cpp src/clock.cpp)
 # Glanz 2.5.1 (F46), Fehlerfall: Erzeuger-Stimmen ohne Rampe an begin/end.
@@ -351,22 +371,22 @@ test_mutation(test_erzeuger_bk_zweiter_wechsel_leck_mutation test_generator_bk C
 test_mutation(test_erzeuger_bk_kappe_mutation test_generator_bk CYPHERDJ_MUTATION_ERZ_KAPPE_IGNORIERT src/generator.cpp src/kit.cpp src/clock.cpp)
 test_mutation(test_erzeuger_bk_kappe_nicht_aufgehoben_mutation test_generator_bk CYPHERDJ_MUTATION_ERZ_KAPPE_NICHT_AUFGEHOBEN src/generator.cpp src/kit.cpp src/clock.cpp)
 # Baukasten S3c Task 4: Kanal-Graph im Mixer. test_mixer_bk gegen diese Mutationen muss scheitern.
-test_mutation(test_mixer_bk_blende_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_KANAL_BLENDE_AUS src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_bk_klemme_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_KANAL_KLEMME_AUS src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_bk_takt_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_KANAL_TAKT_AUS src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_bk_doppel_alt_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_KANAL_DOPPEL_ALT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_blende_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_KANAL_BLENDE_AUS ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_klemme_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_KANAL_KLEMME_AUS ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_takt_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_KANAL_TAKT_AUS ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_doppel_alt_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_KANAL_DOPPEL_ALT ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 # Baukasten S6 Task 1: effect graphs on the send returns fx/3, fx/4. test_mixer_bk against these must fail.
-test_mutation(test_mixer_bk_send_rueckgabe_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_RUECKGABE_AUS src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_bk_send_rueckweg_ignoriert_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_RUECKWEG_IGNORIERT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_bk_send_rueckweg_w_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_RUECKWEG_W src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_bk_send_bus_vertauscht_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_BUS_VERTAUSCHT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_bk_send_blende_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_BLENDE_AUS src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_bk_send_klemme_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_KLEMME_AUS src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_bk_send_gate_wie_hall_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_GATE_WIE_HALL src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_send_rueckgabe_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_RUECKGABE_AUS ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_send_rueckweg_ignoriert_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_RUECKWEG_IGNORIERT ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_send_rueckweg_w_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_RUECKWEG_W ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_send_bus_vertauscht_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_BUS_VERTAUSCHT ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_send_blende_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_BLENDE_AUS ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_send_klemme_aus_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_KLEMME_AUS ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_bk_send_gate_wie_hall_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_GATE_WIE_HALL ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 # Baukasten S14: send graphs report their own knob rows (fx/3/bk, fx/4/bk). test_mixer_bk (w) must fail against each.
 foreach(mut NUTZT_DECK_REGLER ZEILE_VERTAUSCHT OHNE_REGLER WAECHTER_ALT)
   string(TOLOWER ${mut} mut_klein)
-  test_mutation(test_mixer_bk_send_${mut_klein}_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_${mut} src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+  test_mutation(test_mixer_bk_send_${mut_klein}_mutation test_mixer_bk CYPHERDJ_MUTATION_BK_SEND_${mut} ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 endforeach()
 # Baukasten S3b Task 1: Fehlerfälle des Graph-Werks (test_graph_factory).
 test_mutation(test_graph_werk_ohne_stehlen_mutation test_graph_factory CYPHERDJ_MUTATION_GW_OHNE_STEHLEN src/graph_factory.cpp)
@@ -457,87 +477,91 @@ test_mutation(test_selbstwaechter_mutation_rand test_self_guard CYPHERDJ_MUTATIO
 # Mutation muss scheitern.
 kern_mutation(cypherdj-kern-mutation-hand CYPHERDJ_MUTATION_HAND_BLOCKANFANG)
 test_mutation(test_kern_hand_mutation test_core_hand CYPHERDJ_MUTATION_HAND_BLOCKANFANG
-              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp ${ARR_QUELLEN} src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp src/parts.cpp src/click.cpp src/tempo_plan.cpp src/clock.cpp
-              src/core_deck.cpp src/core_mix.cpp src/deck.cpp src/loader.cpp src/rendition.cpp  # Scheibe 31
+              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_commands25.cpp src/core_melden.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp src/core_arr_rec.cpp ${ARR_QUELLEN} ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp src/parts.cpp src/click.cpp src/tempo_plan.cpp src/clock.cpp
+              src/core_deck.cpp src/core_keylock.cpp src/core_mix.cpp ${DECK_QUELLEN} src/loader.cpp src/rendition.cpp  # Scheibe 31
               src/core_hand.cpp src/hand_in.cpp  # Scheibe 35
               stub/stretcher_stub.cpp)  # Keylock Task 2: Fabrik ohne Rubber Band
 # Scheibe 25, Fehlerfall der Abnahme „Limiter im Master“ (MVP, Lücken und Entscheide): Master ohne Limiter. test_limiter25
 # gegen diese Mutation muss scheitern (heißes Signal über −1 dBTP); cypherdj-kern-mutation-limiter für die Messung an der
 # Fassung (tests/limiter/).
 kern_mutation(cypherdj-kern-mutation-limiter CYPHERDJ_MUTATION_OHNE_LIMITER)
-test_mutation(test_limiter25_mutation test_limiter25 CYPHERDJ_MUTATION_OHNE_LIMITER src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_limiter25_mutation test_limiter25 CYPHERDJ_MUTATION_OHNE_LIMITER ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 # K2 Task 1.5: Duck ohne Wirkung auf den Kanälen. test_mixer_duck (vom Glob angelegt) gegen diese Mutation muss scheitern.
-test_mutation(test_mixer_duck_mutation test_mixer_duck CYPHERDJ_MUTATION_DUCK_AUS src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_duck_mutation test_mixer_duck CYPHERDJ_MUTATION_DUCK_AUS ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 # Sleep state of silent strips: without the ruhig() and holder checks only the zero input decides, so a strip with a colour tail or a
 # noise colour move sleeps although it makes sound. test_mixer_sleep (from the glob) against this mutation must fail.
-test_mutation(test_mixer_schlaf_mutation test_mixer_sleep CYPHERDJ_MUTATION_SCHLAF_OHNE_RUHIG src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_schlaf_mutation test_mixer_sleep CYPHERDJ_MUTATION_SCHLAF_OHNE_RUHIG ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 # K2 Task 2.2: Rückweg fx/2 ohne Hall in der Summe. test_mixer_reverb (vom Glob angelegt) gegen diese Mutation muss scheitern.
-test_mutation(test_mixer_hall_mutation test_mixer_reverb CYPHERDJ_MUTATION_HALL_TOT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_hall_mutation test_mixer_reverb CYPHERDJ_MUTATION_HALL_TOT ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 # FX3 (insert on fx/3): each failure case below must turn test_mixer_fx3 red.
 foreach(mut OHNE_BLENDE OHNE_RUECKFALL KOPIE OHNE_XFADER SCHLAF_BLENDE_UEBERSEHEN)
   string(TOLOWER ${mut} mut_klein)
-  test_mutation(test_mixer_fx3_${mut_klein}_mutation test_mixer_fx3 CYPHERDJ_MUTATION_FX3_${mut} src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+  test_mutation(test_mixer_fx3_${mut_klein}_mutation test_mixer_fx3 CYPHERDJ_MUTATION_FX3_${mut} ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 endforeach()
 # Container core K0: the console oracle prints the rustc version of the hall and compressor libraries in its toolchain string.
 if(TARGET test_mixer_orakel)
   target_compile_definitions(test_mixer_orakel PRIVATE CYPHERDJ_RUSTC_VERSION="${GOLDEN_RUSTC_VERSION}")
 endif()
+# The production render oracle carries the same toolchain guard (tests/toolchain_text.h).
+if(TARGET test_render_production_bit_exact)
+  target_compile_definitions(test_render_production_bit_exact PRIVATE CYPHERDJ_RUSTC_VERSION="${GOLDEN_RUSTC_VERSION}")
+endif()
 # Package 1.15 task A3: gate and utility in the channel strip. Each test against its mutation must fail (WILL_FAIL):
 #   gate behind the compressor (G5), sidechain key = the own input (G3), utility called although neutral (U1 only: a neutral call is
 #   bit-identical to the input, so the golden digest cannot see it; measured 2026-11-03),
 #   mix-tool slots not carried on at the end of the block (review obligation 1).
-test_mutation(test_mixer_gate_nach_komp_mutation test_mixer_gate CYPHERDJ_MUTATION_GATE_NACH_KOMP src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_gate_sc_eigen_mutation test_mixer_gate CYPHERDJ_MUTATION_GATE_SC_EIGEN src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_utility_immer_mutation test_mixer_utility CYPHERDJ_MUTATION_UTIL_IMMER src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_wz_nachfuehren_mutation test_mixer_wz_track CYPHERDJ_MUTATION_WZ_OHNE_NACHFUEHREN src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_gate_nach_komp_mutation test_mixer_gate CYPHERDJ_MUTATION_GATE_NACH_KOMP ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_gate_sc_eigen_mutation test_mixer_gate CYPHERDJ_MUTATION_GATE_SC_EIGEN ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_utility_immer_mutation test_mixer_utility CYPHERDJ_MUTATION_UTIL_IMMER ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_wz_nachfuehren_mutation test_mixer_wz_track CYPHERDJ_MUTATION_WZ_OHNE_NACHFUEHREN ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 # A3 fix round (reviews of 2026-11-03): each of these was a mutation the first version's tests let through.
-test_mutation(test_mixer_utility_gate_ohne_guard_mutation test_mixer_utility CYPHERDJ_MUTATION_GATE_OHNE_GUARD src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_gate_start_zu_mutation test_mixer_gate CYPHERDJ_MUTATION_GATE_START_ZU src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_gate_kein_reset_mutation test_mixer_gate CYPHERDJ_MUTATION_GATE_KEIN_RESET src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_gate_f01_ohne_werkzeuge_mutation test_mixer_gate CYPHERDJ_MUTATION_F01_OHNE_WERKZEUGE src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_gate_wz_wert_nur_w_mutation test_mixer_gate CYPHERDJ_MUTATION_WZ_WERT_NUR_W src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_gate_util_nach_gate_mutation test_mixer_gate CYPHERDJ_MUTATION_UTIL_NACH_GATE src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_wz_felder_hold_attack_mutation test_mixer_wz_fields CYPHERDJ_MUTATION_WZ_HOLD_ATTACK_VERTAUSCHT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_wz_felder_phaser_dc_mutation test_mixer_wz_fields CYPHERDJ_MUTATION_WZ_PHASER_DC_VERTAUSCHT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_gate_leeren_vor_setze_mutation test_mixer_gate CYPHERDJ_MUTATION_GATE_LEEREN_VOR_SETZE src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_gate_f01_ohne_gate_mutation test_mixer_gate CYPHERDJ_MUTATION_F01_OHNE_GATE src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_utility_gate_ohne_guard_mutation test_mixer_utility CYPHERDJ_MUTATION_GATE_OHNE_GUARD ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_gate_start_zu_mutation test_mixer_gate CYPHERDJ_MUTATION_GATE_START_ZU ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_gate_kein_reset_mutation test_mixer_gate CYPHERDJ_MUTATION_GATE_KEIN_RESET ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_gate_f01_ohne_werkzeuge_mutation test_mixer_gate CYPHERDJ_MUTATION_F01_OHNE_WERKZEUGE ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_gate_wz_wert_nur_w_mutation test_mixer_gate CYPHERDJ_MUTATION_WZ_WERT_NUR_W ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_gate_util_nach_gate_mutation test_mixer_gate CYPHERDJ_MUTATION_UTIL_NACH_GATE ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_wz_felder_hold_attack_mutation test_mixer_wz_fields CYPHERDJ_MUTATION_WZ_HOLD_ATTACK_VERTAUSCHT ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_wz_felder_phaser_dc_mutation test_mixer_wz_fields CYPHERDJ_MUTATION_WZ_PHASER_DC_VERTAUSCHT ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_gate_leeren_vor_setze_mutation test_mixer_gate CYPHERDJ_MUTATION_GATE_LEEREN_VOR_SETZE ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_gate_f01_ohne_gate_mutation test_mixer_gate CYPHERDJ_MUTATION_F01_OHNE_GATE ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 # Package 1.15 task A4: multiband compressor on the buses. Each of these must turn exactly the named test red:
 #   the three the task names (bands in the wrong order, makeup applied when bypassed, crossfade length 0) and the ones the A3 reviews call for:
 #   field constants swapped, D1 order (before the utility, behind the fader), D6 no reset on the way back, D9 slot value only, F01 guard
 #   without the multiband, and a multiband that swallows a NaN. The index guard (mb_[k - 14] for a source) has no registered mutant: its
 #   error case is undefined behaviour, shown by hand under CYPHERDJ_SANITIZE (CYPHERDJ_MUTATION_MB_OHNE_GUARD).
-test_mutation(test_mixer_multiband_baender_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_BAENDER_VERTAUSCHT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_makeup_umgehen_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_MAKEUP_BEI_UMGEHEN src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_ausgleich_aus_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_AUSGLEICH_AUS src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)   # mb-ausgleich fix: M3b
-test_mutation(test_mixer_multiband_blende_null_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_BLENDE_NULL src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_vor_util_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_VOR_UTIL src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_nach_fader_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_NACH_FADER src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_kein_reset_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_KEIN_RESET src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_f01_ohne_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_F01_OHNE src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_nan_verschluckt_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_NAN_VERSCHLUCKT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_wz_wert_nur_w_mutation test_mixer_multiband CYPHERDJ_MUTATION_WZ_WERT_NUR_W src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_wz_felder_mb_grenzen_mutation test_mixer_wz_fields CYPHERDJ_MUTATION_MB_GRENZEN_VERTAUSCHT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_wz_felder_mb_attack_release_mutation test_mixer_wz_fields CYPHERDJ_MUTATION_MB_ATTACK_RELEASE_VERTAUSCHT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_baender_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_BAENDER_VERTAUSCHT ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_makeup_umgehen_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_MAKEUP_BEI_UMGEHEN ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_ausgleich_aus_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_AUSGLEICH_AUS ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)   # mb-ausgleich fix: M3b
+test_mutation(test_mixer_multiband_blende_null_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_BLENDE_NULL ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_vor_util_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_VOR_UTIL ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_nach_fader_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_NACH_FADER ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_kein_reset_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_KEIN_RESET ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_f01_ohne_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_F01_OHNE ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_nan_verschluckt_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_NAN_VERSCHLUCKT ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_wz_wert_nur_w_mutation test_mixer_multiband CYPHERDJ_MUTATION_WZ_WERT_NUR_W ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_wz_felder_mb_grenzen_mutation test_mixer_wz_fields CYPHERDJ_MUTATION_MB_GRENZEN_VERTAUSCHT ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_wz_felder_mb_attack_release_mutation test_mixer_wz_fields CYPHERDJ_MUTATION_MB_ATTACK_RELEASE_VERTAUSCHT ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 # A4 M5 fix (crossover change by crossfade of two objects): the old behaviour, the dynamics not handed over, the newest target lost.
-test_mutation(test_mixer_multiband_grenze_sofort_mutation test_mixer_multiband_limits CYPHERDJ_MUTATION_MB_GRENZE_SOFORT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_dynamik_nicht_kopiert_mutation test_mixer_multiband_limits CYPHERDJ_MUTATION_MB_DYNAMIK_NICHT_KOPIERT src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_vormerken_verloren_mutation test_mixer_multiband_limits CYPHERDJ_MUTATION_MB_VORMERKEN_VERLOREN src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_grenze_sofort_mutation test_mixer_multiband_limits CYPHERDJ_MUTATION_MB_GRENZE_SOFORT ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_dynamik_nicht_kopiert_mutation test_mixer_multiband_limits CYPHERDJ_MUTATION_MB_DYNAMIK_NICHT_KOPIERT ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_vormerken_verloren_mutation test_mixer_multiband_limits CYPHERDJ_MUTATION_MB_VORMERKEN_VERLOREN ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 # fix round 1: the warm-up must not restart at every new target; the guard must reset the second object too; the dynamics are carried over whole
-test_mutation(test_mixer_multiband_warm_neu_start_mutation test_mixer_multiband_limits CYPHERDJ_MUTATION_MB_WARM_NEU_START src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_f01_nur_erstes_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_F01_NUR_ERSTES src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_dynamik_nur_rampen_mutation test_mixer_multiband_limits CYPHERDJ_MUTATION_MB_DYNAMIK_NUR_RAMPEN src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_warm_neu_start_mutation test_mixer_multiband_limits CYPHERDJ_MUTATION_MB_WARM_NEU_START ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_f01_nur_erstes_mutation test_mixer_multiband CYPHERDJ_MUTATION_MB_F01_NUR_ERSTES ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_dynamik_nur_rampen_mutation test_mixer_multiband_limits CYPHERDJ_MUTATION_MB_DYNAMIK_NUR_RAMPEN ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 # fix round 2: the warm-up rule (anchor, both crossovers, big steps only pending)
-test_mutation(test_mixer_multiband_klass_nur_tief_mutation test_mixer_multiband_run_in CYPHERDJ_MUTATION_MB_KLASSE_NUR_TIEF src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_vergleich_letztes_ziel_mutation test_mixer_multiband_run_in CYPHERDJ_MUTATION_MB_VERGLEICH_LETZTES_ZIEL src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_gross_angewendet_mutation test_mixer_multiband_run_in CYPHERDJ_MUTATION_MB_GROSS_ANGEWENDET src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_multiband_einlauf_warm_neu_start_mutation test_mixer_multiband_run_in CYPHERDJ_MUTATION_MB_WARM_NEU_START src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_klass_nur_tief_mutation test_mixer_multiband_run_in CYPHERDJ_MUTATION_MB_KLASSE_NUR_TIEF ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_vergleich_letztes_ziel_mutation test_mixer_multiband_run_in CYPHERDJ_MUTATION_MB_VERGLEICH_LETZTES_ZIEL ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_gross_angewendet_mutation test_mixer_multiband_run_in CYPHERDJ_MUTATION_MB_GROSS_ANGEWENDET ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_multiband_einlauf_warm_neu_start_mutation test_mixer_multiband_run_in CYPHERDJ_MUTATION_MB_WARM_NEU_START ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 # Package 1.15 task A5a: the latency account. Each of these must turn test_mixer_latency_account red (WILL_FAIL):
 #   the four the task names (PFL ring without + L, metronome undelayed, bus_sum_ not merged, the merge in front of the hall return), a ring
 #   read one sample off, (fix round 1) the clamp removed, the same value clearing the lines, no check in front of the metronome line, the PFL ring not
 #   cleared by F01, the send-graph return after the merge, a PFL ring sized for vh = 84, a PFL ring that was not enlarged (stable red only through the wrong delay; under CYPHERDJ_SANITIZE the bounds check aborts), and the F01 guard without the delay lines / without the check in front of them.
 foreach(mut F01_PFL_RING_AUCH_L0 PFL_RING_VH84 KLEMME_AUS GLEICHER_WERT_LEERT METRO_OHNE_PRUEFUNG F01_OHNE_PFL_RING SEND_NACH_MERGE PFL_RING_KLEIN PFL_OHNE_L METRO_OHNE BUS_SUM_UEBERSPRUNGEN MERGE_VOR_HALL RING_PLUS_EINS F01_OHNE_RINGE F01_ERST_NACH_RING)
   string(TOLOWER ${mut} mut_klein)
-  test_mutation(test_mixer_latenzkonto_${mut_klein}_mutation test_mixer_latency_account CYPHERDJ_MUTATION_LATENZ_${mut} src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+  test_mutation(test_mixer_latenzkonto_${mut_klein}_mutation test_mixer_latency_account CYPHERDJ_MUTATION_LATENZ_${mut} ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 endforeach()
 # Package 1.15 task A5b: the channel limiter. Each of these must turn test_mixer_channel_limiter red (WILL_FAIL): the limiter in front of the fader (L3, L7), no crossfade
 #   (L5), lim/an 0 without the delay (the task names A5a's test_mixer_latency_account C1; it is also red here via L2/L4), the F01 guard without the limiter reset (F), the
@@ -545,44 +569,60 @@ endforeach()
 #   Fix round 1: no leeren() on the switch-off (R), warm-up of L/2 (L5 fine), all buses on lim_[0] (I), an overshoot window a crossfade longer (U), a reduction reported in the warm-up (W).
 foreach(mut VOR_FADER BLENDE_NULL F01_OHNE DECKE_EINMAL RED_BEI_AUS L_OHNE_ECHTSPITZE WARM_OHNE AUS_OHNE_VERZOEGERUNG AUS_OHNE_LEEREN WARM_HALB GETEILT FENSTER_LANG RED_WARM)
   string(TOLOWER ${mut} mut_klein)
-  test_mutation(test_mixer_kanal_limiter_${mut_klein}_mutation test_mixer_channel_limiter CYPHERDJ_MUTATION_LIM_${mut} src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+  test_mutation(test_mixer_kanal_limiter_${mut_klein}_mutation test_mixer_channel_limiter CYPHERDJ_MUTATION_LIM_${mut} ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 endforeach()
-test_mutation(test_mixer_latenzkonto_lim_aus_ohne_verzoegerung_mutation test_mixer_latency_account CYPHERDJ_MUTATION_LIM_AUS_OHNE_VERZOEGERUNG src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_latenzkonto_lim_aus_ohne_verzoegerung_mutation test_mixer_latency_account CYPHERDJ_MUTATION_LIM_AUS_OHNE_VERZOEGERUNG ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 # K2 Task 3.3: Kleber in der Summe abgeschaltet. test_mixer_glue (vom Glob angelegt) gegen diese Mutation muss scheitern.
-test_mutation(test_mixer_kleber_mutation test_mixer_glue CYPHERDJ_MUTATION_KLEBER_AUS src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_kleber_in_summe_mutation test_mixer_glue CYPHERDJ_MUTATION_KLEBER_IN_SUMME src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_kleber_mutation test_mixer_glue CYPHERDJ_MUTATION_KLEBER_AUS ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_kleber_in_summe_mutation test_mixer_glue CYPHERDJ_MUTATION_KLEBER_IN_SUMME ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 # K2 Umbau: Kleber beim Ausschalten sofort überspringen (Gain-Stufe). test_mixer_glue (Fall i) muss dagegen scheitern.
-test_mutation(test_mixer_kleber_sofort_aus_mutation test_mixer_glue CYPHERDJ_MUTATION_KLEBER_SOFORT_AUS src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_kleber_sofort_aus_mutation test_mixer_glue CYPHERDJ_MUTATION_KLEBER_SOFORT_AUS ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 # K2 Task 1.5: Kern-Verdrahtung. Der Auslöser geht ohne Sample-Versatz an den Mixer; test_core_duck muss scheitern.
 test_mutation(test_kern_duck_mutation test_core_duck CYPHERDJ_MUTATION_DUCK_VERSATZ_NULL
-              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp ${ARR_QUELLEN} src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp src/parts.cpp src/click.cpp src/tempo_plan.cpp src/clock.cpp
-              src/core_deck.cpp src/core_mix.cpp src/deck.cpp src/loader.cpp src/rendition.cpp
-              src/core_hand.cpp src/hand_in.cpp src/arr_playback.cpp
+              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_commands25.cpp src/core_melden.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp src/core_arr_rec.cpp ${ARR_QUELLEN} ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp src/parts.cpp src/click.cpp src/tempo_plan.cpp src/clock.cpp
+              src/core_deck.cpp src/core_keylock.cpp src/core_mix.cpp ${DECK_QUELLEN} src/loader.cpp src/rendition.cpp
+              src/core_hand.cpp src/hand_in.cpp ${ARR_WIEDERGABE_QUELLEN}
               stub/stretcher_stub.cpp)
 # Scheibe 25: test_mixer am Mixer ohne Limiter (siehe oben beim Einsammeln der Tests); kein WILL_FAIL.
-add_executable(test_mixer tests/test_mixer.cpp src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+add_executable(test_mixer tests/test_mixer.cpp ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 target_include_directories(test_mixer PRIVATE include tests)
 target_compile_definitions(test_mixer PRIVATE CYPHERDJ_MUTATION_OHNE_LIMITER=1)
 target_link_libraries(test_mixer PRIVATE cypherdj::dsp cypherdj::stellwerk cypherdj_dsp_messer)
 add_test(NAME test_mixer COMMAND test_mixer)
 # Container core K3 (F3): the previewer service. mixer.cpp mutated as its own object before the library: the preview goes into the master sum instead of the PFL sum,
 # test_core_prelisten (master exactly 0) must fail.
-add_executable(test_kern_vorhoeren_mutation tests/test_core_prelisten.cpp src/mixer.cpp src/stream_comp.cpp)
+add_executable(test_kern_vorhoeren_mutation tests/test_core_prelisten.cpp ${MIXER_QUELLEN} src/stream_comp.cpp)
 target_include_directories(test_kern_vorhoeren_mutation PRIVATE include tests)
 target_compile_definitions(test_kern_vorhoeren_mutation PRIVATE CYPHERDJ_MUTATION_VORHOER_AUF_MASTER=1 CYPHERDJ_DJK="${DJK}")
 target_link_libraries(test_kern_vorhoeren_mutation PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)
 add_test(NAME test_kern_vorhoeren_mutation COMMAND test_kern_vorhoeren_mutation)
 set_tests_properties(test_kern_vorhoeren_mutation PROPERTIES WILL_FAIL TRUE)
 # Container core K3 (D-K5): the production sum bypasses its hidden strip (into the master sum); the set digest of the K0 reference must change.
-add_executable(test_render_produktion_bitgleich_mutation tests/test_render_production_bit_exact.cpp src/mixer.cpp src/stream_comp.cpp)
+add_executable(test_render_produktion_bitgleich_mutation tests/test_render_production_bit_exact.cpp ${MIXER_QUELLEN} src/stream_comp.cpp)
 target_include_directories(test_render_produktion_bitgleich_mutation PRIVATE include tests)
-target_compile_definitions(test_render_produktion_bitgleich_mutation PRIVATE CYPHERDJ_MUTATION_PRODUKTION_OHNE_ZUG=1 CYPHERDJ_DJK="${DJK}")
+target_compile_definitions(test_render_produktion_bitgleich_mutation PRIVATE CYPHERDJ_MUTATION_PRODUKTION_OHNE_ZUG=1 CYPHERDJ_DJK="${DJK}"
+                           CYPHERDJ_RUSTC_VERSION="${GOLDEN_RUSTC_VERSION}")
 target_link_libraries(test_render_produktion_bitgleich_mutation PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)
 add_test(NAME test_render_produktion_bitgleich_mutation COMMAND test_render_produktion_bitgleich_mutation)
 set_tests_properties(test_render_produktion_bitgleich_mutation PROPERTIES WILL_FAIL TRUE)
+# Toolchain guard of that oracle: the same test compiled as if the digests came from another toolchain (CYPHERDJ_ORAKEL_KETTE_FREMD). It must say
+# "NOT bit-exact", take the tolerance branch and pass on the sums at 1e-4 (the program asserts all three); with the production mutation on top the sums must move beyond that tolerance and the run must fail.
+add_executable(test_render_produktion_fremde_kette tests/test_render_production_bit_exact.cpp)
+target_include_directories(test_render_produktion_fremde_kette PRIVATE include tests)
+target_compile_definitions(test_render_produktion_fremde_kette PRIVATE CYPHERDJ_ORAKEL_KETTE_FREMD=1 CYPHERDJ_DJK="${DJK}"
+                           CYPHERDJ_RUSTC_VERSION="${GOLDEN_RUSTC_VERSION}")
+target_link_libraries(test_render_produktion_fremde_kette PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)
+add_test(NAME test_render_produktion_fremde_kette COMMAND test_render_produktion_fremde_kette)   # judged by its exit code (no PASS_REGULAR_EXPRESSION: it would hide the sums check)
+add_executable(test_render_produktion_fremde_kette_mutation tests/test_render_production_bit_exact.cpp ${MIXER_QUELLEN} src/stream_comp.cpp)
+target_include_directories(test_render_produktion_fremde_kette_mutation PRIVATE include tests)
+target_compile_definitions(test_render_produktion_fremde_kette_mutation PRIVATE CYPHERDJ_MUTATION_PRODUKTION_OHNE_ZUG=1 CYPHERDJ_ORAKEL_KETTE_FREMD=1
+                           CYPHERDJ_DJK="${DJK}" CYPHERDJ_RUSTC_VERSION="${GOLDEN_RUSTC_VERSION}")
+target_link_libraries(test_render_produktion_fremde_kette_mutation PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)
+add_test(NAME test_render_produktion_fremde_kette_mutation COMMAND test_render_produktion_fremde_kette_mutation)
+set_tests_properties(test_render_produktion_fremde_kette_mutation PROPERTIES WILL_FAIL TRUE)
 # Scheibe 25: Master-Limiter an einer echten Fassung (Werkzeug, kein Test; tests/limiter/measure.sh)
 foreach(v IN ITEMS kern_limiter_fassung kern_limiter_fassung_ohne)
-  add_executable(${v} tests/limiter/limiter_rendition.cpp src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+  add_executable(${v} tests/limiter/limiter_rendition.cpp ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
   target_include_directories(${v} PRIVATE include)
   target_link_libraries(${v} PRIVATE cypherdj::dsp cypherdj::stellwerk cypherdj_dsp_messer)
 endforeach()
@@ -591,6 +631,12 @@ target_compile_definitions(kern_limiter_fassung_ohne PRIVATE CYPHERDJ_MUTATION_O
 # tests/target/kosten25.sh). Liegt in einem Unterordner, den das Einsammeln der Tests nicht erfasst.
 add_executable(kern_kosten25 tests/cost/cost25.cpp)
 target_link_libraries(kern_kosten25 PRIVATE cypherdj_kernbib)
+# The positive probe of the cost tool (the layout rows must be started by the core, 300 cycles each). _gruen: the shipped layouts must pass (exit 0).
+# _rot: the same file with deck/1/gate/an renamed to erz/1/gate/an (a strip the console no longer has) must make the probe tear (typisch and voll: 2 rows).
+add_test(NAME kern_kosten25_probe_gruen COMMAND kern_kosten25 300)
+add_test(NAME kern_kosten25_probe_rot COMMAND sh -c
+  "sed 's#^zeile deck/1/gate/an#zeile erz/1/gate/an#' ${CMAKE_CURRENT_SOURCE_DIR}/tests/target/werkzeug_layouts.txt > falsche_layouts.txt && $<TARGET_FILE:kern_kosten25> 300 falsche_layouts.txt")
+set_tests_properties(kern_kosten25_probe_rot PROPERTIES PASS_REGULAR_EXPRESSION "POSITIVPROBE GERISSEN: 2 layout rows")
 
 # Scheibe 31: Selbsttest der Klick-Fassung (tests/deck/click_rendition.py, das Material der Deck-Tests und der Abnahme).
 # Das python3 aus dem PATH (System, mit numpy) vorgeben: seit 2026-10-03 liegt ein uv-Python 3.11 ohne numpy in
@@ -607,15 +653,15 @@ add_test(NAME test_klick_fassung COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_S
 add_test(NAME test_ziel_lauf COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/deck/test_target_run.py)
 # Scheibe 31, Fehlerfall des Drift-Messers (wie 03 Probe 4a --drift 1e-5): Lesekopf 1e-5 zu schnell. test_deck gegen die
 # Mutation muss scheitern; der Kern damit ist das Gegenstück für den Drift-Lauf am Ziel.
-test_mutation(test_deck_mutation test_deck CYPHERDJ_MUTATION_DECK_DRIFT src/deck.cpp src/rendition.cpp src/clock.cpp)  # Welle 3: deck.cpp liest die Karte
+test_mutation(test_deck_mutation test_deck CYPHERDJ_MUTATION_DECK_DRIFT ${DECK_QUELLEN} src/rendition.cpp src/clock.cpp)  # Welle 3: deck.cpp liest die Karte
 # Plan Grid, Fehlerfall: setze_raster verschiebt nur die Linien, nicht den Ton (der Quell-Beat unter dem Kopf springt).
-test_mutation(test_deck_raster_mutation test_deck CYPHERDJ_MUTATION_RASTER_OHNE_KOPF src/deck.cpp src/rendition.cpp src/clock.cpp)  # Welle 3: deck.cpp liest die Karte
+test_mutation(test_deck_raster_mutation test_deck CYPHERDJ_MUTATION_RASTER_OHNE_KOPF ${DECK_QUELLEN} src/rendition.cpp src/clock.cpp)  # Welle 3: deck.cpp liest die Karte
 # Welle 2 F10, Fehlerfall: Start aus dem Stand ohne Einblende. test_deck gegen diese Mutation muss scheitern.
-test_mutation(test_deck_ein_mutation test_deck CYPHERDJ_MUTATION_DECK_OHNE_EIN src/deck.cpp src/rendition.cpp src/clock.cpp)  # Welle 3: deck.cpp liest die Karte
+test_mutation(test_deck_ein_mutation test_deck CYPHERDJ_MUTATION_DECK_OHNE_EIN ${DECK_QUELLEN} src/rendition.cpp src/clock.cpp)  # Welle 3: deck.cpp liest die Karte
 # Welle 3 Task 1, Fehlerfall: Deck liest ein Frame je Sample wie bis Welle 2, das Tempo zählt nicht. test_deck_varispeed muss scheitern.
-test_mutation(test_deck_varispeed_mutation test_deck_varispeed CYPHERDJ_MUTATION_DECK_VARISPEED_STARR src/deck.cpp src/rendition.cpp src/clock.cpp)
+test_mutation(test_deck_varispeed_mutation test_deck_varispeed CYPHERDJ_MUTATION_DECK_VARISPEED_STARR ${DECK_QUELLEN} src/rendition.cpp src/clock.cpp)
 # Hörbares Ziehen (Scrub), Fehlerfall: die Leseposition springt je Block auf die Hand, keine stetige Rate. test_deck_scrub muss scheitern.
-test_mutation(test_deck_scrub_mutation test_deck_scrub CYPHERDJ_MUTATION_SCRUB_OHNE_GLAETTUNG src/deck.cpp src/rendition.cpp src/clock.cpp)
+test_mutation(test_deck_scrub_mutation test_deck_scrub CYPHERDJ_MUTATION_SCRUB_OHNE_GLAETTUNG ${DECK_QUELLEN} src/rendition.cpp src/clock.cpp)
 
 # Keylock in Echtzeit, Task 1 (Plan 2026-10-06-keylock-echtzeit.md): Dehner. Der Stub (außerhalb von src/, Vertrag 13)
 # liefert die Fabrik ohne Rubber Band; sein Test bindet NICHT stretcher.cpp.
@@ -695,15 +741,15 @@ kern_mutation(cypherdj-kern-mutation-drift CYPHERDJ_MUTATION_DECK_DRIFT)
 # Mutation muss scheitern (Klick und Quittung 2 am Blockanfang); der Kern damit fährt start_quell_beat rot.
 kern_mutation(cypherdj-kern-mutation-start CYPHERDJ_MUTATION_START_BLOCKANFANG)
 test_mutation(test_kern_deck_mutation test_core_deck CYPHERDJ_MUTATION_START_BLOCKANFANG
-              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp ${ARR_QUELLEN} src/core_deck.cpp src/core_mix.cpp src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp src/parts.cpp src/click.cpp
-              src/tempo_plan.cpp src/clock.cpp src/deck.cpp src/loader.cpp src/rendition.cpp src/core_hand.cpp src/hand_in.cpp
+              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_commands25.cpp src/core_melden.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp src/core_arr_rec.cpp ${ARR_QUELLEN} src/core_deck.cpp src/core_keylock.cpp src/core_mix.cpp ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp src/parts.cpp src/click.cpp
+              src/tempo_plan.cpp src/clock.cpp ${DECK_QUELLEN} src/loader.cpp src/rendition.cpp src/core_hand.cpp src/hand_in.cpp
               stub/stretcher_stub.cpp)  # Keylock Task 2: Fabrik ohne Rubber Band
 # Scheibe 31: Vergleichsmessung der Zykluskosten ohne JACK mit vier spielenden Decks (kein Test; die Messung im Callback
 # macht tests/deck/target_run.py --art cost).
 add_executable(kern_kosten31 tests/cost/cost31.cpp)
 target_link_libraries(kern_kosten31 PRIVATE cypherdj_kernbib)
 # Hörbares Ziehen, Fehlerfall der Messung am Master: die Position springt je Zyklus auf die Hand. test_core_deck_scrub_measurement muss scheitern.
-add_executable(test_kern_deck_scrub_messung_mutation tests/test_core_deck_scrub_measurement.cpp src/deck.cpp)
+add_executable(test_kern_deck_scrub_messung_mutation tests/test_core_deck_scrub_measurement.cpp ${DECK_QUELLEN})
 target_include_directories(test_kern_deck_scrub_messung_mutation PRIVATE include tests)
 target_compile_definitions(test_kern_deck_scrub_messung_mutation PRIVATE CYPHERDJ_MUTATION_SCRUB_OHNE_GLAETTUNG=1 CYPHERDJ_DJK="${DJK}")
 target_link_libraries(test_kern_deck_scrub_messung_mutation PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)
@@ -758,9 +804,9 @@ endif()
 # Scheibe 35, Fehlerfall der Abnahme (Plan 35 E2): das MIDI-Ereignis wirkt am Anfang des Folgeblocks statt an seinem
 # Versatz (sample = s0 + n, wie 19 M01). test_core_midi gegen diese Mutation muss scheitern (Griff bei 142 848 statt
 # 142 777); cypherdj-kern-mutation-folgeblock ist der Kern für den Fehlerfall am Ziel.
-set(KERN_QUELLEN35_OHNE_DEHNER src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp ${ARR_QUELLEN} src/core_deck.cpp src/core_mix.cpp src/core_hand.cpp src/hand_in.cpp src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp
-    src/parts.cpp src/click.cpp src/tempo_plan.cpp src/clock.cpp src/deck.cpp src/loader.cpp src/rendition.cpp)
-# Keylock Task 2 (Vertrag 13): core_deck.cpp ruft die Fabrik dehner_neu; ohne Rubber Band liefert der Stub nullptr.
+set(KERN_QUELLEN35_OHNE_DEHNER src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_commands25.cpp src/core_melden.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp src/core_arr_rec.cpp ${ARR_QUELLEN} src/core_deck.cpp src/core_keylock.cpp src/core_mix.cpp src/core_hand.cpp src/hand_in.cpp ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp
+    src/parts.cpp src/click.cpp src/tempo_plan.cpp src/clock.cpp ${DECK_QUELLEN} src/loader.cpp src/rendition.cpp)
+# Keylock Task 2 (Vertrag 13): core_deck.cpp and core_keylock.cpp rufen die Fabrik dehner_neu; ohne Rubber Band liefert der Stub nullptr.
 set(KERN_QUELLEN35 ${KERN_QUELLEN35_OHNE_DEHNER} stub/stretcher_stub.cpp)
 kern_mutation(cypherdj-kern-mutation-folgeblock CYPHERDJ_MUTATION_HAND_FOLGEBLOCK)
 # K9: the envelope ring slots of the containers C and D swapped: test_core_hulls case 9 must turn red
@@ -768,13 +814,13 @@ test_mutation(test_kern_huellen_slot_c_vertauscht_mutation test_core_hulls CYPHE
 test_mutation(test_kern_midi_mutation test_core_midi CYPHERDJ_MUTATION_HAND_FOLGEBLOCK ${KERN_QUELLEN35})
 # D1 K1 / K3: rueck_erz_4 reaches no stream; with the return added into stream 4 test_core_rueck_erz4 must fail
 test_mutation(test_kern_rueck_erz4_mutation test_core_rueck_erz4 CYPHERDJ_MUTATION_ARR_RUECK_ERZ4 ${KERN_QUELLEN35}
-              src/arr_playback.cpp)
+              ${ARR_WIEDERGABE_QUELLEN})
 # D1 K1 Review: ARR_ALT ohne Platz bei vollem Ereignisring (verloren wie melde); test_core_arr Fall 10 muss scheitern
 test_mutation(test_kern_arr_ring_mutation test_core_arr CYPHERDJ_MUTATION_ARR_ALT_OHNE_PLATZ ${KERN_QUELLEN35}
-              src/arr_playback.cpp)
+              ${ARR_WIEDERGABE_QUELLEN})
 # D1 K1 Review: ein wartender Start, der ohne Einsatz endet, bliebe ohne Endquittung; test_core_arr Fall 11 muss scheitern
 test_mutation(test_kern_arr_quittung_mutation test_core_arr CYPHERDJ_MUTATION_ARR_START_ID_UEBERSCHRIEBEN ${KERN_QUELLEN35}
-              src/arr_playback.cpp)
+              ${ARR_WIEDERGABE_QUELLEN})
 test_mutation(test_kern_erzeuger_mutation test_core_generator CYPHERDJ_MUTATION_ERZ_BLOCKANFANG ${KERN_QUELLEN35})
 # Plan fx-wege Slice 2, Fehlerfall der Reihenfolge: FX2 liefe vor FX1. test_core_fx (Fall 8) muss dagegen scheitern.
 test_mutation(test_kern_fx_reihenfolge_mutation test_core_fx CYPHERDJ_MUTATION_FX_EINHEITEN_VERTAUSCHT ${KERN_QUELLEN35})
@@ -1182,23 +1228,25 @@ test_mutation(test_arr_gruppen_cue_aus_mutation test_arr_groups_cue CYPHERDJ_MUT
 test_mutation(test_arr_gruppen_cue_nach_fader_mutation test_arr_groups_cue CYPHERDJ_MUTATION_ARR_GRUPPE_CUE_NACH_FADER ${ARR_QUELLEN} src/clock.cpp) # case 4: the tap sits behind fader and mute
 test_mutation(test_arr_gruppen_cue_master_mutation test_arr_groups_cue CYPHERDJ_MUTATION_ARR_GRUPPE_CUE_MASTER ${ARR_QUELLEN} src/clock.cpp)         # case 1, 3, 6: the master moves
 # K5: the structural send mask (test_arr_live_invariants case 4)
-test_mutation(test_arr_live_invarianten_sendmaske_mutation test_arr_live_invariants CYPHERDJ_MUTATION_ARR_SENDMASKE_AUS ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)
+test_mutation(test_arr_live_invarianten_sendmaske_mutation test_arr_live_invariants CYPHERDJ_MUTATION_ARR_SENDMASKE_AUS ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)
 # Container core K7: the strom sink reads one frame late (case 1 and 4 of test_arr_stream_sink red); the kill leaves -200 in the eq field for good (case 2 of test_arr_track_lines red)
-test_mutation(test_arr_strom_senke_ein_sample_mutation test_arr_stream_sink CYPHERDJ_MUTATION_STROM_SENKE_EIN_SAMPLE ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)
+test_mutation(test_arr_strom_senke_ein_sample_mutation test_arr_stream_sink CYPHERDJ_MUTATION_STROM_SENKE_EIN_SAMPLE ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
 test_mutation(test_arr_spur_zeilen_kill_ohne_rueckkehr_mutation test_arr_track_lines CYPHERDJ_MUTATION_SPUR_KILL_OHNE_RUECKKEHR ${ARR_QUELLEN} src/clock.cpp)
 # (the mutation builds of test_core_container carry the state sources: case 13 and 14 restore a deck state) Container core K8: the input selection of the containers (test_core_container): a hard switch instead of the 480-sample blend (case 3); a deck load closes the strip in art modul too (case 10)
-test_mutation(test_kern_container_ohne_blende_mutation test_core_container CYPHERDJ_MUTATION_CONTAINER_OHNE_BLENDE ${KERN_QUELLEN35_KG} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)
-test_mutation(test_kern_container_ladenignoriert_art_mutation test_core_container CYPHERDJ_MUTATION_DECKLADEN_IGNORIERT_ART ${KERN_QUELLEN35_KG} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)
+# P3 T1: the container keys keep the old fixed binding to the player buffers (case 17b of test_core_container red: the key stays the player under modul)
+test_mutation(test_kern_container_schluessel_player_mutation test_core_container CYPHERDJ_MUTATION_CONTAINER_SCHLUESSEL_PLAYER ${KERN_QUELLEN35_KG} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
+test_mutation(test_kern_container_ohne_blende_mutation test_core_container CYPHERDJ_MUTATION_CONTAINER_OHNE_BLENDE ${KERN_QUELLEN35_KG} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
+test_mutation(test_kern_container_ladenignoriert_art_mutation test_core_container CYPHERDJ_MUTATION_DECKLADEN_IGNORIERT_ART ${KERN_QUELLEN35_KG} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
 # Container core K8 review F-B: a switch of art to player does not close the strip of a loaded player (test_core_i3 case iii red: the hearing license is bypassed over art modul)
-test_mutation(test_kern_i3_player_wechsel_offen_mutation test_core_i3 CYPHERDJ_MUTATION_PLAYER_WECHSEL_OFFEN ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)
-test_mutation(test_kern_container_auto_trim_am_streifen_mutation test_core_container CYPHERDJ_MUTATION_AUTO_TRIM_AM_STREIFEN ${KERN_QUELLEN35_KG} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)
-test_mutation(test_kern_container_alloc_mutation test_core_container_alloc CYPHERDJ_MUTATION_CONTAINER_ALLOK ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)
+test_mutation(test_kern_i3_player_wechsel_offen_mutation test_core_i3 CYPHERDJ_MUTATION_PLAYER_WECHSEL_OFFEN ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
+test_mutation(test_kern_container_auto_trim_am_streifen_mutation test_core_container CYPHERDJ_MUTATION_AUTO_TRIM_AM_STREIFEN ${KERN_QUELLEN35_KG} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
+test_mutation(test_kern_container_alloc_mutation test_core_container_alloc CYPHERDJ_MUTATION_CONTAINER_ALLOK ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
 # review follow-up I1: stage 1 (quellen_block) behind stage 2 (arr_->block) delays a stream track by one block
-test_mutation(test_kern_stufen_reihenfolge_mutation test_core_stages_order CYPHERDJ_MUTATION_QUELLEN_NACH_ARR ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)
+test_mutation(test_kern_stufen_reihenfolge_mutation test_core_stages_order CYPHERDJ_MUTATION_QUELLEN_NACH_ARR ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
 # DJ view places task 5: DJ-channel outputs of the arrangement (test_arr_dj_channel; case 5 runs the real kernel, so the kernel sources are linked)
-test_mutation(test_arr_dj_kanal_ins_master_mutation test_arr_dj_channel CYPHERDJ_MUTATION_ARR_DJ_INS_MASTER ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)         # cases 1, 3: the DJ group is also in the master
-test_mutation(test_arr_dj_kanal_offline_aus_mutation test_arr_dj_channel CYPHERDJ_MUTATION_ARR_DJ_OFFLINE_AUS ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)     # cases 4, 10: the offline switch is ignored
-test_mutation(test_arr_dj_kanal_nach_strip_mutation test_arr_dj_channel CYPHERDJ_MUTATION_ARR_DJ_NACH_STRIP ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)       # case 5: the module is added behind the strip
+test_mutation(test_arr_dj_kanal_ins_master_mutation test_arr_dj_channel CYPHERDJ_MUTATION_ARR_DJ_INS_MASTER ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})         # cases 1, 3: the DJ group is also in the master
+test_mutation(test_arr_dj_kanal_offline_aus_mutation test_arr_dj_channel CYPHERDJ_MUTATION_ARR_DJ_OFFLINE_AUS ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})     # cases 4, 10: the offline switch is ignored
+test_mutation(test_arr_dj_kanal_nach_strip_mutation test_arr_dj_channel CYPHERDJ_MUTATION_ARR_DJ_NACH_STRIP ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})       # case 5: the module is added behind the strip
 # ADR 038: the DJ channels grow from 2 to 6 (deck/1..deck/4 = nr 3..6); a nr above 2 falls to the master
 # 1.10 Slice 3 Task 5a: sends and return strips
 test_mutation(test_arr_returns_hall_tot_mutation test_arr_returns CYPHERDJ_MUTATION_ARR_HALL_TOT ${ARR_QUELLEN} src/clock.cpp)
@@ -1216,95 +1264,101 @@ test_mutation(test_arr_returns_ret_nach_pm_fader_mutation test_arr_returns CYPHE
 test_mutation(test_arr_returns_ret_solo_aus_mutation test_arr_returns CYPHERDJ_MUTATION_ARR_RET_SOLO_AUS ${ARR_QUELLEN} src/clock.cpp)
 test_mutation(test_arr_returns_ruhe_schneidet_ab_mutation test_arr_returns CYPHERDJ_MUTATION_ARR_RUHE_SCHNEIDET_AB ${ARR_QUELLEN} src/clock.cpp)
 # 1.10 slice 4a T2: insert chains in the strip (test_arr_inserts; the loader case needs arr_playback.cpp). Each mutation turns its named case red (INS_GRUPPE_UEBERSPRUNGEN also case 6, which counts the group stage in its checks).
-test_mutation(test_arr_inserts_nach_fader_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_NACH_FADER ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)       # case 1
-test_mutation(test_arr_inserts_pre_nach_fader_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_PRE_NACH_FADER ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp) # case 3
-test_mutation(test_arr_inserts_pre_ohne_mute_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_PRE_OHNE_MUTE ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 3
-test_mutation(test_arr_inserts_tausch_leert_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_TAUSCH_LEERT ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)     # case 4
-test_mutation(test_arr_inserts_nan_durchlass_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_NAN_DURCHLASS ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 5
-test_mutation(test_arr_inserts_bypass_sprung_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_BYPASS_SPRUNG ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 2
-test_mutation(test_arr_inserts_gruppe_uebersprungen_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_GRUPPE_UEBERSPRUNGEN ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 8
-test_mutation(test_arr_inserts_gruppe_pre_nach_fader_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_GRUPPE_PRE_NACH_FADER ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 8
-test_mutation(test_arr_inserts_ret_vor_hall_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_RET_VOR_HALL ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 9
-test_mutation(test_arr_inserts_pm_nach_fader_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_PM_NACH_FADER ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 10
-test_mutation(test_arr_inserts_sc_ignoriert_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_SC_IGNORIERT ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 12 sidechain_kick
-test_mutation(test_arr_inserts_sc_nach_kette_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_SC_NACH_KETTE ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 12 sc_vor_kette
-test_mutation(test_arr_inserts_sc_nan_durchlass_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_SC_NAN_DURCHLASS ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 12 sc_nan
-test_mutation(test_arr_inserts_pre_sprung_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_PRE_SPRUNG ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 13
-test_mutation(test_arr_inserts_nan_nur_proben_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_NAN_NUR_PROBEN ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 14
-test_mutation(test_arr_inserts_gruppe_leer_laeuft_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_GRUPPE_LEER_LAEUFT ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 15
-test_mutation(test_arr_inserts_mix0_gr_steht_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_MIX0_GR_STEHT ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 15
+test_mutation(test_arr_inserts_nach_fader_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_NACH_FADER ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)       # case 1
+test_mutation(test_arr_inserts_pre_nach_fader_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_PRE_NACH_FADER ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp) # case 3
+test_mutation(test_arr_inserts_pre_ohne_mute_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_PRE_OHNE_MUTE ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 3
+test_mutation(test_arr_inserts_tausch_leert_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_TAUSCH_LEERT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)     # case 4
+test_mutation(test_arr_inserts_nan_durchlass_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_NAN_DURCHLASS ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 5
+test_mutation(test_arr_inserts_bypass_sprung_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_BYPASS_SPRUNG ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 2
+test_mutation(test_arr_inserts_gruppe_uebersprungen_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_GRUPPE_UEBERSPRUNGEN ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 8
+test_mutation(test_arr_inserts_gruppe_pre_nach_fader_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_GRUPPE_PRE_NACH_FADER ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 8
+test_mutation(test_arr_inserts_ret_vor_hall_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_RET_VOR_HALL ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 9
+test_mutation(test_arr_inserts_pm_nach_fader_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_PM_NACH_FADER ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 10
+test_mutation(test_arr_inserts_sc_ignoriert_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_SC_IGNORIERT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 12 sidechain_kick
+test_mutation(test_arr_inserts_sc_nach_kette_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_SC_NACH_KETTE ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 12 sc_vor_kette
+test_mutation(test_arr_inserts_sc_nan_durchlass_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_SC_NAN_DURCHLASS ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 12 sc_nan
+test_mutation(test_arr_inserts_pre_sprung_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_PRE_SPRUNG ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 13
+test_mutation(test_arr_inserts_nan_nur_proben_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_NAN_NUR_PROBEN ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 14
+test_mutation(test_arr_inserts_gruppe_leer_laeuft_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_GRUPPE_LEER_LAEUFT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 15
+test_mutation(test_arr_inserts_mix0_gr_steht_mutation test_arr_inserts CYPHERDJ_MUTATION_INS_MIX0_GR_STEHT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 15
 # 1.10 slice 4b T12: eq and saturator inserts (test_arr_inserts_4b). Each mutation turns its named case red.
-test_mutation(test_arr_inserts_4b_eq_band_vertauscht_mutation test_arr_inserts_4b CYPHERDJ_MUTATION_INS_EQ_BAND_VERTAUSCHT ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)       # case 2 (and the b8 binding of case 1)
-test_mutation(test_arr_inserts_eq_schluessel_sc_ignoriert_mutation test_arr_inserts_eq_key CYPHERDJ_MUTATION_INS_EQ_SC_IGNORIERT ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # strand 5 slice 4: case 1 (the row key of an eq stage is ignored)
-test_mutation(test_arr_inserts_mb_schluessel_sc_ignoriert_mutation test_arr_inserts_mb_key CYPHERDJ_MUTATION_INS_MB_SC_IGNORIERT ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # strand 13 slice 4: case 2 (the row key of an mb stage is ignored)
-test_mutation(test_arr_inserts_4b_saett_aus_nach_drive_mutation test_arr_inserts_4b CYPHERDJ_MUTATION_INS_SAETT_AUS_NACH_DRIVE ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp) # case 4
-test_mutation(test_arr_inserts_4b_pool_plus_eins_mutation test_arr_inserts_4b CYPHERDJ_MUTATION_INS_POOL_PLUS_EINS ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)           # case 5
-test_mutation(test_arr_inserts_4b_nan_durchlass_mutation test_arr_inserts_4b CYPHERDJ_MUTATION_INS_NAN_DURCHLASS ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)               # case 8
-test_mutation(test_arr_inserts_4b_komp_hash_nach_fader_mutation test_arr_inserts_4b_comp_hash CYPHERDJ_MUTATION_INS_NACH_FADER ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # negative control: the komp-only result of 4a changes with the stage after the fader
+test_mutation(test_arr_inserts_4b_eq_band_vertauscht_mutation test_arr_inserts_4b CYPHERDJ_MUTATION_INS_EQ_BAND_VERTAUSCHT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)       # case 2 (and the b8 binding of case 1)
+test_mutation(test_arr_inserts_eq_schluessel_sc_ignoriert_mutation test_arr_inserts_eq_key CYPHERDJ_MUTATION_INS_EQ_SC_IGNORIERT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # strand 5 slice 4: case 1 (the row key of an eq stage is ignored)
+test_mutation(test_arr_inserts_mb_schluessel_sc_ignoriert_mutation test_arr_inserts_mb_key CYPHERDJ_MUTATION_INS_MB_SC_IGNORIERT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # strand 13 slice 4: case 2 (the row key of an mb stage is ignored)
+test_mutation(test_arr_inserts_4b_saett_aus_nach_drive_mutation test_arr_inserts_4b CYPHERDJ_MUTATION_INS_SAETT_AUS_NACH_DRIVE ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp) # case 4
+test_mutation(test_arr_inserts_4b_pool_plus_eins_mutation test_arr_inserts_4b CYPHERDJ_MUTATION_INS_POOL_PLUS_EINS ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)           # case 5
+test_mutation(test_arr_inserts_4b_nan_durchlass_mutation test_arr_inserts_4b CYPHERDJ_MUTATION_INS_NAN_DURCHLASS ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)               # case 8
+test_mutation(test_arr_inserts_4b_komp_hash_nach_fader_mutation test_arr_inserts_4b_comp_hash CYPHERDJ_MUTATION_INS_NACH_FADER ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # negative control: the komp-only result of 4a changes with the stage after the fader
 # Master limiter insert (test_arr_inserts_lim): the stage ignores the decke row and stays at -1 dB; the -6 dB assertion of case 1 goes red.
-test_mutation(test_arr_inserts_lim_decke_fest_mutation test_arr_inserts_lim CYPHERDJ_MUTATION_INS_LIM_DECKE_FEST ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 1
+test_mutation(test_arr_inserts_lim_decke_fest_mutation test_arr_inserts_lim CYPHERDJ_MUTATION_INS_LIM_DECKE_FEST ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 1
 # arr-fx slice 1: the utility insert (test_arr_inserts_util): the stage ignores the breite row; the width assertions of case 1 go red.
-test_mutation(test_arr_inserts_util_breite_fest_mutation test_arr_inserts_util CYPHERDJ_MUTATION_INS_UTIL_BREITE_FEST ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 1
+test_mutation(test_arr_inserts_util_breite_fest_mutation test_arr_inserts_util CYPHERDJ_MUTATION_INS_UTIL_BREITE_FEST ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 1
 # arr-bk slice 3: the bk insert (test_arr_inserts_bk): the old instance is cut at the first sample of the block of a graph swap; the jump measure of case 4 goes red (registered, not run in the arr-bk round).
-test_mutation(test_arr_inserts_bk_wechsel_hart_mutation test_arr_inserts_bk CYPHERDJ_MUTATION_INS_BK_WECHSEL_HART ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 4
+test_mutation(test_arr_inserts_bk_wechsel_hart_mutation test_arr_inserts_bk CYPHERDJ_MUTATION_INS_BK_WECHSEL_HART ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 4
 # plan 1.11 T4: the effect-host insert (test_arr_host_stufe). Each mutation turns its named case red.
-test_mutation(test_arr_host_ohne_waechter_mutation test_arr_host_stufe CYPHERDJ_MUTATION_HOST_OHNE_WAECHTER ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 3: the return guard is gone
-test_mutation(test_arr_host_ring_kurz_mutation test_arr_host_stufe CYPHERDJ_MUTATION_HOST_RING_KURZ ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)           # case 2: the dry path reads one sample too late
-test_mutation(test_arr_host_latenz_null_mutation test_arr_host_stufe CYPHERDJ_MUTATION_HOST_LATENZ_NULL ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)       # case 5, 8: the compensation does not count the host latency
-test_mutation(test_arr_host_pdc_ohne_blende_mutation test_arr_host_stufe CYPHERDJ_MUTATION_HOST_PDC_OHNE_BLENDE ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp) # case 6: the delay change is not faded
-test_mutation(test_arr_host_pm_nicht_gefuettert_mutation test_arr_host_stufe CYPHERDJ_MUTATION_HOST_PM_NICHT_GEFUETTERT ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 6: PM_GRP and PM_RET are fed only while delayed (stage on a return chain)
-test_mutation(test_arr_host_ohne_ein_ausblendung_mutation test_arr_host_stufe CYPHERDJ_MUTATION_HOST_OHNE_EIN_AUSBLENDUNG ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 6: the stage entering or leaving a strip has no blend against the undelayed input
-test_mutation(test_arr_host_verschiebung_hart_mutation test_arr_host_stufe CYPHERDJ_MUTATION_HOST_VERSCHIEBUNG_HART ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 6b: a host slot moves strips inside one swap and cuts the old strip
+test_mutation(test_arr_host_ohne_waechter_mutation test_arr_host_stufe CYPHERDJ_MUTATION_HOST_OHNE_WAECHTER ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 3: the return guard is gone
+test_mutation(test_arr_host_ring_kurz_mutation test_arr_host_stufe CYPHERDJ_MUTATION_HOST_RING_KURZ ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)           # case 2: the dry path reads one sample too late
+test_mutation(test_arr_host_latenz_null_mutation test_arr_host_stufe CYPHERDJ_MUTATION_HOST_LATENZ_NULL ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)       # case 5, 8: the compensation does not count the host latency
+test_mutation(test_arr_host_pdc_ohne_blende_mutation test_arr_host_stufe CYPHERDJ_MUTATION_HOST_PDC_OHNE_BLENDE ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp) # case 6: the delay change is not faded
+test_mutation(test_arr_host_pm_nicht_gefuettert_mutation test_arr_host_stufe CYPHERDJ_MUTATION_HOST_PM_NICHT_GEFUETTERT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 6: PM_GRP and PM_RET are fed only while delayed (stage on a return chain)
+test_mutation(test_arr_host_ohne_ein_ausblendung_mutation test_arr_host_stufe CYPHERDJ_MUTATION_HOST_OHNE_EIN_AUSBLENDUNG ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 6: the stage entering or leaving a strip has no blend against the undelayed input
+test_mutation(test_arr_host_verschiebung_hart_mutation test_arr_host_stufe CYPHERDJ_MUTATION_HOST_VERSCHIEBUNG_HART ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 6b: a host slot moves strips inside one swap and cuts the old strip
 # plan 1.11 T5: health, fade and round-trip measurement (test_arr_host_ausfall, test_arr_host_measurement)
 test_mutation(test_arr_host_ohne_blende_mutation test_arr_host_ausfall CYPHERDJ_MUTATION_HOST_OHNE_BLENDE src/arr_host_stufe.cpp src/edges.cpp)   # case 1: no fade, the weight jumps (step above the limit)
 test_mutation(test_arr_host_trocken_unverzoegert_mutation test_arr_host_ausfall CYPHERDJ_MUTATION_HOST_TROCKEN_UNVERZOEGERT src/arr_host_stufe.cpp src/edges.cpp)   # case 1: the fade runs against the undelayed dry signal (time jump)
 test_mutation(test_arr_host_stillstand_regel_mutation test_arr_host_ausfall CYPHERDJ_MUTATION_HOST_STILLSTAND_REGEL src/arr_host_stufe.cpp src/edges.cpp)   # case 2: a stall rule in the stage
 test_mutation(test_arr_host_mess_schwelle_mutation test_arr_host_measurement CYPHERDJ_MUTATION_HOST_MESS_SCHWELLE src/arr_host_measurement.cpp)   # case 3: threshold 0, a hum is taken for the return
 # 1.10 slice 4b T13: latency compensation (test_arr_pdc). Each mutation turns its named case red.
-test_mutation(test_arr_pdc_fehlt_mutation test_arr_pdc CYPHERDJ_MUTATION_PDC_FEHLT_TABELLE ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)           # case 1 (four paths), 2, 3, 4, 5, 7
-test_mutation(test_arr_pdc_doppelt_mutation test_arr_pdc CYPHERDJ_MUTATION_PDC_DOPPELT ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)               # case 1: the send path delayed twice
-test_mutation(test_arr_pdc_nur_bei_an_mutation test_arr_pdc CYPHERDJ_MUTATION_PDC_NUR_BEI_AN ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)         # case 2: the delay depends on the project flag an
-test_mutation(test_arr_pdc_bypass_ohne_latenz_mutation test_arr_pdc CYPHERDJ_MUTATION_INS_BYPASS_OHNE_LATENZ ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 2: a stage that is fully off does not delay
-test_mutation(test_arr_pdc_block_neu_mutation test_arr_pdc CYPHERDJ_MUTATION_PDC_BLOCK_NEU ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)           # case 6: the ring is dropped at every block
-test_mutation(test_arr_pdc_metronom_mutation test_arr_pdc CYPHERDJ_MUTATION_METRONOM_PDC_FEHLT ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)       # case 7: the click ignores the latency
-test_mutation(test_arr_pdc_allokation_mutation test_arr_pdc CYPHERDJ_MUTATION_PDC_ALLOKATION ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)               # case 9: the ring code allocates in the callback
+test_mutation(test_arr_pdc_fehlt_mutation test_arr_pdc CYPHERDJ_MUTATION_PDC_FEHLT_TABELLE ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)           # case 1 (four paths), 2, 3, 4, 5, 7
+test_mutation(test_arr_pdc_doppelt_mutation test_arr_pdc CYPHERDJ_MUTATION_PDC_DOPPELT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)               # case 1: the send path delayed twice
+test_mutation(test_arr_pdc_nur_bei_an_mutation test_arr_pdc CYPHERDJ_MUTATION_PDC_NUR_BEI_AN ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)         # case 2: the delay depends on the project flag an
+test_mutation(test_arr_pdc_bypass_ohne_latenz_mutation test_arr_pdc CYPHERDJ_MUTATION_INS_BYPASS_OHNE_LATENZ ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 2: a stage that is fully off does not delay
+test_mutation(test_arr_pdc_block_neu_mutation test_arr_pdc CYPHERDJ_MUTATION_PDC_BLOCK_NEU ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)           # case 6: the ring is dropped at every block
+test_mutation(test_arr_pdc_metronom_mutation test_arr_pdc CYPHERDJ_MUTATION_METRONOM_PDC_FEHLT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)       # case 7: the click ignores the latency
+test_mutation(test_arr_pdc_allokation_mutation test_arr_pdc CYPHERDJ_MUTATION_PDC_ALLOKATION ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)               # case 9: the ring code allocates in the callback
 # 1.10 slice 4c T15: rack macros (test_arr_rack). Each mutation turns its named case red.
-test_mutation(test_arr_rack_vertauscht_mutation test_arr_rack CYPHERDJ_MUTATION_MAKRO_VERTAUSCHT ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)       # case 1: von and bis swapped
-test_mutation(test_arr_rack_row_gewinnt_mutation test_arr_rack CYPHERDJ_MUTATION_MAKRO_ROW_GEWINNT ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)     # case 2: a written row wins over the macro
-test_mutation(test_arr_rack_spaet_mutation test_arr_rack CYPHERDJ_MUTATION_MAKRO_SPAET ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)                   # case 3: the move acts one block late
-test_mutation(test_arr_rack_limit_17_mutation test_arr_rack CYPHERDJ_MUTATION_MAKRO_LIMIT_17 ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)             # case 4: the 17th target is cut silently
-test_mutation(test_arr_rack_bleibt_mutation test_arr_rack CYPHERDJ_MUTATION_MAKRO_BLEIBT ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)                 # case 5: the override stays after the rack has gone
+test_mutation(test_arr_rack_vertauscht_mutation test_arr_rack CYPHERDJ_MUTATION_MAKRO_VERTAUSCHT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)       # case 1: von and bis swapped
+test_mutation(test_arr_rack_row_gewinnt_mutation test_arr_rack CYPHERDJ_MUTATION_MAKRO_ROW_GEWINNT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)     # case 2: a written row wins over the macro
+test_mutation(test_arr_rack_spaet_mutation test_arr_rack CYPHERDJ_MUTATION_MAKRO_SPAET ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)                   # case 3: the move acts one block late
+test_mutation(test_arr_rack_limit_17_mutation test_arr_rack CYPHERDJ_MUTATION_MAKRO_LIMIT_17 ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)             # case 4: the 17th target is cut silently
+test_mutation(test_arr_rack_bleibt_mutation test_arr_rack CYPHERDJ_MUTATION_MAKRO_BLEIBT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)                 # case 5: the override stays after the rack has gone
 # 1.12 slice 6: insert and rack lanes (test_arr_auto_chain). The mutation turns K1, K3 and K7 red.
-test_mutation(test_arr_auto_kette_bleibt_mutation test_arr_auto_chain CYPHERDJ_MUTATION_ARR_KETTE_LANE_BLEIBT ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # a lane that ends keeps driving
+test_mutation(test_arr_auto_kette_bleibt_mutation test_arr_auto_chain CYPHERDJ_MUTATION_ARR_KETTE_LANE_BLEIBT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # a lane that ends keeps driving
 # return fader lane (test_arr_auto_return): a return reads the lane of the next return, the envelope test must go red
-test_mutation(test_arr_auto_return_slot_versatz_mutation test_arr_auto_return CYPHERDJ_MUTATION_ARR_RET_FADER_SLOT_VERSATZ ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)
+test_mutation(test_arr_auto_return_slot_versatz_mutation test_arr_auto_return CYPHERDJ_MUTATION_ARR_RET_FADER_SLOT_VERSATZ ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)
 # return fader lane: the stop gives a return back to the Stellwerk row at once, the stop case (pair stop_s - 1, stop_s) must go red
-test_mutation(test_arr_auto_return_stopp_hart_mutation test_arr_auto_return CYPHERDJ_MUTATION_ARR_RET_STOPP_HART ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)
+test_mutation(test_arr_auto_return_stopp_hart_mutation test_arr_auto_return CYPHERDJ_MUTATION_ARR_RET_STOPP_HART ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)
+# group fader lane (test_arr_auto_group): a group reads the lane of the next group, the envelope case (b) must go red
+# return pan lane, 8E-6 (test_arr_auto_ret_pan): the pan lane served on the fader field (b red), ret/<r>/pan not bound (f red), the stop without the blend (e red)
+test_mutation(test_arr_auto_ret_pan_als_fader_mutation test_arr_auto_ret_pan CYPHERDJ_MUTATION_ARR_RET_PAN_ALS_FADER ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)
+test_mutation(test_arr_auto_ret_pan_ohne_griff_mutation test_arr_auto_ret_pan CYPHERDJ_MUTATION_ARR_RET_PAN_OHNE_GRIFF ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)
+test_mutation(test_arr_auto_ret_pan_stopp_hart_mutation test_arr_auto_ret_pan CYPHERDJ_MUTATION_ARR_RET_STOPP_HART ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)
+test_mutation(test_arr_auto_gruppe_slot_versatz_mutation test_arr_auto_group CYPHERDJ_MUTATION_ARR_GRP_FADER_SLOT_VERSATZ ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)
 # 1.9 U8 T9: macros on rack members (test_arr_rack_macro). Each mutation turns its named cases red.
-test_mutation(test_arr_rack_makro_glied_row_gewinnt_mutation test_arr_rack_macro CYPHERDJ_MUTATION_MAKRO_GLIED_ROW_GEWINNT ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)       # M1 to M5: the member's snapshot value wins over the macro
-test_mutation(test_arr_rack_makro_glied_falsches_glied_mutation test_arr_rack_macro CYPHERDJ_MUTATION_MAKRO_GLIED_FALSCHES_GLIED ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # M1 to M7 (M6, M7 in part): the member index is off by one
+test_mutation(test_arr_rack_makro_glied_row_gewinnt_mutation test_arr_rack_macro CYPHERDJ_MUTATION_MAKRO_GLIED_ROW_GEWINNT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)       # M1 to M5: the member's snapshot value wins over the macro
+test_mutation(test_arr_rack_makro_glied_falsches_glied_mutation test_arr_rack_macro CYPHERDJ_MUTATION_MAKRO_GLIED_FALSCHES_GLIED ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # M1 to M7 (M6, M7 in part): the member index is off by one
 # 1.9 U8 T9 fix round 2: a mapped member starts on its mapped value (test_arr_rack_macro M9). Each mutation turns M9 red.
-test_mutation(test_arr_rack_makro_start_gleitet_mutation test_arr_rack_macro CYPHERDJ_MUTATION_ARR_RB_START_GLEITET ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)           # M9: the reported value reaches the instrument only after the lock on the stored value
-test_mutation(test_arr_rack_makro_start_vorab_eigen_mutation test_arr_rack_macro CYPHERDJ_MUTATION_ARR_RB_START_VORAB_EIGEN ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # M9: the instrument locks on the default value, not the reported one
-test_mutation(test_arr_rack_makro_live_sprung_mutation test_arr_rack_macro CYPHERDJ_MUTATION_ARR_RB_LIVE_SPRUNG ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)               # M9 counter-check: a macro move during the playback is no longer smoothed
+test_mutation(test_arr_rack_makro_start_gleitet_mutation test_arr_rack_macro CYPHERDJ_MUTATION_ARR_RB_START_GLEITET ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)           # M9: the reported value reaches the instrument only after the lock on the stored value
+test_mutation(test_arr_rack_makro_start_vorab_eigen_mutation test_arr_rack_macro CYPHERDJ_MUTATION_ARR_RB_START_VORAB_EIGEN ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # M9: the instrument locks on the default value, not the reported one
+test_mutation(test_arr_rack_makro_live_sprung_mutation test_arr_rack_macro CYPHERDJ_MUTATION_ARR_RB_LIVE_SPRUNG ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)               # M9 counter-check: a macro move during the playback is no longer smoothed
 # 1.9 U8 T9 fix round 3: the E9 side effect of the start-value fix on a plain RB track (test_arr_rb_start_lane: render lane vs own value, live vs render). Case 1 turns red (case 2, live against render, guards the monitor pre-roll and stays green under it).
 kern_mut_exe(test_arr_rb_start_lane_start_gleitet_mutation QUELLEN tests/test_arr_rb_start_lane.cpp ${KERN_QUELLEN} SCHALTER CYPHERDJ_MUTATION_ARR_RB_START_GLEITET
              DEFS CYPHERDJ_DJK="${DJK}" INCLUDES include tests ${DJK}/contract LIBS ${KERN_MUT_LIBS})
 add_test(NAME test_arr_rb_start_lane_start_gleitet_mutation COMMAND test_arr_rb_start_lane_start_gleitet_mutation)
 set_tests_properties(test_arr_rb_start_lane_start_gleitet_mutation PROPERTIES WILL_FAIL TRUE)
 # 1.10 slice 5 U1: structural sidechain key track post, track order, key buffer zeroing (test_arr_key). Each mutation turns its named case red.
-test_mutation(test_arr_schluessel_post_vor_fader_mutation test_arr_key CYPHERDJ_MUTATION_SC_POST_VOR_FADER ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)       # case 2 (AK14 core, post case), 3, 5
-test_mutation(test_arr_schluessel_ordnung_fest_mutation test_arr_key CYPHERDJ_MUTATION_SC_ORDNUNG_FEST ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)           # case 4: the order is ignored
-test_mutation(test_arr_schluessel_struktur_ignoriert_mutation test_arr_key CYPHERDJ_MUTATION_SC_STRUKTUR_IGNORIERT ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 2 (post at fader 0), 1, 4, 5
-test_mutation(test_arr_schluessel_kein_nullen_mutation test_arr_key CYPHERDJ_MUTATION_SC_KEIN_NULLEN ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)             # cases 6, 14, 15: the buffer keeps the block before
+test_mutation(test_arr_schluessel_post_vor_fader_mutation test_arr_key CYPHERDJ_MUTATION_SC_POST_VOR_FADER ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)       # case 2 (AK14 core, post case), 3, 5
+test_mutation(test_arr_schluessel_ordnung_fest_mutation test_arr_key CYPHERDJ_MUTATION_SC_ORDNUNG_FEST ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)           # case 4: the order is ignored
+test_mutation(test_arr_schluessel_struktur_ignoriert_mutation test_arr_key CYPHERDJ_MUTATION_SC_STRUKTUR_IGNORIERT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 2 (post at fader 0), 1, 4, 5
+test_mutation(test_arr_schluessel_kein_nullen_mutation test_arr_key CYPHERDJ_MUTATION_SC_KEIN_NULLEN ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)             # cases 6, 14, 15: the buffer keeps the block before
 # 1.10 slice 5 U2a: key rules as data, group and return sources, silent-source cases.
-test_mutation(test_arr_schluessel_gruppe_nach_kette_mutation test_arr_key CYPHERDJ_MUTATION_SC_GRUPPE_NACH_KETTE ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # cases 11, 12: the group pre key is the chain output
-test_mutation(test_arr_schluessel_tabelle_offen_mutation test_arr_key CYPHERDJ_MUTATION_SC_TABELLE_OFFEN ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)           # case 10: the loader does not consult the table
-test_mutation(test_arr_schluessel_ret_pre_nach_kette_mutation test_arr_key CYPHERDJ_MUTATION_SC_RET_PRE_NACH_KETTE ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 13b: the return pre key is the chain output
+test_mutation(test_arr_schluessel_gruppe_nach_kette_mutation test_arr_key CYPHERDJ_MUTATION_SC_GRUPPE_NACH_KETTE ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # cases 11, 12: the group pre key is the chain output
+test_mutation(test_arr_schluessel_tabelle_offen_mutation test_arr_key CYPHERDJ_MUTATION_SC_TABELLE_OFFEN ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)           # case 10: the loader does not consult the table
+test_mutation(test_arr_schluessel_ret_pre_nach_kette_mutation test_arr_key CYPHERDJ_MUTATION_SC_RET_PRE_NACH_KETTE ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 13b: the return pre key is the chain output
 # 1.10 slice 5 U2b: DJ sources and key alignment (test_arr_key cases 16 to 21)
-test_mutation(test_arr_schluessel_dj_null_mutation test_arr_key CYPHERDJ_MUTATION_SC_DJ_NULL ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)               # case 16: the DJ pointers are ignored
-test_mutation(test_arr_schluessel_kein_versatz_mutation test_arr_key CYPHERDJ_MUTATION_SC_KEIN_VERSATZ ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)       # cases 18, 19: no key ring
-test_mutation(test_arr_schluessel_versatz_eine_stufe_mutation test_arr_key CYPHERDJ_MUTATION_SC_VERSATZ_EINE_STUFE ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)   # case 19: the delay of the nearest stage, not the path sum
+test_mutation(test_arr_schluessel_dj_null_mutation test_arr_key CYPHERDJ_MUTATION_SC_DJ_NULL ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)               # case 16: the DJ pointers are ignored
+test_mutation(test_arr_schluessel_kein_versatz_mutation test_arr_key CYPHERDJ_MUTATION_SC_KEIN_VERSATZ ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)       # cases 18, 19: no key ring
+test_mutation(test_arr_schluessel_versatz_eine_stufe_mutation test_arr_key CYPHERDJ_MUTATION_SC_VERSATZ_EINE_STUFE ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 19: the delay of the nearest stage, not the path sum
 # 1.10 slice 4c T15: the export carries the rack macros (test_render_rack). render.cpp as its own mutated object: rack/... is no mixer control of the render (the export
 # refuses the rows with `controls`); the test itself drops the rack rows at macro 1 (the 6 dB case goes red).
 add_executable(test_render_rack_ohne_rack_pfad_mutation tests/test_render_rack.cpp src/render.cpp)
@@ -1319,16 +1373,17 @@ target_compile_definitions(test_render_rack_ohne_rack_zeilen_mutation PRIVATE CY
 target_link_libraries(test_render_rack_ohne_rack_zeilen_mutation PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)
 add_test(NAME test_render_rack_ohne_rack_zeilen_mutation COMMAND test_render_rack_ohne_rack_zeilen_mutation)
 set_tests_properties(test_render_rack_ohne_rack_zeilen_mutation PROPERTIES WILL_FAIL TRUE)
-# 1.10 T9 (AK24): the render-only key mask. arr_output.cpp as its own mutated object: the mask zeroes the key points as well, the key source adds nothing and ducks nothing;
+# 1.10 T9 (AK24): the render-only key mask. arr_output.cpp and its phases arr_mischen_*.cpp as their own mutated objects: the mask zeroes the key points as well, the key source adds nothing and ducks nothing;
 # the ducked-bass case of test_render_nur_key (the only core property of this task) goes red.
-add_executable(test_render_nur_schluessel_stumm_mutation tests/test_render_nur_key.cpp src/arr_output.cpp)
+add_executable(test_render_nur_schluessel_stumm_mutation tests/test_render_nur_key.cpp src/arr_output.cpp src/arr_mischen_track.cpp src/arr_mischen_groups.cpp
+               src/arr_mischen_returns.cpp)
 target_include_directories(test_render_nur_schluessel_stumm_mutation PRIVATE include tests)
 target_compile_definitions(test_render_nur_schluessel_stumm_mutation PRIVATE CYPHERDJ_MUTATION_NUR_SCHLUESSEL_STUMM=1 CYPHERDJ_DJK="${DJK}")
 target_link_libraries(test_render_nur_schluessel_stumm_mutation PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)
 add_test(NAME test_render_nur_schluessel_stumm_mutation COMMAND test_render_nur_schluessel_stumm_mutation)
 set_tests_properties(test_render_nur_schluessel_stumm_mutation PROPERTIES WILL_FAIL TRUE)
 # 1.10 slice 4a seam S4: the page's own request through the real loader (data/wiedergabe_ketten.json). The old page key `master` for the PM chain turns case 1 red.
-test_mutation(test_arr_naht_seite_pm_umbenannt_mutation test_arr_seam_page CYPHERDJ_MUTATION_NAHT_PM_UMBENANNT ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp src/kit.cpp)   # case 1
+test_mutation(test_arr_naht_seite_pm_umbenannt_mutation test_arr_seam_page CYPHERDJ_MUTATION_NAHT_PM_UMBENANNT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp src/kit.cpp)   # case 1
 # 1.10 slice 4a seam S3: an export built without the insert rows is >= 6 dB too loud; test_render_chains (project of data/wiedergabe_ketten.json) must go red
 add_executable(test_render_ketten_ohne_ins_zeilen_mutation tests/test_render_chains.cpp)
 target_include_directories(test_render_ketten_ohne_ins_zeilen_mutation PRIVATE include tests)
@@ -1372,15 +1427,15 @@ test_mutation(test_arr_auto_eingriff_ohne_blende_mutation test_arr_auto_interven
 test_mutation(test_arr_auto_eingriff_tausch_loescht_mutation test_arr_auto_intervention CYPHERDJ_MUTATION_ARR_AUTO_UEBER_TAUSCH_LOESCHT ${ARR_QUELLEN} src/clock.cpp)   # a snapshot swap with the lane still there clears the override
 test_mutation(test_arr_auto_eingriff_im_stopp_mutation test_arr_auto_intervention CYPHERDJ_MUTATION_ARR_AUTO_UEBER_IM_STOPP ${ARR_QUELLEN} src/clock.cpp)   # D5: a grip while the transport stands overrides
 test_mutation(test_arr_auto_eingriff_freigabe_im_stopp_mutation test_arr_auto_intervention CYPHERDJ_MUTATION_ARR_AUTO_FREIGABE_IM_STOPP ${ARR_QUELLEN} src/clock.cpp)   # D6: the re-enable is refused while stopped
-test_mutation(test_arr_auto_eingriff_kern_setze_ohne_war_mutation test_arr_auto_intervention_core CYPHERDJ_MUTATION_ARR_AUTO_SETZE_OHNE_WAR ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # the page path sets the Stellwerk value although the lane has not played
+test_mutation(test_arr_auto_eingriff_kern_setze_ohne_war_mutation test_arr_auto_intervention_core CYPHERDJ_MUTATION_ARR_AUTO_SETZE_OHNE_WAR ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # the page path sets the Stellwerk value although the lane has not played
 test_mutation(test_arr_auto_eingriff_zwei_ueberschreibt_mutation test_arr_auto_intervention CYPHERDJ_MUTATION_ARR_AUTO_UEBER_ZWEI_UEBERSCHREIBT ${ARR_QUELLEN} src/clock.cpp)   # a second change in a block overwrites the first (jump)
-test_mutation(test_arr_auto_eingriff_kern_pickup_immer_mutation test_arr_auto_intervention_core CYPHERDJ_MUTATION_ARR_AUTO_UEBER_PICKUP_IMMER ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # the pickup stays true while overridden: every step falls back to the lane value
-test_mutation(test_arr_auto_eingriff_kern_nachreichen_griff_mutation test_arr_auto_intervention_core CYPHERDJ_MUTATION_ARR_AUTO_UEBER_NACHREICHEN_GRIFF ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # the touches of teile_nachreichen count as grips
+test_mutation(test_arr_auto_eingriff_kern_pickup_immer_mutation test_arr_auto_intervention_core CYPHERDJ_MUTATION_ARR_AUTO_UEBER_PICKUP_IMMER ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # the pickup stays true while overridden: every step falls back to the lane value
+test_mutation(test_arr_auto_eingriff_kern_nachreichen_griff_mutation test_arr_auto_intervention_core CYPHERDJ_MUTATION_ARR_AUTO_UEBER_NACHREICHEN_GRIFF ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # the touches of teile_nachreichen count as grips
 # 1.12 Automation slice 3 task 3: /k/arr/auto in the core (test_core_arr_auto) and in the net thread (test_net_arr_auto); each error case must make it red
-test_mutation(test_kern_arr_auto_cypher_mutation test_core_arr_auto CYPHERDJ_MUTATION_ARR_AUTO_CYPHER_UEBERSTEUERT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # D9: the core lets cypher override
-test_mutation(test_kern_arr_auto_im_stopp_mutation test_core_arr_auto CYPHERDJ_MUTATION_ARR_AUTO_UEBER_IM_STOPP ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # D5: the stopped transport takes the override from the command
-test_mutation(test_kern_arr_auto_ohne_abgleich_mutation test_core_arr_auto CYPHERDJ_MUTATION_ARR_AUTO_OHNE_ABGLEICH ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # lost events are not re-reported
-test_mutation(test_kern_arr_auto_abgleich_vergisst_mutation test_core_arr_auto CYPHERDJ_MUTATION_ARR_AUTO_ABGLEICH_VERGISST ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # the re-report forgets the rest when the event ring of the core is full
+test_mutation(test_kern_arr_auto_cypher_mutation test_core_arr_auto CYPHERDJ_MUTATION_ARR_AUTO_CYPHER_UEBERSTEUERT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # D9: the core lets cypher override
+test_mutation(test_kern_arr_auto_im_stopp_mutation test_core_arr_auto CYPHERDJ_MUTATION_ARR_AUTO_UEBER_IM_STOPP ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # D5: the stopped transport takes the override from the command
+test_mutation(test_kern_arr_auto_ohne_abgleich_mutation test_core_arr_auto CYPHERDJ_MUTATION_ARR_AUTO_OHNE_ABGLEICH ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # lost events are not re-reported
+test_mutation(test_kern_arr_auto_abgleich_vergisst_mutation test_core_arr_auto CYPHERDJ_MUTATION_ARR_AUTO_ABGLEICH_VERGISST ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # the re-report forgets the rest when the event ring of the core is full
 add_executable(test_netz_arr_auto_cypher_mutation tests/test_net_arr_auto.cpp src/net_arr.cpp)   # D9: the net thread lets cypher override; own object as test_netz_arr_erz4_mutation
 target_include_directories(test_netz_arr_auto_cypher_mutation PRIVATE include tests)
 target_compile_definitions(test_netz_arr_auto_cypher_mutation PRIVATE CYPHERDJ_MUTATION_ARR_AUTO_CYPHER_UEBERSTEUERT=1 CYPHERDJ_DJK="${DJK}")
@@ -1388,21 +1443,21 @@ target_link_libraries(test_netz_arr_auto_cypher_mutation PRIVATE cypherdj_kernbi
 add_test(NAME test_netz_arr_auto_cypher_mutation COMMAND test_netz_arr_auto_cypher_mutation)
 set_tests_properties(test_netz_arr_auto_cypher_mutation PROPERTIES WILL_FAIL TRUE)
 # 1.12 Automation slice 3 task 7: /k/arr/arm and /e/auto_punkt in the core (test_core_arr_arm) and in the net thread (test_net_arr_arm); each error case must make it red
-test_mutation(test_kern_arr_arm_arm_cypher_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_ARM_CYPHER ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # any source arms (core)
-test_mutation(test_kern_arr_arm_ohne_arm_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_OHNE_ARM ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # points without any arm
-test_mutation(test_kern_arr_arm_alle_spuren_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_ALLE_SPUREN ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # one armed track arms them all
-test_mutation(test_kern_arr_arm_im_stopp_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_IM_STOPP ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # points while the transport stands
-test_mutation(test_kern_arr_arm_ohne_drossel_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_OHNE_DROSSEL ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # no 50 Hz cap
-test_mutation(test_kern_arr_arm_ohne_nachzuegler_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_OHNE_NACHZUEGLER ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # no trailing value, the last value of a gesture is lost
-test_mutation(test_kern_arr_arm_nachzuegler_erster_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_NACHZUEGLER_ERSTER ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # the trailing value is the first of the window, not the newest
-test_mutation(test_kern_arr_arm_beat_jetzt_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_BEAT_JETZT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # the beat is taken at the end of the block, not at the grip sample
-test_mutation(test_kern_arr_arm_beat_linear_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_BEAT_LINEAR ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # the beat ignores the tempo ramp
-test_mutation(test_kern_arr_arm_beat_ohne_naht_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_BEAT_OHNE_NAHT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # the beat behind the loop seam keeps the old origin
-test_mutation(test_kern_arr_arm_stopp_verwirft_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_STOPP_VERWIRFT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # a held point is dropped at the stop
-test_mutation(test_kern_arr_arm_arm_aus_behaelt_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_ARM_AUS_BEHAELT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # a disarm keeps the held point
-test_mutation(test_kern_arr_arm_paarung_erster_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_PAARUNG_ERSTER ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # beat of the first grip with the value at the end of the sub-block
-test_mutation(test_kern_arr_arm_arm_aus_fenster_neu_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_ARM_AUS_FENSTER_NEU ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # a disarm forgets the rate window
-test_mutation(test_kern_arr_arm_voll_verwirft_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_VOLL_VERWIRFT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # a point that finds the event ring full is dropped
+test_mutation(test_kern_arr_arm_arm_cypher_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_ARM_CYPHER ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # any source arms (core)
+test_mutation(test_kern_arr_arm_ohne_arm_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_OHNE_ARM ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # points without any arm
+test_mutation(test_kern_arr_arm_alle_spuren_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_ALLE_SPUREN ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # one armed track arms them all
+test_mutation(test_kern_arr_arm_im_stopp_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_IM_STOPP ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # points while the transport stands
+test_mutation(test_kern_arr_arm_ohne_drossel_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_OHNE_DROSSEL ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # no 50 Hz cap
+test_mutation(test_kern_arr_arm_ohne_nachzuegler_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_OHNE_NACHZUEGLER ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # no trailing value, the last value of a gesture is lost
+test_mutation(test_kern_arr_arm_nachzuegler_erster_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_NACHZUEGLER_ERSTER ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # the trailing value is the first of the window, not the newest
+test_mutation(test_kern_arr_arm_beat_jetzt_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_BEAT_JETZT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # the beat is taken at the end of the block, not at the grip sample
+test_mutation(test_kern_arr_arm_beat_linear_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_BEAT_LINEAR ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # the beat ignores the tempo ramp
+test_mutation(test_kern_arr_arm_beat_ohne_naht_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_BEAT_OHNE_NAHT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # the beat behind the loop seam keeps the old origin
+test_mutation(test_kern_arr_arm_stopp_verwirft_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_STOPP_VERWIRFT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # a held point is dropped at the stop
+test_mutation(test_kern_arr_arm_arm_aus_behaelt_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_ARM_AUS_BEHAELT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # a disarm keeps the held point
+test_mutation(test_kern_arr_arm_paarung_erster_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_PAARUNG_ERSTER ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # beat of the first grip with the value at the end of the sub-block
+test_mutation(test_kern_arr_arm_arm_aus_fenster_neu_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_ARM_AUS_FENSTER_NEU ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # a disarm forgets the rate window
+test_mutation(test_kern_arr_arm_voll_verwirft_mutation test_core_arr_arm CYPHERDJ_MUTATION_ARR_PUNKT_VOLL_VERWIRFT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # a point that finds the event ring full is dropped
 add_executable(test_netz_arr_arm_cypher_mutation tests/test_net_arr_arm.cpp src/net_arr.cpp)   # the net thread lets every source arm; own object as test_netz_arr_auto_cypher_mutation
 target_include_directories(test_netz_arr_arm_cypher_mutation PRIVATE include tests)
 target_compile_definitions(test_netz_arr_arm_cypher_mutation PRIVATE CYPHERDJ_MUTATION_ARR_ARM_CYPHER=1 CYPHERDJ_DJK="${DJK}")
@@ -1410,7 +1465,7 @@ target_link_libraries(test_netz_arr_arm_cypher_mutation PRIVATE cypherdj_kernbib
 add_test(NAME test_netz_arr_arm_cypher_mutation COMMAND test_netz_arr_arm_cypher_mutation)
 set_tests_properties(test_netz_arr_arm_cypher_mutation PROPERTIES WILL_FAIL TRUE)
 test_mutation(test_arr_metronom_takt_mutation test_arr_metronom CYPHERDJ_MUTATION_ARR_METRONOM_KERN_TAKT ${ARR_QUELLEN} src/clock.cpp)
-test_mutation(test_arr_wiedergabe_ref_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_CACHE_OHNE_REF src/arr_playback.cpp cypherdj_kernbib)
+test_mutation(test_arr_wiedergabe_ref_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_CACHE_OHNE_REF ${ARR_WIEDERGABE_QUELLEN} cypherdj_kernbib)
 # Paket 1.13 Warp, Slice 1: Fehlerfälle des gewarpten Weges (RE-PITCH) und des /2-Laders; jeder muss den Test rot machen (WILL_FAIL)
 test_mutation(test_arr_warp_tausch_mutation test_arr_warp CYPHERDJ_MUTATION_ARR_WARP_TAUSCH_GLEICH ${ARR_QUELLEN} src/clock.cpp)
 test_mutation(test_arr_warp_naht_mutation test_arr_warp CYPHERDJ_MUTATION_ARR_NAHT_HART ${ARR_QUELLEN} src/clock.cpp)
@@ -1429,12 +1484,12 @@ test_mutation(test_arr_warp_beats_gleich_loop_mutation test_arr_warp_beats CYPHE
 test_mutation(test_arr_warp_beats_gleich_huelle_mutation test_arr_warp_beats CYPHERDJ_MUTATION_ARR_WARP_GLEICH_OHNE_HUELLE ${ARR_QUELLEN} src/clock.cpp)
 test_mutation(test_arr_warp_beats_gleich_einheiten_mutation test_arr_warp_beats CYPHERDJ_MUTATION_ARR_WARP_GLEICH_OHNE_EINHEITEN ${ARR_QUELLEN} src/clock.cpp)
 test_mutation(test_arr_warp_beats_gleich_zahl_mutation test_arr_warp_beats CYPHERDJ_MUTATION_ARR_WARP_GLEICH_OHNE_ZAHL ${ARR_QUELLEN} src/clock.cpp)
-test_mutation(test_arr_warp_lader_v1_mutation test_arr_warp_loader CYPHERDJ_MUTATION_ARR_WARP_IN_V1 src/arr_playback.cpp)
-test_mutation(test_arr_warp_lader_steigend_mutation test_arr_warp_loader CYPHERDJ_MUTATION_ARR_WARP_OHNE_STEIGEND src/arr_playback.cpp)
-test_mutation(test_arr_warp_lader_grenze_mutation test_arr_warp_loader CYPHERDJ_MUTATION_ARR_WARP_OHNE_GRENZE src/arr_playback.cpp)
-test_mutation(test_arr_warp_lader_pitch_grenze_mutation test_arr_warp_loader CYPHERDJ_MUTATION_ARR_WARP_PITCH_OHNE_GRENZE src/arr_playback.cpp)
-test_mutation(test_arr_warp_lader_gesamt_mutation test_arr_warp_loader CYPHERDJ_MUTATION_ARR_WARP_OHNE_GESAMT src/arr_playback.cpp)
-test_mutation(test_arr_warp_lader_beats_steigend_mutation test_arr_warp_loader CYPHERDJ_MUTATION_ARR_BEATS_OHNE_STEIGEND src/arr_playback.cpp)
+test_mutation(test_arr_warp_lader_v1_mutation test_arr_warp_loader CYPHERDJ_MUTATION_ARR_WARP_IN_V1 ${ARR_WIEDERGABE_QUELLEN})
+test_mutation(test_arr_warp_lader_steigend_mutation test_arr_warp_loader CYPHERDJ_MUTATION_ARR_WARP_OHNE_STEIGEND ${ARR_WIEDERGABE_QUELLEN})
+test_mutation(test_arr_warp_lader_grenze_mutation test_arr_warp_loader CYPHERDJ_MUTATION_ARR_WARP_OHNE_GRENZE ${ARR_WIEDERGABE_QUELLEN})
+test_mutation(test_arr_warp_lader_pitch_grenze_mutation test_arr_warp_loader CYPHERDJ_MUTATION_ARR_WARP_PITCH_OHNE_GRENZE ${ARR_WIEDERGABE_QUELLEN})
+test_mutation(test_arr_warp_lader_gesamt_mutation test_arr_warp_loader CYPHERDJ_MUTATION_ARR_WARP_OHNE_GESAMT ${ARR_WIEDERGABE_QUELLEN})
+test_mutation(test_arr_warp_lader_beats_steigend_mutation test_arr_warp_loader CYPHERDJ_MUTATION_ARR_BEATS_OHNE_STEIGEND ${ARR_WIEDERGABE_QUELLEN})
 # Paket 1.13 Warp, Slice 3a (Task 4): viele Marker. ERSTES_SEGMENT macht jede Abbildung mit mehr als zwei Markern falsch (Referenzdatei und Abspielen).
 test_mutation(test_warp_abbildung_erstes_segment_mutation test_warp_mapping CYPHERDJ_MUTATION_ARR_WARP_ERSTES_SEGMENT)
 # Paket 1.13 Warp, Slice 2: COMPLEX und TONES im Arrangement (test_warp_factory_arr, automatisch eingesammelt): jede Mutation macht ihren Fall rot (WILL_FAIL)
@@ -1527,15 +1582,15 @@ if(CYPHERDJ_BUNGEE)
   target_link_libraries(kern_kosten_deckung PRIVATE cypherdj_kernbib)
 endif()
 # Paket 1.13 Warp, Slice 2: ohne Maschine lehnt der Lader complex und tones mit warp_maschine_fehlt ab (grün, darum WILL_FAIL aus); die Mutation nimmt sie an (rot)
-test_mutation(test_arr_warp_lader_ohne_maschine test_arr_warp_loader CYPHERDJ_TEST_OHNE_MASCHINE src/arr_playback.cpp)
+test_mutation(test_arr_warp_lader_ohne_maschine test_arr_warp_loader CYPHERDJ_TEST_OHNE_MASCHINE ${ARR_WIEDERGABE_QUELLEN})
 set_tests_properties(test_arr_warp_lader_ohne_maschine PROPERTIES WILL_FAIL FALSE)
-test_mutation(test_arr_warp_lader_maschine_still_mutation test_arr_warp_loader CYPHERDJ_MUTATION_ARR_WARP_MASCHINE_STILL src/arr_playback.cpp)
-test_mutation(test_arr_wiedergabe_konto_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_OHNE_KONTO src/arr_playback.cpp cypherdj_kernbib)
-test_mutation(test_arr_wiedergabe_ordner_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_ORDNER_ROH src/arr_playback.cpp cypherdj_kernbib)
-test_mutation(test_arr_wiedergabe_bereich_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_GAIN_ALT src/arr_playback.cpp cypherdj_kernbib)
-test_mutation(test_arr_wiedergabe_endlich_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_OHNE_ENDLICH src/arr_playback.cpp cypherdj_kernbib)
-test_mutation(test_arr_wiedergabe_schnappschuss_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_SCHNAPPSCHUSS_OFFEN src/arr_playback.cpp cypherdj_kernbib)
-test_mutation(test_arr_wiedergabe_audio_kopf_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_AUDIO_KOPF_OFFEN src/arr_playback.cpp cypherdj_kernbib)
+test_mutation(test_arr_warp_lader_maschine_still_mutation test_arr_warp_loader CYPHERDJ_MUTATION_ARR_WARP_MASCHINE_STILL ${ARR_WIEDERGABE_QUELLEN})
+test_mutation(test_arr_wiedergabe_konto_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_OHNE_KONTO ${ARR_WIEDERGABE_QUELLEN} cypherdj_kernbib)
+test_mutation(test_arr_wiedergabe_ordner_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_ORDNER_ROH ${ARR_WIEDERGABE_QUELLEN} cypherdj_kernbib)
+test_mutation(test_arr_wiedergabe_bereich_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_GAIN_ALT ${ARR_WIEDERGABE_QUELLEN} cypherdj_kernbib)
+test_mutation(test_arr_wiedergabe_endlich_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_OHNE_ENDLICH ${ARR_WIEDERGABE_QUELLEN} cypherdj_kernbib)
+test_mutation(test_arr_wiedergabe_schnappschuss_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_SCHNAPPSCHUSS_OFFEN ${ARR_WIEDERGABE_QUELLEN} cypherdj_kernbib)
+test_mutation(test_arr_wiedergabe_audio_kopf_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_AUDIO_KOPF_OFFEN ${ARR_WIEDERGABE_QUELLEN} cypherdj_kernbib)
 # 1.12 slice 5 U8a T8.2 / T8.4: the gain envelope of the voice (test_arr_envelope); each error case makes it red
 # integration of AK33 F4 (in-place gain edit) with the gain envelope: the in-place branch must rebind the envelope cursor (test_arr_gain_swap_hk)
 test_mutation(test_arr_gain_tausch_hk_bindung_mutation test_arr_gain_swap_hk CYPHERDJ_MUTATION_ARR_GAIN_HK_BINDUNG_OHNE ${ARR_QUELLEN} src/clock.cpp)
@@ -1568,10 +1623,10 @@ foreach(m ARR_HK_WARP_OHNE:arr_voices ARR_HK_WERK_SCHNELLPFAD:arr_warp)
   set_tests_properties(test_arr_huellkurve_null_${mname}_mutation PROPERTIES WILL_FAIL TRUE)
 endforeach()
 # 1.12 slice 5 U8a T8.1: the reader of gain_hk (test_arr_auto_loader); each error case makes it red
-test_mutation(test_arr_auto_lader_hk_pruefung_mutation test_arr_auto_loader CYPHERDJ_MUTATION_ARR_HK_OHNE_PRUEFUNG src/arr_playback.cpp)   # /1 takes gain_hk, no value is checked
-test_mutation(test_arr_auto_lader_hk_konto_mutation test_arr_auto_loader CYPHERDJ_MUTATION_ARR_HK_NICHT_GEBUCHT src/arr_playback.cpp)   # the hk points are not in je_bereich: not booked, not locked
+test_mutation(test_arr_auto_lader_hk_pruefung_mutation test_arr_auto_loader CYPHERDJ_MUTATION_ARR_HK_OHNE_PRUEFUNG ${ARR_WIEDERGABE_QUELLEN})   # /1 takes gain_hk, no value is checked
+test_mutation(test_arr_auto_lader_hk_konto_mutation test_arr_auto_loader CYPHERDJ_MUTATION_ARR_HK_NICHT_GEBUCHT ${ARR_WIEDERGABE_QUELLEN})   # the hk points are not in je_bereich: not booked, not locked
 # 1.12 slice 5 U9 T9.1: the reader of `relativ` lanes (test_arr_auto_loader)
-test_mutation(test_arr_auto_lader_rel_eindeutig_mutation test_arr_auto_loader CYPHERDJ_MUTATION_ARR_REL_OHNE_EINDEUTIG src/arr_playback.cpp)   # an absolute and a relative lane of one target count as "twice"
+test_mutation(test_arr_auto_lader_rel_eindeutig_mutation test_arr_auto_loader CYPHERDJ_MUTATION_ARR_REL_OHNE_EINDEUTIG ${ARR_WIEDERGABE_QUELLEN})   # an absolute and a relative lane of one target count as "twice"
 # 1.12 slice 5 U9 T9.2, T9.3: the value stack (test_arr_auto_stack); each error case makes it red
 test_mutation(test_arr_auto_stapel_klemme_mutation test_arr_auto_stack CYPHERDJ_MUTATION_ARR_AUTO_REL_OHNE_KLEMME ${ARR_QUELLEN} src/clock.cpp)   # the stack is not clamped to the range of the target
 test_mutation(test_arr_auto_stapel_blende_mutation test_arr_auto_stack CYPHERDJ_MUTATION_ARR_AUTO_REL_OHNE_BLENDE ${ARR_QUELLEN} src/clock.cpp)   # the summand is added after the 480 blend: a hard step
@@ -1611,7 +1666,7 @@ target_link_libraries(test_arr_lader_werk_mutation PRIVATE cypherdj_kernbib cyph
 add_test(NAME test_arr_lader_werk_mutation COMMAND test_arr_lader_werk_mutation)
 set_tests_properties(test_arr_lader_werk_mutation PROPERTIES WILL_FAIL TRUE)
 # DJ view places task 4: the parser takes a DJ output without the live head flag (CYPHERDJ_MUTATION_ARR_DJ_OHNE_LIVE, own arr_playback.cpp object before the library); test_arr_loader case 7 must fail
-add_executable(test_arr_lader_dj_ohne_live_mutation tests/test_arr_loader.cpp src/arr_playback.cpp)
+add_executable(test_arr_lader_dj_ohne_live_mutation tests/test_arr_loader.cpp ${ARR_WIEDERGABE_QUELLEN})
 target_include_directories(test_arr_lader_dj_ohne_live_mutation PRIVATE include tests)
 target_compile_definitions(test_arr_lader_dj_ohne_live_mutation PRIVATE CYPHERDJ_MUTATION_ARR_DJ_OHNE_LIVE=1 CYPHERDJ_DJK="${DJK}")
 target_link_libraries(test_arr_lader_dj_ohne_live_mutation PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)
@@ -1626,16 +1681,16 @@ add_test(NAME test_netz_arr_erz4_mutation COMMAND test_netz_arr_erz4_mutation)
 set_tests_properties(test_netz_arr_erz4_mutation PROPERTIES WILL_FAIL TRUE)
 # D1 K1: Hand-Zielart arr/start_stopp ohne DJ-Quant; test_core_arr_hand (Fall 3) muss scheitern
 test_mutation(test_kern_arr_hand_mutation test_core_arr_hand CYPHERDJ_MUTATION_ARR_HAND_IMMER_SOFORT ${KERN_QUELLEN35}
-              src/arr_playback.cpp)
+              ${ARR_WIEDERGABE_QUELLEN})
 # D1 K1 Fix 7: ein zweiter /k/arr/stopp überschreibt die erste id ohne Endquittung; test_core_arr Fall 11f muss scheitern
 test_mutation(test_kern_arr_stopp_mutation test_core_arr CYPHERDJ_MUTATION_ARR_STOPP_ID_UEBERSCHRIEBEN ${KERN_QUELLEN35}
-              src/arr_playback.cpp)
+              ${ARR_WIEDERGABE_QUELLEN})
 # D1 K1 Fix 10: voller Wartepuffer führt sofort aus (überholt); test_core_arr Fall 12 muss scheitern
 test_mutation(test_kern_arr_warte_mutation test_core_arr CYPHERDJ_MUTATION_ARR_WARTE_VORZIEHEN ${KERN_QUELLEN35}
-              src/arr_playback.cpp)
+              ${ARR_WIEDERGABE_QUELLEN})
 # D1 K1 Fix 4 (Spec 6.27): KI-Stopp prüft nur laden und start; test_core_arr_ai Fall 7 muss scheitern. Seit K1-Fix-2
 # fährt Fall 8 das Netz mit: core_arr.cpp mutiert als eigenes Objekt vor der Bibliothek (Muster test_net_arr_gap).
-add_executable(test_kern_arr_ki_mutation tests/test_core_arr_ai.cpp src/core_arr.cpp src/core_arr_ab.cpp)
+add_executable(test_kern_arr_ki_mutation tests/test_core_arr_ai.cpp src/core_arr.cpp src/core_arr_ab.cpp src/core_arr_rec.cpp)
 target_include_directories(test_kern_arr_ki_mutation PRIVATE include tests)
 target_compile_definitions(test_kern_arr_ki_mutation PRIVATE CYPHERDJ_MUTATION_ARR_KI_NUR_LADEN_START=1 CYPHERDJ_DJK="${DJK}")
 target_link_libraries(test_kern_arr_ki_mutation PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)
@@ -1666,21 +1721,21 @@ target_link_libraries(test_netz_ins_gr_mutation PRIVATE cypherdj_kernbib cypherd
 add_test(NAME test_netz_ins_gr_mutation COMMAND test_netz_ins_gr_mutation)
 set_tests_properties(test_netz_ins_gr_mutation PROPERTIES WILL_FAIL TRUE)   # 1.10 slice 4a S2: a dropped INS_GR must turn test_net_ins_gr red
 # the Mixer getters (mixer.h): sign, band index, "ran in the last block" (the range guard is shown under CYPHERDJ_SANITIZE, not here)
-test_mutation(test_mixer_mix_reduktion_vorzeichen_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_GATE_VORZEICHEN src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_mix_reduktion_ohne_lief_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_GATE_OHNE_LIEF src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_mix_reduktion_band_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_MB_BAND_VERSCHOBEN src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_mix_reduktion_gate_oberkante_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_GATE_OBERKANTE src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-test_mutation(test_mixer_mix_reduktion_mb_oberkante_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_MB_OBERKANTE src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_mix_reduktion_vorzeichen_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_GATE_VORZEICHEN ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_mix_reduktion_ohne_lief_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_GATE_OHNE_LIEF ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_mix_reduktion_band_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_MB_BAND_VERSCHOBEN ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_mix_reduktion_gate_oberkante_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_GATE_OBERKANTE ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+test_mutation(test_mixer_mix_reduktion_mb_oberkante_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_MB_OBERKANTE ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 if(CYPHERDJ_SANITIZE)   # the range guards: without them UBSan/ASan abort on the out-of-bounds read (in a plain build the read may pass by luck)
-  test_mutation(test_mixer_mix_reduktion_gate_guard_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_GATE_OHNE_GUARD src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
-  test_mutation(test_mixer_mix_reduktion_mb_guard_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_MB_OHNE_GUARD src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)
+  test_mutation(test_mixer_mix_reduktion_gate_guard_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_GATE_OHNE_GUARD ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
+  test_mutation(test_mixer_mix_reduktion_mb_guard_mutation test_mixer_mix_reduction CYPHERDJ_MUTATION_MIX_MB_OHNE_GUARD ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)
 endif()
 # 1.15 A7b (spectrum path): mixer.cpp / net.cpp mutated as their own object before the library (pattern test_kern_arr_ki_mutation); each must turn
 # test_mixer_spectrum red: cut 0 (stale samples stay), generation never bumped, tap writes while the selector is 0, tap on the neighbour channel (mixer.cpp);
 # leeren() only instead of verwerfe_bis(), no second generation read, tag from the current selection (net.cpp)
 foreach(m SPEK_SCHNITT_NULL SPEK_GEN_STUMM SPEK_IMMER_SCHREIBEN SPEK_TAP_VERSCHOBEN SPEK_OHNE_UNGERADE SPEK_MASTER_VERSETZT)
   string(TOLOWER ${m} ml)
-  add_executable(test_mixer_spektrum_${ml}_mutation tests/test_mixer_spectrum.cpp src/mixer.cpp src/stream_comp.cpp)
+  add_executable(test_mixer_spektrum_${ml}_mutation tests/test_mixer_spectrum.cpp ${MIXER_QUELLEN} src/stream_comp.cpp)
   target_include_directories(test_mixer_spektrum_${ml}_mutation PRIVATE include tests)
   target_compile_definitions(test_mixer_spektrum_${ml}_mutation PRIVATE CYPHERDJ_MUTATION_${m}=1 CYPHERDJ_DJK="${DJK}")
   target_link_libraries(test_mixer_spektrum_${ml}_mutation PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)
@@ -1798,6 +1853,10 @@ set_tests_properties(kosten_arr_frist_128_fest PROPERTIES PASS_REGULAR_EXPRESSIO
 # It went red unnoticed when container core K9 dropped the erz/* rows and the lane still sent a part to erz/4/fader (refused as unbekannter_regler).
 add_test(NAME kosten_arr_selbst_arr32 COMMAND ${CMAKE_COMMAND} -E env KOSTEN_BLOCK=256 $<TARGET_FILE:kern_kosten_arr> 2000 arr32)
 set_tests_properties(kosten_arr_selbst_arr32 PROPERTIES TIMEOUT 120)
+# 8E-4d T1: the self-check of the lane arr32kit_ton (8 kit tracks on kit_ton at rate 1.5, two notes per sixteenth, 16 voices per track on the
+# general reader path; exit 2 otherwise), 2000 cycles, no cost gate (the cost is read from its line, plan risk 4)
+add_test(NAME kosten_arr_selbst_arr32kit_ton COMMAND ${CMAKE_COMMAND} -E env KOSTEN_BLOCK=256 $<TARGET_FILE:kern_kosten_arr> 2000 arr32kit_ton)
+set_tests_properties(kosten_arr_selbst_arr32kit_ton PROPERTIES TIMEOUT 120)
 # 1.10 Slice 3 Task 1: cost of Cypher Hall as a return effect (no ctest test, the numbers go into the report)
 add_executable(kern_kosten_hall tests/cost/cost_reverb.cpp)
 target_include_directories(kern_kosten_hall PRIVATE tests)
@@ -1834,21 +1893,21 @@ test_mutation(test_arr_rb_senke_auto_rel_klemme_mutation test_arr_rb_sink_auto C
               src/clock.cpp)   # 1.12 slice 5 U9: the summand sum is not clamped to 0..1, case 10b red
 test_mutation(test_arr_rb_senke_wechsel_mutation test_arr_rb_sink CYPHERDJ_MUTATION_ARR_SPURWECHSEL_HART ${ARR_QUELLEN}
               src/clock.cpp)   # Fix F2: Spurwechsel ohne Ausblende und Zurücksetzen, Fall 6 rot
-test_mutation(test_kern_arr_rb_mutation test_core_arr_rb CYPHERDJ_MUTATION_ARR_OHNE_RB_SENKE ${KERN_QUELLEN35} src/arr_playback.cpp)
+test_mutation(test_kern_arr_rb_mutation test_core_arr_rb CYPHERDJ_MUTATION_ARR_OHNE_RB_SENKE ${KERN_QUELLEN35} ${ARR_WIEDERGABE_QUELLEN})
 test_mutation(test_kern_arr_wirt_vorhalt_mutation test_core_arr_instrument_host CYPHERDJ_MUTATION_ARR_WIRT_OHNE_VORHALT ${KERN_QUELLEN35}
-              src/arr_playback.cpp)
+              ${ARR_WIEDERGABE_QUELLEN})
 test_mutation(test_kern_arr_wirt_leeren_mutation test_core_arr_instrument_host CYPHERDJ_MUTATION_ARR_MIDI_LEER_SPAET ${KERN_QUELLEN35}
-              src/arr_playback.cpp)
+              ${ARR_WIEDERGABE_QUELLEN})
 test_mutation(test_kern_arr_wirt_wechsel_mutation test_core_arr_instrument_host CYPHERDJ_MUTATION_ARR_SPURWECHSEL_HART ${KERN_QUELLEN35}
-              src/arr_playback.cpp)   # Fix F2: Wirt-Slot verlassen ohne CC 123 und Ausblende, Fall 6 rot
+              ${ARR_WIEDERGABE_QUELLEN})   # Fix F2: Wirt-Slot verlassen ohne CC 123 und Ausblende, Fall 6 rot
 test_mutation(test_kern_arr_wirt_achse_mutation test_core_arr_instrument_host CYPHERDJ_MUTATION_ARR_A4_ACHSE_ALT ${KERN_QUELLEN35}
-              src/arr_playback.cpp)   # Fix F7: offene A4-Messungen über /k/set/neu behalten, Fall 7 rot
+              ${ARR_WIEDERGABE_QUELLEN})   # Fix F7: offene A4-Messungen über /k/set/neu behalten, Fall 7 rot
 test_mutation(test_kern_arr_wirt_nachreichen_mutation test_core_arr_instrument_host CYPHERDJ_MUTATION_ARR_MIDI_LEER_NACH_NACHREICHEN
-              ${KERN_QUELLEN35} src/arr_playback.cpp)   # Fix F1: Leeren hinter arr_nachreichen(), Fall 5 rot
+              ${KERN_QUELLEN35} ${ARR_WIEDERGABE_QUELLEN})   # Fix F1: Leeren hinter arr_nachreichen(), Fall 5 rot
 test_mutation(test_kern_arr_wirt_rueckweg_mutation test_core_arr_instrument_host CYPHERDJ_MUTATION_ARR_WIRT_OHNE_RUECKWEG ${KERN_QUELLEN35}
-              src/arr_playback.cpp)
+              ${ARR_WIEDERGABE_QUELLEN})
 test_mutation(test_kern_arr_wirt_a4_mutation test_core_arr_instrument_host CYPHERDJ_MUTATION_ARR_A4_BLOCKANFANG ${KERN_QUELLEN35}
-              src/arr_playback.cpp)
+              ${ARR_WIEDERGABE_QUELLEN})
 test_mutation(test_kanten_arr_zu_mutation test_edges CYPHERDJ_MUTATION_ARR_KANTEN_ZU src/edges.cpp)
 test_mutation(test_kanten_riegel_mutation test_edges CYPHERDJ_MUTATION_KANTEN_OHNE_RIEGEL src/edges.cpp)
 test_mutation(test_kanten_host_zu_mutation test_edges CYPHERDJ_MUTATION_HOST_KANTEN_ZU src/edges.cpp)   # plan 1.11 T3: arr_ins_<h>/arr_insret_<h> families not allowed
@@ -1856,7 +1915,7 @@ test_mutation(test_kanten_host_kern_mutation test_edges CYPHERDJ_MUTATION_HOST_K
 test_mutation(test_midi_ausgabe_mutation test_midi_output CYPHERDJ_MUTATION_MIDI_UNSORTIERT src/edges.cpp)
 # D1 K2b (Spec 6.28, A10): Messpunkt A4 über zwei Fäden; unter -DCYPHERDJ_TSAN=ON der Lauf für A10 (Ablage)
 test_mutation(test_kern_arr_wirt_faden_mutation test_core_arr_instrument_host_thread CYPHERDJ_MUTATION_ARR_A4_BLOCKANFANG ${KERN_QUELLEN35}
-              src/arr_playback.cpp)
+              ${ARR_WIEDERGABE_QUELLEN})
 
 # ---- Paket K3 (Spec D1 2.5, 3.1, A7): Freeze, Render, Ring-Mitschnitt, Null-Test
 # Freeze-Abgriff nach dem Fader bzw. Loop-Klammer im Freeze nicht ausgesetzt: test_arr_freeze (Fall 1 bzw. 2) muss scheitern
@@ -1867,7 +1926,7 @@ test_mutation(test_arr_freeze_start_beat_mutation test_arr_freeze CYPHERDJ_MUTAT
               src/clock.cpp)
 # Freeze-Rückgabe bei vollem Ereignisring verloren (Leck): test_core_arr_freeze (Fall 5) muss scheitern
 test_mutation(test_kern_arr_freeze_mutation test_core_arr_freeze CYPHERDJ_MUTATION_ARR_FREEZE_VERLIERBAR ${KERN_QUELLEN35}
-              src/arr_playback.cpp)
+              ${ARR_WIEDERGABE_QUELLEN})
 # Fix 2/P2: statische Prüfung der Echtzeit-Quellen von Arrangement und Freeze (keine Sperr- und Warte-Köpfe, kein .wait,
 # kein .acquire, Fix 3/Q1: kein std::atomic_wait/atomic_flag_wait samt _explicit), weil der Wächter Futex-Primitive ohne
 # Kernel-Eintritt nicht sieht (alloc_intercept.h); Positiv-Kontrolle je Form im Lauf
@@ -1875,22 +1934,22 @@ add_test(NAME test_echtzeit_quellen COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURREN
 # Fix 2/P1: nur vier Warteplätze wie vor dem Fix, die nächste Rückgabe (auch die des laufenden Freeze) geht verloren:
 # test_core_arr_freeze (Fall 9 a und b) muss scheitern
 test_mutation(test_kern_arr_freeze_verwerfen_mutation test_core_arr_freeze CYPHERDJ_MUTATION_ARR_FREEZE_RUECKGABE_VERWERFEN
-              ${KERN_QUELLEN35} src/arr_playback.cpp)
+              ${KERN_QUELLEN35} ${ARR_WIEDERGABE_QUELLEN})
 # Fix 3/Q2: wartende Freeze-Rückgaben vorn eingehängt (LIFO statt ihrer Reihenfolge, core.h freeze_kopf_):
 # test_core_arr_freeze (Fall 9 a und b, Reihenfolge der ARR_FREEZE-Ereignisse) muss scheitern
 test_mutation(test_kern_arr_freeze_lifo_mutation test_core_arr_freeze CYPHERDJ_MUTATION_ARR_FREEZE_LIFO
-              ${KERN_QUELLEN35} src/arr_playback.cpp)
+              ${KERN_QUELLEN35} ${ARR_WIEDERGABE_QUELLEN})
 # Freeze überholt ein wartendes Laden (Reihenfolge hinter arr_warte_): test_core_arr_freeze (Fall 6) muss scheitern
 test_mutation(test_kern_arr_freeze_ueberholt_mutation test_core_arr_freeze CYPHERDJ_MUTATION_ARR_FREEZE_UEBERHOLT
-              ${KERN_QUELLEN35} src/arr_playback.cpp)
+              ${KERN_QUELLEN35} ${ARR_WIEDERGABE_QUELLEN})
 # Spec 6.33: Prüfung des Tempo-Plans entfernt bzw. kein Abbruch bei Rampe: test_core_arr_freeze (Fall 7 a bzw. d) muss scheitern
 test_mutation(test_kern_arr_freeze_rampe_pruefung_mutation test_core_arr_freeze CYPHERDJ_MUTATION_ARR_FREEZE_OHNE_RAMPENPRUEFUNG
-              ${KERN_QUELLEN35} src/arr_playback.cpp)
+              ${KERN_QUELLEN35} ${ARR_WIEDERGABE_QUELLEN})
 test_mutation(test_kern_arr_freeze_rampe_abbruch_mutation test_core_arr_freeze CYPHERDJ_MUTATION_ARR_FREEZE_RAMPE_OHNE_ABBRUCH
-              ${KERN_QUELLEN35} src/arr_playback.cpp)
+              ${KERN_QUELLEN35} ${ARR_WIEDERGABE_QUELLEN})
 # Fix L1: /k/set/neu lässt einen laufenden oder wartenden Freeze weiterlaufen: test_core_arr_freeze (Fall 8 a, b) muss scheitern
 test_mutation(test_kern_arr_freeze_set_neu_mutation test_core_arr_freeze CYPHERDJ_MUTATION_ARR_FREEZE_SET_NEU_BLEIBT
-              ${KERN_QUELLEN35} src/arr_playback.cpp)
+              ${KERN_QUELLEN35} ${ARR_WIEDERGABE_QUELLEN})
 # Abgebrochener Freeze wird trotzdem Datei: net_arr_freeze.cpp mutiert als eigenes Objekt vor der Bibliothek;
 # test_net_arr_freeze (Fall 6) muss scheitern
 add_executable(test_netz_arr_freeze_mutation tests/test_net_arr_freeze.cpp src/net_arr_freeze.cpp)
@@ -1946,7 +2005,7 @@ if(CYPHERDJ_TSAN)
 endif()
 # K2b-Rest (a): ein Platz je Spur für die verlassene Senke (wie vor dem Re-Review): test_core_arr_instrument_host (Fall 8) muss scheitern
 test_mutation(test_kern_arr_wirt_weg_mutation test_core_arr_instrument_host CYPHERDJ_MUTATION_ARR_WEG_EIN_PLATZ ${KERN_QUELLEN35}
-              src/arr_playback.cpp)
+              ${ARR_WIEDERGABE_QUELLEN})
 # K2b-Rest (b): eine im selben Zyklus zurückgekehrte interne Spur geht durch den Zweig weg verloren: test_arr_rb_sink (Fall 7)
 test_mutation(test_arr_rb_senke_zurueck_mutation test_arr_rb_sink CYPHERDJ_MUTATION_ARR_RB_ZURUECK_VERLOREN ${ARR_QUELLEN}
               src/clock.cpp)
@@ -1994,6 +2053,7 @@ foreach(m RENDER_OHNE_PDC_VORHALT:render RENDER_OHNE_EINSCHWINGEN:render PDC_BLO
   add_test(NAME test_render_pdc_${klein}_mutation COMMAND test_render_pdc_${klein}_mutation)
   set_tests_properties(test_render_pdc_${klein}_mutation PROPERTIES WILL_FAIL TRUE)
 endforeach()
+target_sources(test_render_pdc_pdc_block_neu_mutation PRIVATE src/arr_mischen_track.cpp src/arr_mischen_groups.cpp src/arr_mischen_returns.cpp)   # Z-plan W2-K2: the phases of mischen() run the rings too
 # DJ view places task 5: the render without the switch call leaves the module of a live project out of every offline file; test_render_dj_channel must go red
 add_executable(test_render_dj_kanal_ohne_schalter_mutation tests/test_render_dj_channel.cpp src/render.cpp)
 target_include_directories(test_render_dj_kanal_ohne_schalter_mutation PRIVATE include tests)
@@ -2048,6 +2108,14 @@ target_compile_definitions(test_render_ret_fader_gegenprobe_blind_mutation PRIVA
 target_link_libraries(test_render_ret_fader_gegenprobe_blind_mutation PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)
 add_test(NAME test_render_ret_fader_gegenprobe_blind_mutation COMMAND test_render_ret_fader_gegenprobe_blind_mutation)
 set_tests_properties(test_render_ret_fader_gegenprobe_blind_mutation PROPERTIES WILL_FAIL TRUE)
+# Group fader lane (W2-K1): the same counter-check blind on a group lane: case 2 of test_render_grp_fader must go red
+add_executable(test_render_grp_fader_gegenprobe_blind_mutation tests/test_render_grp_fader.cpp src/render.cpp)
+target_include_directories(test_render_grp_fader_gegenprobe_blind_mutation PRIVATE include tests)
+target_compile_definitions(test_render_grp_fader_gegenprobe_blind_mutation PRIVATE CYPHERDJ_MUTATION_RENDER_GEGENPROBE_AUTO_BLIND=1
+                           CYPHERDJ_DJK="${DJK}")
+target_link_libraries(test_render_grp_fader_gegenprobe_blind_mutation PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)
+add_test(NAME test_render_grp_fader_gegenprobe_blind_mutation COMMAND test_render_grp_fader_gegenprobe_blind_mutation)
+set_tests_properties(test_render_grp_fader_gegenprobe_blind_mutation PROPERTIES WILL_FAIL TRUE)
 # Automation Slice 1 T8 fallback: the render without the 16-sample hold while the live run holds: the null test must go red
 add_executable(test_arr_auto_null_schritt_nur_live_mutation tests/test_arr_auto_null.cpp src/render.cpp)
 target_include_directories(test_arr_auto_null_schritt_nur_live_mutation PRIVATE include tests)
@@ -2114,7 +2182,7 @@ test_mutation(test_kanten_ein_trennen_mutation test_edges_in CYPHERDJ_MUTATION_E
 test_mutation(test_kern_ein_leser_mutation test_core_in CYPHERDJ_MUTATION_EIN_MIDI_OHNE_ABFLUSS ${KERN_QUELLEN35})
 test_mutation(test_kern_ein_achse_mutation test_core_in CYPHERDJ_MUTATION_EIN_MIDI_ALTE_ACHSE ${KERN_QUELLEN35})
 # Voice channel (voice.h): with stimme_eingang 0 the master stays bit-identical; the voice path running on pair 4 anyway must be red
-test_mutation(test_kern_stimme_mutation test_core_voice CYPHERDJ_MUTATION_STIMME_IMMER_AN ${KERN_QUELLEN35} src/arr_playback.cpp)
+test_mutation(test_kern_stimme_mutation test_core_voice CYPHERDJ_MUTATION_STIMME_IMMER_AN ${KERN_QUELLEN35} ${ARR_WIEDERGABE_QUELLEN})
 test_mutation(test_kern_ein_reset_mutation test_core_in CYPHERDJ_MUTATION_EIN_ACHSE_OHNE_RESET ${KERN_QUELLEN35})
 add_executable(test_netz_ein_mutation tests/test_net_in.cpp src/net.cpp)
 target_include_directories(test_netz_ein_mutation PRIVATE include tests ${DJK}/contract)
@@ -2177,19 +2245,19 @@ test_mutation(test_aufnahme_naht_mutation test_recording CYPHERDJ_MUTATION_REC_N
 test_mutation(test_aufnahme_faden_ende_mutation test_recording_thread CYPHERDJ_MUTATION_REC_FADEN_ENDE_FEHLT src/recording_thread.cpp src/take_writer.cpp)
 test_mutation(test_aufnahme_faden_leeren_mutation test_recording_thread CYPHERDJ_MUTATION_REC_FADEN_OHNE_LEEREN src/recording_thread.cpp src/take_writer.cpp)   # Review-Nachzug T23: das Leeren in Phase 1
 # 1.8 Task 24: Kern-Verdrahtung der Aufnahme (test_core_rec). Jede Mutation ist ein Fehlerfall, an dem der Kern-Test rot werden muss.
-test_mutation(test_kern_rec_tap_mutation test_core_rec CYPHERDJ_MUTATION_REC_TAP_NACH_MIXER ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # AK4: der Abgriff nach dem Mixer ist nicht bitgleich
-test_mutation(test_kern_rec_start_mutation test_core_rec CYPHERDJ_MUTATION_REC_START_BLOCKANFANG ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # AK5: Start am Blockanfang statt am Einsatz-Sample
-test_mutation(test_kern_rec_midi_stempel_mutation test_core_rec CYPHERDJ_MUTATION_MIDI_STEMPEL_BLOCKANFANG ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # 1.8 T7a (AK22): the stamp of a MIDI event is the cycle start, not the offset in the cycle
+test_mutation(test_kern_rec_tap_mutation test_core_rec CYPHERDJ_MUTATION_REC_TAP_NACH_MIXER ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # AK4: der Abgriff nach dem Mixer ist nicht bitgleich
+test_mutation(test_kern_rec_start_mutation test_core_rec CYPHERDJ_MUTATION_REC_START_BLOCKANFANG ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # AK5: Start am Blockanfang statt am Einsatz-Sample
+test_mutation(test_kern_rec_midi_stempel_mutation test_core_rec CYPHERDJ_MUTATION_MIDI_STEMPEL_BLOCKANFANG ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # 1.8 T7a (AK22): the stamp of a MIDI event is the cycle start, not the offset in the cycle
 # 1.8 T7b: live notes of the armed instrument tracks. test_arr_live (module with stand-in sinks) and test_core_live (real core, RB-338 track, PM tap) are the detectors.
 test_mutation(test_arr_live_note_mutation test_arr_live CYPHERDJ_MUTATION_LIVE_NOTE_VERWORFEN ${ARR_QUELLEN} src/clock.cpp)   # the live On is never sent
 test_mutation(test_arr_live_alle_aus_leer_mutation test_arr_live CYPHERDJ_MUTATION_LIVE_ALLE_AUS_LEER ${ARR_QUELLEN} src/clock.cpp)   # the held keys are not closed: a hanging note
 test_mutation(test_arr_live_neue_senke_mutation test_arr_live CYPHERDJ_MUTATION_LIVE_AUS_NEUE_SENKE ${ARR_QUELLEN} src/clock.cpp)   # after a swap the Off goes to the new sink
-test_mutation(test_kern_live_disarm_mutation test_core_live CYPHERDJ_MUTATION_LIVE_AUS_BEI_DISARM_FEHLT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # disarm with a key held: no Off
-test_mutation(test_kern_rec_frist_mutation test_core_rec CYPHERDJ_MUTATION_REC_FRIST_IMMER ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)
-test_mutation(test_kern_rec_aendern_mutation test_core_rec CYPHERDJ_MUTATION_REC_AENDERN_NUR_STATUS ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)
-test_mutation(test_kern_rec_beat_mutation test_core_rec CYPHERDJ_MUTATION_REC_ARR_BEAT_KERN ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)
-test_mutation(test_kern_rec_naht_mutation test_core_rec CYPHERDJ_MUTATION_REC_NAHT_IGNORIERT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # Review-Nachzug Teil B: Ende am ersten Loop-Wrap
-test_mutation(test_kern_rec_rampe_mutation test_core_rec CYPHERDJ_MUTATION_REC_RAMPE_ERLAUBT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # 1.8 T9 (AK26): a tempo ramp is accepted during a recording
+test_mutation(test_kern_live_disarm_mutation test_core_live CYPHERDJ_MUTATION_LIVE_AUS_BEI_DISARM_FEHLT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # disarm with a key held: no Off
+test_mutation(test_kern_rec_frist_mutation test_core_rec CYPHERDJ_MUTATION_REC_FRIST_IMMER ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
+test_mutation(test_kern_rec_aendern_mutation test_core_rec CYPHERDJ_MUTATION_REC_AENDERN_NUR_STATUS ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
+test_mutation(test_kern_rec_beat_mutation test_core_rec CYPHERDJ_MUTATION_REC_ARR_BEAT_KERN ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
+test_mutation(test_kern_rec_naht_mutation test_core_rec CYPHERDJ_MUTATION_REC_NAHT_IGNORIERT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # Review-Nachzug Teil B: Ende am ersten Loop-Wrap
+test_mutation(test_kern_rec_rampe_mutation test_core_rec CYPHERDJ_MUTATION_REC_RAMPE_ERLAUBT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # 1.8 T9 (AK26): a tempo ramp is accepted during a recording
 
 # Paket 1.13 Warp, Slice 2 (AK15): die Freigabe eines abgelösten Schnappschusses ohne die Frage an das Werk (WarpWerk::liest) muss den Lebensdauer-Test
 # zum Absturz bringen (WILL_FAIL; das Audio liegt in Seiten, die nach der Freigabe PROT_NONE sind)
@@ -2208,15 +2276,15 @@ if(CYPHERDJ_BUNGEE)
 endif()
 
 # S18 task 2: recording taps (K4: /pegel per stream). Each mutation is a failure case the core tests must turn red on.
-test_mutation(test_kern_rec_strom_versetzt_mutation test_core_rec CYPHERDJ_MUTATION_REC_STROM_VERSETZT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # pad/1 and pad/2 swapped: the empty box 2 is recorded as pad/1
-test_mutation(test_kern_rec_container_vertauscht_mutation test_core_rec_container CYPHERDJ_MUTATION_REC_CONTAINER_VERTAUSCHT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # K9: containers A/B and C/D swapped at the recorder tap
-test_mutation(test_kern_rec_erz6_als_5_mutation test_core_rec CYPHERDJ_MUTATION_REC_ERZ6_ALS_5 ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # erz/6 reads the tap of erz/5: not bit identical
+test_mutation(test_kern_rec_strom_versetzt_mutation test_core_rec CYPHERDJ_MUTATION_REC_STROM_VERSETZT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # pad/1 and pad/2 swapped: the empty box 2 is recorded as pad/1
+test_mutation(test_kern_rec_container_vertauscht_mutation test_core_rec_container CYPHERDJ_MUTATION_REC_CONTAINER_VERTAUSCHT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # K9: containers A/B and C/D swapped at the recorder tap
+test_mutation(test_kern_rec_erz6_als_5_mutation test_core_rec CYPHERDJ_MUTATION_REC_ERZ6_ALS_5 ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # erz/6 reads the tap of erz/5: not bit identical
 test_mutation(test_kern_pegel_strom_mutation test_core_level_stream CYPHERDJ_MUTATION_PEGEL_STROM_ALLE ${KERN_QUELLEN35})   # K4: /pegel reports the unset streams too
 
 # Baukasten S20 task 3: faults of the graph store for project tracks (WILL_FAIL). The mutated arr_playback.cpp is linked before the
 # library, so it replaces the library's copy.
 function(bk_lader_mutation name schalter)
-  add_executable(${name} tests/test_arr_bk_loader.cpp src/arr_playback.cpp)
+  add_executable(${name} tests/test_arr_bk_loader.cpp ${ARR_WIEDERGABE_QUELLEN})
   target_include_directories(${name} PRIVATE include tests)
   target_compile_definitions(${name} PRIVATE ${schalter}=1 CYPHERDJ_DJK="${DJK}")
   target_link_libraries(${name} PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)
@@ -2231,7 +2299,7 @@ bk_lader_mutation(test_arr_bk_lader_ref_mutation CYPHERDJ_MUTATION_ARR_BK_OHNE_R
 # Package 1.9 U1a: faults of the kit store for kit tracks (WILL_FAIL). Same shape as bk_lader_mutation: the mutated arr_playback.cpp is linked
 # before the library, so it replaces the library's copy. The ctest names are counted by U1a T1.4 (ctest -N | grep -c _mutation).
 function(kit_lader_mutation name schalter)
-  add_executable(${name} tests/test_arr_kit_loader.cpp src/arr_playback.cpp)
+  add_executable(${name} tests/test_arr_kit_loader.cpp ${ARR_WIEDERGABE_QUELLEN})
   target_include_directories(${name} PRIVATE include tests)
   target_compile_definitions(${name} PRIVATE ${schalter}=1 CYPHERDJ_DJK="${DJK}")
   target_link_libraries(${name} PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)
@@ -2242,7 +2310,7 @@ kit_lader_mutation(test_arr_kit_lader_teilen_mutation CYPHERDJ_MUTATION_ARR_KIT_
 kit_lader_mutation(test_arr_kit_lader_leser_mutation CYPHERDJ_MUTATION_ARR_KIT_FREI_OHNE_LESER)    # free without asking the sink: case 5
 kit_lader_mutation(test_arr_kit_lader_ref_mutation CYPHERDJ_MUTATION_ARR_KIT_OHNE_REF)              # no kit_gib in gib_wiedergabe: case 7
 kit_lader_mutation(test_arr_kit_lader_fehler_mutation CYPHERDJ_MUTATION_ARR_KIT_FEHLER_OHNE_GIB)    # no kit_gib on the error exits of lade_wiedergabe: case 8
-test_mutation(test_arr_wiedergabe_kit_name_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_KIT_NAME_UNGEPRUEFT src/arr_playback.cpp cypherdj_kernbib)   # kit name not checked by the parser: the bad-name refusal text
+test_mutation(test_arr_wiedergabe_kit_name_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_KIT_NAME_UNGEPRUEFT ${ARR_WIEDERGABE_QUELLEN} cypherdj_kernbib)   # kit name not checked by the parser: the bad-name refusal text
 # the mutated arr_loader.cpp is linked before the library (own object, like test_arr_lader_werk_mutation): without the kit_nachholen call case 10 goes red
 add_executable(test_arr_kit_lader_nachholen_mutation tests/test_arr_kit_loader.cpp src/arr_loader.cpp)
 target_include_directories(test_arr_kit_lader_nachholen_mutation PRIVATE include tests)
@@ -2257,15 +2325,32 @@ foreach(m VERSATZ_NULL OHNE_ZURUECKSETZEN REGLER_NUR_START WECHSEL_HART OHNE_AKT
   test_mutation(test_arr_bk_senke_${mk}_mutation test_arr_bk_sink CYPHERDJ_MUTATION_ARR_BK_${m} ${ARR_QUELLEN} src/clock.cpp)
 endforeach()
 # Package 1.9 U1b T1.5: faults of the kit sink (WILL_FAIL): onset at the block start (a), youngest voice stolen (c), start without clearing (d), nutzt blind to the fade (f2)
-foreach(m BLOCKANFANG RAUB_JUENGSTE START_OHNE_LEEREN NUTZT_FALSCH)
+# 8E-4d T1 (kit.json schema 2): no pitch (i), no choke (j), note off of a held sound ignored (k)
+foreach(m BLOCKANFANG RAUB_JUENGSTE START_OHNE_LEEREN NUTZT_FALSCH OHNE_TONHOEHE OHNE_CHOKE HALTEN_IGNORIERT)
   string(TOLOWER ${m} mk)
   test_mutation(test_arr_kit_senke_${mk}_mutation test_arr_kit_sink CYPHERDJ_MUTATION_ARR_KIT_${m} ${ARR_QUELLEN} src/kit.cpp src/clock.cpp)   # kit.cpp: the test loads kit_impuls with lade_kit
+endforeach()
+# 8E-4d T1: tasten builds no alias (test_kit k3)
+test_mutation(test_kit_tasten_ignoriert_mutation test_kit CYPHERDJ_MUTATION_KIT_TASTEN_IGNORIERT src/kit.cpp)
+# 8E-4d T1: the render test of pitch, key-follow and choke under the faults (the mutated unit is linked before the library, like
+# test_render_kit_ohne_kit_ordner_mutation): no pitch (cases 1, 2), no choke (case 3), tasten ignored (case 2)
+foreach(m ARR_KIT_OHNE_TONHOEHE:src/arr_kit_sink.cpp ARR_KIT_OHNE_CHOKE:src/arr_kit_sink.cpp KIT_TASTEN_IGNORIERT:src/kit.cpp)
+  string(REPLACE ":" ";" mq ${m})
+  list(GET mq 0 mname)
+  list(GET mq 1 mquelle)
+  string(TOLOWER ${mname} mk)
+  add_executable(test_render_kit_klang_${mk}_mutation tests/test_render_kit_sound.cpp ${mquelle})
+  target_include_directories(test_render_kit_klang_${mk}_mutation PRIVATE include tests)
+  target_compile_definitions(test_render_kit_klang_${mk}_mutation PRIVATE CYPHERDJ_MUTATION_${mname}=1 CYPHERDJ_DJK="${DJK}")
+  target_link_libraries(test_render_kit_klang_${mk}_mutation PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)
+  add_test(NAME test_render_kit_klang_${mk}_mutation COMMAND test_render_kit_klang_${mk}_mutation)
+  set_tests_properties(test_render_kit_klang_${mk}_mutation PROPERTIES WILL_FAIL TRUE)
 endforeach()
 # Package 1.9 U6 T6.1: member slots in the sinks (WILL_FAIL): the sinks sized to the 32 track slots refuse a member slot
 test_mutation(test_arr_glied_plaetze_nur_spuren_mutation test_arr_stage_slots CYPHERDJ_MUTATION_ARR_PLAETZE_NUR_SPUREN ${ARR_QUELLEN} src/clock.cpp)
 # Package 1.9 U6 T6.2: faults of the rack parser (WILL_FAIL): a zone taken as it is (inverted, out of range), a Surge slot used twice
-test_mutation(test_arr_rack_wiedergabe_zone_mutation test_arr_rack_playback CYPHERDJ_MUTATION_ARR_RACK_ZONE_UNGEPRUEFT src/arr_playback.cpp)
-test_mutation(test_arr_rack_wiedergabe_slot_mutation test_arr_rack_playback CYPHERDJ_MUTATION_ARR_RACK_SLOT_DOPPELT src/arr_playback.cpp)
+test_mutation(test_arr_rack_wiedergabe_zone_mutation test_arr_rack_playback CYPHERDJ_MUTATION_ARR_RACK_ZONE_UNGEPRUEFT ${ARR_WIEDERGABE_QUELLEN})
+test_mutation(test_arr_rack_wiedergabe_slot_mutation test_arr_rack_playback CYPHERDJ_MUTATION_ARR_RACK_SLOT_DOPPELT ${ARR_WIEDERGABE_QUELLEN})
 # Package 1.9 U6 T6.3: faults of the rack sink (WILL_FAIL): an exclusive upper key bound (R1), a note off to every member (R4), a gain step instead of
 # the ramp (R5), no Wirt lead (R6), a member that leaves with a held note (R7: the note off is not sent; R10 the offs come after the new owner; R8 the held keys are taken from the queue state; R9 a Surge member with a new member slot loses its notes),
 # R12 a moved member whose old slot is unowned loses its queued note on, R13 a leaving kit member gets no all-off (its one-shots ring on) or every member gets one (the stayer is cut), R14 the snapshot is told by its address
@@ -2308,9 +2393,12 @@ if(CYPHERDJ_TSAN AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_arr_rack_path
 endif()
 # mehrkern slice 3.1 task 1: the RB scratch ignores the lane (WILL_FAIL), must turn test_arr_track_path case 2 red
 test_mutation(spur_scratch_gemeinsam_mutation test_arr_track_path CYPHERDJ_MUTATION_SPUR_SCRATCH_GEMEINSAM ${ARR_QUELLEN} src/clock.cpp)
-# SEQ deck v2 slice K: the bk sink says lane-capable during a swap of its instance (case 6 of test_arr_track_path: the plan builder's view of the swap block; case 9 of test_arr_bk_sink)
-test_mutation(spur_bk_bahn_im_tausch_mutation test_arr_track_path CYPHERDJ_MUTATION_BK_BAHN_IM_TAUSCH ${ARR_QUELLEN} src/clock.cpp)
-test_mutation(test_arr_bk_senke_bahn_im_tausch_mutation test_arr_bk_sink CYPHERDJ_MUTATION_BK_BAHN_IM_TAUSCH ${ARR_QUELLEN} src/clock.cpp)
+# Card t_7458afe1 (WILL_FAIL): the old rules that put the swap block of a project open on the callback. The bk take-over and swap in the serial remainder (test_arr_swap_path
+# cases 1, 2), a fade making the whole phase serial (case 3), a device change in the remainder (case 6), the fade block of an instance at rest (case 5)
+test_mutation(test_arr_tausch_bahn_bk_seriell_mutation test_arr_swap_path CYPHERDJ_MUTATION_BK_TAUSCH_SERIELL ${ARR_QUELLEN} src/clock.cpp)
+test_mutation(test_arr_tausch_bahn_weg_seriell_mutation test_arr_swap_path CYPHERDJ_MUTATION_SPUR_WEG_SERIELL ${ARR_QUELLEN} src/clock.cpp)
+test_mutation(test_arr_tausch_bahn_intern_seriell_mutation test_arr_swap_path CYPHERDJ_MUTATION_INTERN_WECHSEL_SERIELL ${ARR_QUELLEN} src/clock.cpp)
+test_mutation(test_arr_tausch_bahn_blende_ruhe_mutation test_arr_swap_path CYPHERDJ_MUTATION_BK_BLENDE_IN_RUHE ${ARR_QUELLEN} src/clock.cpp)
 # mehrkern slice 3.1 task 2 (WILL_FAIL): the dry scratch / the PDC scratch ignore the lane (test_arr_inserts_path case 2), kette_bahn writes besitzer_ during the fork (case 4)
 test_mutation(spur_dry_gemeinsam_mutation test_arr_inserts_path CYPHERDJ_MUTATION_SPUR_DRY_GEMEINSAM ${ARR_QUELLEN} src/clock.cpp)
 test_mutation(spur_pdc_gemeinsam_mutation test_arr_inserts_path CYPHERDJ_MUTATION_SPUR_PDC_GEMEINSAM ${ARR_QUELLEN} src/clock.cpp)
@@ -2377,7 +2465,7 @@ set(TM_FALL 35)  # detector case
 # strand 12 B2 (WILL_FAIL): a key consumer runs its chain in its track unit, before mischen() copied the key (test_arr_track_pool case 35: mask bit set, output differs from the old order)
 test_mutation(spur_kette_einheit_mit_schluessel_mutation test_arr_track_pool CYPHERDJ_MUTATION_KETTE_EINHEIT_MIT_SCHLUESSEL ${ARR_QUELLEN} src/clock.cpp)
 unset(TM_FALL)
-test_mutation(test_kern_arr_bk_mutation test_core_arr_bk CYPHERDJ_MUTATION_ARR_OHNE_RB_SENKE ${KERN_QUELLEN35} src/arr_playback.cpp)
+test_mutation(test_kern_arr_bk_mutation test_core_arr_bk CYPHERDJ_MUTATION_ARR_OHNE_RB_SENKE ${KERN_QUELLEN35} ${ARR_WIEDERGABE_QUELLEN})
 
 # Baukasten S20 task 5: the render does not hand the graph folder to the loader (WILL_FAIL); the mutated render.cpp is linked before the library
 # Package 1.9 U1b T1.7: the render does not hand the kit folder and the loader to the cache (WILL_FAIL); same shape as the bk precedent above
@@ -2397,9 +2485,9 @@ set_tests_properties(test_render_bk_ohne_bk_ordner_mutation PROPERTIES WILL_FAIL
 
 # 1.8 S0: /zustand/rec carries ausgang_vorhalt and quantum. One mutation per layer: the Ereignis (Kern::rec_zustand_melden, seen by test_core_rec)
 # and the wire writer (net.cpp, seen by the writer case of test_net_rec_input).
-test_mutation(test_kern_rec_vorhalt_mutation test_core_rec CYPHERDJ_MUTATION_REC_VORHALT_NULL ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)
+test_mutation(test_kern_rec_vorhalt_mutation test_core_rec CYPHERDJ_MUTATION_REC_VORHALT_NULL ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
 # 1.8 T2: the output delay of the report includes the delay compensation of the playback (test_core_rec, case with an EQ insert)
-test_mutation(test_kern_rec_vorhalt_ohne_pdc_mutation test_core_rec CYPHERDJ_MUTATION_REC_VORHALT_OHNE_PDC ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)
+test_mutation(test_kern_rec_vorhalt_ohne_pdc_mutation test_core_rec CYPHERDJ_MUTATION_REC_VORHALT_OHNE_PDC ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
 add_executable(test_netz_rec_zustand_mutation tests/test_net_rec_input.cpp ${KERN_QUELLEN})
 target_include_directories(test_netz_rec_zustand_mutation PRIVATE include tests ${DJK}/contract)
 target_compile_definitions(test_netz_rec_zustand_mutation PRIVATE CYPHERDJ_MUTATION_REC_ZUSTAND_FELD_NULL=1 CYPHERDJ_DJK="${DJK}")
@@ -2411,9 +2499,9 @@ set_tests_properties(test_netz_rec_zustand_mutation PROPERTIES WILL_FAIL TRUE)
 # 1.8 S2a: external inputs as taps. One mutation per layer; every one must turn its test red (WILL_FAIL).
 test_mutation(test_aufnahme_summe_mutation test_recording CYPHERDJ_MUTATION_REC_SUMME_OHNE_HALB)   # D14: the sum mode without the 0.5
 test_mutation(test_aufnahme_nachlauf_mutation test_recording CYPHERDJ_MUTATION_REC_NAHT_OHNE_NACHLAUF)   # D10: the seam ends the take without the tail
-test_mutation(test_kern_rec_nachlauf_mutation test_core_rec CYPHERDJ_MUTATION_REC_NAHT_OHNE_NACHLAUF ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # D10 end to end: an external track past a real seam keeps the tail
-test_mutation(test_kern_rec_ein_paar_mutation test_core_rec CYPHERDJ_MUTATION_REC_EIN_PAAR_VERSETZT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # pair k reads pair k + 1
-test_mutation(test_kern_rec_alloc_mutation test_core_rec_alloc CYPHERDJ_MUTATION_REC_ALLOC_IM_BLOCK ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)   # positive control of the allocation guard
+test_mutation(test_kern_rec_nachlauf_mutation test_core_rec CYPHERDJ_MUTATION_REC_NAHT_OHNE_NACHLAUF ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # D10 end to end: an external track past a real seam keeps the tail
+test_mutation(test_kern_rec_ein_paar_mutation test_core_rec CYPHERDJ_MUTATION_REC_EIN_PAAR_VERSETZT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # pair k reads pair k + 1
+test_mutation(test_kern_rec_alloc_mutation test_core_rec_alloc CYPHERDJ_MUTATION_REC_ALLOC_IM_BLOCK ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # positive control of the allocation guard
 add_executable(test_netz_rec_modus_mutation tests/test_net_rec_input.cpp ${KERN_QUELLEN})   # the net thread does not store the channel mode in the RecSpur
 target_include_directories(test_netz_rec_modus_mutation PRIVATE include tests ${DJK}/contract)
 target_compile_definitions(test_netz_rec_modus_mutation PRIVATE CYPHERDJ_MUTATION_REC_MODUS_NICHT_GESPEICHERT=1 CYPHERDJ_DJK="${DJK}")
@@ -2423,7 +2511,7 @@ add_test(NAME test_netz_rec_modus_mutation COMMAND test_netz_rec_modus_mutation)
 set_tests_properties(test_netz_rec_modus_mutation PROPERTIES WILL_FAIL TRUE)
 
 # 1.8 S3.1 (D12): the monitor of an armed track changes in place in the callback. Without the in-place branch the change while recording is refused (aufnahme_laeuft).
-test_mutation(test_kern_rec_monitor_mutation test_core_rec CYPHERDJ_MUTATION_REC_MONITOR_NICHT_VOR_ORT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)
+test_mutation(test_kern_rec_monitor_mutation test_core_rec CYPHERDJ_MUTATION_REC_MONITOR_NICHT_VOR_ORT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
 
 # 1.8 S3.2 (AK15): auto behaves like ein -> the case "a clip of the track plays back" must turn red.
 test_mutation(test_arr_monitor_auto_mutation test_arr_monitor CYPHERDJ_MUTATION_MONITOR_AUTO_IST_EIN ${ARR_QUELLEN} src/clock.cpp)
@@ -2432,7 +2520,7 @@ test_mutation(test_arr_monitor_vor_kette_mutation test_arr_monitor CYPHERDJ_MUTA
 # 1.8 T1: the monitor after the fader loop (gain, pan and mute ignored) -> case 10 turns red.
 test_mutation(test_arr_monitor_nach_fader_mutation test_arr_monitor CYPHERDJ_MUTATION_MONITOR_NACH_FADER ${ARR_QUELLEN} src/clock.cpp)
 # 1.8 S3.4: positive control of the allocation guard for the monitor path: a new/delete pair in monitor_addieren must turn test_core_rec_alloc red.
-test_mutation(test_kern_rec_alloc_monitor_mutation test_core_rec_alloc CYPHERDJ_MUTATION_MONITOR_ALLOC ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)
+test_mutation(test_kern_rec_alloc_monitor_mutation test_core_rec_alloc CYPHERDJ_MUTATION_MONITOR_ALLOC ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
 
 # 1.8 S4a.1: golden table of Arrangement::start (2000 seeded starts). The work-clip case must be in the table: without the work's grace period the table turns red.
 test_mutation(test_arr_start_golden_werk_mutation test_arr_start_golden CYPHERDJ_MUTATION_ARR_WARP_WERK_START_OHNE_FRIST ${ARR_QUELLEN} src/clock.cpp)
@@ -2445,11 +2533,11 @@ test_mutation(test_arr_metronom_vorzaehler_mutation test_arr_metronom CYPHERDJ_M
 test_mutation(test_aufnahme_laufend_mutation test_recording CYPHERDJ_MUTATION_REC_LAUFEND_BLOCKANFANG)
 test_mutation(test_aufnahme_naht_gleich_mutation test_recording CYPHERDJ_MUTATION_REC_NAHT_GLEICH_BEENDET)
 # 1.8 S4a.3 end to end (test_core_rec, block "D8"): the take of a running transport begins on the bar, never at the block start, never at once, and not ended by its own seam.
-test_mutation(test_kern_rec_laufend_mutation test_core_rec CYPHERDJ_MUTATION_REC_LAUFEND_BLOCKANFANG ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)
-test_mutation(test_kern_rec_laufend_sofort_mutation test_core_rec CYPHERDJ_MUTATION_REC_LAUFEND_SOFORT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)
-test_mutation(test_kern_rec_naht_gleich_mutation test_core_rec CYPHERDJ_MUTATION_REC_NAHT_GLEICH_BEENDET ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)
+test_mutation(test_kern_rec_laufend_mutation test_core_rec CYPHERDJ_MUTATION_REC_LAUFEND_BLOCKANFANG ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
+test_mutation(test_kern_rec_laufend_sofort_mutation test_core_rec CYPHERDJ_MUTATION_REC_LAUFEND_SOFORT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
+test_mutation(test_kern_rec_naht_gleich_mutation test_core_rec CYPHERDJ_MUTATION_REC_NAHT_GLEICH_BEENDET ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
 # 1.8 S4a.4: the count-in of a recording reaches the transport start (status 1, four clicks, take at the entry).
-test_mutation(test_kern_rec_vorzaehler_mutation test_core_rec CYPHERDJ_MUTATION_REC_VORZAEHLER_NICHT_GEREICHT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp src/arr_playback.cpp)
+test_mutation(test_kern_rec_vorzaehler_mutation test_core_rec CYPHERDJ_MUTATION_REC_VORZAEHLER_NICHT_GEREICHT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
 # Public probe build 2026-11-07: tests that start click_rendition.py read the interpreter from CYPHERDJ_PYTHON3, the one
 # CMake found above (venv on a fresh machine, /usr/bin/python3 here), instead of a fixed /usr/bin/python3.
 get_property(cdj_alle_tests DIRECTORY PROPERTY TESTS)
@@ -2489,17 +2577,17 @@ foreach(m HOST_EXPORT_OHNE_VERSATZ:arr_export_run HOST_RENDER_OHNE_PRUEFUNG:rend
   set_tests_properties(test_arr_export_lauf_${klein}_mutation PROPERTIES WILL_FAIL TRUE)
 endforeach()
 # 1.10 slice 7 (T5): the real-time tap /k/arr/abgriff (test_arr_tap). Each mutation turns its named cases red.
-test_mutation(test_arr_abgriff_vor_fader_mutation test_arr_tap CYPHERDJ_MUTATION_ABGRIFF_VOR_FADER ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)       # cases 3 (group post level) and 4 (track pre/post): the post is taken in front of the fader
-test_mutation(test_arr_abgriff_nachlauf_mutation test_arr_tap CYPHERDJ_MUTATION_ABGRIFF_NACHLAUF ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)         # case 1 (frames): the freeze tail is added to the length
-test_mutation(test_arr_abgriff_ohne_ankunft_mutation test_arr_tap CYPHERDJ_MUTATION_ABGRIFF_OHNE_ANKUNFT ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp) # case 5 (ankunft): the window is not shifted by the path latency
+test_mutation(test_arr_abgriff_vor_fader_mutation test_arr_tap CYPHERDJ_MUTATION_ABGRIFF_VOR_FADER ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)       # cases 3 (group post level) and 4 (track pre/post): the post is taken in front of the fader
+test_mutation(test_arr_abgriff_nachlauf_mutation test_arr_tap CYPHERDJ_MUTATION_ABGRIFF_NACHLAUF ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)         # case 1 (frames): the freeze tail is added to the length
+test_mutation(test_arr_abgriff_ohne_ankunft_mutation test_arr_tap CYPHERDJ_MUTATION_ABGRIFF_OHNE_ANKUNFT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp) # case 5 (ankunft): the window is not shifted by the path latency
 
 # Loop lane strip K2..K4: every new behaviour of the lane strip has a failure case that must turn its test red.
-test_mutation(test_arr_spur_lane_color_starr_mutation test_arr_track_lane CYPHERDJ_MUTATION_ARR_COLOR_ART_STARR ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)      # case 2: the colour art is never taken over
-test_mutation(test_arr_spur_lane_fx_schwanz_mutation test_arr_track_lane CYPHERDJ_MUTATION_ARR_FX_OHNE_SCHWANZ ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)     # case 3: closing the row cuts the tail
-test_mutation(test_arr_spur_lane_fx3_blende_mutation test_arr_track_lane CYPHERDJ_MUTATION_ARR_FX3_OHNE_BLENDE ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)     # case 4: the assignment jumps
-test_mutation(test_arr_spur_lane_fx3_kopie_mutation test_arr_track_lane CYPHERDJ_MUTATION_ARR_FX3_KOPIE ${ARR_QUELLEN} src/arr_playback.cpp src/clock.cpp)           # case 4: the share is copied, not moved
-test_mutation(test_mixer_fx3_lane_ohne_fader_mutation test_mixer_fx3_lane CYPHERDJ_MUTATION_ARR_FX3_OHNE_FADER src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)                         # the share skips the strip's fader
-test_mutation(test_mixer_fx3_lane_ohne_xfader_mutation test_mixer_fx3_lane CYPHERDJ_MUTATION_ARR_FX3_OHNE_XFADER src/mixer.cpp src/stream_comp.cpp src/beatfx.cpp)                       # the share ignores the crossfader weight
+test_mutation(test_arr_spur_lane_color_starr_mutation test_arr_track_lane CYPHERDJ_MUTATION_ARR_COLOR_ART_STARR ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)      # case 2: the colour art is never taken over
+test_mutation(test_arr_spur_lane_fx_schwanz_mutation test_arr_track_lane CYPHERDJ_MUTATION_ARR_FX_OHNE_SCHWANZ ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)     # case 3: closing the row cuts the tail
+test_mutation(test_arr_spur_lane_fx3_blende_mutation test_arr_track_lane CYPHERDJ_MUTATION_ARR_FX3_OHNE_BLENDE ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)     # case 4: the assignment jumps
+test_mutation(test_arr_spur_lane_fx3_kopie_mutation test_arr_track_lane CYPHERDJ_MUTATION_ARR_FX3_KOPIE ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)           # case 4: the share is copied, not moved
+test_mutation(test_mixer_fx3_lane_ohne_fader_mutation test_mixer_fx3_lane CYPHERDJ_MUTATION_ARR_FX3_OHNE_FADER ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)                         # the share skips the strip's fader
+test_mutation(test_mixer_fx3_lane_ohne_xfader_mutation test_mixer_fx3_lane CYPHERDJ_MUTATION_ARR_FX3_OHNE_XFADER ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp)                       # the share ignores the crossfader weight
 
 # Slow tests (measured 2026-11-23 on the gate machine, seconds alone: the three warp fuzz runs 1000 + 700 + 350 and test_deck_planned 291, test_warp_factory_arr 154,
 # test_deck_keylock 118, test_core_keylock_threads 114) carry the ctest label `langsam`: the default gate leaves them out (ctest -LE langsam), the slow stage

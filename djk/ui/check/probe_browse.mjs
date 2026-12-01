@@ -48,23 +48,8 @@ if (process.argv.includes('--baue-fixture')) {
 }
 const b = await starteBrowser();
 const zeilen = () => b.werte('document.querySelectorAll("#libliste tr").length');
-// Konsole (Plan-Review M4): Chrome meldet jede Antwort ≥ 400 als level error („Failed to load resource … status of N"),
-// auch wenn die Seite sie abfängt. Erwartete Fehler meldet die Probe VORHER an (Pfad + Status) und prüft am Ende, dass jeder
-// genau so auftrat. Alles andere — Exceptions, andere Pfade, andere Status — ist rot.
-const erwartet = [];   // { pfad: RegExp, status: number, gesehen: 0 }
-const erwarte = (pfad, status) => erwartet.push({ pfad, status, gesehen: 0 });
-function konsolePruefen() {
-  const fremd = [];
-  for (const k of b.konsole) {
-    if (k.typ !== 'exception' && k.typ !== 'error') continue;
-    const st = Number(/status of (\d{3})/.exec(k.text ?? '')?.[1]);
-    const passt = (x) => x.status === st && x.pfad.test(k.url ?? '');
-    const e = erwartet.find((x) => passt(x) && x.gesehen === 0) ?? erwartet.find(passt);   // zwei gleiche Erwartungen: jede bekommt ihren Treffer
-    if (e) e.gesehen++; else fremd.push(k);
-  }
-  pruefe(fremd.length === 0, `Konsole ohne unerwartete Fehler ${JSON.stringify(fremd)}`);
-  for (const e of erwartet) pruefe(e.gesehen > 0, `erwarteter Fehler ${e.status} an ${e.pfad} kam wirklich`);
-}
+import { erwartungen } from './probe_browse_helpers.mjs';
+const { erwarte, konsolePruefen } = erwartungen(b, pruefe);
 // „Die übrige Seite lebt“ (Review S1 MINOR 7): Decks im DOM UND ein anderer Endpunkt antwortet. Eine Länge >= 0 hätte nie scheitern können.
 const seiteLebt = () => b.werte('document.querySelectorAll("[data-deck]").length > 0 && fetch("/bestand").then((r) => r.status === 200)');
 const info = () => b.werte('document.querySelector("#bestand-info").textContent');

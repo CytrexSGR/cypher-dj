@@ -103,22 +103,22 @@ FALL(stumm_nach_stumm_bleibt_stumm_und_kein_umweg_ueber_minus_60) {
   l.sw->setze_direkt(l.r("deck/2/fader"), -80.0f);
   l.beobachte("deck/1/fader");
   l.beobachte("deck/2/fader");
-  l.beobachte("deck/3/fader");
+  l.beobachte("pad/1/fader");
   l.teil("deck/1/fader", 8, 4, -200, "a", 0);   // stumm -> stumm
   l.teil("deck/2/fader", 8, 4, -200, "b", 0);   // -80 -> stumm
-  l.teil("deck/3/fader", 8, 4, -80, "c", 0);    // stumm -> -80
+  l.teil("pad/1/fader", 8, 4, -80, "c", 0);    // stumm -> -80
   l.bis(300000);
   double m1 = -1000, m2 = -1000, m3 = -1000;
   for (int64_t s = 180000; s < 270000; s++) {
     m1 = std::max<double>(m1, l.wert_bei("deck/1/fader", s));
     m2 = std::max<double>(m2, l.wert_bei("deck/2/fader", s));
-    m3 = std::max<double>(m3, l.wert_bei("deck/3/fader", s));
+    m3 = std::max<double>(m3, l.wert_bei("pad/1/fader", s));
   }
   PRUEFE(m1 <= STUMM_GRENZE);                                    // vorher: stieg bis −60
   PRUEFE_NAH(m2, -80, 0);                                        // vorher: −80 −> −60, dann −200
   PRUEFE_NAH(m3, -80, 0);                                        // vorher: begann bei −60
   PRUEFE_NAH(l.wert_bei("deck/2/fader", 270000), -200, 0);
-  PRUEFE_NAH(l.wert_bei("deck/3/fader", 180000), -80, 0);
+  PRUEFE_NAH(l.wert_bei("pad/1/fader", 180000), -80, 0);
 }
 
 FALL(rampe_aus_stumm_und_s_kurve) {

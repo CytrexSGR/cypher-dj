@@ -17,7 +17,7 @@ const { offenesFace, schliesseFace } = await import('../public/face/frame.js');
 const PANELE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'instruments', 'modular_dsp', 'paneele');
 const post = (w, k) => fetch(w, { method: 'POST', body: JSON.stringify(k) });
 const ruhe = async () => { for (let i = 0; i < 12; i++) await new Promise((ok) => setImmediate(ok)); };
-const SENDUNGEN = () => attrappe.anrufe.filter((a) => a.methode === 'POST' && a.url === '/proj/aendern');
+const SENDUNGEN = () => attrappe.anrufe.filter((a) => a.methode === 'POST' && a.url.split('?')[0] === '/proj/aendern');   // a live knob write asks for ?antwort=kurz
 const letzter = () => { const l = SENDUNGEN(); assert.ok(l.length > 0, 'nothing sent'); return l.at(-1).koerper; };
 const HALL = { an: true, pre: 0.04, decay: 0.5, groesse: 0.3, tief: 0.5, highcut: 0.8, fahne: 0.6 };
 const GRAPHEN = [{ name: 'fx-delay-sync', art: 'effekt' }, { name: 'fx-remix', art: 'effekt' }, { name: 'bass-banddrive', art: 'instrument' }];

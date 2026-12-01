@@ -162,7 +162,7 @@ export function pruefeEntwurf(b, vok, typ) {
 }
 
 // The kern's built-in channel compressor (POST /regler <kanal>/komp/<feld>) has the same ranges as the Cypher Komp plugin but its own
-// field names; knee, external sidechain and its high-pass do not exist there (knee fixed at 6 dB, mixer.cpp komp_block).
+// field names; knee, external sidechain and its high-pass do not exist there (knee fixed at 6 dB, mixer_dynamik.cpp komp_block).
 // DECISIONS.md D9: a komp preset applied to a channel strip sets these six fields and skips the rest.
 export const KERN_KOMP = { thresh: 'schwelle', ratio: 'ratio', attack: 'attack', release: 'release', makeup: 'makeup', mix: 'mix' };
 export function kernKompAusPreset(werte) {

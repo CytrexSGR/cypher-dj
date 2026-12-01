@@ -8,12 +8,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { Oberflaeche } from '../../server.ts';
+import { alleRegler } from '../../areas/proj/mapping.ts';
+import { neuesProjekt } from '../../project/model_types.ts';
 import { baueBestand } from './inventory.mjs';
 import { schreibeLeerenRing } from './ring.mjs';
 import { starteWirtProzess, schreibeWirtStatus } from './instrument_host_process.mjs';
 export const HIER = path.dirname(fileURLToPath(import.meta.url));
 export const REPO = path.resolve(HIER, '..', '..', '..', '..');
-import { K, TEST_INSTANZ, belegeTestInstanz, serverInstanzSetzen } from './instance.mjs';
+import { K, TEST_INSTANZ, belegeTestInstanz, serverInstanzSetzen, starteOberflaeche } from './instance.mjs';
 export { K };
 belegeTestInstanz();   // Plan d1-s1 Task 1: zweite Suite auf demselben Buchstaben scheitert laut statt mit „attrappe rc 3“
 export const HOST = os.hostname();
@@ -115,7 +117,7 @@ export function baueEinleser(dir, { schlaf = 0, ausgabe = '{"status":"neu","mate
   return { skript, log, laeufe: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('---\n').filter(Boolean) : []) };
 }
 
-export async function stapel(t, { mediathek, python, bestand, einleserModul, sammlungen, loops, katalog, vorhoeren, musterBibliothek, musterSets, musterStarter, musterOrdner, welleFfmpeg, welleZeitlimit, loopWerkzeug, proj, geraete, stems, lernen, presets, kollektionen, attrappe } = {}) {
+export async function stapel(t, { mediathek, python, bestand, einleserModul, sammlungen, loops, katalog, vorhoeren, musterBibliothek, musterSets, musterStarter, musterOrdner, welleFfmpeg, welleZeitlimit, loopWerkzeug, proj, geraete, stems, lernen, presets, kollektionen, attrappe, portFristMs, reglerVorbelegt = true } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-mt-'));
   const ab = path.join(fs.mkdtempSync('/dev/shm/djk-mt-test-'), 'material');
   fs.mkdirSync(ab, { recursive: true });
@@ -152,13 +154,21 @@ export async function stapel(t, { mediathek, python, bestand, einleserModul, sam
     lernen: { ordner: path.join(tmp, 'controller'), geraeteKonfig: path.join(tmp, 'geraete.json'), ...(lernen ?? {}) },   // S19: never ~/.config
     ...(presets ? { presets } : {}), ...(kollektionen ? { kollektionen } : {}) };   // 1.16 rest T1.4: only when given, the default stays unchanged
   serverInstanzSetzen(t);   // Nachzug R2 (m4): die Testinstanz gilt auch im Server, nie der Betrieb
+  // CI 241: the page port was held by a connection of another process; the start threw after the abo socket was bound, nothing closed it, and every later
+  // stapel() of the file failed with "bind EADDRINUSE" on the abo port. So: wait for the page port, and close whatever a failed start has opened.
   const o = new Oberflaeche(optionen);
-  await o.starte();
+  await starteOberflaeche(o, portFristMs);
   laufend = o;
   for (let i = 0; i < 100 && o.kern.zustand !== 'verbunden'; i++) await warte(20);
   assert.equal(o.kern.zustand, 'verbunden');
   // the stand-in's first clock tick follows the connection: a POST /spur right after the start answered 409 keine_uhr under load (proj_fix_a5_spur, routing)
   for (let i = 0; i < 100 && !o.kern.uhr; i++) await warte(20);
+  // The real core reports its whole regulator table on the first hello of a generation; the stand-in (--frisch) only reports rows it has changed. So the first
+  // open of every test sent all ~20000 pool rows one packet after the other (200 packets, 12 s of the 13 to 14 s of a test that opens one project). The stand-in
+  // holds every row at the default the page computes for an empty project (checked row by row), so the page is told what a real core would have said:
+  // a free slot's row at its default is not sent again (areas/proj/mapping.ts alleInsertRegler, `bekannt`). Used slots and changed rows still go out.
+  // reglerVorbelegt: false keeps the old behaviour for a test that wants the full table sent.
+  if (reglerVorbelegt) { const lage = o.proj.sitzung.lage; for (const r of alleRegler(neuesProjekt('stapel'))) lage.nimm('/e/regler', { pfad: r.pfad, wert: r.wert }); }
   // optionen: D1 S2 Fix4 J1, ein zweiter Server auf denselben Ordnern und derselben Attrappe (Server-Neustart im Test)
   return { o, log, url: `http://127.0.0.1:${47300 + K}`, bestandDir, att, optionen };   // att: Plan d1-s1 Task 5 (SSE-Meldung kern)
 }

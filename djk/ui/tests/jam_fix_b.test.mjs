@@ -7,7 +7,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { stapel } from './support/media_library.mjs';
 import { innen } from './support/inside.mjs';
-import { ruf, anKern, bis, sse, warte, CYPHER } from './support/proj_stack.mjs';
+import { ruf, anKern, bis, sse, warte, CYPHER, musterAnwaermen } from './support/proj_stack.mjs';
+
+await musterAnwaermen(import.meta.url);   // the patterns of this file are evaluated before the first test (see there)
 
 process.env.CYPHERDJ_BK_ORDNER = path.resolve(import.meta.dirname, '../../instruments/modular_dsp/demos');
 
@@ -387,6 +389,12 @@ test('a preview that cannot be written puts the replaced entry back', async (t) 
   assert.equal(e.jam.warte.fuer(e.hand), vorher, 'the first write waits again');
 });
 
+// The event stream is a second connection: under load it lags behind the answers of the writes. Count what the page has heard only after both writes
+// of the track were told, or the late tell of the second write is taken for the tell of the Stop (and `verworfen`, sent before it, is not there yet)
+const zweiGehoert = async (e) => {
+  assert.ok(await bis(() => jam(e, 'ausstehend').length >= 2, 5000), 'the page heard of both writes');
+  return jam(e, 'ausstehend').length;
+};
 // A human writes T, Cypher replaces it with C on the same track: Stop Cypher (or a refusal) must not take T with it
 const tonSatz = (liste) => [...new Set(liste.map((n) => n.ton))].sort();
 test('Stop Cypher before the receipt: the pattern of Andreas that Cypher replaced waits again for the same bar', async (t) => {
@@ -395,7 +403,7 @@ test('Stop Cypher before the receipt: the pattern of Andreas that Cypher replace
   assert.equal((await muster(e, e.hand, 'note("e2*4")', 'human')).code, 200);
   assert.equal((await muster(e, e.hand, 'note("g2*4")', 'cyp', CYPHER)).code, 200);
   const ab = anKern(e.log, '/k/arr/laden_ab');
-  const nAus = jam(e, 'ausstehend').length;
+  const nAus = await zweiGehoert(e);
   await e.ki.kiStopp(true);
   assert.ok(await bis(() => jam(e, 'ausstehend').length > nAus, 3000), 'the page is told that it waits again');
   assert.deepEqual(jam(e, 'verworfen').at(-1).f.spur_ids, [e.hand]);
@@ -414,7 +422,7 @@ test('receipt 6: the pattern of Andreas that Cypher replaced waits again, the pa
   await spielt(e);
   assert.equal((await muster(e, e.hand, 'note("e2*4")', 'human')).code, 200);
   assert.equal((await muster(e, e.hand, 'note("g2*4")', 'cyp', CYPHER)).code, 200);
-  const ab = anKern(e.log, '/k/arr/laden_ab'), j = e.jam, nAus = jam(e, 'ausstehend').length;
+  const ab = anKern(e.log, '/k/arr/laden_ab'), j = e.jam, nAus = await zweiGehoert(e);
   await j.nachQuittung({ status: 6, grund: 'ki_gestoppt' }, j.warte.alle(), j.sendung);
   assert.ok(await bis(() => jam(e, 'ausstehend').length > nAus, 3000), 'the page is told that it waits again');
   const nach = anKern(e.log, '/k/arr/laden_ab');

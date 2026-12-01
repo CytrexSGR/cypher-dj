@@ -28,7 +28,6 @@ int HandEin::ereignis_ein(const uint8_t* daten, size_t groesse, uint32_t versatz
 
 int HandEin::wandle(hand::Ausgabe a, const hand::Mapping& m, const uint8_t* daten, size_t groesse, int64_t s0,
                     uint32_t n, const sw::Stellwerk& st, HandAktion* aus) {
-  (void)s0;
   (void)n;
 #ifdef CYPHERDJ_MUTATION_HAND_FOLGEBLOCK
   // Fehlerfall der Abnahme (Plan 35 E2): das Ereignis wirkt am Anfang des Folgeblocks statt an seinem Versatz (wie 19
@@ -56,7 +55,7 @@ int HandEin::wandle(hand::Ausgabe a, const hand::Mapping& m, const uint8_t* date
     case hand::AusgabeArt::regler_umschalten:
     case hand::AusgabeArt::regler_stufe: {
       const float jetzt = e.regler >= 0 ? st.wert_fest(e.regler) : 0.0f;  // F18: Umschalten nach dem Ziel der Rampe
-      if (!hand::zu_griff(a, m, jetzt, &aus->griff)) return 0;
+      if (!hand::zu_griff(a, m, jetzt, &aus->griff, &stufen_, s0)) return 0;
       aus->art = HandArt::griff;
       return 1;
     }

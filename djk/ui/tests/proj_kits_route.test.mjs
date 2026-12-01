@@ -19,7 +19,7 @@ function baueKits(t) {
   kit('kit_a', JSON.stringify({ schema: 1, name: 'kit_a', klaenge: [klang(0), klang(1), klang(2)] }));
   kit('leer', null);                                                          // folder without kit.json
   kit('kaputt', '{"schema": 1, "klaenge": [');                                // not JSON
-  kit('schema2', JSON.stringify({ schema: 2, klaenge: [klang(0)] }));         // wrong schema
+  kit('schema2', JSON.stringify({ schema: 9, klaenge: [klang(0)] }));         // unknown schema (1 and 2 are read)
   kit('Gross', JSON.stringify({ schema: 1, klaenge: [klang(0)] }));           // name rule
   kit('ohne-klaenge', JSON.stringify({ schema: 1, klaenge: [] }));            // no sounds
   fs.writeFileSync(path.join(d, 'datei.json'), '{}');                         // a file, not a folder

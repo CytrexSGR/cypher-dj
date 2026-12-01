@@ -28,8 +28,16 @@ for (const [name, aendere, grund] of [
   ['size not frames*8', (j, o) => { fs.appendFileSync(path.join(o, '36.f32'), Buffer.alloc(4)); }, 'kit_ungueltig'],
   ['NaN sample', (j, o) => { const b = fs.readFileSync(path.join(o, '36.f32')); b.writeFloatLE(NaN, 8); fs.writeFileSync(path.join(o, '36.f32'), b); }, 'kit_ungueltig'],
   ['frames 0', (j) => { j.klaenge[0].frames = 0; }, 'kit_ungueltig'],
-  ['frames over 480000', (j) => { j.klaenge[0].frames = 480001; }, 'kit_ungueltig'],
-  ['schema 2', (j) => { j.schema = 2; }, 'kit_ungueltig'],
+  ['frames over 2880000', (j) => { j.klaenge[0].frames = 2880001; }, 'kit_ungueltig'],
+  ['schema 3', (j) => { j.schema = 3; }, 'kit_ungueltig'],
+  ['halbton in schema 1', (j) => { j.klaenge[0].halbton = 7; }, 'kit_ungueltig'],
+  ['schema 2: ende beyond frames', (j) => { j.schema = 2; j.klaenge[0].ende = 101; }, 'kit_ungueltig'],
+  ['schema 2: window shorter than 4', (j) => { j.schema = 2; j.klaenge[0].start = 10; j.klaenge[0].ende = 13; }, 'kit_ungueltig'],
+  ['schema 2: halbton 49', (j) => { j.schema = 2; j.klaenge[0].halbton = 49; }, 'kit_ungueltig'],
+  ['schema 2: choke 256', (j) => { j.schema = 2; j.klaenge[0].choke = 256; }, 'kit_ungueltig'],
+  ['schema 2: tasten without the note', (j) => { j.schema = 2; j.klaenge[0].tasten = [37, 40]; }, 'kit_ungueltig'],
+  ['schema 2: tasten cover another sound', (j) => { j.schema = 2; j.klaenge[0].tasten = [36, 37]; }, 'kit_ungueltig'],
+  ['schema 2: tasten overlap', (j) => { j.schema = 2; j.klaenge[0].tasten = [36, 40]; j.klaenge[1].note = 41; j.klaenge[1].tasten = [38, 41]; }, 'kit_ungueltig'],
 ]) {
   test(`pruefeKitOrdner refuses: ${name}`, async (t) => {
     const { q } = aufbau(t);
@@ -272,4 +280,39 @@ test('preview render has one block per pad and a valid WAV header', async (t) =>
   const eins = await renderKitVorschau('k', 40, { kitsOrdner: kits });
   assert.equal(eins.frames, 144000);
   await assert.rejects(renderKitVorschau('k', 99, { kitsOrdner: kits }), (e) => e.code === 404 && e.grund === 'pad_unbekannt');
+});
+
+test('a schema 2 kit with every parameter validates and installs; schema 1 plus choke is refused with a text that names choke', async (t) => {
+  const { d, kits, q } = aufbau(t);
+  schreibeKit(q, { noten: [36, 50], frames: 1000, aendere: (j) => {
+    j.schema = 2;
+    Object.assign(j.klaenge[0], { halbton: -7.5, start: 10, ende: 900, attack_ms: 5, release_ms: 100, halten: true, choke: 3, tasten: [34, 40] });
+  } });
+  assert.equal((await pruefeKitOrdner(q)).ok, true);
+  const e = await installiereKitOrdner(q, 's2', { kitsOrdner: kits });
+  assert.equal(e.neu, true);
+  assert.equal(lies(path.join(kits, 's2')).schema, 2);
+  const q1 = path.join(d, 'q1');
+  schreibeKit(q1, { aendere: (j) => { j.klaenge[0].choke = 2; } });
+  const r = await pruefeKitOrdner(q1);
+  assert.equal(r.ok, false);
+  assert.match(r.text, /choke/);
+});
+
+test('preview of a pad with halbton 12 on a 1 kHz sine: about 2000 Hz and half the length', async (t) => {
+  const { kits } = aufbau(t);
+  const frames = 24000;
+  schreibeKit(path.join(kits, 'p'), { noten: [36], frames, aendere: (j, o) => {
+    const f = new Float32Array(frames * 2);
+    for (let i = 0; i < frames; i++) f[2 * i] = f[2 * i + 1] = Math.sin(2 * Math.PI * 1000 * i / 48000) * 0.5;
+    fs.writeFileSync(path.join(o, '36.f32'), Buffer.from(f.buffer));
+    j.schema = 2; j.klaenge[0].halbton = 12;
+  } });
+  const r = await renderKitVorschau('p', 36, { kitsOrdner: kits });
+  assert.ok(Math.abs(r.frames - frames / 2) <= 1, `length ${r.frames}`);
+  const f = new Float32Array(r.wav.buffer.slice(r.wav.byteOffset + r.wav.length - r.frames * 8, r.wav.byteOffset + r.wav.length));
+  let nulldurchgaenge = 0;
+  for (let i = 1; i < r.frames; i++) if ((f[2 * (i - 1)] < 0) !== (f[2 * i] < 0)) nulldurchgaenge++;
+  const hz = nulldurchgaenge / 2 / (r.frames / 48000);
+  assert.ok(Math.abs(hz - 2000) < 20, `${hz} Hz`);
 });

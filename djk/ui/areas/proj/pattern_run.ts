@@ -7,7 +7,10 @@
 // Limits of the child, and what they cover (measured, see docs/superpowers/specs/2026-11-10-strudel-clip.md):
 //   - node --permission: no writing, reading only djk and Strudel, no child process, no worker
 //   - environment: empty except STRUDEL_PAKETE (no tokens of the server)
-//   - time: 5 s wall clock, then SIGKILL
+//   - time: 5 s of PROCESSOR time of the child (the watcher below reads utime+stime of the main thread of every process of the tree
+//     every 20 ms), then SIGKILL; plus a wall clock ceiling of MUSTER_WAND_MS. A wall clock limit of 5 s alone measured the load of the machine,
+//     not the pattern: a child that needs 0.35 s of CPU took 3.7 to 5 s of wall clock on a loaded host
+//     (CI: every pattern of a test file refused as muster_zeitlimit, and the refusal is cached).
 //   - memory: V8 heap 384 MB (--max-old-space-size) AND a watcher that reads VmRSS of the child every 20 ms and kills it above 640 MB (the heap
 //     flag does not cover ArrayBuffers: new Uint8Array(2e9).fill(7) takes 2 GB of RSS in 0.6 s); a kill by the watcher overshoots by what one tick
 //     allocates (about 100 MB measured). RLIMIT_AS cannot be used: node needs more than 8 GB of address space to start (wasm).
@@ -24,7 +27,8 @@ import { fileURLToPath } from 'node:url';
 import { strudelPakete } from '../../paths.ts';
 import type { MusterErgebnis, MusterFehlschlag } from '../../project/pattern_clip.ts';
 
-export const MUSTER_ZEITLIMIT_MS = 5000;
+export const MUSTER_ZEITLIMIT_MS = 5000;      // processor time of the child
+export const MUSTER_WAND_MS = 30000;          // wall clock ceiling: a child that sleeps or is starved for this long is killed all the same
 export const MUSTER_KINDER_MAX = 2;
 export const MUSTER_HEAP_MB = 384;
 export const MUSTER_RSS_MAX_KB = 640 * 1024;
@@ -32,13 +36,16 @@ export const MUSTER_RSS_TAKT_MS = 20;
 const DJK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const SKRIPT = path.join(DJK, 'generator', 'pattern-clip.mjs');
 const MARKE = 'MUSTER-CLIP ';
+const TICKS_JE_S = 100;                       // CLK_TCK of Linux: the unit of utime/stime in /proc/<pid>/stat
 const MAX_AUSGABE = 64 * 1024 * 1024;
 const MAX_EREIGNISSE_ANTWORT = 20000;
 export type Anfrage = { code: string; takte: number | null };
 export type Antwort = MusterErgebnis | MusterFehlschlag;
 
-/** what the tests (and nobody else) read: the highest RSS the watcher saw, the most children alive at once */
-export const messung = { spitzeKB: 0, kinderMax: 0 };
+/** what the tests (and nobody else) read: the highest RSS and the most processor time the watcher saw, the most children alive at once */
+export const messung = { spitzeKB: 0, cpuMaxMs: 0, kinderMax: 0 };
+/** the wall clock ceiling; MUSTER_WAND_MS in the environment replaces it (tests only: the ceiling is too long to wait for) */
+const wandMs = (): number => Number(process.env.MUSTER_WAND_MS) > 0 ? Number(process.env.MUSTER_WAND_MS) : MUSTER_WAND_MS;
 
 const cache = new Map<string, Antwort>();
 const unterwegs = new Map<string, Promise<void>>();
@@ -129,16 +136,30 @@ function rssEinzel(pid: number): number | null {
     return m ? Number(m[1]) : null;
   } catch { return null; }
 }
-// the process and its descendants (bwrap is the parent of node when the network lock is on)
-function rssKB(pid: number, tiefe = 0): number | null {
+// processor time (user + system) of the MAIN THREAD of one process in ms: the pattern runs there; the helper threads of V8 (parallel garbage collection of a
+// pattern that fills the heap) would count several seconds per second and turn a memory crash into a time limit. The name in field 2 may hold spaces and
+// brackets, so the fields are counted after its closing bracket.
+function cpuEinzel(pid: number): number {
+  try {
+    const s = fs.readFileSync(`/proc/${pid}/task/${pid}/stat`, 'utf8');
+    const f = s.slice(s.lastIndexOf(')') + 2).split(' ');          // f[0] is field 3 (the state); utime is field 14, stime field 15
+    const t = Number(f[11]) + Number(f[12]);
+    return Number.isFinite(t) ? t * 1000 / TICKS_JE_S : 0;
+  } catch { return 0; }
+}
+// resident memory (kB) and processor time (ms) of the process and its descendants (bwrap is the parent of node when the network lock is on)
+function messeBaum(pid: number, tiefe = 0): { kb: number; cpuMs: number } | null {
   const selbst = rssEinzel(pid);
   if (selbst === null) return null;
-  let summe = selbst;
+  const summe = { kb: selbst, cpuMs: cpuEinzel(pid) };
   if (tiefe < 3) {
     try {
       for (const t of fs.readdirSync(`/proc/${pid}/task`)) {
         const kinder = fs.readFileSync(`/proc/${pid}/task/${t}/children`, 'utf8').split(/\s+/).filter(Boolean);
-        for (const kind of kinder) summe += rssKB(Number(kind), tiefe + 1) ?? 0;
+        for (const kind of kinder) {
+          const k = messeBaum(Number(kind), tiefe + 1);
+          if (k) { summe.kb += k.kb; summe.cpuMs += k.cpuMs; }
+        }
       }
     } catch { /* the process ended */ }
   }
@@ -153,13 +174,15 @@ function wertung(a: Anfrage): Promise<Antwort> {
     lebende.add(k);
     let aus = '', fehler = '', abbruch: 'zeit' | 'speicher' | null = null, ende = false;
     const toete = (g: 'zeit' | 'speicher'): void => { if (abbruch === null) abbruch = g; k.kill('SIGKILL'); };
-    const uhr = setTimeout(() => toete('zeit'), MUSTER_ZEITLIMIT_MS);
+    const uhr = setTimeout(() => toete('zeit'), wandMs());
     const waechter = setInterval(() => {
       if (k.pid === undefined) return;
-      const kb = rssKB(k.pid);
-      if (kb === null) return;
-      messung.spitzeKB = Math.max(messung.spitzeKB, kb);
-      if (kb > MUSTER_RSS_MAX_KB) toete('speicher');
+      const m = messeBaum(k.pid);
+      if (m === null) return;
+      messung.spitzeKB = Math.max(messung.spitzeKB, m.kb);
+      messung.cpuMaxMs = Math.max(messung.cpuMaxMs, m.cpuMs);
+      if (m.kb > MUSTER_RSS_MAX_KB) toete('speicher');
+      else if (m.cpuMs > MUSTER_ZEITLIMIT_MS) toete('zeit');
     }, MUSTER_RSS_TAKT_MS);
     const schluss = (r: Antwort): void => {
       if (ende) return;
@@ -213,4 +236,4 @@ export function vorlauf(anfragen: Anfrage[]): Promise<void> {
 }
 
 /** tests only: forget everything */
-export function vergiss(): void { cache.clear(); messung.spitzeKB = 0; messung.kinderMax = 0; }
+export function vergiss(): void { cache.clear(); messung.spitzeKB = 0; messung.cpuMaxMs = 0; messung.kinderMax = 0; }

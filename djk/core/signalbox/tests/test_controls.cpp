@@ -346,7 +346,7 @@ FALL(spur_nr_liest_mehrstellige_nummern) {
   using cypherdj::stellwerk::spur_nr;
   PRUEFE_GLEICH(spur_nr("spur/1/fader"), 1);
   PRUEFE_GLEICH(spur_nr("spur/8/solo"), 8);
-  PRUEFE_GLEICH(spur_nr("spur/10/fader"), 10);   // der Fehlerfall von arr_output.cpp:46 (heute Index 0)
+  PRUEFE_GLEICH(spur_nr("spur/10/fader"), 10);   // der Fehlerfall von Arrangement::regler_binden (heute Index 0)
   PRUEFE_GLEICH(spur_nr("spur/32/mute"), 32);
   PRUEFE_GLEICH(spur_nr("spur/0/fader"), 0);     // 0 ist keine Spur
   PRUEFE_GLEICH(spur_nr("spur/01/fader"), 0);    // keine führende Null

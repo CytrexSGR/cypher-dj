@@ -1,8 +1,12 @@
 // Package 1.9 (E4): a Kit as the sink of an internal instrument track of the arrangement (device "kit", modelled on arr_bk_sink.h).
 // The Kit is loaded by the loader thread and arrives inside the snapshot (ArrSpur::kit_ptr, kit_gen); this sink owns none of it. Per track
 // slot it keeps an event queue, up to ARR_KIT_STIMMEN voices and a pool of fading voices.
-//   Notes: a note on starts the sound klang[ton] of the Kit at its target sample (lead 0, offset inside the block), once, from its first frame
-//   (one-shot); the gain is vel/127; a note off is ignored (no choke). The output of all voices is added to the track input.
+//   Notes: a note on starts the sound klang[ton] of the Kit at its target sample (lead 0, offset inside the block), once, over its window
+//   (one-shot); the gain is vel/127. The output of all voices is added to the track input.
+//   8E-4d (kit.json schema 2): the voice reads through KitLeser (kit_voice.h): pitch (static semitones plus key-follow of a tasten alias),
+//   window, attack and release. A held sound (halten) releases at its note off: note offs are queued only when the Kit has a held sound
+//   (Kit::hat_halten), and an off releases the oldest open voice of that note. Choke: a new voice of group g > 0 fades out every voice of
+//   the track with group g (the same 5 ms fade as a steal), the same sound retriggered included.
 //   Steal: with all ARR_KIT_STIMMEN voices sounding the oldest one ends in a linear 5 ms fade (ARR_KIT_AUSKLANG samples, the shape of
 //   Erzeuger::ausklingen) while the new note starts; a fading voice sits in the pool of fading voices, not in a voice slot. All-notes-off
 //   (stop of the arrangement) lets every voice of the track end with the same fade.
@@ -22,6 +26,7 @@
 #include "cypherdj/arr_playback.h"
 #include "cypherdj/arrangement.h"
 #include "cypherdj/kit.h"
+#include "cypherdj/kit_voice.h"
 
 namespace cdj {
 
@@ -61,13 +66,15 @@ class ArrKitSenke final : public ArrSenke, public ArrKitLeser {
  private:
   struct Ev {
     int64_t ziel;
-    uint8_t art;   // 0 note on, 2 all off (a note off is not queued)
+    uint8_t art;   // 0 note on, 1 note off (only for a Kit with a held sound), 2 all off
     uint8_t ton, vel;
   };
   struct Stimme {
-    const KitKlang* klang = nullptr;   // nullptr: free slot
-    int64_t pos = 0;                   // next frame of the sound
+    const KitKlang* klang = nullptr;   // nullptr: free slot (the sound whose data play; for an alias its source)
+    KitLeser les;                      // window, rate and envelope (kit_voice.h)
     float g = 0.0f;                    // vel / 127
+    uint8_t ton = 0;                   // the note that started it (a note off releases by note)
+    int gruppe = 0;                    // choke group, 0 none
     uint64_t nr = 0;                   // order of the starts of the track, the smallest is stolen
     int aus = 0;                       // fading voices: samples of the fade done
   };

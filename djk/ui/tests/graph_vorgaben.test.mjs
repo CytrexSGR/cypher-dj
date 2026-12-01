@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Oberflaeche } from '../server.ts';
 import { schreibeLeerenRing } from './support/ring.mjs';
-import { K, TEST_INSTANZ, belegeTestInstanz } from './support/instance.mjs';
+import { K, TEST_INSTANZ, belegeTestInstanz, starteOberflaeche } from './support/instance.mjs';
 import { vorgabenVon, reglerVonGraph, listeGraphen } from '../graphs.ts';
 import { bkReglerAuffuellen, bkReglerKanonisch, BK_REGLER_ZAHL } from '../project/modular.ts';
 import { planeAnwendung } from '../presets/apply.ts';
@@ -243,7 +243,7 @@ async function stapel(t) {
     } });
   const antworten = [];
   Object.defineProperty(o.kern, 'zustand', { get: () => 'verbunden', configurable: true });   // the push needs a kern; the stub answers for it
-  await o.starte();
+  await starteOberflaeche(o);
   t.after(async () => { await o.stoppe(); if (alt === undefined) delete process.env.CYPHERDJ_INSTANZ; else process.env.CYPHERDJ_INSTANZ = alt; });
   const url = `http://127.0.0.1:${47360 + K}`;
   const post = (daten, kopf = {}) => hol(`${url}/graph`, { method: 'POST', headers: { 'content-type': 'application/json', ...kopf }, body: JSON.stringify(daten) }).then(async (r) => ({ code: r.status, j: await r.json() }));

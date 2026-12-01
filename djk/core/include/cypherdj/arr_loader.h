@@ -21,8 +21,8 @@
 
 namespace cdj {
 
-struct ArrFreeze;   // arrangement.h
-struct ArrAbgriff;  // arrangement.h (1.10 slice 7)
+struct ArrFreeze;   // arr_types.h (W2-K1, out of arrangement.h)
+struct ArrAbgriff;  // arr_types.h (1.10 slice 7)
 
 struct ArrAuftrag {
   int64_t id;

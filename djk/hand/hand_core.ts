@@ -126,7 +126,7 @@ export async function httpGrund(methode: 'GET' | 'POST', pfad: string, daten?: J
 //   Export: Freeze ≈ 291 s + Render-Zeitlimit 4 · 1024 s + 60 s + Lautheit (ffmpeg) 120 s ≈ 4567 s          → Vorgabe 80 min
 // (Grenzen aus ui/areas/proj/output.ts, session.ts rampeWarteMs, server.ts warteQuittung, project/loudness.ts, commands.ts TEMPO_MIN.)
 // Überschreibbar mit DJK_HAND_FRIST_PROJ_FREEZE_MS, DJK_HAND_FRIST_PROJ_EXPORT_MS und DJK_HAND_FRIST_PROJ_LAUTHEIT_MS (Tests: kurze Grenze).
-export type Lang = 'proj_freeze' | 'proj_export' | 'proj_export_spuren' | 'proj_lautheit' | 'proj_stems' | 'proj_zusammenfuehren' | 'proj_bounce' | 'proj_resample' | 'proj_analyse' | 'proj_noten';
+export type Lang = 'proj_freeze' | 'proj_export' | 'proj_export_spuren' | 'proj_lautheit' | 'proj_stems' | 'proj_zusammenfuehren' | 'proj_bounce' | 'proj_resample' | 'proj_analyse' | 'proj_noten' | 'analyse_groove' | 'analyse_kicks';
 // proj_lautheit (Paket 1.18, S3-Fix G5): der Server rendert seriell, bis zu 129 Renders (128 Spuren und Summe) zu je 4 · 1024 s + 60 s (Zeitlimit des Renders)
 // plus ffmpeg 120 s je Messung plus ein Freeze ≈ 291 s: Grenzfall ≈ 9198 min (153,3 h). Die Vorgabe liegt NICHT darüber (80 min wie der Export): echte Renders
 // brauchen Sekunden, das Zeitlimit ist eine Kill-Schwelle; wer den Grenzfall erreicht, bekommt hand_frist und fragt später (beschaeftigt, solange es läuft).
@@ -135,7 +135,9 @@ export const FRIST_VORGABE_MS: Readonly<Record<Lang, number>> = { proj_freeze: 6
   proj_zusammenfuehren: 80 * 60_000, proj_bounce: 80 * 60_000,
   proj_resample: 6 * 60_000,
   proj_analyse: 30 * 60_000,   // 1.10 slice 7: the freeze's bound (a 256 beat tap at 60 BPM, ramp, receipt) plus the WAV conversion
-  proj_noten: 2 * 60_000 };    // note editor B5: a detection of a normal clip takes seconds (spec: full analysis under 15 s); the run goes on after the wait, the answer is laeuft
+  proj_noten: 2 * 60_000,    // note editor B5: a detection of a normal clip takes seconds (spec: full analysis under 15 s); the run goes on after the wait, the answer is laeuft
+  analyse_groove: 5 * 60_000,   // P3-ref T4: the child's limit is 270 s (reference_groove.ts); a cached repeat answers at once
+  analyse_kicks: 15 * 60_000 };   // P3-ref T4: the child's limit is 870 s; up to 2000 candidate files
 export const fristVon = (name: Lang): number => {
   const v = Number(process.env[`DJK_HAND_FRIST_${name.toUpperCase()}_MS`]);
   return Number.isFinite(v) && v > 0 ? v : FRIST_VORGABE_MS[name];
@@ -148,6 +150,8 @@ export const FRIST_GRUND: Readonly<Record<Lang, string>> = {
   proj_bounce: 'one render of the range (time limit 4 * 1024 s + 60 s) plus hashing the result, below 80 min; a normal bounce takes seconds',
   proj_lautheit: 'enough for normal ranges, but the server allows about 153.3 h in the extreme case: 129 renders of 1024 beats at 60 BPM, each at its time limit',
   proj_noten: 'a detection of a normal clip takes seconds; a long source takes longer, the run goes on after the wait',
+  analyse_groove: 'one analysis of the Drums and Bass stems takes seconds to a minute; the child stops itself after 270 s',
+  analyse_kicks: 'up to 2000 candidate files are measured one by one; the child stops itself after 870 s',
   proj_analyse: 'one render of the strip and, with a comparison, of the second one, for at most 1024 beats each, plus the analysis in a worker thread; a normal range takes seconds, and a Surge track that must be frozen first adds its freeze',
 };
 export const fristText = (name: Lang): string => `The call waits at most ${FRIST_VORGABE_MS[name] / 60_000} min (tool limit, DJK_HAND_FRIST_${name.toUpperCase()}_MS; `

@@ -26,8 +26,6 @@
 // Recording (`test_mixer_orakel --aufnehmen` prints the values without comparing): only on the base tree d65f349e0 or on a
 // tree whose mixer sources are byte-identical to it. Never to make a failing run green after a change to src/mixer.cpp.
 // Negative control: one flipped input sample must change the digest of case 1; two runs of a case must agree.
-#include <gnu/libc-version.h>
-
 #include <cinttypes>
 #include <cmath>
 #include <cstdint>
@@ -39,6 +37,7 @@
 #include "cypherdj/cypher_bk_ffi.h"
 #include "cypherdj/mixer.h"
 #include "check.h"
+#include "toolchain_text.h"
 
 namespace sw = cypherdj::stellwerk;
 
@@ -71,51 +70,6 @@ static const Soll ORAKEL[6] = {
 };
 
 namespace {
-
-#ifdef CYPHERDJ_RUSTC_VERSION
-constexpr const char* RUSTC_TEXT = CYPHERDJ_RUSTC_VERSION;
-#else
-constexpr const char* RUSTC_TEXT = "unknown";
-#endif
-
-std::string toolchain_text() {
-  std::string s;
-#ifdef __clang__
-  s += "clang ";
-#else
-  s += "gcc ";
-#endif
-  s += __VERSION__;
-#ifdef __OPTIMIZE__
-  s += " | opt=on";
-#else
-  s += " | opt=off";
-#endif
-#ifdef __FAST_MATH__
-  s += " | fast-math";
-#endif
-#ifdef __FP_FAST_FMA
-  s += " | fma=hw";
-#else
-  s += " | fma=none";
-#endif
-#ifdef __STRICT_ANSI__
-  s += " | std=iso";
-#else
-  s += " | std=gnu";
-#endif
-#ifdef __AVX2__
-  s += " | avx2";
-#endif
-#ifdef __x86_64__
-  s += " | x86_64";
-#endif
-  s += " | glibc ";
-  s += gnu_get_libc_version();
-  s += " | rustc ";
-  s += RUSTC_TEXT;
-  return s;
-}
 
 constexpr int BLOECKE = 64;
 constexpr int N = 256;
@@ -376,7 +330,7 @@ bool nah(double ist, double soll, double rel) { return std::fabs(ist - soll) <= 
 
 int main(int argc, char** argv) {
   const bool aufnehmen = argc > 1 && std::strcmp(argv[1], "--aufnehmen") == 0;
-  const std::string tc = toolchain_text();
+  const std::string tc = toolchain::toolchain_text();
   const char* name[6] = {"deck1_volle_kette", "pad2_kill_und_pfl", "bus_und_xfader", "master_beatfx", "sidechain_deck2", "fx_sends"};
   Ergebnis ist[6] = {fall1({}), fall2(), fall3(), fall4(), fall5(), fall6()};
   const Ergebnis wieder[6] = {fall1({}), fall2(), fall3(), fall4(), fall5(), fall6()};

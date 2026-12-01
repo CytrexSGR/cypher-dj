@@ -11,7 +11,7 @@ every room in it would compute all of them all the time. Swapping the stage's gr
 in all four, so their values carry over. A copy with the user's own impulse response is one of these graphs with
 another `name` and `datei` (node `raum`, `laenge_max` 2000 fits up to 2 s).
 
-The `hall` block takes its decay as a fixed value, not as an input (src/uebersetzen.rs ArtDef hall: ein = x, l, r, mix), so
+The `hall` block takes its decay as a fixed value, not as an input (src/uebersetzen/arten.rs ArtDef hall: ein = x, l, r, mix), so
 there is ONE instance with a fixed decay of 4 s (a tail extension; two instances behind a selector cost about 1.8 s per 61 s render each).
 
 Run: python3 build_space.py          (writes demos/ and paneele/)

@@ -133,8 +133,8 @@ def instanz_k() -> int:
     i = os.environ.get("CYPHERDJ_INSTANZ", "")
     if i == "":
         return 0
-    if len(i) != 1 or not ("a" <= i <= "i"):
-        raise SystemExit(f"CYPHERDJ_INSTANZ='{i}': erlaubt sind leer oder a bis i (ROADMAP Z2)")
+    if len(i) != 1 or not ("a" <= i <= "m"):
+        raise SystemExit(f"CYPHERDJ_INSTANZ='{i}': erlaubt sind leer oder a bis m (ROADMAP Z2; j bis m nur für die Seiten-Tests)")
     return ord(i) - ord("a") + 1
 
 

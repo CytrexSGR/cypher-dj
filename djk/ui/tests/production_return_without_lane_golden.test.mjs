@@ -33,7 +33,7 @@ async function erfasse(t) {
   await klick(s, '.p-kopf[data-spur="s1"] .p-lane');
   out.koepfe_s1_offen = await html(s, '[data-p="koepfe"]');
   const pr = p.returns, m = p.master, s1 = p.spuren[0];
-  out.ziele = { strang_r1: freieZieleStrang(pr[0]), gruppe_r1: freieZieleGruppe(pr[0]), strang_master: freieZieleStrang(m), gruppe_master: freieZieleGruppe(m),
+  out.ziele = { strang_r1: freieZieleStrang(pr[0]), gruppe_r1: freieZieleGruppe(pr[0]).filter((z) => z !== 'fader'), strang_master: freieZieleStrang(m), gruppe_master: freieZieleGruppe(m),
     spur_s1: freieZiele(s1) };
   return out;
 }
@@ -42,12 +42,13 @@ test('ret_ohne_lane_seite_gleich_wie_vorher: strip heads and target lists equal 
   const jetzt = await erfasse(t);
   if (pinsSchreiben()) { fs.writeFileSync(GOLDEN, JSON.stringify(jetzt, null, 1) + '\n'); return; }
   const golden = JSON.parse(fs.readFileSync(GOLDEN, 'utf8'));
-  // The one deliberate change since the golden: the open "+ Lane" menu of a return now starts with Volume (a return without a fader lane is offered one).
-  // Everything else in that head is still the golden; the expected string is the golden with exactly that one entry added (menu and its data-optionen key).
-  if (!golden.koepfe_r1_offen.includes('value="fader">Volume</option>')) golden.koepfe_r1_offen = golden.koepfe_r1_offen   // idempotent: a re-pinned golden already has the entry
-    .replace('[&quot;&quot;,&quot;+ Lane&quot;],', '[&quot;&quot;,&quot;+ Lane&quot;],[&quot;fader&quot;,&quot;Volume&quot;],')
-    .replace('<option value="">+ Lane</option>', '<option value="">+ Lane</option><option value="fader">Volume</option>');
-  assert.ok(golden.koepfe_r1_offen.includes('value="fader">Volume</option>') && golden.koepfe_r1_offen.includes('[&quot;fader&quot;,&quot;Volume&quot;]'), 'the golden edit applied');
+  // The deliberate changes since the golden: the open "+ Lane" menu of a return now offers Volume (already in the golden) and Pan (8E-6; a return without those lanes
+  // is offered them). Everything else in that head is still the golden; the expected string is the golden with exactly the Pan entry added after Volume (menu and its
+  // data-optionen key). The golden file is not re-pinned.
+  if (!golden.koepfe_r1_offen.includes('value="pan">Pan</option>')) golden.koepfe_r1_offen = golden.koepfe_r1_offen   // idempotent: a re-pinned golden already has the entry
+    .replace('[&quot;fader&quot;,&quot;Volume&quot;],', '[&quot;fader&quot;,&quot;Volume&quot;],[&quot;pan&quot;,&quot;Pan&quot;],')
+    .replace('<option value="fader">Volume</option>', '<option value="fader">Volume</option><option value="pan">Pan</option>');
+  assert.ok(golden.koepfe_r1_offen.includes('value="pan">Pan</option>') && golden.koepfe_r1_offen.includes('[&quot;pan&quot;,&quot;Pan&quot;]'), 'the golden edit applied');
   for (const k of Object.keys(golden)) assert.deepEqual(jetzt[k], golden[k], pinText(`part ${k} differs from the golden golden/ret_seite_ohne_lane.json`));
   assert.deepEqual(Object.keys(jetzt), Object.keys(golden));
   // negative control: the comparison can fail (a missing `auto` class on the track head would turn the golden red)

@@ -7,9 +7,9 @@
 //   3 plan_verteilung:         24 RB tracks and a bk track on 4 lanes: the bk track joins lane 0 once its instance plays (the first block runs it in
 //                              the remainder: no instance in use yet); every track exactly once in the lanes and the remainder; only the host track
 //                              stays in the remainder.
-//   4 plan_uebergang:          (a) a device change puts the track in the remainder for that block, the flag rebuilds the plan after the
-//                              block and the track is in a lane list again (bk -> rb338, and rb338 -> bk once its instance plays); (b) a block with a fading sink (n_weg_ > 0) runs
-//                              serial and rebuilds afterwards; (c) a parameter-only swap leaves every RB track in a lane list (the
+//   4 plan_uebergang:          (a) a device change (bk -> rb338, rb338 -> bk) keeps the track in a lane list, the transition block is lane work and the plan stays valid
+//                              (card t_7458afe1; until then it was a rest track for that block); (b) a block with a fading sink (n_weg_ > 0) puts the leaving track in the
+//                              remainder and rebuilds afterwards; (c) a parameter-only swap leaves every RB track in a lane list (the
 //                              regression of a "zuletzt_ non-empty" predicate).
 //   5 plan_setter:            setze_spur_bahnen / setze_hall_pool / setze_senke_intern / setze_senke_wirt after the load drop the plan-valid
 //                              flag; the next block rebuilds (new lane count) and the track signals stay bit-equal to the reference loop.
@@ -270,12 +270,12 @@ void fall4() {
     w.laden(drei(0, 2, true, false), static_cast<int64_t>(b) * M);
     {
       const cdj::ArrSpurPlan& p = w.t.arr.spur_plan();
-      PRUEF(im_rest(p, 0) && !p.in_liste(0));      // device change: the old sink is still the last one
-      PRUEF(im_rest(p, 1) && !p.in_liste(1));      // transition bk -> rb338
+      PRUEF(!im_rest(p, 0) && p.in_liste(0));      // device change rb338 -> bk: lane work (card t_7458afe1)
+      PRUEF(!im_rest(p, 1) && p.in_liste(1));      // transition bk -> rb338: lane work
       PRUEF(p.in_liste(2) && p.in_liste(3));
     }
-    lauf(1);                                       // the transition block runs serial
-    PRUEF(!w.t.arr.spur_plan_gueltig());           // track 1 is over its transition: the plan is stale
+    lauf(1);                                       // the transition block
+    PRUEF(w.t.arr.spur_plan_gueltig());            // nothing was in the remainder: the plan stays
     lauf(1);
     PRUEF(w.t.arr.spur_plan_gueltig());
     PRUEF(w.t.arr.spur_plan().in_liste(1));        // back in a lane list
@@ -293,7 +293,7 @@ void fall4() {
       PRUEF(p.in_liste(1) && p.in_liste(2) && p.in_liste(3));
       PRUEF(w.t.arr.spur_plan_gueltig());
     }
-    // (b) a sounding track leaves the playback: its sink fades it out in the next block, the whole phase runs serial in the old order
+    // (b) a sounding track leaves the playback: its sink fades it out in the next block, in the remainder (the other tracks stay lane work)
     {
       Bau bb(4);
       for (int i = 0; i < 4; ++i)
@@ -311,7 +311,7 @@ void fall4() {
       const int64_t s1 = static_cast<int64_t>(b) * M;
       w.block(s1);
       ++b;
-      PRUEF(!w.t.arr.spur_plan_gueltig());         // the serial branch ran and left the plan stale
+      PRUEF(!w.t.arr.spur_plan_gueltig());         // the fading track was a rest track for this block only: the plan is stale
       double e = 0.0;
       for (int i = 0; i < M; ++i) e += static_cast<double>(w.t.arr.spur_bus_l(2)[i]) * w.t.arr.spur_bus_l(2)[i];
       PRUEF(e > 0.0);                              // the fade of the leaving track reached its bus

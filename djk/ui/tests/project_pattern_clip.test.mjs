@@ -11,7 +11,9 @@ import { specProjekt, kopie, ohneAbgeleitetes } from './support/project.mjs';
 
 // a small kit in the shape of kit.json: bd:0..2 on notes 0..2, hh:0..1 on 3..4 (a bank of one: sd on 5)
 const KLAENGE = [['bd:0', 0], ['bd:1', 1], ['bd:2', 2], ['hh:0', 3], ['hh:1', 4], ['sd:0', 5]].map(([name, note]) => ({ name, note }));
-const kitKlaenge = (n) => (n === 'minikit' ? KLAENGE : null);
+// a kit with a key-following sound: bass on note 10, played over the keys 10..22 (schema 2 `tasten`), and one without tasten
+const TASTEN_KLAENGE = [{ name: 'bass:0', note: 10, tasten: [10, 30] }, { name: 'bd:0', note: 0 }];
+const kitKlaenge = (n) => (n === 'minikit' ? KLAENGE : n === 'tastenkit' ? TASTEN_KLAENGE : null);
 const meldungen = [];
 const ctx = { musterUebersetze: musterZuEreignissen, kitKlaenge, musterMeldung: (m) => meldungen.push(m) };
 
@@ -252,4 +254,35 @@ test('notes that touch end exactly where the next begins: beat and end are round
     assert.ok(n.length >= mindestens, `${code}: ${n.length} notes`);
     for (let i = 1; i < n.length; i++) assert.ok(n[i - 1].beat + n[i - 1].laenge <= n[i].beat + 1e-9, `${code}: overlap at note ${i}: ${n[i - 1].beat} + ${n[i - 1].laenge} > ${n[i].beat}`);
   }
+});
+
+// P3-kit T3: the kit branch of wendeMusterAn
+const mitTastenkit = () => { const p = projekt(); p.spuren[3].geraet.kit = 'tastenkit'; return p; };
+const kitLauf = (code) => lauf(mitTastenkit(), [{ befehl: 'clip_aus_muster', spur_id: 's4', start_beat: 0, code }]);
+
+test('kit key-follow: note("c3 e3") on a sound with tasten plays the keys root + 12 and root + 16', () => {
+  const r = kitLauf('s("bass*2").note("c3 e3")');
+  const c = clipVon(r, 's4');
+  assert.deepEqual(c.noten.map((n) => n.ton), [22, 26]);
+});
+
+test('kit: begin, end, speed, cut, unit, attack, release go to ohne_ziel with the reason kein_kit_parameter', () => {
+  const felder = { begin: 0.5, end: 0.9, speed: 2, cut: 1, attack: 0.1, release: 0.3 };
+  for (const [f, w] of Object.entries(felder)) {
+    lauf(projekt(), [{ befehl: 'clip_aus_muster', spur_id: 's4', start_beat: 0, code: `s("bd").${f}(${w})` }]);
+    const m = meldungen.at(-1);
+    assert.ok(m.ohne_ziel.includes(f), f);
+    assert.equal(m.ohne_ziel_gruende[f], 'kein_kit_parameter', f);
+  }
+});
+
+test('kit: a note outside the tasten of its sound is refused with klang_ausserhalb_tasten', () => {
+  // c5 = 72 -> key 10 + 36 = 46, outside 10..30
+  lehntAb(() => kitLauf('s("bass").note("c5")'), 'klang_ausserhalb_tasten', /bass:0.*10\.\.30.*46/);
+});
+
+test('kit: a note on a sound without tasten stays in ohne_ziel (kein_kit_parameter), the note plays its own key', () => {
+  const r = kitLauf('s("bd").note("c3")');
+  assert.deepEqual(clipVon(r, 's4').noten.map((n) => n.ton), [0]);
+  assert.equal(meldungen.at(-1).ohne_ziel_gruende.note, 'kein_kit_parameter');
 });

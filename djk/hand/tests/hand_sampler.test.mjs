@@ -28,18 +28,18 @@ async function verbinde(t, antwort = () => [200, { ok: true }]) {
 }
 const sampler = (c, args) => c.callTool({ name: 'sampler', arguments: args });
 
-test('sampler schema: aktion is an enum of thirteen, scheiben an enum of the grid counts, quelle names art, ref and stem', async (t) => {
+test('sampler schema: aktion is an enum of fourteen, scheiben an enum of the grid counts, quelle names art, ref and stem', async (t) => {
   const { c } = await verbinde(t);
   const x = (await c.listTools()).tools.find((y) => y.name === 'sampler');
   assert.ok(x, 'tool sampler is listed');
   const p = x.inputSchema.properties;
-  assert.deepEqual(p.aktion.enum, ['quellen', 'liste', 'neu', 'lies', 'spur', 'kit', 'ton', 'schneiden', 'marke', 'ursprung', 'loeschen', 'dateien', 'instrument']);
+  assert.deepEqual(p.aktion.enum, ['quellen', 'liste', 'neu', 'lies', 'spur', 'kit', 'kit_spur', 'ton', 'schneiden', 'marke', 'ursprung', 'loeschen', 'dateien', 'instrument']);
   assert.equal(p.wurzel.type, 'string');
   assert.equal(p.ordner.type, 'string');
   assert.equal(p.suche.type, 'string');
   assert.equal(p.release.type, 'boolean');
   assert.equal(p.ton_graph.type, 'string');
-  assert.deepEqual(p.methode.enum, ['raster', 'anschlag'], 'hand is never a way to cut: it comes from marker edits');
+  assert.deepEqual(p.methode.enum, ['raster', 'anschlag', 'pause', 'wort'], 'hand is never a way to cut: it comes from marker edits');
   assert.equal(p.empfindlichkeit.type, 'number');
   assert.equal(p.empfindlichkeit.minimum, 0);
   assert.equal(p.empfindlichkeit.maximum, 1);
@@ -297,6 +297,76 @@ test('sampler neu and spur refuse a wrong methode or a mismatched option locally
   assert.equal(gesehen.length, 0, 'no request was sent');
 });
 
+test('sampler: methode pause and wort are in the schema with their options, and the description names them', async (t) => {
+  const { c } = await verbinde(t);
+  const x = (await c.listTools()).tools.find((y) => y.name === 'sampler');
+  const p = x.inputSchema.properties;
+  assert.deepEqual(p.methode.enum, ['raster', 'anschlag', 'pause', 'wort']);
+  assert.deepEqual([p.pause_ms.minimum, p.pause_ms.maximum, p.schwelle_db.minimum, p.schwelle_db.maximum], [30, 1000, -60, -6]);
+  assert.deepEqual(p.einheit.enum, ['wort', 'silbe']);
+  assert.match(x.description, /methode pause/);
+  assert.match(x.description, /keine_pausen/);
+  assert.match(x.description, /keine_worte/);
+});
+
+test('sampler neu, spur and schneiden pass the options of pause and wort, and only what is given', async (t) => {
+  const { c, gesehen } = await verbinde(t);
+  const q = { art: 'loop', ref: 'Speech' };
+  await sampler(c, { aktion: 'neu', quelle: q, methode: 'pause', pause_ms: 200, schwelle_db: -35 });
+  await sampler(c, { aktion: 'neu', quelle: q, methode: 'pause' });
+  await sampler(c, { aktion: 'spur', quelle: q, methode: 'wort', einheit: 'silbe' });
+  await sampler(c, { aktion: 'schneiden', id: 'amen-1a2b', methode: 'wort' });
+  await sampler(c, { aktion: 'schneiden', id: 'amen-1a2b', methode: 'pause', pause_ms: 80 });
+  assert.deepEqual(gesehen.filter((g) => g.methode === 'POST').map((g) => [g.pfad, g.koerper]), [
+    ['/sampler/schnitt', { quelle: q, methode: 'pause', pause_ms: 200, schwelle_db: -35 }],
+    ['/sampler/schnitt', { quelle: q, methode: 'pause' }],
+    ['/sampler/spur', { quelle: q, methode: 'wort', einheit: 'silbe' }],
+    ['/sampler/neu_schneiden', { id: 'amen-1a2b', methode: 'wort' }],
+    ['/sampler/neu_schneiden', { id: 'amen-1a2b', methode: 'pause', pause_ms: 80 }],
+  ]);
+});
+
+test('sampler refuses mismatched options of pause and wort locally, without a request', async (t) => {
+  const { c, gesehen } = await verbinde(t);
+  const q = { art: 'loop', ref: 'Speech' };
+  const faelle = [
+    { aktion: 'neu', quelle: q, methode: 'pause', scheiben: 8 },
+    { aktion: 'neu', quelle: q, methode: 'wort', scheiben: 8 },
+    { aktion: 'neu', quelle: q, methode: 'wort', pause_ms: 100 },
+    { aktion: 'neu', quelle: q, methode: 'raster', schwelle_db: -30 },
+    { aktion: 'neu', quelle: q, pause_ms: 100 },
+    { aktion: 'neu', quelle: q, methode: 'pause', einheit: 'wort' },
+    { aktion: 'neu', quelle: q, methode: 'pause', empfindlichkeit: 0.5 },
+    { aktion: 'neu', quelle: q, methode: 'pause', pause_ms: 29 },
+    { aktion: 'neu', quelle: q, methode: 'pause', pause_ms: 'lang' },
+    { aktion: 'neu', quelle: q, methode: 'pause', schwelle_db: -5 },
+    { aktion: 'neu', quelle: q, methode: 'pause', schwelle_db: -61 },
+    { aktion: 'neu', quelle: q, methode: 'wort', einheit: 'satz' },
+    { aktion: 'spur', quelle: q, methode: 'wort', pause_ms: 100 },
+    { aktion: 'spur', id: 'x', einheit: 'silbe' },
+    { aktion: 'schneiden', id: 'x', methode: 'wort', schwelle_db: -30 },
+    { aktion: 'schneiden', id: 'x', methode: 'pause', einheit: 'silbe' },
+    { aktion: 'schneiden', id: 'x', methode: 'pause', scheiben: 8 },
+    { aktion: 'schneiden', id: 'x', methode: 'pause', pause_ms: 1001 },
+    { aktion: 'schneiden', id: 'x', methode: 'satz' },
+  ];
+  for (const args of faelle) {
+    const r = await sampler(c, args);
+    assert.equal(r.isError, true, JSON.stringify(args));
+    assert.equal(JSON.parse(r.content[0].text).fehler, 'argument_ungueltig', JSON.stringify(args));
+  }
+  assert.equal(gesehen.length, 0, 'no request was sent');
+});
+
+test('sampler schneiden: 422 keine_pausen and keine_worte are errors with the server\'s text', async (t) => {
+  for (const [methode, fehler, text] of [['pause', 'keine_pausen', 'no pause of at least 120 ms found at -30 dB'], ['wort', 'keine_worte', 'no transcript for this audio: run vox transkript on the source file, or cut by pauses']]) {
+    const { c } = await verbinde(t, () => [422, { fehler, text }]);
+    const r = await sampler(c, { aktion: 'schneiden', id: 'amen-1a2b', methode });
+    assert.equal(r.isError, true);
+    assert.deepEqual([JSON.parse(r.content[0].text).fehler, JSON.parse(r.content[0].text).text], [fehler, text]);
+  }
+});
+
 test('sampler ton: a 409 answer becomes isError with the server\'s reason and text', async (t) => {
   const { c } = await verbinde(t, () => [409, { fehler: 'werkbank_voll', text: 'a module holds at most 8 instrument tracks' }]);
   const r = await sampler(c, { aktion: 'ton', id: 'x', von: 2 });
@@ -436,7 +506,7 @@ test('sampler: aktion_unbekannt names the valid actions', async (t) => {
   assert.equal(r.isError, true);
   const j = JSON.parse(r.content[0].text);
   assert.equal(j.fehler, 'aktion_unbekannt');
-  assert.match(j.text, /quellen, liste, neu, lies, spur, kit, ton, schneiden, marke, ursprung/);
+  assert.match(j.text, /quellen, liste, neu, lies, spur, kit, kit_spur, ton, schneiden, marke, ursprung/);
 });
 
 test('sampler loeschen with id posts {id} to /sampler/loeschen and answers the route answer', async (t) => {

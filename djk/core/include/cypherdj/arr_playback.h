@@ -111,7 +111,7 @@ constexpr int ARR_AUTO_PUNKTE_MAX = 65536;       // automation points per playba
 constexpr double ARR_HK_DB_MIN = -200.0;            // 1.12 slice 5: the range of a gain envelope in dB (boost stays the clip gain); -200 is mute, like a fader lane
 constexpr double ARR_HK_DB_MAX = 0.0;
 constexpr int ARR_AUTO_LANE_PUNKTE_MAX = 8192;   // automation points per lane (= MAX_LANE_PUNKTE in model.ts)
-// Lane targets (automation slice 2). The reader maps the project's `ziel` strings onto these from one table (arr_playback.cpp).
+// Lane targets (automation slice 2). The reader maps the project's `ziel` strings onto these from one table (arr_playback_intern.h).
 constexpr uint8_t ARR_AUTO_FADER = 0;            // the track fader (dB)
 constexpr uint8_t ARR_AUTO_PAN = 1;              // pan -1..1
 constexpr uint8_t ARR_AUTO_MUTE = 2;             // mute 0 or 1, jump points only
@@ -551,10 +551,15 @@ struct ArrSnapshot {
   // The device of a sink slot: a track (0..127) or a rack member (128..159). One place, so the sinks stay unchanged apart from this lookup.
   const ArrSpur& platz(int p) const noexcept { return p < ARR_SPUREN ? spur[p] : glied_spur[p - ARR_SPUREN]; }
   bool ret_da[ARR_RETURNS] = {};     // 1.10 Slice 3: which returns the playback knows (index nr − 1); the sends themselves are controls, not data
-  // Return fader lane (cypherdj-arr/3, `returns[].auto`): the fader lane of return nr - 1, absolute, at most one per return. The master takes no volume curve, a group none here.
-  // The points live in auto_punkte; ret_fader[r] counts in n_auto_lanes. Played by Arrangement::auto_block in the slots ARR_SPUREN + r.
+  // Return fader and pan lane (cypherdj-arr/3, `returns[].auto`): the fader and the pan lane of return nr - 1, absolute, at most one each. The master takes no volume curve.
+  // The points live in auto_punkte; each lane counts in n_auto_lanes. Played by Arrangement::auto_block in the slots ARR_SPUREN + r, fields 0 (fader) and 1 (pan).
   ArrAutoLane ret_fader[ARR_RETURNS] = {};
   bool ret_fader_da[ARR_RETURNS] = {};
+  ArrAutoLane ret_pan[ARR_RETURNS] = {};
+  bool ret_pan_da[ARR_RETURNS] = {};
+  // Group fader lane (cypherdj-arr/3, `gruppen[].auto`): the same for group nr - 1, read after the return lanes. Played in the slots ARR_AUTO_GRP0 + g (arrangement.h).
+  ArrAutoLane grp_fader[ARR_GRUPPEN] = {};
+  bool grp_fader_da[ARR_GRUPPEN] = {};
   // Besitz, nur Lade-Faden: Speicher hinter den Zeigern oben (eigene Seiten, gesperrt, K1-Fix 8)
   std::vector<ArrClip, ArrSeiten<ArrClip>> clips;
   std::vector<ArrNote, ArrSeiten<ArrNote>> noten;

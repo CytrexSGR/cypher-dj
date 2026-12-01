@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { stapel, post, hole } from './support/media_library.mjs';
 import { sse, bis } from './support/proj_stack.mjs';
-import { TEST_INSTANZ } from './support/instance.mjs';
+import { TEST_INSTANZ, starteOberflaeche } from './support/instance.mjs';
 import { tempoRampe, abBeatVon } from '../tempo_ramp.ts';
 import { veroeffentlicheTaktart } from '../areas/proj/taktart_output.ts';
 
@@ -162,7 +162,7 @@ async function neustart(t, s, vorher) {
   const gesehen = [];
   proto.projektWiederOeffnen = function (...a) { gesehen.push(vorher()); return orig.apply(this, a); };
   t.after(() => { proto.projektWiederOeffnen = orig; });
-  await o.starte();
+  await starteOberflaeche(o);
   t.after(() => o.stoppe());
   await o.projektWieder;
   return { o, gesehen };

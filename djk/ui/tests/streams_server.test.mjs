@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Oberflaeche } from '../server.ts';
 import { schreibeLeerenRing } from './support/ring.mjs';
-import { K, TEST_INSTANZ, belegeTestInstanz } from './support/instance.mjs';
+import { K, TEST_INSTANZ, belegeTestInstanz, starteOberflaeche } from './support/instance.mjs';
 import { schreibeLebt } from '../../generator/src/pattern_state.mjs';
 
 belegeTestInstanz();
@@ -27,7 +27,7 @@ async function stapel(t, { live = false } = {}) {
     ...(live ? { proj: { wurzel: path.join(tmp('s18-proj-'), 'projekte'), arbeitsordner: path.join(tmp('s18-arr-'), 'arr') } } : {}),
     kernPruefmodus: true, geraete: { konfigPfad: path.join(tmp('s18-ger-'), 'geraete.json'), kantenPfad: path.join(tmp('s18-ger-'), 'kanten'), cacheMs: 0, erkenne: async () => ({ audio: [], midi: [] }) },
     log: () => {} });
-  await o.starte();
+  await starteOberflaeche(o);
   // container core M6: POST /strudel needs the strudel module of an open live project
   if (live) assert.equal((await o.proj.sitzung.liveOeffnen('andreas')).code, 200);
   t.after(async () => { await o.stoppe(); if (alt === undefined) delete process.env.CYPHERDJ_INSTANZ; else process.env.CYPHERDJ_INSTANZ = alt; });

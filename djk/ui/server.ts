@@ -45,6 +45,8 @@ import { ausgabeBereich } from './areas/proj/output.ts';   // Paket S3
 import { aufnahmeBereich } from './areas/proj/recording.ts';   // 1.8 Slice 1
 import { stemsBereich } from './areas/proj/stems.ts';   // 1.13 Slice 6
 import { notenBereich } from './areas/proj/notes.ts';   // note editor (slice 1, B2)
+import { grooveBereich } from './areas/proj/reference_groove.ts';
+import type { voxBereich } from './areas/sampler/vox_routes.ts';   // P3 vox (type only: the Bereich is built in areas/server/areas.ts)
 import { NotenRender } from './areas/proj/notes_render.ts';   // note editor (slice 1, B4)
 import { MasterPegel } from './project/master_level.ts';
 import { LiveHarmonie } from './areas/live/harmonie.ts';   // strand 7 task 2.3: live harmony lane
@@ -654,6 +656,8 @@ export class Oberflaeche {
   private readonly qs = new AsyncLocalStorage<string>();
   private readonly proj: ReturnType<typeof projBereich>;   // D1 S2: Bereich proj (Sitzung schliesst beim Stoppen)
   readonly stems: ReturnType<typeof stemsBereich>;   // 1.13 Slice 6: Bereich proj-stems
+  private readonly vox: ReturnType<typeof voxBereich>;   // P3 vox: Bereich sampler-vox (a running transcript child is killed at stop)
+  readonly groove: ReturnType<typeof grooveBereich>;   // P3-ref: /analyse/referenz/groove and /kicks; a running one holds off CLEAN UP
   readonly noten: ReturnType<typeof notenBereich>;   // note editor (slice 1, B2): Bereich proj-noten
   private readonly notenRender: NotenRender;           // note editor (slice 1, B4): render cache and queue of the note edits
   private tagsStopp: () => void = () => {};

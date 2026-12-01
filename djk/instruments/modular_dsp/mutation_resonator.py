@@ -8,7 +8,7 @@ one file; every old text must occur exactly once. Results: REPORT-resonator.md.
 import subprocess, sys, os, re
 ROOT = sys.argv[1]
 DSP = os.path.join(ROOT, "modular_dsp")
-RS = "src/resonator.rs"; PR = "src/programm.rs"
+RS = "src/resonator.rs"; PR = "src/programm/schritt.rs"
 M = [
  ("F1 mode frequency 1e-5 high (0.017 cent)", RS, [("let w = 2.0 * PI * f / sr;", "let w = 2.0 * PI * f / sr * (1.0 + 1e-5);")], "--test resonator koeffizienten"),
  ("F2 mode frequency 1e-4 high (0.17 cent)", RS, [("let w = 2.0 * PI * f / sr;", "let w = 2.0 * PI * f / sr * (1.0 + 1e-4);")], "--test resonator modenfrequenzen"),

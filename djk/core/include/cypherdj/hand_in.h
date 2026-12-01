@@ -13,6 +13,7 @@
 #include "cypherdj/input.h"
 #include "cypherdj/signalbox/signalbox.h"
 #include "hand/mapping.h"
+#include "hand/seam_signalbox.h"
 #include "hand/translator.h"
 
 namespace cdj {
@@ -58,6 +59,7 @@ class HandEin {
   int wandle(hand::Ausgabe a, const hand::Mapping& m, const uint8_t* daten, size_t groesse, int64_t s0, uint32_t n,
              const cypherdj::stellwerk::Stellwerk& st, HandAktion* aus);
   hand::Uebersetzer ueb_;
+  hand::StufenMerker stufen_;  // stufen presses already queued in the current cycle (two presses = two steps)
   hand::Uebersetzer ueb_ein_[MIDI_EIN_PORTS];  // one per midi_ein port (default: no mapping)
 };
 

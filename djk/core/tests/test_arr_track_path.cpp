@@ -6,15 +6,15 @@
 //   3 bahn_zaehler_atomar:    verloren_ and abgelehnt_ after two threads with injected errors equal the serial sum
 //   4 bahn_protokoll_parallel: two threads start the parameters of different tracks at the same time: every entry exactly once, the order
 //                             inside one track is kept, the count and the multiset equal the serial run
-//   5 bahn_parallel_faehig:   loaded rb338 true, empty / Wirt false, a bk track true once its instance plays (false before the first block took
-//                             it over), a real device transition false (bk->rb338 and rb338->bk), a swap that only changes a parameter stays
-//                             true (fails with a "zuletzt_ non-empty" predicate)
+//   5 bahn_parallel_faehig:   loaded rb338 true, empty / Wirt false, a bk track true also before the first block took its instance over and while a
+//                             swap of its instance is pending, a real device transition true (bk->rb338; card t_7458afe1: all of it is the slot's own work), an
+//                             instance that moves to another slot while that slot still holds it false, a swap that only changes a parameter stays true
 //   6 bk_zwei_faeden:         two Baukasten tracks (a plain graph and an example synth) on two real threads at once on lanes 1 and 2 (a barrier per block),
 //                             3 runs: bit-equal to the serial run of each track over a transport start, notes with a sample offset, an absolute and a
-//                             relative knob report, and an instance swap in the middle. The track is not lane-capable in the swap block and is again
-//                             after it (the plan builder's view). Counters: verloren equal to serial.
-// Mutations: SPUR_SCRATCH_GEMEINSAM (the RB scratch ignores the lane) must turn case 2 red; BK_BAHN_IM_TAUSCH (the bk sink says parallel
-// during a swap) must turn case 6 red. The table of ArrBkSenke::parallel_faehig and leer is case 7 of test_arr_bk_senke.
+//                             relative knob report, and an instance swap in the middle; the take-over and the swap block run on the threads too (lane-capable
+//                             in the plan builder's view). Counters: verloren equal to serial.
+// Mutations: SPUR_SCRATCH_GEMEINSAM (the RB scratch ignores the lane) must turn case 2 red. The table of ArrBkSenke::parallel_faehig and leer is case 9 of
+// test_arr_bk_senke; the swap block on the track pool is test_arr_tausch_bahn.
 #include <algorithm>
 #include <atomic>
 #include <barrier>
@@ -333,9 +333,9 @@ void fall5() {
     w.laden(s, 0);
     PRUEF(w.rb.parallel_faehig(0));
     PRUEF(w.intern.parallel_faehig(0));       // loaded rb338
-    PRUEF(!w.intern.parallel_faehig(1));      // bk, but no block took the instance over yet: no instance in use
-    PRUEF(!w.bk.parallel_faehig(1));
-    for (int blk = 0; blk < 4; ++blk) {       // the first blocks of the bk track (serial), as the remainder of the plan runs them
+    PRUEF(w.intern.parallel_faehig(1));       // bk, no block took the instance over yet: the take-over is lane work (card t_7458afe1)
+    PRUEF(w.bk.parallel_faehig(1));
+    for (int blk = 0; blk < 4; ++blk) {       // the first blocks of the bk track
       float l[M] = {}, r[M] = {};
       w.intern.block(1, blk * M, M, l, r);
     }
@@ -363,9 +363,10 @@ void fall5() {
     bkt::spur(t, 1, h, 1, {{"k1", 0.7f}});
     bkt::spur(t, 2, h2, 1, {{"k1", 0.6f}});   // track index 1 plays bk as well (its own instance)
     w.laden(t, 20 * M);
-    PRUEF(!w.intern.parallel_faehig(0));      // transition rb338 -> bk: zuletzt_ = RB sink, innen = bk sink (the bk sink alone has no instance in use for the track either)
-    PRUEF(!w.intern.parallel_faehig(1));      // bk -> bk, another instance (h -> h2): a swap is pending
-    PRUEF(!w.bk.parallel_faehig(1));
+    PRUEF(!w.intern.parallel_faehig(0));      // rb338 -> bk with the instance h that track index 1 still plays: an instance that moves between slots stays serial
+    PRUEF(!w.bk.parallel_faehig(0));          // (the loader never moves one; this snapshot is built by hand)
+    PRUEF(w.intern.parallel_faehig(1));       // bk -> bk, another instance (h -> h2): the swap is lane work (card t_7458afe1)
+    PRUEF(w.bk.parallel_faehig(1));
     // transition bk -> rb338 on track index 1: play it on bk first, then swap it to rb338
     for (int blk = 20; blk < 24; ++blk) {
       float l[M] = {}, r[M] = {};
@@ -373,7 +374,7 @@ void fall5() {
     }
     PRUEF(w.intern.parallel_faehig(1));       // bk, no transition, the swap to h2 ran
     w.laden(snap(4, 3, 1), 24 * M);
-    PRUEF(!w.intern.parallel_faehig(1));      // transition bk -> rb338: zuletzt_ = bk sink, innen = RB sink; the inner sink alone would say true
+    PRUEF(w.intern.parallel_faehig(1));       // transition bk -> rb338: zuletzt_ = bk sink, innen = RB sink; the transition block is lane work (card t_7458afe1)
     PRUEF(w.rb.parallel_faehig(1));
     {
       float l[M] = {}, r[M] = {};
@@ -448,7 +449,7 @@ void fall6() {
       const int64_t s0 = static_cast<int64_t>(blk) * M;
       if (blk == TAUSCH) {
         w.laden(bk_snap(2, x, 1, 2), s0);
-        for (int k = 0; k < 2; ++k) PRUEF(!w.intern.parallel_faehig(BK_SPUR[k]));   // a swap is pending: not a lane unit in this block
+        for (int k = 0; k < 2; ++k) PRUEF(w.intern.parallel_faehig(BK_SPUR[k]));    // a swap is pending: a lane unit all the same (card t_7458afe1)
       }
       for (int k = 0; k < 2; ++k) {
         speise_bk(w.intern, BK_SPUR[k], blk, s0);
@@ -488,11 +489,11 @@ void fall6() {
       const int64_t s0 = static_cast<int64_t>(blk) * M;
       if (blk == TAUSCH) {
         w.laden(bk_snap(2, x, 1, 2), s0);
-        for (int k = 0; k < 2; ++k) PRUEF(!w.intern.parallel_faehig(BK_SPUR[k]));
+        for (int k = 0; k < 2; ++k) PRUEF(w.intern.parallel_faehig(BK_SPUR[k]));
       }
       for (int k = 0; k < 2; ++k) speise_bk(w.intern, BK_SPUR[k], blk, s0);
-      if (blk == 0)   // the first block of a track runs where the plan puts a track without an instance in use: the caller (serial remainder). Here: the sink on lane 0, then the threads
-        for (int k = 0; k < 2; ++k) PRUEF(!w.intern.parallel_faehig(BK_SPUR[k]));
+      if (blk == 0)   // the first block of a track (the take-over) is a lane unit too: the threads run it
+        for (int k = 0; k < 2; ++k) PRUEF(w.intern.parallel_faehig(BK_SPUR[k]));
       bar.arrive_and_wait();
       bar.arrive_and_wait();
       if (blk == 0 || blk == TAUSCH)

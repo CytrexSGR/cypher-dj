@@ -18,13 +18,13 @@ const NAMEN = ['lage', 'bestand', 'laden', 'deck_start', 'deck_stopp', 'sprung',
   'regler', 'fx', 'fx_zuweisung', 'strudel', 'harmonie', 'abbrechen', 'warte', 'hoeren',
   'studio', 'loops', 'rec', 'loop_klang', 'spur', 'bogen', 'spur_stopp', 'spuren', 'stille', 'szene', 'aufbau', 'mischung', 'stimme', 'pegel', 'graphen', 'graph', 'klang', 'instrumente', 'bibliothek', 'anschluss', 'stoebern', 'klaenge', 'bestand_karte', 'vorbereiten',
   'sets', 'set_zeige', 'set_lege', 'set_vorbereiten', 'tempo', 'ansage',
-  'proj_liste', 'proj_neu', 'proj_oeffnen', 'proj_lage', 'proj_auto_zustand', 'proj_aendern', 'proj_undo', 'proj_redo', 'proj_verlauf', 'proj_transport', 'proj_freeze', 'proj_export', 'proj_export_spuren', 'proj_lautheit', 'geraete_lage', 'proj_aufnahme', 'proj_warp', 'proj_auto', 'proj_bk', 'proj_stems', 'proj_stems_abbrechen', 'proj_zusammenfuehren', 'proj_bounce', 'proj_strom_aufnehmen',
+  'proj_liste', 'proj_neu', 'proj_oeffnen', 'proj_lage', 'proj_kommentare', 'proj_auto_zustand', 'proj_aendern', 'proj_undo', 'proj_redo', 'proj_verlauf', 'proj_transport', 'proj_freeze', 'proj_export', 'proj_export_spuren', 'proj_lautheit', 'geraete_lage', 'proj_aufnahme', 'proj_warp', 'proj_auto', 'proj_bk', 'proj_stems', 'proj_stems_abbrechen', 'proj_zusammenfuehren', 'proj_bounce', 'proj_strom_aufnehmen',
   'spektrum', 'take_vorhoeren', 'proj_kits', 'proj_muster', 'proj_routing', 'insert_info', 'proj_resample', 'proj_noten', 'proj_midi_import',
   'presets_suchen', 'presets_lesen', 'presets_speichern', 'presets_anwenden', 'kollektionen', 'kollektion_aendern', 'plugins',
   'live_oeffnen', 'modul_export', 'modul_leeren', 'modul_stems', 'modul_stand', 'modul_tonart', 'modul_blend',
   'module_suchen', 'modul_einsetzen', 'modul_speichern',
   'oszilloskop', 'seq', 'tracker', 'sampler', 'proj_analyse', 'analyse_live', 'analyse_referenz', 'klang_runde', 'mix_runde', 'steckfeld', 'loopdeck', 'session',
-  'import_datei', 'bibliothek_bauen', 'proj_dateien', 'proj_umbenennen', 'proj_versionen', 'proj_version_sichern', 'proj_version_zurueck', 'kits', 'preset_vorhoeren', 'tags', 'verwandt', 'jam', 'mix_aufnahme'];   // browser plan 2   // ANALYZE slices 1 and 2; FIND SOUND: klang_runde;   // live-module task 10; SEQ deck slice 1 task 6: seq; Sampler A1 task 9: sampler
+  'import_datei', 'bibliothek_bauen', 'proj_dateien', 'proj_umbenennen', 'proj_versionen', 'proj_version_sichern', 'proj_version_zurueck', 'kits', 'preset_vorhoeren', 'tags', 'verwandt', 'jam', 'mix_aufnahme', 'vox'];   // browser plan 2   // ANALYZE slices 1 and 2; FIND SOUND: klang_runde;   // live-module task 10; SEQ deck slice 1 task 6: seq; Sampler A1 task 9: sampler
   //   // 1.16 rest U5; 1.9 T2.5 proj_kits; 1.14 comping S1 T9; D1 S2 (Spec 3.5), Paket 1.18 E-b, Paket 1.13 Warp, Slice 6 Stems
 
 async function aufbau(t, antworten, env) {
@@ -482,6 +482,27 @@ test('djk-hand fx: art 5 (reverb) steht im Schema und wird durchgereicht', async
   assert.equal(gesehen.find((g) => g.pfad === '/fx').koerper.art, 5);
 });
 
+// proj_kommentare reads the comments Andreas left on the page (project field kommentare); proj_lage names the open ones
+test('djk-hand proj_kommentare: reads the comments of the page, offen_nur filters, proj_lage adds kommentare_offen only with comments', async (t) => {
+  const K = [{ id: 'k1', beat: 8, text: 'bass too loud', zeit: '2026-12-01T10:00:00.000Z', quelle: 'andreas' },
+    { id: 'k2', beat: 32, text: 'nice break', zeit: '2026-12-01T10:01:00.000Z', quelle: 'andreas', erledigt: true }];
+  let projekt = { rev: 4, name: 'P', kommentare: K };
+  const { c } = await aufbau(t, (m, u) => {
+    if (u === '/proj/aktuell?noten=zahl') return [200, projekt ? { slug: 'p', projekt, kern: {} } : { slug: null, projekt: null, kern: null }];
+  });
+  const lies = async (a) => JSON.parse((await c.callTool({ name: 'proj_kommentare', arguments: a })).content[0].text);
+  const alle = await lies({});
+  assert.deepEqual(alle, { slug: 'p', kommentare: K, offen: 1, gesamt: 2 });
+  assert.deepEqual((await lies({ offen_nur: true })).kommentare.map((k) => k.id), ['k1']);
+  assert.equal((await c.callTool({ name: 'proj_kommentare', arguments: { offen_nur: 'ja' } })).isError, true);
+  assert.equal(JSON.parse((await c.callTool({ name: 'proj_lage', arguments: {} })).content[0].text).projekt.kommentare_offen, 1);
+  projekt = { rev: 5, name: 'P' };   // an old project without the field
+  assert.deepEqual(await lies({}), { slug: 'p', kommentare: [], offen: 0, gesamt: 0 });
+  assert.equal('kommentare_offen' in JSON.parse((await c.callTool({ name: 'proj_lage', arguments: {} })).content[0].text).projekt, false);
+  projekt = null;
+  assert.equal((await lies({})).slug, null);
+});
+
 // B4 (Spec 6.30): proj_lage liest /proj/aktuell?noten=zahl (Noten nur als Zahl je Clip), die rev kommt aus der schmalen Abfrage /proj/aktuell?nur=rev
 test('djk-hand proj_* (D1 S2, Spec 3.5): Routen, Quelle cypher, rev aus /proj/aktuell?nur=rev, kein Projekt, ki_gestoppt und Quittung 6 werden Werkzeugfehler', async (t) => {
   let projekt = { rev: 4, name: 'P' };
@@ -834,7 +855,7 @@ test('djk-hand proj_lautheit (Paket 1.18 E-b): Körper, Quelle cypher, Ergebnis 
   const la = werkzeuge.find((x) => x.name === 'proj_lautheit');
   assert.deepEqual(Object.keys(la.inputSchema.properties).sort(), ['bis_beat', 'je_takte', 'von_beat']);
   assert.deepEqual([la.inputSchema.properties.je_takte.type, la.inputSchema.properties.je_takte.minimum, la.inputSchema.properties.je_takte.maximum], ['integer', 1, 256]);
-  for (const g of ['lufs_i', 'stumm', 'wirt_fehlt', 'ki_gestoppt', 'export_bereich', 'summe', 'proj_export', 'null (not -70)', 'je_takte', 'verlauf', 'grenzen_beat', 'true_peak', 'grund ruht', 'ruht_clips']) assert.ok(la.description.includes(g), `proj_lautheit nennt ${g}`);
+  for (const g of ['lufs_i', 'stumm', 'wirt_fehlt', 'ki_gestoppt', 'export_bereich', 'summe', 'proj_export', 'null (not -70)', 'je_takte', 'verlauf', 'grenzen_beat', 'true_peak', 'grund ruht', 'ruht_clips', 'clip_stumm', 'stumme_clips']) assert.ok(la.description.includes(g), `proj_lautheit nennt ${g}`);
   const pegel = werkzeuge.find((x) => x.name === 'pegel');
   for (const g of ['spur/1..128', 'proj_lautheit', 'sample peak']) assert.ok(pegel.description.includes(g), `pegel nennt ${g}`);
 });
@@ -2365,6 +2386,20 @@ test('djk-hand kits vorhoeren passes name and pad', async (t) => {
   const r = await c.callTool({ name: 'kits', arguments: { aktion: 'vorhoeren', name: 'drums', pad: 36 } });
   assert.ok(!r.isError, JSON.stringify(r));
   assert.deepEqual(gesehen.map((x) => [x.pfad, x.koerper]), [['/kits/vorhoeren', { name: 'drums', pad: 36 }]]);
+});
+
+test('djk-hand kits aus_dateien passes dateien, name and normieren_db', async (t) => {
+  const { c, gesehen } = await aufbau(t, (m, u) => (u === '/kits/aus_dateien' ? [200, { ok: true, name: 'neu', pads: 2, gain_db: [-1, -2], begrenzt: [] }] : undefined));
+  const r = await c.callTool({ name: 'kits', arguments: { aktion: 'aus_dateien', dateien: ['/mnt/a/x.wav', '/mnt/a/y.wav'], name: 'neu', normieren_db: -3 } });
+  assert.ok(!r.isError, JSON.stringify(r));
+  assert.deepEqual(gesehen.map((x) => [x.methode, x.pfad, x.koerper]), [['POST', '/kits/aus_dateien', { dateien: ['/mnt/a/x.wav', '/mnt/a/y.wav'], name: 'neu', normieren_db: -3 }]]);
+});
+
+test('djk-hand kits klang_einstellen passes the parameters (null removes)', async (t) => {
+  const { c, gesehen } = await aufbau(t, (m, u) => (u === '/kits/klang_einstellen' ? [200, { ok: true, name: 'k', kopie: false, pad: 36, schema: 2, klang: {} }] : undefined));
+  const r = await c.callTool({ name: 'kits', arguments: { aktion: 'klang_einstellen', name: 'k', pad: 36, halbton: 7, choke: null, tasten: [34, 38] } });
+  assert.ok(!r.isError, JSON.stringify(r));
+  assert.deepEqual(gesehen.map((x) => [x.methode, x.pfad, x.koerper]), [['POST', '/kits/klang_einstellen', { name: 'k', pad: 36, halbton: 7, choke: null, tasten: [34, 38] }]]);
 });
 
 test('djk-hand kits aus_ordner passes pfad and name', async (t) => {

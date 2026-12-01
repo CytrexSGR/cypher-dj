@@ -1,12 +1,14 @@
 // Scheibe 25: Kosten eines Kern-Zyklus ohne JACK (Kern::zyklus, 256 Samples), als Vergleichsmessung zur Messung im
 // Callback (tests/target/kosten25.sh). Drei Lagen, je 20 000 Zyklen nach 2 000 zum Einschwingen:
-//   leer   alle Kanäle auf Vorgabe (Fader −200), kein Klick: nur Stellwerk, 18 Kanalzüge, Master und Cue
-//   16     16 belegte Kanäle: Prüfklick in deck/1..4, erz/1..8, pad/1..2, bus/1..2, Fader 0 dB (Busse per Hand)
-//   16+    wie 16, dazu je Zyklus eine laufende Rampe an 16 Fadern (Stellwerk rechnet je Sample)
+//   leer   alle Kanäle auf Vorgabe (Fader −200), kein Klick: nur Stellwerk, Kanalzüge, Master und Cue
+//   8      8 belegte Kanäle (K9: die vier Container und die vier Busse): Prüfklick in deck/1, deck/2, pad/1, pad/2, bus/1..4, Fader 0 dB
+//          (Busse per Hand). Bis K9 waren es 16 Kanäle (deck/1..4, erz/1..8, pad/1..2, bus/1..2); die Konsole hat die Züge erz/* und
+//          deck/3..4 nicht mehr (die Zeile wird mit Status 6 abgelehnt), die Lage hieß "16"
+//   8+     wie 8, dazu je Zyklus eine laufende Rampe an 8 Fadern (Stellwerk rechnet je Sample)
 // Ausgabe je Lage: Median, p99, p99,9, Maximum in µs. Kein Test: die Zahlen gehören in den Bericht, unter flock und mit
 // Fremdlast (ROADMAP §8.5). Aufruf: kern_kosten25 [zyklen] [layoutdatei]
 // Plan A (A10): plus four tool lagen "wz-aus", "wz-lim", "wz-typ", "wz-voll" from target/werkzeug_layouts.txt (the same file as
-// cost25_sender.py and cost25.sh, parsed with the same strict grammar): like "16", plus the layout's rows as /k/teil (quelle andreas, as
+// cost25_sender.py and cost25.sh, parsed with the same strict grammar): like "8", plus the layout's rows as /k/teil (quelle andreas, as
 // the hand's server path sends them). "angenommen X/Y" counts the rows the kern started (receipt status 2, 3 or 5, no 4/6/7/8); X != Y
 // makes the program exit 1. A broken layout file exits 4. The konfig lines of a layout (kanal_limiter_*) only apply to the kern program;
 // offline there is no config path in Kern25 and no limiter object on this base, so the lagen measure the rows on the mixer as it is.
@@ -31,17 +33,18 @@ static int64_t jetzt_ns() {
   return (int64_t)t.tv_sec * 1000000000LL + t.tv_nsec;
 }
 
-static const char* const QUELLEN[16] = {"deck/1", "deck/2", "deck/3", "deck/4", "erz/1", "erz/2", "erz/3", "erz/4",
-                                        "erz/5",  "erz/6",  "erz/7",  "erz/8",  "pad/1", "pad/2", "bus/1", "bus/2"};
+// The strips of the console since K9 (pult.json: PULT_CONTAINER_PFAD, PULT_BUS_PFAD). The first four take their fader as /k/teil, the buses by hand only.
+static const char* const QUELLEN[8] = {"deck/1", "deck/2", "pad/1", "pad/2", "bus/1", "bus/2", "bus/3", "bus/4"};
+static constexpr int N_QUELLEN = 8, N_TEIL = 4;
 
 static void messe(const char* name, int lage, int n) {
   Kern25 k;
   char pfad[48];
   if (lage >= 1) {
-    for (int i = 0; i < 16; ++i) {
+    for (int i = 0; i < N_QUELLEN; ++i) {
       k.klick(100 + i, QUELLEN[i], 1);
       std::snprintf(pfad, sizeof pfad, "%s/fader", QUELLEN[i]);
-      if (i < 14) {
+      if (i < N_TEIL) {
         k.teil(200 + i, "leitstand", "k", i, pfad, 1.0, 0.0, 0.0f, 0, 1, "", "");
       } else {  // bus/<n>/fader nur Hand (§1.5): erster Wert Stellung, zweiter wirkt
         k.hand(pfad, 0.99f, 10'000);
@@ -51,7 +54,7 @@ static void messe(const char* name, int lage, int n) {
   }
   k.bis(2'000 * 256);
   if (lage == 2) {
-    for (int i = 0; i < 16; ++i) {
+    for (int i = 0; i < N_QUELLEN; ++i) {
       std::snprintf(pfad, sizeof pfad, "%s/eq/tief", QUELLEN[i]);
       k.teil(300 + i, "leitstand", "r", i, pfad, 30.0, 1'000.0, -20.0f, 1, 1, "", "");
     }
@@ -131,7 +134,7 @@ static bool lies_layouts(const std::string& datei, std::vector<std::pair<std::st
       return fehl("unknown keyword");
     }
   }
-  static const std::pair<const char*, size_t> SOLL[4] = {{"aus", 0}, {"limiter-gebaut", 4}, {"typisch", 19}, {"voll", 76}};  // pinned row counts
+  static const std::pair<const char*, size_t> SOLL[4] = {{"aus", 0}, {"limiter-gebaut", 4}, {"typisch", 19}, {"voll", 49}};  // pinned row counts
   for (const auto& a : alle)
     for (const auto& s : SOLL)
       if (a.first == s.first && a.second.size() != s.second) {
@@ -141,15 +144,15 @@ static bool lies_layouts(const std::string& datei, std::vector<std::pair<std::st
   return true;
 }
 
-// Lage "16" plus the layout rows: quelle "andreas", form 1 (S curve), politik 0, dauer 0, as the hand's server path sends them.
+// Lage "8" plus the layout rows: quelle "andreas", form 1 (S curve), politik 0, dauer 0, as the hand's server path sends them.
 // Returns the number of rows the kern did not start.
 static int messe_werkzeug(const char* name, const Zeilen& zeilen, int n) {
   Kern25 k;
   char pfad[48];
-  for (int i = 0; i < 16; ++i) {
+  for (int i = 0; i < N_QUELLEN; ++i) {
     k.klick(100 + i, QUELLEN[i], 1);
     std::snprintf(pfad, sizeof pfad, "%s/fader", QUELLEN[i]);
-    if (i < 14) {
+    if (i < N_TEIL) {
       k.teil(200 + i, "leitstand", "k", i, pfad, 1.0, 0.0, 0.0f, 0, 1, "", "");
     } else {
       k.hand(pfad, 0.99f, 10'000);
@@ -185,8 +188,8 @@ static int messe_werkzeug(const char* name, const Zeilen& zeilen, int n) {
 int main(int argc, char** argv) {
   const int n = argc > 1 ? std::atoi(argv[1]) : 20'000;
   messe("leer", 0, n);
-  messe("16", 1, n);
-  messe("16+", 2, n);
+  messe("8", 1, n);
+  messe("8+", 2, n);
   const std::string datei = argc > 2 ? argv[2] : (std::string(__FILE__).substr(0, std::string(__FILE__).rfind("/cost/")) + "/target/werkzeug_layouts.txt");
   static const char* const WZ[4][2] = {{"wz-aus", "aus"}, {"wz-lim", "limiter-gebaut"}, {"wz-typ", "typisch"}, {"wz-voll", "voll"}};
   std::vector<std::pair<std::string, Zeilen>> alle;

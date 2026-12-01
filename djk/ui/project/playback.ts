@@ -7,23 +7,26 @@
 // Clip-Grenzen geschnitten. Mixer-Werte stehen nicht darin (Regler, 2.3), Tempo auch nicht (Beats sind absolut).
 import fs from 'node:fs';
 import path from 'node:path';
-import { BEATS_VORGABE, MAX_AUTO_PUNKTE, MAX_FX_PUNKTE, ZIEL_BEREICH, MAX_CLIPS, MAX_NOTEN, MAX_SPUREN, SAMPLERATE, insertParamIndex, istKettenZiel,
+import { BEATS_VORGABE, MAX_AUTO_PUNKTE, MAX_FX_PUNKTE, MAX_CLIPS, MAX_NOTEN, MAX_SPUREN, SAMPLERATE, insertParamIndex, istKettenZiel,
   istPluginZiel, sendZielVon,
   istBlendZiel, blendFader, blendPfad, MAX_KETTEN_LANEN, makroVon, pitchFaktor, rackSicht, wirtSlots, zerlegeKettenZiel,
   type InsertPoolArt } from './model.ts';
 import { zellBeatsAusFrames } from './scheiben.ts';
 import { MAX_BEATS_EINHEITEN, beatsEinheiten, beatsEinheitenZahl } from './warp.ts';
-import { hkStrecke, hkWert, istModulation, modulationsZiel, type Huellkurve } from './envelope.ts';
+import { hkStrecke, istModulation, modulationsZiel, type Huellkurve } from './envelope.ts';
 import { sendLanen } from './envelope_send.ts';
-import { hatFxArbeit, rolleFxAus, type FxRahmen } from './fx_ausrollen.ts';
+import { rolleFxAus, type FxRahmen } from './fx_ausrollen.ts';
 import { geraetFx as geraetFxRegister } from '../devices_parameter.ts';   // default device mode of `uebersetze` (a caller cannot forget it)
-import { trackerEinstellung } from '../public/tracker/grid_model.js';   // LPB and TICKS of the project (task 1)
-import { ARP_RATEN, LOOP_MAX_FRAMES, MAX_RETURNS, zellFehler, loopDeckGruppe, platzVonGruppe, strudelGruppe, istHalten,
+import { LOOP_MAX_FRAMES, MAX_RETURNS, zellFehler, loopDeckGruppe, platzVonGruppe, strudelGruppe, istHalten,
   MOD_ANGRIFF_VORGABE, MOD_ABFALL_VORGABE, MOD_EMPFINDLICH_VORGABE } from './model.ts';
 import { skalaMaske } from '../public/harmonie.js';
-import type { GliedGeraet, MidiStufe, Modulator, AudioClip, Clip, Insert,
-  InsertTraeger, Lane, Ziel, MidiClip, Note, Projekt, Punkt, Spur, Warp, Zelle } from './model.ts';
+import type { GliedGeraet, Modulator, AudioClip, Clip, Insert,
+  InsertTraeger, Lane, Ziel, Projekt, Punkt, Spur, Warp, Zelle } from './model.ts';
 import type { Stift } from '../steckfeld.ts';
+import { fxRahmen, fxLanen, eigeneLanen, midiSchluessel, noten, type SpurFx } from './playback_fx.ts';
+import { audioKopien, fuerAusgerollteNoten } from './playback_ausrollen.ts';
+export { fxRahmen, eigeneLanen, fxEreignisse, zaehleFx, fxKollisionen } from './playback_fx.ts';
+export { audioKopien, fuerAusgerollteNoten, type AudioKopie } from './playback_ausrollen.ts';
 export const WIEDERGABE_FORMAT = 'cypherdj-arr/1';
 // /2, wenn das Projekt Gruppen hat oder eine Spur nicht auf master zeigt (1.10, P2) oder ein Audio-Clip Warp an trägt (1.13); sonst /1 byteweise wie bisher
 export const WIEDERGABE_FORMAT_2 = 'cypherdj-arr/2';
@@ -65,7 +68,7 @@ export interface WAuto { ziel: Ziel | `send.${number}`; punkte: [number, number,
 // 1.12 slice 6 (only /2): the lanes of a strip's insert stages and rack macros. `stufe` = position of the stage in the strip's chain, `param` = its parameter
 // index of the kind (as in the rack mapping table), `makro` = 0..3; points as in `auto`. The core takes at most 64 of them in a playback (ARR_KLANES_MAX).
 export type WKettenLane = { stufe: number; param: number; punkte: [number, number, number][] } | { makro: number; punkte: [number, number, number][] };
-const FORM_NR: Readonly<Record<string, number>> = { linear: 0, s: 1, sprung: 2 };
+export const FORM_NR: Readonly<Record<string, number>> = { linear: 0, s: 1, sprung: 2 };
 // slice 4 (only /2): the insert chain of a strip, in signal order. `an` is the kern's structural flag and is ALWAYS true here: the kern runs a stage when
 // this flag AND its row ins/komp/<n>/an are on, and insert_an is a light command that only sends the row, so the bypass must live in the
 // row alone (a false flag would make the stage impossible to switch on again until the next structure change)
@@ -101,7 +104,7 @@ type WSpurKern =
   | { nr: number; art: 'intern'; quelle: { art: 'strom'; strom: number }; ausgang?: WZiel;
     auto?: WAuto[]; chain?: WInsert[]; rack?: WRack; chain_auto?: WKettenLane[] }
   | { nr: number; art: 'wirt'; slot: number; noten: WNote[]; ausgang?: WZiel; auto?: WAuto[]; chain?: WInsert[]; rack?: WRack; chain_auto?: WKettenLane[] }
-  // 1.9 U7 (E9): an instrument rack; zones and gain_db are always written, explicit (the core's contract, arr_playback.cpp geraet_lesen / rack branch)
+  // 1.9 U7 (E9): an instrument rack; zones and gain_db are always written, explicit (the core's contract, arr_playback_read.cpp geraet_lesen / rack branch)
   | { nr: number; art: 'intern'; geraet: 'rack'; kette: number; glieder: WGlied[]; noten: WNote[]; ausgang?: WZiel; auto?: WAuto[]; chain?: WInsert[];
     rack?: WRack; chain_auto?: WKettenLane[] };
 export type WGliedGeraet =
@@ -115,10 +118,9 @@ export type WGlied = { id: string; ton: [number, number]; vel: [number, number];
 export type WDjNr = 1 | 2 | 3 | 4;
 export interface WGruppe {
   nr: number; ausgang: { art: 'master' } | { art: 'gruppe'; nr: number } | { art: 'dj'; nr: WDjNr };
-  chain?: WInsert[]; rack?: WRack; chain_auto?: WKettenLane[]
+  chain?: WInsert[]; rack?: WRack; chain_auto?: WKettenLane[]; auto?: WAuto[]   // auto (only /3 and /4): the fader lane of the group, points as on a track
 }
-// slice 4: the send taps before the fader (absent = post)
-// auto (only /3): the fader lane of the return, points [beat, dB, formcode] as on a track
+// slice 4: the send taps before the fader (absent = post); `auto` of a return: at most one fader and one pan lane (8E-6)
 export interface WReturn extends Omit<WGruppe, 'ausgang'> { ausgang: { art: 'master' } | { art: 'dj'; nr: WDjNr }; pre?: true; auto?: WAuto[] }
 export interface Wiedergabe {
   format: typeof WIEDERGABE_FORMAT | typeof WIEDERGABE_FORMAT_2 | typeof WIEDERGABE_FORMAT_3 | typeof WIEDERGABE_FORMAT_4; nr: number; spuren: WSpur[];
@@ -131,7 +133,7 @@ export interface Wiedergabe {
   // strand 6 (/3 and /4): the project's switched-on modulators; only with at least one translatable target
   mod?: WMod[] }
 // strand 6: `form` 0..4 = sinus, dreieck, saege, rechteck, zufall; `hz` instead of `takt` is a free rate;
-// `spur` = track number, `ret` = return number (fader only)
+// `spur` = track number, `ret` = return number (fader or pan)
 // slice 4: `send.<return number>` on a track; a chain target names the strip (`kette` spur | grp | ret | pm and its number; the master is 1) and the stage
 // by its position in the written chain with the parameter index of its kind, or a rack macro 0..3. Plugin targets never reach the core (D2).
 export type WModKette = 'spur' | 'grp' | 'ret' | 'pm';
@@ -262,7 +264,7 @@ export interface UebersetzOptionen {
 export type GeraetFx = Pick<FxRahmen, 'stufig' | 'rollen'>;
 export type GeraetFxFn = (graph: string) => GeraetFx;
 
-const sortiereNoten = (a: WNote, b: WNote): number => a.beat - b.beat || a.ton - b.ton || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+export const sortiereNoten = (a: WNote, b: WNote): number => a.beat - b.beat || a.ton - b.ton || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 function dateiFrames(audioOrdner: string): (sha: string) => number | null {
   return (sha) => {
@@ -270,92 +272,6 @@ function dateiFrames(audioOrdner: string): (sha: string) => number | null {
   };
 }
 
-// --- Clip-Loop ausrollen (Spec 6.17): Wiedergabe-Format und Kern bleiben unverändert ---------------------------------------
-// Kopien k = 0 .. ⌈laenge/loop⌉ − 1, Start start_beat + k·loop, Länge min(loop, Rest), gleicher Offset; Einblende nur auf Kopie 0,
-// Ausblende nur auf der letzten (beide auf die Kopienlänge begrenzt). Ohne Loop genau der Clip selbst mit seiner ID.
-export interface AudioKopie { id: string; start_beat: number; laenge_beats: number; ein_beats: number; aus_beats: number }
-export function audioKopien(c: AudioClip): AudioKopie[] {
-  const loop = c.loop_beats ?? null;
-  if (loop === null) return [{ id: c.id, start_beat: c.start_beat, laenge_beats: c.laenge_beats, ein_beats: c.fade_ein_beats, aus_beats: c.fade_aus_beats }];
-  const aus: AudioKopie[] = [];
-  for (let k = 0; k * loop < c.laenge_beats - 1e-9; k++) {
-    const laenge = Math.min(loop, c.laenge_beats - k * loop);
-    aus.push({ id: `${c.id}~${k}`, start_beat: c.start_beat + k * loop, laenge_beats: laenge,
-      ein_beats: k === 0 ? Math.min(c.fade_ein_beats, laenge) : 0, aus_beats: 0 });
-  }
-  aus[aus.length - 1].aus_beats = Math.min(c.fade_aus_beats, aus[aus.length - 1].laenge_beats);
-  return aus;
-}
-// Ruft f für jede klingende Note des Clips (absolute Beats, an Clip-Ende und Loop-Ende geschnitten). Mit Loop: nur Noten mit beat < loop,
-// je Kopie um k·loop verschoben, ID <clip>~<k>/<note>; Noten ab loop_beats bleiben im Projekt, klingen aber nicht.
-export function fuerAusgerollteNoten(c: MidiClip, f: (id: string, beat: number, laenge: number, n: Note) => void): void {
-  if (c.zeilen !== undefined || c.noten.some((n) => n.chance !== undefined || n.wdh !== undefined ||
-    n.versatz !== undefined)) { fuerAusgerollteNotenZeilen(c, f); return; }
-  const ende = c.start_beat + c.laenge_beats;
-  const loop = c.loop_beats ?? null;
-  if (loop === null) {
-    for (const n of c.noten) {
-      const beat = c.start_beat + n.beat;
-      if (beat < ende) f(`${c.id}/${n.id}`, beat, Math.min(n.laenge, ende - beat), n);   // beginnt am oder hinter dem Clip-Ende: still
-    }
-    return;
-  }
-  for (let k = 0; k * loop < c.laenge_beats - 1e-9; k++) {
-    const basis = c.start_beat + k * loop, kopieEnde = Math.min(basis + loop, ende);
-    for (const n of c.noten) {
-      const beat = basis + n.beat;                           // eine Note ab loop_beats liegt hinter kopieEnde: still
-      if (beat < kopieEnde) f(`${c.id}~${k}/${n.id}`, beat, Math.min(n.laenge, kopieEnde - beat), n);
-    }
-  }
-}
-// Workbench rows and note fields (chance, wdh, versatz, MidiClip.zeilen). Only clips that carry one of them come here; every other clip takes the
-// loop above, unchanged.
-// Per note the pass period P is: the row length schritte / 4 (independent of loop_beats), else loop_beats, else none (one pass, the clip). The passes
-// restart with the clip. In a pass: a note with beat >= P is silent; "pendel" mirrors every odd pass (step i sounds at step schritte - 1 - i, the
-// part inside the step stays); the odd steps of the pass sounding position are delayed by swing / 100 * 0.125; versatz moves by versatz / 100 * 0.25
-// (copy 0 never before the clip start); wdh splits the note into hits over max(0.25, laenge). A copy is cut at its pass end (hits behind it are
-// silent). ids: <clip>~<pass>/<note>, or <clip>/<note> without passes, hits 2.. get ".<h-1>".
-const hash32 = (t: string): number => {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193); }
-  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
-  return h >>> 0;
-};
-// one draw in [0, 1) of a copy: seeded from clip id, note id and copy index only (same in playback, render and export, stable under unrelated edits)
-const zug = (clip: string, note: string, k: number): number => {
-  let t = (hash32(`${clip}|${note}|${k}`) + 0x6d2b79f5) >>> 0;
-  t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
-function fuerAusgerollteNotenZeilen(c: MidiClip, f: (id: string, beat: number, laenge: number, n: Note) => void): void {
-  const ende = c.start_beat + c.laenge_beats, loop = c.loop_beats ?? null;
-  for (const n of c.noten) {
-    const z = c.zeilen?.[String(n.ton)];
-    const periode = z?.schritte !== undefined ? z.schritte / 4 : loop;
-    const pendel = z?.richtung === 'pendel' && periode !== null;
-    const stufe = (beat: number): number => Math.floor(beat * 4 + 1e-9);
-    for (let k = 0; periode === null ? k === 0 : k * periode < c.laenge_beats - 1e-9; k++) {
-      const basis = periode === null ? c.start_beat : c.start_beat + k * periode;
-      const kopieEnde = periode === null ? ende : Math.min(basis + periode, ende);
-      let pos = n.beat;
-      if (periode !== null) {
-        if (!(n.beat < periode)) continue;                                  // a note from the pass length on stays in the project but never sounds
-        if (pendel && k % 2 === 1) { const i = stufe(n.beat); pos = (periode * 4 - 1 - i) / 4 + (n.beat - i / 4); }
-      }
-      if (z?.swing !== undefined && stufe(pos) % 2 === 1) pos += z.swing / 100 * 0.125;
-      let beat = basis + pos + (n.versatz !== undefined ? n.versatz / 100 * 0.25 : 0);
-      if (k === 0 && beat < c.start_beat) beat = c.start_beat;
-      if (n.chance !== undefined && !(zug(c.id, n.id, k) * 100 < n.chance)) continue;
-      const id = periode === null ? `${c.id}/${n.id}` : `${c.id}~${k}/${n.id}`;
-      const treffer = n.wdh ?? 1, teil = Math.max(0.25, n.laenge) / treffer;
-      for (let h = 0; h < treffer; h++) {
-        const b = beat + (treffer === 1 ? 0 : h * teil);
-        if (!(b < kopieEnde)) break;
-        f(h === 0 ? id : `${id}.${h}`, b, treffer === 1 ? Math.min(n.laenge, kopieEnde - b) : Math.min(teil, kopieEnde - b), n);
-      }
-    }
-  }
-}
 // Zahl der Clips und Noten nach dem Ausrollen (alle Audio-Clips, gleich ob dekodiert; eine eingefrorene Wirt-Spur zählt einen Clip)
 export function zaehleAusgerollt(p: Projekt): { clips: number; noten: number } {
   let clips = 0, noten = 0;
@@ -577,188 +493,6 @@ export function zaehleWarpMarker(p: Projekt, o?: Pick<UebersetzOptionen, 'transi
   return n;
 }
 
-// --- tracker effect commands (task 14, ADR 040) -----------------------------------------------------------------------------
-const GLATT: GeraetFx = { stufig: false, rollen: {} };
-const bkGraph = (s: Spur): string | null => (s.geraet?.art === 'intern' && s.geraet.name === 'bk' ? s.geraet.graph : null);
-// The timing of a track's effects: LPB and TICKS of the project, the device mode of a bk track (every other device runs smooth and has no roles)
-export function fxRahmen(p: Projekt, s: Spur, gf?: GeraetFxFn): FxRahmen {
-  // a pattern of a SEQ deck that came from a tracker section carries its frame on the deck marker (the live container has no tracker marker)
-  const deck = s.ausgang?.art === 'gruppe' ? p.gruppen?.find((x) => x.id === s.ausgang!.id)?.seq : undefined;
-  const e = trackerEinstellung(p);
-  if (deck?.lpb !== undefined) e.lpb = deck.lpb;
-  if (deck?.ticks !== undefined) e.ticks = deck.ticks;
-  const graph = bkGraph(s), g = graph !== null && gf ? gf(graph) : GLATT;
-  const k = s.geraet?.art === 'intern' && g.rollen.slot !== undefined ? (s.geraet.parameter as Record<string, number>)[`k${g.rollen.slot}`] : undefined;
-  // the slot knob stands on the track's knob value (0 when the track holds none: the graph default is not reachable from here), clamped 0..1
-  const slotBasis = g.rollen.slot === undefined ? {} : { slotBasis: Math.min(1, Math.max(0, typeof k === 'number' ? k : 0)) };
-  return { lpb: e.lpb, ticks: e.ticks, stufig: g.stufig, rollen: g.rollen, ...slotBasis };
-}
-// What the effect commands of all clips of a track roll out to (absolute beats). `pan`: one span per clip, from its first PAN to the clip end.
-interface SpurFx {
-  bend: [number, number, number][]; pegel: [number, number, number][];
-  regler: Map<number, [number, number][]>; pan: { von: number; bis: number; punkte: [number, number][] }[];
-}
-const EPS_FX = 1e-9;
-// The clips run one after the other: the pitch, level, start and reverse state of a clip ends with the clip (a neutral point at its end, when it
-// ends otherwise), so the notes of the next clip start clean. Panning returns at the clip end, see `fxLanen`.
-function sammleFx(fx: SpurFx, c: MidiClip, a: ReturnType<typeof rolleFxAus>, rahmen: FxRahmen): void {
-  const ende = c.start_beat + c.laenge_beats;
-  fx.bend.push(...a.bend); fx.pegel.push(...a.pegel);
-  if (a.bend.length && a.bend[a.bend.length - 1][1] !== 0) fx.bend.push([ende, 0, 0]);
-  if (a.pegel.length && a.pegel[a.pegel.length - 1][1] !== 1) fx.pegel.push([ende, 1, 0]);
-  for (const [knopf, l] of a.regler) {
-    const liste = fx.regler.get(knopf) ?? [];
-    liste.push(...l);
-    if ((knopf === rahmen.rollen.start || knopf === rahmen.rollen.rueckwaerts) && l.length && l[l.length - 1][1] !== 0) liste.push([ende, 0]);
-    fx.regler.set(knopf, liste);
-  }
-  if (a.pan.length) fx.pan.push({ von: a.pan[0][0], bis: ende, punkte: a.pan });
-}
-// The stage chain of a track as the core takes it, or null (no chain, `aus`, or no stage left). A scale that follows the project key without a key is left out.
-function midiSchluessel(m: MidiStufe | undefined, tonart: Projekt['tonart'], lane = false): WMidi | null {
-  if (!m || m.aus) return null;
-  const aus: WMidi = {};
-  if (m.akkord) aus.akkord = [...m.akkord.intervalle];
-  if (m.skala) {
-    // 'projekt' follows the project key; with a lane in the playback the track also follows the lane, and before its first entry it uses
-    // the project key (C minor without one)
-    const t = 'quelle' in m.skala ? (lane ? tonart ?? { grundton: 0, skala: 'minor' } : tonart) : m.skala;
-    if (t) aus.skala = { maske: skalaMaske(t.grundton, t.skala), ...('quelle' in m.skala && lane ? { lane: true } : {}) };
-  }
-  if (m.arp) {
-    aus.arp = { muster: m.arp.muster, ...(m.arp.sync ? { rate: ARP_RATEN[m.arp.rate] } : { hz: m.arp.hz }), oktaven: m.arp.oktaven, gate: m.arp.gate };
-  }
-  if (m.velocity) aus.velocity = { kurve: m.velocity.kurve, zufall: m.velocity.zufall, fest: m.velocity.fest ?? 0 };
-  if (m.chance !== undefined) aus.chance = m.chance;
-  if (Object.keys(aus).length === 0) return null;
-  return { ...aus, saat: m.saat ?? 0 };
-}
-
-// The notes of a track (sorted) and, when a clip carries effect commands, their events. A clip without `fx` is unrolled as before.
-function noten(s: Spur, rahmen: FxRahmen, clips: readonly Clip[] = s.clips): { noten: WNote[]; fx: SpurFx | null } {
-  const aus: WNote[] = [];
-  const fx: SpurFx = { bend: [], pegel: [], regler: new Map(), pan: [] };
-  let hat = false;
-  for (const c of [...clips].sort((a, b) => a.start_beat - b.start_beat)) {
-    if (c.art !== 'midi') continue;
-    // 1.12 slice 5 (D10): a transpose envelope moves the pitch, read at the note start in the clip and rounded; the same id
-    const hk = c.huellkurven?.find((h) => h.ziel === 'transpose');
-    const ton = (n: Note, beat: number): number => (hk ? Math.min(127, Math.max(0, n.ton + Math.round(hkWert(hk, beat - c.start_beat, c.loop_beats)))) : n.ton);
-    const ruf = (id: string, beat: number, laenge: number, n: Note): void => { aus.push({ id, beat, laenge, ton: ton(n, beat), vel: n.vel }); };
-    if (!hatFxArbeit(c, rahmen)) { fuerAusgerollteNoten(c, ruf); continue; }
-    hat = true;
-    sammleFx(fx, c, rolleFxAus(c, rahmen, ruf), rahmen);
-  }
-  if (!hat) return { noten: aus.sort(sortiereNoten), fx: null };
-  if (bkGraph(s) === null) { fx.bend.length = 0; fx.pegel.length = 0; fx.regler.clear(); }   // spec 6: no pitch, level or role effect off the Baukasten
-  const nachBeat = (x: { 0: number }, y: { 0: number }): number => x[0] - y[0];   // Array.sort is stable: equal beats keep the order of the clips
-  fx.bend.sort(nachBeat); fx.pegel.sort(nachBeat);
-  for (const l of fx.regler.values()) l.sort(nachBeat);
-  return { noten: aus.sort(sortiereNoten), fx };
-}
-// Value of a lane (points [beat, value, formcode]) at a beat: as the core reads it (the form belongs to the segment that ends at a point)
-function laneWert(l: readonly [number, number, number][], beat: number): number {
-  if (!(beat + EPS_FX >= l[0][0])) return l[0][1];
-  let i = 0;
-  while (i + 1 < l.length && l[i + 1][0] <= beat + EPS_FX) i++;
-  if (i === l.length - 1 || beat <= l[i][0]) return l[i][1];
-  const [a, b] = [l[i], l[i + 1]];
-  if (b[2] === FORM_NR.sprung) return a[1];
-  const u = (beat - a[0]) / (b[0] - a[0]), g = b[2] === FORM_NR.s ? u * u * (3 - 2 * u) : u;
-  return a[1] + (b[1] - a[1]) * g;
-}
-// The absolute lanes a track's effect commands add to its own absolute lanes (D22): `pan` and one `geraet.k<n>` per role knob, all jump points.
-// A role lane replaces a lane of the same target. PAN goes from the row to the clip end and then back to the track's own value (its lane value at that
-// beat, else its pan setting); inside that span it wins over a pan lane of the track, outside the lane stays. A later clip takes over from its start.
-function fxLanen(panWert: number, lanen: WAuto[], fx: SpurFx): WAuto[] {
-  let aus = lanen;
-  const setze = (l: WAuto): void => {
-    const i = aus.findIndex((x) => x.ziel === l.ziel);
-    aus = i >= 0 ? aus.map((x, k) => (k === i ? l : x)) : [...aus, l];
-  };
-  if (fx.pan.length) {
-    const alt = lanen.find((l) => l.ziel === 'pan')?.punkte;
-    const basis = (b: number): number => (alt ? laneWert(alt, b) : panWert);
-    const spannen = [...fx.pan].sort((x, y) => x.von - y.von).map((x, i, l) => ({ ...x, bis: i + 1 < l.length ? Math.min(x.bis, l[i + 1].von) : x.bis }));
-    const punkte: [number, number, number][] = (alt ?? []).filter((q) => !spannen.some((x) => q[0] >= x.von - EPS_FX && q[0] < x.bis - EPS_FX));
-    for (const x of spannen) {
-      for (const [beat, wert] of x.punkte) if (beat < x.bis - EPS_FX) punkte.push([beat, wert, FORM_NR.sprung]);
-      punkte.push([x.bis, basis(x.bis), FORM_NR.sprung]);
-    }
-    punkte.sort((x, y) => x[0] - y[0]);
-    if (punkte[0][0] > EPS_FX) punkte.unshift([0, basis(0), FORM_NR.sprung]);
-    setze({ ziel: 'pan', punkte });
-  }
-  for (const [knopf, l] of [...fx.regler].sort((x, y) => x[0] - y[0])) {
-    const ziel = `geraet.k${knopf}` as Ziel;
-    if (l.length && ZIEL_BEREICH[ziel] !== undefined) setze({ ziel, punkte: l.map(([beat, wert]): [number, number, number] => [beat, wert, FORM_NR.sprung]) });
-  }
-  return aus;
-}
-// The lanes the project itself holds for a track, as the playback writes them (mute and solo always jump)
-// A send lane `send.<return id>` is written as the core's `send.<return number>`; `retNr` maps the ids of the returns the playback has to their number.
-// A lane whose return the playback does not have (a parked live return) is left out, and without the map (the counting pass) no send lane is written.
-// strand 2 slice 1: a plugin lane is never written (a server-side player drives the host)
-export const eigeneLanen = (s: Spur, retNr?: ReadonlyMap<string, number>): WAuto[] => (s.automation ?? [])
-  .filter((l) => !istKettenZiel(l.ziel) && !istPluginZiel(l.ziel))
-  .flatMap((l): WAuto[] => {
-  const punkte = (form: (q: { form?: string }) => number): [number, number, number][] =>
-    l.punkte.map((q): [number, number, number] => [q.beat, q.wert, form(q)]);
-  const rid = sendZielVon(l.ziel);
-  if (rid !== null) {
-    const nr = retNr?.get(rid);
-    return nr === undefined ? [] : [{ ziel: `send.${nr}`, punkte: punkte((q) => FORM_NR[q.form ?? 'linear']) }];
-  }
-  const sprung = ZIEL_BEREICH[l.ziel as Ziel].nurSprung;
-  return [{ ziel: l.ziel as Ziel, punkte: punkte((q) => (sprung ? FORM_NR.sprung : FORM_NR[q.form ?? 'linear'])) }];
-});
-/** The pitch and level events of one track's effect commands (absolute beats, as the playback writes them); null without any (or off the Baukasten). */
-export function fxEreignisse(p: Projekt, s: Spur, gf?: GeraetFxFn): { bend: [number, number, number][]; pegel: [number, number, number][] } | null {
-  const rahmen = fxRahmen(p, s, gf);
-  const fx = s.clips.some((c) => c.art === 'midi' && hatFxArbeit(c, rahmen)) ? noten(s, rahmen).fx : null;
-  return fx && (fx.bend.length || fx.pegel.length) ? { bend: fx.bend, pegel: fx.pegel } : null;
-}
-/** What the effect commands of a project add to a playback, counted the way `uebersetze` writes it (the command check uses this, at the end of every
- *  list; a project without `fx` costs one pass over its clips). events: bend and pegel events; lanePunkte: points of the generated lanes beyond the
- *  tracks' own; breit: the widest generated lane. */
-export function zaehleFx(
-  p: Projekt, gf: GeraetFxFn = geraetFxRegister,
-): { events: number; lanePunkte: number; breit: { spur: string; ziel: string; n: number } | null } {
-  let events = 0, lanePunkte = 0, breit: { spur: string; ziel: string; n: number } | null = null;
-  for (const s of p.spuren) {
-    const rahmen = fxRahmen(p, s, gf);
-    if (!s.clips.some((c) => c.art === 'midi' && hatFxArbeit(c, rahmen))) continue;
-    const fx = noten(s, rahmen).fx;
-    if (!fx) continue;
-    events += fx.bend.length + fx.pegel.length;
-    const eigen = eigeneLanen(s), neu = fxLanen(s.pan, eigen, fx);
-    const summe = (l: WAuto[]): number => l.reduce((n, x) => n + x.punkte.length, 0);
-    lanePunkte += Math.max(0, summe(neu) - summe(eigen));
-    for (const l of neu) {
-      if (eigen.includes(l)) continue;
-      if (l.punkte.length > (breit?.n ?? 0)) breit = { spur: s.id, ziel: l.ziel, n: l.punkte.length };
-    }
-  }
-  return { events, lanePunkte, breit };
-}
-
-/** The role lanes (`geraet.k<n>`) that the effect commands of a track would write over a lane the track already holds, as "spur_id/ziel" keys.
- *  The playback lets the role lane win (D22); the command list check refuses a list that creates such a clash instead of silencing the project lane. */
-export function fxKollisionen(p: Projekt, gf: GeraetFxFn = geraetFxRegister): Set<string> {
-  const aus = new Set<string>();
-  for (const s of p.spuren) {
-    const rahmen = fxRahmen(p, s, gf);
-    if (!s.clips.some((c) => c.art === 'midi' && hatFxArbeit(c, rahmen))) continue;
-    const fx = noten(s, rahmen).fx;
-    if (!fx || fx.regler.size === 0) continue;
-    for (const [knopf, l] of fx.regler) {
-      const ziel = `geraet.k${knopf}`;
-      if (l.length && (s.automation ?? []).some((x) => x.ziel === ziel && x.punkte.length > 0)) aus.add(`${s.id}/${ziel}`);
-    }
-  }
-  return aus;
-}
-
 // 1.9 U7: the device part of a rack member, the same fields a track of that device carries (no notes)
 const gliedGeraet = (g: GliedGeraet): WGliedGeraet => (g.art === 'wirt' ? { art: 'wirt', slot: g.slot }
   : g.name === 'bk' ? { art: 'intern', geraet: 'bk', graph: g.graph, parameter: { ...g.parameter } }
@@ -934,6 +668,14 @@ function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
     return { ...w, ...ke };
   });
   // groups, returns and the PM (slice 6: their chain lanes count with the others and go to the core, at most ARR_KLANES_MAX of them in all)
+  // the fader lane of a return or group = `auto` (as on a track); a return also takes one absolute `pan` lane (8E-6), a group the fader only
+  const faderAuto = (st: { automation?: Lane[] }, pan = false): { auto?: WAuto[] } => {
+    const l = (st.automation ?? []).filter((x) => x.ziel === 'fader' || (pan && x.ziel === 'pan'));
+    autoPunkte += l.reduce((n, x) => n + x.punkte.length, 0);
+    return l.length
+      ? { auto: l.map((x): WAuto => ({ ziel: x.ziel as 'fader' | 'pan', punkte: x.punkte.map((q) => [q.beat, q.wert, FORM_NR[q.form ?? 'linear']]) })) }
+      : {};
+  };
   const gruppenNr = new Map((p.gruppen ?? []).map((g) => [g.id, g.nr]));
   const gruppenW = [...(p.gruppen ?? [])].filter((g) => !geparkt(g.id)).sort((a, b) => a.nr - b.nr).map((g) => {
     const ziel = g.ausgang ? gruppenNr.get(g.ausgang.id) : undefined;
@@ -942,18 +684,14 @@ function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
     const dj = live && ziel === undefined ? (containerNr(p, g) ?? 0) : 0;
     const ausgang = dj ? { art: 'dj' as const, nr: dj as WDjNr }
       : ziel === undefined ? { art: 'master' as const } : { art: 'gruppe' as const, nr: ziel };
-    return { nr: g.nr, ausgang, ...kette(g.inserts, g) };
+    return { nr: g.nr, ausgang, ...faderAuto(g), ...kette(g.inserts, g) };   // group fader lane (W2-K1)
   });
-  // return automation slice 2: the fader lane of a return goes to the core as returns[].auto (the same conversion as on a track); only `fader` is legal there
   const returnsW: WReturn[] = [...sichtbareReturns].sort((a, b) => a.nr - b.nr).map((r) => {
-    const rl = (r.automation ?? []).filter((l) => l.ziel === 'fader');
-    autoPunkte += rl.reduce((n, l) => n + l.punkte.length, 0);
-    const auto = rl.map((l): WAuto => ({ ziel: 'fader', punkte: l.punkte.map((q) => [q.beat, q.wert, FORM_NR[q.form ?? 'linear']]) }));
     // a return sounds in the container of the module that owns it (live project only); a production return goes to the master as before
     const eigner = live ? returnEigner(p, r) : undefined;
     const rOrt = eigner !== undefined ? containerNr(p, { id: eigner }) : null;
     return { nr: r.nr, ausgang: rOrt !== null ? { art: 'dj' as const, nr: rOrt as WDjNr } : { art: 'master' as const },
-      ...(r.pre ? { pre: true as const } : {}), ...(auto.length ? { auto } : {}),
+      ...(r.pre ? { pre: true as const } : {}), ...faderAuto(r, true),
       ...kette(r.inserts, r) };
   });
   // strand 6: the switched-on modulators; a target on a strip the playback does not have (parked, left out) is dropped, a modulator without any target
@@ -985,7 +723,7 @@ function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
         if (rid !== null) return rn !== undefined ? [{ spur: ort.nr, ziel: `send.${rn}`, tiefe, uni }] : [];
         return [{ spur: ort.nr, ziel: z.ziel, tiefe, uni }];
       }
-      return ort.kette === 'ret' && z.ziel === 'fader' ? [{ ret: ort.nr, ziel: 'fader', tiefe, uni }] : [];
+      return ort.kette === 'ret' && (z.ziel === 'fader' || z.ziel === 'pan') ? [{ ret: ort.nr, ziel: z.ziel, tiefe, uni }] : [];
     });
     // a plugin target stays with the server, which plays it from the core's /zustand/mod report: the core must run (and report) the modulator, with ziele []
     if (!ziele.length && !m.ziele.some((z) => istPluginZiel(z.ziel))) return [];
@@ -1037,7 +775,8 @@ function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
     !eingefuegt && !huellen && !hatRack && !stummig && !fxDa && !modW.length) {
     return { format: WIEDERGABE_FORMAT, nr: opt.nr, spuren };
   }
-  const retLane = returnsW.some((r) => r.auto !== undefined);              // return automation slice 2: a return lane needs /3 (the version gate)
+  // a return or group lane needs /3 (the version gate)
+  const retLane = returnsW.some((r) => r.auto !== undefined) || gruppenW.some((g) => g.auto !== undefined);
   return { format: retLane || modW.length ? WIEDERGABE_FORMAT_3 : WIEDERGABE_FORMAT_2, nr: opt.nr, spuren,
     gruppen: gruppenW,
     ...(hatReturns ? { returns: returnsW } : {}),

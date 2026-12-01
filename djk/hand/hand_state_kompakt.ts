@@ -44,7 +44,16 @@ function leisteKurz(s: unknown): unknown {
 
 const masterKurz = (m: unknown): unknown => (istZeile(m) ? stufenKurz(m) : m);
 
-export function projLageForm(r: Antwort, p: Json): Antwort {
+// the number of open comments of the project (field `kommentare`, hand tool proj_kommentare); added only when the project has comments, so the answer for
+// an older project stays byte for byte as the server sent it
+function mitKommentarZahl(r: Antwort): Antwort {
+  if (r.code !== 200 || !istZeile(r.j) || !istZeile(r.j.projekt) || !Array.isArray(r.j.projekt.kommentare)) return r;
+  const offen = r.j.projekt.kommentare.filter((k) => istZeile(k) && k.erledigt !== true).length;
+  return { code: 200, j: { ...r.j, projekt: { ...r.j.projekt, kommentare_offen: offen } } as Json };
+}
+
+export function projLageForm(r0: Antwort, p: Json): Antwort {
+  const r = mitKommentarZahl(r0);
   const hatSpuren = p.spuren !== undefined;
   const hatKompakt = p.kompakt !== undefined;
   const falsch = (text: string): Antwort => fehlerAntwort(400, 'argument_ungueltig', text);

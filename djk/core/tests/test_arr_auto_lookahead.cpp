@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -168,7 +169,27 @@ uint64_t lauf(const Szene& sz, bool vorausschau) {
 }
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+  // --teil k/N: run only the units u with u % N == k-1 (ctest runs N entries, no argument runs all). Units are counted in a fixed order, so the parts are
+  // disjoint and their union is exactly the whole test; the unit total is pinned at the end.
+  int teil_k = 0, teil_n = 1, u_zaehl = 0, u_lief = 0;
+  if (argc == 3 && !std::strcmp(argv[1], "--teil")) {
+    int k = 0, n = 0;
+    if (std::sscanf(argv[2], "%d/%d", &k, &n) != 2 || n < 1 || k < 1 || k > n) {
+      std::fprintf(stderr, "usage: test_arr_auto_vorausschau [--teil k/N]\n");
+      return 2;
+    }
+    teil_k = k - 1;
+    teil_n = n;
+  } else if (argc != 1) {
+    std::fprintf(stderr, "usage: test_arr_auto_vorausschau [--teil k/N]\n");
+    return 2;
+  }
+  auto mein = [&]() {
+    const bool ja = (u_zaehl++ % teil_n) == teil_k;
+    u_lief += ja;
+    return ja;
+  };
   g_audio = Audio::sinus(48000 * 40, 220.0, 0.3f);
   std::vector<Szene> szenen;
   { Szene s{"loop_unter_halten"}; s.schleife = true; s.loop_von = 0.0; s.loop_bis = 0.0005; s.bloecke = 600; szenen.push_back(s); }
@@ -194,6 +215,7 @@ int main() {
   { Szene s{"nur_relativ_loop"}; s.stapel = 2; s.schleife = true; s.bloecke = 2000; szenen.push_back(s); }
   { Szene s{"nur_relativ_blockgroessen"}; s.stapel = 2; s.blockwechsel = true; s.bloecke = 1500; szenen.push_back(s); }
   for (const Szene& s : szenen) {
+    if (!mein()) continue;
     const uint64_t mit = lauf(s, true), ohne = lauf(s, false);
     std::printf("%-28s mit %016llx ohne %016llx %s\n", s.name, static_cast<unsigned long long>(mit), static_cast<unsigned long long>(ohne), mit == ohne ? "gleich" : "VERSCHIEDEN");
     PRUEF(mit == ohne);
@@ -212,5 +234,9 @@ int main() {
     t.stapel = 1;
     PRUEF(lauf(t, false) != ohne_rel);
   }
+  // coverage: one unit per scene; the control above runs in every part. The parts of one N are disjoint and add up to the 21 scenes.
+  std::printf("TEIL %d/%d: %d of %d scenes\n", teil_k + 1, teil_n, u_lief, u_zaehl);
+  PRUEF(u_zaehl == 21);
+  PRUEF(u_lief > 0 || teil_n > u_zaehl);
   PRUEF_ENDE();
 }

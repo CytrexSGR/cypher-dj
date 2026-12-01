@@ -62,6 +62,7 @@ proj_envelopes_ai.test.mjs
 proj_kits_route.test.mjs
 proj_loudness_route.test.mjs
 proj_analysis_route.test.mjs
+reference_groove_route.test.mjs
 proj_s3_a17b_transport_window.test.mjs
 proj_interfaces.test.mjs
 proj_stems_route.test.mjs
@@ -122,6 +123,9 @@ hand_channel_offen.test.mjs
 werkbank_route.test.mjs
 sampler_file_pad_route.test.mjs
 sampler_marken.test.mjs
+sampler_scheiben_track.test.mjs
+sampler_word_route.test.mjs
+vox_route.test.mjs
 sampler_route.test.mjs
 sampler_kit_route.test.mjs
 sampler_tone_route.test.mjs
@@ -150,6 +154,7 @@ graph_container.test.mjs
 hand_container_latch.test.mjs
 slots_route.test.mjs
 controls_alias_route.test.mjs
+controls_alias_route_zwei.test.mjs
 strudel_module_route.test.mjs
 kits_routes.test.mjs
 proj_portabel.test.mjs

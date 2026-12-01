@@ -16,8 +16,8 @@ import { pruefeBkSchreiben, pruefeKitSchreiben } from './bk_schutz.ts';
 
 /** The first note of a kit made from slices (as in the kit `starter`); the k-th selected slice gets `ERSTE_NOTE + k`. */
 export const ERSTE_NOTE = 36;
-/** Kit limit: a sound of at most 10 s at 48 kHz (core/include/cypherdj/kit.h). */
-export const KLANG_MAX_FRAMES = 480_000;
+/** Kit limit: a sound of at most 60 s at 48 kHz (core/include/cypherdj/kit.h). */
+export const KLANG_MAX_FRAMES = 2_880_000;
 /** The end fade: the last 240 frames (5 ms), shorter for a slice of fewer than 480 frames. */
 export const AUSBLENDE_FRAMES = 240;
 /** Kit limit: 256 MiB of sound files per kit. */
@@ -137,7 +137,7 @@ function pruefeScheiben<T>(s: Schnitt, scheiben: unknown, mit?: T[]): { index: n
 const text = (frames: number): string => (frames / 48000).toFixed(1);
 
 /** The proposal for a selection: the kit name, and per slice (sorted) its note, the proposed bank and name, size and band shares. Reads only. A slice
- *  longer than 10 s is listed with `zu_lang` (the writer refuses it). */
+ *  longer than 60 s is listed with `zu_lang` (the writer refuses it). */
 export function kitVorschlag(id: string, scheiben: number[], o: KitOrdner = {}): { kit: string; klaenge: KlangPlan[] } {
   const s = holeSchnitt(id, o);
   const paare = pruefeScheiben(s, scheiben);
@@ -309,15 +309,16 @@ export function kitMuster(s: Schnitt, klaenge: { scheibe: number; note: number }
 
 /** Kit limit: 92 sounds, notes 36 to 127 (the kit picker and the core ignore the rest). */
 const KIT_MAX_KLAENGE = 128 - ERSTE_NOTE;
-type KitKlang = { note: number; name: string; datei: string; frames: number; quelle?: string };
+type KitKlang = { note: number; name: string; datei: string; frames: number; quelle?: string; tasten?: [number, number]; start?: number; ende?: number; [schluessel: string]: unknown };
 
-/** The sounds of a kit's kit.json (schema 1), each with its file present; anything else is `kit_fremd`. */
-function liesKitKlaenge(kit: string, wurzel: string): KitKlang[] {
+/** The sounds of a kit's kit.json (schema 1 or 2: the entries come back whole, so the schema-2 keys of the other sounds survive), each with its file present;
+ *  anything else is `kit_fremd`. */
+function liesKitKlaenge(kit: string, wurzel: string): { schema: 1 | 2; klaenge: KitKlang[] } {
   const fremd = (grund: string): SchnittFehler => new SchnittFehler(409, 'kit_fremd', `kit ${kit} cannot be copied: ${grund}`);
   if (!KIT_NAME.test(kit)) throw fremd('not a kit name');
   let j: { schema?: unknown; klaenge?: unknown };
   try { j = JSON.parse(fs.readFileSync(path.join(wurzel, kit, 'kit.json'), 'utf8')); } catch { throw fremd('no readable kit.json'); }
-  if (j === null || typeof j !== 'object' || j.schema !== 1 || !Array.isArray(j.klaenge)) throw fremd('kit.json is not of schema 1');
+  if (j === null || typeof j !== 'object' || (j.schema !== 1 && j.schema !== 2) || !Array.isArray(j.klaenge)) throw fremd('kit.json is not of schema 1 or 2');
   const noten = new Set<number>();
   for (const k of j.klaenge as KitKlang[]) {
     if (k === null || typeof k !== 'object' || !Number.isInteger(k.note) || k.note < 0 || k.note > 127 || noten.has(k.note) || typeof k.name !== 'string'
@@ -325,23 +326,24 @@ function liesKitKlaenge(kit: string, wurzel: string): KitKlang[] {
     noten.add(k.note);
     if (!fs.statSync(path.join(wurzel, kit, k.datei), { throwIfNoEntry: false })?.isFile()) throw fremd(`${k.datei} is missing`);
   }
-  return j.klaenge as KitKlang[];
+  return { schema: j.schema as 1 | 2, klaenge: j.klaenge as KitKlang[] };
 }
 
 /** A copy of the kit `a.kit` with the sound at note `a.ton` replaced (same name, new file `<ton>.f32`) or added (name: its proposed bank and the smallest free
- *  number of that bank). `a.daten` is stereo float32 48 kHz; it gets the 5 ms end fade and is at most 10 s (`klang_zu_lang`). The old kit is only read:
+ *  number of that bank). `a.daten` is stereo float32 48 kHz; it gets the 5 ms end fade. Its only caller, `POST /sampler/datei/pad`, loads the file with the 60 s limit of the sampler block (`zu_lang`, `MAX_SCHNITT_FRAMES` = `KLANG_MAX_FRAMES`), so no sound over 60 s arrives here. The old kit is only read:
  *  the copy is a new folder `freierKitName(<kit>)`, every sound file copied, kit.json written last, and a failure removes the folder again. A full kit
  *  (92 sounds) takes no new note (`kit_voll`), a kit without a valid kit.json is `kit_fremd`. Every refusal comes before anything is written. */
 export function kitMitKlang(a: { kit: string; ton: number; daten: Float32Array; quelle: string }, o: KitOrdner = {}): { kit: string; name: string; neu: boolean } {
   if (!Number.isInteger(a.ton) || a.ton < 0 || a.ton > 127) throw arg('ton: a MIDI note, a whole number from 0 to 127, expected');
   const frames = Math.floor(a.daten.length / 2);
   if (frames < 1) throw arg('daten: no audio');
-  if (frames > KLANG_MAX_FRAMES) throw new SchnittFehler(400, 'klang_zu_lang', `the sound is ${text(frames)} s long; a kit sound is at most ${text(KLANG_MAX_FRAMES)} s`);
   const wurzel = kitsOrdner(o);
   pruefeKitSchreiben(wurzel);
-  const alt = liesKitKlaenge(a.kit, wurzel);
+  const { schema, klaenge: alt } = liesKitKlaenge(a.kit, wurzel);
   const ersetzt = alt.find((k) => k.note === a.ton);
   if (!ersetzt && alt.length >= KIT_MAX_KLAENGE) throw new SchnittFehler(409, 'kit_voll', `kit ${a.kit} holds ${alt.length} sounds, the most a kit takes; replace one instead`);
+  const abgedeckt = alt.find((k) => k.note !== a.ton && k.tasten && a.ton >= k.tasten[0] && a.ton <= k.tasten[1]);
+  if (abgedeckt) throw new SchnittFehler(409, 'kit_fremd', `kit ${a.kit}: the note ${a.ton} lies in the key range ${abgedeckt.tasten![0]}..${abgedeckt.tasten![1]} of ${abgedeckt.name}`);
   const datei = `${a.ton}.f32`;
   if (alt.some((k) => k.note !== a.ton && k.datei === datei)) throw new SchnittFehler(409, 'kit_fremd', `kit ${a.kit}: the file ${datei} belongs to another note`);
   let name = ersetzt?.name;
@@ -361,13 +363,15 @@ export function kitMitKlang(a: { kit: string; ton: number; daten: Float32Array; 
     if ((e as NodeJS.ErrnoException).code === 'EEXIST') throw new SchnittFehler(409, 'kit_vorhanden', `a kit named ${neuName} exists already; try again`);
     throw e;
   }
-  const klang: KitKlang = { note: a.ton, name, datei, frames, quelle: a.quelle };
+  // a replaced sound keeps its schema-2 settings except the window (start, ende count frames of the old audio)
+  const { start: _s, ende: _e, ...behalten } = ersetzt ?? {};
+  const klang: KitKlang = { ...behalten, note: a.ton, name, datei, frames, quelle: a.quelle };
   const liste = (ersetzt ? alt.map((k) => (k.note === a.ton ? klang : k)) : [...alt, klang]).sort((x, y) => x.note - y.note);
   try {
     mitSperre(ordner, () => {
       for (const k of alt) if (k.note !== a.ton) dateiSchreiben(path.join(ordner, k.datei), fs.readFileSync(path.join(wurzel, a.kit, k.datei)));
       dateiSchreiben(path.join(ordner, datei), klangDaten(a.daten, 0, frames));
-      dateiSchreiben(path.join(ordner, 'kit.json'), JSON.stringify({ schema: 1, name: neuName, klaenge: liste }, null, 1));
+      dateiSchreiben(path.join(ordner, 'kit.json'), JSON.stringify({ schema, name: neuName, klaenge: liste }, null, 1));
     });
   } catch (e) {
     try { fs.rmSync(ordner, { recursive: true, force: true }); } catch { /* the original error is the one to report */ }

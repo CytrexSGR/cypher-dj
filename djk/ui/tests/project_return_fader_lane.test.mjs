@@ -1,5 +1,4 @@
-// Return fader lane (return automation slice 2), task 4: the model and the commands take a `fader` lane on a return and refuse it on the master and on a
-// group; a return takes no other device lane. One undo step per command, the lane starts at the fader of the return.
+// Return fader lane (return automation slice 2), task 4: the model and the commands take a `fader` lane on a return and refuse it on the master; a return takes no other device lane. One undo step per command, the lane starts at the fader of the return.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fuehreAus, BefehlFehler, laneStart } from '../project/commands.ts';
@@ -65,24 +64,18 @@ test('master_fader_lane_abgelehnt: neither the command nor the model takes a vol
   assert.equal(pruefeProjekt(r).fehler, undefined);
 });
 
-test('gruppe_fader_lane_abgelehnt: a group takes no volume curve either', () => {
-  const p = mitGruppe();
-  const gid = p.gruppen[0].id;
-  lehntAb(p, { befehl: 'auto_neu', strang_id: gid, ziel: 'fader' }, 'ziel_unbekannt', /no volume curve/);
-  const roh = JSON.parse(JSON.stringify(p));
-  roh.gruppen[0].automation = [{ id: 'a1', ziel: 'fader', punkte: [{ beat: 0, wert: 0 }, { beat: 8, wert: -6 }] }];
-  roh.naechste_id.lane = 2;
-  assert.match(JSON.stringify(pruefeProjekt(roh).fehler), /no volume curve/);
-});
+// the group fader lane (W2-K1) is accepted: see project_group_fader_lane.test.mjs
 
-test('return_pan_lane_abgelehnt: a return takes the fader lane only, no pan, mute, solo or device lane', () => {
+test('return_pan_lane_angenommen: a return takes a fader or pan lane, no mute, solo or device lane', () => {
   const p = mitReturn();
   const rid = p.returns[0].id;
-  for (const ziel of ['pan', 'mute', 'solo', 'geraet.cutoff']) lehntAb(p, { befehl: 'auto_neu', strang_id: rid, ziel }, 'ziel_unbekannt');
+  for (const ziel of ['mute', 'solo', 'geraet.cutoff']) lehntAb(p, { befehl: 'auto_neu', strang_id: rid, ziel }, 'ziel_unbekannt');
   const roh = JSON.parse(JSON.stringify(p));
-  roh.returns[0].automation = [{ id: 'a1', ziel: 'pan', punkte: [{ beat: 0, wert: 0 }, { beat: 8, wert: 0.5 }] }];
+  roh.returns[0].automation = [{ id: 'a1', ziel: 'mute', punkte: [{ beat: 0, wert: 0 }, { beat: 8, wert: 1 }] }];
   roh.naechste_id.lane = 2;
-  assert.ok(pruefeProjekt(roh).fehler, 'the model refuses a pan lane on a return');
+  assert.ok(pruefeProjekt(roh).fehler, 'the model refuses a mute lane on a return');
+  roh.returns[0].automation[0].ziel = 'pan';
+  assert.equal(pruefeProjekt(roh).fehler, undefined, 'the model takes a pan lane on a return (8E-6)');
   // a track keeps taking all of them (nothing narrowed for tracks)
   const t = ok(p, { befehl: 'auto_neu', spur_id: 's1', ziel: 'pan' });
   assert.equal(t.projekt.spuren[0].automation[0].ziel, 'pan');

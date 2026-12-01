@@ -2,7 +2,7 @@
 // scene order) in, the production project out. `q.takte` is the number of bars: the draft covers bars 1 .. takte; a state after it is ignored.
 // No session, no files, no core. The caller (E4) checks the result with `pruefeProjekt`.
 import type { MidiClip, Marker, Note, Projekt, Spur } from './model.ts';
-import { FORMAT } from './model_types.ts';
+import { FORMAT, MUSTER_LOOP_TAKTE } from './model_types.ts';
 import type { MusterHerkunft } from './model_types.ts';
 import { neueId } from './model_ids.ts';
 import { fuegeNotenEinMitIds } from './commands_helpers.ts';
@@ -17,12 +17,11 @@ type OhneId = Omit<Note, 'id'>;
 // no target (`wendeMusterAn`). With `loopTakte` 0 (a scene order: the loop is decided by the evaluation) the answer is an object with `loop_takte`;
 // for a known loop a plain list of notes is enough. `spur` is the track the notes are for (a kit track maps sound names to its lanes).
 export type Auswertung = { noten: OhneId[]; loop_takte?: number; huellkurven?: Huellkurve[]; ohne_ziel?: string[];
-  ohne_ziel_gruende?: Record<string, 'kein_filter' | 'kein_send'> };
+  ohne_ziel_gruende?: Record<string, 'kein_filter' | 'kein_send' | 'kein_kit_parameter'> };
 export type StrudelNoten = (code: string, loopTakte: number, spur?: Spur) => OhneId[] | Auswertung;
 
 const NAME_MAX = 80;
 const runde6 = (x: number): number => Math.round(x * 1e6) / 1e6;
-const MUSTER_PERIODEN = [1, 2, 4, 8, 16];
 // One stretch of one track: the state that starts it, its resolved loop in bars, and the bars it runs.
 type Strecke = { von: number; bis: number; stand: JamStand; loop: number; phase: number; bezeichnung?: string };
 
@@ -111,8 +110,8 @@ export function baueEntwurf(modul: Projekt, q: EntwurfQuelle, strudelNoten: Stru
           const muster: MusterHerkunft = { code: st.code };
           if (a.ohne_ziel?.length) muster.ohne_ziel = a.ohne_ziel;
           if (a.ohne_ziel_gruende) meldung?.(spur.id, a.ohne_ziel_gruende);
-          if (MUSTER_PERIODEN.includes(s.loop) && Number.isInteger(phase)) {
-            muster.loop_takte = s.loop as MusterHerkunft['loop_takte'];
+          if (MUSTER_LOOP_TAKTE.includes(s.loop) && Number.isInteger(phase)) {
+            muster.loop_takte = s.loop;
             muster.phase_takte = phase;
           }
           clip.muster = muster;

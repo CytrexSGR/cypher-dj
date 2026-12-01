@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { stapel } from './support/media_library.mjs';
-import { ruf, anKern, bis, sse, warte } from './support/proj_stack.mjs';
+import { ruf, anKern, bis, sse, warte, musterAnwaermen } from './support/proj_stack.mjs';
+
+await musterAnwaermen(import.meta.url);   // the patterns of this file are evaluated before the first test (see there)
 
 process.env.CYPHERDJ_BK_ORDNER = path.resolve(import.meta.dirname, '../../instruments/modular_dsp/demos');
 

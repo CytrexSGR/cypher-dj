@@ -49,8 +49,21 @@ def lade_kuratiert():
     return json.loads((BEISPIELE / "kuratiert.json").read_text(encoding="utf-8"))
 
 
+def _ohne_doppelte(paare):
+    """object_pairs_hook: ein doppelter Schluessel wuerde still den frueheren verdecken (json.loads nimmt den letzten)."""
+    schluessel = [k for k, _ in paare]
+    doppelt = sorted({k for k in schluessel if schluessel.count(k) > 1})
+    if doppelt:
+        raise ValueError(f"doppelte Schluessel: {', '.join(doppelt)}")
+    return dict(paare)
+
+
+def lade_json_ohne_doppelte(text):
+    return json.loads(text, object_pairs_hook=_ohne_doppelte)
+
+
 def lade_zuordnung():
-    return json.loads((BEISPIELE / "zuordnung.json").read_text(encoding="utf-8"))
+    return lade_json_ohne_doppelte((BEISPIELE / "zuordnung.json").read_text(encoding="utf-8"))
 
 
 def ist_abnahme(abschnitt):

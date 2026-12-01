@@ -6,7 +6,8 @@
 //                            in the serial remainder
 //   2 q_nie_gestartet:       all workers held before they wake: the caller takes every job back and computes every unit; equal; zurueck(SPUR) counts, spaet(SPUR) 0
 //   3 q_subnormal:           the units run under the caller's MXCSR (scalar part after the FFI block of the real sink): a subnormal result survives on a worker
-//   4 q_n_weg:               a block with a fading sink runs serial (seriell_weg), equal; the next block forks again
+//   4 q_n_weg:               a block with a fading sink forks too, the leaving track runs in the remainder (card t_7458afe1; seriell_weg counts only a fade without
+//                            a snapshot now), equal; the next block forks again
 //   5 q_wenig:               3 live units run serial, 4 fork; with the threshold above the load nothing forks
 //   6 q_fifo_fehlt:          a pool that is not FIFO never forks (seriell_fifo), equal
 //   7 q_tausch:              swaps under a running pool (track added, removed, parameter only, device change): equal, no unit twice, nothing claimed at a block start,
@@ -211,11 +212,15 @@ void speise(cdj::ArrSenke& s, int spur, int b, int64_t s0) {
 
 // The time gates of task 6 run on the real clock: a SCHED_OTHER worker that loses the CPU for a millisecond would trip the hard limit or the join-wait signal and
 // switch the track phase off in the middle of a test that is about something else. Those cases turn both off (10 s); the failure cases set their own.
+// The serial phase with the account off is measured on the real clock too (ArrSpurLauf::seriell_gemessen): 24 tracks of 256 samples that lose the CPU for 4 ms read as a
+// fallback that cannot keep real time, and the account is switched on again at the next block (neu_teuer), so a case that waits for the account to stay off failed
+// on a loaded runner (case 18, runs 242 and 243). Every case therefore fixes the measured duration (seriell_ns, 1 ns); case 33 sets its own.
 cdj::SpurTest kein_tor(int min_last = 0) {
   cdj::SpurTest t;
   t.min_last = min_last;
   t.grenze_ns = 10'000'000'000LL;
   t.warte_spaet_ns = 10'000'000'000LL;
+  t.seriell_ns = 1;
   return t;
 }
 
@@ -446,8 +451,8 @@ void fall4() {
   ref.block(s1);
   ++b;
   ungleich += vergleiche(a, ref);
-  PRUEF(a.t.arr.spur_lauf().z.seriell_weg == weg0 + 1);
-  PRUEF(a.t.arr.spur_lauf().z.blocks_parallel == par0 + 1);   // the 11th (before the swap) forked, the fading block did not
+  PRUEF(a.t.arr.spur_lauf().z.seriell_weg == weg0);
+  PRUEF(a.t.arr.spur_lauf().z.blocks_parallel == par0 + 2);   // the 11th (before the swap) forked, and the fading block too
   const uint64_t par1 = a.t.arr.spur_lauf().z.blocks_parallel;
   lauf(5);
   PRUEF(a.t.arr.spur_lauf().z.blocks_parallel == par1 + 5);   // parallel again
@@ -582,7 +587,7 @@ void fall7() {
     const uint64_t par = a.t.arr.spur_lauf().z.blocks_parallel;
     lauf(10, 9, 9);
     PRUEF(a.t.arr.spur_lauf().z.blocks_parallel == par + 10);
-    // (c) a sounding track is removed (a fade block runs serial), then forks again
+    // (c) a sounding track is removed (its fade runs in the remainder, the block forks; card t_7458afe1), then forks again
     {
       const int64_t s0 = static_cast<int64_t>(b) * M;
       a.intern.note(2, s0 + 1, 50, 110, true);
@@ -608,10 +613,11 @@ void fall7() {
       a.laden(s_a, static_cast<int64_t>(b) * M);
       ref.laden(s_r, static_cast<int64_t>(b) * M);
       skip2 = true;
+      const uint64_t weg0 = a.t.arr.spur_lauf().z.seriell_weg, par0 = a.t.arr.spur_lauf().z.blocks_parallel;
       lauf(8, 9, 9);
-      PRUEF(a.t.arr.spur_lauf().z.seriell_weg >= 1);
+      PRUEF(a.t.arr.spur_lauf().z.seriell_weg == weg0 && a.t.arr.spur_lauf().z.blocks_parallel == par0 + 8);
     }
-    // (d) a device change rb338 -> bk on track 0 (the transition block runs on the serial remainder)
+    // (d) a device change rb338 -> bk on track 0 (the transition block is a lane unit; card t_7458afe1)
     {
       Bau bb(5);
       for (int i = 0; i < 9; ++i)
@@ -888,6 +894,7 @@ void fall11() {
   cdj::SpurTest st;
   st.min_last = 0;
   st.grenze_ns = 1;   // the hard limit sits 1 ns after the start: any job still running at the join is a hang
+  st.seriell_ns = 1;   // the serial phase after the switch-off is not what this case looks at (a slow one would switch the account on again)
   a.t.arr.setze_spur_test(st);
   cdj::SpurHaken hk;
   hk.halte_bahn = 2;
@@ -1338,6 +1345,7 @@ void fall17() {
     cdj::SpurTest st;
     st.min_last = 0;
     st.grenze_ns = grenze_ns;
+    st.seriell_ns = 1;   // as in kein_tor(): the serial phase after the switch-off is not measured on the real clock
     a.t.arr.setze_spur_test(st);
     cdj::SpurHaken hk;
     const bool halten = grenze_ns > 0;   // the control run with the product limit holds nothing: a handshake with a starved test thread would be what fails it on a loaded machine

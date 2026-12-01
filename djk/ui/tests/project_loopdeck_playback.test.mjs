@@ -228,7 +228,7 @@ test('beats of a cell that carries slices or envelopes but no beats come from fr
   assert.equal(uebersetze(q, opt()).spuren[0].zellen[0].beats, 48000 / 48000 * q.tempo_bpm / 60);
 });
 
-// the rules of the core loader (zelle_erweitern in arr_playback.cpp), applied to what the translator wrote
+// the rules of the core loader (zelle_erweitern in arr_playback_read.cpp), applied to what the translator wrote
 function ladeRegeln(c) {
   const fehl = [];
   const loop = c.art === 'loop';

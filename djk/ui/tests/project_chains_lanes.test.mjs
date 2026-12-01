@@ -58,8 +58,8 @@ test('A: a stage lane is accepted: it starts at the row value, the model and the
   lehntAb(e, { befehl: 'auto_neu', spur_id: 's1', ziel: 'insert.i5.b1/an' }, 'param_nicht_stetig');
   lehntAb(e, { befehl: 'auto_neu', spur_id: 's1', ziel: 'insert.i5.b1/typ' }, 'param_nicht_stetig');
   assert.equal(ok(e, { befehl: 'auto_neu', spur_id: 's1', ziel: 'insert.i5.b1/gain' }).projekt.spuren[0].automation[0].ziel, 'insert.i5.b1/gain', 'b1/gain is continuous');
-  // a device lane does not belong on a group
-  lehntAb(p, { befehl: 'auto_neu', strang_id: 'g1', ziel: 'fader' }, 'ziel_unbekannt');
+  // a device lane other than the fader does not belong on a group
+  lehntAb(p, { befehl: 'auto_neu', strang_id: 'g1', ziel: 'pan' }, 'ziel_unbekannt');
 });
 
 test('B: lanes on a group, a return and the master (strang_id), and on a track (either spelling); lanes of all strips find their ID', () => {
@@ -220,7 +220,7 @@ test('H: the model is closed: a chain lane needs its stage or rack on the same s
   assert.match(fehler((x) => { x.spuren[0].automation[0].ziel = 'rack.m1'; }), /no stage parameter or macro/);
   assert.match(fehler((x) => { x.spuren[0].automation[0].punkte[0].wert = 99; }), /number 1\.\.20/);
   assert.match(fehler((x) => { x.gruppen[0].automation[0].id = x.spuren[0].automation[0].id; }), /doppelt/);
-  assert.match(fehler((x) => { x.gruppen[0].automation[0].ziel = 'fader'; }), /fader|only|ziel/, 'a device target on a group is refused');
+  assert.match(fehler((x) => { x.gruppen[0].automation[0].ziel = 'pan'; }), /pan|only|ziel|-1\.\.1/, 'a device target other than the fader on a group is refused');
   assert.match(fehler((x) => { x.gruppen[0].automation = []; }), /non-empty list/);
   assert.equal(fehler((x) => { x.master.automation = [{ id: 'a50', ziel: 'insert.i4.ratio', punkte: [{ beat: 0, wert: 4 }] }]; }), undefined, 'control: the master carries i4');
   assert.match(fehler((x) => { x.master.automation = [{ id: 'a50', ziel: 'insert.i1.ratio', punkte: [{ beat: 0, wert: 4 }] }]; }), /no stage parameter/);

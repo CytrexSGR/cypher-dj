@@ -53,7 +53,21 @@ void ArrKitSenke::schiebe(Spur& p, const Ev& e) noexcept {
 }
 
 void ArrKitSenke::note(int spur, int64_t ziel, uint8_t ton, uint8_t vel, bool an) noexcept {
-  if (spur < 0 || spur >= ARR_SENKEN_PLAETZE || !an) return;   // a note off is ignored: a one-shot plays to its end (no choke)
+  if (spur < 0 || spur >= ARR_SENKEN_PLAETZE) return;
+  if (!an) {   // a note off matters only for a held sound: a Kit without one queues none (a one-shot plays its window to the end)
+#ifdef CYPHERDJ_MUTATION_ARR_KIT_HALTEN_IGNORIERT
+    return;   // error case: the note off never reaches a held voice
+#else
+    const Kit* k = sp_[spur].kit;
+    if (const ArrSnapshot* s = arr_.snapshot()) {   // the Kit of the current snapshot: the first block on a new Kit has not taken it over yet
+      const ArrSpur& x = s->platz(spur);
+      if (x.art == ArrArt::intern && std::strcmp(x.geraet, "kit") == 0 && x.kit_ptr) k = x.kit_ptr;
+    }
+    if (!k || !k->hat_halten) return;
+    schiebe(sp_[spur], Ev{ziel, 1, ton, vel});
+    return;
+#endif
+  }
   schiebe(sp_[spur], Ev{ziel, 0, ton, vel});
 }
 
@@ -110,8 +124,25 @@ void ArrKitSenke::einsatz(Spur& p, const Ev& e) noexcept {
     return;
   }
   if (e.ton >= KIT_NOTEN || !p.kit) return;
-  const KitKlang& kl = p.kit->klang[e.ton];
-  if (kl.frames <= 0 || kl.daten.size() < static_cast<size_t>(kl.frames) * 2) return;   // note without a sound in the Kit
+  if (e.art == 1) {   // note off: the oldest open held voice of this note releases
+    Stimme* o = nullptr;
+    for (Stimme& v : p.sti)
+      if (v.klang && v.ton == e.ton && v.les.offen() && (!o || v.nr < o->nr)) o = &v;
+    if (o) o->les.loslassen();
+    return;
+  }
+  KitEinsatz ez;
+  if (!kit_einsatz(*p.kit, e.ton, KitEvParam{}, &ez)) return;   // note without a sound in the Kit (or an alias of none)
+#ifdef CYPHERDJ_MUTATION_ARR_KIT_OHNE_TONHOEHE
+  ez.rate = 1.0;   // error case: no pitch (static semitones and key-follow ignored)
+#endif
+  KitLeser les;
+  if (!les.starte(ez)) return;
+#ifndef CYPHERDJ_MUTATION_ARR_KIT_OHNE_CHOKE
+  if (ez.gruppe > 0)   // choke: every voice of this track in the same group ends with the 5 ms fade
+    for (Stimme& v : p.sti)
+      if (v.klang && v.gruppe == ez.gruppe) ausklingen(p, v);
+#endif
   Stimme* z = nullptr;
   for (Stimme& v : p.sti)
     if (!v.klang) {
@@ -128,8 +159,10 @@ void ArrKitSenke::einsatz(Spur& p, const Ev& e) noexcept {
 #endif
     ausklingen(p, *z);
   }
-  z->klang = &kl;
-  z->pos = 0;
+  z->klang = ez.klang;
+  z->les = les;
+  z->ton = e.ton;
+  z->gruppe = ez.gruppe;
   z->g = static_cast<float>(e.vel) / 127.0f;
   z->nr = ++p.zaehler;
   einsaetze_.erhoehe();
@@ -141,26 +174,54 @@ void ArrKitSenke::mische(Spur& p, int von, int bis, float* puf_l, float* puf_r) 
   if (bis <= von) return;
   for (Stimme& v : p.sti) {
     if (!v.klang) continue;
-    const float* d = v.klang->daten.data();
-    const int64_t n = v.klang->frames;
-    int i = von;
-    for (; i < bis && v.pos < n; ++i, ++v.pos) {
-      puf_l[i] += d[2 * v.pos] * v.g;
-      puf_r[i] += d[2 * v.pos + 1] * v.g;
+    KitLeser& q = v.les;
+    if (q.schnell) {   // fast path (rate 1, no envelope): the integer loop of 1.9, bit for bit
+      const float* d = q.d;
+      const int64_t n = q.b;
+      int i = von;
+      for (; i < bis && q.pos < n; ++i, ++q.pos) {
+        puf_l[i] += d[2 * q.pos] * v.g;
+        puf_r[i] += d[2 * q.pos + 1] * v.g;
+      }
+      if (q.pos >= n) v.klang = nullptr;
+      continue;
     }
-    if (v.pos >= n) v.klang = nullptr;
+    for (int i = von; i < bis; ++i) {
+      float sl, sr;
+      if (!q.schritt(sl, sr)) {
+        v.klang = nullptr;
+        break;
+      }
+      puf_l[i] += sl * v.g;
+      puf_r[i] += sr * v.g;
+    }
   }
   for (Stimme& v : p.ak) {
     if (!v.klang) continue;
-    const float* d = v.klang->daten.data();
-    const int64_t n = v.klang->frames;
-    int i = von;
-    for (; i < bis && v.aus < ARR_KIT_AUSKLANG && v.pos < n; ++i, ++v.pos, ++v.aus) {
-      const float g = v.g * static_cast<float>(ARR_KIT_AUSKLANG - v.aus) / static_cast<float>(ARR_KIT_AUSKLANG + 1);
-      puf_l[i] += d[2 * v.pos] * g;
-      puf_r[i] += d[2 * v.pos + 1] * g;
+    KitLeser& q = v.les;
+    if (q.schnell) {   // fast path: the fade loop of 1.9, bit for bit
+      const float* d = q.d;
+      const int64_t n = q.b;
+      int i = von;
+      for (; i < bis && v.aus < ARR_KIT_AUSKLANG && q.pos < n; ++i, ++q.pos, ++v.aus) {
+        const float g = v.g * static_cast<float>(ARR_KIT_AUSKLANG - v.aus) / static_cast<float>(ARR_KIT_AUSKLANG + 1);
+        puf_l[i] += d[2 * q.pos] * g;
+        puf_r[i] += d[2 * q.pos + 1] * g;
+      }
+      if (v.aus >= ARR_KIT_AUSKLANG || q.pos >= n) v.klang = nullptr;
+      continue;
     }
-    if (v.aus >= ARR_KIT_AUSKLANG || v.pos >= n) v.klang = nullptr;
+    for (int i = von; i < bis && v.aus < ARR_KIT_AUSKLANG; ++i, ++v.aus) {
+      float sl, sr;
+      if (!q.schritt(sl, sr)) {
+        v.klang = nullptr;
+        break;
+      }
+      const float g = v.g * static_cast<float>(ARR_KIT_AUSKLANG - v.aus) / static_cast<float>(ARR_KIT_AUSKLANG + 1);
+      puf_l[i] += sl * g;
+      puf_r[i] += sr * g;
+    }
+    if (v.aus >= ARR_KIT_AUSKLANG) v.klang = nullptr;
   }
 }
 

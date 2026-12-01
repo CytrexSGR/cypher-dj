@@ -24,7 +24,9 @@ test('the check: loop_takte and phase_takte come together and are in range', () 
   assert.equal(musterPruefung({ code: 'x', loop_takte: 4, phase_takte: 2 }), null);
   assert.equal(musterPruefung({ code: 'x', loop_takte: 16, phase_takte: 0 }), null);
   assert.equal(musterPruefung({ code: 'x' }), null);
-  for (const bad of [{ loop_takte: 3, phase_takte: 0 }, { loop_takte: 4, phase_takte: 4 }, { loop_takte: 4, phase_takte: -1 },
+  assert.equal(musterPruefung({ code: 'x', loop_takte: 3, phase_takte: 2 }), null);
+  assert.equal(musterPruefung({ code: 'x', loop_takte: 32, phase_takte: 31 }), null);
+  for (const bad of [{ loop_takte: 33, phase_takte: 0 }, { loop_takte: 0, phase_takte: 0 }, { loop_takte: 2.5, phase_takte: 0 }, { loop_takte: 3, phase_takte: 3 }, { loop_takte: 4, phase_takte: 4 }, { loop_takte: 4, phase_takte: -1 },
     { loop_takte: 4, phase_takte: 0.5 }, { loop_takte: 4 }, { phase_takte: 0 }, { loop_takte: '4', phase_takte: 0 }]) {
     const f = musterPruefung({ code: 'x', ...bad });
     assert.ok(f !== null && f.grund === 'argument_ungueltig', JSON.stringify(bad));
@@ -58,7 +60,7 @@ test('the loop of s("<bd sd hh>") over 16 bars is bd, sd, hh, bd, ... (the event
   assert.equal(ereignisse.length, 16);
   assert.deepEqual(ereignisse.slice(0, 5).map((e) => [e.beat, e.werte.s]), [[0, 'bd'], [4, 'sd'], [8, 'hh'], [12, 'bd'], [16, 'sd']]);
   assert.deepEqual(ereignisse.map((e) => e.beat), Array.from({ length: 16 }, (_, i) => i * 4));
-  assert.deepEqual(ereignisse.map((e) => e.werte.s), jamSchleife(auswerten('s("<bd sd hh>")')).ereignisse.map((e) => e.werte.s));
+  assert.deepEqual(jamSchleife(auswerten('s("<bd sd hh>")')).ereignisse.map((e) => e.werte.s), ['bd', 'sd', 'hh']);   // the jam loop itself is the 3 bars
   assert.equal(schleifenNoten(auswerten('note("<c2 e2 g2>")'), 16).length, 16);
 });
 

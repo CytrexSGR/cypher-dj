@@ -3,6 +3,33 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-01, evening, thirty-second update (source only, no new package)
+
+**Production**
+- Kit sounds, `kit.json` schema 2: per sound a pitch in semitones, start and end, attack and release, hold (the sound
+  stops with the note), choke groups and a key-follow range that plays one sample across neighbouring keys. The core
+  plays all of it; Strudel patterns on live streams and jam tracks reach pitch and the kit settings, and the new route
+  `POST /kits/klang_einstellen` writes them. Schema 1 kits load unchanged.
+- The pan of a return channel is a lane of the arrangement like its fader.
+- Vocals: a sung or spoken stem is transcribed into words with a local whisper model and cut into pauses, words or
+  syllables in the sampler strip; the new tool `vox` turns words into loops on the 128 BPM grid. A 209 s sung stem
+  gave 201 words in about 10 s.
+- Reference analysis: `analyse_groove` reads structure, drum pattern, swing and bass line from the stems of a
+  reference track, and `analyse_kicks` ranks kick samples against the kick of the reference (pitch and decay);
+  `kits {aktion: aus_dateien, normieren_db}` builds a kit from the winners at one level. 125 MCP tools.
+- The percussion recipes rim, conga, tom and metallic follow the pitch of the note.
+
+**Studio**
+- Opening a project no longer drops out the sound: swapping instruments runs on the track pool instead of the audio
+  callback. The swap block took up to 11.9 ms against a 5.33 ms period (256 frames); now 1.8 to 2.5 ms.
+- Knobs on a controller feel tighter: one write is in flight at a time, the newest value waits, and the answer is short.
+- A container key follows the container: a deck key stays silent while its container holds a module or is empty.
+
+**Builders**
+- The whole test gate on the runner takes about 14 minutes instead of 26; a change runs its own tests in 3 to 6
+  minutes. Nine causes of tests that failed only under load are fixed at the cause. `[ci ganz]` in a commit message
+  runs the whole gate.
+
 ## 2026-12-01, thirty-first update (source only, no new package)
 
 **Agent**
