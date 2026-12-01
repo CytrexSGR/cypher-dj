@@ -13,10 +13,11 @@
 // usage: node check_cards.mjs <file.md|dir> ...   (exit 1 when a block fails)
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { musterZuEreignissen } from '../../generator/src/pattern_ereignisse.mjs';
 
-const KIT = new Set(['bd', 'sd', 'cp', 'hh', 'oh', 'rim', 'rd', 'cr', 'lt', 'mt', 'ht']);
-const FELDER = new Set(['note', 'n', 's', 'velocity', 'gain', 'clip', 'room', 'delay', 'cutoff', 'resonance']);
+export const KIT = new Set(['bd', 'sd', 'cp', 'hh', 'oh', 'rim', 'rd', 'cr', 'lt', 'mt', 'ht']);
+export const FELDER = new Set(['note', 'n', 's', 'velocity', 'gain', 'clip', 'room', 'delay', 'cutoff', 'resonance', 'pan']);
 const MODI = {
   major: [0, 2, 4, 5, 7, 9, 11], ionian: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], aeolian: [0, 2, 3, 5, 7, 8, 10],
   dorian: [0, 2, 3, 5, 7, 9, 10], phrygian: [0, 1, 3, 5, 7, 8, 10], lydian: [0, 2, 4, 6, 7, 9, 11], mixolydian: [0, 2, 4, 5, 7, 9, 10],
@@ -34,7 +35,7 @@ function tonart(t) {
   return new Set(modus.map((x) => (x + g) % 12));
 }
 
-function bloecke(text) {
+export function bloecke(text) {
   const aus = [];
   const zeilen = text.split('\n');
   for (let i = 0; i < zeilen.length; i++) {
@@ -47,7 +48,7 @@ function bloecke(text) {
   return aus;
 }
 
-function pruefe({ code }) {
+export function pruefe({ code }) {
   const fehler = [];
   const d = {};
   for (const z of code.split('\n')) {
@@ -83,20 +84,22 @@ function pruefe({ code }) {
   return fehler;
 }
 
-const dateien = [];
-for (const a of process.argv.slice(2)) {
-  if (statSync(a).isDirectory()) {
-    const lauf = (o) => { for (const f of readdirSync(o)) { const p = join(o, f); if (statSync(p).isDirectory()) lauf(p); else if (f.endsWith('.md')) dateien.push(p); } };
-    lauf(a);
-  } else dateien.push(a);
-}
-let alle = 0, schlecht = 0;
-for (const f of dateien.sort()) {
-  for (const b of bloecke(readFileSync(f, 'utf8'))) {
-    alle++;
-    const fe = pruefe(b);
-    if (fe.length) { schlecht++; console.log(`FAIL ${f}:${b.zeile}\n  ${fe.join('\n  ')}`); }
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const dateien = [];
+  for (const a of process.argv.slice(2)) {
+    if (statSync(a).isDirectory()) {
+      const lauf = (o) => { for (const f of readdirSync(o)) { const p = join(o, f); if (statSync(p).isDirectory()) lauf(p); else if (f.endsWith('.md')) dateien.push(p); } };
+      lauf(a);
+    } else dateien.push(a);
   }
+  let alle = 0, schlecht = 0;
+  for (const f of dateien.sort()) {
+    for (const b of bloecke(readFileSync(f, 'utf8'))) {
+      alle++;
+      const fe = pruefe(b);
+      if (fe.length) { schlecht++; console.log(`FAIL ${f}:${b.zeile}\n  ${fe.join('\n  ')}`); }
+    }
+  }
+  console.log(`${alle} blocks, ${alle - schlecht} ok, ${schlecht} failed`);
+  process.exit(schlecht ? 1 : 0);
 }
-console.log(`${alle} blocks, ${alle - schlecht} ok, ${schlecht} failed`);
-process.exit(schlecht ? 1 : 0);

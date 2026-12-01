@@ -91,7 +91,8 @@ its AUTO flag, pattern and loaded sound. **AUTO off means the human holds that c
 Pattern language: DRUMS (kit samples) understands `s n gain velocity begin end`; BASS and MELODY (MIDI to the
 instrument) take `note freq n velocity gain`. `speed lpf room shape pan` are swallowed: tone colour comes from the
 instrument (`klang setze/fahre`), not from the pattern. Use `stack(...)` for elements with their own `gain`, `{a ~ b}%16`
-for figures against the bar. **Samples (`s(...)`) only play on DRUMS.**
+for figures against the bar. **Samples (`s(...)`) only play on DRUMS.** Everything about the dialect (functions that work or
+are deaf, sounds, fields, ten patterns that play, the common mistakes): `references/strudel.md`.
 
 `velocity` takes as many steps as you write: `velocity("0 0.9 0.7 0.8")` over a 16-step line applies per QUARTER, and the
 zero silenced the whole first beat. Write 16 values.

@@ -28,7 +28,7 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   // read
   lage: L, bestand: L, modul_stand: L, spuren: L, studio: L, loops: L, pegel: L, spektrum: L, oszilloskop: L, hoeren: L,
   warte: L, graphen: L, bibliothek: L, anschluss: L, stoebern: L, klaenge: L, bestand_karte: L, sets: L, set_zeige: L,
-  proj_liste: L, module_suchen: L, proj_kits: L, proj_lage: L, proj_routing: L, proj_verlauf: L, proj_versionen: L,
+  proj_liste: L, module_suchen: L, proj_kits: L, proj_lage: L, insert_info: L, proj_routing: L, proj_verlauf: L, proj_versionen: L,
   proj_warp: L, proj_auto: L, geraete_lage: L, presets_suchen: L, presets_lesen: L, kollektionen: L, verwandt: L,
   // read, but sends a POST that only measures or resets a meter
   proj_analyse: { ...L, lesendePost: ['/proj/analyse'] },

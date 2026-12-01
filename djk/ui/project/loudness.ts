@@ -35,23 +35,63 @@ export function leseMaxima(zeile: string, stand: { s: number | null; m: number |
   stand.s = nimm(s?.[1], stand.s);
 }
 
+// One 100 ms frame of the ebur128 log: t = end of the frame in seconds from the start of the file, m = momentary loudness (the 400 ms block that
+// ends at t) in LUFS, tp = the true peak of the frame in dBFS (the larger of the channels). null = -inf, or below the -120 floor before the first block.
+export interface LautheitFrame { t: number; m: number | null; tp: number | null }
+
+// Reads one frame line (`-loglevel verbose` + framelog=verbose, peak=true). null for any other line (summary, filter set-up). FTPK carries one value
+// per channel (mono: one, stereo: two).
+export function leseFrame(zeile: string): LautheitFrame | null {
+  const t = /\bt:\s*(\d+(?:\.\d+)?)\s/.exec(zeile), m = /\bM:\s*(-?\d+(?:\.\d+)?|-inf)\s/.exec(zeile);
+  if (!t || !m) return null;
+  const mw = /^-inf$/i.test(m[1]) ? null : Number(m[1]);
+  const fp = /\bFTPK:((?:\s+(?:-?\d+(?:\.\d+)?|-inf))+)\s+dBFS/.exec(zeile);
+  const peaks = (fp ? fp[1].trim().split(/\s+/) : []).filter((x) => !/^-inf$/i.test(x)).map(Number);
+  return { t: Number(t[1]), m: mw === null || mw <= -120 ? null : mw, tp: peaks.length ? Math.max(...peaks) : null };
+}
+
+// Loudness of one window [von_s, bis_s] from the frame log: BS.1770 gating applied to the momentary blocks that lie fully inside the window (block end
+// t in (von_s + 0.4, bis_s]): absolute gate -70, then relative gate 10 LU below the energy mean of what passed. spitze_db = largest frame peak with
+// t in (von_s, bis_s] (-200 when there is none). lufs_i null = no block passed the absolute gate (silence or below the measuring floor).
+export function fensterWerte(frames: readonly LautheitFrame[], von_s: number, bis_s: number): { lufs_i: number | null; spitze_db: number; blocks: number } {
+  const e = (m: number): number => 10 ** (m / 10);
+  const bloecke: number[] = [];
+  let spitze = -200;
+  for (const f of frames) {
+    if (f.t <= von_s || f.t > bis_s + 1e-9) continue;
+    if (f.tp !== null && f.tp > spitze) spitze = f.tp;
+    if (f.t > von_s + 0.4 - 1e-9 && f.m !== null && f.m > -70) bloecke.push(e(f.m));
+  }
+  if (!bloecke.length) return { lufs_i: null, spitze_db: spitze, blocks: 0 };
+  const mittel = (x: number[]): number => x.reduce((a, b) => a + b, 0) / x.length;
+  const rel = 10 * Math.log10(mittel(bloecke)) - 10;
+  const rest = bloecke.filter((x) => 10 * Math.log10(x) > rel);
+  return { lufs_i: 10 * Math.log10(mittel(rest.length ? rest : bloecke)), spitze_db: spitze, blocks: bloecke.length };
+}
+
 const NULL = { lufs_i: null, lra: null, true_peak_dbtp: null };
 
+// o.frames: an array that receives every frame of the file (for loudness per window, see fensterWerte). The same single ffmpeg pass also gives the
+// whole-file summary, so a curve costs no second measurement. The returned Lautheit does not change with it.
 export function messeLautheit(datei: string, ffmpeg: string[] = ['ffmpeg'], zeitlimitMs = 120_000,
-  o: { maxima?: boolean; von_s?: number; dauer_s?: number } = {}): Promise<Lautheit> {
+  o: { maxima?: boolean; von_s?: number; dauer_s?: number; frames?: LautheitFrame[] } = {}): Promise<Lautheit> {
   return new Promise((ok) => {
-    const mx = !!o.maxima;
-    const k = spawn('nice', ['-n', '19', ...ffmpeg, '-nostdin', '-hide_banner', '-nostats', ...(mx ? ['-loglevel', 'verbose'] : []),
+    const mx = !!o.maxima, laut = mx || o.frames !== undefined;
+    const k = spawn('nice', ['-n', '19', ...ffmpeg, '-nostdin', '-hide_banner', '-nostats', ...(laut ? ['-loglevel', 'verbose'] : []),
       ...(o.von_s !== undefined ? ['-ss', String(o.von_s)] : []), ...(o.dauer_s !== undefined ? ['-t', String(o.dauer_s)] : []), '-i', datei,
-      '-af', `ebur128=peak=true:framelog=${mx ? 'verbose' : 'quiet'}`, '-f', 'null', '-'], { stdio: ['ignore', 'ignore', 'pipe'] });
+      '-af', `ebur128=peak=true:framelog=${laut ? 'verbose' : 'quiet'}`, '-f', 'null', '-'], { stdio: ['ignore', 'ignore', 'pipe'] });
     let err = '', abgelaufen = false, rest = '';
     const stand = { s: null as number | null, m: null as number | null };
+    const nimmZeile = (l: string): void => {
+      if (mx) leseMaxima(l, stand);
+      if (o.frames) { const f = leseFrame(l); if (f) o.frames.push(f); }
+    };
     k.stderr.on('data', (b: Buffer) => {
       const t = b.toString('utf8');
-      if (mx) {   // frame lines arrive as they are written; the 64 KiB tail below would drop most of them
+      if (laut) {   // frame lines arrive as they are written; the 64 KiB tail below would drop most of them
         const z = (rest + t).split('\n');
         rest = z.pop() ?? '';
-        for (const l of z) leseMaxima(l, stand);
+        for (const l of z) nimmZeile(l);
       }
       err = (err + t).slice(-65536);
     });
@@ -64,7 +104,7 @@ export function messeLautheit(datei: string, ffmpeg: string[] = ['ffmpeg'], zeit
       if (rc === 127 || rc === 126) return ok({ ...NULL, loudness_fehler: `ffmpeg_fehlt: ${ffmpeg[0]}` });
       const letzte = err.split('\n').map((z) => z.trim()).filter(Boolean).at(-1) ?? '';
       if (rc !== 0) return ok({ ...NULL, loudness_fehler: `ffmpeg_fehler: Rückgabe ${rc}: ${letzte.slice(0, 200)}` });
-      if (mx && rest) leseMaxima(rest, stand);
+      if (laut && rest) nimmZeile(rest);
       const m = leseEbur128(err);
       if (m && mx) return ok({ ...m, lufs_s_max: stand.s, lufs_m_max: stand.m });
       ok(m ?? { ...NULL, loudness_fehler: 'ffmpeg_ausgabe: keine ebur128-Zusammenfassung' });
@@ -93,7 +133,7 @@ export function leseZiel(v: unknown): LautheitZiel {
   return z;
 }
 
-const rund1 = (x: number): number => Math.round(x * 10) / 10 + 0;   // + 0 turns -0 into 0
+export const rund1 = (x: number): number => Math.round(x * 10) / 10 + 0;   // + 0 turns -0 into 0
 
 // Measured minus target (positive = louder than the target), rounded to 0.1. tp_ueber: false without a true peak target, null when a target is set
 // and nothing was measured.

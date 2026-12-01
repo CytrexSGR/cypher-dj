@@ -404,3 +404,117 @@ def test_a_change_under_the_standalone_hand_build_selects_core_hand():
         assert not g and "core-hand" in suites and "core" in suites, rel
     g, suites, _, _ = plan("djk/core/src/net.cpp")
     assert not g and "core-hand" not in suites
+
+
+# ---- entry points: a source nobody names or imports, reached through the program the tests start by path ---------------------------------------
+
+def test_a_tool_table_only_the_hand_program_imports_is_covered_by_the_tests_that_start_that_program():
+    # MUST select: hand_proj_clips.ts is imported by hand.ts, and the hand tests start hand.ts by path ('hand.ts'): no escalation
+    g, suites, dateien, _ = plan("djk/hand/hand_proj_clips.ts")
+    assert not g and "hand" in dateien and dateien["hand"]
+
+
+def test_an_importer_that_no_test_names_by_path_leaves_the_gap_open():
+    # must NOT select: a source whose only importer no test names (with its extension, as a path) stays a gap, and the gap escalates
+    fremd = lambda rels: {str(b.schnell.REPO / "djk/hand/niemand_nennt_mich_xyz.ts")}  # noqa: E731
+    assert b.einstieg_tests("djk/hand/hand_proj_clips.ts", importeure_fn=fremd) == []
+    assert b.einstieg_tests("djk/hand/hand_proj_clips.ts", importeure_fn=lambda rels: set()) == []
+
+
+def test_the_entry_rule_leaves_a_gap_outside_the_node_areas_alone():
+    # must NOT select: a python gap is no node area; the rule does not touch it
+    node, py, kern, luecken = b.auswahl_einstieg(["djk/start/gibt_es_nicht_xyz.py"], basis_fn=lambda d: ({}, {}, set(), list(d)))
+    assert not node and luecken == ["djk/start/gibt_es_nicht_xyz.py"]
+
+
+# ---- narrow selection below djk/ui/areas (quick job only) ---------------------------------------------------------------------------------------
+
+def _p(rel):
+    return str(b.schnell.REPO / rel)
+
+
+def test_narrow_selection_follows_two_import_steps_and_stops_at_the_hub_files():
+    quelle = "djk/ui/areas/proj/zzqqfoo_modul.ts"
+    mitte = "djk/ui/areas/proj/zzqqfoo_mitte.ts"
+    ferner = "djk/ui/areas/proj/zzqqfoo_fern.ts"
+    t1, t2, t3, t_nabe = (_p(f"djk/ui/tests/zzqq_{n}.test.mjs") for n in ("eins", "zwei", "drei", "nabe"))
+    rueck = {
+        _p(quelle): {t1, _p(mitte), _p("djk/ui/areas/server/areas.ts")},
+        _p(mitte): {t2, _p(ferner)},
+        _p(ferner): {t3},
+        _p("djk/ui/areas/server/areas.ts"): {t_nabe},
+    }
+    gew = b.schmal_tests(quelle, rueck=rueck)
+    names = {p.name for p in gew}
+    assert "zzqq_eins.test.mjs" in names      # MUST: imports the source directly
+    assert "zzqq_zwei.test.mjs" in names      # MUST: imports an importer of the source (depth 2)
+    assert "zzqq_drei.test.mjs" not in names  # must NOT: three steps away
+    assert "zzqq_nabe.test.mjs" not in names  # must NOT: only reachable through the hub file that assembles every area
+
+
+def test_narrow_selection_adds_the_tests_that_name_the_source():
+    # MUST: a test that names the source by its file name is in, even without an import chain
+    gew = b.schmal_tests("djk/ui/areas/proj/jam_bar.ts", rueck={})
+    assert gew and all((b.schnell.REPO / "djk/ui/tests" / p.name).is_file() for p in gew)
+    assert "jam_takt" in "".join(p.read_text() for p in gew)
+    # must NOT: with no name and no chain nothing is selected (the caller then falls back to the wide rule)
+    assert b.schmal_tests("djk/ui/areas/proj/zzqqnirgends_xyz.ts", rueck={}) == set()
+
+
+def test_narrow_selection_is_far_smaller_than_the_hub_import_selection_for_a_leaf_area_file():
+    rel = "djk/ui/areas/proj/jam_bar.ts"
+    assert (b.schnell.REPO / rel).is_file()
+    eng = b.schmal_tests(rel)
+    breit = {t for ts in b.auswahl_einstieg([rel])[0].values() for t in ts}
+    assert eng and len(eng) < len(breit) / 3   # the whole point: the wide rule reaches every page test through the hub
+
+
+def test_the_wide_rule_stays_the_default_and_the_narrow_one_only_applies_below_areas():
+    # must NOT narrow: a file outside djk/ui/areas takes the unchanged path, whatever the narrow function does
+    rel = "djk/hand/hand_proj_clips.ts"
+    assert b.auswahl_schmal([rel]) == b.auswahl_einstieg([rel]) or b.auswahl_schmal([rel])[0] == b.auswahl_einstieg([rel])[0]
+    assert not b.schmal_notiz
+
+
+def test_a_gate_file_still_escalates_under_the_narrow_selection():
+    g, *_ = b.plane(["djk/ui/areas/proj/jam_bar.ts", "djk/tools/alles.sh"], auswahl_fn=b.auswahl_schmal)
+    assert g
+
+
+# ---- failed files of the red run (--auch-dateien) --------------------------------------------------------------------------------------------
+
+def test_a_failed_file_list_is_read_for_the_named_suites_only(tmp_path):
+    f = tmp_path / "d"
+    f.write_text("hand\ttests/audit_warte_langsam.test.mjs\nui-seite\ttests/ablage_bestand.test.mjs\n")
+    got = b.lies_auch_dateien(f, {"hand"})
+    assert got == {"hand": {"tests/audit_wait_langsam.test.mjs"}}   # MUST: the named suite; must NOT: ui-seite, not asked for
+
+
+def test_a_failed_file_list_with_a_stale_or_odd_path_leaves_the_suite_out(tmp_path):
+    f = tmp_path / "d"
+    for zeile in ("hand\ttests/gibt_es_nicht.test.mjs", "hand\t/etc/passwd", "hand\t../ui/tests/ablage_bestand.test.mjs", "hand\thand.ts",
+                  "hand\ttests/a.test.mjs\textra"):
+        f.write_text(zeile + "\n")
+        assert b.lies_auch_dateien(f, {"hand"}) == {}, zeile   # must NOT narrow: the suite runs whole
+    assert b.lies_auch_dateien(tmp_path / "fehlt", {"hand"}) == {}
+
+
+def test_a_python_suite_takes_python_test_files_only(tmp_path):
+    f = tmp_path / "d"
+    f.write_text("py-contract\ttests/test_schemas.py\n")
+    assert b.lies_auch_dateien(f, {"py-contract"}) == {"py-contract": {"tests/test_schemas.py"}}   # MUST
+    f.write_text("py-contract\ttests/gibt_es_nicht.test.mjs\n")
+    assert b.lies_auch_dateien(f, {"py-contract"}) == {}   # must NOT
+
+
+def test_main_adds_the_failed_files_to_the_selection_and_prints_them(tmp_path, monkeypatch, capsys):
+    f = tmp_path / "d"
+    f.write_text("hand\ttests/audit_warte_langsam.test.mjs\n")
+    monkeypatch.setattr(b.schnell, "basis", lambda g: "HEAD")
+    monkeypatch.setattr(b.schnell, "geaendert", lambda ref: ["djk/hand/hand_proj_clips.ts"])
+    monkeypatch.setattr(b, "git_zeilen", lambda ref: None)
+    assert b.main(["--auch", "hand,ui-seite", "--auch-dateien", str(f), "--ziel", str(tmp_path / "z")]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert any(z.startswith("DATEIEN hand ") for z in out) and "AUCHDATEIEN hand 1" in out
+    assert not any(z.startswith("AUCHDATEIEN ui-seite") for z in out)   # no file list for ui-seite: alles.sh runs it whole
+    assert "tests/audit_wait_langsam.test.mjs" in (tmp_path / "z" / "hand.txt").read_text().splitlines()

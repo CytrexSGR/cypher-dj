@@ -47,6 +47,14 @@ import {
   type Abgriff, type Pfad, type RenderAntwort, type SchluesselPlan,
 } from '../../project/render.ts';
 import { leseZiel, messeLautheit, pruefeZiel, type Lautheit, type LautheitZiel, type ZielPruefung } from '../../project/loudness.ts';
+import { mitGrenze } from '../../project/pool.ts';
+import {
+  GRUND_RUHT, OHNE_LAUTHEIT, RENDER_PARALLEL, STILLE_DB, Zeilen, leseKurve, leereReihe, messeRender, ruhendeClips, untermessgrenze,
+  type GruppenLautheit, type GruppenReihe, type LautheitAntwort, type LautheitVerlauf, type Messung, type SpurLautheit, type SpurReihe,
+} from './loudness_kurve.ts';
+export {
+  STILLE_DB, kurvenFenster, kurvenReihe, ruhendeClips, untermessgrenze, type GruppenLautheit, type LautheitAntwort, type SpurLautheit,
+} from './loudness_kurve.ts';
 import { AbgabeFehler, abgabeName, abgabeTags, legeAb, leseAbgaben, wandle, type Abgabe } from '../../project/abgabe.ts';
 import { abZeilen } from '../../project/master_ab.ts';
 import { MasterAB } from './master_ab.ts';
@@ -92,6 +100,7 @@ export interface AusgabeOptionen {
   katalogPfad?: (sha: string) => { pfad: string; name?: string } | null;   // ANALYZE slice 2: a catalogue sha to its file (the server hands the session's)
   referenz?: Partial<import('./sound_reference.ts').KlangReferenzOptionen>;   // test hook: injected measuring, programs
   erlaubt?: () => Wurzel[];       // export to a chosen folder: the folders `ordner` may name (Vorgabe erlaubteWurzeln(): home and the mounts)
+  renderParallel?: number;        // loudness: renders in flight at once (Vorgabe 2; BEHALTE 5: previous loaded + loaded + export + 2)
   gesundMs?: number;              // plan 1.11 T13: every host healthy this long before a real-time export starts (Vorgabe 1100: the core's 1 s hold-off)
 }
 
@@ -367,30 +376,8 @@ export function pruefeAntwortZiel(a: ExportAntwort, z: LautheitZiel): void {
   a.ziel_ok = pruef.some((p) => p.tp_ueber === true) ? false : dateien.some(fehlt) ? null : true;
 }
 
-// Paket 1.18, E-b. Unter dieser Spitze (dBFS) gilt ein Render als Stille: die Lautheit ist null, nicht der Gate-Boden −70 von ffmpeg.
-export const STILLE_DB = -90;
 const STUMM_GRENZE = -120;          // INTERFACES §1.2: jeder Fader-Wert ≤ −120 dB ist stumm
 const RUHE_WARTE_MS = 3000;   // longest wait for the core's report "stopped" between two freezes of one export (1.9 U3)
-const OHNE_LAUTHEIT: Lautheit = { lufs_i: null, lra: null, true_peak_dbtp: null };
-// S3-Fix G2: ffmpeg (ebur128) meldet −70.0 LUFS, wenn kein Block das absolute Gate −70 passiert: das ist der Boden, keine Messung. Eine solche leise,
-// aber nicht stille Spur (Spitze über STILLE_DB) bekommt lufs_i null und lra null (LRA 0 wäre erfunden), den gemessenen True Peak und unter_messgrenze true.
-const GATE_BODEN_LUFS = -70;
-export function untermessgrenze(l: Lautheit): { l: Lautheit; unter: boolean } {
-  if (l.lufs_i === null || l.lufs_i > GATE_BODEN_LUFS) return { l, unter: false };
-  return { l: { lufs_i: null, lra: null, true_peak_dbtp: l.true_peak_dbtp }, unter: true };
-}
-export interface SpurLautheit extends Lautheit { spur_id: string; nr: number; name: string; spitze_db: number; stumm: boolean; unter_messgrenze: boolean }
-// 1.10 T10 (AK24): the entry of a group (its members, the group strip, its target chain and the returns they feed)
-// or of a return (as the mix feeds it, wet only)
-export type GruppenLautheit = Lautheit & { nr: number; name: string; spitze_db: number; stumm: boolean; unter_messgrenze: boolean }
-  & ({ gruppe_id: string; return_id?: never } | { return_id: string; gruppe_id?: never });
-export interface LautheitAntwort {
-  von_beat: number; bis_beat: number;
-  spuren: SpurLautheit[];
-  summe: Lautheit & { spitze_db: number; unter_messgrenze: boolean; regler_quelle: RenderAntwort['regler_quelle'] };
-  gruppen: GruppenLautheit[];
-  returns: GruppenLautheit[];
-}
 
 // Paket 1.13 Slice 7 (D1): Antwort von POST /proj/zusammenfuehren. hinweis quellen_laenger: Inhalt einer Quelle liegt außerhalb von von..bis (D8).
 export interface ZusammenfuehrAntwort {
@@ -1338,9 +1325,14 @@ export class Ausgabe {
   // (Fader und Pan der Spur aus dem Projekt, Master wie ein frisch gestarteter Kern, der Limiter bleibt), dazu ein Render aller Spuren für die Summe
   // mit den Reglern des Projekts. Eine Spur mit Mute, Fader aus oder (bei irgendeinem Solo im Projekt) ohne Solo wird nicht gerendert (stumm: true). Unter
   // STILLE_DB Spitze sind die Zahlen null; liegt die Lautheit auf dem Gate-Boden von ffmpeg, ist lufs_i null und unter_messgrenze true (S3-Fix G2).
+  // Curve: with `je_takte` the answer also carries `verlauf`, the loudness and true peak per window of that many bars, cut from the frame log of the
+  // SAME render and the same ffmpeg pass (no render per window). The renders are independent, so up to renderParallel run at once (each is a separate
+  // process at nice 19); a failure aborts the others and is thrown after they ended. A track whose clips all rest (jam `ruht`) is not rendered: it
+  // plays nothing by the definition of belegteSpuren, and the entry says grund 'ruht' with the clip ids.
   async lautheit(d: Record<string, unknown>): Promise<LautheitAntwort> {
     await this.warteNachEigenemFreeze();                                 // 1.9 T12
-    const { von, bis } = this.pruefeBereich(d);
+    const { von, bis } = this.pruefeBereich(d, ['von_beat', 'bis_beat', 'je_takte']);
+    const kurve = leseKurve(d.je_takte, this.offen().projekt.taktart, von, bis, fehl);
     if (brauchtEchtzeit(this.offen().projekt)) {
       fehl('host_insert_echtzeit', 'a plugin stage is active; the loudness measurement renders offline and cannot capture it');
     }
@@ -1352,65 +1344,72 @@ export class Ausgabe {
         const dir = tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-lautheit-'));
         this.renderAbbruch = new AbortController();
         if (this.geschlossen) this.renderAbbruch.abort();
-        const render = async (name: string, regler: Record<string, number>, nrW = w.nr, nurSchluessel: string[] = [], trockenAus = false):
-          Promise<{ r: RenderAntwort; l: Lautheit; unter: boolean }> => {
+        const render = async (name: string, regler: Record<string, number>, nrW = w.nr, nurSchluessel: string[] = [], trockenAus = false): Promise<Messung> => {
           const aus = path.join(dir, `${name}.wav`);
           const r = await this.rendereTeil({ p, nr: nrW, von, bis, aus, reglerDatei: path.join(dir, `${name}.json`), regler, nurSchluessel, trockenAus });
-          return { r, ...(r.spitze_db <= STILLE_DB ? { l: OHNE_LAUTHEIT, unter: false } : untermessgrenze(await messeLautheit(aus, this.opt.ffmpeg))) };
+          return messeRender(r, aus, this.opt.ffmpeg, kurve, von, p.tempo_bpm);
         };
-        const spuren: SpurLautheit[] = [];
+        // the jobs fill their places in the lists by index, so the answer keeps the order of the old serial loop whatever finishes first
+        const jobs: (() => Promise<void>)[] = [];
+        const spuren = new Zeilen<SpurLautheit, SpurReihe>();
+        const gruppen = new Zeilen<GruppenLautheit, GruppenReihe>(), returns = new Zeilen<GruppenLautheit, GruppenReihe>();
+        // E10: isolation. A lane of another track would override its base mute = 1 in the single render, so this render gets a playback without
+        // the lanes of the other tracks (only written when there are some), deleted right after (BEHALTE 5 would push out the loaded playback).
+        const einzeln = async (s: Spur, behalte: readonly Spur[] | undefined, ...a: [string, Record<string, number>, string[]]): Promise<Messung> => {
+          const einzel = this.schreibeOhneFremdeLanes(p, s, behalte);
+          try { return await render(a[0], a[1], einzel?.nr, a[2]); } finally { if (einzel) fs.rmSync(einzel.datei, { force: true }); }
+        };
+        const eintrag = <T>(kopf: object, m: Messung, mehr: object = {}): T =>
+          ({ ...kopf, ...m.l, spitze_db: m.r.spitze_db, stumm: m.r.spitze_db <= STILLE_DB, unter_messgrenze: m.unter, ...mehr }) as T;
+        let summe!: Messung;
+        jobs.push(async () => { summe = await render('summe', reglerAusProjekt(p)); });
         // S3-Fix G3: mit irgendeinem Solo im Projekt klingt im Mix nur, was Solo trägt; 1.10 wie der Mischer (arr_output.cpp Schritt 1):
         // auch ein Gruppen-Solo zählt, und ein Mitglied einer Solo-Gruppe klingt
         for (const s of belegteSpuren(p, von, bis)) {
           const kopf = { spur_id: s.id, nr: s.nr, name: s.name };
+          const ru = ruhendeClips(s, von, bis);
+          const ruht = ru.ruhend.length ? { ruht_clips: ru.ruhend } : {};
+          const stumm = { ...kopf, ...OHNE_LAUTHEIT, spitze_db: -200, stumm: true, unter_messgrenze: false, ...ruht };
+          // a track whose clips all rest plays nothing, whatever its mute says: the reason is the clip
+          if (!ru.spielt) { spuren.fest({ ...stumm, grund: GRUND_RUHT }); continue; }
           // E10: the base values decide only for a track without a fader/mute/solo lane (a lane can un-mute it)
-          const grundStumm = stummImMix(p, s);
-          if (grundStumm && !(s.automation ?? []).some((l) => l.ziel === 'fader' || l.ziel === 'mute' || l.ziel === 'solo')) {
-            spuren.push({ ...kopf, ...OHNE_LAUTHEIT, spitze_db: -200, stumm: true, unter_messgrenze: false });
-            continue;
-          }
-          // E10: isolation. A lane of another track would override its base mute = 1 in the single render, so this render gets a playback without
-          // the lanes of the other tracks (only written when there are some), deleted right after (BEHALTE 5 would push out the loaded playback).
-          const einzel = this.schreibeOhneFremdeLanes(p, s);
-          let res: { r: RenderAntwort; l: Lautheit; unter: boolean };
-          try {
-            res = await render(`spur-${s.nr}`, reglerEinzeln(s, p), einzel?.nr, schluesselPlan(p, s).ids);
-          } finally { if (einzel) fs.rmSync(einzel.datei, { force: true }); }
-          const { r, l, unter } = res;
-          spuren.push({ ...kopf, ...l, spitze_db: r.spitze_db, stumm: r.spitze_db <= STILLE_DB, unter_messgrenze: unter });
+          const lane = (s.automation ?? []).some((l) => l.ziel === 'fader' || l.ziel === 'mute' || l.ziel === 'solo');
+          if (stummImMix(p, s) && !lane) { spuren.fest(stumm); continue; }
+          spuren.job(jobs, kopf, () => einzeln(s, undefined, `spur-${s.nr}`, reglerEinzeln(s, p), schluesselPlan(p, s).ids),
+            (m) => eintrag(kopf, m, ruht));
         }
-        const sum = await render('summe', reglerAusProjekt(p));
         // 1.10 T10 (AK24): one entry per group with members and one per return. A group runs its members, its strip, its target chain and the returns
-        // they feed (the mechanics of a track entry with several tracks); a return runs the mix with --trocken-aus, so only its wet part is measured.
-        // What the mix silences is not rendered.
-        const gruppen: GruppenLautheit[] = [], returns: GruppenLautheit[] = [];
+        // they feed; a return runs the mix with --trocken-aus (only its wet part is measured). What the mix silences is not rendered.
         for (const g of p.gruppen ?? []) {
           const mit = mitgliederVon(p, g);
           if (!mit.length) continue;
           const kopf = { gruppe_id: g.id, nr: g.nr, name: g.name };
           if (gruppeStummImMix(p, g) || mit.every((m) => stummImMix(p, m) && !hatLane(m))) {
-            gruppen.push({ ...kopf, ...OHNE_LAUTHEIT, spitze_db: -200, stumm: true, unter_messgrenze: false });
+            gruppen.fest({ ...kopf, ...OHNE_LAUTHEIT, spitze_db: -200, stumm: true, unter_messgrenze: false });
             continue;
           }
           const sl = schluesselPlan(p, pfadVonGruppe(p, g));
-          const einzel = this.schreibeOhneFremdeLanes(p, mit[0], [...mit.slice(1), ...sl.spuren]);
-          let res: { r: RenderAntwort; l: Lautheit; unter: boolean };
-          try {
-            res = await render(`gruppe-${g.nr}`, reglerGruppe(g, p), einzel?.nr, sl.ids);
-          } finally { if (einzel) fs.rmSync(einzel.datei, { force: true }); }
-          gruppen.push({ ...kopf, ...res.l, spitze_db: res.r.spitze_db, stumm: res.r.spitze_db <= STILLE_DB, unter_messgrenze: res.unter });
+          gruppen.job(jobs, kopf, () => einzeln(mit[0], [...mit.slice(1), ...sl.spuren], `gruppe-${g.nr}`, reglerGruppe(g, p), sl.ids),
+            (m) => eintrag(kopf, m));
         }
         for (const x of p.returns ?? []) {
           const kopf = { return_id: x.id, nr: x.nr, name: x.name };
           if (returnStummImMix(p, x) || !returnGespeist(p, x)) {
-            returns.push({ ...kopf, ...OHNE_LAUTHEIT, spitze_db: -200, stumm: true, unter_messgrenze: false });
+            returns.fest({ ...kopf, ...OHNE_LAUTHEIT, spitze_db: -200, stumm: true, unter_messgrenze: false });
             continue;
           }
-          const res = await render(`return-${x.nr}`, reglerReturn(x, p), w.nr, schluesselReturns(p, x).map((y) => `ret/${y.nr}`), true);
-          returns.push({ ...kopf, ...res.l, spitze_db: res.r.spitze_db, stumm: res.r.spitze_db <= STILLE_DB, unter_messgrenze: res.unter });
+          const quellen = schluesselReturns(p, x).map((y) => `ret/${y.nr}`);
+          returns.job(jobs, kopf, () => render(`return-${x.nr}`, reglerReturn(x, p), w.nr, quellen, true), (m) => eintrag(kopf, m));
         }
-        const antwort: LautheitAntwort = { von_beat: von, bis_beat: bis, spuren,
-          summe: { ...sum.l, spitze_db: sum.r.spitze_db, unter_messgrenze: sum.unter, regler_quelle: sum.r.regler_quelle }, gruppen, returns };
+        await mitGrenze(jobs, Math.max(1, this.opt.renderParallel ?? RENDER_PARALLEL), () => this.renderAbbruch?.abort());
+        const antwort: LautheitAntwort = { von_beat: von, bis_beat: bis, spuren: spuren.eintraege,
+          summe: { ...summe.l, spitze_db: summe.r.spitze_db, unter_messgrenze: summe.unter, regler_quelle: summe.r.regler_quelle },
+          gruppen: gruppen.eintraege, returns: returns.eintraege };
+        if (kurve) {
+          antwort.verlauf = { je_takte: kurve.je_takte, takt_beats: kurve.takt_beats, grenzen_beat: kurve.grenzen,
+            takt: kurve.grenzen.slice(0, -1).map((g) => Math.round((g / kurve.takt_beats + 1) * 100) / 100), summe: summe.reihe ?? leereReihe(kurve),
+            spuren: spuren.verlauf(), gruppen: gruppen.verlauf() as LautheitVerlauf['gruppen'], returns: returns.verlauf() as LautheitVerlauf['returns'] };
+        }
         this.ctx.log({ typ: 'proj_lautheit', slug: jetzt.slug, nr: w.nr, von_beat: von, bis_beat: bis, spuren: spuren.length });
         return antwort;
       } finally {
@@ -1420,6 +1419,7 @@ export class Ausgabe {
       }
     } catch (e) { throw this.nachFehler(e); } finally { this.gib(); }
   }
+
   // ANALYZE window, slice 1 (POST /proj/analyse): checks that need no lock. Argument fields, Stop Cypher, open project, range (as the export, with the
   // default of songBereich), then the sources: a vanished track, group or return is refused here, before anything is rendered. The lock and the
   // transport are not looked at: a cached answer or a join with the running analysis must work while another run holds the lock.

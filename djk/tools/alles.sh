@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The test gate: runs every test suite of the project and writes a summary.
 #
-#   djk/tools/alles.sh [--repo DIR] [--nur suite,suite] [--ziel DIR] [--jobs N] [--langsam] [--betroffen [REF]] [--auch suite,suite] [--ohne-ruhig] [--paket N[/M]] [--liste]
+#   djk/tools/alles.sh [--repo DIR] [--nur suite,suite] [--ziel DIR] [--jobs N] [--langsam] [--betroffen [REF]] [--auch suite,suite] [--auch-dateien FILE] [--schmal] [--ohne-ruhig] [--paket N[/M]] [--liste]
 #
 # --repo   repo to test (default: the repo this script lives in). Needs the built core, the venvs and node_modules.
 # --nur    only these suites (see --liste).
@@ -14,6 +14,10 @@
 #          core is touched the slow stage (core-langsam) does NOT run, like in the full gate; the nightly job runs it (--langsam). SUMMARY.md says what was selected. Exit codes as above.
 # --auch suite,suite  with --betroffen: whole suites on top of the selection (the suites that failed in an earlier run of the branch: CI's red basis, see
 #          ci/gruene_basis.sh). A suite the selection chose by files runs complete. Names as in --liste; ui-ruhig-N counts as ui-ruhig; an unknown name runs the whole gate.
+# --auch-dateien FILE  with --auch: the failed test files of that earlier run (`suite<TAB>path`, see ci/sichere_ergebnis.sh): a node or pytest suite named in --auch that
+#          has such files runs those files (with its own selection) instead of the whole suite; betroffen.py checks that they still exist, else the suite runs whole.
+# --schmal  with --betroffen: the narrow page test selection for sources below djk/ui/areas (betroffen.py --schmal; the quick job of a branch). The folder gets an empty
+#          file `schmal` when the selection was narrowed, so CI records the run as basis=delta (the full job on main then runs the wide selection itself).
 # --jobs   size of the job pool (default: nproc). Suites run concurrently; every suite has a weight (the processes it keeps
 #          busy: core CORE_W 6, instruments 8, the page suite UI_W 4, shards and others 1) and a new suite starts when its weight still fits.
 #          --jobs 1 runs one suite at a time, like the old gate.
@@ -47,6 +51,8 @@ LANGSAM=0
 BETROFFEN=0
 NUR=""
 AUCH=""
+AUCHD=""
+SCHMAL=0
 ZIEL=""
 INTERN=""
 # The serial page tests run in 8 shards, one per test instance letter a..h (letters are namespaces: port block, /dev/shm folder, lock file; the stack test takes
@@ -82,6 +88,8 @@ while [ $# -gt 0 ]; do
     --liste) LISTE=1; shift ;;
     --betroffen) BETROFFEN=1; BASIS=""; if [ $# -ge 2 ] && [ "${2#-}" = "$2" ]; then BASIS=$2; shift; fi; shift ;;
     --auch) [ $# -ge 2 ] || usage; AUCH=$2; shift 2 ;;
+    --auch-dateien) [ $# -ge 2 ] || usage; AUCHD=$2; shift 2 ;;
+    --schmal) SCHMAL=1; shift ;;
     --ohne-ruhig) OHNE_RUHIG=1; shift ;;
     --paket) [ $# -ge 2 ] || usage; PAKET=$2; shift 2 ;;
     --intern) [ $# -ge 2 ] || usage; INTERN=$2; shift 2 ;;
@@ -227,14 +235,14 @@ if [ -n "$INTERN" ]; then lauf_eine "$INTERN"; exit 0; fi
 
 # Results of an earlier run in the same folder must never be read as this run's (a CI workdir can be reused, and "nothing to run" exits early).
 mkdir -p "$ZIEL" || exit 2
-rm -rf "$ZIEL/rerun"; rm -f "$ZIEL"/*.meta "$ZIEL"/*.log "$ZIEL"/SUMMARY.md "$ZIEL"/flaky.txt
+rm -rf "$ZIEL/rerun"; rm -f "$ZIEL"/*.meta "$ZIEL"/*.log "$ZIEL"/SUMMARY.md "$ZIEL"/flaky.txt "$ZIEL"/schmal
 BETR=""
 if [ "$BETROFFEN" = 1 ]; then
   [ -z "$NUR" ] && [ "$LANGSAM" = 0 ] || { echo "alles: --betroffen cannot be combined with --nur or --langsam" >&2; exit 2; }
   [ "$REPO" = "$(cd "$HIER/../.." && pwd)" ] || { echo "alles: --betroffen reads the change of the repo this script lives in; do not combine it with --repo" >&2; exit 2; }
   mkdir -p "$ZIEL" || exit 2
   rm -rf "$ZIEL/betroffen"
-  PLAN=$(python3 "$HIER/betroffen.py" ${BASIS:+--gegen "$BASIS"} --ziel "$ZIEL/betroffen") || { echo "alles: betroffen.py failed" >&2; exit 2; }
+  PLAN=$(python3 "$HIER/betroffen.py" ${BASIS:+--gegen "$BASIS"} --ziel "$ZIEL/betroffen" ${SCHMAL:+$([ "$SCHMAL" = 1 ] && echo --schmal)} ${AUCHD:+--auch "$AUCH" --auch-dateien "$AUCHD"}) || { echo "alles: betroffen.py failed" >&2; exit 2; }
   echo "$PLAN" > "$ZIEL/betroffen.txt"; echo "$PLAN" | sed 's/^/alles: betroffen: /'
   GEWAEHLT=" "
   BETR_ZIEL="$ZIEL/betroffen"
@@ -245,11 +253,15 @@ if [ "$BETROFFEN" = 1 ]; then
          [ "$art-$name" = "SUITE-core" ] && GEWAEHLT="$GEWAEHLT core-ruhig "
        done <<< "$PLAN" ;;
   esac
+  case "$PLAN" in *SCHMAL*) : > "$ZIEL/schmal" ;; esac
   if [ -n "$AUCH" ]; then
     for s in $(echo "$AUCH" | tr ',' ' '); do
       s=$(echo "$s" | sed 's/^ui-ruhig-[0-9]*$/ui-ruhig/')
       case " $ALLE core-langsam " in
-        *" $s "*) GEWAEHLT="$GEWAEHLT$s "; rm -f "$BETR_ZIEL/$s.txt" ;;   # the whole suite, not only the chosen files
+        *" $s "*)
+          if echo "$PLAN" | grep -qx "AUCHDATEIEN $s [0-9]*"; then
+            echo "alles: betroffen: --auch $s: only the failed test files of the red run ($(echo "$PLAN" | sed -n "s/^AUCHDATEIEN $s //p"))"   # betroffen.py put them into $s.txt
+          else GEWAEHLT="$GEWAEHLT$s "; rm -f "$BETR_ZIEL/$s.txt"; fi ;;   # the whole suite, not only the chosen files
         *) echo "alles: --auch: unknown suite '$s': the whole gate runs"; GEWAEHLT=" $ALLE " ;;
       esac
     done

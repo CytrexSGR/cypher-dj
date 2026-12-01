@@ -175,7 +175,10 @@ test('Lautheit: a return fed by a group send, and the group entry carries the re
   const r = await lautheit(a);
   assert.equal(r.code, 200, JSON.stringify(r.body));
   const g = r.body.gruppen[0];
-  const call = aufrufe(a).find((x) => x.regler['grp/1/fader'] !== undefined && x.regler['spur/3/mute'] === 1 && !trocken(x));
+  // the sum has the controls of the project; the group render is the other call with a group fader (calls are picked by content: they start side by side)
+  const projektRegler = reglerAusProjekt(a.projekt());
+  const call = aufrufe(a).find((x) => x.regler['grp/1/fader'] !== undefined && x.regler['spur/1/mute'] === 0 && x.regler['spur/2/mute'] === 0 && x.regler['spur/3/mute'] === 1 && !trocken(x)
+    && JSON.stringify(x.regler) !== JSON.stringify(projektRegler));
   assert.equal(call.regler['spur/1/send/1'], -6, 'the send of a member is in the group render');
   assert.equal(call.regler['ret/1/mute'], 0);
   // dry s1 + s2 plus the wet part of s1 (in phase with s1): the group is louder than without the send

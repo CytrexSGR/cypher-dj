@@ -136,7 +136,7 @@ n("0 -7 7 0 -7 7 0 -7 7 0 -7 7 0 -7 7 0").scale("F2:minor").velocity(rand.segmen
 ```
 
 **Why it works:** random values over all sixteen steps sound restless; over eight steps, repeated twice per bar, they become
-an accent pattern the ear can learn. Randomness is frozen in this studio, so the result is the same every bar.
+an accent pattern the ear can learn. `ribbon` repeats the same half bar, so the result is the same every bar (plain random would loop only after 16 bars).
 
 **Vary:** change the seed (the first number of `ribbon`) until the accents fall well, like rolling dice and keeping a good
 throw; narrow the range (0.7 to 1) for a calmer line.

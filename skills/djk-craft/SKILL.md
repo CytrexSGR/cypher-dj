@@ -83,12 +83,14 @@ pattern (`strudel`) or as a clip (`proj_muster`). What you need to know:
   them touch.
 - **Periods of 1, 2, 4, 8 or 16 bars.** Any other period is cut at 16 bars and jumps there (the answer says `naht: true`).
   Three-against-four figures are written to close inside one bar (see `sequences.md`).
-- **Randomness is frozen.** `rand`, `?`, `degradeBy`, `sometimes` are evaluated once and then repeat with the clip, so a random
-  velocity is a fixed accent pattern. To make it repeat sooner, take a slice: `rand.segment(16).ribbon(seed, 0.5)` repeats every
+- **Randomness loops after 16 bars.** `rand`, `?`, `degradeBy`, `sometimes` differ from bar to bar, but the clip keeps 16 bars of
+  them and then repeats exactly: a 16-bar random sequence, not an endless one. To make it repeat sooner, take a slice: `rand.segment(16).ribbon(seed, 0.5)` repeats every
   half bar.
 - **`room` and `delay` in the text need a send** of the track to a hall or delay return; `cutoff` and `resonance` need an
   RB-338 track or a Baukasten graph with such a knob. Otherwise the field is ignored and the answer says so.
 - **Not played:** sample functions (`speed`, `begin`, `end`, `chop`) and tempo (`setcps`, `cpm`). The tempo is the project's.
+- **The whole dialect** (what works, what is deaf, sounds, fields, ten patterns, the common mistakes): skill `djk-live`,
+  `references/strudel.md`.
 
 A card names the key it was written in (`// key: F:minor`). Moving it to another key: change the scale, not the degrees.
 

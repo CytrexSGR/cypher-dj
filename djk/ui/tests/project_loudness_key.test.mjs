@@ -116,7 +116,8 @@ test('Lautheit: the bass keyed by the kick is measured ducked; the kick runs for
   assert.equal(r0.code, 200, JSON.stringify(r0.body));
   // negative control: a project without keys, no flag in any call, the isolation as before
   assert.ok(aufrufe(grund).every((x) => flag(x) === null), 'no key in the project: no --nur-schluessel');
-  assert.equal(aufrufe(grund)[1].regler['spur/1/mute'], 1, 'bass alone: the kick is muted by the isolation, as before');
+  // the renders of one run start side by side, so a call is picked by its controls, not by its place in the protocol
+  assert.equal(aufrufe(grund).find((x) => x.regler['spur/2/mute'] === 0 && x.regler['spur/1/mute'] === 1)?.regler['spur/1/mute'], 1, 'bass alone: the kick is muted by the isolation, as before');
 
   const a = await aufbau(t, { tempo: 120 });
   await a.aendern([{ befehl: 'insert_setzen', strang_id: 's2', pos: 0, art: 'komp', werte: { schwelle: -30, ratio: 8 }, key: { quelle: 'spur', nr: 1, punkt: 'post' } }], 'Keyed bass');
@@ -124,10 +125,12 @@ test('Lautheit: the bass keyed by the kick is measured ducked; the kick runs for
   assert.equal(r.code, 200, JSON.stringify(r.body));
   const calls = aufrufe(a);
   assert.equal(calls.length, 3, 'kick, bass and the sum: the lead has no content in 0..8');
-  assert.equal(flag(calls[0]), null, 'the kick has no keyed stage on its path');
-  assert.equal(flag(calls[1]), 'spur/1', 'the bass alone, the kick listed');
-  assert.equal(calls[1].regler['spur/1/mute'], 0, 'the kick runs in the bass render');
-  assert.equal(flag(calls[2]), null, 'the sum is the project');
+  const kick = calls.find((x) => flag(x) === null && x.regler['spur/2/mute'] === 1), bass = calls.find((x) => flag(x) === 'spur/1');
+  const summe = calls.find((x) => flag(x) === null && x.regler['spur/2/mute'] === 0);
+  assert.ok(kick, 'the kick has no keyed stage on its path');
+  assert.ok(bass, 'the bass alone, the kick listed');
+  assert.equal(bass.regler['spur/1/mute'], 0, 'the kick runs in the bass render');
+  assert.ok(summe, 'the sum is the project');
   const d = nr(r0, 2).lufs_i - nr(r, 2).lufs_i;
   assert.ok(Math.abs(d - 12) <= 0.3, `the bass is ${d} LU lower than without the key, 12 expected`);
   assert.equal(nr(r, 1).lufs_i, nr(r0, 1).lufs_i, 'the kick itself is unchanged');
@@ -141,7 +144,7 @@ test('Lautheit (Review Focus 5): a key source the PROJECT mutes leaves the bass 
   assert.equal(r.code, 200, JSON.stringify(r.body));
   assert.equal(nr(r, 1).stumm, true, 'the muted kick is reported silent');
   const calls = aufrufe(a);
-  assert.equal(calls[0].regler['spur/1/mute'], 1, 'the kick stays muted by the project in the bass render');
+  assert.equal(calls.find((x) => flag(x) === 'spur/1').regler['spur/1/mute'], 1, 'the kick stays muted by the project in the bass render');
   assert.ok(Math.abs(nr(r, 2).lufs_i - r.body.summe.lufs_i) <= 0.1, `bass ${nr(r, 2).lufs_i} against the sum ${r.body.summe.lufs_i}`);
 });
 

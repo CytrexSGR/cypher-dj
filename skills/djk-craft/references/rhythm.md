@@ -80,7 +80,7 @@ quiet steps instead of the loud ones.
 **Check:** Read the pattern back from `jam {}`: three or more different values. Listen for a figure that repeats so evenly that
 the ear stops hearing it; change one step every four or eight bars.
 
-**Pitfall:** Random velocity in every step. It is frozen (see R13) and then sounds like a mistake that repeats.
+**Pitfall:** Random velocity in every step. The clip keeps 16 bars of it and then repeats them exactly (see R13), so it sounds like a mistake that comes back.
 
 ## R4: Clap or snare on 2 and 4, and the variants
 
@@ -334,7 +334,7 @@ one starts. Say what you found and leave the verdict to the ear.
 
 **Pitfall:** Tidying the grid until nothing leans any more. A little swing and push are not stumbling.
 
-## R13: Velocity work with frozen randomness
+## R13: Velocity work with looped randomness
 
 **When:** Velocity should vary, but nothing should be left to chance that you cannot hear back.
 
@@ -345,9 +345,10 @@ one starts. Say what you found and leave the verdict to the ear.
 s("hh*16").velocity(rand.segment(16).ribbon(7, 0.5).range(0.35, 0.9))
 ```
 
-**Why it works:** In this studio randomness is evaluated once and then repeats with the clip, so a random velocity is just a
-fixed accent figure you did not choose. `ribbon(7, 0.5)` takes half a bar of the random line, from seed 7, and repeats it, so
-the figure comes back every eight steps and the ear can follow it. Change the seed to get another figure.
+**Why it works:** In this studio a random pattern is rendered into a clip of 16 bars, and that clip then repeats exactly. A
+random velocity is therefore a fixed accent figure 16 bars long that you did not choose. `ribbon(7, 0.5)` takes half a bar of
+the random line, from seed 7, and repeats it, so the figure comes back every eight steps, the period stays 1 bar and the ear
+can follow it. Change the seed to get another figure.
 
 **Vary:** Try seeds until the figure feels right, then keep it. For a figure that changes, write two bars with `<...>`
 instead of hoping for random movement. Mix a written accent grid with a small random addition for a human feel.
@@ -355,7 +356,8 @@ instead of hoping for random movement. Mix a written accent grid with a small ra
 **Check:** Read `jam {}`: the period stays 1 bar. Listen for a figure with one obvious accent that repeats too evenly; change
 the seed.
 
-**Pitfall:** `?`, `degradeBy` and `sometimes` used as endless variation. They are evaluated once and repeat.
+**Pitfall:** `?`, `degradeBy` and `sometimes` used as endless variation. They differ from bar to bar, but the clip keeps only 16
+bars of them and then repeats exactly.
 
 ## R14: A minimal groove with few hits
 

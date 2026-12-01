@@ -24,6 +24,11 @@ const renderAufrufe = (a) => (fs.existsSync(protokollDatei(a)) ? fs.readFileSync
 const MISCHUNG = (a) => ({ RENDER_ATTRAPPE_MISCHUNG: '1', RENDER_ATTRAPPE_PROTOKOLL: protokollDatei(a) });
 const tmpReste = () => fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith('djk-lautheit-')).sort();
 const nr = (r, n) => r.body.spuren.find((s) => s.nr === n);
+// The renders of one run start side by side (two at once), so the protocol order is not the order of the strips: pick a call by its controls.
+// the single render of track n: the only call whose regler file has track n un-muted and every other slot muted
+const einzelAufruf = (aufrufe, n) => aufrufe.find((x) => Object.entries(x.regler).filter(([k]) => k.endsWith('/mute')).every(([k, v]) => v === (k === `spur/${n}/mute` ? 0 : 1)));
+// the sum: the call with no muted slot
+const summeAufruf = (aufrufe) => aufrufe.find((x) => Object.entries(x.regler).filter(([k]) => k.endsWith('/mute')).every(([, v]) => v === 0));
 
 test('Lautheit: je belegter Spur ein Render ohne Neustart-Zustand, alle anderen Spuren stumm; Summe aus allen; WAVs und Wiedergabe räumen sich ab', async (t) => {
   const a = await aufbau(t, { tempo: 120 });
@@ -42,7 +47,7 @@ test('Lautheit: je belegter Spur ein Render ohne Neustart-Zustand, alle anderen 
   const aufrufe = renderAufrufe(a);
   assert.equal(aufrufe.length, 4);
   assert.ok(aufrufe.every((x) => x.argv.includes('--ohne-zustand') && x.argv.includes('--spur-regler')));
-  const reglerVon = (k) => aufrufe[k].regler;
+  const reglerVon = (k) => (k === 3 ? summeAufruf(aufrufe) : einzelAufruf(aufrufe, k + 1)).regler;
   assert.deepEqual(Object.entries(reglerVon(0)).filter(([p]) => p.endsWith('/mute')).map(([, v]) => v), [0, ...Array(MAX_SPUREN - 1).fill(1)], 'Spur 1 allein');
   assert.deepEqual(Object.entries(reglerVon(1)).filter(([p]) => p.endsWith('/mute')).map(([, v]) => v), [1, 0, ...Array(MAX_SPUREN - 2).fill(1)], 'Spur 2 allein');
   assert.ok(Object.entries(reglerVon(0)).filter(([p]) => p.endsWith('/solo')).every(([, v]) => v === 0));
@@ -179,7 +184,7 @@ test('Lautheit G3: Solo auf Spur 2 macht Spur 1 stumm (kein Render), Spur 2 wird
   assert.deepEqual([nr(r, 1).stumm, nr(r, 1).lufs_i, nr(r, 1).lra, nr(r, 1).true_peak_dbtp, nr(r, 1).spitze_db], [true, null, null, null, -200], 'Spur 1 ohne Solo');
   assert.deepEqual([nr(r, 2).stumm, typeof nr(r, 2).lufs_i], [false, 'number'], 'Spur 2 mit Solo');
   assert.equal(renderAufrufe(a).length, 2, 'Spur 2 und die Summe; Spur 1 wird nicht gerendert');
-  assert.deepEqual(renderAufrufe(a)[1].regler['spur/2/solo'], 1, 'die Summe rendert mit Solo wie das Projekt');
+  assert.deepEqual(renderAufrufe(a).find((x) => x.regler['spur/2/solo'] === 1)?.regler['spur/2/solo'], 1, 'die Summe rendert mit Solo wie das Projekt');
   fs.rmSync(protokollDatei(a));
   await a.aendern([{ befehl: 'spur_aendern', spur_id: 's2', solo: false }], 'Solo aus');
   const ohne = await mitUmgebung(MISCHUNG(a), () => ruf(() => a.ausgabe.lautheit({ von_beat: 0, bis_beat: 4 })));
@@ -227,13 +232,13 @@ test('S2 T5 AK9: the single render of track A carries no lanes of track B but it
   const aufrufe = renderAufrufe(a);
   assert.equal(aufrufe.length, 4, 'tracks 1, 2, 3 and the sum');
   // the single render of track n: the only call whose regler file has track n un-muted and every other slot muted (the sum has no muted slot)
-  const einzel = (n) => aufrufe.find((x) => Object.entries(x.regler).filter(([k]) => k.endsWith('/mute')).every(([k, v]) => v === (k === `spur/${n}/mute` ? 0 : 1)));
+  const einzel = (n) => einzelAufruf(aufrufe, n);
   assert.deepEqual(ziele(einzel(1), 1), ['pan'], 'track A keeps its own lane');
   assert.deepEqual(ziele(einzel(1), 2), [], 'no lane of track B in the render of track A');
   assert.equal('auto' in spurW(einzel(1), 2), false);
   assert.deepEqual(ziele(einzel(2), 2), ['mute', 'fader'], 'track B keeps its own lanes in its own render');
   assert.deepEqual(ziele(einzel(2), 1), [], 'no lane of track A in the render of track B');
-  const summe = aufrufe.at(-1);
+  const summe = summeAufruf(aufrufe);
   assert.deepEqual([ziele(summe, 1), ziele(summe, 2)], [['pan'], ['mute', 'fader']], 'positive control: the sum keeps all lanes');
   // the run freezes the host track s3 first (a new loaded playback, number rev); the export, single and sum files are all deleted
   await warteGeladen(a);
@@ -256,7 +261,8 @@ test('S2 T5 E10 skip rule: base mute 1 with a mute lane is rendered; base mute 1
   const mit = await mitUmgebung(MISCHUNG(a), () => ruf(() => a.ausgabe.lautheit({ von_beat: 0, bis_beat: 4 })));
   assert.equal(mit.code, 200, JSON.stringify(mit.body));
   assert.equal(renderAufrufe(a).length, 3, 'tracks 1 and 2 and the sum: the mute lane keeps track 2 in');
-  assert.deepEqual(ziele(renderAufrufe(a)[1], 2), ['mute']);
+  // the render of track 2: track 1 is muted in it (the sum has track 1 un-muted); its base mute is 1, so it is not found by einzelAufruf
+  assert.deepEqual(ziele(renderAufrufe(a).find((x) => x.regler['spur/1/mute'] === 1 && x.regler['spur/2/mute'] === 1), 2), ['mute']);
   // a lane on another target (pan) does not rescue a muted track
   fs.rmSync(protokollDatei(a));
   const b = await aufbau(t, { tempo: 120 });

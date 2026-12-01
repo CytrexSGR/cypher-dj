@@ -379,7 +379,14 @@ test('routes: the four routes in this order, protection, GET /proj/noten and /pr
   assert.equal(keine.code, 404);
   assert.deepEqual([(await z.ruf('GET', '/proj/noten', null, '')).j.fehler], ['argument_ungueltig']);
   assert.deepEqual([(await z.ruf('GET', '/proj/noten', null, '?clip_id=c9')).code], [404]);
-  assert.deepEqual([(await z.ruf('GET', '/proj/noten', null, '?clip_id=c2')).j.fehler], ['feld_nur_audio']);
+  // a MIDI clip answers with its notes (the read of the note ids for noten_aendern / noten_loeschen / noten_auslagern); /kurve stays audio only
+  const midi = await z.ruf('GET', '/proj/noten', null, '?clip_id=c2');
+  assert.equal(midi.code, 200, JSON.stringify(midi.j));
+  assert.deepEqual([midi.j.art, midi.j.spur_id, midi.j.noten_zahl, midi.j.noten.map((n) => [n.i, n.id, n.ton])], ['midi', 's2', 1, [[0, 'n1', 36]]]);
+  assert.deepEqual((await z.ruf('GET', '/proj/noten', null, '?clip_id=c2&ton_von=60')).j.noten, [], 'a filter that picks nothing is an empty list');
+  assert.equal((await z.ruf('GET', '/proj/noten', null, '?clip_id=c2&ton_von=abc')).code, 400);
+  assert.equal((await z.ruf('GET', '/proj/noten', null, '?clip_id=c2&ids=n99')).code, 404);
+  assert.deepEqual([(await z.ruf('GET', '/proj/noten/kurve', null, '?clip_id=c2')).j.fehler], ['feld_nur_audio']);
   await z.ruf('POST', '/proj/noten/erkennen', { clip_id: 'c1' });
   const e = await z.ende();
   assert.equal(e.zustand, 'fertig');

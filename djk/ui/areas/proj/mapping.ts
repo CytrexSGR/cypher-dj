@@ -15,7 +15,8 @@ const C400 = new Set(['argument_ungueltig', 'argument_unbekannt', 'befehl_unbeka
   'bereich_leer', 'form_ungueltig', 'huellkurve_ziel', 'geraet_huellkurven',   // 1.12 slices 4 and 5 (lane editor tools, envelopes)
   'szene_unbekannt',
   'muster_fehler', 'klang_unbekannt', 'muster_zeitlimit', 'muster_zu_gross',   // strudel-clip: a pattern that does not run, a sound the kit lacks
-  'noten_ton_grenze', 'noten_ueberlappen', 'noten_dehnung_grenze']);   // note editor: a target pitch beyond 24 semitones or outside MIDI 0..127
+  'noten_ton_grenze', 'noten_ueberlappen', 'noten_dehnung_grenze',
+  'noten_index_bereich', 'keine_noten_gewaehlt']);   // note editor: a target pitch beyond 24 semitones or outside MIDI 0..127; a wahl outside the clip or empty
 const C404 = new Set(['unbekannt', 'spur_unbekannt', 'clip_unbekannt', 'noten_unbekannt', 'sha_unbekannt', 'gruppe_unbekannt', 'ziel_unbekannt',
   'lane_unbekannt', 'return_unbekannt', 'insert_unbekannt', 'param_unbekannt', 'take_unbekannt', 'huellkurve_unbekannt',
   'kit_unbekannt', 'plugin_unbekannt', 'patch_unbekannt', 'richtung_unbekannt', 'preset_unbekannt', 'glied_unbekannt', 'variation_unbekannt',

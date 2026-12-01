@@ -736,9 +736,14 @@ export interface Kontext {
   // absent = no filter knob is known
   bkRegler?: (graph: string) => { namen: Record<string, string>; bereiche: ReglerBereiche } | null;
   musterMeldung?: (m: MusterMeldung) => void;
+  clipMeldung?: (m: ClipMeldung) => void;   // a command that creates a clip whose id the caller cannot know (noten_auslagern) reports it here
   // absolute project folder of the open project (absent in pure tests): commands that turn an absolute file path into a project-relative one
   ordner?: string;
   noteIdsAb?: number;   // fan-out of noten_neu (ADR 039): the notes carry drawn ids; the project note counter before the draw (see fuegeNotenEinMitIds)
+}
+/** The report of noten_auslagern: the new clip, where it came from, and how many notes the source clip holds afterwards (the caller's clips answer field). */
+export interface ClipMeldung {
+  befehl: 'noten_auslagern'; von_clip_id: string; clip_id: string; spur_id: string; noten_zahl: number; kopiert: boolean; quelle_noten_zahl: number;
 }
 export interface MusterMeldung {
   clip_id: string; spur_id: string; noten_zahl: number; takte: number; loop_beats: number | null;

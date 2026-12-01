@@ -9,6 +9,7 @@ import { musterZiele } from './pattern_targets.ts';
 import { wendeMusterAn, musterAbdruck, type KitKlang } from './pattern_clip.ts';
 import { clipAusMusterJam, clipAusMusterEntwurf } from './jam_loop.ts';
 import { entknuepfe, kopiereInhalt } from './verbund.ts';
+import { WahlFehler, pruefeWahl, waehle } from './notes_choice.ts';
 import { rasteEin } from '../public/harmonie.js';
 import {
   ROLL_RASTER, rasterBeatsRolle, quantisiereNoten, humanisiereNoten,
@@ -42,6 +43,64 @@ function werkzeugSchreibe(clip: MidiClip, aender: Map<string, Partial<Note>>): v
   clip.noten = clip.noten.map((n) => { const f = aender.get(n.id); return f === undefined ? n : { ...n, ...f }; });
 }
 const STRAIGHT_RASTER = ['1/32', '1/16', '1/8', '1/4'];
+
+// The selection of a command (`wahl`, see notes_choice.ts) as positions in clip.noten; a refusal of the selector is a refusal of the command.
+function wahlPositionen(clip: MidiClip, roh: unknown): number[] {
+  try { return waehle(clip.noten, pruefeWahl(roh)); } catch (e) { if (e instanceof WahlFehler) return ab(e.grund, e.detail); throw e; }
+}
+// `verschiebe` of noten_aendern: relative changes of the selected notes. ton and vel are whole numbers (semitones, velocity steps), beat and laenge are
+// beats; a zero is refused (it would change nothing).
+const VERSCHIEBE = ['ton', 'beat', 'vel', 'laenge'] as const;
+type Verschiebe = Partial<Record<(typeof VERSCHIEBE)[number], number>>;
+function verschiebeArg(roh: unknown): Verschiebe {
+  if (!istObjekt(roh)) return ab('argument_ungueltig', `verschiebe: an object expected (${VERSCHIEBE.join(', ')})`);
+  erlaube(roh as Args, ...VERSCHIEBE);
+  const v: Verschiebe = {};
+  for (const k of VERSCHIEBE) {
+    const x = roh[k];
+    if (x === undefined) continue;
+    if (!zahlOk(x) || x === 0 || ((k === 'ton' || k === 'vel') && !Number.isInteger(x)) || Math.abs(x) > (k === 'ton' || k === 'vel' ? 127 : MAX_BEAT)) {
+      ab('argument_ungueltig', `verschiebe.${k}: ${k === 'ton' || k === 'vel' ? 'whole ' : ''}number other than 0 expected`);
+    }
+    v[k] = x;
+  }
+  if (Object.keys(v).length === 0) ab('argument_ungueltig', `verschiebe: give at least one of ${VERSCHIEBE.join(', ')}`);
+  return v;
+}
+// noten_aendern with `wahl`: `setze` (absolute fields, as the entries of `noten`) and/or `verschiebe` on every selected note. The result of every note must
+// stay valid (ton 0..127, vel 1..127, beat 0..MAX_BEAT, laenge above 0): one note out of range refuses the whole command and names the note.
+function aendereGewaehlt(clip: MidiClip, a: Args): void {
+  if (a.noten !== undefined) ab('argument_ungueltig', 'noten and wahl are exclusive: give the notes by id (noten) or by selection (wahl)');
+  if (a.setze === undefined && a.verschiebe === undefined) ab('argument_ungueltig', 'wahl: give setze (new values) and/or verschiebe (relative change)');
+  let f: Partial<Note> = {}, weg: ('chance' | 'wdh' | 'versatz' | 'spalte' | 'platz')[] = [];
+  if (a.setze !== undefined) {
+    if (!istObjekt(a.setze)) ab('argument_ungueltig', 'setze: an object of note fields expected');
+    erlaube(a.setze as Args, 'beat', 'laenge', 'ton', 'vel', 'chance', 'wdh', 'versatz', 'spalte', 'platz');
+    ({ f, weg } = notenFelder(a.setze as Args, 'setze', true));
+    if (Object.keys(f).length === 0 && weg.length === 0) ab('argument_ungueltig', 'setze: no field given');
+  }
+  const v = a.verschiebe === undefined ? {} : verschiebeArg(a.verschiebe);
+  for (const k of VERSCHIEBE) if (v[k] !== undefined && f[k] !== undefined) ab('argument_ungueltig', `${k}: in setze and in verschiebe, give one`);
+  const pos = wahlPositionen(clip, a.wahl);
+  const neu = pos.map((k) => {
+    const n: Note = { ...clip.noten[k], ...f };
+    for (const w of weg) delete n[w];
+    if (v.ton !== undefined) n.ton += v.ton;
+    if (v.vel !== undefined) n.vel += v.vel;
+    if (v.beat !== undefined) n.beat = runde9(n.beat + v.beat);
+    if (v.laenge !== undefined) n.laenge = runde9(n.laenge + v.laenge);
+    const raus = (wert: string, bereich: string): never => ab('argument_ungueltig', `${n.id}: ${wert} is outside ${bereich}`);
+    if (n.ton < 0 || n.ton > 127) raus(`ton ${n.ton}`, '0..127');
+    if (n.vel < 1 || n.vel > 127) raus(`vel ${n.vel}`, '1..127');
+    if (n.beat < 0 || n.beat > MAX_BEAT) raus(`beat ${n.beat}`, `0..${MAX_BEAT}`);
+    if (!(n.laenge > 0) || n.laenge > MAX_BEAT) raus(`laenge ${n.laenge}`, `above 0 and up to ${MAX_BEAT}`);
+    return n;
+  });
+  // a changed note is a new object, the old one stays untouched (the fast note path shares unchanged notes with the state before)
+  const neueListe = clip.noten.slice();
+  pos.forEach((k, i) => { neueListe[k] = neu[i]; });
+  clip.noten = neueListe;
+}
 
 export const CLIP = {
   clip_neu(p, a) {
@@ -502,10 +561,15 @@ export const CLIP = {
     if (ctx.noteIdsAb !== undefined) fuegeNotenEinMitIds(p, clip, roh, ctx.noteIdsAb); else fuegeNotenEin(p, clip, roh);
   },
 
+  // Change notes of a clip in place (ids and the clip stay). Two forms, exclusive: `noten` = a list of {id, fields...}; or `wahl` (a selection, see
+  // notes_choice.ts) with `setze` {fields} (new values) and/or `verschiebe` {ton, beat, vel, laenge} (relative: ton in semitones, vel in steps, beat and laenge
+  // in beats) on every selected note.
   noten_aendern(p, a) {
-    erlaube(a, 'clip_id', 'noten');
+    erlaube(a, 'clip_id', 'noten', 'wahl', 'setze', 'verschiebe');
     const id = idArg(a, 'clip_id');
     const clip = midiVon(clipVon(p, id).clip, id);
+    if (a.wahl !== undefined) return aendereGewaehlt(clip, a);
+    if (a.setze !== undefined || a.verschiebe !== undefined) ab('argument_ungueltig', 'setze and verschiebe go with wahl (the selection of the notes)');
     const roh = listeArg(a, 'noten');
     const nachId = new Map(clip.noten.map((n, k) => [n.id, k] as const));  // linear statt find je Note (S2-Integration Slice 1)
     const aenderungen = roh.map((r, i) => {
@@ -570,10 +634,51 @@ export const CLIP = {
     werkzeugSchreibe(clip, aender);
   },
 
+  // Extract the selected notes (wahl, required) of a MIDI clip into a NEW clip on another instrument track, in one command. The new clip has the timing of the
+  // source (start_beat, laenge_beats, loop_beats; ziel_beat sets another start), the name of the source (name sets another), the same note ids and fields, and
+  // ruht and the row settings (zeilen) of the moved pitches; muster, verbund, fx, seq and envelopes stay with the source. The source clip keeps its id and
+  // loses the notes (kopieren: true leaves it as it was); a linked source leaves its pattern first (ADR 039), as a move of a MIDI clip does.
+  // ctx.clipMeldung reports the new clip id (it is not known to the caller before).
+  noten_auslagern(p, a, ctx) {
+    erlaube(a, 'clip_id', 'wahl', 'spur_id', 'kopieren', 'ziel_beat', 'name');
+    const id = idArg(a, 'clip_id');
+    const { spur, clip } = clipVon(p, id);
+    const quelle = midiVon(clip, id);
+    const ziel = spurVon(p, idArg(a, 'spur_id'));
+    if (ziel === spur) ab('argument_ungueltig', 'spur_id: another track than the one of the clip expected');
+    if (ziel.art === 'audio') ab('spur_art', `a MIDI clip cannot go to ${ziel.art} track ${ziel.id}`);
+    const kopieren = flagge(a, 'kopieren', true) === true;
+    const zielBeat = zahl(a, 'ziel_beat', 0, MAX_BEAT, { opt: true });
+    const name = text(a, 'name', 80);
+    if (a.wahl === undefined) ab('argument_ungueltig', 'wahl: the selection of the notes to move is required (alle: true for every note)');
+    const pos = wahlPositionen(quelle, a.wahl);
+    const gewaehlt = pos.map((k) => structuredClone(quelle.noten[k]));
+    const toene = new Set(gewaehlt.map((n) => String(n.ton)));
+    const zeilen = Object.fromEntries(Object.entries(quelle.zeilen ?? {}).filter(([t]) => toene.has(t)).map(([t, z]) => [t, structuredClone(z)]));
+    const neu: MidiClip = { id: neueId(p, 'clip'), art: 'midi', name: name ?? quelle.name, start_beat: zielBeat ?? quelle.start_beat,
+      laenge_beats: quelle.laenge_beats, ...(quelle.loop_beats != null ? { loop_beats: quelle.loop_beats } : {}), noten: gewaehlt,
+      ...(quelle.ruht ? { ruht: true as const } : {}), ...(Object.keys(zeilen).length ? { zeilen } : {}) };
+    if (!kopieren) {
+      entknuepfe(spur, quelle);
+      const weg = new Set(pos);
+      quelle.noten = quelle.noten.filter((_, k) => !weg.has(k));
+    }
+    ziel.clips.push(neu);
+    ctx.clipMeldung?.({ befehl: 'noten_auslagern', von_clip_id: id, clip_id: neu.id, spur_id: ziel.id, noten_zahl: gewaehlt.length, kopiert: kopieren,
+      quelle_noten_zahl: quelle.noten.length });
+  },
+
+  // Delete notes: `ids` (note ids) or `wahl` (a selection, see notes_choice.ts), exclusive. The clip stays, even when it ends up empty.
   noten_loeschen(p, a) {
-    erlaube(a, 'clip_id', 'ids');
+    erlaube(a, 'clip_id', 'ids', 'wahl');
     const id = idArg(a, 'clip_id');
     const clip = midiVon(clipVon(p, id).clip, id);
+    if (a.wahl !== undefined) {
+      if (a.ids !== undefined) ab('argument_ungueltig', 'ids and wahl are exclusive');
+      const weg = new Set(wahlPositionen(clip, a.wahl));
+      clip.noten = clip.noten.filter((_, k) => !weg.has(k));
+      return;
+    }
     const ids = listeArg(a, 'ids');
     const da = new Set(clip.noten.map((x) => x.id)), weg = new Set<string>();   // linear statt some/includes je Note (S2-Integration Slice 1)
     for (const n of ids) { if (typeof n !== 'string' || !da.has(n)) ab('noten_unbekannt', String(n)); weg.add(n as string); }

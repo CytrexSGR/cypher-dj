@@ -212,3 +212,51 @@ def test_aenderung_am_gate_seit_rot_eskaliert_test_aenderung_nicht(tmp_path):
     geaendert.remove("djk/tools/alles.sh")
     esk, suites, dateien, _ = betroffen.plane(geaendert)
     assert not esk and "hand" in (set(suites) | set(dateien))   # without it: the suites the change touches
+
+
+def sichere_mit_betr(tmp, sha, summary, betr, ruhig=None):
+    """Like sichere(), but the result folder also holds rerun/betr/<suite>.txt (the first run's failed test files) and ruhig-N/rerun/betr/ui-ruhig-N.txt."""
+    z = tmp / "erg"
+    (z / "rerun" / "betr").mkdir(parents=True, exist_ok=True)
+    for suite, zeilen in betr.items():
+        (z / "rerun" / "betr" / f"{suite}.txt").write_text("".join(f"{x}\n" for x in zeilen))
+    for n, zeilen in (ruhig or {}).items():
+        (z / f"ruhig-{n}" / "rerun" / "betr").mkdir(parents=True, exist_ok=True)
+        (z / f"ruhig-{n}" / "rerun" / "betr" / f"ui-ruhig-{n}.txt").write_text("".join(f"{x}\n" for x in zeilen))
+    sichere(tmp, tmp / "g", sha, "delta", "ref1", summary=summary, rot=tmp / "rot")
+    return tmp / "rot" / f"{sha}.dateien"
+
+
+def test_rot_marker_nennt_die_fehlgeschlagenen_dateien_je_suite(tmp_path):
+    abs_pfad = "/home/x/work/hostexecutor/djk/ui/tests/a.test.mjs"
+    d = sichere_mit_betr(tmp_path, "r1", rot_summary("py-contract", "ui-seite", "ui-ruhig-2", "ui-ruhig-3"),
+                         {"py-contract": ["tests/test_schemas.py"], "ui-seite": [abs_pfad, "/w/djk/ui/tests/b.test.mjs"]},
+                         ruhig={2: ["/w/djk/ui/tests/q1.test.mjs"], 3: ["/w/djk/ui/tests/q2.test.mjs"]})
+    zeilen = sorted(d.read_text().splitlines())
+    # MUST be listed: the files, relative to the suite folder, the quiet packages as ui-ruhig
+    assert zeilen == sorted(["py-contract\ttests/test_schemas.py", "ui-seite\ttests/a.test.mjs", "ui-seite\ttests/b.test.mjs",
+                             "ui-ruhig\ttests/q1.test.mjs", "ui-ruhig\ttests/q2.test.mjs"])
+    # the marker itself is unchanged and gruene_basis still reads it
+    assert (tmp_path / "rot" / "r1").read_text().split()[-1] == "suites=py-contract,ui-ruhig,ui-seite"
+
+
+def test_dateien_nur_fuer_suites_die_rot_waren_und_nie_ohne_inhalt(tmp_path):
+    # must NOT be listed: a suite that is not among the failing ones (it was flaky: passed on the rerun), and no file at all when nothing is left
+    d = sichere_mit_betr(tmp_path, "r2", rot_summary("py-tools"), {"flakysuite": ["/w/djk/ui/tests/x.test.mjs"], "py-tools": []})
+    assert not d.exists()
+    d = sichere_mit_betr(tmp_path, "r3", rot_summary("py-tools", "core"), {"flakysuite": ["/w/djk/ui/tests/x.test.mjs"], "ui-seite": ["/w/djk/ui/tests/y.test.mjs"]})
+    assert not d.exists()   # core (ctest) has no file list: it stays a whole suite; the others were not red
+
+
+def test_dateien_werden_mit_dem_marker_aufgeraeumt(tmp_path):
+    r = tmp_path / "rot"
+    r.mkdir()
+    for i in range(55):
+        (r / f"old{i:02d}").write_text("x")
+        (r / f"old{i:02d}.dateien").write_text("x")
+        os.utime(r / f"old{i:02d}", (1000 + i, 1000 + i))
+        os.utime(r / f"old{i:02d}.dateien", (1000 + i, 1000 + i))
+    d = sichere_mit_betr(tmp_path, "neu", rot_summary("py-contract"), {"py-contract": ["tests/test_schemas.py"]})
+    names = {p.name for p in r.iterdir()}
+    assert d.exists() and "old00" not in names and "old00.dateien" not in names and "old54" in names and "old54.dateien" in names
+    assert sum(1 for n in names if not n.endswith(".dateien")) == 50

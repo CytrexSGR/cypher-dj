@@ -1,7 +1,10 @@
 """Pool planning of alles.sh: start order (long suites first), the suite set, hand shares instance g with shard g."""
+import os
 import re
 import subprocess
 from pathlib import Path
+
+import pytest
 
 SKRIPT = Path(__file__).resolve().parents[1] / "alles.sh"
 QUELLE = SKRIPT.read_text()
@@ -98,3 +101,39 @@ def test_rerun_with_an_empty_plan_runs_nothing(tmp_path):
 def test_rerun_of_hand_and_shard_g_takes_the_instance_g_lock():
     f = re.search(r"^lauf_nochmal\(\) \{.*?^\}", QUELLE, re.S | re.M).group(0)
     assert re.search(r'hand\|ui-seriell-g\) exec 6>"\$ZIEL/\.inst-g\.lock"; flock 6', f)   # the same lock as lauf_eine: g is one test instance
+
+
+def _alles_auch(tmp_path, dateien_text, auch):
+    """alles.sh --betroffen HEAD --auch <auch> --auch-dateien <file> with a stub node that prints its arguments; the tree must hold no tracked change."""
+    repo = SKRIPT.parents[2]
+    if subprocess.run(["git", "diff", "--quiet", "HEAD"], cwd=repo).returncode != 0:
+        pytest.skip("tracked changes in the tree: --betroffen HEAD would select them")
+    node = tmp_path / "bin" / "node"
+    node.parent.mkdir()
+    node.write_text('#!/bin/bash\necho "ARGS $*"\necho "# pass 1"; echo "# fail 0"; echo "# skipped 0"\n')
+    node.chmod(0o755)
+    f = tmp_path / "auch-dateien"
+    f.write_text(dateien_text)
+    ziel = tmp_path / "ziel"
+    env = {k: v for k, v in os.environ.items() if k not in ("BETR", "ZIEL", "REPO", "PW_SCHLOSS")}
+    env["PATH"] = f"{node.parent}:{env['PATH']}"
+    r = subprocess.run(["bash", str(SKRIPT), "--betroffen", "HEAD", "--auch", auch, "--auch-dateien", str(f), "--ohne-ruhig", "--ziel", str(ziel)],
+                       capture_output=True, text=True, env=env, timeout=100)
+    return r, ziel
+
+
+def test_auch_with_a_file_list_runs_only_those_files_and_a_suite_without_one_runs_whole(tmp_path):
+    r, ziel = _alles_auch(tmp_path, "hand\ttests/audit_warte_langsam.test.mjs\n", "hand,ui-seite")
+    assert r.returncode == 0, r.stdout + r.stderr
+    # MUST: the suite with a listed file runs that file only; the plan names it
+    assert "tests/audit_wait_langsam.test.mjs" in (ziel / "hand.log").read_text() and (ziel / "hand.log").read_text().count(".test.mjs") == 1
+    assert "AUCHDATEIEN hand 1" in (ziel / "betroffen.txt").read_text()
+    # must NOT: a suite named in --auch without files stays a whole suite (many files)
+    assert (ziel / "ui-seite.log").read_text().count(".test.mjs") > 20 and "AUCHDATEIEN ui-seite" not in (ziel / "betroffen.txt").read_text()
+
+
+def test_auch_with_a_stale_file_runs_the_whole_suite(tmp_path):
+    # must NOT narrow: a listed file that no longer exists makes the suite run whole
+    r, ziel = _alles_auch(tmp_path, "hand\ttests/gibt_es_nicht.test.mjs\n", "hand")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (ziel / "hand.log").read_text().count(".test.mjs") > 5 and "AUCHDATEIEN" not in (ziel / "betroffen.txt").read_text()

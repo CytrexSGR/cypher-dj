@@ -100,13 +100,15 @@ exit 0
 """
 
 
-def pakete(tmp_path, modus, *extra, m="4"):
+def pakete(tmp_path, modus, *extra, m="4", plan=None):
     stub = tmp_path / "stub.sh"
     stub.write_text(STUB)
     stub.chmod(0o755)
     ziel = tmp_path / "ergebnis"
     ziel.mkdir(exist_ok=True)
     (ziel / "SUMMARY.md").write_text("# pool\n")   # the pool's folder: it ran, it only holds no suite in this test
+    if plan is not None:
+        (ziel / "betroffen.txt").write_text(plan)   # the selection the pool step wrote (alles.sh --betroffen)
     env = {**os.environ, "RUHIG_CONTAINER": str(stub), "STUB_LOG": str(tmp_path / "log"), "STUB_ARGS": str(tmp_path / "args"), "STUB_MODUS": modus, "RUHIG_PAKETE": m}
     t0 = time.time()
     r = subprocess.run(["bash", str(PAKETE), str(ziel), *extra], env=env, capture_output=True, text=True, timeout=120)
@@ -124,6 +126,37 @@ def test_all_packages_start_at_once_each_with_a_cpu_cap_and_its_own_folder(tmp_p
     args = sorted((tmp_path / "args").read_text().splitlines())
     for n in range(1, 6):
         assert f"djk/tools/alles.sh --paket {n}/4 --betroffen abc123 --ziel {ziel}/ruhig-{n}" in args
+
+
+def test_no_container_starts_when_the_selection_names_no_quiet_suite(tmp_path):
+    # MUST skip: a hand and a py-tools selection touches nothing timing-sensitive
+    r, ziel, _ = pakete(tmp_path, "gruen", "--betroffen", "abc123", plan="SUITE py-tools 1\nDATEIEN hand 3\nDATEIEN ui-seriell-c 4\nSCHMAL 1\n")
+    assert r.returncode == 0 and "no quiet stage" in r.stdout
+    assert not (tmp_path / "log").exists() and (ziel / "SUMMARY.md").read_text() == "# pool\n" and (ziel / "ruhig-uebersprungen").exists()
+
+
+@pytest.mark.parametrize("plan", [
+    "ESKALATION the gate itself changed\n",
+    "SUITE py-tools 1\nDATEIEN ui-ruhig 2\n",
+    "SUITE core 1\n",
+    "DATEIEN generator-ruhig 1\n",
+    "DATEIEN hand 3\nAUCH ui-ruhig-2\n",
+    "DATEIEN hand 3\nAUCHDATEIEN ui-ruhig 2\n",
+    "SUITE core-ruhig 1\n",
+])
+def test_the_quiet_stage_runs_when_the_selection_may_touch_it(tmp_path, plan):
+    # must NOT skip: every case names a quiet suite or escalates
+    r, ziel, _ = pakete(tmp_path, "gruen", "--betroffen", "abc123", plan=plan)
+    assert len((tmp_path / "log").read_text().splitlines()) == 5 and not (ziel / "ruhig-uebersprungen").exists()
+
+
+def test_the_quiet_stage_runs_without_a_selection_file_or_without_betroffen(tmp_path):
+    # no betroffen.txt (the whole gate) and no --betroffen: never skipped
+    r, _, _ = pakete(tmp_path, "gruen", "--betroffen", "abc123")
+    assert len((tmp_path / "log").read_text().splitlines()) == 5
+    (tmp_path / "log").unlink()
+    r, _, _ = pakete(tmp_path, "gruen", plan="DATEIEN hand 3\n")
+    assert len((tmp_path / "log").read_text().splitlines()) == 5
 
 
 def test_the_merged_report_is_one_summary_and_green_when_every_package_is(tmp_path):

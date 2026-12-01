@@ -129,6 +129,8 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   muster_nicht_verfuegbar: 'this server cannot translate Strudel patterns',
   klang_unbekannt: 'a sound of the pattern is not in the kit of the track; the message lists the sounds the kit has',
   noten_unbekannt: 'that note does not exist',
+  noten_index_bereich: 'a note index of the selection is outside the clip: indexes run from 0 to the number of notes minus one',
+  keine_noten_gewaehlt: 'the selection picks no note of the clip: the detail says what the clip holds, correct the filter',
   id_belegt: 'that id was already given out',
   slot_belegt: 'both Surge slots are in use (1, 2)',
   kein_eingang: 'a track can only be armed with a recording input',

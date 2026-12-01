@@ -6,7 +6,7 @@ import { type Anfrage, ausCache, uebersetzeAusCache, vorlauf } from './pattern_r
 import { type Projekt, type Warp, sucheClip } from '../../project/model.ts';
 import { aendere } from '../../project/history.ts';
 import type { Quelle } from './core_path.ts';
-import { type MusterMeldung, fuehreListeAus } from '../../project/commands.ts';
+import { type MusterMeldung, type ClipMeldung, fuehreListeAus } from '../../project/commands.ts';
 import { surgeBereich } from './surge.ts';
 import { ankunftBefehle, klingtGerade } from '../../project/warp_analysis.ts';
 import { geraetFx } from '../../devices_parameter.ts';
@@ -47,6 +47,7 @@ export function aendern(this: ProjSitzung, d: Koerper, quelle: Quelle, erwartet?
     const { befehle, quellen, hinweise, wuensche } = this.loeseQuellenAuf(d.befehle, o.projekt);
     const alt = o.projekt;
     const musterBerichte: MusterMeldung[] = [];
+    const clipBerichte: ClipMeldung[] = [];
     if (befehle.length === 0) {                                   // Slice 3a: alles war ein warp_auto, das nur eine Analyse anstieß
       this.starteAnalysen(o, quelle, wuensche, alt);
       return { code: 200, j: { rev: alt.rev, projekt: alt, hinweise } };
@@ -64,6 +65,7 @@ export function aendern(this: ProjSitzung, d: Koerper, quelle: Quelle, erwartet?
     this.pruefeRev(o, d.rev);
     // quelle: Herkunft für spur_neu (Spec 6.22)
     const probe = fuehreListeAus(o.projekt, befehle, { ...aenderOptionen.call(this, o, quelle), musterMeldung: (m) => musterBerichte.push(m),
+      clipMeldung: (m) => clipBerichte.push(m),
       ...(surgeIst ? { surgeIst: surgeIst.ist, surgeFilter1An: surgeIst.filter1An } : {}) });
     if (probe.vor.length === 0) {
       this.starteAnalysen(o, quelle, wuensche, alt);
@@ -103,9 +105,12 @@ export function aendern(this: ProjSitzung, d: Koerper, quelle: Quelle, erwartet?
     if (antwort.code === 200) this.starteAnalysen(o, quelle, wuensche, alt);
     const stufen = antwort.code === 200 ? await this.stromKompLiveAus(alt, o.projekt) : [];
     const alle = antwort.code === 200 ? [...hinweise, ...(probe.hinweise ?? []), ...this.einsRueckweg(o, d.befehle, quelle), ...stufen] : hinweise;
-    const mitMuster = (j: object): object => (musterBerichte.length ? { ...j, muster: musterBerichte } : j);   // strudel-clip: one report per generated clip
-    return antwort.code === 200 && (alle.length || musterBerichte.length)
-      ? { code: 200, j: mitMuster(alle.length ? { ...(antwort.j as object), hinweise: alle } : (antwort.j as object)) } : antwort;
+    // strudel-clip: one report per generated clip (muster); noten_auslagern: one report per new clip (clips)
+    const mitBerichten = (j: object): object => ({
+      ...j, ...(musterBerichte.length ? { muster: musterBerichte } : {}), ...(clipBerichte.length ? { clips: clipBerichte } : {}),
+    });
+    return antwort.code === 200 && (alle.length || musterBerichte.length || clipBerichte.length)
+      ? { code: 200, j: mitBerichten(alle.length ? { ...(antwort.j as object), hinweise: alle } : (antwort.j as object)) } : antwort;
   });
 }
 

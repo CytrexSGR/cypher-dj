@@ -22,6 +22,17 @@ reach it through their imports (transitively, also across packages: a mock_core 
 A changed path that no suite and no test covers escalates to the whole gate. NICHTS is only for an allow list of proven irrelevant paths
 (.gitignore, licences, a deleted test file; documentation and *.md select the tests that name them, and nothing if no test does).
 A git error, an unknown --gegen ref or a missing merge base with origin/main ends with exit 2 and no plan.
+Entry points (all modes): a source that no test names or imports (djk/hand/hand_proj_clips.ts: the hand tests start hand.ts as a program and hand.ts
+imports the tool tables) no longer escalates when a source that imports it is named by path in a test (`'hand.ts'`): those tests run. A source that
+no importer's test names still escalates.
+--schmal (the quick job of a branch only, never the full job on main): for a source under djk/ui/areas/ the page tests are the ones that name it (by
+name or by path), the ones that import it directly and the ones that import a source that imports it (two steps), where the assembling modules
+(areas/server/areas.ts, server.ts, server_kopf.ts) do not count as a step: every test that starts the server reaches every area through them.
+Without --schmal the full import closure runs (about 150 of the 154 serial page tests for any change below areas/proj). A selection that was narrowed
+this way prints `SCHMAL <n> files` and the quick job records its green marker as basis=delta, so the full job on main still runs the wide selection.
+--auch-dateien FILE (with --auch): the failed test files of the red run this one builds on (lines `suite<TAB>path relative to the suite folder`, written by
+sichere_ergebnis.sh); a node or pytest suite named in --auch with at least one such existing file runs those files (plus its own selection) instead of
+the whole suite. Prints `AUCHDATEIEN <suite> <n>` for every suite handled that way; the others stay whole suites.
 Exit 0; 2 usage or git error.
 """
 import argparse
@@ -318,7 +329,143 @@ def suite_von(rel):
     return None
 
 
-def plane(dateien, ui_shards=None, auswahl_fn=schnell.auswahl_voll, zeilen_fn=None):
+def _einstieg_rx(name):
+    return re.compile(r"""[/'"`]""" + re.escape(name) + r"""['"`]""")
+
+
+def einstieg_tests(rel, importeure_fn=None):
+    """Node tests that run a source nobody names or imports, through a source that imports it: the tests that name an importer by path with its extension
+    (`'hand.ts'`: the hand tests start hand.ts, which imports every tool table). [] when no importer is named like that (the caller escalates)."""
+    imp = (importeure_fn or quell_importeure)([rel])
+    namen = {Path(p).name for p in imp if "/tests/" not in p and not schnell.ist_test(Path(p))}
+    rxs = [_einstieg_rx(n) for n in sorted(namen)]
+    if not rxs:
+        return []
+    return [t for t in schnell.node_tests_aller_pakete() if (txt := t.read_text(errors="ignore")) and any(rx.search(txt) for rx in rxs)]
+
+
+def auswahl_einstieg(dateien, basis_fn=schnell.auswahl_voll, importeure_fn=None):
+    """Like schnell.auswahl_voll, but a gap in a node area is closed through the entry points that import the source (einstieg_tests) before it escalates."""
+    node, py, kern, luecken = basis_fn(dateien)
+    rest = []
+    for rel in luecken:
+        b = schnell.bereich(rel)
+        ts = einstieg_tests(rel, importeure_fn) if b and b[0] == "node" else []
+        for t in ts:
+            w = schnell.wurzel_von(t)
+            if w:
+                node.setdefault(w, set()).add(t)
+        if not ts:
+            rest.append(rel)
+    return node, py, kern, rest
+
+
+SCHMAL_WURZEL = "djk/ui/areas/"
+# modules that only assemble the areas: every test that starts the server imports them, so they are no step of the narrow import chain
+SCHMAL_NABEN = ("djk/ui/areas/server/areas.ts", "djk/ui/server.ts", "djk/ui/server_kopf.ts")
+SCHMAL_TIEFE = 2
+_rueck = {}
+schmal_notiz = []     # (rel, narrow count, wide count) of the last auswahl_schmal call
+
+
+def import_rueck():
+    """{file: set of files that import it directly} over the code files under djk/ (outside djk/core), tests included, read once per repo."""
+    if schnell.REPO not in _rueck:
+        _rueck.clear()
+        r = {}
+        for p in code_korpus():
+            if p.endswith(schnell.JS_ENDUNG):
+                for k in schnell.direkte_importe(str(schnell.REPO / p)):
+                    r.setdefault(k, set()).add(str(schnell.REPO / p))
+        _rueck[schnell.REPO] = r
+    return _rueck[schnell.REPO]
+
+
+def schmal_tests(rel, rueck=None, tiefe=SCHMAL_TIEFE, naben=SCHMAL_NABEN):
+    """Page tests the narrow selection runs for a changed source below djk/ui/areas/: named (word, path or file name of the source), importing it directly,
+    or importing a source that imports it (`tiefe` steps, the assembling modules `naben` are no step). Set of absolute paths."""
+    rueck = import_rueck() if rueck is None else rueck
+    start = str(schnell.REPO / rel)
+    gesehen, front = {start}, {start}
+    nabenpfade = tuple(str(schnell.REPO / n) for n in naben)
+    for _ in range(tiefe):
+        neu = set()
+        for x in front:
+            for p in rueck.get(x, ()):
+                if p not in gesehen and p not in nabenpfade:
+                    gesehen.add(p)
+                    neu.add(p)
+        front = neu
+    tests = {Path(p) for p in gesehen if schnell.ist_test(Path(p)) and p != start}
+    ui = schnell.DJK / "ui"
+    stamm = Path(rel).name.split(".")[0]
+    alle = schnell.test_dateien(ui, "*.test.mjs") + schnell.test_dateien(ui, "*.test.ts")
+    tests |= set(schnell.nennt(alle, stamm)) if len(stamm) >= 4 else set()
+    tests |= set(schnell.nennt_pfad(alle, stamm))
+    tests |= {t for t in alle if t.name.split(".")[0] in (stamm, "test_" + stamm)}
+    return tests
+
+
+def auswahl_schmal(dateien, basis_fn=auswahl_einstieg):
+    """auswahl_einstieg, but a source below djk/ui/areas/ gets the narrow page test set (schmal_tests) when it is not empty."""
+    schmal_notiz.clear()
+    eigene = [r for r in dateien if r.startswith(SCHMAL_WURZEL) and r.endswith(schnell.JS_ENDUNG) and not schnell.ist_test(Path(r))
+              and (schnell.REPO / r).is_file()]
+    node, py, kern, luecken = basis_fn([r for r in dateien if r not in eigene])
+    for rel in eigene:
+        eng = schmal_tests(rel)
+        breit = {t for ts in basis_fn([rel])[0].values() for t in ts}
+        if not eng:
+            n2, p2, k2, l2 = basis_fn([rel])      # nothing close: the wide rule decides (or escalates)
+            for w, ts in n2.items():
+                node.setdefault(w, set()).update(ts)
+            luecken += l2
+            continue
+        for t in eng:
+            node.setdefault(schnell.wurzel_von(t) or schnell.DJK / "ui", set()).add(t)
+        if len(eng) < len(breit):
+            schmal_notiz.append((rel, len(eng), len(breit)))
+    return node, py, kern, luecken
+
+
+def suite_ordner(suite):
+    """Folder of a node or pytest suite (None for the others): where the test file paths of --auch-dateien are relative to."""
+    if suite in ("ui-seite", "ui-ruhig") or suite.startswith("ui-seriell-"):
+        return DJK / "ui"
+    for ordner, name in NODE_SUITE.items():
+        if name == suite:
+            return DJK / ordner
+    if suite.startswith("py-"):
+        return DJK / ("hosts/carla" if suite == "py-carla" else suite[3:])
+    return None
+
+
+def lies_auch_dateien(pfad, suites):
+    """-> {suite: set of paths relative to the suite folder}: the failed test files of the red run (lines `suite<TAB>path`) for the suites named in `suites`.
+    A suite with a file that does not exist (any more) or is no test file of its kind is left out completely: it runs whole."""
+    roh = {}
+    try:
+        zeilen = Path(pfad).read_text().splitlines()
+    except OSError:
+        return {}
+    for z in zeilen:
+        teile = z.split("\t")
+        if len(teile) == 2 and teile[0] in suites:
+            roh.setdefault(teile[0], set()).add(teile[1])
+    aus = {}
+    for s, fs in roh.items():
+        w = suite_ordner(s)
+        if w is None:
+            continue
+        py = s.startswith("py-")
+        ok = all(not f.startswith("/") and ".." not in f.split("/") and (w / f).is_file()
+                 and (Path(f).name.startswith("test_") and f.endswith(".py") if py else TEST_DATEI_RX.match(Path(f).name) is not None) for f in fs)
+        if ok:
+            aus[s] = fs
+    return aus
+
+
+def plane(dateien, ui_shards=None, auswahl_fn=auswahl_einstieg, zeilen_fn=None):
     """-> (eskalation, suites, dateien, nichts). eskalation: list of reasons; suites: set; dateien: {suite: set of paths relative to the suite folder}.
     zeilen_fn(rel) gives the changed lines of a test list (see git_zeilen); without it a changed test list escalates."""
     if zeilen_fn:
@@ -461,13 +608,21 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--gegen", default=None)
     ap.add_argument("--ziel", default=None)
+    ap.add_argument("--schmal", action="store_true")
+    ap.add_argument("--auch", default="")
+    ap.add_argument("--auch-dateien", default=None)
     a = ap.parse_args(argv)
     ref = schnell.basis(a.gegen)
     dateien = schnell.geaendert(ref)
-    gruende, suites, datei, nichts = plane(dateien, zeilen_fn=git_zeilen(ref))
+    gruende, suites, datei, nichts = plane(dateien, zeilen_fn=git_zeilen(ref), auswahl_fn=auswahl_schmal if a.schmal else auswahl_einstieg)
     if gruende:
         print("ESKALATION " + "; ".join(gruende[:3]) + (f" (+{len(gruende) - 3} more)" if len(gruende) > 3 else ""))
         return 0
+    auch = {}
+    if a.auch_dateien:
+        auch = {s: fs for s, fs in lies_auch_dateien(a.auch_dateien, set(a.auch.split(","))).items() if s not in suites}
+        for s, fs in auch.items():
+            datei.setdefault(s, set()).update(fs)
     for s in sorted(suites):
         print(f"SUITE {s}")
     for s in sorted(datei):
@@ -475,6 +630,10 @@ def main(argv=None):
         if a.ziel:
             Path(a.ziel).mkdir(parents=True, exist_ok=True)
             Path(a.ziel, f"{s}.txt").write_text("".join(f + "\n" for f in sorted(datei[s])))
+    for s in sorted(auch):
+        print(f"AUCHDATEIEN {s} {len(auch[s])}")
+    if a.schmal and schmal_notiz:
+        print(f"SCHMAL {len(schmal_notiz)} files: " + ", ".join(f"{Path(r).name} {e}/{b}" for r, e, b in schmal_notiz[:6]))
     for n in nichts:
         print(f"NICHTS {n}")
     return 0

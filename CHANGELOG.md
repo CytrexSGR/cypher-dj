@@ -3,6 +3,33 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-01, thirty-first update (source only, no new package)
+
+**Agent**
+- New reference `references/strudel.md` in the `djk-live` skill: the Strudel dialect of this studio in 390 lines. Where a
+  pattern runs (live streams, jam tracks, PRODUCTION clips), which functions work and which are refused or silently
+  do nothing, the kit sounds, which fields reach a knob or a send and which are deaf, ten patterns that play as written
+  and the five most common mistakes with the refusal an agent sees. `djk-jam` and `djk-craft` link to it, and the
+  Hermes profile `music` installs it with the skills. Every example is run by the studio's own evaluator and mapping
+  code (`djk/tools/craft/check_strudel_ref.mjs`); its test runs in the fast tier. The "frozen randomness" wording of the
+  jam and craft skills now says what happens: 16 bars of random values, then an exact repeat.
+- Notes of a MIDI clip can be edited in place: a selection `wahl` (ids, index, pitch, beat, velocity or ranges of them)
+  picks notes for `noten_aendern` (absolute values or relative shifts) and `noten_loeschen`; a selection that picks
+  nothing is refused (`keine_noten_gewaehlt`), never a silent no-op. The new command `noten_auslagern` moves or copies
+  the selected notes into a new clip on another track in one call, keeping note ids; moving one voice to its own track
+  took 37 commands before. `proj_noten` reads MIDI clips too, and moving a clip to another track with `clip_aendern`
+  (id kept) is documented.
+- `proj_lautheit` answers a loudness curve: LUFS and true peak per window of bars for every track, group, return and
+  the master from one render per strip. Renders run two at a time (about 1.8 times faster on an 18-track project), and
+  a track that is silent because its clip rests is reported with the reason `ruht` instead of a render.
+- `proj_lage` takes `spuren` (only these strips) and `kompakt` (no EQ bands, knob values or pattern code): on an
+  18-track project the answer shrinks from 53 KB to 14 KB, or 3 KB for two tracks. `graphen` with a name lists every
+  knob with range, default and unit, and the new read-only tool `insert_info` describes every insert kind and its
+  values. 123 MCP tools.
+
+**Start page**
+- The start page says near the top that any MCP agent can work the studio, with the Hermes profile one script away.
+
 ## 2026-11-30, thirtieth update (source, and the CC0 work pack as a release download)
 
 **Sounds**

@@ -35,6 +35,9 @@ const renderAufrufe = (a) => (fs.existsSync(protokollDatei(a)) ? fs.readFileSync
 const MISCHUNG = (a) => ({ RENDER_ATTRAPPE_MISCHUNG: '1', RENDER_ATTRAPPE_PROTOKOLL: protokollDatei(a) });
 const tmpReste = () => fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith('djk-analyse-')).sort();
 const nurSchluessel = (x) => { const i = x.argv.indexOf('--nur-schluessel'); return i < 0 ? null : x.argv[i + 1]; };
+// the renders of one proj_lautheit call run side by side, so the protocol order is not the strip order: pick by content
+const einzelAufruf = (aufrufe, n) => aufrufe.find((x) => Object.entries(x.regler).filter(([k]) => k.endsWith('/mute')).every(([k, v]) => v === (k === `spur/${n}/mute` ? 0 : 1)));
+const summeAufruf = (aufrufe) => aufrufe.find((x) => Object.entries(x.regler).filter(([k]) => k.endsWith('/mute')).every(([, v]) => v === 0));
 const regeln = (x) => ({ regler: x.regler, nurSchluessel: nurSchluessel(x), trocken: x.argv.includes('--trocken-aus'), ohneZustand: x.argv.includes('--ohne-zustand') });
 
 // stand-in of the analysis: peak from the WAV, everything else from the fixture
@@ -69,7 +72,7 @@ test('a track renders exactly as proj_lautheit renders it', async (t) => {
   assert.equal(l.code, 200, JSON.stringify(l.body));
   const alle = renderAufrufe(a);
   assert.equal(alle.length, 1 + 4);
-  assert.deepEqual(regeln(mein[0]), regeln(alle[1 + 1]), 'the s2 render of proj_lautheit has the same controls and key mask');
+  assert.deepEqual(regeln(mein[0]), regeln(einzelAufruf(alle.slice(1), 2)), 'the s2 render of proj_lautheit has the same controls and key mask');
   const s2 = l.body.spuren.find((s) => s.nr === 2);
   assert.ok(Math.abs(r.body.quelle.lautheit.lufs_i - s2.lufs_i) <= 0.05, `${r.body.quelle.lautheit.lufs_i} vs ${s2.lufs_i}`);
   assert.equal(typeof r.body.quelle.lautheit.lufs_s_max, 'number');
@@ -84,7 +87,7 @@ test('the master renders with the project controls like the loudness sum', async
   assert.equal(r.code, 200, JSON.stringify(r.body));
   const l = await mitUmgebung(MISCHUNG(a), () => ruf(() => a.ausgabe.lautheit({ von_beat: 0, bis_beat: 8 })));
   const alle = renderAufrufe(a);
-  assert.deepEqual(regeln(alle[0]), regeln(alle[1 + 2]), 'the sum render is the third of proj_lautheit');
+  assert.deepEqual(regeln(alle[0]), regeln(summeAufruf(alle.slice(1))), 'the sum render of proj_lautheit');
   assert.equal(r.body.quelle.name, 'Master');
   assert.ok(Math.abs(r.body.quelle.lautheit.lufs_i - l.body.summe.lufs_i) <= 0.05);
 });
@@ -102,8 +105,9 @@ test('a group and a return render with the group and return controls of proj_lau
   assert.equal(l.code, 200, JSON.stringify(l.body));
   const alle = renderAufrufe(a);
   assert.equal(alle.length, 2 + 5);
-  assert.deepEqual(regeln(alle[0]), regeln(alle[2 + 3]), 'group');
-  assert.deepEqual(regeln(alle[1]), regeln(alle[2 + 4]), 'return');
+  const spaeter = alle.slice(2).map(regeln);
+  assert.ok(spaeter.some((x) => JSON.stringify(x) === JSON.stringify(regeln(alle[0]))), 'group');
+  assert.ok(spaeter.some((x) => JSON.stringify(x) === JSON.stringify(regeln(alle[1]))), 'return');
   assert.equal(regeln(alle[1]).trocken, true);
 });
 

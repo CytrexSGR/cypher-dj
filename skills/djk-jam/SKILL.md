@@ -71,8 +71,9 @@ track by hand: ask before you send again with `ueberschreiben: true`.
 
 ## What a track cannot do
 
-- **No endless variation.** Randomness is frozen: `?`, `degradeBy` and `sometimes` are evaluated once and the result repeats
-  with the clip. Write the variation out in the pattern (a longer cycle, `<a b>` alternation) or in scenes.
+- **No endless variation.** `?`, `degradeBy` and `sometimes` differ from bar to bar, but the clip keeps 16 bars of them and then repeats
+  exactly. Write the variation out in the pattern (a longer cycle, `<a b>` alternation) or in scenes.
+- **The whole dialect** (functions, sounds, fields, patterns, common mistakes): skill `djk-live`, `references/strudel.md`.
 - **No sample functions** (`speed`, `begin`, `end`, `chop`).
 - **No `setcps`.** The tempo is the project's: `jam {neu: ..., tempo}` at the start, `proj_aendern` with `tempo_setzen` later.
 - **`room` and `delay` need a send.** A workbench module has no returns of its own, so these two sound only after the track has a send to a

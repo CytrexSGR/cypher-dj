@@ -10,6 +10,7 @@
 # run measured against>` (the 5th argument) and `suites=a,b` (the base suites listed under "Failing tests (gate)"; the packages ui-ruhig-N count as ui-ruhig). The next quick
 # run of the branch tests what changed since that commit plus those whole suites (gruene_basis.sh prints `<sha> rot <suites>`). No marker when no suite can be named
 # (a suite that did not run, a folder without result): that run then measures against the older basis. The newest 50 red markers are kept.
+# <sha>.dateien beside it names the failed test files (see below); the next quick run re-runs those files for a node or pytest suite instead of the whole suite.
 # The flaky list of the run (flaky.txt: suite, test) is appended to $CI_ERGEBNISSE/flaky-verlauf.txt, which is never cleaned: a test that shows up in 3 runs is the next one to fix.
 D=${1:-.ci-ergebnis}; N=${2:-lauf}; SHA=${3:-}; ART=${4:-full}; REF=${5:-}
 Z=${CI_ERGEBNISSE:-$HOME/cypherdj-ci/ci-ergebnis}
@@ -26,7 +27,19 @@ if [ -n "$SHA" ] && grep -q '^Result: RED' "$D/SUMMARY.md" 2>/dev/null && ! grep
   SU=$(awk '/^## /{f=($0 ~ /^## Failing tests \(gate\)/)} f && /^### /{sub(/^### /,""); print}' "$D/SUMMARY.md" | sed 's/^ui-ruhig-[0-9][0-9]*$/ui-ruhig/' | sort -u)
   if [ -n "$SU" ] && ! printf '%s\n' "$SU" | grep -qv '^[a-z0-9_-]*$'; then
     R=${CI_ROT:-$HOME/cypherdj-ci/rot}; mkdir -p "$R" && printf '%s\nbasis=%s\nref=%s\nsuites=%s\n' "$N" "$ART" "$REF" "$(printf '%s' "$SU" | paste -sd,)" > "$R/$SHA"
-    ls -t "$R" | tail -n +51 | sed "s#^#$R/#" | xargs -r rm -f
+    # the test files that failed in the first run (alles_report.py --rerun-plan wrote them to rerun/betr/<suite>.txt, the quiet page packages to ruhig-N/rerun/betr/ui-ruhig-N.txt):
+    # <sha>.dateien holds `suite<TAB>path relative to the suite folder`; the next quick run re-runs those files instead of the whole suite (alles.sh --auch-dateien).
+    # A suite without such a file (a capped rerun plan, a ctest or cargo suite) stays a whole suite there.
+    {
+      for f in "$D"/rerun/betr/*.txt "$D"/ruhig-*/rerun/betr/ui-ruhig-*.txt; do
+        [ -s "$f" ] || continue
+        su=$(basename "$f" .txt | sed 's/^ui-ruhig-[0-9][0-9]*$/ui-ruhig/')
+        printf '%s\n' "$SU" | grep -qx "$su" || continue
+        sed 's#^.*/\(tests/\)#\1#' "$f" | sed "s#^#$su\t#"
+      done
+    } | sort -u > "$R/$SHA.dateien"
+    [ -s "$R/$SHA.dateien" ] || rm -f "$R/$SHA.dateien"
+    ls -t "$R" | grep -v '\.dateien$' | tail -n +51 | while read -r old; do rm -f "$R/$old" "$R/$old.dateien"; done
   fi
 fi
 exit 0

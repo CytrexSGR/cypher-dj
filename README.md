@@ -4,6 +4,10 @@
 to four decks. The agent works the same controls you do: it builds tracks, routing and sounds, measures what it did, and
 every change it makes to a project is one undo step. You keep the last word.
 
+Bring your own agent: the studio is an MCP server, with six [skills](skills/) that teach the studio and the music.
+For [Hermes Agent](https://github.com/NousResearch/hermes-agent) there is a ready profile `music` that installs with one
+script and runs on any model ([`hermes/`](hermes/README.md)); Claude Code and other MCP clients take the same skills.
+
 Built in Germany by Andreas, a DJ, and Cypher, an AI agent (Claude models), since 19 September 2026. See
 [Who builds it](#who-builds-it).
 
@@ -18,7 +22,7 @@ Built in Germany by Andreas, a DJ, and Cypher, an AI agent (Claude models), sinc
 
 One real-time core in C++ and Rust keeps a single sample clock for everything: the decks, the pattern channels and
 the arrangement. The browser page and the agent sit on the same functions. The agent reaches them through an MCP
-server with 122 tools, so nearly everything you can click, it can do too (a few controls such as the headphone level stay
+server with 123 tools, so nearly everything you can click, it can do too (a few controls such as the headphone level stay
 in your hand), and anything it does shows up on your page. When it
 cannot do something it answers with a reason (for example `sidechain_zyklus` for a sidechain that would depend on
 itself) instead of guessing. When you grab a fader, your

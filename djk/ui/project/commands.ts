@@ -40,7 +40,9 @@ import { CONTAINER } from './commands_container.ts';
 import { AUDIO_NOTEN } from './commands_audio_notes.ts';
 import { JAM } from './commands_jam.ts';
 export { BefehlFehler, bereinigeGliedZiele, DUCK_DURCH_KICK_WERTE, laneStart, COMP_FADE_S, teileClipsAn, compFade } from './commands_helpers.ts';
-export type { ReglerAenderung, StiftAenderung, BefehlErgebnis, LaneHinweis, Befehl, PresetInhalt, MusterMeldung, PluginEintrag } from './commands_helpers.ts';
+export type {
+  ReglerAenderung, StiftAenderung, BefehlErgebnis, LaneHinweis, Befehl, PresetInhalt, MusterMeldung, ClipMeldung, PluginEintrag,
+} from './commands_helpers.ts';
 export { PRO_BEFEHL } from './commands_helpers.ts';
 
 mergeTabellen(PRO_BEFEHL, SPUR, CLIP, GRUPPE, INSERT, AUTO, TRANSPORT, SZENEN, TRACKER, LOOPDECK, CONTAINER, SESSION, AUDIO_NOTEN, JAM);
@@ -516,7 +518,8 @@ export function fuehreListeAus(projekt: Projekt, befehle: unknown[],
     presetLies?: Kontext['presetLies']; surgeBereich?: Kontext['surgeBereich']; surgeIst?: Kontext['surgeIst'];
     surgeFilter1An?: Kontext['surgeFilter1An']; surgePatchDa?: Kontext['surgePatchDa']; pluginDa?: Kontext['pluginDa'];
     pluginIndex?: Kontext['pluginIndex']; musterUebersetze?: Kontext['musterUebersetze']; kitKlaenge?: Kontext['kitKlaenge'];
-    bkRegler?: Kontext['bkRegler']; musterMeldung?: Kontext['musterMeldung']; geraetFx?: GeraetFxFn; steckfeldVon?: Kontext['steckfeldVon'];
+    bkRegler?: Kontext['bkRegler']; musterMeldung?: Kontext['musterMeldung']; clipMeldung?: Kontext['clipMeldung'];
+    geraetFx?: GeraetFxFn; steckfeldVon?: Kontext['steckfeldVon'];
     ordner?: Kontext['ordner'] } = {}): BefehlErgebnis {
   if (!Array.isArray(befehle) || befehle.length === 0) ab('argument_ungueltig', 'befehle: nicht leere Liste erwartet');
   if (!o.voll && befehle.every((b) => istLeicht(projekt, b))) return fuehreLeichtAus(projekt, befehle);
@@ -528,7 +531,8 @@ export function fuehreListeAus(projekt: Projekt, befehle: unknown[],
     ...(o.pluginDa ? { pluginDa: o.pluginDa } : {}), ...(o.pluginIndex ? { pluginIndex: o.pluginIndex } : {}),
     ...(o.musterUebersetze ? { musterUebersetze: o.musterUebersetze } : {}), ...(o.kitKlaenge ? { kitKlaenge: o.kitKlaenge } : {}),
     ...(o.bkRegler ? { bkRegler: o.bkRegler } : {}),
-    ...(o.musterMeldung ? { musterMeldung: o.musterMeldung } : {}), ...(o.steckfeldVon ? { steckfeldVon: o.steckfeldVon } : {}),
+    ...(o.musterMeldung ? { musterMeldung: o.musterMeldung } : {}), ...(o.clipMeldung ? { clipMeldung: o.clipMeldung } : {}),
+    ...(o.steckfeldVon ? { steckfeldVon: o.steckfeldVon } : {}),
     ...(o.ordner ? { ordner: o.ordner } : {}) };
   const hinweise: LaneHinweis[] = [];
   befehle.forEach((b, i) => {

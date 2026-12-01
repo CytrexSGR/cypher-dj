@@ -21,6 +21,16 @@ M=${RUHIG_PAKETE:-4}
 case "$M" in ''|*[!0-9]*|0) echo "ruhig_pakete: RUHIG_PAKETE must be a positive number, got '$M'" >&2; exit 2 ;; esac
 IM=${RUHIG_CONTAINER:-$HIER/im_container.sh}
 cd "$(cd "$TOOLS/../.." && pwd)" || exit 2
+# Nothing to do: a --betroffen run whose selection (betroffen.txt, written by the pool step) names no quiet suite starts no container (five containers cost
+# their start and the merge for nothing). Conservative: no selection file, an escalation, or any mention of core, ui-ruhig, core-ruhig, generator-ruhig
+# (a SUITE or DATEIEN line) or of a quiet suite in an AUCH line means the stage runs. The pool's SUMMARY.md stays as it is.
+case " $* " in *" --betroffen "*)
+  if [ -s "$ZIEL/betroffen.txt" ] && ! grep -qE '^ESKALATION|^(SUITE|DATEIEN) (core|core-ruhig|ui-ruhig|generator-ruhig)( |$)|^AUCH(DATEIEN)? .*ruhig' "$ZIEL/betroffen.txt"; then
+    echo "ruhig_pakete: the selection names no quiet suite: no quiet stage"
+    echo "no quiet suite selected" > "$ZIEL/ruhig-uebersprungen"
+    exit 0
+  fi ;;
+esac
 PIDS=()
 for n in $(seq 1 $((M + 1))); do
   rm -rf "${ZIEL:?}/ruhig-$n" "$ZIEL/ruhig-$n.out"

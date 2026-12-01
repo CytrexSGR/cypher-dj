@@ -19,7 +19,7 @@ const NAMEN = ['lage', 'bestand', 'laden', 'deck_start', 'deck_stopp', 'sprung',
   'studio', 'loops', 'rec', 'loop_klang', 'spur', 'bogen', 'spur_stopp', 'spuren', 'stille', 'szene', 'aufbau', 'mischung', 'stimme', 'pegel', 'graphen', 'graph', 'klang', 'instrumente', 'bibliothek', 'anschluss', 'stoebern', 'klaenge', 'bestand_karte', 'vorbereiten',
   'sets', 'set_zeige', 'set_lege', 'set_vorbereiten', 'tempo', 'ansage',
   'proj_liste', 'proj_neu', 'proj_oeffnen', 'proj_lage', 'proj_auto_zustand', 'proj_aendern', 'proj_undo', 'proj_redo', 'proj_verlauf', 'proj_transport', 'proj_freeze', 'proj_export', 'proj_export_spuren', 'proj_lautheit', 'geraete_lage', 'proj_aufnahme', 'proj_warp', 'proj_auto', 'proj_bk', 'proj_stems', 'proj_stems_abbrechen', 'proj_zusammenfuehren', 'proj_bounce', 'proj_strom_aufnehmen',
-  'spektrum', 'take_vorhoeren', 'proj_kits', 'proj_muster', 'proj_routing', 'proj_resample', 'proj_noten', 'proj_midi_import',
+  'spektrum', 'take_vorhoeren', 'proj_kits', 'proj_muster', 'proj_routing', 'insert_info', 'proj_resample', 'proj_noten', 'proj_midi_import',
   'presets_suchen', 'presets_lesen', 'presets_speichern', 'presets_anwenden', 'kollektionen', 'kollektion_aendern', 'plugins',
   'live_oeffnen', 'modul_export', 'modul_leeren', 'modul_stems', 'modul_stand', 'modul_tonart', 'modul_blend',
   'module_suchen', 'modul_einsetzen', 'modul_speichern',
@@ -826,12 +826,15 @@ test('djk-hand proj_lautheit (Paket 1.18 E-b): Körper, Quelle cypher, Ergebnis 
   assert.deepEqual(JSON.parse(e1.content[0].text), ergebnis);
   const e2 = await c.callTool({ name: 'proj_lautheit', arguments: { von_beat: 4, bis_beat: 12 } });
   assert.equal(e2.isError, true); assert.match(e2.content[0].text, /wirt_fehlt/); assert.match(e2.content[0].text, /djk-instrumente --arr1/);
+  await c.callTool({ name: 'proj_lautheit', arguments: { je_takte: 8, von_beat: 0 } });   // the curve: je_takte goes through to the server as it is
   assert.deepEqual(gesehen.map((x) => [x.methode, x.pfad, x.quelle, x.koerper]), [
-    ['POST', '/proj/lautheit', 'cypher', {}], ['POST', '/proj/lautheit', 'cypher', { von_beat: 4, bis_beat: 12 }]]);
+    ['POST', '/proj/lautheit', 'cypher', {}], ['POST', '/proj/lautheit', 'cypher', { von_beat: 4, bis_beat: 12 }],
+    ['POST', '/proj/lautheit', 'cypher', { von_beat: 0, je_takte: 8 }]]);
   const werkzeuge = (await c.listTools()).tools;
   const la = werkzeuge.find((x) => x.name === 'proj_lautheit');
-  assert.deepEqual(Object.keys(la.inputSchema.properties).sort(), ['bis_beat', 'von_beat']);
-  for (const g of ['lufs_i', 'stumm', 'wirt_fehlt', 'ki_gestoppt', 'export_bereich', 'summe', 'proj_export', 'null (not -70)']) assert.ok(la.description.includes(g), `proj_lautheit nennt ${g}`);
+  assert.deepEqual(Object.keys(la.inputSchema.properties).sort(), ['bis_beat', 'je_takte', 'von_beat']);
+  assert.deepEqual([la.inputSchema.properties.je_takte.type, la.inputSchema.properties.je_takte.minimum, la.inputSchema.properties.je_takte.maximum], ['integer', 1, 256]);
+  for (const g of ['lufs_i', 'stumm', 'wirt_fehlt', 'ki_gestoppt', 'export_bereich', 'summe', 'proj_export', 'null (not -70)', 'je_takte', 'verlauf', 'grenzen_beat', 'true_peak', 'grund ruht', 'ruht_clips']) assert.ok(la.description.includes(g), `proj_lautheit nennt ${g}`);
   const pegel = werkzeuge.find((x) => x.name === 'pegel');
   for (const g of ['spur/1..128', 'proj_lautheit', 'sample peak']) assert.ok(pegel.description.includes(g), `pegel nennt ${g}`);
 });
@@ -1196,13 +1199,14 @@ test('djk-hand proj_zusammenfuehren (Automation Slice 2): lanes_verworfen from t
   assert.equal(JSON.parse(r.content[0].text).lanes_verworfen, 2);
 });
 
+const PANEL_PAD = { geraet: { art: 'bk', graph: 'juno-pad' }, parameter: [{ name: 'k1', label: 'Attack', min: 0, max: 1, log: false, vorgabe: 0.5 }], panel: { sections: [] }, quelle: 'datei', fehler: [] };
 test('djk-hand graphen: short list by default, art and text narrow it and add the text, name gives one full entry, an unknown name is graph_unbekannt', async (t) => {
   const katalog = { graphen: [
     { name: 'bass-acid', art: 'instrument', kategorie: 'bass', text: 'Acid bass with a squelchy filter.', regler_namen: { 1: 'Cutoff' } },
     { name: 'juno-pad', art: 'instrument', kategorie: 'pad', text: 'Warm string pad.', regler_namen: { 1: 'Attack' } },
     { name: 'fx-hall', art: 'effekt', kategorie: 'raum', text: 'Plate reverb.', regler_namen: { 1: 'Size' } },
   ], uebersprungen: [], geladen: { 'erz/5': 'bass-acid' }, geladen_geprueft_vor_ms: 40 };
-  const { c } = await aufbau(t, (m, u) => (u === '/graphen' ? [200, katalog] : null));
+  const { c } = await aufbau(t, (m, u) => (u === '/graphen' ? [200, katalog] : u.startsWith('/geraete/panel?art=bk&graph=juno-pad') ? [200, PANEL_PAD] : null));
   const ruf = async (a) => { const r = await c.callTool({ name: 'graphen', arguments: a }); return { fehler: r.isError === true, j: JSON.parse(r.content[0].text) }; };
   const kurz = await ruf({});
   assert.deepEqual(kurz.j.graphen, [{ name: 'bass-acid', art: 'instrument', kategorie: 'bass' }, { name: 'juno-pad', art: 'instrument', kategorie: 'pad' },
@@ -1214,7 +1218,9 @@ test('djk-hand graphen: short list by default, art and text narrow it and add th
   assert.deepEqual((await ruf({ text: 'pad warm' })).j.graphen.map((x) => x.name), ['juno-pad'], 'every word must match');
   assert.deepEqual((await ruf({ text: 'bass', art: 'effekt' })).j.graphen, []);
   const eins = await ruf({ name: 'juno-pad' });
-  assert.deepEqual(eins.j.graphen, [katalog.graphen[1]]);
+  const { knoepfe, ...einsRest } = eins.j.graphen[0];
+  assert.deepEqual(einsRest, katalog.graphen[1], 'the catalogue entry is unchanged, knoepfe is added to it');
+  assert.deepEqual(knoepfe.map((x) => [x.k, x.name, x.min, x.max]), [['k1', 'Attack', 0, 1]]);
   const weg = await ruf({ name: 'juno' });
   assert.equal(weg.fehler, true); assert.match(JSON.stringify(weg.j), /graph_unbekannt/);
 });

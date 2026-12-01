@@ -21,7 +21,14 @@ export const WERKZEUGE_PROJ_CLIPS: Werkzeug[] = [
     lauf: (p) => http('GET', `/proj/warp?clip_id=${encodeURIComponent(String(p.clip_id))}${['von_beat', 'bis_beat', 'bei_beat', 'marker_max', 'transienten_max'].filter((k) => p[k] !== undefined)
       .map((k) => `&${k}=${encodeURIComponent(String(p[k]))}`).join('')}`) },
   // Note editor slice 1 (B5): the notes of an audio clip (detected from its pitch curve); editing goes through proj_aendern (audio_noten_aendern, audio_noten_zuruecksetzen, audio_noten_entfernen)
-  { name: 'proj_noten', description: 'Read or detect the notes of an audio clip of the open project (single voice or single instrument; the pitch of the sound is cut into notes). '
+  { name: 'proj_noten', description: 'Read the notes of a MIDI clip, or read or detect the notes of an audio clip, of the open project. '
+    + 'MIDI CLIP (a clip id of an instrument or kit track): the read answers the notes of the clip with their ids and positions, the place to learn them before proj_aendern noten_aendern, noten_loeschen or noten_auslagern: '
+    + '{clip_id, art: "midi", spur_id, name, start_beat, laenge_beats, loop_beats (null = no loop), verbund? (pattern id of a linked clip), noten_zahl (all notes of the clip), gewaehlt_zahl (the notes wahl picks), gezeigt (how many are listed), gekuerzt? (true when the list is cut at max), '
+    + 'ton_zaehlung ({pitch: count} over the WHOLE clip, not the selection: use it to see which pitches a kit track holds before you split by pitch), beat_von and beat_bis (first and last note start, clip beats, null for an empty clip), '
+    + 'noten: [{i (position in the stored list, what wahl.index takes), id, beat (start in clip beats, not project beats), laenge (beats), ton (MIDI 0..127), vel (1..127), and chance, wdh, versatz, spalte, platz only when set}]}. '
+    + 'wahl narrows the list (criteria that all hold, the same object proj_aendern takes): {ids?, index?, ton? (pitch or list), ton_von?, ton_bis?, beat? (start or list), beat_von?, beat_bis? (beat_bis not included), vel_von?, vel_bis?}; max (1..5000, default 500) caps the list. '
+    + 'A wahl that picks nothing is an empty list here (gewaehlt_zahl 0), not a refusal; an id of wahl.ids that is not in the clip is noten_unbekannt (404), an index beyond the list is noten_index_bereich, a bad value argument_ungueltig, an unknown criterion argument_unbekannt. '
+    + 'AUDIO CLIP: read or detect the notes of an audio clip (single voice or single instrument; the pitch of the sound is cut into notes). '
     + 'Without flags it reads: {clip_id, quelle_sha, kurve, noten, analyse, render}. noten is the note list of the clip, null while the clip has none (an empty list means the detection found no notes): '
     + 'each note is {id (t1, t2, ... by start time, fixed), qa and qe (detected start and end in SOURCE seconds: the recording\'s own time, not beats, not project time), qton (detected pitch, float MIDI, A4 = 69, 60.5 is half way between C4 and C#4), p (level 0..1)} '
     + 'and a target field only when the note was edited: ton (target pitch, float MIDI), and a and e (target start and end in source seconds, like qa and qe), and vib and drift (factors of the detected vibrato and drift, 0 flat, 1 as sung and not stored, up to 4). The detected values qa, qe and qton never change. '
@@ -41,14 +48,20 @@ export const WERKZEUGE_PROJ_CLIPS: Werkzeug[] = [
     + 'or noten_fehler with detail: a program failed or wrote no valid result, nothing changed). Closing or switching the project during a run cancels it; a run whose own state is no longer visible answers unbekannt. '
     + 'neu: true (only with erkennen) detects again on a clip that already has notes and replaces the list in one undo step; all edits of the old list are lost. Without it a clip with notes is refused noten_vorhanden. '
     + 'abbrechen: auftrag_id (integer, from erkennen or analyse; clip_id is not needed) cancels the running detection, the end state abgebrochen follows; an unknown or finished id is kein_auftrag, a run whose notes are already placed is zu_spaet (undo them with proj_undo). '
-    + 'Refusals of erkennen (nothing changed): kein_projekt, clip_unbekannt, feld_nur_audio (a MIDI clip: it has its own note commands), audio_fehlt (the audio is not decoded yet), noten_laeuft (another detection runs, the detail names its auftrag_id), '
+    + 'Refusals of erkennen (nothing changed): kein_projekt, clip_unbekannt, feld_nur_audio (a MIDI clip: it has its own note commands, see MIDI CLIP above), audio_fehlt (the audio is not decoded yet), noten_laeuft (another detection runs, the detail names its auftrag_id), '
     + 'stems_laeuft (a stem separation runs), ki_gestoppt (Stop Cypher is set), nur_andreas_spur (the track belongs to Andreas), noten_vorhanden, noten_programm_fehlt (cypherdj-noten is not built or not installed), argument_ungueltig, argument_unbekannt. '
-    + 'The read refuses kein_projekt, clip_unbekannt, feld_nur_audio and argument_ungueltig. '
+    + 'The read refuses kein_projekt, clip_unbekannt and argument_ungueltig; feld_nur_audio only for erkennen (and for reading the pitch curve) on a MIDI clip. '
     + 'The notes are not edited here: change targets with proj_aendern (audio_noten_aendern {clip_id, ids, ton | ton_um | a, e | zeit_um | vib | vib_um | drift | drift_um, mit_nachbarn?}, audio_noten_raster {clip_id, ids?, zeit?, ton?, staerke?, tonart?} to quantise starts or snap pitches, audio_noten_zuruecksetzen {clip_id, ids?}, audio_noten_entfernen {clip_id}); their refusals are named there (keine_audio_noten, noten_unbekannt, noten_ton_grenze and the others). '
     + 'Time edits (zeit_um moves, a and e set the edges, mit_nachbarn lets touching neighbours follow) are limited to a stretch of 0.25..4 (noten_dehnung_grenze) and to non-overlapping notes (noten_ueberlappen); after a time edit read again until render is bereit. '
     + 'An export waits up to 60 s for pending renders and is refused noten_render_fehlt when the edit is not ready by then.',
     inputSchema: { type: 'object', properties: {
-      clip_id: { type: 'string', description: 'audio clip id from proj_lage, e.g. c3 (required except with abbrechen)' },
+      clip_id: { type: 'string', description: 'clip id from proj_lage, e.g. c3: a MIDI clip reads its notes, an audio clip its detected notes (required except with abbrechen)' },
+      wahl: { type: 'object', description: 'MIDI clip read only: which notes to list, criteria that all hold: ids (note ids), index (positions), ton (pitch or list), ton_von, ton_bis, beat (start or list), beat_von, beat_bis (beat_bis not included), vel_von, vel_bis',
+        properties: { ids: { type: 'array', items: { type: 'string' } }, index: { type: 'array', items: { type: 'integer', minimum: 0 } },
+          ton: { anyOf: [{ type: 'integer', minimum: 0, maximum: 127 }, { type: 'array', items: { type: 'integer', minimum: 0, maximum: 127 } }] }, ton_von: { type: 'integer', minimum: 0, maximum: 127 }, ton_bis: { type: 'integer', minimum: 0, maximum: 127 },
+          beat: { anyOf: [{ type: 'number' }, { type: 'array', items: { type: 'number' } }] }, beat_von: { type: 'number' }, beat_bis: { type: 'number' },
+          vel_von: { type: 'integer', minimum: 1, maximum: 127 }, vel_bis: { type: 'integer', minimum: 1, maximum: 127 } } },
+      max: { type: 'integer', minimum: 1, maximum: 5000, description: 'MIDI clip read only: list at most this many notes (default 500)' },
       erkennen: { type: 'boolean', description: 'true: detect the notes of the clip and wait for the end' },
       neu: { type: 'boolean', description: 'only with erkennen: replace an existing note list (the edits are lost)' },
       abbrechen: { type: 'integer', minimum: 1, description: 'auftrag_id of the running detection to cancel' } } },
@@ -304,16 +317,32 @@ export async function projStems(p: Json): Promise<{ code: number; j: Json }> {
 // switched) ends with unbekannt like proj_stems (same thresholds).
 export const NOTEN_UNBEKANNT = 'project changed or closed, the run was cancelled or its state is not visible here; read the clip with proj_noten (analyse) or proj_lage';
 export const ungueltigNoten = (text: string): { code: number; j: Json } => ({ code: 400, j: { fehler: 'argument_ungueltig', text } });
+// The query fields of the MIDI read: wahl (an object of criteria; lists go as comma lists) and max. The server checks the values; `alle: true` is the same as no filter.
+export function midiAbfrage(p: Json): string | { code: number; j: Json } {
+  let q = '';
+  if (p.wahl !== undefined) {
+    if (typeof p.wahl !== 'object' || p.wahl === null || Array.isArray(p.wahl)) return ungueltigNoten('wahl: an object of criteria expected');
+    for (const [k, v] of Object.entries(p.wahl as Json)) {
+      if (k === 'alle') { if (v !== true) return ungueltigNoten('wahl.alle: true expected'); continue; }
+      q += `&${encodeURIComponent(k)}=${(Array.isArray(v) ? v : [v]).map((x) => encodeURIComponent(String(x))).join(',')}`;
+    }
+  }
+  if (p.max !== undefined) q += `&max=${encodeURIComponent(String(p.max))}`;
+  return q;
+}
 export async function projNoten(p: Json): Promise<{ code: number; j: Json }> {
   const clip = p.clip_id;
   if (p.abbrechen !== undefined) {
-    if (p.erkennen === true || p.neu !== undefined || clip !== undefined) return ungueltigNoten('abbrechen stands alone: give only the auftrag_id');
+    if (p.erkennen === true || p.neu !== undefined || clip !== undefined || p.wahl !== undefined || p.max !== undefined) return ungueltigNoten('abbrechen stands alone: give only the auftrag_id');
     if (!Number.isInteger(p.abbrechen) || (p.abbrechen as number) < 1) return ungueltigNoten('abbrechen: the auftrag_id (integer, 1 or more) is required');
     return http('POST', '/proj/noten/abbrechen', { auftrag_id: p.abbrechen });
   }
   if (typeof clip !== 'string' || clip === '') return ungueltigNoten('clip_id: a clip id is required');
   if (p.neu !== undefined && p.erkennen !== true) return ungueltigNoten('neu: only with erkennen: true');
-  const lesen = (): Promise<{ code: number; j: Json }> => http('GET', `/proj/noten?clip_id=${encodeURIComponent(clip)}`);
+  if (p.erkennen === true && (p.wahl !== undefined || p.max !== undefined)) return ungueltigNoten('wahl and max only read the notes of a MIDI clip: not with erkennen');
+  const abfrage = midiAbfrage(p);
+  if (typeof abfrage !== 'string') return abfrage;
+  const lesen = (): Promise<{ code: number; j: Json }> => http('GET', `/proj/noten?clip_id=${encodeURIComponent(clip)}${abfrage}`);
   if (p.erkennen !== true) return lesen();
   const s = await http('POST', '/proj/noten/erkennen', p.neu === true ? { clip_id: clip, neu: true } : { clip_id: clip });
   if (s.code !== 200) {

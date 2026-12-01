@@ -13,7 +13,9 @@ import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
 import { json } from '../../http/transport.ts';
 import { grundText } from '../../http/reasons.ts';
 import { aendereStand } from '../../project/state.ts';
-import { herkunft, sucheClip, type AudioClip } from '../../project/model.ts';
+import { herkunft, sucheClip, type AudioClip, type Clip, type MidiClip } from '../../project/model.ts';
+import { AUSZUG_MAX, AUSZUG_MAX_VORGABE, WAHL_FELDER, WahlFehler, liesNoten, pruefeWahl, type Wahl } from '../../project/notes_choice.ts';
+import { grundCode } from './mapping.ts';
 import {
   DETEKTOR_VERSION, NOTEN_HOP, NOTEN_SR, SEGMENTIERER_VERSION, kurveDatei, kurvePasstZurQuelle, kurvePruefung, rohPruefung, zeilePruefung,
   type NotenKurve, type NotenKurveRoh,
@@ -358,6 +360,38 @@ export class NotenAnalyse {
 
 // ---- the area ------------------------------------------------------------------------------------------------------------------------
 
+// The read of a MIDI clip (GET /proj/noten?clip_id=...): its notes with the position `i` that the `wahl.index` criterion takes, an optional filter given as
+// query fields (the criteria of a selection: ids, index, ton, beat as comma lists; ton_von, ton_bis, beat_von, beat_bis, vel_von, vel_bis), `max` (default
+// AUSZUG_MAX_VORGABE), and the pitch histogram of the whole clip. No filter field = every note. A filter that picks nothing is an empty list, not a refusal.
+const LISTEN_FELDER = ['ids', 'index', 'ton', 'beat'];
+export function midiWahlVon(url: URL): Wahl | null {
+  const roh: Record<string, unknown> = {};
+  for (const [k, wert] of url.searchParams) {
+    if (k === 'clip_id' || k === 'max') continue;
+    if (!(WAHL_FELDER as readonly string[]).includes(k) || k === 'alle') throw new ProjFehler(400, 'argument_unbekannt', { text: `query field ${k}` });
+    const teile = wert.split(',').map((x) => x.trim());
+    const zahlen = (l: string[]): number[] => l.map((x) => (x === '' ? NaN : Number(x)));
+    roh[k] = k === 'ids' ? teile : LISTEN_FELDER.includes(k) ? zahlen(teile) : (wert.trim() === '' ? NaN : Number(wert));
+  }
+  if (Object.keys(roh).length === 0) return null;
+  try { return pruefeWahl(roh, 'query'); } catch (e) { throw wahlAlsFehler(e); }
+}
+function wahlAlsFehler(e: unknown): unknown {
+  return e instanceof WahlFehler ? new ProjFehler(grundCode(e.grund), e.grund, { text: e.detail }) : e;
+}
+export function midiLesen(clip: MidiClip, spurId: string, url: URL): object {
+  const w = midiWahlVon(url);
+  const m = url.searchParams.get('max');
+  const max = m === null ? AUSZUG_MAX_VORGABE : Number(m);
+  if (m !== null && (m.trim() === '' || !Number.isInteger(max) || max < 1 || max > AUSZUG_MAX)) {
+    throw new ProjFehler(400, 'argument_ungueltig', { text: `max: whole number 1..${AUSZUG_MAX} expected` });
+  }
+  try {
+    return { clip_id: clip.id, art: 'midi', spur_id: spurId, name: clip.name, start_beat: clip.start_beat, laenge_beats: clip.laenge_beats,
+      loop_beats: clip.loop_beats ?? null, ...(clip.verbund !== undefined ? { verbund: clip.verbund } : {}), ...liesNoten(clip.noten, w, max) };
+  } catch (e) { throw wahlAlsFehler(e); }
+}
+
 export function notenBereich(ctx: BereichKontext, zugang: ProjZugang, o: NotenOptionen): Bereich & { analyse: NotenAnalyse } {
   const an = new NotenAnalyse(ctx, zugang, o);
   const antworte = async (r: http.ServerResponse, f: () => Antwort | Promise<Antwort>): Promise<void> => {
@@ -365,16 +399,21 @@ export function notenBereich(ctx: BereichKontext, zugang: ProjZugang, o: NotenOp
     try { x = await f(); } catch (e) { x = alsAntwort(e, ctx); }
     json(r, x.code, x.j);
   };
-  // the audio clip a GET asks about, or the refusal
-  const audioClip = (url: URL): { o: Offen; clip: AudioClip } => {
+  // the clip a GET asks about, or the refusal
+  const clipVonUrl = (url: URL): { o: Offen; clip: Clip; spur_id: string } => {
     const id = url.searchParams.get('clip_id') ?? '';
     if (id === '') throw new ProjFehler(400, 'argument_ungueltig', { text: 'clip_id: a clip id is required' });
     const offen = zugang.offen();
     if (!offen) throw new ProjFehler(409, 'kein_projekt');
     const g = sucheClip(offen.projekt, id);
     if (!g) throw new ProjFehler(404, 'clip_unbekannt', { clip_id: id });
-    if (g.clip.art !== 'audio') throw new ProjFehler(409, 'feld_nur_audio', { clip_id: id });
-    return { o: offen, clip: g.clip };
+    return { o: offen, clip: g.clip, spur_id: g.spur.id };
+  };
+  // the audio clip a GET asks about, or the refusal
+  const audioClip = (url: URL): { o: Offen; clip: AudioClip } => {
+    const { o: offen, clip } = clipVonUrl(url);
+    if (clip.art !== 'audio') throw new ProjFehler(409, 'feld_nur_audio', { clip_id: clip.id });
+    return { o: offen, clip };
   };
   // the sidecar of the curve the clip's field points at (null: no field, or the file is gone or broken)
   const kurveDes = (clip: AudioClip): NotenKurve | null => {
@@ -398,6 +437,8 @@ export function notenBereich(ctx: BereichKontext, zugang: ProjZugang, o: NotenOp
       await antworte(r, async () => an.abbrechen(await leseKoerper(q)));
     } },
     { methode: 'GET', pfad: '/proj/noten', schutz: 'offen', handler: (_q, r, url) => antworte(r, () => {
+      const vorab = clipVonUrl(url);
+      if (vorab.clip.art === 'midi') return { code: 200, j: midiLesen(vorab.clip, vorab.spur_id, url) };
       const { o: offen, clip } = audioClip(url);
       const sd = kurveDes(clip);
       return { code: 200, j: { clip_id: clip.id, quelle_sha: clip.quelle.sha256,

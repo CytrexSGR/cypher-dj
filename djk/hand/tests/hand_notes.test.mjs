@@ -161,3 +161,25 @@ test('proj_noten: wrong argument combinations are refused before any request', a
   }
   assert.equal(gesehen.length, 0);
 });
+
+test('proj_noten reads the notes of a MIDI clip: wahl and max become query fields, lists go as comma lists, the server answer is passed through', async (t) => {
+  const MIDI = { clip_id: 'c1', art: 'midi', spur_id: 's1', noten_zahl: 2, gewaehlt_zahl: 1, gezeigt: 1, noten: [{ i: 1, id: 'n2', beat: 1, laenge: 0.5, ton: 60, vel: 90 }] };
+  const { c, gesehen } = await aufbau(t, (m, u) => (u.startsWith('/proj/noten?') ? [200, MIDI] : null));
+  const r = await c.callTool({ name: 'proj_noten', arguments: { clip_id: 'c1', wahl: { ton_von: 60, ton: [60, 62], ids: ['n1', 'n2'], alle: true }, max: 10 } });
+  assert.ok(!r.isError, text(r));
+  assert.deepEqual(JSON.parse(text(r)), MIDI);
+  assert.deepEqual(gesehen.map((g) => g.pfad), ['/proj/noten?clip_id=c1&ton_von=60&ton=60,62&ids=n1,n2&max=10']);
+  const w = (await c.listTools()).tools.find((x) => x.name === 'proj_noten');
+  assert.equal(w.inputSchema.properties.wahl.type, 'object');
+  assert.equal(w.inputSchema.properties.max.maximum, 5000);
+  assert.match(w.description, /MIDI CLIP/);
+});
+
+test('proj_noten: wahl and max are refused before any request when they cannot mean a read', async (t) => {
+  const { c, gesehen } = await aufbau(t, () => [200, {}]);
+  for (const args of [{ clip_id: 'c1', erkennen: true, wahl: { alle: true } }, { clip_id: 'c1', erkennen: true, max: 5 }, { abbrechen: 3, max: 5 }]) {
+    const r = await c.callTool({ name: 'proj_noten', arguments: args });
+    assert.match(text(r), /argument_ungueltig/, JSON.stringify(args));
+  }
+  assert.equal(gesehen.length, 0);
+});

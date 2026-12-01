@@ -22,6 +22,8 @@
 //   RENDER_ATTRAPPE_HEISS=1            1.10: Standard-Sinus heiß: Amplitude 1,4125 (+3 dBFS) am Abgriff produktion, 0,8913 (−1 dBFS, wie hinter dem Set-Limiter) am Abgriff set;
 //                                      ueber_decke ist nur am Abgriff produktion wahr, limiter_db_max 3 (sonst 0)
 //   RENDER_ATTRAPPE_ABGRIFF_FALSCH=1   1.10: die Ausgabe nennt den jeweils anderen Abgriff (ein älteres Programm, das still den Ring las)
+//   RENDER_ATTRAPPE_ZEITLICH=1         (with MISCHUNG) a track sounds only from the first beat of its first clip or note on, not from the start of the range, so the
+//                                      loudness changes along the range (curve tests). Without it every track with content in the range sounds all the way.
 //   RENDER_ATTRAPPE_MISCHUNG=1         Paket 1.18 E-b: statt eines Sinus eine Mischung aus den Spuren der Wiedergabe-Datei, je Spur ein Sinus von 220 · nr Hz
 //                                      mit Spitze 0,2 · 10^(Fader/20), nur für Spuren mit Inhalt im Bereich, still bei Mute 1. Fader und Mute kommen aus --spur-regler (Vorgabe 0 dB, nicht stumm),
 //                                      in JEDEM Modus, auch mit Zustand (der echte Render nähme dann die Regler des Kerns; das prüft nur der Lauf auf einer Prüfinstanz).
@@ -122,6 +124,9 @@ if (process.env.RENDER_ATTRAPPE_MISCHUNG === '1') {
   const sendet = (n) => (a['nur-schluessel'] ?? '').split(',').every((id) => { const [kopf, suf] = id.split(':'); return kopf !== `spur/${n}` || suf === 'sends'; });
   const db = (pfad, vorgabe) => (regler && regler[pfad] !== undefined ? regler[pfad] : vorgabe);
   const stimmen = [];
+  // ZEITLICH: first beat with content (clips and notes carry absolute beats); otherwise the voice sounds from the first frame
+  const ab = (sp) => (process.env.RENDER_ATTRAPPE_ZEITLICH === '1'
+    ? Math.min(...[...(sp.clips ?? []).map((x) => x.start_beat), ...(sp.noten ?? []).map((x) => x.beat)]) : -Infinity);
   // 1.10 T10 fix 1: a PM stage keyed by a return (post) ducks the whole output by 12 dB while that return is alive (not muted, some running track sends to it)
   const retMaske = (n) => (a['nur-schluessel'] ?? '').split(',').includes(`ret/${n}`);
   const retLebt = (n) => db(`ret/${n}/mute`, 0) !== 1 && (w.spuren ?? []).some((q) => laeuft(q) && db(`spur/${q.nr}/send/${n}`, -200) > -120);
@@ -135,18 +140,19 @@ if (process.env.RENDER_ATTRAPPE_MISCHUNG === '1') {
       const gr = (w.gruppen ?? []).find((q) => q.nr === gn);
       gn = gr?.ausgang?.art === 'gruppe' ? gr.ausgang.nr : 0;
     }
-    if (!maskiert(sp.nr) && !a.trocken_aus) stimmen.push([220 * sp.nr, basis * gruppe * pmDuck]);
+    if (!maskiert(sp.nr) && !a.trocken_aus) stimmen.push([220 * sp.nr, basis * gruppe * pmDuck, ab(sp)]);
     if (sendet(sp.nr)) {
       for (const r of w.returns ?? []) {
         const send = db(`spur/${sp.nr}/send/${r.nr}`, -200);
-        if (send > -120 && db(`ret/${r.nr}/mute`, 0) !== 1 && !retMaske(r.nr)) stimmen.push([220 * sp.nr, basis * 10 ** (send / 20) * 10 ** (db(`ret/${r.nr}/fader`, 0) / 20) * pmDuck]);
+        if (send > -120 && db(`ret/${r.nr}/mute`, 0) !== 1 && !retMaske(r.nr)) stimmen.push([220 * sp.nr, basis * 10 ** (send / 20) * 10 ** (db(`ret/${r.nr}/fader`, 0) / 20) * pmDuck, ab(sp)]);
       }
     }
   }
   spitze = 0;
   for (let i = 0; i < frames; i++) {
     let x = 0;
-    for (const [hz, amp] of stimmen) x += amp * Math.sin(2 * Math.PI * hz * i / 48000);
+    const beat = von + i / 48000 * bpm / 60;
+    for (const [hz, amp, von2] of stimmen) if (beat >= von2) x += amp * Math.sin(2 * Math.PI * hz * i / 48000);
     daten.writeFloatLE(x, i * 8); daten.writeFloatLE(x, i * 8 + 4);
     spitze = Math.max(spitze, Math.abs(x));
   }

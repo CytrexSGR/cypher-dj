@@ -128,9 +128,10 @@ const notenZahl = (p: Projekt): Record<string, number> => {
 };
 export function kurzeAntwort(r: Antwort): Antwort {
   if (r.code !== 200) return r;
-  const j = r.j as { rev: number; projekt: Projekt; kern?: Record<string, unknown>; hinweise?: unknown[]; muster?: unknown[] };
+  const j = r.j as { rev: number; projekt: Projekt; kern?: Record<string, unknown>; hinweise?: unknown[]; muster?: unknown[]; clips?: unknown[] };
   return { code: 200, j: { rev: j.rev, kern: j.kern ?? {}, noten_zahl: notenZahl(j.projekt), ...(j.hinweise ? { hinweise: j.hinweise } : {}),
-    ...(j.muster ? { muster: j.muster } : {}) } };   // strudel-clip: the report of each generated clip
+    ...(j.muster ? { muster: j.muster } : {}),   // strudel-clip: the report of each generated clip
+    ...(j.clips ? { clips: j.clips } : {}) } };   // noten_auslagern: the new clip of each extraction
 }
 // S17: like kurzeAntwort, plus what bkMerken captured
 export function kurzeBkAntwort(r: Antwort): Antwort {
