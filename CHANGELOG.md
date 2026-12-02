@@ -3,14 +3,6 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
-## 2026-12-01, night, thirty-third update (source only, no new package)
-
-**Production**
-- Linear-phase EQ: a LINEAR switch on the EQ stage face turns the eight bands into a linear-phase filter (an FIR of 4096 taps). The latency is fixed at
-  2048 samples (42.7 ms at 48 kHz) and shown on the face and in the delay read-out; the other tracks are delayed to match. The dynamic bands and the key
-  are off while it is on, the accuracy below about 60 Hz is limited by the filter resolution, and a project holds at most 16 linear stages. One undo step.
-  Measured on probe signals; not judged by a listener yet.
-
 ## 2026-12-02, thirty-third update (source only, no new package)
 
 **Production**
@@ -19,8 +11,11 @@ builds cypher-dj.
   14 to 32 are allowed, FX beat lengths follow.
 - Warp target per clip in the clip inspector: As in the material (the default, unchanged) or On the hit, where every
   warp marker snaps to the attack next to it. The export renders the same way.
-- The EQ has a LINEAR switch: the eight bands as a linear-phase filter (FIR, partitioned convolution) with a fixed
-  latency of 42.7 ms that the delay compensation takes into account.
+- The EQ has a LINEAR switch: the eight bands as a linear-phase filter (an FIR of 4096 taps, partitioned
+  convolution). The latency is fixed at 2048 samples (42.7 ms at 48 kHz), shown on the face and in the delay
+  read-out, and the other tracks are delayed to match. The dynamic bands and the key are off while it is on, the
+  accuracy below about 60 Hz is limited by the filter resolution, and a project holds at most 16 linear stages.
+  Measured on probe signals; not judged by a listener yet.
 - Break chops: a sliced break is found in the instrument search as drums ("Break chops: name, n slices") and its
   slices go onto a Baukasten track as notes. The tempo of a break file is read from its name (`Break_174_BPM`).
 - FOLLOW in the PRODUCTION view runs along smoothly with the play head (at a third of the window) instead of turning
