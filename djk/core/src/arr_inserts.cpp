@@ -415,6 +415,7 @@ void ArrInserts::tausche(const ArrKette* ketten) {
   int neu_lat[ARR_INS_ALLE] = {};   // plan 1.11: the latency of the host stages of the new snapshot (arr-bk: and of the Baukasten stages)
   CypherBk* neu_bk[ARR_INS_BK] = {};   // arr-bk slice 3: the instance of each Baukasten stage of the new snapshot
   uint64_t neu_bk_gen[ARR_INS_BK] = {};
+  bool neu_stat[ARR_INS_EQ] = {};
   bool neu_lin[ARR_INS_EQ] = {};   // strand 13 slice 5: the eq stages of the new snapshot that are linear-phase
   for (int& a : anspruch) a = -1;
   if (ketten)
@@ -423,7 +424,10 @@ void ArrInserts::tausche(const ArrKette* ketten) {
         const ArrStufe& x = ketten[st].st[j];
         const int g = ins_global(x.art, x.slot);
         if (g >= 0) anspruch[g] = st;
-        if (g >= INS_G_EQ0 && g < INS_G_SAETT0) neu_lin[g - INS_G_EQ0] = x.linear;
+        if (g >= INS_G_EQ0 && g < INS_G_SAETT0) {
+          neu_lin[g - INS_G_EQ0] = x.linear;
+          neu_stat[g - INS_G_EQ0] = x.statisch;
+        }
         if (g >= INS_G_HOST0) neu_lat[g] = x.latenz;
         if (g >= INS_G_BK0 && g < INS_G_GATE0) {
           neu_lat[g] = x.latenz;
@@ -447,6 +451,11 @@ void ArrInserts::tausche(const ArrKette* ketten) {
   // strand 13 slice 5: the engines of the linear EQ stages. A stage that stays linear keeps its engine (and its state). A stage that is no longer linear gives it back at once and starts as a
   // normal EQ (state cleared, the first block gives it its rows). A stage that becomes linear takes a free engine, else the engine of a tail that has left the chain (the tail is cut); the loader
   // refuses more than ARR_LIN_MOTOREN linear stages, so a stage that finds none is a project this class was not given: it stays out like a host stage that cannot move.
+  for (int e = 0; e < ARR_INS_EQ; ++e)
+    if (anspruch[INS_G_EQ0 + e] >= 0 && stat_[e] != neu_stat[e]) {   // a changed static flag re-applies all rows (the dynamic bands are forced off or given back)
+      stat_[e] = neu_stat[e];
+      gesetzt_[INS_G_EQ0 + e] = false;
+    }
   for (int e = 0; e < ARR_INS_EQ; ++e) {
     const int s = INS_G_EQ0 + e;
     if (anspruch[s] >= 0 && !neu_lin[e] && lin_motor_[e] >= 0) {
@@ -636,7 +645,9 @@ void ArrInserts::rechne(int s, float* l, float* r, int m, bool ziel_an, float* t
     const float* kl = nullptr;
     const float* kr = nullptr;
     int verz = 0;
-    if (strukt_[s]) {
+    if (stat_[s - INS_G_EQ0]) {
+      // a static EQ (live twin of a linear stage) has no key: the plain block, no key history
+    } else if (strukt_[s]) {
       const size_t o = static_cast<size_t>(s) * INS_BLOCK;
       kl = &key_l_[o];
       kr = &key_r_[o];

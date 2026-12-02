@@ -19,6 +19,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
+from inhalt import storage as inhalt_ablage   # the content store (djk/inhalt; pythonpath puts djk first, like `ablage` in config.py)
+from inhalt import leser as inhalt_leser
+from inhalt import access as inhalt_zugang
+from inhalt.storage import InhaltFehler
+
 from .config import Konfig
 from .features import MerkmalCache, felder, merkmale
 from .scan import Auslassung, Datei, MidiDatei, scanne
@@ -111,6 +116,7 @@ class Ergebnis:
     gehasht: int
     fehlende_wurzeln: list[str] = field(default_factory=list)
     marke: str = ""
+    inhalt_warnungen: int = 0   # shas whose content store file was defective: their old key and tempo stayed
 
 
 def kanonisch(ziel: Path) -> Path:
@@ -356,6 +362,50 @@ def _sammle(konfig: Konfig, cache: MerkmalCache, ohne_fehlende: bool, fortschrit
     return zeilen, ausgelassen, fehlende, luecken
 
 
+def _median(werte: list[float]) -> float:
+    w = sorted(werte)
+    n = len(w)
+    return w[n // 2] if n % 2 else (w[n // 2 - 1] + w[n // 2]) / 2
+
+
+def _bpm_aus_tempokarte(u) -> float | None:
+    """The median bpm of the segments of a tempo map (60 * quarters / seconds per segment), rounded to 0.01; None for fewer than two entries
+    or no segment with a positive length."""
+    e = (u or {}).get("eintraege") or []
+    segmente = [60.0 * (b["viertel"] - a["viertel"]) / (b["s"] - a["s"]) for a, b in zip(e, e[1:]) if b["s"] > a["s"]]
+    segmente = [x for x in segmente if x > 0]
+    return round(_median(segmente), 2) if segmente else None
+
+
+def inhalt_ueberlagern(zeilen: dict[str, dict[str, object]], wurzel: Path | None = None) -> int:
+    """Decision D6: where the content store has content for a sha, its dominant key fills `camelot` and the median bpm of its tempo map fills
+    `bpm` (the SQL columns stay the search index); without content the row keeps what the tags or the names gave. A defective store file leaves
+    the old value of that kind and counts one warning for the sha. Returns the number of warned shas."""
+    warnungen = 0
+    for sha, z in zeilen.items():
+        defekt = False
+        try:
+            u = inhalt_zugang.lies(sha, "tonarten", wurzel=wurzel)
+            if u and u["eintraege"]:
+                dauer = z.get("dauer_s")
+                ende = max(float(e["s"]) for e in u["eintraege"])
+                d = inhalt_leser.dominante_tonart(u, float(dauer) if isinstance(dauer, (int, float)) else ende)
+                if d and d["camelot"]:
+                    z["camelot"] = d["camelot"]
+        except (InhaltFehler, KeyError, TypeError, ValueError):
+            defekt = True
+        try:
+            bpm = _bpm_aus_tempokarte(inhalt_zugang.lies(sha, "tempo", wurzel=wurzel))
+            if bpm:
+                z["bpm"], z["bpm_geschaetzt"] = bpm, None
+                if z.get("typ") == "loop" and isinstance(z.get("dauer_s"), (int, float)):
+                    z["takte"] = round(z["dauer_s"] * bpm / 240, 2)
+        except (InhaltFehler, KeyError, TypeError, ValueError):
+            defekt = True
+        warnungen += defekt
+    return warnungen
+
+
 def _schreibe(teil: Path, konfig: Konfig, zeilen: dict[str, dict[str, object]], ergebnis: Ergebnis) -> None:
     db = sqlite3.connect(str(teil))
     try:
@@ -390,7 +440,8 @@ def baue(ziel: Path, konfig: Konfig, cache: MerkmalCache, ohne_fehlende: bool,
          fortschritt: Callable[[int], None],
          _zwischen_pruefungen: Callable[[], None] = lambda: None,
          zaehler: dict[str, int] | None = None, leer_erlaubt: bool = False,
-         tick: Callable[[str, int, int | None], None] | None = None, midi_ziel: Path | None = None) -> Ergebnis:
+         tick: Callable[[str, int, int | None], None] | None = None, midi_ziel: Path | None = None,
+         inhalt_wurzel: Path | None = None) -> Ergebnis:
     """Build the catalog as a new file and swap it in. Raises FremderKatalog or WurzelFehlt; the target stays as it was.
 
     `_zwischen_pruefungen` is a test seam: called after the build and right before the second check.
@@ -401,6 +452,7 @@ def baue(ziel: Path, konfig: Konfig, cache: MerkmalCache, ohne_fehlende: bool,
     `tick(phase, fertig, gesamt)`: phases scan (gesamt None), merkmale, schreiben (once); throttled to 4 calls a second.
     `midi_ziel`: the MIDI list is written there after the swap, also when the build raises LeererBau/LueckenBau, never for
     a foreign catalog.
+    `inhalt_wurzel`: the content store whose key and tempo overlay the rows (default: the storage table's `inhalt`).
     """
     ziel = kanonisch(Path(ziel))  # once; every later look at or write to the target uses this very path
     eigen0, st0 = eigener_katalog(ziel)
@@ -433,6 +485,7 @@ def baue(ziel: Path, konfig: Konfig, cache: MerkmalCache, ohne_fehlende: bool,
         for z in zeilen.values():
             zaehlung[str(z["typ"])] += 1
         ergebnis = Ergebnis(ziel, zaehlung, ausgelassen, cache.gehasht - gehasht0, fehlende, marke)
+        ergebnis.inhalt_warnungen = inhalt_ueberlagern(zeilen, inhalt_wurzel)
         t("schreiben", 0, 1, letzter=True)
         _schreibe(teil, konfig, zeilen, ergebnis)
         _zwischen_pruefungen()

@@ -35,6 +35,12 @@ import { versionenBereich } from '../proj/versionen.ts';
 import { rettungBereich, starteRettung, gerettetListe as gerettetListeVon } from '../proj/recording_rettung.ts';
 import { stemsBereich } from '../proj/stems.ts';
 import { notenBereich } from '../proj/notes.ts';
+import { inhaltBereich } from '../inhalt/area.ts';
+import { InhaltAblage } from '../../inhalt/storage.ts';
+import { InhaltZugang } from '../../inhalt/access.ts';
+import { onsetsSekunden } from '../../inhalt/leser.ts';
+import type { Umschlag } from '../../inhalt/envelope.ts';
+import { InhaltAnalyseLauf } from '../../inhalt/analysis.ts';
 import { grooveBereich, type GrooveOptionen } from '../proj/reference_groove.ts';
 import { NotenRender } from '../proj/notes_render.ts';
 import { speichereModul, modulBasis } from '../../project/module_storage.ts';
@@ -49,7 +55,7 @@ import { scheibenSpurBereich } from '../sampler/scheiben_track_routes.ts';
 import { voxBereich } from '../sampler/vox_routes.ts';
 import { portabelBereich } from '../proj/portabel_routes.ts';
 import { kitsBereich } from '../kits/area.ts';
-import { mitschnittBereich } from '../mitschnitt/area.ts';
+import { mitschnittBereich, mitschnittLaeuft } from '../mitschnitt/area.ts';
 import { liveBereich } from '../live/export.ts';
 import { loopdeckBereich } from '../live/loopdeck.ts';
 import { sessionBereich } from '../live/session.ts';
@@ -111,7 +117,11 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
   const presets = presetsBereich(this.bereichKontext(), { ...(opt.presets ?? {}), speicher: presetSpeicher, port: () => this.opt.port, vorhoerer: presetVorhoerer, spiele: opt.presets?.spiele ?? ((e, klick) => this.vorhoeren.spiele(e, klick)), neuerKlick: opt.presets?.spiele ? undefined : () => this.vorhoeren.neuerKlick(), projekt: () => this.proj.zugang.offen()?.projekt ?? null, graphVon: (kanal) => this.stand.graphen_geladen[kanal] });   // 1.9 (O28): built first, the project command preset_anwenden reads its store
   const pluginIndex = new PluginIndex({ python, ...opt.plugins, log: opt.log, bei: (scan) => this.bereichKontext().verteile({ a: 'plugins', f: { scan } }) });
   this.proj = projBereich(this.bereichKontext(), { pluginIndex: (id) => pluginIndex.finde(id), presetLies: (id) => presetInhaltVon(presets.speicher, id), katalog: opt.katalog ?? katalogVorgabe(opt.mediathek ?? mediathekVorgabe()), mediathek: opt.mediathek ?? mediathekVorgabe(),
-    wirtOrdner: () => this.wirtBasis(), analyse: analyseOrdner, analysierer, bestand: opt.korrekturen !== undefined ? opt.korrekturen : (inst === '' ? opt.bestand : null), kanalOffen: (k) => this.kanalGeoeffnet(k), einsammler: this.einsammler, samplerOrdner: () => opt.samplerOrdner, ...opt.proj });
+    wirtOrdner: () => this.wirtBasis(), analyse: analyseOrdner, analysierer, bestand: opt.korrekturen !== undefined ? opt.korrekturen : (inst === '' ? opt.bestand : null), kanalOffen: (k) => this.kanalGeoeffnet(k), einsammler: this.einsammler, samplerOrdner: () => opt.samplerOrdner,
+    inhaltPlatziert: (sha, pfad) => { void this.inhalt?.analyse.platziert?.(sha, pfad); },   // content model slice 1 (task 9): the trigger on placement; the job is built further down
+    inhaltOnsets: (sha) => onsetsSekunden(inhaltZugang.liesSync(sha, 'onsets') as Umschlag | null),   // slice 2 (task 6): the store's onsets feed BEATS and the warp; `inhaltZugang` is built below
+    inhalt: () => inhaltZugang,   // content model slice 2 (task 4): the warp reads the store; built further down
+    ...opt.proj });
   this.router.melde(this.proj);
   // A5: the route uses the collector of the session (a test may hand its own through opt.proj)
   this.router.melde(einsammelnBereich(this.bereichKontext(), this.proj.zugang, { einsammler: opt.proj?.einsammler ?? this.einsammler,
@@ -119,7 +129,7 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
   // browser plan 2: GET /proj/dateien and the project file actions. The recovered-take listing is plan 4's (areas/proj/recording_rettung.ts); a test may hand a stub through opt.proj.
   this.router.melde(dateienBereich(this.bereichKontext(), this.proj.zugang, { quellPfad: (sha, hinweis) => this.proj.sitzung.quellePfadVon(sha, hinweis),
     katalogName: (sha) => this.proj.sitzung.katalogQuelle(sha)?.name ?? null, katalogDa: () => fs.existsSync(opt.katalog ?? katalogVorgabe(opt.mediathek ?? mediathekVorgabe())), wurzel: () => opt.proj?.wurzel ?? projektWurzelVorgabe(inst),
-    arbeitLaeuft: (opt.proj as { arbeitLaeuft?: () => boolean } | undefined)?.arbeitLaeuft ?? (() => this.ausgabe.ausgabe.zustand().lauf !== null || this.stems.stems.laeuft() || this.noten.analyse.laeuft() || this.groove.analyse.laeuft()),   // a test may hand a stub
+    arbeitLaeuft: (opt.proj as { arbeitLaeuft?: () => boolean } | undefined)?.arbeitLaeuft ?? (() => this.ausgabe.ausgabe.zustand().lauf !== null || this.stems.stems.laeuft() || this.noten.analyse.laeuft() || this.groove.analyse.laeuft() || this.inhalt.analyse.laeuft()),   // a test may hand a stub
     gerettetListe: (opt.proj as { gerettetListe?: (ordner: string) => Promise<{ datei: string; spur_id: string; gerettet: true }[]> } | undefined)?.gerettetListe ?? ((o) => gerettetListeVon(o, (z) => opt.log?.(z))) }));
   this.ausgabe = ausgabeBereich(this.bereichKontext(), this.proj.zugang, { wirtOrdner: () => this.wirtBasis(),
     katalogPfad: (sha) => this.proj.sitzung.katalogQuelle(sha),
@@ -133,7 +143,8 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
   this.router.melde(versionenBereich(this.bereichKontext(), this.proj.sitzung));   // B10: /proj/versionen, /proj/version_sichern, /proj/version_zurueck
   this.router.melde(rettungBereich(this.bereichKontext(), this.proj.zugang));   // B11: POST /proj/gerettet_platzieren
   starteRettung(this.proj.zugang, this.bereichKontext());                       // B11: rescue left run files when a project opens
-  this.stems = stemsBereich(this.bereichKontext(), this.proj.zugang, { python, cwd: REPO_PFADE.werkstatt, bezug: (a, v, n) => { tagsB?.speicher.meldeBezug(a, v, n); }, ...opt.stems });   // 1.13 S6
+  this.stems = stemsBereich(this.bereichKontext(), this.proj.zugang, { python, cwd: REPO_PFADE.werkstatt, bezug: (a, v, n) => { tagsB?.speicher.meldeBezug(a, v, n); },
+    inhalt: () => inhaltAblage, ...opt.stems });   // slice 2 (task 8): stems link back to their mix; the store is built further down   // 1.13 S6
   this.router.melde(this.stems);
   const notenOpt = { programm: notenProgramm(), netz: [python, '-m', 'werkstatt.notes_net'] as string[] | null, cwd: REPO_PFADE.werkstatt,
     stemsLaeuft: () => this.stems.stems.laeuft(), ...opt.noten };
@@ -144,6 +155,20 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
     ...(notenOpt.killMs !== undefined ? { killMs: notenOpt.killMs } : {}) });
   this.noten = notenBereich(this.bereichKontext(), this.proj.zugang, { ...notenOpt, render: this.notenRender });   // note editor B2: /proj/noten/*
   this.router.melde(this.noten);
+  // content model slice 1 (task 6): /inhalt/* and /proj/clip/:id/inhalt; task 9: the analysis job (nice 19 child, adapters, trigger on placement).
+  // It never runs while an arrangement recording or a set recording runs (the page's own state: recording lock or run, and the recorder unit).
+  const inhaltAblage = new InhaltAblage();
+  const inhaltZugang = new InhaltZugang({ ablage: inhaltAblage });
+  this.inhaltZugang = inhaltZugang;
+  const inhaltAnalyse = opt.inhalt?.analyse ?? new InhaltAnalyseLauf({ zugang: inhaltZugang, arbeitsordner: () => this.proj.zugang.arbeitsordner(),
+    lauf: { programm: [python, '-m', 'inhalt.run'], cwd: path.join(REPO, 'djk'), ...opt.inhalt?.lauf },
+    analyse: () => analyseOrdner, log: (z) => opt.log?.(z),
+    aufnahmeLaeuft: opt.inhalt?.aufnahmeLaeuft ?? (() => this.proj.zugang.aufnahmeAktiv?.() === true || mitschnittLaeuft(path.join(shmOrdner(instanz()), 'mitschnitt.json'), instanz())),
+    ...(opt.inhalt?.killMs !== undefined ? { killMs: opt.inhalt.killMs } : {}), ...(opt.inhalt?.zeitlimitMs !== undefined ? { zeitlimitMs: opt.inhalt.zeitlimitMs } : {}),
+    ...(opt.inhalt?.aufnahmeWacheMs !== undefined ? { aufnahmeWacheMs: opt.inhalt.aufnahmeWacheMs } : {}) });
+  this.inhalt = inhaltBereich(this.bereichKontext(), this.proj.zugang, { inhalt: inhaltZugang, ablage: inhaltAblage, analyse: inhaltAnalyse,
+    quellPfad: (sha, hinweis) => this.proj.sitzung.quellePfadVon(sha, hinweis) });
+  this.router.melde(this.inhalt);
   // P3-ref T4: /analyse/referenz/groove and /analyse/referenz/kicks (the Python modules of werkstatt on the stems of a group); a test may hand a runner through opt.proj.groove
   this.groove = grooveBereich(this.bereichKontext(), this.proj.zugang, { python, cwd: REPO_PFADE.werkstatt, stemsLaeuft: () => this.stems.stems.laeuft(),
     quellPfad: (sha, hinweis) => this.proj.sitzung.quellePfadVon(sha, hinweis), ...(opt.proj as { groove?: Partial<GrooveOptionen> } | undefined)?.groove });

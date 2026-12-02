@@ -1,4 +1,4 @@
-"""Bestand neu bewerten: nur die Takt-Eins, nach der Regel von eins.entscheide_eins (Bericht 2026-10-11-grid-phase).
+"""Bestand neu bewerten: nur die Takt-Eins, nach der Stimmen-Regel von eins.entscheide_eins (Bericht 2026-12-02-downbeat).
 
 Je Material: beat_this auf dem Original (Downbeats), Karte aus material.json, erster Kick, Entscheidung. Handkorrekturen von
 Andreas bleiben UNVERAENDERT: eine Raster-Datei (~/.config/cypherdj/raster, nur gelesen) mit |versatz| >= 1 Beat in irgendeiner
@@ -25,7 +25,7 @@ import numpy as np
 
 from .audio import lade_mono
 from .inventory import fassung_name, fassungen_von, korrektur_anhaengen, lies_json, standard_bestand
-from .one import eins_beat_this, entscheide_eins, erster_kick
+from .one import eins_beat_this, entscheide_eins, erster_kick, erstes_signal, kick_reihe, kick_wiedereinsaetze
 from .chain import karte_aus_liste, korrigieren
 from .grid_tools import SR_BEAT_THIS, SR_ESSENTIA, beat_this
 from .table import ablage
@@ -68,8 +68,12 @@ def messe_stimmen(mo, material, karte, geraet):
     return zaehlung, downbeats, schlaege
 
 
-def messe_kick(mo, material, karte):
-    return erster_kick(lade_mono(original_pfad(mo, material), SR_ESSENTIA), SR_ESSENTIA, karte)
+def messe_signale(mo, material, karte):
+    """(kick, anfang, einsatz) am Original bei 44,1 kHz wie lauf_raster.miss."""
+    x = lade_mono(original_pfad(mo, material), SR_ESSENTIA)
+    reihe = kick_reihe(x, SR_ESSENTIA, karte, ab_anfang=True)
+    return (erster_kick(x, SR_ESSENTIA, karte, tore=False, reihe=reihe), erstes_signal(x, SR_ESSENTIA, karte),
+            kick_wiedereinsaetze(x, SR_ESSENTIA, karte, reihe=reihe))
 
 
 def bewerte(mo, raster_ordner, geraet="cpu", roh=None):
@@ -90,10 +94,16 @@ def bewerte(mo, raster_ordner, geraet="cpu", roh=None):
         if roh is not None:
             roh[mid] = {"zaehlung": zaehlung}
     mehrheit = int(np.argmax(zaehlung)) if sum(zaehlung) > 0 else None
-    kick = messe_kick(mo, material, karte)
-    e = entscheide_eins(mehrheit, zaehlung, kick)
+    kick, anfang, einsatz = messe_signale(mo, material, karte)
+    e = entscheide_eins(mehrheit, zaehlung, kick, anfang, einsatz)
+    if e["unsicher"] and e["eins"] != alt:     # konservativ: eine unsichere neue Eins ersetzt keine bestehende
+        return {**zeile, "unsicher": True, "anteil": e["anteil"], "zaehlung": zaehlung, "kick_lage": e["kick_lage"],
+                "quelle": e["quelle"], "mehrheit": mehrheit, "anfang_lage": e["anfang_lage"],
+                "einsatz_lage": e["einsatz_lage"], "stimmen": e["stimmen"], "status": "unsicher_abweichend",
+                "grund": e["grund"] + f"; Vorschlag {e['eins']}, Material {alt} bleibt"}
     return {**zeile, "neu": e["eins"], "aendert": e["eins"] != alt, "unsicher": e["unsicher"], "anteil": e["anteil"],
             "zaehlung": zaehlung, "kick_lage": e["kick_lage"], "quelle": e["quelle"], "mehrheit": mehrheit,
+            "anfang_lage": e["anfang_lage"], "einsatz_lage": e["einsatz_lage"], "stimmen": e["stimmen"],
             "status": "geaendert" if e["eins"] != alt else "keine_aenderung",
             "grund": e["grund"] + ("" if e["eins"] == alt else f"; Material hat {alt}")}
 
@@ -210,9 +220,9 @@ def main(argv=None):
         a.roh.parent.mkdir(parents=True, exist_ok=True)
         a.roh.write_text("".join(json.dumps({"mid": m, **v}) + "\n" for m, v in roh.items()))
     print(tabelle(zeilen))
-    n = {k: sum(1 for z in zeilen if z["status"] == k) for k in ("handkorrektur", "geaendert", "keine_aenderung")}
+    n = {k: sum(1 for z in zeilen if z["status"] == k) for k in ("handkorrektur", "geaendert", "keine_aenderung", "unsicher_abweichend")}
     print(f"{len(zeilen)} Materialien: {n['handkorrektur']} Handkorrektur (unveraendert), {n['geaendert']} wuerden sich aendern, "
-          f"{n['keine_aenderung']} ohne Aenderung; unsicher: {sum(1 for z in zeilen if z['unsicher'])}")
+          f"{n['keine_aenderung']} ohne Aenderung, {n['unsicher_abweichend']} unsicher abweichend (bleiben); unsicher: {sum(1 for z in zeilen if z['unsicher'])}")
     if a.aus:
         a.aus.mkdir(parents=True, exist_ok=True)
         (a.aus / "trockenlauf.json").write_text(json.dumps(zeilen, ensure_ascii=False, indent=1))

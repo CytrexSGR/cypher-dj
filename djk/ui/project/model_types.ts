@@ -639,9 +639,11 @@ export const SCHLUESSEL_QUELLEN: readonly SchluesselQuelle[] = ['spur', 'grp', '
 export interface HostPlugin { format: 'vst3' | 'lv2'; pfad: string; uid: string; name: string }
 export const MAX_HOST = INSERT_ARTEN.host.instanzen;
 export const MAX_LATENZ_EXTRA = 4096;
-// Strand 13 slice 5 (plan D11): `linear` is a property of an eq stage (absent = false, only `true` is stored): the core runs it as a 4096-tap FIR with
-// LINEAR_LATENZ samples of latency (the playback field `linear`); at most MAX_LINEAR stages in the whole project, and the delay compensation holds
-// PDC_RING - 1 samples on one place (arr_pdc.h ARR_PDC_RING), which the command checks so that the core does not refuse the load (pdc_zu_lang).
+// Strand 13 slice 5 (plan D11): `linear` is a property of an eq stage (absent = false, only `true` is stored). Linear phase is a RENDER-only property
+// (2026-12-02): the offline render runs the stage as a 4096-tap FIR with
+// LINEAR_LATENZ samples of latency (the playback field `linear`), real-time playback runs the plain EQ; at most MAX_LINEAR stages in the whole
+// project, and the render's delay compensation holds
+// PDC_RING - 1 samples on one place (arr_pdc.h ARR_PDC_RING), which the command checks so that the render does not refuse the load (pdc_zu_lang).
 export const MAX_LINEAR = 16, LINEAR_LATENZ = 2048, PDC_RING = 8192;
 export interface Insert {
   id: string; art: InsertSorte; slot: number; an: boolean; werte: Record<string, number>; sc?: number; key?: InsertSchluessel; graph?: string; preset?: string;

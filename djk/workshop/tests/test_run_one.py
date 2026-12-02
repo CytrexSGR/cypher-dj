@@ -30,10 +30,16 @@ def baum(b):
 KICK2 = {"anwendbar": True, "beat": 2, "lage": 2, "grund": "erster Kick bei Beat 2"}
 
 
-def fake(monkeypatch, zaehlung, kick=KICK2, mehrheit=None):
-    """beat_this/Kick ersetzen: Zaehlung der Lagen und Kick-Ergebnis fest."""
+WIE_KICK = object()
+NEIN = {"anwendbar": False, "beat": None, "lage": None, "grund": "x"}
+
+
+def fake(monkeypatch, zaehlung, kick=KICK2, anfang=WIE_KICK, einsatz=WIE_KICK):
+    """beat_this und die drei Signale ersetzen. anfang/einsatz stimmen ohne Angabe mit dem Kick (drei Zeugen),
+    None = nicht anwendbar."""
+    zeuge = lambda z: (kick if z is WIE_KICK else (NEIN if z is None else z))
     monkeypatch.setattr(lauf_eins, "messe_stimmen", lambda mo, material, karte, geraet: (zaehlung, np.zeros(1), np.zeros(1)))
-    monkeypatch.setattr(lauf_eins, "messe_kick", lambda mo, material, karte: kick)
+    monkeypatch.setattr(lauf_eins, "messe_signale", lambda mo, material, karte: (kick, zeuge(anfang), zeuge(einsatz)))
 
 
 @braucht_essentia
@@ -45,7 +51,7 @@ def test_trockenlauf_listet_aenderung_und_schreibt_nichts(bestand, monkeypatch, 
     assert baum(b) == vorher                                # NEGATIV: Trockenlauf aendert keine Datei
     z = {r["mid"]: r for r in zeilen}
     assert all(r["alt"] == 0 and r["neu"] == 2 and r["aendert"] for r in z.values())
-    assert z[ids[0]]["grund"].startswith("Anteil 0.59")
+    assert z[ids[0]]["grund"].startswith("Stimmen 0.5/0/3/0") and "beat_this 0 (0.59)" in z[ids[0]]["grund"]
 
 
 @braucht_essentia
@@ -83,7 +89,7 @@ def test_klare_mehrheit_aendert_nichts(bestand, monkeypatch):
 @braucht_essentia
 def test_kick_einen_beat_daneben_bleibt_aber_unsicher(bestand, monkeypatch):
     b, ids, t = bestand
-    fake(monkeypatch, [13, 0, 9, 0], kick={"anwendbar": True, "beat": 1, "lage": 1, "grund": "x"})
+    fake(monkeypatch, [13, 0, 9, 0], kick={"anwendbar": True, "beat": 1, "lage": 1, "grund": "x"}, anfang=None, einsatz=None)
     zeilen = lauf_eins.bewerte_bestand(b, raster_ordner=t / "empty", geraet="cpu")
     assert not any(r["aendert"] for r in zeilen) and all(r["unsicher"] for r in zeilen)
 
@@ -114,11 +120,21 @@ def test_schreiben_haengt_nur_bei_aenderung_eine_eins_zeile_an_und_sichert_vorhe
 
 @braucht_essentia
 def test_klare_mehrheit_gegen_kick_um_zwei_aendert_nichts_aber_unsicher(bestand, monkeypatch):
-    """d976-Art: Anteil >= 0,85 und Kick widerspricht: Eins bleibt (kein Eingriff), die Liste markiert es."""
+    """d976-Art: Anteil >= 0,85 und nur der Kick widerspricht (Gleichstand 1:1): Eins bleibt, die Liste markiert es."""
     b, ids, t = bestand
-    fake(monkeypatch, [22, 0, 0, 0])                         # Kick-Lage 2 gegen Mehrheit 0
+    fake(monkeypatch, [22, 0, 0, 0], anfang=None, einsatz=None)   # Kick-Lage 2 gegen Mehrheit 0
     zeilen = lauf_eins.bewerte_bestand(b, raster_ordner=t / "empty", geraet="cpu")
     assert not any(r["aendert"] for r in zeilen) and all(r["unsicher"] for r in zeilen)
+
+
+@braucht_essentia
+def test_unsichere_abweichung_aendert_das_material_nicht(bestand, monkeypatch):
+    """Bestand neu bewerten ist konservativ: weicht die neue Eins ab, ist aber unsicher, bleibt die alte."""
+    b, ids, t = bestand
+    fake(monkeypatch, [13, 0, 9, 0], anfang=None, einsatz=None)   # Kick 2 (1 Stimme) gegen schwache Mehrheit 0 (1/2)
+    zeilen = lauf_eins.bewerte_bestand(b, raster_ordner=t / "empty", geraet="cpu")
+    assert all(r["neu"] == r["alt"] and not r["aendert"] and r["unsicher"] for r in zeilen)
+    assert all(r["status"] == "unsicher_abweichend" for r in zeilen)
 
 
 @braucht_essentia
@@ -140,5 +156,5 @@ def test_bewerten_schreibt_nur_seitendateien_nicht_in_material_oder_fassung(best
     assert neu == {f"{ids[0]}/eins_bewertung.json"}
     assert all(nachher[k] == vorher[k] for k in vorher)                     # nichts Bestehendes geaendert
     d = json.loads(nachher[f"{ids[0]}/eins_bewertung.json"])
-    assert d["eins_vorschlag"] == 2 and d["eins_material"] == 0 and d["quelle"] == "kick" and d["unsicher"] is False
+    assert d["eins_vorschlag"] == 2 and d["eins_material"] == 0 and d["quelle"] == "einsatz" and d["unsicher"] is False
     assert (sich / "index.sqlite").is_file()

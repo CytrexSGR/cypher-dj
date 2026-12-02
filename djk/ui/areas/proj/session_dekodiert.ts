@@ -108,10 +108,21 @@ export function betrifftWiedergabe(this: ProjSitzung, p: Projekt, geaenderteShas
   return false;
 }
 
+// content model slice 1 (task 9): an audio clip with this source is placed (or its decode finished): the page server decides whether the source
+// still needs an analysis (`o.inhaltPlatziert`); the session only names the source and its file, and never lets a failing hook disturb a change
+export function meldeInhaltPlatziert(this: ProjSitzung, sha: string): void {
+  if (!this.inhaltPlatziert) return;
+  try {
+    const pfad = this.projektQuellPfad(sha);
+    if (pfad) this.inhaltPlatziert(sha, pfad);
+  } catch (x) { this.ctx.log({ typ: 'inhalt_platziert_fehler', sha, fehler: (x as Error).message }); }
+}
+
 export function dekodiertEreignis(this: ProjSitzung, e: DekodierEreignis): void {
   void this.seriell(async () => {
     const o = this.offen;
     if (!o) return;
+    if (e.zustand === 'fertig' && alleAudioClips(o.projekt).some((c) => c.quelle.sha256 === e.sha)) meldeInhaltPlatziert.call(this, e.sha);
     for (const c of alleAudioClips(o.projekt)) {
       if (c.quelle.sha256 !== e.sha || c.dekodiert === e.zustand) continue;
       c.dekodiert = e.zustand;

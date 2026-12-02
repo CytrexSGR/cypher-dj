@@ -54,11 +54,13 @@ export function zielIndex(anzahl, index, richtung) {
 
 // 1.10 T3: the heads in display order, written by the SAME table the arrangement draws (layout.js zeilenFuer): a group header, a track head (a folded
 // member keeps its head element, hidden), the take heads of a track (one entry for all its take rows), the lane head. One function writes the order.
-export function kopfFolge(projekt, offen = new Set(), takeOffen = new Set()) {
-  const tab = zeilenFuer(projekt, offeneIndizes(projekt, offen), takeZeilenVon({ takeOffen }, projekt), offen), aus = [], takes = new Set();
+export function kopfFolge(projekt, offen = new Set(), takeOffen = new Set(), inhaltOffen = new Set()) {
+  const inhalt = new Set((projekt.spuren ?? []).flatMap((s, i) => (s.art === 'audio' && inhaltOffen.has(s.id) ? [i] : [])));   // content lane rows (C13)
+  const tab = zeilenFuer(projekt, offeneIndizes(projekt, offen), takeZeilenVon({ takeOffen }, projekt), offen, inhalt), aus = [], takes = new Set();
   for (const z of tab) {
     if (z.art === 'gruppe') aus.push({ art: 'gruppe', id: projekt.gruppen[z.gruppe].id, tiefe: z.tiefe ?? 0, verborgen: !!z.verborgen });
     else if (z.art === 'spur') aus.push({ art: 'spur', id: projekt.spuren[z.spur].id, tiefe: z.tiefe ?? 0, verborgen: !!z.verborgen });
+    else if (z.art === 'inhalt') aus.push({ art: 'inhalt', id: projekt.spuren[z.spur].id });   // the head of a content lane row
     else if (z.art === 'take') { const id = projekt.spuren[z.spur].id; if (!takes.has(id)) { takes.add(id); aus.push({ art: 'take', id }); } }
     else if (z.art === 'return' || z.art === 'master') aus.push({ art: z.art, id: z.id });   // the head rows of returns and master (automation slice 1)
     else if (z.art === 'lane') aus.push({ art: 'lane', id: z.strang ?? (z.gruppe !== undefined ? projekt.gruppen[z.gruppe].id : projekt.spuren[z.spur].id) });   // `strang`: return or master; `gruppe`: a group
@@ -91,6 +93,7 @@ const KOPF = `<button class="p-farbe" title="Track colour: click for the next on
 <div class="meter waagrecht p-pegel"><i></i></div>
 <button class="p-lane" aria-pressed="false" title="${LANEN_TEXT.knopf_titel}">A</button>
 <button class="p-take" aria-pressed="false" title="${TAKE_TEXT.knopf_titel}" hidden>T</button>
+<button class="p-inhalt" aria-pressed="false" title="Content lane: beats, bars, key, chords and tuning of the audio, with corrections" aria-label="Content lane" hidden>C</button>
 <button class="p-autoarm" aria-pressed="false" aria-label="Arm automation recording" title="Arm this track for automation recording (mode in the transport bar)">AUTO ●</button>`;
 
 // The head of an open lane row (Automation S1 + S2): the title or, when the track has lanes, the selector of its lanes; "+ Lane" with the free targets; the
@@ -224,7 +227,7 @@ function zeigeArmKnopf(el, an) {
   const b = el.querySelector('.p-autoarm');
   if (b.classList.contains('an') !== an) { b.classList.toggle('an', an); b.setAttribute('aria-pressed', String(an)); }
 }
-export function bindeKoepfe(behaelter, { aendere, aendereAus, offen = () => new Set(), umschalten = () => {}, takeOffen = () => new Set(), takeKoepfe = null, takesUmschalten = () => {}, wahl = () => undefined, waehle = () => {},
+export function bindeKoepfe(behaelter, { aendere, aendereAus, offen = () => new Set(), umschalten = () => {}, takeOffen = () => new Set(), takeKoepfe = null, takesUmschalten = () => {}, inhaltOffen = () => new Set(), inhaltUmschalten = () => {}, wahl = () => undefined, waehle = () => {},
   spurWahl = () => new Set(), wahlUmschalten = () => {}, gruppeFalten = () => {},
   ueber = () => [], uebersteuere = async () => true, kopfBeat = () => null, gesten = KEINE_GESTEN, armiere = async () => {}, armStandJetzt = () => null, marke = () => null, geraete = () => null, rackOeffnen = () => {}, geraetOeffnen = () => {}, instrumente = () => [], faceOeffnen = () => {}, faceVerfuegbar = () => false, fensterOeffnen = null }) {
   const frost = neuerFrost();
@@ -299,6 +302,7 @@ export function bindeKoepfe(behaelter, { aendere, aendereAus, offen = () => new 
     };
     q('.p-lane').addEventListener('click', () => umschalten(id));
     q('.p-take').addEventListener('click', () => takesUmschalten(id));
+    q('.p-inhalt').addEventListener('click', () => inhaltUmschalten(id));
     q('.p-autoarm').addEventListener('click', () => armiere(id, !istArmiert(armStandJetzt(), id)));
     const aendernSpur = (label, felder, schluessel = null, optionen) => aendere(label, [{ befehl: 'spur_aendern', spur_id: id, ...felder }], schluessel, optionen);
     // rechne(spur, projekt) → {label, felder} | null aus der Spur im Stand beim Senden; ist sie dort weg, geht nichts
@@ -473,6 +477,15 @@ export function bindeKoepfe(behaelter, { aendere, aendereAus, offen = () => new 
     if (el.querySelector('.p-modmarke')) modSchleife.an();
   }
   const strangVon = (id) => stand.get(id) ?? gruppenStand.find((g) => g.id === id) ?? strangStand.find((g) => g.id === id);
+  // the head of a content lane row (C13): 54 px like the row; the lane itself is drawn and bound by inhalt_track.js over the row
+  const inhaltEls = new Map();
+  function baueInhaltKopf(id) {
+    const el = document.createElement('div');
+    el.className = 'p-inhaltkopf';
+    el.dataset.inhaltSpur = id;
+    el.innerHTML = '<span class="p-inhalttitel">CONTENT</span>';
+    return el;
+  }
   function baueLane(id, art = 'spur') {
     const el = document.createElement('div');
     el.className = 'p-lanenkopf';
@@ -591,6 +604,9 @@ export function bindeKoepfe(behaelter, { aendere, aendereAus, offen = () => new 
     const tk = q('.p-take'), hat = hatTakes(s), tan = hat && takeOffen().has(s.id);
     tk.hidden = !hat; el.classList.toggle('hat-takes', hat);
     tk.classList.toggle('an', tan); tk.setAttribute('aria-pressed', String(tan)); tk.setAttribute('aria-label', `Take lanes ${s.name}`);
+    const inh = q('.p-inhalt'), inhAn = s.art === 'audio' && inhaltOffen().has(s.id);   // C (content lane, C13): audio tracks only
+    inh.hidden = s.art !== 'audio'; el.classList.toggle('hat-inhalt', s.art === 'audio');
+    inh.classList.toggle('an', inhAn); inh.setAttribute('aria-pressed', String(inhAn)); inh.setAttribute('aria-label', `Content lane ${s.name}`);
     for (const [z, d] of ziele('knopf')) { const an = knopfZustand(s, z, eing(z)); q(d.knopf).classList.toggle('an', an); q(d.knopf).setAttribute('aria-pressed', String(an)); }
     for (const [z, d] of ziele('regler')) {   // thumb and text: the frozen grip value, else the base value; the hand's own thumb is left alone
       if (jetzt() - (handZeit.get(`${s.id}:${d.feld}`) ?? -Infinity) < HAND_RUHE_MS) continue;   // a controller moves it: its echo is newer than the project
@@ -671,7 +687,8 @@ export function bindeKoepfe(behaelter, { aendere, aendereAus, offen = () => new 
       for (const s of spuren) stand.set(s.id, s);
       for (const [id, el] of els) if (!stand.has(id)) { el.remove(); els.delete(id); frost.loescheSpur(id); griff.loescheSpur(id); offeneKopfAnfragen.delete(id); gesten.verwerfeSpur(id); }
       takeKoepfe?.begin();
-      const folge = kopfFolge(projekt ?? { spuren: [], gruppen: [] }, offen(), takeOffen());   // display order, one function (T3)
+      const inhaltGebraucht = new Set();
+      const folge = kopfFolge(projekt ?? { spuren: [], gruppen: [] }, offen(), takeOffen(), inhaltOffen());   // display order, one function (T3)
       const eltern = gruppenEltern(projekt);
       const soll = [], mitLane = new Set(folge.filter((f) => f.art === 'lane').map((f) => f.id)), gebraucht = new Set();
       for (const s of spuren) {
@@ -706,6 +723,7 @@ export function bindeKoepfe(behaelter, { aendere, aendereAus, offen = () => new 
           el.classList.toggle('gewaehlt', spurWahl().has(f.id));
           soll.push(el);
         } else if (f.art === 'take') soll.push(...takeKoepfe.fuer(stand.get(f.id)));
+        else if (f.art === 'inhalt') { let ie = inhaltEls.get(f.id); if (!ie) { ie = baueInhaltKopf(f.id); inhaltEls.set(f.id, ie); } inhaltGebraucht.add(f.id); soll.push(ie); }
         else if (f.art === 'return' || f.art === 'master') {
           const r = strangStand.find((x) => x.id === f.id);
           let se = strangEls.get(f.id);
@@ -720,6 +738,7 @@ export function bindeKoepfe(behaelter, { aendere, aendereAus, offen = () => new 
           soll.push(le);
         }
       }
+      for (const [id, ie] of inhaltEls) if (!inhaltGebraucht.has(id)) { ie.remove(); inhaltEls.delete(id); }
       for (const [id, ge] of gruppenEls) if (!gebraucht.has(id)) { ge.remove(); gruppenEls.delete(id); }
       for (const [id, se] of strangEls) if (!gebraucht.has(id)) { se.remove(); strangEls.delete(id); }
       for (const [id, le] of laneEls) if (!stand.has(id) && !mitLane.has(id)) { le.remove(); laneEls.delete(id); }   // a group's head leaves with its row
@@ -817,6 +836,8 @@ export function bindeSpuren(ctx) {
     rackOeffnen: (id) => oeffneGeraetFenster(id, ctx.melde), geraetOeffnen: (id) => { fokus.melde({ spur_id: id }, 'production'); oeffneGeraetFenster(id, ctx.melde); },
     faceOeffnen: (id, x, y) => ctx.faceOeffnen?.(id, x, y), fensterOeffnen: (id) => { fokus.melde({ spur_id: id }, 'production'); oeffneGeraetFenster(id, ctx.melde); }, faceVerfuegbar: (s) => ctx.faceVerfuegbar?.(s) ?? false,   // fensterOeffnen: the ↗ button next to the device label (the label alone was not visible as a control, Andreas 11-19)
     takesUmschalten: (id) => { if (st.takeOffen.has(id)) st.takeOffen.delete(id); else st.takeOffen.add(id); ctx.layoutNeu(); koepfe.zeige(st.projekt); },
+    inhaltOffen: () => st?.inhaltOffen ?? new Set(),
+    inhaltUmschalten: (id) => { if (st.inhaltOffen.has(id)) st.inhaltOffen.delete(id); else st.inhaltOffen.add(id); ctx.layoutNeu(); koepfe.zeige(st.projekt); },
     gesten, armiere: (id, an) => aufnahme.armiere(id, an), armStandJetzt: () => st?.autoArm,
     ueber: () => st?.autoUeber ?? [], kopfBeat: () => st?.kopfBeat, marke: (id) => ctx.presetMarke?.('spur', id) ?? null, geraete: () => st?.geraete ?? null,
     // D4: the server sends /k/arr/auto an 0; the state comes back through /e/auto, orange follows the server list only (D5, D8)

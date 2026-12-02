@@ -27,7 +27,7 @@ def test_gleiche_tabelle_wie_ts(tmp_path):
     r = subprocess.run(["node", "--input-type=module", "-e", js], cwd=REPO / "djk" / "ui", env=env, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout) == {a: ablage.orte(a, env) for a in ablage.arten()}
-    assert len(ablage.arten()) == 18
+    assert len(ablage.arten()) == 19
 
 
 def test_env_leer_ist_ungesetzt():
@@ -141,3 +141,13 @@ def test_art_ohne_alt_liegt_immer_bei_neu():
     assert ablage.ordner("mitschnitte", env, neu_tabelle()) == Path("/tmp/h0/cypherdj/werke/mitschnitte")
     assert ablage.ordner("mitschnitte", env, {**neu_tabelle(), "vorgabe": "alt"}) == Path("/tmp/h0/cypherdj/werke/mitschnitte")
     assert ablage.ordner("mitschnitte", {**env, "CYPHERDJ_MITSCHNITTE": "/tmp/m"}) == Path("/tmp/m")
+
+
+def test_inhalt_ohne_alt_env_und_instanz():
+    """inhalt (the content store) is new: no old place, neu under every vorgabe, env wins, a test instance gets its own shm folder."""
+    env = {"HOME": "/tmp/h0"}
+    assert ablage.ordner("inhalt", env, neu_tabelle()) == Path("/tmp/h0/cypherdj/inhalt")
+    assert ablage.ordner("inhalt", env, {**neu_tabelle(), "vorgabe": "alt"}) == Path("/tmp/h0/cypherdj/inhalt")
+    assert ablage.ordner("inhalt", {**env, "CYPHERDJ_INHALT": "/tmp/i"}) == Path("/tmp/i")
+    assert ablage.ordner("inhalt", {**env, "CYPHERDJ_INSTANZ": "i"}) == Path("/dev/shm/cypherdj-i/inhalt")
+    assert ablage.ordner("inhalt", {**env, "CYPHERDJ_INSTANZ": "i", "CYPHERDJ_INHALT": "/tmp/i"}) == Path("/tmp/i")

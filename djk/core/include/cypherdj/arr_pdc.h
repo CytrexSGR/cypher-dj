@@ -83,7 +83,7 @@ inline int ins_latenz(ArrInsArt art) {
 }
 
 // Plan 1.11 (D4): the latency of a stage as a function of the stage. Native kinds: the kind's latency. Host: the value the playback file carries (ArrStufe::latenz, samples).
-// Strand 13 slice 5: an eq stage with ArrStufe::linear counts EQ_LIN_LATENZ (2048), bypassed or not.
+// Strand 13 slice 5: an eq stage with ArrStufe::linear counts EQ_LIN_LATENZ (2048), bypassed or not. Only an offline-render snapshot has linear set (2026-12-02); a real-time snapshot counts the normal EQ.
 inline int ins_latenz(const ArrStufe& st) {
 #ifdef CYPHERDJ_MUTATION_HOST_LATENZ_NULL
   return ins_latenz(st.art);   // error case: the stage's own value is ignored, a host stage counts as 0 (the click of the host strip arrives late by its latency)

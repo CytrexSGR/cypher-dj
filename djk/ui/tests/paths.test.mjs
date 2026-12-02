@@ -65,8 +65,8 @@ const mitEnv = (kv, f) => { const alt = {}; for (const k of Object.keys(kv)) { a
 const ALT = (H) => ({ projekte: `${H}/cypherdj-projekte`, module: `${H}/.config/cypherdj/module`, sampler: `${H}/.config/cypherdj/sampler`, presets: `${H}/.config/cypherdj/presets`,
   klaenge: `${H}/.config/cypherdj/klaenge`, kollektionen: `${H}/.config/cypherdj/kollektionen`, raster: `${H}/.config/cypherdj/raster`, hotcues: `${H}/.config/cypherdj/hotcues`,
   kits: `${H}/.config/cypherdj/kits`, loops: `${H}/.config/cypherdj/loops`, geraete: `${H}/.config/cypherdj/baukasten`, loopsets: `${H}/.config/cypherdj/loopsets`,
-  bestand: `${P.REPO}/bestand`, sammlungen: `${P.REPO}/bibliothek/sets`, muster: `${P.REPO}/bibliothek/muster`, journal: `${P.REPO}/sets/djk`, importe: `${H}/.config/cypherdj/importe`, mitschnitte: `${H}/cypherdj/werke/mitschnitte` });
-const ENVS = ['CYPHERDJ_HEIM', 'CYPHERDJ_MODULE', 'CYPHERDJ_SAMPLER', 'CYPHERDJ_KLAENGE', 'CYPHERDJ_KIT_ORDNER', 'CYPHERDJ_BK_ORDNER', 'CYPHERDJ_LOOPSETS', 'CYPHERDJ_BESTAND', 'CYPHERDJ_SAMMLUNGEN', 'CYPHERDJ_MUSTER', 'CYPHERDJ_JOURNAL', 'CYPHERDJ_IMPORTE', 'CYPHERDJ_MITSCHNITTE'];
+  bestand: `${P.REPO}/bestand`, sammlungen: `${P.REPO}/bibliothek/sets`, muster: `${P.REPO}/bibliothek/muster`, journal: `${P.REPO}/sets/djk`, importe: `${H}/.config/cypherdj/importe`, mitschnitte: `${H}/cypherdj/werke/mitschnitte`, inhalt: `${H}/cypherdj/inhalt` });
+const ENVS = ['CYPHERDJ_HEIM', 'CYPHERDJ_MODULE', 'CYPHERDJ_SAMPLER', 'CYPHERDJ_KLAENGE', 'CYPHERDJ_KIT_ORDNER', 'CYPHERDJ_BK_ORDNER', 'CYPHERDJ_LOOPSETS', 'CYPHERDJ_BESTAND', 'CYPHERDJ_SAMMLUNGEN', 'CYPHERDJ_MUSTER', 'CYPHERDJ_JOURNAL', 'CYPHERDJ_IMPORTE', 'CYPHERDJ_MITSCHNITTE', 'CYPHERDJ_INHALT'];
 const ohneEnv = Object.fromEntries(ENVS.map((k) => [k, undefined]));
 const tmpHome = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ablage-home-'));
 const neuTabelle = () => ({ ...JSON.parse(fs.readFileSync(path.join(P.REPO, 'djk', 'config', 'ablage.json'), 'utf8')), vorgabe: 'neu' });
@@ -76,7 +76,7 @@ test('ablage: every kind resolves to its old place while vorgabe is alt', () => 
     const altTabelle = { ...neuTabelle(), vorgabe: 'alt' };
     const got = Object.fromEntries(P.ablageArten().map((a) => [a, P.ablageOrdner(a, { tabelle: altTabelle })]));
     assert.deepEqual(got, ALT(H));
-    assert.equal(P.ablageArten().length, 18);
+    assert.equal(P.ablageArten().length, 19);
   });
 });
 
@@ -225,7 +225,7 @@ test('ablage: vorgabe neu: production defaults are the new places, core kinds st
       for (const a of P.ablageArten()) {
         const o = P.ablageOrte(a, { repo: h });   // {REPO} points at the fresh home: the checkout's own folders are not part of this case
         assert.equal(P.ablageOrdner(a, { repo: h }), o.kern ? o.alt : o.neu, a);
-        assert.ok(o.neu.startsWith(path.join(h, 'cypherdj', a === 'journal' ? 'journal' : 'werke')), a);
+        assert.ok(o.neu.startsWith(path.join(h, 'cypherdj', ['journal', 'inhalt'].includes(a) ? a : 'werke')), a);   // journal and inhalt live directly under the home folder
       }
       assert.equal(P.ablageOrdner('projekte'), path.join(h, 'cypherdj/werke/projekte'));
       assert.equal(P.ablageOrdner('raster'), path.join(h, 'cypherdj/werke/korrekturen/raster'));
@@ -241,8 +241,8 @@ test('ablage: an already moved home (old places are links) resolves every kind t
     const h = tmpHome();
     mitEnv({ HOME: h }, () => {
       // The four kinds with a place inside the checkout are left out: their old place is the repo root, never written by a test (storage_inventory.test.mjs covers them).
-      // mitschnitte has no old place (empty alt), so there is nothing to move.
-      const arten = P.ablageArten().filter((a) => !['bestand', 'sammlungen', 'muster', 'journal', 'mitschnitte'].includes(a));
+      // mitschnitte and inhalt have no old place (empty alt), so there is nothing to move.
+      const arten = P.ablageArten().filter((a) => !['bestand', 'sammlungen', 'muster', 'journal', 'mitschnitte', 'inhalt'].includes(a));
       for (const a of arten) {                                                              // state after the move: neu is real, alt is a link
         const o = P.ablageOrte(a);
         fs.mkdirSync(o.neu, { recursive: true }); fs.writeFileSync(path.join(o.neu, 'marker'), a);
@@ -261,6 +261,18 @@ test('ablage: an already moved home (old places are links) resolves every kind t
   });
 });
 
+test('ablage: inhalt (content store) has no old place: <heim>/inhalt under both vorgaben, env wins, a test instance gets its own shm folder', () => {
+  mitEnv(ohneEnv, () => {
+    assert.equal(P.ablageOrte('inhalt').alt, '');
+    assert.equal(P.ablageOrte('inhalt').kern, false);
+    assert.equal(P.ablageOrdner('inhalt', { tabelle: neuTabelle() }), path.join(H, 'cypherdj/inhalt'));
+    assert.equal(P.ablageOrdner('inhalt', { tabelle: { ...neuTabelle(), vorgabe: 'alt' } }), path.join(H, 'cypherdj/inhalt'));
+    assert.equal(P.inhaltOrdnerVorgabe(''), path.join(H, 'cypherdj/inhalt'));
+    assert.equal(P.inhaltOrdnerVorgabe('c'), '/dev/shm/cypherdj-c/inhalt');   // rule 1b
+  });
+  mitEnv({ ...ohneEnv, CYPHERDJ_INHALT: '/tmp/i' }, () => { assert.equal(P.ablageOrdner('inhalt'), '/tmp/i'); assert.equal(P.inhaltOrdnerVorgabe('c'), '/tmp/i'); });
+});
+
 test('ablage: a CYPHERDJ_HEIM without marker file .cypherdj-heim refuses to resolve a place in it (UI server alone, no djk-start)', () => {
   mitEnv(ohneEnv, () => {
     const h = tmpHome(); const heim = path.join(h, 'platte', 'heim'); fs.mkdirSync(heim, { recursive: true });   // an empty mount point
@@ -276,4 +288,22 @@ test('ablage: a CYPHERDJ_HEIM without marker file .cypherdj-heim refuses to reso
       assert.equal(P.ablageOrdner('presets', { tabelle: neuTabelle(), log: () => {} }), path.join(h, 'cypherdj', 'werke', 'presets'));
     });
   });
+});
+
+test('heimPruefen: a CYPHERDJ_HEIM that is a link to a missing target is refused, also under the default name', () => {
+  mitEnv(ohneEnv, () => {
+    const h = tmpHome(); fs.symlinkSync(path.join(h, 'nirgends'), path.join(h, 'cypherdj'));
+    mitEnv({ HOME: h, CYPHERDJ_HEIM: path.join(h, 'cypherdj') }, () => assert.throws(() => P.heimPruefen(), /link that leads nowhere/));
+  });
+});
+
+test('the page server started alone exits before it opens anything when CYPHERDJ_HEIM has no marker', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const h = tmpHome(), heim = path.join(h, 'platte', 'heim'); fs.mkdirSync(heim, { recursive: true });
+  const server = path.join(P.HIER, 'server.ts');
+  const lauf = () => spawnSync(process.execPath, [server, '--port', '1'], { encoding: 'utf8', timeout: 20000, env: { PATH: process.env.PATH, HOME: h, CYPHERDJ_HEIM: heim } });
+  const r = lauf();
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /Startfehler: CYPHERDJ_HEIM .* has no marker file \.cypherdj-heim/);
+  assert.deepEqual(fs.readdirSync(heim), [], 'nothing was written into the unmarked home');
 });

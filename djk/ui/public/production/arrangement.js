@@ -62,9 +62,9 @@ export class Arrangement {
     return true;
   }
   // loop: die gezeigte Klammer (beim Ziehen der Entwurf, sonst projekt.loop)
-  bild({ ansicht, projekt, loop, kopfBeat, startBeat, geist, stems = null, lanen = [], laneZiel = null, ueber = [], takeZeilen = new Map(), loopZug = false, straenge = new Set() }) {
+  bild({ ansicht, projekt, loop, kopfBeat, startBeat, geist, stems = null, lanen = [], laneZiel = null, ueber = [], takeZeilen = new Map(), loopZug = false, straenge = new Set(), inhalt = new Set() }) {
     // the key holds the target each open row shows, so that a new choice redraws
-    const tab = zeilenFuer(projekt, lanen, takeZeilen, straenge), schluessel = lanen.join(',') + '&' + laneGruppenKey(projekt, straenge, laneZiel) + '#' + [...takeZeilen].join(';') + (laneZiel ? '|' + lanen.map((i) => laneZiel.get(projekt?.spuren?.[i]?.id) ?? '').join(',') : '') + '|' + ueber.map((x) => `${x.spur_id}:${x.ziel}`).join(',');   // open lane rows (Automation S1); none = the old fixed grid
+    const tab = zeilenFuer(projekt, lanen, takeZeilen, straenge, inhalt), schluessel = [...inhalt].join('+') + '~' + lanen.join(',') + '&' + laneGruppenKey(projekt, straenge, laneZiel) + '#' + [...takeZeilen].join(';') + (laneZiel ? '|' + lanen.map((i) => laneZiel.get(projekt?.spuren?.[i]?.id) ?? '').join(',') : '') + '|' + ueber.map((x) => `${x.spur_id}:${x.ziel}`).join(',');   // open lane rows (Automation S1); none = the old fixed grid
     this.laneZiel = laneZiel; this.ueber = ueber;
     if (this.passe(this.s) | this.passe(this.u)) this.schmutzig = true;
     this.passe(this.l);

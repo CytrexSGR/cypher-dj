@@ -1,0 +1,35 @@
+{
+ "_grund": "feldlaenge",
+ "_form": "umschlag",
+ "format": "cypherdj-inhalt/1",
+ "art": "tonarten",
+ "quelle_sha": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+ "ara": true,
+ "erzeuger": {
+  "name": "werkstatt.chain",
+  "version": "3"
+ },
+ "grad": "erkannt",
+ "erzeugt": "2026-12-02T08:00:00Z",
+ "eintraege": [
+  {
+   "grundton": 0,
+   "intervalle": [
+    255,
+    0,
+    255,
+    0,
+    255,
+    255,
+    0,
+    255,
+    0,
+    255,
+    0
+   ],
+   "name": "C major",
+   "s": 0.0,
+   "viertel": 0.0
+  }
+ ]
+}

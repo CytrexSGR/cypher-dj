@@ -214,3 +214,11 @@ test('the stylesheet keeps the slot editor in the 220 px column: no wrapping row
   assert.match(css, /\.t-slot-felder \.t-feld > input[^{]*\{[^}]*min-width: 0;/);
   assert.match(css, /\.t-spaltenknoepfe \{[^}]*justify-content: center;/);
 });
+
+test('slot editor layout: the runtime style tag of instruments.js must not redefine .t-slot-felder (it follows tracker.css in the cascade and broke the 220 px grid)', async () => {
+  const fs = await import('node:fs');
+  const js = fs.readFileSync(new URL('../public/tracker/instruments.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../public/tracker/tracker.css', import.meta.url), 'utf8');
+  assert.ok(!/\.t-slot-felder[^{]*\{/.test(js.slice(js.indexOf('const CSS'), js.indexOf('`;', js.indexOf('const CSS')))), 'no .t-slot-felder rule in the runtime CSS');
+  assert.ok(/#tracker \.t-slot-felder \{ display: grid;/.test(css), 'tracker.css owns the two-column grid');
+});

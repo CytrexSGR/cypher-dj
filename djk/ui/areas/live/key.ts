@@ -60,6 +60,15 @@ export class ModulTonart {
   }
 }
 
-// The one key source of the live modules (module origin at export, deck on the master): the library's own analysis of the track (what /lage shows)
-// first, the catalogue's tag only as a fallback
+// Where a key came from (slice 2, task 5): the content store (grade and producer of the dominant key) or one of the old sources
+export type TonartHerkunft = { grad: string; erzeuger: { name: string; version: string } } | { alt: 'bestand' | 'katalog' };
+export interface TonartAntwort { tonart: string | null; quelle: TonartHerkunft | null }
+// The one key source of the live modules (module origin at export, deck on the master, /lage, /bestand): the content store's dominant key first (D2),
+// then the library's own analysis of the track, the catalogue's tag last
+export function tonartWahl(store: { camelot: string; quelle: TonartHerkunft } | null, analyse: string | null | undefined, katalog: string | null | undefined): TonartAntwort {
+  if (store) return { tonart: store.camelot, quelle: store.quelle };
+  if (analyse) return { tonart: analyse, quelle: { alt: 'bestand' } };
+  if (katalog) return { tonart: katalog, quelle: { alt: 'katalog' } };
+  return { tonart: null, quelle: null };
+}
 export const tonartQuelle = (analyse: string | null | undefined, katalog: string | null | undefined): string | null => analyse || katalog || null;

@@ -4,7 +4,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { type DeckLoopAusschnitt } from './export.ts';
-import { tonartQuelle } from './key.ts';
+import { tonartWahl, type TonartAntwort, type TonartHerkunft } from './key.ts';
+import { dominanteTonart } from '../../inhalt/leser.ts';
+import type { InhaltZugang } from '../../inhalt/access.ts';
+import type { Umschlag } from '../../inhalt/envelope.ts';
 import type { Felder } from '../../../conductor/src/addresses.ts';
 import { schreibeLoopAusFassung } from '../../loops.ts';
 import { fassungQuelle } from '../../wave_cache.ts';
@@ -236,10 +239,28 @@ export function masterTonart(this: Oberflaeche): { deck: number; tonart: string 
   const mid = String((this.stand.decks[String(bester.n)] as Record<string, unknown>).material_id);
   return { deck: bester.n, tonart: this.tonartVon(mid) };
 }
-// One key source for the live modules (the module origin at export and the deck on the master): the library's own analysis of the track (what /lage
-// shows) first, the catalogue's tag only as a fallback
-export function tonartVon(this: Oberflaeche, mid: string): string | null {
-  return tonartQuelle(leseBestand(this.opt.bestand).find((x) => x.material_id === mid)?.camelot, this.katalogEintrag(mid)?.camelot);
+// One key source for the live modules (the module origin at export and the deck on the master): the content store's dominant key first (slice 2, task 5,
+// D2: the corrected key is the key), then the library's own analysis of the track (what /lage showed before), the catalogue's tag last
+// `eintrag`: the library entry of the material when the caller read the library already (a list); undefined reads it here
+export function tonartQuelleVon(this: Oberflaeche, mid: string, eintrag?: { camelot: string | null; dauer_s: number } | null): TonartAntwort {
+  const k = this.katalogEintrag(mid);
+  // slice 2 (task 9): the library index is read only when the store has no key (or the caller passed the entry already)
+  const dauer = (sha: string): number => eintrag?.dauer_s ?? this.inhaltZugang?.dauerSync(sha) ?? k?.dauer_s ?? 0;
+  const s = k?.sha ? storeTonart(this.inhaltZugang, k.sha, dauer(k.sha)) : null;
+  if (s) return tonartWahl(s, null, null);
+  const b = eintrag !== undefined ? eintrag : leseBestand(this.opt.bestand).find((x) => x.material_id === mid);
+  return tonartWahl(null, b?.camelot, k?.camelot);
+}
+export function tonartVon(this: Oberflaeche, mid: string): string | null { return this.tonartQuelleVon(mid).tonart; }
+// The dominant key of a source from the store as Camelot; null for no store content, no entry that names a key, or a file that does not read
+// (a broken store file must never take the live side down: the old sources answer then)
+function storeTonart(z: InhaltZugang | undefined, sha: string, dauer_s: number): { camelot: string; quelle: TonartHerkunft } | null {
+  if (!z) return null;
+  try {
+    const u = z.liesSync(z.loeseSync(sha), 'tonarten') as Umschlag | null;
+    const d = dominanteTonart(u, dauer_s);
+    return d?.camelot && u ? { camelot: d.camelot, quelle: { grad: d.grad, erzeuger: u.erzeuger } } : null;
+  } catch { return null; }
 }
 export function moduleHerkunft(this: Oberflaeche, mid: string): Zeile | null {
   const z = this.katalogEintrag(mid);

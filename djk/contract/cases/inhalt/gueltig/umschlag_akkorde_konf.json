@@ -1,0 +1,80 @@
+{
+ "format": "cypherdj-inhalt/1",
+ "art": "akkorde",
+ "quelle_sha": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+ "ara": true,
+ "erzeuger": {
+  "name": "inhalt.akkorde",
+  "version": "nnls7.1"
+ },
+ "grad": "erkannt",
+ "erzeugt": "2026-12-02T08:00:00Z",
+ "eintraege": [
+  {
+   "grundton": -1,
+   "bass": -1,
+   "intervalle": [
+    255,
+    0,
+    0,
+    0,
+    255,
+    0,
+    0,
+    255,
+    0,
+    0,
+    0,
+    0
+   ],
+   "name": "F",
+   "s": 0.0,
+   "viertel": 0.0,
+   "konf": 0.31
+  },
+  {
+   "grundton": 0,
+   "bass": 4,
+   "intervalle": [
+    255,
+    0,
+    0,
+    0,
+    255,
+    0,
+    0,
+    255,
+    0,
+    0,
+    0,
+    0
+   ],
+   "name": "C/E",
+   "s": 2.0,
+   "viertel": 4.0,
+   "konf": -0.04
+  },
+  {
+   "grundton": 0,
+   "bass": 0,
+   "intervalle": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "name": "N.C.",
+   "s": 4.0,
+   "viertel": 8.0,
+   "konf": null
+  }
+ ]
+}

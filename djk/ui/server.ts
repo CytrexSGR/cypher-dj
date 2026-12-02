@@ -45,6 +45,8 @@ import { ausgabeBereich } from './areas/proj/output.ts';   // Paket S3
 import { aufnahmeBereich } from './areas/proj/recording.ts';   // 1.8 Slice 1
 import { stemsBereich } from './areas/proj/stems.ts';   // 1.13 Slice 6
 import { notenBereich } from './areas/proj/notes.ts';   // note editor (slice 1, B2)
+import type { InhaltZugang } from './inhalt/access.ts';
+import { inhaltBereich } from './areas/inhalt/area.ts';   // content model slice 1 (task 6)
 import { grooveBereich } from './areas/proj/reference_groove.ts';
 import type { voxBereich } from './areas/sampler/vox_routes.ts';   // P3 vox (type only: the Bereich is built in areas/server/areas.ts)
 import { NotenRender } from './areas/proj/notes_render.ts';   // note editor (slice 1, B4)
@@ -56,7 +58,7 @@ import { ZIEL_KURVEN } from './public/curves.js';
 const TASTEN = ['annehmen', 'verwerfen', 'stopp', 'freigabe'];
 import { HAND_PRUEFMODUS_TEXT } from './public/messages.js';
 import { WelleCache } from './wave_cache.ts';
-import { REPO, REPO_PFADE, instanz, ports, shmOrdner, musterOrdnerVorgabe, loopOrdnerVorgabe, welleCacheVorgabe, arbeitsbestandVorgabe, ablageOrdner } from './paths.ts';
+import { REPO, REPO_PFADE, instanz, ports, shmOrdner, musterOrdnerVorgabe, loopOrdnerVorgabe, welleCacheVorgabe, arbeitsbestandVorgabe, ablageOrdner, heimPruefen } from './paths.ts';
 import { sprungDelta, type Fassung, rasterErbe } from './deck_operation.ts';
 // @ts-expect-error reines .mjs ohne Typen (djk/loops)
 import { kanalOffen } from './hand_operation.ts';
@@ -477,6 +479,7 @@ export class Oberflaeche {
   deckLoopAusschnitt(...a: Parameters<typeof DK.deckLoopAusschnitt>) { return DK.deckLoopAusschnitt.call(this, ...a); }
   masterTonart(...a: Parameters<typeof DK.masterTonart>) { return DK.masterTonart.call(this, ...a); }
   tonartVon(...a: Parameters<typeof DK.tonartVon>) { return DK.tonartVon.call(this, ...a); }
+  tonartQuelleVon(...a: Parameters<typeof DK.tonartQuelleVon>) { return DK.tonartQuelleVon.call(this, ...a); }
   private moduleHerkunft(...a: Parameters<typeof DK.moduleHerkunft>) { return DK.moduleHerkunft.call(this, ...a); }
   private deckLoopSichern(...a: Parameters<typeof DK.deckLoopSichern>) { return DK.deckLoopSichern.call(this, ...a); }
   private hotcuesErbeVon(...a: Parameters<typeof DK.hotcuesErbeVon>) { return DK.hotcuesErbeVon.call(this, ...a); }
@@ -634,7 +637,8 @@ export class Oberflaeche {
       const l = st ? this.loopVon(st) : null;
       const rel = Number(z.quell_beat) - (st?.eins ?? 0);
       const hs = this.hoerscheinstelle.letzter(n);   // Ohr T10
-      return { deck: n, status: z.status, material_id: z.material_id, titel: e?.titel ?? '', camelot: e?.camelot ?? null,
+      const ton = this.tonartQuelleVon(String(z.material_id), e ?? null);   // slice 2 (task 5): the store's key first
+      return { deck: n, status: z.status, material_id: z.material_id, titel: e?.titel ?? '', camelot: ton.tonart, tonart_quelle: ton.quelle,
         basis_bpm: z.basis_bpm, faktor: z.faktor, hoerweg: z.hoerweg ?? null,   // Keylock 3b: 1 = Tonhöhe gehalten (Ring), 0 = Varispeed/direkt
         quell_beat: Math.round(Number(z.quell_beat) * 100) / 100, takt_im_track: rel < 0 ? null : Math.floor(rel / 4) + 1,
         beats_bis_ende: z.beats_bis_ende === Infinity ? null : z.beats_bis_ende, loop: l, offen: kanalOffen(this.stand.regler, pultContainerPfad[n - 1]),
@@ -665,6 +669,8 @@ export class Oberflaeche {
   private readonly vox: ReturnType<typeof voxBereich>;   // P3 vox: Bereich sampler-vox (a running transcript child is killed at stop)
   readonly groove: ReturnType<typeof grooveBereich>;   // P3-ref: /analyse/referenz/groove and /kicks; a running one holds off CLEAN UP
   readonly noten: ReturnType<typeof notenBereich>;   // note editor (slice 1, B2): Bereich proj-noten
+  readonly inhaltZugang: InhaltZugang;   // slice 2 (task 5): the content store's access layer, for the synchronous readers of the live side
+  readonly inhalt: ReturnType<typeof inhaltBereich>;   // content model slice 1 (task 6): Bereich inhalt (/inhalt/*, /proj/clip/:id/inhalt); .analyse is the job (task 9)
   private readonly notenRender: NotenRender;           // note editor (slice 1, B4): render cache and queue of the note edits
   private tagsStopp: () => void = () => {};
   private readonly aufnahme: ReturnType<typeof aufnahmeBereich>;   // 1.8: Bereich proj-aufnahme
@@ -834,6 +840,7 @@ async function main(): Promise<void> {
   if (zk !== undefined && !ZIEL_KURVEN.includes(zk)) throw new Error(`--ziel-kurve ${zk}: erlaubt sind ${ZIEL_KURVEN.join(' oder ')}`);
   const pm = v['kern-pruefmodus'];
   if (pm !== undefined && pm !== 'an' && pm !== 'aus') throw new Error(`--kern-pruefmodus ${pm}: erlaubt sind an oder aus`);
+  if (instanz() === '') heimPruefen();   // the page server started alone refuses an unmarked CYPHERDJ_HEIM at once, as djk-umzug does (a test instance keeps its shm folders)
   const vorgabe = ports();   // wirft bei ungültiger CYPHERDJ_INSTANZ (Startfehler, Exit 2), wie zuvor versatz()
   const logDatei = v.log ? fs.openSync(v.log, 'a') : null;
   const o = new Oberflaeche({

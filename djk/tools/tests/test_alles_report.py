@@ -128,6 +128,22 @@ def test_nonzero_exit_without_named_failure_is_red_with_its_reason(tmp_path):
     assert harte["x"] == ["suite exit 3 without named failure (see x.log)"]
 
 
+def test_pytest_exit_5_with_only_skipped_files_is_not_red(tmp_path):
+    """Gate run 285 (py-carla): the narrow selection picked one file that skips itself whole; pytest says exit 5."""
+    (tmp_path / "py-carla.log").write_text("s\n1 skipped in 0.16s\n")
+    (tmp_path / "py-carla.meta").write_text("kind=pytest\nseconds=1\nexit=5\n")
+    _, harte, _, _, _fl = ab.auswerten(tmp_path, [])
+    assert "py-carla" not in harte
+
+
+def test_pytest_exit_5_without_any_test_stays_red(tmp_path):
+    """NEGATIVE: exit 5 with nothing collected and nothing skipped proves nothing ran."""
+    (tmp_path / "x.log").write_text("no tests ran in 0.01s\n")
+    (tmp_path / "x.meta").write_text("kind=pytest\nseconds=1\nexit=5\n")
+    _, harte, _, _, _fl = ab.auswerten(tmp_path, [])
+    assert harte["x"] == ["suite exit 5 without named failure (see x.log)"]
+
+
 def test_ctest_skipped_tests_in_the_did_not_run_list_are_not_failures():
     ct = ("1/2 Test  #1: alpha ......   Passed    0.01 sec\n\nThe following tests FAILED:\n\t  2 - beta (Failed)\nErrors while running CTest\n"
           "\n100% tests passed, 0 tests failed out of 1\n\nThe following tests did not run:\n\t399 - test_latenz_verdrahtung (Skipped)\n")

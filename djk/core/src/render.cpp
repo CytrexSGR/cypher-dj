@@ -69,7 +69,7 @@ RenderErgebnis rendere(const RenderAuftrag& a) {
   cache.setze_kit_ordner(a.kit_ordner);   // 1.9: kits of the kit tracks, read by the loader (never in the callback)
   cache.setze_kit_lader(&lade_kit);
 #endif
-  ArrLadeErgebnis w = lade_wiedergabe(a.arr_ordner, a.nr, cache);
+  ArrLadeErgebnis w = lade_wiedergabe(a.arr_ordner, a.nr, cache, true);   // offline: a linear-phase EQ stage keeps its FIR engine and latency here (real-time playback plays it as the IIR EQ)
   if (!w.snap) return abbruch(w.grund.c_str(), w.meldung);
   auto weg = [&](const char* fehler, std::string meldung) {
     gib_wiedergabe(w.snap.release(), cache);

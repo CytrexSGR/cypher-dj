@@ -646,3 +646,26 @@ dialog.p-export .b-dialog button.b-dialog-zeile { padding: 4px 8px; border: 0; b
 .p-ins-mod:disabled, .p-hp-mod:disabled { opacity: .4; }
 .p-modfeld { display: flex; margin-bottom: 4px; }
 .p-modfeld[hidden] { display: none; }
+
+/* Content model slice 1 (C13): the C button (left of T), the head of a content lane row (54 px like the row, layout.js INHALT_HOEHE) and the lane overlays.
+   Grade marks: hollow = detected, filled = corrected (drawn by public/inhalt/zeichnen.js). */
+.p-inhalt { position: absolute; right: 50px; bottom: 3px; width: 18px; height: 14px; font-size: 9px; font-weight: 800; line-height: 1; padding: 0; border-radius: 4px; }
+.p-inhalt[hidden] { display: none; }
+.p-inhalt.an { background: var(--a); color: #0e0f12; border-color: var(--a); }
+.p-kopf.hat-inhalt .p-pegel { margin-right: 22px; }
+.p-kopf.hat-inhalt.hat-takes .p-pegel { margin-right: 66px; }
+.p-inhaltkopf { height: 54px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 10px; border-bottom: 1px solid var(--line); font-size: 10px; font-weight: 800; color: var(--dim); background: #0c0e12; }
+.p-flaeche canvas.p-inhalt-lane { height: auto; cursor: pointer; touch-action: none; }
+.p-inhalt-hinweis { position: absolute; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 11px; color: var(--dim); background: #0b0d11; overflow: hidden; white-space: nowrap; }
+.p-inhalt-hinweis button { font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 4px; }
+.p-inhalt-hinweis.fehler { color: #e0563b; }
+.p-inhalt-editor { position: fixed; z-index: 60; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 360px; padding: 8px 10px; background: #171a21; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, .5); font-size: 11px; }
+.p-inhalt-editor .p-inhalt-titel { flex: 1 0 100%; font-weight: 800; color: var(--dim); }
+.p-inhalt-editor .fehler { flex: 1 0 100%; color: #e0563b; }
+.p-inhalt-editor button { font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 4px; }
+.p-inhalt-streifen { flex: 0 0 100%; display: flex; align-items: center; gap: 8px; margin: 6px 0; }   /* a full row of the wrapping clip detail, like the warp editor */
+.p-inhalt-streifen[hidden], .p-inhalt-streifen [hidden], .p-flaeche canvas.p-inhalt-lane[hidden], .p-inhalt-hinweis[hidden] { display: none; }
+.p-inhalt-streifen canvas { flex: 1; min-width: 0; height: 52px; display: block; border-radius: 4px; touch-action: none; cursor: pointer; }
+.p-inhalt-streifen .p-inhalt-text { flex: 0 0 auto; font-size: 11px; color: var(--dim); }
+.p-inhalt-streifen .p-inhalt-text.fehler { color: #e0563b; }
+.p-inhalt-streifen button { font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 4px; }

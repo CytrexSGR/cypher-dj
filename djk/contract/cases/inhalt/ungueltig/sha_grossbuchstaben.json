@@ -1,0 +1,36 @@
+{
+ "_grund": "quelle_sha",
+ "_form": "umschlag",
+ "format": "cypherdj-inhalt/1",
+ "art": "beats",
+ "quelle_sha": "9F86D081884C7D659A2FEAA0C55AD015A3BF4F1B2B0B822CD15D6C15B0F00A08",
+ "ara": false,
+ "erzeuger": {
+  "name": "werkstatt.chain",
+  "version": "3"
+ },
+ "grad": "erkannt",
+ "erzeugt": "2026-12-02T08:00:00Z",
+ "eintraege": [
+  {
+   "s": 0.5,
+   "eins": true,
+   "konf": 0.9
+  },
+  {
+   "s": 1.0,
+   "eins": false,
+   "konf": 0.9
+  },
+  {
+   "s": 1.5,
+   "eins": false,
+   "konf": null
+  },
+  {
+   "s": 2.0,
+   "eins": false,
+   "konf": 0.9
+  }
+ ]
+}

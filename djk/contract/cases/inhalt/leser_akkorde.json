@@ -1,0 +1,249 @@
+{
+ "_doc": "Shared cases of the chord and key readers at a time (plan slice 3, B2). Read by djk/ui/tests/inhalt_leser.test.mjs (ui/inhalt/leser.ts) and djk/inhalt/tests/test_leser.py (djk/inhalt/leser.py). The envelopes are merged views (grade erkannt); konf is the optional detector confidence of the contract, AKKORD_KONF_SCHWELLE 0.0.",
+ "schwelle": 0.0,
+ "dauer_s": 10.0,
+ "akkorde": [
+  {
+   "grundton": 0,
+   "bass": 0,
+   "intervalle": [
+    255,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "name": "C",
+   "s": 1.0,
+   "viertel": 2.0,
+   "grad": "erkannt",
+   "konf": 0.1
+  },
+  {
+   "grundton": 0,
+   "bass": 0,
+   "intervalle": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "name": "N.C.",
+   "s": 3.0,
+   "viertel": 6.0,
+   "grad": "erkannt"
+  },
+  {
+   "grundton": 3,
+   "bass": 3,
+   "intervalle": [
+    255,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "name": "Am",
+   "s": 4.0,
+   "viertel": 8.0,
+   "grad": "erkannt",
+   "konf": -0.05
+  },
+  {
+   "grundton": 1,
+   "bass": 1,
+   "intervalle": [
+    255,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "name": "G",
+   "s": 6.0,
+   "viertel": 12.0,
+   "grad": "justiert",
+   "konf": -0.2
+  },
+  {
+   "grundton": -1,
+   "bass": -1,
+   "intervalle": [
+    255,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "name": "F",
+   "s": 8.0,
+   "viertel": 16.0,
+   "grad": "erkannt"
+  }
+ ],
+ "tonarten": [
+  {
+   "grundton": 0,
+   "intervalle": [
+    255,
+    0,
+    1,
+    0,
+    1,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1
+   ],
+   "name": "C major",
+   "s": 0.0,
+   "viertel": 0,
+   "grad": "erkannt"
+  },
+  {
+   "grundton": 1,
+   "intervalle": [
+    255,
+    0,
+    1,
+    0,
+    1,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1
+   ],
+   "name": "G major",
+   "s": 5.0,
+   "viertel": 10,
+   "grad": "erkannt",
+   "konf": 0.7
+  }
+ ],
+ "akkord_bei": [
+  {
+   "s": 0.5,
+   "erwartet": null,
+   "_warum": "before the first chord"
+  },
+  {
+   "s": 1.0,
+   "erwartet": {
+    "name": "C",
+    "index": 0,
+    "bis_s": 3.0,
+    "unsicher": false
+   }
+  },
+  {
+   "s": 3.5,
+   "erwartet": null,
+   "_warum": "a gap entry"
+  },
+  {
+   "s": 4.0,
+   "erwartet": {
+    "name": "Am",
+    "index": 2,
+    "bis_s": 6.0,
+    "unsicher": true
+   }
+  },
+  {
+   "s": 6.5,
+   "erwartet": {
+    "name": "G",
+    "index": 3,
+    "bis_s": 8.0,
+    "unsicher": false,
+    "_warum": "corrected: never unsure"
+   }
+  },
+  {
+   "s": 9.9,
+   "erwartet": {
+    "name": "F",
+    "index": 4,
+    "bis_s": null,
+    "unsicher": false,
+    "_warum": "no konf: sure"
+   }
+  }
+ ],
+ "tonart_bei": [
+  {
+   "s": 0.0,
+   "erwartet": {
+    "name": "C major",
+    "camelot": "8B",
+    "index": 0
+   }
+  },
+  {
+   "s": 4.99,
+   "erwartet": {
+    "name": "C major",
+    "camelot": "8B",
+    "index": 0
+   }
+  },
+  {
+   "s": 5.0,
+   "erwartet": {
+    "name": "G major",
+    "camelot": "9B",
+    "index": 1
+   }
+  }
+ ],
+ "uebersicht": {
+  "erwartet": {
+   "anzahl": 4,
+   "abdeckung": 0.8,
+   "unsicher": 0.25
+  },
+  "_warum": "chords cover 1-3 and 4-10 = 8 of 10 s; unsure Am 4-6 = 2 of 8 s"
+ }
+}

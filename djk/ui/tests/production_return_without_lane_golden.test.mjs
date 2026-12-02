@@ -52,7 +52,7 @@ test('ret_ohne_lane_seite_gleich_wie_vorher: strip heads and target lists equal 
   for (const k of Object.keys(golden)) assert.deepEqual(jetzt[k], golden[k], pinText(`part ${k} differs from the golden golden/ret_seite_ohne_lane.json`));
   assert.deepEqual(Object.keys(jetzt), Object.keys(golden));
   // negative control: the comparison can fail (a missing `auto` class on the track head would turn the golden red)
-  const falsch = golden.koepfe_zu.replace('class="p-kopf auto"', 'class="p-kopf"');
+  const falsch = golden.koepfe_zu.replace('class="p-kopf auto', 'class="p-kopf');   // prefix: further classes (hat-inhalt) may follow
   assert.notEqual(falsch, golden.koepfe_zu, 'the control string differs');
   assert.notDeepEqual(falsch, jetzt.koepfe_zu);
 });

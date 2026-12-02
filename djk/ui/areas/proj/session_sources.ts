@@ -9,6 +9,10 @@ import { surgeBereich } from './surge.ts';
 import { MAX_BEAT, sucheClip, type Projekt } from '../../project/model.ts';
 import { WarpFehler, abHierStart, autoWarp, fensterTempo, handWarp, quantisiere, type TempoQuelle } from '../../project/warp.ts';
 import { leseKarte, leseTraktor } from './sources.ts';
+import type { InhaltZugang } from '../../inhalt/access.ts';
+import type { Umschlag } from '../../inhalt/envelope.ts';
+import { karteAusBeats } from '../../inhalt/leser.ts';
+import type { KartenDaten } from '../../project/warp.ts';
 import type { AnalyseListe, Anforderung } from './analysis.ts';
 import { brauchtAnalyse } from '../../project/warp_analysis.ts';
 
@@ -19,6 +23,8 @@ export interface QuellenHost {
   readonly analysen: AnalyseListe | null;
   readonly bestand: string | null;
   readonly katalog: Katalog | null;
+  readonly inhalt?: InhaltZugang | null;   // content model slice 2 (task 4): the store, asked before the workshop card
+  log?(z: Record<string, unknown>): void;
   readonly mediathekPfad: string | null;
   readonly presetLies: ProjOptionen['presetLies'];
   quellPfad(sha: string, hinweis: string): string | null;
@@ -27,10 +33,23 @@ export interface QuellenHost {
 
 export class SitzungQuellen {
   private readonly h: QuellenHost;
+  private readonly defekt = new Set<string>();   // sources whose broken store file was logged already
   constructor(h: QuellenHost) { this.h = h; }
+  // Slice 2 (D3): the store's merged beats first; a broken file logs inhalt_defekt once per source and falls back to the card
+  private karteAusStore(sha: string): { karte: KartenDaten; dauer_s: number | null } | null {
+    const z = this.h.inhalt;
+    if (!z) return null;
+    try {
+      const karte = karteAusBeats(z.liesSync(sha, 'beats') as Umschlag | null);
+      return karte ? { karte, dauer_s: z.dauerSync(sha) } : null;
+    } catch (e) {
+      if (!this.defekt.has(sha)) { this.defekt.add(sha); this.h.log?.({ typ: 'inhalt_defekt', sha, fehler: (e as Error).message }); }
+      return null;
+    }
+  }
   // Slice 3a: die Tempo-Angaben des Katalogs plus die Werkstatt-Karte zur sha des Clips; die Dauer fällt auf die der Karte zurück, wenn der Katalog keine hat
   tempoQuelleFuer(z: Zeile, sha: string): TempoQuelle {
-    const k = leseKarte(this.h.analyse, sha, this.h.bestand);
+    const k = this.karteAusStore(sha) ?? leseKarte(this.h.analyse, sha, this.h.bestand, this.h.inhalt ?? undefined);
     // auch bei einer Karte: sie kann unbrauchbar sein (karten_hinweis)
     const t = z.typ === 'track' || z.typ === 'loop' ? leseTraktor(this.h.mediathekPfad, sha) : null;
     return { typ: z.typ, bpm: z.bpm, takte: z.takte, dauer_s: z.dauer_s ?? k?.dauer_s ?? null, instrument: z.instrument, kategorie: z.kategorie,

@@ -1477,7 +1477,7 @@ target_link_libraries(test_netz_arr_arm_cypher_mutation PRIVATE cypherdj_kernbib
 add_test(NAME test_netz_arr_arm_cypher_mutation COMMAND test_netz_arr_arm_cypher_mutation)
 set_tests_properties(test_netz_arr_arm_cypher_mutation PROPERTIES WILL_FAIL TRUE)
 test_mutation(test_arr_metronom_takt_mutation test_arr_metronom CYPHERDJ_MUTATION_ARR_METRONOM_KERN_TAKT ${ARR_QUELLEN} src/clock.cpp)
-test_mutation(test_arr_wiedergabe_ref_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_CACHE_OHNE_REF ${ARR_WIEDERGABE_QUELLEN} cypherdj_kernbib)
+test_mutation(test_arr_wiedergabe_ref_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_CACHE_OHNE_REF ${ARR_WIEDERGABE_QUELLEN} src/render.cpp cypherdj_kernbib)
 # Paket 1.13 Warp, Slice 1: Fehlerfälle des gewarpten Weges (RE-PITCH) und des /2-Laders; jeder muss den Test rot machen (WILL_FAIL)
 test_mutation(test_arr_warp_tausch_mutation test_arr_warp CYPHERDJ_MUTATION_ARR_WARP_TAUSCH_GLEICH ${ARR_QUELLEN} src/clock.cpp)
 test_mutation(test_arr_warp_naht_mutation test_arr_warp CYPHERDJ_MUTATION_ARR_NAHT_HART ${ARR_QUELLEN} src/clock.cpp)
@@ -1597,12 +1597,12 @@ endif()
 test_mutation(test_arr_warp_lader_ohne_maschine test_arr_warp_loader CYPHERDJ_TEST_OHNE_MASCHINE ${ARR_WIEDERGABE_QUELLEN})
 set_tests_properties(test_arr_warp_lader_ohne_maschine PROPERTIES WILL_FAIL FALSE)
 test_mutation(test_arr_warp_lader_maschine_still_mutation test_arr_warp_loader CYPHERDJ_MUTATION_ARR_WARP_MASCHINE_STILL ${ARR_WIEDERGABE_QUELLEN})
-test_mutation(test_arr_wiedergabe_konto_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_OHNE_KONTO ${ARR_WIEDERGABE_QUELLEN} cypherdj_kernbib)
-test_mutation(test_arr_wiedergabe_ordner_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_ORDNER_ROH ${ARR_WIEDERGABE_QUELLEN} cypherdj_kernbib)
-test_mutation(test_arr_wiedergabe_bereich_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_GAIN_ALT ${ARR_WIEDERGABE_QUELLEN} cypherdj_kernbib)
-test_mutation(test_arr_wiedergabe_endlich_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_OHNE_ENDLICH ${ARR_WIEDERGABE_QUELLEN} cypherdj_kernbib)
-test_mutation(test_arr_wiedergabe_schnappschuss_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_SCHNAPPSCHUSS_OFFEN ${ARR_WIEDERGABE_QUELLEN} cypherdj_kernbib)
-test_mutation(test_arr_wiedergabe_audio_kopf_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_AUDIO_KOPF_OFFEN ${ARR_WIEDERGABE_QUELLEN} cypherdj_kernbib)
+test_mutation(test_arr_wiedergabe_konto_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_OHNE_KONTO ${ARR_WIEDERGABE_QUELLEN} src/render.cpp cypherdj_kernbib)
+test_mutation(test_arr_wiedergabe_ordner_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_ORDNER_ROH ${ARR_WIEDERGABE_QUELLEN} src/render.cpp cypherdj_kernbib)
+test_mutation(test_arr_wiedergabe_bereich_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_GAIN_ALT ${ARR_WIEDERGABE_QUELLEN} src/render.cpp cypherdj_kernbib)
+test_mutation(test_arr_wiedergabe_endlich_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_OHNE_ENDLICH ${ARR_WIEDERGABE_QUELLEN} src/render.cpp cypherdj_kernbib)
+test_mutation(test_arr_wiedergabe_schnappschuss_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_SCHNAPPSCHUSS_OFFEN ${ARR_WIEDERGABE_QUELLEN} src/render.cpp cypherdj_kernbib)
+test_mutation(test_arr_wiedergabe_audio_kopf_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_AUDIO_KOPF_OFFEN ${ARR_WIEDERGABE_QUELLEN} src/render.cpp cypherdj_kernbib)
 # 1.12 slice 5 U8a T8.2 / T8.4: the gain envelope of the voice (test_arr_envelope); each error case makes it red
 # integration of AK33 F4 (in-place gain edit) with the gain envelope: the in-place branch must rebind the envelope cursor (test_arr_gain_swap_hk)
 test_mutation(test_arr_gain_tausch_hk_bindung_mutation test_arr_gain_swap_hk CYPHERDJ_MUTATION_ARR_GAIN_HK_BINDUNG_OHNE ${ARR_QUELLEN} src/clock.cpp)
@@ -2331,7 +2331,7 @@ kit_lader_mutation(test_arr_kit_lader_teilen_mutation CYPHERDJ_MUTATION_ARR_KIT_
 kit_lader_mutation(test_arr_kit_lader_leser_mutation CYPHERDJ_MUTATION_ARR_KIT_FREI_OHNE_LESER)    # free without asking the sink: case 5
 kit_lader_mutation(test_arr_kit_lader_ref_mutation CYPHERDJ_MUTATION_ARR_KIT_OHNE_REF)              # no kit_gib in gib_wiedergabe: case 7
 kit_lader_mutation(test_arr_kit_lader_fehler_mutation CYPHERDJ_MUTATION_ARR_KIT_FEHLER_OHNE_GIB)    # no kit_gib on the error exits of lade_wiedergabe: case 8
-test_mutation(test_arr_wiedergabe_kit_name_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_KIT_NAME_UNGEPRUEFT ${ARR_WIEDERGABE_QUELLEN} cypherdj_kernbib)   # kit name not checked by the parser: the bad-name refusal text
+test_mutation(test_arr_wiedergabe_kit_name_mutation test_arr_playback CYPHERDJ_MUTATION_ARR_KIT_NAME_UNGEPRUEFT ${ARR_WIEDERGABE_QUELLEN} src/render.cpp cypherdj_kernbib)   # kit name not checked by the parser: the bad-name refusal text
 # the mutated arr_loader.cpp is linked before the library (own object, like test_arr_lader_werk_mutation): without the kit_nachholen call case 10 goes red
 add_executable(test_arr_kit_lader_nachholen_mutation tests/test_arr_kit_loader.cpp src/arr_loader.cpp)
 target_include_directories(test_arr_kit_lader_nachholen_mutation PRIVATE include tests)

@@ -293,8 +293,9 @@ references before they went in:
   In the production core the EQ stage is also EQ Pro: a bell or shelf band can be dynamic (it cuts or boosts only above or
   below a threshold, up to a range, with attack and release per stage; in a key mode it listens to another track, a group,
   a return or a DJ input through the KEY button, so a bass shelf can duck only while the kick plays), the stage reports its deepest change, and a
-  De-esser entry in the insert menu puts up the same stage as a dynamic high shelf for vocals. A LINEAR switch on the stage face turns the same eight bands into a linear-phase filter (no phase shift, a fixed latency of 42.7 ms that the
-  other tracks are delayed to match; the dynamic bands and the key are off while it is on). It was measured on probe signals and has not been judged by a listener yet
+  De-esser entry in the insert menu puts up the same stage as a dynamic high shelf for vocals. A LINEAR switch on the stage face turns the same eight bands into a linear-phase filter in the render: the export, bounce and stems have no phase shift
+  (the render absorbs the filter's 42.7 ms of delay, so the file has no offset). A LINEAR stage is a static EQ in both modes: its dynamic bands and key are off, so playback and export sound alike; while the project plays, the stage is the normal EQ with
+  the same bands and no extra latency; an export that has to run in real time keeps the normal EQ. It was measured on probe signals and has not been judged by a listener yet
 - **Cypher Hall**: a spectral reverb (energy decay per frequency bin, early reflections, frequency-wise
   ducking, freeze). It is the reverb on the send, the REVERB beat FX and the Hall of the arrangement's returns
 - **Cypher Space** (`fx-space`): a convolution reverb with zero added latency and four rooms (hall, room, plate, chamber), your own
@@ -466,7 +467,7 @@ The lists above are the headline. Also in there:
 - **Extra pattern streams**: five more channels (erz/5 to erz/7, erz/9 and erz/10) can each carry a Cypher
   Modular graph, started with `djk-start --strudel --bk-stroeme`; they can be recorded onto production tracks. The
   graph knobs can be learned onto a MIDI controller, and a project remembers which graph sits on which channel
-- **The agent's side**: 125 tools in the MCP server. Besides playing it can measure a deck behind its
+- **The agent's side**: 126 tools in the MCP server. Besides playing it can measure a deck behind its
   closed fader, read the levels of the last seconds, wait on the master clock for a number of bars, run
   automation tracks and ramps over bars, and cancel everything it started. The MCP tools have no proposal call: a plan
   is offered as a proposal through the conductor (`djk-spiel plan`), and the human accepts or rejects it with one key.
@@ -554,7 +555,7 @@ mostly against a silent test sink. Not benchmarks.
   used as outputs yet.
 - The headphone path has been checked for signal and level on one USB DAC; its latency and unplugging and
   replugging a device have not been measured.
-- Bar-one (downbeat) detection is unreliable; set bar one by hand where it is wrong.
+- Bar one (the downbeat) is decided by a vote: where the track becomes audible, where the kick comes back after a break, the first kick, and the beat tracker. Against 292 grids and cue points set by hand in Traktor it matched 99 % (the earlier rule 92 %); about 1 in 100 tracks shows "downbeat?" and needs a look. Tracks that start with a pickup or never drop the kick have fewer witnesses.
 - The instrument round trip (core to Surge XT and back, about 11 ms) is compensated by sending notes early;
   the value was measured against the real instrument at one audio buffer size (256 frames); the offset scales
   with the buffer size and has been checked in software at 128 and 512.

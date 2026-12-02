@@ -220,8 +220,8 @@ function kopfKnoepfe(ctx, steuer, strangId, insertId, schliesse) {
   steuer.prepend(...knoepfe);
   return knoepfe.find((k) => k.textContent === 'KEY') ?? null;
 }
-// strand 13 slice 5: on a linear-phase EQ the key does nothing (the core ignores it with the dynamic bands): the KEY button is dimmed and says so
-const KEY_EQ_TITEL = 'Key source of this EQ (for its dynamic bands)', KEY_LINEAR_TITEL = 'The key is off while the EQ is in linear phase';
+// a LINEAR EQ is a static EQ in both modes: the key does nothing (like the dynamic bands), the KEY button is dimmed and says so
+const KEY_EQ_TITEL = 'Key source of this EQ (for its dynamic bands)', KEY_LINEAR_TITEL = 'The key is off while the EQ is LINEAR (a static EQ)';
 function keyLinear(knopf, an) {
   if (!knopf) return;
   knopf.classList.toggle('fa-gesperrt', an);

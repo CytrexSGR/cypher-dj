@@ -75,7 +75,7 @@
       "bewertet": {"description": "2026-10-11: false bei Material von vor der Anteil-/Kick-Entscheidung", "type": "boolean"},
       "unsicher": {"description": "Mehrheitsanteil < 0,85 ohne Kick-Bestaetigung oder Kick weicht ab; die Seite zeigt „downbeat?“", "type": "boolean"},
       "anteil": {"type": ["number", "null"], "minimum": 0, "maximum": 1}, "kick": {"type": ["integer", "null"], "minimum": 0, "maximum": 3},
-      "quelle": {"enum": ["mehrheit", "kick", "keine", "andreas", null]}}}
+      "quelle": {"enum": ["mehrheit", "einsatz", "anfang", "kick", "keine", "andreas", null]}}}
    }
   }
  }

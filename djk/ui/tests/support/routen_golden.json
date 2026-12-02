@@ -1,5 +1,5 @@
 {
- "n": 238,
+ "n": 243,
  "tabelle": [
   "POST /seite/fehler",
   "GET /strom",
@@ -182,6 +182,13 @@
   "POST /proj/noten/abbrechen",
   "GET /proj/noten",
   "GET /proj/noten/kurve",
+  "GET /inhalt/analyse",
+  "POST /inhalt/analyse",
+  "POST /inhalt/analyse/abbrechen",
+  "GET (muster)",
+  "GET (muster)",
+  "POST (muster)",
+  "GET (muster)",
   "POST /analyse/referenz/groove",
   "POST /analyse/referenz/kicks",
   "POST /modul/export",
@@ -1039,6 +1046,27 @@
     ],
     "passt": "null",
     "q": "string"
+   }
+  },
+  {
+   "m": "GET",
+   "p": "/inhalt/0000000000000000000000000000000000000000000000000000000000000000",
+   "code": 404,
+   "art": "application/json; charset=utf-8",
+   "fehler": "inhalt_unbekannt",
+   "form": {
+    "fehler": "string",
+    "text": "string"
+   }
+  },
+  {
+   "m": "GET",
+   "p": "/inhalt/analyse",
+   "code": 200,
+   "art": "application/json; charset=utf-8",
+   "form": {
+    "laeuft": "boolean",
+    "stand": "null"
    }
   },
   {
@@ -3102,6 +3130,42 @@
   {
    "m": "POST",
    "p": "/quellen/weg",
+   "kopf": "fremd",
+   "code": 403,
+   "art": "application/json; charset=utf-8",
+   "fehler": "fremde_herkunft",
+   "form": {
+    "fehler": "string",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/inhalt/analyse",
+   "kopf": "json",
+   "code": 400,
+   "art": "application/json; charset=utf-8",
+   "fehler": "argument_ungueltig",
+   "form": {
+    "fehler": "string",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/inhalt/analyse",
+   "kopf": "text",
+   "code": 415,
+   "art": "application/json; charset=utf-8",
+   "fehler": "nur_json",
+   "form": {
+    "fehler": "string",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/inhalt/analyse",
    "kopf": "fremd",
    "code": 403,
    "art": "application/json; charset=utf-8",

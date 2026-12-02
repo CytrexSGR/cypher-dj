@@ -92,6 +92,7 @@ export const TABLET_VERBOTEN: readonly { pfad: string; warum: string }[] = [
   { pfad: '/sampler', warum: 'sampler writes: cuts sounds into pads, kits and tracks of the project, saves reverb impulses' },
   { pfad: '/vox', warum: 'speech transcription and loop cutting (spawns processes, writes loops)' },
   { pfad: '/analyse/referenz/kicks', warum: 'reads a folder or files of this computer and ranks them against a reference' },
+  { pfad: '/inhalt', warum: 'writes content corrections and starts the analysis job (spawns a process); reads stay open' },
   { pfad: '/mitschnitt', warum: 'starts and stops a recording; the state names a folder of this computer' },
 ];
 // The POSTs a tablet may send at all: the knobs of the device page. Everything else is refused as well, so a route added later is closed until it is named here.

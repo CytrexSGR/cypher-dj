@@ -53,43 +53,55 @@ def test_tiefband_ueberhoert_den_clap():
     assert eins == 0
 
 
-# --- Eins-Entscheidung aus Mehrheit, Anteil und erstem Kick (2026-10-11, Bericht grid-phase) -----------------------
+# --- Eins-Entscheidung per Stimmen (2026-12-02, ~/messungen/2026-12-02-downbeat) ----------------------------------
 import json
 from pathlib import Path
-from werkstatt.one import MEHRHEIT_SCHWELLE, eins_anteil, entscheide_eins, erster_kick
+from werkstatt.one import (MEHRHEIT_SCHWELLE, SICHER_ABSTAND, beat_ab_anfang, eins_anteil, entscheide_eins,
+                            erster_kick, erstes_signal, kick_wiedereinsaetze)
 
 BEKANNTE = json.loads((Path(__file__).parent / "data" / "eins_bekannte.json").read_text())["faelle"]
 FALL = {f["mid"][:4]: f for f in BEKANNTE}
+NEIN = {"anwendbar": False, "beat": None, "lage": None}
 
 
-def _entscheide(f, kick_gueltig=True):
+def zeuge(lage):
+    return NEIN if lage is None else {"anwendbar": True, "beat": lage, "lage": lage}
+
+
+def _entscheide(f, kick=True, anfang=None, einsatz=None):
+    """Bekannter Fall: Zaehlung und Kick aus den Daten; anfang/einsatz als Lage (None = nicht anwendbar)."""
     z = f["zaehlung"]
-    mehrheit = int(np.argmax(z))
-    kick = {"anwendbar": bool(kick_gueltig), "beat": f["kick_beat"], "lage": f["kick_lage"]} if kick_gueltig else \
-           {"anwendbar": False, "beat": None, "lage": None}
-    return entscheide_eins(mehrheit, z, kick)
+    return entscheide_eins(int(np.argmax(z)), z, zeuge(f["kick_lage"]) if kick else NEIN, zeuge(anfang), zeuge(einsatz))
 
 
 def test_anteil():
     assert eins_anteil([0, 109, 0, 156]) == pytest.approx(156 / 265)
     assert eins_anteil([0, 0, 0, 0]) == 0.0
-    assert MEHRHEIT_SCHWELLE == 0.85
+    assert MEHRHEIT_SCHWELLE == 0.85 and SICHER_ABSTAND == 1.5
 
 
 @pytest.mark.parametrize("mid,wahr", [("580d", 1), ("929d", 0), ("bfdd", 0), ("1fc7", 0)])
-def test_bekannte_halbtakt_fehler_werden_auf_die_kick_lage_gezogen(mid, wahr):
-    """FEHLERFALL: alter Weg (argmax der Stimmen) liegt bei allen vier um 2 daneben; die Wahrheit ist die Minderheit."""
+def test_bekannte_halbtakt_fehler_drei_zeugen_sind_sicher(mid, wahr):
+    """FEHLERFALL: alter Weg (argmax der Stimmen) liegt bei allen vier um 2 daneben. Am echten Audio sagen Anfang,
+    Wiedereinsatz und erster Kick bei allen vier die Wahrheit (Pruefstand 2026-12-02): Eins richtig und sicher."""
     f = FALL[mid]
     assert int(np.argmax(f["zaehlung"])) != wahr                      # alt: falsch
-    e = _entscheide(f)
-    assert e["eins"] == wahr and e["quelle"] == "kick" and e["unsicher"] is False and e["anteil"] < 0.85
+    e = _entscheide(f, anfang=wahr, einsatz=wahr)
+    assert e["eins"] == wahr and e["quelle"] == "einsatz" and e["unsicher"] is False and e["abstand"] >= SICHER_ABSTAND
+
+
+@pytest.mark.parametrize("mid,wahr", [("580d", 1), ("929d", 0), ("bfdd", 0), ("1fc7", 0)])
+def test_bekannte_halbtakt_fehler_kick_allein_richtig_aber_unsicher(mid, wahr):
+    """Nur der Kick gegen eine schwache Mehrheit (1 gegen 1/2): die Eins folgt dem Kick, aber unsicher."""
+    e = _entscheide(FALL[mid])
+    assert e["eins"] == wahr and e["quelle"] == "kick" and e["unsicher"] is True
 
 
 @pytest.mark.parametrize("mid", ["6b09", "9b44"])
 def test_negativkontrolle_klare_mehrheit_bleibt(mid):
-    """NEGATIV-KONTROLLE: 6b09 (0,97) und 9b44 (0,91) hatten schon die richtige Eins; Anteil >= 0,85, Kick einig."""
+    """NEGATIV-KONTROLLE: 6b09 (0,97) und 9b44 (0,91) hatten schon die richtige Eins; Kick und Anfang einig."""
     f = FALL[mid]
-    e = _entscheide(f)
+    e = _entscheide(f, anfang=f["wahrheit"])
     assert e["eins"] == f["wahrheit"] and e["quelle"] == "mehrheit" and e["unsicher"] is False
 
 
@@ -100,48 +112,38 @@ def test_treffer_an_den_sechs_bekannten():
     assert sum(int(np.argmax(f["zaehlung"])) == f["wahrheit"] for f in bekannt) == 2     # alt: 2 von 6
 
 
-def test_gegenbeispiel_d976_kick_gate_schliesst_aus_eins_bleibt():
-    """d976 Perc - Antifunk: Karte ab 4,54 s, Kick ab Beat 4 = Lage 0, beat_this 0,978 auf Lage 1. Das Tor der Kick-Regel
-    (Karte <= 1 s) laesst die Regel gar nicht erst zu: Eins bleibt 1, nicht unsicher."""
-    f = FALL["d976"]
-    e = _entscheide(f, kick_gueltig=False)
-    assert e["eins"] == 1 and e["quelle"] == "mehrheit" and e["unsicher"] is False and e["anteil"] > 0.97
+def test_gegenbeispiel_d976_klare_mehrheit_gegen_kick_ist_gleichstand_und_unsicher():
+    """d976 Perc - Antifunk: beat_this 0,978 auf Lage 1, Kick ab Beat 4 = Lage 0. Eine Stimme gegen eine: unsicher."""
+    e = _entscheide(FALL["d976"])
+    assert e["unsicher"] is True and e["abstand"] == 0.0 and e["eins"] in (0, 1)
 
 
-def test_gegenbeispiel_d976_auch_mit_offenem_tor_dreht_die_regel_nicht():
-    """Haette das Tor d976 durchgelassen: Kick 1 Beat daneben (Lage 0 gegen 1) -> Eins bleibt 1, nur unsicher."""
-    f = FALL["d976"]
-    e = _entscheide(f, kick_gueltig=True)
+def test_klare_mehrheit_allein_ist_nicht_sicher():
+    """beat_this allein (Anteil 0,98) ist eine Stimme, kein zweiter Zeuge: Eins bleibt, aber unsicher."""
+    e = entscheide_eins(1, [1, 120, 0, 2], NEIN, NEIN, NEIN)
     assert e["eins"] == 1 and e["quelle"] == "mehrheit" and e["unsicher"] is True
 
 
-def test_kick_einen_beat_daneben_laesst_eins_und_markiert_unsicher():
-    e = entscheide_eins(2, [10, 5, 40, 5], {"anwendbar": True, "beat": 1, "lage": 1})
-    assert e["eins"] == 2 and e["unsicher"] is True and e["quelle"] == "mehrheit"
+def test_zwei_zeugen_gegen_klare_mehrheit_gewinnen_unsicher():
+    e = entscheide_eins(2, [2, 0, 98, 0], zeuge(0), zeuge(0), NEIN)
+    assert e["eins"] == 0 and e["unsicher"] is True and e["stimmen"] == [2.0, 0.0, 1.0, 0.0]
 
 
-def test_klare_mehrheit_gegen_kick_um_zwei_bleibt_aber_unsicher():
-    """Anteil >= 0,85: Regel 1 greift nicht; widerspricht der Kick trotzdem um 2, ist das Ergebnis unsicher."""
-    e = entscheide_eins(2, [2, 0, 98, 0], {"anwendbar": True, "beat": 0, "lage": 0})
-    assert e["eins"] == 2 and e["unsicher"] is True
+def test_gleichstand_einsatz_vor_anfang_vor_kick():
+    e = entscheide_eins(None, [0, 0, 0, 0], zeuge(3), zeuge(1), zeuge(2))
+    assert e["eins"] == 2 and e["quelle"] == "einsatz" and e["unsicher"] is True
 
 
-def test_schwache_mehrheit_ohne_kick_ist_unsicher_aber_unveraendert():
-    e = entscheide_eins(2, [20, 10, 40, 10], {"anwendbar": False, "beat": None, "lage": None})
-    assert e["eins"] == 2 and e["unsicher"] is True and e["quelle"] == "mehrheit"
-
-
-def test_schwache_mehrheit_vom_kick_bestaetigt_ist_nicht_unsicher():
-    e = entscheide_eins(2, [20, 10, 40, 10], {"anwendbar": True, "beat": 2, "lage": 2})
-    assert e["eins"] == 2 and e["unsicher"] is False
-
-
-def test_ohne_downbeats_kein_tiefband_rueckgriff():
-    """Der Tief-Band-Rueckgriff ist weg: ohne Stimmen und ohne Kick gilt 0, unsicher; mit Kick dessen Lage, unsicher."""
-    e = entscheide_eins(None, [0, 0, 0, 0], {"anwendbar": False, "beat": None, "lage": None})
+def test_ohne_jede_stimme_null_und_unsicher():
+    e = entscheide_eins(None, [0, 0, 0, 0], NEIN, NEIN, NEIN)
     assert e["eins"] == 0 and e["unsicher"] is True and e["quelle"] == "keine"
-    e = entscheide_eins(None, [0, 0, 0, 0], {"anwendbar": True, "beat": 3, "lage": 3})
+    e = entscheide_eins(None, [0, 0, 0, 0], zeuge(3))
     assert e["eins"] == 3 and e["unsicher"] is True and e["quelle"] == "kick"
+
+
+def test_alte_aufrufform_ohne_anfang_und_einsatz_geht():
+    e = entscheide_eins(2, [2, 0, 98, 0], zeuge(2))
+    assert e["eins"] == 2 and e["unsicher"] is False and e["anfang_lage"] is None and e["einsatz_lage"] is None
 
 
 # --- erster Kick: Detektor an synthetischem Signal ------------------------------------------------------------------
@@ -190,9 +192,62 @@ def test_nur_clap_ohne_kick_nicht_anwendbar():
     assert k["anwendbar"] is False
 
 
-def test_kick_bestaetigt_bei_zu_schwacher_mehrheit_ist_unsicher():
-    """Review B5: 8ee4 [140,122,136,90] (Anteil 0,29) und Kick einig ist nahe Zufall, kein zweiter Zeuge."""
-    e = entscheide_eins(0, [140, 122, 136, 90], {"anwendbar": True, "beat": 0, "lage": 0})
-    assert e["eins"] == 0 and e["unsicher"] is True and e["anteil"] < 0.5
-    # NEGATIV: Anteil 0,57 (a1d7) mit Kick-Bestaetigung bleibt sicher
-    assert entscheide_eins(3, [55, 49, 16, 160], {"anwendbar": True, "beat": 3, "lage": 3})["unsicher"] is False
+def test_erster_kick_ohne_tore_zaehlt_ab_dateianfang():
+    """Karte erst ab 4,5 s, Kick ab Beat 0 der Datei: ohne Tore liegt der Kick vor der Karte (negativer Beat)."""
+    x, t = _loop(0, t0=4.5)
+    karte = karte_aus_schlaegen(t[8:])                         # Karte beginnt 8 Beats nach dem ersten Kick
+    k = erster_kick(x, SR, karte, tore=False)
+    assert k["anwendbar"] is True and k["beat"] == -8 and k["lage"] == 0
+
+
+def test_beat_ab_anfang_rechnet_vor_der_karte_mit_dem_mittleren_tempo():
+    t = 10.0 + np.arange(200) * 0.5
+    karte = karte_aus_schlaegen(t)
+    assert float(beat_ab_anfang(karte, 0.0)) == pytest.approx(-20.0, abs=0.01)
+
+
+# --- Anfang und Wiedereinsatz: Detektoren an synthetischem Signal ------------------------------------------------
+
+@pytest.mark.parametrize("beat", [0, 1, 2, 3])
+def test_erstes_signal_findet_den_hoerbaren_beginn(beat):
+    """Stille bis Beat `beat`, dann Kick: anfang = Lage des ersten Kicks; der Clap kommt erst danach."""
+    x, t = _loop(beat, clap=False)
+    a = erstes_signal(x, SR, karte_aus_schlaegen(t))
+    assert a["anwendbar"] is True and a["beat"] == beat and a["lage"] == beat
+
+
+def test_erstes_signal_neben_dem_raster_hat_keine_meinung():
+    """NEGATIV: ein leises Rauschen eine halbe Periode vor dem ersten Beat ist kein Takt-Anfang."""
+    x, t = _loop(0, clap=False)
+    a0 = int((t[0] - 0.25) * SR)
+    x[a0:a0 + int(0.05 * SR)] += 0.5 * np.random.default_rng(4).standard_normal(int(0.05 * SR))
+    a = erstes_signal(x, SR, karte_aus_schlaegen(t))
+    assert a["anwendbar"] is False and "neben dem Raster" in a["grund"]
+
+
+def _mit_pausen(einsaetze, bpm=120.0, n=96, t0=0.5, pause=8):
+    """Kick auf jedem Beat, ausser je `pause` Beats vor jedem Einsatz-Beat; Clap auf jedem zweiten Beat durchgehend."""
+    x, t = _loop(0, bpm=bpm, n=n, t0=t0, clap=True)
+    per = 60.0 / bpm
+    still = set()
+    for e in einsaetze:
+        still.update(range(e - pause, e))
+    tk = np.arange(int(0.2 * SR)) / SR
+    kick = np.sin(2 * np.pi * 60 * tk) * np.exp(-tk / 0.05)
+    for i in sorted(still):
+        a = int((t0 + i * per) * SR)
+        x[a:a + len(kick)] -= kick
+    return x, t
+
+
+def test_wiedereinsatz_nach_breaks_stimmt_fuer_die_eins():
+    x, t = _mit_pausen([32, 64])
+    w = kick_wiedereinsaetze(x, SR, karte_aus_schlaegen(t))
+    assert w["anwendbar"] is True and w["lage"] == 0 and w["beats"] == [32, 64] and w["anteil"] == 1.0
+
+
+def test_wiedereinsatz_ohne_pause_hat_keine_meinung():
+    """NEGATIV: durchgehende Kick, kein Break: kein Wiedereinsatz."""
+    x, t = _loop(0)
+    w = kick_wiedereinsaetze(x, SR, karte_aus_schlaegen(t))
+    assert w["anwendbar"] is False

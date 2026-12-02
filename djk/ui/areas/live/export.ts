@@ -309,6 +309,7 @@ export class Modulexport {
           const meta = { quelle, label: `Stems module ${slot}` };
           const w = aendereStand(o.verlauf, o.projekt, neu, meta, this.zugang.haken());
           markiere();
+          await this.stems.verknuepfe(l!.sha256, frames, dateien);               // slice 2 (task 8): before uebernimm, like the project placement
           if (w.eintrag !== null) await this.zugang.uebernimm(w, meta);
           return { slot, rev: this.zugang.offen()?.projekt.rev ?? w.projekt.rev, stems: Object.keys(dateien) };
         },

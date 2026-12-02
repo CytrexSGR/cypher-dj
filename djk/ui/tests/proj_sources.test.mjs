@@ -116,6 +116,25 @@ test('korrekturen.jsonl: Zeile ohne von, mit falscher fassung oder ab_quell_beat
   assert.equal(gemeldet.length, 3);
   assert.equal(mitKorrekturen(t, [gut(1)]).r.karte.marker[0][1], -1);
 });
+// Slice 2, T9: with beats in the content store the slice 1 import has moved the eins corrections there; the file is not applied a second time
+function mitStore(t, store) {
+  const a = tmpOrdner(t, 'djk-q-'), b = path.join(a, 'bestand');
+  schreibeKarte(a, SHA, { karte, eins: 2, unsicher: true });
+  fs.mkdirSync(b, { recursive: true });
+  const dir = schreibeBestand(b, SHA, { karte, eins: 2, unsicher: true });
+  fs.writeFileSync(path.join(dir, 'korrekturen.jsonl'), gut(1) + '\n');
+  return leseKarte(a, SHA, b, store);
+}
+test('T9: korrekturen.jsonl eins is not applied when the store has beats for the sha', (t) => {
+  const mit = mitStore(t, { liesSync: () => ({ eintraege: [{ s: 0.5, eins: false, konf: null }] }) });
+  assert.deepEqual([mit.karte.marker[0][1], mit.karte.eins_unsicher], [-2, true], 'the card alone: eins 2, unsure');
+});
+test('T9: korrekturen.jsonl eins still applies when the store has no beats, or cannot be read', (t) => {
+  assert.equal(mitStore(t, { liesSync: () => null }).karte.marker[0][1], -1);
+  assert.equal(mitStore(t, { liesSync: () => ({ eintraege: [] }) }).karte.marker[0][1], -1);
+  assert.equal(mitStore(t, { liesSync: () => { throw new Error('inhalt_defekt'); } }).karte.marker[0][1], -1);
+  assert.equal(mitStore(t, undefined).karte.marker[0][1], -1);
+});
 test('rundeGerade wie Python round(): Halbe zur geraden Zahl', () => {
   assert.deepEqual([2.5, 3.5, -2.5, 0.5, 1.5, 2.4, 2.6, -0.4].map(rundeGerade).map((x) => x + 0), [2, 4, -2, 0, 2, 2, 3, 0]);
   assert.deepEqual([rundeGerade(133), rundeGerade(-3)], [133, -3]);

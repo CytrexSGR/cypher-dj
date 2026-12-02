@@ -142,6 +142,7 @@ export class ProjSitzung {
   private readonly surge: SurgeSpiegel;                        // 1.9 U5: the Surge parameter map of the project mirrored into the hosts
   private readonly pluginIndex: ProjOptionen['pluginIndex'];
   private readonly kanalHaken: ProjOptionen['kanalOffen'];
+  readonly inhaltPlatziert: ProjOptionen['inhaltPlatziert'];   // content model slice 1 (task 9): the page server's trigger of the analysis job
   private liveFaderKette: Promise<unknown> = Promise.resolve();   // the module fader migrations run one after the other
   private readonly liveFaderWartend = new Set<string>();   // module groups at -200 that wait for a closed channel and a stopped live playback
   private readonly liveFaderGemeldet = new Set<string>();   // groups whose refused raise was logged (one entry each)
@@ -167,6 +168,7 @@ export class ProjSitzung {
     this.wirtWacheMs = opt.wirtWacheMs ?? 2000;
     this.pluginIndex = opt.pluginIndex;
     this.kanalHaken = opt.kanalOffen;
+    this.inhaltPlatziert = opt.inhaltPlatziert;
     this.surge = new SurgeSpiegel({ ordner: opt.wirtOrdner, log: (e) => ctx.log(e), slotBereit: (slot) => this.instrumente.slotFertig(slot),
       wirtPid: (slot) => this.instrumente.pid(slot) });
     this.hosts = new HostVerwaltung({
@@ -226,7 +228,7 @@ export class ProjSitzung {
     this.zaehler = new WiedergabeZaehler(this.arbeitsordner, zaehlerDatei);
     this.cache = new DekodierCache(this.arbeitsordner, { ffmpeg: opt.ffmpeg, ffprobe: opt.ffprobe, vorsatz: opt.vorsatz,
       bei: (e) => this.dekodiertEreignis(e), deckel: (frisch) => this.deckelDekodiert(frisch) });
-    this.transientenLager = new TransientenLager(path.join(this.arbeitsordner, 'audio'));
+    this.transientenLager = new TransientenLager(path.join(this.arbeitsordner, 'audio'), { inhalt: opt.inhaltOnsets });
     this.katalog = opt.katalog ? new Katalog(opt.katalog) : null;
     this.einsammler = opt.einsammler ?? null;
     this.analyse = opt.analyse !== undefined ? opt.analyse : analyseVorgabe(instanz);
@@ -258,6 +260,7 @@ export class ProjSitzung {
       aendere: (d, q) => this.aendern(d, q), pickup: (id) => this.reglerWeiter.pickup(id), lernen: () => this.reglerLernen });
     this.quellen = new SitzungQuellen({ analyse: this.analyse, analyseGescheitert: this.analyseGescheitert, analysen: this.analysen,
       bestand: this.bestand, katalog: this.katalog, mediathekPfad: this.mediathekPfad, presetLies: this.presetLies,
+      get inhalt() { return opt.inhalt?.() ?? null; }, log: (z) => this.ctx.log(z),
       quellPfad: (sha, hinweis) => this.quellPfad(sha, hinweis), transienten: this.transienten });
     const s = this;   // the get members of the hosts read fields that change after the constructor
     this.vorhoeren = new SitzungVorhoeren({ arbeitsordner: this.arbeitsordner, get aufnahmeLauf() { return s.aufnahmeLauf; },

@@ -21,13 +21,15 @@ import {
 // refusal detail of an unknown werte key; `an` is a parameter of the table but a new stage is on and switches with insert_an
 const werteName = (k: string): string => (k === 'an' ? 'werte.an (a new stage is on; switch it with insert_an)' : `werte.${k}`);
 
-// strand 13 slice 5 (plan D11): a linear-phase EQ stage is limited by the core, so the command refuses what the load would refuse: more than MAX_LINEAR
-// engines (the count is the project's, bypassed stages hold an engine too) and a delay of PDC_RING samples or more on one place of the compensation
-// (the model of the page, public/production/pdc.js, equal to arr_pdc.h; a path of 4 x PDC_RING is the other bound). Called after the change, on the draft.
+// strand 13 slice 5 (plan D11): a linear-phase EQ stage is limited by the offline render (linear phase plays in the render only), so the command
+// refuses what the render's load would refuse: more than MAX_LINEAR
+// engines (the count is the project's, bypassed stages hold an engine too) and a delay of PDC_RING samples or more on one place of the render's compensation
+// (the render model of public/production/pdc.js, equal to arr_pdc.h with the stages loaded offline; a path of 4 x PDC_RING is the other bound).
+// Playback would take both, the export would not. Called after the change, on the draft.
 function linearPruefen(p: Projekt): void {
   const n = alleInserts(p).filter((x) => x.insert.linear).length;
   if (n > MAX_LINEAR) ab('linear_voll', `${n} linear-phase EQ stages: at most ${MAX_LINEAR} in the project`);
-  const r = pdcRechnen(p);
+  const r = pdcRechnen(p, null, null, true);
   if (r.maxVersatz >= PDC_RING || r.gesamt >= 4 * PDC_RING) {
     const noetig = r.maxVersatz >= PDC_RING ? r.maxVersatz : r.gesamt;
     ab('pdc_zu_lang', `the latency of the stages needs a delay of ${noetig} samples; the compensation holds ${PDC_RING - 1}`);

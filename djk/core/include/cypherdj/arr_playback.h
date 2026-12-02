@@ -432,9 +432,12 @@ struct ArrStufe {
   // plan 1.11 (D4): the latency of the stage in samples, 0 for the native kinds (they report theirs through ins_latenz(ArrInsArt)). For a host stage it is structure from the playback file
   // (the round trip through the host process: 2 x quantum plus the latency the plugin reports); a changed value is a new playback load. Loaded, never changed in the callback.
   uint16_t latenz = 0;
-  // strand 13 slice 5 (plan D11), placed in the padding after latenz so that sizeof(ArrStufe) does not grow: an eq stage with linear = true is a linear-phase EQ (FIR, eq_lin.h): a stage PROPERTY, not a row. The loader sets latenz to EQ_LIN_LATENZ (2048) for it, and
-  // at most ARR_LIN_MOTOREN (16) such stages play at once (more: zu_viele_linear). Its dynamic bands and key are ignored; a bypassed linear stage keeps its latency (a bypass never shifts the path).
-  bool linear = false;
+  // strand 13 slice 5 (plan D11), placed in the padding after latenz so that sizeof(ArrStufe) does not grow: an eq stage with linear = true is a linear-phase EQ (FIR, eq_lin.h): a stage PROPERTY, not a row. Only a snapshot of the OFFLINE render has it set: the loader sets latenz to EQ_LIN_LATENZ (2048) for it, and
+  // at most ARR_LIN_MOTOREN (16) such stages render at once (more: zu_viele_linear). A real-time snapshot has linear = false and latenz 0 (normal IIR EQ). Its dynamic bands and key are ignored; a bypassed linear stage keeps its latency (a bypass never shifts the path).
+  bool linear : 1 = false;   // a bit field: with `statisch` it shares one byte, so sizeof(ArrStufe) stays 64
+  // The real-time twin of `linear` (set by the loader instead of it when offline is false): the stage runs the IIR EQ with no extra latency, but as a STATIC EQ exactly like the linear render: ArrInserts forces its
+  // dynamic bands off and ignores its key, so the live sound and the export have the same magnitude. Never set together with `linear`.
+  bool statisch : 1 = false;
   // arr-bk slice 3: a stage of art bk carries a Baukasten EFFECT graph. The loader (never the callback) builds the instance, takes a reference for the snapshot (ArrSnapshot::bk_refs) and
   // sets graph, bk, bk_gen and latenz (cypher_bk_latenz of the instance, structure like a host stage). bk_gen is unique per built instance (never reused), so the stage tells "same
   // instance" from "another instance at a reused address". The callback reads these fields only; ArrInserts publishes the instance it runs (ArrBkLeser) so the loader never frees it early.
@@ -776,7 +779,8 @@ struct ArrLadeErgebnis {
 std::string wiedergabe_pfad(const std::string& ordner, int64_t nr);
 
 // Liest, prüft und lädt. Der eine Lader für Kern und Render (Spec 2.1). Allokiert, Systemaufrufe: nie im Callback.
-ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nr, ArrAudioCache& cache);
+// offline: true only for the offline render (render.cpp): a stage with `linear` then keeps the property and the FIR latency; false (real-time playback, the default): it becomes the normal IIR EQ stage.
+ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nr, ArrAudioCache& cache, bool offline = false);
 
 // Gibt einen Schnappschuss frei (Referenzen im Cache zurück). Nur im Faden, der den Cache besitzt.
 void gib_wiedergabe(ArrSnapshot* s, ArrAudioCache& cache);

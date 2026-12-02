@@ -1,0 +1,31 @@
+{
+ "tempo": [
+  {
+   "s": 0.0,
+   "viertel": 0.0
+  },
+  {
+   "s": 1.0,
+   "viertel": 2.0
+  }
+ ],
+ "art": "abschnitte",
+ "eintraege": [
+  {
+   "name": "x",
+   "von_s": 1.0,
+   "bis_s": 3.0,
+   "von_viertel": 0.0,
+   "bis_viertel": 0.0
+  }
+ ],
+ "erwartet": [
+  {
+   "name": "x",
+   "von_s": 1.0,
+   "bis_s": 3.0,
+   "von_viertel": 2.0,
+   "bis_viertel": 6.0
+  }
+ ]
+}

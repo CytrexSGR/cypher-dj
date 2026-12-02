@@ -101,3 +101,26 @@ def test_raster_ordner_aus_tabelle_ab_cwd_workshop(tmp_path):
     pfad, raster, analyse = r.stdout.splitlines()[-3:]
     assert pfad == str(workshop.parent / "ablage" / "__init__.py")
     assert raster == f"{tmp_path}/cypherdj/werke/korrekturen/raster" and analyse == f"{tmp_path}/werkstatt/cypher-dj-analyse"
+
+
+def test_korrektur_schreibt_in_den_inhaltsspeicher_durch(tmp_path, monkeypatch):
+    """C5: the appended line also lands in the overlay; an overlay failure never fails the append (stderr only)."""
+    import json
+    sha = "ab" * 32
+    store = tmp_path / "inhalt"
+    monkeypatch.setenv("CYPHERDJ_INHALT", str(store))
+    mo = tmp_path / sha[:16]
+    mo.mkdir()
+    (mo / "material.json").write_text(json.dumps({
+        "tempo_karte_quelle": [[0.5 + i * 0.5, i] for i in range(16)], "raster": {"erste_eins_quell_beat": 0},
+        "quelle": {"sha256": sha, "dauer_s": 8.5}}))
+    z = {"zeit": "2026-09-24T21:14:03", "von": "andreas", "art": "raster", "fassung": "120000_r1",
+         "ab_quell_beat": 4.0, "bis_quell_beat": 8.0, "versatz_ms": 10.0, "nr": None, "text": ""}
+    assert korrektur_anhaengen(mo, z) == 1
+    from werkstatt.inhalt_paket import inhalt
+    korr = inhalt.zugang.lies(sha, "beats", "korrektur", wurzel=store)
+    assert korr["stuecke"][0]["grad"] == "justiert" and len(korr["stuecke"][0]["eintraege"]) == 4
+    # a broken store folder (a file where the folder should be) must not fail the append
+    monkeypatch.setenv("CYPHERDJ_INHALT", str(tmp_path / "kaputt" / "x"))
+    (tmp_path / "kaputt").write_text("kein ordner")
+    assert korrektur_anhaengen(mo, dict(z, ab_quell_beat=8.0, bis_quell_beat=12.0)) == 2

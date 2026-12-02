@@ -16,7 +16,7 @@ const BETRIEB_ARTEN = { projekte: '<H>/cypherdj/werke/projekte', module: '<H>/cy
   presets: '<H>/cypherdj/werke/presets', klaenge: '<H>/cypherdj/werke/klaenge', kollektionen: '<H>/cypherdj/werke/sammlungen/kollektionen',
   raster: '<H>/cypherdj/werke/korrekturen/raster', hotcues: '<H>/cypherdj/werke/korrekturen/hotcues', kits: '<H>/.config/cypherdj/kits',
   loops: '<H>/.config/cypherdj/loops', geraete: '<H>/.config/cypherdj/baukasten', loopsets: '<H>/cypherdj/werke/loopsets', bestand: '<H>/cypherdj/werke/bestand',
-  sammlungen: '<R>/bibliothek/sets', muster: '<R>/bibliothek/muster', journal: '<H>/cypherdj/journal', importe: '<H>/cypherdj/werke/importe', mitschnitte: '<H>/cypherdj/werke/mitschnitte' };
+  sammlungen: '<R>/bibliothek/sets', muster: '<R>/bibliothek/muster', journal: '<H>/cypherdj/journal', importe: '<H>/cypherdj/werke/importe', mitschnitte: '<H>/cypherdj/werke/mitschnitte', inhalt: '<H>/cypherdj/inhalt' };
 const BETRIEB_FEST = { mediathek: '<H>/.local/share/cypherdj/mediathek/mediathek.sqlite', analyse: '<H>/werkstatt/cypher-dj-analyse',
   bibliothek_konfig: '<H>/.config/cypherdj/bibliothek.json', surge_werk: '<H>/.local/share/cypherdj/surge-daten/usr/share/surge-xt/patches_factory',
   plugin_index: '<H>/.local/state/cypherdj/plugins/index.json', umgebung: '<H>/.config/cypherdj/umgebung.env', pruefen: '<H>/cypherdj/pruefen',

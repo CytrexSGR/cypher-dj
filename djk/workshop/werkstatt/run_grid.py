@@ -10,7 +10,7 @@ import numpy as np
 
 from . import controls as K
 from .audio import lade_mono
-from .one import eins_beat_this, eins_tiefband, entscheide_eins, erster_kick
+from .one import eins_beat_this, eins_tiefband, entscheide_eins, erster_kick, erstes_signal, kick_reihe, kick_wiedereinsaetze
 from .phase import verfeinere_schlaege
 from .map import karte_aus_schlaegen, karte_fest, rest_gegen_wahrheit, vergleiche
 from .grid_tools import SR_BEAT_THIS, SR_ESSENTIA, beat_this, essentia_schlaege
@@ -91,8 +91,11 @@ def miss(name, pfad, wahrheit=None, eins_zeiten=None, cd=None, geraet="cpu", mel
     melde("downbeats")
     eins_bt, zaehlung = eins_beat_this(downbeats, karte)
     eins_tb, vorsprung, energie = eins_tiefband(x22, SR_BEAT_THIS, karte)      # nur noch Messwert, entscheidet nichts
-    kick = erster_kick(x44, SR_ESSENTIA, karte)
-    eins_ent = entscheide_eins(eins_bt, zaehlung, kick)
+    reihe = kick_reihe(x44, SR_ESSENTIA, karte, ab_anfang=True)
+    kick = erster_kick(x44, SR_ESSENTIA, karte, tore=False, reihe=reihe)
+    anfang = erstes_signal(x44, SR_ESSENTIA, karte)
+    einsatz = kick_wiedereinsaetze(x44, SR_ESSENTIA, karte, reihe=reihe)
+    eins_ent = entscheide_eins(eins_bt, zaehlung, kick, anfang, einsatz)
     zeit["eins"] = time.perf_counter() - t
     zeit["gesamt"] = time.perf_counter() - t0
     e = {"name": name, "datei": str(pfad), "dauer_s": round(len(x22) / SR_BEAT_THIS, 1),
@@ -106,7 +109,8 @@ def miss(name, pfad, wahrheit=None, eins_zeiten=None, cd=None, geraet="cpu", mel
          "tempo_vielfaches": v, "streckfaktor": round(faktor, 4), "tor_streckfaktor_ok": tor_streckfaktor(faktor),
          "vergleich_essentia": vgl, "werkzeuge_einig": einig, "warnungen": warnungen,
          "karte_gegen_gerade": gerade,
-         "eins_beat_this": eins_bt, "eins_entscheidung": eins_ent, "eins_kick": kick, "eins_zaehlung": zaehlung, "eins_tiefband": eins_tb,
+         "eins_beat_this": eins_bt, "eins_entscheidung": eins_ent, "eins_kick": kick, "eins_anfang": anfang,
+         "eins_einsatz": {k: v for k, v in einsatz.items() if k != "beats"}, "eins_zaehlung": zaehlung, "eins_tiefband": eins_tb,
          "eins_vorsprung": vorsprung, "eins_gleich": eins_bt is not None and eins_bt == eins_tb,
          "laufzeit_s": {k: round(w, 2) for k, w in zeit.items()},
          "last_vor_nach": [round(last_vor, 2), round(os.getloadavg()[0], 2)],
@@ -117,7 +121,7 @@ def miss(name, pfad, wahrheit=None, eins_zeiten=None, cd=None, geraet="cpu", mel
                     "tempo_vielfaches": v, "erste_eins_quell_beat": eins_ent["eins"],
                     "erste_eins_zweitverfahren": eins_tb, "erste_eins_anteil": eins_ent["anteil"],
                     "erste_eins_kick": eins_ent["kick_lage"], "erste_eins_unsicher": eins_ent["unsicher"],
-                    "erste_eins_quelle": eins_ent["quelle"]},
+                    "erste_eins_quelle": eins_ent["quelle"], "erste_eins_stimmen": eins_ent["stimmen"]},
          "tempo_karte_quelle": karte.als_liste(),
          "verfeinerung": verfeinerung,
          "roh": {"schlaege_s": [round(float(s), 4) for s in schlaege_bt],

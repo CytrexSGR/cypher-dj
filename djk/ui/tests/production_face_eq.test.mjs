@@ -350,19 +350,24 @@ test('linear: the playback chain entry carries linear true and no latenz; a stag
   assert.equal(JSON.stringify(alt.spuren.find((s) => s.nr === 1).chain).includes('linear'), false);
 });
 
-test('linear: the delay read-out counts 2048 samples for a linear EQ (not 69 + 2048), bypassed or not, and says so in milliseconds', () => {
+test('linear: linear phase is a render property: playback counts the plain EQ (69 samples, nothing extra), the render model counts 2048 samples for a linear EQ, bypassed or not', () => {
   assert.equal(LIN_LATENZ, 2048);
   const mk = (linear, an = true) => { const p = linProjekt(1); p.spuren[0].inserts[0].linear = linear || undefined; p.spuren[0].inserts[0].an = an; return p; };
   assert.equal(pdcRechnen(mk(false)).gesamt, 69, 'positive control: the plain EQ');
-  assert.equal(pdcRechnen(mk(true)).gesamt, 2048);
-  assert.equal(pdcRechnen(mk(true, false)).gesamt, 2048, 'a bypassed stage counts');
+  assert.equal(pdcRechnen(mk(true)).gesamt, 69, 'playback: a linear stage is the plain EQ, it adds nothing');
+  assert.equal(pdcRechnen(mk(true, false)).gesamt, 69);
+  assert.equal(pdcRechnen(mk(true), null, null, true).gesamt, 2048, 'render model');
+  assert.equal(pdcRechnen(mk(true, false), null, null, true).gesamt, 2048, 'a bypassed stage counts in the render');
+  assert.equal(pdcRechnen(mk(false), null, null, true).gesamt, 69, 'the render model leaves a plain EQ alone');
   assert.equal(msText(LIN_LATENZ), '42.7 ms');
-  assert.match(latenzZeile(mk(true)), /Latency 42\.7 ms \(2048 samples\)/);
+  assert.match(latenzZeile(mk(true)), /Latency 1\.4 ms \(69 samples\)/, 'the read-out is the playback: no 42.7 ms');
   const zwei = linProjekt(1); zwei.spuren.push({ id: 's9', nr: 2, name: 'Drums', inserts: [] }); zwei.spuren[0].inserts[0].linear = true;
-  assert.equal(pdcRechnen(zwei).streifen.s9.versatz, 2048, 'the other track waits 2048 samples');
+  assert.equal(pdcRechnen(zwei).streifen.s9.versatz, 69, 'playback: the other track waits as for a plain EQ');
+  assert.equal(pdcRechnen(zwei, null, null, true).streifen.s9.versatz, 2048, 'render: the other track waits 2048 samples');
+  assert.equal(pdcRechnen(mk(false)).gesamt, 69, 'the model state does not leak from a render call into the next playback call');
 });
 
-test('linear face: the LINEAR switch writes the stage property (one undo step), the latency line says 42.7 ms, dynamic bands and the key are marked off', { skip: !CHROME && 'no google-chrome' }, async (t) => {
+test('linear face: the LINEAR switch writes the stage property (one undo step), the line says static EQ, linear phase in the render, 0 ms extra live, and the dynamic row and the KEY button are dimmed while it is on', { skip: !CHROME && 'no google-chrome' }, async (t) => {
   const s = await seite(t, projekt(BAENDER));
   await oeffneKlick(s);
   const knopf = '.p-face .fa-eq-linear';
@@ -374,9 +379,11 @@ test('linear face: the LINEAR switch writes the stage property (one undo step), 
   assert.ok(await s.bis(async () => (await s.projekt()).spuren[0].inserts[0].linear === true), 'the project has linear');
   assert.ok(await s.bis(async () => (await s.w(`document.querySelector('${knopf}').getAttribute('aria-pressed')`)) === 'true'));
   const zeile = await s.w(`document.querySelector('.p-face .fa-eq-linear-zeile').textContent`);
-  assert.match(zeile, /42\.7 ms/); assert.match(zeile, /dynamic bands and the key are off/i);
+  assert.equal(zeile, 'LINEAR: static EQ, linear phase in the render, 0 ms extra live'); assert.doesNotMatch(zeile, /42\.7/);
   assert.equal(await s.w(`document.querySelector('.p-face .fa-eq-linear-zeile').hidden`), false);
-  assert.equal(await s.w(`document.querySelector('.p-face .fa-eq-dyn').classList.contains('fa-eq-dyn-gesperrt')`), true, 'the dynamic row is dimmed and inert');
+  assert.equal(await s.w(`document.querySelector('.p-face .fa-eq-dyn').classList.contains('fa-eq-dyn-gesperrt')`), true, 'the dynamic row is dimmed: a LINEAR stage is a static EQ in both modes');
+  const keyKnopf = `[...document.querySelectorAll('.p-face .p-face-knopf')].find((k) => k.textContent === 'KEY')`;
+  assert.equal(await s.w(`${keyKnopf}?.classList.contains('fa-gesperrt') ?? true`), true, 'the KEY button is dimmed');
   const batch = (await aend(s)).at(-1);
   assert.deepEqual(batch.befehle, ['insert_param_setzen']);
   const verlauf = await (await fetch(`${s.url}proj/verlauf`)).json();
@@ -384,6 +391,8 @@ test('linear face: the LINEAR switch writes the stage property (one undo step), 
   await s.w(`document.querySelector('[data-p="undo"]').click()`);
   assert.ok(await s.bis(async () => (await s.projekt()).spuren[0].inserts[0].linear === undefined), 'one undo switches it off');
   assert.ok(await s.bis(async () => (await s.w(`document.querySelector('${knopf}').getAttribute('aria-pressed')`)) === 'false'));
+  assert.equal(await s.w(`document.querySelector('.p-face .fa-eq-dyn').classList.contains('fa-eq-dyn-gesperrt')`), false, 'off again: the dynamic row is usable');
+  assert.equal(await s.w(`${keyKnopf}?.classList.contains('fa-gesperrt') ?? false`), false, 'off again: the KEY button is usable');
 });
 
 test('linear face: a project that has linear on opens with the switch pressed; a refused write (409) leaves the switch where the project is', { skip: !CHROME && 'no google-chrome' }, async (t) => {
@@ -392,8 +401,7 @@ test('linear face: a project that has linear on opens with the switch pressed; a
   await oeffneKlick(s);
   const knopf = '.p-face .fa-eq-linear';
   assert.equal(await s.w(`document.querySelector('${knopf}').getAttribute('aria-pressed')`), 'true');
-  assert.match(await s.w(`document.querySelector('.p-face .fa-eq-linear-zeile').textContent`), /42\.7 ms/);
-  assert.equal(await s.w(`document.querySelector('.p-face .fa-eq-dyn-gr').textContent`), 'dyn -', 'no dynamic readout in linear phase');
+  assert.match(await s.w(`document.querySelector('.p-face .fa-eq-linear-zeile').textContent`), /static EQ.*0 ms extra live/);
   await s.post('/attrappe/rohantwort', { weg: '/proj/aendern', code: 409, koerper: { fehler: 'linear_voll', text: 'refused for the test' } });
   await s.w(`document.querySelector('${knopf}').click()`);
   await warte(400);

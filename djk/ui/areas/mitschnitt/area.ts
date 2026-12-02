@@ -9,7 +9,7 @@
 // Reasons: mitschnitt_laeuft 409, kein_mitschnitt 409, kern_fehlt 503, mitschnitt_fehler 500 (the log's last line in `detail`), name_ungueltig 400.
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import type http from 'node:http';
 import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
 import { json, koerper } from '../../http/transport.ts';
@@ -77,6 +77,17 @@ export function spitzeAusLog(datei: string): number | undefined {
   let letzte: number | undefined;
   for (const m of text.matchAll(/peak (-?\d+(?:\.\d+)?|-?inf) dBFS/g)) letzte = Number.isFinite(Number(m[1])) ? Math.max(-120, Number(m[1])) : -120;
   return letzte;
+}
+
+/**
+ * Synchronous question "does a set recording run?" for callers that must refuse or abort work while one does (the content analysis job): the state file
+ * names a unit and that unit is active. Same test as the area's own `laufend`, without removing a stale state file (the area does that on its next look).
+ */
+export function mitschnittLaeuft(zustandsDatei: string, instanz = ''): boolean {
+  let z: Partial<Zustand>;
+  try { z = JSON.parse(fs.readFileSync(zustandsDatei, 'utf8')) as Partial<Zustand>; } catch { return false; }
+  const unit = typeof z.unit === 'string' && z.unit !== '' ? z.unit : `cypherdj-setmitschnitt${instanz ? `-${instanz}` : ''}`;
+  return spawnSync('systemctl', ['--user', 'is-active', '--quiet', unit], { stdio: 'ignore' }).status === 0;
 }
 
 export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: MitschnittOptionen): Bereich {

@@ -15,6 +15,8 @@ import type { KollektionBereichOptionen } from './collections/area.ts';
 import type { StemsOptionen } from './areas/proj/stems.ts';
 import type { VoxOptionen } from './areas/sampler/vox_routes.ts';
 import type { NotenOptionen } from './areas/proj/notes.ts';
+import type { InhaltAnalyse } from './areas/inhalt/analysis_schnitt.ts';
+import type { AnalyseLaufOptionen } from './inhalt/analysis.ts';
 import { modulBasis } from './project/module_storage.ts';
 import type { ScanBefehl } from './plugins/index.ts';
 import type { ImportOptionen } from './loop_import.ts';
@@ -119,6 +121,7 @@ export interface ServerOptionen {
   katalog?: string;      // Browser (Plan 2026-10-10): katalog.sqlite, Vorgabe $CYPHERDJ_KATALOG bzw. neben der Mediathek
   stems?: Partial<StemsOptionen>;   // 1.13 Slice 6: Tests biegen zusatzArgs (Prüftrenner, P3) und killMs um
   vox?: Partial<VoxOptionen>;   // P3 vox: tests bend the programs, the time limit and the readable roots of /vox/*
+  inhalt?: Partial<Pick<AnalyseLaufOptionen, 'aufnahmeLaeuft' | 'killMs' | 'zeitlimitMs' | 'aufnahmeWacheMs'>> & { analyse?: InhaltAnalyse; lauf?: Partial<AnalyseLaufOptionen['lauf']> };   // content model slice 1 (task 9): tests hand the job or bend its child and times
   noten?: Partial<NotenOptionen>;   // note editor (slice 1, B2): tests bend the program, the network command and the times
   geraete?: GeraeteOptionen;   // I08: Pfade und Erkennung (Tests geben eigene)
   lernen?: LernenOptionen;     // S19: controller folder (lernen.json) and the devices file (Tests give their own)

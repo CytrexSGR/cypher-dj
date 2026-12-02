@@ -1,6 +1,7 @@
 import {
   BK_LIVE_SLOTS, BK_PARAMETER, FADER_MAX, FADER_MIN, type Projekt, alleStraenge, bkSlot, kanonisch, sucheClip, sucheSpur, sucheStrang,
 } from '../../project/model.ts';
+import { alleAudioClips } from '../../project/commands.ts';
 import { HK_ZIELE } from '../../project/envelope.ts';
 import type { Haken, Meta, Wirkung } from '../../project/history.ts';
 import { type Quelle, type Quittung, quittungAbgelehnt, quittungOk } from './core_path.ts';
@@ -17,7 +18,7 @@ import {
   laneAnsicht, neueQuelle, tempoUebersicht,
 } from './session_helpers.ts';
 import { ladeNr } from './session_playback.ts';
-import { betrifftWiedergabe } from './session_dekodiert.ts';
+import { betrifftWiedergabe, meldeInhaltPlatziert } from './session_dekodiert.ts';
 import type { ProjSitzung } from './session.ts';
 
 // Regler zuerst (Quittungen abwarten), dann speichern. Spec 3.4: Ablehnung eines /k/teil setzt die Änderung zurück.
@@ -94,7 +95,15 @@ export async function vollziehe(this: ProjSitzung, o: Offen, quelle: Quelle, reg
   if (typeof wiedergabe?.nr !== 'number') neu.wiedergabe_rev = alt.wiedergabe_rev;   // ohne neue Wiedergabe gilt die alte Nummer
   o.projekt = neu;
   this.meldeStand(o);                        // 1.8 S3 (D13): also the way of undo and redo
-  if (neueQuelle(alt, neu)) this.meldeEinsammeln(o);
+  if (neueQuelle(alt, neu)) {
+    this.meldeEinsammeln(o);
+    // content model slice 1 (task 9): a source that is new in this state and already decoded (no decode event will follow) is announced now; a source
+    // still decoding is announced when its decode finishes (dekodiertEreignis)
+    const vorher = new Set(alleAudioClips(alt).map((c) => c.quelle.sha256));
+    for (const sha of new Set(alleAudioClips(neu).map((c) => c.quelle.sha256))) {
+      if (!vorher.has(sha) && this.zustandVon(sha) === 'fertig') meldeInhaltPlatziert.call(this, sha);
+    }
+  }
   if (vorab.vorhoeren) this.setzeVorhoeren(o, vorab.vorhoeren);
   this.instrumente.abgleich(neu);                                        // plan 1.11 task 17: before the Surge mirror (it waits for a swapped slot)
   void this.surge.gleiche(neu);                                          // 1.9 U5: command, undo and redo (no await: the hosts answer in their own time)

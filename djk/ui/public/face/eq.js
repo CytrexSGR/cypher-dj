@@ -5,7 +5,6 @@
 // digital filters by least squares and its own test requires them to follow this target within 0.5 dB up to 20 kHz; the face says so on the display.
 import { EQ_TYPEN, EQ_STEIL, EQ_PLATZ, EQ_BAENDER, EQ_BAND_PARAMETER, EQ_KOPF_PARAMETER, EQ_BAND_TYP_VORGABE, EQ_BAND_FREQ_VORGABE, EQ_DYN_PARAMETER, EQ_DYN_KOPF, EQ_DYN_MODI, EQ_DYN_TYPEN, EQ_DYN_HINWEIS, eqDynHinweisSichtbar,
   eqBandName, eqDynName, eqTitel, parameterVon } from '../production/inserts.js';
-import { LIN_LATENZ, msText } from '../production/pdc.js';
 import { baueAnzeige, ziehbar } from './display.js';
 import { baueReglerPlatte } from './frame.js';
 
@@ -140,10 +139,11 @@ function parameterTabelle(m) {
   for (const q of [...EQ_KOPF_PARAMETER, ...EQ_DYN_KOPF]) t[q.name] = { name: q.name, label: q.label, min: q.min, max: q.max, log: false, einheit: q.einheit, vorgabe: q.vorgabe };
   return t;
 }
-// strand 13 slice 5 (plan D11): what the LINEAR switch says. The latency is the engine's fixed 2048 samples (the project compensates it, production/pdc.js)
-export const EQ_LINEAR_TITEL = `Linear phase: no phase shift (a 4096-tap FIR filter); it adds ${msText(LIN_LATENZ)} of latency that the project compensates. `
-  + 'Dynamic bands and the key are off. The accuracy below about 60 Hz is limited by the filter resolution (11.7 Hz steps), so use it for tone shaping, not for deep low cuts.';
-export const EQ_LINEAR_ZEILE = `Linear phase \u00b7 latency ${msText(LIN_LATENZ)} \u00b7 dynamic bands and the key are off`;
+// strand 13 slice 5 (plan D11), changed 2026-12-02: what the LINEAR switch says. A linear stage is a STATIC EQ in both modes: no dynamic bands, no key, while playing and in the export. Linear phase is a render property: while playing the stage
+// is the plain EQ (0 ms of extra latency); the export renders it as a 4096-tap FIR filter (no phase shift, the render compensates its 2048 samples).
+export const EQ_LINEAR_TITEL = 'LINEAR: static EQ, linear phase in the render, 0 ms extra live. The dynamic bands and the key are off in both modes, so playback and export have the same tone. While playing, the stage is the normal EQ (no extra latency); '
+  + 'the export renders it as a linear-phase FIR filter (no phase shift); an export that has to run in real time (plugin stage) keeps the normal EQ. The render accuracy below about 60 Hz is limited by the filter resolution (11.7 Hz steps), so use it for tone shaping, not for deep low cuts.';
+export const EQ_LINEAR_ZEILE = 'LINEAR: static EQ, linear phase in the render, 0 ms extra live';
 const LOKAL_MS = 800;   // a value the hand just set is shown for this long, before the project echoes it
 const RADIUS = 9, KLICK_PX = 3;
 
@@ -319,7 +319,7 @@ export function baueEqFace(host, quelle) {
     dynHost.hidden = !sicht; dynHost.classList.toggle('fa-eq-dyn-aus', !sicht);
     dynNotiz.hidden = !(sicht && eqDynHinweisSichtbar(b.dyn, quelle.schluessel?.() === true));
   };
-  // the LINEAR switch and what it takes away: the dynamic row is dimmed and inert (the core ignores d<m>/* and the key on a linear stage), the latency line is shown
+  // the LINEAR switch and what it takes away: a linear stage is a static EQ in both modes (the core ignores d<m>/* and the key while playing too), so the dynamic row is dimmed and inert, the line under the tabs says what it does
   let linStand = null;
   const zeigeLinear = () => {
     const an = linear();
@@ -391,7 +391,7 @@ export function baueEqFace(host, quelle) {
   // the readout: the stage's reading from /e/ins_gr (a bypassed stage shows none)
   let zuletzt;
   const zeigeGr = (zeit) => {
-    grStand = gedimmt || linear() ? null : (quelle.gr?.(zeit) ?? null);   // a linear stage has no dynamic change
+    grStand = gedimmt || linear() ? null : (quelle.gr?.(zeit) ?? null);   // a linear stage is a static EQ: no dynamic change
     const neu = eqDynText(grStand), anders = neu !== zuletzt;
     if (anders) { zuletzt = neu; dynEl.textContent = neu; zeichne(); }
     return anders;

@@ -18,6 +18,7 @@ import { bkDefVonId } from '../../project/modular.ts';
 import { findeGraph, steckfeldVon } from '../../graphs.ts';
 import { kanalOffen } from '../../hand_operation.ts';
 import { laneWert } from '../../project/lane.ts';
+import type { InhaltZugang } from '../../inhalt/access.ts';
 import { quellSekunde, segmentBpm } from '../../project/warp.ts';
 import { surgePatchDatei } from './surge_patches.ts';
 
@@ -65,6 +66,12 @@ export interface ProjOptionen {
   einsammler?: Einsammler;     // storage layout A5: collects sources of a removable disk into the project in the background (server.ts)
   // test seams (studio jam): vorAnwenden is awaited between the swap of the kern and the apply of a pending change; vorlaufMs replaces JAM_VORLAUF_MS
   jam?: { vorAnwenden?: () => Promise<void>; vorlaufMs?: number };
+  // content model slice 1 (task 9): an audio clip with this source was placed or finished decoding; the page server starts the analysis
+  // when the source has no content
+  inhaltPlatziert?: (sha: string, pfad: string) => void;
+  // content model slice 2 (task 6): the onsets of a source in seconds from the content store (null: none); read before sidecar and computation
+  inhaltOnsets?: (sha: string) => number[] | null;
+  inhalt?: () => InhaltZugang | null;   // content model slice 2 (task 4): the store's access layer (built after the session, so a getter)
   uhrStillMs?: number;         // Spec 6.30: läuft /uhr so lange nicht weiter, bricht das Warten auf die Rampe ab (503 kein_kern, Vorgabe 1 s)
 }
 // merk (Spec 6.30, 6.31): was die Freeze-Sperre aufgeschoben hat und nach der letzten Freigabe nachgeholt wird. Es gehört zum offenen Projekt und

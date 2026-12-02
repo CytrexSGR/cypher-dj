@@ -91,11 +91,13 @@ export function alsFloat32(b: Buffer): Float32Array {
   if (b.byteOffset % 4 === 0) return new Float32Array(b.buffer as ArrayBuffer, b.byteOffset, n);
   return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + n * 4) as ArrayBuffer);
 }
+// `inhalt`: the onsets of the content store of a source in seconds (null or empty: it has none). Slice 2 (task 6, spec C10).
+export interface TransientenOptionen { rechne?: (d: Float32Array, sr: number) => number[]; inhalt?: (sha: string) => number[] | null }
 export class TransientenLager {
   private readonly merk = new Map<string, number[]>();
   private readonly ordner: string;
-  private readonly o: { rechne?: (d: Float32Array, sr: number) => number[] };
-  constructor(ordner: string, o: { rechne?: (d: Float32Array, sr: number) => number[] } = {}) {
+  private readonly o: TransientenOptionen;
+  constructor(ordner: string, o: TransientenOptionen = {}) {
     this.ordner = ordner; this.o = o;
     // Reste eines abgestürzten Servers: nur <sha>.transienten.json.<pid>.tmp (decode.ts räumt nur *.teil)
     try {
@@ -104,6 +106,12 @@ export class TransientenLager {
   }
   // Quellsekunden, aufsteigend; null = keine dekodierte Quelle (nicht gemerkt: die Dekodierung kann noch kommen)
   fuer(sha: string): number[] | null {
+    // The store comes first and is neither remembered nor written into the sidecar: a correction of the onsets shows at the next call, and the
+    // sidecar stays the detector's own result for the day the store has nothing. A failing store read falls through to the old way.
+    try {
+      const ausInhalt = this.o.inhalt?.(sha);
+      if (ausInhalt?.length) return ausInhalt.map((x) => Math.round(x * 48000) / 48000);
+    } catch (err) { console.error(`transienten: Inhalt von ${sha.slice(0, 16)} nicht lesbar (${(err as Error).message}); Ablage und Rechnung gelten`); }
     const gemerkt = this.merk.get(sha);
     if (gemerkt) return gemerkt;
     const datei = path.join(this.ordner, `${sha}.transienten.json`), quelle = path.join(this.ordner, `${sha}.f32`);

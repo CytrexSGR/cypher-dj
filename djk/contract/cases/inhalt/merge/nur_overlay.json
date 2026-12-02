@@ -1,0 +1,132 @@
+{
+ "_beschreibung": "overlay only: the pieces' entries, producer korrektur/1, erzeugt of the last piece, no bereich",
+ "erkannt": null,
+ "korrektur": {
+  "format": "cypherdj-inhalt-korrektur/1",
+  "art": "tonarten",
+  "quelle_sha": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "stuecke": [
+   {
+    "bereich": [
+     0.0,
+     100.0
+    ],
+    "achse": "s",
+    "grad": "justiert",
+    "von": "andreas",
+    "zeit": "2026-12-02T10:00:00Z",
+    "eintraege": [
+     {
+      "grundton": 3,
+      "intervalle": [
+       255,
+       0,
+       255,
+       255,
+       0,
+       255,
+       0,
+       255,
+       255,
+       0,
+       255,
+       0
+      ],
+      "name": "A minor",
+      "s": 0.0,
+      "viertel": 0.0
+     }
+    ]
+   },
+   {
+    "bereich": [
+     100.0,
+     200.0
+    ],
+    "achse": "s",
+    "grad": "bestaetigt",
+    "von": "cypher",
+    "zeit": "2026-12-02T09:30:15.250Z",
+    "eintraege": [
+     {
+      "grundton": 0,
+      "intervalle": [
+       255,
+       0,
+       255,
+       0,
+       255,
+       255,
+       0,
+       255,
+       0,
+       255,
+       0,
+       255
+      ],
+      "name": "C major",
+      "s": 100.0,
+      "viertel": 200.0
+     }
+    ]
+   }
+  ]
+ },
+ "erwartet": {
+  "format": "cypherdj-inhalt/1",
+  "art": "tonarten",
+  "quelle_sha": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "ara": true,
+  "erzeuger": {
+   "name": "korrektur",
+   "version": "1"
+  },
+  "grad": "justiert",
+  "erzeugt": "2026-12-02T09:30:15.250Z",
+  "eintraege": [
+   {
+    "grundton": 3,
+    "intervalle": [
+     255,
+     0,
+     255,
+     255,
+     0,
+     255,
+     0,
+     255,
+     255,
+     0,
+     255,
+     0
+    ],
+    "name": "A minor",
+    "s": 0.0,
+    "viertel": 0.0,
+    "grad": "justiert"
+   },
+   {
+    "grundton": 0,
+    "intervalle": [
+     255,
+     0,
+     255,
+     0,
+     255,
+     255,
+     0,
+     255,
+     0,
+     255,
+     0,
+     255
+    ],
+    "name": "C major",
+    "s": 100.0,
+    "viertel": 200.0,
+    "grad": "bestaetigt"
+   }
+  ],
+  "korrigiert": 2
+ }
+}

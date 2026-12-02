@@ -1,0 +1,27 @@
+{
+ "tempo": [
+  {
+   "s": 0.0,
+   "viertel": 0.0
+  },
+  {
+   "s": 1.0,
+   "viertel": 2.0
+  }
+ ],
+ "art": "beats",
+ "eintraege": [
+  {
+   "s": 1.0,
+   "eins": false,
+   "konf": 0.9
+  }
+ ],
+ "erwartet": [
+  {
+   "s": 1.0,
+   "eins": false,
+   "konf": 0.9
+  }
+ ]
+}

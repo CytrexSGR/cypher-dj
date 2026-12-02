@@ -36,11 +36,13 @@ export interface UnionErgebnis {
 
 type Strang = ReturnType<typeof alleStraenge>[number]['strang'];
 const nein = (text: string): MixAblehnung => ({ grund: 'nicht_vorhoerbar', text, befehl_index: null });
-/** The core refuses a project whose compensation needs PDC_RING samples on one place (pdc_zu_lang). The union holds every candidate's stages, linear-phase
- *  ones included (a switched off stage keeps its engine and its latency), so the sum over the candidates can break the ring although each fits alone. */
+/** The offline render refuses a project whose compensation needs PDC_RING samples on one place (pdc_zu_lang; linear phase counts its 2048 samples in
+ *  the render only). The union holds every
+ *  candidate's stages, linear-phase ones included (a switched off stage keeps its engine and its latency in the render), so the sum over the
+ *  candidates can break the ring although each fits alone. */
 function pdcZuLang(u: Projekt): string | null {
   if (!alleInserts(u).some((x) => x.insert.linear)) return null;
-  const r = pdcRechnen(u);
+  const r = pdcRechnen(u, null, null, true);
   if (r.maxVersatz < PDC_RING && r.gesamt < 4 * PDC_RING) return null;
   const noetig = r.maxVersatz >= PDC_RING ? r.maxVersatz : r.gesamt;
   return `the latency of the linear-phase stages needs a delay of ${noetig} samples; the compensation holds ${PDC_RING - 1}`;

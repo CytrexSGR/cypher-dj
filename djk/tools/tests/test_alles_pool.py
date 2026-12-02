@@ -18,7 +18,7 @@ def test_suite_set_is_unchanged():
     # the order moved; no suite may get lost or appear twice
     erwartet = set("""core ui-seriell-a ui-seriell-b ui-seriell-c ui-seriell-d ui-seriell-e ui-seriell-f ui-seriell-g ui-seriell-h ui-seriell-j ui-seriell-k ui-seriell-l ui-seriell-m instruments ui-seite py-tools
         py-workshop hand core-hand py-contract mock_core py-carla generator conductor py-bibliothek py-sound cues py-starter start-sh py-key_energy py-start loops
-        py-generator py-structure_suggestion py-testbench player_cli py-ablage py-hand_bruecke py-loops py-quellen py-third_party tools-node core-ruhig
+        py-generator py-structure_suggestion py-testbench player_cli py-ablage py-inhalt py-hand_bruecke py-loops py-quellen py-third_party tools-node core-ruhig
         ui-ruhig generator-ruhig""".split())
     l = liste()
     assert len(l) == len(set(l))

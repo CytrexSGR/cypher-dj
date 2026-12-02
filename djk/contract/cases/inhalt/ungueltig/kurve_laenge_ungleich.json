@@ -1,0 +1,30 @@
+{
+ "_grund": "kurve_laenge",
+ "_form": "umschlag",
+ "_nur_text": true,
+ "format": "cypherdj-inhalt/1",
+ "art": "kurve",
+ "quelle_sha": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+ "ara": false,
+ "erzeuger": {
+  "name": "werkstatt.chain",
+  "version": "3"
+ },
+ "grad": "erkannt",
+ "erzeugt": "2026-12-02T08:00:00Z",
+ "eintraege": [
+  {
+   "sr": 48000,
+   "hop": 256,
+   "f0_ct": [
+    0,
+    6900.0,
+    6905.5
+   ],
+   "konf": [
+    0.0,
+    0.9
+   ]
+  }
+ ]
+}

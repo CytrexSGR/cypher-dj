@@ -186,7 +186,7 @@ circle.fa-hall-t0 { fill: var(--ak-blau); } circle.fa-hall-t1 { fill: var(--fa);
 .fa-eq-linear[hidden], .fa-eq-linear-zeile[hidden] { display: none; }
 .fa-eq-linear.an { color: #0e0f12; background: var(--fa); border-color: var(--fa); }
 .fa-eq-linear-zeile { font-size: 10px; letter-spacing: .04em; color: var(--dim); text-align: center; }
-.fa-eq-dyn-gesperrt { opacity: .4; pointer-events: none; }   /* linear phase: the core ignores the dynamic bands */
+.fa-eq-dyn-gesperrt { opacity: .4; pointer-events: none; }   /* LINEAR: a static EQ, the dynamic bands are off */
 .fa-eq-platten { display: flex; gap: 14px; align-items: flex-start; justify-content: center; }
 .fa-eq-band { flex: none; }
 .fa-eq-wahl { flex: 1 1 auto; min-width: 0; }
@@ -220,7 +220,7 @@ circle.fa-hall-t0 { fill: var(--ak-blau); } circle.fa-hall-t1 { fill: var(--fa);
 .p-face:has(.fa-komp-pegel), .p-face:has(.fa-lim-pegel) { width: min(620px, calc(100vw - 32px)); }
 
 /* the title bar buttons of a device face (production/insert_face.js) */
-.p-face-knopf.fa-gesperrt { opacity: .45; }   /* the KEY button of a linear-phase EQ */
+.p-face-knopf.fa-gesperrt { opacity: .45; }   /* the KEY button of a LINEAR EQ */
 .p-face-knopf { font-size: 10px; font-weight: 700; letter-spacing: .08em; padding: 3px 8px; border-radius: 6px; cursor: pointer; }
 .fa-saett-kopf { display: flex; align-items: center; gap: 10px; }
 .fa-saett-titel { flex: 1 1 auto; }

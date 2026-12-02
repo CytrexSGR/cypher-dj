@@ -1,0 +1,521 @@
+{
+ "_doc": "Shared cases of the dominant key reader (plan slice 2, D2). Read by djk/ui/tests/inhalt_leser.test.mjs (ui/inhalt/leser.ts) and djk/inhalt/tests/test_leser.py (djk/inhalt/leser.py). Entries are `tonarten` entries; the envelope grade is `erkannt`.",
+ "camelot": [
+  {
+   "name": "F major",
+   "eintrag": {
+    "grundton": -1,
+    "intervalle": [
+     255,
+     0,
+     1,
+     0,
+     1,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1
+    ],
+    "name": "",
+    "s": 0,
+    "viertel": 0,
+    "grad": "erkannt"
+   },
+   "erwartet": "7B"
+  },
+  {
+   "name": "C major",
+   "eintrag": {
+    "grundton": 0,
+    "intervalle": [
+     255,
+     0,
+     1,
+     0,
+     1,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1
+    ],
+    "name": "",
+    "s": 0,
+    "viertel": 0,
+    "grad": "erkannt"
+   },
+   "erwartet": "8B"
+  },
+  {
+   "name": "A minor",
+   "eintrag": {
+    "grundton": 3,
+    "intervalle": [
+     255,
+     0,
+     1,
+     1,
+     0,
+     1,
+     0,
+     1,
+     1,
+     0,
+     1,
+     0
+    ],
+    "name": "",
+    "s": 0,
+    "viertel": 0,
+    "grad": "erkannt"
+   },
+   "erwartet": "8A"
+  },
+  {
+   "name": "D minor",
+   "eintrag": {
+    "grundton": 2,
+    "intervalle": [
+     255,
+     0,
+     1,
+     1,
+     0,
+     1,
+     0,
+     1,
+     1,
+     0,
+     1,
+     0
+    ],
+    "name": "",
+    "s": 0,
+    "viertel": 0,
+    "grad": "erkannt"
+   },
+   "erwartet": "7A"
+  },
+  {
+   "name": "F# major",
+   "eintrag": {
+    "grundton": 6,
+    "intervalle": [
+     255,
+     0,
+     1,
+     0,
+     1,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1
+    ],
+    "name": "",
+    "s": 0,
+    "viertel": 0,
+    "grad": "erkannt"
+   },
+   "erwartet": "2B"
+  },
+  {
+   "name": "Eb minor",
+   "eintrag": {
+    "grundton": -3,
+    "intervalle": [
+     255,
+     0,
+     1,
+     1,
+     0,
+     1,
+     0,
+     1,
+     1,
+     0,
+     1,
+     0
+    ],
+    "name": "",
+    "s": 0,
+    "viertel": 0,
+    "grad": "erkannt"
+   },
+   "erwartet": "2A"
+  },
+  {
+   "name": "no interval used",
+   "eintrag": {
+    "grundton": 0,
+    "intervalle": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "name": "",
+    "s": 0,
+    "viertel": 0,
+    "grad": "erkannt"
+   },
+   "erwartet": null
+  },
+  {
+   "name": "minor and major third both used counts as major",
+   "eintrag": {
+    "grundton": 0,
+    "intervalle": [
+     255,
+     0,
+     1,
+     1,
+     1,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1
+    ],
+    "name": "",
+    "s": 0,
+    "viertel": 0,
+    "grad": "erkannt"
+   },
+   "erwartet": "8B"
+  },
+  {
+   "name": "no entry",
+   "eintrag": null,
+   "erwartet": null
+  }
+ ],
+ "dominante": [
+  {
+   "name": "one entry",
+   "eintraege": [
+    {
+     "grundton": -1,
+     "intervalle": [
+      255,
+      0,
+      1,
+      0,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1
+     ],
+     "name": "F major",
+     "s": 0,
+     "viertel": 0,
+     "grad": "justiert"
+    }
+   ],
+   "dauer_s": 120,
+   "erwartet": {
+    "name": "F major",
+    "camelot": "7B",
+    "grad": "justiert",
+    "s": 0
+   }
+  },
+  {
+   "name": "the longer stretch wins (late)",
+   "eintraege": [
+    {
+     "grundton": -1,
+     "intervalle": [
+      255,
+      0,
+      1,
+      0,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1
+     ],
+     "name": "F major",
+     "s": 0,
+     "viertel": 0,
+     "grad": "erkannt"
+    },
+    {
+     "grundton": 2,
+     "intervalle": [
+      255,
+      0,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      1,
+      0,
+      1,
+      0
+     ],
+     "name": "D minor",
+     "s": 100,
+     "viertel": 0,
+     "grad": "erkannt"
+    }
+   ],
+   "dauer_s": 300,
+   "erwartet": {
+    "name": "D minor",
+    "camelot": "7A",
+    "grad": "erkannt",
+    "s": 100
+   }
+  },
+  {
+   "name": "the longer stretch wins (early)",
+   "eintraege": [
+    {
+     "grundton": -1,
+     "intervalle": [
+      255,
+      0,
+      1,
+      0,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1
+     ],
+     "name": "F major",
+     "s": 0,
+     "viertel": 0,
+     "grad": "erkannt"
+    },
+    {
+     "grundton": 2,
+     "intervalle": [
+      255,
+      0,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      1,
+      0,
+      1,
+      0
+     ],
+     "name": "D minor",
+     "s": 100,
+     "viertel": 0,
+     "grad": "erkannt"
+    }
+   ],
+   "dauer_s": 150,
+   "erwartet": {
+    "name": "F major",
+    "camelot": "7B",
+    "grad": "erkannt",
+    "s": 0
+   }
+  },
+  {
+   "name": "a tie goes to the earlier entry",
+   "eintraege": [
+    {
+     "grundton": -1,
+     "intervalle": [
+      255,
+      0,
+      1,
+      0,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1
+     ],
+     "name": "F major",
+     "s": 0,
+     "viertel": 0,
+     "grad": "erkannt"
+    },
+    {
+     "grundton": 2,
+     "intervalle": [
+      255,
+      0,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      1,
+      0,
+      1,
+      0
+     ],
+     "name": "D minor",
+     "s": 100,
+     "viertel": 0,
+     "grad": "erkannt"
+    }
+   ],
+   "dauer_s": 200,
+   "erwartet": {
+    "name": "F major",
+    "camelot": "7B",
+    "grad": "erkannt",
+    "s": 0
+   }
+  },
+  {
+   "name": "the first entry also holds the time before itself",
+   "eintraege": [
+    {
+     "grundton": 0,
+     "intervalle": [
+      255,
+      0,
+      1,
+      0,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1
+     ],
+     "name": "C major",
+     "s": 50,
+     "viertel": 0,
+     "grad": "erkannt"
+    },
+    {
+     "grundton": 3,
+     "intervalle": [
+      255,
+      0,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      1,
+      0,
+      1,
+      0
+     ],
+     "name": "A minor",
+     "s": 60,
+     "viertel": 0,
+     "grad": "erkannt"
+    }
+   ],
+   "dauer_s": 100,
+   "erwartet": {
+    "name": "C major",
+    "camelot": "8B",
+    "grad": "erkannt",
+    "s": 50
+   }
+  },
+  {
+   "name": "an entry past the end holds nothing",
+   "eintraege": [
+    {
+     "grundton": 0,
+     "intervalle": [
+      255,
+      0,
+      1,
+      0,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1
+     ],
+     "name": "C major",
+     "s": 0,
+     "viertel": 0,
+     "grad": "erkannt"
+    },
+    {
+     "grundton": 3,
+     "intervalle": [
+      255,
+      0,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      1,
+      0,
+      1,
+      0
+     ],
+     "name": "A minor",
+     "s": 500,
+     "viertel": 0,
+     "grad": "erkannt"
+    }
+   ],
+   "dauer_s": 100,
+   "erwartet": {
+    "name": "C major",
+    "camelot": "8B",
+    "grad": "erkannt",
+    "s": 0
+   }
+  },
+  {
+   "name": "no entries",
+   "eintraege": [],
+   "dauer_s": 100,
+   "erwartet": null
+  }
+ ]
+}

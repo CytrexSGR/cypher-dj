@@ -51,7 +51,7 @@ REPO = schnell.REPO
 NODE_SUITE = {"hand": "hand", "conductor": "conductor", "cues": "cues", "loops": "loops", "player_cli": "player_cli",
               "generator": "generator", "contract/mock_core": "mock_core", "tools": "tools-node"}
 PY_SUITES = {"tools", "workshop", "contract", "carla", "bibliothek", "sound", "starter", "key_energy", "start", "generator",
-             "structure_suggestion", "testbench", "ablage", "hand_bruecke", "loops", "quellen", "third_party"}
+             "structure_suggestion", "testbench", "ablage", "inhalt", "hand_bruecke", "loops", "quellen", "third_party"}
 LOCK_NAMEN = {"package.json", "package-lock.json", "requirements.txt", "Cargo.lock", "pnpm-lock.yaml", "yarn.lock", "pytest.ini", "conftest.py"}
 KERN_KOPF = (".h", ".hpp", ".hh", ".inl", ".cmake")
 GATE = ("djk/tools/alles", "djk/tools/quarantaene.txt", "djk/tools/skips_decke.txt", "djk/ui/tests/serial", "djk/ui/tests/ruhig", "djk/generator/tests/ruhig",

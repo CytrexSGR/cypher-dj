@@ -1,0 +1,25 @@
+{
+ "tempo": [
+  {
+   "s": 0.0,
+   "viertel": 0.0
+  }
+ ],
+ "art": "takte",
+ "eintraege": [
+  {
+   "zaehler": 4,
+   "nenner": 4,
+   "s": 1.0,
+   "viertel": 7.0
+  }
+ ],
+ "erwartet": [
+  {
+   "zaehler": 4,
+   "nenner": 4,
+   "s": 1.0,
+   "viertel": 7.0
+  }
+ ]
+}

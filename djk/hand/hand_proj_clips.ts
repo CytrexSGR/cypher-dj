@@ -1,12 +1,32 @@
 // Moved unchanged out of hand.ts: the clip, analysis, stems, plugin and preset tools of the tool table.
 import path from 'node:path';
 import { PRESET_ID } from '../ui/presets/preset_id.ts';
+import { akkordBei, tonartBei } from '../ui/inhalt/leser.ts';
 import {
   FEHL_STATUS, type Json, http, FRIST_VORGABE_MS, fristVon, FRIST_GRUND, zahl, deck, ab, raster, SUCHE, isObj, definiert, PRESET_ZIEL, type Werkzeug,
   fehlerAntwort, mitRev,
 } from './hand_core.ts';
 
 export const WERKZEUGE_PROJ_CLIPS: Werkzeug[] = [
+  { name: 'inhalt', description: 'The analysed content of an audio source (beats, bars, tempo map, key segments, chords, tuning, loudness, notes, onsets), one set for every module, with a grade per entry: erkannt (detected), justiert (corrected), bestaetigt (confirmed). A correction is kept; a new analysis never removes it. '
+    + 'Read: clip_id (a clip of the open project) answers the region view {clip_id, quelle_sha, arten: {art: {grad, erzeuger, korrigiert, geerbt? (the mix sha when a stem inherits the kind), eintraege: [{..., grad, beat (SONG beat), quell_s (source second), kopie}]}}}: positions mapped through clip offset, warp and loop copies, entries outside the clip left out. sha (64 hex characters or a prefix of 16 or more) answers the source itself, in source terms. arten (list) narrows to kinds: noten, tempo, takte, stimmung, tonarten, akkorde (ARA kinds) and beats, onsets, lautheit, kurve, abschnitte, groove (cypher-dj kinds). '
+    + 'TIMES in the content and in every correction are SOURCE SECONDS (s, start_s, von_s), and for the quarter kinds (takte, tonarten, akkorde, abschnitte) also quarters of the source\'s own tempo map (viertel); s wins. A root is the circle-of-fifths index from C (C 0, G 1, D 2, F -1); intervalle is a table of 12 entries, 0 unused, 255 used. The region view of a clip gives song beats in beat. '
+    + 'korrigieren {art, bereich: [von_s, bis_s] (half open, source seconds; null for stimmung, lautheit, kurve, groove), eintraege (replace the entries of the range; none deletes them), grad? (justiert default, or bestaetigt)}: writes one correction piece with von cypher and answers the merged content; refused while Stop Cypher is set (ki_gestoppt). Needs sha or a clip_id. '
+    + 'bei {s} or {beat} (a read, no other action): the chord and the key AT one point instead of the lists: s is a source second (with sha) or a source second of the clip\'s audio (with clip_id), beat a SONG beat (clip_id only). Answers {quelle_sha, clip_id?, bei, akkord: {name, grundton, bass, s, bis_s (start of the next entry, null for the last), grad, konf?, unsicher (konf under 0.0 and not corrected: treat the name as a guess)} or null (before the first chord, in a gap, no chords analysed, or the track carries no chord progression: the analysis writes none then), tonart: {name, camelot, s, grad} or null}. '
+    + 'zuruecknehmen {art, bereich}: takes back the correction piece with exactly that range. analyse true (with arten?): starts the analysis of the source and answers the job state. One action per call. '
+    + 'Refusals: inhalt_unbekannt, sha_mehrdeutig, art_unbekannt, korrektur_ungueltig (the text names the rule), clip_unbekannt, kein_audioclip, analyse_laeuft, aufnahme_laeuft, ki_gestoppt, argument_ungueltig.',
+    inputSchema: { type: 'object', properties: {
+      clip_id: { type: 'string', description: 'clip id from proj_lage, e.g. c3 (region view in song beats)' },
+      sha: { type: 'string', description: 'source sha256, 64 hex characters or a prefix of at least 16 (content in source terms)' },
+      arten: { type: 'array', items: { type: 'string' }, description: 'content kinds to read or analyse, e.g. ["tonarten", "akkorde"]' },
+      korrigieren: { type: 'object', required: ['art', 'bereich', 'eintraege'], properties: {
+        art: { type: 'string' }, bereich: { type: ['array', 'null'], items: { type: 'number' }, minItems: 2, maxItems: 2, description: '[von_s, bis_s] in source seconds, null for single-value kinds' },
+        eintraege: { type: 'array', items: { type: 'object' } }, grad: { type: 'string', enum: ['justiert', 'bestaetigt'] } } },
+      zuruecknehmen: { type: 'object', required: ['art', 'bereich'], properties: { art: { type: 'string' }, bereich: { type: ['array', 'null'], items: { type: 'number' }, minItems: 2, maxItems: 2 } } },
+      analyse: { type: 'boolean', description: 'true: start the analysis of the source (arten narrows it) and read the job state' },
+      bei: { type: 'object', description: 'read the chord and key at one point: {s} source second, or {beat} song beat (clip_id only)',
+        properties: { s: { type: 'number', minimum: 0 }, beat: { type: 'number' } } } } },
+    lauf: (p) => inhaltLauf(p) },
   { name: 'geraete_lage', description: 'Audio and MIDI inputs of the core and their devices: per input (1 to 4, plus the MIDI input) the assigned device profile (pc-eingang, xdj-xz, usb-audio for any other USB audio interface such as the Seiren or the K6), whether the device is present (da), linked in the core (verbunden; null = the core has sent no state for 2 s, unknown), the input level (pegel_db, -200 = silence, null = unknown), the measured latency (latenz, with art software or kabel) and frei_fuer_cypher. I may use an external input only when frei_fuer_cypher is true: Andreas releases each input himself, I cannot change it. Also the detected sources (quellen), the profiles and the last core state (kern.ein: verbunden bit mask, MIDI events seen and lost, last MIDI sample, last impulse sample).',
     inputSchema: { type: 'object', properties: {} }, lauf: () => http('GET', '/geraete') },
   // Paket 1.13 (Warp, Slice 1): der Warp eines Audio-Clips mit Markern; lesen, ändern geht über proj_aendern (warp_setzen, warp_auto)
@@ -422,4 +442,99 @@ export async function presetsAnwenden(p: Json): Promise<{ code: number; j: Json 
     return { code: 200, j: { ok: true, weg: 'regler', gesendet: anfragen.length, ...(pl.graph ? { graph: pl.graph.name } : {}), ...gemeinsam } };
   }
   return fehlerAntwort(502, 'plan_unbekannt', 'the page server answered a plan without a known weg (proj or regler)');
+}
+
+// Hand tool `inhalt` (content model slice 1, C7): read, correct, take back and analyse the analysed content of a source.
+// Route contract: djk/contract/inhalt.md. Times are source seconds (quarters for the quarter kinds, ARA meaning).
+const SHA_FORM = /^[0-9a-f]{16,64}$/;
+type EintragJ = Record<string, unknown>;
+
+// `bei`: the chord and key at one point, from the merged content (sha: source seconds `s`) or the region view (clip: `quell_s` or the song `beat`).
+async function inhaltBei(p: Json, achse: 's' | 'beat', wert: number): Promise<{ code: number; j: Json }> {
+  const je: Record<string, EintragJ[]> = {};
+  let sha: string | undefined = p.sha as string | undefined;
+  if (p.clip_id !== undefined) {
+    const r = await http('GET', `/proj/clip/${encodeURIComponent(String(p.clip_id))}/inhalt?art=tonarten,akkorde`);
+    if (r.code !== 200) return r;
+    const j = r.j as { quelle_sha?: string; arten?: Record<string, { eintraege?: EintragJ[] }> };
+    sha = j.quelle_sha;
+    for (const a of ['tonarten', 'akkorde']) je[a] = j.arten?.[a]?.eintraege ?? [];
+  } else {
+    for (const a of ['tonarten', 'akkorde']) {
+      const r = await http('GET', `/inhalt/${String(p.sha)}/${a}`);
+      if (r.code === 404) { je[a] = []; continue; }
+      if (r.code !== 200) return r;
+      je[a] = ((r.j as { eintraege?: EintragJ[] }).eintraege ?? []);
+    }
+  }
+  // the readers place by `s`; the region view gives source seconds as quell_s and song beats as beat
+  const feld = p.clip_id === undefined ? 's' : achse === 'beat' ? 'beat' : 'quell_s';
+  const platziert = (l: EintragJ[]) => l.filter((e) => typeof e[feld] === 'number');
+  const la = platziert(je.akkorde), lt = platziert(je.tonarten);
+  const auf = (l: EintragJ[]) => ({ eintraege: l.map((e) => ({ ...e, s: e[feld] })) }) as never;
+  const quellS = (e: EintragJ | undefined) => (e === undefined ? null : p.clip_id === undefined ? e.s : e.quell_s);
+  const ak = akkordBei(auf(la), wert), tk = tonartBei(auf(lt), wert);
+  const akkord = ak && ((e: EintragJ) => ({ name: e.name, grundton: e.grundton, bass: e.bass, s: quellS(la[ak.index]), bis_s: quellS(la[ak.index + 1]),
+    grad: e.grad, ...(typeof e.konf === 'number' ? { konf: e.konf } : {}), unsicher: ak.unsicher }))(la[ak.index]);
+  const tonart = tk && { name: lt[tk.index].name, camelot: tk.camelot, s: quellS(lt[tk.index]), grad: lt[tk.index].grad };
+  return { code: 200, j: { quelle_sha: sha ?? null, ...(p.clip_id !== undefined ? { clip_id: p.clip_id } : {}), bei: { [achse]: wert }, akkord: akkord ?? null, tonart: tonart ?? null } as Json };
+}
+
+async function inhaltLauf(p: Json): Promise<{ code: number; j: Json }> {
+  const bad = (text: string) => fehlerAntwort(400, 'argument_ungueltig', text);
+  const aktionen = ['korrigieren', 'zuruecknehmen', 'analyse'].filter((k) => p[k] !== undefined && p[k] !== false);
+  if (aktionen.length > 1) return bad(`one action per call, got ${aktionen.join(' and ')}`);
+  if (p.clip_id !== undefined && p.sha !== undefined) return bad('give clip_id or sha, not both');
+  if (p.clip_id === undefined && p.sha === undefined) return bad('clip_id or sha is required');
+  if (p.sha !== undefined && !(typeof p.sha === 'string' && SHA_FORM.test(p.sha))) return bad('sha: 16 to 64 lower-case hex characters expected');
+  if (p.arten !== undefined && !(Array.isArray(p.arten) && p.arten.every((a) => typeof a === 'string' && /^[a-z]+$/.test(a)))) return bad('arten: a list of content kind names expected');
+  const arten = (p.arten ?? []) as string[];
+  const clipPfad = () => `/proj/clip/${encodeURIComponent(String(p.clip_id))}/inhalt${arten.length ? `?art=${arten.map(encodeURIComponent).join(',')}` : ''}`;
+
+  if (p.bei !== undefined) {
+    const b = p.bei;
+    if (aktionen.length) return bad('bei is a read: no other action with it');
+    if (!isObj(b) || (b.s === undefined) === (b.beat === undefined)) return bad('bei: {s} or {beat} expected, exactly one');
+    const wert = (b.s ?? b.beat) as unknown;
+    if (typeof wert !== 'number' || !Number.isFinite(wert) || (b.s !== undefined && wert < 0)) return bad('bei: a finite number expected (s not negative)');
+    if (b.beat !== undefined && p.clip_id === undefined) return bad('bei.beat needs a clip_id (song beats exist only for a clip)');
+    return inhaltBei(p, b.beat !== undefined ? 'beat' : 's', wert);
+  }
+  if (aktionen.length === 0) {
+    if (p.clip_id !== undefined) return http('GET', clipPfad());
+    const sha = String(p.sha);
+    if (arten.length === 0) return http('GET', `/inhalt/${sha}`);
+    if (arten.length === 1) return http('GET', `/inhalt/${sha}/${encodeURIComponent(arten[0])}`);
+    const je: Json = {};
+    for (const a of arten) {
+      const r = await http('GET', `/inhalt/${sha}/${encodeURIComponent(a)}`);
+      if (r.code !== 200) return r;
+      je[a] = r.j;
+    }
+    return { code: 200, j: { quelle_sha: sha, arten: je } };
+  }
+
+  // writing actions need the source sha; a clip id is resolved through the region view
+  let sha = p.sha as string | undefined;
+  if (aktionen[0] !== 'analyse' && sha === undefined) {
+    const r = await http('GET', `/proj/clip/${encodeURIComponent(String(p.clip_id))}/inhalt`);
+    if (r.code !== 200) return r;
+    sha = (r.j as { quelle_sha?: string }).quelle_sha;
+    if (typeof sha !== 'string') return fehlerAntwort(502, 'ohne_quelle', 'the page server answered the clip content without a source sha');
+  }
+  if (aktionen[0] === 'analyse') {
+    const r = await http('POST', '/inhalt/analyse', { ...(p.clip_id !== undefined ? { clip_id: p.clip_id } : { sha: p.sha }), ...(arten.length ? { arten } : {}) });
+    if (r.code >= 400) return r;
+    const stand = await http('GET', '/inhalt/analyse');
+    return { code: 200, j: { gestartet: r.j, stand: stand.code === 200 ? stand.j : null } };
+  }
+  const k = p[aktionen[0]];
+  if (!isObj(k) || typeof k.art !== 'string' || !/^[a-z]+$/.test(k.art)) return bad(`${aktionen[0]}: an object with art is required`);
+  if (k.bereich !== null && !(Array.isArray(k.bereich) && k.bereich.length === 2 && k.bereich.every((x) => typeof x === 'number'))) return bad(`${aktionen[0]}.bereich: [von_s, bis_s] or null expected`);
+  const pfad = `/inhalt/${sha}/${encodeURIComponent(k.art)}/korrektur`;
+  if (aktionen[0] === 'zuruecknehmen') return http('POST', pfad, { bereich: k.bereich, zuruecknehmen: true });
+  if (!Array.isArray(k.eintraege)) return bad('korrigieren.eintraege: a list expected');
+  const grad = k.grad ?? 'justiert';
+  if (grad !== 'justiert' && grad !== 'bestaetigt') return bad('korrigieren.grad: justiert or bestaetigt');
+  return http('POST', pfad, { bereich: k.bereich, eintraege: k.eintraege, grad, von: 'cypher' });
 }

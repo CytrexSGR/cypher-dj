@@ -45,6 +45,9 @@ export function rasterOrdnerVorgabe(i: string = instanz()): string { return i ? 
 export function hotcueOrdnerVorgabe(i: string = instanz()): string { return i ? `/dev/shm/cypherdj-${i}/hotcues` : ablageOrdner('hotcues'); }
 // Mix and set recordings from the page: a test instance writes into its own shm folder, never into the real home.
 export function mitschnittOrdnerVorgabe(i: string = instanz()): string { return i ? `${shmOrdner(i)}/recordings` : ablageOrdner('mitschnitte'); }
+// Content store (djk/contract/inhalt.md, C2): one folder per user, <heim>/inhalt, never inside a project. A test instance resolves to /dev/shm/cypherdj-<i>/inhalt
+// through rule 1b of ablageOrdner, so it never touches the real store; CYPHERDJ_INHALT wins over both.
+export function inhaltOrdnerVorgabe(i: string = instanz()): string { return ablageOrdner('inhalt', { instanz: i }); }
 export function huellenVorgabe(i: string = instanz()): string { return `${shmOrdner(i)}/huellen`; }
 export function musterOrdnerVorgabe(i: string = instanz()): string { return `${shmOrdner(i)}/erzeuger`; }
 export function wirtOrdnerVorgabe(i: string = instanz()): string { return shmOrdner(i); }
@@ -115,7 +118,7 @@ export function renderProgramm(): string { return process.env.CYPHERDJ_RENDER ||
 export function notenProgramm(): string { return process.env.CYPHERDJ_NOTEN || path.join(REPO, 'djk', 'core', 'build', 'cypherdj-noten'); }
 
 // ---- Storage table (djk/config/ablage.json), also read by the Python package djk/ablage; both must give the same paths. ----
-export type AblageArt = 'projekte' | 'module' | 'sampler' | 'presets' | 'klaenge' | 'kollektionen' | 'raster' | 'hotcues' | 'kits' | 'loops' | 'geraete' | 'loopsets' | 'bestand' | 'sammlungen' | 'muster' | 'journal' | 'importe' | 'mitschnitte';
+export type AblageArt = 'projekte' | 'module' | 'sampler' | 'presets' | 'klaenge' | 'kollektionen' | 'raster' | 'hotcues' | 'kits' | 'loops' | 'geraete' | 'loopsets' | 'bestand' | 'sammlungen' | 'muster' | 'journal' | 'importe' | 'mitschnitte' | 'inhalt';
 export type FestName = 'mediathek' | 'analyse' | 'bibliothek_konfig' | 'surge_werk' | 'plugin_index' | 'umgebung' | 'pruefen' | 'quellen' | 'referenzen';
 type AblageTabelle = { vorgabe: string; arten: Record<string, { alt: string; neu: string; env: string | null; kern: boolean; kern_env?: boolean; grund_alt?: string }>; fest: Record<string, { pfad: string; env: string | null; shm: string | null }> };
 export type AblageOptionen = { tabelle?: AblageTabelle; log?: (e: { typ: 'ablage_beide'; art: string; alt: string; neu: string }) => void; gewarnt?: Set<string>; repo?: string; instanz?: string };
@@ -140,6 +143,7 @@ export function heimPruefen(): void {
   const roh = process.env.CYPHERDJ_HEIM;
   if (roh === undefined || roh === '') return;
   const h = heimOrdner();
+  if (linkOhneZiel(h)) throw new Error(`CYPHERDJ_HEIM (${h}) is a link that leads nowhere: is the disk mounted? Nothing was written.`);   // as djk-umzug heim_bereit
   if (h === path.join(os.homedir(), 'cypherdj')) return;
   let ok = false; try { ok = fs.statSync(path.join(h, HEIM_MARKE)).isFile(); } catch { ok = false; }
   if (!ok) throw new Error(`CYPHERDJ_HEIM (${h}) has no marker file ${HEIM_MARKE}: is the disk mounted? Nothing was written. Run \`djk-umzug heim-anlegen\` with the disk mounted.`);
@@ -166,7 +170,7 @@ export function ablageOrdner(art: AblageArt, o: AblageOptionen = {}): string {
   if (e !== '') return e;
   const inst = o.instanz ?? instanz();
   if (inst !== '' && (!orte.kern || orte.kern_env === true)) return `${shmOrdner(inst)}/${art}`;   // core kinds (kits, loops) stay: the kern reads the one real folder. geraete is a core kind with kern_env: the kern takes CYPHERDJ_BK_ORDNER, so an instance gets its own folder and djk-start hands that env to its units
-  if (orte.alt === '') { heimPruefen(); return orte.neu; }   // a kind without an old place (mitschnitte) lives at neu under every vorgabe
+  if (orte.alt === '') { heimPruefen(); return orte.neu; }   // a kind without an old place (mitschnitte, inhalt) lives at neu under every vorgabe
   if (orte.kern || t.vorgabe !== 'neu') return orte.alt;
   if (linkOhneZiel(orte.alt)) throw new Error(`${art}: ${orte.alt} is a link to a missing target: is the disk mounted? Aborting instead of choosing another place`);
   if (!echterOrdner(orte.alt)) { heimPruefen(); return orte.neu; }

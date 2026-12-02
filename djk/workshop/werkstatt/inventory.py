@@ -13,6 +13,7 @@ import json
 import os
 import re
 import shutil
+import sys
 from pathlib import Path
 
 from .table import ablage
@@ -126,7 +127,8 @@ def lies_json(pfad):
 
 def korrektur_anhaengen(material_ordner, zeile):
     """Eine Zeile (gueltig gegen korrektur.schema.json, sonst ValueError und nichts geschrieben) in einem write()
-    mit O_APPEND, dann fsync. Rueckgabe: Zeilenzahl danach."""
+    mit O_APPEND, dann fsync, dann Durchschreiben in die Korrektur-Schicht des Inhaltsspeichers (Fehler dort nur auf stderr).
+    Rueckgabe: Zeilenzahl danach."""
     pruefe("korrektur.schema.json", zeile)
     pfad = Path(material_ordner) / "korrekturen.jsonl"
     text = json.dumps(sauber(zeile), ensure_ascii=False, separators=(",", ":")) + "\n"
@@ -136,6 +138,11 @@ def korrektur_anhaengen(material_ordner, zeile):
         os.fsync(fd)
     finally:
         os.close(fd)
+    try:   # C5: the correction also goes into the content overlay; a failure here never fails the append
+        from .inhalt_paket import importiere_material
+        importiere_material(material_ordner)
+    except Exception as e:
+        print(f"korrektur_anhaengen: overlay write-through failed for {Path(material_ordner).name}: {e}", file=sys.stderr)
     return len(korrekturen_lesen(material_ordner))
 
 

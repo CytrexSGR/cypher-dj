@@ -78,7 +78,9 @@ export const FORM_NR: Readonly<Record<string, number>> = { linear: 0, s: 1, spru
 export interface WInsert {
   art: Insert['art']; slot: number; an: boolean; key?: { q: 'spur' | 'grp' | 'ret' | 'deck' | 'erz'; nr: number; punkt: 'pre' | 'post' }; latenz?: number;
   graph?: string;   // arr-bk: the effect graph of a bk stage (the core builds the instance off the callback)
-  linear?: true;   // strand 13 slice 5: an eq stage as a linear-phase EQ (the core writes its latency, 2048 samples); absent = the plain EQ
+  // strand 13 slice 5: an eq stage with LINEAR: a static EQ (no dynamic bands, no key) in both modes, linear phase in the render only (the core
+  // writes 2048 samples of latency there, 0 live); absent = the plain EQ
+  linear?: true;
 }
 /** what the translator asks the host manager for one host stage: ready (the stage may play wet) and the latency to write */
 export type HostStufe = { an: boolean; latenz: number };
@@ -440,7 +442,7 @@ function audioClips(c: AudioClip, o: Required<Pick<UebersetzOptionen, 'frames'>>
 // 1.12 slice 5: points as playback triples [beat, wert, formcode]
 const tripel = (p: readonly Punkt[]): [number, number, number][] => p.map((q) => [q.beat, q.wert, FORM_NR[q.form ?? 'linear']]);
 // The loop copies of any clip as [clip beat of the copy start, length] (audio and MIDI follow the same rule, audioKopien)
-const kopienVon = (c: Clip): [number, number][] => (c.loop_beats == null ? [[0, c.laenge_beats]]
+export const kopienVon = (c: Clip): [number, number][] => (c.loop_beats == null ? [[0, c.laenge_beats]]
   : Array.from({ length: Math.ceil(c.laenge_beats / c.loop_beats - 1e-9) },
     (_, k): [number, number] => [k * c.loop_beats!, Math.min(c.loop_beats!, c.laenge_beats - k * c.loop_beats!)]));
 // 1.12 slice 5 (D7): the gain_hk points the translator writes for a clip, summed over its loop copies (the command check counts these)

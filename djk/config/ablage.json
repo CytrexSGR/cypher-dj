@@ -19,7 +19,8 @@
     "muster":       { "alt": "{REPO}/bibliothek/muster", "neu": "{HEIM}/werke/muster", "env": "CYPHERDJ_MUSTER", "kern": false },
     "journal":      { "alt": "{REPO}/sets/djk", "neu": "{HEIM}/journal", "env": "CYPHERDJ_JOURNAL", "kern": false },
     "importe":      { "alt": "{KONFIG}/importe", "neu": "{HEIM}/werke/importe", "env": "CYPHERDJ_IMPORTE", "kern": false },
-    "mitschnitte":  { "alt": "", "grund_alt": "recordings from the page are new: there was no old place, an empty alt means neu under every vorgabe", "neu": "{HEIM}/werke/mitschnitte", "env": "CYPHERDJ_MITSCHNITTE", "kern": false }
+    "mitschnitte":  { "alt": "", "grund_alt": "recordings from the page are new: there was no old place, an empty alt means neu under every vorgabe", "neu": "{HEIM}/werke/mitschnitte", "env": "CYPHERDJ_MITSCHNITTE", "kern": false },
+    "inhalt":       { "alt": "", "grund_alt": "the content store is new: no old place", "neu": "{HEIM}/inhalt", "env": "CYPHERDJ_INHALT", "kern": false }
   },
   "fest": {
     "mediathek":         { "pfad": "{HOME}/.local/share/cypherdj/mediathek/mediathek.sqlite", "env": "CYPHERDJ_MEDIATHEK", "shm": "mediathek/mediathek.sqlite" },

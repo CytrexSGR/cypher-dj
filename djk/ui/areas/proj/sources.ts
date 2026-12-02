@@ -14,7 +14,9 @@ const endlich = (x: unknown): x is number => typeof x === 'number' && Number.isF
 
 // Marker-Beat = Karten-Beat − erste_eins_quell_beat (0..3, ein Beat der Karte); Beat 0 ist damit die erste Eins. Die Prüfung der Marker (Anzahl, Steigen,
 // Segment-Tempo) gehört dem Auto-Warp (kartenWarp), nicht dem Leser.
-export function leseKarte(ablage: string | null | undefined, sha: string, bestand: string | null = null):
+// `store`: the content store's reader (slice 2, T9); with beats there for the sha the eins correction file is not applied (the import moved it there)
+export function leseKarte(ablage: string | null | undefined, sha: string, bestand: string | null = null,
+  store?: { liesSync(sha: string, art: 'beats'): unknown }):
   { karte: KartenDaten; dauer_s: number | null } | null {
   if (!ablage || !SHA.test(sha)) return null;
   let m: any;   // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -23,7 +25,7 @@ export function leseKarte(ablage: string | null | undefined, sha: string, bestan
   const roh = m.tempo_karte_quelle;
   let eins = m.raster?.erste_eins_quell_beat, unsicher = m.raster?.erste_eins_unsicher !== false;
   if (!Array.isArray(roh) || roh.length < 2 || !Number.isInteger(eins) || eins < 0 || eins > 3) return null;
-  const k = einsKorrektur(bestand, sha, roh);
+  const k = storeHatBeats(store, sha) ? null : einsKorrektur(bestand, sha, roh);
   if (k !== null) { eins = k.eins; if (k.hand) unsicher = false; }
   const marker: [number, number][] = [];
   for (const p of roh) {
@@ -32,6 +34,10 @@ export function leseKarte(ablage: string | null | undefined, sha: string, bestan
   }
   // Karten vor dem 2026-10-11 haben das Feld nicht (INTERFACES.md:1723): unbekannt zählt als unsicher
   return { karte: { marker, eins_unsicher: unsicher }, dauer_s: endlich(m.quelle.dauer_s) ? m.quelle.dauer_s : null };
+}
+
+function storeHatBeats(store: { liesSync(sha: string, art: 'beats'): unknown } | undefined, sha: string): boolean {
+  try { return ((store?.liesSync(sha, 'beats') as { eintraege?: unknown[] } | null)?.eintraege?.length ?? 0) > 0; } catch { return false; }
 }
 
 // Traktor-Raster: die früheste Zeile art = 'grid' (quelle = 'traktor') des Tracks. nummer ist der Hotcue-Slot der CUE_V2-Zeile, nicht die Rolle

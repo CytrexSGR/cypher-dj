@@ -10,7 +10,7 @@ Selection per area, by name, no import graph:
   areas/proj/pattern_run.ts, `wirtsteuerung` for host_control.py), plus `<stem>`-named tests;
 - core (djk/core): ninja for the build, then ctest -R on the tests whose name contains a changed stem, mutations left out.
 Page tests listed in djk/ui/tests/serial.txt run one at a time after the others. Anything bigger belongs in the
-nightly run (djk/tools/nachtlauf.sh). --zeige prints the selection without running it.
+full gate (djk/tools/ci/sieb.sh). --zeige prints the selection without running it.
 Exit 0 green or nothing to run, 1 red, 2 usage.
 """
 import argparse, os, re, subprocess, sys, time

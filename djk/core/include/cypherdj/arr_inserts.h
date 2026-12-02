@@ -37,6 +37,7 @@
 // for a stage parameter, lane_makro() for a macro row. While it is set, eff() returns the lane value (clamped to the row's range) in place of the row, and makro_wert()/makros_planen() read the lane
 // value in place of the macro row; a parameter that a rack macro maps stays with the macro (one writer, D13: the loader refuses a lane on a mapped parameter, the order here is the second line of defence).
 // lanen_loeschen() runs at the start of every block: a lane that ends (stop, swap) gives the parameter back to its row in the next block. Block rate, like the rows.
+// Since 2026-12-02 linear phase is a RENDER-only property: lade_wiedergabe(offline = false), the loader of real-time playback, drops `linear`, so this class sees a linear stage only in the offline render (and in tests that build a snapshot by hand).
 // Linear-phase EQ stages (strand 13 slice 5, plan D11): an eq stage whose ArrStufe has `linear` runs on one of ARR_LIN_MOTOREN engines of an ArrLinPool (arr_inserts_lin.h) instead of its EqNativ. The swap
 // (tausche) maps the eq slot to a free engine (a stage that stays keeps its engine and so its state; when all are taken a tail that has left the chain is cut), the stage's latency is EQ_LIN_LATENZ and its
 // dry ring the engine's own (2048 samples). The band rows 1..58 go to the engine's design mailbox when they change (setze_lin); the design thread builds the kernel, the callback never waits. Dynamic bands,
@@ -379,6 +380,7 @@ class ArrInserts final : public ArrBkLeser {
   std::unique_ptr<EqNativ> eq_[ARR_INS_EQ];
   std::unique_ptr<ArrLinPool> lin_;         // strand 13 slice 5: the linear-phase engines, their design thread and dry rings
   int lin_motor_[ARR_INS_EQ];               // engine of each eq slot (0-based), -1 = a normal EQ; written by tausche and ruhe only (serial), read by the lanes
+  bool stat_[ARR_INS_EQ] = {};              // eq slot runs as a static EQ (ArrStufe::statisch: live twin of a linear stage): dynamic bands forced off, key ignored; written by tausche only
   int lin_eigner_[ARR_LIN_MOTOREN];         // the eq slot (0-based) each engine serves, -1 = free
   std::unique_ptr<SaettNativ> saett_[ARR_INS_SAETT];
   std::unique_ptr<cypherdj::dsp::KanalLimiter> lim_[ARR_INS_LIM];

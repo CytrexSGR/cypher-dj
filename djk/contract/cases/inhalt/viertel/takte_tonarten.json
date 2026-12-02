@@ -1,0 +1,97 @@
+{
+ "tempo": [
+  {
+   "s": 0.0,
+   "viertel": 0.0
+  },
+  {
+   "s": 1.0,
+   "viertel": 2.0
+  }
+ ],
+ "art": "tonarten",
+ "eintraege": [
+  {
+   "grundton": 0,
+   "intervalle": [
+    255,
+    0,
+    255,
+    0,
+    255,
+    255,
+    0,
+    255,
+    0,
+    255,
+    0,
+    255
+   ],
+   "name": "C major",
+   "s": 1.0,
+   "viertel": 999.0
+  },
+  {
+   "grundton": 3,
+   "intervalle": [
+    255,
+    0,
+    255,
+    255,
+    0,
+    255,
+    0,
+    255,
+    255,
+    0,
+    255,
+    0
+   ],
+   "name": "A minor",
+   "s": 3.0,
+   "viertel": -1.0
+  }
+ ],
+ "erwartet": [
+  {
+   "grundton": 0,
+   "intervalle": [
+    255,
+    0,
+    255,
+    0,
+    255,
+    255,
+    0,
+    255,
+    0,
+    255,
+    0,
+    255
+   ],
+   "name": "C major",
+   "s": 1.0,
+   "viertel": 2.0
+  },
+  {
+   "grundton": 3,
+   "intervalle": [
+    255,
+    0,
+    255,
+    255,
+    0,
+    255,
+    0,
+    255,
+    255,
+    0,
+    255,
+    0
+   ],
+   "name": "A minor",
+   "s": 3.0,
+   "viertel": 6.0
+  }
+ ]
+}

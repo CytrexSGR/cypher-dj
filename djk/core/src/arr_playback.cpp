@@ -19,7 +19,7 @@ void gib_wiedergabe(ArrSnapshot* s, ArrAudioCache& cache) {
   delete s;
 }
 
-ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAudioCache& cache) {
+ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAudioCache& cache, bool offline) {
   ArrLadeErgebnis erg;
   const std::string pfad = wiedergabe_pfad(ordner, nummer);
   const std::string erlaubt = normal(ordner) + "/";   // Spec 6.14: Audio nur darunter (audio/<sha>.f32, freeze-*.f32)
@@ -888,7 +888,18 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
     if (std::string m; !arr_schluessel_pruefe(*snap, &m)) format(m);
     // 1.10 slice 5 U1: the order the tracks run in when a stage listens to the post of another track; a track keyed by itself or a cycle is refused
     if (std::string m; !arr_schluessel_rechnen(*snap, &m)) format(m);
-    // strand 13 slice 5 (plan D11): at most ARR_LIN_MOTOREN linear-phase EQ stages play at once (each holds an engine of the pool, bypassed or not)
+    // Linear phase is a render-only property (owner decision 2026-12-02: 42.7 ms of delay is unacceptable live). A snapshot for real-time playback (offline false: the load thread, the real-time
+    // exports, freeze and tap) drops the property here: the stage plays as the normal IIR EQ with the same bands, its latency is the normal EQ's and the FIR engines and the 16-stage limit are never
+    // touched. Only the offline render (offline true) keeps `linear` and the engine latency, and the delay compensation below counts it. The decision is made here, once, never in the callback.
+    if (!offline)
+      for (ArrKette& kt : snap->kette)
+        for (int j = 0; j < kt.n && j < ARR_KETTE; ++j)
+          if (kt.st[j].art == ArrInsArt::eq && kt.st[j].linear) {
+            kt.st[j].linear = false;
+            kt.st[j].statisch = true;   // still a static EQ (no dynamic bands, no key), like the linear render
+            kt.st[j].latenz = 0;
+          }
+    // strand 13 slice 5 (plan D11): at most ARR_LIN_MOTOREN linear-phase EQ stages play at once (each holds an engine of the pool, bypassed or not; the offline render only, a real-time snapshot has none left)
     {
       int n_linear = 0;
       for (const ArrKette& kt : snap->kette)

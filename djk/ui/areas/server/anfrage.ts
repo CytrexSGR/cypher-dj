@@ -95,7 +95,7 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
   return [
     ...this.seitenfehler.routen(),   // R7: POST /seite/fehler
     { methode: 'GET', pfad: '/strom', schutz: O, handler: (q, a) => this.strom(q, a) },
-    { methode: 'GET', pfad: '/bestand', schutz: O, handler: (_q, a) => this.json(a, 200, leseBestand(this.opt.bestand)) },
+    { methode: 'GET', pfad: '/bestand', schutz: O, handler: (_q, a) => this.json(a, 200, leseBestand(this.opt.bestand).map((e) => { const t = this.tonartQuelleVon(e.material_id, e); return { ...e, camelot: t.tonart, tonart_quelle: t.quelle }; })) },   // slice 2 (task 5): the store's key first
     { methode: 'GET', pfad: '/mediathek/anschluss', schutz: O, handler: (_q, a, url) => this.anschlussAus(url, a) },
     { methode: 'GET', pfad: '/mediathek', schutz: O, handler: (_q, a, url) => this.mediathekSuche(url, a) },
     { methode: 'GET', pfad: '/mediathek/vorbereiten', schutz: O, handler: (_q, a, url) => this.vorbereitenStand(url, a) },

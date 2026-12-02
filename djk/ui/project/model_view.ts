@@ -13,7 +13,8 @@ export const kettenSicht = (liste: readonly Insert[]): KettenStufe[] =>
   // slice 5: a structural key is playback structure
   liste.map((i) => ({ art: i.art, slot: i.slot, ...(i.key ? { key: { quelle: i.key.quelle, nr: i.key.nr, punkt: i.key.punkt } } : {}),
     ...(i.art === 'bk' ? { graph: i.graph! } : {}),   // arr-bk: another graph is another stage (structure)
-    ...(i.linear ? { linear: true as const } : {}),   // strand 13 slice 5: linear phase changes the latency (structure)
+    // strand 13 slice 5: LINEAR changes the stage (structure): a static EQ while playing, linear phase in the render
+    ...(i.linear ? { linear: true as const } : {}),
     // plan 1.11 task 7 (D4): the extra latency is structure (it is in the playback file); a host stage of another plugin is another stage
     ...(i.art === 'host' ? { plugin: `${i.plugin!.format}:${i.plugin!.pfad}#${i.plugin!.uid}`,
       ...(i.latenz_extra ? { latenz_extra: i.latenz_extra } : {}) } : {}) }));

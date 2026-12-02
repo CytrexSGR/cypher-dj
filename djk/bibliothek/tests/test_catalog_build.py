@@ -588,3 +588,68 @@ def test_unreadable_subfolder_is_fine_when_nothing_is_lost(tmp_path, wurzel, cac
         assert sum(bau(ziel, wurzel, cache).zeilen.values()) == 1  # same rows again
     finally:
         gesperrt.chmod(0o755)
+
+
+# ---- slice 2, task 7: key and tempo come from the content store when it has content for the sha ----------------------------------------
+
+def _store_tonarten(sha_hex: str, eintraege: list, wurzel: Path) -> None:
+    from inhalt import access as Z
+    Z.schreibe_erkannt(Z.umschlag("tonarten", sha_hex, "test", "1", eintraege), wurzel=wurzel)
+
+
+def _store_tempo(sha_hex: str, eintraege: list, wurzel: Path) -> None:
+    from inhalt import access as Z
+    Z.schreibe_erkannt(Z.umschlag("tempo", sha_hex, "test", "1", eintraege), wurzel=wurzel)
+
+
+def _zeile(ziel: Path, pfad_teil: str) -> sqlite3.Row:
+    db = sqlite3.connect(str(ziel))
+    db.row_factory = sqlite3.Row
+    try:
+        return db.execute("SELECT * FROM katalog WHERE pfad LIKE ?", (f"%{pfad_teil}",)).fetchone()
+    finally:
+        db.close()
+
+
+F_DUR = [255, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1]
+A_MOLL = [255, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0]
+
+
+def test_row_with_store_tonarten_gets_the_dominant_keys_camelot(tmp_path, wurzel, cache):
+    store = tmp_path / "inhalt"
+    kick = sha(Path(wurzel.pfad) / "Drums" / "Kick 01.wav")
+    _store_tonarten(kick, [{"grundton": -1, "intervalle": F_DUR, "name": "F major", "s": 0.0, "viertel": 0.0, "grad": "erkannt"},
+                           {"grundton": 3, "intervalle": A_MOLL, "name": "A minor", "s": 0.01, "viertel": 0.0, "grad": "erkannt"}], store)
+    e = baue(tmp_path / "k" / "katalog.sqlite", Konfig(1, [wurzel]), cache, ohne_fehlende=False, fortschritt=lambda n: None, inhalt_wurzel=store)
+    assert _zeile(e.ziel, "Kick 01.wav")["camelot"] == "8A"   # the later entry covers nearly the whole 0.05 s file
+    assert _zeile(e.ziel, "Snare 01.wav")["camelot"] is None
+    assert e.inhalt_warnungen == 0
+
+
+def test_row_with_store_tempo_gets_the_median_bpm_rounded_to_hundredths(tmp_path, wurzel, cache):
+    store = tmp_path / "inhalt"
+    loop = sha(Path(wurzel.pfad) / "Loops" / "DT_126_Groove.wav")
+    # three segments: 120, 121.234 (60 * 2.0617 / 1 s) and 130 bpm; the median is the middle one
+    tempo = [{"s": 0.0, "viertel": 0.0}, {"s": 1.0, "viertel": 2.0}, {"s": 2.0, "viertel": 2.0 + 121.234 / 60}, {"s": 3.0, "viertel": 2.0 + 121.234 / 60 + 130 / 60}]
+    _store_tempo(loop, tempo, store)
+    e = baue(tmp_path / "k" / "katalog.sqlite", Konfig(1, [wurzel]), cache, ohne_fehlende=False, fortschritt=lambda n: None, inhalt_wurzel=store)
+    z = _zeile(e.ziel, "DT_126_Groove.wav")
+    assert z["bpm"] == 121.23 and z["bpm_geschaetzt"] is None
+
+
+def test_without_store_content_the_old_values_stay(tmp_path, wurzel, cache):
+    e = baue(tmp_path / "k" / "katalog.sqlite", Konfig(1, [wurzel]), cache, ohne_fehlende=False, fortschritt=lambda n: None,
+             inhalt_wurzel=tmp_path / "leer")
+    assert _zeile(e.ziel, "DT_126_Groove.wav")["bpm"] == 126.0   # from the file name
+    assert e.inhalt_warnungen == 0
+
+
+def test_a_defect_store_file_leaves_the_old_values_and_counts_one_warning(tmp_path, wurzel, cache):
+    store = tmp_path / "inhalt"
+    loop = sha(Path(wurzel.pfad) / "Loops" / "DT_126_Groove.wav")
+    ordner = store / loop[:2] / loop
+    ordner.mkdir(parents=True)
+    (ordner / "tempo.json").write_text("{ not json", encoding="utf-8")
+    e = baue(tmp_path / "k" / "katalog.sqlite", Konfig(1, [wurzel]), cache, ohne_fehlende=False, fortschritt=lambda n: None, inhalt_wurzel=store)
+    assert _zeile(e.ziel, "DT_126_Groove.wav")["bpm"] == 126.0
+    assert e.inhalt_warnungen == 1

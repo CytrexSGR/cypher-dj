@@ -1,0 +1,106 @@
+{
+ "_beschreibung": "notes are positioned by start_s",
+ "erkannt": {
+  "format": "cypherdj-inhalt/1",
+  "art": "noten",
+  "quelle_sha": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "ara": true,
+  "erzeuger": {
+   "name": "werkstatt.chain",
+   "version": "3"
+  },
+  "grad": "erkannt",
+  "erzeugt": "2026-12-02T08:00:00Z",
+  "bereich": [
+   0.0,
+   30.0
+  ],
+  "eintraege": [
+   {
+    "frequenz_hz": 220.0,
+    "ton": 57,
+    "lautstaerke": 0.8,
+    "start_s": 0.5,
+    "anschlag_s": 0.02,
+    "noten_dauer_s": 0.4,
+    "signal_dauer_s": 0.55
+   },
+   {
+    "frequenz_hz": 246.94,
+    "ton": 59,
+    "lautstaerke": 0.7,
+    "start_s": 1.0,
+    "anschlag_s": 0.0,
+    "noten_dauer_s": 0.5,
+    "signal_dauer_s": 0.5
+   }
+  ]
+ },
+ "korrektur": {
+  "format": "cypherdj-inhalt-korrektur/1",
+  "art": "noten",
+  "quelle_sha": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "stuecke": [
+   {
+    "bereich": [
+     0.9,
+     1.2
+    ],
+    "achse": "s",
+    "grad": "justiert",
+    "von": "cypher",
+    "zeit": "2026-12-02T09:30:15.250Z",
+    "eintraege": [
+     {
+      "frequenz_hz": 261.63,
+      "ton": 60,
+      "lautstaerke": 0.7,
+      "start_s": 1.0,
+      "anschlag_s": 0.0,
+      "noten_dauer_s": 0.5,
+      "signal_dauer_s": 0.5
+     }
+    ]
+   }
+  ]
+ },
+ "erwartet": {
+  "format": "cypherdj-inhalt/1",
+  "art": "noten",
+  "quelle_sha": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "ara": true,
+  "erzeuger": {
+   "name": "werkstatt.chain",
+   "version": "3"
+  },
+  "grad": "erkannt",
+  "erzeugt": "2026-12-02T08:00:00Z",
+  "bereich": [
+   0.0,
+   30.0
+  ],
+  "eintraege": [
+   {
+    "frequenz_hz": 220.0,
+    "ton": 57,
+    "lautstaerke": 0.8,
+    "start_s": 0.5,
+    "anschlag_s": 0.02,
+    "noten_dauer_s": 0.4,
+    "signal_dauer_s": 0.55,
+    "grad": "erkannt"
+   },
+   {
+    "frequenz_hz": 261.63,
+    "ton": 60,
+    "lautstaerke": 0.7,
+    "start_s": 1.0,
+    "anschlag_s": 0.0,
+    "noten_dauer_s": 0.5,
+    "signal_dauer_s": 0.5,
+    "grad": "justiert"
+   }
+  ],
+  "korrigiert": 1
+ }
+}

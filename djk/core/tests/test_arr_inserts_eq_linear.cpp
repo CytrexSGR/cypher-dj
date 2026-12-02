@@ -9,7 +9,11 @@
 // 4 asynchron (the design thread: the same change arrives within 4 s (it takes a few ms), no step above 0.05, and no allocation, no lock and no sleep in the blocks, also over a swap that removes the stage),
 // 5 lader (the playback file: `linear` on an eq stage loads with latenz 2048; 16 linear stages load, the 17th is refused with zu_viele_linear; `linear` on a saturator or a non-boolean is refused),
 // 6 motoren (a stage that stays keeps its engine; a stage that stays and turns linear takes one; a stage that leaves and one that enters in the same swap exchange the engine; 16 engines are exhausted by 16 stages and a tail is cut to make room),
-// 7 groessen (the sizes: ArrStufe did not grow, the pool constants).
+// 7 groessen (the sizes: ArrStufe did not grow, the pool constants),
+// 8 live_ist_iir (owner decision 2026-12-02: linear phase is a render-only property. A playback loaded for real time (lade_wiedergabe offline false, the default) turns `linear` into the normal IIR EQ stage: no engine,
+//   latency and pdc.gesamt of a normal eq (not 2048), no zu_viele_linear for 17 stages, and the output through the stage with bands set is bit-equal to the same project without `linear`),
+// 9 statisch (the stage is a STATIC EQ in both modes: a live load of a linear stage with a dynamic band and a key is bit-equal to the same stage with dynamics and key off; the plain stage with them differs).
+// Cases 5 and 6 and the offline half of 5 load with offline true (the render's way); the offline render keeps the alignment check in test_render_eq_linear.
 // Mutations (CMakeLists.txt): INS_LIN_OHNE_LATENZ (1, 2: the arrangement does not know the delay), INS_LIN_BYPASS_KALT (3: a bypassed stage does not convolve, its switch-on clicks).
 #include <algorithm>
 #include <chrono>
@@ -313,7 +317,7 @@ int main() {
       }
       const int64_t nr = nr_datei++;
       o.roh(nr, "{\"format\":\"cypherdj-arr/2\",\"nr\":" + std::to_string(nr) + ",\"spuren\":[" + spuren + "]}");
-      return cdj::lade_wiedergabe(o.pfad, nr, cache);
+      return cdj::lade_wiedergabe(o.pfad, nr, cache, true);   // offline: the render's load keeps `linear` (a real-time load drops it, case 8)
     };
     {
       cdj::ArrLadeErgebnis e = lade(16, 16);
@@ -352,7 +356,7 @@ int main() {
     const auto grund = [&](const std::string& st) {
       const int64_t nr = nr_datei++;
       o.roh(nr, "{\"format\":\"cypherdj-arr/2\",\"nr\":" + std::to_string(nr) + ",\"spuren\":[{\"nr\":1,\"art\":\"audio\",\"clips\":[" + o.clip("c1", 0.0, 1.0, a, 48000) + "],\"chain\":[" + st + "]}]}");
-      cdj::ArrLadeErgebnis x = cdj::lade_wiedergabe(o.pfad, nr, cache);
+      cdj::ArrLadeErgebnis x = cdj::lade_wiedergabe(o.pfad, nr, cache, true);
       const std::string g = x.grund + (x.snap ? "+snap" : "");
       cdj::gib_wiedergabe(x.snap.release(), cache);
       return g;
@@ -442,6 +446,114 @@ int main() {
     PRUEF(cdj::ARR_LIN_WERTE == cdj::INS_EQ_STATISCH - 1);
     PRUEF(cdj::EQ_LIN_LATENZ < cdj::ARR_PDC_RING);   // one stage fits a delay place with room for others
     PRUEF(cdj::EqLin::latenz() == cdj::EQ_LIN_LATENZ);
+  }
+
+  {  // 8 live_ist_iir
+    arrdatei::Ordner o("test_arr_inserts_eq_linear8");
+    const std::string a = o.audio('a', 48000);
+    const std::string sin = o.sinus('b', 400000, 200.0, 0.25f);
+    cdj::SpeicherKonto konto(100LL << 20);
+    cdj::ArrAudioCache cache(&konto, 50LL << 20, false);
+    int nr_datei = 200;
+    // the structure: n tracks with one eq stage each, the first n_linear with `linear`; `live` true is the default load of the playback in force
+    const auto lade = [&](int n, int n_linear, bool live, const std::string& quelle, int clip_frames) {
+      std::string spuren;
+      for (int i = 1; i <= n; ++i) {
+        std::string st = "{\"art\":\"eq\",\"slot\":" + std::to_string(i) + ",\"an\":true" + (i <= n_linear ? ",\"linear\":true" : "") + "}";
+        spuren += (i > 1 ? "," : "") + std::string("{\"nr\":") + std::to_string(i) + ",\"art\":\"audio\",\"clips\":[" + o.clip(("c" + std::to_string(i)).c_str(), 0.0, 8.0, quelle, clip_frames) + "],\"chain\":[" + st + "]}";
+      }
+      const int64_t nr = nr_datei++;
+      o.roh(nr, "{\"format\":\"cypherdj-arr/2\",\"nr\":" + std::to_string(nr) + ",\"spuren\":[" + spuren + "]}");
+      return live ? cdj::lade_wiedergabe(o.pfad, nr, cache) : cdj::lade_wiedergabe(o.pfad, nr, cache, true);
+    };
+    {   // the structure of a live load: 17 linear stages load (the limit is the render's), none keeps the property or the 2048 latency
+      cdj::ArrLadeErgebnis e = lade(17, 17, true, a, 48000);
+      PRUEF(e.snap && e.grund.empty());
+      if (e.snap) {
+        bool keine = true;
+        for (int i = 0; i < 17; ++i) keine = keine && !e.snap->kette[i].st[0].linear && e.snap->kette[i].st[0].statisch && e.snap->kette[i].st[0].latenz == 0;
+        PRUEF(keine);
+        std::printf("8: live load of 17 linear stages: pdc.gesamt %d (a normal eq: %d)\n", e.snap->pdc.gesamt, cdj::ins_latenz(ArrInsArt::eq));
+        PRUEF(e.snap->pdc.gesamt == cdj::ins_latenz(ArrInsArt::eq));   // the latency of the normal EQ, not 2048
+        PRUEF(e.snap->pdc.gesamt < cdj::EQ_LIN_LATENZ);
+      }
+      cdj::gib_wiedergabe(e.snap.release(), cache);
+    }
+    {   // the offline load of the same file keeps 2048 (the control that the file has the property)
+      cdj::ArrLadeErgebnis e = lade(1, 1, false, a, 48000);
+      PRUEF(e.snap && e.grund.empty());
+      if (e.snap) PRUEF(e.snap->kette[0].st[0].linear && e.snap->pdc.gesamt == cdj::EQ_LIN_LATENZ);
+      cdj::gib_wiedergabe(e.snap.release(), cache);
+    }
+    {   // the output: a 200 Hz sine through the stage with a +6 dB Bell, live load of a `linear` file against the live load of the same file without `linear`
+      std::vector<float> aus[2];
+      for (int v = 0; v < 2; ++v) {
+        cdj::ArrLadeErgebnis e = lade(1, v == 0 ? 1 : 0, true, sin, 400000);
+        PRUEF(e.snap && e.grund.empty());
+        if (!e.snap) continue;
+        TR(t)
+        t.n = 1024;
+        const cdj::ArrSnapshot* roh = e.snap.get();
+        t.laden(e.snap.release());
+        setze(t, "ins/eq/1/an", 1.0f);
+        setze(t, "ins/eq/1/b1/an", 1.0f);
+        setze(t, "ins/eq/1/b1/typ", 0.0f);
+        setze(t, "ins/eq/1/b1/freq", 200.0f);
+        setze(t, "ins/eq/1/b1/q", 1.0f);
+        setze(t, "ins/eq/1/b1/gain", 6.0f);
+        PRUEF(t.arr.inserts().lin_motor(cdj::INS_G_EQ0) == -1);   // no engine in use
+        t.arr.start(0.0, 2, false, 0, V, 1024, t.k);
+        t.lauf(t.s + 24 * 1024 + 100 * 1024);
+        aus[v] = t.pml;
+        PRUEF(t.arr.snapshot() == roh && t.arr.inserts().lin_motor(cdj::INS_G_EQ0) == -1);
+      }
+      double spitze = 0.0;
+      for (float x : aus[0]) spitze = std::max(spitze, static_cast<double>(std::fabs(x)));
+      std::printf("8: live output of the linear file against the plain file: %zu samples, peak %.3f, bit-equal %s\n", aus[0].size(), spitze, aus[0] == aus[1] ? "yes" : "no");
+      PRUEF(!aus[0].empty() && aus[0].size() == aus[1].size());
+      PRUEF(spitze > 0.2);   // the sine plays (positive control)
+      PRUEF(aus[0] == aus[1]);
+    }
+    {   // 9 static in both modes: a live load of a linear stage with a dynamic band and a key sounds like the same stage with dynamics and key off (as the linear render, which ignores both)
+      std::vector<float> aus[3];
+      for (int v = 0; v < 3; ++v) {   // 0 linear file, dynamics + key on; 1 linear file, dynamics + key off; 2 plain file (no linear), dynamics + key on (positive control)
+        const int64_t nr = nr_datei++;
+        const std::string st = std::string("{\"art\":\"eq\",\"slot\":1,\"an\":true") + (v == 2 ? "" : ",\"linear\":true") + "}";
+        o.roh(nr, "{\"format\":\"cypherdj-arr/2\",\"nr\":" + std::to_string(nr) + ",\"spuren\":[{\"nr\":1,\"art\":\"audio\",\"clips\":[" + o.clip("c1", 0.0, 8.0, sin, 400000) +
+                             "],\"chain\":[" + st + "]},{\"nr\":2,\"art\":\"audio\",\"clips\":[" + o.clip("c2", 0.0, 8.0, sin, 400000) + "]}]}");
+        cdj::ArrLadeErgebnis e = cdj::lade_wiedergabe(o.pfad, nr, cache);
+        PRUEF(e.snap && e.grund.empty());
+        if (!e.snap) continue;
+        PRUEF(v == 2 ? !e.snap->kette[0].st[0].statisch : e.snap->kette[0].st[0].statisch);
+        TR(t)
+        t.n = 1024;
+        t.laden(e.snap.release());
+        setze(t, "ins/eq/1/an", 1.0f);
+        setze(t, "ins/eq/1/b1/an", 1.0f);
+        setze(t, "ins/eq/1/b1/typ", 0.0f);
+        setze(t, "ins/eq/1/b1/freq", 200.0f);
+        setze(t, "ins/eq/1/b1/q", 1.0f);
+        setze(t, "ins/eq/1/b1/gain", 6.0f);
+        const bool dyn = v != 1;
+        setze(t, "ins/eq/1/d1/dyn", dyn ? 1.0f : 0.0f);
+        setze(t, "ins/eq/1/d1/schwelle", -30.0f);
+        setze(t, "ins/eq/1/d1/bereich", -12.0f);
+        setze(t, "ins/eq/1/sc", dyn ? 2.0f : 0.0f);
+        t.arr.start(0.0, 2, false, 0, V, 1024, t.k);
+        t.lauf(t.s + 24 * 1024 + 100 * 1024);
+        aus[v] = t.pml;
+      }
+      double spitze = 0.0, abstand = 0.0;
+      for (size_t i = 0; i < aus[0].size() && i < aus[2].size(); ++i) {
+        spitze = std::max(spitze, static_cast<double>(std::fabs(aus[0][i])));
+        abstand = std::max(abstand, static_cast<double>(std::fabs(aus[0][i] - aus[2][i])));
+      }
+      std::printf("9: static live: peak %.3f, linear-file vs plain-file (dynamics on) max difference %.4f, linear on vs dynamics off bit-equal %s\n", spitze, abstand, aus[0] == aus[1] ? "yes" : "no");
+      PRUEF(!aus[0].empty() && aus[0].size() == aus[1].size() && aus[0].size() == aus[2].size());
+      PRUEF(spitze > 0.2);
+      PRUEF(aus[0] == aus[1]);   // dynamic band and key have no effect on the linear stage
+      PRUEF(abstand > 0.01);     // positive control: on the plain stage the dynamic band does act, the test would see it
+    }
   }
 
   PRUEF_ENDE();

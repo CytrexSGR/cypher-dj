@@ -15,6 +15,7 @@ export const naechsteFarbe = (f) => FARBEN[(FARBEN.indexOf(f) + 1) % FARBEN.leng
 
 export const LANE_HOEHE = 48;           // Automation Slice 1: height of the lane row under a track (the row exists only while the lane is open)
 export const GRUPPEN_HOEHE = 28;        // 1.10 T3: height of a group header row in the arrangement
+export const INHALT_HOEHE = 54;         // content model slice 1 (C13): height of the content lane row directly under an audio track (the row exists only while its C button is on)
 export const TAKE_HOEHE = 40;           // 1.14 Comping: height of a take row (one per take of a track whose T button is on); the CSS head has the same 40 px
 
 export const linealZone = (y) => (y < LOOP_ZONE ? 'loop' : 'position');
@@ -29,7 +30,8 @@ export function spurIndexBei(y, anzahl) {
 // the heads (track_heads.js zeige) follow it.
 // offeneGruppen: indices of the groups with an open lane row (a Set, only read together with a layout); the lane row of a group sits directly under its header
 // row, also when the group is folded (it belongs to the group, not to its members): {art:'lane', gruppe, y, h}.
-export function zeilenTabelle(anzahl, offen = [], takeZeilen = new Map(), layout = null, offeneGruppen = new Set()) {
+// inhalt: indices of the audio tracks with an open content lane row (C13): {art:'inhalt', spur, y, h} directly under the track row.
+export function zeilenTabelle(anzahl, offen = [], takeZeilen = new Map(), layout = null, offeneGruppen = new Set(), inhalt = new Set()) {
   const o = offen instanceof Set ? offen : new Set(offen), z = [];
   let y = 0;
   // 1.10 T3: with a layout (gruppenLayout) the order is the derived display order; without one it is the array order of today (byte-equal rows).
@@ -46,6 +48,7 @@ export function zeilenTabelle(anzahl, offen = [], takeZeilen = new Map(), layout
     if (f.verborgen) { z.push({ art: 'spur', spur: i, y, h: 0, tiefe: f.tiefe, verborgen: true }); continue; }   // folded member: no row, no take rows, no lane row
     z.push(layout ? { art: 'spur', spur: i, y, h: SPUR_HOEHE, tiefe: f.tiefe, verborgen: false } : { art: 'spur', spur: i, y, h: SPUR_HOEHE });
     y += SPUR_HOEHE;
+    if (inhalt.has(i)) { z.push({ art: 'inhalt', spur: i, y, h: INHALT_HOEHE }); y += INHALT_HOEHE; }   // content lane (C13): directly under the track row, before its take rows
     for (let t = 0, n = takeZeilen.get(i) ?? 0; t < n; t++) { z.push({ art: 'take', spur: i, take: t, y, h: TAKE_HOEHE }); y += TAKE_HOEHE; }
     if (o.has(i)) { z.push({ art: 'lane', spur: i, y, h: LANE_HOEHE }); y += LANE_HOEHE; }
   }
@@ -76,10 +79,10 @@ export function gruppenLayout(projekt) {
 }
 // The row table of a project as the page uses it: the layout only when at least one group has members (else exactly the old table)
 // offeneStraenge: the ids (a Set) of the groups whose lane row is open; an id that matches no group (deleted group, a track id) adds no row
-export function zeilenFuer(projekt, offen = [], takeZeilen = new Map(), offeneStraenge = new Set()) {
+export function zeilenFuer(projekt, offen = [], takeZeilen = new Map(), offeneStraenge = new Set(), inhalt = new Set()) {
   const n = projekt?.spuren?.length ?? 0, l = gruppenLayout(projekt);
   const gruppen = (projekt?.gruppen ?? []).flatMap((g, i) => (offeneStraenge.has(g.id) ? [i] : []));
-  const z = zeilenTabelle(n, offen, takeZeilen, l.folge.some((f) => f.art === 'gruppe') ? l : null, new Set(gruppen));
+  const z = zeilenTabelle(n, offen, takeZeilen, l.folge.some((f) => f.art === 'gruppe') ? l : null, new Set(gruppen), inhalt instanceof Set ? inhalt : new Set(inhalt));
   return strangZeilen(z, projekt, offeneStraenge);
 }
 // Automation rows of returns and master (slice 1): after tracks and groups one head row per return ({art:'return', id}) and the master
@@ -112,6 +115,7 @@ export function spurIndexBeiTabelle(tabelle, y) {
 }
 export const spurZeile = (tabelle, spur) => tabelle.find((z) => z.art === 'spur' && z.spur === spur) ?? null;
 export const laneZeile = (tabelle, spur) => tabelle.find((z) => z.art === 'lane' && z.spur === spur) ?? null;
+export const inhaltZeile = (tabelle, spur) => tabelle.find((z) => z.art === 'inhalt' && z.spur === spur) ?? null;
 export const takeZeile = (tabelle, spur, take) => tabelle.find((z) => z.art === 'take' && z.spur === spur && z.take === take) ?? null;
 
 // Rechteck eines Clips in der Spurfläche (Pixel), 1 px Luft oben und unten. y0: Oberkante der Spurzeile (Zeilentabelle); ohne: das feste Raster

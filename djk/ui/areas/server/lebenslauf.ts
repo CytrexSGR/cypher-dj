@@ -169,6 +169,7 @@ export async function stoppe(this: Oberflaeche): Promise<void> {
   this.stems.stems.schliesse();
   this.vox.schliesse();   // P3 vox: kills a running transcript child (it holds the GPU), not after its deadline of up to 240 s
   this.noten.analyse.schliesse();
+  this.inhalt.analyse.schliesse?.();   // content model slice 1 (task 9): a running analysis child is killed at once
   this.notenRender.schliesse();
   this.tagsStopp();   // a running tag scan takes no further slice
   await this.einsammler.schliesse();   // kills a running copy, at most 2 s

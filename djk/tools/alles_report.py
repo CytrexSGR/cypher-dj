@@ -355,6 +355,8 @@ def auswerten(ziel, quarantaene, erwartet=()):
         ex = int(m.get("exit", "1"))
         h = [n for n, d in fehler if not ist_quarantaene(suite, (n, d), quarantaene)]
         q = [n for n, d in fehler if ist_quarantaene(suite, (n, d), quarantaene)]
+        if m.get("kind") == "pytest" and ex == 5 and p == 0 and f == 0 and s > 0 and not fehler:
+            ex = 0   # pytest 5 = nothing collected: a narrow selection hit only files that skip themselves whole (module-level skip)
         if ex != 0 and not fehler:
             h = [f"suite exit {ex} without named failure (see {suite}.log)"]
         if ex == 0 and p == 0 and s == 0 and not fehler:

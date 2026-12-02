@@ -24,6 +24,8 @@ void ArrInserts::setze_dsp(int s, int m) {
   const int n = ins_hat_sc_zeile(ins_schl_index(s)) ? ins_sc_param(s) : n_param(s);   // eq, mb: the key (eq 85, mb 33, the last row) is not a module setting; the values 1 .. n - 1 are
   float e[INS_PARAM_MAX];
   for (int k = 1; k < n; ++k) e[k] = eff(s, k, m);
+  if (s < INS_G_SAETT0 && stat_[s - INS_G_EQ0])   // a static EQ (live twin of a linear stage): no dynamic bands, as in the linear render
+    for (int b = 0; b < 8; ++b) e[INS_EQ_DYN0 + b * INS_EQ_DYN_PARAM + INS_P_EQ_D_DYN] = 0.0f;
   const bool neu = !gesetzt_[s];
   if (!neu && std::memcmp(e + 1, angewandt_[s] + 1, sizeof(float) * static_cast<size_t>(n - 1)) == 0) return;
   if (s < INS_G_SAETT0) {

@@ -73,10 +73,7 @@ const CSS = `
 #tracker .t-slot.an { background: var(--d3); color: #0b0d12; }
 #tracker .t-slot.leer .t-slot-name { opacity: .5; }
 #tracker .t-slot-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#tracker .t-slot-felder { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
-#tracker .t-slot-felder .t-eingabe { width: 7ch; }
-#tracker .t-slot-felder .t-name-feld { width: 16ch; text-align: left; }
-#tracker .t-slot-felder select.t-eingabe { width: auto; min-width: 11ch; }
+  /* the slot field layout lives in tracker.css only: this runtime style tag comes later in the cascade and must not compete with it */
 /* the file picker is an overlay over the right half of the grid area, under the bar; it does not cover the column heads for good (Escape, a click beside it) */
 #tracker .t-picker-ueber { grid-area: grid; justify-self: end; align-self: start; z-index: 6; box-sizing: border-box; width: min(420px, 100%); max-height: 100%; overflow: auto;
   background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }

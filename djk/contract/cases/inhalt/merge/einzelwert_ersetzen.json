@@ -1,0 +1,106 @@
+{
+ "_beschreibung": "single-value kind: a piece with bereich null replaces the whole value",
+ "erkannt": {
+  "format": "cypherdj-inhalt/1",
+  "art": "stimmung",
+  "quelle_sha": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "ara": true,
+  "erzeuger": {
+   "name": "werkstatt.chain",
+   "version": "3"
+  },
+  "grad": "erkannt",
+  "erzeugt": "2026-12-02T08:00:00Z",
+  "eintraege": [
+   {
+    "a4_hz": 442.3,
+    "cent": [
+     0,
+     -3.5,
+     0,
+     0,
+     4,
+     0,
+     0,
+     0,
+     -2,
+     0,
+     0,
+     1.5
+    ],
+    "grundton": 0,
+    "name": "equal temperament"
+   }
+  ]
+ },
+ "korrektur": {
+  "format": "cypherdj-inhalt-korrektur/1",
+  "art": "stimmung",
+  "quelle_sha": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "stuecke": [
+   {
+    "bereich": null,
+    "achse": "s",
+    "grad": "bestaetigt",
+    "von": "andreas",
+    "zeit": "2026-12-02T09:30:15.250Z",
+    "eintraege": [
+     {
+      "a4_hz": 440.0,
+      "cent": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "grundton": 0,
+      "name": "equal temperament"
+     }
+    ]
+   }
+  ]
+ },
+ "erwartet": {
+  "format": "cypherdj-inhalt/1",
+  "art": "stimmung",
+  "quelle_sha": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "ara": true,
+  "erzeuger": {
+   "name": "werkstatt.chain",
+   "version": "3"
+  },
+  "grad": "bestaetigt",
+  "erzeugt": "2026-12-02T08:00:00Z",
+  "eintraege": [
+   {
+    "a4_hz": 440.0,
+    "cent": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "grundton": 0,
+    "name": "equal temperament",
+    "grad": "bestaetigt"
+   }
+  ],
+  "korrigiert": 1
+ }
+}

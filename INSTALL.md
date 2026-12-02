@@ -1,6 +1,6 @@
 # Installing cypher-dj (beta)
 
-The package is tested on Ubuntu 24.04 and 26.04 (x86_64); building from source on Ubuntu 24.04. Steps marked **checked** were run on a fresh Ubuntu 24.04.5 VM on 22 November 2026
+The package is tested on Ubuntu 24.04 and 26.04 (x86_64); building from source is described for Ubuntu 24.04 and was run there. Steps marked **checked** were run on a fresh Ubuntu 24.04.5 VM on 22 November 2026
 (sections 1, 2, 4, 5, 8 to 11 and part of 6), and the demo played (master peaks -10.9 / -6.4 dBFS). Section 3 (tests) and
 section 7 (workshop) were not part of that run, and the VM had no real audio device and no Surge. The other steps were
 only run on the development machine. Please report what breaks.
@@ -392,3 +392,21 @@ prints a start line.
 
 To let an AI agent play along, register the MCP server from `djk/hand/` with your agent, see
 `djk/hand/AUFRUF.md`.
+
+## When something goes wrong
+
+Two commands help you find out what is wrong. They come with the package; from a source checkout run `djk/start/cypher-dj`
+the same way.
+
+`cypher-dj doctor [--instanz a..i]` checks the machine and prints one line per check: `[OK]`, `[NOTE]` or `[PROBLEM]`, and
+for the last two the fix after `->`. The checks are the system session, real-time limits, `pactl`, PipeWire, the JACK API
+and the output sink, then the ports, free disk space, Surge, Carla, CUDA, the catalog and the version. It exits with 0
+when no line is a `PROBLEM`, 1 otherwise, and 2 for a bad option. Run it when the start fails, when nothing is audible, or
+before you report a problem. `--instanz` is only for a second test instance (a to i); leave it out normally.
+
+`cypher-dj report [--mit-projekt] [--ohne-journal] [--instanz a..i]` writes one scrubbed `tar.gz` into the current folder
+that you can attach to an issue. It holds the version, the output of `doctor`, the operating system and CPU, the last
+2,000 journal lines of each cypherdj service, the errors the page reported, and the sizes of the storage folders (no file
+names). Your home folder, user name and host name are replaced by `~`, `<user>` and `<host>`. Nothing is sent anywhere; you
+decide whether to share the file. Journal lines can name track titles, so `--ohne-journal` leaves the journal out.
+`--mit-projekt` adds the open project as `project.json`; without it no project data is included.

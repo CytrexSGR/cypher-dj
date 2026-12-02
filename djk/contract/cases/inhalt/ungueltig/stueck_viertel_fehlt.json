@@ -1,0 +1,40 @@
+{
+ "_grund": "eintrag",
+ "_form": "korrektur",
+ "format": "cypherdj-inhalt-korrektur/1",
+ "art": "tonarten",
+ "quelle_sha": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+ "stuecke": [
+  {
+   "bereich": [
+    0.0,
+    8.0
+   ],
+   "achse": "s",
+   "grad": "justiert",
+   "von": "andreas",
+   "zeit": "2026-12-02T09:30:15.250Z",
+   "eintraege": [
+    {
+     "grundton": 0,
+     "intervalle": [
+      255,
+      0,
+      255,
+      0,
+      255,
+      255,
+      0,
+      255,
+      0,
+      255,
+      0,
+      255
+     ],
+     "name": "C",
+     "s": 0.0
+    }
+   ]
+  }
+ ]
+}

@@ -99,9 +99,13 @@ export function insertSchema(art: unknown, opt: { voll?: boolean } = {}): Record
         hinweis: 'a stage has sc or key, never both; key null removes it' } } } : {}),
     // not a value of the stage: a property, set with insert_param_setzen param linear (or insert_setzen linear true)
     ...(art === 'eq' ? { linear: { param: 'linear', wert: [0, 1], vorgabe: 0, latenz_samples: LINEAR_LATENZ, max_stufen: MAX_LINEAR,
-      hinweis: 'wert 1 = linear phase (FIR 4096 taps, latency 2048 samples = 42.7 ms at 48 kHz, the other tracks are delayed to match); '
-        + 'the dynamic bands d<n>/* and the key are ignored while it is on; the accuracy below about 60 Hz is limited by the 11.7 Hz bin spacing; '
-        + 'a 17th linear stage is linear_voll, too much delay on one place is pdc_zu_lang' } } : {}),
+      hinweis: 'wert 1 = linear phase in the offline render only (FIR 4096 taps, latency 2048 samples = 42.7 ms at 48 kHz, which the render '
+        + 'compensates; the export file has no shift). '
+        + 'While playing the stage is the normal EQ with the same bands and adds no latency (a LINEAR stage is a static EQ in both modes: the'
+        + ' dynamic bands d<n>/* and the key are off while playing and in the render); '
+        + 'an export that runs in real time (a plugin stage in the project) keeps the normal EQ; the render accuracy below about 60 Hz is '
+        + 'limited by the 11.7 Hz bin spacing; '
+        + 'a 17th linear stage is linear_voll, too much render delay on one place is pdc_zu_lang (both are limits of the render)' } } : {}),
     ...(art === 'bk' ? { graph: { noetig: true, art: 'effekt',
       hinweis: 'name of an effect graph (graphen with art effekt); werte are its knobs, 0..1' } } : {}),
     ...(art === 'host' ? { plugin_noetig: true,

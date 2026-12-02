@@ -125,7 +125,7 @@ def _wav(pfad, erster_kick, bpm=120.0, n=96, t0=0.5, sr=44100):
     for i in range(erster_kick, n):
         a = int((t0 + i * per) * sr)
         x[a:a + len(kick)] += kick
-    for i in range(1, n, 2):
+    for i in range(erster_kick + 1, n, 2):          # Clap erst nach dem ersten Kick: der Track beginnt mit ihm
         a = int((t0 + i * per) * sr)
         x[a:a + len(cl)] += 2.0 * cl
     sf.write(str(pfad), x.astype(np.float32), sr, subtype="FLOAT")
@@ -145,11 +145,11 @@ def _miss(tmp_path, monkeypatch, erster_kick, downbeat_lagen):
 
 def test_miss_chunkspaltung_wird_vom_kick_gerettet(tmp_path, monkeypatch):
     """FEHLERFALL: Downbeats spalten sich 2:1 auf Lage 0 und 2 (Chunk-Zufall), der Kick setzt bei Beat 2 ein. Alt:
-    Mehrheit Lage 0. Neu: Eins 2 (Kick), nicht unsicher."""
+    Mehrheit Lage 0. Neu: Eins 2 (Anfang und Kick gegen eine halbe Stimme), nicht unsicher."""
     e = _miss(tmp_path, monkeypatch, 2, [0] * 13 + [2] * 9)
     assert e["eins_beat_this"] == 0                        # Mehrheit allein (alt): 0, Anteil rund 0,57
     r = e["raster"]
-    assert r["erste_eins_quell_beat"] == 2 and r["erste_eins_quelle"] == "kick"
+    assert r["erste_eins_quell_beat"] == 2 and r["erste_eins_quelle"] == "anfang" and r["erste_eins_stimmen"] == [0.5, 0, 2, 0]
     assert r["erste_eins_unsicher"] is False and r["erste_eins_kick"] == 2 and r["erste_eins_anteil"] == pytest.approx(0.59, abs=0.03)
 
 

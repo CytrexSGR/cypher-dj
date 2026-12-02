@@ -1,0 +1,24 @@
+{
+ "_grund": "abschnitt_spanne",
+ "_form": "umschlag",
+ "_nur_text": true,
+ "format": "cypherdj-inhalt/1",
+ "art": "abschnitte",
+ "quelle_sha": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+ "ara": false,
+ "erzeuger": {
+  "name": "werkstatt.chain",
+  "version": "3"
+ },
+ "grad": "erkannt",
+ "erzeugt": "2026-12-02T08:00:00Z",
+ "eintraege": [
+  {
+   "name": "x",
+   "von_s": 5.0,
+   "bis_s": 5.0,
+   "von_viertel": 10.0,
+   "bis_viertel": 10.0
+  }
+ ]
+}

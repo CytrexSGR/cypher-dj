@@ -92,7 +92,7 @@ def ordner(art: str, env=None, tabelle=None, repo=None) -> Path:
         return Path(e)
     if _instanz(env) != "" and (not o["kern"] or o["kern_env"]):
         return Path(f"{_shm(env)}/{art}")
-    if o["alt"] == "":   # a kind without an old place (mitschnitte): neu under every vorgabe
+    if o["alt"] == "":   # a kind without an old place (mitschnitte, inhalt): neu under every vorgabe
         return Path(o["neu"])
     if o["kern"] or t.get("vorgabe") != "neu":
         return Path(o["alt"])

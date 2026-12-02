@@ -3,6 +3,33 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-02, evening, thirty-fourth update (source only, no new package)
+
+**Content model**
+- One content store per audio source (by its sha256), in the terms of ARA: tempo, beats, bars, key, chords and
+  tuning, each with a grade (detected, adjusted, confirmed). Corrections live in their own file beside the detected
+  layer, sit on the source-second axis and survive a new analysis.
+- A content lane under every audio track (the C button in the track head) and in the clip detail shows the beats,
+  bars, key, chords and tuning of the clip's region; the key can be corrected there.
+- The readers take the store first: warp map, deck key, sync, transients, library and stems (a stem inherits the
+  content of its source). The library's existing analyses were imported into the store.
+- Chords: a new detector (NNLS chroma, 60 templates: major, minor, 7, maj7, min7, Viterbi). Measured on rendered
+  test clips 0.956 major/minor and on performed guitar comping 0.766 (GuitarSet). A harmony gate writes chords only
+  when at least 80 % of the chord time fits the track's key: most dance tracks have no chord progression, and their
+  detected chords would be noise. Key changes over time were measured and do not ship.
+
+**Analysis**
+- Bar one by vote (track start, kick re-entries, first kick, beat tracker majority): 99 % against hand-set cues,
+  up from 92 %.
+
+**Production**
+- Correction to the thirty-third entry: LINEAR on the EQ is linear phase in the offline render only. Live the
+  stage plays as a static EQ with no extra latency (the 42.7 ms named before no longer apply), so playback and
+  export sound the same.
+
+**Agent**
+- The hand tool `inhalt` reads and corrects the content of a clip; `harmonie` takes the key from a clip's content.
+
 ## 2026-12-02, thirty-third update (source only, no new package)
 
 **Production**

@@ -1,6 +1,11 @@
 # Emergency card djk
 
-Start `~/cypher-dj/djk/start/djk-start` · state `djk-start --zustand` · stop `djk-stop`. The sound belongs to the core;
+Source checkout: start `~/cypher-dj/djk/start/djk-start` · state `djk-start --zustand` · stop `djk-stop`.
+Installed package: `cypher-dj start` · `cypher-dj status` · `cypher-dj stop` · `cypher-dj doctor` (one line per check, with the
+fix) · `cypher-dj report` (a scrubbed support file in the current folder). `cypher-dj start` and `stop` wrap `djk-start` and
+`djk-stop`; everything below that names a `djk-` command works the same through them, and the extra switches of `djk-start`
+(`--master`, `--ohne-cue`, `--ton-frei`) are only available on the source commands. If the start fails or the sound is missing,
+run `cypher-dj doctor` first. The sound belongs to the core;
 the page and the control room may hang without the sound stopping. **Rule of thumb: listen first, then `--zustand`, then act.**
 
 **Test mode is the default until slice 35.** `djk-start` starts the core with `--pruefmodus`, because the page's hand

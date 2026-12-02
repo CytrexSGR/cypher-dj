@@ -15,6 +15,7 @@ import { herkunft, sucheClip } from '../../project/model.ts';
 import { grundCode } from './mapping.ts';
 import { alsAntwort, leseKoerper, type ProjZugang } from './area.ts';
 import { ProjFehler, type Antwort } from './session.ts';
+import type { InhaltAblage } from '../../inhalt/storage.ts';
 import { StemsLauf, type StemsLaufOptionen } from './stems_run.ts';
 
 // Plan 2026-11-06-stems-roformer-gpu, D2/D7: GPU only, no CPU fallback; the field geraet stays for compatibility and accepts only 'gpu'
@@ -26,7 +27,10 @@ export interface StemsOptionen extends Partial<StemsLaufOptionen> { python: stri
   schreibeWav?: (quelle: string, ziel: string) => Promise<{ frames: number; sha256: string }>;   // Test: den Schreiber verlangsamen
   // Provenance (tag store): called after the stems were placed, once per stem for made_from (stem file from the source file) and once for used_in
   // (stem file in the project). A throwing hook is logged and ignored; it never fails the placement.
-  bezug?: (art: 'made_from' | 'used_in', von: string, nach: string) => void }
+  bezug?: (art: 'made_from' | 'used_in', von: string, nach: string) => void;
+  // Content store (slice 2, D4): every placed stem gets its quelle.json with abgeleitet_von {sha: mix, art: 'stem', name}, so the store reads the
+  // mix's beats, tempo, bars, key and mood for the stem. A getter, because the server builds the store after this area. A failure is logged only.
+  inhalt?: () => Pick<InhaltAblage, 'quelleMerken'> | undefined }
 type Zustand = 'laeuft' | 'fertig' | 'abgebrochen' | 'veraltet' | 'fehler';
 // What happens with the separated files (plan live-module decision 14): the stems runner only separates and writes the WAVs; the caller decides what
 // they become. `hinfaellig` judges the fresh project (null = still fine); `setze` takes the files and changes the project in ONE edit, with no await
@@ -117,6 +121,7 @@ export class Stems {
         const w = aendereStand(o.verlauf, o.projekt, neu.projekt, meta, this.zugang.haken());
         markiere();
         this.meldeBezuege(l, dateien);
+        await this.verknuepfe(l.plan.sha256, l.plan.n, dateien);   // before uebernimm: the decode triggers the analysis
         if (w.eintrag !== null) await this.zugang.uebernimm(w, meta);
         return { spuren: neu.spuren, rev: this.zugang.offen()?.projekt.rev ?? w.projekt.rev,
           rest_db: e.rest_db ?? null, ...(neu.hinweis ? { hinweis: neu.hinweis } : {}), ...(neu.hinweisText ? { hinweis_text: neu.hinweisText } : {}) };
@@ -134,6 +139,18 @@ export class Stems {
         hook('made_from', `datei:${d.sha256}`, `datei:${l.plan.sha256}`);
         hook('used_in', `datei:${d.sha256}`, `projekt:${l.slug}`);
       } catch (x) { this.ctx.log({ typ: 'stems_bezug_fehler', stem: s, fehler: (x as Error)?.message ?? String(x) }); }
+    }
+  }
+
+  /** Links the placed stem files to their mix in the store (also called by the live module's own placement). Never throws. */
+  async verknuepfe(mix: string, frames: number, dateien: Partial<Record<Stem, { sha256: string; pfad: string }>>): Promise<void> {
+    const ablage = this.o.inhalt?.();
+    if (!ablage) return;
+    for (const s of STEMS) {   // one stem failing must not hide the others
+      const d = dateien[s];
+      if (!d) continue;
+      try { await ablage.quelleMerken(d.sha256, { frames, sr: 48000, kanaele: 2, pfad: d.pfad }, { sha: mix, art: 'stem', name: s }); }
+      catch (x) { this.ctx.log({ typ: 'stems_inhalt_fehler', stem: s, fehler: (x as Error)?.message ?? String(x) }); }
     }
   }
 

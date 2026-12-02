@@ -15,6 +15,35 @@ import {
 } from './hand_core.ts';
 import { knoepfeForm } from './hand_graphs_knoepfe.ts';
 
+// harmonie tonart_von_clip: the key segment of a clip's analysed content as the lane's key text ("A minor"), or null (no content, 404, empty, no known scale)
+const isObjJ = (x: unknown): x is Json => x !== null && typeof x === 'object' && !Array.isArray(x);
+const SKALEN_ABSTAENDE: Array<[string, readonly number[]]> = [
+  ['minor', [0, 2, 3, 5, 7, 8, 10]], ['major', [0, 2, 4, 5, 7, 9, 11]], ['dorian', [0, 2, 3, 5, 7, 9, 10]], ['phrygian', [0, 1, 3, 5, 7, 8, 10]],
+  ['harmonic minor', [0, 2, 3, 5, 7, 8, 11]], ['melodic minor', [0, 2, 3, 5, 7, 9, 11]], ['mixolydian', [0, 2, 4, 5, 7, 9, 10]],
+  ['lydian', [0, 2, 4, 6, 7, 9, 11]], ['locrian', [0, 1, 3, 5, 6, 8, 10]], ['minor pentatonic', [0, 3, 5, 7, 10]], ['major pentatonic', [0, 2, 4, 7, 9]], ['blues', [0, 3, 5, 6, 7, 10]],
+];
+const TON_TEXT = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+export function tonartText(grundton: unknown, intervalle: unknown): string | null {
+  if (!Number.isInteger(grundton) || !Array.isArray(intervalle) || intervalle.length !== 12) return null;
+  const wurzel = (((grundton as number) * 7) % 12 + 12) % 12;   // circle-of-fifths index from C to pitch class
+  const stufen = intervalle.map((v, i) => (Number(v) > 0 ? i : -1)).filter((i) => i >= 0);
+  const hit = SKALEN_ABSTAENDE.find(([, a]) => a.length === stufen.length && a.every((x, i) => x === stufen[i]));
+  return hit ? `${TON_TEXT[wurzel]} ${hit[0]}` : null;
+}
+async function tonartVonClip(clipId: string): Promise<{ text: string; quelle: Json } | null> {
+  const r = await http('GET', `/proj/clip/${encodeURIComponent(clipId)}/inhalt?art=tonarten`).catch(() => null);
+  if (!r || r.code !== 200 || !isObjJ(r.j)) return null;
+  const art = (r.j.arten as Json | undefined)?.tonarten as Json | undefined;
+  const liste = isObjJ(art) && Array.isArray(art.eintraege) ? (art.eintraege as Json[]).filter(isObjJ) : [];
+  if (liste.length === 0) return null;
+  const start = typeof r.j.start_beat === 'number' ? r.j.start_beat : null;
+  const klingt = start === null ? [] : liste.filter((e) => typeof e.beat === 'number' && e.beat <= start);
+  const e = klingt.length ? klingt[klingt.length - 1] : liste[0];
+  const text = tonartText(e.grundton, e.intervalle);
+  if (text === null) return null;
+  return { text, quelle: { clip_id: clipId, grad: (e.grad ?? art?.grad ?? null) as Json[string], erzeuger: (art?.erzeuger ?? null) as Json[string] } };
+}
+
 // graphen: the catalogue answers every graph with its knob names (about 50 KB for 165 graphs), more than an agent can read in one answer.
 // The hand shortens it; name and voll give the full entries.
 type GraphEintrag = { name?: unknown; art?: unknown; kategorie?: unknown; text?: unknown };
@@ -113,13 +142,13 @@ async function mischungStrom(p: Json): Promise<{ code: number; j: Json }> {
 export const WERKZEUGE_LIVE: Werkzeug[] = [
   { name: 'lage', description: 'Current state: master clock (beat, bar, bpm; uhr.naechster_takt and uhr.naechste_phrase_takt: the absolute bars a spur with ab takt / phrase would anchor at now), Stop-Cypher flag, decks 1-4 (track, bar in track, loop, open/closed; a deck on a SEQ place carries no track and reads status 0), the four places (plaetze: the type of each place, leer, track, strudel, seq, loops or stems, with its group) and the four containers (container: what each of the strips A..D plays), mixer values (fader, trim, trim_auto, eq, kill, filter of the four container strips deck/1, deck/2, pad/1, pad/2 and of the stream aliases erz/1-3, 5-7 always, a closed fader reads -200, an absent fader means the kern has not said it yet and is never 0 dB; sends 1, 2, 3 and 4 of those same channels, decks included (earlier only send 2 showed, not 1, 3, 4), duck, reverb return, glue once off their defaults, a send that is absent is off; after a kern restart all values are empty until the new kern reports them), the loop decks, FX, my last acknowledgements, and the studio: AUTO/pattern per instance, loaded Surge sound (after a set it reads "edited": the name then says nothing about the content), and ins_gr (only while a project insert stage computes: {"ins/komp/<n>": gain reduction in dB, "ins/saett/<n>": how far the clipper goes over its ceiling in dB (0 = never over), "ins/eq/<n>": the deepest dynamic change of the EQ stage in dB (positive = cut, negative = boost; only a stage with a dynamic band on reports), "ins/mb/<n>": the deepest band of a multiband stage in dB, "ins/mb/<n>/b1" .. "ins/mb/<n>/b3": the signed reading of each band (positive = gain reduction, negative = upward lift), "ins/trans/<n>": the largest level change of the transient shaper in the last block in dB (the size only, always 0 or more, a lift counts like a cut; an imager reports nothing), n = the slot of the stage as in proj_lage inserts; a stage that is bypassed or removed is absent after 0.5 s), hall_pool ({an, faeden, spaet, zurueck}: Hall pool of the kern for the return Halls, absent from an old kern; an false = no pool, no free cores or the pool switched itself off after repeated late blocks, the Halls then run in the callback and the sound stays the same), spur_pool ({an, modus, blocks_parallel, einheiten_worker, einheiten_caller, seriell, haengt, spaet, zurueck}: the pool of the kern for the track phases of the arrangement, absent only from an old kern (a kern without a pool sends zeros: an false, modus aus); modus is aus, an or auto as in force, an false = the phases run serial in the callback (also while the workers have no real-time priority), the sound stays the same; einheiten_worker counts units done on the workers, einheiten_caller the units the callback computed itself in phases that went to the pool (jobs it took back are in zurueck), haengt and spaet are late or stuck workers), and the digital output (ausgang.zustand: gut = on, aus = OFF and silent, kampf = keeps dropping, wache_stumm = watch not running, unbewacht = silent sink; faelle = dropouts this session). Call this before every move. Arguments: felder (top-level keys to keep, uhr always stays) and kurz (true: only what changed since the last lage or warte answer this hand gave: {uhr, ki, geaendert: {dotted path: value}, entfernt, spuren: channels touched, quittungen_neu}; the first kurz call returns everything). harmonie: the live harmony lane {tonart, folge, takte_je_akkord, ab_takt, jetzt: {takt, akkord}, naechster_wechsel_takt}.',
     inputSchema: { type: 'object', properties: { kurz: { type: 'boolean' }, felder: { type: 'array', items: { type: 'string' } } } }, lauf: async (p) => lageForm(await http('GET', '/lage'), p) },
-  { name: 'bestand', description: 'Tracks that can be loaded (rendered at 128 BPM): material_id, title, key (camelot), original BPM, length. Optional text filter on title or key.',
+  { name: 'bestand', description: 'Tracks that can be loaded (rendered at 128 BPM): material_id, title, key (camelot), tonart_quelle (where the key comes from: {grad, erzeuger} of the content store, or {alt: bestand | katalog}), original BPM, length. Optional text filter on title or key.',
     inputSchema: { type: 'object', properties: { suche: { type: 'string' }, max: { type: 'integer', minimum: 1, maximum: 50 } } },
     lauf: async (p) => {
       const r = await http('GET', '/bestand');
       const s = String(p.suche ?? '').toLowerCase(), max = Number(p.max ?? 20);
       const liste = (r.j as unknown as Json[]).filter((e) => !s || `${e.titel} ${e.camelot}`.toLowerCase().includes(s)).slice(0, max)
-        .map((e) => ({ material_id: e.material_id, titel: e.titel, camelot: e.camelot, quelle_bpm: e.quelle_bpm, dauer_s: e.dauer_s }));
+        .map((e) => ({ material_id: e.material_id, titel: e.titel, camelot: e.camelot, tonart_quelle: e.tonart_quelle ?? null, quelle_bpm: e.quelle_bpm, dauer_s: e.dauer_s }));
       return { code: r.code, j: { eintraege: liste } as unknown as Json };
     } },
   { name: 'laden', description: 'Load a track onto a deck. The deck must not be playing with its fader open. Fader is closed after loading.',
@@ -496,12 +525,19 @@ export const WERKZEUGE_LIVE: Werkzeug[] = [
   { name: 'harmonie', description: 'Live harmony lane: a repeating chord sequence that the Strudel streams follow, so bass, pad and melody stay in one key and change chord together. Set it with folge, chord symbols separated by spaces ("Am7 Dm7 G7 Cmaj7"), takte_je_akkord bars per chord (1, 2, 4 or 8; default 1), optionally tonart ("A minor"; otherwise found from the chords). The lane starts at the next bar (ab takt, default) or the next phrase (ab phrase), or at anker_takt (an absolute bar; refused with anker_vorbei if it has passed); the sequence repeats from there. '
       + 'A change is ONE call: the generator re-plans every stream from that bar, so all of them land on the same downbeat. aus true switches the lane off (no folge needed). probe true only checks the symbols and answers without writing. '
       + 'In a Strudel pattern (strudel) use .harm(oktave) for scale degrees of the lane key, e.g. n("0 2 4 7").harm(2) is a bass on degrees, and .akkordton(oktave) for the tones of the lane chord, e.g. n("[0,1,2]").akkordton(4) is a pad. '
-      + 'studio status.harmonie.fremd counts, per stream, planned notes that lie outside the lane. lage harmonie shows the lane now (chord now, next change bar). The lane is session state, not a project change: no undo, like strudel. Refused while Stop Cypher is set (ki_gestoppt). Bad symbols give argument_ungueltig naming the symbol.',
-    inputSchema: { type: 'object', properties: { folge: { type: 'string', description: 'chord symbols separated by spaces, e.g. "Am7 Dm7 G7 Cmaj7"; required unless aus' }, takte_je_akkord: { type: 'integer', enum: [1, 2, 4, 8] }, tonart: { type: 'string', description: 'e.g. "A minor"' }, ab: { type: 'string', enum: ['takt', 'phrase'] }, anker_takt: { type: 'integer', description: 'absolute bar where the lane starts' }, probe: { type: 'boolean' }, aus: { type: 'boolean' } } },
-    lauf: (p) => {
-      const k = {};
+      + 'studio status.harmonie.fremd counts, per stream, planned notes that lie outside the lane. lage harmonie shows the lane now (chord now, next change bar). The lane is session state, not a project change: no undo, like strudel. Refused while Stop Cypher is set (ki_gestoppt). Bad symbols give argument_ungueltig naming the symbol. '
+      + 'tonart_von_clip (a clip id, only without tonart): the key comes from the analysed content of that clip (the key segment sounding at the clip start, including a correction; see inhalt) and the answer carries tonart_quelle {clip_id, grad, erzeuger}; probe true without folge answers just that key. Without content the key is found from the chords as before and tonart_quelle is akkorde.',
+    inputSchema: { type: 'object', properties: { folge: { type: 'string', description: 'chord symbols separated by spaces, e.g. "Am7 Dm7 G7 Cmaj7"; required unless aus' }, takte_je_akkord: { type: 'integer', enum: [1, 2, 4, 8] }, tonart: { type: 'string', description: 'e.g. "A minor"' }, ab: { type: 'string', enum: ['takt', 'phrase'] }, anker_takt: { type: 'integer', description: 'absolute bar where the lane starts' }, probe: { type: 'boolean' }, aus: { type: 'boolean' }, tonart_von_clip: { type: 'string', description: 'clip id: take the key from the analysed content of that clip (key segment at the clip start), only when tonart is not given' } } },
+    lauf: async (p) => {
+      const k: Json = {};
       for (const f of ['folge', 'takte_je_akkord', 'tonart', 'ab', 'anker_takt', 'probe', 'aus']) if (p[f] !== undefined) k[f] = p[f];
-      return http('POST', '/harmonie', k);
+      // tonart_von_clip reads the store only when no tonart is given; every other call is the old call
+      if (p.tonart_von_clip === undefined || p.tonart !== undefined || p.aus === true) return http('POST', '/harmonie', k);
+      const t = await tonartVonClip(String(p.tonart_von_clip));
+      if (t === null) { const r = await http('POST', '/harmonie', k); return r.code === 200 && isObjJ(r.j) ? { code: 200, j: { ...r.j, tonart_quelle: 'akkorde' } } : r; }
+      if (p.probe === true && p.folge === undefined) return { code: 200, j: { tonart: t.text, probe: true, tonart_quelle: t.quelle } };
+      const r = await http('POST', '/harmonie', { ...k, tonart: t.text });
+      return r.code === 200 && isObjJ(r.j) ? { code: 200, j: { ...r.j, tonart_quelle: t.quelle } } : r;
     } },
   { name: 'abbrechen', description: 'Abort all my running and waiting ramps and deck commands; values stay where they are.',
     inputSchema: { type: 'object', properties: {} }, lauf: () => http('POST', '/abbruch', {}) },
