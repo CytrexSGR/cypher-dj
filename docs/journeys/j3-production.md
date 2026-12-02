@@ -166,6 +166,12 @@ and the peak of each channel of the two exports must be within 0.5 dB, and they 
 The tour step `j3.resample` puts a utility insert (+6 dB) on an RB-338 track, exports it, resamples the strip, mutes the source and exports again.
 Level and peaks of the new track must be within 0.5 dB of the strip, and it must start at the same sample (at most one sample apart).
 
+## 20. Analysis and reference comparison
+
+`proj_analyse` measures a strip as it sounds in the mix (loudness, true peak, crest, stereo, spectrum) and the ANALYZE window shows the same numbers. A strip can be kept as a reference (`analyse_referenz`, action `merken`) and later compared against: the answer then carries 30 band differences in 1/3 octave, level-matched, and no masking result.
+
+The tour step `j3.analyse` analyses an RB-338 track, keeps a reference measurement of that strip, compares the strip to it and deletes the reference again. The strip must sound (loudness and true peak are numbers), the reference must read the same loudness within 0.3 dB, the comparison must hold 30 bands, and since both are the same audio it must report no deviation of 3 dB or more. The tour keeps the reference from the strip because its test environment has no library track; with a library track the call is the same.
+
 ## What the tour does, and what it leaves out
 
 The tour `djk/tools/tour_cli.py j3 --instanz <letter>` does what this chapter describes, but through the hand tools of the studio (the tools Cypher uses) instead of
@@ -174,9 +180,9 @@ clicks on the page, and measures the result. It checks that the export is at lea
 than 6 dB below the level heard while the song plays. It also exports the same eight bars before and after the tempo change
 and requires that the end of the sound moves, so a tempo change that only exists in the project data does not pass.
 
-Beyond the sections up to 8 the tour also drives the sections 9 to 19 and measures each one, in the exported audio or in the state of the project
+Beyond the sections up to 8 the tour also drives the sections 9 to 20 and measures each one, in the exported audio or in the state of the project
 read back (the extension steps `j3.midi_export`, `j3.einsammeln`, `j3.relink`, `j3.undo`, `j3.zip` on the project of the chapter, and `j3.auto`, `j3.eq`,
-`j3.komp`, `j3.hall`, `j3.saett`, `j3.limiter`, `j3.pdc`, `j3.take`, `j3.rack`, `j3.plugin`, `j3.zusammen`, `j3.resample`, each in a small project of its own with a source that is the same in every second):
+`j3.komp`, `j3.hall`, `j3.saett`, `j3.limiter`, `j3.pdc`, `j3.take`, `j3.rack`, `j3.plugin`, `j3.zusammen`, `j3.resample`, `j3.analyse`, each in a small project of its own with a source that is the same in every second):
 
 - **Lane.** The level of the export climbs by the 3.00 dB per second of the lane (the tour accepts 0.75 dB more or less) and no second is more than 2 dB away from the straight line.
 - **EQ.** The band 120 to 250 Hz falls by at least 6 dB and the energy above 2 kHz changes by at most 1 dB.

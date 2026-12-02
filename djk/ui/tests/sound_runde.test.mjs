@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   merkmale, wirkung, kosinus, schluesselVon, kandidaten, annehmbar, auffuellen, zahlText, platzA, bauePlatz,
-  aufgeloest, stammbaumNachWahl, stammbaumZurueck, wegVon, wortFrei, stufenWerte, weiter, ausgleichDb,
+  aufgeloest, stammbaumNachWahl, stammbaumZurueck, wegVon, wortFrei, stufenWerte, weiter, ausgleichDb, ausgleichRest, imDeckel,
 } from '../project/sound_runde.ts';
 import {
   pruefeStammbaum, STAMM_MAX_KNOTEN, SKALA, WORTE, WORT_MIN, MERKMALE, RUNGEN, MAX_STUFEN_KNOPF, START_RUNGE, UEBERSCHUSS,
@@ -79,7 +79,7 @@ test('stereo width is limited, crest and level are taken over', () => {
   assert.equal(merkmale(messung({ breite: -90 })).breite, -40);
   assert.equal(merkmale(messung({ breite: 30 })).breite, 12);
   const m = merkmale(messung({ breite: 2, rms: -14, crest: 7 }));
-  assert.equal(m.breite, 2); assert.equal(m.punch, 7); assert.equal(m.pegel, -14);
+  assert.equal(m.breite, 2); assert.equal(m.punch, 7); nah(m.pegel, -14, 6);   // RMS plus the K-weighting correction of the spectrum
 });
 
 test('effect, strength, leading feature and word ignore the level', () => {
@@ -124,12 +124,13 @@ test('candidates: both directions, the edge only inward, locked and excluded key
   const o = { ...leer, ...SCHW, tabelle: TABELLE, werte: { k1: 1, k2: 0, k3: 0.95 } };
   const l = kandidaten(o);
   // k1 at 1: down only; k2 at 0: up only; k3 at 0.95: down only (up leaves 0.05 < 0.09); k4 default 0.5: both
-  // order: first one direction per knob (up, down, up, down along the table), then the other direction
+  // order: first one direction per knob (up, down, up, down along the table), then the other direction; a knob at its range end has only one
+  // direction and takes it in the first pass (restbefund B: in the second pass it came behind every other knob and the budget was gone)
   assert.equal(START_RUNGE, 1);
-  assert.deepEqual(keys(l), ['k4-', 'k1-', 'k2+', 'k3-', 'k4+']);
-  assert.deepEqual(l.map((k) => k.wert), [0.15, 0.65, 0.35, 0.6, 0.85]);
-  assert.deepEqual(l.map((k) => [k.jetzt, k.weg, k.versuch]), [[0.5, 0.35, 1], [1, 0.35, 1], [0, 0.35, 1], [0.95, 0.35, 1], [0.5, 0.35, 1]]);
-  assert.deepEqual(keys(kandidaten({ ...o, gesperrt: new Set(['k2']), nicht: new Set(['k1-', 'k4+']) })), ['k4-', 'k3-']);
+  assert.deepEqual(keys(l), ['k1-', 'k2+', 'k3-', 'k4-', 'k4+']);
+  assert.deepEqual(l.map((k) => k.wert), [0.65, 0.35, 0.6, 0.15, 0.85]);
+  assert.deepEqual(l.map((k) => [k.jetzt, k.weg, k.versuch]), [[1, 0.35, 1], [0, 0.35, 1], [0.95, 0.35, 1], [0.5, 0.35, 1], [0.5, 0.35, 1]]);
+  assert.deepEqual(keys(kandidaten({ ...o, gesperrt: new Set(['k2']), nicht: new Set(['k1-', 'k4+']) })), ['k3-', 'k4-']);
   assert.equal(kandidaten({ ...o, tabelle: [] }).length, 0);
 });
 
@@ -477,4 +478,48 @@ test('annehmbar and auffuellen take the remembered word of the key', () => {
   assert.equal(annehmbar(x, [], 0.1), 'brighter');
   const r = auffuellen([x], [], 0.1, 3, new Map([[schluesselVon(x), 'more highs']]));
   assert.equal(r[0].wort, 'more highs');
+});
+
+// --- level match measures K-weighted loudness (bass case: a variant that adds deep bass must not be matched on unweighted RMS) ---
+// Independent reference: K-weighting (ITU-R BS.1770, 48 kHz) run in the time domain on sines of the band centres.
+function kGewicht(hz) {
+  const bq = (b, a) => {
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    return (x) => { const y = b[0] * x + b[1] * x1 + b[2] * x2 - a[1] * y1 - a[2] * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
+  };
+  const f1 = bq([1.53512485958697, -2.69169618940638, 1.19839281085285], [1, -1.69065929318241, 0.73248077421585]);
+  const f2 = bq([1, -2, 1], [1, -1.99004745483398, 0.99007225036621]);
+  const n = 48000 * 4; let s = 0, c = 0;
+  for (let i = 0; i < n; i++) { const y = f2(f1(Math.sin(2 * Math.PI * hz * i / 48000))); if (i >= 48000) { s += y * y; c++; } }
+  return s / c / 0.5;   // power gain re the unweighted sine
+}
+const bandNahe = (hz) => ZWOELFTEL_HZ.reduce((b, f, i) => (Math.abs(Math.log(f / hz)) < Math.abs(Math.log(ZWOELFTEL_HZ[b] / hz)) ? i : b), 0);
+function mitBaendern(liste) {   // liste: [[hz, db], ...]
+  const mittel = ZWOELFTEL_HZ.map(() => -120);
+  for (const [hz, db] of liste) mittel[bandNahe(hz)] = db;
+  const m = messung();
+  m.spektrum = { hz: [...ZWOELFTEL_HZ], mittel_db: mittel, max_db: mittel };
+  m.rms_db = 10 * Math.log10(mittel.reduce((s, d) => s + 10 ** (d / 10), 0) * 0.5);
+  m.kTrue = 10 * Math.log10(mittel.reduce((s, d, i) => s + 10 ** (d / 10) * kGewicht(ZWOELFTEL_HZ[i]), 0));
+  return m;
+}
+
+test('level match: a variant that adds deep bass is matched in K-weighted loudness (abnahme p2, bassmusik/Sub: +4.7 LUFS, COMPARE 6.1 dB)', () => {
+  const A = mitBaendern([[60, -14], [200, -12], [1000, -22], [3000, -34]]);
+  for (const sub of [-4, 0, 3]) {   // 40 Hz sub fundamental at three strengths, up to +10 dB over the whole of A
+    const V = mitBaendern([[40, -9 + sub * 2], [60, -14], [200, -12], [1000, -22], [3000, -34]]);
+    const pegelDb = merkmale(V).pegel - merkmale(A).pegel;
+    const gain = ausgleichDb(pegelDb, -6);
+    const rest = (V.kTrue - A.kTrue) + gain;
+    assert.ok(Math.abs(rest) <= 1, `sub ${sub}: K-weighted ${(V.kTrue - A.kTrue).toFixed(2)} dB, gain ${gain}, remaining ${rest.toFixed(2)} dB`);
+  }
+});
+
+test('what the level match cannot make up: the fader cap leaves a rest, a track without a fader has none (restbefund A)', () => {
+  assert.ok(Math.abs(ausgleichRest(-9.1, 0) - 3.1) < 1e-9);   // needs +9.1, the fader stops at +6
+  assert.equal(ausgleichRest(-9.1, -6), 0);    // fader -6 leaves 12 dB of headroom, the gain cap is 12
+  assert.equal(ausgleichRest(9.4, 0), 0);      // quieter is always possible up to 12 dB
+  assert.equal(ausgleichRest(-9.1, null), 0);  // no fader to move: no match at all, nothing is promised
+  assert.equal(ausgleichRest(-30, -6), 18);
+  assert.ok(imDeckel(-6.9, 0) && !imDeckel(-7.1, 0) && !imDeckel(-9.1, 0));
 });

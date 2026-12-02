@@ -89,6 +89,7 @@ export const TABLET_VERBOTEN: readonly { pfad: string; warum: string }[] = [
   { pfad: '/proj/export_zip', warum: 'downloads the open project as a zip (browser plan 5)' }, { pfad: '/proj/import_zip', warum: 'uploads a project zip (browser plan 5)' },
   { pfad: '/kits/aus_ordner', warum: 'reads a folder of this computer' }, { pfad: '/kits/aus_dateien', warum: 'reads files of this computer' }, { pfad: '/kits/vorhoeren', warum: 'pre-listening player' },
   { pfad: '/kits/pad_bearbeiten', warum: 'rewrites the sound file of a kit pad' }, { pfad: '/kits/klang_einstellen', warum: 'writes the sound settings of a kit pad into kit.json' },
+  { pfad: '/kits/stimmen', warum: 'writes a tuned copy of a kit into the kit folder' },
   { pfad: '/sampler', warum: 'sampler writes: cuts sounds into pads, kits and tracks of the project, saves reverb impulses' },
   { pfad: '/vox', warum: 'speech transcription and loop cutting (spawns processes, writes loops)' },
   { pfad: '/analyse/referenz/kicks', warum: 'reads a folder or files of this computer and ranks them against a reference' },

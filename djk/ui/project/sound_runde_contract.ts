@@ -35,6 +35,9 @@ export interface Messung { m: Merkmale; bild: readonly number[] }
 
 /** Level match of the audition: the gain is -pegel_db, at most this many dB either way, and a difference under AUSGLEICH_MIN_DB is not matched. */
 export const AUSGLEICH_MAX_DB = 12, AUSGLEICH_MIN_DB = 0.2;
+/** A place whose level difference the match cannot make up beyond this many dB (the fader stops at +6 dB, the gain at AUSGLEICH_MAX_DB) is not offered:
+ *  COMPARE would play it unequally loud without a word. The round tries a narrower step of the knob first. */
+export const AUSGLEICH_REST_DB = 1;
 
 export const PLAETZE = ['A', 'B', 'C', 'D'] as const;
 export type PlatzName = typeof PLAETZE[number];

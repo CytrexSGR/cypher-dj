@@ -230,6 +230,7 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
   this.router.melde(this.vox);
   // browser plan 5: /kits (list, export, import; rename, copy, delete, preview and from-folder follow); the same kit folder as the sampler kit route
   this.router.melde(kitsBereich(this.bereichKontext(), { kitsOrdner: opt.kits ?? kitsOrdnerVorgabe(), projektOrdner: () => this.proj.zugang.offen()?.ordner ?? null, port: () => this.opt.port,
+    tonart: () => this.proj.zugang.offen()?.projekt.tonart?.grundton ?? null,
     projekteWurzel: () => this.opt.proj?.wurzel ?? projektWurzelVorgabe(instanz()),
     vorhoeren: async (wavPfad, sha) => {   // like the slot audition: the previewer takes a file from the work folder; older kit previews are removed
       const dir = path.join(this.proj.zugang.arbeitsordner(), 'vorhoer');

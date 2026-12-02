@@ -15,6 +15,11 @@ import { analysiereImWerk } from './sound_analysis.ts';
 import { KlangRunde } from './sound_runde.ts';
 import { TaktUhr, baueTaktZugang } from './sound_bar.ts';
 import { MixRunde } from './mix_runde.ts';
+import fs from 'node:fs';
+import path from 'node:path';
+import { erlaubteWurzeln } from '../../importe.ts';
+import { innerhalb } from '../../sampler/kit_ordner.ts';
+import { NOTEN_ARTEN, GrooveFehler, aktiveNotenZahl, grooveVonDatei, notenVarianten, type GrooveRef, type NotenArt } from '../../project/notes_variants.ts';
 
 type Handler = (q: http.IncomingMessage, r: http.ServerResponse) => Promise<void>;
 const antworte = (f: (d: Record<string, unknown>) => Promise<unknown>): Handler => async (q, r) => {
@@ -41,6 +46,36 @@ async function messeTeil(t: MixTeil): Promise<{ messung: Messung; hinweis: Hinwe
     if (e instanceof AusgabeFehler) throw e;
     throw new AusgabeFehler('render_fehler', 'the analysis failed', (e as Error)?.message ?? String(e));
   }
+}
+
+// POST /proj/mix/noten_vorschlag {spur_id, arten?, groove?} -> {kandidaten: [{art, text, befehle}]}
+function notenVorschlag(zugang: ProjZugang, d: Record<string, unknown>): { kandidaten: ReturnType<typeof notenVarianten> } {
+  for (const k of Object.keys(d)) if (k !== 'spur_id' && k !== 'arten' && k !== 'groove') throw new AusgabeFehler('argument_ungueltig', `unknown field ${k}`);
+  if (typeof d.spur_id !== 'string' || d.spur_id === '') throw new AusgabeFehler('argument_ungueltig', 'spur_id: a track id is required');
+  let arten: NotenArt[] | undefined;
+  if (d.arten !== undefined) {
+    if (!Array.isArray(d.arten) || d.arten.length === 0 || d.arten.some((x) => !(NOTEN_ARTEN as readonly unknown[]).includes(x))) {
+      throw new AusgabeFehler('argument_ungueltig', `arten: a non-empty list of ${NOTEN_ARTEN.join(', ')}`);
+    }
+    arten = d.arten as NotenArt[];
+  }
+  let groove: GrooveRef | undefined;
+  if (d.groove !== undefined) {
+    if (typeof d.groove !== 'string') throw new AusgabeFehler('argument_ungueltig', 'groove: the path of a groove result file');
+    try {
+      const real = innerhalb(d.groove, erlaubteWurzeln());
+      groove = grooveVonDatei(JSON.parse(fs.readFileSync(real, 'utf8')), path.basename(real).replace(/\.json$/i, ''));
+    } catch (e) {
+      if (e instanceof GrooveFehler) throw new AusgabeFehler('argument_ungueltig', 'groove: the file is no groove result', e.message);
+      throw new AusgabeFehler('argument_ungueltig', 'groove: the file is not inside the allowed folders or is not readable JSON');
+    }
+  }
+  const o = zugang.offen() ?? new AusgabeFehler('kein_projekt', 'no project is open');
+  if (o instanceof AusgabeFehler) throw o;
+  const spur = o.projekt.spuren.find((s) => s.id === d.spur_id);
+  if (spur === undefined) throw new AusgabeFehler('spur_unbekannt', `no track ${d.spur_id}`);
+  if (aktiveNotenZahl(o.projekt, spur) === 0) throw new AusgabeFehler('keine_noten', `track ${spur.id} has no MIDI notes in the loop range`);
+  return { kandidaten: notenVarianten(o.projekt, spur, { ...(arten === undefined ? {} : { arten }), ...(groove === undefined ? {} : { groove }) }) };
 }
 
 export function baueRunden(ctx: BereichKontext, a: Ausgabe, zugang: ProjZugang, uhr: TaktUhr): { klang: KlangRunde; mix: MixRunde; routen: Route[] } {
@@ -72,6 +107,8 @@ export function baueRunden(ctx: BereichKontext, a: Ausgabe, zugang: ProjZugang, 
     { methode: 'POST', pfad: '/proj/mix/hoeren', schutz: 'fremdePost', handler: antworte((d) => mix.hoere(d)) },
     { methode: 'POST', pfad: '/proj/mix/waehlen', schutz: 'fremdePost', handler: antworte((d) => mix.waehle(d)) },
     { methode: 'POST', pfad: '/proj/mix/ende', schutz: 'fremdePost', handler: antworte(() => mix.ende()) },
+    // note proposals for one instrument track: candidates for a mix round (the project is not read for writing and not changed)
+    { methode: 'POST', pfad: '/proj/mix/noten_vorschlag', schutz: 'fremdePost', handler: antworte(async (d) => notenVorschlag(zugang, d)) },
   ];
   return { klang, mix, routen };
 }

@@ -2512,3 +2512,10 @@ test('djk-hand instrumente: early check from GET /hand/ich refuses a stopped age
   assert.ok(!d.isError, d.content[0].text);
   assert.ok(fs.existsSync(spur));
 });
+
+test('djk-hand kits stimmen passes name and tonart', async (t) => {
+  const { c, gesehen } = await aufbau(t, (m, u) => (u === '/kits/stimmen' ? [200, { ok: true, name: 'techno-a', von: 'techno', tonika: 9, neu: true, ueberschrieben: false, gestimmt: 3, klaenge: [] }] : undefined));
+  const r = await c.callTool({ name: 'kits', arguments: { aktion: 'stimmen', name: 'techno', tonart: 'a' } });
+  assert.ok(!r.isError, JSON.stringify(r));
+  assert.deepEqual(gesehen.map((x) => [x.methode, x.pfad, x.koerper]), [['POST', '/kits/stimmen', { name: 'techno', tonart: 'a' }]]);
+});

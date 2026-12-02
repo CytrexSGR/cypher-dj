@@ -51,5 +51,23 @@ int main() {
   int versetzt = 0;
   for (int i = 1; i < 2560; ++i) versetzt += (d1[i * 4 + 2] == cdj::pruef_cue_wert(i - 1)) ? 1 : 0;
   PRUEF(versetzt < 10);
+  {  // Metronom-Sperre nur bei laufendem Prüfklick, in beiden Aufrufreihenfolgen
+    auto mk = [&](bool pm, bool pc, bool pm_zuerst) {
+      std::unique_ptr<unsigned char[]> m;
+      cdj_ring_kopf* r = neuer_ring(m);
+      auto b = std::make_unique<cdj::Befehlsring>();
+      auto e = std::make_unique<cdj::Ereignisring>();
+      cdj::Kern k(128.0, r, b.get(), e.get());
+      if (pm_zuerst) { k.setze_pruefmodus(pm); k.setze_pruef_cue(pc); }
+      else { k.setze_pruef_cue(pc); k.setze_pruefmodus(pm); }
+      return k.metronom_gesperrt();
+    };
+    for (bool z : {false, true}) {
+      PRUEF(!mk(true, false, z));   // Prüfmodus ohne Prüfklick: Metronom klingt
+      PRUEF(mk(true, true, z));     // mit Prüfklick: gesperrt
+      PRUEF(!mk(false, true, z));
+      PRUEF(!mk(false, false, z));
+    }
+  }
   PRUEF_ENDE();
 }

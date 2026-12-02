@@ -16,7 +16,8 @@ import {
   type Merkmale, type Messung, type Platz, type PlatzName, type RundeLage, type RundePlan, type RundeZustand, type Schritt, type Stammbaum,
 } from '../../project/sound_runde_contract.ts';
 import {
-  annehmbar, auffuellen, aufgeloest, ausgleichDb, bauePlatz, bildVon, hoerDiff, kandidaten, merkmale, platzA, schluesselVon, stammbaumNachWahl,
+  annehmbar, auffuellen, aufgeloest, ausgleichDb, deckelWeg, imDeckel,
+  bauePlatz, bildVon, hoerDiff, kandidaten, merkmale, platzA, schluesselVon, stammbaumNachWahl,
   stammbaumZurueck, taugt, wegVon, weiter,
   wirkung,
   type Gemessen, type Kandidat,
@@ -77,6 +78,9 @@ interface Gedaechtnis {
   nicht: Set<string>;
   basis: string;
   umkehr: { basis: string; schluessel: string } | null;
+  /** per basis (all step sizes): knob, direction and value of every place offered, with the easiest level (index in ZIELE) that offered it */
+  angeboten: Map<string, number>;
+  angebotBasis: string;
 }
 
 interface Runde {
@@ -319,9 +323,11 @@ export class KlangRunde {
   // memory per slug, track and graph: strengths, rounds started, offered keys for the current basis and the reverse of the last pick
   private gedaechtnisVon(schluessel: string, basis: Werte, schritt: Schritt): Gedaechtnis {
     let g = this.gedaechtnis.get(schluessel);
-    if (!g) { g = { vorwissen: new Map(), worte: new Map(), versatz: 0, nicht: new Set(), basis: '', umkehr: null }; this.gedaechtnis.set(schluessel, g); }
+    if (!g) { g = { vorwissen: new Map(), worte: new Map(), versatz: 0, nicht: new Set(), basis: '', umkehr: null,
+      angeboten: new Map(), angebotBasis: '' }; this.gedaechtnis.set(schluessel, g); }
     // what was offered counts per basis and step size: another step size offers the same knobs again
     const b = basisSchluessel(basis), bs = `${b}|${schritt}`;
+    if (g.angebotBasis !== b) { g.angeboten = new Map(); g.angebotBasis = b; }
     if (g.umkehr && g.umkehr.basis === b) { g.nicht = new Set([g.umkehr.schluessel]); g.basis = bs; g.umkehr = null; }
     else if (g.basis !== bs) { g.nicht = new Set(); g.basis = bs; }
     return g;
@@ -406,9 +412,11 @@ export class KlangRunde {
         // the sensitivity of the knob (D per travel) is what the next round starts from; a silent or far quieter candidate is no variant: 0
         r.gedaechtnis.vorwissen.set(schluesselVon(g), taugt(g, r.schwelle) || g.staerke < r.schwelle ? g.staerke / g.weg : 0);
         // the next try of this knob (wider when under the target, narrower when far over it); a too strong try is not accepted while a narrower one is due
-        const n = teile[i].still || r.angenommen.some((x) => x.param === g.param) ? null : weiter(g, r.schwelle);
+        // a level the match cannot make up (see AUSGLEICH_REST_DB) is no place: the same knob gets a narrower step, or nothing
+        const laut = this.ausserDeckel(r, g), fader = this.faderJetzt(r);
+        const n = teile[i].still || r.angenommen.some((x) => x.param === g.param) ? null : laut && fader !== null ? deckelWeg(g, fader) : weiter(g, r.schwelle);
         const zuStark = n !== null && g.staerke > UEBERSCHUSS * r.schwelle * (1 + 1e-9);
-        const wort = r.angenommen.length < 3 && !zuStark ? annehmbar(g, r.angenommen, r.schwelle, r.gedaechtnis.worte) : null;
+        const wort = r.angenommen.length < 3 && !laut && !zuStark && !this.doppelt(r, g) ? annehmbar(g, r.angenommen, r.schwelle, r.gedaechtnis.worte) : null;
         if (wort !== null) r.angenommen.push({ ...g, wort });
         else if (n) naechste.push(n);
       });
@@ -418,10 +426,24 @@ export class KlangRunde {
       if (this.veraltet(r)) { r.zustand = 'veraltet'; return 'ende'; }
       if (r.angenommen.length >= 3) break;
     }
-    this.setzePlaetze(r, auffuellen(r.gemessen, r.angenommen, r.schwelle, 3, r.gedaechtnis.worte));
+    const fertig = auffuellen(r.gemessen.filter((g) => !this.ausserDeckel(r, g)), r.angenommen, r.schwelle, 3, r.gedaechtnis.worte, (g) => this.doppelt(r, g));
+    this.setzePlaetze(r, fertig);
+    const rang = Object.keys(ZIELE).indexOf(r.schritt);
+    for (const g of fertig) { const k = this.angebotsKey(g); r.gedaechtnis.angeboten.set(k, Math.min(rang, r.gedaechtnis.angeboten.get(k) ?? rang)); }
     if (r.gemessen.length && !r.gemessen.some((g) => taugt(g, ZIELE.fein))) r.hinweis = KEIN_KNOPF_TEXT;
     r.zustand = 'fertig';
     return 'ende';
+  }
+
+  // The level of the candidate is beyond what the level match can make up (fader cap +6 dB): COMPARE would be unequally loud, so it is not a place.
+  private ausserDeckel = (r: Runde, g: Gemessen): boolean => !imDeckel(g.merkmale.pegel - (r.a as Messung).m.pegel, this.faderJetzt(r));
+
+  private angebotsKey = (g: Gemessen): string => `${g.param}|${g.richtung}|${g.wert}`;
+
+  // The same knob, direction and value was offered on this basis by an easier level: at its range end a knob does the same at every harder level.
+  private doppelt(r: Runde, g: Gemessen): boolean {
+    const frueher = r.gedaechtnis.angeboten.get(this.angebotsKey(g));
+    return frueher !== undefined && frueher < Object.keys(ZIELE).indexOf(r.schritt);
   }
 
   // A and the given candidates as the places B to D; what is offered is not offered again on the same basis

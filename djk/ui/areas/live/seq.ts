@@ -38,7 +38,8 @@ import { liesSchnitt, type Ordner } from '../../sampler/schnitt.ts';
 import { alsAntwort, leseKoerper, type ProjZugang } from '../proj/area.ts';
 import { szeneAusMutes } from '../../project/commands_szenen.ts';
 import { SZENEN_SLOTS, type Szene } from '../../project/model.ts';
-import { szenenZielBeat, type ZielEingang } from '../proj/szenen_bar.ts';
+import { szenenZielBeat, szenenBlendeBeats, type ZielEingang } from '../proj/szenen_bar.ts';
+import { vorlaufBeats } from '../../tempo_ramp.ts';
 import { ProjFehler, type Antwort } from '../proj/session.ts';
 import { aendereStand, StandFehler } from '../../project/state.ts';
 import { BefehlFehler } from '../../project/commands.ts';
@@ -385,7 +386,7 @@ export class SeqBereich {
         : s.aus.includes(sp.id) ? [{ pfad: `spur/${sp.nr}/mute`, wert: 1 }] : []));
       const weg = this.o.szenen;
       const lage = weg ? weg.zielLage(o.projekt.loop) : null;
-      const ziel = lage ? szenenZielBeat({ ...lage, taktart: o.projekt.taktart }) : null;
+      const ziel = lage ? szenenZielBeat({ ...lage, taktart: o.projekt.taktart, vorlauf: vorlaufBeats(lage.bpm) + szenenBlendeBeats(lage.bpm) }) : null;
       const label = `SEQ scene ${slot + 1}: launch`;
       const marke = ++this.marke;                                      // a launch replaces a waiting one: its receipts no longer count
       if (!weg || ziel === null || zeilen.length === 0) {              // transport stopped (or nothing to wait for): apply at once

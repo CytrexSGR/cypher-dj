@@ -97,6 +97,7 @@ export async function starteBrowser({ breite = 1920, hoehe = 1080, sichtbar = nu
     },
     async bild(datei) {
       const r = await sende('Page.captureScreenshot', { format: 'png' });
+      fs.mkdirSync(path.dirname(datei), { recursive: true });   // the evidence folder may not exist on a fresh runner
       fs.writeFileSync(datei, Buffer.from(r.data, 'base64'));
     },
     async zu() {

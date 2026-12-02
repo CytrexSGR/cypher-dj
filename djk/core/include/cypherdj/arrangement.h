@@ -133,6 +133,7 @@ class Arrangement {
   // Loop lane strip K4: whether a graph sits on fx/3 (Mixer::fx3_graph_da), handed by the core before every block. Without a graph no track share is diverted.
   void setze_fx3_graph(bool da) noexcept { fx3_graph_ = da; }
   bool dj_fx3_da(int nr) const noexcept { return nr >= 1 && nr <= DJ_KANAELE && dj_fx3_da_[nr - 1]; }   // the pair of channel nr received a share in the last block
+  bool metronom_gesperrt() const noexcept { return metronom_gesperrt_; }
   void sperre_metronom(bool ja) { metronom_gesperrt_ = ja; }   // Prüfmodus und Render: das Metronom klingt nie
 
   // ---- Befehle, im Callback am Blockanfang s

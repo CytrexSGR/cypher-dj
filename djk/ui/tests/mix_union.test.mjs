@@ -110,9 +110,10 @@ test('notes', () => {
   a = lauf(a, [{ befehl: 'spur_neu', art: 'instrument', name: 'Keys' }]);
   a = lauf(a, [{ befehl: 'clip_neu', spur_id: 's3', art: 'midi', start_beat: 0, laenge_beats: 4 }]);
   const clip = a.spuren[2].clips[0].id;
+  // notes of one instrument track are a variant strip now (part 2); notes of an audio-less track pair with a control on another strip
   const r = union(a, [[{ befehl: 'spur_aendern', spur_id: 's2', fader_db: -2 }, { befehl: 'noten_neu', clip_id: clip, noten: [{ beat: 1, laenge: 0.25, ton: 48, vel: 64 }] }]]);
-  assert.ok(r.ablehnungen[0], 'refused');
-  assert.equal(r.ablehnungen[0].befehl_index, 1);
+  assert.equal(r.ablehnungen[0], null, JSON.stringify(r.ablehnungen));
+  assert.equal(r.u.spuren.length, a.spuren.length + 1);
 });
 
 test('the key row', () => {
@@ -349,13 +350,104 @@ test('the variant keeps lanes (insert targets follow the cloned stage), a solo a
   assert.equal(r.modelle[1].spuren.find((s) => s.id === 's2').solo, false);
 });
 
-test('an instrument change with more than the device (notes) is refused', () => {
+test('an instrument change with a new clip is a variant too (the clips travel with the candidate)', () => {
   const a = instrBasis();
-  const p = lauf(a, [tausche('s2', BK()), { befehl: 'clip_neu', spur_id: 's2', art: 'midi', start_beat: 8, laenge_beats: 2, noten: NOTEN.slice(0, 1) }]);
-  assert.equal(pruefeKandidat(a, p)?.grund, 'nicht_vorhoerbar');
-  const r = union(a, [[tausche('s2', BK()), { befehl: 'clip_neu', spur_id: 's2', art: 'midi', start_beat: 8, laenge_beats: 2, noten: NOTEN.slice(0, 1) }]]);
-  assert.equal(r.ablehnungen[0].grund, 'nicht_vorhoerbar');
+  const w = [tausche('s2', BK()), { befehl: 'clip_neu', spur_id: 's2', art: 'midi', start_beat: 8, laenge_beats: 2, noten: NOTEN.slice(0, 1) }];
+  assert.equal(pruefeKandidat(a, lauf(a, w)), null);
+  const r = union(a, [w]);
+  assert.deepEqual(r.ablehnungen, [null], JSON.stringify(r.ablehnungen));
+  const v = r.u.spuren[r.u.spuren.length - 1];
+  assert.equal(v.clips.length, 2);
+});
+
+// --- note variants ----------------------------------------------------------------------------------------------------------------------
+const nid = (p, spur) => p.spuren.find((s) => s.id === spur).clips[0].noten[1].id;
+const cid = (p, spur) => p.spuren.find((s) => s.id === spur).clips[0].id;
+const hoeher = (p, spur) => ({ befehl: 'noten_aendern', clip_id: cid(p, spur), noten: [{ id: nid(p, spur), ton: 60 }] });
+
+test('a note change becomes a variant strip with the candidate notes, the track of A stays as it is, the pick writes only the candidate commands', () => {
+  const a = instrBasis(), rev0 = a.rev;
+  const w = [hoeher(a, 's2')];
+  assert.equal(pruefeKandidat(a, lauf(a, w)), null);
+  const r = union(a, [w]);
+  assert.deepEqual(r.ablehnungen, [null], JSON.stringify(r.ablehnungen));
+  assert.equal(r.strukturNeu, true);
+  assert.equal(r.u.spuren.length, a.spuren.length + 1);
+  const v = r.u.spuren[r.u.spuren.length - 1], orig = r.u.spuren.find((s) => s.id === 's2');
+  assert.deepEqual(orig, a.spuren.find((s) => s.id === 's2'), 'the original track is unchanged in the union');
+  assert.equal(v.mute, true);
+  assert.equal(v.clips[0].noten[1].ton, 60);
+  assert.notEqual(v.clips[0].id, orig.clips[0].id, 'new clip ids');
+  assert.deepEqual(r.varianten, [[{ von: 's2', nach: v.id }]]);
+  assert.equal(stumm(r.modelle[1], 's2'), true, 'the place mutes the original');
+  assert.equal(stumm(r.modelle[1], v.id), false, 'and unmutes the copy');
+  assert.equal(stumm(r.modelle[0], v.id), true);
+  assert.equal(a.rev, rev0, 'the project is not written');
+  assert.equal(a.spuren.length, 3);
+  assert.deepEqual(w.map((b) => b.befehl), ['noten_aendern'], 'the pick is the candidate commands, nothing else');
+  assert.equal(pruefeFehlerVon(r.u), null);
+});
+
+test('a note change with a MIDI stage chain change and a note deletion are variants as well', () => {
+  const a = instrBasis();
+  const loesch = [{ befehl: 'noten_loeschen', clip_id: cid(a, 's2'), ids: [nid(a, 's2')] }];
+  assert.deepEqual(union(a, [loesch]).ablehnungen, [null]);
+  const stufe = [{ befehl: 'midi_stufe_setzen', spur_id: 's2', midi: { chance: 50 } }];
+  assert.equal(lauf(a, stufe).spuren.find((s) => s.id === 's2').midi.chance, 50);
+  const r = union(a, [stufe]);
+  assert.deepEqual(r.ablehnungen, [null], JSON.stringify(r.ablehnungen));
+  assert.deepEqual(r.u.spuren[r.u.spuren.length - 1].midi, { chance: 50 });
+  assert.equal(r.u.spuren.find((s) => s.id === 's2').midi, undefined, 'the original keeps its chain');
+});
+
+test('the verbund (linked pattern) is dropped on the copies', () => {
+  let a = instrBasis();
+  a = lauf(a, [{ befehl: 'clip_neu', spur_id: 's2', art: 'midi', start_beat: 4, laenge_beats: 4, noten: NOTEN }]);
+  const ids = a.spuren.find((s) => s.id === 's2').clips.map((c) => c.id);
+  a = lauf(a, [{ befehl: 'clip_verknuepfen', clip_id: ids[1], mit: ids[0] }]);
+  const m = a.spuren.find((s) => s.id === 's2').clips;
+  assert.ok(m.some((c) => c.verbund !== undefined), 'the base has a linked pattern');
+  const w = [{ befehl: 'noten_aendern', clip_id: m[0].id, noten: [{ id: m[0].noten[1].id, ton: 60 }] }];
+  const r = union(a, [w]);
+  assert.deepEqual(r.ablehnungen, [null], JSON.stringify(r.ablehnungen));
+  const v = r.u.spuren[r.u.spuren.length - 1];
+  assert.ok(v.clips.length >= 2 && v.clips.every((c) => c.verbund === undefined), 'no verbund on the copies');
+  assert.ok(r.u.spuren.find((s) => s.id === 's2').clips.some((c) => c.verbund !== undefined), 'the original keeps it');
+});
+
+test('notes of two tracks are refused, with the reason; clips of an audio track are refused', () => {
+  const a = instrBasis();
+  const r = union(a, [[hoeher(a, 's2'), hoeher(a, 's3')]]);
+  assert.equal(r.ablehnungen[0]?.grund, 'nicht_vorhoerbar');
+  assert.match(r.ablehnungen[0].text, /2 tracks/);
   assert.equal(r.u.spuren.length, a.spuren.length, 'a refused candidate adds no strip');
+  let b = instrBasis();
+  b = lauf(b, [{ befehl: 'clip_neu', spur_id: 's2', art: 'midi', start_beat: 4, laenge_beats: 4, noten: NOTEN }]);
+  const bid = b.spuren.find((s) => s.id === 's2').clips.map((c) => c.id);
+  b = lauf(b, [{ befehl: 'clip_verknuepfen', clip_id: bid[1], mit: bid[0] }]);
+  const rv = union(b, [[hoeher(b, 's2'), hoeher(b, 's3')]]);
+  assert.equal(rv.ablehnungen[0]?.grund, 'nicht_vorhoerbar');
+  assert.match(rv.ablehnungen[0].text, /linked pattern/);
+  // an audio track: its clip changes (here: a second audio clip is not buildable without a file, so the clip length of a marker-less clip is moved)
+  let c = instrBasis();
+  const p = structuredClone(c);
+  p.spuren.find((s) => s.id === 's1').clips = [{ id: 'cx', art: 'audio', name: 'x', start_beat: 0, laenge_beats: 4, quelle: { sha256: 'a'.repeat(64), pfad_hinweis: 'x.wav' },
+    dekodiert: 'ja', offset_s: 0, gain_db: 0, fade_ein_beats: 0, fade_aus_beats: 0 }];
+  const ab = pruefeKandidat(c, p);
+  assert.equal(ab?.grund, 'nicht_vorhoerbar');
+  assert.match(ab.text, /audio/);
+});
+
+test('every refusal of the instrument variant applies to note variants (keyed track, host instrument)', () => {
+  let a = instrBasis();
+  a = lauf(a, [{ befehl: 'insert_setzen', strang_id: 's1', pos: 0, art: 'komp', key: { quelle: 'spur', nr: 2, punkt: 'post' } }]);
+  const r = union(a, [[hoeher(a, 's2')]]);
+  assert.equal(r.ablehnungen[0]?.grund, 'nicht_vorhoerbar');
+  assert.match(r.ablehnungen[0].text, /key/);
+  assert.equal(union(a, [[hoeher(a, 's3')]]).ablehnungen[0], null, 'another track is fine');
+  let f = instrBasis();
+  f = lauf(f, [{ befehl: 'mod_neu', art: 'folger', quelle: 's2', ziele: [{ strang_id: 's1', ziel: 'fader', tiefe: -12 }] }]);
+  assert.match(union(f, [[hoeher(f, 's2')]]).ablehnungen[0].text, /follower/);
 });
 
 test('refusals with a reason: a stage of another strip is keyed to the track, a host instrument, no room for another track', () => {

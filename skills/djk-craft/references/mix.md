@@ -536,8 +536,9 @@ Allowed in a candidate: values and on/off of existing stages, send levels, fader
 (`komp`, `eq`, `saett`, `lim`, `utility`, `gate`, `mb`, `trans`, `bild`, `bk`) to a track, group, return or the master; adding a return
 with sends to it; swapping the instrument of an instrument track (`spur_aendern` with `geraet`: another Baukasten graph, a preset, other knob
 values of the device, the kit of a kit track), which the studio plays as a copy of the track, so the place sounds the other instrument at the
-loudness of A and a pick writes exactly the device change. Refused per candidate, with a reason: removing or reordering stages, notes, clips,
-patterns, tempo, routing, a host instrument or an instrument that a stage of another strip is keyed to or that a follower listens to (`nicht_vorhoerbar`); a union chain over
+loudness of A and a pick writes exactly the device change; changing the notes of ONE instrument track (`noten_neu`, `noten_aendern`,
+`noten_loeschen`), also a note variant, heard as a copy of the track with the candidate's notes. Refused per candidate, with a reason:
+removing or reordering stages, clips of an audio track, notes of more than one track (a linked pattern that spans tracks counts), tempo, routing, a host instrument or an instrument that a stage of another strip is keyed to or that a follower listens to (`nicht_vorhoerbar`); a union chain over
 five stages, an exhausted pool or no room for the copy of the track (`kette_voll`); a control that an
 automation lane drives (`automation`); a host plugin stage or a row of a stream track (`nicht_vorhoerbar`); a command the project
 refuses (`befehl_fehler`). A refused candidate leaves the others standing.
@@ -558,9 +559,23 @@ word. `gleich_wie` names a place that sounds practically like another: replace i
 `hoerbar`, `hinweise` (`true_peak`, `mono_tief`, `pegel_ungeglichen`) and `abgelehnt` before you describe the places. After the pick,
 report the move as element, intervention, values and purpose ("bass, bell cut 9 dB at 300 Hz, takes the mud out of the low mids").
 
-**Pitfall:** a word that means the notes. "Monotonous", "boring", "it just loops", "wrong instrument" name the part itself: no
-filter, echo or level makes a one-bar arpeggio into a melody. Read the pattern first (how many bars before it repeats, does it follow
-the chords); if the cause is there, rewrite the part (H13, K9) or change the instrument, and do not start a round.
+**Pitfall:** a word that means the notes. "Monotonous", "boring", "it just loops", "drones on", "wrong instrument" name the part itself:
+no filter, echo or level makes a one-bar arpeggio into a melody, and a round of mix moves is the wrong tool (2026-11-30: none of three
+helped). Read the pattern first (how many bars before it repeats, does it follow the chords). Then make it a NOTE round: ask the studio for
+note moves of that track and start the round with up to three of them, from different corners (space, contour, rhythm):
+
+```
+analyse_referenz {aktion: "groove", gruppe_id: ...}           the groove of a reference record (stems): its result file
+mix_runde {aktion: "noten_vorschlag", spur_id: "s3", groove: <file>}   kandidaten [{art, text, befehle}]: referenz, luft, legato, oktave, synkope, antwort, akzent
+mix_runde {aktion: "start", grund: "monotonous", kandidaten: [three of them, each {text, befehle}]}
+```
+
+For a bass line take the reference first when there is one: on 2026-11-30 the bass got good when its rhythm came from a real record
+(note lengths, syncopation, micro timing). For a melody leave it out: on 2026-12-02 the human heard a reference rhythm on a lead twice
+(a tech-house record and a melodic one) and it helped neither time, while `legato` did; `noten_vorschlag` offers `referenz` on a melody
+track only when `arten` names it. Each place plays a copy of the track with the other notes; its `wort` names the move (fewer notes, longer notes, higher, new rhythm) and
+`noten.geaendert` counts the changed notes in the measured range (hint `noten_ausserhalb`: the change lies outside, the human hears
+nothing). "Wrong instrument" is an instrument round instead (`spur_aendern` with `geraet`). One round, one pick, then the next word.
 **Pitfall:** `hoerbar: false` on an echo or a hall. The measure compares the spectrum averaged over the loop, and a repeat of the
 same material barely changes it. Say that the measure is blind there and let the human judge.
 

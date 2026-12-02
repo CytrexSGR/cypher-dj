@@ -2,6 +2,12 @@
 import { vorlaufBeats } from '../../tempo_ramp.ts';
 import { takteProLive } from '../../project/taktart_live.ts';
 
+// Mute fade lead of a scene launch. The core fades a track's mute over 480 samples (ARR_STUMM_BLENDE) and, measured on a test instance, starts that fade
+// 21 to 117 samples after the sample of the step. A step ON the bar therefore swallowed the first note of the entering pattern (residual level 0.001 instead of
+// 0.035). The mute rows go out this many samples BEFORE the bar: the fade of the entering pattern is full on the one, the leaving one is silent on the one.
+export const SZENEN_BLENDE_SAMPLES = 640;   // 480 fade + 117 measured start delay + margin
+export const szenenBlendeBeats = (bpm: number): number => SZENEN_BLENDE_SAMPLES / 48000 * bpm / 60;
+
 export const taktBeats = (taktart?: unknown): number => takteProLive(taktart);
 
 export interface ZielEingang {

@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 import groove_synth as gs
-from click_helper import braucht_essentia
+from click_helper import braucht_essentia, braucht_swift_f0
 from werkstatt import reference_groove as rg
 
 
@@ -243,3 +243,68 @@ def test_9_eins_verdacht(werk):
     assert richtig["eins_hinweis"] is None
     assert gedreht["eins_hinweis"] == "eins_verdacht"
     assert gedreht["drums"]["muster"]["clap"] == "x.......x......."
+
+
+# ---- melody role (version 2): melodie.noten from the first of other / vocals / piano that carries a line ----
+MELODIE = [(0, 57, 3), (3, 60, 1), (6, 64, 2), (10, 62, 3), (13, 60, 2)]       # (16th, MIDI, length in 16ths), the same in every bar
+
+
+def _ton(midi, dauer_s):
+    f = 440.0 * 2 ** ((midi - 69) / 12.0)
+    t = np.arange(int(round(dauer_s * gs.SR))) / gs.SR
+    y = np.sin(2 * np.pi * f * t) + 0.3 * np.sin(4 * np.pi * f * t)
+    return 0.4 * y * np.minimum(1.0, t / 0.004) * np.minimum(1.0, (dauer_s - t) / 0.01)
+
+
+def _melodie_spur(beats, takte, noten=MELODIE):
+    x = np.zeros(int((beats[-1] + 1.0) * gs.SR), dtype=np.float64)
+    for b in range(takte):
+        for s, midi, lg in noten:
+            t0 = gs.schritt_zeit(beats, b, s)
+            gs._addiere(x, _ton(midi, gs.schritt_zeit(beats, b, s + lg) - t0 - 0.01), t0)
+    return x.astype(np.float32)
+
+
+def _melodie_lauf(werk, name, **spuren):
+    """Analyse the 9-bar main fixture with silent bass and the given melody stems (name -> samples); returns (code, short answer, full file)."""
+    beats, pfade = werk.audio("haupt", HAUPT)
+    stems = dict(pfade)
+    for k, x in spuren.items():
+        stems[k] = gs.schreibe(werk.ordner / f"{name}-{k}.wav", x)
+    code, kurz, voll, _ = werk.lauf("haupt", beats[:33], stems=stems, schluessel=name)
+    return code, kurz, voll
+
+
+@braucht_swift_f0
+def test_10_melodie_aus_other(werk):
+    """A one-voice line in `other` (and a pad that must not matter in `vocals`): exact 16th, pitch, length of every note, stem named, version 2."""
+    beats, _ = werk.audio("haupt", HAUPT)
+    code, kurz, voll = _melodie_lauf(werk, "mel-other", other=_melodie_spur(beats, 9), vocals=_melodie_spur(beats, 9, [(0, 70, 4)]))
+    assert code == 0 and kurz["version"] == 2
+    assert kurz["melodie"]["stem"] == "other" and "melodie_grund" not in kurz
+    noten = voll["melodie"]["noten"]
+    assert voll["melodie"]["stem"] == "other"
+    bars = sorted({n["takt"] for n in noten})
+    assert len(bars) >= 8
+    for t in bars[1:-1]:
+        mine = sorted((n for n in noten if n["takt"] == t), key=lambda n: n["beat"])
+        assert [(n["beat"], n["ton"]) for n in mine] == [(s / 4.0, m) for s, m, _ in MELODIE], f"bar {t}: {mine}"
+        assert [n["laenge"] for n in mine] == pytest.approx([lg / 4.0 for _, _, lg in MELODIE], abs=0.25)
+        assert all(abs(n["versatz_ms"]) <= 25 and 1 <= n["vel"] <= 127 for n in mine), [(n["versatz_ms"], n["vel"]) for n in mine]
+    assert len(kurz["melodie"]["takte"]) >= 1 and kurz["melodie"]["noten_zahl"] == len(noten)
+
+
+@braucht_swift_f0
+def test_11_melodie_rueckfall_und_fehlen(werk):
+    """other silent -> vocals; only piano -> piano; a stem with no pitched line -> keine_melodie; no melody stem at all -> stem_fehlt."""
+    beats, _ = werk.audio("haupt", HAUPT)
+    still = np.zeros(int((beats[-1] + 1.0) * gs.SR), dtype=np.float32)
+    _, kurz, voll = _melodie_lauf(werk, "mel-vocals", other=still, vocals=_melodie_spur(beats, 9))
+    assert kurz["melodie"]["stem"] == "vocals" and voll["melodie"]["noten"]
+    _, kurz, _ = _melodie_lauf(werk, "mel-piano", piano=_melodie_spur(beats, 9))
+    assert kurz["melodie"]["stem"] == "piano"
+    rng = np.random.default_rng(3)
+    _, kurz, voll = _melodie_lauf(werk, "mel-rausch", other=(0.05 * rng.standard_normal(len(still))).astype(np.float32))
+    assert kurz["melodie"] is None and kurz["melodie_grund"] == "keine_melodie" and voll["melodie"] is None
+    code, kurz, voll, _ = werk.lauf("haupt", beats[:33])
+    assert kurz["melodie"] is None and kurz["melodie_grund"] == "stem_fehlt"

@@ -2,7 +2,7 @@
 // family tree operations). No I/O. Contract: sound_runde_contract.ts. Design: docs/superpowers/specs/2026-11-17-find-sound-design.md.
 import {
   SKALA, WORTE, WORT_MIN, HOER, COS_GLEICH, PEGEL_WEG, VORWISSEN_UNBEKANNT, STAMM_MAX_KNOTEN, STAMM_TEXT_MAX, MERKMALE, RUNGEN, MAX_STUFEN_KNOPF, START_RUNGE,
-  MIN_WEG, UEBERSCHUSS, ZIEL_FAKTOR, AUSGLEICH_MAX_DB, AUSGLEICH_MIN_DB, ZIELE, ANSCHLAG_TEXT,
+  MIN_WEG, UEBERSCHUSS, ZIEL_FAKTOR, AUSGLEICH_MAX_DB, AUSGLEICH_MIN_DB, AUSGLEICH_REST_DB, ZIELE, ANSCHLAG_TEXT,
 } from './sound_runde_contract.ts';
 import type { Merkmale, MerkmalName, Messung, Platz, PlatzName, Stammbaum, StammKnoten } from './sound_runde_contract.ts';
 import type { Teilmessung } from './sound_measurement.ts';
@@ -16,6 +16,25 @@ const dbVon = (p: number): number => 10 * Math.log10(p);
 const STILL: Merkmale = { hell: 0, sub: -60, hoehen: -60, bewegung: 0, fuelle: -40, breite: -40, punch: 0, pegel: -200 };
 
 /** Reduces one measurement to the feature vector. A silent measurement gives the fixed vector. */
+// K-weighting (ITU-R BS.1770, 48 kHz): power gain of the two biquads at a frequency.
+const K_STUFE1 = { b: [1.53512485958697, -2.69169618940638, 1.19839281085285], a: [1, -1.69065929318241, 0.73248077421585] };
+const K_STUFE2 = { b: [1, -2, 1], a: [1, -1.99004745483398, 0.99007225036621] };
+function biquadLeistung(q: { b: number[]; a: number[] }, hz: number): number {
+  const w = 2 * Math.PI * hz / 48000, c1 = Math.cos(w), s1 = Math.sin(w), c2 = Math.cos(2 * w), s2 = Math.sin(2 * w);
+  const betrag = (k: number[]): number => Math.hypot(k[0] + k[1] * c1 + k[2] * c2, -(k[1] * s1 + k[2] * s2));
+  return (betrag(q.b) / betrag(q.a)) ** 2;
+}
+/** The loudness the level match works on: the unweighted RMS plus how much the K-weighting (what LUFS measures) moves the mean spectrum. Deep bass counts
+ *  little in K-weighting, so a variant that only adds sub energy raises the RMS far more than its loudness (abnahme p2: bassmusik/Sub, +4.7 LUFS). */
+function kKorrekturDb(t: Teilmessung): number {
+  let roh = 0, kw = 0;
+  for (let i = 0; i < t.spektrum.hz.length; i++) {
+    const p = 10 ** (t.spektrum.mittel_db[i] / 10);
+    roh += p; kw += p * biquadLeistung(K_STUFE1, t.spektrum.hz[i]) * biquadLeistung(K_STUFE2, t.spektrum.hz[i]);
+  }
+  return roh > 0 && kw > 0 ? 10 * Math.log10(kw / roh) : 0;
+}
+
 export function merkmale(t: Teilmessung): Merkmale {
   if (t.stumm) return { ...STILL };
   const hz = t.spektrum.hz, db = t.spektrum.mittel_db;
@@ -30,7 +49,7 @@ export function merkmale(t: Teilmessung): Merkmale {
   const { bewegung, fuelle } = zeitMerkmale(t.spaltenTerz, t.spalten);
   return {
     hell: sum > 0 ? mitLog / sum : 0, sub: anteilDb(tief), hoehen: anteilDb(hoch), bewegung, fuelle,
-    breite: clamp(t.stereo.breite_db, -40, 12), punch: t.crest_db, pegel: t.rms_db,
+    breite: clamp(t.stereo.breite_db, -40, 12), punch: t.crest_db, pegel: t.rms_db + kKorrekturDb(t),
   };
 }
 
@@ -183,7 +202,10 @@ export function kandidaten(o: {
       const knopf = o.tabelle[(start + i) % n];
       if (o.gesperrt.has(knopf.name)) continue;
       const jetzt = o.werte[knopf.name] ?? knopf.vorgabe;
-      const richtung = ((i % 2 === 0) === (lauf === 0) ? 1 : -1) as 1 | -1;
+      // a knob at its range end has one direction only: that one is measured in pass 0 (not behind every other knob in pass 1), and pass 1 skips it
+      const erste = (i % 2 === 0 ? 1 : -1) as 1 | -1;
+      if (lauf === 1 && !stufenWerte(jetzt, erste).length) continue;
+      const richtung = (lauf === 0 && !stufenWerte(jetzt, erste).length ? -erste : lauf === 0 ? erste : -erste) as 1 | -1;
       const leiter = stufenWerte(jetzt, richtung);
       if (!leiter.length || o.nicht.has(schluesselVon({ param: knopf.name, richtung }))) continue;
       const sens = o.vorwissen.get(schluesselVon({ param: knopf.name, richtung }));
@@ -251,11 +273,14 @@ export function anschlagPlatz(k: Gemessen, schwelle: number): boolean {
  *  knob, audible ones on a new key of a knob already offered, fallbacks on such a key; each pass strongest first. A place from another knob is preferred
  *  to a second place from the same knob, and a candidate that reaches the target to a fallback. A fallback carries `anschlag: true`. */
 export function auffuellen(gemessen: readonly Gemessen[], angenommen: readonly Gemessen[], schwelle: number, ziel = 3,
-  merk?: ReadonlyMap<string, string>): Gemessen[] {
+  merk?: ReadonlyMap<string, string>, doppelt?: (k: Gemessen) => boolean): Gemessen[] {
   const aus = [...angenommen];
   const reihe = (f: (k: Gemessen) => boolean): Gemessen[] => gemessen.map((k, i) => ({ k, i })).filter((x) => f(x.k))
     .sort((a, b) => b.k.staerke - a.k.staerke || a.i - b.i).map((x) => x.k);
-  const hoerbar = reihe((k) => taugt(k, schwelle)), rest = reihe((k) => anschlagPlatz(k, schwelle));
+  // `doppelt`: the same as a place an easier level offered (only possible at the range end): offered last and marked, after every knob that differs
+  const dopp = (k: Gemessen): boolean => doppelt?.(k) === true;
+  const hoerbar = reihe((k) => taugt(k, schwelle) && !dopp(k)), rest = reihe((k) => anschlagPlatz(k, schwelle) && !dopp(k));
+  const wiederholt = reihe((k) => taugt(k, ZIELE.fein) && dopp(k));
   const schluessel = new Set(aus.map(schluesselVon)), knoepfe = new Set(aus.map((k) => k.param));
   const nimm = (liste: Gemessen[], neuerKnopf: boolean, anschlag: boolean): void => {
     for (const k of liste) {
@@ -267,6 +292,7 @@ export function auffuellen(gemessen: readonly Gemessen[], angenommen: readonly G
     }
   };
   nimm(hoerbar, true, false); nimm(rest, true, true); nimm(hoerbar, false, false); nimm(rest, false, true);
+  nimm(wiederholt, true, true); nimm(wiederholt, false, true);
   return aus;
 }
 
@@ -293,6 +319,26 @@ export function ausgleichDb(pegelDb: number, faderDb: number): number {
   if (!Number.isFinite(pegelDb) || !Number.isFinite(faderDb) || pegelDb <= -150 || faderDb <= -200) return 0;
   const x = Math.max(-AUSGLEICH_MAX_DB, Math.min(AUSGLEICH_MAX_DB, 6 - faderDb, -pegelDb));
   return Math.abs(x) < AUSGLEICH_MIN_DB ? 0 : Math.round(x * 10) / 10;
+}
+
+/** What the level match cannot make up of a place (dB): its level difference to A minus the gain `ausgleichDb` gives (the cap of the fader and of the gain).
+ *  0 for a silent or non-finite level and for a track without a movable fader (no match at all, `faderDb` null). */
+export function ausgleichRest(pegelDb: number, faderDb: number | null): number {
+  if (faderDb === null || !Number.isFinite(pegelDb) || pegelDb <= -150) return 0;
+  return Math.abs(-pegelDb - ausgleichDb(pegelDb, faderDb));
+}
+
+/** A place is only offered when COMPARE stays equally loud: what is left over after the level match is at most AUSGLEICH_REST_DB. */
+export const imDeckel = (pegelDb: number, faderDb: number | null): boolean => ausgleichRest(pegelDb, faderDb) <= AUSGLEICH_REST_DB;
+
+/** The narrower step of a measured candidate whose level difference is over the cap: the travel is scaled by cap / difference (the level is about linear
+ *  in the travel for small moves) with 10 % margin. Null at the last allowed try, at the smallest step, or when the level is not the cause. */
+export function deckelWeg(g: Gemessen, faderDb: number): Kandidat | null {
+  const pegel = g.e.pegel * SKALA.pegel, noetig = Math.abs(pegel);
+  if (g.versuch >= MAX_STUFEN_KNOPF || noetig <= 0) return null;
+  const grenze = pegel < 0 ? Math.max(0, Math.min(AUSGLEICH_MAX_DB, 6 - faderDb)) : AUSGLEICH_MAX_DB;
+  const s = schrittWert(g.jetzt, g.richtung, Math.ceil(100 * g.weg * 0.9 * grenze / noetig - 1e-9) / 100);
+  return s && s.weg < g.weg - 1e-9 ? { param: g.param, richtung: g.richtung, jetzt: g.jetzt, versuch: g.versuch + 1, stufe: g.stufe, ...s } : null;
 }
 
 /** A place from a measured candidate; `anzeige` maps a normalised knob value to the number the person sees. */

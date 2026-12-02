@@ -138,6 +138,85 @@ fn band_roll_repeats_the_first_cycle() {
     assert!(rms(a) > 0.01 && unterschied < 1e-4 * rms(a).max(1e-9) + 1e-6, "cycles equal: rms {} difference {unterschied}", rms(a));
 }
 
+/// The largest sample-to-sample step of `x`.
+fn groesster_schritt(x: &[f32]) -> f32 {
+    x.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max)
+}
+
+/// A 60 Hz sine at 0.5 lives entirely in the low band; its own steepest slope is 2 pi 60 / 48000 * 0.5 = 0.0039 per sample.
+/// A control that moves into or out of the roll zone or between roll zones must not put a step into it. The loop seam of
+/// a repeat (a 64 sample ramp of at most 0.5) is steeper than the sine alone, so the limit is five times the sine slope.
+const SCHRITT_GRENZE: f32 = 0.02;
+
+#[test]
+fn band_roll_engages_without_a_step() {
+    let mut s = Remix::neu(SR);
+    let aus = Einstellung { iso_typ: isolate::TRANS_ROLL, ..Einstellung::default() };
+    s.setze(&aus);
+    lauf(&mut s, 0, BEAT, sinus(60.0));
+    s.setze(&Einstellung { low: 1.0, ..aus });
+    // the first cycle (3000 samples) is inside this window
+    let (l, _) = lauf(&mut s, BEAT, 2000, sinus(60.0));
+    let schritt = groesster_schritt(&l);
+    assert!(schritt < SCHRITT_GRENZE, "engage: largest step {schritt}");
+}
+
+#[test]
+fn band_roll_releases_without_a_step() {
+    let mut s = Remix::neu(SR);
+    let aus = Einstellung { iso_typ: isolate::TRANS_ROLL, ..Einstellung::default() };
+    s.setze(&aus);
+    lauf(&mut s, 0, BEAT, sinus(60.0));
+    s.setze(&Einstellung { low: 1.0, ..aus });
+    // release in the middle of a repeat
+    lauf(&mut s, BEAT, 10000, sinus(60.0));
+    s.setze(&aus);
+    let (l, _) = lauf(&mut s, BEAT + 10000, 2000, sinus(60.0));
+    let schritt = groesster_schritt(&l);
+    assert!(schritt < SCHRITT_GRENZE, "release: largest step {schritt}");
+}
+
+#[test]
+fn band_roll_changing_the_zone_does_not_move_the_read_position() {
+    let mut s = Remix::neu(SR);
+    let aus = Einstellung { iso_typ: isolate::TRANS_ROLL, ..Einstellung::default() };
+    s.setze(&aus);
+    lauf(&mut s, 0, BEAT, sinus(60.0));
+    // third zone: half a beat = 12000 samples; the first repeat is under way when the control moves to the last zone
+    s.setze(&Einstellung { low: 0.4, ..aus });
+    lauf(&mut s, BEAT, 15000, sinus(60.0));
+    s.setze(&Einstellung { low: 1.0, ..aus });
+    let (l, _) = lauf(&mut s, BEAT + 15000, 3000, sinus(60.0));
+    let schritt = groesster_schritt(&l);
+    assert!(schritt < SCHRITT_GRENZE, "zone change: largest step {schritt}");
+}
+
+/// The control goes back to the centre just long enough to leave the roll zone (the 8 ms glide of the control has to
+/// dip below the dead zone) and goes right again while the 2 ms release glide of the roll is still running. The roll must
+/// carry on instead of restarting as a new first cycle, which stepped the band by up to the whole difference between the
+/// repeat and the live band. Several hold times, so that some of them re-engage in the middle of the release glide.
+#[test]
+fn band_roll_engaging_during_its_release_glide_does_not_step() {
+    let aus = Einstellung { iso_typ: isolate::TRANS_ROLL, ..Einstellung::default() };
+    for halten in (1100..1500).step_by(10) {
+        let mut s = Remix::neu(SR);
+        s.setze(&aus);
+        lauf(&mut s, 0, BEAT, sinus(60.0));
+        s.setze(&Einstellung { low: 1.0, ..aus });
+        // into a repeat, where the recorded loop and the live band no longer agree
+        let mut t = BEAT;
+        lauf(&mut s, t, 10000, sinus(60.0));
+        t += 10000;
+        s.setze(&aus);
+        let (a, _) = lauf(&mut s, t, halten, sinus(60.0));
+        t += halten;
+        s.setze(&Einstellung { low: 1.0, ..aus });
+        let (b, _) = lauf(&mut s, t, 3000, sinus(60.0));
+        let schritt = groesster_schritt(&a).max(groesster_schritt(&b));
+        assert!(schritt < SCHRITT_GRENZE, "re-engage after {halten} samples: largest step {schritt}");
+    }
+}
+
 #[test]
 fn pad_plays_the_selected_voice_on_the_grid() {
     let mut s = Remix::neu(SR);

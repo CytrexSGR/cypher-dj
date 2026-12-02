@@ -39,6 +39,10 @@
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dock-reihen { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dock-master { flex: none; display: flex; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dock-master .w-karte-master { margin-left: 0; }
+/* the rows scroll sideways under a fading edge, so a card cut at the MASTER column reads as "more to the right", not as covered by it */
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dock-geteilt .w-dock-karten { padding-right: 48px;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dock-geteilt .w-dock-master { border-left: 1px solid var(--line); padding-left: 8px; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dreh { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 56px; cursor: ns-resize; touch-action: none; user-select: none; --farbe: var(--d3); --k: 0; outline: none; }
 /* floating windows */
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-fenster-flaeche { position: absolute; inset: 0; z-index: 12; pointer-events: none; }

@@ -67,7 +67,11 @@ pub struct Isolate {
     tor: [Glatt; 3],
     roll: Vec<Aufnahme>,
     roll_an: [bool; 3],
-    roll_pos: [usize; 3],
+    roll_g: [Glatt; 3],
+    /// Position inside the current roll cycle, the length of that cycle and whether it is the first (the live band).
+    roll_ph: [f64; 3],
+    roll_voll: [f64; 3],
+    roll_erst: [bool; 3],
     // GATE
     huelle: [f32; 3],
     offen: [bool; 3],
@@ -97,7 +101,10 @@ impl Isolate {
             // one beat at 60 BPM
             roll: (0..6).map(|_| Aufnahme::neu(sr as usize)).collect(),
             roll_an: [false; 3],
-            roll_pos: [0; 3],
+            roll_g: [Glatt::neu(sr, 2.0); 3],
+            roll_ph: [0.0; 3],
+            roll_voll: [0.0; 3],
+            roll_erst: [true; 3],
             huelle: [0.0; 3],
             offen: [true; 3],
             takt: 0,
@@ -135,7 +142,8 @@ impl Isolate {
         self.tor.iter_mut().for_each(|t| t.setze(1.0));
         self.roll.iter_mut().for_each(|r| r.leeren());
         self.roll_an = [false; 3];
-        self.roll_pos = [0; 3];
+        self.roll_g.iter_mut().for_each(|g| g.setze(0.0));
+        self.roll_ph = [0.0; 3];
         self.huelle = [0.0; 3];
         self.offen = [true; 3];
         self.takt = 0;
@@ -233,26 +241,48 @@ impl Isolate {
                     let roll = k[b] > TOTZONE;
                     let offen = !trans || (beat / trans_zyklus(k[b])).rem_euclid(1.0) < 0.5;
                     let g = self.tor[b].zu(if offen { 1.0 } else { 0.0 });
-                    if roll && !self.roll_an[b] {
+                    // the band glides between the live path and the roll path, so neither edge is a step
+                    let rg_vor = self.roll_g[b].wert;
+                    let rg = self.roll_g[b].zu(if roll { 1.0 } else { 0.0 });
+                    // a roll that is engaged again while its release glide still runs carries on: restarting would cut the
+                    // crossfade short and step the band by the difference between the repeat and the live band
+                    if roll && !self.roll_an[b] && rg_vor <= 0.0 {
                         self.roll[b * 2].starte();
                         self.roll[b * 2 + 1].starte();
-                        self.roll_pos[b] = 0;
+                        self.roll_ph[b] = 0.0;
+                        self.roll_voll[b] = f64::MAX;
+                        self.roll_erst[b] = true;
                     }
                     self.roll_an[b] = roll;
-                    if roll {
+                    if roll || rg > 0.0 {
                         let kap = self.roll[b * 2].n.max(1);
-                        let voll = (roll_zyklus(k[b]) * spb).max(2.0 * kante + 2.0);
-                        let pos = self.roll_pos[b];
-                        self.roll_pos[b] += 1;
-                        for c in 0..2 {
-                            self.roll[b * 2 + c].nimm(band[b][c]);
+                        let i = self.roll_ph[b];
+                        let zyklus = (roll_zyklus(k[b]) * spb).max(2.0 * kante + 2.0);
+                        if roll && self.roll_erst[b] && self.roll_voll[b] >= i + kante {
+                            // nothing is repeated yet, so the first cycle follows the control; one that would end before the fade
+                            // can start ends with a fade of its own instead of a step
+                            self.roll_voll[b] = zyklus.max(i + kante);
                         }
-                        let i = (pos as f64).rem_euclid(voll);
-                        let fenster = (i / kante).min((voll - i) / kante).min(1.0) as f32;
+                        let voll = self.roll_voll[b];
+                        // the first cycle is the live band and only fades out at its end; from then on the recording repeats
+                        let erst = self.roll_erst[b];
+                        let fenster = if erst { (voll - i) / kante } else { (i / kante).min((voll - i) / kante) }.min(1.0) as f32;
+                        self.roll_ph[b] += 1.0;
+                        if self.roll_ph[b] >= voll {
+                            // the cycle length changes only here, so moving between zones never moves the read position
+                            self.roll_ph[b] -= voll;
+                            self.roll_erst[b] = false;
+                            if roll {
+                                self.roll_voll[b] = zyklus;
+                            }
+                        }
                         for c in 0..2 {
-                            // the first cycle is the live band, from then on the recording repeats
-                            let s = if (pos as f64) < voll || i >= kap as f64 { band[b][c] } else { self.roll[b * 2 + c].lies(i) };
-                            y[c] += s * fenster;
+                            let live = band[b][c] * g;
+                            // recording goes on while the release glide runs, so a re-engage finds the recording where the
+                            // cycle position expects it
+                            self.roll[b * 2 + c].nimm(band[b][c]);
+                            let s = if erst || i >= kap as f64 { band[b][c] } else { self.roll[b * 2 + c].lies(i) };
+                            y[c] += live + (s * fenster - live) * rg;
                         }
                     } else {
                         for c in 0..2 {

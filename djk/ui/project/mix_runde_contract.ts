@@ -35,9 +35,11 @@ export interface MixPlatz {
   platz: PlatzName; text: string;            // A: 'current mix'
   wort: string; staerke: number; hoerbar: boolean; pegel_db: number; ausgleich_db: number;
   gemessen: boolean;                         // false until its render is in (wort '', staerke 0)
+  noten?: { geaendert: number; wort: string };   // note variant (part 2): notes that differ in the measured range, and the note word (it leads `wort`)
   merkmale: Merkmale | null;
   streifen?: MixStreifen;                    // slice 2 (T8)
-  hinweise: string[];                        // 'true_peak' | 'mono_tief' | 'pegel_ungeglichen'; slice 2 fills the first two
+  // 'true_peak' | 'mono_tief' | 'pegel_ungeglichen' | 'noten_ausserhalb' (note variant, no changed note in the range); slice 2 fills the first two
+  hinweise: string[];
   abgelehnt?: MixAblehnung;
   gleich_wie?: PlatzName;                    // slice 2 (T8)
 }

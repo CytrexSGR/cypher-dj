@@ -8,7 +8,7 @@ use crate::osz::Rauschen;
 
 #[derive(Clone, Copy)]
 pub struct Lfo {
-    phase: f32,
+    phase: f64, // f64 like drift.rs: an f32 sum rounds a small increment to whole ulps (slow rates run off-speed, below ~0.0014 Hz the phase stalls)
     halt: f32,
     zufall: Rauschen,
 }
@@ -35,8 +35,8 @@ impl Lfo {
         if neu {
             self.phase = 0.0;
         }
-        let y = self.welle(self.phase, form);
-        self.phase += (rate_hz / sr).clamp(0.0, 0.5);
+        let y = self.welle(self.phase as f32, form);
+        self.phase += f64::from((rate_hz / sr).clamp(0.0, 0.5));
         if self.phase >= 1.0 {
             self.phase -= 1.0;
             self.halt = self.zufall.sample();
@@ -50,7 +50,7 @@ impl Lfo {
         if neu {
             self.phase = 0.0;
         }
-        self.phase += (rate_hz / sr).clamp(0.0, 0.5);
+        self.phase += f64::from((rate_hz / sr).clamp(0.0, 0.5));
         if self.phase >= 1.0 {
             self.phase -= 1.0;
             self.halt = self.zufall.sample();
@@ -60,19 +60,19 @@ impl Lfo {
     /// Phase only, beat-synchronous: what `bei_phase` does to the state, without the wave.
     #[inline]
     pub fn phase_nur_takt(&mut self, t: f32) {
-        if t < self.phase {
+        if f64::from(t) < self.phase {
             self.halt = self.zufall.sample();
         }
-        self.phase = t;
+        self.phase = f64::from(t);
     }
 
     /// Taktsynchron (S3c, D8): Phase 0..1 vom Host-Beat; Zufall zieht beim Umlauf (Phase fällt) einen neuen Wert
     #[inline]
     pub fn bei_phase(&mut self, t: f32, form: u8) -> f32 {
-        if t < self.phase {
+        if f64::from(t) < self.phase {
             self.halt = self.zufall.sample();
         }
-        self.phase = t;
+        self.phase = f64::from(t);
         self.welle(t, form)
     }
 }

@@ -8,6 +8,7 @@
 //   POST /kits/aus_ordner {pfad, name}       a new kit from a folder of audio files (roots check; the tablet is refused by TABLET_VERBOTEN)   page
 //   POST /kits/pad_bearbeiten {name, pad, start_ms?, ende_ms?, ausblenden_ms?, gain_db?, quelle?}  new .f32 + kit.json, old file to the kit bin; a kit a project names is copied (<name>-2) and the copy edited   page
 //   POST /kits/klang_einstellen {name, pad, halbton?, start_ms?, ende_ms?, attack_ms?, release_ms?, halten?, choke?, tasten?, quelle?}  static sound parameters into kit.json (schema 2); null removes a field   page
+//   POST /kits/stimmen {name, tonart?}      a tuned copy <name>-<note> of a kit (tonal sounds onto the tonic or fifth of the key); tonart = note name or 0..11, default the key of the open project   page
 //   `quelle` ('global' | 'projekt', as GET /kits lists it) says which kit of that name is meant; without it the global one is preferred.
 // Errors answer { ok: false, grund, text, fehler } (http/error_form.ts).
 import crypto from 'node:crypto';
@@ -27,6 +28,7 @@ import {
 } from '../../project/kit_storage.ts';
 import { bearbeitePad } from '../../project/kit_pad.ts';
 import { stelleKlangEin } from '../../project/kit_sound.ts';
+import { stimmeKit } from '../../project/kit_voices.ts';
 import { legeKitAusDateien, legeKitAusOrdner, type AusOrdnerOpt } from '../../sampler/kit_ordner.ts';
 import { kitSchreibGrund } from '../../sampler/bk_schutz.ts';
 
@@ -38,6 +40,7 @@ export interface KitsBereichOptionen {
   maxBytes?: number;                   // upload cap (default 256 MiB)
   projekteWurzel?: () => string | null;  // the project folder root: a kit that a project names cannot be renamed or deleted
   ausOrdner?: Pick<AusOrdnerOpt, 'erlaubt' | 'dekodiere'>;   // test hooks: allowed roots and decoder
+  tonart?: () => number | null;        // the pitch class of the key of the open project (default of /kits/stimmen)
   vorhoeren?: (wavPfad: string, sha: string) => Promise<void>;   // plays a WAV on the preview path (the server supplies it)
 }
 
@@ -197,6 +200,17 @@ export function kitsBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt: Ki
     } catch (e) { unerwartet(q, a, e); }
   };
 
+  const stimmen: Route['handler'] = async (q, a) => {
+    try {
+      const d = await koerperLesen(q);
+      const wert = d.tonart ?? opt.tonart?.() ?? null;
+      if (wert === null) throw new KitFehler(400, 'argument_ungueltig', 'give tonart (a note name or 0..11): the open project has no key');
+      const r = await stimmeKit(name(d), wert, kitOpt());
+      ctx.log({ typ: 'kit_gestimmt', gestimmt: r.gestimmt, ueberschrieben: r.ueberschrieben });
+      json(a, 200, { ok: true, ...r });
+    } catch (e) { unerwartet(q, a, e); }
+  };
+
   const routen = (): Route[] => [
     { methode: 'GET', pfad: '/kits', schutz: 'offen', handler: liste },
     { methode: 'GET', pfad: '/kits/export', schutz: 'offen', handler: exportRoute },
@@ -209,6 +223,7 @@ export function kitsBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt: Ki
     { methode: 'POST', pfad: '/kits/aus_dateien', schutz: 'fremdePost', handler: ausDateien },
     { methode: 'POST', pfad: '/kits/pad_bearbeiten', schutz: 'fremdePost', handler: padBearbeiten },
     { methode: 'POST', pfad: '/kits/klang_einstellen', schutz: 'fremdePost', handler: klangEinstellen },
+    { methode: 'POST', pfad: '/kits/stimmen', schutz: 'fremdePost', handler: stimmen },
   ];
   return { name: 'kits', routen };
 }

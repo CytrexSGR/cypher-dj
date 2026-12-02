@@ -674,3 +674,67 @@ test('hoereBk reaches every bk track up to BK_LIVE_SLOTS (spur/<slot>/bk/<k>): t
   }
   assert.deepEqual([a.projekt().rev, JSON.stringify(a.projekt())], [rev, vor]);
 });
+
+// Abnahme p2 (bassmusik/Sub): clear and strong offered the same range-end variant. A place that is the same knob, direction and value as one an easier
+// level offered on this basis is marked max (it cannot do more), and a knob that differs comes before it.
+test('at the range end a place identical to one of an easier level is marked max and a different knob comes first', async (t) => {
+  const W = { k1: { hell: 3.0 }, k2: { sub: 2.8 }, k3: { breite: 2.6 }, k4: { bewegung: 2.4 } };   // all four stay under grob even at their range end
+  const { r } = aufbauRunde(t, { knoepfe: 4, W, linear: true, skala: 2 });
+  const runde = async (schritt) => { r.starte({ spur_id: 's1', schritt }); await r.warteFertig(); return r.lage().plaetze.slice(1); };
+  const gleich = (p, q) => p.param === q.param && p.wert === q.wert;
+  const normal = await runde('normal'), grob = await runde('grob');
+  const key = (l) => JSON.stringify(l.map((p) => [p.param, p.wert, p.staerke.toFixed(2), p.anschlag === true]));
+  const neu = grob.filter((p) => !normal.some((q) => gleich(p, q))), doppelt = grob.filter((p) => normal.some((q) => gleich(p, q)));
+  assert.ok(normal.length >= 3 && grob.length >= 3, `normal ${key(normal)} grob ${key(grob)}`);
+  assert.ok(neu.length > 0, `a knob that differs is offered at grob: normal ${key(normal)} grob ${key(grob)}`);
+  assert.deepEqual(grob.slice(0, neu.length).map((p) => p.param), neu.map((p) => p.param), 'new knobs first');
+  for (const p of doppelt) assert.ok(p.anschlag === true && p.text.endsWith(' · max'), `identical and not marked: ${key([p])}`);
+});
+
+// Abnahme p2: the subtle level was not reproducible (D 1.51 vs 1.63 on the same input). The round holds no random number: the same start state gives the
+// same places, values and strengths on every level.
+test('the same start state gives the same places at every level', async (t) => {
+  const W = { k1: { hell: 3.0 }, k2: { sub: 2.0 }, k3: { breite: 1.2 }, k4: { bewegung: 0.8 } };
+  for (const schritt of ['fein', 'normal', 'grob']) {
+    const eine = async () => { const { r } = aufbauRunde(t, { knoepfe: 4, W, linear: true, skala: 2 }); r.starte({ spur_id: 's1', schritt }); await r.warteFertig(); return r.lage().plaetze; };
+    assert.deepEqual(await eine(), await eine(), schritt);
+  }
+});
+
+// FIND SOUND restbefund B: a knob that stands at the range end (Sub = 0) has only one direction. Its direction used to be taken from the table parity, so the
+// only possible one could land in pass 1 behind every other knob, and the widening tries of pass 0 used the budget up before it was measured (grob as the
+// first round found nothing). The one possible direction is now measured in pass 0.
+test('a knob at the range end is measured in the first pass, whatever its table position (grob as the first round)', async (t) => {
+  const W = { k1: { hell: 0.2 }, k2: { sub: 20 }, k3: { breite: 0.2 }, k4: { bewegung: 0.2 } };
+  for (const [parameter, wo] of [[{ k2: 0 }, 'k2 = 0'], [{ k2: 1 }, 'k2 = 1'], [{ k1: 1, k3: 0 }, 'k1 = 1, k3 = 0']]) {
+    const { r, log } = aufbauRunde(t, { knoepfe: 4, W, linear: true, skala: 2, parameter });
+    r.starte({ spur_id: 's1', schritt: 'grob' }); await r.warteFertig();
+    const l = r.lage();
+    assert.ok(alleVarianten(log).slice(0, 3).some((v) => 'k2' in v), `${wo}: k2 is in the first batch ${JSON.stringify(alleVarianten(log).slice(0, 3))}`);
+    assert.ok(l.plaetze.some((p) => p.param === 'k2'), `${wo}: k2 is a place`);
+    assert.equal(l.hinweis, undefined);
+  }
+});
+
+// FIND SOUND restbefund A: the level match is capped (fader + gain at most +6 dB, gain at most 12 dB). A place that is quieter than A by more than the cap
+// can make up would play unequally loud in COMPARE without a word (bassmusik, Growl 0.5 -> 1: -9.1 dB, match +6 dB, COMPARE -3.1 dB). Such a place is not
+// offered; the same knob gets a narrower step that stays inside the cap (a knob that cannot at the smallest step is dropped for the next one).
+const REST = (p, fader) => Math.abs(-p.pegel_db - p.ausgleich_db);
+test('a place that the level match cannot make up is narrowed to a step inside the cap', async (t) => {
+  // k1 up 0.35: -9.1 dB (cap +6 at fader 0); k2, k3 are normal places
+  const W = { k1: { hell: 12, pegel: -17.3 }, k2: { sub: 12 }, k3: { breite: 12 } };
+  const { r } = aufbauRunde(t, { knoepfe: 3, W, fader: 0, parameter: { k1: 0.4 } });
+  r.starte({ spur_id: 's1' }); await r.warteFertig();
+  const l = r.lage(), pl = l.plaetze.slice(1);
+  assert.ok(pl.length >= 2, `places: ${JSON.stringify(pl.map((p) => [p.param, p.wert, p.pegel_db]))}`);
+  for (const p of pl) assert.ok(REST(p, 0) <= 1, `${p.param} ${p.wert}: pegel ${p.pegel_db}, match ${p.ausgleich_db} leaves ${REST(p, 0)} dB`);
+  const k1 = pl.find((p) => p.param === 'k1');
+  assert.ok(k1 && k1.wert < 0.75 && k1.wert > 0.4, `k1 is offered with a narrower step: ${JSON.stringify(k1)}`);
+});
+
+test('the level match is not a reason to drop a place when the track has no fader to move', async (t) => {
+  const W = { k1: { hell: 12, pegel: -17.3 }, k2: { sub: 12 }, k3: { breite: 12 } };
+  const { r } = aufbauRunde(t, { knoepfe: 3, W, parameter: { k1: 0.4 } });
+  r.starte({ spur_id: 's1' }); await r.warteFertig();
+  assert.equal(r.lage().plaetze.find((p) => p.param === 'k1')?.wert, 0.75);
+});

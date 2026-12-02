@@ -18,7 +18,7 @@ once and can undo each one.
 | play | `proj_transport {aktion: "start", beat: 0}`, then `warte {takte: 4}` |
 | measure | live: `pegel`, `spektrum`, `mischung`; offline: `proj_lautheit`, `proj_analyse`, `proj_export` |
 | correct | only with a named, measured fault; `proj_undo` takes one step back |
-| choose | an impression with several plausible causes: `mix_runde {aktion: start \| lage \| hoeren \| waehlen \| ende}`, up to three candidates (`proj_aendern` commands, also another instrument or kit for a track) heard as places A to D, nothing written before the pick (skill `djk-craft`, `mix.md` X19) |
+| choose | an impression with several plausible causes: `mix_runde {aktion: start \| lage \| hoeren \| waehlen \| ende \| noten_vorschlag}`, up to three candidates (`proj_aendern` commands, also another instrument or kit for a track, or other notes of one track: a word like "monotonous" means the notes, take `noten_vorschlag`) heard as places A to D, nothing written before the pick (skill `djk-craft`, `mix.md` X19) |
 
 You do not hear. Measurements find faults (clipping, an empty band, a track 12 dB too loud, a phase problem); they do
 not tell you whether the track is good. Say what you measured and leave the verdict to the human.

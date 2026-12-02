@@ -3,6 +3,7 @@
 // offline (the `render` dependency) and switches the playing mix between places through transient core rows (ProjZugang.hoereZeilen); the project is
 // never written. A pick answers the command list of the candidate verbatim, the page sends it to POST /proj/aendern.
 // Contract: project/mix_runde_vertrag.ts. Nothing thrown in the background run escapes; the state carries it as zustand 'fehler'.
+import { isDeepStrictEqual } from 'node:util';
 import { AusgabeFehler, alsAntwort, brauchtEchtzeit } from './output.ts';
 import type { ProjZugang } from './area.ts';
 import type { TaktZugang } from './sound_bar.ts';
@@ -18,7 +19,7 @@ import {
   MIX_BEFEHLE_MAX, MIX_GLEICH_D, MIX_GLEICH_PEGEL_DB, MIX_KANDIDATEN_MAX, MIX_TEXT_MAX, MIX_VERGLEICH_PLAN,
   type MixAblehnung, type MixLage, type MixPlan, type MixPlatz, type MixStreifen,
 } from '../../project/mix_runde_contract.ts';
-import { gleichWie, hinweiseVon, hoerbar, platzWort, streifenPaar, type StreifenId } from '../../project/mix_measurement.ts';
+import { gleichWie, hinweiseVon, hoerbar, notenPlatz, platzWort, streifenPaar, type StreifenId } from '../../project/mix_measurement.ts';
 import { baueUnion, platzZeilen, type KandidatRoh, type UnionErgebnis } from '../../project/mix_union.ts';
 
 export interface MixRundeAbhaengig {
@@ -388,11 +389,17 @@ export class MixRunde {
         streifen = { art: wahl.art, id: wahl.id, name, staerke: sx === null ? 0 : unterschied(sa, sx), wort: wortS ?? '',
           pegel_db: Math.round((xs.m.pegel - sa.m.pegel) * 10) / 10 };
       }
-      const wort = platzWort(masterWort ?? '', streifen);
+      let wort = platzWort(masterWort ?? '', streifen), hoer = hoerbar({ staerke, pegel_db: pegel }, streifen);
+      // a note variant: the notes that differ in the measured range decide; the note word leads the spectral word, the strip measure stays
+      const varianten = r.varianten[i - 1] ?? [], nz = notenPlatz(r.modelle[0] as Projekt, modell, varianten, r.von, r.bis);
+      const geraetAnders = varianten.some((v) => !isDeepStrictEqual(r.modelle[0]?.spuren.find((s) => s.id === v.von)?.geraet,
+        modell.spuren.find((s) => s.id === v.nach)?.geraet));
+      if (nz) { if (nz.geaendert > 0) { wort = nz.wort; hoer = true; } else if (!geraetAnders) hoer = false; }
       const hw = res.hinweisWerte?.[k] ?? null;
-      r.plaetze[i] = { ...p, wort, staerke, hoerbar: hoerbar({ staerke, pegel_db: pegel }, streifen), pegel_db: pegel,
+      r.plaetze[i] = { ...p, wort, staerke, hoerbar: hoer, pegel_db: pegel,
         ausgleich_db: lane ? 0 : ausgleichDb(pegel, faderDb(modell)), gemessen: true, merkmale: x.m,
-        hinweise: [...(hw ? hinweiseVon(hw) : []), ...(lane ? ['pegel_ungeglichen'] : [])], ...(streifen ? { streifen } : {}) };
+        hinweise: [...(hw ? hinweiseVon(hw) : []), ...(lane ? ['pegel_ungeglichen'] : []), ...(nz && nz.geaendert === 0 ? ['noten_ausserhalb'] : [])],
+        ...(streifen ? { streifen } : {}), ...(nz ? { noten: nz } : {}) };
     });
     const messungen = r.plaetze.map((_, i) => { const k = erlaubt.indexOf(i); return k < 0 ? null : res.master[k]; });
     // "sounds like": only practically identical masters, in timbre and in level (the hearing measure is level-matched and diluted in the sum)

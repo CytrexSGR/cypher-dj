@@ -2875,7 +2875,7 @@ class TestJ3Erweitert:
                     assert neue == list(J3_ERW_SCHRITTE)
                     # j3.take, j3.rack and j3.plugin, j3.zusammen and j3.resample are wired here but not modelled by J3FxHand (j3.take SKIPs: no sound source for a production project;
                     # their behaviour is covered by test_tour_j3_take.py, test_tour_j3_rack.py and test_tour_j3_plugin.py and test_tour_j3_mixdown.py): they must run, the others must be OK
-                    alt = [k for k in J3_ERW_SCHRITTE if k not in ("j3.take", "j3.rack", "j3.plugin", "j3.zusammen", "j3.resample")]
+                    alt = [k for k in J3_ERW_SCHRITTE if k not in ("j3.take", "j3.rack", "j3.plugin", "j3.zusammen", "j3.resample", "j3.analyse")]
                     assert {s["kennung"]: s["urteil"] for s in t.bericht().schritte if s["kennung"] in alt} == {k: "OK" for k in alt}
         finally:
             seite.ende()
@@ -3025,7 +3025,7 @@ class TestJ3Erweitert:
         assert s["urteil"] == "FEHL" and s["grund"] == grund
 
 
-J3_ERW_SCHRITTE = ("j3.midi_export", "j3.einsammeln", "j3.relink", "j3.undo", "j3.zip", "j3.auto", "j3.eq", "j3.komp", "j3.hall", "j3.saett", "j3.limiter", "j3.pdc", "j3.take", "j3.rack", "j3.plugin", "j3.zusammen", "j3.resample")
+J3_ERW_SCHRITTE = ("j3.midi_export", "j3.einsammeln", "j3.relink", "j3.undo", "j3.zip", "j3.auto", "j3.eq", "j3.komp", "j3.hall", "j3.saett", "j3.limiter", "j3.pdc", "j3.take", "j3.rack", "j3.plugin", "j3.zusammen", "j3.resample", "j3.analyse")
 
 
 

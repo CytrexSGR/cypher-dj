@@ -76,15 +76,17 @@ export const WERKZEUGE_PROJ: Werkzeug[] = [
     + 'aus_dateien {dateien, name, normieren_db?}: builds a kit from an ordered list of 1 to 16 audio files (absolute paths inside the home folder, /media or /mnt): the first file becomes pad 36, the order is kept, a file that cannot be used is refused. normieren_db (-24..0, also accepted by aus_ordner) scales every pad to that sample peak (gain at most +24 dB); the answer then adds gain_db (per pad) and begrenzt (files that hit the cap). '
     + 'pad_bearbeiten {name, pad, start_ms?, ende_ms?, ausblenden_ms?, gain_db?}: edits the sound of one pad (pad = note number): start_ms/ende_ms cut it (ende_ms = where it now ends, so a tail is trimmed), ausblenden_ms fades the end out to exactly 0, gain_db changes the level; at least one of the four. It writes a new sound file and keeps the old one in the kit bin; a kit that a project names is not changed, the edit lands in a copy <name>-2 (answer kopie: true, name = the copy). Answers {ok, name, kopie, pad, frames}. '
     + 'klang_einstellen {name, pad, halbton?, start_ms?, ende_ms?, attack_ms?, release_ms?, halten?, choke?, tasten?}: sets the static sound parameters of one pad in kit.json (schema 2; the sound files stay untouched): halbton -48..48 pitch, start_ms/ende_ms the playing window, attack_ms 0..2000, release_ms 0..10000, halten (the sound is held while the note is held, then released), choke 0..255 (a new sound of the same group fades the others out; 0 none), tasten [lo, hi] (the notes of the range play this sound at another pitch, the range must hold the pad note and no other sound). null removes a field; with no parameter left the kit is schema 1 again. A kit that a project names is copied first (kopie: true, name = the copy). Answers {ok, name, kopie, pad, schema, klang}. '
+    + 'stimmen {name, tonart?}: writes a tuned copy <name>-<note> (techno -> techno-a, techno-cs) in the kit folder for a key: every tonal sound (kick, toms, sub, tonal percussion) gets its halbton shifted by the smallest step (at most 3 semitones, tonic preferred, else the fifth) that puts its measured f0 on the tonic or fifth; hats, snare, clap, cymbals stay. tonart is a note name (a, cs, bb) or 0..11, default the key of the open project. Answers {ok, name, von, tonika, neu, ueberschrieben, gestimmt, klaenge: [{note, name, f0, ziel, schritt, halbton, grund?}]}. The copy is a new kit, usable by that name everywhere (geraet.kit of a kit track, the Strudel kit of djk-start --strudel-kit); the source is never changed, an existing kit of that name is replaced only when it was made by stimmen (else kit_vorhanden). '
     + 'name and neu are kit names (a-z, 0-9, _ and -, 1..32). quelle (global|projekt) says which kit of that name is meant when both exist. Every action answers the JSON of its route; a refusal carries fehler (the reason) and text.',
     inputSchema: { type: 'object', required: ['aktion'], properties: {
-      aktion: { type: 'string', enum: ['liste', 'umbenennen', 'kopie', 'loeschen', 'vorhoeren', 'aus_ordner', 'aus_dateien', 'pad_bearbeiten', 'klang_einstellen'] },
+      aktion: { type: 'string', enum: ['liste', 'umbenennen', 'kopie', 'loeschen', 'vorhoeren', 'aus_ordner', 'aus_dateien', 'pad_bearbeiten', 'klang_einstellen', 'stimmen'] },
       name: { type: 'string', minLength: 1, maxLength: 32 }, neu: { type: 'string', minLength: 1, maxLength: 32 },
       pad: { type: 'integer', minimum: 0, maximum: 127, description: 'vorhoeren, pad_bearbeiten: the note number of one pad' },
       start_ms: { type: ['number', 'null'], minimum: 0, description: 'pad_bearbeiten, klang_einstellen (window start): cut the sound before this time' },
       ende_ms: { type: ['number', 'null'], minimum: 0, description: 'pad_bearbeiten, klang_einstellen (window end): the sound ends at this time (cut the tail)' },
       ausblenden_ms: { type: 'number', minimum: 0, description: 'pad_bearbeiten: fade the end out over this time, last value 0' },
       gain_db: { type: 'number', minimum: -96, maximum: 24, description: 'pad_bearbeiten: level change in dB' },
+      tonart: { type: ['string', 'integer'], description: 'stimmen: the key as note name (a, cs, bb) or pitch class 0..11; default the key of the open project' },
       halbton: { type: ['number', 'null'], minimum: -48, maximum: 48, description: 'klang_einstellen: pitch in semitones (null removes)' },
       attack_ms: { type: ['number', 'null'], minimum: 0, maximum: 2000, description: 'klang_einstellen: attack in ms' },
       release_ms: { type: ['number', 'null'], minimum: 0, maximum: 10000, description: 'klang_einstellen: release in ms' },
@@ -99,8 +101,8 @@ export const WERKZEUGE_PROJ: Werkzeug[] = [
     lauf: (p) => {
       const { aktion, ...rest } = p as Json & { aktion?: unknown };
       if (aktion === 'liste') return httpGrund('GET', '/kits');
-      const route: Record<string, string> = { umbenennen: '/kits/umbenennen', kopie: '/kits/kopie', loeschen: '/kits/loeschen', vorhoeren: '/kits/vorhoeren', aus_ordner: '/kits/aus_ordner', aus_dateien: '/kits/aus_dateien', pad_bearbeiten: '/kits/pad_bearbeiten', klang_einstellen: '/kits/klang_einstellen' };
-      if (typeof aktion !== 'string' || !Object.hasOwn(route, aktion)) return Promise.resolve({ code: 400, j: { fehler: 'aktion_unbekannt', text: 'aktion must be one of liste, umbenennen, kopie, loeschen, vorhoeren, aus_ordner, aus_dateien, pad_bearbeiten, klang_einstellen' } });
+      const route: Record<string, string> = { umbenennen: '/kits/umbenennen', kopie: '/kits/kopie', loeschen: '/kits/loeschen', vorhoeren: '/kits/vorhoeren', aus_ordner: '/kits/aus_ordner', aus_dateien: '/kits/aus_dateien', pad_bearbeiten: '/kits/pad_bearbeiten', klang_einstellen: '/kits/klang_einstellen', stimmen: '/kits/stimmen' };
+      if (typeof aktion !== 'string' || !Object.hasOwn(route, aktion)) return Promise.resolve({ code: 400, j: { fehler: 'aktion_unbekannt', text: 'aktion must be one of liste, umbenennen, kopie, loeschen, vorhoeren, aus_ordner, aus_dateien, pad_bearbeiten, klang_einstellen, stimmen' } });
       return httpGrund('POST', route[aktion], rest as Json);
     } },
   // journey tours task 2: record the master mix of the studio (the page's REC MIX key); the recorder only reads the core's audio ring
@@ -523,7 +525,12 @@ export const WERKZEUGE_PROJ: Werkzeug[] = [
     + 'A candidate may change values and on/off of existing stages, send levels, faders, pan and hall values, and may add an insert stage or a return; '
     + 'it may also swap the instrument of an instrument track (spur_aendern with geraet: another Baukasten graph, a preset or the kit of a kit track): the place then plays a copy of the track with the other instrument, '
     + 'at the loudness of A, and the project is not changed until waehlen writes exactly that device change; '
-    + 'it is refused when it removes or reorders stages or changes notes, clips, tempo or routing, or swaps a host instrument (Surge, plugin) or an instrument that a stage of another strip is keyed to or that a follower listens to, and the place then says why. '
+    + 'a candidate may also change the notes of ONE instrument track (noten_aendern, noten_loeschen, noten_neu, clip changes of that track): the place then plays a copy of that track with the new notes (a note variant), '
+    + 'and waehlen writes exactly those note commands; '
+    + 'it is refused when it removes or reorders stages, changes the notes of more than one track, changes clips of an audio or stream track, tempo or routing, or swaps a host instrument (Surge, plugin) or an instrument that a stage of another strip is keyed to or that a follower listens to, and the place then says why. '
+    + 'Melody that goes nowhere ("monotonous", "boring") is a notes problem, not a mix problem: call noten_vorschlag {spur_id, arten?, groove?} first, it answers {kandidaten: [{art, text, befehle}]} for the notes of that track in the loop range, '
+    + 'each candidate ONE move in key (referenz, only with groove = the groove result file of a reference: the pitches of the track keep their order, the onsets, note lengths, micro timing and accents come from the reference bass, text "Rhythm of <name>", for a bass line; a melody track gets it only when arten names it, for a melody legato did better; luft: thin out fast filler notes, legato: longer connected notes, oktave: second half of the phrase an octave away, synkope: anticipate the beats of every second bar, antwort: the repeated second half closes on another tone, akzent: accents on the off-beat 16ths); '
+    + 'then start with up to three of those candidates as they are (text and befehle unchanged). noten_vorschlag does not start a round and does not change the project; refused with kein_projekt, spur_unbekannt, keine_noten (no MIDI notes in the loop range), argument_ungueltig. '
     + 'The knowledge which moves fit which word is in the djk-craft card mix.md. '
     + 'start {kandidaten: [{text, befehle}], grund?}: text is the line the owner reads (at most 80 characters), befehle are the project commands of that candidate (at most 20), grund is the word of the owner. '
     + 'The call waits until the measuring is done (up to 60 s; the answer then still says misst, call lage to wait further). '
@@ -535,7 +542,10 @@ export const WERKZEUGE_PROJ: Werkzeug[] = [
     + 'runde is the number of the round from start or lage; leave it out and the tool reads it for you. '
     + 'Refusals as a tool error {fehler, text}, among them keine_runde (404), kandidaten_leer, platz_abgelehnt, platz_leer, runde_veraltet, kein_projekt, host_insert_echtzeit, regler_abgelehnt, ki_gestoppt, rev_veraltet, argument_ungueltig.',
     inputSchema: { type: 'object', required: ['aktion'], properties: {
-      aktion: { type: 'string', enum: ['start', 'lage', 'hoeren', 'waehlen', 'ende'] },
+      aktion: { type: 'string', enum: ['start', 'lage', 'hoeren', 'waehlen', 'ende', 'noten_vorschlag'] },
+      spur_id: { type: 'string', description: 'noten_vorschlag: the instrument track whose notes the candidates change' },
+      groove: { type: 'string', description: 'noten_vorschlag: absolute path of a groove result file of the studio (analyse_referenz groove); adds the move referenz' },
+      arten: { type: 'array', minItems: 1, items: { type: 'string', enum: ['referenz', 'luft', 'legato', 'oktave', 'synkope', 'antwort', 'akzent'] }, description: 'noten_vorschlag: only these moves (default: every move that changes something, at most 6)' },
       kandidaten: { type: 'array', minItems: 1, maxItems: 3, description: 'start: one to three candidates for the places B, C and D',
         items: { type: 'object', required: ['text', 'befehle'], properties: { text: { type: 'string', maxLength: 80, description: 'the line the owner reads' },
           befehle: { type: 'array', maxItems: 20, items: { type: 'object' }, description: 'project commands of this candidate, as proj_aendern takes them' } } } },
@@ -587,7 +597,13 @@ export const WERKZEUGE_PROJ: Werkzeug[] = [
           return e.code === 200 ? { code: 200, j: { label: pl.label, rev: (w.j as { rev?: unknown }).rev } as Json } : e;
         }
         case 'ende': return http('POST', '/proj/mix/ende', {});
-        default: return fehlt('aktion must be start, lage, hoeren, waehlen or ende');
+        case 'noten_vorschlag': {
+          if (typeof p.spur_id !== 'string' || p.spur_id === '') return fehlt('spur_id is required');
+          if (p.arten !== undefined && !Array.isArray(p.arten)) return fehlt('arten must be a list');
+          if (p.groove !== undefined && typeof p.groove !== 'string') return fehlt('groove must be a path string');
+          return http('POST', '/proj/mix/noten_vorschlag', { spur_id: p.spur_id, ...nur('arten', 'groove') });
+        }
+        default: return fehlt('aktion must be start, lage, hoeren, waehlen, ende or noten_vorschlag');
       }
     } },
   // Paket 1.13 Slice 7: merge selected tracks into one new audio track by an isolated render (one undo step)

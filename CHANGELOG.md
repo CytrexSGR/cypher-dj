@@ -3,6 +3,40 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-02, late evening, thirty-fifth update (source only, no new package)
+
+**Live**
+- SEQ scenes: the mute rows of a scene now go out one fade ahead of the bar, so the entering pattern plays its first
+  beat instead of coming in late.
+- Metronome: it is muted only while the check click runs, no longer by check mode alone.
+- Isolate band roll glides in and out, takes its cycle length only at cycle boundaries, and carries on when engaged
+  again during the release glide.
+
+**Sound**
+- Modular LFO: the phase is kept in double precision (audible change). Before, a slow free LFO drifted: a 0.01 Hz
+  sweep wrapped after 108 s instead of 100 s, and below about 0.0014 Hz the phase stalled.
+- Kits can be tuned to a key (`kits stimmen`, `POST /kits/stimmen`); gliding kicks are tuned in the window the
+  render actually plays and land within 1 to 35 cents.
+
+**Production**
+- FIND SOUND matches levels on K-weighted loudness (BS.1770) instead of RMS. A place the level match cannot make up
+  within 1 dB gets a narrower step or is dropped. A knob at the end of its range (Sub at 0) is tried in the first
+  pass, so a coarse first round finds it. A place repeated from an easier level comes last and is marked max.
+- Mix round: note proposals (`noten_vorschlag`) join the variants, with a move toward a reference groove. By default
+  the reference rhythm applies to bass tracks only; a melody gets it only when named. Drum tracks get only note
+  moves that keep the pitch.
+- The ANALYZE window and the strip analysis with a reference comparison are part of 1.0 now, checked by a step of
+  the production journey (J3).
+- Dock: the TRACKS, GROUPS and EFFECTS rows fade out at the MASTER column, so a cut card reads as "more to the
+  right" instead of looking covered.
+
+**Measured, not shipped**
+- Chords from stems and song sections from stem presence were each measured on a fresh set of tracks; the verdict
+  for both was not to ship them.
+
+Checked: the scene and metronome fixes were measured in the running studio. FIND SOUND was measured on a test
+instance and not yet heard.
+
 ## 2026-12-02, evening, thirty-fourth update (source only, no new package)
 
 **Content model**

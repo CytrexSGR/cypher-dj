@@ -3,7 +3,7 @@
 Steps: j3.neu, j3.midi, j3.midi_live (SKIP), j3.instrument, j3.surge, j3.audio, j3.eingang (SKIP), j3.warp, j3.mix, j3.version,
 j3.export, j3.datei. Then the extension (1.0 features, each measured in an exported file or read back from the project):
 j3.midi_export, j3.einsammeln, j3.relink, j3.undo, j3.zip work on the project made above; j3.auto, j3.eq, j3.komp, j3.hall, j3.saett,
-j3.limiter, j3.pdc, j3.take, j3.rack, j3.plugin, j3.zusammen, j3.resample each build a small project of their own with a controlled source (j3.take SKIPs while no sound source
+j3.limiter, j3.pdc, j3.take, j3.rack, j3.plugin, j3.zusammen, j3.resample, j3.analyse each build a small project of their own with a controlled source (j3.take SKIPs while no sound source
 exists that a production project can record, see `j3_take`; j3.plugin SKIPs without Carla or the LSP limiter plugin). `CYPHERDJ_TOUR_J3_SCHRITTE` (comma list of extension step ids, absent = all) runs only
 the named extension steps after the base steps.
 Two shortenings are named on purpose (they are SKIP steps or noted in the step values and in the manual chapter): audio comes from an offline bounce of the MIDI track instead of an input recording, MIDI comes from a file the tour writes
@@ -23,7 +23,7 @@ import zipfile
 from pathlib import Path
 
 from . import runner as laeufer
-from . import j3_plugin, j3_rack, j3_take
+from . import j3_analysis as j3_analyse, j3_plugin, j3_rack, j3_take
 from .j3_effects import (  # noqa: F401  (re-exported: the tests use them as j3.<name>)
     FX_QUELLE, _noten_dicht, _fx_projekt, _fx_export, _fx_insert, _auto, _eq, _komp, _hall, _saett, _limiter, _pdc, _mixdown,
 )
@@ -738,7 +738,8 @@ ERWEITERUNG = (("j3.midi_export", _midi_export), ("j3.einsammeln", _einsammeln),
                ("j3.rack", lambda t, h, z: j3_rack.rack(t, h, z)),
                ("j3.plugin", lambda t, h, z: j3_plugin.plugin(t, h, z)),
                ("j3.zusammen", lambda t, h, z: _mixdown().zusammen(t, h, z)),   # imported on first use: j3_mixdown reads J3.STILLE_DB at import
-               ("j3.resample", lambda t, h, z: _mixdown().resample(t, h, z)))
+               ("j3.resample", lambda t, h, z: _mixdown().resample(t, h, z)),
+               ("j3.analyse", lambda t, h, z: j3_analyse.analyse(t, h, z)))
 
 
 def gewaehlte_schritte():

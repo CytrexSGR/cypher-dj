@@ -302,13 +302,13 @@ class Kern {
   // Erster Zyklus einer fortgesetzten Generation, vor zyklus(): Kern-Sample auf den Anker setzen und /e/neustart als
   // erstes Ereignis dieser Generation melden (§4.1).
   void fortsetzen(int64_t sample) noexcept;
-  // Prüfsignal auf dem Cue (check_cue.h); nur mit --pruefmodus und --pruef-cue.
-  void setze_pruef_cue(bool an) { pruef_cue_ = an; }
-  // Scheibe 25, Befund B7 aus 18: nur ein Kern im Prüfmodus übernimmt eingeschaltete Prüfklicks aus dem Neustart-Zustand.
-  // Vorgabe aus (fail-safe); main.cpp setzt ihn vor dem Lesen des Zustands, die Offline-Tests (core25.h) setzen an.
+  // Prüfsignal auf dem Cue (check_cue.h); nur mit --pruefmodus und --pruef-cue. Sperrt das Metronom nur, solange er läuft.
+  void setze_pruef_cue(bool an) { pruef_cue_ = an; arr_->sperre_metronom(pruefmodus_ && pruef_cue_); }
+  bool metronom_gesperrt() const noexcept { return arr_->metronom_gesperrt(); }
+  // Scheibe 25, B7: nur ein Kern im Prüfmodus übernimmt Prüfklicks aus dem Neustart-Zustand; Vorgabe aus, main.cpp setzt ihn vorher.
   void setze_pruefmodus(bool an) {
     pruefmodus_ = an;
-    arr_->sperre_metronom(an);   // D1 K1 (Spec 2.6): im Prüfmodus klingt das Metronom nie (Prüfklick bleibt ungestört)
+    arr_->sperre_metronom(pruefmodus_ && pruef_cue_);   // D1 K1 (Spec 2.6): nur der laufende Prüfklick sperrt das Metronom; Prüfmodus allein nicht (Befund Abnahme 2026-12-02)
   }
   // Scheibe 25: Güte des DJ-Filters aller 18 Kanalzüge (kern.toml filter_guete, A27 Weg a). Nicht im Callback.
   void setze_filter_guete(double q) {

@@ -97,9 +97,12 @@ function ohneZusatz(a: Projekt, p: Projekt): Projekt {
   q.returns = (q.returns ?? []).filter((r) => aRet.has(r.id));
   if (q.returns.length === 0) delete q.returns;
   const sa = strangMap(a);
-  for (const s of q.spuren) {   // a changed device is built as a variant strip of the union, so it is not compared with A
+  for (const s of q.spuren) {   // a changed device, clips or MIDI chain are built as a variant strip of the union, so they are not compared with A
     const alt = a.spuren.find((x) => x.id === s.id);
-    if (alt?.geraet !== undefined && s.geraet !== undefined && !isDeepStrictEqual(alt.geraet, s.geraet)) s.geraet = structuredClone(alt.geraet);
+    if (!alt || !kannVariante(alt, s) || !variantGeaendert(alt, s)) continue;
+    s.geraet = structuredClone(alt.geraet);
+    s.clips = structuredClone(alt.clips);
+    if (alt.midi !== undefined) s.midi = structuredClone(alt.midi); else delete s.midi;
   }
   for (const { strang, strangId } of alleStraenge(q)) {
     const ids = new Set(kettenIds(sa.get(strangId)));
@@ -111,12 +114,17 @@ function ohneZusatz(a: Projekt, p: Projekt): Projekt {
 }
 
 // --- instrument variants ------------------------------------------------------------------------------------------------------------------
-/** The tracks of A whose device the candidate `p` changes: A's track and the candidate's. */
+/** Can the track change as a variant at all (an instrument track with a device in both)? */
+const kannVariante = (alt: Spur, neu: Spur): boolean => alt.art === 'instrument' && alt.geraet !== undefined && neu.geraet !== undefined;
+/** Does the candidate's track differ from A's in what a variant carries: the device, the MIDI clips (notes, lengths, loop) or the MIDI stage chain? */
+const variantGeaendert = (alt: Spur, neu: Spur): boolean =>
+  !isDeepStrictEqual(alt.geraet, neu.geraet) || !isDeepStrictEqual(alt.clips, neu.clips) || !isDeepStrictEqual(alt.midi, neu.midi);
+/** The tracks of A whose device, clips or MIDI chain the candidate `p` changes: A's track and the candidate's. */
 function wechselVon(a: Projekt, p: Projekt): { alt: Spur; neu: Spur }[] {
   const aus: { alt: Spur; neu: Spur }[] = [];
   for (const alt of a.spuren) {
     const neu = p.spuren.find((x) => x.id === alt.id);
-    if (neu && !isDeepStrictEqual(alt.geraet, neu.geraet)) aus.push({ alt, neu });
+    if (neu && variantGeaendert(alt, neu)) aus.push({ alt, neu });
   }
   return aus;
 }
@@ -124,7 +132,11 @@ function wechselVon(a: Projekt, p: Projekt): { alt: Spur; neu: Spur }[] {
 /** Why the device change of track `alt` to the device of `neu` cannot be heard as a variant strip; null = it can. */
 function varianteGrund(a: Projekt, alt: Spur, neu: Spur): string | null {
   const id = alt.id;
-  if (alt.art !== 'instrument' || alt.geraet === undefined || neu.geraet === undefined) return `the device of ${id} changes and it is no instrument track`;
+  if (!kannVariante(alt, neu)) {
+    return !isDeepStrictEqual(alt.clips, neu.clips) && alt.art !== 'instrument'
+      ? `the clips of ${id} change and it is no instrument track (${alt.art}): only notes of an instrument track can be heard as a variant`
+      : `the device of ${id} changes and it is no instrument track`;
+  }
   if (wirtSlots(alt).length > 0 || wirtSlots(neu).length > 0) return `${id}: a host instrument (Surge, plugin) cannot be rendered offline as a variant`;
   if (alt.rack !== undefined) return `${id} carries a rack of stage macros: its instrument cannot be heard as a variant`;
   if (alt.freeze !== undefined && alt.freeze !== null) return `${id} is frozen`;
@@ -137,7 +149,11 @@ function varianteGrund(a: Projekt, alt: Spur, neu: Spur): string | null {
       || (grp !== undefined && insert.key?.quelle === 'grp' && insert.key.nr === grp);
     if (key) return `a stage of ${traeger} is keyed to ${id} (key): a variant strip would not feed it`;
   }
-  for (const m of a.modulatoren ?? []) if (m.ziele.some((z) => z.strang_id === id)) return `the modulator ${m.id} drives ${id}`;
+  // a modulator of the track drives the copy too (baueVariante adds the targets); only with another device its knob numbers mean other knobs
+  const geraetNeu = !isDeepStrictEqual(alt.geraet, neu.geraet);
+  for (const m of a.modulatoren ?? []) {
+    if (geraetNeu && m.ziele.some((z) => z.strang_id === id)) return `the modulator ${m.id} drives ${id} and its device changes`;
+  }
   // a follower listens to the raw signal of its source track: that is the muted original, not the variant
   const folger = (a.modulatoren ?? []).find((m) => m.art === 'folger' && m.quelle === id);
   if (folger) return `the follower ${folger.id} listens to ${id}: a variant strip would not feed it`;
@@ -155,9 +171,15 @@ function baueVariante(u: Projekt, alt: Spur, neu: Spur, platz: string): { id: st
   v.nr = nrMax < 128 ? nrMax + 1 : [...Array(128).keys()].map((i) => i + 1).find((n) => !nrBelegt.has(n)) ?? 129;
   v.name = `${alt.name} (${platz})`.slice(0, 48);
   v.geraet = structuredClone(neu.geraet);
+  if (neu.midi !== undefined) v.midi = structuredClone(neu.midi); else delete v.midi;
   v.mute = true; v.solo = false;
   for (const f of ['stammbaum', 'aufnahme', 'takes', 'freeze'] as const) delete v[f];
-  v.clips = v.clips.map((c) => ({ ...c, id: neueId(u, 'clip') }));
+  // the candidate's clips with new ids; a linked pattern (`verbund`) is dropped on the copy, else the copy would be a member of the original's pattern
+  v.clips = structuredClone(neu.clips).map((c) => {
+    const k = { ...c, id: neueId(u, 'clip') };
+    if (k.art === 'midi') delete (k as { verbund?: string }).verbund;
+    return k;
+  });
   const stufen = new Map<string, string>();
   const eigene: Insert[] = [];
   for (const st of v.inserts ?? []) {
@@ -176,6 +198,14 @@ function baueVariante(u: Projekt, alt: Spur, neu: Spur, platz: string): { id: st
     })) as Lane[];
   }
   u.spuren.push(v);
+  // every modulator that drives A's track drives the copy the same way (same phase), so a note variant keeps its movement
+  for (const m of u.modulatoren ?? []) {
+    const dazu = m.ziele.filter((z) => z.strang_id === alt.id).map((z) => ({
+      ...structuredClone(z), strang_id: v.id,
+      ziel: String(z.ziel).replace(/^insert\.([^.]+)\./, (_m, i: string) => `insert.${stufen.get(i) ?? i}.`),
+    }));
+    if (dazu.length) m.ziele = [...m.ziele, ...dazu] as typeof m.ziele;
+  }
   const f = pruefeFehler(u);
   if (f !== null) return kette(`no room for a variant of ${alt.id}: ${f}`);
   return { id: v.id, stufen };
@@ -207,8 +237,25 @@ export function pruefeKandidat(a: Projekt, p: Projekt, opt: { stufen?: boolean }
       if (!aIds.has(i.id) && !ZUSATZ_ARTEN.includes(i.art)) return nein(`a ${i.art} stage cannot be heard as an addition (${id})`);
     }
   }
-  // (4) nothing but controls and added stages differs
-  if (vergleiche(a, ohneZusatz(a, p)).betrifft_wiedergabe) return nein('the candidate changes more than controls and added stages');
+  // (4) nothing but controls and added stages differs; notes of ONE instrument track are a variant strip, anything else in the clips is refused
+  if (vergleiche(a, ohneZusatz(a, p)).betrifft_wiedergabe) {
+    for (const s of a.spuren) {
+      const x = p.spuren.find((y) => y.id === s.id);
+      if (x && s.art !== 'instrument' && !isDeepStrictEqual(s.clips, x.clips)) {
+        return nein(varianteGrund(a, s, x) ?? 'the clips of an audio or stream track change');
+      }
+    }
+    return nein('the candidate changes more than controls and added stages');
+  }
+  // notes of more than one track change: one variant strip per candidate and track would need a copy of each, and a linked pattern spans clips
+  const notenSpuren = a.spuren.filter((s) => { const x = p.spuren.find((y) => y.id === s.id); return !!x && !isDeepStrictEqual(s.clips, x.clips); });
+  if (notenSpuren.length > 1) {
+    const verbund = notenSpuren.some((s) => [...s.clips, ...(p.spuren.find((y) => y.id === s.id)?.clips ?? [])]
+      .some((c) => c.art === 'midi' && c.verbund !== undefined));
+    const ids = notenSpuren.map((s) => s.id).join(', ');
+    return nein(`the notes of ${notenSpuren.length} tracks change (${ids}): only the notes of one track can be heard as a variant`
+      + (verbund ? '; a linked pattern (verbund) that spans tracks lands here' : ''));
+  }
   // (5) PD3 step rows of a sounding stage, PD4 controls that a lane or a modulator drives
   if (stufen) {
     for (const [id, as] of sa) {
@@ -222,10 +269,10 @@ export function pruefeKandidat(a: Projekt, p: Projekt, opt: { stufen?: boolean }
   }
   const lane = automationTreffer(a, p);
   if (lane !== null) return { grund: 'automation', text: lane, befehl_index: null };
-  // (6) a changed device of an instrument track is an instrument variant (a copy of the track in the union); no other change of a device is heard
+  // (6) a changed device, clips or MIDI chain of an instrument track is a variant (a copy of the track in the union); no other change of a device is heard
   for (const s of a.spuren) {
     const x = sp.get(s.id) as typeof s;
-    if (isDeepStrictEqual(s.geraet, x.geraet)) continue;
+    if (!variantGeaendert(s, x)) continue;
     const grund = varianteGrund(a, s, x);
     if (grund !== null) return nein(grund);
   }

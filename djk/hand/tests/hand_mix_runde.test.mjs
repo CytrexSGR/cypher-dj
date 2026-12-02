@@ -127,20 +127,38 @@ test('missing or wrong arguments are refused without a request', async (t) => {
   assert.equal(gesehen.length, 0);
 });
 
+test('noten_vorschlag posts the track and the moves and answers the candidates; wrong arguments are refused without a request', async (t) => {
+  const ANT = { kandidaten: [{ art: 'legato', text: 'Longer, connected notes', befehle: [{ befehl: 'noten_aendern', clip_id: 'c1', noten: [{ id: 'n1', laenge: 1 }] }] }] };
+  const { c, gesehen } = await verbinde(t, () => [200, ANT]);
+  const r = await runde(c, { aktion: 'noten_vorschlag', spur_id: 's1', arten: ['legato', 'luft'] });
+  assert.ok(!r.isError, text(r).slice(0, 300));
+  assert.deepEqual(JSON.parse(text(r)), ANT);
+  assert.deepEqual(gesehen.map((e) => [e.methode, e.pfad, e.koerper]), [['POST', '/proj/mix/noten_vorschlag', { spur_id: 's1', arten: ['legato', 'luft'] }]]);
+  await runde(c, { aktion: 'noten_vorschlag', spur_id: 's2' });
+  assert.deepEqual(gesehen[1].koerper, { spur_id: 's2' });
+  for (const args of [{ aktion: 'noten_vorschlag' }, { aktion: 'noten_vorschlag', spur_id: '' }, { aktion: 'noten_vorschlag', spur_id: 's1', arten: 'luft' }]) {
+    const x = await runde(c, args);
+    assert.equal(x.isError, true, JSON.stringify(args));
+    assert.match(text(x), /argument_ungueltig/);
+  }
+  assert.equal(gesehen.length, 2);
+});
+
 test('the schema, the description and the class table', async (t) => {
   const { c } = await verbinde(t, () => [200, {}]);
   const x = (await c.listTools()).tools.find((y) => y.name === 'mix_runde');
   assert.ok(x, 'mix_runde is listed');
   assert.deepEqual(x.inputSchema.required, ['aktion']);
   const aktionen = x.inputSchema.properties.aktion.enum;
-  assert.deepEqual(aktionen, ['start', 'lage', 'hoeren', 'waehlen', 'ende']);
-  assert.deepEqual(Object.keys(x.inputSchema.properties).sort(), ['aktion', 'grund', 'kandidaten', 'platz', 'runde', 'vergleich']);
-  for (const wort of ['send levels', 'faders', 'pan', 'insert stage', 'return', 'removes or reorders stages', 'notes', 'tempo', 'routing', 'instrument', 'up to 60 s', 'mix.md']) {
+  assert.deepEqual(aktionen, ['start', 'lage', 'hoeren', 'waehlen', 'ende', 'noten_vorschlag']);
+  assert.deepEqual(Object.keys(x.inputSchema.properties).sort(), ['aktion', 'arten', 'groove', 'grund', 'kandidaten', 'platz', 'runde', 'spur_id', 'vergleich']);
+  for (const wort of ['send levels', 'faders', 'pan', 'insert stage', 'return', 'removes or reorders stages', 'notes', 'ONE instrument track', 'noten_vorschlag', 'note variant', 'tempo', 'routing', 'instrument', 'up to 60 s', 'mix.md']) {
     assert.ok(x.description.includes(wort), `the description names ${wort}`);
   }
   const k = HAND_KLASSEN.mix_runde;
   assert.ok(k, 'mix_runde has a class');
   for (const a of aktionen) assert.ok((k.aktionen?.[a] ?? k).stufe, `class for ${a}`);
   assert.equal((k.aktionen?.lage ?? k).stufe, 'lesen');
+  assert.equal((k.aktionen?.noten_vorschlag ?? k).stufe, 'lesen');
   for (const a of ['start', 'hoeren', 'waehlen', 'ende']) assert.equal((k.aktionen?.[a] ?? k).stufe, 'schreiben', a);
 });

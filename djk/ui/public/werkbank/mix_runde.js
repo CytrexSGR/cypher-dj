@@ -15,7 +15,7 @@ const TEXT = {
   vergleichTitel: 'Alternate between A and the selected place, one bar each, on the bar line (the transport must run; key c)',
   leise: 'not audible', gespielt: 'played',
   veraltet: 'The mix changed; ask for a new round.', befehl: 'command', gleichWie: 'sounds like',
-  hinweise: { true_peak: 'peaks over -1 dBTP', mono_tief: 'bass out of phase', pegel_ungeglichen: 'not level matched' },
+  hinweise: { true_peak: 'peaks over -1 dBTP', mono_tief: 'bass out of phase', pegel_ungeglichen: 'not level matched', noten_ausserhalb: 'changed notes lie outside the range' },
   verworfen: 'The project changed meanwhile: the pick was not written. Ask Cypher for a new round.',
   abgelehnt: 'The project refused the pick: it was not written. The round stays open.',
 };

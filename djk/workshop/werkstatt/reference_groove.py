@@ -3,7 +3,9 @@
 From the drum and bass stem (plus optional other / vocals) and the beat list of the track it reads off what a producer needs to rebuild the feel:
   - structure per bar (which stems carry energy) and the sections intro / drop / break / drums / outro,
   - the drum pattern of a window on the 16th grid in four bands (kick, clap, hats, perc) with micro timing,
-  - swing over the hit steps only, the kick fundamental, and the bass notes per 16th with micro timing, length and velocity.
+  - swing over the hit steps only, the kick fundamental, and the bass notes per 16th with micro timing, length and velocity,
+  - from version 2 the melody notes (`melodie.noten`, same shape as `bass.noten`): one voice from the first of the other / vocals / piano
+    stems that carries a line in the window (SwiftF0 + YIN curve of werkstatt.noten_netz, cut into notes here).
 
 Micro timing has a zero point: the 16th grid of every bar is moved by the median kick onset of that bar (kick_messer.einsaetze), so all
 `mikro_ms` are relative to the kick, not to the beat card. Without a kick the raster is the zero point (`anker` = "raster").
@@ -14,7 +16,7 @@ Memory: the structure runs block by block in float32 with a causal filter (no wh
 window (a few bars plus 1 s each side).
 
 Command line:
-  python -m werkstatt.reference_groove --stem drums=WAV --stem bass=WAV [--stem other=WAV] [--stem vocals=WAV]
+  python -m werkstatt.reference_groove --stem drums=WAV --stem bass=WAV [--stem other=WAV] [--stem vocals=WAV] [--stem piano=WAV]
       --raster RASTER.json --aus GROOVE.json [--fenster-takt N] [--bass-takte K]
   RASTER.json = {"beats_s": [s0, s1, ...], "beat0": k0}: stem-file seconds of consecutive integer clip beats k0, k0+1, ...;
   a bar starts at every k with k % 4 == 0.
@@ -32,7 +34,7 @@ from scipy import signal
 
 from werkstatt import fa, kick_meter as kick_messer
 
-VERSION = 1
+VERSION = 2          # 2: melodie.noten (one-voice notes of the other / vocals / piano stem)
 SR = fa.SR
 
 # --- structure ---------------------------------------------------------------------------------------------------------
@@ -78,6 +80,16 @@ BASS_ANSATZ_S = 0.010                # window of the power curve for the onset t
 BASS_ANSATZ_ANTEIL = 0.20            # onset = where the power has risen this share (10 ms window = one power ripple of a 50 Hz sine; 50 % lands ~6 ms late)
 BASS_ANSTIEG = 1.3                   # a real attack lifts the envelope: top within 40 ms after the onset at least this much above the level just before it
 BASS_LEISE = 1e-4                    # peak below this: the bass is silent
+
+# --- melody (one voice, from the first of these stems that yields notes in the window) ---------------------------------
+MELODIE_STEMS = ("other", "vocals", "piano")
+MELODIE_MIN_NOTEN = 4                # fewer notes in the window: the stem carries no melody, the next stem is tried
+MELODIE_GLATT = 7                    # frames of the median filter over the pitch curve (hop 256 = 5.3 ms): 37 ms
+MELODIE_LUECKE = 4                   # unvoiced frames that do not end a note
+MELODIE_MIN_FR = 5                   # a pitch segment shorter than this many frames is merged into its neighbour (26 ms)
+MELODIE_SPLIT_ANSTIEG = 2.0          # a same-pitch note is split where the envelope rises to this multiple of its recent minimum
+MELODIE_SPLIT_ABSTAND_FR = 15        # ... but not earlier than this after the start of the note (80 ms)
+MELODIE_ANSATZ_ANTEIL = 0.20         # onset = where the envelope reaches this share of its peak (as the bass)
 
 
 class Fehler(Exception):
@@ -426,6 +438,115 @@ def _bass_zeilen(noten, takte):
     return zeilen
 
 
+# =================================================================================================================== melody
+def _melodie_stuecke(f0, env):
+    """One voice from a pitch curve (cents, 0 = unvoiced) and an envelope of the same frames: list of (first frame, end frame, MIDI pitch).
+    Voiced runs (gaps up to MELODIE_LUECKE frames bridged) are median filtered, cut where the rounded pitch changes (segments shorter than
+    MELODIE_MIN_FR join their longer neighbour), and a same-pitch run is cut where the envelope jumps up again (a repeated note)."""
+    stimmhaft = f0 > 0
+    n = len(f0)
+    laeufe, i = [], 0
+    while i < n:
+        if not stimmhaft[i]:
+            i += 1
+            continue
+        j, letzt = i, i
+        while j < n and (stimmhaft[j] or j - letzt <= MELODIE_LUECKE):
+            if stimmhaft[j]:
+                letzt = j
+            j += 1
+        laeufe.append((i, letzt + 1))
+        i = letzt + 1 + MELODIE_LUECKE + 1
+    stuecke = []
+    for a, z in laeufe:
+        idx = np.arange(a, z)
+        m = np.interp(idx, idx[stimmhaft[a:z]], f0[a:z][stimmhaft[a:z]]) / 100.0
+        m = signal.medfilt(m, MELODIE_GLATT if len(m) >= MELODIE_GLATT else 1)
+        q = np.round(m).astype(int)
+        seg = []                                            # run length encoding [start, end, pitch]
+        for k, v in enumerate(q):
+            if seg and seg[-1][2] == v:
+                seg[-1][1] = k + 1
+            else:
+                seg.append([k, k + 1, int(v)])
+        while len(seg) > 1:
+            kurz_i = [k for k, g in enumerate(seg) if g[1] - g[0] < MELODIE_MIN_FR]
+            if not kurz_i:
+                break
+            k = min(kurz_i, key=lambda k: seg[k][1] - seg[k][0])
+            nb = [d for d in (k - 1, k + 1) if 0 <= d < len(seg)]
+            d = max(nb, key=lambda d: seg[d][1] - seg[d][0])
+            lo, hi = min(k, d), max(k, d)
+            seg[lo:hi + 1] = [[seg[lo][0], seg[hi][1], seg[d][2]]]
+            ok = [seg[0]]
+            for g in seg[1:]:
+                if g[2] == ok[-1][2]:
+                    ok[-1][1] = g[1]
+                else:
+                    ok.append(g)
+            seg = ok
+        for s0, s1, ton in seg:
+            start = a + s0
+            for k in range(a + s0 + MELODIE_SPLIT_ABSTAND_FR, a + s1):
+                if k - start >= MELODIE_SPLIT_ABSTAND_FR and env[k] >= MELODIE_SPLIT_ANSTIEG * max(float(env[max(start, k - 8):k].min()), 1e-9) \
+                        and env[k] >= env[k - 1]:
+                    stuecke.append((start, k, ton))
+                    start = k
+            stuecke.append((start, a + s1, ton))
+    return stuecke
+
+
+def _melodie_noten(x, bar_beats, off_bar, bar0):
+    """One-voice notes of the window from one stem (the SwiftF0 + YIN pitch curve of werkstatt.noten_netz, cut by _melodie_stuecke), in the
+    shape of the bass notes: takt, beat (16th grid), ton, name, laenge (beats), versatz_ms against the kick-anchored grid, vel.
+    Onset = the first frame of the note, moved back to where the envelope reaches MELODIE_ANSATZ_ANTEIL of its peak (at most 10 frames earlier)."""
+    from werkstatt import notes_net as noten_netz
+    hop = noten_netz.HOP
+    f0, _ = noten_netz.swiftf0_yin(x.astype(np.float32), SR)
+    n = len(f0)
+    # envelope per frame: RMS over 2 hops around the frame centre
+    e2 = np.concatenate([[0.0], np.cumsum(x.astype(np.float64) ** 2)])
+    c = np.arange(n) * hop
+    a, z = np.clip(c - hop, 0, len(x)), np.clip(c + hop, 0, len(x))
+    env = np.sqrt((e2[z] - e2[a]) / np.maximum(1, z - a))
+    stuecke = _melodie_stuecke(f0, env)
+    if not stuecke:
+        return []
+    grid = np.concatenate([_schritt_zeiten(b5) + off_bar[j] for j, b5 in enumerate(bar_beats)])
+    schritt = np.array([(b5[4] - b5[0]) / 16.0 for b5 in bar_beats for _ in range(16)])
+    roh, vorher_ende = [], 0
+    for s0, s1, ton in sorted(stuecke):
+        gipfel = float(env[s0:min(s1, s0 + 12)].max())
+        k = s0
+        for kk in range(max(vorher_ende, s0 - 10), s0 + 1):         # never back into the sound of the note before
+            if env[kk] >= MELODIE_ANSATZ_ANTEIL * gipfel:
+                k = kk
+                break
+        vorher_ende = s1
+        t = k * hop / SR
+        i = int(np.argmin(np.abs(grid - t)))
+        if abs(grid[i] - t) > 0.5 * schritt[i] + 1e-9 or (i in (0, len(grid) - 1) and abs(grid[i] - t) > 0.5 * schritt[i]):
+            continue
+        roh.append({"i": i, "t": t, "ton": int(ton), "ende": s1 * hop / SR, "versatz_ms": (t - grid[i]) * 1000.0,
+                    "top": float(env[s0:s1].mean())})
+    roh.sort(key=lambda r: (r["i"], -r["top"]))
+    einzel = []
+    for r in roh:                                            # two onsets on one 16th: the louder (first in this order) stays
+        if not einzel or einzel[-1]["i"] != r["i"]:
+            einzel.append(r)
+    gross = max(r["top"] for r in einzel) or 1.0
+    out = []
+    for j, r in enumerate(einzel):
+        beat_s = (bar_beats[r["i"] // 16][4] - bar_beats[r["i"] // 16][0]) / 4.0
+        lg = max(BASS_SCHRITT, round((r["ende"] - r["t"]) / beat_s / BASS_SCHRITT) * BASS_SCHRITT)
+        if j + 1 < len(einzel):
+            lg = min(lg, max(BASS_SCHRITT, (einzel[j + 1]["i"] - r["i"]) * BASS_SCHRITT))
+        out.append({"takt": bar0 + r["i"] // 16 + 1, "beat": (r["i"] % 16) / 4.0, "ton": r["ton"], "name": _name(r["ton"]),
+                    "laenge": float(min(lg, 4.0)), "versatz_ms": round(float(r["versatz_ms"]), 1),
+                    "vel": int(np.clip(round(127 * np.sqrt(r["top"] / gross)), 1, 127))})
+    return out
+
+
 # =================================================================================================================== the analysis
 def analysiere(stems, beats, beat0, fenster_takte=FENSTER_TAKTE, bass_takte=BASS_TAKTE):
     """Returns (short answer, full file)."""
@@ -495,6 +616,30 @@ def analysiere(stems, beats, beat0, fenster_takte=FENSTER_TAKTE, bass_takte=BASS
         mik = {f"{p:g}": (int(round(float(np.median(pos[p])))) if p in pos else None) for p in (0.0, 0.25, 0.5, 0.75)}
         bass = {"takte": _bass_zeilen(noten, takte), "mikro_ms": mik}
 
+    # melody: the first of other / vocals / piano with a one-voice line in the window (only when a stem was given)
+    melodie, melodie_grund, mnoten = None, None, []
+    gegeben = [k for k in MELODIE_STEMS if k in stems]
+    if not gegeben:
+        melodie_grund = "stem_fehlt"
+    else:
+        melodie_grund = "keine_melodie"
+        for k in gegeben:
+            x_m = _lies(stems[k], t_a, t_b)
+            if len(x_m) == 0 or float(np.max(np.abs(x_m))) < BASS_LEISE:
+                continue
+            try:
+                kand = _melodie_noten(x_m, bar_beats, off_bar, w0)
+            except Exception as e:                           # no SwiftF0 / onnxruntime: say so, the rest of the file stays valid
+                if type(e).__name__ == "NetzFehlt" or isinstance(e, ImportError):
+                    melodie_grund = "netz_fehlt"
+                    break
+                raise
+            if len(kand) >= MELODIE_MIN_NOTEN:
+                mnoten, melodie_grund = kand, None
+                takte_m = list(range(w0 + 1, w0 + 1 + min(bass_takte, nb)))
+                melodie = {"stem": k, "noten_zahl": len(kand), "takte": _bass_zeilen(kand, takte_m)}
+                break
+
     runde = lambda v: None if v is None else int(round(v))
     kurz = {"status": "ok", "version": VERSION, "tempo_bpm": round(bpm, 2), "takte": n,
             "eins_hinweis": "eins_verdacht" if eins else None,
@@ -510,6 +655,9 @@ def analysiere(stems, beats, beat0, fenster_takte=FENSTER_TAKTE, bass_takte=BASS
     kurz["bass"] = bass
     if bass is None:
         kurz["bass_grund"] = bass_grund
+    kurz["melodie"] = melodie
+    if melodie is None:
+        kurz["melodie_grund"] = melodie_grund
 
     voll = json.loads(json.dumps(kurz))
     voll["schema"] = 1
@@ -525,6 +673,8 @@ def analysiere(stems, beats, beat0, fenster_takte=FENSTER_TAKTE, bass_takte=BASS
         voll["kick"] = kick
     if bass is not None:
         voll["bass"]["noten"] = noten
+    if melodie is not None:
+        voll["melodie"]["noten"] = mnoten
     voll["parameter"] = {"an_db": AN_DB, "schwellen": {"treffer": TREFFER, "x": X_STARK, "swing_mad_ms": SWING_MAD_MS, "still_db": STILL_DB},
                          "version": VERSION}
     return kurz, voll
@@ -548,11 +698,11 @@ def main(argv=None):
         stems = {}
         for s in a.stem:
             name, _, pfad = s.partition("=")
-            if name not in ("drums", "bass", "other", "vocals") or not pfad:
-                raise Fehler("format_falsch", f"--stem {s}: expected drums|bass|other|vocals=WAV")
+            if name not in ("drums", "bass", "other", "vocals", "piano") or not pfad:
+                raise Fehler("format_falsch", f"--stem {s}: expected drums|bass|other|vocals|piano=WAV")
             stems[name] = pfad
         beats, beat0 = _beat_raster(a.raster)
-        for k in [k for k in stems if k in ("other", "vocals")]:
+        for k in [k for k in stems if k in MELODIE_STEMS]:
             try:
                 sf.info(stems[k])
             except Exception:

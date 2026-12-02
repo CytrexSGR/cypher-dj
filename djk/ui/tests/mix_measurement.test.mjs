@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fuehreListeAus } from '../project/commands.ts';
 import { neuesProjekt } from '../project/model.ts';
-import { einStreifen, gleichWie, hinweiseVon, hoerbar, platzWort, streifenPaar } from '../project/mix_measurement.ts';
+import { einStreifen, gleichWie, hinweiseVon, hoerbar, notenPlatz, notenUnterschied, platzWort, streifenPaar } from '../project/mix_measurement.ts';
 import { MIX_PEGEL_HOERBAR_DB } from '../project/mix_runde_contract.ts';
 
 const lauf = (p, b) => fuehreListeAus(p, b, { quelle: 'andreas' }).projekt;
@@ -83,4 +83,38 @@ test('platzWort: master word, else strip word, else louder or quieter', () => {
   assert.equal(platzWort('', { wort: '', pegel_db: 1.5 }), 'louder');
   assert.equal(platzWort('', { wort: '', pegel_db: 1.4 }), '');
   assert.equal(platzWort('', undefined), '');
+});
+
+// --- note variants ----------------------------------------------------------------------------------------------------------------------
+const spurMit = (noten, extra = {}) => ({ id: 's1', art: 'instrument', clips: [{ id: 'c1', art: 'midi', name: 'c', start_beat: 0, laenge_beats: 8, noten, ...extra }] });
+const N = (beat, ton, laenge = 0.5) => ({ id: `n${beat}-${ton}`, beat, ton, laenge, vel: 100 });
+const BASIS = [N(0, 60), N(1, 62), N(2, 64), N(3, 65)];
+test('notenUnterschied: the words, first that fits', () => {
+  const u = (b, von = 0, bis = 8) => notenUnterschied(spurMit(BASIS), spurMit(b), von, bis);
+  assert.deepEqual(u(BASIS), { geaendert: 0, wort: '' });
+  assert.deepEqual(u(BASIS.slice(0, 2)), { geaendert: 2, wort: 'fewer notes' });
+  assert.deepEqual(u([...BASIS, N(3.5, 67)]), { geaendert: 1, wort: 'more notes' });
+  assert.deepEqual(u(BASIS.map((n) => ({ ...n, laenge: 1 }))).wort, 'longer notes');
+  assert.deepEqual(u(BASIS.map((n) => ({ ...n, laenge: 0.25 }))).wort, 'shorter notes');
+  assert.deepEqual(u(BASIS.map((n) => ({ ...n, ton: n.ton + 12 }))), { geaendert: 4, wort: 'higher' });
+  assert.equal(u(BASIS.map((n) => ({ ...n, ton: n.ton - 12 }))).wort, 'lower');
+  assert.deepEqual(u([N(0, 60), N(1.25, 62), N(2, 64), N(3, 65)]), { geaendert: 1, wort: 'new rhythm' });
+  assert.deepEqual(u([N(0, 62), N(1, 60), N(2, 64), N(3, 65)]).wort, 'other notes', 'same count, same lengths, same sum of pitches, other pitches');
+});
+test('notenUnterschied: only notes that sound in the measured range count, a loop is unrolled', () => {
+  const b = [...BASIS.slice(0, 3), N(3, 70)];
+  assert.equal(notenUnterschied(spurMit(BASIS), spurMit(b), 0, 3).geaendert, 0, 'the changed note starts at beat 3, outside [0, 3)');
+  assert.equal(notenUnterschied(spurMit(BASIS), spurMit(b), 3, 4).geaendert, 1);
+  // a loop of 4 beats in a clip of 8: the change at beat 3 sounds again at beat 7
+  assert.equal(notenUnterschied(spurMit(BASIS, { loop_beats: 4 }), spurMit(b, { loop_beats: 4 }), 4, 8).geaendert, 1);
+  assert.equal(notenUnterschied(spurMit(BASIS, { loop_beats: 4 }), spurMit(b, { loop_beats: 4 }), 4, 7).geaendert, 0);
+  // a note behind the loop end never sounds, so changing it changes nothing
+  assert.equal(notenUnterschied(spurMit([...BASIS, N(5, 40)], { loop_beats: 4 }), spurMit([...BASIS, N(5, 41)], { loop_beats: 4 }), 0, 8).geaendert, 0);
+  assert.equal(notenUnterschied(spurMit(BASIS, { ruht: true }), spurMit(BASIS.slice(1), { ruht: true }), 0, 8).geaendert, 0, 'a resting clip plays nothing');
+});
+test('notenPlatz: only a variant whose clips differ has a note measure', () => {
+  const a = { spuren: [spurMit(BASIS)] }, platz = { spuren: [spurMit(BASIS), { ...spurMit(BASIS.slice(0, 2)), id: 's9' }] };
+  assert.deepEqual(notenPlatz(a, platz, [{ von: 's1', nach: 's9' }], 0, 8), { geaendert: 2, wort: 'fewer notes' });
+  assert.equal(notenPlatz(a, { spuren: [spurMit(BASIS), { ...spurMit(BASIS), id: 's9' }] }, [{ von: 's1', nach: 's9' }], 0, 8), null, 'a device-only variant');
+  assert.equal(notenPlatz(a, platz, [], 0, 8), null);
 });

@@ -25,7 +25,7 @@ import { alsAntwort, leseKoerper, type ProjZugang } from './area.ts';
 import { ProjFehler, type Antwort } from './session.ts';
 import { STEMS_CPUS, stemsBefehl } from './stems_run.ts';
 
-export const GROOVE_VERSION = 1;                 // part of the cache key: raise it when the Python module changes its result
+export const GROOVE_VERSION = 2;                 // part of the cache key: raise it when the Python module changes its result
 export const ORDNER_DATEIEN_MAX = 2000;          // audio files of a kick search (the Python module takes at most the same)
 export const ORDNER_TIEFE_MAX = 6;               // sub-folder levels below the folder that was named
 const ORDNER_EINTRAEGE_MAX = 50000;              // directory entries looked at, so a huge tree cannot hold the server
@@ -35,7 +35,7 @@ const ANZAHL_VORGABE = 8;
 const GROOVE_FRIST_MS = 270_000;                 // child time limits, a little below the tool waits of hand_kern (5 and 15 min)
 const KICKS_FRIST_MS = 870_000;
 const AUDIO_ENDUNGEN = new Set(['wav', 'aif', 'aiff', 'flac', 'ogg', 'mp3', 'm4a', 'opus']);
-const STEM_NAMEN = { drums: 'Drums', bass: 'Bass', other: 'Other', vocals: 'Vocals' } as const;
+const STEM_NAMEN = { drums: 'Drums', bass: 'Bass', other: 'Other', vocals: 'Vocals', piano: 'Piano' } as const;
 type StemArt = keyof typeof STEM_NAMEN;
 
 export interface GrooveErgebnis { rc: number | null; zeile: Record<string, unknown> | null; fehl: string }
@@ -219,7 +219,7 @@ export class GrooveAnalyse {
     const { dateien, shas, raster } = this.stemsUndRaster(o.projekt, d.gruppe_id as string, true);
     const rasterRund = raster.beats_s.map((x) => Math.round(x * 1e6));
     const hash = kurzHash(JSON.stringify([rasterRund, raster.beat0,
-      bass, fenster ?? null, shas.other ?? null, shas.vocals ?? null]));
+      bass, fenster ?? null, shas.other ?? null, shas.vocals ?? null, shas.piano ?? null]));
     const schluessel = `${(shas.drums ?? '').slice(0, 16)}-${(shas.bass ?? '').slice(0, 16)}-${hash}-v${GROOVE_VERSION}`;
     const ordner = this.cacheOrdner();
     const voll = path.join(ordner, `${schluessel}.json`), kurzDatei = path.join(ordner, `${schluessel}.kurz.json`);

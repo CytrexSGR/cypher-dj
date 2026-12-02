@@ -8,6 +8,7 @@ import type { Soll } from './mapping.ts';
 import type { Quelle } from '../../project/history.ts';
 import { quittungsFristMs } from './recording_deadline.ts';
 import type { StiftAenderung } from '../../project/commands_helpers.ts';
+import { szenenBlendeBeats } from './szenen_bar.ts';
 
 export type { Quelle } from '../../project/history.ts';             // eine Definition (history.ts), hier für die Aufrufer des Kern-Wegs
 export type Quittung = { status: number; grund: string } | null;
@@ -101,11 +102,15 @@ export class KernWeg {
     return q;
   }
 
-  // SEQ scenes (D5, D12, D13): one /k/teil per mute row, all at the same ab_beat, plan `plan` (not derived from the source), gruppe '', politik 1.
+  // SEQ scenes (D5, D12, D13): one /k/teil per mute row, all at the same ab_beat (the bar `ab` minus the fade lead),
+  // plan `plan` (not derived from the source), gruppe '', politik 1.
   // Resolves with the final receipt per MESSAGE id (status 0 = no receipt); the part number nr is not used.
-  async szenenTeile(plan: string, quelle: Quelle, ab: number, zeilen: readonly { pfad: string; wert: number }[]): Promise<{ id: number; status: number }[]> {
+  async szenenTeile(
+    plan: string, quelle: Quelle, ab: number, zeilen: readonly { pfad: string; wert: number }[],
+  ): Promise<{ id: number; status: number }[]> {
+    const schritt = ab - szenenBlendeBeats(this.bpm());   // the step goes out before the bar so that the mute fade ends on it (szenen_bar.ts)
     const ids = zeilen.map((r) => this.ctx.sende('/k/teil', { quelle, plan, teil: 0,
-      pfad: r.pfad, ab_beat: ab, dauer_beats: 0, nach: r.wert, form: 0, politik: 1, gruppe: '', hoerschein: '' }));
+      pfad: r.pfad, ab_beat: schritt, dauer_beats: 0, nach: r.wert, form: 0, politik: 1, gruppe: '', hoerschein: '' }));
     // the default cap of the wait is 4 s; a bar can lie further ahead at a slow tempo, so the cap follows the distance to ab_beat
     const maxMs = Math.max(0, (ab - this.beat()) * 60000 / this.bpm()) + 2000;
     return Promise.all(ids.map(async (id) => ({ id, status: (await this.ctx.warteQuittung(id, ab, this.bisEnde, maxMs))?.status ?? 0 })));

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { liveAufbau } from './support/live_module.mjs';
 import { alsAntwort } from '../areas/proj/area.ts';
 import { SeqBereich } from '../areas/live/seq.ts';
+import { vorlaufBeats } from '../tempo_ramp.ts';
 import { seqGruppe } from '../project/seq.ts';
 
 const INFO = { art: 'rb338', regler: [], klaenge: [] };
@@ -121,6 +122,17 @@ test('launch sends parts with one shared ab_beat and plan szene; the bar target 
     [`spur/${z.nr('Bass')}/mute`, 1], [`spur/${z.nr('Drums')}/mute`, 0], [`spur/${z.nr('Lead')}/mute`, 1]].sort());
   assert.deepEqual(a.j.wartet, { slot: 0, ziel_beat: e.ab });
   assert.deepEqual(z.seq.szenenStand().j.wartet, { slot: 0, ziel_beat: e.ab });
+});
+
+test('the bar target keeps room for the mute fade lead: a press that leaves only the plain lead moves on one bar', async (t) => {
+  const z = await aufbau(t);
+  await z.setze(false, true, true);
+  await z.szene(0, 'speichern');
+  await z.setze(true, false, true);
+  // bar at core beat 104.37 (offset 0.37, bpm 120); the plain lead (10.7 ms) is just kept, the fade lead (13.3 ms more) is not
+  z.weg.lage.kBeat = 104.37 - vorlaufBeats(120) - 0.001;
+  await z.szene(0, 'starten');
+  assert.ok(Math.abs(z.weg.teile[0].ab - 108.37) < 1e-9, `ab_beat ${z.weg.teile[0].ab}`);
 });
 
 test('model changes at execution, not at press: ONE history entry after the receipts', async (t) => {
