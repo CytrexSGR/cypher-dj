@@ -19,7 +19,7 @@ import {
   MAX_SPUREN, MAX_VARIATIONEN, MAX_ZEILEN, type Marker, type MidiClip, type Note, type PluginZiel, RB_PARAMETER, type Rack,
   type RackGeraet, type Return, SAMPLERATE, SCHLUESSEL_QUELLEN, SHA, SURGE_NAME, SURGE_PARAMETER_MAX, type SchluesselQuelle, type Send,
   type SendZiel, type Spur, TAKE_ID, TAKE_NAME_MAX, TEMPO_MAX, TEMPO_MIN, TRANSPOSE_MAX, TRANSPOSE_MIN, type Take, VARIATION_NAME_MAX,
-  VERBUND_ID, WARP_MODI, WARP_QUELLEN, WIRT_SLOTS, type Warp, ZIEL_BEREICH, type Ziel, type ZielBereich, fxPruefung, ganz, glieder,
+  VERBUND_ID, WARP_MODI, WARP_QUELLEN, WARP_ZIELE, WIRT_SLOTS, type Warp, ZIEL_BEREICH, type Ziel, type ZielBereich, fxPruefung, ganz, glieder,
   insertWertNamen, insertWertParameter, istGeraetZiel, istObjekt, istPatchName, makroFaehig, musterPruefung, passtGeraetZiel, zahl,
 } from './model_types.ts';
 
@@ -79,13 +79,17 @@ export function warpPruefung(w: unknown): { grund: string; text: string } | null
   const ab = (grund: string, text: string) => ({ grund, text });
   if (!istObjekt(w)) return ab('argument_ungueltig', 'warp: Objekt erwartet');
   const pflicht = ['an', 'modus', 'marker', 'versatz_beats', 'quelle', 'transpose_st', 'detune_ct'];
-  for (const k of Object.keys(w)) if (!pflicht.includes(k) && k !== 'eins_unsicher' && k !== 'beats') return ab('argument_unbekannt', `warp.${k}`);
+  const optional = ['eins_unsicher', 'beats', 'ziel'];
+  for (const k of Object.keys(w)) if (!pflicht.includes(k) && !optional.includes(k)) return ab('argument_unbekannt', `warp.${k}`);
   for (const k of pflicht) if (!(k in w)) return ab('argument_ungueltig', `warp.${k}: fehlt`);
   if (typeof w.an !== 'boolean') return ab('argument_ungueltig', 'warp.an: true oder false erwartet');
   if ('eins_unsicher' in w && typeof w.eins_unsicher !== 'boolean') {
     return ab('argument_ungueltig', 'warp.eins_unsicher: true oder false erwartet');
   }
   if ('beats' in w) { const f = beatsPruefung(w.beats); if (f) return f; }
+  if ('ziel' in w && w.ziel !== 'anschlag') {
+    return ab('argument_ungueltig', `warp.ziel: ${WARP_ZIELE.slice(1).join(' | ')} (the default material is the absent field)`);
+  }
   if (!(WARP_MODI as readonly unknown[]).includes(w.modus)) return ab('warp_modus', `warp.modus: ${WARP_MODI.join(' | ')} erwartet`);
   if (!(WARP_QUELLEN as readonly unknown[]).includes(w.quelle)) {
     return ab('argument_ungueltig', `warp.quelle: ${WARP_QUELLEN.join(' | ')} erwartet`);
@@ -613,7 +617,7 @@ export function pruefeInserts(x: unknown, wo: string, erlaubt: boolean): Insert[
   if (x.length > MAX_INSERTS_PRO_STRANG) werfe(wo, `höchstens ${MAX_INSERTS_PRO_STRANG} Stufen`);
   x.forEach((ix, i) => {
     const w = `${wo}[${i}]`;
-    const o = felder(ix, w, ['id', 'art', 'slot', 'an', 'werte'], ['sc', 'key', 'preset', 'plugin', 'zustand', 'latenz_extra', 'graph', 'regler']);
+    const o = felder(ix, w, ['id', 'art', 'slot', 'an', 'werte'], ['sc', 'key', 'preset', 'plugin', 'zustand', 'latenz_extra', 'graph', 'regler', 'linear']);
     if ('preset' in o) presetIdIn(o.preset, `${w}.preset`);
     if (typeof o.id !== 'string' || !ID.test(o.id)) werfe(`${w}.id`, 'ID erwartet');
     if (o.art !== 'host' && !(INSERT_ARTEN_AKTIV as readonly unknown[]).includes(o.art)) {
@@ -623,6 +627,10 @@ export function pruefeInserts(x: unknown, wo: string, erlaubt: boolean): Insert[
     else for (const k of ['plugin', 'zustand', 'latenz_extra', 'regler']) if (k in o) werfe(`${w}.${k}`, 'unbekanntes Feld (nur eine Host-Stufe)');
     zahlIn(o.slot, `${w}.slot`, 1, MAX_INS[o.art as string], true);
     boolean(o.an, `${w}.an`);
+    if ('linear' in o) {   // strand 13 slice 5: a property of an eq stage; false is stored as an absent field
+      if (o.art !== 'eq') werfe(`${w}.linear`, 'unbekanntes Feld (nur eine EQ-Stufe)');
+      if (o.linear !== true) werfe(`${w}.linear`, 'true erwartet (aus = das Feld fehlt)');
+    }
     if (o.art === 'bk') {   // arr-bk: the graph is part of the stage
       if (typeof o.graph !== 'string' || !BK_GRAPH_NAME.test(o.graph)) werfe(`${w}.graph`, 'graph name expected ([a-z0-9_-], 1..32 characters)');
     } else if ('graph' in o) werfe(`${w}.graph`, 'unknown field (only a bk stage carries a graph)');

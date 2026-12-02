@@ -47,8 +47,25 @@ int main() {
     rec(netz, 72, "andreas", 4, "rec9", 2);  // summe 2 ist weder 0 noch 1: ausserhalb_bereich, nichts im Ring
     PRUEF(g.warte("/q", 200) && g.m.werte[0].h == 72 && g.m.werte[2].i == 6 && !std::strcmp(g.s(5), "ausserhalb_bereich"));
     PRUEF(!bef->hole(b));
-    rec(netz, 70, "andreas", 3, "rec2");  // Beats 3 ist nicht 1, 2, 4, 8, 16 oder 32: ausserhalb_bereich, nichts im Ring
+    rec(netz, 70, "andreas", 13, "rec2");  // Beats 13 is not in {1..12, 14, 16, 18, 20, 22, 24, 28, 32}: ausserhalb_bereich, nichts im Ring
     PRUEF(g.warte("/q", 200) && g.m.werte[0].h == 70 && g.m.werte[2].i == 6 && !std::strcmp(g.s(5), "ausserhalb_bereich"));
+    PRUEF(!bef->hole(b));
+    // time signature phase 2: a bar of 3 or 12 beats is a valid REC length now; 17, 33 and 0 stay refused
+    for (int nb : {17, 33, 0}) {
+      rec(netz, 80 + nb, "andreas", nb, "recx");
+      PRUEF(g.warte("/q", 200) && g.m.werte[0].h == 80 + nb && g.m.werte[2].i == 6 && !std::strcmp(g.s(5), "ausserhalb_bereich"));
+      PRUEF(!bef->hole(b));
+    }
+    for (int nb : {3, 12, 24}) {
+      rec(netz, 120 + nb, "andreas", nb, "recy");
+      const bool da = bef->hole(b);
+      PRUEF(da && b.art == cdj::Befehl::MITSCHNITT && b.id == 120 + nb && b.nr == nb);
+      if (da && b.zeiger) {
+        auto* mx = static_cast<cdj::Mitschnitt*>(const_cast<void*>(b.zeiger));
+        PRUEF(mx->beats == nb && mx->frames == nb * 22500);
+        delete mx;
+      }
+    }
     rec(netz, 71, "bogus", 4, "rec3");  // fremde Quelle
     PRUEF(g.warte("/q", 200) && g.m.werte[0].h == 71 && !std::strcmp(g.s(5), "ausserhalb_bereich"));
     PRUEF(!bef->hole(b));

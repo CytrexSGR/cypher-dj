@@ -10,7 +10,7 @@ import { $, BUCHSTABE, deckAnsicht, melde, zeigePruefmodus, zustand } from './pa
 import { busMix, gateMix, zeigeBusMesser, zeigeGateMesser, zeigeMasterLimiter, zeigeWerkzeug } from './effects_view.js';
 import { zeigeKeylock } from './tempo_view.js';
 import { GRUND_TEXT, eintragVon, zeigeDeck, zeigePegel, zeigeSchlag } from './deck_view.js';
-import { fxRoutingVomKern, fxVomKern, fxZuweisungVomKern } from './beat_fx_view.js';
+import { fxRoutingVomKern, fxVomKern, fxZuweisungVomKern, setzeFxLaengen } from './beat_fx_view.js';
 import { bkMarkeSpaeter, holeBkSpaeter, setzeGraphenGeladen } from './graphs_view.js';
 import { lernEreignis, zeigeSendKnobs } from './learn_view.js';
 import { registerHand, registerFokus } from './register_view.js';
@@ -21,7 +21,7 @@ import { zeigeCtlMarke } from './ctl_track_marker.js';
 import { zeigeApcBank } from './apc_bank_marker.js';
 import { spurHandEcho } from './production/track_heads.js';
 import { zeilenEcho } from './production/device_view.js';
-import { ladeLoops, recAktiv, recEnde, setzeLetzterBeat, taktText, uhrKopf, zeigeRec } from './loop_rec_view.js';
+import { baueRecLaengen, ladeLoops, recAktiv, recEnde, setzeLetzterBeat, taktText, uhrKopf, zeigeRec } from './loop_rec_view.js';
 import { zeigeWert } from './controls_view.js';
 import { zeigeColor } from './color_view.js';
 import { remixFp } from './remix_window.js';
@@ -29,7 +29,7 @@ import { kompPegelAufnehmen } from './face/comp.js';
 import { instrumenteSichtbar, kompGr, kompPegel, spektrumAnsichten, spektrumLeihe, spektrumNachsehen } from './effects_gemeinsam.js';
 import { holeHotcues, holeRaster } from './deck_griffe.js';
 import { instrumenteAnsicht } from './effects_bindung.js';
-import { leitstandZaehlt, proTaktJetzt, setzeProTakt, takteProLive, zaehlerVon } from './bar_live.js';
+import { proTaktJetzt, setzeProTakt, takteProLive, zaehlerVon } from './bar_live.js';
 import { zeichneSeq } from './seq_view.js';
 import { holeLage } from './slots_view.js';
 
@@ -58,7 +58,7 @@ function zeigeAnsage(f) {
 // studio-taktart: the page counts bars of the open project's meter n/4 (bar_live.js); it learns it from /lage and from the SSE event `taktart`.
 function uebernimmTaktart(n) {
   const alt = proTaktJetzt();
-  if (setzeProTakt(n) !== alt) { zeichneSeq(); zeigeCypher(); }
+  if (setzeProTakt(n) !== alt) { zeichneSeq(); zeigeCypher(); baueRecLaengen(proTaktJetzt()); setzeFxLaengen(proTaktJetzt()); }
 }
 async function holeTaktart() {
   try { uebernimmTaktart(takteProLive((await (await fetch('/lage')).json()).taktart)); } catch { /* the counter stays as it was */ }
@@ -114,7 +114,7 @@ export function strom() {
         zeigeSchlag(f.beat);
         uhrKopf.melde(f.beat, f.bpm, performance.now(), true);
         setzeLetzterBeat(f.beat); zeigeRec(f.beat);
-        if (!taktVomLeitstand || !leitstandZaehlt(proTaktJetzt())) { const z = zaehlerVon(f.beat, proTaktJetzt()); $('#takt').textContent = z.takt; $('#phrase').textContent = z.phrase; }
+        if (!taktVomLeitstand) { const z = zaehlerVon(f.beat, proTaktJetzt()); $('#takt').textContent = z.takt; $('#phrase').textContent = z.phrase; }
         if (document.activeElement !== $('#bpm')) $('#bpm').value = f.bpm.toFixed(2);
         if (zustand.bpm !== f.bpm) { zustand.bpm = f.bpm; DECKS.forEach(zeigeDeck); }
         break;
@@ -178,7 +178,7 @@ export function strom() {
       case '/pegel': zeigePegel(f.kanal, f.spitze_db); break;
       case '/e/mitschnitt':
         if (f.name === recAktiv) recEnde(f.status === 0);  // ein fremder REC (Cypher) beendet den eigenen nicht
-        melde(f.status === 0 ? `Loop “${f.name}” recorded (${taktText(f.beats)})`
+        melde(f.status === 0 ? `Loop “${f.name}” recorded (${taktText(f.beats, proTaktJetzt())})`
           : `Recording “${f.name}” failed`, f.status !== 0);
         if (!$('[data-tabelle="loops"]').hidden) ladeLoops();
         break;
@@ -253,7 +253,7 @@ export async function leitstand() {
     ws.onmessage = (m) => {
       const n = JSON.parse(m.data);
       if (n.typ === 'willkommen') { leitstandDa = true; $('#v-leitstand').classList.add('an'); }
-      if (n.typ === 'takt') { taktVomLeitstand = true; if (leitstandZaehlt(proTaktJetzt())) { $('#takt').textContent = n.daten.takt; $('#phrase').textContent = n.daten.phrase; } }   // the conductor counts 4
+      if (n.typ === 'takt') { taktVomLeitstand = true; $('#takt').textContent = n.daten.takt; $('#phrase').textContent = n.daten.phrase; }   // the conductor counts the meter of the core (phase 2)
       // Die Ansage-Sätze des Leitstands sind deutsch (ADR 019); die Seite ist englisch und sagt Ereignisse selbst an
       if (n.typ === 'ereignis') cypherEreignis(n.daten);
       if (n.typ === 'ereignis') { const t = englisch(n.daten); if (t) { const a = $('#ansage'); a.textContent = `Bar ${n.daten.takt}: ${t[0]}`; a.className = `ansage ${t[1]}`; } }

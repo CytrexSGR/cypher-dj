@@ -15,12 +15,13 @@ import { istBkStrom, stromVonKanal } from '../../../contract/streams.ts';
 import { findeGraph, reglerVonGraph, GRAPH_NAME, GRAPH_KANAELE, INSTRUMENT_KANAELE, EFFEKT_KANAELE } from '../../graphs.ts';
 import { GRAPH_ABGELEHNT } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
+import { FX_BEATS_KERN } from '../../project/taktart_live.ts';
 
 export function fx(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): void {
   const anteil = (x: unknown) => typeof x === 'number' && x >= 0 && x <= 1;
   if (d.einheit !== 1 && d.einheit !== 2) return this.json(a, 400, { fehler: 'einheit' });
   if (typeof d.art !== 'number' || !(Number.isInteger(d.art) && d.art >= 1 && d.art <= 12)) return this.json(a, 400, { fehler: 'art' });
-  if (typeof d.beats !== 'number' || !Oberflaeche.FX_BEATS.includes(d.beats)) return this.json(a, 400, { fehler: 'beats' });
+  if (typeof d.beats !== 'number' || !FX_BEATS_KERN.includes(d.beats)) return this.json(a, 400, { fehler: 'beats' });
   if (!anteil(d.wet) || !anteil(d.param1) || !anteil(d.param2) || !anteil(d.param3)) return this.json(a, 400, { fehler: 'wet_param' });
   if (typeof d.an !== 'boolean') return this.json(a, 400, { fehler: 'an' });
   const felder = { id: Number(++this.id), quelle: this.quelle(), einheit: d.einheit, art: d.art, beats: d.beats, wet: d.wet, param1: d.param1, param2: d.param2, param3: d.param3, an: d.an ? 1 : 0 };

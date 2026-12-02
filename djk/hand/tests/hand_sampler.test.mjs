@@ -33,7 +33,7 @@ test('sampler schema: aktion is an enum of fourteen, scheiben an enum of the gri
   const x = (await c.listTools()).tools.find((y) => y.name === 'sampler');
   assert.ok(x, 'tool sampler is listed');
   const p = x.inputSchema.properties;
-  assert.deepEqual(p.aktion.enum, ['quellen', 'liste', 'neu', 'lies', 'spur', 'kit', 'kit_spur', 'ton', 'schneiden', 'marke', 'ursprung', 'loeschen', 'dateien', 'instrument']);
+  assert.deepEqual(p.aktion.enum, ['quellen', 'liste', 'neu', 'lies', 'spur', 'kit', 'kit_spur', 'bk_spur', 'ton', 'schneiden', 'marke', 'ursprung', 'loeschen', 'dateien', 'instrument']);
   assert.equal(p.wurzel.type, 'string');
   assert.equal(p.ordner.type, 'string');
   assert.equal(p.suche.type, 'string');
@@ -53,7 +53,7 @@ test('sampler schema: aktion is an enum of fourteen, scheiben an enum of the gri
   assert.equal(p.spur.type, 'boolean', 'ton: spur is a flag, not the id of a track');
   assert.deepEqual(x.inputSchema.required, ['aktion']);
   assert.deepEqual(p.scheiben.enum, [4, 8, 16, 32, 64]);
-  assert.deepEqual(p.quelle.properties.art.enum, ['loop', 'modul']);
+  assert.deepEqual(p.quelle.properties.art.enum, ['loop', 'modul', 'datei']);
   assert.deepEqual(p.quelle.required, ['art', 'ref']);
   assert.equal(p.quelle.properties.ref.type, 'string');
   assert.equal(p.quelle.properties.stem.type, 'string');
@@ -144,7 +144,7 @@ test('sampler refuses a wrong shape locally without a request: unknown aktion, l
     [{ aktion: 'lies', id: '' }, 'argument_ungueltig'],
     [{ aktion: 'neu' }, 'argument_ungueltig'],
     [{ aktion: 'neu', quelle: 'Amen' }, 'argument_ungueltig'],
-    [{ aktion: 'neu', quelle: { art: 'datei', ref: 'x' } }, 'argument_ungueltig'],
+    [{ aktion: 'neu', quelle: { art: 'orgel', ref: 'x' } }, 'argument_ungueltig'],
     [{ aktion: 'neu', quelle: { art: 'loop' } }, 'argument_ungueltig'],
     [{ aktion: 'neu', quelle: { art: 'loop', ref: 'Amen', stem: 3 } }, 'argument_ungueltig'],
     [{ aktion: 'neu', quelle: { art: 'loop', ref: 'Amen' }, scheiben: 12 }, 'argument_ungueltig'],
@@ -506,7 +506,7 @@ test('sampler: aktion_unbekannt names the valid actions', async (t) => {
   assert.equal(r.isError, true);
   const j = JSON.parse(r.content[0].text);
   assert.equal(j.fehler, 'aktion_unbekannt');
-  assert.match(j.text, /quellen, liste, neu, lies, spur, kit, kit_spur, ton, schneiden, marke, ursprung/);
+  assert.match(j.text, /quellen, liste, neu, lies, spur, kit, kit_spur, bk_spur, ton, schneiden, marke, ursprung/);
 });
 
 test('sampler loeschen with id posts {id} to /sampler/loeschen and answers the route answer', async (t) => {

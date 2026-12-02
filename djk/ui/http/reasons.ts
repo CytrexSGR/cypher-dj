@@ -185,6 +185,8 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   insert_unbekannt: 'that insert stage does not exist',
   art_unbekannt: 'that insert kind is not available (komp, eq, saett, lim, utility, bk, gate, mb, trans, bild and host exist in this version)',
   kette_voll: 'the insert chain of that strip is full (five stages at most)',
+  linear_voll: 'all 16 linear-phase EQ engines are in use: switch another stage back to minimum phase first',
+  pdc_zu_lang: 'the linear-phase latency would be too long for the delay compensation (8192 samples on one place): switch a linear stage off first',
   kein_lernen: 'this server has no controller learning',   // strand 2 task 2.4
   plugin_regler_voll: 'all 16 knobs of this plugin stage are in use: free one first',   // strand 2 task 2.4
   index_doppelt: 'that plugin parameter already has a knob of this stage: free that knob first',   // strand 2 task 2.2

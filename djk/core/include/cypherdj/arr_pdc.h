@@ -38,6 +38,7 @@
 
 #include "cypherdj/arr_playback.h"
 #include "cypherdj/eq.h"
+#include "cypherdj/eq_lin.h"
 #include "cypherdj/ins_lim.h"
 #include "cypherdj/sat.h"
 
@@ -82,10 +83,14 @@ inline int ins_latenz(ArrInsArt art) {
 }
 
 // Plan 1.11 (D4): the latency of a stage as a function of the stage. Native kinds: the kind's latency. Host: the value the playback file carries (ArrStufe::latenz, samples).
+// Strand 13 slice 5: an eq stage with ArrStufe::linear counts EQ_LIN_LATENZ (2048), bypassed or not.
 inline int ins_latenz(const ArrStufe& st) {
 #ifdef CYPHERDJ_MUTATION_HOST_LATENZ_NULL
   return ins_latenz(st.art);   // error case: the stage's own value is ignored, a host stage counts as 0 (the click of the host strip arrives late by its latency)
 #else
+#ifndef CYPHERDJ_MUTATION_INS_LIN_OHNE_LATENZ   // error case: the arrangement does not know the delay of a linear stage, the other tracks are not compensated
+  if (st.art == ArrInsArt::eq && st.linear) return EQ_LIN_LATENZ;   // strand 13 slice 5: a linear-phase EQ stage, the engine's fixed latency (the loader writes the same number into latenz), whatever the bands
+#endif
   return st.art == ArrInsArt::host || st.art == ArrInsArt::bk ? static_cast<int>(st.latenz) : ins_latenz(st.art);   // arr-bk: a Baukasten stage carries the latency of its graph, measured by the loader
 #endif
 }

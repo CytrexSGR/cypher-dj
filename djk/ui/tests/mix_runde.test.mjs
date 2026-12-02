@@ -274,6 +274,42 @@ test('a one-strip candidate gets its strip measure: the strip lifts hoerbar and 
   assert.deepEqual([d.hoerbar, d.streifen], [false, undefined]);
 });
 
+// an instrument variant: a project with an instrument track (the device is swapped by the candidate)
+const BK = (graph) => ({ art: 'intern', name: 'bk', graph, parameter: {} });
+const TAUSCH = { befehl: 'spur_aendern', spur_id: 's2', geraet: BK('fm-bass') };
+function instrBasis() {
+  return lauf(neuesProjekt('T'), [{ befehl: 'spur_neu', art: 'audio', name: 'One' }, { befehl: 'spur_neu', art: 'instrument', name: 'Lead' },
+    { befehl: 'master_aendern', fader_db: 0 }, { befehl: 'clip_neu', spur_id: 's2', art: 'midi', start_beat: 0, laenge_beats: 4,
+      noten: [{ beat: 0, laenge: 1, ton: 40, vel: 100 }] }]);
+}
+
+test('an instrument variant: the strip pair is the track and its variant, the project stays, a pick answers the device change verbatim', async () => {
+  const x = aufbau({ projekt: instrBasis(), master: [messung(), messung({ staerke: 0.4 }), messung({ staerke: 0.2 }), messung()] });
+  mitStreifen(x, { streifenA: [null, messung(), null, null], streifen: [null, messung({ staerke: 2, hell: 3 }), null, null] });
+  const rev = x.st.projekt.rev;
+  x.r.starte({ kandidaten: [kand('fm bass', TAUSCH), kand('quieter', FADER)] });
+  await x.r.warteFertig();
+  const log = x.calls.find((c) => c[0] === 'streifen');
+  const vid = x.r.lage().plaetze[1].streifen.id;
+  assert.notEqual(vid, 's2', 'the strip of the place B is the variant strip');
+  assert.deepEqual(log[1], [null, { art: 'spur', id: vid }, { art: 'spur', id: 's2' }]);
+  assert.deepEqual(log[2], [null, { art: 'spur', id: 's2' }, { art: 'spur', id: 's2' }]);
+  const b = x.r.lage().plaetze[1];
+  assert.equal(b.hoerbar, true, 'the strip measure lifts a variant the master hides');
+  assert.equal(b.streifen.staerke, 2);
+  assert.equal(b.streifen.name, 'Lead (B)');
+  assert.equal(x.st.projekt.rev, rev, 'the project is never written');
+  assert.equal(x.st.projekt.spuren.length, 2, 'no variant strip in the project');
+  const plan = await x.r.waehle({ platz: 'B' });
+  assert.deepEqual(plan, { weg: 'proj', rev, label: 'Find mix: fm bass', befehle: [TAUSCH] });
+  // the adoption sets exactly the instrument of the track: nothing else of the project differs, and no variant strip appears
+  const nachher = lauf(x.st.projekt, plan.befehle), vorher = structuredClone(x.st.projekt);
+  const gleichSonst = (p) => { const q = structuredClone(p); delete q.rev; delete q.wiedergabe_rev; q.spuren = q.spuren.map((t) => { const { geraet, ...rest } = t; return rest; }); return q; };
+  assert.deepEqual(gleichSonst(nachher), gleichSonst(vorher));
+  assert.deepEqual(nachher.spuren.find((t) => t.id === 's2').geraet, BK('fm-bass'));
+  assert.equal(nachher.spuren.length, vorher.spuren.length);
+});
+
 test('without a strip the master level of 1.5 dB makes a place audible; hint values and gleich_wie are filled', async () => {
   const x = aufbau({ master: [messung(), messung({ staerke: 0.3, pegel: 1.5 }), messung({ staerke: 0.1, pegel: 1.3 }), messung({ staerke: 0.3 })] });
   mitStreifen(x, { hinweisWerte: [{ true_peak_db: -3, korrelation_tief: 0.5 }, { true_peak_db: -0.5, korrelation_tief: -0.2 }, null, null] });

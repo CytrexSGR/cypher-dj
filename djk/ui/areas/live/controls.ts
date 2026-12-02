@@ -95,10 +95,33 @@ export function proTakt(this: Oberflaeche): number { return takteProLive(this.pr
 // removes a stale file of a crash); later calls only when the value changed, so a 4/4 session writes and emits nothing.
 export function meldeTaktart(this: Oberflaeche): void {
   const n = this.proTakt();
+  this.meldeTaktartAnKern();
   if (this.taktartVeroeffentlicht && n === this.letzteTaktart) return;
   this.taktartVeroeffentlicht = true;
   veroeffentlicheTaktart(ALLE_STROEME.map((st) => this.musterOrdner(st)), n, undefined, (ordner, e) => this.opt.log?.({ typ: 'taktart_datei_fehler', ordner, text: e.message }));
   if (n !== this.letzteTaktart) { this.letzteTaktart = n; this.verteile({ a: 'taktart', f: { proTakt: n } }); }
+}
+// Tells the core the meter (time signature phase 2, /k/taktart): only when it differs from the last value SENT TO THE CORE, 4 at the start and after a new core generation
+// (the core counts 4 until told). So a 4/4 session and a session with no project never send it: the OSC to a 4/4 core stays as it was. Not connected: nothing is
+// sent and nothing remembered; the new-generation branch of vomKern sends it when the core says hello.
+export function meldeTaktartAnKern(this: Oberflaeche): void {
+  const n = this.proTakt();
+  if (n === this.letzteKernTaktart || this.kern.zustand !== 'verbunden') return;
+  this.kern.sende('/k/taktart', { id: Number(++this.id), quelle: 'andreas', beats: n });
+  this.gesendet++;
+  this.letzteKernTaktart = n;
+  this.kernTaktartBekannt = true;
+}
+// Restart gap: a page server that starts while the core keeps running does not know what the core counts. The first /takt with takt > 1 tells (beat = n * (takt - 1)):
+// the assumption "4" is replaced by that n once, and the project's meter is sent if it differs. A core that counts 4 gets nothing, so a 4/4 session stays silent.
+// Once learned or once the page server told the core itself, later /takt (the bars of a change in flight) do not count.
+export function lerneKernTaktart(this: Oberflaeche, takt: number, beat: number): void {
+  if (this.kernTaktartBekannt || !(takt > 1) || !Number.isFinite(beat)) return;
+  const q = beat / (takt - 1), n = Math.round(q);
+  if (Math.abs(q - n) > 1e-6 || n < 2 || n > 12) return;
+  this.kernTaktartBekannt = true;
+  this.letzteKernTaktart = n;
+  this.meldeTaktartAnKern();
 }
 export function harmonieTakte(this: Oberflaeche): Takte {
   const pt = this.proTakt(), u = this.kern.uhr as unknown as { beat: number } | null;

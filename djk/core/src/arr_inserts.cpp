@@ -25,6 +25,9 @@ ArrInserts::ArrInserts() : arbeit0_(std::make_unique<ArrArbeit>()) {
   for (int s = 0; s < ARR_INS_TRANS; ++s) trans_[s] = std::make_unique<cypherdj::dsp::Transient>(INS_LIM_FS);   // strand 5 slice 3
   for (int s = 0; s < ARR_INS_BILD; ++s) bild_[s] = std::make_unique<cypherdj::dsp::Imager>(INS_LIM_FS);
   for (int& b : besitzer_) b = -1;
+  lin_ = std::make_unique<ArrLinPool>();   // strand 13 slice 5: builds the engines and starts the design thread (allocates, outside the callback)
+  for (int& m : lin_motor_) m = -1;
+  for (int& e : lin_eigner_) e = -1;
   for (int s = 0; s < INS_G_HOST0; ++s) {   // the native kinds; a host slot takes the latency of its stage at the swap (tausche)
     lat_[s] = ins_latenz(ins_art(s));
     if (lat_[s] < 0 || lat_[s] > INS_LAT_MAX) throw std::runtime_error("insert stage latency exceeds the dry ring");
@@ -324,7 +327,10 @@ void ArrInserts::schluessel_ausrichten(int k, int verz, const float* kl, const f
 void ArrInserts::leere(int s) {
   ring_leere(s);   // slice 5 U2b: a cleared stage starts with a clean key history
   if (s < ARR_INS_KOMP) komp_[s]->leeren();
-  else if (s < INS_G_SAETT0) eq_[s - ARR_INS_KOMP]->leeren();
+  else if (s < INS_G_SAETT0) {
+    eq_[s - ARR_INS_KOMP]->leeren();
+    if (const int mo = lin_motor_[s - INS_G_EQ0]; mo >= 0) lin_->leeren(mo);   // strand 13 slice 5: a linear stage clears its engine (kernels kept)
+  }
   else if (s < INS_G_LIM0) saett_[s - INS_G_SAETT0]->leeren();
   else if (s < INS_G_UTIL0) lim_[s - INS_G_LIM0]->leeren();
   else if (s < INS_G_BK0) util_[s - INS_G_UTIL0]->leeren();
@@ -353,28 +359,16 @@ void ArrInserts::mb_leere(int i) {
   mb_gwarm_[i] = 0;
 }
 
-// Warm-up length for the crossovers (as Mixer::mb_warm): `basis` samples at 100 Hz and above; an empty Linkwitz-Riley 8 settles in time proportional to 1 / f, so below 100 Hz it grows in
-// proportion, at most INS_MB_WARM_MAX.
-int ArrInserts::mb_warm(float gt, float gh, int basis) {
-  const float f = std::fmin(gt, gh);
-  const float faktor = f < INS_MB_WARM_HZ ? INS_MB_WARM_HZ / std::fmax(f, 1.0f) : 1.0f;
-  return std::min(INS_MB_WARM_MAX, static_cast<int>(static_cast<float>(basis) * faktor));
-}
-
-// The crossovers as the module applies them (MultibandKompressor::setze_grenzen: tief in [20 Hz, 0.45 fs], hoch in [tief, 0.45 fs]); a NaN keeps the one before. A move of a row that the
-// clamp hides (hoch under tief) is no change.
-static void mb_wirksam(float tief, float hoch, float alt_t, float alt_h, float& t, float& h) {
-  const float hi = static_cast<float>(0.45 * INS_LIM_FS);
-  t = std::isnan(tief) ? alt_t : std::clamp(tief, static_cast<float>(cypherdj::dsp::kMbGrenzeMinHz), hi);
-  h = std::isnan(hoch) ? alt_h : std::clamp(hoch, t, hi);
-}
-
 // The dry ring of a stage with latency holds the last lat_ input samples. Every block the stage is asked for pushes its input; the output of a bypassed stage, a
 // stage that is fully off and a tail is this delayed signal, so the path keeps its length (D10).
 void ArrInserts::trocken_speise(int s, const float* l, const float* r, int m, float* aus_l, float* aus_r) {
   const int n = lat_[s];
   float* rl = tl_[s];
   float* rr = tr_[s];
+  if (const int mo = s >= INS_G_EQ0 && s < INS_G_SAETT0 ? lin_motor_[s - INS_G_EQ0] : -1; mo >= 0) {   // strand 13 slice 5: a linear stage has the ring of its engine (n = EQ_LIN_LATENZ = ARR_LIN_RING)
+    rl = lin_->ring_l(mo);
+    rr = lin_->ring_r(mo);
+  }
   int p = tp_[s];
   for (int t = 0; t < m; ++t) {
     const float xl = l[t], xr = r[t];
@@ -393,9 +387,24 @@ void ArrInserts::trocken_leere(int s) {
     host_.trocken_leere(s - INS_G_HOST0 + 1, lat_[s]);
     return;
   }
+  if (const int mo = s >= INS_G_EQ0 && s < INS_G_SAETT0 ? lin_motor_[s - INS_G_EQ0] : -1; mo >= 0) lin_->ring_leere(mo);   // strand 13 slice 5
   std::memset(tl_[s], 0, sizeof tl_[s]);
   std::memset(tr_[s], 0, sizeof tr_[s]);
   tp_[s] = 0;
+}
+
+// strand 13 slice 5: the engines of the linear EQ stages (serial, in tausche and ruhe). A free engine, or -1.
+int ArrInserts::lin_holen() {
+  for (int i = 0; i < ARR_LIN_MOTOREN; ++i)
+    if (lin_eigner_[i] < 0) return i;
+  return -1;
+}
+// eq slot e (0-based) gives its engine back; as a normal EQ it has the latency of the module again (its own dry ring is the old one, cleared when the slot gets a new owner or the stage switches mode)
+void ArrInserts::lin_freigeben(int e) {
+  if (lin_motor_[e] < 0) return;
+  lin_eigner_[lin_motor_[e]] = -1;
+  lin_motor_[e] = -1;
+  lat_[INS_G_EQ0 + e] = ins_latenz(ArrInsArt::eq);
 }
 
 void ArrInserts::tausche(const ArrKette* ketten) {
@@ -406,6 +415,7 @@ void ArrInserts::tausche(const ArrKette* ketten) {
   int neu_lat[ARR_INS_ALLE] = {};   // plan 1.11: the latency of the host stages of the new snapshot (arr-bk: and of the Baukasten stages)
   CypherBk* neu_bk[ARR_INS_BK] = {};   // arr-bk slice 3: the instance of each Baukasten stage of the new snapshot
   uint64_t neu_bk_gen[ARR_INS_BK] = {};
+  bool neu_lin[ARR_INS_EQ] = {};   // strand 13 slice 5: the eq stages of the new snapshot that are linear-phase
   for (int& a : anspruch) a = -1;
   if (ketten)
     for (int st = 0; st < ARR_KETTEN; ++st)
@@ -413,6 +423,7 @@ void ArrInserts::tausche(const ArrKette* ketten) {
         const ArrStufe& x = ketten[st].st[j];
         const int g = ins_global(x.art, x.slot);
         if (g >= 0) anspruch[g] = st;
+        if (g >= INS_G_EQ0 && g < INS_G_SAETT0) neu_lin[g - INS_G_EQ0] = x.linear;
         if (g >= INS_G_HOST0) neu_lat[g] = x.latenz;
         if (g >= INS_G_BK0 && g < INS_G_GATE0) {
           neu_lat[g] = x.latenz;
@@ -433,6 +444,41 @@ void ArrInserts::tausche(const ArrKette* ketten) {
   for (int s = INS_G_HOST0; s < ARR_INS_ALLE; ++s)
     if (anspruch[s] >= 0 && besitzer_[s] >= 0 && besitzer_[s] != anspruch[s]) anspruch[s] = -1;
 #endif
+  // strand 13 slice 5: the engines of the linear EQ stages. A stage that stays linear keeps its engine (and its state). A stage that is no longer linear gives it back at once and starts as a
+  // normal EQ (state cleared, the first block gives it its rows). A stage that becomes linear takes a free engine, else the engine of a tail that has left the chain (the tail is cut); the loader
+  // refuses more than ARR_LIN_MOTOREN linear stages, so a stage that finds none is a project this class was not given: it stays out like a host stage that cannot move.
+  for (int e = 0; e < ARR_INS_EQ; ++e) {
+    const int s = INS_G_EQ0 + e;
+    if (anspruch[s] >= 0 && !neu_lin[e] && lin_motor_[e] >= 0) {
+      leere(s);
+      lin_freigeben(e);
+      trocken_leere(s);
+      gesetzt_[s] = false;
+    }
+  }
+  for (int e = 0; e < ARR_INS_EQ; ++e) {
+    const int s = INS_G_EQ0 + e;
+    if (anspruch[s] < 0 || !neu_lin[e] || lin_motor_[e] >= 0) continue;
+    int mo = lin_holen();
+    for (int v = 0; mo < 0 && v < ARR_INS_EQ; ++v) {
+      if (lin_motor_[v] < 0 || (anspruch[INS_G_EQ0 + v] >= 0 && neu_lin[v])) continue;   // not an engine of a stage that is out of the new chain
+      pos_[INS_G_EQ0 + v] = 0;   // the tail is cut: the main loop below frees the slot
+      leere(INS_G_EQ0 + v);
+      lin_freigeben(v);
+      mo = lin_holen();
+    }
+    if (mo < 0) {
+      anspruch[s] = -1;
+      continue;
+    }
+    lin_motor_[e] = mo;
+    lin_eigner_[mo] = e;
+    lat_[s] = EQ_LIN_LATENZ;
+    lin_->beginnen(mo);   // state to zero, a pure delay until the first design arrives, the dry ring cleared
+    tp_[s] = 0;
+    leere(s);
+    gesetzt_[s] = false;   // the first block gives the rows to the design
+  }
   maske_.leeren();
   for (int s = 0; s < ARR_INS_ALLE; ++s) {
     if (anspruch[s] >= 0) {
@@ -491,6 +537,8 @@ void ArrInserts::tausche(const ArrKette* ketten) {
       }
     }
   }
+  for (int e = 0; e < ARR_INS_EQ; ++e)   // an engine whose stage has no owner any more (tail over, stage removed) goes back to the pool
+    if (lin_motor_[e] >= 0 && besitzer_[INS_G_EQ0 + e] < 0) lin_freigeben(e);
   spiegel_neu();
 }
 
@@ -513,6 +561,7 @@ void ArrInserts::ruhe() {
     pos_[s] = 0;
     bk_besitz_frei(s);
   }
+  for (int e = 0; e < ARR_INS_EQ; ++e) lin_freigeben(e);   // strand 13 slice 5: nothing plays, every engine is free again (the stages were cleared above)
   maske_.leeren();
   spiegel_neu();
   ruhig_ = true;
@@ -578,6 +627,11 @@ void ArrInserts::rechne(int s, float* l, float* r, int m, bool ziel_an, float* t
     schluessel_ausrichten(s, verz, kl, kr, m, &kl, &kr);   // komp: key index = slot
     komp_[s]->block_sc(l, r, kl, kr, m);
   } else if (s < INS_G_SAETT0) {
+    if (const int mo = lin_motor_[s - INS_G_EQ0]; mo >= 0) {   // strand 13 slice 5: a linear-phase stage ignores the key (and the dynamic bands): no key history, the engine's convolution in place
+      ring_leere(s);
+      lin_->block(mo, l, r, m);
+      return;
+    }
     // strand 5 slice 4: the key of the eq stage, as the compressor's (structural first, then the row sc); the bands in key mode detect on it. No key: the plain block (unchanged).
     const float* kl = nullptr;
     const float* kr = nullptr;
@@ -655,85 +709,6 @@ void ArrInserts::rechne(int s, float* l, float* r, int m, bool ziel_an, float* t
   }
 }
 
-// strand 1 slice 4: one block of the multiband slot i in place. The crossovers (the effective ones of the rows, angewandt_ 1 and 2) are compared every block with those of the object that is or
-// becomes the active one; a move under a running stage goes the mixer's way (Mixer::mb_block): the resting object is emptied, takes the new crossovers and runs on the live input UNHEARD until it
-// has settled (an empty Linkwitz-Riley 8 overshoots, a cold object crossed in at once dipped a block by 9 dB), then it takes over the dynamics of the active one and the output crosses over
-// (S-curve, INS_MB_BLENDE samples, over as many blocks as it needs). A newer target during the warm-up goes in place when it is small (within INS_MB_WARM_SPRUNG of the anchor), else it waits,
-// like one that arrives during the crossfade: it is read again when the change is over. At most one extra module call per block (the resting object), no allocation.
-// A non-finite input sample passes untouched (the module would count it as 0 and so hide a NaN that a stage before holds), so the guard in stufe() sees it; its reset (mb_leere) makes the next
-// block give the newest crossovers to the active object at once, so a change in that block is not lost.
-void ArrInserts::rechne_mb(int i, float* l, float* r, int m, ArrArbeit* a, const float* kl, const float* kr) {
-  for (int t = 0; t < m; ++t)
-    if (!std::isfinite(l[t]) || !std::isfinite(r[t])) return;
-  cypherdj::dsp::MultibandKompressor& A = *mb_[i][mb_b_[i] ? 1 : 0];
-  cypherdj::dsp::MultibandKompressor& B = *mb_[i][mb_b_[i] ? 0 : 1];
-  const float* const w = angewandt_[INS_G_MB0 + i];
-  float gt, gh;
-  mb_wirksam(w[1], w[2], mb_gt_[i], mb_gh_[i], gt, gh);
-  const bool anders = gt != mb_gt_[i] || gh != mb_gh_[i];
-  if (!mb_lief_[i] || !a) {   // starting from a reset: the crossovers go in at once, there is nothing running to cross over from (no scratch is not reached: stufe() always hands its lane)
-    if (!mb_lief_[i] || anders) A.setze_grenzen(gt, gh);
-    mb_gt_[i] = gt;
-    mb_gh_[i] = gh;
-    mb_gb_an_[i] = false;
-    mb_gpos_[i] = 0;
-    mb_gwarm_[i] = 0;
-  } else if (!mb_gb_an_[i] && anders) {   // a crossover moved under a running signal: a new change starts with an empty resting object
-    B.leeren();
-    B.setze_grenzen(gt, gh);
-    mb_gb_an_[i] = true;
-    mb_gpos_[i] = 0;
-    mb_gwarm_[i] = mb_gbasis_[i] = mb_warm(gt, gh, INS_MB_WARM);
-    mb_gwarm_ges_[i] = 0;
-    mb_gat_[i] = gt;
-    mb_gah_[i] = gh;
-    mb_gdyn_[i] = false;
-    mb_gt_[i] = gt;
-    mb_gh_[i] = gh;
-  } else if (mb_gb_an_[i] && mb_gwarm_[i] > 0 && anders) {   // still warming up: a small newer target goes in place (the warm-up is extended a little, never restarted); a big one waits
-    const float gs = INS_MB_WARM_SPRUNG;
-    if (std::fabs(gt - mb_gat_[i]) <= gs * mb_gat_[i] && std::fabs(gh - mb_gah_[i]) <= gs * mb_gah_[i]) {
-      B.setze_grenzen(gt, gh);
-      const int platz = std::max(mb_gbasis_[i] + mb_warm(gt, gh, INS_MB_WARM_VERLAENGERUNG) - mb_gwarm_ges_[i], 0);
-      mb_gwarm_[i] = std::max(mb_gwarm_[i], std::min(mb_warm(gt, gh, INS_MB_WARM_REST), platz));
-      mb_gt_[i] = gt;
-      mb_gh_[i] = gh;
-    }
-  }
-  mb_lief_[i] = true;
-  if (!mb_gb_an_[i]) {
-    A.verarbeite(l, r, l, r, m, kl, kr);
-    return;
-  }
-  if (mb_gwarm_[i] == 0 && !mb_gdyn_[i]) {   // the crossfade starts with this block: now the dynamics of the active object go over (settings, detector states, gain ramps)
-    B.uebernehme_dynamik(A);
-    mb_gdyn_[i] = true;
-  }
-  float* const bl = a->bke_l[0];
-  float* const br = a->bke_r[0];
-  B.verarbeite(l, r, bl, br, m, kl, kr);   // first: it reads the input that A overwrites; strand 13 slice 4: both objects hear the same key
-  A.verarbeite(l, r, l, r, m, kl, kr);
-  if (mb_gwarm_[i] > 0) {   // warming up: B runs but is not heard
-    mb_gwarm_[i] = mb_gwarm_[i] > m ? mb_gwarm_[i] - m : 0;
-    mb_gwarm_ges_[i] += m;
-    return;
-  }
-  int gp = mb_gpos_[i];
-  for (int t = 0; t < m; ++t) {
-    if (gp < INS_MB_BLENDE) ++gp;
-    const float u = static_cast<float>(gp) * (1.0f / static_cast<float>(INS_MB_BLENDE));
-    const float gw = gp == INS_MB_BLENDE ? 1.0f : u * u * (3.0f - 2.0f * u);
-    l[t] += gw * (bl[t] - l[t]);
-    r[t] += gw * (br[t] - r[t]);
-  }
-  mb_gpos_[i] = gp;
-  if (gp >= INS_MB_BLENDE) {   // the crossfade is over: the second object is the active one from the next block on
-    mb_b_[i] = !mb_b_[i];
-    mb_gb_an_[i] = false;
-    mb_gpos_[i] = 0;
-  }
-}
-
 // arr-bk slice 3: one block of the Baukasten effect graph of slot s, in place from the caller's point of view. cypher_bk_effekt takes separate input and output, so the graph writes into the
 // scratch of the lane and the result is copied back. A changed instance (tausche() set `alt`) is rendered too, on the same input, and the two outputs are crossfaded linearly over this block;
 // the old instance is then reset and unpublished. The output is clamped to INS_BK_AUS_MAX (a non-finite sample is left to the guard in stufe(), which silences the block and counts it).
@@ -808,6 +783,18 @@ void ArrInserts::stufe(int s, bool ziel_an, float* l, float* r, int m, ArrArbeit
     return;
   }
   if (pos_[s] == 0 && ziel == 0) {   // fully off: not computed, state cleared; the signal still passes the latency of the stage
+#ifndef CYPHERDJ_MUTATION_INS_LIN_BYPASS_KALT   // error case: a bypassed linear stage does not convolve, its history is cold at the switch-on
+    if (const int mo = s >= INS_G_EQ0 && s < INS_G_SAETT0 ? lin_motor_[s - INS_G_EQ0] : -1; mo >= 0) {
+      // strand 13 slice 5: a linear-phase stage keeps convolving while it is off. Its history is 2048 samples long; a cold engine would answer a switch-on with silence and then a step at the
+      // sine's phase. The result is dropped, the dry path (the ring of the engine) carries the delay, so the latency never moves (D10). The kernel follows the rows while off, too.
+      setze_dsp(s, m);
+      std::memcpy(dry_l, l, sizeof(float) * static_cast<size_t>(m));
+      std::memcpy(dry_r, r, sizeof(float) * static_cast<size_t>(m));
+      lin_->block(mo, dry_l, dry_r, m);
+      trocken_speise(s, l, r, m, l, r);
+      return;
+    }
+#endif
     if (lief_[s]) leere(s);
     if (s >= INS_G_BK0 && s < INS_G_GATE0) {   // audit U34: an instance swap while the stage is off has nothing to crossfade (rechne_bk, which clears `alt`, does not run): let the old one go now
       BkSlot& b = bk_[s - INS_G_BK0];

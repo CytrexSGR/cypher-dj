@@ -69,6 +69,8 @@ export interface SucheDeps {
 }
 
 const GENERIERT = /^(ins|smp|ton)-/;   // graphs the sampler builds for its instruments and cuts: the instruments and cuts are listed themselves
+// a chopped break's slice device carries the role drums and its text (graphs.ts): it is found among the instruments, the other generated graphs are not
+const istBreakGeraet = (g: { name: string; kategorie?: string }): boolean => g.name.startsWith('smp-') && g.kategorie === 'drums';
 const nach = (a: string, b: string): number => a.localeCompare(b, 'en', { sensitivity: 'base' });
 // SQLite COLLATE NOCASE (the catalog's name order): ASCII letters folded, everything else by code point
 const nocase = (a: string, b: string): number => { const x = a.replace(/[A-Z]/g, (c) => c.toLowerCase()), y = b.replace(/[A-Z]/g, (c) => c.toLowerCase()); return x < y ? -1 : x > y ? 1 : 0; };
@@ -114,7 +116,7 @@ export function baueQuellen(d: SucheDeps): Quellen {
       // the sampler's instruments (the rows of the INSTRUMENTS tab, newest first) and the Baukasten instrument graphs
       const smp = gefiltert(d.instrumente(), woerter, (x) => text(x.name))
         .sort((x, y) => text(y.erstellt).localeCompare(text(x.erstellt)) || nach(text(x.name), text(y.name)));
-      const bk = d.graphen().filter((g) => g.art === 'instrument' && !GENERIERT.test(g.name) && trifftAlle(`${g.name} ${g.kategorie ?? ''} ${g.text ?? ''}`, woerter))
+      const bk = d.graphen().filter((g) => g.art === 'instrument' && (!GENERIERT.test(g.name) || istBreakGeraet(g)) && trifftAlle(`${g.name} ${g.kategorie ?? ''} ${g.text ?? ''}`, woerter))
         .map((g) => ({ name: g.name, art: g.art, ...(g.kategorie ? { kategorie: g.kategorie } : {}), ...(g.text ? { text: g.text } : {}) }));
       return { zahl: smp.length + bk.length, treffer: [...smp, ...bk] };
     },
@@ -130,6 +132,6 @@ export function baueQuellen(d: SucheDeps): Quellen {
         .sort((x, y) => nach(text(x.name), text(y.name)));
       return { zahl: t.length, treffer: t };
     },
-    schnitte: ({ woerter }) => { const t = gefiltert(d.schnitte(), woerter, (x) => text(x.name)); return { zahl: t.length, treffer: t }; },
+    schnitte: ({ woerter }) => { const t = gefiltert(d.schnitte(), woerter, (x) => `${text(x.name)} ${text(x.text)}`); return { zahl: t.length, treffer: t }; },
   };
 }

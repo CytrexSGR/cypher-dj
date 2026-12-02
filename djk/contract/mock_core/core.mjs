@@ -40,6 +40,8 @@ export class Kern {
     this.befehle = new Map();       // offene Befehle (Status 1, 2, 5) für /q/stand
     this.teile = [];
     this.sofortQ = [];
+    this.taktBeats = 4;             // beats per bar (/k/taktart, §4.2); a restarted core counts 4 until the page server sends it again
+    this.taktartQ = [];
     this.setNeu = null;
     this.seq = 0;
     this.stempel = 0;
@@ -115,7 +117,8 @@ export class Kern {
       b = { key: `${a.quelle}:${a.id}`, id: a.id, quelle: a.quelle, adresse: m.adresse, status: 0 };
       if (!QUELLEN.includes(a.quelle)) return this.q(b, 6, 'ausserhalb_bereich');
       // §4.7: weitere cypher-Befehle abgelehnt; D1 Spec 6.27: /k/arr/stopp bleibt erlaubt, ebenso /k/rec/stopp (1.8) (Anhalten ist die sichere Richtung)
-      if (a.quelle === 'cypher' && this.ki?.gestoppt && ((m.adresse !== '/k/arr/stopp' && m.adresse !== '/k/rec/stopp') || this.mutation.has('arr_ki_stopp_ab')))
+      // /k/taktart only syncs the project's time signature and is never refused for Stop Cypher (D15)
+      if (a.quelle === 'cypher' && this.ki?.gestoppt && ((m.adresse !== '/k/arr/stopp' && m.adresse !== '/k/rec/stopp' && m.adresse !== '/k/taktart') || this.mutation.has('arr_ki_stopp_ab')))
         return this.q(b, 6, 'ki_gestoppt');
     }
     this.stempel = this.jetzt;
@@ -124,6 +127,15 @@ export class Kern {
 
   // Sofort-Befehl: angenommen jetzt, ausgeführt am Anfang des nächsten Zyklus (gestartet und fertig)
   // fertig: false für /k/storno (Vertrag §4.1: Storno quittiert [1, 2] ohne fertig, Andreas 2026-09-25)
+  // /k/taktart: taken at the start of the next block, before its bars are laid out (the core reads the command ring first in the callback)
+  taktartAnwenden(s0) {
+    for (const { b, beats } of this.taktartQ.splice(0)) {
+      this.stempel = s0;
+      this.taktBeats = beats;
+      this.q(b, 3);
+    }
+  }
+
   sofort(b, fn, { fertig = true } = {}) {
     this.q(b, 1);
     this.sofortQ.push(() => {
@@ -289,6 +301,7 @@ export class Kern {
     const s0 = this.jetzt;
     const s1 = s0 + n;
     this.blockEnde = s1;
+    this.taktartAnwenden(s0);
     this.uhr.verwerfe(s0);
     const punkte = [];
     for (const fn of this.sofortQ.splice(0)) punkte.push({ s: s0, prio: -1, seq: 0, tu: fn });
@@ -313,10 +326,11 @@ export class Kern {
       }
     }
     for (const m of this.module) if (m.punkte) punkte.push(...m.punkte(this, s0, s1));
-    for (let b = 4 * Math.floor(this.uhr.beat(s0) / 4); ; b += 4) {
+    const nb = this.taktBeats;   // bars of nb beats from core beat 0 (/k/taktart, §4.2); 4 until set
+    for (let b = nb * Math.floor(this.uhr.beat(s0) / nb); ; b += nb) {
       const s = llround(this.uhr.sample(b));
       if (s >= s1) break;
-      if (s >= s0) punkte.push({ s, prio: 9, seq: 0, tu: () => this.aus('/takt', [taktVon(b), phraseVon(b), BigInt(s), b, this.uhr.bpmBeiBeat(b)]) });
+      if (s >= s0) punkte.push({ s, prio: 9, seq: 0, tu: () => this.aus('/takt', [taktVon(b, nb), phraseVon(b, nb), BigInt(s), b, this.uhr.bpmBeiBeat(b)]) });
     }
     for (const s of this.beobachte) if (s >= s0 && s < s1) punkte.push({ s, prio: 99, seq: 0, tu: () => {} });
     punkte.sort((a, b) => a.s - b.s || a.prio - b.prio || a.seq - b.seq);

@@ -318,6 +318,8 @@ set(ARR_QUELLEN src/arrangement.cpp src/arr_voices.cpp src/arr_output.cpp src/ar
     src/reverb_pool.cpp   # mehrkern task 4: the return Halls compute on the HallPool
     src/arr_inserts.cpp # 1.10 slice 4a: pooled compressor inserts of the strips
     src/arr_inserts_dsp.cpp # Z-plan W2-K4: the DSP setters of the inserts (setze_dsp, setze_komp), moved out of arr_inserts.cpp
+    src/arr_inserts_mb.cpp # the multiband stage, moved out of arr_inserts.cpp (size limit)
+    src/arr_inserts_lin.cpp # plan linear EQ: the engine pool of the linear-phase eq stages (design thread, mailbox)
     src/arr_host_stufe.cpp # plan 1.11 T4: the effect-host insert stage (send, return guard, delayed dry path)
     src/arr_host_measurement.cpp # plan 1.11 T5: the round-trip measurement of an effect host
     src/arr_track_phase.cpp # mehrkern slice 3.1: the sticky plan of the track phase
@@ -338,6 +340,13 @@ test_mutation(test_befehle_mutation test_commands CYPHERDJ_MUTATION_TAKT_AUS_KAR
               src/core_deck.cpp src/core_keylock.cpp src/core_mix.cpp ${DECK_QUELLEN} src/loader.cpp src/rendition.cpp  # Scheibe 31: und die Decks
               src/core_hand.cpp src/hand_in.cpp  # Scheibe 35: Kern-Hand
               stub/stretcher_stub.cpp)  # Keylock Task 2: core_deck.cpp and core_keylock.cpp call die Fabrik (Vertrag 13)
+# time signature phase 2 T1: the core ignores /k/taktart and counts bars of 4 beats -> test_core_taktart (bars at beat 15, 18, 21, takt_frames) turns red.
+test_mutation(test_kern_taktart_mutation test_core_taktart CYPHERDJ_MUTATION_TAKT_IMMER_VIER
+              src/core.cpp src/generator.cpp src/kit.cpp src/loop.cpp src/core_signalbox.cpp src/core_commands25.cpp src/core_melden.cpp src/core_sources.cpp src/core_container.cpp src/core_arr.cpp src/core_arr_ab.cpp src/core_arr_rec.cpp ${ARR_QUELLEN} ${MIXER_QUELLEN} src/stream_comp.cpp src/beatfx.cpp src/parts.cpp src/click.cpp src/tempo_plan.cpp
+              src/clock.cpp
+              src/core_deck.cpp src/core_keylock.cpp src/core_mix.cpp ${DECK_QUELLEN} src/loader.cpp src/rendition.cpp
+              src/core_hand.cpp src/hand_in.cpp
+              stub/stretcher_stub.cpp)
 test_mutation(test_ausgang_mutation test_output CYPHERDJ_MUTATION_OHNE_RIEGEL)
 # Plan 2026-09-27 (Strudel Stufe 1), Fehlerfall: Erzeuger-Einsatz am Blockanfang statt am Sample des Beats.
 test_mutation(test_erzeuger_mutation test_generator CYPHERDJ_MUTATION_ERZ_BLOCKANFANG src/generator.cpp src/kit.cpp src/clock.cpp)
@@ -1284,6 +1293,9 @@ test_mutation(test_arr_inserts_mix0_gr_steht_mutation test_arr_inserts CYPHERDJ_
 # 1.10 slice 4b T12: eq and saturator inserts (test_arr_inserts_4b). Each mutation turns its named case red.
 test_mutation(test_arr_inserts_4b_eq_band_vertauscht_mutation test_arr_inserts_4b CYPHERDJ_MUTATION_INS_EQ_BAND_VERTAUSCHT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)       # case 2 (and the b8 binding of case 1)
 test_mutation(test_arr_inserts_eq_schluessel_sc_ignoriert_mutation test_arr_inserts_eq_key CYPHERDJ_MUTATION_INS_EQ_SC_IGNORIERT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # strand 5 slice 4: case 1 (the row key of an eq stage is ignored)
+# strand 13 slice 5: linear-phase eq stages (test_arr_inserts_eq_linear). Each mutation turns its named case red.
+test_mutation(test_arr_inserts_eq_linear_ohne_latenz_mutation test_arr_inserts_eq_linear CYPHERDJ_MUTATION_INS_LIN_OHNE_LATENZ ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # cases 1 and 2 (delay and alignment)
+test_mutation(test_arr_inserts_eq_linear_bypass_kalt_mutation test_arr_inserts_eq_linear CYPHERDJ_MUTATION_INS_LIN_BYPASS_KALT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # case 3 (switching a bypassed stage on is click free)
 test_mutation(test_arr_inserts_mb_schluessel_sc_ignoriert_mutation test_arr_inserts_mb_key CYPHERDJ_MUTATION_INS_MB_SC_IGNORIERT ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)   # strand 13 slice 4: case 2 (the row key of an mb stage is ignored)
 test_mutation(test_arr_inserts_4b_saett_aus_nach_drive_mutation test_arr_inserts_4b CYPHERDJ_MUTATION_INS_SAETT_AUS_NACH_DRIVE ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp) # case 4
 test_mutation(test_arr_inserts_4b_pool_plus_eins_mutation test_arr_inserts_4b CYPHERDJ_MUTATION_INS_POOL_PLUS_EINS ${ARR_QUELLEN} ${ARR_WIEDERGABE_QUELLEN} src/clock.cpp)           # case 5
@@ -2255,6 +2267,15 @@ test_mutation(test_arr_live_neue_senke_mutation test_arr_live CYPHERDJ_MUTATION_
 test_mutation(test_kern_live_disarm_mutation test_core_live CYPHERDJ_MUTATION_LIVE_AUS_BEI_DISARM_FEHLT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # disarm with a key held: no Off
 test_mutation(test_kern_rec_frist_mutation test_core_rec CYPHERDJ_MUTATION_REC_FRIST_IMMER ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
 test_mutation(test_kern_rec_aendern_mutation test_core_rec CYPHERDJ_MUTATION_REC_AENDERN_NUR_STATUS ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
+# time signature phase 2 T2: accent, count-in and the quant 2 grids of the arrangement ignore the meter (4 beats) -> test_arr_taktart cases A1 to A5 turn red;
+# the REC start in a running transport waits for a bar of 4 -> case B1 turns red. test_arr_taktart reads Arrangement and the Kern: the sources of test_kern_rec.
+test_mutation(test_arr_taktart_arr_mutation test_arr_taktart CYPHERDJ_MUTATION_ARR_TAKTART_VIER ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
+test_mutation(test_arr_taktart_rec_mutation test_arr_taktart CYPHERDJ_MUTATION_REC_TAKT_VIER ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
+# time signature phase 2 T3: the clock bar of the hand start (quant takt, no reference deck) ignores the meter -> test_core_hand_taktart case 1 turns red.
+test_mutation(test_kern_hand_taktart_mutation test_core_hand_taktart CYPHERDJ_MUTATION_HAND_TAKT_VIER ${KERN_QUELLEN35})
+# Time signature phase 2 T4: the REC and loop length set falls back to {1, 2, 4, 8, 16, 32}: test_loop and test_net_capture red.
+test_mutation(test_loop_beats_mutation test_loop CYPHERDJ_MUTATION_LOOP_BEATS_ALT src/loop.cpp)
+test_mutation(test_netz_mitschnitt_beats_mutation test_net_capture CYPHERDJ_MUTATION_LOOP_BEATS_ALT src/net_loop.cpp cypherdj_kernbib)
 test_mutation(test_kern_rec_beat_mutation test_core_rec CYPHERDJ_MUTATION_REC_ARR_BEAT_KERN ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})
 test_mutation(test_kern_rec_naht_mutation test_core_rec CYPHERDJ_MUTATION_REC_NAHT_IGNORIERT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # Review-Nachzug Teil B: Ende am ersten Loop-Wrap
 test_mutation(test_kern_rec_rampe_mutation test_core_rec CYPHERDJ_MUTATION_REC_RAMPE_ERLAUBT ${KERN_QUELLEN35} src/recording_thread.cpp src/take_writer.cpp ${ARR_WIEDERGABE_QUELLEN})   # 1.8 T9 (AK26): a tempo ramp is accepted during a recording

@@ -443,11 +443,13 @@ export const SLOT_UNGUELTIG_TEXT = 'geraet.slot: 1 or 2 expected';
 export function warpArg(x: unknown): Warp | null {
   if (x === undefined || x === null || x === 'aus') return null;
   if (x === 'auto') return ab('argument_ungueltig', "warp 'auto' braucht den Katalog des Servers (Tempo-Angaben der Library)");
-  const f = warpPruefung(x);
+  // the default target is the absent field: a whole object that names it ('material') is stored without it
+  const roh = istObjekt(x) && x.ziel === 'material' ? Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'ziel')) : x;
+  const f = warpPruefung(roh);
   if (f) return ab(f.grund, f.text);
-  return structuredClone(x) as Warp;
+  return structuredClone(roh) as Warp;
 }
-export const WARP_FELDER = ['an', 'modus', 'transpose_st', 'detune_ct', 'beats'] as const;
+export const WARP_FELDER = ['an', 'modus', 'transpose_st', 'detune_ct', 'beats', 'ziel'] as const;
 // Slice 3b: die Befehle der Marker von Hand. Alle arbeiten auf einem Audio-Clip mit Warp (sonst kein_warp), rechnen mit den reinen Funktionen von
 // warp.ts, prüfen das Ergebnis mit warpPruefung und setzen quelle 'hand'. Clip-Beats sind die Beats der Marker (Beat 0 = die Eins der Quelle).
 export function warpClip(p: Projekt, a: Args): AudioClip & { warp: Warp } {

@@ -14,6 +14,7 @@ import {
 import { Spiegel } from './mirror.ts';
 import { pruefer } from './contract.ts';
 import { pruefe, type Grund } from './interlock.ts';
+import { taktVonBeat } from './time.ts';
 import { VorschlagRegister, type Vorschlag } from './suggestions.ts';
 
 export interface Umgebung {
@@ -23,6 +24,7 @@ export interface Umgebung {
   journal(typ: string, daten: Record<string, unknown>): void;                        // §15
   jetztBeat(): number;
   bpm(): number;
+  proTakt?(): number;                                                               // Schläge je Takt, die der Kern zählt (Vorgabe 4)
   kernBereit(): boolean;
   neueId(): number;                                                                 // §1.4, streng steigend
 }
@@ -98,7 +100,7 @@ export class Annahme {
 
   // plan_einreichen (§10, Menschenform). Formfehler werfen FormFehler (der Hub antwortet rpc_fehler code form).
   einreichen(eingabe: MenschenPlan, quelle = 'cypher'): Ergebnis {
-    const plan = ausMenschenform(eingabe, `p${++this.planZaehler}`, quelle);
+    const plan = ausMenschenform(eingabe, `p${++this.planZaehler}`, quelle, this.n());
     if (eingabe.hoerschein) setzeHoerschein(plan, eingabe.hoerschein, (p) => this.spiegel.wert(p));
     return this.einreichenKanonisch('plan_einreichen', plan);
   }
@@ -114,7 +116,7 @@ export class Annahme {
       this.journal('plan_eingereicht', { methode, plan, status, gruende });
       this.ereignis('plan_verriegelt', { plan_id: plan.id, status, gruende });
       // M15 (Stand 03): jede Verriegelungs-Ansage sagt, was zu ändern ist (hints.ts)
-      const text = ansageVerriegelt(status, gruende, { plan, hoerschein: (id) => this.hoerscheine.get(id), stufe: this.stufe, methode });
+      const text = ansageVerriegelt(status, gruende, { plan, hoerschein: (id) => this.hoerscheine.get(id), stufe: this.stufe, methode, proTakt: this.n() });
       return { status, plan_id: plan.id, gruende, ansage: text, warnungen: [] };
     };
     if (this.spiegel.kiGestoppt) return abweisen('abgelehnt', alle('ki_gestoppt'));
@@ -174,10 +176,12 @@ export class Annahme {
     };
   }
 
+  private n(): number { return this.u.proTakt?.() ?? 4; }
+
   private text(plan: Plan): string {
     const start = Math.min(...plan.teile.map((t) => t.ab_beat));
     const tausch = plan.teile.find((t) => t.art !== 'tempo' && t.gruppe === 'basstausch');
-    return `T ${Math.floor(start / 4) + 1}: ${plan.grund}${tausch ? `, Basstausch T ${Math.floor(tausch.ab_beat / 4) + 1}` : ''}`;
+    return `T ${taktVonBeat(start, this.n())}: ${plan.grund}${tausch ? `, Basstausch T ${taktVonBeat(tausch.ab_beat, this.n())}` : ''}`;
   }
 
   private vorschlagFuer(plan: Plan): Vorschlag {
@@ -290,7 +294,7 @@ export class Annahme {
       ps.status = 'verriegelt';
       this.journal('plan_status', { plan_id: ps.plan.id, status: 'verriegelt', gruende });
       this.ereignis('plan_verriegelt', { plan_id: ps.plan.id, status: 'verriegelt', gruende, vorschlag_id: v.id });
-      this.ansageSag(`${v.text}: nach Annahme ${ansageVerriegelt('verriegelt', gruende, { plan: ps.plan, hoerschein: (id) => this.hoerscheine.get(id), stufe: this.stufe, methode: 'annehmen' })}`, 'warnung');
+      this.ansageSag(`${v.text}: nach Annahme ${ansageVerriegelt('verriegelt', gruende, { plan: ps.plan, hoerschein: (id) => this.hoerscheine.get(id), stufe: this.stufe, methode: 'annehmen', proTakt: this.n() })}`, 'warnung');
     } else {
       ps.status = 'wartet';
       ps.annahme = v.id;
@@ -495,8 +499,8 @@ export class Annahme {
         || Math.max(...p.plan.teile.map((t) => (t.art === 'deck' ? t.ab_beat : t.ab_beat + t.dauer_beats))) + 64 > beat))
       .map((p) => ({ id: p.plan.id, quelle: p.plan.quelle, status: status[p.status] as string,
         teile: p.plan.teile.map((t) => p.teile.get(t.nr)?.status ?? 'nicht_gesendet') }));
-    const vorschlaege = this.vorschlaege.alle().map((v) => ({ id: v.id, verfaellt_takt: Math.floor(v.verfaellt_beat / 4) + 1 }));
-    return { plaene, vorschlaege, hoerscheine: this.hoerscheine.liste(beat), autonomie: this.stufe, ki_gestoppt: this.spiegel.kiGestoppt };
+    const vorschlaege = this.vorschlaege.alle().map((v) => ({ id: v.id, verfaellt_takt: taktVonBeat(v.verfaellt_beat, this.n()) }));
+    return { plaene, vorschlaege, hoerscheine: this.hoerscheine.liste(beat, this.n()), autonomie: this.stufe, ki_gestoppt: this.spiegel.kiGestoppt };
   }
 
   // ---------- LEDs und Vorschlag-Kanal (§4.7, §7.4), nur bei Änderung ----------

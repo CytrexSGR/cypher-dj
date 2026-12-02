@@ -856,7 +856,7 @@ test('/fx: gültig → /k/fx mit Quelle andreas, einheit und drei Parametern, fa
   assert.equal(f.length, 1);
   assert.deepEqual({ ...f[0].felder, id: 0 }, { id: 0, quelle: 'andreas', einheit: 1, art: 1, beats: 0.5, wet: 0.8, param1: 0.3, param2: 0.2, param3: 0.1, an: 1 });
   const basis = { einheit: 2, art: 2, beats: 4, wet: 0.5, param1: 0.5, param2: 0.5, param3: 0.5, an: false };
-  for (const falsch of [{ einheit: 3 }, { art: 13 }, { art: 2.5 }, { beats: 3 }, { wet: 1.2 }, { param1: -0.1 }, { param2: 1.1 }, { param3: -0.1 }, { an: 'ja' }]) {
+  for (const falsch of [{ einheit: 3 }, { art: 13 }, { art: 2.5 }, { beats: 13 }, { wet: 1.2 }, { param1: -0.1 }, { param2: 1.1 }, { param3: -0.1 }, { an: 'ja' }]) {
     const x = await postJson(url, '/fx', { ...basis, ...falsch });
     assert.equal(x.code, 400, JSON.stringify(falsch));
   }

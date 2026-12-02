@@ -79,8 +79,8 @@ test('the schema and the description', async (t) => {
   const { c } = await verbinde(t);
   const x = (await c.listTools()).tools.find((y) => y.name === 'proj_analyse');
   assert.ok(x, 'proj_analyse is listed');
-  assert.deepEqual(Object.keys(x.inputSchema.properties).sort(), ['alle_paare', 'bis_beat', 'fein', 'quelle', 'vergleich', 'von_beat']);
-  assert.equal(x.inputSchema.required, undefined, 'quelle is checked in the tool: alle_paare needs none');
+  assert.deepEqual(Object.keys(x.inputSchema.properties).sort(), ['alle_paare', 'bis_beat', 'fein', 'quelle', 'takte_je_block', 'urteil', 'vergleich', 'von_beat']);
+  assert.equal(x.inputSchema.required, undefined, 'quelle is checked in the tool: alle_paare and urteil need none');
   assert.equal(x.inputSchema.properties.alle_paare.type, 'boolean');
   for (const wort of ['alle_paare', 'maskierung', 'vorschlag', 'befehle', 'proj_aendern', 'begrenzt']) assert.ok(x.description.includes(wort), `the description names ${wort}`);
   for (const k of ['quelle', 'vergleich']) {
@@ -287,4 +287,19 @@ test('proj_analyse alle_paare posts only the range and passes the masking list t
   const f = await analyse(c, {});
   assert.equal(f.isError, true);
   assert.equal(gesehen.length, 1);
+});
+
+test('proj_analyse urteil posts the range and the block length only and passes the finding list through', async (t) => {
+  const URTEIL = { rev: 1, von_beat: 0, bis_beat: 32, befunde: [], zeilen: [], ungeprueft: [], grenze: 'Measured, not heard', gehoert: false };
+  const { c, gesehen, } = await verbinde(t, () => [200, URTEIL]);
+  const x = (await c.listTools()).tools.find((y) => y.name === 'proj_analyse');
+  assert.equal(x.inputSchema.properties.urteil.type, 'boolean');
+  assert.equal(x.inputSchema.properties.takte_je_block.type, 'integer');
+  for (const wort of ['urteil', 'bass_maskierung', 'schaerfe', 'tonart_clash', 'pegel_zu_leise', 'mono_tief', 'groove_lose', 'bogen_flach', 'gehoert', 'ungeprueft', 'takte_je_block']) {
+    assert.ok(x.description.includes(wort), `the description names ${wort}`);
+  }
+  const r = await analyse(c, { urteil: true, quelle: { art: 'master' }, fein: true, von_beat: 0, bis_beat: 32, takte_je_block: 4 });
+  assert.ok(!r.isError, r.content[0].text.slice(0, 300));
+  assert.deepEqual(gesehen.map((g) => g.koerper), [{ urteil: true, von_beat: 0, bis_beat: 32, takte_je_block: 4 }]);
+  assert.deepEqual(antwort(r), URTEIL);
 });

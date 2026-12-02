@@ -1345,3 +1345,15 @@ input::placeholder, textarea::placeholder { color: var(--dim); opacity: 1; }
   .kanalnr { font-size: 30px; }
   .kanalname, .kanalname.ohne-bezeichnung { font-size: 20px; }
 }
+
+/* Strudel field of STUDIO, PRODUCTION and TRACKER (stream_field.js): a key in the bar of the view, the field folds out as a second line of the bar. The editor inside is the
+   one of the DJ view (.instanz, .muster-feld, .musterzeile above). */
+.strom-feld-taste { order: 98; }
+.strom-feld { order: 99; flex: 1 0 100%; display: flex; flex-direction: column; gap: 6px; min-width: 0; border-top: 1px solid var(--line); padding-top: 6px; }
+.strom-feld[hidden] { display: none; }
+.strom-feld-kopf { display: flex; align-items: center; gap: 12px; font-size: 11px; }
+.strom-feld-titel { font-weight: 800; letter-spacing: .1em; color: var(--c); }
+.strom-feld-wahl { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); font-weight: 700; letter-spacing: .08em; }
+.strom-feld-hinweis { color: var(--dim); font-size: 11px; }
+.p-transport .strom-feld input { width: auto; }
+.strom-feld .instanz-editor > .muster-feld { flex: 0 0 auto; min-height: 64px; max-height: 32vh; resize: vertical; }

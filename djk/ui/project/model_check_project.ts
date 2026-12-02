@@ -25,7 +25,7 @@ import {
   ARP_MUSTER, ARP_RATEN, EQ_BAENDER, EQ_MAX, EQ_MIN, EXTERN_MODI, type EqBand, FADER_MAX, FADER_MIN, FARBE, FORMAT, FORMAT_ALT,
   FORMAT_ALT2, FX_NUMMERN, type FxNr, GRUPPE_MAX, type Gruppe, HARMONIE_MAX, ID, type Insert, type InsertPoolArt, LOOP_FARBEN,
   LOOP_RASTER_BEATS, LOOP_SPUREN, LOOP_ZELLEN, type Lane, MAX_AUTO_PUNKTE, MAX_BEAT, MAX_BK_SPUREN, MAX_CLIPS, MAX_GRUPPEN,
-  MAX_KETTEN_LANEN, MAX_KIT_GERAETE, MAX_MAKRO_ZIELE, MAX_NOTEN, MAX_RACK_GERAETE, MAX_RETURNS, MAX_SPUREN, MAX_STROEME,
+  MAX_KETTEN_LANEN, MAX_KIT_GERAETE, MAX_LINEAR, MAX_MAKRO_ZIELE, MAX_NOTEN, MAX_RACK_GERAETE, MAX_RETURNS, MAX_SPUREN, MAX_STROEME,
   MAX_TAKES_PRO_SPUR, type MidiStufe, PLAETZE, PLATZ_TYPEN, type Platz, type PlatzTyp, type Projekt, type Rack, type Return,
   type ReturnLoopdeck, SHA, SZENEN_SLOTS, SZENEN_ZEILEN, SZENE_NAME_MAX, SZENE_TAKTE_MAX, type Send, type Spur, TAKTART_ZAEHLER_MAX,
   TAKTART_ZAEHLER_MIN, TEMPO_MAX, TEMPO_MIN, VORZAEHLER_WERTE, type Zelle, type Ziel, ganz, gliedMakroParam, glieder, herkunft,
@@ -809,11 +809,14 @@ function pruefeAlles(x: unknown): void {
   }
   // slice 4: stage IDs and pooled slots are unique over the whole project
   const insertIds = new Set<string>(), insertSlots = new Set<string>();
+  let linearZahl = 0;
   for (const { strangId, insert } of alleInserts(o as unknown as Projekt)) {
     if (insertIds.has(insert.id)) werfe(`${strangId}.inserts`, `ID doppelt (${insert.id})`);
     const slot = `${insert.art}/${insert.slot}`;
     if (insertSlots.has(slot)) werfe(`${strangId}.inserts`, `Slot doppelt (${slot})`);
     insertIds.add(insert.id); insertSlots.add(slot);
+    // strand 13 slice 5: at most MAX_LINEAR linear-phase EQ stages in the whole project (the engines of the core)
+    if (insert.linear && ++linearZahl > MAX_LINEAR) werfe(`${strangId}.inserts`, `linear: höchstens ${MAX_LINEAR} lineare EQ-Stufen`);
     // the key names an existing track, like the command insert_setzen demands (a dangling key would bind silently to a later spur_neu)
     if (insert.sc !== undefined && insert.sc > 0 && !nrs.has(insert.sc)) werfe(`${strangId}.inserts`, `sc: Spur ${insert.sc} existiert nicht`);
     // slice 5: a structural key names an existing strip, like sc (a dangling key would bind silently to a later spur_neu)

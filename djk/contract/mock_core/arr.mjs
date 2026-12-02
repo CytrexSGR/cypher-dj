@@ -290,11 +290,11 @@ const modul = {
       const bmin = K.uhr.beat(K.jetzt + VORHALT + N);
       let kb = bmin;
       if (a.quant === 1) kb = Math.ceil(bmin - 1e-9);
-      if (a.quant === 2) kb = a.start_beat + 4 * Math.ceil((bmin - a.start_beat) / 4 - 1e-9);
+      if (a.quant === 2) kb = a.start_beat + K.taktBeats * Math.ceil((bmin - a.start_beat) / K.taktBeats - 1e-9);
       startAbbrechen(K, K.jetzt, 'abbruch');   // ein noch wartender Start endet hier
-      // 1.8 S4b (D7): a recording that waits for its entry brings its count-in; the entry moves 4 * bars core beats behind the first quant point (like Arrangement::start).
+      // 1.8 S4b (D7): a recording that waits for its entry brings its count-in; the entry moves n * bars core beats behind (n beats per bar, /k/taktart) the first quant point (like Arrangement::start).
       // Test hook ATTRAPPE_EINSATZ_VERZUG_MS (tests only): the entry moves by that many milliseconds more, so a test can make the receipt 2 arrive late.
-      if (K.rec?.status === 2 && K.arr.status === 0) kb += 4 * (K.rec.vorzaehler ?? 0);
+      if (K.rec?.status === 2 && K.arr.status === 0) kb += K.taktBeats * (K.rec.vorzaehler ?? 0);
       const verzug = Number(process.env.ATTRAPPE_EINSATZ_VERZUG_MS ?? 0);
       if (verzug > 0) kb += (verzug / 1000) * K.uhr.bpm(K.jetzt) / 60;
       Object.assign(K.arr, { status: 1, start_beat: a.start_beat, ursprung: kb, start_s: llround(K.uhr.sample(kb)), b_start: b,

@@ -43,3 +43,17 @@ test('Kanäle bleiben getrennt', () => {
   const l = p.lies(3);
   assert.equal(l.master.max_db, -5); assert.equal(l.cue.max_db, -30);
 });
+
+test('the window slides with the clock: three reads in a row see the loud event leave, never a frozen window', () => {
+  // 20 Hz events (the kern rate); one loud peak at t = 1000 ms, quiet otherwise. A 2 s window read at 2500, 3500 and 4500 ms
+  // shows the peak, then (half of the window gone) still shows it only while it lies inside, then nothing of it.
+  let t = 0;
+  const p = new PegelPuffer(() => t);
+  for (t = 0; t <= 4500; t += 50) p.nimm({ kanal: 'erz/1', spitze_db: t === 1000 ? -3 : -30 - (t % 200) / 50 });
+  const lies = (jetzt) => { t = jetzt; return p.lies(2)['erz/1']; };
+  assert.equal(lies(2500).max_db, -3);
+  assert.equal(lies(2900).max_db, -3, 'at 2900 ms the window starts at 900 ms: the peak is still inside');
+  assert.ok(lies(3500).max_db < -29, 'at 3500 ms the window starts at 1500 ms: the peak has left');
+  // identical max/median to 0.1 dB on three reads are expected for overlapping windows of looping content, and they differ once the content differs
+  assert.notEqual(lies(2500).max_db, lies(3500).max_db);
+});

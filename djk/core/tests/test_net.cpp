@@ -47,6 +47,18 @@ int main() {
   PRUEF(g.h(0) == 8 && g.i(2) == 6 && !std::strcmp(g.s(5), "ausserhalb_bereich"));
   PRUEF(befehle_im_ring(bef, &b) == 0);
 
+  // 3b) /k/taktart (time signature phase 2): 2..12 goes into the ring as TAKTART with nr; outside, 6 ausserhalb_bereich at once and nothing in the ring
+  { cdj::osc::Schreiber s("/k/taktart", "hsi"); s.h(20).s("pruefstand").i(3); g.sende(s); }
+  PRUEF(!g.warte("/q", 100));
+  PRUEF(befehle_im_ring(bef, &b) == 1 && b.art == cdj::Befehl::TAKTART && b.nr == 3 && b.id == 20);
+  { cdj::osc::Schreiber s("/k/taktart", "hsi"); s.h(21).s("pruefstand").i(13); g.sende(s); }
+  PRUEF(g.warte("/q", 500));
+  PRUEF(g.h(0) == 21 && g.i(2) == 6 && !std::strcmp(g.s(5), "ausserhalb_bereich"));
+  { cdj::osc::Schreiber s("/k/taktart", "hsi"); s.h(22).s("pruefstand").i(1); g.sende(s); }
+  PRUEF(g.warte("/q", 500));
+  PRUEF(g.h(0) == 22 && g.i(2) == 6 && !std::strcmp(g.s(5), "ausserhalb_bereich"));
+  PRUEF(befehle_im_ring(bef, &b) == 0);
+
   // 4) /test/klick master an: Befehl im Ring (Quittung angenommen aus dem Callback, Scheibe 08)
   { cdj::osc::Schreiber s("/test/klick", "hssi"); s.h(9).s("pruefstand").s("master").i(1); g.sende(s); }
   PRUEF(!g.warte("/q", 100));

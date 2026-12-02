@@ -5,6 +5,7 @@
 #
 # The repo checkout is mounted read-write at the same path it has on the host and is the working
 # directory of the command. The container is removed afterwards and capped at CI_MEMORY (default 8g) of memory.
+# CI_PIDS caps the processes and threads of the container (podman --pids-limit, default 32768: podman's own default of 2048 is far too low for the gate, see below).
 # CI_CPUS caps the CPUs of the container (podman --cpus; unset: no cap). Parallel containers (ruhig_pakete.sh) use it so one cannot take the machine.
 # If the host has a CDI description of an NVIDIA GPU (/etc/cdi/nvidia.yaml) the GPU is passed in (CI_GPU=0 turns that off).
 # Compiler and cargo caches are named volumes (cdjci-*), /dev/shm is CI_SHM (default 12g: the tests keep their instance folders there).
@@ -58,7 +59,10 @@ WAECHTER=$!
 # The fixed test ports (instances a..m: 47100..60300) lie inside the ephemeral range 32768..60999: an outgoing loopback connect of any
 # process could take one as its source port and a page test then fails with EADDRINUSE (CI 239, 241: whole files red, green on the rerun).
 # The container has its own network namespace, so it reserves them itself, without root on the runner.
-podman run --rm --init --userns=keep-id --memory "$MEM" --memory-swap "$MEM" --shm-size "${CI_SHM:-12g}" "${CPUS[@]}" "${GPU[@]}" "${GEW[@]}" "${STR[@]}" \
+# podman gives a container 2048 pids (processes AND threads) unless told otherwise. One headless Chrome holds about 190 of them idle (measured on the runner: 6 Chromes = 1155,
+# 12 = 2024), and the pool runs 8 page test files plus 11 page shards side by side in this one container: at the limit pthread_create / fork fail with EAGAIN in whatever starts
+# a thread next (numpy import: KeyboardInterrupt, rustc: ICE in codegen, ffmpeg, node, Chrome itself), so unrelated suites go red (CI 265). Memory (--memory) is the real cap.
+podman run --rm --init --userns=keep-id --memory "$MEM" --memory-swap "$MEM" --pids-limit "${CI_PIDS:-32768}" --shm-size "${CI_SHM:-12g}" "${CPUS[@]}" "${GPU[@]}" "${GEW[@]}" "${STR[@]}" \
   --name "$NAME" --ulimit nofile=65536:65536 \
   --sysctl net.ipv4.ip_local_reserved_ports=47000-60999 \
   -e CDJCI_CONTAINER=1 -e CDJCI_REPO_FIXED=/home/bau/repo -e "CDJCI_REPO_REAL=$REPO" -e "CCACHE_BASEDIR=$REPO" -e CCACHE_NOHASHDIR=1 \

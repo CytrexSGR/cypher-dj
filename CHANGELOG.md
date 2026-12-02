@@ -3,6 +3,45 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-01, night, thirty-third update (source only, no new package)
+
+**Production**
+- Linear-phase EQ: a LINEAR switch on the EQ stage face turns the eight bands into a linear-phase filter (an FIR of 4096 taps). The latency is fixed at
+  2048 samples (42.7 ms at 48 kHz) and shown on the face and in the delay read-out; the other tracks are delayed to match. The dynamic bands and the key
+  are off while it is on, the accuracy below about 60 Hz is limited by the filter resolution, and a project holds at most 16 linear stages. One undo step.
+  Measured on probe signals; not judged by a listener yet.
+
+## 2026-12-02, thirty-third update (source only, no new package)
+
+**Production**
+- Time signature, second phase: in a project of 3/4, 5/4 or any n/4 the metronome accent, the count-in, the
+  arrangement quantize, loop REC and the deck start count bars of n beats. REC and loop lengths 1 to 12 beats and
+  14 to 32 are allowed, FX beat lengths follow.
+- Warp target per clip in the clip inspector: As in the material (the default, unchanged) or On the hit, where every
+  warp marker snaps to the attack next to it. The export renders the same way.
+- The EQ has a LINEAR switch: the eight bands as a linear-phase filter (FIR, partitioned convolution) with a fixed
+  latency of 42.7 ms that the delay compensation takes into account.
+- Break chops: a sliced break is found in the instrument search as drums ("Break chops: name, n slices") and its
+  slices go onto a Baukasten track as notes. The tempo of a break file is read from its name (`Break_174_BPM`).
+- FOLLOW in the PRODUCTION view runs along smoothly with the play head (at a third of the window) instead of turning
+  the page; with a loop it scrolls back each round, FOLLOW off keeps the picture still.
+- A Strudel field opens from STRUDEL in the STUDIO, PRODUCTION and TRACKER views and sends a pattern to a stream.
+
+**Live**
+- Starting the transport in a live project no longer starts the loop module with it: its groups are muted, and
+  unmuting is the module's own start. A refused start mutes nothing.
+
+**Agent**
+- An ear while producing: `proj_analyse` with mode `urteil` judges the project as it plays (groove of the notes as
+  played, key clashes, tracks that do not sound).
+- An ear in live play: `mischung` judges per stream and per bar, by role, counting only out-of-key semitone pairs.
+- `mix_runde` may swap the instrument or kit of a track as one of its variants, and refuses a variant of a track that
+  a follower listens to.
+
+**Builders**
+- The page tests run in the CI gate in Chrome; the whole gate stays at about 15 minutes. They found a bug in the
+  master lane menu, which is fixed.
+
 ## 2026-12-01, evening, thirty-second update (source only, no new package)
 
 **Production**
@@ -18,6 +57,10 @@ builds cypher-dj.
   reference track, and `analyse_kicks` ranks kick samples against the kick of the reference (pitch and decay);
   `kits {aktion: aus_dateien, normieren_db}` builds a kit from the winners at one level. 125 MCP tools.
 - The percussion recipes rim, conga, tom and metallic follow the pitch of the note.
+- Judgement view: `proj_analyse {urteil: true}` gives the agent an ear while it produces. One line per finding over the
+  whole range, worst first, with bar and track: bass masking, harsh 2-5 kHz, notes outside the key, a track too quiet or
+  too loud for its role, a low end that is not mono, loose or stiff drums, a flat arc. It is a measurement, not a
+  hearing, and says so in every answer.
 
 **Studio**
 - Opening a project no longer drops out the sound: swapping instruments runs on the track pool instead of the audio
@@ -53,6 +96,12 @@ builds cypher-dj.
   18-track project the answer shrinks from 53 KB to 14 KB, or 3 KB for two tracks. `graphen` with a name lists every
   knob with range, default and unit, and the new read-only tool `insert_info` describes every insert kind and its
   values. 123 MCP tools.
+
+**Production**
+- FOLLOW in the arrangement runs along with the playhead instead of turning the page. The playhead stays at one third of the
+  window from the left and the time axis scrolls smoothly under it, every frame; at the start of the song it first runs
+  to that place. A jump or the return of the loop bracket puts the window back at once. Scrolling by hand still turns
+  FOLLOW off.
 
 **Start page**
 - The start page says near the top that any MCP agent can work the studio, with the Hermes profile one script away.

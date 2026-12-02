@@ -8,13 +8,14 @@ import { parseArgs } from 'node:util';
 import { baue, liesUndDekodiere } from '../../src/addresses.ts';
 import { jetztNs } from '../../src/time.ts';
 
-const { values } = parseArgs({ options: { port: { type: 'string' }, bpm: { type: 'string', default: '128' } } });
+const { values } = parseArgs({ options: { port: { type: 'string' }, bpm: { type: 'string', default: '128' }, taktart: { type: 'string', default: '4' } } });
 const PORT = Number(values.port);
 const BPM = Number(values.bpm);
+const TAKTART = Number(values.taktart);   // beats per bar the Mini-Kern counts (the real core: /k/taktart); 4 by default
 const RATE = 48000;
 const BLOCK = 256;
 const SPB = (RATE * 60) / BPM;     // Samples je Beat
-const SPT = 4 * SPB;               // Samples je Takt
+const SPT = TAKTART * SPB;         // Samples je Takt
 
 const sock = dgram.createSocket('udp4');
 const abonnenten = new Map<number, string>();
@@ -30,7 +31,7 @@ function block(): void {
   an(baue('/uhr', { sample: s, mono_ns: mono, beat: s / SPB, bpm: BPM, bpm_pro_s: 0 }));
   const k = Math.ceil(s / SPT);           // erster Taktanfang ab s
   if (k * SPT < s + BLOCK) {
-    an(baue('/takt', { takt: k + 1, phrase: Math.floor(k / 8) + 1, sample: k * SPT, beat: 4 * k, bpm: BPM }));
+    an(baue('/takt', { takt: k + 1, phrase: Math.floor(k / 8) + 1, sample: k * SPT, beat: TAKTART * k, bpm: BPM }));
   }
   bloecke++;
 }

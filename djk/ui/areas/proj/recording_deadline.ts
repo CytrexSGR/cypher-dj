@@ -8,11 +8,13 @@ export interface FristAngabe {
   vorzaehlerTakte: number;         // count-in in bars (0, 1, 2, 4); the caller passes 0 for a running start (the core ignores it, D7)
   laufend: boolean;                // the take starts inside a running transport
   loopBeats: number | null;        // length of the loop brace when it is on, else null
+  proTakt?: number;                // beats per bar of the project meter (time signature phase 2); 4 when left out
 }
-const QUANT_BEATS = [0, 1, 4] as const;
 const REST_MS = 4000;              // transport and receipt path, as the old fixed cap
 export function quittungsFristMs(a: FristAngabe): number {
-  // running: the next bar is at most 4 beats away; with the loop brace on the bar may lie behind the seam, then the take waits for the seam of the next pass
-  const laufendBeats = !a.laufend ? 0 : a.loopBeats === null ? 4 : 4 + a.loopBeats;
-  return (QUANT_BEATS[a.quant] + 4 * a.vorzaehlerTakte + laufendBeats) * 60000 / a.bpm + REST_MS;
+  const n = a.proTakt ?? 4;
+  const quantBeats = [0, 1, n][a.quant];   // quant 2 is the next bar: at most one bar of n beats away
+  // running: the next bar is at most n beats away; with the loop brace on the bar may lie behind the seam, then the take waits for the seam of the next pass
+  const laufendBeats = !a.laufend ? 0 : a.loopBeats === null ? n : n + a.loopBeats;
+  return (quantBeats + n * a.vorzaehlerTakte + laufendBeats) * 60000 / a.bpm + REST_MS;
 }

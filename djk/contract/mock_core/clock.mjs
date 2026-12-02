@@ -9,9 +9,10 @@ export const MAX_SEGMENTE = 64;
 // llround: nächste ganze Zahl, bei ,5 vom Nullpunkt weg (§1.1)
 export const llround = (x) => (x < 0 ? -Math.round(-x) : Math.round(x));
 
-export const taktVon = (b) => Math.floor(b / 4) + 1;
-export const schlagVon = (b) => Math.floor(((b % 4) + 4) % 4) + 1;
-export const phraseVon = (b) => Math.floor(b / 32) + 1;
+// Bars of n beats (n = 4 unless /k/taktart set it, §4.2): bar and phrase count from core beat 0, a phrase is 8 bars.
+export const taktVon = (b, n = 4) => Math.floor(b / n) + 1;
+export const schlagVon = (b, n = 4) => Math.floor(((b % n) + n) % n) + 1;
+export const phraseVon = (b, n = 4) => Math.floor(b / (8 * n)) + 1;
 
 export class Karte {
   constructor(bpm = 128) {

@@ -112,6 +112,7 @@ starter_pattern.test.mjs
 vorbereit_source.test.mjs
 graph_restart.test.mjs
 oszi_route.test.mjs
+ear_takte.test.mjs
 analysis_live_route.test.mjs
 deck3.test.mjs
 decks_vier.test.mjs
@@ -124,6 +125,8 @@ werkbank_route.test.mjs
 sampler_file_pad_route.test.mjs
 sampler_marken.test.mjs
 sampler_scheiben_track.test.mjs
+sampler_scheiben_track_bk.test.mjs
+sampler_file_bpm.test.mjs
 sampler_word_route.test.mjs
 vox_route.test.mjs
 sampler_route.test.mjs
@@ -143,6 +146,7 @@ proj_mix_runde_route.test.mjs
 server_zerlegt.test.mjs
 suche_route.test.mjs
 taktart_4_server.test.mjs
+taktart_4_core.test.mjs
 tracker_import_mod.test.mjs
 tracker_vorlagen.test.mjs
 proj_steckfeld_route.test.mjs
@@ -183,3 +187,4 @@ jam_production_route.test.mjs
 jam_zurueck_route.test.mjs
 proj_recording_vorzaehler.test.mjs
 proj_mix_access.test.mjs
+taktart_core.test.mjs

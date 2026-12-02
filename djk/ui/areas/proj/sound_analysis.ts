@@ -104,6 +104,7 @@ export class KlangAnalyse {
 
   async analysiere(d: Record<string, unknown>): Promise<AnalyseAntwort> {
     if (d.alle_paare !== undefined) return this.maskierung(d) as unknown as Promise<AnalyseAntwort>;
+    if (d.urteil !== undefined) return (await import('./sound_verdict.ts')).urteilLauf(this.a, this.o, d) as unknown as Promise<AnalyseAntwort>;
     const pre = this.a.analyseVorpruefung(d);
     const q = d.quelle as AnalyseQuelle, v = (d.vergleich ?? undefined) as AnalyseQuelle | RefQuelle | undefined;
     // a reference is part of the key as the file is now: a replaced file or a removed reference is never answered from the cache (it refuses here)

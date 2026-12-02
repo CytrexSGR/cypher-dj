@@ -120,6 +120,19 @@ void Kern::quittung(int64_t id, const char* quelle, int32_t status, int64_t s, d
 void Kern::einsortieren(const Befehl& c) {
   const double beat0 = plan_.karte().beat_at((double)sample_);
   switch (c.art) {
+    case Befehl::TAKTART:  // time signature phase 2 (§4.2): beats per bar from the next multiple of n core beats on; range checked again here
+      if (c.nr < 2 || c.nr > 12) {
+        quittung(c.id, c.quelle, 6, sample_, beat0, "ausserhalb_bereich");
+        break;
+      }
+      quittung(c.id, c.quelle, 1, sample_, beat0);
+      if (c.nr != takt_beats_) {
+        takt_beats_ = c.nr;
+        takt_wechsel_ = true;  // the first bar of the new length has no completed bar of its own before it
+        arr_->takt_beats(c.nr);
+      }
+      quittung(c.id, c.quelle, 3, sample_, beat0);
+      break;
     case Befehl::SET_NEU:  // §4.2: Beat 0 am nächsten Zyklus, §1.1: sample 0 ab dort
       if (ein_deck_laeuft()) {  // Scheibe 31, §4.2: abgelehnt, solange ein Deck läuft
         quittung(c.id, c.quelle, 6, sample_, beat0, "deck_laeuft");
@@ -139,6 +152,7 @@ void Kern::einsortieren(const Befehl& c) {
       generation_ = 0;
       arr_->launch_alles_aus(0, false);   // loop deck K6 (plan deviation 4): a jump to another set is a new arrangement; launcher voices fade over ARR_NAHT from the new axis, pending launches get 7 abbruch
       takt_letzt_ = takt_vorletzt_ = -1;  // Taktfelder der neuen Zeitachse beginnen bei Beat 0
+      takt_wechsel_ = false;
       neue_zeitachse_ = true;
 #ifndef CYPHERDJ_MUTATION_EIN_ACHSE_OHNE_RESET  // I08 Review-Nachzug MINOR 4: Flanke und MIDI-Sample der alten Achse gelten nicht mehr
       midi_ein_.achse_neu();
@@ -384,20 +398,27 @@ void Kern::zyklus(int n, int64_t mono_ns) {
   hall_zustand(n0, n);   // mehrkern Task 5: /zustand/hall_pool (§5.13)
 
   // 3) Takt-Anfänge in diesem Block (§5.3): Beats 4(t-1) mit llround(sample_at) in [n0, n0+n)
+#ifdef CYPHERDJ_MUTATION_TAKT_IMMER_VIER  // failure case (test_kern_taktart): the core ignores /k/taktart and counts 4 beats
+  const int takt_n = 4;
+#else
+  const int takt_n = takt_beats_;
+#endif
+  const double nd = (double)takt_n;
   const double b_lo = karte.beat_at((double)n0 - 0.5);
   const double b_hi = karte.beat_at((double)(n0 + n) - 0.5);
-  for (double b = 4.0 * std::ceil(b_lo / 4.0); b < b_hi; b += 4.0) {
+  for (double b = nd * std::ceil(b_lo / nd); b < b_hi; b += nd) {
     const int64_t s = std::llround(karte.sample_at(b));
     if (s < n0 || s >= n0 + n) continue;
     Ereignis t{};
     t.art = Ereignis::TAKT;
-    t.takt = takt_nr(b);
-    t.phrase = phrase_nr(b);
+    t.takt = takt_nr(b, takt_n);
+    t.phrase = phrase_nr(b, takt_n);
     t.sample = s;
     t.beat = b;
     t.bpm = karte.bpm_at((double)s);
     melde(t);
-    takt_vorletzt_ = takt_letzt_;  // für die Taktfelder des Rings (Schritt 5)
+    takt_vorletzt_ = takt_wechsel_ ? -1 : takt_letzt_;  // für die Taktfelder des Rings (Schritt 5)
+    takt_wechsel_ = false;
     takt_letzt_ = s;
     takt_letzt_beat_ = b;
   }
@@ -432,12 +453,12 @@ void Kern::zyklus(int n, int64_t mono_ns) {
     s_takt = takt_letzt_;
     // Länge des zuletzt vollendeten Takts; im ersten Takt einer Zeitachse gibt es keinen, dann die des laufenden
     takt_frames = (takt_vorletzt_ >= 0) ? takt_letzt_ - takt_vorletzt_
-                                        : std::llround(karte.sample_at(takt_letzt_beat_ + 4.0)) - takt_letzt_;
+                                        : std::llround(karte.sample_at(takt_letzt_beat_ + nd)) - takt_letzt_;
   } else {  // noch kein Taktanfang gesehen (Zeitachse beginnt nicht auf einer Eins): wie Scheibe 01 aus der Karte
-    const double takt_b = 4.0 * std::floor(karte.beat_at((double)(n0 + n - 1)) / 4.0);
+    const double takt_b = nd * std::floor(karte.beat_at((double)(n0 + n - 1)) / nd);
     s_takt = std::llround(karte.sample_at(takt_b));
-    takt_frames = (takt_b >= 4.0) ? s_takt - std::llround(karte.sample_at(takt_b - 4.0))
-                                  : std::llround(karte.sample_at(takt_b + 4.0)) - s_takt;
+    takt_frames = (takt_b >= nd) ? s_takt - std::llround(karte.sample_at(takt_b - nd))
+                                 : std::llround(karte.sample_at(takt_b + nd)) - s_takt;
   }
   // D1 K1 (§6.1): Kern-Sample des Frames f = f + sample_minus_w; vor w gesetzt (Release), gilt bis zum nächsten Sprung
   cdj_setze(&ring_->sample_minus_w, (uint64_t)(n0 - (int64_t)w_));

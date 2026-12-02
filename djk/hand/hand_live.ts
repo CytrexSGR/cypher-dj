@@ -2,7 +2,7 @@
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mittle, zielAufTerz, gegenZiel, chroma, tonartPasst, parseTonart, urteil, KLASSEN } from './mischung.ts';
+import { mittle, zielAufTerz, gegenZiel, chroma, tonartPasst, parseTonart, urteil, KLASSEN, SCHARF_DB, praesenzZiel, urteilStrom, notenAusText, tonklang, type TaktEin, type Rolle } from './mischung.ts';
 import { terzVon, TERZ_HZ } from '../ui/project/sound_contract.ts';
 import { ALLE_STROEME } from '../contract/streams.ts';   // container core U7: the stream list is the shared table, not a copy here
 import { OSZI_KANAELE } from '../ui/ear.ts';   // the channels of the envelope ring, one list for server and hand
@@ -34,6 +34,80 @@ export function graphenForm(r: { code: number; j: Json }, p: Json): { code: numb
   const mitText = p.art !== undefined || worte.length > 0;
   const graphen = alle.filter(passt).map((g) => ({ name: g.name, art: g.art, kategorie: g.kategorie ?? null, ...(mitText ? { text: g.text ?? null } : {}) }));
   return { code: 200, j: { ...rest, graphen, zahl: graphen.length, gesamt: alle.length } };
+}
+
+
+// mischung je_takt: the samples of the observation grouped into bars (k * 0.5 s of real time, `proTaktProbe` = bars per sample), one verdict line each
+function jeTakt(proben: { k: number; db: number[]; tp: number | null }[], proTaktProbe: number, zielDb: number[] | undefined, ziel: string | undefined): Json {
+  const gruppen = new Map<number, typeof proben>();
+  for (const x of proben) { const nr = Math.floor(x.k * proTaktProbe + 1e-9); (gruppen.get(nr) ?? gruppen.set(nr, []).get(nr)!).push(x); }
+  return [...gruppen.entries()].sort((a, b) => a[0] - b[0]).map(([nr, g], i) => {
+    const gz = zielDb ? gegenZiel(terzVon(mittle(g.map((x) => x.db))), zielDb) : undefined;
+    const tps = g.map((x) => x.tp).filter((x): x is number => x !== null);
+    const praes = gz?.regionen.praesenz;
+    return { nr: i + 1, proben: g.length, scharf: typeof praes === 'number' && praes >= SCHARF_DB,
+      urteil: urteil({ peak_db: tps.length > 0 ? Math.max(...tps) : null, regionen: gz?.regionen ?? {}, ziel }) };
+  }) as unknown as Json;
+}
+
+const STROM_GRENZEN = [
+  'presence is one wide band (2-6 kHz) of a six band envelope, the targets are hand-set and rough: read a sharp flag as a suspicion to check by ear',
+  'the target is a whole-mix curve: a stream whose pattern holds no pitch (drums, one-shots) is named percussion and not judged for sharpness or density, the master, decks and pads are judged against it as a sum; a tonal stream is judged on its own, so a sharp flag on a lead is a hint, not a fault',
+  'key clash is read from the written notes of the pattern text (octave and timing ignored), not from the audio; semitone pairs count only when a note lies outside the key (or outside the one diatonic scale that holds the notes of all streams, when no key is known); nothing here has been heard',
+];
+async function mischungStrom(p: Json): Promise<{ code: number; j: Json }> {
+  const namen = p.strom;
+  if (!Array.isArray(namen) || namen.length < 1 || namen.length > 8 || namen.some((x) => typeof x !== 'string' || !Object.hasOwn(OSZI_KANAELE, x)) || new Set(namen).size !== namen.length) {
+    return { code: 400, j: { fehler: 'strom_ungueltig', text: `strom: 1..8 different channels out of ${Object.keys(OSZI_KANAELE).join(', ')}` } };
+  }
+  const takte = p.takte === undefined ? 4 : Number(p.takte);
+  if (!Number.isInteger(takte) || takte < 1 || takte > 8) return { code: 400, j: { fehler: 'takte_ungueltig', text: 'with strom, takte must be an integer 1..8' } };
+  const ziel = p.ziel === undefined ? 'techno' : String(p.ziel);
+  if (!(ziel in MISCHUNG_ZIELE.ziele)) return { code: 400, j: { fehler: 'ziel_unbekannt', text: `ziel must be one of ${Object.keys(MISCHUNG_ZIELE.ziele).join(', ')}` } };
+  const tonartArg = p.tonart === undefined ? undefined : String(p.tonart);
+  if (tonartArg !== undefined && parseTonart(tonartArg) === null) return { code: 400, j: { fehler: 'tonart_ungueltig', text: 'tonart: Am, F#, C# minor or Camelot 8A' } };
+  const kanaele = (namen as string[]).join(',');
+  const l = await http('GET', '/lage');
+  if (l.code !== 200) return l;
+  const rr = await http('GET', `/ohr/takte?kanaele=${kanaele}&takte=${takte}`);
+  if (rr.code !== 200) return rr;
+  const antwort = rr.j as { bpm?: number; pro_takt?: number; takte_geliefert?: number; kanaele?: Record<string, TaktEin[]> };
+  const zielDb = praesenzZiel(MISCHUNG_ZIELE.anker_hz, MISCHUNG_ZIELE.ziele[ziel]);
+  // planned notes of the strudel streams among the channels (erz/4 is the production sum, not a stream); they also tell the role of the stream
+  const noten: ({ name: string } & ReturnType<typeof notenAusText>)[] = [];
+  const rollen: Record<string, Rolle> = {};
+  for (const n of namen as string[]) {
+    const m = /^erz\/(\d+)$/.exec(n);
+    if (!m || m[1] === '4') { rollen[n] = 'summe'; continue; }
+    rollen[n] = 'ton';
+    const t = await http('GET', `/strudel?strom=${m[1]}`);
+    if (t.code === 200 && typeof (t.j as { text?: unknown }).text === 'string') {
+      const na = notenAusText((t.j as { text: string }).text);
+      noten.push({ name: n, ...na });
+      // a readable pattern without any pitch (drums, one-shots) is percussion; no readable pattern: judged as tonal, the old behaviour
+      if ((t.j as { text: string }).text.trim() !== '' && na.noten === 0 && !na.grad && !na.folgt_lane) rollen[n] = 'schlag';
+    }
+  }
+  const stroeme: Record<string, unknown> = {};
+  for (const n of namen as string[]) stroeme[n] = urteilStrom(antwort.kanaele?.[n] ?? [], zielDb, rollen[n]);
+
+  // the key: argument, else the harmony lane, else a playing deck
+  const lj = l.j as { harmonie?: { tonart?: unknown }; decks?: Array<{ status?: number; camelot?: string | null }> };
+  let tonartText: string | null = null, quelle = '';
+  if (tonartArg !== undefined) { tonartText = tonartArg; quelle = 'argument'; }
+  else if (typeof lj.harmonie?.tonart === 'string' && parseTonart(lj.harmonie.tonart) !== null) { tonartText = lj.harmonie.tonart; quelle = 'harmony lane'; }
+  else {
+    const d = (lj.decks ?? []).find((x) => Number(x?.status) >= 2 && typeof x.camelot === 'string' && parseTonart(x.camelot) !== null);
+    if (d) { tonartText = d.camelot as string; quelle = `deck ${String(d.camelot)}`; }
+  }
+  const k = tonartText !== null ? parseTonart(tonartText) : null;
+
+  return { code: 200, j: {
+    ziel, ziel_grob: MISCHUNG_ZIELE.grob, bpm: antwort.bpm ?? null, pro_takt: antwort.pro_takt ?? 4, takte_geliefert: antwort.takte_geliefert ?? 0, stroeme,
+    ...(k ? { tonart: { name: KLASSEN[k.tonika] + (k.moll ? 'm' : ''), quelle } } : {}),
+    ...(noten.length > 0 ? { tonklang: tonklang(noten, tonartText) } : {}),
+    grenzen: STROM_GRENZEN,
+  } as unknown as Json };
 }
 
 export const WERKZEUGE_LIVE: Werkzeug[] = [
@@ -514,8 +588,8 @@ export const WERKZEUGE_LIVE: Werkzeug[] = [
     } },
   { name: 'loops', description: 'Loop library: name, beats and source of every recorded loop. still true = the file is digital silence (it loads but plays nothing; do not build on it). Use the names with box (laden) and loop_klang.',
     inputSchema: { type: 'object', properties: {} }, lauf: () => http('GET', '/loops') },
-  { name: 'rec', description: 'Record the Strudel generators before trim into the loop library: DRUMS (erz/1) alone, or with summe: true the sum DRUMS + BASS + MELODY (erz/1+2+3; not the master, no fader, no FX, the sum can exceed 0 dB: set gain_db of the loop deck cell). beats 1, 2, 4, 8, 16 or 32, name [a-z0-9_-]{1,32}. Starts on the next multiple of beats. Works at any steady tempo (the loop is stored at 128 BPM and plays back at the master tempo); refused with ausserhalb_bereich while a tempo ramp is running or queued, and by the core while Stop Cypher is set or when a recording overlaps.',
-    inputSchema: { type: 'object', required: ['beats', 'name'], properties: { beats: { type: 'integer', enum: [1, 2, 4, 8, 16, 32] }, name: { type: 'string', pattern: '^[a-z0-9_-]{1,32}$' }, summe: { type: 'boolean', description: 'true: sum of erz/1+2+3 instead of erz/1' } } },
+  { name: 'rec', description: 'Record the Strudel generators before trim into the loop library: DRUMS (erz/1) alone, or with summe: true the sum DRUMS + BASS + MELODY (erz/1+2+3; not the master, no fader, no FX, the sum can exceed 0 dB: set gain_db of the loop deck cell). beats 1, 2, 4, 8, 16 or 32 (in a project with n/4 other than 4/4 also 1, n, 2n, 4n, 8n up to 32; other lengths are refused with unbekannte_beats), name [a-z0-9_-]{1,32}. Starts on the next multiple of beats. Works at any steady tempo (the loop is stored at 128 BPM and plays back at the master tempo); refused with ausserhalb_bereich while a tempo ramp is running or queued, and by the core while Stop Cypher is set or when a recording overlaps.',
+    inputSchema: { type: 'object', required: ['beats', 'name'], properties: { beats: { type: 'integer', enum: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32] }, name: { type: 'string', pattern: '^[a-z0-9_-]{1,32}$' }, summe: { type: 'boolean', description: 'true: sum of erz/1+2+3 instead of erz/1' } } },
     lauf: (p) => http('POST', '/loop', { aktion: 'rec', beats: p.beats, name: p.name, ...(p.summe !== undefined ? { summe: p.summe } : {}) }) },
   { name: 'loop_klang', description: 'Turn a library loop into a Strudel sound rec0, rec1, ... (add-on to the drums kit), playable as s("rec0") without restart. Reloads the drums kit: it may cut sounding voices, so do it between phrases, not mid-fill. Refused while Stop Cypher is set or AUTO of instance 1 (drums) is off.',
     inputSchema: { type: 'object', required: ['name'], properties: { name: { type: 'string', description: 'loop name from loops' }, klang: { type: 'string', description: 'optional sound name' } } },
@@ -629,9 +703,19 @@ export const WERKZEUGE_LIVE: Werkzeug[] = [
     + 'Answer {takte, proben, baender {sub, bass, mitte, praesenz, luft: dB difference to the genre target, level-matched, + = more than the target; only with ziel}, terz {hz, db, ziel_db?}, chroma {C..B, sums to 1}, tonart? {name, passt 0..1, staerkste: 3 pitch classes}, lufs_s, lufs_m_mittel, peak_db (the highest peak of the samples inside the N bars, not a true peak and not the peak since a reset), korrelation, ziel_grob, urteil}. '
     + 'ziel: techno, house, deep_house, dub, techstep or minimal; the target curves are ROUGH (a hand-set club tilt, not measured: ziel_grob is true), use them as a direction. '
     + 'tonart: Am, F#, C# minor or Camelot 8A; absent = the key of a playing deck from lage if there is one, else no key line (the chroma is a guess from the spectrum, a mix of several keys shows low). '
-    + 'urteil is one line: peak above -1 dB is too hot, a region off by more than 3 dB is named with its sign, a key match below 0.5 is named. It takes takte bars of real time. It changes nothing.',
-    inputSchema: { type: 'object', properties: { takte: { type: 'integer', minimum: 1, maximum: 16, default: 4 }, ziel: { type: 'string', enum: Object.keys(MISCHUNG_ZIELE.ziele) }, tonart: { type: 'string', description: 'Am, F#, C# minor or Camelot 8A' } } },
+    + 'urteil is one line: peak above -1 dB is too hot, a region off by more than 3 dB is named with its sign (presence 4 dB or more over the target is called sharp), a key match below 0.5 is named. It takes takte bars of real time. It changes nothing. '
+    + 'je_takt true adds takte_je [{nr (bar of the observation, 1 = first), proben, scharf, urteil}]: the same one-line verdict for every bar of the observation, so the bar where it turned harsh is visible. '
+    + 'strom ["erz/5", "erz/6", "master" ...] switches to the PER STREAM and PER BAR check, and it answers at once because it looks BACK at the last takte whole bars (1..8; the ring holds about 15 s, so fewer bars come back at a slow tempo: takte_geliefert) in the 1 ms envelope ring of the kern: any channel of oszilloskop (deck/1|2, erz/1..4, erz/5..7, erz/9, pad/1..2, master, cue; erz/8 and erz/10 have no ring slot and are not accepted). '
+    + 'Answer {ziel, ziel_grob, bpm, pro_takt, takte_geliefert, stroeme {<name>: {urteil (one line over the bars), takte [{takt (bar number of lage), urteil (ONE LINE PER BAR), scharf_db, einsaetze, rms_db}]}}, tonart? {name, quelle}, tonklang? {paare, stroeme}, grenzen}. '
+    + 'A bar line says silent, sharp (2-6 kHz against the 90 Hz-2 kHz body, over the genre target by 4 dB or more as the bar mean, or 9 dB or more in its loudest 100 ms), busy (17 onsets or more per bar on a tonal stream, i.e. denser than 16th notes) or ok, and always the number of onsets (the transient density; the onset detector pauses 100 ms, so about 18 per bar at 128 bpm is its ceiling). The genre target describes a whole mix: master, deck, pad and cue are judged against it as sums (density only said), a stream whose pattern text holds no pitch (hats, claps, one-shots) is called percussion and not judged for sharpness or density, a tonal stream is judged on its own. '
+    + 'tonklang compares the PLANNED notes of the streams (note names in the pattern text of erz/1..3, 5..7, 9, read with the strudel pattern: this is what is written, not what sounds; degrees that follow the harmony lane cannot clash and are named as such): stroeme {noten, ausserhalb_anteil (share outside the key), urteil} and paare [{stroeme, halbton_anteil}] for pairs whose pitch classes sit a semitone apart while at least one of the two lies outside the key (B/C and E/F inside the key are no clash; with no key, outside the one diatonic scale that fits the notes of all streams best; octave and timing ignored). '
+    + 'The key comes from tonart, else the harmony lane, else a playing deck. Honest limits are in grenzen: the presence band is wide, the targets are rough, and nobody has heard these verdicts yet. Errors of the ring pass through (kein_ring_kanal: this kern does not write that channel, restart the studio to get erz/5, 9).',
+    inputSchema: { type: 'object', properties: { takte: { type: 'integer', minimum: 1, maximum: 16, default: 4, description: '1..16 bars of real time (master check); with strom 1..8 whole bars looked back at' },
+      ziel: { type: 'string', enum: Object.keys(MISCHUNG_ZIELE.ziele), description: 'genre target; with strom the default is techno' }, tonart: { type: 'string', description: 'Am, F#, C# minor or Camelot 8A' },
+      je_takt: { type: 'boolean', description: 'master check: add one verdict line per bar of the observation' },
+      strom: { type: 'array', maxItems: 8, items: { type: 'string', enum: Object.keys(OSZI_KANAELE) }, description: 'ring channels to check per bar, e.g. ["erz/5", "erz/6"]' } } },
     lauf: async (p) => {
+      if (p.strom !== undefined) return mischungStrom(p);
       const takte = p.takte === undefined ? 4 : Number(p.takte);
       if (!Number.isInteger(takte) || takte < 1 || takte > 16) return { code: 400, j: { fehler: 'takte_ungueltig', text: 'takte must be an integer 1..16' } };
       const ziel = p.ziel === undefined ? undefined : String(p.ziel);
@@ -645,6 +729,7 @@ export const WERKZEUGE_LIVE: Werkzeug[] = [
       if (!(bpm > 0)) return { code: 409, j: { fehler: 'kein_tempo', text: 'lage has no master tempo' } };
       const n = Math.max(1, Math.ceil(takte * proTaktVon(lj) * 60 / bpm / 0.5));
       const proben: number[][] = [], lufsM: number[] = [], korrs: number[] = [];
+      const jeProbe: { k: number; db: number[]; tp: number | null }[] = [];   // for je_takt: which sample lies in which bar
       let tpMax: number | null = null, lufsS: number | null = null;
       for (let k = 0; k < n; k++) {
         if (k > 0) await new Promise((ok) => setTimeout(ok, 500));
@@ -656,6 +741,7 @@ export const WERKZEUGE_LIVE: Werkzeug[] = [
         const db = j.spektrum?.db;
         if (!Array.isArray(db) || db.length !== 120) return { code: 502, j: { fehler: 'antwort_ungueltig', text: 'GET /analyse/live: the spectrum is not 120 bands' } };
         proben.push(db as number[]);
+        jeProbe.push({ k, db: db as number[], tp: typeof j.true_peak_dbtp === 'number' ? j.true_peak_dbtp : null });
         if (typeof j.lufs_m === 'number') lufsM.push(j.lufs_m);
         if (typeof j.true_peak_dbtp === 'number') tpMax = tpMax === null ? j.true_peak_dbtp : Math.max(tpMax, j.true_peak_dbtp);   // peak of the window of one sample, collected inside the N bars only
         if (typeof j.stereo?.korrelation === 'number') korrs.push(j.stereo.korrelation);
@@ -679,6 +765,7 @@ export const WERKZEUGE_LIVE: Werkzeug[] = [
         ...(ton ? { tonart: ton } : {}),
         lufs_s: lufsS, lufs_m_mittel: mean(lufsM), peak_db: tpMax, korrelation: mean(korrs), ziel_grob: MISCHUNG_ZIELE.grob,
         urteil: urteil({ peak_db: tpMax, regionen: gz?.regionen ?? {}, tonart: ton, ziel }),
+        ...(p.je_takt === true ? { takte_je: jeTakt(jeProbe, 0.5 * bpm / 60 / proTaktVon(lj), zielDb, ziel) } : {}),
       };
       return { code: 200, j: antwort as unknown as Json };
     } },
@@ -693,7 +780,7 @@ export const WERKZEUGE_LIVE: Werkzeug[] = [
   { name: 'spektrum', description: 'The last frame of the spectrum analyser: 29 bands, three per octave, with the centre of each band in Hz (1000 Hz x 2^(i/3), i = -16..12, i.e. 24.8 Hz .. 16 kHz) and its level in dB (a full-scale sine reads about 0 dB, silence about -90 or lower). '
       + 'Answers {leer:true} while the analyser is off or no frame has arrived yet; right after choosing a source {leer:true} is normal (the window refills first), ask again after about 100 ms. '
       + 'Otherwise {leer:false, kanal (the source: deck/1, bus/2, master ...), rahmen (frame number since the last source change), alter_ms (age of the frame), veraltet (true when alter_ms is above 500 ms: the frame is stale, the analyser has stopped delivering, do not read it as the current sound), baender:[{hz, db}]}. '
-      + 'The source is chosen with regler spektrum/kanal (0 off, 1..4 = the containers A..D = deck/1, deck/2, pad/1, pad/2, 5..8 = bus/1..4, 9 = master sum; a stream is heard through the container that plays it); this tool only reads and changes nothing.',
+      + 'The source is chosen with regler spektrum/kanal (0 off, 1..4 = the containers A..D = deck/1, deck/2, pad/1, pad/2, 5..8 = bus/1..4, 9 = master sum; a stream is heard through the container that plays it); this tool only reads and changes nothing. The analyser sources are containers, buses and the master, no single Baukasten stream: to look at erz/5..7, 9 use oszilloskop (envelope) or mischung with strom (six bands per bar, sharpness).',
     inputSchema: { type: 'object', properties: {} },
     lauf: async () => {
       const r = await http('GET', '/spektrum');
@@ -710,8 +797,8 @@ export const WERKZEUGE_LIVE: Werkzeug[] = [
     } },
   { name: 'oszilloskop', description: 'Scope for the last N seconds (1..15, default 5) of one channel: peak and when it happened, RMS, onsets (rises over a threshold, with time and strength), pump depth (how deep the low band swings per beat at the current tempo, null without tempo; on a bass or pad channel this is sidechain pumping, on a drum channel it is only the decay of the hits), click suspects, and a one-line envelope. '
       + 'Honest limits: this is the 1 ms envelope of the kern (peak and band RMS per millisecond, taken after EQ and filter, before the fader), not samples. A short spike that stands out against its neighbours is only a click SUSPECT; a real jump in the sample values is invisible here. '
-      + 'Times are milliseconds before the end of the window (-1200 ms = 1.2 s ago). Channels: deck/1|2, pad/1|2 (the container strips), erz/1..4 (erz/4 = the production sum), master (before the master fader and limiter), cue. A deck that is not loaded reads as silence. '
-      + 'Errors: kanal and sek out of range are 400, kein_ring (409) means the kern writes no envelope ring (kern off). Reads only, changes nothing.',
+      + 'Times are milliseconds before the end of the window (-1200 ms = 1.2 s ago). Channels: deck/1|2, pad/1|2 (the container strips), erz/1..4 (erz/4 = the production sum), erz/5, erz/6, erz/7 and erz/9 (the Baukasten streams, before their fader; erz/10 has no ring slot), master (before the master fader and limiter), cue. A deck that is not loaded reads as silence. '
+      + 'Errors: kanal and sek out of range are 400, kein_ring (409) means the kern writes no envelope ring (kern off), kein_ring_kanal (409) means this running kern does not write that channel (a kern from before erz/5 and erz/9 were added: restart the studio). For a verdict per bar and the sharpness of a stream use mischung with strom. Reads only, changes nothing.',
     inputSchema: { type: 'object', properties: { kanal: { type: 'string', enum: Object.keys(OSZI_KANAELE), description: 'channel to look at' },
       sek: { type: 'integer', minimum: 1, maximum: 15, default: 5, description: 'window in seconds (default: 5)' } }, required: ['kanal'] },
     lauf: async (p) => {

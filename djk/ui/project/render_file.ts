@@ -9,6 +9,7 @@ import { renderProgramm } from '../paths.ts';
 import { pruefeProjekt, sucheSpur, type Projekt } from './model.ts';
 import { reglerAusProjekt, rendere, RenderFehler, schluesselPlan } from './render.ts';
 import { klingendesProjekt } from './jam_state.ts';
+import { TransientenLager } from './transients.ts';
 import { schreibeWiedergabe, uebersetze, WiedergabeFehler } from './playback.ts';
 
 export class RenderDateiFehler extends Error {
@@ -63,8 +64,11 @@ export async function rendereProjektDatei(a: RenderDateiAuftrag): Promise<Render
   try {
     const reglerDatei = path.join(a.arbeitsOrdner, 'regler.json');
     fs.writeFileSync(reglerDatei, JSON.stringify(regler));
+    // transients from the decoded files of this render (<arbeit>/audio/<sha>.f32): a warp target "anschlag" and a BEATS grid of transients
+    // render as the live playback plays them; the store is only read when a clip asks
+    const lager = new TransientenLager(path.join(a.arbeitsOrdner, 'audio'));
     schreibeWiedergabe(a.arbeitsOrdner, uebersetze(klingendesProjekt(sicht), {   // a resting clip plays nothing
-      geraetFx, nr: 1, audioOrdner: path.join(a.arbeitsOrdner, 'audio'), arbeitsordner: a.arbeitsOrdner }));
+      geraetFx, nr: 1, audioOrdner: path.join(a.arbeitsOrdner, 'audio'), arbeitsordner: a.arbeitsOrdner, transienten: (sha) => lager.fuer(sha) }));
     const dauerMs = (a.bisBeat - a.vonBeat) * 60_000 / p.tempo_bpm;
     const r = await rendere({ programm: [programm], nr: 1, von_beat: a.vonBeat, bis_beat: a.bisBeat, bpm: p.tempo_bpm, aus: a.ziel,
       arbeitsordner: a.arbeitsOrdner, spurRegler: reglerDatei, ohneZustand: true, instanz: '',

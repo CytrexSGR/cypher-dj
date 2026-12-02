@@ -102,7 +102,12 @@ void Kern::einsortieren_rec(const Befehl& c, double beat0) {
         const Karte& k = plan_.karte();
         const int64_t frueh = sample_ + zyklus_n_;
         const double p0 = arr_->projekt_beat_bei(k, frueh);
-        const double p = 4.0 * std::ceil(p0 / 4.0);
+#ifdef CYPHERDJ_MUTATION_REC_TAKT_VIER   // failure case (test_arr_taktart): the take waits for a bar of 4 beats, whatever the meter
+        const double nd = 4.0;
+#else
+        const double nd = static_cast<double>(takt_beats_);
+#endif
+        const double p = nd * std::ceil(p0 / nd);
         ab_sample = arr_->sample_bei_projekt_beat(k, p, frueh);
         if (const int64_t w = arr_->naht_bei(k, frueh); w >= 0 && ab_sample >= w) ab_sample = w;
 #ifdef CYPHERDJ_MUTATION_REC_LAUFEND_SOFORT

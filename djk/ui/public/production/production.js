@@ -86,7 +86,7 @@ const GERUEST = `
   <span class="p-kern" data-p="kern" title="Arrangement in the core: loaded revision and transport state"></span>
   <div class="p-gruppe">
     <label for="p-raster">GRID</label><select id="p-raster" data-p="raster" title="Snap grid"></select>
-    <button data-p="follow" aria-pressed="true" title="Follow the playhead (scrolling by hand turns it off)">FOLLOW</button>
+    <button data-p="follow" aria-pressed="true" title="The view runs along with the playhead (scrolling by hand turns it off)">FOLLOW</button>
     <button data-p="zoom-aus" title="Zoom out (Ctrl+wheel)" aria-label="Zoom out">−</button><button data-p="zoom-ein" title="Zoom in (Ctrl+wheel)" aria-label="Zoom in">+</button>
   </div>
   <div class="p-gruppe p-edit" role="group" aria-label="Edit clips">
@@ -253,6 +253,8 @@ export const FEHLER_TEXT = {
   sidechain_spaet: 'That key source is computed after this stage: tracks can listen to tracks and DJ inputs, groups also to the pre of other groups',
   sidechain_zyklus: 'That key would depend on the stage itself: its own strip, its own group, the master, or two tracks keying each other',
   sidechain_quelle: 'That key source is not available in the arrangement (erz/2, erz/3, erz/5 to erz/8 and pad/1, pad/2 come after the mixer)',
+  linear_voll: 'All 16 linear-phase EQ engines are in use: switch another stage back to minimum phase first',
+  pdc_zu_lang: 'The linear-phase latency would be too long for the delay compensation: switch a linear stage off first',
   kette_voll: 'The insert chain of that strip is full (five stages at most)', ins_voll: 'All stages of that kind are in use (160 compressors, 160 EQs, 32 saturators, eight limiters, eight utilities, 16 gates, eight multibands, 32 transient shapers, 16 imagers and eight effect graphs at most)',
   kein_loopdeck: 'That group or track does not belong to a loop deck', platz_belegt: 'That place already holds a loop deck, strudel or module, or both loop decks are already shown',
   zelle_leer: 'That loop deck cell is empty', modul_nicht_umwandelbar: 'That module cannot become a loop deck cell; it is left untouched',

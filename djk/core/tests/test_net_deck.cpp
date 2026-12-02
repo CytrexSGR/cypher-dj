@@ -145,8 +145,15 @@ int main() {
         std::fabs(b.wert - 0.7f) < 1e-6f && b.wert_beats == 0.4 && b.raster_beats == 0.5 && b.quell_beat == 0.5 && b.an == 1);
   { cdj::osc::Schreiber s(v::k_fx); s.h(41).s("andreas").i(3).i(1).d(1.0).d(1.0).d(0.0).d(0.0).d(0.0).i(1); g.sende(s); }
   abgelehnt(41, "ausserhalb_bereich");  // Einheit 3 gibt es nicht (§4.10)
+  // time signature phase 2: FX beats are {0.25, 0.5, 1..12, 14, 16}; 3 and 14 pass, 13 and 32 do not
   { cdj::osc::Schreiber s(v::k_fx); s.h(42).s("andreas").i(2).i(1).d(3.0).d(1.0).d(0.0).d(0.0).d(0.0).i(1); g.sende(s); }
-  abgelehnt(42, "ausserhalb_bereich");  // beats 3 gibt es nicht
+  PRUEF(hole(bef, b) && b.art == cdj::Befehl::FX && b.deck == 2 && b.nr == 1 && b.dauer_beats == 3.0);
+  { cdj::osc::Schreiber s(v::k_fx); s.h(144).s("andreas").i(2).i(1).d(14.0).d(1.0).d(0.0).d(0.0).d(0.0).i(1); g.sende(s); }
+  PRUEF(hole(bef, b) && b.art == cdj::Befehl::FX && b.deck == 2 && b.nr == 1 && b.dauer_beats == 14.0);
+  { cdj::osc::Schreiber s(v::k_fx); s.h(145).s("andreas").i(2).i(1).d(13.0).d(1.0).d(0.0).d(0.0).d(0.0).i(1); g.sende(s); }
+  abgelehnt(145, "ausserhalb_bereich");  // beats 13 is not in the set
+  { cdj::osc::Schreiber s(v::k_fx); s.h(146).s("andreas").i(2).i(1).d(32.0).d(1.0).d(0.0).d(0.0).d(0.0).i(1); g.sende(s); }
+  abgelehnt(146, "ausserhalb_bereich");  // beats 32 is not in the set
   { cdj::osc::Schreiber s(v::k_fx); s.h(43).s("andreas").i(2).i(13).d(1.0).d(1.0).d(0.0).d(0.0).d(0.0).i(1); g.sende(s); }
   abgelehnt(43, "ausserhalb_bereich");  // art 13 (5 REVERB bis 12 SPIRAL seit 2026-10-11)
   { cdj::osc::Schreiber s(v::k_fx); s.h(49).s("andreas").i(2).i(5).d(2.0).d(0.6).d(0.4).d(0.5).d(0.5).i(1); g.sende(s); }

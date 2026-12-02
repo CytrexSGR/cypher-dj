@@ -7,7 +7,7 @@ import { findeClip } from './draft.js';
 import { feldBefehl, zahlText, FELDER } from './clips.js';
 import { positionText } from './timeline.js';
 import { bindeRolle } from './pianoroll_operation.js';
-import { warpAnzeige, transposeBefehl, modusBefehl, BEATS_FELDER, beatsFeldAnsicht, beatsAenderung, tonErlaubt, tempoBefehl, projektTempoBefehl, EINS_HINWEIS } from './warp.js';
+import { warpAnzeige, transposeBefehl, modusBefehl, BEATS_FELDER, beatsFeldAnsicht, beatsAenderung, tonErlaubt, tempoBefehl, projektTempoBefehl, zielBefehl, EINS_HINWEIS } from './warp.js';
 import { bindeWarpEditor } from './warp_editor_operation.js';
 import { bindeNoten } from './notes_block.js';
 import { bindeHuellkurven } from './envelopes_operation.js';
@@ -38,6 +38,7 @@ const GERUEST = `<div class="p-detail-kopf"><span data-d="titel">CLIP</span><spa
     <button data-d="warpknopf" aria-pressed="false" title="Warp: play the clip in the project tempo. RE-PITCH: the pitch follows the tempo, like a record">WARP</button>
     <select class="p-warp-modus" data-d="warpmodus" title="Warp mode. RE-PITCH: the pitch follows the tempo, like a record. BEATS: drums, each hit starts on its beat and keeps its shape. COMPLEX: whole tracks, the pitch stays. TONES: tonal material, finer grains" disabled>
       <option value="repitch">RE-PITCH</option><option value="beats">BEATS</option><option value="complex">COMPLEX</option><option value="tones">TONES</option></select>
+    <label title="Where the grid beat falls on a hit. AS IN THE MATERIAL: the markers play as stored, a beat map sits a few milliseconds behind the attack, laid back. ON THE HIT: every marker snaps to the attack next to it, the hit lands on the grid, tight. The stored markers stay untouched, so you can switch back at any time">TARGET <select class="p-warp-modus" data-d="warpziel" disabled><option value="material">As in the material</option><option value="anschlag">On the hit</option></select></label>
     <span class="p-warp-beats" data-d="beatsteil" hidden>
       <label title="Preserve: where each slice starts, at the transients of the audio or on a fixed grid">PRESERVE <select data-d="beatsraster"><option value="transienten">Transients</option><option value="1/4">1/4</option><option value="1/8">1/8</option><option value="1/16">1/16</option><option value="1/32">1/32</option></select></label>
       <label title="Transient Loop Mode: what fills the gap when the tempo is slower than the audio: nothing, the end of the slice looped forward, or back and forth">TRANSIENT LOOP <select data-d="beatsloop"><option value="aus">Off</option><option value="vor">Forward</option><option value="vor_zurueck">Back-and-Forth</option></select></label>
@@ -123,6 +124,14 @@ export function bindeDetail(ctx) {
     if (!t || t.clip.art !== 'audio' || !t.clip.warp) return;
     const modus = d('warpmodus').value;
     ctx.aendere('Warp mode', [modusBefehl(t.clip, modus)]);
+  });
+  // Warp target: as in the material (default) or on the hit; a warp_setzen with ziel only
+  d('warpziel').addEventListener('change', () => {
+    const t = gezeigt();
+    if (!t || t.clip.art !== 'audio') return;
+    const r = zielBefehl(t.clip, d('warpziel').value);
+    if (r.fehler) { ctx.melde(r.fehler, true); zeige(true); return; }
+    if (r.befehl) ctx.aendere(r.label, [r.befehl]); else zeige(true);
   });
   // Slice 4: die drei Felder von BEATS; jede Änderung ist ein warp_setzen mit dem ganzen beats-Objekt
   for (const [name, feld] of BEATS_FELDER) {
@@ -229,6 +238,9 @@ export function bindeDetail(ctx) {
     const ms = d('warpmodus');
     ms.disabled = !wa.vorhanden;
     if (erzwungen || document.activeElement !== ms) ms.value = wa.vorhanden ? c.warp.modus : 'repitch';
+    const zs = d('warpziel');
+    zs.disabled = !wa.vorhanden;
+    if (erzwungen || document.activeElement !== zs) zs.value = wa.ziel;
     const kannTon = wa.vorhanden && tonErlaubt(c.warp);                  // D6b: nicht in RE-PITCH und BEATS
     const ba = beatsFeldAnsicht(c);
     d('beatsteil').hidden = ba.teilVersteckt;

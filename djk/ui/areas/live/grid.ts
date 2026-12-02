@@ -9,7 +9,7 @@ import { fassungQuelle } from '../../wave_cache.ts';
 import { shmOrdner, rasterOrdnerVorgabe, huellenVorgabe } from '../../paths.ts';
 import { hotcueDatei, schreibeHotcues, type Fassung, rasterSchritt, RASTER_MAX, rasterDatei, schreibeRaster, einsSetzen, rasterErbe, einsNachFix, einsZeile, haengeKorrekturAn, letzteEinsZeile } from '../../deck_operation.ts';
 import { kanalOffen } from '../../hand_operation.ts';
-import { OhrLeser, OSZI_KANAELE, oszi, hoerAntwort, hoerLage, partnerVon, sync as ohrSync, type DeckLage, type DeckStand as OhrDeckStand } from '../../ear.ts';
+import { OhrLeser, ringKanal, takteMessen, oszi, hoerAntwort, hoerLage, partnerVon, sync as ohrSync, type DeckLage, type DeckStand as OhrDeckStand } from '../../ear.ts';
 import { seqGruppe } from '../../project/seq.ts';
 import { pultContainerPfad } from '../../../contract/pult.ts';
 import { OFFENE_DECKS, istOffenesDeck } from '../../server_kopf.ts';
@@ -128,15 +128,41 @@ export function hoerenAus(this: Oberflaeche, url: URL, a: http.ServerResponse): 
 // only deck/1, deck/2 and master; every other channel is read here, once per request, so the extra channels cost the tick nothing.
 export function osziAus(this: Oberflaeche, url: URL, a: http.ServerResponse): void {
   const kanal = url.searchParams.get('kanal') ?? '';
-  if (!Object.hasOwn(OSZI_KANAELE, kanal)) return this.json(a, 400, { fehler: 'kanal' });
+  const rk = ringKanal(kanal, this.huellenPfad());
+  if ('fehler' in rk) return this.json(a, rk.fehler === 'kanal' ? 400 : 409, rk.fehler === 'kanal' ? { fehler: 'kanal' } : { fehler: rk.fehler, kanal });
   const sekRoh = url.searchParams.get('sek');
   const sek = sekRoh === null ? 5 : Number(sekRoh);
   if (sekRoh === '' || !Number.isInteger(sek) || sek < 1 || sek > 15) return this.json(a, 400, { fehler: 'sek' });
-  const ring = OSZI_KANAELE[kanal];
+  const ring = rk.slot;
   const leser = new OhrLeser(this.huellenPfad(), [ring], sek * 1000);
   if (leser.lies(sek * 1000) === 0) return this.json(a, 409, { fehler: 'kein_ring' });
   const bpm = this.kern.uhr && Number.isFinite(this.kern.uhr.bpm) && this.kern.uhr.bpm > 0 ? this.kern.uhr.bpm : null;
   this.json(a, 200, { kanal, bpm, ...oszi(leser.alle(ring), { sek, bpm }) });
+}
+// GET /ohr/takte?kanaele=<name>,<name>&takte=1..8: the newest whole bars of the master clock, measured per bar on each named ring channel (one ring read for
+// all of them). The ring holds about 15 s, so at a slow tempo fewer bars than asked come back: takte_geliefert says how many. Judging is the hand's business.
+export function ohrTakteAus(this: Oberflaeche, url: URL, a: http.ServerResponse): void {
+  const takteRoh = url.searchParams.get('takte');
+  const takte = takteRoh === null ? 4 : Number(takteRoh);
+  if (takteRoh === '' || !Number.isInteger(takte) || takte < 1 || takte > 8) return this.json(a, 400, { fehler: 'takte' });
+  const namen = (url.searchParams.get('kanaele') ?? '').split(',').map((x) => x.trim()).filter((x) => x !== '');
+  if (namen.length === 0 || namen.length > 8 || new Set(namen).size !== namen.length) return this.json(a, 400, { fehler: 'kanaele' });
+  const slots = new Map<string, number>();
+  for (const n of namen) {
+    const rk = ringKanal(n, this.huellenPfad());
+    if ('fehler' in rk) return this.json(a, rk.fehler === 'kanal' ? 400 : 409, rk.fehler === 'kanal' ? { fehler: 'kanal' } : { fehler: rk.fehler, kanal: n });
+    slots.set(n, rk.slot);
+  }
+  const bpm = this.kern.uhr && Number.isFinite(this.kern.uhr.bpm) && this.kern.uhr.bpm > 0 ? this.kern.uhr.bpm : null;
+  if (bpm === null) return this.json(a, 409, { fehler: 'kein_tempo' });
+  const proTakt = this.proTakt();
+  const ms = Math.min(15000, Math.ceil((takte + 2) * proTakt * 60000 / bpm));   // takte, one bar of lead-in, one bar cut by the window edge
+  const leser = new OhrLeser(this.huellenPfad(), [...slots.values()], ms);
+  if (leser.lies(ms) === 0) return this.json(a, 409, { fehler: 'kein_ring' });
+  const kanaele: Record<string, unknown[]> = {};
+  for (const [n, slot] of slots) kanaele[n] = takteMessen(leser.alle(slot), { proTakt, takte });
+  const geliefert = Math.min(...Object.values(kanaele).map((x) => x.length));
+  this.json(a, 200, { bpm, pro_takt: proTakt, takte_angefragt: takte, takte_geliefert: geliefert, kanaele });
 }
 // GET /analyse/live: live picture of the master output from the audio ring. Always 200; steht: the ring counter did not move for 150 ms or more.
 export function analyseLiveAus(this: Oberflaeche, a: http.ServerResponse): void {

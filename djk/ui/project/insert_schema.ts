@@ -3,7 +3,7 @@
 // against), the kinds from INSERT_ARTEN_AKTIV, the stage counts from MAX_INS, and the labels of a step field from the page's own parameter tables.
 // tests/insert_schema.test.mjs runs every kind and field through the real validator; it fails when this module and the validator part.
 import { INSERT_ARTEN } from './insert_key.ts';
-import { INSERT_ARTEN_AKTIV, MAX_INS, SCHLUESSEL_QUELLEN, insertWertParameter, type InsertPoolArt } from './model.ts';
+import { INSERT_ARTEN_AKTIV, MAX_INS, MAX_LINEAR, LINEAR_LATENZ, SCHLUESSEL_QUELLEN, insertWertParameter, type InsertPoolArt } from './model.ts';
 import {
   ARTEN, HOST_ART, EQ_BAND_PARAMETER, EQ_DYN_PARAMETER, EQ_KOPF_PARAMETER, SAETT_PARAMETER, KOMP_PARAMETER, GATE_PARAMETER, LIM_PARAMETER,
   UTIL_PARAMETER, TRANS_PARAMETER, BILD_PARAMETER, BK_PARAMETER, MB_KOPF_PARAMETER, MB_BAND_PARAMETER, MB_UP_PARAMETER,
@@ -97,6 +97,11 @@ export function insertSchema(art: unknown, opt: { voll?: boolean } = {}): Record
     ...(sc ? { schluessel: { sc: { min: sc.min, max: sc.max, vorgabe: sc.vorgabe },
       key: { quelle: [...SCHLUESSEL_QUELLEN], nr: 'number', punkt: ['pre', 'post'],
         hinweis: 'a stage has sc or key, never both; key null removes it' } } } : {}),
+    // not a value of the stage: a property, set with insert_param_setzen param linear (or insert_setzen linear true)
+    ...(art === 'eq' ? { linear: { param: 'linear', wert: [0, 1], vorgabe: 0, latenz_samples: LINEAR_LATENZ, max_stufen: MAX_LINEAR,
+      hinweis: 'wert 1 = linear phase (FIR 4096 taps, latency 2048 samples = 42.7 ms at 48 kHz, the other tracks are delayed to match); '
+        + 'the dynamic bands d<n>/* and the key are ignored while it is on; the accuracy below about 60 Hz is limited by the 11.7 Hz bin spacing; '
+        + 'a 17th linear stage is linear_voll, too much delay on one place is pdc_zu_lang' } } : {}),
     ...(art === 'bk' ? { graph: { noetig: true, art: 'effekt',
       hinweis: 'name of an effect graph (graphen with art effekt); werte are its knobs, 0..1' } } : {}),
     ...(art === 'host' ? { plugin_noetig: true,

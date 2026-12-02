@@ -49,6 +49,7 @@
   "GET /analyse/pegel",
   "POST /analyse/pegel/reset",
   "GET /oszi",
+  "GET /ohr/takte",
   "GET /fx",
   "GET /fx/zuweisung",
   "GET /graphen",

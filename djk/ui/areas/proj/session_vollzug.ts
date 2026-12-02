@@ -6,7 +6,7 @@ import type { Haken, Meta, Wirkung } from '../../project/history.ts';
 import { type Quelle, type Quittung, quittungAbgelehnt, quittungOk } from './core_path.ts';
 import type { Soll } from './mapping.ts';
 import type { StiftAenderung } from '../../project/commands_helpers.ts';
-import { beatBeiQuelle, segmentBpm } from '../../project/warp.ts';
+import { anschlagMarker, beatBeiQuelle, segmentBpm } from '../../project/warp.ts';
 import { schreibeWiedergabe } from '../../project/playback.ts';
 import { sichereWerksProbenImStandardOrdner } from '../../sampler/werksproben.ts';
 import { teileReglerLive, teileStummStart } from '../../project/controls_order.ts';
@@ -259,8 +259,11 @@ export function warpLage(this: ProjSitzung, clipId: string | null, von: number |
   const c = g.clip, w = c.warp;
   if (!w) return { code: 200, j: { clip_id: c.id, start_beat: c.start_beat, laenge_beats: c.laenge_beats, warp: null } };
   const m = w.marker, grenze = max ?? MARKER_VORGABE;
+  // target anschlag: quell_s_wirksam is the source second the marker plays at (snapped onto the attack), quell_s stays the stored one
+  const tZiel = w.ziel === 'anschlag' ? this.transientenLager.fuer(c.quelle.sha256) : null;
+  const wirksam = tZiel ? anschlagMarker(m, tZiel) : null;
   const passend = m.map(([quellS, beat], i) => ({ quell_s: quellS, beat, projekt_beat: c.start_beat + beat - w.versatz_beats,
-    segment_bpm: i + 1 < m.length ? segmentBpm(m, i) : null }))
+    segment_bpm: i + 1 < m.length ? segmentBpm(m, i) : null, ...(wirksam ? { quell_s_wirksam: wirksam[i][0] } : {}) }))
     .filter((x) => (von === null || x.projekt_beat >= von) && (bis === null || x.projekt_beat <= bis));
   const marker = passend.slice(0, grenze);
   // Slice 4: Transienten der Quelle (Quellsekunden). transienten_zahl = im Bereich des Clips (die Länge einer Kopie), null = Quelle nicht
@@ -277,6 +280,8 @@ export function warpLage(this: ProjSitzung, clipId: string | null, von: number |
   const { marker: _alle, ...kopf } = w;
   return { code: 200, j: { clip_id: c.id, start_beat: c.start_beat, laenge_beats: c.laenge_beats,
     warp: { ...kopf, eins_unsicher: w.eins_unsicher === true, marker_zahl: m.length, marker_gezeigt: marker.length,
+      ...(w.ziel === 'anschlag' && !tZiel?.length
+        ? { ziel_hinweis: 'target anschlag without transients (source not decoded or none found): the markers play as stored' } : {}),
       transienten_zahl: tBereich === null ? null : tBereich.length, transienten: tGezeigt, transienten_gezeigt: tGezeigt.length,
       ...(passend.length > grenze ? { weiter_ab_projekt_beat: passend[grenze].projekt_beat } : {}),
       tempo: tempoUebersicht(m), erster_marker: { quell_s: m[0][0], beat: m[0][1] }, marker },

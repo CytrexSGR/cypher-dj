@@ -36,6 +36,9 @@ An audio clip with warp on follows the project tempo, also through tempo changes
     the gap after a slice can stay silent or be filled forwards or forwards and back, with a fade
 - **Transpose and detune**: -12 to +24 semitones and ±50 cents (not in RE-PITCH).
 - **Quantize Audio**: moves the transients onto a 1/16 grid, as one undo step.
+- **Target**, per clip in the clip inspector: As in the material (default, the markers play as stored, a beat map sits
+  a few milliseconds behind the attack) or On the hit (every marker snaps to the attack next to it, so the hit lands on
+  the grid). The stored markers stay untouched; the export renders the same way.
 
 ## Stems
 

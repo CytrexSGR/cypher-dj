@@ -106,9 +106,14 @@ export function kopfImLoop(beat, loop, letzterBeat) {
   return loop.von_beat + ((beat - loop.von_beat) % l);
 }
 
-// FOLLOW: Seite umblättern, wenn der Kopf das sichtbare Fenster verlässt oder 90 % erreicht; null = nichts zu tun
-export function folgeSeite(a, kopfBeat, breite) {
-  const sicht = breite / a.pxProBeat;
-  if (kopfBeat >= a.beat0 && kopfBeat <= a.beat0 + sicht * 0.9) return null;
-  return Math.max(0, kopfBeat - sicht * 0.1);
+// FOLLOW (Andreas 2026-12-01: „weich/stetig mitlaufen statt umblättern“): der Kopf steht im Fenster fest auf einem Drittel von links,
+// das Fenster läuft jedes Bild stetig mit. Davor (Kopf näher an Beat 0 als der Anker) bleibt das Fenster bei 0 und der Kopf läuft
+// von links bis dorthin. Die Lage hängt nur vom Kopf ab: ein Sprung oder die Wiederkehr der Loop-Klammer setzt sie sofort neu.
+// beat0 liegt auf ganzen Pixeln (sonst flimmern Striche und Wellen). Liefert das neue beat0, null = schon an Ort und Stelle.
+export const FOLGE_ANKER = 1 / 3;
+export function folgeFenster(a, kopfBeat, breite) {
+  if (!(breite >= 0) || !(a.pxProBeat > 0)) return null;
+  const px = a.pxProBeat;
+  const ziel = Math.max(0, Math.round((kopfBeat * px - breite * FOLGE_ANKER)) / px);
+  return Math.abs(ziel - a.beat0) * px < 1e-6 ? null : ziel;
 }

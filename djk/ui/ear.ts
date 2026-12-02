@@ -2,6 +2,7 @@
 // Reine Funktionen (M5, Review): der Server (server.ts) verdrahtet nur, feste Uhr in den Tests. OhrLeser hält den
 // Zustand des inkrementellen Lesens; alles andere hier ist zustandslos.
 import fs from 'node:fs';
+import path from 'node:path';
 
 export const BAENDER = ['sub', 'tief', 'tiefmitte', 'mitte', 'praesenz', 'hoch'] as const;
 export type Band = (typeof BAENDER)[number];
@@ -588,11 +589,30 @@ export class Hoerscheinstelle {
 
 // ---- Oscilloscope: condenses the 1 ms envelope records of one channel (Hand tool `oszilloskop`, GET /oszi) ----
 // This is the envelope ring (peak, band RMS per 48-sample window), not samples: a true sample jump is invisible here.
-// Channels the kern writes into the ring (core_signalbox.cpp huellen_block: ring index = mixer order, erz/5..8 never, then pad/1, pad/2, master, cue).
+// Channels the kern writes into the ring (core_signalbox.cpp huellen_block: ring index = mixer order). 8..11 are the Baukasten streams
+// erz/5..7 and erz/9 (stream 10 has no slot in any kern). A kern from before that fix wrote the slots 8 and 9 for erz/6 and erz/7 and nothing
+// for erz/5 and erz/9, so ringKanal() asks the capability file before it names a slot.
 export const OSZI_KANAELE: Record<string, number> = {
   'deck/1': 0, 'deck/2': 1, 'deck/3': 2, 'deck/4': 3, 'erz/1': 4, 'erz/2': 5, 'erz/3': 6, 'erz/4': 7,
-  'pad/1': 12, 'pad/2': 13, master: 14, cue: 15,
+  'erz/5': 8, 'erz/6': 9, 'erz/7': 10, 'erz/9': 11, 'pad/1': 12, 'pad/2': 13, master: 14, cue: 15,
 };
+const STROM_KANAELE = ['erz/5', 'erz/6', 'erz/7', 'erz/9'];
+const KERN_ALT_SLOTS: Record<string, number> = { 'erz/6': 8, 'erz/7': 9 };   // measured on the kern before the slot fix
+export type RingKanal = { slot: number } | { fehler: 'kanal' | 'kein_ring_kanal' };
+
+// Which ring slot carries the channel on the RUNNING kern: the capability file next to the ring lists `huellen_slots` (kern-faehigkeiten.json,
+// written by the kern at start). Without that key the kern is an old one: its stream slots are shifted, so only what was measured there is named.
+export function ringKanal(kanal: string, huellenPfad: string): RingKanal {
+  if (!Object.hasOwn(OSZI_KANAELE, kanal) && kanal !== 'erz/10') return { fehler: 'kanal' };
+  if (!STROM_KANAELE.includes(kanal) && kanal !== 'erz/10') return { slot: OSZI_KANAELE[kanal] };
+  let slots: Record<string, unknown> | null = null;
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(path.dirname(huellenPfad), 'kern-faehigkeiten.json'), 'utf8')) as { huellen_slots?: unknown };
+    if (j.huellen_slots !== null && typeof j.huellen_slots === 'object') slots = j.huellen_slots as Record<string, unknown>;
+  } catch { /* missing or unreadable: an old kern */ }
+  const s = slots === null ? KERN_ALT_SLOTS[kanal] : slots[kanal];
+  return typeof s === 'number' && Number.isInteger(s) && s >= 0 && s < KANAELE_IM_RING ? { slot: s } : { fehler: 'kein_ring_kanal' };
+}
 export const OSZI_PUNKTE_MAX = 600;
 export const OSZI_BODEN_DB = -200;                // silence, finite on purpose (no -Infinity in JSON)
 export const OSZI_EINSATZ_SCHWELLE_DB = 6;        // onset: block level rises this far over the quietest of the blocks before
@@ -742,4 +762,86 @@ export function oszi(saetze: Satz[], opt: OsziOpt): OsziAntwort {
     pumptiefe_db: pumptiefe,
     klick_verdacht: klick,
   };
+}
+
+// ---- Per bar: the ring condensed to whole bars of the master clock (GET /ohr/takte, the hand tool `mischung` with strom) ----
+export interface TaktMessung {
+  takt: number;                 // bar number of the master clock (1-based, like lage uhr.takt)
+  n: number;                    // records (ms) in the bar
+  spitze_db: number;
+  rms_db: number;               // power sum of the six band RMS values, averaged over the bar
+  baender_db: number[];         // six bands: RMS over the bar in dB (sub, tief, tiefmitte, mitte, praesenz, hoch)
+  einsaetze: number;            // onsets inside the bar (transient density)
+  praesenz_rel_db: number;      // 2-6 kHz against the body (90 Hz-2 kHz), bar mean power, dB
+  praesenz_rel_spitze_db: number; // the same ratio in the loudest 100 ms block of the bar
+}
+const TAKT_TOLERANZ_BEAT = 0.02;       // a bar is whole when its first and last record lie within this of the bar lines
+const PRAESENZ_BLOCK_MS = 100;
+const PRAESENZ_HOERBAR_DB = -60;       // presence below this (band RMS, dBFS) is not judged: the ratio stays at the floor
+const PRAESENZ_GRENZE_DB = 60;         // ratio clamp: a stream without body must not read as Infinity
+
+const leistungDb = (p: number): number => (p > 0 ? Math.max(OSZI_BODEN_DB, 10 * Math.log10(p)) : OSZI_BODEN_DB);
+
+// saetze: the ring records of ONE channel, oldest first. Only bars that lie completely inside the records count (counted by the `beat` of
+// the records, so a tempo ramp does not shift them); the newest `takte` of them, oldest first. A backward jump of the clock starts over.
+// The bar before the newest `takte` (when there is one) only gives the onset detection its lead-in: a hit on the first bar line of the
+// first reported bar would otherwise be missed, because an onset needs 50 ms of quiet-or-lower signal before it.
+export function takteMessen(saetze: Satz[], opt: { proTakt: number; takte: number }): TaktMessung[] {
+  const pt = opt.proTakt > 0 ? opt.proTakt : 4;
+  const gruppen: { takt: number; von: number; bis: number }[] = [];   // index ranges [von, bis) into `serie`
+  const serie: Satz[] = [];
+  let vorher = -Infinity;
+  for (const x of saetze) {
+    if (!Number.isFinite(x.beat)) continue;
+    if (x.beat < vorher - 0.5) { gruppen.length = 0; serie.length = 0; }
+    vorher = x.beat;
+    const takt = Math.floor(x.beat / pt);
+    const g = gruppen[gruppen.length - 1];
+    if (g && g.takt === takt) g.bis = serie.length + 1;
+    else gruppen.push({ takt, von: serie.length, bis: serie.length + 1 });
+    serie.push(x);
+  }
+  const ganz = gruppen.filter((g) => serie[g.von].beat - g.takt * pt <= TAKT_TOLERANZ_BEAT && (g.takt + 1) * pt - serie[g.bis - 1].beat <= TAKT_TOLERANZ_BEAT);
+  const letzte: typeof ganz = [];   // the newest run of consecutive whole bars, at most `takte` plus one bar of lead-in for the onsets
+  for (let i = ganz.length - 1; i >= 0 && letzte.length < Math.max(1, opt.takte) + 1; --i) {
+    if (letzte.length > 0 && ganz[i].takt + 1 !== letzte[0].takt) break;
+    letzte.unshift(ganz[i]);
+  }
+  if (letzte.length === 0) return [];
+  // the onsets are found over the contiguous bars so that a hit on the bar line still has its lead-in; whole bars only, in order
+  const reihe: Satz[] = [];
+  const grenzen: number[] = [];
+  for (const g of letzte) { grenzen.push(reihe.length); for (let i = g.von; i < g.bis; ++i) reihe.push(serie[i]); }
+  grenzen.push(reihe.length);
+  const einsaetze = oszi(reihe, { sek: reihe.length / 1000, bpm: null }).einsaetze;
+  const ausgabe = letzte.length > opt.takte ? 1 : 0;   // the lead-in bar (if there is one beyond `takte`) is measured against, not reported
+  return letzte.map((g, k) => ({ g, k })).slice(ausgabe).map(({ g, k }) => {
+    const von = grenzen[k], bis = grenzen[k + 1], n = bis - von;
+    let sp = 0, leist = 0;
+    const bandL = new Array<number>(6).fill(0);
+    for (let i = von; i < bis; ++i) {
+      const x = reihe[i];
+      if (Number.isFinite(x.spitze)) sp = Math.max(sp, x.spitze);
+      for (let b = 0; b < 6; ++b) { const v = Number.isFinite(x.band[b]) ? x.band[b] : 0; bandL[b] += v * v; leist += v * v; }
+    }
+    const verhaeltnis = (pBody: number, pPraes: number): number => (pPraes <= 10 ** (PRAESENZ_HOERBAR_DB / 10) ? -PRAESENZ_GRENZE_DB
+      : pBody <= 0 ? PRAESENZ_GRENZE_DB : Math.max(-PRAESENZ_GRENZE_DB, Math.min(PRAESENZ_GRENZE_DB, 10 * Math.log10(pPraes / pBody))));
+    let spitzeV = -PRAESENZ_GRENZE_DB;
+    for (let b0 = von; b0 + PRAESENZ_BLOCK_MS <= bis; b0 += PRAESENZ_BLOCK_MS) {
+      let body = 0, pr = 0;
+      for (let i = b0; i < b0 + PRAESENZ_BLOCK_MS; ++i) {
+        const x = reihe[i];
+        for (let b = 1; b <= 3; ++b) body += (x.band[b] || 0) ** 2;
+        pr += (x.band[4] || 0) ** 2;
+      }
+      spitzeV = Math.max(spitzeV, verhaeltnis(body / PRAESENZ_BLOCK_MS, pr / PRAESENZ_BLOCK_MS));
+    }
+    const mittel = verhaeltnis((bandL[1] + bandL[2] + bandL[3]) / n, bandL[4] / n);
+    return {
+      takt: g.takt + 1, n, spitze_db: rund1(dbAmp(sp)), rms_db: rund1(leistungDb(leist / n)),
+      baender_db: bandL.map((l) => rund1(leistungDb(l / n))),
+      einsaetze: einsaetze.filter((e) => { const idx = reihe.length - 1 + e.t_ms; return idx >= von && idx < bis; }).length,
+      praesenz_rel_db: rund1(mittel), praesenz_rel_spitze_db: rund1(Math.max(spitzeV, mittel)),
+    };
+  });
 }

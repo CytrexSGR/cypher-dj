@@ -285,7 +285,7 @@ bool Arrangement::start(double start_beat, int quant, bool von_cypher, int64_t s
   const double b_min = k.beat_at(static_cast<double>(frueh));
   double kb = b_min;
   if (quant == 1) kb = std::ceil(b_min - EPS);
-  else if (quant == 2) kb = start_beat + 4.0 * std::ceil((b_min - start_beat) / 4.0 - EPS);
+  else if (quant == 2) kb = start_beat + takt_nd() * std::ceil((b_min - start_beat) / takt_nd() - EPS);
 #ifdef CYPHERDJ_MUTATION_ARR_START_OHNE_VORHALT
   if (quant == 0) kb = k.beat_at(static_cast<double>(s));   // Fehlerfall: Einsatz am Blockanfang, ohne Vorhalt
 #endif
@@ -345,7 +345,7 @@ void Arrangement::stopp(int quant, int64_t s, const Karte& k) {
   int64_t ziel = s;
   if (quant == 1 || quant == 2) {
     const double p = projekt_beat(k, static_cast<double>(s));
-    const double pz = quant == 1 ? std::ceil(p - EPS) : 4.0 * std::ceil(p / 4.0 - EPS);
+    const double pz = quant == 1 ? std::ceil(p - EPS) : takt_nd() * std::ceil(p / takt_nd() - EPS);
     ziel = sample_von_p(k, pz, ursprung_);
     const int64_t w = naht_sample(k);
     if (w >= s && pz >= bis_) ziel = w;   // die Naht kommt vorher: dort endet der Transport

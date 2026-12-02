@@ -33,7 +33,7 @@ export function ankunftBefehle(clip: AudioClip, vorher: AnalyseStand, q: TempoQu
   const r = autoWarp(q);
   if (r === null || !('warp' in r) || r.warp.quelle !== 'werkstatt') return { lassen: 'keine_karte' };
   const warp: Warp = { ...r.warp, ...(jetzt ? { an: jetzt.an, modus: jetzt.modus, transpose_st: jetzt.transpose_st, detune_ct: jetzt.detune_ct,
-    ...(jetzt.beats ? { beats: structuredClone(jetzt.beats) } : {}) } : {}) };
+    ...(jetzt.beats ? { beats: structuredClone(jetzt.beats) } : {}), ...(jetzt.ziel ? { ziel: jetzt.ziel } : {}) } : {}) };
   const befehle: Record<string, unknown>[] = [{ befehl: 'warp_setzen', clip_id: clip.id, warp }];
   if (clip.laenge_beats === vorher.laenge_beats && Math.abs(r.laenge_beats - clip.laenge_beats) > 1e-9) {
     befehle.push({ befehl: 'clip_aendern', clip_id: clip.id, laenge_beats: r.laenge_beats });   // nur wenn der Nutzer die Länge nicht angefasst hat

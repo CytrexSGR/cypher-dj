@@ -87,11 +87,28 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
 - **Comparison:** `vergleich` with a second strip gives the **overlap** (`anteil` = share of time both are above -60 dB
   and within 9 dB). It also gives `hinweise` (`bass_nicht_mono`, `true_peak`, `resonanz`, `ueberdeckung_tief`).
 - **Parameters:** `vergleich` (a strip or a reference `{art: datei|referenz, ...}`), `von_beat`/`bis_beat`, `fein`,
-  `alle_paare` (masking over all pairs of up to the 24 loudest tracks, the 5 worst with a proposed EQ move).
+  `alle_paare` (masking over all pairs of up to the 24 loudest tracks, the 5 worst with a proposed EQ move),
+  `urteil` (the judgement view, below) with `takte_je_block`.
 - **Cost:** render (about 2.6 s with a comparison). Another render run answers `beschaeftigt` 409; the same request twice
   shares one run. It runs while the transport plays, except when an unfrozen Surge track with notes must be frozen first
   (`transport_laeuft` 409).
 - **Writes:** nothing. Proposals carry `befehle`; hand them to `proj_aendern` (one undo step) if you take them.
+
+### `proj_analyse {urteil: true}`: an ear while you produce
+
+- **What it does:** renders every sounding track of the range and the master once, measures them, reads the notes of the
+  project and answers a short list of findings, worst first, one line each: `#1 high | bars 5-8 | Kick + Bass |
+  bass_maskierung | ...`. Kinds: `bass_maskierung` (kick or drums and bass share 40-127 Hz at the same time),
+  `schaerfe` (2-5 kHz holds a large share of the mix), `tonart_clash` (notes outside the project key or harmony lane),
+  `pegel_zu_leise` / `pegel_zu_laut` (outside the rough window of the track's role), `mono_tief` (below 150 Hz not mono),
+  `groove_lose` / `groove_starr` / `groove_versetzt` (drum hits against their grid, 1/16 or 1/32 or triplets, from the notes as they play), `bogen_flach` (no build or drop).
+- **Sections:** the project markers inside the range, else blocks of `takte_je_block` bars (1 to 64, default 4 up to
+  32 bars of range, else 8). `abschnitte` carries level, brightness, sounding tracks and a `marke` (`drop`, `aufbau`,
+  `abfall`) per section.
+- **The limit:** it is a measurement, not a hearing: `gehoert` is always `false`. The thresholds are rough rules for club
+  music, roles are guessed from device and name, key and groove read only the notes. `ungeprueft` names what was not
+  looked at (no key set, audio tracks, no kick or bass track). Say "measured, not heard" when you pass a finding on;
+  a finding is a reason to listen, not a verdict.
 - **Use for:** masking between two tracks, the worst conflict in the project, mono bass, resonance, likeness to a
   reference.
 - **Limits:** against a reference there is no overlap and `hinweise` speak only about the source. The comparison is tonal

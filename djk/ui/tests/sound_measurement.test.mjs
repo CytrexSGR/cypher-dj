@@ -306,3 +306,18 @@ test('resonanzBefehle: too few free bands -> a new stage if the chain has room; 
   const w = lauf(p, geht).spuren[0].inserts.find((i) => i.art === 'eq').werte;
   assert.deepEqual([w['b7/an'], w['b8/an'], w['d7/dyn'], w['d8/dyn']], [1, 1, 1, 1]);
 });
+
+test('spaltenTief: per column the correlation and level below 150 Hz, silence is [0, floor]', () => {
+  const n = RATE * 2;
+  const gegen = messen(stereo(n, sine(60, 0.4), sine(60, -0.4)));
+  const gleich = messen(stereo(n, sine(60, 0.4), sine(60, 0.4)));
+  const hoch = messen(stereo(n, sine(3000, 0.4), sine(3000, 0.4)));
+  const still = messen(stereo(n, () => 0, () => 0));
+  assert.equal(gegen.spaltenTief.length, gegen.spalten * 2);
+  const mitte = Math.floor(gegen.spalten / 2);
+  assert.ok(gegen.spaltenTief[2 * mitte] < -0.99, 'out of phase: correlation -1');
+  assert.ok(gleich.spaltenTief[2 * mitte] > 0.99, 'in phase: correlation +1');
+  assert.ok(gleich.spaltenTief[2 * mitte + 1] > -12 && gleich.spaltenTief[2 * mitte + 1] < 1, 'the low level of a 0.4 sine is a few dB under full scale');
+  assert.ok(hoch.spaltenTief[2 * mitte + 1] < -80, 'a 3 kHz tone has nothing below 150 Hz');
+  for (let c = 0; c < still.spalten; c++) { assert.equal(still.spaltenTief[2 * c], 0); assert.ok(still.spaltenTief[2 * c + 1] <= -100); }
+});

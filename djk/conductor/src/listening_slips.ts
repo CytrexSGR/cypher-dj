@@ -2,6 +2,7 @@
 // typ hoerschein, §9.4), registriert nur Urteil ok beim Kern (/k/hoerschein, gleiche hs_id ersetzt), zieht einen
 // registrierten zurück (/k/hoerschein/weg), sobald eine Erneuerung nicht mehr ok ist.
 import type { Felder } from './addresses.ts';
+import { taktVonBeat } from './time.ts';
 
 export interface Hoerschein {
   id: string; kanal: string; inhalt: string; deck?: number | null; bpm: number;
@@ -40,8 +41,8 @@ export class HoerscheinRegister {
   }
 
   // §14.7 Takt-Zustand: hoerscheine [{id, kanal, gueltig_bis_takt, urteil}]; abgelaufene fallen nach 16 Takten heraus
-  liste(beatJetzt: number): Array<{ id: string; kanal: string; gueltig_bis_takt: number; urteil: string }> {
+  liste(beatJetzt: number, n = 4): Array<{ id: string; kanal: string; gueltig_bis_takt: number; urteil: string }> {
     for (const [id, h] of this.map) if (h.gueltig_bis_beat + 64 < beatJetzt) { this.map.delete(id); this.amKern.delete(id); }
-    return this.alle().map((h) => ({ id: h.id, kanal: h.kanal, gueltig_bis_takt: Math.floor(h.gueltig_bis_beat / 4) + 1, urteil: h.urteil }));
+    return this.alle().map((h) => ({ id: h.id, kanal: h.kanal, gueltig_bis_takt: taktVonBeat(h.gueltig_bis_beat, n), urteil: h.urteil }));
   }
 }

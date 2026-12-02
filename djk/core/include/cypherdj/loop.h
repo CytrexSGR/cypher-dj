@@ -18,7 +18,15 @@ constexpr int64_t LOOP_MAX_FRAMES = LOOP_MAX_BEATS * LOOP_SPB;  // 720 000
 constexpr double LOOP_MIN_BPM = 60.0;  // langsamstes Tempo der Karte (§4.2): so lang kann ein Mitschnitt je Beat werden
 inline int64_t mitschnitt_max_frames(int beats) { return (int64_t)beats * 48000; }  // beats · 60 s / 60 BPM · 48 kHz
 
-inline bool loop_beats_ok(int b) { return b == 1 || b == 2 || b == 4 || b == 8 || b == 16 || b == 32; }
+// A REC or loop length is a whole number of beats: every bar length 1..12 and the doubled and tripled bars up to the 32-beat
+// buffer. Time signature phase 2: 3/4, 5/4, 7/4 ... need 3, 5, 7 ...; the old set was {1, 2, 4, 8, 16, 32}.
+inline bool loop_beats_ok(int b) {
+#ifdef CYPHERDJ_MUTATION_LOOP_BEATS_ALT
+  return b == 1 || b == 2 || b == 4 || b == 8 || b == 16 || b == 32;
+#else
+  return (b >= 1 && b <= 12) || b == 14 || b == 16 || b == 18 || b == 20 || b == 22 || b == 24 || b == 28 || b == 32;
+#endif
+}
 inline bool loop_takte_ok(int t) { return t == 1 || t == 2 || t == 4 || t == 8; }  // nur für alte loop.json
 
 inline bool loop_name_ok(const char* s) {  // [a-z0-9_-]{1,32}

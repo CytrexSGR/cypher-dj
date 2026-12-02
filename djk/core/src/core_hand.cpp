@@ -379,7 +379,12 @@ bool Kern::hand_deck(int deck, hand::DeckAktion aktion, hand::Quant quant, int32
     if (x) x->loop_halten = true;
     return x != nullptr;
   }
-  const double schritt = quant == hand::Quant::takt ? 4.0 : 1.0;  // nächster erreichbarer Beat bzw. Takt-Eins des Masters
+#ifdef CYPHERDJ_MUTATION_HAND_TAKT_VIER   // failure case (test_kern_hand_taktart): the clock bar of the hand start ignores the meter
+  const double takt_nd = 4.0;
+#else
+  const double takt_nd = static_cast<double>(takt_beats_);   // time signature phase 2: the clock bar counts n beats; the material bar phase below stays 4
+#endif
+  const double schritt = quant == hand::Quant::takt ? takt_nd : 1.0;  // nächster erreichbarer Beat bzw. Takt-Eins des Masters
   double b = schritt * std::ceil(master / schritt - 1e-9);
   if (quant == hand::Quant::takt) {
     const double q_start = std::round(quell_beat_von(static_cast<double>(pos), dk.schlag0(), m->basis_bpm));

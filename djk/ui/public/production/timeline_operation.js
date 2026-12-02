@@ -72,7 +72,8 @@ export function bindeZeitachse(ctx) {
   ctx.beimBild.push(() => {
     const l = leiste(st.ansicht, projektEnde(st.projektEntwurf ?? st.projekt), ctx.breite());
     const w = `${l.inhaltPx}px`;
-    if (hi.style.width !== w) hi.style.width = w;
+    // a shrinking content clamps the scroll position (loop return, jump back): that scroll event is no pull by hand, so note the clamped place too
+    if (hi.style.width !== w) { hi.style.width = w; gesetzt = hl.scrollLeft; }
     if (Math.abs(hl.scrollLeft - l.links) >= 1) { gesetzt = l.links; hl.scrollLeft = l.links; }
   });
   ctx.beimBild.push(() => arr.bild(arrBild(st)));

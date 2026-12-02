@@ -26,12 +26,22 @@ export function sampleBeiBeat(u: Uhrstand, b: number): number {
   return Math.round(u.sample + (RATE * 120 * db) / (u.bpm + Math.sqrt(Math.max(0, w))));
 }
 
-export function taktVonBeat(beat: number): number { return Math.floor(beat / 4) + 1; }
-export function schlagVonBeat(beat: number): number { return Math.floor(beat - 4 * Math.floor(beat / 4)) + 1; }
-export function phraseVonBeat(beat: number): number { return Math.floor(beat / 32) + 1; }
+// Bars of n beats counted from core beat 0 (time signature phase 2): the core's /takt carries beat = n * (takt - 1). n = 4 (the default) gives the
+// formulas of before bit for bit: the division is by n, the phrase is 8 bars (8 * 4 = 32).
+export function taktVonBeat(beat: number, n = 4): number { return Math.floor(beat / n) + 1; }
+export function schlagVonBeat(beat: number, n = 4): number { return Math.floor(beat - n * Math.floor(beat / n)) + 1; }
+export function phraseVonBeat(beat: number, n = 4): number { return Math.floor(beat / (8 * n)) + 1; }
 
-export function zeitpunkt(sample: number, beat: number): Zeitpunkt {
-  return { sample, beat, takt: taktVonBeat(beat), phrase: phraseVonBeat(beat) };
+// The beats per bar a /takt message tells: n = beat / (takt - 1) for takt > 1 (an exact identity from core beat 0). takt 1 says nothing (beat 0), and a quotient
+// that is no whole number from 2 to 12 is not a meter: both keep `bisher`.
+export function taktartAusTakt(takt: number, beat: number, bisher: number): number {
+  if (!(takt > 1) || !Number.isFinite(beat)) return bisher;
+  const q = beat / (takt - 1), n = Math.round(q);
+  return Math.abs(q - n) < 1e-6 && n >= 2 && n <= 12 ? n : bisher;
+}
+
+export function zeitpunkt(sample: number, beat: number, n = 4): Zeitpunkt {
+  return { sample, beat, takt: taktVonBeat(beat, n), phrase: phraseVonBeat(beat, n) };
 }
 
 // CLOCK_MONOTONIC eines Samples, hochgerechnet vom Blockanfang des Uhrstands.

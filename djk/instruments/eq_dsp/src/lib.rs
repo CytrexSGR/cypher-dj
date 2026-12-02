@@ -7,6 +7,7 @@
 pub mod band;
 pub mod dynamik;
 pub mod entwurf;
+pub mod linear;
 pub mod ueberabtastung;
 
 pub use band::{BandArt, BandEinstellung, Kanal, Steilheit};

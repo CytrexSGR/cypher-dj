@@ -17,8 +17,10 @@ const ZEILEN = [
   ['export', 'EXPORT of a deck loop into the first empty loop cell', () => enthaelt('live_view.js', 'export function exportTaste', 'export function zeigeExport')],
   ['strudel-rows', 'Strudel stream rows: editor, AUTO, PLAY, STOP, REVERT, SAVE, name, take over, error', () => {
     enthaelt('index.html', 'id="strudel-zeilen"');
-    enthaelt('strudel_module.js', 'muster-feld', 'muster-auto', 'muster-senden', 'muster-stopp', 'muster-zurueck', 'muster-sichern', 'muster-name', 'muster-uebernehmen', 'muster-fehler');
+    enthaelt('strudel_module.js', 'musterEditorHtml');   // the markup of the editor lives in instanzen.js since the Strudel field of STUDIO, PRODUCTION and TRACKER uses it too
+    enthaelt('instanzen.js', 'muster-feld', 'muster-auto', 'muster-senden', 'muster-stopp', 'muster-zurueck', 'muster-sichern', 'muster-name', 'muster-uebernehmen', 'muster-fehler');
   }],
+  ['strudel-feld', 'Strudel field in the bars of STUDIO, PRODUCTION and TRACKER: the same editor, a stream choice', () => enthaelt('stream_field.js', 'musterEditorHtml', 'neueInstanz', 'strom-feld-ziel', 'bindeStromFelder')],
   ['strudel-sound', 'sound column of every stream row', () => enthaelt('strudel_module.js', 'baueSoundStimme')],
   ['strudel-strip', 'the strip of every stream', () => enthaelt('strudel_module.js', "zug.className = 'zug'", 'zeigeSlotRegler', 'PAN')],
   ['strudel-device', 'device window button of a stream', () => enthaelt('strudel_module.js', 'data-strom-geraete')],

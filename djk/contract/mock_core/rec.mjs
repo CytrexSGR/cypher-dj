@@ -94,7 +94,7 @@ function laufenderStart(K) {
   const sampleBeiU = (x) => llround(K.uhr.sample(A.ursprung - A.start_beat + x));
   const uFrueh = u(frueh);
   const p0 = schleife && uFrueh >= l.bis ? l.von + ((uFrueh - l.von) % L) : uFrueh;
-  let p = 4 * Math.ceil(p0 / 4 - 1e-9);
+  let p = K.taktBeats * Math.ceil(p0 / K.taktBeats - 1e-9);   // project bars of n beats (/k/taktart)
   // the seam that ends the running pass: the first one at or behind uFrueh
   const naht = (ab) => (ab <= l.bis ? l.bis : l.bis + L * Math.ceil((ab - l.bis) / L));
   let uStart = uFrueh + (p - p0), beat = p;

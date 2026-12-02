@@ -16,6 +16,7 @@ export const BEFEHLE = {
   '/k/hallo': f('sii', 'name port protokoll'),
   '/k/tschuess': f('s', 'name'),
   '/k/set/neu': f('hsd', 'id quelle start_bpm'),
+  '/k/taktart': f('hsi', 'id quelle beats'),   // time signature phase 2 (§4.2)
   '/k/tempo/rampe': f('hsddd', 'id quelle ab_beat ziel_bpm dauer_beats'),
   '/k/storno': f('hsh', 'id quelle ziel_id'),
   '/k/teil': f('hssisddfiiss', 'id quelle plan teil pfad ab_beat dauer_beats nach form politik gruppe hoerschein'),

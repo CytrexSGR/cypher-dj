@@ -157,7 +157,7 @@ int64_t erstes_unendliches(const float* x, int64_t n) {
   return -1;
 }
 
-// 1.10 slice 4a/4b: the insert chain of a strip, `chain: [{art: "komp" | "eq" | "saett" | "lim" | "utility" | "bk" | "gate" | "mb" | "trans" | "bild" | "host", slot: 1..pool of the kind, an: bool, latenz: samples (host only)}, ...]` (at most ARR_KETTE stages,
+// 1.10 slice 4a/4b: the insert chain of a strip, `chain: [{art: "komp" | "eq" | "saett" | "lim" | "utility" | "bk" | "gate" | "mb" | "trans" | "bild" | "host", slot: 1..pool of the kind, an: bool, latenz: samples (host only), linear: bool (eq only)}, ...]` (at most ARR_KETTE stages,
 // optional; an defaults to true). A slot belongs to one stage of the whole playback (the pool is shared): slot_belegt (ARR_INS_ALLE entries, global index) marks the used ones.
 bool bk_name_ok(const std::string& n);   // defined below with the graph rules
 void lese_kette(const json& o, const std::string& wo, ArrKette& k, bool* slot_belegt, ArrAudioCache& cache, ArrSnapshot& snap) {
@@ -264,6 +264,12 @@ void lese_kette(const json& o, const std::string& wo, ArrKette& k, bool* slot_be
     } else {
       if (x.contains("graph")) format(wx + "graph belongs to a stage of art bk (" + art + ")");
       if (x.contains("latenz")) format(wx + "latenz belongs to a stage of art host (" + art + ")");
+    }
+    if (x.contains("linear")) {   // strand 13 slice 5 (plan D11): a linear-phase EQ is a property of an eq stage; its latency is the engine's, the page and the delay compensation read it from here
+      if (!x.at("linear").is_boolean()) format(wx + "linear ist kein Wahrheitswert");
+      if (a != ArrInsArt::eq) format(wx + "linear belongs to a stage of art eq (" + art + ")");
+      stufe.linear = x.at("linear").get<bool>();
+      if (stufe.linear) stufe.latenz = static_cast<uint16_t>(EQ_LIN_LATENZ);
     }
     k.st[k.n++] = stufe;
   }

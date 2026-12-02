@@ -16,6 +16,20 @@ function musterStandText(s) {
   const ab = s.status?.ab_beat != null && Number.isFinite(s.status.ab_beat) ? ` · since bar ${Math.floor(s.status.ab_beat / proTaktJetzt()) + 1}` : '';
   return `pattern ${s.status?.nr ?? '–'} by ${wer}${ab}`;
 }
+// The editor of one stream: the pattern field and its key row. strudel_module.js (the Strudel place) and stream_field.js (the Strudel field of STUDIO,
+// PRODUCTION and TRACKER) both put this markup in a `.instanz-editor` and bind it with neueInstanz.
+const PLATZHALTER = { 1: 's("bd*4, hh*8")', 2: 's("bat_synth*4")', 3: 's("bat_stab*2")' };
+export function musterEditorHtml(n) {
+  return `<textarea class="muster-feld" spellcheck="false" autocomplete="off" placeholder='${PLATZHALTER[n] ?? 's("bd*4")'}' aria-label="${stromName(n)} pattern (Ctrl+Enter plays from the next bar)"></textarea>`
+    + '<div class="musterzeile">'
+    + '<button class="muster-auto an" aria-pressed="true" title="AUTO on: Cypher plays on its own. Off: the last pattern keeps playing until you send one.">AUTO</button>'
+    + '<span class="muster-stand">–</span><span class="muster-fehler" role="status"></span><button class="muster-uebernehmen" hidden>take over</button>'
+    + '<button class="muster-senden" title="Play from the next bar (Ctrl+Enter)">PLAY ⏎</button>'
+    + '<button class="muster-stopp" title="Stop from the next bar, your text stays (Ctrl+Backspace)">STOP</button>'
+    + '<button class="muster-zurueck" title="Back to what is playing (Ctrl+.)">REVERT</button>'
+    + '<button class="muster-sichern" title="Save the pattern that is playing now (not the text in the box) to the library">SAVE</button>'
+    + '<input class="muster-name" placeholder="name" size="12" maxlength="48" aria-label="Pattern name" hidden></div>';
+}
 export function neueInstanz(w) {
   const i = { strom: Number(w.dataset.strom), w, server: null, schmutzig: false, fremd: null, frage: 0, angewandt: 0, statusFehler: false };
   const q = (s) => $(s, w);

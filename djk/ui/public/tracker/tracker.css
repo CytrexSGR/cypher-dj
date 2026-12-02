@@ -20,6 +20,7 @@ body.tracker #tracker:has(> .t-regal:not([hidden])) {
   grid-template-areas: "bar bar bar" "reg reg reg" "song grid ins" "stat stat stat";
 }
 #tracker .t-kopf { grid-area: bar; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; }
+#tracker .t-kopf.t-ohne-projekt > :not([data-strom-feld-taste]):not([data-strom-feld]) { display: none; }
 #tracker .t-lied { grid-area: song; }
 #tracker .t-raster { grid-area: grid; }
 #tracker .t-instr { grid-area: ins; }

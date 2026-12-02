@@ -52,6 +52,7 @@
 26.0 catalog.test.mjs
 25.8 proj_fix6_t4_hand_key.test.mjs
 25.1 proj_take_prelisten.test.mjs
+24.0 sampler_scheiben_track_bk.test.mjs
 23.7 sampler_file_route.test.mjs
 23.6 proj_fix2_f5_short.test.mjs
 22.8 proj_stems_route.test.mjs
@@ -150,7 +151,9 @@
 1.2 state_controls_generator.test.mjs
 1.2 presets_area.test.mjs
 1.2 project_comping_commands.test.mjs
+1.2 sampler_file_bpm.test.mjs
 1.1 routes_golden.test.mjs
+1.1 ear_takte.test.mjs
 0.9 suche_route.test.mjs
 0.9 state_in_stream.test.mjs
 0.8 deck_grid_get_s3.test.mjs
@@ -167,3 +170,5 @@
 0.1 paths_instance2.test.mjs
 0.1 server_zerlegt.test.mjs
 0.0 sampler_render.test.mjs
+29.0 taktart_4_core.test.mjs
+26.0 taktart_core.test.mjs

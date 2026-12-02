@@ -33,6 +33,9 @@ static_assert(k_willkommen.typen.size() - 1 == k_willkommen.felder);
 // §4.2 /k/set/neu ,hsd
 inline constexpr Adresse k_set_neu{"/k/set/neu", ",hsd", Richtung::an_kern, false, 3};
 static_assert(k_set_neu.typen.size() - 1 == k_set_neu.felder);
+// §4.2 /k/taktart ,hsi
+inline constexpr Adresse k_taktart{"/k/taktart", ",hsi", Richtung::an_kern, false, 3};
+static_assert(k_taktart.typen.size() - 1 == k_taktart.felder);
 // §4.2 /k/tempo/rampe ,hsddd
 inline constexpr Adresse k_tempo_rampe{"/k/tempo/rampe", ",hsddd", Richtung::an_kern, false, 5};
 static_assert(k_tempo_rampe.typen.size() - 1 == k_tempo_rampe.felder);
@@ -403,11 +406,12 @@ static_assert(test_hand.typen.size() - 1 == test_hand.felder);
 inline constexpr Adresse test_klick{"/test/klick", ",hssi", Richtung::an_kern, true, 4};
 static_assert(test_klick.typen.size() - 1 == test_klick.felder);
 
-inline constexpr std::array<Adresse, 127> alle{
+inline constexpr std::array<Adresse, 128> alle{
     k_hallo,
     k_tschuess,
     k_willkommen,
     k_set_neu,
+    k_taktart,
     k_tempo_rampe,
     k_storno,
     k_teil,
@@ -546,6 +550,7 @@ namespace k_hallo { enum : std::size_t { name = 0, port = 1, protokoll = 2 }; }
 namespace k_tschuess { enum : std::size_t { name = 0 }; }
 namespace k_willkommen { enum : std::size_t { protokoll = 0, generation = 1, sample = 2, beat = 3, bpm = 4, kern_version = 5 }; }
 namespace k_set_neu { enum : std::size_t { id = 0, quelle = 1, start_bpm = 2 }; }
+namespace k_taktart { enum : std::size_t { id = 0, quelle = 1, beats = 2 }; }
 namespace k_tempo_rampe { enum : std::size_t { id = 0, quelle = 1, ab_beat = 2, ziel_bpm = 3, dauer_beats = 4 }; }
 namespace k_storno { enum : std::size_t { id = 0, quelle = 1, ziel_id = 2 }; }
 namespace k_teil { enum : std::size_t { id = 0, quelle = 1, plan = 2, teil = 3, pfad = 4, ab_beat = 5, dauer_beats = 6, nach = 7, form = 8, politik = 9, gruppe = 10, hoerschein = 11 }; }
@@ -679,6 +684,7 @@ inline constexpr std::string_view erz_ev = "if";
 // Bereiche aus dem Vertragstext: bereich::<adresse>::<feld>_min, _max
 namespace bereich {
 namespace k_hallo { inline constexpr double protokoll_min = 1; inline constexpr double protokoll_max = 1; }
+namespace k_taktart { inline constexpr double beats_min = 2; inline constexpr double beats_max = 12; }
 namespace k_tempo_rampe { inline constexpr double ziel_bpm_min = 60; inline constexpr double ziel_bpm_max = 200; inline constexpr double dauer_beats_min = 1.0; }
 namespace k_teil { inline constexpr double teil_min = 0; inline constexpr double dauer_beats_min = 0; }
 namespace k_deck_laden { inline constexpr double deck_min = 1; inline constexpr double deck_max = 4; inline constexpr double fassung_min = 1; }
@@ -763,7 +769,7 @@ enum class Politik : std::int32_t { musik = 0, zustand = 1, raster = 2, takt = 3
 enum class PolitikTeil : std::int32_t { musik = 0, zustand = 1 };
 enum class Form : std::int32_t { linear = 0, s_kurve = 1 };
 inline constexpr std::array<double, 5> raster_beats{0.25, 1.0, 4.0, 16.0, 32.0};
-inline constexpr std::array<double, 7> fx_beats{0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0};
+inline constexpr std::array<double, 16> fx_beats{0.25, 0.5, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 14.0, 16.0};
 inline constexpr std::array<std::string_view, 5> fx_kanal{"deck/1", "deck/2", "pad/1", "pad/2", "master"};
 inline constexpr std::array<std::string_view, 5> fx_kanal_12{"deck/1", "deck/2", "pad/1", "pad/2", "master"};
 inline constexpr std::array<std::string_view, 4> fx_kanal_3{"deck/1", "deck/2", "pad/1", "pad/2"};

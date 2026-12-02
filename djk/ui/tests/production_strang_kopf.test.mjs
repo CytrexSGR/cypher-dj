@@ -56,7 +56,8 @@ test('T3 strip heads: no insert shows the hint and no menu; with an insert the m
   const r = '[data-lanen-spur="r1"]';
   const ziele = await s.w(`[...document.querySelector(${JSON.stringify(r + ' .p-lane-neu')}).options].map((o) => o.value).filter(Boolean)`);
   assert.equal(ziele[0], 'fader', 'a return offers Volume first (return fader lane)');
-  const kette = ziele.filter((z) => z !== 'fader');
+  assert.equal(ziele[1], 'pan', 'then Pan (8E-6)');
+  const kette = ziele.filter((z) => z !== 'fader' && z !== 'pan');
   assert.ok(kette.length > 0 && kette.every((z) => /^(insert\.|rack\.)/.test(z)), JSON.stringify(ziele));
   await s.w(`(() => { const e = document.querySelector(${JSON.stringify(r + ' .p-lane-neu')}); e.value = ${JSON.stringify(kette[0])};
     e.dispatchEvent(new Event('change', { bubbles: true })); })()`);

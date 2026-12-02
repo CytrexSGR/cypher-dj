@@ -17,6 +17,10 @@ void ArrInserts::setze_dsp(int s, int m) {
     setze_komp(s, m);
     return;
   }
+  if (s < INS_G_SAETT0 && lin_motor_[s - INS_G_EQ0] >= 0) {   // strand 13 slice 5: a linear-phase eq stage reads the static rows only
+    setze_lin(s, m);
+    return;
+  }
   const int n = ins_hat_sc_zeile(ins_schl_index(s)) ? ins_sc_param(s) : n_param(s);   // eq, mb: the key (eq 85, mb 33, the last row) is not a module setting; the values 1 .. n - 1 are
   float e[INS_PARAM_MAX];
   for (int k = 1; k < n; ++k) e[k] = eff(s, k, m);
@@ -129,6 +133,17 @@ void ArrInserts::setze_dsp(int s, int m) {
     q.setze_abklingen_ms(e[INS_P_LIM_ABKLINGEN]);
   }
   std::memcpy(angewandt_[s] + 1, e + 1, sizeof(float) * static_cast<size_t>(n - 1));
+  gesetzt_[s] = true;
+}
+
+// strand 13 slice 5: a linear-phase eq stage. The rows 1..ARR_LIN_WERTE (out, propq, b1..b8) go to the design mailbox of the stage's engine when one changed since the last block (the first block always);
+// nothing is computed here, and the callback never waits for the design. The dynamic rows, the detector times and the key row are not read.
+void ArrInserts::setze_lin(int s, int m) {
+  float e[ARR_LIN_WERTE + 1];
+  for (int k = 1; k <= ARR_LIN_WERTE; ++k) e[k] = eff(s, k, m);
+  if (gesetzt_[s] && std::memcmp(e + 1, angewandt_[s] + 1, sizeof(float) * ARR_LIN_WERTE) == 0) return;
+  lin_->veroeffentliche(lin_motor_[s - INS_G_EQ0], e + 1);
+  std::memcpy(angewandt_[s] + 1, e + 1, sizeof(float) * ARR_LIN_WERTE);
   gesetzt_[s] = true;
 }
 

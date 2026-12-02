@@ -79,7 +79,7 @@ its AUTO flag, pattern and loaded sound. **AUTO off means the human holds that c
 | Loops | `loops` · `loopdeck {aktion stand\|laden, deck, spur?, zelle?, quelle}` · `box {box 1\|2, aktion laden\|start\|stopp, name}` (box 1/2 = loop deck 1/2) · `loop_nach_box` (the running deck loop into a cell) |
 | Record the Strudel channels | `rec {beats 1..32, name, summe?}`: DRUMS (`erz/1`) alone, or with `summe: true` DRUMS + BASS + MELODY, before trim and not the master; at any fixed tempo, refused while a tempo ramp runs or is queued |
 | Loop becomes a drum sound | `loop_klang {name}` → `s("rec0")` on DRUMS (reloads the kit: do it between phrases; up to 10 s) |
-| A chopped break | `smp-sr-brk-c-3b2c`: 33 slices, note n-1 = slice n, on a Baukasten stream; `sampler liste` shows the cuts, `graphen` does not |
+| A chopped break | `graphen {text: "break"}` lists the break chop devices (role drums, text "Break chops: <name>, <n> slices"), e.g. `smp-sr-brk-c-3b2c`: note n-1 = slice n, on a Baukasten stream (`graph`); the DRUMS kit is fixed at studio start, a new `sampler kit` is not heard there. A file break is cut with `sampler neu {quelle: {art: "datei", ref: "<root>/<path>"}, bpm, methode: "anschlag"}` (the `<n> bpm` in a factory file name is read when `bpm` is absent) |
 | Fade a pattern layer in or out | `.rein(n)` / `.raus(n)` on the layer: n bars from the bar this pattern starts, applied per note onset (a held pad note does not fade: use a fader ramp for that); send the next pattern without the `.raus` layers |
 | Automation over bars | `spur {name, fahrten:[…], ab}` · `spuren` · `spur_stopp` |
 | Beat FX | `fx_zuweisung {einheit, kanal, an}`, then `fx {einheit, art, beats, wet, an}`; `beats` only 0.25 · 0.5 · 1 · 2 · 4 · 8 · 16. Never switch wet hard on or off: step it, one `fx` per quarter bar |
@@ -171,7 +171,8 @@ every layer of an arc): the name is what the human reads on the channel strip, f
 4. `warte {bis: "spur_ende", name, vorher_takte: 4}` returns four bars before the arc ends; then the next `bogen`
    (an arc never loops: `bogen_schleife`).
 5. `mischung {takte: 4, ziel}` checks the master once in a while (sub to air against the genre curve, key match, peak); it
-   changes nothing, and the curves are rough.
+   changes nothing, and the curves are rough. For single streams use `mischung {strom: [...], takte: 4}`: a
+   verdict per stream and bar (`sharp`, `busy`, `out of key`) and a key clash between streams.
 
 **A 32-bar shape that carried again and again:** bars 1 to 8 restate the patterns that already run, so the arc opens
 without a seam; bar 9 adds one drive layer with `.rein(4)` (16th hats over the 8ths) and a `fahrten` ride that closes one

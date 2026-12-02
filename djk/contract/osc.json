@@ -47,7 +47,7 @@
     "politik_teil": {"abschnitt": "4.3", "codes": {"0": "musik", "1": "zustand"}},
     "form": {"abschnitt": "4.3", "codes": {"0": "linear", "1": "s_kurve"}},
     "raster_beats": {"abschnitt": "4.4", "zahlen": [0.25, 1, 4, 16, 32]},
-    "fx_beats": {"abschnitt": "4.10", "zahlen": [0.25, 0.5, 1, 2, 4, 8, 16]},
+    "fx_beats": {"abschnitt": "4.10", "zahlen": [0.25, 0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16]},
     "fx_kanal": {"abschnitt": "4.10", "liste": ["deck/1", "deck/2", "pad/1", "pad/2", "master"], "notiz": "union of fx_kanal_12 and fx_kanal_3; which channel a unit takes is in the two lists below"},
     "fx_kanal_12": {"abschnitt": "4.10", "liste": ["deck/1", "deck/2", "pad/1", "pad/2", "master"], "notiz": "channels of Beat FX units 1 and 2"},
     "fx_kanal_3": {"abschnitt": "4.10", "liste": ["deck/1", "deck/2", "pad/1", "pad/2"], "notiz": "channels of unit 3 (insert on fx/3): the four containers, never master"},
@@ -87,6 +87,10 @@
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
       {"name": "start_bpm", "typ": "d", "einheit": "bpm"}]},
+    {"adresse": "/k/taktart", "typen": ",hsi", "abschnitt": "4.2", "richtung": "an_kern", "felder": [
+      {"name": "id", "typ": "h", "einheit": "kennung"},
+      {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
+      {"name": "beats", "typ": "i", "einheit": "beats", "bereich": [2, 12], "notiz": "beats per bar; the core counts /takt, the arrangement quant, the metronome accent and the count-in in bars of this length from the next multiple on; 4 until set"}]},
     {"adresse": "/k/tempo/rampe", "typen": ",hsddd", "abschnitt": "4.2", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
@@ -340,7 +344,7 @@
     {"adresse": "/k/loop/rec", "typen": ",hsisi", "abschnitt": "4.9", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
-      {"name": "beats", "typ": "i", "einheit": "beats", "notiz": "MVP 2 Scheibe 3: 1, 2, 4, 8, 16 oder 32 (vorher takte)"},
+      {"name": "beats", "typ": "i", "einheit": "beats", "notiz": "1 to 12, 14, 16, 18, 20, 22, 24, 28 or 32 (time signature phase 2; until then 1, 2, 4, 8, 16 or 32); the list does not depend on the meter, the page offers the useful ones"},
       {"name": "name", "typ": "s", "einheit": "text"},
       {"name": "summe", "typ": "i", "einheit": "code", "bereich": [0, 1], "notiz": "0: stream buffer 1 before trim; 1: sum of stream buffers 1+2+3 before trim"}]},
     {"adresse": "/k/fx", "typen": ",hsiidddddi", "abschnitt": "4.10", "richtung": "an_kern", "felder": [
@@ -526,7 +530,7 @@
       {"name": "takt", "typ": "i", "einheit": "nummer", "bereich": [1, null]},
       {"name": "phrase", "typ": "i", "einheit": "nummer", "bereich": [1, null]},
       {"name": "sample", "typ": "h", "einheit": "sample", "notiz": "Sample des Taktanfangs"},
-      {"name": "beat", "typ": "d", "einheit": "beat", "notiz": "4·(takt − 1)"},
+      {"name": "beat", "typ": "d", "einheit": "beat", "notiz": "n·(takt − 1) for n beats per bar (/k/taktart, 4 until set)"},
       {"name": "bpm", "typ": "d", "einheit": "bpm", "notiz": "am Taktanfang"}]},
     {"adresse": "/zustand/kern", "typen": ",iihiiiiiiiih", "abschnitt": "5.4", "richtung": "vom_kern", "felder": [
       {"name": "generation", "typ": "i", "einheit": "anzahl"},
@@ -837,7 +841,7 @@
       {"name": "wert", "typ": "f", "einheit": "regler", "notiz": "the hand value (fader dB, pan -1..1, mute and solo 0/1) at that same sample, so beat and value belong together. Order at a transport stop: a point still held is sent in the block AFTER the one that acknowledged the stop, so it arrives after the stopped /zustand/arr and the server must accept it (measured: stopped state first, point second). A disarm drops the held point"}]},
     {"adresse": "/e/mitschnitt", "typen": ",siid", "abschnitt": "5.11", "richtung": "vom_kern", "felder": [
       {"name": "name", "typ": "s", "einheit": "text"},
-      {"name": "beats", "typ": "i", "einheit": "beats", "notiz": "MVP 2 Scheibe 3: 1, 2, 4, 8, 16 oder 32 (vorher takte)"},
+      {"name": "beats", "typ": "i", "einheit": "beats", "notiz": "1 to 12, 14, 16, 18, 20, 22, 24, 28 or 32 (time signature phase 2; until then 1, 2, 4, 8, 16 or 32); the list does not depend on the meter, the page offers the useful ones"},
       {"name": "status", "typ": "i", "einheit": "code", "bereich": [0, 1]},
       {"name": "ab_beat", "typ": "d", "einheit": "beat"}]},
     {"adresse": "/test/hand", "typen": ",sfh", "abschnitt": "19.0", "richtung": "an_kern", "nur_pruefmodus": true, "ausnahme_konfig": "hand_osc", "felder": [

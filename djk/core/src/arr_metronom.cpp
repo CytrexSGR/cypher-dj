@@ -38,6 +38,7 @@ void Arrangement::metronom_segment(const Karte& k, int64_t a, int64_t b, int64_t
 #else
     const int64_t v = pdc_latenz();
 #endif
+    const double nd = takt_nd();
     const double p_lo = projekt_beat(k, static_cast<double>(a - v) - 0.5);
     const double p_hi = projekt_beat(k, static_cast<double>(b - v) - 0.5);
     for (double p = std::ceil(p_lo - EPS); p < p_hi && n < 8; p += 1.0) {
@@ -47,9 +48,9 @@ void Arrangement::metronom_segment(const Karte& k, int64_t a, int64_t b, int64_t
       einsatz[n] = s + v;
 #ifdef CYPHERDJ_MUTATION_ARR_METRONOM_KERN_TAKT
       const double kt = k.beat_at(static_cast<double>(s));   // Fehlerfall: Betonung nach dem Kern-Takt wie der Prüfklick
-      pegel[n++] = std::fabs(kt - 4.0 * std::round(kt / 4.0)) < 1e-6 ? metro_g_ : 0.5f * metro_g_;
+      pegel[n++] = std::fabs(kt - nd * std::round(kt / nd)) < 1e-6 ? metro_g_ : 0.5f * metro_g_;
 #else
-      pegel[n++] = std::fabs(p - 4.0 * std::floor(p / 4.0 + EPS)) < 1e-6 ? metro_g_ : 0.5f * metro_g_;
+      pegel[n++] = std::fabs(p - nd * std::floor(p / nd + EPS)) < 1e-6 ? metro_g_ : 0.5f * metro_g_;
 #endif
     }
   }
@@ -72,7 +73,7 @@ void Arrangement::metronom_segment(const Karte& k, int64_t a, int64_t b, int64_t
       if (s < a - v) continue;
       if (s >= b - v) break;
       einsatz[n] = s + v;
-      pegel[n++] = i % 4 == 0 ? metro_g_ : 0.5f * metro_g_;
+      pegel[n++] = i % static_cast<int>(takt_nd()) == 0 ? metro_g_ : 0.5f * metro_g_;
     }
   }
   if (!metro_l_ || !metro_r_) return;

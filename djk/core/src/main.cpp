@@ -453,7 +453,15 @@ int main(int argc, char** argv) {
     std::snprintf(pfad, sizeof g_faehig_pfad, "%s/kern-faehigkeiten.json", ordner);
     std::snprintf(tmp, sizeof tmp, "%s.tmp", pfad);
     if (FILE* f = std::fopen(tmp, "w")) {
-      std::fprintf(f, "{\"pid\": %d, \"nur_cue\": \"vorhoer\"}\n", (int)getpid());   // container core K3: the previewer is a service of the core (rueck_erz_8 into the PFL sum), not a strip
+      // container core K3: the previewer is a service of the core (rueck_erz_8 into the PFL sum), not a strip.
+      // huellen_slots: the envelope ring slot of each Baukasten stream (core_signalbox.cpp huellen_block); erz/10 has none. A kern without this key carries
+      // stream 6 in slot 8 and stream 7 in slot 9 and nothing for 5, 9, 10: the page server falls back to that table.
+      char slots[96];
+      size_t sn = 0;
+#define CDJ_X_SLOT(strom, slot) sn += static_cast<size_t>(std::snprintf(slots + sn, sizeof slots - sn, "%s\"erz/%d\": %d", sn > 0 ? ", " : "", (strom), (slot)));
+      CDJ_HUELLEN_STROM_SLOTS(CDJ_X_SLOT)
+#undef CDJ_X_SLOT
+      std::fprintf(f, "{\"pid\": %d, \"nur_cue\": \"vorhoer\", \"huellen_slots\": {%s}}\n", (int)getpid(), slots);
       const bool ok = std::fclose(f) == 0;
       if (!ok || std::rename(tmp, pfad) != 0) std::perror(pfad);
     } else {

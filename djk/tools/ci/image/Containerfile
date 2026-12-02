@@ -54,4 +54,11 @@ RUN set -e; git clone -q --depth 1 --branch 2.2.8 https://github.com/mixxxdj/lib
     mkdir -p /opt/mik/bin; g++ -O2 -std=c++17 -I/opt/mik/kf/include /tmp/kf_cli.cpp -L/opt/mik/kf/lib -Wl,-rpath,/opt/mik/kf/lib -lkeyfinder -lfftw3 -o /opt/mik/bin/keyfinder-stdin; \
     rm -rf /tmp/lkf /tmp/kf_cli.cpp; chown -R bau:bau /opt/mik
 ENV CYPHERDJ_MIK=/opt/mik CYPHERDJ_PYTHON=/opt/werkstatt-venv/bin/python
+# Google Chrome for the page tests (djk/ui/tests, headless, check/cdp.mjs starts /usr/bin/google-chrome; without it 23 files skip). Ubuntu 24.04 has no
+# deb of chromium (snap stub only), so Google's deb, kept in the cache folder chrome/ (Google's pool drops old versions, a URL would break a later
+# rebuild). The sha256 pins the file; bump file name, sum and MANIFEST together. apt-sicher.sh resolves its dependencies and stops above 1 GB.
+RUN --mount=type=bind,from=cache,source=chrome,target=/tmp/chrome \
+    cp /tmp/chrome/google-chrome-stable_158.0.8127.36-1_amd64.deb /tmp/chrome.deb \
+    && echo "4696bce00b128f385a870ba2eb6eede61698f22374ea0d8e09af8a1c6543d397  /tmp/chrome.deb" | sha256sum -c - \
+    && apt-sicher.sh /tmp/chrome.deb && rm /tmp/chrome.deb && test -x /usr/bin/google-chrome
 USER bau

@@ -6,6 +6,7 @@ import { quelleZiehbar } from './loopdeck/drag.js';
 import { $, $$, melde, zustand } from './page_state.js';
 import { filtere, zeigeReiterInfo } from './seitenrahmen.js';
 import { datumText } from './format_text.js';
+import { loopRecBeats, proTaktJetzt, recLaengeText } from './bar_live.js';
 export let recBeats = 4, recLaeuft = false, recAktiv = '', recZiel = null;   // recZiel: { deck, spur } of a Strudel sum recording that goes into a loop deck  // MVP 2 Scheibe 2: REC-Knopf im Kopf von C; recAktiv = Name des eigenen REC
 
 // The stored source names of the loop library (`quelle`) are contract values; the page shows words.
@@ -20,7 +21,8 @@ export const uhrKopf = new Kopf();                               // Master-Beat,
 
 // MVP 2 Scheibe 2 (§4.9 /k/loop/rec): REC-Knopf mit Längenwahl 1/2/4/8 im Kopf von C. Name c-<hhmmss>-<n>t.
 // MVP 2 Scheibe 3 (E3): Längen in Beats; Anzeige in Takten (¼ ½ 1 2 4 8)
-export const taktText = (beats) => (beats === 1 ? '¼ bar' : beats === 2 ? '½ bar' : `${beats / 4} bar${beats > 4 ? 's' : ''}`);
+export const taktText = (beats, n = 4) => (n === 4 ? (beats === 1 ? '¼ bar' : beats === 2 ? '½ bar' : `${beats / 4} bar${beats > 4 ? 's' : ''}`)
+  : beats < n ? `${beats} beat${beats > 1 ? 's' : ''}` : `${beats / n} bar${beats > n ? 's' : ''}`);
 
 function recName(beats) {
   const d = new Date();
@@ -36,9 +38,9 @@ export function zeigeRec(beat) {
   const warten = beat < recPlan.start;
   k.classList.toggle('wartet', warten);
   k.classList.toggle('an', !warten);
-  const lang = recPlan.ende - recPlan.start;  // unter einem Takt zählt REC Beats herunter, sonst Takte
+  const lang = recPlan.ende - recPlan.start, n = proTaktJetzt();  // unter einem Takt zählt REC Beats herunter, sonst Takte
   k.textContent = warten ? `WAIT ${Math.ceil(recPlan.start - beat)}`
-    : `REC ${Math.max(1, Math.ceil((recPlan.ende - beat) / (lang < 4 ? 1 : 4)))}`;
+    : `REC ${Math.max(1, Math.ceil((recPlan.ende - beat) / (lang < n ? 1 : n)))}`;
 }
 
 export function recEnde(ok) {
@@ -54,14 +56,27 @@ export function recEnde(ok) {
   } else k.textContent = 'REC';
 }
 
+// The length chips follow the meter (time signature phase 2): 4/4 keeps the six of the markup, any other n offers one beat and 1, 2, 4, 8 bars up to 32 beats.
+// The chosen length stays when it is still offered, else one bar is chosen.
+export function baueRecLaengen(n = proTaktJetzt()) {
+  const reihe = $('.reclaenge');
+  if (!reihe) return;
+  const liste = loopRecBeats(n);
+  if (!liste.includes(recBeats)) recBeats = liste.includes(n) ? n : 4;
+  const knoepfe = liste.map((b) => {
+    const k = document.createElement('button');
+    k.dataset.recbeats = String(b);
+    k.textContent = recLaengeText(b, n);
+    k.classList.toggle('an', b === recBeats);
+    k.addEventListener('click', () => { recBeats = b; for (const x of $$('[data-recbeats]', reihe)) x.classList.toggle('an', x === k); });
+    return k;
+  });
+  reihe.replaceChildren(...knoepfe);
+}
+
 export function baueRec() {
   const kopf = $('#deck-c');
-  for (const b of $$('[data-recbeats]', kopf)) {
-    b.addEventListener('click', () => {
-      recBeats = Number(b.dataset.recbeats);
-      for (const x of $$('[data-recbeats]', b.closest('.recreihe') ?? b.parentElement)) x.classList.toggle('an', x === b);   // the row of this chip: it may have moved out of #deck-c
-    });
-  }
+  baueRecLaengen(proTaktJetzt());
   $('#rec-knopf').addEventListener('click', () => starteRec(false, null));
   // → L1 1..4 / L2 1..4: record the Strudel sum (erz/1+2+3, before trim) for the length chosen above, then load it into track n of that loop deck
   for (const b of $$('[data-recziel]', kopf)) b.addEventListener('click', () => {

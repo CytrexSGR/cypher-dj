@@ -45,6 +45,7 @@ import { bindeBrowser } from './browser/browser.js';   // browser plan 2: the on
 import { holeHost } from './browser/host.js';
 import { taktSichtbar } from './sichtbar_bar.js';
 import { bindePhonesKnopf } from './kopf_phones.js';
+import { bindeStromFelder } from './stream_field.js';
 
 // ---------- Aufbau: am Ende der Datei, nach allen Definitionen (dreimal am 2026-09-28 griff der Aufbau auf ein const,
 // das weiter unten stand: Temporal Dead Zone; hier unten gilt jedes const der Datei schon) ----------
@@ -70,6 +71,7 @@ try { bindeSpurbaender(jsonPost, () => letzterBeat); } catch (e) { console.error
 if (!geraetFensterAn) try { setzeProduktion(bindeProduktion({ presetsZeigen: () => zeigePresets(), presetsNeu: () => presetPanel?.aktualisiereZiele(), presetListe: () => presetPanel?.z.liste ?? [], post: jsonPost, bpm: () => zustand.bpm ?? 128, stoebern: () => zustand.stoebern, bibliothek: () => { if (!stz.treffer.length) { stoebernLaden(); ladeBaum(); } } })); } catch (e) { console.error('Production view:', e); }   // D1 V1
 if (!geraetFensterAn) try { setzeWerkbank(bindeWerkbank({ post: jsonPost, zeigeProduktion: () => setzeAnsicht('produktion'), zeigeDj: () => { setzeAnsicht('dj'); pruefeLiveSpaeter(0); } })); } catch (e) { console.error('Workbench view:', e); }   // the fourth view, STUDIO; TO SEQ DECK: the DJ view then reads the changed live container
 if (!geraetFensterAn) try { setzeTracker(bindeTracker({ post: jsonPost, zeigeDj: () => { setzeAnsicht('dj'); pruefeLiveSpaeter(0); } })); } catch (e) { console.error('Tracker view:', e); }   // the fifth view, TRACKER: the open project as rows
+if (!geraetFensterAn) try { bindeStromFelder(); } catch (e) { console.error('Strudel field of the views:', e); }   // the STRUDEL key and field in the bar of STUDIO, PRODUCTION and TRACKER (stream_field.js)
 // the loop deck pop-up (opened from the loop deck places): reads the same stand and events as the places and writes through the SESSION routes
 if (!geraetFensterAn) try { const gross = bindeLoopdeckGross({ beatVon: () => letzterBeat, oeffneLive: liveOeffnen, spurAendern: sessionSpurAendern, aendere: sessionAendere, projekt: () => live.projekt, holeJson, beiOffen: setzeGrossOffen }); setzeGrossHaken((nr, anker) => gross.oeffne(nr, anker)); setzeSessionHaken(gross.ereignis); setzeProjektHaken(gross.projekt); } catch (e) { console.error('Loop deck pop-up:', e); }
 // Project writes of the loop deck pop-up (and the same commands PRODUCTION writes): solo, arm and the grid of a cell are track and cell commands: one /proj/aendern, one undo step (PRODUCTION writes the same commands)

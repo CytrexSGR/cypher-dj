@@ -2,6 +2,7 @@
 import { $, $$ } from './page_state.js';
 import { zeichne } from './controls_view.js';
 import { deckPost } from './deck_griffe.js';
+import { fxBeatsFuer, proTaktJetzt } from './bar_live.js';
 // AUFTRAG 2026-09-28: zwei Beat-FX-Einheiten, drei Parameter je Einheit (S8-Layout). fxStand/fxZuweisung sind je
 // Einheit (Index 0 = FX1, 1 = FX2). Nur param1 wirkt im Kern (Vorgabe je Art, aus S8-Abgleich).
 const FX_ARTEN = [{ art: 1, name: 'ECHO', param1: 'FEEDBACK' }, { art: 2, name: 'FLANGER', param1: 'FEEDBACK' },
@@ -10,7 +11,8 @@ const FX_ARTEN = [{ art: 1, name: 'ECHO', param1: 'FEEDBACK' }, { art: 2, name: 
   { art: 7, name: 'PING PONG', param1: 'FEEDBACK' }, { art: 8, name: 'TRANS', param1: 'DUTY' },
   { art: 9, name: 'ROLL', param1: '-' }, { art: 10, name: 'SLIP ROLL', param1: '-' }, { art: 11, name: 'VINYL BRAKE', param1: '-' },
   { art: 12, name: 'SPIRAL', param1: 'FEEDBACK' }];
-const FX_BEATS = [0.25, 0.5, 1, 2, 4, 8, 16];
+let fxBeats = fxBeatsFuer(4);   // the lengths the buttons step through: they follow the project meter (time signature phase 2, setzeFxLaengen)
+export function setzeFxLaengen(n = proTaktJetzt()) { fxBeats = fxBeatsFuer(n); }
 const FX_VORGABE = { wet: 0.5, param1: 0.5, param2: 0.5, param3: 0.5 };   // RESET setzt hierauf zurück (nicht art/beats/an)
 const fxStand = [
   { art: 1, beats: 1, wet: 0.5, param1: 0.5, param2: 0.5, param3: 0.5, an: false, gegriffen: false },
@@ -72,7 +74,11 @@ function bindeFxEinheit(u) {
   $('[data-fx-art]', bl).addEventListener('click', () => artSchritt(1));
   $('[data-fx-art]', bl).addEventListener('contextmenu', (e) => { e.preventDefault(); artSchritt(-1); });
   $('[data-fx-art]', bl).addEventListener('wheel', (e) => { e.preventDefault(); artSchritt(e.deltaY > 0 ? 1 : -1); }, { passive: false });
-  const beat = (d) => { const i = FX_BEATS.indexOf(fxStand[u].beats); fxStand[u].beats = FX_BEATS[Math.max(0, Math.min(FX_BEATS.length - 1, i + d))]; sendeFx(u); };
+  const beat = (d) => {   // a length the meter no longer offers (3 after a change to 4/4) steps to its neighbour in that direction
+    const jetzt = fxStand[u].beats, i = fxBeats.indexOf(jetzt);
+    const ziel = i >= 0 ? fxBeats[Math.max(0, Math.min(fxBeats.length - 1, i + d))] : (d > 0 ? fxBeats.find((b) => b > jetzt) : fxBeats.findLast((b) => b < jetzt)) ?? jetzt;
+    fxStand[u].beats = ziel; sendeFx(u);
+  };
   $('[data-fx-beat-minus]', bl).addEventListener('click', () => beat(-1));
   $('[data-fx-beat-plus]', bl).addEventListener('click', () => beat(1));
   $('[data-fx-an]', bl).addEventListener('click', () => { fxStand[u].an = !fxStand[u].an; sendeFx(u); });

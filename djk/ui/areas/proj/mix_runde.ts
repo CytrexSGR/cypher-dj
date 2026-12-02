@@ -18,7 +18,7 @@ import {
   MIX_BEFEHLE_MAX, MIX_GLEICH_D, MIX_GLEICH_PEGEL_DB, MIX_KANDIDATEN_MAX, MIX_TEXT_MAX, MIX_VERGLEICH_PLAN,
   type MixAblehnung, type MixLage, type MixPlan, type MixPlatz, type MixStreifen,
 } from '../../project/mix_runde_contract.ts';
-import { einStreifen, gleichWie, hinweiseVon, hoerbar, platzWort, type StreifenId } from '../../project/mix_measurement.ts';
+import { gleichWie, hinweiseVon, hoerbar, platzWort, streifenPaar, type StreifenId } from '../../project/mix_measurement.ts';
 import { baueUnion, platzZeilen, type KandidatRoh, type UnionErgebnis } from '../../project/mix_union.ts';
 
 export interface MixRundeAbhaengig {
@@ -79,6 +79,8 @@ interface Runde {
   /** The command list of every candidate (index = place index - 1), as the caller sent it. */
   befehle: Record<string, unknown>[][];
   u: Projekt; strukturNeu: boolean;
+  /** The instrument variants of every candidate (index = place index - 1): the track of A and its variant strip in the union. */
+  varianten: { von: string; nach: string }[][];
   zustand: RundeZustand; fehler?: string; text?: string;
   plaetze: MixPlatz[]; aktiv: PlatzName;
   /** The model the core rows hold right now (null = unknown after a partly written switch), and the level match gain (dB) added to the master fader row. */
@@ -293,7 +295,7 @@ export class MixRunde {
     })];
     const r: Runde = {
       nr: ++this.nummer, slug: o.slug, rev: a.rev, von, bis, grund: typeof d.grund === 'string' ? d.grund : null, a, modelle: un.modelle,
-      befehle: liste.map((c) => c.befehle), u: un.u, strukturNeu: un.strukturNeu, zustand: 'misst', plaetze, aktiv: 'A',
+      befehle: liste.map((c) => c.befehle), u: un.u, strukturNeu: un.strukturNeu, varianten: un.varianten, zustand: 'misst', plaetze, aktiv: 'A',
       aktivModell: un.modelle[0] as Projekt, gain: 0, aufgeraeumt: false, geladen: false, wiedergabeRev: null, lauf: Promise.resolve(),
       vergleich: { an: false, platz: null, abBeat: null, marke: 0, letztesAb: -Infinity, quelle: this.quelle() },
     };
@@ -337,11 +339,12 @@ export class MixRunde {
   }
 
   // one render of A and every allowed place; a busy output lock is retried
-  private async rendere(r: Runde, modelle: Projekt[], streifen: (StreifenId | null)[]): Promise<Awaited<ReturnType<MixRundeAbhaengig['render']>>> {
+  private async rendere(r: Runde, modelle: Projekt[], streifen: (StreifenId | null)[], streifenA: (StreifenId | null)[])
+    : Promise<Awaited<ReturnType<MixRundeAbhaengig['render']>>> {
     const mit = streifen.some((x) => x !== null);
     for (let i = 0; ; i++) {
       try {
-        return await (mit ? this.a.render(modelle, r.von, r.bis, streifen, streifen) : this.a.render(modelle, r.von, r.bis));
+        return await (mit ? this.a.render(modelle, r.von, r.bis, streifen, streifenA) : this.a.render(modelle, r.von, r.bis));
       } catch (e) {
         if ((e as { grund?: unknown })?.grund !== 'beschaeftigt' || i >= MIX_BESCHAEFTIGT_VERSUCHE) throw e;
         await this.warte(MIX_BESCHAEFTIGT_MS);
@@ -354,8 +357,10 @@ export class MixRunde {
     const erlaubt = r.modelle.map((m, i) => (m ? i : -1)).filter((i) => i >= 0);   // place indices, A first
     // the strip each allowed candidate touches alone (null: none or more than one); A has none of its own. Compared against the union model of A, not
     // the project: the union carries the stages of the other candidates (off), which would count as a second touched strip
-    const streifenWahl = erlaubt.map((i) => (i === 0 ? null : einStreifen(r.modelle[0] as Projekt, r.modelle[i] as Projekt)));
-    const res = await this.rendere(r, erlaubt.map((i) => r.modelle[i] as Projekt), streifenWahl);
+    // (an instrument variant pairs the track of A with its variant strip: A's strip is measured in A, the variant's in the place)
+    const paare = erlaubt.map((i) => (i === 0 ? null : streifenPaar(r.modelle[0] as Projekt, r.modelle[i] as Projekt, r.varianten[i - 1] ?? [])));
+    const streifenWahl = paare.map((x) => x?.neu ?? null);
+    const res = await this.rendere(r, erlaubt.map((i) => r.modelle[i] as Projekt), streifenWahl, paare.map((x) => x?.alt ?? null));
     // checked again after the render: the round may have ended, gone stale (an event) or failed meanwhile; none of that is overwritten
     if (this.r !== r || r.zustand !== 'misst') return;
     if (res.slug !== r.slug || res.rev !== r.rev) { r.zustand = 'veraltet'; this.pruefe(r); return; }

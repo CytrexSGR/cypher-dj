@@ -37,6 +37,10 @@
 // for a stage parameter, lane_makro() for a macro row. While it is set, eff() returns the lane value (clamped to the row's range) in place of the row, and makro_wert()/makros_planen() read the lane
 // value in place of the macro row; a parameter that a rack macro maps stays with the macro (one writer, D13: the loader refuses a lane on a mapped parameter, the order here is the second line of defence).
 // lanen_loeschen() runs at the start of every block: a lane that ends (stop, swap) gives the parameter back to its row in the next block. Block rate, like the rows.
+// Linear-phase EQ stages (strand 13 slice 5, plan D11): an eq stage whose ArrStufe has `linear` runs on one of ARR_LIN_MOTOREN engines of an ArrLinPool (arr_inserts_lin.h) instead of its EqNativ. The swap
+// (tausche) maps the eq slot to a free engine (a stage that stays keeps its engine and so its state; when all are taken a tail that has left the chain is cut), the stage's latency is EQ_LIN_LATENZ and its
+// dry ring the engine's own (2048 samples). The band rows 1..58 go to the engine's design mailbox when they change (setze_lin); the design thread builds the kernel, the callback never waits. Dynamic bands,
+// the key and the rows past b8 are ignored. Switching `linear` on a stage that stays resets it (a new playback load: the delay compensation crosses over in the mixer).
 // Rack macros (slice 4c T15, spec D13): the rows rack/<k>/m1..m4 hold four macro values 0..1 per pooled rack. makros_planen() turns the mapping table of a strip (ArrRack) into a value per
 // mapped parameter, `von + m * (bis - von)`, once per block before anything reads a parameter; eff() then returns that value for a mapped parameter and ignores the parameter's own row
 // (one writer per parameter). A strip without a rack takes no pass; the override is cleared when the table goes away.
@@ -50,10 +54,12 @@
 #include <vector>
 
 #include "cypherdj/arr_host_stufe.h"
+#include "cypherdj/arr_inserts_lin.h"
 #include "cypherdj/arr_inserts_util.h"
 #include "cypherdj/arr_maske.h"
 #include "cypherdj/arr_playback.h"
 #include "cypherdj/eq.h"
+#include "cypherdj/eq_lin.h"
 #include "cypherdj/ins_lim.h"
 #include "cypherdj/comp.h"
 #include "cypherdj/sat.h"
@@ -315,6 +321,12 @@ class ArrInserts final : public ArrBkLeser {
   int latenz(int slot) const { return slot >= 0 && slot < ARR_INS_ALLE ? lat_[slot] : 0; }   // the latency of the stage kind in the slot, samples (a host slot: the latenz of the stage of the last swap)
   // plan 1.11 T12: the row ins/host/<h>/an of host h (1..ARR_INS_HOST) is on; the stage runs when this AND the project flag are on (the export counts blocks with such a stage on the dry path)
   bool host_zeile_an(int h) const { return h >= 1 && h <= ARR_INS_HOST && eff(INS_G_HOST0 + h - 1, 0, 1) >= 0.5f; }
+  // strand 13 slice 5: the linear-phase engines. setze_lin_synchron(true) is for the offline render and tests only: a changed stage is designed on the calling thread before the block goes on, so an
+  // export does not depend on thread timing. lin_motor(): the engine an eq slot (global index) runs on, -1 when the slot is no linear stage; lin(): the pool (test seam).
+  void setze_lin_synchron(bool ja) { lin_->setze_synchron(ja); }
+  int lin_motor(int slot) const { return slot >= INS_G_EQ0 && slot < INS_G_SAETT0 ? lin_motor_[slot - INS_G_EQ0] : -1; }
+  ArrLinPool& lin() { return *lin_; }
+  const ArrLinPool& lin() const { return *lin_; }
   ArrHostStufe& host() { return host_; }                          // plan 1.11: the module of the host slots (the core hands the port buffers, T5 the health)
   const ArrHostStufe& host() const { return host_; }
 
@@ -350,6 +362,9 @@ class ArrInserts final : public ArrBkLeser {
   void trocken_leere(int s);
   void setze_dsp(int s, int m);                                  // gives a changed parameter set to the module of the slot (once per block, only on change)
   void setze_komp(int s, int m);                                 // strand 13 slice 1: the komp part of setze_dsp (values 1..8, glue and auto)
+  void setze_lin(int s, int m);                                  // strand 13 slice 5: the linear eq stage: the rows 1..58 go to the design mailbox when one changed (the first block always)
+  int lin_holen();                                               // serial (tausche): a free engine, or -1
+  void lin_freigeben(int e);                                     // serial: eq slot e (0-based) gives its engine back and goes back to the latency of the normal EQ
   // the module's block call (komp: with the key when the stage has one). A host slot goes to ArrHostStufe (never to lim_[]): ziel_an is the stage's target switch, tl/tr (optional) receive the
   // delayed dry signal the on/off blend needs.
   void rechne(int s, float* l, float* r, int m, bool ziel_an = true, float* tl = nullptr, float* tr = nullptr, ArrArbeit* a = nullptr);
@@ -362,6 +377,9 @@ class ArrInserts final : public ArrBkLeser {
 
   std::unique_ptr<Komp> komp_[ARR_INS_KOMP];
   std::unique_ptr<EqNativ> eq_[ARR_INS_EQ];
+  std::unique_ptr<ArrLinPool> lin_;         // strand 13 slice 5: the linear-phase engines, their design thread and dry rings
+  int lin_motor_[ARR_INS_EQ];               // engine of each eq slot (0-based), -1 = a normal EQ; written by tausche and ruhe only (serial), read by the lanes
+  int lin_eigner_[ARR_LIN_MOTOREN];         // the eq slot (0-based) each engine serves, -1 = free
   std::unique_ptr<SaettNativ> saett_[ARR_INS_SAETT];
   std::unique_ptr<cypherdj::dsp::KanalLimiter> lim_[ARR_INS_LIM];
   std::unique_ptr<cypherdj::dsp::Utility> util_[ARR_INS_UTIL];   // arr-fx slice 1

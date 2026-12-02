@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fuehreListeAus } from '../project/commands.ts';
 import { neuesProjekt } from '../project/model.ts';
-import { einStreifen, gleichWie, hinweiseVon, hoerbar, platzWort } from '../project/mix_measurement.ts';
+import { einStreifen, gleichWie, hinweiseVon, hoerbar, platzWort, streifenPaar } from '../project/mix_measurement.ts';
 import { MIX_PEGEL_HOERBAR_DB } from '../project/mix_runde_contract.ts';
 
 const lauf = (p, b) => fuehreListeAus(p, b, { quelle: 'andreas' }).projekt;
@@ -32,6 +32,20 @@ test('einStreifen: a master stage, no change and two strips give null', () => {
   assert.equal(einStreifen(a, a), null);
   assert.equal(einStreifen(a, lauf(a, [{ befehl: 'spur_aendern', spur_id: 's1', fader_db: -4 }, { befehl: 'spur_aendern', spur_id: 's2', fader_db: -4 }])), null);
   assert.equal(einStreifen(a, lauf(a, [{ befehl: 'spur_aendern', spur_id: 's1', fader_db: -4 }, { befehl: 'master_aendern', fader_db: -2 }])), null);
+});
+
+test('streifenPaar: one touched strip is its own pair, an instrument variant pairs the track with its variant strip', () => {
+  const a = basis();
+  assert.deepEqual(streifenPaar(a, lauf(a, [{ befehl: 'spur_aendern', spur_id: 's2', fader_db: -4 }]), []), { alt: { art: 'spur', id: 's2' }, neu: { art: 'spur', id: 's2' } });
+  assert.equal(streifenPaar(a, a, []), null);
+  const x = lauf(a, [{ befehl: 'spur_aendern', spur_id: 's1', mute: true }, { befehl: 'spur_neu', art: 'audio', name: 'V' }, { befehl: 'spur_aendern', spur_id: 's3', mute: false }]);
+  const v = [{ von: 's1', nach: 's3' }];
+  assert.deepEqual(streifenPaar(a, x, v), { alt: { art: 'spur', id: 's1' }, neu: { art: 'spur', id: 's3' } });
+  assert.equal(streifenPaar(a, x, []), null, 'without a declared variant two touched strips are no pair');
+  const y = lauf(x, [{ befehl: 'spur_aendern', spur_id: 's2', fader_db: -4 }]);
+  assert.equal(streifenPaar(a, y, v), null, 'a third touched strip: no strip measure');
+  const z = lauf(x, [{ befehl: 'master_aendern', fader_db: -2 }]);
+  assert.equal(streifenPaar(a, z, v), null, 'the master changed too');
 });
 
 const M = (n) => ({ m: { n }, bild: [] });

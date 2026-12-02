@@ -12,6 +12,7 @@ import type { Gruppe, Master, Projekt, Return, Spur } from '../../project/model.
 import { MAX_WERKBANK_SPUREN } from '../../project/werkbank.ts';
 import { fitWert, geraetName, speedVon, spurBefehl } from '../../sampler/device.ts';
 import { setzeMarke, umnummerBefehle } from '../../sampler/marken.ts';
+import { breakText, istBreakSchnitt } from '../../sampler/schnitt_kind.ts';
 import { anschlaegeVon, legeSchnitt, liesSchnitt, listeSchnitte, loescheSchnitt, schneideNeu, schreibeGeaendert, sichereSchnitt, SchnittFehler, type Ordner, type Schnitt } from '../../sampler/schnitt.ts';
 import { schnittText } from '../../sampler/text.ts';
 import type { Katalog } from '../../catalog.ts';
@@ -63,7 +64,8 @@ const nurSchluessel = (d: Record<string, unknown>, ...erlaubt: string[]): void =
   for (const k of Object.keys(d)) if (!erlaubt.includes(k)) throw new ProjFehler(400, 'argument_unbekannt', { text: `${k}: the request has no field of that name`, detail: k });
 };
 /** The row of a cut in GET /sampler/liste (the shelf's CUTS tab); GET /suche gives the same row. */
-export const schnittKurz = (s: Schnitt): Record<string, unknown> => ({ id: s.id, name: s.name, quelle: s.quelle, bpm: s.bpm, beats: s.beats, scheiben: s.grenzen.length - 1, geraet: geraetName(s.id) });
+export const schnittKurz = (s: Schnitt): Record<string, unknown> => ({ id: s.id, name: s.name, quelle: s.quelle, bpm: s.bpm, beats: s.beats, scheiben: s.grenzen.length - 1, geraet: geraetName(s.id),
+  ...(istBreakSchnitt(s) ? { art: 'break', text: breakText(s) } : {}) });
 const istSpur = (s: Spur, id: string): boolean => s.geraet?.art === 'intern' && s.geraet.name === 'bk' && s.geraet.graph === geraetName(id);
 // Every place of a project (or of a module) that names the graph `graph`: the Baukasten device of a track, a member of an instrument rack, an insert
 // stage `bk` of any strip (track, group, return, master) and a Baukasten stream channel of the sound snapshot. `strang` is the name of the strip.
@@ -160,8 +162,14 @@ export function samplerBereich(ctx: BereichKontext, opt: SamplerOptionen): Berei
 
   const schnittNeu = (d: Record<string, unknown>, quelle: Quelle): Antwort => {
     gesperrt(quelle);
-    const { quelle: q, name, methode, ...optionen } = d;
-    const s = legeSchnitt({ quelle: q as never, name: name as string | undefined, methode: methode as string | undefined, optionen }, ordner());
+    const { quelle: q, name, methode, bpm, ...optionen } = d;
+    // bpm: the tempo of a file source (a loop or a module brings its own); without it the file name or 120 decides (sampler/file.ts bpmAusName)
+    if (bpm !== undefined) {
+      if ((q as { art?: unknown } | null)?.art !== 'datei') throw arg('bpm: only for a source of the art datei');
+      if (typeof bpm !== 'number' || !(bpm >= 40 && bpm <= 300)) throw arg('bpm: a tempo of 40..300 BPM expected');
+    }
+    const s = legeSchnitt({ quelle: q as never, name: name as string | undefined, methode: methode as string | undefined, optionen },
+      { ...ordner(), ...(bpm === undefined ? {} : { tempo: bpm as number }) });
     return { code: 200, j: { schnitt: s } };
   };
 

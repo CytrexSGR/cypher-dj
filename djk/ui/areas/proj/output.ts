@@ -651,6 +651,8 @@ export class Ausgabe {
    *  whatever happens. Unlike lautheit() the transport may run when no track needs a freeze (the offline render does not touch the playing core). */
   async rendereStreifen<T>(quellen: AnalyseQuelle[], von: number, bis: number, ohneFreeze: boolean,
     nimm: (r: { rev: number; slug: string; tempo_bpm: number;
+      /** The model the strips were rendered from (read only: copy what is needed before the first await). */
+      projekt: Projekt;
       teile: ({ name: string; datei: string; spitze_db: number; frames: number } | { name: string; stumm: true })[] }) => Promise<T>): Promise<T> {
     return this.analyseLauf(quellen, ohneFreeze, true, async ({ jetzt, p, w, render }) => {
       const wnr = w!.nr;
@@ -679,7 +681,7 @@ export class Ausgabe {
           teile.push({ name: 'Master', ...await render('master', reglerAusProjekt(p), wnr) });
         }
       }
-      return nimm({ rev: p.rev, slug: jetzt.slug, tempo_bpm: p.tempo_bpm, teile });
+      return nimm({ rev: p.rev, slug: jetzt.slug, tempo_bpm: p.tempo_bpm, projekt: p, teile });
     }, von, bis);
   }
 

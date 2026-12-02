@@ -252,3 +252,170 @@ test('De-esser entry: one insert_setzen with band 6 as a dynamic High shelf; the
   assert.equal(w['b1/an'], 0, 'the other bands stay off'); assert.equal(w['d1/dyn'], 0);
   assert.equal(eqTitel(w), 'Cypher EQ Pro');
 });
+
+// ---- strand 13 slice 5 (plan D11, task 5.3): linear-phase switch of the EQ stage -----------------------------------------------------------------------
+// The property `linear` of an eq stage: project field, playback field `linear` (core: 4096-tap FIR, 2048 samples of latency), page switch in the face, hand path.
+import { BefehlFehler } from '../project/commands.ts';
+import { pruefeProjekt, wiedergabeSicht } from '../project/model.ts';
+import { uebersetze } from '../project/playback.ts';
+import { pdcRechnen, LIN_LATENZ, msText, latenzZeile } from '../public/production/pdc.js';
+
+const lehntAb = (p, b, grund) => assert.throws(() => fuehreListeAus(p, [b], { quelle: 'andreas' }),
+  (e) => e instanceof BefehlFehler && e.grund === grund, `expected ${grund} for ${JSON.stringify(b).slice(0, 100)}`);
+const linProjekt = (anzahl = 1, art = 'eq') => {   // one track, `anzahl` EQ stages (i1..)
+  let p = neuesProjekt('Lin');
+  p = lauf(p, [{ befehl: 'spur_neu', art: 'audio', name: 'Pad' }]);
+  for (let i = 0; i < anzahl; i++) p = lauf(p, [{ befehl: 'insert_setzen', strang_id: 's1', pos: i, art: i === 0 ? art : 'eq' }]);
+  return p;
+};
+const linSetzen = (id, wert = 1) => ({ befehl: 'insert_param_setzen', insert_id: id, param: 'linear', wert });
+const mitSpuren = (n) => { let p = neuesProjekt('Lin'); for (let i = 0; i < n; i++) p = lauf(p, [{ befehl: 'spur_neu', art: 'audio', name: `T${i + 1}` }]); return p; };
+
+test('linear: insert_param_setzen linear 1 sets the stage property, 0 removes the field; both are playback changes (not the light path), one undo step', () => {
+  const p = linProjekt();
+  const r = fuehreListeAus(p, [linSetzen('i1')], { quelle: 'andreas' });
+  assert.equal(r.projekt.spuren[0].inserts[0].linear, true);
+  assert.equal(r.betrifft_wiedergabe, true, 'a changed latency structure is a new playback');
+  assert.equal(pruefeProjekt(r.projekt).fehler, undefined);
+  const aus = fuehreListeAus(r.projekt, [linSetzen('i1', 0)], { quelle: 'andreas' });
+  assert.equal('linear' in aus.projekt.spuren[0].inserts[0], false, 'off = the field is absent (an untouched stage keeps its bytes)');
+  const leicht = fuehreListeAus(p, [linSetzen('i1')], { quelle: 'andreas' }), voll = fuehreListeAus(p, [linSetzen('i1')], { quelle: 'andreas', voll: true });
+  assert.deepEqual(leicht.vor, voll.vor, 'the fast path gives the same patch as the general path');
+  assert.notDeepEqual(wiedergabeSicht(p), wiedergabeSicht(r.projekt), 'the playback view sees the switch');
+  const neutral = fuehreListeAus(p, [{ befehl: 'insert_param_setzen', insert_id: 'i1', param: 'out', wert: 3 }], { quelle: 'andreas' });
+  assert.equal(neutral.betrifft_wiedergabe, false, 'negative control: a knob stays live only');
+});
+
+test('linear: only an eq stage has it; wert must be 0, 1 or a boolean; insert_setzen takes linear for eq at creation', () => {
+  const p = linProjekt(1, 'komp');
+  lehntAb(p, linSetzen('i1'), 'argument_unbekannt');
+  lehntAb(linProjekt(), linSetzen('i1', 2), 'argument_ungueltig');
+  lehntAb(linProjekt(), { ...linSetzen('i1'), wert: 'ja' }, 'argument_ungueltig');
+  const b = fuehreListeAus(linProjekt(), [{ ...linSetzen('i1'), wert: true }], { quelle: 'andreas' });
+  assert.equal(b.projekt.spuren[0].inserts[0].linear, true, 'true is the same as 1');
+  const neu = lauf(mitSpuren(1), [{ befehl: 'insert_setzen', strang_id: 's1', pos: 0, art: 'eq', linear: true }]);
+  assert.equal(neu.spuren[0].inserts[0].linear, true);
+  lehntAb(mitSpuren(1), { befehl: 'insert_setzen', strang_id: 's1', pos: 0, art: 'komp', linear: true }, 'argument_unbekannt');
+  lehntAb(mitSpuren(1), { befehl: 'insert_setzen', strang_id: 's1', pos: 0, art: 'eq', linear: 'ja' }, 'argument_ungueltig');
+});
+
+test('linear: at most 16 linear stages in the project (linear_voll), at most as much latency in a chain as the compensation ring holds (pdc_zu_lang)', () => {
+  let p = mitSpuren(6);
+  for (let t = 1; t <= 6; t++) for (let k = 0; k < 3 && (t - 1) * 3 + k < 17; k++) p = lauf(p, [{ befehl: 'insert_setzen', strang_id: `s${t}`, pos: k, art: 'eq' }]);
+  const ids = p.spuren.flatMap((s) => s.inserts.map((i) => i.id));
+  assert.equal(ids.length, 17);
+  for (const id of ids.slice(0, 16)) p = lauf(p, [linSetzen(id)]);
+  assert.equal(p.spuren.flatMap((s) => s.inserts).filter((i) => i.linear).length, 16);
+  lehntAb(p, linSetzen(ids[16]), 'linear_voll');
+  lehntAb(p, { befehl: 'insert_setzen', strang_id: 's6', pos: 0, art: 'eq', linear: true }, 'linear_voll');
+  p = lauf(p, [linSetzen(ids[0], 0)]);
+  assert.equal(lauf(p, [linSetzen(ids[16])]).spuren[5].inserts.at(-1).linear, true, 'positive control: a freed engine takes the 17th');
+  // the compensation ring holds 8191 samples on one place: with a second track that has no chain, four linear stages (4 x 2048 = 8192) make it wait too long.
+  // A single track alone needs no delay at all (the core accepts it), so the check is the model of arr_pdc.h, not the sum of one chain
+  let q = lauf(linProjekt(4), [{ befehl: 'spur_neu', art: 'audio', name: 'Drums' }]);
+  for (const id of ['i1', 'i2', 'i3']) q = lauf(q, [linSetzen(id)]);
+  lehntAb(q, linSetzen('i4'), 'pdc_zu_lang');
+  assert.equal(q.spuren[0].inserts[3].linear, undefined, 'refused: nothing changed');
+  const allein = lauf(linProjekt(4), [linSetzen('i1'), linSetzen('i2'), linSetzen('i3'), linSetzen('i4')]);
+  assert.equal(allein.spuren[0].inserts.every((i) => i.linear), true, 'positive control: one track alone, four linear stages, no place to delay');
+  // the master chain counts too: a track with three linear stages and one on the master leave the other track waiting 6144, still inside the ring
+  let m = lauf(q, [{ befehl: 'insert_setzen', strang_id: 'master', pos: 0, art: 'eq', linear: true }]);
+  assert.equal(m.master.inserts[0].linear, true, 'the master stage fits: the other track waits 6144 samples');
+});
+
+test('linear: a stage with linear true is invalid on another kind, as false, as a non-boolean; more than 16 in a file is invalid', () => {
+  const gut = lauf(linProjekt(), [linSetzen('i1')]);
+  assert.equal(pruefeProjekt(JSON.parse(JSON.stringify(gut))).fehler, undefined);
+  const mut = (f) => { const x = JSON.parse(JSON.stringify(gut)); f(x.spuren[0].inserts[0]); return pruefeProjekt(x).fehler; };
+  assert.match(String(mut((i) => { i.linear = false; })), /linear/, 'false is stored as an absent field');
+  assert.match(String(mut((i) => { i.linear = 1; })), /linear/);
+  assert.match(String(mut((i) => { i.art = 'komp'; i.werte = {}; })), /./, 'a compressor with linear (and eq values) is refused');
+  const komp = linProjekt(1, 'komp');
+  komp.spuren[0].inserts[0].linear = true;
+  assert.match(String(pruefeProjekt(JSON.parse(JSON.stringify(komp))).fehler), /linear/);
+  let p = mitSpuren(6);
+  for (let t = 1; t <= 6; t++) for (let k = 0; k < 3 && (t - 1) * 3 + k < 17; k++) p = lauf(p, [{ befehl: 'insert_setzen', strang_id: `s${t}`, pos: k, art: 'eq' }]);
+  const v = JSON.parse(JSON.stringify(p));
+  for (const s of v.spuren) for (const i of s.inserts) i.linear = true;
+  assert.match(String(pruefeProjekt(v).fehler), /linear/, '17 linear stages');
+});
+
+test('linear: the playback chain entry carries linear true and no latenz; a stage without it writes the same bytes as before', () => {
+  const p = lauf(linProjekt(2), [linSetzen('i1')]);
+  const w = uebersetze(p, { nr: 1, audioOrdner: '/x', frames: () => 1 });
+  const kette = w.spuren.find((s) => s.nr === 1).chain;
+  assert.deepEqual(kette[0], { art: 'eq', slot: 1, an: true, linear: true });
+  assert.deepEqual(kette[1], { art: 'eq', slot: 2, an: true }, 'the second EQ stage has no linear key at all');
+  const alt = uebersetze(linProjekt(2), { nr: 1, audioOrdner: '/x', frames: () => 1 });
+  assert.equal(JSON.stringify(alt.spuren.find((s) => s.nr === 1).chain).includes('linear'), false);
+});
+
+test('linear: the delay read-out counts 2048 samples for a linear EQ (not 69 + 2048), bypassed or not, and says so in milliseconds', () => {
+  assert.equal(LIN_LATENZ, 2048);
+  const mk = (linear, an = true) => { const p = linProjekt(1); p.spuren[0].inserts[0].linear = linear || undefined; p.spuren[0].inserts[0].an = an; return p; };
+  assert.equal(pdcRechnen(mk(false)).gesamt, 69, 'positive control: the plain EQ');
+  assert.equal(pdcRechnen(mk(true)).gesamt, 2048);
+  assert.equal(pdcRechnen(mk(true, false)).gesamt, 2048, 'a bypassed stage counts');
+  assert.equal(msText(LIN_LATENZ), '42.7 ms');
+  assert.match(latenzZeile(mk(true)), /Latency 42\.7 ms \(2048 samples\)/);
+  const zwei = linProjekt(1); zwei.spuren.push({ id: 's9', nr: 2, name: 'Drums', inserts: [] }); zwei.spuren[0].inserts[0].linear = true;
+  assert.equal(pdcRechnen(zwei).streifen.s9.versatz, 2048, 'the other track waits 2048 samples');
+});
+
+test('linear face: the LINEAR switch writes the stage property (one undo step), the latency line says 42.7 ms, dynamic bands and the key are marked off', { skip: !CHROME && 'no google-chrome' }, async (t) => {
+  const s = await seite(t, projekt(BAENDER));
+  await oeffneKlick(s);
+  const knopf = '.p-face .fa-eq-linear';
+  assert.equal(await s.w(`document.querySelector('${knopf}').getAttribute('aria-pressed')`), 'false');
+  assert.equal(await s.w(`document.querySelector('${knopf}').textContent.trim()`), 'LINEAR');
+  assert.equal(await s.w(`document.querySelector('.p-face .fa-eq-linear-zeile').hidden`), true, 'no latency line while off');
+  assert.match(await s.w(`document.querySelector('${knopf}').title`), /below about 60 Hz/, 'the tooltip names the low-frequency limit');
+  await s.w(`document.querySelector('${knopf}').click()`);
+  assert.ok(await s.bis(async () => (await s.projekt()).spuren[0].inserts[0].linear === true), 'the project has linear');
+  assert.ok(await s.bis(async () => (await s.w(`document.querySelector('${knopf}').getAttribute('aria-pressed')`)) === 'true'));
+  const zeile = await s.w(`document.querySelector('.p-face .fa-eq-linear-zeile').textContent`);
+  assert.match(zeile, /42\.7 ms/); assert.match(zeile, /dynamic bands and the key are off/i);
+  assert.equal(await s.w(`document.querySelector('.p-face .fa-eq-linear-zeile').hidden`), false);
+  assert.equal(await s.w(`document.querySelector('.p-face .fa-eq-dyn').classList.contains('fa-eq-dyn-gesperrt')`), true, 'the dynamic row is dimmed and inert');
+  const batch = (await aend(s)).at(-1);
+  assert.deepEqual(batch.befehle, ['insert_param_setzen']);
+  const verlauf = await (await fetch(`${s.url}proj/verlauf`)).json();
+  assert.equal(verlauf.at(-1).label, 'Linear phase EQ on Kick');
+  await s.w(`document.querySelector('[data-p="undo"]').click()`);
+  assert.ok(await s.bis(async () => (await s.projekt()).spuren[0].inserts[0].linear === undefined), 'one undo switches it off');
+  assert.ok(await s.bis(async () => (await s.w(`document.querySelector('${knopf}').getAttribute('aria-pressed')`)) === 'false'));
+});
+
+test('linear face: a project that has linear on opens with the switch pressed; a refused write (409) leaves the switch where the project is', { skip: !CHROME && 'no google-chrome' }, async (t) => {
+  const p = projekt(BAENDER); p.spuren[0].inserts[0].linear = true;
+  const s = await seite(t, p);
+  await oeffneKlick(s);
+  const knopf = '.p-face .fa-eq-linear';
+  assert.equal(await s.w(`document.querySelector('${knopf}').getAttribute('aria-pressed')`), 'true');
+  assert.match(await s.w(`document.querySelector('.p-face .fa-eq-linear-zeile').textContent`), /42\.7 ms/);
+  assert.equal(await s.w(`document.querySelector('.p-face .fa-eq-dyn-gr').textContent`), 'dyn -', 'no dynamic readout in linear phase');
+  await s.post('/attrappe/rohantwort', { weg: '/proj/aendern', code: 409, koerper: { fehler: 'linear_voll', text: 'refused for the test' } });
+  await s.w(`document.querySelector('${knopf}').click()`);
+  await warte(400);
+  assert.equal((await s.projekt()).spuren[0].inserts[0].linear, true, 'nothing was accepted');
+  assert.equal(await s.w(`document.querySelector('${knopf}').getAttribute('aria-pressed')`), 'true');
+});
+
+// the LINEAR button never sits on an EQ tab, also in a narrow window (390x800 and the roomy 1280x900)
+for (const [b, h] of [[390, 800], [1280, 900]]) {
+  test(`linear: the LINEAR button does not overlap the band tabs (${b}x${h}) and stays inside the face`, { skip: !CHROME && 'no google-chrome' }, async (t) => {
+    const s = await seite(t, projekt(BAENDER), { breite: b, hoehe: h });
+    await oeffneKlick(s);
+    const m = await s.w(`(() => {
+      const r = (e) => { const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom }; };
+      const knopf = r(document.querySelector('.p-face .fa-eq-linear'));
+      const face = r(document.querySelector('.p-face'));
+      const tabs = [...document.querySelectorAll('.p-face .fa-eq-tab')].map(r);
+      return { knopf, face, tabs };
+    })()`);
+    const ueber = (x, y) => x.l < y.r - 0.5 && y.l < x.r - 0.5 && x.t < y.b - 0.5 && y.t < x.b - 0.5;
+    assert.equal(m.tabs.length, 8);
+    assert.deepEqual(m.tabs.filter((x) => ueber(m.knopf, x)).length, 0, JSON.stringify(m));
+    assert.ok(m.knopf.l >= m.face.l - 0.5 && m.knopf.r <= m.face.r + 0.5, 'inside the face: ' + JSON.stringify(m));
+  });
+}

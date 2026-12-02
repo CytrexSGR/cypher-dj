@@ -174,6 +174,15 @@ export function insertQuelleEq(ctx, strang, insert, stand = { band: 1 }, grStand
       return ctx.aendere(`Band ${m} ${name} on ${strang.name}`, batch, `${i.id}:b${m}:griff`);
     },
     schluessel: () => hatSchluessel(jetzt().insert),
+    // strand 13 slice 5: the LINEAR switch is a stage property (project field `linear`, one playback load), written as insert_param_setzen param linear 1 | 0
+    linear: {
+      get: () => jetzt().insert?.linear === true,
+      set(b) {
+        const { insert: i } = jetzt();
+        if (!i) return Promise.resolve(false);
+        return ctx.aendere(`${b ? 'Linear phase' : 'Minimum phase'} ${name} on ${strang.name}`, [paramBefehl(i.id, 'linear', b ? 1 : 0)], `${i.id}:linear`);
+      },
+    },
     waehleBand(m) { stand.band = m; },
     band: () => stand.band,
     an: {
@@ -200,7 +209,7 @@ function kopfKnoepfe(ctx, steuer, strangId, insertId, schliesse) {
   ];
   const { insert } = jetzt();
   if (insert?.art === 'komp' || insert?.art === 'eq' || insert?.art === 'mb') {
-    knoepfe.unshift(knopf('KEY', insert.art === 'eq' ? 'Key source of this EQ (for its dynamic bands)' : insert.art === 'mb' ? 'Key source of this multiband (all three bands listen to it)' : 'Key source of this compressor', (ev) => {
+    knoepfe.unshift(knopf('KEY', insert.art === 'eq' ? KEY_EQ_TITEL : insert.art === 'mb' ? 'Key source of this multiband (all three bands listen to it)' : 'Key source of this compressor', (ev) => {
       const { strang, insert: i } = jetzt(); if (!strang || !i) return;
       const q = ev.currentTarget.getBoundingClientRect();
       schluesselMenue({ holeGet: (w) => ctx.holeGet(w), aendere: (...a) => ctx.aendere(...a), melde: (...a) => ctx.melde(...a), fehlerText: ctx.fehlerText,
@@ -209,6 +218,14 @@ function kopfKnoepfe(ctx, steuer, strangId, insertId, schliesse) {
   }
   if (ctx.dockHost?.schalter?.stufenFenster && !ctx.faceEinbettung) knoepfe.push(knopf('WINDOW ↗', 'Open this stage in its own window', () => oeffneGeraetFenster(`ins:${insertId}`, (...a) => ctx.melde(...a))));
   steuer.prepend(...knoepfe);
+  return knoepfe.find((k) => k.textContent === 'KEY') ?? null;
+}
+// strand 13 slice 5: on a linear-phase EQ the key does nothing (the core ignores it with the dynamic bands): the KEY button is dimmed and says so
+const KEY_EQ_TITEL = 'Key source of this EQ (for its dynamic bands)', KEY_LINEAR_TITEL = 'The key is off while the EQ is in linear phase';
+function keyLinear(knopf, an) {
+  if (!knopf) return;
+  knopf.classList.toggle('fa-gesperrt', an);
+  knopf.title = an ? KEY_LINEAR_TITEL : KEY_EQ_TITEL; knopf.setAttribute('aria-label', knopf.title);
 }
 
 /** Registers the project listener and the two hooks of the track head. ctx.faceEinbettung (an element, set by a stage window) draws the face into it instead of the floating overlay. oeffne(strang, insert) opens (or closes) the face of a stage, verfuegbar(art) says whether
@@ -236,7 +253,11 @@ export function bindeInsertFace(ctx, grStand, pegelStand = () => ({})) {
     const pos = strang.inserts.findIndex((i) => i.id === insert.id);
     const f = oeffneFace({
       id: `face:${insert.id}`, titel: 'EQ', untertitel: `${strang.name} · stage ${pos + 1}`, akzent: 'orange', an: quelle.an, einbetten: ctx.faceEinbettung ?? null,
-      bauen: (inhalt, steuer) => { kopfKnoepfe(ctx, steuer, strang.id, insert.id, () => schliesseFace()); bau = baueEqFace(inhalt, quelle); return bau; },
+      bauen: (inhalt, steuer) => {
+        const key = kopfKnoepfe(ctx, steuer, strang.id, insert.id, () => schliesseFace());
+        quelle.beiLinear = (an) => keyLinear(key, an);
+        bau = baueEqFace(inhalt, quelle); return bau;
+      },
       live: (zeit) => bau?.live(zeit) ?? false,   // the frame loop runs while this face is open: the dynamic readout
     });
     aktuell = f ? { strangId: strang.id, insertId: insert.id, face: f } : null;

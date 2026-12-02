@@ -41,11 +41,13 @@ The reading is done when you can name the meter, the window, the fresh value and
 | Where does the energy sit, is the low end empty or crowded? | `spektrum` (one source, one frame), `analyse_live {fein: true}` (master, 1/12 octave) | bands in dB, a full-scale sine reads 0 dB |
 | Does the new track mask the running one, is it louder, may the fader open? | `hoeren {deck, takte}` | `ueberdeckung` per band, `vergleich.trim_vorschlag_db`, `urteil` |
 | Do two tracks of the project mask each other? Worst conflict in the whole project? | `proj_analyse {quelle, vergleich}`; `{alle_paare: true}` | `ueberdeckung.anteil`, `maskierung[].vorschlag.befehle` |
+| What would an ear notice first in the whole project (bass masking, harsh 2-5 kHz, key clash, a track too quiet or loud for its role, a low end that is not mono, loose or stiff drums, a flat arc)? | `proj_analyse {urteil: true}` | `zeilen` (one per finding, worst first), `befunde`, `ungeprueft`; `gehoert` is always `false` |
 | Does a track ring (a resonance)? | `proj_analyse` | `hinweise resonanz`, `vorschlaege.resonanz` |
 | Does it sound like the reference track? | `analyse_referenz {aktion: merken}`, then `proj_analyse {vergleich: {art: referenz}}` | tonal difference per band, loudness taken out (`versatz_db`) |
 | Which kick of a folder fits the reference, how does its groove sit? | `analyse_referenz {aktion: kicks, referenz: {gruppe_id}, ordner}`; `{aktion: groove, gruppe_id}` | ranking, best first (`kits {aktion: aus_dateien, dateien, name, normieren_db}` takes the winners); groove per bar and `takt1_beat` |
 | Is it louder than the reference, track by track and in sum? | `proj_lautheit`; `proj_analyse` for one strip | `lufs_i`, `lra`, `true_peak_dbtp` |
 | Is the master balanced for the genre, does the key fit? | `mischung {takte, ziel, tonart}` | `baender` to the genre target, `tonart.passt` 0..1 |
+| Is one Baukasten stream harsh, busy or out of key, and which bar? Do two streams clash? | `mischung {strom: ["erz/5", "erz/6"], takte: 4}` | one verdict line per stream and per bar (`sharp`, `busy`, `out of key`, `ok`), onsets per bar, key clash between streams |
 | Notes outside the harmony lane? | `studio` → `status.harmonie.fremd`, together with `mischung.tonart.passt` | a count, not a sound |
 | Does the sidechain pump? Do the hits land? A click? | `oszilloskop {kanal, sek}` | `pump` per beat, onsets, click suspects |
 | Does a Baukasten knob change the sound at all? | `klang_runde`, offline `regler_analyse` | per knob: none / quiet / clear / strong |
@@ -68,7 +70,14 @@ time in a session.
 - **`hoeren.sync` is not validated** (it jumped up to 9.75 ms between windows). Do not trust it for the grid; the grid is
   `track-analysis` work.
 - **`oszilloskop` sees the 1 ms envelope, not samples.** A click is a suspect there; a real jump in the sample values is
-  invisible. It taps after EQ and filter, before the fader.
+  invisible. It taps after EQ and filter, before the fader. Streams `erz/5` to `erz/7` and `erz/9` have a channel since the
+  core fix; `erz/8` and `erz/10` have none (the tools refuse them), and a core started before the fix lacks `erz/5` and `erz/9`
+  (`kein_ring_kanal`: restart the studio).
+- **`mischung strom` is a hint per stream, not a grade.** Sharpness is the 2 to 6 kHz energy against the body (90 Hz to 2 kHz)
+  compared with the genre curve, one wide band. The curve describes a whole mix, so a stream whose pattern holds no pitch
+  (hats, claps) is named percussion and not judged for sharpness or density. The key clash between streams is read from the note names of the pattern
+  text (`strudel {strom}`), not from the audio, and counts only a note that lies outside the key; degrees that follow the harmony lane count as in key. History is the ring
+  (about 15 s), so at slow tempo fewer bars come back (`takte_geliefert`).
 - **Soloing changes what you measure and what the audience hears.** Measure a strip with `proj_analyse` instead of soloing
   it in the live set.
 - **Every live reading costs real time:** `mischung {takte: 4}` runs four bars, and a few round trips are 10 to 30 bars.

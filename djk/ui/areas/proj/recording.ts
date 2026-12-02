@@ -26,6 +26,7 @@ import {
 } from '../../project/recording.ts';
 import { aufnahmeVon, MAX_BEAT, MAX_SPUREN, type EingangExtern, type EingangIntern, type Projekt, type SpurAufnahme } from '../../project/model.ts';
 import { quittungsFristMs } from './recording_deadline.ts';
+import { takteProLive } from '../../project/taktart_live.ts';
 import { tastenSenke, type TastenArm } from '../controller/tasten.ts';
 import { geraeteDatei } from '../../paths.ts';
 import { GeraeteFehler, GeraeteSpeicher, type Konfig } from '../devices/store.ts';
@@ -375,7 +376,8 @@ export class Aufnahme {
       // und nähme den nächsten Transport-Start als Take auf, den kein Lauf kennt.
       let t: Antwort | null = null;
       if (!laufend) {   // D8: in a running transport there is no transport call; the core starts the take at the next bar
-        try { t = await this.zugang.transport({ aktion: 'start', beat, ...(vorzaehler > 0 ? { vorzaehl_beats: 4 * vorzaehler } : {}) }, quelle); } catch (e) {
+        const vorzBeats = takteProLive(o.projekt.taktart) * vorzaehler;
+        try { t = await this.zugang.transport({ aktion: 'start', beat, ...(vorzaehler > 0 ? { vorzaehl_beats: vorzBeats } : {}) }, quelle); } catch (e) {
           try { await this.kern('/k/rec/stopp', {}); } catch { /* der Kern bricht den wartenden Start ohnehin ab */ }
           throw e;
         }
@@ -393,7 +395,9 @@ export class Aufnahme {
       // (quittungsFristMs), the transport answer tells the quant. Count-in 0 in a stopped transport waits as before.
       // The horizon counts from the command, so the time the transport call already waited is not added a second time.
       const quant = (((t?.j as { quant?: number } | null)?.quant ?? 0) as 0 | 1 | 2);
-      const rest = Math.max(1, quittungsFristMs({ bpm: o.projekt.tempo_bpm, quant, vorzaehlerTakte: vorzaehler, laufend, loopBeats }) - (Date.now() - t0));
+      const proTakt = takteProLive(o.projekt.taktart);
+      const frist = quittungsFristMs({ bpm: o.projekt.tempo_bpm, quant, vorzaehlerTakte: vorzaehler, laufend, loopBeats, proTakt });
+      const rest = Math.max(1, frist - (Date.now() - t0));
       const rq = wartetEinsatz ? await this.ctx.warteQuittung(recId, undefined, false, rest) : await this.ctx.warteQuittung(recId);
       const verworfen = this.abbruch ?? (rq && rq.status === 7 ? (rq.grund || 'abbruch') : null);
       if (verworfen !== null) {

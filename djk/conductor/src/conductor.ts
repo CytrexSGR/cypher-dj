@@ -29,7 +29,7 @@ import type { MenschenPlan } from './plan.ts';
 import { BERICHT_FRIST_NS, TaktStrom, type Ereignis, type TaktZustand } from './bar.ts';
 import { pruefer, SCHEMA_MCP } from './contract.ts';
 import {
-  beatBeiSample, jetztNs, monoBeiSample, sampleBeiBeat, schlagVonBeat, taktVonBeat, zeitpunkt, type Zeitpunkt,
+  beatBeiSample, jetztNs, monoBeiSample, sampleBeiBeat, schlagVonBeat, taktVonBeat, taktartAusTakt, zeitpunkt, type Zeitpunkt,
 } from './time.ts';
 
 // §10 Eingabeform, gegen djk/contract/schemas/mcp.schema.json geprüft (dasselbe Schema wie das CLI, damit ein
@@ -75,6 +75,7 @@ export class Leitstand {
   readonly takt: TaktStrom;
   private nbZustand: number | null = null;
   private ereignisLog: Ereignis[] = [];
+  private proTakt = 4; // beats per bar the core counts (from /takt, see taktartAusTakt); 4 until a /takt with takt > 1 says otherwise
   private ereignisBasis = 0; // Index des ersten Eintrags in ereignisLog
   private readonly zeiger = new WeakMap<Client, number>();
   verspaetet = 0; // takt-Nachrichten mehr als 150 ms nach Taktanfang (eigene Sicht; gemessen wird am Ziel)
@@ -148,6 +149,7 @@ export class Leitstand {
       journal: (typ, daten) => this.zeile('leitstand', typ, daten, jetztNs(), this.blockanfang()),
       jetztBeat: () => this.beatJetzt(),
       bpm: () => this.kern.uhr?.bpm ?? this.lz.konfig.set_basis_bpm,
+      proTakt: () => this.proTakt,
       kernBereit: () => this.kern.zustand === 'verbunden' && !this.annahme.abgleichOffen,
       neueId: () => ++this.idZaehler,
     }, {
@@ -187,7 +189,7 @@ export class Leitstand {
   // seq setzt mitSeq beim Antworten (F18)
   private jetzt(): Record<string, number> {
     const b = this.beatJetzt();
-    return { takt: taktVonBeat(b), schlag: schlagVonBeat(b), beat: b, seq: 0 };
+    return { takt: taktVonBeat(b, this.proTakt), schlag: schlagVonBeat(b, this.proTakt), beat: b, seq: 0 };
   }
 
   // §10: jede Rückgabe trägt jetzt, seq ist die seq des Antwort-Umschlags an diesen Client (wie bei lage). Gesetzt für
@@ -209,8 +211,8 @@ export class Leitstand {
   // Ereignis der Annahme an alle Clients, in den Takt-Zustand und für lage; beat: der Kern-Beat, auf den es sich bezieht
   private meldeEreignis(art: string, daten: Record<string, unknown>, beat?: number, sample?: number): void {
     const u = this.kern.uhr;
-    const zeit = beat !== undefined && sample !== undefined ? zeitpunkt(sample, beat)
-      : beat !== undefined && u ? zeitpunkt(sampleBeiBeat(u, beat), beat) : this.blockanfang() ?? zeitpunkt(0, 0);
+    const zeit = beat !== undefined && sample !== undefined ? zeitpunkt(sample, beat, this.proTakt)
+      : beat !== undefined && u ? zeitpunkt(sampleBeiBeat(u, beat), beat, this.proTakt) : this.blockanfang() ?? zeitpunkt(0, 0);
     const e: Ereignis = { ...daten, art, takt: zeit.takt };
     this.takt.merke(e);
     this.ereignisLog.push(e);
@@ -232,7 +234,7 @@ export class Leitstand {
   // letzter bekannter Blockanfang (§9.1: Zeit ohne eigenen Bezug); null, solange kein /uhr kam
   blockanfang(): Zeitpunkt | null {
     const u = this.kern.uhr;
-    return u ? zeitpunkt(u.sample, u.beat) : null;
+    return u ? zeitpunkt(u.sample, u.beat, this.proTakt) : null;
   }
 
   private zeitVon(d: Dekodiert): Zeitpunkt | null {
@@ -240,8 +242,8 @@ export class Leitstand {
     const q = d.adresse.startsWith('/q');
     const s = q ? f.ist_sample : f.sample;
     const b = q ? f.ist_beat : f.beat;
-    if (typeof s === 'number' && typeof b === 'number' && Number.isFinite(b)) return zeitpunkt(s, b);
-    if (typeof s === 'number' && this.kern.uhr) return zeitpunkt(s, beatBeiSample(this.kern.uhr, s));
+    if (typeof s === 'number' && typeof b === 'number' && Number.isFinite(b)) return zeitpunkt(s, b, this.proTakt);
+    if (typeof s === 'number' && this.kern.uhr) return zeitpunkt(s, beatBeiSample(this.kern.uhr, s), this.proTakt);
     return this.blockanfang();
   }
 
@@ -261,8 +263,10 @@ export class Leitstand {
   }
 
   private vomKern(d: Dekodiert, t: number): void {
+    // time signature phase 2: the core's bars hold n beats and /takt tells it (beat = n * (takt - 1)); first, so this very line is counted in the new meter
+    if (d.adresse === '/takt') this.proTakt = taktartAusTakt(d.felder.takt as number, d.felder.beat as number, this.proTakt);
     if (d.adresse === '/k/willkommen' && !this.journal.offen) {
-      const z = zeitpunkt(d.felder.sample as number, d.felder.beat as number);
+      const z = zeitpunkt(d.felder.sample as number, d.felder.beat as number, this.proTakt);
       this.journal.oeffne({
         sample: z.sample, beat: z.beat, takt: z.takt, mono_ns: t, von: 'leitstand', typ: 'set_start',
         daten: {
@@ -396,7 +400,7 @@ export class Leitstand {
     const ereignisse = this.ereignisseSeit(c);
     this.zeiger.set(c, this.ereignisBasis + this.ereignisLog.length);
     return {
-      jetzt: { takt: taktVonBeat(beat), schlag: schlagVonBeat(beat), beat, seq: c.seqAus + 1 },
+      jetzt: { takt: taktVonBeat(beat, this.proTakt), schlag: schlagVonBeat(beat, this.proTakt), beat, seq: c.seqAus + 1 },
       lage: this.takt.letzter,
       ereignisse,
     };
@@ -571,7 +575,7 @@ export class Leitstand {
         ok(this.lage(c));
       };
       const pruefen = (): void => {
-        const takt = taktVonBeat(this.beatJetzt());
+        const takt = taktVonBeat(this.beatJetzt(), this.proTakt);
         const trifft = auf.size > 0 && this.ereignisseSeit(c).some((e) => auf.has(e.art));
         if ((bisTakt !== undefined && takt >= bisTakt) || trifft) fertig();
       };

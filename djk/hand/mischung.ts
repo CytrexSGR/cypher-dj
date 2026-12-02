@@ -6,6 +6,12 @@ export const REGIONEN = ['sub', 'bass', 'mitte', 'praesenz', 'luft'] as const;
 export type Region = typeof REGIONEN[number];
 export const KLASSEN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
 
+// Sharpness: energy in 2..6 kHz against the genre target. The thresholds are rough like the targets themselves.
+export const SCHARF_DB = 4;            // sustained: presence this far over the target (mean of a bar, or the level-matched presence region of the master)
+export const SCHARF_SPITZE_DB = 9;     // a short peak: the loudest 100 ms of a bar this far over the target
+export const BUSY_EINSAETZE = 17;      // onsets per bar from which a tonal stream is called busy: more than a 16th grid (the detector pauses 100 ms, about 18 per bar at 128 bpm is its ceiling)
+const STILL_RMS_DB = -80;              // below this a bar is silent
+
 const gueltig = (d: number): boolean => Number.isFinite(d) && d > -120;
 
 // Power mean per band over samples of equal length (levels in dB).
@@ -110,15 +116,137 @@ export function tonartPasst(chr: readonly number[], tonart: string): { name: str
 
 export interface UrteilEin { peak_db: number | null; regionen: Partial<Record<Region, number | null>>; tonart?: { name: string; passt: number } | null; ziel?: string }
 
-// One line: hot peak, regions off by more than 3 dB (with sign), key match below 0.5; else ok.
+// One line: hot peak, regions off by more than 3 dB (with sign; the presence region 4 dB or more over the target is called sharp), key match below 0.5; else ok.
 export function urteil(e: UrteilEin): string {
   const teile: string[] = [];
   if (e.peak_db !== null && e.peak_db > -1) teile.push(`peak too hot (${e.peak_db.toFixed(1)} dB)`);
   for (const r of REGIONEN) {
     const d = e.regionen[r];
-    if (d !== null && d !== undefined && Math.abs(d) > 3) teile.push(`${r} ${d > 0 ? 'over' : 'under'} by ${Math.abs(d).toFixed(1)} dB`);
+    if (d !== null && d !== undefined && Math.abs(d) > 3) teile.push(`${r === 'praesenz' && d >= SCHARF_DB ? 'sharp: ' : ''}${r} ${d > 0 ? 'over' : 'under'} by ${Math.abs(d).toFixed(1)} dB`);
   }
   if (e.tonart && e.tonart.passt < 0.5) teile.push(`key ${e.tonart.name} does not show (${e.tonart.passt.toFixed(2)})`);
   const bezug = e.ziel ? ` (target ${e.ziel}, rough)` : '';
   return teile.length > 0 ? teile.join('; ') + bezug : 'ok' + bezug;
+}
+
+// ---- Per bar and per stream (ring measurement, GET /ohr/takte) ----
+export interface TaktEin { takt: number; n: number; spitze_db: number; rms_db: number; baender_db: number[]; einsaetze: number; praesenz_rel_db: number; praesenz_rel_spitze_db: number }
+
+// The genre target as the ring sees it: 2-6 kHz power against 90 Hz-2 kHz power, in dB (sums of the third-octave targets inside each range).
+export function praesenzZiel(anker_hz: readonly number[], werte: readonly number[]): number {
+  const ziel = zielAufTerz(anker_hz, werte);
+  let body = 0, pr = 0;
+  TERZ_HZ.forEach((hz, i) => { const p = 10 ** (ziel[i] / 10); if (hz >= 90 && hz < 2000) body += p; else if (hz >= 2000 && hz < 6000) pr += p; });
+  return 10 * Math.log10(pr / body);
+}
+
+const eine = (x: number): string => x.toFixed(1);
+const rund = (x: number): number => Math.round(x * 10) / 10;
+
+// What a channel is. The genre target describes a whole mix, so it is applied to sums and to tonal streams; a percussion stream (hats, claps: noise bursts)
+// carries presence by nature and is not judged against it. 'ton' = a single stream with pitches, 'schlag' = a single stream without, 'summe' = master, deck, pad, cue.
+export type Rolle = 'ton' | 'schlag' | 'summe';
+
+// One line per bar: silent, sharp (sustained or a short peak, with the numbers), busy (tonal streams only), or ok; the onsets are always said.
+export function urteilTakt(t: TaktEin, ziel_db: number, rolle: Rolle = 'ton'): { urteil: string; scharf: boolean } {
+  if (!(t.rms_db > STILL_RMS_DB)) return { urteil: `bar ${t.takt}: silent`, scharf: false };
+  if (rolle === 'schlag') return { urteil: `bar ${t.takt}: percussion (sharpness not judged), ${t.einsaetze} onsets`, scharf: false };
+  const mittel = t.praesenz_rel_db - ziel_db, spitze = t.praesenz_rel_spitze_db - ziel_db;
+  const teile: string[] = [];
+  let scharf = false;
+  if (mittel >= SCHARF_DB) { scharf = true; teile.push(`sharp (presence +${eine(mittel)} dB over target, loudest 100 ms +${eine(spitze)})`); }
+  else if (spitze >= SCHARF_SPITZE_DB) { scharf = true; teile.push(`sharp peaks (presence +${eine(spitze)} dB over target in the loudest 100 ms)`); }
+  const busy = rolle === 'ton' && t.einsaetze >= BUSY_EINSAETZE;
+  teile.push(busy ? `busy (${t.einsaetze} onsets)` : `${t.einsaetze} onsets`);
+  if (!scharf && !busy) teile.unshift('ok');
+  return { urteil: `bar ${t.takt}: ${teile.join(', ')}`, scharf };
+}
+
+export function urteilStrom(takte: readonly TaktEin[], ziel_db: number, rolle: Rolle = 'ton'): { urteil: string; takte: { takt: number; urteil: string; scharf_db: number; einsaetze: number; rms_db: number }[] } {
+  if (takte.length === 0) return { urteil: 'no whole bar in the ring', takte: [] };
+  const zeilen = takte.map((t) => ({ t, u: urteilTakt(t, ziel_db, rolle) }));
+  const scharfe = zeilen.filter((z) => z.u.scharf);
+  let urteil = rolle === 'schlag' ? 'percussion: sharpness and density not judged' : 'ok';
+  if (scharfe.length > 0) {
+    const schlimmste = scharfe.reduce((a, b) => (b.t.praesenz_rel_db > a.t.praesenz_rel_db ? b : a));
+    urteil = `sharp in ${scharfe.length} of ${takte.length} bars (worst bar ${schlimmste.t.takt}, +${eine(schlimmste.t.praesenz_rel_db - ziel_db)} dB)`;
+  }
+  return { urteil, takte: zeilen.map(({ t, u }) => ({ takt: t.takt, urteil: u.urteil, scharf_db: rund(t.praesenz_rel_db - ziel_db), einsaetze: t.einsaetze, rms_db: t.rms_db })) };
+}
+
+// ---- Key clash from the PLANNED notes (the pattern text of a stream), not from audio: the ring has six bands, too coarse for a pitch ----
+export interface NotenAus { noten: number; klassen: number[]; grad: boolean; folgt_lane: boolean }
+const NOTEN_AUFRUF = /\b(?:note|n)\(\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/g;
+const NOTEN_TON = /^([a-g])([#bs]?)(-?\d+)?$/i;
+const STUFE: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
+
+// Note names inside note("...") and n("..."): repeat counts and rests are dropped; drum names never match (bd, hh, sd). Degrees (n("0 2 4")) are told apart.
+export function notenAusText(text: string): NotenAus {
+  const klassen = new Array<number>(12).fill(0);
+  let noten = 0, zahlen = 0;
+  for (const m of text.matchAll(NOTEN_AUFRUF)) {
+    const roh = m[2].replace(/[*\/!@]\d+(?:\.\d+)?/g, ' ');
+    for (const tok of roh.split(/[\s\[\]<>(),~|?:_]+/)) {   // mini-notation separators; a word like 'sd' stays one token and is no pitch
+      if (tok === '') continue;
+      const n = NOTEN_TON.exec(tok);
+      if (n) {
+        const pc = STUFE[n[1].toLowerCase()] + (n[2] === '#' || n[2].toLowerCase() === 's' ? 1 : n[2] === 'b' ? -1 : 0);
+        klassen[((pc % 12) + 12) % 12] += 1;
+        noten += 1;
+      } else if (/^-?\d+(\.\d+)?$/.test(tok)) zahlen += 1;
+    }
+  }
+  const folgt = /\.(?:harm|akkordton)\(/.test(text);
+  return { noten, klassen, grad: noten === 0 && (zahlen > 0 || /\.scale\(/.test(text)), folgt_lane: folgt };
+}
+
+const DUR = [0, 2, 4, 5, 7, 9, 11], MOLL = [0, 2, 3, 5, 7, 8, 10, 11];   // minor with the leading tone: harmonic minor is common, not a clash
+export const AUSSERHALB_GRENZE = 0.25;   // share of the notes outside the key from which a stream is called out of key
+export const HALBTON_GRENZE = 0.25;      // share of two streams' pitch classes that sit a semitone from each other, from which the pair is called a clash
+
+export function tonklang(stroeme: readonly ({ name: string } & NotenAus)[], tonart: string | null): {
+  stroeme: Record<string, { noten: number; ausserhalb_anteil: number | null; urteil: string }>;
+  paare: { stroeme: [string, string]; halbton_anteil: number }[];
+} {
+  const k = tonart !== null ? parseTonart(tonart) : null;
+  const skala = k ? new Set((k.moll ? MOLL : DUR).map((x) => (x + k.tonika) % 12)) : null;
+  const aus: Record<string, { noten: number; ausserhalb_anteil: number | null; urteil: string }> = {};
+  for (const s of stroeme) {
+    if (s.noten === 0) {
+      aus[s.name] = { noten: 0, ausserhalb_anteil: null, urteil: s.folgt_lane ? 'follows the harmony lane (degrees)' : s.grad ? 'scale degrees, key not checked' : 'no notes (drums or sample patterns)' };
+      continue;
+    }
+    if (!skala) { aus[s.name] = { noten: s.noten, ausserhalb_anteil: null, urteil: 'notes found, no key to compare with' }; continue; }
+    const aussen = s.klassen.reduce((a, c, pc) => a + (skala.has(pc) ? 0 : c), 0) / s.noten;
+    aus[s.name] = { noten: s.noten, ausserhalb_anteil: rund(aussen * 100) / 100,
+      urteil: aussen >= AUSSERHALB_GRENZE ? `out of key (${Math.round(aussen * 100)}% of the notes outside ${KLASSEN[k!.tonika]}${k!.moll ? 'm' : ''})` : 'in key' };
+  }
+  const paare: { stroeme: [string, string]; halbton_anteil: number }[] = [];
+  const mit = stroeme.filter((s) => s.noten > 0);
+  // The scale the semitone pairs are judged against: the key, else the diatonic scale that holds most of the notes of all streams. B/C and E/F are
+  // semitone neighbours in every 7-note scale, so a pair only counts when at least one of its two pitch classes lies outside that scale.
+  const alle = new Array<number>(12).fill(0);
+  for (const s of mit) s.klassen.forEach((c, pc) => { alle[pc] += c; });
+  let pruefSkala: Set<number> | null = skala;
+  if (!pruefSkala && mit.length > 0) {
+    let beste = -1;
+    for (let t = 0; t < 12; t++) {
+      const sk = new Set(DUR.map((x) => (x + t) % 12));
+      const im = alle.reduce((a, c, pc) => a + (sk.has(pc) ? c : 0), 0);
+      if (im > beste) { beste = im; pruefSkala = sk; }
+    }
+  }
+  for (let i = 0; i < mit.length; i++) {
+    for (let j = i + 1; j < mit.length; j++) {
+      const a = mit[i], b = mit[j];
+      const nah = (x: NotenAus, y: NotenAus): number => x.klassen.reduce((acc, c, pc) => {
+        if (c === 0) return acc;
+        const stoert = [(pc + 1) % 12, (pc + 11) % 12].some((n) => y.klassen[n] > 0 && (!pruefSkala!.has(pc) || !pruefSkala!.has(n)));
+        return acc + (stoert ? c : 0);
+      }, 0) / x.noten;
+      const anteil = (nah(a, b) + nah(b, a)) / 2;
+      if (anteil >= HALBTON_GRENZE) paare.push({ stroeme: [a.name, b.name], halbton_anteil: rund(anteil * 100) / 100 });
+    }
+  }
+  return { stroeme: aus, paare };
 }

@@ -4,7 +4,7 @@
 // a row for a stream without a track. The page never creates a track: the first pattern is POST /strudel {strom, text}.
 import { $, $$, zustand, melde } from './page_state.js';
 import { STROEME, stromKanal, stromName, stromListe, stromSpur, hatErzeuger } from './kanaele.js';
-import { instanzen, neueInstanz } from './instanzen.js';
+import { instanzen, neueInstanz, musterEditorHtml } from './instanzen.js';
 import { baueZug } from './deck_view.js';
 import { bindeKnoepfe, zeigeWert } from './controls_view.js';
 import { bindeFxZuweisung } from './beat_fx_view.js';
@@ -16,7 +16,7 @@ import { oeffneGeraetFenster, GERAET_FENSTER_TEXT } from './device_open.js';
 const geoeffnet = new Set();   // streams opened by the picker (rows without a track)
 const KNOPF = '<svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg>';
 const farbe = (n) => { const k = (n - 1) % 3; return `var(--c${k ? k + 1 : ''})`; };   // three colours, repeated
-const PLATZHALTER = { 1: 's("bd*4, hh*8")', 2: 's("bat_synth*4")', 3: 's("bat_stab*2")' };
+export const stromFarbe = farbe;
 const wurzel = () => $('#strudel-zeilen');
 // Tabs (one per stream row, only the selected row is shown). The choice is per viewer; every storage access may throw and the page works without it.
 const TAB_SCHLUESSEL = 'djk-strudel-tab';
@@ -40,15 +40,7 @@ function zeilenHtml(n) {
   return `<div class="instanzkopf"><span class="instanzname">${stromName(n)}</span><span class="erzeuger-hinweis" hidden>no generator</span>`
     + `<button class="strom-geraete" data-strom-geraete="${n}" title="Effects and device of this stream's track in its own window" hidden>${GERAET_FENSTER_TEXT.knopf}</button></div>`
     + '<div class="instanz-koerper"><div class="instanz-editor">'
-    + `<textarea class="muster-feld" spellcheck="false" autocomplete="off" placeholder='${PLATZHALTER[n] ?? 's("bd*4")'}' aria-label="${stromName(n)} pattern (Ctrl+Enter plays from the next bar)"></textarea>`
-    + '<div class="musterzeile">'
-    + '<button class="muster-auto an" aria-pressed="true" title="AUTO on: Cypher plays on its own. Off: the last pattern keeps playing until you send one.">AUTO</button>'
-    + '<span class="muster-stand">–</span><span class="muster-fehler" role="status"></span><button class="muster-uebernehmen" hidden>take over</button>'
-    + '<button class="muster-senden" title="Play from the next bar (Ctrl+Enter)">PLAY ⏎</button>'
-    + '<button class="muster-stopp" title="Stop from the next bar, your text stays (Ctrl+Backspace)">STOP</button>'
-    + '<button class="muster-zurueck" title="Back to what is playing (Ctrl+.)">REVERT</button>'
-    + '<button class="muster-sichern" title="Save the pattern that is playing now (not the text in the box) to the library">SAVE</button>'
-    + '<input class="muster-name" placeholder="name" size="12" maxlength="48" aria-label="Pattern name" hidden></div>'
+    + musterEditorHtml(n)
     + '<div class="spurbaender" aria-label="Automation lanes"></div></div></div>';
 }
 

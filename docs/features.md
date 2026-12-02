@@ -203,7 +203,7 @@ of the beta. The short version is the [README](../README.md).
   or as a copy to paste, by an offline render of the same core. Tracks with insert stages are refused
 - **Presets**: a browser for presets of our own devices (213 factory presets, your own, collections) with names from
   a closed vocabulary; drag one onto a track, a stage or a strip
-- Tempo, loop range and metronome; the time signature of the project (2/4 to 12/4: bar counter, beat dots, ramps over bars and pattern starts count in that meter); per track volume, pan, mute, solo and a meter
+- Tempo, loop range and metronome; the time signature of the project (2/4 to 12/4: bar counter, beat dots, ramps over bars and pattern starts count in that meter, and so do the metronome accent, the count-in, the arrangement quantize, loop REC lengths and the conductor's plans); per track volume, pan, mute, solo and a meter
 - Projects are folders with a JSON file; every change is one undo step, and the undo history survives a restart
 - Variants: tracks can share a group (say bass A, B, C); one click in the transport bar makes one of them audible
   and mutes the others, as a single undo step
@@ -293,7 +293,8 @@ references before they went in:
   In the production core the EQ stage is also EQ Pro: a bell or shelf band can be dynamic (it cuts or boosts only above or
   below a threshold, up to a range, with attack and release per stage; in a key mode it listens to another track, a group,
   a return or a DJ input through the KEY button, so a bass shelf can duck only while the kick plays), the stage reports its deepest change, and a
-  De-esser entry in the insert menu puts up the same stage as a dynamic high shelf for vocals
+  De-esser entry in the insert menu puts up the same stage as a dynamic high shelf for vocals. A LINEAR switch on the stage face turns the same eight bands into a linear-phase filter (no phase shift, a fixed latency of 42.7 ms that the
+  other tracks are delayed to match; the dynamic bands and the key are off while it is on). It was measured on probe signals and has not been judged by a listener yet
 - **Cypher Hall**: a spectral reverb (energy decay per frequency bin, early reflections, frequency-wise
   ducking, freeze). It is the reverb on the send, the REVERB beat FX and the Hall of the arrangement's returns
 - **Cypher Space** (`fx-space`): a convolution reverb with zero added latency and four rooms (hall, room, plate, chamber), your own

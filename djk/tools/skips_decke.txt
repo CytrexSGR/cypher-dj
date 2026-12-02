@@ -2,6 +2,7 @@
 # and names it. Fewer is fine and noted. Pinned from the green full gate of 2026-11-24 (14130 passed, 255 skipped; the CI runs 25 to 27 on the runner reported the same 255).
 # The shards of a split suite count together (ui-seriell-a..m without i = ui-seriell, core-ruhig = core, ui-ruhig = ui-seite). A suite without a line has ceiling 0.
 # Raising a ceiling needs a reason in the commit message.
+# ui-seite 159 -> 34: the CI image now carries google-chrome, so the 125 tests of the 23 page-test files no longer skip (measured: 168 tests, 125 skipped without Chrome, 0 with).
 core 1
 cues 3
 hand 1
@@ -13,5 +14,5 @@ py-sound 1
 py-structure_suggestion 1
 py-workshop 2
 start-sh 1
-ui-seite 159
+ui-seite 28
 ui-seriell 4

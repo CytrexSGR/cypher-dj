@@ -113,7 +113,8 @@ export function bindeTracker({ post, wurzel = document.querySelector('#tracker')
     if (p) ctx.schreiber.setze(slug, p.rev);
     if (wechsel) { st.abschnitt_id = null; st.cursor = { spur: 0, spalte: 0, zeile: 0, unterspalte: 'note' }; }
     pruefeAbschnitt();
-    for (const n of ['kopf', 'lied', 'raster', 'instr', 'status']) $(n).hidden = !p;
+    for (const n of ['lied', 'raster', 'instr', 'status']) $(n).hidden = !p;
+    $('kopf').classList.toggle('t-ohne-projekt', !p);   // the bar stays: its Strudel field needs no project (CSS shows only that in it)
     $('leer').hidden = !!p;
     for (const h of ctx.beimProjekt) h(st.projekt, wechsel);
     ctx.zeichne();

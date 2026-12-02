@@ -34,84 +34,87 @@ export function aenderOptionen(this: ProjSitzung, o: Offen, quelle: Quelle): Non
 
 // `erwartet`: the project the caller means (the take collector); checked inside the serialized write, where the open project cannot change any more
 export function aendern(this: ProjSitzung, d: Koerper, quelle: Quelle, erwartet?: Offen): Promise<Antwort> {
-  return this.seriell(async () => {
-    const o = this.brauchOffen();
-    if (erwartet !== undefined && o !== erwartet) throw new ProjFehler(409, 'projekt_gewechselt');
-    this.riegel(quelle);
-    this.pruefeRev(o, d.rev);
-    if (!Array.isArray(d.befehle) || d.befehle.length === 0) {
-      throw new ProjFehler(400, 'argument_ungueltig', { text: 'befehle: a non-empty list of commands is required' });
+  return this.seriell(() => aendernImLauf.call(this, d, quelle, erwartet));
+}
+
+// The write of `aendern` for a caller that already runs inside the serial chain (`seriell` is not re-entrant): the transport start holds the loop modules
+export async function aendernImLauf(this: ProjSitzung, d: Koerper, quelle: Quelle, erwartet?: Offen): Promise<Antwort> {
+  const o = this.brauchOffen();
+  if (erwartet !== undefined && o !== erwartet) throw new ProjFehler(409, 'projekt_gewechselt');
+  this.riegel(quelle);
+  this.pruefeRev(o, d.rev);
+  if (!Array.isArray(d.befehle) || d.befehle.length === 0) {
+    throw new ProjFehler(400, 'argument_ungueltig', { text: 'befehle: a non-empty list of commands is required' });
+  }
+  const meta = { quelle, label: d.label as string };
+  o.verlauf.pruefeMeta(meta);
+  const { befehle, quellen, hinweise, wuensche } = this.loeseQuellenAuf(d.befehle, o.projekt);
+  const alt = o.projekt;
+  const musterBerichte: MusterMeldung[] = [];
+  const clipBerichte: ClipMeldung[] = [];
+  if (befehle.length === 0) {                                   // Slice 3a: alles war ein warp_auto, das nur eine Analyse anstieß
+    this.starteAnalysen(o, quelle, wuensche, alt);
+    return { code: 200, j: { rev: alt.rev, projekt: alt, hinweise } };
+  }
+  if (befehle.some((b) => (b as Koerper)?.befehl === 'tempo_setzen') && this.lage.deckLaeuft()) throw new ProjFehler(409, 'deck_laeuft');
+  if (this.aufnahmeLauf && befehle.some((b) => (b as Koerper)?.befehl === 'tempo_setzen'))
+    throw new ProjFehler(409, 'beschaeftigt', { text: 'a recording is running; the tempo cannot change now' });
+  this.pruefeAufnahmeSpuren(o.projekt, befehle);
+  // 1.9 U5: a direction word on a Surge track starts from what the host plays now; read before the (synchronous) command run
+  const surgeIst = await this.surgeIstFuer(o.projekt, befehle);
+  await this.musterVorlauf(befehle, o.projekt);               // strudel-clip: the children run here, async; the command run below only reads the cache
+  // the host read is an await: a writer outside the queue (uebernimm: freeze, export, recording, stems) can have replaced the project meanwhile;
+  // the caller's rev is checked again (spec 6.31), and the open project must still be the one this call started with
+  if (this.offen !== o) throw new ProjFehler(409, 'projekt_gewechselt');
+  this.pruefeRev(o, d.rev);
+  // quelle: Herkunft für spur_neu (Spec 6.22)
+  const probe = fuehreListeAus(o.projekt, befehle, { ...aenderOptionen.call(this, o, quelle), musterMeldung: (m) => musterBerichte.push(m),
+    clipMeldung: (m) => clipBerichte.push(m),
+    ...(surgeIst ? { surgeIst: surgeIst.ist, surgeFilter1An: surgeIst.filter1An } : {}) });
+  if (probe.vor.length === 0) {
+    this.starteAnalysen(o, quelle, wuensche, alt);
+    return { code: 200, j: { rev: o.projekt.rev, projekt: o.projekt, ...(hinweise.length ? { hinweise } : {}) } };
+  }
+  this.pruefeMarkerInQuelle(o.projekt, probe.projekt);
+  this.pruefeSperre(o.projekt, probe.projekt, probe.betrifft_wiedergabe);
+  // DJ view places (decision 10), by place (container core D3): every change of type or group at place N is refused with kanal_offen while the strip of
+  // that container (pultContainerPfad) is open (trim + fader above -26 dB, a planned ramp, or PFL on), whoever sends it and whatever the new type is
+  // (strudel, loops, track, leer, stems, seq). One exception, parking: a place that holds a SEQ deck or a loop deck may be switched away (the deck stays
+  // in the project, silent; the page mutes it first), except that Cypher never takes a SEQ deck away from an open strip. Step edits, undo, redo and the
+  // open of a project are not gated (known limit, AUFRUF.md).
+  if (probe.projekt.live) {
+    for (const platz of [1, 2, 3, 4] as const) {
+      const vor = o.projekt.plaetze?.[platz - 1], nach = probe.projekt.plaetze?.[platz - 1];
+      if (!vor || !nach) continue;
+      const gleich = vor.typ === nach.typ && ('gruppe' in vor ? 'gruppe' in nach && vor.gruppe === nach.gruppe : !('gruppe' in nach));
+      if (gleich) continue;
+      const kanal = pultContainerPfad[platz - 1];
+      const parken = vor.typ === 'seq' || vor.typ === 'loops';
+      if (parken && !(vor.typ === 'seq' && quelle === 'cypher')) continue;
+      if (!this.kanalBelegtGesehen(kanal)) continue;
+      if (parken) throw new ProjFehler(409, 'kanal_offen', { platz, kanal,
+        text: `the channel ${kanal} of place ${platz} is open; Cypher does not remove a SEQ deck that is playing` });
+      throw new ProjFehler(409, 'kanal_offen', { platz, kanal,
+        text: `the channel ${kanal} of place ${platz} is open; close it (fader down, PFL off) before the place changes to ${nach.typ}` });
     }
-    const meta = { quelle, label: d.label as string };
-    o.verlauf.pruefeMeta(meta);
-    const { befehle, quellen, hinweise, wuensche } = this.loeseQuellenAuf(d.befehle, o.projekt);
-    const alt = o.projekt;
-    const musterBerichte: MusterMeldung[] = [];
-    const clipBerichte: ClipMeldung[] = [];
-    if (befehle.length === 0) {                                   // Slice 3a: alles war ein warp_auto, das nur eine Analyse anstieß
-      this.starteAnalysen(o, quelle, wuensche, alt);
-      return { code: 200, j: { rev: alt.rev, projekt: alt, hinweise } };
-    }
-    if (befehle.some((b) => (b as Koerper)?.befehl === 'tempo_setzen') && this.lage.deckLaeuft()) throw new ProjFehler(409, 'deck_laeuft');
-    if (this.aufnahmeLauf && befehle.some((b) => (b as Koerper)?.befehl === 'tempo_setzen'))
-      throw new ProjFehler(409, 'beschaeftigt', { text: 'a recording is running; the tempo cannot change now' });
-    this.pruefeAufnahmeSpuren(o.projekt, befehle);
-    // 1.9 U5: a direction word on a Surge track starts from what the host plays now; read before the (synchronous) command run
-    const surgeIst = await this.surgeIstFuer(o.projekt, befehle);
-    await this.musterVorlauf(befehle, o.projekt);               // strudel-clip: the children run here, async; the command run below only reads the cache
-    // the host read is an await: a writer outside the queue (uebernimm: freeze, export, recording, stems) can have replaced the project meanwhile;
-    // the caller's rev is checked again (spec 6.31), and the open project must still be the one this call started with
-    if (this.offen !== o) throw new ProjFehler(409, 'projekt_gewechselt');
-    this.pruefeRev(o, d.rev);
-    // quelle: Herkunft für spur_neu (Spec 6.22)
-    const probe = fuehreListeAus(o.projekt, befehle, { ...aenderOptionen.call(this, o, quelle), musterMeldung: (m) => musterBerichte.push(m),
-      clipMeldung: (m) => clipBerichte.push(m),
-      ...(surgeIst ? { surgeIst: surgeIst.ist, surgeFilter1An: surgeIst.filter1An } : {}) });
-    if (probe.vor.length === 0) {
-      this.starteAnalysen(o, quelle, wuensche, alt);
-      return { code: 200, j: { rev: o.projekt.rev, projekt: o.projekt, ...(hinweise.length ? { hinweise } : {}) } };
-    }
-    this.pruefeMarkerInQuelle(o.projekt, probe.projekt);
-    this.pruefeSperre(o.projekt, probe.projekt, probe.betrifft_wiedergabe);
-    // DJ view places (decision 10), by place (container core D3): every change of type or group at place N is refused with kanal_offen while the strip of
-    // that container (pultContainerPfad) is open (trim + fader above -26 dB, a planned ramp, or PFL on), whoever sends it and whatever the new type is
-    // (strudel, loops, track, leer, stems, seq). One exception, parking: a place that holds a SEQ deck or a loop deck may be switched away (the deck stays
-    // in the project, silent; the page mutes it first), except that Cypher never takes a SEQ deck away from an open strip. Step edits, undo, redo and the
-    // open of a project are not gated (known limit, AUFRUF.md).
-    if (probe.projekt.live) {
-      for (const platz of [1, 2, 3, 4] as const) {
-        const vor = o.projekt.plaetze?.[platz - 1], nach = probe.projekt.plaetze?.[platz - 1];
-        if (!vor || !nach) continue;
-        const gleich = vor.typ === nach.typ && ('gruppe' in vor ? 'gruppe' in nach && vor.gruppe === nach.gruppe : !('gruppe' in nach));
-        if (gleich) continue;
-        const kanal = pultContainerPfad[platz - 1];
-        const parken = vor.typ === 'seq' || vor.typ === 'loops';
-        if (parken && !(vor.typ === 'seq' && quelle === 'cypher')) continue;
-        if (!this.kanalBelegtGesehen(kanal)) continue;
-        if (parken) throw new ProjFehler(409, 'kanal_offen', { platz, kanal,
-          text: `the channel ${kanal} of place ${platz} is open; Cypher does not remove a SEQ deck that is playing` });
-        throw new ProjFehler(409, 'kanal_offen', { platz, kanal,
-          text: `the channel ${kanal} of place ${platz} is open; close it (fader down, PFL off) before the place changes to ${nach.typ}` });
-      }
-    }
-    // Spec 6.31 (Leistung): die Probe IST die Ausführung; aendere rechnet sie nicht noch einmal. Gültig, weil vollziehe nach dem Warten auf die
-    // Quittungen prüft, dass o.projekt noch genau der Stand ist, gegen den sie gerechnet wurde (sonst 409 rev_veraltet).
-    const projekt = o.projekt;
-    // task 8: the value before a page write of a gesture (not for the take's own write)
-    if (erwartet === undefined && quelle === 'andreas') this.aufAuto.merkeBasen(projekt, probe.projekt);
-    const antwort = await this.vollziehe(o, quelle, probe.regler_aenderungen,
-      (h) => aendere(o.verlauf, projekt, befehle as never, meta, h, { ergebnis: probe }), quellen, probe.betrifft_wiedergabe,
-        probe.stift_aenderungen ?? [], probe.projekt);
-    if (antwort.code === 200) this.starteAnalysen(o, quelle, wuensche, alt);
-    const stufen = antwort.code === 200 ? await this.stromKompLiveAus(alt, o.projekt) : [];
-    const alle = antwort.code === 200 ? [...hinweise, ...(probe.hinweise ?? []), ...this.einsRueckweg(o, d.befehle, quelle), ...stufen] : hinweise;
-    // strudel-clip: one report per generated clip (muster); noten_auslagern: one report per new clip (clips)
-    const mitBerichten = (j: object): object => ({
-      ...j, ...(musterBerichte.length ? { muster: musterBerichte } : {}), ...(clipBerichte.length ? { clips: clipBerichte } : {}),
-    });
-    return antwort.code === 200 && (alle.length || musterBerichte.length || clipBerichte.length)
-      ? { code: 200, j: mitBerichten(alle.length ? { ...(antwort.j as object), hinweise: alle } : (antwort.j as object)) } : antwort;
+  }
+  // Spec 6.31 (Leistung): die Probe IST die Ausführung; aendere rechnet sie nicht noch einmal. Gültig, weil vollziehe nach dem Warten auf die
+  // Quittungen prüft, dass o.projekt noch genau der Stand ist, gegen den sie gerechnet wurde (sonst 409 rev_veraltet).
+  const projekt = o.projekt;
+  // task 8: the value before a page write of a gesture (not for the take's own write)
+  if (erwartet === undefined && quelle === 'andreas') this.aufAuto.merkeBasen(projekt, probe.projekt);
+  const antwort = await this.vollziehe(o, quelle, probe.regler_aenderungen,
+    (h) => aendere(o.verlauf, projekt, befehle as never, meta, h, { ergebnis: probe }), quellen, probe.betrifft_wiedergabe,
+      probe.stift_aenderungen ?? [], probe.projekt);
+  if (antwort.code === 200) this.starteAnalysen(o, quelle, wuensche, alt);
+  const stufen = antwort.code === 200 ? await this.stromKompLiveAus(alt, o.projekt) : [];
+  const alle = antwort.code === 200 ? [...hinweise, ...(probe.hinweise ?? []), ...this.einsRueckweg(o, d.befehle, quelle), ...stufen] : hinweise;
+  // strudel-clip: one report per generated clip (muster); noten_auslagern: one report per new clip (clips)
+  const mitBerichten = (j: object): object => ({
+    ...j, ...(musterBerichte.length ? { muster: musterBerichte } : {}), ...(clipBerichte.length ? { clips: clipBerichte } : {}),
   });
+  return antwort.code === 200 && (alle.length || musterBerichte.length || clipBerichte.length)
+    ? { code: 200, j: mitBerichten(alle.length ? { ...(antwort.j as object), hinweise: alle } : (antwort.j as object)) } : antwort;
 }
 
 // strudel-clip: the Strudel side of every clip_aus_muster is evaluated in child processes BEFORE the synchronous command run, asynchronously, so the

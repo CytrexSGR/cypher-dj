@@ -140,12 +140,15 @@ export class KernWeg {
     const id = this.ctx.sende('/k/arr/metronom', { quelle, an: p.metronom.an ? 1 : 0, pegel_db: p.metronom.pegel_db, ziel: p.metronom.ziel === 'cue' ? 1 : 0 });
     return this.ctx.warteQuittung(id);
   }
-  // vorzaehlBeats (1.8 S4b.1a, D7): the count-in of a recording in core beats (4 per bar). The core takes the count-in from the recording module, not from this
-  // command; here it only widens the wait: the receipt comes at the entry, which lies the count-in behind the quant point. 0 = every call as before.
+  // vorzaehlBeats (1.8 S4b.1a, D7): the count-in of a recording in core beats (n per bar of the project meter, 4 by default).
+  // The core takes the count-in from the recording module, not from this command; here it only widens the wait:
+  // the receipt comes at the entry, which lies the count-in behind the quant point. 0 = every call as before.
   async start(startBeat: number, quant: number, quelle: Quelle, vorzaehlBeats = 0): Promise<Quittung> {
     const id = this.ctx.sende('/k/arr/start', { quelle, start_beat: startBeat, quant });
     if (vorzaehlBeats <= 0) return this.ctx.warteQuittung(id, this.beat() + WEIT_BEATS);
-    const maxMs = quittungsFristMs({ bpm: this.bpm(), quant: quant as 0 | 1 | 2, vorzaehlerTakte: vorzaehlBeats / 4, laufend: false, loopBeats: null });
+    const n = this.proTakt();
+    const maxMs = quittungsFristMs({ bpm: this.bpm(), quant: quant as 0 | 1 | 2, vorzaehlerTakte: vorzaehlBeats / n, laufend: false, loopBeats: null,
+      proTakt: n });
     return this.ctx.warteQuittung(id, this.beat() + WEIT_BEATS + vorzaehlBeats, false, maxMs);
   }
   async stopp(quelle: Quelle): Promise<Quittung> {

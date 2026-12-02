@@ -5,6 +5,7 @@
 // digital filters by least squares and its own test requires them to follow this target within 0.5 dB up to 20 kHz; the face says so on the display.
 import { EQ_TYPEN, EQ_STEIL, EQ_PLATZ, EQ_BAENDER, EQ_BAND_PARAMETER, EQ_KOPF_PARAMETER, EQ_BAND_TYP_VORGABE, EQ_BAND_FREQ_VORGABE, EQ_DYN_PARAMETER, EQ_DYN_KOPF, EQ_DYN_MODI, EQ_DYN_TYPEN, EQ_DYN_HINWEIS, eqDynHinweisSichtbar,
   eqBandName, eqDynName, eqTitel, parameterVon } from '../production/inserts.js';
+import { LIN_LATENZ, msText } from '../production/pdc.js';
 import { baueAnzeige, ziehbar } from './display.js';
 import { baueReglerPlatte } from './frame.js';
 
@@ -139,6 +140,10 @@ function parameterTabelle(m) {
   for (const q of [...EQ_KOPF_PARAMETER, ...EQ_DYN_KOPF]) t[q.name] = { name: q.name, label: q.label, min: q.min, max: q.max, log: false, einheit: q.einheit, vorgabe: q.vorgabe };
   return t;
 }
+// strand 13 slice 5 (plan D11): what the LINEAR switch says. The latency is the engine's fixed 2048 samples (the project compensates it, production/pdc.js)
+export const EQ_LINEAR_TITEL = `Linear phase: no phase shift (a 4096-tap FIR filter); it adds ${msText(LIN_LATENZ)} of latency that the project compensates. `
+  + 'Dynamic bands and the key are off. The accuracy below about 60 Hz is limited by the filter resolution (11.7 Hz steps), so use it for tone shaping, not for deep low cuts.';
+export const EQ_LINEAR_ZEILE = `Linear phase \u00b7 latency ${msText(LIN_LATENZ)} \u00b7 dynamic bands and the key are off`;
 const LOKAL_MS = 800;   // a value the hand just set is shown for this long, before the project echoes it
 const RADIUS = 9, KLICK_PX = 3;
 
@@ -146,7 +151,8 @@ const RADIUS = 9, KLICK_PX = 3;
 export const eqDynText = (gr) => (endlich(gr) ? `dyn ${(-gr).toFixed(1)} dB` : 'dyn -');
 
 /** The EQ face into `host`. quelle = {get(name), gesperrt?(name), set(name, v) -> Promise<boolean>|void, ende?(), gr?(jetzt) -> dB|null, an: {get(), set(b)},
- *  griff(m, werte {name: value}, einschalten) -> Promise<boolean>|void, waehleBand?(m), band?() -> m, schluessel?() -> boolean (the stage has a key: the key note falls away)}. Returns {aktualisiere(), live(jetzt), zerstoere()}; live is one frame: true when the readout or the moving curve changed.
+ *  griff(m, werte {name: value}, einschalten) -> Promise<boolean>|void, waehleBand?(m), band?() -> m, schluessel?() -> boolean (the stage has a key: the key note falls away),
+ *  linear?: {get() -> boolean, set(b) -> Promise<boolean>|void} (strand 13 slice 5: the LINEAR switch; without it the face has none), beiLinear?(an) (called when the switch state changes)}. Returns {aktualisiere(), live(jetzt), zerstoere()}; live is one frame: true when the readout or the moving curve changed.
  *  The curve and the handle follow the hand while it drags (the values the hand sets are shown at once); a write the project refuses gives the handle back. */
 export function baueEqFace(host, quelle) {
   const d = host.ownerDocument ?? globalThis.document;
@@ -154,17 +160,28 @@ export function baueEqFace(host, quelle) {
   const wurzel = mk('div', 'fa-eq');
   const anzeigeHost = mk('div', 'fa-eq-anzeige'), reiter = mk('div', 'fa-eq-reiter'), platten = mk('div', 'fa-eq-platten'), bandHost = mk('div', 'fa-eq-band'), wahlHost = mk('div', 'fa-eq-wahl'), stufeHost = mk('div', 'fa-eq-stufe');
   reiter.setAttribute('role', 'tablist'); reiter.setAttribute('aria-label', 'EQ bands');
+  const linKnopf = mk('button', 'fa-eq-linear'), linZeile = mk('div', 'fa-eq-linear-zeile');
+  linKnopf.type = 'button'; linKnopf.textContent = 'LINEAR'; linKnopf.title = EQ_LINEAR_TITEL; linKnopf.setAttribute('aria-pressed', 'false');
+  linZeile.textContent = EQ_LINEAR_ZEILE; linZeile.hidden = true;
+  linKnopf.hidden = !quelle.linear;
   const dynHost = mk('div', 'fa-eq-dyn'), dynKopf = mk('span', 'fa-marke fa-eq-dyn-kopf'), dynNotiz = mk('span', 'fa-eq-dyn-notiz'), dynPlatte = mk('div', 'fa-eq-dyn-platte');
   dynKopf.textContent = 'DYNAMIC'; dynNotiz.textContent = EQ_DYN_HINWEIS;
   dynHost.append(dynKopf, dynPlatte, dynNotiz);
   platten.append(bandHost, wahlHost, stufeHost);
-  wurzel.append(anzeigeHost, reiter, platten, dynHost);
+  reiter.append(linKnopf);
+  wurzel.append(anzeigeHost, reiter, linZeile, platten, dynHost);
   host.append(wurzel);
   const jetzt = () => globalThis.performance?.now?.() ?? Date.now();
 
   // what the hand has set and the project has not echoed yet: {name: {v, t}} for knobs, `zug` for a running handle drag
   const lokal = new Map();
   let zug = null;   // {m, werte: {name: v}}
+  let linLokal = null;   // {v, t}: the LINEAR switch the hand just set, shown before the project echoes it
+  const linear = () => {
+    if (!quelle.linear) return false;
+    if (linLokal && jetzt() - linLokal.t < LOKAL_MS) return linLokal.v;
+    return quelle.linear.get() === true;
+  };
   let gewaehlt = Math.min(EQ_BAENDER, Math.max(1, quelle.band?.() ?? 1));
   const wert = (n) => {
     if (zug && n in zug.werte) return zug.werte[n];
@@ -207,13 +224,14 @@ export function baueEqFace(host, quelle) {
     g.ring.setAttribute('aria-valuetext', `${Math.round(l.freq)} Hz${l.gainFrei ? `, ${l.db.toFixed(1)} dB` : ''}${an ? '' : ', off'}`);
   };
   let grStand = null;   // the stage's last fresh reading (dB, positive = cut) or null
-  const bewegt = (w) => grStand !== null && Array.from({ length: EQ_BAENDER }, (_, i) => eqBandWerte(w, i + 1)).some((b) => b.an && b.dyn > 0 && eqDynMoeglich(b.typ) && eqDynDelta(grStand, b.bereich) !== 0);
+  const bewegt = (w) => grStand !== null && !linear() && Array.from({ length: EQ_BAENDER }, (_, i) => eqBandWerte(w, i + 1)).some((b) => b.an && b.dyn > 0 && eqDynMoeglich(b.typ) && eqDynDelta(grStand, b.bereich) !== 0);
   const zeichne = () => {
     const w = alleWerte();
     ds.setzePfad(kurvePfad, eqKurve(w, 'mitte'));
     ds.setzePfad(bewegtPfad, bewegt(w) ? eqKurve(w, 'mitte', 256, grStand) : []);
     titelEl.textContent = eqTitel(w);
     zeigeDyn(w);
+    zeigeLinear();
     const seite = Array.from({ length: EQ_BAENDER }, (_, i) => eqBandWerte(w, i + 1)).some((b) => b.an && b.platz !== 0);
     seitePfad.setAttribute('class', `fa-eq-seite${seite ? '' : ' fa-eq-leer'}`);
     ds.setzePfad(seitePfad, seite ? eqKurve(w, 'seite') : []);
@@ -270,7 +288,7 @@ export function baueEqFace(host, quelle) {
     });
   }
   // a write was refused (or failed): everything the hand set but the project did not take goes back to the project's values
-  const zurueck = () => { zug = null; lokal.clear(); zeichne(); bandPlatte?.aktualisiere(); stufePlatte?.aktualisiere(); dynPlatte2?.aktualisiere(); };
+  const zurueck = () => { zug = null; lokal.clear(); linLokal = null; zeichne(); bandPlatte?.aktualisiere(); stufePlatte?.aktualisiere(); dynPlatte2?.aktualisiere(); };
 
   // ---- the band tabs and the plates
   const tabs = [];
@@ -301,6 +319,25 @@ export function baueEqFace(host, quelle) {
     dynHost.hidden = !sicht; dynHost.classList.toggle('fa-eq-dyn-aus', !sicht);
     dynNotiz.hidden = !(sicht && eqDynHinweisSichtbar(b.dyn, quelle.schluessel?.() === true));
   };
+  // the LINEAR switch and what it takes away: the dynamic row is dimmed and inert (the core ignores d<m>/* and the key on a linear stage), the latency line is shown
+  let linStand = null;
+  const zeigeLinear = () => {
+    const an = linear();
+    linKnopf.setAttribute('aria-pressed', String(an)); linKnopf.classList.toggle('an', an);
+    linZeile.hidden = !an;
+    dynHost.classList.toggle('fa-eq-dyn-gesperrt', an);
+    dynHost.setAttribute('aria-disabled', String(an));
+    if (an !== linStand) { linStand = an; quelle.beiLinear?.(an); }
+  };
+  linKnopf.addEventListener('click', () => {
+    if (!quelle.linear) return;
+    const neu = !linear();
+    linLokal = { v: neu, t: jetzt() };
+    const nr = ++schreibNr;
+    // the answer of the write ends the local hold: the project's value is the truth again (an undo right after must show at once)
+    Promise.resolve(quelle.linear.set(neu)).then((ok) => { linLokal = null; if (ok === false) zurueck(nr); else zeichne(); }, () => { linLokal = null; zurueck(nr); });
+    zeichne();
+  });
   const baueDynPlatte = () => {
     dynPlatte2?.zerstoere?.();
     dynBand = gewaehlt;
@@ -354,7 +391,7 @@ export function baueEqFace(host, quelle) {
   // the readout: the stage's reading from /e/ins_gr (a bypassed stage shows none)
   let zuletzt;
   const zeigeGr = (zeit) => {
-    grStand = gedimmt ? null : (quelle.gr?.(zeit) ?? null);
+    grStand = gedimmt || linear() ? null : (quelle.gr?.(zeit) ?? null);   // a linear stage has no dynamic change
     const neu = eqDynText(grStand), anders = neu !== zuletzt;
     if (anders) { zuletzt = neu; dynEl.textContent = neu; zeichne(); }
     return anders;

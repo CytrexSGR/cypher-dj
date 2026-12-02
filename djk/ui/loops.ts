@@ -3,6 +3,7 @@
 // würde: Name [a-z0-9_-]{1,32} (halbe .<name>.neu-Ordner nicht), schema 1, beats 1/2/4/8/16/32 (alte Dateien: takte 1/2/4/8 als beats = 4 · takte, wie der Kern).
 import fs from 'node:fs';
 import path from 'node:path';
+import { LOOP_BEATS_KERN } from './project/taktart_live.ts';
 
 export interface LoopEintrag { name: string; beats: number; quelle: string; erstellt: string; ladbar: boolean; grund: string; still: boolean }
 
@@ -56,7 +57,7 @@ export function leseLoops(dir: string): LoopEintrag[] {
     try {
       const j = JSON.parse(fs.readFileSync(path.join(dir, name, 'loop.json'), 'utf8')) as Record<string, unknown>;
       const beats = j.beats !== undefined ? j.beats as number : [1, 2, 4, 8].includes(j.takte as number) ? 4 * (j.takte as number) : 0;
-      if (j.schema !== 1 || ![1, 2, 4, 8, 16, 32].includes(beats)) continue;
+      if (j.schema !== 1 || !LOOP_BEATS_KERN.includes(beats)) continue;
       const grund = loopGrund(dir, name, j, beats);
       aus.push({ name, beats, quelle: String(j.quelle ?? ''), erstellt: String(j.erstellt ?? ''), ladbar: grund === '', grund,
         still: grund === '' && istStill(path.join(dir, name, 'loop.f32')) });

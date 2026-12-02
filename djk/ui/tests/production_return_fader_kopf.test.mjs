@@ -1,4 +1,4 @@
-// Return fader lane on the page (headless Chrome against the project stub): T1 the "+ Lane" menu of a return offers Volume, the master and a group do not.
+// Return fader lane on the page (headless Chrome against the project stub): T1 the "+ Lane" menu of a return offers Volume, the master does not (a group offers Volume, a return also Pan).
 // Without google-chrome the page tests are skipped.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,8 +33,8 @@ test('return_lane_kopf_bietet_volume: Volume first after the empty entry; choosi
   await klick(s, kopf('r1') + ' .p-lane');
   const r = '[data-lanen-spur="r1"]';
   const o = await optionen(s, r);
-  assert.deepEqual(o.slice(0, 2), [['', LANEN_TEXT.neu], ['fader', 'Volume']]);
-  assert.ok(o.length > 2 && o.slice(2).every(([v]) => /^(insert\.|rack\.)/.test(v)), JSON.stringify(o));
+  assert.deepEqual(o.slice(0, 3), [['', LANEN_TEXT.neu], ['fader', 'Volume'], ['pan', 'Pan']]);   // Pan after Volume since 8E-6 (ccd5718cb)
+  assert.ok(o.length > 3 && o.slice(3).every(([v]) => /^(insert\.|rack\.)/.test(v)), JSON.stringify(o));
   await waehle(s, r, 'fader');
   assert.ok(await s.bis(async () => ((await s.projekt()).returns[0].automation ?? []).length === 1), 'auto_neu reached the return');
   const lane = (await s.projekt()).returns[0].automation[0];
@@ -44,11 +44,11 @@ test('return_lane_kopf_bietet_volume: Volume first after the empty entry; choosi
   assert.equal(await s.w(`document.querySelector(${JSON.stringify(r + ' .p-lane-neu')}).hidden`), false, 'the chain targets are still offered');
 });
 
-test('return_lane_kopf_ohne_insert: a return without insert and rack still has a menu with Volume only, no hint', opt, async (t) => {
+test('return_lane_kopf_ohne_insert: a return without insert and rack still has a menu with Volume and Pan only, no hint', opt, async (t) => {
   const s = await seite(t, projekt());
   await klick(s, kopf('r2') + ' .p-lane');
   const r = '[data-lanen-spur="r2"]';
-  assert.deepEqual(await optionen(s, r), [['', LANEN_TEXT.neu], ['fader', 'Volume']]);
+  assert.deepEqual(await optionen(s, r), [['', LANEN_TEXT.neu], ['fader', 'Volume'], ['pan', 'Pan']]);
   assert.equal(await s.w(`document.querySelector(${JSON.stringify(r + ' .p-lane-neu')}).hidden`), false);
   assert.notEqual(await s.w(`document.querySelector(${JSON.stringify(r + ' .p-lanentitel')}).textContent`), LANEN_TEXT.keine_ziele_strang);
 });
@@ -65,13 +65,14 @@ test('master_lane_kopf_ohne_volume: the master with an insert offers chain targe
   assert.ok(o.every(([v]) => v !== 'fader'), JSON.stringify(o));
 });
 
-test('gruppe_lane_kopf_ohne_volume: a group lane head never offers Volume', opt, async (t) => {
+test('gruppe_lane_kopf_bietet_volume_ohne_pan: a group lane head offers Volume first (W2-K1, f6817dc17) and never Pan', opt, async (t) => {
   const s = await seite(t, projekt([{ befehl: 'gruppenspur_neu', name: 'Music', mitglieder: ['s1'] }, { befehl: 'insert_setzen', strang_id: 'g1', pos: 0, art: 'eq' }]));
   await klick(s, '.p-arr-gruppe[data-gruppe="g1"] .p-lane');
   const g = '[data-lanen-spur="g1"]';
   assert.ok(await s.bis(() => s.w(`!!document.querySelector(${JSON.stringify(g)})`)));
   const o = await optionen(s, g);
-  assert.ok(o.length > 1 && o.every(([v]) => v !== 'fader'), JSON.stringify(o));
+  assert.deepEqual(o[1], ['fader', 'Volume']);
+  assert.ok(o.length > 2 && o.slice(2).every(([v]) => /^(insert\.|rack\.)/.test(v)), JSON.stringify(o));
 });
 
 // ---- T3: the marking on the mixer strip (real CSS) ----

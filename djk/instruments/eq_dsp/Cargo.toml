@@ -6,3 +6,4 @@ description = "Cypher EQ: reine DSP-Bibliothek ohne Host (matched Biquads in SVF
 license = "GPL-3.0-or-later"
 
 [dependencies]
+realfft = "3.4"

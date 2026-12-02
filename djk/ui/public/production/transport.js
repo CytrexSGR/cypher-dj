@@ -1,11 +1,11 @@
 // PRODUCTION (D1 V1): Transport (A5-Bedienung). PLAY/STOP über POST /proj/transport (Startposition = Startmarke),
 // TEMPO (tempo_setzen, 60..200), LOOP und METRO (loop_setzen, metronom_setzen), Startmarke per Klick (Lineal unten
 // oder Spurfläche), Loop-Klammer ziehen (Lineal oben), Abspielkopf aus /zustand/arr (Spec 3.1) zwischen den Meldungen
-// hochgerechnet (wave.js Kopf) und in die Klammer gefaltet, FOLLOW blättert um, Position Takt.Schlag.Sechzehntel.
+// hochgerechnet (wave.js Kopf) und in die Klammer gefaltet, FOLLOW läuft stetig mit, Position Takt.Schlag.Sechzehntel.
 // Die Startmarke ist Bequemlichkeit je Browser und Projekt (localStorage); Spec 3.3 kennt kein Feld dafür.
 // Gefaltet wird nur, wenn das letzte gemeldete projekt_beat unter bis lag (Spec 2.2: der Kern springt „beim Erreichen von
 // bis“; wer dahinter startet, läuft ungefaltet weiter). Antwortet der Kern nicht (quittung null), ist das ein Fehler.
-import { xZuBeat, rasten, rasterBeats, beatsProTakt, positionText, kopfImLoop, folgeSeite } from './timeline.js';
+import { xZuBeat, rasten, rasterBeats, beatsProTakt, positionText, kopfImLoop, folgeFenster } from './timeline.js';
 import { linealZone, zugGriff, linealAbsicht, zieheKlammer, zugVerfolgen, setzeText, loopTakte, loopBefehl } from './layout.js';
 import { Kopf } from '../wave.js';
 
@@ -147,7 +147,7 @@ export function bindeTransport(ctx) {
       if (unbekannt) { kernAnzeige(KERN_UNBEKANNT); $('play').classList.remove('an'); $('limiter').hidden = true; }
       else if (st.arr) kernAnzeige(kernText(st.arr));
     }
-    if (st.kopfBeat !== null && st.follow) { const b0 = folgeSeite(st.ansicht, st.kopfBeat, ctx.breite()); if (b0 !== null) st.ansicht = { ...st.ansicht, beat0: b0 }; }
+    if (st.kopfBeat !== null && st.follow) { const b0 = folgeFenster(st.ansicht, st.kopfBeat, ctx.breite()); if (b0 !== null) st.ansicht = { ...st.ansicht, beat0: b0 }; }
     setzeText($('position'), positionText(st.kopfBeat ?? st.start, beatsProTakt(st.projekt?.taktart)));
   });
 }

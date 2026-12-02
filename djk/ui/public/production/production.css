@@ -188,7 +188,7 @@ body.produktion .preset-kopf select { max-width: 14ch; }
 .p-clip-audio input:not([type="range"]) { width: 8ch; font-variant-numeric: tabular-nums; user-select: text; }
 /* Paket 1.13 Warp: Zeile im Detailbereich eines Audio-Clips */
 .p-clip-audio label[hidden] { display: none; }
-.p-warp { display: flex; gap: 8px; align-items: center; }
+.p-warp { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .p-warp button.an { background: #e0a83b; color: #0e0f12; border-color: #e0a83b; }
 .p-warp-modus { letter-spacing: 0.06em; color: var(--fg, inherit); background: transparent; border: 1px solid var(--dim); border-radius: 4px; font: inherit; padding: 1px 4px; }
 .p-warp-modus:disabled { opacity: 0.4; }

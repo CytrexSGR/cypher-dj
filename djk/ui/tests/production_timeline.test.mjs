@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RASTER, rasterBeats, neueAnsicht, beatZuX, xZuBeat, rasten, zoomUm, scrolle, linealStufen, positionText, linealText,
-  linien, kopfImLoop, folgeSeite, PX_PRO_BEAT_MAX, PX_PRO_BEAT_MIN } from '../public/production/timeline.js';
+  linien, kopfImLoop, folgeFenster, FOLGE_ANKER, PX_PRO_BEAT_MAX, PX_PRO_BEAT_MIN } from '../public/production/timeline.js';
 
 // Task 13: the meter n/4 (the default 4/4 keeps every older call as it was)
 test('meter n/4: position, ruler text, bar lines and the BAR raster follow beatsProTakt', async () => {
@@ -94,11 +94,44 @@ test('V1 Zeitachse: Kopf in der Loop-Klammer gefaltet, aber nur wenn das letzte 
   assert.equal(kopfImLoop(33.5, null, 31), 33.5);
 });
 
-test('V1 Zeitachse: FOLLOW blättert erst ab 90 % oder außerhalb', () => {
-  const a = { beat0: 0, pxProBeat: 10 };   // 100 Beats sichtbar bei 1000 px
-  assert.equal(folgeSeite(a, 50, 1000), null);
-  assert.equal(folgeSeite(a, 95, 1000), 85);
-  assert.equal(folgeSeite({ beat0: 40, pxProBeat: 10 }, 10, 1000), 0);
+// Andreas 2026-12-01: „weich/stetig mitlaufen statt umblättern“. Der Kopf steht im Fenster fest auf einem Drittel von links,
+// sobald er es erreicht; davor läuft er von links bis dorthin (Fenster bleibt bei Beat 0). Das Fenster liegt auf ganzen Pixeln.
+test('FOLLOW weich: Kopf läuft bis ein Drittel, dann steht er fest und das Fenster läuft stetig mit', () => {
+  const breite = 1000, px = 10, anker = breite * FOLGE_ANKER;   // 100 Beats sichtbar
+  assert.ok(Math.abs(FOLGE_ANKER - 1 / 3) < 1e-9);
+  let a = { beat0: 0, pxProBeat: px };
+  assert.equal(folgeFenster(a, 20, breite), null, 'vor dem Anker bleibt das Fenster bei 0: nichts zu tun');
+  assert.equal(folgeFenster({ beat0: 40, pxProBeat: px }, 10, breite), 0, 'Kopf vor dem Anker, Fenster davor: zurück auf 0');
+  let letzteX = null, letztesB0 = 0;
+  for (let k = 0; k <= 30000; k++) {   // 0 bis 300 Beats in Schritten von 0,01 Beat
+    const kopf = k / 100;
+    const b0 = folgeFenster(a, kopf, breite);
+    if (b0 !== null) a = { ...a, beat0: b0 };
+    const x = (kopf - a.beat0) * px;
+    assert.ok(a.beat0 >= letztesB0, `beat0 läuft nie zurück (Beat ${kopf})`);
+    assert.ok(a.beat0 - letztesB0 <= 0.01 + 1 / px + 1e-9, `kein Sprung des Fensters (Beat ${kopf}: ${a.beat0 - letztesB0})`);
+    letztesB0 = a.beat0;
+    if (kopf >= anker / px + 0.1) assert.ok(Math.abs(x - anker) <= 0.5 + 1e-6, `Kopf steht bei ${anker} px, war ${x} (Beat ${kopf})`);
+    else if (kopf <= anker / px) assert.equal(a.beat0, 0);
+    if (letzteX !== null && kopf < anker / px) assert.ok(x >= letzteX, 'vor dem Anker läuft der Kopf nur nach rechts');
+    letzteX = x;
+  }
+  assert.equal(a.beat0 * px, Math.round(a.beat0 * px), 'das Fenster liegt auf ganzen Pixeln (keine unscharfen Striche)');
+  assert.equal(folgeFenster(a, 300, breite), null, 'schon an Ort und Stelle: null, kein neues Objekt je Bild');
+});
+
+test('FOLLOW weich: Sprung, Loop-Wiederkehr, Zoom und Breite setzen das Fenster sofort sauber neu auf', () => {
+  const a = { beat0: 266.7, pxProBeat: 10 };   // Kopf bei 300 steht auf einem Drittel von 1000 px
+  assert.equal(folgeFenster(a, 300, 1000), null);
+  assert.equal(folgeFenster(a, 8, 1000), 0, 'Sprung nach vorn im Song (Loop-Wiederkehr, Cue): Fenster sofort zurück');
+  assert.equal(folgeFenster(a, 150, 1000), 116.7, 'Sprung auf Beat 150: Kopf wieder auf dem Anker');
+  assert.equal(folgeFenster(a, 700, 1000), 666.7, 'Sprung weit nach hinten');
+  // Zoom: ein anderes pxProBeat zeigt weniger Beats, der Anker bleibt ein Drittel der Breite
+  assert.equal(folgeFenster({ beat0: 0, pxProBeat: 40 }, 100, 1200), 90, '1200 px / 40 = 30 Beat sichtbar, Anker bei 10 Beat');
+  // eine schmale oder unbekannte Breite stürzt nicht ab und liefert nie NaN
+  assert.equal(folgeFenster({ beat0: 5, pxProBeat: 10 }, 50, 0), 50, 'Breite 0: beat0 = Kopf');
+  assert.equal(folgeFenster({ beat0: 5, pxProBeat: 10 }, 50, Number.NaN), null, 'Breite NaN: nichts tun');
+  assert.equal(folgeFenster({ beat0: 5, pxProBeat: 0 }, 50, 1000), null, 'pxProBeat 0: nichts tun');
 });
 
 // Andreas 2026-10-30: „ich kann in der ansicht nicht vorscrollen“ (nur Rad, keine sichtbare Leiste). Leiste unter dem Arrangement.

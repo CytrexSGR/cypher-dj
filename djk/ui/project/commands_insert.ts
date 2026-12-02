@@ -4,8 +4,9 @@ import {
   istRbGeraet, FADER_MAX, FADER_MIN, MAX_RETURNS, HALL_VORGABE, INSERT_ARTEN_AKTIV, insertWertParameter, type InsertPoolArt, MAX_INSERTS_PRO_STRANG,
   MAX_INS, alleInserts, insertVorgabe, sucheStrang, makroVon, BK_GRAPH_NAME, BK_PARAMETER, SPUR_FARBEN, SURGE_PARAMETER_MAX, istObjekt, neueId,
   sucheSpur, type Gruppe, type Insert, type Projekt, type Return, type Send, type Spur, MAX_LATENZ_EXTRA, pluginZielVon, type InsertTraeger,
-  modulatorenBereinigen,
+  modulatorenBereinigen, MAX_LINEAR, PDC_RING,
 } from './model.ts';
+import { pdcRechnen } from '../public/production/pdc.js';
 import { MAX_PLUGIN_REGLER, MAX_PLUGIN_INDEX } from './model.ts';   // strand 2 task 2.2
 import { bkSetzen } from './modular.ts';
 import { normaleStifte, stiftFehler, stiftEinzelFehler, STIFT_SAETZE, type Stift } from '../steckfeld.ts';
@@ -19,6 +20,26 @@ import {
 
 // refusal detail of an unknown werte key; `an` is a parameter of the table but a new stage is on and switches with insert_an
 const werteName = (k: string): string => (k === 'an' ? 'werte.an (a new stage is on; switch it with insert_an)' : `werte.${k}`);
+
+// strand 13 slice 5 (plan D11): a linear-phase EQ stage is limited by the core, so the command refuses what the load would refuse: more than MAX_LINEAR
+// engines (the count is the project's, bypassed stages hold an engine too) and a delay of PDC_RING samples or more on one place of the compensation
+// (the model of the page, public/production/pdc.js, equal to arr_pdc.h; a path of 4 x PDC_RING is the other bound). Called after the change, on the draft.
+function linearPruefen(p: Projekt): void {
+  const n = alleInserts(p).filter((x) => x.insert.linear).length;
+  if (n > MAX_LINEAR) ab('linear_voll', `${n} linear-phase EQ stages: at most ${MAX_LINEAR} in the project`);
+  const r = pdcRechnen(p);
+  if (r.maxVersatz >= PDC_RING || r.gesamt >= 4 * PDC_RING) {
+    const noetig = r.maxVersatz >= PDC_RING ? r.maxVersatz : r.gesamt;
+    ab('pdc_zu_lang', `the latency of the stages needs a delay of ${noetig} samples; the compensation holds ${PDC_RING - 1}`);
+  }
+}
+// the value of the linear switch as a command carries it: 0 | 1 | false | true
+function linearWert(x: unknown): boolean {
+  if (x === undefined) return ab('argument_ungueltig', 'wert: fehlt');
+  if (x === true || x === 1) return true;
+  if (x === false || x === 0) return false;
+  return ab('argument_ungueltig', 'wert: 0, 1, true oder false erwartet');
+}
 
 // strand 2 slice 1: the plugin lanes of a strip go with their host stage. A removed stage takes them, and so does a replaced one (a replacement gets
 // a new id: another plugin has other parameter indices). Called after every chain change of this file, next to rackBereinigen.
@@ -172,7 +193,7 @@ export const INSERT = {
       modulatorenBereinigen(p);   // strand 6: a replaced host stage takes the modulator targets on it
       return;
     }
-    erlaube(a, 'strang_id', 'pos', 'art', 'werte', 'sc', 'key', 'ersetzen', 'preset', 'graph');
+    erlaube(a, 'strang_id', 'pos', 'art', 'werte', 'sc', 'key', 'ersetzen', 'preset', 'graph', 'linear');
     const preset = presetArg(a.preset, 'preset');
     const art = a.art;
     if (typeof art !== 'string' || !(INSERT_ARTEN_AKTIV as readonly string[]).includes(art)) ab('art_unbekannt', String(art));
@@ -199,6 +220,8 @@ export const INSERT = {
       ab('argument_unbekannt', `key: only the compressor, the EQ and the multiband have a key (${art})`);
     }
     if (a.sc !== undefined && a.key !== undefined && a.key !== null) ab('argument_ungueltig', 'sc and key exclude each other: a stage has one key at most');
+    if (a.linear !== undefined && pool !== 'eq') ab('argument_unbekannt', `linear: only an EQ stage has it (${art})`);
+    const linear = a.linear !== undefined && linearWert(a.linear);
     const liste = [...(strang.inserts ?? [])];
     if (ersetzen) {
       if (pos >= liste.length) ab('argument_ungueltig', `pos: no stage to replace at ${pos}`);
@@ -214,9 +237,11 @@ export const INSERT = {
     const def = schluesselDef(p, id, a.key, gestuft);
     const sc = def && 'sc' in def ? def.sc : schluesselArg(p, a.sc, id, gestuft);
     const insert: Insert = { id: neueId(p, 'insert'), art: art as Insert['art'], slot, an: true, werte, ...(sc > 0 ? { sc } : {}),
-      ...(def && 'key' in def ? { key: def.key } : {}), ...(graph !== undefined ? { graph } : {}), ...(preset !== undefined ? { preset } : {}) };
+      ...(def && 'key' in def ? { key: def.key } : {}), ...(graph !== undefined ? { graph } : {}), ...(preset !== undefined ? { preset } : {}),
+      ...(linear ? { linear: true as const } : {}) };
     liste.splice(pos, 0, insert);
     strang.inserts = liste;
+    if (linear) linearPruefen(p);
     rackBereinigen(strang);   // a replaced stage takes its mappings with it
     pluginLanenBereinigen(strang);   // and a replaced host stage its plugin lanes
     modulatorenBereinigen(p);   // strand 6: and the modulator targets on a replaced stage
@@ -230,6 +255,11 @@ export const INSERT = {
       if (a.wert === undefined) ab('argument_ungueltig', 'wert: fehlt');
       const key = hostSchluesselDef(p, strangKennung(p, strang), insert.plugin!, a.wert, ctx, insert);
       if (key) insert.key = key; else delete insert.key;
+      return;
+    }
+    if (param === 'linear') {   // strand 13 slice 5: a property of the stage, not a row: a new playback load (latency structure), see commands.ts istLeicht
+      if (insert.art !== 'eq') ab('argument_unbekannt', `param: linear (only an EQ stage has it; ${insert.art})`);
+      if (linearWert(a.wert)) { insert.linear = true; linearPruefen(p); } else delete insert.linear;
       return;
     }
     if (param === 'sc') {

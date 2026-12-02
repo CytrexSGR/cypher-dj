@@ -6,7 +6,7 @@ runner has no image tagged with the hash of Containerfile + `djk/requirements.tx
 
 ## What is downloaded, what is not
 
-Fetched while building (small, 1 GB in all at most): Ubuntu 24.04 base and apt packages, the node tarball (sha256 pinned), rustup, libKeyFinder 2.2.8 (git). The python
+Fetched while building (small, 1 GB in all at most): Ubuntu 24.04 base and apt packages (with the dependencies of Chrome), the node tarball (sha256 pinned). Google Chrome comes from the cache folder `chrome/` below (pinned deb, sha256, 152 MB; the page tests start `/usr/bin/google-chrome`, `ui/check/cdp.mjs` adds `--no-sandbox` when `CDJCI_CONTAINER` is set), rustup, libKeyFinder 2.2.8 (git). The python
 packages of `djk/requirements.txt` are NOT fetched: pip runs with `--no-index` against `wheels/` in the cache. Guards: every apt step stops above
 1 GB of download (`apt-sicher.sh`), curl has `--max-filesize`, `build.sh` checks every cache folder against `MANIFEST` (file count and bytes) and
 refuses an active torch/tensorflow/nvidia/triton line in `djk/requirements.txt` (torch comes from `torch-gpu/`). Never downloaded: everything in the local cache folder below. `build.sh` stops with
@@ -23,11 +23,12 @@ a message when a part of it is missing; it does not fall back to the internet.
 | `mik-sp/` | essentia-tensorflow and its dependencies (key_energy) | 0.6 GB | `/opt/mik` |
 | `mik-modelle/` | the Jamendo/Discogs models of key_energy | 25 MB | `/opt/mik/modelle` |
 | `wheels/` | the wheels of `djk/requirements.txt` and the torch helper packages (cp312 manylinux), 95 MB | 0.1 GB | offline `pip install --no-index --find-links` |
+| `chrome/` | `google-chrome-stable_158.0.8127.36-1_amd64.deb` from `https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/` (sha256 in the Containerfile) | 0.15 GB | `/usr/bin/google-chrome` for the page tests |
 | `MANIFEST` | one line per folder: `name file-count bytes` | - | part of the image hash, so a changed cache gives a new tag |
 
 Write the manifest after filling the folders:
 
-    cd "$CI_IMAGE_CACHE" && for d in torch-gpu werkstatt-venv-sp mik-sp mik-modelle wheels; do
+    cd "$CI_IMAGE_CACHE" && for d in torch-gpu werkstatt-venv-sp mik-sp mik-modelle wheels chrome; do
       echo "$d $(find $d -type f | wc -l) $(du -sb $d | cut -f1)"; done > MANIFEST
 
 Fill `wheels/` from inside the image (same python as the build): `podman run --rm -v REQ:/tmp/req.txt:ro -v $CI_IMAGE_CACHE/wheels:/w localhost/cypherdj-test:latest pip download --only-binary=:all: -d /w -r /tmp/req.txt six sympy==1.14.0 mpmath==1.3.0 networkx==3.7 Jinja2==3.1.6 fsspec filelock typing_extensions`. Fill the other folders from a machine that has a working set-up of the same versions (the development host has them under `djk/workshop/.venv` and

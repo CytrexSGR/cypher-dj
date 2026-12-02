@@ -105,3 +105,26 @@ test('a resting clip plays nothing in the rendered playback (export path)', asyn
   const w2 = JSON.parse(fs.readFileSync(path.join(b.arbeitsOrdner, 'wiedergabe-1.json'), 'utf8'));
   assert.ok(w2.spuren.find((x) => x.nr === 2).noten.length > 0, 'the same clip without the rest has notes');
 });
+
+test('a clip with the warp target "anschlag" is rendered on the hits, as the live playback plays it (export path)', async (t) => {
+  const { prog, auftrag } = aufbau(t);
+  const SR = 48000, SHA = 'a'.repeat(64), n = Math.round(4.2 * SR);
+  const projekt = kopie(neuesProjekt('t'));
+  projekt.spuren.push({ id: 's2', nr: 2, name: 'Loop', farbe: '#3b8de0', art: 'audio', fader_db: 0, pan: 0, mute: false, solo: false,
+    clips: [{ id: 'c2', art: 'audio', name: 'k', start_beat: 0, laenge_beats: 8, quelle: { sha256: SHA, pfad_hinweis: '/x/k.wav' }, offset_s: 0, gain_db: 0, fade_ein_beats: 0,
+      fade_aus_beats: 0, dekodiert: 'fertig',
+      warp: { an: true, modus: 'complex', marker: Array.from({ length: 9 }, (_, k) => [0.5 * k + 0.010, k]), versatz_beats: 0, quelle: 'takte',
+        transpose_st: 0, detune_ct: 0, ziel: 'anschlag' } }] });
+  projekt.naechste_id = { spur: 3, clip: 3, gruppe: 1 };
+  const a = auftrag({ projekt });
+  // the decoded source as the cache lays it out: <arbeit>/audio/<sha>.f32, stereo, seven noise bursts at 0.5 k seconds
+  const d = new Float32Array(n * 2); let x = 7;
+  const z = () => { x = (x * 1664525 + 1013904223) >>> 0; return x / 2 ** 31 - 1; };
+  for (let k = 1; k <= 7; k++) for (let j = 0; j < 0.06 * SR; j++) { const v = z() * 0.8 * Math.exp(-j / (0.01 * SR)); const i = Math.round(0.5 * k * SR) + j; d[2 * i] += v; d[2 * i + 1] += v; }
+  fs.mkdirSync(path.join(a.arbeitsOrdner, 'audio'), { recursive: true });
+  fs.writeFileSync(path.join(a.arbeitsOrdner, 'audio', `${SHA}.f32`), Buffer.from(d.buffer));
+  await mit(t, { CYPHERDJ_RENDER: prog, FAKE_MODE: 'sinus' }, () => rendereProjektDatei(a));
+  const w = JSON.parse(fs.readFileSync(path.join(a.arbeitsOrdner, 'wiedergabe-1.json'), 'utf8')).spuren.find((s) => s.nr === 2).clips[0].warp.w;
+  assert.equal(w.length, 9);
+  for (let k = 1; k <= 7; k++) assert.ok(Math.abs(w[k][1] - 0.5 * k * SR) <= 0.0015 * SR, `marker ${k}: frame ${w[k][1]} (as stored it would be ${0.51 * k * SR})`);
+});

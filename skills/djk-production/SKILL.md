@@ -18,7 +18,7 @@ once and can undo each one.
 | play | `proj_transport {aktion: "start", beat: 0}`, then `warte {takte: 4}` |
 | measure | live: `pegel`, `spektrum`, `mischung`; offline: `proj_lautheit`, `proj_analyse`, `proj_export` |
 | correct | only with a named, measured fault; `proj_undo` takes one step back |
-| choose | an impression with several plausible causes: `mix_runde {aktion: start \| lage \| hoeren \| waehlen \| ende}`, up to three candidates (`proj_aendern` commands) heard as places A to D, nothing written before the pick (skill `djk-craft`, `mix.md` X19) |
+| choose | an impression with several plausible causes: `mix_runde {aktion: start \| lage \| hoeren \| waehlen \| ende}`, up to three candidates (`proj_aendern` commands, also another instrument or kit for a track) heard as places A to D, nothing written before the pick (skill `djk-craft`, `mix.md` X19) |
 
 You do not hear. Measurements find faults (clipping, an empty band, a track 12 dB too loud, a phase problem); they do
 not tell you whether the track is good. Say what you measured and leave the verdict to the human.
@@ -62,6 +62,11 @@ Preconditions: no deck is playing (`tempo_setzen` is refused with `deck_laeuft` 
 ```
 
    Use a kit name from `proj_kits` and a graph name from `graphen`; an unknown name is refused.
+
+   Chopped breaks: `graphen {text: "break"}` lists the break chop devices (`smp-*`, role drums). `sampler bk_spur {id}` puts one on a new
+   track with one clip that plays the slices in order (slice n on note n - 1, note n + 63 reversed); a cut tempo that differs from the
+   project is fitted by the SPEED knob. The notes are plain MIDI: rebuild the break afterwards with `proj_noten` and `proj_aendern`
+   (move, repeat, drop or double hits). `sampler kit_spur {id}` does the same on a drum kit with one pad per slice.
 4. `proj_lage` gives the ids of the three tracks.
 5. Write the clips. The short way is a Strudel pattern per clip with `proj_muster {spur_id, start_beat, code, takte}`
    (one cycle is one bar is four beats):
@@ -91,6 +96,9 @@ with its arguments. Movement inside a part comes from automation (`proj_auto`), 
 - `proj_lautheit` measures the loudness per track and of the sum, offline. Use it to find the track that sits far above
   or below the others.
 - `proj_analyse` compares one strip against another or against the master (band energies, overlap).
+- `proj_analyse {urteil: true}` is your ear while you produce: one line per finding over the whole range (bass masking,
+  harshness, key clash, level against the role, mono bass, groove, flat arc), worst first. Run it after a section is
+  built and before you call it finished. It is measured, not heard (`gehoert: false`): name it that way.
 - `mischung {ziel}` gives a rough verdict on the playing master against a genre curve. It is a hint, not a grade.
 - `proj_export {}` renders the loop range to a WAV file and reports `lufs_i`, `lra` and `true_peak_dbtp`. A true peak
   above -1 dBTP or a loudness far from what the human asked for is a fault you name.
@@ -115,6 +123,10 @@ cannot work is refused with a reason: `sidechain_spaet` (the source is computed 
 (the source depends on the stage, e.g. a track keyed by its own post), `sidechain_quelle` (the source is not available).
 Fix: key a track or a group that comes before the stage, or use `punkt: "pre"`. Read the compressor's gain reduction while
 the voice plays with `proj_routing {stufe: <insert_id>}`.
+
+### Linear-phase EQ
+
+An `eq` stage can filter without phase shift: `insert_param_setzen {insert_id, param: "linear", wert: 1}` (0 goes back to minimum phase). Use it where phase matters, for example on a bus that is mixed with a parallel copy of itself. The cost is a fixed latency of 2048 samples (42.7 ms) that the delay compensation adds to the other tracks, so the arrangement stays aligned but a live input monitored through the stage would be late. The dynamic bands and the key are ignored while it is on, and the accuracy below about 60 Hz is limited, so leave low cuts to a minimum-phase stage. At most 16 linear stages per project (`linear_voll`) and a limit on the delay the compensation holds (`pdc_zu_lang`); a refusal changes nothing. Measured only: how it sounds is not judged by a listener yet.
 
 ### Level before the limiter
 

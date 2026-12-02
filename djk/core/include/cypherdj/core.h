@@ -107,6 +107,7 @@ struct Befehl {
     ARR_ZELLE_START = 61,  // loop deck K6 (§4.11 /k/arr/zelle_start): pfad = track id text (hashed with arr_id in the kern), nr = zelle (1..8), ab_beat = core beat of the effect, wert_beats = versatz_beats (position inside the cell at ab_beat), id, quelle; Arrangement::launch_start (callback thread), plain values, no pointer, no allocation
     ARR_ZELLE_STOPP = 62,  // loop deck K6 (§4.11 /k/arr/zelle_stopp): pfad = track id text, ab_beat = core beat at which the track falls silent, id, quelle; Arrangement::launch_stopp
     CONTAINER_QUELLE = 63, // container core K1 (the former place-channel command, value kept): the input selection of a container (/k/container/quelle); K8 fills it, nothing handles it before
+    TAKTART = 64,          // time signature phase 2 (§4.2 /k/taktart): nr = beats per bar (2..12), id, quelle; applied at once in the cycle (takt_beats_), answered 1 and 3, no pointer, no allocation
     ARR_NOTE = 58,         // sampler plan A1 task 7 (§4.11 /k/arr/note): nr = spur (1..128), politik = ton (0..127), fassung = vel (0..127, 0 = off); plays one note on a project track through Arrangement::live_note (callback thread, stamp = cycle start), no pointer, no allocation
   };
   int32_t art;
@@ -342,7 +343,7 @@ class Kern {
   // D1 K1: Senken der Arrangement-Noten (K2: RB-FFI für interne Spuren, je Wirt-Slot eine). Nicht im Callback.
   void setze_arr_senke_intern(ArrSenke* s) { arr_->setze_senke_intern(s); }
   void setze_arr_nur_schluessel(int streifen, bool ziel_aus, bool sends_aus) { arr_->setze_nur_schluessel(streifen, ziel_aus, sends_aus); }   // 1.10 T9: render only
-  void setze_arr_trocken_aus() { arr_->setze_trocken_aus(); }   // 1.10 T10: render only
+  void setze_arr_trocken_aus() { arr_->setze_trocken_aus(); } void setze_arr_lin_synchron() { arr_->setze_lin_synchron(); }   // 1.10 T10 and strand 13 slice 5: render only (the linear-phase EQ designs on the render thread, deterministic)
   void setze_arr_dj_als_master() { arr_->setze_dj_als_master(); }   // DJ view places (decision 8): render only, a DJ-channel output sums into the master offline
   // 1.10 slice 3 (P8 a): the Halls of the return strips take the base values of their controls now. Main thread, before the first cycle (the render
   // calls it after setting the project controls), so export and playback start with the same Hall settings.
@@ -843,9 +844,8 @@ class Kern {
   Ereignis mitschnitt_wartet_[4]{};
   int mitschnitt_wartend_ = 0;
   void mitschnitt_nachreichen();
-  int64_t takt_letzt_ = -1;      // Sample des zuletzt begonnenen Takts (-1: noch keiner in dieser Zeitachse)
-  int64_t takt_vorletzt_ = -1;   // Sample des Takts davor
-  double takt_letzt_beat_ = 0.0;
+  int64_t takt_letzt_ = -1, takt_vorletzt_ = -1;  // Sample des zuletzt begonnenen Takts (-1: noch keiner in dieser Zeitachse), des Takts davor
+  double takt_letzt_beat_ = 0.0; int32_t takt_beats_ = 4; bool takt_wechsel_ = false;  // phase 2: beats per bar (2..12, callback thread only, kept by /k/set/neu); wechsel: changed since the last bar start
   bool klick_quittung_offen_ = false;
   int64_t klick_id_ = 0;
   char klick_quelle_[48] = {0};

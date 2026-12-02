@@ -6,12 +6,14 @@ import type { Hoerschein } from './listening_slips.ts';
 import { kanalVonTeil, type Plan, type Teil } from './plan.ts';
 import { reglerInfo } from './controls_info.ts';
 import type { Grund } from './interlock.ts';
+import { schlagVonBeat, taktVonBeat } from './time.ts';
 
 export interface HinweisUmgebung {
   plan: Plan;
   hoerschein: (id: string) => Hoerschein | undefined;
   stufe: number;
   methode: string;
+  proTakt?: number; // Schläge je Takt, die der Kern zählt (Vorgabe 4)
 }
 
 // Material eines Hörscheins: inhalt = <material_id>/<bpm·1000>_r<fassung> (§4.5)
@@ -27,7 +29,7 @@ export function autonomieText(stufe: number, methode: string): string {
     : `Stufe ${stufe} erlaubt ${methode} nicht; lass es und schlage vor, was die Stufe erlaubt (Einreichungen werden Vorschläge)`;
 }
 
-const taktSchlag = (beat: number): string => `Takt ${Math.floor(beat / 4) + 1} Schlag ${Math.floor(beat % 4) + 1}`;
+const taktSchlag = (beat: number, n = 4): string => `Takt ${taktVonBeat(beat, n)} Schlag ${schlagVonBeat(beat, n)}`;
 
 type Bau = (t: Teil | undefined, g: Grund, u: HinweisUmgebung) => string;
 
@@ -49,10 +51,10 @@ export const HINWEISE: Record<string, Bau> = {
     const bereich = i ? `${i.min} bis ${i.max}` : 'dem Bereich aus §1.5';
     return `Wert für ${pfadVon(t)} liegt außerhalb von ${bereich} (Schalter und Stufen nur als setze mit ganzem Wert); wähle einen Wert im Bereich`;
   },
-  zu_spaet: (_t, g) => {
+  zu_spaet: (_t, g, u) => {
     const f = g.fruehestens_beat;
     return f === undefined ? 'der Start liegt zu nah; plane später'
-      : `frühestens ${taktSchlag(f)}; setze den Start auf Takt ${Math.floor(f / 4) + 1} oder später`;
+      : `frühestens ${taktSchlag(f, u.proTakt)}; setze den Start auf Takt ${taktVonBeat(f, u.proTakt)} oder später`;
   },
   regler_beim_menschen: (t) => `Andreas hält ${pfadVon(t)}; lass diesen Regler, bis er ihn zurückgibt, oder plane einen anderen Kanal`,
   deck_beruehrt: (t) => `Andreas hält ${pfadVon(t)}; lass dieses Deck in Ruhe oder nimm ein anderes`,
@@ -85,7 +87,7 @@ export const HINWEISE: Record<string, Bau> = {
   },
   hoerschein_abgelaufen: (t, _g, u) => {
     const { id, h } = hsText(t, u);
-    return `Hörschein ${id} ist abgelaufen${h ? ` (gültig bis ${taktSchlag(h.gueltig_bis_beat)})` : ''}; warte auf den erneuerten Hörschein oder hör neu vor`;
+    return `Hörschein ${id} ist abgelaufen${h ? ` (gültig bis ${taktSchlag(h.gueltig_bis_beat, u.proTakt)})` : ''}; warte auf den erneuerten Hörschein oder hör neu vor`;
   },
   hoerschein_anderer_abschnitt: (t, _g, u) => {
     const { id } = hsText(t, u);

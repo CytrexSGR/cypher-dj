@@ -206,6 +206,7 @@ RenderErgebnis rendere(const RenderAuftrag& a) {
 #ifndef CYPHERDJ_MUTATION_ARR_RENDER_OHNE_DJ_MASTER   // error case: the render does not set the switch (test_render_dj_kanal)
   kern->setze_arr_dj_als_master();   // DJ view places (decision 8): a DJ-channel output of a live project sums into the master offline (export, loudness, merge, bounce, the level offset of level.ts)
 #endif
+  kern->setze_arr_lin_synchron();   // strand 13 slice 5: a linear-phase EQ stage is designed on this thread before its block runs, so an export does not depend on the design thread's timing
 #ifndef CYPHERDJ_MUTATION_ARR_RENDER_OHNE_HALL_SOFORT
   kern->hall_sofort();   // 1.10 slice 3 (P8 a): the return Halls start on the controls of the project, as playback does, before block 0
 #endif

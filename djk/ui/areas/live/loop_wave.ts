@@ -17,6 +17,7 @@ import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
 import { graphenOrdner } from '../../graphs.ts';
 import { TYPEN } from '../../server_kopf.ts';
 import type { Oberflaeche } from '../../server.ts';
+import { loopRecErlaubt } from '../../project/taktart_live.ts';
 
 export function loopOrdner(this: Oberflaeche): string { return this.opt.loops ?? loopOrdnerVorgabe(instanz()); }
 // Loop actions of the page server: rec and kit. Loading and starting loops is the loop deck (container core).
@@ -43,14 +44,14 @@ export async function tempo(this: Oberflaeche, d: Record<string, unknown>, a: ht
   const quittung = await this.warteQuittung(felder.id, felder.ab_beat);
   this.json(a, 200, { ok: true, gesendet: '/k/tempo/rampe', felder, quittung });
 }
-// MVP 2 Scheibe 2/3 (§4.9 /k/loop/rec): REC auf C. beats 1, 2, 4, 8, 16 oder 32; Name nur syntaktisch geprüft (ob er schon
+// MVP 2 Scheibe 2/3 (§4.9 /k/loop/rec): REC auf C. beats: 1, 2, 4, 8, 16 oder 32 in 4/4, sonst dazu 1 und 1, 2, 4, 8 Takte des Projekt-Taktmaßes (loopRecErlaubt); Name nur syntaktisch geprüft (ob er schon
 // vergeben ist, weiß erst der Kern nach der Aufnahme: /e/mitschnitt Status 1).
 // Plan djk-hand-mcp-studio (Review): die Antwort wartet auf die Kern-Quittung (wie /regler), damit Status 6 (Stop Cypher ki_gestoppt,
 // ueberlappung, eine Tempo-Rampe im Mitschnittfenster; jedes feste Tempo ist erlaubt, core.cpp:196) beim Aufrufer ankommt statt still zu verpuffen.
 export async function loopRec(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): Promise<void> {
   const beats = d.beats;
   const name = d.name;
-  if (![1, 2, 4, 8, 16, 32].includes(beats as number)) return this.json(a, 400, { fehler: 'unbekannte_beats', beats });
+  if (!loopRecErlaubt(this.proTakt()).includes(beats as number)) return this.json(a, 400, { fehler: 'unbekannte_beats', beats });
   if (typeof name !== 'string' || !LOOP_NAME.test(name)) return this.json(a, 400, { fehler: 'unbekannter_name', name });
   const summe = d.summe === undefined ? 0 : d.summe === true || d.summe === 1 ? 1 : d.summe === false || d.summe === 0 ? 0 : -1;
   if (summe < 0) return this.json(a, 400, { fehler: 'unbekannte_summe', summe: d.summe });   // 1: Strudel sum erz/1+2+3 instead of erz/1

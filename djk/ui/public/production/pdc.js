@@ -8,6 +8,8 @@
 // Every path is delayed exactly once. A bypassed stage counts.
 export const LATENZ = { komp: 0, eq: 69, saett: 80, lim: 86, utility: 0, bk: 0, gate: 0, mb: 0, trans: 0, bild: 0 };   // bk: the real latency is the graph's (measured by the core, at most 128 samples) and the page does not get it: it counts 0 and says so (bk below)   // samples at 48 kHz, equal to INSERT_ARTEN[art].latenz
 export const SAMPLERATE = 48000;
+// strand 13 slice 5 (plan D11): a linear-phase EQ stage (the stage property `linear`) delays by the FIR engine's 2048 samples INSTEAD of the 69 of the plain EQ, bypassed or not (core: EQ_LIN_LATENZ)
+export const LIN_LATENZ = 2048;
 
 // Plan 1.11 task 11: a plugin (host) stage has no constant: its latency is what the host reported (HostLage.latenz in samples, keyed by insert id; `hosten`
 // is {insert_id: samples}); before the host reports, the user's extra latency is all the page knows.
@@ -16,20 +18,20 @@ let hosten = {};
 // graph on a track joins the chain of its strip as if it were a stage at the head (the core delays every other strip to match); a bk insert stage carries the latency of its graph.
 let graphLat = {};
 const graphBekannt = (name) => Number.isFinite(graphLat[name]);
-const stufeLatenz = (i) => (i.art === 'host' ? (hosten[i.id] ?? i.latenz_extra ?? 0) : i.art === 'bk' ? (graphBekannt(i.graph) ? graphLat[i.graph] : 0) : (LATENZ[i.art] ?? 0));
+const stufeLatenz = (i) => (i.art === 'eq' && i.linear ? LIN_LATENZ : i.art === 'host' ? (hosten[i.id] ?? i.latenz_extra ?? 0) : i.art === 'bk' ? (graphBekannt(i.graph) ? graphLat[i.graph] : 0) : (LATENZ[i.art] ?? 0));
 const geraetLatenz = (st) => (st?.geraet?.name === 'bk' && graphBekannt(st.geraet.graph) ? graphLat[st.geraet.graph] : 0);
 // arr-bk: the number of Baukasten stages on a strip; their latency is unknown to the page (counted as 0 in `kette`), so the read-out says "unknown" instead of showing a sum that looks complete
 const bkZahl = (st) => (st?.inserts ?? []).filter((i) => i.art === 'bk' && !graphBekannt(i.graph)).length;
 const kette = (st) => geraetLatenz(st) + (st?.inserts ?? []).reduce((n, i) => n + stufeLatenz(i), 0);
 export const hostLatenzen = (lage) => Object.fromEntries((lage ?? []).filter((h) => Number.isFinite(h.latenz)).map((h) => [h.insert_id, h.latenz]));
 
-// -> { gesamt, streifen: { [id]: { kette, versatz, bk } }, ringe, bk }
+// -> { gesamt, streifen: { [id]: { kette, versatz, bk } }, ringe, maxVersatz, bk }
 //    bk: the number of Baukasten stages (strip) or of all of them (total) whose graph latency the page does not know (not in the numbers); kette: the latency of the stages on that strip; versatz: the delay the core adds on that strip so that it stays in time with the longest path (tracks, groups, returns:
 //    the delay of the strip's own output; the master has none); gesamt: the largest path latency (what the music is late against the transport); ringe: places with a delay
 export function pdcRechnen(p, hostLage = null, graphen = null) {
   hosten = hostLage && !Array.isArray(hostLage) ? hostLage : hostLatenzen(hostLage);
   graphLat = graphen ?? {};
-  const aus = { gesamt: 0, streifen: {}, ringe: 0, bk: 0 };
+  const aus = { gesamt: 0, streifen: {}, ringe: 0, maxVersatz: 0, bk: 0 };
   if (!p) return aus;
   const spuren = p.spuren ?? [], gruppen = p.gruppen ?? [], returns = p.returns ?? [];
   const a = new Map(spuren.map((s) => [s.id, kette(s)]));
@@ -62,6 +64,7 @@ export function pdcRechnen(p, hostLage = null, graphen = null) {
     ...returns.map(() => tG - tTrk), pIn - tTrk, benutzt.length ? pIn - tG : 0,
     ...benutzt.map((g) => (direkt.has(g.id) ? ein.get(g.id) - tTrk : 0)), ...benutzt.map((g) => tG - ank.get(g.id))];   // the nested-group places: input (direct-track sum) and sends
   aus.ringe = ds.filter((d) => d > 0).length;
+  aus.maxVersatz = Math.max(0, ...ds);   // the longest delay on one place: the core refuses the load at ARR_PDC_RING (8192) samples (pdc_zu_lang)
   return aus;
 }
 

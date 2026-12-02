@@ -43,8 +43,20 @@ int main() {
   auto l = cdj::lade_loop((dir / "gut").string(), &f);
   PRUEF(l && f.empty());
   if (l) PRUEF(l->beats == 4 && l->frames == 90000 && l->daten.size() == 180000 && l->daten[179999] == 0.25f);
-  schreibe(dir / "beats3", json(3, 67500), 67500);
-  PRUEF(fehler_von(dir / "beats3").find("beats") != std::string::npos);
+  schreibe(dir / "beats13", json(13, 292500), 292500);
+  PRUEF(fehler_von(dir / "beats13").find("beats") != std::string::npos);
+  // time signature phase 2: bars of 3, 6, 12 and 24 beats load; 17 and 33 do not
+  for (int nb : {3, 6, 12, 24}) {
+    const std::string nm = "b" + std::to_string(nb);
+    schreibe(dir / nm, json(nb, nb * 22500), nb * 22500);
+    auto lb = cdj::lade_loop((dir / nm).string(), &f);
+    PRUEF(lb && lb->beats == nb && lb->frames == nb * 22500);
+  }
+  for (int nb : {17, 33}) {
+    const std::string nm = "x" + std::to_string(nb);
+    schreibe(dir / nm, json(nb, nb * 22500), nb * 22500);
+    PRUEF(fehler_von(dir / nm).find("beats") != std::string::npos);
+  }
   // MVP 2 Scheibe 3 (E3): 1 Beat = 22 500 Frames; alte Datei mit takte (Hörtest 27.09.) wird als beats = 4 · takte gelesen
   schreibe(dir / "ein_beat", json(1, 22500), 22500);
   {
@@ -71,7 +83,10 @@ int main() {
   PRUEF(fehler_von(dir / "gibt_es_nicht").find("loop.json: fehlt") != std::string::npos);
   PRUEF(cdj::loop_name_ok("c-143012-2t") && !cdj::loop_name_ok("../x") && !cdj::loop_name_ok("") &&
         !cdj::loop_name_ok("Gross") && !cdj::loop_name_ok("abcdefghijklmnopqrstuvwxyz0123456"));
-  PRUEF(cdj::loop_beats_ok(1) && cdj::loop_beats_ok(32) && !cdj::loop_beats_ok(3) && !cdj::loop_beats_ok(64));
+  PRUEF(cdj::loop_beats_ok(1) && cdj::loop_beats_ok(32) && cdj::loop_beats_ok(3) && !cdj::loop_beats_ok(64));
+  for (int nb = 1; nb <= 12; ++nb) PRUEF(cdj::loop_beats_ok(nb));
+  for (int nb : {14, 16, 18, 20, 22, 24, 28, 32}) PRUEF(cdj::loop_beats_ok(nb));
+  for (int nb : {0, -4, 13, 15, 17, 19, 21, 23, 25, 26, 27, 29, 30, 31, 33, 64}) PRUEF(!cdj::loop_beats_ok(nb));
   // Plan Grid: versatz_frames gelesen; fehlt = 0; Betrag >= frames oder nicht ganzzahlig = Fehler
   schreibe(dir / "v1", R"({"schema":1,"name":"v","beats":4,"bpm":128,"frames":90000,"datei":"loop.f32","versatz_frames":-1200})", 90000);
   { std::string fe; auto lv = cdj::lade_loop((dir / "v1").string(), &fe); PRUEF(lv && lv->versatz == -1200); }

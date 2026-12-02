@@ -12,6 +12,9 @@
 #define CDJ_HUELLEN_RATE 1000u
 #define CDJ_HUELLEN_KANAELE 16u
 #define CDJ_HUELLEN_CAP 16384u
+/* Ring slots of the Baukasten streams, X(stream, slot): the one table behind Kern::huellen_block and the huellen_slots key of kern-faehigkeiten.json
+ * (streams 1..3 sit in slots 4..6, stream 8 and 10 have no slot). */
+#define CDJ_HUELLEN_STROM_SLOTS(X) X(5, 8) X(6, 9) X(7, 10) X(9, 11)
 #define CDJ_HUELLEN_BYTES ((size_t)64 + (size_t)CDJ_HUELLEN_CAP * CDJ_HUELLEN_KANAELE * 64u)
 
 typedef struct {

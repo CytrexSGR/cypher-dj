@@ -11,7 +11,9 @@ export async function starteBrowser({ breite = 1920, hoehe = 1080, sichtbar = nu
   const env = { ...process.env };
   if (!sichtbar) { delete env.DISPLAY; delete env.WAYLAND_DISPLAY; }
   const fenster = sichtbar ? [`--window-position=${sichtbar.x},${sichtbar.y}`, `--window-size=${sichtbar.w},${sichtbar.h}`] : [`--window-size=${breite},${hoehe}`];
-  const p = spawn('google-chrome', [...(sichtbar ? [] : ['--headless=new']), '--mute-audio', '--no-first-run', '--no-default-browser-check',
+  // In the gate container (CDJCI_CONTAINER, set by tools/ci/im_container.sh) the user namespace of the container is the only sandbox: no --no-sandbox elsewhere
+  const sandbox = process.env.CDJCI_CONTAINER ? ['--no-sandbox'] : [];
+  const p = spawn('google-chrome', [...sandbox, ...(sichtbar ? [] : ['--headless=new']), '--mute-audio', '--no-first-run', '--no-default-browser-check',
     '--disable-gpu', `--user-data-dir=${profil}`, '--remote-debugging-port=0', ...fenster,
     '--force-device-scale-factor=1', 'about:blank'], { env, stdio: ['ignore', 'ignore', 'pipe'] });
   const port = await new Promise((ok, fehler) => {

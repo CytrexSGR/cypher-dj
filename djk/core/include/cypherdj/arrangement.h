@@ -109,6 +109,8 @@ class Arrangement {
   // DJ view places (decision 8): offline, a group with a DJ output sums into the master like any top group (and so into the production master tap). Called by the render before block 0 and by
   // nothing else: live (the switch off) such a group adds into the DJ pair of its channel (dj_ausgang) and the master tap does not carry it.
   void setze_dj_als_master() { dj_master_ = true; }
+  // strand 13 slice 5: render and tests only. A linear-phase EQ stage whose rows changed is designed on the calling thread before the block goes on (bit-exact repeats), instead of by the design thread.
+  void setze_lin_synchron() { ins_.setze_lin_synchron(true); }
   void setze_senke_intern(ArrSenke* s) { senke_intern_ = s; spur_plan_gueltig_ = false; }
   void setze_senke_wirt(int slot, ArrSenke* s) {
     if (slot >= 1 && slot <= ARR_WIRT_SLOTS) senke_wirt_[slot - 1] = s;
@@ -148,6 +150,7 @@ class Arrangement {
   void loop(bool an, double von, double bis, int64_t s, const Karte& k);
   void ki_stopp(int64_t s, const Karte& k);                  // E-a: beendet bei s einen wartenden Start und den Freeze von cypher, keinen laufenden Transport
   void metronom(bool an, float pegel_db, int ziel);          // ziel 0 master (vor dem Limiter), 1 cue (PFL-Summe)
+  void takt_beats(int n) noexcept { takt_beats_ = n; }       // time signature phase 2: beats per bar (2..12) of the metronome accent, the count-in and quant 2; callback thread
 
   // ---- 1.12 slice 3, lane override (D1, D2, D5, D6, D7). All in the callback thread; spur is the 0-based track index, feld the field 0..3.
   // auto_uebersteuern(an = true): from `sample` on the hand (the Stellwerk course) plays instead of the lane, fader and pan through the 480 source blend, mute and solo
@@ -603,6 +606,14 @@ class Arrangement {
   int64_t beendet_s_ = -1;   // 1.8: Ende des letzten Laufs, gelöscht beim nächsten start()
   int vorzaehl_n_ = 0;       // 1.8 S4a: count-in beats of the waiting start (0: none); cleared at the entry and when the wait ends
   double vorzaehl_kb_ = 0.0; // core beat of the first count-in click (the first quant point)
+  int takt_beats_ = 4;       // time signature phase 2: beats per bar of the project (set by Kern::einsortieren), never written elsewhere
+  double takt_nd() const noexcept {   // the bar length in beats as a double, the divisor of every bar grid of the arrangement (4.0 keeps 4/4 bit-identical)
+#ifdef CYPHERDJ_MUTATION_ARR_TAKTART_VIER   // failure case (test_arr_taktart): accent, count-in and quant 2 ignore the meter
+    return 4.0;
+#else
+    return static_cast<double>(takt_beats_);
+#endif
+  }
   bool geaendert_ = false;
 
   bool einstieg_ = false;            // am nächsten Teilblock Clips ansetzen, die am laufenden Ort schon klingen müssten

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { type Json, http, httpGrund, zahl, deck, raster, isObj, type Werkzeug, fehlerAntwort, mitRev } from './hand_core.ts';
 
 // The one table of valid actions: the schema enum and the aktion_unbekannt text both read it.
-const AKTIONEN = ['quellen', 'liste', 'neu', 'lies', 'spur', 'kit', 'kit_spur', 'ton', 'schneiden', 'marke', 'ursprung', 'loeschen', 'dateien', 'instrument'] as const;
+const AKTIONEN = ['quellen', 'liste', 'neu', 'lies', 'spur', 'kit', 'kit_spur', 'bk_spur', 'ton', 'schneiden', 'marke', 'ursprung', 'loeschen', 'dateien', 'instrument'] as const;
 
 export const WERKZEUGE_SAMPLER: Werkzeug[] = [
   // Live modules task 8 (decisions 7, 16): the blend of one stem of a module between the original and the new instrument path
@@ -20,8 +20,8 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
   // Sampler A1 task 9: the cut store and SLICE TO TRACK of the page server (routes /sampler/*, areas/sampler/area.ts). Plans B and C add `kit` and `ton` to the aktion enum (C: `ton`, below).
   { name: 'sampler', description: 'Sampler: cut a library loop or the audio of a workbench module into slices, and put the slices on a workbench track. '
     + 'aktion quellen = what can be cut, {loops: [{name, beats}], module: [{id, titel, beats, bpm, audio: [{stem, name}]}]} (stem null = the module\'s Loop track, else drums, bass, other, vocals, guitar, piano). '
-    + 'liste = the cuts that exist, {schnitte: [{id, name, quelle, bpm, beats, scheiben, geraet}]}. '
-    + 'neu {quelle, name?, scheiben?} = make a cut and answer {schnitt}: quelle {art: loop, ref: <loop name from quellen>} or {art: modul, ref: <module id>, stem?}; scheiben (4, 8, 16, 32 or 64 slices) default: the finest of 1/16, 1/8, 1/4, 1/2, 1 beat with at most 64 slices; the slices are equal steps of the beat grid. '
+    + 'liste = the cuts that exist, {schnitte: [{id, name, quelle, bpm, beats, scheiben, geraet, art?, text?}]}; a row with art "break" is a break chop cut (name or source file name has brk, break, amen or chop as a word): its device (geraet) is also listed by graphen in the role drums, and bk_spur puts it on a production track. '
+    + 'neu {quelle, name?, scheiben?} = make a cut and answer {schnitt}: quelle {art: loop, ref: <loop name from quellen>} or {art: modul, ref: <module id>, stem?}; scheiben (4, 8, 16, 32 or 64 slices) default: the finest of 1/16, 1/8, 1/4, 1/2, 1 beat with at most 64 slices; the slices are equal steps of the beat grid. A sample file is cut with quelle {art: datei, ref: <root name>/<path from dateien>} and bpm (the tempo of the file; absent: the "<n> bpm" in the file name, e.g. Break Scatty 174 bpm.wav, else 120); the cut then plays at the project tempo through the SPEED knob like a loop. '
     + 'lies {id} = the cut as text: a header line (id, name, source, tempo, beats, slice count) and one line per slice with its number, start and length in beats, strength and grid distance (the answer is that text, not JSON). '
     + 'spur {id} or {quelle, name?, scheiben?} = SLICE TO TRACK: a new instrument track with a generated sampler device that plays the cut in its original order (with quelle the cut is made first and removed again if the track is refused); answers {rev, projekt, spur_id, schnitt_id, fit}. '
     + 'The tempo of the project is fitted to the cut on the SPEED knob when it is within 0.25x to 4x (fit is that value, else null and SPEED stays at 1). '
@@ -32,6 +32,7 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
     + 'A slice may be at most 60 s (klang_zu_lang); an existing kit name is refused (kit_vorhanden) and nothing is written. To place the kit on a track: proj_aendern werkbank_spur_neu {name, geraet: {art: \'intern\', name: \'kit\', kit}}. '
     + 'To play it from a Strudel text: proj_muster on that track with s("bd sd"); bd:1 is the second sound of the bank bd. The live DRUMS stream does not see a new kit: its base kit is fixed when the studio starts. '
     + 'kit_spur {id, nummern?, namen?, kit?, name?, start_beat?} = SLICE TO TRACK IN A PRODUCTION PROJECT: writes the kit like kit (nummern default: every slice, namen and kit as there), puts it on a new instrument track of the open production project and gives that track one MIDI clip as long as the cut that plays the pads in the original order of the slices (one undo step; start_beat is where the clip starts, default 0; name is the name of the track and clip, default the name of the cut); answers {rev, projekt, spur_id, clip_id, schnitt_id, kit, klaenge, tempo} and a text like kit. The hits and the clip length are placed at slice start x project BPM / BPM of the cut, so each slice starts at the time it had in the source; the pads do not stretch, so when the two tempos differ `tempo.text` says the slices keep their pitch and length (no stretch). A refusal of the project (kein_projekt, nur_produktion for a workbench module or the live container, ki_gestoppt) writes no kit; in a workbench module use kit and proj_aendern werkbank_spur_neu instead. '
+    + 'bk_spur {id, nummern?, name?, start_beat?} = BREAK CHOPS AS A TRACK IN A PRODUCTION PROJECT: like kit_spur, but without a kit: the new instrument track plays the slice device of the cut (graph smp-<id>, the one graphen lists) and its one MIDI clip holds one note per slice (slice n on note n - 1, as long as the slice, at its beat in the cut; nummern = the slices to use, numbered from 1, default every slice except a remnant under 10 ms at the end of a cut (it would click); name is the name of the track and clip, "<name> 2" when the name is taken). Because the notes are plain MIDI you rebuild the break afterwards with proj_noten and proj_aendern (move, repeat or leave out hits, note n + 63 plays slice n reversed). A cut tempo that differs from the project tempo is fitted by the SPEED knob of the device (k2), so the hits keep the beats of the cut; the answer tempo.text says so. Answers {rev, projekt, spur_id, clip_id, schnitt_id, graph, tempo}. Refusals as kit_spur (kein_projekt, nur_produktion, ki_gestoppt); one undo step. '
     + 'ton {id, von, bis?, grund?, name?, spur?} = TONE: slice von (or the run von..bis of neighbouring slices, numbered from 1) of the cut id becomes a playable tone: a generated 8-voice sampler device that plays that piece at the pitch of the note you play, relative to its root note. grund = the root, a MIDI note 16 to 95 (60 = C3), by default proposed from a pitch detection, else from the key of the cut, else C3. spur (default true) also puts it on a new NOTE track of the open workbench module with one note at the root (one undo step; kein_werkbank and werkbank_voll as for spur); spur false only makes the tone; name is the name of the tone and of that track (default made from the cut and the slices). The answer text names the device (graph), root and how it was found, the detected note and its confidence (0 to 1). '
     + 'Numbering: slices are numbered from 1 in every text and grid; slice n plays on note n - 1 and reversed on note n + 63 (note 0..63 forward, 64..127 reversed). '
     + 'spur needs an open workbench module (kein_werkbank otherwise) with a free instrument slot (werkbank_voll); it changes the project in one undo step. '
@@ -52,13 +53,14 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
     inputSchema: { type: 'object', required: ['aktion'], properties: {
       aktion: { type: 'string', enum: [...AKTIONEN] },
       id: { type: 'string', description: 'cut id from neu or liste (lies, spur, kit, ton, schneiden, marke, loeschen)' },
-      quelle: { type: 'object', required: ['art', 'ref'], description: 'what to cut (neu, spur): a library loop or the audio of a module',
-        properties: { art: { type: 'string', enum: ['loop', 'modul'] }, ref: { type: 'string', description: 'loop name (art loop) or module id (art modul), from quellen' },
+      quelle: { type: 'object', required: ['art', 'ref'], description: 'what to cut (neu, spur): a library loop, the audio of a module, or (neu only) a sample file',
+        properties: { art: { type: 'string', enum: ['loop', 'modul', 'datei'] }, ref: { type: 'string', description: 'loop name (art loop), module id (art modul), from quellen, or <root name>/<path> of a sample file (art datei, from dateien; neu only)' },
           stem: { type: 'string', description: 'art modul only: drums, bass, other, vocals, guitar or piano; absent = the module\'s Loop track' } } },
       name: { type: 'string', description: 'neu, spur with quelle: name of the cut and the track, default the source name; ton: name of the tone (its device graph) and of the NOTE track, default made from the cut and the slices' },
       scheiben: { type: 'integer', enum: [4, 8, 16, 32, 64], description: 'number of slices (neu, spur with quelle); default: the finest grid step with at most 64 slices' },
       nummern: { type: 'array', items: { type: 'integer', minimum: 1 }, description: 'kit: the slice numbers from 1 (as in lies) that become the sounds of the kit, at most 92' },
       namen: { type: 'array', items: { type: 'string' }, description: 'kit: one bank per number (bd, sd, hh, cp, perc ...; the bank only, the number follows from the slice order); absent: proposed from the sound' },
+      bpm: { type: 'number', minimum: 40, maximum: 300, description: 'neu with quelle art datei: the tempo of the file in BPM; absent: the "<n> bpm" in the file name, else 120' },
       start_beat: { type: 'number', minimum: 0, description: 'kit_spur: the beat where the clip starts (default 0)' },
       kit: { type: 'string', description: 'kit, kit_spur: the kit name (a-z, 0-9, _ and -, 1 to 32 characters); absent: made from the name of the cut' },
       von: { type: 'integer', minimum: 1, description: 'ton: the first slice, numbered from 1' },
@@ -87,18 +89,24 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
       const hat = (k: string) => Object.prototype.hasOwnProperty.call(p, k) && p[k] !== undefined;
       if (p.aktion === 'quellen') return http('GET', '/sampler/quellen');
       if (p.aktion === 'liste') return http('GET', '/sampler/liste');
-      if (p.aktion === 'kit_spur') {
+      if (p.aktion === 'kit_spur' || p.aktion === 'bk_spur') {
+        const bk = p.aktion === 'bk_spur';
         if (typeof p.id !== 'string' || p.id === '') return nein('id must be a non-empty string (the id of a cut, from neu or liste)');
         const n = p.nummern;
         if (hat('nummern') && (!Array.isArray(n) || n.length === 0 || n.some((x) => typeof x !== 'number' || !Number.isInteger(x) || x < 1))) return nein('nummern must be a non-empty list of slice numbers from 1');
         if (hat('namen') && (!hat('nummern') || !Array.isArray(p.namen) || p.namen.length !== (n as number[]).length || p.namen.some((x) => typeof x !== 'string'))) {
           return nein('namen must be a list of strings, one bank per number in nummern (and needs nummern)');
         }
+        if (bk && (hat('kit') || hat('namen'))) return nein('kit and namen belong to kit_spur; bk_spur takes id, nummern, name and start_beat');
         if (hat('kit') && typeof p.kit !== 'string') return nein('kit must be a string (the kit name)');
         if (hat('name') && typeof p.name !== 'string') return nein('name must be a string (the name of the track)');
         if (hat('start_beat') && (typeof p.start_beat !== 'number' || !Number.isFinite(p.start_beat) || p.start_beat < 0)) return nein('start_beat must be a number from 0 (beats)');
-        const r = await http('POST', '/sampler/scheiben_spur', { id: p.id, ...(hat('nummern') ? { scheiben: (n as number[]).map((x) => x - 1) } : {}), ...(hat('namen') ? { banken: p.namen } : {}),
+        const r = await http('POST', '/sampler/scheiben_spur', { id: p.id, ...(bk ? { geraet: 'baukasten' } : {}), ...(hat('nummern') ? { scheiben: (n as number[]).map((x) => x - 1) } : {}), ...(hat('namen') ? { banken: p.namen } : {}),
           ...(hat('kit') ? { kit: p.kit } : {}), ...(hat('name') ? { name: p.name } : {}), ...(hat('start_beat') ? { start_beat: p.start_beat } : {}) });
+        if (bk && r.code === 200) {
+          const t = (r.j.tempo as { text?: string } | undefined)?.text;
+          return { ...r, text: `device ${String(r.j.graph)} on track ${String(r.j.spur_id)}, clip ${String(r.j.clip_id)}: slice n on note n - 1${t ? `\n${t}` : ''}\n${JSON.stringify({ ...r.j, projekt: undefined })}` };
+        }
         if (r.code !== 200 || !Array.isArray(r.j.klaenge)) return r;
         const zeilen = (r.j.klaenge as Json[]).map((k) => `${String(k.name)} = slice ${Number(k.scheibe) + 1} (note ${String(k.note)})`);
         const tempoText = (r.j.tempo as { text?: string } | undefined)?.text;   // set when the cut tempo differs from the project tempo
@@ -252,12 +260,13 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
         }
       }
       const q = p.quelle as Json | undefined;
-      if (!isObj(q)) return nein('quelle must be an object {art: loop | modul, ref, stem?}');
-      if (q.art !== 'loop' && q.art !== 'modul') return nein('quelle.art must be loop or modul');
-      if (typeof q.ref !== 'string' || q.ref === '') return nein('quelle.ref must be a non-empty string (a loop name or a module id from quellen)');
+      if (!isObj(q)) return nein('quelle must be an object {art: loop | modul | datei, ref, stem?}');
+      if (q.art !== 'loop' && q.art !== 'modul' && !(q.art === 'datei' && p.aktion === 'neu')) return nein('quelle.art must be loop or modul (datei: only with neu)');
+      if (typeof q.ref !== 'string' || q.ref === '') return nein('quelle.ref must be a non-empty string (a loop name or a module id from quellen, a <root>/<path> for datei)');
+      if (hat('bpm') && (q.art !== 'datei' || typeof p.bpm !== 'number' || !(p.bpm >= 40 && p.bpm <= 300))) return nein('bpm: a tempo of 40..300, only with quelle.art datei');
       if (q.stem !== undefined && typeof q.stem !== 'string') return nein('quelle.stem must be a string (drums, bass, other, vocals, guitar or piano)');
       const koerper = { quelle: q, ...(hat('name') ? { name: p.name } : {}), ...(hat('scheiben') ? { scheiben: p.scheiben } : {}),
-        ...(hat('methode') ? { methode: p.methode } : {}), ...(hat('empfindlichkeit') ? { empfindlichkeit: p.empfindlichkeit } : {}), ...speech() };
+        ...(hat('methode') ? { methode: p.methode } : {}), ...(hat('empfindlichkeit') ? { empfindlichkeit: p.empfindlichkeit } : {}), ...(hat('bpm') ? { bpm: p.bpm } : {}), ...speech() };
       return http('POST', p.aktion === 'neu' ? '/sampler/schnitt' : '/sampler/spur', koerper);
     } },
   // Kraken patch field task 5: the pin matrix of a Baukasten track (block `matrix`, 16 x 16, two sets A/B). Shapes of the page server: GET /proj/steckfeld, project commands geraet_stift_setzen / geraet_stifte_setzen.

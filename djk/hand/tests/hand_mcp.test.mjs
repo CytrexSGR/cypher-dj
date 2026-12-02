@@ -2201,7 +2201,7 @@ test('djk-hand: oszilloskop asks /oszi and answers figures first, then an envelo
   assert.equal(e.isError, true); assert.match(e.content[0].text, /kein_ring/);
   const td = (await c.listTools()).tools.find((x) => x.name === 'oszilloskop');
   assert.match(td.description, /1 ms/); assert.match(td.description, /not samples/i);
-  assert.ok(td.inputSchema.properties.kanal.enum.includes('erz/4') && td.inputSchema.properties.kanal.enum.length === 12);
+  assert.ok(td.inputSchema.properties.kanal.enum.includes('erz/4') && td.inputSchema.properties.kanal.enum.length === 16 && td.inputSchema.properties.kanal.enum.includes('erz/9'));
 });
 
 // Places plan, slice 1 task 1: the page server opens deck 4, so the hand names four decks everywhere a deck is asked for

@@ -43,7 +43,7 @@ def bytes_von(ordner: Path) -> int:
     return int(subprocess.check_output(["du", "-sb", str(ordner)]).split()[0])
 
 
-ALLE = ("torch-gpu", "werkstatt-venv-sp", "mik-sp", "mik-modelle", "wheels")
+ALLE = ("torch-gpu", "werkstatt-venv-sp", "mik-sp", "mik-modelle", "wheels", "chrome")
 
 
 def richtig(tmp: Path, requirements="numpy>=2.4\n"):

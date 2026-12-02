@@ -9,17 +9,24 @@ export const SCHEIBEN = {
   // `start_beat` holding `noten` (the hits of the pads, clip beats). The track and clip are made by spur_neu and clip_neu, so every refusal of those
   // applies. Refused outside a production project (nur_produktion): the workbench has its own track command, the live container takes none.
   scheiben_spur(p, a, ctx) {
-    erlaube(a, 'name', 'kit', 'start_beat', 'laenge_beats', 'noten');
+    erlaube(a, 'name', 'kit', 'graph', 'parameter', 'start_beat', 'laenge_beats', 'noten');
     if (p.werkbank || p.live) {
       ab('nur_produktion', 'slice to track on a project works in a production project, not in a workbench module or the live container');
     }
-    if (typeof a.kit !== 'string' || !KIT_NAME.test(a.kit)) ab('argument_ungueltig', 'kit: a kit name (a-z, 0-9, _ and -, 1 to 32 characters) expected');
+    // exactly one device: the kit (pads as notes 36..) or a Baukasten graph (note = slice index, e.g. the slice device smp-<id> of a cut)
+    if ((a.kit === undefined) === (a.graph === undefined)) ab('argument_ungueltig', 'kit or graph: exactly one expected');
+    if (a.kit !== undefined && (typeof a.kit !== 'string' || !KIT_NAME.test(a.kit))) {
+      ab('argument_ungueltig', 'kit: a kit name (a-z, 0-9, _ and -, 1 to 32 characters) expected');
+    }
+    if (a.kit !== undefined && a.parameter !== undefined) ab('argument_ungueltig', 'parameter belongs to graph, not to kit');
     const start = zahl(a, 'start_beat', 0, MAX_BEAT, { opt: true }) ?? 0;
     const laenge = zahl(a, 'laenge_beats', 0, MAX_BEAT, { offenUnten: true })!;
     const noten = listeArg(a, 'noten');
     if (noten.length === 0) ab('argument_ungueltig', 'noten: at least one hit expected');
-    const name = text(a, 'name', 80) ?? a.kit;
-    PRO_BEFEHL.spur_neu(p, { befehl: 'spur_neu', art: 'instrument', name, geraet: { art: 'intern', name: 'kit', kit: a.kit } }, ctx);
+    const name = text(a, 'name', 80) ?? (a.kit ?? a.graph) as string;
+    const geraet = a.kit !== undefined ? { art: 'intern', name: 'kit', kit: a.kit }
+      : { art: 'intern', name: 'bk', graph: a.graph, ...(a.parameter === undefined ? {} : { parameter: a.parameter }) };
+    PRO_BEFEHL.spur_neu(p, { befehl: 'spur_neu', art: 'instrument', name, geraet }, ctx);
     const spur = p.spuren[p.spuren.length - 1];
     PRO_BEFEHL.clip_neu(p, { befehl: 'clip_neu', spur_id: spur.id, art: 'midi', start_beat: start, laenge_beats: laenge, name, noten }, ctx);
   },

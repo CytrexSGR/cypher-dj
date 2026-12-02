@@ -32,7 +32,7 @@ test('schema: aktion has kit, nummern is an integer array, namen a string array,
   const { c } = await verbinde(t);
   const x = (await c.listTools()).tools.find((y) => y.name === 'sampler');
   const p = x.inputSchema.properties;
-  assert.deepEqual(p.aktion.enum, ['quellen', 'liste', 'neu', 'lies', 'spur', 'kit', 'kit_spur', 'ton', 'schneiden', 'marke', 'ursprung', 'loeschen', 'dateien', 'instrument']);
+  assert.deepEqual(p.aktion.enum, ['quellen', 'liste', 'neu', 'lies', 'spur', 'kit', 'kit_spur', 'bk_spur', 'ton', 'schneiden', 'marke', 'ursprung', 'loeschen', 'dateien', 'instrument']);
   assert.equal(p.nummern.type, 'array');
   assert.equal(p.nummern.items.type, 'integer');
   assert.equal(p.nummern.items.minimum, 1);
@@ -145,5 +145,36 @@ test('kit_spur: a wrong shape is refused without a request; a refusal of the pag
   assert.equal(gesehen.length, 0);
   const r = await sampler(c, { aktion: 'kit_spur', id: 'x' });
   assert.match(r.content.map((x) => x.text).join(''), /nur_produktion/);
+  assert.equal(gesehen.length, 1);
+});
+
+test('bk_spur: asks the page for the Baukasten variant, numbers from 1 become 0-based scheiben, the text names the device', async (t) => {
+  const { c, gesehen } = await verbinde(t, () => [200, { rev: 5, spur_id: 's3', clip_id: 'c1', schnitt_id: 'amen-0001', graph: 'smp-amen-0001', projekt: { rev: 5 },
+    tempo: { faktor: 2, gestreckt: true, text: 'The device stretches the slices with its SPEED knob' } }]);
+  const r = await sampler(c, { aktion: 'bk_spur', id: 'amen-0001', nummern: [2, 4], name: 'Chops', start_beat: 8 });
+  assert.ok(!r.isError, JSON.stringify(r));
+  assert.deepEqual(gesehen.map((g) => [g.methode, g.pfad, g.koerper]),
+    [['POST', '/sampler/scheiben_spur', { id: 'amen-0001', geraet: 'baukasten', scheiben: [1, 3], name: 'Chops', start_beat: 8 }]]);
+  const text = r.content.map((x) => x.text).join('\n');
+  assert.match(text, /device smp-amen-0001 on track s3, clip c1: slice n on note n - 1\nThe device stretches/);
+  // kit fields belong to kit_spur: refused without a request
+  for (const a of [{ kit: 'x' }, { nummern: [1], namen: ['bd'] }, { nummern: [0] }]) {
+    assert.match((await sampler(c, { aktion: 'bk_spur', id: 'amen-0001', ...a })).content.map((x) => x.text).join(''), /argument_ungueltig/, JSON.stringify(a));
+  }
+  assert.equal(gesehen.length, 1);
+});
+
+test('neu: a sample file is a source with bpm; bpm and datei are refused where they do not belong, without a request', async (t) => {
+  const { c, gesehen } = await verbinde(t, () => [200, { schnitt: { id: 'brk-0001', bpm: 174 } }]);
+  const x = (await c.listTools()).tools.find((y) => y.name === 'sampler');
+  assert.deepEqual(x.inputSchema.properties.quelle.properties.art.enum, ['loop', 'modul', 'datei']);
+  assert.deepEqual([x.inputSchema.properties.bpm.minimum, x.inputSchema.properties.bpm.maximum], [40, 300]);
+  const r = await sampler(c, { aktion: 'neu', quelle: { art: 'datei', ref: 'Live Core Library/Loops/Drums/Full/Break Scatty 174 bpm.wav' }, bpm: 174, name: 'Scatty Break', methode: 'anschlag' });
+  assert.ok(!r.isError, JSON.stringify(r));
+  assert.deepEqual(gesehen.map((g) => [g.pfad, g.koerper]), [['/sampler/schnitt', { quelle: { art: 'datei', ref: 'Live Core Library/Loops/Drums/Full/Break Scatty 174 bpm.wav' }, name: 'Scatty Break', methode: 'anschlag', bpm: 174 }]]);
+  for (const a of [{ aktion: 'spur', quelle: { art: 'datei', ref: 'R/x.wav' } }, { aktion: 'neu', quelle: { art: 'loop', ref: 'l' }, bpm: 170 },
+    { aktion: 'neu', quelle: { art: 'datei', ref: 'R/x.wav' }, bpm: 20 }, { aktion: 'neu', quelle: { art: 'datei', ref: 'R/x.wav' }, bpm: 'schnell' }]) {
+    assert.match((await sampler(c, a)).content.map((y) => y.text).join(''), /argument_ungueltig/, JSON.stringify(a));
+  }
   assert.equal(gesehen.length, 1);
 });

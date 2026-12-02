@@ -135,13 +135,17 @@ export function uebersetzeFuer(this: ProjSitzung, p: Projekt, nr: number, vorhoe
   // a resting clip plays nothing, on every path (live, export, render); a live playback also holds the jam changes the kern swapped but the project
   // has not applied yet (PD10), applied before the rest is cut off so that a change that ends a rest brings its notes back
   const klingend = klingendesProjekt(live && !vorhoeren ? this.jam.fuerWiedergabe(p) : p);
-  return uebersetze(klingend, {
+  // the translator's notes (e.g. a warp target "anschlag" without transients plays as stored) reach the log, not only the unit tests
+  const hinweise: string[] = [];
+  const w = uebersetze(klingend, {
     geraetFx, nr, audioOrdner: path.join(this.arbeitsordner, 'audio'), frames: (sha) => this.cache.frames(sha),
-    transienten: this.transienten,
+    transienten: this.transienten, hinweise,
     arbeitsordner: this.arbeitsordner, ...(vorhoeren ? { vorhoeren } : {}),
     ...(this.notenRender ? { notenDatei: (c: AudioClip) => this.notenRender!.datei(c, notenLive) } : {}),
     ...(live && this.offen?.merk.stummStart.length ? { stummStart: new Set(this.offen.merk.stummStart) } : {}),
     ...(live ? { host: (slot: number) => this.hosts.stufe(slot), ...(ohne.size ? { ohneHost: ohne } : {}) } : {}) });
+  for (const text of hinweise) this.ctx.log({ typ: 'warp_ziel_hinweis', nr, text });
+  return w;
 }
 
 // plan 1.11 task 7: the host manager asks for a new playback (a host became ready, failed or changed its latency)

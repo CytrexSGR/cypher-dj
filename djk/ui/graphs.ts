@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { ablageOrdner } from './paths.ts';
 import path from 'node:path';
 import { liesSchnitt, type Ordner } from './sampler/schnitt.ts';
+import { breakText, istBreakSchnitt } from './sampler/schnitt_kind.ts';
 import { instrumentKategorieText } from './sampler/instrument.ts';
 import { tonKategorieText } from './sampler/tone.ts';
 import { geraetFx, type FxRollen } from './devices_parameter.ts';
@@ -145,13 +146,16 @@ export function listeGraphen(ordner: string = graphenOrdner(), o: Ordner = {}, f
   graphen.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const kat = ladeKategorien(ordner);   // instruments only; entries without one carry no fields (the page files them under "Other")
   for (const g of graphen) if (g.art === 'instrument' && kat[g.name]) { g.kategorie = kat[g.name].kategorie; if (kat[g.name].prinzip) g.prinzip = kat[g.name].prinzip; g.text = kat[g.name].text; if (kat[g.name].verborgen) g.verborgen = true; }
-  // Sampler A1 D10: the generated devices of the cut store (smp-<id>) belong to the category `sampler`, named after their cut; no entry of kategorien.json
+  // Sampler A1 D10: the generated devices of the cut store (smp-<id>) belong to the category `sampler`, named after their cut; no entry of kategorien.json.
+  // A cut that reads as a chopped break (schnitt_kind.ts) is filed under the role `drums` with its own text.
   for (const g of graphen) {
     if (g.art !== 'instrument' || !g.name.startsWith('smp-')) continue;
     g.kategorie = 'sampler';
     g.prinzip = 'sampler';
     const schnitt = liesSchnitt(g.name.slice(4), o);
     g.text = schnitt ? `Slices of ${schnitt.name}`.slice(0, KATEGORIE_TEXT_MAX) : 'Sliced sample';
+    // a chopped break plays as drums: the role axis of the pickers files it under Drums, the type axis keeps it under Sampler
+    if (schnitt && istBreakSchnitt(schnitt)) { g.kategorie = 'drums'; g.text = breakText(schnitt); }
   }
   // Sampler C: the generated tones (ton-<cut>-<n>) are filed under `sampler` as well; the text names the tone and its root
   for (const g of graphen) {

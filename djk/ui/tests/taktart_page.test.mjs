@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { takteProLive as tsHelfer } from '../project/taktart_live.ts';
-import { takteProLive, zaehlerVon, leitstandZaehlt, proTaktJetzt, setzeProTakt } from '../public/bar_live.js';
+import { takteProLive as tsHelfer, loopRecBeats as tsRec, fxBeatsFuer as tsFx, LOOP_BEATS_KERN, FX_BEATS_KERN } from '../project/taktart_live.ts';
+import { takteProLive, zaehlerVon, proTaktJetzt, setzeProTakt, loopRecBeats, fxBeatsFuer, recLaengeText } from '../public/bar_live.js';
 import { linealZellen, laengeText, laengeAusSchritten, laengenWahl, pxProBeat, sichtbarBeats, eigenLaengen } from '../public/seq_field.js';
 import { zelleBefehle, laengeBefehle, folgeEditierbar } from '../public/seq_logic.js';
 
@@ -66,11 +66,10 @@ test('instanzen: since bar at ab_beat 9 is 4 at proTakt 3 and 3 at 4', () => {
   assert.equal(Math.floor(9 / 4) + 1, 3);
 });
 
-test('stream.js: the conductor takt event counts only while proTakt is 4; /uhr uses the project meter; the meter arrives by SSE and /lage', () => {
-  assert.equal(leitstandZaehlt(4), true);
-  assert.equal(leitstandZaehlt(3), false);
+test('stream.js: the conductor takt event counts at every meter (phase 2: the core counts n); /uhr uses the project meter; the meter arrives by SSE and /lage', () => {
   const q = fs.readFileSync(new URL('../public/stream.js', import.meta.url), 'utf8');
-  assert.match(q, /if \(leitstandZaehlt\(proTaktJetzt\(\)\)\) \{ \$\('#takt'\)\.textContent = n\.daten\.takt/);
+  assert.doesNotMatch(q, /leitstandZaehlt/);
+  assert.match(q, /n\.typ === 'takt'\) \{ taktVomLeitstand = true; \$\('#takt'\)\.textContent = n\.daten\.takt/);
   assert.match(q, /zaehlerVon\(f\.beat, proTaktJetzt\(\)\)/);
   assert.match(q, /case 'taktart': uebernimmTaktart\(f\.proTakt\)/);
   assert.match(q, /fetch\('\/lage'\)/);
@@ -86,4 +85,30 @@ test('length menu offers only bar counts that fit the stored clip (review findin
   assert.equal(laengeAusSchritten('768', 12, 64), null, 'the step prompt is bounded by the clip as well');
   assert.equal(laengeAusSchritten('256', 12, 64), 64);
   assert.equal(laengeAusSchritten('256', 4), 64, 'default unchanged');
+});
+
+// Time signature phase 2 T5: the lengths the page offers per meter. The core takes the contract sets; the page offers a subset that makes sense for n.
+test('drift: loop REC and Beat FX lengths per meter (page equals TS), every offered length is one the core takes, 4/4 keeps the old menus', () => {
+  const osc = JSON.parse(fs.readFileSync(new URL('../../contract/osc.json', import.meta.url), 'utf8'));
+  assert.deepEqual([...FX_BEATS_KERN], osc.werte.fx_beats.zahlen, 'the TS list equals the contract list');
+  for (let n = 2; n <= 12; n++) {
+    assert.deepEqual(loopRecBeats(n), tsRec(n), `loop rec ${n}`);
+    assert.deepEqual(fxBeatsFuer(n), tsFx(n), `fx ${n}`);
+    for (const b of loopRecBeats(n)) assert.ok(LOOP_BEATS_KERN.includes(b), `loop rec ${b} at ${n}`);
+    for (const b of fxBeatsFuer(n)) assert.ok(FX_BEATS_KERN.includes(b), `fx ${b} at ${n}`);
+    if (n !== 4) { assert.ok(loopRecBeats(n).includes(n), `one bar is offered at ${n}`); assert.ok(fxBeatsFuer(n).includes(n), `one bar of FX at ${n}`); }
+  }
+  assert.deepEqual(loopRecBeats(4), [1, 2, 4, 8, 16, 32]);
+  assert.deepEqual(fxBeatsFuer(4), [0.25, 0.5, 1, 2, 4, 8, 16]);
+  assert.deepEqual(loopRecBeats(3), [1, 3, 6, 12, 24]);
+  assert.deepEqual(fxBeatsFuer(3), [0.25, 0.5, 1, 2, 3, 4, 6, 8, 16]);
+  assert.deepEqual(loopRecBeats(7), [1, 7, 14, 28]);
+});
+
+test('REC length chips: 4/4 text is the old markup (¼ ½ 1 2 4 8), at 3 beats below a bar are said in beats, longer ones in bars of 3', () => {
+  assert.deepEqual([1, 2, 4, 8, 16, 32].map((b) => recLaengeText(b)), ['¼', '½', '1', '2', '4', '8']);
+  assert.deepEqual(loopRecBeats(3).map((b) => recLaengeText(b, 3)), ['1 beat', '1', '2', '4', '8']);
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const chips = [...html.matchAll(/<button data-recbeats="(\d+)"[^>]*>([^<]*)<\/button>/g)].map((m) => [Number(m[1]), m[2]]);
+  assert.deepEqual(chips, [1, 2, 4, 8, 16, 32].map((b) => [b, recLaengeText(b)]), 'the markup is the 4/4 menu');
 });

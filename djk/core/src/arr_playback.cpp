@@ -888,6 +888,14 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
     if (std::string m; !arr_schluessel_pruefe(*snap, &m)) format(m);
     // 1.10 slice 5 U1: the order the tracks run in when a stage listens to the post of another track; a track keyed by itself or a cycle is refused
     if (std::string m; !arr_schluessel_rechnen(*snap, &m)) format(m);
+    // strand 13 slice 5 (plan D11): at most ARR_LIN_MOTOREN linear-phase EQ stages play at once (each holds an engine of the pool, bypassed or not)
+    {
+      int n_linear = 0;
+      for (const ArrKette& kt : snap->kette)
+        for (int j = 0; j < kt.n && j < ARR_KETTE; ++j) n_linear += kt.st[j].art == ArrInsArt::eq && kt.st[j].linear ? 1 : 0;
+      if (n_linear > ARR_LIN_MOTOREN)
+        throw Abbruch("zu_gross", "zu_viele_linear: " + std::to_string(n_linear) + " linear-phase EQ stages, at most " + std::to_string(ARR_LIN_MOTOREN) + " play at once");
+    }
     // 1.10 slice 4b T13: the delays that align every path at the sums (spec 2.4); the routing and all chains are known now
     if (!arr_pdc_rechnen(*snap)) throw Abbruch("zu_gross", "pdc_zu_lang: the latency of the insert chains needs a delay longer than " + std::to_string(ARR_PDC_RING - 1) + " samples");
     // 1.10 slice 5 U2b (plan E9): the delay of every key against the input of its stage, from the arrival times of the table just computed; a key that needs a longer delay than the ring holds is refused

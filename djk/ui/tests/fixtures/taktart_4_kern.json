@@ -1,0 +1,131 @@
+{
+ "ohne_projekt": [
+  {
+   "adresse": "/k/loop/rec",
+   "felder": {
+    "quelle": "andreas",
+    "beats": 8,
+    "name": "vier_a",
+    "summe": 0
+   }
+  },
+  {
+   "adresse": "/k/fx",
+   "felder": {
+    "quelle": "andreas",
+    "einheit": 1,
+    "art": 1,
+    "beats": 4,
+    "wet": 0.5,
+    "param1": 0.5,
+    "param2": 0.5,
+    "param3": 0.5,
+    "an": 1
+   }
+  }
+ ],
+ "projekt_4_4": [
+  {
+   "adresse": "/k/arr/metronom",
+   "felder": {
+    "quelle": "andreas",
+    "an": 0,
+    "pegel_db": -12,
+    "ziel": 0
+   }
+  },
+  {
+   "adresse": "/k/tempo/rampe",
+   "felder": {
+    "quelle": "andreas",
+    "ziel_bpm": 200,
+    "dauer_beats": 4
+   }
+  },
+  {
+   "adresse": "/k/tempo/rampe",
+   "felder": {
+    "quelle": "andreas",
+    "ziel_bpm": 190,
+    "dauer_beats": 4
+   }
+  },
+  {
+   "adresse": "/k/tempo/rampe",
+   "felder": {
+    "quelle": "andreas",
+    "ziel_bpm": 200,
+    "dauer_beats": 4
+   }
+  },
+  {
+   "adresse": "/k/loop/rec",
+   "felder": {
+    "quelle": "andreas",
+    "beats": 8,
+    "name": "vier_a",
+    "summe": 0
+   }
+  },
+  {
+   "adresse": "/k/fx",
+   "felder": {
+    "quelle": "andreas",
+    "einheit": 1,
+    "art": 1,
+    "beats": 4,
+    "wet": 0.5,
+    "param1": 0.5,
+    "param2": 0.5,
+    "param3": 0.5,
+    "an": 1
+   }
+  },
+  {
+   "adresse": "/k/arr/metronom",
+   "felder": {
+    "quelle": "andreas",
+    "an": 0,
+    "pegel_db": -12,
+    "ziel": 0
+   }
+  },
+  {
+   "adresse": "/k/rec/start",
+   "felder": {
+    "quelle": "andreas",
+    "nachlauf_samples": 0,
+    "frist_samples": 480000,
+    "vorzaehler_takte": 2
+   }
+  },
+  {
+   "adresse": "/k/arr/start",
+   "felder": {
+    "quelle": "andreas",
+    "quant": 2
+   }
+  },
+  {
+   "adresse": "/k/arr/stopp",
+   "felder": {
+    "quelle": "andreas",
+    "quant": 0
+   }
+  },
+  {
+   "adresse": "/k/arr/start",
+   "felder": {
+    "quelle": "andreas",
+    "quant": 2
+   }
+  },
+  {
+   "adresse": "/k/arr/stopp",
+   "felder": {
+    "quelle": "andreas",
+    "quant": 0
+   }
+  }
+ ]
+}

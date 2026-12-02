@@ -10,7 +10,7 @@ HIER=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO=$(cd "$HIER/../../../.." && pwd)
 CACHE=${CI_IMAGE_CACHE:-$HOME/cypherdj-ci/image-cache}
 NAME=localhost/cypherdj-test
-BENOETIGT="torch-gpu werkstatt-venv-sp mik-sp mik-modelle wheels"
+BENOETIGT="torch-gpu werkstatt-venv-sp mik-sp mik-modelle wheels chrome"
 HASH=$(cat "$HIER/Containerfile" "$REPO/djk/requirements.txt" "$HIER/kf_cli.cpp" "$HIER/apt-sicher.sh" "$CACHE/MANIFEST" 2>/dev/null | sha256sum | cut -c1-12)
 TAG=$NAME:$HASH
 if podman image exists "$TAG"; then

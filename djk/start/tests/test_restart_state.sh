@@ -26,9 +26,11 @@ pruef() { if [ "$1" = 0 ]; then echo "OK   $2"; OK=$((OK + 1)); else echo "FEHL 
 LECK=$(grep -n '/dev/shm' "$START/djk-stop" | grep -v '^[0-9]*:[[:space:]]*#' | grep -v '^[0-9]*:SHM=\${DJK_SHM_BASIS:-/dev/shm}')
 if [ -n "$LECK" ]; then echo "ABBRUCH: djk-stop has a /dev/shm path outside DJK_SHM_BASIS, the test would touch the real studio:"; echo "$LECK"; exit 1; fi
 # the real files this test must never touch: stamped before, compared after (any change = FEHL)
-echt() { for f in /dev/shm/cypherdj*/zustand /dev/shm/cypherdj*/bus /dev/shm/cypherdj*/kanten /dev/shm/cypherdj*/neustarts \
-    /dev/shm/cypherdj*/hotcues/neustart_stand.json "$HOME"/.config/cypherdj/hotcues/neustart_stand.json \
-    "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"/cypherdj*/start.env; do [ -e "$f" ] && stat -c '%n %i %s %Y' "$f"; done 2>/dev/null; }
+# Only the production studio counts as real: test instances and the temp shm bases of other tests (cypherdj-<i>, cypherdj-test*) belong to
+# runs that may be going on beside this one in the gate pool and change their own files (CI 266: N8 saw cypherdj-test18k-* change).
+echt() { for f in /dev/shm/cypherdj/zustand /dev/shm/cypherdj/bus /dev/shm/cypherdj/kanten /dev/shm/cypherdj/neustarts \
+    /dev/shm/cypherdj/hotcues/neustart_stand.json "$HOME"/.config/cypherdj/hotcues/neustart_stand.json \
+    "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"/cypherdj/start.env; do [ -e "$f" ] && stat -c '%n %i %s %Y' "$f"; done 2>/dev/null; }
 VORHER=$(echt)
 mkdir -p "$O/bin" "$O/heim" "$O/home" "$O/shm" "$O/run"
 for s in systemctl pactl fuser; do printf '#!/usr/bin/env bash\nexit 1\n' > "$O/bin/$s"; chmod +x "$O/bin/$s"; done

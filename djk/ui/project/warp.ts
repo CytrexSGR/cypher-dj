@@ -3,7 +3,7 @@
 // gilt das Randsegment weiter. Dieselbe Rechnung steht in core/include/cypherdj/warp_mapping.h (dort in Frames) und in
 // public/production/warp.js; die Referenzdatei contract/warp_referenz.json bindet die drei (tests/warp_mapping.test.mjs).
 import type { Warp } from './model.ts';
-import { BEATS_VORGABE } from './model.ts';   // Wert: Zyklus model.ts <-> warp.ts, unschädlich (beide nutzen die Werte nur in Funktionen)
+import { BEATS_VORGABE, SAMPLERATE } from './model.ts';   // Wert: Zyklus model.ts <-> warp.ts, unschädlich (beide nutzen die Werte nur in Funktionen)
 
 export type Marker = readonly [number, number];
 
@@ -320,4 +320,58 @@ export function quantisiere(marker: readonly Marker[], transientenS: readonly nu
     }
   }
   return aus;
+}
+
+// Warp target "anschlag" (switch per clip, default "material"): the markers of a beat map sit where a tracker or a smoothing put the beat, which is
+// often some milliseconds behind the attack of the hit (a laid-back feel that belongs to the material). The switch moves the SOURCE side of every
+// marker to the attack of the transient next to it, so the hit lands exactly on its grid beat (tight); the beats of the markers stay.
+//  - A transient counts for a marker when it lies within ZIEL_FENSTER_S of it and within 40 % of the gap to either neighbour (a hit that belongs to
+//    the next beat never pulls this marker over).
+//  - A marker without a transient takes the shift of the marker before it (the first one that has a shift gives its shift to the ones before), so a
+//    stretch without hits moves as a whole and keeps its tempo. Without any transient in reach the markers stay as they are.
+//  - The result is always valid for warpPruefung: source seconds >= 0 and rising by at least a frame, every segment inside 15..800 BPM. A marker
+//    whose own shift would break that takes the shift of the one before it; if even that fails, the markers stay as they are.
+// Pure; the stored markers are never touched, the playback translation applies it (playback.ts), so switching back is exact.
+export const ZIEL_FENSTER_S = 0.03;
+export function anschlagMarker(marker: readonly Marker[], transientenS: readonly number[] | null): [number, number][] {
+  const roh = ausMarker(marker);
+  if (!transientenS || !transientenS.length || roh.length < 2) return roh;
+  const ts = [...transientenS].sort((x, y) => x - y);
+  const n = roh.length, frame = 1 / SAMPLERATE;
+  const schub: (number | null)[] = roh.map(([s], i) => {
+    const gv = i > 0 ? s - roh[i - 1][0] : Infinity, gn = i + 1 < n ? roh[i + 1][0] - s : Infinity;
+    const fenster = Math.min(ZIEL_FENSTER_S, 0.4 * gv, 0.4 * gn);
+    let lo = 0, hi = ts.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (ts[mid] < s) lo = mid + 1; else hi = mid; }
+    let beste: number | null = null;
+    for (const k of [lo - 1, lo]) {
+      if (k < 0 || k >= ts.length || Math.abs(ts[k] - s) > fenster) continue;
+      if (beste === null || Math.abs(ts[k] - s) < Math.abs(beste)) beste = ts[k] - s;
+    }
+    return beste;
+  });
+  const erster = schub.find((x) => x !== null);
+  if (erster === undefined) return roh;
+  let letzter = erster as number;
+  const d = schub.map((x) => { if (x !== null) letzter = x; return letzter; });
+  const aus: [number, number][] = [];
+  let dVor = 0;
+  for (let i = 0; i < n; i++) {
+    const [s, b] = roh[i];
+    const ok = (x: number): boolean => {
+      if (!(runde9(s + x) >= 0)) return false;
+      if (i === 0) return true;
+      const [sp, bp] = aus[i - 1];
+      const bpm = 60 * (b - bp) / (s + x - sp);
+      return s + x - sp >= frame && bpm >= SEGMENT_BPM_MIN && bpm <= SEGMENT_BPM_MAX;
+    };
+    const x = ok(d[i]) ? d[i] : ok(dVor) ? dVor : 0;
+    aus.push([runde9(s + x), b]);
+    dVor = x;
+  }
+  for (let i = 1; i < n; i++) {
+    const bpm = 60 * (aus[i][1] - aus[i - 1][1]) / (aus[i][0] - aus[i - 1][0]);
+    if (!(aus[i][0] - aus[i - 1][0] >= frame && bpm >= SEGMENT_BPM_MIN && bpm <= SEGMENT_BPM_MAX)) return roh;
+  }
+  return aus[0][0] >= 0 ? aus : roh;
 }

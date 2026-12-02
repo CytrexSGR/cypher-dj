@@ -12,7 +12,7 @@ import { BEATS_VORGABE, MAX_AUTO_PUNKTE, MAX_FX_PUNKTE, MAX_CLIPS, MAX_NOTEN, MA
   istBlendZiel, blendFader, blendPfad, MAX_KETTEN_LANEN, makroVon, pitchFaktor, rackSicht, wirtSlots, zerlegeKettenZiel,
   type InsertPoolArt } from './model.ts';
 import { zellBeatsAusFrames } from './scheiben.ts';
-import { MAX_BEATS_EINHEITEN, beatsEinheiten, beatsEinheitenZahl } from './warp.ts';
+import { MAX_BEATS_EINHEITEN, anschlagMarker, beatsEinheiten, beatsEinheitenZahl } from './warp.ts';
 import { hkStrecke, istModulation, modulationsZiel, type Huellkurve } from './envelope.ts';
 import { sendLanen } from './envelope_send.ts';
 import { rolleFxAus, type FxRahmen } from './fx_ausrollen.ts';
@@ -78,6 +78,7 @@ export const FORM_NR: Readonly<Record<string, number>> = { linear: 0, s: 1, spru
 export interface WInsert {
   art: Insert['art']; slot: number; an: boolean; key?: { q: 'spur' | 'grp' | 'ret' | 'deck' | 'erz'; nr: number; punkt: 'pre' | 'post' }; latenz?: number;
   graph?: string;   // arr-bk: the effect graph of a bk stage (the core builds the instance off the callback)
+  linear?: true;   // strand 13 slice 5: an eq stage as a linear-phase EQ (the core writes its latency, 2048 samples); absent = the plain EQ
 }
 /** what the translator asks the host manager for one host stage: ready (the stage may play wet) and the latency to write */
 export type HostStufe = { an: boolean; latenz: number };
@@ -178,7 +179,7 @@ const kette = (liste0: readonly Insert[] | undefined, strang?: InsertTraeger, ei
       return { art: 'host', slot: i.slot, an: h.an, latenz: h.latenz, ...schl(i) };   // strand 2 task 3.4: the key like komp
     }
     const graph = i.art === 'bk' ? { graph: i.graph! } : {};
-    return { art: i.art, slot: i.slot, an: true, ...graph, ...schl(i) };
+    return { art: i.art, slot: i.slot, an: true, ...graph, ...(i.art === 'eq' && i.linear ? { linear: true as const } : {}), ...schl(i) };
   };
   return { chain: liste.map(stufe), ...(rack ? { rack } : {}), ...(ca.length ? { chain_auto: ca } : {}) };
 };
@@ -287,9 +288,20 @@ export function zaehleAusgerollt(p: Projekt): { clips: number; noten: number } {
 }
 
 // Marker der Wiedergabe: Clip-Beat der Kopie (der Marker-Beat minus versatz_beats, jede Kopie beginnt wieder bei versatz_beats) und Quell-Frame
-function warpMarker(c: AudioClip): [number, number][] | null {
-  if (!c.warp?.an) return null;
-  return c.warp.marker.map(([quellS, beat]) => [beat - c.warp!.versatz_beats, quellS * SAMPLERATE]);
+function warpMarker(w: Warp | null): [number, number][] | null {
+  if (!w?.an) return null;
+  return w.marker.map(([quellS, beat]) => [beat - w.versatz_beats, quellS * SAMPLERATE]);
+}
+
+// The warp the core hears: the stored one, or with target "anschlag" its markers moved onto the attacks of the source (warp.ts anschlagMarker).
+// Without transients (source not decoded, a caller that passes none) the markers stay as stored and a note says so. The same object feeds the markers
+// and the BEATS units, so both agree on where a hit lies. A clip without the field is returned as it is (the same object: playback bit-identical).
+function wirksamerWarp(c: AudioClip, o: Pick<UebersetzOptionen, 'transienten' | 'hinweise'>): Warp | null {
+  const w = c.warp ?? null;
+  if (!w?.an || w.ziel !== 'anschlag') return w;
+  const t = o.transienten?.(c.quelle.sha256) ?? null;
+  if (!t || !t.length) { o.hinweise?.push(`${c.id}: warp target anschlag without transients (not decoded yet or none found), markers as stored`); return w; }
+  return { ...w, marker: anschlagMarker(w.marker, t) };
 }
 
 // Slice 5: pitch nur bei Transpose oder Detune (ohne bleibt die Datei Zeichen für Zeichen wie vor Slice 5)
@@ -300,13 +312,13 @@ const transientenFuer = (c: AudioClip, quelle?: (sha256: string) => number[] | n
   (c.warp?.beats ?? BEATS_VORGABE).raster === 'transienten' ? quelle?.(c.quelle.sha256) ?? null : null;
 
 // Slice 4: Einheiten, Lückenmodus und Hülle eines BEATS-Clips; einmal je Clip, nicht je Loop-Kopie (jede Kopie trägt dieselbe Liste)
-function beatsFeld(c: AudioClip, o: UebersetzOptionen, frames: number): { e?: [number, number][]; loop?: number; huelle?: number } {
-  if (c.warp!.modus !== 'beats') return {};
-  const b = c.warp!.beats ?? BEATS_VORGABE;
-  const roh = beatsEinheiten(c.warp!, c.loop_beats ?? c.laenge_beats, transientenFuer(c, o.transienten));
+function beatsFeld(c: AudioClip, w: Warp, o: UebersetzOptionen, frames: number): { e?: [number, number][]; loop?: number; huelle?: number } {
+  if (w.modus !== 'beats') return {};
+  const b = w.beats ?? BEATS_VORGABE;
+  const roh = beatsEinheiten(w, c.loop_beats ?? c.laenge_beats, transientenFuer(c, o.transienten));
   if (roh.length > MAX_BEATS_EINHEITEN) throw new WiedergabeFehler('beats_einheiten', `${c.id}: mehr als ${MAX_BEATS_EINHEITEN} Einheiten`);
   // Frames nach dem Runden streng steigend (der Kern lehnt sonst die ganze Wiedergabe mit format ab) und innerhalb der Quelle; mindestens eine Einheit bleibt
-  const alle = roh.map(([beat, s]): [number, number] => [beat - c.warp!.versatz_beats, Math.round(s * SAMPLERATE)]);
+  const alle = roh.map(([beat, s]): [number, number] => [beat - w.versatz_beats, Math.round(s * SAMPLERATE)]);
   const e: [number, number][] = [];
   for (const u of alle) if (u[1] < frames && (e.length === 0 || u[1] > e[e.length - 1][1])) e.push(u);
   if (e.length === 0) e.push([alle[0][0], Math.max(0, Math.min(alle[0][1], frames - 1))]);
@@ -410,18 +422,19 @@ function audioClips(c: AudioClip, o: Required<Pick<UebersetzOptionen, 'frames'>>
   if (c.dekodiert !== 'fertig') return [];                   // Spec 3.2: nur fertig dekodierte Clips
   const frames = o.frames!(c.quelle.sha256);
   if (frames === null) return [];                            // Datei fehlt oder leer: noch nicht spielbar
-  const marker = warpMarker(c);
+  const warp = wirksamerWarp(c, o);
+  const marker = warpMarker(warp);
   const offset = marker ? 0 : Math.round(c.offset_s * SAMPLERATE);   // gewarpt liest der Kern nicht über offset_frames
   if (offset >= frames) return [];                           // hinter dem Dateiende: nichts zu spielen
   const render = o.notenDatei?.(c) ?? null;
   const sha256 = render ? render.sha256 : c.quelle.sha256;
   const datei = render ? render.datei : path.join(o.audioOrdner, `${c.quelle.sha256}.f32`);
-  const bf = marker ? beatsFeld(c, o, frames) : {};
+  const bf = marker ? beatsFeld(c, warp!, o, frames) : {};
   const hk = c.huellkurven?.find((h) => h.ziel === 'gain');
   return audioKopien(c).map((k) => ({ id: k.id, start_beat: k.start_beat, laenge_beats: k.laenge_beats, sha256,
     datei, frames, offset_frames: offset, gain_db: c.gain_db, ein_beats: k.ein_beats, aus_beats: k.aus_beats,
-    ...(marker ? { warp: { modus: WARP_MODUS_NR[c.warp!.modus], w: marker.map((m): [number, number] => [m[0], m[1]]),
-      ...pitchFeld(c.warp!), ...bf } } : {}),
+    ...(marker ? { warp: { modus: WARP_MODUS_NR[warp!.modus], w: marker.map((m): [number, number] => [m[0], m[1]]),
+      ...pitchFeld(warp!), ...bf } } : {}),
     ...(hk ? { gain_hk: tripel(hkStrecke(hk, k.start_beat - c.start_beat, k.laenge_beats, c.loop_beats)) } : {}) }));
 }
 // 1.12 slice 5: points as playback triples [beat, wert, formcode]
@@ -486,8 +499,9 @@ export function zaehleWarpMarker(p: Projekt, o?: Pick<UebersetzOptionen, 'transi
     for (const c of spurClips(s, o?.vorhoeren)) {
       if (c.art !== 'audio' || !c.warp?.an) continue;
       const k = audioKopien(c).length;
-      n += c.warp.marker.length * k;
-      if (c.warp.modus === 'beats') n += beatsEinheitenZahl(c.warp, c.loop_beats ?? c.laenge_beats, transientenFuer(c, o?.transienten)) * k;
+      const w = c.warp;   // snapping to the attacks moves markers, it never adds or drops one
+      n += w.marker.length * k;
+      if (w.modus === 'beats') n += beatsEinheitenZahl(w, c.loop_beats ?? c.laenge_beats, transientenFuer(c, o?.transienten)) * k;
     }
   }
   return n;

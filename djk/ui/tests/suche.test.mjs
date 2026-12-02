@@ -258,3 +258,13 @@ test('route: the answer is never a failed search because one source failed', asy
   assert.equal(r.code, 200);
   assert.equal(r.j.gruppen.find((g) => g.art === 'samples').fehler.length > 0, true);
 });
+
+test('instrument search: a break device smp-* (role drums) is found by its text, a plain smp-* stays out', async () => {
+  const q = baueQuellen({ ...katalogQuellenDeps(),
+    graphen: () => [{ name: 'smp-brk1', art: 'instrument', kategorie: 'drums', text: 'Break chops: Amen, 8 slices, note n-1 = slice n' }, { name: 'smp-abc', art: 'instrument' }],
+  });
+  const r = await suche(q, { q: 'chops', je: 50, passt: null }, ['instrumente']);
+  assert.deepEqual(r.gruppen.find((g) => g.art === 'instrumente').treffer.map((x) => x.name), ['smp-brk1']);
+  const r2 = await suche(q, { q: 'smp', je: 50, passt: null }, ['instrumente']);
+  assert.deepEqual(r2.gruppen.find((g) => g.art === 'instrumente').treffer.map((x) => x.name), ['smp-brk1']);
+});

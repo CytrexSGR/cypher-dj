@@ -52,7 +52,11 @@ export interface Teilmessung {
   stumm: boolean; spitze_db: number; rms_db: number; crest_db: number;
   stereo: Stereo; spektrum: Spektrum; zeitbild: Zeitbild;
   spaltenTerz: Float32Array; spalten: number;   // spalten x 30 dB values, column after column
+  // Judgement view (project/ear_verdict.ts): per column the stereo picture below MONO_HZ: [correlation, level in dB] pairs, column after column;
+  // a silent column holds [0, DB_BODEN]. The level is the power of mid plus side below MONO_HZ, in dB re a full-scale sine like the spectrum.
+  spaltenTief: Float32Array;
 }
+export const MONO_HZ = 150;
 
 // The bands are band integrals, not line levels: every FFT bin splits its power over the 1/12 bands by overlap, so a full-scale sine reads 0 dB only when its
 // main lobe fits into the band. The short window (Hann 8192: lobe about 23 Hz) is wider than a band below about 250 Hz (55 Hz: -5.5 dB in its own band),
@@ -135,6 +139,7 @@ export class StreifenAnalysator {
   private readonly db12 = new Array<number>(BAENDER).fill(DB_BODEN);
   private readonly bytes: Uint8Array;
   private readonly terz: Float32Array;
+  private readonly tief2: Float32Array;   // spaltenTief
   private nichtStille = 0;
   private spalte = 0;
   private gesehen = 0;
@@ -158,6 +163,8 @@ export class StreifenAnalysator {
     this.hop = r.hop; this.spalten = r.spalten;
     this.bytes = new Uint8Array(this.spalten * BAENDER);
     this.terz = new Float32Array(this.spalten * TERZ).fill(DB_BODEN);
+    this.tief2 = new Float32Array(this.spalten * 2);
+    for (let c = 0; c < this.spalten; c++) this.tief2[2 * c + 1] = DB_BODEN;
     if (frames >= FFT_TIEF) {
       const t = tabellenTief();
       this.tief = { t, hop: 4 * this.hop, ringM: new Float64Array(FFT_TIEF), ringE: new Float64Array(FFT_TIEF), re: new Float64Array(FFT_TIEF),
@@ -215,6 +222,8 @@ export class StreifenAnalysator {
     this.nichtStille++;
     bandP.fill(0);
     const sk = 2 / (FFT_N * t.sw2);
+    let mLR = 0, mLL = 0, mRR = 0, mPow = 0;   // the bins below MONO_HZ of this frame (the judgement view)
+    const kLo = Math.ceil(20 / DF), kHi = Math.floor(MONO_HZ / DF);
     for (let k = 0; k <= FFT_N / 2; k++) {
       const nk = (FFT_N - k) % FFT_N;
       const lr = (re[k] + re[nk]) / 2, li = (im[k] - im[nk]) / 2;
@@ -230,7 +239,12 @@ export class StreifenAnalysator {
         this.bMM[sb] += mm; this.bSS[sb] += ss;
         this.bPow[sb] += (mm + ss) * sk;
       }
+      if (k >= kLo && k <= kHi) {
+        mLR += lr * rr + li * ri; mLL += lr * lr + li * li; mRR += rr * rr + ri * ri;
+        mPow += (mm + sr * sr + si * si) * sk;
+      }
     }
+    this.tief2[2 * col] = korr(mLR, mLL, mRR); this.tief2[2 * col + 1] = dbVon(mPow);
     for (let j = 0; j < BAENDER; j++) {
       this.sumP[j] += bandP[j];
       if (bandP[j] > this.maxP[j]) this.maxP[j] = bandP[j];
@@ -286,10 +300,14 @@ export class StreifenAnalysator {
           baender: STEREO_BAENDER.map(([a, b], i) => ({ hz_von: a, hz_bis: b, korrelation: korr(this.bLR[i], this.bLL[i], this.bRR[i]),
             breite_db: breite(this.bSS[i], this.bMM[i]),
             pegel_db: nf > 0 ? dbVon(this.bPow[i] / nf) : DB_BODEN })) };
-    if (stumm) { this.bytes.fill(0); this.terz.fill(DB_BODEN); }
+    if (stumm) {
+      this.bytes.fill(0); this.terz.fill(DB_BODEN);
+      for (let c = 0; c < this.spalten; c++) { this.tief2[2 * c] = 0; this.tief2[2 * c + 1] = DB_BODEN; }
+    }
     const zeitbild: Zeitbild = { spalten: this.spalten, zeilen: BAENDER, sek_je_spalte: this.hop / RATE,
       db_min: ZEITBILD_DB_MIN, db_max: ZEITBILD_DB_MAX, daten: Buffer.from(this.bytes).toString('base64') };
-    return { stumm, spitze_db, rms_db, crest_db: spitze_db - rms_db, stereo, spektrum, zeitbild, spaltenTerz: this.terz, spalten: this.spalten };
+    return { stumm, spitze_db, rms_db, crest_db: spitze_db - rms_db, stereo, spektrum, zeitbild, spaltenTerz: this.terz, spalten: this.spalten,
+      spaltenTief: this.tief2 };
   }
 }
 

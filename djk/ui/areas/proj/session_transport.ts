@@ -1,8 +1,11 @@
 import { MAX_BEAT, type Projekt, kanonisch, sucheSpur } from '../../project/model.ts';
+import { modulGruppen } from '../../project/live.ts';
+import { aendernImLauf } from './session_change.ts';
 import { type Quelle, type Quittung, quittungAbgelehnt, quittungOk } from './core_path.ts';
 import { grundText } from '../../http/reasons.ts';
-import { type Antwort, type Koerper, MARKER_TOLERANZ_S, type Offen, ProjFehler, VORZAEHL_BEATS, schlaf } from './session_helpers.ts';
+import { type Antwort, type Koerper, MARKER_TOLERANZ_S, type Offen, ProjFehler, REV_JETZT, VORZAEHL_BEATS, schlaf } from './session_helpers.ts';
 import type { ProjSitzung } from './session.ts';
+import { takteProLive } from '../../project/taktart_live.ts';
 
 // --- Transport (Spec 2.2, 2.7) -----------------------------------------------------------------------------------------
 export function transport(this: ProjSitzung, d: Koerper, quelle: Quelle): Promise<Antwort> {
@@ -41,11 +44,24 @@ export function transport(this: ProjSitzung, d: Koerper, quelle: Quelle): Promis
     }
     this.sperreFremderStart(quelle);
     this.sperreTransport();                                            // und unmittelbar vor /k/arr/start (die Sperre kann während der Rampe kommen)
+    // The mute comes after the last checks, so a refused start mutes nothing. It is an await, a start key press can still fall into it: the checks
+    // run once more and, if one throws, the groups muted here are given back before the refusal goes out.
+    const gemutet = await haeltModuleZurueck.call(this, quelle);
+    try {
+      this.sperreFremderStart(quelle);
+      this.sperreTransport();
+    } catch (x) {
+      await gibModuleFrei.call(this, gemutet, quelle).catch((e) => this.ctx.log({ typ: 'proj_modul_frei_fehler', fehler: (e as Error).message }));
+      throw x;
+    }
     // Always the next master bar, also when nothing else plays: the master clock runs on and an immediate start put the project bar one off the
     // master bar one (SEQ deck 0.59 beats behind, 2026-11-14). The core has no way to re-anchor the clock, so the start waits for the one.
     const quant = 2;
     const vorzaehl = d.vorzaehl_beats ?? 0;                            // 1.8 S4b.1a: only the recording area sets it (the HTTP route refuses the key)
-    if (!VORZAEHL_BEATS.includes(vorzaehl as number)) throw new ProjFehler(400, 'argument_ungueltig', { text: 'vorzaehl_beats: 0, 4, 8 or 16 expected' });
+    const n = takteProLive(o.projekt.taktart);                         // time signature phase 2: the count-in is 0, 1, 2 or 4 bars of the project meter
+    if (!VORZAEHL_BEATS.map((b) => b === 0 ? 0 : b / 4 * n).includes(vorzaehl as number)) {
+      throw new ProjFehler(400, 'argument_ungueltig', { text: `vorzaehl_beats: 0, ${n}, ${2 * n} or ${4 * n} expected` });
+    }
     // Spec 6.37 (D1 S3 Auftrag 17 b, Re-Review Fix8 Probe K, am Stapel gemessen: mit quant 2 kam die Quittung erst 1,87 s nach dem Absenden, bis
     // dahin galt der Lauf noch als Cyphers, und ein Stop Cypher in diesem Fenster stoppte Andreas' Lauf): der Start gehört ab dem Absenden dem,
     // der ihn sendet (der Kern beendet beim Start den laufenden Lauf, core_arr.cpp:97). Lehnt der Kern ab oder antwortet nicht, gilt wieder der
@@ -56,6 +72,29 @@ export function transport(this: ProjSitzung, d: Koerper, quelle: Quelle): Promis
     if (!quittungOk(q) && this.transportQuelle === quelle) this.transportQuelle = vorher;
     return { code: 200, j: { ok: quittungOk(q), quittung: q, quant, start_beat: beat, tempo } };
   });
+}
+
+// Andreas 2026-12-01: the project transport does not start the loop module. The core has one start for the whole playback (no group argument), so the
+// start holds the module back: every loop module group (a top group in a `stems` place of the live container) that is not muted gets its mute, as one
+// history step before /k/arr/start. The module starts on its own command, the unmute of its group (a mixer row, no start). SEQ decks, loop decks and
+// tracks are not touched. A group that is muted already costs no step. Not covered: the hardware start key, which goes to the core without the session.
+// Returns the groups muted here. A refusal of the core (409 kern_lehnt_ab, the project was set back) stops the start: the module must not sound.
+async function haeltModuleZurueck(this: ProjSitzung, quelle: Quelle): Promise<string[]> {
+  const p = this.brauchOffen().projekt;
+  if (p.live !== true) return [];
+  const offen = modulGruppen(p).filter((id) => p.gruppen.find((g) => g.id === id)?.mute !== true);
+  if (offen.length === 0) return [];
+  const befehle = offen.map((id) => ({ befehl: 'gruppenspur_aendern', gruppe_id: id, mute: true }));
+  const r = await aendernImLauf.call(this, { rev: REV_JETZT, label: 'Transport start holds the loop modules', befehle }, quelle);
+  if (r.code !== 200) throw new ProjFehler(r.code, 'kern_lehnt_ab', { text: 'the core refused to mute the loop modules; the start was not sent' });
+  return offen;
+}
+
+// Takes back the mute of haeltModuleZurueck when the start is refused after it (the groups Andreas had open are open again).
+async function gibModuleFrei(this: ProjSitzung, ids: string[], quelle: Quelle): Promise<void> {
+  if (ids.length === 0) return;
+  const befehle = ids.map((id) => ({ befehl: 'gruppenspur_aendern', gruppe_id: id, mute: false }));
+  await aendernImLauf.call(this, { rev: REV_JETZT, label: 'Transport start refused, the loop modules are given back', befehle }, quelle);
 }
 
 // Spec 6.37 Nachtrag: Cyphers Start, solange ein Transport läuft oder wartet, den sie nicht selbst gestartet hat (fremderLauf)

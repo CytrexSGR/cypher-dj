@@ -266,7 +266,7 @@ function istLeicht(projekt: Projekt, b: unknown): boolean {
     case 'loop_setzen': case 'metronom_setzen': return true;
     case 'gruppenspur_aendern': case 'master_aendern': return true;
     // slice 4: knob and bypass of a stage are live only (the key `sc` may add or remove a field, and `key` is structure, so both take the general path)
-    case 'insert_param_setzen': return b.param !== 'sc' && b.param !== 'key';
+    case 'insert_param_setzen': return b.param !== 'sc' && b.param !== 'key' && b.param !== 'linear';   // linear: latency structure, a new playback
     case 'insert_an': return true;
     // production plan task 9: a knob of a Baukasten track, live. Every bk track (BK_LIVE_SLOTS = MAX_BK_SPUREN) has a core row; a slot beyond it would take
     // the general path

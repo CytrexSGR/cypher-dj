@@ -205,7 +205,7 @@ def test_a_suite_without_a_ceiling_line_may_not_skip(tmp_path):
 def test_the_pinned_ceiling_file_parses_and_names_known_suites():
     import pathlib
     decke = ab.lies_skips((pathlib.Path(__file__).parent.parent / "skips_decke.txt").read_text())
-    assert decke["ui-seite"] > 100 and decke["instruments"] > 0 and all(isinstance(v, int) for v in decke.values())
+    assert decke["ui-seite"] > 10 and decke["instruments"] > 0 and all(isinstance(v, int) for v in decke.values())
 
 
 # ---- flaky retry -------------------------------------------------------------------------------------------------------------------------

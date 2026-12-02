@@ -9,7 +9,7 @@ import { armZustand, eingangVonWert, eingangsOptionen, MODUS_OPTIONEN, MONITOR_O
 import { ausgangOptionen, ausgangWert, ausgangBefehl, gruppenKopfZustand, gruppeAusWahl, gruppenEltern, gruppenKette, spurGruppe } from './routing.js';
 import { baueGruppenKopf, zeigeGruppenKopf, foldLabel, balkenVerlauf } from './groups_kopf.js';
 import { baueStrangKopf, zeigeStrangKopf } from './strang_kopf.js';
-import { faderLane, laneWert, laneFuer, gezeigteLane, freieZiele, freieZieleGruppe, freieZieleReturn, zielLabel, offeneIndizes } from './lanes.js';
+import { faderLane, laneWert, laneFuer, gezeigteLane, freieZiele, freieZieleGruppe, freieZieleReturn, freieZieleStrang, zielLabel, offeneIndizes } from './lanes.js';
 import { REGLER_MAX, REGLER_SCHRITT, reglerVonDb, dbVonRegler, tasteMerke, tasteWert } from './fader_curve.js';
 import { LANEN_TEXT, sperrBefehl, zeichenModus } from './lanes_operation.js';
 import { TAKE_TEXT, hatTakes, takeZeilenVon } from './takes.js';
@@ -509,8 +509,8 @@ export function bindeKoepfe(behaelter, { aendere, aendereAus, offen = () => new 
     sel.dataset.optionen = schluessel;
     sel.replaceChildren(...opts.map(([wert, text]) => { const o = document.createElement('option'); o.value = wert; o.textContent = text; return o; }));
   };
-  // the targets the "+ Lane" menu of a strip offers: a track has its own list, a return or a group adds Volume, the master offers chain targets only
-  const freieZieleArt = (s, art) => (art === 'spur' ? freieZiele(s) : art === 'return' ? freieZieleReturn(s) : freieZieleGruppe(s));
+  // the targets the "+ Lane" menu of a strip offers: a track has its own list, a return or a group adds Volume (a return also Pan), the master offers chain targets only; the master carries id 'master' here, so it is chosen by art, not by id
+  const freieZieleArt = (s, art) => (art === 'spur' ? freieZiele(s) : art === 'return' ? freieZieleReturn(s) : art === 'master' ? freieZieleStrang(s) : freieZieleGruppe(s));
   function zeigeLane(el, s, art = 'spur') {
     const q = (x) => el.querySelector(x), gezeigt = gezeigteLane(s, wahl(s.id)), lanen = s.automation ?? [];
     q('.p-lanentitel').hidden = lanen.length > 0;

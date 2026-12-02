@@ -6,9 +6,12 @@ import { vergleiche } from './commands.ts';
 import type { ReglerAenderung } from './commands_helpers.ts';
 import { INSERT_ARTEN } from './insert_key.ts';
 import {
-  MAX_INS, MAX_INSERTS_PRO_STRANG, MAX_RETURNS, alleInserts, alleStraenge, neueId, type Insert, type InsertPoolArt, type InsertSorte, type Lane,
-  type Projekt,
+  MAX_INS, MAX_INSERTS_PRO_STRANG, MAX_RETURNS, alleInserts, alleStraenge, neueId, pruefeFehler, wirtSlots, type Insert, type InsertPoolArt,
+  PDC_RING, type InsertSorte, type Lane, type Projekt, type Spur,
 } from './model.ts';
+// @ts-ignore plain JS module of the production page (the model of arr_pdc.h)
+import { pdcRechnen } from '../public/production/pdc.js';
+import { PLAETZE } from './sound_runde_contract.ts';
 import { istStromZeile } from '../stream_alias.ts';
 
 import { MIX_BEFEHLE_MAX, MIX_ZEILEN_MAX } from './mix_runde_contract.ts';
@@ -27,10 +30,21 @@ export interface UnionErgebnis {
   modelle: (Projekt | null)[];
   ablehnungen: (MixAblehnung | null)[];              // one per candidate
   strukturNeu: boolean;                              // vergleiche(A, U).betrifft_wiedergabe
+  /** one entry per candidate: the instrument variants it plays, as the track of A and the variant track of the union; [] when it has none */
+  varianten: { von: string; nach: string }[][];
 }
 
 type Strang = ReturnType<typeof alleStraenge>[number]['strang'];
 const nein = (text: string): MixAblehnung => ({ grund: 'nicht_vorhoerbar', text, befehl_index: null });
+/** The core refuses a project whose compensation needs PDC_RING samples on one place (pdc_zu_lang). The union holds every candidate's stages, linear-phase
+ *  ones included (a switched off stage keeps its engine and its latency), so the sum over the candidates can break the ring although each fits alone. */
+function pdcZuLang(u: Projekt): string | null {
+  if (!alleInserts(u).some((x) => x.insert.linear)) return null;
+  const r = pdcRechnen(u);
+  if (r.maxVersatz < PDC_RING && r.gesamt < 4 * PDC_RING) return null;
+  const noetig = r.maxVersatz >= PDC_RING ? r.maxVersatz : r.gesamt;
+  return `the latency of the linear-phase stages needs a delay of ${noetig} samples; the compensation holds ${PDC_RING - 1}`;
+}
 const kette = (text: string): MixAblehnung => ({ grund: 'kette_voll', text, befehl_index: null });
 const strangMap = (p: Projekt): Map<string, Strang> => new Map(alleStraenge(p).map((x) => [x.strangId, x.strang]));
 const kettenIds = (s: Strang | undefined): string[] => (s?.inserts ?? []).map((i) => i.id);
@@ -81,6 +95,10 @@ function ohneZusatz(a: Projekt, p: Projekt): Projekt {
   q.returns = (q.returns ?? []).filter((r) => aRet.has(r.id));
   if (q.returns.length === 0) delete q.returns;
   const sa = strangMap(a);
+  for (const s of q.spuren) {   // a changed device is built as a variant strip of the union, so it is not compared with A
+    const alt = a.spuren.find((x) => x.id === s.id);
+    if (alt?.geraet !== undefined && s.geraet !== undefined && !isDeepStrictEqual(alt.geraet, s.geraet)) s.geraet = structuredClone(alt.geraet);
+  }
   for (const { strang, strangId } of alleStraenge(q)) {
     const ids = new Set(kettenIds(sa.get(strangId)));
     if (strang.inserts) { strang.inserts = strang.inserts.filter((i) => ids.has(i.id)); if (strang.inserts.length === 0) delete strang.inserts; }
@@ -88,6 +106,77 @@ function ohneZusatz(a: Projekt, p: Projekt): Projekt {
     if (s.sends) { s.sends = s.sends.filter((x) => aRet.has(x.id)); if (s.sends.length === 0) delete s.sends; }
   }
   return q;
+}
+
+// --- instrument variants ------------------------------------------------------------------------------------------------------------------
+/** The tracks of A whose device the candidate `p` changes: A's track and the candidate's. */
+function wechselVon(a: Projekt, p: Projekt): { alt: Spur; neu: Spur }[] {
+  const aus: { alt: Spur; neu: Spur }[] = [];
+  for (const alt of a.spuren) {
+    const neu = p.spuren.find((x) => x.id === alt.id);
+    if (neu && !isDeepStrictEqual(alt.geraet, neu.geraet)) aus.push({ alt, neu });
+  }
+  return aus;
+}
+
+/** Why the device change of track `alt` to the device of `neu` cannot be heard as a variant strip; null = it can. */
+function varianteGrund(a: Projekt, alt: Spur, neu: Spur): string | null {
+  const id = alt.id;
+  if (alt.art !== 'instrument' || alt.geraet === undefined || neu.geraet === undefined) return `the device of ${id} changes and it is no instrument track`;
+  if (wirtSlots(alt).length > 0 || wirtSlots(neu).length > 0) return `${id}: a host instrument (Surge, plugin) cannot be rendered offline as a variant`;
+  if (alt.rack !== undefined) return `${id} carries a rack of stage macros: its instrument cannot be heard as a variant`;
+  if (alt.freeze !== undefined && alt.freeze !== null) return `${id} is frozen`;
+  const grp = alt.ausgang?.art === 'gruppe' ? (a.gruppen ?? []).find((g) => g.id === alt.ausgang?.id)?.nr : undefined;
+  for (const { insert, strang } of alleInserts(a)) {
+    const traeger = (strang as { id?: string }).id ?? 'the master';
+    if (traeger === id) continue;
+    // a stage keyed to this track (or to the group it plays into) would hear the muted original instead of the variant
+    const key = insert.sc === alt.nr || (insert.key?.quelle === 'spur' && insert.key.nr === alt.nr)
+      || (grp !== undefined && insert.key?.quelle === 'grp' && insert.key.nr === grp);
+    if (key) return `a stage of ${traeger} is keyed to ${id} (key): a variant strip would not feed it`;
+  }
+  for (const m of a.modulatoren ?? []) if (m.ziele.some((z) => z.strang_id === id)) return `the modulator ${m.id} drives ${id}`;
+  // a follower listens to the raw signal of its source track: that is the muted original, not the variant
+  const folger = (a.modulatoren ?? []).find((m) => m.art === 'folger' && m.quelle === id);
+  if (folger) return `the follower ${folger.id} listens to ${id}: a variant strip would not feed it`;
+  return null;
+}
+
+/** Puts a variant track into `u` (in place): A's track `alt` with the device of `neu`, muted, behind every track of the union, its stages copied into
+ *  free slots, its lanes and clips with new ids. Answers the id of the variant and the map from the stage ids of A's track to the copies, or the
+ *  refusal when the union has no room (a pool is used up, or the project would exceed a limit of its model). */
+function baueVariante(u: Projekt, alt: Spur, neu: Spur, platz: string): { id: string; stufen: Map<string, string> } | MixAblehnung {
+  const v = structuredClone(alt);
+  v.id = neueId(u, 'spur');
+  // behind every track; only when the numbers run out at the top, the lowest gap
+  const nrBelegt = new Set(u.spuren.map((s) => s.nr)), nrMax = Math.max(0, ...nrBelegt);
+  v.nr = nrMax < 128 ? nrMax + 1 : [...Array(128).keys()].map((i) => i + 1).find((n) => !nrBelegt.has(n)) ?? 129;
+  v.name = `${alt.name} (${platz})`.slice(0, 48);
+  v.geraet = structuredClone(neu.geraet);
+  v.mute = true; v.solo = false;
+  for (const f of ['stammbaum', 'aufnahme', 'takes', 'freeze'] as const) delete v[f];
+  v.clips = v.clips.map((c) => ({ ...c, id: neueId(u, 'clip') }));
+  const stufen = new Map<string, string>();
+  const eigene: Insert[] = [];
+  for (const st of v.inserts ?? []) {
+    const belegt = new Set([...alleInserts(u), ...eigene.map((insert) => ({ insert }))].filter((x) => x.insert.art === st.art).map((x) => x.insert.slot));
+    const slot = Array.from({ length: MAX_INS[st.art] }, (_, i) => i + 1).find((n) => !belegt.has(n));
+    if (slot === undefined) return kette(`all ${MAX_INS[st.art]} ${st.art} stages are used, no room for a copy of ${alt.id}`);
+    const id = neueId(u, 'insert');
+    stufen.set(st.id, id);
+    eigene.push({ ...st, id, slot });
+  }
+  if (eigene.length) v.inserts = eigene;
+  if (v.automation?.length) {
+    v.automation = v.automation.map((l) => ({
+      ...l, id: neueId(u, 'lane'),
+      ziel: String(l.ziel).replace(/^insert\.([^.]+)\./, (_m, i: string) => `insert.${stufen.get(i) ?? i}.`),
+    })) as Lane[];
+  }
+  u.spuren.push(v);
+  const f = pruefeFehler(u);
+  if (f !== null) return kette(`no room for a variant of ${alt.id}: ${f}`);
+  return { id: v.id, stufen };
 }
 
 /** One candidate against A alone (PD5 (1) to (6), PD12); null = allowed. `befehl_index` is null here; baueUnion names the command. */
@@ -131,9 +220,12 @@ export function pruefeKandidat(a: Projekt, p: Projekt, opt: { stufen?: boolean }
   }
   const lane = automationTreffer(a, p);
   if (lane !== null) return { grund: 'automation', text: lane, befehl_index: null };
-  // (6) devices stay as they are
+  // (6) a changed device of an instrument track is an instrument variant (a copy of the track in the union); no other change of a device is heard
   for (const s of a.spuren) {
-    if (!isDeepStrictEqual(s.geraet, (sp.get(s.id) as typeof s).geraet)) return nein(`the device of ${s.id} changes`);
+    const x = sp.get(s.id) as typeof s;
+    if (isDeepStrictEqual(s.geraet, x.geraet)) continue;
+    const grund = varianteGrund(a, s, x);
+    if (grund !== null) return nein(grund);
   }
   // PD12: a row of a stream track would write the audition into the project
   const strom = vergleiche(a, p).regler_aenderungen.find((r) => istStromZeile(a, r.pfad));
@@ -142,12 +234,19 @@ export function pruefeKandidat(a: Projekt, p: Projekt, opt: { stufen?: boolean }
 }
 
 // --- merge -------------------------------------------------------------------------------------------------------------------------------
-interface Karte { stufen: Map<string, string>; returns: Map<string, string> }   // candidate id -> union id
+/** candidate id -> union id: stages (also the copies of A's stages on a variant track), added returns, and the variant track of a changed instrument */
+interface Karte { stufen: Map<string, string>; returns: Map<string, string>; spuren: Map<string, string> }
 
 /** Merges the additions of candidate `p` into `u` (in place; the caller passes a clone and drops it on a refusal). */
-function fuegeEin(u: Projekt, a: Projekt, p: Projekt): Karte | MixAblehnung {
-  const k: Karte = { stufen: new Map(), returns: new Map() };
+function fuegeEin(u: Projekt, a: Projekt, p: Projekt, platz: string): Karte | MixAblehnung {
+  const k: Karte = { stufen: new Map(), returns: new Map(), spuren: new Map() };
   const aRet = new Set((a.returns ?? []).map((r) => r.id));
+  for (const w of wechselVon(a, p)) {
+    const x = baueVariante(u, w.alt, w.neu, platz);
+    if ('grund' in x) return x;
+    k.spuren.set(w.alt.id, x.id);
+    for (const [von, nach] of x.stufen) k.stufen.set(von, nach);
+  }
   for (const r of p.returns ?? []) {
     if (aRet.has(r.id)) continue;
     const rl = u.returns ?? [];
@@ -161,12 +260,14 @@ function fuegeEin(u: Projekt, a: Projekt, p: Projekt): Karte | MixAblehnung {
   }
   const sa = strangMap(a);
   for (const { strang: ps, strangId } of alleStraenge(p)) {
-    const uid = k.returns.get(strangId) ?? strangId;
+    const uid = k.returns.get(strangId) ?? k.spuren.get(strangId) ?? strangId;
     const us = strangMap(u).get(uid)!;
     const aIds = new Set(kettenIds(sa.get(strangId)));
+    // A's stages as the strip of the union holds them (a variant strip holds copies)
+    const eigene = new Set([...aIds].map((i) => (k.spuren.has(strangId) ? k.stufen.get(i) : undefined) ?? i));
     let anker: string | null = null;
     for (const st of ps.inserts ?? []) {
-      if (aIds.has(st.id)) { anker = st.id; continue; }
+      if (aIds.has(st.id)) { anker = k.spuren.has(strangId) ? k.stufen.get(st.id) ?? st.id : st.id; continue; }
       const belegt = new Set(alleInserts(u).filter((x) => x.insert.art === st.art).map((x) => x.insert.slot));
       const slot = Array.from({ length: MAX_INS[st.art] }, (_, i) => i + 1).find((n) => !belegt.has(n));
       if (slot === undefined) return kette(`all ${MAX_INS[st.art]} ${st.art} stages are used`);
@@ -177,7 +278,7 @@ function fuegeEin(u: Projekt, a: Projekt, p: Projekt): Karte | MixAblehnung {
       k.stufen.set(st.id, id);
       // after its anchor and after the stages other candidates already put there (they are the ones not in A's chain)
       let pos = anker === null ? 0 : kette_.findIndex((i) => i.id === anker) + 1;
-      while (pos < kette_.length && !aIds.has(kette_[pos].id)) pos++;
+      while (pos < kette_.length && !eigene.has(kette_[pos].id)) pos++;
       kette_.splice(pos, 0, neu);
       us.inserts = kette_;
     }
@@ -192,7 +293,8 @@ function bauePlatz(u: Projekt, p: Projekt, k: Karte): Projekt {
   const nr = (rid: string): number => (x.returns ?? []).find((r) => r.id === rid)?.nr ?? 0;
   for (const { strang, strangId } of alleStraenge(p)) {
     const ps = strang as Record<string, any>;   // eslint-disable-line @typescript-eslint/no-explicit-any
-    const t = xs.get(k.returns.get(strangId) ?? strangId) as Record<string, any> | undefined;   // eslint-disable-line @typescript-eslint/no-explicit-any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const t = xs.get(k.returns.get(strangId) ?? k.spuren.get(strangId) ?? strangId) as Record<string, any> | undefined;
     if (!t) continue;
     for (const f of ['fader_db', 'pan', 'mute', 'solo']) if (f in ps) t[f] = ps[f];
     for (const f of ['filter', 'eq', 'kill', 'fx']) { if (f in ps) t[f] = structuredClone(ps[f]); else if (strangId !== 'master') delete t[f]; }
@@ -209,6 +311,11 @@ function bauePlatz(u: Projekt, p: Projekt, k: Karte): Projekt {
       ziel.an = st.an; ziel.werte = structuredClone(st.werte);
       if (st.sc !== undefined) ziel.sc = st.sc; else delete ziel.sc;
     }
+  }
+  // the variant plays instead of its original: the original is silent in this place
+  for (const alt of k.spuren.keys()) {
+    const o = xs.get(alt) as Record<string, any>;   // eslint-disable-line @typescript-eslint/no-explicit-any
+    o.mute = true; o.solo = false;
   }
   return x;
 }
@@ -234,22 +341,31 @@ export function baueUnion(a: Projekt, kandidaten: readonly KandidatRoh[], probe:
   let u = structuredClone(a);
   const ablehnungen: (MixAblehnung | null)[] = [];
   const erlaubt: { i: number; p: Projekt; k: Karte }[] = [];
+  const varianten: { von: string; nach: string }[][] = [];
   kandidaten.forEach((c, i) => {
+    varianten.push([]);
     if (!c.ok) { ablehnungen.push(c.ablehnung); return; }
     const falsch = pruefeKandidat(a, c.p);
     if (falsch) { ablehnungen.push(ersterFehler(a, c.befehle, probe, falsch)); return; }
     const versuch = structuredClone(u);
-    const k = fuegeEin(versuch, a, c.p);
+    const k = fuegeEin(versuch, a, c.p, PLAETZE[i + 1] ?? String(i + 2));
     if ('grund' in k) { ablehnungen.push(k); return; }
+    const pdc = pdcZuLang(versuch);
+    if (pdc !== null) { ablehnungen.push(kette(`no room for the candidate in the union: ${pdc}`)); return; }
+    if (k.spuren.size) {
+      const f = pruefeFehler(versuch);
+      if (f !== null) { ablehnungen.push(kette(`no room for the instrument variant: ${f}`)); return; }
+    }
     const x = bauePlatz(versuch, c.p, k);
     if (vergleiche(versuch, x).betrifft_wiedergabe) { ablehnungen.push(nein('the place model differs from the union in more than controls')); return; }
     const n = platzZeilen(versuch, x).length;
     if (n > MIX_ZEILEN_MAX) { ablehnungen.push(nein(`switching to this candidate writes ${n} rows, at most ${MIX_ZEILEN_MAX}`)); return; }
     u = versuch;
+    varianten[i] = [...k.spuren].map(([von, nach]) => ({ von, nach }));
     ablehnungen.push(null);
     erlaubt.push({ i, p: c.p, k });
   });
   const modelle: (Projekt | null)[] = [structuredClone(u), ...kandidaten.map(() => null)];
   for (const e of erlaubt) modelle[e.i + 1] = bauePlatz(u, e.p, e.k);
-  return { u, modelle, ablehnungen, strukturNeu: vergleiche(a, u).betrifft_wiedergabe };
+  return { u, modelle, ablehnungen, strukturNeu: vergleiche(a, u).betrifft_wiedergabe, varianten };
 }

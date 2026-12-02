@@ -7,6 +7,7 @@
 //! unchanged. Latency is fixed by the sample rate chosen in `neu` (69 samples below 88 kHz, else 0) and does NOT depend
 //! on any band setting: the crate always runs the oversampler, so "all bands off" keeps the delay (spec D10).
 
+use eq_dsp::linear::{Entwerfer, Falter, LATENZ_LINEAR};
 use eq_dsp::{BandArt, BandEinstellung, DynModus, Dynamik, Eq, Kanal, Steilheit, BAENDER};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -248,5 +249,129 @@ pub unsafe extern "C" fn cypher_eq_block(h: *mut CypherEq, l: *mut f32, r: *mut 
 pub unsafe extern "C" fn cypher_eq_vergifte(h: *mut CypherEq) {
     if let Some(h) = h.as_mut() {
         h.gift = true;
+    }
+}
+
+// ---- Linear-phase stage (eq_dsp::linear): FIR 4096 slots, latency 2048, kernel designed off the audio thread ----------
+
+/// Real-time half of a linear-phase stage (one per stage). `cypher_eq_lin_neu` is its only allocator.
+pub struct CypherEqLin {
+    f: Falter,
+}
+
+/// Design half of a linear-phase stage, for ONE design thread. Allocates in `cypher_eq_lin_entwerfen`, never touches the
+/// callback's data except through the lock-free mailbox. Outlives its stage safely (they share the kernel pool).
+pub struct CypherEqLinEntwurf {
+    e: Entwerfer,
+}
+
+/// New linear-phase convolver: a pure delay of `cypher_eq_lin_latenz()` samples until a kernel is designed. Null on failure.
+#[no_mangle]
+pub extern "C" fn cypher_eq_lin_neu() -> *mut CypherEqLin {
+    catch_unwind(|| Box::into_raw(Box::new(CypherEqLin { f: Falter::neu() }))).unwrap_or(std::ptr::null_mut())
+}
+
+/// # Safety
+/// `h` from `cypher_eq_lin_neu` or null; not used afterwards (a design handle made from it stays valid).
+#[no_mangle]
+pub unsafe extern "C" fn cypher_eq_lin_frei(h: *mut CypherEqLin) {
+    if !h.is_null() {
+        let b = Box::from_raw(h);
+        let _ = catch_unwind(AssertUnwindSafe(move || drop(b)));
+    }
+}
+
+/// Design side for stage `h` at sample rate `fs`. Null for a null `h`, a non-finite or non-positive `fs`, or when the stage
+/// already has one (free that first).
+/// # Safety
+/// `h` valid or null.
+#[no_mangle]
+pub unsafe extern "C" fn cypher_eq_lin_entwurf_neu(h: *const CypherEqLin, fs: f64) -> *mut CypherEqLinEntwurf {
+    if !fs.is_finite() || fs <= 0.0 {
+        return std::ptr::null_mut();
+    }
+    match h.as_ref() {
+        Some(h) => catch_unwind(AssertUnwindSafe(|| match h.f.try_entwerfer(fs) {
+            Some(e) => Box::into_raw(Box::new(CypherEqLinEntwurf { e })),
+            None => std::ptr::null_mut(),
+        }))
+        .unwrap_or(std::ptr::null_mut()),
+        None => std::ptr::null_mut(),
+    }
+}
+
+/// # Safety
+/// `d` from `cypher_eq_lin_entwurf_neu` or null; not used afterwards.
+#[no_mangle]
+pub unsafe extern "C" fn cypher_eq_lin_entwurf_frei(d: *mut CypherEqLinEntwurf) {
+    if !d.is_null() {
+        let b = Box::from_raw(d);
+        let _ = catch_unwind(AssertUnwindSafe(move || drop(b)));
+    }
+}
+
+/// Design the kernel for `n` bands (the first 8 count; a band that is off or has a non-finite number is skipped) and hand it
+/// to the stage: it fades in at the callback's next 256-sample boundary, a newer one replaces one not taken yet. `prop_q` and
+/// `ausgang_db` as in `cypher_eq_setze_global` (a non-finite level counts as 0 dB). Allocates and takes a few milliseconds:
+/// design thread only. Returns 1 when published, 0 for a null handle or null `bands` with `n > 0`.
+/// # Safety
+/// `d` valid or null; `bands` null or valid for `n` bands; one thread per design handle.
+#[no_mangle]
+pub unsafe extern "C" fn cypher_eq_lin_entwerfen(d: *mut CypherEqLinEntwurf, bands: *const CypherEqBand, n: u32, prop_q: u8, ausgang_db: f64) -> u8 {
+    let Some(d) = d.as_mut() else { return 0 };
+    if bands.is_null() && n > 0 {
+        return 0;
+    }
+    let b: Vec<BandEinstellung> = if n == 0 { Vec::new() } else { std::slice::from_raw_parts(bands, n as usize).iter().map(|&c| c.into()).collect() };
+    catch_unwind(AssertUnwindSafe(|| d.e.entwerfen(&b, prop_q != 0, ausgang_db))).map_or(0, |_| 1)
+}
+
+/// 1 when a designed kernel is waiting for the callback to take it (0 for null).
+/// # Safety
+/// `h` valid or null.
+#[no_mangle]
+pub unsafe extern "C" fn cypher_eq_lin_kern_bereit(h: *const CypherEqLin) -> u8 {
+    h.as_ref().map_or(0, |h| h.f.kern_bereit() as u8)
+}
+
+/// Latency of every linear stage in samples, whatever the sample rate or bands (kernel centre plus block buffering).
+#[no_mangle]
+pub extern "C" fn cypher_eq_lin_latenz() -> u32 {
+    LATENZ_LINEAR as u32
+}
+
+/// State to zero (settings and kernels kept), no allocation: the core's NaN guard.
+/// # Safety
+/// `h` valid or null.
+#[no_mangle]
+pub unsafe extern "C" fn cypher_eq_lin_leeren(h: *mut CypherEqLin) {
+    if let Some(h) = h.as_mut() {
+        let _ = catch_unwind(AssertUnwindSafe(|| h.f.leeren()));
+    }
+}
+
+/// A new owner takes the stage: state to zero, the kernel in force becomes a pure delay and a kernel still waiting in the
+/// mailbox (designed for the old owner) is dropped. No allocation, no wait. Null is ignored.
+/// # Safety
+/// `h` valid or null.
+#[no_mangle]
+pub unsafe extern "C" fn cypher_eq_lin_neu_beginnen(h: *mut CypherEqLin) {
+    if let Some(h) = h.as_mut() {
+        let _ = catch_unwind(AssertUnwindSafe(|| h.f.neu_beginnen()));
+    }
+}
+
+/// `n` samples in place, any `n`; no allocation, no lock. Non-finite input counts as 0. Null handle or buffers, or a panic,
+/// leave the signal unchanged.
+/// # Safety
+/// `l`, `r` valid for `n` f32 and not overlapping.
+#[no_mangle]
+pub unsafe extern "C" fn cypher_eq_lin_block(h: *mut CypherEqLin, l: *mut f32, r: *mut f32, n: usize) {
+    if l.is_null() || r.is_null() || n == 0 {
+        return;
+    }
+    if let Some(h) = h.as_mut() {
+        let (l, r) = (std::slice::from_raw_parts_mut(l, n), std::slice::from_raw_parts_mut(r, n));
+        let _ = catch_unwind(AssertUnwindSafe(|| h.f.block(l, r)));
     }
 }

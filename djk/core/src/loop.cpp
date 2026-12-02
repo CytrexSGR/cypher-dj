@@ -29,7 +29,7 @@ std::unique_ptr<Loop> lade_loop(const std::string& ordner, std::string* fehler) 
   // MVP 2 Scheibe 3 (E3): beats; alte Dateien mit takte (bis Scheibe 2, Hörtest 27.09.) als beats = 4 · takte
   int beats = 0;
   if (j.contains("beats")) {
-    if (!j["beats"].is_number_integer() || !loop_beats_ok(j["beats"].get<int>())) return fail("beats nicht 1, 2, 4, 8, 16 oder 32");
+    if (!j["beats"].is_number_integer() || !loop_beats_ok(j["beats"].get<int>())) return fail("beats nicht 1..12, 14, 16, 18, 20, 22, 24, 28 oder 32");
     beats = j["beats"].get<int>();
   } else if (j.contains("takte")) {
     if (!j["takte"].is_number_integer() || !loop_takte_ok(j["takte"].get<int>())) return fail("takte (alt) nicht 1, 2, 4 oder 8");

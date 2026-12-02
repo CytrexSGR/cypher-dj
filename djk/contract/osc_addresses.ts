@@ -12,6 +12,7 @@ export const ADRESSEN = {
   '/k/tschuess': { typen: ',s', abschnitt: '4.1', richtung: 'an_kern', nurPruefmodus: false, felder: ['name'], bereiche: {} },
   '/k/willkommen': { typen: ',iihdds', abschnitt: '4.1', richtung: 'vom_kern', nurPruefmodus: false, felder: ['protokoll', 'generation', 'sample', 'beat', 'bpm', 'kern_version'], bereiche: {} },
   '/k/set/neu': { typen: ',hsd', abschnitt: '4.2', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'start_bpm'], bereiche: {} },
+  '/k/taktart': { typen: ',hsi', abschnitt: '4.2', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'beats'], bereiche: { beats: [2, 12] } },
   '/k/tempo/rampe': { typen: ',hsddd', abschnitt: '4.2', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'ab_beat', 'ziel_bpm', 'dauer_beats'], bereiche: { ziel_bpm: [60, 200], dauer_beats: [1.0, null] } },
   '/k/storno': { typen: ',hsh', abschnitt: '4.2', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'ziel_id'], bereiche: {} },
   '/k/teil': { typen: ',hssisddfiiss', abschnitt: '4.3', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'plan', 'teil', 'pfad', 'ab_beat', 'dauer_beats', 'nach', 'form', 'politik', 'gruppe', 'hoerschein'], bereiche: { teil: [0, null], dauer_beats: [0, null] } },
@@ -145,6 +146,7 @@ export interface Werte {
   '/k/tschuess': [name: string];
   '/k/willkommen': [protokoll: number, generation: number, sample: bigint, beat: number, bpm: number, kern_version: string];
   '/k/set/neu': [id: bigint, quelle: string, start_bpm: number];
+  '/k/taktart': [id: bigint, quelle: string, beats: number];
   '/k/tempo/rampe': [id: bigint, quelle: string, ab_beat: number, ziel_bpm: number, dauer_beats: number];
   '/k/storno': [id: bigint, quelle: string, ziel_id: bigint];
   '/k/teil': [id: bigint, quelle: string, plan: string, teil: number, pfad: string, ab_beat: number, dauer_beats: number, nach: number, form: number, politik: number, gruppe: string, hoerschein: string];
@@ -275,7 +277,7 @@ export const POLITIK = { musik: 0, zustand: 1, raster: 2, takt: 3 } as const;
 export const POLITIK_TEIL = { musik: 0, zustand: 1 } as const;
 export const FORM = { linear: 0, s_kurve: 1 } as const;
 export const RASTER_BEATS = [0.25, 1, 4, 16, 32] as const;
-export const FX_BEATS = [0.25, 0.5, 1, 2, 4, 8, 16] as const;
+export const FX_BEATS = [0.25, 0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16] as const;
 export const FX_KANAL = ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'master'] as const;
 export const FX_KANAL_12 = ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'master'] as const;
 export const FX_KANAL_3 = ['deck/1', 'deck/2', 'pad/1', 'pad/2'] as const;

@@ -354,6 +354,20 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
       return;
     }
     einreihen(b);
+  } else if (a->pfad == v::k_taktart.pfad) {  // time signature phase 2: the range is checked here and again in the callback
+    namespace f = v::feld::k_taktart;
+    namespace g = v::bereich::k_taktart;
+    Befehl b{};
+    b.art = Befehl::TAKTART;
+    b.id = m.werte[f::id].h;
+    kopiere(b.quelle, m.werte[f::quelle].s, sizeof b.quelle);
+    const int64_t beats = m.werte[f::beats].i;
+    if (!(beats >= g::beats_min && beats <= g::beats_max)) {
+      quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
+      return;
+    }
+    b.nr = (int32_t)beats;
+    einreihen(b);
   } else if (a->pfad == v::k_tempo_rampe.pfad) {
     namespace f = v::feld::k_tempo_rampe;
     namespace g = v::bereich::k_tempo_rampe;

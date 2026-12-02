@@ -534,8 +534,11 @@ mix_runde {aktion: "ende"}
 
 Allowed in a candidate: values and on/off of existing stages, send levels, faders, pan, hall and delay values; adding an insert stage
 (`komp`, `eq`, `saett`, `lim`, `utility`, `gate`, `mb`, `trans`, `bild`, `bk`) to a track, group, return or the master; adding a return
-with sends to it. Refused per candidate, with a reason: removing or reordering stages, notes, clips, patterns, tempo, routing,
-instrument or knob changes (`nicht_vorhoerbar`); a union chain over five stages or an exhausted pool (`kette_voll`); a control that an
+with sends to it; swapping the instrument of an instrument track (`spur_aendern` with `geraet`: another Baukasten graph, a preset, other knob
+values of the device, the kit of a kit track), which the studio plays as a copy of the track, so the place sounds the other instrument at the
+loudness of A and a pick writes exactly the device change. Refused per candidate, with a reason: removing or reordering stages, notes, clips,
+patterns, tempo, routing, a host instrument or an instrument that a stage of another strip is keyed to or that a follower listens to (`nicht_vorhoerbar`); a union chain over
+five stages, an exhausted pool or no room for the copy of the track (`kette_voll`); a control that an
 automation lane drives (`automation`); a host plugin stage or a row of a stream track (`nicht_vorhoerbar`); a command the project
 refuses (`befehl_fehler`). A refused candidate leaves the others standing.
 

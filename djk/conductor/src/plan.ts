@@ -30,9 +30,9 @@ export interface MenschenPlan { spielart?: string; hoerschein?: string; grund: s
 
 export class FormFehler extends Error {}
 
-// §10: ab_beat = (ab_takt − 1)·4 + (ab_schlag − 1), dauer_beats = dauer_takte·4. Den Plan-Hörschein verteilt
+// §10: ab_beat = (ab_takt − 1)·n + (ab_schlag − 1), dauer_beats = dauer_takte·n (n = Schläge je Takt, Vorgabe 4). Den Plan-Hörschein verteilt
 // setzeHoerschein (braucht den Spiegel), Gruppe und Politik vergibt coupling.ts.
-export function ausMenschenform(e: MenschenPlan, id: string, quelle: string): Plan {
+export function ausMenschenform(e: MenschenPlan, id: string, quelle: string, n = 4): Plan {
   const teile: ReglerTeil[] = e.teile.map((t, nr) => {
     if (t.art === 'rampe' && !(typeof t.dauer_takte === 'number' && t.dauer_takte > 0)) {
       throw new FormFehler(`Teil ${nr}: rampe braucht dauer_takte > 0 (§10)`);
@@ -41,8 +41,8 @@ export function ausMenschenform(e: MenschenPlan, id: string, quelle: string): Pl
       throw new FormFehler(`Teil ${nr}: setze hat keine dauer_takte (§10)`);
     }
     return {
-      nr, art: 'regler', pfad: t.regler, ab_beat: (t.ab_takt - 1) * 4 + ((t.ab_schlag ?? 1) - 1),
-      dauer_beats: t.art === 'rampe' ? (t.dauer_takte as number) * 4 : 0, nach: t.nach, form: 0, politik: 0,
+      nr, art: 'regler', pfad: t.regler, ab_beat: (t.ab_takt - 1) * n + ((t.ab_schlag ?? 1) - 1),
+      dauer_beats: t.art === 'rampe' ? (t.dauer_takte as number) * n : 0, nach: t.nach, form: 0, politik: 0,
       gruppe: '', hoerschein: '',
     };
   });

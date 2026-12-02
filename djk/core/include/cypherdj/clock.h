@@ -56,9 +56,13 @@ class Karte {
   int n_ = 0;
 };
 
-// §1.1: Takt-Nr, Schlag im Takt, Phrase-Nr (1-basiert, nur 4/4).
+// §1.1: Takt-Nr, Schlag im Takt, Phrase-Nr (1-basiert; 4/4 or, with the n overloads, n beats per bar).
 inline int64_t takt_nr(double beat) { return (int64_t)std::floor(beat / 4.0) + 1; }
 inline int schlag_im_takt(double beat) { return (int)std::floor(beat - 4.0 * std::floor(beat / 4.0)) + 1; }
 inline int64_t phrase_nr(double beat) { return (int64_t)std::floor(beat / 32.0) + 1; }
+// Time signature phase 2: the same for bars of n beats (2..12), counted from core beat 0; a phrase is 8 bars. n = 4 gives the functions above.
+inline int64_t takt_nr(double beat, int n) { return (int64_t)std::floor(beat / (double)n) + 1; }
+inline int schlag_im_takt(double beat, int n) { return (int)std::floor(beat - (double)n * std::floor(beat / (double)n)) + 1; }
+inline int64_t phrase_nr(double beat, int n) { return (int64_t)std::floor(beat / (8.0 * (double)n)) + 1; }
 
 }  // namespace cdj

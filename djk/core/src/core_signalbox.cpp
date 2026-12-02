@@ -304,7 +304,7 @@ void Kern::audio(int64_t n0, int n) {
 }
 
 // Ohr (§6.2): je Block ein Datensatz je vollendetem 48-Sample-Fenster, für alle 16 Kanäle. Belegt heißt: Slot 0, 1 Deck geladen oder gereicht, Slot 2, 3 Deck
-// geladen; Streams, Produktions-Dienst, Container C, D, master, cue immer; Slot 11 nie (K9, Belegung siehe unten). Der Master-Analysator
+// geladen; Streams, Produktions-Dienst, Container C, D, master, cue immer (K9, Belegung siehe unten). Der Master-Analysator
 // (immer belegt) bestimmt die Fenster; leere Kanäle schreiben Nullen, damit ihre Fenster bündig liegen, sobald sie
 // belegt werden. Echtzeit: keine Allokation, kein I/O.
 void Kern::huellen_block(int64_t s0, int m, const float* cue_l, const float* cue_r) {
@@ -323,24 +323,27 @@ void Kern::huellen_block(int64_t s0, int m, const float* cue_l, const float* cue
   const float* l[HK];
   const float* r[HK];
   // K9 (D-K9): the 16 slots keep their place by today's name. 0, 1 = containers A, B (strip tap); 2, 3 = the raw buffers of players 3, 4 (deck/3, deck/4); 4..6 = streams 1..3;
-  // 7 = the production service (hidden strip); 8..10 = streams 5..7; 11 = zero; 12, 13 = containers C, D (pad/1, pad/2); 14 = master; 15 = cue.
+  // 7 = the production service (hidden strip); 8..10 = streams 5..7; 11 = stream 9; 12, 13 = containers C, D (pad/1, pad/2); 14 = master; 15 = cue.
+  // Stream n reads strom_l[n - 1]. Until 2026-12-01 slots 8..10 read strom_l[c - 3], i.e. streams 6..8 (measured: slot 8 carried erz/6, erz/5 was in no slot);
+  // stream 10 has no slot (the ring has 16). The table is published as huellen_slots in kern-faehigkeiten.json, the page server reads it from there.
   for (int c = 0; c < HK; ++c) {
     // ADR 038: a container channel is also occupied while a group of the playback leads into it (a SEQ deck on an empty deck): the ear reads it behind /hoeren
     if (c < 2) belegt[c] = decks_->deck[c].geladen() || deck_gereicht(c);
     else if (c < 4) belegt[c] = decks_->deck[c].geladen();
-    else if (c <= 10) belegt[c] = true;   // streams and the production service
-    else if (c == 11) belegt[c] = false;
-    else belegt[c] = true;                // containers C, D, master, cue: always
+    else belegt[c] = true;                // streams, the production service, containers C, D, master, cue: always
   }
   for (int c = 0; c < HK; ++c) {
     const float* ql = nullptr;
     const float* qr = nullptr;
+    int bk_strom = -1;   // stream buffer index of a Baukasten stream slot (CDJ_HUELLEN_STROM_SLOTS), else -1
+#define CDJ_X_SLOT(strom, slot) if (c == (slot)) bk_strom = (strom) - 1;
+    CDJ_HUELLEN_STROM_SLOTS(CDJ_X_SLOT)
+#undef CDJ_X_SLOT
     if (c < 2) { ql = mixer_->kanalzug(c).abgriff(0); qr = mixer_->kanalzug(c).abgriff(1); }
     else if (c < 4) { ql = quell_.player_l[c]; qr = quell_.player_r[c]; }
     else if (c <= 6) { ql = quell_.strom_l[c - 4]; qr = quell_.strom_r[c - 4]; }
     else if (c == 7) { ql = mixer_->kanalzug(Mixer::PRODUKTION_ZUG).abgriff(0); qr = mixer_->kanalzug(Mixer::PRODUKTION_ZUG).abgriff(1); }
-    else if (c <= 10) { ql = quell_.strom_l[c - 3]; qr = quell_.strom_r[c - 3]; }
-    else if (c == 11) { ql = cue_l; qr = cue_r; }   // never read (not occupied)
+    else if (bk_strom >= 0) { ql = quell_.strom_l[bk_strom]; qr = quell_.strom_r[bk_strom]; }   // 8..11 = streams 5, 6, 7, 9
 #ifdef CYPHERDJ_MUTATION_HUELLE_SLOT_C_VERTAUSCHT
     else if (c <= 13) { ql = mixer_->kanalzug(15 - c).abgriff(0); qr = mixer_->kanalzug(15 - c).abgriff(1); }   // C and D swapped
 #else

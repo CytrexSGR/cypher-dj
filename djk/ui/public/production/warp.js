@@ -48,12 +48,12 @@ const QUELLE_TEXT = { takte: 'from bars', mediathek: 'from library BPM', werksta
 export function warpAnzeige(clip, analyse = null) {
   const w = clip?.art === 'audio' ? clip.warp : null;
   const analysiert = analyse === 'wartet' || analyse === 'laeuft';
-  if (!w) return { vorhanden: false, an: false, modus: '', herkunft: '', downbeatFrage: false, bpm: null, spanne: null, markerZahl: 0, analysiert };
+  if (!w) return { vorhanden: false, an: false, modus: '', herkunft: '', downbeatFrage: false, bpm: null, spanne: null, markerZahl: 0, analysiert, ziel: 'material' };
   const t = warpTempo(w.marker);
   return {
     vorhanden: true, an: w.an === true, modus: MODUS_TEXT[w.modus] ?? w.modus, herkunft: QUELLE_TEXT[w.quelle] ?? w.quelle,
     downbeatFrage: w.eins_unsicher === true, bpm: t ? t.mittel : null, spanne: t && t.max - t.min >= 0.5 ? `${rund(t.min)}–${rund(t.max)}` : null,
-    markerZahl: w.marker.length, analysiert,
+    markerZahl: w.marker.length, analysiert, ziel: w.ziel === 'anschlag' ? 'anschlag' : 'material',
   };
 }
 // ganze BPM ohne Nachkommastellen, sonst zwei
@@ -139,4 +139,15 @@ export function beatsFeldAnsicht(clip) {
 export function beatsAenderung(clip, name, wert) {
   const feld = BEATS_FELDER.find((f) => f[0] === name)?.[1];
   return feld ? beatsBefehl(clip, feld, wert) : { fehler: `unknown field ${name}` };
+}
+
+// Warp target per clip: 'material' (as in the material, the default, the markers play as stored) or 'anschlag' (on the hit: the markers snap to the attacks of the source).
+// The server stores only 'anschlag' (material removes the field); the check there stays authoritative.
+export const ZIEL_WERTE = ['material', 'anschlag'];
+export function zielBefehl(clip, wert) {
+  const w = clip?.art === 'audio' ? clip.warp : null;
+  if (!w) return { fehler: 'That clip has no warp yet' };
+  if (!ZIEL_WERTE.includes(wert)) return { fehler: `unknown warp target ${wert}` };
+  if (warpAnzeige(clip).ziel === wert) return { befehl: null };
+  return { befehl: { befehl: 'warp_setzen', clip_id: clip.id, ziel: wert }, label: wert === 'anschlag' ? 'Warp on the hit' : 'Warp as in the material' };
 }

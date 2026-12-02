@@ -110,7 +110,7 @@ void Kern::einsortieren_arr(const Befehl& c, double beat0) {
 #ifdef CYPHERDJ_MUTATION_REC_VORZAEHLER_NICHT_GEREICHT
       const int vorzaehl_beats = 0;   // mutation (S4a.4): the count-in of the run never reaches Arrangement::start
 #else
-      const int vorzaehl_beats = aufnahme_.status() == 2 && arr_->status() == ArrStatus::steht ? 4 * aufnahme_.vorzaehler() : 0;
+      const int vorzaehl_beats = aufnahme_.status() == 2 && arr_->status() == ArrStatus::steht ? takt_beats_ * aufnahme_.vorzaehler() : 0;
 #endif
       if (!arr_->start(c.ab_beat, c.politik, ist_cypher(c.quelle), sample_, vorhalt, zyklus_n_, k, vorzaehl_beats))
         return ab("nicht_geladen");

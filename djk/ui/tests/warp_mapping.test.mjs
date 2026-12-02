@@ -104,8 +104,8 @@ test('Auto-Warp: Loop mit Takten, Track mit BPM, One-Shot nie, ohne Tempo ein Hi
 
 test('warpAnzeige: Schalter, Herkunft, downbeat?, Tempo (Mittel), Spanne und Markerzahl erst ab drei Markern, analysing', () => {
   const clip = { art: 'audio', warp: { an: true, modus: 'repitch', quelle: 'mediathek', eins_unsicher: true, marker: [[0, 0], [3.84, 8]] } };
-  assert.deepEqual(js.warpAnzeige(clip), { vorhanden: true, an: true, modus: 'RE-PITCH', herkunft: 'from library BPM', downbeatFrage: true, bpm: 125, spanne: null, markerZahl: 2, analysiert: false });
-  assert.deepEqual(js.warpAnzeige({ art: 'audio' }), { vorhanden: false, an: false, modus: '', herkunft: '', downbeatFrage: false, bpm: null, spanne: null, markerZahl: 0, analysiert: false });
+  assert.deepEqual(js.warpAnzeige(clip), { vorhanden: true, an: true, modus: 'RE-PITCH', herkunft: 'from library BPM', downbeatFrage: true, bpm: 125, spanne: null, markerZahl: 2, analysiert: false, ziel: 'material' });
+  assert.deepEqual(js.warpAnzeige({ art: 'audio' }), { vorhanden: false, an: false, modus: '', herkunft: '', downbeatFrage: false, bpm: null, spanne: null, markerZahl: 0, analysiert: false, ziel: 'material' });
   assert.equal(js.warpAn(clip), true); assert.equal(js.warpAn({ art: 'audio', warp: { ...clip.warp, an: false } }), false); assert.equal(js.warpAn({ art: 'midi' }), false);
   // Karte: erstes Segment 120 BPM, dann 130, 126; Mittel = Beats durch Zeit vom ersten bis letzten Marker (nicht das erste Segment)
   const karte = { art: 'audio', warp: { an: true, modus: 'complex', quelle: 'werkstatt', marker: [[0.5, -2], [1.0, -1], [1.4615384615384615, 0], [1.9375, 1]] } };

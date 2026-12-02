@@ -11,8 +11,8 @@ function reihe(n, amp, low = (i) => amp(i) * 0.5) {
 const hol = async (url, q) => { const r = await fetch(`${url}/oszi${q}`); return { code: r.status, j: await r.json() }; };
 
 test('oszi route: the channel list is exactly what the kern writes into the ring', () => {
-  assert.deepEqual(Object.keys(OSZI_KANAELE), ['deck/1', 'deck/2', 'deck/3', 'deck/4', 'erz/1', 'erz/2', 'erz/3', 'erz/4', 'pad/1', 'pad/2', 'master', 'cue']);
-  assert.deepEqual(Object.values(OSZI_KANAELE), [0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15]);
+  assert.deepEqual(Object.keys(OSZI_KANAELE), ['deck/1', 'deck/2', 'deck/3', 'deck/4', 'erz/1', 'erz/2', 'erz/3', 'erz/4', 'erz/5', 'erz/6', 'erz/7', 'erz/9', 'pad/1', 'pad/2', 'master', 'cue']);
+  assert.deepEqual(Object.values(OSZI_KANAELE), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
 });
 
 test('oszi route: errors are clear (unknown channel, sek out of range, ring without data) and a channel answers with its measurements', async (t) => {

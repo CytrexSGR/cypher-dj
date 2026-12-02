@@ -173,6 +173,7 @@ export class Oberflaeche {
   private deckRaster(...a: Parameters<typeof RS.deckRaster>) { return RS.deckRaster.call(this, ...a); }
   private hoerenAus(...a: Parameters<typeof RS.hoerenAus>) { return RS.hoerenAus.call(this, ...a); }
   private osziAus(...a: Parameters<typeof RS.osziAus>) { return RS.osziAus.call(this, ...a); }
+  private ohrTakteAus(...a: Parameters<typeof RS.ohrTakteAus>) { return RS.ohrTakteAus.call(this, ...a); }
   private analyseLiveAus(...a: Parameters<typeof RS.analyseLiveAus>) { return RS.analyseLiveAus.call(this, ...a); }
   private analysePegelAus(...a: Parameters<typeof RS.analysePegelAus>) { return RS.analysePegelAus.call(this, ...a); }
   private hoerscheinTakt(...a: Parameters<typeof RS.hoerscheinTakt>) { return RS.hoerscheinTakt.call(this, ...a); }
@@ -277,6 +278,7 @@ export class Oberflaeche {
       this.generation = g;
     }
     if (d.adresse === '/k/willkommen' && alteGeneration === null) this.fragGraphen('start');   // Baukasten S16: first contact
+    if (d.adresse === '/takt') this.lerneKernTaktart(Number(f.takt), Number(f.beat));   // time signature phase 2: what the core counts after a restart of this server
     if (d.adresse === '/e/graph') this.merkeGraph(String(f.kanal), String(f.name));   // Baukasten S16: the kern's word
     if (d.adresse === '/e/regler') {
       this.stand.regler[f.pfad as string] = f.wert as number;
@@ -345,6 +347,7 @@ export class Oberflaeche {
     if (neuerKern || gebremst) this.fahrtEnde.clear();                 // Plan Glanz 1.2: ob ein gebremster Start den Beat auf 0 setzt, ist ungeprüft
     if ((neuerKern || gebremst) && Object.keys(this.stand.graphen_geladen).length) this.setzeGraphenGeladen({});   // S12: the kern keeps no graph over a restart
     if (neuerKern || gebremst) { this.graphenVomKernMs = null; this.fragGraphen('neustart'); }   // Baukasten S16: ask the new kern
+    if (neuerKern || gebremst) { this.letzteKernTaktart = 4; this.kernTaktartBekannt = true; this.meldeTaktartAnKern(); }   // time signature phase 2: the new kern counts 4, a 3/4 project tells it again
     if (neuerKern || gebremst || erstkontakt || NEUSTART_STAND_ADRESSEN.has(d.adresse)) this.merkeNeustartStand();   // t_7f487235
     if (neuerKern || gebremst) this.insGr = {};   // 1.10 slice 4a: a new kern starts without a stage running
     if (d.adresse === '/e/ins_gr' && typeof f.kanal === 'string' && Number.isFinite(Number(f.gr_db))) this.insGr[f.kanal] = { db: Number(f.gr_db), t: Date.now() };
@@ -406,7 +409,6 @@ export class Oberflaeche {
   // FX3 (the remix insert on fx/3) takes every source channel of the mixer and never the master.
   private static readonly FX_ZUWEISUNG_KANAL = ['deck/1', 'deck/2', 'deck/3', 'deck/4', 'erz/1', 'erz/2', 'erz/3', 'pad/1', 'pad/2', 'master'];
   private static readonly FX3_ZUWEISUNG_KANAL = ['deck/1', 'deck/2', 'deck/3', 'deck/4', 'erz/1', 'erz/2', 'erz/3', 'erz/4', 'erz/5', 'erz/6', 'erz/7', 'erz/8', 'pad/1', 'pad/2'];
-  private static readonly FX_BEATS = [0.25, 0.5, 1, 2, 4, 8, 16];
   private fx(...a: Parameters<typeof GF.fx>) { return GF.fx.call(this, ...a); }
   private merkeGraph(...a: Parameters<typeof GF.merkeGraph>) { return GF.merkeGraph.call(this, ...a); }
   private fragGraphen(...a: Parameters<typeof GF.fragGraphen>) { return GF.fragGraphen.call(this, ...a); }
@@ -527,8 +529,12 @@ export class Oberflaeche {
   private warteBisAb(...a: Parameters<typeof RG.warteBisAb>) { return RG.warteBisAb.call(this, ...a); }
   private proTakt(...a: Parameters<typeof RG.proTakt>) { return RG.proTakt.call(this, ...a); }
   private letzteTaktart = 4;
+  private letzteKernTaktart = 4;   // the meter last sent to the core (/k/taktart): the core counts 4 until told, and again after it restarts
+  private kernTaktartBekannt = false;   // the meter the core counts is known: told by this server, or learned from its first /takt (lerneKernTaktart); a new generation counts 4
   private taktartVeroeffentlicht = false;
   private meldeTaktart(...a: Parameters<typeof RG.meldeTaktart>) { return RG.meldeTaktart.call(this, ...a); }
+  private meldeTaktartAnKern(...a: Parameters<typeof RG.meldeTaktartAnKern>) { return RG.meldeTaktartAnKern.call(this, ...a); }
+  private lerneKernTaktart(...a: Parameters<typeof RG.lerneKernTaktart>) { return RG.lerneKernTaktart.call(this, ...a); }
   // Strand 7 task 2.3: the live harmony lane; its file goes into every stream folder like the meter. The bars come from the master clock.
   private readonly harmonie = new LiveHarmonie({ ordner: () => ALLE_STROEME.map((st) => this.musterOrdner(st)),
     fehler: (ordner, e) => this.opt.log?.({ typ: 'harmonie_datei_fehler', ordner, text: e.message }) });

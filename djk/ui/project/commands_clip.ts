@@ -337,6 +337,8 @@ export const CLIP = {
     if (a.transpose_st !== undefined) neu.transpose_st = a.transpose_st;
     if (a.detune_ct !== undefined) neu.detune_ct = a.detune_ct;
     if (a.beats !== undefined) neu.beats = structuredClone(a.beats) as Warp['beats'];
+    // grid target: 'anschlag' is stored, 'material' (the default) removes the field, so a file that never used the switch stays as it was
+    if (a.ziel !== undefined) { if (a.ziel === 'material') delete neu.ziel; else neu.ziel = a.ziel as Warp['ziel']; }
     const f = warpPruefung(neu);
     if (f) ab(f.grund, f.text);
     clip.warp = neu;

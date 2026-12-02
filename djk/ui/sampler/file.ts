@@ -307,8 +307,17 @@ export function ersterTon(daten: Float32Array): number {
 /** `Ordner.dateiMaxFrames` or the 60 s limit of the sampler block. */
 const grenze = (o: Ordner): number => o.dateiMaxFrames ?? MAX_SCHNITT_FRAMES;
 
+/** The tempo a factory loop names in its file name ("Break Scatty 174 bpm.wav", "Break_174_BPM.wav", "BPM 174.wav"): 40..300 BPM, else null. */
+export function bpmAusName(pfad: string): number | null {
+  const name = path.basename(pfad), zahl = '(\\d{2,3}(?:\\.\\d{1,2})?)';
+  // the number in front of the word ("174 bpm", "174_BPM", "174bpm") or behind it ("BPM 174", "bpm_174"); space, underscore and dash separate
+  const m = new RegExp(`(?<![\\d.])${zahl}[\\s_-]*bpm(?![a-z])`, 'i').exec(name) ?? new RegExp(`(?<![a-z])bpm[\\s_-]*${zahl}(?![\\d.]?\\d)`, 'i').exec(name);
+  const b = m ? Number(m[1]) : NaN;
+  return b >= 40 && b <= 300 ? b : null;
+}
+
 /** The audio of `<root name>/<rel>` as a cut source: decoded, leading silence trimmed, at most 60 s (`zu_lang`, nothing is cut off silently; a file that is
- *  longer than the limit plus 2 s is refused before its end is decoded), not silent (`format_falsch`). `bpm` is `o.tempo` (default 120), `beats` the length
+ *  longer than the limit plus 2 s is refused before its end is decoded), not silent (`format_falsch`). `bpm` is `o.tempo`, else the one in the file name (`bpmAusName`), else 120; `beats` the length
  *  at that tempo rounded to 1/8 beat, at least 1/8. */
 export function ladeDatei(ref: string, o: Ordner = {}): QuellAudio {
   const i = ref.indexOf('/');
@@ -332,7 +341,7 @@ export function ladeDateiPfad(pfad: string, o: Ordner = {}): QuellAudio {
   if (roh.length / 2 >= deckel || frames > max) {
     throw new SchnittFehler(422, 'zu_lang', `${path.basename(pfad)} is longer than ${Math.round(max / SR * 10) / 10} s; the sampler block holds at most that much`);
   }
-  const tempo = o.tempo ?? 120;
+  const tempo = o.tempo ?? bpmAusName(pfad) ?? 120;
   const beats = Math.max(0.125, Math.round(frames / SR * tempo / 60 * 8) / 8);
   return { daten: roh.slice(start * 2), frames, bpm: tempo, beats, name: dateiName(pfad), pfad, start_frames: start };
 }
