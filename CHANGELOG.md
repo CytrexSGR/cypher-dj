@@ -30,7 +30,7 @@ builds cypher-dj.
 - Dock: the TRACKS, GROUPS and EFFECTS rows fade out at the MASTER column, so a cut card reads as "more to the
   right" instead of looking covered.
 
-**Measured, not shipped**
+**Measured, not shipped (content model, ARA stage 4)**
 - Chords from stems and song sections from stem presence were each measured on a fresh set of tracks; the verdict
   for both was not to ship them.
 
@@ -39,7 +39,7 @@ instance and not yet heard.
 
 ## 2026-12-02, evening, thirty-fourth update (source only, no new package)
 
-**Content model**
+**Content model (ARA)**
 - One content store per audio source (by its sha256), in the terms of ARA: tempo, beats, bars, key, chords and
   tuning, each with a grade (detected, adjusted, confirmed). Corrections live in their own file beside the detected
   layer, sit on the source-second axis and survive a new analysis.
@@ -240,7 +240,7 @@ instance and not yet heard.
 **Jam (STUDIO, LAB)**
 - Jam in STUDIO: a track of a loop workbench module can play Strudel text. A pattern field above the notes takes the text, a change lands on the next bar line, and a REST key silences a track while its text stays. A jam head shows the take, the bar and what is pending. Scenes save what every track plays and launch it on the next bar; they are renamed from the context menu. Every take is written down with the label and the writer of each change. Marked LAB: not yet tried on a running studio by a person.
 - A jam can become a song draft: TO PRODUCTION builds a new production project from a take or from a scene order. Every track plays what it played, from the bar it played it; every scene is a marker; every clip that came from a pattern keeps its text and can be regenerated in PRODUCTION. The agent does it with `jam {nach_produktion: true}` (the last take, or `take`, or `szenen` with `takte`, an entry may be `{szene, takte}` for its own length) and reads the takes with `jam {takes: true}`. The jam keeps playing; opening the draft switches the project. A section that enters in the middle of a loop becomes a short head clip plus the loop, so held notes stay whole. Tempo changes inside the take and fader moves are not carried over yet.
-- New tool `jam` in the MCP server (121 tools now): read the module, create one, add tracks, write a pattern, rest a track, save and launch scenes, stop. New skill `djk-jam`, shipped with the other skills and the Hermes profile. A track the human has touched by hand is refused with `handarbeit_vorhanden` until they say otherwise.
+- New tool `jam` in the MCP server (<!-- zahl:hand_werkzeuge -->121<!-- /zahl --> tools now): read the module, create one, add tracks, write a pattern, rest a track, save and launch scenes, stop. New skill `djk-jam`, shipped with the other skills and the Hermes profile. A track the human has touched by hand is refused with `handarbeit_vorhanden` until they say otherwise.
 
 **Agent**
 - A profile for Hermes Agent, `music` (`hermes/`): one script installs an agent that plays and produces in the studio with the model of your choice. It carries the studio's MCP server, the skills and a short operating manual with a glossary of the German tool names, and it has no shell and no file access.
