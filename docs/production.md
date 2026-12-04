@@ -145,9 +145,9 @@ the transport stands, but it is not sample exact like the other targets.
 ## MIDI FX
 
 An instrument track can carry a MIDI FX chain between its notes and its instrument. The strip sits above the front panel in the
-device view of a track (RB-338, Cypher Modular instrument, Surge XT) and has the sections Arp, Chord, Scale, Velocity, Chance
-and Seed. A section is on when you set it; On/Off switches the whole chain without losing the settings. The order is fixed:
-Chord, Scale, Arp, Velocity, Chance.
+device view of a track (RB-338, Cypher Modular instrument, Surge XT) and has the sections Arp, Chord, Scale, Velocity, Chance,
+Groove and Seed. A section is on when you set it; On/Off switches the whole chain without losing the settings. The order is fixed:
+Chord, Scale, Arp, Velocity, Chance, Groove.
 
 Every note the track plays goes through the chain: clip notes, the keys you play on a keyboard or controller, notes the agent
 writes, and the offline render (freeze, bounce, export), which runs the same core, so the export sounds like the playback.
@@ -174,6 +174,12 @@ every note at that value instead. Random (0 to 64) adds a random amount of up to
 **Chance.** Each note plays with the given probability in percent (100 means always). Without the arpeggiator the draw is made
 per key, and a key that does not sound has no note off to wait for. With the arpeggiator the draw is made per step: a skipped step is silent, and the pattern
 still moves on to the next position.
+
+**Groove.** The last stage of the chain. Swing (50 to 75 percent) delays the off-beats of the Grid, 1/8 or 1/16; 50 is straight.
+A note between two grid points moves in proportion, and every note keeps its length. Humanise (0 to 20 ms) moves each note late by a
+small amount that is the same on every playback and in the export; it never moves a note early, so the track sits a few
+milliseconds behind the others. Groove moves clip notes and arpeggiator notes alike. It is not the Humanise of the piano roll, which
+changes the notes themselves; this one only shifts when they sound.
 
 **Seed.** Random pattern, Random velocity and Chance draw from the seed, the track and the step number, so a playback, a rerun
 and the export play the same. A new seed gives a new draw.

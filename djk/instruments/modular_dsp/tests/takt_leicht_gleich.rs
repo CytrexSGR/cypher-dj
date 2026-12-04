@@ -401,10 +401,43 @@ fn zufall_nach_taktsprung() {
     }
 }
 
+/// The random LFO advances at its wrap only: jumps (also to just below the current phase, where a stale per-instance phase would
+/// miss the wrap), tempo changes and resets in the middle of a block, all three LFOs random on different speeds, 1 to 3 voices.
+#[test]
+fn zufall_nur_am_umlauf_bitgleich() {
+    let (ref_json, leicht) = (referenz_json(), leicht_json());
+    let bps = 128.0 / 60.0 / SR as f64;
+    for stimmen in [1usize, 2, 3] {
+        let mut e = raster(note60, 4000);
+        // beat after the first 20_000 samples is about 0.89 of a beat: the 1/8 LFO (0.125 beats) wraps every 3516 samples
+        e.push(Ereignis::Takt { sample: 20_000, beat0: 3.99, bps });
+        e.push(Ereignis::Takt { sample: 20_001, beat0: 3.97, bps }); // backwards by a hair: a wrap on the fast speeds
+        e.push(Ereignis::Takt { sample: 33_333, beat0: 3.97, bps: bps * 1.7 }); // tempo change
+        e.push(Ereignis::Takt { sample: 41_000, beat0: 0.01, bps: bps * 0.5 }); // slower, jump back
+        e.push(Ereignis::Takt { sample: 55_555, beat0: 1.5, bps: bps * 3.0 });
+        e.push(Ereignis::Takt { sample: 55_556, beat0: 0.0, bps }); // out and back within two samples
+        e.push(Ereignis::Zuruecksetzen { sample: 70_000 });
+        e.push(Ereignis::Takt { sample: 70_001, beat0: 9.0, bps });
+        // random waves (wave position 4) on the speeds 1/32, 1/4, 1/2 bar, 1 bar, 4 bars
+        let r = vec![
+            (30, opt(0, 8)), (31, opt(4, 5)), (32, opt(1, 8)), (33, 1.0),
+            (34, opt(2, 8)), (35, opt(4, 5)), (36, opt(0, 8)), (37, 0.6),
+            (38, opt(5, 8)), (39, opt(4, 5)), (40, opt(2, 8)), (41, -0.8),
+            (9, 0.6),
+        ];
+        let mut s = szene("zufall-umlauf-bitgleich", r, e);
+        s.stimmen = stimmen;
+        let a = render(&ref_json, &s, BLOCK_2S);
+        let b = render(&leicht, &s, BLOCK_2S);
+        assert_eq!(max_abstand(&a, &b), 0.0, "stimmen {stimmen}");
+    }
+}
+
 #[test]
 fn takt_schritt_bleibt_klein() {
     let g = std::mem::size_of::<baukasten_dsp::programm::Schritt>();
-    assert!(g <= 5424, "size_of::<Schritt>() = {g}");
+    // 6832 since the Sampler step carries a second release read path per voice (`rel2`, 16 voices inline in Schritt::Sampler, 5424 before)
+    assert!(g <= 6832, "size_of::<Schritt>() = {g}");
 }
 
 /// The demo graph is what `build_bar.py --leicht` writes today (skipped when python3 is missing).

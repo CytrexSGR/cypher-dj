@@ -28,7 +28,7 @@ import {
 } from '../../project/sound_runde_contract.ts';
 import {
   ausgleichDb, baumGilt, bildVon, gewaehlteStationen, hoerDiff, leiserRestDb, merkmale, platzA, stationImDeckel, stammbaumNachStation,
-  einsatzZurueck, stammbaumZurueck, wirkung, wortFrei, wegVon, zielZurueck, zurueckBefehle,
+  einsatzZurueck, stammbaumZurueck, wirkung, wortFrei, wortMoeglich, wegVon, zielZurueck, zurueckBefehle,
 } from '../../project/sound_runde.ts';
 import { baueUnion, platzZeilen, type KandidatRoh } from '../../project/mix_union.ts';
 import { LEERLAUF_MS, BESCHAEFTIGT_VERSUCHE, BESCHAEFTIGT_MS } from './sound_runde.ts';
@@ -105,6 +105,7 @@ export class KlangStation {
   private readonly geladen = new Set<string>();
   /** The word each alternative carried in the last round of its station, per `<slug>|<track>|<station>|<alternative>`: kept from round to round. */
   private readonly worte = new Map<string, string>();
+  private static readonly WORTE_MAX = 500;   // the word memory is cut at this size (oldest entries first)
   private wortSchluessel = (r: Runde, e: Eintrag): string => `${r.slug}|${r.spurId}|${r.station.id}|${e.alt.id}`;
 
   constructor(a: KlangRundeAbhaengig, naechsteNummer: () => number) {
@@ -112,6 +113,7 @@ export class KlangStation {
     // a project that closes or is replaced ends the round: COMPARE aborted, the hidden graphs deleted (the core rows go with the playback of the next project)
     a.zugang.beiSchliessen?.(() => {
       const r = this.r;
+      this.worte.clear();   // the words belong to the project that closed
       this.r = null; this.stoppeLeerlauf(); this.stoppeTotmann();
       if (!r) return;
       this.loescheGraphen(r);
@@ -421,6 +423,11 @@ export class KlangStation {
     });
   }
 
+  private merkeWort(schluessel: string, wort: string): void {
+    this.worte.delete(schluessel); this.worte.set(schluessel, wort);
+    while (this.worte.size > KlangStation.WORTE_MAX) this.worte.delete(this.worte.keys().next().value as string);
+  }
+
   private ablehnen(r: Runde, e: Eintrag, grund: string, text: string): void {
     e.abgelehnt = { grund, text };
     r.abgelehnt.push({ id: e.alt.id, text: `${e.alt.text}: ${text}`, grund });
@@ -478,6 +485,10 @@ export class KlangStation {
         return false;
       }
       const w = wortFrei(wirkung(a.m.m, x.t.m.m).e, vergeben, this.worte.get(this.wortSchluessel(r, x.e)));
+      if (w === null && !wortMoeglich(wirkung(a.m.m, x.t.m.m).e)) {   // below every word threshold: nothing audible, not a matter of this round
+        this.ablehnen(r, x.e, 'kein_unterschied', 'it does not sound different from the current sound');
+        return false;
+      }
       if (w === null) {
         r.vorlaeufig.add(x.e.alt.id);   // a matter of this round's other places, not of the graph: the station is not marked skipped for it
         this.ablehnen(r, x.e, 'wort_vergeben', 'its difference has no word that another place of the round does not carry already');
@@ -503,7 +514,7 @@ export class KlangStation {
     const leiser = (pegel: number): string => { const n = leiserRestDb(pegel, faderDb(r.a)); return n > 0 ? ` · ${n} dB quieter` : ''; };
     r.plaetze = [platzA(a.m.m), ...behalten.map((x, i) => {
       const wort = wortVon.get(x.e) as string, pegel = Math.round((x.t.m.m.pegel - a.m.m.pegel) * 10) / 10;
-      this.worte.set(this.wortSchluessel(r, x.e), wort);
+      this.merkeWort(this.wortSchluessel(r, x.e), wort);
       return { ...platzA(x.t.m.m), platz: PLAETZE[i + 1], wort, staerke: x.t.still ? 0 : unterschied(a.m, x.t.m), pegel_db: pegel === 0 ? 0 : pegel,
         ausgleich_db: ausgleichDb(pegel, faderDb(r.a)), text: `${x.e.alt.text} · ${wort}${leiser(pegel)}`, alternative: x.e.alt.id };
     })];

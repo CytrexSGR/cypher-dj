@@ -22,6 +22,13 @@
 //   T  chance 0 / 100 / 50 (reproducible, a chord sounds as a whole, no OFF for a skipped ON)
 //   U  the whole chain with arp: chance per step, the pattern counts over skipped steps
 //   V  the first step after a rate change has the gate of the new rate
+//   W1 swing 66 on a 1/16 line: ONs at k*5625 + (k odd ? 1800 : 0), odd notes cut at the next ON, inter-onsets 7425 / 3825
+//   W2 1/8 grid, swing 75: notes at 0 5625 11250 16875 land at 0 8437 16875 19687 (proportional)
+//   W3 arp 1/16 sync with gate 0.5 under swing 66: odd steps +1800, OFF = ON + 2813
+//   W4 Humanise 960: delays in [0, 960], reproducible, seed / track change it, same pair number and place give the same offset
+//   W5 a live key in pass-through is not moved, an arp step it starts is
+//   W6 alle_aus and tausch with a pending delayed ON: it never leaves, sounding notes end at s, ruhig
+//   W7 groove == false with a MidiGroove handed in: the outputs are the same as without it
 //   M  no allocation, lock or sleep in 4000 runs, arp and the whole chain (positive control: the counter sees one)
 #include <algorithm>
 #include <cstdint>
@@ -139,6 +146,55 @@ std::vector<int> toene(const std::vector<Ev>& v) {
   std::vector<int> o;
   for (const Ev& e : v) o.push_back(e.ton);
   return o;
+}
+
+// pairs of `plen` samples (two cells, 128 BPM: 11250 for 1/16) covering [von, bis) of one block, swing in percent
+cdj::MidiGroove paare_fuer(int64_t von, int64_t bis, int64_t plen, int swing) {
+  cdj::MidiGroove g;
+  for (int64_t P = von / plen; P * plen < bis && g.n < cdj::MIDI_GROOVE_PAARE; ++P) {
+    const int i = g.n++;
+    g.s0[i] = P * plen;
+    g.s1[i] = g.s0[i] + plen / 2;
+    g.sw[i] = g.s0[i] + plen * swing / 100;
+    g.s2[i] = g.s0[i] + plen;
+    g.paar[i] = P;
+    g.schwingt[i] = true;
+  }
+  return g;
+}
+
+// like laufe(), with the groove pairs of every block
+void laufe_g(cdj::MidiStufe& st, const cdj::ArrMidiParam& p, int64_t von, int64_t bis, int64_t plen = 2 * L, int swing = 66, bool raster = false,
+             int block = 256) {
+  for (int64_t s0 = von; s0 < bis; s0 += block) {
+    const int64_t e = s0 + block;
+    cdj::MidiRaster r;
+    if (raster)
+      for (int64_t k = (s0 + L - 1) / L; k * L < e && r.n < cdj::MIDI_RASTER_MAX; ++k) {
+        r.s[r.n] = k * L;
+        r.nr[r.n] = static_cast<uint64_t>(k);
+        ++r.n;
+      }
+    const cdj::MidiGroove g = paare_fuer(s0, e, plen, swing);
+    st.lauf(p, r, e, &g);
+  }
+}
+
+cdj::ArrMidiParam groove_p(int swing, int humanise_ms = 0, double raster = 0.25) {
+  cdj::ArrMidiParam p;
+  p.an = true;
+  p.groove = true;
+  p.swing = static_cast<uint8_t>(swing);
+  p.groove_raster = raster;
+  p.humanise = static_cast<uint16_t>(humanise_ms * 48);
+  return p;
+}
+
+bool gleiche_ereignisse(const std::vector<Ev>& a, const std::vector<Ev>& b) {
+  if (a.size() != b.size()) return false;
+  for (size_t i = 0; i < a.size(); ++i)
+    if (a[i].ziel != b[i].ziel || a[i].ton != b[i].ton || a[i].an != b[i].an || a[i].vel != b[i].vel || a[i].senke != b[i].senke) return false;
+  return true;
 }
 
 }  // namespace
@@ -676,6 +732,250 @@ int main() {
     PRUEF(st.ruhig());
   }
 
+  {  // W1: swing 66 on a 1/16 line of one pitch, every note one step long
+    alle.clear();
+    cdj::MidiStufe st;
+    st.setze_spur(2);
+    for (int k = 0; k < 16; ++k) {
+      st.ein(&a, k * L, 60, 100, true, 1 + k);
+      st.ein(&a, (k + 1) * L, 60, 0, false, 100 + k);
+    }
+    laufe_g(st, groove_p(66), 0, 20 * L);
+    const auto on = ons(), of = offs();
+    PRUEF(on.size() == 16 && of.size() == 16);
+    for (size_t k = 0; k < on.size() && k < 16; ++k) {
+      PRUEF(on[k].ziel == static_cast<int64_t>(k) * L + (k % 2 ? 1800 : 0));
+      if (k < 15) PRUEF(of[k].ziel == static_cast<int64_t>(k + 1) * L);   // odd: cut at the next ON
+      if (k > 0) PRUEF(on[k].ziel - on[k - 1].ziel == (k % 2 ? 7425 : 3825));
+    }
+    PRUEF(of.size() == 16 && of[15].ziel == 16 * L + 1800);   // the last note keeps its length
+    PRUEF(paare_ok());
+    PRUEF(st.ruhig());
+    PRUEF(st.aus_noten() == 16);
+    PRUEF(st.verschluckt() == 0);
+    std::printf("W1: %zu ONs, ON 1 at %lld, OFF 1 at %lld\n", on.size(), on.size() > 1 ? (long long)on[1].ziel : -1LL,
+                of.size() > 1 ? (long long)of[1].ziel : -1LL);
+  }
+
+  {  // W2: 1/8 grid (pairs of 22500), swing 75: proportional, a roll stays a roll
+    alle.clear();
+    cdj::MidiStufe st;
+    const int pos[4] = {0, 5625, 11250, 16875};
+    for (int i = 0; i < 4; ++i) {
+      st.ein(&a, pos[i], static_cast<uint8_t>(60 + i), 100, true, 1 + i);
+      st.ein(&a, pos[i] + 1000, static_cast<uint8_t>(60 + i), 0, false, 10 + i);
+    }
+    laufe_g(st, groove_p(75, 0, 0.5), 0, 30000, 4 * L, 75);
+    const auto on = ons(), of = offs();
+    const int64_t soll[4] = {0, 8437, 16875, 19687};
+    PRUEF(on.size() == 4 && of.size() == 4);
+    for (size_t i = 0; i < on.size() && i < 4; ++i) {
+      PRUEF(on[i].ziel == soll[i]);
+      PRUEF(of[i].ziel - on[i].ziel == 1000);
+    }
+    PRUEF(paare_ok());
+  }
+
+  {  // W3: arp 1/16 sync, gate 0.5, one held key, swing 66: odd steps +1800, the length (2813) is kept
+    alle.clear();
+    cdj::MidiStufe st;
+    st.setze_spur(1);
+    st.ein(&a, 0, 60, 100, true, 1);
+    st.ein(&a, 16 * L, 60, 0, false, 2);
+    cdj::ArrMidiParam p = arp(cdj::ArpMuster::up);
+    p.groove = true;
+    p.swing = 66;
+    cdj::MidiRaster r;
+    for (int k = 0; k < 16; ++k) {
+      r.s[k] = k * L;
+      r.nr[k] = static_cast<uint64_t>(k);
+    }
+    r.n = 16;
+    const cdj::MidiGroove g = paare_fuer(0, 16 * L, 2 * L, 66);
+    st.lauf(p, r, 16 * L + 1, &g);
+    const auto on = ons(), of = offs();
+    PRUEF(on.size() == 16 && of.size() == 16);
+    for (size_t k = 0; k < on.size() && k < 16; ++k) {
+      PRUEF(on[k].ziel == static_cast<int64_t>(k) * L + (k % 2 ? 1800 : 0));
+      PRUEF(of[k].ziel == on[k].ziel + 2813);
+    }
+    PRUEF(paare_ok());
+    PRUEF(st.ruhig());
+  }
+
+  {  // W4: Humanise 20 ms (960 samples), swing 50
+    auto lauf4 = [&](uint32_t saat, int spur) {
+      alle.clear();
+      cdj::MidiStufe st;
+      st.setze_spur(spur);
+      cdj::ArrMidiParam p = groove_p(50, 20);
+      p.saat = saat;
+      for (int k = 0; k < 16; ++k) {
+        st.ein(&a, k * L, static_cast<uint8_t>(60 + k % 12), 100, true, 1 + k);
+        st.ein(&a, k * L + 3000, static_cast<uint8_t>(60 + k % 12), 0, false, 100 + k);
+      }
+      laufe_g(st, p, 0, 20 * L, 2 * L, 50);
+      return alle;
+    };
+    const std::vector<Ev> eins = lauf4(0, 2);
+    std::vector<int64_t> d1;
+    int gleich_n = 0;
+    {
+      const std::vector<Ev> kopie = eins;
+      size_t k = 0;
+      for (const Ev& e : kopie)
+        if (e.an) {
+          const int64_t d = e.ziel - static_cast<int64_t>(k) * L;
+          PRUEF(d >= 0 && d <= 960);
+          if (d == 0) ++gleich_n;
+          d1.push_back(d);
+          ++k;
+        }
+      PRUEF(k == 16 && gleich_n < 16);
+      for (size_t i = 1; i < d1.size(); ++i)
+        if (d1[i] != d1[0]) {
+          gleich_n = -1;
+          break;
+        }
+      PRUEF(gleich_n == -1);   // not all delays equal
+      const auto of = std::vector<Ev>(kopie);
+      int64_t an_z[128];
+      size_t n_an = 0;
+      for (const Ev& e : of) {
+        if (e.an) an_z[e.ton] = e.ziel, ++n_an;
+        else PRUEF(e.ziel - an_z[e.ton] == 3000);   // length kept
+      }
+    }
+    PRUEF(gleiche_ereignisse(eins, lauf4(0, 2)));   // the same run twice
+    PRUEF(!gleiche_ereignisse(eins, lauf4(7, 2)));  // another seed
+    PRUEF(!gleiche_ereignisse(eins, lauf4(0, 3)));  // another track
+    // the same pair number and place inside the pair give the same offset, whatever the sample
+    auto eine = [&](int64_t s0, int64_t paar_nr) {
+      alle.clear();
+      cdj::MidiStufe st;
+      st.setze_spur(2);
+      const cdj::ArrMidiParam p = groove_p(50, 20);
+      cdj::MidiGroove g;
+      g.n = 1;
+      g.s0[0] = s0;
+      g.s1[0] = s0 + L;
+      g.sw[0] = s0 + L;
+      g.s2[0] = s0 + 2 * L;
+      g.paar[0] = paar_nr;
+      g.schwingt[0] = true;
+      st.ein(&a, s0 + 3000, 64, 100, true, 1);
+      st.ein(&a, s0 + 4000, 64, 0, false, 2);
+      st.lauf(p, cdj::MidiRaster{}, s0 + 3 * L, &g);
+      return ons().empty() ? -1 : ons()[0].ziel - (s0 + 3000);
+    };
+    PRUEF(eine(0, 5) == eine(100 * L, 5));
+    PRUEF(eine(0, 5) >= 0 && eine(0, 5) <= 960);
+    int verschieden = 0;
+    for (int64_t P = 6; P < 30; ++P) verschieden += eine(0, P) != eine(0, 5);
+    PRUEF(verschieden > 10);   // the pair number keys the draw
+    std::printf("W4: delays %lld %lld %lld ...\n", (long long)d1[0], (long long)d1[1], (long long)d1[2]);
+  }
+
+  {  // W5: a live key (bit 63) in pass-through is not moved; an arp step it starts is
+    alle.clear();
+    cdj::MidiStufe st;
+    st.ein(&a, L, 60, 100, true, (1ull << 63) | 1);   // an odd 1/16
+    st.ein(&a, L + 2000, 60, 0, false, (1ull << 63) | 2);
+    st.ein(&a, 3 * L, 62, 100, true, 7);               // a clip note on the next odd 1/16 moves
+    st.ein(&a, 3 * L + 2000, 62, 0, false, 8);
+    laufe_g(st, groove_p(66), 0, 6 * L);
+    auto on = ons();
+    PRUEF(on.size() == 2 && on[0].ton == 60 && on[0].ziel == L);
+    PRUEF(on.size() == 2 && on[1].ton == 62 && on[1].ziel == 3 * L + 1800);
+    PRUEF(paare_ok());
+
+    alle.clear();
+    cdj::MidiStufe st2;
+    cdj::ArrMidiParam p = arp(cdj::ArpMuster::up);
+    p.groove = true;
+    p.swing = 66;
+    st2.ein(&a, 0, 60, 100, true, (1ull << 63) | 3);
+    st2.ein(&a, 8 * L, 60, 0, false, (1ull << 63) | 4);
+    laufe_g(st2, p, 0, 10 * L, 2 * L, 66, true);
+    on = ons();
+    PRUEF(on.size() >= 4 && on[0].ziel == 0 && on[1].ziel == L + 1800 && on[2].ziel == 2 * L && on[3].ziel == 3 * L + 1800);
+    PRUEF(paare_ok());
+  }
+
+  {  // W6: alle_aus and tausch while a delayed ON is pending
+    for (int fall = 0; fall < 2; ++fall) {
+      alle.clear();
+      cdj::MidiStufe st;
+      st.ein(&a, 0, 60, 100, true, 1);        // sounds from 0
+      st.ein(&a, L, 62, 100, true, 2);        // logical at 5625, moved to 7425
+      st.ein(&a, 20 * L, 60, 0, false, 3);
+      st.ein(&a, 20 * L, 62, 0, false, 4);
+      laufe_g(st, groove_p(66), 0, 6000);
+      PRUEF(ons().size() == 1 && ons()[0].ton == 60);   // 62 is pending
+      if (fall == 0) {
+        st.alle_aus(6000);
+        PRUEF(st.ruhig());
+      } else {
+        st.tausch(groove_p(50), 6000);   // swing 66 -> 50: the pending ON is dropped, the held keys sound again from 6000
+        for (const Ev& e : alle) PRUEF(!(e.an && e.ziel == 7425));
+        st.alle_aus(7000);
+        PRUEF(st.ruhig());
+      }
+      for (const Ev& e : alle) PRUEF(e.ziel <= 7000 && !(e.ton == 62 && e.an && e.ziel > 6000));
+      PRUEF(paare_ok());
+      if (fall == 0) PRUEF(alle.size() == 2 && alle[1].ton == 60 && !alle[1].an && alle[1].ziel == 6000);
+    }
+  }
+
+  {  // W7: groove off with a pair list handed in: every output is the same as without it
+    std::vector<Ev> mit[2];
+    for (int mit_g = 0; mit_g < 2; ++mit_g) {
+      alle.clear();
+      cdj::MidiStufe st;
+      akkord_an(st, &a, 0, 16 * L, {60, 64, 67});
+      for (int64_t s0 = 0; s0 < 18 * L; s0 += 256) {
+        cdj::MidiRaster r;
+        for (int64_t k = (s0 + L - 1) / L; k * L < s0 + 256; ++k) {
+          r.s[r.n] = k * L;
+          r.nr[r.n] = static_cast<uint64_t>(k);
+          ++r.n;
+        }
+        const cdj::MidiGroove g = paare_fuer(s0, s0 + 256, 2 * L, 66);
+        cdj::ArrMidiParam p = arp(cdj::ArpMuster::up);
+        p.swing = 66;
+        p.humanise = 960;   // set, but groove is false
+        st.lauf(p, r, s0 + 256, mit_g ? &g : nullptr);
+      }
+      st.alle_aus(18 * L);
+      mit[mit_g] = alle;
+      PRUEF(st.ruhig());
+    }
+    PRUEF(!mit[0].empty() && gleiche_ereignisse(mit[0], mit[1]));
+    for (int mit_g = 0; mit_g < 2; ++mit_g) {   // pass-through chord
+      alle.clear();
+      cdj::MidiStufe st;
+      akkord_an(st, &a, 3 * L, 9 * L, {60, 64, 67});
+      cdj::ArrMidiParam p;
+      p.an = true;
+      p.akkord_n = 1;
+      p.akkord[0] = 12;
+      p.swing = 66;
+      p.humanise = 960;
+      laufe_g(st, p, 0, 12 * L);
+      if (mit_g == 0) mit[0] = alle;
+      else mit[1] = alle;
+      if (mit_g == 0) {   // same run without the pairs
+        alle.clear();
+        cdj::MidiStufe st2;
+        akkord_an(st2, &a, 3 * L, 9 * L, {60, 64, 67});
+        laufe(st2, p, 0, 12 * L);
+        mit[1] = alle;
+        break;
+      }
+    }
+    PRUEF(!mit[0].empty() && gleiche_ereignisse(mit[0], mit[1]));
+  }
+
   {  // M: no allocation, lock or sleep in the runs
     alle.clear();
     cdj::MidiStufe st;
@@ -704,6 +1004,20 @@ int main() {
       st.tausch(*folge[(k + 1) % 3], von + 8 * L);
     }
     st.alle_aus(400 * L);
+    cdj::ArrMidiParam gr = arp(cdj::ArpMuster::updown, 2);   // once more with swing 66 + Humanise 960, with arp and without
+    gr.groove = true;
+    gr.swing = 66;
+    gr.humanise = 960;
+    cdj::ArrMidiParam gr_durch = gr;
+    gr_durch.arp = false;
+    for (int k = 0; k < 40; ++k) {
+      const int64_t von = (404 + 8 * k) * L;
+      for (int t = 0; t < 8; ++t) st.ein(&a, von + t * 37, static_cast<uint8_t>(48 + t * 3), 100, true, k * 16 + t);
+      for (int t = 0; t < 8; ++t) st.ein(t % 2 ? &a : &b, von + 6 * L + t, static_cast<uint8_t>(48 + t * 3), 0, false, k * 16 + 8 + t);
+      laufe_g(st, k % 2 ? gr : gr_durch, von, von + 8 * L, 2 * L, 66, true);
+      st.tausch(k % 2 ? gr_durch : gr, von + 8 * L);
+    }
+    st.alle_aus(800 * L);
     abfang_aus();
     z = abfang_zahlen();
     std::printf("M: %zu events, allocations %ld, frees %ld, locks %ld, sleeps %ld\n", alle.size(), z.alloc, z.frei, z.sperren, z.schlafen);

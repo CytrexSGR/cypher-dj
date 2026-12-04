@@ -41,3 +41,13 @@ test('the checker fails a seam, a note outside the key and an unknown kit sound'
   assert.match(r.stdout, /4 blocks, 1 ok, 3 failed/);
   fs.rmSync(d, { recursive: true });
 });
+
+test('the checker fails a card whose add is skipped: a plain string added to a control pattern', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'craft-check-'));
+  const f = path.join(d, 'skipped.md');
+  fs.writeFileSync(f, ['```strudel', '// key: C:minor', '// bars: 2', 'n("0 2").add("<0 3>").scale("C2:minor")', '```'].join('\n'));
+  const r = lauf(f);
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /hint: Strudel: .*arithmetic on control pattern/);
+  fs.rmSync(d, { recursive: true });
+});

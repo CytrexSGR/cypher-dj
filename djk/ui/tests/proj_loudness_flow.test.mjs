@@ -20,7 +20,7 @@ const mitUmgebung = async (werte, f) => {
   try { return await f(); } finally { for (const [k, v] of Object.entries(alt)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
 };
 const protokollDatei = (a) => path.join(a.tmp, 'render.jsonl');
-const renderAufrufe = (a) => (fs.existsSync(protokollDatei(a)) ? fs.readFileSync(protokollDatei(a), 'utf8').trim().split('\n').map((z) => JSON.parse(z)) : []);
+const renderAufrufe = (a) => (fs.existsSync(protokollDatei(a)) ? fs.readFileSync(protokollDatei(a), 'utf8').split('\n').filter((z) => z.trim() !== '').map((z) => JSON.parse(z)) : []);   // the file can exist empty for a moment: a poll must not parse ''
 const MISCHUNG = (a) => ({ RENDER_ATTRAPPE_MISCHUNG: '1', RENDER_ATTRAPPE_PROTOKOLL: protokollDatei(a) });
 // A render held open until the test releases it (RENDER_ATTRAPPE_HALT): no fixed time decides whether the render still runs when the test acts.
 let haltNr = 0;

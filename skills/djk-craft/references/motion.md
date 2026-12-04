@@ -160,7 +160,33 @@ the main riff or a vocal. A part that rests every other bar is heard more, not l
 
 **Vary:** let the answer come from another part (the stab answers the bass); turn the roles around after 16 bars.
 
-**Check:** `periode_takte: 2`.
+**Frame for bass and stab:** the answer does not have to wait a whole bar. Split every bar of the pair in halves: in the
+first bar the bass takes the first half and the stab the second, in the second bar the two swap. The bass plays the root of
+the chord and the stab plays the chord on top; both change the chord every two bars, so the root sequence is the spine and
+the two parts only pass the beat to each other. This is the pair one live session played at 134 beats per minute under the
+scene names `techno-dialog` (eight bars) and `techno-4takt` (four bars); played, not measured. Four bars here, roots on the
+first, fourth, fifth and sixth degree as that session had them, each root for two bars:
+
+```strudel
+// key: G:minor
+// bars: 4
+n(cat("~ ~ 0 ~ ~ ~ 0 ~ ~ ~ ~ ~ ~ ~ ~ ~", "~ ~ ~ ~ ~ ~ ~ ~ ~ ~ 0 ~ ~ ~ 0 ~", "~ ~ 3 ~ ~ ~ 3 ~ ~ ~ ~ ~ ~ ~ ~ ~", "~ ~ ~ ~ ~ ~ ~ ~ ~ ~ 3 ~ ~ ~ 3 ~")).scale("G1:minor").clip(0.7)
+```
+
+```strudel
+// key: G:minor
+// bars: 4
+note(cat("~ ~ ~ ~ ~ ~ ~ ~ ~ ~ [g3,bb3,d4] ~ ~ ~ [g3,bb3,d4] ~", "~ ~ [g3,bb3,d4] ~ ~ ~ [g3,bb3,d4] ~ ~ ~ ~ ~ ~ ~ ~ ~", "~ ~ ~ ~ ~ ~ ~ ~ ~ ~ [c4,eb4,g4] ~ ~ ~ [c4,eb4,g4] ~", "~ ~ [c4,eb4,g4] ~ ~ ~ [c4,eb4,g4] ~ ~ ~ ~ ~ ~ ~ ~ ~")).clip(0.4).gain(0.9)
+```
+
+The session extended the root sequence to the fifth and sixth degree (`0 3 5 6`, then back to `0`) over eight bars and put a mid
+line on a third stream that held long notes, so that the dialogue had a floor under it.
+
+**Check:** `jam {}` answers `periode_takte: 2` for the single counter line, `4` for the pair; the two parts never sound on the same step
+(count the steps in the two texts).
+
+**Pitfall:** both parts rest on the same half: then it is a gap, not a dialogue. Count the steps before you write the second
+part.
 
 ## M9: One layer at a time, and take one away before the next section
 
@@ -317,6 +343,28 @@ the same bar: the ear follows rhythm first and harmony second, so a four-bar pro
 still a two-bar loop. Vary the rhythm itself: the density (two notes, then three, then four), the placement (on the beat, then
 behind it), the note length and the accents. Two bars of identical rhythm already read as repetition at 130 BPM, which is
 about 3.7 seconds.
+
+## M18: Hypnotic techno: blend slowly, and move the sound, not the level
+
+**When:** hypnotic or minimal techno, and a part comes in or goes out. A blend of the usual length (four to eight bars) is
+heard as a change; here it breaks the trance.
+
+**Play:** first put the fader far down (about -50 dB) with a `fahrten` entry of `takte` 0 (a set), because `von` is refused on
+mixer paths (`von` is for `wirt:` targets only), so the move starts wherever the fader stands. Then bring the part in with one
+`fahrten` move of 16 to 32 bars (`takte`) from the next bar, `form: "s"`, and aim the end a few dB below where you would
+normally set it (about 4 dB too quiet), then leave it. The move of the fader is only the entry. To make the part live
+afterwards, ride the sound instead of the level: the filter of the same strip (`erz/<n>/filter`), a delay send that grows, the
+decay of the part (M4, M12). `form: "s"` is the form a mixer path gets when none is given; name it anyway, so the plan shows it.
+
+**Why it works:** in a track that repeats, the ear hears a change as a change when the level jumps. A part that arrives so
+slowly that no single bar is louder than the last one is never "heard coming in"; it has been there for a while. Moving the
+timbre keeps the part alive without making it louder, so the room does not get fuller.
+
+**Check:** `spuren` lists the move with its `ab_takt` and `takte`, and nothing under `abgelehnt`. The numbers (16 to 32 bars, -50 dB start, 4 dB under) come from one earlier session with the
+human and were not measured here; if he says it is still too quick, lengthen the move before you change anything else.
+
+**Pitfall:** the move is longer than the part is wanted: 32 bars at 138 beats per minute are 56 seconds, so write the
+state clock (M14) around it and do not start a second slow move on the same part.
 
 ## The rule behind this file
 

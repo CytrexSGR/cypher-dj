@@ -17,6 +17,8 @@ export const MIDI_STUFE_TEXT = {
   velocity: 'Velocity', velocity_titel: 'Shape the velocity (section on = stage active)',
   kurve: 'Curve', zufall: 'Random', fest: 'Fixed', fest_aus: 'Off',
   chance: 'Chance', chance_titel: 'Play each note with this probability (section on = stage active)',
+  groove: 'Groove', groove_titel: 'Swing the off-beats and add a little late timing (section on = stage active)',
+  swing: 'Swing', grid: 'Grid', humanise: 'Humanise (timing)',
   saat: 'Seed', saat_titel: 'Draw a new random seed (random, chance and velocity random)',
 };
 export const AKKORD_VORGABEN = [
@@ -31,6 +33,8 @@ export const ARP_MUSTER_WAHL = [['up', 'Up'], ['down', 'Down'], ['updown', 'Up-D
 export const ARP_RATE_WAHL = [['1/2', '1/2'], ['1/4', '1/4'], ['1/4t', '1/4T'], ['1/8', '1/8'], ['1/8t', '1/8T'], ['1/16', '1/16'], ['1/16t', '1/16T'], ['1/32', '1/32']];
 export const RATE_FREI = 'frei';
 export const HZ_MIN = 0.5, HZ_MAX = 40, GATE_MIN = 5, GATE_MAX = 100;
+export const GROOVE_RASTER_WAHL = [['1/8', '1/8'], ['1/16', '1/16']];
+export const SWING_MIN = 50, SWING_MAX = 75, HUMANISE_MAX = 20;
 const ARP_VORGABE = { muster: 'up', sync: true, rate: '1/16', oktaven: 1, gate: 0.5 };
 const HZ_VORGABE = 8;
 
@@ -97,7 +101,7 @@ const gleichListe = (a, b) => a.length === b.length && a.every((v, i) => v === b
 
 /** Chain control values of a track: chord (menu key 'aus', a preset key or 'frei', custom text), scale, velocity, chance, seed. */
 export function kettenVonSpur(spur) {
-  const m = spur?.midi, iv = m?.akkord?.intervalle, sk = m?.skala, v = m?.velocity;
+  const m = spur?.midi, iv = m?.akkord?.intervalle, sk = m?.skala, v = m?.velocity, g = m?.groove;
   const vorgabe = iv ? AKKORD_VORGABEN.find((p) => gleichListe(p[2], iv)) : null;
   const eigene = sk && !sk.quelle ? sk : { grundton: 0, skala: 'minor' };
   return {
@@ -106,6 +110,7 @@ export function kettenVonSpur(spur) {
     skalaAn: !!sk, skalaQuelle: sk?.quelle === 'projekt' ? 'projekt' : 'eigene', grundton: eigene.grundton, skala: eigene.skala,
     velAn: !!v, kurve: v?.kurve ?? 0, zufall: v?.zufall ?? 0, fest: v?.fest ?? 0,
     chanceAn: m?.chance !== undefined, chance: m?.chance ?? 100,
+    grooveAn: !!g, swing: g?.swing ?? SWING_MIN, grooveRaster: g?.raster ?? '1/16', humanise: g?.humanise ?? 0,
     saat: m?.saat ?? 0,
   };
 }
@@ -140,6 +145,17 @@ function kettenStufen(w, bisher, m) {
   if (w.chanceAn !== undefined) {
     delete m.chance;
     if (w.chanceAn) m.chance = klemme(Math.round(Number.isFinite(Number(w.chance)) ? Number(w.chance) : 100), 0, 100);
+  }
+  if (w.grooveAn !== undefined) {
+    delete m.groove;
+    if (w.grooveAn) {
+      const swing = Number(w.swing), humanise = Number(w.humanise);
+      m.groove = {
+        swing: klemme(Math.round(Number.isFinite(swing) ? swing : SWING_MIN), SWING_MIN, SWING_MAX),
+        raster: w.grooveRaster === '1/8' ? '1/8' : '1/16',
+        humanise: klemme(Math.round(Number.isFinite(humanise) ? humanise : 0), 0, HUMANISE_MAX),
+      };
+    }
   }
   if (w.saat !== undefined) {
     delete m.saat;

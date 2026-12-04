@@ -104,6 +104,19 @@ in the studio; add a line whenever a call surprises you.
   `strudel` write and a `regler` ramp both anchor to the next bar. Send the pattern in the same breath as a ramp that starts
   low (closed at -60, ramped to -14 over 4 bars) and the entrance rises with the ramp. A pattern written while the fader is
   already open appears at full level; a layer cannot be faded in after it has arrived.
+- **A long cycle does not start at your write.** A Strudel cycle is one bar (4 beats), and `<a b c d>`, `cat(...)` and
+  `.slow(n)` pick by the ABSOLUTE cycle number, not from the moment you write: cycle c is bar c+1 (read in the code, not
+  heard). A four-entry `<a b c d>` that lands on bar 11 (cycle 10) starts on its third entry. The phrase grid is
+  bar 1 of every 8 (`lage.uhr.naechste_phrase_takt` names the next one), so a form of 1, 2, 4 or 8 bars that lands there
+  starts on its first entry; a 16-bar form only on every second phrase bar.
+- **The anchor of a stream is not the phase of its cycles.** `anker` (the bar a pattern was switched in) is time zero only
+  for `.rein(n)` and `.raus(n)`; it does not move `<>` or `cat`. What does shift a cycle is the phase offset `versatz`
+  (whole cycles, applied as `.late`): a scene restore sets it so a form resumes where it was (stored offset + the anchor
+  bar − the scene's bar), and a plain `strudel` write on a stream sets that stream's offset back to 0. So after
+  `szene laden`, rewriting ONE stream of a long cycle leaves it out of step with its siblings. `szene zeige` shows the
+  stored `versatz` per stream; in one project's scenes a restored set carried an offset on all eight streams, and later
+  scenes kept it only on the streams nobody had rewritten. Repair: write every long-cycle stream again in one go, on a
+  phrase bar, without finished `.rein`/`.raus` layers; each plain write puts its offset at 0, so all line up on the absolute count.
 - **A name is lowercase only** (`^[a-z0-9_-]{1,32}$`) for `szene`, `aufbau`, `spur`, `bogen` and `rec`: `melodie-AB` is refused
   at the argument, use `melodie-ab`.
 

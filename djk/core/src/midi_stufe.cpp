@@ -3,6 +3,9 @@
 // Outputs are bookkept per pitch: the sink that got the ON, its ON sample and its pending off, so an OFF always reaches the sink of its ON.
 // Task 3.1 adds the chain around the arp (D2): forme() makes chord and scale out of one input pitch, vel_form() and faellt_aus() act per output ON.
 // Without arp every held input remembers the outputs it sounds (Gehalten::raus) and outputs shared by several inputs carry a count (raus_zahl_).
+// Task 1 of the groove plan adds the last stage: with ArrMidiParam::groove set, every output ON is moved to a later sample (swing warp inside
+// the groove pairs the Arrangement hands in, then a deterministic late Humanise draw) and its OFF follows with the same delay. The moved
+// outputs wait in a fixed list (raus_) and leave in sample order when the time line of lauf() reaches them. Without groove the send is direct.
 // Real-time code: fixed arrays only, no allocation, no lock, no I/O.
 #include "cypherdj/midi_stufe.h"
 
@@ -29,7 +32,8 @@ uint64_t zufall(uint32_t saat, int spur, uint64_t nr) noexcept {
 }
 
 // salts that keep the draws of the stages apart (the random arp pattern uses zufall() itself)
-constexpr uint64_t SALZ_VEL = 0x76656c6f63697479ull, SALZ_CHANCE = 0x6368616e63650000ull;
+constexpr uint64_t SALZ_VEL = 0x76656c6f63697479ull, SALZ_CHANCE = 0x6368616e63650000ull,
+                   SALZ_GROOVE = 0x67726f6f76650000ull;
 
 uint64_t wurf(uint32_t saat, int spur, uint64_t schluessel, uint64_t salz) noexcept { return mische(zufall(saat, spur, schluessel) ^ salz); }
 
@@ -49,7 +53,8 @@ bool gleich(const ArrMidiParam& a, const ArrMidiParam& b) noexcept {
     if (a.akkord[i] != b.akkord[i]) return false;
   return a.skala_maske == b.skala_maske && a.skala_lane == b.skala_lane && a.arp == b.arp && a.muster == b.muster && a.sync == b.sync &&
          a.rate_beats == b.rate_beats && a.rate_hz == b.rate_hz && a.oktaven == b.oktaven && a.gate == b.gate && a.vel == b.vel &&
-         a.vel_kurve == b.vel_kurve && a.vel_zufall == b.vel_zufall && a.vel_fest == b.vel_fest && a.chance == b.chance && a.saat == b.saat;
+         a.vel_kurve == b.vel_kurve && a.vel_zufall == b.vel_zufall && a.vel_fest == b.vel_fest && a.chance == b.chance && a.saat == b.saat &&
+         a.groove == b.groove && a.swing == b.swing && a.groove_raster == b.groove_raster && a.humanise == b.humanise;
 }
 
 MidiStufe::MidiStufe() noexcept {
@@ -59,6 +64,8 @@ MidiStufe::MidiStufe() noexcept {
     raus_aus_t_[t] = KEIN;
     klingt_[t] = false;
     raus_zahl_[t] = 0;
+    verz_[t] = 0;
+    letzt_an_[t] = KEIN;
   }
 }
 
@@ -125,7 +132,7 @@ void MidiStufe::eingang_an(int i, int64_t t) noexcept {
     const uint8_t zahl = raus_zahl_[ton];
     const uint8_t vel = vel_form(g.vel, g.schluessel * 0x100000001b3ull + ton);
     if (klingt_[ton]) raus_aus(t, ton);   // a re-ON of a sounding output: OFF then ON at the same sample
-    raus_an(g.se, t, ton, vel);
+    raus_an(g.se, t, ton, vel, !p_.arp && (g.schluessel >> 63) != 0);   // a live key in pass-through is not moved (question 2)
     if (!klingt_[ton]) continue;
     raus_zahl_[ton] = eigen ? (zahl ? zahl : 1) : static_cast<uint8_t>(zahl < 255 ? zahl + 1 : 255);
     g.raus[ton >> 6] |= bit;
@@ -214,9 +221,17 @@ bool MidiStufe::lasse(uint8_t ton) noexcept {
   return false;
 }
 
-void MidiStufe::raus_an(ArrSenke* se, int64_t t, uint8_t ton, uint8_t vel) noexcept {
+void MidiStufe::raus_an(ArrSenke* se, int64_t t, uint8_t ton, uint8_t vel, bool live) noexcept {
   if (!se) return;
-  se->note(spur_, t, ton, vel, true);
+  if (p_.groove || rn_ > 0) {   // through the output list (a pending list is drained in order even when groove was just switched off)
+    if (rn_ + n_klingt_ + 2 > MIDI_RAUS_MAX) {   // keep room for the OFF of every sounding output: an OFF always fits
+      ++verschluckt_;
+      return;
+    }
+    raus_on(se, t, versatz(t, ton, live), ton, vel);
+  } else {
+    se->note(spur_, t, ton, vel, true);
+  }
   ++aus_noten_;
   if (!klingt_[ton]) ++n_klingt_;
   else if (raus_aus_t_[ton] == AM_NAECHSTEN) --n_am_naechsten_;
@@ -228,12 +243,121 @@ void MidiStufe::raus_an(ArrSenke* se, int64_t t, uint8_t ton, uint8_t vel) noexc
 
 void MidiStufe::raus_aus(int64_t t, uint8_t ton) noexcept {
   if (!klingt_[ton]) return;
-  raus_se_[ton]->note(spur_, t, ton, 0, false);
+  if (p_.groove || rn_ > 0) raus_off(raus_se_[ton], t + verz_[ton], ton);
+  else raus_se_[ton]->note(spur_, t, ton, 0, false);
   klingt_[ton] = false;
   raus_zahl_[ton] = 0;
   --n_klingt_;
   if (raus_aus_t_[ton] == AM_NAECHSTEN) --n_am_naechsten_;
   raus_aus_t_[ton] = KEIN;   // raus_an_t_ stays: tausch re-sends an ON not before it
+}
+
+// moved sample of an ON at logical sample t: swing warp inside its pair (piecewise linear, never earlier than t), then late Humanise.
+// The Humanise key is the pair number and the place inside the pair (1/1024 steps), never a note id or a pass counter: the same note gets the
+// same offset in every loop pass, from every start position, live and in the export.
+int64_t MidiStufe::versatz(int64_t t, uint8_t ton, bool live) const noexcept {
+  if (live || !p_.groove) return t;
+  int64_t m = t;
+  uint64_t schluessel = static_cast<uint64_t>(t);   // no pair: the sample itself
+  const MidiGroove* g = g_;
+  for (int i = 0; g && i < g->n && i < MIDI_GROOVE_PAARE; ++i) {
+    if (t < g->s0[i] || t >= g->s2[i]) continue;
+    if (g->schwingt[i] && p_.swing > 50 && g->s1[i] > g->s0[i] && g->s2[i] > g->s1[i]) {
+      if (t < g->s1[i]) m = g->s0[i] + (t - g->s0[i]) * (g->sw[i] - g->s0[i]) / (g->s1[i] - g->s0[i]);
+      else m = g->sw[i] + (t - g->s1[i]) * (g->s2[i] - g->sw[i]) / (g->s2[i] - g->s1[i]);
+      if (m < t) m = t;
+    }
+    const int64_t q = (t - g->s0[i]) * 1024 / (g->s2[i] - g->s0[i]);
+    schluessel = (static_cast<uint64_t>(g->paar[i]) << 10) | static_cast<uint64_t>(q);
+    break;
+  }
+  if (p_.humanise > 0)
+    m += static_cast<int64_t>(wurf(p_.saat, spur_, schluessel * 0x100000001b3ull + ton, SALZ_GROOVE) % (static_cast<uint64_t>(p_.humanise) + 1));
+  return m;
+}
+
+// an OFF of the same pitch stays behind its own ON at one sample; otherwise at one sample OFF goes before ON, then arrival order
+void MidiStufe::raus_einreihen(const Raus& e) noexcept {
+  int i = rn_++;
+  while (i > 0) {
+    const Raus& a = raus_[i - 1];
+    const bool spaeter = a.ziel > e.ziel || (a.ziel == e.ziel && a.an && !e.an && a.ton != e.ton);
+    if (!spaeter) break;
+    raus_[i] = raus_[i - 1];
+    --i;
+  }
+  raus_[i] = e;
+}
+
+void MidiStufe::raus_entfernen(int i) noexcept {
+  if (raus_[i].an) --raus_ons_;
+  for (int j = i + 1; j < rn_; ++j) raus_[j - 1] = raus_[j];
+  --rn_;
+}
+
+void MidiStufe::raus_senden() noexcept {
+  const Raus e = raus_[0];
+  raus_entfernen(0);
+  e.se->note(spur_, e.ziel, e.ton, e.vel, e.an);
+}
+
+// an ON at its moved sample. Not before the last ON of the same pitch (pending or sent); more than 128 pending ONs: unmoved. Every pending OFF of
+// the pitch later than the ON moves to the ON (the note before is cut, length kept otherwise); a pending note that gets zero length is dropped.
+void MidiStufe::raus_on(ArrSenke* se, int64_t t, int64_t ziel, uint8_t ton, uint8_t vel) noexcept {
+  if (raus_ons_ >= 128) ziel = t;
+  if (letzt_an_[ton] != KEIN && ziel < letzt_an_[ton]) ziel = letzt_an_[ton];
+  for (int i = 0; i < rn_;) {
+    if (!raus_[i].an && raus_[i].ton == ton && raus_[i].ziel > ziel) {
+      Raus e = raus_[i];
+      e.ziel = ziel;
+      raus_entfernen(i);
+      raus_einreihen(e);
+      i = 0;
+    } else {
+      ++i;
+    }
+  }
+  int a = -1, b = -1;
+  for (int i = 0; i < rn_ && b < 0; ++i) {
+    if (raus_[i].ton != ton || raus_[i].ziel != ziel) continue;
+    if (raus_[i].an) a = i;
+    else if (a >= 0) b = i;
+  }
+  if (a >= 0 && b >= 0) {   // zero length now: neither ON nor OFF leaves
+    raus_entfernen(b);
+    raus_entfernen(a);
+    ++verschluckt_;
+  }
+  raus_einreihen(Raus{ziel, se, raus_folge_++, ton, vel, true});
+  ++raus_ons_;
+  letzt_an_[ton] = ziel;
+  verz_[ton] = ziel - t;
+}
+
+void MidiStufe::raus_off(ArrSenke* se, int64_t ziel, uint8_t ton) noexcept {
+  raus_einreihen(Raus{ziel, se, raus_folge_++, ton, 0, false});
+}
+
+// stop, seam or swap at s: the outputs that still wait for a sample from s on never start (with their OFF), every other pending OFF
+// happens at s at the latest, and the list is emptied in order. Call after alle_klingenden_aus(s) made the OFF of every sounding output.
+void MidiStufe::raus_leeren(int64_t s) noexcept {
+  for (int i = 0; i < rn_;) {
+    if (raus_[i].an && raus_[i].ziel >= s) {
+      const uint8_t ton = raus_[i].ton;
+      for (int j = i + 1; j < rn_; ++j)
+        if (!raus_[j].an && raus_[j].ton == ton) {
+          raus_entfernen(j);
+          break;
+        }
+      raus_entfernen(i);
+      letzt_an_[ton] = KEIN;
+    } else {
+      ++i;
+    }
+  }
+  for (int i = 0; i < rn_; ++i)
+    if (!raus_[i].an && raus_[i].ziel > s) raus_[i].ziel = s;
+  while (rn_ > 0) raus_senden();
 }
 
 int64_t MidiStufe::naechstes_aus() const noexcept {
@@ -404,7 +528,8 @@ void MidiStufe::anwenden(const Ereignis& e) noexcept {
   }
 }
 
-void MidiStufe::lauf(const ArrMidiParam& p, const MidiRaster& r, int64_t bis) noexcept {
+void MidiStufe::lauf(const ArrMidiParam& p, const MidiRaster& r, int64_t bis, const MidiGroove* g) noexcept {
+  g_ = g;
   if (!gleich(p_, p)) {
     rate_folgen(p);
     p_ = p;
@@ -424,6 +549,11 @@ void MidiStufe::lauf(const ArrMidiParam& p, const MidiRaster& r, int64_t bis) no
     if (ts < t) t = ts;
     if (tr < t) t = tr;
     if (tf < t) t = tf;
+    const int64_t tro = (rn_ > 0 && raus_[0].ziel < bis) ? raus_[0].ziel : NIE;
+    if (tro < t) {   // a moved output leaves only when strictly earlier than everything else: outputs made at a sample follow that sample's logic
+      raus_senden();
+      continue;
+    }
     if (t == NIE) break;
     if (to == t) {   // 1. offs due at t
       for (int k = 0; k < 128; ++k)
@@ -476,11 +606,13 @@ void MidiStufe::lauf(const ArrMidiParam& p, const MidiRaster& r, int64_t bis) no
     schritt(t, frei_nr_++, laenge, r.frei_bei(t));
     frei_naechst_ = t + laenge;
   }
+  g_ = nullptr;
 }
 
 void MidiStufe::tausch(const ArrMidiParam& neu, int64_t s) noexcept {
   if (gleich(p_, neu)) return;
   alle_klingenden_aus(s);
+  raus_leeren(s);
   idx_ = 0;
   sofort_ = false;
   frei_an_ = false;
@@ -505,6 +637,7 @@ void MidiStufe::tausch(const ArrMidiParam& neu, int64_t s) noexcept {
 
 void MidiStufe::alle_aus(int64_t s) noexcept {
   alle_klingenden_aus(s);
+  raus_leeren(s);
   for (int i = 0; i < qn_; ++i) {   // a queued OFF of a pitch the stage does not hold belongs to an ON that went past the stage
     const Ereignis& e = q_[i];
     if (e.an || !e.se) continue;
@@ -521,6 +654,6 @@ void MidiStufe::alle_aus(int64_t s) noexcept {
   frei_an_ = false;
 }
 
-bool MidiStufe::ruhig() const noexcept { return gn_ == 0 && qn_ == 0 && n_klingt_ == 0; }
+bool MidiStufe::ruhig() const noexcept { return gn_ == 0 && qn_ == 0 && n_klingt_ == 0 && rn_ == 0; }
 
 }  // namespace cdj

@@ -19,7 +19,8 @@ type Render = (name: string, regler: Record<string, number>, nrW: number, nurSch
 
 /** One strip of the model `m` as rendereStreifen renders it (a track, a group or a return alone through the chain it has in `m`). null: the model has
  *  no such strip; `{stumm: true}`: the mix silences it or nothing plays in the range. `wnr` is the loaded playback of the whole model. */
-async function rendereEinStreifen(zugang: Pick<ProjZugang, 'schreibeWiedergabe'>, m: Projekt, wnr: number, x: NonNullable<MixStreifenWahl>, name: string,
+async function rendereEinStreifen(
+  zugang: Pick<ProjZugang, 'schreibeWiedergabe' | 'maschinenLauf'>, m: Projekt, wnr: number, x: NonNullable<MixStreifenWahl>, name: string,
   von: number, bis: number, render: Render): Promise<MixTeil | null> {
   const fertig = (r: { datei: string; spitze_db: number; frames: number }): MixTeil => (r.spitze_db <= STILLE_DB ? { stumm: true } : r);
   const einzeln = async <T>(
@@ -31,7 +32,7 @@ async function rendereEinStreifen(zugang: Pick<ProjZugang, 'schreibeWiedergabe'>
   if (x.art === 'spur') {
     const s = sucheSpur(m, x.id);
     if (!s) return null;
-    if ((stummImMix(m, s) && !hatLane(s)) || !belegteSpuren(m, von, bis).includes(s)) return { stumm: true };
+    if ((stummImMix(m, s) && !hatLane(s)) || !belegteSpuren(m, von, bis, zugang.maschinenLauf?.()).includes(s)) return { stumm: true };
     const sl = schluesselPlan(m, s);
     return fertig(await einzeln(s, sl.spuren, (nr) => render(`${name}-spur-${s.nr}`, reglerEinzeln(s, m), nr, sl.ids)));
   }
@@ -53,7 +54,7 @@ async function rendereEinStreifen(zugang: Pick<ProjZugang, 'schreibeWiedergabe'>
  *  renders to silence is `{stumm: true}`. `streifen` (one entry per model, slice 2) asks for a strip of each model as well; `streifenA` (also one entry per
  *  model) asks for a strip of model 0 for each model: the same strip as the candidate touches, to measure against. A strip the model does not have is null;
  *  without `streifen` both results are `[]`. */
-export async function rendereMixVarianten<T>(a: Ausgabe, zugang: Pick<ProjZugang, 'schreibeWiedergabe'>, modelle: readonly Projekt[],
+export async function rendereMixVarianten<T>(a: Ausgabe, zugang: Pick<ProjZugang, 'schreibeWiedergabe' | 'maschinenLauf'>, modelle: readonly Projekt[],
   von: number, bis: number,
   nimm: (r: { rev: number; slug: string; teile: MixTeil[]; streifen: (MixTeil | null)[]; streifenA: (MixTeil | null)[] }) => Promise<T>,
   streifen?: readonly MixStreifenWahl[], streifenA?: readonly MixStreifenWahl[]): Promise<T> {

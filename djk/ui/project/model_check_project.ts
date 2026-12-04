@@ -108,7 +108,7 @@ const deckFeld = (s: Spur): string | null => (['zellen', 'filter', 'eq', 'kill',
 
 // MIDI stage of a track (plan strand 7, 3.3): every rule names its field
 export function pruefeMidiStufe(x: unknown, wo: string): MidiStufe {
-  const o = felder(x, wo, [], ['aus', 'akkord', 'skala', 'arp', 'velocity', 'chance', 'saat']);
+  const o = felder(x, wo, [], ['aus', 'akkord', 'skala', 'arp', 'velocity', 'chance', 'groove', 'saat']);
   if ('aus' in o && o.aus !== true) werfe(`${wo}.aus`, 'true expected (absent when the chain is on)');
   if ('akkord' in o) {
     const a = felder(o.akkord, `${wo}.akkord`, ['intervalle']);
@@ -145,6 +145,12 @@ export function pruefeMidiStufe(x: unknown, wo: string): MidiStufe {
     if ('fest' in v) zahlIn(v.fest, `${wo}.velocity.fest`, 1, 127, true);
   }
   if ('chance' in o) zahlIn(o.chance, `${wo}.chance`, 0, 100, true);
+  if ('groove' in o) {
+    const g = felder(o.groove, `${wo}.groove`, ['swing', 'raster', 'humanise']);
+    zahlIn(g.swing, `${wo}.groove.swing`, 50, 75, true);
+    if (g.raster !== '1/8' && g.raster !== '1/16') werfe(`${wo}.groove.raster`, "'1/8' or '1/16' expected");
+    zahlIn(g.humanise, `${wo}.groove.humanise`, 0, 20, true);
+  }
   if ('saat' in o) zahlIn(o.saat, `${wo}.saat`, 0, 4294967295, true);
   return o as MidiStufe;
 }

@@ -18,6 +18,10 @@ export const SAMPLES_TEXT = {
   baut: 'An instrument is being built',
   vorhoerFehler: 'This file cannot be previewed',
   keinAudio: 'Preview is not available in this browser',
+  sfzKnopf: 'AS INSTRUMENT',
+  sfzTitel: 'Build an instrument from this .sfz file (the samples must be inside the same folder root)',
+  sfzBaut: 'Reading the .sfz file…',
+  sfzFertig: 'Instrument built from the .sfz file',
 };
 const SPEICHER = 'djk-wb-regal-samples';
 const SUCH_MS = 300;
@@ -50,7 +54,7 @@ export function zeilenModell(antwort, { suche = false } = {}) {
     ...(Array.isArray(a.ordner_liste) ? a.ordner_liste : []).filter((n) => typeof n === 'string')
       .map((name) => ({ art: 'ordner', name, rel: [ordner, name].filter(Boolean).join('/'), ...(typeof a.ordner_zahl?.[name] === 'number' ? { zahl: a.ordner_zahl[name] } : {}) })),
     ...(Array.isArray(a.dateien) ? a.dateien : []).filter((d) => typeof d?.rel === 'string').map((d) => ({
-      art: 'datei', name: typeof d.name === 'string' ? d.name : d.rel.split('/').at(-1), rel: d.rel, bytes: d.bytes, groesse: groesseText(d.bytes),
+      art: d.art === 'sfz' ? 'sfz' : 'datei', name: typeof d.name === 'string' ? d.name : d.rel.split('/').at(-1), rel: d.rel, bytes: d.bytes, groesse: groesseText(d.bytes),
       ...(suche ? { ort: d.rel.split('/').slice(0, -1).join('/') } : {}),
     })),
   ];
@@ -64,6 +68,20 @@ export function naechsteZeile(zeilen, index, taste) {
   if (taste === 'ArrowDown') return index < 0 ? 0 : Math.min(n - 1, index + 1);
   if (taste === 'ArrowUp') return index < 0 ? 0 : Math.max(0, index - 1);
   return index;
+}
+
+// The lines under an .sfz row after the import: what was ignored (opcode and number of regions, the first three), left out (reason, number, the first
+// names) and approximated (hinweise). `j` is the answer of POST /sampler/instrument/sfz: {ignoriert, uebersprungen, hinweise}.
+export function sfzBericht(j) {
+  const a = j ?? {};
+  const zeilen = [];
+  const ign = (Array.isArray(a.ignoriert) ? a.ignoriert : []).filter((x) => typeof x?.opcode === 'string');
+  if (ign.length) zeilen.push(`Ignored (${ign.length}): ${ign.slice(0, 3).map((x) => `${x.opcode} ×${x.anzahl}`).join(', ')}${ign.length > 3 ? ', …' : ''}`);
+  const weg = (Array.isArray(a.uebersprungen) ? a.uebersprungen : []).filter((x) => typeof x?.grund === 'string');
+  if (weg.length) zeilen.push(`Left out: ${weg.map((x) => `${x.grund} ×${x.anzahl}${Array.isArray(x.beispiele) && x.beispiele.length ? ` (${x.beispiele.slice(0, 3).join(', ')})` : ''}`).join('; ')}`);
+  const hin = (Array.isArray(a.hinweise) ? a.hinweise : []).filter((x) => typeof x === 'string');
+  if (hin.length) zeilen.push(`Approximated (${hin.length}): ${hin.slice(0, 3).join('; ')}${hin.length > 3 ? '; …' : ''}`);
+  return zeilen;
 }
 
 const mehrzahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
@@ -247,6 +265,20 @@ export function bindeSamples(ctx, { host, setzeHinweis = () => {}, refusalText =
   }
   balkenKnopf.addEventListener('click', () => { baueInstrument(); });
 
+  // ---- AS INSTRUMENT on an .sfz row: POST /sampler/instrument/sfz; the report (or the refusal) stays under the row ----
+  const berichte = new Map();   // rel -> {fehler: bool, zeilen: [text]}
+  let sfzMacht = false;
+  const zeigeSfzKnoepfe = () => { for (const b of liste.querySelectorAll('[data-w="samples-sfz"]')) b.disabled = sfzMacht; };
+  async function sfzInstrument(z) {
+    if (sfzMacht) return;
+    sfzMacht = true; berichte.set(z.rel, { fehler: false, zeilen: [SAMPLES_TEXT.sfzBaut] }); zeichneListe(); zeigeSfzKnoepfe();
+    try {
+      const r = await ctx.holeJson('/sampler/instrument/sfz', { wurzel, datei: z.rel });
+      if (r.status !== 200) berichte.set(z.rel, { fehler: true, zeilen: [refusalText(r)] });
+      else { berichte.set(z.rel, { fehler: false, zeilen: [SAMPLES_TEXT.sfzFertig, ...sfzBericht(r.j)] }); ctx.beiInstrumentGebaut?.(); }
+    } finally { sfzMacht = false; zeichneListe(); zeigeSfzKnoepfe(); }
+  }
+
   // ---- drawing ----
   function setzeCursor(i, spiel) {
     cursor = i;
@@ -259,7 +291,7 @@ export function bindeSamples(ctx, { host, setzeHinweis = () => {}, refusalText =
   }
   function zeichneListe(text) {
     if (text !== undefined) { liste.replaceChildren(nachricht(text)); return; }
-    const rows = zeilen.map((z, i) => {
+    const rows = zeilen.flatMap((z, i) => {
       const r = el('div', `w-smp-zeile w-smp-${z.art}`);
       r.setAttribute('role', 'option');
       if (z.art === 'ordner') {
@@ -268,6 +300,22 @@ export function bindeSamples(ctx, { host, setzeHinweis = () => {}, refusalText =
         if (typeof z.zahl === 'number') r.append(el('span', 'w-smp-groesse', `${z.zahl} ${z.zahl === 1 ? 'sample' : 'samples'}`));
         r.addEventListener('click', () => { cursor = i; oeffneOrdner(z.rel); });
         return r;
+      }
+      if (z.art === 'sfz') {   // not a sample: no preview, no cut, not draggable; one button builds the instrument
+        markiere(r, 'samples-sfz-zeile'); r.setAttribute('data-rel', z.rel); r.setAttribute('title', z.rel);
+        r.append(el('span', 'w-smp-marke', '♪'), el('span', 'w-smp-name', z.name));
+        if (z.ort) r.append(el('span', 'w-smp-ort', z.ort));
+        r.append(el('span', 'w-smp-groesse', z.groesse));
+        const k = el('button', 'w-smp-knopf', SAMPLES_TEXT.sfzKnopf); k.type = 'button'; markiere(k, 'samples-sfz');
+        k.setAttribute('title', SAMPLES_TEXT.sfzTitel); k.disabled = sfzMacht;
+        k.addEventListener('click', (ev) => { ev.stopPropagation?.(); sfzInstrument(z); });
+        r.append(k);
+        r.addEventListener('click', () => { setzeCursor(i, false); });
+        const b = berichte.get(z.rel);
+        if (!b) return r;
+        const t = markiere(el('div', `w-smp-mehr${b.fehler ? ' fehler' : ''}`), 'samples-sfz-bericht');
+        t.textContent = b.zeilen.join(' · ');
+        return [r, t];
       }
       markiere(r, 'samples-datei'); r.setAttribute('data-rel', z.rel); r.setAttribute('title', z.rel);
       r.append(el('span', 'w-smp-marke', '▶'), el('span', 'w-smp-name', z.name));
@@ -333,7 +381,7 @@ export function bindeSamples(ctx, { host, setzeHinweis = () => {}, refusalText =
     if (!wurzeln.some((w) => w.name === wurzel && !w.fehlt)) { wurzel = wurzeln.find((w) => !w.fehlt)?.name ?? null; ordner = ''; }
     await ladeListe();
   }
-  function wechsleWurzel(name) { stoppe(); wurzel = name; ordner = ''; suche = ''; feld.value = ''; speichere(); ladeListe(); }
+  function wechsleWurzel(name) { stoppe(); berichte.clear(); wurzel = name; ordner = ''; suche = ''; feld.value = ''; speichere(); ladeListe(); }
   function oeffneOrdner(rel) { stoppe(); ordner = rel; suche = ''; feld.value = ''; speichere(); ladeListe(); }
 
   // ---- search and keys ----
@@ -353,7 +401,7 @@ export function bindeSamples(ctx, { host, setzeHinweis = () => {}, refusalText =
     } else if (ev.key === 'Enter') {
       ev.preventDefault?.(); ev.stopPropagation?.();
       const z = zeilen[cursor];
-      if (z?.art === 'datei') zuSpur(z); else if (z?.art === 'ordner') oeffneOrdner(z.rel);
+      if (z?.art === 'datei') zuSpur(z); else if (z?.art === 'sfz') sfzInstrument(z); else if (z?.art === 'ordner') oeffneOrdner(z.rel);
     }
   });
 

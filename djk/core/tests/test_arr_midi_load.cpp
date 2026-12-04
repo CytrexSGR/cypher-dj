@@ -258,5 +258,57 @@ int main() {
     if (h.snap) cdj::gib_wiedergabe(h.snap.release(), cache);
     std::printf("5: %zu harmonie refusals\n", faelle.size());
   }
+  {  // 6: plan 2026-12-04 midi-groove-stage task 2: the member `groove` {swing, raster, humanise}
+    auto rb = [&](const std::string& midi) { return rb_spur + ",\"midi\":" + midi + "}"; };
+    cdj::ArrLadeErgebnis e = lade2(rb("{\"groove\":{\"swing\":66,\"raster\":0.25,\"humanise\":0}}"));
+    PRUEF(e.snap != nullptr);
+    if (!e.snap) std::printf("6: %s %s\n", e.grund.c_str(), e.meldung.c_str());
+    if (e.snap) {
+      const cdj::ArrMidiParam& g = e.snap->spur[2].midi;
+      PRUEF(g.an && g.groove && g.swing == 66 && g.groove_raster == 0.25 && g.humanise == 0 && !g.arp);
+      cdj::gib_wiedergabe(e.snap.release(), cache);
+    }
+    cdj::ArrLadeErgebnis h = lade2(rb("{\"groove\":{\"swing\":50,\"raster\":0.500000001,\"humanise\":20}}"));   // the raster snaps (1e-6); humanise x 48
+    PRUEF(h.snap != nullptr);
+    if (h.snap) {
+      const cdj::ArrMidiParam& g = h.snap->spur[2].midi;
+      PRUEF(g.groove && g.swing == 50 && g.groove_raster == 0.5 && g.humanise == 960);
+      cdj::gib_wiedergabe(h.snap.release(), cache);
+    }
+    // neutral next to a stage: loads, inactive
+    cdj::ArrLadeErgebnis n = lade2(rb("{\"chance\":50,\"groove\":{\"swing\":50,\"raster\":0.25,\"humanise\":0}}"));
+    PRUEF(n.snap != nullptr);
+    if (n.snap) {
+      const cdj::ArrMidiParam& g = n.snap->spur[2].midi;
+      PRUEF(g.an && !g.groove && g.chance == 50);
+      cdj::gib_wiedergabe(n.snap.release(), cache);
+    }
+    struct Fall {
+      const char* was;
+      std::string midi;
+      const char* im_text;
+    };
+    const std::vector<Fall> faelle = {
+        {"neutral alone", "{\"groove\":{\"swing\":50,\"raster\":0.25,\"humanise\":0}}", "no stage"},
+        {"neutral alone names groove", "{\"groove\":{\"swing\":50,\"raster\":0.25,\"humanise\":0}}", "groove"},
+        {"swing 49", "{\"groove\":{\"swing\":49,\"raster\":0.25,\"humanise\":0}}", "spuren[0].midi.groove.swing"},
+        {"swing 76", "{\"groove\":{\"swing\":76,\"raster\":0.25,\"humanise\":0}}", "spuren[0].midi.groove.swing"},
+        {"swing fraction", "{\"groove\":{\"swing\":66.5,\"raster\":0.25,\"humanise\":0}}", "spuren[0].midi.groove.swing"},
+        {"raster 0.125", "{\"groove\":{\"swing\":66,\"raster\":0.125,\"humanise\":0}}", "spuren[0].midi.groove.raster"},
+        {"raster text", "{\"groove\":{\"swing\":66,\"raster\":\"x\",\"humanise\":0}}", "spuren[0].midi.groove.raster"},
+        {"humanise 21", "{\"groove\":{\"swing\":66,\"raster\":0.25,\"humanise\":21}}", "spuren[0].midi.groove.humanise"},
+        {"humanise -1", "{\"groove\":{\"swing\":66,\"raster\":0.25,\"humanise\":-1}}", "spuren[0].midi.groove.humanise"},
+        {"unknown member", "{\"groove\":{\"swing\":66,\"raster\":0.25,\"humanise\":0,\"x\":1}}", "spuren[0].midi.groove.x"},
+        {"not an object", "{\"groove\":66}", "spuren[0].midi.groove"},
+        {"swing missing", "{\"groove\":{\"raster\":0.25,\"humanise\":0}}", "spuren[0].midi.groove"},
+    };
+    for (const Fall& f : faelle) {
+      cdj::ArrLadeErgebnis r = lade2(rb(f.midi));
+      const bool ok = !r.snap && r.grund == "format" && r.meldung.find(f.im_text) != std::string::npos;
+      if (!ok) std::printf("6: %s: snap %d grund '%s' meldung '%s'\n", f.was, r.snap != nullptr, r.grund.c_str(), r.meldung.c_str());
+      PRUEF(ok);
+      if (r.snap) cdj::gib_wiedergabe(r.snap.release(), cache);
+    }
+  }
   PRUEF_ENDE();
 }

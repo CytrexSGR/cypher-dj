@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { aufbau } from './support/output_setup.mjs';
 import { alsAntwort } from '../areas/proj/output.ts';
-import { fehlendeProben, maschinenSpuren, probenSatz } from '../project/bk_files.ts';
+import { fehlendeProben, maschinenSpuren, nichtRenderbareMaschinen, probenSatz } from '../project/bk_files.ts';
 // Hermetic graphs: the shipped demo graphs of the repo; they have no samples/ folder, so space-kammer.f32 is missing there.
 const DEMOS = path.resolve(import.meta.dirname, '..', '..', 'instruments', 'modular_dsp', 'demos');
 process.env.CYPHERDJ_BK_ORDNER = DEMOS;
@@ -47,6 +47,23 @@ test('maschinenSpuren: only the machine tracks of a workbench module count', () 
   assert.deepEqual(maschinenSpuren({ ...modul, live: true }), [], 'a live project carries machines in /4');
   const ohneModul = { ...modul }; delete ohneModul.werkbank;
   assert.deepEqual(maschinenSpuren(ohneModul), []);
+});
+
+test('nichtRenderbareMaschinen: a module with an RB-338 or a TAKT-16 renders, a foreign device or missing launch data does not', () => {
+  const baue = (typ) => {
+    const p = { werkbank: {}, gruppen: [{ id: 'g1', maschine: { typ } }],
+      spuren: [{ id: 's1', name: 'A', mzellen: [], ausgang: { art: 'gruppe', id: 'g1' }, geraet: { art: 'intern', name: typ === 'rb338' ? 'rb338' : 'bk' } }] };
+    return p;
+  };
+  for (const typ of ['rb338', 'takt16']) {
+    const p = baue(typ);
+    assert.deepEqual(maschinenSpuren(p), ['A'], 'the tracks are still listed');
+    assert.deepEqual(nichtRenderbareMaschinen(p), []);
+  }
+  const fremd = baue('rb338'); fremd.spuren[0].geraet.name = 'plugin';
+  assert.deepEqual(nichtRenderbareMaschinen(fremd), ['A']);
+  assert.deepEqual(nichtRenderbareMaschinen({ ...baue('rb338'), werkbank: undefined }), [], 'not a module');
+  assert.deepEqual(nichtRenderbareMaschinen({ ...baue('rb338'), live: true }), [], 'a live project is no module');
 });
 
 test('rendereKlangVarianten refuses a project whose graph needs a missing file and names the file; nothing renders', async (t) => {

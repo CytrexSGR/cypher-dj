@@ -222,7 +222,7 @@ async function exportiereEchtzeit(ag: Ausgabe, von: number, bis: number, gewaehl
     // the real-time path has no set limiter in it: the ceiling check is the offline rule on the measured peak,
     // and the limiter reduction is not known
     const antwort: ExportAntwort = { datei: ziel, frames: wav.frames, spitze_db: spitze, regler_quelle: 'kern', abgriff: 'produktion',
-      ueber_decke: spitze > (ag.opt.limiterDbtp ?? limiterDbtpVonKonfig)(),
+      ueber_decke: ueberDecke(spitze, (ag.opt.limiterDbtp ?? limiterDbtpVonKonfig)()),
       ...(hatDjSchluessel(p0) ? { dj_schluessel: true as const } : {}), echtzeit: true, dauer_s: dauerS, ...lautheit };
     return antwort;
   } finally {
@@ -230,6 +230,12 @@ async function exportiereEchtzeit(ag: Ausgabe, von: number, bis: number, gewaehl
     if (roh) { fs.rmSync(roh, { force: true }); try { fs.rmdirSync(path.dirname(roh)); } catch { /* not empty or gone */ } }
     frei();
   }
+}
+
+/** The offline rule (render.cpp): the float peak is strictly greater than float(10^(dbtp/20)). `spitzeDb` came from a float peak, so the round trip
+ *  through float gives that peak back and the comparison is the same as in the core, also for a peak exactly on the ceiling. */
+export function ueberDecke(spitzeDb: number, deckeDbtp: number): boolean {
+  return Math.fround(10 ** (spitzeDb / 20)) > Math.fround(10 ** (deckeDbtp / 20));
 }
 
 // the limiter ceiling of the instance (kern.toml `limiter_dbtp`, the value the offline render compares the peak with); the core's default -1.0 without the line
@@ -413,7 +419,7 @@ export async function exportiereSpuren(ag: Ausgabe, d: Record<string, unknown>):
       const dateien: ExportSpurenAntwort['dateien'] = [];
       const mix = await render('mix.wav', reglerAusProjekt(p));
       dateien.push({ art: 'mix', name: p.name, datei: mix.name, spitze_db: mix.spitze_db, stumm: mix.spitze_db <= STILLE_DB });
-      for (const s of belegteSpuren(p, von, bis)) {
+      for (const s of belegteSpuren(p, von, bis, ag.zugang.maschinenLauf?.())) {
         const kopf = { art: 'spur' as const, spur_id: s.id, nr: s.nr, name: s.name };
         if (s.mute && !hatLane(s)) { dateien.push({ ...kopf, datei: null, spitze_db: -200, stumm: true }); continue; }   // a mute lane could un-mute it
         const einzel = ag.schreibeOhneFremdeLanes(p, s);

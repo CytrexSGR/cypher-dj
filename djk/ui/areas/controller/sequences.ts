@@ -123,6 +123,8 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
   // rule holds across a restart of the page server. The tables themselves carry no mark: an older reader sees them exactly as before.
   const gedaechtnisDatei = path.join(lern.speicher.ordner, GEDAECHTNIS);
   const geschrieben = new Map<number, Neu[]>(ladeGedaechtnis(gedaechtnisDatei, (t) => ctx.log({ typ: 'controller_folgen_fehler', fehler: t })));
+  // the display names of the learn state: a place that follows has the card in front, the rows of its base keep the bare parameter name (anzeigeName)
+  lern.setzeVorn((platz) => { const k = konfig(); return k && folgenVon(k, platz) && fokus && fokus.basis !== null ? fokus.basis : null; });
   const sichereGedaechtnis = (): void => {
     try { schreibeAtomar(gedaechtnisDatei, gedaechtnisText(geschrieben)); }
     catch (e) { ctx.log({ typ: 'controller_folgen_fehler', fehler: `memory file not written: ${(e as Error)?.message ?? String(e)}` }); }
@@ -218,8 +220,8 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
   }
 
   // ---- follow ----
-  // Every following place with a known model gets the knob entries of the preset (or bank) resolved onto the base. Lower places keep their targets
-  // when two places follow the same synth: a place never takes a target from a lower following place.
+  // Every following place with a known model gets the knob entries of the preset (or bank) resolved onto the base. Two following places both get the rows of
+  // the card in front, each from its first knob (C1): a place never takes a target from another following place, and another place's follow rows stay.
   // The place must resolve again next pass; what it wrote on strip rows stays remembered, the file still holds it.
   const vergiss = (platz: number): void => {
     angewandt.delete(platz);
@@ -251,12 +253,7 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
       const sig = `${modell}|${graph}|${basis}|${seite ?? ''}|${pi ?? ''}|${treffer ? JSON.stringify([treffer.id, treffer.preset.eintraege, treffer.preset.seiten ?? null, treffer.preset.programme ?? null]) : ''}|rack:${rack ?? '-'}${zielSig}`;
       if (angewandt.get(c.platz)?.sig === sig) continue;
       if (!hatBasis && rack === undefined && !(geschrieben.get(c.platz)?.length)) { angewandt.set(c.platz, { sig, preset: null }); continue; }   // no rows and nothing of ours on the knobs: nothing to write
-      const vergeben = new Set<string>();
-      const rackPraefix = rack === undefined ? null : `rack/${rack}/`;
-      for (const z of lern.speicher.lies().zuordnungen) {
-        if (z.platz >= c.platz || !folgenVon(k, z.platz)) continue;
-        if ((basis !== null && z.pfad.startsWith(basis)) || (rackPraefix !== null && z.pfad.startsWith(rackPraefix))) vergeben.add(z.pfad);
-      }
+      const vergeben = new Set<string>();   // stays empty: no place takes a target from another: every following place gets the rows of the card in front (C1)
       let aufg: Aufgeloest = { eintraege: [], uebersprungen: [] };
       if (zeilen) {
         const daw = dawPort(c.port);
@@ -274,7 +271,7 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
         // (ACHT_ZEILEN resolves to no entry; a card in front, or the pass after one, needs the real list: a saved mapping may use any encoder)
         const warZiel = angewandt.get(c.platz)?.sig.includes('|ziel:') ?? false;
         const eigene = vornBank(modell, zeilen || warZiel ? ACHT_GUELTIG : ACHT_ZEILEN, new Set(), dawPort(c.port)).eintraege;
-        const r = await lern.ersetze(c.platz, aufg.eintraege, 'folgen', eigene, { auchWeg: geschrieben.get(c.platz) });
+        const r = await lern.ersetze(c.platz, aufg.eintraege, 'folgen', eigene, { auchWeg: geschrieben.get(c.platz), behalte: geschrieben });
         if (r.stand === 'abgelehnt') { vergiss(c.platz); continue; }
         const pl = treffer && pi !== null ? treffer.preset.programme! : null;
         for (const e of aufg.eintraege) zeilenIst.delete(e.pfad);   // the table was written: the step rows start from the project value again
@@ -438,7 +435,7 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
     }
     // a card in front is replaced as the follow does it: its own entries on the encoders of the model go, a fixed assignment stays
     const eigene = modus === 'folgen' ? vornBank(modell, ACHT_GUELTIG, new Set(), daw).eintraege : [];
-    const r = await lern.ersetze(platz, neu, modus, eigene, modus === 'folgen' ? { auchWeg: geschrieben.get(platz) } : {});
+    const r = await lern.ersetze(platz, neu, modus, eigene, { ...(modus === 'folgen' ? { auchWeg: geschrieben.get(platz) } : {}), behalte: geschrieben });   // what the follow wrote on the other places stays (C1)
     if (r.stand === 'abgelehnt') throw new LernFehler('lernen_abgelehnt', 409, `the assignment was refused (${r.grund ?? 'abgelehnt'}); nothing was changed`);   // the core rolled the table back: remember nothing
     const vorherText = gedaechtnisText(geschrieben);
     if (modus === 'folgen') {
@@ -488,8 +485,13 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
           const gut = (x: unknown): x is { pfad: string; wert: number } => typeof x === 'object' && x !== null && typeof (x as { pfad?: unknown }).pfad === 'string'
             && /^[a-z0-9_/.]{1,47}$/.test((x as { pfad: string }).pfad) && typeof (x as { wert?: unknown }).wert === 'number' && (x as { wert: number }).wert >= 0 && (x as { wert: number }).wert <= 1;
           if (!Array.isArray(liste) || liste.length < 1 || liste.length > 32 || !liste.every(gut)) throw ungueltig('stellungen: 1 to 32 entries {pfad: a regulator path, wert: 0..1}');   // a path the core does not know is answered there and dropped
-          for (const x of liste) ctx.sende('/k/hand/stellung', { quelle: 'andreas', pfad: x.pfad, wert: x.wert });
-          json(a, 200, { ok: true, gesendet: liste.length });
+          // A target two places hold (C1): the core keeps one position per regulator, so an echo from one device would become the takeover point of the other
+          // and its next absolute value would jump the parameter to its knob. Such a position is not told; each device scales from the last value it sent itself.
+          const plaetzeJe = new Map<string, Set<number>>();
+          for (const z of lern.speicher.lies().zuordnungen) plaetzeJe.set(z.pfad, (plaetzeJe.get(z.pfad) ?? new Set<number>()).add(z.platz));
+          const zuMelden = liste.filter((x) => (plaetzeJe.get(x.pfad)?.size ?? 0) < 2);
+          for (const x of zuMelden) ctx.sende('/k/hand/stellung', { quelle: 'andreas', pfad: x.pfad, wert: x.wert });
+          json(a, 200, { ok: true, gesendet: zuMelden.length });
         } catch (e) { const r = antwort(e); json(a, r.code, r.j); }
       } },
       // Step the program of a following place: {platz, schritt: 1 | -1} (Page down / up on the device, sent by its bridge) or {platz, nr} (1-based, a click

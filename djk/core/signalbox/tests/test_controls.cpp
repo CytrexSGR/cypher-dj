@@ -143,7 +143,8 @@ FALL(zahl_der_regler_und_kanaele) {
   PRUEFE_GLEICH(tab().suche("ins/bk/8/k8"), VOR_INS + iz::BK_START + 7 * iz::BK_ZEILEN_JE + 8);
   PRUEFE_GLEICH(tab().suche("ins/bk/8/k32"), VOR_INS + iz::BK_START + 7 * iz::BK_ZEILEN_JE + 32);
   PRUEFE_GLEICH(tab().suche("ins/bk/8/k64"), VOR_INS + iz::BK_START + 7 * iz::BK_ZEILEN_JE + 64);
-  PRUEFE(tab().suche("ins/bk/9/an") < 0);   // pool 8
+  PRUEFE(tab().suche("ins/bk/16/an") >= 0);
+  PRUEFE(tab().suche("ins/bk/17/an") < 0);   // pool 16 (wave 21)
   // strand 1 slice 4: the gate block (16 x 8) and the multiband block (8 x 24: an, grenze_tief, grenze_hoch, then b1..b3 x 7) follow the bk block
   const int gate0 = VOR_INS + iz::GATE_START;
   PRUEFE_GLEICH(tab().suche("ins/gate/1/an"), gate0);
@@ -1053,7 +1054,7 @@ FALL(plug_zeilen_am_tabellenende) {
 // Groove machines K5: spur/17..32/bk/1..64 are the very last block (behind maschine/4/fill), slot-major; slots 1..16 keep their place, so no existing row moves: the indices of
 // spur/1/filter and of the rows that follow slots 1..16 are the ones of the table before K5 (the count in front of them did not change).
 // measured on the table of the K4 commit 1d55ce439 (23 770 rows): the absolute indices that the 1024 new rows must not move
-constexpr int SPUR_1_FILTER_INDEX_VOR_K5 = 19562, SPUR_1_BK_1_INDEX_VOR_K5 = 18538, MASCHINE_1_FILL_INDEX_VOR_K5 = 23766, REGLER_N_VOR_K5 = 23770;
+constexpr int SPUR_1_FILTER_INDEX_VOR_K5 = 20082, SPUR_1_BK_1_INDEX_VOR_K5 = 19058, MASCHINE_1_FILL_INDEX_VOR_K5 = 24286, REGLER_N_VOR_K5 = 24290;   // +520 since wave 21 (bk pool 16: 8 x 65 more rows in the insert block, in front of these rows)
 FALL(spur_bk_slots_17_bis_32_am_tabellenende) {
   PRUEFE_GLEICH(SPUR_BK_SLOTS, 32);
   PRUEFE_GLEICH(SPUR_BK_HINTEN, 1024);

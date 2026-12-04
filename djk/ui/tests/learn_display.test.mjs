@@ -28,7 +28,7 @@ test('synth-mono: in every program the display texts of the occupied encoders ar
 });
 
 test('the name alone is the part after the prefix; no name, no text', () => {
-  assert.equal(beschriftung(ctx, 'spur/1/bk/4'), `synth-mono ${anzeigeName(ctx, 'spur/1/bk/4')}`);
+  assert.equal(beschriftung(ctx, 'spur/1/bk/4'), `synth-mono ${anzeigeName(ctx, 'spur/1/bk/4', 'spur/1/bk/')}`, 'the knob name alone, as on the card in front');
   assert.equal(anzeigeName(ctx, 'xfader'), null);
   assert.equal(anzeigeName({}, 'spur/1/bk/4'), null);
 });
@@ -59,4 +59,24 @@ test('the same parameter on two different tracks reads differently', () => {
   assert.equal(a.slice(0, 3), 'T1 ');
   assert.equal(b.slice(0, 3), 'T5 ');
   assert.notEqual(a, b);
+});
+
+test('C4: a Baukasten track row carries its owner T<nr>, except on the card in front of the place', () => {
+  const c = { projekt };
+  assert.equal(anzeigeName(c, 'spur/1/bk/4', 'spur/1/bk/'), anzeigeName(c, 'spur/1/bk/4', 'spur/1/bk/').replace(/^T5 /, ''), 'the card in front: bare');
+  assert.ok(!/^T\d/.test(anzeigeName(c, 'spur/1/bk/4', 'spur/1/bk/')));
+  const mit = anzeigeName(c, 'spur/1/bk/4', 'spur/2/bk/');
+  assert.match(mit, /^T5 \S/, 'another card in front: owner first');
+  assert.equal(anzeigeName(c, 'spur/1/bk/4'), mit, 'no card in front: owner first');
+  assert.equal(mit.slice(3), anzeigeName(c, 'spur/1/bk/4', 'spur/1/bk/'));
+  assert.ok(Buffer.byteLength(mit) <= 18, mit);
+});
+
+test('C4: two tracks with the same graph read differently when neither is in front', () => {
+  const zwei = () => ({ spuren: [
+    { id: 's1', nr: 1, name: 'A', art: 'instrument', geraet: { art: 'intern', name: 'bk', graph: 'synth-mono', parameter: {} } },
+    { id: 's5', nr: 5, name: 'B', art: 'instrument', geraet: { art: 'intern', name: 'bk', graph: 'synth-mono', parameter: {} } }] });
+  const c = { projekt: zwei };
+  assert.notEqual(anzeigeName(c, 'spur/1/bk/4'), anzeigeName(c, 'spur/2/bk/4'));
+  assert.equal(anzeigeName(c, 'spur/1/bk/4', 'spur/1/bk/'), anzeigeName(c, 'spur/2/bk/4', 'spur/1/bk/').slice(3), 'the front track is bare, the other has its owner');
 });

@@ -53,9 +53,10 @@ def test_poolgroessen_sind_die_gemessenen():
     2026-11-06: eq 2 on Andreas' decision (lane gate 1650 us, measured quiet, routing-1-10.md section "EQ pool 2").
     2026-11-10 (arr-fx slice 2): eq 8, saett 4, lim 2 on the order of the generalprobe; the cost of the full pool is measured and reported with the change.
     2026-11-26 (pool 160): komp and eq 160 each, one of each for every channel strip at 128 tracks (the core change this pin followed).
-    2026-11-27 (strand 5 slice 3): saett 32 (clippers on drum strips), the new kinds trans 32 and bild 16 (plan decisions D7 to D9)."""
+    2026-11-27 (strand 5 slice 3): saett 32 (clippers on drum strips), the new kinds trans 32 and bild 16 (plan decisions D7 to D9).
+    2026-12-04 (wave 21): bk 16 (the Pitch FX listening project needed a ninth Baukasten effect; row table 17248 -> 17768 rows, ARR_INS_ALLE 456 -> 464)."""
     n = {a["art"]: a["instanzen"] for a in vertrag()["arten"]}
-    assert n == {"komp": 160, "eq": 160, "saett": 32, "rack": 12, "lim": 8, "host": 8, "utility": 8, "bk": 8, "gate": 16, "mb": 8, "trans": 32, "bild": 16}
+    assert n == {"komp": 160, "eq": 160, "saett": 32, "rack": 12, "lim": 8, "host": 8, "utility": 8, "bk": 16, "gate": 16, "mb": 8, "trans": 32, "bild": 16}
     assert all(a["tabelle"] for a in vertrag()["arten"] if a["art"] in ("komp", "eq", "saett"))
 
 

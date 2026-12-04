@@ -879,12 +879,12 @@ Per channel: Trim -> LR8 isolator with kill -> DJ filter or Color FX -> [tap for
 
 | parameter id | meaning | unit | range | default | notes |
 |---|---|---|---|---|---|
-| `<ch>/fader` | channel fader (14 sources + 4 buses; buses: human only) | dB | -200 .. 0 (silent <= -120) | -200 (silent) | ramp 10 ms; `controls.cpp:88` |
+| `<ch>/fader` | channel fader (14 sources + 4 buses) | dB | -200 .. 0 (silent <= -120) | -200 (silent) | ramp 10 ms; not hand-only; `controls.cpp:100` |
 | `<ch>/trim` | input gain | dB | -24 .. +24 | 0 (decks set it on load: `ziel_lufs - lufs_integriert`, clamped, `values.h:50-52`; `ziel_lufs` config default -16) | ramp 10 ms; `controls.cpp:89` |
 | `<ch>/send/1..4` | send level to bus fx/1..4, post fader | dB | -200 .. 0 | -200 | ramp 10 ms; `controls.cpp:97-101`; only fx/2 (hall) and fx/3, fx/4 (graph) have an effect, fx/1 none (`mixer.h:6-14`) |
-| `<ch>/ziel` | routing target (sources only, not buses; human only) | code | integer 0..4 | 0 | 0 = master with crossfader weight, 1..4 = input of bus/n; 10 ms (480 samples) S-curve cross-blend (`mixer.h:11-12`); `controls.cpp:102` |
-| `<ch>/xseite` | crossfader side (human only) | code | integer 0..2 | 1 | 0 = side A (attenuated for xfader > 0), 1 = through, 2 = side B (attenuated for xfader < 0); `mixer.h:297-301`; `controls.cpp:109` |
-| `<ch>/pfl` | pre-fader listen to the cue bus (human only) | switch | 0/1 | 0 | `controls.cpp:110` |
+| `<ch>/ziel` | routing target (sources only, not buses) | code | integer 0..4 | 0 | 0 = master with crossfader weight, 1..4 = input of bus/n; 10 ms (480 samples) S-curve cross-blend (`mixer.h:11-12`); not hand-only; `controls.cpp:114` |
+| `<ch>/xseite` | crossfader side | code | integer 0..2 | 1 | 0 = side A (attenuated for xfader > 0), 1 = through, 2 = side B (attenuated for xfader < 0); `mixer.h:297-301`; not hand-only; `controls.cpp:115` |
+| `<ch>/pfl` | pre-fader listen to the cue bus | switch | 0/1 | 0 | not hand-only (agents may set it); `controls.cpp:116` |
 | `deck/<n>/stem/drums`, `.../bass`, `.../vocals`, `.../other` | stem gain per deck (n=1..4, 16 paths) | dB | -200 .. +6 (UI curve linear -26..+6, below -26 = silent) | 0 | ramp 10 ms; `controls.cpp:103-108`; effect of stems is marked "later slice" in the mixer (`mixer.h` `MixRolle::spaeter`) - not verified in the audio path |
 | `keylock` | pitch lock for all decks, loop boxes and loops (one global switch) | switch | 0/1 | 1 | `controls.cpp:147-150`; config `keylock`, `keylock_maschine` (r3 / bungee / bungee_fein) in `konfig.schema.json` |
 
@@ -1009,13 +1009,13 @@ Chain: sum of all channels (+ metronome, FX returns) -> master Beat-FX (unit ass
 
 | parameter id | meaning | unit | range | default | notes |
 |---|---|---|---|---|---|
-| `xfader` | crossfader position (human only) | -1..1 | -1 .. +1 | 0 | additive law with exponent 1: side A weight = 1 - max(0, x), side B = 1 - max(0, -x) (`mixer.h:297-301`); `controls.cpp:127` |
-| `master/pegel` | master level, after the Kleber, before the limiter (human only) | dB | -200 .. 0 | 0 | ramp 10 ms; `controls.cpp:128` |
-| `master/kleber` | threshold of the 2:1 bus compressor; 0 = off | 0..1 | 0 .. 1 | 0 | threshold = 6 - 36*a dB on the detector |L|+|R| (a = 0: +60 dB = off); fixed ratio 2, attack 0.03 s, release 0.2 s (Faust `co.compressor_stereo(2, schwelle, 0.03, 0.2)`, `core/gen/kleber.dsp:2-5`); human only; `controls.cpp:129`, `mixer.cpp:701-704` |
-| `master/pfl` | master onto the PFL side of the cue | switch | 0/1 | 0 | human only; `controls.cpp:152` |
-| `cue/mix` | cue blend PFL <-> master | -1..1 | -1 .. +1 | -1 | -1 = only PFL; `mixer.h:19-20`; human only; `controls.cpp:130` |
-| `cue/pegel` | headphone level | dB | -200 .. 0 | -12 | human only; `controls.cpp:131` |
-| `cue/split` | split cue (left = PFL mono, right = master mono) | switch | 0/1 | 0 | human only; `controls.cpp:132` |
+| `xfader` | crossfader position | -1..1 | -1 .. +1 | 0 | additive law with exponent 1: side A weight = 1 - max(0, x), side B = 1 - max(0, -x) (`mixer.h:297-301`); not hand-only; `controls.cpp:141` |
+| `master/pegel` | master level, after the Kleber, before the limiter | dB | -200 .. 0 | 0 | ramp 10 ms; not hand-only; `controls.cpp:142` |
+| `master/kleber` | threshold of the 2:1 bus compressor; 0 = off | 0..1 | 0 .. 1 | 0 | threshold = 6 - 36*a dB on the detector |L|+|R| (a = 0: +60 dB = off); fixed ratio 2, attack 0.03 s, release 0.2 s (Faust `co.compressor_stereo(2, schwelle, 0.03, 0.2)`, `core/gen/kleber.dsp:2-5`); not hand-only; `controls.cpp:143`, `mixer.cpp:701-704` |
+| `master/pfl` | master onto the PFL side of the cue | switch | 0/1 | 0 | not hand-only (agents may set it); `controls.cpp:166` |
+| `cue/mix` | cue blend PFL <-> master | -1..1 | -1 .. +1 | -1 | -1 = only PFL; `mixer.h:19-20`; not hand-only; `controls.cpp:144` |
+| `cue/pegel` | headphone level | dB | -200 .. 0 | -12 | hand-only (`nur_hand`: the core refuses an agent write); `controls.cpp:145` |
+| `cue/split` | split cue (left = PFL mono, right = master mono) | switch | 0/1 | 0 | not hand-only; `controls.cpp:146` |
 | `limiter_dbtp` (config `kern.toml`) | master limiter ceiling (true peak) | dBTP | no range in the schema | -1.0 | `konfig.schema.json`; limiter timing fixed: attack ramp 64 samples, hold 8 samples each side, release time constant 50 ms (`core/dsp/meters/include/cypherdj/dsp/master_limiter.h:22-27`, 8x Kaiser + 4x libebur128 true-peak detection, :1-20) |
 
 ### 3A.10 Sidechain duck (`duck/*`), mix tool

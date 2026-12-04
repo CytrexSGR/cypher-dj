@@ -36,11 +36,14 @@ test('folgen: Cypher may set it too; a value that is no boolean, a missing place
   assert.match(grund(() => setzeController(mit(), 'andreas', { platz: 2, folgen: true, port: 'x:y: z' })), /^argument_ungueltig\/400/);
 });
 
-test('folgen: the flag stays with a place when it is renamed or the same device is set again; freeing the place or another device takes it away', () => {
+test('folgen: the flag stays with a place when it is renamed or the same device is set again; another device on the place keeps it (C2); freeing the place takes it away', () => {
   let k = setzeController(mit(), 'andreas', { platz: 2, folgen: true });
   assert.equal(setzeController(k, 'andreas', { platz: 2, name: 'Pad' }).controller[0].folgen, true);
   assert.equal(setzeController(k, 'andreas', { platz: 2, port: 'Midi-Bridge:LC3: MIDI 1 (capture)' }).controller[0].folgen, true);
-  assert.equal('folgen' in setzeController(k, 'andreas', { platz: 2, port: 'Midi-Bridge:Other: MIDI 1 (capture)' }).controller[0], false);
+  const andere = setzeController(k, 'andreas', { platz: 2, port: 'Midi-Bridge:Other: MIDI 1 (capture)' }).controller[0];
+  assert.equal(andere.folgen, true, 'a port change keeps the flag of the place');
+  const benannt = setzeController(setzeController(k, 'andreas', { platz: 2, name: 'Pad' }), 'andreas', { platz: 2, port: 'Midi-Bridge:Other: MIDI 1 (capture)' }).controller[0];
+  assert.equal('name' in benannt, false, 'the name belongs to the device and goes with it');
   assert.equal(setzeController(k, 'andreas', { platz: 2, port: null }).controller, undefined);
 });
 

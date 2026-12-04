@@ -141,6 +141,8 @@ pub struct Sampler {
     z_note: u8,
     z_vel: u8,
     rel: Durchlauf,
+    /// stage 2d: the second release cell of a cross-fading table, fades out together with `rel`
+    rel2: Durchlauf,
     rel_aus: bool,
     rel_i: usize,
     rel_g0: f32,
@@ -280,7 +282,7 @@ fn schritt(hz: f32, grund: f32, sr: f32) -> f64 {
 
 impl Sampler {
     /// True from the first trigger until the voice has stopped (one-shot end, loop stop after the gate fell).
-    pub fn spielt(&self) -> bool { self.phase != Phase::Still || self.rel.aktiv }
+    pub fn spielt(&self) -> bool { self.phase != Phase::Still || self.rel.aktiv || self.rel2.aktiv }
 
     pub fn zuruecksetzen(&mut self) { *self = Sampler::default(); }
 
@@ -341,22 +343,36 @@ impl Sampler {
             self.z_vel = v;
             self.z_arm = true;
             self.z_halte = 0;
-            if self.rel.aktiv && !self.rel_aus {
+            if (self.rel.aktiv || self.rel2.aktiv) && !self.rel_aus {
                 self.rel_aus = true;
                 self.rel_i = 0;
-                self.rel_g0 = self.rel.g_letzt;
+                // the louder of the active paths: a path in its own end fade must not pull the other one down
+                self.rel_g0 = match (self.rel.aktiv, self.rel2.aktiv) {
+                    (true, true) => self.rel.g_letzt.max(self.rel2.g_letzt),
+                    (false, true) => self.rel2.g_letzt,
+                    _ => self.rel.g_letzt,
+                };
             }
         } else if self.z_arm && self.g_hoch && !gate_hoch {
             self.z_arm = false;
-            let mut neu = tab.waehle_frei(self.z_note, self.z_vel, x.hz, rr, sr);
+            let (mut neu, mut zwei) = if tab.blendet() {
+                tab.waehle_frei_blende(self.z_note, self.z_vel, x.hz, rr, sr)
+            } else {
+                (tab.waehle_frei(self.z_note, self.z_vel, x.hz, rr, sr), None)
+            };
             if neu.aktiv {
                 if tab.frei_halte_s > 0.0 {
                     // the release level halves for every `frei_halte` seconds the key was held
                     let f = (-(self.z_halte as f64) / (tab.frei_halte_s as f64 * sr as f64)).exp2() as f32;
                     neu.zl *= f;
                     neu.zr *= f;
+                    if let Some(z) = zwei.as_mut() {
+                        z.zl *= f;
+                        z.zr *= f;
+                    }
                 }
                 self.rel = neu;
+                self.rel2 = zwei.unwrap_or_default();
                 self.rel_aus = false;
             }
         }
@@ -364,13 +380,21 @@ impl Sampler {
             self.z_halte = self.z_halte.saturating_add(1);
         }
         self.g_hoch = gate_hoch;
-        if !self.rel.aktiv {
+        if !self.rel.aktiv && !self.rel2.aktiv {
             self.rel_aus = false;
             return (0.0, 0.0);
         }
-        let (mut l, mut r) = self.rel.lese(daten, &EINMAL, self.rel.fest);
-        l = if l.is_finite() { l * self.rel.zl } else { 0.0 };
-        r = if r.is_finite() { r * self.rel.zr } else { 0.0 };
+        let (mut l, mut r) = (0.0, 0.0);
+        if self.rel.aktiv {
+            let (a, b) = self.rel.lese(daten, &EINMAL, self.rel.fest);
+            l = if a.is_finite() { a * self.rel.zl } else { 0.0 };
+            r = if b.is_finite() { b * self.rel.zr } else { 0.0 };
+        }
+        if self.rel2.aktiv {
+            let (a, b) = self.rel2.lese(daten, &EINMAL, self.rel2.fest);
+            l += if a.is_finite() { a * self.rel2.zl } else { 0.0 };
+            r += if b.is_finite() { b * self.rel2.zr } else { 0.0 };
+        }
         if self.rel_aus {
             let g = self.rel_g0 * ((FADE - self.rel_i) as f32 / FADE as f32);
             l *= g;
@@ -378,6 +402,7 @@ impl Sampler {
             self.rel_i += 1;
             if self.rel_i >= FADE {
                 self.rel.aktiv = false;
+                self.rel2.aktiv = false;
                 self.rel_aus = false;
             }
         }
@@ -692,7 +717,7 @@ impl ZonenTabelle {
     fn waehle(&self, hz: f32, vel: f32, rr: &mut u64, ebene: u8) -> Durchlauf {
         let (note, v) = self.note_vel(hz, vel);
         if self.blendet() {
-            let d = self.waehle_blende(note, v, *rr, ebene).map(|x| x.0);
+            let d = self.waehle_blende(note, v, *rr, ebene, 0).map(|x| x.0);
             if ebene == 0 && d.is_some() {
                 *rr = rr.wrapping_add(1);
             }
@@ -726,14 +751,15 @@ impl ZonenTabelle {
     /// Stage 2c pass of layer `ebene` (0 strongest, 1 second strongest). The candidates are the cells (same key and velocity
     /// range) of the art-0 zones with a weight above 0 (the product of the key and velocity weights, edges fade equal power:
     /// gain = sqrt(weight)); in a cell the take is `counter % takes`. The two strongest cells sound, ties go to the earlier
-    /// cell. The counter is only read here: layer 0 advances it. Does not allocate.
-    fn waehle_blende(&self, note: u8, v: u8, zaehler: u64, ebene: u8) -> Option<(Durchlauf, f32)> {
+    /// cell. The counter is only read here: layer 0 advances it. `art` 1 picks among the release zones instead (the loop fields
+    /// stay 0 there, as in `waehle_frei`). Does not allocate.
+    fn waehle_blende(&self, note: u8, v: u8, zaehler: u64, ebene: u8, art: u8) -> Option<(Durchlauf, f32)> {
         let gew = |z: &Zone| {
             Self::gewicht(note as f32, z.lo, z.hi, 0, 127, self.taste_blende) * Self::gewicht(v as f32, z.vlo, z.vhi, 1, 127, self.vel_blende)
         };
         let gleich = |a: &Zone, b: &Zone| a.lo == b.lo && a.hi == b.hi && a.vlo == b.vlo && a.vhi == b.vhi;
         // cells are told by their first zone: a zone starts a cell when no earlier art-0 zone has the same ranges
-        let erste = |i: usize| self.zonen[i].art == 0 && !self.zonen[..i].iter().any(|o| o.art == 0 && gleich(o, &self.zonen[i]));
+        let erste = |i: usize| self.zonen[i].art == art && !self.zonen[..i].iter().any(|o| o.art == art && gleich(o, &self.zonen[i]));
         let (mut best, mut zweit): (Option<(usize, f32)>, Option<(usize, f32)>) = (None, None);
         for i in 0..self.zonen.len() {
             if !erste(i) { continue; }
@@ -748,8 +774,8 @@ impl ZonenTabelle {
         }
         let (i, w) = if ebene == 0 { best? } else { zweit? };
         let k = &self.zonen[i];
-        let takes = self.zonen.iter().filter(|o| o.art == 0 && gleich(o, k)).count() as u64;
-        let z = self.zonen.iter().filter(|o| o.art == 0 && gleich(o, k)).nth((zaehler % takes) as usize)?;
+        let takes = self.zonen.iter().filter(|o| o.art == art && gleich(o, k)).count() as u64;
+        let z = self.zonen.iter().filter(|o| o.art == art && gleich(o, k)).nth((zaehler % takes) as usize)?;
         let g = w.sqrt();
         Some((Durchlauf { a: z.a, b: z.b, kopf: z.a as f64, aktiv: true, halt: true, zone: true, zgrund: z.grund_hz, zl: z.gl * g, zr: z.gr * g, la: z.la, lb: z.lb, xb: z.xb, ..Durchlauf::default() }, w))
     }
@@ -765,6 +791,20 @@ impl ZonenTabelle {
         let z = self.zonen.iter().filter(passt).nth((*rr % n as u64) as usize).unwrap();
         *rr = rr.wrapping_add(1);
         Durchlauf { a: z.a, b: z.b, kopf: z.a as f64, aktiv: true, halt: true, zone: true, zgrund: z.grund_hz, zl: z.gl, zr: z.gr, fest: schritt(hz, z.grund_hz, sr), ..Durchlauf::default() }
+    }
+
+    /// The release passes of a cross-fading table (stage 2d): the two strongest release cells at `note` and `v`, equal power as
+    /// `waehle_blende`, the second one is `None` when only one cell has weight. The read rate is latched from `hz`. The second
+    /// counter advances once, as in the hard path. Does not allocate.
+    fn waehle_frei_blende(&self, note: u8, v: u8, hz: f32, rr: &mut u64, sr: f32) -> (Durchlauf, Option<Durchlauf>) {
+        let mach = |ebene: u8| {
+            self.waehle_blende(note, v, *rr, ebene, 1).map(|(d, _)| Durchlauf { la: 0, lb: 0, xb: 0, fest: schritt(hz, d.zgrund, sr), ..d })
+        };
+        let (d0, d1) = (mach(0), mach(1));
+        if d0.is_some() {
+            *rr = rr.wrapping_add(1);
+        }
+        (d0.unwrap_or_default(), d1)
     }
 }
 

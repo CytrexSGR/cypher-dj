@@ -135,7 +135,7 @@ test('knopfPraefix by id: native prefixes, null for no slot, spur by running slo
   assert.equal(knopfPraefix('spur/3/bk', p), 'spur/1/bk/');
   assert.equal(knopfPraefix('spur/7/bk', p), null, 'no such bk track');
   assert.equal(knopfPraefix('spur/5/bk', null), null, 'no project: unknown track');
-  for (const nein of ['fx/1', 'bus/1', 'strom/4', 'strom/11', 'ins/bk/9', 'ins/bk/0', 'deck/3', 'x']) assert.equal(knopfPraefix(nein, p), null, nein);
+  for (const nein of ['fx/1', 'bus/1', 'strom/4', 'strom/11', 'ins/bk/17', 'ins/bk/0', 'deck/3', 'x']) assert.equal(knopfPraefix(nein, p), null, nein);
 });
 
 test('plaetzeVonStrang: ids a strip carries', () => {

@@ -1,6 +1,6 @@
-// arr-bk slice 3: the insert kind `bk` of the arrangement mixer, a Baukasten effect graph as a stage (pool of 8, knobs k1..k8, latency from the graph).
+// arr-bk slice 3: the insert kind `bk` of the arrangement mixer, a Baukasten effect graph as a stage (pool of 16, knobs k1..k64, latency from the graph).
 // Cases (blocks of 256 samples, the mixer's own harness for the arrangement; direct ArrInserts for the structure cases):
-//  1 bk_pool_zeilen     pool constant = the contract (8), global order (between utility and gate), at most 64 global slots, the 72 rows ins/bk/<n>/{an,k1..k8} exist with the roles in order
+//  1 bk_pool_zeilen     pool constant = the contract (16), global order (between utility and gate), at most 64 global slots, the 16 x 65 rows ins/bk/<n>/{an,k1..k64} exist with the roles in order
 //  2 bk_echo_takt       the eighth-note echo of fx-echo-achtel comes one eighth note later at 128 BPM (11250 samples) on a track, left, then right at 2T (ping-pong)
 //  3 bk_knopf_zeile     the knob row reaches the graph (gain graph, k1 0.25 -> gain 0.5), a knob lane (`insert.<stage>.k1`, a chain lane of the stage) drives the same knob over time
 //  4 bk_sprung          switch off and on (row an), swap of the graph (one block crossfade), removal and entry of the stage (tail and fade in): the biggest sample step stays near the one of the
@@ -11,6 +11,7 @@
 //  8 bk_tempo_sprung    the echo time follows a tempo change (128 -> 64 BPM) and a loop jump of the beat reaches an LFO of the graph (takt per block)
 //  9 bk_klemme_nan      an output above 8 is clamped to 8, an overflow inside a graph never reaches the strip (finite output)
 // 10 bk_waechter        no allocation, no lock, no sleep in 2000 blocks with knob moves, switch, swap and removal (the allocation watcher; skipped under a sanitizer)
+// 12 bk_pool_16_voll   all 16 stages of the pool run at once on 16 strips, each with its own gain; every strip plays its own gain (no slot reads another's instance or rows)
 // Mutation (CMakeLists.txt): INS_BK_WECHSEL_HART (the old instance is cut at the first sample of the block of a swap: case 4 goes red).
 #include <algorithm>
 #include <cmath>
@@ -152,8 +153,10 @@ cdj::ArrSnapshot* spur1(const cdj::ArrAudio* a, const std::vector<ArrStufe>& ket
 
 // ---- direct ArrInserts driver: one strip (index 0), the stage in slot 0 of the kind, blocks of 256
 struct Direkt {
-  cdj::ArrInserts ins;
-  cdj::ArrKette ketten[cdj::ARR_KETTEN];
+  // on the heap: main holds many drivers at once and the pool of 16 stages pushed the stack frame of main over the 8 MB limit
+  std::unique_ptr<cdj::ArrInserts> ins_p = std::make_unique<cdj::ArrInserts>();
+  cdj::ArrInserts& ins = *ins_p;
+  std::vector<cdj::ArrKette> ketten = std::vector<cdj::ArrKette>(cdj::ARR_KETTEN);
   int g = cdj::ins_global(ArrInsArt::bk, 0);
   std::vector<float> l, r;
   double beat = 0.0, bps = 128.0 / 60.0 / 48000.0;
@@ -162,7 +165,7 @@ struct Direkt {
     k.n = 0;
     for (const ArrStufe& x : st) k.st[k.n++] = x;
   }
-  void tausche() { ins.tausche(ketten); }
+  void tausche() { ins.tausche(ketten.data()); }
   // runs the strip `strip` over n samples in blocks of 256 with the input `ein` (index = sample offset into ein, from `von`); the output is appended
   void block(int strip, const std::vector<float>& ein, int64_t von, int64_t n, bool mitschreiben = true) {
     for (int64_t o = 0; o < n; o += 256) {
@@ -191,16 +194,16 @@ int main() {
   auto impuls = Audio::impuls(400000);
 
   {  // 1 bk_pool_zeilen
-    PRUEF(cdj::ARR_INS_BK == 8);
+    PRUEF(cdj::ARR_INS_BK == 16);   // wave 21: 8 -> 16
     PRUEF(cdj::INS_G_BK0 == cdj::INS_G_UTIL0 + cdj::ARR_INS_UTIL && cdj::INS_G_GATE0 == cdj::INS_G_BK0 + cdj::ARR_INS_BK);   // strand 1 slice 4: the gate range follows bk (host after gate and mb)
     // strand 1 task 2.1: ARR_INS_ALLE <= 64 is no longer a rule (the slot masks are multi-word ArrSlotMaske)
-    PRUEF(cdj::ins_global(ArrInsArt::bk, 0) == cdj::INS_G_BK0 && cdj::ins_global(ArrInsArt::bk, 7) == cdj::INS_G_GATE0 - 1 && cdj::ins_global(ArrInsArt::bk, 8) == -1);
+    PRUEF(cdj::ins_global(ArrInsArt::bk, 0) == cdj::INS_G_BK0 && cdj::ins_global(ArrInsArt::bk, 15) == cdj::INS_G_GATE0 - 1 && cdj::ins_global(ArrInsArt::bk, 16) == -1);
     PRUEF(cdj::ins_art(cdj::INS_G_BK0) == ArrInsArt::bk && cdj::ins_art(cdj::INS_G_GATE0 - 1) == ArrInsArt::bk && cdj::ins_art(cdj::INS_G_GATE0) == ArrInsArt::gate);
     PRUEF(cdj::INS_BK_PARAM == 65);   // an, k1..k64
     PRUEF(cdj::INS_PARAM_MAX >= cdj::INS_BK_PARAM);   // the stage arrays hold every parameter of the widest stage
     cypherdj::stellwerk::ReglerTabelle tab;
     int n = 0;
-    for (int s = 1; s <= 8; ++s)
+    for (int s = 1; s <= 16; ++s)
       for (int k = 0; k <= 64; ++k) {
         char p[48];
         if (k == 0) std::snprintf(p, sizeof p, "ins/bk/%d/an", s);
@@ -213,8 +216,8 @@ int main() {
         PRUEF(tab.def(r).vorgabe == (k == 0 ? 0.0f : 0.5f));
         PRUEF(tab.def(r).min == 0.0f && tab.def(r).max == 1.0f);
       }
-    PRUEF(n == 520);   // 8 stages x (an + k1..k64)
-    PRUEF(tab.suche("ins/bk/9/an") < 0 && tab.suche("ins/bk/1/k65") < 0 && tab.suche("ins/bk/1/k0") < 0 && tab.suche("ins/bk/1/k01") < 0 && tab.suche("ins/bk/1/k033") < 0 && tab.suche("ins/bk/1/k640") < 0);
+    PRUEF(n == 1040);   // 16 stages x (an + k1..k64)
+    PRUEF(tab.suche("ins/bk/17/an") < 0 && tab.suche("ins/bk/16/k65") < 0 && tab.suche("ins/bk/1/k65") < 0 && tab.suche("ins/bk/1/k0") < 0 && tab.suche("ins/bk/1/k01") < 0 && tab.suche("ins/bk/1/k033") < 0 && tab.suche("ins/bk/1/k640") < 0);
     PRUEF(cdj::ins_latenz(ArrInsArt::bk) == 0);   // the kind has no fixed latency: the stage carries the graph's
     ArrStufe s;
     s.art = ArrInsArt::bk;
@@ -613,6 +616,30 @@ int main() {
     std::printf("11: output after switching on, swapped-while-off against never-had-the-old-graph: max difference %.6f\n", dmax);
     PRUEF(d.l.size() == 2048 && ref.l.size() == 2048);
     PRUEF(dmax < 1e-6f);
+  }
+  {  // 12 bk_pool_16_voll: the full pool (wave 21: 16 stages), one stage on each of 16 strips, gain (n + 1) / 17 each; the slot arrays hold the last stage too
+    std::vector<std::unique_ptr<Graph>> g;
+    for (int n = 0; n < cdj::ARR_INS_BK; ++n) g.push_back(std::make_unique<Graph>(g_fest("t-voll", static_cast<double>(n + 1) / 17.0), 100 + n));
+    std::vector<float> st(8192, 0.5f);
+    Direkt d;
+    for (int n = 0; n < cdj::ARR_INS_BK; ++n) {
+      d.ins.setze_sofort(cdj::ins_global(ArrInsArt::bk, n), 0, 1.0f);
+      d.kette(n, {g[n]->stufe(n)});
+    }
+    d.tausche();
+    int falsch = 0;
+    for (int n = 0; n < cdj::ARR_INS_BK; ++n) {
+      d.l.clear();
+      d.r.clear();
+      d.block(n, st, 0, 4096);
+      const double soll = 0.5 * static_cast<double>(n + 1) / 17.0;
+      const bool ok = std::fabs(d.l[4000] - soll) < 0.002 && std::fabs(d.r[4000] - soll) < 0.002;
+      falsch += ok ? 0 : 1;
+      if (!ok) std::printf("12: stage %d plays %.4f, expected %.4f\n", n + 1, static_cast<double>(d.l[4000]), soll);
+      PRUEF(d.ins.nutzt(g[n]->h));
+    }
+    std::printf("12: full pool of %d Baukasten stages, %d play the wrong gain\n", cdj::ARR_INS_BK, falsch);
+    PRUEF(falsch == 0);
   }
   PRUEF_ENDE();
 }

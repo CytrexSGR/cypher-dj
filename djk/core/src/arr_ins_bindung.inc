@@ -158,7 +158,7 @@ static_assert(ARR_INS_SAETT == 32, "ARR_INS_SAETT must equal instanzen in insert
 static_assert(ARR_INS_LIM == 8, "ARR_INS_LIM must equal instanzen in insert_module.json");
 static_assert(ARR_INS_HOST == 8, "ARR_INS_HOST must equal instanzen in insert_module.json");
 static_assert(ARR_INS_UTIL == 8, "ARR_INS_UTIL must equal instanzen in insert_module.json");
-static_assert(ARR_INS_BK == 8, "ARR_INS_BK must equal instanzen in insert_module.json");
+static_assert(ARR_INS_BK == 16, "ARR_INS_BK must equal instanzen in insert_module.json");
 static_assert(ARR_INS_GATE == 16, "ARR_INS_GATE must equal instanzen in insert_module.json");
 static_assert(ARR_INS_MB == 8, "ARR_INS_MB must equal instanzen in insert_module.json");
 static_assert(ARR_INS_TRANS == 32, "ARR_INS_TRANS must equal instanzen in insert_module.json");

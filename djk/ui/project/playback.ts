@@ -23,6 +23,7 @@ import { LOOP_MAX_FRAMES, MAX_RETURNS, MASCHINEN_ZELLEN, MZ_WIEDERGABE_MAX, zell
 import { skalaMaske } from '../public/harmonie.js';
 import { rolleZeileAus, MaschinenFehler, type Strom } from './machine_ausrollen.ts';
 import { artenVon } from './machine_kind.ts';
+import { startKette, type StartLauf } from './machine_render.ts';
 import type { Gruppe, GliedGeraet, Modulator, AudioClip, Clip, Insert,
   InsertTraeger, Lane, Ziel, Projekt, Punkt, Spur, Warp, Zelle } from './model.ts';
 import type { Stift } from '../steckfeld.ts';
@@ -92,7 +93,8 @@ export type HostStufe = { an: boolean; latenz: number };
 // the playback key `midi` of a note track (plan strand 7, 3.2); written only while the track has an active stage
 export type WMidi = { akkord?: number[];
   skala?: { maske: number; lane?: boolean }; arp?: { muster: string; rate?: number; hz?: number; oktaven: number; gate: number };
-  velocity?: { kurve: number; zufall: number; fest: number }; chance?: number; saat: number };
+  velocity?: { kurve: number; zufall: number; fest: number }; chance?: number;
+  groove?: { swing: number; raster: number; humanise: number }; saat: number };
 export type WSpur = WSpurKern & { stumm_start?: true; midi?: WMidi };
 type WSpurKern =
   | { nr: number; art: 'audio'; clips: WAudioClip[]; ausgang?: WZiel; auto?: WAuto[]; chain?: WInsert[]; rack?: WRack; chain_auto?: WKettenLane[];
@@ -134,6 +136,7 @@ export interface WReturn extends Omit<WGruppe, 'ausgang'> { ausgang: { art: 'mas
 export interface Wiedergabe {
   format: typeof WIEDERGABE_FORMAT | typeof WIEDERGABE_FORMAT_2 | typeof WIEDERGABE_FORMAT_3 | typeof WIEDERGABE_FORMAT_4; nr: number; spuren: WSpur[];
     live?: true; gruppen?: WGruppe[];
+  maschine_start?: { laeufe: [number, number][]; periode: number };   // a module with a machine (/4 without live): what the render launches (spec R3)
   // returns (slice 3) like the groups; pm = the production master's chain, the kern's key (slice 4)
   returns?: WReturn[]; pm?: { chain: WInsert[]; rack?: WRack; chain_auto?: WKettenLane[] };
   // plan strand 7, 5.1 (/2..): the production harmony lane [beat, pitch class mask], beats strictly ascending; only when a track's scale follows it
@@ -272,6 +275,7 @@ export interface UebersetzOptionen {
   // place that decides which file a clip plays (spec N1): sha256 (the render key) and datei of every loop copy are the render's; frames, offset,
   // warp, fades and envelopes stay as they are because the render has exactly the frames of the source. Absent: every clip plays its source.
   notenDatei?: (c: AudioClip) => { sha256: string; datei: string } | null;
+  maschinenLauf?: StartLauf | null;   // machine offline render: the pattern a module's machine runs; absent = pattern 1
 }
 export type GeraetFx = Pick<FxRahmen, 'stufig' | 'rollen'>;
 export type GeraetFxFn = (graph: string) => GeraetFx;
@@ -850,7 +854,9 @@ function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
   }
   // a return or group lane needs /3 (the version gate)
   const retLane = returnsW.some((r) => r.auto !== undefined) || gruppenW.some((g) => g.auto !== undefined);
-  return { format: retLane || modW.length ? WIEDERGABE_FORMAT_3 : WIEDERGABE_FORMAT_2, nr: opt.nr, spuren,
+  const ms = spuren.some((sp) => (sp as { maschine?: number }).maschine !== undefined) ? startKette(p, opt.maschinenLauf) : null;
+  return { format: ms ? WIEDERGABE_FORMAT_4 : retLane || modW.length ? WIEDERGABE_FORMAT_3 : WIEDERGABE_FORMAT_2, nr: opt.nr, spuren,
+    ...(ms ? { maschine_start: ms } : {}),
     gruppen: gruppenW,
     ...(hatReturns ? { returns: returnsW } : {}),
     ...(pmW ? { pm: pmW } : {}),

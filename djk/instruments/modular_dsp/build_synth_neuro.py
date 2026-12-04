@@ -348,7 +348,7 @@ namen_von(ui.ergebnis())
 
 # ---- PHASE MOD (50, 51): a sine at note pitch x ratio into `osc.pm`, in cycles -------------------------------------------------
 ui = ab._Info()
-pm_k = ab._g_uni(G, ui, "pm_k", 50, "Phase mod", 0.5)
+pm_k = ab._g_uni(G, ui, "pm_k", 50, "Phase mod", 2)
 pm_ratio = ab._wahl_knopf(G, ui, "pm_k_ratio", 51, "Phase mod ratio", 5, 1)
 pm_r = ab._wahl(G, "pm_ratio", 5, [], pm_ratio, **{f"e{i + 1}": v for i, v in enumerate((0.5, 1, 2, 3, 4))})
 ab.knoten(G, "pm_sin", "sinus")

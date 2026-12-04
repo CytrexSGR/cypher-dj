@@ -57,6 +57,14 @@ test('real-time export: a file under the ceiling says ueber_decke false; the cei
   assert.equal((await ruf(() => hoch.ausgabe.exportiere({}))).body.ueber_decke, false);
 });
 
+test('real-time export: a peak exactly on the ceiling is not over it, as in the offline render (float comparison, strictly greater)', async (t) => {
+  const decke = Math.fround(10 ** (-1 / 20));   // the offline rule: peak > float(10^(dbtp/20)), in float
+  const auf = await mitHost(t, { wert: decke, opt: { limiterDbtp: () => -1 } });
+  assert.equal((await ruf(() => auf.ausgabe.exportiere({}))).body.ueber_decke, false);
+  const drueber = await mitHost(t, { wert: Math.fround(decke * 1.0001), opt: { limiterDbtp: () => -1 } });
+  assert.equal((await ruf(() => drueber.ausgabe.exportiere({}))).body.ueber_decke, true);
+});
+
 test('real-time export: a host that is still starting is waited for, then the export runs', async (t) => {
   const bereitAb = Date.now() + 400;
   const a = await mitHost(t, { opt: { hostWarteMs: 5000 }, status: () => (Date.now() < bereitAb ? 'startet' : 'bereit') });

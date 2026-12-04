@@ -28,17 +28,21 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
 
 ### oszilloskop
 - **Measures:** the 1 ms envelope of one channel over `sek` seconds (1..15, default 5). It gives the peak and when it
-  happened, RMS, onsets (rises of more than 6 dB over the quietest of the 5 blocks before), pump depth per beat, click
+  happened, RMS, onsets (rises of more than 6 dB over the quietest of the 5 blocks before), pump depth (`pumptiefe_db`), click
   suspects (a spike more than 20 dB over both neighbours) and a one-line envelope.
 - **Channels:** `deck/1..4`, `erz/1..4` (`erz/4` = the production sum), `erz/5`, `erz/6`, `erz/7`, `erz/9` (the Baukasten
   streams, before their fader; `erz/8` and `erz/10` have no ring slot and the tool refuses them), `pad/1|2`, `master`
   (before the master fader and limiter), `cue`. A deck that is not loaded reads as silence.
-- **Answer:** text plus JSON; times are ms before the end of the window.
+- **Answer:** text plus JSON; times are ms before the end of the window. The pump line reads `Pump depth: <x> dB per beat`:
+  one number for the whole window, the mean swing of the low band over the whole beats in it (beats whose low band stays
+  under -60 dB do not count). Without a tempo, or with less than one beat of data, it reads `unknown`.
 - **Cost:** now. `kein_ring` (409) = the core writes no envelope ring (core off); `kein_ring_kanal` (409) = this running
   core does not write that channel (a core from before `erz/5` and `erz/9` were added: restart the studio).
 - **Use for:** sidechain pumping on a bass or pad channel, whether the hits land, click suspects.
 - **Limits:** an envelope, not samples: a click is only a suspect. It taps after EQ and filter, before the fader. Pump
-  depth on a drum channel is only the decay of the hits.
+  depth on a drum channel is only the decay of the hits. It is not a value per beat. When it reads `unknown`, the one-line
+  envelope still shows a gap on every kick (one test studio gave the envelope and no pump number; the cause was not
+  checked): read the gap, say that no depth in dB was read.
 
 ### hoeren
 - **Measures:** a deck (`deck` 1..4) behind its fader over `takte` bars (1..16, default 4). Six bands: sub 30-90, low 90-250,
@@ -69,6 +73,10 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
 - **Use for:** the direction of the master against a genre, and whether the key fits.
 - **Limits:** the curves are coarse (`ziel_grob` is always true), never a fader target. Chroma is estimated from the
   spectrum. `peak_db` is neither true peak nor held since a reset.
+- **The genre curves:** six hand-set curves (techno, house, deep_house, dub, techstep, minimal) of eight anchor
+  levels from 30 Hz to 16 kHz, in dB against 1 kHz. The file says so itself: "ROUGH ... not measured from reference
+  tracks. Use them as a direction, not as a verdict." Their source is a rough club tilt. For another genre, or when the
+  target matters, measure a track you want to sound like (`analyse_referenz`, below) instead of trusting a curve.
 
 #### mischung with `strom`: per stream and per bar
 
@@ -118,6 +126,12 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
 - **Cost:** render (2.6 s with a comparison, measured on a 4-bar module; longer ranges take longer). Another render, freeze, export or loudness run answers `beschaeftigt` 409; the same request twice
   waits for the one running and gets its answer, except `urteil`, which does not wait: a second call during a run gets `beschaeftigt`. It runs while the transport plays, except when an unfrozen Surge track with notes must be frozen first
   (`transport_laeuft` 409).
+- **How long, in real life:** the tool text says a normal range takes seconds and the call waits at most 30 minutes
+  (then `hand_frist`; the run may still finish). One probe on a busy test studio, 64 bars and 11 tracks (n=1, the
+  host was loaded): the master over 8 bars answered in under a minute, `urteil` over all 64 bars took about 11 minutes,
+  `proj_lautheit {je_takte}` 4 to 6 minutes, `proj_export` about 1 minute. A client that times out after 60 s (a common
+  default) loses the answer while the run goes on. Raise the client timeout before a long range, or measure only the
+  section you changed (`von_beat`, `bis_beat`). Plan one measuring round per correction, not three.
 - **Writes:** nothing. Proposals carry `befehle`; hand them to `proj_aendern` (one undo step) if you take them.
 
 ### `proj_analyse {urteil: true}`: an ear while you produce
@@ -138,11 +152,40 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
   music, roles are guessed from device and name, key and groove read only the notes. `ungeprueft` names what was not
   looked at (no key set, audio tracks, no kick or bass track). Say "measured, not heard" when you pass a finding on;
   a finding is a reason to listen, not a verdict.
+- **Where the verdict misleads** (each point is in the code; the first four were also seen once on a real project, n=1):
+  - `pegel_zu_leise` / `pegel_zu_laut` compare a track with a rough window for its guessed role, against the whole mix
+    while the track sounds, and only where at least two tracks sound. `rollen` shows the guess (a texture or a
+    downlifter is `other`). A part that is quiet on purpose, such as a kick tail in a break, is still flagged: the
+    section mark `abfall` does not switch the finding off.
+  - `bass_maskierung` fires only when the bass lies within 9 dB of the kick. A bass 16 dB under the kick raised no
+    finding: no finding is not proof of a clean low end. It showed up after the bass had been raised.
+  - `bogen_flach` looks at the spread of the section levels over the whole range. One break is enough to keep it
+    silent, even when the intro is as loud as the drop. Compare `abschnitte[].pegel_db` of the drop with the intro yourself.
+  - `mono_tief` counts a track's low band wherever it is above -60 dB. A tail just above that floor can give a `high`
+    finding for a track that hardly plays there. Look at that track's level in the section (`proj_lautheit {je_takte}`)
+    before you fix anything.
+  - `groove_starr` says the hits sit exactly on the grid. That is a fact, not a fault: for techno it is often meant.
+  - The role windows and thresholds are written for four-on-the-floor club music. For a sparse, slow or ambient piece
+    they flag normal things.
+- **When the verdict does not fit,** keep a measurement of the track you want to sound like and compare with that
+  (`analyse_referenz` below): a reference is a real track, a role window is a rule of thumb. `urteil` itself ignores
+  `vergleich`, so the comparison is a second call with `quelle` and `vergleich`.
 - **Use for:** masking between two tracks, the worst conflict in the project, mono bass, resonance, likeness to a
   reference.
 - **Limits:** against a reference there is no overlap and `hinweise` speak only about the source. The comparison is tonal
   and loudness-matched (`versatz_db` = median of the band differences). `vergleich` equal to `quelle` is refused. Over
   6 minutes of material it samples.
+- **A strip is rendered alone, the others silent.** A compressor keyed by another strip of the project should still
+  duck in that render (the `proj_lautheit` text says so); a key from a deck or a Baukasten stream is live only. One
+  probe of a bass with its duck stage on and off read identical numbers (n=1, not explained). So when a single-strip
+  reading shows no difference, do not conclude that there is no duck: compare two `proj_export` runs of the whole range
+  with the stage on and off (`lufs_i`, `lra`, `limiter_db_max`). No tool shows the gain reduction over time.
+- **Before and after:** `analyse_referenz {aktion: merken, name, rolle, projekt: {quelle, von_beat, bis_beat}}` keeps
+  the measurement of a strip as it is now. Change one thing, then `proj_analyse {quelle (the same strip), von_beat,
+  bis_beat (the same range), vergleich: {art: referenz, id}}`. `abgleich.abweichungen` names the bands that moved by
+  3 dB or more (an empty list = within 3 dB), `abgleich.versatz_db` is the level shift taken out; the loudness change is
+  in `lautheit` of `quelle` against `vergleich`. The kept reference is the measurement of that moment, not a live
+  link. Without a kept reference, read the same meter over the same window before and after and subtract.
 
 ### analyse_referenz
 - **Measures:** a reference (a file path, a catalogue sha, or a project strip) the same way as a strip: loudness, stereo
@@ -153,7 +196,8 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
   file (up to 900 s).
 - **Cost:** render (seconds).
 - **Errors:** `referenz_unbekannt`, `quelle_unbekannt` 404, `format_falsch` 422.
-- **Use for:** naming the target before you compare a strip or the master with `proj_analyse`.
+- **Use for:** naming the target before you compare a strip or the master with `proj_analyse`; measuring a recorded
+  take (below, `mix_aufnahme`).
 - **`groove {gruppe_id}`:** the groove of the Drums and Bass stems of a stems group (from `proj_stems`) per bar; `bass_takte`
   0..8 (default 2), `fenster_takt`, `neu: true` measures again, else the kept result answers at once. It gives a short
   summary, `takt1_beat` (project beat of bar 1) and `datei` (the full result).
@@ -182,8 +226,27 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
 - **Limits:** `stumm: true` means not playing, not quiet: `grund ruht` (all clips in the range rest, with `ruht_clips`) or
   `grund clip_stumm` (all clips are muted audio clips, with `stumme_clips`) names the reason when it is the clip. A track
   below -70 LUFS reads `unter_messgrenze: true`, `stumm: false`. A group or return measured alone through a non-linear chain
-  (compressor, limiter) is not its share of the mix. A sidechain compressor keeps ducking, so its key track must sound in
-  the project.
+  (compressor, limiter) is not its share of the mix. A track's own number also runs through the production master, and
+  `proj_lautheit` has no switch for it: with a limiter on the master, loud strips read the same true peak (one probe: every
+  loud track sat on the limiter ceiling) and the values stop adding up. Measure the balance between tracks before the
+  master is pushed into its limiter. A compressor keyed by another track keeps ducking in the render, so that key track
+  must not be muted (a key the project mutes gives no key); a key from a deck or a Baukasten stream (`erz`) is live only
+  and never ducks here.
+
+### proj_export as a measuring loop
+
+- **Measures:** the written file, not the mixer: `lufs_i`, `lra`, `true_peak_dbtp`, `spitze_db`, and `limiter_db_max`
+  (how deep the set limiter would work, 0 = never). The sum equals `proj_lautheit` of the same range within 0.1 LU. The
+  render is `djk-production` work; this is how to read it.
+- **Target check:** with `ziel {lufs_i, true_peak_dbtp}` it answers `ziel_pruefung` (`lufs_abstand`, `tp_abstand`:
+  measured minus target, + = louder) and `ziel_ok`. **`ziel_ok` ignores the loudness distance:** it is false only when a
+  true peak is over the ceiling. A master 1.7 dB too quiet still reads `ziel_ok: true` (seen once, n=1): read
+  `lufs_abstand`.
+- **Delivery files** (`abgabe`) are measured again on the delivery file. `tp_ueber` says its true peak is over the
+  ceiling; a sample rate conversion can lift a peak that was on the ceiling before (seen once).
+- **Cost:** about a minute for two minutes of music on a loaded test studio (n=1), against 4 to 6 minutes for
+  `proj_lautheit` with a curve. The loop to correct against a loudness target is: export, read the numbers, change one
+  thing, export again. A stage keyed by a deck or `erz` does not duck in the file (`dj_schluessel: true`).
 
 ## Neighbours (state, structure, previews; they do not measure sound)
 
@@ -196,6 +259,7 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
 | `proj_warp` | the warp of an audio clip: markers, and the transients and the tempo (`mittel_bpm`, `min_bpm`, `max_bpm`) it found in the source | reads, changes nothing; the grid itself is `track-analysis` work |
 | `klang_runde` | renders and measures one-knob variants of a Baukasten track, offers 3 on places B, C, D | writes places; up to 60 s |
 | `take_vorhoeren` | plays a take instead of the comp | for the human's ear, measures nothing |
+| `mix_aufnahme` | records the master mix to a WAV (`start`, `stopp`, `stand`); `stopp` answers `datei`, `sekunden`, `luecken`, `spruenge` (both 0 = clean take) | a set recording is for measuring afterwards: `analyse_referenz {aktion: messen, quelle: {art: datei, pfad}}` (absolute path; without `dauer_s` the first 900 s are read; with `dauer_s`, a file longer than 2 x `dauer_s` is read at its loudest window; `von_s`/`bis_s` override both). Operating it is `djk-live` work |
 | `verwandt` | `passt_zu` (key neighbour, tempo within 6 %), `aehnlich`, `gemacht_aus`, `steckt_in` | empty = nothing known, not nothing there |
 | `bestand_karte` | counts per sound type: ready, needs the workshop, live only | call it before building sounds |
 | `harmonie` | **writes** the harmony lane the Strudel streams follow; `probe: true` only checks the symbols | `studio status.harmonie.fremd` counts notes outside it |
@@ -217,3 +281,18 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
   position and prints a German table with the classes "wirkt nicht" / "leise" / "deutlich" / "stark". From the hand the
   same question is `klang_runde`.
 - **`measure_cost.py`** measures CPU cost of a graph, not sound.
+
+### Which way a kick starts (polarity)
+
+- **No tool returns it.** `oszilloskop` is an envelope (level, no sign). `proj_analyse`, `proj_lautheit` and `proj_export`
+  give loudness, spectrum and stereo, never samples. A sentence like "the first excursion is positive" cannot come from
+  a meter of the hand.
+- **Route:** `proj_export_spuren` writes every unmuted track alone, as the mix has it, one file each. With a shell, open
+  the kick's file and take the first sample whose absolute value is above 1e-3: its sign is the first excursion. The same
+  for the bass file and for each layer of the kick. What counts is that the layers agree, since opposite signs cancel in
+  the low end. That a kick "should" start positive is a rule of thumb, not something these tools measured.
+- **If one layer is the other way round:** the kick synth has a Polarity knob (Normal, Inverted: exactly the negated
+  signal; at Normal its first excursion is positive, measured in its device doc). Any other source is flipped with an
+  `fx-polaritaet` insert (one selector, Off by default). Read the knob numbers with `graphen {name}`, then export the
+  track again and read the sign again.
+- **Without a shell** say so: "polarity not read". Do not guess it from the name of the sample.

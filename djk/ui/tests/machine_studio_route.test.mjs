@@ -83,3 +83,23 @@ test('boxen lists modules with a machine', async (t) => {
   assert.deepEqual({ ...a.j.boxen[0], geaendert: typeof a.j.boxen[0].geaendert }, { slug, name: 'Acid box', typ: 'rb338', einheiten: 2, geaendert: 'string' });
   assert.ok(z.bereich.routen().some((r) => r.methode === 'GET' && r.pfad === '/maschine/boxen' && r.schutz === 'offen'));
 });
+
+test('modulLauf: null while nothing runs or outside a module; the running pattern from the mirror; a chain with its position', async (t) => {
+  const z = await aufbau(t);
+  assert.equal(z.bereich.modulLauf(), null, 'a live container is no module');
+  await modulOffen(z);
+  assert.equal(z.bereich.modulLauf(), null, 'no machine');
+  await z.bereich.neu({ platz: 1, typ: 'rb338' }, 'andreas');
+  const sid = z.bereich.stand().j[1].spuren[0].spur_id;
+  for (const slot of [1, 2]) assert.equal((await z.bereich.zelle({ platz: 1, spur: 1, slot, zelle: Z() }, 'andreas')).code, 200);
+  assert.equal(z.bereich.modulLauf(), null, 'a machine that does not run');
+  const spiegel = (zelle) => z.bereich.ereignis('/zustand/zelle', { spur: sid, zelle, ab_beat: 0, wartend: -1, wartend_ab: 0, verwaist: 0 });
+  spiegel(2);
+  assert.deepEqual(z.bereich.modulLauf(), { muster: 2 });
+  spiegel(0);
+  assert.equal(z.bereich.modulLauf(), null, 'stopped');
+  const a = await z.bereich.start({ platz: 1, kette: [1, 1, 2] }, 'andreas');
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  spiegel(1);
+  assert.deepEqual(z.bereich.modulLauf(), { kette: [1, 1, 2], pos: 0 });
+});

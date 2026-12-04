@@ -48,8 +48,8 @@ async function aufbau(t) {
 
 test('the routes of the instrument part', () => {
   const r = instrumentRouten({ log() {}, quelle: () => 'andreas', kiGestoppt: () => false }, { sitzung: {}, zugang: {}, loops: '', module: '' });
-  assert.deepEqual(r.map((x) => `${x.methode} ${x.pfad}`), ['POST /sampler/instrument', 'GET /sampler/instrument/lauf', 'GET /sampler/instrumente', 'POST /sampler/instrument/sfz', 'POST /sampler/instrument/sfz/export', 'POST /sampler/instrument/blenden', 'POST /sampler/instrument/spur', 'POST /sampler/instrument/loeschen']);
-  assert.deepEqual(r.map((x) => x.schutz), ['fremdePost', 'offen', 'offen', 'fremdePost', 'fremdePost', 'fremdePost', 'fremdePost', 'fremdePost']);
+  assert.deepEqual(r.map((x) => `${x.methode} ${x.pfad}`), ['POST /sampler/instrument', 'GET /sampler/instrument/lauf', 'GET /sampler/instrumente', 'GET /sampler/instrument/zonen', 'GET /sampler/instrument/spitzen', 'POST /sampler/instrument/sfz', 'POST /sampler/instrument/sfz/export', 'POST /sampler/instrument/blenden', 'POST /sampler/instrument/spur', 'POST /sampler/instrument/loeschen']);
+  assert.deepEqual(r.map((x) => x.schutz), ['fremdePost', 'offen', 'offen', 'offen', 'offen', 'fremdePost', 'fremdePost', 'fremdePost', 'fremdePost', 'fremdePost']);
 });
 
 test('GET /sampler/dateien: the instrument field of a folder that reads as an instrument', async (t) => {

@@ -37,7 +37,7 @@ not tell you whether the track is good. Say what you measured and leave the verd
    In the live container `proj_transport {aktion: "start"}` also mutes every module group that is not muted yet (one history step
    before the start) and starts no module; a module comes in with `gruppenspur_aendern {mute: false}` on its group.
 5. **Mix while you write.** Every new element comes with a level, a place in the panorama and its sends. Do not plan a
-   later pass that fixes everything.
+   later pass that fixes everything. A second round is for a lack you measured (a named track, a named band), not for general polish.
 6. **Bass and kick first.** Finish the low end (kick, bass, their balance) before you add melodic or textural parts.
    Decide the key before the first note and keep every pitched part in it.
 7. **New parts enter quiet.** Start a new track around -12 dB and bring it up after you measured it.
@@ -77,6 +77,8 @@ Preconditions: no deck is playing (`tempo_setzen` is refused with `deck_laeuft` 
    - bass: `note("a1 ~ a1 [~ a1] c2 ~ a1 ~")`
    - pad: `note("<[a3,c4,e4] [f3,a3,c4]>")`
 
+   One `proj_aendern` list takes at most eight `clip_aus_muster` commands (`argument_ungueltig` above that): lay out a long arrangement in several lists.
+
    The exact way is `clip_neu` inside `proj_aendern` with a `noten` list
    (`{"beat": 0, "laenge": 0.5, "ton": 33, "vel": 100}`; `beat` counts inside the clip, `ton` is the MIDI number).
 6. Set levels and the loop range in one list: `spur_aendern {spur_id, fader_db, pan}` per track and
@@ -94,6 +96,11 @@ Preconditions: no deck is playing (`tempo_setzen` is refused with `deck_laeuft` 
   nothing. Without `probe` and `folge` the call is refused (`argument_ungueltig`). `harmonie` is the live harmony lane (session state that the
   Strudel streams follow), not an arrangement tool, so do not set a `folge` with it in the middle of a production. `inhalt {clip_id}` shows what
   was analysed (key segments, chords, beats) with a grade per entry. A correction stays when a new analysis runs.
+- `tracker {aktion: "song" | "lesen" | "schreiben"}` shows the same MIDI clips as rows of text (hex velocity, delay, chance, effect columns) and writes them back
+  as one undo step. Reach for it when a groove is easier to say as rows than as note lists. The live container and a workbench module have no
+  tracker view (`tracker_live`, `tracker_werkbank`).
+- A `.mid` file becomes tracks with `proj_midi_import`: call it first with `vorschau: true`, it changes nothing and reports the parts, the tempo
+  and which parts lose notes on the one-note-at-a-time RB-338 (`polyphonie`, hint `midi_mono`). Read `references/sampler.md` before you use it.
 - `proj_kommentare` lists the notes the human left at a beat while listening (`offen` counts the open ones; `proj_lage` shows the number). Read
   them before you change the arrangement. `kommentar_erledigt` closes one; `kommentar_setzen {beat, text}` leaves your own.
 
@@ -102,13 +109,14 @@ Preconditions: no deck is playing (`tempo_setzen` is refused with `deck_laeuft` 
 `klang_runde {aktion: "start", spur_id}` on a Baukasten track offers the three clearest one-knob changes as places B to D next to A, the sound it has
 now. `hoeren` plays a place without writing, `waehlen` writes the pick as one undo step. The words and features in the answer are measured, not heard.
 A station round and the build path `dub-akkord` (`bauweg`, `kick_id`) change structure instead of one knob.
-Read `references/sound-and-machines.md` before the first round, and for `modulation` (the slot matrix of a graph), `graph_plaetze`, `graph_studio` and
-the groove machine (`maschine`, also how a machine becomes an arrangement).
+Read `references/sound-and-machines.md` before the first round, and for a kick tuned to the bass (`kick-synth`), `modulation` (the slot matrix of a graph), `steckfeld`, `graph_plaetze`, `graph_studio`,
+foreign plugins (`plugins`) and the groove machine (`maschine`, also how a machine becomes an arrangement).
 
 ## Slices, kits and sample instruments
 
 Read `references/sampler.md` when a loop or recording is to be cut (`sampler`), a kit is to be built or tuned to the key (`kits`), or a sample folder, an
-SFZ file or a resynthesised sound is to become an instrument.
+SFZ file or a resynthesised sound is to become an instrument. It also holds printing a track to audio (`proj_resample`), the MIDI file import, the
+file set for the human (`proj_export_spuren`) and finding or importing material (`bibliothek_bauen`, `import_datei`, `proj_dateien`).
 
 ## From a loop to an arrangement
 
@@ -116,25 +124,35 @@ A loop is not a track. Lay the clips out along the time line so that something c
 few elements, a build, a break that removes the kick, a drop that brings it back with one new sound, an outro that
 thins out again. Copy and move clips with the clip commands of `proj_aendern`; its tool description lists every command
 with its arguments. Movement inside a part comes from automation (`proj_auto`), modulators (`mod_neu` in
-`proj_aendern`) and filter rides, not from more tracks.
+`proj_aendern`) and filter rides, not from more tracks. A lane drives its parameter while the transport plays: a value you write on it stays only the rest value, and the
+answer says `lane_treibt` with the lane id (for chain parameters, rack macros, Baukasten knobs and the fader of a group or return, not for the fader, pan, mute and solo lane of a track). Move the lane, do not write
+the value again: `proj_auto {lane_id}` reads one, `{spur_id}` all of a track, a group, a return or `master`. A lane the human grabbed by hand (`uebersteuert` in `proj_lage`) keeps his value; `proj_auto_zustand` gives it back when he wants the line again.
 
 ## Mix and master
 
 - Groups (`gruppenspur_neu`), returns for reverb and delay (`return_neu`, `send_setzen`) and insert effects are project
-  commands like the others. Read `proj_routing` before you change the routing.
+  commands like the others. Read `proj_routing` before you change the routing. A group can be a member of a group (`gruppenspur_neu {mitglieder}`
+  takes tracks and groups, `ziel_setzen` moves one under another; a cycle is `routing_zyklus`), so a drum bus can hold a kick bus. All groups together are 16 (`routing_grenze`). Saved groups: `references/sampler.md`.
 - `proj_lage {kompakt: true}` keeps the mixer picture without insert values, knob values and pattern code, and `proj_lage {spuren: ["s2", "master"]}` reads only those
   strips; read the values of one stage with `proj_routing`.
 - `proj_lautheit` measures the loudness per track and of the sum, offline. Use it to find the track that sits far above
   or below the others. `je_takte: 8` adds the curve over the whole range, one value per window of eight bars, from the same renders: ask once for the
   whole song, not once per section.
   A track the project keeps silent is listed with its reason (`ruht` for resting clips, `clip_stumm` for muted ones), not as an empty measurement.
+  The per-track numbers pass through the master chain, a `lim` stage included. In one session, with the master pushed hard into the limiter, every loud track read near the ceiling and the
+  numbers no longer followed the faders: balance the tracks before you raise the master gain.
 - `proj_analyse` compares one strip against another or against the master (band energies, overlap).
 - `proj_analyse {urteil: true}` is your ear while you produce: one line per finding over the whole range (bass masking,
   harshness, key clash, level against the role, mono bass, groove, flat arc), worst first. Run it after a section is
-  built and before you call it finished. It is measured, not heard (`gehoert: false`): name it that way.
+  built and before you call it finished. It is measured, not heard (`gehoert: false`): name it that way. Two things from one session: a finding for a part you left out on purpose (the kick in a break)
+  is yours to dismiss, and say so; and it stayed silent on the arc while the limiter and a hot kick kept intro and outro as loud as the drop, so read the curve of `proj_lautheit {je_takte: 8}` too.
+  A run costs time (one session, 64 bars, 11 tracks: `proj_lautheit` 4 to 6 minutes, `urteil` about 11, `proj_export` about 1). A call waits as long as its description says, and the run goes on if your
+  client gives up first, so set a long client timeout; a second `urteil` during a run is answered `beschaeftigt`.
 - `mischung {ziel}` gives a rough verdict on the playing master against a genre curve. It is a hint, not a grade.
+- To print a track, group or return to audio, use `proj_resample`: `proj_bounce` and `proj_zusammenfuehren` refuse a chain with inserts (`merge_inserts`). Files of the mix, every track alone and every return: `proj_export_spuren`. Both are in `references/sampler.md`.
 - `proj_export {}` renders the loop range to a WAV file and reports `lufs_i`, `lra` and `true_peak_dbtp`. A true peak
-  above -1 dBTP or a loudness far from what the human asked for is a fault you name.
+  above -1 dBTP or a loudness far from what the human asked for is a fault you name. It is also the cheapest measuring loop for loudness corrections. With `ziel {lufs_i, true_peak_dbtp}` read `lufs_abstand`:
+  `ziel_ok` ignores the loudness distance and turns false only on the peak.
 
 ### Duck any track under any other track (sidechain)
 
@@ -155,8 +173,13 @@ Two routes, both in one `proj_aendern` list and one undo step. Read `proj_lage` 
 `insert_info {art: "komp"}` lists the value names and ranges and, under `schluessel`, the shape of `key`. `duck_durch_kick` keys the input of the source track (`pre`); use route 2 for `post`, a group or a return. A key that
 cannot work is refused with a reason: `sidechain_spaet` (the source is computed after the stage), `sidechain_zyklus`
 (the source depends on the stage, e.g. a track keyed by its own post), `sidechain_quelle` (the source is not available).
-Fix: key a track or a group that comes before the stage, or use `punkt: "pre"`. Read the compressor's gain reduction while
-the voice plays with `proj_routing {stufe: <insert_id>}`.
+Fix: key a track or a group that comes before the stage, or use `punkt: "pre"`. The gain reduction of the stage is `ins_gr` in `lage` (key
+`ins/komp/<n>`, in dB, only while the project plays and the stage computes); `proj_routing` shows the settings of the stage.
+
+The preset suits a short kick. In one project, with a kick that has a long tail, it held the bass about 17 dB down on average; a threshold about 10 dB
+below the kick peak, ratio 4 and release 90 ms gave about 4 dB. One project, not a rule: after you duck, measure the bass alone (`proj_lautheit`) and
+set the values from that. `proj_lautheit` renders each track through its group and the master with a keyed compressor still ducking, so the bass in that
+list already includes the duck.
 
 ### Linear-phase EQ
 
@@ -179,7 +202,8 @@ the ceiling. Raise `gain` in small steps; the limiter should reduce by about 3 d
 
 ## Limits and other meters
 
-- At most 32 Baukasten tracks per project (rack members count), 8 kit devices and 8 rack devices; a command that would pass one is refused.
+- At most 128 tracks, 16 groups, 8 returns, 32 Baukasten tracks per project (rack members count), 8 kit devices and 8 rack devices; a command that would pass one is refused.
+- One tempo and one meter per project: a tempo change inside a MIDI file is counted in the import report and not mapped. Plugin instruments share the two Surge host places (a third is `slot_belegt`); plugin effects sit on `host` stages, `insert_info` gives their `max_stufen` (`references/sound-and-machines.md`).
 - `taktart_setzen {taktart: [n, 4]}` (n 2 to 12) sets another meter; other denominators are refused. The ruler and the bar fields follow it, but the
   tool text says the core still counts metronome accent, count-in and start quantise in bars of four beats, and the pattern tool documents one cycle as four
   beats. In such a project read a pattern clip back (`proj_noten`: `laenge_beats`, `beat_bis`) before you plan bar lengths.
@@ -199,5 +223,6 @@ the ceiling. Raise `gain` in small steps; the limiter should reduce by about 3 d
 | `wirt_fehlt` | the Surge host of a production slot is down | `instrumente {produktion: [slot]}`, then again |
 | `live_laeuft` | the live set sounds; a project switch would silence it | save, announce, `stille`, then switch (skill `djk-live`) |
 
-After a mistake that reached the project, `proj_undo` is the clean way back. `proj_versionen` and
-`proj_version_sichern` keep named states; save one before a large change.
+After a mistake that reached the project, `proj_undo` is the clean way back, `proj_redo` brings an undone step back until the next change, and `proj_verlauf` lists the steps with
+who made them. `proj_versionen` and `proj_version_sichern` keep named states; save one before a large change. `proj_version_zurueck {id}` restores one (it saves the current state as
+"before restore" and reopens the project, so it is refused like any project switch). `proj_liste` lists the projects.

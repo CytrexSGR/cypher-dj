@@ -147,7 +147,7 @@ export const INSERT_ARTEN = {
     { name: 'gain', einheit: 'dB', min: -60, max: 24, vorgabe: 0, kurve: 'linear', ganz: false, rampeMs: 10, geraet: null },
     { name: 'balance', einheit: '', min: -1, max: 1, vorgabe: 0, kurve: 'linear', ganz: false, rampeMs: 10, geraet: null },
   ] },
-  bk: { praefix: 'ins/bk', instanzen: 8, latenz: 0, tabelle: true, parameter: [
+  bk: { praefix: 'ins/bk', instanzen: 16, latenz: 0, tabelle: true, parameter: [
     { name: 'an', einheit: '', min: 0, max: 1, vorgabe: 0, kurve: 'schalter', ganz: true, rampeMs: 0, geraet: null },
     { name: 'k1', einheit: '', min: 0, max: 1, vorgabe: 0.5, kurve: 'linear', ganz: false, rampeMs: 0, geraet: null },
     { name: 'k2', einheit: '', min: 0, max: 1, vorgabe: 0.5, kurve: 'linear', ganz: false, rampeMs: 0, geraet: null },

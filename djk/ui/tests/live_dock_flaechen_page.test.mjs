@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { starteSeite } from '../check/page_mock.mjs';
+import { starteSeite, bis, sei } from '../check/page_mock.mjs';
 
 const CHROME = fs.existsSync('/usr/bin/google-chrome');
 const sse = (s, a, f) => s.post('/attrappe/sse', { a, f });
@@ -28,21 +28,6 @@ const VORHER = `(() => {
   };
 })();`;
 
-
-// Wait for the CONDITION in the page, never for a fixed time: poll `ausdruck` until `ok(value)` holds. The cap only bounds a real hang (a loaded
-// runner needs seconds for what takes milliseconds); the last value is returned either way so the assertion after it names what was seen.
-const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
-async function bis(s, ausdruck, ok = (v) => !!v, cap = 30000) {
-  let v;
-  for (const t0 = Date.now(); ; await schlaf(10)) {
-    v = await s.w(ausdruck);
-    if (ok(v) || Date.now() - t0 > cap) return v;
-  }
-}
-// assert.equal(await s.w(ausdruck), soll, text) but waiting until the page shows `soll`
-async function sei(s, ausdruck, soll, text) {
-  assert.deepEqual(await bis(s, ausdruck, (v) => JSON.stringify(v) === JSON.stringify(soll)), soll, text);
-}
 
 // A slider is moved with the focus on it, as a user's drag does: the dock tick (100 ms) writes the stored value back into every slider that is NOT focused
 // (effects_view.js zeigeWerkzeugIn), and the 40 ms sender reads the slider's value only when its timer fires. Without the focus a tick between the

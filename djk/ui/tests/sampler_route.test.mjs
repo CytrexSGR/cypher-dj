@@ -106,7 +106,7 @@ test('the routes of the Bereich', () => {
       'POST /sampler/ton', 'GET /sampler/ton', 'POST /sampler/ton/grund', 'POST /sampler/ton/loeschen',
       'POST /sampler/phoenix',
       'GET /sampler/dateien', 'GET /sampler/datei/hoer', 'POST /sampler/datei/spur', 'POST /sampler/datei/pad',
-      'POST /sampler/instrument', 'GET /sampler/instrument/lauf', 'GET /sampler/instrumente', 'POST /sampler/instrument/sfz', 'POST /sampler/instrument/sfz/export', 'POST /sampler/instrument/blenden', 'POST /sampler/instrument/spur', 'POST /sampler/instrument/loeschen',
+      'POST /sampler/instrument', 'GET /sampler/instrument/lauf', 'GET /sampler/instrumente', 'GET /sampler/instrument/zonen', 'GET /sampler/instrument/spitzen', 'POST /sampler/instrument/sfz', 'POST /sampler/instrument/sfz/export', 'POST /sampler/instrument/blenden', 'POST /sampler/instrument/spur', 'POST /sampler/instrument/loeschen',
       'GET /sampler/plaetze', 'POST /sampler/platz', 'POST /sampler/platz/aendern', 'POST /sampler/platz/leeren', 'POST /sampler/space_ir']);   // tracker sample slots (four);   // A2 (three), plan C (four), sample player (three), instruments (seven), media browser (datei/hoer, datei/spur, datei/pad)
   assert.deepEqual(b.routen().filter((r) => r.methode === 'POST').map((r) => r.schutz), Array(24).fill('fremdePost'));
 });

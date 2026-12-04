@@ -41,7 +41,7 @@ async function aufbau() {
     'GET /graphen': () => ({ j: { graphen: [{ name: 'amiga', rollen: { slot: 'plaetze' } }, { name: 'synth-mono' }] } }),
     'GET /sampler/plaetze': () => ({ j: { graph: 'amiga', plaetze: plaetzeAntwort } }),
     // one answer for both the roots and a folder listing (the stand-in sees no query)
-    'GET /sampler/dateien': () => ({ j: { wurzeln: [{ name: 'drums' }], ordner: '', ordner_liste: [], dateien: [{ name: 'kick.wav', rel: 'kick.wav', bytes: 1000 }] } }),
+    'GET /sampler/dateien': () => ({ j: { wurzeln: [{ name: 'drums' }], ordner: '', ordner_liste: [], dateien: [{ name: 'kick.wav', rel: 'kick.wav', bytes: 1000 }, { name: 'Piano.sfz', rel: 'Piano.sfz', bytes: 90, art: 'sfz' }] } }),   // an .sfz row is not offered by the slot picker
     'POST /sampler/platz': () => ok({ text: 'Slot 2 holds kick.wav' }),
     'POST /sampler/platz/aendern': () => ok(),
     'POST /sampler/platz/leeren': () => ok(),

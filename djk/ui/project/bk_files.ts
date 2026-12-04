@@ -3,10 +3,12 @@
 //  - a graph node that reads a file (`datei`: an impulse response, a sample table) needs it in <graph folder>/samples/, the sample root of the
 //    graph loader (core arr_audio_cache.cpp bk_hole). A test instance has its own graph folder and may lack the file.
 //  - a workbench module that holds a machine is translated with `maschine` and `mzellen` members in a playback below cypherdj-arr/4, which the
-//    renderer refuses (zellen_ungueltig): only a live project carries machines in /4, and a live project is never rendered by a round.
+//    renderer refuses (zellen_ungueltig). Since the machine offline render a module with an RB-338 or TAKT-16 is a /4 playback and renders
+//    (nichtRenderbareMaschinen); only a machine track on another device is still refused.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Projekt } from './model_types.ts';
+import { startKette } from './machine_render.ts';
 
 const istObjekt = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
@@ -54,4 +56,18 @@ export function maschinenSpuren(p: Projekt): string[] {
   if (p.werkbank === undefined || p.live === true) return [];
   const maschinen = new Set((p.gruppen ?? []).filter((g) => g.maschine !== undefined).map((g) => g.id));
   return p.spuren.filter((s) => s.mzellen !== undefined && s.ausgang !== undefined && maschinen.has(s.ausgang.id)).map((s) => s.name);
+}
+
+/**
+ * The machine tracks of a module that the offline render still cannot play (machine offline render, spec R2): `maschinenSpuren(p)` when the module has machine
+ * tracks but no launch data (`startKette` is null), or a machine track runs a device other than rb338 / bk; otherwise empty.
+ */
+export function nichtRenderbareMaschinen(p: Projekt): string[] {
+  const alle = maschinenSpuren(p);
+  if (alle.length === 0) return [];
+  if (startKette(p) === null) return alle;
+  const maschinen = new Set((p.gruppen ?? []).filter((g) => g.maschine !== undefined).map((g) => g.id));
+  const fremd = p.spuren.some((s) => s.mzellen !== undefined && s.ausgang !== undefined && maschinen.has(s.ausgang.id)
+    && !['rb338', 'bk'].includes((s.geraet as { name?: string } | undefined)?.name ?? ''));
+  return fremd ? alle : [];
 }

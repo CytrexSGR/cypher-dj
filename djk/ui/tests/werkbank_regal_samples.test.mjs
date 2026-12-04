@@ -195,6 +195,35 @@ test('a refused TO TRACK shows the text of the answer', async () => {
   assert.ok(meldung().includes('longer than 60 s'));
 });
 
+const SFZ_ANTWORT = { ...WURZEL_ANTWORT, ordner_liste: [], dateien: [{ name: 'a.wav', rel: 'a.wav', bytes: 2048 }, { name: 'Piano.sfz', rel: 'Pianos/Piano.sfz', bytes: 900, art: 'sfz' }] };
+
+test('an .sfz row has AS INSTRUMENT and no TO TRACK, no preview; the click posts the path and shows the report', async () => {
+  const gut = { instrument: { id: 'i1' }, ignoriert: [{ opcode: 'ampeg_hold', anzahl: 4 }, { opcode: 'fil_type', anzahl: 2 }], uebersprungen: [{ grund: 'missing_file', anzahl: 2, beispiele: ['x.wav', 'y.wav'] }], hinweise: ['loops dropped'] };
+  aufbau({ aktuell: MODUL_AKTUELL, antworten: { ...dateiAntworten(SFZ_ANTWORT), 'POST /sampler/instrument/sfz': { j: gut } } });
+  w.zeige(); await ruhe();
+  assert.equal(wd('samples-spur').length, 1);   // the wav row only
+  const knoepfe = wd('samples-sfz');
+  assert.equal(knoepfe.length, 1);
+  assert.equal(knoepfe[0].textContent, 'AS INSTRUMENT');
+  assert.equal(knoepfe[0].className, wd('samples-spur')[0].className);
+  const zeile = knoepfe[0].closest('.w-smp-zeile');
+  assert.equal(zeile.getAttribute('draggable'), null);
+  zeile.dispatch('click'); await ruhe();
+  assert.equal(audios.length, 0);   // a click on the row does not preview
+  knoepfe[0].dispatch('click'); await ruhe();
+  assert.deepEqual(POSTS('/sampler/instrument/sfz').map((p) => p.koerper), [{ wurzel: 'Battery 4', datei: 'Pianos/Piano.sfz' }]);
+  const bericht = regal().querySelector('[data-w="samples-sfz-bericht"]').textContent;
+  assert.ok(bericht.includes('ampeg_hold') && bericht.includes('fil_type'), bericht);
+  assert.ok(bericht.includes('missing_file') && bericht.includes('x.wav') && bericht.includes('loops dropped'), bericht);
+});
+
+test('a refused .sfz import shows the refusal text under the row', async () => {
+  aufbau({ aktuell: MODUL_AKTUELL, antworten: { ...dateiAntworten(SFZ_ANTWORT), 'POST /sampler/instrument/sfz': { code: 422, j: { fehler: 'format_falsch', text: 'Piano.sfz is larger than 2 MiB' } } } });
+  w.zeige(); await ruhe();
+  wd('samples-sfz')[0].dispatch('click'); await ruhe();
+  assert.ok(regal().querySelector('[data-w="samples-sfz-bericht"]').textContent.includes('larger than 2 MiB'));
+});
+
 test('search: debounced, sends suche; Escape clears and lists again', async () => {
   aufbau({ aktuell: MODUL_AKTUELL });
   w.zeige(); await ruhe();

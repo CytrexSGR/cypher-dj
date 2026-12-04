@@ -34,7 +34,7 @@ import {
 import type { Meta } from '../../project/history.ts';
 import type { ResonanzStrang } from '../../project/sound_measurement.ts';
 import { aendereStand } from '../../project/state.ts';
-import { fehlendeProben, maschinenSpuren, probenSatz } from '../../project/bk_files.ts';
+import { fehlendeProben, nichtRenderbareMaschinen, probenSatz } from '../../project/bk_files.ts';
 import { graphenOrdner } from '../../graphs.ts';
 import {
   brauchtFreeze, freezeBereich, freezeDateiName, FREEZE_MAX_BEATS, FREEZE_NACHLAUF_BEATS, istWirt, klingendeNoten, pruefeFreezeDatei,
@@ -61,7 +61,7 @@ import { ProjFehler } from './session.ts';
 import {
   AusgabeFehler, type BounceAntwort, EXPORT_MAX_BEATS, type ExportAntwort, type ExportMidiAntwort, type ExportSpurenAntwort, LaufFehler,
   RUHE_WARTE_MS, type ResampleAntwort, type Schritt, type ZusammenfuehrAntwort, alsAntwort, analyseBeteiligte, analyseQuelleLesen,
-  belegteSpuren, brauchtEchtzeit, exportSicht, fehl, fehlendesAudio, freezeAbgelehnt, gruppeStummImMix, hatLane, kurzeFreezeAntwort,
+  belegteSpuren, maschinenKlingt, brauchtEchtzeit, exportSicht, fehl, fehlendesAudio, freezeAbgelehnt, gruppeStummImMix, hatLane, kurzeFreezeAntwort,
   mitgliederVon, ohneFremdeLanen, reglerEinzeln, reglerGruppe, reglerReturn, returnGespeist, returnStummImMix, stummImMix,
 } from './output_controls.ts';
 import { exportiere, exportiereMidi, exportiereSpuren, zeigeExport } from './output_export.ts';
@@ -565,9 +565,11 @@ export class Ausgabe {
         jobs.push(async () => { summe = await render('summe', reglerAusProjekt(p)); });
         // S3-Fix G3: mit irgendeinem Solo im Projekt klingt im Mix nur, was Solo trägt; 1.10 wie der Mischer (arr_output.cpp Schritt 1):
         // auch ein Gruppen-Solo zählt, und ein Mitglied einer Solo-Gruppe klingt
-        for (const s of belegteSpuren(p, von, bis)) {
+        const lauf = this.zugang.maschinenLauf?.();
+        for (const s of belegteSpuren(p, von, bis, lauf)) {
           const kopf = { spur_id: s.id, nr: s.nr, name: s.name };
-          const ru = ruhendeClips(s, von, bis);
+          // a machine track plays its pattern from the machine launch, not from clips: it is not at rest (L3)
+          const ru = maschinenKlingt(p, s, lauf) ? { ruhend: [], stumm: [], spielt: true } : ruhendeClips(s, von, bis);
           const { grund, ...ruht } = stilleAngaben(ru);
           const stumm = { ...kopf, ...OHNE_LAUTHEIT, spitze_db: -200, stumm: true, unter_messgrenze: false, ...ruht };
           // a track whose clips all rest or are muted plays nothing, whatever its mute says: the reason is the clip
@@ -648,7 +650,8 @@ export class Ausgabe {
   /** Strand 5 slice 6 (masking over all pairs): the tracks that sound in the range with the length of their insert chain. The same selection as
    *  rendereStreifen applies to a track (something plays in the range); a track the mix mutes is still listed and comes back as a silent part. */
   klingendeSpuren(von: number, bis: number): { id: string; name: string; kette: number }[] {
-    return belegteSpuren(this.offen().projekt, von, bis).map((s) => ({ id: s.id, name: s.name, kette: (s.inserts ?? []).length }));
+    const belegt = belegteSpuren(this.offen().projekt, von, bis, this.zugang.maschinenLauf?.());
+    return belegt.map((s) => ({ id: s.id, name: s.name, kette: (s.inserts ?? []).length }));
   }
 
   /** Strand 5 slice 5 (tame resonances): where `n` new EQ bands of the strip `q` can go: the length of its chain and the EQ stage (switched on) that takes
@@ -682,7 +685,8 @@ export class Ausgabe {
         if (x.art === 'spur') {
           const s = sucheSpur(p, x.id ?? '') ?? fehl('spur_unbekannt', `there is no track ${x.id}`);
           // as lautheit(): the base values decide only for a track without a fader/mute/solo lane; a track with nothing in the range is not rendered
-          if ((stummImMix(p, s) && !hatLane(s)) || !belegteSpuren(p, von, bis).includes(s)) { teile.push({ name: s.name, stumm: true }); continue; }
+          const belegt = belegteSpuren(p, von, bis, this.zugang.maschinenLauf?.()).includes(s);
+          if ((stummImMix(p, s) && !hatLane(s)) || !belegt) { teile.push({ name: s.name, stumm: true }); continue; }
           const einzel = this.schreibeOhneFremdeLanes(p, s);
           try { teile.push({ name: s.name, ...await render(`spur-${s.nr}`, reglerEinzeln(s, p), einzel?.nr ?? wnr, schluesselPlan(p, s).ids) }); }
           finally { if (einzel) fs.rmSync(einzel.datei, { force: true }); }
@@ -717,7 +721,7 @@ export class Ausgabe {
   pruefeOfflineSpielbar(kandidaten: readonly Projekt[] = [], ordnerEnv?: string): void {
     const ordner = ordnerEnv ?? process.env.CYPHERDJ_BK_ORDNER ?? graphenOrdner();
     for (const p of [this.offen().projekt, ...kandidaten]) {
-      const m = maschinenSpuren(p);
+      const m = nichtRenderbareMaschinen(p);
       if (m.length > 0) {
         fehl('maschine_nicht_offline', 'this module holds a machine place; the offline analysis cannot play it, so the round does not start', m.join(', '));
       }
@@ -752,7 +756,7 @@ export class Ausgabe {
     return this.analyseLauf([{ art: 'spur', id: spurId }], true, false, async ({ jetzt, p, render }) => {
       const s = sucheSpur(p, spurId) ?? fehl('spur_unbekannt', `there is no track ${spurId}`);
       const teile: ({ datei: string; spitze_db: number; frames: number } | { stumm: true })[] = [];
-      if ((stummImMix(p, s) && !hatLane(s)) || !belegteSpuren(p, von, bis).includes(s)) {
+      if ((stummImMix(p, s) && !hatLane(s)) || !belegteSpuren(p, von, bis, this.zugang.maschinenLauf?.()).includes(s)) {
         for (const _ of varianten) teile.push({ stumm: true });
         return nimm({ rev: p.rev, slug: jetzt.slug, tempo_bpm: p.tempo_bpm, teile });
       }

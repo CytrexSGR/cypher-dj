@@ -69,7 +69,40 @@ before(async () => {
 });
 after(() => beende(tg));
 
-test('gegen den Taktgeber: willkommen, SIGSTOP → hallo nach 100 ms und alle 50 ms, SIGCONT → wieder da', async () => {
+const LAG_DECKEL_MS = 15;
+interface Messung { lag: number; pruefe: () => void }
+
+// A measurement that was disturbed by a loaded machine (event-loop lag above the cap) is repeated, up to `max` attempts; the bounds are
+// checked only on a clean measurement. The cap and the bounds keep their numbers: the race is retried, never widened.
+async function mitWiederholung(messe: () => Promise<Messung>, max = 3): Promise<void> {
+  const lags: number[] = [];
+  for (let n = 0; n < max; n++) {
+    const m = await messe();
+    if (m.lag <= LAG_DECKEL_MS) { m.pruefe(); return; }
+    lags.push(m.lag);
+  }
+  assert.fail(`event-loop lag in all ${max} attempts: ${lags.map((l) => `${l} ms`).join(', ')}: the machine is too loaded for this measurement`);
+}
+
+test('mitWiederholung: a noisy first attempt is repeated, the second clean one passes', async () => {
+  const lags = [21, 9];
+  let versuche = 0; let geprueft = 0;
+  await mitWiederholung(async () => { const lag = lags[versuche++]; return { lag, pruefe: () => { geprueft++; } }; });
+  assert.deepEqual([versuche, geprueft], [2, 1]);
+});
+
+test('mitWiederholung: three noisy attempts fail with the lag of each; a clean attempt with a violated bound fails at once', async () => {
+  const lags = [21, 22, 23];
+  let versuche = 0;
+  await assert.rejects(mitWiederholung(async () => ({ lag: lags[versuche++], pruefe: () => assert.fail('not reached') })), /21 ms, 22 ms, 23 ms/);
+  assert.equal(versuche, 3);
+  versuche = 0;
+  await assert.rejects(mitWiederholung(async () => { versuche++; return { lag: 3, pruefe: () => assert.fail('bound violated') }; }), /bound violated/);
+  assert.equal(versuche, 1, 'a clean measurement is not repeated');
+});
+
+// One stop/continue measurement with a fresh KernAnbindung. Returns the event-loop lag and the checks to run only if that lag was clean.
+async function messeStopp(): Promise<Messung> {
   const hallo: number[] = [];
   const zustaende: [string, number][] = [];
   let letzteUhr = 0;
@@ -105,14 +138,20 @@ test('gegen den Taktgeber: willkommen, SIGSTOP → hallo nach 100 ms und alle 50
   const schnell = hallo.slice(vorStopp).filter((t) => t > stopp && t < weiter);
   const erst = (schnell[0] - uhrVorStopp) / 1e6;
   const abst = schnell.slice(1).map((t, i) => (t - schnell[i]) / 1e6);
-  assert.ok(lag <= 15, `event-loop lag ${lag} ms: the machine is too loaded for this measurement`);
-  assert.ok(erst >= 100 && erst <= 120 + lag, `erstes hallo ${erst} ms nach der letzten /uhr`);
-  // im 50-ms-Raster ab dem ersten hallo (±15 ms): ein verspäteter Tick verschiebt nur sein eigenes hallo (F2)
-  const raster = schnell.map((t, k) => (t - schnell[0]) / 1e6 - 50 * k);
-  assert.ok(raster.every((r) => Math.abs(r) <= 15 + lag), `Abstände ${JSON.stringify(abst)}, Rasterfehler ${JSON.stringify(raster)}`);
-  assert.ok(schnell.length >= Math.floor(((weiter - stopp) / 1e6 - 100 - lag) / 50) && schnell.length <= Math.floor(((weiter - stopp) / 1e6 - 100) / 50) + 2, `${schnell.length} hallo in ${(weiter - stopp) / 1e6} ms (lag ${lag})`);
-  assert.deepEqual(zustaende.map(([z]) => z), ['verbunden', 'suche', 'verbunden']);
-  assert.ok((zustaende[2][1] - weiter) / 1e6 < 60, 'willkommen kam nach SIGCONT');
+  const pruefe = (): void => {
+    assert.ok(erst >= 100 && erst <= 120 + lag, `erstes hallo ${erst} ms nach der letzten /uhr`);
+    // im 50-ms-Raster ab dem ersten hallo (±15 ms): ein verspäteter Tick verschiebt nur sein eigenes hallo (F2)
+    const raster = schnell.map((t, k) => (t - schnell[0]) / 1e6 - 50 * k);
+    assert.ok(raster.every((r) => Math.abs(r) <= 15 + lag), `Abstände ${JSON.stringify(abst)}, Rasterfehler ${JSON.stringify(raster)}`);
+    assert.ok(schnell.length >= Math.floor(((weiter - stopp) / 1e6 - 100 - lag) / 50) && schnell.length <= Math.floor(((weiter - stopp) / 1e6 - 100) / 50) + 2, `${schnell.length} hallo in ${(weiter - stopp) / 1e6} ms (lag ${lag})`);
+    assert.deepEqual(zustaende.map(([z]) => z), ['verbunden', 'suche', 'verbunden']);
+    assert.ok((zustaende[2][1] - weiter) / 1e6 < 60, 'willkommen kam nach SIGCONT');
+  };
+  return { lag, pruefe };
+}
+
+test('gegen den Taktgeber: willkommen, SIGSTOP → hallo nach 100 ms und alle 50 ms, SIGCONT → wieder da', async () => {
+  await mitWiederholung(messeStopp);
 });
 
 test('t_7f487235: the receive buffer holds the stand burst of a new subscriber (8 MiB requested, capped by rmem_max)', async () => {
@@ -128,5 +167,32 @@ test('t_7f487235: the receive buffer holds the stand burst of a new subscriber (
     assert.ok(k.empfangspuffer() > 1_000_000 || rmemMax < 1_000_000, 'larger than the old default where rmem_max allows it');
   } finally {
     await k.stoppe();
+  }
+});
+
+test('sende after stoppe() is a no-op: no throw, no datagram, one journal line', async () => {
+  const dgram = await import('node:dgram');
+  const kernPort = await freierUdpPort();
+  const standIn = dgram.createSocket('udp4');
+  const empfangen: string[] = [];
+  standIn.on('message', (b) => empfangen.push(b.toString('latin1')));
+  await new Promise<void>((ok) => standIn.bind(kernPort, '127.0.0.1', ok));
+  const journal: string[] = [];
+  const gesendet: string[] = [];
+  const k = new KernAnbindung({ kernPort, aboPort: await freierUdpPort(), name: 'nach-stopp', tickMs: 1000 },
+    { nachricht: () => {}, gesendet: (a) => gesendet.push(a), zustand: () => {}, unlesbar: (g) => journal.push(g) });
+  try {
+    await k.starte();
+    await k.stoppe();
+    await warte(100); // let the datagrams of start and stop arrive before counting
+    const vorher = empfangen.length;
+    const gesendetVorher = gesendet.length;
+    assert.doesNotThrow(() => k.sende('/k/hallo', { name: 'spaet', port: 1, protokoll: 1 }));
+    await warte(100);
+    assert.equal(empfangen.length, vorher, 'nothing reached the stand-in port');
+    assert.equal(gesendet.length, gesendetVorher, 'no gesendet event for a dropped send');
+    assert.deepEqual(journal, ['sende nach stoppe: /k/hallo']);
+  } finally {
+    standIn.close();
   }
 });

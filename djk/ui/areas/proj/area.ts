@@ -15,6 +15,7 @@ import { vorlagenListe } from '../../project/werkbank.ts';
 import { PatchFehler } from '../../project/patch.ts';
 import type { Haken, Meta, Verlauf, Wirkung } from '../../project/history.ts';
 import type { Projekt } from '../../project/model.ts';
+import type { StartLauf } from '../../project/machine_render.ts';
 import type { ReglerAenderung } from '../../project/commands_helpers.ts';
 import { VerlaufFehler } from '../../project/history.ts';
 import { grundCode } from './mapping.ts';
@@ -43,6 +44,8 @@ export interface ProjZugang {
   speichereProjekt(slug: string, projekt: Projekt): void;
   haken(): Haken;                                                                        // speichere (project.json) und dekodiert wie /proj/aendern
   uebernimm(w: Wirkung, meta: Meta): Promise<void>;                                      // Stand synchron setzen, dann laden, Regler, SSE
+  // machine offline render (R1): what the machine of the open module runs in the Studio (null = nothing / pattern 1); set by the server wiring
+  maschinenLauf?(): StartLauf | null;
   schreibeWiedergabe(p: Projekt): { nr: number; datei: string };                         // nächste Nummer des einen Zählers, ohne /k/arr/laden
   naechsteNummer(): number;                                                              // Spec 6.25: Freeze-Kennung aus dem einen Wiedergabe-Zähler
   tempoAnMaster(): Promise<void>;                                                        // wirft deck_laeuft, wenn Master-Tempo abweicht und ein Deck läuft
@@ -182,6 +185,7 @@ export function projBereich(ctx: BereichKontext, opt: ProjOptionen = {}): Bereic
     hoereMaster: (zeilen, quelle) => s.hoereMaster(zeilen, quelle), masterAbMarke: s.masterAbMarke,
     probe: (befehle) => s.probe(befehle), ladeUnion: (u, quelle) => s.ladeUnion(u, quelle), hoereZeilen: (zeilen, quelle) => s.hoereZeilen(zeilen, quelle),
     wiedergabeRev: () => s.wiedergabeRev(),
+    maschinenLauf: () => s.maschinenLauf?.() ?? null,
   };
   const antworte = async (a: http.ServerResponse, f: () => Antwort | Promise<Antwort>): Promise<void> => {
     let r: Antwort;

@@ -136,6 +136,7 @@ sampler_sfz_route.test.mjs
 sampler_file_catalog_route.test.mjs
 sampler_file_route.test.mjs
 sampler_instrument_release_route.test.mjs
+sampler_instrument_map_route.test.mjs
 sampler_instrument_route.test.mjs
 proj_einsammeln_route.test.mjs
 project_wieder_open.test.mjs

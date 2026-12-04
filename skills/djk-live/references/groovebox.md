@@ -31,7 +31,9 @@ saved boxes of the machines are listed by `maschine boxen`.
 4. `start {platz, muster: 1}` launches at the next grid point and answers `ab_beat`, `gestartet`, `gestoppt`.
 5. A strip of a place that holds a machine needs a hearing check (`containerFrei`,
    `djk/ui/hand_operation.ts` gives only a SEQ deck without a track, a Strudel module, an empty container, loops and stems the free pass), so opening its fader may be refused with `kein_hoerschein`; ask the human to open it.
-   This is read from the code, not tried in the studio. After it is open: `pegel`, as for every new layer.
+   This is read from the code. One test instance with no human at the fader agrees: a machine strip the agent had closed and
+   emptied answered `kein_hoerschein` on every try to open it again, so do not close a machine's strip unless the human is
+   there to open it. After it is open: `pegel`, as for every new layer.
 
 ## Change a pattern while it plays
 

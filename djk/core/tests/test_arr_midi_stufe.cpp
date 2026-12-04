@@ -19,7 +19,15 @@
 //  15  free arp in a loop whose lane changes on the loop end beat: no step after a seam plays the chord of the loop end
 //  14  task 5.2 follow-up, live keys 10 samples before and after the change sample (inside one block): 69, then 70
 //  12  transport start 337 samples (0.06 step) after a clock grid point: the held chord fires once on project step 0, not also at once on the clock step (16 ONs)
+//  G1  plan 2026-12-04 midi-groove-stage task 2: a 1/16 hat clip under groove {swing 66, 1/16}: odd steps +1800, odd OFFs cut at the next ON, no hanging note
+//  G2  the same under vorhalt 537 and a 512-sample block: the same samples, every event on time
+//  G3  one-bar loop, Humanise 20 ms: the offsets of pass 2 equal those of pass 1; a start at beat 2 gives the same offsets for the same notes
+//  G4  stop in the middle of a delayed note: nothing after the stop; a swap 66 -> 50 the same
+//  G5  loop end on an odd 1/16 (0..3.75): the cut pair does not swing, no note crosses the seam
+//  G6  fix round: a clip track WITHOUT groove keeps the full stage key (bit 63 included): chance 50 and velocity random 20 on 32 clip notes
+//      equal the draws of the unmasked key; the masked key would change at least one of them (positive control)
 //   M  no allocation, lock or sleep in block() and tausche() with stages running (positive control: the watcher counts)
+#include <algorithm>
 #include <cstdio>
 #include <map>
 #include <vector>
@@ -48,6 +56,18 @@ cdj::ArrMidiParam arp(double rate = 0.25, cdj::ArpMuster m = cdj::ArpMuster::up)
   p.oktaven = 1;
   p.gate = 0.5f;
   return p;
+}
+
+
+// G6: the draws of the stage, restated (splitmix64, zufall, wurf with the salts of midi_stufe.cpp), so the test pins the key a clip note hands in
+uint64_t g6_mische(uint64_t x) {
+  x += 0x9e3779b97f4a7c15ull;
+  x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
+  x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
+  return x ^ (x >> 31);
+}
+uint64_t g6_wurf(uint32_t saat, int spur, uint64_t schluessel, uint64_t salz) {
+  return g6_mische(g6_mische(g6_mische((static_cast<uint64_t>(saat) << 32) ^ static_cast<uint32_t>(spur)) ^ schluessel) ^ salz);
 }
 
 Bau& akkord(Bau& b, int spur, double von, double laenge) {
@@ -96,6 +116,22 @@ cdj::ArrMidiParam skala(uint16_t maske, bool mit_lane) {
   p.skala_maske = maske;
   p.skala_lane = mit_lane;
   return p;
+}
+
+cdj::ArrMidiParam groove(int swing, double raster = 0.25, int humanise_ms = 0) {
+  cdj::ArrMidiParam p;
+  p.an = true;
+  p.groove = swing > 50 || humanise_ms > 0;
+  p.swing = static_cast<uint8_t>(swing);
+  p.groove_raster = raster;
+  p.humanise = static_cast<uint16_t>(humanise_ms * 48);
+  return p;
+}
+
+// n hat notes of one pitch at 1/16 steps from beat 0, each one step long
+Bau& hats(Bau& b, int spur, int n, int ton = 42, double laenge = 0.25) {
+  for (int i = 0; i < n; ++i) b.note(spur, ("h/" + std::to_string(i)).c_str(), i * 0.25, laenge, ton);
+  return b;
 }
 
 bool rechtzeitig(const PruefSenke::Ev& e, int64_t v, int n = 256) { return e.block_s0 <= e.ziel - v && e.ziel - v < e.block_s0 + n; }
@@ -540,6 +576,187 @@ int main() {
     }
     PRUEF(keine_haengende(rb));
   }
+  {  // G1/G2: a 1/16 hat clip, groove swing 66; once on an intern sink (block 256), once on a wirt sink with vorhalt 537 and a 512 block
+    std::vector<int64_t> ziele[2];
+    for (int fall = 0; fall < 2; ++fall) {
+      Treiber t;
+      PruefSenke w(fall ? V : 0);
+      t.senken.push_back(&w);
+      if (fall) t.arr.setze_senke_wirt(1, &w);
+      else t.arr.setze_senke_intern(&w);
+      t.n = fall ? 512 : 256;
+      Bau b;
+      b.spur(1, fall ? ArrArt::wirt : ArrArt::intern, fall ? 1 : 0);
+      hats(b, 1, 16);
+      b.midi(1, groove(66));
+      t.laden(b.fertig());
+      t.arr.start(0.0, 2, false, 0, fall ? V : 0, t.n, t.k);
+      t.lauf(300000);
+      const auto on = w.ons(), off = w.offs();
+      std::printf("G%d: %zu ons, %zu offs\n", fall + 1, on.size(), off.size());
+      PRUEF(on.size() == 16 && off.size() == 16);
+      for (size_t i = 0; i < on.size() && i < 16; ++i) {
+        PRUEF(on[i].ziel == START + static_cast<int64_t>(i) * SCHRITT + (i % 2 ? 1800 : 0));
+        ziele[fall].push_back(on[i].ziel);
+      }
+      // an even note ends where it ended (length one step, no delay); an odd note is cut at the next ON (the even one, undelayed)
+      for (size_t i = 0; i + 1 < off.size() && i < 15; ++i) PRUEF(off[i].ziel == START + static_cast<int64_t>(i + 1) * SCHRITT);
+      PRUEF(off[15].ziel == START + 16 * SCHRITT + 1800);
+      for (const PruefSenke::Ev& e : w.ev) PRUEF(rechtzeitig(e, fall ? V : 0, t.n));
+      PRUEF(keine_haengende(w));
+      PRUEF(t.arr.midi_stufe(0).ruhig());
+    }
+    PRUEF(ziele[0] == ziele[1]);
+  }
+  {  // G3: one-bar loop with Humanise 20 ms, swing 50: the same offsets in every pass and from every start
+    auto offsets = [](double start_beat, bool schleife, int64_t bis) {
+      Treiber t;
+      PruefSenke rb(0);
+      t.senken.push_back(&rb);
+      t.arr.setze_senke_intern(&rb);
+      Bau b;
+      b.spur(1, ArrArt::intern);
+      hats(b, 1, 16);
+      b.midi(1, groove(50, 0.25, 20));
+      t.laden(b.fertig());
+      if (schleife) t.arr.loop(true, 0.0, 4.0, t.s, t.k);
+      t.arr.start(start_beat, 2, false, 0, V, 256, t.k);
+      t.lauf(bis);
+      std::vector<int64_t> o;
+      const int64_t eintritt = rb.start_ev.empty() ? START : rb.start_ev[0].second;
+      for (const PruefSenke::Ev& e : rb.ons()) o.push_back((e.ziel - eintritt) % SCHRITT);
+      if (!schleife) PRUEF(keine_haengende(rb));   // the looping run ends inside a pass: a note may still sound
+      return o;
+    };
+    const auto a = offsets(0.0, true, 330000);   // three passes of 90 000
+    std::printf("G3: %zu ons\n", a.size());
+    PRUEF(a.size() >= 32);
+    bool nicht_alle_gleich = false;
+    for (size_t i = 0; i < a.size(); ++i) {
+      PRUEF(a[i] >= 0 && a[i] <= 960);
+      nicht_alle_gleich |= a[i] != a[0];
+    }
+    PRUEF(nicht_alle_gleich);
+    for (size_t i = 0; i + 16 < a.size() && i < 32; ++i) PRUEF(a[i] == a[i + 16]);   // pass 2 (and 3) = pass 1
+    const auto c = offsets(2.0, false, 200000);   // starts at beat 2: notes 8.. of the clip
+    PRUEF(c.size() >= 8);
+    for (size_t j = 0; j < c.size() && j + 8 < a.size() && j < 8; ++j) PRUEF(c[j] == a[8 + j]);
+  }
+  {  // G4: a stop inside a delayed note, and a swap 66 -> 50 there
+    for (int fall = 0; fall < 2; ++fall) {
+      Treiber t;
+      PruefSenke rb(0);
+      t.senken.push_back(&rb);
+      t.arr.setze_senke_intern(&rb);
+      Bau b;
+      b.spur(1, ArrArt::intern);
+      hats(b, 1, 16);
+      b.midi(1, groove(66));
+      t.laden(b.fertig());
+      t.arr.start(0.0, 2, false, 0, 0, 256, t.k);
+      t.lauf(96768);   // note 1 is due at 95 625, moved to 97 425: pending
+      const int64_t ab = t.s;
+      if (fall == 0) {
+        t.arr.stopp(0, t.s, t.k);
+      } else {
+        Bau b2(2);
+        b2.spur(1, ArrArt::intern);
+        hats(b2, 1, 16);
+        b2.midi(1, groove(50));
+        t.laden(b2.fertig());
+      }
+      t.lauf(300000);
+      std::printf("G4: case %d: %zu events, swap at %lld\n", fall, rb.ev.size(), static_cast<long long>(ab));
+      PRUEF(keine_haengende(rb));
+      bool verspaetet_gespielt = false;
+      for (const PruefSenke::Ev& e : rb.ev) {
+        if (fall == 0) PRUEF(e.ziel <= ab);
+        verspaetet_gespielt |= e.an && e.ziel == START + SCHRITT + 1800;   // the delayed ON never leaves
+      }
+      PRUEF(!verspaetet_gespielt);
+      if (fall == 1) {   // after the swap the track plays straight
+        bool gerade = false;
+        for (const PruefSenke::Ev& e : rb.ev) gerade |= e.an && e.ziel == START + 3 * SCHRITT;
+        PRUEF(gerade);
+      }
+      PRUEF(t.arr.midi_stufe(0).ruhig());
+    }
+  }
+  {  // G5: loop 0..3.75 beats, two notes in the last pair (3.5 and 3.6, both before the seam): the cut pair does not swing, nothing crosses the seam
+    Treiber t;
+    PruefSenke rb(0);
+    t.senken.push_back(&rb);
+    t.arr.setze_senke_intern(&rb);
+    Bau b;
+    b.spur(1, ArrArt::intern);
+    hats(b, 1, 14);   // beats 0 .. 3.25
+    b.note(1, "r/0", 3.5, 0.05, 42).note(1, "r/1", 3.6, 0.1, 42);
+    b.midi(1, groove(75));
+    t.laden(b.fertig());
+    t.arr.loop(true, 0.0, 3.75, t.s, t.k);
+    t.arr.start(0.0, 2, false, 0, 0, 256, t.k);
+    t.lauf(300000);
+    const int64_t naht = START + 84375;   // 3.75 beats
+    std::printf("G5: %zu events\n", rb.ev.size());
+    bool r1 = false, zweiter = false;
+    for (const PruefSenke::Ev& e : rb.ev) {
+      if (e.an && e.ziel == START + 81000) r1 = true;   // 3.6 beats, undelayed in pass 1
+      if (e.an && e.ziel == naht + 81000) zweiter = true;
+      if (e.ziel > START && e.ziel < naht + 1) PRUEF(e.ziel <= naht);
+    }
+    PRUEF(r1 && zweiter);
+    // no note of pass 1 sounds across the seam: every event up to the seam is an event of pass 1, the first ON after it is the restart of the clip
+    for (const PruefSenke::Ev& e : rb.ev)
+      if (e.ziel > naht && e.ziel < naht + 1) PRUEF(false);
+    PRUEF(keine_haengende(rb));
+  }
+  {  // G6: no groove, chance 50 and velocity random 20: the stage key of a clip note is the full hash (bit 63 only cleared on a groove track)
+    Treiber t;
+    PruefSenke rb(0);
+    t.senken.push_back(&rb);
+    t.arr.setze_senke_intern(&rb);
+    Bau b;
+    b.spur(1, ArrArt::intern);
+    constexpr int N = 32;
+    uint64_t key[N];
+    bool unterschied = false;
+    cdj::ArrMidiParam p;
+    p.an = true;
+    p.chance = 50;
+    p.vel = true;
+    p.vel_zufall = 20;
+    p.saat = 7;
+    for (int i = 0; i < N; ++i) {
+      char id[16];
+      std::snprintf(id, sizeof id, "g6/%d", i);
+      key[i] = cdj::arr_id(id) * 0x9e3779b97f4a7c15ull;   // pass 0: no loop
+      b.note(1, id, i * 0.25, 0.1, 60 + i % 12);
+      const uint64_t m = key[i] & ~(1ull << 63);
+      unterschied |= (g6_wurf(7, 0, key[i], 0x6368616e63650000ull) % 100u < 50) != (g6_wurf(7, 0, m, 0x6368616e63650000ull) % 100u < 50);
+      const uint64_t ton = 60 + i % 12;   // the velocity draw takes key * FNV prime + tone
+      unterschied |= (key[i] >> 63) != 0 && g6_wurf(7, 0, key[i] * 0x100000001b3ull + ton, 0x76656c6f63697479ull) % 41u !=
+                                               g6_wurf(7, 0, m * 0x100000001b3ull + ton, 0x76656c6f63697479ull) % 41u;
+    }
+    PRUEF(unterschied);   // positive control: the masked key would play at least one other note or velocity
+    b.midi(1, p);
+    t.laden(b.fertig());
+    t.arr.start(0.0, 2, false, 0, 0, 256, t.k);
+    t.lauf(300000);
+    int soll_n = 0;
+    for (int i = 0; i < N; ++i) {
+      if (g6_wurf(7, 0, key[i], 0x6368616e63650000ull) % 100u >= 50) continue;   // falls out
+      ++soll_n;
+      const uint64_t ton = 60 + i % 12;
+      const int vel = std::clamp(100 + static_cast<int>(g6_wurf(7, 0, key[i] * 0x100000001b3ull + ton, 0x76656c6f63697479ull) % 41u) - 20, 1, 127);
+      bool da = false;
+      for (const PruefSenke::Ev& e : rb.ev) da |= e.an && e.ziel == START + i * SCHRITT && e.vel == vel;
+      PRUEF(da);
+    }
+    int ons = 0;
+    for (const PruefSenke::Ev& e : rb.ev) ons += e.an ? 1 : 0;
+    std::printf("G6: %d ons, expected %d\n", ons, soll_n);
+    PRUEF(ons == soll_n);
+  }
   {  // M: no allocation, lock or sleep in block() and tausche() with stages on two sinks (clip notes, loop seams, live keys, swaps, a stop)
     Treiber t;
     PruefSenke rb(0), w(V);
@@ -558,6 +775,12 @@ int main() {
       frei.sync = false;
       frei.rate_hz = 9.0;
       b.midi(3, frei);
+      b.s->spur[1].midi.groove = true;   // groove task 2: swing + Humanise on the wirt track and the free-arp track
+      b.s->spur[1].midi.swing = 66;
+      b.s->spur[1].midi.groove_raster = 0.5;
+      b.s->spur[2].midi.groove = true;
+      b.s->spur[2].midi.swing = 62;
+      b.s->spur[2].midi.humanise = 960;
       b.s->spur[2].midi.skala_maske = A_MOLL;   // task 5.2: the lane paths too (free arp steps, clip notes, live keys)
       b.s->spur[2].midi.skala_lane = true;
       if (an1) {

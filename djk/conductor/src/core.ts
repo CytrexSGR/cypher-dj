@@ -81,6 +81,7 @@ export class KernAnbindung {
   private readonly sock = dgram.createSocket({ type: 'udp4', recvBufferSize: EMPFANGSPUFFER_BYTES });
   private tick: NodeJS.Timeout | null = null;
   private ersterHallo = true;
+  private gestoppt = false;
   private readonly opt: KernOptionen;
   private readonly ev: KernEreignisse;
 
@@ -112,6 +113,11 @@ export class KernAnbindung {
 
   // öffentlich seit Scheibe 21: Befehle der Annahme (§4) gehen über denselben Socket
   sende(adresse: string, felder: Felder): void {
+    // after stoppe() the socket is closed: a late send (timer, route) can never reach the core
+    if (this.gestoppt) {
+      this.ev.unlesbar(`sende nach stoppe: ${adresse}`, 0, jetztNs());
+      return;
+    }
     this.sock.send(baue(adresse, felder), this.opt.kernPort, '127.0.0.1');
     this.ev.gesendet(adresse, felder, jetztNs());
   }
@@ -149,6 +155,7 @@ export class KernAnbindung {
   }
 
   stoppe(): Promise<void> {
+    this.gestoppt = true;
     if (this.tick) clearInterval(this.tick);
     this.tick = null;
     return new Promise((ok) => {

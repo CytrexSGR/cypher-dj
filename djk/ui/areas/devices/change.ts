@@ -131,9 +131,11 @@ export function setzeController(alt: Konfig, quelle: Quelle, d: Record<string, u
   if (k.midi.port === port || (dort && dort.platz !== (d.platz ?? dort.platz))) throw new GeraeteFehler('port_vergeben', 409, 'this device already sits on another place');
   const platz = (d.platz as number | undefined) ?? dort?.platz ?? [2, 3, 4, 5, 6, 7, 8].find((p) => !liste.some((c) => c.platz === p));
   if (platz === undefined) throw new GeraeteFehler('kein_platz_frei', 409, `all ${CONTROLLER_PLAETZE} controller places are taken`);
-  const selbe = liste.find((c) => c.platz === platz && c.port === port);   // the same device again keeps its name and its follow flag
+  const alt1 = liste.find((c) => c.platz === platz);
+  const selbe = alt1?.port === port ? alt1 : undefined;   // the same device again keeps its name; the name belongs to the device
   const name = (d.name as string | undefined) ?? selbe?.name;
-  k.controller = [...liste.filter((c) => c.platz !== platz), { platz, port, ...(name !== undefined ? { name } : {}), ...(selbe?.folgen ? { folgen: true } : {}) }].sort((a, b) => a.platz - b.platz);
+  // the follow flag belongs to the place (as midi.folgen does for place 1): another port on the place keeps it
+  k.controller = [...liste.filter((c) => c.platz !== platz), { platz, port, ...(name !== undefined ? { name } : {}), ...(alt1?.folgen ? { folgen: true } : {}) }].sort((a, b) => a.platz - b.platz);
   return k;
 }
 

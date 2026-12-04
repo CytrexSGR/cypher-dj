@@ -163,7 +163,7 @@ export const hkKurz = <T extends { huellkurven?: Huellkurve[] }>(c: T): Omit<T, 
 const rund1 = (x: number): number => Math.round(x * 10) / 10;
 // zaehler (strand 7 task 3.3): the core's counters of that track (/zustand/arr/midi), null while none came; absent: the member is left out
 export function midiLage(m: MidiStufe, bpm: number, taktart: [number, number], zaehler?: MidiZaehler | null): Record<string, unknown> {
-  const kette = (['akkord', 'skala', 'arp', 'velocity', 'chance'] as const).filter((k) => m[k] !== undefined);
+  const kette = (['akkord', 'skala', 'arp', 'velocity', 'chance', 'groove'] as const).filter((k) => m[k] !== undefined);
   const aus: Record<string, unknown> = { ...(m.aus ? { aus: true } : {}), kette };
   if (m.arp) {
     const a = m.arp;
@@ -174,6 +174,7 @@ export function midiLage(m: MidiStufe, bpm: number, taktart: [number, number], z
       schritte_je_takt: a.sync ? Math.round(taktart[0] / (beats as number) * 100) / 100 : null,
       oktaven: a.oktaven, gate_ms: rund1(a.gate * schritt) };
   }
+  if (m.groove) aus.groove = { swing: m.groove.swing, raster: m.groove.raster, humanise_ms: m.groove.humanise };
   if (zaehler !== undefined) aus.zaehler = zaehler;
   return aus;
 }

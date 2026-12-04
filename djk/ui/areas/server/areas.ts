@@ -212,9 +212,11 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
     katalogLoop: (sha) => this.katalogFuerDeck(sha), deckLoop: (deck) => this.deckLoopAusschnitt(deck) });
   this.router.melde(loopdeck);
   // groove machines S5: /maschine/*; the session gates of a new machine are the ones of a SEQ deck (a playing deck, an open channel)
-  this.router.melde(maschinenBereich(this.bereichKontext(), this.proj.zugang, {
+  const maschine = maschinenBereich(this.bereichKontext(), this.proj.zugang, {
     deckLaeuft: (n) => { const st = this.deckStand(n); return st !== null && Number(st.z.status) >= 2; }, kanalOffen: (k) => this.kanalGeoeffnet(k),
-    tastenSpur: () => tastenArm.spur() }));
+    tastenSpur: () => tastenArm.spur() });
+  this.router.melde(maschine);
+  this.proj.sitzung.maschinenLauf = () => maschine.modulLauf();   // the render plays what the machine runs now (spec R1)
   // session view M6: /session/*; the scene tempo uses the freeze lock like POST /tempo
   this.router.melde(sessionBereich(this.bereichKontext(), this.proj.zugang, loopdeck, { frames: zellFrames, transienten: (sha) => transientenLager.fuer(sha),
     kit: (a) => legeKitAusAudio({ name: a.name, daten: a.daten, quelle: a.quelle, scheiben: a.scheiben.map((r) => ({ von: Math.round(r.von_s * 48000), bis: Math.round(r.bis_s * 48000) })) },

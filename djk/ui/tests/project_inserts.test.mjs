@@ -687,8 +687,8 @@ const BK_DEF = Object.fromEntries(Array.from({ length: 64 }, (_, i) => [`k${i + 
 const abGraph = (p, befehle, grund, teil) => assert.throws(() => mitGraph(p, befehle), (e) => e instanceof BefehlFehler && e.grund === grund && (!teil || e.message.includes(teil)),
   `expected ${grund} (${teil}) for ${JSON.stringify(befehle).slice(0, 100)}`);
 
-test('bk: the pool is 8, the contract has an and k1..k64 and no fixed latency, the kind is accepted', () => {
-  assert.equal(MAX_INS_BK, 8);
+test('bk: the pool is 16, the contract has an and k1..k64 and no fixed latency, the kind is accepted', () => {
+  assert.equal(MAX_INS_BK, 16);
   assert.equal(INSERT_ARTEN.bk.latenz, 0);
   assert.deepEqual(INSERT_ARTEN.bk.parameter.map((q) => q.name), ['an', ...Array.from({ length: 64 }, (_, i) => `k${i + 1}`)]);
   assert.ok(INSERT_ARTEN.bk.parameter.slice(1).every((q) => q.min === 0 && q.max === 1 && q.vorgabe === 0.5));
@@ -720,7 +720,7 @@ test('bk: the graph is checked with speaking reasons: missing, unknown, an instr
   assert.equal(ok(p, BK('s1')).projekt.spuren[0].inserts[0].art, 'bk');
 });
 
-test('bk: ranges (0..1), unknown names, no key; replace swaps the graph and keeps the slot; the pool of eight counts over the project', () => {
+test('bk: ranges (0..1), unknown names, no key; replace swaps the graph and keeps the slot; the pool of 16 counts over the project, the 17th is ins_voll', () => {
   const p = mit(3);
   lehntAb(p, BK('s1', { werte: { k1: 1.01 } }), 'argument_ungueltig');
   lehntAb(p, BK('s1', { werte: { k65: 0.5 } }), 'argument_unbekannt');
@@ -734,25 +734,26 @@ test('bk: ranges (0..1), unknown names, no key; replace swaps the graph and keep
   assert.deepEqual([t.spuren[0].inserts[0].slot, t.spuren[0].inserts[0].graph, t.spuren[0].inserts[0].werte.k1], [1, 'fx-echo-achtel', 0.5], 'the swap keeps the slot, the knobs start at the defaults');
   assert.notEqual(kanonisch(wiedergabeSicht(a)), kanonisch(wiedergabeSicht(t)), 'another graph is another playback');
   let q = p;
-  for (const [strang, n] of [['s1', 3], ['s2', 3], ['s3', 2]]) for (let pos = 0; pos < n; pos++) q = mitGraph(q, [BK(strang, { pos })]).projekt;
-  abGraph(q, [BK('master')], 'ins_voll', 'all 8 bk stages');
-  assert.equal(ok(q, { befehl: 'insert_setzen', strang_id: 'master', pos: 0, art: 'komp' }).projekt.master.inserts.length, 1, 'a compressor next to full bk pool is fine');
-  assert.match(GRUND_TEXT.ins_voll, /eight Cypher Modular effects/);
+  for (const [strang, n] of [['s1', 5], ['s2', 5], ['s3', 5]]) for (let pos = 0; pos < n; pos++) q = mitGraph(q, [BK(strang, { pos })]).projekt;
+  q = mitGraph(q, [BK('master')]).projekt;   // the 16th stage is accepted
+  abGraph(q, [BK('master', { pos: 1 })], 'ins_voll', 'all 16 bk stages');
+  assert.equal(ok(q, { befehl: 'insert_setzen', strang_id: 'master', pos: 0, art: 'komp' }).projekt.master.inserts.length, 2, 'a compressor next to full bk pool is fine');
+  assert.match(GRUND_TEXT.ins_voll, /16 Cypher Modular effects/);
 });
 
-test('bk: model validation - slot 8 passes, slot 9 is beyond the pool, a bk stage needs its graph, no other kind may carry one; a project without a bk stage sets its 264 rows', async () => {
+test('bk: model validation - slot 16 passes, slot 17 is beyond the pool, a bk stage needs its graph, no other kind may carry one; a project without a bk stage sets its 1040 rows', async () => {
   const p = mitGraph(mit(1), [BK('s1')]).projekt;
-  const c = JSON.parse(JSON.stringify(p)); c.spuren[0].inserts[0].slot = 8;
+  const c = JSON.parse(JSON.stringify(p)); c.spuren[0].inserts[0].slot = 16;
   assert.equal(pruefeProjekt(c).fehler, undefined);
-  c.spuren[0].inserts[0].slot = 9;
-  assert.ok(pruefeProjekt(c).fehler, 'slot 9 of a pool of eight');
+  c.spuren[0].inserts[0].slot = 17;
+  assert.ok(pruefeProjekt(c).fehler, 'slot 17 of a pool of 16');
   const d = JSON.parse(JSON.stringify(p)); delete d.spuren[0].inserts[0].graph;
   assert.ok(pruefeProjekt(d).fehler, 'a bk stage without a graph');
   const e = JSON.parse(JSON.stringify(setze(mit(1), 's1', 'komp'))); e.spuren[0].inserts[0].graph = 'fx-delay-sync';
   assert.ok(pruefeProjekt(e).fehler, 'a compressor with a graph');
   const { alleInsertRegler } = await import('../areas/proj/mapping.ts');
   const rows = alleInsertRegler(neuesProjekt('N')).filter((r) => r.pfad.startsWith('ins/bk/'));
-  assert.equal(rows.length, 8 * 65);
+  assert.equal(rows.length, 16 * 65);
   assert.deepEqual(rows.slice(0, 65).map((r) => r.pfad), [...Array.from({ length: 64 }, (_, i) => `ins/bk/1/k${i + 1}`), 'ins/bk/1/an']);
 });
 

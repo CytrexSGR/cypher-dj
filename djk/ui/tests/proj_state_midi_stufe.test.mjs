@@ -19,6 +19,13 @@ test('chain without arp has no arp member; order is fixed', () => {
   assert.deepEqual(m, { kette: ['skala', 'velocity', 'chance'] });
 });
 
+test('groove is listed last in kette with swing, raster and humanise_ms', () => {
+  const m = midiLage({ groove: { swing: 66, raster: '1/16', humanise: 8 }, arp: { muster: 'up', sync: true, rate: '1/16', oktaven: 1, gate: 0.5 } }, 128, [4, 4]);
+  assert.deepEqual(m.kette, ['arp', 'groove']);
+  assert.deepEqual(m.groove, { swing: 66, raster: '1/16', humanise_ms: 8 });
+  assert.deepEqual(midiLage({ chance: 50 }, 120, [4, 4]).groove, undefined);
+});
+
 // Strand 7 task 3.3: the core's stage counters (/zustand/arr/midi) appear as midi.zaehler; the lage keeps the latest per track
 test('counters: /zustand/arr/midi is kept per track and shown as zaehler; null before the core reported, gone after a new core', async () => {
   const { KernLage } = await import('../areas/proj/state.ts');

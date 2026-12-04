@@ -170,6 +170,12 @@ test('INSTRUMENTS: rows with name, notes and zones, size; the hint; the tab is r
   assert.equal(GETS('/sampler/instrumente').length, 2, 'fetched again whenever the tab is shown');
 });
 
+test('INSTRUMENTS: MAP is in every row and enabled without a module', async () => {
+  await insOffen({ aktuell: { slug: null } });
+  assert.equal(zeilen().length, 2);
+  for (const z of zeilen()) { const m = inZeile(z, 'instrument-karte'); assert.equal(m.textContent, 'MAP'); assert.equal(m.disabled, false); }
+});
+
 test('INSTRUMENTS: the empty text', async () => {
   await insOffen({ antworten: { 'GET /sampler/instrumente': { j: { instrumente: [] } } } });
   assert.equal(zeilen().length, 0);

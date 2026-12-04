@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { KlangRunde } from '../areas/proj/sound_runde.ts';
-import { AusgabeFehler } from '../areas/proj/output.ts';
+import { Ausgabe, AusgabeFehler } from '../areas/proj/output.ts';
 import { fuehreListeAus } from '../project/commands.ts';
 import { neuesProjekt } from '../project/model.ts';
 import { VERGLEICH_TOTMANN_MS } from '../project/sound_runde_contract.ts';
@@ -37,12 +37,13 @@ const krDateien = (dir) => fs.readdirSync(dir).filter((f) => KR_NAME.test(f.repl
 const NOTEN = [0, 1, 2, 3].map((k) => ({ beat: k, laenge: 0.5, ton: 36 + k, vel: 100 }));
 
 // a render variant is described by the graph and the knob values of its track; `schlecht` names a graph the "translator" refuses
-function aufbau({ schlecht = null, projOrdner = null, analyseFehlt = null } = {}) {
+function aufbau({ schlecht = null, projOrdner = null, analyseFehlt = null, maschine = null } = {}) {
   const dir = ordner();
   const projekt = lauf(neuesProjekt('T'), [
     { befehl: 'spur_neu', art: 'instrument', name: 'Chord', geraet: { art: 'intern', name: 'bk', graph: 'sem-house-akkord', parameter: { ...KNOEPFE } } },
     { befehl: 'clip_neu', spur_id: 's1', art: 'midi', start_beat: 0, laenge_beats: 4, noten: NOTEN },
     { befehl: 'master_aendern', fader_db: 0 }]);
+  if (maschine) { projekt.werkbank = { schema: 1 }; Object.assign(projekt, lauf(projekt, [{ befehl: 'maschine_neu', platz: 1, typ: maschine }])); }
   const st = { slug: 'p', projekt, wrev: 7 }, calls = [], timer = [], offen = [], stop = { an: false };
   let pegelRegel = () => 0;
   const schliess = [];
@@ -60,7 +61,9 @@ function aufbau({ schlecht = null, projOrdner = null, analyseFehlt = null } = {}
     zeilen: (plan, q, ab, z) => new Promise((ok) => { calls.push(['teile', plan, ab, z]); offen.push({ ab, ok }); }),
     abbruch: async () => { calls.push(['abbruch']); for (const p of offen.splice(0)) p.ok({ ausgefuehrt: false }); } };
   const renderLog = [];
-  const ausgabe = { rendereKlangVarianten: async (spurId, varianten, von, bis, nimm, opt) => {
+  // with `maschine` the real refusal runs on the open project (a module holding that machine); without it the double has none, as before
+  const pruefe = maschine ? { pruefeOfflineSpielbar: Ausgabe.prototype.pruefeOfflineSpielbar.bind({ offen: () => ({ projekt: st.projekt }) }) } : {};
+  const ausgabe = { ...pruefe, rendereKlangVarianten: async (spurId, varianten, von, bis, nimm, opt) => {
     renderLog.push({ spurId, varianten, von, bis, opt });
     const beschr = varianten.map((v, i) => {
       if (!('projekt' in v)) return { g: 'sem-house-akkord', p: {} };
@@ -80,6 +83,7 @@ function aufbau({ schlecht = null, projOrdner = null, analyseFehlt = null } = {}
     // (the alternatives of a station batch: place 2 differs in movement, place 3 in sub, place 1 only in "brighter")
     const k = (n) => b.p?.[n];
     const marke = k('k3') === 0.77 ? 'gleich' : [0.71, 0.72].includes(k('k4')) ? 'hell_sub' : [0.74, 0.75].includes(k('k4')) ? 'hell' : null;
+    if (k('k3') === 0.66) { m.hell = 0.02; b.i = 0; }                              // differs from A, but far below any word
     if (marke === 'gleich') { m.hell = 0; m.bewegung = 0; m.sub = 0; b.i = 0; }   // measures exactly like A
     if (marke === 'hell_sub') { m.hell = 0.3; m.sub = 4; b.i = 0; }                // brighter and more sub, equally strong
     if (marke === 'hell') { m.hell = 0.3; b.i = 0; }                               // brighter only
@@ -95,6 +99,17 @@ function aufbau({ schlecht = null, projOrdner = null, analyseFehlt = null } = {}
   const quittiere = async (ausgefuehrt = true) => { const p = offen.shift(); p.ok({ ausgefuehrt }); await tick(); return p; };
   return { r, st, dir, stop, angewendet: (label) => { verlauf.push({ rev: st.projekt.rev + 1, label, art: 'aendern' }); }, setzePegel: (f) => { pegelRegel = f; }, calls, renderLog, timer, offen, quittiere, schliess: () => schliess.forEach((f) => f('p')), probe };
 }
+
+test('a module with an RB-338 or a TAKT-16: the station round starts, no maschine_nicht_offline', async () => {
+  for (const typ of ['rb338', 'takt16']) {
+    const x = aufbau({ maschine: typ });
+    assert.ok(x.st.projekt.spuren.some((s) => s.mzellen), 'the module holds the machine');
+    const s = x.r.starte({ spur_id: 's1', station: BANDPASS });
+    assert.equal(s.zustand, 'misst', typ);
+    await x.r.warteFertig();
+    assert.equal(x.renderLog.length, 1, `${typ}: the render stand-in was called`);
+  }
+});
 
 test('band-pass station offers its places', async () => {
   const x = aufbau();
@@ -891,6 +906,26 @@ test('no word twice in one round: a place whose difference has no free word is n
   assert.deepEqual(l.plaetze.map((p) => p.alternative), [undefined, 'p']);
   assert.equal(l.plaetze[1].wort, 'brighter');
   assert.deepEqual(l.station.abgelehnt.map((a) => [a.id, a.grund]), [['q', 'wort_vergeben']]);
+  await x.r.ende();
+});
+
+test('a place that differs from A below the word threshold counts as no audible difference and the station is not marked provisional', async () => {
+  const x = aufbau();
+  x.r.starte({ spur_id: 's1', station: station('s', [ALT('echt'), { id: 'winzig', text: 'tiny', werte: { k3: 0.66 } }]) });
+  await x.r.warteFertig();
+  const l = x.r.lage();
+  assert.deepEqual(l.station.abgelehnt.map((a) => [a.id, a.grund]), [['winzig', 'kein_unterschied']]);
+  assert.equal(x.r.st.r.vorlaeufig.size, 0);
+  await x.r.ende();
+});
+
+test('the word memory is dropped when the project closes and stays under a fixed size', async () => {
+  const x = aufbau();
+  x.r.starte({ spur_id: 's1', station: station('s', [ALT('p', { k4: 0.74 })]) });
+  await x.r.warteFertig();
+  assert.ok(x.r.st.worte.size > 0);
+  x.schliess();
+  assert.equal(x.r.st.worte.size, 0);
   await x.r.ende();
 });
 

@@ -223,7 +223,8 @@ bool art_passt(const Eintrag& e, const stellwerk::ReglerTabelle& tab, std::strin
       return e.art == Art::taste;
     case ZielArt::seite:   // learn page targets task 4: a knob (absolut, the CC value) or a key (taste, press and release)
       if (e.art != Art::absolut && e.art != Art::taste) *warum = "seite nur absolut oder taste";
-      return e.art == Art::absolut || e.art == Art::taste;    case ZielArt::steuermakro:   // control macros: a knob or fader (CC value -> position 0..1)
+      return e.art == Art::absolut || e.art == Art::taste;
+    case ZielArt::steuermakro:   // control macros: a knob or fader (CC value -> position 0..1)
       if (e.art != Art::absolut) *warum = "steuermakro only absolut";
       return e.art == Art::absolut;
   }

@@ -43,8 +43,8 @@ function unterzeile(k) {
 
 /** Path of an edge from box a to box c. A forward edge that would run through a foreign box leaves its column, runs above or below every box between the two
  *  columns and comes back in the gap before the target. */
-function kantenPfad(a, c, boxen) {
-  const x1 = a.x + a.b, y1 = a.y + a.h / 2, x2 = c.x, y2 = c.y + c.h / 2;
+function kantenPfad(a, c, boxen, versatz = 0) {
+  const x1 = a.x + a.b, y1 = a.y + a.h / 2 + versatz, x2 = c.x, y2 = c.y + c.h / 2 + versatz;
   const dx = Math.max(40, Math.abs(x2 - x1) / 2);
   const gerade = `M${x1} ${y1} C${x1 + dx} ${y1} ${x2 - dx} ${y2} ${x2} ${y2}`;
   if (x2 <= x1) return { d: gerade };
@@ -80,11 +80,17 @@ export function svgText(antwort, platzNamen = {}) {
   const teile = [];
   let yMin = 0, yMax = 0;   // a detour of an edge may leave the box of the layout
   // edges first: the boxes lie over them
+  // two edges between the same nodes (different ports; the answer carries no ports) are drawn side by side: a small vertical offset per parallel edge
+  const parallel = new Map(), gezeichnet = new Map();
+  for (const e of kanten) parallel.set(`${e.von}\n${e.nach}`, (parallel.get(`${e.von}\n${e.nach}`) ?? 0) + 1);
   for (const e of kanten) {
     const a = boxen.get(e.von), c = boxen.get(e.nach);
+    const schl = `${e.von}\n${e.nach}`, nr = gezeichnet.get(schl) ?? 0, von = parallel.get(schl);
+    gezeichnet.set(schl, nr + 1);
+    const versatz = von > 1 ? (nr - (von - 1) / 2) * 6 : 0;
     const x1 = a.x + a.b, y1 = a.y + a.h / 2, x2 = c.x, y2 = c.y + c.h / 2;
     const art = ['send', 'noten'].includes(e.art) ? e.art : 'signal';
-    const pfad = kantenPfad(a, c, l.knoten);
+    const pfad = kantenPfad(a, c, l.knoten, versatz);
     if (pfad.yd !== undefined) { yMin = Math.min(yMin, pfad.yd); yMax = Math.max(yMax, pfad.yd); }
     teile.push(`<path class="g-kante g-${art}" d="${pfad.d}" marker-end="url(#g-pfeil)"/>`);
     if (art === 'send' && Number.isFinite(e.wert)) {

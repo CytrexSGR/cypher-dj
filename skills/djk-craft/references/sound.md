@@ -304,10 +304,15 @@ its ceiling. The human listens with the stage on and off at equal level.
 s("bd*4").velocity("1 0.9 0.95 0.9")
 ```
 
-Studio steps: choose a kick with a sine body, a fast pitch fall and a short click (the drum-synth kick graph has Tune, Pitch drop,
-Decay, Click and Drive; a kit has sub kick samples). Tune its end note to a scale tone of the key between about 36 and 65 Hz, and
-let the bass play another note or another time. Tuning below the graph's lowest Tune (about 55 Hz) is not available in this
-studio yet: pick a kit sample instead and measure it.
+Studio steps: choose a kick with a sine body, a fast pitch fall and a short click. The `kick-synth` graph (`graphen {text: "kick"}`
+lists it) has Tune, Decay, Pitch amount, Pitch decay, Click, Drive, Level and Polarity. Its Tune covers 20 to 130 Hz on a log
+scale (read from the graph and its device document), so every scale tone of the sub range from G0 (24.5 Hz) to C2 (65.4 Hz) is
+reachable; the default is G1 (49 Hz). A knob takes 0..1: the position for a tone is `ln(Hz / 20) / ln(6.5)`, for G1 0.4787. The
+note only triggers: every note number renders the same pitch, so the tuning is the knob, not the pattern. Tune the end note to a
+scale tone of the key and let the bass play another note or another time. A kit has its own way: `kits {aktion: "stimmen", name,
+tonart}` writes a tuned copy of the kit in which every tonal sound (kick, toms, sub) is shifted by at most three semitones onto the
+tonic or the fifth (hats, snare and clap stay); `kits {aktion: "klang_einstellen", name, pad, halbton}` shifts one pad. Measure the
+result with `spektrum` as below.
 
 **Why it works:** only one thing should own the deepest range. A kick tuned to a note of the key blends with the bass instead of
 beating against it, and a sine tail carries the weight.
@@ -316,6 +321,15 @@ beating against it, and a sine tail carries the weight.
 
 **Check:** `spektrum` a few hundred ms after a hit: the peak sits at the chosen note. The tail must end before the next kick
 (444 ms at 135 BPM). The human listens for boxiness: a bump around 300 to 450 Hz.
+
+**Check, phase:** kick and bass add or cancel by the sign of their first excursion. The `kick-synth` starts positive at Normal (its device
+document, measured on its own render); a kit sample or a bounced kick can start negative. A rule from one earlier production
+session, not measured here: read the first samples above 1e-3 of an export of the kick alone, and if the first excursion is
+negative, flip the polarity. Two ways: the Polarity knob of `kick-synth` (knob 8, Inverted), or an insert stage on the kick's
+strip, `insert_setzen {strang_id, pos, art: "bk", graph: "fx-polaritaet", werte: {k1: 0}}` (`graphen {art: "effekt"}` lists it). Its
+one knob is a selector with four stops stored as 0 both sides, 1/3 left, 2/3 off, 1 right (device document); 0.5 means off, so
+a stage at its default does nothing. No studio meter shows the sign of a sample (`oszilloskop` reports a 1 ms envelope, not samples), so this check
+reads the exported file itself.
 
 **Pitfall:** a long tail that overlaps the next kick, or a kick tuned right next to the bass fundamental.
 
@@ -611,3 +625,39 @@ maximum (tails). The human listens for the echoes going muddy.
 
 **Pitfall:** choosing every station at its strongest: a chord with ten effects stops being a chord. Pick the clearest change
 that serves the groove, and skip a station when nothing helps.
+
+## K25: Which graph for which job, as one live session chose them
+
+**When:** the notes and the drums hold and a part still has the default sound, or a part needs another colour while its rhythm
+stays. Played in a live session, not measured: the names below are what one six-hour session of an agent with a human used (read
+from its saved scenes), not a list of what exists.
+
+**Play:** pick the graph by the job of the part, look up its name and knobs first (`graphen {text: ...}`, then `graphen {name}`;
+presets with `presets_suchen`, K19), then load it on the live stream with `graph {kanal: "erz/5", name}` and keep the pattern (in a project the instrument is the
+`geraet` of the track, `spur_aendern`).
+
+| Job of the part | Where it was played | Graph the session used |
+|---|---|---|
+| pad surface | dub techno 120, deep house 122 | `juno-pad-echo` |
+| shaker, small mallet detail | dub 120, deep house 122 | `percussion-shaker`, `pluck-mallet` |
+| drone and wind under techno or drum and bass | 134 to 174 | `pad-drone`, `fx-noise` |
+| a mid layer over the bass (Reese middle, techno middle) | drum and bass 174, techno 134 | `synth-mono` |
+| acid line | techno 138 | `bass-acid` |
+| percussion that builds over eight bars | techno 134 | `percussion-conga` |
+| house chord stab, house bass | house 122 | `sem-house-akkord`, `bass-analog` |
+| dub skank, dub bass | dub 74 | `synth-poly`, `synth-mono` |
+| organ bubble, horn line | dub 74 | `keys-organ`, a trombone graph (it played `ins-trombone-394b`) |
+| the melody | techno 134 to 138 | `lead-mono`, `vcsl-vibraphone`, `fm-glocke`, `saite-gitarre`, `roehre-lead` |
+
+**Why it works:** the instrument is the colour, the notes are the tune. The session put one melody through five graphs in turn
+(`lead-mono`, `vcsl-vibraphone`, `fm-glocke`, `saite-gitarre`, `roehre-lead`) without touching its pattern, and the part read as a
+new one each time. A genre is mostly decided by the drums, the bass and the tempo; the graph of a side part is cheap to change.
+
+**Vary:** swap the graph of one stream at a bar line, not the pattern and the graph together; the other way round is the case
+for a part that is wrong in its notes (X19, note round). For a guitar-like part the drive has to live in the instrument (K21).
+
+**Check:** after the load `pegel` of the stream: a new graph can sit louder than the old one (K19). Ask the human; a graph name
+says nothing about how it sounds in this mix.
+
+**Pitfall:** copying the table into a track because it is there. A name that is not in `graphen` is refused; the list is a
+set of examples to start a search from.

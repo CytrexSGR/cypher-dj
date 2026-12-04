@@ -45,14 +45,16 @@ The reading is done when you can name the meter, the window, the fresh value and
 | Does a track ring (a resonance)? | `proj_analyse` | `hinweise resonanz`, `vorschlaege.resonanz` |
 | Does it sound like the reference track? | `analyse_referenz {aktion: merken}`, then `proj_analyse {vergleich: {art: referenz}}` | tonal difference per band, loudness taken out (`versatz_db`) |
 | Which kick of a folder fits the reference, how does its groove sit? | `analyse_referenz {aktion: kicks, referenz: {gruppe_id}, ordner}`; `{aktion: groove, gruppe_id}` | ranking, best first (`kits {aktion: aus_dateien, dateien, name, normieren_db}` takes the winners); groove per bar and `takt1_beat` |
+| What did my change do to a strip? | `analyse_referenz {aktion: merken, projekt: {quelle}}` before, then `proj_analyse {quelle, vergleich: {art: referenz, id}}` | `abgleich.abweichungen` (bands moved by 3 dB or more), `versatz_db`; level in `lautheit` |
 | Is it louder than the reference, track by track and in sum? | `proj_lautheit` (transport stopped); `proj_analyse` for one strip | `lufs_i`, `lra`, `true_peak_dbtp` |
+| Did the export reach its loudness target? | `proj_export {ziel}` | `ziel_pruefung.lufs_abstand`; `ziel_ok` ignores the loudness distance |
 | Where in the song does the loudness move? | `proj_lautheit {je_takte}` | `verlauf`: one `lufs` and `true_peak` value per window of bars, per track, group, return and sum |
 | Is the master balanced for the genre, does the key fit? | `mischung {takte, ziel, tonart}` | `baender` to the genre target, `tonart.passt` 0..1 |
 | Is one Baukasten stream harsh or busy, and in which bar? | `mischung {strom: ["erz/5", "erz/6"], takte: 4}` | one line per stream and bar (`silent`, `sharp`, `busy`, `ok`) with `scharf_db`, `einsaetze`, `rms_db` |
 | Do the written notes of two streams clash, or leave the key? | `mischung {strom: [...]}` | `tonklang`: `ausserhalb_anteil` per stream, `paare` a semitone apart; read from the pattern text, not from the audio |
 | Which notes does a clip hold? Which pitches does a recording hold? | `proj_noten {clip_id}` | MIDI clip: `noten`, `ton_zaehlung`; audio clip: `erkennen: true` detects notes of one voice (`noten_mehrstimmig` otherwise: separate stems first) |
 | Notes outside the harmony lane? | `studio` → `status.harmonie.fremd`, together with `mischung.tonart.passt` | a count, not a sound |
-| Does the sidechain pump? Do the hits land? A click? | `oszilloskop {kanal, sek}` | `pump` per beat, onsets, click suspects |
+| Does the sidechain pump? Do the hits land? A click? | `oszilloskop {kanal, sek}` | `pumptiefe_db` (one number for the window, `unknown` without a tempo), onsets, click suspects, the envelope line |
 | Does a Baukasten knob change the sound at all? | `klang_runde {aktion: start, spur_id}` | `plaetze` with `wort`, `staerke`, `pegel_db`; only A and a `hinweis` = no knob makes an audible difference on this pattern |
 | Is an input of the interface alive? | `geraete_lage` | `pegel_db`, `verbunden`, `frei_fuer_cypher` |
 
@@ -66,7 +68,19 @@ time in a session.
 - **`pegel` names a stream three ways, none of them `erz/<n>`:** `strom/<n>` is the stream's own output (before the fader,
   and hot), `spur/<k>` its track and `grp/<k>` its group, both after the fader. `regler erz/5/fader` shows up on a `spur/<k>`.
 - **The genre curves of `mischung` are a direction, never a fader target.** They are `ziel_grob`; the bass band is driven
-  by the kick body (60 to 250 Hz). Balance against a reference instead: kick leads, bass just under it.
+  by the kick body (60 to 250 Hz). Balance against a reference instead: kick leads, bass just under it. There are six
+  curves, set by hand and not measured from tracks (the curve file says so), and only six genres.
+- **`proj_analyse {urteil: true}` is a rule of thumb for club music.** Roles are guessed from device and name, windows and
+  thresholds are rough, and it can flag what you meant (a kick that is out in a break) or stay silent on what is wrong
+  (a bass far under the kick raises no masking finding). For another genre, or when it disagrees with what you
+  know, keep a real track as the target with `analyse_referenz` and compare against that. The cases are in `references/meters.md`.
+- **Long project meters take minutes, not seconds.** One probe: `urteil` over 64 bars about 11 minutes, `proj_lautheit
+  {je_takte}` 4 to 6 (n=1, loaded host); the master over 8 bars under a minute. A client timeout of 60 s loses the answer
+  while the run goes on. Measure the section you changed, one round per correction.
+- **A single strip may not show a sidechain duck.** One bass read identical with its duck on and off (n=1, not explained).
+  Do not read "no difference" as "no duck": compare two `proj_export` runs of the whole range.
+- **A track's number runs through the master chain.** With a limiter on the master, loud tracks read the same true peak
+  and `proj_lautheit` values stop adding up. Balance the tracks before the master is pushed into the limiter.
 - **A tone reading does not survive a change of layers.** Read the same value again in every phase of the arrangement.
 - **The master meter only advances while someone reads it.** `lufs_i` over a whole set needs reads during the playback;
   `luecke_s` says how much it missed.
@@ -81,6 +95,9 @@ time in a session.
   (hats, claps) is named percussion and not judged for sharpness or density. `tonklang` is read from the note names of the pattern
   text (`strudel {strom}`), not from the audio; degrees that follow the harmony lane cannot clash. History is the ring
   (about 15 s), so at slow tempo fewer bars come back (`takte_geliefert`). Nobody has heard these verdicts yet (`grenzen`).
+- **A set you played can be measured afterwards.** `mix_aufnahme` (operated in `djk-live`) writes the master mix to a WAV;
+  `analyse_referenz {aktion: messen, quelle: {art: datei, pfad}}` reads loudness, stereo and spectrum of the first 900 s of the file (the whole
+  file if it is shorter), or of the range you give; with `dauer_s` and a file longer than twice that, of its loudest window. Check `luecken` and `spruenge` of `stopp` first: both 0 is a clean take.
 - **Soloing changes what you measure and what the audience hears.** Measure a strip with `proj_analyse` instead of soloing
   it in the live set.
 - **Every live reading costs real time:** `mischung {takte: 4}` runs four bars, and a few round trips are 10 to 30 bars.
@@ -101,6 +118,9 @@ time in a session.
 ## What no meter here does
 
 - Check that a loop closes, or that a beat grid sits on the beat: the workshop procedure in `track-analysis`.
+- Show which way a kick starts (its first excursion). `oszilloskop` has no sign and the project meters return no samples.
+  The route through a track file, and the Polarity knob that fixes it, are in `references/meters.md`, section "Which way a
+  kick starts". Without a shell say "polarity not read".
 - Hear a resonance live and tame it in real time: `proj_analyse` finds it in the project and proposes dynamic EQ bands.
 - Tell you whether the human likes it. When the readings agree and the human says it sounds wrong, the human is right;
   ask what they hear and look for the meter that shows it.

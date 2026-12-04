@@ -859,6 +859,33 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
     // nested groups: the level and the order of every group, a cycle is refused (the server refuses it at the command too). Before the key check: the key rules read the levels.
     if (std::string m; !arr_gruppen_rechnen(*snap, &m)) format(m);
     snap->send_maske = v4 && live;
+    if (j.contains("maschine_start")) {   // machine offline render: launch runs of a module playback (INTERFACES); only the render reads them
+      if (!v4 || live) format("maschine_start exists only in a cypherdj-arr/4 playback without live");
+      const json& ms = j.at("maschine_start");
+      if (!ms.is_object() || !ms.contains("laeufe") || !ms.contains("periode")) format("maschine_start needs laeufe and periode");
+      const json& ls = ms.at("laeufe");
+      const auto zahl = [&](const json& w, const char* was) {
+        if (!w.is_number() || !std::isfinite(w.get<double>())) format(std::string("maschine_start: ") + was + " is not a finite number");
+        return w.get<double>();
+      };
+      if (!ls.is_array() || ls.empty() || ls.size() > static_cast<size_t>(ARR_MSTART_MAX))
+        format("maschine_start.laeufe must be a list of 1 to " + std::to_string(ARR_MSTART_MAX) + " runs");
+      ArrMStart& m = snap->mstart;
+      for (size_t i = 0; i < ls.size(); ++i) {
+        const std::string wr = "maschine_start.laeufe[" + std::to_string(i) + "]";
+        if (!ls[i].is_array() || ls[i].size() != 2) format(wr + " is not [slot, beat]");
+        if (!ls[i][0].is_number_integer() || ls[i][0].get<int64_t>() < 1 || ls[i][0].get<int64_t>() > ARR_MZELLEN)
+          format(wr + ": slot outside 1 to " + std::to_string(ARR_MZELLEN));
+        const double b = zahl(ls[i][1], "beat");
+        if (b < 0.0 || (i == 0 && b != 0.0) || (i > 0 && !(b > m.beat[i - 1]))) format(wr + ": the first beat is 0, the beats strictly increase");
+        m.slot[i] = static_cast<int8_t>(ls[i][0].get<int64_t>());
+        m.beat[i] = b;
+      }
+      const double per = zahl(ms.at("periode"), "periode");
+      if (per != 0.0 && !(per > m.beat[ls.size() - 1])) format("maschine_start.periode is 0 or greater than the last beat");
+      m.periode = per;
+      m.n = static_cast<int>(ls.size());
+    }
     if (v4 && live) {   // K5: the live invariants (spec 7). Every track and every return belongs to a container: a track reaches a top group with a DJ output (never the PM), a return leads into a DJ output.
       // (send_ausser_modul is not checked here: the sends are rows, not data, D-K3; mischen() masks them structurally.)
       for (int t = 0; t < ARR_SPUREN; ++t) {

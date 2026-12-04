@@ -30,6 +30,18 @@ RenderErgebnis abbruch(const char* fehler, std::string meldung) {
   return e;
 }
 
+// Machine offline render (spec R4): one machine track of the snapshot and where its launch list stands. The render launches the runs
+// of `maschine_start` through the same command (ARR_ZELLE_START / ARR_ZELLE_STOPP) the page server sends live; the launcher keeps
+// one pending launch per track, so the next run is pushed only after the receipt (3, or 5 late) of the previous one.
+struct MRenderSpur {
+  char pfad[33] = {};
+  bool voll[ARR_MZELLEN] = {};   // slot k+1 holds a stream
+  int lauf = 0;                  // index of the run launched last
+  int64_t runde = 0;             // how often the list started over (periode)
+  int64_t id = 0;                // command id of the launch still waiting, 0 = none
+};
+constexpr int64_t MRENDER_ID0 = 3;   // 1 = ARR_LADEN, 2 = ARR_START
+
 }  // namespace
 
 // Mixer controls of the project: spur/<n>/… (also the sends), grp/<n>/… (also the sends), ret/<r>/… (return fader, pan, mute, solo, hall) and pm/fader
@@ -224,6 +236,33 @@ RenderErgebnis rendere(const RenderAuftrag& a) {
   mit_stufen = false;   // error case: the transport starts a few blocks after the load whatever the stages are
 #endif
   const int64_t vorlauf_samples = mit_stufen ? RENDER_EINSCHWINGEN : 0;
+  const ArrMStart mst = w.snap->mstart;   // machine offline render: copied before the snapshot goes to the core
+  std::vector<MRenderSpur> mspur;
+  if (mst.n > 0)
+    for (const ArrSpur& sp : w.snap->spur) {
+      if (sp.n_mzellen <= 0) continue;
+      MRenderSpur m;
+      std::snprintf(m.pfad, sizeof m.pfad, "%s", sp.kennung_text);
+      for (int k = 0; k < sp.n_mzellen && k < ARR_MZELLEN; ++k) m.voll[k] = sp.mzellen[k] != nullptr;
+      mspur.push_back(m);
+    }
+  int64_t m_id = MRENDER_ID0;
+  double m_t0 = -1.0;   // core beat of the transport start sample once it is known (the machine runs launch from there)
+  const double m_ende = a.bis_beat - a.von_beat;
+  const auto m_schiebe = [&](MRenderSpur& m, int lauf, int64_t runde, double beat) {
+    Befehl c{};
+    const bool voll = m.voll[mst.slot[lauf] - 1];
+    c.art = voll ? Befehl::ARR_ZELLE_START : Befehl::ARR_ZELLE_STOPP;
+    c.id = m.id = m_id++;
+    std::snprintf(c.quelle, sizeof c.quelle, "andreas");
+    std::snprintf(c.pfad, sizeof c.pfad, "%s", m.pfad);
+    c.nr = mst.slot[lauf];
+    c.ab_beat = m_t0 + beat + static_cast<double>(runde) * mst.periode;
+    c.wert_beats = 0.0;
+    bef->schiebe(c);
+    m.lauf = lauf;
+    m.runde = runde;
+  };
   Befehl b{};
   b.art = Befehl::ARR_LADEN;
   b.id = 1;
@@ -258,11 +297,37 @@ RenderErgebnis rendere(const RenderAuftrag& a) {
         cache.bk_nachholen();   // S20: free graph instances whose last snapshot just went and that the sink has let go of
       }
       if (x.art != Ereignis::QUITTUNG) continue;
+      if (x.id >= MRENDER_ID0 && mst.n > 0) {   // a machine launch: a refusal is counted, not fatal; when one took effect, the next run follows
+        for (MRenderSpur& m : mspur) {
+          if (m.id != x.id) continue;
+          if (x.status == 6) {
+            ++e.maschine_abgelehnt;
+            m.id = 0;
+          } else if (x.status == 3 || x.status == 5) {
+            m.id = 0;
+            int lauf = m.lauf + 1;
+            int64_t runde = m.runde;
+            if (lauf >= mst.n) {
+              lauf = 0;
+              ++runde;
+            }
+            if ((lauf < mst.n && (runde == 0 || mst.periode > 0.0)) && mst.beat[lauf] + static_cast<double>(runde) * mst.periode < m_ende)
+              m_schiebe(m, lauf, runde, mst.beat[lauf]);
+          }
+        }
+        continue;
+      }
       if (x.status == 6) {
         e.fehler = "abgelehnt";
         e.meldung = std::string("Quittung 6, Grund ") + x.grund;
       }
       if (x.id == 2 && x.status == 2) e.start_sample = x.sample;
+    }
+    if (mst.n > 0 && m_t0 < 0.0 && zyklen > vorlauf_zyklen && kern->arrangement().einsatz_sample() >= 0) {
+      // R4: the start command was taken in this cycle; the core knows its transport start sample now (start rule of Arrangement::start).
+      // Run 1 of every machine track is launched for the core beat of that sample, two cycles ahead of it: step 0 sounds on the first sample.
+      m_t0 = kern->karte().beat_at(static_cast<double>(kern->arrangement().einsatz_sample()));
+      for (MRenderSpur& m : mspur) m_schiebe(m, 0, 0, 0.0);
     }
     if (!e.fehler.empty()) break;
     if (e.start_sample < 0) {

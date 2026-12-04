@@ -616,7 +616,8 @@ dialog.p-export .b-dialog button.b-dialog-zeile { padding: 4px 8px; border: 0; b
 .p-ms-knopf.an { background: #2fd6c3; color: #0e0f12; border-color: #2fd6c3; }
 .p-ms-text { width: 7em; }
 .p-ms-text[aria-invalid="true"] { outline: 1px solid var(--w, #c33); }
-.p-midistufe.aus .p-ms-knopf[data-m="skala_an"], .p-midistufe.aus .p-ms-knopf[data-m="vel_an"], .p-midistufe.aus .p-ms-knopf[data-m="chance_an"] { opacity: 0.5; }
+.p-midistufe.aus .p-ms-knopf[data-m="skala_an"], .p-midistufe.aus .p-ms-knopf[data-m="vel_an"], .p-midistufe.aus .p-ms-knopf[data-m="chance_an"],
+.p-midistufe.aus .p-ms-knopf[data-m="groove_an"] { opacity: 0.5; }
 
 /* Strand 6 task 1.6: "+ Mod" and the modulator controls in the lane head */
 .p-modzeile { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }

@@ -1,8 +1,9 @@
 // MIDI FX strip on the device view (strand 7, task 1.5): DOM part. One command per gesture end (button click, menu choice, knob release 'change'),
-// never while a knob is dragged. The pure part is midi_stufe.js. Sections: Arp, Chord, Scale, Velocity, Chance, Seed.
+// never while a knob is dragged. The pure part is midi_stufe.js. Sections: Arp, Chord, Scale, Velocity, Chance, Groove, Seed.
 import {
   MIDI_STUFE_TEXT as T, ARP_MUSTER_WAHL, ARP_RATE_WAHL, RATE_FREI, HZ_MIN, HZ_MAX, GATE_MIN, GATE_MAX,
   stufeVonSpur, koerper, kannMidiStufe, midiStufeLabel,
+  GROOVE_RASTER_WAHL, SWING_MIN, SWING_MAX, HUMANISE_MAX,
   AKKORD_VORGABEN, AKKORD_AUS, AKKORD_FREI, SKALA_WAHL, GRUNDTON_WAHL, kettenVonSpur, intervalleLesen, neueSaat,
 } from './midi_stufe.js';
 
@@ -42,10 +43,17 @@ export function bindeMidiStufe(ctx, wurzel, opt = {}) {
   const chanceAn = knopf('chance_an', T.chance, T.chance_titel);
   const chance = el('input', 'p-ms-gate'); chance.type = 'range'; chance.min = '0'; chance.max = '100'; chance.step = '1';
   const chanceText = el('span', 'p-ms-wert'); const chanceFeld = feld('chance', T.chance, chance); chanceFeld.append(chanceText);
+  const grooveAn = knopf('groove_an', T.groove, T.groove_titel);
+  const swing = el('input', 'p-ms-gate'); swing.type = 'range'; swing.min = String(SWING_MIN); swing.max = String(SWING_MAX); swing.step = '1';
+  const swingText = el('span', 'p-ms-wert'); const swingFeld = feld('swing', T.swing, swing); swingFeld.append(swingText);
+  const raster = wahl('groove_raster', GROOVE_RASTER_WAHL);
+  const humanise = el('input', 'p-ms-gate'); humanise.type = 'range'; humanise.min = '0'; humanise.max = String(HUMANISE_MAX); humanise.step = '1';
+  const humaniseText = el('span', 'p-ms-wert'); const humaniseFeld = feld('humanise', T.humanise, humanise); humaniseFeld.append(humaniseText);
   const wuerfel = knopf('saat', '\u2684', T.saat_titel); wuerfel.removeAttribute('aria-pressed');
   const saatText = el('span', 'p-ms-wert');
   wurzel.replaceChildren(kopf, an, arp, feld('muster', T.muster, muster), feld('rate', T.rate, rate), feld('hz', T.hz, hz), feld('oktaven', T.oktaven, oktaven), gateFeld,
-    akkordFeld, akkordTextFeld, skalaAn, skalaQuelle, grundton, skala, velAn, kurveFeld, zufallFeld, feld('fest', T.fest, fest), chanceAn, chanceFeld, el('span', 'p-ms-name', T.saat), wuerfel, saatText);
+    akkordFeld, akkordTextFeld, skalaAn, skalaQuelle, grundton, skala, velAn, kurveFeld, zufallFeld, feld('fest', T.fest, fest), chanceAn, chanceFeld,
+    grooveAn, swingFeld, feld('groove_raster', T.grid, raster), humaniseFeld, el('span', 'p-ms-name', T.saat), wuerfel, saatText);
   wurzel.hidden = true;
   wurzel.setAttribute('role', 'group'); wurzel.setAttribute('aria-label', T.titel);
 
@@ -59,6 +67,7 @@ export function bindeMidiStufe(ctx, wurzel, opt = {}) {
     w.skalaQuelle = skalaQuelle.value; w.grundton = Number(grundton.value); w.skala = skala.value;
     w.kurve = Number(kurve.value) / 100; w.zufall = Number(zufall.value); w.fest = Number(fest.value) || 0;
     w.chance = Number(chance.value);
+    w.swing = Number(swing.value); w.grooveRaster = raster.value; w.humanise = Number(humanise.value);
     return w;
   };
   const zeigeWerte = () => {
@@ -89,6 +98,10 @@ export function bindeMidiStufe(ctx, wurzel, opt = {}) {
     for (const e of [kurve, zufall, fest]) e.disabled = !k.velAn;
     chanceAn.classList.toggle('an', k.chanceAn); chanceAn.setAttribute('aria-pressed', String(k.chanceAn));
     setze(chance, k.chance); chance.disabled = !k.chanceAn;
+    grooveAn.classList.toggle('an', k.grooveAn); grooveAn.setAttribute('aria-pressed', String(k.grooveAn));
+    setze(swing, k.swing); setze(raster, k.grooveRaster); setze(humanise, k.humanise);
+    for (const e of [swing, raster, humanise]) e.disabled = !k.grooveAn;
+    swingText.textContent = `${swing.value} %`; humaniseText.textContent = `${humanise.value} ms`;
     kurveText.textContent = String(Number(kurve.value) / 100); zufallText.textContent = zufall.value; chanceText.textContent = `${chance.value} %`;
     saatText.textContent = k.saat ? String(k.saat) : '';
     wurzel.classList.toggle('aus', w.aus);
@@ -108,6 +121,7 @@ export function bindeMidiStufe(ctx, wurzel, opt = {}) {
   skalaAn.addEventListener('click', () => sende(T.skala, (w) => ({ ...w, skalaAn: !w.skalaAn })));
   velAn.addEventListener('click', () => sende(T.velocity, (w) => ({ ...w, velAn: !w.velAn })));
   chanceAn.addEventListener('click', () => sende(T.chance, (w) => ({ ...w, chanceAn: !w.chanceAn })));
+  grooveAn.addEventListener('click', () => sende(T.groove, (w) => ({ ...w, grooveAn: !w.grooveAn })));
   wuerfel.addEventListener('click', () => sende(T.saat, (w) => ({ ...w, saat: neueSaat() })));
   akkord.addEventListener('change', () => sende(T.akkord, (w) => w));
   akkordText.addEventListener('change', () => {
@@ -115,12 +129,16 @@ export function bindeMidiStufe(ctx, wurzel, opt = {}) {
     akkordText.setAttribute('aria-invalid', String(!ok));
     if (ok) sende(T.akkord, (w) => w);   // invalid text sends nothing
   });
-  for (const [e, was] of [[skalaQuelle, T.skala], [grundton, T.skala], [skala, T.skala], [kurve, T.kurve], [zufall, T.zufall], [fest, T.fest], [chance, T.chance]]) {
+  for (const [e, was] of [[skalaQuelle, T.skala], [grundton, T.skala], [skala, T.skala], [kurve, T.kurve], [zufall, T.zufall], [fest, T.fest],
+    [chance, T.chance],
+    [swing, T.swing], [raster, T.grid], [humanise, T.humanise]]) {
     e.addEventListener('change', () => { if (!e.disabled) sende(was, (w) => w); });
   }
   kurve.addEventListener('input', () => { kurveText.textContent = String(Number(kurve.value) / 100); });
   zufall.addEventListener('input', () => { zufallText.textContent = zufall.value; });
   chance.addEventListener('input', () => { chanceText.textContent = `${chance.value} %`; });
+  swing.addEventListener('input', () => { swingText.textContent = `${swing.value} %`; });
+  humanise.addEventListener('input', () => { humaniseText.textContent = `${humanise.value} ms`; });
   gate.addEventListener('input', () => { gateText.textContent = `${gate.value} %`; });   // display only, nothing is sent
   return {
     zeige(spur) { spurId = spur?.id ?? null; if (!spur) { wurzel.hidden = true; return; } zeigeWerte(); },

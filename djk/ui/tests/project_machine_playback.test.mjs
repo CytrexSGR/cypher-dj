@@ -124,3 +124,29 @@ test('a workbench module with an rb338 machine: the machine track carries id, ma
   assert.ok(s.mzellen[0]);
   assert.deepEqual(s.mzellen, uebersetze(rb(Z()), opt()).spuren[0].mzellen);   // same streams as on a place
 });
+
+test('machine offline render: a module with a machine is a /4 playback without live, carrying maschine_start', () => {
+  const modul = () => { const p = neuesProjekt('m'); p.werkbank = { schema: 1 }; return p; };
+  let p = lauf(modul(), { befehl: 'maschine_neu', platz: 1, typ: 'rb338' });
+  p = lauf(p, { befehl: 'maschine_zelle_setzen', spur_id: spuren(p)[0].id, slot: 1, zelle: Z() });
+  const w = uebersetze(p, opt());
+  assert.equal(w.format, 'cypherdj-arr/4');
+  assert.equal('live' in w, false);
+  assert.deepEqual(w.maschine_start, { laeufe: [[1, 0]], periode: 0 });
+  assert.ok(w.gruppen.length > 0);
+  assert.deepEqual(uebersetze(p, opt({ maschinenLauf: { muster: 3 } })).maschine_start, { laeufe: [[3, 0]], periode: 0 });
+  assert.deepEqual(uebersetze(p, opt({ maschinenLauf: null })).maschine_start, { laeufe: [[1, 0]], periode: 0 });
+});
+
+test('machine offline render: no machine module, no maschine_start; production and live projects keep their format', () => {
+  const m = neuesProjekt('m'); m.werkbank = { schema: 1 };
+  const wm = uebersetze(m, opt());
+  assert.equal(wm.format, 'cypherdj-arr/1');
+  assert.equal('maschine_start' in wm, false);
+  const prod = neuesProjekt('q');
+  assert.equal('maschine_start' in uebersetze(prod, opt()), false);
+  const wl = uebersetze(rb(Z()), opt());
+  assert.equal(wl.live, true);
+  assert.equal(wl.format, 'cypherdj-arr/4');
+  assert.equal('maschine_start' in wl, false);
+});

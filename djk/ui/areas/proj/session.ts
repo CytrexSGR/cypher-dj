@@ -8,6 +8,7 @@
 // angenommen, kern.regler kein_kern) → Wiedergabe schreiben, wenn nötig (Freeze-Sperre erneut geprüft), dann EINMAL speichern und ins Log → laden,
 // Loop, Metronom, Tempo nachziehen → SSE proj. Der Rückweg der Hand speichert zusammengefasst (höchstens alle 250 ms, ein Eintrag je Geste).
 // Stand Slice 6 (S2-Integration): vollständig. Dazu Transport, Tempo-Regel, Rückweg der Hand, KI-Stopp, KI-Maske (immer spur/0) und der Neustart des Kerns.
+import type { StartLauf } from '../../project/machine_render.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Projekte, projektWurzelVorgabe, setzeVorgabenQuelle, type ProjektEintrag } from '../../project/storage.ts';
@@ -104,6 +105,8 @@ export class ProjSitzung {
   private readonly rampeWarteMs: number;
   private readonly uhrStillMs: number;
   private offen: Offen | null = null;
+  // machine offline render (R1): what the machine of the open module runs in the Studio; set by the server wiring (areas/server/areas.ts), null = pattern 1
+  maschinenLauf: (() => StartLauf | null) | null = null;
   private readonly geraet: SitzungGeraet;
   private readonly quellen: SitzungQuellen;
   private readonly vorhoeren: SitzungVorhoeren;

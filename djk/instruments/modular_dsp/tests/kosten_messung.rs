@@ -427,3 +427,79 @@ fn kosten_diode() {
         miss(g, 256);
     }
 }
+
+/// Zone sampler (A11): a generated pack of 12 key groups x 3 velocity layers x 2 takes of main zones plus 12 release zones, and a
+/// 16-voice graph shaped like the one `ui/sampler/instrument.ts` builds (sampler, 2-pole filter and envelope per side, release
+/// samples summed in). Notes 40..55 at velocity 0.8: with the cross-fades on, the voices at the key seams (44, 48, 52) play two cells.
+fn zonen_pack() -> (std::path::PathBuf, String) {
+    const LEN: usize = 24_000;
+    let mut daten: Vec<f32> = Vec::new();
+    let mut zeilen: Vec<f64> = Vec::new();
+    let mut zone = |daten: &mut Vec<f32>, lo: u8, hi: u8, vlo: u8, vhi: u8, art: u8, hz: f64| {
+        let a = daten.len() / 2;
+        for i in 0..LEN {
+            let v = (0.2 * (2.0 * std::f64::consts::PI * hz * i as f64 / 48_000.0).sin()) as f32 * (1.0 - i as f32 / LEN as f32);
+            daten.extend([v, v]);
+        }
+        zeilen.extend([a as f64, (a + LEN) as f64, 60.0, lo as f64, hi as f64, vlo as f64, vhi as f64, 1.0, 0.0, 0.0, 0.0, art as f64]);
+    };
+    for g in 0..12u8 {
+        let (lo, hi) = (28 + 4 * g, if g == 11 { 127 } else { 31 + 4 * g });
+        for (vlo, vhi) in [(1u8, 50u8), (51, 95), (96, 127)] {
+            for take in 0..2 {
+                zone(&mut daten, if g == 0 { 0 } else { lo }, hi, vlo, vhi, 0, 200.0 + 20.0 * g as f64 + 7.0 * take as f64);
+            }
+        }
+        zone(&mut daten, if g == 0 { 0 } else { lo }, hi, 1, 127, 1, 3000.0);
+    }
+    let w = std::env::temp_dir().join(format!("bk-a11-kosten-{}", std::process::id()));
+    std::fs::create_dir_all(&w).unwrap();
+    std::fs::write(w.join("zonen.f32"), baukasten_dsp::proben::bytes(&daten)).unwrap();
+    (w, zeilen.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(","))
+}
+
+fn zonen_graph(zonen: &str, blenden: &str, name: &str) -> String {
+    let seiten = ["l", "r"].map(|z| {
+        format!(
+            r#"{{"id":"lp_{z}","art":"svf","pole":2,"cutoff":9000,"reso":0.1}},{{"id":"amp_{z}","art":"mul"}},{{"id":"rm_{z}","art":"mul","b":0.5}},{{"id":"sum_{z}","art":"add"}}"#
+        )
+    });
+    let kanten = ["l", "r"].map(|z| {
+        format!(
+            r#"{{"von":"smp.{z}","nach":"lp_{z}.x"}},{{"von":"lp_{z}.tp","nach":"amp_{z}.a"}},{{"von":"env.aus","nach":"amp_{z}.b"}},{{"von":"smp.r{z}","nach":"rm_{z}.a"}},{{"von":"amp_{z}.aus","nach":"sum_{z}.a"}},{{"von":"rm_{z}.aus","nach":"sum_{z}.b"}},{{"von":"sum_{z}.aus","nach":"aus.{z}"}}"#
+        )
+    });
+    format!(
+        r#"{{"format":"baukasten/2","name":"{name}","stimmen":16,"knoten":[{{"id":"note","art":"note"}},{{"id":"smp","art":"sampler","datei":"zonen.f32","zonen":[{zonen}]{blenden}}},{{"id":"env","art":"adsr","a":0.001,"d":0.063,"s":1,"r":0.3}},{},{},{{"id":"aus","art":"ausgang"}}],"kanten":[{{"von":"note.hz","nach":"smp.hz"}},{{"von":"note.trig","nach":"smp.trig"}},{{"von":"note.gate","nach":"smp.gate"}},{{"von":"note.vel","nach":"smp.vel"}},{{"von":"note.gate","nach":"env.gate"}},{{"von":"note.trig","nach":"env.trig"}},{},{}]}}"#,
+        seiten[0], seiten[1], kanten[0], kanten[1]
+    )
+}
+
+/// All 16 voices of the zone graph sound (cheap, not ignored): the measurement below must not time silence.
+#[test]
+fn kosten_sampler_zonen_graph_klingt() {
+    let (w, zonen) = zonen_pack();
+    for blenden in ["", r#","taste_blende":4,"vel_blende":8,"frei_halte":2"#] {
+        let mut p = uebersetze_mit_wurzel(&zonen_graph(&zonen, blenden, "sampler-zonen-16"), 48_000.0, Some(&w)).unwrap();
+        assert_eq!(p.stimmen, 16);
+        for n in 0..16 { p.note_an(40 + n as u8, 0.8); }
+        let energie: f32 = (0..2000).map(|_| { let (l, r) = p.sample_stereo(); l.abs() + r.abs() }).sum();
+        assert!(energie > 1.0, "silent with blends {blenden:?}: {energie}");
+    }
+    let _ = std::fs::remove_dir_all(&w);
+}
+
+/// Callback cost of the 16-voice zone graph (A11), hard edges and with the cross-fades on (the voices at a seam play two cells).
+/// Blocks of 64, 128 and 256. Not gated; run under the echo-time lock while nothing plays on the studio.
+#[test]
+#[ignore]
+fn kosten_sampler_zonen() {
+    let (w, zonen) = zonen_pack();
+    for (blenden, name) in [("", "sampler-zonen-16-hart"), (r#","taste_blende":4,"vel_blende":8,"frei_halte":2"#, "sampler-zonen-16-blende")] {
+        let g = zonen_graph(&zonen, blenden, name);
+        for block in [64, 128, 256] {
+            miss_n(&g, block, Some(&w), 14_400);
+        }
+    }
+    let _ = std::fs::remove_dir_all(&w);
+}

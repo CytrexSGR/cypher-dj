@@ -780,7 +780,8 @@ export type ArpMuster = typeof ARP_MUSTER[number];
 /** Arp rate names of the project (note lengths), and their length in beats. */
 export const ARP_RATEN = { '1/2': 2, '1/4': 1, '1/4t': 2 / 3, '1/8': 0.5, '1/8t': 1 / 3, '1/16': 0.25, '1/16t': 1 / 6, '1/32': 0.125 } as const;
 export type ArpRate = keyof typeof ARP_RATEN;
-/** The MIDI stage chain of an instrument track (Chord, Scale, Arp, Velocity, Chance in this order); every stage optional, `aus` bypasses the whole chain. */
+/** The MIDI stage chain of an instrument track (Chord, Scale, Arp, Velocity, Chance, Groove in this order);
+ *  every stage optional, `aus` bypasses the whole chain. */
 export interface MidiStufe {
   aus?: true;
   akkord?: { intervalle: number[] };
@@ -789,6 +790,8 @@ export interface MidiStufe {
     | { muster: ArpMuster; sync: false; hz: number; oktaven: 1 | 2 | 3 | 4; gate: number };
   velocity?: { kurve: number; zufall: number; fest?: number };
   chance?: number;
+  /** Last stage: swing 50..75 % on a grid of 1/8 or 1/16, humanise 0..20 ms (late only). */
+  groove?: { swing: number; raster: '1/8' | '1/16'; humanise: number };
   saat?: number;
 }
 /** One entry of the production harmony lane: from `beat` on the key is grundton + skala; `akkord` is the chord symbol shown on the lane (display only). */

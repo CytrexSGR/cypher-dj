@@ -160,7 +160,11 @@ void Arrangement::noten_fenster(const Karte& k, int spur, ArrSenke* se, int64_t 
         bool relativ = false;
         if (arr_geraet_lane_wert(sp, param, n.beat, &wert, &relativ)) se->note_regler(spur, an, param, wert, relativ);
       }
-      note_raus(spur, se, an, n.ton, n.vel, true, n.id * 0x9e3779b97f4a7c15ull + dl, lane ? harmonie_maske(*snap_, n.beat) : 0);
+      // bit 63 of the stage key marks a live key (the stage does not move those); a clip note's hash must never carry it on a groove track.
+      // Only a groove track is masked: without groove the full key keeps feeding chance and velocity random, so saved projects replay unchanged.
+      uint64_t schl = n.id * 0x9e3779b97f4a7c15ull + dl;
+      if (sp.midi.an && sp.midi.groove) schl &= ~(1ull << 63);
+      note_raus(spur, se, an, n.ton, n.vel, true, schl, lane ? harmonie_maske(*snap_, n.beat) : 0);
     }
     if (!klammer || p_b <= bis_) break;
     kb_lo = bis_ + urs - start_beat_;   // der nächste Durchlauf beginnt auf der Naht mit p = von
@@ -374,6 +378,93 @@ void Arrangement::stufe_raster(const Karte& k, double rate, int64_t von, int64_t
   uhr(pb, bis);
 }
 
+// Groove pairs (plan 2026-12-04 midi-groove-stage, task 2): the pairs of 2 * raster beats whose [s0, s2) meets [von, bis), ascending, at most
+// MIDI_GROOVE_PAARE. A pair is numbered on the PROJECT beat axis, P = floor(g / (2 * raster)) (the clock beat while the transport stands), never by a
+// step count, so the Humanise key of a note is the same in every loop pass, from every start position and in the export. The samples come through the
+// walk of stufe_raster (the same origin urs, the same loop-pass walk, the transport entry and a planned stop, the clock axis around them). A pair that
+// the loop end or a planned stop cuts is clamped to the cut sample and has schwingt = false; so is the first pair of a later pass when the loop start
+// lies inside it (its start beat is before the seam).
+void Arrangement::groove_paare(const Karte& k, double raster, int64_t von, int64_t bis, MidiGroove& g, int64_t swing) const noexcept {
+  g.n = 0;
+  if (!(raster > 0.0) || bis <= von) return;
+  const double laenge = 2.0 * raster;
+  const double bruch = static_cast<double>(swing) / 100.0;
+  const double unendlich = 1e18;
+  // one pair P, mapped by sample_at(beat + off); lo_b / hi_b: the loop pass bounds in beats (a pair crossing them is cut), uhr: clock axis (no planned stop)
+  auto rein = [&](int64_t P, double off, double lo_b, double hi_b, bool uhr) {
+    if (g.n >= MIDI_GROOVE_PAARE) return;
+    const double b0 = static_cast<double>(P) * laenge;
+    auto smp = [&](double b) { return static_cast<int64_t>(std::llround(k.sample_at(b + off))); };
+    int64_t s0 = smp(b0), s1 = smp(b0 + raster), sw = smp(b0 + laenge * bruch), s2 = smp(b0 + laenge);
+    bool schwingt = true;
+    if (b0 < lo_b - EPS) {
+      s0 = smp(lo_b);
+      schwingt = false;
+    }
+    if (b0 + laenge > hi_b + EPS) {
+      s2 = std::min(s2, smp(hi_b));
+      schwingt = false;
+    }
+    if (!uhr && stopp_s_ >= 0 && s2 > stopp_s_) {
+      s2 = stopp_s_;
+      schwingt = false;
+    }
+    s1 = std::clamp(s1, s0, s2);
+    sw = std::clamp(sw, s0, s2);
+    if (s2 <= s0 || s2 <= von || s0 >= bis) return;
+    if (g.n > 0 && s0 < g.s2[g.n - 1]) return;   // already covered by the pair before (the seam of the walk)
+    g.s0[g.n] = s0;
+    g.s1[g.n] = s1;
+    g.sw[g.n] = sw;
+    g.s2[g.n] = s2;
+    g.paar[g.n] = P;
+    g.schwingt[g.n] = schwingt;
+    ++g.n;
+  };
+  auto strecke = [&](double p_a, double p_b, double off, double lo_b, double hi_b, bool uhr) {
+    int64_t P = static_cast<int64_t>(std::floor(p_a / laenge + EPS));
+    if (lo_b > -unendlich / 2) P = std::max(P, static_cast<int64_t>(std::floor(lo_b / laenge + EPS)));
+    for (int n = 0; n < MIDI_GROOVE_PAARE + 4 && g.n < MIDI_GROOVE_PAARE; ++P, ++n) {
+      if (static_cast<double>(P) * laenge >= p_b) break;
+      rein(P, off, lo_b, hi_b, uhr);
+    }
+  };
+  auto uhr = [&](int64_t a, int64_t b) {
+    if (b <= a) return;
+    strecke(k.beat_at(static_cast<double>(a) - 0.5), k.beat_at(static_cast<double>(b) - 0.5) + EPS, 0.0, -unendlich, unendlich, true);
+  };
+  const bool laeuft = snap_ && (status_ == ArrStatus::wartet || status_ == ArrStatus::spielt);
+  if (!laeuft) {
+    uhr(von, bis);
+    return;
+  }
+  const int64_t pa = std::min(bis, std::max(von, start_s_));
+  const int64_t pb = std::max(pa, stopp_s_ >= 0 ? std::min(bis, stopp_s_) : bis);
+  uhr(von, pa);
+  if (pb > pa) {
+    double kb_lo = k.beat_at(static_cast<double>(pa) - 0.5);
+    const double kb_hi = k.beat_at(static_cast<double>(pb) - 0.5);
+    double urs = ursprung_;
+    uint64_t dl = durchlauf_;
+    for (int n = 0; n < 4 && klammer() && kb_lo - urs + start_beat_ >= bis_ + EPS; ++n) {
+      urs += bis_ - von_;
+      ++dl;
+    }
+    for (int durchlauf = 0; durchlauf < 2; ++durchlauf) {
+      const double p_a = kb_lo - urs + start_beat_;
+      const double p_b = kb_hi - urs + start_beat_;
+      const bool klammer = this->klammer() && p_a < bis_ + EPS;
+      const double p_ende = klammer ? std::min(p_b + EPS, bis_) : p_b + EPS;
+      strecke(p_a, p_ende, urs - start_beat_, dl > 0 ? von_ : -unendlich, klammer ? bis_ : unendlich, false);
+      if (!klammer || p_b <= bis_) break;
+      kb_lo = bis_ + urs - start_beat_;
+      urs += bis_ - von_;
+      ++dl;
+    }
+  }
+  uhr(pb, bis);
+}
+
 // Strand 7 task 1.3: every track with an active stage runs its stage over the window of this block in sink time, [s0 + vorhalt, s0 + m + vorhalt) (D1 2.2, the
 // look-ahead of noten_fenster), from where the last run ended. Called at the end of noten_block, also when the transport stands.
 void Arrangement::stufen_lauf(const Karte& k, int64_t s0, int m) noexcept {
@@ -390,7 +481,13 @@ void Arrangement::stufen_lauf(const Karte& k, int64_t s0, int m) noexcept {
     const bool lane = folgt_lane(snap_, i);   // task 5.2
     if (p.arp && p.sync) stufe_raster(k, p.rate_beats, von, bis, r, lane);
     if (lane && p.arp && !p.sync) lane_frei(r, von, bis);
-    stufen_->st[i].lauf(p, r, bis);
+    if (p.groove) {
+      MidiGroove g;   // on the stack, filled per run (a fixed array: no allocation)
+      groove_paare(k, p.groove_raster, von, bis, g, p.swing);
+      stufen_->st[i].lauf(p, r, bis, &g);
+    } else {
+      stufen_->st[i].lauf(p, r, bis);
+    }
     stufe_bis_[i] = std::max(stufe_bis_[i], bis);
   }
 }

@@ -32,7 +32,8 @@ test('every block of the Strudel reference holds, and the file stays short', () 
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const m = /(\d+) blocks, (\d+) ok, 0 failed/.exec(r.stdout);
   assert.ok(m && Number(m[1]) >= 20, `expected at least 20 blocks: ${r.stdout}`);
-  assert.ok(fs.readFileSync(REF, 'utf8').split('\n').length <= 400, 'the reference stays under 400 lines');
+  // 420 since the wave 21 skill revision (406 lines: the .add plain-string rule on every path, the long-cycle pointer; 400 before); the text is one reference read once per task
+  assert.ok(fs.readFileSync(REF, 'utf8').split('\n').length <= 420, 'the reference stays under 420 lines');
 });
 
 test('true claims of every kind pass (positive control)', () => {

@@ -55,6 +55,7 @@ export function bindeKlangRunde(ctx) {
   let beendet = false;   // the server ended COMPARE by itself (seen on a read): said once in the status line
   let verworfen = false;   // a PICK/BACK plan was dropped because the project changed: said in the status line until the user acts again
   let abgelehntFuer = null;   // the track whose start was refused: not started again by itself (a graph without knobs would be asked every 2 s)
+  let abgelehntGraph = null;   // the graph the refused track had: another graph lifts the refusal (the user changed the track to one that may fit)
   let wegSchluessel = '';
   let bauwege = [];   // the build paths the server offers (GET /proj/klang/bauwege); empty without a path file: only the knob round is offered
 
@@ -222,8 +223,8 @@ export function bindeKlangRunde(ctx) {
     if (r.status === 200 && gueltig(r.j)) { nimm(r.j); abgelehntFuer = null; }
     // every station of the path is picked: a calm line in the station row, not an error
     // (the server ended the old round of the track; the line stays until the user starts something else)
-    else if (grundVon(r) === 'bauweg_fertig') { lage = null; meldung = ''; wegFertig = true; fertigNr = vorherNr ?? fertigNr; abgelehntFuer = spur.id; }
-    else { lage = null; meldung = refusalText(r); abgelehntFuer = spur.id; }
+    else if (grundVon(r) === 'bauweg_fertig') { lage = null; meldung = ''; wegFertig = true; fertigNr = vorherNr ?? fertigNr; abgelehntFuer = spur.id; abgelehntGraph = spur.geraet.graph ?? null; }
+    else { lage = null; meldung = refusalText(r); abgelehntFuer = spur.id; abgelehntGraph = spur.geraet.graph ?? null; }
     zeige();
     planePoll();
   }
@@ -385,6 +386,8 @@ export function bindeKlangRunde(ctx) {
     if (!offen || !p || schreibt) return;
     if (wechsel) { lage = null; gen += 1; starte(); return; }
     if (!bkSpur()) { beende().then(zeige); return; }
+    const bk = bkSpur();
+    if (abgelehntFuer === bk.id && (bk.geraet.graph ?? null) !== abgelehntGraph) { abgelehntFuer = null; lage = null; gen += 1; starte(); return; }
     if (entprellUhr) planeNeu(true);
     lies(true);
   });

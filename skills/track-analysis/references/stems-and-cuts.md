@@ -34,6 +34,49 @@ name, field and refusal below is the one the tool schema or its description give
 `erkannt` is a measurement, not a grid you can trust: the checks of the main file still apply. `proj_warp {clip_id}` adds
 the transients and the tempo (`mittel_bpm`, `min_bpm`, `max_bpm`) of the warp.
 
+### Is bar one known? `warp.eins_unsicher`
+
+- **Read:** `proj_warp {clip_id}` answers `warp.eins_unsicher: true` when the bar one of the track is a guess (the page
+  shows "downbeat?"); the field is always there, `false` when the clip is not flagged (test for `=== true`, not for presence). Read `warp.quelle` with it:
+  - `traktor` (the grid from the DJ library): always flagged. It has two markers, the first beat and the last whole beat
+    before the end of the file, so it is a straight line, and the library knows no bar one.
+  - `mediathek` on a track: flagged. The tempo comes from the catalogue and beat 0 is second 0 of the file: a straight
+    line, with no check of the beat phase either.
+  - `werkstatt` (the workshop analysis, one marker per beat): flagged when the first beat marked `eins` has a confidence
+    `konf` under 0.5 (or none) and no correction (`justiert`, `bestaetigt`) set it. The workshop picks the bar one among
+    four positions by votes of the downbeat detector and three signals from the arrangement (the track becomes audible on
+    the one, the kick returns on the one after a pause of four beats or more, the first kick). Its own comment says that
+    for loops that repeat every half bar the detector's majority is chance.
+  - `takte` (a loop whose length is a whole number of bars): not flagged.
+- **What it means:** a wrong bar one is off by whole beats (one to three). The sound is right and the count is wrong, so
+  a loop of whole bars would start on the wrong beat of the phrase.
+- **Check before you cut:** find a place where the music itself says "bar one": the kick returning after a break, the
+  first kick of the track (`inhalt {arten: [abschnitte]}` or `onsets`, or the kick onset reading of the workshop,
+  `kick_meter.py`). Turn its source second into a beat with the markers of `proj_warp` (`bei_beat` answers the source
+  second at a project beat, as a counter check) and require that its beat, counted from bar one, is a multiple of 4 in 4/4.
+  One, two or three off means bar one is wrong. The workshop votes with the same signals, so an agreement is weak proof:
+  the independent check is a cut loop played back with the human's ear on the first beat. Until then say "bar one:
+  unchecked".
+- **Fix:** `proj_aendern` `eins_hier {clip_id, quell_s}` makes the source second `quell_s` beat 0. The sound does not
+  change, only the count: the clip starts there and its length drops by the beats the point lay behind the old bar one.
+  Read `proj_warp` again: `quelle` is now `hand` and `eins_unsicher` is `false`. That says you set it, not that it is
+  right: the check above still decides.
+
+### An octave too high or too low: read, then fix
+
+An octave is a factor of 2 in speed. Read these places in this order and say what you read, not "tested":
+
+1. **The clip in the project:** `proj_warp {clip_id}`. `warp.modus` `repitch` means the speed follows the project tempo and
+   the pitch goes with it: a loop whose own tempo is half the project's plays an octave high. `complex` and `tones` keep
+   the pitch, but `transpose_st` (12 = an octave) and `detune_ct` move it (factor 2^(transpose_st/12 + detune_ct/1200)).
+   `tempo.mittel_bpm` is the tempo the warp holds for the source; one recorded at half or double the real one would do it.
+2. **A deck or loop deck in the live set:** `lage`, then `regler.keylock` (1 on, 0 off, null unknown) and `decks[].hoerweg`
+   (1 the pitch is held, 0 varispeed, null unknown). With keylock 0, or a deck at `hoerweg` 0, the pitch follows the tempo
+   (128 to 132 is +0.5 semitones). With keylock on these are still varispeed, as the `tempo` tool says: a deck in a loop, a
+   core started without keylock, and about 0.1 s after each deck event. `regler keylock` is one switch for all sources
+   (set only, 1 keeps the pitch).
+3. **A pattern sample:** its length in beats against `loopAt(n)` (main file, "The tempo of a pattern is the project's").
+
 ## 3. Cutting: `sampler` (`neu`, `spur` with `quelle`, `schneiden`)
 
 `quellen` lists what can be cut: library loops and the audio of modules (a stem, or the module's Loop track). A sample file

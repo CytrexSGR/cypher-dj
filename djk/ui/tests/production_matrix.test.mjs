@@ -179,6 +179,7 @@ test('page: a send click toggles 0 dB and off, a double click edits the number',
   await uhrAn(s, 500);
   await doppelklick(s, k);
   await uhrAus(s);
+  assert.ok(await s.bis(async () => (await s.w(`document.querySelectorAll('.p-mx-sendfeld').length`)) === 1), 'the input opened again');
   await s.w(`(() => { const e = document.querySelector('.p-mx-sendfeld'); e.value = 'loud'; e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
   await warte(400);
   assert.equal((await anfragen(s, m)).length, 0);

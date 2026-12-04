@@ -119,9 +119,23 @@ async function ladeGespeichert() {
   } catch { /* the list stays as it was */ }
 }
 
+let kitListe = null;   // promise of the global kit names (GET /kits), asked once per opening; GET /kits/klaenge only knows these (a project kit or the recordings kit answers 404)
+
+function globaleKits() {
+  kitListe ??= (async () => {
+    try {
+      const j = await (await fetch('/kits')).json();
+      return new Set((Array.isArray(j?.kits) ? j.kits : []).filter((k) => k?.quelle === 'global').map((k) => k.name));
+    } catch { kitListe = null; return null; }   // asked again on the next kit
+  })();
+  return kitListe;
+}
+
 async function ladeKit(name) {
   kits.set(name, null);
   try {
+    const da = await globaleKits();
+    if (da === null || !da.has(name)) return;   // no request that is known to fail (404 kit_unbekannt) in the console
     const j = await (await fetch(`/kits/klaenge?name=${encodeURIComponent(name)}`)).json();
     if (Array.isArray(j?.klaenge)) kits.set(name, chipNamen(j.klaenge));
   } catch { /* no chips for this kit until the view opens again */ }
@@ -130,7 +144,7 @@ async function ladeKit(name) {
 /** Follows the columns while the large view is open (250 ms follow-up of strudel_module.js); returns at once otherwise. */
 export function auffrischeGrossHilfe() {
   if (!$('#deck-c')?.classList.contains('gross')) {
-    if (warGross) { warGross = false; kits.clear(); }   // a failed or stale answer is asked again on the next opening
+    if (warGross) { warGross = false; kits.clear(); kitListe = null; }   // a failed or stale answer is asked again on the next opening
     return;
   }
   if (!warGross) { warGross = true; ladeGespeichert(); }

@@ -10,6 +10,7 @@ import {
   alleInserts, MAX_SPUREN, SAMPLERATE, sucheSpur, type Clip, type Freeze, type Gruppe, type Projekt, type Return, type Spur,
 } from '../../project/model.ts';
 import { istModulation } from '../../project/envelope.ts';
+import { startKette, type StartLauf } from '../../project/machine_render.ts';
 import { nachkommen, vorfahren } from '../../project/routing_rules.ts';
 import { StandFehler } from '../../project/state.ts';
 import { FreezeFehler, istWirt, pruefeFreezeDatei } from '../../project/freeze.ts';
@@ -326,9 +327,18 @@ export interface ResampleAntwort {
 }
 
 // Spuren, die im Bereich [von, bis) etwas spielen: ein Clip, der ihn berührt (MIDI-Clips mit Noten), oder ein Freeze, der ihn berührt. Eine Wirt-Spur
-// ohne Freeze spielt nicht (exportSicht lässt sie weg).
-export function belegteSpuren(p: Projekt, von: number, bis: number): Spur[] {
+// ohne Freeze spielt nicht (exportSicht lässt sie weg). A machine track of a workbench module counts when the machine launch (startKette) runs a slot
+// that holds notes on it; the render range does not matter, the machine runs from the render start.
+// `lauf`: what the machine runs in the Studio (the same value the render plays, ProjZugang.maschinenLauf); absent = pattern 1 (spec R1, R5).
+export function maschinenKlingt(p: Projekt, s: Spur, lauf?: StartLauf | null): boolean {
+  const start = startKette(p, lauf);
+  if (!start || !s.mzellen || !s.ausgang) return false;
+  const gruppe = (p.gruppen ?? []).find((g) => g.id === s.ausgang!.id);
+  return !!gruppe?.maschine && start.laeufe.some(([slot]) => (s.mzellen![slot - 1]?.noten.length ?? 0) > 0);
+}
+export function belegteSpuren(p: Projekt, von: number, bis: number, lauf?: StartLauf | null): Spur[] {
   return p.spuren.filter((s) => {
+    if (maschinenKlingt(p, s, lauf)) return true;
     if (s.freeze) {
       const f0 = s.freeze.von_beat ?? 0, f1 = f0 + (s.freeze.frames / SAMPLERATE) * (p.tempo_bpm / 60);
       return f0 < bis && f1 > von;

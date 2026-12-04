@@ -285,7 +285,7 @@ int main() {
     PRUEF((cdj::ins_art(cdj::INS_G_TRANS0 - 1)) == (ArrInsArt::mb));
     PRUEF((cdj::ins_art(cdj::INS_G_GATE0 - 1)) == (ArrInsArt::bk));      // negative controls: the neighbours are other kinds
     PRUEF((cdj::ins_art(cdj::INS_G_HOST0)) == (ArrInsArt::host));
-    PRUEF((cdj::ARR_INS_ALLE) == (456));                 // 160 + 160 + 32 + 8 + 8 + 8 + 16 + 8 + 32 + 16 + 8 (strand 5 slice 3; 380 with saett 4 and no trans/bild)
+    PRUEF((cdj::ARR_INS_ALLE) == (464));                 // 160 + 160 + 32 + 8 + 8 + 16 + 16 + 8 + 32 + 16 + 8 (strand 5 slice 3; 380 with saett 4 and no trans/bild)
     // a chain with an eq, a gate and an mb: the delay compensation counts the eq only
     auto q = Audio::sinus(1000, 100.0, 0.1f);
     Bau b(1);

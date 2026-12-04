@@ -63,6 +63,8 @@ export function midiSchluessel(m: MidiStufe | undefined, tonart: Projekt['tonart
   }
   if (m.velocity) aus.velocity = { kurve: m.velocity.kurve, zufall: m.velocity.zufall, fest: m.velocity.fest ?? 0 };
   if (m.chance !== undefined) aus.chance = m.chance;
+  const g = m.groove;
+  if (g && (g.swing > 50 || g.humanise > 0)) aus.groove = { swing: g.swing, raster: ARP_RATEN[g.raster], humanise: g.humanise };
   if (Object.keys(aus).length === 0) return null;
   return { ...aus, saat: m.saat ?? 0 };
 }

@@ -209,6 +209,18 @@ test('a start that is refused is not asked again by the polling', async (t) => {
   assert.equal(RUNDEN().length, n, 'the 404 of the polling does not start the refused round again');
 });
 
+test('a refused start is lifted when the graph of the track changes, and only then', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await start({ start: null, antworten: { 'POST /proj/klang/runde': { code: 409, j: { grund: 'bauweg_unpassend', text: 'Build path x does not fit track Bass.' } } } });
+  const n = RUNDEN().length;
+  assert.equal(text('runde-stand'), 'Build path x does not fit track Bass.');
+  w.ctx.uebernimm('m', modul(4)); await ruhe(); t.mock.timers.tick(2000); await ruhe();
+  assert.equal(RUNDEN().length, n, 'a new revision with the same graph does not ask again');
+  const anders = modul(5); anders.spuren[0].geraet.graph = 'bass-fit';
+  w.ctx.uebernimm('m', anders); await ruhe();
+  assert.equal(RUNDEN().length, n + 1, 'the changed graph starts the round as if the track had just been chosen');
+});
+
 test('a stale state restarts the round after 800 ms without another project event', async (t) => {
   mock.timers.enable({ apis: ['setTimeout'] });
   t.after(() => mock.timers.reset());

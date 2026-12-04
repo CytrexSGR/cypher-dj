@@ -3,6 +3,7 @@
 // check/proj_mock.mjs), and a headless Chrome over the DevTools protocol (check/cdp.mjs, no window, no sound). Ports are free (0).
 // Usage in tests: const s = await starteSeite(); await s.saat(projekt); ... s.b.klick(...); s.projekt(); await s.stoppe();
 //   node check/page_mock.mjs [port]   keeps the page and the stub running for a real look (chrome-devtools), Ctrl+C stops.
+import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,6 +23,20 @@ export const LAGE_ATTRAPPE = Object.freeze({
   decks: [], studio: { stroeme: [] },
 });
 export const warte = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Wait for the CONDITION in the page, never for a fixed time: poll `ausdruck` (evaluated in the page) until `ok(value)` holds. The cap only bounds a real hang
+// (a loaded runner needs seconds for what takes milliseconds); the last value is returned either way so the assertion after it names what was seen.
+export async function bis(s, ausdruck, ok = (v) => !!v, cap = 30000) {
+  let v;
+  for (const t0 = Date.now(); ; await warte(10)) {
+    v = await s.w(ausdruck);
+    if (ok(v) || Date.now() - t0 > cap) return v;
+  }
+}
+// assert.deepEqual(await s.w(ausdruck), soll, text) but waiting until the page shows `soll`
+export async function sei(s, ausdruck, soll, text) {
+  assert.deepEqual(await bis(s, ausdruck, (v) => JSON.stringify(v) === JSON.stringify(soll)), soll, text);
+}
 
 function statisch() {
   const srv = http.createServer((q, a) => {

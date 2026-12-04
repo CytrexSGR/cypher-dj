@@ -50,6 +50,7 @@ pub mod trommeln;
 pub mod trommeln_808;
 pub mod falter;
 pub mod labor;
+pub mod lautheit;
 pub mod remix;
 pub mod drift;
 pub mod chaos;

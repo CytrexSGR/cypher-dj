@@ -27,7 +27,8 @@ function aufbau(extra = {}) {
     ...extra,
   };
   const w = montiereFenster(host);
-  return { dok, flaeche, w, host, speicher, setze: (p) => { projekt = p; for (const f of haken) f(p, false); }, ende: () => { globalThis.document = alt; } };
+  const setze = (p) => { projekt = p; for (const f of haken) f(p, false); };
+  return { dok, flaeche, w, host, speicher, haken, setze, ende: () => { globalThis.document = alt; } };
 }
 
 test('a window whose def has beschrifte follows it at every project change; a def without one keeps its title', () => {
@@ -45,6 +46,27 @@ test('a window whose def has beschrifte follows it at every project change; a de
     assert.equal(f.e.getAttribute('aria-label'), 'B · Bass');
     assert.equal(text(g, 'fenster-titel'), 'Fixed');
     assert.equal(text(g, 'fenster-unter'), 'FIX');
+  } finally { t.ende(); }
+});
+
+test('a window marked ohneModul survives "no module" and a module switch; a plain window closes; the marked one still refreshes', () => {
+  const t = aufbau();
+  try {
+    let frisch = 0;
+    t.w.fenster.oeffne({ id: 'plain', titel: 'P', art: 'p', bauen: () => null });
+    t.w.fenster.oeffne({ id: 'map:x', titel: 'M', art: 'm', ohneModul: true, bauen: () => ({ aktualisiere: () => { frisch += 1; } }) });
+    t.w.fenster.oeffne({ id: 'plain2', titel: 'P2', art: 'p2', bauen: () => null });
+    for (const f of t.haken) f(null, false);   // the module closed
+    assert.deepEqual(t.w.fenster.offen(), ['map:x']);
+    assert.equal(frisch, 0, 'no project, nothing to refresh');
+    t.w.fenster.oeffne({ id: 'plain3', titel: 'P3', art: 'p3', bauen: () => null });
+    const p = { spuren: [], gruppen: [], returns: [], master: { inserts: [] } };
+    for (const f of t.haken) f(p, true);       // another module opened
+    assert.deepEqual(t.w.fenster.offen(), ['map:x']);
+    assert.equal(frisch, 1, 'the kept window is refreshed on the switch too');
+    for (const f of t.haken) f(p, false);      // a later project event
+    assert.equal(frisch, 2, 'aktualisiere runs on a later project event');
+    assert.deepEqual(t.w.fenster.offen(), ['map:x']);
   } finally { t.ende(); }
 });
 

@@ -59,6 +59,11 @@ There are two regimes, and the wrong assumption costs the whole job.
 Three cross-checks that only hold together: a line fitted over all beats · the median of the beat intervals · first
 half against second half. If they disagree, the tracking broke, not the track.
 
+**Bar one can be a guess.** `proj_warp {clip_id}` answers `warp.eins_unsicher: true` when the bar one of the track is not
+known (the page shows "downbeat?"); `warp.quelle` says why (`traktor` is always flagged, `mediathek` on a track is a straight
+line from second 0, a `werkstatt` map is flagged on low confidence). A wrong bar one is off by whole beats, so check it
+before you cut: the check, and the fix (`eins_hier`), are in `references/stems-and-cuts.md`, section 2.
+
 ## Phase needs a zero point
 
 Counting onsets against the nearest eighth note does not measure a grid. On a track that was provably clean it gave a
@@ -106,6 +111,8 @@ a deck plays). `loopAt(n)` makes the event n cycles long, that is n times the be
 `loopAt(2)` gives `laenge_beats` 8), and the core plays the sample stretched to that length. So check the loop's own
 length in beats against it. In an older setup a sample squeezed by the wrong ratio put a sub-bass two octaves higher
 (an organ); whether that still happens is unmeasured, so a loop that sounds high is a reason to check the ratio.
+An octave too high or low is a factor of 2 in speed: read `lage` `regler.keylock` and the deck's `hoerweg`, and the clip's
+`warp.modus` (`repitch` lets the pitch follow the tempo); the order of the reads is in `references/stems-and-cuts.md`, section 2.
 
 **After a switch the level tap measures wrong.** In the old two-deck prototype the master tap reported -18 dB right after a
 switch where there was silence, and after 20 s it read -180. The tap is not broken, it is **empty
@@ -114,7 +121,9 @@ meters say so themselves: `-200` (`pegel`), `leer` and `veraltet` (`spektrum`), 
 
 - Wait for those flags to clear, instead of guessing a wait per run; the wait depends on the tail of the previous sample.
 - Before "silent" becomes a finding: a **second, independent instrument**. A recording of the system output (`parec` on
-  the monitor of the default sink, with a moment of lead-in) depends on nothing the engine does.
+  the monitor of the default sink, with a moment of lead-in) depends on nothing the engine does. Inside the studio,
+  `mix_aufnahme` writes the master mix to a WAV that `analyse_referenz {aktion: messen, quelle: {art: datei, pfad}}` reads:
+  independent of the meter buffers, not of the engine.
 
 ## Listening means measuring, and measuring needs a zero point
 

@@ -269,3 +269,75 @@ def test_vorhoeren_nicht_gesetzt(tmp_path):
 def test_export_stumm(tmp_path):
     s, _ = lauf(tmp_path, ["export_stumm"])
     assert s["urteil"] == "FEHL" and s["grund"] == "export_stumm"
+
+
+def test_quelle_wav_kick_und_hats():
+    """The generated tracks: length in bars and where the sound sits (kick on every beat, hat on every eighth), nothing in between."""
+    takte, tempo = 2, 120
+    beat = int(round(TAKE.RATE * 60.0 / tempo))
+    k = TAKE.quelle_wav(TAKE.KICK, takte=takte, tempo=tempo)
+    h = TAKE.quelle_wav(TAKE.HAT, takte=takte, tempo=tempo)
+    assert len(k) == len(h) == takte * 4 * beat
+    for b in range(takte * 4):
+        a = b * beat
+        assert max(abs(v) for v in k[a:a + 200]) > 0.3                 # the kick starts on the beat
+        assert max(abs(v) for v in k[a + int(TAKE.RATE * TAKE.KICK_S) + 10:a + beat]) < 1e-9
+        assert max(abs(v) for v in h[a:a + 200]) > 0.01                # a hat on the beat and on the off-beat
+        assert max(abs(v) for v in h[a + beat // 2:a + beat // 2 + 200]) > 0.01
+    assert max(abs(v) for v in k) <= 1.0 and max(abs(v) for v in h) <= 1.0
+    assert sum(v * v for v in k) > 4 * sum(v * v for v in h)           # the kick track carries the energy
+
+
+def test_schreibe_quelle_wav_datei(tmp_path):
+    TAKE.schreibe_quelle(tmp_path / "k.wav", TAKE.KICK, takte=1)
+    with wave.open(str(tmp_path / "k.wav")) as w:
+        assert (w.getnchannels(), w.getframerate(), w.getnframes()) == (2, 48000, 4 * 24000)
+
+
+def test_pad_quelle_laedt_und_startet():
+    class H:
+        def __init__(self):
+            self.k = []
+
+        def rufe(self, n, a=None, **kw):
+            self.k.append((n, a))
+            return {}
+    h = H()
+    q = TAKE.PadQuelle(h, {TAKE.KICK: "mk", TAKE.HAT: "mh"})
+    q.spiele(TAKE.HAT)
+    assert q.eingang == {"art": "intern", "name": "pad/1"}
+    assert h.k[-2:] == [("laden", {"deck": 3, "material_id": "mh"}), ("deck_start", {"deck": 3, "ab": "takt"})]
+    q.still()
+    assert h.k[-1][0] == "deck_stopp"
+
+
+class _Antwort:
+    def __init__(self, code, j):
+        self.code, self.j = code, j
+
+
+class _SeiteStoebern:
+    """A page whose catalogue browse lists the rows given; every other path answers 503 (no mediathek on a test instance)."""
+    def __init__(self, rows, code=200):
+        self.rows, self.code, self.pfade = rows, code, []
+
+    def ruf(self, methode, pfad, *a, **kw):
+        self.pfade.append(pfad)
+        if pfad.startswith("/stoebern"):
+            return _Antwort(self.code, {"treffer": self.rows})
+        return _Antwort(503, {"grund": "mediathek_fehlt"})
+
+
+def test_treffer_liest_den_katalog_der_seite(tmp_path):
+    rows = [{"ordner": str(tmp_path), "name": "takequelle_kick", "material_id": "mk"},
+            {"ordner": str(tmp_path), "name": "takequelle_hat", "material_id": "mh"},
+            {"ordner": "/anderswo", "name": "takequelle_kick", "material_id": "fremd"}]
+    t = _SeiteStoebern(rows)
+    assert TAKE._treffer(t, TAKE.KICK, tmp_path) == "mk"
+    assert TAKE._treffer(t, TAKE.HAT, tmp_path) == "mh"
+    assert all(p.startswith("/stoebern?typ=track") for p in t.pfade)
+
+
+def test_treffer_ohne_zeile_oder_bei_fehler(tmp_path):
+    assert TAKE._treffer(_SeiteStoebern([]), TAKE.KICK, tmp_path) is None
+    assert TAKE._treffer(_SeiteStoebern([], code=503), TAKE.KICK, tmp_path) is None

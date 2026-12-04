@@ -75,6 +75,15 @@ test('model: refusals name their field', () => {
     ['saat negative', { saat: -1 }, /saat/],
     ['saat 2^32', { saat: 4294967296 }, /saat/],
     ['saat fraction', { saat: 1.5 }, /saat/],
+    ['groove swing 49', { groove: { swing: 49, raster: '1/8', humanise: 0 } }, /midi\.groove\.swing/],
+    ['groove swing 76', { groove: { swing: 76, raster: '1/8', humanise: 0 } }, /midi\.groove\.swing/],
+    ['groove swing fraction', { groove: { swing: 66.5, raster: '1/8', humanise: 0 } }, /midi\.groove\.swing/],
+    ['groove raster 1/32', { groove: { swing: 60, raster: '1/32', humanise: 0 } }, /midi\.groove\.raster/],
+    ['groove humanise 21', { groove: { swing: 60, raster: '1/8', humanise: 21 } }, /midi\.groove\.humanise/],
+    ['groove humanise negative', { groove: { swing: 60, raster: '1/8', humanise: -1 } }, /midi\.groove\.humanise/],
+    ['groove humanise fraction', { groove: { swing: 60, raster: '1/8', humanise: 1.5 } }, /midi\.groove\.humanise/],
+    ['groove unknown member', { groove: { swing: 60, raster: '1/8', humanise: 0, x: 1 } }, /midi\.groove\.x/],
+    ['groove missing member', { groove: { swing: 60, raster: '1/8' } }, /midi\.groove\.humanise/],
   ];
   for (const [name, m, re] of faelle) {
     const f = midiStufeFehler(m);
@@ -85,6 +94,32 @@ test('model: refusals name their field', () => {
     assert.match(pruefeFehler(JSON.parse(JSON.stringify(p))) ?? '', re, `${name} in a file`);
   }
   assert.equal(midiStufeFehler({ saat: 0, chance: 0, velocity: { kurve: -1, zufall: 64, fest: 127 }, akkord: { intervalle: [-24, 24, 1, -1, 2, -2] } }), null);
+});
+
+test('model: groove round-trips; the command sets only groove in one undo step', (t) => {
+  const groove = { swing: 66, raster: '1/16', humanise: 8 };
+  const p = projekt();
+  const q = mitMidi(p, 's2', { ...VOLL, groove });
+  const r = pruefeProjekt(JSON.parse(JSON.stringify(normalisiere(q))));
+  assert.ok('projekt' in r, JSON.stringify(r));
+  assert.deepEqual(r.projekt.spuren[1].midi, { ...VOLL, groove });
+  assert.equal(JSON.stringify(normalisiere(r.projekt)), JSON.stringify(normalisiere(q)));
+  const v = new Verlauf(path.join(tmpOrdner(t), 'undo.jsonl'), { zeitgeber: false });
+  const a = aendere(v, p, [{ befehl: 'midi_stufe_setzen', spur_id: 's2', midi: { groove } }], { quelle: 'andreas', label: 'T' });
+  assert.deepEqual(a.projekt.spuren[1].midi, { groove });
+  assert.equal(a.betrifft_wiedergabe, true);
+  assert.ok(!('midi' in rueckgaengig(v, a.projekt, { quelle: 'andreas' }).projekt.spuren[1]), 'one undo step removes it');
+});
+
+test('playback: groove key only when it moves notes; neutral groove writes nothing', () => {
+  const p = projekt();
+  assert.deepEqual(midiVon(mitMidi(p, 's2', { groove: { swing: 66, raster: '1/16', humanise: 0 } }), 2), { groove: { swing: 66, raster: 0.25, humanise: 0 }, saat: 0 });
+  assert.deepEqual(midiVon(mitMidi(p, 's2', { groove: { swing: 50, raster: '1/8', humanise: 5 } }), 2), { groove: { swing: 50, raster: 0.5, humanise: 5 }, saat: 0 });
+  assert.equal(midiVon(mitMidi(p, 's2', { groove: { swing: 50, raster: '1/8', humanise: 0 } }), 2), undefined, 'neutral groove alone: no key');
+  assert.deepEqual(midiVon(mitMidi(p, 's2', { chance: 70, groove: { swing: 50, raster: '1/16', humanise: 0 } }), 2), { chance: 70, saat: 0 }, 'neutral groove left out next to chance');
+  assert.deepEqual(midiVon(mitMidi(p, 's2', { chance: 70, saat: 3, groove: { swing: 60, raster: '1/8', humanise: 0 } }), 2),
+    { chance: 70, groove: { swing: 60, raster: 0.5, humanise: 0 }, saat: 3 });
+  assert.equal(midiVon(mitMidi(p, 's2', { aus: true, groove: { swing: 66, raster: '1/8', humanise: 0 } }), 2), undefined, 'aus bypasses groove too');
 });
 
 test('model: midi only on instrument tracks and only in /2 files', () => {

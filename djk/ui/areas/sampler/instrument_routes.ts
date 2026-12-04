@@ -3,7 +3,8 @@
 import type http from 'node:http';
 import type { BereichKontext, Route } from '../../http/router.ts';
 import { json } from '../../http/transport.ts';
-import { aendereBlenden, baueInstrument, pruefeBlenden, instrumentLauf, instrumentName, instrumentText, liesInstrument, listeInstrumente, loescheInstrument, mitteVon, zeileVon, type Instrument } from '../../sampler/instrument.ts';
+import { aendereBlenden, baueInstrument, dateienVon, pruefeBlenden, instrumentLauf, instrumentName, instrumentText, liesInstrument, listeInstrumente, loescheInstrument, mitteVon, zeileVon, type Instrument } from '../../sampler/instrument.ts';
+import { neuerSpitzenSpeicher, zonenKarte, zonenSpitzen } from '../../sampler/instrument_map.ts';
 import { exportiereSfz, importiereSfz } from '../../sampler/sfz_instrument.ts';
 import { SchnittFehler, type Ordner } from '../../sampler/schnitt.ts';
 import { alsAntwort, leseKoerper } from '../proj/area.ts';
@@ -37,6 +38,28 @@ export function instrumentRouten(ctx: BereichKontext, opt: SamplerOptionen): Rou
     const i = liesInstrument(id, ordner());
     if (!i) throw new SchnittFehler(404, 'instrument_unbekannt', `instrument ${id} does not exist`);
     return i;
+  };
+  const spitzenSpeicher = neuerSpitzenSpeicher(64);
+  /** `GET /sampler/instrument/spitzen`: bounded peaks of one zone, cached per `id/zone/punkte` (packs never change, ids are random). */
+  const spitzen = async (url: URL): Promise<Antwort> => {
+    const ganz = (name: string, lo: number, hi: number, vorgabe?: number): number => {
+      const t = url.searchParams.get(name);
+      if (t === null && vorgabe !== undefined) return vorgabe;
+      if (t === null || !/^\d+$/.test(t) || Number(t) < lo || Number(t) > hi) throw arg(`${name}: a whole number from ${lo} to ${hi} expected`);
+      return Number(t);
+    };
+    const i = gefunden(idArg(url.searchParams.get('id')));
+    const zone = ganz('zone', 0, i.zonen.length - 1);
+    const punkte = ganz('punkte', 16, 2000, 800);
+    const schluessel = `${i.id}/${zone}/${punkte}`;
+    const z = i.zonen[zone];
+    let j = spitzenSpeicher.hole(schluessel) as Record<string, unknown> | undefined;
+    if (j === undefined) {
+      const s = await zonenSpitzen(dateienVon(i.id, ordner()).pack, z, punkte, i.id);
+      j = { id: i.id, zone, ...s, ...(z.loop !== undefined ? { loop: [z.loop[0] - z.a, z.loop[1] - z.a] } : {}) };
+      spitzenSpeicher.lege(schluessel, j);
+    }
+    return { code: 200, j };
   };
   /** Puts the stored instrument on a new track; the answer is the instrument part plus `rev`, `projekt`, `spur_id`. A refusal or failure leaves the store as it was when `neu`. */
   const aufSpur = async (i: Instrument, quelle: Quelle, varianten: string[], neu: boolean): Promise<Antwort> => {
@@ -141,6 +164,8 @@ export function instrumentRouten(ctx: BereichKontext, opt: SamplerOptionen): Rou
     post('/sampler/instrument', neu),
     { methode: 'GET', pfad: '/sampler/instrument/lauf', schutz: 'offen', handler: async (_q, r) => antworte(r, () => ({ code: 200, j: instrumentLauf() })) },
     { methode: 'GET', pfad: '/sampler/instrumente', schutz: 'offen', handler: async (_q, r) => antworte(r, () => ({ code: 200, j: { instrumente: listeInstrumente(ordner()).map(zeileVon) } })) },
+    { methode: 'GET', pfad: '/sampler/instrument/zonen', schutz: 'offen', handler: async (_q, r, url) => antworte(r, () => ({ code: 200, j: zonenKarte(gefunden(idArg(url.searchParams.get('id')))) })) },
+    { methode: 'GET', pfad: '/sampler/instrument/spitzen', schutz: 'offen', handler: async (_q, r, url) => antworte(r, () => spitzen(url)) },
     post('/sampler/instrument/sfz', sfzNeu),
     post('/sampler/instrument/sfz/export', sfzAus),
     post('/sampler/instrument/blenden', blenden),

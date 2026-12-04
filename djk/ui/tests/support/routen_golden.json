@@ -301,6 +301,8 @@
   "POST /sampler/instrument",
   "GET /sampler/instrument/lauf",
   "GET /sampler/instrumente",
+  "GET /sampler/instrument/zonen",
+  "GET /sampler/instrument/spitzen",
   "POST /sampler/instrument/sfz",
   "POST /sampler/instrument/sfz/export",
   "POST /sampler/instrument/blenden",

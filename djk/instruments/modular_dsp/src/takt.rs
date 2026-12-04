@@ -1,4 +1,4 @@
-//! Block `takt` (type 65): the TAKT voice of the groove machines in one step, stage A (no LFOs yet).
+//! Block `takt` (type 65): the TAKT voice of the groove machines in one step, with its three LFOs.
 //!
 //! It computes exactly what the 321 node graph of `build_bar.py` computes, with the same structs and the same arithmetic in
 //! the same operand order, so the output is bit for bit the same (tests/takt_leicht_gleich.rs). What it saves is the
@@ -143,6 +143,12 @@ struct LfoZug {
     lief: [bool; 8],
     ziel: Wahl,
     zufall: Vec<[Lfo; 8]>,
+    /// the held random value of each instance as the last `bei_phase` call returned it
+    halt: Vec<[f32; 8]>,
+    /// the beat phase of each speed in the previous sample, and the number of voices whose instances were current then
+    /// (an instance below `aktuell` has the phase `t_alt` as far as the wrap test goes; its own `phase` is only written at a wrap)
+    t_alt: [f32; 8],
+    aktuell: usize,
 }
 
 impl LfoZug {
@@ -153,6 +159,9 @@ impl LfoZug {
             lief: [true; 8],
             ziel: Wahl::default(),
             zufall: (0..stimmen).map(|i| std::array::from_fn(|_| Lfo::neu(i))).collect(),
+            halt: vec![[0.0; 8]; stimmen],
+            t_alt: [0.0; 8],
+            aktuell: 0,
         }
     }
 
@@ -165,6 +174,9 @@ impl LfoZug {
         for (i, reihe) in self.zufall.iter_mut().enumerate() {
             *reihe = std::array::from_fn(|_| Lfo::neu(i));
         }
+        self.halt.iter_mut().for_each(|h| *h = [0.0; 8]);
+        self.t_alt = [0.0; 8];
+        self.aktuell = 0;
     }
 }
 
@@ -350,8 +362,8 @@ impl Takt {
     /// The three LFOs of one sample: what the `lfo` steps, the selectors and the `add` and `mul` nodes of the graph give, per voice.
     ///
     /// Only the speed the speed selector reads (and any speed still fading out) is evaluated; inside it only the waves the wave
-    /// selector reads. The random instances advance in every sample as the skipped graph steps do, so a draw lands where the graph
-    /// has it. An LFO of depth 0 gives the zeros the graph gives and moves all its selectors on.
+    /// selector reads. The random instances see the phase only at a wrap (a falling phase), where the graph draws; the
+    /// held value is kept in between, so a draw lands where the graph has it. An LFO of depth 0 gives the zeros the graph gives and moves all its selectors on.
     fn lfos(&mut self, ein: &[Spur; EIN_ZAHL], n: usize, beat: f64) -> [Mod; MAX_STIMMEN] {
         let mut summe = [[[0.0f32; 3]; 8]; MAX_STIMMEN];
         let t: [f32; 8] = std::array::from_fn(|d| lfo_phase(beat, LFO_BEATS[d]));
@@ -369,9 +381,23 @@ impl Takt {
                 if neu {
                     z.welle[d] = Wahl::default();
                 }
+                // The random instances see the phase only at a wrap (t falls below the previous phase) or when a voice becomes
+                // current again; elsewhere `bei_phase` would only store the phase and return the held value.
+                let umlauf = t[d] < z.t_alt[d];
+                for i in n..z.aktuell {
+                    z.zufall[i][d].phase_nur_takt(z.t_alt[d]); // a voice that leaves keeps the phase it had
+                }
+                for i in 0..n {
+                    if i >= z.aktuell {
+                        z.halt[i][d] = z.zufall[i][d].bei_phase(t[d], 4);
+                    } else if umlauf {
+                        z.zufall[i][d].phase_nur_takt(z.t_alt[d]); // bring the stored phase up to the previous sample first
+                        z.halt[i][d] = z.zufall[i][d].bei_phase(t[d], 4);
+                    }
+                }
                 let mut halt = [0.0f32; MAX_STIMMEN];
                 for i in 0..n {
-                    halt[i] = z.zufall[i][d].bei_phase(t[d], 4);
+                    halt[i] = z.halt[i][d];
                 }
                 if !laeuft {
                     continue;
@@ -390,6 +416,8 @@ impl Takt {
                     y[d][i] = z.welle[d].mische(&self.e_lfo_welle, &kand(k));
                 }
             }
+            z.t_alt = t;
+            z.aktuell = n;
             if !mit_wert {
                 continue;
             }

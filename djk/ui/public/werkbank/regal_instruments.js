@@ -3,6 +3,7 @@
 // POST /sampler/instrument/blenden {id, taste_blende?, vel_blende?, frei_halte?} (stage 2c: KEY XFADE 0..24 keys, VEL XFADE 0..127, REL HOLD 0..60 s; 0 is off),
 // POST /sampler/instrument/loeschen {id} (refused while something plays it; the text names the places). Class names carry the prefix w-ins-.
 import { groesseText, mehrzahl } from './regal_samples.js';
+import { oeffneKarte } from './instrument_map.js';
 
 export const INSTRUMENTE_TEXT = {
   hint: 'TO TRACK puts an instrument on a new track · DELETE removes an instrument that nothing plays',
@@ -12,6 +13,7 @@ export const INSTRUMENTE_TEXT = {
   keinModul: 'Open a module first.',
   spurTitel: 'Put this instrument on a new track',
   wegTitel: 'Delete this instrument with its samples',
+  karteTitel: 'Show the zones of this instrument',
 };
 // the three stage 2c controls of a zone instrument: the route field, the label, the unit shown, the upper limit and whether only whole numbers are valid
 export const BLENDEN_FELDER = [
@@ -102,7 +104,10 @@ export function bindeInstrumente(ctx, { host, setzeHinweis = () => {}, refusalTe
     const weg = el('button', 'w-ins-knopf', 'DELETE'); weg.type = 'button'; markiere(weg, 'instrument-weg');
     weg.setAttribute('title', INSTRUMENTE_TEXT.wegTitel);
     weg.addEventListener('click', () => loesche(z));
-    r.append(spur, weg);
+    const karte = el('button', 'w-ins-knopf', 'MAP'); karte.type = 'button'; markiere(karte, 'instrument-karte');
+    karte.setAttribute('title', INSTRUMENTE_TEXT.karteTitel);
+    karte.addEventListener('click', () => oeffneKarte(ctx, z));   // ctx.fenster is read at click time
+    r.append(karte, spur, weg);
     r.append(baueBlenden(z));
     return r;
   }

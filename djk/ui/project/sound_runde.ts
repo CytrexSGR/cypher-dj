@@ -145,6 +145,11 @@ export function wortFrei(e: Merkmale, vergeben: ReadonlySet<string>, gemerkt?: s
   return null;
 }
 
+/** True when some feature of the effect reaches WORT_MIN, so that a word can exist for it at all (wortFrei is then null only because the words are taken). */
+export function wortMoeglich(e: Merkmale): boolean {
+  return OHNE_PEGEL.some((n) => Math.abs(e[n]) >= WORT_MIN);
+}
+
 /** Cosine of two effect vectors without the level; 0 when one of them has length 0. */
 export function kosinus(x: Merkmale, y: Merkmale): number {
   let xy = 0, xx = 0, yy = 0;

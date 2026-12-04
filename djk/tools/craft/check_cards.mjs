@@ -10,11 +10,26 @@
 //   // seam-ok              a period that is none, above 16 or does not divide 32 (so it jumps at the module wrap) is intended (the card says why)
 //   // out-of-key: 1        this many notes outside the key are intended (the card says why)
 //
+// The evaluator's `hinweise` count as failures too: a skipped `.add("<..>")` (plain string on a control pattern), an ignored setcps and
+// the like evaluate without an error and play differently from what the card says. The repetition hint is left to the period check (`// seam-ok`);
+// every other hint is a card bug.
+//
 // usage: node check_cards.mjs <file.md|dir> ...   (exit 1 when a block fails)
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { musterZuEreignissen } from '../../generator/src/pattern_ereignisse.mjs';
+import { strudelOrdner } from '../../contract/orte.ts';
+
+// Strudel's logger drops a message equal to the previous one within a second, so two cards with the same warning in a row would
+// report it once. Each card starts with a different last message.
+const core = await import(`${process.env.STRUDEL_PAKETE ?? `${strudelOrdner()}/packages`}/core/index.mjs`);
+let zaehler = 0;
+function logWeichenstellen() {
+  const alt = console.log;
+  console.log = () => {};
+  try { core.logger(`check_cards reset ${++zaehler}`); } finally { console.log = alt; }
+}
 
 export const KIT = new Set(['bd', 'sd', 'cp', 'hh', 'oh', 'rim', 'rd', 'cr', 'lt', 'mt', 'ht']);
 export const FELDER = new Set(['note', 'n', 's', 'velocity', 'gain', 'clip', 'room', 'delay', 'cutoff', 'resonance', 'pan']);
@@ -55,9 +70,14 @@ export function pruefe({ code }) {
     const m = /^\s*\/\/\s*(key|kit|bars|seam-ok|out-of-key)\s*(?::\s*(.*))?$/.exec(z);
     if (m) d[m[1]] = m[2] ?? true;
   }
+  logWeichenstellen();
   const r = musterZuEreignissen({ code, takte: null });
   if (!r.ok) return [`${r.grund}: ${r.fehler}`];
   if (!r.ereignisse.length) fehler.push('no events');
+  for (const h of r.hinweise) {
+    if (/^no repetition within /.test(h)) continue;   // the period check below owns that one
+    fehler.push(`hint: ${h}`);
+  }
   const p = r.periode_takte;
   if (d.bars && p !== Number(d.bars)) fehler.push(`period ${p} bars, expected ${d.bars}`);
   if (!d['seam-ok'] && ![1, 2, 4, 8, 16].includes(p)) fehler.push(`period ${p ?? 'none'} bars: the jam loop jumps at the 32-bar wrap or is cut at 16 bars (naht); make it 1, 2, 4, 8 or 16 bars for a clean loop or mark seam-ok`);

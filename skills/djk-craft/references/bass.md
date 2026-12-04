@@ -15,8 +15,9 @@ bottom. Decide this before the first melodic note.
 
 1. Fix the key first. Treat the kick as a tuned instrument, not just a drum.
 2. Play the kick alone and read `spektrum`: the strongest peak under 100 Hz is its pitch. Find the nearest tone of the scale
-   in the table above. A kick synth graph (`graphen`) may have a tune knob; a kit sample is chosen, not tuned. If the tune
-   range does not reach the tone, choose another sample.
+   in the table above. The `kick-synth` graph has a Tune knob from 20 to 130 Hz (K14); a kit can be tuned too:
+   `kits {aktion: "stimmen", name, tonart}` writes a copy whose tonal sounds sit on the tonic or the fifth, at most three
+   semitones away. If neither reaches the tone, choose another sample.
 3. Write the bass on that tone or on another tone of the scale. Only one of the two owns the lowest band at any moment.
 4. Finish kick and bass together (levels, duck, mono) before you add anything else.
 
@@ -215,6 +216,10 @@ on another tone.
 
 **Pitfall:** Both layers on the same octave. They cancel at some pitches and the bass gets thinner when you add one.
 
+**In the live mixer** the two layers are two strips, and their low bands do the sharing: in one live session the sub strip had
+its low band (`erz/<n>/eq/tief`) at +5 dB and the mid strip at -15 dB, so the mid layer cleared the room for the sub (drum and
+bass, 174 BPM; played, not measured, one session). Cut the layer that should not carry weight, before you lift the other.
+
 ## B9: Bass that follows the chord roots
 
 **When:** A chord progression carries the track (melodic techno, progressive, deep house) and the bass must agree with it.
@@ -382,3 +387,45 @@ from adding notes.
 that the drums still read as the fast part.
 
 **Pitfall:** Many short notes in a fast tempo. They turn into noise.
+
+## B16: One grid for kick and bass, a different step each
+
+**When:** the kick and the bass are both written, and you want the bass to move through the chords without ever touching a
+kick step, or you are not sure which steps the bass may use in this genre.
+
+**Play:** the kick keeps the grid (four on the floor), the bass keeps to the offbeat eighths, and the line moves by changing the
+note, not the step. Eight bars, one root for two bars, as one live session played it at 134 BPM (kick `s("bd*4")`):
+
+```strudel
+// key: G:minor
+// bars: 8
+n("<[~ 0]*4 [~ 0]*4 [~ 3]*4 [~ 3]*4 [~ 5]*4 [~ 5]*4 [~ 6]*4 [~ 0]*4>").scale("G1:minor").clip(0.75)
+```
+
+The same session at 122 BPM kept the offbeat steps fixed and moved only the root, over sixteen bars with a second pattern added
+to the degree:
+
+```strudel
+// key: G:minor
+// bars: 16
+n("~ 0 ~ 0 ~ 0 ~ 0 ~ 0 ~ 0 ~ 0 ~ 0").add(n("<0 3 5 6 0 3 5 4 0 3 5 6 5 4 3 6>")).scale("G1:minor").gain("0.85 0.7 0.9 0.72")
+```
+
+The session wrote the degree list as a plain string in `add`. The pattern evaluator of the studio that I ran does not carry that
+form: it plays the one fixed note, and the jam answer shows no warning (only `periode_takte` 1; `proj_muster` lists "Can't do
+arithmetic on control pattern" in `muster[].hinweise`). So the list is wrapped in `n(...)` here. Check `periode_takte` after every
+write with an `add`.
+
+Other genres took another rule for the same aim: in drum and bass the kick sat on steps 1 and 12 and the bass had long
+notes (B15) with its low band split in the mixer (B8); in dub the bass never began on the step one. Played, not measured.
+
+**Why it works:** the kick owns the beat, so the bass answers between the beats and the two never start together (B2). With
+the steps fixed, the ear follows the root as the only moving thing, and the line reads as a melody under a steady floor.
+
+**Vary:** the gain pattern of four values (`"0.85 0.7 0.9 0.72"`) puts a small accent on every fourth note; a fifth (degree 4)
+on one offbeat per bar (B2).
+
+**Check:** read the bass steps against the kick steps in the text (the kick on 1, 5, 9, 13, the bass on 3, 7, 11, 15); the `jam {}`
+answer shows the period you wrote (`periode_takte` 8 or 16).
+
+**Pitfall:** moving the steps and the notes together. When both change every bar the ear has nothing steady to hold on to.

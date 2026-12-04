@@ -66,6 +66,41 @@ test('GET /sampler/dateien: roots, folder, search, refusals', async (t) => {
   }
 });
 
+test('GET /sampler/dateien: an .sfz is a row of kind sfz, audio rows keep their shape, folder counts stay audio-only', async (t) => {
+  const z = await aufbau(t);
+  fs.writeFileSync(path.join(z.d.lib, 'Piano.sfz'), '<region> sample=Pad.wav\n');
+  fs.writeFileSync(path.join(z.d.lib, 'sub', 'Organ.SFZ'), '<region> sample=Lead C3.wav\n');
+  fs.mkdirSync(path.join(z.d.lib, 'nurSfz'));
+  fs.writeFileSync(path.join(z.d.lib, 'nurSfz', 'x.sfz'), '<region>\n');
+  let r = await ruf(z.url, 'GET', '/sampler/dateien?wurzel=Lib');
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.deepEqual(r.j.dateien.map((x) => x.rel), ['Pad.wav', 'Piano.sfz', 'stumm.wav']);
+  assert.deepEqual(r.j.dateien.map((x) => x.art), [undefined, 'sfz', undefined]);
+  assert.deepEqual(Object.keys(r.j.dateien[0]), ['name', 'rel', 'bytes']);
+  assert.deepEqual(r.j.ordner_liste, ['sub']);   // a folder with only an .sfz is not an audio folder
+  assert.deepEqual(r.j.ordner_zahl, { sub: 1 });
+  r = await ruf(z.url, 'GET', '/sampler/dateien?wurzel=Lib&ordner=sub');
+  assert.deepEqual(r.j.dateien.map((x) => [x.rel, x.art]), [['sub/Lead C3.wav', undefined], ['sub/Organ.SFZ', 'sfz']]);
+  r = await ruf(z.url, 'GET', `/sampler/dateien?wurzel=Lib&suche=${encodeURIComponent('organ')}`);
+  assert.deepEqual(r.j.dateien.map((x) => [x.rel, x.art]), [['sub/Organ.SFZ', 'sfz']]);
+});
+
+test('GET /sampler/dateien: a folder with an .sfz next to a Samples folder is listed itself, not skipped to Exp/Samples', async (t) => {
+  const z = await aufbau(t);
+  fs.mkdirSync(path.join(z.d.lib, 'Exp', 'Samples'), { recursive: true });
+  fs.writeFileSync(path.join(z.d.lib, 'Exp', 'Pad.sfz'), '<region> sample=Samples/a.wav\n');
+  sinusWav(path.join(z.d.lib, 'Exp', 'Samples', 'a.wav'), { hz: 220, sekunden: 1, rate: 48000, kanaele: 2 });
+  fs.mkdirSync(path.join(z.d.lib, 'Kette', 'Innen'), { recursive: true });
+  sinusWav(path.join(z.d.lib, 'Kette', 'Innen', 'b.wav'), { hz: 220, sekunden: 1, rate: 48000, kanaele: 2 });
+  let r = await ruf(z.url, 'GET', '/sampler/dateien?wurzel=Lib');
+  assert.ok(r.j.ordner_liste.includes('Exp'), JSON.stringify(r.j.ordner_liste));
+  assert.ok(!r.j.ordner_liste.includes('Exp/Samples'));
+  assert.ok(r.j.ordner_liste.includes('Kette/Innen'), 'a plain chain of folders is still one entry');
+  assert.equal(r.j.ordner_zahl.Exp, 1);
+  r = await ruf(z.url, 'GET', '/sampler/dateien?wurzel=Lib&ordner=Exp');
+  assert.deepEqual(r.j.dateien.map((x) => [x.rel, x.art]), [['Exp/Pad.sfz', 'sfz']]);
+});
+
 test('GET /sampler/datei/hoer answers audio/wav with a RIFF header; refuses a path outside', async (t) => {
   const z = await aufbau(t);
   const a = await fetch(`${z.url}/sampler/datei/hoer?wurzel=Lib&rel=${encodeURIComponent('sub/Lead C3.wav')}`);

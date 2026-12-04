@@ -197,8 +197,15 @@ changes one note, bar 8 changes two and lets the notes touch (the closest thing 
 
 **Vary:** build by opening the cutoff over eight or sixteen bars; break by dropping the kick and leaving the line with a
 more open cutoff; change one or two notes every four bars. The cutoff and resonance need an RB-338 track or a Baukasten graph with
-such a knob; without one the fields are ignored. A real slide between notes is not available in this studio yet as a
-pattern field; `.clip(1)` makes notes touch, which is the closest.
+such a knob; without one the fields are ignored. A real slide is not a pattern field: in a Strudel pattern `.clip(1)` makes
+notes touch, which is the closest. It exists in the tracker of a production project: read a section with `tracker lesen`, put
+`GLD xx` in an effect column on the row of the target note (it glides from the previous pitch by xx/16 semitone per tick; `SLU`
+and `SLD` slide up and down in the same way), copy the row format from what `lesen` shows and write it back with `schreiben`.
+The pitch bend of the slide reaches only a Baukasten graph track; on any other track (an RB-338 included) the bend is
+dropped, but the note logic still runs: the target note of the `GLD` row does not start, and the note before it in the same
+column is lengthened over it (only when that note still sounds at the target row). So on an RB-338 acid line a `GLD` row
+silences its target note instead of sliding to it. The live container and workbench modules have no tracker
+(`tracker_live`, `tracker_werkbank`).
 
 **Keep it moving:**
 
@@ -392,7 +399,7 @@ note("<[a3,c4,e4] [f3,a3,c4] [c4,e4,g4] [g3,b3,d4] [a3,c4,e4] [f3,a3,c4,e4] [c4,
 ```strudel
 // key: A:minor
 // bars: 8
-n("<[0 ~ 0 0 ~ 0 0 ~]!7 [0 ~ 0 0 ~ 0 0 2]>").add("<0 5 2 6>").scale("A1:minor")
+n("<[0 ~ 0 0 ~ 0 0 ~]!7 [0 ~ 0 0 ~ 0 0 2]>").add(n("<0 5 2 6>")).scale("A1:minor")
 ```
 
 ```strudel
@@ -503,7 +510,7 @@ note("<[d3,f3,a3,c4] [g3,bb3,d4,f4] [d3,f3,a3,c4] [bb3,d4,f4,g4] [d3,f3,a3,c4] [
 ```strudel
 // key: D:minor
 // bars: 8
-n("<[0 ~ ~ 0 ~ 0 ~ ~]*2!3 [0 ~ ~ 0 ~ 0 ~ ~ 0 ~ ~ 0 ~ 0 ~ 2] [0 ~ ~ 0 ~ 0 ~ ~]*2!3 [0 ~ ~ 0 ~ 0 ~ ~ 0 ~ ~ 0 ~ 0 2 ~]>").add("<0 3>").scale("D1:minor")
+n("<[0 ~ ~ 0 ~ 0 ~ ~]*2!3 [0 ~ ~ 0 ~ 0 ~ ~ 0 ~ ~ 0 ~ 0 ~ 2] [0 ~ ~ 0 ~ 0 ~ ~]*2!3 [0 ~ ~ 0 ~ 0 ~ ~ 0 ~ ~ 0 ~ 0 2 ~]>").add(n("<0 3>")).scale("D1:minor")
 ```
 
 ```strudel
@@ -769,3 +776,92 @@ Landing on industrial techno works the same way; a distorted riff over four-on-t
 
 More: `bass.md` for a melodic bass, `rhythm.md` R17 for a percussion layer that does not go monotonous, `harmony.md` for the
 two-chord vamp, `mix.md` for the echo sends and the low end.
+
+## G14: Drum and bass (techstep)
+
+**When:** "drum and bass", "dnb", "techstep", "174", "reese", or a set that should speed up and darken.
+
+- Tempo: 174 BPM in the scenes this card comes from (played in a live session, not measured).
+- Key: minor, G minor there. The bass moves between three or four notes of the scale and never leaves the key.
+- Tonal centre: the bass, a reese (a thick, slowly moving bass sound) written in long notes. The stab and the pad only
+  colour it.
+- Elements: a kick and snare frame, ghost snares, a hat layer with a velocity ladder, a ride, a tom fill, a snare roll, the
+  long bass, a sparse chord stab.
+- Build order: the key sits in the bass, so the reese comes first or together with the drums. In the one played set the drums
+  and the reese came in together after silence, and the stab followed in a later scene (played in a live session, not measured).
+- Instruments that fit: look up a reese or a thick mono bass with `graphen`; the stab can be any short chord sound.
+
+**Play:**
+
+```strudel
+// kit
+// bars: 8
+// the frame: kick on steps 1 and 13 (and 16 in bars 2 and 4), the snare on step 9, ghost snares on steps 7 and 15
+stack(
+  s("<[bd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~ bd ~ ~ ~] [bd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~ bd ~ ~ bd] [bd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~ bd ~ ~ ~] [bd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~ bd ~ ~ bd]>").velocity(0.95),
+  s("~ ~ ~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~ sd ~").velocity(0.28),
+  s("hh*16").velocity("<[0.3 0.14 0.4 0.16]*4 [0.28 0.13 0.38 0.15]*4 [0.32 0.15 0.44 0.17]*4 [0.4 0.2 0.55 0.2]*4>"),
+  s("<[~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ht ~ ~ lt] ~ [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ht ~ ~ lt] [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ht ~ ~ ht]>").velocity(0.4),
+  s("<~!6 [sd*4 sd*8] [sd*16]>").velocity(0.6),
+  s("[~ ~ rd ~]*4").velocity(0.32)
+)
+```
+
+```strudel
+// key: G:minor
+// bars: 8
+// the reese: long notes, the first one six steps long
+n("<[0@6 3@2 0@4 -2@4] [0@6 3@2 0@4 3@4] [0@6 3@2 4@4 3@4] [-2@4 0@6 3@2 0@4] [0@6 3@2 0@4 -2@4] [0@6 3@2 0@4 3@4] [4@2 3@2 0@6 -2@6] [-2@4 0@4 -1@4 0@4]>").scale("G1:minor").clip(1)
+```
+
+```strudel
+// key: G:minor
+// bars: 8
+// out-of-key: 2
+// the stab: a short chord, mostly on steps 1 and 11, one pickup note in bar 3 and a flattened fifth in bar 8
+note(cat(
+  "[g3,bb3,d4] ~ ~ ~ ~ ~ ~ ~ ~ ~ [g3,bb3,d4] ~ ~ ~ ~ ~",
+  "[g3,bb3,d4] ~ ~ ~ ~ ~ ~ ~ ~ ~ [g3,bb3,d4] ~ ~ ~ ~ ~",
+  "[g3,bb3,d4] ~ ~ ~ ~ ~ ~ ~ ~ ~ [g3,bb3,d4] ~ ~ ~ ~ d4",
+  "[g3,bb3,d4] ~ ~ ~ ~ ~ ~ ~ ~ ~ [g3,bb3,d4] ~ ~ ~ ~ ~",
+  "[g3,bb3,d4] ~ ~ ~ ~ ~ ~ ~ ~ ~ [g3,bb3,d4] ~ ~ ~ ~ ~",
+  "[g3,bb3,d4] ~ ~ ~ ~ ~ [g3,bb3,d4] ~ ~ ~ ~ ~ ~ ~ ~ ~",
+  "[g3,bb3,d4] ~ ~ ~ ~ ~ ~ ~ ~ ~ [g3,bb3,d4] ~ ~ ~ ~ ~",
+  "[g3,bb3,db4] ~ ~ ~ ~ ~ ~ ~ ~ ~ [g3,bb3,db4] ~ ~ ~ ~ ~"
+)).clip(0.4).gain(0.9)
+```
+
+All three blocks are played patterns from live scenes, not measured. The scene writes the repeated bars of the ghost snare, the
+tom fill and the ride out in full; the short forms above give the same events.
+
+**Why it works:** the kick sits on step 1 and step 13 and the snare on step 9, so the bar reads in half time at 174 BPM: the
+weight is on beat 3, not on 2 and 4. The ghost snares on steps 7 and 15 (level 0.28) fill the gaps without taking the
+snare's place. The hats run a ladder of four levels per beat with the loud step third, and the last bar of four is the highest
+(0.4 and 0.55 against 0.3 and 0.4). The ride on the offbeat eighths (steps 3, 7, 11, 15) sits low (0.32). The toms mark bars 1, 3 and 4 of four,
+and the snare roll fills bars 7 and 8 (`[sd*4 sd*8]` then `[sd*16]`): the eight-bar phrase announces its end. The bass holds
+each note for 2 to 6 steps and changes pitch a few times per bar; it does not play sixteenths against the hats.
+
+**Open: the snare on 3 against 2 and 4.** The patterns above put the snare on beat 3 (step 9). Whether this genre wants it
+there or on beats 2 and 4 (steps 5 and 13) is not settled by anything here: the scenes were played with beat 3 and the session
+went well, which is no test of either. Offer the other as a variant (move the snare to steps 5 and 13, keep the kick on 1
+and 13 or move it to 1 and 11) and let the human's ear decide; say which one you played.
+
+**Vary:** a second reese one octave up (`scale("G2:minor")`, same figure, `.gain(0.85)`), with its low band cut so the two do
+not fight for the sub (in the scenes: bass track low band +5 dB, mid layer low band -15 dB, mid layer fader at -14 and later
+-20). Build by adding the ride and the mid reese last; break by dropping the kick and the snare roll and leaving the bass and
+the stab. The way from or to techno is A20; the key stays and the tempo moves last when going toward drum and bass.
+
+**Keep it moving:**
+
+- Every 4 to 8 bars: the written fill (toms in bars 1, 3 and 4, the extra kick in bars 2 and 4) and the roll in bars 7 and 8; change one stab bar.
+- Every 16 to 32 bars: take the stab out for eight bars and let the reese carry; replace the mid reese with the ride alone.
+- Long ride: the filter of the mid reese over 16 bars, up into a section and back down. See `motion.md`.
+
+**Check:** `jam {}` shows `periode_takte: 8`. Read the kick and snare steps in the text (1, 13 and 9 as written, or your
+variant). Listen for whether the bass is a tune you can hum without the drums, and whether the mid reese adds body without
+clouding the sub.
+
+**Pitfall:** a busy bass over this frame. The played scenes kept the bass long and the hats busy; a bass in sixteenths was not
+tried, so do not expect the frame to carry it.
+
+More: `bass.md` B15 for long notes under fast drums, `rhythm.md` R3 for the hat ladder and R10 and R11 for broken kicks and fills, `arrangement.md` A7 and A20.

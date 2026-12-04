@@ -148,3 +148,79 @@ fn the_new_values_are_checked_and_belong_to_zone_mode() {
         assert!(matches!(uebersetze_mit_wurzel(&g, SR, Some(&w)), Err(Fehler::Wert { .. })), "{wert} outside zone mode");
     }
 }
+
+// ---------------------------------------------------------------- release zones cross-fade (stage 2d)
+
+/// Main zone 0.1 over all keys, release zone A (0.3) on keys 0..59, release zone B (0.5) on keys 60..127; the right output is
+/// the release. Returns the right output 20 samples after the gate fell.
+fn frei_pegel(extra: &str, note: u8) -> f32 {
+    let d = stereo(12_000, |i| if i < 4000 { 0.1 } else if i < 8000 { 0.3 } else { 0.5 });
+    let z = [zeile(0, 4000, 0, 127, 1, 127, 0), zeile(4000, 8000, 0, 59, 1, 127, 1), zeile(8000, 12_000, 60, 127, 1, 127, 1)];
+    let mut p = bauen(&d, &z, extra).unwrap();
+    p.note_an(note, 1.0);
+    for _ in 0..300 { p.sample_stereo(); }
+    p.note_aus(note);
+    let v: Vec<(f32, f32)> = (0..50).map(|_| p.sample_stereo()).collect();
+    v[20].1
+}
+
+#[test]
+fn release_cross_fade_blends_the_two_release_zones_at_a_seam_with_equal_power() {
+    // width 4 keys: key 59 weighs 0.625 in A and 0.375 in B, key 60 the other way round
+    let soll = (0.625f32).sqrt() * 0.3 + (0.375f32).sqrt() * 0.5;
+    let l = frei_pegel(r#","taste_blende":4"#, 59);
+    assert!(nahe(l, soll), "{l} != {soll}");
+    let soll = (0.625f32).sqrt() * 0.5 + (0.375f32).sqrt() * 0.3;
+    let l = frei_pegel(r#","taste_blende":4"#, 60);
+    assert!(nahe(l, soll), "{l} != {soll}");
+}
+
+#[test]
+fn release_cross_fade_leaves_notes_away_from_the_seam_alone() {
+    assert!(nahe(frei_pegel(r#","taste_blende":4"#, 40), 0.3));
+    assert!(nahe(frei_pegel(r#","taste_blende":4"#, 90), 0.5));
+}
+
+#[test]
+fn release_stays_hard_without_a_cross_fade() {
+    assert!(nahe(frei_pegel("", 59), 0.3));
+    assert!(nahe(frei_pegel(r#","taste_blende":0,"vel_blende":0"#, 60), 0.5));
+}
+
+#[test]
+fn release_with_blends_at_zero_is_bit_identical_to_the_old_path() {
+    // sine material, pitch-shifted reads, several notes: absent and explicit 0 blends give the same samples bit for bit, and
+    // a note away from every seam gives them with a blend on as well (one cell, weight 1)
+    let d = [sinus(220.0, 4000, 0.3), sinus(330.0, 4000, 0.2), sinus(440.0, 4000, 0.25)].concat();
+    let z = [zeile(0, 4000, 0, 127, 1, 127, 0), zeile(4000, 8000, 0, 59, 1, 127, 1), zeile(8000, 12_000, 60, 127, 1, 127, 1)];
+    let lauf = |extra: &str, note: u8| -> Vec<u32> {
+        let mut p = bauen(&d, &z, extra).unwrap();
+        p.note_an(note, 0.8);
+        for _ in 0..500 { p.sample_stereo(); }
+        p.note_aus(note);
+        (0..800).flat_map(|_| { let (l, r) = p.sample_stereo(); [l.to_bits(), r.to_bits()] }).collect()
+    };
+    for note in [30u8, 59, 60, 100] {
+        assert_eq!(lauf("", note), lauf(r#","taste_blende":0,"vel_blende":0"#, note), "note {note}");
+    }
+    for note in [30u8, 100] {
+        assert_eq!(lauf("", note), lauf(r#","taste_blende":4"#, note), "note {note} away from the seam");
+    }
+}
+
+#[test]
+fn retrigger_in_the_release_fades_the_second_release_path_from_its_own_level() {
+    // key 59 at a seam: release A (0.3) is short and already in its end fade or ended, release B (0.5) still runs at full
+    // level. A retrigger must fade B out over the retrigger fade, not pull it to zero at once.
+    let d = stereo(8100, |i| if i < 4000 { 0.1 } else if i < 4100 { 0.3 } else { 0.5 });
+    let z = [zeile(0, 4000, 0, 127, 1, 127, 0), zeile(4000, 4100, 0, 59, 1, 127, 1), zeile(4100, 8100, 60, 127, 1, 127, 1)];
+    let mut p = bauen(&d, &z, r#","taste_blende":4"#).unwrap();
+    p.note_an(59, 1.0);
+    for _ in 0..300 { p.sample_stereo(); }
+    p.note_aus(59);
+    for _ in 0..110 { p.sample_stereo(); }
+    p.note_an(59, 1.0);
+    let v: Vec<f32> = (0..4).map(|_| p.sample_stereo().1).collect();
+    // B alone weighs sqrt(0.375) * 0.5 = 0.306; at the retrigger it must still be near that level
+    assert!(v[0] > 0.2, "second release path pulled down at the retrigger: {v:?}");
+}

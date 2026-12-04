@@ -191,7 +191,7 @@ export function bindeInstrumente(ctx) {
       if (pk.antwort === null) inhalt = krume + INSTR_TEXT.liest;
       else {
         const m = zeilenModell(pk.antwort, { suche: pk.suche !== '' });
-        const z = m.zeilen.map((r) => (r.art === 'ordner'
+        const z = m.zeilen.filter((r) => r.art !== 'sfz').map((r) => (r.art === 'ordner'
           ? `<div class="t-zeile" data-t="slot-ordner" data-rel="${esc(r.rel)}">[${esc(r.name)}]${r.zahl !== undefined ? ` ${r.zahl}` : ''}</div>`
           : `<div class="t-zeile" data-t="slot-datei" data-rel="${esc(r.rel)}">${esc(r.name)} <span>${esc(r.groesse)}${r.ort ? ` · ${esc(r.ort)}` : ''}</span></div>`)).join('');
         inhalt = krume + (z === '' ? INSTR_TEXT.leerOrdner : z) + (m.mehr ? `<div>${INSTR_TEXT.mehr}</div>` : '');

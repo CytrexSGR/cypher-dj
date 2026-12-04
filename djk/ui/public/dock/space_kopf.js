@@ -65,7 +65,7 @@ export function baueSpaceKopf(host, kz, { strangId, insertId, panel, beiGetausch
       if (pk.antwort === null) inhalt = `${krume}Reading...`;
       else {
         const m = zeilenModell(pk.antwort);
-        const z = m.zeilen.map((r) => (r.art === 'ordner' ? `<div class="fp-ir-zeile" data-ir="ordner" data-rel="${esc(r.rel)}">[${esc(r.name)}]</div>`
+        const z = m.zeilen.filter((r) => r.art !== 'sfz').map((r) => (r.art === 'ordner' ? `<div class="fp-ir-zeile" data-ir="ordner" data-rel="${esc(r.rel)}">[${esc(r.name)}]</div>`
           : `<div class="fp-ir-zeile" data-ir="datei" data-rel="${esc(r.rel)}">${esc(r.name)} <span>${esc(r.groesse)}</span></div>`)).join('');
         inhalt = krume + (z === '' ? 'No audio files or folders here' : z) + (m.mehr ? '<div>More files than shown</div>' : '');
       }

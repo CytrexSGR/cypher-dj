@@ -72,7 +72,7 @@ constexpr int ARR_INS_BILD = 16;
 constexpr int ARR_INS_UTIL = 8;           // "instanzen" of the kind utility in docs/interfaces/insert_module.json (pinned by test_arr_inserts_util)
 // arr-bk slice 3: the Baukasten effect stages ins/bk/1..ARR_INS_BK (a Baukasten effect graph with the knobs k1..k64) sit between utility and host (INS_G_BK0), so host stays last.
 // Pool size: "instanzen" of the kind bk in docs/interfaces/insert_module.json (pinned by test_arr_inserts_bk); the row table (MAX_REGLER) was raised for the 9 rows per slot (33 since the 32-knob widening, 65 since the 64-knob widening).
-constexpr int ARR_INS_BK = 8;
+constexpr int ARR_INS_BK = 16;   // 8 -> 16 (wave 21): the Pitch FX listening project had to leave a ninth Baukasten effect out
 // strand 1 slice 4: the noise gates ins/gate/1..ARR_INS_GATE and the three-band multiband compressors ins/mb/1..ARR_INS_MB (the 1.15 mix tool modules, 0 samples of latency) sit between bk and host
 // (INS_G_GATE0, INS_G_MB0), so host stays last. Pool sizes: "instanzen" of the kinds gate and mb in docs/interfaces/insert_module.json (pinned by test_arr_inserts_dyn).
 constexpr int ARR_INS_GATE = 16;
@@ -604,6 +604,17 @@ struct ArrMzStromListe : std::vector<ArrMzStrom*> {
   void leeren() noexcept { for (ArrMzStrom* m : *this) ArrMzStrom::frei(m); clear(); }
 };
 
+// Machine offline render (playback /4 head key `maschine_start`, without `live`): the runs a render launches on every machine track.
+// Run k plays slot[k] (1..ARR_MZELLEN) from beat[k] core beats after the transport start; periode > 0: the list starts over every
+// periode beats. n = 0: key absent. Fixed arrays, read only by rendere().
+constexpr int ARR_MSTART_MAX = 64;
+struct ArrMStart {
+  int n = 0;
+  int8_t slot[ARR_MSTART_MAX] = {};
+  double beat[ARR_MSTART_MAX] = {};
+  double periode = 0.0;
+};
+
 struct ArrSnapshot {
   ArrSnapshot() {
     for (int i = 0; i < ARR_SPUREN; ++i) spur_ordnung[i] = static_cast<uint8_t>(i);
@@ -681,6 +692,7 @@ struct ArrSnapshot {
   // 1.12 slice 5 (D8): the gain envelope points of all clips, hintereinander. Own vector, reserved in the prescan before any push_back: ArrClip::hk points into it,
   // and the lane pointers into auto_punkte must not depend on it. Listed in je_bereich, so booked and locked with the snapshot (gesperrt_bytes).
   std::vector<ArrAutoPunkt, ArrSeiten<ArrAutoPunkt>> hk_punkte;
+  ArrMStart mstart;           // machine offline render: the launch runs of the head key `maschine_start` (n = 0: none)
   ArrMzStromListe mstroeme;   // groove machines: every stream of every machine track once (ArrSpur::mzellen points into them); booked and locked with the snapshot (je_bereich)
   std::vector<ArrAudio*> audios;     // jedes genutzte Audio genau einmal (Referenz im Cache); der Callback liest es nie
   std::vector<int32_t> bk_refs;      // S20: slots of the graph store this snapshot holds a reference on (released by gib_wiedergabe)

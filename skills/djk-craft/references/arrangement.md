@@ -141,6 +141,23 @@ Four bars of hats that get denser and louder, one step per bar. The level of the
 s("hh*<4 8 8 16>").velocity("<0.3 0.45 0.6 0.85>")
 ```
 
+The same idea over 16 bars, in two halves (the pattern of a techno drop scene, there written out bar by bar): eight bars of
+hats on every second step (steps 2, 4 ... 16, so the hits fall between the beats), then eight bars of sixteenths, the
+velocity rising one small step per bar, and a snare roll in the last bar:
+
+```strudel
+// kit
+// bars: 16
+stack(
+  s("<[~ hh]*8!8 hh*16!8>").velocity("<0.20 0.21 0.22 0.23 0.25 0.27 0.29 0.31 0.15 0.17 0.19 0.21 0.23 0.26 0.29 0.34>"),
+  s("<~!15 [sd*4 sd*8 sd*16 sd*16]>").velocity(0.34)
+)
+```
+
+Played in a live session, not measured. The level is low all the way (0.15 to 0.34): the density does the climbing, and
+the velocity restarts below where the first half ended, so the change to sixteenths is felt as a step before the level
+catches up.
+
 **Why it works:** A build raises tension through density, brightness and effects, not through level. Add elements one by one,
 and give each entrance its own tool: a filter opening, added hats, a rising snare roll (A7), a riser, a growing send level.
 If every entrance uses the same trick it turns into a ritual.
@@ -277,8 +294,21 @@ Which tool does what, and how to get it in this studio:
 
 ```
 fill, crash       patterns (A3, A7, above)
-reverse crash     not available in this studio yet (samples cannot be reversed);
-                  use a riser: a noise or synth part from `graphen`, or a send lane up into a hall
+reverse crash     a sample can be played backwards: cut the crash with `sampler` (neu, then spur or bk_spur),
+                  slice n plays reversed on note n + 63 (notes 64 to 127), so put that note just before the
+                  line, long enough to end on it; in the live session
+                  a cell takes `rueckwaerts: true` (`session` zelle); in the tracker the effect REV 01
+                  turns one note around, but only on a track whose device has a reverse role
+                  (in the register that is `amiga`)
+riser             `graphen`: fx-riser (noise through a band-pass that sweeps up over about four seconds,
+                  knob 2 is the rise time), played as a note that starts that long before the line
+downlifter        fx-downlifter (a band-passed noise wash falling from bright to dark), a note on the
+                  line, to open the new section from above
+impact            fx-impact (a sine boom falling an octave and a half, plus noise debris), a short note
+                  on the line instead of a crash
+reverse effect    fx-rueckwaerts is a reverse delay with feedback: it plays the last segment of the
+                  signal backwards, so it makes swells and clouds after a sound; it is not a pre-roll
+                  that builds up before a hit
 filter sweep      lane on `geraet.cutoff` or an EQ stage; live `regler` with `takte`
 kick cut          kick track `stumm` for one beat to one bar, back on bar 1 of a group
 beat effect       live `fx` (roll, echo, reverb), stepped in, never switched hard
@@ -512,7 +542,8 @@ and a stream with no written notes reads "no notes" in `tonklang` and gets no ke
 
 **When:** The human wants to move from one genre into another while it plays: "go toward techno", "straight beats, slower".
 
-**Play:** Never one jump. Four stages, each several phrases long, each on its own line:
+**Play:** The safe way is stages, not one jump (one jump was played once, see the note after Vary; it is not a rule). Four stages, each several
+phrases long, each on its own line:
 
 ```
 1  tempo       in steps of about 15 BPM, 8 bars apart      174 -> 158 -> 146 -> 134
@@ -541,6 +572,15 @@ roots the chord layer had, and the chords come back as an event rather than as a
 **Vary:** A genre crossing is a good moment to move the key too (A19), but as its own stage, never with the tempo. The other
 direction (techno to drum and bass) is easier with the tempo step LAST: a broken kick reads fine inside a straight one, and the
 tempo turns the figures into a break once they are already there.
+
+**One observed jump (n=1, not a rule).** The old chapter was saved as a scene, the next scene opened with the kick and one
+or two parts in the same key, and the rest of the genre was added phrase by phrase (A6). `tempo` softens the tempo part: it is
+a 4-beat ramp, so a new BPM does not cut. Note that this changed tempo and beat together, which the Pitfall below advises
+against, so treat it as an exception to try with the ear open, not as permission. Played
+in a live session, not measured: a G minor drum and bass scene went straight into a techno scene, and a dub scene into a house
+scene, both in the same key and both opening thin; the human liked the evening, but did not single these two crossings out, so
+the rating is open (one session, n=1). A jump that also changed the key (into a metal scene) is not covered, and
+neither is a jump into a chapter that opens with all voices at once: use the four stages for those.
 
 **Check:** After every stage: `pegel` (what is still sounding), `mischung` with the `ziel` of the genre you are crossing into
 (`korrelation` should stay near 1 in a mono low end) and `lage` for the tempo. Count what you removed and say it: a chord layer you
@@ -579,3 +619,30 @@ leave the master peak within a few dB; if it fell a lot, the removal took weight
 cut somewhere else rather than putting it back.
 
 **Pitfall:** Reaching for the faders or a filter instead of removing a part. A filtered part is a part that is still there.
+
+## A22: Start with the part that carries the key
+
+**When:** You begin from nothing and must decide what comes first, or the opening sounds like drums with a chord laid on top.
+
+**Play:** Steps, not a pattern. Read the "Tonal centre" line of the genre card (`genres.md`) and start with the part it names:
+
+```
+the chord part carries it     chords first, then the bass on their roots, then the drums      (G8, G10)
+the chord, bass last          chords first, then the drums, then the bass                     (G3)
+the bass carries it           the bass first, then the drums, then what accompanies it        (G13)
+the kick carries it           low end first: the kick with its short bass figure or rumble    (G2, G5)
+no harmony to speak of        kick to groove; there is no key to place
+```
+
+**Why it works:** The first part sets the key and the feel; what comes later is written against it. This is a rule of thumb
+read from the genre cards, not measured: the cards G3, G8, G10 and G13 name a build order that follows their tonal centre.
+There is no played counter-case on record; G14 (the bass carries the key) was played with drums and bass entering together.
+
+**Vary:** Start with the key part alone for a phrase (it can hold a plain kick under it) before the next part joins. A genre
+the cards do not list: ask which part the human would hum, and start with that one.
+
+**Check:** `jam {}` or `proj_lage` show which tracks are written. The first one should be the one the card names, or you can say
+why you started elsewhere.
+
+**Pitfall:** Taking this as a law. A genre whose drums are its identity may start with the drums; say which order you chose and
+why, and let the ear overrule it.

@@ -3,6 +3,55 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-04, night, thirty-eighth update (source only, no new package)
+
+A day's work that is built and tested but not yet seen or heard on a running studio; the notes say so where it
+matters.
+
+**Production**
+- The MIDI FX strip of an instrument track has a Groove section: Swing (50 to 75 %), Grid (1/8 or 1/16) and
+  Humanise (0 to 20 ms, notes only move late). It is the last stage of the chain, moves clip notes and arp steps
+  alike, and plays the same in the export. A track without it plays exactly as before.
+- A module with a groove machine (RB-338, TAKT-16 or a free box) renders offline: the export, stems, the loudness
+  parts and FIND SOUND now carry the machine. With the machine running, the export takes the running pattern or
+  chain; without, pattern 1.
+- A project can hold 16 Cypher Modular effect stages instead of 8.
+- FIND SOUND does not offer a candidate that differs only minutely, and starts again at once after a change to a
+  fitting graph. Parallel edges in the GRAPH view lie next to each other.
+- The per-track export had failed with a server error in the merged state of this work and is fixed.
+
+**Sampler**
+- INSTRUMENTS shelf: every instrument row has a MAP button. Its window shows the zones as a grid (keys across,
+  velocity upward) with round robin, release marks, a keyboard strip and the wave of the selected zone with its
+  loop points.
+- SAMPLES tab: an .sfz file is a row of its own with AS INSTRUMENT; the report under it says what was ignored,
+  left out or approximated.
+- Release samples with a cross-fade set blend at the key borders instead of switching hard; without a
+  cross-fade nothing changes.
+
+**Controllers**
+- Two controllers that follow the dock both get the card in front, each from its first knob. Moving a place to
+  another port keeps FOLLOW, and entries learned by hand on another channel are no longer deleted.
+
+**Agents**
+- The six agent skills gained what a long live session and three test productions showed: a drum and bass
+  card, a laid-back backbeat, a hat ramp as a build, bass and stab answering each other, scenes as a habit, the
+  set recording at the start of a session, where a verdict of the analysis misleads, and when to reach for tools
+  no skill had named. Wrong statements are corrected: reversed sounds, slides and tuning a kick low ARE possible.
+- One correction matters for anyone who writes patterns: `n("0 2").add("<0 3>")` does not transpose. Strudel
+  skips arithmetic with a plain string or number on a control pattern and plays the pattern unchanged; write
+  `.add(n("<0 3>"))`. The cards that used the plain form are corrected, and the card checker now fails on such
+  a warning.
+- DEVICES.md no longer calls PFL, cue mix and the master level "human only"; only the cue level and the deck
+  transport are.
+
+**Under the hood**
+- The TAKT voice computes its random LFO only at the wrap (bit-identical sound, the saving is not measured yet);
+  a loudness table tool for the factory instruments (the levelling itself follows); flaky tests fixed.
+
+Not seen or heard by anyone: the Groove section, the MAP window, the .sfz rows, the machine in an export, 16
+effect stages under load, two following controllers on real devices.
+
 ## 2026-12-04, evening, thirty-seventh update (source only, no new package)
 
 Fixes for the faults the thirty-sixth update named as open, and for what a run against a running instance found.

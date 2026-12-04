@@ -17,16 +17,22 @@ moves; measured drafts that skipped this changed in one bar out of forty.
 
 | The request is about | Read |
 |---|---|
-| a genre or a mood ("hypnotic techno", "deep house", "dub", "acid") | `references/genres.md` first, then the files it points to |
+| a genre or a mood ("hypnotic techno", "deep house", "dub", "acid", "drum and bass") | `references/genres.md` first (drum and bass is G14), then the files it points to |
 | drums, groove, swing, percussion, fills | `references/rhythm.md` |
 | the bassline, sub, rumble, kick and bass together | `references/bass.md` |
 | key, chords, stabs, pads, turning chords into a melody | `references/harmony.md` |
 | synth sequences, riffs, arpeggios, a counter line, hypnotic repetition | `references/sequences.md` |
 | form: intro, build, break, drop, transitions, "it is only a loop" | `references/arrangement.md` |
+| what to start with when you begin from nothing; a 16-bar hat ramp; reverse crashes and riser devices | `references/arrangement.md` A22, A6, A11 |
+| a backbeat behind the beat ("hip"), or note length as part of the groove | `references/rhythm.md` R18, R19 |
 | keeping it alive over minutes: fills, variations, rides, takes instead of scene stitching | `references/motion.md` |
 | choosing and shaping a sound (patch, envelope, filter, saturation) | `references/sound.md` |
 | which of the newer instruments and effects fits a sound (resynthesis, FM, grains, reverbs, EQs, detune), or a dub chord found by ear | `references/sound.md` K23, K24 |
 | levels, EQ, space, sidechain, loudness, "muddy", "thin" | `references/mix.md` |
+| which graph for which job (pad, mallet, melody, acid, horns) and how to look it up | `references/sound.md` K25 |
+| how big a fader, send or EQ move must be for a live change | `references/mix.md` X20 |
+| the bass and a stab answering each other; a slow blend in hypnotic techno | `references/motion.md` M8, M18 |
+| chords with a changing position, a chord from outside the key, a melody with a shape | `references/harmony.md` H20, H21, H22 |
 
 When the human describes a problem in their words, start here:
 
@@ -47,6 +53,8 @@ When the human describes a problem in their words, start here:
 | "which of these is it?", "muddy" with several plausible causes | three candidates from different corners, heard by the owner and picked | `mix.md` X19 |
 | "tiring", "exhausting", "I cannot listen for long" | hits per second with no gap (16th hats plus a ride), not a level problem: thinning is the fix, not filtering | `rhythm.md` R16 |
 | "the percussion went monotonous" | one pitch on a fixed grid: add a second pitch, change the figure, leave a hole | `rhythm.md` R17 |
+| "it sounds like a keyboard demo", every note equally round | all notes the same length: vary `clip` inside the bar | `rhythm.md` R19 |
+| "too upright", "no swagger" | the backbeat sits exactly on the grid: a late snare and late quiet hits, the kick stays on the grid | `rhythm.md` R18 |
 | "go toward techno", "now in a different genre", "straighter", "slower" | the big move, in stages: tempo, then the beat frame, then where the harmony lives | `arrangement.md` A20 |
 | "take us on a journey", a long set that must hold | tempo and key are the two big moves, small changes in between | `arrangement.md` A19 |
 | "more minimal" | fewer parts at once, removed in an order, not a lower fader | `arrangement.md` A21 |
@@ -55,6 +63,10 @@ When the human describes a problem in their words, start here:
 | "a counter-melody", a second line that only thickens the first | contrary motion, a different rhythm and register, no doubled third | `sequences.md` S14 |
 | everything plays, nothing is wrong, still "boring" | nothing was ever taken away: remove, then bring parts back one at a time | `motion.md` M15 |
 | "a distorted guitar", "electric", "metal" | the drive lives in the instrument, the style in the attack pattern | `sound.md` K21, K22 |
+| "the melody is monotonous", "sounds like a default synth" | a row of notes with no shape, or the same graph on every part | `harmony.md` H22, `sound.md` K25 |
+| "the chords are flat", "four blocks" | one position for every chord, nothing leaning into the next | `harmony.md` H20, H21 |
+| "the kick and the bass fight" with both written right | the bass takes the offbeats while the kick keeps the beat; the sub and the mid layer split the low band | `bass.md` B16, B8 |
+| "I hear every blend" in hypnotic techno | the blend is too short or moves the level | `motion.md` M18 |
 
 ## Eight rules that hold in every genre
 
@@ -102,6 +114,10 @@ pattern (`strudel`) or as a clip (`proj_muster`). What you need to know:
 - **Not played on a jam track:** the sample fields of a kit track (`begin`, `end`, `speed`, `cut`, `unit`, `attack`, `release`, so
   also `chop`): the answer lists them in `ohne_ziel` with the reason `kein_kit_parameter`. They play on a drum stream (`strudel`).
   Tempo (`setcps`, `cpm`) is never played: the tempo is the project's.
+- **`.add("<0 3>")` with a plain string is skipped on every path** (live stream, jam track, clip): the Strudel core only adds
+  a number pattern to a control pattern such as `n(...)` or `note(...)`. Write `.add(n("<0 3>"))` before `.scale`. Nothing
+  says so on a stream or a jam write: you only see it as `periode_takte` 1 and one fixed note. `proj_muster` shows the
+  warning "Can't do arithmetic on control pattern" in `muster[].hinweise`.
 - **The whole dialect** (what works, what is deaf, sounds, fields, ten patterns, the common mistakes): skill `djk-live`,
   `references/strudel.md`.
 

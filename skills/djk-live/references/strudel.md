@@ -92,7 +92,7 @@ n("0 2 4 7").scale("C2:minor")
 n("0 2 4 7").scale("C2:minor pentatonic")
 n("0 2 4 7").scale("D2:dorian")
 note("c2 e2").add(note(12))
-n("0 2 4").add("<0 3>").scale("C2:minor")
+n("0 2 4").add(n("<0 3>")).scale("C2:minor")
 n("0 2 4").scale("C2:minor").transpose(12)
 n("0 2 4").scale("C2:minor").scaleTranspose(2)
 note("c3 e3 g3").arp("0 2 1")
@@ -184,6 +184,7 @@ These evaluate without an error, then do less than they look like. The checker s
 
 ```strudel-check
 n("0 2 4").scale("C2:minor").add(7) // expect: hint=arithmetic
+n("0 2 4").add("<0 3>").scale("C2:minor") // expect: hint=arithmetic
 n("0 2 4").scale("C2:minor").add(note(7)) // expect: fields=note
 note("c2 e2").add(7) // expect: fields=note
 s("bd*4").cpm(120) // expect: hint=tempo
@@ -194,12 +195,17 @@ s("<bd ~ ~ ~ sd ~ ~ ~>") // expect: period=8
 
 - `add(7)` on a control pattern (after `.scale`) is skipped with a warning in `hinweise`: add before `.scale`, or use
   `.add(note(7))`.
+- `.add("<0 3>")` with a plain string on `n(...)` or `note(...)` is skipped the same way, on a live stream, a jam track and a
+  clip alike. Write `.add(n("<0 3>"))`. Only `proj_muster` returns the warning (`muster[].hinweise`); a stream or jam write
+  answers without it, so check `periode_takte` or listen.
 - `cpm(...)` is recorded and ignored: the tempo stays the project's.
 - `.voicing()` without a chord and an arp on a name list (`arp("<up down>")`) make no events: the answer has no notes.
 - `.hush()` is silence; use it only when you want silence.
 - `<a b c>` alternates one entry per bar and cuts at spaces: `s("<bd ~ ~ ~ sd ~ ~ ~>")` is 8 bars, one hit per 8 bars, and
   the stream measures nearly silent. Wrap each bar in `[ ]`: `<[bd ~ ~ ~ sd ~ ~ ~]>`. A chord stab written the same way is
   heard once and then not again. If a pattern measures far quieter than its neighbours, suspect this first.
+  `<a b c>` and `cat` count by the absolute bar number, not from your write: see "A long cycle does not start at your
+  write" in `studio-gotchas.md`.
 - A bar holds as many steps as you WRITE: 15 tokens are a 15-step bar, each hit 1/15 of a bar apart, drifting against the
   kick with no warning. Count the tokens (16 for sixteenths) or write `[~ 0]*4`.
 
@@ -385,8 +391,9 @@ Each case shows the symptom an agent sees.
    are `muster_ziel_passt_nicht`. Drums need `s`, pitched tracks need `note` or `n().scale()`.
 3. **Tone fields in the pattern.** `lpf`, `room`, `pan` on a live stream: no error, no sound change, `taub` in
    `studio`. On a jam track: `ohne_ziel`, or `kein_filter` / `kein_send` / `kein_kit_parameter` with the next step. Put the tone in the device.
-4. **Arithmetic after `.scale`.** `n("0 2").scale("C2:minor").add(7)` plays the plain notes and warns in `hinweise`.
-   Add before `.scale`, or `.add(note(7))`.
+4. **Arithmetic after `.scale`, or with a plain string.** `n("0 2").scale("C2:minor").add(7)` and `n("0 2").add("<0 3>")` play the
+   plain notes and warn in `hinweise` (only `proj_muster` returns it). Add before `.scale`, and add a pattern: `.add(note(7))`
+   or `.add(n("<0 3>"))`.
 5. **A period that does not divide 32.** `s("bd*4").slow(3)` repeats every 3 bars: the jam keeps the 3-bar loop but it jumps
    where the 32-bar module wraps (`naht: true`). For a clean loop pick 1, 2, 4, 8 or 16 bars.
 

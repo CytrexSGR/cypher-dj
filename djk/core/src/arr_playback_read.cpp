@@ -725,10 +725,27 @@ double midi_zahl(const json& o, const char* name, const std::string& wm, double 
 }  // namespace
 void lese_midi(const json& m, const std::string& wm, ArrMidiParam& p) {
   if (!m.is_object()) format(wm + ": not an object");
-  midi_nur(m, wm, {"akkord", "skala", "arp", "velocity", "chance", "saat"});
-  if (!m.contains("akkord") && !m.contains("skala") && !m.contains("arp") && !m.contains("velocity") && !m.contains("chance"))
-    format(wm + ": no stage (akkord, skala, arp, velocity or chance)");
+  midi_nur(m, wm, {"akkord", "skala", "arp", "velocity", "chance", "saat", "groove"});
+  // groove (plan 2026-12-04 midi-groove-stage): swing 50..75 percent, raster 0.25 or 0.5 beats (half a pair), humanise 0..20 ms (stored in samples at 48 kHz).
+  // The object counts as a stage only while it is active (swing above 50 or humanise above 0); a neutral one next to another stage loads inactive.
   ArrMidiParam q{};
+  if (m.contains("groove")) {
+    const std::string wg = wm + ".groove";
+    const json& g = midi_objekt(m, "groove", wm);
+    midi_nur(g, wg, {"swing", "raster", "humanise"});
+    for (const char* k : {"swing", "raster", "humanise"})
+      if (!g.contains(k)) format(wg + "." + k + ": missing");
+    const int64_t sw = midi_ganz(g, "swing", wg, 50, 75);
+    const double ra = midi_zahl(g, "raster", wg, 0.0, 1.0, "0 to 1");
+    if (std::fabs(ra - 0.25) > 1e-6 && std::fabs(ra - 0.5) > 1e-6) format(wg + ".raster: must be 0.25 or 0.5 beats");
+    const int64_t hu = midi_ganz(g, "humanise", wg, 0, 20);
+    q.swing = static_cast<uint8_t>(sw);
+    q.groove_raster = std::fabs(ra - 0.25) <= 1e-6 ? 0.25 : 0.5;
+    q.humanise = static_cast<uint16_t>(hu * 48);
+    q.groove = sw > 50 || hu > 0;
+  }
+  if (!m.contains("akkord") && !m.contains("skala") && !m.contains("arp") && !m.contains("velocity") && !m.contains("chance") && !q.groove)
+    format(wm + ": no stage (akkord, skala, arp, velocity, chance or groove)");
   if (m.contains("akkord")) {
     const std::string wa = wm + ".akkord";
     const json& a = m.at("akkord");

@@ -172,6 +172,16 @@ out of the way?
 
 **Pitfall:** Setting the low end at loud monitor level. It fools the ear; check at moderate volume.
 
+**Pitfall, two low layers:** never crossfade one kick into another kick, or one sub into another sub. Both sit on the same low
+frequencies, so during the crossfade their lows add (or cancel, with a phase offset) and the sum jumps; in one jam the master
+went up to -1 dB that way. Swap them on a bar line (the new layer enters on the one, the old one is gone), or hand the low
+end over with the strip's low band (`erz/<n>/eq/tief`, down on the one, up on the other). One jam, measured once; the reason
+(same frequencies, same time) holds for any pair.
+
+**Pitfall, a silent finding:** `bass_maskierung` in the answer of `proj_analyse {urteil: true}` can only fire when the bass is
+loud enough to compete. In one project the bass sat 16 dB under the kick, the finding was absent, and it appeared only after
+the bass was raised. No finding from a quiet bass is not a clean low end; look at the level of the bass against the kick first.
+
 ## X7: Ducking the bass under the kick
 
 **When:** Kick and bass share steps or a long tail, and arrangement alone does not free the low end.
@@ -204,6 +214,16 @@ close the gap between kick and bass.
 **Check:** After setting it, measure the bass alone with `proj_lautheit`: a long kick tail can hold the compressor down all
 the time (the bass drops a lot). If so, raise the threshold toward the kick peak and lower the ratio, then measure again.
 Listen: does the bass breathe in the gaps?
+
+In one project, with a long kick tail, the preset held the bass about 17 dB down on average; a threshold about 10 dB under the
+kick peak, ratio 4 and release 90 ms brought the duck to about 4 dB (one project, one measurement; take the direction, not the
+values). The description of `proj_lautheit` says a compressor keyed by another strip still ducks in the measure of a single
+strip, because the key track runs without sounding; but a key track that the project mutes gives no key, so a muted kick
+makes the duck invisible. Another project measured the bass strip with `proj_analyse` with the duck stage on and off and read
+identical numbers; the cause is not known. If the strip measure shows no change when you switch the duck, treat the duck as not
+seen in that measure. Then
+compare two exports of the whole mix with the duck stages off and on (`proj_export`: that project read 0.3 dB less loudness
+and 0.7 dB less limiter work with the ducks on).
 
 **Pitfall:** Opinions split here: some call ducking a lazy fix because it leaves side effects, others build their low end on it.
 It suits pumping house and techno; for a dry tight sound prefer the arrangement.
@@ -370,6 +390,11 @@ do not trust the limiter's display. The export is taken after the master fader a
 
 **Pitfall:** A master fader above 0 dB, or loudness chased with the limiter while the mix is still crowded.
 
+**Pitfall, the target flag:** with a `ziel` the export answers `ziel_ok`, and the loudness distance alone never changes it, only
+a true peak above the ceiling does. Read `lufs_abstand` too: in one project `ziel_ok` was true at 1.7 dB under the target.
+The export is also the cheap measuring loop: a round of about a minute for two minutes of music in that project, against
+several minutes for `proj_lautheit` and about ten for `proj_analyse {urteil: true}` (host busy; one project).
+
 ## X14: Reading the meters
 
 **When:** You want to know what the numbers say and what they cannot say.
@@ -403,6 +428,11 @@ a mark.
 means a phase or width problem. `proj_lautheit` reads silent tracks as `stumm: true`, not as a low level.
 
 **Pitfall:** Reading a measurement taken before the fader, or behind a closed one (-200 dB). Note where you measured.
+
+**Pitfall, a hot master:** a strip measure of `proj_lautheit` runs through the group and the production master chain. With a
+master utility pushed up and a limiter behind it, each loud strip reads the limiter ceiling and the strip loudnesses no longer
+add up or follow the faders (one project: kick -10.4 LUFS, every loud strip at -1.0 dBTP). Set the levels of the strips first,
+then the master gain.
 
 ## X15: Muddy, harsh, thin, boxy, cold, smeared
 
@@ -481,6 +511,13 @@ the fader away from the bottom of its scale so rides stay fine.
 loudness (`proj_analyse` `lufs_s_max`) rises into the drop and does not jump by accident at a seam. Listen: are the seams clean?
 
 **Pitfall:** Fixing a quiet break by raising it. First check whether a part is missing.
+
+**Pitfall, a flat arc at the ceiling:** with a loud kick and a limiter, a target of -10 LUFS integrated can make every section as
+loud as the drop. In one project the kick alone sat at -10.4 LUFS; intro, build and outro measured -10.4, -10.8 and -10.0
+against -10.2 in the drop (file measured with `ffmpeg`, 8 bars per window), and `proj_analyse` raised no flag for the flat arc.
+A lane on the master utility gain (12 dB in the intro, 24 dB in the drop, back to 12 in the outro) put the drop 6.2 dB over the intro, at
+-11.8 LUFS integrated for the whole piece. The arc was worth more than the last 1.8 dB. Read the sections yourself:
+`proj_lautheit {je_takte: 8}` answers `verlauf`, one value per 8 bars. One project.
 
 ## X18: What "a little" means per control
 
@@ -582,3 +619,35 @@ same material barely changes it. Say that the measure is blind there and let the
 **Pitfall:** Making a place that reads not audible stronger silently. Offer it anyway and say it is subtle; if the human wants
 more, start a new round with stronger values. One round, one pick, then listen; do not stack a second round on an unchosen
 place (one correction at a time). A send move is measured as its track only, not as the return it feeds.
+
+## X20: How big the mixer moves were in one live session
+
+**When:** you are about to move a fader, a send or an EQ band during a live set and want to know what size of move a
+change needs to be heard, or the human says it did not change enough.
+
+**Play:** start from the sizes below, which one live session of an agent with a human used at 134 beats per minute and in a few
+other genres (read from its saved scenes; played, not measured, one session). They are the size of a whole move, not of a "little"
+(X18); a section change moved several of them at once, in one operation.
+
+```
+techno drop        kick fader -2 -> +2 dB;  kick high shelf (erz/1/eq/hoch) 0 -> +6 dB;  stab delay send -16 -> -11 dB
+dub, 74 bpm        stab delay send -6 -> -2 dB;  horn send -10 -> -4 dB (the slower the tempo, the more send)
+drum and bass      bass fader -6 to -10 dB
+mid-bass layer     its low band (erz/7/eq/tief) -15 dB, the sub's low band (erz/2/eq/tief) +5 dB
+hypnotic           bass fader -14 -> 0 dB (bass to the front);  kick 0 -> -8 dB
+pad group          bass mono below 120 Hz (pad/1/util/bassmono 120), width 130 percent (pad/1/util/breite)
+```
+
+The typical fader move of that session was 9 dB (the median over 162 fader operations in about six hours; 32 of them moved
+several faders at once). A part that was to leave went to -60, not to a few dB lower.
+
+**Why it works:** a change in a live set has to be heard as a change, so it is a step of several dB on one strip, not many small
+moves on many; a ramp (M18, X18) is for the other case, where the change should not be noticed.
+
+**Vary:** one strip, one big move, then wait (the two-minute clock of M14); bundle the moves of one section change into one
+operation.
+
+**Check:** `regler` of the same paths before and after; report old and new value in the words of X18.
+
+**Pitfall:** treating the numbers as targets. They are what one session did in one mix; the mix in front of you decides, and
+`pegel` after the move says whether it landed.

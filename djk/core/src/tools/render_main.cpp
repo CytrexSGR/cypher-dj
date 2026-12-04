@@ -208,9 +208,9 @@ int main(int argc, char** argv) {
   }
   const double spitze_db = e.spitze > 0.0f ? 20.0 * std::log10(static_cast<double>(e.spitze)) : -200.0;
   std::printf("{\"datei\":%s,\"frames\":%lld,\"spitze_db\":%.3f,\"start_sample\":%lld,\"phase\":%d,\"quantum\":%d,"
-              "\"vorhalt\":%d,\"regler\":%d,\"regler_quelle\":%s,\"abgriff\":%s,\"ueber_decke\":%s,\"limiter_db_max\":%.3f}\n",
+              "\"vorhalt\":%d,\"regler\":%d,\"regler_quelle\":%s,\"abgriff\":%s,\"ueber_decke\":%s,\"limiter_db_max\":%.3f,\"maschine_abgelehnt\":%d}\n",
               cdj::json_text(aus).c_str(), (long long)e.frames, spitze_db, (long long)e.start_sample, e.phase, a.quantum,
               e.vorhalt, e.regler, cdj::json_text(e.regler_quelle).c_str(), cdj::json_text(e.abgriff).c_str(),   // Fix L7: maskiert
-              e.ueber_decke ? "true" : "false", static_cast<double>(e.limiter_db_max));
+              e.ueber_decke ? "true" : "false", static_cast<double>(e.limiter_db_max), e.maschine_abgelehnt);
   return 0;
 }

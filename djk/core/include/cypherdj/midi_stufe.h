@@ -1,8 +1,10 @@
 // Strand 7 task 1.1: the MIDI stage of an instrument track (plan 2026-11-27 strang7-midi, section 3.1). One object per track sits in front of
 // ArrSenke::note: the Arrangement queues every note of the track with ein() and calls lauf() once per block; the stage sends its output notes
 // to the sink named with the input, in time order. Real-time code: after construction no allocation, no lock, no I/O, no exception.
-// Chain (D2, task 3.1): Chord -> Scale -> Arp -> Velocity -> Chance. Chord and scale turn one input pitch into a set of output pitches; the arp
+// Chain (D2, task 3.1): Chord -> Scale -> Arp -> Velocity -> Chance -> Groove. Chord and scale turn one input pitch into a set of output pitches; the arp
 // steps over the deduplicated outputs of all held inputs; velocity and chance act per output ON (per arp step; without arp per input ON).
+// Groove (plan 2026-12-04 midi-groove-stage) is the last stage: it moves the sample of every output ON (swing warp inside the groove pairs the
+// Arrangement hands in, deterministic late Humanise) and keeps each note's length; the moved outputs wait in a fixed output list.
 #pragma once
 
 #include <cstdint>
@@ -16,6 +18,8 @@ constexpr int MIDI_GEHALTEN_MAX = 32;   // held inputs per track (more: counted 
 constexpr int MIDI_EIN_MAX = 64;        // queued input events per track between two runs
 constexpr int MIDI_RASTER_MAX = 16;     // grid points handed in per run
 constexpr int MIDI_SR = 48000;          // sample rate of the free arp rate (rate_hz)
+constexpr int MIDI_GROOVE_PAARE = 8;    // groove pairs handed in per run
+constexpr int MIDI_RAUS_MAX = 256;      // pending moved outputs (ONs and OFFs) per stage
 
 enum class ArpMuster : uint8_t { up, down, updown, downup, played, random, chord };
 
@@ -32,6 +36,9 @@ struct ArrMidiParam {
   bool vel = false; float vel_kurve = 0.0f; uint8_t vel_zufall = 0; uint8_t vel_fest = 0;   // kurve -1..1, zufall 0..64 steps, fest 0 = keep
   uint8_t chance = 100;                             // 0..100 percent
   uint32_t saat = 0;
+  bool groove = false; uint8_t swing = 50;          // groove: active (swing 51..75 or humanise > 0); swing in percent of the pair
+  double groove_raster = 0.25;                      // groove: half the pair length in beats (0.25 = 1/16 grid, 0.5 = 1/8)
+  uint16_t humanise = 0;                            // groove: largest late move in samples (ms x 48)
 };
 
 bool gleich(const ArrMidiParam& a, const ArrMidiParam& b) noexcept;   // field by field
@@ -57,6 +64,16 @@ struct MidiRaster {
   }
 };
 
+// groove pairs of this run, ascending, covering the run's window: a pair is two grid cells [s0, s1) and [s1, s2); the off-beat s1 swings to sw.
+// paar = the pair index on the project beat axis (stable between play and render, keys the Humanise draw). schwingt false: no swing inside this
+// pair (cut by the loop end or a stop), Humanise still applies.
+struct MidiGroove {
+  int n = 0;
+  int64_t s0[MIDI_GROOVE_PAARE], s1[MIDI_GROOVE_PAARE], sw[MIDI_GROOVE_PAARE], s2[MIDI_GROOVE_PAARE];
+  int64_t paar[MIDI_GROOVE_PAARE];
+  bool schwingt[MIDI_GROOVE_PAARE];
+};
+
 class MidiStufe {
  public:
   MidiStufe() noexcept;
@@ -65,14 +82,16 @@ class MidiStufe {
   // of this input (slice 5: the harmony lane's mask at the input's project beat), 0 = ArrMidiParam::skala_maske.
   void ein(ArrSenke* se, int64_t ziel, uint8_t ton, uint8_t vel, bool an, uint64_t schluessel, uint16_t maske = 0) noexcept;
   // apply queued inputs with ziel < bis and grid points r (all < bis) in time order; send outputs with ziel < bis; keep the rest
-  void lauf(const ArrMidiParam& p, const MidiRaster& r, int64_t bis) noexcept;
+  // g: the groove pairs of this run, read only while p.groove is set and only during this call (nullptr: no pair, no swing)
+  void lauf(const ArrMidiParam& p, const MidiRaster& r, int64_t bis, const MidiGroove* g = nullptr) noexcept;
   void alle_aus(int64_t s) noexcept;                  // offs for every sounding output at s; forget inputs, queue, pattern position
   void tausch(const ArrMidiParam& neu, int64_t s) noexcept;   // parameters change at s (see midi_stufe.cpp)
-  bool ruhig() const noexcept;                        // nothing held, nothing queued, nothing sounding
+  bool ruhig() const noexcept;                        // nothing held, nothing queued, nothing sounding, no moved output pending
   uint64_t ein_noten() const noexcept { return ein_noten_; }   // input ONs taken in
   uint64_t aus_noten() const noexcept { return aus_noten_; }   // output ONs sent
   uint64_t verloren() const noexcept { return verloren_; }     // input ONs dropped (queue or held set full)
   int gehalten() const noexcept { return gn_; }                // distinct held input pitches
+  uint64_t verschluckt() const noexcept { return verschluckt_; }   // groove: notes dropped by the same-pitch rule or a full output list
 
  private:
   struct Ereignis {
@@ -116,12 +135,27 @@ class MidiStufe {
   bool lasse(uint8_t ton) noexcept;                   // false: pitch was not held
   void schritt(int64_t t, uint64_t nr, int64_t laenge, uint16_t maske) noexcept;   // maske: the lane's mask at this step (read with skala_lane)
   void spiele(int64_t t, int idx_liste, int64_t laenge, uint64_t nr) noexcept;
-  void raus_an(ArrSenke* se, int64_t t, uint8_t ton, uint8_t vel) noexcept;
+  void raus_an(ArrSenke* se, int64_t t, uint8_t ton, uint8_t vel, bool live = false) noexcept;   // live: a pass-through output of a live key (never moved)
   void raus_aus(int64_t t, uint8_t ton) noexcept;
   void baue_liste() noexcept;
   int64_t naechstes_aus() const noexcept;             // earliest pending off with a known sample, KEIN if none
   void offene_am_raster(int64_t t) noexcept;          // offs waiting for the next grid point go out at t
   void alle_klingenden_aus(int64_t s) noexcept;
+  // groove output list
+  struct Raus {
+    int64_t ziel;
+    ArrSenke* se;
+    uint64_t folge;
+    uint8_t ton, vel;
+    bool an;
+  };
+  int64_t versatz(int64_t t, uint8_t ton, bool live) const noexcept;   // moved sample of an ON at logical sample t (swing warp, then Humanise)
+  void raus_einreihen(const Raus& e) noexcept;                         // sorted: sample, OFF before ON (not before its own ON), arrival
+  void raus_entfernen(int i) noexcept;
+  void raus_senden() noexcept;                                         // the first pending output leaves
+  void raus_on(ArrSenke* se, int64_t t, int64_t ziel, uint8_t ton, uint8_t vel) noexcept;
+  void raus_off(ArrSenke* se, int64_t ziel, uint8_t ton) noexcept;
+  void raus_leeren(int64_t s) noexcept;                                // stop or swap at s: pending ONs from s on never leave, the rest ends at s
 
   ArrMidiParam p_{};
   int spur_ = 0;
@@ -161,7 +195,16 @@ class MidiStufe {
   int64_t frei_naechst_ = 0;
   uint64_t frei_nr_ = 0;
 
-  uint64_t ein_noten_ = 0, aus_noten_ = 0, verloren_ = 0;
+  uint64_t ein_noten_ = 0, aus_noten_ = 0, verloren_ = 0, verschluckt_ = 0;
+
+  // groove state: pending moved outputs (a fixed list), per pitch the delay of the ON it sounds with and its latest moved ON sample
+  Raus raus_[MIDI_RAUS_MAX];
+  int rn_ = 0;
+  int raus_ons_ = 0;           // pending ONs in raus_
+  uint64_t raus_folge_ = 0;
+  int64_t verz_[128];
+  int64_t letzt_an_[128];
+  const MidiGroove* g_ = nullptr;   // valid during one lauf()
 };
 
 }  // namespace cdj

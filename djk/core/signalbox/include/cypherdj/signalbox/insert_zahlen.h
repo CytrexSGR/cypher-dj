@@ -40,31 +40,31 @@ inline constexpr int UTILITY_ZEILEN_JE = 5;
 inline constexpr int UTILITY_ZEILEN = 40;
 inline constexpr int UTILITY_START = 15984;
 
-inline constexpr int BK_INSTANZEN = 8;
+inline constexpr int BK_INSTANZEN = 16;
 inline constexpr int BK_ZEILEN_JE = 65;
-inline constexpr int BK_ZEILEN = 520;
+inline constexpr int BK_ZEILEN = 1040;
 inline constexpr int BK_START = 16024;
 
 inline constexpr int GATE_INSTANZEN = 16;
 inline constexpr int GATE_ZEILEN_JE = 8;
 inline constexpr int GATE_ZEILEN = 128;
-inline constexpr int GATE_START = 16544;
+inline constexpr int GATE_START = 17064;
 
 inline constexpr int MB_INSTANZEN = 8;
 inline constexpr int MB_ZEILEN_JE = 34;
 inline constexpr int MB_ZEILEN = 272;
-inline constexpr int MB_START = 16672;
+inline constexpr int MB_START = 17192;
 
 inline constexpr int TRANS_INSTANZEN = 32;
 inline constexpr int TRANS_ZEILEN_JE = 6;
 inline constexpr int TRANS_ZEILEN = 192;
-inline constexpr int TRANS_START = 16944;
+inline constexpr int TRANS_START = 17464;
 
 inline constexpr int BILD_INSTANZEN = 16;
 inline constexpr int BILD_ZEILEN_JE = 7;
 inline constexpr int BILD_ZEILEN = 112;
-inline constexpr int BILD_START = 17136;
+inline constexpr int BILD_START = 17656;
 
-inline constexpr int ZEILEN_GESAMT = 17248;   // rows of the whole insert block
+inline constexpr int ZEILEN_GESAMT = 17768;   // rows of the whole insert block
 
 }  // namespace cypherdj::insert_zahlen

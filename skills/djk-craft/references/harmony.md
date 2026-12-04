@@ -449,3 +449,86 @@ notes and stem clips; drum tracks stay as they are. One undo step; calling it ag
 Listen to bass and pad together, not each alone.
 
 **Pitfall:** a large shift on stem clips: they are pitch-shifted, so the sound changes. Prefer a small distance.
+
+## H20: Four-note chords: the position rotates, few tones move
+
+**When:** the chords are right but each one starts from the same place, so the progression sounds like four separate blocks, or a
+pad or stab is the main voice of the track (deep house, 122 BPM).
+
+**Play:** seventh chords, four tones, and a position that changes from chord to chord. The first four chords of a sixteen-bar
+progression that one live session played as a stab at 122 BPM (G minor: Gm7, Cm7, Ebmaj7, then an F chord with its root doubled),
+in the positions it used:
+
+```strudel
+// key: G:minor
+// bars: 4
+note("<[g3,bb3,d4,f4] [c4,eb4,g4,bb4] [eb3,g3,bb3,d4] [f3,a3,c4,f4]>")
+```
+
+**Why it works:** the position moves the chord up and down inside one octave and a half, so the top of the chord is not always
+the same tone; that is the rotation. The same chords can also be led by the smallest steps: keep the tones two chords share
+and move only the others by one or two semitones. For the first three chords, then F7 in place of the F chord, one close choice is Gm7
+`[g3,bb3,d4,f4]`, Cm7 `[g3,bb3,c4,eb4]`, Ebmaj7 `[g3,bb3,d4,eb4]`, F7 `[f3,a3,c4,eb4]`: the moves are 4, 2 and 5 semitones in total, two tones
+stay on the first change and three on the second. Counting the moves is arithmetic, not a measure of how it sounds.
+
+**Vary:** play the same chords as an arpeggio, up in one bar and down in the next (`[g3 bb3 d4 f4] [bb4 g4 eb4 c4]`, as the
+session's pad did); or take the close choice for a pad and the rotating one for the stab.
+
+**Check:** count in the text the tones two neighbouring chords share; all four chords inside the key; the `jam {}` answer shows
+`periode_takte: 4`.
+
+**Pitfall:** the same position for every chord with the root on top: the chords change and the line on top does not move.
+
+## H21: A chord from outside the key: borrowed and secondary dominant
+
+**When:** a progression inside the key is correct and flat, and one bar should lean toward the next chord or colour it.
+
+**Play:** one chord from outside the key leading to one chord of the key. G7 is the dominant of C, so with C minor as the fourth
+degree of G minor it is a secondary dominant; the C chord that follows is a C seventh chord with E natural, the major fourth
+that the dorian mode lends to minor (H3), a borrowed chord. Both leave the natural minor by one note each, B and E:
+
+```strudel
+// key: G:minor
+// bars: 4
+// out-of-key: 2
+note("<[g3,bb3,d4,f4] [g3,b3,d4,f4] [c4,e4,g4,bb4] [g3,bb3,d4,f4]>")
+```
+
+**Why it works:** the tritone B to F inside G7 resolves by a semitone each, B up to C and F down to E, into the C chord; that
+pull is the whole job of a dominant and holds for any key. One outside chord per four bars is a colour; each bar is a new key.
+The live session used the same idea with fifths: in a line of fifth dyads it set `[b3,f#4]` for two steps before `[c4,g4]`,
+each tone a semitone from its target (played, not measured).
+
+**Vary:** the dominant of another degree (D7 before the G minor chord, F sharp as the outside note); the borrowed chord alone,
+without the dominant before it; a pad that holds the key while the stab plays the outside chord.
+
+**Check:** count the notes outside the key (`// out-of-key` in the block says how many are intended); the chord before the outside
+chord shares a tone with it, and the move is by semitones. Ask the human; theory says what leans, not what is wanted.
+
+**Pitfall:** an outside chord in every bar, or one that does not resolve to a chord of the key.
+
+## H22: A melody in four bars: motif, answer, sequence, cadence
+
+**When:** a melody is a row of notes with no shape, or one phrase repeated unchanged (M17).
+
+**Play:** four bars, each with a job. The first four bars of a sixteen-bar melody that one live session played over a 138 BPM
+techno track (G minor, lengths in sixteenths):
+
+```strudel
+// key: G:minor
+// bars: 4
+note(cat("bb4@4 d5@2 c5@2 bb4@2 g4@6", "g4@4 a4@2 bb4@2 g4@8", "eb5@4 d5@2 c5@2 bb4@2 a4@6", "a4@6 f4@4 g4@6")).late(0.005).gain(0.85)
+```
+
+**Why it works:** bar 1 states the motif: a rise of a third (bb4 to d5), a fall by steps (c5, bb4) and a drop of a third to g4.
+Bar 2 answers from the note where bar 1
+stopped (g4) and rises instead of falling. Bar 3 brings the fall of bar 1 again (d5 c5 bb4), preceded by a higher start (eb5) and ending on a4 instead of g4. Bar 4 settles on the root (g4) after one dip to f4. Same material, a changed place, a changed length: that is
+development, and the ear takes it for one melody.
+
+**Vary:** play the same line a second time as fifth dyads, an octave lower, so each note carries the fifth above it (the
+session's `[bb3,f4]@4 [d4,a4]@2 [c4,g4]@2 [bb3,f4]@2 [g3,d4]@6`); a fifth has no third, so it is neither major nor minor and
+leaves the chord under it to decide.
+
+**Check:** the four bars differ in their first note and in where they end; the lengths of each bar add up to 16; `periode_takte: 4`.
+
+**Pitfall:** four bars that all begin on the same note and end on the same note: that is repetition with other pitches (M17).

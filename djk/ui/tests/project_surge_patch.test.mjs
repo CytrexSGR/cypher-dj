@@ -88,7 +88,7 @@ test('session open: a project with a patch sends lade with the resolved file, TH
   await s.aendern({ rev: 0, label: 'Pad', befehle: spurBefehl({ patch: 'Pads/Warm Pad', parameter: { a_filter1_cutoff: 20, a_env1_release: -3 } }) }, 'andreas');
   assert.ok(await warteBis(() => h.werte.a_filter1_cutoff === 20));
   await s.neu('B', 'andreas');
-  assert.ok(await warteBis(() => h.werte.a_filter1_cutoff === 3), 'closing A took its entries back');
+  assert.ok(await warteBis(() => h.werte.a_filter1_cutoff === 3 && h.werte.a_env1_release === -1), 'closing A took both of its entries back');   // both: a late take-back would land in the log of the next step
   h.befehle.length = 0;
   await s.oeffnen(a.j.slug, 'andreas');
   assert.ok(await warteBis(() => h.fahrten().length >= 2));

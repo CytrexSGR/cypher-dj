@@ -93,15 +93,19 @@ await abgelehnt('unknown graph', { befehl: 'insert_setzen', strang_id: 's1', pos
 const instrument = liste.find((g) => g.art === 'instrument')?.name ?? 'fm-bass';
 await abgelehnt('instrument graph', { befehl: 'insert_setzen', strang_id: 's1', pos: 0, art: 'bk', graph: instrument }, /argument_ungueltig|instrument/);
 await abgelehnt('missing graph', { befehl: 'insert_setzen', strang_id: 's1', pos: 0, art: 'bk' }, /argument_ungueltig|graph/);
-// pool of eight: the return holds one, seven more on the track and the master, the ninth is refused
-const sieben = [];
-for (let i = 0; i < 3; i++) sieben.push({ befehl: 'insert_setzen', strang_id: 's1', pos: i, art: 'bk', graph: 'fx-echo-achtel' });
-for (let i = 0; i < 4; i++) sieben.push({ befehl: 'insert_setzen', strang_id: 'master', pos: i, art: 'bk', graph: 'fx-echo-achtel' });
+// pool of sixteen: the return holds one, fifteen more on the track, the master and a pool track, the 17th is refused
+await aendern('bk: pool track', [{ befehl: 'spur_neu', art: 'audio', name: 'Pool' }]);
+const poolSpur = ((await aktuell()).spuren ?? []).find((x) => x.name === 'Pool');
+pruef(poolSpur?.id, 'the pool track exists');
+const sieben = [];   // a chain holds five stages: s1 5, master 5, the extra track 5, plus the one of the return
+for (let i = 0; i < 5; i++) sieben.push({ befehl: 'insert_setzen', strang_id: 's1', pos: i, art: 'bk', graph: 'fx-echo-achtel' });
+for (let i = 0; i < 5; i++) sieben.push({ befehl: 'insert_setzen', strang_id: 'master', pos: i, art: 'bk', graph: 'fx-echo-achtel' });
+for (let i = 0; i < 5; i++) sieben.push({ befehl: 'insert_setzen', strang_id: poolSpur.id, pos: i, art: 'bk', graph: 'fx-echo-achtel' });
 await aendern('bk: pool fill', sieben);
 p = await aktuell();
 const zahl = [...(p.spuren ?? []), ...(p.returns ?? []), ...(p.gruppen ?? []), p.master].flatMap((s) => s?.inserts ?? []).filter((i) => i.art === 'bk').length;
-pruef(zahl === 8, `eight bk stages in the project (${zahl})`);
-await abgelehnt('ninth stage', { befehl: 'insert_setzen', strang_id: 'r1', pos: 1, art: 'bk', graph: 'fx-echo-achtel' }, /ins_voll/);
+pruef(zahl === 16, `sixteen bk stages in the project (${zahl})`);
+await abgelehnt('17th stage', { befehl: 'insert_setzen', strang_id: 'r1', pos: 1, art: 'bk', graph: 'fx-echo-achtel' }, /ins_voll/);
 
 // the project reaches the core whole: opening sends every row, none is refused
 const o = await ruft('proj_oeffnen', { slug });

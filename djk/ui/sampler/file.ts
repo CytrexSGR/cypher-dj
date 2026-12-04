@@ -18,6 +18,8 @@ export const STILLE_SCHWELLE = 1e-4;
 const SR = 48000;
 const NAME_MAX = 60;
 const ENDUNG = /\.(wav|aif|aiff|flac|ogg)$/i;
+// an .sfz is listed as a row of its own kind (`art: 'sfz'`), never counted as audio and never widening ENDUNG (the audio-only listings and AUDIO_ENDUNG keep it)
+const SFZ_ENDUNG = /\.sfz$/i;
 // compressed files: not listed in the sample roots, but a catalog row may name one and the preview already decodes it; ffmpeg decodes it for a cut too
 // (dekodiereDatei), and the cut keeps only the decoded float audio in the sampler folder, never a file next to the source
 const KOMPRIMIERT = /\.(mp3|m4a|aac|opus)$/i;
@@ -25,7 +27,7 @@ const SORT = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 const sortiere = <T>(l: T[], f: (x: T) => string): T[] => [...l].sort((a, b) => SORT.compare(f(a), f(b)) || (f(a) < f(b) ? -1 : f(a) > f(b) ? 1 : 0));
 
 export type Wurzel = { name: string; pfad: string };
-export type DateiEintrag = { name: string; rel: string; bytes: number };
+export type DateiEintrag = { name: string; rel: string; bytes: number; art?: 'sfz' };
 
 const nicht = (text: string): SchnittFehler => new SchnittFehler(404, 'quelle_unbekannt', text);
 
@@ -106,7 +108,7 @@ export function istGesperrt(pfad: string): boolean {
 const relVon = (ordner: string, name: string): string => (ordner === '' ? name : `${ordner}/${name}`);
 const schlicht = (rel: string): string => rel.split(/[\\/]/).filter((s) => s !== '' && s !== '.').join('/');
 
-/** The sub folders and audio files of a folder of a root, both in natural order; files capped at 2000 (`mehr`). */
+/** The sub folders, audio files and .sfz files (`art: 'sfz'`) of a folder of a root, both in natural order; files capped at 2000 (`mehr`). */
 export function listeOrdner(wurzel: string, ordner: string, o: Ordner = {}): { ordner: string; ordner_liste: string[]; ordner_zahl: Record<string, number>; dateien: DateiEintrag[]; mehr?: true } {
   const rel = schlicht(ordner);
   const voll = loeseAuf(wurzel, rel, o);
@@ -121,6 +123,7 @@ export function listeOrdner(wurzel: string, ordner: string, o: Ordner = {}): { o
     if (e.isSymbolicLink()) { const r = echt(p); if (r === null || !drin(wur, r)) continue; }
     if (st.isDirectory()) ordnerListe.push(e.name);
     else if (st.isFile() && ENDUNG.test(e.name) && !istGesperrt(p)) dateien.push({ name: e.name, rel: relVon(rel, e.name), bytes: st.size });
+    else if (st.isFile() && SFZ_ENDUNG.test(e.name)) dateien.push({ name: e.name, rel: relVon(rel, e.name), bytes: st.size, art: 'sfz' });
   }
   const sortiert = sortiere(dateien, (d) => d.name);
   // Folders without any audio file below them are left out, a chain of folders that only hold one folder is shown as one entry ("Samples/Combined"),
@@ -136,7 +139,8 @@ export function listeOrdner(wurzel: string, ordner: string, o: Ordner = {}): { o
     if (n === 0) continue;
     for (;;) {
       const k = relVon(rel, kette), kinder = zahl.kinder.get(k) ?? [];
-      if ((zahl.direkt.get(k) ?? 0) > 0 || kinder.length !== 1) break;
+      // a folder that holds an .sfz of its own stops the chain too: it is where the instrument file is found (<name>.sfz next to Samples/)
+      if ((zahl.direkt.get(k) ?? 0) > 0 || zahl.sfz.has(k) || kinder.length !== 1) break;
       kette = `${kette}/${kinder[0]}`;
     }
     n = zahl.gesamt.get(relVon(rel, kette)) ?? n;
@@ -145,7 +149,7 @@ export function listeOrdner(wurzel: string, ordner: string, o: Ordner = {}): { o
   return { ordner: rel, ordner_liste: gezeigt, ordner_zahl: ordnerZahl, dateien: sortiert.slice(0, DATEIEN_MAX), ...(sortiert.length > DATEIEN_MAX ? { mehr: true as const } : {}) };
 }
 
-type Zaehlung = { zeit: number; gesamt: Map<string, number>; direkt: Map<string, number>; kinder: Map<string, string[]> };
+type Zaehlung = { zeit: number; gesamt: Map<string, number>; direkt: Map<string, number>; sfz: Set<string>; kinder: Map<string, string[]> };
 const ZAEHL_MS = 10 * 60 * 1000;
 const zaehlungen = new Map<string, Zaehlung>();
 /** Audio files per folder of a root (below it, in it) and the sub folders that hold any; one walk of the root, kept for ten minutes. Hidden entries and
@@ -154,7 +158,7 @@ export function zaehleOrdner(wurzel: string, o: Ordner = {}): Zaehlung {
   const wur = wurzelEcht(wurzel, o);
   const alt = zaehlungen.get(wur);
   if (alt && Date.now() - alt.zeit < ZAEHL_MS) return alt;
-  const z: Zaehlung = { zeit: Date.now(), gesamt: new Map(), direkt: new Map(), kinder: new Map() };
+  const z: Zaehlung = { zeit: Date.now(), gesamt: new Map(), direkt: new Map(), sfz: new Set(), kinder: new Map() };
   zaehleTeil(z, wur, '');
   zaehlungen.set(wur, z);
   return z;
@@ -163,14 +167,16 @@ export function zaehleOrdner(wurzel: string, o: Ordner = {}): Zaehlung {
 function zaehleTeil(z: Zaehlung, voll: string, r: string): number {
   let eintraege: fs.Dirent[];
   try { eintraege = fs.readdirSync(voll, { withFileTypes: true }); } catch { return 0; }
-  let direkt = 0, gesamt = 0;
+  let direkt = 0, gesamt = 0, hatSfz = false;
   const kinder: string[] = [];
   for (const e of eintraege) {
     if (versteckt(e.name)) continue;
     if (e.isDirectory()) { const n = zaehleTeil(z, path.join(voll, e.name), relVon(r, e.name)); if (n > 0) { kinder.push(e.name); gesamt += n; } }
     else if ((e.isFile() || e.isSymbolicLink()) && ENDUNG.test(e.name) && !istGesperrt(path.join(voll, e.name))) direkt++;
+    else if ((e.isFile() || e.isSymbolicLink()) && SFZ_ENDUNG.test(e.name)) hatSfz = true;
   }
   gesamt += direkt;
+  if (hatSfz) z.sfz.add(r); else z.sfz.delete(r);
   z.gesamt.set(r, gesamt); z.direkt.set(r, direkt); z.kinder.set(r, kinder);
   return gesamt;
 }
@@ -208,7 +214,8 @@ export function sucheDateien(wurzel: string, ordner: string, suche: string, o: O
       if (versteckt(e.name)) continue;
       if (e.isDirectory()) { ordnerNamen.push(e.name); continue; }
       if (!e.isFile() && !e.isSymbolicLink()) continue;
-      if (!ENDUNG.test(e.name)) continue;
+      const sfz = SFZ_ENDUNG.test(e.name);
+      if (!sfz && !ENDUNG.test(e.name)) continue;
       const kl = relVon(r, e.name).toLowerCase();   // the path from the root counts: "synth note bass" finds "One Shots/Synth Note/Bass CD 1.wav"
       if (!woerter.every((w) => kl.includes(w))) continue;
       const p = path.join(voll, e.name);
@@ -217,7 +224,7 @@ export function sucheDateien(wurzel: string, ordner: string, suche: string, o: O
       if (!st.isFile() || istGesperrt(p)) continue;
       if (e.isSymbolicLink()) { const x = echt(p); if (x === null || !drin(wurzelEcht(wurzel, o), x)) continue; }
       if (treffer.length >= TREFFER_MAX) { mehr = true; return; }
-      treffer.push({ name: e.name, rel: relVon(r, e.name), bytes: st.size });
+      treffer.push({ name: e.name, rel: relVon(r, e.name), bytes: st.size, ...(sfz ? { art: 'sfz' as const } : {}) });
     }
     for (const n of ordnerNamen) { geh(path.join(voll, n), relVon(r, n)); if (mehr) return; }
   };

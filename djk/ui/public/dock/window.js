@@ -78,6 +78,8 @@ export function montiereFenster(hostRoh) {
   }
   const nachVorn = (f) => { oben += 1; f.e.style.zIndex = String(oben); if (f.def?.spurId !== undefined) fokus.melde({ spur_id: f.def.spurId }, host.ansicht); };   // the large view in front is the synth in front
 
+  // def: {id, titel, untertitel?, art, bauen(koerper, leiste, f), voll?, pruefe?, beschrifte?, nachSchliessen?, spurId?,
+  //       ohneModul?: true (stays open when the module closes or switches; a def without pruefe is then never closed by project events)}
   function oeffne(def) {
     const alt = offene.get(def.id);
     if (alt) { nachVorn(alt); return alt; }
@@ -131,7 +133,10 @@ export function montiereFenster(hostRoh) {
   const fenster = { oeffne, schliesse, schliesseAlle, offen: () => [...offene.keys()] };
 
   host.beimProjekt((p, wechsel) => {
-    if (!p || wechsel) { schliesseAlle(); return; }
+    if (!p || wechsel) {   // no module or another one: every window closes, except those marked ohneModul (the shelf's MAP window)
+      for (const [id, f] of [...offene]) if (!f.def.ohneModul) schliesse(id);
+      if (!p) return;
+    }
     for (const [id, f] of [...offene]) {
       if (f.def.pruefe && !f.def.pruefe()) { schliesse(id); continue; }
       beschrifte(f);

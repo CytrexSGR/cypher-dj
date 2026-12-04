@@ -11,6 +11,7 @@ import { geraetFx } from '../../devices_parameter.ts';
 import { grundText } from '../../http/reasons.ts';
 import { type Offen, ProjFehler, bkGraphenFehlen, reglerBefund, schlaf } from './session_helpers.ts';
 import type { ProjSitzung } from './session.ts';
+import type { StartLauf } from '../../project/machine_render.ts';
 
 // Wiedergabe laden, Mixer-Regler (alle), Loop, Metronom, Leeren der KI-Maske; alles parallel, Quittungen abgewartet
 // wiederanlauf (Spec 6.21, 6.30): der Kern gewinnt ganz. Keine neue Wiedergabe, kein Loop, kein Metronom; von den Spur-Reglern
@@ -136,6 +137,9 @@ export function uebersetzeFuer(this: ProjSitzung, p: Projekt, nr: number, vorhoe
   // a resting clip plays nothing, on every path (live, export, render); a live playback also holds the jam changes the kern swapped but the project
   // has not applied yet (PD10), applied before the rest is cut off so that a change that ends a rest brings its notes back
   const klingend = klingendesProjekt(live && !vorhoeren ? this.jam.fuerWiedergabe(p) : p);
+  // machine offline render (R1): what the machine of an open module runs in the Studio; the session's `maschinenLauf` hook is set by the server
+  // wiring (areas/server/areas.ts); null = pattern 1
+  const maschinenLauf = this.maschinenLauf?.() ?? null;
   // the translator's notes (e.g. a warp target "anschlag" without transients plays as stored) reach the log, not only the unit tests
   const hinweise: string[] = [];
   const w = uebersetze(klingend, {
@@ -144,6 +148,7 @@ export function uebersetzeFuer(this: ProjSitzung, p: Projekt, nr: number, vorhoe
     arbeitsordner: this.arbeitsordner, ...(vorhoeren ? { vorhoeren } : {}),
     ...(this.notenRender ? { notenDatei: (c: AudioClip) => this.notenRender!.datei(c, notenLive) } : {}),
     ...(live && this.offen?.merk.stummStart.length ? { stummStart: new Set(this.offen.merk.stummStart) } : {}),
+    ...(maschinenLauf ? { maschinenLauf } : {}),
     ...(live ? { host: (slot: number) => this.hosts.stufe(slot), ...(ohne.size ? { ohneHost: ohne } : {}) } : {}) });
   for (const text of hinweise) this.ctx.log({ typ: 'warp_ziel_hinweis', nr, text });
   return w;

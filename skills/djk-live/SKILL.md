@@ -13,7 +13,9 @@ shell: the page server enforces the rules below for every caller, and the hand g
 
 ## Is the studio running? (first)
 
-`lage` answering `seite_nicht_erreichbar` means the studio is off. Start it with `djk/start/djk-start` (see
+`lage` answering `seite_nicht_erreichbar` means the studio is off (the answer carries `seite`, the address it asked). The hand
+is its own process: an MCP client that lists `djk-hand` as connected only says that process runs, not that the studio does.
+Start it with `djk/start/djk-start` (see
 `INSTALL.md`), with `--strudel` for the pattern channels, `--instrumente` for the instruments on BASS and MELODY and
 `--bk-stroeme` for the extra generator of the Baukasten streams (see "A Baukasten stream"). Without a real output it
 plays into a silent test sink. `djk-start --zustand` shows which instances run, on
@@ -32,7 +34,20 @@ which port (instance a: 48300) and with which flags.
   check (`kein_hoerschein` otherwise, see "Locks"). A raise of a loops or stems strip by more than 6 dB must be a ramp
   (`takte` of at least 1), so `takte:0` from −200 there comes back as `nur_rampe`. Faders are in dB (−200 to 0); a value
   0..1 comes back as `ausserhalb_bereich`.
+  The hearing check guards only the OPENING: a strip counts as open when trim plus fader is above −26 dB, and once it is
+  open you move it freely (`kein_hoerschein` comes only for a move from closed to open). A strip's level is `trim` (−24 to
+  +24 dB, default 0) plus `fader`; `regler pad/1/trim` (and `pad/2`, `deck/1|2`) sets it as a second lever next to the fader.
 - A test pattern loops until it is replaced. Announce a steady tone before you start one ("you will hear X").
+
+## Record the set (at the start)
+
+Once the studio plays and before your first move: `mix_aufnahme {aktion: "start", name?}`. It writes the master mix of the
+whole session to a WAV, so what you played can be heard again. Check it: `mix_aufnahme {aktion: "stand"}` answers
+`laeuft: true` and, after the first seconds, `spitze_db`. The recorder survives a restart of the page server; `kern_fehlt`
+means the audio core is not running. It ends by itself after 180 minutes and the tool cannot change that (read in the
+code): in a long session `stopp`, then `start` with a new name before the cap, and read `stand` again. `stopp` answers
+`luecken` and `spruenge`; both 0 is a clean take. `rec` is another thing: it records the Strudel generators into the loop
+library for the loop decks, not the master mix.
 
 ## Before every move: think about what it does
 
@@ -107,7 +122,7 @@ once per evening. It needs a prepared set (`set_vorbereiten` before the evening)
 | Loop becomes a drum sound | `loop_klang {name}` → `s("rec0")` on DRUMS (reloads the kit: do it between phrases; up to 10 s) |
 | A chopped break | `graphen {text: "break"}` lists the break chop devices (role drums, text "Break chops: <name>, <n> slices"), e.g. `smp-sr-brk-c-3b2c`: note n-1 = slice n, on a Baukasten stream (`graph`); the DRUMS kit is fixed at studio start, a new `sampler kit` is not heard there. A file break is cut with `sampler neu {quelle: {art: "datei", ref: "<root>/<path>"}, bpm, methode: "anschlag"}` (the `<n> bpm` in a factory file name is read when `bpm` is absent) |
 | Fade a pattern layer in or out | `.rein(n)` / `.raus(n)` on the layer: n bars from the bar this pattern starts, applied per note onset (a held pad note does not fade: use a fader ramp for that); send the next pattern without the `.raus` layers |
-| Automation over bars | `spur {name, fahrten:[…], ab}` · `spuren` · `spur_stopp` |
+| Automation over bars | `spur {name, fahrten:[…], ab}` · `spuren` · `spur_stopp`. A loop: `schleife_takte` 1..64 plays the moves as one pass again and again until `spur_stopp` (every move inside the pass, a ramp ends at bar n+1 at the latest, no `strom:` target); `aendern: true` changes a running loop of yours from its next pass, never inside the current one (`keine_schleife` on a spur without a loop, `nur_andreas` on his). A hand on a target, AUTO off or Stop Cypher ends your loop |
 | Beat FX | `fx_zuweisung {einheit 1\|2\|3, kanal, an}`, then `fx {einheit 1\|2, art, beats, wet, an}`; `beats` 0.25 · 0.5 · 1 · 2 · 3 · 4 · 5 · 6 · 7 · 8 · 9 · 10 · 11 · 12 · 14 · 16, anything else is 400 `beats` (the page offers fewer at 4/4). Unit 3 is no `fx` unit: it is the insert on `fx/3` that carries the remix graph, see `references/studio-gotchas.md`. Never switch wet hard on or off: step it, one `fx` per quarter bar |
 | Tempo | `tempo {bpm 60..200}`: a 4-beat ramp from the next bar |
 | Listen behind a closed fader | `hoeren {deck}`: `vergleich.trim_vorschlag_db` is the absolute target for `deck/N/trim` (clamped to ±24); `trim_unbekannt` means no suggestion |
@@ -125,8 +140,11 @@ zero silenced the whole first beat. Write 16 values.
 
 ## What may reach their ears
 
-- **Only decks can be heard in advance.** For the pattern channels and the master alone there is no listening path; a
-  new pattern goes live unheard from the next bar. So bring every pattern change in under a filter dip or a fader ramp,
+- **Only the human can listen in advance, and a new pattern still goes live from the next bar.** The pre-listen switch
+  `pfl` exists on a deck, a pad, a bus and a stream (`erz/<n>/pfl`), plus `master/pfl`, `cue/mix` and `cue/split`; all of
+  them are yours to set, only the headphone level `cue/pegel` is the human's (read in the code, not tested). The tap sits
+  before the fader, and the cue goes to their headphones: you get no audio back, so it lets THEM hear a stream behind its
+  closed fader, it does not let you check anything. So bring every pattern change in under a filter dip or a fader ramp,
   and measure `pegel` for 4 bars afterwards.
 - Before a new sample: onset-to-peak in ms (≤ ~20 ms for drums; a slow kick sounds like "no straight beat"), true peak,
   correlation. Kits differ in level: one drum kit sat about 10 dB below the loops of another at the same fader. Measure
@@ -140,6 +158,8 @@ zero silenced the whole first beat. Write 16 values.
   eye:** measure the master the moment it is in. Two players on one part (a doubled lead, a sub under a bass) can add 4 to
   6 dB of peak by themselves; one session reached −1.6 dBFS that way, because the level had been checked before the layer
   went in. Start a new layer about 12 dB under the running mix and ramp it up: 8 bars for a part, 2 to 4 for an accent.
+  **Never crossfade two kick or sub layers against each other:** their lows add (one session's master went to −1 dB
+  that way, one measurement). Trade the low end on a bar line, or hand it over with `erz/<n>/eq/tief`.
 - Do they hear anything at all? Ask where the master goes (speakers, which headphones).
 
 ## How a change should sound
@@ -229,6 +249,16 @@ the drop brings the drums back with `.rein(2)` on the new element while the ride
 layer needs `bis_takt`: layers on one stream stack. Often the strongest moment is the thinnest one: a few bars of a held
 chord alone. A new voice (a Baukasten graph on stream 5) changes a piece more than any pattern edit; bring it in early.
 
+## Scenes as a habit
+
+`szene sichern {name}` stores the whole live state (patterns with their phase offset, mixer, graphs, Surge sounds, FX, your
+loops); `szene laden {name, takte}` brings it back on the next bar (`takte` 0..16 ramps the continuous mixer values) and
+saves `_vor_laden` first, so `szene laden _vor_laden` is the undo. Save one when an arrangement has carried (a drop, a groove
+the human liked) and name it for what it is (`techno-134`, `deep-prog16`). Not after every small fader move: a scene is a
+place to come back to, not a log. A taken name answers `szene_vorhanden`; `ersetzen` overwrites on purpose. Before you
+write a long cycle on several streams or load a scene over a running one, read "A long cycle does not start at your
+write" in `references/studio-gotchas.md`.
+
 ## A Baukasten stream
 
 - The streams 5, 6, 7, 9, 10 take patterns like 1 to 3 (`strudel {strom: 5, code}`) and sound only through an instrument graph on
@@ -283,6 +313,12 @@ Loading into a loop deck cell (`box laden`, `loop_nach_box`, `loopdeck laden`) h
 - A new ramp that overlaps your own open ramp on the same path is queued behind it (`verschoben_auf` in the reply); a
   rejection exactly at the start beat then shows only in `lage` (`quittungen`).
 - `ab: takt` starts at the NEXT downbeat: a 4-bar ride from bar 41 ends on bar 49.
+- A ramp has a shape: `form: "s"` (the default: an S-curve in dB, slow at both ends) or `"linear"`. A ramp to −120 dB or
+  lower runs toward −60 dB and is set silent only at its end (read in the code, not heard): the last stretch of a
+  fade-out is a step from about −60 to silence, so plan its tail as a drop and listen to what `pegel` shows.
+- Writes are rate limited per key: 20, refilled at 2 per second; only 3 for calls that delete, overwrite without undo,
+  export or stop sound (`stille`, `szene ersetzen`), refilled at one per 20 seconds. Over it: 429 `zu_schnell` with
+  `wieder_in_ms`; wait that long instead of looping.
 
 ## Restarting
 

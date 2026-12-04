@@ -3,13 +3,20 @@
 Takes come from recording an internal input twice over the same two bars (the real user path, no hardware): pass A plays a kick sound,
 pass B a hi-hat sound. The sound source is `quelle_suchen`: it has to be one that sounds while a PRODUCTION project is open. Strudel does not
 (`POST /strudel` answers 409 kein_liveprojekt, the module sits in the live container), and neither do the loop decks and modules (live container).
-The only recordable inputs left are the players of the container strips (pad/1, pad/2), which need a library track; the tour instance has an
-empty library, so `quelle_suchen` finds nothing today and the step SKIPs with ursache=abhaengigkeit (the row stays below 1.0). The main lane holds the last pass (hats in both bars). `comp_waehlen` then takes bar 1 from the kick take, and the
+The only recordable inputs left are the players of the container strips (pad/1, pad/2), which need a library track. The tour library is empty on
+purpose, so `quelle_suchen` makes its own: it writes two generated WAVs (a kick track and a hat track, `quelle_wav`) into a folder of the tour
+output, registers the folder as a library source, prepares both tracks in the workshop and loads the one a pass needs on place C (pad/1). The main lane holds the last pass (hats in both bars). `comp_waehlen` then takes bar 1 from the kick take, and the
 export of the main lane has to show it: low band over high band (`rel`) is high in bar 1 and low in bar 2. Undo restores the lane, redo the comp.
 The step is wired into `j3.schritte` by the slice wiring task, not here.
 """
+import array
 import contextlib
+import math
+import os
+import random
 import time
+import wave
+from pathlib import Path
 
 from tour import j3 as J3
 
@@ -39,10 +46,121 @@ class Quelle:
         raise NotImplementedError
 
 
-def quelle_suchen(t, hand):
-    """The sound source for the two passes, or None. Nothing qualifies today: erz/1..3, erz/5..7 are Strudel streams (live container only, POST /strudel is
-    refused in a production project), pad/1 and pad/2 hear a deck player (needs a library track, the tour library is empty). The tests replace this."""
+RATE = 48000
+QUELL_TEMPO = 120                      # tempo the generated tracks are written at
+QUELL_TAKTE = 16                       # bars per generated track: longer than a pass plus the lead-in bar plus the wait for the next bar
+KICK_HZ, KICK_S = 55.0, 0.25           # kick: decaying sine
+HAT_S = 0.05                           # hat: differenced noise burst
+PLATZ = 3                              # place C = deck 3 = the container strip pad/1
+EINGANG = {"art": "intern", "name": "pad/1"}
+KATALOG_FRIST_S = 120
+VORBEREITEN_FRIST_S = 200
+
+
+class QuelleFehler(Exception):
+    """The source could not be made: the step goes red with this text (it is a defect, not a missing dependency)."""
+
+
+def quelle_wav(art, takte=QUELL_TAKTE, tempo=QUELL_TEMPO, rate=RATE):
+    """Pure: the samples (mono floats) of the generated track. KICK puts a kick on every beat, HAT a closed hat on every eighth note; `takte` bars at `tempo`."""
+    beat = int(round(rate * 60.0 / tempo))
+    n = takte * 4 * beat
+    x = [0.0] * n
+    if art == KICK:
+        burst = [0.9 * math.sin(2 * math.pi * KICK_HZ * i / rate) * math.exp(-i / rate * 18) for i in range(int(rate * KICK_S))]
+        schritt = beat
+    else:
+        rng = random.Random(3)
+        roh = [rng.uniform(-1, 1) for _ in range(int(rate * HAT_S) + 1)]
+        burst = [(roh[i + 1] - roh[i]) * 0.5 * math.exp(-i / rate * 120) for i in range(len(roh) - 1)]
+        schritt = beat // 2
+    for a in range(0, n, schritt):
+        for i, v in enumerate(burst[:n - a]):
+            x[a + i] += v
+    return x
+
+
+def schreibe_quelle(pfad, art, **kw):
+    """Writes `quelle_wav` as a 16-bit stereo WAV."""
+    x = quelle_wav(art, **kw)
+    pcm = array.array("h")
+    for v in x:
+        q = max(-32767, min(32767, int(v * 32767)))
+        pcm.extend((q, q))
+    with wave.open(str(pfad), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(kw.get("rate", RATE))
+        w.writeframes(pcm.tobytes())
+
+
+class PadQuelle(Quelle):
+    """The container player of place C: a pass loads the track of its sound on deck 3 and starts it on the next bar (the deck is closed: the recording
+    input taps the player, the fader stays down)."""
+    eingang = EINGANG
+
+    def __init__(self, hand, material):
+        self.hand, self.material = hand, material           # material: {KICK: id, HAT: id} of the prepared tracks
+
+    def spiele(self, art):
+        self.still()
+        r = self.hand.rufe("laden", {"deck": PLATZ, "material_id": self.material[art]})
+        if r.get("_fehler"):
+            raise QuelleFehler(f"laden refused: {r.get('grund') or r.get('fehler') or r}")
+        r = self.hand.rufe("deck_start", {"deck": PLATZ, "ab": "takt"})
+        if r.get("_fehler"):
+            raise QuelleFehler(f"deck_start refused: {r.get('grund') or r.get('fehler') or r}")
+
+    def still(self):
+        self.hand.rufe("deck_stopp", {"deck": PLATZ}, erwartet={"deck_leer", "nicht_laeuft", "deck_steht"})
+
+
+def _ruht(t):
+    a = t.ruf("GET", "/bibliothek/stand")
+    j = a.j or {}
+    bau = j.get("letzter_bau") or {}
+    return a.code == 200 and j.get("phase") == "ruht" and bau.get("rc") == 0 and bau.get("dateien") is not None
+
+
+def _treffer(t, art, ordner):
+    """The catalogue row of a generated track: its material_id. Read from the page's catalogue browse (`/stoebern?typ=track`), like j1 does:
+    the hand tool `bibliothek` searches the mediathek, which a test instance does not have (503 mediathek_fehlt)."""
+    a = t.ruf("GET", "/stoebern?typ=track&limit=200")
+    if a.code != 200 or not isinstance(a.j, dict):
+        return None
+    wurzel = os.path.realpath(str(ordner))
+    for e in a.j.get("treffer") or []:
+        if os.path.realpath(e.get("ordner") or "") == wurzel and e.get("name") == f"takequelle_{art}":
+            return e.get("material_id")
     return None
+
+
+def quelle_suchen(t, hand):
+    """The sound source for the two passes: two generated tracks in the tour library, prepared by the workshop and played by place C (pad/1).
+    Raises QuelleFehler when a step of that road fails (the step goes red: the road is what the row proves). The tests replace this function."""
+    ordner = Path(t.ausgabe) / "take_quelle"
+    ordner.mkdir(parents=True, exist_ok=True)
+    for art in (KICK, HAT):
+        schreibe_quelle(ordner / f"takequelle_{art}.wav", art)
+    a = t.ruf("POST", "/bibliothek/quellen/dazu", {"pfad": str(ordner), "typ": "track"})
+    if not a.ok:
+        raise QuelleFehler(f"the library refused the folder (code {a.code})")
+    if not t.warte_bis(lambda: _ruht(t), KATALOG_FRIST_S, "the catalogue at rest"):
+        raise QuelleFehler(f"the catalogue did not reach rest within {KATALOG_FRIST_S} s")
+    material = {}
+    for art in (KICK, HAT):
+        mid = _treffer(t, art, ordner)
+        if not mid:
+            raise QuelleFehler(f"the library does not list the generated {art} track")
+        v = hand.rufe("vorbereiten", {"material_id": mid}, timeout=VORBEREITEN_FRIST_S)
+        if v.get("_fehler") or v.get("status") not in ("neu", "vorhanden"):
+            raise QuelleFehler(f"the workshop did not prepare the {art} track: {v.get('status') or v.get('grund') or v}")
+        b = hand.rufe("bestand", {"suche": "takequelle", "max": 50}).get("eintraege") or []
+        eig = next((e.get("material_id") for e in b if art in str(e.get("titel") or "").lower()), None)
+        if not eig:
+            raise QuelleFehler(f"the prepared {art} track is not in the loadable stock")
+        material[art] = eig
+    return PadQuelle(hand, material)
 
 
 def _voll(t, spur_id):
@@ -91,7 +209,11 @@ def _rel(takt):
 
 def take(t, hand, z):
     with t.schritt("j3.take", "two takes over the same bars, comp one bar from each, audition, undo: the export plays the comp"):
-        quelle = quelle_suchen(t, hand)
+        try:
+            quelle = quelle_suchen(t, hand)
+        except QuelleFehler as e:
+            t.rot("quelle_nicht_gebaut", text=str(e))
+            return
         if quelle is None:
             t.skip("no sound source a production project can record: Strudel streams sit in the live container (POST /strudel is refused with "
                    "kein_liveprojekt) and the container players need a library track, the tour library is empty",
@@ -100,6 +222,8 @@ def take(t, hand, z):
             return
         try:
             _durchlauf(t, hand, quelle)
+        except QuelleFehler as e:
+            t.rot("quelle_nicht_gebaut", text=str(e))
         finally:
             with contextlib.suppress(Exception):
                 hand.rufe("proj_transport", {"aktion": "stopp"})

@@ -182,3 +182,13 @@
 #werkbank .w-such-zeile { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; box-sizing: border-box; font-size: 12px; border-bottom: 1px solid var(--line); }
 #werkbank .w-such-name { flex: 0 1 40%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #werkbank .w-such-info { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: 11px; }
+/* Instrument MAP window (instrument_map.js): prefix w-ik- */
+#werkbank .w-fenster[data-fenster-id^="map:"] .w-fenster-koerper { width: 640px; max-width: 100%; box-sizing: border-box; padding: 8px; }
+#werkbank .w-ik-kopf { font-size: 11px; color: var(--dim); margin-bottom: 6px; }
+#werkbank .w-ik-raster, #werkbank .w-ik-streifen { display: block; max-width: 100%; border: 1px solid var(--line); background: var(--panel2); }
+#werkbank .w-ik-raster { height: 220px; cursor: pointer; }
+#werkbank .w-ik-streifen { height: 28px; border-top: 0; }
+#werkbank .w-ik-detail { min-height: 16px; margin-top: 6px; font-size: 12px; }
+#werkbank .w-ik-lese, #werkbank .w-ik-fehler { padding: 8px; font-size: 12px; color: var(--dim); }
+#werkbank .w-ik-welle { margin-top: 6px; }
+#werkbank .w-ik-wellenflaeche { display: block; max-width: 100%; height: 90px; border: 1px solid var(--line); }

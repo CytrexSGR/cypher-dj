@@ -80,6 +80,7 @@ test('chain values of a track without a stage: all sections off', () => {
   assert.deepEqual(kettenVonSpur(spur()), {
     akkord: 'aus', akkordText: '', skalaAn: false, skalaQuelle: 'eigene', grundton: 0, skala: 'minor',
     velAn: false, kurve: 0, zufall: 0, fest: 0, chanceAn: false, chance: 100, saat: 0,
+    grooveAn: false, swing: 50, grooveRaster: '1/16', humanise: 0,
   });
 });
 test('every chord preset gives its intervals and is accepted by the project check', () => {
@@ -146,4 +147,37 @@ test('a gesture on one section keeps the stages of the others (all sections at o
   assert.deepEqual(m, { ...alle, chance: 50 });
   assert.equal(midiStufeFehler(m), null);
   assert.deepEqual(koerper('s1', stufeVonSpur(s), s.midi).midi, alle);   // arp-only values leave the chain stages as they are
+});
+
+// --- Groove section ---
+test('groove: a track without a stage reads Groove off with 50 / 1/16 / 0', () => {
+  const k = kettenVonSpur(spur());
+  assert.deepEqual([k.grooveAn, k.swing, k.grooveRaster, k.humanise], [false, 50, '1/16', 0]);
+  const g = kettenVonSpur(spur({ groove: { swing: 62, raster: '1/8', humanise: 7 } }));
+  assert.deepEqual([g.grooveAn, g.swing, g.grooveRaster, g.humanise], [true, 62, '1/8', 7]);
+});
+test('groove: switching on sends the defaults and keeps the other sections', () => {
+  assert.deepEqual(gehe(koerper('s1', ketteW(spur(), { grooveAn: true }), null)), { groove: { swing: 50, raster: '1/16', humanise: 0 } });
+  const s = spur({ chance: 70, arp: ARP });
+  assert.deepEqual(gehe(koerper('s1', ketteW(s, { grooveAn: true }), s.midi)), { arp: ARP, chance: 70, groove: { swing: 50, raster: '1/16', humanise: 0 } });
+});
+test('groove: Swing 66, Grid 1/8, clamps 49 -> 50, 80 -> 75, Humanise 25 -> 20', () => {
+  assert.equal(gehe(koerper('s1', ketteW(spur(), { grooveAn: true, swing: 66 }), null)).groove.swing, 66);
+  assert.equal(gehe(koerper('s1', ketteW(spur(), { grooveAn: true, grooveRaster: '1/8' }), null)).groove.raster, '1/8');
+  assert.equal(koerper('s1', ketteW(spur(), { grooveAn: true, swing: 49 }), null).midi.groove.swing, 50);
+  assert.equal(koerper('s1', ketteW(spur(), { grooveAn: true, swing: 80 }), null).midi.groove.swing, 75);
+  assert.equal(koerper('s1', ketteW(spur(), { grooveAn: true, humanise: 25 }), null).midi.groove.humanise, 20);
+  assert.equal(koerper('s1', ketteW(spur(), { grooveAn: true, grooveRaster: 'x' }), null).midi.groove.raster, '1/16');
+});
+test('groove: Off removes groove; as the only stage it sends midi: null; other stages stay', () => {
+  const s = spur({ groove: { swing: 66, raster: '1/16', humanise: 3 } });
+  assert.equal(koerper('s1', ketteW(s, { grooveAn: false }), s.midi).midi, null);
+  const t = spur({ groove: { swing: 66, raster: '1/16', humanise: 3 }, chance: 40 });
+  assert.deepEqual(gehe(koerper('s1', ketteW(t, { grooveAn: false }), t.midi)), { chance: 40 });
+});
+test('groove: a gesture on another section keeps the groove stage', () => {
+  const alle = { arp: ARP, akkord: { intervalle: [4, 7] }, chance: 80, groove: { swing: 58, raster: '1/8', humanise: 9 }, saat: 9 };
+  const s = spur(alle);
+  assert.deepEqual(gehe(koerper('s1', ketteW(s, { chance: 50 }), s.midi)), { ...alle, chance: 50 });
+  assert.deepEqual(koerper('s1', stufeVonSpur(s), s.midi).midi, alle);
 });

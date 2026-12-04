@@ -350,6 +350,7 @@ FALL(steuermakro_laedt_ziele_mit_eigenem_bereich) {
       {makro(R"({"ziel":"deck/1/filter","von":0,"bis":1,"kurve":1})"), FehlerArt::feld_unbekannt},
       {makro(""), FehlerArt::feld_typ},                                // no target
       {makro(zwei, "steuermakro/1", "relativ\",\"kodierung\":\"versatz64"), FehlerArt::falsche_art},
+      {makro(zwei, "steuermakro/1", "taste"), FehlerArt::falsche_art},   // a key on a macro target: "steuermakro only absolut"
       {makro(zwei, "steuermakro/33"), FehlerArt::unbekanntes_ziel},
       {makro(zwei, "steuermakro/0"), FehlerArt::unbekanntes_ziel},
       {makro(zwei, "steuermakro/01"), FehlerArt::unbekanntes_ziel},

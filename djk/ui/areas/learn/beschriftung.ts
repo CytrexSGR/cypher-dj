@@ -62,13 +62,13 @@ export function rackMakroVon(
 const graphKnopf = (graph: string, nr: string): string | null => (graph ? findeGraph(graph)?.regler_namen?.[nr] : undefined) || null;
 
 /** The knob name and track name of a spur/<slot>/bk/<k> path, or null (not such a path, no project, no such slot, no graph or name). */
-function spurKnopf(ctx: Kontext, pfad: string): { knopf: string; spur: string } | null {
+function spurKnopf(ctx: Kontext, pfad: string): { knopf: string; spur: string; nr: number } | null {
   const m = SPUR_KNOPF.exec(pfad);
   if (!m) return null;
   const spur = spurVonSlot(ctx, Number(m[1]));
   const g = spur?.geraet;
   const knopf = spur && g?.art === 'intern' && g.name === 'bk' ? graphKnopf(g.graph, m[2]) : null;
-  return spur && knopf ? { knopf, spur: spur.name } : null;
+  return spur && knopf ? { knopf, spur: spur.name, nr: spur.nr } : null;
 }
 
 /** The graph name and knob number a Baukasten knob path points at (<channel>/bk/<n> via the graph loaded on the channel, spur/<slot>/bk/<k> via the slot's track), or null. */
@@ -125,8 +125,10 @@ export function beschriftung(ctx: Kontext, pfad: string): string {
 
 /** What a controller display shows for a learned target (it holds 18 characters): a knob of a graph by its parameter name alone ("Cutoff", the graph name
  *  would eat most of the 18); every other row keeps a short owner first ("G1 Level", "R2 Level", "Master Level", "T5 Cutoff"), so rows of different
- *  strips, tracks or racks do not read the same. null where the target has no such name (the path stays the text). */
-export function anzeigeName(ctx: Kontext, pfad: string): string | null {
+ *  strips, tracks or racks do not read the same. A knob row of a Baukasten track gets the owner "T<nr>" too, unless its track is the card in front of the place
+ *  (`vorn`: the base of that card, "spur/<slot>/bk/"; null or absent: no card in front, so every track row carries its owner). null where the target has no
+ *  such name (the path stays the text). */
+export function anzeigeName(ctx: Kontext, pfad: string, vorn: string | null = null): string | null {
   if (blendName(pfad)) return null;
   const sz = streifenZeileVon(ctx, pfad);
   if (sz) return mitBesitzer(sz.kurz, sz.label);
@@ -135,7 +137,7 @@ export function anzeigeName(ctx: Kontext, pfad: string): string | null {
   const iz = insertZeileVon(ctx, pfad);
   if (iz) return mitBesitzer(iz.kurz, insertAnzeige(iz));
   const s = spurKnopf(ctx, pfad);
-  if (s) return s.knopf;
+  if (s) return vorn !== null && pfad.startsWith(vorn) ? s.knopf : mitBesitzer(`T${s.nr}`, s.knopf);
   return /^(.+)\/bk\/\d+$/.test(pfad) && !SPUR_KNOPF.test(pfad) ? knopfName(ctx, pfad) : null;
 }
 

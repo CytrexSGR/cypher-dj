@@ -212,11 +212,11 @@ test('a fifth return is routing_grenze; no Cypher Modular stage left for the del
   let p = mitDeck(1);
   for (let i = 0; i < MAX_RETURNS; i++) p = lauf(p, { befehl: 'return_neu' });
   assert.equal(fehler(p, send(p.spuren[0].id, 'hall', -6)).grund, 'routing_grenze');
-  // a project with 8 Baukasten stages on a track: the delay return cannot take a stage
+  // a project with 16 Baukasten stages on tracks: the delay return cannot take a stage
   let q = mitDeck(1);
   q = lauf(q, { befehl: 'spur_neu', art: 'audio', name: 'Plain' });
   const plain = q.spuren[4].id;
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 16; i++) {
     if (i % 5 === 0 && i > 0) q = lauf(q, { befehl: 'spur_neu', art: 'audio', name: `P${i}` });
     const t = q.spuren[q.spuren.length - 1];
     q = lauf(q, { befehl: 'insert_setzen', strang_id: t.id, pos: (t.inserts ?? []).length, art: 'bk', graph: 'fx-crunch' });
@@ -298,16 +298,20 @@ test('loopdeck_effekt an switches the slot; no slot, both fields, no field, a pl
   assert.equal(fehler(p, fx(id, { graph: 'x', extra: 1 })).grund, 'argument_unbekannt');
 });
 
-test('loopdeck_effekt: the ninth Cypher Modular stage of the project is ins_voll, a full chain is kette_voll', () => {
+test('loopdeck_effekt: the 17th Cypher Modular stage of the project is ins_voll, a full chain is kette_voll', () => {
   let q = lauf(mitDeck(1), { befehl: 'loopdeck_neu', platz: 2 });
   const ids = q.spuren.filter((s) => s.zellen).map((s) => s.id);
   for (let i = 0; i < 8; i++) q = lauf(q, fx(ids[i], { graph: 'fx-crunch' }));
-  assert.equal(q.spuren.filter((s) => s.zellen).flatMap(bkStufen).length, 8);
+  for (let i = 0; i < 8; i++) {   // the other eight stages of the pool of 16 on production tracks
+    q = lauf(q, { befehl: 'spur_neu', art: 'audio', name: `Q${i}` });
+    q = lauf(q, { befehl: 'insert_setzen', strang_id: q.spuren[q.spuren.length - 1].id, pos: 0, art: 'bk', graph: 'fx-crunch' });
+  }
+  assert.equal([...q.spuren].flatMap(bkStufen).length, 16);
   q = lauf(q, fx(ids[0], { graph: 'fx-remix' }));   // a replace in a full pool still works
   assert.equal(bkStufen(q.spuren.find((x) => x.id === ids[0]))[0].graph, 'fx-remix');
-  // fill the pool with eight stages on the production tracks, then the deck track gets ins_voll
+  // fill the pool with sixteen stages on the production tracks, then the deck track gets ins_voll
   let r = mitDeck(1);
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 16; i++) {
     r = lauf(r, { befehl: 'spur_neu', art: 'audio', name: `P${i}` });
     const t = r.spuren[r.spuren.length - 1];
     r = lauf(r, { befehl: 'insert_setzen', strang_id: t.id, pos: 0, art: 'bk', graph: 'fx-crunch' });

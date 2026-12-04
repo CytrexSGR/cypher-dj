@@ -232,3 +232,14 @@ test('S4: an edge that spans a layer does not run through a foreign node (DELAY 
     for (const p of pfadPunkte(pfade[i])) for (const b of boxen) if (b.id !== e.von && b.id !== e.nach) assert.ok(!innen(p, b), `${e.von}->${e.nach} runs through ${b.id}`);
   });
 });
+
+test('two edges between the same nodes are drawn side by side, a single edge keeps its path', () => {
+  const kn = [{ id: 'ein', art: 'eingang', name: 'ein' }, { id: 'echo', art: 'delay', name: 'echo' }, { id: 'aus', art: 'ausgang', name: 'aus' }];
+  const pfade = (kanten) => [...svgText({ ebene: 'block', knoten: kn, kanten }, {}).svg.matchAll(/<path class="g-kante[^"]*" d="([^"]+)"/g)].map((m) => m[1]);
+  const E = { von: 'ein', nach: 'echo', art: 'signal' }, F = { von: 'echo', nach: 'aus', art: 'signal' };
+  const doppelt = pfade([E, E, F]);
+  assert.equal(doppelt.length, 3);
+  assert.notEqual(doppelt[0], doppelt[1], 'parallel edges do not lie on each other');
+  assert.equal(new Set(doppelt).size, 3);
+  assert.equal(doppelt[2], pfade([E, F])[1], 'a single edge keeps its path');
+});

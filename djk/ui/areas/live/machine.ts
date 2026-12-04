@@ -65,6 +65,7 @@ import {
 } from '../../project/model.ts';
 import { TYP_WORT } from '../../project/machine_arrangement.ts';
 import { artenVon } from '../../project/machine_kind.ts';
+import type { StartLauf } from '../../project/machine_render.ts';
 import { maschineAlsModul, maschineInsLive, type BefehlsKontext } from '../../project/machine_module.ts';
 import { aendereStand, StandFehler } from '../../project/state.ts';
 import { BefehlFehler } from '../../project/commands.ts';
@@ -411,6 +412,18 @@ export class MaschinenBereich {
     for (const n of PLAETZE) j[String(n) as '1' | '2' | '3' | '4'] = p ? this.eintrag(p, n) : null;
     if (p?.werkbank && !p.live) j.modul = true;
     return { code: 200, j };
+  }
+
+  // Machine offline render (spec R1): what place 1 of the open workbench module runs now, for the playback the session writes. The chain and its position
+  // from the chain state, else the pattern a track of the machine plays (launch mirror); null when the open project is no module or nothing runs.
+  modulLauf(): StartLauf | null {
+    const p = this.zugang.offen()?.projekt;
+    const e = p?.werkbank && !p.live ? maschineAm(p, 1) : null;
+    if (!e) return null;
+    const k = this.ketten.stand(1).maschine;
+    const spielt = e.spuren.map((s) => this.spiegel.get(s.id)).find((x) => x && x.zelle > 0);
+    if (!spielt) return null;
+    return k ? { kette: [...k.muster], pos: k.pos } : { muster: spielt.zelle };
   }
 
   // --- launches (runtime only, no model write) ------------------------------------------------------------------------------------------------

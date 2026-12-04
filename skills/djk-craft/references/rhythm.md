@@ -69,18 +69,39 @@ may run into the next kick.
 s("hh*16").velocity("[0.6 0.35 0.9 0.35]*4")
 ```
 
+A velocity ladder over four bars, with a second hat layer under it: another sample of the bank (`hh:2`, which needs a kit with at least three hat sounds, see the Pitfall), at about 55 per
+cent of the first layer's level, both swung on the odd sixteenths (122 BPM, `late(0.01)` is about 20 ms):
+
+```strudel
+// kit
+// bars: 4
+stack(
+  s("hh*16").late("[0 0.01]*8").velocity("<[0.34 0.18 0.5 0.2]*4 [0.3 0.16 0.46 0.18]*4 [0.36 0.2 0.54 0.22]*4 [0.44 0.26 0.66 0.26]*4>"),
+  s("hh:2*16").late("[0 0.01]*8").velocity("<[0.18 0.1 0.28 0.1]*4 [0.2 0.12 0.3 0.12]*4 [0.23 0.14 0.33 0.14]*4 [0.3 0.18 0.42 0.18]*4>")
+)
+```
+
+Played in a live session, not measured. Each bar has its own four values (a ladder, never random), the loud step is the third
+sixteenth, and the last bar is the highest, so the four bars lean into the next phrase.
+
 **Why it works:** Sixteen hits at one level are a ruler. A repeating accent figure (here the third sixteenth of each beat is
 the loud one, which is the offbeat eighth) gives the hat a shape of its own. Use at least three different levels; two levels
 only sounds like a toggle.
 
 **Vary:** Next section: a two-bar version `.velocity("<[0.6 0.35 0.9 0.35]*4 [0.5 0.35 0.9 0.5]*4>")`. Thin it out by writing
-rests (`[hh hh ~ hh]*4`). Layer a second hat loop of another figure so the hats change inside the bar. For tension, raise the
-quiet steps instead of the loud ones.
+rests (`[hh hh ~ hh]*4`). Layer a second hat loop so the hats change inside the bar: another sample of the bank (`hh:2`),
+lower in level, with its own ladder and the same swing as the first layer (a different swing on each layer sounds sloppy,
+R6; R18 is the one deliberate exception). For tension, raise the quiet steps instead of the loud ones.
 
 **Check:** Read the pattern back from `jam {}`: three or more different values. Listen for a figure that repeats so evenly that
 the ear stops hearing it; change one step every four or eight bars.
 
 **Pitfall:** Random velocity in every step. The clip keeps 16 bars of it and then repeats them exactly (see R13), so it sounds like a mistake that comes back.
+The second layer has a trap too: the sample index wraps around the bank, so in a kit with only one or two hat sounds `hh:2`
+plays `hh:0` again and the layer doubles the first one. Both kits shipped with the studio (`starter` and `starter-808`)
+have exactly two hat sounds, so there `hh:2` is `hh:0`; use `hh:1` for the second layer, or load a kit with more hats.
+`kits` lists only the pads and `proj_kits` only the total number of sounds, so neither gives the hat count: listen to
+`hh:0`, `hh:1` and `hh:2` one after the other and check that they differ.
 
 ## R4: Clap or snare on 2 and 4, and the variants
 
@@ -152,7 +173,8 @@ stack(
 (a sixteenth is 0.0625 of a bar), which is about 58 percent swing. The kick and the offbeat eighths stay on the grid, so the
 pulse holds while the hat leans.
 
-**Vary:** Start around the values in this table, then trust the ear. Every swung part gets the same amount.
+**Vary:** Start around the values in this table, then trust the ear. Every swung part gets the same amount (R18 is the one
+deliberate exception, a laid-back backbeat with the kick fixed).
 
 | Feel | Swing | `late` per bar |
 |---|---|---|
@@ -174,7 +196,8 @@ push and feel urgent. Name the shift in ms when you report it, so the human can 
 **Check:** Timing does not show in `spektrum` or `pegel`, so read the text: the swung steps are 2, 4, 6 and so on, the kick
 steps unchanged. Listen to whether hats and any shaker agree with each other, and say what you changed.
 
-**Pitfall:** Swinging the kick, or swinging each part by a different amount. The loop then feels sloppy, not loose.
+**Pitfall:** Swinging the kick, or swinging each part by a different amount without a plan (R18 does it on purpose, with the
+kick fixed and the late hits quiet). The loop then feels sloppy, not loose.
 
 ## R7: Syncopation and Euclidean percussion
 
@@ -294,7 +317,23 @@ stack(
 )
 ```
 
-**Why it works:** Something small happens every four bars and something larger every eight. Here bar 4 loses its last kick and
+The same idea as a cycle of eight bars: seven equal bars and one that differs (`!7`), written once per layer, so each layer
+has its own fill in bar 8 and nothing is copied seven times:
+
+```strudel
+// kit
+// bars: 8
+stack(
+  s("<bd*4!7 [bd bd bd [bd bd]]>"),
+  s("<[~ oh]*4!3 [~ oh ~ oh ~ oh ~ [oh oh]] [~ oh]*4!4>").velocity(0.5),
+  s("<~!7 [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ rim ~ rim rim]>").velocity("<0.35!7 0.5>")
+)
+```
+
+Played in a live session, not measured. The fill in bar 8 is small (a split last kick, an extra open hat, three rims) and the
+rim gets louder in that bar only.
+
+**Why it works:** Something small happens every four bars and something larger every eight. In the first block bar 4 loses its last kick and
 gets a rising snare roll on the fourth beat, and the listener hears the phrase end before it ends. A missing hit is as good a
 marker as an extra one.
 
@@ -483,3 +522,78 @@ third drum once two work; a conga set has three or four.
 of the time is filled. Listen for whether you could hum the figure; if you cannot, it is still a pulse.
 
 **Pitfall:** answering "monotonous" with more notes at the same pitch. That is louder monotony.
+
+## R18: The laid-back backbeat ("hip")
+
+**When:** The human wants it "hip", lazy, behind the beat, with more swagger, or a backbeat on 2 and 4 (R4) sounds upright
+and a few milliseconds early or late is not enough.
+
+**Play:** 134 BPM. The kick stays on the grid and leaves beat 3 empty, the backbeat comes late, and the quiet hits carry the
+most lateness.
+
+```strudel
+// kit
+// bars: 4
+stack(
+  s("bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~").velocity("<0.95 0.9 0.95 0.88>"),
+  s("~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~").late(0.02).velocity(0.78),
+  s("~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ sd ~").late(0.025).velocity(0.22),
+  s("hh*8").late("[0 0.03]*4").velocity("<[0.30 0.14]*4 [0.28 0.13]*4 [0.32 0.15]*4 [0.34 0.16]*4>"),
+  s("~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ rd").late(0.01).velocity(0.18)
+)
+```
+
+Played in a live session, not measured. In milliseconds (bars times 240000 divided by BPM, computed, not measured): the snare
+0.02 is about 36 ms, the ghost snare 0.025 about 45 ms, every second hat 0.03 about 54 ms, the ride 0.01 about 18 ms.
+
+**Why it works:** Kick on steps 1 and 11, so there is nothing on beat 3 and the second half of the bar leans on the late
+snare on step 13. This is a deliberate exception to the equal swing of R6, and its hat shift (0.03) is above the R6 table (up to 0.02). Each voice is late by a different amount, but never the kick: the grid stays in the kick, and the ear
+measures the lateness against it. The lateness sits mostly where the level is low (ghost at 0.22, the late hats at about
+half the level of the early ones), so it reads as a lean and not as a flam.
+
+**Vary:** Narrower: snare `late(0.01)`, hats `late("[0 0.015]*4")`. Wider only while the kick stays dead on the grid. Keep the
+bass in long notes (the scene wrote 12 steps and 4 steps per bar) and let the stab or chord layer take the offbeats; a busy
+bass fights a late snare.
+
+**Check:** Read the text: the kick has no `late`, the snare steps are 5 and 13, the ghost is step 15 and quiet. Say the shifts
+in ms when you report them. Listen for whether the late snare still feels like a snare on 2 and 4; if it sounds like a
+flam, take 0.005 off.
+
+**Pitfall:** Every voice late by the same amount, kick included. Then the whole loop only moves, nothing leans. R4 says more than
+a few tens of milliseconds sounds like a mistake: here the snare and hats go past that on purpose, which only works with the
+kick fixed and the late hits quiet. One session, one ear: whether this is "hip" for this human is theirs to say.
+
+## R19: Length is part of the groove, not only level
+
+**When:** A bass or stab line has the right notes and the right places and still sounds like a keyboard demo, or all notes
+are equally long and equally round.
+
+**Play:** Vary the note length (`clip`) inside the bar, the way a hat varies its velocity: one figure over four bars, and a
+length ladder that shortens bar by bar.
+
+```strudel
+// key: G:minor
+// bars: 4
+n(cat(
+  "~ ~ 0 ~ ~ ~ 0 ~ ~ ~ ~ ~ ~ ~ ~ ~",
+  "~ ~ 3 ~ ~ ~ 3 ~ ~ 3 ~ ~ ~ ~ ~ ~",
+  "~ ~ 5 ~ ~ 5 ~ ~ 5 ~ ~ 5 ~ ~ ~ ~",
+  "~ ~ ~ ~ ~ ~ ~ ~ ~ ~ 6 ~ ~ 6 6 ~"
+)).scale("G1:minor").clip("0.7 0.6 0.45 0.5")
+```
+
+Played in a live session, not measured. The four values of `clip` are per beat: the first beat rings longest, the third is
+the shortest.
+
+**Why it works:** Level is one thing the ear hears, length is another. A short note leaves a gap, and the gaps give the line
+its own rhythm on top of the written one. Notes that all ring into each other (`clip(1)`) are right for a long bass (`bass.md`), and wrong for a stab. The stab is the usual place: `clip(0.18)` for a skank, `0.25` to `0.5` for a dub chord,
+`0.4` for a drum and bass stab, each with its own hit pattern (G3, G13, G14).
+
+**Vary:** Place the hits with `struct` and the length with `clip` separately, and let the length change on the bar that also
+changes the hits: `.struct("<[~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~ ~ ~]!7 [~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~ x ~]>").clip("<0.25!3 0.5 0.25!4>")`
+(from the dub techno stab).
+
+**Check:** Read the text back: `clip` values below 1 on the stab and the bass, and at least two different lengths in the
+four bars. Listen for gaps: if two notes still run into each other, the clip is too long.
+
+**Pitfall:** Raising or lowering `gain` to make a note feel shorter. The tail is the same, only quieter; shorten the note.

@@ -44,6 +44,8 @@ export interface LernenBereich extends Bereich {
   controller(): ControllerZeile[]; // every assigned controller place (1..8), empty with a damaged devices file
   loesche(pfad: string): Promise<void>;     // remove the learn assignment (keine_zuordnung 404 when there is none)
   lage(): Record<string, unknown>;          // the state GET /lernen answers
+  /** The controller area tells which card is in front of a place (the base of its rows, null for none): rows of that card keep the bare display name. */
+  setzeVorn(f: ((platz: number) => string | null) | null): void;
   ersetze: LernAblauf['ersetze'];           // controller follow and presets: replace the knob entries (or all learned entries) of a place, one write, one reload per changed place
 }
 
@@ -54,13 +56,14 @@ export function lernenBereich(ctx: BereichKontext, opt: LernenOptionen = {}): Le
   const midiPort = (): string | null => { try { return geraete.lies().midi.port; } catch { return null; } };   // a damaged devices file means: no port known
   const controller = (): ControllerZeile[] => { try { return controllerPlaetze(geraete.lies()); } catch { return []; } };
 
+  let vornVon: ((platz: number) => string | null) | null = null;
   const gemeldet = new Map<string, number>();   // row -> the last value the kern reported (/e/regler), for `wert` of a live-channel knob (value.ts)
 
   const makroListe = (): MakroEintrag[] => speicher.makros().map((m) => ({ ...m, name: m.name ?? `Macro ${m.ziel.split('/')[1]}` }));
   const lage = (): Record<string, unknown> => {
     const s = speicher.lies();
     const extra = opt.seitenziele ? { seitenziele: opt.seitenziele() } : {};   // counters of the page targets, additive
-    return { zuordnungen: s.zuordnungen.map((z) => { const box = boxVon(ctx, z.pfad); const wert = wertVon(ctx, z.pfad, gemeldet); return { ...z, name: beschriftung(ctx, z.pfad), ...(anzeigeName(ctx, z.pfad) === null ? {} : { anzeige: anzeigeName(ctx, z.pfad) }), ...(box === undefined ? {} : { box }), ...(wert === undefined ? {} : { wert }) }; }), wartet: ablauf.lage(), midi: { port: midiPort() }, controller: controller(), datei: s.datei, makros: makroListe(), ...extra };
+    return { zuordnungen: s.zuordnungen.map((z) => { const box = boxVon(ctx, z.pfad); const wert = wertVon(ctx, z.pfad, gemeldet); const anz = anzeigeName(ctx, z.pfad, vornVon?.(z.platz) ?? null); return { ...z, name: beschriftung(ctx, z.pfad), ...(anz === null ? {} : { anzeige: anz }), ...(box === undefined ? {} : { box }), ...(wert === undefined ? {} : { wert }) }; }), wartet: ablauf.lage(), midi: { port: midiPort() }, controller: controller(), datei: s.datei, makros: makroListe(), ...extra };
   };
   const antwort = (e: unknown): { code: number; j: Record<string, unknown> } => {
     if (e instanceof LernFehler) return { code: e.code, j: { fehler: e.grund, text: e.text || grundText(e.grund) } };
@@ -132,6 +135,7 @@ export function lernenBereich(ctx: BereichKontext, opt: LernenOptionen = {}): Le
     controller,
     loesche: (pfad: string) => ablauf.loesche(pfad),
     lage,
+    setzeVorn: (f) => { vornVon = f; },
     ersetze: (platz: number, neu: Neu[], modus?: ErsetzModus, eigeneQuellen?: readonly Neu[], opt?: ErsetzOpt) =>
       ablauf.ersetze(platz, neu, modus, eigeneQuellen, opt),
     routen: () => [

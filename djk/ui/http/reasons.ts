@@ -209,7 +209,7 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   sidechain_spaet: 'that sidechain source is computed after the stage in the block order: a track stage can listen to tracks and DJ inputs only, a group stage to tracks, other groups (pre) and DJ inputs',
   sidechain_zyklus: 'that sidechain source depends on the stage itself (its own strip, a member keyed by its own group, tracks keying each other, the production master, or erz/4)',
   sidechain_quelle: 'that sidechain source is not available in the block of the arrangement (erz/2, erz/3, erz/5 to erz/8 and pad/1, pad/2 are computed after the production mixer)',
-  ins_voll: 'all stages of that kind are in use (160 compressors, 160 EQs, 32 saturators, eight limiters, eight utilities, 16 gates, eight multibands, 32 transient shapers, 16 imagers and eight Cypher Modular effects (bk) at most)',
+  ins_voll: 'all stages of that kind are in use (160 compressors, 160 EQs, 32 saturators, eight limiters, eight utilities, 16 gates, eight multibands, 32 transient shapers, 16 imagers and 16 Cypher Modular effects (bk) at most)',
   host_grenze: 'all four effect hosts are in use: remove a plugin stage before adding another',
   host_fehlt: 'the effect host of that plugin stage is not running or not ready',
   plugin_nicht_ladbar: 'that plugin cannot be loaded (file missing, not an effect, or the class is not in the bundle)',

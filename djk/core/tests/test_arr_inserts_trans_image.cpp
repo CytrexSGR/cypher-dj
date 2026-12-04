@@ -286,7 +286,7 @@ int main() {
     PRUEF((cdj::ins_art(cdj::INS_G_TRANS0 - 1)) == (ArrInsArt::mb));     // negative controls: the neighbours are other kinds
     PRUEF((cdj::ins_art(cdj::INS_G_HOST0)) == (ArrInsArt::host));
     PRUEF((cdj::ins_art(cdj::INS_G_LIM0 - 1)) == (ArrInsArt::saett));
-    PRUEF((cdj::ARR_INS_ALLE) == (456));                 // 160 + 160 + 32 + 8 + 8 + 8 + 16 + 8 + 32 + 16 + 8
+    PRUEF((cdj::ARR_INS_ALLE) == (464));                 // 160 + 160 + 32 + 8 + 8 + 16 + 16 + 8 + 32 + 16 + 8
     PRUEF((cdj::ArrSlotMaske::W) == (8));                // eight mask words (six before)
     // a chain with an eq, a trans and a bild: the delay compensation counts the eq only
     auto q = Audio::sinus(1000, 100.0, 0.1f);

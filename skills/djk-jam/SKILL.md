@@ -45,7 +45,8 @@ jam {start: true}
 
 Instruments are `bk:<graph>` (a Baukasten graph from `graphen`), `kit:<name>` (`proj_kits`), `rb338` and `surge:<patch>` (needs
 its production host: `instrumente {produktion: [1]}`, else `wirt_fehlt`). Track `n` is the next free number or an existing
-one (then only its instrument changes); a ninth track is `spur_voll`.
+one (then only its instrument changes); a ninth track is `spur_voll`. These four are the instrument forms `jam` names; a foreign plugin instrument (tool `plugins`) is the
+device of a production track, so it comes in after the draft (`nach_produktion`, skill `djk-production`).
 
 **Keep to five voices of Baukasten graphs, and count a polyphonic graph as four.** Each graph costs processing time in the
 audio callback: measured on one machine at a block of 256 samples, five monophonic voices use about half of the block time,
@@ -83,6 +84,7 @@ track by hand: ask before you send again with `ueberschreiben: true`.
   These fields play on the live streams only. In a module, set pitch, window, envelope and choke on the sound itself (`kits`, action
   `klang_einstellen`) or cut the sample into pads (`sampler`, skill `djk-production`). A sound with a `tasten` range plays `note` inside it; a
   note outside it is refused with `klang_ausserhalb_tasten`.
+- **No tracker view.** A workbench module refuses it (`tracker_werkbank`). Rows of text come after `nach_produktion`: `tracker` works on the draft.
 - **No `setcps`.** The tempo is the project's: `jam {neu: ..., tempo}` at the start, `proj_aendern` with `tempo_setzen` later.
 - **`room` and `delay` need a send.** A workbench module has no returns of its own, so these two sound only after the track has a send to a
   hall return (`room`) or a delay return (`delay`): with none, the pattern still plays, the field is ignored and the answer says
@@ -179,6 +181,10 @@ jam {nach_produktion: true, szenen: [{szene: "intro", takte: 8}, {szene: "build"
 
 Each scene starts where the one before ended; a plain name gets `takte` bars (call level, default 8), `{szene, takte}` its own (1 to 64). Every section is a marker; the same name repeated in a row is one section. A track a scene does not name keeps its
 previous state. An unknown scene name is `szene_unbekannt` with the name in `detail`.
+
+**The sound as a file.** `mix_aufnahme {aktion: "start", name}` records the master mix of the whole studio to a WAV file and `stopp` ends it; the answer holds `luecken` and `spruenge`,
+and both 0 is a clean take. Use it for a jam the human wants to keep or send, in addition to the draft: the draft keeps the notes, the file keeps what was heard. Everything that sounds
+is on it, so start it when the room should be on the file, and do not start a second one (`mitschnitt_laeuft`).
 
 **Do not open the draft on your own while the music plays.** Opening it with `proj_oeffnen {slug}` switches the project and silences the
 jam. Say that the draft is ready, say that opening it stops the jam, and wait for a word. Then open it.

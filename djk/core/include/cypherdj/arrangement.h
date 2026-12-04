@@ -536,6 +536,8 @@ class Arrangement {
   void note_raus(int spur, ArrSenke* se, int64_t ziel, uint8_t ton, uint8_t vel, bool an, uint64_t schluessel, uint16_t maske = 0) noexcept;
   void stufen_lauf(const Karte& k, int64_t s0, int m) noexcept;
   void stufe_raster(const Karte& k, double rate, int64_t von, int64_t bis, MidiRaster& r, bool lane = false) const noexcept;
+  // groove task 2: the groove pairs of one stage run (arr_notes.cpp)
+  void groove_paare(const Karte& k, double raster, int64_t von, int64_t bis, MidiGroove& g, int64_t swing) const noexcept;
   uint16_t lane_maske_bei(int64_t s) const noexcept;  void lane_frei(MidiRaster& r, int64_t von, int64_t bis) const noexcept;  double lane_beat_bei(int64_t s) const noexcept;   // free arp steps: the mask at the run start and the changes inside it
   void stufen_tauschen(const ArrSnapshot* neu, int64_t s) noexcept;
   bool stufen_ruhig() const noexcept;

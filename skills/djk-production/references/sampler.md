@@ -1,8 +1,9 @@
 # Sampler and kits in production
 
 Read this when a loop or a recording is to be cut into slices, a kit is to be built or tuned, a folder of samples or an SFZ file is to
-become an instrument, or a sound is to be resynthesised. The tools are `sampler` and `kits`; their descriptions hold every argument and
-every refusal. This card says which route to take and what trips an agent up.
+become an instrument, a sound is to be resynthesised, a track is to be printed to audio, a MIDI file is to be imported, files are to be
+handed over, or material is to be found and brought in. The tools are `sampler` and `kits`, then the ones named in the sections below; their descriptions hold
+every argument and every refusal. This card says which route to take and what trips an agent up.
 
 ## Pick the route
 
@@ -53,3 +54,56 @@ every refusal. This card says which route to take and what trips an agent up.
 - `phoenix` runs an analysis of up to 120 s, one at a time (`laeuft_schon` otherwise). The new sound is SOUND 0 of the device; turning MORPH blends
   it into a factory sound. `f0_quelle` in the answer says how the root note was found; `none` means the source is unpitched.
 - Stop Cypher refuses these writes (`ki_gestoppt`): stop and tell the human.
+
+## Printing a track to audio
+
+| You want | Call | Notes |
+|---|---|---|
+| a track, group, return or the master as audio with its chain, fader and pan in it | `proj_resample {strang_id}` | the core plays the strip once in real time and the server records what it sends on; `punkt: "pre"` takes its input before the chain; 1 to 256 beats, by default the loop range |
+| one track or a group as audio without its inserts | `proj_bounce` (`an_ort`, `neue_spur`, `einfuegen`) | rendered offline. `an_ort` (audio tracks only) renders the track before its mixer, so fader and pan are not in the audio; `neue_spur` and `einfuegen` render post-fader like the merge, so the sources' fader and pan are in the audio. A source with an insert chain is refused (`merge_inserts`), one with an active plugin stage too (`host_insert_echtzeit`); `neue_spur` also refuses sources with different sends (`merge_sends`), `einfuegen` has no sends rule |
+| several tracks as one audio track | `proj_zusammenfuehren {spur_ids, von_beat, bis_beat}` | offline, post-fader (the tracks' own faders and pans are in the audio); the tracks must feed the same group, carry the same sends and no inserts (`merge_inserts`); the sources are muted |
+| a Baukasten instrument from a pattern as audio in one call | `proj_strom_aufnehmen {spur, strom, graph, code, takte}` | real time on stream 2 or 3; other armed tracks would be recorded too (`andere_scharf`), disarm them first |
+
+- **Why resample.** `proj_bounce` and `proj_zusammenfuehren` render offline without inserts: a source with an insert chain is refused (`merge_inserts`), and `proj_bounce` also refuses a source with a plugin
+  stage that is on (`host_insert_echtzeit`). `proj_resample` has no such refusal: the plugin stage and the inserts are part of what it records. Use it to fix a kick with its
+  chain, a bus with its compressor, or a track that goes through a plugin.
+- **What it leaves.** The source stays as it was and nothing is muted; the new track `<name> (resampled)` sits below the source (at the end for a group, a return and the master).
+  One undo step; the WAV stays in the project folder after the undo. Mute the source yourself when the audio is to replace it.
+- **Fixed in seconds.** Resample and bounce write audio that a later tempo change does not stretch. Print after the tempo is settled.
+- **Refusals that matter.** `transport_laeuft` (stop it first), `resample_leer` (the strip is silent in the range: muted, empty or its Surge host not playing; no track is made), `zu_gross`
+  over 256 beats (split the range), `beschaeftigt` while a freeze, export, merge, bounce or recording runs.
+- `proj_aufnahme` records onto armed tracks from an internal input (`spur_aendern {arm: true, eingang}`); `aktion stopp` places the takes as one undo step. Read its description
+  before you arm anything: a take replaces the clips that lie where it records.
+
+## MIDI file as a source
+
+`proj_midi_import {pfad, vorschau: true}` reads a `.mid` file (format 0 or 1, at most 8 MiB) and changes nothing. Read the report first: parts with notes, `polyphonie`, the file's tempo
+and meter and what the import leaves out (`ignoriert`: controllers, pitch bend). Then run it without `vorschau`: one instrument track and one clip per MIDI track and channel, the
+project tempo from the file, all in one undo step.
+
+- Channel 10 goes to a kit track on the GM kit `gm`. Every other part gets the RB-338, which plays one note at a time: a part with chords loses notes (hint `midi_mono`).
+  `profil: "poly"` puts the chord parts on Baukasten graphs by GM family (at most eight); `zuordnung {"<track>.<channel>": "rb338" | "kit:<name>" | "bk:<graph>" | "surge" | "keins"}`
+  decides per part.
+- Tempo changes inside the file are counted and not mapped; an empty project takes the first meter of the file when it is n/4, otherwise the project meter stays and the bar lines of
+  the source will not line up. Check `taktart.abweichend` in the report.
+- Notes are exact (ticks to beats). A clip starts on the whole beat before its first note. After the import, work on them like any clip (`proj_noten`, `proj_aendern`).
+
+## Handing files over
+
+`proj_export {}` renders the mix of the loop range and reports `lufs_i`, `lra` and `true_peak_dbtp`. `proj_export_spuren {}` writes a folder with the mix, every unmuted track alone
+(its own fader and pan) and every fed return wet only. Use it when the human wants stems or a mastering engineer needs separate files. Without `abgabe` the files are 48 kHz
+32 bit float WAV; `abgabe {format: "wav" | "flac", bits, rate_hz, dither}` writes every file in that format. The folder is new every time, nothing is overwritten. With a plugin stage on
+(a foreign effect) it is refused with `host_insert_echtzeit`: export the mix with `proj_export`, which captures it in real time. An answer entry with `datei: null` is a muted track; `stumm: true`
+means a file of silence.
+
+## Finding and bringing in material
+
+- `klaenge` finds sounds before you build one (`einsatz` says whether it plays now). `tags {aktion: "suchen"}` narrows by words from its own `vokabular` (`typ:kick`, `charakter:dark`);
+  use it when a text search gives too many hits. `kollektionen` reads named lists of samples and presets that the human or you made.
+- `bibliothek_bauen` builds the sample catalogue (action `bauen` returns at once, `stand` shows the build, `quellen` the registered folders); `dazu {pfad}` registers a folder. Reach for it when
+  a folder of the human's samples should become searchable. `import_datei {pfad}` brings one file in and catalogues it; a path outside the allowed folders is refused (`pfad_ausserhalb`).
+- `module_suchen` finds saved modules and groups; `modul_einsetzen` places one into the open project as one top group (one undo step). A module with sends, inserts, takes, freezes, or host or
+  rack instruments is refused (`modul_nicht_einsetzbar`); too many tracks or groups is `routing_grenze`. `modul_speichern` saves a top group, and a group inside another group is refused.
+- `verwandt {item}` answers what an item was made from and where it is used. Empty lists mean nothing is known, not that nothing exists.
+- `proj_dateien {}` lists the files of the open project and `fehlend` the audio that is gone. `finden {sha256}` copies a file back from the catalogue, `relink {sha256, pfad}` from a path (its
+  hash must match). `aufraeumen {nur_zeigen: true}` first: it moves unused files into the project's `.papierkorb`, it deletes nothing.

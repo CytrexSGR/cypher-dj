@@ -45,6 +45,7 @@
 33.5 proj_auto_envelope.test.mjs
 33.4 proj_resample_route.test.mjs
 33.3 proj_comping_decode.test.mjs
+3.0 sampler_instrument_map_route.test.mjs
 32.1 sampler_instrument_route.test.mjs
 31.9 proj_instrument_host_missing.test.mjs
 31.0 strudel_module_route.test.mjs

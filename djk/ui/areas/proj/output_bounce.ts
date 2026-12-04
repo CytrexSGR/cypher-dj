@@ -32,7 +32,7 @@ export async function zusammenfuehre(ag: Ausgabe, d: Record<string, unknown>): P
   const { von, bis } = ag.pruefeBereich(d, ['spur_ids', 'von_beat', 'bis_beat'], ids);
   const o0 = ag.offen();
   const z = mergePlan(o0.projekt, d, quelle);                                // wirft MergeFehler
-  const belegt = new Set(belegteSpuren(o0.projekt, von, bis).map((s) => s.id));
+  const belegt = new Set(belegteSpuren(o0.projekt, von, bis, ag.zugang.maschinenLauf?.()).map((s) => s.id));
   if (!z.spurIds.some((id) => belegt.has(id))) fehl('merge_leer', 'none of the tracks plays in this range');
   ag.belege({ art: 'merge' });
   let ziel: string | null = null, teil: string | null = null, regler: string | null = null;
@@ -99,7 +99,7 @@ export async function bounce(ag: Ausgabe, d: Record<string, unknown>): Promise<B
   if (ag.arr && ag.arr.status !== 0) fehl('transport_laeuft', 'stop the transport first');
   const z = bouncePlan(o0.projekt, d, quelle);                               // argument_ungueltig, export_bereich and the plan refusals (MergeFehler)
   ag.pruefeBereich({ von_beat: z.von, bis_beat: z.bis }, ['von_beat', 'bis_beat'], z.spurIds);   // audio_fehlt of the sources only
-  const belegt = new Set(belegteSpuren(o0.projekt, z.von, z.bis).map((s) => s.id));
+  const belegt = new Set(belegteSpuren(o0.projekt, z.von, z.bis, ag.zugang.maschinenLauf?.()).map((s) => s.id));
   if (!z.spurIds.some((id) => belegt.has(id))) fehl('merge_leer', 'none of the tracks plays in this range');
   ag.belege({ art: 'bounce' });
   let ziel: string | null = null, teil: string | null = null, regler: string | null = null;

@@ -40,7 +40,9 @@ const STRIP_ZIEL = /^(grp|ret)\/[1-9][0-9]*\/.+$|^pm\/fader$|^master\/(pegel|kle
 /** What ersetzeKnoepfe replaces: 'bk' graph knobs, 'alle' every learned entry, 'folgen' graph knobs, rack macros and effect stage rows (the controller follow). */
 /** `auchWeg`: every entry (target and source) the follow wrote last time; in modus 'folgen' exactly an entry with that target AND that source goes, whatever kind of row
  *  it is. This is the one rule that takes the previous card's rows off the knobs; an entry the human learned by hand has another target or another source and stays. */
-export interface ErsetzOpt { auchWeg?: readonly Neu[] }
+export interface ErsetzOpt { auchWeg?: readonly Neu[]; behalte?: ReadonlyMap<number, readonly Neu[]> }
+/* `behalte` (every modus): what the follow wrote on OTHER places (place -> entries). Such an entry (same target AND same source) stays when `neu` takes its target:
+ *  two following places hold the same rows. A hand-learned entry of another place on that target still goes. */
 export type ErsetzModus = 'bk' | 'alle' | 'folgen';   // a graph knob row: <x>/bk/<k>, spur/<n>/bk/<k>
 // eintraege: the raw entries of all places one after the other (reading only); zuordnungen: the entries the learn flow writes (knob, button, pad) with their place
 export interface Stand { datei: 'fehlt' | 'ok' | 'kaputt'; eintraege: Eintrag[]; zuordnungen: Zuordnung[] }
@@ -49,6 +51,9 @@ interface PlatzStand { datei: 'fehlt' | 'ok' | 'kaputt'; eintraege: Eintrag[] }
 const istObjekt = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 // channel 0 is "any channel" (an entry written by a preset): it is the same source as every channel of that number
 const gleicheQuelle = (e: Eintrag, typ: Typ, kanal: number, nr: number): boolean => { const n = e.nachricht; return istObjekt(n) && n.typ === typ && n.nr === nr && (n.kanal === kanal || n.kanal === 0 || kanal === 0); };
+
+/** The exact identity of a source (type, channel, number): channel 0 is no wildcard here. The follow's memory names the rows it wrote by this identity. */
+const genauQuelle = (e: Eintrag, typ: Typ, kanal: number, nr: number): boolean => { const n = e.nachricht; return istObjekt(n) && n.typ === typ && n.nr === nr && n.kanal === kanal; };
 
 // An entry as the learn flow writes it: a CC "absolut" on a continuous target, a CC or a note "taste" on a switch or deck action. Anything else
 // (relativ, beruehrung, a note "absolut") is not ours and stays out of the list.
@@ -147,7 +152,8 @@ export class LernSpeicher {
       const z = typeof e.ziel === 'string' ? e.ziel : '';
       if (modus === 'alle') return true;
       if (modus === 'folgen') {
-        if (opt.auchWeg?.some((w) => w.pfad === z && gleicheQuelle(e, w.typ ?? 'cc', w.kanal, w.nr))) return true;   // what the follow wrote itself: always
+        if (opt.auchWeg?.some((w) => w.pfad === z && genauQuelle(e, w.typ ?? 'cc', w.kanal, w.nr))) return true;   // what the follow wrote itself: always
+        if (opt.auchWeg?.some((w) => w.pfad === z && gleicheQuelle(e, w.typ ?? 'cc', w.kanal, w.nr))) return false;   // the same CC number on another channel is a hand entry, it stays (C3)
         // fallback for entries the follow wrote before its memory was kept in a file (no memory file yet): by kind of row and by source
         return RACK_ZIEL.test(z) || (INS_ZIEL.test(z) && quelleFolgen(e)) || (BK_ZIEL.test(z) && (neuHatBk || quelleFolgen(e)));
       }
@@ -172,7 +178,7 @@ export class LernSpeicher {
     const geaendert: number[] = [];
     alle.forEach((p, i) => {
       const nr = i + 1;
-      const rest = nr === platz ? eintraegeNeu : p.eintraege.filter((e) => typeof e.ziel !== 'string' || !ziele.has(e.ziel) || (modus === 'folgen' && (RACK_ZIEL.test(e.ziel) || INS_ZIEL.test(e.ziel) || STRIP_ZIEL.test(e.ziel))));
+      const rest = nr === platz ? eintraegeNeu : p.eintraege.filter((e) => typeof e.ziel !== 'string' || !ziele.has(e.ziel) || (modus === 'folgen' && (RACK_ZIEL.test(e.ziel) || INS_ZIEL.test(e.ziel) || STRIP_ZIEL.test(e.ziel))) || (opt.behalte?.get(nr)?.some((w) => w.pfad === e.ziel && genauQuelle(e, w.typ ?? 'cc', w.kanal, w.nr)) ?? false));
       const gleich = rest.length === p.eintraege.length && rest.every((e, k) => JSON.stringify(e) === JSON.stringify(p.eintraege[k]));
       if (gleich) return;
       this.schreibe(nr, rest);

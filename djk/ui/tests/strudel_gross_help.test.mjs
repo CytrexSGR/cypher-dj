@@ -29,6 +29,7 @@ before(async () => {
       'GET /bestand': { j: [] }, 'GET /loops': { j: [] },
       'GET /strudel': () => ({ j: { text: 's("bd*4")', status: { nr: 1 }, autonom: true,
         ziel: attrappe.anrufe.at(-1).url.includes('strom=1') ? 'kit:battery+rec' : null } }),
+      'GET /kits': { j: { kits: [{ name: 'battery', quelle: 'global' }, { name: 'rec', quelle: 'projekt' }] } },
       'GET /kits/klaenge': { j: { name: 'battery', klaenge: [
         { note: 36, name: 'bd:36' },
         { note: 37, name: 'bd:37' },
@@ -103,6 +104,8 @@ test('large view: chips of the kit, a chip click inserts at the cursor (CHANGED)
   hilfe.auffrischeGrossHilfe();
   const chips = q(zeile, '.sg-chips').querySelectorAll('.sg-chip');
   assert.deepEqual(chips.map((c) => c.textContent), ['bd', 'hh']);
+  const ask = attrappe.anrufe.filter((a) => a.url.startsWith('/kits/klaenge')).map((a) => a.url);
+  assert.deepEqual(ask, ['/kits/klaenge?name=battery'], 'a kit that is not a global kit (rec) is not asked: no 404 in the console');
   const f = q(zeile, '.muster-feld');
   f.value = 's("")'; f.selectionStart = 3; f.selectionEnd = 3;
   const von = attrappe.anrufe.length;
