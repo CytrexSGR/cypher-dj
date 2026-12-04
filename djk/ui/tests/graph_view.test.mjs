@@ -269,3 +269,68 @@ test('P3: a back edge (target left of the source) runs above the boxes, inside t
   const oberste = Math.min(...[...boxen.values()].map((b) => b.y));
   assert.ok(Math.min(...punkte.map((p) => p[1])) < oberste, 'the way back leaves the row band above the boxes');
 });
+
+// W24 U6: two parallel back edges shared one lane (the lane offset used |versatz|, equal for both), and the dB label of a back edge sat in the middle of the
+// boxes, on no edge at all
+const rueckAnsicht = (rueck) => {
+  const ids = ['in', 'sum', 'ol', 'nwl', 'hall', 'le', 'out'];
+  const knoten = ids.map((id) => ({ id, art: 'effekt', name: id }));
+  const kette = [['in', 'sum'], ['sum', 'ol'], ['ol', 'hall'], ['sum', 'nwl'], ['nwl', 'hall'], ['hall', 'le'], ['le', 'out']];
+  const kanten = [...kette.map(([von, nach]) => ({ von, nach, art: 'signal' })), ...rueck];
+  const { svg, grenzen } = svgText({ ebene: 'pult', knoten, kanten }, {});
+  const pfade = [...svg.matchAll(/<path class="g-kante[^"]*" d="([^"]+)"/g)].map((m) => m[1]).slice(kette.length);
+  const werte = [...svg.matchAll(/<text class="g-wert" x="([-\d.]+)" y="([-\d.]+)"[^>]*>([^<]+)</g)].map((m) => ({ x: +m[1], y: +m[2], text: m[3] }));
+  return { svg, grenzen, pfade, werte };
+};
+const bahn = (d) => +d.match(/ L[-\d.]+ ([-\d.]+) /)[1];   // the y of the lane: the straight leg of a back edge
+const kreuzt = (p, q) => {   // a proper crossing of two sampled polylines
+  const ccw = (a, b, c) => (c[1] - a[1]) * (b[0] - a[0]) - (b[1] - a[1]) * (c[0] - a[0]);
+  for (let i = 1; i < p.length; i++) for (let j = 1; j < q.length; j++) {
+    const [a, b, c, d] = [p[i - 1], p[i], q[j - 1], q[j]];
+    if (ccw(a, b, c) * ccw(a, b, d) < 0 && ccw(c, d, a) * ccw(c, d, b) < 0) return true;
+  }
+  return false;
+};
+const abstand = (pt, pts) => Math.min(...pts.map((q) => Math.hypot(q[0] - pt.x, q[1] - pt.y)));
+
+test('W24 U6: two parallel back edges run on adjacent lanes on the same side and do not cross', () => {
+  const E = { von: 'le', nach: 'sum', art: 'signal' };
+  const { pfade } = rueckAnsicht([E, E]);
+  assert.equal(pfade.length, 2);
+  const [l0, l1] = pfade.map(bahn);
+  assert.notEqual(l0, l1, 'one lane each');
+  assert.ok(Math.abs(l0 - l1) >= 14 && Math.abs(l0 - l1) <= 20, `adjacent lanes, not far apart: ${l0} and ${l1}`);
+  const [p0, p1] = pfade.map(pfadPunkte);
+  assert.equal(kreuzt(p0, p1), false, 'the two ways do not cross');
+  const drei = rueckAnsicht([E, E, E]).pfade.map(bahn);
+  assert.equal(new Set(drei).size, 3, 'three parallel back edges: three lanes');
+  const p3 = rueckAnsicht([E, E, E]).pfade.map(pfadPunkte);
+  assert.equal(kreuzt(p3[0], p3[1]) || kreuzt(p3[1], p3[2]) || kreuzt(p3[0], p3[2]), false, 'three ways, no crossing');
+});
+
+test('W24 U6: the lanes of parallel back edges stay inside the picture', () => {
+  const E = { von: 'le', nach: 'sum', art: 'signal' };
+  const { pfade, grenzen } = rueckAnsicht([E, E, E]);
+  for (const d of pfade) for (const [x, y] of pfadPunkte(d)) assert.ok(x >= grenzen.x && x <= grenzen.x + grenzen.b && y >= grenzen.y && y <= grenzen.y + grenzen.h, `inside: ${x},${y}`);
+});
+
+test('W24 U6: the dB label of a back edge of kind send sits on its own edge, each of two parallel send edges on its own', () => {
+  const S1 = { von: 'le', nach: 'sum', art: 'send', wert: -6 }, S2 = { von: 'le', nach: 'sum', art: 'send', wert: -12 };
+  const ein = rueckAnsicht([S1]);
+  assert.equal(ein.werte.length, 1);
+  assert.equal(ein.werte[0].text, '-6.0 dB');
+  assert.ok(abstand(ein.werte[0], pfadPunkte(ein.pfade[0])) <= 14, 'the label lies next to its edge');
+  const zwei = rueckAnsicht([S1, S2]);
+  assert.equal(zwei.werte.length, 2);
+  zwei.werte.forEach((w, i) => {
+    const eigen = abstand(w, pfadPunkte(zwei.pfade[i])), fremd = abstand(w, pfadPunkte(zwei.pfade[1 - i]));
+    assert.ok(eigen <= 14, `label ${w.text} lies next to its edge (${eigen})`);
+    assert.ok(eigen < fremd, `label ${w.text} is nearer to its own edge (${eigen}) than to the other (${fremd})`);
+  });
+});
+
+test('W24 U6: a forward send edge keeps its label in the middle of the edge', () => {
+  const { werte } = rueckAnsicht([{ von: 'in', nach: 'out', art: 'send', wert: -3 }]);
+  assert.equal(werte.length, 1);
+  assert.equal(werte[0].text, '-3.0 dB');
+});

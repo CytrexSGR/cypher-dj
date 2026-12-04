@@ -223,7 +223,7 @@ test('page targets: GET /lernen counts forwarded presses as refused, without eff
   press('deck/1/loop', 0);               // a release is ignored
   press('deck/1/loop');                  // no core state of deck 1 yet: the deck route refuses (409)
   let z;
-  for (let i = 0; i < 100; i++) {
+  for (const t0 = Date.now(); Date.now() - t0 < 30000; ) {   // a time cap, not a counted loop: on a starved core 100 x 20 ms ran out before the route answered
     z = (await ruf(url, 'GET', '/lernen')).j.seitenziele;
     if (z.ohne_wirkung === 1 && z.abgelehnt === 1) break;
     await new Promise((r) => setTimeout(r, 20));

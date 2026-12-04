@@ -171,3 +171,14 @@ test('the stylesheet keeps the inputs of the field at their own width inside the
   const css = fs.readFileSync(path.join(PUBLIC, 'style.css'), 'utf8');
   assert.match(css, /\.p-transport \.strom-feld input\s*\{[^}]*width:\s*auto/);
 });
+
+test('W24 U3 in the field of STUDIO, PRODUCTION and TRACKER the Strudel hint has its own line and neither replaces nor squeezes the state line', () => {
+  const css = fs.readFileSync(path.join(PUBLIC, 'style.css'), 'utf8');
+  const regel = (sel) => new RegExp(`${sel.replace(/[.[\]()+:]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+  assert.match(regel('.strom-feld .musterzeile'), /flex-wrap:\s*wrap/, 'the row wraps instead of squeezing');
+  const h = regel('.strom-feld .muster-hinweis');
+  assert.match(h, /flex:\s*1 0 100%/, 'the hint takes a whole line');
+  assert.match(h, /order:\s*9/, 'and sits after the keys');
+  assert.match(css, /\.strom-feld \.muster-hinweis:not\(\[hidden\]\) \+ \.muster-stand \{ display: block; \}/, 'the state line stays where the small deck would hide it');
+  assert.match(css, /\.muster-hinweis:not\(\[hidden\]\) \+ \.muster-stand \{ display: none; \}/, 'the small DJ deck keeps its rule (wave 23)');
+});

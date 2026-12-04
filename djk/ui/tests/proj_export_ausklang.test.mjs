@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { aufbau } from './support/output_setup.mjs';
 import { alsAntwort } from '../areas/proj/output.ts';
+import { protokollZeilen } from './support/protokoll.mjs';
 
 async function ruf(f) { try { return { code: 200, body: await f() }; } catch (e) { return alsAntwort(e); } }
 const mitUmgebung = async (werte, f) => {
@@ -13,7 +14,7 @@ const mitUmgebung = async (werte, f) => {
   try { return await f(); } finally { for (const [k, v] of Object.entries(alt)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
 };
 const protokoll = (a) => path.join(a.tmp, 'render.jsonl');
-const aufrufe = (a) => (fs.existsSync(protokoll(a)) ? fs.readFileSync(protokoll(a), 'utf8').trim().split('\n').map((z) => JSON.parse(z)) : []);
+const aufrufe = (a) => protokollZeilen(protokoll(a));
 const bisVon = (aufruf) => Number(aufruf.argv[aufruf.argv.indexOf('--bis-beat') + 1]);
 
 test('Export: ausklang_beats extends only the end of the render; without it the range stays as before', async (t) => {

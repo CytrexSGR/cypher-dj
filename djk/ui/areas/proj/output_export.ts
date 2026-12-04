@@ -16,7 +16,8 @@ import { AbgabeFehler, abgabeName, abgabeTags, legeAb, leseAbgaben, wandle, type
 import { schreibeWavAusF32Stueckweise } from '../../project/recording.ts';
 import { schreibeSmf, bendGeklemmt, SMF_BEND_MAX } from '../../project/smf.ts';
 import { geraetFx } from '../../devices_parameter.ts';
-import { midiTeile, kanalGeteilt, sicherName, zweistellig as zwei2 } from '../../project/export_midi.ts';
+import { klingendesProjekt } from '../../project/jam_state.ts';
+import { ausgelasseneSpuren, midiTeile, kanalGeteilt, sicherName, zweistellig as zwei2 } from '../../project/export_midi.ts';
 import { spawn } from 'node:child_process';
 import {
   type AbgabeErgebnis, ECHTZEIT_ZUGABE_MS, EXPORT_AUSKLANG_MAX, EXPORT_MAX_BEATS, type ExportAntwort, type ExportMidiAntwort, type
@@ -335,7 +336,9 @@ export async function exportiereMidi(ag: Ausgabe, d: Record<string, unknown>): P
   if (!(von >= 0) || !(bis - von >= 1) || bis - von > EXPORT_MAX_BEATS) {
     fehl('export_bereich', `beat ${von} to ${bis}: the export starts at beat 0 or later and is 1 to ${EXPORT_MAX_BEATS} beats long`);
   }
-  const teile = midiTeile(p, von, bis, geraetFx);
+  // the file holds what plays: a resting jam clip (ruht) has nothing to play, as in the playback translation
+  const kl = klingendesProjekt(p);
+  const teile = midiTeile(kl, von, bis, geraetFx);
   if (!teile.length) fehl('export_leer', 'no unmuted instrument track has a note in this range');
   const ziel = exportOrdnerZiel(path.join(o.ordner, 'export'), o.slug, (ag.opt.jetzt ?? (() => new Date()))());
   try {
@@ -360,7 +363,9 @@ export async function exportiereMidi(ag: Ausgabe, d: Record<string, unknown>): P
     if (kanalGeteilt(teile)) {
       hinweise.push('more parts than MIDI channels: some parts with pitch bend or level events share a channel, so their bends act on each other');
     }
-    return { ordner: ziel, von_beat: von, bis_beat: bis, dateien, ...(hinweise.length ? { hinweise } : {}) };
+    const ausgelassen = ausgelasseneSpuren(kl, teile);
+    return { ordner: ziel, von_beat: von, bis_beat: bis, dateien, ...(ausgelassen.length ? { ausgelassen } : {}), ...(hinweise.length ? { hinweise } : {}),
+      ...mitFluechtig(ziel) };
   } catch (e) { fs.rmSync(ziel, { recursive: true, force: true }); throw e; }
 }
 

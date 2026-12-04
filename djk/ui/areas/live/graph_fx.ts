@@ -200,7 +200,7 @@ export function kernWeg(this: Oberflaeche): KernWeg {
 export function fxRiegel(this: Oberflaeche, a: http.ServerResponse): boolean {
   if (this.quelle() !== 'cypher') return false;
   if (this.kiGestoppt) { this.json(a, 409, { fehler: 'ki_gestoppt' }); return true; }
-  if (!leseMusterStand(this.musterOrdner()).autonom) { this.json(a, 409, { fehler: 'auto_aus' }); return true; }
+  if (!leseMusterStand(this.musterOrdner()).autonom) { this.json(a, 409, { fehler: 'auto_aus', strom: 1, text: autoAusText(1) }); return true; }
   return false;
 }
 // Ohr T18: /k/fx/routing an den Kern; gibt die Kennung zurück

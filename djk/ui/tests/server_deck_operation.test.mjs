@@ -670,7 +670,9 @@ test('Hand T7: cypher darf FX/Strudel nur bei AUTO an und ohne Stop Cypher; Andr
   assert.equal(JSON.parse(fs.readFileSync(path.join(mo, 'strom1.von.json'), 'utf8')).von, 'cypher');
   // AUTO aus (Andreas): cypher → 409 auto_aus, Andreas geht weiter
   assert.equal((await postJson(url, '/strudel/autonom', { an: false })).code, 200);
-  assert.equal((await postJson(url, '/fx', fx1, CYPHER)).j.fehler, 'auto_aus');
+  r = await postJson(url, '/fx', fx1, CYPHER);
+  assert.equal(r.j.fehler, 'auto_aus');
+  assert.match(r.j.text, /only the human can switch it on/, 'the refusal says what to do');
   r = await postJson(url, '/strudel', { text: 's("hh*8")' }, CYPHER);
   assert.equal(r.code, 409); assert.equal(r.j.fehler, 'auto_aus');
   assert.equal((await postJson(url, '/strudel', { text: 's("cp")' })).code, 200);

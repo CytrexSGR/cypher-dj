@@ -54,6 +54,7 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   // destructive: exports into the person's folders
   proj_export: exportiert('renders and writes a file into the person\'s export folder, runs up to 80 minutes'),
   proj_export_spuren: exportiert('renders one file per track into the person\'s export folder'),
+  proj_export_midi: exportiert('writes MIDI files of the parts into the person\'s export folder'),
   // per-aktion (default write unless noted)
   pad: { ...S, aktionen: { loeschen: S } },
   seq: {

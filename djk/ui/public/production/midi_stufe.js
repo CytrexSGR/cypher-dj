@@ -82,11 +82,13 @@ export function koerper(spurId, w, bisher = null) {
 /** Undo step label of a gesture. */
 export const midiStufeLabel = (was) => `${MIDI_STUFE_TEXT.label}: ${was}`;
 
-/** The mark on the closed head of the MIDI FX section: the stages that are on in chain order ('Arp · Chord'), or 'Bypassed' while the chain is off. { text, art }, art 'an' | 'aus' | ''. */
-const STUFEN_MARKE = [['arp', 'Arp'], ['akkord', 'Chord'], ['skala', 'Scale'], ['velocity', 'Velocity'], ['chance', 'Chance'], ['groove', 'Groove']];
+/** The mark on the closed head of the MIDI FX section: the stages that are on in chain order (chord, scale, arp, velocity, chance, groove: 'Chord · Arp'), or 'Bypassed' while the chain is off.
+ *  A groove with swing 50 and humanise 0 changes nothing (the playback leaves it out too) and does not count as on. { text, art }, art 'an' | 'aus' | ''. */
+const STUFEN_MARKE = [['akkord', 'Chord'], ['skala', 'Scale'], ['arp', 'Arp'], ['velocity', 'Velocity'], ['chance', 'Chance'], ['groove', 'Groove']];
+const stufeAn = (m, k) => m[k] !== undefined && (k !== 'groove' || !(m.groove?.swing <= SWING_MIN && !(m.groove?.humanise > 0)));
 export function midiFxMarke(spur) {
   const m = spur?.midi;
-  const an = kannMidiStufe(spur) && m ? STUFEN_MARKE.filter(([k]) => m[k] !== undefined).map(([, t]) => t) : [];
+  const an = kannMidiStufe(spur) && m ? STUFEN_MARKE.filter(([k]) => stufeAn(m, k)).map(([, t]) => t) : [];
   if (!an.length) return { text: '', art: '' };
   return m.aus === true ? { text: 'Bypassed', art: 'aus' } : { text: an.join(' \u00b7 '), art: 'an' };
 }

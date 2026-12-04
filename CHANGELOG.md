@@ -3,6 +3,39 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-04, late night, fortieth update (source only, no new package)
+
+Mostly for the agent that plays: more music it knows how to make, and tools that say what they do. The new cards
+were played on a silent test instance and corrected from the measurements; no human has heard them yet.
+
+**Skills**
+- Four new genre cards in djk-craft: ambient and drone (G15), hip hop with boom bap and trap (G16), pop with verse
+  and chorus (G17), liquid drum and bass (G18). Each names the nearest mix target of `mischung` as a direction.
+- Style pairings (`references/pairings.md`): a groove from one world and a harmonic language from another, with
+  eight languages described as idioms (Mozart, Bach, Beethoven, Chopin, Debussy, Satie, Reich and Glass,
+  Morricone) and three worked pairings. When the human names a pairing the agent resolves it and says what it
+  took from each side; when no style is given it picks a pairing itself instead of starting neutral.
+- Sentences that said a Strudel cycle is always four beats are corrected (projects can be n/4).
+
+**MCP tools**
+- New tool `proj_export_midi`: the MIDI of a project as files (all parts in one file and one per instrument
+  track). The answer names the tracks that are not in the files and why. A resting jam clip is left out, as in
+  the playback. The MIDI stage chain of a track is not applied to the file yet.
+- Tool texts corrected where they said something wrong: `warte` names `bis_takt`, the AUTO refusal of
+  `instrumente` and `fx` says what to do, `stille` with `alles` lists the transport only when it ran, the
+  ranges of `regler` paths match the core, and the texts say "the human".
+
+**Page**
+- The Strudel hint line is visible as soon as the server answers it, on its own line in every view, and is
+  cleared on a refused write, a foreign write, REVERT and take over.
+- The MIDI FX head mark shows the stages in chain order and no neutral groove; channel 0 reads "ch any"
+  everywhere; parallel back edges in the GRAPH view lie next to each other.
+
+**Tests**
+- Four causes of tests that failed and passed on the rerun are fixed (log files read while still empty, a time
+  limit that was too short for the pattern check, a fixed wait before an ordering check, a time value compared
+  across two answers).
+
 ## 2026-12-04, late night, thirty-ninth update (source only, no new package)
 
 Fixes from looking at the last two updates on a running test instance, and a round for the agent that plays.

@@ -1,6 +1,7 @@
 // Moved unchanged out of hand.ts: the library, set and instrument tools of the tool table.
 import path from 'node:path';
 import { type Json, instrumenteLaden, http, deck, ab, type Werkzeug } from './hand_core.ts';
+import { autoAusText } from '../ui/auto_off_text.ts';
 
 // The poll loop of the tool `vorbereiten`, shared with `weiter` (hand_weiter.ts): POST, then GET every 2 s up to 150 s.
 export async function vorbereitenWarten(mid: string): Promise<{ code: number; j: Json }> {
@@ -92,7 +93,7 @@ export const WERKZEUGE_BIBLIOTHEK: Werkzeug[] = [
       const l = (await http('GET', '/lage')).j as { ki?: { gestoppt?: boolean }; studio?: { stroeme?: Json[] } };
       if (l.ki?.gestoppt) return { code: 409, j: { fehler: 'gestoppt', text: 'Stop Cypher is set' } };
       const aus = (l.studio?.stroeme ?? []).filter((x) => (x.strom === 2 || x.strom === 3) && x.autonom === false).map((x) => x.strom);
-      if (aus.length) return { code: 409, j: { fehler: 'auto_aus', text: `AUTO off on instance ${aus.join(', ')}: Andreas holds it` } };
+      if (aus.length) return { code: 409, j: { fehler: 'auto_aus', text: autoAusText(aus as number[]) } };
       return instrumenteLaden(p.melodie ? ['--melodie', String(p.melodie)] : []);
     } },
 ];

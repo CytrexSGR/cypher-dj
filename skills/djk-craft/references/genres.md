@@ -865,3 +865,562 @@ clouding the sub.
 tried, so do not expect the frame to carry it.
 
 More: `bass.md` B15 for long notes under fast drums, `rhythm.md` R3 for the hat ladder and R10 and R11 for broken kicks and fills, `arrangement.md` A7 and A20.
+
+## G15: Ambient and drone
+
+**When:** "ambient", "drone", "pad piece", "meditative", "space", "no beat", "something to float on", a break that should stretch
+into its own piece, or a request for atmosphere with no groove. Ambient over a steady techno kick is a break in G3 or G8, not
+this card.
+
+- Tempo: free, or 60 to 90 BPM as a feel; 66 to 72 is a good start. The tempo only decides how long a chord lasts: at 70 BPM one
+  bar is 3.43 s, so a chord of four bars lasts about 14 s. Nothing here is danced to, so no step has to land on a pulse.
+- Key: modal and slow. Dorian, aeolian or lydian on one root, three or four chords at most, no leading tone and no cadence back
+  to the root. The card is in D dorian.
+- Tonal centre: the drone. The root sits in the lowest voice and never leaves, so every chord above it is a colour of that root
+  and the harmony can move without going anywhere. This is the opposite of deep house, where the chord part carries the key.
+- Elements: a drone (root and fifth, held), a pad with slow chords (a chord per four bars), one sparse high line of long notes, and
+  texture (wind, grains, a shimmer reverb tail). A kick is optional: at most one soft hit every fourth bar, or none.
+- Build order: drone, then pad, then the high line, then texture, and the pulse last or never. The drone comes first because it
+  holds the key; the pad needs it to sound like colour and not like a chord progression.
+- Instruments and effects that fit (look up each before you load it): the drone and the pad from `graphen {text: "drone"}` and
+  `graphen {text: "pad"}`; presets from `presets_suchen {genre: ["ambient"]}`, narrowed with `art` (`["pad"]`, `["fx"]`, `["bass"]`) or
+  `charakter` (`["dark"]`, `["soft"]`, `["airy"]`); all three fields are arrays, a plain string is refused. In the factory register these exist: `Sub Drone Soft` (graph `bass-sub`), `Drone` and
+  `Atmosphere` (graphs `pad-drone`, `pad-atmosphere`), `Slow Bloom` (graph `synth-sylphe`, a granular graph that reads a sample file: where the file is missing the kern refuses the graph with `pruefung`, so take another pad graph for the line there), `Noise Wind Dark` (graph `fx-noise`),
+  and the reverbs `FDN / schwarz` (`fx-fdn`) and `Shimmer / octave bloom` (`fx-shimmer`). Roles: `Sub Drone Soft` is the dry drone, but its graph is mono (one voice), so treat it as one voice. Played with the chord
+  `d2,a2` on a stream, both bands carried energy (the d2 band 9 dB under its level when d2 plays alone, the a2 band 3 dB over its
+  level alone), so the chord is not clean. Give it the root alone, or put the root on it and the fifth on a second track. `Atmosphere` (`pad-atmosphere`) is a texture, not a pad for chords: its level
+  pulses (measured on a stream, the median 27 dB under the maximum). `Drone` (`pad-drone`, eight
+  voices) holds the two-note chord but has a long glide and hall built in, so it is not dry; use it where the pitfall below allows
+  some space, never as the only drone under a dry pad. Their notes say they were measured by
+  render and not heard yet. A kick, if you use one, comes from `kits`; the block below uses only the standard names.
+
+**Play:**
+
+```strudel
+// key: D:dorian
+// bars: 16
+// the drone: root and fifth for eight bars, then root and fourth; each chord is held for eight bars (.slow(8)); needs a polyphonic graph, on the mono `Sub Drone Soft` write only the root ("d2") and put the fifth or fourth on a second track
+note("<[d2,a2] [d2,g2]>").slow(8).clip(1).velocity(0.5)
+```
+
+```strudel
+// key: D:dorian
+// bars: 16
+// the pad: one chord per four bars (Dm9, G6/9, Em7, Am7), written above the drone and without its root (a d4 only in the third chord)
+note("<[f3,a3,c4,e4] [g3,b3,e4,a4] [e3,g3,b3,d4] [a3,c4,e4,g4]>").slow(4).clip(1).velocity(0.35)
+```
+
+```strudel
+// key: D:dorian
+// bars: 16
+// the high line: long notes, one phrase every second bar, never on a downbeat; bar 4 is the marker (two notes where bar 2 has
+// one), the second half lies higher, and bars 8 and 16 both end on a4
+n("<~ [~@4 4@12] ~ [~@2 5@8 4@6] ~ [~@8 7@8] ~ [~@2 5@6 4@8] ~ [~@4 7@12] ~ [~@2 8@8 7@6] ~ [~@8 8@8] ~ [~@2 7@6 4@8]>").scale("D4:dorian").clip(1).velocity(0.45)
+```
+
+```strudel
+// kit
+// bars: 16
+// optional pulse: a soft kick on bar 1 of every four, a quiet ride on beat 2 of every fourth bar, a kick pickup on beat 3 of bar 16
+// (the ride sample is much quieter than the kick: at velocity 0.5 its peak sits about 8 dB under the kick at 0.45)
+stack(
+  s("<bd ~!3 bd ~!3 bd ~!3 bd ~!2 [~@8 bd@8]>").velocity(0.45),
+  s("<~!3 [~@4 rd@12]>").velocity(0.5)
+)
+```
+
+All four blocks run sixteen bars and close together, so a scene that holds them repeats once every 16 bars. The slow change is
+written in: in bar 9 the drone turns its fifth into a fourth, the high line moves up, and the pad is on its third chord.
+
+**Why it works:** five things make it ambient and not a loop with the drums taken out.
+
+1. **One low note that does not move.** The drone stays on D for sixteen bars and the pad changes over it. Em7 over a D is a
+   D chord coloured with its ninth, fourth and sixth, and Am7 over a D is a D with its fifth, seventh, ninth and fourth; none of
+   them asks to resolve. That is why the harmony can change every four bars without feeling like a journey.
+2. **A slow harmonic rhythm.** A chord per four bars gives the ear about 14 s at 70 BPM to settle into each. A chord per bar
+   turns the same notes into a chord progression (H9).
+3. **Common tones.** Dm9 to G6/9 keeps e and a, G6/9 to Em7 keeps e, g and b, Em7 to Am7 keeps e and g, and Am7 back to Dm9
+   keeps a, c and e. Two or three notes stay, so the pad shifts like a shade of light instead of changing (H8).
+4. **The line is mostly silence.** Its notes start on step 3 or later in a bar and run 1.5 to 3 beats, with a whole bar of rest
+   between phrases. A note on a downbeat sets a pulse; this line sets none, and the space between notes is what the reverb fills.
+5. **The pulse is a heartbeat, not a beat.** The kick falls once in four bars, soft, and the ride mark in bar 4 falls in the same
+   bar as the high line's two notes. Take them out and the piece still holds; leave them in and the 16 bars have a pulse to count by.
+
+**Vary:** lydian for a brighter floor (`F:lydian`, drone on f2 and c3, pad chords on F, G and Em7, all in F lydian); aeolian for a darker
+one; drone on the root alone for the barest version; swap the pad for a choir or grain graph from `presets_suchen {genre:
+["ambient"]}`. Slower still: two pad chords of eight bars each (`<[...] [...]>` with `.slow(8)`), which keeps the 16-bar period.
+For a version with a pulse, see "The way out into a beat" below.
+
+**Keep it moving:** ambient stands or falls on the slow change, so the moves are slow and few. Nothing here is a fill.
+
+- Every 4 to 8 bars: move one note of the high line by one scale degree with `jam {spur, muster}`, or let the pad's filter or
+  its send to the reverb rise a little over the next 8 bars with `regler` and `takte`. One thing per move.
+- Every 16 to 32 bars: bring a texture layer in or out with `jam {spur, stumm}` (`Noise Wind Dark` for eight bars, a grain pad
+  under the third chord); play the next chord loop (swap the third chord for Cmaj7 or Gsus2, still D dorian); turn the drone's
+  fifth into a fourth, as the card does in bar 9.
+- Take away before you add: a long rest in the high line (eight bars), or the pad out for one chord, is a change as big as a new
+  layer (`motion.md` M15).
+- Long ride: the reverb send of the pad and the high line, or the pad's filter, over the whole section in small steps with
+  `geraet_param_setzen`; never ride the drone's level. Play it as a take so it becomes an automation lane (`motion.md` M4 and M7).
+
+**Build and break:** there is no drop, so the shape is a slow lift and a long fall, in bars.
+
+- Start: the drone alone for one round of 16 bars at a low fader. Write each 16-bar form on bar 1 of a round (`warte
+  {bis_takt}`): a form of 16 bars lands on its first entry only there (see `djk-live`, studio gotchas).
+- Lift: one layer per round, each written on the first bar of a round with its send already set: the pad at bar 17, the high line
+  at bar 33, texture at bar 49, an optional kick at bar 65. At 70 BPM that is about four minutes; ambient is allowed to take it.
+- Break: take the pad out for eight bars and leave the drone, the line and the reverb tail; or close the pad's filter over four
+  bars. Bring the pad back at a bar where one of its chords starts (bar 1, 5, 9 or 13 of a round), not mid-chord.
+- End: take the layers out in the reverse order, one per round, and finish on the drone alone; stop at the end of a round, not
+  inside it.
+
+**Check:** `jam {}` shows `periode_takte: 16` for each of the four tracks. `spektrum`: the drone puts its energy between about 70
+and 120 Hz and the pad above 150 Hz. `pegel` median close to the maximum on the drone and the pad
+(a held sound has no peaks; a median far below it means the notes are too short; the high line has rests, so its median sits far
+below its maximum by design). `mischung` with `ziel` `deep_house` is the
+nearest of the six curves (a dark tilt with a soft top), and only a direction: with no kick the two lowest anchors will read
+low, which is correct here. Listen for two things: whether you can still tell the chord changes with your eyes closed, and
+whether you hear any pulse. If you hear one you did not write, a note starts on a downbeat or a reverb tail is gated.
+
+**Pitfall:** filling the silence. A second line, a hat, a busier pad or a third texture each takes away what the genre is made
+of. Also: a reverb on the drone (the low end smears, X9; keep it dry and put the space on the pad and the line), a pad with a
+hard attack (K7), a pad that plays the drone's root in its own octave (mud), and a chord change every bar (H9).
+
+**The way out into a beat** works by keeping the colour and adding the frame, in stages: drone and pad stay, the soft kick moves
+from once in four bars to once a bar, then to every beat; tempo comes last (`arrangement.md` A20). Landing in dub techno (G3) is
+the shortest way, because it keeps a held chord, a drone-like bass and a long reverb.
+
+**Status:** the blocks were played on a silent test instance (streams 1 to 3 and the Baukasten streams 5 to 7, tempo 70) and
+measured, not heard by a human. Every block ran without error and without `hinweise`; `clip` is reported deaf on every
+live stream (the notes were still held: drone and pad median within 3 dB of the maximum). A pattern written mid-round starts
+sounding only at its next note onset, which for the drone is up to eight bars later. Peaks on streams 2 and 3: drone, pad and
+line within 1 dB of each other; the kick at velocity 0.45 about 10 dB under them. The drone put its energy between 63 and 125 Hz and the
+pad sat above 160 Hz. `jam` and `mischung` were not run. The preset notes above say the same of the sounds: measured, not heard.
+
+More: `harmony.md` H8 (common tones), H9 (few chords) and H11 (a pad under the track), `sound.md` K7 (pads) and K23 (the reverbs
+and grain instruments), `motion.md` M4, M13 and M15 for rides and taking away, `mix.md` X9 for the reverb on sends,
+`arrangement.md` A6 and A20.
+
+## G16: Hip hop (boom bap and trap)
+
+**When:** "hip hop", "boom bap", "90s hip hop", "lo-fi beat", "trap", "808", "hat rolls", or "a beat for a rapper". Two sub-styles share this card
+because they share a key habit and a low end; the tempo and the frame decide which one you write. A name instead of a genre is the
+missing element, as in G13: say whether you add the dusty chord loop (boom bap) or the sliding 808 (trap).
+
+- Tempo, boom bap: 86 to 94 BPM, a real tempo, written with swung sixteenths and a lazy snare. Tempo, trap: 130 to 150 BPM, written in
+  half time: the bar is four beats at the project tempo, but the snare lands on beat 3 (step 9) and the kick leaves beat 2 and 4 to
+  the hats. Trap at 70 BPM with sixteenth hats is the same feel; the card writes it at the faster tempo so the hats read as eighths.
+- Key: minor, F minor here, a loop of four chords that moves every two bars (i, VI, VII, v) or a single minor chord. Boom bap takes
+  seventh chords from a played or sampled source and keeps them quiet; trap keeps one dark note and lets the 808 carry it.
+- Tonal centre: boom bap, the chord loop with a bass that follows its roots; trap, the 808 sub, which is both the kick's body and the
+  bass line. Write the 808 first.
+- Elements, boom bap: kick, a snare that sits late, ghost hits, swung closed hat, a dusty electric piano or string chord, a round bass.
+  Elements, trap: a short kick click, snare and clap on the same step, closed hats with rolls and triplets, an open hat, one 808 sub.
+- Build order, boom bap: drums, bass, then the chord loop (the loop is the sample that sells it, so it can also lead, with the drums
+  entering after one pass). Build order, trap: the 808 and the snare, hats, then the melody.
+- Sounds that fit: the kit `starter-808` (`kits {aktion: "zeige", name: "starter-808"}` lists its sounds; the card uses only the standard names `bd sd cp hh oh`).
+  Look up the rest with `graphen {text: "sub"}` or `{text: "electric"}` and `presets_suchen`, then check the name before you load it. Names
+  that exist in this repo as graphs and can start the search: `bass-sub` for the 808 and the boom bap bass, `keys-electric-piano`
+  for the chords, `keys-bell` for a trap melody. `klaenge` finds one-shots such as a vinyl crackle or a rimshot; none is named here.
+
+**Play, boom bap (about 90 BPM):**
+
+```strudel
+// kit
+// bars: 8
+// kick on steps 1 and 11, the snare late by 0.012 of a bar (about 32 ms at 90 BPM), the hats swung about 62 percent
+stack(
+  s("<[bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~]!3 [bd ~ ~ bd ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~] [bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~]!3 [bd ~ ~ ~ ~ ~ ~ bd ~ ~ bd ~ ~ ~ bd ~]>").velocity(0.95),
+  s("~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~").late(0.012).velocity(0.85),
+  s("<~!3 [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~ ~ ~] ~!3 [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ sd ~]>").late(0.015).velocity(0.22),
+  s("hh*16").late("[0 0.015]*8").velocity("<[0.45 0.2 0.32 0.2]*4!3 [0.45 0.2 0.32 0.2]*4 [0.45 0.2 0.32 0.2]*4!3 [0.5 0.22 0.4 0.25 0.5 0.22 0.4 0.25 0.5 0.25 0.4 0.3 0.55 0.3 0.45 0.35]>"),
+  s("<~!7 [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ oh ~]>").velocity(0.35)
+)
+```
+
+```strudel
+// key: F:minor
+// bars: 8
+// the bass follows the roots (F, Db, Eb, C), plays on the kick (steps 1 and 11) and ends bars 2, 4, 6 and 8 with a short passing note
+n(cat(
+  "0@8 ~@2 0@4 ~@2",
+  "0@8 ~@2 0@4 -1@2",
+  "-2@8 ~@2 -2@4 ~@2",
+  "-2@8 ~@2 -2@2 -1@2 -2@2",
+  "-1@8 ~@2 -1@4 ~@2",
+  "-1@8 ~@2 -1@4 -3@2",
+  "-3@8 ~@2 -3@4 ~@2",
+  "-3@8 ~@2 -3@2 -2@2 -1@2"
+)).scale("F2:minor").clip(1)
+```
+
+```strudel
+// key: F:minor
+// bars: 8
+// the chord loop: Fm7, Dbmaj7, Eb, Cm7, two bars each; a hit on step 1 and a short one on step 11, a small chord on step 8 in bar 4,
+// the last hit of bar 8 leans into the next Fm7
+note(cat(
+  "[f3,ab3,c4,eb4] ~ ~ ~ ~ ~ ~ ~ ~ ~ [f3,ab3,c4,eb4] ~ ~ ~ ~ ~",
+  "[f3,ab3,c4,eb4] ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~",
+  "[db3,f3,ab3,c4] ~ ~ ~ ~ ~ ~ ~ ~ ~ [db3,f3,ab3,c4] ~ ~ ~ ~ ~",
+  "[db3,f3,ab3,c4] ~ ~ ~ ~ ~ ~ [ab3,c4,f4] ~ ~ [db3,f3,ab3,c4] ~ ~ ~ ~ ~",
+  "[eb3,g3,bb3,f4] ~ ~ ~ ~ ~ ~ ~ ~ ~ [eb3,g3,bb3,f4] ~ ~ ~ ~ ~",
+  "[eb3,g3,bb3,f4] ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~",
+  "[c3,eb3,g3,bb3] ~ ~ ~ ~ ~ ~ ~ ~ ~ [c3,eb3,g3,bb3] ~ ~ ~ ~ ~",
+  "[c3,eb3,g3,bb3] ~ ~ ~ ~ ~ ~ ~ ~ ~ [c3,eb3,g3,bb3] ~ ~ ~ ~ [f3,ab3,c4,eb4]"
+)).clip("<0.55 0.4>").gain(0.8)
+```
+
+**Play, trap (about 140 BPM, half time):**
+
+```strudel
+// kit
+// bars: 8
+// half time: snare and clap on step 9 only, hats on the eighths with triplet and sixteenth rolls, a snare roll closes bar 8
+stack(
+  s("<[bd ~ ~ ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ ~ ~]!3 [bd ~ ~ bd ~ ~ bd ~ ~ ~ bd ~ ~ ~ ~ ~] [bd ~ ~ ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ ~ ~]!3 [bd ~ ~ bd ~ ~ bd ~ ~ ~ bd ~ ~ bd ~ ~]>").velocity(0.7),
+  s("~ ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~").velocity(0.9),
+  s("~ ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~").velocity(0.6),
+  s("<~!7 [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ sd sd sd*2 sd*4]>").velocity(0.5),
+  s("<hh*8!3 [hh hh hh hh hh hh [hh hh hh] hh] hh*8!3 [hh hh hh hh [hh hh hh] hh [hh hh] hh*4]>").velocity("[0.55 0.3 0.45 0.3]*2"),
+  s("<~!6 [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ oh ~] ~>").velocity(0.4)
+)
+```
+
+```strudel
+// key: F:minor
+// bars: 8
+// the 808: long notes that touch (clip 1), one on each main kick (steps 1, 7, 11), the same roots as the chord loop; bar 8 steps up to F
+n(cat(
+  "0@6 0@4 0@4 ~@2",
+  "0@6 0@4 0@2 3@2 ~@2",
+  "-2@6 -2@4 -2@4 ~@2",
+  "-2@6 -2@4 -2@2 -1@2 ~@2",
+  "-1@6 -1@4 -1@4 ~@2",
+  "-1@6 -1@4 -1@2 -3@2 ~@2",
+  "-3@6 -3@4 -3@4 ~@2",
+  "-3@6 -3@4 -3@2 -2@1 -1@1 0@2"
+)).scale("F1:minor").clip(1)
+```
+
+The chord loop and the bass above also play over the trap kit: the key stays F minor, the 808 replaces the bass, and the loop
+sits quieter (`gain` 0.6, or the fader `erz/3`: on the default melody patch `gain` changed the measured level by less than 1 dB) with its clip shortened to 0.4 (`clip` shapes a jam track or clip; a live stream ignores it). Both sub-styles follow the conventions of the genre; the tempo was set to 90 and 140 and the blocks measured, not heard.
+
+**Why it works:** boom bap lives in the gap between the grid and the hand. The kick sits on the grid (steps 1 and 11), the snare
+comes about 32 ms late (`late(0.012)` is 0.012 * 240000 / 90), the hats swing about 62 percent (`late("[0 0.015]*8")`, 0.015 is
+about 40 ms at 90 BPM; R6) and the ghost snare is soft and later still (R18). The chord loop gives it the sampled-record
+character: two hits per bar, one on the one and one after the kick, the rest is air. The bass is long and follows the roots,
+so it never plays against the kick (B9, B11). Trap is the reverse: the grid is strict, the surprise is the hats. The snare sits
+on beat 3 alone, so the bar has one big hit and a lot of room, and the hats fill the room with eighths and break it with rolls
+(three in an eighth, then four). The 808 plays on each main kick (steps 1, 7, 11), so kick click and sub land on the same step and read as one drum;
+the click is quiet (0.7) because the 808 note is the body. Bar 4 turns one kick or one roll, bar 8 ends the phrase with a
+snare roll and a sub that steps back to F.
+
+**Vary:** boom bap: swing more (`late("[0 0.02]*8")`), move the kick on step 11 to step 12, take the open hat out, put the chord
+loop alone for two bars at the start. Trap: a second snare on step 15 at 0.3, a hat roll in bar 2 of each phrase, pitch the
+808 up one scale degree for the last half of a section, a bell melody (`keys-bell`) from four notes of F minor placed in the holes
+of the hats. Crossing from one to the other: keep the key and the chord loop, change the frame (snare on step 9, hats to eighths
+with rolls, bass to a sub on the kick) and move the tempo last, as in A20.
+
+**Keep it moving:**
+
+- Every 4 to 8 bars: change the hat role, not the drums: write one hat roll or one ghost snare in a new place in the kit track (`jam` with the changed pattern, at the next phrase start), and leave the kick and snare as they are.
+- Every 8 bars: take the open hat out for a phrase and bring it back, by writing the pattern with and without the `oh` line with `jam`.
+- Every 16 to 32 bars: boom bap, mute the kick track with `jam {spur, stumm: true}` so the chord loop plays alone for 4 bars, then unmute on the one; trap, mute the kick and the hats the same way and leave the 808 and the melody for 4 bars, then bring the snare back with a roll into it.
+- Long ride: move the chord loop's send to a reverb, or its filter, in small steps with `geraet_param_setzen` over 32 bars, never the 808 level (the sub is the tune). See `motion.md`.
+
+**Build and break:** boom bap starts with the chord loop alone for 2 bars, the drums enter on bar 3, the bass on bar 5; a break
+takes drums and bass out for 2 bars and leaves the loop, and the return is the kick on the one with the snare late. Trap starts
+with the 808 and the kick for 4 bars, the snare and clap enter on bar 5, the hats on bar 9, the melody on bar 17; the break is
+the hats and snare gone for 2 bars, the 808 holds one long note, and the drop returns with the snare roll of bar 8. Both end
+by dropping elements in the reverse order, drums last.
+
+**Check:** `jam {}` shows `periode_takte: 8` on each pattern. Read the text: the kick has no `late`, the boom bap snare is on steps 5
+and 13 with `late`, the trap snare is on step 9 only (apart from the roll closing bar 8), and the 808 note changes on the kick steps. `mischung` with `ziel` `dub` is the
+nearest target for the trap sub and `deep_house` for boom bap; both only a direction, since a hip hop curve is not among them and
+these curves are rough. The sub should read mono (`korrelation` close to 1), and the 808 tail should end before the next note
+(`oszilloskop`, `spektrum` a few hundred ms after a hit). Listen: the boom bap snare should feel late against your tap, not
+like a flam; if it does, take 0.004 off `late`. The trap hats should not bury the snare.
+
+**Pitfall:** boom bap with a straight grid and every hit on the beat, which sounds like a pop demo; give the hats the swing and the
+snare the lateness first. Trap with a kick on 1 and 3 and hats on sixteenths all bar long, which is house at the wrong speed, and an
+808 whose long notes overlap another bass or whose pitch sits at a note that is not in the key. The two sub-styles are different
+frames: do not put the late boom bap snare in the trap kit.
+
+**Status:** written from the conventions of the genre; the blocks were played on a silent test instance and measured (no error, no `hinweise`, level on every stream, one key; `status.taub` lists only `clip` on the bass and chord streams, as documented for live streams), not heard by a human.
+
+More: `rhythm.md` R6 for swing and R18 for the lazy backbeat, `bass.md` B9 for roots and B11 for note length against the kick,
+`harmony.md` H5 for seventh chords and H10 for stabs, `sound.md` K3 for the sub, `arrangement.md` A20 for the move between genres.
+
+## G17: Pop (four chords, verse and chorus)
+
+**When:** "pop", "a song", "verse and chorus", "something with a hook", "radio", "singalong", "four chords", or a request that names
+a tune to carry rather than a groove to ride. The form is the point: sections that differ, not one loop that builds.
+
+- Tempo: 95 to 128 BPM, most often 100 to 115. The card below is written to sit at about 108.
+- Key: major or minor, four chords that repeat: I V vi IV (G D Em C here), or vi IV I V for the same chords started on the minor
+  one. One chord per bar, so the harmony turns once a bar and the ear can sing along.
+- Tonal centre: the top line. The chords give it a floor, the bass names the roots, the drums only keep time and mark the
+  sections. Build order: chords, bass, drums, then the top line; the top line is what is left when the others sit still.
+- Elements: a chord part (piano, electric piano or a plain keyboard), a round bass on the roots, a kick, snare and closed hat that
+  keep out of the way, a top line that you can hum, and for the chorus a clap, a crash and an open hat.
+- Instruments that fit: chords on `keys-piano` or `keys-electric-piano`, bass `bass-analog`, top line `lead-mono` or a mallet graph,
+  a pad under the chorus such as `juno-pad-hall`. Look up more with `graphen` and `presets_suchen`, the kit with `kits` and `klaenge`.
+
+**Play:** the four blocks below are the verse; the fifth is the chorus top line over the same chords and bass.
+
+As streams, the kit goes on stream 1 and the bass on stream 2. The chords and the top line cannot share stream 3, so give the chords
+a graph (`keys-piano` on `erz/5`) and the top line another (`lead-mono` on `erz/6`), raise their faders, and send the chorus top line
+to the same stream as the verse one. `clip` is deaf on a stream (the answer lists it in `status.taub`): the notes ring as long as
+the instrument lets them. A graph stream measures far hotter before its fader than the kit and the Surge streams, so start the top
+line fader low and read `pegel` (see the status line).
+
+```strudel
+// kit
+// bars: 8
+// verse drums: kick on 1 and 11, snare on 2 and 4, eighth hats; open hat in bar 4, extra kick before bar 5, a tom fill in bar 8
+stack(
+  s("<[bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~]!3 [bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ bd ~] [bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~]!3 [bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~]>").velocity(0.9),
+  s("<[~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~]!7 [~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~ sd ~ sd sd]>").velocity("<0.75!7 [0.75 0.75 0.6 0.8]>"),
+  s("hh*8").velocity("[0.5 0.3]*4"),
+  s("<~!3 [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ oh ~] ~!4>").velocity(0.45),
+  s("<~!7 [~ ~ ~ ~ ~ ~ ~ ~ ht ~ ht ~ mt ~ lt lt]>").velocity(0.5)
+)
+```
+
+```strudel
+// key: G:major
+// bars: 8
+// the chords, one per bar (G, D over A, Em over G, C over G): all four voicings lie between g3 and f#4, so the hand does not jump
+// bar 4 adds a hit on step 15, bar 8 changes the chord on the second half (C, then D) and adds two hits that lean into the repeat
+note("<[g3,b3,d4] [a3,d4,f#4] [g3,b3,e4] [g3,c4,e4] [g3,b3,d4] [a3,d4,f#4] [g3,b3,e4] [[g3,c4,e4] [a3,d4,f#4]]>").struct("<[x ~ ~ ~ ~ ~ x ~ ~ ~ x ~ ~ ~ ~ ~]!3 [x ~ ~ ~ ~ ~ x ~ ~ ~ x ~ ~ ~ x ~] [x ~ ~ ~ ~ ~ x ~ ~ ~ x ~ ~ ~ ~ ~]!3 [x ~ ~ ~ ~ ~ x ~ ~ ~ x ~ ~ x x ~]>").clip(0.35)
+```
+
+```strudel
+// key: G:major
+// bars: 8
+// the bass: roots G D E C; the figure is the same every bar and leaves steps 2, 3, 5 and 6 empty
+// bar 4 jumps an octave on step 15, bar 8 ends on the degree above the root (the D that leads back to G)
+n("<[0 ~ ~ 0 ~ ~ 0 ~ 0 ~ ~ ~ 0 ~ ~ ~]!3 [0 ~ ~ 0 ~ ~ 0 ~ 0 ~ ~ ~ 0 ~ 7 ~] [0 ~ ~ 0 ~ ~ 0 ~ 0 ~ ~ ~ 0 ~ ~ ~]!3 [0 ~ ~ 0 ~ ~ 0 ~ 0 ~ ~ ~ 0 ~ 1 ~]>").add(n("<0 4 5 3>")).scale("G1:major").clip(0.9)
+```
+
+```strudel
+// key: G:major
+// bars: 8
+// the verse top line: short phrases that start late (step 3) and end in a held note; chord tones on the strong places
+// bars 1 to 4 close on G, bars 5 to 8 stay open on D so the loop asks for an answer
+n(cat(
+  "~@2 2@2 2@2 4@2 2@3 ~@5",
+  "~@2 4@2 4@2 6@2 4@3 ~@5",
+  "~@2 5@2 4@2 2@2 4@3 ~@5",
+  "~@2 3@2 2@2 0@2 0@8",
+  "~@2 2@2 2@2 4@2 2@3 ~@5",
+  "~@2 4@2 4@2 6@2 4@3 ~@5",
+  "~@2 5@2 4@2 2@2 4@3 ~@5",
+  "~@2 3@2 2@2 3@2 4@8"
+)).scale("G4:major").clip(0.9)
+```
+
+```strudel
+// key: G:major
+// bars: 8
+// the chorus top line: the same chords and bass, the notes repeat and climb; bar 8 rises to the D that holds over the last chord
+n(cat(
+  "4@2 4@2 2@2 4@2 4@4 2@4",
+  "6@2 6@2 4@2 6@2 6@4 4@4",
+  "5@2 5@2 4@2 2@2 4@4 2@4",
+  "3@2 3@2 2@2 3@2 4@4 0@4",
+  "4@2 4@2 2@2 4@2 7@4 4@4",
+  "6@2 6@2 4@2 6@2 8@4 6@4",
+  "7@2 7@2 5@2 4@2 5@4 2@4",
+  "3@2 3@2 2@2 3@2 4@8"
+)).scale("G4:major").clip(0.9)
+```
+
+**Why it works:** a pop song is remembered by its top line, so everything else is written to stay under it. The chords hit on steps
+1, 7 and 11 and the bass on steps 1, 4, 7, 9 and 13: they land together on steps 1 and 7 and fill each other's gaps elsewhere, and
+neither sits on step 3, where the top line starts. The kick and snare stay plain, so a listener who hums the line hears no drum figure that competes with it. The
+top line moves mostly by step and repeats a short rhythm (a pickup of two notes, a note on the beat, a held note), and each bar
+uses a chord tone at the strong place, so it never fights the harmony. The eight bars carry small turns: bar 4 adds one chord
+hit, one octave bass note and the open hat, bar 8 changes the chord in the second half, ends the bass on the leading degree and
+plays a fill. The verse line closes in bar 4 and stays open in bar 8; the open end is the question the next section answers.
+
+**The form** is what a pop track has instead of a build. Count in bars, with one four-chord loop of four bars:
+
+```
+intro       4   chords alone, or chords and hat; no top line
+verse 1     8   the blocks above: chords, bass, drums, verse top line
+pre-chorus  4   chords move to ii and V (Am, D), two bars each; drums drop to the snare only, the hat opens, a roll in the last bar
+chorus      8   the chorus top line; the chorus changes below
+verse 2     8   as verse 1, one new part in (a second line, a shaker, a pad)
+pre-chorus  4   as before
+chorus      8   as before
+bridge      8   the same four chords started on vi (rotate with `.early(2)`, the loop then starts on Em); no drums for four bars, then in
+chorus      8   the last chorus, a key step up is the old trick (A:major) but a lift by instrument is cheaper: add the pad
+outro       4   chords alone, the last chord rings
+```
+
+**Vary:** the chorus differs from the verse in five places, each one small. Chords: strum every eighth instead of the written
+hits, `.struct("x*8")` on the same `note(...)`. Bass: eighths on the root, `n("0*8")` with the same `.add`. Drums: kick on steps 1, 7
+and 9, a clap on the snare steps at a low velocity, a crash on step 1 of the first bar, an open hat on step 16 of bar 2, 4 and 6. Top
+line: the fifth block. Space: a pad under the chorus and a little reverb on the chords. Drop the hat out of the verse of the second
+time round and let the bass and kick carry it to keep a contrast. Moving the whole song: change the scale in every block, never the
+degrees. For a ballad go to 76 to 90 BPM and halve the kick; for dance pop go to 118 to 128 and put the kick on every beat.
+
+**Keep it moving:**
+
+- Every 4 to 8 bars: the written marker bars (bar 4 and bar 8) of drums, chords and bass; change one top line note at the end of a phrase.
+- Every 16 to 32 bars: change the section, not just a layer. Save each section as a scene (`jam {szene: "verse", sichern: true}`,
+  `"chorus"`, `"bridge"`) and play them in the order of the form above; the pre-chorus is a four-bar scene with the chord part moved to Am and D.
+- Between sections: one fill, one bar of silence or a reverse crash on the last beat, so the change is announced. The pre-chorus
+  and the bridge are where something is taken away (the hat, the kick), because the chorus needs a place to arrive.
+- Long ride: a send to the hall on the top line, a little higher in each chorus. See `motion.md`.
+
+**Check:** `jam {}` shows `periode_takte: 8` for each block. `harmonie` should tell that the chords belong to G major. Read the
+top line against the chords in the text: chord tones on the strong steps. `mischung` with `ziel` `house` is the nearest of the six
+targets for the low end, and only a direction, not a pop curve. Listen: can you hum the top line alone, and does the chorus feel
+bigger than the verse without being louder by much?
+
+**Pitfall:** treating pop as a loop to build up. If the same eight bars run for three minutes with layers added, the result is a
+house track with a piano, and the human will say "boring". Change the section at 8 bars, give the chorus its own top line, and
+let the drums stay small in the verse. A second pitfall: a busy drum part under a sparse top line; pop drums serve the song.
+
+**Status:** played on a silent test instance at 108 BPM and measured, not heard by a human. All five blocks landed with empty
+`hinweise` and no error; the kit block and the three note blocks reported no deaf field except `clip` on the note blocks (see
+Play). Every kit sound the card uses (bd, sd, hh, oh, ht, mt, lt, cp, cr) gave level on stream 1. `harmonie` with `G D Em C`
+answers G major. Levels at the peak, after the faders (kit, bass, chords, top line): about -15, -22, -17 and -16 dB, so the four
+parts sit within 7 dB. By the median the top line (`lead-mono`, fader at -8) lay about 16 dB above the kit and 27 dB above the
+`keys-piano` chords, because a held lead against decaying piano hits has no gaps: lower its fader before you trust the balance. The
+hat velocity of the first version (`"0.5 0.3"`) measured as a loud first half and a quiet second half of the bar and is now
+`"[0.5 0.3]*4"`. No pitch, tempo feel or timbre was judged.
+
+More: `harmony.md` for chord loops and voicings, `sequences.md` for top lines and counter lines, `rhythm.md` for the backbeat
+and fills, `arrangement.md` for sections and transitions, `motion.md` for rides between sections.
+
+## G18: Liquid drum and bass
+
+**When:** "liquid", "liquid dnb", "melodic drum and bass", "jazzy dnb", "soulful", "smooth", "rolling", or a drum and bass
+piece that should open up and sound warm instead of dark. Plain "drum and bass" without a colour word is G14 (techstep);
+if the human says only "dnb", pick by what was played last and say which of the two you chose.
+
+- Tempo: 172 to 176 BPM, usually 174. Same speed as G14, but it is meant to feel like a roll, not a stomp.
+- Key: minor, one chord per bar, seventh and ninth chords (minor 9, major 9, dominant 9). All chords stay inside the scale,
+  so the card is written in F minor and the bass moves by scale degrees.
+- Tonal centre: the chords and the sub together. The Rhodes-like part and the pad say which chord it is, the sub plays its
+  root. This is the opposite of G14, where a reese carries the key and the chords only colour it.
+- Elements: a two-step break (kick on 1 and on the second half of 3, snare on 2 and 4), ghost snares, soft hats, a rolling
+  sine sub, a Rhodes-like chord part, a pad, a little reverb.
+- Build order: chords first (pad, then Rhodes), then the sub on their roots, then hats, kick and snare. A liquid piece starts
+  as a chord piece and the drums arrive late.
+- Instruments that fit (names from the factory presets, check them with `presets_suchen` before you load them; look up the
+  rest with `graphen`): sub `synth-mono` with the preset "Mono DnB Sub" (or `synth-neuro` "Neuro Sub only"), chords
+  `keys-electric-piano` with "EP Deep House Min7" or "EP Bright Garage" (or `synth-hydra` "E-Piano"), pad `pad-atmosphere`
+  with "Atmosphere Liquid", a round pluck `pluck-synth` "Pluck Liquid", mallets `vcsl-vibraphone` "Vibraphone Short". Drums:
+  `kits` lists the kits and their sound names; the pattern below uses only the standard names.
+
+**Play:**
+
+```strudel
+// kit
+// bars: 8
+// the two-step: kick on steps 1 and 11, snare on steps 5 and 13; a kick on step 16 in bars 2 and 6, on step 7 in bar 4; ghost snares only in bars 4 (steps 8 and 15) and 8 (steps 7, 14, 15, 16)
+stack(
+  s("<[bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~] [bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ bd] [bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~] [bd ~ ~ ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ ~ ~] [bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~] [bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ bd] [bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~] [bd ~ ~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~]>").velocity(0.85),
+  s("~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~").velocity(0.75),
+  s("<~!3 [~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ sd ~] ~!3 [~ ~ ~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ sd sd sd]>").velocity("<0.25!3 0.28 0.25!3 0.3>"),
+  s("<hh*8!3 [hh*4 hh*8] hh*8!3 [hh*4 hh*8]>").velocity("<[0.42 0.26]*4!3 [0.42 0.26 0.46 0.28 0.5 0.3 0.55 0.32 0.6 0.35 0.65 0.4] [0.42 0.26]*4!3 [0.42 0.26 0.46 0.28 0.5 0.3 0.55 0.32 0.6 0.35 0.65 0.4]>"),
+  s("<~!3 [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ oh ~] ~!3 [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ oh ~]>").velocity(0.4),
+  s("<cr ~!7>").velocity(0.45)
+)
+```
+
+```strudel
+// key: F:minor
+// bars: 8
+// the rolling sub: the root as a long note, a short repeat, a rest, then a step to the octave or a chord tone; bar 4 walks down, bar 8 steps up into the one
+n("<[0@6 0@2 ~@2 7@2 0@4] [5@6 5@2 ~@2 4@2 5@4] [2@6 2@2 ~@2 9@2 2@4] [6@6 6@2 ~@2 5@2 4@2 3@2] [0@6 0@2 ~@2 7@2 0@4] [3@6 3@2 ~@2 10@2 3@4] [5@6 5@2 ~@2 4@2 5@4] [3@4 3@2 ~@2 4@4 4@2 6@2]>").scale("F1:minor").clip(1)
+```
+
+```strudel
+// key: F:minor
+// bars: 8
+// the Rhodes-like chords: Fm9, Dbmaj9, Abmaj9, Eb9, Fm9, Bbm9, Dbmaj9, then Bbm9 and Cm7 in one bar; hits on steps 1, 7 and 12, a fourth hit on step 14 in bars 4 and 8
+note("<[f3,ab3,c4,eb4,g4] [db3,f3,ab3,c4,eb4] [c4,eb4,g4,bb4] [g3,bb3,db4,f4] [f3,ab3,c4,eb4,g4] [ab3,c4,db4,f4] [db3,f3,ab3,c4,eb4] [[ab3,c4,db4,f4] [eb3,g3,bb3,c4]]>").struct("<[x@6 x@4 ~ x@3 ~@2]!3 [x@6 x@4 ~ x@2 x@2 ~] [x@6 x@4 ~ x@3 ~@2]!3 [x@6 x@4 ~ x@2 x@2 ~]>").clip(0.95).gain(0.8)
+```
+
+```strudel
+// key: F:minor
+// bars: 8
+// the pad: one upper chord per bar, the ninth and the seventh on top; bar 4 moves in its second half, bar 8 follows the chord change
+note("<[g4,c5,eb5] [eb4,ab4,c5] [g4,bb4,eb5] [[f4,bb4,db5] [g4,bb4,db5]] [g4,c5,eb5] [ab4,c5,f5] [eb4,ab4,c5] [[ab4,c5,f5] [g4,bb4,eb5]]>").clip(1).gain(0.6)
+```
+
+**Why it works:** four things separate this from G14.
+
+1. **The snare is on 2 and 4.** The two-step is kick on step 1, snare on step 5, kick on step 11 (the second half of beat 3),
+   snare on step 13. The bar reads at full time and rolls forward, where G14 reads in half time with its snare on beat 3.
+   The second kick on step 11 is what keeps it from being a plain backbeat: it pushes into the snare on 13. The ghost snares
+   (bars 4 and 8 only, velocity 0.25 to 0.3) and the hats under 0.65 keep the kit soft; nothing in it is hard. The kick on step 16 in bars 2 and 6 is the
+   one pickup into the next one.
+2. **The chords carry the tune.** One chord per bar, four or five tones deep, with the ninth in it. The Rhodes hits on steps 1,
+   7 and 12 and each hit is held, not a stab, so a chord is nearly always sounding. Steps 7 and 12 fill the gaps the kick
+   (1, 11) and the snare (5, 13) leave. The pad sits above it with only three tones, so the two do not stack the same voicing.
+3. **The sub rolls under them.** Each bar plays its root for six steps, repeats it for two, rests for two, then steps to
+   the octave or a chord tone on step 11 (with the kick) and returns on step 13 (with the snare). The sub never plays
+   sixteenths; the roll comes from the repeat and the step. Its roots (F, Db, Ab, Eb, F, Bb, Db, Bb then C) follow the
+   chord part bar for bar.
+4. **A soft end of phrase.** Bars 4 and 8 get a rising hat ladder in the second half and an open hat on step 15. Bar 4 adds
+   a kick on step 7, two ghost snares and a bass walking down; bar 8 adds a run of ghost snares and the bass stepping
+   up into the next bar one. The other six bars have no ghost snare; add one on step 8 or 15 there if the bar feels bare. There is no snare roll (G14 has one); the only crash is on the first bar of the cycle.
+
+**Against G14:** G14 is dark and carried by a reese in long notes; this card is warm and carried by chords. G14 puts its
+snare on beat 3, this one on 2 and 4 (the variant that G14 names as open; neither is settled by ear here). G14's stab is a
+short block chord, here the chords are held and extended. G14 builds with the bass first; here the pad and the Rhodes come
+first. G14's breaks drop the kick and keep the reese; here a break keeps the chords and the sub. The way into G14 from this
+card: keep the tempo and the snare, swap the sub for a reese in long notes and the chords for a sparse stab, and take the
+ninths out.
+
+**Vary:** a pluck instead of the pad (`pluck-synth` "Pluck Liquid") on the same chords, played on steps 3, 6 and 11 of each
+bar with `.clip(0.3)`; a vibraphone an octave above the Rhodes on the first hit of each bar only; the kick on step 7 in every
+other bar instead of only in bar 4. Move the snare to the G14 position (step 9) if the human wants the half-time reading,
+and say that you did.
+
+**Keep it moving:**
+
+- Every 4 to 8 bars: the written bar 4 and bar 8; move one Rhodes hit by a step; let the sub take the octave in a second
+  bar of the four.
+- Every 16 to 32 bars: take the Rhodes out for eight bars so the pad and the sub carry; bring in the pluck for eight bars;
+  write a second chord loop for the next 16 bars (the sub roots follow the new chords, the drums stay).
+- A break: drop the kick and the snare and keep the chords, the sub and the hats on 8ths for 8 bars, then bring the kick back on
+  the one.
+- Long ride: the pad's filter or its send to the reverb in small steps with `geraet_param_setzen` over the whole section, and
+  the Rhodes' send a little at the end of each 8 bars. Never the level of the sub. See `motion.md`.
+
+**Build and break:**
+
+- Intro, 16 bars: the pad alone for 8 bars, then the Rhodes joins for 8. No sub, no drums.
+- Build, 8 bars: the sub comes in on the root and the hats on 8ths; from bar 5 the ghost snares (add them: the card writes them only in its bars 4 and 8).
+- Drop, 16 or 32 bars: the kick and the snare enter on the one of the next 8-bar block, the crash marks it. In the drop the
+  chords never stop.
+- Break, 8 bars: kick and snare out, the Rhodes thinned to its first hit of the bar, a riser (`fx-riser` "Riser Snap" is
+  a short one) in the last bar.
+- Second drop, then out: back to chords and sub for 8 bars, the sub out last, the pad over the last 8 bars with its reverb up.
+
+**Check:** `jam {}` shows `periode_takte: 8`. Read the snare steps in the text: 5 and 13 (or 9 if you moved them). `mischung`
+with `ziel` `techstep` is the nearest curve for this tempo and weight; a liquid mix has softer highs, so a reading below the
+curve in the top bands is expected. It is a direction only. `pegel` of the sub against the Rhodes: the sub is felt, not louder
+than the chords. With the default Surge patches of a test instance the sub read about 4 dB above the Rhodes (median of `strom/2` -3.5 dB, `strom/3` -7.8 dB, both faders at -6), so lower `erz/2/fader` by about 4 dB first. Listen for whether you can hum the top of the Rhodes line; the sub should move with the chords and not
+against them.
+
+**Pitfall:** a hard reese or a loud snare on this frame: it turns the card back into G14. And a Rhodes that plays only on the
+kick steps (1 and 11): the bar goes stiff and the roll is gone. Keep the hits on 7 and 12.
+
+**Status:** the four blocks were played on a silent test instance at 174 BPM and measured, not heard by a human. All four
+land without error and with empty `hinweise`; every kit sound (bd, sd, hh, oh, cr) gives level on its own. The drums
+(stream 1) show no deaf field. The sub (stream 2), the Rhodes and the pad (stream 3) list `clip` in `status.taub`: on a
+live stream `clip` is deaf and the length of a hit comes from its step in the pattern, which holds the chord; `clip`
+shortens a note only on a jam track or clip. A live stream has three slots, so the pad replaces the Rhodes on stream 3;
+both together need the pad on stream 5 through a Baukasten graph (without a graph stream 5 is silent) or a jam track. All
+blocks sit in F minor. The preset names come from the factory register; how they sound in this key is not heard.
+
+More: `harmony.md` H20 for four- and five-note chords that rotate, `bass.md` B15 for long notes under fast drums and B16 for kick and bass on separate steps, `rhythm.md` R3 for the hat ladder and R10 and R11 for broken kicks and fills, `sound.md` K25 for graph choices, `arrangement.md` A7 and A22.

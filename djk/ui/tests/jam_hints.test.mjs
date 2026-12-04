@@ -5,6 +5,7 @@ import path from 'node:path';
 import { stapel } from './support/media_library.mjs';
 import { ruf, musterAnwaermen } from './support/proj_stack.mjs';
 
+process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = '60000';   // the 2 s wall-clock limit of the pattern check child loses on a starved core and then answers its time limit (no hinweise); the cap only bounds a hang
 await musterAnwaermen(import.meta.url);
 process.env.CYPHERDJ_BK_ORDNER = path.resolve(import.meta.dirname, '../../instruments/modular_dsp/demos');
 

@@ -104,7 +104,7 @@ in the studio; add a line whenever a call surprises you.
   `strudel` write and a `regler` ramp both anchor to the next bar. Send the pattern in the same breath as a ramp that starts
   low (closed at -60, ramped to -14 over 4 bars) and the entrance rises with the ramp. A pattern written while the fader is
   already open appears at full level; a layer cannot be faded in after it has arrived.
-- **A long cycle does not start at your write.** A Strudel cycle is one bar (4 beats), and `<a b c d>`, `cat(...)` and
+- **A long cycle does not start at your write.** A Strudel cycle is one bar (4 beats in 4/4, n beats in a project of n/4), and `<a b c d>`, `cat(...)` and
   `.slow(n)` pick by the ABSOLUTE cycle number, not from the moment you write: cycle c is bar c+1 (read in the code, not
   heard). A four-entry `<a b c d>` that lands on bar 11 (cycle 10) starts on its third entry. The phrase grid is
   bar 1 of every 8 (`lage.uhr.naechste_phrase_takt` names the next one), so a form of 1, 2, 4 or 8 bars that lands there

@@ -11,6 +11,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { aufbau } from './support/output_setup.mjs';
 import { warteBis } from './support/proj_context.mjs';
+import { protokollRoh } from './support/protokoll.mjs';
 import { notenBereich, CURVE_ID } from '../areas/proj/notes.ts';
 import { NotenRender } from '../areas/proj/notes_render.ts';
 import { AUFTRAG_FORMAT, kurveDatei, kurvePruefung, MASCHINE_VERSION, NOTEN_SR, renderSchluessel } from '../project/notes_contract.ts';
@@ -65,7 +66,7 @@ async function mitEchtem(t) {
   };
   const ton = (ids, um) => z.aendern([{ befehl: 'audio_noten_aendern', clip_id: 'c1', ids, ton_um: um }], 'Edit');
   const schluessel = () => { const c = clip(); return renderSchluessel(SHA, c.audio_noten.kurve, MASCHINE_VERSION, c.audio_noten.liste); };
-  const aufrufe = () => (fs.existsSync(prot) ? fs.readFileSync(prot, 'utf8').trim().split('\n') : []);
+  const aufrufe = () => protokollRoh(prot);
   const floats = (f) => { const bu = fs.readFileSync(f); return new Float32Array(bu.buffer, bu.byteOffset, bu.length / 4); };
   return { ...z, b, nr, clip, notenOrdner, quelle, stand, erkenne, ton, schluessel, aufrufe, floats, renderDatei: (k) => path.join(notenOrdner, `${k}.f32`) };
 }

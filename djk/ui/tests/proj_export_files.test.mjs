@@ -47,6 +47,36 @@ test('export_midi: one folder with the all-parts file and one file per part; the
   assert.equal((await rufe(a, 'exportiereMidi', { von_beat: 0, bis_beat: 0.5 })).body.fehler, 'export_bereich');
 });
 
+test('export_midi: the answer names every track that is not in the files and why (audio, muted, no note in the range)', async (t) => {
+  const a = await aufbau(t);
+  // range 0..4: Kick is an audio track, Lead has its first note at beat 8
+  const r = await rufe(a, 'exportiereMidi', { von_beat: 0, bis_beat: 4 });
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.ausgelassen.map((x) => [x.spur_id, x.nr, x.name, x.grund]), [['s1', 1, 'Kick', 'audio'], ['s3', 3, 'Lead', 'keine_noten']]);
+  assert.ok(r.body.ausgelassen.every((x) => typeof x.text === 'string' && x.text.length > 10), 'each entry says it in a sentence');
+  // a muted track is named as muted, even when it has notes in the range
+  await a.aendern([{ befehl: 'spur_aendern', spur_id: 's2', mute: true }]);
+  const m = await rufe(a, 'exportiereMidi', { von_beat: 8, bis_beat: 16 });
+  assert.equal(m.code, 200, JSON.stringify(m.body));
+  assert.deepEqual(m.body.ausgelassen.map((x) => [x.spur_id, x.grund]), [['s1', 'audio'], ['s2', 'stumm']]);
+  assert.deepEqual(m.body.dateien.map((x) => x.datei), [`${a.offen().slug}.mid`, '03-lead.mid']);
+  // nothing left out: the field is absent
+  await a.aendern([{ befehl: 'spur_aendern', spur_id: 's2', mute: false }, { befehl: 'spur_loeschen', spur_id: 's1' }]);
+  const g = await rufe(a, 'exportiereMidi', { von_beat: 0, bis_beat: 16 });
+  assert.equal(g.code, 200, JSON.stringify(g.body));
+  assert.equal('ausgelassen' in g.body, false);
+});
+
+test('export_midi: a resting jam clip (ruht) is left out, as the playback leaves it out', async (t) => {
+  const a = await aufbau(t);
+  const lead = a.offen().projekt.spuren.find((s) => s.id === 's3');
+  for (const c of lead.clips) if (c.art === 'midi') c.ruht = true;
+  const r = await rufe(a, 'exportiereMidi', { von_beat: 0, bis_beat: 16 });
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  assert.equal(r.body.dateien.some((x) => x.datei === '03-lead.mid'), false, 'no file for a track whose only clips rest');
+  assert.deepEqual(r.body.ausgelassen.filter((x) => x.spur_id === 's3').map((x) => x.grund), ['keine_noten']);
+});
+
 test('export_spuren: mix, one file per track, every fed return wet only; a muted track is listed without a file', async (t) => {
   const a = await aufbau(t);
   await a.aendern([{ befehl: 'return_neu', name: 'Hall Room' }, { befehl: 'send_setzen', strang_id: 's1', return_id: 'r1', db: -6 }]);

@@ -39,7 +39,7 @@ export function musterEditorHtml(n) {
     + '<input class="muster-name" placeholder="name" size="12" maxlength="48" aria-label="Pattern name" hidden></div>';
 }
 export function neueInstanz(w) {
-  const i = { strom: Number(w.dataset.strom), w, server: null, schmutzig: false, fremd: null, frage: 0, angewandt: 0, statusFehler: false, fehler: false, gesendetNr: null, gesendetZeit: null, satzPlay: false };
+  const i = { strom: Number(w.dataset.strom), w, server: null, schmutzig: false, fremd: null, frage: 0, angewandt: 0, statusFehler: false, fehler: false, gesendetNr: null, gesendetZeit: null, satzPlay: false, eigenerText: null };
   const q = (s) => $(s, w);
   const zeigeAuto = (an) => { const k = q('.muster-auto'); k.classList.toggle('an', an); k.setAttribute('aria-pressed', String(an)); };
   const zeigeFehler = (t) => { q('.muster-fehler').textContent = t; q('.muster-fehler').className = 'muster-fehler fehler'; i.fehler = true; i.satzPlay = false; };
@@ -50,6 +50,10 @@ export function neueInstanz(w) {
     z.textContent = t; z.hidden = t === '';
     if (t === '') z.removeAttribute('title'); else z.setAttribute('title', h.filter((x) => typeof x === 'string' && x !== '').join('\n'));
   };
+  // The hint is gone with the pattern it belonged to: a refused write, a foreign write, REVERT and take over (the server keeps no hint: a reloaded page starts clear)
+  const loescheHinweise = () => zeigeHinweise([]);
+  // the text of the last write of this page, as the server stores it (trimmed): a read-back of it is no foreign write
+  const merkeEigenen = (t) => { i.eigenerText = String(t).trim(); };
   i.hole = async () => {
     const n = ++i.frage;
     let s;
@@ -57,6 +61,7 @@ export function neueInstanz(w) {
     if (n < i.angewandt) return;   // Review m2: eine ältere Antwort kam nach einer neueren
     i.angewandt = n;
     const neu = !i.server || s.text !== i.server.text;
+    if (neu && String(s.text ?? '').trim() !== i.eigenerText) loescheHinweise();   // another writer set this pattern
     i.server = s;
     meldeStrom(i.strom, s.bezeichnung ?? null, s.text);
     zeigeAuto(s.autonom !== false);
@@ -78,7 +83,8 @@ export function neueInstanz(w) {
     i.gesendetNr = i.server?.status?.nr ?? null; i.gesendetZeit = Date.now();   // the large view's landing line starts from here
     try { r = await jsonPost('/strudel', { text, strom: i.strom }); j = await r.json(); }
     catch { return zeigeFehler('page server unreachable, nothing sent'); }   // Review F10
-    if (!r.ok) return zeigeFehler(j.text ?? j.fehler);   // the server text of a refusal (kein_strudel_modul, ...), else its reason code
+    if (!r.ok) { loescheHinweise(); return zeigeFehler(j.text ?? j.fehler); }   // the server text of a refusal (kein_strudel_modul, ...), else its reason code
+    merkeEigenen(text);
     zeigeOk('from the next bar'); i.satzPlay = true; zeigeHinweise(j.hinweise);   // only this sentence is cleared by the large view once the PLAY landed
     if (q('.muster-feld').value === text) { i.schmutzig = false; q('.muster-uebernehmen').hidden = true; }   // Review m1
     await i.hole();
@@ -87,11 +93,12 @@ export function neueInstanz(w) {
   // i.vormerken runs BEFORE the group POST (as i.sende does): the answer comes only at the landing, the 1 s poll has the new status.nr by then.
   i.vormerken = () => { i.gesendetNr = i.server?.status?.nr ?? null; i.gesendetZeit = Date.now(); };
   i.nachGruppe = async (text, takt, hinweise) => {
+    merkeEigenen(text ?? '');
     zeigeOk(`group lands at bar ${takt}`); i.satzPlay = true; zeigeHinweise(hinweise);
     if (q('.muster-feld').value === text) { i.schmutzig = false; q('.muster-uebernehmen').hidden = true; }
     await i.hole();
   };
-  i.gruppenFehler = (satz) => zeigeFehler(satz);
+  i.gruppenFehler = (satz) => { loescheHinweise(); zeigeFehler(satz); };
   // STOP (Andreas 2026-09-28): Stille ab dem nächsten Takt, AUTO dieser Instanz aus, der Text bleibt im Feld
   i.stoppe = async () => {
     const f = q('.muster-feld');
@@ -100,7 +107,8 @@ export function neueInstanz(w) {
     let r, j;
     try { r = await jsonPost('/strudel', { text: 'silence', strom: i.strom }); j = await r.json(); }
     catch { return zeigeFehler('page server unreachable, not stopped'); }
-    if (!r.ok) return zeigeFehler(j.fehler);
+    if (!r.ok) { loescheHinweise(); return zeigeFehler(j.fehler); }
+    merkeEigenen('silence');
     f.value = text; i.schmutzig = text !== 'silence';
     zeigeOk('stopped from the next bar'); zeigeHinweise(j.hinweise);
     await i.hole();
@@ -116,13 +124,13 @@ export function neueInstanz(w) {
   f.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); i.sende(); }
     if (e.key === 'Backspace' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); i.stoppe(); }
-    if (e.key === '.' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); f.value = i.server?.text ?? ''; i.schmutzig = false; }
+    if (e.key === '.' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); f.value = i.server?.text ?? ''; i.schmutzig = false; loescheHinweise(); }
     if (e.key === 'Tab') { e.preventDefault(); f.setRangeText('  ', f.selectionStart, f.selectionEnd, 'end'); f.dispatchEvent(new Event('input')); }
   });
   q('.muster-auto').addEventListener('click', () => i.setzeAuto(!q('.muster-auto').classList.contains('an')));
   q('.muster-senden').addEventListener('click', i.sende);
   q('.muster-stopp').addEventListener('click', i.stoppe);
-  q('.muster-zurueck').addEventListener('click', () => { f.value = i.server?.text ?? ''; i.schmutzig = false; q('.muster-uebernehmen').hidden = true; });
+  q('.muster-zurueck').addEventListener('click', () => { f.value = i.server?.text ?? ''; i.schmutzig = false; q('.muster-uebernehmen').hidden = true; loescheHinweise(); });
   // SAVE: speichert, was die Instanz SPIELT (nicht den Text im Feld) als eigenes Muster in die Bibliothek
   const nameFeld = q('.muster-name');
   const speichere = async (ueberschreiben = false) => {
@@ -148,6 +156,6 @@ export function neueInstanz(w) {
     nameFeld.focus(); nameFeld.select();
   });
   nameFeld.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); speichere(); } if (e.key === 'Escape') nameFeld.hidden = true; });
-  q('.muster-uebernehmen').addEventListener('click', () => { f.value = i.fremd ?? f.value; i.schmutzig = false; i.fremd = null; q('.muster-uebernehmen').hidden = true; });
+  q('.muster-uebernehmen').addEventListener('click', () => { f.value = i.fremd ?? f.value; i.schmutzig = false; i.fremd = null; q('.muster-uebernehmen').hidden = true; loescheHinweise(); });
   return i;
 }

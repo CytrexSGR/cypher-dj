@@ -12,6 +12,7 @@ import { K, TEST_INSTANZ, belegeTestInstanz, starteOberflaeche } from './support
 import { schreibeLebt } from '../../generator/src/pattern_state.mjs';
 
 belegeTestInstanz();
+process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = '60000';   // the 2 s wall-clock limit of the pattern check child loses on a starved core and then answers the time limit instead of what is examined here; the cap only bounds a hang
 const hol = (u, o = {}) => fetch(u, { ...o, headers: { connection: 'close', ...(o.headers ?? {}) } });
 
 async function stapel(t, { live = false } = {}) {

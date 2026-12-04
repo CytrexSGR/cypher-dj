@@ -156,7 +156,7 @@ export const FRIST_GRUND: Readonly<Record<Lang, string>> = {
   proj_analyse: 'one render of the strip and, with a comparison, of the second one, for at most 1024 beats each, plus the analysis in a worker thread; a single strip of a normal range takes seconds to a minute, but urteil and alle_paare render every track once, so the time grows with the tracks and the bars (measured 2026-12-04: about 11 minutes for urteil over 64 bars with 11 tracks on a loaded host), and a Surge track that must be frozen first adds its freeze',
 };
 // Wave 22 B6: the sentence of every tool whose answer names a file the server wrote (proj_export, proj_export_spuren, proj_stems, mix_aufnahme)
-export const FLUECHTIG_SATZ = ' An answer with fluechtig: true names a file or folder under /dev/shm/cypherdj* (RAM): it is gone at djk-stop or a reboot, copy it out before.';
+export const FLUECHTIG_SATZ = ' An answer with fluechtig: true names a file or folder that lies in memory (gone after the studio stops or the machine restarts): copy it out before; the path stays in the field that carries the file.';
 export const fristText = (name: Lang): string => `The call waits at most ${FRIST_VORGABE_MS[name] / 60_000} min (tool limit, DJK_HAND_FRIST_${name.toUpperCase()}_MS; `
   + `${FRIST_GRUND[name]}); after that it answers hand_frist, and the run may still finish on the server: a repeated call `
   + 'answers beschaeftigt while it runs.';

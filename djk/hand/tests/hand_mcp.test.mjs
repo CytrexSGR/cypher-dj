@@ -18,7 +18,7 @@ const NAMEN = ['lage', 'bestand', 'laden', 'deck_start', 'deck_stopp', 'sprung',
   'regler', 'fx', 'fx_zuweisung', 'strudel', 'harmonie', 'abbrechen', 'warte', 'hoeren',
   'studio', 'loops', 'rec', 'loop_klang', 'spur', 'bogen', 'spur_stopp', 'spuren', 'stille', 'szene', 'aufbau', 'mischung', 'stimme', 'pegel', 'graphen', 'graph', 'graph_plaetze', 'klang', 'instrumente', 'bibliothek', 'anschluss', 'stoebern', 'klaenge', 'bestand_karte', 'vorbereiten',
   'sets', 'set_zeige', 'set_lege', 'set_vorbereiten', 'weiter', 'tempo', 'ansage',
-  'proj_liste', 'proj_neu', 'proj_oeffnen', 'proj_lage', 'proj_kommentare', 'proj_auto_zustand', 'proj_aendern', 'proj_undo', 'proj_redo', 'proj_verlauf', 'proj_transport', 'proj_freeze', 'proj_export', 'proj_export_spuren', 'proj_lautheit', 'geraete_lage', 'proj_aufnahme', 'proj_warp', 'proj_auto', 'proj_bk', 'proj_stems', 'proj_stems_abbrechen', 'proj_zusammenfuehren', 'proj_bounce', 'proj_strom_aufnehmen',
+  'proj_liste', 'proj_neu', 'proj_oeffnen', 'proj_lage', 'proj_kommentare', 'proj_auto_zustand', 'proj_aendern', 'proj_undo', 'proj_redo', 'proj_verlauf', 'proj_transport', 'proj_freeze', 'proj_export', 'proj_export_spuren', 'proj_export_midi', 'proj_lautheit', 'geraete_lage', 'proj_aufnahme', 'proj_warp', 'proj_auto', 'proj_bk', 'proj_stems', 'proj_stems_abbrechen', 'proj_zusammenfuehren', 'proj_bounce', 'proj_strom_aufnehmen',
   'spektrum', 'take_vorhoeren', 'proj_kits', 'proj_muster', 'proj_routing', 'insert_info', 'proj_resample', 'proj_noten', 'proj_midi_import',
   'presets_suchen', 'presets_lesen', 'presets_speichern', 'presets_anwenden', 'kollektionen', 'kollektion_aendern', 'plugins',
   'live_oeffnen', 'modul_export', 'modul_leeren', 'modul_stems', 'modul_stand', 'modul_tonart', 'modul_blend',
@@ -247,7 +247,7 @@ test('djk-hand instrumente: AUTO aus auf Strom 2 → auto_aus, Skript nicht geru
   const lage = () => [200, { ki: { gestoppt: false }, studio: { stroeme: [{ strom: 1, autonom: true }, { strom: 2, autonom: autonom2 }, { strom: 3, autonom: true }] } }];
   const { c } = await aufbau(t, (m, u) => (u === '/lage' ? lage() : undefined), { DJK_INSTRUMENTE: skript });
   const e = await c.callTool({ name: 'instrumente', arguments: {} });
-  assert.equal(e.isError, true); assert.match(e.content[0].text, /auto_aus/); assert.match(e.content[0].text, /instance 2/);
+  assert.equal(e.isError, true); assert.match(e.content[0].text, /auto_aus/); assert.match(e.content[0].text, /AUTO is off for stream 2: only the human can switch it on/);
   assert.equal(fs.existsSync(spur), false);
   autonom2 = true;
   const r = await c.callTool({ name: 'instrumente', arguments: {} });
@@ -567,7 +567,7 @@ test('djk-hand proj_neu/proj_oeffnen (Spec 6.37): Beschreibung nennt 409 transpo
   for (const name of ['proj_neu', 'proj_oeffnen']) {
     const d = tools.find((x) => x.name === name).description;
     assert.match(d, /409 transport_laeuft/, name);
-    assert.match(d, /Andreas/, name);
+    assert.match(d, /transport the human started/, name);
     assert.match(d, /a transport I started stops/, name);
   }
 });
@@ -579,7 +579,7 @@ test('djk-hand proj_transport (Spec 6.37): Beschreibung nennt 409 transport_laeu
   const d = (await c.listTools()).tools.find((x) => x.name === 'proj_transport').description;
   assert.match(d, /409 transport_laeuft/);
   assert.match(d, /I stop only a transport I started/);
-  assert.match(d, /Andreas/);
+  assert.match(d, /belongs to the human from then on/);
 });
 
 // D1 S2-Integration Fix8 V2 (Spec 6.37 Nachtrag, rr7 T_start): auch start über Andreas' Lauf antwortet 409 transport_laeuft (ein Start beendete
@@ -587,9 +587,9 @@ test('djk-hand proj_transport (Spec 6.37): Beschreibung nennt 409 transport_laeu
 test('djk-hand proj_transport (Spec 6.37 Nachtrag): Beschreibung nennt 409 transport_laeuft auch für start über Andreas\' Lauf', async (t) => {
   const { c } = await aufbau(t, () => [200, {}]);
   const d = (await c.listTools()).tools.find((x) => x.name === 'proj_transport').description;
-  assert.match(d, /I start only while no transport Andreas started is running/);
+  assert.match(d, /I start only while no transport the human started is running/);
   assert.match(d, /start and stopp are refused with 409 transport_laeuft/);
-  assert.match(d, /a start would end his run/);
+  assert.match(d, /a start would end that run/);
 });
 
 // D1 S2-Integration Fix2 F5 (Spec 6.31): proj_aendern, proj_undo und proj_redo fragen die schmale Antwort (?antwort=kurz) und geben sie unverändert
@@ -860,7 +860,7 @@ test('djk-hand proj_lautheit (Paket 1.18 E-b): Körper, Quelle cypher, Ergebnis 
   for (const g of ['lufs_i', 'stumm', 'wirt_fehlt', 'ki_gestoppt', 'export_bereich', 'summe', 'proj_export', 'null (not -70)', 'je_takte', 'verlauf', 'grenzen_beat', 'true_peak', 'grund ruht', 'ruht_clips', 'clip_stumm', 'stumme_clips']) assert.ok(la.description.includes(g), `proj_lautheit nennt ${g}`);
   for (const n of ['proj_export', 'proj_export_spuren', 'proj_stems', 'mix_aufnahme']) {   // wave 22 B6: the RAM-disk answer field is named
     const d = werkzeuge.find((x) => x.name === n).description;
-    assert.ok(d.includes('fluechtig: true') && d.includes('/dev/shm/cypherdj*') && d.includes('djk-stop'), `${n} nennt fluechtig`);
+    assert.ok(d.includes('fluechtig: true') && d.includes('in memory (gone after the studio stops or the machine restarts)') && !d.includes('/dev/shm'), `${n} nennt fluechtig`);
   }
   const pegel = werkzeuge.find((x) => x.name === 'pegel');
   for (const g of ['spur/1..128', 'proj_lautheit', 'sample peak']) assert.ok(pegel.description.includes(g), `pegel nennt ${g}`);

@@ -11,6 +11,7 @@ import { neuesProjekt } from '../project/model.ts';
 import { renderArgumente, schluesselQuellen } from '../project/render.ts';
 import { reglerEinzeln, alsAntwort, ohneFremdeLanen } from '../areas/proj/output.ts';
 import { aufbau } from './support/output_setup.mjs';
+import { protokollZeilen } from './support/protokoll.mjs';
 
 const SHA = 'c'.repeat(64);
 const lauf = (p, b) => fuehreListeAus(p, b, { quelle: 'andreas' }).projekt;
@@ -101,7 +102,7 @@ const mitUmgebung = async (werte, f) => {
   try { return await f(); } finally { for (const [k, v] of Object.entries(alt)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
 };
 const protokollDatei = (a) => path.join(a.tmp, 'render.jsonl');
-const aufrufe = (a) => (fs.existsSync(protokollDatei(a)) ? fs.readFileSync(protokollDatei(a), 'utf8').trim().split('\n').map((z) => JSON.parse(z)) : []);
+const aufrufe = (a) => protokollZeilen(protokollDatei(a));
 const MISCHUNG = (a) => ({ RENDER_ATTRAPPE_MISCHUNG: '1', RENDER_ATTRAPPE_PROTOKOLL: protokollDatei(a) });
 const lautheit = async (a) => {
   // TMPDIR of its own: proj_lautheit_ablauf counts the djk-lautheit-* folders of the shared temp dir and would see ours while this file runs beside it

@@ -1382,3 +1382,8 @@ input::placeholder, textarea::placeholder { color: var(--dim); opacity: 1; }
 .strom-feld-hinweis { color: var(--dim); font-size: 11px; }
 .p-transport .strom-feld input { width: auto; }
 .strom-feld .instanz-editor > .muster-feld { flex: 0 0 auto; min-height: 64px; max-height: 32vh; resize: vertical; }
+/* The hint of the last write (wave 24 U3): in the small DJ deck it takes the place of the state line, here there is room for a second line, so the row wraps and
+   the hint sits under the keys at full width; the state line stays */
+.strom-feld .musterzeile { flex-wrap: wrap; row-gap: 2px; }
+.strom-feld .muster-hinweis { flex: 1 0 100%; order: 9; min-width: 0; }
+.strom-feld .muster-hinweis:not([hidden]) + .muster-stand { display: block; }

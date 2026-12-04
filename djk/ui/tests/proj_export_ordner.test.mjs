@@ -9,6 +9,7 @@ import { alsAntwort } from '../areas/proj/output.ts';
 import { Einsammler } from '../project/einsammeln.ts';
 import { baueNachExport } from '../project/exporte.ts';
 import { aufbau } from './support/output_setup.mjs';
+import { protokollZeilen } from './support/protokoll.mjs';
 
 const mitUmgebung = async (werte, f) => {
   const alt = {};
@@ -197,7 +198,7 @@ test('the helper file of the render (the controls file) is never written into th
   const r = await rufe(a, 'exportiere', { von_beat: 0, bis_beat: 4, ordner: a.ziel, abgabe: [{ format: 'wav', bits: 16 }] });
   assert.equal(r.code, 200, JSON.stringify(r.body));
   assert.deepEqual(dateien(a.ziel), [path.basename(r.body.datei), path.basename(r.body.abgaben[0].datei)].sort());
-  const aufrufe = fs.readFileSync(path.join(a.tmp, 'render.jsonl'), 'utf8').trim().split('\n').map((z) => JSON.parse(z));
+  const aufrufe = protokollZeilen(path.join(a.tmp, 'render.jsonl'));
   const regler = aufrufe.map((x) => x.argv[x.argv.indexOf('--spur-regler') + 1]).filter(Boolean);
   assert.ok(regler.length > 0, 'the render got a controls file');
   for (const f of regler) assert.ok(!f.startsWith(a.ziel), `${f} lies outside the chosen folder`);

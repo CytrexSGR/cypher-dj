@@ -82,7 +82,8 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
 - **The genre curves:** six hand-set curves (techno, house, deep_house, dub, techstep, minimal) of eight anchor
   levels from 30 Hz to 16 kHz, in dB against 1 kHz. The file says so itself: "ROUGH ... not measured from reference
   tracks. Use them as a direction, not as a verdict." Their source is a rough club tilt. For another genre, or when the
-  target matters, measure a track you want to sound like (`analyse_referenz`, below) instead of trusting a curve.
+  target matters, measure a track you want to sound like (`analyse_referenz`, below) instead of trusting a curve. Ambient
+  and drone have no curve: `deep_house` is the nearest, as a direction only (the card G15 in `djk-craft` says why).
 
 #### mischung with `strom`: per stream and per bar
 

@@ -148,8 +148,9 @@ test('lock: a second writer waits, then gets sperre_belegt after the injected 0.
 test('lock: the second writer gets in after the release, in order', async () => {
   await mitTmp(async (d, a) => {
     const log = [];
-    const erster = a.mitSperre(SHA, async () => { log.push('a-an'); await schlaf(200); log.push('a-aus'); });
-    await schlaf(20);
+    let aHaelt; const aHaeltSperre = new Promise((r) => { aHaelt = r; });
+    const erster = a.mitSperre(SHA, async () => { log.push('a-an'); aHaelt(); await schlaf(200); log.push('a-aus'); });
+    await aHaeltSperre;   // a condition, not a fixed 20 ms: on a starved runner the first writer may not hold the lock yet, and the second would take it first
     const zweiter = a.mitSperre(SHA, async () => { log.push('b-an'); log.push('b-aus'); });
     await Promise.all([erster, zweiter]);
     assert.deepEqual(log, ['a-an', 'a-aus', 'b-an', 'b-aus']);

@@ -32,7 +32,8 @@ test('fluechtig(): the RAM folder of any instance and the live one, nothing else
   for (const p of ['/srv/audio/a.wav', path.join(os.homedir(), 'a.wav'), '/dev/shm/other/a.wav', '/dev/shm/cypherdjx/a.wav', '/tmp/dev/shm/cypherdj-i/a.wav', '/dev/shm/cypherdj-i/../x/a.wav']) assert.equal(fluechtig(p), false, p);
   assert.deepEqual(mitFluechtig('/dev/shm/cypherdj-i/a.wav'), { fluechtig: true });
   assert.deepEqual(mitFluechtig('/srv/audio/a.wav'), {});
-  assert.match(FLUECHTIG_TEXT, /RAM.*djk-stop/);
+  assert.match(FLUECHTIG_TEXT, /in memory \(gone after the studio stops or the machine restarts\)/);
+  assert.equal(FLUECHTIG_TEXT.includes('/dev/shm'), false, 'the sentence names no path of this machine');
 });
 
 const SKRIPT = `#!/bin/sh
@@ -93,6 +94,10 @@ test('proj_export (offline file and the real-time path) and proj_export_spuren: 
   const s = await ruf(() => mitUmgebung(env, () => imRam.ausgabe.exportiereSpuren({ von_beat: 0, bis_beat: 8 })));
   assert.equal(s.code, 200, JSON.stringify(s.body));
   assert.equal(s.body.fluechtig, true);
+  const m = await ruf(() => mitUmgebung(env, () => imRam.ausgabe.exportiereMidi({ von_beat: 0, bis_beat: 8 })));
+  assert.equal(m.code, 200, JSON.stringify(m.body));
+  assert.equal(m.body.fluechtig, true, 'export_midi in RAM says fluechtig');
+  assert.ok(fluechtig(m.body.ordner));
   const disk = await aufbau(t, { tempo: 120 });
   assert.ok(!fluechtig(disk.tmp));
   const e2 = await ruf(() => mitUmgebung({ RENDER_ATTRAPPE_MISCHUNG: '1', TMPDIR: disk.tmp }, () => disk.ausgabe.exportiere({})));
@@ -100,4 +105,7 @@ test('proj_export (offline file and the real-time path) and proj_export_spuren: 
   assert.equal('fluechtig' in e2.body, false);
   const s2 = await ruf(() => mitUmgebung({ RENDER_ATTRAPPE_MISCHUNG: '1', TMPDIR: disk.tmp }, () => disk.ausgabe.exportiereSpuren({ von_beat: 0, bis_beat: 8 })));
   assert.equal('fluechtig' in s2.body, false);
+  const m2 = await ruf(() => mitUmgebung({ TMPDIR: disk.tmp }, () => disk.ausgabe.exportiereMidi({ von_beat: 0, bis_beat: 8 })));
+  assert.equal(m2.code, 200, JSON.stringify(m2.body));
+  assert.equal('fluechtig' in m2.body, false);
 });

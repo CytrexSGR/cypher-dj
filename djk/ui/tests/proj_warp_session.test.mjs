@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { sitzung, wav, warteBis } from './support/proj_context.mjs';
+import { jsonDatei } from './support/protokoll.mjs';
 import { baueKatalog, ksha } from './support/catalog.mjs';
 import { tmpOrdner } from './support/project.mjs';
 
@@ -40,7 +41,7 @@ test('clip_neu warp auto: Loop mit Takten → Warp aus dem Katalog, Länge aus d
   assert.deepEqual(c.warp, { an: true, modus: 'complex', marker: [[0, 0], [3.84, 8]], versatz_beats: 0, quelle: 'takte', transpose_st: 0, detune_ct: 0 });
   assert.equal(c.laenge_beats, 8, 'die Länge kommt aus dem Warp (2 Takte), nicht aus dem Rückfall 1');
   assert.ok(await warteBis(() => clips(s)[0].dekodiert === 'fertig', 15000), 'der Clip wird dekodiert');
-  assert.ok(await warteBis(() => lies(path.join(arr, `wiedergabe-${s.aktuell().j.projekt.wiedergabe_rev}.json`)).spuren[0]?.clips.length === 1, 15000));
+  assert.ok(await warteBis(() => jsonDatei(path.join(arr, `wiedergabe-${s.aktuell().j.projekt.wiedergabe_rev}.json`))?.spuren[0]?.clips.length === 1, 15000));
   const w = lies(path.join(arr, `wiedergabe-${s.aktuell().j.projekt.wiedergabe_rev}.json`));
   assert.equal(w.format, 'cypherdj-arr/2');
   assert.deepEqual(w.spuren[0].clips[0].warp, { modus: 2, w: [[0, 0], [8, 184320]] });
@@ -134,7 +135,7 @@ test('Transpose über die Sitzung (AK28): warp_setzen von cypher, proj_lage und 
   assert.equal(s.warpLage('c1', null, null, null).j.warp.detune_ct, 0);
   assert.equal(s.verlaufListe().j.at(-1).quelle, 'cypher'); assert.equal(s.verlaufListe().j.at(-1).label, 'Up a fifth');
   const nr = () => s.aktuell().j.projekt.wiedergabe_rev;
-  assert.ok(await warteBis(() => { try { return lies(path.join(arr, `wiedergabe-${nr()}.json`)).spuren[0]?.clips.length === 1; } catch { return false; } }, 15000));
+  assert.ok(await warteBis(() => jsonDatei(path.join(arr, `wiedergabe-${nr()}.json`))?.spuren[0]?.clips.length === 1, 15000));
   assert.deepEqual(lies(path.join(arr, `wiedergabe-${nr()}.json`)).spuren[0].clips[0].warp, { modus: 2, w: [[0, 0], [8, 184320]], pitch: 1.4983070768766815 });
   const e = await fehlerVon(aendern(s, [{ befehl: 'warp_setzen', clip_id: 'c1', modus: 'repitch' }]));
   assert.deepEqual([e.code ?? 409, e.grund ?? e.fehler], [409, 'transpose_repitch'], 'RE-PITCH mit Transpose bleibt abgelehnt');

@@ -7,7 +7,7 @@ type Zeile = Record<string, unknown>;
 const istZeile = (x: unknown): x is Zeile => x !== null && typeof x === 'object' && !Array.isArray(x);
 
 export const WERKZEUGE_KOMMENTAR: Werkzeug[] = [
-  { name: 'proj_kommentare', description: 'The comments of the open project: notes Andreas left at a beat of the arrangement while listening (Alt + click on the marker strip), the place-exact feedback on a track. '
+  { name: 'proj_kommentare', description: 'The comments of the open project: notes the human left at a beat of the arrangement while listening (Alt + click on the marker strip), the place-exact feedback on a track. '
     + 'Answers {slug, kommentare: [{id (k<n>), beat (project beat, sorted), text (1 to 280 characters), zeit (ISO time, UTC), quelle (andreas | cypher), erledigt? (true when closed)}], offen (number not yet done), gesamt}. '
     + 'offen_nur: true lists only the open ones. proj_lage names the number of open comments as projekt.kommentare_offen (only when the project has comments). '
     + 'Mark one done with proj_aendern {befehl: "kommentar_erledigt", id, erledigt?: false reopens}, delete it with kommentar_loeschen {id}, leave one yourself with kommentar_setzen {beat, text}; each command is one undo step. '

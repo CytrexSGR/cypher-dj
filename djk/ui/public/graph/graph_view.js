@@ -43,24 +43,27 @@ function unterzeile(k) {
 
 /** A back edge (feedback: the target lies left of the source, or in the same column): out of the right edge of the source into the gap behind it, up (or down)
  *  to a lane above (below) every box that lies between the two ends, along that lane, and down into the gap before the target. The lane is the one closer to the
- *  ends, above on a tie; the way stays inside the layout width (the gaps are 70 wide, the legs sit 24 off the boxes). */
-function rueckPfad(a, c, boxen, x1, y1, x2, y2, versatz) {
-  const g = 24, xa = x1 + g, xb = x2 - g;
-  const band = boxen.filter((b) => b.x + b.b > xb && b.x < xa);   // the columns the lane runs across (the ends included)
-  const oben = Math.min(...band.map((b) => b.y)) - 14 - Math.abs(versatz), unten = Math.max(...band.map((b) => b.y + b.h)) + 14 + Math.abs(versatz);
-  const mitte = (y1 + y2) / 2;
-  const yd = Math.abs(oben - mitte) <= Math.abs(unten - mitte) ? oben : unten;
+ *  ends, above on a tie; the way stays inside the layout width (the gaps are 70 wide, the legs sit 24 off the boxes).
+ *  Parallel back edges (`nr` of `von`, in the order of the answer) take the same side and nest: the outer one gets the lane 16 farther out (room for the label above each lane) and its legs 6 farther
+ *  from the boxes, and starts and ends 6 lower (above) or higher (below), so no two of them cross. Returns the lane `yd` and the spot `lx`, `ly` for the label (just above its lane). */
+function rueckPfad(a, c, boxen, x1, y1, x2, y2, versatz, nr = 0, von = 1) {
+  const band = boxen.filter((b) => b.x + b.b > x2 - 24 && b.x < x1 + 24);   // the columns the lane runs across (the ends included)
+  const oben = Math.min(...band.map((b) => b.y)) - 14, unten = Math.max(...band.map((b) => b.y + b.h)) + 14;
+  const mitte = (y1 + y2) / 2 - versatz;   // the middle of the ends without the side-by-side offset: the same side for every parallel edge
+  const hoch = Math.abs(oben - mitte) <= Math.abs(unten - mitte);
+  const aussen = hoch ? nr : von - 1 - nr, yd = hoch ? oben - 16 * aussen : unten + 16 * aussen;
+  const g = 24 + 6 * aussen, xa = x1 + g, xb = x2 - g;
   const ym1 = (y1 + yd) / 2, ym2 = (yd + y2) / 2;
-  return { d: `M${x1} ${y1} C${xa} ${y1} ${xa} ${ym1} ${xa} ${yd} L${xb} ${yd} C${xb} ${ym2} ${xb} ${y2} ${x2} ${y2}`, yd };
+  return { d: `M${x1} ${y1} C${xa} ${y1} ${xa} ${ym1} ${xa} ${yd} L${xb} ${yd} C${xb} ${ym2} ${xb} ${y2} ${x2} ${y2}`, yd, lx: (xa + xb) / 2, ly: yd - 4 };
 }
 
 /** Path of an edge from box a to box c. A forward edge that would run through a foreign box leaves its column, runs above or below every box between the two
  *  columns and comes back in the gap before the target. */
-function kantenPfad(a, c, boxen, versatz = 0) {
+function kantenPfad(a, c, boxen, versatz = 0, nr = 0, von = 1) {
   const x1 = a.x + a.b, y1 = a.y + a.h / 2 + versatz, x2 = c.x, y2 = c.y + c.h / 2 + versatz;
   const dx = Math.max(40, Math.abs(x2 - x1) / 2);
   const gerade = `M${x1} ${y1} C${x1 + dx} ${y1} ${x2 - dx} ${y2} ${x2} ${y2}`;
-  if (x2 <= x1) return rueckPfad(a, c, boxen, x1, y1, x2, y2, versatz);
+  if (x2 <= x1) return rueckPfad(a, c, boxen, x1, y1, x2, y2, versatz, nr, von);
   const fremd = boxen.filter((b) => b !== a && b !== c && b.x >= x1 && b.x + b.b <= x2);
   const trifft = (x, y) => fremd.some((b) => x > b.x - 2 && x < b.x + b.b + 2 && y > b.y - 2 && y < b.y + b.h + 2);
   let kreuzt = false;
@@ -103,11 +106,14 @@ export function svgText(antwort, platzNamen = {}) {
     const versatz = von > 1 ? (nr - (von - 1) / 2) * 6 : 0;
     const x1 = a.x + a.b, y1 = a.y + a.h / 2, x2 = c.x, y2 = c.y + c.h / 2;
     const art = ['send', 'noten'].includes(e.art) ? e.art : 'signal';
-    const pfad = kantenPfad(a, c, l.knoten, versatz);
+    const pfad = kantenPfad(a, c, l.knoten, versatz, nr, von);
     if (pfad.yd !== undefined) { yMin = Math.min(yMin, pfad.yd); yMax = Math.max(yMax, pfad.yd); }
     teile.push(`<path class="g-kante g-${art}" d="${pfad.d}" marker-end="url(#g-pfeil)"/>`);
     if (art === 'send' && Number.isFinite(e.wert)) {
-      teile.push(`<text class="g-wert" x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 4}" text-anchor="middle">${zahl(e.wert, 1)} dB</text>`);
+      // a back edge carries its label on its own lane; a forward edge in the middle between the ends
+      const lx = pfad.lx ?? (x1 + x2) / 2, ly = pfad.ly ?? (y1 + y2) / 2 - 4;
+      if (pfad.ly !== undefined) yMin = Math.min(yMin, ly - 12);   // the label may leave the picture otherwise
+      teile.push(`<text class="g-wert" x="${lx}" y="${ly}" text-anchor="middle">${zahl(e.wert, 1)} dB</text>`);
     }
   }
   const badges = [];

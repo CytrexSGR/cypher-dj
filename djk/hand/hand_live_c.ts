@@ -58,7 +58,11 @@ export async function stilleAlles(): Promise<{ gestoppt: Json[]; nicht_gestoppt:
     const spielt = (e as { spuren?: { lauf?: { zelle?: number | null } }[] } | null)?.spuren?.some((s) => s.lauf?.zelle != null);
     if (spielt) ziele.push({ art: 'loopdeck', nr: Number(deck), pfad: '/loopdeck/stopp', koerper: { deck: Number(deck) } });
   }
-  ziele.push({ art: 'transport', pfad: '/proj/transport', koerper: { aktion: 'stopp' } });
+  // The project transport is listed under gestoppt only when it ran: kern.status of GET /proj/aktuell?noten=zahl (the narrow ?nur=rev view carries no kern) is 0 stopped, 1 waiting for its downbeat, 2 playing.
+  // A stopped transport gets no stop (it would answer ok and read like a stop). A state that cannot be read (no project, no core pair yet) keeps the stop,
+  // as before: the page answers kein_projekt then, which is no failure.
+  const transportStatus = ((await lies('/proj/aktuell?noten=zahl'))?.kern as { status?: number | null } | undefined)?.status;
+  if (transportStatus !== 0) ziele.push({ art: 'transport', pfad: '/proj/transport', koerper: { aktion: 'stopp' } });
   const gestoppt: Json[] = [], nicht_gestoppt: Json[] = [];
   await Promise.all(ziele.map(async (z) => {
     const r = await http('POST', z.pfad, z.koerper).catch((e: Error) => ({ code: 0, j: { fehler: e.message } as Json }));

@@ -90,3 +90,21 @@ export function sicherName(name: string): string {
   return x === '' ? 'track' : x;
 }
 export const zweistellig = (n: number): string => String(n).padStart(2, '0');
+
+/** A track that is not in the MIDI files, with the reason: `stumm` (muted), `audio` (an audio track has no notes), `strom` (a stream track plays a pattern, no
+ *  clip with notes), `maschine` (a machine track plays its cells), `keine_noten` (no note sounds in the range). Tracks of `teile` are not listed. */
+export interface MidiAusgelassen { spur_id: string; nr: number; name: string; grund: 'stumm' | 'audio' | 'strom' | 'maschine' | 'keine_noten'; text: string }
+export function ausgelasseneSpuren(p: Projekt, teile: readonly MidiTeil[]): MidiAusgelassen[] {
+  const drin = new Set(teile.map((t) => t.spur_id));
+  const aus: MidiAusgelassen[] = [];
+  for (const s of p.spuren) {
+    if (drin.has(s.id)) continue;
+    const e = { spur_id: s.id, nr: s.nr, name: s.name };
+    if (s.mute) aus.push({ ...e, grund: 'stumm', text: 'the track is muted' });
+    else if (s.mzellen) aus.push({ ...e, grund: 'maschine', text: 'a machine track plays its cells, it has no MIDI clips' });
+    else if (s.art === 'audio') aus.push({ ...e, grund: 'audio', text: 'an audio track has no notes' });
+    else if (s.art === 'strom') aus.push({ ...e, grund: 'strom', text: 'a stream track plays a pattern and has no MIDI clips' });
+    else aus.push({ ...e, grund: 'keine_noten', text: 'no note of the track sounds in this range' });
+  }
+  return aus;
+}

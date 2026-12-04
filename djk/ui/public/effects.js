@@ -143,7 +143,7 @@ export function lernKnopfHtml(pfad, zuordnung, lage) {
   else if (!midi) h = `<button type="button" class="lern" data-lern="${p}" disabled title="Assign a MIDI input under Devices first">M</button>`;
   else h = `<button type="button" class="lern" data-lern="${p}" aria-pressed="false" title="Learn: click, then move a knob on your MIDI controller">M</button>`;
   if (zuordnung) {
-    const cc = htmlText(`CC${zuordnung.nr} ch${zuordnung.kanal}`);
+    const cc = htmlText(`CC${zuordnung.nr} ch${zuordnung.kanal === 0 ? ' any' : zuordnung.kanal}`);   // channel 0 = any channel (a FOLLOW row, a preset), as the register view says
     h += `<span class="lern-badge" title="${p} is driven by ${cc}">${cc}</span>`
       + `<button type="button" class="lern-weg" data-lern-weg="${p}" title="Remove the assignment of ${p} (${cc})" aria-label="Remove the MIDI assignment of ${p}">×</button>`;
   }

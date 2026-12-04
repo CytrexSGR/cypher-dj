@@ -16,6 +16,7 @@ let lagePlaetze = null, ansicht, live, instanzen, gross, einer, uhrKopf;
 const fensterTasten = [];
 const intervalle = [];
 let serverAntwort = { text: '', status: null, autonom: true };
+let serverProStrom = {};   // wave 24: set by stehe() only: each stream's poll reads its own text, as the real server does; a later hole() drops it
 let postAntwort = null;
 let gruppeAntwort = null;
 
@@ -38,13 +39,13 @@ const projekt = (stroeme = []) => ({
 const PLATZ_C = [LEER, LEER, T('strudel', 'g2'), LEER];
 const zeige = async (plaetze, p = projekt([5])) => { lagePlaetze = plaetze; live.projekt = p; await ansicht.holeLage(); await warte(); };
 const tippe = (n, text) => { const f = q(zeile(n), '.muster-feld'); f.value = text; f.dispatch('input'); return f; };
-const hole = async (n, antwort) => { serverAntwort = antwort; await instanzen.get(n).hole(); };
+const hole = async (n, antwort) => { serverAntwort = antwort; serverProStrom = {}; await instanzen.get(n).hole(); };
 
 before(async () => {
   installiere({
     html,
     antworten: {
-      'GET /bestand': { j: [] }, 'GET /loops': { j: [] }, 'GET /strudel': () => ({ j: serverAntwort }),
+      'GET /bestand': { j: [] }, 'GET /loops': { j: [] }, 'GET /strudel': () => ({ j: serverProStrom[Number(/strom=(\d+)/.exec(attrappe.anrufe.at(-1).url)?.[1])] ?? serverAntwort }),
       'POST /strudel/gruppe': (k) => gruppeAntwort?.(k) ?? { j: { ok: true, gruppe: 'g1', ab_beat: 16, takt: 5, stroeme: [] } },
       'POST /strudel': (k) => postAntwort?.(k) ?? { j: { ok: true } },
       'GET /lage': () => ({ j: { plaetze: lagePlaetze, container: [{ art: 'leer' }, { art: 'leer' }, { art: 'leer' }, { art: 'leer' }] } }),
@@ -143,7 +144,7 @@ test('the landing line: a PLAY the stream process took at bar 5 reads "lands at 
   gross.zeigeGrossJetzt();
   assert.equal(q(zeile(1), '.sg-landung').textContent, '', 'no PLAY yet: no landing line, whatever the old status says');
   tippe(1, 's("bd*4, hh*8")');
-  serverAntwort = { text: 's("bd*4, hh*8")', status: { nr: 2, ab_beat: 16 }, autonom: true };
+  serverAntwort = { text: 's("bd*4, hh*8")', status: { nr: 2, ab_beat: 16 }, autonom: true }; serverProStrom = {};
   await instanzen.get(1).sende();
   gross.zeigeGrossJetzt();
   assert.match(q(zeile(1), '.sg-landung').textContent, /^lands at bar 5 · 2(\.0)? beats$/);
@@ -155,7 +156,7 @@ test('the landing line: a PLAY the stream process took at bar 5 reads "lands at 
   gross.zeigeGrossJetzt();
   assert.equal(q(zeile(1), '.sg-landung').textContent, 'landed at bar 5');
   assert.equal(q(zeile(1), '.muster-fehler').textContent, '', 'landed: the line under the editor is empty again');
-  serverAntwort = { text: 's("bd*4, hh*8")', status: { nr: 2, ab_beat: 16 }, autonom: false };
+  serverAntwort = { text: 's("bd*4, hh*8")', status: { nr: 2, ab_beat: 16 }, autonom: false }; serverProStrom = {};
   await instanzen.get(1).stoppe();
   assert.equal(q(zeile(1), '.muster-fehler').textContent, 'stopped from the next bar');
   gross.zeigeGrossJetzt();
@@ -207,7 +208,11 @@ const alle = () => q(attrappe.body, '#deck-c .deckkopf [data-sg-alle]');
 const gruppeText = () => q(deckC(), '.sg-gruppe').textContent;
 const gruppenPosts = (von) => attrappe.anrufe.slice(von).filter((a) => a.methode === 'POST' && a.url === '/strudel/gruppe');
 const einzelPosts = (von) => attrappe.anrufe.slice(von).filter((a) => a.methode === 'POST' && a.url === '/strudel');
-const stehe = async (...ns) => { for (const n of ns) await hole(n, { text: `s("old${n}")`, status: { nr: 1, ab_beat: 0 }, autonom: true }); };
+const stehe = async (...ns) => {
+  const staende = {};
+  for (const n of ns) { staende[n] = { text: `s("old${n}")`, status: { nr: 1, ab_beat: 0 }, autonom: true }; await hole(n, staende[n]); }
+  serverProStrom = staende;
+};
 const ruhe = async () => { gross.zeigeGrossJetzt(); await warte(); };
 
 test('PLAY ALL CHANGED: hidden small, disabled when clean, one POST with the CHANGED streams, top bar and columns follow the answer', async () => {
@@ -227,7 +232,7 @@ test('PLAY ALL CHANGED: hidden small, disabled when clean, one POST with the CHA
   const von = attrappe.anrufe.length;
   gruppeAntwort = () => {
     // the 1 s poll fetches the new status.nr BEFORE the group answer comes back (the server answers only at the landing)
-    serverAntwort = { text: 's("bd*4")', status: { nr: 2, ab_beat: 16 }, autonom: true };
+    serverAntwort = { text: 's("bd*4")', status: { nr: 2, ab_beat: 16 }, autonom: true }; serverProStrom = {};
     instanzen.get(1).hole(); instanzen.get(3).hole();
     return { j: { ok: true, gruppe: 'g1', ab_beat: 16, takt: 5, stroeme: [{ strom: 1, nr: 2, ab_beat: 16 }, { strom: 3, nr: 2, ab_beat: 16 }] } };
   };
@@ -380,5 +385,117 @@ test('W23 M2 the small deck shows the warning in the place of the state line (th
   assert.match(lies('style.css'), /\.muster-hinweis:not\(\[hidden\]\) \+ \.muster-stand \{ display: none; \}/, 'small: it takes the place of the state line');
   const gr = lies('strudel_gross.css');
   assert.match(gr, /\.muster-hinweis:not\(\[hidden\]\) \+ \.muster-stand \{ display: block; \}/, 'large: the state line stays where it is');
-  assert.match(gr, /\.musterzeile > \.muster-hinweis \{[^}]*grid-row: 3/, 'large: under the editor, in the row of the refusal sentence');
+  assert.match(gr, /\.musterzeile > \.muster-hinweis \{[^}]*grid-row: 4/, 'large: under the editor, in the row under the refusal sentence (wave 24 U1)');
+});
+
+// ---- wave 24 U1/U2: the hint is visible next to the write sentence and belongs to the pattern of the last write ----
+const satz = (n) => q(zeile(n), '.muster-fehler');
+const neuerHinweis = async (n) => {
+  postAntwort = () => ({ j: { ok: true, hinweise: [ARITH] } });
+  await instanzen.get(n).sende();
+  postAntwort = null;
+  assert.equal(hinweis(n).hidden, false, 'the hint shows after the write');
+};
+
+test('W24 U1 the large view never hides the hint under the write sentence: its own row, no rule that drops it while the sentence stands', () => {
+  const gr = fs.readFileSync(path.join(PUBLIC, 'strudel_gross.css'), 'utf8');
+  assert.doesNotMatch(gr, /muster-fehler:not\(:empty\)\)\s*>\s*\.muster-hinweis/, 'no :has rule hides the hint while the sentence stands');
+  const rows = (sel) => Number(new RegExp(`${sel}[^{]*\\{[^}]*grid-row: (\\d)`).exec(gr)?.[1]);
+  assert.equal(rows('\\.musterzeile > \\.muster-fehler'), 3);
+  assert.equal(rows('\\.musterzeile > \\.muster-hinweis'), 4, 'the hint sits in the row under the sentence, not in its cell');
+  assert.equal(rows('\\.musterzeile > :is\\(button, input, select\\):not\\(\\.muster-auto\\)'), 5, 'the buttons move one row down');
+  assert.match(gr, /grid-template-rows: auto minmax\(0, 1fr\) auto auto auto;/, 'five rows');
+});
+
+test('W24 U2 a refused write clears the hint of the write before', async () => {
+  await zeige(PLATZ_C);
+  knopf().click();
+  await stehe(1, 2, 3, 5);
+  tippe(1, 'n("0 2").add("<0 3>")');
+  await neuerHinweis(1);
+  tippe(1, 's("(((")');
+  postAntwort = () => ({ code: 400, j: { fehler: 'Line 1: broken' } });
+  await instanzen.get(1).sende();
+  postAntwort = null;
+  assert.equal(hinweis(1).hidden, true); assert.equal(hinweis(1).textContent, ''); assert.equal(hinweis(1).getAttribute('title'), null);
+  assert.equal(satz(1).textContent, 'Line 1: broken');
+  // a refusal that names the column in a group write
+  tippe(1, 'n("0 2").add("<0 3>")'); await neuerHinweis(1);
+  tippe(1, 's("(((")');
+  gruppeAntwort = () => ({ code: 400, j: { fehler: 'gruppe', strom: 1, text: 'Line 1: broken' } });
+  alle().click();
+  await warte(); await warte();
+  assert.equal(hinweis(1).hidden, true, 'the group refusal that names the column clears it too');
+  gruppeAntwort = null;
+  q(zeile(1), '.muster-zurueck').click();
+  knopf().click();
+});
+
+test('W24 U2 an unreachable server is no refusal: the hint of the pattern that plays stays', async () => {
+  await zeige(PLATZ_C);
+  knopf().click();
+  await stehe(1, 2, 3, 5);
+  tippe(1, 'n("0 2").add("<0 3>")'); await neuerHinweis(1);
+  tippe(1, 's("bd")');
+  postAntwort = () => { throw new Error('down'); };
+  await instanzen.get(1).sende();
+  postAntwort = null;
+  assert.equal(hinweis(1).hidden, false);
+  q(zeile(1), '.muster-zurueck').click();
+  knopf().click();
+});
+
+test('W24 U2 a foreign write clears the hint, the own write read back does not', async () => {
+  await zeige(PLATZ_C);
+  knopf().click();
+  await stehe(1, 2, 3, 5);
+  const T1 = 'n("0 2").add("<0 3>")';
+  tippe(1, T1);
+  postAntwort = () => ({ j: { ok: true, hinweise: [ARITH] } });
+  serverProStrom[1] = { text: T1, status: { nr: 2, ab_beat: 16 }, autonom: true, von: 'andreas' };   // the page reads its own write back
+  await instanzen.get(1).sende();
+  postAntwort = null;
+  assert.equal(hinweis(1).hidden, false, 'the read-back of the own text keeps the hint');
+  serverProStrom[1] = { text: `${T1}\n`, status: { nr: 2, ab_beat: 16 }, autonom: true, von: 'andreas' };
+  await instanzen.get(1).hole();
+  assert.equal(hinweis(1).hidden, false, 'the same text again: nothing changed');
+  serverProStrom[1] = { text: 's("hh*8")', status: { nr: 3, ab_beat: 24 }, autonom: true, von: 'cypher' };
+  await instanzen.get(1).hole();
+  assert.equal(hinweis(1).hidden, true, 'another writer set a new pattern: the hint went with the old one');
+  assert.equal(hinweis(1).textContent, '');
+  // the same while the page has an unsent draft (the take-over button shows instead of the field changing)
+  tippe(1, 's("sine")'); await neuerHinweis(1);
+  serverProStrom[1] = { text: 's("sine")', status: { nr: 4, ab_beat: 32 }, autonom: true, von: 'andreas' };
+  await instanzen.get(1).hole();
+  tippe(1, 's("sine*2")');
+  assert.equal(hinweis(1).hidden, false);
+  serverProStrom[1] = { text: 's("hh*2")', status: { nr: 5, ab_beat: 40 }, autonom: false, von: 'cypher' };
+  await instanzen.get(1).hole();
+  assert.equal(hinweis(1).hidden, true, 'a draft does not keep the hint of the foreign pattern');
+  q(zeile(1), '.muster-zurueck').click();
+  knopf().click();
+});
+
+test('W24 U2 REVERT, take over and Ctrl+. clear the hint; the state answer carries none, so a reloaded page shows none', async () => {
+  await zeige(PLATZ_C);
+  knopf().click();
+  await stehe(1, 2, 3, 5);
+  tippe(1, 's("a")'); await neuerHinweis(1);
+  tippe(1, 's("b")');
+  q(zeile(1), '.muster-zurueck').click();
+  assert.equal(hinweis(1).hidden, true, 'REVERT');
+  tippe(1, 's("c")'); await neuerHinweis(1);
+  tippe(1, 's("d")');
+  q(zeile(1), '.muster-feld').dispatch('keydown', { key: '.', ctrlKey: true, metaKey: false });
+  assert.equal(hinweis(1).hidden, true, 'Ctrl+.');
+  tippe(1, 's("e")'); await neuerHinweis(1);
+  tippe(1, 's("f")');
+  serverProStrom[1] = { text: 's("foreign")', status: { nr: 7, ab_beat: 0 }, autonom: false, von: 'cypher' };
+  await instanzen.get(1).hole();
+  assert.equal(q(zeile(1), '.muster-uebernehmen').hidden, false);
+  q(zeile(1), '.muster-uebernehmen').click();
+  assert.equal(hinweis(1).hidden, true, 'take over');
+  assert.equal(Object.hasOwn(serverAntwort, 'hinweise'), false, 'the state answer of GET /strudel has no hinweise field (the server keeps none)');
+  q(zeile(1), '.muster-zurueck').click();
+  knopf().click();
 });

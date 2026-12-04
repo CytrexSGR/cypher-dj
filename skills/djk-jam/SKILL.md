@@ -33,6 +33,10 @@ stays in the log; without it the take cannot be read back.
 starts from a ready kit: drums and a bass, four bars, 130 BPM. Refused with `live_laeuft` while the live set sounds: that
 switch silences the room, so say it in a message of its own and wait for a word (see `djk-live`).
 
+**The start rule.** When the human names a pairing ("reggae Mozart", "<genre> <composer>"), resolve it with
+`djk-craft/references/pairings.md` and say in one sentence what you took from each side. When the human gives no style at all,
+do not start neutral: pick a pairing yourself that fits the time and the last thing played, say it in one sentence and start.
+
 Add tracks one at a time:
 
 ```

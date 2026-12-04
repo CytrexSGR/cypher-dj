@@ -76,7 +76,7 @@ Preconditions: no deck is playing (`tempo_setzen` is refused with `deck_laeuft` 
    (move, repeat, drop or double hits). `sampler kit_spur {id}` does the same on a drum kit with one pad per slice.
 4. `proj_lage` gives the ids of the three tracks.
 5. Write the clips. The short way is a Strudel pattern per clip with `proj_muster {spur_id, start_beat, code, takte}`
-   (one cycle is one bar; in 4/4 that is four beats, see "Limits and other meters"):
+   (a clip cycle is four beats at every project meter, one bar only in 4/4, see "Limits and other meters"):
    - drums: `s("bd*4, ~ cp ~ cp, hh*8")` (an unknown sound name is refused with the list of the kit's sounds; on a live drum stream it is dropped silently)
    - bass: `note("a1 ~ a1 [~ a1] c2 ~ a1 ~")`
    - pad: `note("<[a3,c4,e4] [f3,a3,c4]>")`
@@ -155,11 +155,12 @@ the value again: `auto_neu` answers the ids it made as `lanes_neu`, `proj_auto {
   client gives up first, so set a long client timeout; a second `urteil` during a run is answered `beschaeftigt`.
 - `mischung {ziel}` gives a rough verdict on the playing master against a genre curve. It is a hint, not a grade.
 - To print a track, group or return to audio, use `proj_resample`: `proj_bounce` and `proj_zusammenfuehren` refuse a chain with inserts (`merge_inserts`). Files of the mix, every track alone and every return: `proj_export_spuren`. Both are in `references/sampler.md`.
+- The MIDI of the parts as a file next to the stems and the master: `proj_export_midi {}` writes `<slug>.mid` with all parts and one file per instrument track for the loop range (or `von_beat` to `bis_beat`). It renders nothing and works with the transport running. Audio, stream and machine tracks and muted tracks are not in it, and `ausgelassen` in the answer names each one with its reason. The chord, arp and groove stages of a track are not applied, so the file holds the clip notes.
 - `proj_export {}` renders the loop range to a WAV file and reports `lufs_i`, `lra` and `true_peak_dbtp`. A true peak
   above -1 dBTP or a loudness far from what the human asked for is a fault you name. It is also the cheapest measuring loop for loudness corrections. With `ziel {lufs_i, true_peak_dbtp}` read `lufs_abstand`:
   `ziel_ok` ignores the loudness distance and turns false only on the peak; `ziel_regel` says it in the answer (the distances, the tolerance used, loudness none, true peak any excess).
   Nothing enforces a master level: the set limiter ceiling (default -1 dBTP) is what the peak is compared with.
-  An answer of `proj_export`, `proj_export_spuren`, `proj_stems` or `mix_aufnahme` with `fluechtig: true` names a file in a RAM folder of a test instance: it is gone when that instance stops, so copy it out before.
+  An answer of `proj_export`, `proj_export_spuren`, `proj_export_midi`, `proj_stems` or `mix_aufnahme` with `fluechtig: true` names a file in a RAM folder of a test instance: it is gone when that instance stops, so copy it out before.
 
 ### Duck any track under any other track (sidechain)
 

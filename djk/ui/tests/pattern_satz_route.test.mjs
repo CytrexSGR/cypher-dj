@@ -6,6 +6,7 @@ import { belegeTestInstanz } from './support/instance.mjs';
 import { echterServer } from './support/echter_server.mjs';
 
 belegeTestInstanz();
+process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = '60000';   // the 2 s wall-clock limit of the pattern check child loses on a starved core and then answers the time limit instead of what is examined here; the cap only bounds a hang
 const T = { timeout: 300_000 };
 const live = async (t, name) => {
   const s = await echterServer(t, name, 20);

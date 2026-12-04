@@ -230,6 +230,15 @@ test('S19 lernKnopfHtml: a learned knob shows the badge "CC74 ch1" and a remove 
   assert.match(h, /title="[^"]*erz\/5\/bk\/3[^"]*"/);
 });
 
+test('W24 U5 lernKnopfHtml: a learned knob on channel 0 reads "ch any" in the badge, the title and the remove control, never "ch0"', () => {
+  const h = lernKnopfHtml('erz/5/bk/3', { kanal: 0, nr: 74 }, { midi: true, wartet: null });
+  assert.match(h, /class="lern-badge"[^>]*>CC74 ch any</);
+  assert.match(h, /is driven by CC74 ch any"/);
+  assert.match(h, /\(CC74 ch any\)"/);
+  assert.doesNotMatch(h, /ch0/);
+  assert.match(lernKnopfHtml('erz/5/bk/3', { kanal: 16, nr: 1 }, { midi: true }), />CC1 ch16</, 'a real channel stays a number');
+});
+
 test('S19 lernKnopfHtml: without a MIDI input the button is disabled and says where to assign one', () => {
   const h = lernKnopfHtml('erz/5/bk/3', null, { midi: false, wartet: null });
   assert.match(h, /disabled/);

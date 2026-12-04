@@ -1133,7 +1133,7 @@ test('wave 23 C2: a learned entry that holds a control of the card in front is r
   assert.equal(acht.kanal, 0, 'a follow row is written on channel 0');
   assert.equal((await x.get('/controller/fokus')).j.plaetze.find((p) => p.platz === 2).ausgelassen, undefined, 'nothing left out: no field');
   x.lern.speicher.zuordne({ pfad: 'deck/1/fader', kanal: 1, nr: acht.nr, platz: 2 });   // by hand: the same CC on channel 1
-  assert.equal(lc3().length, 15, 'the learn step took the follow row of that control away: channel 0 is any channel, two rows would fire on one move');
+  assert.equal(lc3().length, 15, 'the learn step took the follow row of that control away: the core answers one entry per message, so the follow row on channel 0 would be dead on channel 1');
   assert.equal((await x.get('/controller/fokus')).j.plaetze.find((p) => p.platz === 2).ausgelassen, 1, 'the answer names it without a new pass');
   await x.fokus({ kanal: 'erz/5' });
   assert.equal(lc3().length, 15, 'the next card leaves the control out too');

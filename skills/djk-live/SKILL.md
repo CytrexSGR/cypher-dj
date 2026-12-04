@@ -83,6 +83,10 @@ after the running one.
 its AUTO flag, pattern and loaded sound. **AUTO off means the human holds that channel: do not touch it.** Then `pegel`
 (all −200 means silence).
 
+**The start rule.** When the human names a pairing ("reggae Mozart", "<genre> <composer>"), resolve it with
+`djk-craft/references/pairings.md` and say in one sentence what you took from each side. When the human gives no style at all,
+do not start neutral: pick a pairing yourself that fits the time and the last thing played, say it in one sentence and start.
+
 ## What the human sees
 
 The Strudel place has a large view that shows the editor of every stream with a state word (`PLAYING`, `SILENT`, `CHANGED`

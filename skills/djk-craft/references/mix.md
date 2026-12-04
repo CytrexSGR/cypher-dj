@@ -425,6 +425,14 @@ techstep      9  11   7  3  0  -2  -6 -11       minimal      9  11   7  3  0  -4
 **Vary:** Pick the genre curve that matches the target. Use the difference as a direction ("a little heavy under 60 Hz"), not as
 a mark.
 
+**Genres without a curve of their own:** `mischung` has six targets and a new genre card does not add one. Take the nearest
+curve, say so, and read it as a direction only:
+- Ambient and drone (G15): `deep_house` (a dark tilt with a soft top); with no kick the two lowest anchors will read low.
+- Hip hop (G16): `dub` for a trap sub, `deep_house` for boom bap.
+- Pop (G17): `house`.
+- Liquid drum and bass (G18): `techstep` (same tempo, strong sub); its top is softer, so a reading below the curve in the top
+  bands is expected there.
+
 **Check:** The answer of `mischung` carries `ziel_grob: true`: the curves are rough and not measured from tracks. A low `korrelation`
 means a phase or width problem. `proj_lautheit` reads silent tracks as `stumm: true`, not as a low level.
 

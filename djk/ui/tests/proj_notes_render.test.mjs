@@ -12,6 +12,7 @@ import { notenBereich, CURVE_ID } from '../areas/proj/notes.ts';
 import { NotenRender } from '../areas/proj/notes_render.ts';
 import { alsAntwort } from '../areas/proj/output.ts';
 import { kurveDatei, MASCHINE_VERSION, NOTEN_SR, renderSchluessel, zeilePruefung } from '../project/notes_contract.ts';
+import { protokollZeilen, protokollRoh } from './support/protokoll.mjs';
 
 const ATTRAPPE = path.join(import.meta.dirname, 'support', 'notes_mock.mjs');
 const SHA = 'a'.repeat(64);
@@ -40,7 +41,7 @@ async function mitRender(t, { programm = ATTRAPPE, env = {}, opt = {} } = {}) {
   };
   const aendere = (befehle, label = 'Edit') => z.aendern(befehle, label);
   const ton = (id, ids, um) => aendere([{ befehl: 'audio_noten_aendern', clip_id: id, ids, ton_um: um }]);
-  const lies = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').map((x) => JSON.parse(x)) : []);
+  const lies = (f) => protokollZeilen(f);
   const aufrufe = (befehl) => lies(prot).filter((x) => x.befehl === befehl);
   const schluessel = (id = 'c1') => { const c = clip(id); return renderSchluessel(SHA, c.audio_noten.kurve, MASCHINE_VERSION, c.audio_noten.liste); };
   const renderDatei = (key) => path.join(notenOrdner, `${key}.f32`);

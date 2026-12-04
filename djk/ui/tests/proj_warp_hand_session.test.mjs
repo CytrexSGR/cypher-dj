@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { sitzung, wav, warteBis } from './support/proj_context.mjs';
+import { jsonDatei, protokollZeilen } from './support/protokoll.mjs';
 import { baueKatalog, ksha } from './support/catalog.mjs';
 import { tmpOrdner } from './support/project.mjs';
 import { karteLinear, schreibeKarte, schreibeBestand } from './support/map.mjs';
@@ -89,7 +90,7 @@ test('warp_tempo ×2: die Wiedergabe trägt die doppelten Beats, die Clip-Länge
   assert.deepEqual(nach.warp.marker.map((m) => m.segment_bpm).slice(0, 39), vor.warp.marker.map((m) => m.segment_bpm * 2).slice(0, 39), 'AK21: alle Segment-BPM verdoppelt');
   assert.ok(await warteBis(() => clips(s)[0].dekodiert === 'fertig', 15000));
   const dat = path.join(arr, `wiedergabe-${projekt(s).wiedergabe_rev}.json`);
-  assert.ok(await warteBis(() => fs.existsSync(dat) && lies(dat).spuren[0]?.clips.length === 1, 15000));
+  assert.ok(await warteBis(() => jsonDatei(dat)?.spuren[0]?.clips.length === 1, 15000));
   const w = lies(dat).spuren[0].clips[0].warp.w;
   assert.deepEqual(w[2], [0, 72000]); assert.deepEqual(w[3], [2, 96000], 'Marker 3: Quellzeit 2,0 s = Frame 96000 bei Beat 2 statt 1');
 });
@@ -168,7 +169,7 @@ test('Set 1.1.1 Here → korrekturen.jsonl: eine Zeile von andreas im Bestand, g
   // Quellzeit 3,0 s = Karten-Beat 5 (0,5 + 5 · 0,5): Lage 1
   const r = await aendern(s, [{ befehl: 'eins_hier', clip_id: 'c1', quell_s: 3 }], 'Set 1.1.1 here');
   assert.equal(r.code, 200); assert.deepEqual(r.j.hinweise, [{ index: 0, hinweis: 'eins_gemeldet' }]);
-  const zeilen = fs.readFileSync(path.join(ordner, 'korrekturen.jsonl'), 'utf8').trim().split('\n').map((z) => JSON.parse(z));
+  const zeilen = protokollZeilen(path.join(ordner, 'korrekturen.jsonl'));
   assert.equal(zeilen.length, 1);
   assert.deepEqual([zeilen[0].von, zeilen[0].art, zeilen[0].fassung, zeilen[0].ab_quell_beat, zeilen[0].bis_quell_beat], ['andreas', 'eins', '128000_r1', 5, null]);
   assert.deepEqual(pythonLiest(ordner), { zeilen: 1, eins: 1 }, 'Schema gültig; die Kette liest Lage 1 statt der 2 aus der Analyse');

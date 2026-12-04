@@ -10,6 +10,7 @@ import {
   alleInserts, MAX_SPUREN, SAMPLERATE, sucheSpur, type Clip, type Freeze, type Gruppe, type Projekt, type Return, type Spur,
 } from '../../project/model.ts';
 import { istModulation } from '../../project/envelope.ts';
+import type { MidiAusgelassen } from '../../project/export_midi.ts';
 import { startKette, type StartLauf } from '../../project/machine_render.ts';
 import { nachkommen, vorfahren } from '../../project/routing_rules.ts';
 import { StandFehler } from '../../project/state.ts';
@@ -292,6 +293,8 @@ export interface ExportMidiAntwort {
   ordner: string; von_beat: number; bis_beat: number;
   dateien: { art: 'alle' | 'spur'; spur_id?: string; name: string; datei: string; noten: number }[];
   hinweise?: string[];   // what the file could not hold exactly: a bend cut at 24 semitones, parts that share a channel
+  ausgelassen?: MidiAusgelassen[];   // the tracks that are not in the files and why (muted, audio, stream, machine, no note in the range); absent when none
+  fluechtig?: true;  // the folder lies in /dev/shm/cypherdj* (RAM), gone at djk-stop or a reboot; only when true
 }
 export interface ExportSpurenAntwort {
   ordner: string; von_beat: number; bis_beat: number;

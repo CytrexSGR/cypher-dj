@@ -6,6 +6,7 @@ import path from 'node:path';
 import { aufbau } from './support/output_setup.mjs';
 import { alsAntwort } from '../areas/proj/output.ts';
 import { leseRenderAntwort, renderArgumente, RenderFehler } from '../project/render.ts';
+import { protokollZeilen } from './support/protokoll.mjs';
 
 async function ruf(f) { try { return { code: 200, body: await f() }; } catch (e) { return alsAntwort(e); } }
 const mitUmgebung = async (werte, f) => {
@@ -14,7 +15,7 @@ const mitUmgebung = async (werte, f) => {
   try { return await f(); } finally { for (const [k, v] of Object.entries(alt)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
 };
 const protokoll = (a) => path.join(a.tmp, 'render.jsonl');
-const aufrufe = (a) => (fs.existsSync(protokoll(a)) ? fs.readFileSync(protokoll(a), 'utf8').trim().split('\n').map((z) => JSON.parse(z)) : []);
+const aufrufe = (a) => protokollZeilen(protokoll(a));
 const abgriffVon = (aufruf) => aufruf.argv[aufruf.argv.indexOf('--abgriff') + 1];
 
 test('Export: ohne Angabe gilt abgriff produktion (--abgriff geht mit), die Antwort nennt abgriff, ueber_decke und limiter_db_max', async (t) => {

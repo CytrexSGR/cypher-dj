@@ -9,6 +9,7 @@ import path from 'node:path';
 import { aufbau } from './support/output_setup.mjs';
 import { alsAntwort, kurvenFenster, ruhendeClips } from '../areas/proj/output.ts';
 import { stilleAngaben } from '../areas/proj/loudness_kurve.ts';
+import { protokollZeilen } from './support/protokoll.mjs';
 
 // TMPDIR of its own: proj_lautheit_ablauf counts the djk-lautheit-* folders of the shared temp dir and would see ours while this file runs beside it
 // (and this file counts its own the same way)
@@ -25,7 +26,7 @@ const mitUmgebung = async (werte, f) => {
   try { return await f(); } finally { for (const [k, v] of Object.entries(alt)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
 };
 const protokollDatei = (a) => path.join(a.tmp, 'render.jsonl');
-const renderAufrufe = (a) => (fs.existsSync(protokollDatei(a)) ? fs.readFileSync(protokollDatei(a), 'utf8').trim().split('\n').map((z) => JSON.parse(z)) : []);
+const renderAufrufe = (a) => protokollZeilen(protokollDatei(a));
 const ZEITLICH = (a, mehr = {}) => ({ RENDER_ATTRAPPE_MISCHUNG: '1', RENDER_ATTRAPPE_ZEITLICH: '1', RENDER_ATTRAPPE_PROTOKOLL: protokollDatei(a), ...mehr });
 const tmpReste = () => fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith('djk-lautheit-')).sort();
 const zeile = (r, n) => r.body.verlauf.spuren.find((s) => s.nr === n);
@@ -88,6 +89,7 @@ test('je_takte: one answer with the old shape plus verlauf, from the same render
   assert.equal(renderAufrufe(a).length, anzahlOhne, 'four windows cost no extra render');
   // the old part is the same as without the option
   const alt = { ...ohne.body }, neu = { ...r.body }; delete neu.verlauf;
+  for (const x of [alt, neu]) { assert.equal(typeof x.rechenzeit_s, 'number'); delete x.rechenzeit_s; }   // the seconds of the two runs differ by nature
   assert.deepEqual(neu, alt);
   const v = r.body.verlauf;
   assert.deepEqual([v.je_takte, v.takt_beats, v.grenzen_beat, v.takt], [1, 4, [0, 4, 8, 12, 16], [1, 2, 3, 4]]);
@@ -146,8 +148,8 @@ test('je_takte: a failing render aborts the run, throws the render error and lea
 // renders (two tracks and the sum) wait for each other (RENDER_ATTRAPPE_TREFFEN 3): they can only all start if the run really has them in flight at
 // the same time, however slow the machine is. With renderParallel 1 they sleep 400 ms each and a second one must never be seen alive.
 const spitzeVon = (a) => {
-  const datei = path.join(a.tmp, 'gleichzeitig', 'spitze.jsonl');
-  return fs.existsSync(datei) ? Math.max(...fs.readFileSync(datei, 'utf8').trim().split('\n').map((z) => JSON.parse(z).n)) : 0;
+  const n = protokollZeilen(path.join(a.tmp, 'gleichzeitig', 'spitze.jsonl')).map((z) => z.n);
+  return n.length ? Math.max(...n) : 0;
 };
 test('renders of one run overlap (at most renderParallel at once) and the answer keeps the order of the strips', async (t) => {
   const a = await aufbau(t, { tempo: 120, opt: { renderParallel: 3 } });

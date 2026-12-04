@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { aufbau } from './support/output_setup.mjs';
 import { warteBis } from './support/proj_context.mjs';
 import { alsAntwort, sha256Datei } from '../areas/proj/output.ts';
+import { protokollZeilen } from './support/protokoll.mjs';
 
 async function ruf(f) {
   try { return { code: 200, body: await f() }; } catch (e) { return alsAntwort(e); }
@@ -22,8 +23,7 @@ const mitUmgebung = async (werte, f) => {
   }
 };
 const protokollDatei = (a) => path.join(a.tmp, 'render.jsonl');
-const renderAufrufe = (a) => (fs.existsSync(protokollDatei(a))
-  ? fs.readFileSync(protokollDatei(a), 'utf8').trim().split('\n').map((z) => JSON.parse(z)) : []);
+const renderAufrufe = (a) => protokollZeilen(protokollDatei(a));
 const MISCHUNG = (a) => ({ RENDER_ATTRAPPE_MISCHUNG: '1', RENDER_ATTRAPPE_PROTOKOLL: protokollDatei(a) });
 const merge = (a, d, env = {}) => mitUmgebung({ ...MISCHUNG(a), ...env }, () => ruf(() => a.ausgabe.zusammenfuehre(d)));
 const spur = (a, id) => a.projekt().spuren.find((s) => s.id === id);

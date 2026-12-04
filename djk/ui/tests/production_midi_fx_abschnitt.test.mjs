@@ -32,6 +32,19 @@ test('the mark: stages that are on, in chain order; bypassed says so; a seed alo
   assert.deepEqual(midiFxMarke({ id: 'a', art: 'audio' }), { text: '', art: '' });
 });
 
+test('W24 U4 the mark follows the chain order chord, scale, arp, velocity, chance, groove; a neutral groove is not on', () => {
+  const alle = { groove: { swing: 60, raster: '1/16', humanise: 0 }, chance: 70, velocity: { kurve: 0, zufall: 10, fest: 0 }, arp: ARP,
+    skala: { grundton: 0, skala: 'minor' }, akkord: { intervalle: [4, 7] } };
+  assert.deepEqual(midiFxMarke(inst('s1', alle)), { text: 'Chord · Scale · Arp · Velocity · Chance · Groove', art: 'an' }, 'the order of the keys in the object does not matter');
+  assert.deepEqual(midiFxMarke(inst('s1', { arp: ARP, skala: { grundton: 0, skala: 'minor' } })), { text: 'Scale · Arp', art: 'an' });
+  const neutral = { swing: 50, raster: '1/16', humanise: 0 };
+  assert.deepEqual(midiFxMarke(inst('s1', { groove: neutral })), { text: '', art: '' }, 'swing 50 and humanise 0 change nothing: no mark');
+  assert.deepEqual(midiFxMarke(inst('s1', { groove: neutral, aus: true })), { text: '', art: '' }, 'nothing on, so nothing to say bypassed');
+  assert.deepEqual(midiFxMarke(inst('s1', { groove: neutral, arp: ARP })), { text: 'Arp', art: 'an' }, 'only the real stages are named');
+  assert.deepEqual(midiFxMarke(inst('s1', { groove: { ...neutral, swing: 55 } })), { text: 'Groove', art: 'an' });
+  assert.deepEqual(midiFxMarke(inst('s1', { groove: { ...neutral, humanise: 3 } })), { text: 'Groove', art: 'an' });
+});
+
 test('closed by default: the head says MIDI FX, the strip is not shown, no mark without a stage', () => {
   const { a } = aufbau([inst('s1')]);
   a.zeige(inst('s1'));

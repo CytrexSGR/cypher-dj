@@ -47,7 +47,7 @@ test('the tool is listed with an object schema and the tools/list count equals t
   const tools = (await c.listTools()).tools;
   const w = tools.find((x) => x.name === 'preset_vorhoeren');
   assert.ok(w); assert.equal(w.inputSchema.type, 'object'); assert.deepEqual(w.inputSchema.required, ['id']);
-  assert.match(w.description, /headphone/); assert.match(w.description, /kein_kopfhoerer/); assert.match(w.description, /Andreas/);
+  assert.match(w.description, /headphone/); assert.match(w.description, /kein_kopfhoerer/); assert.match(w.description, /the human/);
   const quelle = handQuelle();
   assert.equal(tools.length, (quelle.match(/^ {2}\{ name: '/gm) ?? []).length);
 });

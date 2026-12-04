@@ -30,7 +30,7 @@ export const fokussiereMakro = (ziel) => { fokusMakro = ziel; };
 function knopfName(opt, kanal, nr) {
   const k = (opt.knoepfe ?? []).filter((x) => x.nr === nr);
   const f = k.find((x) => x.kanal === kanal) ?? k[0];
-  return f ? f.name : `CC ${nr} · ch ${kanal}`;
+  return f ? f.name : `CC ${nr} · ch ${kanal === 0 ? 'any' : kanal}`;   // channel 0 = any channel, as register_view.js says
 }
 /** A target row is usable when it has a path and two different numbers. */
 export const zielGueltig = (z) => !!String(z.pfad ?? '').trim() && Number.isFinite(z.von) && Number.isFinite(z.bis) && z.von !== z.bis;

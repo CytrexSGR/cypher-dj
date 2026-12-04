@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { sitzung, wav, warteBis } from './support/proj_context.mjs';
+import { jsonDatei } from './support/protokoll.mjs';
 import { baueKatalog, ksha } from './support/catalog.mjs';
 import { tmpOrdner } from './support/project.mjs';
 import { karteLinear, schreibeKarte, baueMarken } from './support/map.mjs';
@@ -39,7 +40,7 @@ test('clip_neu warp auto mit Karte: alle Schläge als Marker, Eins = Beat 0, Lä
   assert.equal(c.warp.versatz_beats, 0);
   assert.equal(c.laenge_beats, 47, 'die Länge kommt aus der Karte (Eins bis Dateiende), nicht aus dem Rückfall 1');
   assert.ok(await warteBis(() => clips(s)[0].dekodiert === 'fertig', 15000));
-  assert.ok(await warteBis(() => lies(path.join(arr, `wiedergabe-${s.aktuell().j.projekt.wiedergabe_rev}.json`)).spuren[0]?.clips.length === 1, 15000));
+  assert.ok(await warteBis(() => jsonDatei(path.join(arr, `wiedergabe-${s.aktuell().j.projekt.wiedergabe_rev}.json`))?.spuren[0]?.clips.length === 1, 15000));
   const w = lies(path.join(arr, `wiedergabe-${s.aktuell().j.projekt.wiedergabe_rev}.json`)).spuren[0].clips[0].warp;
   assert.equal(w.modus, 2); assert.equal(w.w.length, 40);
   assert.deepEqual(w.w[0], [-2, 24000]); assert.deepEqual(w.w[2], [0, 72000]);   // Beat minus Versatz 0, Quell-Frame = Sekunden · 48 000

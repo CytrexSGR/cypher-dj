@@ -47,7 +47,7 @@
 /* Body: editor on top, strip below. */
 #deck-c.deckflaeche.gross .instanz-koerper { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-height: 0; }
 #deck-c.deckflaeche.gross .instanz-editor {
-  display: grid; grid-template-columns: repeat(5, auto) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto;
+  display: grid; grid-template-columns: repeat(5, auto) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto;
   align-items: center; gap: 4px 6px; flex: 1 1 auto; min-height: 0;
 }
 #deck-c.deckflaeche.gross .musterzeile { display: contents; position: static; }
@@ -57,11 +57,13 @@
 #deck-c.deckflaeche.gross .musterzeile > .muster-fehler {
   grid-row: 3; grid-column: 1 / -1; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
 }
-/* The Strudel warning of the last write (wave 23 M2): one quiet line under the editor, where the refusal sentence sits; a sentence of the write goes first */
-#deck-c.deckflaeche.gross .musterzeile > .muster-hinweis { grid-row: 3; grid-column: 1 / -1; }
-#deck-c.deckflaeche.gross .musterzeile:has(> .muster-fehler:not(:empty)) > .muster-hinweis { display: none; }
+/* The Strudel warning of the last write (wave 23 M2): one quiet line in its own row under the sentence of the write or the refusal; it shows as soon as the
+   server answered, whatever the sentence says (wave 24 U1: it used to hide while "from the next bar" stood, for ever with the transport stopped) */
+#deck-c.deckflaeche.gross .musterzeile > .muster-hinweis {
+  grid-row: 4; grid-column: 1 / -1; min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+}
 #deck-c.deckflaeche.gross .muster-hinweis:not([hidden]) + .muster-stand { display: block; }
-#deck-c.deckflaeche.gross .musterzeile > :is(button, input, select):not(.muster-auto) { grid-row: 4; }
+#deck-c.deckflaeche.gross .musterzeile > :is(button, input, select):not(.muster-auto) { grid-row: 5; }
 #deck-c.deckflaeche.gross .spurbaender { order: 9; }
 /* The sound part comes back with task 5 (its own block below this file's end). */
 #deck-c.deckflaeche.gross .sound-stimme { display: none; }

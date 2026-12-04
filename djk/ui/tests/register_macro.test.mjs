@@ -24,6 +24,10 @@ test('makroAnsicht: the macros of place 2 in macro order, with name, knob name a
   assert.equal(a[1].name, 'Macro 2', 'a macro without a name');
   assert.equal(a[1].knopf, 'CC 99 · ch 1', 'a control that is not in the layout');
 });
+test('W24 U5 makroAnsicht: an unknown control on channel 0 reads "CC n · ch any", as the register view does', () => {
+  const a = makroAnsicht({ makros: [{ ziel: 'steuermakro/1', platz: 2, kanal: 0, nr: 77, ziele: [{ ziel: 'deck/1/filter', von: 0, bis: 1 }] }] }, [], { platz: 2, knoepfe });
+  assert.equal(a[0].knopf, 'CC 77 · ch any');
+});
 test('makroAnsicht: an inverted range is valid, von equal to bis is marked invalid', () => {
   const a = makroAnsicht(lern, [], { platz: 4, knoepfe });
   assert.equal(a[0].ziele[0].gueltig, true);

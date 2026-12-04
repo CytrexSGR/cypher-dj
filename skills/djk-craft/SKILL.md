@@ -1,6 +1,6 @@
 ---
 name: djk-craft
-description: 'Use when the question is musical, not technical: what to play in a genre, how a groove, a percussion layer, a bassline, a chord progression, a melody, a hypnotic sequence, an arrangement or a mix is made, and which instrument or effect suits a sound, while jamming (djk-jam), playing live (djk-live) or producing (djk-production) in the cypher-dj studio. Also when the human says something sounds stumbling, stiff, boring, cheesy, thin, too busy or "like a loop", or names a genre or a feeling ("hypnotic", "deep", "dub", "acid", "more groove"). Not for operating the studio (tools, refusals, saving): that stays in the other djk skills. Not for finding out by measuring what is wrong with a sound (djk-measure): come here with the reading.'
+description: 'Use when the question is musical, not technical: what to play in a genre, how a groove, a percussion layer, a bassline, a chord progression, a melody, a hypnotic sequence, an arrangement or a mix is made, and which instrument or effect suits a sound, while jamming (djk-jam), playing live (djk-live) or producing (djk-production) in the cypher-dj studio. Also when the human says something sounds stumbling, stiff, boring, cheesy, thin, too busy or "like a loop", or names a genre or a feeling ("hypnotic", "deep", "dub", "acid", "ambient", "drone", "hip hop", "trap", "pop", "liquid", "more groove"), or pairs a groove with a composer or style ("reggae Mozart", "techno Bach"). Not for operating the studio (tools, refusals, saving): that stays in the other djk skills. Not for finding out by measuring what is wrong with a sound (djk-measure): come here with the reading.'
 ---
 
 # djk craft: how the music is made
@@ -13,11 +13,18 @@ the file you need; do not read them all.
 save the first scene or build a draft. A groove that is right for eight bars is boring after two minutes when nothing in it
 moves; measured drafts that skipped this changed in one bar out of forty.
 
+**Choosing what to play: a pairing, not a blank page.** When the human names a pairing ("reggae Mozart", "<genre> <composer>"),
+resolve it with `references/pairings.md`: the first word is the groove (its card in `genres.md`), the second the language
+(harmony, figures, phrases). Say in one sentence what you took from each side, then start. When the human gives no style at
+all, do not start neutral: pick a pairing yourself that fits the time of day and the last thing played, say it in one sentence
+and start. A neutral start gives you no measure for the next decision.
+
 ## Where to look
 
 | The request is about | Read |
 |---|---|
-| a genre or a mood ("hypnotic techno", "deep house", "dub", "acid", "drum and bass") | `references/genres.md` first (drum and bass is G14), then the files it points to |
+| a genre or a mood ("hypnotic techno", "deep house", "dub", "acid", "drum and bass", "ambient", "drone", "hip hop", "boom bap", "trap", "pop", "liquid") | `references/genres.md` first (drum and bass is G14, ambient and drone is G15, hip hop with boom bap and trap is G16, pop with verse and chorus is G17, liquid drum and bass is G18), then the files it points to |
+| a pairing of two styles ("reggae Mozart", "techno Bach", "dub techno Satie"), or no style given at all | `references/pairings.md` first, then the groove's card in `references/genres.md` |
 | drums, groove, swing, percussion, fills | `references/rhythm.md` |
 | the bassline, sub, rumble, kick and bass together | `references/bass.md` |
 | key, chords, stabs, pads, turning chords into a melody | `references/harmony.md` |
@@ -94,8 +101,10 @@ When the human describes a problem in their words, start here:
 A card's pattern is a Strudel pattern for **one jam track** (`jam {spur: n, muster: "..."}`), and it also works as a stream
 pattern (`strudel`) or as a clip (`proj_muster`). What you need to know:
 
-- **One cycle is one bar** (four beats). `"x*16"` is sixteen 16th steps, `"x*8"` eighths. Step 1 of 16 is the downbeat, steps
+- **One cycle is one bar** (four beats in 4/4; n beats live in a project of n/4, 4 in a `proj_muster` clip). `"x*16"` is sixteen 16th steps, `"x*8"` eighths. Step 1 of 16 is the downbeat, in 4/4 steps
   5, 9 and 13 are beats 2, 3 and 4; steps 3, 7, 11 and 15 are the offbeat eighths.
+- **A scale name with a space is written with colons:** `scale("E4:minor:pentatonic")`, `scale("C4:whole:tone")`. With a space
+  Strudel does not read the name as you meant it: a hint, or notes outside the key (`check_cards` shows both).
 - **Mini-notation:** `~` rest, `[a b]` split a step, `<a b>` one per bar in turn, `a*4` repeat inside the step, `a!3` repeat as
   steps, `a@3` hold for three steps, `a(3,8)` three hits spread over eight steps (Euclid), `{a b c}%16` a three-step cycle
   laid over sixteen steps, `a?` maybe. `[c,e,g]` is a chord.

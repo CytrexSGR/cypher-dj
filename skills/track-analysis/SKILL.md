@@ -107,7 +107,7 @@ player; 4 and 8 bars are the lengths you mix with anyway.
 **The tempo of a pattern is the project's.** A pattern text sets no tempo: `setcps(...)` and `setcpm(...)` are refused
 ("the tempo is the project's: leave out setcps/setcpm"), and a `.cpm()` call is recorded and does nothing (the clip carries
 a hint). Change the tempo of the project (`proj_aendern` `tempo_setzen {bpm}`, 60..200, refused with `deck_laeuft` while
-a deck plays). `loopAt(n)` makes the event n cycles long, that is n times the beats per bar in beats (at 4 beats per bar
+a deck plays). `loopAt(n)` makes the event n cycles long, that is n times the beats per cycle (4 in a pattern clip at every project meter; live, one bar of the project meter; so in a clip
 `loopAt(2)` gives `laenge_beats` 8), and the core plays the sample stretched to that length. So check the loop's own
 length in beats against it. In an older setup a sample squeezed by the wrong ratio put a sub-bass two octaves higher
 (an organ); whether that still happens is unmeasured, so a loop that sounds high is a reason to check the ratio.

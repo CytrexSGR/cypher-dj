@@ -6,7 +6,7 @@ the fast test tier), so a block that stops being true fails the build.
 
 The evaluator is Strudel 1.2.6 with three packages: core, mini-notation, tonal. There is no audio engine, no `samples`, no
 drawing, no REPL. Strudel only produces events; **the sound comes from the track's device**, and every field no device
-reads is dropped. One cycle is one bar, 4 beats. Tempo is the project's, never the pattern's.
+reads is dropped. Live, one cycle is one bar of the project meter: 4 beats in 4/4, n beats after `taktart_setzen {taktart [n, 4]}`; a clip (`proj_muster`) is 4 beats per cycle at every meter. Tempo is the project's, never the pattern's.
 
 ## 1. Where Strudel runs
 

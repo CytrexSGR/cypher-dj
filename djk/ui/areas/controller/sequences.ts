@@ -165,8 +165,10 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
     return { spur_id: e.spur_id, graph: g.graph, basis: `spur/${slot}/bk/`, ...rack };
   }
 
-  // C2: the rows of the card in front a place did not get because a learned entry holds the control (channel 0 of a follow row is any channel, so a second
-  // row would fire on one move). Counted live against the table: a hand entry learned after the pass is seen at once, one deleted is gone from the count.
+  // C2: the rows of the card in front a place did not get because a learned entry holds the control. A follow row is on channel 0 (any channel). The core
+  // answers ONE entry per message (the exact channel first, then channel 0, djk/core/hand/include/hand/mapping.h `suche`), so beside a learned entry on one
+  // channel the follow row would be dead on that channel, and beside a learned entry on channel 0 it would take the same slot of the core's index, which the
+  // core refuses as `doppelt` for the whole table. Counted live against the table: a hand entry learned after the pass is seen at once, one deleted is gone.
   const ausgelassenJe = (platz: number, tabelle: readonly Zuordnung[]): number => {
     const gewollt = angewandt.get(platz)?.gewollt;
     if (!gewollt?.length) return 0;
