@@ -507,6 +507,16 @@ void Arrangement::live_note(int spur0, int64_t ziel, uint8_t ton, uint8_t vel, b
   --n_live_;
 }
 
+void Arrangement::live_bend(int spur0, int64_t ziel, int wert14) noexcept {
+  if (spur0 < 0 || spur0 >= ARR_SPUREN) return;
+  if (ArrSenke* se = senke_fuer(snap_, spur0)) se->bend_rad(spur0, ziel, wert14);
+}
+
+void Arrangement::live_mod(int spur0, int64_t ziel, int wert7) noexcept {
+  if (spur0 < 0 || spur0 >= ARR_SPUREN) return;
+  if (ArrSenke* se = senke_fuer(snap_, spur0)) se->mod_rad(spur0, ziel, wert7);
+}
+
 // kraken patch field: the pin goes to the sink of the track now, stamped with the generation of the snapshot it was sent against (header).
 void Arrangement::live_stift(int spur0, int satz, int zeile, int spalte, float wert) noexcept {
   if (spur0 < 0 || spur0 >= ARR_SPUREN) return;
@@ -582,7 +592,7 @@ void Arrangement::alle_noten_aus(int64_t s) {
   n_offen_ = 0;
   for (int i = 0; i < ARR_SPUREN; ++i) stufen_->st[i].alle_aus(s);   // strand 7 task 1.3: every stage output off at s, inputs and pattern forgotten
   for (int i = 0; i < ARR_SPUREN; ++i)
-    if (ArrSenke* se = senke_fuer(snap_, i)) se->alle_aus(i, s);
+    if (ArrSenke* se = snap_ && snap_->spur[i].maschine > 0 ? nullptr : senke_fuer(snap_, i)) se->alle_aus(i, s);   // groove machines K4: the launcher ends its own notes (a transport stop does not)
 }
 
 void Arrangement::noten_tauschen(const ArrSnapshot* neu, int64_t s) {

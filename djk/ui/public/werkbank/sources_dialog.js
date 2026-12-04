@@ -133,7 +133,7 @@ export function bindeQuellenDialog(ctx, { mount, beiAenderung = () => {} }) {
     }
   }
   async function entferne(name) {
-    if (!ctx.frage(QUELLEN_TEXT.fragWeg(name))) return;
+    if (!(await ctx.frage(QUELLEN_TEXT.fragWeg(name)))) return;
     await sende('/quellen/weg', { name }, QUELLEN_TEXT.wegGut(name));
   }
 

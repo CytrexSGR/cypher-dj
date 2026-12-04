@@ -232,3 +232,53 @@ def test_pult_json_alias_strome_und_mix_index_sind_geprueft(tmp_path):
     (tmp_path / "pult.json").write_text(json.dumps(d), encoding="utf-8")
     with pytest.raises(erzeuge_pult.PultFehler, match="mix_index"):
         erzeuge_pult.laden(tmp_path / "pult.json")
+
+
+# ---------------------------------------------------------------- wave 4: the fixed topology (`kanten`) for the graph view
+def test_kanten_liste_ist_die_erwartete_topologie():
+    d = erzeuge_pult.laden()
+    liste = erzeuge_pult.kanten_liste(d)
+    assert sorted(f"{k['von']}>{k['nach']}:{k['art']}" for k in liste) == sorted(pruefe_namenslisten.kanten_soll(d))
+    assert {"von": "B", "nach": "bus/3", "art": "signal", "zeile": "deck/2/ziel", "ziel": 3} in liste
+    assert {"von": "C", "nach": "fx/4", "art": "send", "zeile": "pad/1/send/4"} in liste
+    assert {"von": "bus/2", "nach": "master", "art": "signal"} in liste
+    assert {"von": "D", "nach": "cue", "art": "signal", "zeile": "pad/2/pfl"} in liste
+    assert len(liste) == 4 * (5 + 4 + 1) + 4 * (1 + 1 + 4) + 4
+
+
+def test_kanten_stehen_in_den_erzeugten_modulen():
+    soll = erzeuge_pult.kanten_liste(erzeuge_pult.laden())
+    for p in (PULT_TS, PULT_JS):
+        m = re.search(r"export const pultKanten = (\[.*?\])(?: as const)?;\n", p.read_text(encoding="utf-8"))
+        assert m and json.loads(m.group(1)) == soll
+
+
+def test_checker_kanten_gruen_im_arbeitsbaum():
+    befunde = []
+    pruefe_namenslisten._pruefe_kanten(pruefe_namenslisten.Quelle(), befunde)
+    assert befunde == []
+
+
+@pytest.mark.parametrize("aendere,text", [
+    (lambda d: d["kanten"].pop(0), "must cover 0..4"),
+    (lambda d: d["kanten"][0].update(nach="bus/1"), "leads to"),
+    (lambda d: d["kanten"][5].update(nach="fx/9"), "no bus, send, master or cue"),
+    (lambda d: d["kanten"][5].update(regler="send/2"), "send edge"),
+    (lambda d: d["kanten"][-1].update(regler="gibts_nicht"), "no row suffix"),
+    (lambda d: d["kanten"].append({"von": "master", "nach": "cue", "art": "wuerfel"}), "art must be"),
+    (lambda d: d.pop("kanten"), "missing key kanten"),
+])
+def test_laden_weist_kaputte_kanten_ab(tmp_path, aendere, text):
+    _mutiere(tmp_path, aendere)
+    with pytest.raises(erzeuge_pult.PultFehler, match=text):
+        erzeuge_pult.laden(tmp_path / "pult.json")
+
+
+def test_checker_meldet_fehlende_kante_gegen_namenslisten(tmp_path):
+    d = daten()
+    d["kanten"] = [k for k in d["kanten"] if not (k["von"] == "bus" and k["regler"] == "pfl")]   # laden() accepts it, the name lists demand it
+    befunde = []
+    liste = erzeuge_pult.kanten_liste(d)
+    pruefe_namenslisten._diff(befunde, "Kanten=Namenslisten", sorted(pruefe_namenslisten.kanten_soll(d)),
+                              sorted(f"{k['von']}>{k['nach']}:{k['art']}" for k in liste), "K01 pult.json kanten")
+    assert any("bus/1>cue:signal" in b for b in befunde)

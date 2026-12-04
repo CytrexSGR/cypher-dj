@@ -1,0 +1,201 @@
+/* Machine place: compact frame. */
+.maschplatz { overflow: auto; padding: 8px 10px; gap: 8px; display: flex; flex-direction: column; }
+.maschplatz[hidden] { display: none; }
+:is(.maschplatz, .ma-panel, .w-maschine) .ma-kopf { display: flex; gap: 8px; align-items: baseline; }
+:is(.maschplatz, .ma-panel, .w-maschine) .ma-buchstabe { font-weight: 700; }
+:is(.maschplatz, .ma-panel, .w-maschine) .ma-gruppe { opacity: .7; flex: 1; }
+:is(.maschplatz, .ma-panel, .w-maschine) :is(.ma-bank, .rb-bank) { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; }
+:is(.maschplatz, .ma-panel, .w-maschine) :is(.ma-muster, .rb-muster) { padding: 6px 0; opacity: .55; }
+:is(.maschplatz, .ma-panel, .w-maschine) :is(.ma-muster, .rb-muster).voll { opacity: 1; background: var(--ma-farbe, #888); color: #000; }
+:is(.maschplatz, .ma-panel, .w-maschine) :is(.ma-muster, .rb-muster).spielt {
+  opacity: 1;
+  background: var(--ma-farbe, #fff);
+  color: #000;
+  box-shadow: 0 0 8px var(--ma-farbe, #fff);
+}
+:is(.maschplatz, .ma-panel, .w-maschine) :is(.ma-muster, .rb-muster).wartend { opacity: 1; animation: ma-blink .5s steps(2, jump-none) infinite; }
+:is(.maschplatz, .ma-panel, .w-maschine) :is(.ma-muster, .rb-muster).bearbeitet { outline: 2px solid currentColor; outline-offset: 1px; }
+:is(.maschplatz, .ma-panel, .w-maschine) :is(.ma-muster, .rb-muster).spielt.aendert { outline: 2px dashed currentColor; outline-offset: 1px; }
+:is(.maschplatz, .ma-panel, .w-maschine) .ma-steuer { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+:is(.maschplatz, .ma-panel, .w-maschine) .ma-steuer button.an { background: #e6e628; color: #000; }
+:is(.maschplatz, .ma-panel, .w-maschine) .ma-stopp.wartend { animation: ma-blink .5s steps(2, jump-none) infinite; }
+:is(.maschplatz, .ma-panel, .w-maschine) .ma-raster { display: inline-flex; gap: 2px; }
+@keyframes ma-blink { 50% { opacity: .25; } }
+/* Machine choice menu under the MACHINE key of a place head. */
+.platzkopf { position: relative; }
+.ma-wahl {
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  background: var(--panel, #222);
+  border: 1px solid #555;
+}
+.ma-wahl button { text-align: left; white-space: nowrap; }
+/* Machine pop-up. */
+.ma-overlay { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .55); }
+.ma-panel { position: absolute; inset: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 0; box-sizing: border-box;
+  padding: 12px 40px 12px 14px; overflow: auto; background: var(--panel, #1b1b1b); border: 1px solid #555; }
+.ma-panel .ma-zu { position: absolute; top: 6px; right: 8px; }
+.ma-panel .ma-rahmen { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+.ma-panel .ma-spuren { display: flex; flex-wrap: wrap; gap: 4px; }
+.ma-panel .ma-spuren[hidden] { display: none; }
+.ma-panel .ma-spur.an { background: #e6e628; color: #000; }
+.ma-panel .ma-face { flex: 1; min-height: 120px; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; }
+.ma-panel .ma-face-text { opacity: .6; }
+/* RB-338 face: the stacked box. Unit rows on the left (left column | middle | strip), the master column at the far right. */
+.rb-stapel { display: flex; gap: 8px; align-items: stretch; width: 100%; min-width: 0; }
+.rb-einheiten { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
+.rb-einheit-box { display: flex; }
+.rb-face { display: flex; flex-direction: column; gap: 10px; outline: none; }
+.rb-einheit { flex: 1; flex-direction: row; align-items: stretch; gap: 10px; min-width: 0; padding: 8px; background: #232323; border: 1px solid #444; }
+.rb-spalte { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rb-spalte-links { flex: 0 0 220px; }
+.rb-spalte-mitte { flex: 1; }
+.rb-spalte-rechts { flex: 0 0 auto; }
+.rb-einheit-kopf { font-weight: 700; letter-spacing: .08em; }
+.rb-spalte-links .rb-bank { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.rb-spalte-links .rb-muster { padding: 4px 0; font-size: 11px; }
+.rb-spalte-links .rb-links { flex-direction: row; }
+.rb-werkzeuge { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; align-content: center; }
+.rb-spalte-mitte .rb-schritt { min-height: 40px; padding: 4px 0; }
+.rb-spalte-mitte .rb-knoepfe { gap: 10px; }
+.rb-schritte { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; }
+.rb-schritt { display: flex; flex-direction: column; align-items: center; padding: 8px 0; min-height: 52px; }
+.rb-schritt .rb-name { font-weight: 700; }
+.rb-schritt .rb-marken { font-size: 10px; opacity: .8; min-height: 12px; }
+.rb-schritt[data-gate="note"] { background: #3a3a1a; }
+.rb-schritt.gewaehlt { outline: 2px solid #e6e628; outline-offset: 1px; }
+.rb-schritt.aus { opacity: .25; }
+.rb-schritt.laeuft { box-shadow: inset 0 0 0 3px #ff5a36; }
+.rb-bearbeiten { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.rb-rec-reihe { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.rb-rec.an { background: #e0281c; color: #fff; }
+.rb-face button.rb-rec.an { background: #e0281c; color: #fff; }
+.rb-len:disabled { opacity: .5; }
+.rb-links { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rb-shuffle.an { background: var(--rb-an, #c9772b); color: #111; }
+.rb-klavier { display: flex; gap: 2px; }
+.rb-taste { min-width: 34px; padding: 10px 2px; background: #ddd; color: #000; }
+.rb-taste.schwarz { background: #222; color: #ddd; }
+.rb-taste.an { outline: 2px solid #e6e628; }
+.rb-oktave, .rb-gates { display: inline-flex; gap: 4px; align-items: center; }
+.rb-face button.an { background: #e6e628; color: #000; }
+.rb-len { width: 4em; }
+.rb-knoepfe { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+.rb-knopf-box { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 64px; }
+.rb-knopf-name { font-size: 10px; letter-spacing: .05em; }
+.rb-wf-box { display: inline-flex; gap: 2px; }
+.rb-hinweis { margin: 0; font-size: 12px; opacity: .75; }
+/* TAKT face. */
+.tk-face { display: flex; flex-direction: column; gap: 10px; outline: none; width: 100%; }
+.tk-kopf { display: flex; gap: 16px; font-family: monospace; letter-spacing: .08em; opacity: .85; }
+.tk-trigs { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; }
+.tk-trig { min-height: 56px; padding: 6px 0; font-size: 11px; opacity: .9; }
+.tk-trig.an { background: #e6e628; color: #000; opacity: 1; }
+.tk-trig.gehalten { outline: 2px solid #4fd0ff; outline-offset: 1px; }
+.tk-trig.lock { box-shadow: inset 0 -4px 0 #ff5a36; }
+.tk-trig.aus { opacity: .25; }
+.tk-trig.verdeckt { background: #5a5a2a; color: #aaa; opacity: .55; }
+.tk-trig.euklid { background: #4fe08a; color: #000; opacity: 1; }
+.tk-euklid-streifen { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.tk-euklid-streifen[hidden] { display: none; }
+.tk-euklid-streifen input { width: 5em; }
+.tk-trig.laeuft { box-shadow: inset 0 0 0 3px #ff5a36; }
+.tk-seiten, .tk-pseiten, .tk-lenspeed { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.tk-seite { min-width: 28px; }
+.tk-seite.an, .tk-pseite.an { background: #e6e628; color: #000; }
+.tk-seite.aus { opacity: .25; }
+.tk-seite.blinkt { animation: ma-blink 1s steps(2) infinite; }
+.tk-len { width: 4em; }
+.tk-feld { display: inline-flex; flex-direction: column; gap: 2px; font-size: 10px; letter-spacing: .05em; }
+.tk-trigseite { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
+.tk-trigseite[hidden], .tk-knoepfe[hidden], .tk-vfad[hidden] { display: none; }
+.tk-knopf-box { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 64px; }
+.tk-knopf-name { font-size: 10px; letter-spacing: .05em; }
+.tk-knoepfe { min-height: 90px; }
+.tk-hinweis { margin: 0; font-size: 12px; opacity: .75; }
+.tk-pknoepfe { display: flex; flex-wrap: wrap; gap: 16px; min-height: 90px; }
+.tk-pknoepfe[hidden] { display: none; }
+.tk-knopf-box.lock .knopf { box-shadow: 0 0 0 2px #ff5a36; border-radius: 50%; }
+.tk-knopf-box.nicht-lockbar { opacity: .75; }
+/* Mixer strip (channel.js): a unit strip and the master column. */
+.kz { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 8px; width: 118px; box-sizing: border-box; background: #1f1f1f;
+  border: 1px solid #444; }
+.kz-master { width: 130px; height: 100%; background: #26262a; }
+.rb-master-spalte { display: flex; flex: 0 0 auto; }
+.kz-kopf { font-weight: 700; letter-spacing: .08em; font-size: 12px; }
+.kz-box { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.kz-box .knopf { width: 34px; height: 34px; }
+.kz-name, .kz-gruppen-name { font-size: 10px; letter-spacing: .05em; opacity: .85; }
+.kz-reihe { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.kz-gruppe { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; border: 1px solid #3a3a3a; width: 100%;
+  box-sizing: border-box; }
+.kz-fader { writing-mode: vertical-lr; direction: rtl; width: 22px; height: 120px; margin: 0; }
+.kz-master .kz-fader { height: 200px; }
+.kz button.an { background: #e6e628; color: #000; }
+.kz-mute.an { background: #ff5a36; color: #000; }
+.kz .knopf.gesperrt { opacity: .35; cursor: not-allowed; }
+/* Compact DJ place of an RB-338: one row per unit (slot, MUTE, MIX, four live knobs). */
+.ma-einheiten { display: flex; flex-direction: column; gap: 6px; }
+.ma-einheiten[hidden] { display: none; }
+.ma-einheit { display: flex; align-items: center; gap: 10px; padding: 4px 8px; background: #232323; border: 1px solid #444; }
+.ma-einheit-kopf { display: flex; gap: 6px; align-items: baseline; flex: 0 0 52px; font-weight: 700; letter-spacing: .06em; }
+.ma-einheit-lauf { min-width: 1.2em; opacity: .85; }
+.ma-einheit-kanal { display: flex; flex: 0 0 auto; }
+.ma-einheit-knoepfe { display: flex; flex: 1; justify-content: space-around; gap: 8px; }
+.ma-knopf-box { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ma-knopf-box .knopf { width: 34px; height: 34px; }
+.ma-knopf-name { font-size: 10px; letter-spacing: .05em; }
+.kz-kompakt { flex-direction: row; width: auto; padding: 0; gap: 8px; background: none; border: 0; }
+.kz-kompakt .kz-kopf, .kz-kompakt .kz-reihe:empty { display: none; }
+.kz-kompakt .kz-fader { writing-mode: horizontal-tb; direction: ltr; width: 90px; height: 18px; }
+.ma-kette, .rb-kette, .ma-einheit-kette, .ma-kopie, .rb-kopie { font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.ma-kette:is(button), .rb-kette { white-space: nowrap; }
+.ma-kette:is(span), .ma-einheit-kette { opacity: .85; font-weight: 600; }
+.ma-kette.an, .rb-kette.an, .ma-kopie.an, .rb-kopie.an { background: #d9a400; color: #000; }
+.rb-face button.rb-kette.an, .rb-face button.rb-kopie.an { background: #d9a400; color: #000; }
+:is(.maschplatz, .ma-panel, .w-maschine) :is(.ma-muster, .rb-muster).quelle { opacity: 1; animation: ma-blink .5s steps(2, jump-none) infinite; }
+/* TAKT-16 face in the housing: track column | face | track strip and master. The column scrolls inside itself when 16 rows do not fit. */
+.tg-gehaeuse { display: flex; gap: 8px; align-items: stretch; width: 100%; min-width: 0; min-height: 0; max-height: 100%; }
+.tg-spalte { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; }
+.tg-links { flex: 0 0 230px; overflow-y: auto; max-height: 100%; }
+.tg-mitte { flex: 1; overflow-x: auto; }
+.tg-rechts { flex: 0 0 auto; flex-direction: row; align-items: stretch; flex-wrap: wrap; width: 262px; }
+.tg-rechts .tg-kopf { flex: 0 0 100%; }
+.tg-rechts [hidden] { display: none; }   /* an RB-338 track of a free box: the unit has its own head, REC, bank and strip */
+.tg-mitte-box { display: flex; min-width: 0; }
+.ma-spur-spalte { display: flex; flex-direction: column; gap: 2px; }
+.ma-spur-zeile { display: flex; align-items: center; gap: 6px; padding: 2px 4px; background: #232323; border: 1px solid #444; cursor: pointer; }
+.ma-spur-zeile.an { border-color: #e6e628; background: #2e2e1a; }
+.ma-spur-name { flex: 0 0 26px; font-weight: 700; font-size: 11px; }
+.ma-spur-lauf { flex: 0 0 18px; text-align: center; font-size: 11px; opacity: .85; }
+.ma-spur-lauf.wartend { animation: ma-blink 0.6s steps(2) infinite; }
+.ma-spur-streifen { flex: 1; min-width: 0; }
+.ma-spur-zeile .kz-fader { width: 70px; }
+@keyframes ma-blink { 50% { opacity: .2; } }
+.tg-rec-reihe { flex: 0 0 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tg-rec.an { background: #e0281c; color: #fff; }
+/* TAKT housing: the track bank (two rows of 8) and its latches under the track head */
+.tg-bank-block { flex: 0 0 100%; display: flex; flex-direction: column; gap: 4px; }
+.tg-bank { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
+.tg-bank-reihe { display: flex; flex-wrap: wrap; gap: 4px; }
+.tg-muster { padding: 4px 0; font-size: 11px; opacity: .55; }
+.tg-muster.voll { opacity: 1; background: var(--ma-farbe, #888); color: #000; }
+.tg-muster.spielt { opacity: 1; background: var(--ma-farbe, #fff); color: #000; box-shadow: 0 0 8px var(--ma-farbe, #fff); }
+.tg-muster.wartend, .tg-muster.quelle { opacity: 1; animation: ma-blink .5s steps(2, jump-none) infinite; }
+.tg-muster.bearbeitet { outline: 2px solid currentColor; outline-offset: 1px; }
+.tg-muster.spielt.aendert { outline-style: dashed; }
+.tg-kette, .tg-kopie, .tg-leeren { font-variant-numeric: tabular-nums; letter-spacing: .04em; white-space: nowrap; }
+.tg-kette.an, .tg-kopie.an, .tg-leeren.an { background: #d9a400; color: #000; }
+.ma-spur-kette { flex: 0 0 100%; font-size: 10px; opacity: .85; letter-spacing: .04em; }
+.ma-spur-zeile { flex-wrap: wrap; }
+
+/* compact track field of a TAKT-16 / free box place: 2 rows of 8 tiles */
+.ma-spur-feld { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
+.ma-spur-feld[hidden] { display: none; }
+.ma-spur-kachel { padding: 4px 2px; font-size: 11px; font-weight: 700; background: #232323; color: #888; border: 1px solid #444; cursor: pointer; overflow: hidden; white-space: nowrap; }
+.ma-spur-kachel.an { background: #e6e628; color: #000; border-color: #e6e628; }
+.ma-spur-kachel.stumm { opacity: .35; }

@@ -90,6 +90,24 @@ function lanenAusDatei(K, nr) {
   }
 }
 
+// Groove machines (INTERFACES 4.11 "Machine tracks in the playback"): the machine tracks of <arr_ordner>/wiedergabe-<nr>.json, spuren[] entries with `id`, `maschine`
+// and `mzellen`: id -> { maschine, laenge: mzellen.length, leer: Set of the 1-based indices of null entries }. null if the file is not there or unreadable (the map stays as it is).
+// The stand-in plays no stream; it only knows which track ids are machine tracks, how many cells they have and which are empty.
+function maschinenAusDatei(K, nr) {
+  if (!K.cfg.arr_ordner) return null;
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(K.cfg.arr_ordner, `wiedergabe-${nr}.json`), 'utf8'));
+    const m = new Map();
+    for (const sp of j.spuren ?? []) {
+      if (typeof sp.id !== 'string' || !Array.isArray(sp.mzellen) || !Number.isInteger(sp.maschine)) continue;
+      m.set(sp.id, { maschine: sp.maschine, laenge: sp.mzellen.length, leer: new Set(sp.mzellen.flatMap((z, i) => (z === null ? [i + 1] : []))) });
+    }
+    return m;
+  } catch {
+    return null;
+  }
+}
+
 function startAbbrechen(K, s, grund) {   // wartender Start ohne Einsatz: Endquittung 7
   const a = K.arr;
   if (a.b_start && a.status === 1) K.q(a.b_start, 7, grund, s);
@@ -106,7 +124,7 @@ function beidesQ(K, b, tu) {   // Quittung 1 jetzt, 3 am nächsten Blockanfang (
 }
 
 // Loop deck V0 (INTERFACES 4.11 /k/arr/zelle_start, /k/arr/zelle_stopp, 5.13 /zustand/zelle).
-// The stand-in does not know cells, tracks or their audio: it accepts every track id of 1 to 32 characters and a cell 1..8 and it NEVER answers
+// The stand-in does not know cells, tracks or their audio: it accepts every track id of 1 to 32 characters and a cell 1..8 and it answers
 // zelle_leer, spur_bereich for an unknown track or nicht_geladen (the core does, from the loaded snapshot). A launch is pending until the mock clock
 // passes ab_beat, then it takes effect (receipt 3, 5 first when ab_beat lay in the past); a newer command for the same track replaces a pending one
 // (the old id gets 7 abbruch); /k/set/neu and the KI stop (cypher's launches) drop pending launches the same way.
@@ -174,6 +192,8 @@ function ladenTausch(K, s, nr, b) {
   melde(K, s);
   const lanen = lanenAusDatei(K, nr);
   if (lanen) lanenTauschen(K, lanen);
+  const maschinen = maschinenAusDatei(K, nr);
+  if (maschinen) K.arr.maschinen = maschinen;
 }
 // Studio jam (/k/arr/laden_ab): the pending load waits for its master beat on the mock clock. A newer one replaces it, /k/arr/stopp and /k/set/neu drop it (7 abbruch).
 function abVerwerfen(K, s) {
@@ -205,6 +225,8 @@ const modul = {
       host: { gesund: [0, 0, 0, 0, 0, 0, 0, 0] },   // plan 1.11 T5: the server's health flag per effect host (the stand-in has no edge check: health = the flag)
       noten: [],           // sampler plan A1 task 7: the notes /k/arr/note was asked to play, [{ spur, ton, vel }] in order (the stand-in has no sink, nothing sounds)
       stifte: [],          // Kraken patch field task 1: the pins /k/arr/stift was asked to set, [{ spur, satz, zeile, spalte, wert }] in order (the stand-in has no sink, nothing sounds)
+      geraetWerte: new Map(),   // groove machines: live knob values by `<track id>/<param index>` (/k/arr/geraet_wert)
+      maschinen: new Map(),   // groove machines: the machine tracks of the loaded playback file (see maschinenAusDatei); empty without a file
       zellen: new Map(),   // loop deck V0: spur (project track id, string) -> { zelle, ab_beat, versatz_beats, wartend, wartend_ab }, the state /zustand/zelle reports; a track enters on its first launch or stop
       zellenWarten: new Map(),   // loop deck V0: spur -> the one pending launch { art: 'start' | 'stopp', zelle, versatz_beats, ab_beat, sample, spaet, b } (a newer command for the same track replaces it)
       arm: new Map(),      // 1.12 Slice 3 (D11): armed tracks, spur 1..128 -> mode (0 touch, 1 latch, 2 write); a new core generation (a new stand-in) starts empty
@@ -373,9 +395,17 @@ const modul = {
       K.sofortQ.push(() => { K.arr.stifte.push({ spur: a.spur, satz: a.satz, zeile: a.zeile, spalte: a.spalte, wert: a.wert }); K.q(b, 3); });
     },
     // Loop deck V0 (§4.11): launch cell `zelle` of a loop deck track at ab_beat. Refusals as the core, in this order (cypher in the AI stop is refused by core.mjs before any handler):
-    // spur_bereich (empty id or over 32 characters), ausserhalb_bereich (zelle not 1..8, versatz_beats < 0 or not finite, ab_beat not finite). Never zelle_leer (see zelleBefehl).
+    // spur_bereich (empty id or over 32 characters), ausserhalb_bereich (zelle not 1..8, versatz_beats < 0 or not finite, ab_beat not finite). zelle_leer only for a null entry of a machine track (see below).
+    // Groove machines: a track id of a machine track of the loaded file takes zelle 1..16 (at most the length of mzellen), versatz_beats 0 only (else ausserhalb_bereich) and answers
+    // zelle_leer for a null entry; everything else (loop deck tracks, unknown ids) stays as above.
     '/k/arr/zelle_start': (K, a, b) => {
       if (!zelleSpurOk(a.spur)) return K.q(b, 6, 'spur_bereich');
+      const mt = K.arr.maschinen.get(a.spur);
+      if (mt) {
+        if (!Number.isInteger(a.zelle) || !(a.zelle >= 1 && a.zelle <= mt.laenge) || !Number.isFinite(a.ab_beat) || a.versatz_beats !== 0) return K.q(b, 6, 'ausserhalb_bereich');
+        if (mt.leer.has(a.zelle)) return K.q(b, 6, 'zelle_leer');
+        return zelleBefehl(K, b, a.spur, 'start', a.zelle, 0, a.ab_beat);
+      }
       if (!(a.zelle >= 1 && a.zelle <= 8) || !Number.isFinite(a.ab_beat) || !(Number.isFinite(a.versatz_beats) && a.versatz_beats >= 0)) return K.q(b, 6, 'ausserhalb_bereich');
       zelleBefehl(K, b, a.spur, 'start', a.zelle, a.versatz_beats, a.ab_beat);
     },
@@ -383,6 +413,15 @@ const modul = {
       if (!zelleSpurOk(a.spur)) return K.q(b, 6, 'spur_bereich');
       if (!Number.isFinite(a.ab_beat)) return K.q(b, 6, 'ausserhalb_bereich');
       zelleBefehl(K, b, a.spur, 'stopp', 0, 0, a.ab_beat);
+    },
+    // Groove machines, live knob (§4.11): set a device parameter of a machine track at once. Receipt 1 only; the value is kept in K.arr.geraetWerte (`<spur>/<param>`).
+    // Refusals in the core's order (ki_gestoppt is refused by core.mjs before any handler): spur_bereich (empty id, over 32 characters, or no machine track of the loaded file),
+    // ausserhalb_bereich (param not an integer 0..63, wert not finite or outside 0..1).
+    '/k/arr/geraet_wert': (K, a, b) => {
+      if (!zelleSpurOk(a.spur) || !K.arr.maschinen.has(a.spur)) return K.q(b, 6, 'spur_bereich');
+      if (!Number.isInteger(a.param) || a.param < 0 || a.param > 63 || !Number.isFinite(a.wert) || a.wert < 0 || a.wert > 1) return K.q(b, 6, 'ausserhalb_bereich');
+      K.arr.geraetWerte.set(`${a.spur}/${a.param}`, a.wert);
+      K.q(b, 1);
     },
     // plan 1.11 T5 (§4.11): the server's health flag of an effect host. Answered by /e/ins_host (h, health). The stand-in has no JACK edges, so health is the flag alone.
     '/k/arr/ins_host': (K, a, b) => {

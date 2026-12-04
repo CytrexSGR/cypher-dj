@@ -42,3 +42,5 @@ owner's library; the folder tree of the library is scrolled away or collapsed.
 ![A Traktor Kontrol S8 screen as cypher-dj draws it: deck A with tempo, key, bar and loop size, the scrolling waveform, the whole-track overview, eight hot cue keys and the three Strudel channels](screens/s8-screen.png)
 
 ![The two Maschine MK2 displays as cypher-dj draws them: channel and instrument, eight knob names with their values](screens/maschine-mk2-displays.png)
+
+![The two Maschine MK2 displays in groove mode: box type, place, mode and the track names on the left, the 16 step boxes of the selected track with the running step inverted on the right](screens/maschine-mk2-groove.png)

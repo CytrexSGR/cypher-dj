@@ -18,16 +18,19 @@
 //                       .wiederholung = pale repeat of a note lane up to the visible width: a div, aria-hidden, no pointer)
 //                       | svg.sq-svg (.sq-pfad, .sq-pfad.spaeter, .sq-marke dashed mark at every repeat, .sq-punkt[data-i] circles, .sq-kopflinie)
 import { $, $$, el, melde, BUCHSTABE } from './page_state.js';
+import { bestaetige } from './dock/bestaetigen.js';
 import { live, arrBeat, arrLaeuft, pruefeLiveSpaeter } from './live_view.js';
 import { zeigePlaetzeSpaeter } from './slots_view.js';
 import { oeffneMenue, menueOffen } from './production/context_menu.js';
 import { berichtText, modulListe } from './module_after_seq.js';
+import { meldeGross, beiGrossOffen } from './gross_einer.js';
 import { SeqFehler, zelleBefehle, zeileNeuBefehle, zeileWegBefehle, zeileAendernBefehle, laengeBefehle, TEILER } from './seq_logic.js';
 import { setzeAnsicht, produktion } from './seitenrahmen.js';
 import { zeigeSzenen } from './seq_szenen.js';
 import { menuePunkte, oeffneAchsenMenue } from './instrument_groups.js';
 import { proTaktJetzt } from './bar_live.js';
 import { fokus } from './controller_fokus.js';
+import { baueSeqExport } from './seq_export.js';
 import { kannGeraetFenster, oeffneGeraetFenster, GERAET_FENSTER_TEXT } from './device_open.js';
 import {
   seqAnsicht, deckAnsicht, infosAusCache, fehlendeInfos, ladeInfos, geraetWahl, wechselBefehle, anlegenZustand, zellKlassen, zellText, zellTitel, zeileTitel, kopfZelle, kopfPos,
@@ -272,12 +275,12 @@ function bauePlatz(n) {
     el('span', 'sq-beschreibung', 'A deck holds patterns. Each pattern plays one instrument, with lanes of notes, values and curves, and plays on the channel of this place.'));
   const feld = el('div', 'sq-feld');
   feld.setAttribute('role', 'grid'); feld.hidden = true;
-  k.append(kopf, leer, feld);
+  k.append(kopf, baueSeqExport(n), leer, feld);
   $('#pult').append(k);
   knoten.set(n, k);
   seqKopfMenue(k);
   bindePlatz(k, n, feld, anlegen, leeren, neu, breite, sprung, modul);
-  gross.addEventListener('click', () => { grossWahl = grossUmschalten(grossWahl, n); wendeGross(); });
+  gross.addEventListener('click', () => { grossWahl = grossUmschalten(grossWahl, n); wendeGross(); if (grossJetzt().platz !== null) meldeGross('seq'); });
   spiel.addEventListener('click', () => deckSpiel(n, spiel));
   alleZu.addEventListener('click', () => {
     const ids = ansicht(n, live.projekt).folgen.filter((f) => f.editierbar).map((f) => f.spur_id);
@@ -547,9 +550,9 @@ function bindePlatz(k, n, feld, anlegen, leeren, neu, breite, sprung, modul) {
     await schreibe((p) => legeAn(n, p, holeJsonFrist));
     k.dataset.beschaeftigt = '0'; zeichnePlatz(n);
   });
-  leeren.addEventListener('click', () => {
+  leeren.addEventListener('click', async () => {
     const namen = deckAnsicht(live.projekt, n).folgen.map((f) => f.name);
-    if (!window.confirm(`Remove the sequencer of place ${n}? Its patterns are removed${namen.length ? `: ${namen.join(', ')}` : ''}.`)) return;
+    if (!(await bestaetige(`Remove the sequencer of place ${n}? Its patterns are removed${namen.length ? `: ${namen.join(', ')}` : ''}.`, { ok: 'REMOVE' }))) return;
     schreibe((p) => leereDeck(n, p, holeJsonFrist));
   });
   breite.addEventListener('click', (e) => {
@@ -775,7 +778,7 @@ function bindePlatz(k, n, feld, anlegen, leeren, neu, breite, sprung, modul) {
 
 const seqFolge = (n, p, folgeId) => ansicht(n, p).folgen.find((x) => x.spur_id === folgeId) ?? verschwunden('The pattern');
 // the buttons of a pattern head and a lane head
-function knopfGedrueckt(n, b) {
+async function knopfGedrueckt(n, b) {
   const r = b.getBoundingClientRect(), folgeId = b.closest('.sq-folge')?.dataset.folge, d = b.dataset;
   const schreibeFolge = (label, befehle) => schreibe((p) => { const f = seqFolge(n, p, folgeId); return sende(n, label, befehle(f, p), p, holeJsonFrist); });
   if ('sqZu' in d) {
@@ -806,10 +809,10 @@ function knopfGedrueckt(n, b) {
       const behalte = aktuell?.art === 'intern' && aktuell.name === 'bk' ? aktuell.graph : undefined;   // the graph this pattern plays: listed even when hidden
       const wahl = geraetWahl(g.j?.graphen, kits.j?.kits, behalte);
       // the instrument menu: Baukasten entries under the groups of the page-wide axis (instrument_groups.js), the first entry switches the axis and reopens it here
-      oeffneAchsenMenue((achse, umschalten) => menuePunkte(wahl, g.j?.graphen, achse, (e) => schreibe((p) => {
+      oeffneAchsenMenue((achse, umschalten) => menuePunkte(wahl, g.j?.graphen, achse, (e) => schreibe(async (p) => {
         const f = seqFolge(n, p, folgeId), w = wechselBefehle(f.spur, f.clip, e.geraet, infosAusCache(p, n)[folgeId]);
         if (w.meldung) { melde(w.meldung, true); return { ok: false, projekt: p, neuLesen: false, text: '' }; }
-        if (w.frage && !window.confirm(w.frage)) return { ok: true, projekt: p, neuLesen: false, text: '' };
+        if (w.frage && !(await bestaetige(w.frage, { ok: 'OK' }))) return { ok: true, projekt: p, neuLesen: false, text: '' };
         return sende(n, 'Instrument', w.befehle, p, holeJsonFrist);
       }), umschalten, behalte), (punkte) => oeffneMenue(punkte, r.left, r.bottom));
     });
@@ -891,7 +894,7 @@ function knopfGedrueckt(n, b) {
   } else if ('sqWeg' in d) {
     const zeileId = b.closest('.sq-zeile').dataset.zeile, f = seqFolge(n, live.projekt, folgeId), z = f.sicht?.zeilen.find((x) => x.id === zeileId);
     const inhalt = z && (z.zellen?.some((c) => c.an || c.da) || z.punkte?.length);
-    if (inhalt && !window.confirm(`Remove lane ${zeileTitel(z)} with its ${z.art === 'noten' ? 'notes' : 'values'}?`)) return;
+    if (inhalt && !(await bestaetige(`Remove lane ${zeileTitel(z)} with its ${z.art === 'noten' ? 'notes' : 'values'}?`, { ok: 'REMOVE' }))) return;
     schreibeFolge('Remove lane', (fa) => zeileWegBefehle(fa.spur, fa.clip, zeileId));
   }
 }
@@ -926,7 +929,7 @@ function wendeGross() {
 function grossTaste(e) {
   if (e.key !== 'Escape' || e.ctrlKey || e.metaKey || e.altKey) return;
   const b = document.body.classList;
-  const gross = grossJetzt().platz !== null && !b.contains('produktion') && !b.contains('werkbank') && !b.contains('tracker') && !b.contains('geraeteseite');
+  const gross = grossJetzt().platz !== null && !b.contains('produktion') && !b.contains('werkbank') && !b.contains('tracker') && !b.contains('graph') && !b.contains('geraeteseite');
   const eingabe = !!e.target?.closest?.('input, textarea, select, [contenteditable]'), menue = menueOffen() || $('#listen-menue')?.hidden === false;
   if (!grossEscape({ gross, menue, eingabe })) return;
   e.preventDefault(); e.stopPropagation();   // the Escape of the page (library drawer) does not also fire
@@ -950,6 +953,7 @@ export function ordneSeqStudio(layout) {
 // Called once from app.js, before the layout is applied (bindePlaetze): the nodes must exist for wendeAn.
 export function baueSeqPlaetze() {
   grossWahl = grossLesen(speicherOderNull());
+  beiGrossOffen('seq', () => { if (grossJetzt().platz !== null) { grossWahl = {}; wendeGross(); } });   // the Strudel large view opened
   for (const n of PLAETZE) bauePlatz(n);
   window.addEventListener('keydown', grossTaste, true);   // first on the window: a menu that opens later registers after it, so `menueOffen` still says open
   zeichneSeq();

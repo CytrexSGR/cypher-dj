@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { ControllerPresets, slugVon } from '../areas/controller/preset_store.ts';
 import { bank, loese } from '../areas/controller/preset_aufloesen.ts';
+import { AKTIONS_PFADE } from '../areas/learn/targets.ts';
 
 function aufbau(t) {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-ctl-presets-'));
@@ -97,10 +98,10 @@ test('resolver: an instrument preset lands on the base, the control gives channe
   assert.deepEqual(r.uebersprungen, [{ regler: 'Enc 99', grund: 'regler_unbekannt' }, { regler: 'Enc 3', grund: 'ziel_ungueltig' }, { regler: 'Enc 1', grund: 'doppelt' }]);
 });
 
-test('resolver: a project track base spur/<slot>/bk/ resolves for slots 1..16 and skips everything above', () => {
+test('resolver: a project track base spur/<slot>/bk/ resolves for slots 1..32 and skips everything above', () => {
   const p = instrument('synth-poly', [{ regler: 'Enc 1', knopf: 1 }]);
-  assert.deepEqual(loese(p, 'spur/16/bk/').eintraege, [{ pfad: 'spur/16/bk/1', kanal: 0, nr: 13 }]);
-  const r = loese(p, 'spur/17/bk/');
+  assert.deepEqual(loese(p, 'spur/32/bk/').eintraege, [{ pfad: 'spur/32/bk/1', kanal: 0, nr: 13 }]);
+  const r = loese(p, 'spur/33/bk/');
   assert.deepEqual(r.eintraege, []);
   assert.deepEqual(r.uebersprungen, [{ regler: 'Enc 1', grund: 'ziel_ungueltig' }]);
 });
@@ -115,7 +116,8 @@ test('resolver: a fest preset keeps its absolute targets and the art follows the
 test('resolver: a pad of the device drives a switch as a note; a note on a continuous target is skipped', () => {
   const p = { schema: 1, name: 'pads', modell: 'lpd8', art: 'fest', eintraege: [{ regler: 'Pad 1', pfad: 'deck/1/pfl' }, { regler: 'Pad 2', pfad: 'deck/1/fader' }] };
   const r = loese(p, null);
-  assert.deepEqual(r.eintraege, [{ pfad: 'deck/1/pfl', kanal: 0, nr: 36, typ: 'note', art: 'taste' }]);
+  // an LPD8 pad sends another note on another channel in each of its four programs: one entry per program, all on the same target
+  assert.deepEqual(r.eintraege, [1, 2, 3, 4].map((k) => ({ pfad: 'deck/1/pfl', kanal: k, nr: [36, 35, 60, 36][k - 1], typ: 'note', art: 'taste' })));
   assert.deepEqual(r.uebersprungen, [{ regler: 'Pad 2', grund: 'ziel_ungueltig' }]);
 });
 
@@ -135,7 +137,7 @@ test('bank: the default bank is the knobs of the device in layout order on knob 
   const lpd = bank('lpd8', 'spur/3/bk/').eintraege;
   assert.deepEqual(lpd.map((e) => [e.pfad, e.kanal, e.nr]), Array.from({ length: 8 }, (_, i) => [`spur/3/bk/${i + 1}`, 0, i + 1]));
   assert.deepEqual(bank('unknown', 'erz/5/bk/'), { eintraege: [], uebersprungen: [] });
-  assert.deepEqual(bank('lc3', 'spur/17/bk/').eintraege, [], 'a base without rows resolves to nothing');
+  assert.deepEqual(bank('lc3', 'spur/33/bk/').eintraege, [], 'a base without rows resolves to nothing');
 });
 
 test('resolver: a button with stufen steps a knob of the synth (art taste + stufen); a button without stufen cannot drive a knob', () => {
@@ -143,4 +145,49 @@ test('resolver: a button with stufen steps a knob of the synth (art taste + stuf
   const r = loese(p, 'spur/1/bk/');
   assert.deepEqual(r.eintraege, [{ pfad: 'spur/1/bk/1', kanal: 0, nr: 13 }, { pfad: 'spur/1/bk/14', kanal: 0, nr: 37, art: 'taste', stufen: 3 }]);
   assert.deepEqual(r.uebersprungen, [{ regler: 'Btn 2', grund: 'ziel_ungueltig' }]);
+});
+
+test('loese with pfadVon: knob n resolves through the callback, a null answer is ziel_ungueltig, the base is not used', () => {
+  const p = instrument('stufe:komp', [{ regler: 'Enc 1', knopf: 1 }, { regler: 'Enc 3', knopf: 6 }, { regler: 'Enc 4', knopf: 2 }]);
+  const felder = ['schwelle', 'ratio', 'knie', 'attack', 'release', 'makeup'];
+  const r = loese(p, null, new Set(), false, null, null, (n) => (n === 2 ? null : `ins/komp/5/${felder[n - 1]}`));
+  assert.deepEqual(r.eintraege.map((e) => e.pfad), ['ins/komp/5/schwelle', 'ins/komp/5/makeup']);
+  assert.deepEqual(r.uebersprungen, [{ regler: 'Enc 4', grund: 'ziel_ungueltig' }]);
+  const ohne = loese(p, 'ins/komp/9/', new Set(), false, null, null);
+  assert.ok(ohne.eintraege.every((e) => e.pfad.startsWith('ins/komp/9/')), 'without the callback it is base plus knob as before');
+});
+
+// ---- point 1: an LPD8 pad drives its target in every program ----
+const NOTEN = { 1: [36, 37, 38, 39, 40, 41, 42, 43], 2: [35, 36, 42, 39, 37, 38, 46, 44], 3: [60, 62, 64, 65, 67, 69, 71, 72], 4: [36, 38, 40, 41, 43, 45, 47, 48] };   // catalog.ts baenke
+const lpd = (art, eintraege) => ({ schema: 1, name: 'x', modell: 'lpd8', art, graph: art === 'instrument' ? 'g' : undefined, eintraege });
+
+test('lpd8 pads: each pad resolves to one entry per program with that program\'s note on that program\'s channel (all eight pads, all four programs)', () => {
+  const ZIELE = AKTIONS_PFADE.slice(0, 8);   // eight deck actions
+  const p = lpd('fest', ZIELE.map((pfad, i) => ({ regler: `Pad ${i + 1}`, pfad })));
+  const r = loese(p, null);
+  assert.deepEqual(r.uebersprungen, []);
+  assert.equal(r.eintraege.length, 32);
+  for (let pad = 1; pad <= 8; pad++) {
+    const e = r.eintraege.filter((x) => x.pfad === ZIELE[pad - 1]);
+    assert.deepEqual(e.map((x) => [x.kanal, x.nr]), [1, 2, 3, 4].map((k) => [k, NOTEN[k][pad - 1]]), `pad ${pad}`);
+    for (const x of e) assert.deepEqual([x.typ, x.art], ['note', 'taste']);
+  }
+  const quellen = r.eintraege.map((x) => `${x.kanal}:${x.nr}`);
+  assert.equal(new Set(quellen).size, 32, 'no two entries share a source (channel and note)');
+});
+
+test('lpd8 pads: a pad that steps a knob (stufen) carries the steps in every program; knobs stay one entry on any channel', () => {
+  const p = { ...lpd('instrument', [{ regler: 'Pad 3', knopf: 9, stufen: 5 }, { regler: 'K1', knopf: 1 }]), modell: 'lpd8' };
+  const r = loese(p, 'spur/1/bk/');
+  assert.deepEqual(r.uebersprungen, []);
+  assert.deepEqual(r.eintraege.filter((e) => e.pfad === 'spur/1/bk/9').map((e) => [e.kanal, e.nr, e.stufen, e.art, e.typ]), [1, 2, 3, 4].map((k) => [k, NOTEN[k][2], 5, 'taste', 'note']));
+  assert.deepEqual(r.eintraege.filter((e) => e.pfad === 'spur/1/bk/1'), [{ pfad: 'spur/1/bk/1', kanal: 0, nr: 1 }], 'a knob sends the same CC in every program: one entry, any channel');
+});
+
+test('lpd8 pads: a target another place already holds skips the pad once (ziel_vergeben), not once per program; a model without banks is unchanged', () => {
+  const p = lpd('fest', [{ regler: 'Pad 1', pfad: 'deck/1/pfl' }]);
+  const r = loese(p, null, new Set(['deck/1/pfl']));
+  assert.deepEqual([r.eintraege, r.uebersprungen], [[], [{ regler: 'Pad 1', grund: 'ziel_vergeben' }]]);
+  const lc3 = loese(fest('b', [{ regler: 'Btn 1', pfad: 'deck/1/pfl' }]), null);
+  assert.deepEqual(lc3.eintraege, [{ pfad: 'deck/1/pfl', kanal: 0, nr: 37, art: 'taste' }], 'Launch Control 3 has no banks');
 });

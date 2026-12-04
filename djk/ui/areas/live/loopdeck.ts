@@ -59,6 +59,7 @@ export interface LoopdeckOptionen {
   modulBasis?(): string;                 // sources: the module library (absent: the default base)
   katalogLoop?(sha: string): Promise<{ name: string }>;   // sources: the catalogue import (server.ts, the code behind POST /loops/aus-katalog)
   deckLoop?: LadeAbhaengig['deckLoop'];  // sources: the active loop of a DJ deck (server.ts)
+  seqRender?: LadeAbhaengig['seqRender'];   // sources: the offline render of a SEQ deck; absent = the render library
   graphen?(): GraphEintrag[];            // the Baukasten graph listing for the effect slot; absent = listeGraphen() of the default graph folder (the one GET /graphen reads)
 }
 export const AUDIO_BUDGET_BYTES = 512 * 1024 * 1024;   // index 2.3: half of the core's 1024 MiB, so the old and the new snapshot fit during a swap
@@ -69,6 +70,10 @@ const TEXTE: Record<string, string> = {
   deck_voll: 'No empty cell in that deck.', audio_budget: 'The distinct audio of the live project would exceed 512 MiB.',
   zu_lang: 'A cell holds at most 60 s of audio.', quelle_unbekannt: 'The source was not found.',
   projekt_offen: 'A project is open. Open the live container first (LIVE); the loop deck never closes a project by itself.',
+  seq_leer: 'The SEQ deck has no pattern that plays.', seq_still: 'The render of the SEQ deck is silent.',
+  seq_wirt: 'A pattern plays a host instrument; the offline export cannot render it, move it to an internal instrument.',
+  abgebrochen: 'The request ended before the render did.',
+  render_fehlt: 'The offline render program is not installed.', render_fehlgeschlagen: 'The offline render of the SEQ deck failed.',
   kein_kern: 'The core did not answer.', argument_ungueltig: 'Invalid argument.', argument_unbekannt: 'Unknown argument.',
 };
 // model refusals that mean "a pool is full": 409 kein_platz, the text says which pool
@@ -433,7 +438,7 @@ export class LoopdeckBereich {
     throw new LoopFehler(409, 'deck_voll');
   }
 
-  async ladeZelle(deck: 1 | 2, ziel: { spur?: number; zelle?: number }, q: LadeQuelle, wer: Quelle): Promise<{ spur: number; zelle: number; zelle_id: string }> {
+  async ladeZelle(deck: 1 | 2, ziel: { spur?: number; zelle?: number }, q: LadeQuelle, wer: Quelle, abbruch?: AbortSignal): Promise<{ spur: number; zelle: number; zelle_id: string }> {
     this.riegel(wer);
     ganz({ deck }, 'deck', 1, 2);
     if (ziel.spur !== undefined) ganz(ziel as Record<string, unknown>, 'spur', 1, LOOP_SPUREN);
@@ -443,11 +448,13 @@ export class LoopdeckBereich {
     // a full deck is known before any audio is written
     const g0 = loopDeckGruppe(vorher.projekt, deck);
     if (g0?.loopdeck) this.waehleZiel(this.brauche({ deck }).deck, ziel);
-    const dep: LadeAbhaengig = { loopOrdner: this.o.loopOrdner, modulBasis: this.o.modulBasis, katalogLoop: this.o.katalogLoop, deckLoop: this.o.deckLoop, zugang: this.zugang };
+    const dep: LadeAbhaengig = { loopOrdner: this.o.loopOrdner, modulBasis: this.o.modulBasis, katalogLoop: this.o.katalogLoop,
+      deckLoop: this.o.deckLoop, seqRender: this.o.seqRender, zugang: this.zugang, ...(abbruch ? { abbruch } : {}) };
     const zuLang = (f: number): void => { if (f > LOOP_MAX_FRAMES) throw new LoopFehler(409, 'zu_lang'); };
     let geladen: Awaited<ReturnType<typeof ladeQuelle>> | null = null;
     try {
       try { geladen = await ladeQuelle(dep, vorher.ordner, deck, q, zuLang); } catch (e) { throw this.fehlerVon(e); }
+      if (abbruch?.aborted) throw new LoopFehler(409, 'abgebrochen');   // the request is gone: no cell is written
       zuLang(geladen.frames);
       // the state after the await: the target is chosen on it and nothing awaits up to the command
       const o = this.zugang.offen();
@@ -490,13 +497,13 @@ export class LoopdeckBereich {
     return { code: 200, j: { ok: true, gruppe_id: loopDeckGruppe(p, platz)!.id } };
   }
 
-  laden(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> {
+  laden(d: Record<string, unknown>, quelle: Quelle, abbruch?: AbortSignal): Promise<Antwort> {
     return this.antwort(async () => {
       nurFelder(d, ['deck', 'spur', 'zelle', 'quelle']);
       const deck = ganz(d, 'deck', 1, 2) as 1 | 2;
       const q = pruefeQuelle(d.quelle);
       const ziel = { ...(d.spur !== undefined ? { spur: ganz(d, 'spur', 1, LOOP_SPUREN) } : {}), ...(d.zelle !== undefined ? { zelle: ganz(d, 'zelle', 1, LOOP_ZELLEN) } : {}) };
-      return { code: 200, j: { ok: true, ...(await this.ladeZelle(deck, ziel, q, quelle)) } };
+      return { code: 200, j: { ok: true, ...(await this.ladeZelle(deck, ziel, q, quelle, abbruch)) } };
     });
   }
 
@@ -640,10 +647,12 @@ export class LoopdeckBereich {
       const x = await this.antwort(async () => f());
       json(r, x.code, x.j);
     };
-    const post = (pfad: string, f: (d: Record<string, unknown>, q: Quelle) => Promise<Antwort>): Route => ({
+    const post = (pfad: string, f: (d: Record<string, unknown>, q: Quelle, abbruch: AbortSignal) => Promise<Antwort>): Route => ({
       methode: 'POST', pfad, schutz: 'fremdePost', handler: async (q, r) => {
         const quelle = ctx.quelle();   // before the await (pattern of the other live routes)
-        await antworte(r, async () => f(await leseKoerper(q), quelle));
+        const ac = new AbortController();   // the connection closes before the answer is out: a long job (the SEQ render) is stopped
+        r.on('close', () => { if (!r.writableFinished) ac.abort(); });
+        await antworte(r, async () => f(await leseKoerper(q), quelle, ac.signal));
       } });
     return [
       { methode: 'GET', pfad: '/loopdeck/stand', schutz: 'offen', handler: async (_q, r) => antworte(r, () => this.stand()) },
@@ -651,7 +660,7 @@ export class LoopdeckBereich {
       post('/loopdeck/sprung', (d, q) => this.sprung(d, q)),
       post('/loopdeck/stopp', (d, q) => this.stopp(d, q)),
       post('/loopdeck/szene', (d, q) => this.szene(d, q)),
-      post('/loopdeck/laden', (d, q) => this.laden(d, q)),
+      post('/loopdeck/laden', (d, q, a) => this.laden(d, q, a)),
       post('/loopdeck/zelle', (d, q) => this.zelle(d, q)),
       post('/loopdeck/bewegen', (d, q) => this.bewegen(d, q)),
       post('/loopdeck/raster', (d, q) => this.raster(d, q)),

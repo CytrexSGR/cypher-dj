@@ -14,11 +14,11 @@ def alt_faengt_ab(kanal, note):
     return kanal in shift and (20 <= note <= 27 or note in (15, 40))  # note 19 (DECK) joined with the loops view (C1)
 
 
-def test_belegung_has_92_entries_with_the_contract_fields():
+def test_belegung_has_116_entries_with_the_contract_fields():
     b = belegung.belegung()
-    assert len(b) == 92
+    assert len(b) == 116
     assert {e["geraet"] for e in b} == {"s8", "apc20", "mk2"}
-    assert [sum(1 for e in b if e["geraet"] == g) for g in ("s8", "apc20", "mk2")] == [56, 12, 24]
+    assert [sum(1 for e in b if e["geraet"] == g) for g in ("s8", "apc20", "mk2")] == [56, 12, 48]
     for e in b:
         assert set(e) == {"geraet", "quelle", "ziel", "art", "weg"}
         assert e["art"] in ("taste", "absolut", "relativ", "beruehrung")
@@ -31,6 +31,18 @@ def test_belegung_targets():
               "<kanal>/bk/<seite*8+1>", "<kanal>/bk/<seite*8+8>"):
         assert z in ziele, z
     assert sum(1 for z in ziele if z.startswith("<kanal>/bk/")) == 8
+
+
+def test_mk2_groovebox_controls_are_registered():
+    mk2 = [e for e in belegung.belegung() if e["geraet"] == "mk2"]
+    quellen = [e["quelle"] for e in mk2]
+    assert [f"pad_{n}" for n in range(1, 17)] == [q for q in quellen if q.startswith("pad_") and q != "pad_mode"]
+    for q in ("step", "select", "pad_mode", "step_left", "step_right", "play", "restart", "control"):
+        assert q in quellen, q
+    assert len(set(quellen)) == len(quellen)
+    ziele = {e["quelle"]: e["ziel"] for e in mk2}
+    assert ziele["pad_1"] == "groovebox/spur/1" and ziele["pad_16"] == "groovebox/spur/16"
+    assert ziele["play"] == "groovebox/start_stopp"
 
 
 def test_mk2_group_buttons_follow_mk2_plaetze():
@@ -81,7 +93,7 @@ def test_schreibe_roundtrip(tmp_path):
     assert belegung.schreibe(p) is True
     d = json.loads(p.read_text())
     assert d["version"] == 1 and d["geraet"] == "bruecke"
-    assert len(d["eintraege"]) == 92
+    assert len(d["eintraege"]) == 116
     assert not list(tmp_path.glob("*.tmp"))
 
 

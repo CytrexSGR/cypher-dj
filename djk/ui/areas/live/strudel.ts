@@ -14,7 +14,7 @@ import { KatalogFehler, type Zeile } from '../../catalog.ts';
 import { Mediathek } from '../../media_library.ts';
 import { stromVonZiel } from '../../track.ts';
 import { ALLE_STROEME } from '../../../contract/streams.ts';
-import { STRUDEL_ZEITLIMIT_MS } from '../../server_kopf.ts';
+import { strudelZeitlimitMs } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
 
 export function strudel(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse, intern: { versatz?: number; abBeat?: number } = {}): Promise<void> {
@@ -53,23 +53,23 @@ export async function strudelEins(this: Oberflaeche, d: Record<string, unknown>,
     }
     let fehler = '';
     let zeitlimit = false;
-    const uhr = setTimeout(() => { zeitlimit = true; k.kill('SIGKILL'); }, STRUDEL_ZEITLIMIT_MS);
+    const uhr = setTimeout(() => { zeitlimit = true; k.kill('SIGKILL'); }, strudelZeitlimitMs());
     k.stderr!.on('data', (b: Buffer) => { if (fehler.length < 4096) fehler += b.toString(); });
     k.on('error', (e) => { fehler += e.message; });
     k.on('close', (code) => { clearTimeout(uhr); fertig({ code, fehler, zeitlimit }); });
     k.stdin!.on('error', () => {});
     k.stdin!.end(d.text as string);
   });
-  if (r.zeitlimit) return this.json(a, 400, { fehler: `Zeile 1: Zeitlimit ${STRUDEL_ZEITLIMIT_MS / 1000} s überschritten` });
+  if (r.zeitlimit) return this.json(a, 400, { fehler: `Line 1: time limit of ${strudelZeitlimitMs() / 1000} s exceeded` });
   if (r.code === 4 && von === 'cypher') return this.json(a, 409, { fehler: 'auto_aus', text: 'AUTO is off: Andreas holds the pattern' });
   if (r.code === 2) {
     const zeile = r.fehler.split('\n').find((z) => z.startsWith('djk-muster: ')) ?? r.fehler;
-    return this.json(a, 400, { fehler: zeile.replace(/^djk-muster: /, '').trim() || 'Zeile 1: unbekannter Fehler' });
+    return this.json(a, 400, { fehler: zeile.replace(/^djk-muster: /, '').trim() || 'Line 1: unknown error' });
   }
   if (r.code !== 0) {   // Review F3: die Fehlerzeile, nicht die letzte Zeile (das ist „Node.js v22…“)
     const zeilen = r.fehler.split('\n').map((z) => z.trim()).filter((z) => z && !/^Node\.js v/.test(z));
     const grund = zeilen.find((z) => /Error|ERR_|djk-muster:/.test(z)) ?? zeilen.pop() ?? `rc ${r.code}`;
-    return this.json(a, 400, { fehler: `Zeile 1: Prüfung fehlgeschlagen (${grund.slice(0, 200)})` });
+    return this.json(a, 400, { fehler: `Line 1: check failed (${grund.slice(0, 200)})` });
   }
   this.opt.log?.({ typ: 'muster', von, laenge: d.text.length });
   // the switch bar: a track move knows its beat; a direct pattern takes effect at the next bar the erzeuger can still reach

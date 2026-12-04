@@ -15,16 +15,23 @@ const bkGeraet = (graph) => ({ art: 'intern', name: 'bk', graph, parameter: {} }
 const kernStatus = async (url) => (await ruf(url, 'GET', '/proj/aktuell')).j.kern?.status;
 const aktuell = async (url) => (await ruf(url, 'GET', '/proj/aktuell')).j.projekt;
 const clipVon = (p, id) => p.spuren.find((s) => s.id === id).clips[0];
+// Wait until the kern clock is a beat behind the bar of the swap (for assertions that nothing further was swapped): a condition, not a time
+async function nachZiel(e, ziel) {
+  for (let i = 0; i < 3000; i++) { if ((await ruf(e.url, 'GET', '/lage')).j.uhr.beat > ziel + 1) return; await warte(20); }
+  assert.fail('the kern never passed the bar of the swap');
+}
+const nachLetztemZiel = (e) => nachZiel(e, Math.max(...anKern(e.log, '/k/arr/laden_ab').map((z) => z.felder.ab_beat)));
 const labels = async (url) => (await ruf(url, 'GET', '/proj/verlauf')).j.map((e) => e.label);
 
 // A module at 200 BPM with an empty track (`leer`) and a track with hand work (`hand`); `takte` is the length of the module loop.
-async function modul(t, { takte = 4, env = {}, laenge = false } = {}) {
-  const { url, log } = await stapel(t, { attrappe: { toml: 'start_bpm = 200\n', env } });
+// `bpm` defaults to 200; a test that needs two writes inside ONE bar passes a slow tempo so the bar outlasts a loaded runner.
+async function modul(t, { takte = 4, env = {}, laenge = false, bpm = 200 } = {}) {
+  const { url, log } = await stapel(t, { attrappe: { toml: `start_bpm = ${bpm}\n`, env } });
   const ev = sse(url);
   t.after(() => ev.zu());
   const neu = await ruf(url, 'POST', '/proj/neu', { name: 'Jam', werkbank: true });
   assert.equal(neu.code, 200, JSON.stringify(neu.j));
-  const befehle = [{ befehl: 'tempo_setzen', bpm: 200 }, { befehl: 'loop_setzen', an: true, von_beat: 0, bis_beat: 4 * takte },
+  const befehle = [{ befehl: 'tempo_setzen', bpm }, { befehl: 'loop_setzen', an: true, von_beat: 0, bis_beat: 4 * takte },
     { befehl: 'werkbank_spur_neu', name: 'Kick', geraet: bkGeraet('drums-909'), loop_beats: 16 },
     { befehl: 'werkbank_spur_neu', name: 'Bass', geraet: bkGeraet('bass-banddrive'), loop_beats: 16, noten: [{ beat: 0, laenge: 1, ton: 40, vel: 100 }] }];
   if (laenge) befehle.push({ befehl: 'werkbank_bereich', von_beat: 0, bis_beat: 4 * takte });
@@ -37,7 +44,7 @@ async function modul(t, { takte = 4, env = {}, laenge = false } = {}) {
 async function spielt(url) {
   const tr = await ruf(url, 'POST', '/proj/transport', { aktion: 'start', beat: 0 });
   assert.equal(tr.code, 200, JSON.stringify(tr.j));
-  for (let i = 0; i < 200 && (await kernStatus(url)) !== 2; i++) await warte(25);
+  for (let i = 0; i < 1200 && (await kernStatus(url)) !== 2; i++) await warte(25);
   assert.equal(await kernStatus(url), 2, 'the transport plays');
 }
 const jam = (e, art) => e.ev.ereignisse.filter((x) => x.a === 'jam' && x.f.art === art);
@@ -79,7 +86,7 @@ test('playing: the pattern waits for its bar, one /k/arr/laden_ab, events ausste
   assert.equal(sp.quelle, 'leer');
   assert.equal(jam(e, 'ausstehend').length, 1);
   assert.deepEqual(jam(e, 'ausstehend')[0].f.spur_ids, [e.leer]);
-  assert.ok(await bis(() => jam(e, 'geschaltet').length === 1, 4000), 'the swap was reported');
+  assert.ok(await bis(() => jam(e, 'geschaltet').length === 1, 30000), 'the swap was reported');
   assert.equal(jam(e, 'geschaltet')[0].f.takt_ab, r.j.takt_ab);
   const p = await aktuell(e.url);
   assert.equal(clipVon(p, e.leer).muster.code, 'note("c2*4")');
@@ -93,7 +100,7 @@ test('playing: the pattern waits for its bar, one /k/arr/laden_ab, events ausste
 test('PLAY waiting for its bar counts as stopped: applied at once, no /k/arr/laden_ab', async (t) => {
   const e = await modul(t, { env: { ATTRAPPE_EINSATZ_VERZUG_MS: '4000' } });
   const start = ruf(e.url, 'POST', '/proj/transport', { aktion: 'start', beat: 0 });
-  for (let i = 0; i < 200 && (await kernStatus(e.url)) !== 1; i++) await warte(20);
+  for (let i = 0; i < 1200 && (await kernStatus(e.url)) !== 1; i++) await warte(20);
   assert.equal(await kernStatus(e.url), 1, 'the transport waits for its entry');
   const r = await ruf(e.url, 'POST', '/proj/jam/muster', { spur_id: e.leer, code: 'note("c2*4")' });
   assert.equal(r.code, 200, JSON.stringify(r.j));
@@ -163,7 +170,7 @@ test('refusals: no module open', async (t) => {
 });
 
 test('two tracks in one bar: the newer snapshot carries both, the older one is replaced (receipt 7) and applies nothing', async (t) => {
-  const e = await modul(t);
+  const e = await modul(t, { bpm: 60 });
   await spielt(e.url);
   const a = await ruf(e.url, 'POST', '/proj/jam/muster', { spur_id: e.leer, code: 'note("c2*4")', bezeichnung: 'one' });
   const b = await ruf(e.url, 'POST', '/proj/jam/muster', { spur_id: e.hand, code: 'note("e2*4")', bezeichnung: 'two', ueberschreiben: true }, { 'x-djk-quelle': 'cypher' });
@@ -173,8 +180,8 @@ test('two tracks in one bar: the newer snapshot carries both, the older one is r
   const mitten = await lage(e.url);
   assert.deepEqual(mitten.spuren.map((s) => s.ausstehend?.takt_ab), [b.j.takt_ab, b.j.takt_ab], 'both land together');
   assert.deepEqual(mitten.spuren.map((s) => s.ausstehend?.autor), ['andreas', 'cypher']);
-  assert.ok(await bis(() => jam(e, 'geschaltet').length >= 1, 5000));
-  await warte(300);
+  assert.ok(await bis(() => jam(e, 'geschaltet').length >= 1, 30000));
+  await nachLetztemZiel(e);   // positive proof that the system had its chance to apply the replaced snapshot too
   const p = await aktuell(e.url);
   assert.deepEqual([clipVon(p, e.leer).muster.code, clipVon(p, e.hand).muster.code], ['note("c2*4")', 'note("e2*4")']);
   const l = await labels(e.url);
@@ -211,7 +218,7 @@ test('rest: playing it waits for the bar, stopped it applies at once', async (t)
   assert.ok(r.j.takt_ab >= 2);
   const sp = (await lage(e.url)).spuren.find((x) => x.spur_id === e.leer);
   assert.deepEqual([sp.ausstehend.art, sp.ausstehend.ruht, sp.ruht], ['ruhe', false, true]);
-  assert.ok(await bis(() => jam(e, 'geschaltet').length === 1, 4000));
+  assert.ok(await bis(() => jam(e, 'geschaltet').length === 1, 30000));
   assert.equal(clipVon(await aktuell(e.url), e.leer).ruht, undefined);
   assert.equal(anKern(e.log, '/k/arr/laden_ab').length, 1);
 });

@@ -13,7 +13,7 @@ import type { HostZiel } from '../hostlernen/store.ts';
 import { KATALOG, usbGeraete, usbPasst } from './catalog.ts';
 import { echteGeraeteErlaubt } from '../devices/lock.ts';
 import { knopfName } from '../learn/beschriftung.ts';
-import { AKTIONS_PFADE, zielArt } from '../learn/targets.ts';
+import { AKTIONS_PFADE, BLEND_PFADE, blendName, zielArt } from '../learn/targets.ts';
 import { AUFGELOEST } from './pult_map.ts';   // <device>.aufgeloest.json is a generated copy of the desk map, not a device
 
 export interface RegisterOptionen {
@@ -113,7 +113,8 @@ export function registerBereich(ctx: BereichKontext, opt: RegisterOptionen): Ber
           const name = knopfName(ctx, r.pfad);
           return { pfad: r.pfad, einheit: r.einheit, min: r.min, max: r.max, art: zielArt(r.pfad), ...(name ? { name } : {}) };
         });
-        const alle = [...aktionen, ...regler];
+        const blend = BLEND_PFADE.filter(passt).map((pfad) => ({ pfad, einheit: 'blend', min: 0, max: 1, art: 'regler' as const, name: blendName(pfad)! }));
+        const alle = [...aktionen, ...regler, ...blend];
         json(a, 200, { ziele: vorn === null ? alle.slice(0, limit) : alle, gesamt: alle.length });
       } },
       { methode: 'GET', pfad: '/register', schutz: 'offen', handler: (_q: http.IncomingMessage, a: http.ServerResponse) => {

@@ -20,8 +20,16 @@ test('Vorrechnen: <= 2 Prozesse, nice 19, alle Wellen danach im Cache, Aus-Schal
   await fetch(`http://127.0.0.1:${s.port}/api/vorrechnen`, { method: 'POST' });
   let maxGleichzeitig = 0; const nices = new Set(); let gesehen = 0;
   const t0 = Date.now();
-  while (Date.now() - t0 < 60000) {
-    const ps = execFileSync('ps', ['-eo', 'ni=,args='], { encoding: 'utf8' }).split('\n').filter((z) => z.includes('wave.ts') && z.includes(marke));
+  while (Date.now() - t0 < 400000) { // the cap only bounds a real hang; eight waves on a loaded machine take longer than on an idle one
+    // Only computing node processes count. Two things on the ps list are not one: the wrapper `nice -n 19 node wave.ts` (nice 0 in the moment
+    // before its setpriority), and the fork of a worker that is about to exec `nice ffmpeg` (it still carries the worker's args and nice 19 until the
+    // exec; seen as the same track twice, "gleichzeitig 3"). Both windows are long on a loaded machine. So: the args must start with the node
+    // executable (absolute path or bare name, whichever ps shows), and a process whose parent is itself such a worker is that fork and is dropped.
+    const alle = execFileSync('ps', ['-eo', 'pid=,ppid=,ni=,args='], { encoding: 'utf8' }).split('\n')
+      .map((z) => /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(z))
+      .filter((m) => m && m[4].includes('wave.ts') && m[4].includes(marke) && (m[4].startsWith(process.execPath + ' ') || m[4].startsWith(path.basename(process.execPath) + ' ')));
+    const pids = new Set(alle.map((m) => m[1]));
+    const ps = alle.filter((m) => !pids.has(m[2])).map((m) => `${m[3]} ${m[4]}`);
     maxGleichzeitig = Math.max(maxGleichzeitig, ps.length);
     for (const z of ps) { nices.add(z.trim().split(/\s+/)[0]); gesehen++; }
     const st = await (await fetch(`http://127.0.0.1:${s.port}/api/status`)).json();

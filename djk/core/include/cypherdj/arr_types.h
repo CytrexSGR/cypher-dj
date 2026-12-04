@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "cypherdj/arr_arbeit.h"
+#include "cypherdj/arr_mz_limits.h"   // groove machines: the ARR_MZ_* / ARR_MLAUNCH_* limits (contract C1)
 
 namespace cdj {
 
@@ -105,6 +106,30 @@ class ArrSenke {
     (void)pegel;
     (void)wert;
     (void)gleit_samples;
+  }
+  // Pitch wheel of the keyboard on a MIDI-armed track (Arrangement::live_bend): `wert14` is the 14-bit wheel value (8192 = centre), `ziel` a sample in the first sub-block of the cycle.
+  // One event per cycle at most (the Kern coalesces). The Baukasten sink turns it into a glided bend of +-BEND_BEREICH_ST semitones (cypher_bk_bend_bei), the host sink forwards the raw
+  // 0xE0 on channel 1; a sink without a pitch (kit, RB-338) ignores it. Default: ignored.
+  virtual void bend_rad(int spur, int64_t ziel, int wert14) noexcept {
+    (void)spur;
+    (void)ziel;
+    (void)wert14;
+  }
+  // Mod wheel of the keyboard (CC1) on a MIDI-armed track (Arrangement::live_mod): `wert7` 0..127, `ziel` as for bend_rad, at most one per cycle. The Baukasten sink turns it into a glided
+  // 0..1 value on the `mod` output of the graph's `note` block (cypher_bk_mod_bei), the host sink forwards the raw CC1 on its channel; kit, RB-338 and the rest ignore it (default).
+  virtual void mod_rad(int spur, int64_t ziel, int wert7) noexcept {
+    (void)spur; (void)ziel; (void)wert7;
+  }
+  // Groove machines K4 (plan task K4, addendum L): the BASE value of device parameter `param` of the machine track `spur` (0-based track index): rb338 an index into
+  // [lautstaerke, wellenform, cutoff, resonanz, env_mod, decay, accent] (0..6, the RB_PARAMETER order), bk the knob 0..63 (k1..k64); `wert` 0..1, `ziel` the sample it is meant for (block
+  // granularity is enough). Sent by the MIDI launcher for the kit at a launch, again after a snapshot swap, and for the live command /k/arr/geraet_wert. The value holds until the next
+  // geraet_wert for the parameter or until a new snapshot changes the device value. A live override row (spur/<slot>/bk/<k>), a device lane and a hand turn still win over it. Called on the
+  // callback thread before block() of the same block, whether the transport runs or not. Default: ignored.
+  virtual void geraet_wert(int spur, int param, float wert, int64_t ziel) noexcept {
+    (void)spur;
+    (void)param;
+    (void)wert;
+    (void)ziel;
   }
   // 1.9 U8 T9 (E12): a rack macro drives a parameter of member `glied` (0-based index) of the rack track `spur`. `param` is the index space of ArrGliedZiel (0..3 RB-338, 8..15 knobs,
   // 16 gain in dB), `wert` the real value (0..1, or dB). Called by the Arrangement on the caller thread once per block and target, before phase Q and before any block() of the

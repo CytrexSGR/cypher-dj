@@ -1,0 +1,127 @@
+{
+ "format": "cypherdj-projekt/3",
+ "gruppen": [],
+ "loop": {
+  "an": false,
+  "bis_beat": 32,
+  "von_beat": 0
+ },
+ "master": {
+  "fader_db": 0
+ },
+ "metronom": {
+  "an": false,
+  "pegel_db": -12,
+  "ziel": "master"
+ },
+ "naechste_id": {
+  "clip": 2,
+  "gruppe": 1,
+  "spur": 2
+ },
+ "naechste_noten_id": 2,
+ "name": "Golden tree",
+ "rev": 0,
+ "spuren": [
+  {
+   "art": "instrument",
+   "clips": [
+    {
+     "art": "midi",
+     "id": "c1",
+     "laenge_beats": 4,
+     "name": "MIDI",
+     "noten": [
+      {
+       "beat": 0,
+       "id": "n1",
+       "laenge": 1,
+       "ton": 48,
+       "vel": 100
+      }
+     ],
+     "start_beat": 0
+    }
+   ],
+   "fader_db": 0,
+   "farbe": "#e0563b",
+   "geraet": {
+    "art": "intern",
+    "graph": "sem-house-akkord",
+    "name": "bk",
+    "parameter": {
+     "k1": 0.45,
+     "k2": 0.2,
+     "k3": 0.5,
+     "k4": 0.4,
+     "k5": 0.9,
+     "k6": 0.1
+    }
+   },
+   "id": "s1",
+   "mute": false,
+   "name": "Chord",
+   "nr": 1,
+   "pan": 0,
+   "solo": false,
+   "stammbaum": {
+    "aktiv": "n5",
+    "graph": "sem-house-akkord",
+    "knoten": [
+     {
+      "eltern": null,
+      "id": "n1",
+      "text": "start",
+      "werte": {
+       "k1": 0.3,
+       "k2": 0.2,
+       "k3": 0.5,
+       "k4": 0.4,
+       "k5": 0.6,
+       "k6": 0.1
+      }
+     },
+     {
+      "eltern": "n1",
+      "id": "n2",
+      "text": "brighter · Cutoff 420 → 610",
+      "werte": {
+       "k1": 0.45
+      }
+     },
+     {
+      "eltern": "n2",
+      "id": "n3",
+      "text": "manual",
+      "werte": {
+       "k3": 0.7
+      }
+     },
+     {
+      "eltern": "n3",
+      "id": "n4",
+      "text": "more resonance · Res 20 → 40",
+      "werte": {
+       "k2": 0.4
+      }
+     },
+     {
+      "eltern": "n2",
+      "id": "n5",
+      "text": "longer · Decay 0.6 → 0.9",
+      "werte": {
+       "k5": 0.9
+      }
+     }
+    ]
+   },
+   "von": "andreas"
+  }
+ ],
+ "taktart": [
+  4,
+  4
+ ],
+ "tempo_bpm": 120,
+ "wiedergabe_rev": 0
+}

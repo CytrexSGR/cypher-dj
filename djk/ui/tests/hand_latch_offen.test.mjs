@@ -9,6 +9,7 @@ import { arbeitsbestand, sende, erwarte, q, teil } from '../../contract/mock_cor
 belegeTestInstanz();
 const CYPHER = { 'x-djk-quelle': 'cypher' };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
+const warteBis = async (f, capMs = 30000) => { const t0 = Date.now(); while (!f()) { if (Date.now() - t0 > capMs) return false; await warte(10); } return true; };
 const teile = (s, pfad) => s.log.filter((z) => z.typ === 'an_kern' && z.adresse === '/k/teil' && z.felder.pfad === pfad);
 const ack = (o, f) => o.vomKern({ adresse: '/q', felder: { id: f.id, quelle: f.quelle, status: 2, ist_sample: 0, ist_beat: 0, grund: '' } });
 
@@ -18,10 +19,9 @@ async function regler(s, pfad, nach, takte) {
   const p = s.post('/regler', { pfad, nach, takte }, CYPHER);
   let fertig = false;
   void p.then(() => { fertig = true; });
-  for (let i = 0; i < 250 && !fertig; i++) {
-    if (teile(s, pfad).length > n0) { ack(s.o, teile(s, pfad).at(-1).felder); break; }
-    await warte(20);
-  }
+  // wait for the part (cap 30 s only bounds a real hang; a loaded runner needs far more than the former 5 s)
+  await warteBis(() => fertig || teile(s, pfad).length > n0);
+  if (!fertig && teile(s, pfad).length > n0) ack(s.o, teile(s, pfad).at(-1).felder);
   return p;
 }
 
@@ -56,7 +56,7 @@ test('ramp rule: a raise of master/pegel above 6 dB in one step is nur_rampe, as
   const n1 = teile(s, 'master/pegel').length;
   s.o.stand.regler['master/pegel'] = -20;
   const p = s.post('/regler', { pfad: 'master/pegel', nach: 0, takte: 0 });
-  for (let i = 0; i < 100 && teile(s, 'master/pegel').length === n1; i++) await warte(20);
+  await warteBis(() => teile(s, 'master/pegel').length > n1);
   assert.equal(teile(s, 'master/pegel').length, n1 + 1, 'Andreas: no ramp rule');
   ack(s.o, teile(s, 'master/pegel').at(-1).felder);
   assert.equal((await p).code, 200);

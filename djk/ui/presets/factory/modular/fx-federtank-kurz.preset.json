@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "name": "Federtank / kurz",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-federtank",
+ "werte": {
+  "knob1": 0.4167,
+  "knob2": 0.301,
+  "knob3": 0.5,
+  "knob4": 0.0,
+  "knob5": 0.4307
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "spring",
+  "charakter": [
+   "tight",
+   "metallic",
+   "subtle"
+  ],
+  "genre": [
+   "downtempo",
+   "breaks",
+   "electro"
+  ],
+  "einsatz": [
+   "mixdown",
+   "drop"
+  ],
+  "energie": 2,
+  "text": "One spring, Decay 0.8 s, Damp 4 kHz, mix 25 %; a short, tight boing that sits close behind the dry signal."
+ },
+ "tags": [
+  "fx-federtank"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-04).",
+ "angelegt": "2026-12-04T00:00:00.000Z",
+ "geaendert": "2026-12-04T00:00:00.000Z"
+}

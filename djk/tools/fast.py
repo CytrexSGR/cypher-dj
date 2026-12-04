@@ -182,6 +182,21 @@ def auswahl(dateien):
     return node, py, kern
 
 
+def ziele_aus_ctest(ausgabe, vorhanden=None):
+    """Ninja targets of a `ctest -N` listing. A shard `<name>_teilK` builds the target `<name>`; with `vorhanden` (the set of real ninja targets)
+    names without a target (python and text tests, keylock variants, probes) are dropped. Mutation programs are never targets: the run excludes them."""
+    namen = re.findall(r"^\s*Test\s+#\d+:\s*(\S+)\s*$", ausgabe, re.M)
+    ziele = {re.sub(r"_teil\d+$", "", n) if vorhanden is None or n not in vorhanden else n for n in namen if "_mutation" not in n}
+    if vorhanden is not None:
+        ziele = {z for z in ziele if z in vorhanden}
+    return sorted(ziele)
+
+
+def ninja_ziele(ausgabe):
+    """Target names of `ninja -t targets all`."""
+    return set(re.findall(r"^(\S+?):\s", ausgabe, re.M))
+
+
 def lauf(befehl, cwd, titel):
     t0 = time.time()
     r = subprocess.run(befehl, cwd=cwd, capture_output=True, text=True)
@@ -229,8 +244,15 @@ def main(argv=None):
         gut &= lauf([p, "-m", "pytest", "-q", "-p", "no:cacheprovider", *sorted(str(t.relative_to(w)) for t in ts)], w, f"pytest {w.relative_to(DJK)} ({len(ts)})")
     if kern:
         b = DJK / "core/build"
-        gut &= lauf(["ninja", "-C", str(b)], DJK, "core build")
-        gut &= lauf(["ctest", "--test-dir", str(b), "-j6", "--timeout", "300", "-E", "_mutation", "-R", "|".join(sorted(kern))], DJK, "core ctest")
+        sel = "|".join(sorted(kern))
+        # Reconfigure first: tests and targets come from file(GLOB CONFIGURE_DEPENDS), so a new tests/test_*.cpp is only known after ninja re-ran cmake.
+        gut &= lauf(["ninja", "-C", str(b), "build.ninja"], DJK, "core configure")
+        liste = subprocess.run(["ctest", "--test-dir", str(b), "-N", "-E", "_mutation", "-R", sel], capture_output=True, text=True)
+        vorhanden = ninja_ziele(subprocess.run(["ninja", "-C", str(b), "-t", "targets", "all"], capture_output=True, text=True).stdout)
+        ziele = ziele_aus_ctest(liste.stdout, vorhanden)
+        print(f"  core build: {len(ziele)} targets of the selected tests (mutation programs are not built)")
+        gut &= lauf(["ninja", "-C", str(b), *ziele], DJK, "core build") if ziele else True
+        gut &= lauf(["ctest", "--test-dir", str(b), "--no-tests=error", "-j6", "--timeout", "300", "-E", "_mutation", "-R", "|".join(sorted(kern))], DJK, "core ctest")
     print("schnell: " + ("green" if gut else "RED"))
     return 0 if gut else 1
 

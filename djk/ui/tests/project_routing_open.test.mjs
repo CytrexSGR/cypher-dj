@@ -109,6 +109,12 @@ test('slice 3 open without a core: the open ends within twice the time limit, no
   const k = pruefKontext({ teileMax: MAX_TEILE });
   const { s } = sitzung(t, { arrFristMs: 30 }, k);
   await s.neu('Kein', 'andreas');
+  // baseline in the same process: the same open with a core that answers every packet (no waiting for a limit); the open without
+  // a core may take at most that plus twice the limit plus a slack, so a loaded runner moves both sides alike
+  k.leere();
+  const b0 = Date.now();
+  await s.oeffnen('kein', 'andreas');
+  const basis = Date.now() - b0;
   k.regel = () => null;
   k.leere();
   const t0 = Date.now();
@@ -117,5 +123,5 @@ test('slice 3 open without a core: the open ends within twice the time limit, no
   assert.equal(r.j.kern.regler_fehler.length, 0);
   assert.equal(r.j.kern.regler_ohne_kern, 100, 'only packet 1 was tried');
   assert.equal(r.j.kern.regler_nicht_gesendet, alleRegler(s.aktuell().j.projekt).length - 100);
-  assert.ok(ms < 200, `the open took ${ms} ms`);
+  assert.ok(ms < basis + 2 * 30 + 150, `the open took ${ms} ms (baseline with a core ${basis} ms, limit 30 ms; once per packet would add at least ${Math.floor((alleRegler(s.aktuell().j.projekt).length - 1) / 100) * 30} ms)`);
 });

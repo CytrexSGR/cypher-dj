@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "name": "MultiTap / band",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-multitap",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.626,
+  "knob3": 0.5,
+  "knob4": 0.5,
+  "knob5": 0.4,
+  "knob6": 0.4
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "simple",
+  "charakter": [
+   "tight",
+   "clean",
+   "wide"
+  ],
+  "genre": [
+   "house",
+   "electro",
+   "breaks"
+  ],
+  "einsatz": [
+   "mixdown",
+   "drop"
+  ],
+  "energie": 2,
+  "text": "8 even taps over 600 ms alternating left and right at full width, equal levels, feedback 20 %, mix 40 %; a straight band delay."
+ },
+ "tags": [
+  "fx-multitap"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-04).",
+ "angelegt": "2026-12-04T00:00:00.000Z",
+ "geaendert": "2026-12-04T00:00:00.000Z"
+}

@@ -28,23 +28,34 @@ async function server(t) {
   t.after(() => srv.close());
   const basis = `http://127.0.0.1:${srv.address().port}`;
   const log = [];
-  const holeGet = async (weg) => {
+  const zaehle = (f) => async (...a) => { imFlug++; try { return await f(...a); } finally { imFlug--; } };
+  const holeGet = zaehle(async (weg) => {
     log.push(['GET', weg]);
     if (weg === '/presets/katalog') return { status: 200, j: KATALOG };
     if (weg.startsWith('/stoebern/detail?sha=')) return weg.endsWith(SHA) ? { status: 200, j: { eintrag: SAMPLE } } : { status: 404, j: { fehler: 'unbekannt' } };
     if (weg === '/presets/werk/komp/drum-bus') return { status: 200, j: { herkunft: 'werk', geraet: 'komp', slug: 'drum-bus', name: 'Drum Bus' } };
     if (weg.startsWith('/presets/')) return { status: 404, j: { fehler: 'unbekannt' } };
     const r = await fetch(basis + weg); return { status: r.status, j: await r.json() };
-  };
-  const holeJson = async (weg, k) => {
+  });
+  const holeJson = zaehle(async (weg, k) => {
     log.push(['POST', weg, k]);
     const r = await fetch(basis + weg, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(k ?? {}) });
     return { status: r.status, j: await r.json() };
-  };
+  });
   return { ordner, log, holeGet, holeJson, speicher: b.speicher };
 }
 const wurzel = () => ({ innerHTML: '', h: {}, addEventListener(n, f) { (this.h[n] ??= []).push(f); }, feuer(n, e) { for (const f of this.h[n] ?? []) f(e); } });
-const ruhe = () => new Promise((r) => setTimeout(r, 60));
+// "Let the fire-and-forget handlers finish": wait for the CONDITION, not for a fixed time. Every call through holeGet/holeJson of server() is counted while
+// it is in flight; ruhe() returns once none is pending for a few event-loop turns in a row (a handler's chain only has microtasks between its calls).
+let imFlug = 0;
+const ruhe = async () => {
+  const t0 = Date.now();
+  for (let still = 0; still < 3; ) {
+    await new Promise((r) => setImmediate(r));
+    if (imFlug === 0) still++; else { still = 0; await new Promise((r) => setTimeout(r, 2)); }
+    if (Date.now() - t0 > 30000) throw new Error('handlers still busy after 30 s');
+  }
+};
 
 // ---- T8.3 items from the three browser lists ----
 test('T8.3 postenVon: a LIBRARY row, a preset row and a device row become the K1 items; what the server would refuse is no item', async () => {

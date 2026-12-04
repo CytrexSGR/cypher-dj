@@ -8,6 +8,7 @@ import {
 import { ab, erlaube, gruppeVon, idArg, PRO_BEFEHL, spurVon, text, zahl, type Handler } from './commands_helpers.ts';
 import { legeLoopdeckAn } from './commands_loopdeck.ts';
 import { legeSeqGruppeAn } from './commands_group.ts';
+import { benenneMaschine } from './commands_machine.ts';
 
 export const CONTAINER_LABEL = { platz_setzen: 'Set place', strom_spur_neu: 'New strom track', strom_send: 'Strom send' } as const;
 
@@ -16,9 +17,10 @@ const STROM_HALL = { decay: 0.25, groesse: 0.15, pre: 0, highcut: 0.7 } as const
 const STROM_DELAY = { graph: 'fx-delay-sync', werte: { k1: 0.3889, k2: 0.5 } } as const;
 
 // The group a place takes: the named one (it must be a top group of the right kind that no other place holds), or a new one where the type can make it.
-function gruppeFuer(p: Projekt, platz: number, typ: 'strudel' | 'seq' | 'loops' | 'stems', gid: string | undefined, ctx: Parameters<Handler>[2]): Gruppe {
+function gruppeFuer(p: Projekt, platz: number, typ: 'strudel' | 'seq' | 'loops' | 'stems' | 'maschine',
+  gid: string | undefined, ctx: Parameters<Handler>[2]): Gruppe {
   const art = (g: Gruppe): boolean => !g.ausgang && (typ === 'strudel' ? g.strudel !== undefined : typ === 'seq' ? g.seq !== undefined
-    : typ === 'loops' ? g.loopdeck !== undefined : g.modul !== undefined);
+    : typ === 'maschine' ? g.maschine !== undefined : typ === 'loops' ? g.loopdeck !== undefined : g.modul !== undefined);
   const aktuell = p.plaetze![platz - 1];
   if (gid !== undefined) {
     const g = gruppeVon(p, gid);
@@ -28,6 +30,7 @@ function gruppeFuer(p: Projekt, platz: number, typ: 'strudel' | 'seq' | 'loops' 
     return g;
   }
   if (typ === 'stems') return ab('argument_ungueltig', 'gruppe_id: a module comes from modul_einsetzen; name its group');
+  if (typ === 'maschine') return ab('argument_ungueltig', 'gruppe_id: a machine comes from maschine_neu; name its group to put a parked one back');
   if (typ === 'strudel') {
     const vorhanden = strudelGruppe(p);
     if (vorhanden) {
@@ -76,6 +79,7 @@ export const CONTAINER = {
       return;
     }
     const g = gruppeFuer(p, platz, typ, gid, ctx);
+    if (typ === 'maschine') benenneMaschine(p, g, platz);   // track names follow the place
     p.plaetze![platz - 1] = { typ, gruppe: g.id } as Platz;
   },
 

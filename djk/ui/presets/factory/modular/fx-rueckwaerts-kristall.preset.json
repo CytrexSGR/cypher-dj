@@ -1,0 +1,38 @@
+{
+ "schema": 1,
+ "name": "Rueckwaerts / kristall",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-rueckwaerts",
+ "werte": {
+  "knob1": 0.7689,
+  "knob2": 0.6538,
+  "knob3": 0.6
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "simple",
+  "charakter": [
+   "airy",
+   "wet",
+   "smooth"
+  ],
+  "genre": [
+   "ambient",
+   "trance",
+   "downtempo"
+  ],
+  "einsatz": [
+   "breakdown",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "Long 1.53 s reversed swells with feedback 0.5, reversed twice they play forward again: a crystal-like cloud."
+ },
+ "tags": [
+  "fx-rueckwaerts"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-04).",
+ "angelegt": "2026-12-04T00:00:00.000Z",
+ "geaendert": "2026-12-04T00:00:00.000Z"
+}

@@ -5,14 +5,14 @@
 // goes into the table of that place.
 // Every outcome goes out as SSE {a:'lernen', f:{stand, pfad, ...}} so every open page follows.
 import type { BereichKontext } from '../../http/router.ts';
-import { LernFehler, lernName, type Art, type LernSpeicher, type Neu, type Typ } from './store.ts';
+import { LernFehler, lernName, type Art, type ErsetzModus, type ErsetzOpt, type LernSpeicher, type MakroEintrag, type Neu, type Typ } from './store.ts';
 
 export interface Zeit { setzen(f: () => void, ms: number): unknown; loeschen(h: unknown): void }
 // kartenName: the name the kern is asked to load for a table. The page server writes a resolved copy <table>.aufgeloest.json (erz/<n> targets turned into
 // spur/<nr>, pult_map.ts) and the kern takes it for the slot of its table (net.cpp lern_slot); the hook gives the resolved name when the copy is current
 // for this table, else the plain name. Without the hook the plain name is loaded.
 export interface AblaufOptionen { fristMs?: number; zeit?: Zeit; kartenName?: (name: string) => string | Promise<string> }
-type Ausgang = { stand: 'fertig' | 'ohne_antwort' } | { stand: 'abgelehnt'; grund: string };
+type Ausgang = { stand: 'fertig' | 'ohne_antwort' } | { stand: 'abgelehnt'; grund: string; text?: string };
 interface Wartet { pfad: string; id: number; gen: number | null; timer: unknown }
 
 const num = (x: unknown): number => Number(x ?? 0);
@@ -116,7 +116,27 @@ export class LernAblauf {
   setze(pfad: string, kanal: number, nr: number, platz: number, quelle: { typ?: Typ; art?: Art } = {}): Promise<'fertig' | 'ohne_antwort'> {
     const lauf = this.kette.then(async () => {
       const r = await this.speichere(pfad, kanal, nr, platz, quelle);
-      if (r.stand === 'abgelehnt') throw r.grund === 'lernen_datei_kaputt' ? new LernFehler(r.grund, 409) : new LernFehler('lernen_abgelehnt', 409, `the assignment was refused (${r.grund}); nothing was changed`);
+      if (r.stand === 'abgelehnt') throw r.grund === 'lernen_datei_kaputt' ? new LernFehler(r.grund, 409) : r.grund === 'lernen_makro_auf_knopf' ? new LernFehler(r.grund, 409, r.text) : new LernFehler('lernen_abgelehnt', 409, `the assignment was refused (${r.grund}); nothing was changed`);
+      return r.stand;
+    });
+    this.kette = lauf.catch(() => undefined);
+    return lauf;
+  }
+
+  // Write one controller macro (steuermakro/<n>) and reload the kern: the same chain, events and refusal handling as setze.
+  // Rejects with a LernFehler when refused.
+  setzeMakro(m: MakroEintrag): Promise<'fertig' | 'ohne_antwort'> {
+    const lauf = this.kette.then(async () => {
+      let plaetze: number[];
+      try { plaetze = this.speicher.setzeMakro(m); } catch (e) {
+        if (e instanceof LernFehler) this.ctx.verteile({ a: 'lernen', f: { stand: 'abgelehnt', pfad: m.ziel, grund: e.grund } });
+        throw e;
+      }
+      const r = await this.lade(plaetze, m.ziel, 'fertig', m.kanal, m.nr, m.platz);
+      if (r.stand === 'abgelehnt') {
+        throw r.grund === 'lernen_datei_kaputt' ? new LernFehler(r.grund, 409)
+          : new LernFehler('lernen_abgelehnt', 409, `the macro was refused (${r.grund}); nothing was changed`);
+      }
       return r.stand;
     });
     this.kette = lauf.catch(() => undefined);
@@ -127,18 +147,18 @@ export class LernAblauf {
     let plaetze: number[];
     try { plaetze = this.speicher.zuordne({ pfad, kanal, nr, platz, ...quelle }); } catch (e) {
       const grund = e instanceof LernFehler ? e.grund : 'intern';
-      this.ctx.verteile({ a: 'lernen', f: { stand: 'abgelehnt', pfad, grund } });
-      return { stand: 'abgelehnt', grund };
+      this.ctx.verteile({ a: 'lernen', f: { stand: 'abgelehnt', pfad, grund, ...(e instanceof LernFehler && e.text ? { text: e.text } : {}) } });
+      return { stand: 'abgelehnt', grund, ...(e instanceof LernFehler && e.text ? { text: e.text } : {}) };
     }
     return this.lade(plaetze, pfad, 'fertig', kanal, nr, platz);
   }
 
   // Controller follow and presets: replace the knob entries (modus 'bk') or all learned entries (modus 'alle') of one place in one write, then reload the kern
   // once for each place whose file changed. An unchanged table writes and reloads nothing. Resolves with how it ended, rejects with a LernFehler for a damaged file.
-  ersetze(platz: number, neu: Neu[], modus: 'bk' | 'alle' = 'bk'): Promise<{ stand: 'fertig' | 'ohne_antwort' | 'abgelehnt'; grund?: string; plaetze: number[]; gesetzt: Neu[]; kollidiert: Neu[] }> {
+  ersetze(platz: number, neu: Neu[], modus: ErsetzModus = 'bk', eigeneQuellen: readonly Neu[] = [], opt: ErsetzOpt = {}): Promise<{ stand: 'fertig' | 'ohne_antwort' | 'abgelehnt'; grund?: string; plaetze: number[]; gesetzt: Neu[]; kollidiert: Neu[] }> {
     const lauf = this.kette.then(async () => {
       let r;
-      try { r = this.speicher.ersetzeKnoepfe(platz, neu, modus); } catch (e) {
+      try { r = this.speicher.ersetzeKnoepfe(platz, neu, modus, eigeneQuellen, opt); } catch (e) {
         if (e instanceof LernFehler) this.ctx.verteile({ a: 'lernen', f: { stand: 'abgelehnt', pfad: neu[0]?.pfad ?? '', grund: e.grund } });
         throw e;
       }

@@ -41,6 +41,14 @@ export interface HostBruecke {
   ruf(gruppe: string, befehl: Record<string, unknown>): Promise<{ ok: boolean; fehler?: string; [k: string]: unknown }>;
   setzeRegler(pfad: string, nach: number): Promise<boolean>;
 }
+// Learn page targets: the deck functions of POST /deck/hotcue, /deck/loop, /deck/sprung without HTTP (same checks, same answers)
+export interface DeckBruecke {
+  hotcue(d: Record<string, unknown>): Promise<{ code: number; j: unknown }>;
+  loop(d: Record<string, unknown>): Promise<{ code: number; j: unknown }>;
+  sprung(d: Record<string, unknown>): Promise<{ code: number; j: unknown }>;
+  hotcueBelegt(deck: number, nr: number): boolean;   // hotcuesErbeVon(st.f).hotcues has nr; false without a deck state
+  loopLaeuft(deck: number): boolean;                 // Oberflaeche.loopScharf(st.z) of deckStand(deck); false without one
+}
 export interface BereichKontext {
   sende(adresse: string, felder: Record<string, unknown>): number;
   // bisEnde (slice 3, P11): wait for the END status (3 fertig, 5 verspaetet ausgefuehrt, 4/6/7/8 refused or ended), not only for the first status other than 1;
@@ -53,6 +61,7 @@ export interface BereichKontext {
   verteile(ereignis: { a: string; f: unknown }): void;
   log(zeile: Record<string, unknown>): void;
   host?: HostBruecke;   // host learn: only the server provides it
+  deck?: DeckBruecke;   // learn page targets: only the server provides it
   baukasten?: BkBruecke;   // S17: optional, only the server and test contexts that need graphs provide it
   projekt?(): Projekt | null;   // the open project (read-only view of the live state), null without one; optional like baukasten
 }

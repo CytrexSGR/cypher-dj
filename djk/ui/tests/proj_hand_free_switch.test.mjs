@@ -24,11 +24,11 @@ test('a grip, then /proj/oeffnen within the hold time: the project fader wins, n
   await projekt(url, 'Beta', -12);                         // Beta is open now
   await griff(url, 'spur/1/fader', 0);                     // the first value is only the position
   await griff(url, 'spur/1/fader', -3);                    // grips: holder mensch for 32 beats
-  assert.ok(await bis(() => regler(strom, 'spur/1/fader')?.halter === 'mensch'), 'the hand holds the fader');
+  assert.ok(await bis(() => regler(strom, 'spur/1/fader')?.halter === 'mensch', 30000), 'the hand holds the fader');
   const r = await ruf(url, 'POST', '/proj/oeffnen', { slug: a });
   assert.equal(r.code, 200, JSON.stringify(r.j));
   assert.deepEqual(r.j.kern.regler_fehler, [], 'no refusal');
-  assert.ok(await bis(() => Math.abs((regler(strom, 'spur/1/fader')?.wert ?? 99) + 6) < 0.5 && regler(strom, 'spur/1/fader').halter !== 'mensch'), JSON.stringify(regler(strom, 'spur/1/fader')));
+  assert.ok(await bis(() => Math.abs((regler(strom, 'spur/1/fader')?.wert ?? 99) + 6) < 0.5 && regler(strom, 'spur/1/fader').halter !== 'mensch', 30000), JSON.stringify(regler(strom, 'spur/1/fader')));
 });
 
 test('negative controls: without a grip opening behaves as before; a grip on ANOTHER path is not released', async (t) => {
@@ -39,11 +39,11 @@ test('negative controls: without a grip opening behaves as before; a grip on ANO
   await projekt(url, 'Beta', -12);
   const r1 = await ruf(url, 'POST', '/proj/oeffnen', { slug: a });
   assert.deepEqual(r1.j.kern.regler_fehler, []);
-  assert.ok(await bis(() => Math.abs((regler(strom, 'spur/1/fader')?.wert ?? 99) + 6) < 0.5));
+  assert.ok(await bis(() => Math.abs((regler(strom, 'spur/1/fader')?.wert ?? 99) + 6) < 0.5, 30000));
   // a deck fader is no project regulator: the grip stays over a switch
   await griff(url, 'deck/2/fader', 0);
   await griff(url, 'deck/2/fader', -3);
-  assert.ok(await bis(() => regler(strom, 'deck/2/fader')?.halter === 'mensch'));
+  assert.ok(await bis(() => regler(strom, 'deck/2/fader')?.halter === 'mensch', 30000));
   const r2 = await ruf(url, 'POST', '/proj/oeffnen', { slug: a });
   assert.deepEqual(r2.j.kern.regler_fehler, []);
   assert.equal(regler(strom, 'deck/2/fader').halter, 'mensch', 'a grip on another path is irrelevant and stays');
@@ -68,7 +68,7 @@ test('/k/hand/frei: Andreas open and new send it first (prefixes, source andreas
   await s.neu('Zwei', 'cypher');
   assert.equal(k.an('/k/hand/frei').length, 0, 'Cypher never releases his hand');
   s.ereignis('/e/neustart', { generation: 2 });
-  assert.ok(await warteBis(() => k.protokoll.some((z) => z.typ === 'proj_neustart'), 2000));
+  assert.ok(await warteBis(() => k.protokoll.some((z) => z.typ === 'proj_neustart'), 30000));
   assert.equal(k.an('/k/hand/frei').length, 0, 'a restart sends nothing');
 });
 
@@ -80,7 +80,7 @@ test('Cypher opens after a grip: the holder stays and the refusal stays visible 
   await projekt(url, 'Beta', -12);
   await griff(url, 'spur/1/fader', 0);
   await griff(url, 'spur/1/fader', -3);
-  assert.ok(await bis(() => regler(strom, 'spur/1/fader')?.halter === 'mensch'));
+  assert.ok(await bis(() => regler(strom, 'spur/1/fader')?.halter === 'mensch', 30000));
   // One open, no retry: a second open of the same project is a restart (the core plays its playback already) and writes no fader again. The wait of the
   // open counts the quarter beat after ab_beat from the moment the core clock passed it (warteQuittung, GNADE_MS), so a stand-in that answers late is still heard.
   const r = await ruf(url, 'POST', '/proj/oeffnen', { slug: a }, CYPHER);
@@ -97,7 +97,7 @@ test('a grip on deck/1 survives Andreas open (the switch releases spur/, grp/, p
   await projekt(url, 'Beta', -12);
   await griff(url, 'deck/1/fader', 0);
   await griff(url, 'deck/1/fader', -30);   // beyond the dead zone 3/128
-  assert.ok(await bis(() => regler(strom, 'deck/1/fader')?.halter === 'mensch'), 'deck/1 grip: ' + JSON.stringify(regler(strom, 'deck/1/fader')));
+  assert.ok(await bis(() => regler(strom, 'deck/1/fader')?.halter === 'mensch', 30000), 'deck/1 grip: ' + JSON.stringify(regler(strom, 'deck/1/fader')));
   const r = await ruf(url, 'POST', '/proj/oeffnen', { slug: a });
   assert.equal(r.code, 200, JSON.stringify(r.j));
   assert.deepEqual(r.j.kern.regler_fehler, []);

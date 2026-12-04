@@ -242,10 +242,11 @@ test('rc 0 build, then analysis, then one more build: the phases run ruht, scan,
   s.setzeFolge([BAU(4), { stderr: ['{"phase":"scan","fertig":1,"gesamt":null}', '{"phase":"schreiben","fertig":0,"gesamt":1}'], stdout: '{"ok":true,"dateien":4}', rc: 0, warteMs: 150, zeilenMs: 60 }]);
   s.setzeA(ANALYSE(3));
   const j = s.job();
+  // every assignment of the phase is recorded (no sampling: a poll timer that is late under load would miss a phase that lasts one 60 ms line)
   const phasen = [(await j.stand()).phase];
-  const uhr = setInterval(() => { j.stand().then((e) => { if (phasen.at(-1) !== e.phase) phasen.push(e.phase); }); }, 15);
+  let aktuell = j['phase'];
+  Object.defineProperty(j, 'phase', { configurable: true, get: () => aktuell, set: (v) => { aktuell = v; if (phasen.at(-1) !== v) phasen.push(v); } });
   j.starte(); await j.ruht();
-  await warte(40); clearInterval(uhr);
   assert.deepEqual(phasen, ['ruht', 'scan', 'merkmale', 'schreiben', 'analyse', 'scan', 'schreiben', 'ruht']);
   assert.deepEqual(s.aufrufe.map((a) => a.args[0]), ['bauen', 'analysieren', 'bauen']);
   assert.deepEqual(s.aufrufe[1].args, ['analysieren', '--unter', '/musik/importe', '--max', '300', '--fortschritt-json']);

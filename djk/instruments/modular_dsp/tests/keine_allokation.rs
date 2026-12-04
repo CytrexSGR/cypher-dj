@@ -47,6 +47,10 @@ const GATE_1: &str = r#"{"format":"baukasten/2","name":"gate-1","stimmen":4,"kno
 const KOMP_1: &str = r#"{"format":"baukasten/2","name":"komp-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},{"id":"e","art":"adsr","a":0.01,"d":0.1,"s":1,"r":0.2},{"id":"vca","art":"mul"},{"id":"k","art":"komp","schwelle":-30,"ratio":8,"attack":0.5,"release":20,"mix":0.5,"schp":150},{"id":"o","art":"ausgang"}],"kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"n.gate","nach":"e.gate"},{"von":"n.trig","nach":"e.trig"},{"von":"s.aus","nach":"vca.a"},{"von":"e.aus","nach":"vca.b"},{"von":"vca.aus","nach":"k.x"},{"von":"k.l","nach":"o.l"},{"von":"k.r","nach":"o.r"}]}"#;
 /// Vier Stimmen Sägezahn in eine gestimmte Rückkopplungsschleife mit modulierter Zeit (Slice 4f)
 const LEITUNG_1: &str = r#"{"format":"baukasten/2","name":"leitung-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},{"id":"e","art":"adsr","a":0.01,"d":0.1,"s":1,"r":0.2},{"id":"vca","art":"mul"},{"id":"a","art":"add"},{"id":"d","art":"leitung","max":50},{"id":"l","art":"lfo","rate":2},{"id":"t","art":"transponiere","cent":-30},{"id":"m","art":"mul","b":0.9},{"id":"o","art":"ausgang"}],"kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"n.gate","nach":"e.gate"},{"von":"n.trig","nach":"e.trig"},{"von":"s.aus","nach":"vca.a"},{"von":"e.aus","nach":"vca.b"},{"von":"vca.aus","nach":"a.a"},{"von":"a.aus","nach":"d.x"},{"von":"n.hz","nach":"t.hz"},{"von":"l.aus","nach":"t.st"},{"von":"t.aus","nach":"d.hz"},{"von":"d.aus","nach":"m.a"},{"von":"m.aus","nach":"a.b"},{"von":"a.aus","nach":"o.x"}]}"#;
+/// Format baukasten/3: a saw through a ladder and a hall with five slots (voice and scene, block and audio rate, via, keytrack): the
+/// modulation steps run while playing and must not ask for memory
+const MOD_1: &str = r#"{"format":"baukasten/3","name":"mod-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},{"id":"c","art":"konst","wert":300},{"id":"r","art":"konst","wert":0.2},{"id":"f","art":"ladder"},{"id":"e","art":"adsr","a":0.01,"d":0.1,"s":1,"r":0.2},{"id":"vca","art":"mul"},{"id":"l","art":"lfo","rate":3},{"id":"h","art":"hall","rahmen":4},{"id":"o","art":"ausgang"}],"kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"n.gate","nach":"e.gate"},{"von":"n.trig","nach":"e.trig"},{"von":"s.aus","nach":"f.x"},{"von":"c.aus","nach":"f.cutoff"},{"von":"r.aus","nach":"f.reso"},{"von":"f.aus","nach":"vca.a"},{"von":"e.aus","nach":"vca.b"},{"von":"vca.aus","nach":"h.x"},{"von":"h.l","nach":"o.l"},{"von":"h.r","nach":"o.r"}],"modulation":[{"quelle":"l.aus","ziel":"f.cutoff","tiefe":0.6,"via":"note.velocity"},{"quelle":"regler:k1","ziel":"f.cutoff","tiefe":0.3,"polaritaet":"invertiert","kurve":"exp"},{"quelle":"note.hz","ziel":"f.reso","tiefe":0.2},{"quelle":"l.aus","ziel":"s.hz","tiefe":0.05,"rate":"audio"},{"quelle":"regler:k2","ziel":"h.mix","tiefe":0.8,"ebene":"szene"}]}"#;
+
 /// Four voices of the paula bank: two slots on the generated probe (the second looped, fine tuned, leveled), slot, start and direction
 /// from knobs, so the pick, the read position, the grid and the quantiser change while playing
 const PAULA_1: &str = r#"{"format":"baukasten/2","name":"paula-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"p","art":"paula","quellrate":12000,"bits":6,"plaetze":[{"datei":"probe.f32","grund":110,"rate":48000},{"datei":"probe.f32","grund":200,"rate":22050,"schleife":1,"s_von":1000,"s_laenge":3000,"pegel":0.8,"fein":-3}]},{"id":"k1","art":"regler","nr":1,"min":1,"max":2},{"id":"k2","art":"regler","nr":2,"min":0,"max":1},{"id":"k3","art":"regler","nr":3,"min":0,"max":1},{"id":"o","art":"ausgang"}],"kanten":[{"von":"n.hz","nach":"p.hz"},{"von":"n.trig","nach":"p.trig"},{"von":"n.gate","nach":"p.gate"},{"von":"k1.aus","nach":"p.platz"},{"von":"k2.aus","nach":"p.start"},{"von":"k3.aus","nach":"p.rueckwaerts"},{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"}]}"#;
@@ -64,6 +68,7 @@ const MATRIX_1: &str = r#"{"format":"baukasten/2","name":"matrix-1","stimmen":4,
 /// Four voices of saw through a krume with bits and rate on knobs (S7)
 const KRUME_1: &str = r#"{"format":"baukasten/2","name":"krume-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},{"id":"e","art":"adsr","a":0.01,"d":0.1,"s":1,"r":0.2},{"id":"vca","art":"mul"},{"id":"k","art":"krume"},{"id":"kb","art":"regler","nr":1,"min":2,"max":16},{"id":"kr","art":"regler","nr":2,"min":2000,"max":48000,"log":1},{"id":"o","art":"ausgang"}],"kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"n.gate","nach":"e.gate"},{"von":"n.trig","nach":"e.trig"},{"von":"s.aus","nach":"vca.a"},{"von":"e.aus","nach":"vca.b"},{"von":"vca.aus","nach":"k.x"},{"von":"kb.aus","nach":"k.bits"},{"von":"kr.aus","nach":"k.rate"},{"von":"k.aus","nach":"o.x"}]}"#;
 /// Four voices of saw through a phaser with rate, feedback and mix on knobs (S7)
+const EQ_1: &str = r#"{"format":"baukasten/2","name":"eq-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},{"id":"e","art":"adsr","a":0.01,"d":0.1,"s":1,"r":0.2},{"id":"vca","art":"mul"},{"id":"q","art":"eq","t1":2,"f1":120,"g1":6,"t2":1,"f2":900,"g2":9,"q2":2,"t3":3,"f3":6000,"g3":-6,"t4":5,"f4":40,"s4":2},{"id":"lf","art":"lfo","rate":3},{"id":"m","art":"mul","b":12},{"id":"kf","art":"regler","nr":1,"min":200,"max":4000,"log":1},{"id":"o","art":"ausgang"}],"kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"n.gate","nach":"e.gate"},{"von":"n.trig","nach":"e.trig"},{"von":"s.aus","nach":"vca.a"},{"von":"e.aus","nach":"vca.b"},{"von":"vca.aus","nach":"q.x"},{"von":"lf.aus","nach":"m.a"},{"von":"m.aus","nach":"q.g2"},{"von":"kf.aus","nach":"q.f2"},{"von":"q.l","nach":"o.l"},{"von":"q.r","nach":"o.r"}]}"#;
 const PHASER_1: &str = r#"{"format":"baukasten/2","name":"phaser-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},{"id":"e","art":"adsr","a":0.01,"d":0.1,"s":1,"r":0.2},{"id":"vca","art":"mul"},{"id":"p","art":"phaser","stufen":8},{"id":"kr","art":"regler","nr":1,"min":0.05,"max":4,"log":1},{"id":"kf","art":"regler","nr":2,"min":-0.9,"max":0.9},{"id":"km","art":"regler","nr":3,"min":0,"max":1},{"id":"o","art":"ausgang"}],"kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"n.gate","nach":"e.gate"},{"von":"n.trig","nach":"e.trig"},{"von":"s.aus","nach":"vca.a"},{"von":"e.aus","nach":"vca.b"},{"von":"vca.aus","nach":"p.x"},{"von":"kr.aus","nach":"p.rate"},{"von":"kf.aus","nach":"p.fb"},{"von":"km.aus","nach":"p.mix"},{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"}]}"#;
 /// An effect graph with a modulated bias (eleven tables) and two stages, fed by a constant so the nonlinear path runs (S8)
 const ROEHRE_FX: &str = r#"{"format":"baukasten/2","name":"roehre-fx","stimmen":1,"knoten":[{"id":"e","art":"eingang"},{"id":"c","art":"konst","wert":0.6},{"id":"t","art":"roehre","antrieb":24,"stufen":2},{"id":"kd","art":"regler","nr":1,"min":0,"max":30},{"id":"kb","art":"regler","nr":2,"min":-3,"max":-0.5},{"id":"s","art":"add"},{"id":"o","art":"ausgang"}],"kanten":[{"von":"e.l","nach":"s.a"},{"von":"c.aus","nach":"s.b"},{"von":"s.aus","nach":"t.x"},{"von":"kd.aus","nach":"t.antrieb"},{"von":"kb.aus","nach":"t.bias"},{"von":"t.aus","nach":"o.x"}]}"#;
@@ -110,6 +115,11 @@ const FM_1: &str = r#"{"format":"baukasten/2","name":"fm-1","stimmen":4,"knoten"
 
 /// Granular: four voices recording a saw into the ring buffer, full pool (dichte 400 x 100 ms), every grain parameter
 /// and the freeze on knobs, so starts, drops, seam clamps and the frozen path all run
+/// synth-sylphe building block: file source (all levels: wide pitch jitter and notes over three octaves), grain budget on, one const per window shape
+fn sylphe(form: u8) -> String {
+    format!(r#"{{"format":"baukasten/2","name":"sylphe-{form}","stimmen":4,"knoten":[{{"id":"n","art":"note"}},{{"id":"g","art":"granular","quelle":3,"datei":"probe.f32","groesse":60,"dichte":80,"streuung":0.3,"breite":1,"pos_zufall":0.5,"ton_zufall":600,"fenster_form":{form},"kornbudget":128}},{{"id":"k","art":"regler","nr":1,"min":0,"max":1}},{{"id":"o","art":"ausgang"}}],"kanten":[{{"von":"n.hz","nach":"g.hz"}},{{"von":"n.gate","nach":"g.gate"}},{{"von":"k.aus","nach":"g.pos"}},{{"von":"g.l","nach":"o.l"}},{{"von":"g.r","nach":"o.r"}}]}}"#)
+}
+
 const GRANULAR_1: &str = r#"{"format":"baukasten/2","name":"granular-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},{"id":"g","art":"granular","quelle":1,"puffer":0.5,"groesse":100,"dichte":400,"streuung":0.5},{"id":"k1","art":"regler","nr":1,"min":0,"max":1},{"id":"k2","art":"regler","nr":2,"min":-24,"max":24},{"id":"k3","art":"regler","nr":3,"min":0,"max":1200},{"id":"k4","art":"regler","nr":4,"min":0,"max":1},{"id":"k5","art":"regler","nr":5,"min":1,"max":300},{"id":"o","art":"ausgang"}],"kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"n.hz","nach":"g.hz"},{"von":"n.trig","nach":"g.trig"},{"von":"s.aus","nach":"g.x"},{"von":"k1.aus","nach":"g.pos"},{"von":"k1.aus","nach":"g.pos_zufall"},{"von":"k2.aus","nach":"g.tonhoehe"},{"von":"k3.aus","nach":"g.ton_zufall"},{"von":"k4.aus","nach":"g.frieren"},{"von":"k4.aus","nach":"g.fenster"},{"von":"k4.aus","nach":"g.breite"},{"von":"k5.aus","nach":"g.groesse"},{"von":"g.l","nach":"o.l"},{"von":"g.r","nach":"o.r"}]}"#;
 
 /// String: four voices, hammer, piano soundboard; every input on a knob, so the loop design (pitch, decay, damping) runs
@@ -168,6 +178,7 @@ const GRAPHEN: &[&str] = &[
     include_str!("../demos/bassmusik.json"),
     KRUME_1,
     PHASER_1,
+    EQ_1,
     include_str!("../demos/fx-phaser.json"),
     include_str!("../demos/fx-flanger.json"),
     include_str!("../demos/fx-lofi-sp1200.json"),
@@ -256,6 +267,7 @@ const GRAPHEN: &[&str] = &[
     SCHIEBER_1,
     PAULA_1,
     LFSR_1,
+    MOD_1,
     FUNKTION_LPG_1,
     MATRIX_1,
     // Band Drive Bass: wavetable stack, hard sync, kreuz bands, falter, formant, saett, wahl morph for the glide
@@ -267,6 +279,8 @@ const GRAPHEN: &[&str] = &[
     include_str!("../demos/synth-kraken.json"),
     // Drum Synth: eight recipe pads behind a notenwahl and a wahl, one voice per sounding pad
     include_str!("../demos/drum-synth.json"),
+    // TAKT voice light: one `takt` block (five samplers, filter machine, LFOs) behind 45 knobs
+    include_str!("../demos/takt-stimme.json"),
 ];
 
 #[test]
@@ -289,8 +303,12 @@ fn echtzeitpfad_allokiert_nicht() {
     std::fs::write(wurzel.join("zonen.f32"), baukasten_dsp::proben::bytes(&pack)).unwrap();
     std::fs::write(wurzel.join("ir.f32"), baukasten_dsp::proben::bytes(&ir)).unwrap();
     baukasten_dsp::proben::schreibe_space_werk(&wurzel);
+    baukasten_dsp::proben::schreibe_amiga_werk(&wurzel);
     std::fs::write(wurzel.join("feder-ir.f32"), baukasten_dsp::proben::bytes(&baukasten_dsp::proben::feder_ir(48_000.0))).unwrap();
-    for g in GRAPHEN {
+    std::fs::write(wurzel.join("orchester-schlag-schichten.f32"), baukasten_dsp::proben::bytes(&baukasten_dsp::proben::orchester_schlag(48_000.0))).unwrap();
+    let sylphen: Vec<String> = (0..3u8).map(sylphe).collect();
+    let alle = GRAPHEN.iter().copied().chain(sylphen.iter().map(|s| s.as_str())).chain(std::iter::once(include_str!("../demos/synth-sylphe.json")));
+    for g in alle {
         let vor = ANFORDERUNGEN.load(Ordering::SeqCst);
         let mut p = uebersetze_mit_wurzel(g, 48_000.0, Some(&wurzel)).unwrap();
         assert!(ANFORDERUNGEN.load(Ordering::SeqCst) > vor, "Positivkontrolle: uebersetze muss allokieren");
@@ -300,6 +318,8 @@ fn echtzeitpfad_allokiert_nicht() {
             if i % 4000 == 0 { p.note_an(36 + (i / 4000 % 24) as u8, 0.7); }
             if i % 6000 == 0 { p.note_aus(36 + (i / 6000 % 24) as u8); }
             if i % 256 == 0 { p.setze_regler(1 + (i / 256) as usize % 8, (i % 1000) as f32 / 1000.0); }
+            // the TAKT knobs 9..45 (filter, LFO speed/wave/dest/depth, locks); a no-op for graphs with fewer knobs
+            if i % 256 == 128 { p.setze_regler(9 + (i / 256) as usize % 37, (i % 997) as f32 / 997.0); }
             if i % 50_000 == 0 { p.alle_aus(); }
             if i == 90_000 { p.zuruecksetzen(); }
             if p.hat_matrix() {

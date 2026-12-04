@@ -32,6 +32,13 @@
 #werkbank .w-ton-name { font-weight: 700; color: var(--dim); }
 #werkbank .w-ton-grund { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; font: inherit; }
 #werkbank .w-ton-erkannt { color: var(--dim); }
+/* Phoenix task 14: the answer of the PHOENIX button */
+#werkbank .w-phoenix { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 11px; }
+#werkbank .w-phoenix[hidden] { display: none; }
+#werkbank .w-phoenix-text { color: var(--dim); }
+#werkbank .w-phoenix-spur {
+  background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; font: inherit; cursor: pointer;
+}
 
 /* sampler A2 task 4: editing the cut. Controls in the head; a handle per interior bound (amber = moved, dashed = no hit within reach); ticks at the stored hits */
 #werkbank .w-schnitt-steuer { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }

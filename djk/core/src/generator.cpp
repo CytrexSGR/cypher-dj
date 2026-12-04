@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include <cypherdj/dsp/denormal.h>
+#include "cypherdj/spielhilfe.h"
 
 namespace cdj {
 
@@ -670,6 +671,8 @@ void Erzeuger::bk_vorlauf(Strom& s, int a, const Karte& k, int64_t n0, int n, fl
 
 // Task N2: the keys held on the old graph instance of s go with it (the instance rings out and is released, as the pattern notes of it do).
 void Erzeuger::tasten_graph_weg(Strom& s) {
+  if (s.bend_port == 0) s.bend_wert = BEND_MITTE;   // the wheel of the old instance goes with it (a new instance starts at the centre)
+  if (s.mod_port == 0) s.mod_wert = 0;               // the mod wheel too (a new instance starts at rest)
   if (s.taste_port != 0) return;   // keys held on a MIDI place stay: tasten_midi_zu closes them there
   s.taste[0] = s.taste[1] = 0;
   s.taste_zu = false;
@@ -678,6 +681,8 @@ void Erzeuger::tasten_graph_weg(Strom& s) {
 void Erzeuger::tasten_ziel(int strom) {
   if (strom < 0 || strom > ERZ_STROEME) strom = 0;
   if (strom == tz_) return;
+  bend_neu_ = -1;   // a wheel value that has not been handed over belongs to the old target; its stream gives the centre back (tasten_spielen)
+  mod_neu_ = -1;    // the same for the mod wheel (rest back)
   tasten_alle_aus();
   tz_ = strom;
 }
@@ -693,6 +698,18 @@ void Erzeuger::taste(int note, int vel, bool an, int64_t sample) {
   } else {
     ++tz_verloren_;
   }
+}
+
+void Erzeuger::bend(int wert14, int64_t sample) {
+  if (tz_ == 0) return;
+  bend_neu_ = std::clamp(wert14, 0, 16383);
+  bend_smp_ = sample;
+}
+
+void Erzeuger::mod(int wert7, int64_t sample) {
+  if (tz_ == 0) return;
+  mod_neu_ = std::clamp(wert7, 0, 127);
+  mod_smp_ = sample;
 }
 
 void Erzeuger::tasten_alle_aus() {
@@ -730,13 +747,80 @@ void Erzeuger::tasten_spielen(Strom& s, int64_t von, int64_t bis, MidiAus* midi,
     s.taste[0] = s.taste[1] = 0;
     s.taste_zu = false;
   }
-  if (tz_ == 0 || &s != &st_[tz_ - 1]) return;
+  const bool ist_ziel = tz_ != 0 && &s == &st_[tz_ - 1];
+  {  // pitch wheel: a stream that is not the target (any more) or has left the place the wheel went to gives the centre back there; MIDI waits for its buffer
+    const bool bk0 = s.bk != nullptr;
+    const uint8_t port0 = bk0 ? 0 : static_cast<uint8_t>(s.midi_port);
+    const uint8_t ch0 = bk0 ? 0 : static_cast<uint8_t>(s.midi_kanal - 1);
+    if (s.bend_wert != BEND_MITTE && (!ist_ziel || s.bend_port != port0 || s.bend_kanal != ch0)) {
+      if (s.bend_port == 0) {
+        if (s.bk) cypher_bk_bend_bei(s.bk, 0, 0.0f, 0);
+        s.bend_wert = BEND_MITTE;
+      } else if (midi && midi[s.bend_port - 1].n < ERZ_MIDI_EV) {
+        midi[s.bend_port - 1].schreibe(von - zyklus_n0, static_cast<uint8_t>(0xE0 | s.bend_kanal), 0x00, 0x40);
+        s.bend_wert = BEND_MITTE;
+      }
+    }
+  }
+  {  // mod wheel: the same give-back to rest, for a stream that is not the target (any more) or left its place
+    const bool bk0 = s.bk != nullptr;
+    const uint8_t port0 = bk0 ? 0 : static_cast<uint8_t>(s.midi_port);
+    const uint8_t ch0 = bk0 ? 0 : static_cast<uint8_t>(s.midi_kanal - 1);
+    if (s.mod_wert != 0 && (!ist_ziel || s.mod_port != port0 || s.mod_kanal != ch0)) {
+      if (s.mod_port == 0) {
+        if (s.bk) cypher_bk_mod_bei(s.bk, 0, 0.0f, 0);
+        s.mod_wert = 0;
+      } else if (midi && midi[s.mod_port - 1].n < ERZ_MIDI_EV) {
+        midi[s.mod_port - 1].schreibe(von - zyklus_n0, static_cast<uint8_t>(0xB0 | s.mod_kanal), 1, 0);
+        s.mod_wert = 0;
+      }
+    }
+  }
+  if (!ist_ziel) return;
   const bool bk = s.bk != nullptr;
   const uint8_t port = bk ? 0 : static_cast<uint8_t>(s.midi_port);
   const uint8_t ch = bk ? 0 : static_cast<uint8_t>(s.midi_kanal - 1);
   const bool senke = bk ? true : (port > 0 && s.gesetzt);
+  if (bend_neu_ >= 0 && !senke) bend_neu_ = -1;   // a kit stream (or one without a sink) has no pitch wheel
+  if (mod_neu_ >= 0 && !senke) mod_neu_ = -1;     // and no mod wheel
   if (bk ? false : (port > 0 && !midi)) return;   // MIDI waits for its buffer, like the offs of a MIDI stream
   if ((s.taste[0] | s.taste[1]) && (s.taste_port != port || s.taste_kanal != ch)) return;   // keys of another place are still being closed
+  if (bend_neu_ >= 0 && bend_smp_ < bis) {
+    // the wheel of this cycle: first in the call (offset 0 keeps the offsets of the graph events non-decreasing), nothing when the value in force is the same
+    if (bend_neu_ == s.bend_wert) {
+      bend_neu_ = -1;
+    } else if (bk) {
+      if (cypher_bk_bend_bei(s.bk, 0, bend_halbtoene(bend_neu_), static_cast<uint32_t>(BEND_GLEIT)) != 0) ++bk_stand_.verloren;
+      s.bend_wert = bend_neu_;
+      s.bend_port = 0;
+      s.bend_kanal = 0;
+      bend_neu_ = -1;
+    } else if (midi && midi[port - 1].n < ERZ_MIDI_EV) {
+      midi[port - 1].schreibe(von - zyklus_n0, static_cast<uint8_t>(0xE0 | ch), static_cast<uint8_t>(bend_neu_ & 0x7f), static_cast<uint8_t>((bend_neu_ >> 7) & 0x7f));
+      s.bend_wert = bend_neu_;
+      s.bend_port = port;
+      s.bend_kanal = ch;
+      bend_neu_ = -1;
+    }
+  }
+  if (mod_neu_ >= 0 && mod_smp_ < bis) {
+    // the mod wheel of this cycle, right after the pitch wheel: offset 0, nothing when the value in force is the same
+    if (mod_neu_ == s.mod_wert) {
+      mod_neu_ = -1;
+    } else if (bk) {
+      if (cypher_bk_mod_bei(s.bk, 0, mod_wert(mod_neu_), static_cast<uint32_t>(MOD_GLEIT)) != 0) ++bk_stand_.verloren;
+      s.mod_wert = mod_neu_;
+      s.mod_port = 0;
+      s.mod_kanal = 0;
+      mod_neu_ = -1;
+    } else if (midi && midi[port - 1].n < ERZ_MIDI_EV) {
+      midi[port - 1].schreibe(von - zyklus_n0, static_cast<uint8_t>(0xB0 | ch), 1, static_cast<uint8_t>(mod_neu_));
+      s.mod_wert = mod_neu_;
+      s.mod_port = port;
+      s.mod_kanal = ch;
+      mod_neu_ = -1;
+    }
+  }
   // true when the off was handed over (the graph took it, or the MIDI buffer had room); false keeps the key held and the caller retries
   auto aus = [&](uint8_t note, int64_t t) -> bool {
     if (bk) return cypher_bk_note_aus(s.bk, static_cast<uint32_t>(t - von), note) == 0;

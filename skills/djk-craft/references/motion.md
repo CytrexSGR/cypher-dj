@@ -241,7 +241,93 @@ further, so each section starts where the last one ended.
 
 **Check:** compare the first and the last 16 bars before the outro: something must sound clearly different.
 
+## M14: The state clock is two minutes
+
+**When:** a live set or a long track where nobody calls a tool between the changes.
+
+**Play:** count the limit for how long one state may stand in minutes, never in bars. One bar is `240 / BPM` seconds, so two
+minutes are `BPM / 2` bars: 69 bars at 138 BPM, 37 at 74, 87 at 174. A 64-bar arc written for techno runs 1:51, and the same
+64 bars at dub tempo run 3:27, almost twice the attention span it was designed for. More important than the total is the gap
+between events: a section that changes something every 8 bars feels alive for three minutes, a four-minute arc with two moves
+in it feels dead however it is timed. Two minutes is the ceiling for one state, not the rhythm: a state change (a moved element
+joined, dropped or replaced by a different version of itself) comes every 16 to 32 bars and never later than two minutes. Between
+two states the material itself still varies every four bars (see "Two clocks" below).
+
+Do not carry the grid in your head across turns. Write it into the arrangement (M16), so the change arrives whether or not
+anyone calls a tool.
+
+**Why it works:** two minutes is long enough that a change has settled in the ear and short enough that the state never turns
+into wallpaper.
+
+**Check:** read the `ab_takt` values in the `fahrten` that `spuren` lists for your track: the gap between two state changes
+should stay under `BPM / 2` bars. Only a track started with `bogen` also answers `bogen.naechste {in_takten, text}`, its next
+change.
+
+## M15: Boring means nothing was taken away
+
+**When:** a few minutes in, everything is playing, nothing is wrong, and the human says it is boring.
+
+**Play:** diagnose before you touch a fader. Count the elements that have run continuously since the piece started. If it is
+all of them, the fault is not the material and not the sounds: nothing has ever been removed. Six parts entering one after
+another and then all staying in is a wall, not an arrangement. The tell is not on the meter; it is that every element has been
+present the whole time. Then remove. Two moves carry most of the value:
+
+- **The version.** Take everything but the bass and the drums out for eight bars. It is the loudest thing in the room every
+  time it happens.
+- **The second break.** The same removal again, later in the piece, is a form. Once is an accident, twice is a statement.
+
+Then bring the parts back one at a time, on different bar lines, each with its own ramp, never together.
+
+**Why it works:** space is a positive quality, not the absence of sound. Every part that stays out makes the others bigger,
+and a part the listener had stopped noticing becomes audible again because it is no longer buried.
+
+**Check:** count the sounding parts over the next 32 bars; the number should go down at least once, not only up.
+
+**Pitfall:** answering boredom with a new colour, a new layer or a ride. The mix gets richer and the piece stays exactly as
+static as it was.
+
+## M16: Write the arc down; do not carry it in your head
+
+**When:** a change is due on the two-minute grid, or the human asks for a stretch of variety over the next minutes.
+
+**Play:** put the whole stretch into an automation track and stop steering by hand. Two tools, and they do different things:
+
+| Tool | Moves | Changes |
+|---|---|---|
+| `spur {name, fahrten, ab}` | mixer paths, and `strom:<n>` with `muster` | the arrangement: parts in and out, EQ, brightness, one pattern swap |
+| `bogen {name, takte, schichten, bruch, fahrten}` | pattern layers on the bar grid | the material: new layers with `rein`/`raus`, a `bruch`, a drop |
+
+A `spur` of thirty fader moves over 104 bars is a three-minute shape with ten sections and costs one call (104 bars are 3:01
+at 138 BPM). Probe first: `probe: true` on both tools runs every check and answers the plan without scheduling anything.
+
+Say the limit out loud. A fader-only arc changes the arrangement, not the material: the riffs and notes at the end are the
+ones from the start. If the material has to move as well, that needs a `bogen` or a `spur` move with `muster`, and those are
+separate calls.
+
+**Check:** `spuren` shows the running track with its `fahrten` and anything refused (`abgelehnt`); a `bogen` also shows its
+next change in `bogen.naechste`. Measure the master once after the arc's loudest section: a
+drop that brings several parts back at once is where the peak goes over.
+
+## M17: Transposing is not variation
+
+**When:** the human says the music repeats.
+
+**Play:** count the rhythm, not the pitches. Changing the chords under an unchanged rhythmic figure leaves the ear with exactly
+the same bar: the ear follows rhythm first and harmony second, so a four-bar progression over a two-bar rhythmic ostinato is
+still a two-bar loop. Vary the rhythm itself: the density (two notes, then three, then four), the placement (on the beat, then
+behind it), the note length and the accents. Two bars of identical rhythm already read as repetition at 130 BPM, which is
+about 3.7 seconds.
+
 ## The rule behind this file
 
-Every 8 bars a small change, every 16 or 32 a bigger one, and one slow movement under all of it. Change one thing at a time,
-inside the parts that already play, and keep the rest exactly as it was.
+Every 4 bars the material varies a little (see below), every 8 bars one audible small event, every 16 or 32 a bigger one (a
+state change, never later than two minutes, M14), and one slow movement under all of it. Change one thing at a time,
+inside the parts that already play, and keep the rest exactly as it was. Leave each change alone for eight to ten bars, about
+twenty seconds at 120 BPM: a human swings into a new state in roughly that time; the machine switches at once, the ear does
+not.
+
+**Two clocks, not one.** The pattern may not repeat unchanged for more than about four bars; after four the listener is
+bored with it. The state (groove, sound, mix) needs roughly twenty seconds to arrive and should change only every sixteen to
+thirty-two bars (and, M14, never stand longer than two minutes). So vary the material at least every four bars, with a different ending, a displaced accent or one note moved,
+and move the state much more slowly. Four bars of identical material already read as a loop, whatever the state around it is
+doing.

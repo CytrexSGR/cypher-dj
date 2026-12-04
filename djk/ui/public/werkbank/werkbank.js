@@ -7,6 +7,7 @@ import { neuerSchreiber } from '../production/writer.js';
 import { neuerLader, neuerNachlader } from '../production/load.js';
 import { nachladenNoetig } from '../production/stems.js';
 import { mitBestaetigung } from '../production/project_choice.js';
+import { bestaetige } from '../dock/bestaetigen.js';
 import { antwortText, meldeNachSchreiben } from '../production/production.js';
 import { kopfStand } from '../production/transport.js';
 import { istTextFeld } from '../production/history_display.js';
@@ -21,6 +22,7 @@ import { bindeFenster } from './window.js';
 import { bindeDock } from './dock.js';
 import { bindeExport } from './export.js';
 import { bindeZuSeq } from './zu_seq.js';
+import { bindeMaschine } from './machine.js';
 import { bindeAnalyse } from './analysis.js';
 import { bindeKlangRunde } from './sound_runde.js';
 import { bindeMixRunde } from './mix_runde.js';
@@ -39,13 +41,14 @@ export const WERKBANK_TEXT = {
 export const istModul = (p) => p?.werkbank?.schema === 1;
 
 // The order is the contract (D15): top bar, shelf, tracks, notes, sound plumbing (panel source, faces, cut strip), the cut/kit dialog, the windows, the dock.
-// EXPORT, then TO SEQ DECK, then ANALYZE, then FIND SOUND, then the SHELF button append their controls to the top bar in this order (the dock and the windows use what sound.js puts on ctx).
-const BINDER = [bindeKopf, bindeRegal, bindeSpuren, bindeRaster, bindeKlang, bindeSchnittKit, bindeFenster, bindeDock, bindeExport, bindeZuSeq, bindeAnalyse, bindeKlangRunde, bindeMixRunde, bindeRegalSchublade, bindeJam];
+// EXPORT, then TO SEQ DECK, then TO DECK (machine), then ANALYZE, then FIND SOUND, then the SHELF button append their controls to the top bar in this order (the dock and the windows use what sound.js puts on ctx).
+const BINDER = [bindeKopf, bindeRegal, bindeSpuren, bindeRaster, bindeKlang, bindeSchnittKit, bindeFenster, bindeDock, bindeExport, bindeZuSeq, bindeMaschine, bindeAnalyse, bindeKlangRunde, bindeMixRunde, bindeRegalSchublade, bindeJam];
 
 const GERUEST = `
 <div class="w-kopf" data-w="kopf" role="toolbar" aria-label="Workbench"></div>
 <div class="w-pan w-spuren" data-w="spuren" aria-label="Tracks"></div>
 <div class="w-pan w-jam" data-w="jam-feld" aria-label="Pattern" hidden></div>
+<div class="w-pan w-maschine" data-w="maschine" aria-label="Machine" hidden></div>
 <div class="w-pan w-noten" data-w="noten" aria-label="Notes"></div>
 <div class="w-pan w-dock" data-w="dock" aria-label="Device dock"></div>
 <div class="w-klang" data-w="klang" aria-label="Sound" hidden></div>
@@ -58,8 +61,10 @@ const GERUEST = `
 const lies = (k, v) => { try { return localStorage.getItem(k) ?? v; } catch { return v; } };
 const merke = (k, v) => { try { localStorage.setItem(k, v); } catch { /* without storage: only now */ } };
 
-export function bindeWerkbank({ post, wurzel = document.querySelector('#werkbank'), frage = (t) => globalThis.confirm?.(t) ?? false, zeigeDj = () => {}, zeigeProduktion = () => {} }) {
+export function bindeWerkbank({ post, wurzel = document.querySelector('#werkbank'), frage, zeigeDj = () => {}, zeigeProduktion = () => {} }) {
   wurzel.innerHTML = GERUEST;
+  // frage: injected by tests; without it every question (shelf, sources, sound, live container, dock) uses the dialog of the dock (bestaetigen.js). `ok` = label of the confirm button (default DELETE).
+  const frageNativ = (t, ok) => (frage ? frage(t) : bestaetige(t, ok ? { ok } : {}));
   const $ = (n) => wurzel.querySelector(`[data-w="${n}"]`);
   // projekt: the open module or null; fremd: a project that is no module is open (the empty state says so, nothing is written to it)
   const st = { slug: null, projekt: null, fremd: false, sichtbar: false, laeuft: false, wahl: null, arr: null };
@@ -79,7 +84,7 @@ export function bindeWerkbank({ post, wurzel = document.querySelector('#werkbank
   const kopf = new Kopf();
   let arrZeit = null;
   const ctx = {
-    st, $, wurzel, holeJson, holeGet, melde, lies, merke, antwortText, frage: (t) => frage(t), zeigeDj: () => zeigeDj(), zeigeProduktion: () => zeigeProduktion(),
+    st, $, wurzel, holeJson, holeGet, melde, lies, merke, antwortText, frage: (t, ok) => frageNativ(t, ok), frageDock: (t) => frageNativ(t), zeigeDj: () => zeigeDj(), zeigeProduktion: () => zeigeProduktion(),
     beimProjekt: [], beimEreignis: [], vorBild: [], beiWahl: [], beimSichtwechsel: [],
     info: () => null,   // task 4 (bindeSpuren) replaces it with the instrument info cache
   };
@@ -159,7 +164,7 @@ export function bindeWerkbank({ post, wurzel = document.querySelector('#werkbank
 
   // Open or create a module: Andreas' click, through the confirmation of the live container; "no" sends nothing more (D5, review focus 1).
   async function ueber(weg, koerper) {
-    const r = await mitBestaetigung(holeJson, weg, koerper, (t) => ctx.frage(t));
+    const r = await mitBestaetigung(holeJson, weg, koerper, (t) => ctx.frage(t, 'OK'));
     if (r.abgelehnt) return false;
     if (r.status === 200 && r.j?.projekt) { ctx.uebernimm(r.j.slug, r.j.projekt); return true; }
     melde(antwortText(r), true);

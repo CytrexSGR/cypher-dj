@@ -29,7 +29,7 @@ def _e(geraet, quelle, ziel, art):
 
 
 def belegung():
-    """One entry per physical control handled in code: 56 S8, 12 APC20, 24 MK2. The deck button and the loops-view
+    """One entry per physical control handled in code: 56 S8, 12 APC20, 48 MK2. The deck button and the loops-view
     buttons (freeze, fx 1..4, on 1..4, display buttons, capture) are handled in code only for the loops view (see faengt_ab)."""
     import mk2  # lazily: needs numpy and Pillow
     out = []
@@ -62,6 +62,13 @@ def belegung():
         out.append(_e("mk2", f"top_{n}", f"seite/{n}", "taste"))
     for n in range(1, 9):
         out.append(_e("mk2", f"encoder_{n}", f"<kanal>/bk/<seite*8+{n}>", "relativ"))
+    # groovebox controls (docs/controller/mk2.md): the pads are tracks, the buttons switch mode, page and transport
+    for n in range(1, 17):
+        out.append(_e("mk2", f"pad_{n}", f"groovebox/spur/{n}", "taste"))
+    for quelle, ziel in (("step", "groovebox/modus/step"), ("select", "groovebox/spur_waehlen"), ("pad_mode", "groovebox/modus/pad"),
+                         ("step_left", "groovebox/seite/zurueck"), ("step_right", "groovebox/seite/vor"),
+                         ("play", "groovebox/start_stopp"), ("restart", "groovebox/neustart"), ("control", "groovebox/pult_umschalten")):
+        out.append(_e("mk2", quelle, ziel, "taste"))
     return out
 
 

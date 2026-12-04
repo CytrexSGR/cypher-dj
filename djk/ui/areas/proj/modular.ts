@@ -3,7 +3,7 @@
 // the graph knobs <kanal>/bk/1..64 go through KernWeg like every other control. Plan 2026-11-01-baukasten-s17.md.
 import type { BereichKontext } from '../../http/router.ts';
 import {
-  BK_KANAELE, BK_REGLER_ZAHL, BK_VORGABE_WERT, bkDefVonId, bkKanalVon, bkReglerAuffuellen, vorgabenVonGraph, type BkKanalDef,
+  BK_KANAELE, BK_REGLER_ZAHL, BK_VORGABE_WERT, bkDefVonId, bkKanalVon, bkKernZeile, bkReglerAuffuellen, vorgabenVonGraph, type BkKanalDef,
 } from '../../project/modular.ts';
 import type { Befehl } from '../../project/commands.ts';
 import type { Projekt } from '../../project/model.ts';
@@ -73,7 +73,7 @@ export class ProjBk {
       const regler = KNOPF.map((n) => {
         const behalten = altRegler?.[n - 1] ?? vorgabenVonGraph(name)?.[n - 1] ?? BK_VORGABE_WERT;
         if (!d.regler) return behalten;   // the kern has no knobs here: nothing to read
-        const live = this.lage.reglerWert(`${d.kanal}/bk/${n}`);
+        const live = this.lage.reglerWert(bkKernZeile(d.kanal, n));
         if (live === null) { unbekannt.push(`${d.kanal}/bk/${n}`); return behalten; }
         return live;
       });
@@ -102,7 +102,7 @@ export class ProjBk {
         if (hash === null) { hinweisSetzen(slot, 'bk_graph_fehlt'); return; }
         if (e.sha256 && hash !== e.sha256) hinweisSetzen(slot, 'bk_graph_geaendert');
         if (def.regler) {
-          const soll: Soll[] = bkReglerAuffuellen(e.regler, vorgabenVonGraph(e.graph)).map((w, k) => ({ pfad: `${def.kanal}/bk/${k + 1}`, wert: w }));
+          const soll: Soll[] = bkReglerAuffuellen(e.regler, vorgabenVonGraph(e.graph)).map((w, k) => ({ pfad: bkKernZeile(def.kanal, k + 1), wert: w }));
           const r = await this.kern.setzeRegler(soll, quelle);
           slot.regler_gesendet = r.length;
           const abgelehnt = r.filter((x) => quittungAbgelehnt(x.quittung)).length;
@@ -136,7 +136,7 @@ export class ProjBk {
       const e = p.baukasten?.find((x) => x.id === d.id) ?? null;
       const live = geladen[d.kanal] ?? null;
       const gespeichert = e ? bkReglerAuffuellen(e.regler, vorgabenVonGraph(e.graph)) : null;
-      const reglerLive = KNOPF.map((n) => (d.regler ? this.lage.reglerWert(`${d.kanal}/bk/${n}`) : null));
+      const reglerLive = KNOPF.map((n) => (d.regler ? this.lage.reglerWert(bkKernZeile(d.kanal, n)) : null));
       let gleich: boolean | null = false;
       if (e && live === e.graph) {
         if (!d.regler) gleich = true;

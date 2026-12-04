@@ -8,6 +8,8 @@ import { kodiere } from '../../contract/mock_core/osc.mjs';
 import { kompiliere } from './compile.mjs';
 import { Planer } from './planner.mjs';
 import { schreibeStatus, schreibeLebt, leseVersatz } from './pattern_state.mjs';
+import { leseLandung } from './group_storage.mjs';
+import { entscheide, ankerBeat, standNach, standVerpasst } from './landung.mjs';
 import { leseHarmonie, HARMONIE_DATEI } from './harmonie_file.mjs';
 import { leseTaktart, TAKTART_DATEI } from './taktart_file.mjs';
 
@@ -49,27 +51,37 @@ export class StromLauf {
   }
 
   /** Read strom1.js; a new valid pattern applies from the next bar, a broken one keeps the old pattern. */
-  musterLesen() {
+  musterLesen(erstes = false) {   // erstes: the read from the first /uhr after start (a stored landing beat is stale then)
     let text;
     try {
       text = fs.readFileSync(this.muster, 'utf8');
     } catch {
       return;   // no pattern yet: silence
     }
+    const landung = leseLandung(this.ordner);
+    const art = entscheide({ landung, erstesLesen: erstes, nr: this.planer.nr });
+    if (art === 'ignorieren') return;   // restore after a missed group landing: the pattern that plays stays
     const jetzt = this.beatJetzt();
     const jetztB = jetzt === null ? -Infinity : jetzt;
     const vorab = this.planer.abFuer(jetztB);
     const versatz = leseVersatz(this.ordner);
     // the anchor (.rein/.raus, ANKER) stays the switch bar: compile in inner time, .late(versatz) moves it back to the switch bar
-    const r = kompiliere(text, { anker: (Number.isFinite(vorab) ? vorab / this.planer.proTakt : 0) - versatz });
+    const anker = ankerBeat({ art, zielBeat: landung?.ziel_beat, vorab });
+    const r = kompiliere(text, { anker: (Number.isFinite(anker) ? anker / this.planer.proTakt : 0) - versatz });
     if (r.fehler) {
       this.log(`${this.muster}: ${r.fehler} (the old pattern stays)`);
       this.status(this.letzterStand = { ...this.letzterStand, nr: this.planer.nr, ab_beat: null, fehler: r.fehler });
       return;
     }
-    const ab = this.planer.setze(r.muster, jetztB, versatz);
+    // the landing check reads the clock again AFTER the synchronous compile, so the compile time counts against the reserve
+    const jetztZiel = art === 'ziel' ? (() => { const j = this.beatJetzt(); return j === null ? -Infinity : j; })() : jetztB;
+    const ab = art === 'ziel' ? this.planer.setzeAuf(r.muster, jetztZiel, versatz, landung.ziel_beat) : this.planer.setze(r.muster, jetztB, versatz);
+    if (ab === null) {   // group landing beat too close or past: the old pattern stays
+      this.log(`pattern for group ${landung.gruppe} missed beat ${landung.ziel_beat} (now ${jetztZiel}): the old pattern stays`);
+      return this.status(this.letzterStand = standVerpasst(this.letzterStand, { ...landung, beat: jetztZiel }));
+    }
     this.log(`pattern ${this.planer.nr} applies from beat ${ab}`);
-    this.status(this.letzterStand = { nr: this.planer.nr, ab_beat: Number.isFinite(ab) ? ab : null, fehler: null, taub: [], taub_muster: null });
+    this.status(this.letzterStand = standNach(art, landung, this.planer.nr, ab));
   }
 
   /** The meter file of this stream folder changed (plan studio-taktart). Returns true when the bar length changed; a broken file keeps the old one. */

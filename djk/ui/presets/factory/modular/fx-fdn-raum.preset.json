@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "name": "FDN / raum",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-fdn",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.3653,
+  "knob3": 0.5,
+  "knob4": 0.5,
+  "knob5": 0.5,
+  "knob6": 0.3
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "room",
+  "charakter": [
+   "clean",
+   "tight",
+   "airy"
+  ],
+  "genre": [
+   "house",
+   "techno",
+   "tech_house"
+  ],
+  "einsatz": [
+   "mixdown",
+   "drop"
+  ],
+  "energie": 2,
+  "text": "A small, even room: decay 1.2 s, size 1, damping at 6 kHz, light modulation, 12 ms pre-delay, mix 30 %."
+ },
+ "tags": [
+  "fx-fdn"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-04).",
+ "angelegt": "2026-12-04T00:00:00.000Z",
+ "geaendert": "2026-12-04T00:00:00.000Z"
+}

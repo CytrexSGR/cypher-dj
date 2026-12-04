@@ -17,10 +17,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define CDJ_ZUSTAND_VERSION 6u
+#define CDJ_ZUSTAND_VERSION 7u
 #define CDJ_Z_SEGMENTE 64    /* §1.3 */
 #define CDJ_Z_BEFEHLE 256    /* §6.3: ausstehende Befehle bis 256 */
-#define CDJ_Z_REGLER 24576   /* §1.5; >= MAX_REGLER (signalbox/controls.h), sonst schneidet core_state.cpp still ab (E1); container core K2: 4096 -> 8192, version 4 -> 5; strand 1 slice 3: 8192 -> 16384, version 5 -> 6; slice 3b: 16384 -> 24576, version stays 6 (never shipped at 16384) */
+#define CDJ_Z_REGLER 26624   /* §1.5; >= MAX_REGLER (signalbox/controls.h), sonst schneidet core_state.cpp still ab (E1); container core K2: 4096 -> 8192, version 4 -> 5; strand 1 slice 3: 8192 -> 16384, version 5 -> 6; slice 3b: 16384 -> 24576, version stays 6 (never shipped at 16384); groove machines K5: 24576 -> 26624, version 6 -> 7 */
 #define CDJ_Z_HOERSCHEINE 32 /* §4.5 */
 #define CDJ_Z_DECKS 4        /* §1.5 */
 #define CDJ_Z_HOTCUES 8      /* §4.4 */

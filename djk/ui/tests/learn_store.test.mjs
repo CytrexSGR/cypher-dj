@@ -168,3 +168,72 @@ test('S19 speicher: one source drives one target: a note and a CC with the same 
   assert.deepEqual(s.lies().zuordnungen.filter((z) => z.typ === 'note').map((z) => [z.platz, z.pfad]), [[1, 'deck/3/pfl'], [2, 'deck/4/pfl']]);
   assert.equal(grund(() => s.zuordne({ pfad: 'deck/1/fader', kanal: 1, nr: 40, typ: 'note' })), 'argument_ungueltig/400', 'a note cannot be absolut: the loader would refuse the file');
 });
+
+const MAKRO = (ziel, kanal, nr, name) => ({ ziel, platz: 1, kanal, nr, name, ziele: [{ ziel: 'deck/1/filter', von: 0, bis: 0.8 }, { ziel: 'deck/1/send/1', von: -60, bis: -6 }] });
+
+test('control macros speicher: setzeMakro writes the entry, zuordnungen leaves it out, makros() reads it back with its targets', (t) => {
+  const d = ordner(t);
+  const s = new LernSpeicher(d);
+  s.zuordne({ pfad: 'deck/1/fader', kanal: 1, nr: 7 });
+  assert.deepEqual(s.setzeMakro(MAKRO('steuermakro/1', 1, 21, 'Filter + Send')), [1]);
+  const j = JSON.parse(lies(d));
+  assert.deepEqual(j.eintraege[1], { nachricht: { typ: 'cc', kanal: 1, nr: 21 }, ziel: 'steuermakro/1', art: 'absolut', name: 'Filter + Send',
+    ziele: [{ ziel: 'deck/1/filter', von: 0, bis: 0.8 }, { ziel: 'deck/1/send/1', von: -60, bis: -6 }] });
+  assert.deepEqual(s.lies().zuordnungen.map((z) => z.pfad), ['deck/1/fader'], 'the macro is not an assignment');
+  assert.equal(s.lies().eintraege.length, 2);
+  assert.deepEqual(s.makros(), [MAKRO('steuermakro/1', 1, 21, 'Filter + Send')]);
+});
+
+test('control macros speicher: ersetzeKnoepfe keeps a controller macro in every mode', (t) => {
+  const d = ordner(t);
+  const s = new LernSpeicher(d);
+  s.zuordne({ pfad: 'deck/1/fader', kanal: 1, nr: 7 });
+  s.setzeMakro(MAKRO('steuermakro/1', 1, 21));
+  for (const modus of ['alle', 'bk', 'folgen']) {
+    s.ersetzeKnoepfe(1, [{ pfad: 'erz/5/bk/3', kanal: 1, nr: 30 }], modus);
+    assert.deepEqual(s.makros().map((m) => m.ziel), ['steuermakro/1'], modus);
+  }
+});
+
+test('control macros speicher: a new assignment on the source of a macro is refused; a macro on a used source replaces the entry', (t) => {
+  const d = ordner(t);
+  const s = new LernSpeicher(d);
+  s.setzeMakro(MAKRO('steuermakro/1', 1, 21));
+  assert.equal(grund(() => s.zuordne({ pfad: 'deck/2/fader', kanal: 1, nr: 21 })), 'lernen_makro_auf_knopf/409');
+  assert.deepEqual(s.makros().map((m) => m.ziel), ['steuermakro/1']);
+  s.setzeMakro(MAKRO('steuermakro/2', 1, 21));
+  assert.deepEqual(s.lies().zuordnungen, [], 'the plain entry on that source went');
+  assert.deepEqual(s.makros().map((m) => m.ziel), ['steuermakro/2']);
+});
+
+test('control macros speicher: the same ziel on another place moves the macro; loesche removes it by its target', (t) => {
+  const d = ordner(t);
+  const s = new LernSpeicher(d);
+  s.setzeMakro(MAKRO('steuermakro/1', 1, 21));
+  assert.deepEqual(s.setzeMakro({ ...MAKRO('steuermakro/1', 2, 22), platz: 2 }).sort(), [1, 2]);
+  assert.deepEqual(s.makros().map((m) => [m.platz, m.nr]), [[2, 22]]);
+  assert.deepEqual(s.loesche('steuermakro/1'), [2]);
+  assert.deepEqual(s.makros(), []);
+});
+
+test('control macros speicher: makros() lists the controller macros of all places', (t) => {
+  const d = ordner(t);
+  const s = new LernSpeicher(d);
+  s.setzeMakro(MAKRO('steuermakro/1', 1, 21));
+  s.setzeMakro({ ...MAKRO('steuermakro/3', 1, 22), platz: 3 });
+  assert.deepEqual(s.makros().map((m) => m.ziel).sort(), ['steuermakro/1', 'steuermakro/3']);
+});
+
+test('learn refuses a knob that carries a controller macro: zuordne throws lernen_makro_auf_knopf (409), the macro and the file stay; another knob and a note on that number are fine', (t) => {
+  const d = ordner(t);
+  const s = new LernSpeicher(d);
+  s.setzeMakro(MAKRO('steuermakro/1', 1, 21, 'Filter + Send'));
+  const vorher = lies(d);
+  assert.equal(grund(() => s.zuordne({ pfad: 'deck/1/fader', kanal: 1, nr: 21 })), 'lernen_makro_auf_knopf/409');
+  assert.equal(grund(() => s.zuordne({ pfad: 'deck/1/fader', kanal: 0, nr: 21 })), 'lernen_makro_auf_knopf/409', 'channel 0 is any channel');
+  assert.equal(lies(d), vorher, 'nothing was written');
+  assert.deepEqual(s.makros().map((m) => m.ziel), ['steuermakro/1']);
+  assert.equal(grund(() => s.zuordne({ pfad: 'deck/1/fader', kanal: 1, nr: 22 })), null, 'another knob learns');
+  assert.equal(grund(() => s.zuordne({ pfad: 'deck/1/cue', kanal: 1, nr: 21, typ: 'note', art: 'taste' })), null, 'a note of the same number is another source');
+  assert.deepEqual(s.makros().map((m) => m.ziel), ['steuermakro/1']);
+});

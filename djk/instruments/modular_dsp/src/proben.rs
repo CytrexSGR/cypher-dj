@@ -311,6 +311,16 @@ pub fn schreibe_vcsl_werk(wurzel: &std::path::Path) {
     }
 }
 
+/// Copies the shipped Phoenix partial files (`phoenix/*.phx` of this crate) into `wurzel` (a sample root): `synth-phoenix` reads them.
+pub fn schreibe_phoenix_werk(wurzel: &std::path::Path) {
+    let quelle = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("phoenix");
+    for q in std::fs::read_dir(&quelle).expect("phoenix folder of the crate not readable").flatten() {
+        if q.path().extension().is_some_and(|x| x == "phx") {
+            std::fs::copy(q.path(), wurzel.join(q.file_name())).expect("phoenix partial file not copyable");
+        }
+    }
+}
+
 // ---- Shipped impulse responses of `fx-space` (Cypher Space) ----------------------------------------------------------------
 // Synthetic, deterministic (xorshift32 with fixed seeds, f64 arithmetic), no third-party IR file. Interleaved 48 kHz stereo,
 // every IR normalised to the same energy so the four spaces play at similar loudness through the same graph.

@@ -3,6 +3,7 @@
 // Relink sequence (spike of task 2 step 5, read from code in the commit of POST /proj/relink): the clip decodes again after the project is opened once more,
 // so after a relink the page calls host.oeffne(<slug of the open project>) = POST /proj/oeffnen {slug}; `schliessen` first is the fallback if that is ever refused.
 import { baueAbschnitt, holeAbschnitt } from './abschnitt.js';
+import { bestaetige } from '../dock/bestaetigen.js';
 import { routeFuerDatei, echterSender } from './einwurf.js';
 
 const KOPF = { audio: 'AUDIO', midi: 'MIDI', take: 'TAKES', export: 'EXPORTS', stem: 'STEMS', bounce: 'BOUNCES', resample: 'RESAMPLES', instrument: 'INSTRUMENTS', kit: 'KITS', preset: 'PRESETS' };
@@ -103,13 +104,13 @@ export async function sammleAlles(host) {
   return { status: 'ok', bericht: b };
 }
 
-export async function raeumeAuf(host, frage = (t) => globalThis.confirm?.(t) ?? false) {
+export async function raeumeAuf(host, frage = (t) => bestaetige(t, { ok: 'MOVE' })) {
   const v = await host.holeJson('/proj/aufraeumen', { nur_zeigen: true });
   if (v.status === 404) return { status: 'nicht_da' };
   if (!ok2(v)) { const text = ANTWORT_TEXT(v); host.melde(text, true); return { status: 'fehler', text }; }
   const t = aufraeumenText({ dateien: v.j?.dateien ?? [] });
   if (t.leer) { host.melde(t.frage, false); return { status: 'leer', text: t.frage }; }
-  if (!frage(t.frage)) return { status: 'abgelehnt' };
+  if (!(await frage(t.frage))) return { status: 'abgelehnt' };
   const r = await host.holeJson('/proj/aufraeumen', {});
   if (!ok2(r)) { const text = ANTWORT_TEXT(r); host.melde(text, true); return { status: 'fehler', text }; }
   host.melde(`${r.j?.dateien?.length ?? 0} files moved to .papierkorb/`, false);

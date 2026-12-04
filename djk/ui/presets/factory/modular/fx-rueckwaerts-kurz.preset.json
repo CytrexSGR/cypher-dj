@@ -1,0 +1,38 @@
+{
+ "schema": 1,
+ "name": "Rueckwaerts / kurz",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-rueckwaerts",
+ "werte": {
+  "knob1": 0.3923,
+  "knob2": 0.3333,
+  "knob3": 0.5
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "simple",
+  "charakter": [
+   "tight",
+   "dark",
+   "wet"
+  ],
+  "genre": [
+   "techno",
+   "house",
+   "tech_house"
+  ],
+  "einsatz": [
+   "build",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "Short 250 ms reverse segments, light feedback, half wet; a swelling pre-echo that stays close to the beat."
+ },
+ "tags": [
+  "fx-rueckwaerts"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-04).",
+ "angelegt": "2026-12-04T00:00:00.000Z",
+ "geaendert": "2026-12-04T00:00:00.000Z"
+}

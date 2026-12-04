@@ -9,7 +9,8 @@
 export { INTERNE_EINGAENGE } from './model_types.ts';
 export type { Punkt, LaneForm } from './lane.ts';
 export {
-  ARP_MUSTER, ARP_RATEN, AUFNAHME_VORGABE, AUTO_FORMEN, AUTO_ZIELE, BEATS_LOOP, BEATS_RASTER, BEATS_VORGABE, BK_GRAPH_NAME,
+  ARP_MUSTER, ARP_RATEN, AUFNAHME_VORGABE, BED_FORMEN, EUKLID_OPS, MASCHINEN_TYPEN, MASCHINEN_ZELLEN, MZ_LISTE_MAX, MZ_SCHLEIFE_MAX,
+  MZ_STROM_MAX, MZ_TEMPO_FAKTOREN, MZ_WIEDERGABE_MAX, TAKT_GRAPH, AUTO_FORMEN, AUTO_ZIELE, BEATS_LOOP, BEATS_RASTER, BEATS_VORGABE, BK_GRAPH_NAME,
   BK_KNOPF_VORGABE, BK_LIVE_SLOTS, BK_PARAMETER, BK_ZIELE, DEKODIERT, DETUNE_MAX, ENTSTEHUNG_CODE_MAX, ENTSTEHUNG_GRAPH, EQ_BAENDER,
   EQ_MAX, EQ_MIN, EXTERN_MODI, FADER_MAX, FADER_MIN, FORMAT, FORMAT_ALT, FORMAT_ALT2, FX_CODES, FX_MAX_EINTRAEGE, FX_NUMMERN, GAIN_MAX,
   GAIN_MIN, GERAET_PRAEFIX, GESAMT_CT_MAX, GESAMT_CT_MIN, GLIED_GAIN_MAX, GLIED_GAIN_MIN, GLIED_ID, GLIED_PARAM_BK0, GLIED_PARAM_BK33,
@@ -30,7 +31,7 @@ export {
   ZELL_ZIELE, ZELL_ZIEL_BEREICH, ZIEL_BEREICH, aufnahmeVon, bkLive, bkSlot, eqZeilenWert, fxPruefung, fxZeilenWert, gliedMakroParam,
   glieder, herkunft, insertParamIndex, insertVorgabe, insertWertNamen, insertWertParameter, istBkGeraet, istGeraetZiel, istGliedZiel,
   istHalten, istInsertZiel, istObjekt, istPatchName, istRack, istRbGeraet, kanonisch, makroFaehig, modTiefeBereich, musterPruefung,
-  neuesProjekt, passtGeraetZiel, pitchFaktor, sortiert, taktartOk, wirtSlots, zellFehler,
+  neuesProjekt, passtGeraetZiel, pitchFaktor, RB_EINHEITEN, sortiert, taktartOk, wirtSlots, zellFehler,
 } from './model_types.ts';
 export {
   type AbgabeMeta, type ArpMuster, type ArpRate, type AudioClip, type AusgangGruppe, type BeatsParameter, type BkGeraet, type BlendZiel,
@@ -42,6 +43,7 @@ export {
   type Platz, type PlatzTyp, type PluginZiel, type Projekt, type ProjektAufnahme, type Rack, type RackGeraet, type RackZiel, type Return,
   type ReturnHall, type ReturnLoopdeck, type ReturnStrudel, type SchluesselQuelle, type Send, type SendZiel, type SessionEinstellung,
   type SessionSzene, type Spur, type SpurAufnahme, type Szene, type Take, type Tonart, type Warp, type WarpModus, type WarpQuelle, type WarpZiel,
+  type Euklid, type EuklidOp, type Maschine, type MaschinenRaster, type MaschinenTyp, type MaschinenZelle,
   type WirtGeraet, type Zeile, type ZellHuelle, type ZellScheiben, type ZellSlot, type ZellZiel, type Zelle, type Ziel, type ZielBereich,
 } from './model_types.ts';
 export {

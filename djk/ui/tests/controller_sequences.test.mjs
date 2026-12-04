@@ -10,6 +10,7 @@ import { Router } from '../http/router.ts';
 import { json, postAbgewiesen } from '../http/transport.ts';
 import { lernenBereich } from '../areas/learn/area.ts';
 import { controllerBereich } from '../areas/controller/sequences.ts';
+import { KATALOG } from '../areas/controller/catalog.ts';
 import { neuerTastenArm } from '../areas/controller/tasten.ts';
 import { sendeLiveTasten, stromVonKanal, LIVE_TASTEN_ADRESSE } from '../areas/controller/tasten_live.ts';
 import { GeraeteSpeicher, standard } from '../areas/devices/store.ts';
@@ -35,26 +36,36 @@ async function aufbau(t, o = {}) {
   lern.ereignis('/zustand/ein', { verbunden: 0x200 });   // proof that the kern knows the places 2..8
   const tastenArm = neuerTastenArm();
   const cb = controllerBereich(ctx, lern, { geraeteKonfig: konfigPfad, werk, tasten: tastenArm });
-  const router = new Router();
-  router.melde(lern); router.melde(cb);
-  let port = 0;
-  const server = http.createServer(async (q, a) => {
-    const url = new URL(q.url ?? '/', 'http://127.0.0.1');
-    st.quelle = q.headers['x-djk-quelle'] === 'cypher' ? 'cypher' : 'andreas';   // as the server derives it for the running request
-    const r = router.finde(q.method ?? '', url.pathname);
-    if (!r) return json(a, 404, { fehler: 'keine_route' });
-    if (r.schutz === 'fremdePost' && q.method === 'POST' && postAbgewiesen(q, a, port)) return;
-    await r.handler(q, a, url);
-  });
-  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-  port = server.address().port;
-  t.after(() => server.close());
-  const url = `http://127.0.0.1:${port}`;
+  // One page server over the given controller area; a restart is a second area over the same learn folder and the same files.
+  const starte = async (cbX) => {
+    const router = new Router();
+    router.melde(lern); router.melde(cbX);
+    let port = 0;
+    const server = http.createServer(async (q, a) => {
+      const url = new URL(q.url ?? '/', 'http://127.0.0.1');
+      st.quelle = q.headers['x-djk-quelle'] === 'cypher' ? 'cypher' : 'andreas';   // as the server derives it for the running request
+      const r = router.finde(q.method ?? '', url.pathname);
+      if (!r) return json(a, 404, { fehler: 'keine_route' });
+      if (r.schutz === 'fremdePost' && q.method === 'POST' && postAbgewiesen(q, a, port)) return;
+      await r.handler(q, a, url);
+    });
+    await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+    port = server.address().port;
+    t.after(() => server.close());
+    return `http://127.0.0.1:${port}`;
+  };
+  const url = await starte(cb);
+  /** The page server restarts: a new controller area (no memory in the process) over the same learn folder, devices file and presets. */
+  const neustart = async () => {
+    const cb2 = controllerBereich(ctx, lern, { geraeteKonfig: konfigPfad, werk, tasten: neuerTastenArm() });
+    const u = await starte(cb2);
+    return { cb: cb2, url: u, fokus: (b, kopf) => ruf(u, 'POST', '/controller/fokus', b, kopf), get: (p) => ruf(u, 'GET', p) };
+  };
   const ziele = (platz) => lern.speicher.lies().zuordnungen.filter((z) => z.platz === platz).map((z) => z.pfad).sort();
   const mappings = () => sendet.filter((s) => s.a === '/k/mapping').map((s) => s.f.geraet);
   const fokusEreignisse = () => verteilt.filter((e) => e.a === 'controller_fokus');
   const werkPreset = (modell, slug, p) => { fs.mkdirSync(path.join(werk, modell), { recursive: true }); fs.writeFileSync(path.join(werk, modell, `${slug}.json`), JSON.stringify(p)); };
-  return { d, url, st, lern, cb, tastenArm, speicher, ziele, mappings, fokusEreignisse, werkPreset, sendet, verteilt, logs, konfigPfad,
+  return { d, url, st, lern, cb, neustart, ordner, tastenArm, speicher, ziele, mappings, fokusEreignisse, werkPreset, sendet, verteilt, logs, konfigPfad,
     fokus: (b, kopf) => ruf(url, 'POST', '/controller/fokus', b, kopf), get: (p) => ruf(url, 'GET', p), post: (p, b, kopf) => ruf(url, 'POST', p, b, kopf) };
 }
 const knoepfe = (basis, n) => Array.from({ length: n }, (_, i) => `${basis}${i + 1}`).sort();
@@ -129,19 +140,22 @@ test('follow: without an instrument preset the default bank lands on knob 1, 2, 
   assert.equal(b.j.plaetze[1].preset, 'bank');
 });
 
-test('follow: the same focus again changes nothing (no write, no reload, no event); a focus without a base or no focus removes nothing', async (t) => {
+test('follow: the same focus again changes nothing (no write, no reload, no event); no focus at all removes nothing, a focus without a base clears what the follow wrote', async (t) => {
   const x = await aufbau(t);
   await x.fokus({ kanal: 'erz/6' });
   const n = x.mappings().length, e = x.fokusEreignisse().length, vorher = x.ziele(2);
   await x.fokus({ kanal: 'erz/6' });
   assert.equal(x.mappings().length, n);
   assert.equal(x.fokusEreignisse().length, e);
-  for (const b of [{ kanal: 'erz/4' }, { kanal: 'erz/1' }, {}]) {
-    await x.fokus(b);
-    assert.deepEqual(x.ziele(2), vorher, JSON.stringify(b));
-  }
-  assert.equal(x.mappings().length, n, 'no reload without a base');
-  assert.equal((await x.get('/controller/fokus')).j.plaetze[1].preset, 'bank', 'what was applied is still reported');
+  await x.fokus({});
+  assert.deepEqual(x.ziele(2), vorher, 'nothing in front: nothing is removed');
+  assert.equal(x.mappings().length, n, 'no reload');
+  await x.fokus({ kanal: 'erz/4' });
+  assert.deepEqual(x.ziele(2), [], 'a focus without rows clears the follow entries');
+  assert.equal((await x.get('/controller/fokus')).j.plaetze[1].preset, null, 'and nothing is applied any more');
+  const m = x.mappings().length;
+  await x.fokus({ kanal: 'erz/1' });
+  assert.equal(x.mappings().length, m, 'a second focus without rows writes nothing');
 });
 
 test('follow: a user preset wins over the factory one; the entries it names that the device lacks are left out without harm', async (t) => {
@@ -365,6 +379,18 @@ test('keys: a live channel takes the focus arm back and sets the live-key target
   assert.deepEqual((await x.fokus({ kanal: 'erz/1' })).j.tasten, { an: true, ziel: null, grund: 'kein_ziel' }, 'the drum kit takes no keys');
 });
 
+test('keys: a live-card focus (MASTER, FX3, FX4) leaves the live-key target alone; a channel without a stream still takes it back', async (t) => {
+  const x = await aufbau(t);
+  await x.fokus({ kanal: 'erz/5' });
+  for (const kanal of ['master', 'fx/3', 'fx/4']) {
+    const vorher = x.sendet.length;
+    const r = await x.fokus({ kanal });
+    assert.deepEqual(r.j.tasten, { an: true, ziel: { kanal: 'erz/5' } }, kanal);
+    assert.deepEqual(x.sendet.slice(vorher).filter((s) => s.a === LIVE_TASTEN_ADRESSE), [], `${kanal}: nothing sent to the live-key target`);
+  }
+  assert.deepEqual((await x.fokus({ kanal: 'erz/4' })).j.tasten, { an: true, ziel: null, grund: 'kein_ziel' });
+});
+
 test('keys: a restart of the page server (a new controller area) has the switch on and no focus', async (t) => {
   const x = await aufbau(t);
   await x.post('/controller/fokus/tasten', { an: false });
@@ -521,4 +547,486 @@ test('step keys: a knob a lane drives is not written; a project without a bk tra
   await y.post('/geraete/controller', { platz: 2, folgen: true });
   await y.fokus({ kanal: 'erz/5' });
   assert.deepEqual(y.sendet.filter((s) => s.a === '/k/teil'), [], 'a live channel has no project value');
+});
+
+// ---- rack macros on a knob group (control macros task 3) ----
+const rackSpur = (id, nr, slot, o = {}) => ({ ...(o.bk ? bk(id, nr) : { id, nr, name: `Track ${nr}`, art: 'audio', clips: [] }),
+  ...(slot ? { rack: { slot, namen: ['', '', '', ''], makros: [[], [], [], []], werte: [0, 0, 0, 0] } } : {}) });
+const abbild = (x, platz) => Object.fromEntries(x.lern.speicher.lies().zuordnungen.filter((z) => z.platz === platz).map((z) => [z.pfad, z.nr]));
+
+test('follow rack: a Baukasten track with a rack puts Enc 13..16 on rack/3/m1..m4 and the bank on Enc 1..12', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: { spuren: [rackSpur('s1', 1, 3, { bk: true })] } } });
+  const a = await x.fokus({ spur_id: 's1' });
+  assert.deepEqual(a.j.fokus, { spur_id: 's1', graph: 'synth-poly', basis: 'spur/1/bk/', rack: 3 });
+  const e = abbild(x, 2);
+  assert.deepEqual([e['rack/3/m1'], e['rack/3/m2'], e['rack/3/m3'], e['rack/3/m4']], [25, 26, 27, 28]);
+  assert.deepEqual(Object.keys(e).filter((p) => p.startsWith('spur/1/bk/')).length, 12);
+  assert.equal(e['spur/1/bk/1'], 13);
+  assert.equal(e['spur/1/bk/12'], 24);
+});
+
+test('follow rack: an audio track with a rack writes only the group and clears the bk entries of the track before', async (t) => {
+  const spuren = [rackSpur('s1', 1, 0, { bk: true }), rackSpur('a1', 2, 1)];
+  const x = await aufbau(t, { stand: { projekt: { spuren } } });
+  await x.fokus({ spur_id: 's1' });
+  assert.equal(x.ziele(2).filter((p) => p.includes('/bk/')).length, 16);
+  const a = await x.fokus({ spur_id: 'a1' });
+  assert.deepEqual(a.j.fokus, { spur_id: 'a1', graph: null, basis: null, grund: 'kein_bk', rack: 1 });
+  const e = abbild(x, 2);
+  assert.deepEqual([e['rack/1/m1'], e['rack/1/m4']], [25, 28]);
+  assert.deepEqual(Object.keys(e).filter((p) => p.startsWith('spur/1/bk/')), [], 'the bank of the track before is gone, only the macros stay');
+});
+
+test('follow rack: then a Baukasten track without a rack puts Enc 13..16 back on the bank', async (t) => {
+  const spuren = [rackSpur('s1', 1, 0, { bk: true }), rackSpur('a1', 2, 1)];
+  const x = await aufbau(t, { stand: { projekt: { spuren } } });
+  await x.fokus({ spur_id: 'a1' });
+  assert.equal(x.ziele(2).filter((p) => p.startsWith('rack/')).length, 4);
+  await x.fokus({ spur_id: 's1' });
+  assert.deepEqual(x.ziele(2), knoepfe('spur/1/bk/', 16));
+});
+
+test('follow rack: a place that does not follow keeps its learned rack/3/m1; the same focus twice writes once', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: { spuren: [rackSpur('a1', 1, 1)] } } });
+  await x.lern.ersetze(1, [{ pfad: 'rack/3/m1', kanal: 1, nr: 21 }], 'alle');
+  await x.fokus({ spur_id: 'a1' });
+  assert.deepEqual(x.ziele(1), ['rack/3/m1']);
+  const n = x.mappings().length, e = x.fokusEreignisse().length;
+  await x.fokus({ spur_id: 'a1' });
+  assert.equal(x.mappings().length, n);
+  assert.equal(x.fokusEreignisse().length, e);
+});
+
+test('follow rack: a focus without base and without rack changes nothing; a LPD8 place uses K5..K8', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: { spuren: [rackSpur('a1', 1, 0), rackSpur('a2', 2, 2)] } },
+    konfig: (k) => { k.midi.port = 'Midi-Bridge:Other: MIDI 1 (capture)'; k.controller = [{ platz: 2, port: LPD, folgen: true }]; } });
+  await x.fokus({ spur_id: 'a1' });
+  assert.deepEqual(x.ziele(2), []);
+  assert.equal(x.mappings().length, 0);
+  await x.fokus({ spur_id: 'a2' });
+  const e = abbild(x, 2);
+  assert.deepEqual(e, { 'rack/2/m1': 5, 'rack/2/m2': 6, 'rack/2/m3': 7, 'rack/2/m4': 8 });
+});
+
+// ---- stage 3 task 1: a target focus (an effect stage in front) ----
+const mitStufe = (extra = {}) => ({ gruppen: [], returns: [], spuren: [{
+  id: 's1', nr: 1, name: 'Lead', art: 'instrument', geraet: { art: 'intern', name: 'bk', graph: 'synth-poly', parameter: {} },
+  inserts: [{ id: 'i7', art: 'komp', slot: 3, an: true, werte: {} }, { id: 'h1', art: 'host', slot: 1, an: true, werte: {} }], ...extra,
+}] });
+
+test('target focus: a stage puts its rows on the knobs of a following place in order; the state names it; other places stay', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: mitStufe() } });
+  await x.lern.ersetze(1, [{ pfad: 'erz/5/bk/9', kanal: 1, nr: 1 }]);
+  const a = await x.fokus({ ziel: 'ins:i7' });
+  assert.equal(a.code, 200);
+  const f = a.j.fokus;
+  assert.deepEqual([f.ziel, f.ziel_name, f.basis, f.graph], ['ins:i7', 'Compressor · Lead', 'ins/komp/3/', 'stufe:komp']);
+  assert.equal(f.zeilen[0], 'ins/komp/3/schwelle');
+  assert.ok(f.zeilen.length <= 8);
+  const e = x.lern.speicher.lies().zuordnungen.filter((z) => z.platz === 2 && z.pfad.startsWith('ins/')).sort((p, q) => p.nr - q.nr);
+  assert.deepEqual(e.map((z) => z.pfad), f.zeilen, 'Enc 1.. drive the rows in order');
+  assert.ok(e.every((z) => z.kanal === 0));
+  assert.deepEqual(x.ziele(1), ['erz/5/bk/9'], 'the place that does not follow is never touched');
+  assert.equal(a.j.plaetze[1].preset, 'bank');
+});
+
+test('target focus: keys stay; a gone stage and a host stage give the reason and clear the knobs', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: mitStufe() } });
+  const vorher = (await x.fokus({ spur_id: 's1' })).j.tasten;
+  const nach = (await x.fokus({ ziel: 'ins:i7' })).j.tasten;
+  assert.deepEqual(nach, vorher, 'the key target is the one before');
+  assert.equal(x.tastenArm.spur(), 's1');
+  const n = x.ziele(2).filter((p) => p.startsWith('ins/')).length;
+  assert.equal(n, 8);
+  assert.deepEqual((await x.fokus({ ziel: 'ins:nope' })).j.fokus, { graph: null, basis: null, grund: 'ziel_weg' }, 'a gone target is not presented as in front');
+  assert.deepEqual(x.ziele(2), [], 'and clears the follow entries');
+  await x.fokus({ ziel: 'ins:i7' });
+  assert.deepEqual((await x.fokus({ ziel: 'ins:h1' })).j.fokus, { ziel: 'ins:h1', graph: null, basis: null, grund: 'keine_zeilen' });
+  assert.deepEqual(x.ziele(2), [], 'a host stage has no rows: the knobs drive nothing');
+});
+
+test('target focus: ziel together with spur_id or kanal, or a bad ziel, is 400 and changes nothing', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: mitStufe() } });
+  const schlecht = [{ ziel: 'ins:i7', spur_id: 's1' }, { ziel: 'ins:i7', kanal: 'erz/5' }, { ziel: 5 }, { ziel: '' }];
+  schlecht.push({ ziel: 'fx:3' }, { ziel: 'kanal:erz/5' }, { ziel: 'grp:' });
+  for (const b of schlecht) {
+    const r = await x.fokus(b);
+    assert.deepEqual([r.code, r.j.fehler], [400, 'argument_ungueltig'], JSON.stringify(b));
+  }
+  assert.deepEqual(x.ziele(2), []);
+});
+
+test('target focus: after a stage, a track focus leaves no knob on the stage and writes the same entries as a track focus alone', async (t) => {
+  const alleine = await aufbau(t, { stand: { projekt: mitStufe() } });
+  await alleine.fokus({ spur_id: 's1' });
+  const eintr = (x) => x.lern.speicher.lies().zuordnungen.filter((z) => z.platz === 2).map((z) => [z.pfad, z.kanal, z.nr]).sort();
+  const x = await aufbau(t, { stand: { projekt: mitStufe() } });
+  await x.fokus({ ziel: 'ins:i7' });
+  assert.ok(x.ziele(2).some((p) => p.startsWith('ins/')));
+  await x.fokus({ spur_id: 's1' });
+  assert.deepEqual(x.ziele(2).filter((p) => p.startsWith('ins/')), []);
+  assert.deepEqual(eintr(x), eintr(alleine));
+});
+
+test('target focus: an insert knob learned by hand survives a track focus; a short stage leaves no bk row of the track before', async (t) => {
+  const proj = mitStufe(); proj.spuren[0].inserts.push({ id: 'i8', art: 'lim', slot: 4, an: true, werte: {} });
+  const x = await aufbau(t, { stand: { projekt: proj } });
+  await x.fokus({ spur_id: 's1' });
+  assert.ok(x.ziele(2).some((p) => p.includes('/bk/')), 'the track focus drives bk rows');
+  await x.lern.ersetze(2, [], 'bk');   // no-op, keeps the table
+  const frei = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].find((n) => !x.lern.speicher.lies().zuordnungen.some((z) => z.platz === 2 && z.nr === n && z.kanal === 0)) ?? 100;
+  x.lern.speicher.zuordne({ pfad: 'ins/komp/3/ratio', kanal: 0, nr: 100 + frei, platz: 2 });
+  await x.fokus({ spur_id: 's1', ziel: undefined });
+  await x.fokus({ ziel: 'ins:i8' });
+  const k = x.ziele(2);
+  assert.deepEqual(k.filter((p) => p.includes('/bk/')), [], 'no bk row of the track stays on a stage focus');
+  assert.ok(k.includes('ins/komp/3/ratio'), 'the hand-learned insert knob stays');
+  await x.fokus({ spur_id: 's1' });
+  assert.ok(x.ziele(2).includes('ins/komp/3/ratio'), 'and survives the next track focus');
+});
+
+// ---- stage 3 task 8: a group, a return or the master in front ----
+const mitStreifen = () => ({ ...mitStufe(), master: { fader_db: 0 }, gruppen: [{ id: 'g1', nr: 2, name: 'Drums' }],
+  returns: [{ id: 'r1', nr: 1, name: 'Rev A', hall: { an: true } }] });
+const stripZiele = (x, platz) => x.ziele(platz).filter((p) => /^(grp|ret)\//.test(p) || p === 'pm/fader');
+
+test('strip focus: a return puts Hall front and level on the knobs; a group then the master replace exactly what the pass before wrote', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: mitStreifen() } });
+  const a = await x.fokus({ ziel: 'ret:r1' });
+  assert.equal(a.code, 200);
+  const f = a.j.fokus;
+  assert.deepEqual([f.ziel, f.ziel_name, f.basis, f.graph], ['ret:r1', 'Return Rev A', 'ret/1/', 'strip:ret:hall']);
+  assert.deepEqual(stripZiele(x, 2), [...f.zeilen].sort());
+  assert.deepEqual(f.zeilen, ['ret/1/hall/groesse', 'ret/1/hall/decay', 'ret/1/hall/highcut', 'ret/1/hall/pre', 'ret/1/fader']);
+  await x.fokus({ ziel: 'grp:g1' });
+  assert.deepEqual(stripZiele(x, 2), ['grp/2/fader', 'grp/2/send/1'], 'the return rows are gone');
+  await x.fokus({ ziel: 'master' });
+  assert.deepEqual(stripZiele(x, 2), ['pm/fader'], 'the group rows are gone');
+  await x.fokus({ spur_id: 's1' });
+  assert.deepEqual(stripZiele(x, 2), [], 'a track focus clears the strip rows too');
+});
+
+test('strip focus: a strip entry learned by hand on another source stays, the keys stay, a place that does not follow is untouched', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: mitStreifen() } });
+  await x.lern.ersetze(1, [{ pfad: 'ret/1/fader', kanal: 1, nr: 1 }]);   // place 1 does not follow
+  x.lern.speicher.zuordne({ pfad: 'grp/2/send/1', kanal: 0, nr: 120, platz: 2 });   // learned by hand on a control the follow does not drive
+  const vorher = (await x.fokus({ spur_id: 's1' })).j.tasten;
+  await x.fokus({ ziel: 'ret:r1' });
+  assert.deepEqual((await x.get('/controller/fokus')).j.tasten, vorher);
+  assert.deepEqual(x.ziele(1), ['ret/1/fader']);
+  assert.ok(x.ziele(2).includes('grp/2/send/1'));
+  await x.fokus({ ziel: 'master' });
+  assert.ok(x.ziele(2).includes('grp/2/send/1'), 'the hand entry survives the next strip focus');
+  assert.ok(!x.ziele(2).includes('ret/1/hall/decay'));
+  assert.deepEqual(x.ziele(1), ['ret/1/fader']);
+});
+
+test('strip focus: a hand entry survives a pass whatever its source or target is (not only the follow\'s own entries go)', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: mitStreifen() } });
+  const von = (pfad) => x.lern.speicher.lies().zuordnungen.find((z) => z.platz === 2 && z.pfad === pfad);
+  await x.fokus({ ziel: 'ret:r1' });
+  const fader = von('ret/1/fader'), decay = von('ret/1/hall/decay');
+  // learned by hand on another knob: replaces the follow's entry on the same target; the next pass must not take it away
+  x.lern.speicher.zuordne({ pfad: 'ret/1/fader', kanal: 0, nr: 120, platz: 2 });
+  await x.fokus({ ziel: 'master' });
+  assert.ok(x.ziele(2).includes('ret/1/fader'), 'the hand entry on the target the follow once wrote stays');
+  // learned by hand on a source the follow drives (an encoder of the model): the follow does not take it, its own entry on that source collides
+  await x.fokus({ spur_id: 's1' });
+  x.lern.speicher.zuordne({ pfad: 'pm/fader', kanal: decay.kanal, nr: decay.nr, platz: 2 });
+  await x.fokus({ ziel: 'ret:r1' });
+  assert.ok(x.ziele(2).includes('pm/fader') && !x.ziele(2).includes('ret/1/hall/decay'), 'the hand entry holds its source');
+  await x.fokus({ spur_id: 's1' });
+  assert.ok(x.ziele(2).includes('pm/fader'), 'and survives the next track focus');
+  assert.ok(fader.nr !== 120);
+});
+
+test('strip focus: a gone group gives ziel_weg, names no target and clears the knobs; a hand entry stays', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: mitStreifen() } });
+  await x.fokus({ ziel: 'grp:g1' });
+  x.lern.speicher.zuordne({ pfad: 'deck/1/fader', kanal: 0, nr: 120, platz: 2 });
+  assert.deepEqual((await x.fokus({ ziel: 'grp:nope' })).j.fokus, { graph: null, basis: null, grund: 'ziel_weg' });
+  assert.deepEqual(x.ziele(2), ['deck/1/fader']);
+});
+
+// ---- stage 3 task 14: a mapping saved per effect kind ----
+const zweiKomp = () => { const p = mitStufe(); p.spuren[0].inserts.push({ id: 'i8', art: 'komp', slot: 5, an: true, werte: {} }); return p; };
+const enc = (n) => KATALOG.find((k) => k.id === 'lc3').regler.find((r) => r.name === `Enc ${n}`);
+const FELDER = ['schwelle', 'ratio', 'knie', 'attack', 'release', 'makeup', 'mix', 'schp'];
+
+test('kind mapping: SAVE on a compressor stores knob numbers under stufe:komp; every other compressor in front uses it', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: zweiKomp() } });
+  await x.fokus({ ziel: 'ins:i7' });
+  x.lern.speicher.zuordne({ pfad: 'ins/komp/3/makeup', kanal: 0, nr: enc(3).nr, platz: 2 });   // Enc 3 drives makeup (field 6)
+  const r = await x.post('/controller/presets/speichern', { platz: 2, art: 'instrument' });
+  assert.equal(r.code, 200);
+  assert.deepEqual([r.j.preset.id, r.j.preset.graph, r.j.preset.name], ['nutzer:lc3/stufe-komp', 'stufe:komp', 'Compressor']);
+  const datei = JSON.parse(fs.readFileSync(path.join(x.d, 'controller', 'presets', 'lc3', 'stufe-komp.json'), 'utf8'));
+  assert.ok(datei.eintraege.some((e) => e.regler === 'Enc 3' && e.knopf === FELDER.indexOf('makeup') + 1));
+  const a = await x.fokus({ ziel: 'ins:i8' });
+  assert.equal(a.j.plaetze[1].preset, 'nutzer:lc3/stufe-komp');
+  const z = x.lern.speicher.lies().zuordnungen.filter((q) => q.platz === 2 && q.pfad.startsWith('ins/'));
+  assert.equal(z.find((q) => q.nr === enc(3).nr).pfad, 'ins/komp/5/makeup');
+  assert.ok(z.every((q) => q.pfad.startsWith('ins/komp/5/')), 'nothing of the slot before is left');
+  const l = await x.post('/controller/presets/laden', { platz: 2, id: 'nutzer:lc3/stufe-komp' });
+  assert.equal(l.code, 200, 'LOAD accepts the preset when the kind in front matches');
+  await x.fokus({ spur_id: 's1' });
+  assert.deepEqual(x.ziele(2).filter((p) => p.startsWith('ins/')), []);
+});
+
+test('kind mapping: a stage of another kind does not use it; no mapping means the front rows in order', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: zweiKomp() } });
+  x.werkPreset('lc3', 'stufe-eq', { schema: 1, name: 'EQ', modell: 'lc3', art: 'instrument', graph: 'stufe:eq', eintraege: [{ regler: 'Enc 1', knopf: 3 }] });
+  const a = await x.fokus({ ziel: 'ins:i7' });
+  assert.equal(a.j.plaetze[1].preset, 'bank');
+  assert.equal(x.lern.speicher.lies().zuordnungen.find((q) => q.platz === 2 && q.nr === enc(1).nr).pfad, 'ins/komp/3/schwelle');
+});
+
+test('kind mapping: a field the rack or a lane drives is skipped, and a preset of a Baukasten graph name resolves its knob numbers on the stage', async (t) => {
+  const p = mitStufe(); p.spuren[0].automation = [{ ziel: 'insert.i7.makeup', punkte: [] }];
+  p.spuren[0].inserts.push({ id: 'b9', art: 'bk', slot: 2, graph: 'fx-x', an: true, werte: {} });
+  const x = await aufbau(t, { stand: { projekt: p } });
+  x.werkPreset('lc3', 'stufe-komp', { schema: 1, name: 'Compressor', modell: 'lc3', art: 'instrument', graph: 'stufe:komp',
+    eintraege: [{ regler: 'Enc 1', knopf: 6 }, { regler: 'Enc 2', knopf: 1 }] });
+  x.werkPreset('lc3', 'fx-x', { schema: 1, name: 'fx-x', modell: 'lc3', art: 'instrument', graph: 'fx-x', eintraege: [{ regler: 'Enc 1', knopf: 12 }] });
+  await x.fokus({ ziel: 'ins:i7' });
+  const komp = x.lern.speicher.lies().zuordnungen.filter((q) => q.platz === 2 && q.pfad.startsWith('ins/'));
+  assert.deepEqual(komp.map((q) => q.pfad), ['ins/komp/3/schwelle'], 'makeup is on a lane: left out');
+  await x.fokus({ ziel: 'ins:b9' });
+  assert.deepEqual(x.ziele(2).filter((q) => q.startsWith('ins/')), ['ins/bk/2/k12']);
+});
+
+// ---- stage 3 task 16: FX3, FX4 and the live MASTER in front ----
+const masterZiele = (x, platz) => x.ziele(platz).filter((p) => p.startsWith('master/'));
+
+test('live focus: FX3 and FX4 give the base of their send graph like a channel; a deck channel is as before', async (t) => {
+  const x = await aufbau(t, { stand: { geladen: { 'erz/5': 'synth-poly', 'fx/3': 'synth-poly', 'fx/4': 'bass-mono' } } });
+  const a = await x.fokus({ kanal: 'fx/3' });
+  assert.equal(a.code, 200);
+  assert.deepEqual(a.j.fokus, { kanal: 'fx/3', graph: 'synth-poly', basis: 'fx/3/bk/' });
+  assert.ok(x.ziele(2).length > 0 && x.ziele(2).every((p) => p.startsWith('fx/3/bk/')), `rows on the base: ${x.ziele(2)}`);
+  assert.deepEqual((await x.fokus({ kanal: 'fx/4' })).j.fokus, { kanal: 'fx/4', graph: 'bass-mono', basis: 'fx/4/bk/' });
+  assert.ok(x.ziele(2).every((p) => p.startsWith('fx/4/bk/')), 'the FX3 rows are gone');
+  assert.deepEqual((await x.fokus({ kanal: 'erz/5' })).j.fokus, { kanal: 'erz/5', graph: 'synth-poly', basis: 'erz/5/bk/' });
+  assert.ok(x.ziele(2).every((p) => p.startsWith('erz/5/bk/')));
+});
+
+test('live focus: FX3 without a loaded graph gives kein_graph', async (t) => {
+  const x = await aufbau(t);
+  assert.deepEqual((await x.fokus({ kanal: 'fx/3' })).j.fokus, { kanal: 'fx/3', graph: null, basis: null, grund: 'kein_graph' });
+});
+
+test('live focus: the master puts level and glue on Enc 1 and 2, its effect knobs after them; the next focus takes them away', async (t) => {
+  const x = await aufbau(t);   // no graph on the master: level and glue only
+  const a = await x.fokus({ kanal: 'master' });
+  assert.equal(a.code, 200);
+  assert.deepEqual([a.j.fokus.kanal, a.j.fokus.ziel_name, a.j.fokus.zeilen], ['master', 'Master', ['master/pegel', 'master/kleber']]);
+  const z = x.lern.speicher.lies().zuordnungen.filter((q) => q.platz === 2);
+  assert.deepEqual(z.map((q) => q.pfad).sort(), ['master/kleber', 'master/pegel']);
+  assert.deepEqual([z.find((q) => q.pfad === 'master/pegel').nr, z.find((q) => q.pfad === 'master/kleber').nr].map((n) => n < 20), [true, true]);
+  await x.fokus({ kanal: 'erz/5' });
+  assert.deepEqual(masterZiele(x, 2), [], 'level and glue leave the knobs');
+  assert.ok(x.ziele(2).every((p) => p.startsWith('erz/5/bk/')), 'and the channel took them');
+});
+
+test('live focus: the master with an effect graph adds up to four of its front knobs in card order', async (t) => {
+  // the front knobs come from the installed graph and its panel: a graph folder of this test alone, filled from the repository (a runner has none installed)
+  const ord = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-folgen-bk-')), quelle = path.join(import.meta.dirname, '..', '..', 'instruments', 'modular_dsp');
+  fs.mkdirSync(path.join(ord, 'panels'));
+  fs.copyFileSync(path.join(quelle, 'demos', 'synth-poly.json'), path.join(ord, 'synth-poly.json'));
+  fs.copyFileSync(path.join(quelle, 'paneele', 'synth-poly.json'), path.join(ord, 'panels', 'synth-poly.json'));
+  const vorher = process.env.CYPHERDJ_BK_ORDNER;
+  process.env.CYPHERDJ_BK_ORDNER = ord;
+  t.after(() => { if (vorher === undefined) delete process.env.CYPHERDJ_BK_ORDNER; else process.env.CYPHERDJ_BK_ORDNER = vorher; fs.rmSync(ord, { recursive: true, force: true }); });
+  const x = await aufbau(t, { stand: { geladen: { master: 'synth-poly' } } });
+  const f = (await x.fokus({ kanal: 'master' })).j.fokus;
+  assert.deepEqual(f.zeilen.slice(0, 2), ['master/pegel', 'master/kleber']);
+  assert.ok(f.zeilen.length > 2 && f.zeilen.length <= 6, JSON.stringify(f.zeilen));
+  assert.ok(f.zeilen.slice(2).every((p) => /^master\/bk\/[1-9][0-9]*$/.test(p)), JSON.stringify(f.zeilen));
+  assert.deepEqual(x.ziele(2), [...f.zeilen].sort());
+});
+
+test('live focus: a hand entry on the master stays; only the exact text master is a target; a place that does not follow is untouched', async (t) => {
+  const x = await aufbau(t);
+  await x.lern.ersetze(1, [{ pfad: 'master/pegel', kanal: 1, nr: 1 }]);   // place 1 does not follow
+  x.lern.speicher.zuordne({ pfad: 'master/pfl', kanal: 0, nr: 120, platz: 2, art: 'taste' });
+  await x.fokus({ kanal: 'master' });
+  await x.fokus({ kanal: 'erz/5' });
+  assert.deepEqual(x.ziele(1), ['master/pegel']);
+  assert.ok(x.ziele(2).includes('master/pfl'));
+  for (const b of [{ kanal: 'masterx' }, { kanal: 'Master' }]) assert.equal((await x.fokus(b)).code, 400, JSON.stringify(b));
+});
+
+// ---- dock stage 3 fix round: one rule for what FOLLOW wrote ----
+const mitAllem = () => { const p = mitStreifen(); p.spuren[0].inserts.push({ id: 'i8', art: 'lim', slot: 4, an: true, werte: {} }); return p; };
+const ARTEN = { synth: { spur_id: 's1' }, komp: { ziel: 'ins:i7' }, lim: { ziel: 'ins:i8' }, grp: { ziel: 'grp:g1' }, ret: { ziel: 'ret:r1' }, projmaster: { ziel: 'master' },
+  livemaster: { kanal: 'master' }, kanal: { kanal: 'erz/5' } };
+const LAYOUTS = { lpd8: (k) => { k.midi.port = 'Midi-Bridge:Other: MIDI 1 (capture)'; k.controller = [{ platz: 2, port: LPD, folgen: true }]; }, lpd8p1: (k) => { k.midi.folgen = true; k.controller = []; }, lc3: undefined };
+const tabelle = (x, platz = 2) => x.lern.speicher.lies().zuordnungen.filter((z) => z.platz === platz).map((z) => [z.pfad, z.kanal, z.nr, z.typ ?? 'cc']).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+
+for (const [layout, konfig] of Object.entries(LAYOUTS)) {
+  test(`fix 1 (${layout}): whatever kind was in front before, the next focus leaves exactly its own entries on the knobs (every ordered pair of kinds)`, async (t) => {
+    const allein = {};
+    for (const [name, b] of Object.entries(ARTEN)) {
+      const y = await aufbau(t, { stand: { projekt: mitAllem() }, konfig });
+      await y.fokus(b);
+      allein[name] = tabelle(y, layout === 'lpd8p1' ? 1 : 2);
+    }
+    const x = await aufbau(t, { stand: { projekt: mitAllem() }, konfig });
+    for (const [a, ba] of Object.entries(ARTEN)) for (const [b, bb] of Object.entries(ARTEN)) {
+      if (a === b) continue;
+      await x.fokus(ba);
+      await x.fokus(bb);
+      assert.deepEqual(tabelle(x, layout === 'lpd8p1' ? 1 : 2), allein[b], `${a} then ${b}`);
+    }
+  });
+}
+
+test('fix 1: a short stage in front takes the synth rows off the knobs it does not use, and a hand-learned entry on a knob of the layout stays', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: mitAllem() }, konfig: LAYOUTS.lpd8 });
+  await x.fokus({ spur_id: 's1' });
+  assert.equal(x.ziele(2).filter((p) => p.startsWith('spur/1/bk/')).length, 8);
+  await x.fokus({ ziel: 'ins:i8' });
+  assert.deepEqual(x.ziele(2).filter((p) => !p.startsWith('ins/lim/')), [], 'the knobs beyond the rows drive nothing');
+  x.lern.speicher.zuordne({ pfad: 'deck/1/fader', kanal: 0, nr: 5, platz: 2 });   // by hand
+  await x.fokus({ ziel: 'master' });
+  assert.ok(x.ziele(2).includes('deck/1/fader'));
+});
+
+test('fix 3: an effect removed from the project while in front: the next pass clears the knobs and the answer names no target; undo brings both back', async (t) => {
+  const proj = mitAllem();
+  const x = await aufbau(t, { stand: { projekt: proj } });
+  const a = await x.fokus({ ziel: 'ins:i7' });
+  assert.equal(a.j.fokus.ziel, 'ins:i7');
+  assert.equal(x.ziele(2).length, 8);
+  const weg = proj.spuren[0].inserts.splice(0, 1);   // the stage is deleted
+  await x.cb.anstoss();
+  const f = (await x.get('/controller/fokus')).j.fokus;
+  assert.deepEqual(f, { graph: null, basis: null, grund: 'ziel_weg' });
+  assert.deepEqual(x.ziele(2), []);
+  assert.equal(x.fokusEreignisse().at(-1).f.fokus.ziel, undefined, 'the event says the same');
+  proj.spuren[0].inserts.unshift(...weg);   // undo
+  await x.cb.anstoss();
+  assert.equal((await x.get('/controller/fokus')).j.fokus.ziel, 'ins:i7');
+  assert.equal(x.ziele(2).length, 8);
+});
+
+test('fix 2: a kit track (kein_bk) after an effect in front clears the knobs; the keys follow as before', async (t) => {
+  const proj = mitAllem();
+  proj.spuren.push({ id: 'k1', nr: 20, name: 'Kit', art: 'instrument', geraet: { art: 'intern', name: 'kit', kit: 'k' } });
+  const x = await aufbau(t, { stand: { projekt: proj }, konfig: LAYOUTS.lpd8 });
+  await x.fokus({ ziel: 'ins:i7' });
+  assert.equal(x.ziele(2).length, 8);
+  x.lern.speicher.zuordne({ pfad: 'deck/1/fader', kanal: 0, nr: 120, platz: 2 });
+  const f = (await x.fokus({ spur_id: 'k1' })).j.fokus;
+  assert.equal(f.grund, 'kein_bk');
+  assert.deepEqual(x.ziele(2), ['deck/1/fader']);
+});
+
+// ---- point A: what the follow wrote survives a restart of the page server ----
+const gedaechtnisDatei = (x) => path.join(x.ordner, 'folgen-geschrieben.state');
+
+test('restart: the strip rows of the card before go when the next card comes in front after a restart (master, group, return)', async (t) => {
+  for (const [vorher, danach, bleibtNicht] of [[{ ziel: 'master' }, { ziel: 'ins:i7' }, 'pm/fader'], [{ ziel: 'grp:g1' }, { ziel: 'ins:i7' }, 'grp/2/fader'],
+    [{ ziel: 'ret:r1' }, { ziel: 'grp:g1' }, 'ret/1/fader']]) {
+    const x = await aufbau(t, { stand: { projekt: mitStreifen() } });
+    await x.fokus(vorher);
+    assert.ok(x.ziele(2).includes(bleibtNicht), `${bleibtNicht} is on the knobs`);
+    const y = await x.neustart();
+    assert.equal((await y.get('/controller/fokus')).j.fokus, null, 'the new process knows no focus');
+    const r = await y.fokus(danach);
+    assert.equal(r.code, 200);
+    assert.ok(!x.ziele(2).includes(bleibtNicht), `${bleibtNicht} is gone after the restart and the next focus`);
+    assert.ok(x.ziele(2).length > 0 && x.ziele(2).every((p) => r.j.fokus.zeilen.includes(p)), 'only the rows of the new card are on the knobs');
+  }
+});
+
+test('restart: a return with its hall rows, then a restart, then a synth track: no ret/ row stays and the synth gets its rows', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: mitStreifen() } });
+  await x.fokus({ ziel: 'ret:r1' });
+  const y = await x.neustart();
+  await y.fokus({ spur_id: 's1' });
+  assert.deepEqual(stripZiele(x, 2), []);
+  const allein = await aufbau(t, { stand: { projekt: mitStreifen() } });
+  await allein.fokus({ spur_id: 's1' });
+  assert.ok(allein.ziele(2).length > 0);
+  assert.deepEqual(x.ziele(2), allein.ziele(2), 'the same rows as a track focus without any card before');
+});
+
+test('restart: a hand-learned entry survives the restart and every focus change after it', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: mitStreifen() } });
+  await x.fokus({ ziel: 'ret:r1' });
+  x.lern.speicher.zuordne({ pfad: 'grp/2/send/1', kanal: 0, nr: 120, platz: 2 });   // by hand, on a control the follow does not drive
+  const y = await x.neustart();
+  for (const b of [{ ziel: 'master' }, { ziel: 'grp:g1' }, { spur_id: 's1' }]) {
+    await y.fokus(b);
+    assert.ok(x.ziele(2).includes('grp/2/send/1'), `survives ${JSON.stringify(b)}`);
+  }
+  assert.ok(!x.ziele(2).includes('ret/1/fader'));
+});
+
+test('restart: the memory is a file next to the learn tables; the tables themselves carry no mark and keep their format', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: mitStreifen() } });
+  assert.equal(fs.existsSync(gedaechtnisDatei(x)), false, 'nothing written before the first run');
+  await x.fokus({ ziel: 'ret:r1' });
+  const m = JSON.parse(fs.readFileSync(gedaechtnisDatei(x), 'utf8'));
+  assert.equal(m.version, 1);
+  assert.deepEqual(m.plaetze['2'].map((z) => z.pfad).sort(), x.ziele(2));
+  const tab = JSON.parse(fs.readFileSync(path.join(x.ordner, 'lernen-2.json'), 'utf8'));
+  for (const e of tab.eintraege) assert.deepEqual(Object.keys(e).sort(), ['art', 'nachricht', 'ziel'], 'an entry has the keys it always had');
+  assert.deepEqual(fs.readdirSync(x.ordner).filter((n) => n.endsWith('.teil')), [], 'no temp file left behind');
+  await x.fokus({ ziel: 'master' });
+  assert.deepEqual(JSON.parse(fs.readFileSync(gedaechtnisDatei(x), 'utf8')).plaetze['2'].map((z) => z.pfad), ['pm/fader'], 'the memory follows the last run');
+  await x.fokus({ spur_id: 's1' });
+  await x.fokus({ ziel: 'master' });
+  await x.fokus({ kanal: 'erz/7' });   // a focus without rows clears the knobs and the memory entry of the place
+  assert.deepEqual(x.ziele(2).filter((p) => p === 'pm/fader'), []);
+});
+
+test('restart: a damaged or foreign memory file is ignored (nothing breaks, nothing is deleted) and replaced at the next run', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: mitStreifen() } });
+  fs.mkdirSync(x.ordner, { recursive: true });
+  for (const kaputt of ['{not json', '{"version":2,"plaetze":{}}', '{"version":1,"plaetze":{"2":[{"pfad":5}]}}', '[]']) {
+    fs.writeFileSync(gedaechtnisDatei(x), kaputt);
+    const y = await x.neustart();
+    assert.equal((await y.fokus({ ziel: 'ret:r1' })).code, 200, kaputt);
+    assert.ok(x.ziele(2).includes('ret/1/fader'));
+    assert.equal(JSON.parse(fs.readFileSync(gedaechtnisDatei(x), 'utf8')).version, 1, 'rewritten in the known shape');
+    await y.fokus({ ziel: 'master' });
+  }
+});
+
+test('restart: a preset loaded over the route is in the memory file too (fest: nothing is the follow\'s any more; instrument: the rows it wrote)', async (t) => {
+  // fest preset: the whole table, follow rows included, is the person's own after loading; a restart and a focus change must not take it away
+  const x = await aufbau(t, { stand: { projekt: mitStreifen() } });
+  await x.fokus({ ziel: 'ret:r1' });
+  assert.ok(x.ziele(2).includes('ret/1/fader'));
+  const s = await x.post('/controller/presets/speichern', { platz: 2, art: 'fest', name: 'mine' });
+  assert.equal(s.code, 200);
+  const l = await x.post('/controller/presets/laden', { platz: 2, id: s.j.preset.id });
+  assert.equal(l.code, 200);
+  assert.equal((JSON.parse(fs.readFileSync(gedaechtnisDatei(x), 'utf8')).plaetze ?? {})['2'], undefined, 'the file no longer lists the loaded table as the follow\'s');
+  const y = await x.neustart();
+  await y.fokus({ ziel: 'master' });
+  assert.ok(x.ziele(2).includes('ret/1/fader'), 'the loaded hand-owned row survives restart and focus change');
+});
+
+// ---- point 1: an LPD8 pad of a preset drives its target in every program ----
+test('lpd8 pads: following a synth whose preset has a pad puts the pad on the track row in all four programs; the next card takes all four away, a hand entry stays', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: mitAllem() }, konfig: LAYOUTS.lpd8 });
+  x.werkPreset('lpd8', 'synth-poly', { schema: 1, name: 'synth-poly', modell: 'lpd8', art: 'instrument', graph: 'synth-poly', eintraege: [{ regler: 'K1', knopf: 1 }, { regler: 'Pad 3', knopf: 9, stufen: 3 }] });
+  await x.fokus({ spur_id: 's1' });
+  const pad = x.lern.speicher.lies().zuordnungen.filter((z) => z.platz === 2 && z.pfad === 'spur/1/bk/9');
+  assert.deepEqual(pad.map((z) => [z.kanal, z.nr, z.typ, z.art, z.stufen]).sort(), [[1, 38, 'note', 'taste', 3], [2, 42, 'note', 'taste', 3], [3, 64, 'note', 'taste', 3], [4, 40, 'note', 'taste', 3]]);
+  assert.equal(x.ziele(2).filter((p) => p === 'spur/1/bk/1').length, 1, 'the knob is one entry');
+  const roh = JSON.parse(fs.readFileSync(path.join(x.ordner, 'lernen-2.json'), 'utf8'));
+  assert.equal(roh.eintraege.filter((e) => e.ziel === 'spur/1/bk/9').length, 4, 'four entries in the file, the format as before');
+  x.lern.speicher.zuordne({ pfad: 'deck/1/pfl', kanal: 9, nr: 99, platz: 2, typ: 'note', art: 'taste' });   // by hand
+  await x.fokus({ ziel: 'master' });
+  assert.deepEqual(x.ziele(2).filter((p) => p.startsWith('spur/1/bk/')), [], 'all four pad entries and the knob went');
+  assert.ok(x.ziele(2).includes('deck/1/pfl'), 'the hand entry stays');
+  await x.fokus({ spur_id: 's1' });
+  assert.equal(x.lern.speicher.lies().zuordnungen.filter((z) => z.platz === 2 && z.pfad === 'spur/1/bk/9').length, 4, 'and they come back');
+  const y = await x.neustart();   // a restart in between: the same four are taken away
+  await y.fokus({ ziel: 'master' });
+  assert.deepEqual(x.ziele(2).filter((p) => p.startsWith('spur/1/bk/')), []);
 });

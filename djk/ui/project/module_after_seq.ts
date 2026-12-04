@@ -34,7 +34,8 @@ export class NachSeqFehler extends Error {
 const NAME_MAX = 80;
 
 // a track that can come along: an instrument track with an internal device (Baukasten, kit, RB-338)
-const grundOhne = (s: Spur): string | null => (s.art !== 'instrument' ? 'audio track' : s.geraet?.art !== 'intern' ? 'host, plugin or rack instrument' : null);
+const grundOhne = (s: Spur): string | null => (s.mzellen ? 'groove machine track: TO DECK is the way for a machine'
+  : s.art !== 'instrument' ? 'audio track' : s.geraet?.art !== 'intern' ? 'host, plugin or rack instrument' : null);
 const ersterMidi = (s: Spur): MidiClip | undefined => s.clips.find((c): c is MidiClip => c.art === 'midi');
 const kettenLanen = (x: { automation?: { ziel: string }[] }): number => (x.automation ?? []).filter((l) => istKettenZiel(l.ziel)).length;
 

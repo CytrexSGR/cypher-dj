@@ -4,7 +4,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stapel } from './support/media_library.mjs';
 import { innen } from './support/inside.mjs';
-import { bis, anKern, warte } from './support/proj_stack.mjs';
+import { bis as bisKurz, anKern, warte } from './support/proj_stack.mjs';
+
+// Waits for the CONDITION; the cap only bounds a real hang (a loaded runner starves the stand-in core for seconds). Receipts: the end status, not the 400 ms default wait.
+const bis = (f, ms = 30000) => bisKurz(f, ms);
+const ende = (ctx, id) => ctx.warteQuittung(id, undefined, true, 30000);
 
 test('S1 Haken ereignis (Spec 2.10): ein Bereich hört jedes Kern-Ereignis, auch ungedrosselte und nicht durchgereichte, nach dem Stand der Oberfläche', async (t) => {
   const { o } = await stapel(t);
@@ -25,12 +29,12 @@ test('K1 /k/arr/laden trägt nr (Spec 6.1), /zustand/arr meldet nr; Spur-Fader b
   const gehoert = [];
   o.meldeBereich({ name: 'arr', routen: () => [], ereignis: (a, f) => { if (a === '/zustand/arr') gehoert.push(f); } });
   const id = ctx.sende('/k/arr/laden', { quelle: 'andreas', nr: 5 });
-  assert.deepEqual(await ctx.warteQuittung(id), { status: 3, grund: '' });
+  assert.deepEqual(await ende(ctx, id), { status: 3, grund: '' });
   assert.ok(await bis(() => gehoert.some((f) => f.nr === 5)), JSON.stringify(gehoert));
   assert.deepEqual(anKern(log, '/k/arr/laden').at(-1).felder, { id, quelle: 'andreas', nr: 5 });
   const teil = (nach) => ctx.sende('/k/teil', { quelle: 'andreas', plan: '', teil: 0, pfad: 'spur/1/fader', ab_beat: 0, dauer_beats: 0, nach, form: 0, politik: 1, gruppe: '', hoerschein: '' });
-  assert.ok([3, 5].includes((await ctx.warteQuittung(teil(6))).status), '+6 dB angenommen');
-  assert.deepEqual(await ctx.warteQuittung(teil(6.5)), { status: 6, grund: 'ausserhalb_bereich' });
+  assert.ok([3, 5].includes((await ende(ctx, teil(6))).status), '+6 dB angenommen');
+  assert.deepEqual(await ende(ctx, teil(6.5)), { status: 6, grund: 'ausserhalb_bereich' });
 });
 
 test('K1 KI-Spur-Listen (Spec 6.15, 6.22; E-a): E3 P1: nur spur/0 angenommen, spur/1, spur/129 und spur/135 abgelehnt; der KI-Stopp senkt keinen Fader', async (t) => {
@@ -38,13 +42,13 @@ test('K1 KI-Spur-Listen (Spec 6.15, 6.22; E-a): E3 P1: nur spur/0 angenommen, sp
   const ctx = o.bereichKontext();
   const regler = [];
   o.meldeBereich({ name: 'ki', routen: () => [], ereignis: (a, f) => { if (a === '/e/regler' && /\/fader$/.test(String(f.pfad))) regler.push(f); } });
-  const q = async (adresse, felder) => ctx.warteQuittung(ctx.sende(adresse, felder));
+  const q = async (adresse, felder) => ende(ctx, ctx.sende(adresse, felder));
   const ok = (x) => x !== null && ![4, 6, 7, 8].includes(x.status);
   const fahre = async (nach) => {
     for (const pfad of ['deck/2/fader', 'spur/1/fader']) {
       await q('/k/teil', { quelle: 'andreas', plan: '', teil: 0, pfad, ab_beat: 0, dauer_beats: 0, nach, form: 0, politik: 1, gruppe: '', hoerschein: '' });
     }
-    return bis(() => ['deck/2/fader', 'spur/1/fader'].every((p) => regler.some((f) => f.pfad === p && f.wert === nach)), 3000);
+    return bis(() => ['deck/2/fader', 'spur/1/fader'].every((p) => regler.some((f) => f.pfad === p && f.wert === nach)));
   };
   assert.ok(ok(await q('/k/ki/spur', { quelle: 'leitstand', kanaele: 'deck/2' })));
   assert.equal((await q('/k/ki/spur', { quelle: 'andreas', kanaele: 'spur/1' })).status, 6, 'E3 P1: spur/1 abgelehnt wie ein unbekannter Kanal');

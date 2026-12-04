@@ -341,6 +341,8 @@ energy between 300 Hz and 2 kHz. `pegel`: median far below maximum (tails). The 
 
 **Pitfall:** reverb and delay on a bass or sub, or a delay with no filter: the lows pile up.
 
+**More:** to build this sound on a Baukasten chord track by listening to variants, read K24.
+
 ## K16: Detune and width only above the bass
 
 **When:** a lead, pad or stab sounds small, but widening it makes the low end wobble.
@@ -402,6 +404,11 @@ polyphonic one four times a mono voice, and eight voices ran with no room left.
 
 **Vary:** a part that can be a kit or a sample (a hat, a percussion loop) costs less than a synth voice.
 
+**The eight-voice flagships.** `synth-hydra` (FM), `synth-sylphe` (grains) and `synth-phoenix` (resynthesis) are built with eight
+voices. Treat each as at least one polyphonic graph: hold one of them at a time next to the other parts and watch `oszilloskop`
+for click suspects after it comes in. Their device docs measure the cost per block: Hydra 17.2 % of the block period with 16
+voices playing, Sylphe 6.4 % with its grain budget on (11.8 % with it off).
+
 **Check:** `oszilloskop` reports click suspects; a crackle after a change means you went over. `jam {}` lists the tracks and their
 instruments. The human listens for ticks at note starts.
 
@@ -412,8 +419,10 @@ instruments. The human listens for ticks at note starts.
 **When:** "give me a warmer pad", "something like a dark dub bass", or a sound needs a starting point.
 
 **Play:** the path through the tools, one step at a time.
-1. Instruments: `graphen {text: "pad"}`. One-shots and loops: `klaenge`. RB-338 and Surge sounds: `presets_suchen` with a few of its
-   words (`geraet`, `charakter`, `genre`, `energie`, `text`). A word outside the vocabulary returns the allowed ones.
+1. Instruments: `graphen {text: "pad"}`. One-shots and loops: `klaenge`. Presets: `presets_suchen` covers every instrument and
+   effect of the register (Baukasten graphs, the RB-338, the built-in EQ, reverb, saturation and compressor stages), so use it for an effect too: `familie`,
+   `geraet`, `charakter`, `genre`, `energie`, `text`. A word outside the vocabulary returns the allowed ones. `graphen` tells
+   you what an instrument is (`text`); for an effect it gives the name and the knobs only.
 2. `presets_lesen {id}` shows what it sets.
 3. `preset_vorhoeren {id}` plays a short preview on the human's headphones. No audio returns to you, so ask them and report only
    what you measured.
@@ -456,3 +465,149 @@ same sixteen steps change character with a different decay, attack or note lengt
 The human picks by ear.
 
 **Pitfall:** rewriting the notes to fix a sound problem.
+
+## K21: The drive lives inside the instrument
+
+**When:** the human wants a distorted or "electric" sound: a guitar, a lead through an amp, anything heavy.
+
+**Play:** read the instrument's own knobs before you promise a chain. A channel holds exactly one graph, an instrument or an
+effect, never one behind the other. Effects sit on the container strips (`deck/1|2`, `pad/1|2`), on the send returns `fx/3` and
+`fx/4`, on the master sum, and as an insert on `erz/1..3`. A live strudel stream has one send (`send/2`, the hall).
+
+| Want | Graph | Knobs that matter |
+|---|---|---|
+| a distorted lead, the closest thing to an amp | `roehre-lead` | Drive 0 to 30 dB, Cutoff |
+| a folded, gnarly electric tone | `synth-kraken` | West Fold 0 to 36 dB, filter Drive |
+| a glassy digital bell or lead | `fm-glocke`, `fm-lead`, `synth-hydra` | brightness, feedback, chorus |
+| a plucked string | `saite-gitarre` | Decay, Damping, Brightness, Pick position, no drive |
+
+`saite-gitarre` is a clean physical string model and cannot be made to distort. When the human asks for a heavy guitar, say
+plainly what is and is not possible, then take `roehre-lead` and push Drive, with Cutoff around 3.5 kHz for bite.
+
+Studio steps: load the graph with the channel fader closed (`regler erz/<n>/fader` to -60 over a bar), set the knobs
+(`regler erz/<n>/bk/<nr>`, 0 to 1), then open the fader as a ramp over four bars. Load first, knobs second: before the graph
+is on the channel there is nothing for a knob to steer. `graphen` lists the knobs of every instrument.
+
+**Why it works:** distortion is a property of the voice here, not of a pedal after it. Once that is clear, "electric" becomes
+a question of which graph to load, and it is answered in one step instead of three.
+
+**Vary:** real metal is not a louder lead, it is power chords (K22). Drop the register before you drop the drive: a line at g4
+to eb5 through a lot of tube is shrill, the same line at g3 to eb4 is fat.
+
+**Check:** `pegel` on the channel: a driven voice reads high even before the fader. Keep the master under -3 dBFS and put the
+channel 6 to 10 dB under the kick. The human listens for whether it hurts.
+
+**Pitfall:** searching the effect list for a guitar amp. Look for a drive knob on an instrument first; the search for an amp
+costs a round trip.
+
+## K22: Metal is an attack pattern, not a sound
+
+**When:** the human asks for metal, or a distorted line comes back as "that has nothing to do with metal".
+
+**Play:** never write the riff as an even note sequence. Two things carry it, and neither of them is the distortion: the
+choked low notes against the ringing accents, and power chords.
+
+```strudel
+// key: E:minor
+// bars: 2
+// power chords (root and fifth, no third); the low notes choked, the accents ringing
+note(cat(
+  "[e2,b2] ~ [e2,b2] [e2,b2] [e2,b2] ~ [e2,b2] [e2,b2] [e2,b2] ~ [e2,b2] [e2,b2] [g2,d3] ~ [g2,d3] [g2,d3]",
+  "[a2,e3] ~ [a2,e3] [a2,e3] [a2,e3] ~ [a2,e3] [a2,e3] [b2,f#3] ~ [b2,f#3] [b2,f#3] [b2,f#3] ~ [b2,f#3] [b2,f#3]"
+)).velocity("[0.95 0 0.42 0.42 0.95 0 0.42 0.42 0.95 0 0.42 0.42 1 0 0.6 0.6]").clip("[0.85 0 0.13 0.13 0.85 0 0.13 0.13 0.85 0 0.13 0.13 0.9 0 0.55 0.55]")
+```
+
+**Why it works:**
+
+1. **Palm mutes.** The chugs are 0.13 of a step long and quiet; the accents ring at 0.85 and loud. That contrast is the sound
+   of a metal guitar: the chug is the string stopped by the hand, and it is most of what you hear.
+2. **Two guitars.** A second player on the same figure a third above (here `[g2,d3]` against `[e2,b2]`) is the twin-guitar
+   sound of classic heavy metal. It comes from two people playing the same thing, not from the amplifier.
+3. **Power chords, no third.** Root plus fifth only. A third decides major or minor and softens the interval; without it the
+   chord stays hollow and pushes.
+
+**Vary:** the gallop (an eighth then two sixteenths) is the classic rhythm (S15); a straight 16th chug is thrash; half-time
+with long ring is doom. In E minor the bass moves with the riff an octave down, so the two lock instead of adding up.
+
+**Check:** the `chroma` in the master answer of `mischung {takte}` (without `strom`; the stream answer has no `chroma`) should
+show the root and the fifth and almost nothing of the third while the riff plays alone or clearly on top (it is a guess from the
+spectrum of everything that sounds, so read it as a trend). A strong third means you are writing rock.
+
+**Pitfall:** fixing this with more drive. A uniform riff at full drive is not metal, it is a loud synth. And measure after the
+second guitar: two players on one part is a layer, and a layer is what puts the master over -3 dBFS.
+
+## K23: The newer instruments and effects, one line each
+
+**When:** the sound asked for has no obvious graph, or a plain delay, reverb or EQ is not the colour wanted.
+
+**Play:** pick by the musical line, then look the device and its presets up before you load anything:
+`graphen {text: ...}` for instruments, `presets_suchen` for presets and effects (K19). Names, knobs and factory presets come
+from those tools, not from this list.
+
+| Device | Reach for it when |
+|---|---|
+| `synth-phoenix` | a recorded sound should be played on the keys, frozen at one moment, run backwards or morphed into a second sound |
+| `synth-hydra` | electric pianos, bells, FM basses, metallic hits, plucks, brass stabs, organs: six-operator FM |
+| `synth-sylphe` | pads that scan a recording, clouds and shimmers, frozen vowel choirs, noise textures, rhythmic stutters |
+| `takt-stimme` | one sample as a voice with a filter machine, bit reduction, overdrive and three synced LFOs (the voice of the groove box) |
+| `bass-wobble-mod` | a wobble bass: a velocity-scaled LFO and envelope on the cutoff |
+| `fx-fdn` | a reverb of eight delay lines that stays stable at every setting; Decay sets the length, Mod breaks up metallic ringing |
+| `fx-federtank` | a spring reverb whose echoes fall like a chirp, the "boing" of a real spring |
+| `fx-shimmer` | a reverb whose tail climbs: every round trip stacks one more shifted copy (default plus 12 semitones) |
+| `fx-rueckwaerts` | a reverse delay with feedback: the last segment plays backwards, and reversed twice it plays forward again as crystal-like clouds |
+| `fx-multitap` | a tapped delay of up to 64 taps alternating left and right, bunched or spread, swelling or fading |
+| `fx-harmonizer` | a pitch-shifted repeat that climbs or falls by the interval each time |
+| `fx-micropitch` | stereo widening by detune: left shifted down, right up by the same cents, with a slow wobble |
+| `fx-breite` | the stereo image: Width 0 folds to mono, 1 leaves it, 2 doubles the side; then Pan |
+| `fx-kennlinie` | a dynamics curve with a signed slope: compress, flatten, expand, or reverse (louder in, quieter out); no mix knob |
+| `fx-eq4` | a flat-starting four-band utility EQ: low shelf, two bells, high shelf |
+| `fx-eq-pult` | the console colour of a passive tube program EQ: low boost and cut, a high bell, a high cut |
+
+**Why it works:** each line says what the device does to the sound, so the choice is made by the musical need and the
+search only confirms the name.
+
+**Vary:** put a reverb of the list after an echo (K15) instead of a plain `room`; widen with `fx-micropitch` and keep the bass
+mono (K16).
+
+**Check:** the device docs call these sounds not yet judged by ear. After loading, measure with `pegel` and `spektrum`, ask the
+human, and report only what you measured (K19 step 3).
+
+**Pitfall:** loading a flagship on a track that is already full (K18), or widening a bass.
+
+## K24: The dub chord by ear: a build path
+
+**When:** a Baukasten chord track should become a dub chord and you do not know which knob does it.
+
+**Play:** `klang_runde` with `bauweg` runs ten stations in order on the track. Each station offers up to three structural
+changes next to the current sound A, and each answers one musical question. The operation (starting, listening, picking, the
+refusals) is in `djk-production`; this is the musical side.
+
+| Station | The question | Offered |
+|---|---|---|
+| `hohl` | how much low end the chord keeps | a high-pass form, a low cut at 200 Hz, with and without a bell dip |
+| `bits` | how grainy it sounds | 10, 8 or 6 bits |
+| `bandpass` | which filter output feeds the amp | band-pass, more resonance, a cutoff near 450 Hz |
+| `wobble` | an LFO on the cutoff | 0.5, 2 or 6 Hz |
+| `chuff` | noise that gives the echoes a body | 30, 80 or 150 ms |
+| `echo` | the delay after the chord | a free 373 ms at low feedback, a free 264 ms at high feedback, a dotted eighth |
+| `echofilter` | how dark the repeats get | a high cut, a band, a low cut |
+| `raum` | a room after the echo | reverb mix 15, 30 or 45 % |
+| `band` | wobble and grit on the echo | wow, drive, or both |
+| `duck` | the chord steps back for the kick | duck by the kick (needs the kick track) |
+
+Take one station at a time: listen to each place against A (`hoeren`, with compare on a running transport), pick the one that
+serves the groove, or skip the station. Judge by ear, not by the level: a quieter place is offered with its dB difference, and
+quieter is not worse.
+
+**Why it works:** the order is the order of the sound. Thin the chord first, colour it, and only then give it echoes, because
+the echo repeats whatever the chord already is; the room comes after the echo so the repeats get space, and the duck is last
+because it depends on everything before it. Echo and reverb sit as inserts on this track here, not on returns as K15 describes
+them.
+
+**Vary:** a start with the station's id runs it again with new neighbours; skip `bits` and `wobble` for a clean chord.
+
+**Check:** after the last pick `spektrum` shows energy between 300 Hz and 2 kHz, `pegel` median far below
+maximum (tails). The human listens for the echoes going muddy.
+
+**Pitfall:** choosing every station at its strongest: a chord with ten effects stops being a chord. Pick the clearest change
+that serves the groove, and skip a station when nothing helps.

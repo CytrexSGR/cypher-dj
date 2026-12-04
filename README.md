@@ -22,7 +22,7 @@ Built in Germany by Andreas, a DJ, and Cypher, an AI agent (Claude models), sinc
 
 One real-time core in C++ and Rust keeps a single sample clock for everything: the decks, the pattern channels and
 the arrangement. The browser page and the agent sit on the same functions. The agent reaches them through an MCP
-server with 126 tools, so nearly everything you can click, it can do too (a few controls such as the headphone level stay
+server with 131 tools, so nearly everything you can click, it can do too (a few controls such as the headphone level stay
 in your hand), and anything it does shows up on your page. When it
 cannot do something it answers with a reason (for example `sidechain_zyklus` for a sidechain that would depend on
 itself) instead of guessing. When you grab a fader, your
@@ -34,25 +34,27 @@ hand wins over its automation.
 
 | View | What you do there |
 |---|---|
-| DJ | Four places, each empty or a track deck, the Strudel pattern channels, a loop deck, a SEQ pattern deck or the stems of a module; mixer, beat FX, color FX and the Cypher Remix station. A loop deck opens as a pop-up grid over both loop decks, each track with HI MID LOW, COLOR, HALL, DLY and FX 1 2 3 like a mixer channel |
+| DJ | Four places, each empty or a track deck, the Strudel pattern channels (with a large view), a loop deck, a SEQ pattern deck, the stems of a module or a groove machine (RB-338 or TAKT-16); mixer, beat FX, color FX and the Cypher Remix station. A loop deck opens as a pop-up grid over both loop decks, each track with HI MID LOW, COLOR, HALL, DLY and FX 1 2 3 like a mixer channel |
 | STUDIO | A loop workbench: up to eight instrument tracks, a step sequencer with a length, swing and direction per row, and a dock of device cards |
 | PRODUCTION | An arrangement with up to 128 tracks: audio and MIDI clips, piano roll, warp, automation, groups, returns, inserts, export and loudness per track |
 | TRACKER | The same production project as tracker rows: linked patterns, classic effect commands (arpeggio, slides, vibrato, retrigger and more), 8-bit devices, import of ProTracker modules |
 
-**Instruments, effects and hardware** (our own devices built as [Cypher Modular](docs/cypher-modular.md) graphs unless noted; 213
+**Instruments, effects and hardware** (our own devices built as [Cypher Modular](docs/cypher-modular.md) graphs unless noted; 371
 factory presets)
 
 | Kind | Devices |
 |---|---|
-| Synthesizers | Mono Synth, Poly Synth, Neuro Bass, Kraken (semi-modular, with a 16 by 16 patch field), Greif (hybrid wavetable), Band Drive Bass, three wavetable synths (reese, supersaw, choir), Cypher Labor |
-| Drums | Drums 909, Drums 808, Drum Synth (eight synthesised pads), Kick Synth, one-shot drum kits |
+| Synthesizers | Mono Synth, Poly Synth, Neuro Bass, Kraken (semi-modular, with a 16 by 16 patch field), Greif (hybrid wavetable), Hydra (six-operator FM with the 32 DX7 routings), Sylphe (granular, plays a sample file), Phoenix (resynthesis of an analysed sound, also from your own cut), Band Drive Bass, three wavetable synths (reese, supersaw, choir), Cypher Labor |
+| Drums | Drums 909, Drums 808, Drum Synth (eight synthesised pads), Kick Synth, the TAKT voice (sample voice of the TAKT-16 groove machine), one-shot drum kits |
 | 8-bit | an Amiga-style sample voice, chip pulse, triangle and noise |
 | More sources | RB-338 (a 303-style bass, its own engine), a sampler and multisample instrument, two slots of Surge XT, third-party VST3 and LV2 instruments and effects (parameter lanes, MIDI learn, sidechain) |
-| Effects | Cypher EQ, Cypher Hall, Cypher Comp, Cypher Saturation (Rust, also as VST3), a limiter and utility stage, Filterbox, a tempo-synced delay, Cypher Remix, and more effect graphs |
-| Hardware | Traktor Kontrol S8 (both screens drawn by cypher-dj), Maschine MK2 (displays show the knobs), Akai APC20, Novation Launch Control 3, Akai LPD8, any class-compliant MIDI controller |
+| Effects | Cypher EQ, Cypher Hall, Cypher Comp, Cypher Saturation (Rust, also as VST3), a limiter and utility stage, Filterbox, a tempo-synced delay, Cypher Remix, Cypher EQ 4 and EQ Pult, MicroPitch, Harmonizer, Shimmer, FDN, MultiTap, Federtank, Width, Kennlinie, Reverse, and more effect graphs |
+| Hardware | Traktor Kontrol S8 (both screens drawn by cypher-dj), Maschine MK2 (plays the groove machine; displays show the steps or the knobs), Akai APC20, Novation Launch Control 3, Akai LPD8, any class-compliant MIDI controller |
 
 Every device has a front panel with real units and MIDI learn, a device window for a second monitor, and controls
 that are not heard with the current settings are greyed.
+
+Hydra, Sylphe, Phoenix, the newest effects and the groove machines are built and measured (levels, cost, bit-exact bypass) and tested; a person has not yet listened to them.
 
 ## What it can do
 
@@ -64,7 +66,7 @@ for sung audio, freeze, export and loudness per track. Stems of an audio clip on
 and out, overdub for MIDI, takes with comping for audio and for MIDI loop passes, latency compensated. Measured with a software loop and a
 test client, not yet with a real audio interface and keyboard.
 
-**Instruments.** A 303-style bass (RB-338), Cypher Modular (a modular synthesizer with 62 block types, with a mono
+**Instruments.** A 303-style bass (RB-338) and the TAKT-16 groove machine with 16 sample tracks, Cypher Modular (a modular synthesizer with 72 block types, with a mono
 synth, a poly synth, a neuro bass, two drum machines and a filter effect built from it), one-shot drum
 kits and two slots of Surge XT whose patch choice is saved with the project. Every instrument has a front panel with
 real units and MIDI learn (Cypher Modular plates also pick and save presets), which opens enlarged on a device page; a tablet in your home network can show it as a
@@ -89,10 +91,10 @@ return or the master into a new audio track.
 
 **DJ.** Up to four decks with beat grid, hot cues, loops and key lock at any tempo, beat FX and color FX, three live-coded
 pattern channels ([Strudel](https://strudel.cc)) and two loop decks, all on the same clock. The DJ view has four
-places, each empty or showing a track deck, the Strudel channels, a loop deck, a SEQ deck or the stems of a module; the main mixer has four
+places, each empty or showing a track deck, the Strudel channels, a loop deck, a SEQ deck, the stems of a module or a groove machine; the main mixer has four
 channels and each fader belongs to its place (A to D), whatever the place shows. A loop deck has
 four tracks of eight cells that launch on a grid, scenes, slices and a channel strip per track (three-band EQ, COLOR, HALL and DELAY
-sends, keys for the FX units 1 to 3); the Strudel sum can be recorded into a loop track as a cell. The SEQ deck is a pattern sequencer:
+sends, keys for the FX units 1 to 3); the Strudel sum, and the patterns of a SEQ deck or a Strudel place (`LOOP →`, up to 60 seconds), can be recorded into a loop track as a cell. The SEQ deck is a pattern sequencer:
 a pattern plays one instrument, you add lanes of notes, of values per step or of drawn curves on any knob of that
 instrument, in 1/4 to 1/32 per lane. Cypher Remix, a beat-synchronous remix station (build-up and break-down effects,
 a three-band isolator, a pad with roll and drum voices, a release lever), is the third FX unit: every channel strip
@@ -102,9 +104,9 @@ has a key 3 that sends it through the Remix.
 (faders, master, mute, solo, arm, transport, banks of eight tracks). The displays of two devices show cypher-dj
 itself: the two screens of a Traktor Kontrol S8 draw our own pages (a scrolling waveform with hot cue marks, a
 whole-track overview, and the Strudel, loop deck and SEQ deck views), and its touch strips and hot cue pads work the
-DJ view; on a Maschine MK2 the two displays show the names and values of the Cypher Modular knobs its encoders turn,
+DJ view; on a Maschine MK2 the pads play the groove machine and the two displays show its steps, or, after CONTROL, the names and values of the Cypher Modular knobs its encoders turn,
 page by page. Any class-compliant MIDI controller can be learned, up to eight at once. A Novation Launch Control 3 or an Akai LPD8 follows the synth in front
-(the Launch Control 3 with factory programs for every instrument panel), and the keys of a MIDI keyboard play the instrument in front. What is confirmed on
+(factory programs for every instrument panel on the Launch Control 3, for six synths on the LPD8), and in the learn window a control can reach a page target or one of up to eight targets of a macro, and the keys of a MIDI keyboard play the instrument in front. What is confirmed on
 the devices and what is not is listed in [docs/features.md](docs/features.md#hardware-controllers).
 
 <img src="docs/screens/s8-screen.png" alt="A Traktor Kontrol S8 screen as cypher-dj draws it: deck A with tempo, key, bar, loop size, a scrolling waveform, the whole-track overview, eight hot cue keys and the three Strudel channels" width="480"> <img src="docs/screens/maschine-mk2-displays.png" alt="The two Maschine MK2 displays as cypher-dj draws them: channel and instrument name, eight knob names with their values" width="520">
@@ -125,14 +127,14 @@ music. Copy a folder into the skills folder of your agent (for Claude Code `.cla
 | [`djk-jam`](skills/djk-jam/SKILL.md) | jamming in a module with eight tracks and scenes, and turning a take into a song draft |
 | [`djk-production`](skills/djk-production/SKILL.md) | building a track in the arrangement: read, change, play, measure, correct |
 | [`track-analysis`](skills/track-analysis/SKILL.md) | turning a recording into loops, stems and cue points that close cleanly |
-| [`djk-craft`](skills/djk-craft/SKILL.md) | what to play: 142 cards for genres, grooves, bass, chords and melody, sequences, arrangement, motion, sound and mix |
+| [`djk-craft`](skills/djk-craft/SKILL.md) | what to play: 160 cards for genres, grooves, bass, chords and melody, sequences, arrangement, motion, sound and mix |
 | [`djk-measure`](skills/djk-measure/SKILL.md) | which meter answers which question about the sound: peak, loudness, masking, key, pumping, width, reference, and when a reading is stale |
 
 For [Hermes Agent](https://github.com/NousResearch/hermes-agent) there is a ready profile with all six skills and an
 operating manual for the model: [`hermes/`](hermes/README.md).
 
 The full list, our own instruments and effects, what was measured and every known limit:
-[docs/features.md](docs/features.md). More pages: [Production, warp and stems](docs/production.md) ·
+[docs/features.md](docs/features.md). More pages: [First steps](docs/first-steps.md) · [Production, warp and stems](docs/production.md) ·
 [Cypher Modular](docs/cypher-modular.md) · [Track analysis](docs/analysis.md) · [Screenshots](docs/gallery.md)
 
 ## What is coming
@@ -241,7 +243,7 @@ Features with a control in the page:
 - Foreign plugins (VST3, LV2) hosted through Carla in their own processes
 - Plugin parameter learning and panels
 - ANALYZE window (a view of the analysis)
-- FIND SOUND: a variant round to improve a Cypher Modular sound
+- FIND SOUND: a variant round to improve a Cypher Modular sound, or a walk along a build path
 - Jam in STUDIO: Strudel text on a track, rest, scenes, jam log, song draft from a take or a scene order
 - Remix device (graph on the FX 3 insert)
 - Traktor S8 (HID, displays, LEDs, loop deck mode) (its row in the CONTROLLERS list)

@@ -106,6 +106,7 @@ CYPHERDJ_DOCTOR_VENV_PYTHON="$T/py-notorch" run "$T/good" env CYPHERDJ_DOCTOR_VE
 grep -q '^\[NOTE\].*GPU found.*PyTorch is missing' "$T/out"; check $? "cuda: GPU but no PyTorch -> NOTE 'GPU found but PyTorch missing'"
 run "$T/good" env CYPHERDJ_DOCTOR_VENV_PYTHON="$T/py-cpu" "$DOCTOR"
 grep -q '^\[NOTE\].*cuda.is_available() is false' "$T/out"; check $? "cuda: torch without cuda -> NOTE"
+grep -q 'stem separation needs a GPU.*analysis runs on the CPU' "$T/out"; check $? "cuda: the note says stems need a GPU and analysis runs on the CPU"
 mkdir -p "$T/nogpu"; cp -P "$T/good/"* "$T/nogpu/"; rm "$T/nogpu/nvidia-smi"
 run "$T/nogpu" env CYPHERDJ_DOCTOR_VENV_PYTHON="$T/py-notorch" "$DOCTOR"
 grep -q '^\[NOTE\].*no usable GPU' "$T/out"; check $? "cuda: no GPU, no torch -> NOTE"

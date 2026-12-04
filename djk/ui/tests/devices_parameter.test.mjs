@@ -27,7 +27,7 @@ test('rb338: the seven #[id] names of lib.rs in file order', () => {
 
 test('surge: every key of surge_bereiche.json', () => {
   const t = parameterTabelle({ art: 'surge' });
-  assert.equal(t.length, 359);
+  assert.equal(t.length, 367);
   assert.ok(t.every((p) => p.label && p.max >= p.min && p.vorgabe >= 0 && p.vorgabe <= 1));
 });
 
@@ -79,7 +79,7 @@ test('a broken panel file answers quelle auto with the file problems in fehler',
   });
 });
 
-test('every shipped graph with regler nodes gets an auto panel that passes pruefePanel (104)', () => {
+test('every shipped graph with regler nodes gets an auto panel that passes pruefePanel (112)', () => {
   mitOrdner(BEISPIELE, () => {
     let n = 0;
     for (const d of fs.readdirSync(BEISPIELE).filter((x) => x.endsWith('.json'))) {
@@ -91,7 +91,7 @@ test('every shipped graph with regler nodes gets an auto panel that passes pruef
       assert.deepEqual(pruefePanel(p, name, regler), [], name);
       n++;
     }
-    assert.equal(n, 104);   // + Cypher Drive, Echo, Tremolo, Chorus, Flanger, Phaser, Space and its three rooms
+    assert.equal(n, 120);   // + synth-hydra, bass-wobble-mod, fx-micropitch, fx-harmonizer, fx-shimmer, the two equalisers fx-eq4 and fx-eq-pult, + Cypher Drive, Echo, Tremolo, Chorus, Flanger, Phaser, Space and its three rooms
   });
 });
 

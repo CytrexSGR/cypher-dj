@@ -80,8 +80,8 @@ export function art(pfad) {
   const gp = /^grp\/([1-9]|1[0-6])\/(fader|pan|mute|solo|cue)$/.exec(pfad);   // 1.10: wie die Spur-Regler
   if (gp) return gp[1] === 'fader' ? 'spur_fader' : gp[1] === 'pan' ? 'pan' : 'schalter';
   if (pfad === 'pm/fader') return 'spur_fader';
-  if (/^(?:spur\/(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])|grp\/([1-9]|1[0-6]))\/send\/[1-4]$/.test(pfad)) return 'send';   // 1.10 Slice 3
-  const rt = /^ret\/[1-4]\/(fader|pan|mute|solo|hall\/(an|pre|decay|groesse|tief|highcut|fahne))$/.exec(pfad);   // 1.10 Slice 3
+  if (/^(?:spur\/(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])|grp\/([1-9]|1[0-6]))\/send\/[1-8]$/.test(pfad)) return 'send';   // 1.10 Slice 3
+  const rt = /^ret\/[1-8]\/(fader|pan|mute|solo|hall\/(an|pre|decay|groesse|tief|highcut|fahne))$/.exec(pfad);   // 1.10 Slice 3
   if (rt) return rt[1] === 'fader' ? 'spur_fader' : rt[1] === 'pan' ? 'pan' : rt[1] === 'mute' || rt[1] === 'solo' || rt[2] === 'an' ? 'schalter' : 'hall';
   if (BK_ART.test(pfad)) return 'bk';   // S5r: linear 0..1, Vorgabe 0,5
   const m = KANALZUG_ART.exec(pfad);
@@ -179,7 +179,7 @@ export const VORGABE = { fader: -200, trim: 0, eq: 0, kill: 0, filter: 0, xfader
 const VORGABE_HALL = { an: 1, pre: 0.04, decay: 0.5252, groesse: 0.282, tief: 0.5658, highcut: 0.8039, fahne: 0.66667 };
 export function vorgabe(pfad) {
   if (pfad === 'cue/pegel') return -12;
-  const h = /^ret\/[1-4]\/hall\/(\w+)$/.exec(pfad);
+  const h = /^ret\/[1-8]\/hall\/(\w+)$/.exec(pfad);
   if (h && VORGABE_HALL[h[1]] !== undefined) return VORGABE_HALL[h[1]];
   return VORGABE[art(pfad)];
 }

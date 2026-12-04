@@ -1,0 +1,85 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-micropitch"
+ },
+ "title": "Cypher MicroPitch",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "voice",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "voice",
+   "title": "VOICES",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "detune",
+     "type": "knob",
+     "label": "Detune",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "cent"
+    },
+    {
+     "id": "delay",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "window",
+     "type": "knob",
+     "label": "Window",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "wobble",
+     "type": "knob",
+     "label": "Wobble",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "cent"
+    }
+   ]
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

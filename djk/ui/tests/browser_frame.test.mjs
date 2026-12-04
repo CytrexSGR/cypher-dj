@@ -1,7 +1,7 @@
 // Browser component frame (browser plan 2, task 3): open/closed state per view, remembered in localStorage and never fatal without it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BROWSER_SCHLUESSEL, liesOffen, merkeOffen, tasteB, drawerBreite, schalte } from '../public/browser/frame.js';
+import { BROWSER_SCHLUESSEL, liesOffen, merkeOffen, tasteB, drawerBreite, schalte, ansichtVon } from '../public/browser/frame.js';
 
 const speicher = (start = {}) => { const m = new Map(Object.entries(start)); return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
 const kaputt = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
@@ -67,4 +67,12 @@ test('schalte sets the class and remembers; a throwing storage does not stop it'
   schalte('produktion', true, s);
   assert.ok(!klassen.has('browser-zu'));
   delete globalThis.document;
+});
+
+test('ansichtVon: GRAPH is its own view for the drawer (closed by default), not DJ', () => {
+  const body = (...k) => ({ classList: { contains: (x) => k.includes(x) } });
+  assert.equal(ansichtVon(body('graph')), 'graph');
+  assert.equal(ansichtVon(body()), 'dj');
+  assert.equal(ansichtVon(body('tracker')), 'tracker');
+  assert.equal(liesOffen(null, 'graph'), false);
 });

@@ -46,7 +46,7 @@ test('Rückweg der Hand: grp/<n>/* und pm/fader werden zu Befehlen, Werte schon 
   assert.equal(reglerZuBefehl(p, 'pm/fader', Number.NaN), null);
   assert.ok(reglerZuBefehl(p, 'spur/2/fader', -3), 'Spur-Regler wie bisher');
   for (const x of ['spur/1/fader', 'grp/8/solo', 'pm/fader']) assert.ok(istMixerRegler(x), x);
-  for (const x of ['grp/17/fader', 'grp/1/send/5', 'pm/pan', 'erz/4/fader']) assert.ok(!istMixerRegler(x), x);   // grp/1/send/1 is a mixer control since slice 3
+  for (const x of ['grp/17/fader', 'grp/1/send/9', 'pm/pan', 'erz/4/fader']) assert.ok(!istMixerRegler(x), x);   // grp/1/send/1 is a mixer control since slice 3
   assert.ok(istSpurRegler('spur/3/pan') && !istSpurRegler('grp/1/pan'));
 });
 
@@ -105,7 +105,7 @@ test('slice 3 hand path: send and return controls become commands, the label nam
   assert.equal(reglerZuBefehl(p, 'spur/3/send/1', -200), null, 'absent equals -200');
   assert.equal(reglerZuBefehl(p, 'spur/1/send/3', -6), null, 'no return 3');
   assert.equal(reglerZuBefehl(p, 'spur/9/send/1', -6), null, 'no track 9');
-  assert.equal(reglerZuBefehl(p, 'ret/5/fader', -6), null);
+  assert.equal(reglerZuBefehl(p, 'ret/9/fader', -6), null);
   assert.deepEqual(reglerZuBefehl(p, 'ret/1/fader', -3), { befehl: { befehl: 'return_aendern', return_id: 'r1', fader_db: -3 }, label: 'Mixer: Hall fader' });
   assert.deepEqual(reglerZuBefehl(p, 'ret/1/mute', 1).befehl, { befehl: 'return_aendern', return_id: 'r1', mute: true });
   assert.deepEqual(reglerZuBefehl(p, 'ret/1/hall/decay', 0.9), { befehl: { befehl: 'return_aendern', return_id: 'r1', hall: { decay: 0.9 } }, label: 'Mixer: Hall hall decay' });
@@ -115,7 +115,17 @@ test('slice 3 hand path: send and return controls become commands, the label nam
   assert.equal(reglerZuBefehl(p, 'ret/1/hall/mix', 0.5), null);
   assert.equal(reglerZuBefehl(p, 'ret/3/fader', -3), null, 'no return 3');
   for (const x of ['spur/1/send/1', 'grp/8/send/4', 'ret/1/fader', 'ret/4/hall/fahne', 'ret/2/hall/an']) assert.ok(istMixerRegler(x), x);
-  for (const x of ['spur/1/send/5', 'grp/17/send/1', 'ret/5/fader', 'ret/1/hall/mix', 'ret/1/hall', 'ret/1/send/1']) assert.ok(!istMixerRegler(x), x);
+  for (const x of ['spur/1/send/9', 'grp/17/send/1', 'ret/9/fader', 'ret/1/hall/mix', 'ret/1/hall', 'ret/1/send/1']) assert.ok(!istMixerRegler(x), x);
+});
+
+test('return rows 5..8 reach the project (the project holds up to 8 returns)', () => {
+  let p = aufbau();
+  for (let i = 1; i <= 6; i++) p = fuehreAus(p, { befehl: 'return_neu', name: `R${i}` }).projekt;
+  assert.deepEqual(reglerZuBefehl(p, 'ret/6/fader', -3).befehl, { befehl: 'return_aendern', return_id: 'r6', fader_db: -3 });
+  assert.deepEqual(reglerZuBefehl(p, 'ret/5/hall/decay', 0.9).befehl, { befehl: 'return_aendern', return_id: 'r5', hall: { decay: 0.9 } });
+  assert.deepEqual(reglerZuBefehl(p, 'spur/1/send/6', -9).befehl, { befehl: 'send_setzen', strang_id: 's1', return_id: 'r6', db: -9 });
+  assert.deepEqual(reglerZuBefehl(p, 'grp/1/send/5', -9).befehl, { befehl: 'send_setzen', strang_id: 'g1', return_id: 'r5', db: -9 });
+  assert.ok(istMixerRegler('ret/8/fader') && istMixerRegler('spur/1/send/8') && !istMixerRegler('ret/9/fader'));
 });
 
 test('slice 3 export controls: sends only for existing returns, every existing return complete; no returns means the file is as before', () => {

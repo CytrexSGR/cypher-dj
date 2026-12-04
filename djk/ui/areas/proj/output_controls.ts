@@ -37,6 +37,7 @@ const STATUS: Record<string, number> = {
   resample_leer: 409, resample_fehler: 502,                                  // 1.10 slice 7 (T6)
   freeze_fehler: 502, render_fehler: 502, export_host_ausfall: 502, export_luecke: 502,   // plan 1.11 T13
   keine_runde: 404, kandidaten_leer: 400, platz_leer: 409, runde_veraltet: 409, vergleich_steht: 409, kein_stammbaum: 409, spur_still: 409,   // FIND SOUND
+  bauweg_unbekannt: 404, station_unbekannt: 404, station_braucht: 409, bauweg_passt_nicht: 409, bauweg_fertig: 409,   // FIND SOUND part 2
   export_leer: 409, keine_arbeitsflaeche: 409,                                // file export (MIDI / per track), show folder
   bounce_nur_audio: 409, bounce_ziel_art: 409, takes_voll: 409, ersetzen_loop: 409, gruppe_unbekannt: 400,   // 1.14 slice 4 (spec D12)
   return_unbekannt: 400, freeze_noetig: 409,                                                      // ANALYZE slice 1
@@ -109,6 +110,11 @@ export class LaufFehler extends Error {
 // Jeder Fehler als HTTP-Antwort {code, body: {fehler, text, detail?}}; text ist immer englisch: der eigene Text des Fehlers, wenn er einen
 // englischen trägt (AusgabeFehler, FreezeFehler, StandFehler, ProjFehler mit extra.text), sonst der Rückfall aus http/gruende.ts. Deutsche
 // Meldungen der S2-Bausteine (BefehlFehler, VerlaufFehler) gehen als detail mit.
+/** The state text of a round that ended on an offline-render refusal that names its cause (a missing file, a machine place): the sentence and the detail. */
+export function mitEinzelheit(x: { fehler: string; text: string; detail?: string }): string {
+  return (x.fehler === 'probe_datei_fehlt' || x.fehler === 'maschine_nicht_offline') && x.detail ? `${x.text}: ${x.detail}` : x.text;
+}
+
 export function alsAntwort(e: unknown): { code: number; body: { fehler: string; text: string; detail?: string; schritte?: Schritt[] } } {
   const mit = (fehler: string, text: string, detail = ''): { fehler: string; text: string; detail?: string } =>
     (detail ? { fehler, text: text || grundText(fehler), detail } : { fehler, text: text || grundText(fehler) });

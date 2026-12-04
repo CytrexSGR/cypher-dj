@@ -20,8 +20,8 @@ of the beta. The short version is the [README](../README.md).
   compressing a band does not make the mix quieter), an optional look-ahead limiter per bus (off until
   `kanal_limiter_vorhalt_ms` is set in `kern.toml`) and a spectrum analyser of 29 bands, three per octave, for one
   channel or the master
-- A DJ view with four places: each place is empty or shows a track deck, the Strudel channels, a loop deck, a SEQ deck or the stems of a
-  module (a fader and a mute per stem),
+- A DJ view with four places: each place is empty or shows a track deck, the Strudel channels, a loop deck, a SEQ deck, the stems of a
+  module (a fader and a mute per stem) or a groove machine (an RB-338 or a TAKT-16, see below),
   switched only while that channel is silent (fader closed, no headphone cue); track place N is deck N. The layout is
   kept per browser. A track place folds to a mini view (position, overview, loop lengths, transport) and leaves its
   height to the other place of its column
@@ -37,7 +37,10 @@ of the beta. The short version is the [README](../README.md).
   track ends on the same point. Scene buttons start a whole row, a running loop can be re-entered at one of eight slices,
   and loop sets store a whole deck. Loops come from the library, from a module or stem, from the running loop of a track
   deck (LOOP and 1 2 3 4) or from the Strudel sum: a row in the Strudel place records the sum of the three channels into a
-  loop deck track as a new cell. Each deck plays into the channel of the place that shows it and is refused where that
+  loop deck track as a new cell. A SEQ deck has a row `LOOP →` with a target button and the keys 1 to 4 that renders the patterns
+  that play into a cell of that loop track (the Strudel place has a row of the same kind). One pass is as long as the least common
+  multiple of the pattern lengths and the bar; more than 60 seconds, a deck with no pattern that plays and a pattern on a hosted
+  instrument (Surge XT, a plugin) are refused, because the export renders a reduced copy of the project offline. Each deck plays into the channel of the place that shows it and is refused where that
   channel is open, also for the agent, so nothing new starts audibly under your hands
 - A channel strip per loop track, opened with STRIP: three-band EQ with kill, a HALL and a DELAY send that stay inside the
   deck's channel, and one effect slot (for example Remix or Crunch); a Traktor Kontrol S8 side can run its loop deck with
@@ -59,6 +62,19 @@ of the beta. The short version is the [README](../README.md).
   page says what was left out. It is one undo step.
 - Three [Strudel](https://strudel.cc) pattern channels (drums, bass, melody). Strudel runs as its own
   process; the core plays the resulting events at the sample
+- **Large Strudel view**: the `⤢` button of the Strudel place (Esc closes it) opens one column per stream with an editor for
+  the pattern, a state word per stream, `PLAY ⏎` per column and a strip of the events of one bar under the action row. The sound
+  (a sample kit or Surge XT) sits right of the column. A draft survives closing with Esc. `PLAY ALL CHANGED` sends every changed
+  pattern at once and all of them land on the same bar, the next possible one; if one pattern is broken, nothing changes and the
+  message names the stream. Each stream keeps its saved patterns, and replacing text that was not played asks first. Seen on a
+  test instance at 1920 by 1080: three columns of equal width, the action rows and the event strips (64 pixels high) on one line, the
+  line that names the landing bar gone once the pattern has landed, and the kit sound chips for a stream that plays a sample kit. A
+  refused pattern answers with an English sentence (`Line 2: ...`)
+- **Device dock of the DJ and live places**: cards for MASTER, RB-338, Cypher Modular instruments and Surge XT, up to eight knobs a
+  card; a Surge XT card shows eight macro knobs, `M1` to `M8`, read through the parameters of the plugin. Questions in the dock and in
+  22 page modules (delete, replace, discard) use one dialog that the page draws instead of the browser's own, with Cancel and OK. Seen
+  at a test instance: the MASTER, RB-338, Cypher Modular and Surge XT cards and the delete dialog of a card. The 22 modules were tested
+  only. The live dock has no undo, and the card of the FDN effect shows four of its six knobs (no MIX)
 - Real instruments: Surge XT hosted in Carla, played by the patterns
 - One clock: decks, loop decks, patterns and effects are scheduled on the same sample counter in the core
 - Multi-core audio: the real-time core keeps its one sample clock but no longer does everything on one thread. A DJ
@@ -122,7 +138,7 @@ of the beta. The short version is the [README](../README.md).
   untouched parts stay bit-identical. The render measures each edited note in the result (a note too short or unvoiced has no entry) and reports how far it lands
   from its target pitch in cents; the agent reads this and the time and pitch offsets of each note with `proj_noten`
   and edits with `audio_noten_aendern` and `audio_noten_raster`
-- Instrument tracks with the built-in RB-338, a Cypher Modular graph (up to 16 such tracks), a one-shot kit or Surge XT
+- Instrument tracks with the built-in RB-338, a Cypher Modular graph (up to 32 such tracks), a one-shot kit or Surge XT
   (two hosted slots; the patch is chosen from the Surge library and stored in the project); notes are drawn in a
   piano roll with velocity
 - **Piano roll tools**: SNAP grids from 1/32 to a bar, with triplets; QUANTIZE onto the chosen grid with strength and
@@ -201,7 +217,7 @@ of the beta. The short version is the [README](../README.md).
   hand edits unless asked to
 - **Merge and bounce**: merge two or more tracks into one new audio track, or bounce a track in place, to a new track
   or as a copy to paste, by an offline render of the same core. Tracks with insert stages are refused
-- **Presets**: a browser for presets of our own devices (213 factory presets, your own, collections) with names from
+- **Presets**: a browser for presets of our own devices (371 factory presets, your own, collections) with names from
   a closed vocabulary; drag one onto a track, a stage or a strip
 - Tempo, loop range and metronome; the time signature of the project (2/4 to 12/4: bar counter, beat dots, ramps over bars and pattern starts count in that meter, and so do the metronome accent, the count-in, the arrangement quantize, loop REC lengths and the conductor's plans); per track volume, pan, mute, solo and a meter
 - Projects are folders with a JSON file; every change is one undo step, and the undo history survives a restart
@@ -274,8 +290,8 @@ of the beta. The short version is the [README](../README.md).
   to measure a track's tempo, grid and phase and cut it into loops and one-shots that close cleanly. A third,
   [`skills/djk-production/`](skills/djk-production/SKILL.md), is the working loop for building a track in the arrangement: read,
   change with one command list, play, measure, correct. A fourth, [`skills/djk-craft/`](skills/djk-craft/SKILL.md), is the
-  musical craft: 142 cards for twelve genres, drums and percussion, bass, chords and melody, hypnotic sequences,
-  arrangement, motion over minutes, sound and mix. The 129 Strudel patterns among them play in a jam track as written (all
+  musical craft: 160 cards for thirteen genres, drums and percussion, bass, chords and melody, hypnotic sequences,
+  arrangement, motion over minutes, sound and mix. The 140 Strudel patterns among them play in a jam track as written (all
   of them are checked by `djk/tools/craft/check_cards.mjs` with the same evaluator a jam track uses). Copy a folder into the
   skills folder of Claude Code (`.claude/skills` in your home directory) to use it
 - A ready profile for [Hermes Agent](hermes/README.md), `music`: the studio skills, a short operating manual for the model and
@@ -327,11 +343,21 @@ references before they went in:
   factory presets
 - **Cypher Modular**: a modular synthesizer. A patch is a JSON graph of building blocks (oscillators, filters,
   envelopes, LFOs, chorus, reverb, delay, dynamics, free feedback paths and, among others, wavetable, FM, granular,
-  modal resonator, string, sampler, filter, sample-and-hold, multi-stage envelope, wavefolder, drum kit and remix blocks; 62 block types in all) with up to 64 knobs that the human or the agent
+  modal resonator, string, sampler, filter, sample-and-hold, multi-stage envelope, wavefolder, drum kit and remix blocks; 72 block types in all) with up to 64 knobs that the human or the agent
   can turn; a knob can have a start value and a centre value of its own. It plays on the melody and bass channels, on extra pattern streams and on production instrument tracks, and it
   runs as an effect on DJ channels, the DJ master, the loop deck channels and send returns. Example patches: a Juno-style pad, a sync lead, a wobble bass, FM bells, a plucked string. See [docs/cypher-modular.md](cypher-modular.md)
 - **RB-338**: a 303-style bass voice with cutoff, resonance, envelope, decay, accent and slide, playable
   from the bass pattern channel instead of Surge XT
+- **Groove machines (the MACHINE place)**: a DJ place can be a groove machine. An RB-338 machine holds one or two RB-338 units. A
+  TAKT-16 has 16 tracks with one sample voice each (the TAKT voice: one-shot, grid and slice mode, bit reducer, overdrive, six filter
+  types), a step face with 16 step boxes, a bank of 16 patterns per track, a strip per track (MIX, PAN, DELAY send, MUTE) and a master
+  column. A free box mixes RB-338 and TAKT-16 tracks. `REC`, `ODUB` (overdub), `REPL` (replace) and `UNDO PASS` record and undo a
+  take of the pattern; `CHAIN`, `COPY` and `CLEAR` work on patterns. The keys of a MIDI keyboard can play the selected track and
+  record into it; the track they drive carries a `KEYS` badge. `SAVE BOX` keeps a whole box as a module, and saved boxes list in the
+  browser section BOXES and load onto a place (`LOAD A` to `LOAD D`). In PRODUCTION `+ MACHINE` writes what a machine plays into the
+  arrangement. A module that contains a groove machine cannot be rendered offline, so FIND SOUND refuses it. Seen at a test instance
+  and in the running studio: the TAKT-16 housing with its steps, PLAY and the track level, the free box, and the 16 step tiles with
+  their mute click. Tested only: recording, SAVE BOX and the keys. Not yet heard by a person
 - **Mono Synth, Poly Synth, Neuro Bass**: three synthesizers built as Cypher Modular graphs. Mono Synth has two
   oscillators with hard sync, a sub, five switchable filters, a filter and an amplifier envelope, a modulation
   envelope, two LFOs (the second with tempo sync and a choice of target), glide, velocity depth, tuning, drift, and
@@ -353,10 +379,33 @@ references before they went in:
 - **Greif 2** (`synth-greif2`): Greif with tables built for a strong Position (basic to buzz, formant growl, hard sync),
   phase modulation off at the start, the same twelve presets for an A/B. Since 18 November it is no longer offered in the
   instrument pickers (it counts as a duplicate of Greif); its sounds stay in the sound list and apply it
+- **Hydra** (`synth-hydra`): a six-operator FM synth with eight voices, built on the `fm` block: the 32 classic DX7 routings next to
+  our 16, a global feedback knob, a decay, sustain and release envelope on every operator, a fixed frequency on operators 1 to 5 and
+  feedback on operators 1 to 4 (each as a knob), a stereo stage and seven modulation slots. Sixteen factory presets. Operator waveforms and
+  key scaling exist in the `fm` block but only as graph values: there is no knob for them and no preset uses them. It is a flagship: the instrument pickers list the
+  Flagship group first. Measured and tested; not yet heard by a person
+- **Sylphe** (`synth-sylphe`): a granular instrument with eight voices that plays its grains from a sample file (the starter sample is
+  a short orchestral hit), the vowel wavetable or noise. A file moved up is read from a lower-resolution copy, so it does not alias.
+  Window shape, a jitter per axis, a grain budget, and an output stage that removes DC and keeps the bass below 150 Hz mono. Ten
+  factory presets. It reads a file of the sample folder; there is no live input. Measured and tested; not yet heard by a person
+- **Phoenix** (`synth-phoenix`): resynthesis. A sound that was analysed into partials plays on the keys, frozen at one moment or
+  running as recorded, with a tilt and a spread of the overtones, a morph from one sound to a second and a noise part per voice.
+  Sixteen knobs, five presets and four factory sounds made from our own instruments; the starter installs them. The PHOENIX button on
+  the cut strip of the STUDIO workbench builds a device of the same kind from a cut of your own. Levels were measured; not yet heard
+  by a person
 - **Drums 909 and Drums 808**: two complete drum machines in one graph each. One MIDI channel plays the whole kit, the
   note picks the drum, the knobs tune the kit, and one bus (drive and a DJ filter) closes it
 - **Filterbox**: an effect graph with six filter models (ladder, diode, comb, vowel and others), three modulation
   sources (LFO, sample and hold, envelope follower) and a dry/wet mix
+- **Cypher EQ 4 and Cypher EQ Pult**: two equalisers on the `eq` block. EQ 4 has four bands (bell, shelves, notch, high-pass or
+  low-pass with 12 to 48 dB per octave) and twelve knobs; EQ Pult has a low boost and cut, a high boost and a high cut. Frequency,
+  gain and Q can be modulated. Four presets each, no added latency
+- **Cypher MicroPitch, Harmonizer and Shimmer**: three effects on the real-time pitch shifter block `tonhoehe`, three presets each. The
+  shifter adds latency: MicroPitch delays its dry path by the same amount, while in Harmonizer and Shimmer the dry part of the Mix is not delayed and the latency sits on the shifted voice (Shimmer: inside the loop only)
+- **Cypher FDN, MultiTap, Federtank, Width, Kennlinie and Reverse**: six effects on new blocks: a feedback delay network reverb, a
+  tapped delay with up to 64 taps, a spring tank, pan and width per voice, a dynamics curve from compression to expansion, and a
+  reverse. Two presets each. Their cost was measured and a bypassed or fully dry device passes its input bit for bit; not yet heard by
+  a person
 - **Cypher Chorus, Flanger, Phaser and Tremolo**: four modulation insert devices with free rate or tempo sync from 1/16 to 4 bars;
   the tremolo doubles as an auto-pan; sixteen factory presets
 
@@ -448,7 +497,11 @@ The lists above are the headline. Also in there:
   offers others, three step sizes (subtle, clear and strong say how far a variant must differ from the current sound; a knob is turned
   further until that is reached, and one that cannot get there is offered at its end stop and marked "max"). COMPARE alternates one bar of
   the current sound and one bar of the variant at the same loudness. Every pick is kept as a path on the track: BACK returns one step, a click on any
-  earlier step goes there and a new pick from it starts a branch. The agent drives the same round with the tool
+  earlier step goes there and a new pick from it starts a branch. `PATH` walks a sound along a build path instead of trying one-knob neighbours: you give it a kick track where asked, and
+  each station of the path offers one to three alternatives that you compare and pick. The shipped path builds a dub chord in ten
+  stations. `BACK` takes one step back and removes what the station added, a station that cannot be offered is skipped (NEXT STATION goes
+  on), the picks stay in the family tree, and `Path complete` marks the end. A path needs a kick; a module with a groove machine is refused.
+  Seen in a real round at a test instance; the repaired BACK is not yet seen in the window; not yet heard by a person. The agent drives the same round with the tool
   `klang_runde`
 - **Step lanes for knobs (STUDIO)**: `+ lane` under the grid adds a step lane for any knob of a Cypher Modular
   instrument; clicking a key or a drum row plays it
@@ -467,9 +520,9 @@ The lists above are the headline. Also in there:
 - **Extra pattern streams**: five more channels (erz/5 to erz/7, erz/9 and erz/10) can each carry a Cypher
   Modular graph, started with `djk-start --strudel --bk-stroeme`; they can be recorded onto production tracks. The
   graph knobs can be learned onto a MIDI controller, and a project remembers which graph sits on which channel
-- **The agent's side**: 126 tools in the MCP server. Besides playing it can measure a deck behind its
+- **The agent's side**: 131 tools in the MCP server. Besides playing it can measure a deck behind its
   closed fader, read the levels of the last seconds, wait on the master clock for a number of bars, run
-  automation tracks and ramps over bars, and cancel everything it started. The MCP tools have no proposal call: a plan
+  automation tracks and ramps over bars, and cancel everything it started. `maschine` plays and edits the groove machines, and `weiter` makes one move of a prepared set by voice: it picks the next unplayed set track that fits the running deck, loads it on a free closed deck, starts it on the next bar, listens for four bars and sets the trim. The MCP tools have no proposal call: a plan
   is offered as a proposal through the conductor (`djk-spiel plan`), and the human accepts or rejects it with one key.
   Every agent call carries a key with a level (read, write, full); the person can stop all agent writes with one
   button, destructive calls wait while music plays, and every call is logged.
@@ -484,7 +537,9 @@ Three ways in. The first two need no configuration of the device itself beyond p
   channels and the master, and while the main window shows PRODUCTION it is the project mixer (below). The Traktor Kontrol S8
   works the DJ view: two screens with a scrolling waveform, hot cue marks, a whole-track overview and the Strudel, loop and SEQ
   views, hot cue pads, loop and browse encoders, touch strips (tempo bend while playing, scratch when stopped, SHIFT seeks in
-  whole beats), and PLAY and LOOP lights that follow the deck. The Maschine MK2 is a desk for Cypher Modular knobs: group
+  whole beats), and PLAY and LOOP lights that follow the deck. The Maschine MK2 plays the focused groove machine: its 16 pads are
+  the tracks, STEP mode toggles the 16 steps of the selected track, and the displays show the box type, the place, the mode, the
+  track names and the 16 step boxes with the running step inverted. CONTROL switches to the desk for Cypher Modular knobs: group
   buttons choose a channel, the top buttons a page of eight knobs, the encoders turn them, and the displays show the knob names
   and values.
 - **Controller places.** Any class-compliant MIDI controller can be learned. There are eight places, each with its own learn
@@ -497,10 +552,25 @@ Three ways in. The first two need no configuration of the device itself beyond p
 **Following the synth in front.** With FOLLOW on for a place, the knobs of the selected instrument are put on the controls of
 that device and move with you when you select another one. A project track in PRODUCTION or in the workbench, a pattern of a
 SEQ deck or a live channel in INSTRUMENTS all count. Factory presets ship for the Launch Control 3, one program set per instrument panel (among them Mono Synth,
-Poly Synth, Neuro Bass and the three wavetable synths). The LPD8 files for those six synths are still empty, so an LPD8 follows
-a synth only with a layout you saved yourself. SAVE MAPPING keeps your own layout for a synth and FOLLOW prefers it.
+Poly Synth, Neuro Bass and the three wavetable synths). The LPD8 has factory layouts for the same six synths: its pads step
+the choice fields, with the same programs and pages as the Launch Control 3 buttons. SAVE MAPPING keeps your own layout for a synth and FOLLOW prefers it.
 An entry of such a preset can be valid on any MIDI channel. A knob of a project track turned on a controller is written into the
 project after a short rest, as one undo step labelled Controller, except where a lane or a clip envelope drives it.
+
+**Following the card in front of the dock.** In the device dock the card in front carries a `CTL` badge, and the controller follows
+it: FOLLOW puts the knobs of the card on your device, and SAVE FOR keeps your own layout for that kind of effect. This is early. It
+held in two tests with a virtual LPD8 (focus, badge, row names, controller values written to the project, one undo step, a removed
+card, a saved layout per effect kind). Each pass removes exactly the entries the last pass wrote, also after a restart of the page
+server, and a hand-learned assignment stays. The live cards FX3, FX4 and MASTER carry the badge too, and the badge sits on the top
+edge of a card without changing its size; these last changes are tested and have not been looked at on screen. Nothing of it was
+tried on a real device.
+
+**Page targets and macros.** In the CONTROLLERS window a control can be assigned to a page target: hotcue, loop, jump forward or
+back, blend. A loop is 4 beats and a jump is 4 beats by default; a blend takes effect on a running track only after a reload. A block
+`Controller macros` lets one knob move up to 8 targets, each reversible (`ADD TARGET`, and `DELETE` asks first; a name has at most 24
+characters). A rack macro (`Macro 1` to `Macro 4`) can be learned to a knob, and one sweep is one undo step. An absolute knob picks
+up only after it crosses the value: a target outside its range jumps to the nearer end at the first event and follows after the
+counter sweep. Seen with injected MIDI at a test instance, not on a device. The `FOLLOW` group of the four rack macros was not tested.
 
 **Launch Control 3.** A preset can hold several programs, each an assignment of the 16 encoders and 8 buttons cut along the
 boxes of the front panel of one synth. Page up and Page down step through them, the display shows the program, the buttons step
@@ -509,7 +579,11 @@ go back to the endless encoders so that they carry on from the real value.
 
 **Keys.** The keys and pads of a MIDI keyboard play the instrument in front: the selected project track (armed for MIDI by the
 studio while it is in front, nothing written into the project) or a live channel. A note assigned to a button in the learn
-table is a button, not a key. One KEYS line in the CONTROLLERS window switches it.
+table is a button, not a key. One KEYS line in the CONTROLLERS window switches it. A sustain pedal (CC 64) holds released keys for every instrument kind
+that keys can play. The pitch wheel bends by plus or minus 2 semitones with a glide of 5 milliseconds, so it does not zip, and
+reaches Cypher Modular graphs, kit voices, rack members and hosted plugins; the mod wheel (CC 1) is the output `mod` of the
+`note` block and reaches hosted plugins as well. Pedal and wheels were tested, not played by a person. Raw MIDI bend and controllers
+may not reach a VST3 built with nih-plug through JACK MIDI; that was not tested again.
 
 **Device window.** `#geraet=<track>` opens the front panel of one instrument track in a window of its own, for a second
 monitor. It follows the track in front (or stays on its track), shows the controls of every controller that drives the track in
@@ -523,8 +597,9 @@ in orange, and the track the controllers drive carries a yellow frame with CTL. 
 Not confirmed on the devices, only by tests that inject MIDI or by unit tests in the core: the Shift functions of the APC20 in
 PRODUCTION (taken from a description of the device), mute, solo, arm and the steps of bank and track, the value feedback to the
 endless encoders, the display text, the button lights and the step buttons of the Launch Control 3, and keys reaching a live
-channel. Faders of the APC20 and the Page buttons of the Launch Control 3 were tried on the units. Controllers reach the first
-sixteen Cypher Modular tracks of a project only. A Launch Control 3 in its fixed default mode sends on another channel and does not
+channel. Faders of the APC20 and the Page buttons of the Launch Control 3 were tried on the units. The MK2 groove mode, the
+follow of the card in front, page targets, macros, the LPD8 layouts and the keys into a groove machine were tested only with injected MIDI
+or a virtual device. Controllers reach the Cypher Modular tracks of a project (at most 32). A Launch Control 3 in its fixed default mode sends on another channel and does not
 match the factory presets. The first press of a step button after a restart or a preset change starts from the value of the
 row, not from the project's value.
 
@@ -602,10 +677,15 @@ mostly against a silent test sink. Not benchmarks.
 - Sounds saved from a loop into the pattern channels play at their recorded speed, and parameter rides on the
   hosted instrument keep their duration in seconds; neither follows tempo changes yet.
 - Sample instruments: 16 voices per instrument, no streaming from disk (a pack is memory-mapped, so the first notes
-  after a reboot may read from disk), no sustain pedal, no cross-fades between velocity layers or keys, and instruments
-  are not levelled against each other. Instrument definitions of other products (SFZ, sampler patches) are not read,
-  and samples in a protected vendor format are not listed. Built and measured on 16 November, not yet judged by a
-  listener.
+  after a reboot may read from disk), and instruments are not levelled against each other. A sample instrument can cross-fade
+  between neighbouring keys and between velocity layers (`taste_blende`, `vel_blende`) and the release level can follow the hold
+  time (`frei_halte`); the route `POST /sampler/instrument/blenden` sets them. It can be imported from an SFZ file (headers,
+  inheritance, defines, includes, loop modes) and exported as SFZ, with the cross-fade values stored as `cypherdj_*` opcodes that
+  other players ignore. SFZ has a route and agent actions (`sfz_import`, `sfz_export`) and no screen in the page yet; the limits are
+  1024 zones, 600 seconds of audio per file and a size limit per pack. Other sampler patch formats are not read, and samples in a
+  protected vendor format are not listed. Built and measured; the cross-fades and the SFZ round trip were tested (the round trip on
+  a free piano library of 75 zones), not yet judged by a listener. Whether a running track takes new cross-fade values without a
+  reload was not checked in the running studio.
 - Many moving parts: Rubber Band, JACK/PipeWire, ffmpeg, Node.js 22.18+, Python, and optionally
   Strudel, Carla and Surge XT. See [INSTALL.md](../INSTALL.md).
 - The library search expects a catalog database that is not part of this repository.
@@ -643,7 +723,7 @@ Features with a control in the page:
 - Foreign plugins (VST3, LV2) hosted through Carla in their own processes
 - Plugin parameter learning and panels
 - ANALYZE window (a view of the analysis)
-- FIND SOUND: a variant round to improve a Cypher Modular sound
+- FIND SOUND: a variant round to improve a Cypher Modular sound, or a walk along a build path
 - Jam in STUDIO: Strudel text on a track, rest, scenes, jam log, song draft from a take or a scene order
 - Remix device (graph on the FX 3 insert)
 - Traktor S8 (HID, displays, LEDs, loop deck mode) (its row in the CONTROLLERS list)

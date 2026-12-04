@@ -1,7 +1,8 @@
 // The REC button and the loop list of the LOOPS tab.
 import { LOOPDECKS } from './curves.js';
 import { Kopf } from './wave.js';
-import { ladeInDeck, ladeLoopInSpur } from './loopdeck/view.js';   // the LOOPS tab loads into a loop deck cell
+// the LOOPS tab loads into a loop deck cell; the Strudel row shares the export target of the track decks
+import { beiExportAenderung, exportZiel, ladeInDeck, ladeLoopInSpur, loopdeckAnzahl, sorgeFuerStand, wechsleExportDeck } from './loopdeck/view.js';
 import { quelleZiehbar } from './loopdeck/drag.js';
 import { $, $$, melde, zustand } from './page_state.js';
 import { filtere, zeigeReiterInfo } from './seitenrahmen.js';
@@ -80,24 +81,37 @@ export function baueRec() {
   $('#rec-knopf').addEventListener('click', () => starteRec(false, null));
   // → L1 1..4 / L2 1..4: record the Strudel sum (erz/1+2+3, before trim) for the length chosen above, then load it into track n of that loop deck
   for (const b of $$('[data-recziel]', kopf)) b.addEventListener('click', () => {
-    const [deck, spur] = b.dataset.recziel.split(':').map(Number);
+    const [deck, spur] = b.dataset.recziel.split(':').map(Number);   // the deck part was rewritten from the export target
     starteRec(true, { deck, spur });
   });
+  for (const b of $$('[data-nachdeck]', kopf)) b.addEventListener('click', wechsleExportDeck);
+  const zeigeZiel = () => {   // the deck part of each button follows the shared export target; the toggle shows with two loop decks
+    const deck = exportZiel().deck, zwei = loopdeckAnzahl() > 1;
+    for (const b of $$('[data-nachdeck]', kopf)) { b.hidden = !zwei; b.textContent = `LOOP ${deck}`; b.dataset.nachdeck = String(deck); }
+    for (const b of $$('[data-recziel]', kopf)) b.dataset.recziel = `${deck}:${b.dataset.recziel.split(':')[1]}`;
+  };
+  beiExportAenderung(zeigeZiel);
+  zeigeZiel();
+  sorgeFuerStand();
 }
+
+// Whole bars for the loop deck route: the chosen length rounded up to a multiple of the bar (n beats), at least one bar.
+export const ganzeTakte = (beats, n) => Math.max(1, Math.ceil(beats / n)) * n;
 
 async function starteRec(summe, ziel) {
   if (recLaeuft) return;
   recLaeuft = true;
   clearTimeout(recFertigZeit);
   $('#rec-knopf').classList.remove('fertig');
+  const beats = summe ? ganzeTakte(recBeats, proTaktJetzt()) : recBeats;   // plain REC keeps the chosen length
   if (letzterBeat != null) {
-    const raster = recBeats, start = Math.ceil(letzterBeat / raster) * raster;
+    const raster = beats, start = Math.ceil(letzterBeat / raster) * raster;
     recPlan = { start, ende: start + raster };
     zeigeRec(letzterBeat);
   } else $('#rec-knopf').classList.add('wartet');
-  const name = recName(recBeats);
+  const name = recName(beats);
   recAktiv = name; recZiel = ziel;
-  const koerper = summe ? { aktion: 'rec', beats: recBeats, name, summe: 1 } : { aktion: 'rec', beats: recBeats, name };
+  const koerper = summe ? { aktion: 'rec', beats, name, summe: 1 } : { aktion: 'rec', beats, name };
   try {
     const r = await fetch('/loop', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(koerper) });
     const j = await r.json();

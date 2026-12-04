@@ -70,7 +70,7 @@ sock.on('message', (buf) => {
     const erste = !uhr;
     uhr = { mono_ns: m.werte[1], beat: m.werte[2], bpm: m.werte[3] };
     if (erste) {
-      for (const l of laeufe.values()) { l.stromMelden(); l.musterLesen(); }
+      for (const l of laeufe.values()) { l.stromMelden(); l.musterLesen(true); }
       wecke();
     }
   } else if (m.adresse === '/k/willkommen') {

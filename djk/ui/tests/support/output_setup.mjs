@@ -183,9 +183,9 @@ export async function aufbau(t, { tempo = 120, kern = { art: 'ok' }, abgriff = {
     { befehl: 'loop_setzen', an: true, von_beat: 0, bis_beat: 16 },
   ]);
   const projekt = () => s.aktuell().j.projekt;
-  if (mitKick && !(await warteBis(() => projekt().spuren[0].clips[0].dekodiert === 'fertig', 10000))) throw new Error('Kick nicht dekodiert');
+  if (mitKick && !(await warteBis(() => projekt().spuren[0].clips[0].dekodiert === 'fertig', 30000))) throw new Error('Kick nicht dekodiert');
   // der Kern hat die Wiedergabe zum letzten Stand geladen (auch die nach dem Dekodieren)
-  if (!(await warteBis(() => ausgabe.zustand && zustand.kernNr === projekt().wiedergabe_rev, 5000))) throw new Error('Wiedergabe nicht geladen');
+  if (!(await warteBis(() => ausgabe.zustand && zustand.kernNr === projekt().wiedergabe_rev, 30000))) throw new Error('Wiedergabe nicht geladen');
   protokoll.gesendet.length = 0; protokoll.reihenfolge.length = 0; protokoll.uebernommen.length = 0; protokoll.wiedergaben.length = 0;
   const lead = () => projekt().spuren.find((x) => x.id === 's3');
   const freezes = () => protokoll.gesendet.filter((g) => g.adresse === '/k/arr/freeze');

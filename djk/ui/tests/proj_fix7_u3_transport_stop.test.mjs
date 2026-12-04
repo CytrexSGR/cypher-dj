@@ -85,7 +85,7 @@ async function aufbau(t, starterKopf) {
   o.vomKern = (d) => { if (d.adresse === '/zustand/arr') status = Number(d.felder.status); alt(d); };
   const r = await ruf(url, 'POST', '/proj/transport', { aktion: 'start' }, starterKopf);
   assert.equal(r.code, 200);
-  assert.ok(await bis(() => status === 2, 3000), 'Transport läuft');
+  assert.ok(await bis(() => status === 2, 30000), 'Transport läuft');
   return { ...st, status: () => status };
 }
 
@@ -95,7 +95,7 @@ test('U3 Stapel: Cypher stoppt Andreas\' Transport → 409 transport_laeuft mit 
   await new Promise((ok) => setTimeout(ok, 500));
   const nachCypher = status();
   const a = await ruf(url, 'POST', '/proj/transport', { aktion: 'stopp' });
-  const steht = await bis(() => status() === 0, 2000);
+  const steht = await bis(() => status() === 0, 30000);
   console.log(`U3 stapel ${JSON.stringify({ cypher: [r.code, r.j?.fehler, r.j?.text], status_nach_cypher: nachCypher, andreas: a.code, steht })}`);
   assert.equal(r.code, 409);
   assert.equal(r.j.fehler, 'transport_laeuft');
@@ -108,7 +108,7 @@ test('U3 Stapel: Cypher stoppt Andreas\' Transport → 409 transport_laeuft mit 
 test('U3 Stapel, Negativ-Kontrolle: Cypher stoppt ihren eigenen Lauf → 200, der Transport steht', async (t) => {
   const { url, status } = await aufbau(t, CYPHER);
   const r = await ruf(url, 'POST', '/proj/transport', { aktion: 'stopp' }, CYPHER);
-  const steht = await bis(() => status() === 0, 2000);
+  const steht = await bis(() => status() === 0, 30000);
   console.log(`U3 stapel kontrolle ${JSON.stringify({ code: r.code, status: status() })}`);
   assert.equal(r.code, 200);
   assert.ok(steht);

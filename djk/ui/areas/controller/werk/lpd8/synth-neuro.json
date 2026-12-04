@@ -1,1 +1,11 @@
-{"schema":1,"name":"synth-neuro","modell":"lpd8","art":"instrument","graph":"synth-neuro","eintraege":[]}
+{"schema":1,"name":"synth-neuro","modell":"lpd8","art":"instrument","graph":"synth-neuro",
+"eintraege":[{"regler":"Pad 1","knopf":7,"stufen":7}],
+"seiten":{"main":[{"regler":"Pad 1","knopf":7,"stufen":7}],"mod":[{"regler":"Pad 1","knopf":33,"stufen":4},{"regler":"Pad 2","knopf":34,"stufen":7},{"regler":"Pad 3","knopf":35,"stufen":5},{"regler":"Pad 4","knopf":46,"stufen":4},{"regler":"Pad 5","knopf":49,"stufen":3},{"regler":"Pad 6","knopf":51,"stufen":5}],"fx":[]},
+"programme":[
+{"name":"OSC \u00b7 DIRT \u00b7 FILTER","seite":"main",
+"eintraege":[{"regler":"Pad 1","knopf":7,"stufen":7}]},
+{"name":"LFO \u00b7 MOD ENV \u00b7 AMP ENV \u00b7 SUB / OUT \u00b7 OSC 2 / MIXER \u00b7 VELOCI","seite":"main",
+"eintraege":[{"regler":"Pad 1","knopf":3,"stufen":7},{"regler":"Pad 2","knopf":13,"stufen":3},{"regler":"Pad 3","knopf":14,"stufen":3},{"regler":"Pad 4","knopf":29,"stufen":4},{"regler":"Pad 5","knopf":30,"stufen":5}]},
+{"name":"LFO 2 \u00b7 WARP / STACK \u00b7 PHASE MOD \u00b7 DRIFT \u00b7 CHAOS","seite":"mod",
+"eintraege":[{"regler":"Pad 1","knopf":33,"stufen":4},{"regler":"Pad 2","knopf":34,"stufen":7},{"regler":"Pad 3","knopf":35,"stufen":5},{"regler":"Pad 4","knopf":46,"stufen":4},{"regler":"Pad 5","knopf":49,"stufen":3},{"regler":"Pad 6","knopf":51,"stufen":5}]},
+{"name":"DELAY \u00b7 REVERB","seite":"fx","eintraege":[]}]}

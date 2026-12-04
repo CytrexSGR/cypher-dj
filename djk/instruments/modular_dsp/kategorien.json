@@ -22,11 +22,13 @@
  "drums-808": {
   "kategorie": "drums",
   "prinzip": "drums",
+  "stufe": "flagship",
   "text": "808-style drum kit: boomy kick, snappy snare, hats; MIDI notes pick the drums."
  },
  "drums-909": {
   "kategorie": "drums",
   "prinzip": "drums",
+  "stufe": "flagship",
   "text": "909-style drum kit: punchy kick, clap and snare, crisp hats; MIDI notes pick the drums."
  },
  "falter-demo": {
@@ -246,6 +248,7 @@
  "synth-greif": {
   "kategorie": "lead",
   "prinzip": "wavetable",
+  "stufe": "flagship",
   "text": "Hybrid wavetable synth: three tables, phase mod, warp, chaos, shifter, clean sub."
  },
  "synth-greif2": {
@@ -257,27 +260,49 @@
  "drum-synth": {
   "kategorie": "drums",
   "prinzip": "drums",
+  "stufe": "flagship",
   "text": "Eight drum recipes as pads (kick, snare, clap, hats, tom, rim, cymbal), knobs per pad."
+ },
+ "synth-hydra": {
+  "kategorie": "keys",
+  "prinzip": "fm",
+  "stufe": "flagship",
+  "text": "Six-operator FM: 32 DX7 algorithms, feedback per operator, fixed pitch, oversampled."
  },
  "synth-kraken": {
   "kategorie": "lead",
   "prinzip": "analog",
+  "stufe": "flagship",
   "text": "Semi-modular synth: East oscillators and filters, West folder and gate, cross modulation."
  },
  "synth-mono": {
   "kategorie": "bass",
   "prinzip": "analog",
+  "stufe": "flagship",
   "text": "Full mono synth for bass and lead: two oscillators, sub, five switchable filters."
  },
  "synth-neuro": {
   "kategorie": "bass",
   "prinzip": "analog",
+  "stufe": "flagship",
   "text": "Complete neuro and reese bass machine: detuned saws, FM, fold, formant and filter moves."
  },
  "synth-poly": {
   "kategorie": "pad",
   "prinzip": "analog",
+  "stufe": "flagship",
   "text": "Polyphonic unison synth with ladder, SV and diode filters: stabs, supersaws, pads."
+ },
+ "synth-phoenix": {
+  "kategorie": "pad",
+  "prinzip": "sampler",
+  "text": "Resynthesis: partials and noise of a recorded sound played on the keys, frozen or moving."
+ },
+ "synth-sylphe": {
+  "kategorie": "pad",
+  "prinzip": "granular",
+  "stufe": "flagship",
+  "text": "Granular synth: file or vowel grains, three windows, jitter per axis, 128 grains shared."
  },
  "wavetable-chor": {
   "kategorie": "pad",
@@ -323,6 +348,11 @@
   "kategorie": "bass",
   "prinzip": "wavetable",
   "text": "Dubstep wobble: detuned saws under a resonant ladder swept by a tempo-synced LFO."
+ },
+ "bass-wobble-mod": {
+  "kategorie": "bass",
+  "prinzip": "wavetable",
+  "text": "Wobble bass on the modulation matrix: velocity-scaled LFO and envelope on the cutoff."
  },
  "bass-analog": {
   "kategorie": "bass",
@@ -573,5 +603,10 @@
   "kategorie": "keys",
   "prinzip": "sampler",
   "text": "Vibraphone with soft mallets from CC0 VCSL recordings, 11 zones, long ring."
+ },
+ "takt-stimme": {
+  "kategorie": "sampler",
+  "prinzip": "sampler",
+  "text": "Groove box sample voice: oneshot, grid, slice, six filters, overdrive, three synced LFOs."
  }
 }

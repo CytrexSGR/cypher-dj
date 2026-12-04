@@ -7,6 +7,8 @@ import { bindeSamplesReiter } from './regal_samples_modus.js';
 import { bindeInstrumente, INSTRUMENTE_TEXT } from './regal_instruments.js';
 import { bindeSuche } from './regal_suche.js';
 import { datumText, zaehlText } from '../format_text.js';
+import { MASCHINE_TEXT, MASCHINEN_TYPEN } from './machine.js';
+import { TYP_WORT } from '../maschine/model.js';
 
 // liste: GET /proj/liste (an array); vorlagen: GET /proj/werkbank/vorlagen ({vorlagen: [...]}) or the array; slug: the open module.
 export function regalEintraege(liste, vorlagen, slug) {
@@ -130,6 +132,16 @@ export function bindeRegal(ctx) {
       k.addEventListener('click', () => aktion(() => ctx.neuesModul({ name: frei(), vorlage: v.id })));
       return k;
     });
+    // NEW MACHINE: a new module with an empty machine of the type (ctx.neueMaschine, werkbank/machine.js); the name of the module is the type word
+    const maschinen = MASCHINEN_TYPEN.map((typ) => {
+      const k = karteBau('vorlage', MASCHINE_TEXT.neu(typ), '', 'machine');
+      k.setAttribute('data-w', 'neue-maschine'); k.setAttribute('data-typ', typ);
+      k.setAttribute('title', MASCHINE_TEXT.neuTitel(typ));
+      const wort = TYP_WORT[typ];
+      const frei = () => { const da = new Set(e.module.map((m) => String(m.name).toLowerCase())); for (let n = 1; ; n++) { const z = n === 1 ? `${wort} Machine` : `${wort} Machine ${n}`; if (!da.has(z.toLowerCase())) return z; } };
+      k.addEventListener('click', () => aktion(() => ctx.neueMaschine({ name: frei(), typ })));
+      return k;
+    });
     // a div, not a button: an input inside a button is invalid and does not take clicks in every browser
     const neu = el('div', 'w-karte neu'); neu.setAttribute('role', 'button'); neu.setAttribute('tabindex', '0');
     neu.append(el('b', '', WERKBANK_TEXT.leeresModul));
@@ -149,7 +161,7 @@ export function bindeRegal(ctx) {
       aktion(() => ctx.neuesModul({ name }));
     });
     neu.append(feld);
-    kartenHost.replaceChildren(...karten, ...vorlagen, neu);
+    kartenHost.replaceChildren(...karten, ...vorlagen, ...maschinen, neu);
   }
   // open or create, then fetch the shelf again (the open mark and the dates move)
   async function aktion(tue) { await tue(); await lade(); }
@@ -176,7 +188,7 @@ export function bindeRegal(ctx) {
   }
   // DELETE: after a confirm the module moves to the bin of the project folder (POST /proj/loeschen); the open module has no DELETE.
   async function loescheModul(m) {
-    if (!ctx.frage(MODUL_TEXT.wegFrage(m.name))) return;
+    if (!(await ctx.frage(MODUL_TEXT.wegFrage(m.name)))) return;
     const r = await ctx.holeJson('/proj/loeschen', { slug: m.slug });
     if (r.status !== 200) ctx.melde(refusalText(r), true);
     await lade();
@@ -191,6 +203,12 @@ export function bindeRegal(ctx) {
       const b = document.createElement('button');
       b.className = 'w-vorlage'; b.title = v.text ?? ''; b.textContent = v.name;
       b.addEventListener('click', () => ctx.neuesModul({ name: v.name, vorlage: v.id }));
+      return b;
+    }), ...MASCHINEN_TYPEN.map((typ) => {
+      const b = document.createElement('button');
+      b.className = 'w-vorlage'; b.title = MASCHINE_TEXT.neuTitel(typ); b.textContent = MASCHINE_TEXT.neu(typ);
+      b.setAttribute('data-w', 'leer-neue-maschine'); b.setAttribute('data-typ', typ);
+      b.addEventListener('click', () => ctx.neueMaschine({ name: `${TYP_WORT[typ]} Machine`, typ }));
       return b;
     }));
     const s = $('leer-oeffnen');
@@ -338,7 +356,7 @@ export function bindeRegal(ctx) {
     if (tab === 'cuts') zeichneSchnitte();
   }
   async function loesche(s) {
-    if (schneidet || !ctx.frage(`Delete the cut "${s.name}" (${zaehlText(s.scheiben, 'slice')})? This cannot be undone.`)) return;
+    if (schneidet || !(await ctx.frage(`Delete the cut "${s.name}" (${zaehlText(s.scheiben, 'slice')})? This cannot be undone.`))) return;
     schneidet = true; zeigeKnoepfe();
     try {
       const r = await ctx.holeJson('/sampler/loeschen', { id: s.id });

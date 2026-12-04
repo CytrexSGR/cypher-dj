@@ -4,7 +4,8 @@
 // an effect is only a chip named like the effect; the word INSERT labels nothing.
 //
 // Snapshot: { strome: [stream numbers of the placed Strudel module], regler: {path: value}, geladen: {channel: graphName}, graphen: [{name, art, kategorie?, prinzip?, regler_namen?}],
-//   front: {graphName: [{param, name, vorgabe}]}, hostNamen: {channel: name}, inhalt: {channel: text}, gewaehlt: channel,
+//   front: {graphName: [{param, name, vorgabe}]}, hostNamen: {channel: name},
+//   hostFront: {channel: {name?, knoepfe: [{param, name, vorgabe}]}} (plate knobs of a host instrument; absent while loading or without controls), inhalt: {channel: text}, gewaehlt: channel,
 //   limiter: {gebaut, grund} }.
 import { GRAPH_KANAL_ART, KOMP_SCHLUESSEL, KOMP_PRESETS, graphWahlOptionen } from '../effects.js';
 import { KOMP_SECHS } from '../comp_controls_table.js';
@@ -22,6 +23,8 @@ export const LIVE_RUECKGAENGE = [['fx/3', '3', 'FX3', 'var(--c2)'], ['fx/4', '4'
 /** Mixer index of a channel (komp/sc = index + 1); a copy of FX_INDEX of effects_gemeinsam.js (a page module); the test binds it to FX_REITER. */
 export const FX_INDEX = Object.fromEntries(CONTAINER.map((c) => [c.pfad, fxIndex(c.pfad)]));
 
+/** The most knobs a live card shows for a graph or a host plate. The project docks keep MAX_FRONT (6) of dock/bausteine.js. */
+export const LIVE_FRONT_MAX = 8;
 const BUS_KANAELE = ['bus/1', 'bus/2', 'bus/3', 'bus/4'];
 const SURGE_HOST_KANAELE = [stromKanal(2), stromKanal(3)];   // streams 2 (bass) and 3 (melody) play a host instrument while no graph is loaded
 const CHIP_ZEICHEN = 10;
@@ -44,6 +47,11 @@ function knoepfeVon(stand, kanal, name, graph, hoechstens) {
   const liste = graph ? stand?.front?.[graph] : null;
   if (!Array.isArray(liste)) return [];
   return liste.slice(0, hoechstens).map((k) => ({ param: `bk:${k.param}`, name: k.name, titel: `${k.name} of ${name}`, vorgabe: k.vorgabe }));
+}
+function hostKnoepfe(stand, kanal, name) {
+  const liste = stand?.hostFront?.[kanal]?.knoepfe;
+  if (!Array.isArray(liste)) return [];
+  return liste.slice(0, LIVE_FRONT_MAX).map((k) => ({ param: `host:${k.param}`, name: k.name, titel: `${k.name} of ${name}`, vorgabe: k.vorgabe }));
 }
 function effektChip(kanal, name, graph) {
   return { teil: 'insert', text: kuerze(graph), titel: `Effect ${graph} on ${name}`, an: true, art: 'effekt', gr: false };
@@ -74,12 +82,15 @@ function kanalKarte(stand, [id, kurz, name, farbe]) {
   };
   if (instrument) {
     const hostArt = GRAPH_KANAL_ART[id] === 'instrument' && SURGE_HOST_KANAELE.includes(id);
-    const untertitel = art === 'instrument' ? graph : !graph && hostArt ? (stand?.hostNamen?.[id] ?? 'Surge XT') : 'No instrument';
+    const hostFront = !graph && hostArt ? stand?.hostFront?.[id] : null;
+    const untertitel = art === 'instrument' ? graph
+      : !graph && hostArt ? (hostFront?.name ?? stand?.hostNamen?.[id] ?? 'Surge XT') : 'No instrument';
     return {
       ...karte, untertitel, untertitelArt: 'instrument', untertitelTitel: `Instrument of ${name}`,
       inhalt: { text: spielt, titel: spielt, laeuft: spielt.startsWith('▶') },
       wechsel: true, auf: true,
-      knoepfe: art === 'instrument' ? knoepfeVon(stand, id, name, graph, 6) : [], knopfGruppe: null,
+      knoepfe: art === 'instrument' ? knoepfeVon(stand, id, name, graph, LIVE_FRONT_MAX) : hostFront ? hostKnoepfe(stand, id, name) : [],
+      knopfGruppe: null,
     };
   }
   const komp = ['schwelle', 'ratio', 'mix'].map((f) => KOMP_SECHS.find((r) => r.feld === f));
@@ -115,7 +126,12 @@ function masterKarte(stand) {
   return {
     id: 'master', art: 'master', kurz: '', name: 'MASTER', farbe: '', untertitel: '', untertitelArt: null, untertitelTitel: '',
     inhalt: null, teile, plus: plusVon('master', !!effekt), wechsel: false, auf: true,
-    knoepfe: [{ param: 'kleber', name: 'GLUE', titel: 'Master glue compressor', vorgabe: 0 }], knopfGruppe: null,
+    knoepfe: [
+      { param: 'pegel', name: 'LEVEL', titel: 'Master level', vorgabe: 1 },   // 1 = the handle position of 0 dB (kernZuX of master/pegel)
+      { param: 'kleber', name: 'GLUE', titel: 'Master glue compressor', vorgabe: 0 },
+      ...(effekt ? knoepfeVon(stand, 'master', 'MASTER', effekt, 4) : []),
+    ],
+    knopfGruppe: null, grMeter: { teil: 'limiter', skala: 24, titel: 'Gain reduction of the master limiter' },
     meter: 'master', pegelText: true, menue: false, aktiv: false,
   };
 }
@@ -136,7 +152,7 @@ export function gestaltLive(modell) {
   const karten = [...modell.zeilen.flatMap((z) => z.karten.map((k) => [z.key, k])), ...modell.master.map((k) => ['master', k])];
   return JSON.stringify(karten.map(([zeile, k]) => [
     zeile, k.id, k.name, k.untertitelArt === 'inhalt' ? null : k.untertitel, k.untertitelArt, k.teile.map((t) => [t.teil, t.text, t.art]), !!k.plus, k.wechsel, k.auf,
-    k.knoepfe.map((x) => x.param), k.knopfGruppe,
+    k.knoepfe.map((x) => x.param), k.knopfGruppe, !!k.grMeter,
   ]));
 }
 

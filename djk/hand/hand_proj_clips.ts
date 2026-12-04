@@ -182,12 +182,12 @@ export const WERKZEUGE_PROJ_CLIPS: Werkzeug[] = [
     + 'If the project was changed or closed meanwhile, the run is cancelled and the answer is unbekannt (the result is not visible here: check proj_lage); '
     + 'a failed status query also answers unbekannt with detail. Only one run at a time (stems_laeuft). Refused on a track of Andreas (nur_andreas_spur), with Stop Cypher (ki_gestoppt), with a looped clip (stems_loop), with more or less than '
     + 'one audio clip in the range (mehrere_clips), when six free tracks are missing (zu_viele_spuren), before the core has reported (kein_kernstand), '
-    + 'with a range over 600 s of source (stems_zu_gross). Runs on the GPU only (BS-RoFormer, about 45 s per 8-minute track, about 3 GB video memory); without a free GPU it is refused (keine_gpu, gpu_belegt).',
+    + 'with a range over 600 s of source (stems_zu_gross). Runs on the GPU only, geraet cpu is refused with stems_nur_gpu (BS-RoFormer, about 45 s per 8-minute track, about 3 GB video memory); without a free GPU it is refused (keine_gpu, gpu_belegt).',
     inputSchema: { type: 'object', properties: {
       clip_id: { type: 'string', description: 'audio clip id from proj_lage, e.g. c3 (or spur_id)' },
       spur_id: { type: 'string', description: 'track id; exactly one audio clip must lie in the range' },
       von_beat: zahl('first project beat (default: clip start)', { minimum: 0 }), bis_beat: zahl('end beat (default: clip end)', { minimum: 0 }),
-      geraet: { type: 'string', enum: ['cpu', 'gpu'], description: 'default gpu (falls back to the CPU when the GPU is busy); cpu forces the CPU' } } },
+      geraet: { type: 'string', enum: ['cpu', 'gpu'], description: 'only gpu works (the default); cpu is refused with stems_nur_gpu, there is no CPU fallback' } } },
     lauf: (p) => projStems(p) },
   { name: 'proj_stems_abbrechen',
     description: 'Cancel the running stem separation (auftrag_id from proj_stems): the run ends with abgebrochen, nothing changes. Unknown id or a run that has already ended: kein_auftrag; zu_spaet only while the result is being saved.',

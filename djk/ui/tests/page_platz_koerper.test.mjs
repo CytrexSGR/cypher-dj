@@ -53,7 +53,7 @@ test('each type shows exactly one body in its place and hides the other bodies',
   assert.equal(koerper().filter((k) => !k.hidden).length, 4, 'nothing else is visible');
   assert.ok(koerper().filter((k) => k.hidden).every((k) => !k.dataset.platz), 'a hidden body holds no place');
   const kinds = new Set(koerper().map((k) => k.dataset.platzBody));
-  assert.deepEqual([...kinds].sort(), ['loops', 'seq', 'stems', 'strudel', 'track'], 'five body kinds exist, leer has none');
+  assert.deepEqual([...kinds].sort(), ['loops', 'maschine', 'seq', 'stems', 'strudel', 'track'], 'six body kinds exist, leer has none');
   await zeige([T('stems', 'g4'), LEER, TRACK, T('stems', 'g4')], projekt());
   assert.deepEqual(sichtbar(), { 1: 'stems', 3: 'track', 4: 'stems' });
 });

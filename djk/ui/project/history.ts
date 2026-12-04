@@ -280,6 +280,13 @@ function mixerSchluessel(befehle: unknown[]): string | null {
   if (b.befehl === 'send_setzen' && typeof b.strang_id === 'string' && typeof b.return_id === 'string') return `${b.strang_id}:send:${b.return_id}`;
   // 1.10 slice 4a: a knob sweep on an insert stage is one move per stage and parameter (a drag sends one command per step)
   if (b.befehl === 'insert_param_setzen' && typeof b.insert_id === 'string' && typeof b.param === 'string') return `${b.insert_id}:insert:${b.param}`;
+  // groove machine strip: a drag of one value of a stage (insert_werte_setzen with one value) is one move per stage and parameter, like a knob sweep
+  if (b.befehl === 'insert_werte_setzen' && typeof b.insert_id === 'string' && b.preset === undefined && b.werte !== null && typeof b.werte === 'object') {
+    const k = Object.keys(b.werte as object);
+    // DIST writes drive and out (the make-up) in one command: that pair is one move, keyed by the drive
+    if (k.length === 2 && k.includes('drive') && k.includes('out')) return `${b.insert_id}:insert:drive`;
+    return k.length === 1 ? `${b.insert_id}:insert:${k[0]}` : null;
+  }
   // production plan task 9: a knob drag on a Baukasten track is one move per track and knob
   if (b.befehl === 'geraet_param_setzen' && typeof b.spur_id === 'string' && typeof b.param === 'string') return `${b.spur_id}:geraet:${b.param}`;
   // Kraken patch field: dragging one pin is one move per track and position
@@ -321,7 +328,9 @@ export function aendere(v: Verlauf, projekt: Projekt, befehle: Befehl[], meta: M
   if (r.vor.length === 0) return { projekt, eintrag: null, betrifft_wiedergabe: false, regler_aenderungen: [] };
   const neu = r.projekt; neu.rev = projekt.rev + 1;
   v.pruefeRev(neu.rev);                                                    // vor dem Speichern: ein veralteter Stand schreibt nichts
-  const schluessel = o.schluessel ?? (r.vor.length === 1 ? mixerSchluessel(befehle) : null);
+  // one changed field merges; the DIST pair (drive + out in one command) changes two fields and is keyed by the drive
+  const mk = o.schluessel === undefined && r.vor.length <= 2 ? mixerSchluessel(befehle) : null;
+  const schluessel = o.schluessel ?? (mk !== null && (r.vor.length === 1 || mk.endsWith(':insert:drive')) ? mk : null);
   const eintrag = speichereDannProtokolliere(haken, projekt, neu,
     () => v.haengeAn({ rev: neu.rev, quelle: meta.quelle, label: meta.label, vor: r.vor, zurueck: r.zurueck, schluessel }));
   return { projekt: neu, eintrag, betrifft_wiedergabe: r.betrifft_wiedergabe, regler_aenderungen: r.regler_aenderungen };

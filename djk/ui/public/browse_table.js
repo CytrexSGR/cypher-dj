@@ -14,6 +14,7 @@ import { stromName } from './kanaele.js';
 import { aktivesSet, libKnoepfe, ladeKnopf, merkeZeile, nutzungPost } from './library_view.js';
 import { sternKnopf } from './usage.js';
 import { laden } from './deck_view.js';
+import { bestaetige } from './dock/bestaetigen.js';
 
 // ---------- Library: Browser über die Mediathek (Plan 2026-10-10-mediathek-browser) ----------
 export const stz = { typ: 'track', sort: null, ab: false, seite: 0, treffer: [], gesamt: 0, limit: 100, wahl: -1, lauf: 0, seiteOk: 0, ordner: null, feld: null, wert: null, facetteOffen: {}, baumLauf: 0, vorrang: true,
@@ -141,12 +142,12 @@ function strudelKnoepfe(td, t) {
   td.append(b);
 }
 // Laden heißt: in den Editor, nicht senden. Wie Tippen: das Feld wird schmutzig, AUTO geht aus, Andreas drückt PLAY im richtigen Moment.
-function inEditor(t, strom) {
+async function inEditor(t, strom) {
   const i = instanzen.get(strom);
   if (!i) return melde('Strudel editor not ready', true);
   const f = $('.muster-feld', i.w);
   // Ungesendeter Text im Editor wird nicht still überschrieben (REVERT holt nur das Laufende zurück; Review S2b Befund 3)
-  if (i.schmutzig && f.value !== t.text && !confirm(`The ${stromName(strom)} editor has text that was not played. Replace it with “${t.name}”?`)) return;
+  if (i.schmutzig && f.value !== t.text && !(await bestaetige(`The ${stromName(strom)} editor has text that was not played. Replace it with “${t.name}”?`, { ok: 'REPLACE' }))) return;
   zeigeStrom(strom);
   f.value = t.text; f.dispatchEvent(new Event('input'));
   melde(`“${t.name}” is in the ${stromName(strom)} editor — press PLAY when it fits (one change per 8 bars)`);

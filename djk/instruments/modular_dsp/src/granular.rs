@@ -1,6 +1,6 @@
-//! Granular engine (type 36, `granular`): short windowed grains of a generated source, per voice.
+//! Granular engine (type 36, `granular`): short windowed grains of a generated source or a sample file, per voice.
 //!
-//! **Sources** (`quelle`, no sample files):
+//! **Sources** (`quelle`):
 //! - 0 `wavetable`: the band-limited tables of the wavetable oscillator (`wavetable::Tabelle`, value `tabelle`). A grain
 //!   plays one frame position (`pos` morphs over the frames) at `hz * pitch` from a random start phase, at the mip level
 //!   its own frequency needs, so it is as alias free as the oscillator.
@@ -8,6 +8,12 @@
 //!   `pos` 0 is the newest sample, 1 the oldest (until the buffer is full: the oldest recorded so far). A grain reads at
 //!   the rate `hz / grund * pitch` (4-point Hermite).
 //! - 2 `rauschen`: the same ring buffer, written by an internal white noise generator (seeded by `saat`) instead of `x`.
+//! - 3 `datei`: a sample file of the sample root (node field `datei`, stereo float32, mixed to mono), `pos` 0..1 over the whole file.
+//!   The file is held in `DATEI_STUFEN` levels, each a Kaiser half-band decimation of the one before; a grain reads the finest
+//!   level whose stop band edge, moved up by the read rate, stays at or below 28 kHz at 48 kHz (`Datei::stufe_fuer`; 4-point Hermite,
+//!   zero guards), so every image folds to 20 kHz or above and nothing below the output Nyquist is cut except the filter's transition band.
+//!   A grain starts no later than where its window still ends inside the file (a file shorter than the grain starts at 0).
+//! - Input `quelle` connected: every source is allocated and each grain picks one (source 3 without a file falls back to the wavetable).
 //!
 //! **Grains.** Each voice owns a fixed pool of `MAX_KOERNER` grains (no allocation). A grain is started every
 //! `1 / dichte` seconds while `gate` is high and `hz > 0`; `streuung` (0..1) spreads the interval by up to +-100 % with a
@@ -22,6 +28,12 @@
 //! **Window.** A Tukey window: raised cosine edges of `rand = (0.5 - 0.45 * fenster) * length` samples each (at least
 //! 1 ms or half the grain), flat in between. `fenster` 0 is a Hann window, 1 a nearly rectangular grain with 5 % edges.
 //! The first sample of a grain is exactly 0 and the edges have no jump in value or slope.
+//!
+//! **Window shapes** (`fenster_form`): 0 Tukey (above), 1 trapezoid (linear edges of the same length), 2 raised cosine over the whole
+//! grain, narrowed by `fenster` (w, w^2, w^3 blend). **Grain budget** (`Eingabe::erlaubt`, set per voice by the program from
+//! `kornbudget` and the number of playing voices): a hard cap on the sounding grains, and the density scales so the overlap stays
+//! under 95 % of the cap. The total is a soft limit: when a voice joins, the others keep their sounding grains (never cut) until
+//! those end, so the sum can exceed the budget for up to one grain length.
 //!
 //! **Freeze** (`frieren` > 0.5): the ring buffer stops being written (sources 1 and 2, read from voice 0 like a sum
 //! point), so the grains keep reading the frozen content; for the wavetable source each voice holds the position it had
@@ -38,7 +50,15 @@ use crate::wavetable::Tabelle;
 /// Grains per voice.
 pub const MAX_KOERNER: usize = 16;
 /// Names of the sources, index = value `quelle`.
-pub const QUELLEN: [&str; 3] = ["wavetable", "puffer", "rauschen"];
+pub const QUELLEN: [&str; 4] = ["wavetable", "puffer", "rauschen", "datei"];
+/// Names of the window shapes, index = input `fenster_form`.
+pub const FORMEN: [&str; 3] = ["tukey", "trapez", "cosinus"];
+/// Mip levels of a file source: level `k` holds the file band limited and decimated by `2^k` (read rate up to 16 = level 4).
+pub const DATEI_STUFEN: usize = 5;
+/// Zero guard samples on both sides of every level (the Hermite read needs n - 1 ..= n + 2).
+const RAND_NULL: usize = 4;
+/// Taps of the half-band decimator (odd; Kaiser beta 8, about -80 dB stop band, pass band to 0.2 and stop band from 0.25 of its input rate).
+const HB_TAPS: usize = 101;
 /// Grain length range in ms.
 pub const GROESSE_MIN_MS: f32 = 1.0;
 pub const GROESSE_MAX_MS: f32 = 2000.0;
@@ -52,6 +72,10 @@ pub const PUFFER_MIN_S: f32 = 0.05;
 pub const PUFFER_MAX_S: f32 = 10.0;
 /// Highest read rate of the buffer sources (4 octaves up).
 pub const MAX_RATE: f64 = 16.0;
+/// Level choice of the file source (fractions of the sample rate): highest content of level 0 and highest tolerated moved edge
+/// (22 kHz and 28 kHz at 48 kHz; an image of content at `f` folds to `sr - f`, so 28 kHz folds to 20 kHz).
+const KANTE_STUFE_0: f64 = 22.0 / 48.0;
+const BILD_GRENZE: f64 = 28.0 / 48.0;
 /// Shortest window edge: 1 ms (or half the grain).
 const RAND_MIN_S: f32 = 0.001;
 /// Distance kept from the write head and from the oldest sample (the Hermite read needs n - 1 ..= n + 2).
@@ -68,6 +92,8 @@ pub struct Einstellung {
     /// spread of the start interval, 0..1
     pub streuung: f32,
     pub saat: u32,
+    /// every source is available and the input `quelle` picks one per grain (set when that input is connected)
+    pub mehr: bool,
 }
 
 /// Inputs of one voice for one sample.
@@ -93,17 +119,128 @@ pub struct Eingabe {
     /// 0 Hann .. 1 nearly rectangular
     pub fenster: f32,
     pub frieren: f32,
+    /// spread of the start interval, 0..1
+    pub streuung: f32,
+    /// source of a grain (0 wavetable, 1 puffer, 2 rauschen, 3 datei), read when `Einstellung::mehr` is set
+    pub quelle: f32,
+    /// window shape, 0 tukey, 1 trapezoid, 2 raised cosine
+    pub form: f32,
+    /// most grains this voice may sound at once (the voice's share of the grain budget); 0 = no budget
+    pub erlaubt: f32,
 }
 
 impl Default for Eingabe {
     fn default() -> Self {
-        Eingabe { hz: 261.6256, trig: 0.0, gate: 1.0, groesse: 80.0, dichte: 20.0, pos: 0.0, pos_zufall: 0.0, tonhoehe: 0.0, ton_zufall: 0.0, breite: 0.0, fenster: 0.0, frieren: 0.0 }
+        Eingabe { hz: 261.6256, trig: 0.0, gate: 1.0, groesse: 80.0, dichte: 20.0, pos: 0.0, pos_zufall: 0.0, tonhoehe: 0.0, ton_zufall: 0.0, breite: 0.0, fenster: 0.0, frieren: 0.0,
+                  streuung: 0.0, quelle: 0.0, form: 0.0, erlaubt: 0.0 }
+    }
+}
+
+/// A sample file as grain source: mono mix of the stereo file in `DATEI_STUFEN` band limited mip levels.
+pub struct Datei {
+    stufen: Vec<Box<[f32]>>,
+    /// frames of level 0
+    frames: usize,
+}
+
+impl Datei {
+    /// Builds the levels from interleaved stereo frames. Allocates; translation only. Level 0 is the mono mix (L + R) / 2, level `k + 1`
+    /// is level `k` through a linear phase half-band low pass (Kaiser, stop band from a quarter of the level's rate) decimated by 2, aligned so that
+    /// sample `i` of level `k` is at the time of sample `i * 2^k` of level 0. Level choice per grain: see `stufe_fuer`.
+    pub fn neu(stereo: &[f32]) -> Datei {
+        let frames = stereo.len() / 2;
+        let mut stufe0: Vec<f32> = vec![0.0; frames + 2 * RAND_NULL];
+        for (i, f) in stereo.chunks_exact(2).enumerate() {
+            stufe0[RAND_NULL + i] = 0.5 * (f[0] + f[1]);
+        }
+        // Kaiser windowed sinc, cut-off 0.225 of the input rate, half of it stored (symmetric)
+        let c = HB_TAPS / 2;
+        let i0 = |x: f64| { let (mut s, mut t) = (1.0f64, 1.0f64); for k in 1..40 { t *= (x / (2.0 * k as f64)).powi(2); s += t; } s };
+        let beta = 8.0f64;
+        let mut h: Vec<f64> = (0..=c).map(|j| {
+            let j = j as f64;
+            let sinc = if j == 0.0 { 2.0 * 0.225 } else { (2.0 * std::f64::consts::PI * 0.225 * j).sin() / (std::f64::consts::PI * j) };
+            let u = j / c as f64;
+            sinc * i0(beta * (1.0 - u * u).max(0.0).sqrt()) / i0(beta)
+        }).collect();
+        let summe: f64 = h[0] + 2.0 * h[1..].iter().sum::<f64>();
+        h.iter_mut().for_each(|v| *v /= summe);
+        let mut stufen = vec![stufe0.into_boxed_slice()];
+        let mut n = frames;
+        for _ in 1..DATEI_STUFEN {
+            let vor = &stufen[stufen.len() - 1];
+            let n2 = (n + 1) / 2;
+            let mut aus = vec![0.0f32; n2 + 2 * RAND_NULL];
+            let at = |k: isize| -> f64 { if k < 0 || k >= n as isize { 0.0 } else { vor[RAND_NULL + k as usize] as f64 } };
+            for i in 0..n2 {
+                let m = 2 * i as isize;
+                let mut a = h[0] * at(m);
+                for (j, hj) in h.iter().enumerate().skip(1) {
+                    a += hj * (at(m - j as isize) + at(m + j as isize));
+                }
+                aus[RAND_NULL + i] = a as f32;
+            }
+            stufen.push(aus.into_boxed_slice());
+            n = n2;
+        }
+        Datei { stufen, frames }
+    }
+
+    /// Frames of the file.
+    pub fn frames(&self) -> usize { self.frames }
+
+    /// Bytes held by all levels.
+    pub fn bytes(&self) -> usize { self.stufen.iter().map(|s| s.len() * 4).sum() }
+
+    /// Level 0..`DATEI_STUFEN` - 1 for a read rate: the finest level `k` whose stop band edge `e_k`, moved up by the rate, stays at or
+    /// below 28 kHz at 48 kHz (`BILD_GRENZE` of the rate), so every image that folds back lands at 20 kHz or above and is inaudible.
+    /// `e_0` is 22 kHz (the usual top of a recorded file), `e_k` is `sr / 2^(k+1)` for `k >= 1` (the half-band stops above it with
+    /// about -80 dB). Consequences: rates up to about 1.27 (+4 semitones) and everything below 1 read level 0 with the full band;
+    /// each higher level serves rates up to 1.17 times its power of two and keeps its whole pass band (0.225 sr / 2^(k-1)), so
+    /// nothing is cut that the output could still carry except the transition band of the half-band filter. The last level
+    /// takes whatever is left.
+    #[inline]
+    fn stufe_fuer(rate: f64) -> usize {
+        let mut k = 0;
+        while k + 1 < DATEI_STUFEN {
+            let kante = if k == 0 { KANTE_STUFE_0 } else { 0.5 / (1usize << k) as f64 };
+            if kante * rate <= BILD_GRENZE { break; }
+            k += 1;
+        }
+        k
+    }
+
+    /// Samples of level `k`.
+    #[inline]
+    fn stufe_laenge(&self, k: usize) -> usize { self.stufen[k].len() - 2 * RAND_NULL }
+
+    /// Level `k` at the position `p` (samples of that level), 4-point Hermite; 0 outside the file.
+    #[inline]
+    fn lese(&self, k: usize, p: f64) -> f32 {
+        let d = &self.stufen[k];
+        let n = d.len() - 2 * RAND_NULL;
+        if !(p >= 0.0 && p < (n.saturating_sub(1)) as f64) {
+            return 0.0;
+        }
+        let i = p as usize;
+        let f = (p - i as f64) as f32;
+        let o = i + RAND_NULL;
+        let (y0, y1, y2, y3) = (d[o - 1], d[o], d[o + 1], d[o + 2]);
+        let c1 = 0.5 * (y2 - y0);
+        let c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
+        let c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+        ((c3 * f + c2) * f + c1) * f + y1
     }
 }
 
 /// What the grains of a node read: the wavetable, or the ring buffer (recorded input or noise). Shared by all voices.
 pub struct Material {
     quelle: usize,
+    /// all sources available, picked per grain by the input `quelle`
+    mehr: bool,
+    /// static noise (source 2 in `mehr` mode; in single source mode the noise lives in the ring buffer), file (source 3)
+    rausch: Box<[f32]>,
+    datei: Option<Datei>,
     tabelle: Option<std::sync::Arc<Tabelle>>,
     puffer: Box<[f32]>,
     maske: usize,
@@ -135,20 +272,61 @@ fn xorshift(z: &mut u32) -> u32 {
 #[inline]
 fn bipolar(z: u32) -> f32 { (z >> 8) as f32 * (2.0 / 16_777_216.0) - 1.0 }
 
+/// Ring buffer `d` (power of two length, `maske` = length - 1) at the absolute position `p`, 4-point Hermite.
+#[inline]
+fn lese_ring(d: &[f32], maske: usize, p: f64) -> f32 {
+    let i = p.floor();
+    let f = (p - i) as f32;
+    let i = i as i64;
+    let m = maske;
+    let y0 = d[(i.wrapping_sub(1) as usize) & m];
+    let y1 = d[(i as usize) & m];
+    let y2 = d[(i.wrapping_add(1) as usize) & m];
+    let y3 = d[(i.wrapping_add(2) as usize) & m];
+    let c1 = 0.5 * (y2 - y0);
+    let c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
+    let c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+    ((c3 * f + c2) * f + c1) * f + y1
+}
+
 impl Material {
     /// Builds the source of a node. Allocates (table or ring buffer); call it at translation, never in the audio path.
-    pub fn neu(e: &Einstellung, tabelle: usize, puffer_s: f32, sr: f32) -> Material {
-        let quelle = e.quelle.min(QUELLEN.len() - 1);
-        let (tabelle, puffer, nutzbar) = if quelle == 0 {
-            (Some(crate::wavetable::tabelle_eingebaut(tabelle)), vec![0.0f32; 1].into_boxed_slice(), 1.0)
-        } else {
+    pub fn neu(e: &Einstellung, tabelle: usize, puffer_s: f32, sr: f32) -> Material { Self::neu_mit(e, tabelle, puffer_s, sr, None) }
+
+    /// Like `neu`, with the interleaved stereo frames of a sample file (source 3; in `mehr` mode optional: without it source 3 plays the wavetable).
+    pub fn neu_mit(e: &Einstellung, tabelle: usize, puffer_s: f32, sr: f32, datei: Option<&[f32]>) -> Material {
+        let quelle = if e.mehr { 1 } else { e.quelle.min(QUELLEN.len() - 1) };
+        let ring = |puffer_s: f32| {
             let n = (puffer_s.clamp(PUFFER_MIN_S, PUFFER_MAX_S) * sr).ceil().max(16.0) as usize;
-            (None, vec![0.0f32; (n + 8).next_power_of_two()].into_boxed_slice(), n as f64)
+            (vec![0.0f32; (n + 8).next_power_of_two()].into_boxed_slice(), n as f64)
+        };
+        let (tabelle, puffer, nutzbar) = if e.mehr {
+            let (p, n) = ring(puffer_s);
+            (Some(crate::wavetable::tabelle_eingebaut(tabelle)), p, n)
+        } else if quelle == 0 {
+            (Some(crate::wavetable::tabelle_eingebaut(tabelle)), vec![0.0f32; 1].into_boxed_slice(), 1.0)
+        } else if quelle == 3 {
+            (None, vec![0.0f32; 1].into_boxed_slice(), 1.0)
+        } else {
+            let (p, n) = ring(puffer_s);
+            (None, p, n)
+        };
+        let datei = if quelle == 3 || e.mehr { datei.map(Datei::neu) } else { None };
+        let rausch = if e.mehr {
+            let (mut r, _) = ring(puffer_s);
+            let mut z = (0x3C6E_F372u32 ^ e.saat.wrapping_mul(0x9E37_79B9)).max(1);
+            r.iter_mut().for_each(|v| *v = bipolar(xorshift(&mut z)));
+            r
+        } else {
+            vec![0.0f32; 0].into_boxed_slice()
         };
         let s = 0x6A09_E667u32 ^ e.saat.wrapping_mul(0x9E37_79B9);
         let start = if s == 0 { 0x2545_F491 } else { s };
         let mut m = Material {
             quelle,
+            mehr: e.mehr,
+            rausch,
+            datei,
             tabelle,
             maske: puffer.len() - 1,
             puffer,
@@ -184,13 +362,16 @@ impl Material {
     pub fn quelle(&self) -> usize { self.quelle }
 
     /// Bytes held by the table or the ring buffer.
-    pub fn bytes(&self) -> usize { self.puffer.len() * 4 + self.tabelle.as_ref().map_or(0, |t| t.bytes()) }
+    pub fn bytes(&self) -> usize { self.puffer.len() * 4 + self.rausch.len() * 4 + self.datei.as_ref().map_or(0, |d| d.bytes()) + self.tabelle.as_ref().map_or(0, |t| t.bytes()) }
+
+    /// Frames of the sample file of this node (0 without one).
+    pub fn datei_frames(&self) -> usize { self.datei.as_ref().map_or(0, |d| d.frames()) }
 
     /// One sample of the node's input (sum over the voices) and the freeze state; runs once per sample before the voices.
     #[inline]
     pub fn schreibe(&mut self, x: f32, frieren: bool) {
         self.gefroren = frieren;
-        if self.quelle == 0 || frieren {
+        if self.quelle == 0 || self.quelle == 3 || frieren {
             return;
         }
         let v = if self.quelle == 2 {
@@ -205,21 +386,7 @@ impl Material {
 
     /// Ring buffer at the absolute position `p` (samples since the start; may be negative early on), 4-point Hermite.
     #[inline]
-    fn lese_puffer(&self, p: f64) -> f32 {
-        let i = p.floor();
-        let f = (p - i) as f32;
-        let i = i as i64;
-        let m = self.maske;
-        let d = &self.puffer;
-        let y0 = d[(i.wrapping_sub(1) as usize) & m];
-        let y1 = d[(i as usize) & m];
-        let y2 = d[(i.wrapping_add(1) as usize) & m];
-        let y3 = d[(i.wrapping_add(2) as usize) & m];
-        let c1 = 0.5 * (y2 - y0);
-        let c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
-        let c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
-        ((c3 * f + c2) * f + c1) * f + y1
-    }
+    fn lese_puffer(&self, p: f64) -> f32 { lese_ring(&self.puffer, self.maske, p) }
 
     /// Raised cosine at `u` in 0..1 (linear between table entries).
     #[inline]
@@ -249,6 +416,11 @@ struct Korn {
     // buffer sources
     lese: f64,
     rate: f64,
+    /// reading path: 0 wavetable, 1 ring buffer, 2 static noise, 3 file (level `stufe`)
+    art: u8,
+    /// window shape and the shaping power of the raised cosine (0..2)
+    form: u8,
+    pot: f32,
 }
 
 impl Korn {
@@ -256,11 +428,20 @@ impl Korn {
     #[inline]
     fn fenster(&self, m: &Material) -> f32 {
         let a = self.alter as f32;
-        if a < self.rand {
-            return m.rampe(a * self.inv_rand);
-        }
         let b = (self.laenge - self.alter) as f32;
-        if b < self.rand { m.rampe(b * self.inv_rand) } else { 1.0 }
+        let (e, kante) = if a < self.rand { (a * self.inv_rand, true) } else if b < self.rand { (b * self.inv_rand, true) } else { (1.0, false) };
+        match self.form {
+            // Tukey: raised cosine edges, flat between
+            0 => if kante { m.rampe(e) } else { 1.0 },
+            // trapezoid: linear edges
+            1 => e,
+            // raised cosine over the whole grain (the edges are half the grain), narrowed by `pot` 0..2: w, w^2, w^3
+            _ => {
+                let w = if kante { m.rampe(e) } else { 1.0 };
+                let w2 = w * w;
+                if self.pot < 1.0 { w + (w2 - w) * self.pot } else { w2 + (w2 * w - w2) * (self.pot - 1.0) }
+            }
+        }
     }
 }
 
@@ -309,6 +490,12 @@ impl Stimme {
     #[inline]
     fn starte(&mut self, m: &Material, e: &Einstellung, sr: f32, x: &Eingabe, pos: f32) {
         let (u_pos, u_ton, u_pan, phase) = (bipolar(self.zahl()), bipolar(self.zahl()), bipolar(self.zahl()), self.zahl());
+        // the voice's share of the grain budget is a hard cap too: a start above it is dropped, a sounding grain is never cut
+        let cap = if x.erlaubt > 0.0 { (x.erlaubt as usize).min(MAX_KOERNER) } else { MAX_KOERNER };
+        if self.aktive() >= cap {
+            self.verworfen += 1;
+            return;
+        }
         let Some(g) = self.k.iter_mut().find(|g| g.rest == 0) else {
             self.verworfen += 1;
             return;
@@ -317,8 +504,9 @@ impl Stimme {
         let groesse = endlich(x.groesse, GROESSE_MIN_MS).clamp(GROESSE_MIN_MS, GROESSE_MAX_MS);
         let laenge = ((groesse * 0.001 * sr).round() as u32).max(2);
         let fenster = endlich(x.fenster, 0.0).clamp(0.0, 1.0);
+        let form = (endlich(x.form, 0.0).round().clamp(0.0, (FORMEN.len() - 1) as f32)) as u8;
         let halb = 0.5 * laenge as f32;
-        let rand = ((0.5 - 0.45 * fenster) * laenge as f32).max((RAND_MIN_S * sr).min(halb)).min(halb);
+        let rand = if form == 2 { halb } else { ((0.5 - 0.45 * fenster) * laenge as f32).max((RAND_MIN_S * sr).min(halb)).min(halb) };
         let cent = endlich(x.tonhoehe, 0.0).clamp(-MAX_TONHOEHE, MAX_TONHOEHE) as f64 * 100.0
             + (endlich(x.ton_zufall, 0.0).clamp(0.0, MAX_TON_ZUFALL) * u_ton) as f64;
         let verhaeltnis = (cent / 1200.0).exp2();
@@ -328,6 +516,21 @@ impl Stimme {
         let pegel = 1.0 / (dichte * groesse * 0.001).max(1.0).sqrt();
         let p = (pos + endlich(x.pos_zufall, 0.0).clamp(0.0, 1.0) * u_pos).clamp(0.0, 1.0);
         let hz = x.hz as f64;
+        // reading path: one source in single source mode, the input `quelle` in `mehr` mode (3 without a file falls back to the wavetable)
+        let art: u8 = if m.mehr {
+            match (endlich(x.quelle, 0.0).round().clamp(0.0, 3.0)) as u8 {
+                0 => 0,
+                1 => 1,
+                2 => 2,
+                _ => if m.datei.is_some() { 3 } else { 0 },
+            }
+        } else if m.quelle == 3 {
+            3
+        } else if m.tabelle.is_some() {
+            0
+        } else {
+            1
+        };
         *g = Korn {
             rest: laenge,
             alter: 0,
@@ -336,29 +539,58 @@ impl Stimme {
             inv_rand: 1.0 / rand,
             gl: std::f32::consts::SQRT_2 * w.cos() * pegel,
             gr: std::f32::consts::SQRT_2 * w.sin() * pegel,
+            art,
+            form,
+            pot: 2.0 * fenster,
             ..Korn::default()
         };
-        if let Some(t) = &m.tabelle {
-            let inc = (hz * verhaeltnis / sr as f64).clamp(0.0, 0.5);
-            g.inc = (inc * 4_294_967_296.0) as u32;
-            g.stufe = t.stufe(inc as f32, sr);
-            g.phase = phase;
-            g.frame = p * (t.frames - 1) as f32;
-        } else {
-            let r = (hz / e.grund as f64 * verhaeltnis).clamp(0.0, MAX_RATE);
-            let l = laenge as f64;
-            // a recording buffer that is not full yet spans what was recorded so far: pos 1 is the oldest recorded sample
-            let n = if m.quelle == 1 { m.nutzbar.min(m.kopf as f64) } else { m.nutzbar };
-            // offset behind the newest sample over the grain: d(t) = d0 + (1 - r) t live, d0 - r t frozen; keep it in
-            // ABSTAND ..= n - ABSTAND for the whole grain
-            let (unten, oben) = if m.gefroren {
-                (ABSTAND + r * l, n - ABSTAND)
-            } else {
-                (ABSTAND + ((r - 1.0) * l).max(0.0), n - ABSTAND - ((1.0 - r) * l).max(0.0))
-            };
-            let d0 = if unten > oben { unten.min(n - ABSTAND) } else { (p as f64 * n).clamp(unten, oben) };
-            g.lese = m.kopf as f64 - 1.0 - d0;
-            g.rate = r;
+        match art {
+            0 => {
+                let t = m.tabelle.as_ref().expect("wavetable source without a table");
+                let inc = (hz * verhaeltnis / sr as f64).clamp(0.0, 0.5);
+                g.inc = (inc * 4_294_967_296.0) as u32;
+                g.stufe = t.stufe(inc as f32, sr);
+                g.phase = phase;
+                g.frame = p * (t.frames - 1) as f32;
+            }
+            3 => {
+                let Some(d) = m.datei.as_ref() else {
+                    // no file: this grain is silent
+                    g.rest = 0;
+                    return;
+                };
+                let r = (hz / e.grund as f64 * verhaeltnis).clamp(0.0, MAX_RATE);
+                let k = Datei::stufe_fuer(r);
+                let s = (1usize << k) as f64;
+                g.stufe = k;
+                g.rate = r / s;
+                // the whole grain stays inside the file: the latest start leaves `rate * length` samples before the last one, so
+                // the read never jumps to the zero past the end in the middle of the window (a file shorter than the grain starts at 0)
+                let letzte = (d.stufe_laenge(k).saturating_sub(2)) as f64;
+                let spaet = (letzte - g.rate * laenge as f64).max(0.0);
+                g.lese = ((p as f64 * (d.frames.saturating_sub(1)) as f64) / s).min(spaet);
+            }
+            _ => {
+                let r = (hz / e.grund as f64 * verhaeltnis).clamp(0.0, MAX_RATE);
+                let l = laenge as f64;
+                // a recording buffer that is not full yet spans what was recorded so far: pos 1 is the oldest recorded sample
+                let (kopf, n, frozen) = if art == 2 {
+                    // static noise buffer of `mehr` mode: read like a frozen buffer that is full
+                    (m.rausch.len() as f64, m.nutzbar, true)
+                } else {
+                    (m.kopf as f64, if m.quelle == 1 { m.nutzbar.min(m.kopf as f64) } else { m.nutzbar }, m.gefroren)
+                };
+                // offset behind the newest sample over the grain: d(t) = d0 + (1 - r) t live, d0 - r t frozen; keep it in
+                // ABSTAND ..= n - ABSTAND for the whole grain
+                let (unten, oben) = if frozen {
+                    (ABSTAND + r * l, n - ABSTAND)
+                } else {
+                    (ABSTAND + ((r - 1.0) * l).max(0.0), n - ABSTAND - ((1.0 - r) * l).max(0.0))
+                };
+                let d0 = if unten > oben { unten.min(n - ABSTAND) } else { (p as f64 * n).clamp(unten, oben) };
+                g.lese = kopf - 1.0 - d0;
+                g.rate = r;
+            }
         }
     }
 
@@ -371,19 +603,30 @@ impl Stimme {
             self.pos_halt = pos_ein;
         }
         self.gefroren = frieren;
-        // the wavetable source holds its position while frozen; the buffer sources freeze their content instead
-        let pos = if frieren && m.quelle == 0 { self.pos_halt } else { pos_ein };
+        // the wavetable and file sources hold their position while frozen; the buffer sources freeze their content instead
+        let pos = if frieren && (m.quelle == 0 || m.quelle == 3 || m.mehr) { self.pos_halt } else { pos_ein };
         // a rising edge starts a grain at once; a held level is one edge, not a start per sample
         let hoch = x.trig > 0.5;
         if hoch && !self.trig_vorher {
             self.takt = self.ziel;
         }
         self.trig_vorher = hoch;
-        let dichte = endlich(x.dichte, 0.0).clamp(0.0, MAX_DICHTE);
+        let mut dichte = endlich(x.dichte, 0.0).clamp(0.0, MAX_DICHTE);
+        // grain budget: the voice's share caps the overlap (density x length); the density scales down to 95 % of the cap so the
+        // level stays (the grain gain follows the scaled density) and the hard cap in `starte` only catches the jitter
+        let mut x = x;
+        if x.erlaubt > 0.0 {
+            let ueb = dichte * endlich(x.groesse, GROESSE_MIN_MS).clamp(GROESSE_MIN_MS, GROESSE_MAX_MS) * 0.001;
+            let ziel_ueb = x.erlaubt.min(MAX_KOERNER as f32) * 0.95;
+            if ueb > ziel_ueb {
+                dichte *= ziel_ueb / ueb;
+            }
+            x.dichte = dichte;
+        }
         if x.gate > 0.5 && x.hz > 0.0 && x.hz.is_finite() && dichte > 0.0 {
             if self.takt >= self.ziel {
                 self.takt -= self.ziel;
-                self.ziel = 1.0 + (e.streuung.clamp(0.0, 1.0) * bipolar(self.zahl())) as f64;
+                self.ziel = 1.0 + (endlich(x.streuung, 0.0).clamp(0.0, 1.0) * bipolar(self.zahl())) as f64;
                 self.starte(m, e, sr, &x, pos);
             }
             self.takt += dichte as f64 / sr as f64;
@@ -392,24 +635,34 @@ impl Stimme {
             self.takt = self.ziel;
         }
         let (mut l, mut r) = (0.0f32, 0.0f32);
-        if let Some(t) = &m.tabelle {
-            for g in self.k.iter_mut().filter(|g| g.rest > 0) {
-                let y = t.lese(g.stufe, g.phase, g.frame) * g.fenster(m);
-                g.phase = g.phase.wrapping_add(g.inc);
-                g.alter += 1;
-                g.rest -= 1;
-                l += y * g.gl;
-                r += y * g.gr;
-            }
-        } else {
-            for g in self.k.iter_mut().filter(|g| g.rest > 0) {
-                let y = m.lese_puffer(g.lese) * g.fenster(m);
-                g.lese += g.rate;
-                g.alter += 1;
-                g.rest -= 1;
-                l += y * g.gl;
-                r += y * g.gr;
-            }
+        for g in self.k.iter_mut().filter(|g| g.rest > 0) {
+            let y = match g.art {
+                0 => {
+                    let t = m.tabelle.as_ref().expect("wavetable grain without a table");
+                    let y = t.lese(g.stufe, g.phase, g.frame);
+                    g.phase = g.phase.wrapping_add(g.inc);
+                    y * g.fenster(m)
+                }
+                3 => {
+                    let y = m.datei.as_ref().map_or(0.0, |d| d.lese(g.stufe, g.lese));
+                    g.lese += g.rate;
+                    y * g.fenster(m)
+                }
+                2 => {
+                    let y = lese_ring(&m.rausch, m.rausch.len() - 1, g.lese);
+                    g.lese += g.rate;
+                    y * g.fenster(m)
+                }
+                _ => {
+                    let y = m.lese_puffer(g.lese);
+                    g.lese += g.rate;
+                    y * g.fenster(m)
+                }
+            };
+            g.alter += 1;
+            g.rest -= 1;
+            l += y * g.gl;
+            r += y * g.gr;
         }
         (l, r)
     }
@@ -421,11 +674,12 @@ mod tests {
 
     const SR: f32 = 48_000.0;
 
-    fn einstellung(quelle: usize) -> Einstellung { Einstellung { quelle, grund: 261.6256, streuung: 0.0, saat: 0 } }
+    fn einstellung(quelle: usize) -> Einstellung { Einstellung { quelle, grund: 261.6256, streuung: 0.0, saat: 0, mehr: false } }
 
     /// Runs one voice for `n` samples and returns (started, dropped, largest number of sounding grains).
     fn zaehle(quelle: usize, sr: f32, x: Eingabe, streuung: f32, n: usize) -> (u64, u64, usize) {
-        let e = Einstellung { streuung, ..einstellung(quelle) };
+        let e = einstellung(quelle);
+        let x = Eingabe { streuung, ..x };
         let mut m = Material::neu(&e, 3, 1.0, sr);
         let mut v = Stimme::neu(0, &e);
         let mut spitze = 0;

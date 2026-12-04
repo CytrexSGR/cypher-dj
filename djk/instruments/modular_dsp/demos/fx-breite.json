@@ -1,0 +1,65 @@
+{
+ "format": "baukasten/2",
+ "name": "fx-breite",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "Pan",
+  "2": "Width"
+ },
+ "knoten": [
+  {
+   "id": "ein",
+   "art": "eingang"
+  },
+  {
+   "id": "pan",
+   "art": "regler",
+   "nr": 1,
+   "min": -1,
+   "max": 1,
+   "mitte": 0
+  },
+  {
+   "id": "width",
+   "art": "regler",
+   "nr": 2,
+   "min": 0,
+   "max": 2,
+   "mitte": 1
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  },
+  {
+   "id": "b",
+   "art": "pan"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "ein.l",
+   "nach": "b.l"
+  },
+  {
+   "von": "ein.r",
+   "nach": "b.r"
+  },
+  {
+   "von": "pan.aus",
+   "nach": "b.pan"
+  },
+  {
+   "von": "width.aus",
+   "nach": "b.breite"
+  },
+  {
+   "von": "b.l",
+   "nach": "aus.l"
+  },
+  {
+   "von": "b.r",
+   "nach": "aus.r"
+  }
+ ]
+}

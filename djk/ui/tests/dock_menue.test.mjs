@@ -64,6 +64,21 @@ test('Colour writes the next colour with the command of the kind', () => {
   assert.deepEqual(farbe('s1', ctxFuer(p)), ['Colour Bass', [{ befehl: 'spur_aendern', spur_id: 's1', farbe: naechsteFarbe('#111111') }]]);
 });
 
+test('Colour with ctx.aendereAus computes the colour from the project when the write is due, not from the click', () => {
+  const p = projekt(), log = [];
+  let aktuell = p;   // what the writer sees when its turn comes
+  const ctx = ctxFuer(p, { aendereAus: (rechne) => { const x = rechne(aktuell); if (x) log.push([x.label, x.befehle]); return Promise.resolve(!!x); } });
+  const klick = () => kopfMenuePunkte(ctx, strang(p, 'r1')).find((x) => x.text === 'Colour').aktion();
+  klick();
+  aktuell = { ...p, returns: [{ ...p.returns[0], farbe: naechsteFarbe('#ffaa00') }] };   // an earlier click already took effect
+  klick();
+  assert.equal(ctx.log.length, 0, 'nothing went through the plain aendere');
+  assert.deepEqual(log.map((l) => l[1][0].farbe), [naechsteFarbe('#ffaa00'), naechsteFarbe(naechsteFarbe('#ffaa00'))], 'the second click steps from the colour it finds');
+  aktuell = { ...p, returns: [] };   // the strip is gone by then: nothing is sent
+  klick();
+  assert.equal(log.length, 2);
+});
+
 test('Rename hands the strip and the place to ctx.umbenennen; Delete asks first and writes the command of the kind', async () => {
   const p = projekt(), ort = {}, gesehen = [];
   const ctx = ctxFuer(p, { umbenennen: (s, o) => gesehen.push([s.id, o]), frage: () => true });

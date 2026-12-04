@@ -1,0 +1,104 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-harmonizer"
+ },
+ "title": "Cypher Harmonizer",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "interval",
+    "loop",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "interval",
+   "title": "INTERVAL",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "pitch",
+     "type": "knob",
+     "label": "Pitch",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st"
+    },
+    {
+     "id": "fine",
+     "type": "knob",
+     "label": "Fine",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "cent"
+    },
+    {
+     "id": "window",
+     "type": "knob",
+     "label": "Window",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "ms",
+     "default": 0.5,
+     "span": 2
+    }
+   ]
+  },
+  {
+   "id": "loop",
+   "title": "DELAY",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "delay",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "feedback",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

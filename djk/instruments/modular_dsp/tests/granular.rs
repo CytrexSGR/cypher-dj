@@ -39,7 +39,8 @@ fn granular_ist_art_36_mit_ein_und_ausgaengen() {
     assert_eq!(i, 36, "granular is type 36 (merge order), index {i} of {}", ARTEN.len());
     assert_eq!(ARTEN[32].art, "wavetable", "existing type numbers must not move");
     let a = &ARTEN[i];
-    assert_eq!(a.ein, &["hz", "trig", "gate", "x", "groesse", "dichte", "pos", "pos_zufall", "tonhoehe", "ton_zufall", "breite", "fenster", "frieren"]);
+    assert_eq!(a.ein, &["hz", "trig", "gate", "x", "groesse", "dichte", "pos", "pos_zufall", "tonhoehe", "ton_zufall", "breite", "fenster", "frieren",
+                      "streuung", "quelle", "fenster_form"]);
     assert_eq!(a.aus, &["l", "r"]);
     assert!(a.werte.is_empty());
     for f in [("quelle", 0.0), ("tabelle", 0.0), ("puffer", 2.0), ("streuung", 0.0), ("saat", 0.0), ("gate", 1.0), ("groesse", 80.0), ("dichte", 20.0)] {
@@ -50,13 +51,14 @@ fn granular_ist_art_36_mit_ein_und_ausgaengen() {
 #[test]
 fn werte_werden_geprueft() {
     let ok = |v: &str| uebersetze(&graph(v, 1, "", ""), SR);
-    for v in [r#","quelle":3"#, r#","quelle":0.5"#, r#","tabelle":7"#, r#","puffer":0.01"#, r#","puffer":11"#, r#","grund":10"#,
+    for v in [r#","quelle":4"#, r#","quelle":0.5"#, r#","fenster_form":3"#, r#","kornbudget":513"#, r#","tabelle":7"#, r#","puffer":0.01"#, r#","puffer":11"#, r#","grund":10"#,
               r#","streuung":1.5"#, r#","saat":-1"#, r#","saat":70000"#, r#","hz":-1"#, r#","groesse":0.5"#, r#","groesse":2001"#,
               r#","dichte":-1"#, r#","dichte":1001"#, r#","pos":1.1"#, r#","pos_zufall":-0.1"#, r#","tonhoehe":49"#, r#","tonhoehe":-49"#,
               r#","ton_zufall":1201"#, r#","breite":2"#, r#","fenster":-0.5"#] {
         assert!(matches!(ok(v), Err(Fehler::Wert { .. })), "{v}: {:?}", ok(v).err());
     }
-    for v in ["", r#","quelle":2"#, r#","quelle":1,"puffer":10"#, r#","tabelle":6"#, r#","groesse":1"#, r#","groesse":2000"#, r#","dichte":0"#,
+    assert!(matches!(ok(r#","quelle":3"#), Err(Fehler::FehlenderWert { .. })), "source 3 needs a file");
+    for v in ["", r#","quelle":2"#, r#","fenster_form":2"#, r#","kornbudget":128"#, r#","quelle":1,"puffer":10"#, r#","tabelle":6"#, r#","groesse":1"#, r#","groesse":2000"#, r#","dichte":0"#,
               r#","dichte":1000"#, r#","tonhoehe":-48"#, r#","ton_zufall":1200"#, r#","fenster":1"#, r#","saat":65535"#, r#","streuung":1"#] {
         assert!(ok(v).is_ok(), "{v}: {:?}", ok(v).err());
     }

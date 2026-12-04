@@ -1,3 +1,4 @@
+import { bestaetige } from '../dock/bestaetigen.js';
 import { MAX_RACK_GERAETE, rackBelegt } from './rack_device.js';
 import { oeffnePatchWahl } from './surge_patch_choice.js';
 import { oeffnePluginGeraet, schaltePluginFenster } from './plugin_device.js';
@@ -57,8 +58,14 @@ export const RACK_TITEL = 'Add an insert stage first: the rack drives parameters
 export const KOPF_MENUE = [
   { text: 'Rename', zeige: NUR('spur', 'grp', 'ret'), aktion: (ctx, strang, ort) => ctx.umbenennen?.(strang, ort) },
   { text: 'Colour', zeige: NUR('spur', 'grp', 'ret'), aktion: (ctx, strang) => {
-    const r = roh(ctx, strang), [befehl, feld, label] = FARB_BEFEHL[artVon(ctx, strang)];
-    if (r) ctx.aendere(`${label} ${r.name}`, [{ befehl, [feld]: strang.id, farbe: naechsteFarbe(r.farbe) }]);
+    const art = artVon(ctx, strang);
+    if (!roh(ctx, strang)) return;
+    const [befehl, feld, label] = FARB_BEFEHL[art];
+    // the next colour is computed from the project as it is when the write's turn comes (two quick clicks step twice, not twice to the same colour);
+    // a ctx without aendereAus (the SESSION adapter) writes at once
+    const rechne = (p) => { const x = roh({ st: { projekt: p } }, strang); return x ? { label: `${label} ${x.name}`, befehle: [{ befehl, [feld]: strang.id, farbe: naechsteFarbe(x.farbe) }] } : null; };
+    if (typeof ctx.aendereAus === 'function') ctx.aendereAus(rechne);
+    else { const x = rechne(ctx.st?.projekt); if (x) ctx.aendere(x.label, x.befehle); }
   } },
   { text: 'Rack', zeige: NUR('spur', 'grp', 'ret', 'pm'), titel: RACK_TITEL,
     aus: (strang, ctx) => !ctx.oeffneRack || !hatRack(straenge(ctx.st?.projekt).find((s) => s.id === strang.id)),
@@ -83,8 +90,8 @@ export const KOPF_MENUE = [
     const r = roh(ctx, strang), art = artVon(ctx, strang);
     if (!r) return;
     const [befehl, feld, label, wort] = LOESCH_BEFEHL[art];
-    const frage = ctx.frage ?? globalThis.confirm?.bind(globalThis);
-    if (frage && !(await frage(WEG_FRAGE(wort, r.name)))) return;
+    const frage = ctx.frageDock ?? ctx.frage ?? bestaetige;
+    if (!(await frage(WEG_FRAGE(wort, r.name)))) return;
     ctx.aendere(`${label} ${r.name}`, [{ befehl, [feld]: strang.id }]);
   } },
 ];

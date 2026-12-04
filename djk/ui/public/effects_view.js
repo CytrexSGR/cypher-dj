@@ -29,17 +29,9 @@ export function bindeWerkzeug(reihe) {
     if (b) { b.blur(); sendeWerkzeug(b.dataset.werkPfad, werkzeugKlickNach(zustand.regler, b.dataset.werkPfad)); }
   });
 }
-// A8b: folding of the BUS panel and of the per-band block of a bus (both collapsed state is the page's, nothing is sent)
+// A8b: folding of the per-band block of a bus (the collapsed state is the page's, nothing is sent)
 export function bindeBus(reihe) {
   reihe.addEventListener('click', (e) => {
-    const p = e.target.closest?.('button.bus-panel-knopf');
-    if (p) {
-      const zu = p.getAttribute('aria-expanded') === 'true';
-      p.setAttribute('aria-expanded', String(!zu));
-      p.textContent = zu ? 'BUS ▸' : 'BUS ▾';
-      reihe.querySelector('.busreihe').hidden = zu;
-      return;
-    }
     const b = e.target.closest?.('button[data-baender-knopf]');
     if (b) {
       const k = b.dataset.baenderKnopf, offen = b.getAttribute('aria-expanded') === 'true';

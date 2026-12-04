@@ -22,6 +22,8 @@
 //   R13 a leaving kit member: whatever number of keys it holds (0, 8, 32, 33, 40), its one-shots do not ring into the new owner of its slot; the voices of
 //      a kit member that stays are not touched (bit-equal to a run without the leaver); an RB-338 leaver gets its per-key offs and no all-off
 //   R14 two swaps without a block between, the second snapshot at the address of the first one the sink saw: the members that left still end their notes
+//   R15 the keyboard pitch wheel on an armed rack track reaches every current member: internal members by member slot, the Surge member as its own slot sink
+//   R16 the same for the keyboard mod wheel (CC1)
 // Mutations: ARR_RACK_ZONE_EXKLUSIV (R1), ARR_RACK_OFF_AN_ALLE (R4), ARR_RACK_GAIN_SPRUNG (R5), ARR_RACK_OHNE_VORHALT (R6), ARR_RACK_ABGANG_OHNE_OFF (R7),
 // ARR_RACK_ABGANG_UMZUG_NUR_BESETZT (R12), ARR_RACK_ABGANG_KIT_NUR_OFFS and ARR_RACK_ABGANG_AUS_FUER_ALLE (R13), ARR_RACK_SNAP_ZEIGER (R14).
 #include <atomic>
@@ -327,6 +329,16 @@ struct SurgeAttrappe : PruefSenke {
     ev.push_back({spur, ziel, ton, vel, an, block_s0});
     if (an) impulse.push_back(std::max<int64_t>(ziel - v, block_s0) + v);
   }
+};
+
+// stand-ins that record the keyboard pitch wheel (case R13)
+struct RadStub : PruefSenke {
+  struct Rad { int spur; int64_t ziel; int wert; };
+  std::vector<Rad> rad;
+  explicit RadStub(int64_t v = 0) : PruefSenke(v) {}
+  void bend_rad(int spur, int64_t ziel, int wert14) noexcept override { rad.push_back({spur, ziel, wert14}); }
+  std::vector<Rad> mod;   // the mod wheel (CC1), wert 0..127
+  void mod_rad(int spur, int64_t ziel, int wert7) noexcept override { mod.push_back({spur, ziel, wert7}); }
 };
 
 }  // namespace
@@ -1019,6 +1031,48 @@ int main() {
     PRUEF(g_allokationen.load() == 1);
     delete p;
     PRUEF(sk.rack.verloren() == 0);
+  }
+  {  // R15: the keyboard pitch wheel on an armed rack track goes to every current member: the internal members by member slot, the Surge member as its own slot sink
+    TR(t)
+    RadStub intern_stub(0), surge(537);
+    cdj::ArrRackSenke rack(t.arr, &intern_stub, &surge, nullptr);
+    t.arr.setze_senke_rack(&rack);
+    t.arr.setze_senke_wirt(1, &surge);
+    t.senken.push_back(&intern_stub);
+    t.senken.push_back(&surge);
+    G su;
+    su.art = G::SURGE;
+    su.slot = 1;
+    t.laden(rack_snap(1, 0, {kit_g(ka.get()), kit_g(kb.get()), su}, {}));   // member slots G0, G0 + 1 (kits) and G0 + 2 (Surge)
+    t.arr.live_bend(0, 1000, 16383);
+    t.arr.live_bend(1, 1000, 16383);   // track 2 is empty: nothing
+    PRUEF(intern_stub.rad.size() == 2 && surge.rad.size() == 1);
+    if (intern_stub.rad.size() == 2 && surge.rad.size() == 1) {
+      PRUEF(intern_stub.rad[0].spur == G0 && intern_stub.rad[1].spur == G0 + 1 && intern_stub.rad[0].wert == 16383 && intern_stub.rad[0].ziel == 1000);
+      PRUEF(surge.rad[0].spur == 0 && surge.rad[0].wert == 16383 && surge.rad[0].ziel == 1000);
+    }
+    std::printf("R15: wheel reached %zu internal members and %zu Surge member\n", intern_stub.rad.size(), surge.rad.size());
+  }
+  {  // R16: the keyboard mod wheel on an armed rack track: the same dispatch as the pitch wheel
+    TR(t)
+    RadStub intern_stub(0), surge(537);
+    cdj::ArrRackSenke rack(t.arr, &intern_stub, &surge, nullptr);
+    t.arr.setze_senke_rack(&rack);
+    t.arr.setze_senke_wirt(1, &surge);
+    t.senken.push_back(&intern_stub);
+    t.senken.push_back(&surge);
+    G su;
+    su.art = G::SURGE;
+    su.slot = 1;
+    t.laden(rack_snap(1, 0, {kit_g(ka.get()), kit_g(kb.get()), su}, {}));
+    t.arr.live_mod(0, 1000, 127);
+    t.arr.live_mod(1, 1000, 127);   // track 2 is empty: nothing
+    PRUEF(intern_stub.mod.size() == 2 && surge.mod.size() == 1 && intern_stub.rad.empty() && surge.rad.empty());
+    if (intern_stub.mod.size() == 2 && surge.mod.size() == 1) {
+      PRUEF(intern_stub.mod[0].spur == G0 && intern_stub.mod[1].spur == G0 + 1 && intern_stub.mod[0].wert == 127 && intern_stub.mod[0].ziel == 1000);
+      PRUEF(surge.mod[0].spur == 0 && surge.mod[0].wert == 127 && surge.mod[0].ziel == 1000);
+    }
+    std::printf("R16: mod wheel reached %zu internal members and %zu Surge member\n", intern_stub.mod.size(), surge.mod.size());
   }
   PRUEF_ENDE();
 }

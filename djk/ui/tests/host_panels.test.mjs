@@ -102,3 +102,15 @@ test('host names: the grand piano and the rest as before', () => {
   assert.equal(hostName({ art: 'lv2' }), 'Surge XT');
   assert.equal(hostName({ art: 'sfz:piano.sfz' }), 'piano.sfz');
 });
+
+test('adapter uebernimm: the new host reading replaces what was sent and read before', async () => {
+  const z = zeitgeber();
+  const a = hostAdapter({ gruppe: 'bass', hostName: (p) => RB338_HOST_NAME[p] ?? null, ist: { cutoff: 0.5, decay: 0.3 }, timer: z, post: async () => ({ ok: true, code: 200, j: {} }) });
+  a.set('cutoff', 0.9);
+  assert.equal(a.get('cutoff'), 0.9);
+  a.uebernimm({ cutoff: 0.2 });
+  assert.equal(a.get('cutoff'), 0.2);
+  assert.equal(a.get('decay'), undefined, 'a parameter missing in the new reading is unknown again');
+  a.uebernimm();
+  assert.equal(a.get('cutoff'), undefined);
+});

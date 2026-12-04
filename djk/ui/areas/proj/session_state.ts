@@ -13,8 +13,12 @@ export function aktuell(this: ProjSitzung, ansicht: 'voll' | 'noten_zahl' | 'rev
   if (!o) return { code: 200, j: { slug: null, projekt: null, kern: null, ...lauf } };
   const a = this.lage.arr;
   this.raeumeNummern(o.projekt);
-  const projekt = ansicht === 'noten_zahl'
+  const projekt0 = ansicht === 'noten_zahl'
     ? ohneNoten(o.projekt, (sid, ziel) => this.istUebersteuert(sid, ziel), (nr) => this.lage.midiZaehler(nr)) : o.projekt;
+  // a track the kern could play only without its own modulation list carries `warnung` {grund, text} in the view (never in the saved project)
+  const warn = this.ladeWarnungen;
+  const projekt = warn.size === 0 || !Array.isArray((projekt0 as { spuren?: unknown }).spuren) ? projekt0
+    : { ...projekt0, spuren: (projekt0.spuren as { nr: number }[]).map((s) => (warn.has(s.nr) ? { ...s, warnung: warn.get(s.nr) } : s)) } as typeof projekt0;
   // Slice 3a (T8): laufende Analysen dieses Projekts, flüchtig (nie im Projekt); nur wenn welche laufen, damit sich sonst nichts an der Antwort ändert
   const an = this.analysen?.stand(o.slug) ?? [];
   const limiter = a && Number.isFinite(a.limiter_db) ? { limiter_db: a.limiter_db } : {};   // D12: absent without core state or from an older core

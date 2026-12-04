@@ -160,6 +160,15 @@ class Erzeuger {
   int tasten_ziel() const { return tz_; }
   // One key event of this cycle. sample = its stamp (first sub-block of the cycle, Arrangement::live_ziel); an false = off. vel 1..127 for an On.
   void taste(int note, int vel, bool an, int64_t sample);
+  // The pitch wheel of the keyboard (0xE0, 14 bit, 8192 = centre) for the stream of the keys: the LAST value of a cycle counts (one event per cycle, stamped like a key; the Kern
+  // coalesces, a second call overwrites). A graph stream gets a glided bend of +-BEND_BEREICH_ST semitones (cypher_bk_bend_bei, BEND_GLEIT samples), a MIDI stream the raw 0xE0 on its
+  // port and channel; a kit stream or a stream without a sink takes none. A value equal to the one in force sends nothing (a wheel that never moved leaves the stream bit-identical). When
+  // the target stream changes, or the stream changes its graph or MIDI place, the old place gets the centre back. Callback thread only, no allocation.
+  void bend(int wert14, int64_t sample);
+  // The mod wheel (CC1, 0..127) for the stream of the keys, same rules as bend(): last value of the cycle counts, a graph stream gets a glided value 0..1 on the `mod` output of its `note`
+  // block (cypher_bk_mod_bei, MOD_GLEIT samples), a MIDI stream the raw CC1 on its port and channel; a kit stream or one without a sink takes none; an unchanged value sends nothing; a
+  // change of target or place gives rest (0) back. Callback thread only, no allocation.
+  void mod(int wert7, int64_t sample);
   void tasten_alle_aus();   // close what the keys hold (a midi_ein went away); the events not yet played are dropped
   int tasten_offen() const;   // keys held on any stream (including those waiting to be closed)
   uint32_t tasten_verloren() const { return tz_verloren_; }   // On events that did not fit the queue (the offs are never lost: see taste())
@@ -193,6 +202,12 @@ class Erzeuger {
     uint64_t taste[2] = {0, 0};
     uint8_t taste_port = 0, taste_kanal = 0;
     bool taste_zu = false;
+    // Pitch wheel: the value last handed to this stream's sink (8192 = centre, nothing to give back) and the place it went to (bend_port 0 = graph, else MIDI port and channel).
+    int bend_wert = 8192;
+    uint8_t bend_port = 0, bend_kanal = 0;
+    // Mod wheel: the same bookkeeping (0 = rest, nothing to give back).
+    int mod_wert = 0;
+    uint8_t mod_port = 0, mod_kanal = 0;
   };
   struct Stimme {
     const KitKlang* klang = nullptr;   // the sound whose data play (the source of a key-follow alias)
@@ -254,6 +269,10 @@ class Erzeuger {
   int tz_ = 0;                    // target stream 1..16, 0 = none
   uint64_t tz_aus_[2] = {0, 0};   // offs that did not fit tev_: applied once the queue is empty
   uint32_t tz_verloren_ = 0;
+  int bend_neu_ = -1;             // the pitch wheel value of this cycle waiting for the next tasten_spielen of the target stream (-1: none)
+  int64_t bend_smp_ = 0;
+  int mod_neu_ = -1;              // the mod wheel value of this cycle waiting for the next tasten_spielen of the target stream (-1: none)
+  int64_t mod_smp_ = 0;
   static bool taste_gehalten(const Strom& s, uint8_t note) { return (s.taste[note >> 6] >> (note & 63)) & 1u; }
   // true while a key holds `note` on the sink (port, kanal) of the pattern note o
   static bool taste_haelt(const Strom& s, const Strom::Offen& o) {

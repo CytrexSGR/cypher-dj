@@ -5,8 +5,25 @@
 import type { BereichKontext } from '../../http/router.ts';
 import { findeGraph } from '../../graphs.ts';
 import { bkSlot, type Spur } from '../../project/model.ts';
+import { alleInserts, alleRacks } from '../../project/model_ids.ts';
+import { reglerInfo } from '../../../conductor/src/controls_info.ts';
+import { KOPF, EQ_BAND_PARAMETER } from '../../public/production/inserts.js';
+import { blendName } from './targets.ts';
 
 type Kontext = Pick<BereichKontext, 'baukasten' | 'projekt'>;
+const RACK_MAKRO = /^rack\/([1-9][0-9]?)\/m([1-4])$/;
+const INS_ZEILE = /^ins\/([a-z]+)\/([1-9][0-9]*)\/(.+)$/;
+const GRP_ZEILE = /^grp\/([1-9][0-9]*)\/(fader|send\/([1-9][0-9]*))$/;
+const RET_ZEILE = /^ret\/([1-9][0-9]*)\/(fader|hall\/(pre|groesse|decay|tief|highcut|fahne))$/;
+const HALL_NAME: Readonly<Record<string, string>> = {
+  pre: 'Pre-delay', groesse: 'Size', decay: 'Decay', tief: 'Low decay', highcut: 'High cut', fahne: 'Level',
+};
+/** Labels a strip's own rows carry (level, sends, Hall): an effect knob of the same strip with such a label would give two rows one name. */
+const STREIFEN_LABEL = new Set<string>(['Level', ...Object.values(HALL_NAME)]);
+const kollidiertMitStreifen = (label: string): boolean => STREIFEN_LABEL.has(label) || label.startsWith('Send ');
+/** The label of an effect row as shown: on a group, return or master strip an effect knob that is called like one of the strip's own rows carries the effect's name
+ *  ("Echo Level" next to the strip's "Level"), so no two rows of one focus read the same. */
+const insertAnzeige = (iz: { label: string; effekt: string; streifen: boolean }): string => (iz.streifen && kollidiertMitStreifen(iz.label) ? `${iz.effekt} ${iz.label}` : iz.label);
 const SPUR_KNOPF = /^spur\/([1-9][0-9]*)\/bk\/(\d+)$/;
 
 /** The Baukasten track of the open project that sits on `slot` (1 = the lowest track number among the tracks with the device bk), or null. */
@@ -14,6 +31,22 @@ export function spurVonSlot(ctx: Pick<BereichKontext, 'projekt'>, slot: number):
   let projekt = null;
   try { projekt = ctx.projekt?.() ?? null; } catch { /* no project known */ }
   return projekt?.spuren.find((s) => bkSlot(projekt, s.id) === slot) ?? null;
+}
+
+/** The strip, macro name and stored value of a rack macro row rack/<k>/m<n> in the open project, or null (no such path, no project, no strip on slot k). */
+export function rackMakroVon(
+  ctx: Pick<BereichKontext, 'projekt'>, pfad: string,
+): { strangId: string; strang: string; nr: number; name: string; wert: number } | null {
+  const m = RACK_MAKRO.exec(pfad);
+  if (!m) return null;
+  let projekt = null;
+  try { projekt = ctx.projekt?.() ?? null; } catch { /* no project known */ }
+  if (!projekt) return null;
+  const x = alleRacks(projekt).find((r) => r.rack.slot === Number(m[1]));
+  if (!x) return null;
+  const nr = Number(m[2]);
+  const strang = x.strangId === 'master' ? 'Master' : (x.strang as { name?: string }).name ?? '';
+  return { strangId: x.strangId, strang, nr, name: x.rack.namen[nr - 1] || `Macro ${nr}`, wert: x.rack.werte[nr - 1] };
 }
 
 const graphKnopf = (graph: string, nr: string): string | null => (graph ? findeGraph(graph)?.regler_namen?.[nr] : undefined) || null;
@@ -47,6 +80,12 @@ export function graphUndKnopf(ctx: Kontext, pfad: string): { graph: string; knop
  * For spur/<slot>/bk/<k>: "<knob name> (<track name>)" from the project track on that slot.
  */
 export function knopfName(ctx: Kontext, pfad: string): string | null {
+  const sz = streifenZeileVon(ctx, pfad);
+  if (sz) return `${sz.label} (${sz.strang})`;
+  const r = rackMakroVon(ctx, pfad);
+  if (r) return `${r.name} (${r.strang})`;
+  const iz = insertZeileVon(ctx, pfad);
+  if (iz) return `${insertAnzeige(iz)} (${iz.strang})`;
   const s = spurKnopf(ctx, pfad);
   if (s) return `${s.knopf} (${s.spur})`;
   if (SPUR_KNOPF.test(pfad)) return null;
@@ -59,9 +98,84 @@ export function knopfName(ctx: Kontext, pfad: string): string | null {
 
 /** What a learned target is called on a controller display: "<channel> <knob name>" for a graph knob with a name ("<track name> <knob name>" for a track knob), else the path. */
 export function beschriftung(ctx: Kontext, pfad: string): string {
+  const b = blendName(pfad);
+  if (b) return b;
+  const sz = streifenZeileVon(ctx, pfad);
+  if (sz) return `${sz.strang} ${sz.label}`;
+  const r = rackMakroVon(ctx, pfad);
+  if (r) return `${r.strang} ${r.name}`;
+  const iz = insertZeileVon(ctx, pfad);
+  if (iz) return `${iz.strang} ${insertAnzeige(iz)}`;
   const s = spurKnopf(ctx, pfad);
   if (s) return `${s.spur} ${s.knopf}`;
   const n = knopfName(ctx, pfad);
   const m = /^(.+)\/bk\/\d+$/.exec(pfad);
   return n && m ? `${m[1]} ${n}` : pfad;
+}
+
+type ParamTabelle = { name: string; label: string; vorgabe: number }[];
+
+/**
+ * The stage, parameter label, stored value and core range of an insert row ins/<art>/<slot>/<field> of the open project, or null (no such path, no
+ * project, no stage of that kind on that slot, no core row). A value the stage does not store yet is the parameter's default.
+ */
+export function insertZeileVon(ctx: Pick<BereichKontext, 'projekt'>, pfad: string):
+  { strang: string; art: string; feld: string; label: string; effekt: string; streifen: boolean; wert: number; min: number; max: number } | null {
+  const m = INS_ZEILE.exec(pfad);
+  if (!m) return null;
+  const info = reglerInfo(pfad);
+  let projekt = null;
+  try { projekt = ctx.projekt?.() ?? null; } catch { /* no project known */ }
+  if (!info || !projekt) return null;
+  const x = alleInserts(projekt).find((i) => i.insert.art === m[1] && i.insert.slot === Number(m[2]));
+  if (!x) return null;
+  const feld = m[3];
+  const bk = /^k([1-9][0-9]*)$/.exec(feld);
+  const band = /^b([1-8])\/(.+)$/.exec(feld);
+  let label = feld, vorgabe = info.vorgabe;
+  if (m[1] === 'bk' && bk) {
+    label = (x.insert.graph ? graphKnopf(x.insert.graph, bk[1]) : null) ?? `K${bk[1]}`;
+  } else if (m[1] === 'eq' && band) {
+    const q = (EQ_BAND_PARAMETER as ParamTabelle).find((e) => e.name === band[2]);
+    label = band[2] === 'gain' ? `Band ${band[1]} gain` : `Band ${band[1]} ${q?.label ?? band[2]}`;
+  } else {
+    const q = ((KOPF as Record<string, ParamTabelle>)[m[1]] ?? []).find((e) => e.name === feld);
+    if (q) { label = q.label; vorgabe = q.vorgabe; }
+  }
+  const roh = (x.insert.werte as Record<string, unknown> | undefined)?.[feld];
+  const wert = typeof roh === 'number' && Number.isFinite(roh) ? roh : vorgabe;
+  const strang = x.strangId === 'master' ? 'Master' : (x.strang as { name?: string }).name ?? '';
+  const streifen = x.strangId === 'master' || (projekt.gruppen ?? []).some((g) => g.id === x.strangId) || (projekt.returns ?? []).some((q) => q.id === x.strangId);
+  return { strang, art: m[1], feld, label, effekt: String(x.insert.graph ?? x.insert.art), streifen, wert, min: info.min, max: info.max };
+}
+
+/**
+ * The strip, label and stored value of a mixer strip row of the open project, or null (no such path, no project, no such strip): grp/<n>/fader and
+ * grp/<n>/send/<r> (dB), ret/<n>/fader (dB), ret/<n>/hall/<field> (0..1), pm/fader (dB). `db` rows are the core's fader curve (`dbZuX` in value.ts).
+ */
+export function streifenZeileVon(ctx: Pick<BereichKontext, 'projekt'>, pfad: string): { strang: string; label: string; wert: number; db: boolean } | null {
+  const g = GRP_ZEILE.exec(pfad), r = RET_ZEILE.exec(pfad), master = pfad === 'pm/fader';
+  if (!g && !r && !master) return null;
+  let projekt = null;
+  try { projekt = ctx.projekt?.() ?? null; } catch { /* no project known */ }
+  if (!projekt) return null;
+  const zahl = (x: unknown, vorgabe: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : vorgabe);
+  const sendDb = (sends: { id: string; db: number }[] | undefined, retNr: number): number | null => {
+    const ret = (projekt.returns ?? []).find((x) => x.nr === retNr);
+    return ret ? zahl((sends ?? []).find((x) => x.id === ret.id)?.db, -200) : null;
+  };
+  if (master) return { strang: 'Master', label: 'Level', wert: zahl(projekt.master?.fader_db, 0), db: true };
+  if (g) {
+    const grp = (projekt.gruppen ?? []).find((x) => x.nr === Number(g[1]));
+    if (!grp) return null;
+    if (g[2] === 'fader') return { strang: grp.name, label: 'Level', wert: zahl(grp.fader_db, 0), db: true };
+    const db = sendDb(grp.sends, Number(g[3]));
+    const ret = (projekt.returns ?? []).find((x) => x.nr === Number(g[3]));
+    return db === null || !ret ? null : { strang: grp.name, label: `Send ${ret.name}`, wert: db, db: true };
+  }
+  const ret = (projekt.returns ?? []).find((x) => x.nr === Number(r![1]));
+  if (!ret) return null;
+  if (r![2] === 'fader') return { strang: ret.name, label: 'Level', wert: zahl(ret.fader_db, 0), db: true };
+  const f = r![3] as keyof typeof ret.hall;
+  return { strang: ret.name, label: HALL_NAME[f], wert: zahl(ret.hall?.[f], reglerInfo(pfad)?.vorgabe ?? 0), db: false };
 }

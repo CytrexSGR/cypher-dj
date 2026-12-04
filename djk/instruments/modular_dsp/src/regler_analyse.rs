@@ -24,7 +24,11 @@
 //! little, so it reads "leise" or "wirkt nicht" at a depth that is plainly audible; `--setze` holds other knobs (a closed filter, an
 //! open mix) in every render to measure a knob behind them. Knobs that do nothing alone are also searched behind each effective
 //! knob alone (not only behind all of them at once).
-use crate::{uebersetze, Programm, REGLER};
+use crate::{uebersetze_mit_wurzel, Programm, REGLER};
+
+/// Sample root for graphs that name sample files (`granular` with `datei`, `sampler`): the folder in the environment variable `BK_PROBEN`, none if unset.
+fn wurzel() -> Option<std::path::PathBuf> { std::env::var_os("BK_PROBEN").map(std::path::PathBuf::from) }
+fn uebersetze(json: &str, sr: f32) -> Result<Programm, crate::Fehler> { uebersetze_mit_wurzel(json, sr, wurzel().as_deref()) }
 use realfft::RealFftPlanner;
 use serde::Serialize;
 use std::collections::BTreeMap;

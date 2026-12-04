@@ -2,6 +2,8 @@
 // Every builder takes `werk`, the state of one mounted dock (dock.js): { host, T, quelle, gen, frisch, modell, vorn, strangVon, returnVon, geraetInfo }.
 // `werk.modell` is the pure card model of the last refresh (model.js); a refresh function reads its card from it by id, so a change shows without a rebuild. `host` is the host
 // object of the view (D2 in dock.js); the project is read only through host.projekt().
+import { fokus } from '../controller_fokus.js';
+import { formatZiel } from './target.js';
 import { returnQuelleHall } from '../production/return_face.js';
 import { baueInsertAdapter } from '../production/inserts.js';
 import { hallText } from '../production/routing.js';
@@ -80,11 +82,25 @@ function latenzSpan(werk, holeKarte) {
   werk.frisch.push(() => { const l = holeKarte()?.latenz; s.textContent = l?.text ?? ''; s.title = l?.titel ?? ''; });
   return [s];
 }
-// a click on a free spot of a group, return or master card puts it in front (dock state only; PRODUCTION)
-function vornKlick(werk, e, id) {
+// a click on a free spot of a group, return or master card puts it in front (PRODUCTION); with the switch stufenFokus it also puts it in front of the controller
+export function vornKlick(werk, e, id, art) {
   if (!werk.host.schalter.mischer) return;
-  e.addEventListener('click', (ev) => { if (ev.target?.closest?.('button, input, select, .w-dreh')) return; werk.vorn = id; werk.setzeVorn?.(); });
+  e.addEventListener('click', (ev) => {
+    if (ev.target?.closest?.('button, input, select, .w-dreh')) return;
+    werk.vorn = id; werk.setzeVorn?.();
+    const ziel = werk.host.schalter.stufenFokus ? formatZiel(art, id) : null;
+    if (ziel) { letzterStreifen = { werk, ziel, reihe: REIHE_VON_ART[art], id }; fokus.melde({ ziel }, 'dock-streifen'); }
+  });
 }
+// window focus: the strip card clicked last (group, return, master), while its card still exists and the dock shows. Without this source the focus of a closing window
+// would ask 'production' (the selected track) or 'dock-stufe' (an old stage) and move the controller away from the strip.
+const REIHE_VON_ART = { grp: 'gruppen', ret: 'effekte', master: 'master' };
+let letzterStreifen = null;
+fokus.registriere('dock-streifen', () => {
+  const l = letzterStreifen;
+  if (!l || !(l.werk.host.sichtbar?.() ?? true)) return null;
+  return !l.werk.modell || karteVon(l.werk, l.reihe, l.id) ? { ziel: l.ziel } : null;
+});
 
 export function synthKarte(werk, z, spur, meine) {
   const { host, T } = werk;
@@ -150,7 +166,7 @@ export function gruppenKarte(werk, g, meine) {
   zeile.append(knoepfe, ...sendKnoepfe(host, g, werk.frisch), ...mischerZeile(host, g, werk.frisch), levelKnopf(werk, `Level of ${g.name}`, () => (gruppe() ? levelStand(host, karte() ?? g).db ?? 0 : null),
     (db) => { const x = gruppe(); if (x) host.aendere(`Volume group ${x.name}`, [{ befehl: 'gruppenspur_aendern', gruppe_id: g.id, fader_db: db }], `${g.id}:fader_db`, { wiederhole: true }); }, g.farbe), meterEl(`grp/${g.nr}`));
   e.append(kopf, zeile);
-  vornKlick(werk, e, g.id);
+  vornKlick(werk, e, g.id, 'grp');
   bindeKartenGesten(host, g, { el: e, nameEl: kopf.querySelector?.('.w-karte-name') ?? null, farbEl: b });
   return e;
 }
@@ -174,13 +190,14 @@ export function fxKarte(werk, r, meine) {
     if (!h) return;
     if (h.teil === 'hall') { host.aendere(`Hall ${h.an ? 'off' : 'on'} return ${x.name}`, [{ befehl: 'return_aendern', return_id: r.id, hall: { an: !h.an } }]); return; }
     const pos = x.inserts.findIndex((i) => i.id === h.teil);
-    if (pos >= 0) host.aendere(insertLabels(x.name, pos + 1, x.inserts[pos].art).an, [anBefehl(h.teil, !h.an)]);
+    if (pos >= 0) { const L = insertLabels(x.name, pos + 1, x.inserts[pos].art); host.aendere(h.an ? L.an : L.ein, [anBefehl(h.teil, !h.an)]); }
   });
-  const weg = mischer ? null : knopfEl('w-karte-knopf', 'karte-weg', T.weg, T.wegTitel);
+  // STUDIO and PRODUCTION show the delete control (it asks first); the live session (mixer on, no production) keeps deleting to the right click menu
+  const weg = mischer && host.ansicht !== 'production' ? null : knopfEl('w-karte-knopf', 'karte-weg', T.weg, mischer ? T.wegTitelMischer : T.wegTitel);
   weg?.addEventListener('click', async (ev) => {
     ev.stopPropagation?.();
     const x = ret(); if (!x) return;
-    if (!(await host.frage(T.wegFrage(x.name)))) return;
+    if (!(await host.frage(mischer ? T.wegFrageMischer(x.name) : T.wegFrage(x.name)))) return;
     host.aendere(`Delete return ${x.name}`, [{ befehl: 'return_loeschen', return_id: r.id }]);
   });
   const kopf = mk('div', 'w-karte-kopf');
@@ -197,7 +214,7 @@ export function fxKarte(werk, r, meine) {
   e.append(kopf, zeile);
   if (haupt?.teil === 'hall') hallKnoepfe(werk, knoepfe, r, r.farbe);
   else if (hauptInsert?.art === 'bk') stufenKnoepfe(werk, knoepfe, r.id, hauptInsert, r.farbe, meine);
-  vornKlick(werk, e, r.id);
+  vornKlick(werk, e, r.id, 'ret');
   if (karte()) bindeKartenGesten(host, karte(), { el: e, nameEl, farbEl });
   werk.frisch.push(() => {
     const x = ret(); if (!x) return;
@@ -266,7 +283,7 @@ export function masterKarte(werk, meine) {
     (db) => { const m = masterLevelSchreiben(host.schalter); host.aendere(m.label, [{ befehl: 'master_aendern', fader_db: db }], m.schluessel, { wiederhole: true }); }, MASTER_FARBE), meterEl('pm'));
   e.append(kopf, zeile);
   if (erstes) stufenKnoepfe(werk, knoepfe, 'master', erstes, MASTER_FARBE, meine);
-  vornKlick(werk, e, 'master');
+  vornKlick(werk, e, 'master', 'master');
   if (karte()) bindeKartenGesten(host, karte(), { el: e, nameEl: null, farbEl: null });
   host.masterHaken?.(e);
   return e;

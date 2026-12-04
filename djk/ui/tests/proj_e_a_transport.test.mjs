@@ -82,7 +82,7 @@ test('E-a Transport Stapel: Cypher startet (läuft), Stop Cypher, Freigabe: der 
   const ctx = o.bereichKontext();
   const lauf = async (runde) => {
     assert.equal((await ruf(url, 'POST', '/proj/transport', { aktion: 'start' }, CYPHER)).code, 200, `Runde ${runde}: Cypher startet`);
-    assert.ok(await bis(() => status === 2, 3000), `Runde ${runde}: Cyphers Transport läuft`);
+    assert.ok(await bis(() => status === 2, 30000), `Runde ${runde}: Cyphers Transport läuft`);
     await ctx.warteQuittung(ctx.sende('/k/ki/stopp', { quelle: 'andreas' }));
     await warte(1500);                                           // länger als jede Rückmeldung des Kerns
     assert.equal(status, 2, `Runde ${runde}: Stop Cypher stoppt den Transport nicht`);
@@ -94,14 +94,14 @@ test('E-a Transport Stapel: Cypher startet (läuft), Stop Cypher, Freigabe: der 
     assert.deepEqual([r.code, r.j.fehler], [409, 'transport_laeuft'], `Runde ${runde}: nach der Freigabe gehört er Andreas`);
     assert.equal(status, 2);
     assert.equal((await ruf(url, 'POST', '/proj/transport', { aktion: 'stopp' })).code, 200, 'Andreas stoppt');
-    assert.ok(await bis(() => status === 0, 2000), `Runde ${runde}: Andreas\' Stopp wirkt`);
+    assert.ok(await bis(() => status === 0, 30000), `Runde ${runde}: Andreas\' Stopp wirkt`);
   };
   await lauf(1);
   await lauf(2);                                                 // danach darf Cypher wieder starten, und der neue Lauf ist wieder übergabefähig
 });
 
 test('E-a Transport Stapel, wartender Start: Stop Cypher im Wartefenster verwirft Cyphers Start (Kern 7 ki_stopp, status 0, nie 2); nach der Freigabe startet sie neu', async (t) => {
-  const { o, url } = await stapel(t);
+  const { o, url } = await stapel(t, { attrappe: { toml: 'start_bpm = 60\n' } });   // slow stand-in clock (60 BPM): the window until the bar stays open for seconds, a starved runner cannot miss it
   const ctx = o.bereichKontext();
   await ruf(url, 'POST', '/proj/neu', { name: 'W' });
   await ruf(url, 'POST', '/proj/aendern', { rev: 0, label: 'c', befehle: [{ befehl: 'spur_neu', art: 'instrument' }] }, CYPHER);
@@ -112,19 +112,19 @@ test('E-a Transport Stapel, wartender Start: Stop Cypher im Wartefenster verwirf
   // ein Deck spielt (Kern-Meldung): der Server startet mit quant 2, der Kern wartet bis zur nächsten Takt-Eins
   innen(o).vomKern('/zustand/deck', { deck: 1, status: 2, material_id: 'x', basis_bpm: 128, fassung: 1, quell_beat: 0, beats_bis_ende: 64, faktor: 1, vorlauf_ms: 0 });
   const lauf = ruf(url, 'POST', '/proj/transport', { aktion: 'start' }, CYPHER);
-  assert.ok(await bis(() => status() === 1, 3000), 'Positiv-Kontrolle: Cyphers Start wartet auf den Takt (status 1)');
+  assert.ok(await bis(() => status() === 1, 30000), 'Positiv-Kontrolle: Cyphers Start wartet auf den Takt (status 1)');
   await ctx.warteQuittung(ctx.sende('/k/ki/stopp', { quelle: 'andreas' }));
   const r = await lauf;
   assert.equal(r.code, 200, JSON.stringify(r.j));
   assert.deepEqual([r.j.ok, r.j.quant, r.j.quittung?.status, r.j.quittung?.grund], [false, 2, 7, 'ki_stopp'], 'der Kern verwirft den wartenden Start: 7 ki_stopp');
-  assert.ok(await bis(() => status() === 0, 2000), 'der Kern meldet status 0');
-  await warte(2500);                                             // länger als das Wartefenster (rund 1,9 s bis zum Takt): der Start setzt nie ein
+  assert.ok(await bis(() => status() === 0, 30000), 'der Kern meldet status 0');
+  await warte(4500);                                             // länger als das Wartefenster (rund 1,9 s bis zum Takt): der Start setzt nie ein
   assert.ok(!gesehen.includes(2), `nie status 2 gesehen (${[...new Set(gesehen)]})`);
   await ctx.warteQuittung(ctx.sende('/k/ki/frei', { quelle: 'andreas' }));
   await warte(300);
   const neu = await ruf(url, 'POST', '/proj/transport', { aktion: 'start' }, CYPHER);
   assert.deepEqual([neu.code, neu.j.ok], [200, true], 'nach der Freigabe nichts gesperrt: Cypher startet neu');
-  assert.ok(await bis(() => status() === 2, 4000), 'und der neue Lauf klingt');
+  assert.ok(await bis(() => status() === 2, 30000), 'und der neue Lauf klingt');
   assert.equal((await ruf(url, 'POST', '/proj/transport', { aktion: 'stopp' }, CYPHER)).code, 200, 'es ist wieder ihr Lauf: ihr Stopp geht durch');
 });
 
@@ -157,7 +157,7 @@ test('E-a Transport Einheit, Tempo-Rampe: Quittung 7 ki_stopp der Rampe gibt 200
 });
 
 test('E-a Transport Stapel, Tempo-Rampe: Stop Cypher im Rampenfenster gibt 200 {ok false, 7 ki_stopp}, der Kern bekommt keinen Start; nach der Freigabe startet Cypher neu (mit Rampe) und der Lauf ist ihr eigener', async (t) => {
-  const { o, log, url } = await stapel(t);
+  const { o, log, url } = await stapel(t, { attrappe: { toml: 'start_bpm = 60\n' } });   // slow stand-in clock (60 BPM): the window until the bar stays open for seconds, a starved runner cannot miss it
   const ctx = o.bereichKontext();
   await ruf(url, 'POST', '/proj/neu', { name: 'R' });             // Projekttempo 120 (Vorgabe), die Uhr der Attrappe steht auf 128: der Start wartet auf die Rampe
   const master = (await ruf(url, 'GET', '/lage')).j.uhr.bpm;
@@ -167,9 +167,9 @@ test('E-a Transport Stapel, Tempo-Rampe: Stop Cypher im Rampenfenster gibt 200 {
   o.vomKern = (d) => { if (d.adresse === '/zustand/arr') gesehen.push(Number(d.felder.status)); alt(d); };
   // Die Rampe beginnt am nächsten Takt: mitten im ersten Drittel eines Takts anfangen (Beat 1 bis 1,8 im Takt), dann ist das Fenster auch bei einer
   // veralteten Uhr des Servers noch rund zwei Beats offen
-  assert.ok(await bis(() => { const b = (o.kern.uhr?.beat ?? 0) % 4; return b > 1 && b < 1.8; }, 6000), 'Positiv-Kontrolle: Beat 1 bis 1,8 im Takt');
+  assert.ok(await bis(() => { const b = (o.kern.uhr?.beat ?? 0) % 4; return b > 1 && b < 1.8; }, 30000), 'Positiv-Kontrolle: Beat 1 bis 1,8 im Takt');
   const lauf = ruf(url, 'POST', '/proj/transport', { aktion: 'start' }, CYPHER);
-  assert.ok(await bis(() => anKern(log, '/k/tempo/rampe').length === 1, 3000), 'Positiv-Kontrolle: die Rampe ist beim Kern, der Start wartet darauf');
+  assert.ok(await bis(() => anKern(log, '/k/tempo/rampe').length === 1, 30000), 'Positiv-Kontrolle: die Rampe ist beim Kern, der Start wartet darauf');
   assert.equal(anKern(log, '/k/tempo/rampe')[0].felder.quelle, 'cypher', 'es ist Cyphers Rampe');
   await ctx.warteQuittung(ctx.sende('/k/ki/stopp', { quelle: 'andreas' }));
   const r = await lauf;
@@ -177,13 +177,13 @@ test('E-a Transport Stapel, Tempo-Rampe: Stop Cypher im Rampenfenster gibt 200 {
   assert.deepEqual([r.j.ok, r.j.quittung?.status, r.j.quittung?.grund], [false, 7, 'ki_stopp'], JSON.stringify(r.j));
   assert.equal(r.j.tempo?.fehler, 'tempo_abgelehnt');
   assert.equal(anKern(log, '/k/arr/start').length, 0, 'kein Start beim Kern');
-  await warte(2500);                                             // länger als das Fenster bis zum Takt: es setzt nichts mehr ein
+  await warte(4500);                                             // länger als das Fenster bis zum Takt: es setzt nichts mehr ein
   assert.ok(!gesehen.some((s) => s !== 0), `der Transport war nie wartend oder laufend (${[...new Set(gesehen)]})`);
   await ctx.warteQuittung(ctx.sende('/k/ki/frei', { quelle: 'andreas' }));
   await warte(300);
   const neu = await ruf(url, 'POST', '/proj/transport', { aktion: 'start' }, CYPHER);
   assert.deepEqual([neu.code, neu.j.ok, neu.j.tempo?.gesetzt], [200, true, true], `nach der Freigabe nichts gesperrt: Cypher startet neu, mit Rampe (${JSON.stringify(neu.j)})`);
-  assert.ok(await bis(() => gesehen.at(-1) === 2, 4000), 'und der neue Lauf klingt');
+  assert.ok(await bis(() => gesehen.at(-1) === 2, 30000), 'und der neue Lauf klingt');
   assert.equal((await ruf(url, 'POST', '/proj/transport', { aktion: 'stopp' }, CYPHER)).code, 200, 'es ist ihr Lauf: ihr Stopp geht durch');
 });
 

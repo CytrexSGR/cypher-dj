@@ -75,6 +75,7 @@ function aufbau(geraet, { panel = BK_PANEL, tabelle = BK_TABELLE, presets = [], 
       gefragt.push(weg);
       if (weg === '/presets/register') return { status: 200, j: { register } };
       if (weg === '/presets/vokabular') return { status: 200, j: { inhalt: vokabular } };
+      if (weg.startsWith('/graphen/modulation')) return { status: 404, j: { fehler: 'unbekannt' } };   // the modulation view (modulation_view.js) stays out of these tests: its own file is modulation_view.test.mjs
       if (panelAntwort) { const x = panelAntwort(); if (x) return x; }
       return { status: 200, j: { geraet: {}, parameter: tabelle, panel, quelle: 'datei', fehler: [] } }; },
     holeJson: async (weg, body) => {
@@ -702,7 +703,7 @@ test('bindeGeraetAnsicht with breit builds the wide plate; without it the small 
   }
 });
 
-// ARR_BK_MAX = SPUR_BK_SLOTS = BK_LIVE_SLOTS = 16: every bk track drags live (the release path stays for a slot beyond BK_LIVE_SLOTS)
+// ARR_BK_MAX = SPUR_BK_SLOTS = BK_LIVE_SLOTS = 32: every bk track drags live (the release path stays for a slot beyond BK_LIVE_SLOTS)
 const bkSpur = (i) => ({ id: `t${i}`, nr: i, name: `T${i}`, art: 'instrument', geraet: BK({ k1: 0.25 }), clips: [] });
 
 test('BK_LIVE_SLOTS of the page equals the model constant and SPUR_BK_SLOTS of the core header', () => {
@@ -711,8 +712,8 @@ test('BK_LIVE_SLOTS of the page equals the model constant and SPUR_BK_SLOTS of t
   assert.equal(BK_LIVE_SLOTS, Number(/constexpr int SPUR_BK_SLOTS = (\d+);/.exec(h)?.[1]));
 });
 
-test('slots 8, 9 and 16 drag live (every bk track has rows)', async () => {
-  for (const [nr, live] of [[8, true], [9, true], [16, true]]) {
+test('slots 8, 9, 16, 17 and 32 drag live (every bk track has rows)', async () => {
+  for (const [nr, live] of [[8, true], [9, true], [16, true], [17, true], [32, true]]) {
     const sp = bkSpur(nr), u = uhr();
     const k = liveKontext(sp, { davor: Array.from({ length: nr - 1 }, (_, i) => bkSpur(i + 1)) });
     const ad = spurAdapter(k.ctx, sp, BK_TABELLE, { zeitgeber: u });

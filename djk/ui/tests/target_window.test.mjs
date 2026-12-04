@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import { fuehreListeAus } from '../project/commands.ts';
 import { neuesProjekt } from '../project/model.ts';
 import { starteSeite, warte } from '../check/page_mock.mjs';
-import { zielFensterLage, findeStufe } from '../public/target_window.js';
+import { zielFensterLage, findeStufe, zielFokusQuelle } from '../public/target_window.js';
+import { neuerFokusSender } from '../public/controller_fokus.js';
 import { parseZiel } from '../public/dock/target.js';
 
 const CHROME = fs.existsSync('/usr/bin/google-chrome');
@@ -29,6 +30,24 @@ test('lage: no project, another project, stage gone, ok', () => {
   assert.equal(ok.art, 'ok'); assert.equal(ok.strang.id, 's1'); assert.equal(ok.insert.id, 'i1');
   assert.equal(findeStufe(p, 'i1').strang.name, 'Kick');
   assert.equal(findeStufe(p, 'nope'), null);
+});
+
+test('focus source: a window for ins:i7 answers { ziel: "ins:i7" } while the target exists, a gone target answers null', () => {
+  let art = 'ok';
+  const q = zielFokusQuelle(parseZiel('ins:i7'), () => ({ art }));
+  assert.deepEqual(q(), { ziel: 'ins:i7' });
+  art = 'weg';
+  assert.equal(q(), null);
+  for (const t of ['master', 'ret:r1', 'grp:g1']) assert.deepEqual(zielFokusQuelle(parseZiel(t), () => ({ art: 'ok' }))(), { ziel: t });
+});
+
+test('focus source: the window sender sends the target when the window gets the focus', async () => {
+  const gesendet = [];
+  const f = neuerFokusSender({ senden: async (d) => { gesendet.push(d); return { status: 200 }; } });
+  f.registriere('ziel-fenster', zielFokusQuelle(parseZiel('ret:r1'), () => ({ art: 'ok' })));
+  assert.equal(f.erneut(), true);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(gesendet, [{ ziel: 'ret:r1' }]);
 });
 
 async function fenster(t, p, hash = '#geraet=ins:i1') {

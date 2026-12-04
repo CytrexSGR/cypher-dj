@@ -1,0 +1,815 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "synth-hydra"
+ },
+ "title": "Hydra",
+ "akzent": "tuerkis",
+ "pages": [
+  {
+   "id": "voice",
+   "title": "Voice",
+   "all": true
+  },
+  {
+   "id": "ops",
+   "title": "Operators"
+  }
+ ],
+ "layout": {
+  "rows": [
+   [
+    "algo",
+    "global"
+   ],
+   [
+    "op1",
+    "op2",
+    "op3"
+   ],
+   [
+    "op4",
+    "op5",
+    "op6"
+   ],
+   [
+    "filter",
+    "mod"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "algo",
+   "title": "ALGORITHM",
+   "cols": 4,
+   "page": "voice",
+   "controls": [
+    {
+     "id": "c1",
+     "type": "knob",
+     "label": "Algorithm",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "raw",
+     "default": 0.425532,
+     "unit": "mode"
+    },
+    {
+     "id": "c2",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c3",
+     "type": "knob",
+     "label": "Index",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "x"
+    },
+    {
+     "id": "c4",
+     "type": "knob",
+     "label": "Time",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "x"
+    },
+    {
+     "id": "c5",
+     "type": "knob",
+     "label": "Vel Sens",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "t_algo",
+     "type": "label",
+     "span": 4,
+     "text": "Algorithm 0..15 legacy, 16..47 = DX7 #1..#32. Feedback sits where the DX7 has it; #4 and #6 loop through two operators."
+    }
+   ]
+  },
+  {
+   "id": "op1",
+   "title": "OP 1",
+   "cols": 4,
+   "page": "ops",
+   "controls": [
+    {
+     "id": "c7",
+     "type": "knob",
+     "label": "Op1 Ratio",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "raw",
+     "default": 0.333333,
+     "unit": "x"
+    },
+    {
+     "id": "c8",
+     "type": "knob",
+     "label": "Op1 Fine",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "ct"
+    },
+    {
+     "id": "c9",
+     "type": "knob",
+     "label": "Op1 Fixed",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "hz",
+     "default": 0.0
+    },
+    {
+     "id": "c10",
+     "type": "knob",
+     "label": "Op1 Level",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "percent",
+     "default": 0.85
+    },
+    {
+     "id": "c11",
+     "type": "knob",
+     "label": "Op1 Feedback",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c12",
+     "type": "knob",
+     "label": "Op1 Decay",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "raw",
+     "default": 0.634363,
+     "unit": "s"
+    },
+    {
+     "id": "c13",
+     "type": "knob",
+     "label": "Op1 Sustain",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "percent",
+     "default": 0.6
+    },
+    {
+     "id": "c14",
+     "type": "knob",
+     "label": "Op1 Release",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "raw",
+     "default": 0.435756,
+     "unit": "s"
+    }
+   ]
+  },
+  {
+   "id": "op2",
+   "title": "OP 2",
+   "cols": 4,
+   "page": "ops",
+   "controls": [
+    {
+     "id": "c15",
+     "type": "knob",
+     "label": "Op2 Ratio",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "raw",
+     "default": 0.333333,
+     "unit": "x"
+    },
+    {
+     "id": "c16",
+     "type": "knob",
+     "label": "Op2 Fine",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "ct"
+    },
+    {
+     "id": "c17",
+     "type": "knob",
+     "label": "Op2 Fixed",
+     "bind": {
+      "param": "k17"
+     },
+     "format": "hz",
+     "default": 0.0
+    },
+    {
+     "id": "c18",
+     "type": "knob",
+     "label": "Op2 Level",
+     "bind": {
+      "param": "k18"
+     },
+     "format": "percent",
+     "default": 0.25
+    },
+    {
+     "id": "c19",
+     "type": "knob",
+     "label": "Op2 Feedback",
+     "bind": {
+      "param": "k19"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c20",
+     "type": "knob",
+     "label": "Op2 Decay",
+     "bind": {
+      "param": "k20"
+     },
+     "format": "raw",
+     "default": 0.53402,
+     "unit": "s"
+    },
+    {
+     "id": "c21",
+     "type": "knob",
+     "label": "Op2 Sustain",
+     "bind": {
+      "param": "k21"
+     },
+     "format": "percent",
+     "default": 0.3
+    },
+    {
+     "id": "c22",
+     "type": "knob",
+     "label": "Op2 Release",
+     "bind": {
+      "param": "k22"
+     },
+     "format": "raw",
+     "default": 0.435756,
+     "unit": "s"
+    }
+   ]
+  },
+  {
+   "id": "op3",
+   "title": "OP 3",
+   "cols": 4,
+   "page": "ops",
+   "controls": [
+    {
+     "id": "c23",
+     "type": "knob",
+     "label": "Op3 Ratio",
+     "bind": {
+      "param": "k23"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "x"
+    },
+    {
+     "id": "c24",
+     "type": "knob",
+     "label": "Op3 Fine",
+     "bind": {
+      "param": "k24"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "ct"
+    },
+    {
+     "id": "c25",
+     "type": "knob",
+     "label": "Op3 Fixed",
+     "bind": {
+      "param": "k25"
+     },
+     "format": "hz",
+     "default": 0.0
+    },
+    {
+     "id": "c26",
+     "type": "knob",
+     "label": "Op3 Level",
+     "bind": {
+      "param": "k26"
+     },
+     "format": "percent",
+     "default": 0.45
+    },
+    {
+     "id": "c27",
+     "type": "knob",
+     "label": "Op3 Feedback",
+     "bind": {
+      "param": "k27"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c28",
+     "type": "knob",
+     "label": "Op3 Decay",
+     "bind": {
+      "param": "k28"
+     },
+     "format": "raw",
+     "default": 0.592717,
+     "unit": "s"
+    },
+    {
+     "id": "c29",
+     "type": "knob",
+     "label": "Op3 Sustain",
+     "bind": {
+      "param": "k29"
+     },
+     "format": "percent",
+     "default": 0.45
+    },
+    {
+     "id": "c30",
+     "type": "knob",
+     "label": "Op3 Release",
+     "bind": {
+      "param": "k30"
+     },
+     "format": "raw",
+     "default": 0.435756,
+     "unit": "s"
+    }
+   ]
+  },
+  {
+   "id": "op4",
+   "title": "OP 4",
+   "cols": 4,
+   "page": "ops",
+   "controls": [
+    {
+     "id": "c31",
+     "type": "knob",
+     "label": "Op4 Ratio",
+     "bind": {
+      "param": "k31"
+     },
+     "format": "raw",
+     "default": 0.634559,
+     "unit": "x"
+    },
+    {
+     "id": "c32",
+     "type": "knob",
+     "label": "Op4 Fine",
+     "bind": {
+      "param": "k32"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "ct"
+    },
+    {
+     "id": "c33",
+     "type": "knob",
+     "label": "Op4 Fixed",
+     "bind": {
+      "param": "k33"
+     },
+     "format": "hz",
+     "default": 0.0
+    },
+    {
+     "id": "c34",
+     "type": "knob",
+     "label": "Op4 Level",
+     "bind": {
+      "param": "k34"
+     },
+     "format": "percent",
+     "default": 0.15
+    },
+    {
+     "id": "c35",
+     "type": "knob",
+     "label": "Op4 Feedback",
+     "bind": {
+      "param": "k35"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c36",
+     "type": "knob",
+     "label": "Op4 Decay",
+     "bind": {
+      "param": "k36"
+     },
+     "format": "raw",
+     "default": 0.46598,
+     "unit": "s"
+    },
+    {
+     "id": "c37",
+     "type": "knob",
+     "label": "Op4 Sustain",
+     "bind": {
+      "param": "k37"
+     },
+     "format": "percent",
+     "default": 0.2
+    },
+    {
+     "id": "c38",
+     "type": "knob",
+     "label": "Op4 Release",
+     "bind": {
+      "param": "k38"
+     },
+     "format": "raw",
+     "default": 0.435756,
+     "unit": "s"
+    }
+   ]
+  },
+  {
+   "id": "op5",
+   "title": "OP 5",
+   "cols": 4,
+   "page": "ops",
+   "controls": [
+    {
+     "id": "c39",
+     "type": "knob",
+     "label": "Op5 Ratio",
+     "bind": {
+      "param": "k39"
+     },
+     "format": "raw",
+     "default": 0.333333,
+     "unit": "x"
+    },
+    {
+     "id": "c40",
+     "type": "knob",
+     "label": "Op5 Fine",
+     "bind": {
+      "param": "k40"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "ct"
+    },
+    {
+     "id": "c41",
+     "type": "knob",
+     "label": "Op5 Fixed",
+     "bind": {
+      "param": "k41"
+     },
+     "format": "hz",
+     "default": 0.0
+    },
+    {
+     "id": "c42",
+     "type": "knob",
+     "label": "Op5 Level",
+     "bind": {
+      "param": "k42"
+     },
+     "format": "percent",
+     "default": 0.3
+    },
+    {
+     "id": "c44",
+     "type": "knob",
+     "label": "Op5 Decay",
+     "bind": {
+      "param": "k44"
+     },
+     "format": "raw",
+     "default": 0.615033,
+     "unit": "s"
+    },
+    {
+     "id": "c45",
+     "type": "knob",
+     "label": "Op5 Sustain",
+     "bind": {
+      "param": "k45"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "c46",
+     "type": "knob",
+     "label": "Op5 Release",
+     "bind": {
+      "param": "k46"
+     },
+     "format": "raw",
+     "default": 0.435756,
+     "unit": "s"
+    }
+   ]
+  },
+  {
+   "id": "op6",
+   "title": "OP 6",
+   "cols": 4,
+   "page": "ops",
+   "controls": [
+    {
+     "id": "c47",
+     "type": "knob",
+     "label": "Op6 Ratio",
+     "bind": {
+      "param": "k47"
+     },
+     "format": "raw",
+     "default": 0.801226,
+     "unit": "x"
+    },
+    {
+     "id": "c50",
+     "type": "knob",
+     "label": "Op6 Level",
+     "bind": {
+      "param": "k50"
+     },
+     "format": "percent",
+     "default": 0.1
+    },
+    {
+     "id": "c52",
+     "type": "knob",
+     "label": "Op6 Decay",
+     "bind": {
+      "param": "k52"
+     },
+     "format": "raw",
+     "default": 0.433677,
+     "unit": "s"
+    },
+    {
+     "id": "c53",
+     "type": "knob",
+     "label": "Op6 Sustain",
+     "bind": {
+      "param": "k53"
+     },
+     "format": "percent",
+     "default": 0.15
+    },
+    {
+     "id": "c54",
+     "type": "knob",
+     "label": "Op6 Release",
+     "bind": {
+      "param": "k54"
+     },
+     "format": "raw",
+     "default": 0.435756,
+     "unit": "s"
+    }
+   ]
+  },
+  {
+   "id": "global",
+   "title": "GLOBAL",
+   "cols": 4,
+   "page": "voice",
+   "controls": [
+    {
+     "id": "c6",
+     "type": "knob",
+     "label": "Attack",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "raw",
+     "default": 0.144537,
+     "unit": "s"
+    },
+    {
+     "id": "c64",
+     "type": "knob",
+     "label": "Volume",
+     "bind": {
+      "param": "k64"
+     },
+     "format": "percent",
+     "default": 0.36
+    },
+    {
+     "id": "c49",
+     "type": "knob",
+     "label": "Width",
+     "bind": {
+      "param": "k49"
+     },
+     "format": "raw",
+     "default": 0.333333,
+     "unit": "x"
+    },
+    {
+     "id": "c51",
+     "type": "knob",
+     "label": "Chorus",
+     "bind": {
+      "param": "k51"
+     },
+     "format": "percent",
+     "default": 0.4
+    },
+    {
+     "id": "t_glob",
+     "type": "label",
+     "span": 4,
+     "text": "Attack acts on all six operators. Fixed above 0 Hz replaces the ratio. Width and Chorus widen everything above 150 Hz; the bass stays mono."
+    }
+   ]
+  },
+  {
+   "id": "filter",
+   "title": "FILTER",
+   "cols": 4,
+   "page": "voice",
+   "controls": [
+    {
+     "id": "c55",
+     "type": "knob",
+     "label": "Cutoff",
+     "bind": {
+      "param": "k55"
+     },
+     "format": "hz",
+     "default": 0.690176
+    },
+    {
+     "id": "c56",
+     "type": "knob",
+     "label": "Resonance",
+     "bind": {
+      "param": "k56"
+     },
+     "format": "percent",
+     "default": 0.1
+    },
+    {
+     "id": "c57",
+     "type": "knob",
+     "label": "Filter Env",
+     "bind": {
+      "param": "k57"
+     },
+     "format": "raw",
+     "default": 0.75,
+     "unit": "st"
+    },
+    {
+     "id": "c58",
+     "type": "knob",
+     "label": "Filter Key",
+     "bind": {
+      "param": "k58"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "x"
+    }
+   ]
+  },
+  {
+   "id": "mod",
+   "title": "MOD ENV / LFO",
+   "cols": 4,
+   "page": "voice",
+   "controls": [
+    {
+     "id": "c59",
+     "type": "knob",
+     "label": "ModEnv Decay",
+     "bind": {
+      "param": "k59"
+     },
+     "format": "raw",
+     "default": 0.517953,
+     "unit": "s"
+    },
+    {
+     "id": "c60",
+     "type": "knob",
+     "label": "ModEnv Sustain",
+     "bind": {
+      "param": "k60"
+     },
+     "format": "percent",
+     "default": 0.3
+    },
+    {
+     "id": "c61",
+     "type": "knob",
+     "label": "LFO Rate",
+     "bind": {
+      "param": "k61"
+     },
+     "format": "raw",
+     "default": 0.768622,
+     "unit": "Hz"
+    },
+    {
+     "id": "c62",
+     "type": "knob",
+     "label": "LFO > Index",
+     "bind": {
+      "param": "k62"
+     },
+     "format": "percent",
+     "default": 0.1
+    },
+    {
+     "id": "c63",
+     "type": "knob",
+     "label": "LFO > Pitch",
+     "bind": {
+      "param": "k63"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "ct"
+    },
+    {
+     "id": "c43",
+     "type": "knob",
+     "label": "Env > Index",
+     "bind": {
+      "param": "k43"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c48",
+     "type": "knob",
+     "label": "Drift",
+     "bind": {
+      "param": "k48"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "t_mod",
+     "type": "label",
+     "span": 4,
+     "text": "The mod envelope drives the filter and (Env > Index) the index; the LFO drives index and pitch; Drift slowly detunes two carriers."
+    }
+   ]
+  }
+ ]
+}

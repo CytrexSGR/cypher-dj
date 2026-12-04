@@ -1,0 +1,874 @@
+{
+ "_quelle": "generated from src/modmatrix.rs ZIELE + BIPOLAR and src/uebersetzen/arten.rs ARTEN; ui/tests/modulation_catalog.test.mjs pins it against those files",
+ "bipolar": [
+  "lfo",
+  "chaos",
+  "drift",
+  "lfsr",
+  "sh"
+ ],
+ "quellen_arten": {
+  "lfo": [
+   "aus"
+  ],
+  "adsr": [
+   "aus"
+  ],
+  "chaos": [
+   "aus",
+   "aus2"
+  ],
+  "drift": [
+   "aus"
+  ],
+  "lfsr": [
+   "aus"
+  ],
+  "sh": [
+   "aus"
+  ],
+  "mseg": [
+   "aus"
+  ],
+  "folger": [
+   "aus"
+  ],
+  "schieber": [
+   "auf",
+   "ab"
+  ],
+  "funktion": [
+   "aus",
+   "ende",
+   "steigt"
+  ],
+  "konst": [
+   "aus"
+  ],
+  "glatt": [
+   "aus"
+  ]
+ },
+ "ziele": [
+  {
+   "art": "ladder",
+   "port": "cutoff",
+   "einheit": "Halbton",
+   "bereich": 60,
+   "lo": 5,
+   "hi": 22000,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "svf",
+   "port": "cutoff",
+   "einheit": "Halbton",
+   "bereich": 60,
+   "lo": 5,
+   "hi": 22000,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "sem",
+   "port": "cutoff",
+   "einheit": "Halbton",
+   "bereich": 60,
+   "lo": 5,
+   "hi": 22000,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "ms20",
+   "port": "cutoff",
+   "einheit": "Halbton",
+   "bereich": 60,
+   "lo": 5,
+   "hi": 22000,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "diode",
+   "port": "cutoff",
+   "einheit": "Halbton",
+   "bereich": 60,
+   "lo": 5,
+   "hi": 22000,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "ladder",
+   "port": "reso",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "svf",
+   "port": "reso",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "sem",
+   "port": "reso",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "ms20",
+   "port": "reso",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "diode",
+   "port": "reso",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "diode",
+   "port": "antrieb",
+   "einheit": "Linear",
+   "bereich": 24,
+   "lo": -40,
+   "hi": 60,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "saett",
+   "port": "antrieb",
+   "einheit": "Linear",
+   "bereich": 24,
+   "lo": -40,
+   "hi": 40,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "ms20",
+   "port": "antrieb",
+   "einheit": "Linear",
+   "bereich": 24,
+   "lo": 0,
+   "hi": 48,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "saege",
+   "port": "hz",
+   "einheit": "Halbton",
+   "bereich": 24,
+   "lo": 0,
+   "hi": 22000,
+   "audio": true,
+   "szene": false
+  },
+  {
+   "art": "puls",
+   "port": "hz",
+   "einheit": "Halbton",
+   "bereich": 24,
+   "lo": 0,
+   "hi": 22000,
+   "audio": true,
+   "szene": false
+  },
+  {
+   "art": "dreieck",
+   "port": "hz",
+   "einheit": "Halbton",
+   "bereich": 24,
+   "lo": 0,
+   "hi": 22000,
+   "audio": true,
+   "szene": false
+  },
+  {
+   "art": "sinus",
+   "port": "hz",
+   "einheit": "Halbton",
+   "bereich": 24,
+   "lo": 0,
+   "hi": 22000,
+   "audio": true,
+   "szene": false
+  },
+  {
+   "art": "wavetable",
+   "port": "hz",
+   "einheit": "Halbton",
+   "bereich": 24,
+   "lo": 0,
+   "hi": 22000,
+   "audio": true,
+   "szene": false
+  },
+  {
+   "art": "sinus",
+   "port": "fm",
+   "einheit": "Linear",
+   "bereich": 2000,
+   "lo": -20000,
+   "hi": 20000,
+   "audio": true,
+   "szene": false
+  },
+  {
+   "art": "wavetable",
+   "port": "pm",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": -8,
+   "hi": 8,
+   "audio": true,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "index",
+   "einheit": "Linear",
+   "bereich": 2,
+   "lo": 0,
+   "hi": 2,
+   "audio": true,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "rueck",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o1_verh",
+   "einheit": "Oktave",
+   "bereich": 2,
+   "lo": 0.03125,
+   "hi": 32,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o1_fein",
+   "einheit": "Linear",
+   "bereich": 100,
+   "lo": -100,
+   "hi": 100,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o1_pegel",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o1_rueck",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o2_verh",
+   "einheit": "Oktave",
+   "bereich": 2,
+   "lo": 0.03125,
+   "hi": 32,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o2_fein",
+   "einheit": "Linear",
+   "bereich": 100,
+   "lo": -100,
+   "hi": 100,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o2_pegel",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o2_rueck",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o3_verh",
+   "einheit": "Oktave",
+   "bereich": 2,
+   "lo": 0.03125,
+   "hi": 32,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o3_fein",
+   "einheit": "Linear",
+   "bereich": 100,
+   "lo": -100,
+   "hi": 100,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o3_pegel",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o3_rueck",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o4_verh",
+   "einheit": "Oktave",
+   "bereich": 2,
+   "lo": 0.03125,
+   "hi": 32,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o4_fein",
+   "einheit": "Linear",
+   "bereich": 100,
+   "lo": -100,
+   "hi": 100,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o4_pegel",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o4_rueck",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o5_verh",
+   "einheit": "Oktave",
+   "bereich": 2,
+   "lo": 0.03125,
+   "hi": 32,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o5_fein",
+   "einheit": "Linear",
+   "bereich": 100,
+   "lo": -100,
+   "hi": 100,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o5_pegel",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o5_rueck",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o6_verh",
+   "einheit": "Oktave",
+   "bereich": 2,
+   "lo": 0.03125,
+   "hi": 32,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o6_fein",
+   "einheit": "Linear",
+   "bereich": 100,
+   "lo": -100,
+   "hi": 100,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o6_pegel",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "fm",
+   "port": "o6_rueck",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "mul",
+   "port": "a",
+   "einheit": "Db",
+   "bereich": 24,
+   "lo": -1000,
+   "hi": 1000,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "mul",
+   "port": "b",
+   "einheit": "Db",
+   "bereich": 24,
+   "lo": -1000,
+   "hi": 1000,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "puls",
+   "port": "pwm",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": -1,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "wavetable",
+   "port": "pos",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "wavetable",
+   "port": "warp",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "wavetable",
+   "port": "breite",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "granular",
+   "port": "pos",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "lfo",
+   "port": "rate",
+   "einheit": "Oktave",
+   "bereich": 4,
+   "lo": 0.001,
+   "hi": 200,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "chaos",
+   "port": "rate",
+   "einheit": "Oktave",
+   "bereich": 4,
+   "lo": 0.01,
+   "hi": 50,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "adsr",
+   "port": "a",
+   "einheit": "Oktave",
+   "bereich": 4,
+   "lo": 0.0005,
+   "hi": 60,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "adsr",
+   "port": "d",
+   "einheit": "Oktave",
+   "bereich": 4,
+   "lo": 0.0005,
+   "hi": 60,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "adsr",
+   "port": "r",
+   "einheit": "Oktave",
+   "bereich": 4,
+   "lo": 0.0005,
+   "hi": 60,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "adsr",
+   "port": "s",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "chorus",
+   "port": "mix",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "hall",
+   "port": "mix",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "delay",
+   "port": "mix",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "phaser",
+   "port": "mix",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "vocoder",
+   "port": "mix",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "faltung",
+   "port": "mix",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "kamm",
+   "port": "mix",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "formant",
+   "port": "mix",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "tonhoehe",
+   "port": "st",
+   "einheit": "Linear",
+   "bereich": 24,
+   "lo": -24,
+   "hi": 24,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "tonhoehe",
+   "port": "cent",
+   "einheit": "Linear",
+   "bereich": 100,
+   "lo": -100,
+   "hi": 100,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "tonhoehe",
+   "port": "mix",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "eq",
+   "port": "f1",
+   "einheit": "Halbton",
+   "bereich": 60,
+   "lo": 10,
+   "hi": 22000,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "eq",
+   "port": "f2",
+   "einheit": "Halbton",
+   "bereich": 60,
+   "lo": 10,
+   "hi": 22000,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "eq",
+   "port": "f3",
+   "einheit": "Halbton",
+   "bereich": 60,
+   "lo": 10,
+   "hi": 22000,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "eq",
+   "port": "f4",
+   "einheit": "Halbton",
+   "bereich": 60,
+   "lo": 10,
+   "hi": 22000,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "eq",
+   "port": "g1",
+   "einheit": "Linear",
+   "bereich": 24,
+   "lo": -24,
+   "hi": 24,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "eq",
+   "port": "g2",
+   "einheit": "Linear",
+   "bereich": 24,
+   "lo": -24,
+   "hi": 24,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "eq",
+   "port": "g3",
+   "einheit": "Linear",
+   "bereich": 24,
+   "lo": -24,
+   "hi": 24,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "eq",
+   "port": "g4",
+   "einheit": "Linear",
+   "bereich": 24,
+   "lo": -24,
+   "hi": 24,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "eq",
+   "port": "q1",
+   "einheit": "Oktave",
+   "bereich": 3,
+   "lo": 0.1,
+   "hi": 18,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "eq",
+   "port": "q2",
+   "einheit": "Oktave",
+   "bereich": 3,
+   "lo": 0.1,
+   "hi": 18,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "eq",
+   "port": "q3",
+   "einheit": "Oktave",
+   "bereich": 3,
+   "lo": 0.1,
+   "hi": 18,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "eq",
+   "port": "q4",
+   "einheit": "Oktave",
+   "bereich": 3,
+   "lo": 0.1,
+   "hi": 18,
+   "audio": false,
+   "szene": true
+  }
+ ]
+}

@@ -124,6 +124,18 @@ void ArrRbSenke::auto_parameter_summand(int spur, int param, float delta) noexce
 #endif
 }
 
+namespace {
+// RB_PARAMETER order (djk/ui/project/model_types.ts, rb_dsp parameter.rs IDS)
+constexpr const char* RB_BASIS_NAME[7] = {"lautstaerke", "wellenform", "cutoff", "resonanz", "env_mod", "decay", "accent"};
+}  // namespace
+
+void ArrRbSenke::geraet_wert(int spur, int param, float wert, int64_t) noexcept {
+  if (spur < 0 || spur >= ARR_SENKEN_PLAETZE || param < 0 || param >= RB_BASIS_PARAMS || !(wert == wert)) return;
+  Spur& p = sp_[spur];
+  p.basis_wert[param] = wert < 0.0f ? 0.0f : (wert > 1.0f ? 1.0f : wert);
+  p.basis_da[param] = true;
+}
+
 void ArrRbSenke::mod_summand(int spur, int param, float delta) noexcept {
   if (spur < 0 || spur >= ARR_SENKEN_PLAETZE || param < 0 || param >= ARR_GERAET_PARAMS || !(delta == delta)) return;
   Spur& p = sp_[spur];
@@ -285,6 +297,11 @@ void ArrRbSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, Arr
     if (start_hier || !parameter_gleich(p, q)) parameter_setzen(p, q, a_lane.bahn);
 #endif
   }
+  for (int g = 0; g < RB_BASIS_PARAMS; ++g)   // groove machines K4: the base values sent for this block, after the playback's own values
+    if (p.basis_da[g]) {
+      p.basis_da[g] = false;
+      setze_(p, RB_BASIS_NAME[g], p.basis_wert[g], a_lane.bahn);
+    }
   if (start_hier) {
 #ifndef CYPHERDJ_MUTATION_ARR_RB_START_GLEITET
     const bool vorab = !p.weg;

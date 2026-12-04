@@ -27,8 +27,8 @@ test('the info line names the fields that were not applied; a clip without origi
 });
 
 test('a pattern refusal shows its detail (line, column, the kit sounds); other reasons keep their fixed text', () => {
-  const t = fehlerText({ status: 400, j: { fehler: 'muster_fehler', detail: 'Zeile 2, Spalte 5: x is not a function' } });
-  assert.match(t, /^The pattern does not run: Zeile 2, Spalte 5/);
+  const t = fehlerText({ status: 400, j: { fehler: 'muster_fehler', detail: 'Line 2, column 5: x is not a function' } });
+  assert.match(t, /^The pattern does not run: Line 2, column 5/);
   assert.match(fehlerText({ status: 400, j: { fehler: 'klang_unbekannt', detail: 'sound "x" is not in kit k; the kit has: bd:0-3' } }), /the kit has: bd:0-3/);
   assert.equal(fehlerText({ status: 404, j: { fehler: 'spur_unbekannt' } }), 'That track no longer exists');
 });

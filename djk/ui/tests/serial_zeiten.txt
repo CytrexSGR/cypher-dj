@@ -8,6 +8,8 @@
 154.1 jam_fix_b.test.mjs
 142.1 slots_route.test.mjs
 133.8 graph_container.test.mjs
+120.0 graph_slots_route.test.mjs
+110.0 server_track_restart.test.mjs
 106.0 controls_alias_route_zwei.test.mjs
 97.7 controls_alias_route.test.mjs
 90.3 sampler_route.test.mjs
@@ -23,6 +25,7 @@
 62.5 jam_szenen_route.test.mjs
 61.8 project_wieder_open.test.mjs
 61.4 proj_auto_overdriven.test.mjs
+58.0 graph_studio_route.test.mjs
 56.2 sampler_marken.test.mjs
 54.8 prepare_progress.test.mjs
 50.1 bezeichnung.test.mjs
@@ -45,11 +48,14 @@
 32.1 sampler_instrument_route.test.mjs
 31.9 proj_instrument_host_missing.test.mjs
 31.0 strudel_module_route.test.mjs
+86.0 strudel_group_route.test.mjs
 29.7 streams_server.test.mjs
+29.0 taktart_4_core.test.mjs
 28.6 proj_fix6_t5_switch_transport.test.mjs
 28.5 proj_fix3_g6_short_open.test.mjs
 28.5 proj_fix7_u3_transport_stop.test.mjs
 26.0 catalog.test.mjs
+26.0 taktart_core.test.mjs
 25.8 proj_fix6_t4_hand_key.test.mjs
 25.1 proj_take_prelisten.test.mjs
 24.0 sampler_scheiben_track_bk.test.mjs
@@ -63,6 +69,7 @@
 21.8 sampler_scheiben_track.test.mjs
 21.6 sampler_file_pad_route.test.mjs
 20.2 tracker_vorlagen.test.mjs
+20.0 modulation_catalog.test.mjs
 19.9 sampler_word_route.test.mjs
 19.5 deck3.test.mjs
 19.1 taktart_4_server.test.mjs
@@ -108,6 +115,7 @@
 7.1 proj_bounce_route.test.mjs
 6.9 vorbereit_source.test.mjs
 5.7 cache_deckel.test.mjs
+5.6 sampler_sfz_route.test.mjs
 5.4 proj_interfaces.test.mjs
 5.4 space_ir.test.mjs
 5.2 hand_latch_offen.test.mjs
@@ -170,5 +178,5 @@
 0.1 paths_instance2.test.mjs
 0.1 server_zerlegt.test.mjs
 0.0 sampler_render.test.mjs
-29.0 taktart_4_core.test.mjs
-26.0 taktart_core.test.mjs
+1.5 sampler_phoenix.test.mjs
+7.5 strudel_ereignisse_route.test.mjs

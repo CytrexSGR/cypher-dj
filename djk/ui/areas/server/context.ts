@@ -11,6 +11,14 @@ import { stromVonKanal } from '../../../contract/streams.ts';
 import { graphHash, INSTRUMENT_KANAELE } from '../../graphs.ts';
 import type { Oberflaeche } from '../../server.ts';
 
+// Learn page targets: run a deck route method against a stub response and answer its status and JSON body (json() calls writeHead, then end)
+async function deckAntwort(lauf: (a: http.ServerResponse) => void | Promise<void>): Promise<{ code: number; j: unknown }> {
+  let code = 0, body = '';
+  const stub = { writeHead: (c: number) => { code = c; }, end: (b?: string) => { body = b ?? ''; } } as unknown as http.ServerResponse;
+  await lauf(stub);
+  return { code, j: JSON.parse(body || '{}') };
+}
+
 // Spec D1 2.10: dünne Fassade für Bereiche; sende nutzt denselben id-Zähler und zählt gesendet wie die Bestandsrouten
 export function bereichKontext(this: Oberflaeche): BereichKontext {
   return {
@@ -34,6 +42,13 @@ export function bereichKontext(this: Oberflaeche): BereichKontext {
         await this.regler({ pfad, nach, ab: 'jetzt' }, stub);
         return code === 200;
       },
+    },
+    deck: {   // learn page targets: the deck routes without HTTP (source andreas outside a request)
+      hotcue: (d) => deckAntwort((a) => this.deckHotcue(d, a)),
+      loop: (d) => deckAntwort((a) => this.deckLoop(d, a)),
+      sprung: (d) => deckAntwort((a) => this.deckSprung(d, a)),
+      hotcueBelegt: (deck, nr) => { const st = this.deckStand(deck); return st !== null && String(nr) in this.hotcuesErbeVon(st.f).hotcues; },
+      loopLaeuft: (deck) => { const st = this.deckStand(deck); return st !== null && (this.constructor as unknown as { loopScharf(z: Record<string, unknown>): boolean }).loopScharf(st.z); },
     },
     projekt: () => this.proj.zugang.offen()?.projekt ?? null,
     baukasten: {   // S17: the proj Bereich restores and captures graphs through the same checks as POST /graph

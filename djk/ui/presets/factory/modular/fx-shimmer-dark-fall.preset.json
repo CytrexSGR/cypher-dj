@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "name": "Shimmer / dark fall",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-shimmer",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 0.55,
+  "knob3": 0.6667,
+  "knob4": 0.2847,
+  "knob5": 0.45
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "shimmer",
+  "charakter": [
+   "dark",
+   "deep",
+   "wet"
+  ],
+  "genre": [
+   "ambient",
+   "downtempo",
+   "dubstep"
+  ],
+  "einsatz": [
+   "breakdown",
+   "outro"
+  ],
+  "energie": 2,
+  "text": "Reverb into -12 st, window 120 ms, feedback 50 %, damp 2.5 kHz, mix 45 %; the tail sinks an octave each pass."
+ },
+ "tags": [
+  "fx-shimmer"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-02).",
+ "angelegt": "2026-12-02T00:00:00.000Z",
+ "geaendert": "2026-12-02T00:00:00.000Z"
+}

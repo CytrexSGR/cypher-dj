@@ -1,6 +1,6 @@
 ---
 name: djk-production
-description: 'Use when a track is to be built or continued in the cypher-dj arrangement: "produce a track", "build me a techno loop", "add a bass line", "make the arrangement", "mix it", "master it", "export the track". Also when a project stays a loop, the mix is muddy, the loudness is off, or a change was refused with rev_veraltet, spur_unbekannt or transport_laeuft. Not for playing live with a human (djk-live) and not for cutting loops or stems out of a finished recording (track-analysis).'
+description: 'Use when a track is to be built or continued in the cypher-dj arrangement: "produce a track", "build me a techno loop", "add a bass line", "make the arrangement", "mix it", "master it", "export the track". Also for the work around it: cutting a sample into a kit or an instrument (tools sampler, kits), importing SFZ, finding a sound together with the human in a sound round (klang_runde), putting a groove machine on a track, and when a project stays a loop or a change was refused with rev_veraltet, spur_unbekannt or transport_laeuft. Reading what is wrong with a mix or its loudness is djk-measure; what to write musically is djk-craft. Not for playing live with a human (djk-live) and not for cutting loops or stems out of a finished recording (track-analysis).'
 ---
 
 # djk production: building a track in the arrangement
@@ -19,6 +19,7 @@ once and can undo each one.
 | measure | live: `pegel`, `spektrum`, `mischung`; offline: `proj_lautheit`, `proj_analyse`, `proj_export` |
 | correct | only with a named, measured fault; `proj_undo` takes one step back |
 | choose | an impression with several plausible causes: `mix_runde {aktion: start \| lage \| hoeren \| waehlen \| ende \| noten_vorschlag}`, up to three candidates (`proj_aendern` commands, also another instrument or kit for a track, or other notes of one track: a word like "monotonous" means the notes, take `noten_vorschlag`) heard as places A to D, nothing written before the pick (skill `djk-craft`, `mix.md` X19) |
+| find a sound | one Baukasten track whose sound should change and you do not know the knob: `klang_runde` renders a few one-knob variants and offers them as places B to D (below) |
 
 You do not hear. Measurements find faults (clipping, an empty band, a track 12 dB too loud, a phase problem); they do
 not tell you whether the track is good. Say what you measured and leave the verdict to the human.
@@ -33,6 +34,8 @@ not tell you whether the track is good. Say what you measured and leave the verd
    means the project moved under you: read `proj_lage` again and rebuild the list on the new state.
 4. **Transport and rendering exclude each other.** `proj_export`, `proj_freeze` and `proj_lautheit` need a stopped
    transport. A transport the human started is theirs: `transport_laeuft` means wait or ask, never stop it for them.
+   In the live container `proj_transport {aktion: "start"}` also mutes every module group that is not muted yet (one history step
+   before the start) and starts no module; a module comes in with `gruppenspur_aendern {mute: false}` on its group.
 5. **Mix while you write.** Every new element comes with a level, a place in the panorama and its sends. Do not plan a
    later pass that fixes everything.
 6. **Bass and kick first.** Finish the low end (kick, bass, their balance) before you add melodic or textural parts.
@@ -69,7 +72,7 @@ Preconditions: no deck is playing (`tempo_setzen` is refused with `deck_laeuft` 
    (move, repeat, drop or double hits). `sampler kit_spur {id}` does the same on a drum kit with one pad per slice.
 4. `proj_lage` gives the ids of the three tracks.
 5. Write the clips. The short way is a Strudel pattern per clip with `proj_muster {spur_id, start_beat, code, takte}`
-   (one cycle is one bar is four beats):
+   (one cycle is one bar; in 4/4 that is four beats, see "Limits and other meters"):
    - drums: `s("bd*4, ~ cp ~ cp, hh*8")` (an unknown sound name is refused with the list of the kit's sounds)
    - bass: `note("a1 ~ a1 [~ a1] c2 ~ a1 ~")`
    - pad: `note("<[a3,c4,e4] [f3,a3,c4]>")`
@@ -80,6 +83,32 @@ Preconditions: no deck is playing (`tempo_setzen` is refused with `deck_laeuft` 
    `loop_setzen {an: true, von_beat: 0, bis_beat: 16}`.
 7. `proj_transport {"aktion": "start", "beat": 0}`, `warte {"takte": 4}`, then `pegel` and `mischung`.
 8. Tell the human what plays and what you measured. Wait for their word before you build further.
+
+## Notes, key and comments
+
+- Read before you edit notes: `proj_noten {clip_id, wahl}` gives note ids and positions (`proj_lage` has only counts); `ton_zaehlung` shows which
+  pitches a kit track holds. Change notes in place with `noten_aendern` (by `noten` ids, or by `wahl` with `setze` or `verschiebe`, for example
+  `verschiebe {ton: -12}` for one octave down), remove them with `noten_loeschen`, and move chosen notes onto another instrument track with
+  `noten_auslagern` (the upper voice of a kit clip, say). You do not need to rewrite a clip for that.
+- Key from audio: `harmonie {tonart_von_clip: "<clip id>", probe: true}` only reads the key from the analysed content of an audio clip and writes
+  nothing. Without `probe` and `folge` the call is refused (`argument_ungueltig`). `harmonie` is the live harmony lane (session state that the
+  Strudel streams follow), not an arrangement tool, so do not set a `folge` with it in the middle of a production. `inhalt {clip_id}` shows what
+  was analysed (key segments, chords, beats) with a grade per entry. A correction stays when a new analysis runs.
+- `proj_kommentare` lists the notes the human left at a beat while listening (`offen` counts the open ones; `proj_lage` shows the number). Read
+  them before you change the arrangement. `kommentar_erledigt` closes one; `kommentar_setzen {beat, text}` leaves your own.
+
+## Find a sound for one track
+
+`klang_runde {aktion: "start", spur_id}` on a Baukasten track offers the three clearest one-knob changes as places B to D next to A, the sound it has
+now. `hoeren` plays a place without writing, `waehlen` writes the pick as one undo step. The words and features in the answer are measured, not heard.
+A station round and the build path `dub-akkord` (`bauweg`, `kick_id`) change structure instead of one knob.
+Read `references/sound-and-machines.md` before the first round, and for `modulation` (the slot matrix of a graph), `graph_plaetze`, `graph_studio` and
+the groove machine (`maschine`, also how a machine becomes an arrangement).
+
+## Slices, kits and sample instruments
+
+Read `references/sampler.md` when a loop or recording is to be cut (`sampler`), a kit is to be built or tuned to the key (`kits`), or a sample folder, an
+SFZ file or a resynthesised sound is to become an instrument.
 
 ## From a loop to an arrangement
 
@@ -93,8 +122,12 @@ with its arguments. Movement inside a part comes from automation (`proj_auto`), 
 
 - Groups (`gruppenspur_neu`), returns for reverb and delay (`return_neu`, `send_setzen`) and insert effects are project
   commands like the others. Read `proj_routing` before you change the routing.
+- `proj_lage {kompakt: true}` keeps the mixer picture without insert values, knob values and pattern code, and `proj_lage {spuren: ["s2", "master"]}` reads only those
+  strips; read the values of one stage with `proj_routing`.
 - `proj_lautheit` measures the loudness per track and of the sum, offline. Use it to find the track that sits far above
-  or below the others.
+  or below the others. `je_takte: 8` adds the curve over the whole range, one value per window of eight bars, from the same renders: ask once for the
+  whole song, not once per section.
+  A track the project keeps silent is listed with its reason (`ruht` for resting clips, `clip_stumm` for muted ones), not as an empty measurement.
 - `proj_analyse` compares one strip against another or against the master (band energies, overlap).
 - `proj_analyse {urteil: true}` is your ear while you produce: one line per finding over the whole range (bass masking,
   harshness, key clash, level against the role, mono bass, groove, flat arc), worst first. Run it after a section is
@@ -113,7 +146,8 @@ Two routes, both in one `proj_aendern` list and one undo step. Read `proj_lage` 
    `spur_id` keyed by the input of `kick_id` (threshold -30 dB, ratio 8, attack 1 ms, release 150 ms). The two ids must differ.
 2. Own values and key point. A `komp` stage with a `key` object `{quelle, nr, punkt}`; `quelle` is `spur`, `grp`
    (group) or `ret` (return), `punkt` is `pre` or `post` (after the source's own inserts and fader), so a ducked voice
-   keys the compressor with what is really heard:
+   keys the compressor with what is really heard. `deck` (numbers 1 to 4) and `erz` (number 1) key on the DJ mixer
+   inputs and are live only; leave `punkt` out for them:
    `{"befehl": "insert_setzen", "strang_id": "<atmo id>", "pos": 0, "art": "komp", "werte": {"schwelle": -30, "ratio": 4, "release": 200}, "key": {"quelle": "spur", "nr": 3, "punkt": "post"}}`
    (`pos` is required: 0 puts the stage first, a later stage moves back; `duck_durch_kick` appends at the end.) A stage has one key: `key` and `sc` exclude each other.
    Change the key later with `insert_param_setzen {insert_id, param: "key", wert: {...}}`; `wert: null` removes it.
@@ -142,6 +176,13 @@ stage in front of it (`gain` in dB, -60 to +24) and measure with `proj_export` (
 
 `pos` counts from 0 in the chain; a stage already in the chain moves back. Keep the `utility` before `lim`: a gain after the limiter breaks
 the ceiling. Raise `gain` in small steps; the limiter should reduce by about 3 dB on average, not more (skill `djk-craft`, `mix.md` X13).
+
+## Limits and other meters
+
+- At most 32 Baukasten tracks per project (rack members count), 8 kit devices and 8 rack devices; a command that would pass one is refused.
+- `taktart_setzen {taktart: [n, 4]}` (n 2 to 12) sets another meter; other denominators are refused. The ruler and the bar fields follow it, but the
+  tool text says the core still counts metronome accent, count-in and start quantise in bars of four beats, and the pattern tool documents one cycle as four
+  beats. In such a project read a pattern clip back (`proj_noten`: `laenge_beats`, `beat_bis`) before you plan bar lengths.
 
 ## When something goes wrong
 

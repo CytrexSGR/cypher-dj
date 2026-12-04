@@ -12,6 +12,10 @@ import { baueSoundStimme, auffrischeSound } from './strudel_sound.js';
 import { live } from './live_view.js';
 import { bindeSpurbandZeile } from './track_tape_view.js';
 import { oeffneGeraetFenster, GERAET_FENSTER_TEXT } from './device_open.js';
+import { baueGrossKlang, auffrischeGrossKlang } from './strudel_gross_sound.js';
+import { baueGrossHilfe, auffrischeGrossHilfe } from './strudel_gross_help.js';
+import { baueEreignisStreifen, auffrischeStreifen } from './strudel_gross_streifen.js';
+import { strudelGrossOffen, bindeStrudelGross, zeigeGrossJetzt } from './strudel_gross.js';
 
 const geoeffnet = new Set();   // streams opened by the picker (rows without a track)
 const KNOPF = '<svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg>';
@@ -37,7 +41,9 @@ export function gewaehlterStrom() {
 function waehleTab(n) { leseTab(); gewaehlt = n; merkeTab(n); zeigeAuswahl(); }
 
 function zeilenHtml(n) {
-  return `<div class="instanzkopf"><span class="instanzname">${stromName(n)}</span><span class="erzeuger-hinweis" hidden>no generator</span>`
+  return `<div class="instanzkopf"><span class="instanzname">${stromName(n)}</span>`
+    + `<span class="sg-zustand"></span><div class="meter waagrecht" data-kanal="${stromKanal(n)}"><i></i></div><span class="sg-landung"></span>`
+    + '<span class="erzeuger-hinweis" hidden>no generator</span>'
     + `<button class="strom-geraete" data-strom-geraete="${n}" title="Effects and device of this stream's track in its own window" hidden>${GERAET_FENSTER_TEXT.knopf}</button></div>`
     + '<div class="instanz-koerper"><div class="instanz-editor">'
     + musterEditorHtml(n)
@@ -50,7 +56,10 @@ export function baueStromZeile(n) {
   z.className = 'instanz'; z.dataset.strom = String(n); z.setAttribute('style', `--farbe:${farbe(n)}`);
   z.innerHTML = zeilenHtml(n);
   const koerper = $('.instanz-koerper', z);
+  $('.instanz-editor', z).append(baueGrossHilfe(n));   // large view only: kit chips and saved patterns
+  $('.instanz-editor', z).append(baueEreignisStreifen(n));   // large view only: one bar of what the stream plays
   koerper.append(baueSoundStimme(n));
+  koerper.append(baueGrossKlang(n));
   const zug = document.createElement('div');
   zug.className = 'zug'; zug.dataset.kanalzug = stromKanal(n); zug.setAttribute('style', `--farbe:${farbe(n)}`);
   const name = document.createElement('div');
@@ -125,10 +134,12 @@ function zeigeMarken() {
 }
 
 /** Shows the row of the selected tab and hides the others (hidden, never rebuilt or moved: editors keep text, focus history and bindings). */
+export const zeigeAuswahlJetzt = () => zeigeAuswahl();   // the large view re-runs the row choice when it opens or closes
 function zeigeAuswahl() {
   const w = wurzel();
   const aktiv = gewaehlterStrom();
-  for (const z of $$('.instanz', w)) z.hidden = Number(z.dataset.strom) !== aktiv;
+  const alle = strudelGrossOffen();   // the large view shows every row (the same nodes), the tab choice is back when it closes
+  for (const z of $$('.instanz', w)) z.hidden = !alle && Number(z.dataset.strom) !== aktiv;
   for (const b of $$('.strom-reiter-tab', w)) {
     const an = Number(b.dataset.stromReiter) === aktiv;
     b.classList.toggle('an', an); b.setAttribute('aria-selected', an ? 'true' : 'false');
@@ -203,7 +214,8 @@ export function schliesseGeoeffnete() { geoeffnet.clear(); zeigeStromZeilen(); }
 /** Page start: the default rows, then the follow-up of generator hint and sound column (4 times a second, cheap). */
 export function bindeStromZeilen() {
   zeigeStromZeilen();
-  const auffrischen = () => { auffrischeSound(); for (const z of $$('.instanz', wurzel())) $('.erzeuger-hinweis', z).hidden = hatErzeuger(zustand.regler, Number(z.dataset.strom)); zeigeMarken(); };
+  bindeStrudelGross();
+  const auffrischen = () => { auffrischeSound(); auffrischeGrossKlang(); auffrischeGrossHilfe(); auffrischeStreifen(); zeigeGrossJetzt(); for (const z of $$('.instanz', wurzel())) $('.erzeuger-hinweis', z).hidden = hatErzeuger(zustand.regler, Number(z.dataset.strom)); zeigeMarken(); };
   setInterval(auffrischen, 250);
 }
 

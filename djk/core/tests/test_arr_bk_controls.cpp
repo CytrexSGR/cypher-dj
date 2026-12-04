@@ -255,9 +255,9 @@ int main() {
     PRUEF(c.kern->stellwerk().wert(r) == c.kern->stellwerk().tabelle().def(r).vorgabe);
   }
   {  // 8: the table
-    const auto tab = std::make_unique<cypherdj::stellwerk::ReglerTabelle>();   // 24576 rows: heap, not stack
-    PRUEF(tab->suche("spur/1/bk/1") >= 0 && tab->suche("spur/16/bk/64") >= 0 && tab->suche("spur/16/bk/33") >= 0 && tab->suche("spur/9/bk/1") >= 0 && tab->suche("spur/5/bk/17") >= 0);
-    for (const char* p : {"spur/17/bk/1", "spur/1/bk/65", "spur/1/bk/0", "spur/0/bk/1", "spur/1/bk/01", "spur/32/bk/1", "spur/1/bk/", "spur/1/bk/100"})
+    const auto tab = std::make_unique<cypherdj::stellwerk::ReglerTabelle>();   // 26624 rows: heap, not stack
+    PRUEF(tab->suche("spur/1/bk/1") >= 0 && tab->suche("spur/32/bk/64") >= 0 && tab->suche("spur/17/bk/1") >= 0 && tab->suche("spur/16/bk/33") >= 0 && tab->suche("spur/9/bk/1") >= 0 && tab->suche("spur/5/bk/17") >= 0);
+    for (const char* p : {"spur/33/bk/1", "spur/32/bk/65", "spur/1/bk/65", "spur/1/bk/0", "spur/0/bk/1", "spur/1/bk/01", "spur/1/bk/", "spur/1/bk/100"})
       PRUEF(tab->suche(p) < 0);
     const int r = tab->suche("spur/2/bk/5");
     PRUEF(tab->def(r).rolle == cypherdj::stellwerk::Rolle::spur_bk && tab->def(r).min == 0.0f && tab->def(r).max == 1.0f && tab->def(r).vorgabe == 0.5f);
@@ -265,7 +265,8 @@ int main() {
     // from docs/interfaces/insert_module.json (iz::ZEILEN_GESAMT, generated: no row count of an insert stage is typed here) + the trailing track and plug rows.
     PRUEF(tab->anzahl() == 3958 + iz::ZEILEN_GESAMT +
           (cypherdj::stellwerk::SPUR_REGLER_SPUREN - cypherdj::stellwerk::SPUR_REGLER_SPUREN_ALT) * 24 +
-          cypherdj::stellwerk::REGLER_PLUG_HOSTS * cypherdj::stellwerk::REGLER_PLUG_KNOEPFE + cypherdj::stellwerk::STROM_BK_STROEME * cypherdj::stellwerk::STROM_KOMP_FELDER);
+          cypherdj::stellwerk::REGLER_PLUG_HOSTS * cypherdj::stellwerk::REGLER_PLUG_KNOEPFE + cypherdj::stellwerk::STROM_BK_STROEME * cypherdj::stellwerk::STROM_KOMP_FELDER + cypherdj::stellwerk::MASCHINE_PLAETZE +
+          (cypherdj::stellwerk::SPUR_BK_SLOTS - cypherdj::stellwerk::SPUR_BK_SLOTS_VORN) * 64);   // groove machines K5: spur/17..32/bk/1..64 at the table end
     PRUEF(cypherdj::stellwerk::MAX_REGLER - tab->anzahl() >= 44);   // reserve
     PRUEF(tab->suche("spur/1/bk/1") == 1290 + iz::ZEILEN_GESAMT);   // the row sits behind the insert block (1290 rows outside it come before); slot-major
   }
@@ -296,27 +297,27 @@ int main() {
     g.blocks(1);
     PRUEF(g.rec.calls.size() == 1 && g.rec.calls[0].spur == 8 && g.rec.calls[0].param == 4 && std::fabs(g.rec.calls[0].wert - 0.4f) < 1e-6f);
   }
-  {  // 11: sixteen bk tracks, sixteen slots
+  {  // 11: thirty-two bk tracks, thirty-two slots
     Rig g;
     Bau b;
     for (int nr = 1; nr <= cdj::ARR_BK_MAX; ++nr) b.spur(nr, ArrArt::intern);
     cdj::ArrSnapshot* s = b.fertig();
     for (int nr = 1; nr <= cdj::ARR_BK_MAX; ++nr) mache_bk(s, nr, 0.25f);
     g.t.laden(s);
-    PRUEF(g.zeile("spur/17/bk/1") == -1);
-    PRUEF(g.zeile("spur/16/bk/64") >= 0 && g.zeile("spur/16/bk/1") >= 0 && g.zeile("spur/9/bk/1") >= 0);
-    g.t.arr.setze_sofort(g.zeile("spur/16/bk/5"), 0.9f);
+    PRUEF(g.zeile("spur/33/bk/1") == -1);
+    PRUEF(g.zeile("spur/32/bk/64") >= 0 && g.zeile("spur/32/bk/1") >= 0 && g.zeile("spur/17/bk/1") >= 0 && g.zeile("spur/9/bk/1") >= 0);
+    g.t.arr.setze_sofort(g.zeile("spur/32/bk/5"), 0.9f);
     const int b0 = g.rec.cur + 1;
     g.blocks(3);
     for (int b = b0; b < b0 + 3; ++b) {
-      PRUEF(std::fabs(g.rec.letzter(b, 15, 4) - 0.9f) < 1e-6f);   // the 16th bk track (index 15), every block
+      PRUEF(std::fabs(g.rec.letzter(b, 31, 4) - 0.9f) < 1e-6f);   // the 32nd bk track (index 31), every block
       PRUEF(g.rec.n_in(b) == 1);                                   // and nothing else
     }
-    for (const auto& c : g.rec.calls) PRUEF(c.spur == 15);
+    for (const auto& c : g.rec.calls) PRUEF(c.spur == 31);
     g.t.arr.setze_sofort(g.zeile("spur/9/bk/5"), 0.6f);   // slot 9 reaches the 9th bk track only (index 8)
     g.blocks(1);
     PRUEF(std::fabs(g.rec.letzter(g.rec.cur, 8, 4) - 0.6f) < 1e-6f);
-    for (const auto& c : g.rec.calls) PRUEF(c.spur == 15 || c.spur == 8);
+    for (const auto& c : g.rec.calls) PRUEF(c.spur == 31 || c.spur == 8);
   }
   PRUEF_ENDE();
 }

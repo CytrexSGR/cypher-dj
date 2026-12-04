@@ -68,16 +68,16 @@ test('djk-start installs the recipe graphs of demos/recipes/ (MANIFEST.json) und
 
 // ---- prinzip: the synthesis type of an instrument (the picker groups by it as well as by role) ----
 
-// The decided values of the 68 instrument demos (57 of the picker plan plus amiga, the five CC0 acoustic keys, the three chip voices of the tracker work, Kraken and the Drum Synth) (plan 2026-11-18-instrument-picker-by-type, Task 1), written out so a change is a visible edit.
+// The decided values of the 69 instrument demos (57 of the picker plan plus amiga, the five CC0 acoustic keys, the three chip voices of the tracker work, Kraken, the Drum Synth and the modulation-matrix wobble bass) (plan 2026-11-18-instrument-picker-by-type, Task 1), written out so a change is a visible edit.
 const DEMO_PRINZIP = {
   analog: ['bassmusik', 'diode-acid-bass', 'diode-goa-linie', 'ms20-bass', 'ms20-goa-lead', 'goa-blubber-lead', 'roehre-lead', 'saege-ladder', 'lead', 'hartsync-bass',
     'hartsync-lead', 'hartsync-pad', 'juno-pad', 'juno-pad-dyn', 'juno-pad-echo', 'juno-pad-hall', 'sem-pad', 'sem-house-akkord', 'synth-mono', 'synth-poly', 'synth-neuro', 'synth-kraken',
     'formant-neuro-bass', 'mseg-neuro-bass', 'falter-demo', 'chip-puls', 'chip-dreieck', 'chip-rauschen'],
-  wavetable: ['wavetable-chor', 'wavetable-reese', 'wavetable-supersaw', 'synth-greif', 'synth-greif2', 'bass-banddrive'],
-  fm: ['fm-bass', 'fm-epiano', 'fm-glocke', 'fm-lead'],
+  wavetable: ['wavetable-chor', 'wavetable-reese', 'wavetable-supersaw', 'synth-greif', 'synth-greif2', 'bass-banddrive', 'bass-wobble-mod'],
+  fm: ['fm-bass', 'fm-epiano', 'fm-glocke', 'fm-lead', 'synth-hydra'],
   physik: ['saite', 'saite-gitarre', 'saite-harfe', 'saite-klavier', 'saite-karplus', 'resonator-glocke', 'resonator-marimba', 'resonator-metall', 'kamm-goa-zupf'],
-  granular: ['granular-pad', 'granular-textur', 'granular-drone'],
-  sampler: ['sampler-fairlight', 'amiga', 'vcsl-grand-piano', 'vcsl-upright-piano', 'vcsl-harpsichord', 'vcsl-pipe-organ', 'vcsl-vibraphone'],
+  granular: ['granular-pad', 'granular-textur', 'granular-drone', 'synth-sylphe'],
+  sampler: ['sampler-fairlight', 'amiga', 'vcsl-grand-piano', 'vcsl-upright-piano', 'vcsl-harpsichord', 'vcsl-pipe-organ', 'vcsl-vibraphone', 'takt-stimme', 'synth-phoenix'],
   drums: ['drums-808', 'drums-909', 'drum-synth', 'kick-synth', 'gated-hall-snare', 'metall-hihat', 'metall-crash', 'metall-ride', 'resonator-conga'],
   feedback: ['labor', 'rueckkopplung'],
 };
@@ -92,9 +92,9 @@ test('every instrument graph of beispiele/ and beispiele/recipes/ has a prinzip 
   assert.deepEqual(pruefeKategorien(kat).fehler, []);
 });
 
-test('the 68 demo instruments carry the decided prinzip values', () => {
+test('the 73 demo instruments carry the decided prinzip values', () => {
   const soll = Object.fromEntries(Object.entries(DEMO_PRINZIP).flatMap(([p, namen]) => namen.map((n) => [n, p])));
-  assert.equal(Object.keys(soll).length, 68);
+  assert.equal(Object.keys(soll).length, 73);
   const demos = listeGraphen(P.beispiele).graphen.filter((g) => g.art === 'instrument').map((g) => g.name).sort();
   assert.deepEqual(demos, Object.keys(soll).sort(), 'the table covers exactly the demo instruments');
   for (const n of demos) assert.equal(kat[n].prinzip, soll[n], n);
@@ -161,4 +161,23 @@ test('kategorien.json hides exactly the five duplicates and nothing else', () =>
   const versteckt = Object.entries(kat).filter(([, v]) => v.verborgen !== undefined).map(([n, v]) => [n, v.verborgen]);
   assert.deepEqual(versteckt.sort(), ['juno-pad-dyn', 'juno-pad-echo', 'juno-pad-hall', 'lead', 'synth-greif2'].map((n) => [n, true]));
   assert.deepEqual(pruefeKategorien(kat).fehler, []);
+});
+
+test('stufe: kategorien.json marks exactly the ten flagships; GET /graphen passes it through; any other value is reported and dropped', () => {
+  const kat = JSON.parse(fs.readFileSync(path.join(REPO, 'djk/instruments/modular_dsp/kategorien.json'), 'utf8'));
+  const flag = Object.keys(kat).filter((n) => kat[n].stufe !== undefined);
+  assert.deepEqual(flag.sort(), ['drum-synth', 'drums-808', 'drums-909', 'synth-greif', 'synth-hydra', 'synth-kraken', 'synth-mono', 'synth-neuro', 'synth-poly', 'synth-sylphe']);
+  for (const n of flag) assert.equal(kat[n].stufe, 'flagship', n);
+  assert.deepEqual(pruefeKategorien(kat).fehler, []);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stufe-'));
+  try {
+    for (const n of ['a-inst', 'b-inst', 'c-inst']) fs.writeFileSync(path.join(dir, `${n}.json`), JSON.stringify({ knoten: [{ id: 'a', art: 'note' }] }));
+    fs.mkdirSync(path.join(dir, 'panels'));
+    fs.writeFileSync(path.join(dir, 'panels', 'kategorien.json'), JSON.stringify({ 'a-inst': { kategorie: 'bass', prinzip: 'fm', stufe: 'flagship', text: 'A.' }, 'b-inst': { kategorie: 'lead', text: 'B.' }, 'c-inst': { kategorie: 'pad', stufe: 'pro', text: 'C.' } }));
+    const g = Object.fromEntries(listeGraphen(dir).graphen.map((e) => [e.name, e]));
+    assert.equal(g['a-inst'].stufe, 'flagship');
+    assert.ok(!('stufe' in g['b-inst']), 'absent = simple, no key');
+    assert.ok(!('stufe' in g['c-inst']) && g['c-inst'].text === 'C.', 'an invalid value is dropped, the entry stays');
+    assert.deepEqual(pruefeKategorien({ 'c-inst': { kategorie: 'pad', stufe: 'pro', text: 'x.' } }).fehler, ['c-inst: stufe must be "flagship" or absent']);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

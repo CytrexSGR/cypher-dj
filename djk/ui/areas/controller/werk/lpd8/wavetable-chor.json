@@ -1,1 +1,6 @@
-{"schema":1,"name":"wavetable-chor","modell":"lpd8","art":"instrument","graph":"wavetable-chor","eintraege":[]}
+{"schema":1,"name":"wavetable-chor","modell":"lpd8","art":"instrument","graph":"wavetable-chor","eintraege":[],
+"seiten":{"main":[],"mod":[{"regler":"Pad 1","knopf":10,"stufen":4},{"regler":"Pad 2","knopf":12,"stufen":3},{"regler":"Pad 3","knopf":17,"stufen":3}]},
+"programme":[
+{"name":"TABLE \u00b7 UNISON \u00b7 WAVE ENV \u00b7 AMP ENV","seite":"main","eintraege":[]},
+{"name":"WARP / STACK \u00b7 CHAOS \u00b7 PHASE MOD \u00b7 CHORUS","seite":"mod",
+"eintraege":[{"regler":"Pad 1","knopf":10,"stufen":4},{"regler":"Pad 2","knopf":12,"stufen":3},{"regler":"Pad 3","knopf":17,"stufen":3}]}]}

@@ -185,7 +185,7 @@ export function bindeSong(ctx) {
   $('song-hoch').addEventListener('click', mitAbschnitt((a) => aendereAbschnitt('Move section up', { befehl: 'abschnitt_verschieben', id: a.id, richtung: -1 })));
   $('song-runter').addEventListener('click', mitAbschnitt((a) => aendereAbschnitt('Move section down', { befehl: 'abschnitt_verschieben', id: a.id, richtung: 1 })));
   $('song-loeschen').addEventListener('click', mitAbschnitt(async (a) => {
-    if (!ctx.frage(SONG_TEXT.frageLoeschen(nummer(a.nr) + (a.name ? ` "${a.name}"` : '')))) return;
+    if (!(await ctx.frage(SONG_TEXT.frageLoeschen(nummer(a.nr) + (a.name ? ` "${a.name}"` : ''))))) return;
     const index = ids().indexOf(a.id);
     await aendereAbschnitt('Delete section', { befehl: 'abschnitt_loeschen', id: a.id }, (v, j) => { if (j.length < v.length && j.length) ctx.waehleAbschnitt(j[Math.min(index, j.length - 1)]); });
   }));

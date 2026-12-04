@@ -405,7 +405,13 @@ body.bereich-effekte #bestand .reiter, body.bereich-effekte #bestand #suche, bod
 /* Traktor-Weg der Cues: Art wählen, Mülleimer */
 .cuewahl { display: flex; align-items: center; gap: 3px; margin-left: auto; }
 .cuewahl label { margin-right: 4px; }
-.cuewahl button { padding: 0 10px; min-height: 34px; }
+.cuewahl button, .nachzeile button { padding: 0 10px; min-height: 34px; font-size: 15px; }
+/* P3/P6: the export rows of the SEQ head (.sq-nach) and the Strudel head (.recziel) share the row and key size of the track deck row */
+.nachzeile { display: flex; align-items: center; gap: 3px; }
+.nachzeile .nachbox { margin: 0 0 0 6px; white-space: nowrap; }
+.nachzeile [data-nachdeck] { padding: 0 6px; font-weight: 700; color: var(--l1); }
+.nachzeile [data-nachdeck="2"] { color: var(--l2); }
+.nachzeile [data-nachdeck][hidden] { display: none; }
 .cuewahl [data-cueart="shot"].an { background: #58d66b; border-color: #58d66b; color: #0e0f12; }
 .cuewahl [data-cueart="loop"].an { background: #2fd6c3; border-color: #2fd6c3; color: #0e0f12; }
 .cuewahl [data-muell] { margin-left: 8px; }
@@ -1080,6 +1086,22 @@ body.lib-zu #bestand .register { display: none; }
 .register .reg-wahlziel { display: flex; flex-direction: column; align-items: flex-start; padding: 3px 8px; border-radius: 8px; text-align: left; line-height: 1.2; }
 .register .reg-wahlziel.belegt { opacity: 0.6; border-style: dashed; }
 .register .reg-wahlziel-von { color: var(--dim); font-size: 10px; }
+/* controller macros (register_macro.js): a card per macro under the knob tiles, in the look of the tiles and the target picker */
+.register .reg-makros { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.register .reg-makro { padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); }
+.register .reg-makro.offen { border-color: var(--text); background: var(--panel); }
+.register .reg-makro-kopf, .register .reg-makro-ziel, .register .reg-makro-aktionen { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.register .reg-makro-name, .register .reg-makro-knopf, .register .reg-makro-zahl { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; min-width: 0; }
+.register .reg-makro-name { flex: 1 1 14ch; font-weight: 700; }
+.register .reg-makro-knopf { flex: 0 1 auto; max-width: 22ch; }
+.register .reg-makro-ziel .reg-ziel { flex: 1 1 24ch; min-width: 16ch; background: var(--panel); }
+.register .reg-makro-zahl { width: 8ch; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.register .reg-makro-name:focus, .register .reg-makro-knopf:focus, .register .reg-makro-zahl:focus, .register .reg-makro-ziel .reg-ziel:focus { outline: none; border-color: var(--text); }
+.register .reg-makro-ziel.ungueltig .reg-makro-zahl, .register .reg-makro-ziel.ungueltig .reg-ziel { border-color: #e74c3c; }
+.register .reg-makro-aktionen { justify-content: flex-end; padding-top: 2px; }
+.register .reg-makro-aktionen .reg-learn, .register .reg-makro-ziel .reg-learn { font-size: 10px; padding: 2px 8px; border-radius: 6px; }
+.register .reg-kachel.makro { border-color: var(--text); }
+.register .reg-kachel.makro .reg-kachel-ziel { font-weight: 600; }
 @media (max-width: 1250px) {   /* a narrow window: the device list gives room to the tiles */
   .register .reg-links { flex-basis: 250px; min-width: 230px; }
   .register { gap: 10px; }
@@ -1116,8 +1138,8 @@ body.werkbank:not(.djfx-auf) #kopf > #fx, body.produktion:not(.djfx-auf) #kopf >
 @media (max-width: 2100px) { #kopf > #seq-szenen { order: 8; } }
 body.werkbank:not(.djfx-auf) #kopf > #seq-szenen, body.produktion:not(.djfx-auf) #kopf > #seq-szenen { display: none; }
 /* PRODUCTION with the DJ FX folded: nothing sits below the forced line break any more but the DJ FX key and the headphone mix, so the break goes and they join the lights row (two header rows instead of three) */
-body.produktion:not(.djfx-auf) #kopf::before, body.werkbank:not(.djfx-auf) #kopf::before, body.tracker:not(.djfx-auf) #kopf::before { display: none; }
-body.produktion:not(.djfx-auf) #kopf, body.werkbank:not(.djfx-auf) #kopf, body.tracker:not(.djfx-auf) #kopf { row-gap: 2px; padding-top: 4px; padding-bottom: 4px; }
+body.produktion:not(.djfx-auf) #kopf::before, body.werkbank:not(.djfx-auf) #kopf::before, body.tracker:not(.djfx-auf) #kopf::before, body.graph:not(.djfx-auf) #kopf::before { display: none; }
+body.produktion:not(.djfx-auf) #kopf, body.werkbank:not(.djfx-auf) #kopf, body.tracker:not(.djfx-auf) #kopf, body.graph:not(.djfx-auf) #kopf { row-gap: 2px; padding-top: 4px; padding-bottom: 4px; }
 #seq-szenen .szenen-titel { font-size: 11px; letter-spacing: .1em; font-weight: 700; color: var(--dim); margin-right: 2px; }
 #seq-szenen .szeneplatz { position: relative; display: inline-flex; }
 #seq-szenen .szene, #seq-szenen .szene-sichern { min-width: 32px; height: 28px; font-size: 11px; font-weight: 700; border: 1px solid var(--line); border-radius: 5px;

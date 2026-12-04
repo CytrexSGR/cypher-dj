@@ -191,3 +191,12 @@ test('a catalogue one-shot is copied as it is: art einmal, no beats, no bpm, the
   assert.deepEqual([x.code, x.j.grund], [409, 'zu_lang']);
   assert.equal(z.wavs().length, vor, 'nothing was copied');
 });
+
+test('pruefeQuelle: { von_seq } takes an integer 1..4 and nothing else', async () => {
+  const { pruefeQuelle } = await import('../areas/live/loopdeck_load.ts');
+  assert.deepEqual(pruefeQuelle({ von_seq: 2 }), { von_seq: 2 });
+  for (const q of [{ von_seq: 5 }, { von_seq: 0 }, { von_seq: 1.5 }, { von_seq: '2' }]) {
+    assert.throws(() => pruefeQuelle(q), (e) => e.code === 400 && e.grund === 'argument_ungueltig', JSON.stringify(q));
+  }
+  assert.throws(() => pruefeQuelle({ von_seq: 2, x: 1 }), (e) => e.code === 400 && e.grund === 'argument_unbekannt');
+});

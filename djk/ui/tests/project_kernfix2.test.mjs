@@ -11,6 +11,7 @@ import { Verlauf, VerlaufFehler, aendere, rueckgaengig, wiederholen } from '../p
 import { Projekte, AblageFehler } from '../project/storage.ts';
 import { kanonisch, neuesProjekt, pruefeProjekt } from '../project/model.ts';
 import { tmpOrdner, specProjekt, kopie, zufall } from './support/project.mjs';
+import { lastFaktor } from './support/load_faktor.mjs';
 
 const A = { quelle: 'andreas', label: 'Test' };
 const istLog = (fd) => { try { return fs.readlinkSync(`/proc/self/fd/${fd}`).endsWith('undo.jsonl'); } catch { return false; } };
@@ -39,13 +40,15 @@ function haelfteLoeschenUndoRedo(t, n) {
 // Quadratischer Pfad (Re-Review: findLastIndex je remove, find/includes je Note)
 test('Leistung: vordere Hälfte von 60000 Noten löschen, Undo, Redo je unter 1500 ms (vorher 4201, 1694, 12547 ms)', { timeout: 300_000 }, (t) => {
   const z = haelfteLoeschenUndoRedo(t, 60000);
-  assert.ok(z.tl < 1500 && z.tu < 1500 && z.tr < 1500, `löschen ${z.tl.toFixed(0)} ms, Undo ${z.tu.toFixed(0)} ms, Redo ${z.tr.toFixed(0)} ms`);
+  const grenze = 1500 * lastFaktor();   // 1500 ms on an idle core, scaled by the measured load of the machine (the quadratic path took 4201 to 12547 ms idle)
+  assert.ok(z.tl < grenze && z.tu < grenze && z.tr < grenze, `löschen ${z.tl.toFixed(0)} ms, Undo ${z.tu.toFixed(0)} ms, Redo ${z.tr.toFixed(0)} ms (Grenze ${grenze.toFixed(0)} ms)`);
 });
 
 test('Leistung: dieselbe Folge wächst linear (60000 gegen 15000 Noten: Faktor unter 8, quadratisch wäre 16)', { timeout: 300_000 }, (t) => {
   const summe = (z) => z.tl + z.tu + z.tr;
-  const klein = Math.min(summe(haelfteLoeschenUndoRedo(t, 15000)), summe(haelfteLoeschenUndoRedo(t, 15000)));
-  const gross = summe(haelfteLoeschenUndoRedo(t, 60000));
+  // best of several runs on both sides: a load spike during one run must not decide the ratio
+  const klein = Math.min(...[1, 2, 3].map(() => summe(haelfteLoeschenUndoRedo(t, 15000))));
+  const gross = Math.min(...[1, 2].map(() => summe(haelfteLoeschenUndoRedo(t, 60000))));
   assert.ok(gross / klein < 8, `Verhältnis ${(gross / klein).toFixed(1)} (${gross.toFixed(0)} / ${klein.toFixed(0)} ms)`);
 });
 

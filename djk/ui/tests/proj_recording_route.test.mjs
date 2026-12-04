@@ -11,6 +11,9 @@ import { innen } from './support/inside.mjs';
 import { bis, ruf, anKern, CYPHER, warte } from './support/proj_stack.mjs';
 import { GRUND_TEXT } from '../http/reasons.ts';
 
+// Waits on the stand-in core's own clock (not on the wall clock): a take holds frames only after the stand-in has run samples, which a starved process does late.
+const warteKlang = async (o, beats = 1) => { const b0 = o.kern.uhr?.beat ?? 0; return bis(() => (o.kern.uhr?.beat ?? 0) >= b0 + beats, 30000); };
+
 const tmp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-rec-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 
 // Projekt mit einer Audio-Spur "Gitarre", die auf erz/1 scharf ist; liefert Spur-Daten und das Projekttempo
@@ -28,14 +31,14 @@ async function projektScharf(url, name) {
 test('Aufnahme: ein ganzer Take durch die Attrappe, WAV bitgleich zur Rohdatei, ein Clip, ein Undo-Schritt, Dateien bleiben', async (t) => {
   const d = tmp(t);
   const arr = path.join(d, 'arr');
-  const { url, log } = await stapel(t, { proj: { arbeitsordner: arr } });
+  const { url, log, o } = await stapel(t, { proj: { arbeitsordner: arr } });
   const { nr, bpm } = await projektScharf(url, 'Rec');
   const st = await ruf(url, 'POST', '/proj/aufnahme', { aktion: 'start', von_beat: 0 });
   assert.equal(st.code, 200, JSON.stringify(st.j));
   const kennung = st.j.kennung;
   assert.equal(anKern(log, '/k/rec/start').length, 1);
   assert.equal((await ruf(url, 'GET', '/proj/aufnahme')).j.lauf.kennung, kennung);
-  await warte(400);
+  assert.ok(await warteKlang(o), 'the stand-in clock runs on');
   const stop = await ruf(url, 'POST', '/proj/aufnahme', { aktion: 'stopp' });
   assert.equal(stop.code, 200, JSON.stringify(stop.j));
   const take = stop.j.takes[0];
@@ -58,7 +61,7 @@ test('Aufnahme: ein ganzer Take durch die Attrappe, WAV bitgleich zur Rohdatei, 
   // wie nach einem Neustart und erneutem Öffnen (session.ts quellPfad). 'fertig' kommt vom echten ffmpeg; ein Fehler hieße: stumm.
   assert.equal(c.quelle.pfad_hinweis, take.datei);
   let fertig = false;
-  for (let i = 0; i < 400 && !fertig; i++) {
+  for (let i = 0; i < 1500 && !fertig; i++) {
     const z = (await ruf(url, 'GET', '/proj/aktuell')).j.projekt.spuren[0].clips[0].dekodiert;
     assert.notEqual(z, 'fehler', 'die Dekodierung aus der Take-WAV darf nicht scheitern');
     fertig = z === 'fertig';
@@ -83,7 +86,7 @@ test('Aufnahme mit Loop-Klammer: der Take endet am ersten Loop-Ende ohne Stopp, 
   assert.equal(st.code, 200, JSON.stringify(st.j));
   // zwei Klammerlängen (2 Beats = 60/bpm · 2 s) abwarten; der Lauf muss von selbst enden
   let zu = false;
-  for (let i = 0; i < 400 && !zu; i++) { zu = (await ruf(url, 'GET', '/proj/aufnahme')).j.lauf === null; if (!zu) await warte(25); }
+  for (let i = 0; i < 1500 && !zu; i++) { zu = (await ruf(url, 'GET', '/proj/aufnahme')).j.lauf === null; if (!zu) await warte(25); }
   assert.ok(zu, 'der Take endet am ersten Loop-Ende, ohne dass jemand stoppt');
   const c = (await ruf(url, 'GET', '/proj/aktuell')).j.projekt.spuren.find((x) => x.id === id).clips;
   assert.equal(c.length, 1);
@@ -144,15 +147,15 @@ test('Aufnahme: Ablehnungen und Sperren', async (t) => {
 // --- Nachbesserung 1 -----------------------------------------------------------------------------------------------------------------------
 test('M2: der Transport endet auf anderem Weg (POST /proj/transport stopp): der Take wird von selbst übernommen, die Sperre fällt, der Clip steht', async (t) => {
   const d = tmp(t);
-  const { url } = await stapel(t, { proj: { arbeitsordner: path.join(d, 'arr') } });
+  const { url, o } = await stapel(t, { proj: { arbeitsordner: path.join(d, 'arr') } });
   await projektScharf(url, 'Anders');
   const st = await ruf(url, 'POST', '/proj/aufnahme', { aktion: 'start', von_beat: 0 });
   assert.equal(st.code, 200, JSON.stringify(st.j));
-  await warte(400);
+  assert.ok(await warteKlang(o), 'the stand-in clock runs on');
   const tp = await ruf(url, 'POST', '/proj/transport', { aktion: 'stopp' });
   assert.equal(tp.code, 200, JSON.stringify(tp.j));
   let lage;
-  for (let i = 0; i < 200; i++) { lage = (await ruf(url, 'GET', '/proj/aufnahme')).j; if (lage.lauf === null && lage.letzte) break; await warte(20); }
+  for (let i = 0; i < 1500; i++) { lage = (await ruf(url, 'GET', '/proj/aufnahme')).j; if (lage.lauf === null && lage.letzte) break; await warte(20); }
   assert.equal(lage.lauf, null, 'der Lauf endete ohne POST /proj/aufnahme stopp');
   assert.equal(lage.letzte.kennung, st.j.kennung);
   assert.ok(lage.letzte.takes[0].frames > 0 && !lage.letzte.takes[0].fehler, JSON.stringify(lage.letzte));
@@ -171,7 +174,7 @@ test('M2: der Transport endet auf anderem Weg (POST /proj/transport stopp): der 
 
 test('AK8: zwei scharfe Spuren, EIN Undo-Schritt nimmt beide Clips (Mutation Step 9)', async (t) => {
   const d = tmp(t);
-  const { url } = await stapel(t, { proj: { arbeitsordner: path.join(d, 'arr') } });
+  const { url, o } = await stapel(t, { proj: { arbeitsordner: path.join(d, 'arr') } });
   await ruf(url, 'POST', '/proj/neu', { name: 'Zwei' });
   const bpm = (await ruf(url, 'GET', '/lage')).j.uhr.bpm;
   const a = await ruf(url, 'POST', '/proj/aendern', { rev: 0, label: 'Spuren', befehle: [{ befehl: 'tempo_setzen', bpm }, { befehl: 'spur_neu', art: 'audio', name: 'Gitarre' }, { befehl: 'spur_neu', art: 'audio', name: 'Bass' }] });
@@ -183,7 +186,7 @@ test('AK8: zwei scharfe Spuren, EIN Undo-Schritt nimmt beide Clips (Mutation Ste
   assert.equal(b.code, 200, JSON.stringify(b.j));
   const vor = (await ruf(url, 'GET', '/proj/aktuell')).j.projekt;
   assert.equal((await ruf(url, 'POST', '/proj/aufnahme', { aktion: 'start', von_beat: 0 })).code, 200);
-  await warte(400);
+  assert.ok(await warteKlang(o), 'the stand-in clock runs on');
   const stop = await ruf(url, 'POST', '/proj/aufnahme', { aktion: 'stopp' });
   assert.equal(stop.code, 200, JSON.stringify(stop.j));
   assert.equal(stop.j.takes.length, 2);

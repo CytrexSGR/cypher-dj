@@ -4,9 +4,11 @@
 // (ProjZugang.hoereBk, the project is not written) and answers plans for POST /proj/aendern for a pick and for going back in the family tree.
 // Contract: project/klang_runde_vertrag.ts. Nothing thrown in the background run escapes; the state carries it as zustand 'fehler'.
 import { AusgabeFehler, alsAntwort, hatLane, type Ausgabe } from './output.ts';
+import { mitEinzelheit } from './output_controls.ts';
 import { analysiereImWerk } from './sound_analysis.ts';
 import type { ProjZugang } from './area.ts';
 import type { TaktZugang } from './sound_bar.ts';
+import { KlangStation } from './sound_station.ts';
 import { anzeigeWert, parameterTabelle, type Parameter } from '../../devices_parameter.ts';
 import { sucheSpur, type Projekt, type Spur } from '../../project/model.ts';
 import { STILLE_DB } from '../../project/sound_contract.ts';
@@ -17,8 +19,8 @@ import {
 } from '../../project/sound_runde_contract.ts';
 import {
   annehmbar, auffuellen, aufgeloest, ausgleichDb, deckelWeg, imDeckel,
-  bauePlatz, bildVon, hoerDiff, kandidaten, merkmale, platzA, schluesselVon, stammbaumNachWahl,
-  stammbaumZurueck, taugt, wegVon, weiter,
+  bauePlatz, baumGilt, bildVon, hoerDiff, kandidaten, merkmale, platzA, schluesselVon, stammbaumNachWahl,
+  einsatzZurueck, stammbaumZurueck, taugt, wegVon, weiter, zielZurueck, zurueckBefehle,
   wirkung,
   type Gemessen, type Kandidat,
 } from '../../project/sound_runde.ts';
@@ -29,9 +31,13 @@ type Teil = { still: boolean; m: Messung };
 
 export interface KlangRundeAbhaengig {
   /** Renders the knob variants of one track (Ausgabe.rendereKlangVarianten). */
-  ausgabe: Pick<Ausgabe, 'rendereKlangVarianten'>;
+  ausgabe: Pick<Ausgabe, 'rendereKlangVarianten'> & Partial<Pick<Ausgabe, 'pruefeOfflineSpielbar'>>;
   /** The open project, the transient knob write and the close hook of the access (area.ts). */
-  zugang: { offen(): { slug: string; projekt: Projekt } | null; hoereBk?: ProjZugang['hoereBk']; beiSchliessen?: ProjZugang['beiSchliessen'] };
+  zugang: { offen(): { slug: string; projekt: Projekt } | null; hoereBk?: ProjZugang['hoereBk']; beiSchliessen?: ProjZugang['beiSchliessen'];
+    /** Station round (sound_station.ts): the reducer probe, the union load, the control rows, the playback number (all of ProjZugang). */
+    probe?: ProjZugang['probe']; ladeUnion?: ProjZugang['ladeUnion']; hoereZeilen?: ProjZugang['hoereZeilen']; wiedergabeRev?: ProjZugang['wiedergabeRev'] };
+  /** The graph folder of the station round (default graphenOrdner(); tests give their own). */
+  graphOrdner?: () => string;
   /** The source of the current request (default andreas). */
   quelle?: () => Quelle;
   /** COMPARE: the bar clock and the core scheduler (sound_bar.ts). Without it COMPARE is refused (vergleich_steht). */
@@ -110,22 +116,18 @@ function gesperrteKnoepfe(s: Spur): Set<string> {
   return aus;
 }
 
-// Where BACK goes without a named node: knobs turned by hand since the active node mean the active node itself (the hand change is recorded and
-// undone), else the parent (undefined lets stammbaumZurueck take it).
-function zielZurueck(baum: Stammbaum, jetzt: Werte): string | undefined {
-  const hand = Object.entries(aufgeloest(baum)).some(([k, v]) => k in jetzt && Math.abs(jetzt[k] - v) > TOLERANZ);
-  return hand ? baum.aktiv : undefined;
-}
-
 export class KlangRunde {
   private readonly a: KlangRundeAbhaengig;
   private r: Runde | null = null;
   private nummer = 0;
   private readonly gedaechtnis = new Map<string, Gedaechtnis>();
   private leerlauf: unknown = null;
+  /** The station round (find sound part 2): a second mode, one round per server across both; its calls go there while it runs. */
+  private readonly st: KlangStation;
 
   constructor(a: KlangRundeAbhaengig) {
     this.a = a;
+    this.st = new KlangStation(a, () => ++this.nummer);
     // a project that closes or is replaced ends the round without writing anything (the core rows go with the playback of the next project)
     a.zugang.beiSchliessen?.(() => {
       const r = this.r;
@@ -172,7 +174,7 @@ export class KlangRunde {
   }
 
   /** Resolves when the background run of the current round has ended (tests and callers that want the final state). */
-  async warteFertig(): Promise<void> { await this.r?.lauf; }
+  async warteFertig(): Promise<void> { await this.r?.lauf; await this.st.warteFertig(); }
 
   // --- the open project --------------------------------------------------------------------------------------------------------------------
   private werteVon(s: Spur, tabelle: readonly Parameter[]): Werte {
@@ -248,7 +250,7 @@ export class KlangRunde {
   // --- the state ------------------------------------------------------------------------------------------------------------------------------
   private baueLage(r: Runde): RundeLage {
     const j = this.spurJetzt(r);
-    const baum: Stammbaum | null = j?.spur.stammbaum && j.spur.stammbaum.graph === r.graph ? j.spur.stammbaum : null;
+    const baum: Stammbaum | null = baumGilt(j?.spur.stammbaum, r.graph) ? j!.spur.stammbaum! : null;
     const jetzt = j ? this.werteVon(j.spur, r.tabelle) : r.basis;
     const zustand = r.zustand === 'fehler' ? 'fehler' : this.veraltet(r) ? 'veraltet' : r.zustand;
     return {
@@ -264,6 +266,7 @@ export class KlangRunde {
 
   /** The state of the round; keine_runde (404) without one. */
   lage(): RundeLage {
+    if (this.st.laeuft()) return this.st.lage();
     const r = this.r ?? fehl('keine_runde', 'no round is running; start one first');
     this.beruehre();
     return this.baueLage(r);
@@ -281,6 +284,13 @@ export class KlangRunde {
   // --- start -------------------------------------------------------------------------------------------------------------------------------------
   /** Starts a round for a Baukasten track (replacing a running one) and answers its state at once; the measuring continues in the background. */
   starte(d: Record<string, unknown>): RundeLage {
+    if ('station' in d || 'bauweg' in d) {   // a station round replaces a knob round, which is ended without a pick
+      return this.st.starte(d, () => {
+        const alt = this.r;
+        this.r = null; this.stoppeLeerlauf(); this.stoppeTotmann();
+        if (alt) void this.beendeVergleich(alt, true);
+      });
+    }
     this.lies(d, ['spur_id', 'schritt']);
     if (typeof d.spur_id !== 'string' || d.spur_id === '') fehl('argument_ungueltig', 'spur_id: a track id is required');
     if (d.schritt !== undefined && !istSchritt(d.schritt)) fehl('argument_ungueltig', 'schritt: fein, normal or grob is required');
@@ -292,10 +302,12 @@ export class KlangRunde {
     if (!istBk(s)) fehl('geraet_falsch', `${s.id} is not a Cypher Modular track`);
     const graph = graphDer(s), tabelle = this.tabelleVon(graph);
     if (!tabelle.length) fehl('argument_ungueltig', `the graph ${graph} has no knobs`);
+    this.a.ausgabe.pruefeOfflineSpielbar?.();   // a machine place or a missing graph file: refused here, not as a render failure later
     // the old round goes first: its override is taken off, its background run stops at the next step
     const alt = this.r;
     this.r = null;
     if (alt) void this.beendeVergleich(alt, true);
+    void this.st.ende();
     const basis = this.werteVon(s, tabelle), gesperrt = gesperrteKnoepfe(s);
     const loop = o.projekt.loop;
     const von = loop.an ? loop.von_beat : 0, bis = loop.an ? Math.min(loop.bis_beat, von + MAX_BEATS) : MAX_BEATS;
@@ -344,7 +356,7 @@ export class KlangRunde {
     } catch (e) {
       if (e === ABBRUCH || this.r !== r) return;
       const x = alsAntwort(e).body;
-      r.zustand = 'fehler'; r.grund = x.fehler; r.text = x.text;
+      r.zustand = 'fehler'; r.grund = x.fehler; r.text = mitEinzelheit(x);
       this.a.log?.({ typ: 'proj_klang_runde_fehler', grund: x.fehler, detail: x.detail });
     }
   }
@@ -526,6 +538,7 @@ export class KlangRunde {
 
   /** Transport events from the core: COMPARE ends when the transport stops or a new core starts. */
   ereignis(adresse: string, f: Record<string, unknown>): void {
+    if (this.st.laeuft()) { this.st.ereignis(adresse, f); return; }
     const r = this.r;
     if (!r?.vergleich.an) return;
     if ((adresse === '/zustand/arr' && Number(f.status) !== 2) || adresse === '/e/neustart') void this.beendeVergleich(r, true);
@@ -534,6 +547,7 @@ export class KlangRunde {
   /** Switches the playing instrument to a place (the project is not written). The knob of the place that played goes back to the project value.
    *  With `vergleich: true` (places B to D) the server alternates A and the place on every bar line instead; any other listen ends COMPARE. */
   async hoere(d: Record<string, unknown>): Promise<RundeLage> {
+    if (this.st.laeuft()) return this.st.hoere(d);
     this.lies(d, ['platz', 'runde', 'vergleich']);
     if (!istPlatz(d.platz)) fehl('argument_ungueltig', 'platz: A, B, C or D is required');
     if (d.vergleich !== undefined && typeof d.vergleich !== 'boolean') fehl('argument_ungueltig', 'vergleich: true or false is required');
@@ -568,6 +582,7 @@ export class KlangRunde {
 
   /** The plan of a pick (place B to D): the knob and the new family tree as one command list for POST /proj/aendern. */
   async waehle(d: Record<string, unknown>): Promise<RundePlan> {
+    if (this.st.laeuft()) return this.st.waehle(d);
     this.lies(d, ['platz', 'runde']);
     if (!istPlatz(d.platz) || d.platz === 'A') fehl('argument_ungueltig', 'platz: B, C or D is required');
     const r = this.aktuell(d);
@@ -587,6 +602,7 @@ export class KlangRunde {
 
   /** The plan of going back (to `knoten`, default the parent of the active node; after a hand change the active node itself). */
   async zurueck(d: Record<string, unknown>): Promise<RundePlan> {
+    if (this.st.laeuft()) return this.st.zurueck(d);
     this.lies(d, ['knoten', 'runde']);
     if (d.knoten !== undefined && (typeof d.knoten !== 'string' || !/^n[1-9][0-9]{0,5}$/.test(d.knoten))) {
       fehl('argument_ungueltig', 'knoten: a node id such as n2 is required');
@@ -595,7 +611,7 @@ export class KlangRunde {
     this.beruehre();
     if (r.vergleich.an) await this.beendeVergleich(r, false);
     const j = this.spurJetzt(r) ?? fehl('runde_veraltet', 'the track of this round is gone or has another graph; start a new round');
-    const baum = j.spur.stammbaum && j.spur.stammbaum.graph === r.graph ? j.spur.stammbaum : null;
+    const baum = baumGilt(j.spur.stammbaum, r.graph) ? j.spur.stammbaum : null;
     if (!baum) fehl('kein_stammbaum', 'this track has no family tree to go back in');
     if (d.knoten !== undefined && !baum.knoten.some((k) => k.id === d.knoten)) {
       fehl('argument_ungueltig', `knoten: ${String(d.knoten)} is not a node of the tree`);
@@ -604,14 +620,13 @@ export class KlangRunde {
     const z = stammbaumZurueck({ baum, ziel: (d.knoten as string | undefined) ?? zielZurueck(baum, jetzt), basis: jetzt })
       ?? fehl('kein_stammbaum', 'there is nowhere to go back to');
     const ziel = z.baum.knoten.find((k) => k.id === z.baum.aktiv);
-    const knoepfe = Object.entries(z.werte).sort(([x], [y]) => knopfNr(x) - knopfNr(y))
-      .map(([param, wert]) => ({ befehl: 'geraet_param_setzen', spur_id: r.spurId, param, wert }));
     return { weg: 'proj', rev: j.projekt.rev, label: `Find sound: back to ${ziel?.text ?? z.baum.aktiv}`,
-      befehle: [...knoepfe, { befehl: 'stammbaum_setzen', spur_id: r.spurId, stammbaum: z.baum }] };
+      befehle: zurueckBefehle(r.spurId, j.spur.geraet as { graph: string }, z, einsatzZurueck(baum, z.baum.aktiv, j.spur.inserts ?? [])) };
   }
 
   /** Ends the round: the place that plays is taken off, the round is dropped. Always answers. */
   async ende(): Promise<{ ok: true }> {
+    await this.st.ende();
     const r = this.r;
     this.r = null;
     this.stoppeLeerlauf();

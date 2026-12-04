@@ -610,6 +610,17 @@ test('D28 kanalPlanHolen: a graph refusal asks once with the preset, graph and c
   assert.deepEqual([r.ok, r.graph, r.anfragen.length], [true, { kanal: 'erz/6', name: 'neu-a' }, 64]);
 });
 
+test('D28 kanalPlanHolen: the question is a Promise (the dock dialog): an async no sends nothing more, an async yes repeats', async () => {
+  let h = kanalHost({ plan: PLAN_GRAPH });
+  const nein = await SeiteAlle.kanalPlanHolen(h.senden, ID, 'erz/6', { presetName: 'Neu Sound', bestaetige: async () => false });
+  assert.equal(nein.ok, false);
+  assert.equal(h.log.length, 1);
+  h = kanalHost({ plan: PLAN_GRAPH });
+  const ja = await SeiteAlle.kanalPlanHolen(h.senden, ID, 'erz/6', { presetName: 'Neu Sound', bestaetige: async () => true });
+  assert.equal(ja.ok, true);
+  assert.equal(h.log.length, 2);
+});
+
 test('D28 kanalPlanHolen: answering no sends nothing more; a refusal without a graph (stage, wrong device, unknown) never asks', async () => {
   let h = kanalHost({ plan: PLAN_GRAPH });
   const nein = await SeiteAlle.kanalPlanHolen(h.senden, ID, 'erz/6', { presetName: 'Neu Sound', bestaetige: () => false });

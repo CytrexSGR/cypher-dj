@@ -33,7 +33,8 @@ static const char* REGLER2 =
     R"({"format":"baukasten/2","name":"r2","stimmen":1,"knoten":[{"id":"e","art":"eingang"},{"id":"r","art":"regler","nr":2,"min":0,"max":1},{"id":"a","art":"mul"},{"id":"b","art":"mul"},{"id":"o","art":"ausgang"}],"kanten":[{"von":"e.l","nach":"a.a"},{"von":"e.r","nach":"b.a"},{"von":"r.aus","nach":"a.b"},{"von":"r.aus","nach":"b.b"},{"von":"a.aus","nach":"o.l"},{"von":"b.aus","nach":"o.r"}]})";
 
 struct Lauf {
-  sw::ReglerTabelle tab;
+  std::unique_ptr<sw::ReglerTabelle> tab_heap = std::make_unique<sw::ReglerTabelle>();   // heap: the table is about 2 MB, two Lauf plus the translator overran the 8 MB stack
+  sw::ReglerTabelle& tab = *tab_heap;
   std::unique_ptr<cdj::Mixer> m;
   int quelle;
   float ml[N], mr[N], cl[N], cr[N];

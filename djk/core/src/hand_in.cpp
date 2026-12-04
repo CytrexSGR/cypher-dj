@@ -48,6 +48,7 @@ int HandEin::wandle(hand::Ausgabe a, const hand::Mapping& m, const uint8_t* date
   *aus = HandAktion{};
   aus->sample = a.sample;
   aus->wert = a.wert;
+  aus->eintrag = a.eintrag;
   switch (a.art) {
     case hand::AusgabeArt::regler_absolut:
     case hand::AusgabeArt::regler_relativ:
@@ -71,6 +72,13 @@ int HandEin::wandle(hand::Ausgabe a, const hand::Mapping& m, const uint8_t* date
     case hand::AusgabeArt::arr:  // D1 K1: arr/start_stopp; Loslassen ohne Wirkung
       if (a.wert == 0) return 0;
       aus->art = HandArt::arr;
+      return 1;
+    case hand::AusgabeArt::seite:  // learn page targets task 4: modul/<...>, press and release (taste) or the CC value (absolut)
+      aus->art = HandArt::seite;
+      return 1;
+    case hand::AusgabeArt::steuermakro:  // control macros: the position of the knob; entry (copied above) names the macro block
+      aus->art = HandArt::steuermakro;
+      aus->x = a.x;
       return 1;
     case hand::AusgabeArt::taste:
       if (e.art == hand::Art::taste && a.wert == 0) return 0;  // Loslassen einer Taste: keine Meldung, keine Wirkung

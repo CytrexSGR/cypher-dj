@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "name": "MultiTap / rollen",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-multitap",
+ "werte": {
+  "knob1": 0.6667,
+  "knob2": 0.7153,
+  "knob3": 0.5,
+  "knob4": 0.9,
+  "knob5": 0.5,
+  "knob6": 0.5
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "simple",
+  "charakter": [
+   "wide",
+   "wet",
+   "evolving"
+  ],
+  "genre": [
+   "techno",
+   "progressive",
+   "ambient"
+  ],
+  "einsatz": [
+   "build",
+   "transition"
+  ],
+  "energie": 3,
+  "text": "16 even taps over 800 ms, swelling toward the end (taper +0.8), feedback 25 %, mix 50 %; a roll that gathers up to the last tap."
+ },
+ "tags": [
+  "fx-multitap"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-04).",
+ "angelegt": "2026-12-04T00:00:00.000Z",
+ "geaendert": "2026-12-04T00:00:00.000Z"
+}

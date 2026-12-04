@@ -189,6 +189,7 @@ note("c2 e2").add(7) // expect: fields=note
 s("bd*4").cpm(120) // expect: hint=tempo
 note("c3").voicing() // expect: silent
 s("bd*4").range(1, 2) // expect: hint=arithmetic
+s("<bd ~ ~ ~ sd ~ ~ ~>") // expect: period=8
 ```
 
 - `add(7)` on a control pattern (after `.scale`) is skipped with a warning in `hinweise`: add before `.scale`, or use
@@ -196,6 +197,11 @@ s("bd*4").range(1, 2) // expect: hint=arithmetic
 - `cpm(...)` is recorded and ignored: the tempo stays the project's.
 - `.voicing()` without a chord and an arp on a name list (`arp("<up down>")`) make no events: the answer has no notes.
 - `.hush()` is silence; use it only when you want silence.
+- `<a b c>` alternates one entry per bar and cuts at spaces: `s("<bd ~ ~ ~ sd ~ ~ ~>")` is 8 bars, one hit per 8 bars, and
+  the stream measures nearly silent. Wrap each bar in `[ ]`: `<[bd ~ ~ ~ sd ~ ~ ~]>`. A chord stab written the same way is
+  heard once and then not again. If a pattern measures far quieter than its neighbours, suspect this first.
+- A bar holds as many steps as you WRITE: 15 tokens are a 15-step bar, each hit 1/15 of a bar apart, drifting against the
+  kick with no warning. Count the tokens (16 for sixteenths) or write `[~ 0]*4`.
 
 ## 3. Sounds
 

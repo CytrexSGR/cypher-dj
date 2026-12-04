@@ -1,0 +1,203 @@
+{
+ "format": "baukasten/2",
+ "name": "fx-eq4",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "Low freq",
+  "2": "Low gain",
+  "3": "Low Q",
+  "4": "Low mid freq",
+  "5": "Low mid gain",
+  "6": "Low mid Q",
+  "7": "High mid freq",
+  "8": "High mid gain",
+  "9": "High mid Q",
+  "10": "High freq",
+  "11": "High gain",
+  "12": "High Q"
+ },
+ "knoten": [
+  {
+   "id": "ein",
+   "art": "eingang"
+  },
+  {
+   "id": "q",
+   "art": "eq",
+   "t1": 2,
+   "t2": 1,
+   "t3": 1,
+   "t4": 3
+  },
+  {
+   "id": "f1",
+   "art": "regler",
+   "nr": 1,
+   "min": 25,
+   "max": 500,
+   "log": 1,
+   "mitte": 100
+  },
+  {
+   "id": "g1",
+   "art": "regler",
+   "nr": 2,
+   "min": -18,
+   "max": 18
+  },
+  {
+   "id": "qk1",
+   "art": "regler",
+   "nr": 3,
+   "min": 0.3,
+   "max": 2.0,
+   "log": 1,
+   "mitte": 0.707
+  },
+  {
+   "id": "f2",
+   "art": "regler",
+   "nr": 4,
+   "min": 80,
+   "max": 2500,
+   "log": 1,
+   "mitte": 400
+  },
+  {
+   "id": "g2",
+   "art": "regler",
+   "nr": 5,
+   "min": -18,
+   "max": 18
+  },
+  {
+   "id": "qk2",
+   "art": "regler",
+   "nr": 6,
+   "min": 0.3,
+   "max": 8.0,
+   "log": 1,
+   "mitte": 1.0
+  },
+  {
+   "id": "f3",
+   "art": "regler",
+   "nr": 7,
+   "min": 500,
+   "max": 9000,
+   "log": 1,
+   "mitte": 2500
+  },
+  {
+   "id": "g3",
+   "art": "regler",
+   "nr": 8,
+   "min": -18,
+   "max": 18
+  },
+  {
+   "id": "qk3",
+   "art": "regler",
+   "nr": 9,
+   "min": 0.3,
+   "max": 8.0,
+   "log": 1,
+   "mitte": 1.0
+  },
+  {
+   "id": "f4",
+   "art": "regler",
+   "nr": 10,
+   "min": 1500,
+   "max": 18000,
+   "log": 1,
+   "mitte": 8000
+  },
+  {
+   "id": "g4",
+   "art": "regler",
+   "nr": 11,
+   "min": -18,
+   "max": 18
+  },
+  {
+   "id": "qk4",
+   "art": "regler",
+   "nr": 12,
+   "min": 0.3,
+   "max": 2.0,
+   "log": 1,
+   "mitte": 0.707
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "ein.l",
+   "nach": "q.l"
+  },
+  {
+   "von": "ein.r",
+   "nach": "q.r"
+  },
+  {
+   "von": "q.l",
+   "nach": "aus.l"
+  },
+  {
+   "von": "q.r",
+   "nach": "aus.r"
+  },
+  {
+   "von": "f1.aus",
+   "nach": "q.f1"
+  },
+  {
+   "von": "g1.aus",
+   "nach": "q.g1"
+  },
+  {
+   "von": "qk1.aus",
+   "nach": "q.q1"
+  },
+  {
+   "von": "f2.aus",
+   "nach": "q.f2"
+  },
+  {
+   "von": "g2.aus",
+   "nach": "q.g2"
+  },
+  {
+   "von": "qk2.aus",
+   "nach": "q.q2"
+  },
+  {
+   "von": "f3.aus",
+   "nach": "q.f3"
+  },
+  {
+   "von": "g3.aus",
+   "nach": "q.g3"
+  },
+  {
+   "von": "qk3.aus",
+   "nach": "q.q3"
+  },
+  {
+   "von": "f4.aus",
+   "nach": "q.f4"
+  },
+  {
+   "von": "g4.aus",
+   "nach": "q.g4"
+  },
+  {
+   "von": "qk4.aus",
+   "nach": "q.q4"
+  }
+ ]
+}

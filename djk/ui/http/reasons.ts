@@ -8,6 +8,8 @@ import { MAX_SPUREN } from '../public/production/limits.js';
 export const GRUND_TEXT: Readonly<Record<string, string>> = {
   // Router und Transport (http/transport.ts)
   // Controller presets and follow (areas/controller/sequences.ts)
+  ziel_weg: 'The effect or strip in front is gone',
+  keine_zeilen: 'This card has no controls a controller can reach',
   kein_fokus: 'no synth with a controller base is in front; pick an instrument channel or a project track first',
   graph_anders: 'the preset belongs to another graph than the synth in front',
   preset_unbekannt: 'that controller preset does not exist',
@@ -65,6 +67,7 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   kein_platz_frei: 'all controller places are taken',
   kein_midi_eingang: 'assign a MIDI input under Devices first (profile MIDI controller)',
   lernen_datei_kaputt: 'the learn file lernen.json is damaged; it was left untouched',
+  lernen_makro_auf_knopf: 'that knob drives a controller macro; delete the macro first, then learn it',
   keine_zuordnung: 'that knob has no learned assignment',
   kein_wirt: 'no instrument host is running on that channel',
   graph_geladen: 'a graph is loaded on that channel: its knobs are learned directly',
@@ -353,6 +356,14 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   platz_abgelehnt: 'that place was refused and cannot be heard',
   keine_runde: 'no sound round is running; start one first',
   platz_leer: 'that place has no sound yet; wait until it is measured',
+  graph_op: 'a graph operation of that alternative does not fit the graph of this track',
+  bauweg_unbekannt: 'there is no build path with that name',
+  station_unbekannt: 'that station is not part of the build path',
+  station_braucht: 'this station needs something the track does not have yet',
+  bauweg_passt_nicht: 'this build path does not fit the graph of this track',
+  probe_datei_fehlt: 'a graph of this project needs a sample or impulse file that is not in the sample folder',
+  maschine_nicht_offline: 'the offline render cannot play a machine of a workbench module',
+  bauweg_fertig: 'every station of this build path is picked',
   runde_veraltet: 'the project changed since this round was measured; start a new round',
   vergleich_steht: 'COMPARE needs a running transport and the clock of the core',
   kein_stammbaum: 'there is no family tree step to go back to on this track',
@@ -426,7 +437,18 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   keine_plaetze: 'the track plays no device with a slot bank (the amiga device)',   // tracker slot banks
   bank_platz_leer: 'that slot holds no sample',
   abschnitt_leer: 'the section holds no notes, envelope points or effects on an instrument track a SEQ deck can play',
-  zu_viele_bk: 'the live project and the section together would hold more Cypher Modular tracks than the limit of 16',
+  kein_produktionsprojekt: 'the open project is the live container; open a production project or a workbench module as the target',   // 409, machine to arrangement
+  arrangement_leer: 'nothing in the machine sequence sounds: no track has a note in any window',   // 409, machine to arrangement
+  verlauf_leer: 'the machine has no recorded launches yet; launch patterns first',   // 409, machine to arrangement
+  maschine_voll: 'this RB-338 already has its two units',
+  muster_leer: 'that pattern slot is empty; write a pattern there first',
+  kette_abgelehnt: 'the chain stopped: the core refused its next launch',
+  maschine_fehlt: 'the place holds no machine of that kind (or the track is not a machine track)',
+  zu_viele_durchlaeufe: 'the machine row needs more than 64 passes to repeat (the conditions a:b and chance do not fit); simplify the conditions',
+  zu_viele_ereignisse: 'the pattern unrolls into more events than the playback can hold; shorten it or reduce retrig, repeats or conditions',
+  keine_uhr: 'the core clock is not known yet; no launch can be aimed at a grid point',
+  nicht_umgesetzt: 'this route is not implemented yet',
+  zu_viele_bk: 'the live project and the section together would hold more Cypher Modular tracks than the limit of 32',
   seq_raster_ungleich: 'a note of the section is not on the 1/8-beat grid of a SEQ deck (3, 6 or 12 rows per beat); change the rows per beat first',
   seq_raster_belegt: 'a pattern of the deck already plays effects or slots at another rows-per-beat and ticks setting than the section',
   szene_leer_slot: 'that scene slot holds no scene; save one first',   // SEQ scenes

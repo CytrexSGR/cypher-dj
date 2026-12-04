@@ -34,8 +34,8 @@ export function stromVonKanal(kanal) {
 }
 /** Wire index of a strip (containers 0..3, buses 4..7, master 8): komp/sc and gate/sc are index + 1, the spectrum selector too. */
 export const fxIndex = (pfad) => pultMixIndex(pfad);
-/** Tabs of the effects panel: MASTER, the containers, SENDS, BUS. */
-export const fxReiter = () => [{ id: 'master', text: 'MASTER' }, ...CONTAINER.map((c) => ({ id: c.pfad, text: c.id })), { id: 'sends', text: 'SENDS' }, { id: 'bus', text: 'BUS' }];
+/** The channels the EFFECTS tab can have in front: the four containers (MASTER, the sends and the buses are cards of the dock, not channels in front). */
+export const fxReiter = () => CONTAINER.map((c) => ({ id: c.pfad, text: c.id }));
 /** Channels that take a graph knob row `<kanal>/bk/<k>`: the containers (effect graph) and the stream aliases that take an instrument. */
 export const bkKanaele = () => [...CONTAINER.map((c) => c.pfad), ...STROEME.map(stromKanal)];
 

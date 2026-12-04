@@ -169,7 +169,7 @@ MUTATIONEN += [
      "|spur/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-9])/(fader|pan|mute|solo|filter|", "Spur-Regler: R07 defs.schema.json regler_pfad nimmt spur/129/fader an"),
     (VERTRAG_MJS, "'spur_bereich', 'reserviert',", "'spur_bereich',",
      "Gründe: Attrappe GRUENDE fehlt: reserviert"),
-    ("djk/core/src/core_arr.cpp", 'case LaunchGrund::nicht_geladen: return ab("nicht_geladen");', 'case LaunchGrund::nicht_geladen: return ab("nicht_geladenx");',
+    ("djk/core/src/core_arr.cpp", 'case LaunchGrund::nicht_geladen: ab("nicht_geladen"); return true;', 'case LaunchGrund::nicht_geladen: ab("nicht_geladenx"); return true;',
      "Gründe: Kern-Quelltext vergibt nicht_geladenx, osc.json kennt es nicht"),
     ("djk/contract/osc.json", '"spur_bereich", "reserviert",', '"spur_bereich",',
      "Gründe: Attrappe GRUENDE kennt reserviert, osc.json nicht"),
@@ -184,7 +184,7 @@ MUTATIONEN += [
      "Zielarten=§7.2: Z02 mapping.cpp fehlt: arr/start_stopp"),
     (HAND_EIN_H, 'strcmp(p, "arr/start_stopp")', 'strcmp(p, "arr/start")',
      "Zielarten=§7.2: Z03 hand_in.h /test/hand steht ohne Vertrag: arr/start"),
-    (MAPPING_H, "taste, arr };", "taste };", "Zielarten: Z05 mapping.h ZielArt kennt arr nicht"),
+    (MAPPING_H, "taste, arr, seite, steuermakro };", "taste, seite, steuermakro };", "Zielarten: Z05 mapping.h ZielArt kennt arr nicht"),
 ]
 
 

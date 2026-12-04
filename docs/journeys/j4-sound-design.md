@@ -21,7 +21,8 @@ Turn CUTOFF down and RESONANCE up. Every knob moves the sound at once and is sto
 of the project, so Undo takes it back. The tour turns two knobs the same way and expects the route to accept both.
 
 The device panel also has OPEN ↗, which shows the full device here in the page, and WINDOW ↗, which opens it as a
-separate browser window.
+separate browser window. On a Cypher Modular track the MOD button in the panel's title bar opens the modulation
+matrix of the track (see [Cypher Modular](../cypher-modular.md)).
 
 ## 3. Hear the difference
 

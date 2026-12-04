@@ -6,6 +6,8 @@ import { bindeKanalband } from './kanalband.js';
 import { bindeProduktion } from './production/production.js';
 import { bindeWerkbank } from './werkbank/werkbank.js';
 import { bindeTracker } from './tracker/tracker.js';
+import { bindeGraph } from './graph/graph_view.js';
+import { graphenInfo } from './graphs_view.js';
 import { bindeModule } from './module_library.js';   // plan live-module task 10: the MODULES tab
 import { ladeInDeck, setzeGrossHaken } from './loopdeck/view.js';   // the MODULES tab loads module sources into a loop deck cell
 import { bindeLoopdeckGross } from './loopdeck/gross.js';   // the loop deck pop-up
@@ -19,10 +21,14 @@ import { baueRec, ladeLoops, letzterBeat } from './loop_rec_view.js';
 import { bindePlaetze, setzeLiveOeffnen } from './slots_view.js';
 import { baueSeqPlaetze } from './seq_view.js';
 import { baueStemsPlaetze } from './stems_view.js';
+import { baueMaschinenPlaetze } from './maschine/platz.js';
+import { setzeMaschineGrossHaken } from './maschine/frame.js';
+import { bindeMaschineGross } from './maschine/gross.js';   // the machine pop-up
+import { neuerLiveSender } from './maschine/write.js';   // live knob turns of the machine pop-up
 import { $, $$, jsonPost, melde, zustand } from './page_state.js';
-import { pruefeLive, pruefeLiveSpaeter, exportTaste, zeigeExport, liveOeffnen, setzeSessionHaken, setzeProjektHaken, live, holeJson } from './live_view.js';
+import { pruefeLive, pruefeLiveSpaeter, exportTaste, zeigeExport, liveOeffnen, setzeSessionHaken, setzeProjektHaken, setzeMaschinenHaken, live, holeJson } from './live_view.js';
 import { neuerSessionSchreiber } from './session/schreibweg.js';
-import { bindeAnsicht, bindeMusterFeld, bindeReiter, bindeSchublade, bindeTablet, setzeProduktion, setzeWerkbank, setzeTracker, setzeAnsicht, meldeAnsicht, setzeGrossOffen } from './seitenrahmen.js';
+import { bindeAnsicht, bindeMusterFeld, bindeReiter, bindeSchublade, bindeTablet, setzeProduktion, setzeWerkbank, setzeTracker, setzeGraph, setzeAnsicht, meldeAnsicht, setzeGrossOffen } from './seitenrahmen.js';
 import { bindeLibrary, bindeSets } from './library_view.js';
 import { ladeBaum, markiereTyp } from './browse_detail.js';
 import { bindeTempo } from './tempo_view.js';
@@ -53,6 +59,7 @@ zeigeCypher();
 baueDecks();
 baueSeqPlaetze();   // the four SEQ nodes exist before the layout is applied
 baueStemsPlaetze();   // and the four stems nodes
+baueMaschinenPlaetze();   // and the four machine nodes
 setzeLiveOeffnen(liveOeffnen);
 bindePlaetze();
 baueRec();
@@ -71,9 +78,11 @@ try { bindeSpurbaender(jsonPost, () => letzterBeat); } catch (e) { console.error
 if (!geraetFensterAn) try { setzeProduktion(bindeProduktion({ presetsZeigen: () => zeigePresets(), presetsNeu: () => presetPanel?.aktualisiereZiele(), presetListe: () => presetPanel?.z.liste ?? [], post: jsonPost, bpm: () => zustand.bpm ?? 128, stoebern: () => zustand.stoebern, bibliothek: () => { if (!stz.treffer.length) { stoebernLaden(); ladeBaum(); } } })); } catch (e) { console.error('Production view:', e); }   // D1 V1
 if (!geraetFensterAn) try { setzeWerkbank(bindeWerkbank({ post: jsonPost, zeigeProduktion: () => setzeAnsicht('produktion'), zeigeDj: () => { setzeAnsicht('dj'); pruefeLiveSpaeter(0); } })); } catch (e) { console.error('Workbench view:', e); }   // the fourth view, STUDIO; TO SEQ DECK: the DJ view then reads the changed live container
 if (!geraetFensterAn) try { setzeTracker(bindeTracker({ post: jsonPost, zeigeDj: () => { setzeAnsicht('dj'); pruefeLiveSpaeter(0); } })); } catch (e) { console.error('Tracker view:', e); }   // the fifth view, TRACKER: the open project as rows
+if (!geraetFensterAn) try { setzeGraph(bindeGraph({ post: jsonPost, graphenListe: () => graphenInfo.graphen, melde })); } catch (e) { console.error('Graph view:', e); }   // the sixth view, GRAPH: the studio as a graph, three zoom levels
 if (!geraetFensterAn) try { bindeStromFelder(); } catch (e) { console.error('Strudel field of the views:', e); }   // the STRUDEL key and field in the bar of STUDIO, PRODUCTION and TRACKER (stream_field.js)
 // the loop deck pop-up (opened from the loop deck places): reads the same stand and events as the places and writes through the SESSION routes
 if (!geraetFensterAn) try { const gross = bindeLoopdeckGross({ beatVon: () => letzterBeat, oeffneLive: liveOeffnen, spurAendern: sessionSpurAendern, aendere: sessionAendere, projekt: () => live.projekt, holeJson, beiOffen: setzeGrossOffen }); setzeGrossHaken((nr, anker) => gross.oeffne(nr, anker)); setzeSessionHaken(gross.ereignis); setzeProjektHaken(gross.projekt); } catch (e) { console.error('Loop deck pop-up:', e); }
+if (!geraetFensterAn) try { const liveSender = neuerLiveSender({ melde: (t, f) => melde(t, f) }); const mgross = bindeMaschineGross({ projekt: () => live.projekt, beiOffen: setzeGrossOffen, live: (p, s, k, w) => liveSender.sende(p, s, k, w) }); setzeMaschineGrossHaken((p, anker) => mgross.oeffne(p, anker)); setzeMaschinenHaken(() => mgross.zeichne()); } catch (e) { console.error('Machine pop-up:', e); }
 // Project writes of the loop deck pop-up (and the same commands PRODUCTION writes): solo, arm and the grid of a cell are track and cell commands: one /proj/aendern, one undo step (PRODUCTION writes the same commands)
 const sessionSchreiber = neuerSessionSchreiber({ holeJson, rev: () => live.projekt?.rev ?? live.rev, laden: () => pruefeLive(), aktuelleRev: async () => (await (await fetch('/proj/aktuell?nur=rev')).json()).rev, melde: (t, f) => melde(t, f) });
 async function sessionAendere(label, befehle) {
@@ -90,7 +99,7 @@ bindeRemixFenster();
 if (geraetFensterSpurId) starteGeraetFenster(jsonPost); else if (geraetFensterAn) starteZielFenster(jsonPost);   // the device window follows the project on its own (the views above are not built: it shows no arrangement); before the focus sender below
 // The synth in front goes to the page server (controller places that follow). Not from the Controllers window or the Remix window: they show no synth.
 // The window sends what it shows again when it loads and when it gets the browser focus, so switching between two windows follows.
-if (!controllerFenster && !remixFenster && !(geraetFensterAn && !geraetFensterSpurId)) { fokus.verbinde((f) => jsonPost('/controller/fokus', f)); bindeFensterFokus(); }
+if (!controllerFenster && !remixFenster) { fokus.verbinde((f) => jsonPost('/controller/fokus', f)); bindeFensterFokus(); }
 if (!geraetFensterAn && !controllerFenster && !remixFenster) {   // the APC20 bank frame at load; the view again on focus and every 20 s (a restarted page server forgets it)
   fetch('/controller/pult').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) zeigeApcBank(j); }, () => {});
   window.addEventListener('focus', () => meldeAnsicht(undefined, true));

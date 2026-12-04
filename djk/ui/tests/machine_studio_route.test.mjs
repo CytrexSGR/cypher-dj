@@ -1,0 +1,85 @@
+// Plan S6.5 / D2: the machine routes in a workbench module (place 1 = the module's machine). Same doubles as machine_route.test.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { liveAufbau } from './support/live_module.mjs';
+import { maschinenGraphen } from './support/machine_graphs.mjs';
+import { maschinenBereich } from '../areas/live/machine.ts';
+import { alsAntwort } from '../areas/proj/area.ts';
+import { fuehreListeAus } from '../project/commands.ts';
+
+const Z = (extra = {}) => ({ name: 'A01', farbe: 3, art: 'midi', laenge_beats: 4, noten: [{ beat: 0, laenge: 0.5, ton: 36, vel: 100 }], ...extra });
+
+async function aufbau(t) {
+  maschinenGraphen(t);
+  const z = await liveAufbau(t);
+  const kern = { gesendet: [], id: 1000 };
+  const ctx = { ...z.ctx,
+    sende(adresse, felder) { const id = ++kern.id; kern.gesendet.push({ id, adresse, felder: { ...felder } }); return id; },
+    async warteQuittung() { return { status: 1, grund: '' }; },
+    kiGestoppt: () => false, quelle: () => 'andreas' };
+  ctx.verteile = () => {};
+  const bereich = maschinenBereich(ctx, z.zugang, { jetzt: () => 5000, deckLaeuft: () => true, kanalOffen: () => true });
+  for (const n of ['neu', 'leeren', 'zelle', 'start', 'stopp', 'fuelle']) {
+    const orig = bereich[n].bind(bereich);
+    bereich[n] = async (d, q) => { try { return await orig(d, q); } catch (e) { return alsAntwort(e, ctx); } };
+  }
+  bereich.ereignis('/uhr', { beat: 0, bpm: 120 });
+  return { ...z, bereich, kern, ctx, gesendet: (a) => kern.gesendet.filter((g) => g.adresse === a) };
+}
+// close the live container, open a module (a live container and a module are never open together)
+async function modulOffen(z) {
+  const a = await z.s.neu('Studio', 'andreas', false, { werkbank: true });
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+}
+
+test('a module: neu at place 1 ignores the deck and channel gates; stand answers the module form with modul: true', async (t) => {
+  const z = await aufbau(t);
+  await modulOffen(z);
+  assert.deepEqual(z.bereich.stand().j, { 1: null, 2: null, 3: null, 4: null, modul: true });
+  const a = await z.bereich.neu({ platz: 1, typ: 'rb338' }, 'andreas');
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  const e = z.bereich.stand().j;
+  assert.equal(e.modul, true);
+  assert.equal(e[1].typ, 'rb338');
+  assert.equal(e[1].spuren.length, 2, 'an RB-338 module has two units');
+  assert.equal(e[2], null);
+});
+
+test('a module: start pattern 1 sends one zelle_start to the core double; platz 2 is maschine_fehlt', async (t) => {
+  const z = await aufbau(t);
+  await modulOffen(z);
+  await z.bereich.neu({ platz: 1, typ: 'rb338' }, 'andreas');
+  const sid = z.bereich.stand().j[1].spuren[0].spur_id;
+  assert.equal((await z.bereich.zelle({ platz: 1, spur: 1, slot: 1, zelle: Z() }, 'andreas')).code, 200);
+  const a = await z.bereich.start({ platz: 1, muster: 1 }, 'andreas');
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  const s = z.gesendet('/k/arr/zelle_start');
+  assert.equal(s.length, 1);
+  assert.deepEqual([s[0].felder.spur, s[0].felder.zelle], [sid, 1]);
+  const b = await z.bereich.start({ platz: 2, muster: 1 }, 'andreas');
+  assert.equal([b.code, b.j.fehler].join(), '409,maschine_fehlt');
+  assert.equal((await z.bereich.zelle({ platz: 2, spur: 1, slot: 1, zelle: Z() }, 'andreas')).j.fehler, 'maschine_fehlt');
+});
+
+test('a plain production project (no live container, no module) is kein_liveprojekt', async (t) => {
+  const z = await aufbau(t);
+  assert.equal((await z.s.neu('Flat', 'andreas')).code, 200);
+  const a = await z.bereich.start({ platz: 1, muster: 1 }, 'andreas');
+  assert.equal([a.code, a.j.fehler].join(), '409,kein_liveprojekt');
+  const b = await z.bereich.neu({ platz: 1, typ: 'rb338' }, 'andreas');
+  assert.equal(b.j.fehler, 'kein_liveprojekt');
+});
+
+test('boxen lists modules with a machine', async (t) => {
+  const z = await aufbau(t);
+  z.zugang.legeModul('Empty module');
+  const { slug, projekt: leer } = z.zugang.legeModul('Acid box');
+  z.zugang.speichereProjekt(slug, fuehreListeAus(leer, [{ befehl: 'maschine_neu', platz: 1, typ: 'rb338' }]).projekt);
+  const a = z.bereich.boxen();
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  assert.equal(a.j.boxen.length, 1);
+  assert.deepEqual({ ...a.j.boxen[0], geaendert: typeof a.j.boxen[0].geaendert }, { slug, name: 'Acid box', typ: 'rb338', einheiten: 2, geaendert: 'string' });
+  assert.ok(z.bereich.routen().some((r) => r.methode === 'GET' && r.pfad === '/maschine/boxen' && r.schutz === 'offen'));
+});

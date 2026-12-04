@@ -85,7 +85,7 @@ test('V2 Einheit: Andreas startet während Cyphers Tempo-Rampe → Cyphers Start
   z.s.ereignis('/uhr', { beat: 0, bpm: 100, sample: 0 });              // Master 100, Projekt 120: der Start rampt erst
   z.k.leere();
   const p = transport(z, 'start', 'cypher', 0);
-  assert.ok(await bis(() => z.k.an('/k/tempo/rampe').length > 0, 1000), 'Rampe gesendet');
+  assert.ok(await bis(() => z.k.an('/k/tempo/rampe').length > 0, 30000), 'Rampe gesendet');
   z.s.ereignis('/e/hand', { pfad: 'arr/start_stopp', wert: 1, sample: 0n, beat: 0 });   // Andreas startet am Gerät
   z.s.ereignis('/zustand/arr', arr(nr, 2));
   const rampe = z.k.an('/k/tempo/rampe')[0].felder;
@@ -106,7 +106,7 @@ async function aufbau(t, starterKopf) {
   o.vomKern = (d) => { if (d.adresse === '/zustand/arr') status = Number(d.felder.status); alt(d); };
   const r = await ruf(url, 'POST', '/proj/transport', { aktion: 'start' }, starterKopf);
   assert.equal(r.code, 200);
-  assert.ok(await bis(() => status === 2, 3000), 'Transport läuft');
+  assert.ok(await bis(() => status === 2, 30000), 'Transport läuft');
   return { ...st, status: () => status };
 }
 
@@ -119,7 +119,7 @@ test('V2 Stapel T_start: Andreas startet, Cypher startet neu (beat 8) → 409, s
   await warte(600);
   const nachStopp = status();
   const a = await ruf(url, 'POST', '/proj/transport', { aktion: 'stopp' });
-  const steht = await bis(() => status() === 0, 2000);
+  const steht = await bis(() => status() === 0, 30000);
   console.log(`V2 stapel T_start ${JSON.stringify({ cypher_start: [s1.code, s1.j?.fehler ?? null, s1.j?.text ?? null], status_nach_cypher_start: nachStart,
     cypher_stopp: [c.code, c.j?.fehler ?? null], status_nach_cypher_stopp: nachStopp, andreas_stopp: a.code, steht })}`);
   assert.equal(s1.code, 409);
@@ -136,7 +136,7 @@ test('V2 Stapel, Negativ-Kontrolle: Cypher startet, startet über ihren eigenen 
   const s1 = await ruf(url, 'POST', '/proj/transport', { aktion: 'start', beat: 8 }, CYPHER);
   await warte(600);
   const c = await ruf(url, 'POST', '/proj/transport', { aktion: 'stopp' }, CYPHER);
-  const steht = await bis(() => status() === 0, 2000);
+  const steht = await bis(() => status() === 0, 30000);
   console.log(`V2 stapel kontrolle ${JSON.stringify({ start: s1.code, stopp: c.code, steht })}`);
   assert.equal(s1.code, 200);
   assert.equal(c.code, 200);

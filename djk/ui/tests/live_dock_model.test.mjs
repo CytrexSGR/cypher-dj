@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FX_REITER } from '../public/effects_reiter.js';
 import {
-  LIVE_KANAELE, liveKanaele, FX_INDEX, graphArtVon, liveModell, gestaltLive, knopfBereich, wertVonK, kVonWert,
+  LIVE_KANAELE, LIVE_FRONT_MAX, liveKanaele, FX_INDEX, graphArtVon, liveModell, gestaltLive, knopfBereich, wertVonK, kVonWert,
   chipPunkte, kartenPunkte, wechselWahl, effektWahl, spektrumWert,
 } from '../public/live_dock/model.js';
 
@@ -120,9 +120,9 @@ test('DRUMS has no plus and no wechsel', () => {
   assert.equal(k.auf, false);
 });
 
-test('stream 5 with lead-saw: six knobs bk:k1 to bk:k6; an instrument graph on any channel is the subtitle', () => {
+test('stream 5 with lead-saw: eight knobs bk:k1 to bk:k8; an instrument graph on any channel is the subtitle', () => {
   const k = karte(modell(stand({ geladen: { 'erz/5': 'lead-saw' } })), 'erz/5');
-  assert.deepEqual(k.knoepfe.map((x) => x.param), ['bk:k1', 'bk:k2', 'bk:k3', 'bk:k4', 'bk:k5', 'bk:k6']);
+  assert.deepEqual(k.knoepfe.map((x) => x.param), ['bk:k1', 'bk:k2', 'bk:k3', 'bk:k4', 'bk:k5', 'bk:k6', 'bk:k7', 'bk:k8']);
   assert.equal(k.knoepfe[0].titel, 'Knob 1 of S5');
   assert.equal(k.knoepfe[0].vorgabe, 0.5);
   const deck = karte(modell(stand({ geladen: { 'deck/1': 'lead-saw' } })), 'deck/1');
@@ -175,7 +175,10 @@ test('MASTER: effect chip, GLUE, LIMITER, four bus chips in a BUS section, glue 
   assert.deepEqual(k.teile.filter((t) => t.teil.startsWith('bus/')).map((t) => [t.text, t.abschnitt, t.an, t.art]),
     [['BUS 1', 'BUS', false, 'bus'], ['BUS 2', 'BUS', true, 'bus'], ['BUS 3', 'BUS', false, 'bus'], ['BUS 4', 'BUS', false, 'bus']]);
   assert.equal(k.plus.aus, true);
-  assert.deepEqual(k.knoepfe, [{ param: 'kleber', name: 'GLUE', titel: 'Master glue compressor', vorgabe: 0 }]);
+  assert.deepEqual(k.knoepfe, [
+    { param: 'pegel', name: 'LEVEL', titel: 'Master level', vorgabe: 1 },
+    { param: 'kleber', name: 'GLUE', titel: 'Master glue compressor', vorgabe: 0 },
+  ]);
   assert.deepEqual([k.auf, k.meter, k.menue], [true, 'master', false]);
   const leer = modell(stand()).master[0];
   assert.equal(leer.teile.find((t) => t.teil === 'glue').an, false);
@@ -292,7 +295,7 @@ test('spektrumWert', () => {
 });
 
 test('LIVE_KANAELE and FX_INDEX are bound to FX_REITER', () => {
-  const ids = FX_REITER.map((r) => r.id).filter((id) => id !== 'master' && id !== 'sends' && id !== 'bus');
+  const ids = FX_REITER.map((r) => r.id);
   assert.deepEqual(LIVE_KANAELE.map(([id]) => id), ids);
   assert.deepEqual(Object.keys(FX_INDEX), ids);
   assert.deepEqual(LIVE_KANAELE.map(([, , name]) => name), FX_REITER.filter((r) => ids.includes(r.id)).map((r) => r.text));
@@ -324,4 +327,63 @@ test('U6 the dock list is the four containers plus the stream aliases of the pla
   const m2 = liveModell(stand({ strome: [1, 6] }));
   assert.deepEqual(m2.zeilen[0].karten.map((c) => c.id), ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'erz/1', 'erz/6']);
   assert.ok(m2.zeilen[0].karten.every((c) => c.art === 'kanal'));
+});
+
+// ---------- one dock 5b task 1 ----------
+const front10 = Array.from({ length: 10 }, (_, i) => ({ param: `k${i + 1}`, name: `Knob ${i + 1}`, vorgabe: 0.5 }));
+const rb7 = ['lautstaerke', 'cutoff', 'reso', 'envmod', 'decay', 'accent', 'tune'].map((p, i) => ({ param: p, name: `P${i}`, vorgabe: 0.1 * i }));
+
+test('5b: a loaded instrument graph gives up to LIVE_FRONT_MAX (8) knobs', () => {
+  assert.equal(LIVE_FRONT_MAX, 8);
+  const k = karte(modell(stand({ geladen: { 'erz/5': 'lead-saw' }, front: { 'lead-saw': front10 } })), 'erz/5');
+  assert.deepEqual(k.knoepfe.map((x) => x.param), ['bk:k1', 'bk:k2', 'bk:k3', 'bk:k4', 'bk:k5', 'bk:k6', 'bk:k7', 'bk:k8']);
+});
+
+test('5b: a host channel with hostFront gets host: knobs and the plate name as subtitle', () => {
+  const s = stand({ hostFront: { 'erz/2': { name: 'RB-338', knoepfe: rb7 } }, hostNamen: { 'erz/2': 'Other' } });
+  const k = karte(modell(s), 'erz/2');
+  assert.equal(k.knoepfe.length, 7);
+  assert.deepEqual(k.knoepfe[0], { param: 'host:lautstaerke', name: 'P0', titel: 'P0 of BASS', vorgabe: 0 });
+  assert.equal(k.untertitel, 'RB-338');
+  const mehr = karte(modell(stand({ hostFront: { 'erz/2': { name: 'X', knoepfe: front10 } } })), 'erz/2');
+  assert.equal(mehr.knoepfe.length, 8);
+  const ohneName = karte(modell(stand({ hostFront: { 'erz/2': { knoepfe: rb7 } }, hostNamen: { 'erz/2': 'Cypher Modular' } })), 'erz/2');
+  assert.equal(ohneName.untertitel, 'Cypher Modular');
+});
+
+test('5b: a host channel without hostFront has no knobs (unchanged)', () => {
+  const k = karte(modell(stand()), 'erz/2');
+  assert.deepEqual(k.knoepfe, []);
+  assert.equal(k.untertitel, 'Surge XT');
+});
+
+test('5b: a loaded graph wins over hostFront', () => {
+  const k = karte(modell(stand({ geladen: { 'erz/2': 'lead-saw' }, hostFront: { 'erz/2': { name: 'RB-338', knoepfe: rb7 } } })), 'erz/2');
+  assert.ok(k.knoepfe.every((x) => x.param.startsWith('bk:')));
+  assert.equal(k.untertitel, 'lead-saw');
+});
+
+test('5b: MASTER has LEVEL then GLUE, a limiter grMeter, and effect knobs when a graph is loaded', () => {
+  const k = modell(stand()).master[0];
+  assert.deepEqual(k.knoepfe.map((x) => x.param), ['pegel', 'kleber']);
+  assert.equal(k.grMeter.teil, 'limiter');
+  assert.equal(k.grMeter.skala, 24);
+  assert.equal(typeof k.grMeter.titel, 'string');
+  const f6 = front8.slice(0, 6);
+  const e = modell(stand({ geladen: { master: 'echo-tape' }, front: { 'echo-tape': f6 } })).master[0];
+  assert.deepEqual(e.knoepfe.map((x) => x.param), ['pegel', 'kleber', 'bk:k1', 'bk:k2', 'bk:k3', 'bk:k4']);
+  assert.equal(e.knoepfe[2].titel, 'Knob 1 of MASTER');
+});
+
+test('5b: gestaltLive changes when hostFront arrives', () => {
+  const a = gestaltLive(modell(stand()));
+  const b = gestaltLive(modell(stand({ hostFront: { 'erz/2': { name: 'RB-338', knoepfe: rb7 } } })));
+  assert.notEqual(a, b);
+});
+
+test('5b: gestaltLive carries grMeter', () => {
+  const m = modell(stand());
+  const a = gestaltLive(m);
+  const ohne = { ...m, master: [{ ...m.master[0], grMeter: undefined }] };
+  assert.notEqual(gestaltLive(ohne), a);
 });

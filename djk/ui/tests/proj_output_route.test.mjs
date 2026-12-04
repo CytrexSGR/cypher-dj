@@ -9,7 +9,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { stapel, post, warte, startArr1 } from './support/media_library.mjs';
 import { innen } from './support/inside.mjs';
-import { ruf, CYPHER, bis } from './support/proj_stack.mjs';
+import { ruf, CYPHER, bis, anKern } from './support/proj_stack.mjs';
+
+// wait for a condition (sync or async); the cap only bounds a real hang, the expected path never reaches it
+const bisA = async (f, ms = 30000) => { const t0 = Date.now(); while (!(await f())) { if (Date.now() - t0 > ms) return false; await warte(10); } return true; };
 
 const kopfJson = { 'content-type': 'application/json' };
 
@@ -35,13 +38,13 @@ test('proj-ausgabe: Routen nach proj gemeldet, Schutz fremdePost, Körper unlesb
   // server takes that as the truth, so an injected /e/ki alone was reset by the next tick (flaky under load, 3 of 10 runs on 2026-11-15)
   const ctx = o.bereichKontext();
   await ctx.warteQuittung(ctx.sende('/k/ki/stopp', { quelle: 'andreas' }));
-  assert.ok(await bis(() => i.kiGestoppt === true, 3000), 'Stop Cypher arrived in the server');
+  assert.ok(await bis(() => i.kiGestoppt === true, 30000), 'Stop Cypher arrived in the server');
   const ki = await post(url, '/proj/freeze', { spur_id: 's1', an: true }, { 'x-djk-quelle': 'cypher' });
   assert.deepEqual([ki.code, ki.j.fehler], [409, 'ki_gestoppt']);
   const hand = await post(url, '/proj/freeze', { spur_id: 's1', an: true });
   assert.deepEqual([hand.code, hand.j.fehler], [409, 'kein_projekt'], 'Negativ-Kontrolle: Andreas sperrt der KI-Stopp nicht');
   await ctx.warteQuittung(ctx.sende('/k/ki/frei', { quelle: 'andreas' }));
-  assert.ok(await bis(() => i.kiGestoppt === false, 3000), 'Stop Cypher released in the server');
+  assert.ok(await bis(() => i.kiGestoppt === false, 30000), 'Stop Cypher released in the server');
   assert.equal(i.gesendet, n0 + 2, 'nothing but the two Stop Cypher commands went to the kern');
 });
 
@@ -51,10 +54,10 @@ test('Strom: /e/freeze geht an /strom (Spec 3.4 DURCHREICHEN), /zustand/box weit
   const ac = new AbortController();
   t.after(() => ac.abort());
   (async () => { const s = await fetch(`${url}/strom`, { signal: ac.signal }); for await (const teil of s.body) ereignisse.push(new TextDecoder().decode(teil)); })().catch(() => {});
-  for (let n = 0; n < 50 && ereignisse.length === 0; n++) await warte(20);
+  await bis(() => ereignisse.length > 0, 30000);
   innen(o).vomKern('/zustand/box', { box: 1, belegt: 0 });
   innen(o).vomKern('/e/freeze', { spur: 3, kennung: 7, status: 0, frames: 4800 });
-  for (let n = 0; n < 50 && !ereignisse.join('').includes('/e/freeze'); n++) await warte(20);
+  await bis(() => ereignisse.join('').includes('/e/freeze'), 30000);
   assert.ok(ereignisse.join('').includes('data: {"a":"/e/freeze","f":{"spur":3,"kennung":7,"status":0,"frames":4800}}'), ereignisse.join('').slice(-400));
   assert.ok(!ereignisse.join('').includes('/zustand/box'));
 });
@@ -72,9 +75,9 @@ async function mitSurge(url, o) {
   // tempo_setzen schickt eine Rampe (120 → 128, ab dem nächsten Takt, 4 Beats); solange sie offen ist, lehnt der Kern jeden Freeze ab (6.33)
   const t = r.j.kern.tempo;
   assert.ok(t && Number.isFinite(t.ab_beat), JSON.stringify(r.j.kern));
-  for (let n = 0; n < 400 && !((o.kern.uhr?.beat ?? 0) > t.ab_beat + t.dauer_beats + 0.25); n++) await warte(20);
+  await bis(() => (o.kern.uhr?.beat ?? 0) > t.ab_beat + t.dauer_beats + 0.25, 30000);
   const geladen = () => ruf(url, 'GET', '/proj/aktuell').then((a) => a.j.kern.rev_geladen === a.j.projekt.wiedergabe_rev && a.j.kern.status === 0);
-  for (let n = 0; n < 150 && !(await geladen()); n++) await warte(20);
+  await bisA(geladen);
   assert.ok(await geladen(), 'die Attrappe hat die Wiedergabe geladen');
   assert.equal(Math.round((o.kern.uhr?.bpm ?? 0) * 100) / 100, 128, 'Master-Tempo der Attrappe');
 }
@@ -89,7 +92,7 @@ test('Freeze durch die Kern-Attrappe: Datei im Arbeitsordner, sha256, ausgabe_la
   const nid = vorher.projekt.spuren[0].clips[0].noten[0].id;
   const lauf = ruf(url, 'POST', '/proj/freeze', { spur_id: 's1', an: true });
   let waehrend = null;
-  for (let n = 0; n < 100 && !waehrend?.ausgabe_lauf; n++) { waehrend = await aktuell(url); if (!waehrend.ausgabe_lauf) await warte(10); }
+  await bisA(async () => (waehrend = await aktuell(url)).ausgabe_lauf);
   assert.deepEqual(waehrend.ausgabe_lauf, { art: 'freeze', spur_id: 's1' }, 'Spec 6.34: GET /proj/aktuell zeigt den Lauf');
   // Spec 6.23, 6.32: unter der Sperre Noten 409, POST /tempo 409, Fader 200
   const note = await ruf(url, 'POST', '/proj/aendern', { rev: waehrend.projekt.rev, label: 'Note', befehle: [{ befehl: 'noten_aendern', clip_id: 'c1', noten: [{ id: nid, ton: 61 }] }] });
@@ -112,7 +115,7 @@ test('Freeze durch die Kern-Attrappe: Datei im Arbeitsordner, sha256, ausgabe_la
   assert.equal(nachher.ausgabe_lauf, null, 'ausgabe_lauf wieder null');
   assert.deepEqual(nachher.projekt.spuren.find((s) => s.id === 's2').fader_db, -3, 'der Fader während des Freeze bleibt');
   // nach der Freigabe geht die Notenänderung durch und verwirft den Freeze (Spec 3.3); die Wiedergabe wird nachgeladen
-  for (let n = 0; n < 100 && (await aktuell(url)).kern.rev_geladen !== (await aktuell(url)).projekt.wiedergabe_rev; n++) await warte(20);
+  await bisA(async () => { const x = await aktuell(url); return x.kern.rev_geladen === x.projekt.wiedergabe_rev; });
   const danach = await ruf(url, 'POST', '/proj/aendern', { rev: nachher.projekt.rev, label: 'Note', befehle: [{ befehl: 'noten_aendern', clip_id: 'c1', noten: [{ id: nid, ton: 61 }] }] });
   assert.equal(danach.code, 200, JSON.stringify(danach.j));
   assert.equal(danach.j.projekt.spuren[0].freeze, null);
@@ -154,14 +157,14 @@ test('Export über die Route: Surge-Spur vorher eingefroren, WAV im Projektordne
   // laufender Transport: 409 transport_laeuft, nichts geschrieben
   const start = await ruf(url, 'POST', '/proj/transport', { aktion: 'start' });
   assert.equal(start.code, 200, JSON.stringify(start.j));
-  for (let n = 0; n < 150 && (await aktuell(url)).kern.status !== 2; n++) await warte(20);
+  await bisA(async () => (await aktuell(url)).kern.status === 2);
   const laeuft = await ruf(url, 'POST', '/proj/export', { von_beat: 0, bis_beat: 8 });
   assert.deepEqual([laeuft.code, laeuft.j.fehler, laeuft.j.text], [409, 'transport_laeuft', 'stop the transport first']);
   assert.equal((await ruf(url, 'POST', '/proj/transport', { aktion: 'stopp' })).code, 200);
-  for (let n = 0; n < 150 && (await aktuell(url)).kern.status !== 0; n++) await warte(20);
+  await bisA(async () => (await aktuell(url)).kern.status === 0);
   const lauf = ruf(url, 'POST', '/proj/export', { von_beat: 0, bis_beat: 8 }, CYPHER);
   let waehrend = null;
-  for (let n = 0; n < 100 && !waehrend?.ausgabe_lauf; n++) { waehrend = await aktuell(url); if (!waehrend.ausgabe_lauf) await warte(10); }
+  await bisA(async () => (waehrend = await aktuell(url)).ausgabe_lauf);
   assert.deepEqual(waehrend.ausgabe_lauf, { art: 'export' }, 'Spec 6.34: auch während des Freeze im Export heißt der Lauf export');
   const r = await lauf;
   assert.equal(r.code, 200, JSON.stringify(r.j));
@@ -204,12 +207,12 @@ test('R7: stoppe() mitten im Freeze antwortet sofort freeze_fehler (server is sh
   // langer Clip: der Freeze läuft rund 31 s (66 Beats bei 128 BPM)
   const lang = await ruf(url, 'POST', '/proj/aendern', { rev: vorher.projekt.rev, label: 'lang', befehle: [{ befehl: 'clip_aendern', clip_id: 'c1', laenge_beats: 64 }] });
   assert.equal(lang.code, 200, JSON.stringify(lang.j));
-  for (let n = 0; n < 150 && (await aktuell(url)).kern.rev_geladen !== (await aktuell(url)).projekt.wiedergabe_rev; n++) await warte(20);
+  await bisA(async () => { const x = await aktuell(url); return x.kern.rev_geladen === x.projekt.wiedergabe_rev; });
   const lauf = ruf(url, 'POST', '/proj/freeze', { spur_id: 's1', an: true });
   let waehrend = null;
-  for (let n = 0; n < 100 && !waehrend?.ausgabe_lauf; n++) { waehrend = await aktuell(url); if (!waehrend.ausgabe_lauf) await warte(10); }
+  await bisA(async () => (waehrend = await aktuell(url)).ausgabe_lauf);
   assert.deepEqual(waehrend.ausgabe_lauf, { art: 'freeze', spur_id: 's1' });
-  await warte(300);                                                     // der Kern läuft (Quittung 1, /e/freeze steht aus)
+  assert.ok(await bis(() => anKern(st.log, '/k/arr/freeze').length > 0, 30000), 'the core got the freeze (receipt 1, /e/freeze is pending)');
   const ausgabe = o.ausgabe?.ausgabe;                                   // der Bereich proj-ausgabe (server.ts hält ihn für stoppe())
   const t0 = Date.now();
   await o.stoppe();
@@ -218,7 +221,7 @@ test('R7: stoppe() mitten im Freeze antwortet sofort freeze_fehler (server is sh
   t.diagnostic(`stoppe ${dauer} ms, Antwort ${JSON.stringify(r.j)}`);
   assert.deepEqual([r.code, r.j.fehler], [502, 'freeze_fehler'], JSON.stringify(r.j));
   assert.match(r.j.text, /server is shutting down/, r.j.text);
-  assert.ok(dauer < 1000, `stoppe() wartet nicht auf Stille oder Frist (${dauer} ms)`);
+  assert.ok(dauer < 10000, `stoppe() does not wait for the silence limit or the deadline (${dauer} ms; the freeze itself runs about 31 s)`);   // cap raised from 1000 ms for a loaded runner: a held stop would take the whole freeze
   if (ausgabe) assert.deepEqual(ausgabe.zustand(), { lauf: null, wartend: 0, abbruch: 0 }, 'keine Uhr, kein Wartender');
   assert.equal(o.proj.sitzung.ladenGesperrt(), false, 'Sperre frei');
 });

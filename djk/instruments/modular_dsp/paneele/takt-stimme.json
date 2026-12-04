@@ -1,0 +1,644 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "takt-stimme"
+ },
+ "title": "TAKT voice",
+ "akzent": "rot",
+ "pages": [
+  {
+   "id": "src",
+   "title": "SRC"
+  },
+  {
+   "id": "fltr",
+   "title": "FLTR"
+  },
+  {
+   "id": "amp",
+   "title": "AMP"
+  },
+  {
+   "id": "fx",
+   "title": "FX"
+  },
+  {
+   "id": "mod",
+   "title": "MOD"
+  }
+ ],
+ "layout": {
+  "rows": [
+   [
+    "source"
+   ],
+   [
+    "filter",
+    "basewidth",
+    "fenv"
+   ],
+   [
+    "amp"
+   ],
+   [
+    "fx"
+   ],
+   [
+    "lfo1",
+    "lfo2",
+    "lfo3"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "source",
+   "title": "SOURCE",
+   "cols": 4,
+   "page": "src",
+   "controls": [
+    {
+     "id": "c1",
+     "type": "selector",
+     "label": "Mode",
+     "bind": {
+      "param": "k1"
+     },
+     "options": [
+      "Oneshot",
+      "Grid",
+      "Slice"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c2",
+     "type": "selector",
+     "label": "Play",
+     "bind": {
+      "param": "k2"
+     },
+     "options": [
+      "Fwd",
+      "Rev",
+      "Fwd loop",
+      "Rev loop"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c3",
+     "type": "knob",
+     "label": "Tune",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st"
+    },
+    {
+     "id": "c4",
+     "type": "knob",
+     "label": "Fine",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "ct"
+    },
+    {
+     "id": "c5",
+     "type": "knob",
+     "label": "Slice",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "raw",
+     "einheitlos": true,
+     "default": 0.0
+    },
+    {
+     "id": "c6",
+     "type": "knob",
+     "label": "Repitch",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "x"
+    },
+    {
+     "id": "c7",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "x"
+    }
+   ]
+  },
+  {
+   "id": "filter",
+   "title": "FILTER",
+   "cols": 4,
+   "page": "fltr",
+   "controls": [
+    {
+     "id": "c8",
+     "type": "selector",
+     "label": "Filter",
+     "bind": {
+      "param": "k8"
+     },
+     "options": [
+      "Multi",
+      "Lowpass 4",
+      "Legacy",
+      "EQ",
+      "Comb-",
+      "Comb+"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c9",
+     "type": "knob",
+     "label": "Cutoff",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "hz",
+     "default": 1.0
+    },
+    {
+     "id": "c10",
+     "type": "knob",
+     "label": "Reso",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c11",
+     "type": "knob",
+     "label": "Shape",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c12",
+     "type": "knob",
+     "label": "Env depth",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "basewidth",
+   "title": "BASE-WIDTH",
+   "cols": 2,
+   "page": "fltr",
+   "controls": [
+    {
+     "id": "c13",
+     "type": "knob",
+     "label": "Base",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "hz",
+     "default": 0.0
+    },
+    {
+     "id": "c14",
+     "type": "knob",
+     "label": "Width",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "hz",
+     "default": 1.0
+    }
+   ]
+  },
+  {
+   "id": "fenv",
+   "title": "FILTER ENV",
+   "cols": 4,
+   "page": "fltr",
+   "controls": [
+    {
+     "id": "c15",
+     "type": "knob",
+     "label": "F.Attack",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "s"
+    },
+    {
+     "id": "c16",
+     "type": "knob",
+     "label": "F.Decay",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "raw",
+     "default": 0.687696,
+     "unit": "s"
+    },
+    {
+     "id": "c17",
+     "type": "knob",
+     "label": "F.Sustain",
+     "bind": {
+      "param": "k17"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c18",
+     "type": "knob",
+     "label": "F.Release",
+     "bind": {
+      "param": "k18"
+     },
+     "format": "raw",
+     "default": 0.687696,
+     "unit": "s"
+    }
+   ]
+  },
+  {
+   "id": "amp",
+   "title": "AMP",
+   "cols": 4,
+   "page": "amp",
+   "controls": [
+    {
+     "id": "c19",
+     "type": "knob",
+     "label": "Attack",
+     "bind": {
+      "param": "k19"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "s"
+    },
+    {
+     "id": "c20",
+     "type": "knob",
+     "label": "Decay",
+     "bind": {
+      "param": "k20"
+     },
+     "format": "raw",
+     "default": 0.768622,
+     "unit": "s"
+    },
+    {
+     "id": "c21",
+     "type": "knob",
+     "label": "Sustain",
+     "bind": {
+      "param": "k21"
+     },
+     "format": "percent",
+     "default": 1.0
+    },
+    {
+     "id": "c22",
+     "type": "knob",
+     "label": "Release",
+     "bind": {
+      "param": "k22"
+     },
+     "format": "raw",
+     "default": 0.634656,
+     "unit": "s"
+    },
+    {
+     "id": "c23",
+     "type": "knob",
+     "label": "Volume",
+     "bind": {
+      "param": "k23"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "x"
+    },
+    {
+     "id": "c24",
+     "type": "knob",
+     "label": "Pan",
+     "bind": {
+      "param": "k24"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "c25",
+     "type": "knob",
+     "label": "Vel sens",
+     "bind": {
+      "param": "k25"
+     },
+     "format": "percent",
+     "default": 1.0
+    }
+   ]
+  },
+  {
+   "id": "fx",
+   "title": "FX",
+   "cols": 4,
+   "page": "fx",
+   "controls": [
+    {
+     "id": "c26",
+     "type": "knob",
+     "label": "Bit reduction",
+     "bind": {
+      "param": "k26"
+     },
+     "format": "raw",
+     "default": -0.0,
+     "unit": "bit"
+    },
+    {
+     "id": "c27",
+     "type": "knob",
+     "label": "SRR",
+     "bind": {
+      "param": "k27"
+     },
+     "format": "hz",
+     "default": 1.0
+    },
+    {
+     "id": "c28",
+     "type": "knob",
+     "label": "Overdrive",
+     "bind": {
+      "param": "k28"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "dB"
+    },
+    {
+     "id": "c29",
+     "type": "selector",
+     "label": "OD position",
+     "bind": {
+      "param": "k29"
+     },
+     "options": [
+      "Off",
+      "Pre",
+      "Post"
+     ],
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "lfo1",
+   "title": "LFO 1",
+   "cols": 4,
+   "page": "mod",
+   "controls": [
+    {
+     "id": "c30",
+     "type": "selector",
+     "label": "LFO 1 Speed",
+     "bind": {
+      "param": "k30"
+     },
+     "options": [
+      "1/32",
+      "1/16",
+      "1/8",
+      "1/4",
+      "1/2",
+      "1 bar",
+      "2 bars",
+      "4 bars"
+     ],
+     "default": 3
+    },
+    {
+     "id": "c31",
+     "type": "selector",
+     "label": "LFO 1 Wave",
+     "bind": {
+      "param": "k31"
+     },
+     "options": [
+      "Sine",
+      "Triangle",
+      "Saw",
+      "Square",
+      "Random"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c32",
+     "type": "selector",
+     "label": "LFO 1 Dest",
+     "bind": {
+      "param": "k32"
+     },
+     "options": [
+      "Pitch",
+      "Cutoff",
+      "Reso",
+      "Slice",
+      "BR",
+      "Overdrive",
+      "Pan",
+      "Volume"
+     ],
+     "default": 1
+    },
+    {
+     "id": "c33",
+     "type": "knob",
+     "label": "LFO 1 Depth",
+     "bind": {
+      "param": "k33"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "lfo2",
+   "title": "LFO 2",
+   "cols": 4,
+   "page": "mod",
+   "controls": [
+    {
+     "id": "c34",
+     "type": "selector",
+     "label": "LFO 2 Speed",
+     "bind": {
+      "param": "k34"
+     },
+     "options": [
+      "1/32",
+      "1/16",
+      "1/8",
+      "1/4",
+      "1/2",
+      "1 bar",
+      "2 bars",
+      "4 bars"
+     ],
+     "default": 3
+    },
+    {
+     "id": "c35",
+     "type": "selector",
+     "label": "LFO 2 Wave",
+     "bind": {
+      "param": "k35"
+     },
+     "options": [
+      "Sine",
+      "Triangle",
+      "Saw",
+      "Square",
+      "Random"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c36",
+     "type": "selector",
+     "label": "LFO 2 Dest",
+     "bind": {
+      "param": "k36"
+     },
+     "options": [
+      "Pitch",
+      "Cutoff",
+      "Reso",
+      "Slice",
+      "BR",
+      "Overdrive",
+      "Pan",
+      "Volume"
+     ],
+     "default": 1
+    },
+    {
+     "id": "c37",
+     "type": "knob",
+     "label": "LFO 2 Depth",
+     "bind": {
+      "param": "k37"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "lfo3",
+   "title": "LFO 3",
+   "cols": 4,
+   "page": "mod",
+   "controls": [
+    {
+     "id": "c38",
+     "type": "selector",
+     "label": "LFO 3 Speed",
+     "bind": {
+      "param": "k38"
+     },
+     "options": [
+      "1/32",
+      "1/16",
+      "1/8",
+      "1/4",
+      "1/2",
+      "1 bar",
+      "2 bars",
+      "4 bars"
+     ],
+     "default": 3
+    },
+    {
+     "id": "c39",
+     "type": "selector",
+     "label": "LFO 3 Wave",
+     "bind": {
+      "param": "k39"
+     },
+     "options": [
+      "Sine",
+      "Triangle",
+      "Saw",
+      "Square",
+      "Random"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c40",
+     "type": "selector",
+     "label": "LFO 3 Dest",
+     "bind": {
+      "param": "k40"
+     },
+     "options": [
+      "Pitch",
+      "Cutoff",
+      "Reso",
+      "Slice",
+      "BR",
+      "Overdrive",
+      "Pan",
+      "Volume"
+     ],
+     "default": 1
+    },
+    {
+     "id": "c41",
+     "type": "knob",
+     "label": "LFO 3 Depth",
+     "bind": {
+      "param": "k41"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

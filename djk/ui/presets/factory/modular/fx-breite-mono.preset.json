@@ -1,0 +1,37 @@
+{
+ "schema": 1,
+ "name": "Breite / mono",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-breite",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.0
+ },
+ "beschreibung": {
+  "art": "utility",
+  "unterart": "stereo",
+  "charakter": [
+   "mono",
+   "tight",
+   "clean"
+  ],
+  "genre": [
+   "house",
+   "techno",
+   "tech_house"
+  ],
+  "einsatz": [
+   "mixdown",
+   "intro"
+  ],
+  "energie": 1,
+  "text": "Width 0 folds the stereo image to mono (L = R = mid), pan centred; a mono-compatibility check or a solid centre."
+ },
+ "tags": [
+  "fx-breite"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-04).",
+ "angelegt": "2026-12-04T00:00:00.000Z",
+ "geaendert": "2026-12-04T00:00:00.000Z"
+}

@@ -473,12 +473,12 @@ test('refusals with a reason: a stage of another strip is keyed to the track, a 
   const r2 = union(b, [[tausche('s2', { art: 'wirt', name: 'surge' })]]);
   assert.equal(r2.ablehnungen[0].grund, 'nicht_vorhoerbar');
   assert.match(r2.ablehnungen[0].text, /host/);
-  // no room: sixteen Baukasten tracks are the limit of the project
+  // no room: thirty-two Baukasten tracks are the limit of the project
   let c = neuesProjekt('T');
-  c = lauf(c, [{ befehl: 'spur_neu', art: 'instrument', name: 'Pad' }, ...Array.from({ length: 16 }, (_, i) => ({ befehl: 'spur_neu', art: 'instrument', geraet: BK(`g${i}`) }))]);
+  c = lauf(c, [{ befehl: 'spur_neu', art: 'instrument', name: 'Pad' }, ...Array.from({ length: 32 }, (_, i) => ({ befehl: 'spur_neu', art: 'instrument', geraet: BK(`g${i}`) }))]);
   const r3 = union(c, [[tausche('s2', BK('other'))]]);
   assert.equal(r3.ablehnungen[0].grund, 'kette_voll');
-  assert.equal(r3.u.spuren.length, 17);
+  assert.equal(r3.u.spuren.length, 33);
 });
 
 test('the variant takes the lowest free track number when the numbers run out at the top', () => {

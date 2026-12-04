@@ -73,8 +73,9 @@ test('Studio S6 Final-Review F2: laufende Spuren überstehen den Neustart des Se
   // eine neue Spur überlebt einen zweiten Neustart nicht, wenn sie vorher gestoppt wurde (Datei folgt jeder Änderung)
   const c = await start('kurz-weg', 'erz/2/filter', CYPHER);
   o2.kern.sende('/k/ki/stopp', { id: Number(++o2.id), quelle: 'andreas' });
-  await warte(400);
-  assert.deepEqual((await (await fetch(`${url}/spur`)).json()).map((x) => x.name), ['mensch'], 'Stop Cypher nach Neustart');
+  const spurNamen = async () => (await (await fetch(`${url}/spur`)).json()).map((x) => x.name);
+  for (let i = 0; i < 1200 && (await spurNamen()).join() !== 'mensch'; i++) await warte(25);   // the stop reaches the server through the core stand-in: wait for its effect, not for a time
+  assert.deepEqual(await spurNamen(), ['mensch'], 'Stop Cypher nach Neustart');
   const { log: log3 } = await neustart(t, o2);
   assert.deepEqual((await (await fetch(`${url}/spur`)).json()).map((x) => x.name), ['mensch'], `gestoppte Spuren bleiben weg (${JSON.stringify(c)})`);
   assert.equal(log3.length >= 0, true);
@@ -85,7 +86,7 @@ test('Studio S6 Final-Review F2: abgelaufene Spuren fallen beim Laden weg, Muste
   const d = fs.mkdtempSync(path.join(TMP, 'djk-muster-'));
   const { o, url } = await stapel(t, [], { wirtOrdner: wo, musterOrdner: d, live: true });
   await stromSpuren(o, 1, 2, 3, 5);   // the alias paths erz/<n> need the strom tracks of the live project
-  const kurz = await postJson(url, '/spur', { spur: { name: 'kurz', fahrten: [{ ziel: 'erz/2/filter', ab_takt: 1, takte: 3, nach: -0.6 }] } }, CYPHER);   // 3 bars: the restart plus liveOeffnen takes seconds on a loaded runner (1 bar ended inside it, CI 146 and 147), still over before the muster at +12 beats
+  const kurz = await postJson(url, '/spur', { spur: { name: 'kurz', fahrten: [{ ziel: 'erz/2/filter', ab_takt: 1, takte: 6, nach: -0.6 }] } }, CYPHER);   // 6 bars (about 11 s): the restart plus liveOeffnen takes seconds on a loaded runner (1 bar ended inside it, CI 146 and 147, 3 bars too); the wait below for its end is a poll on the core beat
   const mus = await postJson(url, '/spur', { spur: { name: 'mus', fahrten: [{ ziel: 'strom:2', ab_takt: 4, muster: 'silence' }] } }, CYPHER);
   assert.equal(kurz.code, 200); assert.equal(mus.code, 200, JSON.stringify(mus.j));
   const { o2, log } = await neustart(t, o);
@@ -97,7 +98,7 @@ test('Studio S6 Final-Review F2: abgelaufene Spuren fallen beim Laden weg, Muste
   assert.ok(z, 'spur_muster im neuen Server kam nicht');
   assert.equal(z.code, 200, JSON.stringify(z)); assert.equal(z.ziel_beat, mus.j.anker_beat + 12);
   assert.ok(z.beat_nachher < z.ziel_beat, `zu spät: ${z.beat_nachher} vs ${z.ziel_beat}`);
-  for (let i = 0; i < 400 && (o2.kern.uhr?.beat ?? 0) < kurz.j.ende_beat + 1.5; i++) await warte(25);
+  for (let i = 0; i < 1600 && (o2.kern.uhr?.beat ?? 0) < kurz.j.ende_beat + 1.5; i++) await warte(25);
   const namen = (await (await fetch(`${url}/spur`)).json()).map((x) => x.name);
   assert.ok(!namen.includes('kurz'), `abgelaufene Spur noch da: ${namen}`);
   // Datei folgt: ein dritter Server sieht 'kurz' auch nicht mehr

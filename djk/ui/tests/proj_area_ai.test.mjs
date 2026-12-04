@@ -7,6 +7,7 @@ import { stapel } from './support/media_library.mjs';
 import { innen } from './support/inside.mjs';
 import { bis, ruf, anKern, CYPHER, warte } from './support/proj_stack.mjs';
 import { GRUND_TEXT } from '../http/reasons.ts';   // Spec 6.34: jede Antwort mit Grund trägt einen englischen text
+const bisL = (pruef) => bis(pruef, 30000);   // the cap only bounds a real hang; the expected path returns as soon as the condition holds
 
 test('KI-Stopp mit der Kern-Attrappe (E-a): die Änderung sendet keine KI-Maske, Cyphers laufender Transport läuft weiter, Cyphers Schreiben 409, Andreas schreibt weiter', async (t) => {
   const { o, url, log } = await stapel(t);
@@ -17,7 +18,7 @@ test('KI-Stopp mit der Kern-Attrappe (E-a): die Änderung sendet keine KI-Maske,
   assert.equal((await ruf(url, 'POST', '/proj/transport', { aktion: 'start' }, CYPHER)).j.ok, true);
   const ctx = o.bereichKontext();   // echter KI-Stopp in der Attrappe (ein nur eingespeistes /e/ki überschriebe das periodische /zustand/kern)
   await ctx.warteQuittung(ctx.sende('/k/ki/stopp', { quelle: 'andreas' }));
-  assert.ok(await bis(() => innen(o).kiGestoppt));
+  assert.ok(await bisL(() => innen(o).kiGestoppt));
   await warte(800);
   assert.deepEqual(anKern(log, '/k/arr/stopp'), [], 'E-a: der Server stoppt Cyphers Transport nicht (vorher /k/arr/stopp als andreas)');
   assert.equal((await ruf(url, 'GET', '/proj/aktuell')).j.kern.status, 2, 'und der Kern spielt weiter (status 2)');
@@ -31,9 +32,9 @@ test('Kern-Neustart (Spec 2.12): nach /e/neustart mit neuer Generation lädt der
   const nr = (await ruf(url, 'GET', '/proj/aktuell')).j.projekt.wiedergabe_rev;
   const vor = log.length;
   innen(o).vomKern('/e/neustart', { generation: 999, sample: 0 });
-  assert.ok(await bis(() => anKern(log.slice(vor), '/k/ki/spur').length === 1, 5000));
+  assert.ok(await bisL(() => anKern(log.slice(vor), '/k/ki/spur').length === 1));
   assert.deepEqual(anKern(log.slice(vor), '/k/arr/laden').map((z) => z.felder.nr), [nr]);
   const spurTeile = () => anKern(log.slice(vor), '/k/teil').filter((z) => /^spur\/\d+\/(fader|pan|mute|solo)$/.test(z.felder.pfad)).length;
-  assert.ok(await bis(() => spurTeile() === 4 * MAX_SPUREN, 5000), 'the controls go out in packets, one after the other');   // slice 3
+  assert.ok(await bisL(() => spurTeile() === 4 * MAX_SPUREN), 'the controls go out in packets, one after the other');   // slice 3
   assert.equal(anKern(log.slice(vor), '/k/teil').filter((z) => /^spur\/\d+\/(fader|pan|mute|solo)$/.test(z.felder.pfad)).length, 4 * MAX_SPUREN);
 });

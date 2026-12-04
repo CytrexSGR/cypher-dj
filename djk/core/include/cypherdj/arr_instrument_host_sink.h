@@ -38,6 +38,8 @@ class ArrWirtSenke final : public ArrSenke {
   int64_t vorhalt() const noexcept override;
   void note(int spur, int64_t ziel, uint8_t ton, uint8_t vel, bool an) noexcept override;
   void alle_aus(int spur, int64_t ziel) noexcept override;
+  void bend_rad(int spur, int64_t ziel, int wert14) noexcept override;   // keyboard pitch wheel: the raw 0xE0 on channel 1 (the plugin has its own range)
+  void mod_rad(int spur, int64_t ziel, int wert7) noexcept override;   // keyboard mod wheel: the raw CC1 on channel 1
   void transport_start(int, int64_t) noexcept override {}   // der Wirt behält seinen Klang (Patch im Wirt, Spec 5)
   void block(int spur, int64_t s0, int m, float* l, float* r) noexcept override;
   // Fix F2: spielt keine Spur den Slot mehr, All Notes Off (CC 123) und im nächsten Block der Rückweg ausgeblendet

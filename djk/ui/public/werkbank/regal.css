@@ -84,12 +84,16 @@
 #werkbank .w-smp-instrument-varianten, #werkbank .w-smp-instrument-lauf { color: var(--dim); font-size: 11px; }
 #werkbank .w-ins { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 #werkbank .w-ins-liste { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-color: var(--line) transparent; scrollbar-width: thin; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2); }
-#werkbank .w-ins-zeile { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; box-sizing: border-box; font-size: 12px; border-bottom: 1px solid var(--line); }
+#werkbank .w-ins-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 26px; padding: 0 8px; box-sizing: border-box; font-size: 12px; border-bottom: 1px solid var(--line); }
 #werkbank .w-ins-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 #werkbank .w-ins-info, #werkbank .w-ins-groesse { flex: none; color: var(--dim); font-size: 11px; white-space: nowrap; }
 #werkbank .w-ins-groesse { min-width: 56px; text-align: right; }
 #werkbank .w-ins-knopf { flex: none; font-size: 10px; font-weight: 700; padding: 1px 8px; }
 #werkbank .w-ins-knopf:disabled { cursor: not-allowed; }
+#werkbank .w-ins-blenden { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 0 0 4px; font-size: 10px; color: var(--dim); }
+#werkbank .w-ins-blende { display: inline-flex; align-items: center; gap: 4px; }
+#werkbank .w-ins-blende-name { font-weight: 700; }
+#werkbank .w-ins-feld { width: 44px; font-size: 11px; padding: 0 2px; }
 #werkbank .w-ins-leer { padding: 8px; color: var(--dim); font-size: 11px; }
 
 /* Tab SAMPLES, mode switch and LIBRARY mode (media browser B1). Prefix w-kat-. */

@@ -6,6 +6,7 @@ import type { Punkt } from './lane.ts';
 import type { SeqDeck, SeqSicht } from './seq.ts';
 import type { Stammbaum } from './sound_runde_contract.ts';
 import type { Stift } from '../steckfeld.ts';
+import type { ModSlot } from '../modulation_slots.ts';
 import type { TrackerMarke } from './tracker.ts';
 import type { WerkbankMarke } from './werkbank.ts';
 
@@ -292,11 +293,20 @@ export interface Entstehung { art: 'strom'; strom: 2 | 3; graph: string; regler:
 // chance (1..99 percent), wdh (2..8 hits in the step), versatz (-95..95 without 0, percent of one sixteenth): optional, never written with their default
 // spalte (2..8): the tracker note column of the note; absent = column 1 (1 is never written). Playback never reads it.
 // platz (1..32, tracker task 19): the slot of a device with a slot role (spec 7); absent = the slot the knob stands on, never written with a default.
+// bed (groove machines, spec 3.4): trig condition, one of BED_FORMEN or `a:b` / `!a:b` with 1 <= a <= b <= 8; retrig: rate index 0..16 (1/1 .. 1/80)
+// and velocity fade -64..64 per hit; retrig and wdh exclude each other on one note. Both are never written with a default.
 export interface Note {
   id: string; beat: number; laenge: number; ton: number; vel: number; chance?: number; wdh?: number; versatz?: number; spalte?: number; platz?: number;
+  bed?: string; retrig?: { rate: number; vfad: number };
 }
+// the 10 fixed condition forms; with `a:b` and `!a:b` (1 <= a <= b <= 8) they make the 12 forms of spec 3.4
+export const BED_FORMEN: readonly string[] = ['pre', '!pre', 'nei', '!nei', '1st', '!1st', 'lst', '!lst', 'fill', '!fill'];
+// Euclid row (groove machines, spec 3.4): two Bjorklund generators over the row length (p = pulses 0..L, r = rotation), combined by op, tro = shift
+export type EuklidOp = 'or' | 'xor' | 'and' | 'sub';
+export const EUKLID_OPS: readonly EuklidOp[] = ['or', 'xor', 'and', 'sub'];
+export interface Euklid { p1: number; p2: number; r1: number; r2: number; tro: number; op: EuklidOp }
 // Row settings of a MIDI clip, per pitch (key = the pitch as a decimal string); an entry without any field does not exist
-export interface Zeile { schritte?: number; swing?: number; richtung?: 'pendel' }
+export interface Zeile { schritte?: number; swing?: number; richtung?: 'pendel'; euklid?: Euklid }
 export const MAX_ZEILEN = 128;
 // loop_beats (Spec 6.17): null oder fehlend = kein Loop; sonst wiederholt sich [0, loop_beats) bis laenge_beats (1/16 ≤ loop_beats ≤ laenge_beats)
 export interface AudioClip {
@@ -394,7 +404,11 @@ export interface InternGeraet { art: 'intern'; name: 'rb338'; parameter: Record<
 // Baukasten S20: an instrument graph of the kern's graph folder as the device; parameter holds the knobs k1..k64 that were set (absent = 0.5)
 // Kraken patch field (task 4): `stifte` is the pin list of the graph's matrix block ([satz, zeile, spalte, wert], normal form of steckfeld.ts).
 // Absent = the graph's own default pins play; present (also empty) replaces them entirely. Format /2 only, never on a rack member.
-export interface BkGeraet { art: 'intern'; name: 'bk'; graph: string; parameter: Record<string, number>; preset?: string; stifte?: Stift[] }
+// `modulation` (flagship strand): the track's own modulation matrix, the same slots as the graph file's `modulation` (baukasten/3). Absent = the graph file's
+// list plays; present (also empty) replaces it for this track. Never on a rack member.
+export interface BkGeraet {
+  art: 'intern'; name: 'bk'; graph: string; parameter: Record<string, number>; preset?: string; stifte?: Stift[]; modulation?: ModSlot[]
+}
 // 1.9 (L25): a core kit (ADR 024) as the device of an instrument track. One-shot, no device parameter: the kit is the whole device.
 export interface KitGeraet { art: 'intern'; name: 'kit'; kit: string }
 // 1.9 U5 (O28 on Surge, spec E7): `parameter` is a SPARSE map of Surge display values (names and ranges of hosts/carla/surge_bereiche.json); the server
@@ -477,6 +491,32 @@ export interface Gruppe {
   // strudel module (container core): the one top group of the live container whose members are `strom` tracks (one per stream); `{}` is the whole
   // marker. A group has this, `seq`, `loopdeck` or `modul`, never two of them.
   strudel?: Record<string, never>;
+  // groove machine (spec 3.2): a top group of the live container; its member tracks have the fixed layout of the type. A group has this, `seq`,
+  // `loopdeck`, `modul` or `strudel`, never two of them.
+  maschine?: Maschine;
+}
+// Groove machines (spec 3.2): rb338 = RB_EINHEITEN tracks (two 303 units; one track stays valid for an old workbench module), takt16 = 16 tracks
+// with the TAKT voice (TAKT_GRAPH), frei = a free box of 1..MASCHINE_SPUREN_MAX tracks, each an RB-338 voice or any Cypher Modular graph
+// (groovebox plan 3 task 5). swing 50..80 percent (absent = 50, 50 is never written), perform true or absent,
+// laenge_steps 2..128 (absent = the longest cell of the row)
+export type MaschinenTyp = 'rb338' | 'takt16' | 'frei';
+export const MASCHINEN_TYPEN: readonly MaschinenTyp[] = ['rb338', 'takt16', 'frei'];
+export const MASCHINE_SPUREN_MAX = 16;     // tracks of a free box at most
+export type MaschinenRaster = LoopRaster | 'ende';
+export interface Maschine { typ: MaschinenTyp; raster: MaschinenRaster; swing?: number; perform?: true; laenge_steps?: number }
+export const RB_EINHEITEN = 2;             // 303 units (member tracks) of an rb338 machine: the box has two
+export const TAKT_GRAPH = 'takt-stimme';   // the graph of every takt16 track; S1 does not check that the graph exists
+export const MASCHINEN_ZELLEN = 16;        // slots per machine track (one bank, A01..A16)
+// Limits of the playback streams: equal to ARR_MZ_* in djk/core/include/cypherdj/arr_types.h (tests/machine_model.test.mjs pins the equality)
+export const MZ_LISTE_MAX = 2048;          // events per list = ARR_MZ_LISTE_MAX
+export const MZ_STROM_MAX = 16384;         // events per stream = ARR_MZ_STROM_MAX
+export const MZ_SCHLEIFE_MAX = 64;         // passes in the repeating part = ARR_MZ_SCHLEIFE_MAX
+export const MZ_WIEDERGABE_MAX = 262144;   // events per playback = ARR_MZ_WIEDERGABE_MAX
+export const MZ_TEMPO_FAKTOREN: readonly number[] = [1 / 8, 1 / 4, 1 / 2, 3 / 4, 3 / 2, 2];   // SPEED; 1 is never written
+// A machine cell (spec 3.3): the MIDI pattern of one slot of one machine track. `regler` keys: RB_PARAMETER names (rb338) or k1..k64 (bk), values 0..1.
+export interface MaschinenZelle {
+  id: string; name: string; farbe: number; art: 'midi'; laenge_beats: number; tempo_faktor?: number; swing?: number; noten: Note[];
+  huellkurven?: Huellkurve[]; zeilen?: Record<string, Zeile>; regler?: Record<string, number>;
 }
 // Loop deck (two decks, 4 tracks of 8 cells each). Grid = the quantum a cell start waits for, in beats (LOOP_RASTER_BEATS).
 export type LoopRaster = '1/4' | '1/2' | '1' | 'takt' | '4takte';
@@ -719,6 +759,7 @@ export interface Spur {
   // loop deck: the FX 1 2 3 (Remix) assignment, like the 1 2 3 keys of a mixer channel (absent = all off; the commands store only true); same tracks as
   // `zellen`
   fx?: Partial<Record<FxNr, boolean>>;
+  mzellen?: (MaschinenZelle | null)[];   // machine: exactly MASCHINEN_ZELLEN entries (a cell or null); required on, and only on, the tracks of a machine group
 }
 export type FxNr = '1' | '2' | '3';
 export const FX_NUMMERN: readonly FxNr[] = ['1', '2', '3'];
@@ -793,9 +834,9 @@ export interface Projekt {
 
 // A SEQ scene: the pattern tracks (ids) that are ON and those that are OFF at the moment of saving. A pattern in neither list is left alone by a launch.
 // What sits in a container of the live console. `gruppe` names the top group of the matching kind (strudel, seq, loopdeck, modul).
-export type PlatzTyp = 'leer' | 'track' | 'strudel' | 'seq' | 'loops' | 'stems';
-export type Platz = { typ: 'leer' } | { typ: 'track' } | { typ: 'strudel' | 'seq' | 'loops' | 'stems'; gruppe: string };
-export const PLATZ_TYPEN: readonly PlatzTyp[] = ['leer', 'track', 'strudel', 'seq', 'loops', 'stems'];
+export type PlatzTyp = 'leer' | 'track' | 'strudel' | 'seq' | 'loops' | 'stems' | 'maschine';
+export type Platz = { typ: 'leer' } | { typ: 'track' } | { typ: 'strudel' | 'seq' | 'loops' | 'stems' | 'maschine'; gruppe: string };
+export const PLATZ_TYPEN: readonly PlatzTyp[] = ['leer', 'track', 'strudel', 'seq', 'loops', 'stems', 'maschine'];
 export type Szene = { an: string[]; aus: string[] };
 export const SZENEN_SLOTS = 8;
 
@@ -809,13 +850,14 @@ export const SHA = /^[0-9a-f]{64}$/;
 export const RB_PARAMETER: readonly string[] = ['lautstaerke', 'wellenform', 'cutoff', 'resonanz', 'env_mod', 'decay', 'accent'];
 // Baukasten S20: a graph as the device of an instrument track. Knobs k1..k64 (0..1; absent = the graph's `vorgabe`). The graph name rule equals
 // GRAPH_NAME in graphs.ts and kit_name_ok in the kern (pinned by tests/project_bk_device.test.mjs). MAX_BK_SPUREN equals ARR_BK_MAX in
-// core/include/cypherdj/arr_playback.h (pinned by tests/project_bk_device.test.mjs, regex on the header; 8 until 2026-11-18).
+// core/include/cypherdj/arr_playback.h (pinned by tests/project_bk_device.test.mjs, regex on the header; 8 until 2026-11-18, 16 until groove machines K5).
 export const BK_PARAMETER: readonly string[] = Array.from({ length: 64 }, (_, i) => `k${i + 1}`);
 export const BK_KNOPF_VORGABE = 0.5;   // an untouched knob (the core plays 0.5 for a knob the playback does not name)
 export const BK_GRAPH_NAME = /^[a-z0-9_-]{1,32}$/;
-export const MAX_BK_SPUREN = 16;
+export const MAX_BK_SPUREN = 32;   // 16 until groove machines K5
 // = SPUR_BK_SLOTS in core/signalbox/include/cypherdj/signalbox/controls.h (pinned by tests/project_bk_device.test.mjs): every bk track (MAX_BK_SPUREN)
-// has the core rows spur/<slot>/bk/<k> (8 until 2026-11-21); a slot beyond it would be changed through the general path (a playback rebuild), see bkLive.
+// has the core rows spur/<slot>/bk/<k> (8 until 2026-11-21, 16 until groove machines K5); a slot beyond it would be changed through the general path
+// (a playback rebuild), see bkLive.
 export const BK_LIVE_SLOTS = MAX_BK_SPUREN;
 // Production plan task 9 (D10): the slot of a Baukasten track in the core rows spur/<slot>/bk/<k> is its running number among the tracks with the device bk,
 // in ascending track number (nr), counted from 1, tracks only (a rack member does not count), by device name.

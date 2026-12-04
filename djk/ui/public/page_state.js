@@ -22,9 +22,9 @@ export const zustand = {
   plaetze: null,          // the four places of the live project (GET /lage), null without one
   container: null,        // GET /lage container: [{art}] x4 (leer|player|modul), null until the first answer
 };
-window.djk = zustand;      // für die Prüfung (lesen)
+if (typeof window !== 'undefined') window.djk = zustand;      // für die Prüfung (lesen); guarded: pure tests import page modules without a window
 export const deckAnsicht = {};    // deck → { lauf, ueber, kopf, id, raster } (Plan Oberfläche T5)
-window.djkAnsicht = deckAnsicht;  // für die Prüfung (lesen)
+if (typeof window !== 'undefined') window.djkAnsicht = deckAnsicht;  // für die Prüfung (lesen)
 
 let meldungZeit = 0;
 export function melde(text, fehler = false, dauerhaft = false) {

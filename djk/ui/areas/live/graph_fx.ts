@@ -7,11 +7,12 @@ import { KernWeg } from '../proj/core_path.ts';
 import type { KernLage } from '../proj/state.ts';
 import { type Bereich } from '../../http/router.ts';
 import { alsAntwort } from '../proj/area.ts';
-import { strudelGruppe, stromSpur, platzVonGruppe } from '../../project/model.ts';
+import { alleInserts, strudelGruppe, stromSpur, platzVonGruppe } from '../../project/model.ts';
 import { instanz } from '../../paths.ts';
 import { PFAD } from '../../hand_operation.ts';
 import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
-import { istBkStrom, stromVonKanal } from '../../../contract/streams.ts';
+import { istBkStrom, kanalVonStrom, stromVonKanal } from '../../../contract/streams.ts';
+import { baueGraphPlaetze, parsePlatzId, type GraphPlatz } from '../../graph_slots.ts';   // Wave 4: graph slots as data
 import { findeGraph, reglerVonGraph, GRAPH_NAME, GRAPH_KANAELE, INSTRUMENT_KANAELE, EFFEKT_KANAELE } from '../../graphs.ts';
 import { GRAPH_ABGELEHNT } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
@@ -32,8 +33,13 @@ export function fx(this: Oberflaeche, d: Record<string, unknown>, a: http.Server
   this.json(a, 200, { ok: true, felder });
 }
 // Baukasten S16: the kern reports each graph slot (/e/graph); its word replaces what this server sent
-export function merkeGraph(this: Oberflaeche, kanal: string, name: string): void {
+export function merkeGraph(this: Oberflaeche, kanalKern: string, name: string): void {
+  // Wave 4 (D3): the core names a stream slot strom/<n> (osc.json graph_platz), the page keys the stream as erz/<n> (POST /graph, graphen_geladen, the pickers).
+  // Without the translation a stream load left a second key strom/<n> next to erz/<n>, and an outside change of a stream (the core's word) never reached the page's erz/<n> entry.
+  const strom = /^strom\/([1-9][0-9]?)$/.exec(kanalKern);
+  const kanal = strom ? kanalVonStrom(Number(strom[1])) : kanalKern;
   this.graphenVomKernMs = Date.now();
+  if (kanal === null) return;   // a stream the page has no key for (not in alias_stroeme): nothing to keep
   const vorher = this.stand.graphen_geladen[kanal] ?? '';
   if (vorher === name) return;
   const neu = { ...this.stand.graphen_geladen };
@@ -239,4 +245,62 @@ export function fxCypherAuslaufen(this: Oberflaeche): void {
     this.gesendet++;
     this.opt.log?.({ typ: 'fx_auslaufen', einheit });
   }
+}
+// Wave 4 lane A (D1/D2): every graph slot as one record (graph_slots.ts); the loaded names and knob values are the page server's own state
+export function graphPlaetze(this: Oberflaeche, ebene?: 'pult' | 'modul'): GraphPlatz[] {
+  const bekannt = new Map<string, ReturnType<typeof findeGraph>>();
+  const graph = (n: string) => { if (!bekannt.has(n)) bekannt.set(n, findeGraph(n)); return bekannt.get(n) ?? null; };
+  const alle = baueGraphPlaetze({ projekt: this.proj.zugang.offen()?.projekt ?? null, geladen: this.stand.graphen_geladen, regler: this.stand.regler, graph });
+  return ebene ? alle.filter((p) => p.ebene === ebene) : alle;
+}
+// POST /graph/platz {id, name|null}: load (name) or clear (null) the graph of ONE slot by its id. It decides the way by the slot family and calls the paths that exist:
+// console and streams go through graphSetzen (POST /graph), project inserts and bk tracks are project steps (insert_setzen / insert_entfernen / spur_aendern).
+// The answers are the ones of those paths plus unbekannter_platz (404) and falsche_art (400, the graph kind does not fit the slot).
+export async function graphPlatzSetzen(this: Oberflaeche, d: Record<string, unknown>, quelle: string): Promise<{ code: number; j: Record<string, unknown> }> {
+  const id = d.id, name = d.name;
+  if (typeof id !== 'string') return { code: 400, j: { fehler: 'id' } };
+  if (name !== null && typeof name !== 'string') return { code: 400, j: { fehler: 'name' } };
+  const platz = parsePlatzId(id);
+  if (!platz) return { code: 404, j: { fehler: 'unbekannter_platz', id } };
+  const neu = name ?? '';
+  if (neu !== '' && !GRAPH_NAME.test(neu)) return { code: 400, j: { fehler: 'name' } };
+  const neuG = neu !== '' ? findeGraph(neu) : null;
+  if (neu !== '' && !neuG) return { code: 404, j: { fehler: 'unbekannt' } };
+  const eintrag = this.graphPlaetze().find((p) => p.id === id);
+  if (!eintrag) return { code: 404, j: { fehler: 'unbekannter_platz', id } };   // an insert or track slot whose insert or track is gone
+  if (eintrag.arten.length === 0) return { code: 400, j: { fehler: 'falsche_art', text: `${id} takes no graph` } };
+  if (neuG && !eintrag.arten.includes(neuG.art)) return { code: 400, j: { fehler: 'falsche_art', art: neuG.art } };
+  const projektQuelle = quelle === 'cypher' ? 'cypher' : 'andreas';
+  const vorgaben = typeof d.vorgaben === 'boolean' ? { vorgaben: d.vorgaben } : {};
+  if (platz.familie === 'konsole') return this.graphSetzen({ kanal: id, name: neu, ...vorgaben }, quelle);
+  if (platz.familie === 'strom') {
+    const kanal = kanalVonStrom(platz.strom) as string;
+    // an empty stream slot has nothing to clear: POST /graph on erz/<n> with "" would take the effect insert of the strom track off instead
+    if (neu === '' && !this.stand.graphen_geladen[kanal]) return { code: 200, j: { ok: true, kanal, name: '', unveraendert: true } };
+    return this.graphSetzen({ kanal, name: neu, ...vorgaben }, quelle);
+  }
+  const o = this.proj.zugang.offen();
+  if (!o) return { code: 404, j: { fehler: 'unbekannter_platz', id } };
+  if (platz.familie === 'insert') {
+    const da = alleInserts(o.projekt).find((x) => x.insert.art === 'bk' && x.insert.slot === platz.slot);
+    if (!da) return { code: 404, j: { fehler: 'unbekannter_platz', id } };
+    if (neu === '') {
+      const r = await this.proj.sitzung.aendern({ rev: o.projekt.rev, label: `${id} graph off`, befehle: [{ befehl: 'insert_entfernen', insert_id: da.insert.id }] }, projektQuelle);
+      return r.code === 200 ? { code: 200, j: { ok: true, id, name: '', entfernt: true } } : { code: r.code, j: r.j };
+    }
+    if (da.insert.graph === neu) return { code: 200, j: { ok: true, id, name: neu, insert_id: da.insert.id, unveraendert: true } };
+    const pos = (da.strang.inserts ?? []).findIndex((i) => i.id === da.insert.id);
+    const r = await this.proj.sitzung.aendern({ rev: o.projekt.rev, label: `${id} graph ${neu}`, befehle: [{ befehl: 'insert_setzen', strang_id: da.strangId, pos, art: 'bk', graph: neu, ersetzen: true }] }, projektQuelle);
+    if (r.code !== 200) return { code: r.code, j: r.j };
+    const jetzt = this.proj.zugang.offen();   // `ersetzen` makes a new stage (new id, maybe a new pool slot) at the same position
+    const neuer = jetzt ? alleInserts(jetzt.projekt).filter((x) => x.strangId === da.strangId)[pos]?.insert : undefined;
+    return { code: 200, j: { ok: true, id, name: neu, insert_id: neuer?.id ?? null, ...(neuer ? { platz_id: `ins/bk/${neuer.slot}` } : {}) } };
+  }
+  // a bk instrument track: its device is the graph, there is no empty state (take the track away or switch the device instead)
+  const spur = o.projekt.spuren.find((x) => x.nr === platz.nr && x.geraet?.art === 'intern' && x.geraet.name === 'bk');
+  if (!spur) return { code: 404, j: { fehler: 'unbekannter_platz', id } };
+  if (neu === '') return { code: 400, j: { fehler: 'nicht_leerbar', text: `${id} is the device of an instrument track: switch the device or delete the track` } };
+  if ((spur.geraet as { graph: string }).graph === neu) return { code: 200, j: { ok: true, id, name: neu, spur_id: spur.id, unveraendert: true } };
+  const r = await this.proj.sitzung.aendern({ rev: o.projekt.rev, label: `${id} graph ${neu}`, befehle: [{ befehl: 'spur_aendern', spur_id: spur.id, geraet: { art: 'intern', name: 'bk', graph: neu } }] }, projektQuelle);
+  return r.code === 200 ? { code: 200, j: { ok: true, id, name: neu, spur_id: spur.id } } : { code: r.code, j: r.j };
 }

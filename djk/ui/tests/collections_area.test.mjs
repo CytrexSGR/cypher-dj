@@ -67,6 +67,15 @@ test('create, add mixed items, read, remove, rename, delete over HTTP (AK-B16-7)
   const p = await ruf(s.url, 'POST', '/kollektionen', { name: 'X' });
   const b = await ruf(s.url, 'POST', '/kollektionen/x/posten', { hinzu: [{ art: 'sample', sha: 'nope' }] });
   assert.deepEqual([b.code, b.j.fehler, b.j.posten], [400, 'posten_ungueltig', { art: 'sample', sha: 'nope' }]);
+  // box items (groovebox plan 1 task 10): a slug is accepted, a missing or malformed slug is refused with the new form named
+  const ok = await ruf(s.url, 'POST', '/kollektionen/x/posten', { hinzu: [{ art: 'box', slug: 'acid-b' }] });
+  assert.deepEqual([ok.code, ok.j.anzahl], [200, 1]);
+  for (const schlecht of [{ art: 'box' }, { art: 'box', slug: 'A B' }, { art: 'box', slug: 'a', extra: 1 }]) {
+    const r = await ruf(s.url, 'POST', '/kollektionen/x/posten', { hinzu: [schlecht] });
+    assert.deepEqual([r.code, r.j.fehler], [400, 'posten_ungueltig']);
+    assert.match(r.j.text, /\{art: box, slug\}/);
+  }
+  assert.deepEqual((await ruf(s.url, 'GET', '/kollektionen/x')).j.posten, [{ art: 'box', slug: 'acid-b' }]);
   assert.equal(p.code, 201);
   assert.equal((await ruf(s.url, 'GET', '/kollektionen/gibts')).code, 404);
   assert.equal((await ruf(s.url, 'POST', '/kollektionen', { name: 'x' })).j.fehler, 'name_vergeben');

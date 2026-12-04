@@ -84,8 +84,8 @@ test('refusals: a sound the kit lacks lists the sounds it has; s() on a synth, n
   lehntAb(() => lauf(p, [{ befehl: 'clip_aus_muster', spur_id: 's2', start_beat: 0, code: 's("bd hh")' }]), 'muster_ziel_passt_nicht', /kit track/);
   lehntAb(() => lauf(p, [{ befehl: 'clip_aus_muster', spur_id: 's4', start_beat: 0, code: 'note("c3 e3")' }]), 'muster_ziel_passt_nicht', /sound name/);
   lehntAb(() => lauf(p, [{ befehl: 'clip_aus_muster', spur_id: 's1', start_beat: 0, code: 's("bd")' }]), 'art_passt_nicht');
-  lehntAb(() => lauf(p, [{ befehl: 'clip_aus_muster', spur_id: 's2', start_beat: 0, code: 'note("c3 e3")\n.add(' }]), 'muster_fehler', /^Zeile 2/);
-  lehntAb(() => lauf(p, [{ befehl: 'clip_aus_muster', spur_id: 's2', start_beat: 0, code: 'note("c3")\n.fooBar(1)' }]), 'muster_fehler', /^Zeile 2, Spalte \d+: .*fooBar/);
+  lehntAb(() => lauf(p, [{ befehl: 'clip_aus_muster', spur_id: 's2', start_beat: 0, code: 'note("c3 e3")\n.add(' }]), 'muster_fehler', /^Line 2/);
+  lehntAb(() => lauf(p, [{ befehl: 'clip_aus_muster', spur_id: 's2', start_beat: 0, code: 'note("c3")\n.fooBar(1)' }]), 'muster_fehler', /^Line 2, column \d+: .*fooBar/);
   lehntAb(() => lauf(p, [{ befehl: 'clip_aus_muster', spur_id: 's9', start_beat: 0, code: 's("bd")' }]), 'spur_unbekannt');
   lehntAb(() => lauf(p, [{ befehl: 'clip_aus_muster', spur_id: 's2', clip_id: 'c2', code: 'note("c3")' }]), 'argument_ungueltig');
   lehntAb(() => lauf(p, [{ befehl: 'clip_aus_muster', spur_id: 's2', start_beat: 0 }]), 'argument_ungueltig');

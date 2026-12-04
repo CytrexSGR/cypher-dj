@@ -1,5 +1,6 @@
 // Live container view: export, transport clock, project read. (The module panel and its faders left the page with loop deck P1.)
 import { oeffneLive, kanalKennung } from './live_module.js';   // live modules task 4
+import { bestaetige } from './dock/bestaetigen.js';
 import { Kopf } from './wave.js';
 import { kopfImLoop } from './production/timeline.js';
 import { DECKS } from './curves.js';
@@ -45,7 +46,7 @@ export function zeigeExport(n) {
 }
 beiExportAenderung(() => { for (const n of DECKS) zeigeExport(n); });
 export async function liveOeffnen() {
-  const r = await oeffneLive(holeJson, (t) => window.confirm(t));
+  const r = await oeffneLive(holeJson, (t) => bestaetige(t, { ok: 'OPEN' }));
   if (!r.abgelehnt) melde(r.text, !r.ok);
   pruefeLiveSpaeter(0);
   return r;
@@ -66,8 +67,11 @@ export function arrBeat(t) {
 }
 let projektHaken = null;   // the loop deck pop-up dock reads the live project: it is told when the project was read again
 export function setzeProjektHaken(f) { projektHaken = typeof f === 'function' ? f : null; }
+let maschinenHaken = null;   // the machine pop-up face reads the live project: it redraws once the project was read again
+export function setzeMaschinenHaken(f) { maschinenHaken = typeof f === 'function' ? f : null; }
 export function zeichneLive() {
   zeigePlaetzeSpaeter();
+  try { maschinenHaken?.(); } catch (e) { console.error('Machine pop-up:', e); }
   try { projektHaken?.(); } catch (e) { console.error('Loop deck pop-up dock:', e); }
   zeichneSeq();   // the SEQ places read their deck from the live project
   zeichneStems();   // the stems places read the tracks of their group from it
@@ -108,6 +112,7 @@ export function liveEreignis(a, f) {
     return;
   }
   if (a === 'seq') { szenenEreignis(f); if (f?.rev !== live.rev) pruefeLiveSpaeter(0); return; }   // a step write of Cypher or another page: read the project when its revision differs from ours
+  if (a === 'maschine') { if (f?.rev !== undefined && f.rev !== live.rev) pruefeLiveSpaeter(0); return; }   // a machine write: read the project when its revision differs from ours
   if (a !== 'proj') return;
   if (f?.stems) { live.stems = f.stems; if (liveOffen()) zeichneLive(); }
   if (!f?.stems || f.stems.zustand !== 'laeuft') pruefeLiveSpaeter();

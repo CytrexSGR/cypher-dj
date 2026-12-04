@@ -27,6 +27,7 @@ export interface KatalogGeraet {
   hinweis: string;
   regler?: readonly Regler[];  // the control layout of a learnable device (absent: the page lists only what is assigned)
   baenke?: readonly Bank[];    // the layout exists once per bank; the page picks one and assigns on its channel
+  makro_knoepfe?: readonly string[];   // the four controls FOLLOW gives to the rack macros m1..m4 of the focused track, in order
   bedienung?: string;          // what the controls outside the layout do (mode buttons)
 }
 const reihe = (n: number, f: (i: number) => Regler): Regler[] => Array.from({ length: n }, (_, i) => f(i + 1));
@@ -60,11 +61,11 @@ const LPD8_BEDIENUNG = 'PROGRAM + pad 1–4 picks the program: four banks of the
 export const KATALOG: readonly KatalogGeraet[] = [
   { id: 'apc20', name: 'Akai APC20', usb: '09e8:007b', midi: 'APC20', weg: 'pult', belegung: 'pult', kanaele: [1, 8], rueckweg: 'LEDs', rueckweg_port: null, hinweis: 'main console: four DJ channels and master' },
   { id: 's8', name: 'Traktor Kontrol S8', usb: '17cc:1370', midi: null, weg: 'pult', belegung: 'pult', kanaele: [9, 15], rueckweg: 'LEDs, two screens', rueckweg_port: null, hinweis: 'DJ desk: mixer, decks, stems, hot cues, loop, touch strip' },
-  { id: 'mk2', name: 'Maschine MK2', usb: '17cc:1140', midi: null, weg: 'pult', belegung: null, kanaele: null, rueckweg: 'pads, two screens', rueckweg_port: null, hinweis: 'graph knobs of the modular channels' },
+  { id: 'mk2', name: 'Maschine MK2', usb: '17cc:1140', midi: null, weg: 'pult', belegung: null, kanaele: null, rueckweg: 'pads, two screens', rueckweg_port: null, hinweis: 'pads play the focused groovebox (PAD and STEP mode, PLAY, groups pick patterns); CONTROL gives the groups and encoders back to the Cypher Modular desk (graph knobs of the modular channels)' },
   { id: 'jam', name: 'Maschine Jam', usb: '17cc:1500', midi: null, weg: 'offen', belegung: null, kanaele: null, rueckweg: 'none yet', rueckweg_port: null, hinweis: 'protocol measured, nothing bound yet' },
   { id: 'xdj-xz', name: 'Pioneer XDJ-XZ', usb: '2b73:*', midi: 'XDJ-XZ', weg: 'offen', belegung: null, kanaele: null, rueckweg: 'none yet', rueckweg_port: null, hinweis: 'audio and MIDI profile under Devices; no assignment yet' },
-  { id: 'lpd8', name: 'Akai LPD8', usb: '09e8:0075', midi: 'LPD8', weg: 'lernen', belegung: null, kanaele: null, rueckweg: 'none', rueckweg_port: null, hinweis: 'eight knobs, eight pads, four programs', regler: LPD8_REGLER, baenke: LPD8_BAENKE, bedienung: LPD8_BEDIENUNG },
-  { id: 'lc3', name: 'Novation Launch Control 3', usb: '1235:0157', midi: 'LC3', weg: 'lernen', belegung: null, kanaele: null, rueckweg: 'encoder LEDs, display (on its DAW port)', rueckweg_port: 'DAW', hinweis: 'sixteen encoders, eight buttons, display', regler: LC3_REGLER, bedienung: LC3_BEDIENUNG },
+  { id: 'lpd8', name: 'Akai LPD8', usb: '09e8:0075', midi: 'LPD8', weg: 'lernen', belegung: null, kanaele: null, rueckweg: 'none', rueckweg_port: null, hinweis: 'eight knobs, eight pads, four programs', regler: LPD8_REGLER, makro_knoepfe: ['K5', 'K6', 'K7', 'K8'], baenke: LPD8_BAENKE, bedienung: LPD8_BEDIENUNG },
+  { id: 'lc3', name: 'Novation Launch Control 3', usb: '1235:0157', midi: 'LC3', weg: 'lernen', belegung: null, kanaele: null, rueckweg: 'encoder LEDs, display (on its DAW port)', rueckweg_port: 'DAW', hinweis: 'sixteen encoders, eight buttons, display', regler: LC3_REGLER, makro_knoepfe: ['Enc 13', 'Enc 14', 'Enc 15', 'Enc 16'], bedienung: LC3_BEDIENUNG },
 ];
 
 /** USB ids "vvvv:pppp" of everything plugged in, read from sysfs (no process, a few small files). An unreadable tree is an empty list. */

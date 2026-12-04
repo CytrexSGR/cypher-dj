@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "4-Band EQ / Presence Lift",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-eq4",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.5,
+  "knob3": 0.5,
+  "knob4": 0.5,
+  "knob5": 0.4444,
+  "knob6": 0.5,
+  "knob7": 0.6313,
+  "knob8": 0.6111,
+  "knob9": 0.4562,
+  "knob10": 0.5726,
+  "knob11": 0.5833,
+  "knob12": 0.5
+ },
+ "beschreibung": {
+  "art": "eq",
+  "unterart": "tonal",
+  "charakter": [
+   "bright",
+   "airy",
+   "clean"
+  ],
+  "genre": [
+   "house",
+   "disco",
+   "progressive"
+  ],
+  "einsatz": [
+   "build",
+   "drop"
+  ],
+  "energie": 3,
+  "text": "Bell 4 dB at 3.5 kHz, high shelf 3 dB above 9 kHz, 2 dB out of the low mids; opens up a dull loop."
+ },
+ "tags": [
+  "fx-eq4"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-02).",
+ "angelegt": "2026-12-02T00:00:00.000Z",
+ "geaendert": "2026-12-02T00:00:00.000Z"
+}

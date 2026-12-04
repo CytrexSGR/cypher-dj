@@ -24,8 +24,9 @@ import { liesSchleife, schleifeImPack } from './schleifen.ts';
 import { SchnittFehler, samplerOrdner, type Ordner } from './schnitt.ts';
 import { erkenneGrundton, TON_SCHWELLE } from './tone_hoehe.ts';
 import { pruefeBkSchreiben } from './bk_schutz.ts';
+import type { Huelle } from './sfz.ts';
 
-const SR = 48000;
+export const SR = 48000;
 /** 2 GiB: `MAX_PACK_FRAMEN` of the engine (268 435 456 frames of 8 bytes). */
 export const PACK_MAX_BYTES = 268_435_456 * 8;
 export const INSTRUMENT_NAME_MAX = 60;
@@ -39,25 +40,45 @@ export const instrumentName = (id: string): string => `ins-${id}`;
 export type InstrumentZone = { datei: string; a: number; b: number; grund: number; lo: number; hi: number; vlo: number; vhi: number; gain_db: number; pan: number; lage?: string; rr?: number;
   /** Sustain loop in pack frames (stage 2b), inside [a, b). */ loop?: [number, number];
   /** `'release'`: a release sample (art 1), played when the key is let go (stage 2b). */ art?: 'release' };
+/** Stage 2c values of the sampler node in zone mode: `taste_blende` 0..24 keys, `vel_blende` 0..127 velocity steps, `frei_halte` 0..60 s; 0 is off. */
+export type Blenden = { taste_blende: number; vel_blende: number; frei_halte: number };
+export const BLENDEN_GRENZEN = { taste_blende: { max: 24, ganz: true }, vel_blende: { max: 127, ganz: true }, frei_halte: { max: 60, ganz: false } } as const;
+export const BLENDEN_AUS: Blenden = { taste_blende: 0, vel_blende: 0, frei_halte: 0 };
+/** Validates the fields of `d` that name a stage 2c value (absent: `vorher`, default off); a value outside its range or not a number is 400 `argument_ungueltig`. */
+export function pruefeBlenden(d: Record<string, unknown>, vorher: Blenden = BLENDEN_AUS): Blenden {
+  const aus: Blenden = { ...vorher };
+  for (const k of Object.keys(BLENDEN_GRENZEN) as (keyof Blenden)[]) {
+    const v = d[k];
+    if (v === undefined) continue;
+    const g = BLENDEN_GRENZEN[k];
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > g.max || (g.ganz && !Number.isInteger(v))) throw arg(`${k}: ${g.ganz ? 'a whole number' : 'a number'} from 0 to ${g.max} expected`);
+    aus[k] = v;
+  }
+  return aus;
+}
+export const blendenAn = (b: Blenden | undefined): b is Blenden => b !== undefined && (b.taste_blende > 0 || b.vel_blende > 0 || b.frei_halte > 0);
+
 /** The stored instrument; fields this code does not know are kept when the file is rewritten. */
 export type Instrument = {
   schema: 1; id: string; name: string; quelle: { wurzel: string; ordner: string }; erstellt: string; frames: number; zonen: InstrumentZone[];
+  /** Stage 2c values; absent: all off. */ blenden?: Blenden;
+  /** The envelope the knobs Attack, Decay, Sustain and Release start at (an SFZ import sets it from `ampeg_*`); absent: the knob defaults. */ huelle?: Huelle;
   [feld: string]: unknown;
 };
 
-const arg = (text: string): SchnittFehler => new SchnittFehler(400, 'argument_ungueltig', text);
-const json = (x: unknown): string => `${JSON.stringify(x, null, 2)}\n`;
-const tmpName = (datei: string): string => `${datei}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp`;
-const einsFile = (datei: string, inhalt: string): void => {
+export const arg = (text: string): SchnittFehler => new SchnittFehler(400, 'argument_ungueltig', text);
+export const json = (x: unknown): string => `${JSON.stringify(x, null, 2)}\n`;
+export const tmpName = (datei: string): string => `${datei}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp`;
+export const einsFile = (datei: string, inhalt: string): void => {
   pruefeBkSchreiben(datei);
   fs.mkdirSync(path.dirname(datei), { recursive: true });
   const tmp = tmpName(datei);
   try { fs.writeFileSync(tmp, inhalt); fs.renameSync(tmp, datei); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
 };
 
-const speicher = (o: Ordner): string => path.join(o.ordner ?? samplerOrdner(), 'instrumente');
+export const speicher = (o: Ordner): string => path.join(o.ordner ?? samplerOrdner(), 'instrumente');
 const bkOrdner = (o: Ordner): string => o.bk ?? graphenOrdner();
-const dateienVon = (id: string, o: Ordner): { eintrag: string; ordner: string; pack: string; graph: string; panel: string } => ({
+export const dateienVon = (id: string, o: Ordner): { eintrag: string; ordner: string; pack: string; graph: string; panel: string } => ({
   ordner: path.join(speicher(o), id), eintrag: path.join(speicher(o), id, 'instrument.json'),
   pack: path.join(bkOrdner(o), 'samples', `${instrumentName(id)}.f32`), graph: path.join(bkOrdner(o), `${instrumentName(id)}.json`), panel: path.join(bkOrdner(o), 'panels', `${instrumentName(id)}.json`),
 });
@@ -78,7 +99,22 @@ const KNOEPFE = [
 /** Knob 10, only on an instrument with release zones: the level of the release samples. */
 const REL_KNOPF = { nr: 10, id: 'rls', name: 'Rel smp', min: 0, max: 2, log: 0, mitte: 1, vorgabe: 0.5, format: 'raw', unit: 'x' } as const;
 const hatRelease = (zonen: Pick<InstrumentZone, 'art'>[]): boolean => zonen.some((z) => z.art === 'release');
-const knoepfeVon = (zonen: Pick<InstrumentZone, 'art'>[]): readonly (typeof KNOEPFE[number] | typeof REL_KNOPF)[] => (hatRelease(zonen) ? [...KNOEPFE, REL_KNOPF] : KNOEPFE);
+type Knopf = typeof KNOEPFE[number] | typeof REL_KNOPF;
+/** The start value of a knob (0..1) for a value in its own unit on the logarithmic scale of the knob, rounded to 4 digits. */
+const logVorgabe = (x: number, k: { min: number; max: number }): number => Math.round(Math.max(0, Math.min(1, Math.log(Math.max(x, k.min) / k.min) / Math.log(k.max / k.min))) * 1e4) / 1e4;
+/** The knobs of an instrument; with `huelle` the start values of Attack, Decay, Sustain and Release follow it. */
+const knoepfeVon = (zonen: Pick<InstrumentZone, 'art'>[], huelle?: Huelle): readonly Knopf[] => {
+  const alle: readonly Knopf[] = hatRelease(zonen) ? [...KNOEPFE, REL_KNOPF] : KNOEPFE;
+  if (!huelle) return alle;
+  const wert = (k: Knopf): number => {
+    if (k.id === 'atk' && huelle.attack_ms !== undefined) return logVorgabe(huelle.attack_ms, k);
+    if (k.id === 'dec' && huelle.decay_ms !== undefined) return logVorgabe(huelle.decay_ms, k);
+    if (k.id === 'sus' && huelle.sustain !== undefined) return Math.max(0, Math.min(1, huelle.sustain));
+    if (k.id === 'rel' && huelle.release_ms !== undefined) return logVorgabe(huelle.release_ms, k);
+    return k.vorgabe;
+  };
+  return alle.map((k) => ({ ...k, vorgabe: wert(k) }) as Knopf);
+};
 /** The six knobs on the front of the panel: Attack, Release, Cutoff, Reso, Velocity, Level. */
 const FRONT = ['k2', 'k5', 'k6', 'k7', 'k9', 'k8'];
 
@@ -89,12 +125,13 @@ export function zonenFlach(zonen: InstrumentZone[]): number[] {
 }
 
 /** The device graph of an instrument (16 voices). */
-export function instrumentGraph(i: { id: string; zonen: InstrumentZone[] }): Record<string, unknown> {
-  const knoepfe = knoepfeVon(i.zonen), mitRel = hatRelease(i.zonen);
+export function instrumentGraph(i: { id: string; zonen: InstrumentZone[]; huelle?: Huelle; blenden?: Blenden }): Record<string, unknown> {
+  const knoepfe = knoepfeVon(i.zonen, i.huelle), mitRel = hatRelease(i.zonen);
   const knoten: Record<string, unknown>[] = [
     { id: 'note', art: 'note' },
     { id: 'tr', art: 'transponiere' },
-    { id: 'smp', art: 'sampler', datei: `${instrumentName(i.id)}.f32`, zonen: zonenFlach(i.zonen) },
+    { id: 'smp', art: 'sampler', datei: `${instrumentName(i.id)}.f32`, zonen: zonenFlach(i.zonen),
+      ...(blendenAn(i.blenden) ? { taste_blende: i.blenden.taste_blende, vel_blende: i.blenden.vel_blende, frei_halte: i.blenden.frei_halte } : {}) },
     ...knoepfe.map((k) => ({ id: k.id, art: 'regler', nr: k.nr, min: k.min, max: k.max, log: k.log, vorgabe: k.vorgabe, ...('mitte' in k ? { mitte: k.mitte } : {}) })),
     { id: 'env', art: 'adsr', a: 0.001, d: 0.063, s: 1, r: 0.3 },   // the engine requires a value for a, d, s, r; the edges from the knobs win
     { id: 'a_s', art: 'mul', b: 0.001 }, { id: 'd_s', art: 'mul', b: 0.001 }, { id: 'r_s', art: 'mul', b: 0.001 },
@@ -131,8 +168,8 @@ export function instrumentGraph(i: { id: string; zonen: InstrumentZone[] }): Rec
 }
 
 /** The panel of an instrument (cypherdj-panel/2): one section with the nine knobs k1..k9 (k10 with release zones) and the six `front` knobs (seven with release zones). */
-export function instrumentPanel(i: { id: string; name: string; zonen?: InstrumentZone[] }): Record<string, unknown> {
-  const knoepfe = knoepfeVon(i.zonen ?? []);
+export function instrumentPanel(i: { id: string; name: string; zonen?: InstrumentZone[]; huelle?: Huelle }): Record<string, unknown> {
+  const knoepfe = knoepfeVon(i.zonen ?? [], i.huelle);
   const kopf = 'Instrument · ';
   const titel = `${kopf}${i.name}`.length <= 40 ? `${kopf}${i.name}` : `${kopf}${i.name.slice(0, 40 - kopf.length - 1).trimEnd()}…`;
   return {
@@ -166,12 +203,12 @@ export function speichereInstrument(i: Instrument, o: Ordner = {}): void {
 }
 
 /** `zonen` and `noten` count the zones played by the key; `schleifen` (zones with a loop) and `release` (release zones) are there only when above zero; `bytes` is the whole pack. */
-export type InstrumentZeile = { id: string; name: string; noten: number; zonen: number; bytes: number; erstellt: string; schleifen?: number; release?: number };
-const gespielt = (zonen: InstrumentZone[]): InstrumentZone[] => zonen.filter((z) => z.art !== 'release');
+export type InstrumentZeile = { id: string; name: string; noten: number; zonen: number; bytes: number; erstellt: string; schleifen?: number; release?: number; blenden?: Blenden };
+export const gespielt = (zonen: InstrumentZone[]): InstrumentZone[] => zonen.filter((z) => z.art !== 'release');
 export function zeileVon(i: Instrument): InstrumentZeile {
   const spiel = gespielt(i.zonen), schleifen = spiel.filter((z) => z.loop !== undefined).length, release = i.zonen.length - spiel.length;
   return { id: i.id, name: i.name, noten: new Set(spiel.map((z) => z.lo)).size, zonen: spiel.length, bytes: i.frames * 8, erstellt: i.erstellt,
-    ...(schleifen > 0 ? { schleifen } : {}), ...(release > 0 ? { release } : {}) };
+    ...(schleifen > 0 ? { schleifen } : {}), ...(release > 0 ? { release } : {}), ...(blendenAn(i.blenden) ? { blenden: i.blenden } : {}) };
 }
 
 /** Every readable instrument, newest first. */
@@ -181,6 +218,19 @@ export function listeInstrumente(o: Ordner = {}): Instrument[] {
   const aus: Instrument[] = [];
   for (const n of namen) { const i = liesInstrument(n, o); if (i) aus.push(i); }
   return aus.sort((x, y) => (x.erstellt < y.erstellt ? 1 : x.erstellt > y.erstellt ? -1 : x.id < y.id ? -1 : 1));
+}
+
+/** Sets the stage 2c values of a stored instrument (fields not in `d` keep their value) and writes its graph again; pack and panel stay. 404 `instrument_unbekannt`,
+ *  400 `argument_ungueltig`. The graph file is replaced in one step; a track that already plays the instrument takes the values when the device is loaded again. */
+export function aendereBlenden(id: string, d: Record<string, unknown>, o: Ordner = {}): Instrument {
+  const i = liesInstrument(id, o);
+  if (!i) throw new SchnittFehler(404, 'instrument_unbekannt', `instrument ${String(id)} does not exist`);
+  const neu = pruefeBlenden(d, i.blenden ?? BLENDEN_AUS);
+  const { blenden: _alt, ...ohne } = i;
+  const j: Instrument = { ...ohne, ...(blendenAn(neu) ? { blenden: neu } : {}) };
+  einsFile(dateienVon(id, o).graph, json(instrumentGraph(j)));
+  einsFile(dateienVon(id, o).eintrag, json(j));
+  return j;
 }
 
 /** Removes pack, graph, panel and the entry (the entry last). 404 `instrument_unbekannt`. Whether a track still plays it is the caller's check. */
@@ -198,7 +248,7 @@ export const mitteVon = (i: Pick<Instrument, 'zonen'>): number => {
   return Math.round((lo + hi) / 2);
 };
 
-const MIB = (b: number): string => `${(b / 1048576).toFixed(1)} MiB`;
+export const MIB = (b: number): string => `${(b / 1048576).toFixed(1)} MiB`;
 /** The instrument as one line. */
 export function instrumentText(i: Instrument): string {
   const z = zeileVon(i), lagen = new Set(gespielt(i.zonen).map((x) => `${x.vlo}-${x.vhi}`)).size;
@@ -286,7 +336,7 @@ export function ordnerInstrumentFeld(wurzel: string, ordnerRel: string, dateien:
   return aus;
 }
 
-const slug = (name: string): string => {
+export const slug = (name: string): string => {
   const s = name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 22).replace(/-+$/, '');
   return s === '' ? 'instrument' : s;
 };
@@ -298,11 +348,28 @@ let lauf = { ...lauf0 };
 /** The progress of the build in progress: `{laeuft, name, fertig, von}` (files written of files to write). */
 export const instrumentLauf = (): { laeuft: boolean; name: string; fertig: number; von: number } => ({ ...lauf });
 
+/** Reserves a new instrument id for `name`: creates the empty store folder `<store>/instrumente/<id>` (mkdir without `recursive` fails when it exists). */
+export function reserviereId(name: string, o: Ordner): string {
+  fs.mkdirSync(speicher(o), { recursive: true });
+  for (let versuch = 0; ; versuch++) {
+    const id = `${slug(name)}-${crypto.randomBytes(2).toString('hex')}`;
+    if (!GRAPH_NAME.test(instrumentName(id))) throw new SchnittFehler(500, 'intern', `the graph name ${instrumentName(id)} is not valid`);
+    try { fs.mkdirSync(path.join(speicher(o), id)); return id; } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST' || versuch >= 20) throw e; }
+  }
+}
+
+/** Runs one build under the single build slot of `baueInstrument` (a second one at the same time is `laeuft_schon`); `fortschritt(fertig, von)` feeds `instrumentLauf`. */
+export async function mitBauLauf<T>(name: string, f: (fortschritt: (fertig: number, von: number) => void, setzeName: (n: string) => void) => Promise<T>): Promise<T> {
+  if (lauf.laeuft) throw new SchnittFehler(409, 'laeuft_schon', `the instrument "${lauf.name}" is being built: ${lauf.fertig} of ${lauf.von}`);
+  lauf = { laeuft: true, name, fertig: 0, von: 0 };   // set before the first await
+  try { return await f((fertig, von) => { lauf.fertig = fertig; lauf.von = von; }, (n) => { lauf.name = n; }); } finally { lauf = { ...lauf0 }; }
+}
+
 export type Gebaut = { instrument: Instrument; varianten: string[] };
 
 /** Builds an instrument from the audio files directly in a folder of a root. Refusals (SchnittFehler) and failures leave every folder as it was.
  *  Reason codes: laeuft_schon 409, quelle_unbekannt 404, kein_instrument 422, zu_viele_zonen 422, pack_zu_gross 422, format_falsch 422, argument_ungueltig 400. */
-export async function baueInstrument(a: { wurzel: string; ordner: string; name?: string; release?: boolean }, o: Ordner = {}): Promise<Gebaut> {
+export async function baueInstrument(a: { wurzel: string; ordner: string; name?: string; release?: boolean; blenden?: Blenden }, o: Ordner = {}): Promise<Gebaut> {
   if (lauf.laeuft) throw new SchnittFehler(409, 'laeuft_schon', `the instrument "${lauf.name}" is being built: ${lauf.fertig} of ${lauf.von}`);
   if (a.release !== undefined && typeof a.release !== 'boolean') throw arg('release: true or false expected');
   if (a.name !== undefined && (typeof a.name !== 'string' || a.name.trim() === '' || a.name.trim().length > INSTRUMENT_NAME_MAX)) throw arg(`name: a text of 1..${INSTRUMENT_NAME_MAX} characters expected`);
@@ -341,14 +408,7 @@ export async function baueInstrument(a: { wurzel: string; ordner: string; name?:
     const sonden = await Promise.all(pfade.map((p) => probeDateiAsync(p)));
     const schaetz = sonden.reduce((s, x) => s + Math.ceil(x.dauer * SR) * 8, 0);
     if (schaetz > grenze) throw new SchnittFehler(422, 'pack_zu_gross', `the pack would be about ${MIB(schaetz)}; the limit is ${MIB(grenze)}`);
-    // reserve the id
-    fs.mkdirSync(speicher(o), { recursive: true });
-    let id = '';
-    for (let versuch = 0; ; versuch++) {   // mkdir without `recursive` fails when the folder exists: that reserves the id
-      id = `${slug(name)}-${crypto.randomBytes(2).toString('hex')}`;
-      if (!GRAPH_NAME.test(instrumentName(id))) throw new SchnittFehler(500, 'intern', `the graph name ${instrumentName(id)} is not valid`);
-      try { fs.mkdirSync(path.join(speicher(o), id)); break; } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST' || versuch >= 20) throw e; }
-    }
+    const id = reserviereId(name, o);   // reserve the id
     const f = dateienVon(id, o);
     const tmp = tmpName(f.pack);
     aufraeumen.push(tmp, f.pack, f.graph, f.panel, f.ordner);
@@ -382,7 +442,7 @@ export async function baueInstrument(a: { wurzel: string; ordner: string; name?:
     } finally { await fd.close(); }
     fs.renameSync(tmp, f.pack);
     const i: Instrument = { schema: 1, id, name, quelle: { wurzel: a.wurzel, ordner: ordnerRel.split(/[\\/]/).filter((s) => s !== '' && s !== '.').join('/') }, erstellt: new Date().toISOString(), frames, zonen,
-      konvention: versatz === 1 ? 'C4=60' : 'C3=60', ...(analyse.varianten.length > 0 ? { varianten: analyse.varianten } : {}) };
+      ...(blendenAn(a.blenden) ? { blenden: a.blenden } : {}), konvention: versatz === 1 ? 'C4=60' : 'C3=60', ...(analyse.varianten.length > 0 ? { varianten: analyse.varianten } : {}) };
     einsFile(f.graph, json(instrumentGraph(i)));
     einsFile(f.panel, json(instrumentPanel(i)));
     einsFile(f.eintrag, json(i));

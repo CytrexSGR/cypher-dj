@@ -14,6 +14,7 @@ import { lernenBereich } from '../learn/area.ts';
 import { controllerBereich } from '../controller/sequences.ts';
 import { pultBereich } from '../controller/pult_production.ts';
 import { neuerTastenArm } from '../controller/tasten.ts';
+import { lernzieleBereich } from '../lernziele/area.ts';
 import { hostlernenBereich } from '../hostlernen/area.ts';
 import { HostSpeicher } from '../hostlernen/store.ts';
 import { registerBereich, aktivesPult } from '../controller/register.ts';
@@ -58,6 +59,7 @@ import { kitsBereich } from '../kits/area.ts';
 import { mitschnittBereich, mitschnittLaeuft } from '../mitschnitt/area.ts';
 import { liveBereich } from '../live/export.ts';
 import { loopdeckBereich } from '../live/loopdeck.ts';
+import { maschinenBereich } from '../live/machine.ts';
 import { sessionBereich } from '../live/session.ts';
 import { loopsetsBereich } from '../live/loopsets.ts';
 import { renderPegelMesser } from '../live/level.ts';
@@ -100,7 +102,13 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
   const hookEnv = { ...(katalogEnv ?? {}), ...(opt.katalog ? { CYPHERDJ_KATALOG: opt.katalog } : {}) };
   const nachLetztemBau = hookErlaubt ? tagsHook({ python, cwd: path.join(REPO, 'djk'), env: hookEnv, katalog: hookKatalog,
     tags: opt.tags?.pfad ?? path.join(path.dirname(hookKatalog), 'tags.sqlite'), log: (z) => opt.log?.(z) }) : undefined;
-  this.katalogJob = new KatalogJob({ python, cwd: path.join(REPO, 'djk'), env: katalogEnv, importeOrdner: () => importeOrdnerVorgabe(), ...(nachLetztemBau ? { nachLetztemBau } : {}) });
+  // The live catalogue is built by cypher-mediathek (`mediathek-katalog.timer`), which the bibliothek builder refuses as foreign: an import then scans the
+  // importe root with that project (its venv) instead. Only the studio itself (never a test instance) and only when the checkout is there.
+  const mediathekProjekt = (process.env.CYPHERDJ_MEDIATHEK_PROJEKT ?? '') || path.join(os.homedir(), 'projects', 'cypher-mediathek');
+  const fremdBau = inst === '' && fs.existsSync(path.join(mediathekProjekt, '.venv', 'bin', 'python'))
+    ? { python: path.join(mediathekProjekt, '.venv', 'bin', 'python'), cwd: mediathekProjekt, db: opt.mediathek ?? mediathekVorgabe(), wurzel: () => importeOrdnerVorgabe() } : undefined;
+  this.katalogJob = new KatalogJob({ python, cwd: path.join(REPO, 'djk'), env: katalogEnv, importeOrdner: () => importeOrdnerVorgabe(), ...(nachLetztemBau ? { nachLetztemBau } : {}),
+    ...(fremdBau ? { fremdBau } : {}), log: (z) => opt.log?.(z) });
   this.importDienst = new ImportDienst({ python, importeOrdner: () => importeOrdnerVorgabe(), projektAudioOrdner: () => { const o = this.proj.zugang.offen(); return o ? path.join(o.ordner, 'audio') : null; },
     nachImport: katalogNachImport(this.katalogJob, () => importeOrdnerVorgabe()) });   // an accepted import registers the importe folder once and asks for one build
   this.router.melde(importeBereich(this.bereichKontext(), this.importDienst, { port: () => this.opt.port }));   // /import/datei
@@ -173,7 +181,7 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
   this.groove = grooveBereich(this.bereichKontext(), this.proj.zugang, { python, cwd: REPO_PFADE.werkstatt, stemsLaeuft: () => this.stems.stems.laeuft(),
     quellPfad: (sha, hinweis) => this.proj.sitzung.quellePfadVon(sha, hinweis), ...(opt.proj as { groove?: Partial<GrooveOptionen> } | undefined)?.groove });
   this.router.melde(this.groove);
-  this.router.melde(liveBereich(this.bereichKontext(), this.proj.zugang, this.stems.stems, {   // plan live-module task 2: /modul/export, /modul/stems, /modul/stand
+  const live = liveBereich(this.bereichKontext(), this.proj.zugang, this.stems.stems, {   // plan live-module task 2: /modul/export, /modul/stems, /modul/stand
     loopOrdner: () => this.loopOrdner(),   // task 10: POST /modul/loop reads the loop library
     kanalOffen: (k) => this.kanalGeoeffnet(k),   // DJ view places task 7: an open channel refuses the export (PFL is no reason; a planned or running ramp counts)
     deckLoop: (deck) => this.deckLoopAusschnitt(deck), herkunft: (mid) => this.moduleHerkunft(mid), masterTonart: () => this.masterTonart(),
@@ -189,7 +197,8 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
     midi: { python, cwd: REPO_PFADE.werkstatt, pegel: renderPegelMesser(this.proj.zugang) },   // task 8: MIDI of Drums and Bass (werkstatt.midi_aus_stem) for the new instrument paths
     leeren: { speichere: (p, gid) => speichereModul(p, gid, { basis: modulBasisVon(opt.modulOrdner, inst) }),
       kern: { uhr: () => (this.kern.uhr as { beat: number; bpm: number } | null),
-        laeuft: () => { const st = this.proj.sitzung.lage.arr?.status; return st === 1 || st === 2; } } } }));
+        laeuft: () => { const st = this.proj.sitzung.lage.arr?.status; return st === 1 || st === 2; } } } });
+  this.router.melde(live);
   // loop deck M4: /loopdeck/stand, /start, /stopp, /szene; the decoded length of a cell comes from the decode folder of the project
   const zellFrames = (sha: string): number | null => {
     try { const g = fs.statSync(path.join(this.proj.zugang.arbeitsordner(), 'audio', `${sha}.f32`)).size; return g >= 8 ? Math.floor(g / 8) : null; } catch { return null; }
@@ -202,6 +211,10 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
     loopOrdner: () => this.loopOrdner(), modulBasis: () => modulBasisVon(opt.modulOrdner, inst),
     katalogLoop: (sha) => this.katalogFuerDeck(sha), deckLoop: (deck) => this.deckLoopAusschnitt(deck) });
   this.router.melde(loopdeck);
+  // groove machines S5: /maschine/*; the session gates of a new machine are the ones of a SEQ deck (a playing deck, an open channel)
+  this.router.melde(maschinenBereich(this.bereichKontext(), this.proj.zugang, {
+    deckLaeuft: (n) => { const st = this.deckStand(n); return st !== null && Number(st.z.status) >= 2; }, kanalOffen: (k) => this.kanalGeoeffnet(k),
+    tastenSpur: () => tastenArm.spur() }));
   // session view M6: /session/*; the scene tempo uses the freeze lock like POST /tempo
   this.router.melde(sessionBereich(this.bereichKontext(), this.proj.zugang, loopdeck, { frames: zellFrames, transienten: (sha) => transientenLager.fuer(sha),
     kit: (a) => legeKitAusAudio({ name: a.name, daten: a.daten, quelle: a.quelle, scheiben: a.scheiben.map((r) => ({ von: Math.round(r.von_s * 48000), bis: Math.round(r.bis_s * 48000) })) },
@@ -252,8 +265,9 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
     geraetFenster: (id, d, q) => this.proj.sitzung.geraetFenster(id, d, q) }, { port: () => this.opt.port, erlaubt: () => erlaubteWurzeln() }));   // 1.11 task 10; plan 6: plugin folders (the roots of the folder picker): /plugins, the parameter list and the window
   let controllerAnstoss: () => void = () => {};   // set below: the devices file may change a place's follow flag or its device
   this.router.melde(geraeteBereich(this.bereichKontext(), { ...(opt.geraete ?? {}), beiAenderung: () => controllerAnstoss() }));   // I08: /geraete
+  let seitenZiele: { stand(): Record<string, number> } | null = null;   // built below; GET /lernen shows its counters
   let pultKarte: PultKarte | null = null;   // built below; the learn flow asks it for the resolved name of a table it has just written
-  const lernBereich = lernenBereich(this.bereichKontext(), { ...(opt.lernen ?? {}), kartenName: (n) => pultKarte?.lernName(n) ?? n });
+  const lernBereich = lernenBereich(this.bereichKontext(), { ...(opt.lernen ?? {}), seitenziele: () => seitenZiele?.stand() ?? {}, kartenName: (n) => pultKarte?.lernName(n) ?? n });
   this.router.melde(lernBereich);   // S19: /lernen
   this.proj.sitzung.reglerLernen = { pruefeBereit: () => lernBereich.pruefeBereit(), arme: (p) => lernBereich.arme(p), wartet: () => lernBereich.wartet(),
     abbrechen: () => lernBereich.abbrechen(), loesche: (p) => lernBereich.loesche(p),
@@ -268,6 +282,8 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
   controllerAnstoss = () => { void controller.anstoss(); };
   this.proj.zugang.beiStand(() => controllerAnstoss());
   this.router.melde(hostlernenBereich(this.bereichKontext(), lernBereich, { ordner: lernBereich.speicher.ordner }));   // host learn: /lernen/host, host_ziele.json next to lernen.json
+  seitenZiele = lernzieleBereich(this.bereichKontext(), { blend: () => live.blend });
+  this.router.melde(seitenZiele);   // learn page targets (/e/seitenziel)
   this.router.melde(registerBereich(this.bereichKontext(), { ordner: lernBereich.speicher.ordner, aktiv: () => aktivesPult(inst), midiPort: () => lernBereich.midiPort(), host: () => new HostSpeicher(lernBereich.speicher.ordner).lies().ziele }));   // controller register: /register
   this.router.melde(presets);   // 1.16: /presets (presets/area.ts), built above so that the project command preset_anwenden reads its store
   this.router.melde(kollektionenBereich(this.bereichKontext(), opt.kollektionen ?? {}));   // 1.16 rest: /kollektionen (collections/area.ts)

@@ -8,7 +8,7 @@
 // 800 ms without a further project event; closing the window (and leaving the page) ends the round. UI texts English.
 const ENTPRELL_MS = 800, MISST_MS = 400, RUHE_MS = 2000;
 const FENSTER_ID = 'runde';
-const SCHRITT_KEY = 'runde.schritt';
+const SCHRITT_KEY = 'runde.schritt', BAUWEG_KEY = 'runde.bauweg', KICK_KEY = 'runde.kick';
 const SCHRITTE = [['fein', 'subtle'], ['normal', 'clear'], ['grob', 'strong']];
 const PLAETZE = ['A', 'B', 'C', 'D'];
 const PEGEL_ANZEIGE_DB = 0.5;
@@ -20,6 +20,10 @@ const TEXT = {
   schrittTitel: 'How clearly audible the neighbours must differ from A',
   vergleich: 'COMPARE', vergleichTitel: 'Alternate between A and the selected place, one bar each, on the bar line (the transport must run; key c)',
   vergleichEnde: 'COMPARE ended', klingt: 'sounding',
+  bauweg: 'PATH', bauwegTitel: 'Walk a build path station by station instead of trying one-knob neighbours', knobRunde: 'knob round',
+  kick: 'KICK', kickTitel: 'The kick track that stations which duck by the kick listen to', keinKick: 'kick track…',
+  wegFertig: 'Path complete', naechste: 'NEXT STATION', naechsteTitel: 'This station was skipped: go on with the next station of the path',
+  uebersprungen: 'skipped: no alternative could be offered',
   verworfen: 'The project changed meanwhile: the pick was not written. Choose again from the new neighbours.',
 };
 const el = (tag, klasse, w, text) => {
@@ -32,6 +36,8 @@ const el = (tag, klasse, w, text) => {
 const gueltig = (j) => !!j && typeof j === 'object' && Number.isFinite(j.runde) && Array.isArray(j.plaetze) && typeof j.zustand === 'string';
 const pegelText = (db) => (Math.abs(db) >= PEGEL_ANZEIGE_DB ? `${db > 0 ? '+' : '-'}${Math.abs(db).toFixed(1)} dB` : '');
 const ausgleichText = (db) => (Math.abs(db) >= 0.05 ? ` · played ${db > 0 ? '+' : '-'}${Math.abs(db).toFixed(1)} dB` : '');
+const stationText = (s) => (s.uebersprungen ? `Station${s.nr !== null && s.anzahl !== null ? ` ${s.nr} of ${s.anzahl}` : ''} ${TEXT.uebersprungen}` : stationTitel(s));
+const stationTitel = (s) => `${s.nr !== null && s.anzahl !== null ? `${s.nr}/${s.anzahl} ` : ''}${s.titel}: ${s.entscheidung}`;
 const nachbarnText = (n) => `${n} neighbour${n === 1 ? '' : 's'} found`;
 
 export function bindeKlangRunde(ctx) {
@@ -41,25 +47,49 @@ export function bindeKlangRunde(ctx) {
   $('kopf').append(knopf);
 
   // state of the open window (null/false while closed)
-  let offen = false, ui = null, lage = null, meldung = '', gen = 0;
+  let offen = false, ui = null, lage = null, meldung = '', gen = 0, wegFertig = false;
+  let fertigNr = null;   // while `wegFertig`: the number of the round the path ended on (a poll adopts no round that is not newer)
   let startet = false, schreibt = false, liest = false, pollUhr = null, entprellUhr = null;
+  let pollStill = false;   // the round is over and no new one runs: the polling rests (a start or an adopted round wakes it)
   let gewaehlt = null;   // the selected place B..D (the one COMPARE plays against A, the one a PICK takes during COMPARE)
   let beendet = false;   // the server ended COMPARE by itself (seen on a read): said once in the status line
   let verworfen = false;   // a PICK/BACK plan was dropped because the project changed: said in the status line until the user acts again
   let abgelehntFuer = null;   // the track whose start was refused: not started again by itself (a graph without knobs would be asked every 2 s)
   let wegSchluessel = '';
+  let bauwege = [];   // the build paths the server offers (GET /proj/klang/bauwege); empty without a path file: only the knob round is offered
 
   const bkSpur = () => {
     const s = (st.projekt?.spuren ?? []).find((x) => x.id === st.wahl && x.art === 'instrument');
     return s?.geraet?.art === 'intern' && s.geraet.name === 'bk' ? s : null;
   };
   const schritt = () => { const v = ctx.lies(SCHRITT_KEY, 'normal'); return SCHRITTE.some((x) => x[0] === v) ? v : 'normal'; };
+  const bauwegWahl = () => { const v = ctx.lies(BAUWEG_KEY, ''); return bauwege.some((b) => b.name === v) ? v : ''; };
+  const kickWahl = () => { const v = ctx.lies(KICK_KEY, ''); return (st.projekt?.spuren ?? []).some((x) => x.id === v) ? v : ''; };
+  // a path station may duck by a kick; the kick select shows only when the list of the server says so (`braucht_kick: true`)
+  const kickNoetig = (name = bauwegWahl()) => { const b = bauwege.find((x) => x.name === name); return !!b && b.braucht_kick === true; };
+  const stationsRunde = () => !!lage?.station || bauwegWahl() !== '';
+  // The request of a start. A round that is shown for this track decides (its path, its kick): NEXT STATION and the restart after a pick go on with the
+  // round the hand may have started. `wahl`: the user just changed a select, so the stored choice decides. `weg`: the kick select was changed, so the
+  // path of the round that is shown decides (the select shows for that path) and the stored kick, just written, goes with it.
+  const startKoerper = (spur, wahl, weg = '') => {
+    const z = !wahl && lage?.spur_id === spur.id ? lage.station : null;
+    if (z?.bauweg) return typeof z.kick_id === 'string' && z.kick_id ? { spur_id: spur.id, bauweg: z.bauweg, kick_id: z.kick_id } : { spur_id: spur.id, bauweg: z.bauweg };
+    const b = weg || bauwegWahl();
+    if (b === '') return { spur_id: spur.id, schritt: schritt() };
+    const k = kickNoetig(b) ? kickWahl() : '';
+    return k ? { spur_id: spur.id, bauweg: b, kick_id: k } : { spur_id: spur.id, bauweg: b };
+  };
+  // the path the kick select belongs to: the path of the round that is shown for the sounded track, else the stored path
+  const gezeigterWeg = () => { const spur = bkSpur(); return (spur && lage?.spur_id === spur.id ? lage.station?.bauweg : '') || bauwegWahl(); };
   const vergleichAn = () => !!lage?.vergleich?.an;
   const wahlPlatz = () => (gewaehlt && lage?.plaetze.some((p) => p.platz === gewaehlt) ? gewaehlt : null);
   // the place a PICK takes: during COMPARE the selected one (A may be the side that sounds), else the one that plays
   const pickPlatz = () => (vergleichAn() ? wahlPlatz() ?? lage.vergleich.platz : lage?.aktiv);
   const grundVon = (r) => r?.j?.grund ?? r?.j?.fehler ?? '';
-  const refusalText = (r) => (typeof r?.j?.text === 'string' && r.j.text ? r.j.text : ctx.antwortText(r));
+  const refusalText = (r) => {
+    const t = typeof r?.j?.text === 'string' && r.j.text ? r.j.text : ctx.antwortText(r), d = r?.j?.detail;
+    return typeof d === 'string' && d && !String(t).includes(d) ? `${t} (${d})` : t;   // the detail says what is missing (a station that needs an echo)
+  };
   const zeitgeber = (f, ms) => { const u = setTimeout(f, ms); u?.unref?.(); return u; };
 
   // ---- drawing -----------------------------------------------------------------------------------------------------------------------------------
@@ -68,6 +98,7 @@ export function bindeKlangRunde(ctx) {
     if (verworfen) return TEXT.verworfen;
     if (beendet) return TEXT.vergleichEnde;
     if (!lage) return '';
+    if (lage.station?.uebersprungen) return '';   // calm: the station row says it, NEXT STATION goes on
     if (lage.zustand === 'fehler') return lage.text ?? lage.grund ?? '';
     if (lage.zustand === 'misst') return `measuring ${lage.fortschritt?.gemessen ?? 0} of ${lage.fortschritt?.hoechstens ?? 0}`;
     const n = Math.max(0, lage.plaetze.length - 1);
@@ -97,18 +128,49 @@ export function bindeKlangRunde(ctx) {
       b.classList.toggle('w-runde-aktiv', b.getAttribute('aria-pressed') === 'true');
       b.classList.toggle('w-runde-gewaehlt', vergleichAn() && gewaehlt === name && !!p);
     }
+    zeigeBauweg(spur);
     ui.stand.textContent = standText();
-    ui.stand.classList.toggle('w-runde-fehler', lage?.zustand === 'fehler' || !!meldung || verworfen);
+    ui.stand.classList.toggle('w-runde-fehler', (lage?.zustand === 'fehler' && !lage.station?.uebersprungen) || !!meldung || verworfen);
     const pick = lage ? pickPlatz() : null;
     const waehlbar = !!lage && lage.zustand !== 'fehler' && pick !== 'A' && lage.plaetze.some((p) => p.platz === pick);
     ui.waehlen.disabled = !waehlbar || schreibt;
     ui.zurueck.disabled = !lage || !lage.zurueck_moeglich || schreibt;
     ui.neu.disabled = !lage || schreibt;
+    const uebergangen = !!lage?.station?.uebersprungen;
+    ui.neu.textContent = uebergangen ? TEXT.naechste : TEXT.neu;
+    ui.neu.title = uebergangen ? TEXT.naechsteTitel : TEXT.neuTitel;
     ui.vergleich.setAttribute('aria-pressed', vergleichAn() ? 'true' : 'false');
     ui.vergleich.classList.toggle('w-runde-an', vergleichAn());
     ui.vergleich.disabled = !lage || schreibt || lage.zustand === 'fehler' || (!vergleichAn() && wahlPlatz() === null);
     ui.klingt.textContent = vergleichAn() ? `${lage.vergleich.klingt} ${TEXT.klingt}` : '';
     zeigeWeg();
+  }
+  function zeigeBauweg(spur) {
+    const gewaehlt = bauwegWahl();
+    if (ui.bauweg.value !== (lage?.station?.bauweg ?? gewaehlt)) ui.bauweg.value = lage?.station?.bauweg ?? gewaehlt;
+    ui.schritt.hidden = stationsRunde();
+    const sig = JSON.stringify([(st.projekt?.spuren ?? []).map((x) => [x.id, x.name]), spur.id]);
+    if (ui.kick._sig !== sig) {
+      ui.kick._sig = sig;
+      const leer = el('option', undefined, undefined, TEXT.keinKick); leer.value = '';
+      ui.kick.replaceChildren(leer, ...(st.projekt?.spuren ?? []).filter((x) => x.id !== spur.id).map((x) => { const o = el('option', undefined, undefined, x.name); o.value = x.id; return o; }));
+    }
+    // a round that is shown for this track decides, as the request does (startKoerper): its kick and its path, else the stored choice
+    const z = lage?.spur_id === spur.id ? lage.station : null;
+    const zeigtWeg = z?.bauweg ?? gewaehlt;
+    const kickGezeigt = z?.bauweg ? (typeof z.kick_id === 'string' ? z.kick_id : '') : kickWahl();
+    ui.kick.value = (st.projekt?.spuren ?? []).some((x) => x.id === kickGezeigt && x.id !== spur.id) ? kickGezeigt : '';
+    ui.kick.hidden = !(zeigtWeg !== '' && kickNoetig(zeigtWeg));
+    const s = lage?.station ?? null;
+    ui.station.hidden = !s && !wegFertig;
+    ui.station.textContent = s ? stationText(s) : wegFertig ? TEXT.wegFertig : '';
+    const abgelehnt = s?.abgelehnt ?? [];
+    const schluessel = JSON.stringify(abgelehnt);
+    if (ui.abgelehnt._sig !== schluessel) {
+      ui.abgelehnt._sig = schluessel;
+      ui.abgelehnt.replaceChildren(...abgelehnt.map((a) => el('div', 'w-runde-abgelehnt-zeile', 'runde-abgelehnt-zeile', a.text)));
+    }
+    ui.abgelehnt.hidden = abgelehnt.length === 0;
   }
   function zeigeWeg() {
     const weg = lage?.weg ?? [];
@@ -145,17 +207,22 @@ export function bindeKlangRunde(ctx) {
     lage = null; gen += 1;
     await ctx.holeJson('/proj/klang/ende', {});
   }
-  async function starte() {
+  async function starte(wahl = false, weg = '') {
     if (!offen) return;
     clearTimeout(entprellUhr); entprellUhr = null;
+    pollStill = false;
     const spur = bkSpur();
     if (!spur) { await beende(); zeige(); return; }
-    const meine = ++gen;
+    const meine = ++gen, vorherNr = lage?.runde ?? null;
     startet = true;
-    const r = await ctx.holeJson('/proj/klang/runde', { spur_id: spur.id, schritt: schritt() });
+    const r = await ctx.holeJson('/proj/klang/runde', startKoerper(spur, wahl, weg));
     if (meine === gen) startet = false;
     if (!offen || meine !== gen) return;
+    wegFertig = false;
     if (r.status === 200 && gueltig(r.j)) { nimm(r.j); abgelehntFuer = null; }
+    // every station of the path is picked: a calm line in the station row, not an error
+    // (the server ended the old round of the track; the line stays until the user starts something else)
+    else if (grundVon(r) === 'bauweg_fertig') { lage = null; meldung = ''; wegFertig = true; fertigNr = vorherNr ?? fertigNr; abgelehntFuer = spur.id; }
     else { lage = null; meldung = refusalText(r); abgelehntFuer = spur.id; }
     zeige();
     planePoll();
@@ -198,10 +265,15 @@ export function bindeKlangRunde(ctx) {
     const r = await ctx.holeGet('/proj/klang/runde');
     liest = false;
     if (!offen || meine !== gen || schreibt || startet) return;
-    if (r.status === 404) { lage = null; if (abgelehntFuer !== bkSpur()?.id) starte(); return; }
+    if (r.status === 404) { lage = null; if (abgelehntFuer !== bkSpur()?.id) starte(); else pollStill = true; return; }
     if (r.status !== 200 || !gueltig(r.j) || (lage && r.j.runde < lage.runde)) return;
+    if (wegFertig) {
+      if (fertigNr !== null && r.j.runde <= fertigNr) return;   // the round the path ended on: not adopted again, "Path complete" stays
+      wegFertig = false; fertigNr = null;
+    }
     const gewechselt = !lage || lage.runde !== r.j.runde, warAn = vergleichAn();
     nimm(r.j);
+    if (pollStill) { pollStill = false; if (!pollUhr) planePoll(); }
     beendet = warAn && !gewechselt && !r.j.vergleich?.an;
     zeige();
     if (r.j.zustand === 'veraltet') planeNeu(false);
@@ -217,13 +289,22 @@ export function bindeKlangRunde(ctx) {
   }
   function planePoll() {
     clearTimeout(pollUhr); pollUhr = null;
-    if (!offen) return;
+    if (!offen || pollStill) return;
     pollUhr = zeitgeber(async () => { pollUhr = null; await lies(false); planePoll(); }, lage?.zustand === 'misst' || vergleichAn() ? MISST_MS : RUHE_MS);
+  }
+
+  async function ladeBauwege() {
+    const r = await ctx.holeGet('/proj/klang/bauwege');
+    bauwege = r.status === 200 && Array.isArray(r.j?.bauwege) ? r.j.bauwege.filter((b) => typeof b?.name === 'string') : [];
+  }
+  function fuelleBauwege() {
+    const knob = ui.bauweg.querySelectorAll('option')[0];
+    ui.bauweg.replaceChildren(knob, ...bauwege.map((b) => { const o = el('option', undefined, undefined, b.titel ?? b.name); o.value = b.name; return o; }));
   }
 
   // ---- the window ---------------------------------------------------------------------------------------------------------------------------------
   function bauen(koerper) {
-    offen = true; lage = null; meldung = ''; verworfen = false; gewaehlt = null; beendet = false; wegSchluessel = ''; startet = false; schreibt = false; liest = false;
+    offen = true; lage = null; meldung = ''; wegFertig = false; fertigNr = null; verworfen = false; gewaehlt = null; beendet = false; wegSchluessel = ''; startet = false; schreibt = false; liest = false; pollStill = false;
     const wurzel = el('div', 'w-runde', 'runde-koerper');
     wurzel.setAttribute('tabindex', '0');
     const hinweis = el('div', 'w-runde-hinweis', 'runde-hinweis', TEXT.keinBk);
@@ -235,6 +316,15 @@ export function bindeKlangRunde(ctx) {
     for (const [wert, name] of SCHRITTE) { const o = el('option', undefined, undefined, name); o.value = wert; wahl.append(o); }
     wahl.value = schritt();
     const stand = el('div', 'w-analyse-stand w-runde-stand', 'runde-stand', '');
+    const wegWahl = el('select', 'w-analyse-wahl', 'runde-bauweg');
+    wegWahl.setAttribute('aria-label', TEXT.bauweg); wegWahl.title = TEXT.bauwegTitel;
+    const knobO = el('option', undefined, undefined, TEXT.knobRunde); knobO.value = ''; wegWahl.append(knobO);
+    const kickWahlEl = el('select', 'w-analyse-wahl', 'runde-kick');
+    kickWahlEl.setAttribute('aria-label', TEXT.kick); kickWahlEl.title = TEXT.kickTitel; kickWahlEl._sig = null; kickWahlEl.hidden = true;
+    const stationEl = el('div', 'w-analyse-stand w-runde-station', 'runde-station', ''); stationEl.hidden = true;
+    const abgelehnt = el('div', 'w-runde-abgelehnt', 'runde-abgelehnt'); abgelehnt._sig = null; abgelehnt.hidden = true;
+    const bauwegZeile = el('div', 'w-analyse-kopf w-runde-bauwegzeile');
+    bauwegZeile.append(wegWahl, kickWahlEl, stationEl);
     kopfZeile.append(kopf, wahl, stand);
     const plaetze = {}, reihe = el('div', 'w-runde-plaetze');
     for (const name of PLAETZE) {
@@ -253,15 +343,17 @@ export function bindeKlangRunde(ctx) {
     const klingt = el('span', 'w-runde-klingt', 'runde-klingt', '');
     knopfReihe.append(waehlen, vergleich, klingt, neu, zurueck);
     const weg = el('div', 'w-runde-weg', 'runde-weg');
-    inhalt.append(kopfZeile, reihe, knopfReihe, weg);
+    inhalt.append(kopfZeile, bauwegZeile, abgelehnt, reihe, knopfReihe, weg);
     wurzel.append(hinweis, inhalt);
     koerper.append(wurzel);
-    ui = { wurzel, hinweis, inhalt, kopf, schritt: wahl, stand, plaetze, waehlen, vergleich, klingt, neu, zurueck, weg };
+    ui = { wurzel, hinweis, inhalt, kopf, schritt: wahl, bauweg: wegWahl, kick: kickWahlEl, station: stationEl, abgelehnt, stand, plaetze, waehlen, vergleich, klingt, neu, zurueck, weg };
     wahl.addEventListener('change', () => {
       const v = SCHRITTE.some((x) => x[0] === wahl.value) ? wahl.value : 'normal';
       ctx.merke(SCHRITT_KEY, v);
-      starte();
+      starte(true);
     });
+    wegWahl.addEventListener('change', () => { ctx.merke(BAUWEG_KEY, wegWahl.value); abgelehntFuer = null; starte(true); });
+    kickWahlEl.addEventListener('change', () => { ctx.merke(KICK_KEY, kickWahlEl.value); const weg = gezeigterWeg(); if (weg !== '') starte(true, weg); });
     wurzel.addEventListener('keydown', (e) => {
       const t = e.target?.tagName;
       if (t === 'SELECT' || t === 'INPUT' || t === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -270,7 +362,7 @@ export function bindeKlangRunde(ctx) {
       else if (e.key === 'c') { e.preventDefault?.(); schalteVergleich(); }
     });
     zeige();
-    starte();
+    ladeBauwege().then(() => { if (!offen || ui?.wurzel !== wurzel) return; fuelleBauwege(); zeige(); starte(); });
     return {
       aktualisiere: () => {},
       zerstoere: () => {

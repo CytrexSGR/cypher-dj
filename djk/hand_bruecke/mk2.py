@@ -19,6 +19,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 import nidrv as N
 import s8_usb
+from mk2_box import Box
+from mk2_net import Netz
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # djk: the storage table package `ablage`
 import ablage  # noqa: E402
@@ -108,12 +110,23 @@ def _baender(rid, fb):
     return out
 
 
+STANDARD = object()   # `box` default: the groovebox on the page server; box=None keeps the Baukasten desk only
+
+
 class Mk2Pult:
-    def __init__(self, dev, log):
+    def __init__(self, dev, log, usb=None, box=STANDARD):
         self.log = log
-        iface, _, _ = N.hid_interface(dev["name"])
-        self.t = N.UsbfsTransport(dev, iface if iface is not None else 2, 0x82, 0x02)
-        self.usb = s8_usb.S8Usb(self.t, log)
+        self.netz = None
+        if usb is not None:   # injected transport (tests): object with senden(bytes) and berichte(stop)
+            self.t, self.usb = None, usb
+        else:
+            iface, _, _ = N.hid_interface(dev["name"])
+            self.t = N.UsbfsTransport(dev, iface if iface is not None else 2, 0x82, 0x02)
+            self.usb = s8_usb.S8Usb(self.t, log)
+        if box is STANDARD:   # after the device is open: a failed claim must not leave the netz and box threads behind
+            self.netz = Netz(SEITE, log)
+            box = Box(self.netz, log)
+        self.box = box   # groovebox (pads and buttons go to it first); None = Baukasten desk only
         self.dek = N.Mk2.__new__(N.Mk2)  # reuse the measured decoders without opening a second handle
         self.dek._buttons, self.dek._pad_state, self.dek._enc_pos = bytearray(7), {}, [None] * 8
         self.dek._enc_acc, self.dek._wheel_pos = {}, None
@@ -126,6 +139,7 @@ class Mk2Pult:
         self.lock = threading.Lock()
         self.neu_zeichnen = threading.Event()
         self.alt_bild = [None, None]
+        self.knoepfe = {}          # button LEDs of the box as last sent
 
     # -- state from the page server -----------------------------------------------------------------------------
     def stand_holen(self):
@@ -205,28 +219,40 @@ class Mk2Pult:
 
     # -- output -------------------------------------------------------------------------------------------------
     def leds(self):
-        g = bytearray(57)
-        g[0] = 0x81
-        for i, (_, _, farbe) in enumerate(PLAETZE):
-            hell = 1.0 if i == self.platz else 0.12
-            c = bytes(int(x * hell) >> 1 for x in farbe)  # 7-bit values
-            g[1 + 6 * i:4 + 6 * i] = c
-            g[4 + 6 * i:7 + 6 * i] = c
+        g = self.box.rahmen_gruppen(erzwingen=True) if self.box is not None else None   # groove mode: the box owns the groups
+        if g is None:
+            g = bytearray(57)
+            g[0] = 0x81
+            for i, (_, _, farbe) in enumerate(PLAETZE):
+                hell = 1.0 if i == self.platz else 0.12
+                c = bytes(int(x * hell) >> 1 for x in farbe)  # 7-bit values
+                g[1 + 6 * i:4 + 6 * i] = c
+                g[4 + 6 * i:7 + 6 * i] = c
         self.usb.senden(g)
-        p = bytearray(49)
-        p[0] = 0x80
-        farbe = bytes(int(x * 0.15) >> 1 for x in PLAETZE[self.platz][2])
-        for i in range(16):
-            p[1 + 3 * i:4 + 3 * i] = farbe
-        self.usb.senden(p)
+        if self.box is None:   # with a box, the box owns the pads
+            p = bytearray(49)
+            p[0] = 0x80
+            farbe = bytes(int(x * 0.15) >> 1 for x in PLAETZE[self.platz][2])
+            for i in range(16):
+                p[1 + 3 * i:4 + 3 * i] = farbe
+            self.usb.senden(p)
         b = bytearray(32)
         b[0] = 0x82
         for i, name in enumerate(N.MK2_BUTTON_LED_ORDER):
             if name.startswith("top_"):
                 b[1 + i] = 0x7F if int(name[-1]) - 1 == self.seite else 0x10
+        self.knoepfe = self.box.knopf_leds() if self.box is not None else {}
+        for i, name in enumerate(N.MK2_BUTTON_LED_ORDER):
+            if name in self.knoepfe:
+                b[1 + i] = self.knoepfe[name]
         self.usb.senden(b)
 
     def zeichnen(self):
+        sicht = self.box.bild_sicht() if self.box is not None else None
+        if sicht is not None:   # groove mode: the box shows its place, tracks and pattern
+            import mk2_image as mk2_bild   # lazily: mk2_bild imports this module for fonts
+            bilder = [_packe(img) for img in mk2_bild.bilder(sicht)]
+            return self._senden_bilder(bilder)
         kanal, kurz, _ = PLAETZE[self.platz]
         name, namen = self.knopf_namen()
         bilder = []
@@ -249,6 +275,9 @@ class Mk2Pult:
                     d.rectangle([x + 3, 42, x + 3 + int(56 * v), 46], fill=1)
                     d.text((x + 2, 51), f"{v * 100:.0f}%", font=F_KLEIN, fill=1)
             bilder.append(_packe(img))
+        self._senden_bilder(bilder)
+
+    def _senden_bilder(self, bilder):
         for rid, fb, i in ((0xE0, bilder[0], 0), (0xE1, bilder[1], 1)):
             if fb != self.alt_bild[i]:
                 for pk in _baender(rid, fb):
@@ -265,20 +294,53 @@ class Mk2Pult:
                 self.neu_zeichnen.clear()
                 self.zeichnen()
 
+    def box_schleife(self, stop):
+        """Every 30 ms: let the box advance, then send its pad frame when it changed."""
+        while not stop.is_set():
+            try:
+                self.box.tick(time.monotonic())
+                f = self.box.rahmen()
+                if f is not None:
+                    self.usb.senden(f)
+                    self.neu_zeichnen.set()   # the running step of the display follows the pads
+                if self.box.knopf_leds() != self.knoepfe:   # STEP or CONTROL changed: send groups and buttons again
+                    self.leds()
+                    self.neu_zeichnen.set()
+                else:
+                    g = self.box.rahmen_gruppen()
+                    if g is not None:
+                        self.usb.senden(g)
+            except Exception as e:
+                self.log("MK2: box error", e)
+            stop.wait(0.03)
+
     def lauf(self, stop):
         ende = threading.Event()
+        self.leds()   # before the loops start: the box loop compares the button LEDs with what this sent
+        if self.box is not None:
+            threading.Thread(target=self.box_schleife, args=(ende,), daemon=True).start()
+        if self.netz is not None:   # the box's reads: stand, focus, project, and the clock from the event stream
+            threading.Thread(target=self.netz.lage.schleife, args=(ende,), daemon=True).start()
+            threading.Thread(target=self.netz.uhr.strom, args=(ende,), daemon=True).start()
         threading.Thread(target=self.senden_schleife, args=(ende,), daemon=True).start()
         threading.Thread(target=self.anzeige_schleife, args=(ende,), daemon=True).start()
-        self.leds()
         try:
             thr = N.MK2_DESCRIPTOR["pad_threshold"]
             for r in self.usb.berichte(stop):
                 if r[0] == 0x01 and len(r) >= 25:
                     for ev in self.dek._decode_buttons(r):
+                        if ev.kind == "button" and self.box is not None and self.box.taste(ev):
+                            continue
                         self.ereignis(ev)
                 elif r[0] == 0x20 and len(r) >= 65:
                     for ev in self.dek._decode_pads(r, thr):
-                        pass  # pads: not assigned yet
+                        if self.box is not None:
+                            self.box.pad(ev)
         finally:
             ende.set()
-            self.t.close()
+            if self.netz is not None:
+                self.netz.schliessen()
+            if self.box is not None and hasattr(self.box, "schliessen"):
+                self.box.schliessen()
+            if self.t is not None:
+                self.t.close()

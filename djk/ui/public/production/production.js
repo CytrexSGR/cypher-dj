@@ -11,6 +11,7 @@ import { neuerSchreiber } from './writer.js';
 import { neuerLader, neuerNachlader, serverWeg, offlineNach } from './load.js';
 import { bindeZeitachse } from './timeline_operation.js';
 import { bindeProjektwahl, mitBestaetigung } from './project_choice.js';
+import { bestaetige } from '../dock/bestaetigen.js';
 import { bindeSpuren } from './track_heads.js';
 import { armStand } from './auto_recording.js';
 import { bindeInsertDienste } from './inserts.js';
@@ -35,6 +36,7 @@ import { bindeComp } from './takes_operation.js';
 import { bindeDetail } from './detail.js';
 import { bindeAusgabe } from './freeze_export.js';
 import { bindeMidiImport, MIDI_FEHLER } from './midi_import.js';
+import { bindeMaschineArrangement, MASCHINE_ARRANGEMENT_FEHLER } from './machine_arrangement.js';
 import { bindeSlicesSpur, SLICES_FEHLER } from './slices_track.js';
 import { bindeVariantenReihen } from './variants.js';
 import { bindeGeraete } from './devices.js';
@@ -45,7 +47,7 @@ import { neuerClipWaehler } from './clip_waehlen.js';
 import { bindeMasterMeter } from './master_meter.js';   // permanent master meter at the end of the transport bar
 import { registriereHost } from '../browser/host.js';   // browser plan 2: what the docked browser needs from this view
 
-const BINDER = [bindeZeitachse, bindeProjektwahl, bindeSpuren, bindeMatrix, bindeInsertDienste, bindeDockProduktion, bindeAblage, bindeTransport, bindeMarker, bindeHarmonie, bindeInhalt, bindeVerlauf, bindeLanen, bindeComp, bindeClips, bindeEditWerkzeuge, bindeDetail, bindeAusgabe, bindeMidiImport, bindeSlicesSpur, bindeVariantenReihen, bindeGeraete, bindeAufnahme,
+const BINDER = [bindeZeitachse, bindeProjektwahl, bindeSpuren, bindeMatrix, bindeInsertDienste, bindeDockProduktion, bindeAblage, bindeTransport, bindeMarker, bindeHarmonie, bindeInhalt, bindeVerlauf, bindeLanen, bindeComp, bindeClips, bindeEditWerkzeuge, bindeDetail, bindeAusgabe, bindeMidiImport, bindeMaschineArrangement, bindeSlicesSpur, bindeVariantenReihen, bindeGeraete, bindeAufnahme,
   bindeGeraeteBrowser, bindePresetHost, bindePresetMarken, bindeKollektionen, bindeEinklappen, bindeRecOptionen, bindeMasterMeter];
 
 const GERUEST = `
@@ -149,9 +151,23 @@ export const ladeNachEreignis = (a, sichtbar) => !!sichtbar && LADE_EREIGNISSE.h
 // Texte zu den Gründen der Projekt-API: die Gründe aus S2-Kern (project/commands.ts, history.ts) und Spec 3.4. Fehlt einer,
 // zeigt die Seite „Rejected: <code>“ (tests/production_root.test.mjs hält die Liste beisammen).
 export const FEHLER_TEXT = {
+  maschine_fehlt: 'no groove machine on that place or track',
+  maschine_voll: 'this RB-338 already has its two units',
+  muster_leer: 'that pattern slot is empty; write a pattern there first',
+  kette_abgelehnt: 'the chain stopped: the core refused its next launch',
+  zu_viele_ereignisse: 'a machine pattern has more events than the core plays (too many notes, retrigs or passes); simplify it',
+  zu_viele_durchlaeufe: 'the machine row needs more than 64 passes to repeat; simplify the conditions',
   kandidaten_leer: 'A mix round needs at least one candidate', platz_abgelehnt: 'That candidate was turned down',   // mix round (areas/proj/mix_runde.ts)
   befehl_fehler: 'A command of this candidate failed',
+  graph_op: 'A graph operation of that alternative does not fit the graph of this track',   // station round (areas/proj/sound_station.ts)
+  bauweg_unbekannt: 'There is no build path with that name', station_unbekannt: 'That station is not part of the build path',
+  station_braucht: 'This station needs something the track does not have yet',
+  bauweg_passt_nicht: 'This build path does not fit the graph of this track',
+  probe_datei_fehlt: 'A graph of this project needs a sample or impulse file that is not in the sample folder',
+  maschine_nicht_offline: 'The offline render cannot play a machine of a workbench module',
+  bauweg_fertig: 'Every station of this build path is picked',
   ...MIDI_FEHLER,   // MIDI import (midi_import.js)
+  ...MASCHINE_ARRANGEMENT_FEHLER,   // machine to arrangement (machine_arrangement.js)
   ...SLICES_FEHLER,   // slice to track (slices_track.js)
   lane_vorhanden: 'The module track has a lane on this target; its moves are not recorded',   // studio jam stage 3 (jam_log.ts)
   sha_stimmt_nicht: 'That file does not have the content the project expects',   // browser plan 2: project files (areas/proj/files.ts)
@@ -230,7 +246,7 @@ export const FEHLER_TEXT = {
   seq_fehlt: 'That group holds no SEQ deck', seq_belegt: 'That place already holds a SEQ deck',
   abschnitt_zu_lang: 'That section is longer than 64 beats: a SEQ deck takes at most 64', abschnitt_leer: 'That section holds nothing a SEQ deck can play',   // TO DJ
   keine_plaetze: 'This track plays no device with a slot bank (the Amiga device)', bank_platz_leer: 'That slot holds no sample',   // tracker slot banks
-  zu_viele_bk: 'The live project would hold too many Cypher Modular tracks (at most 16)',
+  zu_viele_bk: 'The live project would hold too many Cypher Modular tracks (at most 32)',
   seq_raster_ungleich: 'The notes do not fit the deck grid at 3, 6 or 12 rows per beat: set 2, 4, 8 or 16 first',
   seq_raster_belegt: 'The deck plays effects at another LPB or TICKS setting: clear it first',
   szene_leer_slot: 'That scene slot holds no scene; save one first', szene_leer: 'There is no SEQ deck, so there is no picture of patterns to save',
@@ -619,7 +635,7 @@ export function bindeProduktion({ post, bpm, stoebern, bibliothek = null, preset
     neu: (name) => neuOeffne('/proj/neu', { name }), oeffne: (slug) => neuOeffne('/proj/oeffnen', { slug }) });
   // NEW and OPEN of the browser: the same path as the title bar (the live container question included), the answer is taken over like there
   async function neuOeffne(weg, koerper) {
-    const r = await mitBestaetigung(holeJson, weg, koerper, (t) => globalThis.confirm?.(t) ?? false);
+    const r = await mitBestaetigung(holeJson, weg, koerper, (t) => bestaetige(t, { ok: 'OK' }));
     if (r.abgelehnt) return { ok: false };
     if (r.status === 200 && r.j?.projekt) { ctx.uebernimm(r.j.slug, r.j.projekt); return { ok: true }; }
     return { ok: false, text: antwortText(r) };

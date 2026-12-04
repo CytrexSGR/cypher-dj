@@ -143,3 +143,12 @@ test('duplicating a track by placing a module and saving a module KEEP the tree 
   assert.notEqual(r.projekt.spuren[0], datei.spuren[0], 'it is a copy, not the same object');
   assert.ok('projekt' in pruefeProjekt(r.projekt), JSON.stringify(pruefeProjekt(r.projekt)));
 });
+
+test('a node may carry `inserts` (stages added, earlier values of changed stages); a malformed one is refused', () => {
+  const mit = (inserts) => { const b = baum(); b.knoten[1] = { ...b.knoten[1], inserts }; return b; };
+  const p = fuehreListeAus(projekt(), [setze('s7', mit({ neu: ['i1'], vorher: { i2: { k4: 0.5 } } }))]).projekt;
+  assert.deepEqual(spurVon(p, 's7').stammbaum.knoten[1].inserts, { neu: ['i1'], vorher: { i2: { k4: 0.5 } } });
+  for (const schlecht of [{ neu: ['x1'] }, { neu: 'i1' }, { vorher: { i1: { k4: 'a' } } }, { foo: 1 }, [], { vorher: { n1: {} } }]) {
+    lehntAb(projekt(), setze('s7', mit(schlecht)), 'argument_ungueltig');
+  }
+});

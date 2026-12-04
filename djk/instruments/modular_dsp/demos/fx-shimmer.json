@@ -1,0 +1,259 @@
+{
+ "format": "baukasten/2",
+ "name": "fx-shimmer",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "Shift",
+  "2": "Feedback",
+  "3": "Window",
+  "4": "Damp",
+  "5": "Mix"
+ },
+ "knoten": [
+  {
+   "id": "ein",
+   "art": "eingang"
+  },
+  {
+   "id": "shift",
+   "art": "regler",
+   "nr": 1,
+   "min": -12,
+   "max": 24,
+   "mitte": 12
+  },
+  {
+   "id": "feedback",
+   "art": "regler",
+   "nr": 2,
+   "min": 0,
+   "max": 0.95,
+   "mitte": 0.45
+  },
+  {
+   "id": "window",
+   "art": "regler",
+   "nr": 3,
+   "min": 20,
+   "max": 200,
+   "mitte": 80
+  },
+  {
+   "id": "damp",
+   "art": "regler",
+   "nr": 4,
+   "min": 1000,
+   "max": 16000,
+   "log": 1,
+   "mitte": 5000
+  },
+  {
+   "id": "mix",
+   "art": "regler",
+   "nr": 5,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  },
+  {
+   "id": "ms",
+   "art": "add"
+  },
+  {
+   "id": "mo",
+   "art": "mul",
+   "b": 0.5
+  },
+  {
+   "id": "sum",
+   "art": "add"
+  },
+  {
+   "id": "hall",
+   "art": "hall",
+   "decay": 4.0,
+   "mix": 1,
+   "pre": 0
+  },
+  {
+   "id": "t",
+   "art": "tonhoehe",
+   "koepfe": 4,
+   "deglitch": 1
+  },
+  {
+   "id": "tp",
+   "art": "svf",
+   "pole": 2
+  },
+  {
+   "id": "fb",
+   "art": "mul"
+  },
+  {
+   "id": "le",
+   "art": "leitung",
+   "zeit": 1,
+   "max": 4
+  },
+  {
+   "id": "nmx",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "imx",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "drl",
+   "art": "mul"
+  },
+  {
+   "id": "nwl",
+   "art": "mul"
+  },
+  {
+   "id": "ol",
+   "art": "add"
+  },
+  {
+   "id": "drr",
+   "art": "mul"
+  },
+  {
+   "id": "nwr",
+   "art": "mul"
+  },
+  {
+   "id": "or",
+   "art": "add"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "ein.l",
+   "nach": "ms.a"
+  },
+  {
+   "von": "ein.r",
+   "nach": "ms.b"
+  },
+  {
+   "von": "ms.aus",
+   "nach": "mo.a"
+  },
+  {
+   "von": "mo.aus",
+   "nach": "sum.a"
+  },
+  {
+   "von": "le.aus",
+   "nach": "sum.b"
+  },
+  {
+   "von": "sum.aus",
+   "nach": "hall.x"
+  },
+  {
+   "von": "hall.l",
+   "nach": "t.x"
+  },
+  {
+   "von": "shift.aus",
+   "nach": "t.st"
+  },
+  {
+   "von": "window.aus",
+   "nach": "t.fenster"
+  },
+  {
+   "von": "t.aus",
+   "nach": "tp.x"
+  },
+  {
+   "von": "damp.aus",
+   "nach": "tp.cutoff"
+  },
+  {
+   "von": "tp.tp",
+   "nach": "fb.a"
+  },
+  {
+   "von": "feedback.aus",
+   "nach": "fb.b"
+  },
+  {
+   "von": "fb.aus",
+   "nach": "le.x"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "nmx.a"
+  },
+  {
+   "von": "nmx.aus",
+   "nach": "imx.a"
+  },
+  {
+   "von": "ein.l",
+   "nach": "drl.a"
+  },
+  {
+   "von": "imx.aus",
+   "nach": "drl.b"
+  },
+  {
+   "von": "hall.l",
+   "nach": "nwl.a"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "nwl.b"
+  },
+  {
+   "von": "drl.aus",
+   "nach": "ol.a"
+  },
+  {
+   "von": "nwl.aus",
+   "nach": "ol.b"
+  },
+  {
+   "von": "ol.aus",
+   "nach": "aus.l"
+  },
+  {
+   "von": "ein.r",
+   "nach": "drr.a"
+  },
+  {
+   "von": "imx.aus",
+   "nach": "drr.b"
+  },
+  {
+   "von": "hall.r",
+   "nach": "nwr.a"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "nwr.b"
+  },
+  {
+   "von": "drr.aus",
+   "nach": "or.a"
+  },
+  {
+   "von": "nwr.aus",
+   "nach": "or.b"
+  },
+  {
+   "von": "or.aus",
+   "nach": "aus.r"
+  }
+ ]
+}

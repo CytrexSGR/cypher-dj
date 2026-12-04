@@ -1,6 +1,6 @@
 ---
 name: djk-measure
-description: 'Use before you say how something in the cypher-dj studio sounds, or change it because of how it sounds: too loud or too quiet, clipping, masked or muddy low end, a clash with the key, pumping, a click, too wide or not mono in the bass, a resonance, not like the reference. Also when you do not know which measuring tool answers a question, and when a meter reads silent, old or impossible. Not for cutting loops or trusting a beat grid (track-analysis).'
+description: 'Use before you say how something in the cypher-dj studio sounds, or change it because of how it sounds: too loud or too quiet, clipping, masked or muddy low end, a clash with the key, pumping, a click, too wide or not mono in the bass, a resonance, not like the reference, a new instrument or effect you have not measured yet. Also when you do not know which measuring tool answers a question (pegel, spektrum, oszilloskop, mischung, hoeren, proj_analyse, proj_lautheit, analyse_referenz), and when a meter reads silent, old or impossible. It applies to live streams and decks as well as to a project. Not for cutting a finished recording or trusting its beat grid (track-analysis), and not for the musical remedy (djk-craft).'
 ---
 
 # djk measure: which meter answers which question
@@ -38,19 +38,22 @@ The reading is done when you can name the meter, the window, the fresh value and
 | Is a channel playing at all? | `pegel {nur_hoerbar: true}`, `spektrum` | `-200` = silent; the stream itself is `strom/<n>` |
 | True peak, integrated loudness of the set going out | `analyse_live` (call `reset` at the start, read again and again while it plays) | `master.lufs_i`, `master.tp_max_dbtp`, `luecke_s` |
 | Bass mono? Phase trouble? How wide? | `analyse_live` live, `proj_analyse` in the project | `stereo.baender[0]` (below 120 Hz), `korrelation_min`; `hinweise bass_nicht_mono` |
-| Where does the energy sit, is the low end empty or crowded? | `spektrum` (one source, one frame), `analyse_live {fein: true}` (master, 1/12 octave) | bands in dB, a full-scale sine reads 0 dB |
+| Where does the energy sit, is the low end empty or crowded? | `spektrum` (one source, one frame; a container, a bus or the master, never a single Baukasten stream), `analyse_live {fein: true}` (master, 1/12 octave) | bands in dB, a full-scale sine reads 0 dB |
 | Does the new track mask the running one, is it louder, may the fader open? | `hoeren {deck, takte}` | `ueberdeckung` per band, `vergleich.trim_vorschlag_db`, `urteil` |
 | Do two tracks of the project mask each other? Worst conflict in the whole project? | `proj_analyse {quelle, vergleich}`; `{alle_paare: true}` | `ueberdeckung.anteil`, `maskierung[].vorschlag.befehle` |
 | What would an ear notice first in the whole project (bass masking, harsh 2-5 kHz, key clash, a track too quiet or loud for its role, a low end that is not mono, loose or stiff drums, a flat arc)? | `proj_analyse {urteil: true}` | `zeilen` (one per finding, worst first), `befunde`, `ungeprueft`; `gehoert` is always `false` |
 | Does a track ring (a resonance)? | `proj_analyse` | `hinweise resonanz`, `vorschlaege.resonanz` |
 | Does it sound like the reference track? | `analyse_referenz {aktion: merken}`, then `proj_analyse {vergleich: {art: referenz}}` | tonal difference per band, loudness taken out (`versatz_db`) |
 | Which kick of a folder fits the reference, how does its groove sit? | `analyse_referenz {aktion: kicks, referenz: {gruppe_id}, ordner}`; `{aktion: groove, gruppe_id}` | ranking, best first (`kits {aktion: aus_dateien, dateien, name, normieren_db}` takes the winners); groove per bar and `takt1_beat` |
-| Is it louder than the reference, track by track and in sum? | `proj_lautheit`; `proj_analyse` for one strip | `lufs_i`, `lra`, `true_peak_dbtp` |
+| Is it louder than the reference, track by track and in sum? | `proj_lautheit` (transport stopped); `proj_analyse` for one strip | `lufs_i`, `lra`, `true_peak_dbtp` |
+| Where in the song does the loudness move? | `proj_lautheit {je_takte}` | `verlauf`: one `lufs` and `true_peak` value per window of bars, per track, group, return and sum |
 | Is the master balanced for the genre, does the key fit? | `mischung {takte, ziel, tonart}` | `baender` to the genre target, `tonart.passt` 0..1 |
-| Is one Baukasten stream harsh, busy or out of key, and which bar? Do two streams clash? | `mischung {strom: ["erz/5", "erz/6"], takte: 4}` | one verdict line per stream and per bar (`sharp`, `busy`, `out of key`, `ok`), onsets per bar, key clash between streams |
+| Is one Baukasten stream harsh or busy, and in which bar? | `mischung {strom: ["erz/5", "erz/6"], takte: 4}` | one line per stream and bar (`silent`, `sharp`, `busy`, `ok`) with `scharf_db`, `einsaetze`, `rms_db` |
+| Do the written notes of two streams clash, or leave the key? | `mischung {strom: [...]}` | `tonklang`: `ausserhalb_anteil` per stream, `paare` a semitone apart; read from the pattern text, not from the audio |
+| Which notes does a clip hold? Which pitches does a recording hold? | `proj_noten {clip_id}` | MIDI clip: `noten`, `ton_zaehlung`; audio clip: `erkennen: true` detects notes of one voice (`noten_mehrstimmig` otherwise: separate stems first) |
 | Notes outside the harmony lane? | `studio` → `status.harmonie.fremd`, together with `mischung.tonart.passt` | a count, not a sound |
 | Does the sidechain pump? Do the hits land? A click? | `oszilloskop {kanal, sek}` | `pump` per beat, onsets, click suspects |
-| Does a Baukasten knob change the sound at all? | `klang_runde`, offline `regler_analyse` | per knob: none / quiet / clear / strong |
+| Does a Baukasten knob change the sound at all? | `klang_runde {aktion: start, spur_id}` | `plaetze` with `wort`, `staerke`, `pegel_db`; only A and a `hinweis` = no knob makes an audible difference on this pattern |
 | Is an input of the interface alive? | `geraete_lage` | `pegel_db`, `verbunden`, `frei_fuer_cypher` |
 
 Every meter, its fields, cost and traps: `references/meters.md`. Read the row of the meter you are about to use the first
@@ -75,13 +78,25 @@ time in a session.
   (`kein_ring_kanal`: restart the studio).
 - **`mischung strom` is a hint per stream, not a grade.** Sharpness is the 2 to 6 kHz energy against the body (90 Hz to 2 kHz)
   compared with the genre curve, one wide band. The curve describes a whole mix, so a stream whose pattern holds no pitch
-  (hats, claps) is named percussion and not judged for sharpness or density. The key clash between streams is read from the note names of the pattern
-  text (`strudel {strom}`), not from the audio, and counts only a note that lies outside the key; degrees that follow the harmony lane count as in key. History is the ring
-  (about 15 s), so at slow tempo fewer bars come back (`takte_geliefert`).
+  (hats, claps) is named percussion and not judged for sharpness or density. `tonklang` is read from the note names of the pattern
+  text (`strudel {strom}`), not from the audio; degrees that follow the harmony lane cannot clash. History is the ring
+  (about 15 s), so at slow tempo fewer bars come back (`takte_geliefert`). Nobody has heard these verdicts yet (`grenzen`).
 - **Soloing changes what you measure and what the audience hears.** Measure a strip with `proj_analyse` instead of soloing
   it in the live set.
 - **Every live reading costs real time:** `mischung {takte: 4}` runs four bars, and a few round trips are 10 to 30 bars.
-  Decide per phrase, not per bar.
+  Decide per phrase, not per bar. `mischung {strom}` is the exception: it looks back into the ring and answers at once.
+
+## Before you judge a new instrument or effect
+
+1. **Measure its level against the dry signal.** Same meter, same window, the stage off (or its Mix knob at 0) first, then
+   on: `pegel` for a live channel, `proj_lautheit` for a project track. The difference is the reading, not the absolute value.
+2. **Read what the device says it does before the meter.** The knob table is `graphen {name}`; the formula is in the device
+   doc (`GERAET-<name>.md`). A spring tank (`fx-federtank`) is `out = dry + Mix * wet`: it lays the wet part on top of the
+   dry one and by this formula never takes level away. If the level fell after you inserted one, the cause is somewhere
+   else in the chain; verify in the graph before you blame the device.
+3. **Level is not sound.** A louder variant wins by being louder. `klang_runde` plays its places at the level of A
+   (`ausgleich_db`); do the same in your own comparisons.
+4. **Say "measured, not heard"** and hand the human the one A/B that decides.
 
 ## What no meter here does
 

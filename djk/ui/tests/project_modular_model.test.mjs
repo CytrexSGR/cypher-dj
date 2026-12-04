@@ -6,6 +6,8 @@ import path from 'node:path';
 import { neuesProjekt, pruefeFehler } from '../project/model.ts';
 import { BK_KANAELE, BK_GRAPH_NAME, bkKanalVon, bkDefVonId } from '../project/modular.ts';
 import { GRAPH_NAME } from '../graphs.ts';
+import { KONSOLE_PLAETZE } from '../graph_platz_table.ts';
+import { INSTRUMENT_STROEME } from '../../contract/streams.ts';
 import { Projekte } from '../project/storage.ts';
 import { specProjekt, tmpOrdner } from './support/project.mjs';
 
@@ -75,9 +77,12 @@ test('S17 T1.5 the BK_KANAELE table', () => {
     assert.ok(!d.id.includes('/'), `${d.id} has no slash`);
     assert.equal(bkKanalVon(d.kanal)?.id, d.id); assert.equal(bkDefVonId(d.id)?.kanal, d.kanal);
   }
-  assert.deepEqual(BK_KANAELE.filter((d) => !d.regler).map((d) => d.id), ['fx3', 'fx4']);
-  assert.deepEqual(BK_KANAELE.filter((d) => d.vorgabe).map((d) => d.id), ['erz2', 'erz3', 'deck1', 'deck2', 'deck3', 'deck4']);
-  assert.deepEqual(ids.slice().sort(), ['deck1', 'deck2', 'deck3', 'deck4', 'erz2', 'erz3', 'erz5', 'erz6', 'erz7', 'fx3', 'fx4', 'pad1', 'pad2']);
+  // wave 4 lane A (D3): the table derives from the graph slot table (console slots + the instrument streams), no deck/3, deck/4 any more, master present
+  assert.deepEqual(BK_KANAELE.filter((d) => !d.regler).map((d) => d.id), [], 'every channel has kern knob rows (fx/3, fx/4, master too)');
+  assert.deepEqual(BK_KANAELE.filter((d) => d.vorgabe).map((d) => d.id), ['deck1', 'deck2', 'erz2', 'erz3']);
+  assert.deepEqual(ids.slice().sort(), ['deck1', 'deck2', 'erz10', 'erz2', 'erz3', 'erz5', 'erz6', 'erz7', 'erz9', 'fx3', 'fx4', 'master', 'pad1', 'pad2']);
+  assert.deepEqual(BK_KANAELE.map((d) => d.kanal), [...KONSOLE_PLAETZE.map((p) => p.id), ...INSTRUMENT_STROEME.map((n) => `erz/${n}`)], 'one table: the slot table');
+  for (const k of ['deck/3', 'deck/4', 'erz/1', 'erz/4', 'bus/1']) assert.equal(bkKanalVon(k), null, k);
   assert.equal(BK_GRAPH_NAME.source, GRAPH_NAME.source, 'the two name rules cannot drift');
   assert.equal(bkKanalVon('erz/4'), null);
 });

@@ -1,0 +1,65 @@
+{
+ "schema": 1,
+ "name": "Vowel Swarm",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "synth-sylphe",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.0,
+  "knob3": 0.3,
+  "knob4": 0.6,
+  "knob5": 0.40642,
+  "knob6": 0.57306,
+  "knob7": 0.7,
+  "knob8": 0.71783,
+  "knob9": 0.0625,
+  "knob10": 0.5,
+  "knob11": 0.5,
+  "knob12": 0.0,
+  "knob13": 0.1,
+  "knob14": 0.05,
+  "knob15": 1.0,
+  "knob16": 0.6,
+  "knob17": 0.0,
+  "knob18": 0.72965,
+  "knob19": 0.62949,
+  "knob20": 0.35,
+  "knob21": 0.74958,
+  "knob22": 0.54729,
+  "knob23": 0.2,
+  "knob24": 0.6,
+  "knob25": 0.80587,
+  "knob26": 0.1,
+  "knob27": 0.5,
+  "knob28": 0.0,
+  "knob29": 0.0401,
+  "knob30": 0.0
+ },
+ "beschreibung": {
+  "art": "pad",
+  "unterart": "choir",
+  "charakter": [
+   "evolving",
+   "wide",
+   "bright"
+  ],
+  "genre": [
+   "trance",
+   "progressive"
+  ],
+  "einsatz": [
+   "build",
+   "breakdown"
+  ],
+  "energie": 3,
+  "text": "A swarm of vowel grains: the vowel moves across the table while pitch and pan scatter every grain."
+ },
+ "tags": [
+  "synth-sylphe",
+  "granular"
+ ],
+ "notiz": "Level matched to synth-hydra by render (2026-12-03): about -20 LUFS on the test phrase, output limiter at -1.5 dBFS.",
+ "angelegt": "2026-12-03T00:00:00.000Z",
+ "geaendert": "2026-12-03T00:00:00.000Z"
+}

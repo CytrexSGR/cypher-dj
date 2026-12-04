@@ -305,7 +305,7 @@ endfunction()
 # D1 K1: Quellen des Moduls Arrangement (arrangement.h); die Ziele mit eigener Quellenliste brauchen sie, sobald der Kern
 # das Modul hält (Slice 8). Wächst mit den Slices 4 bis 7.
 # The playback loader is one logical unit of several files; every target that links it takes the whole list.
-set(ARR_WIEDERGABE_QUELLEN src/arr_playback.cpp src/arr_playback_read.cpp src/arr_audio_cache.cpp)
+set(ARR_WIEDERGABE_QUELLEN src/arr_playback.cpp src/arr_playback_read.cpp src/arr_playback_mod.cpp src/arr_playback_vorab.cpp src/arr_audio_cache.cpp)
 set(ARR_QUELLEN src/arrangement.cpp src/arr_voices.cpp src/arr_output.cpp src/arr_notes.cpp src/arr_metronom.cpp
     src/arr_bindung.cpp # Z-plan W2-G1: regler_binden and the generated insert binding (moved out of arr_output.cpp)
     src/arr_mischen_track.cpp src/arr_mischen_groups.cpp src/arr_mischen_returns.cpp # Z-plan W2-K2: the phases of mischen() (moved out of arr_output.cpp)
@@ -327,6 +327,7 @@ set(ARR_QUELLEN src/arrangement.cpp src/arr_voices.cpp src/arr_output.cpp src/ar
     src/arr_warp.cpp    # Paket 1.13 Slice 2: Seite des Arrangements am Warp-Werk (nur die Schnittstelle warp_factory.h, kein Bungee)
     src/zell_map.cpp  # S1b K1: the cell read map (arr_launcher.cpp, and the warp work since K4)
     src/arr_launcher.cpp    # loop deck K2: launcher voices
+    src/arr_mlauncher.cpp   # groove machines K2: the MIDI launcher of the machine tracks
     src/beatfx.cpp          # loop lane strip K3: the beat FX instances of the launcher tracks (the Mixer uses the same class)
     src/midi_stufe.cpp)     # strand 7 task 1.1: the MIDI stage of an instrument track (arp)
 list(APPEND ARR_QUELLEN src/arr_bk_sink.cpp src/arr_kit_sink.cpp src/arr_intern_sink.cpp src/arr_rb_sink.cpp src/arr_instrument_host_sink.cpp

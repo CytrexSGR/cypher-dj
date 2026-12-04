@@ -2,33 +2,34 @@
 // Pure leaf module: no runtime import of model.ts or commands.ts (those import this file), results are { grund, text } /
 // { wo, text } that the callers turn into their own error type. Plan 2026-11-01-baukasten-s17.md.
 
+import { KONSOLE_PLAETZE } from '../graph_platz_table.ts';
+import { INSTRUMENT_STROEME, stromVonKanal } from '../../contract/streams.ts';
+
 export interface BkKanal { id: string; graph: string; regler: number[]; sha256?: string }
 // regler: the kern has <kanal>/bk/1..64 (the restore sends the knobs; a snapshot holds 8..64 numbers, see bkReglerKanonisch);
 // vorgabe: a plain "save sound" captures this channel
 export interface BkKanalDef { id: string; kanal: string; regler: boolean; vorgabe: boolean }
 
-// ONE table for every slice: a new channel, or kern knobs on fx/3 and fx/4, are one row / one flag here.
-// ids carry no "/" because patch paths split on "/" (model.ts ID rule).
-export const BK_KANAELE: readonly BkKanalDef[] = [
-  { id: 'erz2', kanal: 'erz/2', regler: true, vorgabe: true },
-  { id: 'erz3', kanal: 'erz/3', regler: true, vorgabe: true },
-  { id: 'deck1', kanal: 'deck/1', regler: true, vorgabe: true },
-  { id: 'deck2', kanal: 'deck/2', regler: true, vorgabe: true },
-  { id: 'deck3', kanal: 'deck/3', regler: true, vorgabe: true },
-  { id: 'deck4', kanal: 'deck/4', regler: true, vorgabe: true },
-  { id: 'fx3', kanal: 'fx/3', regler: false, vorgabe: false },   // the kern has no fx/N/bk/* knobs yet
-  { id: 'fx4', kanal: 'fx/4', regler: false, vorgabe: false },
-  { id: 'erz5', kanal: 'erz/5', regler: true, vorgabe: false },
-  { id: 'erz6', kanal: 'erz/6', regler: true, vorgabe: false },
-  { id: 'erz7', kanal: 'erz/7', regler: true, vorgabe: false },
-  { id: 'pad1', kanal: 'pad/1', regler: true, vorgabe: false },
-  { id: 'pad2', kanal: 'pad/2', regler: true, vorgabe: false },
-];
+// ONE table for every slice, DERIVED from the graph slot table (graph_platz_table.ts, wave 4 lane A D3): the console slots
+// (deck/1, deck/2, pad/1, pad/2, fx/3, fx/4, master) and the instrument streams (erz/<n>, the page key of the stream).
+// Effect graphs on a stream strip are project inserts, not part of the snapshot.
+// A new slot is one row in the slot table, nothing here. ids carry no "/" because patch paths split on "/" (model.ts ID rule).
+// `vorgabe`: a plain "save sound" captures these channels (the two decks and the two melodic streams); the rest only when named.
+const VORGABE_KANAELE: readonly string[] = ['deck/1', 'deck/2', 'erz/2', 'erz/3'];
+export const BK_KANAELE: readonly BkKanalDef[] = [...KONSOLE_PLAETZE.map((p) => p.id), ...INSTRUMENT_STROEME.map((n) => `erz/${n}`)]
+  .map((kanal) => ({ id: kanal.replace('/', ''), kanal, regler: true, vorgabe: VORGABE_KANAELE.includes(kanal) }));
 export const BK_REGLER_ZAHL = 64;       // knobs per graph (the kern's <kanal>/bk/1..64)
 export const BK_REGLER_MIN = 8;         // shortest stored `regler` array: the pre-32 project format, readable by old builds
 export const BK_VORGABE_WERT = 0.5;
 export const BK_GRAPH_NAME = /^[a-z0-9_-]{1,32}$/;   // = graphs.ts GRAPH_NAME (kern kit_name_ok); a test asserts equality
 const SHA = /^[0-9a-f]{64}$/;
+
+// The core row of knob `n` of a channel. A stream channel is the page alias erz/<m> (ADR 043 point 6): the core only knows strom/<m>/bk/<n>, so a row
+// written or read as erz/<m>/bk/<n> would be refused (unbekannter_regler) or never be seen in the kern mirror. Console channels are their own rows.
+export const bkKernZeile = (kanal: string, n: number): string => {
+  const strom = stromVonKanal(kanal);
+  return `${strom !== null ? `strom/${strom}` : kanal}/bk/${n}`;
+};
 
 export const bkKanalVon = (kanal: string): BkKanalDef | null => BK_KANAELE.find((d) => d.kanal === kanal) ?? null;
 export const bkDefVonId = (id: string): BkKanalDef | null => BK_KANAELE.find((d) => d.id === id) ?? null;

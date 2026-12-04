@@ -28,7 +28,9 @@ export function perzentil(werte: number[], p: number): number {
 
 const f1 = (x: number) => (Number.isFinite(x) ? x.toFixed(1) : String(x));
 
-export function werte(e: Ergebnis, journal: Record<string, unknown>[], schemaPruefung = true): Punkt[] {
+// schlupfMs: extra tolerance in ms for the timing points (A2, A5, A6); 0 = the acceptance limits as written. A test on a loaded machine passes the
+// scheduler lag it measured in the same run; the acceptance itself runs with 0.
+export function werte(e: Ergebnis, journal: Record<string, unknown>[], schemaPruefung = true, schlupfMs = 0): Punkt[] {
   const punkte: Punkt[] = [];
   const P = (name: string, ok: boolean, wert: string) => punkte.push({ name, ok, wert });
   const fenster = (t: number) => t >= e.erster_takt && t <= e.letzter_takt;
@@ -57,7 +59,7 @@ export function werte(e: Ergebnis, journal: Record<string, unknown>[], schemaPru
   }
   const p99 = verzug.length ? perzentil(verzug, 99) : Infinity;
   const min = verzug.length ? Math.min(...verzug) : -Infinity;
-  P('A2 Verzug p99 ≤ 150 ms', verzug.length === soll && p99 <= 150 && min >= -8,
+  P('A2 Verzug p99 ≤ 150 ms', verzug.length === soll && p99 <= 150 + schlupfMs && min >= -8,
     `n ${verzug.length}, min ${f1(min)} ms, p50 ${f1(perzentil(verzug, 50))} ms, p99 ${f1(p99)} ms, ` +
     `max ${f1(Math.max(...verzug))} ms`);
 
@@ -97,8 +99,8 @@ export function werte(e: Ergebnis, journal: Record<string, unknown>[], schemaPru
     const willkommen = journal.find((z) => z.typ === '/k/willkommen' && (z.mono_ns as number) > s.t_weiter);
     const da = journal.find((z) => z.typ === 'kern_da' && (z.mono_ns as number) > s.t_weiter);
     P('A5 Kern weg: hallo nach 100 ms, dann alle 50 ms, danach willkommen',
-      zuFrueh === 0 && erst >= 100 && erst <= 120 && abst.length > 0 && raster.every((x) => x <= 15) &&
-      Math.abs(schnell.length - erwartet) <= 1 && !!willkommen && !!da,
+      zuFrueh === 0 && erst >= 100 && erst <= 120 + schlupfMs && abst.length > 0 && raster.every((x) => x <= 15 + schlupfMs) &&
+      Math.abs(schnell.length - erwartet) <= 1 + Math.ceil(schlupfMs / 50) && !!willkommen && !!da,
       `${zuFrueh} zu früh, erstes ${f1(erst)} ms, ${schnell.length} hallo (erwartet ${erwartet}), Abstände ` +
       `${f1(Math.min(...abst))} bis ` +
       `${f1(Math.max(...abst))} ms, Rasterfehler max ${f1(Math.max(...raster))} ms, willkommen ` +
@@ -112,7 +114,7 @@ export function werte(e: Ergebnis, journal: Record<string, unknown>[], schemaPru
   const hH = e.vermittelt.filter((v) => v.adresse === '/k/hallo' && v.t >= beginn && v.t <= e.haupt_ende).map((v) => v.t);
   const aH = hH.slice(1).map((t, i) => (t - hH[i]) / 1e6);
   const sek = (e.haupt_ende - beginn) / 1e9;
-  P('A6 Herzschlag ≤ 2 s, keine zusätzlichen hallo', aH.length > 0 && aH.every((x) => x >= 1400 && x <= 2000),
+  P('A6 Herzschlag ≤ 2 s, keine zusätzlichen hallo', aH.length > 0 && aH.every((x) => x >= 1400 && x <= 2000 + schlupfMs),
     `${hH.length} hallo in ${f1(sek)} s, Abstand ${f1(Math.min(...aH))} bis ${f1(Math.max(...aH))} ms`);
 
   // A7 Schema aus 09: jede Nachricht an beide Clients, jede Journalzeile

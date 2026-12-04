@@ -1,1 +1,6 @@
-{"schema":1,"name":"wavetable-reese","modell":"lpd8","art":"instrument","graph":"wavetable-reese","eintraege":[]}
+{"schema":1,"name":"wavetable-reese","modell":"lpd8","art":"instrument","graph":"wavetable-reese","eintraege":[],
+"seiten":{"main":[],"mod":[{"regler":"Pad 1","knopf":10,"stufen":4},{"regler":"Pad 2","knopf":12,"stufen":3},{"regler":"Pad 3","knopf":16,"stufen":3}]},
+"programme":[
+{"name":"UNISON \u00b7 FILTER \u00b7 WAVE ENV \u00b7 AMP","seite":"main","eintraege":[]},
+{"name":"WARP / STACK \u00b7 CHAOS \u00b7 SUB \u00b7 PHASE MOD \u00b7 BAND DRIVE","seite":"mod",
+"eintraege":[{"regler":"Pad 1","knopf":10,"stufen":4},{"regler":"Pad 2","knopf":12,"stufen":3},{"regler":"Pad 3","knopf":16,"stufen":3}]}]}

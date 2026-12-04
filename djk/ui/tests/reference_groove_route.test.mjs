@@ -137,7 +137,7 @@ test('groove: one run at a time (beschaeftigt), the lock is free again after the
   let los; const halte = new Promise((r) => { los = r; });
   const g = bau(t, projekt(ordner(t)), { attrappe: attrappe({ halte }) });
   const erste = g.an.groove({ gruppe_id: 'g1' });
-  await new Promise((r) => setTimeout(r, 20));
+  for (let t0 = Date.now(); !g.an.laeuft() && Date.now() - t0 < 30000; ) await new Promise((r) => setTimeout(r, 5));   // the lock is taken once the run has started
   assert.equal(g.an.laeuft(), true);
   assert.deepEqual(await grund(() => g.an.groove({ gruppe_id: 'g1', bass_takte: 1 })), [409, 'beschaeftigt']);
   const [rd, kd] = [datei(path.join(g.d, 'r.wav')), datei(path.join(g.d, 'k.wav'))];

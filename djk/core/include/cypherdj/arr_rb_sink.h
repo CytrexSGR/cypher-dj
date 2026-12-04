@@ -51,6 +51,9 @@ class ArrRbSenke final : public ArrSenke {
 
   int64_t vorhalt() const noexcept override { return 0; }
   void auto_parameter(int spur, int param, float wert) noexcept override;
+  // groove machines K4: a base value of RB_PARAMETER index 0..6 (kit, live command). Kept pending and set on the instrument in the next block() of the track, after the playback's own
+  // parameter values (a changed value in a new snapshot sets all of them first, so a base value sent in the block of the swap survives it).
+  void geraet_wert(int spur, int param, float wert, int64_t ziel) noexcept override;
   void auto_parameter_summand(int spur, int param, float delta) noexcept override;   // 1.12 slice 5: base value (playback value, else RB default) + delta, clamped to 0..1
   // strand 6 task 1.4: a modulator offset for the next block(), added to the value the parameter plays (the lane value, base + summand, or the plain base value), clamped to 0..1 and then
   // applied on the path of a lane value (a modulator that goes away puts the base value back once, like a lane that falls away)
@@ -79,6 +82,7 @@ class ArrRbSenke final : public ArrSenke {
     uint8_t art;   // 0 Note-Ein, 1 Note-Aus, 2 alle aus
     uint8_t ton, vel;
   };
+  static constexpr int RB_BASIS_PARAMS = 7;   // the RB-338 parameters in RB_PARAMETER order (rb_dsp parameter.rs IDS)
   struct Spur {
     CypherRb* h = nullptr;
     Ev ev[ARR_RB_WARTE];
@@ -96,6 +100,8 @@ class ArrRbSenke final : public ArrSenke {
     bool lane_war[ARR_GERAET_PARAMS] = {};   // reported in the block before
     float mod_delta[ARR_GERAET_PARAMS] = {};   // strand 6: modulator offset reported for the next block (mod_summand)
     bool mod_da[ARR_GERAET_PARAMS] = {};
+    float basis_wert[RB_BASIS_PARAMS] = {};   // groove machines K4: base values sent by geraet_wert, set in the next block()
+    bool basis_da[RB_BASIS_PARAMS] = {};
     static_assert(ARR_GERAET_PARAMS == 4, "the initialiser below lists four values");
     float angewendet[ARR_GERAET_PARAMS] = {NAN_WERT, NAN_WERT, NAN_WERT, NAN_WERT};
   };

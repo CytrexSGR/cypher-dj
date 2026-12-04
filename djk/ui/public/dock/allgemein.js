@@ -127,6 +127,14 @@ export function allgemeineKarte(werk, karte, karten = new Map()) {
     zeile.append(gruppe);
   } else if (karte.knoepfe.length) zeile.append(knoepfe);
   if (karte.meter) zeile.append(meterEl(karte.meter));
+  let grBalken = null;   // a gain reduction reading next to the meter (the live MASTER card: the limiter)
+  if (karte.grMeter) {
+    grBalken = mk('div', 'meter senkrecht w-karte-gr');
+    grBalken.setAttribute('data-gr', karte.grMeter.teil);
+    grBalken.title = karte.grMeter.titel ?? '';
+    grBalken.append(document.createElement('i'));
+    zeile.append(grBalken);
+  }
   if (karte.pegelText) { const p = mk('span', 'w-karte-pegel'); p.setAttribute('data-fxpegel', id); zeile.append(p); }
   if (zeile.firstChild) e.append(zeile);
 
@@ -154,6 +162,13 @@ export function allgemeineKarte(werk, karte, karten = new Map()) {
         if (da && Math.abs(db) >= 0.05) titel = `${titel} · GR ${Math.abs(db).toFixed(1)} dB`;
       }
       if (c.b.title !== titel) c.b.title = titel;
+    }
+    if (grBalken && k.grMeter) {
+      const db = aktionen.gr?.(id, k.grMeter.teil);
+      const da = typeof db === 'number' && Number.isFinite(db);
+      grBalken.firstChild.style.height = `${da ? Math.min(100, Math.max(0, (Math.abs(db) / k.grMeter.skala) * 100)) : 0}%`;
+      const titel = da && Math.abs(db) >= 0.05 ? `${k.grMeter.titel} · GR ${Math.abs(db).toFixed(1)} dB` : (k.grMeter.titel ?? '');
+      if (grBalken.title !== titel) grBalken.title = titel;
     }
     if (unter && k.untertitelArt === 'inhalt' && unter.textContent !== k.untertitel) { unter.textContent = k.untertitel; unter.title = k.untertitel; }
     if (was && k.inhalt) {

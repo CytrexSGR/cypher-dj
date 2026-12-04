@@ -1,7 +1,7 @@
 // Effekt-Sektion (Plan 2026-10-11-effekt-sektion.md): reine Rechenteile, ohne DOM (getestet in tests/effects.test.mjs).
 import { CONTAINER, STROEME, fxIndex, stromKanal, stromVonKanal, platzVonPfad } from './kanaele.js';
 import { typVon, gruppeVon as platzGruppeVon } from './slots.js';
-import { GRAPH_KATEGORIEN, gruppenVon, gruppeVon, mitNeben, ohneVerborgene, sortiere } from './instrument_groups.js';
+import { GRAPH_KATEGORIEN, stufenGruppen, stufenGruppeVon, mitNeben, ohneVerborgene, sortiere } from './instrument_groups.js';
 
 // Startpunkte wie die Presets des VST3 (djk/instruments/comp/presets/presets.json). Der Sidechain heißt im Kern komp/sc
 // (0 = own signal, 1..4 = the containers A..D, the contract range 0..4); „Kick Sidechain“ hört auf den Container, der den Kick spielt
@@ -149,13 +149,6 @@ export function lernKnopfHtml(pfad, zuordnung, lage) {
   }
   return `<span class="lern-zeile">${h}</span>`;
 }
-/** S14: markup of the SEND RETURNS block (the effect graph pickers and the graph knobs of fx/3, fx/4); app.js only inserts it.
- *  Each row carries data-kanal for the knob binding, a picker place for graphWahlHtml and an empty .bkliste that bindeBkKnobs fills. */
-export function sendRueckHtml(kanaele = ['fx/3', 'fx/4']) {
-  return '<span class="bildtitel">SEND RETURNS <b>graph picker and knobs per return</b></span>'
-    + kanaele.map((k) => `<div class="sendzeile" data-kanal="${htmlText(k)}"><span>${k === 'fx/3' ? 'RETURN 3' : 'RETURN 4'}</span>`
-      + `<div class="graphplatz" data-graphplatz="${htmlText(k)}"></div><div class="bkliste"></div></div>`).join('');
-}
 /** S12/S18: graph picker. Instruments go on the instrument streams erz/2, erz/3, erz/5..7 and erz/9, erz/10 (stream 1 is a drum kit, erz/4 the production,
  *  erz/8 unused); effects go on the four container strips (deck/1|2, pad/1|2: pad/1 and pad/2 are the strips of places C and D) and on the send returns.
  *  The instrument keys are bound to contract/streams.ts by tests/effekte.test.mjs. */
@@ -185,13 +178,13 @@ export function graphWahlOptionen(kanal, graphen, geladenName, host) {
   const inst = art === 'instrument';
   const leer = GRAPH_HOST_KANAELE.includes(kanal) ? { wert: '', text: host || 'Surge XT', gewaehlt: gewaehlt === '', host: true } : { wert: '', text: inst ? 'Off' : '—', gewaehlt: gewaehlt === '' };
   // kategorie and prinzip stay as the file gave them (possibly absent or unknown): gruppeVon decides the group, so no graph drops out of a picker
-  const aus = [leer, ...eintraege.map((g) => ({ wert: g.name, text: g.name, gewaehlt: g.name === gewaehlt, ...(inst ? { kategorie: g.kategorie || 'sonst', ...(g.prinzip ? { prinzip: g.prinzip } : {}), ...(g.text ? { beschreibung: g.text } : {}) } : {}) }))];
+  const aus = [leer, ...eintraege.map((g) => ({ wert: g.name, text: g.name, gewaehlt: g.name === gewaehlt, ...(inst ? { kategorie: g.kategorie || 'sonst', ...(g.prinzip ? { prinzip: g.prinzip } : {}), ...(g.stufe ? { stufe: g.stufe } : {}), ...(g.text ? { beschreibung: g.text } : {}) } : {}) }))];
   if (gewaehlt !== '' && !namen.includes(gewaehlt)) aus.push({ wert: gewaehlt, text: gewaehlt, gewaehlt: true, ...(inst ? { kategorie: 'sonst' } : {}) });   // loaded but not in the list: do not lie
   return aus;
 }
 const optionHtml = (x) => `<option value="${htmlText(x.wert)}"${x.gewaehlt ? ' selected' : ''}>${htmlText(x.text)}</option>`;
 /** The group of an option on an axis; the empty entry belongs to no group but the host one (the host plays erz/2 and erz/3 while nothing is loaded). */
-const optionsGruppe = (x, achse) => (x.wert === '' ? (x.host ? 'host' : null) : gruppeVon(x, achse));
+const optionsGruppe = (x, achse) => (x.wert === '' ? (x.host ? 'host' : null) : stufenGruppeVon(x, achse));
 /** The single picker (effects, strips, send returns, detail): effects flat, instruments grouped with <optgroup> by the page-wide axis (`achse`, 'prinzip' = synthesis type
  *  by default, or 'rolle'); the empty entry stays first and ungrouped. The text of an instrument is its name plus the short name of the other axis. */
 export function graphWahlHtml(kanal, graphen, geladenName, host, achse = 'prinzip') {
@@ -201,8 +194,8 @@ export function graphWahlHtml(kanal, graphen, geladenName, host, achse = 'prinzi
   if (GRAPH_KANAL_ART[kanal] === 'instrument') {
     inhalt = optionHtml(o[0]);
     const rest = sortiere(o.slice(1).map((x) => ({ ...x, name: x.wert })), achse);
-    for (const k of gruppenVon(achse)) {
-      const in_ = rest.filter((x) => gruppeVon(x, achse) === k.id);
+    for (const k of stufenGruppen(achse, rest)) {
+      const in_ = rest.filter((x) => stufenGruppeVon(x, achse) === k.id);
       if (in_.length) inhalt += `<optgroup label="${htmlText(k.name)}">${in_.map((x) => optionHtml({ ...x, text: mitNeben(x.text, x, achse) })).join('')}</optgroup>`;
     }
   } else inhalt = o.map(optionHtml).join('');
@@ -212,9 +205,9 @@ export function graphWahlHtml(kanal, graphen, geladenName, host, achse = 'prinzi
  *  else host (erz/2, erz/3 with the host playing), else the first. */
 export function instrumentKategorien(kanal, graphen, geladenName, kat, achse = 'prinzip') {
   const o = graphWahlOptionen(kanal, graphen, geladenName);
-  const ids = gruppenVon(achse).map((k) => k.id).filter((id) => o.some((x) => optionsGruppe(x, achse) === id));
+  const ids = stufenGruppen(achse, o).map((k) => k.id).filter((id) => o.some((x) => optionsGruppe(x, achse) === id));
   const geladen = o.find((x) => x.gewaehlt && x.wert !== '');
-  const gew = ids.includes(kat) ? kat : geladen ? gruppeVon(geladen, achse) : ids.includes('host') && (geladenName ?? '') === '' ? 'host' : ids[0];
+  const gew = ids.includes(kat) ? kat : geladen ? stufenGruppeVon(geladen, achse) : ids.includes('host') && (geladenName ?? '') === '' ? 'host' : ids[0];
   return { ids, gewaehlt: gew };
 }
 /** The TYPE / ROLE buttons in front of the group select of a channel: which grouping the pickers use (one page-wide choice). */
@@ -230,10 +223,10 @@ export function instrumentWahlHtml(kanal, graphen, geladenName, host, kat, achse
   const { ids, gewaehlt: gk } = instrumentKategorien(kanal, graphen, geladenName, kat, achse);
   const hostKanal = GRAPH_HOST_KANAELE.includes(kanal);
   const inKat = [...o.filter((x) => x.wert === '' && (hostKanal ? gk === 'host' : true)),
-    ...sortiere(o.filter((x) => x.wert !== '' && gruppeVon(x, achse) === gk).map((x) => ({ ...x, name: x.wert })), achse).map((x) => ({ ...x, text: mitNeben(x.text, x, achse) }))];
+    ...sortiere(o.filter((x) => x.wert !== '' && stufenGruppeVon(x, achse) === gk).map((x) => ({ ...x, name: x.wert })), achse).map((x) => ({ ...x, text: mitNeben(x.text, x, achse) }))];
   const aktiv = inKat.find((x) => x.gewaehlt);
   const katSel = `<select class="graphkat" data-graphkat="${htmlText(kanal)}" aria-label="Instrument group on ${htmlText(kanal)}" title="Group">`
-    + ids.map((id) => `<option value="${htmlText(id)}"${id === gk ? ' selected' : ''}>${htmlText(gruppenVon(achse).find((k) => k.id === id)?.name ?? 'Other')}</option>`).join('') + '</select>';
+    + ids.map((id) => `<option value="${htmlText(id)}"${id === gk ? ' selected' : ''}>${htmlText(stufenGruppen(achse, o).find((k) => k.id === id)?.name ?? 'Other')}</option>`).join('') + '</select>';
   const instSel = `<select class="graphwahl" data-graphwahl="${htmlText(kanal)}" aria-label="Instrument on ${htmlText(kanal)}" title="Instrument">`
     + (aktiv ? '' : '<option value="" disabled selected hidden>Choose…</option>')
     + inKat.map(optionHtml).join('') + '</select>';
@@ -475,32 +468,11 @@ export function busStreifenHtml(k, name) {
     + `<span class="lim-grund" data-lim-grund>${LIMITER_GRUND}</span></div>`
     + werkzeugStreifenHtml(k, name, ['util']) + '</div>';
 }
-/** The MASTER panel in signal order, as the core runs it (mixer.cpp: master insert graph on the sum, then the master FX, the sum compressor GLUE
- *  `master/kleber`, `master/pegel`, the master limiter): INSERT (graph picker and the knobs master/bk/1..64, one `.sendzeile` row like the send returns),
- *  GLUE (the same knob and path as the mixer MASTER strip; both are bound by bindeKnoepfe and follow the same state echo) and LIMITER (read-only meter of
- *  the gain reduction of the master limiter, `limiter_db` of /zustand/arr, see masterLimiterLesung). */
-export function masterPanelHtml() {
-  const glied = (n, titel, inhalt) => `<div class="fx-glied fx-glied-${n}"><span class="fx-glied-titel">${titel}</span>${inhalt}</div>`;
-  return '<div class="fxkette">'
-    + glied('insert', 'INSERT', '<div class="sendzeile masterzeile" data-kanal="master"><div class="graphplatz" data-graphplatz="master"></div><div class="bkliste"></div></div>')
-    + '<i class="fx-pfeil" aria-hidden="true">›</i>'
-    + glied('glue', 'GLUE', '<div class="summe glue"><div class="knopf regler" data-griff="kleber" data-pfad="master/kleber" role="slider" tabindex="0" aria-label="Master glue compressor">'
-      + '<svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg></div>'
-      + '<div class="glutext"><span>GLUE</span><output data-wert="master/kleber">–</output></div></div>')
-    + '<i class="fx-pfeil" aria-hidden="true">›</i>'
-    + glied('limiter', 'LIMITER', busMesser('master', 'limiter_db', 'GR', 'Gain reduction of the master limiter (after master level)')) + '</div>';
-}
 /** The gain reduction of the master limiter in dB (>= 0) from a /zustand/arr event: its field `limiter_db` is <= 0 (the core holds it for 0.5 s after the last
  *  intervention); null when the field is missing or not a number (an older core): never a reading from a value that does not exist. */
 export function masterLimiterLesung(arr) {
   const w = arr?.limiter_db;
   return typeof w === 'number' && Number.isFinite(w) ? Math.max(0, -w) : null;
-}
-/** The whole BUS panel: a header that folds it, and four strips. */
-export function busPanelHtml() {
-  return '<div class="buskopf"><button class="bus-panel-knopf" aria-expanded="true" title="Show or hide the bus tools">BUS ▾</button>'
-    + '<span class="klein">multiband · limiter · utility per bus</span></div>'
-    + `<div class="busreihe">${BUS_KANAELE.map((k, i) => busStreifenHtml(k, `BUS ${i + 1}`)).join('')}</div>`;
 }
 
 // Meters: /zustand/mix ,sfffff (kanal, gate_db, mb_tief_db, mb_mitte_db, mb_hoch_db, lim_db; reductions >= 0, 10 Hz, only for channels where a

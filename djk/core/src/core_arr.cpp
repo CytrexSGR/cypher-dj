@@ -231,6 +231,9 @@ void Kern::einsortieren_arr(const Befehl& c, double beat0) {
     case Befehl::ARR_ZELLE_STOPP:
       zelle_befehl(c, beat0);
       return;
+    case Befehl::ARR_GERAET_WERT:   // groove machines K4 (§4.11 /k/arr/geraet_wert)
+      geraet_wert_befehl(c, beat0);
+      return;
     default:
       return;
   }
@@ -777,6 +780,19 @@ void Kern::ins_host_zustand(int64_t n0, int n) {
 
 namespace cdj {
 
+// The one mapping from the launcher's refusal to the receipt-6 reason, shared by the cell launch and the machine value. Calls ab(reason) and returns true on a refusal, false when accepted.
+template <class Ab>
+static bool launch_grund_ab(LaunchGrund g, Ab&& ab) {
+  switch (g) {
+    case LaunchGrund::ok: return false;
+    case LaunchGrund::zelle_leer: ab("zelle_leer"); return true;
+    case LaunchGrund::spur_bereich: ab("spur_bereich"); return true;
+    case LaunchGrund::ausserhalb_bereich: ab("ausserhalb_bereich"); return true;
+    case LaunchGrund::nicht_geladen: ab("nicht_geladen"); return true;
+  }
+  return false;
+}
+
 // Loop deck K6 (§4.11 /k/arr/zelle_start, /k/arr/zelle_stopp). Callback thread, no allocation. The net thread checked the track id length and the source; here: ki_gestoppt first (as the other /k/arr/* cases),
 // then the launcher's own checks. The refusal reasons are the launcher's (spur_bereich, zelle_leer, ausserhalb_bereich, nicht_geladen). An accepted command is answered 1 now; the launcher answers 3, 5 or 7 later
 // (zelle_quittungen), and the table keeps the source of the id until then.
@@ -786,25 +802,31 @@ void Kern::zelle_befehl(const Befehl& c, double beat0) {
   if (cypher && sw_->ki_gestoppt()) return ab("ki_gestoppt");
   const size_t n = strnlen(c.pfad, sizeof c.pfad);
   const uint64_t kennung = arr_id(c.pfad, n);
+  // A slot for the source of this id comes first, before the launcher takes the command: no slot free means the receipts waiting in the launcher are delivered now (they free their slots), so a receipt
+  // never meets a lost source. Still none: more launches pending than the table holds, the command is refused and nothing was started.
+  int frei = -1;
+  for (int pass = 0; pass < 2 && frei < 0; ++pass) {
+    for (int i = 0; i < ZELLE_QUELLEN && frei < 0; ++i)
+      if (zelle_quelle_[i].id == 0) frei = i;
+    if (frei < 0 && pass == 0) zelle_quittungen(plan_.karte());
+  }
+  if (frei < 0) return ab("spur_bereich");
   const LaunchGrund g = c.art == Befehl::ARR_ZELLE_START ? arr_->launch_start(kennung, c.nr, c.ab_beat, c.wert_beats, c.id, cypher)
                                                          : arr_->launch_stopp(kennung, c.ab_beat, c.id, cypher);
-  switch (g) {
-    case LaunchGrund::ok: break;
-    case LaunchGrund::zelle_leer: return ab("zelle_leer");
-    case LaunchGrund::spur_bereich: return ab("spur_bereich");
-    case LaunchGrund::ausserhalb_bereich: return ab("ausserhalb_bereich");
-    case LaunchGrund::nicht_geladen: return ab("nicht_geladen");
-  }
-  int frei = -1;   // a free slot, else the next in turn (more outstanding launches than slots cannot happen: the launcher keeps one per track)
-  for (int i = 0; i < ZELLE_QUELLEN && frei < 0; ++i)
-    if (zelle_quelle_[i].id == 0) frei = i;
-  if (frei < 0) {
-    frei = zelle_quelle_n_;
-    zelle_quelle_n_ = (zelle_quelle_n_ + 1) % ZELLE_QUELLEN;
-  }
+  if (launch_grund_ab(g, ab)) return;
   ZelleQuelle& ziel = zelle_quelle_[frei];
   ziel.id = c.id;
   std::memcpy(ziel.quelle, c.quelle, sizeof ziel.quelle);
+  quittung(c.id, c.quelle, 1, sample_, beat0);
+}
+
+// Groove machines K4 (§4.11 /k/arr/geraet_wert). Callback thread, no allocation. Receipt 1 when the value is recorded (it reaches the sink at the start of the next block), else 6 with the launcher's reason;
+// ki_gestoppt comes first like in every /k/arr/* case. No receipt 3 and no event.
+void Kern::geraet_wert_befehl(const Befehl& c, double beat0) {
+  auto ab = [&](const char* grund) { quittung(c.id, c.quelle, 6, sample_, beat0, grund); };
+  if (ist_cypher(c.quelle) && sw_->ki_gestoppt()) return ab("ki_gestoppt");
+  const size_t n = strnlen(c.pfad, sizeof c.pfad);
+  if (launch_grund_ab(arr_->geraet_wert_live(arr_id(c.pfad, n), c.nr, c.wert), ab)) return;
   quittung(c.id, c.quelle, 1, sample_, beat0);
 }
 
@@ -832,7 +854,7 @@ void Kern::zelle_quittungen(const Karte& k) {
 // Loop deck K6 (§5.13 /zustand/zelle): one event per deck track whose state differs from the last one sent (a new track, a changed cell, pending launch or orphan flag), and every entry again at 2 Hz (the block
 // that holds a multiple of 24000 samples), like /zustand/warp. A track that left the list (snapshot swap) is sent once more as silent. The state is read after the cycle's commands, so a command shows in the same cycle.
 void Kern::zelle_zustand(int64_t n0, int n) {
-  const int anzahl = arr_->launch_stand(zelle_stand_, ARR_SPUREN);
+  const int anzahl = arr_->launch_stand(zelle_stand_, ZELLE_STAND_MAX);
   const bool takt = (n0 + 24000 - 1) / 24000 * 24000 < n0 + n;
   auto senden = [&](const char* text, int zelle, int verwaist, double ab, double versatz, int wartend, double wartend_ab) {
     Ereignis e{};
@@ -848,7 +870,7 @@ void Kern::zelle_zustand(int64_t n0, int n) {
     e.verloren = static_cast<int64_t>(arr_->launch_meldungen_verloren());
     melde(e);
   };
-  ZelleGemeldet neu[ARR_SPUREN];
+  ZelleGemeldet* const neu = zelle_neu_;
   for (int i = 0; i < anzahl; ++i) {
     const LaunchStand& s = zelle_stand_[i];
     ZelleGemeldet& g = neu[i];

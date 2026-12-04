@@ -2,6 +2,7 @@
 // row plays pad 1), RENAME, DUPLICATE, DELETE, EXPORT (a plain download link), IMPORT KIT (a kit zip as a raw body) and NEW KIT FROM FOLDER.
 // A route that answers 404 gives the honest state "not available in this build yet" and no key; nothing is faked.
 import { baueAbschnitt, holeAbschnitt } from './abschnitt.js';
+import { bestaetige } from '../dock/bestaetigen.js';
 import { routeFuerDatei, echterSender } from './einwurf.js';
 
 export const NICHT_DA = 'Not available in this build yet';
@@ -32,12 +33,12 @@ const aktion = async (host, weg, body) => {
 };
 export const benenneKitUm = (host, k, neu) => aktion(host, '/kits/umbenennen', { name: k.name, neu, quelle: k.quelle });
 export const dupliziereKit = (host, k) => aktion(host, '/kits/kopie', { name: k.name, quelle: k.quelle });
-export async function loescheKit(host, k, frage = (t) => globalThis.confirm?.(t) ?? false) {
-  if (!frage(`Move the kit ${k.name} to the bin?`)) return { status: 'abgebrochen' };
+export async function loescheKit(host, k, frage = (t) => bestaetige(t, { ok: 'MOVE' })) {
+  if (!(await frage(`Move the kit ${k.name} to the bin?`))) return { status: 'abgebrochen' };
   const r = await host.holeJson('/kits/loeschen', { name: k.name, quelle: k.quelle });
   if (r.status === 404 && !(r.j?.grund ?? r.j?.fehler)) return { status: 'nicht_da' };
   if (r.status === 409 && (r.j?.grund ?? r.j?.fehler) === 'kit_in_benutzung') {   // a project uses it: one more question, then the same delete with `trotzdem`
-    if (!frage(`A project uses the kit ${k.name}. Move it to the bin anyway?`)) return { status: 'abgebrochen' };
+    if (!(await frage(`A project uses the kit ${k.name}. Move it to the bin anyway?`))) return { status: 'abgebrochen' };
     return aktion(host, '/kits/loeschen', { name: k.name, quelle: k.quelle, trotzdem: true });
   }
   if (!ok2(r) || r.j?.ok === false) { const text = FEHLER(r); host.melde(text, true); return { status: 'fehler', text }; }

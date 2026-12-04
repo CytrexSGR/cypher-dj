@@ -3,6 +3,9 @@
 //! des vorigen Samples; nur über eine solche Kante darf ein Kreis entstehen (Spec E1). Ein Eingang ohne Kante liest den
 //! gleichnamigen festen Wert des Knotens, fehlt der, 0.
 //!
+//! Neu in /3: the optional top-level `modulation` array (the modulation matrix, `modmatrix.rs`): slots {quelle, ziel, tiefe,
+//! polaritaet, via, via_tiefe, kurve, glatt, ebene, rate, bypass}. A graph without `modulation` is byte-identical to /2.
+//!
 //! Neu in /2: `makros` (wiederverwendbare Teilgraphen, Spec E24; ein Knoten `"art": "makro:<name>"` setzt eines ein) und
 //! `regler_namen` ({"1": "Cutoff", …}, nur zur Anzeige; der Klang hängt nicht daran).
 use serde::Deserialize;
@@ -10,7 +13,7 @@ use std::collections::BTreeMap;
 
 pub const FORMAT: &str = "baukasten/2";
 /// Formate, die `uebersetze` annimmt
-pub const FORMATE: [&str; 2] = ["baukasten/1", "baukasten/2"];
+pub const FORMATE: [&str; 3] = ["baukasten/1", "baukasten/2", "baukasten/3"];
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -26,6 +29,46 @@ pub struct Graph {
     pub makros: BTreeMap<String, Makro>,
     #[serde(default)]
     pub regler_namen: BTreeMap<String, String>,
+    /// Modulation matrix (format /3): slots from sources to modulatable inputs, see `modmatrix.rs`. Empty = none.
+    #[serde(default)]
+    pub modulation: Vec<ModSlot>,
+}
+
+/// One slot of the modulation matrix. Only `quelle`, `ziel` and `tiefe` are required; the text fields are checked by
+/// `modmatrix::pruefe_slots` (unknown words are load errors, never silently defaulted).
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ModSlot {
+    /// `block.port` of an output, `regler:k1`..`regler:k64`, or `note.velocity` / `note.gate` / `note.hz`
+    pub quelle: String,
+    /// `block.port` of a modulatable input (see `modmatrix::ZIELE`)
+    pub ziel: String,
+    /// -1..1, share of the declared range of the target
+    pub tiefe: f32,
+    /// `bipolar` (default), `unipolar`, `invertiert`
+    #[serde(default)]
+    pub polaritaet: Option<String>,
+    /// second source that scales the depth
+    #[serde(default)]
+    pub via: Option<String>,
+    /// 0..1, how much `via` scales the depth (default 1)
+    #[serde(default)]
+    pub via_tiefe: Option<f32>,
+    /// `linear` (default), `exp`, `log`, `s`
+    #[serde(default)]
+    pub kurve: Option<String>,
+    /// depth smoothing in ms, 0..100 (default 5)
+    #[serde(default)]
+    pub glatt: Option<f32>,
+    /// `stimme` (default) or `szene`
+    #[serde(default)]
+    pub ebene: Option<String>,
+    /// `block` (default) or `audio`
+    #[serde(default)]
+    pub rate: Option<String>,
+    /// 1 = slot is silent but kept (default 0)
+    #[serde(default)]
+    pub bypass: Option<u8>,
 }
 
 fn acht() -> usize { 8 }
@@ -69,6 +112,10 @@ pub struct Knoten {
     /// Default pins of a `matrix` node: `[satz, zeile, spalte, wert]`, at most 512 (`matrix::pruefe_stifte`). Optional.
     #[serde(default)]
     pub stifte: Option<Vec<[f32; 4]>>,
+    /// List of PHXP files of a `phoenix` node, 1..=8 file names under the sample root. Not a scalar, so it is a named field like
+    /// `datei`; checked in `uebersetzen`.
+    #[serde(default)]
+    pub dateien: Option<Vec<String>>,
 }
 
 /// One slot of a `paula` bank. `datei` is a raw stereo float32 file under the sample root (like the sampler's); `grund` is its

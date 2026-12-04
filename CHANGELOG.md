@@ -3,6 +3,141 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-04, thirty-sixth update (source only, no new package)
+
+Two days of work, grouped by what you notice. Several parts are built and measured but nobody has heard them yet;
+the closing paragraph says which.
+
+**Live**
+- A DJ place can be a groove machine (MACHINE next to EMPTY, TRACK, STRUDEL, SEQ, LOOPS and STEMS). It shows an
+  RB-338 with two units, a TAKT-16 with sixteen tracks, or a free box of 1 to 16 tracks, each an RB-338 voice or a
+  Cypher Modular instrument. The TAKT-16 face has trig keys, a track bank and its own parameter pages.
+- In the machine: REC records what you tap on the trig keys, ODUB or REPL sets overdub or replace, UNDO PASS takes
+  the newest pass back, and CHAIN, COPY and CLEAR work per track. SAVE BOX keeps a whole machine with its patterns
+  and strips; the browser section BOXES lists saved boxes and loads them onto a place.
+- Keys of a MIDI keyboard can play and record into the selected machine track; an RB-338 unit that the keys drive
+  carries a KEYS badge.
+- Large Strudel view: the button next to the Strudel place (Esc closes) opens one column per stream with an
+  editor, a state word, PLAY and an event strip. PLAY ALL CHANGED sends every changed pattern together and all of
+  them land on the same bar. If one pattern is broken, nothing changes and the message names the stream. A stream
+  that plays a sample kit lists the kit's sound names as chips under the editor (a click inserts the name), and
+  every stream lists its saved patterns.
+- A SEQ deck has a LOOP row with the keys 1 to 4: it renders one pass of the playing patterns into a loop cell. An
+  empty pattern, a pattern on a host instrument (frozen or not) and a cell over 60 s are refused. The Strudel sum
+  recording takes the same row and records whole bars.
+- The live dock cards show up to eight front knobs for RB-338, Cypher Modular and Surge XT instruments in the host
+  (a Surge card has eight macro knobs), and the MASTER card is filled. Questions in the dock and in the page modules
+  (delete, replace, discard) use one dialog drawn by the page instead of the browser's own.
+
+**Sound**
+- Hydra is a new instrument on a six-operator FM block, with eight voices: the 32 classic DX7 algorithms next to
+  the 16 earlier ones, a global feedback knob, an envelope on every operator, a fixed frequency on operators 1 to
+  5, feedback on operators 1 to 4 and a stereo stage. Operator waveforms and key scaling exist in the block but
+  have no knob yet. 16 factory presets. The 32 DX7 routing tables are generated from the MIT licensed algorithm
+  table of the Plaits source; the source file of the table says so.
+- Sylphe is a new granular instrument: a grain cloud from a sample file, the vowel wavetable or noise, pitch moves
+  read from a band-limited copy, output stage with DC removal and mono bass. It plays the shipped starter sample;
+  there is no live input. 10 presets.
+- Phoenix plays a sound that was analysed into partials and shaped noise: key pitch, freeze or run, morph between
+  two sounds, 16 knobs, 5 presets. Four factory sounds made from our own instruments ship with it.
+- The TAKT voice runs as one native block (`takt`). It renders bit for bit like the 321-node graph it was derived from
+  (a frozen test reference) and costs about a quarter of the processor time in the render lane.
+- New effects: Cypher EQ 4 and EQ Pult (a four-band `eq` block: bell, shelves, notch, high-pass, low-pass with 12 to
+  48 dB per octave, no latency), MicroPitch, Harmonizer and Shimmer (a real-time pitch shifter, block `tonhoehe`;
+  it adds latency), FDN reverb, MultiTap (up to 64 taps), Federtank (spring tank), Width,
+  Kennlinie (a signed dynamics curve, bit-exact at 0) and Reverse. With Hydra, Sylphe, Phoenix and the TAKT voice
+  that is 15 new devices and 371 factory presets (311 before).
+- Cypher Modular has 72 block types (62 before). `fm` takes its algorithm through a port; a graph may carry a
+  modulation matrix (format `baukasten/3`): a source (LFO output, knob, velocity, gate or pitch) moves a block input
+  with depth, polarity, curve and smoothing. In PRODUCTION the MOD button opens it for a track.
+- Sampler: the instrument shelf has KEY XFADE (0 to 24 keys), VEL XFADE and REL HOLD (0 to 60 s); a change reloads a
+  track that plays the instrument. The engine had the cross-fades since the twelfth update, the controls are new.
+  SFZ import and export (`POST /sampler/instrument/sfz`, hand actions `sfz_import` and `sfz_export`) read headers,
+  inheritance, includes and loop modes; the cross-fades travel as `cypherdj_*` opcodes. No screen for it yet.
+- The instrument pickers list the group Flagship first (ten instruments); the other groups follow as Simple groups.
+
+**Production**
+- `+ MACHINE` opens a dialog that writes a chain of pattern numbers (up to 64) or a run from the launch history of a
+  live place into the arrangement, as one undo step. A machine can also go to the studio as a module.
+- A project holds up to 32 Cypher Modular instrument tracks (16 before). The strip of a machine keeps its level when
+  DIST is on.
+- FIND SOUND can walk a build path: PATH and a KICK track, then PICK leads from station to station through the ten
+  stations of the shipped dub chord path; NEXT STATION shows up only after a station was skipped. BACK takes one
+  step and removes what the station added; the family tree shows the picks. A station that cannot be rendered is
+  skipped; a module with a groove machine is refused.
+- In the cut view PHOENIX analyses the whole cut and builds a Phoenix device from it; PUT ON A TRACK adds the track.
+  It is refused when 99 sounds already sit under one name or an analysis is running.
+
+**Controllers**
+- A sustain pedal (CC 64) holds released keys on every instrument kind. The pitch wheel bends by 2 semitones with a
+  5 ms glide (host plugins keep their own range); the mod wheel is the `mod` output of the `note` block.
+- The learn window can assign a control to hot cue, loop (4 beats), jump (4 beats) and the blend of a stem. A block
+  Controller macros lets one knob move up to 8 targets, each reversible; a rack macro can be learned to a knob.
+- A controller can follow the card in front in the dock: an effect stage, a group, a return, the master, and the
+  FX3, FX4 and MASTER cards of the live dock. The card carries a CTL badge, FOLLOW puts its front knobs on the
+  device, SAVE FOR keeps a layout per effect kind. What FOLLOW put on the knobs is taken away when the next card
+  comes in front, also after a restart of the page server; a hand-learned assignment stays. This is early, see
+  below.
+- The LPD8 has factory layouts for six synths (Mono, Poly, Neuro and three wavetable synths): the pads step the
+  choice fields like the Launch Control 3 buttons, eight knobs stay free. The pads work in all four LPD8 programs.
+- The Maschine MK2 starts in a groove mode: pads play the tracks of the focused machine, STEP toggles steps, the
+  displays show box, tracks and the selected pattern, and CONTROL returns to the Cypher Modular desk.
+
+**Agents**
+- 131 tools (126 before). New: `maschine` (22 actions for the groove machines), `weiter` (one move of a set: picks
+  the next track that fits, loads it on a free closed deck, starts it on the next bar, listens for four bars, sets
+  the trim), `modulation`, `graph_plaetze` and `graph_studio`. `loopdeck` takes `{von_seq: 1..4}`.
+- `klang_runde start` takes a build path (`bauweg`), a station and a `kick_id`. About two dozen new refusal reasons.
+- The six agent skills that ship with the tool server were revised against the tools as they are today: wrong and
+  stale statements are fixed, notes an agent wrote while playing were taken over, and new references cover the
+  groove machines, the further streams, sampler work and the sound round. Their descriptions say where one skill
+  ends and the next begins.
+- Tool texts and schemas that contradicted the code are aligned (`rec`, `box`, `regler`, `fx`, `maschine`,
+  `proj_muster`, `proj_stems`).
+
+**Install**
+- `djk-start` installs the four Phoenix factory sounds; `djk-doctor` says that stem separation needs a GPU and is
+  refused without one, while analysis runs on the CPU.
+
+**Fixes**
+- Freeze stop, bounce and export wait up to 4 s for the core's answer (0.4 s before), so a loaded machine no longer
+  reports them as not answering. A held Enter key no longer confirms a dock dialog. A deck jump reports `bewegt`.
+- A stop of the page server during a freeze ends the freeze at once instead of holding the stop for up to 4 s.
+- A refused Strudel pattern answers in English (`Line 2: ...`).
+- UNDO PASS of a machine still works after the recording ended. In FIND SOUND a skipped station stays skipped
+  after a restart, and a station whose analysis failed once is offered again.
+- A generated Phoenix device shows its own name with up to 32 characters (12 before), and the analysis no longer
+  raises a nearly silent source without limit (40 dB at most).
+- PRODUCTION: a return card has a delete control that asks first, an effect card keeps its Mix knob, and the tiles
+  of a machine read T1 to T16.
+- A test instance gets the reverb impulse responses, and `djk-start --instanz <i> --geraete-erneuern` refreshes
+  the shipped device files in the instance's own folder.
+
+Checked: the full test run is green on this state (19217 tests). Seen in the running studio: the Phoenix files
+installed at the restart, the kit target of the drum stream, and a broken pattern refused with its English
+sentence while nothing changed. Seen on a test instance only: the machine place with the TAKT-16 face and its
+sixteen tiles, a free box with an RB-338 and two Cypher Modular instruments, the SEQ export (an empty pattern
+refused, a one-bar Strudel pattern landing in a loop cell), the large Strudel view (three columns of equal width,
+kit chips, three PLAYs landing on one bar, ten of ten equal in a probe), the dock cards, the FIND SOUND path (a
+real round; BACK and the refusal `bauweg_passt_nicht` were not seen after their fixes), the learn page targets and
+macros (injected MIDI, no real device) and the dock follow with a virtual LPD8 (focus, rows, values written to the
+project, a removed card, a saved layout per effect kind). The last round of follow fixes (what a restart of the
+page server leaves on the knobs, the badge on the live cards, no card changing its size, the pads in LPD8 programs
+2 to 4) is built and tested but was not looked at again. Tested only: REC and keys into a machine, `weiter`, the
+modulation matrix, SFZ, the pedal and wheels, the LPD8 layouts, the MK2 groove mode (no unit attached) and the new
+dock dialog in the page modules. Measured by offline render, not heard: the TAKT block against the graph it
+replaces (identical sample for sample in 68 cases; its strict load limit was missed in some runs on a busy
+machine), the clipper at 12 to 13 dB drive (aliasing below -62 dB, no click), the new effects (43 of 44 front
+knobs act, no tail that never decays), release samples and round robin of the sampler, and the levels of Hydra,
+Sylphe and Phoenix (Phoenix peaks stay under -3 dBFS). The same measurement found faults that are NOT fixed in
+this update: seven effect knobs click when they are turned (among them Harmonizer Delay and MultiTap Length and
+Taps); Kennlinie can push a loud input to +12 dBFS at the lower end of Function; the spring tank is 7 to 15 dB
+quieter than the other reverbs at its default; Sylphe is about 6 dB quieter than Hydra and Phoenix and its source
+switch jumps by up to 20 dB; one Hydra preset exceeds full scale with eight notes and another adds its voices in
+phase; several alternatives of the dub chord path cannot be told apart. Not heard by anyone: Hydra, Sylphe,
+Phoenix, the new effects, the loop export and the FIND SOUND path. Nothing was tried on real MK2, LPD8 or keyboard
+hardware.
+
 ## 2026-12-02, late evening, thirty-fifth update (source only, no new package)
 
 **Live**

@@ -6,6 +6,7 @@
 //        aendere(label, befehle) -> Promise<boolean> (the serial writer of the view), melde(text, fehler?), holeGet(weg), holeJson(weg, body),
 //        spaltenWahl: { lies() -> spur_id | null, setze(spur_id) }, oeffneFenster?(ziel), lies?, merke?, masterHaken?(karteEl) }
 // Returns { host, projekt(p, wechsel), wahl(), bild(t), ereignis(a, f) }: the view calls them when its project, its selection, its frame or the page events change.
+import { bestaetige } from '../dock/bestaetigen.js';
 import { oeffneGeraetFenster } from '../device_open.js';
 import { KERN, kernZuX, kernAusX } from '../curves.js';
 import { montiereDock } from '../dock/dock.js';
@@ -77,7 +78,7 @@ export function sessionDockHost(ctx, haken) {
     dockEl: ctx.dockEl, flaecheEl: ctx.flaecheEl ?? ctx.dockEl,
     projekt: () => ctx.projekt(),
     aendere, melde,
-    frage: (t) => globalThis.confirm?.(t) ?? false,
+    frage: (t) => bestaetige(t),
     holeGet: adapterCtx.holeGet, holeJson: (w, k) => ctx.holeJson(w, k),
     lies: (k, v) => ctx.lies?.(k, v) ?? v, merke: (k, v) => ctx.merke?.(k, v),
     fensterSchluessel: 'djk-session-fenster-',

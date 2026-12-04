@@ -1,0 +1,51 @@
+{
+ "schema": 1,
+ "name": "Poly to Juno",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "synth-phoenix",
+ "werte": {
+  "knob1": 0.4,
+  "knob2": 0.5,
+  "knob3": 0.3,
+  "knob4": 0.5,
+  "knob5": 0.0,
+  "knob6": 0.27762,
+  "knob7": 0.49365,
+  "knob8": 0.8,
+  "knob9": 0.74379,
+  "knob10": 1.0,
+  "knob11": 0.0,
+  "knob12": 0.4918,
+  "knob13": 0.5,
+  "knob14": 0.5,
+  "knob15": 0.33333,
+  "knob16": 0.5
+ },
+ "beschreibung": {
+  "art": "pad",
+  "unterart": "atmosphere",
+  "charakter": [
+   "smooth",
+   "warm",
+   "wide"
+  ],
+  "genre": [
+   "ambient",
+   "progressive"
+  ],
+  "einsatz": [
+   "breakdown",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "Halfway between a poly synth and a juno pad, rebuilt from partials; Morph slides from one to the other while you hold the keys."
+ },
+ "tags": [
+  "synth-phoenix",
+  "resynthesis"
+ ],
+ "notiz": "Factory sounds of Phoenix: the held A2 of our own synth-poly, juno-pad, fm-epiano and hartsync-pad graphs (phoenix/*.phx).",
+ "angelegt": "2026-12-04T00:00:00.000Z",
+ "geaendert": "2026-12-04T00:00:00.000Z"
+}

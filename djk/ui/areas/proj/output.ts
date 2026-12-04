@@ -34,6 +34,8 @@ import {
 import type { Meta } from '../../project/history.ts';
 import type { ResonanzStrang } from '../../project/sound_measurement.ts';
 import { aendereStand } from '../../project/state.ts';
+import { fehlendeProben, maschinenSpuren, probenSatz } from '../../project/bk_files.ts';
+import { graphenOrdner } from '../../graphs.ts';
 import {
   brauchtFreeze, freezeBereich, freezeDateiName, FREEZE_MAX_BEATS, FREEZE_NACHLAUF_BEATS, istWirt, klingendeNoten, pruefeFreezeDatei,
   setzeFreeze,
@@ -95,6 +97,7 @@ export interface AusgabeOptionen {
   gesundMs?: number;              // plan 1.11 T13: every host healthy this long before a real-time export starts (Vorgabe 1100: the core's 1 s hold-off)
 }
 
+export type KlangVariante = Readonly<Record<string, number>> | { readonly projekt: Projekt };
 const MAX_KLANG_VARIANTEN = 8;   // FIND SOUND: variants per rendereKlangVarianten call
 
 const LAUF_TEXT: Record<AusgabeLauf['art'], string> = { freeze: 'a freeze', export: 'an export', lautheit: 'a loudness measurement', merge: 'a merge',
@@ -329,7 +332,11 @@ export class Ausgabe {
     try {
       id = this.ctx.sende('/k/arr/freeze', { quelle: this.ctx.quelle(), spur: nr, von_beat: b.von_beat, bis_beat: b.bis_beat, kennung });
       this.abbruch.set(id, '');
-      const q = await this.ctx.warteQuittung(id);
+      // maxMs 4 s: without it warteQuittung gives up after 400 ms, and a core that answers later (a loaded machine) was reported as not answering at all
+      // The stop of the server (schliesse) ends this wait too: it used to end only the wait for /e/freeze below, so a stop that came before the core's receipt
+      // (a loaded machine, CI 365 to 374) was held for the whole 4 s and then answered kein_kernstand instead of freeze_fehler
+      const q = await this.bisSchluss(this.ctx.warteQuittung(id, undefined, false, 4000));
+      if (q === 'geschlossen') fehl('freeze_fehler', 'the server is shutting down; the freeze was abandoned and nothing was saved');
       if (q === null) fehl('kein_kernstand', 'no answer from the core to /k/arr/freeze');
       if (q.status === 6 || q.status === 7) freezeAbgelehnt(q.grund);
       const e = await ende.versprechen;
@@ -349,6 +356,18 @@ export class Ausgabe {
       ende.weg();
       this.abbruch.delete(id);
     }
+  }
+
+  // The wait `p` (a receipt), or 'geschlossen' as soon as schliesse() runs, whichever comes first; `p` itself is left to run out on its own
+  private async bisSchluss<T>(p: Promise<T>): Promise<T | 'geschlossen'> {
+    if (this.zu.signal.aborted) return 'geschlossen';
+    let abhoeren = (): void => {};
+    const zu = new Promise<'geschlossen'>((ok) => {
+      const f = (): void => ok('geschlossen');
+      this.zu.signal.addEventListener('abort', f, { once: true });
+      abhoeren = () => this.zu.signal.removeEventListener('abort', f);
+    });
+    try { return await Promise.race([p, zu]); } finally { abhoeren(); }
   }
 
   // Wartet auf /e/freeze dieses Freeze, längstens die Frist; ein neuer Kern (ereignis) oder Stille (keine Meldung des Kerns) beendet früher
@@ -480,14 +499,14 @@ export class Ausgabe {
   // One offline render of the loaded export playback `nr` into `aus` with a controls file: the part that lautheit() and the per-track export share.
   // The caller owns this.renderAbbruch (set before, cleared after) and removes the files.
   rendereTeil(o: { p: Projekt; nr: number; von: number; bis: number; aus: string; reglerDatei: string; regler: Record<string, number>;
-    nurSchluessel: string[]; trockenAus: boolean }): Promise<RenderAntwort> {
+    nurSchluessel: string[]; trockenAus: boolean; env?: Record<string, string> }): Promise<RenderAntwort> {
     fs.writeFileSync(o.reglerDatei, JSON.stringify(o.regler));
     const dauerMs = (o.bis - o.von) * 60_000 / o.p.tempo_bpm;
     return rendere({ programm: (this.opt.render ?? (() => [renderProgramm()]))(), nr: o.nr, von_beat: o.von, bis_beat: o.bis, bpm: o.p.tempo_bpm,
       aus: o.aus, arbeitsordner: this.zugang.arbeitsordner(), spurRegler: o.reglerDatei, ohneZustand: true, instanz: (this.opt.instanz ?? instanz)(),
       // 1.10: alle am PM, damit die Summe dem Standard-Export gleicht (AK24)
       zeitlimitMs: Math.ceil(4 * dauerMs) + 60_000, abbruch: this.renderAbbruch!.signal, abgriff: 'produktion', nurSchluessel: o.nurSchluessel,
-      trockenAus: o.trockenAus });
+      trockenAus: o.trockenAus, env: o.env });
   }
 
   async exportiereMidi(d: Record<string, unknown>): Promise<ExportMidiAntwort> { return exportiereMidi(this, d); }
@@ -691,20 +710,43 @@ export class Ausgabe {
    *  view in which only that track's knobs differ. Every playback file is deleted before the next is written (BEHALTE 5 would evict the
    *  loaded one). A track the mix silences or with nothing in the range gives `{stumm: true}` for every variant without a render.
    *  The open project is never changed. */
-  async rendereKlangVarianten<T>(spurId: string, varianten: readonly Record<string, number>[], von: number, bis: number,
+  /** Refuses up front what the offline render cannot play (project/bk_files.ts): a machine place of a workbench module, and a graph file (impulse,
+   *  sample table) that is not in the sample folder of the graph loader. The render itself answers both only with the generic rc 4 sentence. */
+  pruefeOfflineSpielbar(kandidaten: readonly Projekt[] = [], ordnerEnv?: string): void {
+    const ordner = ordnerEnv ?? process.env.CYPHERDJ_BK_ORDNER ?? graphenOrdner();
+    for (const p of [this.offen().projekt, ...kandidaten]) {
+      const m = maschinenSpuren(p);
+      if (m.length > 0) {
+        fehl('maschine_nicht_offline', 'this module holds a machine place; the offline analysis cannot play it, so the round does not start', m.join(', '));
+      }
+      const fehlt = fehlendeProben(p, ordner);
+      if (fehlt.length > 0) {
+        fehl('probe_datei_fehlt', `the file ${fehlt[0].datei} is missing in the sample folder, so the analysis cannot render`, probenSatz(fehlt, ordner));
+      }
+    }
+  }
+
+  async rendereKlangVarianten<T>(spurId: string, varianten: readonly KlangVariante[], von: number, bis: number,
     nimm: (r: { rev: number; slug: string; tempo_bpm: number;
-      teile: ({ datei: string; spitze_db: number; frames: number } | { stumm: true })[] }) => Promise<T>): Promise<T> {
+      teile: ({ datei: string; spitze_db: number; frames: number } | { stumm: true })[] }) => Promise<T>,
+    opt: { env?: Record<string, string> } = {}): Promise<T> {
     const s0 = sucheSpur(this.offen().projekt, spurId) ?? fehl('spur_unbekannt', `there is no track ${spurId}`);
     if (!(s0.geraet?.art === 'intern' && s0.geraet.name === 'bk')) fehl('geraet_falsch', `${spurId} is not a Cypher Modular track`);
     if (varianten.length < 1 || varianten.length > MAX_KLANG_VARIANTEN) {
       fehl('argument_ungueltig', `varianten: 1 to ${MAX_KLANG_VARIANTEN} variants are required`);
     }
     for (const v of varianten) {
+      if ('projekt' in v) {                                  // a candidate project: its track must exist there and be a bk track
+        const c = sucheSpur(v.projekt, spurId);
+        if (!(c?.geraet?.art === 'intern' && c.geraet.name === 'bk')) fehl('argument_ungueltig', `a candidate has no Cypher Modular track ${spurId}`);
+        continue;
+      }
       for (const [k, x] of Object.entries(v)) {
         if (!BK_PARAMETER.includes(k)) fehl('argument_ungueltig', `knob ${k}: only k1..k64 exist`);
         if (typeof x !== 'number' || !Number.isFinite(x) || x < 0 || x > 1) fehl('argument_ungueltig', `knob ${k}: a number from 0 to 1 is required`);
       }
     }
+    this.pruefeOfflineSpielbar(varianten.flatMap((v) => 'projekt' in v ? [v.projekt] : []), opt.env?.CYPHERDJ_BK_ORDNER);
     return this.analyseLauf([{ art: 'spur', id: spurId }], true, false, async ({ jetzt, p, render }) => {
       const s = sucheSpur(p, spurId) ?? fehl('spur_unbekannt', `there is no track ${spurId}`);
       const teile: ({ datei: string; spitze_db: number; frames: number } | { stumm: true })[] = [];
@@ -712,13 +754,15 @@ export class Ausgabe {
         for (const _ of varianten) teile.push({ stumm: true });
         return nimm({ rev: p.rev, slug: jetzt.slug, tempo_bpm: p.tempo_bpm, teile });
       }
-      const regler = reglerEinzeln(s, p), plan = schluesselPlan(p, s);
       for (const [i, v] of varianten.entries()) {
-        const q = exportSicht(p);
+        const cand = 'projekt' in v ? v.projekt : null;     // regler and key plan follow the candidate (a stage keyed by the kick keeps its source)
+        const cs = cand ? sucheSpur(cand, spurId)! : s;
+        const regler = reglerEinzeln(cs, cand ?? p), plan = schluesselPlan(cand ?? p, cs);
+        const q = exportSicht(cand ?? p);
         const qs = q.spuren.find((x) => x.id === spurId)!;
-        (qs.geraet as { parameter: Record<string, number> }).parameter = { ...(qs.geraet as { parameter: Record<string, number> }).parameter, ...v };
+        if (!cand) (qs.geraet as { parameter: Record<string, number> }).parameter = { ...(qs.geraet as { parameter: Record<string, number> }).parameter, ...v };
         const w = this.zugang.schreibeWiedergabe(ohneFremdeLanen(q, qs, plan.spuren) ?? q);
-        try { teile.push(await render(`variante-${i + 1}`, regler, w.nr, plan.ids)); }
+        try { teile.push(await render(`variante-${i + 1}`, regler, w.nr, plan.ids, false, opt.env)); }
         finally { fs.rmSync(w.datei, { force: true }); }
       }
       return nimm({ rev: p.rev, slug: jetzt.slug, tempo_bpm: p.tempo_bpm, teile });
@@ -729,7 +773,8 @@ export class Ausgabe {
   // folder and `render` (one offline render of a loaded playback). Everything temporary is gone when this returns, whatever happens.
   async analyseLauf<T>(quellen: AnalyseQuelle[], ohneFreeze: boolean, mitWiedergabe: boolean,
     lauf: (k: { jetzt: ProjOffen; p: Projekt; w: { nr: number; datei: string } | null;
-      render: (name: string, regler: Record<string, number>, nrW: number, nurSchluessel?: string[], trockenAus?: boolean)
+      render: (name: string, regler: Record<string, number>, nrW: number, nurSchluessel?: string[], trockenAus?: boolean,
+        env?: Record<string, string>)
         => Promise<{ datei: string; spitze_db: number; frames: number }> }) => Promise<T>, von: number, bis: number): Promise<T> {
     await this.warteNachEigenemFreeze();
     this.belege({ art: 'analyse' });
@@ -759,10 +804,12 @@ export class Ausgabe {
         this.renderAbbruch = new AbortController();
         if (this.geschlossen) this.renderAbbruch.abort();
         let nr = 0;
-        const render = async (name: string, regler: Record<string, number>, nrW: number, nurSchluessel: string[] = [], trockenAus = false):
+        const render = async (name: string, regler: Record<string, number>, nrW: number, nurSchluessel: string[] = [], trockenAus = false,
+          env?: Record<string, string>):
           Promise<{ datei: string; spitze_db: number; frames: number }> => {
           const aus = path.join(dir, `${++nr}-${name}.wav`);
-          const r = await this.rendereTeil({ p, nr: nrW, von, bis, aus, reglerDatei: path.join(dir, `${nr}-${name}.json`), regler, nurSchluessel, trockenAus });
+          const r = await this.rendereTeil({ p, nr: nrW, von, bis, aus, reglerDatei: path.join(dir, `${nr}-${name}.json`), regler, nurSchluessel, trockenAus,
+            env });
           return { datei: aus, spitze_db: r.spitze_db, frames: r.frames };
         };
         return await lauf({ jetzt, p, w, render });

@@ -42,7 +42,7 @@ def laden(pfad: Path = PULT_JSON) -> dict:
     if d.get("format") != "cypherdj-pult/1":
         raise PultFehler("format must be cypherdj-pult/1")
     for k in ("container", "busse", "sends", "master", "cue", "dienste", "bk_n", "strom_n", "player_praefix", "regler",
-              "alias", "alias_suffixe", "alias_stroeme", "mix_index"):
+              "alias", "alias_suffixe", "alias_stroeme", "mix_index", "kanten"):
         if k not in d:
             raise PultFehler(f"missing key {k}")
     c = d["container"]
@@ -89,7 +89,75 @@ def laden(pfad: Path = PULT_JSON) -> dict:
     erwartet = [x["pfad"] for x in c] + list(d["busse"]) + [d["master"]]
     if d["mix_index"] != erwartet:
         raise PultFehler(f"mix_index must be containers, buses, master in that order: {erwartet}")
+    _pruefe_kanten(d)
     return d
+
+
+KANTEN_ARTEN = ("signal", "send")
+KANTEN_KLASSEN = ("container", "bus")   # a `von` that stands for every container (A..D) or every bus (bus/1..bus/4)
+
+
+def _pruefe_kanten(d: dict) -> None:
+    """The fixed console topology (`kanten`): every endpoint must be a node of the name lists, every `regler` a row suffix of the source's family,
+    `ziel` the value of the container's target switch (0 = master, n = busse[n-1])."""
+    knoten_aus = set(KANTEN_KLASSEN) | set(d["busse"]) | set(d["sends"]) | {d["master"]}
+    knoten_ein = set(d["busse"]) | set(d["sends"]) | {d["master"], d["cue"]}
+    kanten = d["kanten"]
+    if not isinstance(kanten, list) or not kanten:
+        raise PultFehler("kanten: non-empty list expected")
+    gesehen = set()
+    for i, k in enumerate(kanten):
+        wo = f"kanten[{i}]"
+        if not isinstance(k, dict) or not {"von", "nach", "art"} <= set(k) or not set(k) <= {"von", "nach", "art", "regler", "ziel"}:
+            raise PultFehler(f"{wo}: keys must be von, nach, art plus optional regler, ziel")
+        if k["von"] not in knoten_aus:
+            raise PultFehler(f"{wo}: von {k['von']!r} is no container class, bus, send or master of the name lists")
+        if k["nach"] not in knoten_ein:
+            raise PultFehler(f"{wo}: nach {k['nach']!r} is no bus, send, master or cue of the name lists")
+        if k["art"] not in KANTEN_ARTEN:
+            raise PultFehler(f"{wo}: art must be one of {KANTEN_ARTEN}")
+        if (k["von"], k["nach"], k.get("regler")) in gesehen:
+            raise PultFehler(f"{wo}: duplicate edge {k['von']} -> {k['nach']}")
+        gesehen.add((k["von"], k["nach"], k.get("regler")))
+        familie = "zug" if k["von"] == "container" else "bus" if k["von"] == "bus" or k["von"] in d["busse"] else None
+        if "regler" in k:
+            if familie is None or k["regler"] not in d["regler"][familie]:
+                raise PultFehler(f"{wo}: regler {k['regler']!r} is no row suffix of the source's family")
+        if "ziel" in k:
+            if k["von"] != "container" or k.get("regler") != "ziel":
+                raise PultFehler(f"{wo}: ziel only belongs to a container edge over the regler 'ziel'")
+            soll = d["master"] if k["ziel"] == 0 else d["busse"][k["ziel"] - 1] if isinstance(k["ziel"], int) and 1 <= k["ziel"] <= len(d["busse"]) else None
+            if k["nach"] != soll:
+                raise PultFehler(f"{wo}: ziel {k['ziel']!r} leads to {soll!r}, not to {k['nach']!r}")
+        if k["art"] == "send":
+            n = d["sends"].index(k["nach"]) + 1 if k["nach"] in d["sends"] else 0
+            if n == 0 or k.get("regler") != f"send/{n}":
+                raise PultFehler(f"{wo}: a send edge goes to a send path over the row send/<n> of that send")
+    # the target switch must reach master and every bus exactly once
+    ziele = sorted(k["ziel"] for k in kanten if "ziel" in k)
+    if ziele != list(range(len(d["busse"]) + 1)):
+        raise PultFehler(f"kanten: the container target (ziel) edges must cover 0..{len(d['busse'])} once each, found {ziele}")
+
+
+def kanten_liste(d: dict) -> list[dict]:
+    """The topology with the classes expanded to concrete nodes. Container edges name the container id (A..D); `zeile` is the full control row
+    that carries the live value of the edge (ziel: the switch row, with `ziel` the value that selects this edge; send/pfl: the strip's row)."""
+    aus = []
+    for k in d["kanten"]:
+        if k["von"] == "container":
+            quellen = [(c["id"], c["pfad"]) for c in d["container"]]
+        elif k["von"] == "bus":
+            quellen = [(b, b) for b in d["busse"]]
+        else:
+            quellen = [(k["von"], k["von"])]
+        for knoten, pfad in quellen:
+            e = {"von": knoten, "nach": k["nach"], "art": k["art"]}
+            if "regler" in k:
+                e["zeile"] = f"{pfad}/{k['regler']}"
+            if "ziel" in k:
+                e["ziel"] = k["ziel"]
+            aus.append(e)
+    return aus
 
 
 def regler_pfade(d: dict, familie: str) -> list[str]:
@@ -173,6 +241,9 @@ def _ts_wert(d: dict, typisiert: bool) -> list[str]:
     z.append("export const PULT_ALIAS_STROEME = [" + ", ".join(str(n) for n in d["alias_stroeme"]) + "]"
              + (" as const;" if typisiert else ";"))
     z.append(f"export const pultMixIndexListe = {tupel(d['mix_index'])};")
+    z.append("// The fixed console topology with the container/bus classes expanded (source: `kanten` of pult.json). `zeile` is the control row that carries")
+    z.append("// the live value of the edge; `ziel` the value of the target switch row that selects it.")
+    z.append("export const pultKanten = " + json.dumps(kanten_liste(d)) + (" as const;" if typisiert else ";"))
     sig = "(pfad: string): 1 | 2 | 3 | 4 | null" if typisiert else "(pfad)"
     z += ["", "/** Container number 1..4 for a container path or any control path below it, else null (player N is container N). */",
           f"export function containerVonPfad{sig} {{",

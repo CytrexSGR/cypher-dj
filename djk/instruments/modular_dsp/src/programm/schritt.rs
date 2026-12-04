@@ -15,6 +15,8 @@ use crate::osz::{Osz, Rauschen, Sinus};
 use crate::phaser::Phaser;
 use crate::vocoder::Vocoder;
 use crate::sampler::{Daten, Einstellung, Sampler, ZonenTabelle};
+use crate::phoenix::Phoenix;
+use crate::phoenix_datei::PhoenixDatei;
 use crate::roehre::{Roehre, RoehrenSatz};
 use crate::svf::Svf;
 use crate::allpass::Allpass;
@@ -31,7 +33,7 @@ use saett_dsp::Adaa1;
 use super::{MAX_STIMMEN, Quelle, Spur};
 
 pub enum Schritt {
-    Note { hz: usize, gate: usize, vel: usize, trig: usize, erste: usize },
+    Note { hz: usize, gate: usize, vel: usize, trig: usize, erste: usize, modrad: usize },
     Konst { aus: usize, wert: f32 },
     /// `nr` 0-basiert; Wert min..max linear oder (log) exponentiell über den Reglerweg 0..1. Mit `mitte` liegt der Wert `mitte`
     /// genau bei Reglerweg 0.5: 0..0.5 läuft min..mitte, 0.5..1 mitte..max (jede Hälfte linear oder log).
@@ -77,6 +79,8 @@ pub enum Schritt {
     Glatt { x: Quelle, setzen: Quelle, aus: usize, zeit: f32, z: Spur },
     /// je Stimme eine Leitung (Slice 4f); `x` kommt immer verzögert (Vorher), die Leitung verzögert um den Rest d − 1
     Leitung { x: Quelle, zeit: Quelle, hz: Quelle, aus: usize, l: Vec<Leitung> },
+    /// pitch shifter (tonhoehe.rs, type 62), one per voice; the line is allocated at translation time
+    Tonhoehe { x: Quelle, st: Quelle, cent: Quelle, fenster: Quelle, mix: Quelle, aus: usize, t: Vec<crate::tonhoehe::Tonhoehe> },
     /// Zeiten a, d, s, r als Eingänge; ohne Kante gelten die festen Werte des Knotens
     Adsr { gate: Quelle, trig: Quelle, zeiten: [Quelle; 4], aus: usize, e: [Adsr; MAX_STIMMEN] },
     Mul { a: Quelle, b: Quelle, aus: usize },
@@ -123,9 +127,39 @@ pub enum Schritt {
     Vocoder { x: Quelle, l: Quelle, r: Quelle, zisch: Quelle, mix: Quelle, wl: usize, wr: usize, voreinstellung: [f32; 2], v: Vocoder },
     /// Sum point (S21): convolution on Σ(x + l) left and Σ(x + r) right, result in voice 0; mix from voice 0
     Faltung { x: Quelle, l: Quelle, r: Quelle, mix: Quelle, wl: usize, wr: usize, f: Box<Faltung> },
+    /// Sum point (W1-D): four band equaliser on Σ(x + l) left and Σ(x + r) right, result in voice 0. `p` holds the inputs `f`, `g`, `q`
+    /// of the four bands, read from voice 0; a non-finite value reads the node's own value (`vorgabe`). No latency.
+    /// The TAKT voice in one step (takt.rs): the note and the 45 knobs in, left and right per voice out. Boxed so the step enum does not grow.
+    Takt { ein: [Quelle; crate::takt::EIN_ZAHL], l: usize, r: usize, t: Box<crate::takt::Takt> },
+    Eq { x: Quelle, l: Quelle, r: Quelle, p: [[Quelle; 3]; 4], wl: usize, wr: usize, vorgabe: [[f32; 3]; 4], e: Box<crate::eq::EqBlock> },
+    /// Sum point: open feedback delay network reverb on Σ(x + l) left and Σ(x + r) right, result in voice 0. `p` holds the inputs `mix`, `decay`,
+    /// `groesse`, `hoch`, `tief`, `mod`, `pre`, read from voice 0; a non-finite value reads the node's own value (`vorgabe`). No latency.
+    Fdn { x: Quelle, l: Quelle, r: Quelle, p: [Quelle; 7], wl: usize, wr: usize, vorgabe: crate::fdn::FdnParam, f: Box<crate::fdn::FdnBlock> },
+    /// Per voice, stateless: pan and width on `x + l` and `x + r` (pan.rs). `vorgabe` is the node's own (pan, breite), read when an input is not finite.
+    Pan { x: Quelle, l: Quelle, r: Quelle, pan: Quelle, breite: Quelle, wl: usize, wr: usize, vorgabe: (f32, f32) },
+    /// Sum point: reverse delay on Σ(x + l) left and Σ(x + r) right, result in voice 0. `p` holds the inputs `zeit`, `fb`, `mix`, read from
+    /// voice 0; a non-finite value reads the node's own value (`vorgabe`). No latency.
+    Rueckwaerts {
+        x: Quelle, l: Quelle, r: Quelle, p: [Quelle; 3], wl: usize, wr: usize,
+        vorgabe: crate::rueckwaerts::RueckParam, f: Box<crate::rueckwaerts::RueckBlock>,
+    },
+    /// Sum point: tapped delay (multitap.rs, appended after takt) on Σ(x + l) left and Σ(x + r) right, result in voice 0; the inputs are read
+    /// from voice 0. The lines and tables are allocated at translation time, one box per node.
+    Multitap { x: Quelle, l: Quelle, r: Quelle, taps: Quelle, laenge: Quelle, spread: Quelle, taper: Quelle, fb: Quelle, mix: Quelle,
+               wl: usize, wr: usize, m: Box<crate::multitap::Multitap> },
+    /// Sum point: signed dynamics curve (kennlinie.rs, appended after takt) on Σ(x + l) left and Σ(x + r) right, result in voice 0; the key and the
+    /// six parameters are read from voice 0 (the key is summed like komp's). One small box per node.
+    Kennlinie { x: Quelle, l: Quelle, r: Quelle, kl: Quelle, kr: Quelle, p: [Quelle; 6], wl: usize, wr: usize, k: Box<crate::kennlinie::Kennlinie> },
+    /// Sum point: spring reverb tank (feder.rs, appended after takt) on Σ(x + l) left and Σ(x + r) right, result in voice 0; the inputs are read
+    /// from voice 0. Lines and chains are allocated at translation time, one box per node.
+    Feder { x: Quelle, l: Quelle, r: Quelle, federn: Quelle, decay: Quelle, spannung: Quelle, mix: Quelle, hoch: Quelle, wl: usize, wr: usize,
+            f: Box<crate::feder::FederTank> },
     /// Per voice: wavetable oscillator with up to 7 unison copies (wavetable.rs). `t` is the node's table, shared read-only by
     /// all voices; the voices are boxed so the step enum does not grow by their size. `aus` is the sum without pan.
     Wavetable { hz: Quelle, trig: Quelle, pos: Quelle, verstimmung: Quelle, breite: Quelle, pm: Quelle, warp: Quelle, tiefe: Quelle, stapel: Quelle, wl: usize, wr: usize, aus: usize, e: WtEinstellung, t: std::sync::Arc<Tabelle>, w: Box<[WtStimme; MAX_STIMMEN]> },
+    /// Per voice: Phoenix, a bank of up to 64 partials plus shaped noise read from the PHXP files `d` (phoenix.rs, appended after the bkknoten nodes).
+    /// `ein` in the order of `ARTEN`; `l` and `r` get the same mono value. The voices and noise generators live in the boxed `p`.
+    Phoenix { ein: [Quelle; 12], wl: usize, wr: usize, d: Box<[PhoenixDatei]>, p: Box<Phoenix> },
     /// Per voice: modal resonator bank, up to 32 modes (resonator.rs). `satz` is the node's mode set, shared read-only by
     /// all voices; the voices are boxed so the step enum does not grow by their size. `ein` in the order of `RsEingabe`.
     Resonator { ein: [Quelle; 9], aus: usize, e: RsEinstellung, satz: Box<Satz>, v: Box<[RsStimme; MAX_STIMMEN]> },
@@ -133,11 +167,11 @@ pub enum Schritt {
     /// the voices are boxed so the step enum does not grow by their size.
     Metall { ein: [Quelle; 8], aus: usize, huelle: usize, e: MtEinstellung, m: Box<[MtStimme; MAX_STIMMEN]> },
     /// Per voice: six-operator FM (fm.rs); the voices are boxed so the step enum does not grow by their size
-    Fm { hz: Quelle, gate: Quelle, trig: Quelle, vel: Quelle, index: Quelle, rueck: Quelle, zeit: Quelle, aus: usize, e: crate::fm::Einstellung, v: Box<[crate::fm::Stimme; MAX_STIMMEN]> },
+    Fm { hz: Quelle, gate: Quelle, trig: Quelle, vel: Quelle, index: Quelle, rueck: Quelle, zeit: Quelle, op: Box<[Quelle; crate::fm::NOP]>, aus: usize, e: crate::fm::Einstellung, v: Box<[crate::fm::Stimme; MAX_STIMMEN]> },
     /// Per voice: granular engine with a fixed grain pool (granular.rs, type 36). `x` is recorded once per sample as the sum over
     /// the voices into the node's ring buffer (`m`, shared read-only by the voices); `frieren` is read from voice 0 for it.
     Granular { hz: Quelle, trig: Quelle, gate: Quelle, x: Quelle, groesse: Quelle, dichte: Quelle, pos: Quelle, pos_zufall: Quelle, tonhoehe: Quelle,
-               ton_zufall: Quelle, breite: Quelle, fenster: Quelle, frieren: Quelle, wl: usize, wr: usize, e: GrEinstellung, m: Box<GrMaterial>,
+               ton_zufall: Quelle, breite: Quelle, fenster: Quelle, frieren: Quelle, streuung: Quelle, quelle: Quelle, fenster_form: Quelle, budget: f32, wl: usize, wr: usize, e: GrEinstellung, m: Box<GrMaterial>,
                g: Box<[GrStimme; MAX_STIMMEN]> },
     /// Per voice: physical string model (saite.rs). Each voice owns its delay lines (allocated at translation); the voices
     /// are boxed so the step enum does not grow by their size.
@@ -162,6 +196,9 @@ pub enum Schritt {
     /// Sum point: Cypher Remix (remix.rs, type 51) on the summed x + l and x + r, result in voice 0; the controls are read from voice 0, the beat is the graph's
     Remix { x: Quelle, l: Quelle, r: Quelle, st: [Quelle; crate::remix::STEUER_ZAHL], wl: usize, wr: usize, b: Box<crate::remix::Block> },
     Eingang { wl: usize, wr: usize },
+    /// A modulated input of the matrix (modmatrix.rs): writes base + offsets into a slot that the block reads in place of the input.
+    /// Sits right before the step of its block.
+    Mod { z: Box<crate::modmatrix::ModZiel> },
     /// links = x + l, rechts = x + r, je über alle Stimmen summiert
     Ausgang { x: Quelle, l: Quelle, r: Quelle },
 }
@@ -186,6 +223,7 @@ impl Schritt {
             Schritt::Funktion { f, .. } => *f = [crate::funktion::Funktion::default(); MAX_STIMMEN],
             Schritt::Lpg { l, .. } => *l = [crate::lpg::Lpg::default(); MAX_STIMMEN],
             Schritt::Matrix { m, .. } => m.zuruecksetzen(),
+            Schritt::Mod { z } => z.zuruecksetzen(),
             Schritt::Chaos { c, saat, form, .. } => *c = std::array::from_fn(|i| crate::chaos::Chaos::neu(i, *saat, *form)),
             Schritt::Schieber { f, .. } => **f = [crate::schieber::Schieber::default(); MAX_STIMMEN],
             Schritt::Sem { f, .. } => *f = [Sem::default(); MAX_STIMMEN],
@@ -193,6 +231,7 @@ impl Schritt {
             Schritt::Saett { a, .. } => *a = [Adaa1::default(); MAX_STIMMEN],
             Schritt::Glatt { z, .. } => *z = [0.0; MAX_STIMMEN],
             Schritt::Leitung { l, .. } => l.iter_mut().for_each(|v| v.zuruecksetzen()),
+            Schritt::Tonhoehe { t, .. } => t.iter_mut().for_each(|v| v.zuruecksetzen()),
             Schritt::Ladder { f, reso_glatt, .. } => {
                 *f = [Ladder::default(); MAX_STIMMEN];
                 *reso_glatt = [0.0; MAX_STIMMEN];
@@ -214,6 +253,13 @@ impl Schritt {
             Schritt::Phaser { p, .. } => p.zuruecksetzen(),
             Schritt::Vocoder { v, .. } => v.zuruecksetzen(),
             Schritt::Faltung { f, .. } => f.zuruecksetzen(),
+            Schritt::Eq { e, .. } => e.zuruecksetzen(),
+            Schritt::Fdn { f, .. } => f.zuruecksetzen(),
+            Schritt::Rueckwaerts { f, .. } => f.zuruecksetzen(),
+            Schritt::Multitap { m, .. } => m.zuruecksetzen(),
+            Schritt::Kennlinie { k, .. } => k.zuruecksetzen(),
+            Schritt::Feder { f, .. } => f.zuruecksetzen(),
+            Schritt::Takt { t, .. } => t.zuruecksetzen(),
             Schritt::Sampler { s, s2, rr, rr2, .. } => {
                 *s = [Sampler::default(); MAX_STIMMEN];
                 if let Some(b) = s2 {
@@ -223,6 +269,7 @@ impl Schritt {
                 *rr2 = 0;
             }
             Schritt::Wavetable { w, e, .. } => **w = std::array::from_fn(|i| WtStimme::neu(i, e)),
+            Schritt::Phoenix { p, .. } => p.zuruecksetzen(),
             Schritt::Resonator { v, e, .. } => **v = std::array::from_fn(|i| RsStimme::neu(i, e)),
             Schritt::Metall { m, e, .. } => **m = std::array::from_fn(|i| MtStimme::neu(i, e)),
             Schritt::Fm { v, .. } => **v = [crate::fm::Stimme::neu(); MAX_STIMMEN],
@@ -258,6 +305,7 @@ impl Schritt {
             | Schritt::Transponiere { .. }
             | Schritt::Mul { .. }
             | Schritt::Add { .. }
+            | Schritt::Pan { .. }
             | Schritt::Eingang { .. }
             | Schritt::Ausgang { .. } => {}
         }

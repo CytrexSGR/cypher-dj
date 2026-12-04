@@ -45,6 +45,10 @@ export function geraetText(s) {
 }
 export { naechsteFarbe };   // lives in layout.js (a leaf): context_menu.js needs it too and must not import this module (import cycle through lanes_operation.js)
 // ↑/↓: Zielindex in der Spurliste für spur_verschieben {spur_id, index}; am Rand (oder unbekannte Spur/Richtung) null
+/** A click on a track card changes the track selection only for a track that is not in it: a click on a member (also its knobs and buttons, which click through
+ *  to the card) leaves a multi selection for Ctrl+G as it is. Pure. */
+export const karteKlickAendert = (wahl, id) => !wahl.has(id);
+
 export function zielIndex(anzahl, index, richtung) {
   if (!(index >= 0 && index < anzahl)) return null;
   if (richtung === 'hoch') return index > 0 ? index - 1 : null;
@@ -802,7 +806,7 @@ export function bindeSpuren(ctx) {
   };
   // the shared dock (dock_host.js): the selected track, and the plain-click rule of a head for a click on a track card
   ctx.einzelSpur = einzelSpur;
-  ctx.waehleSpur = (id) => { if (st.spurWahl.size === 1 && st.spurWahl.has(id)) return; wahlUmschalten([id], null, true); };
+  ctx.waehleSpur = (id) => { if (!karteKlickAendert(st.spurWahl, id)) return; wahlUmschalten([id], null, true); };
   const gruppeFalten = (g) => ctx.aendere(foldLabel(g.name, g.gefaltet), [{ befehl: 'gruppenspur_aendern', gruppe_id: g.id, gefaltet: !g.gefaltet }]);
   // Ctrl+G: ONE gruppenspur_neu with the selection (one undo step). Nothing selected: the hint, no request. A ninth group: the server's reason text, no request.
   ctx.gruppiere = () => {

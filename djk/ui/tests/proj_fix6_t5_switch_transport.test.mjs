@@ -72,7 +72,7 @@ async function aufbau(t, starterKopf) {
   o.vomKern = (d) => { if (d.adresse === '/zustand/arr') status = Number(d.felder.status); alt(d); };
   const r = await ruf(url, 'POST', '/proj/transport', { aktion: 'start' }, starterKopf);
   assert.equal(r.code, 200);
-  assert.ok(await bis(() => status === 2, 3000), 'Transport läuft');
+  assert.ok(await bis(() => status === 2, 30000), 'Transport läuft');
   return { ...st, zwei, status: () => status };
 }
 
@@ -95,7 +95,7 @@ test('T5 Stapel: Cypher öffnet während Andreas\' Transport → 409 transport_l
 test('T5 Stapel, Negativ-Kontrolle: Cypher öffnet über ihren eigenen Lauf → 200, ihr Lauf stoppt', async (t) => {
   const { url, zwei, status } = await aufbau(t, CYPHER);
   const r = await ruf(url, 'POST', '/proj/oeffnen', { slug: zwei }, CYPHER);
-  const steht = await bis(() => status() === 0, 2000);
+  const steht = await bis(() => status() === 0, 30000);
   console.log(`T5 stapel kontrolle ${JSON.stringify({ code: r.code, status: status() })}`);
   assert.equal(r.code, 200);
   assert.ok(steht, 'ihr Lauf stoppt');

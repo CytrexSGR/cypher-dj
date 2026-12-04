@@ -30,7 +30,7 @@ export function bindeZuSeq(ctx) {
     const slug = st.slug, platz = Number(wahl.value);
     laeuft = true; knopf.textContent = ZU_SEQ_TEXT.laeuft; zeige();
     try {
-      const r = await modulZuSeq(slug, platz, ctx.holeJson, (t) => ctx.frage(t));
+      const r = await modulZuSeq(slug, platz, ctx.holeJson, (t) => ctx.frage(t, 'OK'));
       if (r.abgelehnt) return;
       ctx.melde(r.text, !r.ok);
       if (r.ok) ctx.zeigeDj?.();

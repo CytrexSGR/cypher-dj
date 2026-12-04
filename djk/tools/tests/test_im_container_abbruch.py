@@ -70,7 +70,8 @@ def test_kill_of_the_whole_process_group_still_stops_the_container(tmp_path):
     os.killpg(p.pid, signal.SIGKILL)
     p.wait()
     assert warte_bis(lambda: not lebt(container)), "the container is still running after the job was killed"
-    assert (tmp_path / f"cdjci-{p.pid}.stopped").exists()
+    # the stub kills the container first and writes the marker after it: wait for the marker, not for the container's death
+    assert warte_bis(lambda: (tmp_path / f"cdjci-{p.pid}.stopped").exists()), "podman stop was never called"
 
 
 def test_term_stops_the_container_and_ends_with_143(tmp_path):

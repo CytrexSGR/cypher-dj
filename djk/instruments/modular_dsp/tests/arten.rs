@@ -19,6 +19,7 @@ fn wurzel() -> &'static PathBuf {
             let e = (-(i as f64) / 150.0).exp();
             [(e * (i as f64 * 0.31).sin()) as f32, (e * (i as f64 * 0.23).sin()) as f32]
         }).collect();
+        std::fs::write(w.join("phx-kurz.phx"), include_bytes!("daten/phoenix/phx-kurz.phx")).unwrap();
         std::fs::write(w.join("ir.f32"), baukasten_dsp::proben::bytes(&ir)).unwrap();
         w
     })
@@ -83,6 +84,47 @@ fn minimalgraph(art: &str) -> Option<String> {
         // S10: the sampler plays the generated probe as a one-shot; at the low notes it is still running when the run ends, so a missing reset shows
         "sampler" => um(r#",{"id":"p","art":"sampler","datei":"probe.f32"}"#,
                         r#",{"von":"n.hz","nach":"p.hz"},{"von":"n.trig","nach":"p.trig"},{"von":"n.gate","nach":"p.gate"},{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"}"#),
+        // the TAKT voice: the probe sample played from the note. An unwired knob reads 0 (cutoff 0 would be silent), so repitch, level,
+        // amp envelope, volume (and its lock factor), cutoff, width, bits and sample rate are held; a forgotten reset of the
+        // envelopes, samplers, filters or Eq shows as a different second run
+        // appended after takt: the saw is not used, the fixture partial file plays from the note with moving position and speed; a forgotten reset
+        // of the playheads, phases, ramps or noise generators shows as a different second run (noise is on)
+        "phoenix" => um(r#",{"id":"p","art":"phoenix","dateien":["phx-kurz.phx"],"pos":0.2,"tempo":0.6,"rauschen":1,"kipp":0.3,"ausklang":5000}"#,
+                        concat!(r#",{"von":"n.hz","nach":"p.hz"},{"von":"n.trig","nach":"p.trig"},{"von":"n.gate","nach":"p.gate"},"#,
+                                r#"{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"}"#)),
+        "takt" => um(
+            &concat!(
+                r#",{"id":"p","art":"takt","datei":"probe.f32"}"#,
+                r#",{"id":"k_repitch","art":"konst","wert":1}"#,
+                r#",{"id":"k_src_lvl","art":"konst","wert":1}"#,
+                r#",{"id":"k_a_a","art":"konst","wert":0.001}"#,
+                r#",{"id":"k_a_d","art":"konst","wert":1}"#,
+                r#",{"id":"k_a_s","art":"konst","wert":1}"#,
+                r#",{"id":"k_a_r","art":"konst","wert":0.3}"#,
+                r#",{"id":"k_vol","art":"konst","wert":1}"#,
+                r#",{"id":"k_cut","art":"konst","wert":20000}"#,
+                r#",{"id":"k_br","art":"konst","wert":16}"#,
+                r#",{"id":"k_srr","art":"konst","wert":48000}"#,
+                r#",{"id":"k_width","art":"konst","wert":20000}"#,
+                r#",{"id":"k_vol_lock","art":"konst","wert":1}"#
+            ),
+            &concat!(
+                r#",{"von":"n.hz","nach":"p.hz"},{"von":"n.trig","nach":"p.trig"},{"von":"n.gate","nach":"p.gate"},{"von":"n.vel","nach":"p.vel"}"#,
+                r#",{"von":"k_repitch.aus","nach":"p.repitch"}"#,
+                r#",{"von":"k_src_lvl.aus","nach":"p.src_lvl"}"#,
+                r#",{"von":"k_a_a.aus","nach":"p.a_a"}"#,
+                r#",{"von":"k_a_d.aus","nach":"p.a_d"}"#,
+                r#",{"von":"k_a_s.aus","nach":"p.a_s"}"#,
+                r#",{"von":"k_a_r.aus","nach":"p.a_r"}"#,
+                r#",{"von":"k_vol.aus","nach":"p.vol"}"#,
+                r#",{"von":"k_cut.aus","nach":"p.cut"}"#,
+                r#",{"von":"k_br.aus","nach":"p.br"}"#,
+                r#",{"von":"k_srr.aus","nach":"p.srr"}"#,
+                r#",{"von":"k_width.aus","nach":"p.width"}"#,
+                r#",{"von":"k_vol_lock.aus","nach":"p.vol_lock"}"#,
+                r#",{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"}"#
+            ),
+        ),
         // S21: the saw is convolved with a 700 frame IR; mix 0.7 keeps the dry share audible next to the tail
         "faltung" => um(r#",{"id":"p","art":"faltung","datei":"ir.f32","mix":0.7}"#, r#",{"von":"s.aus","nach":"p.x"},{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"}"#),
         // type 32: three detuned copies on the morph table, start phases from a trig; a forgotten reset of the random
@@ -105,6 +147,23 @@ fn minimalgraph(art: &str) -> Option<String> {
         // the start clock or the grain pool shows as a different second run (tests/granular.rs covers the other sources)
         "granular" => um(r#",{"id":"p","art":"granular","quelle":1,"puffer":0.2,"groesse":30,"dichte":120,"pos":0.5,"pos_zufall":1,"ton_zufall":100,"breite":1,"streuung":1}"#,
                          r#",{"von":"s.aus","nach":"p.x"},{"von":"n.hz","nach":"p.hz"},{"von":"n.trig","nach":"p.trig"},{"von":"n.gate","nach":"p.gate"},{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"}"#),
+        // fdn (appended after takt): the saw through the reverb with the decay moved by an LFO and the line modulation on; a forgotten reset
+        // of a line, the pre-delay, a diffusor, the filter states, the sine phases or the smoothers shows as a different second run
+        "fdn" => um(concat!(r#",{"id":"p","art":"fdn","mix":0.6,"decay":2,"mod":0.8,"pre":30,"hoch":4000,"tief":1.5}"#,
+                        r#",{"id":"l","art":"lfo","rate":3},{"id":"k","art":"mul","b":1.5},{"id":"c","art":"add","b":2}"#),
+                    concat!(r#",{"von":"s.aus","nach":"p.x"},{"von":"l.aus","nach":"k.a"},{"von":"k.aus","nach":"c.a"},{"von":"c.aus","nach":"p.decay"}"#,
+                            r#",{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"}"#)),
+        // pan (appended after takt): the saw through pan and width, both moved by LFOs, left and right to the output; stateless, so a second run
+        // differs only if the node grew state (then it needs a reset arm)
+        "pan" => um(concat!(r#",{"id":"p","art":"pan"},{"id":"l","art":"lfo","rate":3},{"id":"k","art":"mul","b":0.8},{"id":"w","art":"add","b":1}"#),
+                    concat!(r#",{"von":"s.aus","nach":"p.x"},{"von":"l.aus","nach":"k.a"},{"von":"k.aus","nach":"p.pan"},{"von":"k.aus","nach":"w.a"},"#,
+                            r#"{"von":"w.aus","nach":"p.breite"},{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"}"#)),
+        // rueckwaerts (appended after takt): the saw through the reverse delay with a short segment and feedback, `zeit` and `mix` moved by LFOs;
+        // forgotten state (buffer, heads, feedback memory) shows as a different second run
+        "rueckwaerts" => um(concat!(r#",{"id":"p","art":"rueckwaerts","zeit":40,"fb":0.6},{"id":"l","art":"lfo","rate":3},{"id":"k","art":"mul","b":0.4}"#,
+                                    r#",{"id":"c","art":"add","b":0.5}"#),
+                            concat!(r#",{"von":"s.aus","nach":"p.x"},{"von":"l.aus","nach":"k.a"},{"von":"k.aus","nach":"c.a"},{"von":"c.aus","nach":"p.mix"}"#,
+                                    r#",{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"}"#)),
         "eingang" => um(r#",{"id":"p","art":"eingang"}"#, r#",{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"},{"von":"s.aus","nach":"o.x"}"#),
         // type 37: noise burst (random generator), guitar body, and the saw on x through the comb; a forgotten reset of the
         // delay lines, the comb, the filters or the generator shows as a different second run
@@ -145,6 +204,29 @@ fn minimalgraph(art: &str) -> Option<String> {
         // reads the beat phase (no pad grid, no pump, no beat triangle): a reset does not rewind the beat of the graph.
         "remix" => um(r#",{"id":"p","art":"remix","szene":0.8,"bau_typ":2,"sub1":0.1,"sub2":0.5,"low":-0.6,"hi":0.7,"hat":1,"snare":1}"#,
                       r#",{"von":"s.aus","nach":"p.x"},{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"}"#),
+        // type 63: the saw through four bands (low shelf, bell, high shelf, 24 dB high-pass) with the bell gain moved by an LFO; a forgotten
+        // reset of the filter states, the smoothing or the last-parameter memory shows as a different second run
+        "eq" => um(r#",{"id":"p","art":"eq","t1":2,"f1":150,"g1":6,"t2":1,"f2":900,"g2":9,"q2":2,"t3":3,"f3":6000,"g3":-6,"t4":5,"f4":40,"s4":1},{"id":"l","art":"lfo","rate":7},{"id":"k","art":"mul","b":12}"#,
+                   r#",{"von":"s.aus","nach":"p.x"},{"von":"l.aus","nach":"k.a"},{"von":"k.aus","nach":"p.g2"},{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"}"#),
+        // appended after takt: the saw through 12 taps of 30 ms with spread, taper and feedback, the tap count moved by an LFO; a forgotten reset
+        // of the lines, the tap times, levels or the cached tables shows as a different second run
+        "multitap" => um(concat!(r#",{"id":"p","art":"multitap","taps":12,"laenge":30,"spread":0.4,"taper":0.5,"fb":0.5,"mix":0.7,"max":100,"glatt":20},"#,
+                                 r#"{"id":"l","art":"lfo","rate":3},{"id":"k","art":"mul","b":24}"#),
+                         concat!(r#",{"von":"s.aus","nach":"p.x"},{"von":"l.aus","nach":"k.a"},{"von":"k.aus","nach":"p.taps"},"#,
+                                 r#"{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"}"#)),
+        // appended after takt: the saw through three springs with the tension moved by an LFO; a forgotten reset of the lines, the dispersion
+        // chains, the filter states, the spring levels or the cached gains shows as a different second run
+        "feder" => um(concat!(r#",{"id":"p","art":"feder","federn":3,"decay":1.5,"spannung":0.4,"mix":0.6,"hoch":4000,"tief":200,"chirp":0.7},"#,
+                              r#"{"id":"l","art":"lfo","rate":3},{"id":"k","art":"mul","b":0.5}"#),
+                      concat!(r#",{"von":"s.aus","nach":"p.x"},{"von":"l.aus","nach":"k.a"},{"von":"k.aus","nach":"p.spannung"},"#,
+                              r#"{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"}"#)),
+        // appended after takt: the saw through the curve at function 1.2 with a key-free detector, the threshold moved by an LFO; a forgotten
+        // reset of the detector level shows as a different second run
+        "kennlinie" => um(concat!(r#",{"id":"p","art":"kennlinie","funktion":1.2,"schwelle":-30,"knie":8,"attack":2,"release":60,"#,
+                                  r#""daempf_max":20,"gain_max":6},"#,
+                                  r#"{"id":"l","art":"lfo","rate":3},{"id":"k","art":"mul","b":15}"#),
+                          concat!(r#",{"von":"s.aus","nach":"p.x"},{"von":"l.aus","nach":"k.a"},{"von":"k.aus","nach":"p.schwelle"},"#,
+                                  r#"{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"}"#)),
         // type 52: the saw through a second order phase rotator with two different corners; a forgotten reset of either section shows
         "allpass" => durch(r#""art":"allpass","fc":300,"fc2":2500,"ordnung":2"#, "x", "aus"),
         // type 53: the saw through the three band split with the compensated low band, summed back; a forgotten reset of any of the
@@ -180,6 +262,9 @@ fn minimalgraph(art: &str) -> Option<String> {
         // the weight state or the list shows when the targets are not restored. Pins stay across the reset, the defaults are the same
         "matrix" => um(&format!(r#",{{"id":"p","art":"matrix","zeilen":["z0","z1","z2","z3","z4","z5","z6","z7","z8","z9","z10","z11","z12","z13","z14","z15"],"spalten":["s0","s1","s2","s3","s4","s5","s6","s7","s8","s9","s10","s11","s12","s13","s14","s15"],"stifte":[[0,0,0,0.5],[1,0,0,-0.25],[0,0,1,0.4],[0,1,1,0.3]]}}"#),
                        r#",{"von":"s.aus","nach":"p.e1"},{"von":"p.a2","nach":"p.e2"},{"von":"n.vel","nach":"p.morph"},{"von":"p.a1","nach":"o.x"}"#),
+        // type 62: the saw shifted up a fifth with the de-glitch splice and four heads, mixed half dry; a forgotten reset of the line,
+        // the head phases, the splice offsets or the unity ramp shows as a different second run
+        "tonhoehe" => durch(r#""art":"tonhoehe","st":7,"cent":10,"fenster":20,"koepfe":4,"deglitch":1,"mix":0.7"#, "x", "aus"),
         // drift: the saw through a multiplier driven by the drift block, so the wander state and the per-voice offset are audible in the output
         "drift" => um(r#",{"id":"p","art":"drift","rate":3,"fest":0.5,"saat":5},{"id":"m","art":"mul"},{"id":"k","art":"mul","b":0.5},{"id":"a","art":"add","b":1.0}"#,
                       r#",{"von":"p.aus","nach":"k.a"},{"von":"k.aus","nach":"a.a"},{"von":"s.aus","nach":"m.a"},{"von":"a.aus","nach":"m.b"},{"von":"m.aus","nach":"o.x"}"#),
@@ -345,6 +430,30 @@ fn arten_nur_angehaengt_chaos_schieber() {
 fn arten_nur_angehaengt_kreuz() {
     assert_eq!(ARTEN.iter().position(|a| a.art == "kreuz"), Some(53), "kreuz is type 53 and must not move");
 }
+/// The eq block is type 63, appended after tonhoehe.
+#[test]
+fn arten_nur_angehaengt_eq() {
+    assert_eq!(ARTEN.iter().position(|a| a.art == "eq"), Some(63), "eq is type 63 and must not move");
+    assert_eq!(ARTEN.iter().position(|a| a.art == "notenwahl"), Some(61), "notenwahl is type 61 and must not move");
+}
+/// The multitap block is appended after takt; its index is not pinned because parallel node tasks append at the end as well.
+#[test]
+fn arten_nur_angehaengt_multitap() {
+    let pos = |n: &str| ARTEN.iter().position(|a| a.art == n).unwrap_or_else(|| panic!("{n} missing"));
+    assert!(pos("multitap") > pos("takt"), "multitap is appended after takt");
+}
+/// The feder block is appended after takt; its index is not pinned because parallel node tasks append at the end as well.
+#[test]
+fn arten_nur_angehaengt_feder() {
+    let pos = |n: &str| ARTEN.iter().position(|a| a.art == n).unwrap_or_else(|| panic!("{n} missing"));
+    assert!(pos("feder") > pos("takt"), "feder is appended after takt");
+}
+/// The kennlinie block is appended after takt; its index is not pinned because parallel node tasks append at the end as well.
+#[test]
+fn arten_nur_angehaengt_kennlinie() {
+    let pos = |n: &str| ARTEN.iter().position(|a| a.art == n).unwrap_or_else(|| panic!("{n} missing"));
+    assert!(pos("kennlinie") > pos("takt"), "kennlinie is appended after takt");
+}
 /// The allpass block is type 52, appended after remix.
 #[test]
 fn arten_nur_angehaengt_allpass() {
@@ -404,5 +513,37 @@ fn arten_nur_angehaengt_sem() {
 #[test]
 fn arten_nur_angehaengt_wahl() {
     let i = ARTEN.iter().position(|a| a.art == "wahl").expect("wahl is in ARTEN");
-    assert!(i >= 38 && i + 24 >= ARTEN.len(), "wahl is one of the last entries of ARTEN (index {i} of {})", ARTEN.len());
+    assert!(i >= 38 && i + 30 >= ARTEN.len(), "wahl is one of the last entries of ARTEN (index {i} of {})", ARTEN.len());
+}
+/// The tonhoehe block is type 62, appended after notenwahl.
+#[test]
+fn arten_nur_angehaengt_tonhoehe() {
+    assert_eq!(ARTEN.iter().position(|a| a.art == "tonhoehe"), Some(62), "tonhoehe is type 62 and must not move");
+}
+
+/// The fdn block is appended after takt; its place is "after takt", not an exact number (other nodes are appended in parallel).
+#[test]
+fn arten_nur_angehaengt_fdn() {
+    let pos = |n: &str| ARTEN.iter().position(|a| a.art == n).unwrap_or_else(|| panic!("{n} is an art"));
+    assert!(pos("fdn") > pos("takt"), "fdn is appended after takt");
+}
+
+/// The pan block is appended after takt; its place is "after takt", not an exact number (other nodes are appended in parallel).
+#[test]
+fn arten_nur_angehaengt_pan() {
+    let pos = |n: &str| ARTEN.iter().position(|a| a.art == n).unwrap_or_else(|| panic!("{n} is an art"));
+    assert!(pos("pan") > pos("takt"), "pan is appended after takt");
+}
+
+/// The rueckwaerts block is appended after takt; its place is "after takt", not an exact number (other nodes are appended in parallel).
+#[test]
+fn arten_nur_angehaengt_rueckwaerts() {
+    let pos = |n: &str| ARTEN.iter().position(|a| a.art == n).unwrap_or_else(|| panic!("{n} is an art"));
+    assert!(pos("rueckwaerts") > pos("takt"), "rueckwaerts is appended after takt");
+}
+/// The phoenix block is appended after takt; its index is not pinned because parallel node tasks append at the end as well.
+#[test]
+fn arten_nur_angehaengt_phoenix() {
+    let pos = |n: &str| ARTEN.iter().position(|a| a.art == n).unwrap_or_else(|| panic!("{n} missing"));
+    assert!(pos("phoenix") > pos("takt"), "phoenix is appended after takt");
 }

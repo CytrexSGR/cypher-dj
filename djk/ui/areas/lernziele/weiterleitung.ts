@@ -1,0 +1,109 @@
+// Learn page targets: the forwarding. A learn entry whose target the page server owns is not run by the core; the core reports the press as
+// `/e/seitenziel` (fields ziel, wert, quelle, sample, beat). Here a press of a hot cue, loop or jump target is carried out through the deck
+// functions of the DJ page (same checks, same answers), as Andreas' hand: the Traktor way of the desk (`deck_page.py`), so both meet one behaviour.
+// Releases are ignored. Calls of one deck run one after the other (a promise chain per deck); nothing throws out of the event hook.
+import type { DeckBruecke } from '../../http/router.ts';
+import type { Slot } from '../../project/live.ts';
+import type { Stem } from '../../project/stems.ts';
+import { BLEND } from '../learn/targets.ts';
+
+export const LOOP_BEATS = 4;     // the desk's default loop size (pult_bridge.py)
+export const SPRUNG_BEATS = 4;   // jump +/- in beats
+const RASTER = 1;                // the desk works on the beat grid
+const GRIFF_RUHE_MS = 400;       // as in areas/live/blend.ts: a knob gesture ends after this long without a value
+const LOG_PAUSE_MS = 60_000;     // one "no effect" line per target and minute
+
+export interface LernzielOptionen {
+  deck: () => DeckBruecke | undefined;
+  log: (zeile: Record<string, unknown>) => void;
+  /** The blend of the live modules (areas/live/blend.ts); without it a blend target does nothing. */
+  blend?: () => { greife(slot: Slot, stem: Stem, wert: number): boolean | void } | undefined;
+}
+
+type Aktion = { deck: number; lauf: (b: DeckBruecke) => Promise<{ code: number; j: unknown }> };
+
+export class LernzielWeiterleitung {
+  private readonly o: LernzielOptionen;
+  private readonly kette = new Map<number, Promise<void>>();
+  private readonly geloggt = new Map<string, number>();
+  private readonly griffZeit = new Map<string, number>();   // target -> time of its last blend value
+  private readonly zahlen = { ausgefuehrt: 0, abgelehnt: 0, ohne_wirkung: 0 };
+  constructor(o: LernzielOptionen) { this.o = o; }
+
+  /** Counts since start: carried out, refused (answer >= 400, a throw, or a blend gesture greife() refused; a blend gesture counts once), and targets the page does not act on. */
+  zaehler(): { ausgefuehrt: number; abgelehnt: number; ohne_wirkung: number } { return { ...this.zahlen }; }
+
+  ereignis(adresse: string, f: Record<string, unknown>): void {
+    if (adresse !== '/e/seitenziel' || typeof f.ziel !== 'string') return;
+    if (f.ziel.startsWith('modul/')) { this.blendGriff(f.ziel, Number(f.wert)); return; }
+    if (Number(f.wert) !== 1) return;
+    const bruecke = this.o.deck();
+    if (!bruecke) return;
+    const ziel = f.ziel;
+    const a = this.aktion(ziel);
+    if (!a) { this.ohneWirkung(ziel); return; }
+    const vorher = this.kette.get(a.deck) ?? Promise.resolve();
+    const dran = vorher.then(() => this.ausfuehren(ziel, a, bruecke));
+    this.kette.set(a.deck, dran);
+    void dran.finally(() => { if (this.kette.get(a.deck) === dran) this.kette.delete(a.deck); });
+  }
+
+  // A CC on modul/<X>/blend/<stem>: every value (art absolut, 0..127) is a step of one knob gesture; areas/live/blend.ts writes the model once at rest.
+  private blendGriff(ziel: string, wert: number): void {
+    const m = BLEND.exec(ziel);
+    if (!m || !Number.isFinite(wert)) { this.ohneWirkung(ziel); return; }
+    const b = this.o.blend?.();
+    if (!b) return;
+    // One gesture counts once, by the answer to its first value; greife() answers false when it refuses (no live project, empty place, no new path, ramp running).
+    const jetzt = Date.now(), zuletzt = this.griffZeit.get(ziel);
+    this.griffZeit.set(ziel, jetzt);
+    const neu = zuletzt === undefined || jetzt - zuletzt >= GRIFF_RUHE_MS;
+    try {
+      const ok = b.greife(m[1] as Slot, m[2] as Stem, Math.min(1, Math.max(0, wert / 127))) !== false;
+      if (neu) { if (ok) this.zahlen.ausgefuehrt++; else this.zahlen.abgelehnt++; }
+    } catch (e) {
+      if (neu) this.zahlen.abgelehnt++;
+      this.o.log({ typ: 'lernziel_fehler', ziel, fehler: (e as Error)?.message ?? String(e) });
+    }
+  }
+
+  private aktion(ziel: string): Aktion | null {
+    const m = /^deck\/([1-4])\/(hotcue\/([1-8])|loop|sprung_plus|sprung_minus)$/.exec(ziel);
+    if (!m) return null;
+    const deck = Number(m[1]);
+    const art = m[2] as string;
+    if (m[3] !== undefined) {
+      const nr = Number(m[3]);
+      return { deck, lauf: (br) => {
+        if (br.hotcueBelegt(deck, nr)) return br.hotcue({ deck, nr, raster: RASTER, aktion: 'spielen' });
+        if (br.loopLaeuft(deck)) return br.hotcue({ deck, nr, raster: RASTER, aktion: 'setzen', aus_loop: true, laenge: LOOP_BEATS });
+        return br.hotcue({ deck, nr, raster: RASTER, aktion: 'setzen', art: 'shot' });
+      } };
+    }
+    if (art === 'loop') return { deck, lauf: (br) => br.loop({ deck, laenge: br.loopLaeuft(deck) ? 0 : LOOP_BEATS, raster: RASTER }) };
+    return { deck, lauf: (br) => br.sprung({ deck, delta: art === 'sprung_plus' ? SPRUNG_BEATS : -SPRUNG_BEATS, raster: RASTER, quittung: true }) };
+  }
+
+  private async ausfuehren(ziel: string, a: Aktion, b: DeckBruecke): Promise<void> {
+    try {
+      const r = await a.lauf(b);
+      // A jump the bridge answers with bewegt:false (delta 0, or refused by the core at the receipt: quittung) is a target without effect, not a carried-out action.
+      if (r.code < 400 && (r.j as { bewegt?: unknown } | null)?.bewegt === false) this.ohneWirkung(ziel);
+      else if (r.code < 400) this.zahlen.ausgefuehrt++;
+      else this.zahlen.abgelehnt++;
+      if (r.code >= 400) this.o.log({ typ: 'lernziel_abgelehnt', ziel, code: r.code, fehler: (r.j as { fehler?: unknown } | null)?.fehler });
+    } catch (e) {
+      this.zahlen.abgelehnt++;
+      this.o.log({ typ: 'lernziel_fehler', ziel, fehler: (e as Error)?.message ?? String(e) });
+    }
+  }
+
+  private ohneWirkung(ziel: string): void {
+    this.zahlen.ohne_wirkung++;
+    const jetzt = Date.now();
+    const zuletzt = this.geloggt.get(ziel);
+    if (zuletzt !== undefined && jetzt - zuletzt < LOG_PAUSE_MS) return;
+    this.geloggt.set(ziel, jetzt);
+    this.o.log({ typ: 'lernziel_ohne_wirkung', ziel });
+  }
+}

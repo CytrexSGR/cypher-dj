@@ -55,7 +55,7 @@ export function stufenBefehle(strang, insert) {
   const ids = strang.inserts.map((x) => x.id), pos = ids.indexOf(insert.id), L = insertLabels(strang.name, pos + 1, insert.art);
   const links = verschoben(ids, pos, -1), rechts = verschoben(ids, pos, 1);
   return {
-    an: (an) => ({ label: L.an, befehle: [anBefehl(insert.id, an)] }),
+    an: (an) => ({ label: an ? L.ein : L.an, befehle: [anBefehl(insert.id, an)] }),   // `an` is the state the command sets: the label follows it
     links: links ? { label: L.links, befehle: [ordnungBefehl(strang.id, links)] } : null,
     rechts: rechts ? { label: L.rechts, befehle: [ordnungBefehl(strang.id, rechts)] } : null,
     weg: { label: L.weg, befehle: [entfernenBefehl(insert.id)] },

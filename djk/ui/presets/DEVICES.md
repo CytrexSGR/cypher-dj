@@ -126,7 +126,7 @@ Summary (type number, art, number of settable names, ports):
 
 | type | art | settings | inputs (`ein`) | outputs (`aus`) |
 |---|---|---|---|---|
-| 0 | `note` | 0 | - | hz, gate, vel, trig, erste |
+| 0 | `note` | 0 | - | hz, gate, vel, trig, erste, mod |
 | 1 | `konst` | 1 | - | aus |
 | 2 | `regler` | 4 | - | aus |
 | 3 | `saege` | 2 | hz, sync | aus, zyklus |
@@ -171,7 +171,7 @@ Voice allocator output of the host MIDI note (up to 16 voices); source of pitch,
 
 Definition: `djk/instruments/modular_dsp/src/uebersetzen.rs:88` (ARTEN entry); validation: none; meaning/DSP: programm.rs:267-290 (note_an), uebersetzen.rs:314-316 (MehrereNoten).
 
-Inputs (`ein`): none. Outputs (`aus`): hz, gate, vel, trig, erste.
+Inputs (`ein`): none. Outputs (`aus`): hz, gate, vel, trig, erste, mod.
 
 | parameter id | meaning | unit | range | default | notes |
 |---|---|---|---|---|---|
@@ -180,6 +180,7 @@ Inputs (`ein`): none. Outputs (`aus`): hz, gate, vel, trig, erste.
 | `vel (output)` | out: note velocity as delivered by the host (nih-plug NoteOn velocity) | 0..1 | - | - | output port |
 | `trig (output)` | out: 1 for one sample at note-on | 0/1 | - | - | output port |
 | `erste (output)` | out: 1 at the first use of a voice since reset | 0/1 | - | - | output port |
+| `mod (output)` | out: the mod wheel (CC 1) of the keyboard, the same value on every voice lane; 0 while the wheel rests, in a graph of a stream or a track that gets no wheel, and after a reset or an all-off. Glided over 5 ms by the core (`cypher_bk_mod_bei`), set by `Programm::setze_mod` | 0..1 | 0..1 | 0 | output port, appended after `erste`; no factory graph reads it |
 
 #### 1 `konst` (building block, type 1)
 

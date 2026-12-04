@@ -20,7 +20,7 @@ test('schreibeMuster: Fehler mit Zeile, nichts geschrieben', () => {
   const d = ordner();
   schreibeMuster(d, 's("bd*4")', 'cypher', 1);
   const r = schreibeMuster(d, 's("bd*4")\n  .gain(', 'andreas', 2);
-  assert.match(r.fehler, /^Zeile 2: /);
+  assert.match(r.fehler, /^Line 2: /);
   assert.equal(fs.readFileSync(path.join(d, 'strom1.js'), 'utf8'), 's("bd*4")\n');
   assert.equal(JSON.parse(fs.readFileSync(path.join(d, 'strom1.von.json'), 'utf8')).von, 'cypher');
 });

@@ -12,6 +12,7 @@ import { geraetVon, paramVon, type GeraetDef } from './devices.ts';
 import { PresetFehler, GRAPH_FEHLT_ANWENDEN, type Wert } from './model.ts';
 import { vorgabenVon } from '../graphs.ts';
 import { type Stift } from '../steckfeld.ts';
+import type { ModSlot } from '../modulation_slots.ts';
 import { BK_REGLER_ZAHL } from '../project/modular.ts';
 import { INSTRUMENT_STROEME, kanalVonStrom } from '../../contract/streams.ts';
 
@@ -19,7 +20,7 @@ import { INSTRUMENT_STROEME, kanalVonStrom } from '../../contract/streams.ts';
 const INSTRUMENT_KANAELE: readonly string[] = INSTRUMENT_STROEME.map((s) => kanalVonStrom(s));
 
 export type Ziel = { art: 'spur'; spur_id: string } | { art: 'insert'; insert_id: string } | { art: 'insert_neu'; strang_id: string } | { art: 'kanal'; kanal: string };
-export interface AnzuwendenPreset { id: string; name: string; geraet: string; graph?: string; werte: Record<string, Wert>; stifte?: Stift[] }
+export interface AnzuwendenPreset { id: string; name: string; geraet: string; graph?: string; werte: Record<string, Wert>; stifte?: Stift[]; modulation?: ModSlot[] }
 export type Plan =
   | { weg: 'proj'; befehle: Record<string, unknown>[]; label: string; uebersprungen: string[]; hinweise?: string[] }
   | { weg: 'regler'; graph?: { kanal: string; name: string }; anfragen: { pfad: string; nach: number }[]; uebersprungen: string[] };
@@ -99,9 +100,13 @@ export function planeAnwendung(preset: AnzuwendenPreset, ziel: Ziel, projekt: Pr
       }
       // Kraken patch field: applying always REPLACES the track's pins. A preset with pins writes them; a preset without leaves the field out (= the graph's default pins).
       const stifte = preset.stifte ? preset.stifte.map((e): Stift => [e[0], e[1], e[2], e[3]]) : undefined;
-      geraet = { art: 'intern', name: 'bk', graph: tausch ? preset.graph : alt.graph, parameter, preset: preset.id, ...(stifte ? { stifte } : {}) };
+      // Modulation: a preset with a list writes it (replacing the track's); a preset without leaves the track's list as it is (hint modulation_unveraendert) - it is
+      // never cleared by a preset. On an exchanged graph the old list names blocks of the old graph: it is dropped then, and the preset's list (if any) is the new one.
+      const modulation = preset.modulation ? structuredClone(preset.modulation) : tausch ? undefined : alt.modulation ? structuredClone(alt.modulation) : undefined;
+      const modUnveraendert = !preset.modulation && !tausch && alt.modulation !== undefined;
+      geraet = { art: 'intern', name: 'bk', graph: tausch ? preset.graph : alt.graph, parameter, preset: preset.id, ...(stifte ? { stifte } : {}), ...(modulation ? { modulation } : {}) };
       const stifteAnders = JSON.stringify(alt.stifte ?? null) !== JSON.stringify(stifte ?? null);
-      const hinweise = [...(tausch ? ['graph_gewechselt'] : []), ...(s.freeze && (tausch || stifteAnders || !gleich(alt.parameter, parameter)) ? ['freeze_geht'] : [])];
+      const hinweise = [...(tausch ? ['graph_gewechselt'] : []), ...(modUnveraendert ? ['modulation_unveraendert'] : []), ...(tausch && !preset.modulation && alt.modulation !== undefined ? ['modulation_verworfen'] : []), ...(s.freeze && (tausch || stifteAnders || !gleich(alt.parameter, parameter)) ? ['freeze_geht'] : [])];
       return { weg: 'proj', befehle: [{ befehl: 'spur_aendern', spur_id: s.id, geraet }], label, uebersprungen, ...(hinweise.length ? { hinweise } : {}) };
     } else throw new PresetFehler(409, 'geraet_passt_nicht');
     // a freeze is dropped when the device's values change (spur_aendern); say so before the write
@@ -146,6 +151,7 @@ function bkStufenPlan(preset: AnzuwendenPreset, z: Record<string, unknown>, proj
     if (m && BK_PARAMETER.includes(`k${m[1]}`) && typeof w === 'number') werte[`k${m[1]}`] = w; else uebersprungen.push(name);
   }
   if (preset.stifte) uebersprungen.push('stifte');   // pins are only addressable on a track device (a stage plays the graph's default pins)
+  if (preset.modulation) uebersprungen.push('modulation');   // the same for a modulation list: only a track device carries one
   if (z.art === 'insert') {
     const t = alleInserts(projekt).find((x) => x.insert.id === z.insert_id);
     if (!t) throw new PresetFehler(404, 'ziel_unbekannt');
@@ -162,6 +168,7 @@ function kanalPlan(preset: AnzuwendenPreset, g: GeraetDef, kanal: string, gelade
   const kanalArt = kanalArtVon(kanal);
   if (!kanalArt) throw new PresetFehler(404, 'ziel_unbekannt');
   const anfragen: { pfad: string; nach: number }[] = [], uebersprungen: string[] = [];
+  if (preset.modulation && g.id !== 'baukasten') uebersprungen.push('modulation');   // only a track device carries a list
   if (g.id === 'komp') {                                  // D9: the kern channel compressor sits on source channels only
     if (kanalArt !== 'quelle') throw new PresetFehler(409, 'kanal_art');
     for (const [name, w] of Object.entries(preset.werte)) {
@@ -179,6 +186,7 @@ function kanalPlan(preset: AnzuwendenPreset, g: GeraetDef, kanal: string, gelade
     for (let n = 1; n <= BK_REGLER_ZAHL; n++) { const w = preset.werte[`knob${n}`]; anfragen.push({ pfad: `${kanal}/bk/${n}`, nach: typeof w === 'number' ? w : (vorgaben?.[n - 1] ?? 0.5) }); }
     // pins have no /regler path: only a track device carries them
     if (preset.stifte) uebersprungen.push('stifte');
+    if (preset.modulation) uebersprungen.push('modulation');   // a channel carries no modulation list either
     // the caller sends the graph FIRST and the knob requests only after it was accepted
     return { weg: 'regler', ...(tausch ? { graph: { kanal, name: String(preset.graph) } } : {}), anfragen, uebersprungen };
   }
@@ -202,7 +210,7 @@ function kanalPlan(preset: AnzuwendenPreset, g: GeraetDef, kanal: string, gelade
 // rb338: plain values through rbPlain (a parameter the track does not set gets the plugin default, the switch becomes a boolean);
 // bk: knob1..knob64 from k1..k64 (absent = the graph's `vorgabe`, 0.5 where it has none), the graph name and the track's pins (`stifte`, when it has its own list); komp stage: the mapped rows back to plugin ids.
 // A kern channel is saved through POST /presets with werte, as the page does today (D9, D22).
-export function werteVonZiel(ziel: Ziel, projekt: Projekt | null): { geraet: string; graph?: string; werte: Record<string, Wert>; stifte?: Stift[] } {
+export function werteVonZiel(ziel: Ziel, projekt: Projekt | null): { geraet: string; graph?: string; werte: Record<string, Wert>; stifte?: Stift[]; modulation?: ModSlot[] } {
   const z = ziel as Record<string, unknown>;
   if (z?.art !== 'spur' && z?.art !== 'insert') throw new PresetFehler(404, 'ziel_unbekannt');
   if (!projekt) throw new PresetFehler(409, 'kein_projekt');
@@ -225,7 +233,7 @@ export function werteVonZiel(ziel: Ziel, projekt: Projekt | null): { geraet: str
       const vorgaben = vorgabenVon(g.graph);
       // the track's own pin list rides along; a track on the graph's default pins (no `stifte`) saves none, which applies back as the defaults
       return { geraet: 'baukasten', graph: g.graph, werte: Object.fromEntries(BK_PARAMETER.map((k, i) => [`knob${i + 1}`, g.parameter[k] ?? vorgaben?.[i] ?? 0.5])),
-        ...(g.stifte ? { stifte: g.stifte.map((e): Stift => [e[0], e[1], e[2], e[3]]) } : {}) };
+        ...(g.stifte ? { stifte: g.stifte.map((e): Stift => [e[0], e[1], e[2], e[3]]) } : {}), ...(g.modulation ? { modulation: structuredClone(g.modulation) } : {}) };
     }
     throw new PresetFehler(409, 'geraet_passt_nicht');
   }

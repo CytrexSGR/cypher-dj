@@ -4,6 +4,7 @@ import { mixAufnehmen, gateAufnehmen } from './effects.js';
 import { kanalKennung, istKanalZustand } from './live_module.js';   // live modules task 4
 import { cypherStand, handAnzeige } from './messages.js';
 import { loopdeckEreignis } from './loopdeck/view.js';
+import { maschineEreignis } from './maschine/platz.js';
 import { live, liveEreignis, liveOffen, merkeArr, pruefeLiveSpaeter, zeichneLive } from './live_view.js';
 import { produktion, werkbank, tracker } from './seitenrahmen.js';
 import { $, BUCHSTABE, deckAnsicht, melde, zeigePruefmodus, zustand } from './page_state.js';
@@ -74,6 +75,7 @@ export function strom() {
     try { tracker?.ereignis(a, f); } catch (e) { console.error('Tracker view:', e); }   // like the lines above
     try { geraetFensterEreignis(a, f); } catch (e) { console.error('Device window:', e); }   // the #geraet window mode (no-op elsewhere)
     try { zielFensterEreignis(a, f); } catch (e) { console.error('Stage window:', e); }   // the #geraet=ins:/ret:/grp:/master window mode (no-op elsewhere)
+    try { maschineEreignis(a, f); } catch (e) { console.error('Machine view:', e); }   // machine places: maschine, proj, stand, /uhr
     try { loopdeckEreignis(a, f); } catch (e) { console.error('Loop deck view:', e); }   // loop deck P2: proj, loopdeck, /uhr
     if (a === '/zustand/arr') { merkeArr(f); zeigeMasterLimiter(f); }   // the transport clock of the live container; the MASTER tab's LIMITER meter reads limiter_db
     switch (a) {
@@ -106,6 +108,7 @@ export function strom() {
       case 'proj': holeBkSpaeter(); liveEreignis(a, f); holeLage(); break;   // S17: the project changed or was opened; live modules task 4: the panel follows
       case 'modul': liveEreignis(a, f); break;   // live modules task 4: slot state of the module export (separation)
       case 'session': liveEreignis(a, f); break;   // loop deck pop-up: the state of one column changed ({spur_id, lauf})
+      case 'maschine': liveEreignis(a, f); break;   // machine write ({platz, rev}): read the project when its revision differs
       case 'seq': liveEreignis(a, f); break;   // SEQ deck: a step or the deck itself was written ({platz, rev})
       case 'pruefmodus': zeigePruefmodus(f.stand); break;
       case 'kern': $('#v-kern').classList.toggle('an', f.zustand === 'verbunden'); break;

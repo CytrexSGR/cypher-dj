@@ -26,6 +26,15 @@ function kernToml(dir: string): string {
 }
 import { Spielerverbindung } from '../src/client.ts';
 
+// Polls a condition; the cap only bounds a real hang, never the expected path.
+async function warteBis(bedingung: () => boolean, was: string, kappeMs = 60000): Promise<void> {
+  const ende = Date.now() + kappeMs;
+  while (!bedingung()) {
+    if (Date.now() > ende) throw new Error(`timeout waiting for ${was}`);
+    await warte(20);
+  }
+}
+
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.resolve(HIER, '..', 'player.ts');
 const DJK = path.resolve(HIER, '..', '..');
@@ -69,7 +78,9 @@ before(async () => {
     ['--konfig', konfig, '--kern-port', String(kernPort), '--set-id', '2026-09-26_1000'],
     'leitstand:',
   );
-  await warte(400); // Kern-Handshake (/k/hallo -> /k/willkommen -> /uhr) über echte Zeit absetzen lassen
+  // Kern handshake (/k/hallo -> /k/willkommen -> /uhr): wait until the journal records the core as there
+  const journal = path.join(tmp, 'sets', '2026-09-26_1000', 'journal.jsonl');
+  await warteBis(() => { try { return fs.readFileSync(journal, 'utf8').includes('"kern_da"'); } catch { return false; } }, 'kern_da in the journal');
 });
 
 after(async () => {
@@ -222,7 +233,8 @@ test('Negativ-Kontrolle: zustand (RPC lage) sendet 0 Nachrichten an den Kern; Po
     ['--konfig', konfig, '--kern-port', String(vermPort), '--set-id', '2026-09-26_1001', '--ki-spur', 'deck/1'],
     'leitstand:',
   );
-  await warte(400);
+  // The leitstand answers /k/willkommen with /k/ki/spur, /k/ki/stufe and the LED state: wait for that start state before the quiet check
+  await warteBis(() => gezaehlt.includes('/k/ki/stufe'), 'the start state of the leitstand at the core');
   // The leitstand pushes its start state (/k/ki/*, /k/led, /k/vorschlag_kanal) after the handshake; on a slow host that lands after the 400 ms
   // above and would be counted as a result of zustand (CI 238: 26 messages). Wait until the stream has been quiet for 400 ms (at most 8 s).
   for (let still = 0, n = -1, i = 0; still < 400 && i < 80; i++) {
@@ -235,7 +247,7 @@ test('Negativ-Kontrolle: zustand (RPC lage) sendet 0 Nachrichten an den Kern; Po
     const vorZustand = gezaehlt.length;
     const r = await cli(['zustand'], ws2);
     assert.equal(r.code, 0, r.stderr);
-    await warte(150); // Nachlauf: eine evtl. verzoegerte Nachricht noch einsammeln, bevor gezaehlt wird
+    await warte(150); // Nachlauf (negative check: nothing arrives, so a short quiet period is all there is to wait for)
     // /k/hallo ist der Verbindungs-Handshake des Leitstands (§4.1: 100 ms ohne /uhr → hallo, dann alle 50 ms bis willkommen),
     // keine Folge von zustand; auf einem belasteten Rechner feuert er sporadisch (gemessen 4-5 Stück). Gezählt werden
     // darum die Befehle ohne ihn; die Positiv-Kontrolle unten zählt weiter ungefiltert (/k/teil).
@@ -254,7 +266,7 @@ test('Negativ-Kontrolle: zustand (RPC lage) sendet 0 Nachrichten an den Kern; Po
     const vorPlan = gezaehlt.length;
     const rp = await cli(['plan', planDatei], ws2);
     const dp = JSON.parse(rp.stdout) as { ergebnis?: { status: string; ansage: string }; code?: string; text?: string };
-    await warte(150);
+    await warteBis(() => gezaehlt.slice(vorPlan).includes('/k/teil'), '/k/teil at the core after the plan');
     const nachPlan = gezaehlt.length;
     assert.ok(dp.ergebnis, `Positiv-Kontrolle: erwartet ergebnis, bekam ${JSON.stringify(dp)}`);
     assert.equal(dp.ergebnis!.status, 'angenommen', JSON.stringify(dp.ergebnis)); // §10 Stufe 1 Ausnahme, gemessen

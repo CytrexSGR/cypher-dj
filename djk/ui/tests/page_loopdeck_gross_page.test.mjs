@@ -32,8 +32,8 @@ test('no SESSION button, no #session section, no session/ansicht.css link', () =
   assert.equal(attrappe.body.querySelector('#session'), null);
 });
 
-test('the views are dj, produktion, werkbank, tracker; the stored djk-ansicht studio fell back to dj', () => {
-  assert.match(lies('seitenrahmen.js'), /const ANSICHTEN = \['dj', 'produktion', 'werkbank', 'tracker'\]/);
+test('the views are dj, produktion, werkbank, tracker, graph; the stored djk-ansicht studio fell back to dj', () => {
+  assert.match(lies('seitenrahmen.js'), /const ANSICHTEN = \['dj', 'produktion', 'werkbank', 'tracker', 'graph'\]/);
   assert.equal(attrappe.body.querySelector('[data-ansicht="dj"]').getAttribute('aria-pressed'), 'true');
 });
 

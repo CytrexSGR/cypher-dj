@@ -5,6 +5,7 @@
 // aendereAus, undo, redo, kopfBeat, ladeAktuell, uebernimm) plus beimZeichnen (hooks of ctx.zeichne), beimTaste (key hooks of the grid, a hook returns
 // true when it used the key), zeichne(), waehleAbschnitt(id), and from grid_view.js raster(), optionen(), setzeCursor(c).
 import { neuerSchreiber } from '../production/writer.js';
+import { bestaetige } from '../dock/bestaetigen.js';
 import { neuerLader, neuerNachlader } from '../production/load.js';
 import { nachladenNoetig } from '../production/stems.js';
 import { antwortText, meldeNachSchreiben } from '../production/production.js';
@@ -49,7 +50,7 @@ const GERUEST = `
 const lies = (k, v) => { try { return localStorage.getItem(k) ?? v; } catch { return v; } };
 const merke = (k, v) => { try { localStorage.setItem(k, v); } catch { /* without storage: only now */ } };
 
-export function bindeTracker({ post, wurzel = document.querySelector('#tracker'), frage = (t) => globalThis.confirm?.(t) ?? false, zeigeDj = () => {} }) {
+export function bindeTracker({ post, wurzel = document.querySelector('#tracker'), frage = (t) => bestaetige(t, { ok: 'OK' }), zeigeDj = () => {} }) {
   wurzel.innerHTML = GERUEST;
   const $ = (n) => wurzel.querySelector(`[data-t="${n}"]`);
   $('leer').textContent = TRACKER_TEXT.keinProjekt;

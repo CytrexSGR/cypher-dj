@@ -80,6 +80,19 @@ export class Planer {
     return ab;
   }
 
+  // Strudel common bar: start the pattern exactly at `zielBeat` (a group landing beat) or not at all. Closer than WECHSEL_ABSTAND, past,
+  // or without a clock: null, and plan, nr, felder and the windows already sent stay as they are. Else the body of setze() with ab = zielBeat.
+  setzeAuf(muster, jetzt, versatz, zielBeat) {
+    if (!Number.isFinite(jetzt) || zielBeat < jetzt + WECHSEL_ABSTAND) return null;
+    if (versatz) muster = muster.late(versatz);
+    const ab = zielBeat;
+    this.plan = this.plan.filter((p) => p.ab < ab);
+    this.plan.push({ ab, muster, nr: ++this.nr, proTakt: this.proTakt });
+    this.felder = new Set();
+    if (Number.isFinite(this.horizont) && ab < this.horizont) this.schicke(ab, this.horizont, this.istStille(muster, ab));
+    return ab;
+  }
+
   takt(n) {
     const a = this.proTakt * (n + 1);
     const b = this.proTakt * (n + 1 + VORLAUF_TAKTE);

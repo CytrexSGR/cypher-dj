@@ -6,6 +6,7 @@ import { insertSpaeterAuffuellen } from './insert_spaeter.ts';
 import { markerFehler } from './marker.ts';
 import { kommentareFehler } from './kommentar.ts';
 import { metaFehler } from './abgabe_meta.ts';
+import { pruefeMaschinen } from './model_check_machine.ts';
 import { pruefeStammbaum } from './sound_runde_contract.ts';
 import { seqPruefung } from './seq.ts';
 import { INTERNE_EINGAENGE } from '../../contract/streams.ts';
@@ -19,10 +20,10 @@ import { modulatorenPruefung } from './model_modulator.ts';
 import { sendHkVon } from './envelope.ts';
 import {
   Fehl, NEU_TRIM_MAX, NEU_TRIM_MIN, boolean, felder, kettenLanen, kettenLanen_, normalisiereLane, pruefeClip, pruefeFreeze, pruefeGeraet,
-  pruefeInserts, pruefeLanen, pruefeRack, pruefeReturn, pruefeSends, pruefeTake, text, werfe, zahlIn,
+  pruefeInserts, pruefeLanen, pruefeMaschinenZellen, pruefeRack, pruefeReturn, pruefeSends, pruefeTake, text, werfe, zahlIn,
 } from './model_check_parts.ts';
 import {
-  ARP_MUSTER, ARP_RATEN, EQ_BAENDER, EQ_MAX, EQ_MIN, EXTERN_MODI, type EqBand, FADER_MAX, FADER_MIN, FARBE, FORMAT, FORMAT_ALT,
+  ARP_MUSTER, ARP_RATEN, MASCHINEN_TYPEN, EQ_BAENDER, EQ_MAX, EQ_MIN, EXTERN_MODI, type EqBand, FADER_MAX, FADER_MIN, FARBE, FORMAT, FORMAT_ALT,
   FORMAT_ALT2, FX_NUMMERN, type FxNr, GRUPPE_MAX, type Gruppe, HARMONIE_MAX, ID, type Insert, type InsertPoolArt, LOOP_FARBEN,
   LOOP_RASTER_BEATS, LOOP_SPUREN, LOOP_ZELLEN, type Lane, MAX_AUTO_PUNKTE, MAX_BEAT, MAX_BK_SPUREN, MAX_CLIPS, MAX_GRUPPEN,
   MAX_KETTEN_LANEN, MAX_KIT_GERAETE, MAX_LINEAR, MAX_MAKRO_ZIELE, MAX_NOTEN, MAX_RACK_GERAETE, MAX_RETURNS, MAX_SPUREN, MAX_STROEME,
@@ -186,7 +187,7 @@ function pruefeSpur(s: unknown, wo: string, warpErlaubt: boolean): Spur {
     : s.art === 'audio'
     ? felder(s, wo, basis, ['von', 'gruppe', 'aufnahme', 'ausgang', 'automation', 'sends', 'inserts', 'rack', 'takes', 'zellen', 'filter', 'eq', 'kill', 'fx'])
     : felder(s, wo, [...basis, 'geraet'], ['freeze', 'von', 'gruppe', 'ausgang', 'automation', 'sends', 'inserts', 'rack',
-      'aufnahme', 'stammbaum', 'takes', 'midi']);
+      'aufnahme', 'stammbaum', 'takes', 'midi', 'mzellen']);
   if (s.art === 'strom') {
     zahlIn(o.strom, `${wo}.strom`, 1, MAX_STROEME, true);
     if (!Array.isArray(o.clips) || o.clips.length > 0) werfe(`${wo}.clips`, 'a strom track has no clips');
@@ -215,6 +216,7 @@ function pruefeSpur(s: unknown, wo: string, warpErlaubt: boolean): Spur {
       boolean(e[k], `${wo}.fx.${k}`);
     }
   }
+  if ('mzellen' in o) pruefeMaschinenZellen(o.mzellen, `${wo}.mzellen`, { art: 'instrument', geraet: o.geraet });
   if ('midi' in o) { if (!warpErlaubt) werfe(`${wo}.midi`, `unknown field (midi stages exist only from ${FORMAT} on)`); pruefeMidiStufe(o.midi, `${wo}.midi`); }
   if ('stammbaum' in o) { const f = pruefeStammbaum(o.stammbaum, `${wo}.stammbaum`); if (f.length) werfe(`${wo}.stammbaum`, f[0]); }
   if ('sends' in o) pruefeSends(o.sends, `${wo}.sends`, warpErlaubt);
@@ -307,12 +309,12 @@ export function pruefeModulFehler(m: unknown): string | null {
 
 function pruefeGruppe(g: unknown, wo: string): Gruppe {
   const o = felder(g, wo, ['id', 'nr', 'name', 'farbe', 'fader_db', 'pan', 'mute', 'solo', 'gefaltet'],
-    ['sends', 'inserts', 'rack', 'automation', 'ausgang', 'modul', 'blend', 'neu_trim_db', 'seq', 'loopdeck', 'strudel']);
+    ['sends', 'inserts', 'rack', 'automation', 'ausgang', 'modul', 'blend', 'neu_trim_db', 'seq', 'loopdeck', 'strudel', 'maschine']);
   if ('modul' in o) pruefeModul(o.modul, `${wo}.modul`);
   if ('strudel' in o) {
     felder(o.strudel, `${wo}.strudel`, []);
-    for (const k of ['modul', 'seq', 'loopdeck']) if (k in o) werfe(`${wo}.strudel`,
-      'a group holds a strudel marker, a loop deck, a module or a SEQ deck, not several');
+    for (const k of ['modul', 'seq', 'loopdeck', 'maschine']) if (k in o) werfe(`${wo}.strudel`,
+      'a group holds a strudel marker, a loop deck, a module, a SEQ deck or a machine, not several');
     if ('ausgang' in o) werfe(`${wo}.strudel`, 'the strudel module sits on a top group, not on a nested one');
   }
   if ('loopdeck' in o) {
@@ -324,6 +326,19 @@ function pruefeGruppe(g: unknown, wo: string): Gruppe {
     if ('modul' in o) werfe(`${wo}.loopdeck`, 'a group holds a loop deck, a module or a SEQ deck, not several');
     if ('seq' in o) werfe(`${wo}.loopdeck`, 'a group holds a loop deck, a module or a SEQ deck, not several');
     if ('ausgang' in o) werfe(`${wo}.loopdeck`, 'a loop deck sits on a top group, not on a nested one');
+    if ('maschine' in o) werfe(`${wo}.loopdeck`, 'a group holds a loop deck, a module, a SEQ deck or a machine, not several');
+  }
+  if ('maschine' in o) {
+    const m = felder(o.maschine, `${wo}.maschine`, ['typ', 'raster'], ['swing', 'perform', 'laenge_steps']);
+    if (!(MASCHINEN_TYPEN as readonly unknown[]).includes(m.typ)) werfe(`${wo}.maschine.typ`, "'rb338', 'takt16' or 'frei' expected");
+    if (m.raster !== 'ende') loopRasterPruefen(m.raster, `${wo}.maschine.raster`);
+    if ('swing' in m) { zahlIn(m.swing, `${wo}.maschine.swing`, 50, 80);
+      if (m.swing === 50) werfe(`${wo}.maschine.swing`, '50 is never written (absent = 50)'); }
+    if ('perform' in m && m.perform !== true) werfe(`${wo}.maschine.perform`, 'true or absent expected');
+    if ('laenge_steps' in m) zahlIn(m.laenge_steps, `${wo}.maschine.laenge_steps`, 2, 128, true);
+    for (const k of ['modul', 'seq', 'strudel']) if (k in o) werfe(`${wo}.maschine`,
+      'a group holds a machine, a loop deck, a module, a SEQ deck or a strudel marker, not several');
+    if ('ausgang' in o) werfe(`${wo}.maschine`, 'a machine sits on a top group, not on a nested one');
   }
   if ('seq' in o) {
     const f = seqPruefung(o.seq);
@@ -707,6 +722,7 @@ function pruefeAlles(x: unknown): void {
     if (zellenIds.has(z.id)) werfe(`spuren[${i}].zellen[${k}].id`, `duplicate (${z.id})`);
     zellenIds.add(z.id);
   }));
+  noten += pruefeMaschinen(o, zellenIds);   // groove machines: layout, mzellen, cell ids, notes (model_check_machine.ts)
   for (const [i, id] of refs) if (!gruppenIds.has(id)) werfe(`spuren[${i}].ausgang.id`, `unbekannte Gruppe ${id}`);
   // 1.10 slice 3: returns and the references of the sends
   const returnIds = new Set<string>(), returnNrs = new Set<number>();
@@ -782,7 +798,7 @@ function pruefeAlles(x: unknown): void {
         felder(e, wo, ['typ', 'gruppe']);
         const g = typeof e.gruppe === 'string' ? top.get(e.gruppe) : undefined;
         if (!g) return werfe(`${wo}.gruppe`, `no top group ${String(e.gruppe)}`);
-        const art = e.typ === 'strudel' ? g.strudel : e.typ === 'seq' ? g.seq : e.typ === 'loops' ? g.loopdeck : g.modul;
+        const art = e.typ === 'strudel' ? g.strudel : e.typ === 'seq' ? g.seq : e.typ === 'loops' ? g.loopdeck : e.typ === 'maschine' ? g.maschine : g.modul;
         if (!art) werfe(`${wo}.gruppe`, `group ${g.id} is not a ${e.typ as string} group`);
         if (belegt.has(g.id)) werfe(`${wo}.gruppe`, `group ${g.id} already sits in another place`);
         belegt.add(g.id);

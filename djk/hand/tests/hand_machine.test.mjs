@@ -1,0 +1,299 @@
+// djk-hand maschine (groove machines S8 and L1): every aktion hits its route with the right body and the cypher header, against a fake page server;
+// `live` sends one knob write, or with takte a stepped ramp (at most 30 values per second) that the next write on the same knob cancels.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+
+const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
+
+async function aufbau(t, antworten = () => null) {
+  const gesehen = [];
+  const s = http.createServer((q, a) => {
+    let b = ''; q.on('data', (c) => { b += c; }); q.on('end', () => {
+      gesehen.push({ methode: q.method, pfad: q.url, quelle: q.headers['x-djk-quelle'], koerper: b ? JSON.parse(b) : null });
+      const [code, j] = antworten(q.method, q.url) ?? [200, q.url === '/lage' ? { uhr: { beat: 0, bpm: 600 } } : { ok: true }];
+      a.writeHead(code, { 'content-type': 'application/json' }); a.end(JSON.stringify(j));
+    });
+  });
+  await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
+  const c = new Client({ name: 'test', version: '0' });
+  await c.connect(new StdioClientTransport({ command: process.execPath, args: [HAND, '--seite', `http://127.0.0.1:${s.address().port}`] }));
+  t.after(async () => { await c.close(); s.close(); });
+  return { c, gesehen };
+}
+const live = (g) => g.filter((x) => x.pfad === '/maschine/live');
+const warte = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+const ZELLE = { name: 'A01', farbe: 3, art: 'midi', laenge_beats: 4, noten: [{ beat: 0, laenge: 0.5, ton: 36, vel: 127 }] };
+const FAELLE = [
+  [{ aktion: 'stand' }, 'GET', '/maschine/stand', null],
+  [{ aktion: 'neu', platz: 2, typ: 'takt16' }, 'POST', '/maschine/neu', { platz: 2, typ: 'takt16' }],
+  [{ aktion: 'leeren', platz: 2 }, 'POST', '/maschine/leeren', { platz: 2 }],
+  [{ aktion: 'start', platz: 1, muster: 3, raster: 'ende' }, 'POST', '/maschine/start', { platz: 1, muster: 3, raster: 'ende' }],
+  [{ aktion: 'stopp', platz: 1 }, 'POST', '/maschine/stopp', { platz: 1 }],
+  // start passes spur: one unit only
+  [{ aktion: 'start', platz: 1, muster: 2, spur: 1 }, 'POST', '/maschine/start', { platz: 1, muster: 2, spur: 1 }],
+  [{ aktion: 'stopp', platz: 1, spur: 2 }, 'POST', '/maschine/stopp', { platz: 1, spur: 2 }],
+  [{ aktion: 'fill', platz: 1, an: 1 }, 'POST', '/maschine/fill', { platz: 1, an: 1 }],
+  [{ aktion: 'raster', platz: 1, raster: '4takte' }, 'POST', '/maschine/raster', { platz: 1, raster: '4takte' }],
+  [{ aktion: 'zelle', platz: 1, spur: 1, slot: 2, zelle: ZELLE }, 'POST', '/maschine/zelle', { platz: 1, spur: 1, slot: 2, zelle: ZELLE }],
+  [{ aktion: 'zelle', platz: 1, spur: 1, slot: 2, zelle: null }, 'POST', '/maschine/zelle', { platz: 1, spur: 1, slot: 2, zelle: null }],
+  [{ aktion: 'noten', platz: 1, spur: 2, slot: 3, weg: ['n1'], dazu: [{ beat: 0.5, laenge: 0.125, ton: 40, vel: 100 }] }, 'POST', '/maschine/noten',
+    { platz: 1, spur: 2, slot: 3, weg: ['n1'], dazu: [{ beat: 0.5, laenge: 0.125, ton: 40, vel: 100 }] }],
+  [{ aktion: 'noten', platz: 1, spur: 1, slot: 3, dazu: [{ beat: 0, laenge: 0.125, ton: 36, vel: 100 }] }, 'POST', '/maschine/noten',
+    { platz: 1, spur: 1, slot: 3, dazu: [{ beat: 0, laenge: 0.125, ton: 36, vel: 100 }] }],
+  [{ aktion: 'muster', was: 'leeren', platz: 1, muster: 4, spur: 2 }, 'POST', '/maschine/muster', { platz: 1, aktion: 'leeren', muster: 4, spur: 2 }],
+  [{ aktion: 'aufnahme', platz: 1, spur: 1, an: 1 }, 'POST', '/maschine/aufnahme', { platz: 1, spur: 1, an: true }],
+  [{ aktion: 'note', platz: 1, spur: 1, ton: 36, vel: 100 }, 'POST', '/maschine/note', { platz: 1, spur: 1, ton: 36, vel: 100 }],
+  [{ aktion: 'aufnahme_zurueck', platz: 1, spur: 1 }, 'POST', '/maschine/aufnahme_zurueck', { platz: 1, spur: 1 }],
+  [{ aktion: 'befehle', platz: 1, label: 'Swing', befehle: [{ befehl: 'maschine_aendern', swing: 60 }] }, 'POST', '/maschine/befehle',
+    { platz: 1, label: 'Swing', befehle: [{ befehl: 'maschine_aendern', swing: 60 }] }],
+  [{ aktion: 'live', platz: 1, spur: 1, param: 'cutoff', wert: 0.4 }, 'POST', '/maschine/live', { platz: 1, spur: 1, param: 'cutoff', wert: 0.4 }],
+  [{ aktion: 'text', platz: 1, text: 'muster 1\nspur 1\nnoten bass 1/16 c1! ~ . c1^ d#1\n' }, 'POST', '/maschine/text',
+    { platz: 1, text: 'muster 1\nspur 1\nnoten bass 1/16 c1! ~ . c1^ d#1\n' }],
+  [{ aktion: 'text', platz: 2, muster: 3 }, 'GET', '/maschine/text?platz=2&muster=3', null],
+  [{ aktion: 'modul', slug: 'm-1', platz: 2 }, 'POST', '/maschine/modul', { slug: 'm-1', platz: 2 }],
+  [{ aktion: 'ins_studio', platz: 2 }, 'POST', '/maschine/ins_studio', { platz: 2 }],
+  [{ aktion: 'ins_studio', platz: 2, name: 'Hats' }, 'POST', '/maschine/ins_studio', { platz: 2, name: 'Hats' }],
+  [{ aktion: 'boxen' }, 'GET', '/maschine/boxen', null],
+  [{ aktion: 'verlauf', platz: 3 }, 'GET', '/maschine/verlauf?platz=3', null],
+  [{ aktion: 'arrangement', quelle: { art: 'modul', slug: 'm-1' }, kette: [1, 2], rev: 4 }, 'POST', '/proj/maschine_arrangement',
+    { quelle: { art: 'modul', slug: 'm-1' }, kette: [1, 2], rev: 4 }],
+  [{ aktion: 'kanal', platz: 1, ziel: 1, dist: 0.5, pcf: { an: true, modus: 'lp', freq: 800, reso: 0.3 }, delay: -6 }, 'POST', '/maschine/kanal',
+    { platz: 1, ziel: 1, dist: 0.5, pcf: { an: true, modus: 'lp', freq: 800, reso: 0.3 }, delay: -6 }],
+  [{ aktion: 'kanal', platz: 2, ziel: 'master', fader_db: -3, pan: 0.5, mute: false, komp: 0.4, delay: -10, delay_fb: 0.5 }, 'POST', '/maschine/kanal',
+    { platz: 2, ziel: 'master', fader_db: -3, pan: 0.5, mute: false, komp: 0.4, delay: -10, delay_fb: 0.5 }],
+];
+
+test('start with kette posts it', async (t) => {
+  const { c, gesehen } = await aufbau(t);
+  const r = await c.callTool({ name: 'maschine', arguments: { aktion: 'start', platz: 1, kette: [1, 1, 2, 3], spur: 2, raster: 'ende' } });
+  assert.ok(!r.isError, JSON.stringify(r.content));
+  assert.deepEqual(gesehen.at(-1), { methode: 'POST', pfad: '/maschine/start', quelle: 'cypher',
+    koerper: { platz: 1, kette: [1, 1, 2, 3], raster: 'ende', spur: 2 } });
+});
+
+test('noten aktion posts the route', async (t) => {
+  const { c, gesehen } = await aufbau(t);
+  const r = await c.callTool({ name: 'maschine', arguments: { aktion: 'noten', platz: 2, spur: 1, slot: 4, weg: ['a'] } });
+  assert.ok(!r.isError, JSON.stringify(r.content));
+  assert.deepEqual(gesehen.at(-1), { methode: 'POST', pfad: '/maschine/noten', quelle: 'cypher', koerper: { platz: 2, spur: 1, slot: 4, weg: ['a'] } });
+  const w = (await c.listTools()).tools.find((x) => x.name === 'maschine');
+  assert.ok(w.inputSchema.properties.aktion.enum.includes('noten'));
+  assert.ok(w.inputSchema.properties.weg && w.inputSchema.properties.dazu, 'weg and dazu are in the schema');
+});
+
+test('aufnahme, note and aufnahme_zurueck post their routes', async (t) => {
+  const { c, gesehen } = await aufbau(t);
+  const ruf = async (a) => {
+    const r = await c.callTool({ name: 'maschine', arguments: a });
+    assert.ok(!r.isError, JSON.stringify(r.content));
+    return gesehen.at(-1);
+  };
+  assert.deepEqual(await ruf({ aktion: 'aufnahme', platz: 1, spur: 2, an: 1, modus: 'ersetzen' }),
+    { methode: 'POST', pfad: '/maschine/aufnahme', quelle: 'cypher', koerper: { platz: 1, spur: 2, an: true, modus: 'ersetzen' } });
+  assert.deepEqual((await ruf({ aktion: 'aufnahme', platz: 1, spur: 2, an: 0 })).koerper, { platz: 1, spur: 2, an: false });
+  assert.deepEqual(await ruf({ aktion: 'note', platz: 1, spur: 1, ton: 36, vel: 100 }),
+    { methode: 'POST', pfad: '/maschine/note', quelle: 'cypher', koerper: { platz: 1, spur: 1, ton: 36, vel: 100 } });
+  assert.deepEqual(await ruf({ aktion: 'aufnahme_zurueck', platz: 1, spur: 2 }),
+    { methode: 'POST', pfad: '/maschine/aufnahme_zurueck', quelle: 'cypher', koerper: { platz: 1, spur: 2 } });
+  const w = (await c.listTools()).tools.find((x) => x.name === 'maschine');
+  for (const a of ['aufnahme', 'note', 'aufnahme_zurueck']) assert.ok(w.inputSchema.properties.aktion.enum.includes(a), a);
+  assert.ok(w.inputSchema.properties.ton && w.inputSchema.properties.vel && w.inputSchema.properties.modus, 'ton, vel and modus are in the schema');
+});
+
+test('maschine: every aktion hits its route with the right body and the cypher header', async (t) => {
+  const { c, gesehen } = await aufbau(t);
+  const w = (await c.listTools()).tools.find((x) => x.name === 'maschine');
+  assert.deepEqual(w.inputSchema.properties.aktion.enum, [...new Set(FAELLE.map((f) => f[0].aktion))]);
+  const e = w.inputSchema.properties;
+  assert.deepEqual(e.raster.enum, ['1/4', '1/2', '1', 'takt', '4takte', 'ende']);
+  assert.deepEqual([e.platz.minimum, e.platz.maximum, e.muster.maximum, e.spur.maximum, e.slot.maximum], [1, 4, 16, 16, 16]);
+  assert.deepEqual([e.wert.minimum, e.wert.maximum, e.takte.maximum], [0, 1, 64]);
+  for (const wort of ['rb338', 'takt16', 'next pass', 'maschine_fehlt', 'zu_viele_durchlaeufe', 'zu_viele_ereignisse', 'ki_gestoppt', 'kanal_offen',
+    'deck_laeuft', 'vel 127', 'slide', 'one undo step', 'euklid', 'retrig', 'lock lane', '30 values per second']) {
+    assert.ok(w.description.includes(wort) || JSON.stringify(e).includes(wort), `description names ${wort}`);
+  }
+  for (const [args, methode, pfad, koerper] of FAELLE) {
+    const r = await c.callTool({ name: 'maschine', arguments: args });
+    assert.ok(!r.isError, JSON.stringify(args));
+    assert.deepEqual(gesehen.at(-1), { methode, pfad, quelle: 'cypher', koerper }, args.aktion);
+  }
+});
+
+test('maschine: an unknown aktion is refused before any request; a refusal of the page comes back as the tool error', async (t) => {
+  const { c, gesehen } = await aufbau(t, (m, u) => (u === '/maschine/start' ? [409, { fehler: 'maschine_fehlt', text: 'no machine' }] : null));
+  const r = await c.callTool({ name: 'maschine', arguments: { aktion: 'wegwerfen', platz: 1 } });
+  assert.equal(r.isError, true);
+  assert.equal(gesehen.length, 0);
+  const t0 = await c.callTool({ name: 'maschine', arguments: { aktion: 'text', platz: 1 } });
+  assert.equal(t0.isError, true, 'text needs text or muster');
+  assert.equal(gesehen.length, 0);
+  const s = await c.callTool({ name: 'maschine', arguments: { aktion: 'start', platz: 1, muster: 1 } });
+  assert.equal(s.isError, true);
+  assert.match(s.content[0].text, /maschine_fehlt/);
+});
+
+test('maschine live with takte: a stepped ramp of at most 30 values per second, ends on the target, answers at once', async (t) => {
+  const { c, gesehen } = await aufbau(t);
+  const r = await c.callTool({ name: 'maschine', arguments: { aktion: 'live', platz: 1, spur: 1, param: 'cutoff', wert: 1, takte: 1, von: 0 } });
+  assert.ok(!r.isError, JSON.stringify(r.content));
+  const j = JSON.parse(r.content[0].text);
+  assert.equal(j.rampe.schritte, 12);            // 1 bar at 600 bpm = 0.4 s; 12 steps = 30 per second
+  assert.equal(live(gesehen).length, 1, 'only the first step has gone out when the call answers');
+  assert.equal(gesehen.filter((x) => x.pfad === '/lage').length, 1);
+  await warte(900);
+  const w = live(gesehen).map((x) => x.koerper.wert);
+  assert.equal(w.length, 12);
+  assert.equal(w.at(-1), 1);
+  assert.ok(w.every((x, i) => i === 0 || x > w[i - 1]), 'monotone');
+  assert.deepEqual(Object.keys(live(gesehen)[3].koerper), ['platz', 'spur', 'param', 'wert']);
+});
+
+test('maschine live: the next write on the same knob cancels the ramp, another knob does not; von is needed once', async (t) => {
+  const { c, gesehen } = await aufbau(t);
+  const ruf = (args) => c.callTool({ name: 'maschine', arguments: { aktion: 'live', platz: 1, spur: 1, ...args } });
+  const ohne = await ruf({ param: 'decay', wert: 1, takte: 1 });
+  assert.equal(ohne.isError, true);
+  assert.match(ohne.content[0].text, /von/);
+  assert.equal(live(gesehen).length, 0, 'refused before any write');
+  assert.ok(!(await ruf({ param: 'cutoff', wert: 1, takte: 4, von: 0 })).isError);    // 4 bars = 1.6 s
+  assert.ok(!(await ruf({ param: 'decay', wert: 0.2 })).isError);                      // another knob: the ramp goes on
+  await warte(300);
+  assert.ok(!(await ruf({ param: 'cutoff', wert: 0.5 })).isError);                     // cancels
+  const n = live(gesehen).filter((x) => x.koerper.param === 'cutoff').length;
+  await warte(500);
+  assert.equal(live(gesehen).filter((x) => x.koerper.param === 'cutoff').length, n, 'no step after the cancel');
+  assert.equal(live(gesehen).filter((x) => x.koerper.param === 'cutoff').at(-1).koerper.wert, 0.5);
+  // the last value is known now: a ramp without von starts from it; a refused first step starts no ramp
+  assert.ok(!(await ruf({ param: 'cutoff', wert: 0, takte: 1 })).isError);
+  assert.ok(live(gesehen).at(-1).koerper.wert < 0.5);
+});
+
+test('maschine live: a ramp without von starts from the stand value, else from the last value of this hand', async (t) => {
+  let stand = [200, { 1: { spuren: [{ werte: { decay: 0.5 } }, { werte: { cutoff: 0.7 } }] }, 2: null, 3: null, 4: null }];
+  const { c, gesehen } = await aufbau(t, (m, u) => (u === '/maschine/stand' ? stand : null));
+  const ruf = (args) => c.callTool({ name: 'maschine', arguments: { aktion: 'live', platz: 1, spur: 2, param: 'cutoff', ...args } });
+  const r = await ruf({ wert: 0.1, takte: 1 });
+  assert.ok(!r.isError, JSON.stringify(r.content));
+  assert.equal(JSON.parse(r.content[0].text).rampe.von, 0.7);
+  assert.equal(gesehen.filter((x) => x.pfad === '/maschine/stand').length, 1, 'one read of the stand');
+  const erste = live(gesehen)[0].koerper.wert;
+  assert.ok(erste < 0.7 && erste > 0.1, `the first step lies between 0.7 and 0.1, not at 0.5: ${erste}`);
+  await warte(500);
+  // the stand does not answer: the hand's own last value (the end of the ramp above) is the fallback
+  stand = [500, { fehler: 'kein_kern' }];
+  const z = await ruf({ wert: 0.9, takte: 1 });
+  assert.ok(!z.isError, JSON.stringify(z.content));
+  assert.equal(JSON.parse(z.content[0].text).rampe.von, 0.1);
+  // an explicit von still wins over the stand
+  stand = [200, { 1: { spuren: [{}, { werte: { cutoff: 0.7 } }] } }];
+  await warte(500);
+  const e = await ruf({ wert: 0.9, takte: 1, von: 0.2 });
+  assert.equal(JSON.parse(e.content[0].text).rampe.von, 0.2);
+});
+
+test('maschine live: a refused step ends the ramp', async (t) => {
+  let nein = false;
+  const { c, gesehen } = await aufbau(t, (m, u) => (u === '/maschine/live' && nein ? [409, { fehler: 'ki_gestoppt', text: 'stopped' }] : null));
+  const ruf = (args) => c.callTool({ name: 'maschine', arguments: { aktion: 'live', platz: 1, spur: 1, param: 'cutoff', ...args } });
+  assert.ok(!(await ruf({ wert: 1, takte: 4, von: 0 })).isError);
+  nein = true;
+  await warte(300);
+  const n = live(gesehen).length;
+  await warte(300);
+  assert.ok(live(gesehen).length <= n + 1, 'the ramp stopped after the refused step');
+  const z = await ruf({ wert: 1, takte: 1, von: 0 });
+  assert.equal(z.isError, true);
+  assert.match(z.content[0].text, /ki_gestoppt/);
+});
+
+test('maschine live: an invalid request is refused before it cancels a running ramp or sends anything', async (t) => {
+  const { c, gesehen } = await aufbau(t);
+  const ruf = (args) => c.callTool({ name: 'maschine', arguments: { aktion: 'live', platz: 1, spur: 1, param: 'cutoff', ...args } });
+  assert.ok(!(await ruf({ wert: 1, takte: 4, von: 0 })).isError);     // 4 bars = 1.6 s
+  await warte(150);
+  const n = live(gesehen).length;
+  for (const bad of [{ wert: 5 }, { wert: -0.1 }, { wert: 0.5, takte: 0 }, { wert: 7, takte: 2, von: 0 }, { wert: 0.5, param: 'k65' },
+    { wert: 0.5, param: 'nonsense' }, { wert: 0.5, spur: 17 }, { wert: 0.5, platz: 5 }]) {
+    const r = await ruf(bad);
+    assert.equal(r.isError, true, JSON.stringify(bad));
+  }
+  // the running ramp may send its own steps meanwhile; no body of a refused request was sent
+  assert.ok(live(gesehen).every((x) => x.koerper.param === 'cutoff' && x.koerper.platz === 1 && x.koerper.spur === 1 && x.koerper.wert >= 0
+    && x.koerper.wert <= 1), 'nothing was sent by the refused requests');
+  await warte(300);
+  assert.ok(live(gesehen).length > n, 'the ramp was not cancelled');
+});
+
+test('maschine arrangement: reads rev itself, sends only the named fields; an explicit rev is used as given; bad shapes are refused before any request',
+  async (t) => {
+  const { c, gesehen } = await aufbau(t, (m, u) => (u === '/proj/aktuell?nur=rev' ? [200, { rev: 7 }] : null));
+  const ruf = (args) => c.callTool({ name: 'maschine', arguments: { aktion: 'arrangement', ...args } });
+  const quelle = { art: 'live', platz: 1 };
+  assert.ok(!(await ruf({ quelle, kette: [1, 1, 2], ab_beat: 8, gruppe_id: 'g1' })).isError);
+  assert.deepEqual(gesehen.map((x) => [x.methode, x.pfad]), [['GET', '/proj/aktuell?nur=rev'], ['POST', '/proj/maschine_arrangement']]);
+  assert.deepEqual(gesehen.at(-1).koerper, { quelle, kette: [1, 1, 2], ab_beat: 8, gruppe_id: 'g1', rev: 7 });
+  assert.ok(!(await ruf({ quelle: { art: 'modul', slug: 'm' }, lauf: 2, rev: 3 })).isError);
+  assert.deepEqual(gesehen.at(-1).koerper, { quelle: { art: 'modul', slug: 'm' }, lauf: 2, rev: 3 });
+  assert.equal(gesehen.length, 3, 'an explicit rev needs no read');
+  for (const bad of [{ kette: [1] }, { quelle, kette: [1], lauf: 1 }, { quelle }, { quelle, kette: [] }, { quelle, kette: [17] },
+    { quelle, kette: Array(65).fill(1) }, { quelle, lauf: 0 }]) {
+    assert.equal((await ruf(bad)).isError, true, JSON.stringify(bad));
+  }
+  assert.equal(gesehen.length, 3);
+});
+
+test('maschine arrangement: no open project and a refusal of the page come back as the tool error', async (t) => {
+  let a = [200, { rev: null }];
+  const { c } = await aufbau(t, (m, u) => (u === '/proj/aktuell?nur=rev' ? a
+    : u === '/proj/maschine_arrangement' ? [409, { fehler: 'kein_produktionsprojekt', text: 'live' }] : null));
+  const quelle = { art: 'live', platz: 1 };
+  const r1 = await c.callTool({ name: 'maschine', arguments: { aktion: 'arrangement', quelle, kette: [1] } });
+  assert.equal(r1.isError, true);
+  assert.match(r1.content[0].text, /kein_projekt/);
+  a = [200, { rev: 2 }];
+  const r2 = await c.callTool({ name: 'maschine', arguments: { aktion: 'arrangement', quelle, kette: [1] } });
+  assert.equal(r2.isError, true);
+  assert.match(r2.content[0].text, /kein_produktionsprojekt/);
+});
+
+test('kanal aktion posts the route: ziel is a unit or master, the page decides the rest, its answer (abgelehnt) comes back as is', async (t) => {
+  const { c, gesehen } = await aufbau(t, (m, u) => (u === '/maschine/kanal' ? [200, { ok: true, rev: 5, abgelehnt: ['delay'] }] : null));
+  const w = (await c.listTools()).tools.find((x) => x.name === 'maschine');
+  const e = w.inputSchema.properties;
+  assert.deepEqual(w.inputSchema.properties.aktion.enum.includes('kanal'), true);
+  assert.deepEqual([e.dist.minimum, e.dist.maximum, e.delay_fb.maximum, e.pcf.type, e.ziel.description.includes('master')], [0, 1, 0.9, 'object', true]);
+  for (const wort of ['DIST', 'PCF', 'COMP', 'DELAY', 'routing_grenze', 'abgelehnt']) assert.ok(w.description.includes(wort), `description names ${wort}`);
+  const r = await c.callTool({ name: 'maschine', arguments: { aktion: 'kanal', platz: 1, ziel: 'master', delay: -6, fader_db: -2 } });
+  assert.deepEqual(JSON.parse(r.content[0].text).abgelehnt, ['delay']);
+  assert.deepEqual(gesehen.at(-1).koerper, { platz: 1, ziel: 'master', delay: -6, fader_db: -2 });
+  assert.equal(gesehen.at(-1).quelle, 'cypher');
+});
+
+test('muster aktion posts the route', async (t) => {
+  const { c, gesehen } = await aufbau(t);
+  const r = await c.callTool({ name: 'maschine', arguments: { aktion: 'muster', was: 'kopieren', platz: 1, muster: 2, nach: 5, spur: 1, nach_spur: 2 } });
+  assert.ok(!r.isError, JSON.stringify(r.content));
+  assert.deepEqual(gesehen.at(-1), { methode: 'POST', pfad: '/maschine/muster', quelle: 'cypher',
+    koerper: { platz: 1, aktion: 'kopieren', muster: 2, nach: 5, spur: 1, nach_spur: 2 } });
+  await c.callTool({ name: 'maschine', arguments: { aktion: 'muster', was: 'leeren', platz: 1, muster: 3 } });
+  assert.deepEqual(gesehen.at(-1).koerper, { platz: 1, aktion: 'leeren', muster: 3 });
+  const bad = await c.callTool({ name: 'maschine', arguments: { aktion: 'muster', platz: 1, muster: 3 } });
+  assert.ok(bad.isError || /was/.test(JSON.stringify(bad.content)), 'was is required');
+  const w = (await c.listTools()).tools.find((x) => x.name === 'maschine');
+  assert.ok(w.inputSchema.properties.aktion.enum.includes('muster'));
+  assert.ok(w.inputSchema.properties.was && w.inputSchema.properties.nach && w.inputSchema.properties.nach_spur, 'was, nach, nach_spur are in the schema');
+});
+
+test('neu passes spuren', async (t) => {
+  const { c, gesehen } = await aufbau(t);
+  const spuren = ['rb338', 'bk:takt-stimme', 'bk:takt-stimme'];
+  const r = await c.callTool({ name: 'maschine', arguments: { aktion: 'neu', platz: 2, typ: 'frei', spuren } });
+  assert.ok(!r.isError, JSON.stringify(r.content));
+  assert.deepEqual(gesehen.at(-1), { methode: 'POST', pfad: '/maschine/neu', quelle: 'cypher', koerper: { platz: 2, typ: 'frei', spuren } });
+});

@@ -10,6 +10,8 @@ import { KERN_AUTO_ZIELE, autoAblehnung } from '../areas/proj/core_path.ts';
 
 const lage = async (url) => (await ruf(url, 'GET', '/proj/aktuell?noten=zahl')).j.projekt;
 const lanen = async (url) => Object.fromEntries((await lage(url)).spuren.map((s) => [s.id, s.lanes ?? null]));
+// wait for a condition (sync or async) with a generous cap that only bounds a real hang
+const bisA = async (f, ms = 30000) => { const t0 = Date.now(); while (!(await f())) { if (Date.now() - t0 > ms) return false; await warte(20); } return true; };
 const frei = (log) => anKern(log, '/k/arr/auto').filter((z) => z.felder.spur === 0 && z.felder.an === 1);
 
 async function aufbau(t) {
@@ -25,7 +27,7 @@ async function aufbau(t) {
 
 test('T4.1 server start, project new and open each send /k/arr/auto spur 0 an 1 (AK34)', async (t) => {
   const { log, url } = await stapel(t);
-  assert.ok(await bis(() => frei(log).length >= 1), 'the server start sends it');
+  assert.ok(await bis(() => frei(log).length >= 1, 30000), 'the server start sends it');
   assert.equal(frei(log)[0].felder.ziel, 'fader', 'ziel is still a valid name');
   const n0 = frei(log).length;
   const neu = await ruf(url, 'POST', '/proj/neu', { name: 'Frei A' });
@@ -110,27 +112,24 @@ test('T4.5 end to end through the stand-in: override while playing, /e/auto, lag
   // play
   const st = await ruf(url, 'POST', '/proj/transport', { aktion: 'start', beat: 0 });
   assert.equal(st.code, 200, JSON.stringify(st.j));
-  let spielt = false;
-  for (let n = 0; n < 150 && !spielt; n++) { spielt = (await ruf(url, 'GET', '/proj/aktuell')).j.kern.status === 2; if (!spielt) await warte(40); }
+  const spielt = await bisA(async () => (await ruf(url, 'GET', '/proj/aktuell')).j.kern.status === 2);
   assert.ok(spielt, 'the stand-in plays');
   const r = await ruf(url, 'POST', '/proj/auto/uebersteuern', { spur_id: 's1', ziel: 'fader' });
   assert.equal(r.code, 200, JSON.stringify(r.j));
-  let ueber = false;
-  for (let n = 0; n < 100 && !ueber; n++) { ueber = (await lanen(url)).s1[0].uebersteuert === true; if (!ueber) await warte(30); }
+  const ueber = await bisA(async () => (await lanen(url)).s1[0].uebersteuert === true);
   assert.ok(ueber, 'after /e/auto 1 the lage shows uebersteuert');
   // negative control: the lane of s2 does not exist, nothing shown there
   assert.equal((await lanen(url)).s2, null);
   const e = await ruf(url, 'POST', '/proj/auto/re_enable', { spur_id: 's1', ziel: 'fader' });
   assert.equal(e.code, 200, JSON.stringify(e.j));
-  let weg = false;
-  for (let n = 0; n < 100 && !weg; n++) { weg = (await lanen(url)).s1[0].uebersteuert === undefined; if (!weg) await warte(30); }
+  const weg = await bisA(async () => (await lanen(url)).s1[0].uebersteuert === undefined);
   assert.ok(weg, 'after re-enable and /e/auto 0 the lage is clear again');
   // all: override again, then alle
   await ruf(url, 'POST', '/proj/auto/uebersteuern', { spur_id: 's1', ziel: 'fader' });
-  for (let n = 0; n < 100 && (await lanen(url)).s1[0].uebersteuert !== true; n++) await warte(30);
+  await bisA(async () => (await lanen(url)).s1[0].uebersteuert === true);
   assert.equal((await lanen(url)).s1[0].uebersteuert, true);
   assert.equal((await ruf(url, 'POST', '/proj/auto/re_enable', { alle: true })).code, 200);
-  for (let n = 0; n < 100 && (await lanen(url)).s1[0].uebersteuert === true; n++) await warte(30);
+  await bisA(async () => (await lanen(url)).s1[0].uebersteuert !== true);
   assert.equal((await lanen(url)).s1[0].uebersteuert, undefined, 're-enable all clears');
   await ruf(url, 'POST', '/proj/transport', { aktion: 'stopp' });
   assert.ok(log.length > 0);
@@ -206,7 +205,7 @@ test('F2.1b the core refusals keep their identity', () => {
 test('F2.2 Stop Cypher: both routes refuse Cypher, Andreas still works, nothing goes to the core', async (t) => {
   const { o, url, log } = await aufbau(t);
   innen(o).vomKern('/e/ki', { gestoppt: 1, grund: 'hand', sample: 0 });
-  assert.ok(await bis(() => innen(o).kiGestoppt === true));
+  assert.ok(await bis(() => innen(o).kiGestoppt === true, 30000));
   // the stand-in core reports its own state (/zustand/kern ki_gestoppt 0) every 50 ms and would undo the injected stop between two requests: pin it
   o.setzeKiGestoppt = () => {};
   const n0 = anKern(log, '/k/arr/auto').length;

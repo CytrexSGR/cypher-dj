@@ -129,7 +129,7 @@ export class PresetSpeicher {
     if (o.schema !== SCHEMA) throw schema(`schema ${JSON.stringify(o.schema ?? null).slice(0, 20)}; this page reads schema ${SCHEMA}`);
     let roh: ReturnType<typeof pruefeEingabe>, slug: string, p: string;
     try {
-      roh = pruefeEingabe({ name: o.name, geraet: o.geraet, geraet_typ: o.geraet_typ, graph: o.graph, werte: o.werte, stifte: o.stifte,
+      roh = pruefeEingabe({ name: o.name, geraet: o.geraet, geraet_typ: o.geraet_typ, graph: o.graph, werte: o.werte, stifte: o.stifte, modulation: o.modulation,
         beschreibung: o.beschreibung, tags: o.tags, notiz: o.notiz }, this.vok);
       // the slug never carries a separator, but a file whose name already reads like a path is refused on import (the store itself would accept it)
       if (/[/\\]|\.\./.test(roh.name)) throw new PresetFehler(400, 'name_ungueltig');

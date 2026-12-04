@@ -587,3 +587,29 @@ def test_setze_fehler_im_takt_verwirft_und_der_wirt_lebt(tmp_path, capsys):
     h.laden_ok = False
     s.takt(101.0)  # must not raise: instrument_host.py calls takt unprotected
     assert s.setzen == [] and "setze verworfen" in capsys.readouterr().err
+
+
+class MakroHost(FahrHost):
+    def __init__(self):
+        super().__init__()
+        self.werte = {760: 0.25}
+
+    def set_parameter_value(self, pid, index, wert):
+        super().set_parameter_value(pid, index, wert)
+        self.werte[index] = wert
+
+    def get_current_parameter_value(self, pid, index):
+        return self.werte[index]
+
+
+MAKRO_BEREICHE = {f"makro_{i}": {"index": 759 + i, "carla": f"M{i}: -", "punkte": [0.0, 0.25, 0.5, 0.75, 1.0]} for i in range(1, 9)}
+
+
+def test_makro_ist_and_fahre_without_von_read_the_host_value(tmp_path):
+    h = MakroHost()
+    s = Steuerung(h, str(tmp_path), None, MAKRO_BEREICHE)
+    assert s.bearbeite({"befehl": "ist", "namen": ["makro_1"]}, 100.0) == {"ok": True, "werte": {"makro_1": 0.25}}
+    assert s.bearbeite({"befehl": "fahre", "name": "makro_1", "bis": 1.0, "dauer": 4.0}, 100.0) == {"ok": True}
+    s.takt(100.0)
+    s.takt(102.0)
+    assert h.parameter[-1] == (760, 0.625)   # from the host's 0.25 to 1.0, halfway

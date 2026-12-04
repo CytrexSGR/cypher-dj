@@ -10,7 +10,7 @@ import { schreibeLebt } from '../../generator/src/pattern_state.mjs';
 belegeTestInstanz();
 const CYPHER = { 'x-djk-quelle': 'cypher' };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
-const bis = async (f, ms = 4000) => { for (let i = 0; i < ms / 20 && !(await f()); i++) await warte(20); return f(); };
+const bis = async (f, ms = 30000) => { for (let i = 0; i < ms / 20 && !(await f()); i++) await warte(20); return f(); };
 const teile = (s) => s.log.filter((z) => z.typ === 'an_kern' && z.adresse === '/k/teil');
 const lebt = (muster, strom) => { fs.mkdirSync(`${muster}${strom}`, { recursive: true }); schreibeLebt(`${muster}${strom}`, { strom, ziel: 'x' }, Date.now()); };
 

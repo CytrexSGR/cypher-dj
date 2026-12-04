@@ -90,6 +90,32 @@ int main() {
       PRUEF(g.warte("/e/taste", 300) && !std::strcmp(g.m.typen, "sihd") && !std::strcmp(g.s(0), "stopp") &&
             g.m.werte[1].i == 1 && g.m.werte[2].h == 1'234'567 && g.m.werte[3].d == 54.87);
     }
+    {  // plan 2 task 5: Ereignis NOTE goes out as /e/note ,iiihd (quelle, ton, vel, sample, beat)
+      cdj::Ereignis e{};
+      e.art = cdj::Ereignis::NOTE;
+      e.deck = 3;
+      e.teil = 45;
+      e.status = 120;
+      e.sample = 2'345'678;
+      e.beat = 9.25;
+      PRUEF(ere->schiebe(e));
+      netz.ereignisse_senden();
+      PRUEF(g.warte("/e/note", 300) && !std::strcmp(g.m.typen, "iiihd") && g.m.werte[0].i == 3 && g.m.werte[1].i == 45 && g.m.werte[2].i == 120 &&
+            g.m.werte[3].h == 2'345'678 && g.m.werte[4].d == 9.25);
+    }
+    {  // learn page targets task 1: Ereignis SEITENZIEL goes out as /e/seitenziel ,siihd (ziel, wert, quelle, sample, beat)
+      cdj::Ereignis e{};
+      e.art = cdj::Ereignis::SEITENZIEL;
+      std::strcpy(e.pfad, "deck/2/hotcue/3");
+      e.status = 1;
+      e.deck = 4;
+      e.sample = 3'456'789;
+      e.beat = 12.5;
+      PRUEF(ere->schiebe(e));
+      netz.ereignisse_senden();
+      PRUEF(g.warte("/e/seitenziel", 300) && !std::strcmp(g.m.typen, "siihd") && !std::strcmp(g.s(0), "deck/2/hotcue/3") &&
+            g.m.werte[1].i == 1 && g.m.werte[2].i == 4 && g.m.werte[3].h == 3'456'789 && g.m.werte[4].d == 12.5);
+    }
   }
   delete bef;
   delete ere;

@@ -195,7 +195,7 @@ test('an action registered in ctx.schnittAktionen is drawn after FIT and gets th
   const knoepfe = () => streifen().querySelectorAll('[data-w="schnitt-aktion"]').map((b) => b.textContent);
   const eigene = knoepfe();   // what binding the page registers by itself: plan B (TO KIT) and plan C (TO TONE)
   assert.deepEqual(eigene, w.ctx.schnittAktionen.map((a) => a.text), 'every registered action is drawn, in the order of the array');
-  assert.deepEqual([...eigene].sort(), ['TO KIT', 'TO TONE'], 'the page itself registers TO KIT (plan B) and TO TONE (plan C), nothing else');
+  assert.deepEqual([...eigene].sort(), ['PHOENIX', 'TO KIT', 'TO TONE'], 'the page itself registers TO KIT (plan B), PHOENIX (Phoenix task 14) and TO TONE (plan C), nothing else');
   const gelaufen = [];
   w.ctx.schnittAktionen.push({ id: 'probe', text: 'PROBE', titel: 'A probe action', aktiv: (wahl) => wahl.scheiben.length > 0, lauf: async (wahl) => { gelaufen.push(wahl); } });
   w.ctx.zeichneSchnitt();

@@ -1,6 +1,6 @@
 ---
 name: djk-craft
-description: 'Use when the question is musical, not technical: what to play in a genre, how a groove, a percussion layer, a bassline, a chord progression, a melody, a hypnotic sequence, an arrangement or a mix is made, while jamming (djk-jam), playing live (djk-live) or producing (djk-production) in the cypher-dj studio. Also when the human says something sounds stumbling, stiff, boring, cheesy, muddy, thin, too busy or "like a loop", or names a genre or a feeling ("hypnotic", "deep", "acid", "more groove"). Not for operating the studio (tools, refusals, saving): that stays in the other djk skills.'
+description: 'Use when the question is musical, not technical: what to play in a genre, how a groove, a percussion layer, a bassline, a chord progression, a melody, a hypnotic sequence, an arrangement or a mix is made, and which instrument or effect suits a sound, while jamming (djk-jam), playing live (djk-live) or producing (djk-production) in the cypher-dj studio. Also when the human says something sounds stumbling, stiff, boring, cheesy, thin, too busy or "like a loop", or names a genre or a feeling ("hypnotic", "deep", "dub", "acid", "more groove"). Not for operating the studio (tools, refusals, saving): that stays in the other djk skills. Not for finding out by measuring what is wrong with a sound (djk-measure): come here with the reading.'
 ---
 
 # djk craft: how the music is made
@@ -25,6 +25,7 @@ moves; measured drafts that skipped this changed in one bar out of forty.
 | form: intro, build, break, drop, transitions, "it is only a loop" | `references/arrangement.md` |
 | keeping it alive over minutes: fills, variations, rides, takes instead of scene stitching | `references/motion.md` |
 | choosing and shaping a sound (patch, envelope, filter, saturation) | `references/sound.md` |
+| which of the newer instruments and effects fits a sound (resynthesis, FM, grains, reverbs, EQs, detune), or a dub chord found by ear | `references/sound.md` K23, K24 |
 | levels, EQ, space, sidechain, loudness, "muddy", "thin" | `references/mix.md` |
 
 When the human describes a problem in their words, start here:
@@ -44,6 +45,16 @@ When the human describes a problem in their words, start here:
 | "the reverb smears" | the tail runs into the next hit, or reverb on low parts | `mix.md` X9 |
 | "a bit more", "a little less" | one named step on the same control, not a new idea | `mix.md` X18 |
 | "which of these is it?", "muddy" with several plausible causes | three candidates from different corners, heard by the owner and picked | `mix.md` X19 |
+| "tiring", "exhausting", "I cannot listen for long" | hits per second with no gap (16th hats plus a ride), not a level problem: thinning is the fix, not filtering | `rhythm.md` R16 |
+| "the percussion went monotonous" | one pitch on a fixed grid: add a second pitch, change the figure, leave a hole | `rhythm.md` R17 |
+| "go toward techno", "now in a different genre", "straighter", "slower" | the big move, in stages: tempo, then the beat frame, then where the harmony lives | `arrangement.md` A20 |
+| "take us on a journey", a long set that must hold | tempo and key are the two big moves, small changes in between | `arrangement.md` A19 |
+| "more minimal" | fewer parts at once, removed in an order, not a lower fader | `arrangement.md` A21 |
+| an artist or a band instead of a genre | not a genre label but the one element that artist is known for: name that element out loud and add exactly it, not a whole new style | `genres.md`, the card for the closest genre |
+| "nice, but it has nothing to do with <style>" | the idiom lives in its articulation, not its timbre: write the attack pattern (muted vs ringing, velocity and length) and double the part | `sequences.md` S15, `sound.md` K22 |
+| "a counter-melody", a second line that only thickens the first | contrary motion, a different rhythm and register, no doubled third | `sequences.md` S14 |
+| everything plays, nothing is wrong, still "boring" | nothing was ever taken away: remove, then bring parts back one at a time | `motion.md` M15 |
+| "a distorted guitar", "electric", "metal" | the drive lives in the instrument, the style in the attack pattern | `sound.md` K21, K22 |
 
 ## Eight rules that hold in every genre
 
@@ -78,7 +89,7 @@ pattern (`strudel`) or as a clip (`proj_muster`). What you need to know:
 - **Pitched tracks:** `note("f2 ab2")` with note names, or scale degrees with `n("0 2 4").scale("F2:minor")` (0 = root, 7 =
   the octave above in a seven-tone scale, negative numbers go down). Degrees keep a pattern in key when you change the key.
 - **Drum tracks** (`kit:<name>`): `s("bd hh sd hh")` with the standard names `bd sd cp hh oh rim rd cr lt mt ht`; some kits have
-  more (`perc`, `sh`). The answer of a refused write lists the names the kit has.
+  more (the 808 kit has `perc`). The answer of a refused write lists the names the kit has; `proj_kits` lists the kits.
 - **Dynamics:** `.velocity("0.9 0.5")` (0..1) for accents; `.clip(0.5)` shortens notes to half their step, `.clip(1)` makes
   them touch.
 - **Periods of 1, 2, 4, 8 or 16 bars close cleanly.** Any other whole period up to 16 bars (3, 6, 12 ...) is kept but jumps where the 32-bar module wraps (the answer says `naht: true`); a pattern with no period up to 16 bars is cut at 16 bars.
@@ -88,7 +99,9 @@ pattern (`strudel`) or as a clip (`proj_muster`). What you need to know:
   half bar.
 - **`room` and `delay` in the text need a send** of the track to a hall or delay return; `cutoff` and `resonance` need an
   RB-338 track or a Baukasten graph with such a knob. Otherwise the field is ignored and the answer says so.
-- **Not played:** sample functions (`speed`, `begin`, `end`, `chop`) and tempo (`setcps`, `cpm`). The tempo is the project's.
+- **Not played on a jam track:** the sample fields of a kit track (`begin`, `end`, `speed`, `cut`, `unit`, `attack`, `release`, so
+  also `chop`): the answer lists them in `ohne_ziel` with the reason `kein_kit_parameter`. They play on a drum stream (`strudel`).
+  Tempo (`setcps`, `cpm`) is never played: the tempo is the project's.
 - **The whole dialect** (what works, what is deaf, sounds, fields, ten patterns, the common mistakes): skill `djk-live`,
   `references/strudel.md`.
 

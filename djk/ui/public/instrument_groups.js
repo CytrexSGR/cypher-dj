@@ -1,4 +1,5 @@
 // One grouping module for every instrument picker (INSTRUMENTS area, strip pickers, SEQ and workbench menus, PRODUCTION device browser).
+// Tiers: entries with `stufe: "flagship"` form the first group "Flagship" on both axes, all others follow under "Simple".
 // The axis is one page-wide choice: the instruments are grouped by synthesis type (`prinzip`) or by role (`kategorie`, called `rolle` here).
 // Everything is pure except the axis storage (leseAchse, merkeAchse); tests/instrument_gruppen.test.mjs.
 
@@ -44,12 +45,25 @@ export function mitNeben(name, eintrag, achse) {
   return n ? `${name} · ${n}` : name;
 }
 
-/** The entries ordered by group of the axis, inside a group by the order of the other axis, then by name. Does not change its argument. */
+// ---------- tiers: the group "Flagship" first, every other entry under "Simple" ----------
+/** The tier group of the flagship instruments (kategorien.json `stufe: "flagship"`); it comes first on both axes and holds every flagship entry. */
+export const FLAGSHIP = { id: 'flagship', name: 'Flagship' };
+/** Heading prefix of the groups below Flagship: every group of the axis keeps its order and reads `Simple · <name>`. */
+export const SIMPLE_VORSATZ = 'Simple \u00b7 ';
+const istFlagship = (e) => e?.stufe === 'flagship' && e?.host !== true;
+/** The groups of an axis as the pickers show them for the entries `eintraege` (the ones offered): when one of them is flagship, Flagship first and then the groups
+ *  of the axis named `Simple · <name>` (ids as in `gruppenVon`); without any flagship entry the plain groups of the axis, as before the tiers. */
+export const stufenGruppen = (achse, eintraege) => ((eintraege ?? []).some(istFlagship)
+  ? [FLAGSHIP, ...gruppenVon(achse).map((g) => ({ id: g.id, name: SIMPLE_VORSATZ + g.name }))] : gruppenVon(achse));
+/** The group id of an entry in the tiered view: `flagship` for a flagship entry (it does not appear a second time under its type or role), else `gruppeVon`. */
+export const stufenGruppeVon = (eintrag, achse) => (istFlagship(eintrag) ? FLAGSHIP.id : gruppeVon(eintrag, achse));
+
+/** The entries ordered by tier (Flagship first), then by group of the axis, inside a group by the order of the other axis, then by name. Does not change its argument. */
 export function sortiere(eintraege, achse) {
   const a = achseVon(achse), b = andereAchse(a);
   const rang = (e, ax) => { const i = gruppenVon(ax).findIndex((g) => g.id === gruppeVon(e, ax)); return i < 0 ? gruppenVon(ax).length : i; };
   return (eintraege ?? []).map((e, i) => ({ e, i }))
-    .sort((x, y) => rang(x.e, a) - rang(y.e, a) || rang(x.e, b) - rang(y.e, b) || nameVon(x.e).localeCompare(nameVon(y.e)) || x.i - y.i)
+    .sort((x, y) => (istFlagship(y.e) - istFlagship(x.e)) || rang(x.e, a) - rang(y.e, a) || rang(x.e, b) - rang(y.e, b) || nameVon(x.e).localeCompare(nameVon(y.e)) || x.i - y.i)
     .map((x) => x.e);
 }
 
@@ -105,11 +119,11 @@ export function menuePunkte(wahl, graphen, achse, aktion, umschalten, behalte) {
   const a = achseVon(achse);
   const info = new Map((graphen ?? []).filter((g) => g && typeof g.name === 'string').map((g) => [g.name, g]));
   // hidden duplicates are not offered, except the graph the pattern or track plays now (`behalte`, its name)
-  const baukasten = sortiere(ohneVerborgene((wahl ?? []).filter((e) => e.gruppe === 'Cypher Modular').map((e) => ({ e, name: e.name, kategorie: info.get(e.name)?.kategorie, prinzip: info.get(e.name)?.prinzip, verborgen: info.get(e.name)?.verborgen })), behalte), a);
+  const baukasten = sortiere(ohneVerborgene((wahl ?? []).filter((e) => e.gruppe === 'Cypher Modular').map((e) => ({ e, name: e.name, kategorie: info.get(e.name)?.kategorie, prinzip: info.get(e.name)?.prinzip, stufe: info.get(e.name)?.stufe, verborgen: info.get(e.name)?.verborgen })), behalte), a);
   const punkte = [];
   const eintrag = (x) => ({ text: mitNeben(x.e.text, x, a), aktion: () => aktion(x.e) });
-  for (const g of gruppenVon(a)) {
-    const in_ = baukasten.filter((x) => gruppeVon(x, a) === g.id);
+  for (const g of stufenGruppen(a, baukasten)) {
+    const in_ = baukasten.filter((x) => stufenGruppeVon(x, a) === g.id);
     if (in_.length) punkte.push({ gruppe: true, text: g.name }, ...in_.map(eintrag));
   }
   let gruppe = null;

@@ -21,7 +21,7 @@ async function start({ stand = { decks: { 1: deck(1), 2: null }, beat: 16, bpm: 
   const a = installiere({ html, antworten: { 'GET /loopdeck/stand': () => ({ j: typeof stand === 'function' ? stand() : stand }), 'POST /loopdeck/neu': { j: { ok: true } }, 'GET /proj/aktuell': { j: { slug: 'live', rev: 1 } }, ...extra } });
   const la = await import('../public/live_view.js');   // registers the live hooks of the loop deck view
   const m = await import('../public/loopdeck/view.js');
-  globalThis.confirm = frage;   // installiere() put its own
+  m.setzeLiveHaken({ frage: async (t) => frage(t) });   // the question is the dock dialog (a Promise); the test answers through the hook
   la.live.projekt = live;
   m.zuruecksetzen(); m.zeigeLoopdecks(); await ruhe();
   return { a, m, la };

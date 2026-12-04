@@ -137,6 +137,21 @@ test('export of an unknown kit answers 404 kit_unbekannt, a bad name 400', async
   assert.deepEqual((await s.ruf('GET', '/kits/export?name=..%2Fx')).j.grund, 'kit_name_ungueltig');
 });
 
+test('GET /kits/klaenge lists the sounds of a kit; an unknown or invalid name answers 404 kit_unbekannt', async (t) => {
+  const s = await stapel(t);
+  schreibeKit(path.join(s.kits, 'drums-a'), { noten: [36, 38] });
+  const alt = process.env.CYPHERDJ_KIT_ORDNER;   // kitKlaenge reads the default kit folder, like the clip command does
+  process.env.CYPHERDJ_KIT_ORDNER = s.kits;
+  t.after(() => { if (alt === undefined) delete process.env.CYPHERDJ_KIT_ORDNER; else process.env.CYPHERDJ_KIT_ORDNER = alt; });
+  const r = await s.ruf('GET', '/kits/klaenge?name=drums-a');
+  assert.equal(r.code, 200);
+  assert.deepEqual(r.j, { name: 'drums-a', klaenge: [{ note: 36, name: 'bd:36' }, { note: 38, name: 'bd:38' }] });
+  for (const n of ['nix', '..%2Fx', '']) {
+    const f = await s.ruf('GET', `/kits/klaenge?name=${n}`);
+    assert.deepEqual([f.code, f.j.grund], [404, 'kit_unbekannt'], n);
+  }
+});
+
 test('error body has grund, text and fehler', async (t) => {
   const s = await stapel(t);
   const r = await s.ruf('GET', '/kits/export?name=nix');

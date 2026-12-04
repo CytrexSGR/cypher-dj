@@ -72,8 +72,9 @@ export const ADRESSEN = {
   '/k/arr/arm': { typen: ',hsiii', abschnitt: '4.11', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'spur', 'an', 'modus'], bereiche: { spur: [0, 128], an: [0, 1], modus: [0, 2] } },
   '/k/arr/note': { typen: ',hsiii', abschnitt: '4.11', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'spur', 'ton', 'vel'], bereiche: { spur: [1, 128], ton: [0, 127], vel: [0, 127] } },
   '/k/arr/stift': { typen: ',hsiiiif', abschnitt: '4.11', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'spur', 'satz', 'zeile', 'spalte', 'wert'], bereiche: { spur: [1, 128], satz: [0, 1], zeile: [0, 15], spalte: [0, 15], wert: [-1, 1] } },
-  '/k/arr/zelle_start': { typen: ',hssidd', abschnitt: '4.11', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'spur', 'zelle', 'ab_beat', 'versatz_beats'], bereiche: { zelle: [1, 8] } },
+  '/k/arr/zelle_start': { typen: ',hssidd', abschnitt: '4.11', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'spur', 'zelle', 'ab_beat', 'versatz_beats'], bereiche: { zelle: [1, 16] } },
   '/k/arr/zelle_stopp': { typen: ',hssd', abschnitt: '4.11', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'spur', 'ab_beat'], bereiche: {} },
+  '/k/arr/geraet_wert': { typen: ',hssif', abschnitt: '4.11', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'spur', 'param', 'wert'], bereiche: { param: [0, 63], wert: [0, 1] } },
   '/k/rec/spur': { typen: ',hsiiiii', abschnitt: '4.12', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'spur', 'scharf', 'eingang', 'modus', 'monitor'], bereiche: { spur: [1, 128], scharf: [0, 1], eingang: [0, 30], modus: [0, 3], monitor: [0, 2] } },
   '/k/rec/start': { typen: ',hsiiii', abschnitt: '4.12', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'kennung', 'nachlauf_samples', 'frist_samples', 'vorzaehler_takte'], bereiche: { kennung: [0, null], nachlauf_samples: [0, 480000], frist_samples: [0, 1440000], vorzaehler_takte: [0, 4] } },
   '/k/rec/stopp': { typen: ',hs', abschnitt: '4.12', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle'], bereiche: {} },
@@ -93,6 +94,8 @@ export const ADRESSEN = {
   '/e/regler': { typen: ',sfshd', abschnitt: '5.7', richtung: 'vom_kern', nurPruefmodus: false, felder: ['pfad', 'wert', 'halter', 'sample', 'beat'], bereiche: {} },
   '/e/hand': { typen: ',sfhd', abschnitt: '5.8', richtung: 'vom_kern', nurPruefmodus: false, felder: ['pfad', 'wert', 'sample', 'beat'], bereiche: {} },
   '/e/taste': { typen: ',sihd', abschnitt: '5.8', richtung: 'vom_kern', nurPruefmodus: false, felder: ['name', 'wert', 'sample', 'beat'], bereiche: {} },
+  '/e/note': { typen: ',iiihd', abschnitt: '5.8', richtung: 'vom_kern', nurPruefmodus: false, felder: ['quelle', 'ton', 'vel', 'sample', 'beat'], bereiche: { quelle: [1, 8], ton: [0, 127], vel: [0, 127] } },
+  '/e/seitenziel': { typen: ',siihd', abschnitt: '5.8', richtung: 'vom_kern', nurPruefmodus: false, felder: ['ziel', 'wert', 'quelle', 'sample', 'beat'], bereiche: { quelle: [0, 8] } },
   '/e/gelernt': { typen: ',hiiiii', abschnitt: '5.8', richtung: 'vom_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'kanal', 'nr', 'wert', 'belegt'], bereiche: { quelle: [0, 8], kanal: [1, 16], nr: [0, 127], wert: [0, 127], belegt: [0, 1] } },
   '/e/geladen': { typen: ',isdiih', abschnitt: '5.9', richtung: 'vom_kern', nurPruefmodus: false, felder: ['deck', 'material_id', 'basis_bpm', 'fassung', 'mit_stems', 'sample'], bereiche: { deck: [1, 4] } },
   '/e/halter': { typen: ',sshd', abschnitt: '5.9', richtung: 'vom_kern', nurPruefmodus: false, felder: ['pfad', 'halter', 'sample', 'beat'], bereiche: {} },
@@ -119,7 +122,7 @@ export const ADRESSEN = {
   '/zustand/arr/midi': { typen: ',iiiii', abschnitt: '5.13', richtung: 'vom_kern', nurPruefmodus: false, felder: ['spur', 'gehalten', 'ein', 'aus', 'verloren'], bereiche: { spur: [1, 128] } },
   '/zustand/warp': { typen: ',iiiii', abschnitt: '5.13', richtung: 'vom_kern', nurPruefmodus: false, felder: ['stimmen', 'unterlauf', 'kein_platz', 'spaet', 'faeden'], bereiche: {} },
   '/zustand/mod': { typen: ',if', abschnitt: '5.13', richtung: 'vom_kern', nurPruefmodus: false, felder: ['nr', 'wert'], bereiche: { nr: [1, 16], wert: [-1, 1] } },
-  '/zustand/zelle': { typen: ',siiddid', abschnitt: '5.13', richtung: 'vom_kern', nurPruefmodus: false, felder: ['spur', 'zelle', 'verwaist', 'ab_beat', 'versatz_beats', 'wartend', 'wartend_ab'], bereiche: { zelle: [0, 8], verwaist: [0, 1], wartend: [-1, 8] } },
+  '/zustand/zelle': { typen: ',siiddid', abschnitt: '5.13', richtung: 'vom_kern', nurPruefmodus: false, felder: ['spur', 'zelle', 'verwaist', 'ab_beat', 'versatz_beats', 'wartend', 'wartend_ab'], bereiche: { zelle: [0, 16], verwaist: [0, 1], wartend: [-1, 16] } },
   '/zustand/ins_host': { typen: ',iiiiiiiiiiiiiiiiiiiiiiiii', abschnitt: '5.13', richtung: 'vom_kern', nurPruefmodus: false, felder: ['h_1', 'gesund_1', 'rundweg_1', 'h_2', 'gesund_2', 'rundweg_2', 'h_3', 'gesund_3', 'rundweg_3', 'h_4', 'gesund_4', 'rundweg_4', 'h_5', 'gesund_5', 'rundweg_5', 'h_6', 'gesund_6', 'rundweg_6', 'h_7', 'gesund_7', 'rundweg_7', 'h_8', 'gesund_8', 'rundweg_8', 'schluessel_da'], bereiche: { h_1: [1, 1], gesund_1: [0, 1], rundweg_1: [-1, 16383], h_2: [2, 2], gesund_2: [0, 1], rundweg_2: [-1, 16383], h_3: [3, 3], gesund_3: [0, 1], rundweg_3: [-1, 16383], h_4: [4, 4], gesund_4: [0, 1], rundweg_4: [-1, 16383], h_5: [5, 5], gesund_5: [0, 1], rundweg_5: [-1, 16383], h_6: [6, 6], gesund_6: [0, 1], rundweg_6: [-1, 16383], h_7: [7, 7], gesund_7: [0, 1], rundweg_7: [-1, 16383], h_8: [8, 8], gesund_8: [0, 1], rundweg_8: [-1, 16383], schluessel_da: [0, 1] } },
   '/zustand/hall_pool': { typen: ',iiii', abschnitt: '5.13', richtung: 'vom_kern', nurPruefmodus: false, felder: ['an', 'faeden', 'spaet', 'zurueck'], bereiche: { an: [0, 1] } },
   '/zustand/spur_pool': { typen: ',iiiiiiiii', abschnitt: '5.13', richtung: 'vom_kern', nurPruefmodus: false, felder: ['an', 'modus', 'blocks_parallel', 'einheiten_worker', 'einheiten_caller', 'seriell_summe', 'haengt', 'spaet', 'zurueck'], bereiche: { an: [0, 1], modus: [0, 2] } },
@@ -208,6 +211,7 @@ export interface Werte {
   '/k/arr/stift': [id: bigint, quelle: string, spur: number, satz: number, zeile: number, spalte: number, wert: number];
   '/k/arr/zelle_start': [id: bigint, quelle: string, spur: string, zelle: number, ab_beat: number, versatz_beats: number];
   '/k/arr/zelle_stopp': [id: bigint, quelle: string, spur: string, ab_beat: number];
+  '/k/arr/geraet_wert': [id: bigint, quelle: string, spur: string, param: number, wert: number];
   '/k/rec/spur': [id: bigint, quelle: string, spur: number, scharf: number, eingang: number, modus: number, monitor: number];
   '/k/rec/start': [id: bigint, quelle: string, kennung: number, nachlauf_samples: number, frist_samples: number, vorzaehler_takte: number];
   '/k/rec/stopp': [id: bigint, quelle: string];
@@ -227,6 +231,8 @@ export interface Werte {
   '/e/regler': [pfad: string, wert: number, halter: string, sample: bigint, beat: number];
   '/e/hand': [pfad: string, wert: number, sample: bigint, beat: number];
   '/e/taste': [name: string, wert: number, sample: bigint, beat: number];
+  '/e/note': [quelle: number, ton: number, vel: number, sample: bigint, beat: number];
+  '/e/seitenziel': [ziel: string, wert: number, quelle: number, sample: bigint, beat: number];
   '/e/gelernt': [id: bigint, quelle: number, kanal: number, nr: number, wert: number, belegt: number];
   '/e/geladen': [deck: number, material_id: string, basis_bpm: number, fassung: number, mit_stems: number, sample: bigint];
   '/e/halter': [pfad: string, halter: string, sample: bigint, beat: number];

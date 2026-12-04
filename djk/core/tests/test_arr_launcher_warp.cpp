@@ -661,6 +661,21 @@ void fall17_pool_voll_karte() {
   PRUEF(x.t.arr.warp_kein_platz() > kp0);
 }
 
+// The threaded cases drive the callback far faster than real time (150 us per 5.3 ms block); a werk thread that loses the CPU on a loaded machine falls behind and the
+// case reads an underrun that real time would never see. After every block the driver waits until the werk is idle (it fills up to its lead and sleeps on the next
+// takt(): its block count stops rising), a condition instead of a fixed pause. The cap only bounds a real hang.
+void werk_ruht(const cdj::WarpWerk& w) {
+  const auto bis = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+  uint64_t vorher = w.zaehler().bloecke;
+  int ruhig = 0;
+  while (ruhig < 3 && std::chrono::steady_clock::now() < bis) {
+    std::this_thread::sleep_for(std::chrono::microseconds(100));
+    const uint64_t jetzt = w.zaehler().bloecke;
+    ruhig = jetzt == vorher ? ruhig + 1 : 0;
+    vorher = jetzt;
+  }
+}
+
 void fall18_kosten() {
   ++g_faelle;
   auto sin = Audio::sinus(CELL4, 440.0, 0.5f);
@@ -744,6 +759,7 @@ void fall11_faeden() {   // threaded werk, tempo changes while passes are prepar
     while (x.t.s < bis) {
       x.t.lauf(x.t.s + x.t.n);
       std::this_thread::sleep_for(std::chrono::microseconds(150));
+      werk_ruht(*x.t.werk);
     }
     ab = std::max(ab, x.t.k.beat_at(static_cast<double>(x.t.s)) + 0.5);
     if (x.t.k.rampe(ab, bpm, 0.25)) ++x.t.gen;
@@ -779,6 +795,7 @@ void fall20_faeden_karte() {
       x.t.lauf(x.t.s + x.t.n);
       x.bus.insert(x.bus.end(), x.t.arr.spur_bus_l(0), x.t.arr.spur_bus_l(0) + x.t.n);
       std::this_thread::sleep_for(pause);
+      werk_ruht(*x.t.werk);
     }
   };
   auto bis_beat = [&](double b) { weiter(static_cast<int64_t>(std::llround(x.t.k.sample_at(b)))); };

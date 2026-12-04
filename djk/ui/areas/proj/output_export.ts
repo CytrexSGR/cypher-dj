@@ -265,7 +265,7 @@ async function exportLauf(ag: Ausgabe, roh: string, von: number, bis: number, fr
   let id = -1;
   try {
     id = ag.ctx.sende('/k/arr/export_lauf', { quelle: ag.ctx.quelle(), pfad: roh, von_beat: von, bis_beat: bis });
-    const q = await ag.ctx.warteQuittung(id);
+    const q = await ag.ctx.warteQuittung(id, undefined, false, 4000);   // 4 s: the default 400 ms reported a loaded core as not answering
     if (q === null) fehl('kein_kernstand', 'no answer from the core to /k/arr/export_lauf');
     if (q.status === 6 || q.status === 7) exportAbgelehnt(ag, q.grund);
     const e = await ende.versprechen;

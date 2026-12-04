@@ -121,6 +121,20 @@ export interface Platz {
   /** True only for a place at the range end of its knob that stays under the target of the level but is audible at the lowest level (D >= the subtle
    *  target): the strongest this knob can do, not the level that was asked for. Absent otherwise. */
   anschlag?: boolean;
+  /** Station round only: the id of the alternative of this place (the knob fields above are null / empty then). Absent in a knob round. */
+  alternative?: string;
+}
+
+/** The station of a station round (find sound part 2) as the state shows it; absent in a knob round. `bauweg`, `nr` and `anzahl` are null for a station
+ *  that Cypher gave inline. `abgelehnt` lists the alternatives that were not offered: `text` is the text of the alternative and the reason sentence
+ *  (`<alternative text>: <sentence>`), `grund` the reason (graph_op, befehl_fehler, render_fehler, nicht_vorhoerbar, kette_voll, ...). */
+export interface StationLage {
+  bauweg: string | null; id: string; titel: string; entscheidung: string; nr: number | null; anzahl: number | null;
+  /** The kick track the round was started with (`kick_id` of the request), null when it has none; the window sends it back with the next start. */
+  kick_id: string | null;
+  abgelehnt: { id: string; text: string; grund: string }[];
+  /** True when every alternative was refused (zustand fehler, grund station_leer) on a path: the station counts as skipped and the next start goes on. */
+  uebersprungen?: true;
 }
 
 export type RundeZustand = 'misst' | 'fertig' | 'veraltet' | 'fehler';
@@ -157,6 +171,8 @@ export interface RundeLage {
   /** With zustand 'fertig' and no place: no knob of the sound is audible (D under the subtle target even at its range end),
    *  KEIN_KNOPF_TEXT. Absent otherwise. */
   hinweis?: string;
+  /** Station round only (find sound part 2): the station that was offered. Absent in a knob round. */
+  station?: StationLage;
   /** With zustand 'fehler': the refusal reason and its text. */
   grund?: string;
   text?: string;
@@ -177,10 +193,51 @@ export interface StammKnoten {
   /** Root: all knob values of the starting point. Child: the knobs that differ from the parent. Keys k1..k64, values 0..1. */
   werte: Record<string, number>;
   text: string;
+  /** Find sound part 2: the graph of the track from this node down, only when it differs from the graph the node inherits (the root's graph is
+   *  `Stammbaum.graph`, never this field). Absent in every tree written before part 2. */
+  graph?: string;
+  /** Find sound part 2: the station of a build path this node was picked in, `<path or 'inline'>/<station id>` (at most 49 characters). */
+  station?: string;
+  /** Find sound part 2: what the pick did to the insert chain of the track, so that BACK can undo it: `neu` = the ids of the stages the pick added,
+   *  `vorher` = the earlier values of the stages it changed (only the values it changed). Written only when the pick touched a stage. */
+  inserts?: { neu?: string[]; vorher?: Record<string, Record<string, number>> };
 }
+/** `graph` is the graph of the root; a node below may change it (StammKnoten.graph). The tree belongs to a track while the track's graph is the
+ *  resolved graph of the active node (graphDesKnotens in project/sound_runde.ts). */
 export interface Stammbaum { graph: string; aktiv: string; knoten: StammKnoten[] }
 
 const ID = /^n[1-9][0-9]{0,5}$/, KNOPF = /^k([1-9]|[1-5][0-9]|6[0-4])$/, GRAPH = /^[a-z0-9_-]{1,32}$/;
+const STATION = /^[a-z0-9-]{1,24}\/[a-z0-9-]{1,24}$/;
+const KNOTEN_FELDER = ['id', 'eltern', 'werte', 'text', 'graph', 'station', 'inserts'];
+const INSERT_ID = /^i[1-9][0-9]{0,5}$/, WERT_NAME = /^[a-z][a-z0-9_]{0,15}$/, INSERTS_MAX = 8;
+
+function pruefeEinsaetze(x: unknown, wo: string): string[] {
+  const f: string[] = [];
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return [`${wo}: an object is required`];
+  const o = x as Record<string, unknown>;
+  for (const k of Object.keys(o)) if (k !== 'neu' && k !== 'vorher') f.push(`${wo}: unknown field ${k}`);
+  if ('neu' in o && (!Array.isArray(o.neu) || o.neu.length > INSERTS_MAX || !o.neu.every((i) => typeof i === 'string' && INSERT_ID.test(i)))) {
+    f.push(`${wo}.neu: at most ${INSERTS_MAX} stage ids such as i3 are required`);
+  }
+  if ('vorher' in o) {
+    const v = o.vorher;
+    if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).length > INSERTS_MAX) {
+      f.push(`${wo}.vorher: an object of at most ${INSERTS_MAX} stages is required`);
+    }
+    else {
+      for (const [id, w] of Object.entries(v)) {
+        if (!INSERT_ID.test(id)) f.push(`${wo}.vorher: ${id} is not a stage id`);
+        else if (!w || typeof w !== 'object' || Array.isArray(w)) f.push(`${wo}.vorher.${id}: an object of values is required`);
+        else {
+          for (const [k, n] of Object.entries(w)) {
+            if (!WERT_NAME.test(k) || typeof n !== 'number' || !Number.isFinite(n)) f.push(`${wo}.vorher.${id}.${k}: a finite number is required`);
+          }
+        }
+      }
+    }
+  }
+  return f;
+}
 
 /** Shape check of a family tree; an empty list means valid. `wo` prefixes the messages. */
 export function pruefeStammbaum(x: unknown, wo = 'stammbaum'): string[] {
@@ -197,7 +254,14 @@ export function pruefeStammbaum(x: unknown, wo = 'stammbaum'): string[] {
     const w = `${wo}.knoten[${i}]`;
     if (!y || typeof y !== 'object' || Array.isArray(y)) { f.push(`${w}: an object is required`); return; }
     const n = y as Record<string, unknown>;
-    for (const k of Object.keys(n)) if (!['id', 'eltern', 'werte', 'text'].includes(k)) f.push(`${w}: unknown field ${k}`);
+    for (const k of Object.keys(n)) if (!KNOTEN_FELDER.includes(k)) f.push(`${w}: unknown field ${k}`);
+    if ('graph' in n && (i === 0 || typeof n.graph !== 'string' || !GRAPH.test(n.graph))) {
+      f.push(`${w}.graph: ${i === 0 ? 'the root takes its graph from the tree' : 'a graph name is required'}`);
+    }
+    if ('station' in n && (typeof n.station !== 'string' || !STATION.test(n.station))) {
+      f.push(`${w}.station: <path or inline>/<station id> of at most 49 characters is required`);
+    }
+    if ('inserts' in n) f.push(...pruefeEinsaetze(n.inserts, `${w}.inserts`));
     if (typeof n.id !== 'string' || !ID.test(n.id)) f.push(`${w}.id: n1, n2, ... is required`);
     else if (ids.has(n.id)) f.push(`${w}.id: ${n.id} is used twice`);
     if (i === 0 ? n.eltern !== null : typeof n.eltern !== 'string' || !ids.has(n.eltern)) {

@@ -11,7 +11,6 @@ import { MAX_RETURNS } from '../public/production/limits.js';
 installiere();
 const { bindeWerkbank } = await import('../public/werkbank/werkbank.js');
 const { frontKnoepfe } = await import('../public/dock/blocks.js');
-const { sendeVon } = await import('../public/werkbank/dock.js');
 const { offenesFace, schliesseFace } = await import('../public/face/frame.js');
 
 const PANELE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'instruments', 'modular_dsp', 'paneele');
@@ -52,12 +51,21 @@ function aufbau(p, extra = {}, speicher = {}) {
 }
 const menues = () => { const m = { punkte: null }; w.ctx.oeffneMenue = (p) => { m.punkte = p; }; return m; };
 
-test('front knobs: the front list in its order, else the first knobs in section order; sends are counted from -60 dB up', () => {
+test('front knobs: the front list in its order, else the first knobs in section order', () => {
   assert.deepEqual(frontKnoepfe(PANEL).map((c) => c.bind.param), ['k2', 'k1']);
   assert.deepEqual(frontKnoepfe({ ...PANEL, front: undefined }, 2).map((c) => c.bind.param), ['k1', 'k2']);
   assert.deepEqual(frontKnoepfe({ ...PANEL, front: ['k9', 'k3'] }).map((c) => c.bind.param), ['k3'], 'an entry without a knob is skipped');
   assert.deepEqual(frontKnoepfe({ sections: [] }), []);
-  assert.deepEqual(sendeVon(modul({ spuren: [bk('s1', 1, 'A', 'x', { sends: [{ id: 'r1', db: -60 }] }), bk('s2', 2, 'B', 'x', { sends: [{ id: 'r1', db: -20 }] })] }), 'r1'), ['B']);
+});
+
+test('front knobs without a front list: the Mix knob keeps a place when the cut would drop it (fx-fdn showed Decay, Size, Damp, Mod without MIX)', () => {
+  const knob = (n, label) => ({ id: `c${n}`, type: 'knob', label, bind: { param: `k${n}` } });
+  const fdn = { sections: [{ id: 'raum', controls: [knob(2, 'Decay'), knob(3, 'Size'), knob(4, 'Damp'), knob(5, 'Mod'), knob(6, 'Predelay')] }, { id: 'outsec', controls: [knob(1, 'Mix')] }] };
+  assert.deepEqual(frontKnoepfe(fdn, 4).map((c) => c.label), ['Decay', 'Size', 'Damp', 'Mix']);
+  assert.deepEqual(frontKnoepfe(fdn, 6).map((c) => c.label), ['Decay', 'Size', 'Damp', 'Mod', 'Predelay', 'Mix'], 'room for all: the section order stays');
+  assert.deepEqual(frontKnoepfe({ sections: [{ id: 'a', controls: [knob(1, 'Mix'), knob(2, 'Decay'), knob(3, 'Size'), knob(4, 'Damp'), knob(5, 'Mod')] }] }, 4).map((c) => c.label), ['Mix', 'Decay', 'Size', 'Damp'], 'a Mix that is already in the cut stays where it is');
+  assert.deepEqual(frontKnoepfe({ sections: [{ id: 'a', controls: [knob(1, 'Rate'), knob(2, 'Depth'), knob(3, 'Wet')] }] }, 2).map((c) => c.label), ['Rate', 'Wet'], 'Wet counts like Mix');
+  assert.deepEqual(frontKnoepfe({ ...fdn, front: ['k2', 'k3'] }, 4).map((c) => c.label), ['Decay', 'Size'], 'a front list is the author\'s word: untouched');
 });
 
 test('the panel files: front is at most six params, each the param of a knob control of that panel', () => {
@@ -316,4 +324,27 @@ test('the pieces of the old SOUND column and MIX view are gone from the page', a
   w.zeige(); await ruhe();
   for (const n of ['mix', 'sicht-mix', 'sicht-noten', 'kachel', 'kacheln', 'geraet', 'klang-titel']) assert.equal($w(n), null, n);
   assert.ok($w('noten'));
+});
+
+test('STUDIO: without an injected question every question uses the dock dialog, never the native confirm', async () => {
+  aufbau(modul());
+  let nativ = 0; const alt = globalThis.confirm; globalThis.confirm = () => { nativ++; return true; };
+  try {
+    wurzel = document.createElement('section');
+    const w2 = bindeWerkbank({ post, wurzel });   // no frage: the app's case
+    const dock = w2.ctx.frageDock('Delete?');       // the dialog (answer pending)
+    assert.ok(document.querySelector('.w-frage'), 'the dialog is shown');
+    document.querySelector('[data-frage="nein"]').click();
+    assert.equal(await dock, false);
+    const regal = w2.ctx.frage('Delete the module?');   // shelf, sources and sound questions: the same dialog
+    assert.equal(document.querySelector('.w-frage-text').textContent, 'Delete the module?');
+    assert.equal(document.querySelector('[data-frage="ja"]').textContent, 'DELETE');
+    document.querySelector('[data-frage="ja"]').click();
+    assert.equal(await regal, true);
+    const live = w2.ctx.frage('Stop the live container?', 'OK');
+    assert.equal(document.querySelector('[data-frage="ja"]').textContent, 'OK');
+    document.querySelector('[data-frage="ja"]').click();
+    assert.equal(await live, true);
+    assert.equal(nativ, 0, 'nothing reaches confirm()');
+  } finally { globalThis.confirm = alt; }
 });

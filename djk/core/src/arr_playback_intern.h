@@ -172,6 +172,10 @@ const json& feld(const json& o, const char* name, const std::string& wo);
 double zahl(const json& o, const char* name, const std::string& wo);
 int64_t ganz(const json& o, const char* name, const std::string& wo);
 std::string text(const json& o, const char* name, const std::string& wo);
+// Groove machines K1 (contract C1): one entry of `mzellen` (a stream) into one block of locked-page memory. bk: the track is a Baukasten track (knob triples and kit
+// parameters up to 63 allowed), else an RB-338 (kit parameters 0..6, no knob triples). Every violation is `zellen_ungueltig` and names track, cell, pass, list and index
+// in the text; nothing is truncated. *ereignisse_gesamt adds the events of the stream (the caller refuses a playback over ARR_MZ_WIEDERGABE_MAX).
+ArrMzStrom* lese_mstrom(const json& sj, const std::string& wz, bool bk, int64_t* ereignisse_gesamt);
 void zelle_erweitern(const json& zj, const std::string& wz, ArrZelle& z, double beats, bool loop, int64_t frames, int64_t modus);
 std::string normal(const std::string& p);
 int64_t erstes_unendliches(const float* x, int64_t n);
@@ -191,6 +195,16 @@ void lese_auto_punkte(const json& l, const std::string& wl, const AutoZiel& az, 
 void lese_fader_auto(const json& r, const std::string& wr, bool gruppe, int i, ArrSnapshot& snap);
 
 void lese_kette_auto(const json& o, const std::string& wo, int strip, ArrSnapshot& snap);
+// Parameter count of an insert stage kind (shared by the track-automation and the modulator readers).
+inline int ins_param_zahl(ArrInsArt a) {
+  return a == ArrInsArt::komp ? INS_KOMP_PARAM : a == ArrInsArt::eq ? INS_EQ_PARAM : a == ArrInsArt::lim ? INS_LIM_PARAM : a == ArrInsArt::host ? INS_HOST_PARAM : a == ArrInsArt::utility ? INS_UTIL_PARAM : a == ArrInsArt::bk ? INS_BK_PARAM : a == ArrInsArt::gate ? INS_GATE_PARAM : a == ArrInsArt::mb ? INS_MB_PARAM : a == ArrInsArt::trans ? INS_TRANS_PARAM : a == ArrInsArt::bild ? INS_BILD_PARAM : INS_SAETT_PARAM;
+}
+void lese_harmonie(const json& j, bool v2, ArrSnapshot* snap);   // arr_playback_vorab.cpp: the `harmonie` lane (only /2..)
+// The list sizes of the file, counted before the snapshot vectors are reserved (arr_playback_vorab.cpp).
+struct ArrZaehlung {
+  size_t n_clips = 0, n_noten = 0, n_warps = 0, n_punkte = 0, n_lanes = 0, n_auto_p = 0, n_hk_p = 0, n_fx = 0;
+};
+ArrZaehlung zaehle_wiedergabe(const json& j, const json& spuren);   // throws zu_gross for every budget but the warp marker budget
 void lese_mod(const json& j, ArrSnapshot& snap);
 bool bk_name_ok(const std::string& n);
 bool bk_knopf_ok(const std::string& k);

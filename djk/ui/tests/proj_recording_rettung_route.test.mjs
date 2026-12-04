@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { stapel } from './support/media_library.mjs';
-import { ruf, warte } from './support/proj_stack.mjs';
+import { bis, ruf } from './support/proj_stack.mjs';
 import { GRUND_TEXT } from '../http/reasons.ts';
 import { LAUF_FORMAT, gerettetListe, laufDateiPfad } from '../areas/proj/recording_rettung.ts';
 
@@ -18,7 +18,7 @@ const PLATZ = '/proj/gerettet_platzieren';
 async function aufbau(t, { spuren = 1, tempo } = {}) {
   const d = tmp(t);
   const wurzel = path.join(d, 'projekte'), arr = path.join(d, 'arr');
-  const { url } = await stapel(t, { proj: { wurzel, arbeitsordner: arr } });
+  const { url, o } = await stapel(t, { proj: { wurzel, arbeitsordner: arr } });
   const neu = await ruf(url, 'POST', '/proj/neu', { name: 'Rettung' });
   assert.equal(neu.code, 200, JSON.stringify(neu.j));
   const slug = neu.j.slug;
@@ -27,7 +27,7 @@ async function aufbau(t, { spuren = 1, tempo } = {}) {
   const a = await ruf(url, 'POST', '/proj/aendern', { rev: 0, label: 'Spuren', befehle });
   assert.equal(a.code, 200, JSON.stringify(a.j));
   const p = (await ruf(url, 'GET', '/proj/aktuell')).j.projekt;
-  return { d, url, slug, arr, ordner: path.join(wurzel, slug), spuren: p.spuren.map((s) => ({ id: s.id, nr: s.nr })), bpm: p.tempo_bpm };
+  return { d, url, o, slug, arr, ordner: path.join(wurzel, slug), spuren: p.spuren.map((s) => ({ id: s.id, nr: s.nr })), bpm: p.tempo_bpm };
 }
 // a take as the crash leaves it: run file, f32 (distinct content per kennung), sidecar fertig
 function hinterlasse(a, { kennung, spurIdx = 0, frames = 24000, startBeat = 4, tempo = 120 }) {
@@ -176,7 +176,8 @@ test('placing while a recording runs: aufnahme_laeuft', async (t) => {
   assert.equal(st.code, 200, JSON.stringify(st.j));
   const r = await ruf(a.url, 'POST', PLATZ, { datei });
   assert.deepEqual([r.code, r.j.fehler, r.j.ok], [409, 'aufnahme_laeuft', false]);
-  await warte(200);
+  const b0 = a.o.kern.uhr?.beat ?? 0;
+  assert.ok(await bis(() => (a.o.kern.uhr?.beat ?? 0) >= b0 + 1, 30000), 'the stand-in clock runs on');
   assert.equal((await ruf(a.url, 'POST', '/proj/aufnahme', { aktion: 'stopp' })).code, 200);
   assert.equal(fs.existsSync(record(a, datei)), true, 'the record is untouched');
 });

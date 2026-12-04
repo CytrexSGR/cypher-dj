@@ -1,30 +1,46 @@
 // What a learn table entry can drive, and how. Three kinds of target:
 //  - 'regler': a continuous control (a fader, a knob, a graph knob bk/1..64): driven by a CC with art "absolut" (the capture flow learns these);
 //  - 'schalter': a switch of the control table (kill, PFL, mute ...): driven by a button or pad with art "taste", a press toggles it;
-//  - 'aktion': a deck action (play, cue): driven by a button or pad with art "taste", a press starts it, the release is passed on.
+//  - 'aktion': a deck action (play, cue, hot cue, loop, jump): driven by a button or pad with art "taste", a press starts it, the release is passed on.
 // The kern loader (djk/core/hand/src/mapping.cpp) takes the same strings and the same art per kind: art_passt lines 152-187.
-// Deck actions: the loader also accepts loop, loop_laenge, sprung_plus, sprung_minus, nudge, tap, slip, laden, hotcue/1..8, hotcue_setzen/1..8 and
-// roll/<beats>, but the kern only EXECUTES play and cue (djk/core/src/core_hand.cpp, hand_aktion, lines 194-200: every other deck action is
-// counted as "ohne Wirkung"). Offering them would give a button that does nothing, so only play and cue are assignable; the rest joins
-// AKTIONEN when the kern implements it.
+// Deck actions: the loader also accepts loop_laenge, nudge, tap, slip, laden, hotcue_setzen/1..8 and roll/<beats>, but nothing runs them yet, so they
+// stay out (a button that does nothing is worse than none). play and cue run in the kern; hotcue/1..8, loop, sprung_plus and sprung_minus are
+// reported by the kern as /e/seitenziel and carried out by the page server (areas/lernziele) as Andreas' hand. They join AKTIONEN here.
 import { reglerInfo } from '../../../conductor/src/controls_info.ts';
 import { PFAD } from '../../hand_operation.ts';
+import { STEMS } from '../../project/stems.ts';
+import { ueberProjekt } from '../../server_kopf.ts';
 
 export type ZielArt = 'regler' | 'schalter' | 'aktion';
 export type NachrichtTyp = 'cc' | 'note';
 export type EintragsArt = 'absolut' | 'taste';
 
-/** Deck actions the kern executes, with the name a person reads. */
-export const AKTIONEN: readonly { name: string; text: string }[] = [{ name: 'play', text: 'Play' }, { name: 'cue', text: 'Cue' }];
-/** deck/1/play, deck/1/cue, deck/2/play ... in this order. */
+/** Deck actions a learned key can run (the kern or the page server), with the name a person reads. */
+export const AKTIONEN: readonly { name: string; text: string }[] = [
+  { name: 'play', text: 'Play' }, { name: 'cue', text: 'Cue' },
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ name: `hotcue/${n}`, text: `Hotcue ${n}` })),
+  { name: 'loop', text: 'Loop' }, { name: 'sprung_plus', text: 'Jump +' }, { name: 'sprung_minus', text: 'Jump -' },
+];
+/** deck/1/play, deck/1/cue, deck/1/hotcue/1 ... deck/2/play ... in this order. */
 export const AKTIONS_PFADE: readonly string[] = [1, 2, 3, 4].flatMap((d) => AKTIONEN.map((a) => `deck/${d}/${a.name}`));
 const AKTIONS_MENGE = new Set(AKTIONS_PFADE);
+/** Blend of one stem of the module on a place (A..D), a continuous target the page server owns: the kern reports the CC as /e/seitenziel (areas/lernziele). */
+export const BLEND = new RegExp(`^modul/([A-D])/blend/(${STEMS.join('|')})$`);
+/** What a person reads for a blend target ("Blend Drums, module A"), or null for any other path. */
+export function blendName(p: string): string | null {
+  const m = BLEND.exec(p);
+  return m ? `Blend ${m[2]![0]!.toUpperCase()}${m[2]!.slice(1)}, module ${m[1]}` : null;
+}
+/** The stems that can blend today (a new instrument path exists for them), see areas/live/blend.ts. */
+export const BLEND_STEMS: readonly string[] = ['drums', 'bass'];
+export const BLEND_PFADE: readonly string[] = ['A', 'B', 'C', 'D'].flatMap((o) => BLEND_STEMS.map((s) => `modul/${o}/blend/${s}`));
 const KNOPF = /\/bk\/([1-9]|[1-5][0-9]|6[0-4])$/;
 
-/** The kind of a target path, or null when it is none of the three (unknown path, a graph knob outside bk/1..64, an action the kern does not run). */
+/** The kind of a target path, or null when it is none of the three (unknown path, a graph knob outside bk/1..64, an action nobody runs). */
 export function zielArt(p: unknown): ZielArt | null {
   if (typeof p !== 'string') return null;
   if (PFAD.test(p) && KNOPF.test(p)) return 'regler';
+  if (BLEND.test(p)) return 'regler';
   const i = reglerInfo(p);
   if (i) return i.einheit === 'schalter' ? 'schalter' : 'regler';
   return AKTIONS_MENGE.has(p) ? 'aktion' : null;
@@ -37,4 +53,28 @@ export function zielArt(p: unknown): ZielArt | null {
 export function eintragsArt(art: ZielArt, typ: NachrichtTyp): EintragsArt | null {
   if (art === 'regler') return typ === 'cc' ? 'absolut' : null;
   return 'taste';
+}
+
+/** A controller macro entry: `steuermakro/<n>` with a `ziele` list; the core loader fans one knob out to up to eight rows (mapping.cpp). */
+export const STEUERMAKRO = /^steuermakro\/([1-9]|[12][0-9]|3[0-2])$/;
+export const MAX_MAKRO_ZIELE = 8;
+export const MAX_MAKRO_NAME = 24;
+
+/**
+ * Why a row cannot be a target of a controller macro, or null when it can: it must be a continuous core row (not a switch, not a step list, not a transport
+ * holder), not one the project owns (rack/spur/grp/ret/ins, pm/fader), not a stream alias (erz/<n>/..., the core loader skips aliases), and `von` and `bis` are
+ * numbers inside the row's range and differ (`von` above `bis` inverts the control).
+ */
+export function makroZielFehler(pfad: unknown, von: unknown, bis: unknown): string | null {
+  if (typeof pfad !== 'string') return 'pfad: a control row such as deck/1/filter';
+  const i = reglerInfo(pfad);
+  if (i === null) return `${pfad}: not a control row of the core`;
+  if (i.alias === true || pfad.startsWith('erz/')) return `${pfad}: a stream alias; use the core row of the stream (strom/<n>/...)`;
+  if (ueberProjekt(pfad)) return `${pfad}: this row belongs to the project and is not driven by the hand path`;
+  if (i.einheit === 'schalter' || i.einheit === 'stufe') return `${pfad}: a switch or step control cannot be scaled; pick a continuous row`;
+  if (pfad === 'transport' || pfad.endsWith('/transport')) return `${pfad}: the transport cannot be a macro target`;
+  if (typeof von !== 'number' || !Number.isFinite(von) || typeof bis !== 'number' || !Number.isFinite(bis)) return `${pfad}: von and bis must be numbers`;
+  if (von < i.min || von > i.max || bis < i.min || bis > i.max) return `${pfad}: von and bis must lie inside ${i.min}..${i.max}`;
+  if (von === bis) return `${pfad}: von and bis must differ`;
+  return null;
 }

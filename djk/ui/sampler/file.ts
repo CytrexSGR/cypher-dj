@@ -269,16 +269,18 @@ const lauf = (cmd: string, args: string[], maxBytes: number, ms: number): Promis
   p.on('close', (c) => { clearTimeout(uhr); ok({ status: c, out: Buffer.concat(teile), err: err.trim().slice(0, 200), voll }); });
 });
 
-/** Channels and duration (seconds) of the first audio stream; `format_falsch` when ffprobe cannot read the file. At most 4 ffmpeg/ffprobe processes run at a time. */
-export function probeDateiAsync(pfad: string): Promise<{ kanaele: number; dauer: number }> {
+/** Channels, duration (seconds) and sample rate (Hz, 0 when ffprobe does not say) of the first audio stream; `format_falsch` when ffprobe cannot read the file. At most 4
+ *  ffmpeg/ffprobe processes run at a time. */
+export function probeDateiAsync(pfad: string): Promise<{ kanaele: number; dauer: number; rate: number }> {
   return ffSlot(async () => {
     if (istGesperrt(pfad)) throw new SchnittFehler(422, 'format_falsch', `${path.basename(pfad)} is a protected sample of an Ableton pack: only Live can read it`);
-    const r = await lauf('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=channels:format=duration', '-of', 'json', pfad], 1 << 20, 15000);
-    let j: { streams?: { channels?: number }[]; format?: { duration?: string } } = {};
+    const r = await lauf('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=channels,sample_rate:format=duration', '-of', 'json', pfad], 1 << 20, 15000);
+    let j: { streams?: { channels?: number; sample_rate?: string }[]; format?: { duration?: string } } = {};
     try { j = JSON.parse(r.out.toString('utf8')); } catch { /* handled below */ }
     const kanaele = j.streams?.[0]?.channels ?? 0, dauer = Number(j.format?.duration ?? 0);
     if (r.status !== 0 || !(kanaele >= 1)) throw new SchnittFehler(422, 'format_falsch', `ffmpeg cannot read ${path.basename(pfad)} as audio${r.err ? `: ${r.err}` : ''}`);
-    return { kanaele, dauer: Number.isFinite(dauer) ? dauer : 0 };
+    const rate = Number(j.streams?.[0]?.sample_rate ?? 0);
+    return { kanaele, dauer: Number.isFinite(dauer) ? dauer : 0, rate: Number.isFinite(rate) && rate > 0 ? rate : 0 };
   });
 }
 

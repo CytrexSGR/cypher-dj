@@ -2,7 +2,7 @@
 // per instrument graph) and effects (Compressor active; EQ, Saett, Hall shown greyed with their reason). Every row is draggable with
 // the type application/x-djk-geraet (drag.js geraetNutzlast); storage.js turns a drop into spur_neu or insert_setzen.
 import { GERAET_TYP, geraetNutzlast, instrumentBefehl, effektBefehl } from './drag.js';
-import { gruppenVon, gruppeVon, nebenText, ohneVerborgene, sortiere, leseAchse, beiAchse } from '../instrument_groups.js';
+import { stufenGruppen, stufenGruppeVon, nebenText, ohneVerborgene, sortiere, leseAchse, beiAchse } from '../instrument_groups.js';
 import { FAVORITEN_SLUG as FAVORITEN, ZULETZT_SLUG } from '../usage.js';
 
 const FILTER_SPEICHER = 'djk-geraete-filter';   // the chosen filter chip, per browser (a convenience)
@@ -37,8 +37,8 @@ export function geraeteHtml(k, achse = 'prinzip', opt = {}) {
   };
   const inst = instrumenteGeordnet(k, achse);
   let reihen = inst.filter((e) => !e.graph).map(zeile).join('');
-  for (const g of gruppenVon(achse)) {
-    const in_ = inst.filter((e) => e.graph && gruppeVon(e, achse) === g.id);
+  for (const g of stufenGruppen(achse, inst.filter((e) => e.graph))) {
+    const in_ = inst.filter((e) => e.graph && stufenGruppeVon(e, achse) === g.id);
     const z = in_.map(zeile).join('');
     if (z) reihen += `<li class="geraete-gruppe"><h5>${html(g.name)}</h5></li>${z}`;
   }

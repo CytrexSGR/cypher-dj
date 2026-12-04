@@ -16,7 +16,8 @@ import { pultContainerPfad } from '../../../contract/pult.ts';
 import { schreibeEinsKorrektur } from './sources.ts';
 import { steckfeldVon } from '../../graphs.ts';
 import {
-  type Antwort, type Hinweis, type Koerper, MAX_MUSTER_JE_AUFRUF, type Offen, ProjFehler, REV_JETZT, graphArt, schlaf, steckfeldLookup, surgePatchDa,
+  type Antwort, type Hinweis, type Koerper, MAX_MUSTER_JE_AUFRUF, type Offen, ProjFehler, REV_JETZT, graphArt, graphKnotenLookup, rastend, schlaf,
+  steckfeldLookup, surgePatchDa,
 } from './session_helpers.ts';
 import type { ProjSitzung } from './session.ts';
 
@@ -27,7 +28,8 @@ export function pruefeRev(this: ProjSitzung, o: Offen, rev: unknown): void {
 
 // The options of the command run that /proj/aendern and the read-only probe (session_mix.ts) share: the lookups of the session, nothing per call.
 export function aenderOptionen(this: ProjSitzung, o: Offen, quelle: Quelle): NonNullable<Parameters<typeof fuehreListeAus>[2]> {
-  return { geraetFx, quelle, ordner: path.resolve(this.projekte.wurzelPfad, o.slug), transienten: this.transienten, graphArt, steckfeldVon: steckfeldLookup,
+  return { geraetFx, quelle, ordner: path.resolve(this.projekte.wurzelPfad, o.slug), transienten: this.transienten,
+    graphArt, rastend, graphKnoten: graphKnotenLookup, steckfeldVon: steckfeldLookup,
     kitDa, presetLies: this.presetLies, surgeBereich, surgePatchDa, pluginDa: (pl) => pl.format !== 'vst3' || fs.existsSync(pl.pfad),
     musterUebersetze: uebersetzeAusCache, kitKlaenge, bkRegler: bkReglerVon, ...(this.pluginIndex ? { pluginIndex: this.pluginIndex } : {}) };
 }
@@ -142,7 +144,8 @@ export async function musterVorlauf(this: ProjSitzung, befehle: unknown[], proje
   for (let runde = 0; runde <= MAX_MUSTER_JE_AUFRUF; runde++) {
     const fehlend: Anfrage[] = [];
     try {
-      fuehreListeAus(projekt, befehle, { transienten: this.transienten, graphArt, steckfeldVon: steckfeldLookup, kitDa, presetLies: this.presetLies,
+      fuehreListeAus(projekt, befehle, { transienten: this.transienten, graphArt, rastend, graphKnoten: graphKnotenLookup, steckfeldVon: steckfeldLookup,
+        kitDa, presetLies: this.presetLies,
         surgeBereich, kitKlaenge, bkRegler: bkReglerVon,
         musterUebersetze: (a) => { const r = ausCache(a); if (!r) fehlend.push(a); return r ?? uebersetzeAusCache(a); } });
     } catch { /* the real run reports its own refusals; here only the missing patterns count */ }

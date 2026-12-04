@@ -155,8 +155,8 @@ function mitReturns(extra = {}) {
 }
 const kette = (p) => uebersetze(p, opt()).spuren[0].zellen[0];
 
-test('the field numbers of the translator are the ones of the core header (arrangement.h)', () => {
-  const h = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'core', 'include', 'cypherdj', 'arrangement.h'), 'utf8');
+test('the field numbers of the translator are the ones of the core header (arr_konst.h)', () => {
+  const h = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'core', 'include', 'cypherdj', 'arr_konst.h'), 'utf8');
   const num = (n) => Number(new RegExp(`constexpr int ${n} = (\\d+);`).exec(h)[1]);
   assert.equal(ARR_F_FILTER, num('ARR_F_FILTER'));
   for (let r = 0; r < 8; r++) assert.equal(arrFSend(r), r < 4 ? num('ARR_F_SEND0') + r : num('ARR_F_SEND4') + (r - 4), `return ${r}`);

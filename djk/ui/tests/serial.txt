@@ -132,6 +132,7 @@ vox_route.test.mjs
 sampler_route.test.mjs
 sampler_kit_route.test.mjs
 sampler_tone_route.test.mjs
+sampler_sfz_route.test.mjs
 sampler_file_catalog_route.test.mjs
 sampler_file_route.test.mjs
 sampler_instrument_release_route.test.mjs
@@ -160,6 +161,9 @@ slots_route.test.mjs
 controls_alias_route.test.mjs
 controls_alias_route_zwei.test.mjs
 strudel_module_route.test.mjs
+strudel_group_route.test.mjs
+graph_studio_route.test.mjs
+graph_slots_route.test.mjs
 kits_routes.test.mjs
 proj_portabel.test.mjs
 proj_recording_rettung_route.test.mjs
@@ -188,3 +192,6 @@ jam_zurueck_route.test.mjs
 proj_recording_vorzaehler.test.mjs
 proj_mix_access.test.mjs
 taktart_core.test.mjs
+modulation_catalog.test.mjs
+sampler_phoenix.test.mjs
+strudel_ereignisse_route.test.mjs

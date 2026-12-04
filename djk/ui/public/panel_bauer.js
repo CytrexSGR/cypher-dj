@@ -4,6 +4,14 @@
 import { spektrumFlaeche } from './spectrum.js';
 import { huellPunkte, lfoPunkte, filterPunkte, cutoffX, nullDbY, wtRahmen, wtGewarpt, wtLage, wtLinie, wtNull, wtTiefe } from './panel_curves.js';
 import { diskretWert, diskretIndex, klemme01 } from './panel_skala.js';
+// The CABLES toggle of the Cabinet view, remembered per device in localStorage ("0" = hidden); no storage, or one that throws: on, and only for this window.
+function kabelGemerkt(schluessel) {
+  try { return globalThis.localStorage?.getItem(schluessel) !== '0'; } catch { return true; }
+}
+function kabelMerken(schluessel, an) {
+  try { globalThis.localStorage?.setItem(schluessel, an ? '1' : '0'); } catch { /* without storage: only this window */ }
+}
+
 export function bauer(ctx) {
   const { d, opt, host, regler, adapter, parameter, k, alle, zeiger, el, jetzt, lernAn, modKnoepfe, modSchleife, zeige, gesperrtP, setze, fertig, halte, besetzt, fein, fremder, tippErkennung, ziehbar, beschrifte, glyphe, aria, lernHaken, skala, K_B, K_H, K_RAND, pfadVon, echterWert, kurve, aufraeumen, alleSeiteId, zellenVonId, titelVon, namenVon, parameterVon, SKALA_STRICHE, bogenPfad, KNOB_START, KNOB_BOGEN, knobWinkel, punkt, wertText, vorgabeK, schalterAn, STEHEN_MS, REGLER_FEIN, TIPP_PX, vorgabeXY, tastenSchritt, HEBEL_GRENZEN, hebelWeg, hebelBereich, WIE_BEI_REGLERN, feldZone, STIFT_N, stiftWert, stiftSatz, stiftGroesse, STIFT_ZIEH_PX, stiftRunde, STIFT_KLICK, STIFT_RAD, RAD_MS, KABEL_FARBEN } = ctx;
   return {
@@ -88,7 +96,7 @@ export function bauer(ctx) {
     selector(c, zelle) {
       const nr = parameterVon(c)[0], n = c.options.length;
       beschrifte(zelle, c);
-      const gruppe = el('div', 'fp-wahl');
+      const gruppe = el('div', c.options.some((t) => String(t).length > 12) ? 'fp-wahl fp-wahl-lang' : 'fp-wahl');   // long texts (a Phoenix sound named after its source) are cut, not wrapped
       gruppe.setAttribute('role', 'radiogroup');
       gruppe.setAttribute('aria-label', c.label ?? c.id);
       const tasten = c.options.map((text, i) => {
@@ -97,6 +105,7 @@ export function bauer(ctx) {
         if (gid) { b.append(glyphe(gid, text)); b.setAttribute('aria-label', text); b.setAttribute('title', text); }   // the option text stays the name
         b.type = 'button';
         b.setAttribute('role', 'radio');
+        if (!gid) b.setAttribute('title', text);   // the full text, also when the cell cut it
         b.addEventListener('click', () => { setze(nr, diskretWert(i, n)); fertig(); });
         gruppe.append(b);
         return b;
@@ -411,7 +420,7 @@ export function bauer(ctx) {
       const morphZelle = alle.find((x) => x.id === c.of?.morph), morphNr = morphZelle ? parameterVon(morphZelle)[0] : undefined;
       zelle.classList.add('fp-m');
       if (!kannSetzen) { zelle.classList.add('fp-m-ruht'); zelle.setAttribute('title', 'The default pins of the graph. Pins are set on an instrument track.'); }
-      let kabelInfo = null, bewaffnet = null, kabelAn = true;   // kabelInfo: text of a hovered cable or jack; bewaffnet: the armed source row; kabelAn: the CABLES toggle
+      let kabelInfo = null, bewaffnet = null, kabelAn = kabelGemerkt(ctx.kabelSchluessel);   // kabelInfo: text of a hovered cable or jack; bewaffnet: the armed source row; kabelAn: the CABLES toggle, remembered per device
       const bereichAn = (s) => c.of?.bereiche?.[s] ?? null;
       let ansicht = 0, ueber = null, st = null, rad = null, radT = null;   // ansicht: the set shown and edited (0 = A); ueber: the cell {z, s} under the pointer or the key cursor; st: a press; rad: the cell of a running wheel gesture
       const feldStifte = () => (typeof adapter.stifte === 'function' ? adapter.stifte() : sf.stifte) ?? [];
@@ -438,8 +447,8 @@ export function bauer(ctx) {
       const mitKabeln = alleSeiteId !== null && Array.isArray(c.of?.quellen) && Array.isArray(c.of?.ziele);   // the cabinet page exists and the field knows its jacks
       let kabelKnopf = null;
       if (mitKabeln) {
-        kabelKnopf = knopf('CABLES', 'Show or hide the cables of the Cabinet view', () => { kabelAn = !kabelAn; ctx.kabelSeite(); });
-        kabelKnopf.setAttribute('aria-pressed', 'true');
+        kabelKnopf = knopf('CABLES', 'Show or hide the cables of the Cabinet view', () => { kabelAn = !kabelAn; kabelMerken(ctx.kabelSchluessel, kabelAn); ctx.kabelSeite(); });
+        kabelKnopf.setAttribute('aria-pressed', String(kabelAn));
         leiste.append(kabelKnopf);
       }
       let morphMarke = null, morphWert = null;

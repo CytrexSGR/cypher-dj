@@ -25,7 +25,7 @@ const lageVon = async (e) => (await ruf(e.url, 'GET', '/proj/jam')).j;
 async function modul(t, jamOpt = {}) {
   const arbeitsordner = fs.mkdtempSync(path.join(fs.realpathSync('/dev/shm'), 'djk-jam-fixb-'));
   t.after(() => fs.rmSync(arbeitsordner, { recursive: true, force: true }));
-  const { url, log, o, optionen } = await stapel(t, { attrappe: { toml: 'start_bpm = 200\n' }, proj: { arbeitsordner, jam: jamOpt } });
+  const { url, log, o, optionen } = await stapel(t, { attrappe: { toml: 'start_bpm = 200\n' }, proj: { arbeitsordner, jam: { vorlaufMs: 3000, ...jamOpt } } });
   const ev = sse(url);
   t.after(() => ev.zu());
   const neu = await ruf(url, 'POST', '/proj/neu', { name: 'Jam', werkbank: true });
@@ -47,10 +47,10 @@ const zeilen = (e) => {
 async function spielt(e) {
   const tr = await ruf(e.url, 'POST', '/proj/transport', { aktion: 'start', beat: 0 });
   assert.equal(tr.code, 200, JSON.stringify(tr.j));
-  for (let i = 0; i < 200 && (await kernStatus(e.url)) !== 2; i++) await warte(25);
+  for (let i = 0; i < 1200 && (await kernStatus(e.url)) !== 2; i++) await warte(25);
   assert.equal(await kernStatus(e.url), 2, 'the transport plays');
-  assert.ok(await bis(() => zeilen(e).some((z) => z.art === 'take'), 3000), 'the take head is written');
-  for (let i = 0; i < 400; i++) {
+  assert.ok(await bis(() => zeilen(e).some((z) => z.art === 'take'), 30000), 'the take head is written');
+  for (let i = 0; i < 3000; i++) {
     const b = (await ruf(e.url, 'GET', '/lage')).j.uhr.beat;
     if (b % 4 > 0.1 && b % 4 < 0.9) return;
     await warte(15);
@@ -69,20 +69,20 @@ const bar = (e, abBeat) => Math.floor((abBeat - e.jam.aufnahme.uhr.startKernBeat
 
 // ---- Stop Cypher while changes wait ------------------------------------------------------------------------------------------------
 test('Cypher writes, Andreas writes, Stop Cypher: the state is sent as Andreas, Cypher is dropped, Andreas lands', async (t) => {
-  const e = await modul(t, { vorlaufMs: 1500 });
+  const e = await modul(t, { vorlaufMs: 3000 });
   await spielt(e);
   assert.equal((await muster(e, e.leer, 'note("c2*4")', 'cyp', CYPHER)).code, 200);
   assert.equal((await muster(e, e.hand, 'note("e2*4")', 'hum')).code, 200);
   const ab = anKern(e.log, '/k/arr/laden_ab');
   assert.deepEqual(ab.map((x) => x.felder.quelle), ['cypher', 'andreas'], 'a state with both writers goes out as Andreas');
   await e.ki.kiStopp(true);
-  assert.ok(await bis(() => jam(e, 'verworfen').length === 1, 3000), 'the page is told');
+  assert.ok(await bis(() => jam(e, 'verworfen').length === 1, 30000), 'the page is told');
   assert.deepEqual(jam(e, 'verworfen')[0].f.spur_ids, [e.leer]);
   const nach = anKern(e.log, '/k/arr/laden_ab');
   assert.deepEqual([nach.length, nach[2].felder.quelle, nach[2].felder.ab_beat], [3, 'andreas', ab[1].felder.ab_beat], 'sent again for the same bar');
   assert.deepEqual([noten(e, nach[2], e.nrLeer).length, noten(e, nach[2], e.nrHand).length > 1], [0, true], 'without the pattern of Cypher');
-  assert.ok(await bis(() => jam(e, 'geschaltet').length >= 1, 5000), 'the swap was reported');
-  await warte(400);
+  assert.ok(await bis(() => jam(e, 'geschaltet').length >= 1, 30000), 'the swap was reported');
+  assert.ok(await bis(() => jam(e, 'geschaltet').length >= 1 && e.jam.warte.leer(), 30000), 'applied');
   const p = await aktuell(e.url);
   assert.deepEqual([clipVon(p, e.leer).muster, clipVon(p, e.hand).muster?.code], [undefined, 'note("e2*4")']);
   assert.deepEqual(standZeilen(e).map((z) => [z.spur, z.quelle]), [[e.hand, 'andreas']], 'the log knows only what the project has');
@@ -92,19 +92,19 @@ test('Cypher writes, Andreas writes, Stop Cypher: the state is sent as Andreas, 
 });
 
 test('Andreas writes, Cypher writes, Stop Cypher: Andreas keeps his pattern', async (t) => {
-  const e = await modul(t, { vorlaufMs: 1500 });
+  const e = await modul(t, { vorlaufMs: 3000 });
   await spielt(e);
   assert.equal((await muster(e, e.hand, 'note("e2*4")', 'hum')).code, 200);
   assert.equal((await muster(e, e.leer, 'note("c2*4")', 'cyp', CYPHER)).code, 200);
   const ab = anKern(e.log, '/k/arr/laden_ab');
   assert.deepEqual(ab.map((x) => x.felder.quelle), ['andreas', 'andreas'], 'the source is formed over every entry, not by the last writer');
   await e.ki.kiStopp(true);
-  assert.ok(await bis(() => jam(e, 'verworfen').length === 1, 3000));
+  assert.ok(await bis(() => jam(e, 'verworfen').length === 1, 30000));
   assert.deepEqual(jam(e, 'verworfen')[0].f.spur_ids, [e.leer]);
   const nach = anKern(e.log, '/k/arr/laden_ab');
   assert.deepEqual([nach.length, nach[2].felder.quelle], [3, 'andreas']);
-  assert.ok(await bis(() => jam(e, 'geschaltet').length >= 1, 5000));
-  await warte(400);
+  assert.ok(await bis(() => jam(e, 'geschaltet').length >= 1, 30000));
+  assert.ok(await bis(() => jam(e, 'geschaltet').length >= 1 && e.jam.warte.leer(), 30000), 'applied');
   const p = await aktuell(e.url);
   assert.deepEqual([clipVon(p, e.leer).muster, clipVon(p, e.hand).muster?.code], [undefined, 'note("e2*4")']);
   assert.deepEqual(standZeilen(e).map((z) => z.spur), [e.hand]);
@@ -112,17 +112,18 @@ test('Andreas writes, Cypher writes, Stop Cypher: Andreas keeps his pattern', as
 });
 
 test('only Cypher waits and Stop Cypher comes: nothing is applied, the kern snapshot is replaced by the project', async (t) => {
-  const e = await modul(t, { vorlaufMs: 1500 });
+  const e = await modul(t, { vorlaufMs: 3000 });
   await spielt(e);
   const rev = (await aktuell(e.url)).wiedergabe_rev;
   assert.equal((await muster(e, e.leer, 'note("c2*4")', 'cyp', CYPHER)).code, 200);
   assert.equal(anKern(e.log, '/k/arr/laden_ab')[0].felder.quelle, 'cypher');
   await e.ki.kiStopp(true);
-  assert.ok(await bis(() => jam(e, 'verworfen').length === 1, 3000));
+  assert.ok(await bis(() => jam(e, 'verworfen').length === 1, 30000));
   assert.deepEqual(jam(e, 'verworfen')[0].f.spur_ids, [e.leer]);
   const nach = anKern(e.log, '/k/arr/laden_ab');
   assert.deepEqual([nach.length, nach[1].felder.quelle, noten(e, nach[1], e.nrLeer).length], [2, 'andreas', 0]);
-  await warte(2500);
+  const abZiel = anKern(e.log, '/k/arr/laden_ab')[1].felder.ab_beat;
+  for (let i = 0; i < 3000 && (await ruf(e.url, 'GET', '/lage')).j.uhr.beat <= abZiel + 1; i++) await warte(20);   // the bar of the swap has passed: a condition, not a time
   assert.equal(jam(e, 'geschaltet').length, 0);
   assert.equal(clipVon(await aktuell(e.url), e.leer).muster, undefined);
   assert.equal((await aktuell(e.url)).wiedergabe_rev, rev, 'a preview never sets the playback number of the project');
@@ -130,19 +131,19 @@ test('only Cypher waits and Stop Cypher comes: nothing is applied, the kern snap
 });
 
 test('receipt 6 for a state with Cypher entries: only those are dropped, the rest is sent again as Andreas', async (t) => {
-  const e = await modul(t, { vorlaufMs: 1500 });
+  const e = await modul(t, { vorlaufMs: 3000 });
   await spielt(e);
   assert.equal((await muster(e, e.hand, 'note("e2*4")', 'hum')).code, 200);
   assert.equal((await muster(e, e.leer, 'note("c2*4")', 'cyp', CYPHER)).code, 200);
   const j = e.jam, gesendet = j.warte.alle();
   await j.nachQuittung({ status: 6, grund: 'ki_gestoppt' }, gesendet, j.sendung);
-  assert.ok(await bis(() => jam(e, 'verworfen').length === 1, 3000), 'the page is told');
+  assert.ok(await bis(() => jam(e, 'verworfen').length === 1, 30000), 'the page is told');
   assert.deepEqual(jam(e, 'verworfen').map((x) => x.f.spur_ids), [[e.leer]]);
   const ab = anKern(e.log, '/k/arr/laden_ab');
   assert.deepEqual([ab.length, ab[2].felder.quelle], [3, 'andreas']);
   assert.deepEqual([noten(e, ab[2], e.nrLeer).length, noten(e, ab[2], e.nrHand).length > 1], [0, true]);
-  assert.ok(await bis(() => jam(e, 'geschaltet').length >= 1, 5000));
-  await warte(400);
+  assert.ok(await bis(() => jam(e, 'geschaltet').length >= 1, 30000));
+  assert.ok(await bis(() => jam(e, 'geschaltet').length >= 1 && e.jam.warte.leer(), 30000), 'applied');
   const p = await aktuell(e.url);
   assert.deepEqual([clipVon(p, e.leer).muster, clipVon(p, e.hand).muster?.code], [undefined, 'note("e2*4")']);
 });
@@ -160,11 +161,11 @@ test('Stop Cypher between swap and apply: the pattern of Cypher is dropped, the 
   await spielt(e);
   assert.equal((await muster(e, e.hand, 'note("e2*4")', 'hum')).code, 200);
   assert.equal((await muster(e, e.leer, 'note("c2*4")', 'cyp', CYPHER)).code, 200);
-  assert.ok(await bis(drin, 5000), 'the swap came and the apply waits');
+  assert.ok(await bis(drin, 30000), 'the swap came and the apply waits');
   await e.ki.kiStopp(true);
   frei();
-  assert.ok(await bis(() => jam(e, 'verworfen').length === 1, 4000), 'the page is told');
-  await warte(300);
+  assert.ok(await bis(() => jam(e, 'verworfen').length === 1, 30000), 'the page is told');
+  assert.ok(await bis(() => jam(e, 'geschaltet').length >= 1, 30000), 'the swap was reported');
   assert.deepEqual(jam(e, 'verworfen')[0].f.spur_ids, [e.leer]);
   assert.deepEqual(jam(e, 'geschaltet').flatMap((x) => x.f.spur_ids), [e.hand]);
   const p = await aktuell(e.url);
@@ -190,11 +191,11 @@ test('a scene launch that fails to apply fails as a whole, and the kern gets the
   const r = await ruf(e.url, 'POST', '/proj/jam/szene', { aktion: 'starten', name: 'A' }, CYPHER);
   assert.equal(r.code, 200, JSON.stringify(r.j));
   assert.equal(r.j.sofort, false);
-  assert.ok(await bis(drin, 5000), 'the swap came and the apply waits');
+  assert.ok(await bis(drin, 30000), 'the swap came and the apply waits');
   await e.ki.kiStopp(true);
   frei();
-  assert.ok(await bis(() => jam(e, 'verworfen').length === 1, 4000));
-  await warte(300);
+  assert.ok(await bis(() => jam(e, 'verworfen').length === 1, 30000));
+  assert.ok(await bis(() => e.jam.warte.leer(), 30000), 'applied');
   assert.deepEqual(jam(e, 'verworfen')[0].f.spur_ids.sort(), [e.leer, e.hand].sort(), 'the whole scene');
   const p = await aktuell(e.url);
   assert.deepEqual([clipVon(p, e.leer).muster.code, clipVon(p, e.hand).muster.code], ['note("g2*4")', 'note("a2*4")']);
@@ -212,13 +213,13 @@ test('a track deleted between swap and apply: that change is dropped and logged,
   await spielt(e);
   assert.equal((await muster(e, e.leer, 'note("c2*4")', 'one')).code, 200);
   assert.equal((await muster(e, e.hand, 'note("e2*4")', 'two')).code, 200);
-  assert.ok(await bis(drin, 5000));
+  assert.ok(await bis(drin, 30000));
   const p0 = await aktuell(e.url);
   const d = await ruf(e.url, 'POST', '/proj/aendern', { rev: p0.rev, label: 'Delete', befehle: [{ befehl: 'spur_loeschen', spur_id: e.hand }] });
   assert.equal(d.code, 200, JSON.stringify(d.j));
   frei();
-  assert.ok(await bis(() => jam(e, 'verworfen').length === 1, 4000));
-  await warte(300);
+  assert.ok(await bis(() => jam(e, 'verworfen').length === 1, 30000));
+  assert.ok(await bis(() => jam(e, 'geschaltet').length >= 1, 30000), 'the swap was reported');
   assert.deepEqual(jam(e, 'verworfen')[0].f.spur_ids, [e.hand]);
   assert.deepEqual(jam(e, 'geschaltet').flatMap((x) => x.f.spur_ids), [e.leer]);
   assert.deepEqual(standZeilen(e).map((z) => z.spur), [e.leer]);
@@ -230,7 +231,7 @@ test('a track deleted between swap and apply: that change is dropped and logged,
 
 // ---- the bar of the swap -----------------------------------------------------------------------------------------------------------
 test('the target is computed after the file is written and keeps the lead: takt_ab fits ab_beat in answer, event and log', async (t) => {
-  const e = await modul(t, { vorlaufMs: 1500 });   // 5 beats at 200 BPM: more than a bar
+  const e = await modul(t, { vorlaufMs: 3000 });   // 10 beats at 200 BPM: the lead counts from the write, the swap is far behind the writes
   await spielt(e);
   const beat0 = (await ruf(e.url, 'GET', '/lage')).j.uhr.beat;
   const r = await muster(e, e.leer, 'note("c2*4")', 'kick');
@@ -238,26 +239,26 @@ test('the target is computed after the file is written and keeps the lead: takt_
   const abBeat = anKern(e.log, '/k/arr/laden_ab')[0].felder.ab_beat;
   assert.ok(abBeat - beat0 >= 5, `ab_beat ${abBeat} is at least the lead of 5 beats behind the beat ${beat0}`);
   assert.equal(r.j.takt_ab, bar(e, abBeat), 'takt_ab is the bar of ab_beat');
-  assert.ok(await bis(() => jam(e, 'ausstehend').length >= 1, 3000), 'the page is told');
+  assert.ok(await bis(() => jam(e, 'ausstehend').length >= 1, 30000), 'the page is told');
   assert.equal(jam(e, 'ausstehend')[0].f.takt_ab, r.j.takt_ab);
-  assert.ok(await bis(() => jam(e, 'geschaltet').length === 1, 6000));
+  assert.ok(await bis(() => jam(e, 'geschaltet').length === 1, 30000));
   assert.equal(jam(e, 'geschaltet')[0].f.takt_ab, r.j.takt_ab);
-  await warte(200);
+  assert.ok(await bis(() => standZeilen(e).length === 1, 30000), 'the log line is written');
   assert.deepEqual(standZeilen(e).map((z) => z.takt), [r.j.takt_ab]);
 });
 
 test('a swap that comes late (receipt 5): the log line and the event name the bar of the swap', async (t) => {
   const e = await modul(t, { vorlaufMs: -2500 });   // a target in the past: the stand-in swaps at once
   await spielt(e);
-  for (let i = 0; i < 400 && (await ruf(e.url, 'GET', '/lage')).j.uhr.beat <= 12; i++) await warte(20);   // a target in the past needs beat >= 0
+  for (let i = 0; i < 3000 && (await ruf(e.url, 'GET', '/lage')).j.uhr.beat <= 12; i++) await warte(20);   // a target in the past needs beat >= 0
   const r = await muster(e, e.leer, 'note("c2*4")', 'kick');
   assert.equal(r.code, 200, JSON.stringify(r.j));
-  assert.ok(await bis(() => jam(e, 'geschaltet').length === 1, 4000), 'the swap was reported');
+  assert.ok(await bis(() => jam(e, 'geschaltet').length === 1, 30000), 'the swap was reported');
   const beat = (await ruf(e.url, 'GET', '/lage')).j.uhr.beat;
   const takt = jam(e, 'geschaltet')[0].f.takt_ab;
   assert.ok(takt > r.j.takt_ab, `the bar of the swap ${takt} is behind the planned bar ${r.j.takt_ab}`);
   assert.ok([0, 1].includes(bar(e, beat) - takt), `the swap bar ${takt} is the bar the kern is in (${bar(e, beat)})`);
-  await warte(200);
+  assert.ok(await bis(() => standZeilen(e).length === 1, 30000), 'the log line is written');
   assert.deepEqual(standZeilen(e).map((z) => z.takt), [takt]);
 });
 
@@ -265,10 +266,10 @@ test('the bar check after a swap finds exactly one line', async (t) => {
   const e = await modul(t);
   await spielt(e);
   assert.equal((await muster(e, e.leer, 'note("c2*4")', 'kick')).code, 200);
-  assert.ok(await bis(() => jam(e, 'geschaltet').length === 1, 4000));
+  assert.ok(await bis(() => jam(e, 'geschaltet').length === 1, 30000));
   const takt = jam(e, 'geschaltet')[0].f.takt_ab;
-  assert.ok(await bis(() => jam(e, 'takt').some((x) => x.f.takt > takt), 3000), 'the next bar came');
-  await warte(150);
+  assert.ok(await bis(() => jam(e, 'takt').some((x) => x.f.takt > takt), 30000), 'the next bar came');
+  assert.ok(await bis(() => standZeilen(e).length >= 1, 30000), 'the log line is written');
   assert.deepEqual(standZeilen(e).map((z) => [z.spur, z.quelle, z.bezeichnung]), [[e.leer, 'andreas', 'kick']]);
 });
 
@@ -300,15 +301,15 @@ test('a preview that cannot be written leaves no entry behind', async (t) => {
   assert.equal((await lageVon(e)).spuren.every((x) => x.ausstehend === undefined), true);
   delete s.schreibeNeueWiedergabe;
   assert.equal((await ruf(e.url, 'POST', '/proj/jam/ruhe', { spur_id: e.hand, ruht: true })).code, 200);
-  assert.ok(await bis(() => jam(e, 'geschaltet').length === 1, 4000), 'the next write works');
+  assert.ok(await bis(() => jam(e, 'geschaltet').length === 1, 30000), 'the next write works');
 });
 
 test('a load and an undo after the apply: the pattern is in the load, then cleanly gone; nothing stays swapped-not-applied', async (t) => {
   const e = await modul(t);
   await spielt(e);
   assert.equal((await muster(e, e.leer, 'note("c2*4")', 'kick')).code, 200);
-  assert.ok(await bis(() => jam(e, 'geschaltet').length === 1, 4000));
-  await warte(300);
+  assert.ok(await bis(() => jam(e, 'geschaltet').length === 1, 30000));
+  assert.ok(await bis(() => e.jam.warte.leer() && e.jam.warte.geschaltet.length === 0, 30000), 'applied');
   assert.equal(e.jam.warte.geschaltet.length, 0, 'applied');
   const p = await aktuell(e.url);
   const s = await ruf(e.url, 'POST', '/proj/aendern', { rev: p.rev, label: 'step', befehle: [{ befehl: 'noten_neu', clip_id: clipVon(p, e.hand).id,
@@ -349,13 +350,13 @@ test('two tracks swapped at the same bar: a bar check while the second is applie
   await spielt(e);
   assert.equal((await muster(e, e.leer, 'note("c2*4")', 'one', CYPHER)).code, 200);
   assert.equal((await muster(e, e.hand, 'note("e2*4")', 'two')).code, 200);
-  assert.ok(await bis(() => schalter.n >= 2, 5000), 'the second group waits');
+  assert.ok(await bis(() => schalter.n >= 2, 30000), 'the second group waits');
   // the bar check of this bar, as if the first /uhr of the bar came only now (the check runs once per bar; the real one ran before the apply)
   const a = e.jam.aufnahme, u = a.uhr;
   a.t.geprueft = 0;
   a.beiUhr(u.startKernBeat + (a.t.takt - 1) * u.taktBeats + 0.1, await aktuell(e.url));
   frei();
-  await warte(600);
+  assert.ok(await bis(() => standZeilen(e).length === 2 && e.jam.imTausch.size === 0, 30000), 'both lines are written, the protection is released');
   const z = standZeilen(e).map((x) => [x.spur, x.quelle]).sort();
   assert.deepEqual(z, [[e.leer, 'cypher'], [e.hand, 'andreas']].sort(), 'one line per track with its writer');
   assert.equal(e.jam.imTausch.size, 0, 'the protection is released at the end');
@@ -368,8 +369,8 @@ test('an apply that is refused reloads the kern with the project (nothing else r
   schalter.ablehnen = true;
   await spielt(e);
   assert.equal((await muster(e, e.leer, 'note("c2*4")', 'one')).code, 200);
-  assert.ok(await bis(() => jam(e, 'verworfen').length === 1, 5000), 'the page is told');
-  await warte(400);
+  assert.ok(await bis(() => jam(e, 'verworfen').length === 1, 30000), 'the page is told');
+  assert.ok(await bis(() => lasten(e).at(-1)?.adresse === '/k/arr/laden', 30000), 'the plain load came');
   const last = lasten(e).at(-1);
   assert.equal(last.adresse, '/k/arr/laden', 'the last message to the kern is a plain load');
   assert.equal(noten(e, last, e.nrLeer).length, 0, 'the project has no pattern on the track');
@@ -377,7 +378,7 @@ test('an apply that is refused reloads the kern with the project (nothing else r
 });
 
 test('a preview that cannot be written puts the replaced entry back', async (t) => {
-  const e = await modul(t, { vorlaufMs: 1500 });
+  const e = await modul(t, { vorlaufMs: 3000 });
   await spielt(e);
   assert.equal((await muster(e, e.hand, 'note("e2*4")', 'first')).code, 200);
   const vorher = e.jam.warte.fuer(e.hand);
@@ -392,54 +393,59 @@ test('a preview that cannot be written puts the replaced entry back', async (t) 
 // The event stream is a second connection: under load it lags behind the answers of the writes. Count what the page has heard only after both writes
 // of the track were told, or the late tell of the second write is taken for the tell of the Stop (and `verworfen`, sent before it, is not there yet)
 const zweiGehoert = async (e) => {
-  assert.ok(await bis(() => jam(e, 'ausstehend').length >= 2, 5000), 'the page heard of both writes');
+  assert.ok(await bis(() => jam(e, 'ausstehend').length >= 2, 30000), 'the page heard of both writes');
   return jam(e, 'ausstehend').length;
 };
 // A human writes T, Cypher replaces it with C on the same track: Stop Cypher (or a refusal) must not take T with it
 const tonSatz = (liste) => [...new Set(liste.map((n) => n.ton))].sort();
 test('Stop Cypher before the receipt: the pattern of Andreas that Cypher replaced waits again for the same bar', async (t) => {
-  const e = await modul(t, { vorlaufMs: 1500 });
+  const e = await modul(t, { vorlaufMs: 3000 });
   await spielt(e);
   assert.equal((await muster(e, e.hand, 'note("e2*4")', 'human')).code, 200);
   assert.equal((await muster(e, e.hand, 'note("g2*4")', 'cyp', CYPHER)).code, 200);
   const ab = anKern(e.log, '/k/arr/laden_ab');
   const nAus = await zweiGehoert(e);
   await e.ki.kiStopp(true);
-  assert.ok(await bis(() => jam(e, 'ausstehend').length > nAus, 3000), 'the page is told that it waits again');
+  assert.ok(await bis(() => jam(e, 'ausstehend').length > nAus, 30000), 'the page is told that it waits again');
   assert.deepEqual(jam(e, 'verworfen').at(-1).f.spur_ids, [e.hand]);
   const nach = anKern(e.log, '/k/arr/laden_ab');
   assert.deepEqual([nach.length, nach[2].felder.quelle, nach[2].felder.ab_beat], [3, 'andreas', ab[1].felder.ab_beat], 'the same bar');
   assert.deepEqual(tonSatz(noten(e, nach[2], e.nrHand)), tonSatz(noten(e, ab[0], e.nrHand)), 'the snapshot holds the pattern of Andreas');
   assert.equal(jam(e, 'ausstehend').at(-1).f.takt_ab, jam(e, 'ausstehend')[0].f.takt_ab);
-  assert.ok(await bis(() => jam(e, 'geschaltet').length >= 1, 5000));
-  await warte(400);
+  assert.ok(await bis(() => jam(e, 'geschaltet').length >= 1, 30000));
+  assert.ok(await bis(() => jam(e, 'geschaltet').length >= 1 && e.jam.warte.leer(), 30000), 'applied');
   assert.equal(clipVon(await aktuell(e.url), e.hand).muster?.code, 'note("e2*4")');
   assert.deepEqual(standZeilen(e).map((z) => [z.spur, z.quelle]), [[e.hand, 'andreas']]);
 });
 
 test('receipt 6: the pattern of Andreas that Cypher replaced waits again, the pattern of Cypher is dropped', async (t) => {
-  const e = await modul(t, { vorlaufMs: 1500 });
+  const e = await modul(t, { vorlaufMs: 3000 });
   await spielt(e);
   assert.equal((await muster(e, e.hand, 'note("e2*4")', 'human')).code, 200);
   assert.equal((await muster(e, e.hand, 'note("g2*4")', 'cyp', CYPHER)).code, 200);
   const ab = anKern(e.log, '/k/arr/laden_ab'), j = e.jam, nAus = await zweiGehoert(e);
   await j.nachQuittung({ status: 6, grund: 'ki_gestoppt' }, j.warte.alle(), j.sendung);
-  assert.ok(await bis(() => jam(e, 'ausstehend').length > nAus, 3000), 'the page is told that it waits again');
+  assert.ok(await bis(() => jam(e, 'ausstehend').length > nAus, 30000), 'the page is told that it waits again');
   const nach = anKern(e.log, '/k/arr/laden_ab');
   assert.deepEqual([nach.length, nach[2].felder.quelle], [3, 'andreas']);
   assert.deepEqual(tonSatz(noten(e, nach[2], e.nrHand)), tonSatz(noten(e, ab[0], e.nrHand)));
-  assert.ok(await bis(() => jam(e, 'geschaltet').length >= 1, 6000));
-  await warte(400);
+  assert.ok(await bis(() => jam(e, 'geschaltet').length >= 1, 30000));
+  assert.ok(await bis(() => jam(e, 'geschaltet').length >= 1 && e.jam.warte.leer(), 30000), 'applied');
   assert.equal(clipVon(await aktuell(e.url), e.hand).muster?.code, 'note("e2*4")');
 });
 
 test('a Cypher entry that replaced a Cypher entry is not brought back by Stop Cypher', async (t) => {
-  const e = await modul(t, { vorlaufMs: 1500 });
+  const e = await modul(t, { vorlaufMs: 3000 });
   await spielt(e);
   assert.equal((await muster(e, e.hand, 'note("e2*4")', 'one', CYPHER)).code, 200);
   assert.equal((await muster(e, e.hand, 'note("g2*4")', 'two', CYPHER)).code, 200);
   await e.ki.kiStopp(true);
-  assert.ok(await bis(() => e.jam.warte.leer(), 3000));
-  await warte(300);
+  assert.ok(await bis(() => e.jam.warte.leer(), 30000));
+  // Nothing further comes: first a positive event proves the system had its chance (the kern clock is a beat past the bar of the swap), then absence is asserted.
+  const abBeat = Math.max(...anKern(e.log, '/k/arr/laden_ab').map((z) => z.felder.ab_beat));
+  assert.ok(Number.isFinite(abBeat), 'a swap was announced to the kern');
+  for (let i = 0; i < 3000 && (await ruf(e.url, 'GET', '/lage')).j.uhr.beat <= abBeat + 1; i++) await warte(20);
+  assert.ok((await ruf(e.url, 'GET', '/lage')).j.uhr.beat > abBeat + 1, 'the kern passed the bar of the swap');
+  assert.equal(jam(e, 'geschaltet').length, 0, 'no swap was reported');
   assert.equal(clipVon(await aktuell(e.url), e.hand).muster, undefined);
 });

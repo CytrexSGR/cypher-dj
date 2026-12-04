@@ -6,6 +6,7 @@
 // One surface and one adapter belong to one clip: a change of clip releases the surface (los) and binds a new one. The page hooks are registered once here
 // (SSE events and the frame hook); the project changes come from detail.js, which calls zeige(clip) at every change.
 import { findeClip } from './draft.js';
+import { bestaetige } from '../dock/bestaetigen.js';
 import { neuerNotenAdapter, nimmLauf } from './notes_adapter.js';
 import { bindeNotenEditor } from '../noten/operation.js';
 import { neueWellen } from './waves.js';
@@ -28,7 +29,7 @@ const merkeStaerke = (v) => { try { globalThis.localStorage?.setItem(STAERKE_SCH
 export const ZIEL_FELDER = ['a', 'e', 'ton', 'vib', 'drift', 'formant', 'gain_db'];
 const hatZiele = (n) => ZIEL_FELDER.some((f) => n[f] !== undefined);
 
-export function bindeNoten(ctx, behaelter, knopfBehaelter, { wellen = neueWellen(), menue = oeffneMenue, schliesse = schliesseMenue, bindeEditor = bindeNotenEditor, frage = (t) => globalThis.confirm?.(t) ?? false } = {}) {
+export function bindeNoten(ctx, behaelter, knopfBehaelter, { wellen = neueWellen(), menue = oeffneMenue, schliesse = schliesseMenue, bindeEditor = bindeNotenEditor, frage = (t) => bestaetige(t, { ok: 'DETECT AGAIN' }) } = {}) {
   const { st } = ctx;
   const q = (el, n) => el.querySelector(`[data-d="${n}"]`);
   const canvas = q(behaelter, 'notencanvas'), stand = q(behaelter, 'notenstand'), analyseEl = q(behaelter, 'notenanalyse');
@@ -114,7 +115,7 @@ export function bindeNoten(ctx, behaelter, knopfBehaelter, { wellen = neueWellen
     const clip = clipJetzt();
     if (knopf.disabled || !clip || !adapter) return;
     const liste = clip.audio_noten?.liste ?? [];
-    if (liste.some(hatZiele) && !frage(NOTEN_TEXT.frage)) return;
+    if (liste.some(hatZiele) && !(await frage(NOTEN_TEXT.frage))) return;
     await adapter.schreibe({ art: 'erkennen', ...(liste.length > 0 ? { neu: true } : {}) });
   });
   staerkeFeld?.addEventListener('input', () => {

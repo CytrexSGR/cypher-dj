@@ -61,7 +61,9 @@ pub fn wirkung(s: &Schritt) -> Option<Wirkung> {
         Schritt::Konst { .. } | Schritt::Regler { .. } | Schritt::Notenwahl { .. } | Schritt::Transponiere { .. } | Schritt::Mul { .. } | Schritt::Add { .. } => Some(Exakt),
         Schritt::Ladder { .. } | Schritt::Svf { .. } | Schritt::Allpass { .. } | Schritt::Kreuz { .. } | Schritt::Sem { .. } | Schritt::Diode { .. } | Schritt::Ms20 { .. }
         | Schritt::Saett { .. } | Schritt::Krume { .. } | Schritt::Roehre { .. } | Schritt::Falter { .. } | Schritt::Formant { .. }
-        | Schritt::Kamm { .. } | Schritt::Folger { .. } | Schritt::Leitung { .. } | Schritt::Wahl { .. } => Some(Vergessend),
+        | Schritt::Kamm { .. } | Schritt::Folger { .. } | Schritt::Leitung { .. } | Schritt::Wahl { .. } | Schritt::Tonhoehe { .. }
+        // per voice and stateless like `mul`; filed as the plan says (`Vergessend`), which only keeps it conservatively out of the exact class
+        | Schritt::Pan { .. } => Some(Vergessend),
         Schritt::Saege { .. } | Schritt::Puls { .. } | Schritt::Dreieck { .. } | Schritt::Sinus { .. } | Schritt::Lfo { .. }
         | Schritt::Rauschen { .. } => Some(Phase),
         // envelopes and follow-ups of a note: a reset while the gate is held would silence them for the rest of the note
@@ -76,11 +78,17 @@ pub fn wirkung(s: &Schritt) -> Option<Wirkung> {
         | Schritt::Funktion { .. } | Schritt::Lpg { .. }
         // the weights live in the program and the smoothed state keeps gliding: never inside a branch
         | Schritt::Matrix { .. }
+        // the ramp state of a modulated input lives in the step: never inside a branch
+        | Schritt::Mod { .. }
         // tails and recorded material
         | Schritt::Chorus { .. } | Schritt::Hall { .. } | Schritt::Delay { .. } | Schritt::Limiter { .. } | Schritt::Gate { .. }
-        | Schritt::Labor { .. } | Schritt::Remix { .. } | Schritt::Komp { .. } | Schritt::Phaser { .. } | Schritt::Vocoder { .. } | Schritt::Faltung { .. } | Schritt::Granular { .. }
+        | Schritt::Labor { .. } | Schritt::Remix { .. } | Schritt::Komp { .. } | Schritt::Phaser { .. } | Schritt::Vocoder { .. } | Schritt::Faltung { .. } | Schritt::Granular { .. } | Schritt::Eq { .. }
+        | Schritt::Fdn { .. } | Schritt::Rueckwaerts { .. }
+        | Schritt::Multitap { .. } | Schritt::Kennlinie { .. } | Schritt::Feder { .. }
+        // the whole TAKT voice: states of its own, its branches are handled inside the block
+        | Schritt::Takt { .. }
         // triggered voices
-        | Schritt::Sampler { .. } | Schritt::Wavetable { .. } | Schritt::Resonator { .. } | Schritt::Metall { .. }
+        | Schritt::Sampler { .. } | Schritt::Wavetable { .. } | Schritt::Phoenix { .. } | Schritt::Resonator { .. } | Schritt::Metall { .. }
         | Schritt::Saite { .. } | Schritt::Trommeln { .. }
         // sources and sinks of the graph itself
         | Schritt::Note { .. } | Schritt::Eingang { .. } | Schritt::Ausgang { .. } => None,
@@ -112,6 +120,7 @@ pub fn eingaenge(s: &Schritt) -> Vec<Quelle> {
         Schritt::Saett { x, antrieb, .. } => vec![*x, *antrieb],
         Schritt::Glatt { x, setzen, .. } => vec![*x, *setzen],
         Schritt::Leitung { x, zeit, hz, .. } => vec![*x, *zeit, *hz],
+        Schritt::Tonhoehe { x, st, cent, fenster, mix, .. } => vec![*x, *st, *cent, *fenster, *mix],
         Schritt::Adsr { gate, trig, zeiten, .. } => { let mut v = vec![*gate, *trig]; v.extend(zeiten.iter().copied()); v }
         Schritt::Mul { a, b, .. } => vec![*a, *b],
         Schritt::Add { a, b, c, d, .. } => vec![*a, *b, *c, *d],
@@ -126,6 +135,14 @@ pub fn eingaenge(s: &Schritt) -> Vec<Quelle> {
         Schritt::Delay { x, l, r, zeit, fb, mix, .. } => vec![*x, *l, *r, *zeit, *fb, *mix],
         Schritt::Limiter { x, l, r, .. } | Schritt::Ausgang { x, l, r } => vec![*x, *l, *r],
         Schritt::Gate { x, l, r, kl, kr, .. } | Schritt::Komp { x, l, r, kl, kr, .. } => vec![*x, *l, *r, *kl, *kr],
+        Schritt::Eq { x, l, r, p, .. } => [*x, *l, *r].into_iter().chain(p.iter().flatten().copied()).collect(),
+        Schritt::Multitap { x, l, r, taps, laenge, spread, taper, fb, mix, .. } => vec![*x, *l, *r, *taps, *laenge, *spread, *taper, *fb, *mix],
+        Schritt::Feder { x, l, r, federn, decay, spannung, mix, hoch, .. } => vec![*x, *l, *r, *federn, *decay, *spannung, *mix, *hoch],
+        Schritt::Kennlinie { x, l, r, kl, kr, p, .. } => [*x, *l, *r, *kl, *kr].into_iter().chain(p.iter().copied()).collect(),
+        Schritt::Takt { ein, .. } => ein.to_vec(),
+        Schritt::Fdn { x, l, r, p, .. } => [*x, *l, *r].into_iter().chain(p.iter().copied()).collect(),
+        Schritt::Pan { x, l, r, pan, breite, .. } => vec![*x, *l, *r, *pan, *breite],
+        Schritt::Rueckwaerts { x, l, r, p, .. } => [*x, *l, *r].into_iter().chain(p.iter().copied()).collect(),
         Schritt::Krume { x, bits, rate, .. } => vec![*x, *bits, *rate],
         Schritt::Phaser { x, l, r, rate, tiefe, fb, mix, .. } => vec![*x, *l, *r, *rate, *tiefe, *fb, *mix],
         Schritt::Roehre { x, antrieb, bias, .. } => vec![*x, *antrieb, *bias],
@@ -136,11 +153,16 @@ pub fn eingaenge(s: &Schritt) -> Vec<Quelle> {
         Schritt::Vocoder { x, l, r, zisch, mix, .. } => vec![*x, *l, *r, *zisch, *mix],
         Schritt::Faltung { x, l, r, mix, .. } => vec![*x, *l, *r, *mix],
         Schritt::Wavetable { hz, trig, pos, verstimmung, breite, pm, warp, tiefe, stapel, .. } => vec![*hz, *trig, *pos, *verstimmung, *breite, *pm, *warp, *tiefe, *stapel],
+        Schritt::Phoenix { ein, .. } => ein.to_vec(),
         Schritt::Resonator { ein, .. } => ein.to_vec(),
         Schritt::Metall { ein, .. } => ein.to_vec(),
-        Schritt::Fm { hz, gate, trig, vel, index, rueck, zeit, .. } => vec![*hz, *gate, *trig, *vel, *index, *rueck, *zeit],
-        Schritt::Granular { hz, trig, gate, x, groesse, dichte, pos, pos_zufall, tonhoehe, ton_zufall, breite, fenster, frieren, .. } => {
-            vec![*hz, *trig, *gate, *x, *groesse, *dichte, *pos, *pos_zufall, *tonhoehe, *ton_zufall, *breite, *fenster, *frieren]
+        Schritt::Fm { hz, gate, trig, vel, index, rueck, zeit, op, .. } => {
+            let mut v = vec![*hz, *gate, *trig, *vel, *index, *rueck, *zeit];
+            v.extend(op.iter().copied());
+            v
+        }
+        Schritt::Granular { hz, trig, gate, x, groesse, dichte, pos, pos_zufall, tonhoehe, ton_zufall, breite, fenster, frieren, streuung, quelle, fenster_form, .. } => {
+            vec![*hz, *trig, *gate, *x, *groesse, *dichte, *pos, *pos_zufall, *tonhoehe, *ton_zufall, *breite, *fenster, *frieren, *streuung, *quelle, *fenster_form]
         }
         Schritt::Saite { x, hz, trig, vel, ausklang, daempfung, hell, lage, koerper_mix, .. } => vec![*x, *hz, *trig, *vel, *ausklang, *daempfung, *hell, *lage, *koerper_mix],
         Schritt::Kamm { x, hz, fb, daempf, mix, .. } => vec![*x, *hz, *fb, *daempf, *mix],
@@ -158,13 +180,14 @@ pub fn eingaenge(s: &Schritt) -> Vec<Quelle> {
         Schritt::Funktion { x, trig, halt, steigen, fallen, form, zyklus, tempo, .. } => vec![*x, *trig, *halt, *steigen, *fallen, *form, *zyklus, *tempo],
         Schritt::Lpg { x, cv, modus, abkling, reso, versatz, .. } => vec![*x, *cv, *modus, *abkling, *reso, *versatz],
         Schritt::Matrix { e, morph, .. } => { let mut v = e.to_vec(); v.push(*morph); v }
+        Schritt::Mod { z } => z.eingaenge(),
     }
 }
 
 /// Every output slot of a step.
 pub fn ausgaenge(s: &Schritt) -> Vec<usize> {
     match s {
-        Schritt::Note { hz, gate, vel, trig, erste } => vec![*hz, *gate, *vel, *trig, *erste],
+        Schritt::Note { hz, gate, vel, trig, erste, modrad } => vec![*hz, *gate, *vel, *trig, *erste, *modrad],
         Schritt::Konst { aus, .. } | Schritt::Regler { aus, .. } | Schritt::Rauschen { aus, .. } | Schritt::Lfo { aus, .. }
         | Schritt::Sh { aus, .. } | Schritt::Mseg { aus, .. } | Schritt::Folger { aus, .. } | Schritt::Transponiere { aus, .. }
         | Schritt::Ladder { aus, .. } | Schritt::Saett { aus, .. } | Schritt::Glatt { aus, .. } | Schritt::Leitung { aus, .. }
@@ -181,16 +204,22 @@ pub fn ausgaenge(s: &Schritt) -> Vec<usize> {
         Schritt::Paula { wl, wr, .. } => vec![*wl, *wr],
         Schritt::Lfsr { aus, .. } => vec![*aus],
         Schritt::Notenwahl { aus, .. } => vec![*aus],
+        Schritt::Tonhoehe { aus, .. } => vec![*aus],
         Schritt::Funktion { aus, ende, steigt, .. } => vec![*aus, *ende, *steigt],
         Schritt::Lpg { aus, .. } => vec![*aus],
         Schritt::Matrix { a, .. } => a.to_vec(),
+        Schritt::Mod { z } => vec![z.aus],
         Schritt::Sem { aus, bp, .. } => vec![*aus, *bp],
         Schritt::Chorus { l, r, .. } => vec![*l, *r],
         Schritt::Hall { wl, wr, .. } | Schritt::Delay { wl, wr, .. } | Schritt::Limiter { wl, wr, .. } | Schritt::Gate { wl, wr, .. }
         | Schritt::Labor { wl, wr, .. } | Schritt::Remix { wl, wr, .. } | Schritt::Komp { wl, wr, .. } | Schritt::Phaser { wl, wr, .. } | Schritt::Vocoder { wl, wr, .. }
-        | Schritt::Faltung { wl, wr, .. } | Schritt::Granular { wl, wr, .. } | Schritt::Eingang { wl, wr } => vec![*wl, *wr],
+        | Schritt::Faltung { wl, wr, .. } | Schritt::Granular { wl, wr, .. } | Schritt::Eq { wl, wr, .. } | Schritt::Eingang { wl, wr }
+        | Schritt::Fdn { wl, wr, .. } | Schritt::Pan { wl, wr, .. } | Schritt::Rueckwaerts { wl, wr, .. }
+        | Schritt::Multitap { wl, wr, .. } | Schritt::Kennlinie { wl, wr, .. } | Schritt::Feder { wl, wr, .. } => vec![*wl, *wr],
+        Schritt::Takt { l, r, .. } => vec![*l, *r],
         Schritt::Sampler { wl, wr, wrl, wrr, .. } => vec![*wl, *wr, *wrl, *wrr],
         Schritt::Wavetable { wl, wr, aus, .. } => vec![*wl, *wr, *aus],
+        Schritt::Phoenix { wl, wr, .. } => vec![*wl, *wr],
         Schritt::Metall { aus, huelle, .. } => vec![*aus, *huelle],
         Schritt::Ms20 { tp, hp, .. } => vec![*tp, *hp],
         Schritt::WahlVor { .. } | Schritt::Zweig { .. } | Schritt::Ausgang { .. } => vec![],

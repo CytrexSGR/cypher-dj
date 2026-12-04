@@ -5,6 +5,7 @@
 //                            its file is copied into the project as it is (art 'einmal', no beats, no bpm)
 //   { modul: id, stem? }     the module library: the main loop of the module, or the original of the named stem
 //   { von_deck: 1..4 }       the active loop of a DJ deck (the audio part of POST /modul/export)
+//   { von_seq: 1..4 }        one pass of the SEQ deck on that place, rendered offline from a pruned copy of the project (loopdeck_seq.ts)
 // A refusal is a LadenFehler; what was written before it is removed by the helper, what the helper returns belongs to the caller.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,7 +16,9 @@ import { LOOP_SPUR } from '../../project/live.ts';
 import { TEMPO_MAX, TEMPO_MIN, type AudioClip } from '../../project/model.ts';
 import { leseWavF32Bloecke } from '../../sampler/wav.ts';
 import type { ProjZugang } from '../proj/area.ts';
+import type { rendereProjektDatei } from '../../project/render_file.ts';
 import { exportiereDeckLoop, type ExportOptionen } from './export.ts';
+import { ladeSeq } from './loopdeck_seq.ts';
 
 export class LadenFehler extends Error {
   readonly code: number;
@@ -31,19 +34,21 @@ export interface LadeAbhaengig {
   modulBasis?(): string;                                          // the module library (default: modulBasis())
   katalogLoop?(sha: string): Promise<{ name: string; einmal?: Einmal }>;   // the catalogue import (server.ts); a refusal is thrown; `einmal` = a one-shot
   deckLoop?: ExportOptionen['deckLoop'];                          // the active loop of a DJ deck (server.ts deckLoopAusschnitt)
+  seqRender?: typeof rendereProjektDatei;                         // the offline render of a SEQ deck; absent = the library (tests inject a fake)
+  abbruch?: AbortSignal;                                          // the request is gone: a SEQ render is stopped
   zugang: ProjZugang;
 }
 // a catalogue one-shot: the file to copy, its identity and the length the catalogue knows (frames at 48 kHz, 0 = unknown)
 export interface Einmal { datei: string; sha: string; frames: number }
-export type Quelle = { loop: string } | { sha: string } | { modul: string; stem?: string } | { von_deck: number };
+export type Quelle = { loop: string } | { sha: string } | { modul: string; stem?: string } | { von_deck: number } | { von_seq: number };
 export interface Geladen { name: string; sha256: string; pfad: string; abs: string; frames: number; art: 'loop' | 'einmal'; beats?: number; bpm?: number }
 
 const dateiTeil = (s: string): string => s.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'cell';
-const klemmeBpm = (b: number): number => Math.min(TEMPO_MAX, Math.max(TEMPO_MIN, b));
+export const klemmeBpm = (b: number): number => Math.min(TEMPO_MAX, Math.max(TEMPO_MIN, b));
 const viertel = (b: number): boolean => Number.isFinite(b) && b >= 0.25 && b <= 64 && Number.isInteger(b * 4);
 
 export function pruefeQuelle(q: unknown): Quelle {
-  if (q === null || typeof q !== 'object' || Array.isArray(q)) throw ungueltig('quelle: {loop}, {sha}, {modul, stem?} or {von_deck} expected');
+  if (q === null || typeof q !== 'object' || Array.isArray(q)) throw ungueltig('quelle: {loop}, {sha}, {modul, stem?}, {von_deck} or {von_seq} expected');
   const o = q as Record<string, unknown>, k = Object.keys(o);
   const nur = (...erlaubt: string[]): void => { for (const x of k) if (!erlaubt.includes(x)) throw new LadenFehler(400, 'argument_unbekannt', `Unknown argument: quelle.${x}`); };
   if ('loop' in o) { nur('loop'); if (typeof o.loop !== 'string') throw ungueltig('quelle.loop: loop name expected'); return { loop: o.loop }; }
@@ -59,7 +64,13 @@ export function pruefeQuelle(q: unknown): Quelle {
     if (typeof o.von_deck !== 'number' || !Number.isInteger(o.von_deck) || o.von_deck < 1 || o.von_deck > 4) throw ungueltig('quelle.von_deck: integer 1..4 expected');
     return { von_deck: o.von_deck };
   }
-  throw ungueltig('quelle: {loop}, {sha}, {modul, stem?} or {von_deck} expected');
+  if ('von_seq' in o) {
+    nur('von_seq');
+    const s = o.von_seq;
+    if (typeof s !== 'number' || !Number.isInteger(s) || s < 1 || s > 4) throw ungueltig('quelle.von_seq: integer 1..4 expected');
+    return { von_seq: o.von_seq };
+  }
+  throw ungueltig('quelle: {loop}, {sha}, {modul, stem?}, {von_deck} or {von_seq} expected');
 }
 
 // `laenge(frames)` runs before any audio is written whenever the length is known up front (it throws zu_lang); the caller checks again on the result.
@@ -106,6 +117,7 @@ export async function ladeQuelle(dep: LadeAbhaengig, ordner: string, deck: numbe
     return { name: `Deck ${q.von_deck} loop`, sha256: x.sha256, pfad: path.relative(ordner, x.pfad), abs: x.pfad, frames: x.frames,
       art: 'loop', beats: x.beats, bpm: klemmeBpm(x.bpm) };
   }
+  if ('von_seq' in q) return ladeSeq({ zugang: dep.zugang, render: dep.seqRender, ...(dep.abbruch ? { abbruch: dep.abbruch } : {}) }, ordner, deck, q.von_seq, laenge);
   // module: the Loop track's loop clip, or the original track of the named stem group
   const j = liesModul(q.modul, dep.modulBasis?.() ?? modulBasis());
   const mo = j ? modulOrdner(q.modul, dep.modulBasis?.() ?? modulBasis()) : null;

@@ -46,6 +46,12 @@ test('folgenAnsicht: no synth in front, and a focus without a base says why', ()
   assert.match(grund('etwas_neues'), /^follows: I6 cannot be followed$/, 'an unknown reason still reads');
 });
 
+test('folgenAnsicht: a gone target (answer without ziel, kanal, spur_id) says so instead of naming a track', () => {
+  const text = folgenAnsicht(stand({ graph: null, basis: null, grund: 'ziel_weg' }), 2, opt).text;
+  assert.equal(text, 'follows: the card in front is gone');
+  assert.doesNotMatch(text, /undefined/);
+});
+
 test('speicherAngebot: SAVE FOR <graph> only with a focus that has a base', () => {
   assert.deepEqual(speicherAngebot(stand(poly)), { an: true, graph: 'synth-poly', text: 'SAVE FOR synth-poly', titel: 'Save the assignments that point at synth-poly as its preset for this device' });
   assert.equal(speicherAngebot(stand(null)).an, false);
@@ -225,3 +231,38 @@ test('baueTasten: one line with the KEYS switch that asks for the opposite; noth
   baueTasten(w, null, {});
   assert.equal(finde(w, 'KEYS'), undefined);
 }));
+
+test('folgenAnsicht: a stage in front is named by its ziel_name, with the preset part', () => {
+  const f = { ziel: 'ins:i7', ziel_name: 'Compressor · Lead', basis: 'ins/komp/3/', graph: 'stufe:komp' };
+  assert.equal(folgenAnsicht(stand(f, plaetze({ preset: 'bank' })), 2, opt).text, 'follows Compressor · Lead · default bank');
+  assert.equal(folgenAnsicht(stand(f), 2, opt).text, 'follows Compressor · Lead', 'nothing applied yet');
+  assert.equal(folgenAnsicht(stand({ ...f, ziel_name: undefined }), 2, opt).text, 'follows ins:i7', 'without a name the target text');
+});
+
+// Task 15: the effect in front offers SAVE FOR <name> and its rows come first in the module view.
+import { stufenSpeicherAngebot, stufenVorn } from '../public/register_stufe.js';
+const komp = { spur_id: 's2', ziel: 'ins:i7', ziel_name: 'Compressor · Lead', graph: 'stufe:komp', basis: 'ins/komp/3/',
+  zeilen: ['ins/komp/3/schwelle', 'ins/komp/3/makeup'] };
+test('stufenSpeicherAngebot: SAVE FOR <ziel_name> with a target, a base and a graph; else null so the old offer stands', () => {
+  const a = stufenSpeicherAngebot(stand(komp));
+  assert.deepEqual([a.an, a.graph, a.text], [true, 'stufe:komp', 'SAVE FOR Compressor · Lead']);
+  assert.match(a.titel, /Compressor · Lead/);
+  assert.equal(stufenSpeicherAngebot(stand(poly)), null, 'no target');
+  assert.equal(stufenSpeicherAngebot(stand({ ...komp, basis: null })), null, 'no base');
+  assert.equal(stufenSpeicherAngebot(stand({ ...komp, graph: null })), null, 'no graph');
+  assert.equal(stufenSpeicherAngebot(stand({ ...komp, ziel_name: undefined })).text, 'SAVE FOR ins:i7', 'falls back to the target text');
+  assert.equal(stufenSpeicherAngebot(null), null);
+  assert.equal(speicherAngebot(stand(poly)).text, 'SAVE FOR synth-poly', 'the old offer stands');
+});
+test('stufenSpeicherAngebot and stufenVorn: the live MASTER card (kanal + zeilen, no ziel, as the server answers) counts as a target', () => {
+  const m = { kanal: 'master', ziel_name: 'Master', graph: 'live:master', basis: 'master/bk/', zeilen: ['master/pegel', 'master/kleber'] };
+  assert.equal(stufenSpeicherAngebot(stand(m)).text, 'SAVE FOR Master');
+  assert.deepEqual(stufenVorn([{ pfad: 'x' }, { pfad: 'master/kleber' }], m).map((z) => z.pfad), ['master/kleber', 'x']);
+  assert.equal(stufenSpeicherAngebot(stand({ kanal: 'fx/3', graph: 'g', basis: 'fx/3/bk/' })), null, 'a plain bk channel keeps the old offer');
+});
+test('stufenVorn: the rows of fokus.zeilen come first in knob order, the rest keeps its order; no zeilen leaves the list alone', () => {
+  const l = [{ pfad: 'a' }, { pfad: 'ins/komp/3/makeup' }, { pfad: 'b' }, { pfad: 'ins/komp/3/schwelle' }];
+  assert.deepEqual(stufenVorn(l, komp).map((z) => z.pfad), ['ins/komp/3/schwelle', 'ins/komp/3/makeup', 'a', 'b']);
+  assert.equal(stufenVorn(l, poly), l);
+  assert.equal(stufenVorn(l, null), l);
+});

@@ -33,7 +33,10 @@ class ArrInternSenke final : public ArrSenke {
   void stift(int spur, int satz, int zeile, int spalte, float wert, uint64_t gen) noexcept override;   // kraken patch field: a pin goes to the sink of the track's device (only bk takes it)
   void mod_summand(int spur, int param, float delta) noexcept override;   // strand 6: a modulator offset on a device parameter, to the sink that gets the notes (like note_regler)
   void note_regler(int spur, int64_t ziel, int param, float wert, bool relativ) noexcept override;   // sampler A2: the per-note value of a latched knob, to the sink that gets the note
+  void geraet_wert(int spur, int param, float wert, int64_t ziel) noexcept override;   // groove machines K4: a base value of a device parameter, to the sink of the track's device
   void fx(int spur, int64_t ziel, bool pegel, float wert, int64_t gleit_samples) noexcept override;   // tracker task 16: a bend or pegel event, to the sink that gets the notes of the track
+  void bend_rad(int spur, int64_t ziel, int wert14) noexcept override;   // keyboard pitch wheel, to the sink that gets the notes of the track
+  void mod_rad(int spur, int64_t ziel, int wert7) noexcept override;   // keyboard mod wheel, likewise
   bool spur_weg(int spur, int64_t s, bool andere_spur) noexcept override;
 
  private:

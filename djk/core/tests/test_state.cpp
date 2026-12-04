@@ -101,8 +101,8 @@ int main() {
   //    version 6 unchanged (no shipped core wrote a 16384-row version 6 file).
   //    The ceiling of the state must not be below that of the table, or core_state.cpp cuts off silently (nr < CDJ_Z_REGLER).
   PRUEF(CDJ_Z_REGLER >= cypherdj::stellwerk::MAX_REGLER);
-  PRUEF(CDJ_ZUSTAND_VERSION == 6u);
-  PRUEF(CDJ_Z_REGLER == 24576);   // slice 3b: 16384 -> 24576, version 6 unchanged, never shipped at 16384 (strand 1 slice 3 had taken it 8192 -> 16384, version 5 -> 6)
+  PRUEF(CDJ_ZUSTAND_VERSION == 7u);   // groove machines K5: 6 -> 7 with the table 24576 -> 26624
+  PRUEF(CDJ_Z_REGLER == 26624);   // groove machines K5: 24576 -> 26624 (1024 rows spur/17..32/bk/*), version 6 -> 7. Before: slice 3b: 16384 -> 24576, version 6 unchanged, never shipped at 16384 (strand 1 slice 3 had taken it 8192 -> 16384, version 5 -> 6)
   //    Eine Datei im Format Version 1 (512 Regler, 253 792 Bytes, gemessen mit dem Stand vor E1) wird nie gelesen: der
   //    Kern legt neu an (Größe passt nicht), meldet es und übernimmt nichts aus dem alten Inhalt.
   {
@@ -179,7 +179,7 @@ int main() {
       PRUEF(z.oeffne(alt_pfad));
       PRUEF(!z.neu());   // taken over: the time axis goes on
       PRUEF(z.meldung().find("version " + std::to_string(ver) + " taken over") != std::string::npos);
-      PRUEF(z.daten()->version == 6u && z.daten()->groesse == sizeof(cdj_z_datei));
+      PRUEF(z.daten()->version == CDJ_ZUSTAND_VERSION && z.daten()->groesse == sizeof(cdj_z_datei));
       PRUEF(std::memcmp(z.daten()->magic, "CDJZ", 4) == 0);
       const unsigned char* roh = reinterpret_cast<const unsigned char*>(z.daten());
       PRUEF(std::memcmp(roh + 12, alt.data() + 12, 52) == 0);   // reserve words of the head
@@ -197,7 +197,7 @@ int main() {
       z.daten()->echtzeit[0].n_regler = 2036;   // a version 6 core writes on
     }
     {
-      cdj::ZustandDatei z;   // the next open sees an ordinary version 6 file
+      cdj::ZustandDatei z;   // the next open sees an ordinary current-version file
       PRUEF(z.oeffne(alt_pfad));
       PRUEF(!z.neu() && z.meldung() == "vorhanden" && z.daten()->echtzeit[0].n_regler == 2036);
     }
@@ -261,7 +261,7 @@ int main() {
       cdj::ZustandDatei z;
       PRUEF(z.oeffne(alt_pfad));
       PRUEF(!z.neu());
-      PRUEF(z.meldung().find("version 5 taken over (control table 8192 -> 24576)") != std::string::npos);
+      PRUEF(z.meldung().find("version 5 taken over (control table 8192 -> 26624)") != std::string::npos);
       PRUEF(z.daten()->version == CDJ_ZUSTAND_VERSION && z.daten()->groesse == sizeof(cdj_z_datei));
       auto f = std::make_unique<cdj_z_echtzeit>();
       PRUEF(cdj::z_neuestes(z.daten()->echtzeit, *f) == 1 && f->stand == 7);
@@ -278,7 +278,7 @@ int main() {
       PRUEF(f->decks[0].basis_bpm == 129.5);
     }
     {
-      cdj::ZustandDatei z;   // the next open sees an ordinary version 6 file with the same values
+      cdj::ZustandDatei z;   // the next open sees an ordinary current-version file with the same values
       PRUEF(z.oeffne(alt_pfad));
       PRUEF(!z.neu() && z.meldung() == "vorhanden");
       auto f = std::make_unique<cdj_z_echtzeit>();
@@ -286,6 +286,45 @@ int main() {
     }
     struct stat st;
     PRUEF(stat(alt_pfad.c_str(), &st) == 0 && st.st_size == static_cast<off_t>(sizeof(cdj_z_datei)));
+    unlink(alt_pfad.c_str());
+  }
+  //    Groove machines K5: a version 6 file of 24576 rows (the shipped size) is taken over into the 26624-row version 7 file, values kept.
+  {
+    constexpr size_t ZEILEN = 24576;
+    constexpr size_t REGLER_AB = 208 + 2 * 64 * 48 + 256 * 256;
+    constexpr size_t E6 = REGLER_AB + ZEILEN * 96 + 32 * 144 + 4 * 168;
+    constexpr size_t GROESSE_V6 = 64 + 2 * E6 + 2 * (32 + 8 * 64);
+    PRUEF(GROESSE_V6 != sizeof(cdj_z_datei));
+    std::vector<unsigned char> alt(GROESSE_V6, 0);
+    std::memcpy(alt.data(), "CDJZ", 4);
+    const uint32_t v6 = 6, g6 = static_cast<uint32_t>(GROESSE_V6);
+    std::memcpy(alt.data() + 4, &v6, 4);
+    std::memcpy(alt.data() + 8, &g6, 4);
+    for (size_t i = 0; i < 2; ++i) {
+      unsigned char* fach = alt.data() + 64 + i * E6;
+      const uint64_t seq = 4, stand = 6 + i;
+      const int32_t n_regler = 1;
+      std::memcpy(fach + offsetof(cdj_z_echtzeit, seq), &seq, 8);
+      std::memcpy(fach + offsetof(cdj_z_echtzeit, stand), &stand, 8);
+      std::memcpy(fach + offsetof(cdj_z_echtzeit, n_regler), &n_regler, 4);
+      unsigned char* z = fach + REGLER_AB;
+      std::memcpy(z, "spur/1/fader", 12);
+      std::memcpy(z + 48, "frei", 4);
+      const float wert = -4.0f;
+      std::memcpy(z + 88, &wert, 4);
+    }
+    const std::string alt_pfad = ordner + "/zustand_v6_werte";
+    const int fd = open(alt_pfad.c_str(), O_CREAT | O_WRONLY | O_TRUNC, 0600);
+    PRUEF(fd >= 0 && write(fd, alt.data(), alt.size()) == static_cast<ssize_t>(alt.size()));
+    if (fd >= 0) close(fd);
+    cdj::ZustandDatei z;
+    PRUEF(z.oeffne(alt_pfad));
+    PRUEF(!z.neu());
+    PRUEF(z.meldung().find("version 6 taken over (control table 24576 -> 26624)") != std::string::npos);
+    PRUEF(z.daten()->version == CDJ_ZUSTAND_VERSION && z.daten()->groesse == sizeof(cdj_z_datei));
+    auto f = std::make_unique<cdj_z_echtzeit>();
+    PRUEF(cdj::z_neuestes(z.daten()->echtzeit, *f) == 1 && f->n_regler == 1);
+    PRUEF(std::strncmp(f->regler[0].pfad, "spur/1/fader", 12) == 0 && f->regler[0].wert == -4.0f);
     unlink(alt_pfad.c_str());
   }
   //    Slice 3b: a version 6 file of the old size (16384 rows, only ever written by a development or test core of this branch) is not taken over: the

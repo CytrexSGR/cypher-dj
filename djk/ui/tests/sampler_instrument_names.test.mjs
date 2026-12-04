@@ -84,3 +84,43 @@ test('takes share the ranges and keep their take number', () => {
   assert.deepEqual(z.filter((x) => x.grund === 60).map((x) => [x.rr, x.lo, x.hi, x.vlo, x.vhi]), [[1, 48, 61, 1, 127], [2, 48, 61, 1, 127]]);
   assert.deepEqual(z.filter((x) => x.grund === 64).map((x) => x.rr), [1, 2, 3]);
 });
+
+// dynamic mark with a variant digit (VCSL Concert Harp: mf1, mf2, f1, f2): a layer from soft to loud, the digit is the variant inside the layer
+test('dynamic mark with a variant digit is a layer, the digit the take', () => {
+  let r = lies('ConcertHarp_C4_mf1.wav');
+  assert.deepEqual([r.klasse, r.oktave, r.lage.text, r.take, r.rest], [0, 4, 'mf', 1, ['ConcertHarp']]);
+  r = lies('ConcertHarp_C4_f2.wav');
+  assert.deepEqual([r.klasse, r.oktave, r.lage.text, r.take, r.rest], [0, 4, 'f', 2, ['ConcertHarp']]);
+  r = lies('Harp_D#3_pp2.wav');
+  assert.deepEqual([r.klasse, r.oktave, r.lage.text, r.take], [3, 3, 'pp', 2]);
+  // an explicit rr<n> stays the take
+  r = lies('Harp_C4_mf1_rr3.wav');
+  assert.deepEqual([r.lage.text, r.take], ['mf', 3]);
+  // a bare note name such as F2 is a note, never a layer
+  r = lies('F2.wav');
+  assert.deepEqual([r.klasse, r.oktave, r.lage, r.rest], [5, 2, null, []]);
+  r = lies('Harp_F2_f1.wav');
+  assert.deepEqual([r.klasse, r.oktave, r.lage, r.rest], [5, 2, null, ['Harp', 'f1']]);
+});
+
+test('a folder with mf1 mf2 f1 f2 reads as two velocity layers with two variants each, nothing is dropped', () => {
+  const names = [];
+  for (const n of ['C3', 'E3', 'G3', 'C4']) for (const d of ['mf1', 'mf2', 'f1', 'f2', 'pp1']) names.push(`ConcertHarp_${n}_${d}.wav`);
+  const a = analysiereDateien(pf(names));
+  assert.equal(a.dateien, 20);
+  assert.equal(a.lagen, 3);
+  assert.equal(a.takes, 2);
+  assert.deepEqual(a.varianten, []);
+  const z = baueZonenTabelle(a, 1).filter((x) => x.grund === 48).slice(0, 5);
+  assert.deepEqual(z.map((x) => [x.lage, x.rr, x.vlo, x.vhi]), [['pp', 1, 1, 42], ['mf', 1, 43, 84], ['mf', 2, 43, 84], ['f', 1, 85, 127], ['f', 2, 85, 127]]);
+});
+
+test('folders that parsed before give the same zones (no digit after the dynamic mark, notes only, rr and v numbers)', () => {
+  const names = ['x C3 p.wav', 'x C3 f.wav', 'x D3 p.wav', 'x D3 mf.wav', 'x D3 f.wav', 'x E3 f.wav'];
+  const z = baueZonenTabelle(analysiereDateien(pf(names)), 2);
+  assert.deepEqual(z.map((x) => [x.rel, x.grund, x.lage ?? null, x.vlo, x.vhi]).slice(0, 3), [['d/x C3 p.wav', 60, 'p', 1, 63], ['d/x C3 f.wav', 60, 'f', 64, 127], ['d/x D3 p.wav', 62, 'p', 1, 42]]);
+  const n = analysiereDateien(pf(['F2.wav', 'G2.wav', 'A2.wav', 'C3.wav']));
+  assert.equal(n.noten, 4);
+  assert.equal(n.lagen, 1);
+  assert.deepEqual(baueZonenTabelle(n, 1).map((x) => x.lage ?? null), [null, null, null, null]);
+});

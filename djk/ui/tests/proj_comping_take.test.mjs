@@ -253,10 +253,14 @@ async function scharf(url, name, spuren = ['Gitarre']) {
   assert.equal(b.code, 200, JSON.stringify(b.j));
   return { bpm, ids: p.spuren.map((s) => s.id) };
 }
-async function nimmAuf(url, von = 0, ms = 250) {
+// Stops only once the core clock has advanced half a beat (a fixed 250 ms wait lost against a starved core: empty take, "leer").
+async function nimmAuf(url, von = 0) {
   const st = await ruf(url, 'POST', '/proj/aufnahme', { aktion: 'start', von_beat: von });
   assert.equal(st.code, 200, JSON.stringify(st.j));
-  await warte(ms);
+  const beat0 = (await ruf(url, 'GET', '/lage')).j.uhr.beat;
+  let b = beat0;
+  for (let i = 0; i < 1500 && !(b >= beat0 + 0.5); i++) { await warte(20); b = (await ruf(url, 'GET', '/lage')).j.uhr.beat; }
+  assert.ok(b >= beat0 + 0.5, `the core clock advanced: ${beat0} -> ${b}`);
   const stop = await ruf(url, 'POST', '/proj/aufnahme', { aktion: 'stopp' });
   assert.equal(stop.code, 200, JSON.stringify(stop.j));
   return stop.j;
@@ -267,7 +271,7 @@ test('session: one pass writes a take lane and the main clip; one undo removes b
   const d = tmp(t);
   const { url } = await stapel(t, { proj: { wurzel: path.join(d, 'proj'), arbeitsordner: path.join(d, 'arr') } });
   await scharf(url, 'Comp1');
-  const stop = await nimmAuf(url);
+  const stop = await nimmAuf(url, 0);
   assert.ok(stop.takes[0].frames > 0 && !stop.takes[0].fehler, JSON.stringify(stop));
   const p = await aktuell(url);
   const s = p.spuren[0];
@@ -289,7 +293,7 @@ test('session: two armed tracks give one take per track in one history entry', a
   const d = tmp(t);
   const { url } = await stapel(t, { proj: { wurzel: path.join(d, 'proj'), arbeitsordner: path.join(d, 'arr') } });
   await scharf(url, 'Comp2', ['Gitarre', 'Bass']);
-  const stop = await nimmAuf(url);
+  const stop = await nimmAuf(url, 0);
   assert.equal(stop.takes.length, 2);
   assert.ok(stop.takes.every((x) => x.frames > 0 && !x.fehler), JSON.stringify(stop));
   const p = await aktuell(url);

@@ -269,6 +269,21 @@ test('bk stage: an effect preset of the stage graph → insert_werte_setzen with
   assert.equal(nach.werte.k2, p.spuren[2].inserts.find((i) => i.id === id).werte.k2, 'a knob the preset does not carry stays untouched');
 });
 
+test('bk stage: a preset with a modulation list names `modulation` in uebersprungen (insert and insert_neu), the list is not written', () => {
+  const p = projektMitBk(), id = bkInsertId(p);
+  const mod = [{ quelle: 'note.velocity', ziel: 'f.cutoff', tiefe: 0.5 }];
+  const a = planeAnwendung({ ...FX, modulation: mod }, { art: 'insert', insert_id: id }, p);
+  assert.deepEqual(a.uebersprungen, ['modulation']);
+  assert.equal(JSON.stringify(a.befehle).includes('modulation'), false);
+  const n = planeAnwendung({ ...FX, modulation: mod }, { art: 'insert_neu', strang_id: 's3' }, p);
+  assert.deepEqual(n.uebersprungen, ['modulation']);
+});
+
+test('channel: a preset with a modulation list names `modulation` in uebersprungen', () => {
+  const k = planeAnwendung({ ...lies('komp', 'drum-bus'), modulation: [{ quelle: 'note.gate', ziel: 'f.cutoff', tiefe: 1 }] }, { art: 'kanal', kanal: 'deck/1' }, null);
+  assert.ok(k.uebersprungen.includes('modulation'));
+});
+
 test('bk stage: a preset of another graph is refused graph_anders and writes nothing; a non-bk stage stays geraet_passt_nicht', () => {
   const p = projektMitBk(), id = bkInsertId(p), vorher = JSON.stringify(p);
   fehler(() => planeAnwendung({ ...FX, graph: 'fx-filterbox' }, { art: 'insert', insert_id: id }, p), 'graph_anders');

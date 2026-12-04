@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { stapel } from './support/media_library.mjs';
-import { ruf, anKern, bis, sse, warte, musterAnwaermen } from './support/proj_stack.mjs';
+import { ruf, anKern, sse, warte, musterAnwaermen } from './support/proj_stack.mjs';
+// waits for the condition; the cap (wall clock) only bounds a real hang, never the expected path
+const bis = async (f, ms = 30000) => { const t0 = Date.now(); while (!f()) { if (Date.now() - t0 > ms) return false; await warte(20); } return true; };
 
 await musterAnwaermen(import.meta.url);   // the patterns of this file are evaluated before the first test (see there)
 
@@ -22,15 +24,15 @@ const lage = async (url) => (await ruf(url, 'GET', '/proj/jam')).j;
 const szene = (e, aktion, name, extra = {}, kopf = {}) => ruf(e.url, 'POST', '/proj/jam/szene', { aktion, name, ...extra }, kopf);
 
 // A module at 200 BPM with an empty track (`leer`) and a track with one note of hand work (`hand`)
-async function modul(t) {
+async function modul(t, bpm = 200) {
   const arbeitsordner = fs.mkdtempSync(path.join(fs.realpathSync('/dev/shm'), 'djk-jam-b8-'));
   t.after(() => fs.rmSync(arbeitsordner, { recursive: true, force: true }));
-  const { url, log, optionen } = await stapel(t, { attrappe: { toml: 'start_bpm = 200\n' }, proj: { arbeitsordner } });
+  const { url, log, optionen } = await stapel(t, { attrappe: { toml: `start_bpm = ${bpm}\n` }, proj: { arbeitsordner } });
   const ev = sse(url);
   t.after(() => ev.zu());
   const neu = await ruf(url, 'POST', '/proj/neu', { name: 'Jam', werkbank: true });
   assert.equal(neu.code, 200, JSON.stringify(neu.j));
-  const befehle = [{ befehl: 'tempo_setzen', bpm: 200 }, { befehl: 'loop_setzen', an: true, von_beat: 0, bis_beat: 16 },
+  const befehle = [{ befehl: 'tempo_setzen', bpm }, { befehl: 'loop_setzen', an: true, von_beat: 0, bis_beat: 16 },
     { befehl: 'werkbank_spur_neu', name: 'Kick', geraet: bkGeraet('drums-909'), loop_beats: 16 },
     { befehl: 'werkbank_spur_neu', name: 'Bass', geraet: bkGeraet('bass-banddrive'), loop_beats: 16, noten: [{ beat: 0, laenge: 1, ton: 40, vel: 100 }] }];
   const a = await ruf(url, 'POST', '/proj/aendern', { rev: neu.j.projekt.rev, label: 'Setup', befehle });
@@ -83,7 +85,7 @@ test('save reads applied state only: a pending pattern is not part of the scene'
 });
 
 test('launch changes exactly the differing tracks at one bar', async (t) => {
-  const e = await modul(t);
+  const e = await modul(t, 100);   // a bar lasts 2.4 s: the bar line cannot pass between the launch answer and the pending check on a loaded runner
   assert.equal((await szene(e, 'sichern', 'A')).code, 200);
   await muster(e, e.leer, 'note("c2*4")');
   await muster(e, e.hand, 'note("e2*4")');
@@ -132,7 +134,7 @@ test('a broken text launches nothing and names the track', async (t) => {
 });
 
 test('a missing track is skipped, a scene of missing tracks changes nothing', async (t) => {
-  const e = await modul(t);
+  const e = await modul(t, 100);
   await muster(e, e.leer, 'note("c2*4")');
   assert.equal((await szene(e, 'sichern', 'A')).code, 200);
   await muster(e, e.leer, 'note("g2*4")');

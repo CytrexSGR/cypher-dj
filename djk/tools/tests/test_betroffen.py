@@ -591,3 +591,20 @@ def test_folder_readers_need_readdirsync_and_a_file_of_that_folder(tmp_path):
     assert aus == {ui: {liest}}
     assert b.ordner_leser(["djk/ui/tests/project_fix.test.mjs"], tests_fn=lambda: [liest]) == {}
     assert b.ordner_leser(["djk/core/src/gibt_es_nicht.cpp"], tests_fn=lambda: [liest]) == {}
+
+
+def test_ctest_listing_gives_the_ninja_targets_without_mutation_programs():
+    ausgabe = "Test project /x/build\n  Test  #1: test_anker\n  Test #12: test_klick\n  Test #13: test_klick_mutation\n  Test #14: test_anker\n\nTotal Tests: 4\n"
+    assert sn.ziele_aus_ctest(ausgabe) == ["test_anker", "test_klick"]
+    assert sn.ziele_aus_ctest("Total Tests: 0\n") == []
+
+
+def test_ctest_names_map_to_targets_that_exist_in_ninja():
+    ausgabe = "  Test  #1: test_arr_reload_stabil_teil1\n  Test  #2: test_arr_reload_stabil_teil2\n  Test  #3: test_klick_fassung\n  Test  #4: test_anker\n"
+    # _teilK shards share the target of their stem; names without a ninja target (python or text tests) are dropped
+    assert sn.ziele_aus_ctest(ausgabe, {"test_arr_reload_stabil", "test_anker"}) == ["test_anker", "test_arr_reload_stabil"]
+    assert sn.ziele_aus_ctest(ausgabe, set()) == []
+
+
+def test_ninja_targets_listing_is_parsed():
+    assert sn.ninja_ziele("test_anker: CXX_EXECUTABLE_LINKER__test_anker\nall: phony\nfoo.o: CXX_COMPILER__x\n") == {"test_anker", "all", "foo.o"}

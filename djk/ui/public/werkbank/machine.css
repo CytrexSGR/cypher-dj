@@ -1,0 +1,10 @@
+/* Workbench MACHINE region (P1): the frame and the face of the machine of the open module. The frame rules of maschine/machine.css apply through .w-maschine. */
+#werkbank .w-maschine[hidden] { display: none; }
+#werkbank .w-maschine .w-ma-rahmen { display: flex; flex-direction: column; gap: 8px; }
+#werkbank .w-maschine .ma-spuren { display: flex; flex-wrap: wrap; gap: 4px; }
+#werkbank .w-maschine .ma-spuren[hidden] { display: none; }
+#werkbank .w-maschine .ma-spur.an { background: #e6e628; color: #000; }
+#werkbank .w-maschine .ma-face { min-height: 80px; display: flex; flex-direction: column; justify-content: center; border: 1px dashed var(--line, #555); padding: 6px; }
+#werkbank .w-maschine .ma-face-text { opacity: .6; }
+#werkbank .w-rknopf.voll { box-shadow: inset 0 -2px 0 var(--spurfarbe, #e6e628); }
+#werkbank .w-zu-deck-platz { width: auto; }

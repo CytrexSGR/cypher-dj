@@ -16,11 +16,14 @@ import { MAX_BEATS_EINHEITEN, anschlagMarker, beatsEinheiten, beatsEinheitenZahl
 import { hkStrecke, istModulation, modulationsZiel, type Huellkurve } from './envelope.ts';
 import { sendLanen } from './envelope_send.ts';
 import { rolleFxAus, type FxRahmen } from './fx_ausrollen.ts';
-import { geraetFx as geraetFxRegister } from '../devices_parameter.ts';   // default device mode of `uebersetze` (a caller cannot forget it)
-import { LOOP_MAX_FRAMES, MAX_RETURNS, zellFehler, loopDeckGruppe, platzVonGruppe, strudelGruppe, istHalten,
+import { geraetFx as geraetFxRegister } from '../devices_parameter.ts';
+import { rastendeKnoepfe } from '../graphs.ts';   // default device mode of `uebersetze` (a caller cannot forget it)
+import { LOOP_MAX_FRAMES, MAX_RETURNS, MASCHINEN_ZELLEN, MZ_WIEDERGABE_MAX, zellFehler, loopDeckGruppe, platzVonGruppe, strudelGruppe, istHalten,
   MOD_ANGRIFF_VORGABE, MOD_ABFALL_VORGABE, MOD_EMPFINDLICH_VORGABE } from './model.ts';
 import { skalaMaske } from '../public/harmonie.js';
-import type { GliedGeraet, Modulator, AudioClip, Clip, Insert,
+import { rolleZeileAus, MaschinenFehler, type Strom } from './machine_ausrollen.ts';
+import { artenVon } from './machine_kind.ts';
+import type { Gruppe, GliedGeraet, Modulator, AudioClip, Clip, Insert,
   InsertTraeger, Lane, Ziel, Projekt, Punkt, Spur, Warp, Zelle } from './model.ts';
 import type { Stift } from '../steckfeld.ts';
 import { fxRahmen, fxLanen, eigeneLanen, midiSchluessel, noten, type SpurFx } from './playback_fx.ts';
@@ -95,8 +98,11 @@ type WSpurKern =
   | { nr: number; art: 'audio'; clips: WAudioClip[]; ausgang?: WZiel; auto?: WAuto[]; chain?: WInsert[]; rack?: WRack; chain_auto?: WKettenLane[];
       id?: string; zellen?: WZelle[] }   // id and zellen: only the audio tracks of a loop deck group (index 1.2)
   | { nr: number; art: 'intern'; geraet: 'rb338' | 'bk'; graph?: string; parameter: Record<string, number>; noten: WNote[]; ausgang?: WZiel;
+    // groove machines (/4 live only): the project track id, the DJ place of the machine and the pass streams of its cells (contract C1)
+    id?: string; maschine?: number; mzellen?: (Strom | null)[];
     // Kraken patch field: the pin list of a bk track's matrix block, written only when the device has one (an empty list = all pins zero)
     stifte?: [number, number, number, number][];
+    modulation?: Record<string, unknown>[];   // the track's own modulation matrix (replaces the graph file's list in the kern); absent = the file's list
     auto?: WAuto[]; chain?: WInsert[]; rack?: WRack; chain_auto?: WKettenLane[];
     // tracker effect commands (/2 only, bk tracks only): [beat, semitones | factor 0..1, glide beats], sorted by beat, written only when non-empty
     bend?: [number, number, number][]; pegel?: [number, number, number][] }
@@ -256,6 +262,9 @@ export interface UebersetzOptionen {
   ohneHost?: ReadonlySet<number>;   // host slots left out of this playback (the split of a slot that would change strips inside one load)
   // tracker effect commands (task 14): how a bk device runs its effects (register entry); absent: the register (devices_parameter.ts); unknown graph: smooth
   geraetFx?: GeraetFxFn;
+  // groove machines: the latched knob indices (0..63) of a bk graph, null when the graph is unknown; absent: the graph folder (graphs.ts). Unknown counts as
+  // "every knob latched" here (the core plays a missing graph dry), never as "none"
+  rastend?: (graph: string) => Set<number> | null;
   // notes of the translation: what it left out of a loop deck cell because the core would refuse the whole snapshot or the deck cannot play it
   // (a send envelope without its return, a slice map that is too fine for the decoded length). Absent: nothing is collected.
   hinweise?: string[];
@@ -590,6 +599,37 @@ export function pruefeLiveWiedergabe(w: Wiedergabe): void {
     `return ${r.nr} does not play into a container`);
 }
 
+const ALLE_KNOEPFE: ReadonlySet<number> = new Set(Array.from({ length: 64 }, (_, i) => i));
+const mzZahl = (st: Strom | null): number => st === null ? 0
+  : [st.einlauf, ...st.schleife].reduce((n, ps) => n + ps.n.length + (ps.f?.length ?? 0) + (ps.l?.length ?? 0), 0);
+/**
+ * Groove machines (spec 3.5, contract C1): the pass streams of every track of a machine group, per track the `mzellen` array (row r = slot r + 1; trailing
+ * nulls trimmed, at least one entry). One call unrolls every row of the machine, so the nei/pre conditions of later steps can see the whole row.
+ * A refusal of the unroller becomes a WiedergabeFehler with the same reason (`huellkurve_ziel`, `zu_viele_ereignisse`, ...).
+ */
+export function maschinenStroeme(p: Projekt, g: Gruppe, rastend: (graph: string) => Set<number> | null): Map<string, (Strom | null)[]> {
+  const mitglieder = p.spuren.filter((s) => s.ausgang?.id === g.id && s.mzellen);
+  const rastet = (i: number): Set<number> => {
+    const d = mitglieder[i]?.geraet as { name?: string; graph?: string } | undefined;
+    return d?.name === 'bk' && d.graph ? new Set(rastend(d.graph) ?? ALLE_KNOEPFE) : new Set();
+  };
+  const arten = artenVon(g.maschine!, mitglieder);
+  const je = new Map<string, (Strom | null)[]>(mitglieder.map((s) => [s.id, []]));
+  for (let r = 0; r < MASCHINEN_ZELLEN; r++) {
+    const zeile = mitglieder.map((s) => s.mzellen![r] ?? null);
+    if (zeile.every((z) => z === null)) { for (const l of je.values()) l.push(null); continue; }
+    try {
+      const { strom } = rolleZeileAus(g.maschine!, zeile, { rastend: rastet, slot: r + 1, spurNamen: mitglieder.map((s) => s.name), maschineId: g.id, arten });
+      mitglieder.forEach((s, i) => je.get(s.id)!.push(strom[i]));
+    } catch (e) {
+      if (e instanceof MaschinenFehler) throw new WiedergabeFehler(e.grund, e.text);
+      throw e;
+    }
+  }
+  for (const l of je.values()) { while (l.length > 1 && l[l.length - 1] === null) l.pop(); }
+  return je;
+}
+
 function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
   if (!Number.isInteger(opt.nr) || opt.nr < 1) throw new WiedergabeFehler('nr_ungueltig', `Wiedergabe-Nummer ${opt.nr}`);
   if (p.spuren.length > MAX_SPUREN) throw new WiedergabeFehler('zu_gross', `spuren: ${p.spuren.length} > ${MAX_SPUREN}`);
@@ -625,7 +665,8 @@ function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
     return g.art === 'intern'
       ? (g.name === 'bk'                                        // Baukasten S20: the graph name goes to the kern, which builds the graph off the callback
         ? { nr: s.nr, art: 'intern', geraet: 'bk', graph: g.graph, parameter: { ...g.parameter },
-          ...(g.stifte ? { stifte: g.stifte.map((e) => [...e] as Stift) } : {}), noten: n,
+          ...(g.stifte ? { stifte: g.stifte.map((e) => [...e] as Stift) } : {}),
+          ...(g.modulation ? { modulation: structuredClone(g.modulation) } : {}), noten: n,
           ...(fx?.bend.length ? { bend: fx.bend } : {}), ...(fx?.pegel.length ? { pegel: fx.pegel } : {}) }
         : g.name === 'kit'                                      // 1.9 (L25): the kern loads <kit folder>/<kit> in its loader thread
           ? { nr: s.nr, art: 'intern', geraet: 'kit', kit: g.kit, noten: n }
@@ -643,8 +684,22 @@ function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
   const sichtbareReturns = (p.returns ?? []).filter((r) => !(live && returnEigner(p, r) !== undefined && geparkt(returnEigner(p, r))));
   const retNr = new Map(sichtbareReturns.map((r) => [r.id, r.nr]));   // the returns this playback has: send lanes name them by number
   const laneDa = p.harmonie !== undefined;   // plan strand 7, 5.1: tracks that follow the project scale then also follow the lane (head key below)
+  const maschinenCache = new Map<string, Map<string, (Strom | null)[]>>();
+  let mzEreignisse = 0;
   const spuren: WSpur[] = [...p.spuren].filter((s) => !geparkt(s.ausgang?.id)).sort((a, b) => a.nr - b.nr).map((s): WSpur => {
-    const w00 = ohneZiel(s);
+    const w000 = ohneZiel(s);
+    // groove machines: a track of a machine group that sits on a place carries its id, the place and the streams of its cells (a parked machine was
+    // filtered out)
+    const modul = p.werkbank !== undefined && !live;   // a workbench module plays its machine as place 1 (D2)
+    const mg = (live || modul) && s.mzellen && s.ausgang ? (p.gruppen ?? []).find((x) => x.id === s.ausgang!.id && x.maschine) : undefined;
+    const mplatz = mg ? (modul ? 1 : platzVonGruppe(p, mg.id)) : null;
+    let w00 = w000;
+    if (mg && mplatz !== null && w000.art === 'intern' && 'geraet' in w000 && (w000.geraet === 'bk' || w000.geraet === 'rb338')) {
+      if (!maschinenCache.has(mg.id)) maschinenCache.set(mg.id, maschinenStroeme(p, mg, opt.rastend ?? ((gr) => rastendeKnoepfe(gr))));
+      const mz = maschinenCache.get(mg.id)!.get(s.id)!;
+      mzEreignisse += mz.reduce((n, st) => n + mzZahl(st), 0);
+      w00 = { ...w000, id: s.id, maschine: mplatz, mzellen: mz };
+    }
     const mk = s.art === 'instrument' && w00.art !== 'audio' ? midiSchluessel(s.midi, p.tonart, laneDa) : null;   // a frozen track plays its audio: no stage
     const w0: WSpur = mk ? { ...w00, midi: mk } : w00;
     let w: WSpur = w0;
@@ -759,6 +814,8 @@ function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
   if (kettenLanen > MAX_KETTEN_LANEN) throw new WiedergabeFehler('zu_gross', `insert and rack lanes: ${kettenLanen} > ${MAX_KETTEN_LANEN}`);
   if (autoPunkte > MAX_AUTO_PUNKTE) throw new WiedergabeFehler('zu_gross', `auto-punkte: ${autoPunkte} > ${MAX_AUTO_PUNKTE}`);
   if (clips > MAX_CLIPS) throw new WiedergabeFehler('zu_gross', `clips: ${clips} > ${MAX_CLIPS}`);
+  if (mzEreignisse > MZ_WIEDERGABE_MAX)
+    throw new WiedergabeFehler('zu_viele_ereignisse', `machine cells unroll into ${mzEreignisse} events (at most ${MZ_WIEDERGABE_MAX} per playback)`);
   if (nZahl > MAX_NOTEN) throw new WiedergabeFehler('zu_gross', `noten: ${nZahl} > ${MAX_NOTEN}`);
   if (fxEvents > MAX_FX_PUNKTE) throw new WiedergabeFehler('zu_gross', `after unrolling ${fxEvents} pitch and level events (at most ${MAX_FX_PUNKTE})`);
   const routing = spuren.some((s) => s.ausgang) || (p.gruppen ?? []).length > 0;

@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "name": "FDN / schwarz",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-fdn",
+ "werte": {
+  "knob1": 0.6071,
+  "knob2": 0.8843,
+  "knob3": 0.8962,
+  "knob4": 0.3238,
+  "knob5": 0.7143,
+  "knob6": 0.5208
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "room",
+  "charakter": [
+   "dark",
+   "deep",
+   "evolving"
+  ],
+  "genre": [
+   "ambient",
+   "downtempo",
+   "dubstep"
+  ],
+  "einsatz": [
+   "breakdown",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "A huge black space: decay 30 s, size 3, damping at 2.5 kHz, strong modulation, 40 ms pre-delay, mix 45 %; the tail never quite ends."
+ },
+ "tags": [
+  "fx-fdn"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-04).",
+ "angelegt": "2026-12-04T00:00:00.000Z",
+ "geaendert": "2026-12-04T00:00:00.000Z"
+}

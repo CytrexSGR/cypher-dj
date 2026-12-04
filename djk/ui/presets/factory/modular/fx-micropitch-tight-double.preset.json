@@ -1,0 +1,39 @@
+{
+ "schema": 1,
+ "name": "MicroPitch / tight double",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-micropitch",
+ "werte": {
+  "knob1": 0.2917,
+  "knob2": 0.25,
+  "knob3": 0.25,
+  "knob4": 0.0,
+  "knob5": 0.4
+ },
+ "beschreibung": {
+  "art": "modulation",
+  "unterart": "chorus",
+  "charakter": [
+   "tight",
+   "clean",
+   "subtle"
+  ],
+  "genre": [
+   "tech_house",
+   "minimal",
+   "garage"
+  ],
+  "einsatz": [
+   "mixdown"
+  ],
+  "energie": 2,
+  "text": "Voices at -7 and +7 cent, 4 ms on the right, 20 ms window, no wobble, mix 40 %; a tight double that keeps the centre."
+ },
+ "tags": [
+  "fx-micropitch"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-02).",
+ "angelegt": "2026-12-02T00:00:00.000Z",
+ "geaendert": "2026-12-02T00:00:00.000Z"
+}

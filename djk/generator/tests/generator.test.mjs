@@ -9,6 +9,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { kodiere, dekodiere } from '../../contract/mock_core/osc.mjs';
+import { legeGruppeAb, stellWiederHer } from '../src/group_storage.mjs';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -63,7 +64,7 @@ test('Strom anmelden, zwei Takte voraus, Musterwechsel, Neustart', { timeout: 20
   fs.renameSync(`${muster}.neu`, muster);
   await warte(600);
   const sf = JSON.parse(fs.readFileSync(path.join(tmp, 'status.json'), 'utf8'));
-  assert.match(sf.fehler ?? '', /^Zeile 1: /);
+  assert.match(sf.fehler ?? '', /^Line 1: /);
   assert.equal(sf.ab_beat, null);
   // Kern neu gestartet: Strom neu anmelden
   const vorher = eingang.filter((m) => m.adresse === '/erz/strom').length;
@@ -143,7 +144,7 @@ test('kaputtes Muster: taub des alten Musters bleibt, fehler gesetzt', { timeout
   fs.renameSync(`${muster}.neu`, muster);
   await warte(600);
   const s2 = lies();
-  assert.match(s2.fehler ?? '', /^Zeile 1: /);
+  assert.match(s2.fehler ?? '', /^Line 1: /);
   assert.deepEqual(s2.taub, ['cutoff']);
   assert.equal(s2.taub_muster, s1.taub_muster);
 });
@@ -172,7 +173,7 @@ test('erstes Muster kaputt: status.json hat taub [] und taub_muster null', { tim
   kern.send(kodiere('/uhr', 'hhddd', [0n, process.hrtime.bigint(), 6.0, 128, 0]), abo, '127.0.0.1');
   await warte(400);
   const s = JSON.parse(fs.readFileSync(path.join(tmp, 'status.json'), 'utf8'));
-  assert.match(s.fehler ?? '', /^Zeile 1: /);
+  assert.match(s.fehler ?? '', /^Line 1: /);
   assert.deepEqual(s.taub, []);
   assert.equal(s.taub_muster, null);
 });
@@ -265,7 +266,7 @@ async function starteErzeuger(t, { ziel = '', vorMuster = null } = {}) {
   t.after(() => { p.kill('SIGTERM'); kern.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
   for (let i = 0; i < 100 && !abo; i++) await warte(50);
   assert.ok(abo, `kein /k/hallo: ${log}`);
-  const uhr = (beat) => kern.send(kodiere('/uhr', 'hhddd', [0n, process.hrtime.bigint(), beat, 128, 0]), abo, '127.0.0.1');
+  const uhr = (beat, tempo = 128) => kern.send(kodiere('/uhr', 'hhddd', [0n, process.hrtime.bigint(), beat, tempo, 0]), abo, '127.0.0.1');
   const status = () => { try { return JSON.parse(fs.readFileSync(path.join(tmp, 'status.json'), 'utf8')); } catch { return null; } };
   const senden = (buf) => kern.send(buf, abo, '127.0.0.1');
   return { tmp, muster, uhr, status, senden, eingang, log: () => log };
@@ -307,9 +308,43 @@ test('noten stays in status.json after a pattern and after a broken pattern', { 
   await warte(600);
   const sf = e.status();
   assert.equal(sf.noten, 'kit');
-  assert.match(sf.fehler ?? '', /^Zeile 1: /);
+  assert.match(sf.fehler ?? '', /^Line 1: /);
   assert.equal(sf.ab_beat, null);
   assert.deepEqual(sf.taub, []);
+});
+
+// Large Strudel view: the process of streams 1..3 writes the same heartbeat as StromLauf (lebt.json, once per bar) with its
+// true target, so GET /strudel can name the kit (kit:t) and the page shows the kit chips of the drum stream.
+test('lebt.json: written once per bar with the true target (kit:t for a kit stream, the instrument target otherwise)', { timeout: 30000 }, async (t) => {
+  const lebt = (e) => { try { return JSON.parse(fs.readFileSync(path.join(e.tmp, 'lebt.json'), 'utf8')); } catch { return null; } };
+  const kit = await starteErzeuger(t);
+  assert.equal(lebt(kit), null, 'no heartbeat before the first /uhr');
+  kit.uhr(6.0);
+  for (let i = 0; i < 40 && !lebt(kit); i++) await warte(50);
+  const l = lebt(kit);
+  assert.ok(l, `no lebt.json after the first /uhr: ${kit.log()}`);
+  assert.equal(l.ziel, 'kit:t');
+  assert.ok(Number.isInteger(l.strom) && Math.abs(Date.now() - l.zeit) < 5000, JSON.stringify(l));
+  const bk = await starteErzeuger(t, { ziel: 'bk:juno-pad' });
+  bk.uhr(6.0);
+  for (let i = 0; i < 40 && !lebt(bk); i++) await warte(50);
+  assert.equal(lebt(bk)?.ziel, 'bk:juno-pad');
+});
+
+// The page server calls a stream "serving" while the heartbeat is at most 6 s old (ui/server.ts LEBT_FRIST_MS). A bar can be
+// longer than that (4/4 at 30 BPM = 8 s, 7/4 at 60 BPM = 7 s), so the heartbeat is also refreshed between the bars.
+test('lebt.json: refreshed between bars, so a bar longer than 6 s keeps the stream alive', { timeout: 30000 }, async (t) => {
+  const lebt = (e) => { try { return JSON.parse(fs.readFileSync(path.join(e.tmp, 'lebt.json'), 'utf8')); } catch { return null; } };
+  const e = await starteErzeuger(t);
+  e.uhr(0.5, 30);   // 30 BPM: one bar lasts 8 s; from beat 0.5 the next bar write is about 7 s away
+  for (let i = 0; i < 40 && !lebt(e); i++) await warte(50);
+  const erste = lebt(e);
+  assert.ok(erste, `no lebt.json after the first /uhr: ${e.log()}`);
+  await warte(3500);   // well inside the 8 s bar: no bar write can explain a newer heartbeat
+  const spaeter = lebt(e);
+  assert.ok(spaeter.zeit > erste.zeit, `the heartbeat did not move within 3.5 s (${erste.zeit} -> ${spaeter.zeit})`);
+  assert.ok(Date.now() - spaeter.zeit < 3000, 'and it is fresh');
+  assert.equal(spaeter.ziel, erste.ziel);
 });
 
 // S17 race: the kern sends /e/neustart twice per generation (once as a broadcast at its start, once on the subscriber's
@@ -344,7 +379,7 @@ test('after a kern restart the stream is announced once per generation', { timeo
 });
 
 // ---- Plan studio-taktart T1: the bar length comes from the file `taktart` beside strom1.js (absent = 4) ----
-async function starteTaktart(t, taktart, muster = 's("bd*3")') {
+async function starteTaktart(t, taktart, muster = 's("bd*3")', vorher = () => {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'erz-takt-'));
   fs.mkdirSync(path.join(tmp, 'kits/t'), { recursive: true });
   fs.writeFileSync(path.join(tmp, 'kits/t/kit.json'), JSON.stringify({ schema: 1, name: 't', klaenge: [
@@ -352,6 +387,7 @@ async function starteTaktart(t, taktart, muster = 's("bd*3")') {
   const datei = path.join(tmp, 'strom1.js');
   fs.writeFileSync(datei, muster);
   if (taktart !== null) fs.writeFileSync(path.join(tmp, 'taktart'), taktart);
+  vorher(tmp);   // more files that must exist when the process starts
   const kern = dgram.createSocket('udp4');
   await new Promise((r) => kern.bind(0, '127.0.0.1', r));
   const eingang = [];
@@ -408,4 +444,93 @@ test('no taktart file at start: the windows are those of 4/4 (bar 2 of 4 beats r
   assert.deepEqual([f[0].ab, f.at(-1).bis], [8, 16]);
   assert.deepEqual(f.flatMap((w) => w.beats), [8, 9, 10, 11, 12, 13, 14, 15]);
   assert.equal(fs.existsSync(path.join(x.tmp, 'taktart')), false, 'the process never writes the meter file');
+});
+
+// ---- Strudel common bar task 2: a group landing beat in strom1.von.json ----
+const statusVon = (x) => JSON.parse(fs.readFileSync(path.join(x.tmp, 'status.json'), 'utf8'));
+// beat -> note of the latest window that carries it (a later window replaces an earlier one, like the kern queue does)
+const notenJeBeat = (x) => {
+  const m = new Map();
+  for (const b of x.eingang.filter((e) => e.bundle)) for (const e of b.elemente.slice(1)) m.set(e.werte[4], e.werte[3]);
+  return m;
+};
+const gruppeAb = (x, text, ziel_beat, gruppe = 'g1') => legeGruppeAb(x.tmp, { text, von: 'test', zeit: Date.now(), ziel_beat, gruppe });
+
+test('group pair: the pattern starts exactly at ziel_beat, status carries gruppe, the old pattern plays until then', { timeout: 20000 }, async (t) => {
+  const x = await starteTaktart(t, null, 's("bd*4")');
+  x.uhr(6.0, 240);                      // 4 beats per second
+  await warte(300);
+  const nr0 = statusVon(x).nr;
+  gruppeAb(x, 's("hh*2")', 20);
+  await warte(3200);                    // beat ~19.5: the window [20, 28) is out
+  const st = statusVon(x);
+  assert.equal(st.ab_beat, 20, x.log);
+  assert.equal(st.gruppe, 'g1');
+  assert.equal(st.nr, nr0 + 1);
+  assert.equal(st.verpasst, undefined);
+  const n = notenJeBeat(x);
+  assert.ok(n.has(20) && n.has(22) && n.has(24), JSON.stringify([...n]));
+  for (const [b, note] of n) assert.equal(note, b >= 20 ? 1 : 0, `beat ${b}`);   // hh from 20, bd before
+  assert.ok(![...n.keys()].some((b) => b >= 20 && b % 2 === 1), 'hh*2 has no event on odd beats');
+});
+
+test('group pair with a landing beat that is already here: missed, nr and ab_beat and the old pattern stay', { timeout: 20000 }, async (t) => {
+  const x = await starteTaktart(t, null, 's("bd*4")');
+  x.uhr(6.0, 240);
+  await warte(300);
+  const vorher = statusVon(x);
+  gruppeAb(x, 's("hh*2")', 6.5);        // the beat is ~7.2 now
+  await warte(2500);
+  const st = statusVon(x);
+  assert.equal(st.verpasst?.gruppe, 'g1', x.log);
+  assert.equal(st.verpasst.ziel_beat, 6.5);
+  assert.ok(st.verpasst.beat > 6.5 && st.verpasst.beat < 9, JSON.stringify(st.verpasst));
+  assert.equal(st.nr, vorher.nr);
+  assert.equal(st.ab_beat, vorher.ab_beat);
+  assert.equal(st.gruppe, undefined);
+  assert.match(x.log, /pattern for group g1 missed beat 6.5/);
+  const n = notenJeBeat(x);
+  assert.ok(n.size > 4 && [...n.values()].every((note) => note === 0), JSON.stringify([...n]));   // only bd, never hh
+});
+
+test('restore with bleibt_nr = the playing nr changes nothing; another nr applies at once', { timeout: 20000 }, async (t) => {
+  const x = await starteTaktart(t, null, 's("bd*4")');
+  x.uhr(6.0, 240);
+  await warte(300);
+  const st0 = statusVon(x);
+  stellWiederHer(x.tmp, { text: 's("bd*4")\n', von: 'test', zeit: Date.now(), bleibt_nr: st0.nr });
+  await warte(600);
+  assert.deepEqual(statusVon(x), st0, 'status untouched');
+  assert.doesNotMatch(x.log, new RegExp(`pattern ${st0.nr + 1} applies`));
+  // control: a restore marked with a different nr is an ordinary change
+  stellWiederHer(x.tmp, { text: 's("hh*2")\n', von: 'test', zeit: Date.now(), bleibt_nr: st0.nr + 7 });
+  await warte(600);
+  assert.equal(statusVon(x).nr, st0.nr + 1, x.log);
+  assert.equal(statusVon(x).gruppe, undefined);
+});
+
+test('a process STARTED on a folder with a stale group pair plays it at once, never missed', { timeout: 20000 }, async (t) => {
+  const x = await starteTaktart(t, null, 's("hh*2")', (tmp) => legeGruppeAb(tmp, { text: 's("hh*2")', von: 'test', zeit: 1, ziel_beat: 2, gruppe: 'alt' }));
+  x.uhr(6.0, 240);
+  await warte(600);
+  const st = statusVon(x);
+  assert.equal(st.verpasst, undefined, x.log);
+  assert.equal(st.gruppe, undefined);
+  assert.equal(st.nr, 1);
+  assert.equal(st.ab_beat, null);       // the first pattern applies at once
+  assert.ok(notenJeBeat(x).size > 0);
+});
+
+test('negative control: a file without group fields lands on the next bar line as today', { timeout: 20000 }, async (t) => {
+  const x = await starteTaktart(t, null, 's("bd*4")');
+  x.uhr(6.0, 240);
+  await warte(300);
+  fs.writeFileSync(path.join(x.tmp, 'strom1.von.json'), JSON.stringify({ von: 'test', zeit: Date.now() }));
+  fs.writeFileSync(`${x.tmp}/strom1.neu`, 's("hh*2")');
+  fs.renameSync(`${x.tmp}/strom1.neu`, path.join(x.tmp, 'strom1.js'));
+  await warte(500);
+  const st = statusVon(x);
+  assert.equal(st.ab_beat % 4, 0, x.log);
+  assert.equal(st.gruppe, undefined);
+  assert.equal(st.verpasst, undefined);
 });

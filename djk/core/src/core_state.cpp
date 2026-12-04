@@ -18,7 +18,7 @@ namespace sw = cypherdj::stellwerk;
 namespace {
 
 // The rows strom/<n>/komp/* (live stream compressor): never stored, never restored, so a restart starts with every stream compressor off.
-bool strom_komp_zeile(sw::Rolle r) { return r >= sw::Rolle::strom_komp_an && r <= sw::Rolle::strom_komp_sc; }
+bool strom_komp_zeile(sw::Rolle r) { return (r >= sw::Rolle::strom_komp_an && r <= sw::Rolle::strom_komp_sc) || r == sw::Rolle::maschine_fill; }   // groove machines K4: the fill rows ride along
 
 void segmente_schreiben(const Karte& k, cdj_z_segment* aus, int32_t& n) noexcept {
   n = k.anzahl();

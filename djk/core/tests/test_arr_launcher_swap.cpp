@@ -108,8 +108,8 @@ struct Lauf {
 
 static int stand(const cdj::Arrangement& a, LaunchStand* s) { return a.launch_stand(s, 8); }
 static std::vector<LaunchMeldung> meldungen(cdj::Arrangement& a) {
-  LaunchMeldung m[160];
-  const int n = a.launch_meldungen(m, 160);
+  LaunchMeldung m[320];
+  const int n = a.launch_meldungen(m, 320);
   return std::vector<LaunchMeldung>(m, m + n);
 }
 static bool hat(const std::vector<LaunchMeldung>& m, int64_t id, int status) {
@@ -430,12 +430,13 @@ int main() {
   {  // 12: receipt overflow
     Lauf x;
     x.t.laden(bauen({{1, "s1", {zelle(*g50)}}}));
-    for (int i = 0; i < 131; ++i) PRUEF(x.t.arr.launch_start(ID, 1, 50.0 + i, 0.0, 100 + i, false) == LaunchGrund::ok);   // 130 replaced starts = 130 receipts
+    constexpr int N = 256;   // Arrangement::LAUNCH_MELDUNGEN (private); a TAKT-16 launch sends 16 receipts
+    for (int i = 0; i < N + 3; ++i) PRUEF(x.t.arr.launch_start(ID, 1, 50.0 + i, 0.0, 100 + i, false) == LaunchGrund::ok);   // N + 2 replaced starts = N + 2 receipts
     PRUEF(x.t.arr.launch_meldungen_verloren() == 2);
     LaunchStand st[8];
     PRUEF(stand(x.t.arr, st) == 1 && st[0].meldungen_verloren == 2);
     const auto m = meldungen(x.t.arr);
-    PRUEF(m.size() == 128 && m[0].id == 102 && m[127].id == 229);   // the two oldest are the ones counted
+    PRUEF((int)m.size() == N && m[0].id == 102 && m[N - 1].id == 101 + N);   // the two oldest are the ones counted
   }
   {  // 13: the playing voice keeps its copy of the map and the envelopes (ADR 042 item 6)
     ArrZelle z1 = zelle(*ram);

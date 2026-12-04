@@ -36,6 +36,7 @@ fn wurzel() -> PathBuf {
         p("feder-ir.f32", baukasten_dsp::proben::feder_ir(SR));
         baukasten_dsp::proben::schreibe_amiga_werk(&w);
         baukasten_dsp::proben::schreibe_vcsl_werk(&w);   // the acoustic key graphs read their packs
+        baukasten_dsp::proben::schreibe_phoenix_werk(&w);   // synth-phoenix reads the shipped partial files
         w
     }).clone()
 }

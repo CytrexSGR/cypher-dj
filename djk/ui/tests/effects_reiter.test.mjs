@@ -1,48 +1,29 @@
-// EFFECTS: the stored channel choice (FX_REITER, reiterWahl) and the pure markup the MASTER card's windows build on (master panel, bus strip, limiter reading).
+// EFFECTS: the stored channel choice (FX_REITER, reiterWahl) and the pure markup the MASTER card's windows build on (bus strip, limiter reading).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FX_REITER, reiterWahl } from '../public/effects_reiter.js';
-import { busStreifenHtml, masterPanelHtml, masterLimiterLesung, BUS_KANAELE } from '../public/effects.js';
+import { busStreifenHtml, masterLimiterLesung, BUS_KANAELE } from '../public/effects.js';
 import { FX_KANAELE } from '../public/live_kanaele.js';
 
-test('FX_REITER: MASTER first, then the containers A..D, then SENDS and BUS; no stream tab', () => {
-  assert.equal(FX_REITER.length, 7);
-  assert.deepEqual(FX_REITER[0], { id: 'master', text: 'MASTER' });
-  assert.deepEqual(FX_REITER.slice(1, 5).map((r) => r.id), FX_KANAELE.map(([k]) => k));
-  assert.deepEqual(FX_REITER.slice(1, 5).map((r) => r.text), ['A', 'B', 'C', 'D']);
-  assert.deepEqual(FX_REITER.slice(5).map((r) => r.id), ['sends', 'bus']);
+test('FX_REITER: the containers A..D only; no master, sends, bus or stream entry', () => {
+  assert.equal(FX_REITER.length, 4);
+  assert.deepEqual(FX_REITER.map((r) => r.id), FX_KANAELE.map(([k]) => k));
+  assert.deepEqual(FX_REITER.map((r) => r.text), ['A', 'B', 'C', 'D']);
 });
 
 test('reiterWahl: a stored id of the list, else the default (container A)', () => {
   assert.equal(reiterWahl('pad/1'), 'pad/1');
-  assert.equal(reiterWahl('sends'), 'sends');
-  assert.equal(reiterWahl('master'), 'master');
+  for (const alt of ['sends', 'bus', 'master']) assert.equal(reiterWahl(alt), 'deck/1', `${alt} of the former tab row falls back`);
   assert.equal(reiterWahl('erz/3'), 'deck/1', 'a stream is no tab any more');
   assert.equal(reiterWahl(null), 'deck/1');
   assert.equal(reiterWahl(''), 'deck/1');
-});
-
-test('MASTER panel: the master chain in signal order, INSERT (picker, knob list), GLUE (master/kleber), LIMITER (meter); nothing of the buses', () => {
-  const html = masterPanelHtml();
-  const ort = ['data-graphplatz="master"', 'class="bkliste"', 'data-pfad="master/kleber"', 'data-messer="master|limiter_db"'].map((t) => html.indexOf(t));
-  assert.ok(ort.every((i) => i >= 0), `all four parts present: ${ort}`);
-  assert.deepEqual([...ort].sort((x, y) => x - y), ort, 'insert, then glue, then limiter');
-  assert.deepEqual([...html.matchAll(/fx-glied-titel">([A-Z]+)</g)].map((m) => m[1]), ['INSERT', 'GLUE', 'LIMITER']);
-  assert.ok(html.includes('data-kanal="master"') && html.includes('data-griff="kleber"'), 'row for the knob binding, glue knob like the mixer strip');
-  assert.ok(!/lim\/an|lim_db|bus\/|komp|gate|util/.test(html), 'no bus limiter, no COMP/GATE/UTIL placeholders for stages the master does not have');
 });
 
 test('wiring (text check): the master insert knobs follow /e/regler, the LIMITER meter follows /zustand/arr', () => {
   const strom = readFileSync(new URL('../public/stream.js', import.meta.url), 'utf8');
   assert.ok(/if \(\/\^master\\\/bk\\\/\/\.test\(f\.pfad\)\) zeigeSendKnobs\(\);/.test(strom), 'master/bk echo refreshes the knob row');
   assert.ok(/if \(a === '\/zustand\/arr'\) \{ merkeArr\(f\); zeigeMasterLimiter\(f\); \}/.test(strom), 'limiter_db of /zustand/arr drives the meter');
-});
-
-test('glue knob of MASTER is the markup of the mixer MASTER strip (same data-griff, data-pfad, label, svg)', () => {
-  const index = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
-  const knopf = (t) => /<div class="knopf regler" data-griff="kleber" data-pfad="master\/kleber"[^>]*>.*?<\/svg><\/div>/.exec(t)[0];
-  assert.equal(knopf(masterPanelHtml()), knopf(index));
 });
 
 test('masterLimiterLesung: reduction >= 0 from limiter_db <= 0; missing, text and NaN give no reading', () => {

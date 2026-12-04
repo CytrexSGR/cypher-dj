@@ -3,7 +3,13 @@ import path from 'node:path';
 import { type Json, http, httpGrund, zahl, deck, raster, isObj, type Werkzeug, fehlerAntwort, mitRev } from './hand_core.ts';
 
 // The one table of valid actions: the schema enum and the aktion_unbekannt text both read it.
-const AKTIONEN = ['quellen', 'liste', 'neu', 'lies', 'spur', 'kit', 'kit_spur', 'bk_spur', 'ton', 'schneiden', 'marke', 'ursprung', 'loeschen', 'dateien', 'instrument'] as const;
+const AKTIONEN = [
+  'quellen', 'liste', 'neu', 'lies', 'spur', 'kit', 'kit_spur', 'bk_spur', 'ton', 'schneiden', 'marke', 'ursprung', 'loeschen', 'dateien', 'instrument',
+  'sfz_import', 'sfz_export', 'blenden', 'phoenix',
+] as const;
+// Stage 2c values of a zone instrument (sampler node): the field, its upper limit and whether only whole numbers are valid
+const BLENDEN = [['taste_blende', 24, true], ['vel_blende', 127, true], ['frei_halte', 60, false]] as const;
+const BLENDEN_NAMEN: string[] = BLENDEN.map((b) => b[0]);
 
 export const WERKZEUGE_SAMPLER: Werkzeug[] = [
   // Live modules task 8 (decisions 7, 16): the blend of one stem of a module between the original and the new instrument path
@@ -49,14 +55,36 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
     + 'ursprung {spur_id} = write the original order again on that track: its first MIDI clip gets one note per slice, in cut order (the old notes of that clip are replaced, one undo step); needs an open workbench module; refused spur_unbekannt (404), kein_schnitt_geraet (409, the track does not play a cut), kein_clip (409). '
     + 'Sample player: dateien {wurzel?, ordner?, suche?} = the sample files of the sample roots (GET /sampler/dateien): without wurzel it lists the roots, {wurzeln: [{name, fehlt?}]}; with wurzel it lists that folder (ordner = a path inside the root, default the root itself), {wurzel, ordner, ordner_liste, ordner_zahl, dateien, instrument?, mehr?}, and instrument is present when the folder reads as a multisample instrument; with suche (words that all occur in the path) it searches below ordner instead, {dateien, mehr?} (at most 300 hits). ordner and suche need wurzel. '
     + 'instrument {wurzel, ordner?, name?, release?, spur?} = INSTRUMENT FROM FILES (POST /sampler/instrument): the audio files of that folder become a playable multisample instrument (a generated sampler device, one zone per file or pitch), answers the text of the instrument and the JSON; release true also builds the release sounds (default false); spur true also puts the instrument on a new NOTE track of the open workbench module (one undo step; kein_projekt, kein_werkbank, werkbank_voll; default false: only the instrument is made). Stop Cypher is refused (409 ki_gestoppt). '
+    + 'sfz_import {wurzel, datei, name?, spur?} = INSTRUMENT FROM AN SFZ FILE (POST /sampler/instrument/sfz): datei is the path of an .sfz inside the root (dateien lists it), its samples must lie inside the same root (WAV, FLAC and the other audio formats the sample player reads; backslashes and any case of file names are fine; samples outside the root are left out and named). Read: <control> default_path, <global>/<master>/<group>/<region> inheritance, #define and #include, sample, lokey/hikey/key, pitch_keycenter, lovel/hivel, tune, transpose, volume, pan, offset/end, loop_mode (no_loop, one_shot, loop_continuous, loop_sustain), loop_start/loop_end, trigger=release, seq_length/seq_position, group_label, ampeg_attack/decay/sustain/release (the envelope knobs, one value for all zones) and the instrument-wide cross-fade opcodes cypherdj_taste_blende, cypherdj_vel_blende, cypherdj_frei_halte that sfz_export writes (values you pass win). Everything else is NOT an error but comes back in ignoriert [{opcode, anzahl}] (filters, LFOs, per-region crossfades xfin_/xfout_, sw_ keyswitches, lorand/hirand, group/off_by ...), regions that were left out in uebersprungen [{grund, anzahl, beispiele?}], and approximations in hinweise (for example regions that overlap without a round robin: SFZ plays them together, this engine plays one per note). Answers the text of the instrument, the instrument and those three lists; spur true also puts it on a new NOTE track (as instrument). '
+    + 'instrument and sfz_import also take the stage 2c values taste_blende (KEY XFADE, 0..24 keys), vel_blende (VEL XFADE, 0..127) and frei_halte (REL HOLD, 0..60 s) of the zone instrument; 0 = off = as before. '
+    + 'blenden {id, taste_blende?, vel_blende?, frei_halte?} = SET THEM ON A STORED INSTRUMENT (POST /sampler/instrument/blenden): at least one value, the others keep theirs; the generated device is written again and a track of the open project that plays the instrument takes the values at once (answer neu_geladen true), while a freeze, export or recording holds the load lock the load waits for its end (neu_laden_aufgeschoben), a failed load is neu_laden_fehler and the values stay stored; otherwise they apply when the instrument is put on a track; whole numbers for the two cross-fades. '
+    + 'sfz_export {id, wurzel, ordner?} = INSTRUMENT AS AN SFZ FILE (POST /sampler/instrument/sfz/export): writes <ordner>/<instrument name>.sfz and its samples as WAV files in <ordner>/Samples (float32 stereo 48 kHz, relative paths) inside the root; ordner is created when missing and nothing existing is ever overwritten (409 ziel_vorhanden). Importing that file again gives the same instrument (ranges, root, level, pan, loops, release zones, takes, layer labels, envelope, cross-fades as cypherdj_* opcodes in <global>); answers {sfz, samples, regionen, bytes}. '
+    + 'phoenix {quelle, grund?} = PHOENIX SOUND (POST /sampler/phoenix): the source (quelle {art: loop | modul | datei, ref, stem?}, as for neu) is '
+    + 'analysed into a partial file and becomes a playable Phoenix device that plays the sound as a frozen moment on the keys; grund = the root note, '
+    + 'a MIDI note 16 to 95 (60 = C3), by default found by a pitch detection. The device has the new sound as SOUND 0 and the factory sounds of the '
+    + 'Phoenix synth after it (SOUND B starts at the first of them, MORPH 0): turn MORPH to blend the new sound into a factory sound. '
+    + 'Answers {graph, datei, f0_ref (Hz), f0_quelle (given: grund was sent; detected: the pitch detection found the root before the analysis; '
+    + 'harmonic or estimate: the analysis found it; none: unpitched), dauer_s, teiltoene, lebendig_mittel}; put the device on a track with proj_aendern '
+    + 'werkbank_spur_neu {name, geraet: {art: \'intern\', name: \'bk\', graph}}. The analysis is a child process of up to 120 s, one at a time. '
+    + 'Refused: bk_ordner_fehlt, analyse_fehlgeschlagen (500, nothing is left behind; detail names the interpreter when it could not be started), '
+    + 'laeuft_schon (409, another analysis is running), phoenix_voll (409, 99 sounds under one name), quelle_unbekannt, argument_ungueltig, '
+    + 'argument_unbekannt (400, a field the route does not know), ki_gestoppt (Stop Cypher). '
     + 'Refused: argument_ungueltig (400, also locally without a request: spur needs exactly one of id and quelle, lies needs id, neu needs quelle, kit needs id and nummern from 1 and namen of the same length when given, ton needs id and von from 1, bis not before von, grund 16 to 95; schneiden needs id and methode raster, anschlag, pause or wort; marke schieben and weg need scheibe from 2, schieben and neu need beat, weg takes no beat; ursprung needs spur_id; loeschen needs exactly one of id and ton_graph; scheiben only with raster, empfindlichkeit only with anschlag, pause_ms and schwelle_db only with pause, einheit only with wort), aktion_unbekannt, schnitt_unbekannt (404), kein_projekt, kein_werkbank, werkbank_voll, ki_gestoppt (Stop Cypher is set: wait for Andreas); the kit refusals klang_zu_lang (400) and kit_vorhanden (409); the ton refusals toene_voll (409) and ton_in_gebrauch (409, also from loeschen); the cut refusals zu_lang, kein_raster, quelle_unbekannt and the rest answer with their reason and an English text.',
     inputSchema: { type: 'object', required: ['aktion'], properties: {
       aktion: { type: 'string', enum: [...AKTIONEN] },
-      id: { type: 'string', description: 'cut id from neu or liste (lies, spur, kit, ton, schneiden, marke, loeschen)' },
-      quelle: { type: 'object', required: ['art', 'ref'], description: 'what to cut (neu, spur): a library loop, the audio of a module, or (neu only) a sample file',
-        properties: { art: { type: 'string', enum: ['loop', 'modul', 'datei'] }, ref: { type: 'string', description: 'loop name (art loop), module id (art modul), from quellen, or <root name>/<path> of a sample file (art datei, from dateien; neu only)' },
+      id: { type: 'string', description: 'cut id from neu or liste (lies, spur, kit, ton, schneiden, marke, loeschen); sfz_export: the id of an instrument (from instrument or the instruments list)' },
+      quelle: {
+        type: 'object', required: ['art', 'ref'],
+        description: 'what to cut (neu, spur) or to analyse (phoenix): a library loop, the audio of a module, or (neu, phoenix) a sample file',
+        properties: {
+          art: { type: 'string', enum: ['loop', 'modul', 'datei'] },
+          ref: {
+            type: 'string',
+            description: 'loop name (art loop), module id (art modul), from quellen, or <root name>/<path> of a sample file '
+              + '(art datei, from dateien; neu, phoenix)',
+          },
           stem: { type: 'string', description: 'art modul only: drums, bass, other, vocals, guitar or piano; absent = the module\'s Loop track' } } },
-      name: { type: 'string', description: 'neu, spur with quelle: name of the cut and the track, default the source name; ton: name of the tone (its device graph) and of the NOTE track, default made from the cut and the slices' },
+      name: { type: 'string', description: 'sfz_import: name of the instrument, default the file name; neu, spur with quelle: name of the cut and the track, default the source name; ton: name of the tone (its device graph) and of the NOTE track, default made from the cut and the slices' },
       scheiben: { type: 'integer', enum: [4, 8, 16, 32, 64], description: 'number of slices (neu, spur with quelle); default: the finest grid step with at most 64 slices' },
       nummern: { type: 'array', items: { type: 'integer', minimum: 1 }, description: 'kit: the slice numbers from 1 (as in lies) that become the sounds of the kit, at most 92' },
       namen: { type: 'array', items: { type: 'string' }, description: 'kit: one bank per number (bd, sd, hh, cp, perc ...; the bank only, the number follows from the slice order); absent: proposed from the sound' },
@@ -65,8 +93,10 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
       kit: { type: 'string', description: 'kit, kit_spur: the kit name (a-z, 0-9, _ and -, 1 to 32 characters); absent: made from the name of the cut' },
       von: { type: 'integer', minimum: 1, description: 'ton: the first slice, numbered from 1' },
       bis: { type: 'integer', minimum: 1, description: 'ton: the last slice of a run of neighbouring slices (default: von)' },
-      grund: { type: 'integer', minimum: 16, maximum: 95, description: 'ton: root note, MIDI 16 to 95 (60 = C3); default: proposed' },
-      spur: { type: 'boolean', description: 'ton: also put the tone on a new NOTE track (default true); instrument: also put the instrument on a new NOTE track (default false); this is a flag of the ton action and has nothing to do with the aktion spur (SLICE TO TRACK) or with spur_id' },
+      grund: {
+        type: 'integer', minimum: 16, maximum: 95, description: 'ton, phoenix: root note, MIDI 16 to 95 (60 = C3); default: proposed (phoenix: detected)',
+      },
+      spur: { type: 'boolean', description: 'ton: also put the tone on a new NOTE track (default true); instrument, sfz_import: also put the instrument on a new NOTE track (default false); this is a flag of the ton action and has nothing to do with the aktion spur (SLICE TO TRACK) or with spur_id' },
       // Sampler A2 task 9
       methode: { type: 'string', enum: ['raster', 'anschlag', 'pause', 'wort'], description: 'neu, spur with quelle, schneiden: raster = equal steps of the beat grid, anschlag = one slice per hit found in the audio (the count follows the hits), pause = one slice per phrase between pauses of speech, wort = one slice per word of the transcript of the source (made by the vox tool). hand is never given: it is the state of a cut after marker edits' },
       pause_ms: { type: 'integer', minimum: 30, maximum: 1000, description: 'with methode pause only: the shortest pause that cuts, in ms (default 120)' },
@@ -78,10 +108,14 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
       beat: { type: 'number', description: 'marke schieben and neu: the position in beats from the start of the cut' },
       einrasten: { type: 'boolean', description: 'marke schieben and neu: snap to the nearest hit or 1/16 step within 1/16 beat (default true)' },
       spur_id: { type: 'string', description: 'ursprung: the id of a track of the open project that plays a cut (from proj_lage)' },
-      wurzel: { type: 'string', description: 'dateien, instrument: the name of a sample root (from dateien without wurzel)' },
-      ordner: { type: 'string', description: 'dateien, instrument: a folder path inside the root, default the root itself' },
+      wurzel: { type: 'string', description: 'dateien, instrument, sfz_import, sfz_export: the name of a sample root (from dateien without wurzel)' },
+      ordner: { type: 'string', description: 'dateien, instrument: a folder path inside the root, default the root itself; sfz_export: the target folder inside the root (created when missing), default the root itself' },
+      datei: { type: 'string', description: 'sfz_import: the path of the .sfz file inside the root' },
       suche: { type: 'string', description: 'dateien: words that all occur in the path of a file; the search runs below ordner' },
       release: { type: 'boolean', description: 'instrument: also build the release sounds (default false)' },
+      taste_blende: { type: 'number', description: 'instrument, sfz_import, blenden: key cross-fade of the zone instrument in keys, 0..24, whole number (0 = off)' },
+      vel_blende: { type: 'number', description: 'instrument, sfz_import, blenden: velocity cross-fade, 0..127, whole number (0 = off)' },
+      frei_halte: { type: 'number', description: 'instrument, sfz_import, blenden: a release sample halves its level per this many seconds of hold, 0..60 (0 = off)' },
       ton_graph: { type: 'string', description: 'loeschen: the graph name of the tone to delete (instead of id, which deletes a whole cut); sent to the server as graph' } } },
     // the low-level server does not check the schema: a wrong shape is refused here without a request
     lauf: async (p) => {
@@ -201,6 +235,17 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
         const f = Object.keys(p).filter((k) => p[k] !== undefined && k !== 'aktion' && !erlaubt.includes(k));
         return f.length > 0 ? nein(`${f.join(', ')}: not a field of ${String(p.aktion)} (it takes ${erlaubt.join(', ')})`) : null;
       };
+      // the stage 2c values that are given, checked against their ranges; a text when one is wrong
+      const blendenFelder = (): Record<string, number> | string => {
+        const aus: Record<string, number> = {};
+        for (const [k, max, ganz] of BLENDEN) {
+          if (!hat(k)) continue;
+          const v = p[k];
+          if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > max || (ganz && !Number.isInteger(v))) return `${k} must be ${ganz ? 'a whole number' : 'a number'} from 0 to ${max}`;
+          aus[k] = v;
+        }
+        return aus;
+      };
       const textOk = (k: string): boolean => !hat(k) || (typeof p[k] === 'string' && (p[k] as string).trim() !== '');
       if (p.aktion === 'dateien') {
         const f = fremdFelder(['wurzel', 'ordner', 'suche']);
@@ -212,16 +257,63 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
         return http('GET', `/sampler/dateien${q.length > 0 ? `?${q.join('&')}` : ''}`);
       }
       if (p.aktion === 'instrument') {
-        const f = fremdFelder(['wurzel', 'ordner', 'name', 'release', 'spur']);
+        const f = fremdFelder(['wurzel', 'ordner', 'name', 'release', 'spur', ...BLENDEN_NAMEN]);
         if (f) return f;
+        const bl = blendenFelder();
+        if (typeof bl === 'string') return nein(bl);
         if (typeof p.wurzel !== 'string' || p.wurzel === '') return nein('wurzel must be a non-empty string (the name of a sample root, from dateien without wurzel)');
         if (hat('ordner') && typeof p.ordner !== 'string') return nein('ordner must be a string (a folder path inside the root)');
         if (!textOk('name')) return nein('name must be a non-empty string');
         if (hat('release') && typeof p.release !== 'boolean') return nein('release must be true or false');
         if (hat('spur') && typeof p.spur !== 'boolean') return nein('spur must be true or false');
         const r = await http('POST', '/sampler/instrument', { wurzel: p.wurzel, ...(hat('ordner') ? { ordner: p.ordner } : {}), ...(hat('name') ? { name: p.name } : {}),
-          ...(hat('release') ? { release: p.release } : {}), ...(hat('spur') ? { spur: p.spur } : {}) });
+          ...(hat('release') ? { release: p.release } : {}), ...(hat('spur') ? { spur: p.spur } : {}), ...bl });
         return r.code === 200 && typeof r.j.text === 'string' ? { ...r, text: r.j.text } : r;
+      }
+      if (p.aktion === 'sfz_import') {
+        const f = fremdFelder(['wurzel', 'datei', 'name', 'spur', ...BLENDEN_NAMEN]);
+        if (f) return f;
+        const bl = blendenFelder();
+        if (typeof bl === 'string') return nein(bl);
+        if (typeof p.wurzel !== 'string' || p.wurzel === '') return nein('wurzel must be a non-empty string (the name of a sample root, from dateien without wurzel)');
+        if (typeof p.datei !== 'string' || p.datei === '') return nein('datei must be a non-empty string (the path of an .sfz file inside the root)');
+        if (!textOk('name')) return nein('name must be a non-empty string');
+        if (hat('spur') && typeof p.spur !== 'boolean') return nein('spur must be true or false');
+        const r = await http('POST', '/sampler/instrument/sfz', { wurzel: p.wurzel, datei: p.datei, ...(hat('name') ? { name: p.name } : {}), ...(hat('spur') ? { spur: p.spur } : {}), ...bl });
+        return r.code === 200 && typeof r.j.text === 'string' ? { ...r, text: r.j.text } : r;
+      }
+      if (p.aktion === 'blenden') {
+        const f = fremdFelder(['id', ...BLENDEN_NAMEN]);
+        if (f) return f;
+        if (typeof p.id !== 'string' || p.id === '') return nein('id must be a non-empty string (the id of an instrument)');
+        const bl = blendenFelder();
+        if (typeof bl === 'string') return nein(bl);
+        if (Object.keys(bl).length === 0) return nein('give at least one of taste_blende, vel_blende, frei_halte');
+        const r = await http('POST', '/sampler/instrument/blenden', { id: p.id, ...bl });
+        return r.code === 200 && typeof r.j.text === 'string' ? { ...r, text: r.j.text } : r;
+      }
+      if (p.aktion === 'sfz_export') {
+        const f = fremdFelder(['id', 'wurzel', 'ordner']);
+        if (f) return f;
+        if (typeof p.id !== 'string' || p.id === '') return nein('id must be a non-empty string (the id of an instrument)');
+        if (typeof p.wurzel !== 'string' || p.wurzel === '') return nein('wurzel must be a non-empty string (the name of a sample root, from dateien without wurzel)');
+        if (hat('ordner') && typeof p.ordner !== 'string') return nein('ordner must be a string (a folder path inside the root)');
+        return http('POST', '/sampler/instrument/sfz/export', { id: p.id, wurzel: p.wurzel, ...(hat('ordner') ? { ordner: p.ordner } : {}) });
+      }
+      if (p.aktion === 'phoenix') {   // Phoenix task 13: one source, an optional root note
+        const fremd = Object.keys(p).filter((k) => p[k] !== undefined && !['aktion', 'quelle', 'grund'].includes(k));
+        if (fremd.length > 0) return nein(`${fremd.join(', ')}: not a field of phoenix (phoenix takes quelle and grund)`);
+        const q = p.quelle as Json | undefined;
+        if (!isObj(q)) return nein('quelle must be an object {art: loop | modul | datei, ref, stem?}');
+        if (q.art !== 'loop' && q.art !== 'modul' && q.art !== 'datei') return nein('quelle.art must be loop, modul or datei');
+        if (typeof q.ref !== 'string' || q.ref === '') {
+          return nein('quelle.ref must be a non-empty string (a loop name or a module id from quellen, a <root>/<path> for datei)');
+        }
+        if (q.stem !== undefined && typeof q.stem !== 'string') return nein('quelle.stem must be a string (drums, bass, other, vocals, guitar or piano)');
+        if (hat('grund') && (typeof p.grund !== 'number' || !Number.isInteger(p.grund) || p.grund < 16 || p.grund > 95)) {
+          return nein('grund must be a whole number 16 to 95 (a MIDI note, 60 = C3)');
+        }
+        return http('POST', '/sampler/phoenix', { quelle: q, ...(hat('grund') ? { grund: p.grund } : {}) });
       }
       if (p.aktion !== 'neu' && p.aktion !== 'lies' && p.aktion !== 'spur' && p.aktion !== 'ton') return fehlerAntwort(400, 'aktion_unbekannt', `aktion is one of ${AKTIONEN.join(', ')}`);
       const idOk = (): boolean => typeof p.id === 'string' && p.id !== '';

@@ -11,9 +11,11 @@ import { pruefeWirtOrdner } from './support/instrument_host_sock.mjs';
 import { planeLaden, reglerFuerSzene } from '../szene.ts';
 
 belegeTestInstanz();
+process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = '60000';   // the 2 s limit of the pattern check child is a load limit, not what these tests examine
 const CYPHER = { 'x-djk-quelle': 'cypher' };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
-const bis = async (f, ms = 6000) => { for (let i = 0; i < ms / 20 && !(await f()); i++) await warte(20); return f(); };
+// waits for the condition; the cap (wall clock) only bounds a real hang, never the expected path
+const bis = async (f, ms = 30000) => { const t0 = Date.now(); while (!(await f())) { if (Date.now() - t0 > ms) return false; await warte(20); } return true; };
 
 // fake Surge host: answers zustand with the patch it holds; records every command
 async function fakeWirt(t, ordner, gruppe, stand) {

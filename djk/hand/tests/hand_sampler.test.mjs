@@ -28,12 +28,15 @@ async function verbinde(t, antwort = () => [200, { ok: true }]) {
 }
 const sampler = (c, args) => c.callTool({ name: 'sampler', arguments: args });
 
-test('sampler schema: aktion is an enum of fourteen, scheiben an enum of the grid counts, quelle names art, ref and stem', async (t) => {
+test('sampler schema: aktion is an enum of the actions, scheiben an enum of the grid counts, quelle names art, ref and stem', async (t) => {
   const { c } = await verbinde(t);
   const x = (await c.listTools()).tools.find((y) => y.name === 'sampler');
   assert.ok(x, 'tool sampler is listed');
   const p = x.inputSchema.properties;
-  assert.deepEqual(p.aktion.enum, ['quellen', 'liste', 'neu', 'lies', 'spur', 'kit', 'kit_spur', 'bk_spur', 'ton', 'schneiden', 'marke', 'ursprung', 'loeschen', 'dateien', 'instrument']);
+  assert.deepEqual(p.aktion.enum, [
+    'quellen', 'liste', 'neu', 'lies', 'spur', 'kit', 'kit_spur', 'bk_spur', 'ton', 'schneiden', 'marke', 'ursprung', 'loeschen', 'dateien', 'instrument',
+    'sfz_import', 'sfz_export', 'blenden', 'phoenix',
+  ]);
   assert.equal(p.wurzel.type, 'string');
   assert.equal(p.ordner.type, 'string');
   assert.equal(p.suche.type, 'string');
@@ -661,4 +664,108 @@ test('sampler description and AUFRUF.md in both languages name dateien and instr
     const md = fs.readFileSync(path.join(wurzel, datei), 'utf8');
     for (const b of ['GET /sampler/dateien', 'POST /sampler/instrument {wurzel', 'dateien {wurzel?, ordner?, suche?}', 'instrument {wurzel, ordner?, name?, release?, spur?}']) assert.ok(md.includes(b), `${datei}: ${b}`);
   }
+});
+
+test('sampler sfz_import and sfz_export: pass only what is given, answer the text, refuse a wrong shape without a request', async (t) => {
+  const { c, gesehen } = await verbinde(t, () => [200, { instrument: { id: 'kit-1' }, text: 'instrument kit: 2 zones', ignoriert: [] }]);
+  const r = await sampler(c, { aktion: 'sfz_import', wurzel: 'keys', datei: 'k/kit.sfz', name: 'Kit', spur: true });
+  assert.ok(!r.isError);
+  assert.equal(r.content[0].text, 'instrument kit: 2 zones');
+  await sampler(c, { aktion: 'sfz_import', wurzel: 'keys', datei: 'k/kit.sfz' });
+  await sampler(c, { aktion: 'sfz_export', id: 'kit-1', wurzel: 'keys', ordner: 'out' });
+  await sampler(c, { aktion: 'sfz_export', id: 'kit-1', wurzel: 'keys' });
+  assert.deepEqual(gesehen.map((g) => [g.methode, g.pfad, g.koerper]), [
+    ['POST', '/sampler/instrument/sfz', { wurzel: 'keys', datei: 'k/kit.sfz', name: 'Kit', spur: true }],
+    ['POST', '/sampler/instrument/sfz', { wurzel: 'keys', datei: 'k/kit.sfz' }],
+    ['POST', '/sampler/instrument/sfz/export', { id: 'kit-1', wurzel: 'keys', ordner: 'out' }],
+    ['POST', '/sampler/instrument/sfz/export', { id: 'kit-1', wurzel: 'keys' }],
+  ]);
+  const vorher = gesehen.length;
+  for (const args of [
+    { aktion: 'sfz_import' }, { aktion: 'sfz_import', wurzel: 'k' }, { aktion: 'sfz_import', wurzel: 'k', datei: '' }, { aktion: 'sfz_import', wurzel: 'k', datei: 7 },
+    { aktion: 'sfz_import', wurzel: 'k', datei: 'a.sfz', name: '' }, { aktion: 'sfz_import', wurzel: 'k', datei: 'a.sfz', spur: 'ja' }, { aktion: 'sfz_import', wurzel: 'k', datei: 'a.sfz', ordner: 'x' },
+    { aktion: 'sfz_export' }, { aktion: 'sfz_export', id: 'x' }, { aktion: 'sfz_export', id: 'x', wurzel: 'k', ordner: 1 }, { aktion: 'sfz_export', id: 'x', wurzel: 'k', datei: 'a.sfz' },
+  ]) {
+    const x = await sampler(c, args);
+    assert.equal(x.isError, true, JSON.stringify(args));
+    assert.equal(JSON.parse(x.content[0].text).fehler, 'argument_ungueltig', JSON.stringify(args));
+  }
+  assert.equal(gesehen.length, vorher, 'no request for a wrong shape');
+});
+
+test('sampler description and AUFRUF.md name sfz_import and sfz_export', async (t) => {
+  const { c } = await verbinde(t);
+  const d = (await c.listTools()).tools.find((y) => y.name === 'sampler').description;
+  assert.match(d, /sfz_import \{wurzel, datei, name\?, spur\?\}/);
+  assert.match(d, /sfz_export \{id, wurzel, ordner\?\}/);
+  assert.match(d, /ignoriert/);
+  const wurzel = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+  for (const datei of ['djk/hand/AUFRUF.md', 'docs/veroeffentlichung/englisch/djk/hand/AUFRUF.md'].filter((x) => fs.existsSync(path.join(wurzel, x)))) {
+    const md = fs.readFileSync(path.join(wurzel, datei), 'utf8');
+    for (const b of ['POST /sampler/instrument/sfz {wurzel', 'POST /sampler/instrument/sfz/export {id', 'sfz_import {wurzel, datei, name?, spur?}', 'sfz_export {id, wurzel, ordner?}']) assert.ok(md.includes(b), `${datei}: ${b}`);
+  }
+});
+
+test('sampler blenden and the stage 2c fields of instrument and sfz_import: only what is given, ranges checked without a request', async (t) => {
+  const { c, gesehen } = await verbinde(t, () => [200, { instrument: { id: 'kit-1' }, text: 'instrument kit: 2 zones' }]);
+  await sampler(c, { aktion: 'blenden', id: 'kit-1', taste_blende: 4, frei_halte: 1.5 });
+  await sampler(c, { aktion: 'instrument', wurzel: 'keys', ordner: 'Piano', vel_blende: 20 });
+  await sampler(c, { aktion: 'sfz_import', wurzel: 'keys', datei: 'k/kit.sfz', taste_blende: 0 });
+  assert.deepEqual(gesehen.map((g) => [g.methode, g.pfad, g.koerper]), [
+    ['POST', '/sampler/instrument/blenden', { id: 'kit-1', taste_blende: 4, frei_halte: 1.5 }],
+    ['POST', '/sampler/instrument', { wurzel: 'keys', ordner: 'Piano', vel_blende: 20 }],
+    ['POST', '/sampler/instrument/sfz', { wurzel: 'keys', datei: 'k/kit.sfz', taste_blende: 0 }],
+  ]);
+  const vorher = gesehen.length;
+  for (const args of [
+    { aktion: 'blenden' }, { aktion: 'blenden', id: 'x' }, { aktion: 'blenden', id: '', vel_blende: 1 }, { aktion: 'blenden', id: 'x', taste_blende: 25 }, { aktion: 'blenden', id: 'x', taste_blende: 1.5 },
+    { aktion: 'blenden', id: 'x', vel_blende: 128 }, { aktion: 'blenden', id: 'x', frei_halte: 61 }, { aktion: 'blenden', id: 'x', frei_halte: -1 }, { aktion: 'blenden', id: 'x', vel_blende: '3' },
+    { aktion: 'blenden', id: 'x', vel_blende: 3, wurzel: 'k' }, { aktion: 'instrument', wurzel: 'k', taste_blende: 99 }, { aktion: 'sfz_import', wurzel: 'k', datei: 'a.sfz', frei_halte: 'x' },
+    { aktion: 'sfz_export', id: 'x', wurzel: 'k', vel_blende: 3 },
+  ]) {
+    const x = await sampler(c, args);
+    assert.equal(x.isError, true, JSON.stringify(args));
+    assert.equal(JSON.parse(x.content[0].text).fehler, 'argument_ungueltig', JSON.stringify(args));
+  }
+  assert.equal(gesehen.length, vorher, 'no request for a wrong shape');
+  const d = (await c.listTools()).tools.find((y) => y.name === 'sampler').description;
+  assert.match(d, /blenden \{id, taste_blende\?, vel_blende\?, frei_halte\?\}/);
+});
+
+// Phoenix task 13: the action `phoenix` posts quelle and the optional grund to POST /sampler/phoenix and answers the fields of the route.
+test('sampler phoenix posts quelle and grund as given and answers the route fields', async (t) => {
+  const feld = {
+    graph: 'phx-1-1', datei: 'phx-1-1.phx', f0_ref: 220, f0_quelle: 'detected', dauer_s: 1.5, teiltoene: 32, lebendig_mittel: 12.5,
+  };
+  const { c, gesehen } = await verbinde(t, () => [200, feld]);
+  const q = { art: 'loop', ref: 'pad-a' };
+  const r = await sampler(c, { aktion: 'phoenix', quelle: q });
+  await sampler(c, { aktion: 'phoenix', quelle: { art: 'modul', ref: 'm1', stem: 'bass' }, grund: 45 });
+  assert.deepEqual(gesehen.map((g) => [g.methode, g.pfad, g.koerper, g.quelle]), [
+    ['POST', '/sampler/phoenix', { quelle: q }, 'cypher'],
+    ['POST', '/sampler/phoenix', { quelle: { art: 'modul', ref: 'm1', stem: 'bass' }, grund: 45 }, 'cypher'],
+  ]);
+  const text = r.content.map((x) => x.text).join('');
+  for (const k of ['phx-1-1', '220', 'detected', '32']) assert.ok(text.includes(k), k);
+});
+
+test('sampler phoenix refuses a wrong shape locally and the description names the action', async (t) => {
+  const { c, gesehen } = await verbinde(t);
+  const schlecht = [
+    { aktion: 'phoenix' }, { aktion: 'phoenix', quelle: 'x' }, { aktion: 'phoenix', quelle: { art: 'loop' } },
+    { aktion: 'phoenix', quelle: { art: 'zzz', ref: 'a' } }, { aktion: 'phoenix', quelle: { art: 'loop', ref: 'a' }, grund: 'c' },
+    { aktion: 'phoenix', quelle: { art: 'loop', ref: 'a' }, grund: 60.5 }, { aktion: 'phoenix', quelle: { art: 'loop', ref: 'a' }, scheiben: 8 },
+  ];
+  for (const a of schlecht) {
+    const r = await sampler(c, a);
+    assert.equal(r.isError, true, JSON.stringify(a));
+    assert.match(r.content.map((x) => x.text).join(''), /argument_ungueltig/, JSON.stringify(a));
+  }
+  assert.equal(gesehen.length, 0);
+  const x = (await c.listTools()).tools.find((y) => y.name === 'sampler');
+  assert.match(x.description, /phoenix \{quelle/);
+  assert.match(x.description, /analyse_fehlgeschlagen/);
+  for (const k of ['laeuft_schon', 'phoenix_voll', 'argument_unbekannt', 'harmonic', 'detected', 'given']) assert.ok(x.description.includes(k), k);
+  assert.ok(!/from the file/.test(x.description), 'the names of the route only');
+  assert.match(x.inputSchema.properties.quelle.description, /phoenix/);
 });

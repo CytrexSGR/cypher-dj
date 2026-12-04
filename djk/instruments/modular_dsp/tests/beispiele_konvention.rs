@@ -23,6 +23,9 @@ const SR: f32 = 48_000.0;
 const DC_GRENZE_DBFS: f32 = -50.0;
 const SPITZE_GRENZE: f32 = 0.9;
 
+/// Arts that produce a wet signal and so need a mix knob (the rule below). Arts that do not exist yet never match.
+const NASS_ARTEN: &[&str] = &["delay", "hall", "fdn", "rueckwaerts", "multitap", "feder"];
+
 /// Graphs whose delay/hall mix is deliberately not a knob, each with its reason.
 const MIX_OHNE_KNOB: &[(&str, &str)] = &[
     ("fx-bandecho", "wet-only send return for fx/3, fx/4: the wet level is the send level, and those channels have no kern knobs yet"),
@@ -32,6 +35,7 @@ const MIX_OHNE_KNOB: &[(&str, &str)] = &[
     ("space-kammer", "wet-only algorithmic tail; the blend and the dry/wet are knobs 6 and 1 after it"),
     ("fx-delay-sync", "wet-only effect return (arr-bk slice 4): the delay's own mix stays at 1 and the dry is subtracted; the wet level is the Level knob and the send level"),
     ("fx-echo", "wet-only delay lines inside an external feedback loop; the dry/wet is the Mix knob after the loop"),
+    ("fx-shimmer", "wet-only hall inside the shimmer feedback loop (hall, pitch shift, leitung); the dry/wet is the Mix knob after the loop"),
 ];
 
 fn beispiele_dir() -> PathBuf {
@@ -87,6 +91,10 @@ fn probe_wurzel() -> PathBuf {
         baukasten_dsp::proben::schreibe_space_werk(&w);
         // S21 fx-federhall reads its spring IR from the graph folder (merge S13 + S21).
         std::fs::write(w.join("feder-ir.f32"), baukasten_dsp::proben::bytes(&baukasten_dsp::proben::feder_ir(48_000.0))).unwrap();
+        // synth-phoenix reads the shipped partial files (phoenix/*.phx)
+        for q in std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("phoenix")).unwrap().flatten().filter(|q| q.path().extension().is_some_and(|x| x == "phx")) {
+            std::fs::copy(q.path(), w.join(q.file_name())).unwrap();
+        }
         w
     }).clone()
 }
@@ -206,9 +214,13 @@ fn jeder_regler_hat_einen_namen_und_einen_abnehmer() {
         assert!(benannt.is_subset(&regler), "{name}: names without a regler node: {:?}", benannt.difference(&regler).collect::<Vec<_>>());
         assert!(p.regler_namen.iter().all(|(n, s)| (1..=REGLER).contains(n) && !s.trim().is_empty()), "{name}: empty name");
         let k = kanten(&j);
+        // a knob may also feed the graph as a macro source of a modulation slot (format baukasten/3: "quelle": "regler:k<nr>")
+        // (as the source, or as `via` that scales the depth of a slot: the sweep test below proves it changes the sound)
+        let makro: BTreeSet<String> = j["modulation"].as_array().map(|m| m.iter().flat_map(|s| ["quelle", "via"].into_iter().filter_map(|f| s[f].as_str().map(String::from))).collect()).unwrap_or_default();
         for r in knoten(&j).iter().filter(|k| k["art"] == "regler") {
             let id = r["id"].as_str().unwrap();
-            assert!(k.iter().any(|(von, _)| von.split('.').next() == Some(id)), "{name}: regler {id} feeds nothing (dead knob)");
+            let als_quelle = makro.contains(&format!("regler:k{}", r["nr"].as_u64().unwrap()));
+            assert!(als_quelle || k.iter().any(|(von, _)| von.split('.').next() == Some(id)), "{name}: regler {id} feeds nothing (dead knob)");
         }
     }
 }
@@ -236,7 +248,7 @@ fn delay_und_hall_mix_haengen_an_einem_knopf() {
         if MIX_OHNE_KNOB.iter().any(|(n, grund)| { assert!(!grund.is_empty()); *n == name }) { continue; }
         let j: serde_json::Value = serde_json::from_str(&json).unwrap();
         let k = kanten(&j);
-        for n in knoten(&j).iter().filter(|n| n["art"] == "delay" || n["art"] == "hall") {
+        for n in knoten(&j).iter().filter(|n| NASS_ARTEN.iter().any(|a| n["art"] == *a)) {
             let id = n["id"].as_str().unwrap();
             let ziel = format!("{id}.mix");
             let speisende: Vec<&String> = k.iter().filter(|(_, nach)| *nach == ziel).map(|(von, _)| von).collect();
@@ -260,7 +272,7 @@ fn sondergrund_liste_ist_ehrlich() {
         let (_, json) = alle.iter().find(|(name, _)| name == n).unwrap_or_else(|| panic!("allow-list names unknown graph {n}"));
         let j: serde_json::Value = serde_json::from_str(json).unwrap();
         let k = kanten(&j);
-        assert!(knoten(&j).iter().any(|x| (x["art"] == "delay" || x["art"] == "hall") && !k.iter().any(|(_, nach)| *nach == format!("{}.mix", x["id"].as_str().unwrap()))), "{n}: stale allow-list entry");
+        assert!(knoten(&j).iter().any(|x| NASS_ARTEN.iter().any(|a| x["art"] == *a) && !k.iter().any(|(_, nach)| *nach == format!("{}.mix", x["id"].as_str().unwrap()))), "{n}: stale allow-list entry");
     }
 }
 
@@ -282,6 +294,7 @@ fn kein_gleichanteil_und_keine_uebersteuerung_auf_der_probe() {
 
 /// Knobs that legitimately do nothing on the probe, each with its reason. Everything else must change the sound.
 const REGLER_OHNE_WIRKUNG_AUF_DER_PROBE: &[(&str, usize, &str)] = &[
+    ("synth-phoenix", 15, "Sound B is heard only while Morph is above 0; the probe leaves Morph at its default 0, where the output is sound A alone (tests/synth_phoenix.rs compares the two ends of Sound B at Morph 1)"),
     ("drums-909", 27, "the filter resonance acts only while the DJ filter is engaged; the probe leaves the filter at its neutral position 0.5, where it is bypassed"),
     ("drums-808", 29, "the filter resonance acts only while the DJ filter is engaged; the probe leaves the filter at its neutral position 0.5, where it is bypassed"),
     ("drums-909", 39, "Perc Level (lv_perc) scales the cowbell and the clave, which the 909 does not have: note 56 is a crash there and note 75 is silent, so no drum of the 909 belongs to this group. tests/trommeln_pegel.rs `gruppe_ist_isoliert` and measure_null.py (`drums-909`, case 'perc level has no 909 drum') pin that it changes nothing"),
@@ -383,18 +396,41 @@ const REGLER_OHNE_WIRKUNG_AUF_DER_PROBE: &[(&str, usize, &str)] = &[
     ("synth-poly", 54, "glide runs from the pitch a voice had last; the probe's notes all land on voices that have not played yet (the first note of a voice sets the glide to its pitch), so there is nothing to glide from. tests/synth_poly.rs `glide_auf_der_stimme` plays two chords on the same voices"),
     // slice 1: Cypher Drive
     ("fx-drive", 7, DRIVE_CRUSH_RATE),
+    ("fx-breite", 2, BREITE_MONO_PROBE),
     ("fx-drive", 10, DRIVE_BAENDER_VOLL),
     ("fx-drive", 11, DRIVE_BAENDER_VOLL),
     ("fx-drive", 12, DRIVE_BAENDER_VOLL),
     ("fx-drive", 13, DRIVE_BAENDER_VOLL),
     // slice 4: echo
     ("fx-echo", 2, "Free time acts only while Time (knob 1) stands on its last position, Free; the probe leaves Time at 0.5 = 1/4 dotted, where the Free delay line has weight 0. tests/fx_echo.rs `die_freie_zeit_folgt_dem_knopf` plays it on Free"),
+    // groove machines S1: TAKT voice
+    ("takt-stimme", 5, TAKT_TOR),
+    ("takt-stimme", 15, TAKT_TOR),
+    ("takt-stimme", 16, TAKT_TOR),
+    ("takt-stimme", 17, TAKT_TOR),
+    ("takt-stimme", 18, TAKT_TOR),
+    ("takt-stimme", 20, TAKT_TOR),
+    ("takt-stimme", 22, TAKT_TOR),
+    ("takt-stimme", 28, TAKT_TOR),
+    ("takt-stimme", 30, TAKT_TOR),
+    ("takt-stimme", 31, TAKT_TOR),
+    ("takt-stimme", 32, TAKT_TOR),
+    ("takt-stimme", 34, TAKT_TOR),
+    ("takt-stimme", 35, TAKT_TOR),
+    ("takt-stimme", 36, TAKT_TOR),
+    ("takt-stimme", 38, TAKT_TOR),
+    ("takt-stimme", 39, TAKT_TOR),
+    ("takt-stimme", 40, TAKT_TOR),
     // slice 3: modulation
     ("fx-tremolo", 2, MODULATION_FREI_RATE),
     ("fx-chorus", 2, MODULATION_FREI_RATE),
     ("fx-flanger-sync", 2, MODULATION_FREI_RATE),
     ("fx-phaser-sync", 2, MODULATION_FREI_RATE),
+    ("fx-kennlinie", 6,
+     "the gain limit acts only on an expansion (Function below 0); the probe has Function at +0.5. fx_kennlinie.rs `grundpruefung` sweeps it at 0.1"),
 ];
+
+const TAKT_TOR: &str = "a gated knob of the TAKT voice: Slice acts in Grid mode only (default Oneshot); the filter envelope shape needs Env depth away from 0; amp Decay needs Sustain below 1; amp Release is silent because the placeholder hit has ended at the note off; Overdrive needs OD position Pre or Post (default Off); the LFO speed, wave and destination need a Depth away from 0. tests/takt_stimme.rs `gesteuerte_regler_wirken_ueber_ihr_tor` sweeps each with its gate open";
 
 const MODULATION_FREI_RATE: &str = "the free Rate (Hz) acts only in Rate mode Free (selector position 0); the 0.5 fill puts the selector on position 4 (1/2 note, locked to the host beat), where the Rate knob is not read. tests/fx_modulation.rs sets Rate mode Free and measures the rate";
 
@@ -438,6 +474,7 @@ const WT_CHAOS_AUS: &str = "the chaos rate acts only through Chaos to position (
 const WT_SUB_AUS: &str = "the sub octave acts only through Clean sub (knob 15); the probe leaves it at 0 (off by design). `wavetable_freie_regler_wirken_ueber_ihr_tor` sweeps it with the level open";
 const WT_CHORUS_AUS: &str = "the chorus mode acts only through the chorus amount; the probe leaves it at 0 (off by design). `wavetable_freie_regler_wirken_ueber_ihr_tor` sweeps it with the amount open";
 
+const BREITE_MONO_PROBE: &str = "Width scales the side signal; the probe is mono, so the side is 0; tests/fx_breite.rs sweeps it with a stereo input";
 const DRIVE_CRUSH_RATE: &str = "the Crush rate is read by the Crush curve only; the 0.5 fill of the curve selector is Hard. tests/fx_drive.rs sweeps it with the Crush curve selected";
 const DRIVE_BAENDER_VOLL: &str = "the crossovers and the band drive offsets act in three-band mode only; the 0.5 fill of Bands is Full (mitte 0.2). tests/fx_drive.rs sweeps them with Bands on Three bands";
 const WAVE_HUELLE_AUS: &str = "the wave envelope times only act while Wave env amount (knob 7) is away from its centre; the probe leaves it at 0.5 = amount 0 (off by design, so old presets keep their sound)";

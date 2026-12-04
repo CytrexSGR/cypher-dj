@@ -97,7 +97,7 @@ int main() {
     }
   };
   empfang(jetzt_ns() + 500'000'000, false);     // einschwingen
-  const int64_t ohne_von = jetzt_ns();
+  const int64_t ohne_von = jetzt_ns() - 500'000'000;   // the settling half second counts as reference too: more noise samples of this machine
   empfang(jetzt_ns() + 1'000'000'000, false);   // ohne Laden
   const int64_t mit_von = jetzt_ns();
   {

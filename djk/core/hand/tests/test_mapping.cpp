@@ -265,6 +265,120 @@ FALL(alias_eintraege_erz_werden_uebersprungen_nicht_abgelehnt) {
   }
 }
 
+FALL(modul_ziele_sind_seitenziele) {
+  // Learn page targets task 4 (§7.2): modul/<...> is a target the page server owns; the core reports it as /e/seitenziel.
+  // art absolut or taste; relativ and beruehrung refuse; the prefix alone or a look-alike prefix is unknown.
+  auto m = std::make_unique<Mapping>();
+  Fehler f;
+  const std::string kopf = R"({"version":1,"geraet":"s","quelle_port":"q","eintraege":[)";
+  auto eintrag = [](const char* ziel, const char* art, const char* typ = "cc", int nr = 21) {
+    return std::string(R"({"nachricht":{"typ":")") + typ + R"(","kanal":1,"nr":)" + std::to_string(nr) + R"(},"ziel":")" + ziel +
+           R"(","art":")" + art + "\"}";
+  };
+  std::string t = kopf + eintrag("modul/A/blend/drums", "absolut") + "," + eintrag("deck/1/fader", "absolut", "cc", 7) + "," +
+                  eintrag("modul/B/blend/bass", "taste", "note", 36) + "]}";
+  PRUEFE(lade(t.c_str(), tab(), m.get(), &f));
+  if (f.text[0]) std::printf("  %s\n", f.text);
+  PRUEFE_GLEICH(m->n_eintraege, 3);
+  PRUEFE(m->eintrag[0].ziel_art == ZielArt::seite && m->eintrag[0].art == Art::absolut && m->eintrag[0].regler == -1);
+  PRUEFE(std::strcmp(m->eintrag[0].ziel, "modul/A/blend/drums") == 0);
+  PRUEFE(m->eintrag[1].ziel_art == ZielArt::regler);
+  PRUEFE(m->eintrag[2].ziel_art == ZielArt::seite && m->eintrag[2].art == Art::taste);
+  t = kopf + R"({"nachricht":{"typ":"cc","kanal":1,"nr":21},"ziel":"modul/A/blend/drums","art":"relativ","kodierung":"zweierkomplement"}]})";
+  PRUEFE(!lade(t.c_str(), tab(), m.get(), &f) && f.art == FehlerArt::falsche_art);
+  PRUEFE(std::strstr(f.text, "seite nur absolut oder taste") != nullptr);
+  t = kopf + eintrag("modul/A/blend/drums", "beruehrung", "note", 36) + "]}";
+  PRUEFE(!lade(t.c_str(), tab(), m.get(), &f) && f.art == FehlerArt::falsche_art);
+  for (const char* z : {"modulx/a", "modul/", "modul"}) {
+    t = kopf + eintrag(z, "absolut") + "]}";
+    PRUEFE(!lade(t.c_str(), tab(), m.get(), &f) && f.art == FehlerArt::unbekanntes_ziel);
+  }
+}
+
+FALL(steuermakro_laedt_ziele_mit_eigenem_bereich) {
+  // Control macros task 5 (§7.2): steuermakro/<1..32> carries 1..8 core rows, each with von/bis in the row's unit (a linear curve
+  // min = von, max = bis; von > bis inverts). Every other target keeps its index -1 in Mapping::makro.
+  auto m = std::make_unique<Mapping>();
+  Fehler f;
+  const std::string kopf = R"({"version":1,"geraet":"s","quelle_port":"q","eintraege":[)";
+  auto makro = [](const std::string& ziele, const char* ziel = "steuermakro/1", const char* art = "absolut") {
+    return std::string(R"({"nachricht":{"typ":"cc","kanal":1,"nr":21},"ziel":")") + ziel + R"(","art":")" + art +
+           R"(","name":"Filter + Hall","ziele":[)" + ziele + "]}";
+  };
+  auto z = [](const char* ziel, const char* von, const char* bis) {
+    return std::string(R"({"ziel":")") + ziel + R"(","von":)" + von + R"(,"bis":)" + bis + "}";
+  };
+  const std::string zwei = z("deck/1/filter", "0", "0.8") + "," + z("deck/1/send/1", "-60", "-6");
+  std::string t = kopf + makro(zwei) + R"(,{"nachricht":{"typ":"cc","kanal":1,"nr":7},"ziel":"deck/2/fader","art":"absolut"}]})";
+  PRUEFE(lade(t.c_str(), tab(), m.get(), &f));
+  if (f.text[0]) std::printf("  %s\n", f.text);
+  PRUEFE_GLEICH(m->n_eintraege, 2);
+  PRUEFE_GLEICH(m->n_makros, 1);
+  const Eintrag& e = m->eintrag[0];
+  PRUEFE(e.ziel_art == ZielArt::steuermakro && e.art == Art::absolut && e.regler == -1);
+  PRUEFE_GLEICH(e.makro, 0);
+  PRUEFE_GLEICH(m->eintrag[1].makro, -1);   // a plain entry has no macro block
+  const MakroZiele& mz = m->makro[0];
+  PRUEFE_GLEICH(mz.n, 2);
+  PRUEFE(mz.ziel[0].regler == tab().suche("deck/1/filter") && mz.ziel[1].regler == tab().suche("deck/1/send/1"));
+  PRUEFE(mz.ziel[0].kurve.typ == stellwerk::KurvenTyp::linear && mz.ziel[1].kurve.typ == stellwerk::KurvenTyp::linear);
+  PRUEFE_NAH(mz.ziel[0].kurve.min, 0.0, 0);
+  PRUEFE_NAH(mz.ziel[0].kurve.max, 0.8, 1e-6);
+  PRUEFE_NAH(mz.ziel[1].kurve.min, -60.0, 0);
+  PRUEFE_NAH(mz.ziel[1].kurve.max, -6.0, 0);
+  // von > bis loads, the curve runs backwards
+  t = kopf + makro(z("deck/2/filter", "1", "0"), "steuermakro/32") + "]}";
+  PRUEFE(lade(t.c_str(), tab(), m.get(), &f));
+  PRUEFE(m->n_makros == 1 && m->makro[0].n == 1 && m->makro[0].ziel[0].kurve.min == 1.0f && m->makro[0].ziel[0].kurve.max == 0.0f);
+  // refusals
+  std::string neun;
+  for (int i = 1; i <= 9; ++i) neun += (i > 1 ? "," : "") + z(("deck/" + std::to_string(1 + i % 4) + "/komp/mix").c_str(), "0", "1");
+  struct Abgelehnt {
+    std::string text;
+    FehlerArt art;
+  };
+  const Abgelehnt faelle[] = {
+      {makro(neun), FehlerArt::zu_viele},
+      {makro(z("deck/1/gibtsnicht", "0", "1")), FehlerArt::unbekanntes_ziel},
+      {makro(z("deck/1/transport", "0", "1")), FehlerArt::unbekanntes_ziel},
+      {makro(z("deck/1/pfl", "0", "1")), FehlerArt::falsche_art},
+      {makro(z("deck/1/xseite", "0", "2")), FehlerArt::falsche_art},   // a step list
+      {makro(z("deck/1/filter", "-2", "1")), FehlerArt::feld_typ},     // von outside -1..1
+      {makro(z("deck/1/filter", "0", "0")), FehlerArt::feld_typ},      // von == bis
+      {makro(z("deck/1/filter", "0", "1") + "," + z("deck/1/filter", "1", "0")), FehlerArt::doppelt},
+      {makro(R"({"ziel":"deck/1/filter","von":0})"), FehlerArt::feld_fehlt},
+      {makro(R"({"ziel":"deck/1/filter","von":0,"bis":1,"kurve":1})"), FehlerArt::feld_unbekannt},
+      {makro(""), FehlerArt::feld_typ},                                // no target
+      {makro(zwei, "steuermakro/1", "relativ\",\"kodierung\":\"versatz64"), FehlerArt::falsche_art},
+      {makro(zwei, "steuermakro/33"), FehlerArt::unbekanntes_ziel},
+      {makro(zwei, "steuermakro/0"), FehlerArt::unbekanntes_ziel},
+      {makro(zwei, "steuermakro/01"), FehlerArt::unbekanntes_ziel},
+      {makro(zwei, "steuermakro/"), FehlerArt::unbekanntes_ziel},
+      {R"({"nachricht":{"typ":"cc","kanal":1,"nr":21},"ziel":"steuermakro/1","art":"absolut"})", FehlerArt::feld_fehlt},
+      {R"({"nachricht":{"typ":"cc","kanal":1,"nr":21},"ziel":"deck/1/fader","art":"absolut","ziele":[)" + zwei + "]}",
+       FehlerArt::feld_unbekannt},
+      {R"({"nachricht":{"typ":"cc","kanal":1,"nr":21},"ziel":"steuermakro/1","art":"absolut","ziele":{}})", FehlerArt::feld_typ},
+  };
+  int i = 0;
+  for (const Abgelehnt& a : faelle) {
+    t = kopf + a.text + "]}";
+    const bool geladen = lade(t.c_str(), tab(), m.get(), &f);
+    if (geladen || f.art != a.art) std::printf("  case %d: loaded %d, %s\n", i, geladen ? 1 : 0, geladen ? "-" : f.text);
+    PRUEFE(!geladen && f.art == a.art);
+    ++i;
+  }
+  // name: any value is ignored by the core (the page server checks it); an entry without name loads too
+  t = kopf + R"({"nachricht":{"typ":"cc","kanal":1,"nr":21},"ziel":"steuermakro/2","art":"absolut","ziele":[)" + zwei + "]}]}";
+  PRUEFE(lade(t.c_str(), tab(), m.get(), &f));
+  // 33 controller macros in one file: the 33rd has no block left
+  std::string viele;
+  for (int k = 0; k < 33; ++k)
+    viele += (k ? "," : "") + std::string(R"({"nachricht":{"typ":"cc","kanal":2,"nr":)") + std::to_string(k) + R"(},"ziel":"steuermakro/)" +
+             std::to_string(1 + k % 32) + R"(","art":"absolut","ziele":[)" + z("deck/1/filter", "0", "1") + "]}";
+  t = kopf + viele + "]}";
+  PRUEFE(!lade(t.c_str(), tab(), m.get(), &f) && f.art == FehlerArt::zu_viele);
+}
+
 FALL(negativ_kontrolle_harmlose_abwandlungen_laden) {
   // Leerzeichen, andere Reihenfolge, zusätzliche gültige Einträge: alles lädt
   const std::string basis = datei("beispiel_7_2.json");

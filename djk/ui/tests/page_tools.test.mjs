@@ -47,7 +47,7 @@ before(async () => {
   rig = document.createElement('div');
   rig.className = 'werkzeug-rig';
   rig.innerHTML = [['deck/1', 'A'], ['deck/2', 'B'], ['erz/1', 'DRUMS'], ['erz/2', 'BASS'], ['erz/3', 'MELODY'], ['erz/5', 'I5'], ['erz/6', 'I6'], ['erz/7', 'I7'], ['pad/1', 'L1'], ['pad/2', 'L2']]
-    .map(([k, name]) => `<div class="werkzeug-test" data-kanal="${k}">${E.werkzeugStreifenHtml(k, name)}</div>`).join('') + `<div class="buspanel">${E.busPanelHtml()}</div>`;
+    .map(([k, name]) => `<div class="werkzeug-test" data-kanal="${k}">${E.werkzeugStreifenHtml(k, name)}</div>`).join('') + `<div class="busreihe">${E.BUS_KANAELE.map((k, i) => E.busStreifenHtml(k, `BUS ${i + 1}`)).join('')}</div>`;
   attrappe.body.append(rig);
   A.bindeWerkzeug(rig); A.bindeBus(rig); A.zeigeLimiter(A.limiterJetzt());
   await new Promise((r) => setTimeout(r, 60));   // the preset panel loads its lists
@@ -101,7 +101,6 @@ const LIM = ['lim/an', 'lim/decke', 'lim/abklingen'];
 let jetztFalsch = 1000;
 
 test('A8b the bus strips (the BUS windows of the live dock) send nothing while built; the limiter controls are disabled with the reason', () => {
-  assert.equal(attrappe.body.querySelectorAll('.buspanel').length, 1);
   assert.equal(attrappe.body.querySelectorAll('.busstreifen').length, 4);
   assert.equal(attrappe.body.querySelectorAll('.busstreifen .fxwerk-util').length, 4, 'the Utility block of A8 on every bus');
   assert.equal(attrappe.body.querySelectorAll('.busstreifen .fxwerk-gate').length, 0, 'no gate on buses (D2)');
@@ -180,7 +179,7 @@ test('A8b bus controls: a switch click sends the other 0/1, a slider sends its v
   assert.equal(bregler('bus/2', 'mb/grenze_tief').value, '200');
 });
 
-test('A8b the per-band block and the whole panel fold; both start as the spec says (bands collapsed, panel open); folding sends nothing', () => {
+test('A8b the per-band block folds; it starts collapsed; folding sends nothing', () => {
   const block = () => attrappe.body.querySelector('[data-baender="bus/2"]'), knopf = () => attrappe.body.querySelector('[data-baender-knopf="bus/2"]');
   const von = attrappe.anrufe.length;
   assert.ok(block().hidden, 'collapsed by default');
@@ -191,12 +190,6 @@ test('A8b the per-band block and the whole panel fold; both start as the spec sa
   assert.ok(attrappe.body.querySelector('[data-baender="bus/3"]').hidden, 'negative control: the band block of another bus stays collapsed');
   knopf().click();
   assert.ok(block().hidden);
-  const reihe = attrappe.body.querySelector('.busreihe'), pk = attrappe.body.querySelector('.bus-panel-knopf');
-  assert.ok(!reihe.hidden);
-  pk.click();
-  assert.ok(reihe.hidden);
-  pk.click();
-  assert.ok(!reihe.hidden);
   assert.deepEqual(attrappe.anrufe.slice(von), []);
 });
 

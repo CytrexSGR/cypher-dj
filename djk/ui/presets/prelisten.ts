@@ -250,7 +250,7 @@ export class PresetVorhoerer {
     const r2 = fuehreListeAus(r1.projekt, [{ befehl: 'clip_neu', spur_id: spur.id, art: 'midi', start_beat: 0, laenge_beats: BEATS,
       noten: phrase.noten.map((n) => ({ beat: n.beat, laenge: n.laenge_beats, ton: n.ton, vel: n.vel })) }]);
     const anwenden = planeAnwendung({ id: plan.id, name: preset.name, geraet: preset.geraet, ...(preset.graph ? { graph: preset.graph } : {}), werte: preset.werte,
-      ...(preset.stifte ? { stifte: preset.stifte } : {}) }, { art: 'spur', spur_id: spur.id }, r2.projekt);
+      ...(preset.stifte ? { stifte: preset.stifte } : {}), ...(preset.modulation ? { modulation: preset.modulation } : {}) }, { art: 'spur', spur_id: spur.id }, r2.projekt);
     if (anwenden.weg !== 'proj') throw new Error('the apply plan of a track is not a project edit');
     if (anwenden.uebersprungen.length) this.log({ id: plan.id, uebersprungen: anwenden.uebersprungen });
     return fuehreListeAus(r2.projekt, anwenden.befehle).projekt;

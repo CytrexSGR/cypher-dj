@@ -103,7 +103,7 @@ test('TO SEQ DECK: a refusal is a readable error line and the view stays; a "no"
 test('the workbench knows the binder and app.js hands over the DJ view switch', () => {
   const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
   const wb = fs.readFileSync(path.join(PUBLIC, 'werkbank/werkbank.js'), 'utf8'), app = fs.readFileSync(path.join(PUBLIC, 'app.js'), 'utf8');
-  assert.match(wb, /bindeExport, bindeZuSeq, bindeAnalyse/);
+  assert.match(wb, /bindeExport, bindeZuSeq, bindeMaschine, bindeAnalyse/);
   assert.match(app, /zeigeDj: \(\) => \{ setzeAnsicht\('dj'\)/);
 });
 

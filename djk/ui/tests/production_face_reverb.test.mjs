@@ -29,9 +29,13 @@ const zaehle = (s, sel) => s.w(`document.querySelectorAll(${JSON.stringify(sel)}
 const aend = (s) => fetch(`${s.url}attrappe/aenderungen`).then((r) => r.json());
 const KARTE = '[data-w="karte-fx"][data-return-id="r1"]';
 const oeffneKlick = (s) => s.w(`document.querySelector('${KARTE} [data-w="karte-auf"]').click()`);   // the OPEN button of the return card in the dock
-const loesche = async (s) => {   // the card menu entry Delete (the confirm question answers yes)
-  await s.w(`(() => { window.confirm = () => true; document.querySelector('${KARTE} .w-karte-name').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 60 })); })()`);
+const loesche = async (s) => {   // the card menu entry Delete (the dock's own dialog answers yes: it opens with focus on CANCEL, Enter confirms)
+  await s.w(`(() => { document.querySelector('${KARTE} .w-karte-name').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 60 })); })()`);
   await s.w(`[...document.querySelectorAll('.p-menue button')].find((b) => b.textContent.trim() === 'Delete').click()`);
+  await warte(150);
+  assert.equal(await zaehle(s, '.w-frage'), 1, 'the delete dialog is open');
+  assert.equal(await s.w(`document.activeElement?.dataset.frage`), 'nein', 'focus starts on CANCEL');
+  await s.w(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`);
 };
 const lage = (s) => s.w(`(() => { const f = document.querySelector('.w-fenster'); if (!f) return null; const r = f.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, sh: f.scrollHeight, ch: f.clientHeight, iw: innerWidth, ih: innerHeight }; })()`);
 const HALL = { pre: 0.5, decay: 0.3, groesse: 0.6, tief: 0.8, highcut: 0.5, fahne: 0.75 };

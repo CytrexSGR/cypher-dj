@@ -23,7 +23,7 @@ test('S6 HTTP: POST /proj/stems → 200 {auftrag_id}, Ende fertig, sechs Stem-Sp
   assert.equal(r.code, 200, JSON.stringify(r.j));
   const akt = async () => (await ruf(url, 'GET', '/proj/aktuell')).j;
   let ok = false;
-  for (let i = 0; i < 500 && !ok; i++) {
+  for (const t0 = Date.now(); !ok && Date.now() - t0 < 60000;) {   // a time cap that only bounds a real hang
     ok = (await akt()).projekt.spuren[0].clips[0].dekodiert === 'fertig';
     if (!ok) await new Promise((x) => setTimeout(x, 20));
   }
@@ -32,7 +32,7 @@ test('S6 HTTP: POST /proj/stems → 200 {auftrag_id}, Ende fertig, sechs Stem-Sp
   assert.equal(s.code, 200, JSON.stringify(s.j));
   assert.equal(typeof s.j.auftrag_id, 'number');
   let a = null;
-  for (let i = 0; i < 600; i++) { a = await akt(); if (a.stems && a.stems.zustand !== 'laeuft') break; await new Promise((x) => setTimeout(x, 100)); }
+  for (const t0 = Date.now(); Date.now() - t0 < 300000;) { a = await akt(); if (a.stems && a.stems.zustand !== 'laeuft') break; await new Promise((x) => setTimeout(x, 100)); }
   assert.equal(a.stems.zustand, 'fertig', JSON.stringify(a.stems));
   assert.equal(a.stems.auftrag_id, s.j.auftrag_id);
   assert.equal(a.projekt.spuren.length, 7); // source + six stems (identitaet copies the input into all six, none folds)
@@ -59,7 +59,7 @@ test('S6 HTTP: Gründe über die Route: geraet gpu, unbekanntes Feld, Clip unbek
   assert.deepEqual([(await ruf(url, 'POST', '/proj/stems', { clip_id: 'c1', x: 1 })).j.fehler], ['argument_unbekannt']);
   // Review MINOR 11c: ab Task 8 antwortet die Route vor dem ersten /zustand/kern (alle 50 ms) mit kein_kernstand; darauf warten, nicht flackern
   let r404 = null;
-  for (let i = 0; i < 100; i++) {
+  for (const t0 = Date.now(); Date.now() - t0 < 30000;) {
     r404 = await ruf(url, 'POST', '/proj/stems', { clip_id: 'c1' });
     if (r404.j.fehler !== 'kein_kernstand') break;
     await warte(20);
@@ -75,9 +75,9 @@ test('S6 HTTP (Nachzug F1): ein Bereich über 600 s → 409 stems_zu_gross mit e
   const r = await ruf(url, 'POST', '/proj/aendern', { rev: 0, label: 'Aufbau', befehle: [{ befehl: 'tempo_setzen', bpm: 120 },
     { befehl: 'spur_neu', art: 'audio', name: 'Ton' }, { befehl: 'clip_neu', spur_id: 's1', art: 'audio', start_beat: 0, laenge_beats: 1500, sha256: SHA }] });
   assert.equal(r.code, 200, JSON.stringify(r.j));
-  for (let i = 0; i < 500; i++) { if ((await ruf(url, 'GET', '/proj/aktuell')).j.projekt.spuren[0].clips[0].dekodiert === 'fertig') break; await warte(20); }
+  for (const t0 = Date.now(); Date.now() - t0 < 60000;) { if ((await ruf(url, 'GET', '/proj/aktuell')).j.projekt.spuren[0].clips[0].dekodiert === 'fertig') break; await warte(20); }
   let s = null;
-  for (let i = 0; i < 100; i++) { s = await ruf(url, 'POST', '/proj/stems', { clip_id: 'c1' }); if (s.j.fehler !== 'kein_kernstand') break; await warte(20); }
+  for (const t0 = Date.now(); Date.now() - t0 < 30000;) { s = await ruf(url, 'POST', '/proj/stems', { clip_id: 'c1' }); if (s.j.fehler !== 'kein_kernstand') break; await warte(20); }
   assert.deepEqual([s.code, s.j.fehler], [409, 'stems_zu_gross'], JSON.stringify(s.j));
   assert.match(s.j.text, /longer than 600 s/);
   assert.doesNotMatch(s.j.text, /clips or notes/, 'nicht der Text des Kerns');

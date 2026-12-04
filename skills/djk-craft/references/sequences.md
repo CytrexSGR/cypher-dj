@@ -250,6 +250,88 @@ track if the sound moves.
 
 **Check:** one sound change at a time, a few bars each; the human picks.
 
+## S14: A counter line with real counterpoint
+
+**When:** the human asks for a counter-melody, or a second line sits *beside* the first without becoming one thicker line.
+
+**Play:** four rules, not taste. Against a melody in G minor whose first bar is `bb4 d5 c5 bb4 g4`, the counter under it is:
+
+```strudel
+// key: G:minor
+// bars: 1
+// the bar under bb4 d5 c5 bb4 g4, over Gm9
+note("a3@2 f3@2 g3@4 a3@4 c4@4")
+```
+
+**Why it works:**
+
+1. **Contrary motion.** Where the melody rises the counter falls, and the other way round. Two lines moving in the same direction
+   are not two voices, they are one thick voice.
+2. **Complementary rhythm.** Hold where the melody moves, move where the melody holds. If both rest at once the music stops; if
+   both move at once it turns to noise.
+3. **A different register.** Put the counter an octave or a tenth away. Two lines in the same octave fight over the same masking
+   band whatever notes they play.
+4. **Do not double the third.** Lean on the 7th and the 9th (f and a over Gm9), tones the melody does not have, and keep
+   the third (bb) out. Two lines that share the third only make the third louder.
+
+**Vary:** if the melody has a chromatic turn, answer it in the same bar with the opposite direction in the counter, so both
+lines lean against each other without touching. Swap the roles in the second half of the phrase: the counter takes
+the strong beats and the melody answers (a development section).
+
+**Check:** each line must be readable alone: stop the melody for four bars, does the counter still make a phrase? Then play both:
+no two attacks in the same 16th at the same pitch.
+
+**Pitfall:** writing the counter as a harmony of the melody (thirds and sixths below, note for note). That is a doubled line;
+counterpoint needs its own rhythm.
+
+## S15: A riff is an attack pattern, not a note list
+
+**When:** the human asks for a style built on *playing* (heavy metal, funk, a ska skank) and the result is rejected as not being
+that style at all, or you are about to write a riff.
+
+**Play:** write the **attack** before the notes. A riff is a rhythm pattern with big differences in how each note is hit, and
+every part of that comes from the pattern, not from the sound:
+
+- **The muted note (chug, palm mute).** `clip(0.12)` to `clip(0.15)`, quiet, on the root. This is the metronome of the style and
+  most of its groove.
+- **The ringing note.** `clip(0.85)`, loud, on the accents and the chord changes: it is what the ear waits for.
+- **The gap between them.** A riff where every note is the same length is a machine gun, whatever the notes say.
+
+```strudel
+// key: E:minor
+// bars: 2
+// a gallop: three hits per beat, muted light, accented loud
+note(cat(
+  "[e2,b2] ~ [e2,b2] [e2,b2] [e2,b2] ~ [e2,b2] [e2,b2] [e2,b2] ~ [e2,b2] [e2,b2] [g2,d3] ~ [g2,d3] [g2,d3]",
+  "[a2,e3] ~ [a2,e3] [a2,e3] [a2,e3] ~ [a2,e3] [a2,e3] [b2,f#3] ~ [b2,f#3] [b2,f#3] [b2,f#3] ~ [b2,f#3] [b2,f#3]"
+)).velocity("[0.95 0 0.42 0.42 0.95 0 0.42 0.42 0.95 0 0.42 0.42 1 0 0.6 0.6]")
+ .clip("[0.85 0 0.13 0.13 0.85 0 0.13 0.13 0.85 0 0.13 0.13 0.9 0 0.55 0.55]")
+```
+
+**Why it works:** the ear identifies an idiom by its *articulation* long before its timbre. `velocity` and `clip` carry the pattern
+here: they decide which notes are choked and which ring, and that ratio *is* the genre. It is the same reason the reggae skank is
+short notes on the offbeats rather than a chord part on the beat (`genres.md` G13), and why a funky groove swings the sixteenths
+(`rhythm.md` R6) instead of changing the notes.
+
+**Vary:**
+
+- **Two players, not one.** Rock and metal guitar is at least two tracks: the same figure again a third or a fifth higher (a
+  harmony guitar), or doubled a little behind. One line sounds like a synth playing a riff; two sound like a band. Put the second
+  on another track, a little quieter and slightly late.
+- **Power chords, no third.** Root plus fifth (`[e2,b2]`), never the third: a third decides major or minor, and the style wants
+  the open, undecided sound.
+- **The register.** Write it low and keep it low. The same riff an octave up through a distorted patch is shrill; a root and a
+  fifth around E2 to D3 is where the weight is.
+- **Tune to the open string.** Metal lives in E, A and D at concert pitch because the low string is that note. A riff in E minor
+  an octave down lands as a real instrument; an unrelated key reads as a synth.
+
+**Check:** count the distinct `clip` and `velocity` values in the written riff: one value each is the mistake. `pegel` per
+channel: the muted notes sit well under the accents. Ask whether the human could name the style from the rhythm alone with the
+sound replaced by a click; if not, the notes are doing the work and they cannot.
+
+**Pitfall:** trying to reach the style through the sound. A drive knob only amplifies what the pattern plays: it turns an even
+note list into a louder even note list, which is still not the style. Write the attack first, then find the tone (`sound.md` K22).
+
 ## The rule behind this file
 
 Fix the rhythm with on-beat, offbeat and syncopation first. Then add variation through velocity, note length and pitch, one

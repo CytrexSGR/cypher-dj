@@ -3,6 +3,10 @@
 export const BROWSER_SCHLUESSEL = (ansicht) => `djk-browser-offen-${ansicht}`;
 const STANDARD_OFFEN = (ansicht) => ansicht === 'produktion';
 
+// The view the drawer belongs to, read from the view classes on body; GRAPH keeps its own open state (closed by default) instead of borrowing DJ's.
+export const BROWSER_ANSICHTEN = ['produktion', 'werkbank', 'tracker', 'graph'];
+export const ansichtVon = (body) => BROWSER_ANSICHTEN.find((k) => body.classList.contains(k)) ?? 'dj';
+
 export function liesOffen(speicher, ansicht) {
   let w = null;
   try { w = speicher?.getItem(BROWSER_SCHLUESSEL(ansicht)) ?? null; } catch { /* without storage: the default */ }

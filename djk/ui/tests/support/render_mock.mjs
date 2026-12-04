@@ -22,6 +22,8 @@
 //                                      at its end, and appends the highest count it saw to <ordner>/spitze.jsonl (one JSON line {pid, n}); the peak is the largest n
 //   RENDER_ATTRAPPE_TREFFEN=<n>        (with GLEICHZEIT) a run does not go on before n runs are alive at once (up to RENDER_ATTRAPPE_TREFFEN_MS, Vorgabe 30000):
 //                                      overlap is proven by the meeting itself, not by the time it took, so load cannot make it fail
+//   RENDER_ATTRAPPE_HALT=<datei>       after the log line the run waits until <datei> exists (cap 30 s): a test holds a render open for exactly as long as it needs
+//                                      and releases it by writing the file, so no fixed time decides whether the render is still running
 //   RENDER_ATTRAPPE_AUSGABE=kaputt     WAV schreiben, Rückgabe 0, aber keine JSON-Zeile (Aufräumen nach unlesbarer Antwort)
 //   RENDER_ATTRAPPE_HEISS=1            1.10: Standard-Sinus heiß: Amplitude 1,4125 (+3 dBFS) am Abgriff produktion, 0,8913 (−1 dBFS, wie hinter dem Set-Limiter) am Abgriff set;
 //                                      ueber_decke ist nur am Abgriff produktion wahr, limiter_db_max 3 (sonst 0)
@@ -88,7 +90,7 @@ const wdatei = path.join(a['arr-ordner'], `wiedergabe-${nr}.json`);
 let w = null;
 try { w = JSON.parse(fs.readFileSync(wdatei, 'utf8')); } catch { /* unten: Rückgabe 4 */ }
 if (process.env.RENDER_ATTRAPPE_PROTOKOLL) {
-  fs.appendFileSync(process.env.RENDER_ATTRAPPE_PROTOKOLL, JSON.stringify({ argv: args, instanz: process.env.CYPHERDJ_INSTANZ ?? '', regler, wiedergabe: w }) + '\n');
+  fs.appendFileSync(process.env.RENDER_ATTRAPPE_PROTOKOLL, JSON.stringify({ argv: args, instanz: process.env.CYPHERDJ_INSTANZ ?? '', bk_ordner: process.env.CYPHERDJ_BK_ORDNER ?? '', regler, wiedergabe: w }) + '\n');
 }
 const rc = Number(process.env.RENDER_ATTRAPPE_RC ?? 0);
 if (rc) ende(rc, `Render: abgelehnt: Attrappe endet mit ${rc}`);
@@ -122,6 +124,8 @@ if (gleich) {
   }
   fs.appendFileSync(path.join(gleich, 'spitze.jsonl'), `${JSON.stringify({ pid: process.pid, n: gesehen })}\n`);
 }
+const halt = process.env.RENDER_ATTRAPPE_HALT;
+if (halt) { const frist = Date.now() + 30000; while (!fs.existsSync(halt) && Date.now() < frist) await new Promise((r) => setTimeout(r, 5)); }
 const schlaf = Number(process.env.RENDER_ATTRAPPE_SCHLAF_MS ?? 0);
 if (schlaf > 0) await new Promise((r) => setTimeout(r, schlaf));
 

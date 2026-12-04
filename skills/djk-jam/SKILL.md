@@ -1,6 +1,6 @@
 ---
 name: djk-jam
-description: 'Use when a human wants to make music with you in the cypher-dj studio that may later become a song: "play something", "build it up", "jam with me", "give me a beat and a bass", "make a break", "drop it". Also when a write to a jam track was refused (muster_fehler, handarbeit_vorhanden, spur_voll), when a change does not sound yet, or when the human wants silence. Not for playing over running decks (djk-live, tool strudel), not for building a track from the arrangement (djk-production) and not for cutting recordings (track-analysis).'
+description: 'Use when a human wants to jam with you in a workbench module of the cypher-dj studio (tool jam: up to eight tracks, each an instrument that plays a pattern as notes), so that the result can later become a song: "jam with me", "give me a beat and a bass", "make a break", "drop it". Also when a write to a jam track was refused (muster_fehler, handarbeit_vorhanden, spur_voll, kein_kit_parameter), when a change does not sound yet, or when the human wants silence. Not for playing over running decks and streams (djk-live, tool strudel), not for building a track in the arrangement (djk-production) and not for cutting recordings (track-analysis).'
 ---
 
 # djk jam: playing in a module that can become a song
@@ -50,7 +50,9 @@ one (then only its instrument changes); a ninth track is `spur_voll`.
 **Keep to five voices of Baukasten graphs, and count a polyphonic graph as four.** Each graph costs processing time in the
 audio callback: measured on one machine at a block of 256 samples, five monophonic voices use about half of the block time,
 one polyphonic graph (`synth-poly`) costs as much as four monophonic ones, and eight voices ran without a dropout but with no
-room left. When the studio starts to drop out, take a voice away before you add another. Faders, sends, inserts and sound parameters are not part of `jam`: use `regler`, `proj_aendern` and `klang`.
+room left. When the studio starts to drop out, take a voice away before you add another. The figures cover `synth-poly` only; for any other polyphonic graph there is no figure, so add it last and watch for dropouts. Faders, sends, inserts and sound parameters are not part of `jam`: use `regler`, `proj_aendern` and `klang`.
+A static Baukasten lead gets its movement from a modulator, not from the pattern text: `mod_neu` in `proj_aendern` with a target `geraet.k<n>`
+(`tiefe` -1 to 1). The knob numbers and names come from `graphen {name}`.
 
 ## Reading the answer of a write
 
@@ -61,7 +63,7 @@ room left. When the studio starts to drop out, take a voice away before you add 
 - `periode_takte` and `loop_takte`: how long the pattern is before it repeats. The module gets this length if it was shorter.
 - `naht: true`: the loop jumps at the wrap of the 32-bar module: its period does not divide 32 (3, 5, 6, 12 bars and so on), or the pattern has no period up to 16 bars and is cut at 16 bars. Whole periods of 1 to 16 bars are kept as they are; 1, 2, 4, 8 and 16 close cleanly.
   Rewrite it to a clean length if the seam is audible.
-- `ohne_ziel`: the Strudel fields in your text that this studio does not play. Do not rely on them. `ohne_ziel_gruende` gives the reason per field and `ohne_ziel_saetze` one sentence each with the next step (`kein_send`, `kein_filter`; see the controls below).
+- `ohne_ziel`: the Strudel fields in your text that this studio does not play. Do not rely on them. `ohne_ziel_gruende` gives the reason per field and `ohne_ziel_saetze` one sentence each with the next step (`kein_send`, `kein_filter`, `kein_kit_parameter`; see below).
 - `bereich_gesetzt`: the human set a loop region; it was left alone.
 - `ruht: true` with a `hinweis`: the track rests, so the new pattern is written but stays silent until you lift the rest with `jam {spur, stumm: false}`. Without the field the track plays.
 
@@ -73,8 +75,14 @@ track by hand: ask before you send again with `ueberschreiben: true`.
 
 - **No endless variation.** `?`, `degradeBy` and `sometimes` differ from bar to bar, but the clip keeps 16 bars of them and then repeats
   exactly. Write the variation out in the pattern (a longer cycle, `<a b>` alternation) or in scenes.
+- **Brackets divide one bar, they do not count bars.** `note("[c2*8] [c2*8] [c2*8] [c2*16]")` is four groups inside ONE bar (the answer
+  says `periode_takte: 1`). For a pattern over several bars use `.slow(n)` or `<a b c d>` and read `periode_takte` in the answer.
 - **The whole dialect** (functions, sounds, fields, patterns, common mistakes): skill `djk-live`, `references/strudel.md`.
-- **No sample functions** (`speed`, `begin`, `end`, `chop`).
+- **Sample fields do not play on a kit track.** `begin`, `end`, `speed`, `cut`, `unit`, `attack` and `release` are not played (`chop` turns into
+  `begin` and `end`), and `note` or `freq` on a kit sound without a `tasten` range is not played either: the answer says `kein_kit_parameter`.
+  These fields play on the live streams only. In a module, set pitch, window, envelope and choke on the sound itself (`kits`, action
+  `klang_einstellen`) or cut the sample into pads (`sampler`, skill `djk-production`). A sound with a `tasten` range plays `note` inside it; a
+  note outside it is refused with `klang_ausserhalb_tasten`.
 - **No `setcps`.** The tempo is the project's: `jam {neu: ..., tempo}` at the start, `proj_aendern` with `tempo_setzen` later.
 - **`room` and `delay` need a send.** A workbench module has no returns of its own, so these two sound only after the track has a send to a
   hall return (`room`) or a delay return (`delay`): with none, the pattern still plays, the field is ignored and the answer says
@@ -95,8 +103,8 @@ A whole section is one call with scenes, not one call per track. Build the state
    and the tracks that change. A launch is one step: after it, listen for the length of the section.
 
 A scene holds, per track, a pattern, notes or a rest. A track that already is in that state is not touched, and a track created
-after the scene was saved keeps playing what it plays. A scene with the same name is overwritten; at most 16 scenes
-(`szenen_voll`). `jam {szene: name, loeschen: true}` removes one. A scene that does not exist is `szene_unbekannt`: read the names
+after the scene was saved keeps playing what it plays. A scene with the same name is overwritten as a whole, also when you write it with the command `jam_szene_setzen` in `proj_aendern`:
+its `spuren` replaces the old map, so name every track the scene should hold. At most 16 scenes (`szenen_voll`). `jam {szene: name, loeschen: true}` removes one. A scene that does not exist is `szene_unbekannt`: read the names
 from `jam {}`. The human can launch your scenes by button when the room wants it.
 
 A section of 8 or 16 bars needs a change at its end (a new element, a fill, a track dropping out), or it is a loop and not a

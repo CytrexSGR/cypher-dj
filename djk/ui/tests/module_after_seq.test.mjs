@@ -1,14 +1,15 @@
 // Workbench module -> SEQ deck (slice A): the pure function setzeModulNachSeq.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { neuesProjekt, pruefeProjekt } from '../project/model.ts';
+import { neuesProjekt, pruefeProjekt, MAX_BK_SPUREN } from '../project/model.ts';
 import { fuehreListeAus } from '../project/commands.ts';
 import { seqGruppe, seqFolgen } from '../project/seq.ts';
 import { setzeModulNachSeq, NachSeqFehler } from '../project/module_after_seq.ts';
 
 const bk = (graph = 'synth-mono', parameter = {}) => ({ art: 'intern', name: 'bk', graph, parameter });
 const lauf = (p, ...b) => fuehreListeAus(p, b).projekt;
-const live = () => { const p = neuesProjekt('live'); p.live = true; p.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }]; return p; };
+const live = () => { const p = neuesProjekt('live'); p.live = true; p.plaetze = [{ typ: 'track' }, { typ: 'track' }, { typ: 'track' }, { typ: 'track' }];
+  return p; };
 const modul = () => { const p = neuesProjekt('mod'); p.werkbank = { schema: 1 }; return p; };
 const spurNeu = (p, name, extra = {}) => lauf(p, { befehl: 'werkbank_spur_neu', name, geraet: bk('drums-909', { k3: 0.7 }), ...extra });
 const fehler = (f) => { try { f(); } catch (e) { return e; } return assert.fail('no refusal'); };
@@ -56,7 +57,8 @@ test('the report counts what is left out: sends, inserts, master inserts, return
 });
 
 test('a clip of 32 bars: only the first 16 bars come along, the pattern is editable, the report counts the cut notes and lane points', () => {
-  let m = spurNeu(modul(), 'Long', { noten: [{ beat: 0, laenge: 1, ton: 36, vel: 100 }, { beat: 70, laenge: 1, ton: 36, vel: 100 }, { beat: 100, laenge: 1, ton: 38, vel: 100 }],
+  let m = spurNeu(modul(), 'Long', { noten: [{ beat: 0, laenge: 1, ton: 36, vel: 100 }, { beat: 70, laenge: 1, ton: 36, vel: 100 }, { beat: 100, laenge: 1,
+    ton: 38, vel: 100 }],
     huellkurven: [{ ziel: 'geraet.k3', punkte: [{ beat: 0, wert: 0 }, { beat: 80, wert: 0.5 }] }] });
   const id = m.spuren[0].clips[0].id;
   m = lauf(m, { befehl: 'clip_aendern', clip_id: id, laenge_beats: 128 }, { befehl: 'clip_aendern', clip_id: id, loop_beats: 128 });
@@ -70,16 +72,16 @@ test('a clip of 32 bars: only the first 16 bars come along, the pattern is edita
   assert.deepEqual(bericht.weggelassen.gekuerzt, [{ name: 'Long', noten: 2, punkte: 1 }]);
 });
 
-test('the 16 Cypher Modular track limit is hit by the third of four tracks: a refusal that names it, the input project is untouched', () => {
+test('the Cypher Modular track limit (MAX_BK_SPUREN) is hit by the third of four tracks: a refusal that names it, the input project is untouched', () => {
   let p = live();
   p = lauf(p, { befehl: 'seq_anlegen', platz: 1 });
-  for (let i = 0; i < 14; i++) p = lauf(p, { befehl: 'seq_folge_neu', gruppe_id: p.gruppen[0].id, name: `P${i}`, geraet: bk() });
+  for (let i = 0; i < MAX_BK_SPUREN - 2; i++) p = lauf(p, { befehl: 'seq_folge_neu', gruppe_id: p.gruppen[0].id, name: `P${i}`, geraet: bk() });
   let m = modul();
   for (const n of ['A', 'B', 'C', 'D']) m = spurNeu(m, n);
   const vorher = JSON.stringify(p);
   const e = fehler(() => setzeModulNachSeq(p, m, 2));
   assert.ok(e.grund !== undefined, String(e));
-  assert.match(`${e.grund} ${e.detail}`, /at most 16 Cypher Modular/);
+  assert.match(`${e.grund} ${e.detail}`, new RegExp(`at most ${MAX_BK_SPUREN} Cypher Modular`));
   assert.equal(JSON.stringify(p), vorher, 'nothing is written');
 });
 
@@ -96,6 +98,19 @@ test('loading the same module twice into one place: the second load adds pattern
   assert.deepEqual(folgen.slice(0, 2), seqFolgen(eins.projekt, seqGruppe(eins.projekt, 2)).map((f) => f.spur), 'the first patterns are unchanged');
   const drei = setzeModulNachSeq(zwei.projekt, m, 2);
   assert.deepEqual(drei.bericht.patterns.map((x) => x.name), ['Kick 3', 'Bass 3']);
+});
+
+test('a module holding a groove machine: its tracks are skipped with a reason naming TO DECK, no empty pattern is written; plain tracks still come along',
+  () => {
+  let m = spurNeu(modul(), 'Drums');
+  m = lauf(m, { befehl: 'maschine_neu', platz: 1, typ: 'rb338' });
+  const msp = m.spuren.find((s) => s.mzellen);
+  assert.ok(msp, 'the machine has a track');
+  const { projekt, bericht } = setzeModulNachSeq(live(), m, 1);
+  assert.deepEqual(bericht.patterns.map((x) => x.quelle_spur), [m.spuren.find((s) => s.name === 'Drums').id]);
+  assert.deepEqual(bericht.weggelassen.spuren_uebersprungen.map((x) => x.name), m.spuren.filter((s) => s.mzellen).map((s) => s.name));
+  assert.match(bericht.weggelassen.spuren_uebersprungen[0].grund, /TO DECK/);
+  valide(projekt);
 });
 
 test('refusals: not the live container, not a module, no instrument track that can come along', () => {
@@ -125,7 +140,8 @@ function trackerProjekt(lpb = 8, ticks = 3) {
     noten: [nt(0, 60, { platz: 5 }), nt(4, 62, { platz: 9, versatz: 10 }), nt(15.75, 64)] });
   p = lauf(p, { befehl: 'huellkurve_setzen', clip_id: p.spuren[0].clips[1].id, ziel: 'geraet.k3',
     punkte: [{ beat: 0, wert: 0.1, form: 'sprung' }, { beat: 8, wert: -0.1, form: 'sprung' }] });
-  p = lauf(p, { befehl: 'fx_setzen', clip_id: p.spuren[0].clips[1].id, eintraege: [{ beat: 0, spalte: 0, code: 'VIB', wert: 0x48 }, { beat: 2, spalte: 1, code: 'SLU', wert: 8 }] });
+  p = lauf(p, { befehl: 'fx_setzen', clip_id: p.spuren[0].clips[1].id, eintraege: [{ beat: 0, spalte: 0, code: 'VIB', wert: 0x48 }, { beat: 2, spalte: 1,
+    code: 'SLU', wert: 8 }] });
   p = lauf(p, { befehl: 'clip_neu', spur_id: p.spuren[1].id, art: 'midi', start_beat: 16, laenge_beats: 16, noten: [nt(0, 36), nt(8, 36)] });
   return p;
 }
@@ -188,7 +204,8 @@ test('TO DJ: a section of 128 beats is refused with its length, exactly 64 beats
   assert.equal(seqFolgen(ok, seqGruppe(ok, 1))[0].clip.loop_beats, 64);
 });
 
-test('TO DJ: notes that miss the 1/8-beat grid of the SEQ deck (LPB 3, 6, 12) are refused with the reason, notes that sit on it are taken; nothing is written', () => {
+test('TO DJ: notes that miss the 1/8-beat grid of the SEQ deck (LPB 3, 6, 12) are refused with the reason, notes that sit on it are taken; nothing is '
+  + 'written', () => {
   for (const lpb of [3, 6, 12]) {
     const t = trackerProjekt(lpb);
     t.tracker.abschnitte = [{ id: 'a1', laenge_beats: 16 }, { id: 'a2', laenge_beats: 16 }];
@@ -221,13 +238,14 @@ test('TO DJ: an empty section is refused; notes are cut at the section end, note
 test('TO DJ: too many Cypher Modular tracks: the refusal names both counts, nothing partial', () => {
   let l = live();
   l = lauf(l, { befehl: 'seq_anlegen', platz: 1 });
-  for (let i = 0; i < 15; i++) l = lauf(l, { befehl: 'seq_folge_neu', gruppe_id: l.gruppen[0].id, name: `P${i}`, geraet: bk() });
+  for (let i = 0; i < MAX_BK_SPUREN - 1; i++) l = lauf(l, { befehl: 'seq_folge_neu', gruppe_id: l.gruppen[0].id, name: `P${i}`, geraet: bk() });
   const t = trackerProjekt();
   const vorher = JSON.stringify(l);
   const e = fehler(() => setzeModulNachSeq(l, t, 2, { abschnitt_id: 'a2' }));
   assert.deepEqual([e.code, e.fehler], [409, 'zu_viele_bk']);
-  assert.equal(e.extra.text, 'the live project holds 15 Cypher Modular tracks and the section brings 2, at most 16 are possible');
-  assert.deepEqual([e.extra.vorhanden, e.extra.neu], [15, 2]);
+  assert.equal(e.extra.text,
+    `the live project holds ${MAX_BK_SPUREN - 1} Cypher Modular tracks and the section brings 2, at most ${MAX_BK_SPUREN} are possible`);
+  assert.deepEqual([e.extra.vorhanden, e.extra.neu], [MAX_BK_SPUREN - 1, 2]);
   assert.equal(JSON.stringify(l), vorher);
 });
 
@@ -249,7 +267,8 @@ test('seq_folge_neu takes fx; a project without the new fields stays byte for by
   const fx = [{ beat: 1, spalte: 0, code: 'VIB', wert: 0x48 }];
   const m = lauf(l, { befehl: 'seq_folge_neu', gruppe_id: l.gruppen[0].id, name: 'F', geraet: bk(), loop_beats: 8, noten: [nt(0, 60)], fx });
   assert.deepEqual(m.spuren[0].clips[0].fx, fx);
-  const e = fehler(() => lauf(l, { befehl: 'seq_folge_neu', gruppe_id: l.gruppen[0].id, name: 'F', geraet: bk(), fx: [{ beat: 1, spalte: 7, code: 'VIB', wert: 1 }] }));
+  const e = fehler(() => lauf(l, { befehl: 'seq_folge_neu', gruppe_id: l.gruppen[0].id, name: 'F', geraet: bk(), fx: [{ beat: 1, spalte: 7, code: 'VIB',
+    wert: 1 }] }));
   assert.equal(e.grund, 'fx_ungueltig');
   const ohne = lauf(l, { befehl: 'seq_folge_neu', gruppe_id: l.gruppen[0].id, name: 'F', geraet: bk(), noten: [nt(0, 60)] });
   assert.ok(!('fx' in ohne.spuren[0].clips[0]));

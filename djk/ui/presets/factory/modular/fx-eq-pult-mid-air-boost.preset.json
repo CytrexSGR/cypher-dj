@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "name": "Pult EQ / Mid Air Boost",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-eq-pult",
+ "werte": {
+  "knob1": 0.1845,
+  "knob2": 0.0,
+  "knob3": 0.0,
+  "knob4": 0.2604,
+  "knob5": 0.6667,
+  "knob6": 0.1684,
+  "knob7": 1.0,
+  "knob8": 0.0
+ },
+ "beschreibung": {
+  "art": "eq",
+  "unterart": "tonal",
+  "charakter": [
+   "bright",
+   "airy",
+   "aggressive"
+  ],
+  "genre": [
+   "trance",
+   "techno",
+   "electro"
+  ],
+  "einsatz": [
+   "drop",
+   "build"
+  ],
+  "energie": 4,
+  "text": "Narrow 10 dB bell at 5 kHz (bandwidth knob towards narrow); presence for leads and hats."
+ },
+ "tags": [
+  "fx-eq-pult"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-02).",
+ "angelegt": "2026-12-02T00:00:00.000Z",
+ "geaendert": "2026-12-02T00:00:00.000Z"
+}

@@ -14,6 +14,10 @@ const PC = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 } as const;
 const NOTE = /^([a-g])([#bs]?)(-?\d{1,2})$/i;
 const NOTE_OHNE_ZIFFER = /^[a-g][#b]$/i;
 const ZIFFER = /^-?\d{1,2}$/;
+/** A dynamic mark followed by a variant digit (VCSL: mf1, f2): the layer and the take inside it. */
+const DYNAMIK_VARIANTE = /^(ppp|pp|p|mp|mf|ff|fff|f)(\d{1,2})$/i;
+/** `f2` is also the note F2: it counts as a layer only when another token of the name is the note. */
+const MEHRDEUTIG = /^f\d{1,2}$/i;
 
 export type Lage = { schluessel: number; text: string };
 /** What the name of one file says. `klasse` is the semitone of the note name inside its octave (0..11, B# = 12, Cb = -1 are kept as written), `oktave` the
@@ -33,18 +37,24 @@ function teile(basis: string): string[] {
 }
 
 /** Reads the tokens of a file name (separated by space, `_`, `.` and `-`): `rr<n>` is the take, `vl<n>`, `v<n>` or a dynamic mark (ppp pp p mp mf f ff fff)
- *  the velocity layer, the first `C3`, `F#2`, `Gs4`, `Bb1`, `A#-1` (or `A# 1`, a sharp or flat followed by its octave as the next token) the note. */
+ *  the velocity layer (a dynamic mark may carry a variant digit, `mf1`, `f2`: the digit is the take, unless `rr<n>` names one), the first `C3`, `F#2`, `Gs4`, `Bb1`, `A#-1` (or `A# 1`, a sharp or flat followed by its octave as the next token) the note. */
 export function leseInstrumentDateiname(name: string): DateiLese {
   const basis = name.replace(AUDIO_ENDUNG, '');
   const t = teile(basis);
   let klasse: number | null = null, oktave: number | null = null, lage: Lage | null = null, take: number | null = null;
+  let takeZiffer = false;
   const rest: string[] = [];
   for (let i = 0; i < t.length; i++) {
     const x = t[i];
     let m: RegExpExecArray | null;
-    if (take === null && (m = /^rr(\d{1,3})$/i.exec(x))) { take = Number(m[1]); continue; }
+    if ((take === null || takeZiffer) && (m = /^rr(\d{1,3})$/i.exec(x))) { take = Number(m[1]); takeZiffer = false; continue; }
     if (lage === null && (m = /^vl?(\d{1,3})$/i.exec(x))) { lage = { schluessel: 100 + Number(m[1]), text: x.toLowerCase() }; continue; }
     if (lage === null && DYNAMIK.includes(x.toLowerCase())) { lage = { schluessel: DYNAMIK.indexOf(x.toLowerCase()), text: x.toLowerCase() }; continue; }
+    if (lage === null && (m = DYNAMIK_VARIANTE.exec(x)) && (!MEHRDEUTIG.test(x) || t.some((u, j) => j !== i && !MEHRDEUTIG.test(u) && (NOTE.test(u) || (NOTE_OHNE_ZIFFER.test(u) && j + 1 < t.length && ZIFFER.test(t[j + 1])))))) {
+      lage = { schluessel: DYNAMIK.indexOf(m[1].toLowerCase()), text: m[1].toLowerCase() };
+      if (take === null) { take = Number(m[2]); takeZiffer = true; }
+      continue;
+    }
     if (klasse === null && (m = NOTE.exec(x))) {
       klasse = PC[m[1].toLowerCase() as keyof typeof PC] + (m[2] === '#' || m[2].toLowerCase() === 's' ? 1 : m[2] === 'b' ? -1 : 0);
       oktave = Number(m[3]); continue;

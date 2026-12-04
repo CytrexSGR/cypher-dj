@@ -25,7 +25,7 @@ const ZEILEN = [
   ['strudel-strip', 'the strip of every stream', () => enthaelt('strudel_module.js', "zug.className = 'zug'", 'zeigeSlotRegler', 'PAN')],
   ['strudel-device', 'device window button of a stream', () => enthaelt('strudel_module.js', 'data-strom-geraete')],
   ['strudel-plus', '+ STREAM picker', () => enthaelt('strudel_module.js', 'data-strom-plus', '+ STREAM')],
-  ['strudel-head', 'record length chips, REC and the target buttons into the loop decks', () => enthaelt('index.html', 'id="rec-knopf"', 'data-recbeats="1"', 'data-recziel="1:1"', 'data-recziel="2:4"')],
+  ['strudel-head', 'record length chips, REC and the target row into the loop decks (one row of four tracks plus the deck switch)', () => enthaelt('index.html', 'id="rec-knopf"', 'data-recbeats="1"', 'data-nachdeck', 'data-recziel="1:1"', 'data-recziel="1:4"')],
   ['bands', 'track bands (automation lanes) of a stream', () => {
     enthaelt('strudel_module.js', 'class="spurbaender"', 'bindeSpurbandZeile');
     enthaelt('track_tape_view.js', 'export function bindeSpurbandZeile', 'export function bindeSpurbaender');

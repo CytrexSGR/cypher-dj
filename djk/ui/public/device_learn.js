@@ -10,7 +10,7 @@ const MELDUNG = {
   belegt: (f) => [`CC${f.nr} ch${f.kanal} already drives a knob of the base mapping; nothing changed`, true],
   hand_in: (f) => [String(f.text ?? ''), true],
   abgelaufen: (f) => [`Learn timed out for ${f.pfad}`, true],
-  abgelehnt: (f) => [`The core refused the learn table (${f.grund}); the previous table is kept`, true],
+  abgelehnt: (f) => f.grund === 'lernen_makro_auf_knopf' ? [f.text || 'That knob drives a controller macro; delete the macro first, then learn it', true] : [`The core refused the learn table (${f.grund}); the previous table is kept`, true],
   ohne_antwort: () => ['Learn table saved; the core did not answer yet, it loads it at its next start', true],
 };
 

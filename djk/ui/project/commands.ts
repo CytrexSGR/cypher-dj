@@ -37,6 +37,7 @@ import { TRACKER } from './commands_tracker.ts';
 import { LOOPDECK } from './commands_loopdeck.ts';
 import { SESSION } from './commands_session.ts';
 import { CONTAINER } from './commands_container.ts';
+import { MASCHINE, pruefeMaschinenZeilen } from './commands_machine.ts';
 import { AUDIO_NOTEN } from './commands_audio_notes.ts';
 import { JAM } from './commands_jam.ts';
 import { KOMMENTAR } from './commands_kommentar.ts';
@@ -47,7 +48,8 @@ export type {
 } from './commands_helpers.ts';
 export { PRO_BEFEHL } from './commands_helpers.ts';
 
-mergeTabellen(PRO_BEFEHL, SPUR, CLIP, GRUPPE, INSERT, AUTO, TRANSPORT, SZENEN, TRACKER, LOOPDECK, CONTAINER, SESSION, AUDIO_NOTEN, JAM, KOMMENTAR, SCHEIBEN);
+mergeTabellen(PRO_BEFEHL, SPUR, CLIP, GRUPPE, INSERT, AUTO, TRANSPORT, SZENEN, TRACKER,
+  LOOPDECK, CONTAINER, MASCHINE, SESSION, AUDIO_NOTEN, JAM, KOMMENTAR, SCHEIBEN);
 export const BEFEHL_NAMEN: readonly string[] = Object.keys(PRO_BEFEHL);
 
 // Ein eingefrorener Wirt-Spur-Klang gilt nur zu genau den Noten, dem Gerät und dem Tempo, mit denen er entstanden ist
@@ -516,17 +518,19 @@ export function pruefeGrenzen(entwurf: Projekt, o: { transienten?: TransientenQu
 // o.transienten (Slice 4, D9): dieselbe Transienten-Quelle wie uebersetze, damit die Zählung der BEATS-Einheiten hier und dort gleich ist;
 // ohne gilt Raster 1/16.
 export function fuehreListeAus(projekt: Projekt, befehle: unknown[],
-  o: { voll?: boolean; quelle?: Herkunft; transienten?: TransientenQuelle; graphArt?: Kontext['graphArt']; kitDa?: Kontext['kitDa'];
+  o: { voll?: boolean; quelle?: Herkunft; transienten?: TransientenQuelle; graphArt?: Kontext['graphArt'];
+    rastend?: Kontext['rastend']; kitDa?: Kontext['kitDa'];
     presetLies?: Kontext['presetLies']; surgeBereich?: Kontext['surgeBereich']; surgeIst?: Kontext['surgeIst'];
     surgeFilter1An?: Kontext['surgeFilter1An']; surgePatchDa?: Kontext['surgePatchDa']; pluginDa?: Kontext['pluginDa'];
     pluginIndex?: Kontext['pluginIndex']; musterUebersetze?: Kontext['musterUebersetze']; kitKlaenge?: Kontext['kitKlaenge'];
     bkRegler?: Kontext['bkRegler']; musterMeldung?: Kontext['musterMeldung']; clipMeldung?: Kontext['clipMeldung'];
-    geraetFx?: GeraetFxFn; steckfeldVon?: Kontext['steckfeldVon'];
+    geraetFx?: GeraetFxFn; steckfeldVon?: Kontext['steckfeldVon']; graphKnoten?: Kontext['graphKnoten'];
     ordner?: Kontext['ordner'] } = {}): BefehlErgebnis {
   if (!Array.isArray(befehle) || befehle.length === 0) ab('argument_ungueltig', 'befehle: nicht leere Liste erwartet');
   if (!o.voll && befehle.every((b) => istLeicht(projekt, b))) return fuehreLeichtAus(projekt, befehle);
   const entwurf = (o.voll ? null : notenEntwurf(projekt, befehle)) ?? structuredClone(projekt);
-  const ctx: Kontext = { quelle: o.quelle ?? 'andreas', ...(o.graphArt ? { graphArt: o.graphArt } : {}), ...(o.kitDa ? { kitDa: o.kitDa } : {}),
+  const ctx: Kontext = { quelle: o.quelle ?? 'andreas', ...(o.graphArt ? { graphArt: o.graphArt } : {}),
+    ...(o.rastend ? { rastend: o.rastend } : {}), ...(o.kitDa ? { kitDa: o.kitDa } : {}),
     ...(o.presetLies ? { presetLies: o.presetLies } : {}), ...(o.surgeBereich ? { surgeBereich: o.surgeBereich } : {}),
     ...(o.surgeIst ? { surgeIst: o.surgeIst } : {}),
     ...(o.surgeFilter1An ? { surgeFilter1An: o.surgeFilter1An } : {}), ...(o.surgePatchDa ? { surgePatchDa: o.surgePatchDa } : {}),
@@ -534,14 +538,17 @@ export function fuehreListeAus(projekt: Projekt, befehle: unknown[],
     ...(o.musterUebersetze ? { musterUebersetze: o.musterUebersetze } : {}), ...(o.kitKlaenge ? { kitKlaenge: o.kitKlaenge } : {}),
     ...(o.bkRegler ? { bkRegler: o.bkRegler } : {}),
     ...(o.musterMeldung ? { musterMeldung: o.musterMeldung } : {}), ...(o.clipMeldung ? { clipMeldung: o.clipMeldung } : {}),
-    ...(o.steckfeldVon ? { steckfeldVon: o.steckfeldVon } : {}),
+    ...(o.steckfeldVon ? { steckfeldVon: o.steckfeldVon } : {}), ...(o.graphKnoten ? { graphKnoten: o.graphKnoten } : {}),
     ...(o.ordner ? { ordner: o.ordner } : {}) };
   const hinweise: LaneHinweis[] = [];
+  ctx.maschinenZeilen = new Map();                         // groove machines: the rows the list touches are checked once, against the final draft
   befehle.forEach((b, i) => {
+    ctx.befehlIndex = i;
     const vorher = hatLaneRuhewerte(entwurf) ? laneRuhewerte(entwurf) : null;
     try { wendeAn(entwurf, b, ctx); } catch (e) { if (e instanceof BefehlFehler) e.index = i; throw e; }
     hinweise.push(...laneHinweise(vorher, entwurf, i));
   });
+  pruefeMaschinenZeilen(entwurf, ctx);
   pruefeGrenzen(entwurf, o);
   // a role lane of the effect commands would replace a lane the track holds (the playback lets the role lane win): refuse what the list newly creates
   const kollision = fxKollisionen(entwurf, o.geraetFx);

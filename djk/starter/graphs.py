@@ -98,6 +98,19 @@ def installiere_proben(ziel: Path) -> list[str]:
     return neu
 
 
+PHOENIX_ORDNER = Path(__file__).resolve().parents[1] / "instruments" / "modular_dsp" / "phoenix"
+
+
+def installiere_phoenix(ziel: Path) -> list[str]:
+    """Copies every shipped Phoenix partial file (instruments/modular_dsp/phoenix/*.phx) into <ziel>/samples when absent;
+    returns the names written. An existing file is kept whatever it contains."""
+    neu: list[str] = []
+    for q in sorted(PHOENIX_ORDNER.glob("*.phx")):
+        if schreibe_wenn_fehlt(q.read_bytes(), ziel / "samples" / q.name):
+            neu.append(q.name)
+    return neu
+
+
 VCSL_BAUER = Path(__file__).resolve().parents[1] / "instruments" / "modular_dsp" / "build_vcsl_samples.py"
 VCSL_MANIFEST = VCSL_BAUER.parent / "vcsl" / "packs.json"
 

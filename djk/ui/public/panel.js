@@ -435,6 +435,7 @@ export function baueFrontplatte(host, opt) {
   const bauer = bauerBauen({   // the control builders live in panel_bauer.js; what they assign here goes through the setters
     d, opt, host, regler, adapter, parameter, k, alle, zeiger, el, jetzt, lernAn, modKnoepfe, modSchleife, zeige, gesperrtP, setze, fertig, halte, besetzt, fein, fremder, tippErkennung, ziehbar, beschrifte, glyphe, aria, lernHaken, skala, K_B, K_H, K_RAND, pfadVon, echterWert, kurve, aufraeumen, alleSeiteId, zellenVonId, titelVon, namenVon, parameterVon, SKALA_STRICHE, bogenPfad, KNOB_START, KNOB_BOGEN, knobWinkel, punkt, wertText, vorgabeK, schalterAn, STEHEN_MS, REGLER_FEIN, TIPP_PX, vorgabeXY, tastenSchritt, HEBEL_GRENZEN, hebelWeg, hebelBereich, WIE_BEI_REGLERN, feldZone, STIFT_N, stiftWert, stiftSatz, stiftGroesse, STIFT_ZIEH_PX, stiftRunde, STIFT_KLICK, STIFT_RAD, RAD_MS, KABEL_FARBEN,
     seite: () => seite, setzeMatrixKabel: (f) => { matrixKabel = f; }, setzeKabelSeite: (f) => { kabelSeite = f; }, kabelSeite: () => kabelSeite(),
+    kabelSchluessel: `cdj.panel.kabel.${panel.geraet?.graph ?? panel.title ?? ''}`,   // localStorage key of the CABLES toggle, one per device
   });
 
   host.replaceChildren();

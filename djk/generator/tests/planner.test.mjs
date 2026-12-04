@@ -341,3 +341,47 @@ test('setzeTaktart growing the bar: no silent gap when the new bar line lies bey
     assert.ok(k.at(-1)[5] >= von + 2 * neu);
   }
 });
+
+// Strudel common bar task 2: setzeAuf starts a pattern exactly at the landing beat or reports missed (null)
+test('setzeAuf: exact landing beat replaces the window already sent like setze', () => {
+  const w = welt();
+  w.p.setze(m('s("bd*4")'), -Infinity);
+  w.p.takt(2);                                   // Beat 8: sends [12, 20)
+  w.bundles.length = 0;
+  const nr = w.p.nr;
+  assert.equal(w.p.setzeAuf(m('s("hh*2")'), 10.3, 0, 16), 16);
+  assert.equal(w.p.nr, nr + 1);
+  const f = w.fenster();
+  assert.equal(f[0].ab, 16);
+  assert.equal(f.at(-1).bis, 20);
+  assert.deepEqual(f.flatMap((x) => x.evs.map((e) => [e.beat, e.note, e.muster])), [[16, 1, nr + 1], [18, 1, nr + 1]]);
+});
+
+test('setzeAuf: a landing beat closer than 0.25 beat or past is missed and changes nothing', () => {
+  const w = welt();
+  w.p.setze(m('s("bd*4")'), -Infinity);
+  w.p.takt(2);
+  w.bundles.length = 0;
+  const vorher = { nr: w.p.nr, plan: w.p.plan.slice(), horizont: w.p.horizont };
+  for (const jetzt of [15.8, 17, 16]) {
+    assert.equal(w.p.setzeAuf(m('s("hh*2")'), jetzt, 0, 16), null, `now ${jetzt}`);
+  }
+  assert.equal(w.p.setzeAuf(m('s("hh*2")'), -Infinity, 0, 16), null);
+  assert.equal(w.bundles.length, 0);
+  assert.equal(w.p.nr, vorher.nr);
+  assert.deepEqual(w.p.plan, vorher.plan);
+  assert.equal(w.p.horizont, vorher.horizont);
+  assert.equal(w.p.setzeAuf(m('s("hh*2")'), 15.75, 0, 16), 16);   // exactly 0.25 beat away still lands
+});
+
+test('setzeAuf on an empty plan is silent before the landing beat; a later setze drops it', () => {
+  const w = welt();
+  assert.equal(w.p.setzeAuf(m('s("bd*4")'), 9, 0, 24), 24);
+  w.p.takt(2);                                   // Beat 8: [12, 20)
+  w.p.takt(3);                                   // [16, 24)
+  w.p.takt(4);                                   // [20, 28)
+  const evs = w.fenster().flatMap((x) => x.evs.map((e) => e.beat));
+  assert.ok(evs.length > 0 && evs.every((b) => b >= 24), JSON.stringify(evs));
+  assert.equal(w.p.setze(m('s("hh*2")'), 10.3), 12);   // a second PLAY replaces the group entry at 24 as today
+  assert.deepEqual(w.p.plan.map((p) => p.ab), [12]);
+});

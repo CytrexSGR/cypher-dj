@@ -12,7 +12,9 @@ import { ablageOrdner } from '../ui/paths.ts';
 import { kompiliere } from './src/compile.mjs';
 import { ladeKits } from './src/kit.mjs';
 import { Planer, WECHSEL_ABSTAND } from './src/planner.mjs';
-import { schreibeStatus, leseVersatz } from './src/pattern_state.mjs';
+import { schreibeStatus, schreibeLebt, leseVersatz } from './src/pattern_state.mjs';
+import { leseLandung } from './src/group_storage.mjs';
+import { entscheide, ankerBeat, standNach, standVerpasst } from './src/landung.mjs';
 import { NeustartRegel } from './src/generation.mjs';
 import { leseTaktart, TAKTART_DATEI } from './src/taktart_file.mjs';
 import { leseHarmonie, HARMONIE_DATEI } from './src/harmonie_file.mjs';
@@ -64,6 +66,15 @@ const neustartRegel = new NeustartRegel();   // S17: announce once per kern gene
 let id = BigInt(Date.now()) * 1000n;
 const stromMelden = () => sende(kodiere('/erz/strom', 'hsis', [++id, 'erzeuger', STROM, KIT_ZIEL]));
 
+// Heartbeat once per bar and every LEBT_TAKT_MS between the bars (same file and fields as StromLauf.lebt). The page server accepts a
+// heartbeat up to 6 s old (ui/server.ts LEBT_FRIST_MS); a bar can be longer (4/4 at 30 BPM = 8 s, 7/4 at 60 BPM = 7 s).
+const LEBT_TAKT_MS = 2000;
+// The page server names the target of the stream from it.
+// A failed write is logged and never stops the stream; nothing in the timing path waits for it (one small synchronous write after the bar was sent).
+const lebt = () => {
+  try { schreibeLebt(path.dirname(opt.muster), { strom: STROM, ziel: KIT_ZIEL }); } catch (e) { log(`lebt.json: ${e.message}`); }
+};
+
 let wecker = null;
 function wecke() {  // kurz vor dem Taktanfang: die nächsten zwei Takte ersetzen
   if (!uhr) return;
@@ -87,6 +98,7 @@ function wecke() {  // kurz vor dem Taktanfang: die nächsten zwei Takte ersetze
   if (unbekannt.size) log(`im Kit ${opt.kit} unbekannt: ${[...unbekannt].join(', ')}`);
   felderMelden();
   harmonieMelden();
+  lebt();
   clearTimeout(wecker);
   wecker = setTimeout(wecke, Math.max(5, msBisBeat(planer.proTakt * (n + 1) - WECHSEL_ABSTAND)));
 }
@@ -133,25 +145,35 @@ function harmonieLesen() {
   planer.setzeLane(neu, uhr ? beatJetzt() : -Infinity);
 }
 
-function musterLesen() {
+function musterLesen(erstes = false) {   // erstes: the read from the first /uhr after start (a stored landing beat is stale then)
   let text;
   try {
     text = fs.readFileSync(opt.muster, 'utf8');
   } catch {
     return;  // noch kein Muster: Stille
   }
+  const landung = leseLandung(path.dirname(opt.muster));
+  const art = entscheide({ landung, erstesLesen: erstes, nr: planer.nr });
+  if (art === 'ignorieren') return;   // restore after a missed group landing: the pattern that plays stays
   const jetztB = uhr ? beatJetzt() : -Infinity;
   const vorab = planer.abFuer(jetztB);
   const versatz = leseVersatz(path.dirname(opt.muster));   // task 5.1; the anchor stays the switch bar (inner time + .late)
-  const r = kompiliere(text, { anker: (Number.isFinite(vorab) ? vorab / planer.proTakt : 0) - versatz });
+  const anker = ankerBeat({ art, zielBeat: landung?.ziel_beat, vorab });
+  const r = kompiliere(text, { anker: (Number.isFinite(anker) ? anker / planer.proTakt : 0) - versatz });
   if (r.fehler) {
     log(`${opt.muster}: ${r.fehler} (das alte Muster bleibt)`);
     status(letzterStand = { ...letzterStand, nr: planer.nr, ab_beat: null, fehler: r.fehler });  // altes Muster bleibt: sein taub auch
     return;
   }
-  const ab = planer.setze(r.muster, jetztB, versatz);
+  // the landing check reads the clock again AFTER the synchronous compile, so the compile time counts against the reserve
+  const jetztZiel = art === 'ziel' ? (uhr ? beatJetzt() : -Infinity) : jetztB;
+  const ab = art === 'ziel' ? planer.setzeAuf(r.muster, jetztZiel, versatz, landung.ziel_beat) : planer.setze(r.muster, jetztB, versatz);
+  if (ab === null) {   // group landing beat too close or past: the old pattern stays
+    log(`pattern for group ${landung.gruppe} missed beat ${landung.ziel_beat} (now ${jetztZiel}): the old pattern stays`);
+    return status(letzterStand = standVerpasst(letzterStand, { ...landung, beat: jetztZiel }));
+  }
   log(`Muster ${planer.nr} gilt ab Beat ${ab}`);
-  status(letzterStand = { nr: planer.nr, ab_beat: Number.isFinite(ab) ? ab : null, fehler: null, taub: [], taub_muster: null });
+  status(letzterStand = standNach(art, landung, planer.nr, ab));
 }
 
 // Plan 2 T6: status.json neben dem Muster (ab welchem Beat es gilt), für das Feld der Seite. Ohne Schreibrecht läuft der
@@ -174,8 +196,9 @@ sock.on('message', (buf) => {
     uhr = { mono_ns: m.werte[1], beat: m.werte[2], bpm: m.werte[3] };
     if (erste) {
       stromMelden();
-      musterLesen();
+      musterLesen(true);
       wecke();
+      setInterval(lebt, LEBT_TAKT_MS).unref();   // only after the first /uhr: before it the process names no target
     }
   } else if (m.adresse === '/k/willkommen') {
     neustartRegel.willkommen(m.werte[1]);

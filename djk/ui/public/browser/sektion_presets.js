@@ -1,6 +1,7 @@
 // PRESETS (browser plan 2, task 11): the real preset panel (public/presets.js) in the browser column, with PREVIEW, EXPORT and a star on every row,
 // IMPORT PRESET, and the save form folded behind SAVE AS PRESET. Routes of the sibling plan answer 404 in older builds: that disables only the key.
 import { baueAbschnitt } from './abschnitt.js';
+import { bestaetige } from '../dock/bestaetigen.js';
 import { PresetPanel, registerId } from '../presets.js';
 import { FAVORITEN_SLUG } from '../usage.js';
 import { postenVonPreset } from '../collections.js';
@@ -31,6 +32,16 @@ export async function vorschau(host, id) {
   if (r.status === 404 && !(r.j?.grund ?? r.j?.fehler)) return { status: 'nicht_da' };   // only a missing route; an unknown preset has a code
   if (!ok2(r) || r.j?.ok === false) { const text = FEHLER(r); host.melde(text, true); return { status: 'fehler', text }; }
   return { status: 'ok', aus_cache: r.j?.aus_cache === true };
+}
+/** The preset ids in the favourites collection. A store that never had a star has no such collection: the list says so, and the collection is not asked for
+ *  (its 404 showed up as a console error at every load). A list that cannot be read falls back to asking for the collection itself. */
+export async function ladeFavoritenIds(host) {
+  const liste = await host.holeGet('/kollektionen');
+  if (liste.status === 200 && Array.isArray(liste.j) && !liste.j.some((k) => k?.slug === FAVORITEN_SLUG)) return new Set();
+  const r = await host.holeGet(`/kollektionen/${FAVORITEN_SLUG}`);
+  const ids = new Set();
+  for (const p of r.status === 200 ? (r.j?.posten ?? []) : []) if (p?.art === 'preset' && typeof p.id === 'string') ids.add(p.id);
+  return ids;
 }
 export async function setzeStern(host, id, an) {
   const posten = { art: 'preset', id };
@@ -77,7 +88,7 @@ export function bauePresetsAbschnitt(host) {
   const senden = async (pfad, daten) => { const r = await host.holeJson(pfad, daten); return { code: r.status, j: r.j ?? {} }; };
   const panel = new PresetPanel(wurzel, {
     ...prod, holen, senden, speichernFalten: true,
-    bestaetige: (t) => globalThis.confirm?.(t) ?? false, frage: (t, v) => globalThis.prompt?.(t, v) ?? null,
+    bestaetige: (t) => bestaetige(t, { ok: 'OK' }), frage: (t, v) => globalThis.prompt?.(t, v) ?? null,
     zeilenZusatz: (e, id) => { const rid = registerId(id) ?? id; return presetZusatzHtml(e, rid, sterne.has(rid), nicht, rendert.has(rid)); },
   });
   const kopf = el('div', 'b-aktionen'), datei = el('input'), importKnopf = el('button', 'b-taste', 'IMPORT PRESET');
@@ -96,9 +107,9 @@ export function bauePresetsAbschnitt(host) {
   kopf.append(importKnopf, datei);
 
   async function ladeSterne() {
-    const r = await host.holeGet(`/kollektionen/${FAVORITEN_SLUG}`);
+    const ids = await ladeFavoritenIds(host);
     sterne.clear();
-    for (const p of r.status === 200 ? (r.j?.posten ?? []) : []) if (p?.art === 'preset' && typeof p.id === 'string') sterne.add(p.id);
+    for (const id of ids) sterne.add(id);
   }
   wurzel.addEventListener('click', async (ev) => {
     const b = ev.target?.closest?.('[data-preset-aktion]');

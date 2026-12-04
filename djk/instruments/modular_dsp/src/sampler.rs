@@ -821,19 +821,19 @@ impl std::fmt::Debug for Karte {
 }
 
 /// Name rule of the kit (`kit.cpp:11-12`: `[A-Za-z0-9_.-]`, no `/`, suffix `.f32`, length 5..64 including the suffix) plus
-/// the explicit rejection of any `..` substring (C9).
-fn name_pruefen(name: &str) -> Result<(), &'static str> {
+/// the explicit rejection of any `..` substring (C9). `endung` is the suffix (`.f32`; `.phx` for Phoenix partial files).
+fn name_pruefen(name: &str, endung: &str) -> Result<(), String> {
     if !(5..=64).contains(&name.len()) {
-        return Err("name length must be 5..64 including .f32");
+        return Err(format!("name length must be 5..64 including {endung}"));
     }
-    if !name.ends_with(".f32") {
-        return Err("name must end in .f32");
+    if !name.ends_with(endung) {
+        return Err(format!("name must end in {endung}"));
     }
     if name.contains("..") {
-        return Err("name must not contain ..");
+        return Err("name must not contain ..".to_string());
     }
     if !name.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'.' | b'-')) {
-        return Err("name may only contain A-Z a-z 0-9 _ . -");
+        return Err("name may only contain A-Z a-z 0-9 _ . -".to_string());
     }
     Ok(())
 }
@@ -841,8 +841,13 @@ fn name_pruefen(name: &str) -> Result<(), &'static str> {
 /// Open `wurzel/name` after the name rules; the target (links are followed) must be a regular file. Returns the open handle
 /// and the size read from it.
 fn oeffne_regulaer(wurzel: &Path, name: &str, knoten: &str) -> Result<(std::fs::File, u64), Fehler> {
+    oeffne_regulaer_endung(wurzel, name, knoten, ".f32")
+}
+
+/// `oeffne_regulaer` with another file suffix (the Phoenix loader asks for `.phx`).
+pub(crate) fn oeffne_regulaer_endung(wurzel: &Path, name: &str, knoten: &str, endung: &str) -> Result<(std::fs::File, u64), Fehler> {
     let fehler = |g: String| Fehler::Datei { knoten: knoten.to_string(), grund: format!("{name}: {g}") };
-    name_pruefen(name).map_err(|g| fehler(g.to_string()))?;
+    name_pruefen(name, endung).map_err(fehler)?;
     let pfad = wurzel.join(name);
     // `metadata` follows links: a fifo or device behind a link is refused before `open` could block on it
     let vorab = std::fs::metadata(&pfad).map_err(|e| fehler(format!("not readable: {e}")))?;

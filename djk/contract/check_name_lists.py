@@ -479,6 +479,32 @@ def pult_pfade(d: dict) -> list[str]:
     return [p for p in aus if p.split("/", 2)[-1] not in KERN_NUR]
 
 
+def kanten_soll(d: dict) -> list[str]:
+    """The console topology derived from the name lists alone (independent of the `kanten` section): every container reaches master and each bus
+    over its target switch, feeds each send path, and can be pre-listened to cue; every bus reaches master, feeds each send path and cue;
+    every send path reaches master."""
+    aus = []
+    for c in d["container"]:
+        aus += [f"{c['id']}>{z}:signal" for z in [d["master"], *d["busse"]]]
+        aus += [f"{c['id']}>{f}:send" for f in d["sends"]] + [f"{c['id']}>{d['cue']}:signal"]
+    for b in d["busse"]:
+        aus += [f"{b}>{d['master']}:signal", f"{b}>{d['cue']}:signal"] + [f"{b}>{f}:send" for f in d["sends"]]
+    aus += [f"{f}>{d['master']}:signal" for f in d["sends"]]
+    return aus
+
+
+def _pruefe_kanten(q: Quelle, befunde: list[str]) -> None:
+    """pult.json `kanten` (the topology of the graph view) against the name lists: the same edge set, and every carrying row exists."""
+    d = _pult(q)
+    liste = erzeuge_pult.kanten_liste(d)
+    _diff(befunde, "Kanten=Namenslisten", sorted(kanten_soll(d)), sorted(f"{k['von']}>{k['nach']}:{k['art']}" for k in liste),
+          "K01 pult.json kanten")
+    zeilen = set(pult_pfade(d))
+    for k in liste:
+        if "zeile" in k and k["zeile"] not in zeilen:
+            befunde.append(f"Kanten: {k['von']} -> {k['nach']} names the row {k['zeile']}, which pult.json does not describe")
+
+
 def ist_alias(d: dict, name: str) -> bool:
     """`erz/<n>/<suffix>` with n in alias_stroeme and suffix in alias_suffixe (`bk/<k>` for k in 1..bk_n): a row of the page server's alias layer
     (`alias: true` in pult.json). The core has no such row, so the Attrappe does not carry it; the pages and the controller maps address it."""
@@ -815,7 +841,7 @@ def _pruefe_spur_bk_regler(q: Quelle, befunde: list[str]) -> None:
             befunde.append(f"Spur-bk-Regler: R06 hand_bedienung.PFAD lehnt {name} ab")
         if not re.fullmatch(schema, name):
             befunde.append(f"Spur-bk-Regler: R07 defs.schema.json regler_pfad lehnt {name} ab")
-    for falsch in ("spur/0/bk/1", "spur/17/bk/1", "spur/1/bk/0", "spur/1/bk/65", "spur/1/bk/01", "spur/1/bk/1x", "spur/32/bk/1"):   # no pattern too wide
+    for falsch in ("spur/0/bk/1", "spur/33/bk/1", "spur/1/bk/0", "spur/1/bk/65", "spur/1/bk/01", "spur/1/bk/1x", "spur/32/bk/65", "spur/033/bk/1"):   # no pattern too wide
         if pfad.search(falsch):
             befunde.append(f"Spur-bk-Regler: R06 hand_bedienung.PFAD nimmt {falsch} an")
         if re.fullmatch(schema, falsch):
@@ -885,6 +911,7 @@ def pruefe_roh(q: Quelle) -> list[str]:
         _pruefe_regler(q, befunde)
         _pruefe_spur_regler(q, befunde)   # D1 K1
         _pruefe_routing_regler(q, befunde)   # 1.10 Slice 1
+        _pruefe_kanten(q, befunde)   # wave 4: topology of the graph view
         _pruefe_bk_regler(q, befunde)     # S5r, container core V6 (also the controls.cpp markers)
         _pruefe_alias_und_kanal(q, befunde)   # container core V6
         _pruefe_spur_bk_regler(q, befunde)   # controller targets spur/<slot>/bk/<k>

@@ -1,0 +1,404 @@
+// Groove machines S3: the unroller, timing part (spec 3.5, plan S3). Pure functions: a row of machine cells (one per track) becomes the C1 pass
+// streams of the playback file. The core only plays these lists; no condition logic lives there.
+// Positions are computed in cell beats and divided by tempo_faktor at the end. S6: trig conditions (bed), chance per pass, K and the f / l variants
+// are evaluated here, per pass of the stream: einlauf = pass index 0, schleife[j] = pass index j + 1 (launch pass number = index + 1).
+import type { Maschine, MaschinenZelle, Note } from './model.ts';
+import { MZ_LISTE_MAX, MZ_SCHLEIFE_MAX, MZ_STROM_MAX, RB_PARAMETER } from './model_types.ts';
+import { laneWert } from './lane.ts';
+import { mzBahnenPruefung } from './envelope.ts';
+import { euklidMuster } from './machine_euklid.ts';
+import { artVonTyp, type SpurArt } from './machine_kind.ts';
+
+/** [beat, ton, vel, art] or with knob triples [[k, w, rel], ...] (art 1 only); art 1 on, 0 off, 2 late off (after the note-ons of its sample) */
+export type MEreignis = [number, number, number, number] | [number, number, number, number, [number, number, number][]];
+export interface MPass { n: MEreignis[]; f?: MEreignis[]; l?: MEreignis[] }
+export interface Strom { pass_beats: number; regler?: [number, number][]; einlauf: MPass; schleife: MPass[] }
+export interface MaschinenInfo {
+  /** the latched bk knob indices (0..63) of the track at this index of the row */
+  rastend: (spurIndex: number) => Set<number>;
+  /** optional names for the refusal texts: the slot (1..16) of the row and the track names */
+  slot?: number; spurNamen?: string[];
+  /** the id of the machine group: chance draws are seeded from stable content (machine, track position, slot, beat, pitch, pass), not from cell or note ids */
+  maschineId?: string;
+  /** the kind of each track of the row (absent: from the machine type, see machine_kind.ts) */
+  arten?: SpurArt[];
+}
+/** the kind of the track at `i`: the caller's kinds, else the old rule of the machine type */
+const artBei = (m: Maschine, info: MaschinenInfo, i: number): SpurArt => info.arten?.[i] ?? artVonTyp(m);
+export interface MFund { grund: string; text: string }
+export class MaschinenFehler extends Error {
+  grund: string; text: string;
+  constructor(grund: string, text: string) { super(text); this.grund = grund; this.text = text; }
+}
+
+// the 17 retrig rates of the build file 7.6: hits per beat group, index 0 = 1/1 ... 16 = 1/80 (interval 4 / D beats)
+export const RETRIG_D: readonly number[] = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64, 80];
+const EPS = 1e-9;
+const rund = (x: number): number => Math.round(x * 1e9) / 1e9;
+
+/** a hit of a pass: beat and laenge in core beats, sperr = lock values [knob 0..63, absolute 0..1] */
+export interface THit { beat: number; laenge: number; ton: number; vel: number; sperr?: [number, number][] }
+export interface TPass { n: THit[]; f?: THit[]; l?: THit[] }
+export interface TrefferStrom { pass_beats: number; regler?: Record<string, number>; einlauf: TPass; schleife: TPass[] }
+interface Treffer { start: number; ende: number; ton: number; vel: number; sperr: [number, number, number][] }
+
+function reglerAbbildung(art: SpurArt, m: Maschine, z: MaschinenZelle): [number, number][] | undefined {
+  if (m.perform || !z.regler) return undefined;
+  const out: [number, number][] = [];
+  for (const [k, w] of Object.entries(z.regler)) {
+    const i = art === 'rb' ? RB_PARAMETER.indexOf(k) : /^k([1-9]\d?)$/.test(k) ? Number(k.slice(1)) - 1 : -1;
+    if (i >= 0 && i < 64 && typeof w === 'number') out.push([i, w]);
+  }
+  out.sort((a, b) => a[0] - b[0]);
+  return out.length > 0 ? out : undefined;
+}
+
+// the lock lanes of a cell: knob index -> lane points; the refusal of a lane that cannot act
+function sperrBahnen(art: SpurArt, m: Maschine, z: MaschinenZelle, latched: Set<number>,
+  name: string, slot: string): Map<number, { ziel: string; punkte: { beat: number; wert: number }[] }> {
+  const out = new Map<number, { ziel: string; punkte: { beat: number; wert: number }[] }>();
+  const f = mzBahnenPruefung(z.huellkurven);   // absolute 0..1 lanes on geraet.k<n> only (the model refuses the rest, this guards a stored cell)
+  if (f) throw new MaschinenFehler(f.grund, `${name}${slot}: ${f.text}`);
+  for (const h of z.huellkurven ?? []) {
+    const mt = /^geraet\.k([1-9]\d?)$/.exec(h.ziel);
+    const i = mt ? Number(mt[1]) - 1 : -1;
+    if (art !== 'bk' || i < 0 || i > 63 || !latched.has(i)) {
+      throw new MaschinenFehler('huellkurve_ziel',
+        `${name}${slot}: ${h.ziel} is not a latched knob of this machine track `
+        + `(a lock lane needs a latched k1..k64 on ${(m.typ as string) === 'frei' ? 'a Cypher Modular track' : 'a takt16'})`);
+    }
+    out.set(i, { ziel: h.ziel, punkte: h.punkte });
+  }
+  return out;
+}
+
+/** the pitches whose row has a euclid pattern: the row's own notes of these pitches are ignored (and feed neither K nor the conditions) */
+const euklidTonMenge = (z: MaschinenZelle): Set<number> => {
+  const out = new Set<number>();
+  for (const [key, zeile] of Object.entries(z.zeilen ?? {})) if (zeile.euklid) out.add(Number(key));
+  return out;
+};
+
+interface Vorbereitet {
+  z: MaschinenZelle; name: string; slot: string; quellen: Note[]; kit: [number, number][] | undefined;
+  /** the stable part of the chance seed: machine, track position in the machine, slot (the note adds beat and pitch, the pass adds its index) */
+  samen: string;
+  /** the C1 event list of one pass from the notes `erlaubt` lets through (sorted, positions already divided by tempo_faktor) */
+  baue: (erlaubt: (n: Note) => boolean) => MEreignis[];
+  /** the hit list of one pass from the notes `erlaubt` lets through (sorted by start, core beats, ende not clipped to the pass end;
+   *  Cypher Modular track cut at the next start) */
+  treffer: (erlaubt: (n: Note) => boolean) => THit[];
+}
+
+function vorbereiten(m: Maschine, z: MaschinenZelle, spurIndex: number, info: MaschinenInfo): Vorbereitet {
+  const name = info.spurNamen?.[spurIndex] ?? `track ${spurIndex + 1}`;
+  const slot = info.slot !== undefined ? ` slot ${info.slot}` : '';
+  const tf = z.tempo_faktor ?? 1;
+  const L = z.laenge_beats;                              // cell beats of one pass
+  const swing = z.swing ?? m.swing ?? 50;
+  const art = artBei(m, info, spurIndex);
+  const bahnen = sperrBahnen(art, m, z, info.rastend(spurIndex), name, slot);
+  if (bahnen.size > 16) throw new MaschinenFehler('huellkurve_ziel', `${name}${slot}: at most 16 lock lanes per cell`);
+  const sperr = (beat: number): [number, number, number][] => {
+    const out: [number, number, number][] = [];
+    for (const [k, b] of [...bahnen.entries()].sort((a, c) => a[0] - c[0])) {
+      out.push([k, rund(Math.min(1, Math.max(0, laneWert(b.punkte as never, beat, b.ziel)))), 0]);
+    }
+    return out;
+  };
+  const verschiebung = (beat: number): number => (Math.floor(beat * 4 + EPS) % 2 === 1 ? 0.25 * (2 * swing / 100 - 1) : 0);
+
+  // the sounding notes: the row's own, or the euclid hits of the row (the row's own notes are then ignored)
+  const quellen: Note[] = [];
+  const euklidTon = euklidTonMenge(z);
+  for (const n of z.noten) if (!euklidTon.has(n.ton)) quellen.push(n);
+  for (const ton of [...euklidTon].sort((a, b) => a - b)) {
+    const e = z.zeilen![String(ton)].euklid!;
+    const erste = z.noten.find((n) => n.ton === ton);
+    const muster = euklidMuster(e, Math.round(L * 4));
+    muster.forEach((an, i) => {
+      if (an) quellen.push({ id: `e${ton}.${i}`, beat: i / 4, laenge: erste?.laenge ?? 0.25, ton, vel: erste?.vel ?? 100 });
+    });
+  }
+
+  // hits: wdh and retrig split a note; swing, then versatz; hits behind the pass end are dropped
+  const trefferZelle = (erlaubt: (n: Note) => boolean): Treffer[] => {
+  const treffer: Treffer[] = [];
+  let zahl = 0;                                          // the hits of this pass so far (two events each); counted BEFORE a note is expanded
+  const zaehle = (anzahl: number, basis: number, interval: number): void => {
+    zahl += Math.min(anzahl, Math.max(0, Math.ceil((L - EPS - basis) / interval)));
+    if (zahl * 2 > MZ_LISTE_MAX)
+      throw new MaschinenFehler('zu_viele_ereignisse', `${name}${slot}: more than ${MZ_LISTE_MAX} events in one pass, at most ${MZ_LISTE_MAX}`);
+  };
+  for (const n of quellen) {
+    if (!erlaubt(n)) continue;
+    if (!(n.beat < L - EPS)) continue;
+    const basis = n.beat + verschiebung(n.beat) + (n.versatz !== undefined ? n.versatz / 100 * 0.25 : 0);
+    let teile: { b: number; nominal: number; laenge: number; vel: number }[];
+    if (n.retrig) {
+      const interval = 4 / RETRIG_D[n.retrig.rate], span = Math.max(0.25, n.laenge);
+      const anzahl = Math.max(1, Math.floor(span / interval + EPS)), vf = n.retrig.vfad / 64;
+      zaehle(anzahl, basis, interval);
+      teile = Array.from({ length: anzahl }, (_, h) => {
+        const t = anzahl > 1 ? h / (anzahl - 1) : 0;
+        const f = vf < 0 ? 1 + vf * t : 1 - vf + vf * t;
+        // a hit never sounds past the end of its own note; one hit is the note itself (vfad only shapes a run of hits)
+        return { b: basis + h * interval, nominal: n.beat + h * interval, laenge: Math.min(interval, span - h * interval),
+          vel: anzahl === 1 ? n.vel : Math.min(127, Math.max(1, Math.round(n.vel * f))) };
+      });
+    } else if (n.wdh !== undefined && n.wdh > 1) {
+      const teil = Math.max(0.25, n.laenge) / n.wdh;
+      zaehle(n.wdh, basis, teil);
+      teile = Array.from({ length: n.wdh }, (_, h) => ({ b: basis + h * teil, nominal: n.beat + h * teil, laenge: teil, vel: n.vel }));
+    } else { zaehle(1, basis, 1); teile = [{ b: basis, nominal: n.beat, laenge: n.laenge, vel: n.vel }]; }
+    for (const t of teile) {
+      const start = Math.max(0, t.b);
+      if (!(start < L - EPS)) continue;
+      treffer.push({ start, ende: start + t.laenge, ton: n.ton, vel: t.vel, sperr: sperr(t.nominal) });
+    }
+  }
+  treffer.sort((a, b) => a.start - b.start);
+  return treffer;
+  };
+  // the hits in core beats (divided by tempo_faktor, rounded); ende is not clipped to the pass end
+  const trefferKern = (erlaubt: (n: Note) => boolean): THit[] => {
+    const t = trefferZelle(erlaubt);
+    // TAKT: one voice per track, a hit ends at the next later start (RB-338 keeps its overlap: the slide)
+    let j = 0;
+    return t.map((h, i) => {
+      let ende = h.ende;
+      if (art === 'bk') {
+        if (j <= i) j = i + 1;
+        while (j < t.length && !(t[j].start > h.start + EPS)) j++;
+        if (j < t.length && ende > t[j].start + EPS) ende = t[j].start;
+      }
+      const out: THit = { beat: rund(h.start / tf), laenge: rund((ende - h.start) / tf), ton: h.ton, vel: h.vel };
+      if (h.sperr.length > 0) out.sperr = h.sperr.map((x): [number, number] => [x[0], x[1]]);
+      return out;
+    });
+  };
+  const baue = (erlaubt: (n: Note) => boolean): MEreignis[] => {
+  const treffer = trefferZelle(erlaubt);
+  // the starts per pitch, ascending (treffer is sorted): "does a hit of this pitch start at this beat" without scanning every hit
+  const startsJeTon = new Map<number, number[]>();
+  for (const t of treffer) { const l = startsJeTon.get(t.ton); if (l) l.push(t.start); else startsJeTon.set(t.ton, [t.start]); }
+  const startetBei = (ton: number, beat: number): boolean => {
+    const l = startsJeTon.get(ton);
+    if (!l) return false;
+    let lo = 0, hi = l.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (l[mid] < beat - EPS) lo = mid + 1; else hi = mid; }   // first start >= beat - EPS
+    return lo < l.length && l[lo] <= beat + EPS;
+  };
+
+  // events: slide and tie (art 2) at the next start inside the pass, or at P when the note reaches into the first note of the next pass
+  const ev: MEreignis[] = [];
+  const ersterStart = treffer.length > 0 ? treffer[0].start : 0;
+  let j = 0;                                             // the next hit whose start lies after the current one (starts only rise, so j only moves forward)
+  for (let i = 0; i < treffer.length; i++) {
+    const t = treffer[i];
+    if (j <= i) j = i + 1;
+    while (j < treffer.length && !(treffer[j].start > t.start + EPS)) j++;
+    const naechster = j < treffer.length ? treffer[j] : undefined;
+    ev.push(t.sperr.length > 0 ? [t.start, t.ton, t.vel, 1, t.sperr] : [t.start, t.ton, t.vel, 1]);
+    // An overlap is a slide (late off, art 2) only on the RB-338 and only into another pitch: there the mono voice glides. On a TAKT track a new
+    // trig cuts the old one (one voice per track), and a late off of the same pitch would end the new note at once; so every other overlap ends the
+    // note with a plain off (art 0) at the next start, before the new note-on.
+    const gleiterAn = (beat: number): boolean => art === 'rb' && !startetBei(t.ton, beat);
+    const gleiterNaht = (): boolean => art === 'rb' && !startetBei(t.ton, ersterStart);
+    if (naechster && t.ende > naechster.start + EPS) {
+      ev.push(gleiterAn(naechster.start) ? [naechster.start, t.ton, 0, 2] : [naechster.start, t.ton, 0, 0]);
+    } else if (!naechster && t.ende > L + ersterStart + EPS) {
+      ev.push(gleiterNaht() ? [L, t.ton, 0, 2] : [L, t.ton, 0, 0]);
+    } else { const o = Math.min(t.ende, L); ev.push([o, t.ton, 0, 0]); }
+  }
+  // Round the positions first, then order: float noise (1.1000000000000001 vs 1.1) must not decide between an off and an on of one beat.
+  // The contract order: by beat, at equal beat art 0, then 1, then 2; else the written order (the sort is stable).
+  const aus = ev.map((e) => { const out = [...e] as MEreignis; out[0] = rund(e[0] / tf); return out; });
+  aus.sort((a, b) => a[0] - b[0] || a[3] - b[3]);
+  return aus;
+  };
+  const samen = `${info.maschineId ?? ''}|${spurIndex}|${info.slot ?? ''}`;
+  return { z, name, slot, quellen, kit: reglerAbbildung(art, m, z), samen, baue, treffer: trefferKern };
+}
+
+// FNV-1a 32 plus the mixer of playback_ausrollen.ts (`hash32`, `zug`; kept identical, those are module-private there): one draw in [0, 1)
+const hash32 = (t: string): number => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+  return h >>> 0;
+};
+const zug = (spur: string, note: string, k: number): number => {
+  let t = (hash32(`${spur}|${note}|${k}`) + 0x6d2b79f5) >>> 0;
+  t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const ggt = (a: number, b: number): number => (b === 0 ? a : ggt(b, a % b));
+const AB = /^(!?)([1-8]):([1-8])$/;
+/** the `b` of an `a:b` / `!a:b` condition, else 0 */
+const teiler = (bed: string | undefined): number => { const m = bed === undefined ? null : AB.exec(bed); return m ? Number(m[3]) : 0; };
+
+/** K of a row: lcm of every b, raised to a multiple >= 16 when a note has chance; null when above MZ_SCHLEIFE_MAX */
+function berechneK(zellen: (MaschinenZelle | null)[]): number {
+  let l = 1, chance = false;
+  const cache = new Map<MaschinenZelle, Set<number>>();
+  const ignoriert = (z: MaschinenZelle): Set<number> => { let e = cache.get(z); if (!e) cache.set(z, e = euklidTonMenge(z)); return e; };
+  for (const z of zellen) for (const n of z?.noten ?? []) {
+    if (z && ignoriert(z).has(n.ton)) continue;            // ignored by the euclid row of its pitch: it never sounds, so it needs no passes
+    const b = teiler(n.bed);
+    if (b > 0) l = l / ggt(l, b) * b;
+    if (n.chance !== undefined) chance = true;
+  }
+  const K = chance ? Math.ceil(16 / l) * l : l;
+  if (K > MZ_SCHLEIFE_MAX) {
+    throw new MaschinenFehler('zu_viele_durchlaeufe', `the row needs ${K} passes (conditions a:b${chance ? ' and chance' : ''}), at most ${MZ_SCHLEIFE_MAX}`);
+  }
+  return K;
+}
+
+type Variante = 'n' | 'f' | 'l';
+/** the bed of a note in a pass (pass index idx, launch pass number idx + 1); pre and nei are the already evaluated values */
+function bedWert(bed: string, idx: number, v: Variante, pre: boolean, nei: boolean): boolean {
+  const ab = AB.exec(bed);
+  if (ab) { const w = idx % Number(ab[3]) === Number(ab[2]) - 1; return ab[1] === '!' ? !w : w; }   // ((pass - 1) mod b) == a - 1
+  const neg = bed.startsWith('!'), f = neg ? bed.slice(1) : bed;
+  let w = true;
+  if (f === 'pre') w = pre; else if (f === 'nei') w = nei; else if (f === '1st') w = idx === 0;
+  else if (f === 'lst') w = v === 'l'; else if (f === 'fill') w = v === 'f';
+  return neg ? !w : w;
+}
+
+interface NotenStand { pre: boolean[]; nei: boolean[]; chance: boolean[]; erg: boolean[] }
+interface Bedingte { schritt: number; n: Note; stand: NotenStand }
+
+/**
+ * Evaluates the conditions of one track through all K + 1 pass indices (normal variant). pre: the last evaluated condition of the track before this
+ * note in time, carried over the passes in order (einlauf, schleife[0..K-1]; the repeat reuses them). nei: the result of the last condition of the
+ * track below at a step position <= this note's step in the same pass; none, or no cell below: false.
+ */
+function werteAus(v: Vorbereitet, K: number, unten: Bedingte[]): { stand: Map<Note, NotenStand>; bedingte: Bedingte[] } {
+  const L = v.z.laenge_beats;
+  const ignoriert = euklidTonMenge(v.z);   // the row's own notes of a euclid pitch never sound: their conditions evaluate nothing
+  const zeit = v.z.noten.filter((n) => !ignoriert.has(n.ton) && n.beat < L - EPS && (n.bed !== undefined || n.chance !== undefined))
+    .sort((a, b) => a.beat - b.beat);
+  const stand = new Map<Note, NotenStand>();
+  const bedingte: Bedingte[] = zeit.map((n) => {
+    const st: NotenStand = { pre: [], nei: [], chance: [], erg: [] };
+    stand.set(n, st);
+    return { schritt: Math.floor(n.beat * 4 + EPS), n, stand: st };
+  });
+  let letzte = false;                                       // the last evaluated condition of this track, false at the launch
+  for (let idx = 0; idx <= K; idx++) {
+    for (const b of bedingte) {
+      let nei = false;
+      for (const u of unten) if (u.schritt <= b.schritt) nei = u.stand.erg[idx]; else break;
+      const ch = b.n.chance === undefined || zug(v.samen, `${rund(b.n.beat)}|${b.n.ton}`, idx) * 100 < b.n.chance;
+      const r = (b.n.bed === undefined || bedWert(b.n.bed, idx, 'n', letzte, nei)) && ch;
+      b.stand.pre[idx] = letzte; b.stand.nei[idx] = nei; b.stand.chance[idx] = ch; b.stand.erg[idx] = r;
+      letzte = r;
+    }
+  }
+  return { stand, bedingte };
+}
+
+/**
+ * Unrolls one row (one cell or null per track of the machine) into C1 streams. Throws MaschinenFehler with {grund, text} when a rule or cap is
+ * violated (use pruefeMaschinenZeile for the non-throwing form). einlauf is pass index 0, schleife[j] pass index j + 1 (K entries); f and l are
+ * written only when they differ from n.
+ */
+export function rolleZeileAus(maschine: Maschine, zellen: (MaschinenZelle | null)[], info: MaschinenInfo): { strom: (Strom | null)[]; K: number } {
+  const K = berechneK(zellen);
+  let unten: Bedingte[] = [];
+  const strom = zellen.map((z, i): Strom | null => {
+    if (z === null) { unten = []; return null; }
+    const v = vorbereiten(maschine, z, i, info);
+    const { stand, bedingte } = werteAus(v, K, unten);
+    unten = bedingte;
+    const hatBed = bedingte.length > 0;
+    const erlaubt = (idx: number, va: Variante) => (n: Note): boolean => {
+      const st = stand.get(n);
+      if (!st) return true;
+      return (n.bed === undefined || bedWert(n.bed, idx, va, st.pre[idx], st.nei[idx])) && st.chance[idx];
+    };
+    const durchlaeufe: MPass[] = [];
+    let summe = 0;
+    let gleich: MEreignis[] | null = null;                 // without any condition every pass is the same list
+    for (let idx = 0; idx <= K; idx++) {
+      const pass: MPass = { n: gleich ? gleich.map((e) => [...e] as MEreignis) : v.baue(erlaubt(idx, 'n')) };
+      if (!hatBed) gleich = pass.n;
+      else {
+        const sn = JSON.stringify(pass.n);
+        for (const va of ['f', 'l'] as const) {
+          const l = v.baue(erlaubt(idx, va));
+          if (JSON.stringify(l) !== sn) pass[va] = l;
+        }
+      }
+      for (const l of [pass.n, pass.f, pass.l]) {
+        if (!l) continue;
+        if (l.length > MZ_LISTE_MAX)
+          throw new MaschinenFehler('zu_viele_ereignisse', `${v.name}${v.slot}: ${l.length} events in one pass, at most ${MZ_LISTE_MAX}`);
+        summe += l.length;
+      }
+      if (summe > MZ_STROM_MAX) throw new MaschinenFehler('zu_viele_ereignisse', `${v.name}${v.slot}: ${summe} events in the stream, at most ${MZ_STROM_MAX}`);
+      durchlaeufe.push(pass);
+    }
+    const out: Strom = { pass_beats: rund(z.laenge_beats / (z.tempo_faktor ?? 1)), einlauf: durchlaeufe[0], schleife: durchlaeufe.slice(1) };
+    if (v.kit) out.regler = v.kit;
+    return out;
+  });
+  return { strom, K };
+}
+
+/** The refusal of a row (`{grund, text}`) or null when it unrolls. Same arguments as rolleZeileAus. */
+export function pruefeMaschinenZeile(maschine: Maschine, zellen: (MaschinenZelle | null)[], info: MaschinenInfo): MFund | null {
+  try { rolleZeileAus(maschine, zellen, info); return null; } catch (e) {
+    if (e instanceof MaschinenFehler) return { grund: e.grund, text: e.text };
+    throw e;
+  }
+}
+
+/**
+ * Like rolleZeileAus, but the passes hold the hits (beat, laenge, ton, vel, locks) instead of on/off events: same K, same conditions and seeds,
+ * f and l only when they differ from n. No event caps here. regler: the cell's kit as stored (omitted under perform).
+ */
+export function rolleZeileAusTreffer(maschine: Maschine, zellen: (MaschinenZelle | null)[],
+  info: MaschinenInfo): { K: number; spuren: (TrefferStrom | null)[] } {
+  const K = berechneK(zellen);
+  let unten: Bedingte[] = [];
+  const spuren = zellen.map((z, i): TrefferStrom | null => {
+    if (z === null) { unten = []; return null; }
+    const v = vorbereiten(maschine, z, i, info);
+    const { stand, bedingte } = werteAus(v, K, unten);
+    unten = bedingte;
+    const hatBed = bedingte.length > 0;
+    const erlaubt = (idx: number, va: Variante) => (n: Note): boolean => {
+      const st = stand.get(n);
+      if (!st) return true;
+      return (n.bed === undefined || bedWert(n.bed, idx, va, st.pre[idx], st.nei[idx])) && st.chance[idx];
+    };
+    const durchlaeufe: TPass[] = [];
+    for (let idx = 0; idx <= K; idx++) {
+      const pass: TPass = { n: v.treffer(erlaubt(idx, 'n')) };
+      if (hatBed) {
+        const sn = JSON.stringify(pass.n);
+        for (const va of ['f', 'l'] as const) {
+          const l = v.treffer(erlaubt(idx, va));
+          if (JSON.stringify(l) !== sn) pass[va] = l;
+        }
+      }
+      durchlaeufe.push(pass);
+    }
+    const out: TrefferStrom = { pass_beats: rund(z.laenge_beats / (z.tempo_faktor ?? 1)), einlauf: durchlaeufe[0], schleife: durchlaeufe.slice(1) };
+    if (!maschine.perform && z.regler) out.regler = { ...z.regler };
+    return out;
+  });
+  return { K, spuren };
+}
+
+/** D5: the length of one pass of a row in core beats: laenge_steps quarter beats, else the longest pass (laenge_beats / tempo_faktor) of its cells, else 4 */
+export function masterBeats(maschine: Maschine, zellen: (MaschinenZelle | null)[]): number {
+  if (maschine.laenge_steps !== undefined) return maschine.laenge_steps * 0.25;
+  let best = 0;
+  for (const z of zellen) if (z) best = Math.max(best, z.laenge_beats / (z.tempo_faktor ?? 1));
+  return best > 0 ? best : 4;
+}

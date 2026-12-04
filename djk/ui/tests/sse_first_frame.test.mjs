@@ -23,7 +23,7 @@ function sse(url) {
   })().catch(() => {});
   return { ereignisse, zu: () => ac.abort() };
 }
-async function bis(s, pruef, ms = 1000) { for (let t = 0; t < ms && !pruef(); t += 20) await warte(20); return pruef(); }
+async function bis(s, pruef, ms = 30000) { for (let t = 0; t < ms && !pruef(); t += 20) await warte(20); return pruef(); }
 
 test('SSE Anfangsbild: erstes Ereignis stand mit genau den Schlüsseln decks, fx, fxRouting, fxZuweisung, geladen, graphen_geladen, hallPool, kanalLimiter, kern, pruefmodus, regler, spurPool', async (t) => {
   const { url } = await stapel(t);
@@ -70,8 +70,8 @@ test('SSE kern: Verliert der Server den Kern (Attrappe angehalten), kommt {a:"ke
   assert.equal(s.ereignisse.filter((e) => e.a === 'kern').length, 0, 'Negativ-Kontrolle: solange der Kern lebt, keine kern-Meldung');
   att.kill('SIGSTOP');
   try {
-    assert.ok(await bis(s, () => s.ereignisse.some((e) => e.a === 'kern'), 4000), 'kern-Meldung fehlt, obwohl der Kern schweigt');
+    assert.ok(await bis(s, () => s.ereignisse.some((e) => e.a === 'kern'), 30000), 'kern-Meldung fehlt, obwohl der Kern schweigt');
     assert.deepEqual(s.ereignisse.find((e) => e.a === 'kern').f, { zustand: 'suche' });
   } finally { att.kill('SIGCONT'); }
-  assert.ok(await bis(s, () => s.ereignisse.some((e) => e.a === 'kern' && e.f.zustand === 'verbunden'), 4000), 'nach dem Weiterlaufen wieder verbunden');
+  assert.ok(await bis(s, () => s.ereignisse.some((e) => e.a === 'kern' && e.f.zustand === 'verbunden'), 30000), 'nach dem Weiterlaufen wieder verbunden');
 });

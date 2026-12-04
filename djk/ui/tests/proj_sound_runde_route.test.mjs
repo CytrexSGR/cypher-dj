@@ -1,4 +1,4 @@
-// FIND SOUND part 1, task 4: the six routes of the round in the real server (area proj-ausgabe beside proj): listed with their guards, unreadable body 400,
+// FIND SOUND part 1, task 4: the routes of the round (six, plus the list of build paths) in the real server (area proj-ausgabe beside proj): listed with their guards, unreadable body 400,
 // no round 404, no project kein_projekt, Stop Cypher only for cypher, English texts. Core double; nothing is rendered, nothing reaches the core.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,10 +8,11 @@ import { innen } from './support/inside.mjs';
 const kopfJson = { 'content-type': 'application/json' };
 const PFADE = ['/proj/klang/runde', '/proj/klang/hoeren', '/proj/klang/waehlen', '/proj/klang/zurueck', '/proj/klang/ende'];
 
-test('proj/klang: six routes in proj-ausgabe with their guards', async (t) => {
+test('proj/klang: seven routes in proj-ausgabe with their guards', async (t) => {
   const { o } = await stapel(t);
   const routen = o.routen().filter((r) => r.pfad.startsWith('/proj/klang/')).map((r) => [r.bereich, r.methode, r.pfad, r.schutz]);
   assert.deepEqual(routen.sort(), [
+    ['proj-ausgabe', 'GET', '/proj/klang/bauwege', 'offen'],
     ['proj-ausgabe', 'GET', '/proj/klang/runde', 'offen'],
     ['proj-ausgabe', 'POST', '/proj/klang/ende', 'fremdePost'],
     ['proj-ausgabe', 'POST', '/proj/klang/hoeren', 'fremdePost'],

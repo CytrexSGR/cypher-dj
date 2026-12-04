@@ -32,6 +32,15 @@ async function aufbau(t, { ohneKatalog = false } = {}) {
   const fx = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', kick, mp3]);
   assert.equal(fx.status, 0, String(fx.stderr));
   fs.writeFileSync(txt, 'not audio');
+  // real-world mp3 shapes (Kanban t_3d7efe43, 2026-11-17: mp3 rows answered TO TRACK with 422): stereo 48 kHz with ID3 tags and an embedded cover (an extra video stream),
+  // a capital .MP3 and an umlaut in the name, as a loop row
+  const stereo = path.join(d.aussen, 'Stereo.wav'), cover = path.join(d.aussen, 'cover.png'), mp3Echt = path.join(d.aussen, 'Grüner Loop 03.MP3');
+  sinusWav(stereo, { hz: 220, sekunden: 1, rate: 48000, kanaele: 2 });
+  const png = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=64x64', '-frames:v', '1', cover]);
+  assert.equal(png.status, 0, String(png.stderr));
+  const fx2 = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', stereo, '-i', cover, '-map', '0:a', '-map', '1:v', '-c:a', 'libmp3lame', '-b:a', '192k', '-c:v', 'copy',
+    '-id3v2_version', '3', '-metadata', 'title=Grüner Loop', '-metadata:s:v', 'title=Album cover', '-disposition:v', 'attached_pic', mp3Echt]);
+  assert.equal(fx2.status, 0, String(fx2.stderr));
   const katalog = ohneKatalog ? '/nicht/da/katalog.sqlite' : baueKatalog(path.join(root, 'kat'), [
     { n: 1, typ: 'oneshot', name: 'Kick 01', instrument: 'kick', pfad: kick },
     { n: 2, typ: 'oneshot', name: 'Weg', pfad: weg },
@@ -40,6 +49,7 @@ async function aufbau(t, { ohneKatalog = false } = {}) {
     { n: 5, typ: 'oneshot', name: 'Ohne Pfad', pfad: null },
     { n: 6, typ: 'oneshot', name: 'Click 02', pfad: mp3 },
     { n: 7, typ: 'oneshot', name: 'Notiz', pfad: txt },
+    { n: 8, typ: 'loop', name: 'Grüner Loop 03', bpm: 120, takte: 1, pfad: mp3Echt },
   ]);
   const s = await stapel(t, { loops: d.loops, katalog });
   s.optionen.modulOrdner = d.module;
@@ -111,6 +121,16 @@ test('spur by sha: an mp3 row becomes a cut in the sampler folder; the source fo
   const n = await ruf(z.url, 'POST', '/sampler/datei/spur', { sha: z.sha(7) });
   assert.deepEqual([n.code, n.j.fehler], [422, 'format_falsch']);
   assert.equal(listeSchnitte({ ordner: z.d.sampler }).length, 1);
+});
+
+test('spur by sha: a stereo mp3 loop row with tags, cover art, capital .MP3 and an umlaut is a track, not a 422 (pinned 2026-12-04)', async (t) => {
+  const z = await aufbau(t);
+  await z.oeffne();
+  const r = await ruf(z.url, 'POST', '/sampler/datei/spur', { sha: z.sha(8) });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  const cuts = listeSchnitte({ ordner: z.d.sampler });
+  assert.equal(cuts.length, 1);
+  assert.equal(cuts[0].name, 'Grüner Loop 03');
 });
 
 test('spur by sha: a file removed after listing is 404 quelle_unbekannt and leaves no cut', async (t) => {

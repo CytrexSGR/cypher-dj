@@ -1,5 +1,6 @@
 // Library detail view, filter facets, tree and Traktor lists.
 import { vorhoerFolgt, welleStatus, detailFakten, feldText, filterFuer, filterBereinigt, baueBaum, LISTEN_TEXT, listenArtFuer, LISTEN_SPALTEN, ziehZiel } from './browse.js';
+import { bestaetige } from './dock/bestaetigen.js';
 import { leseWelle, Uebersicht } from './wave.js';
 import { $, $$, el, melde, postJson, zustand } from './page_state.js';
 import { aktionsKnoepfe, stoebernLaden, stoebernZeile, stz, zeigeKopfzeile } from './browse_table.js';
@@ -242,7 +243,7 @@ function benenneListe(e, knoten) {
   f.value = e.name; knoten.textContent = ''; knoten.append(f); f.focus(); f.select();
 }
 async function loescheListe(e) {
-  if (!confirm(`Move list “${e.name}” to the trash?`)) return;
+  if (!(await bestaetige(`Move list “${e.name}” to the trash?`, { ok: 'MOVE' }))) return;
   const rr = await postJson(`/sammlungen/${encodeURIComponent(e.slug)}/loeschen`, {});
   if (!rr.ok) return melde(`Delete list: ${rr.j.fehler}`, true);
   if (stz.liste === e.slug) { Object.assign(stz, { liste: null, listeArt: null }); markiereTyp(); stoebernLaden(); }

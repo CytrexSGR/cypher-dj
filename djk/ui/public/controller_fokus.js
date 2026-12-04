@@ -5,14 +5,17 @@
 
 const KANAL = /^[a-z]+\/\d+$/;   // a live channel path: erz/5, pad/1 (a project track id is s3 and the like)
 
-/** The message body for a selection: { kanal } | { spur_id } | null (nothing: no synth in front, send nothing).
- *  A selection is { kanal } or { spur_id } (spurId too), or a plain string (a channel path or a track id). A selection may carry `seite`, the page of
+/** The message body for a selection: { ziel } | { kanal } | { spur_id } | null (nothing: no synth in front, send nothing).
+ *  A selection is { ziel } (a stage in front: `ins:<stage id>`, up to 64 characters), { kanal } or { spur_id } (spurId too),
+ *  or a plain string (a channel path or a track id). A selection may carry `seite`, the page of
  *  the synth's panel that is shown (main, mod, fx ...): it goes along, so a following controller takes the mapping of that page. */
 export function fokusVon(auswahl) {
   const wie = (s) => (typeof s === 'string' && s.trim() !== '' ? s.trim() : null);
   if (typeof auswahl === 'string') { const s = wie(auswahl); return s ? (KANAL.test(s) ? { kanal: s } : { spur_id: s }) : null; }
   if (!auswahl || typeof auswahl !== 'object' || Array.isArray(auswahl)) return null;
   const seite = /^[a-z0-9_-]{1,24}$/.test(auswahl.seite ?? '') ? { seite: auswahl.seite } : {};
+  const ziel = wie(auswahl.ziel);
+  if (ziel && ziel.length <= 64) return { ziel, ...seite };
   const kanal = wie(auswahl.kanal);
   if (kanal) return { kanal, ...seite };
   const spur = wie(auswahl.spur_id) ?? wie(auswahl.spurId);
@@ -67,7 +70,7 @@ export function neuerFokusSender(opt = {}) {
     /** controller_fokus event or GET /controller/fokus: what the server has now. */
     vomServer(stand) {
       const f = stand?.fokus;
-      const k = f ? fokusVon({ kanal: f.kanal, spur_id: f.spur_id }) : null;
+      const k = f ? fokusVon({ kanal: f.kanal, spur_id: f.spur_id, ziel: f.ziel }) : null;
       letzte = k ? schluessel(k) : null;
     },
     registriere(id, auswahl) { quellen.push([id, auswahl]); },

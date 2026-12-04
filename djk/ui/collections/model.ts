@@ -17,14 +17,15 @@ const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 // Device kinds a collection may hold: the instruments, the insert effects, and one Baukasten graph as bk:<graph>
 export const GERAET_ARTEN: readonly string[] = ['rb338', 'surge', 'komp', 'eq', 'saett'];
 
-export type Posten = { art: 'sample'; sha: string } | { art: 'preset'; id: string } | { art: 'geraet'; geraet: string };
+export type Posten = { art: 'sample'; sha: string } | { art: 'preset'; id: string } | { art: 'geraet'; geraet: string }
+  | { art: 'box'; slug: string };
 export interface Kollektion { schema: 1; name: string; autor?: 'cypher'; angelegt: string; geaendert: string; posten: Posten[] }
 
 export const KOLLEKTION_TEXT: Readonly<Record<string, string>> = {
   name_ungueltig: `the name needs 1 to ${NAME_MAX} characters with at least one letter or digit, no control characters`,
   name_vergeben: 'a collection with this name already exists',
   slug_ungueltig: 'not a valid collection name in the address',
-  posten_ungueltig: 'an item must be {art: sample, sha}, {art: preset, id} or {art: geraet, geraet}',
+  posten_ungueltig: 'an item must be {art: sample, sha}, {art: preset, id}, {art: geraet, geraet} or {art: box, slug}',
   zu_viele: `at most ${MAX_POSTEN} items per collection and ${MAX_KOLLEKTIONEN} collections`,
   unbekannt: 'no such collection',
   nur_andreas_kollektion: 'Cypher may remove items from, rename or delete only collections she created; this one is Andreas\'',
@@ -67,6 +68,7 @@ export function pruefePosten(p: unknown, code = 400): Posten {
   if (o.art === 'preset' && nurFelder(o, 'art', 'id') && typeof o.id === 'string' && PRESET_ID.test(o.id)) return { art: 'preset', id: o.id };
   if (o.art === 'geraet' && nurFelder(o, 'art', 'geraet') && typeof o.geraet === 'string'
     && (GERAET_ARTEN.includes(o.geraet) || (o.geraet.startsWith('bk:') && GRAPH_NAME.test(o.geraet.slice(3))))) return { art: 'geraet', geraet: o.geraet };
+  if (o.art === 'box' && nurFelder(o, 'art', 'slug') && typeof o.slug === 'string' && SLUG.test(o.slug)) return { art: 'box', slug: o.slug };
   return raus();
 }
 export function postenListe(roh: unknown, code = 400): Posten[] {
@@ -75,7 +77,8 @@ export function postenListe(roh: unknown, code = 400): Posten[] {
   return roh.map((p) => pruefePosten(p, code));
 }
 // Two items are the same item when kind and reference are equal
-export const postenSchluessel = (p: Posten): string => (p.art === 'sample' ? `s:${p.sha}` : p.art === 'preset' ? `p:${p.id}` : `g:${p.geraet}`);
+export const postenSchluessel = (p: Posten): string => (
+  p.art === 'sample' ? `s:${p.sha}` : p.art === 'preset' ? `p:${p.id}` : p.art === 'box' ? `b:${p.slug}` : `g:${p.geraet}`);
 
 // A collection read from disk. Every refusal is 409; the file is never changed by reading.
 export function pruefeDatei(j: unknown): Kollektion {

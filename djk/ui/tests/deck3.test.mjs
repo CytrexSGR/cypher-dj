@@ -68,12 +68,12 @@ async function stapel(t, mutationen = [], { bestand = BESTAND, vorher, kernPruef
   const o = new Oberflaeche({ port: 47300 + K, kernPort: 47100 + K, aboPort: 47150 + K, leitstandWs: 47200 + K, bestand, arbeitsbestand: ab, mutationen, kernPruefmodus, zielKurve, loops: loops ?? tmpd('loops'), kits: kits ?? tmpd('kits'), welleCache: welleCache ?? tmpd('welle'), musterOrdner: musterOrdner ?? tmpd('muster'), hotcueOrdner: hotcueOrdner ?? tmpd('hc'), rasterOrdner: rasterOrdner ?? tmpd('raster'), huellen: huellenPfad, wirtOrdner: wirt, klangBefehl, digitalout, baukastenOrdner: baukastenOrdner ?? tmpd('baukasten'), log: (z) => log.push(z) });
   await starteOberflaeche(o);
   laufend = o;
-  for (let i = 0; i < 100 && o.kern.zustand !== 'verbunden'; i++) await warte(20);
+  for (let i = 0; i < 1500 && o.kern.zustand !== 'verbunden'; i++) await warte(20);
   assert.equal(o.kern.zustand, 'verbunden');
   // 1.12 slice 3 (AK34): the first /k/willkommen makes the server send /k/arr/auto spur 0 an 1 (the project area ends any override of a core that kept
   // running), and since task 8 also /k/arr/arm spur 0 an 0 (plan automation-slice3 line 38: a core that kept running is disarmed). Wait for those
   // two commands and count from there, so that the tests' "0 commands" still mean: nothing happened because of the test.
-  for (let i = 0; i < 100 && o.gesendet < 2; i++) await warte(20);
+  for (let i = 0; i < 1500 && o.gesendet < 2; i++) await warte(20);
   const start = log.filter((z) => z.typ === 'an_kern' && z.adresse !== '/k/graph/frage').map((z) => z.adresse).sort();
   assert.deepEqual(start, ['/k/arr/arm', '/k/arr/auto'], 'the start sends exactly the release and the disarm command');
   assert.equal(o.gesendet, 2, 'the start sends exactly the release and the disarm command');
@@ -106,7 +106,7 @@ function sse(url) {
 const postJson = (url, pfad, daten) => fetch(url + pfad, { method: 'POST', headers: { 'content-type': 'application/json' },
   body: JSON.stringify(daten) }).then(async (r) => ({ code: r.status, j: await r.json() }));
 const eins = () => JSON.parse(fs.readFileSync(path.join(BESTAND, NIGHTSHIFT, 'fassungen', '128000_r1', 'fassung.json'), 'utf8')).erste_eins_quell_beat;
-const deckZustand = async (o, n, pruef, ms = 3000) => {
+const deckZustand = async (o, n, pruef, ms = 30000) => {
   for (let i = 0; i < ms / 20; i++) { const z = o.stand.decks[String(n)]; if (z && pruef(z)) return z; await warte(20); }
   return o.stand.decks[String(n)];
 };
@@ -116,7 +116,7 @@ const geladen = async (t, decks, extra = {}) => {
   t.after(() => s.zu());
   for (const n of decks) {
     assert.equal((await postJson(st.url, '/laden', { deck: n, material_id: NIGHTSHIFT })).code, 200);
-    for (let i = 0; i < 50 && !st.o.stand.decks[String(n)]; i++) await warte(20);
+    for (let i = 0; i < 1500 && !st.o.stand.decks[String(n)]; i++) await warte(20);
   }
   return { ...st, s };
 };
@@ -229,6 +229,7 @@ test('the state carries deck 3: /lage lists four decks and the stream relays the
   const d3 = lage.decks.find((d) => d.deck === 3);
   assert.equal(d3.material_id, NIGHTSHIFT);
   assert.equal(typeof d3.offen, 'boolean');
-  for (let i = 0; i < 100 && !s.ereignisse.some((x) => x.a === '/zustand/deck' && x.f.deck === 3); i++) await warte(20);
+  assert.equal(lage.decks.find((d) => d.deck === 1).offen, false, 'an empty deck says that its channel is closed');
+  for (let i = 0; i < 1500 && !s.ereignisse.some((x) => x.a === '/zustand/deck' && x.f.deck === 3); i++) await warte(20);
   assert.ok(s.ereignisse.some((x) => x.a === '/zustand/deck' && x.f.deck === 3), 'deck 3 state event on the stream');
 });

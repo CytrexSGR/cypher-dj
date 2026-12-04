@@ -10,11 +10,11 @@ test('gültiges Muster, auch über mehrere Zeilen', () => {
 
 test('Syntaxfehler mit Zeilennummer', () => {
   const r = kompiliere('s("bd*4")\n  .gain(');
-  assert.match(r.fehler, /^Zeile 2: /);
+  assert.match(r.fehler, /^Line 2: /);
 });
 
 test('Mini-Notation kaputt, kein Muster, leer', () => {
-  assert.match(kompiliere('s("bd*[")').fehler, /^Zeile 1: /);
-  assert.match(kompiliere('42').fehler, /kein Strudel-Muster/);
-  assert.match(kompiliere('  \n ').fehler, /leer/);
+  assert.match(kompiliere('s("bd*[")').fehler, /^Line 1: /);
+  assert.match(kompiliere('42').fehler, /not a Strudel pattern/);
+  assert.match(kompiliere('  \n ').fehler, /^Line 1: empty pattern/);
 });

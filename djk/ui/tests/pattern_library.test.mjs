@@ -47,6 +47,24 @@ test('speichere: Name geprüft, .js + .json, kein Überschreiben ohne Erlaubnis,
   assert.equal(await mb.eintrag('../../etc:passwd'), null, 'ungültige id → null, kein Pfad');
 });
 
+test('own entries carry strom and an ISO gespeichert from the sidecar; starter entries have neither', async (t) => {
+  const { mb, eigen } = welt(t);
+  const starter = path.join(path.dirname(eigen), 'starter'); fs.mkdirSync(starter);
+  fs.writeFileSync(path.join(starter, 'st-a.js'), 's("bd*4")\n');
+  const mb2 = new MusterBibliothek({ eigen, sets: path.join(path.dirname(eigen), 'sets'), starter });
+  mb.speichere({ name: 'mit-strom', text: 's("bd")', rolle: 'drums', strom: 2, von: 'andreas' });
+  fs.writeFileSync(path.join(eigen, 'ohne-meta.js'), 's("hh")\n');   // an own file without a sidecar: neither field
+  const l = await mb2.liste();
+  const e = l.find((x) => x.id === 'eigen:mit-strom');
+  assert.equal(e.strom, 2);
+  assert.match(e.gespeichert, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+Z$/);
+  assert.equal(new Date(e.gespeichert).toISOString(), e.gespeichert);
+  const o = l.find((x) => x.id === 'eigen:ohne-meta');
+  assert.deepEqual(['strom' in o, 'gespeichert' in o], [false, false]);
+  const st = l.find((x) => x.id === 'starter:st-a');
+  assert.deepEqual(['strom' in st, 'gespeichert' in st], [false, false]);
+});
+
 test('Archiv-ids sind stabil: aus Datei und Blockname, nicht aus der Position; Dubletten bekommen einen Inhalts-Hash (Review S2b Befund 4)', async (t) => {
   const { mb, sets } = welt(t);
   const vorher = (await mb.liste()).find((e) => e.id === 'dirigent:set1:drop');

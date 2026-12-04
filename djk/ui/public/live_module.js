@@ -73,7 +73,7 @@ const grundVon = (j) => j?.text ?? j?.fehler ?? 'unknown';
 export async function oeffneLive(holeJson, frage) {
   let r = await holeJson('/live/oeffnen', {});
   if (r.status === 409 && r.j?.fehler === 'live_laeuft') {
-    if (!frage('The live container is running while a deck plays. Opening it again stops the modules. Open anyway?')) {
+    if (!(await frage('The live container is running while a deck plays. Opening it again stops the modules. Open anyway?'))) {
       return { ok: false, text: 'Live container not opened', abgelehnt: true };
     }
     r = await holeJson('/live/oeffnen', { bestaetigt: true });

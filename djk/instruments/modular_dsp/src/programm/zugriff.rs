@@ -6,20 +6,28 @@ impl Programm {
     /// Nur für `uebersetzen`: Schritte und Slot-Zahl kommen fertig geprüft.
     pub(crate) fn neu(name: String, stimmen: usize, sr: f32, schritte: Vec<Schritt>, n_slots: usize, verzoegert: Vec<usize>,
                       regler_namen: Vec<(usize, String)>, latenz: usize, regler_vorgabe: [f32; REGLER], regler_rastet: u64) -> Self {
-        let schritte = crate::zweige::zerlege(crate::nullen::vorbereiten(schritte));
+        // a `regler` step has no inputs, so it can leave the list after `nullen` (which may move it) and before `zerlege`
+        // (unless a delayed edge reads it, see falten.rs)
+        let (schritte, gefaltet) = super::falten::herausnehmen(crate::nullen::vorbereiten(schritte), &verzoegert);
+        let falt_bereich = super::falten::bereiche(&gefaltet);
+        let schritte = crate::zweige::zerlege(schritte);
         let eingang = schritte.iter().any(|s| matches!(s, Schritt::Eingang { .. }));
-        Self {
+        let mut p = Self {
             name,
             stimmen,
             sr,
             k_reso: 1.0 - (-1.0 / (0.005 * sr)).exp(),
             schritte,
+            gefaltet,
+            falt_bereich,
+            falten: true,
             slots: vec![[0.0; MAX_STIMMEN]; n_slots],
             vorher: vec![[0.0; MAX_STIMMEN]; n_slots],
             verzoegert,
             note: [0; MAX_STIMMEN],
             hz: [0.0; MAX_STIMMEN],
             bend: 1.0,
+            modrad: 0.0,
             gate: [0.0; MAX_STIMMEN],
             vel: [0.0; MAX_STIMMEN],
             trig: [0.0; MAX_STIMMEN],
@@ -43,7 +51,9 @@ impl Programm {
             nullen_uebersprungen: 0,
             uebersprungen: 0,
             fehlerprobe: Fehlerprobe::Keine,
-        }
+        };
+        p.schreibe_alle_gefaltet();
+        p
     }
 
     /// Pitch bend of the host as a frequency factor (`2^(st/12)`), applied to the hz the `note` block writes. 1.0 = none (the
@@ -51,6 +61,14 @@ impl Programm {
     pub fn setze_bend(&mut self, faktor: f32) {
         if faktor.is_finite() && faktor > 0.0 {
             self.bend = faktor;
+        }
+    }
+
+    /// Mod wheel of the host (CC1 / 127), 0..1, written to the `mod` output of the `note` block on every voice lane. 0 = wheel at
+    /// rest, which is also the state after `new`. NaN is ignored, other values are clamped. Does not allocate.
+    pub fn setze_mod(&mut self, wert: f32) {
+        if !wert.is_nan() {
+            self.modrad = wert.clamp(0.0, 1.0);
         }
     }
 
@@ -107,7 +125,12 @@ impl Programm {
     /// Reglerweg `wert` (0..1) für Regler `nr` (1..=REGLER); andere Nummern werden ignoriert. Allokiert nicht.
     pub fn setze_regler(&mut self, nr: usize, wert: f32) {
         if (1..=REGLER).contains(&nr) {
-            self.regler[nr - 1] = wert.clamp(0.0, 1.0);
+            let (alt, neu) = (self.regler[nr - 1], wert.clamp(0.0, 1.0));
+            self.regler[nr - 1] = neu;
+            // the slots of the folded nodes follow at once, so the next sample sees the value the per-sample step would have made
+            if self.falten && alt.to_bits() != neu.to_bits() {
+                self.schreibe_gefaltet(nr - 1);
+            }
         }
     }
 
@@ -233,6 +256,7 @@ impl Programm {
         self.note = [0; MAX_STIMMEN];
         self.hz = [0.0; MAX_STIMMEN];
         self.bend = 1.0;
+        self.modrad = 0.0;
         self.gate = [0.0; MAX_STIMMEN];
         self.vel = [0.0; MAX_STIMMEN];
         self.trig = [0.0; MAX_STIMMEN];
@@ -245,5 +269,9 @@ impl Programm {
             s.zuruecksetzen();
         }
         self.ein = (0.0, 0.0);
+        // the slots were zeroed above; the knobs stay, so the folded slots take their values again
+        if self.falten {
+            self.schreibe_alle_gefaltet();
+        }
     }
 }

@@ -491,11 +491,12 @@ test('--journal with another value is a start error that names the allowed value
   assert.equal(fs.existsSync(journalDatei(a)), false);
 });
 
-test('--journal schlank starts; the printed start line and the journal carry the mode', { timeout: 15000 }, async () => {
+test('--journal schlank starts; the printed start line and the journal carry the mode', { timeout: 90000 }, async () => {
   const a = await aufbau();
   const k = await starte('src/conductor.ts', ['--konfig', a.konfig, '--kern-port', String(a.kern.port), '--set-id', SET, '--kern-konfig', a.kernToml, '--journal', 'schlank'], 'leitstand:');
   try {
-    await bis(() => fs.existsSync(journalDatei(a)), 5000, 'journal file');
+    // the file exists before its first line is complete: wait for the line, not for the file (cap only bounds a real hang)
+    await bis(() => fs.existsSync(journalDatei(a)) && fs.readFileSync(journalDatei(a), 'utf8').includes('\n'), 60000, 'first journal line');
     assert.equal(journalLesen(a)[0].daten.journal, 'schlank');
   } finally {
     await beende(k, 'SIGTERM');

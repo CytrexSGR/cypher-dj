@@ -334,6 +334,25 @@ test('fader jumps to a press on the groove, switch toggles, selector sets i/(n-1
   assert.equal(zelle('sel').finde('fp-option')[2].attr['aria-checked'], 'true');
 });
 
+test('selector with a long option text (a Phoenix sound named after its source, up to 32 characters): every option carries its text as title, the group is marked and panel.css cuts the text with an ellipsis', () => {
+  const lang = 'Juno synth pad of a long loop 1';
+  const panel = { ...PANEL, sections: mitControls([{ id: 'sel', type: 'selector', bind: { regler: 1 }, options: ['Poly', lang, 'E-Piano', 'Hardsync'] },
+    { id: 'kurz', type: 'selector', bind: { regler: 2 }, options: ['a', 'b', 'c'] }]) };
+  const { zelle } = baue(panel);
+  const tasten = zelle('sel').finde('fp-option');
+  assert.equal(lang.length, 31);
+  assert.deepEqual(tasten.map((b) => b.attr.title), ['Poly', lang, 'E-Piano', 'Hardsync']);
+  assert.equal(zelle('sel').finde('fp-wahl')[0].klassen.has('fp-wahl-lang'), true);
+  assert.equal(zelle('kurz').finde('fp-wahl')[0].klassen.has('fp-wahl-lang'), false, 'short options keep the look they had');
+  const css = fs.readFileSync(new URL('../public/panel.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+  const regel = css.split('}').map((b) => b.split('{')).find(([sel]) => sel?.trim() === '.fp-wahl-lang .fp-option')?.[1] ?? '';
+  assert.match(regel, /text-overflow:\s*ellipsis/);
+  assert.match(regel, /white-space:\s*nowrap/);
+  assert.match(regel, /min-width:\s*3/);
+  assert.match(regel, /max-width:\s*16ch/);   // a long text takes at most 16 characters, so the short options beside it stay whole
+  assert.match(css, /\.fp-wahl-lang \{[^}]*min-width:\s*0/);
+});
+
 test('xy: a press sets both axes from the pointer position, shift moves relatively, arrows step one axis, double click goes to the default', () => {
   const panel = { ...PANEL, sections: mitControls([{ id: 'p', type: 'xy', bind: { x: { regler: 1 }, y: { regler: 2 } }, default: { x: 0.7, y: 0.25 }, xformat: 'hz', yformat: 'hz' },
     { id: 'vx', type: 'value', of: 'p.x' }, { id: 'vy', type: 'value', of: 'p.y' }]) };
@@ -1176,6 +1195,32 @@ test('cabinet DOM: the page with all shows every section, the other pages only t
   assert.equal(schmal.host.finde('fp-buchse').length, 0);
   schmal.fp.zeigeSeite('rack');
   assert.ok(!schmal.fp.zeigtAlles(), 'zeigeSeite of a page that is not there changes nothing');
+});
+
+test('cabinet DOM: the CABLES state is remembered per device across rebuilds; a missing or failing storage keeps the default on', () => {
+  const vorher = globalThis.localStorage;
+  const ablage = new Map();
+  globalThis.localStorage = { getItem: (k) => (ablage.has(k) ? ablage.get(k) : null), setItem: (k, v) => { ablage.set(k, String(v)); } };
+  try {
+    const a = schrankBau();
+    const knopf = () => a.host.finde('fp-knopf-klein').find((x) => x.textContent === 'CABLES');
+    knopf().feuere('click');
+    assert.equal(a.pfade().length, 0);
+    const b = schrankBau();
+    assert.equal(b.pfade().length, 0, 'the rebuilt panel of the same device starts with the cables hidden');
+    assert.equal(b.host.finde('fp-knopf-klein').find((x) => x.textContent === 'CABLES').attr['aria-pressed'], 'false');
+    const c = schrankBau({ panel: { ...SCHRANK_PANEL(), title: 'Other device', geraet: { graph: 'anderes-geraet' } } });
+    assert.equal(c.pfade().length, 3, 'another device keeps its own state (default on)');
+    b.host.finde('fp-knopf-klein').find((x) => x.textContent === 'CABLES').feuere('click');
+    assert.equal(schrankBau().pfade().length, 3, 'switched back on, the next build shows them again');
+    globalThis.localStorage = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
+    const d = schrankBau();
+    assert.equal(d.pfade().length, 3, 'a storage that throws: default on');
+    d.host.finde('fp-knopf-klein').find((x) => x.textContent === 'CABLES').feuere('click');
+    assert.equal(d.pfade().length, 0, 'the toggle still works for this window');
+  } finally {
+    if (vorher === undefined) delete globalThis.localStorage; else globalThis.localStorage = vorher;
+  }
 });
 
 test('cabinet DOM: a jack per source and destination with a title, a colour per source; cables for the pins of the viewed set, ghosts for the other', () => {

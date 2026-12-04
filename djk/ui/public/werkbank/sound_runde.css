@@ -28,3 +28,7 @@
 #werkbank .w-runde-platz.w-runde-gewaehlt:not([aria-pressed="true"]) { border-style: dashed; border-color: var(--a); }
 #werkbank .w-runde-vergleich[aria-pressed="true"] { color: var(--text); border-color: var(--a); background: rgba(47,214,195,.10); }
 #werkbank .w-runde-klingt { align-self: center; min-width: 9ch; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--a); }
+#werkbank .w-runde-bauwegzeile { align-items: center; }
+#werkbank .w-runde-station { font-size: 12px; }
+#werkbank .w-runde-station[hidden], #werkbank .w-runde-abgelehnt[hidden], #werkbank .w-runde-bauwegzeile select[hidden] { display: none; }
+#werkbank .w-runde-abgelehnt { display: grid; gap: 2px; font-size: 11px; color: var(--warn); }

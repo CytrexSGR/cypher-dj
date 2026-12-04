@@ -80,6 +80,7 @@ export const BEFEHLE = {
   '/k/arr/stift': f('hsiiiif', 'id quelle spur satz zeile spalte wert'),                       // Kraken patch field task 1 (§4.11)
   '/k/arr/zelle_start': f('hssidd', 'id quelle spur zelle ab_beat versatz_beats'),     // loop deck V0 (§4.11)
   '/k/arr/zelle_stopp': f('hssd', 'id quelle spur ab_beat'),                          // loop deck V0 (§4.11)
+  '/k/arr/geraet_wert': f('hssif', 'id quelle spur param wert'),                      // groove machines, live knob (§4.11)
   '/k/arr/note': f('hsiii', 'id quelle spur ton vel'),                              // sampler plan A1 task 7 (§4.11)
   '/test/hand': f('sfh', 'pfad midi_roh sample'),
   '/test/klick': f('hssi', 'id quelle kanal an'),
@@ -104,6 +105,8 @@ export const AUSGABEN = {
   '/e/hand': f('sfhd', 'pfad wert sample beat'),
   '/e/taste': f('sihd', 'name wert sample beat'),
   '/e/gelernt': f('hiiiii', 'id quelle kanal nr wert belegt'),
+  '/e/note': f('iiihd', 'quelle ton vel sample beat'),   // plan 2 task 5: reported by the real core only, the stand-in emits none
+  '/e/seitenziel': f('siihd', 'ziel wert quelle sample beat'),   // learn page targets task 1: reported by the real core only, the stand-in emits none
   '/e/geladen': f('isdiih', 'deck material_id basis_bpm fassung mit_stems sample'),
   '/e/halter': f('sshd', 'pfad halter sample beat'),
   '/e/invariante': f('ssihd', 'art plan teil sample beat'),

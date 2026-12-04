@@ -19,8 +19,9 @@ async function regler(s, body, kopf = CYPHER) {
   const p = s.post('/regler', body, kopf);
   let fertig = false;
   void p.then(() => { fertig = true; });
-  for (let i = 0; i < 250 && !fertig; i++) {
-    if (teile(s).length > n0) { ack(s.o, teile(s).at(-1).felder); break; }
+  let quittiert = n0;
+  for (let i = 0; i < 1500 && !fertig; i++) {   // up to 30 s: only bounds a real hang
+    while (teile(s).length > quittiert) { ack(s.o, teile(s)[quittiert].felder); quittiert++; }
     await warte(20);
   }
   return p;

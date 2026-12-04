@@ -117,6 +117,11 @@ export function baueEinleser(dir, { schlaf = 0, ausgabe = '{"status":"neu","mate
   return { skript, log, laeufe: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('---\n').filter(Boolean) : []) };
 }
 
+// Waits for a CONDITION of a starting stapel (kern connected, first clock tick). The cap only bounds a real hang: a fixed 2 s lost against a loaded runner.
+const ATTRAPPE_START_CAP_MS = 60000;
+async function warteAufStapel(bedingung, capMs = 30000) {
+  for (const t0 = Date.now(); !bedingung() && Date.now() - t0 < capMs; ) await warte(10);
+}
 export async function stapel(t, { mediathek, python, bestand, einleserModul, sammlungen, loops, katalog, vorhoeren, musterBibliothek, musterSets, musterStarter, musterOrdner, welleFfmpeg, welleZeitlimit, loopWerkzeug, proj, geraete, stems, lernen, presets, kollektionen, attrappe, portFristMs, reglerVorbelegt = true } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-mt-'));
   const ab = path.join(fs.mkdtempSync('/dev/shm/djk-mt-test-'), 'material');
@@ -130,11 +135,21 @@ export async function stapel(t, { mediathek, python, bestand, einleserModul, sam
   fs.writeFileSync(konfig, `# Stapel-Test (tests/support/media_library.mjs)\narr_ordner = ${JSON.stringify(arbeitsordner)}\n${attrappe?.toml ?? ''}`);
   const att = spawn(process.execPath, [path.join(REPO, 'djk/contract/mock_core.mjs'), '--frisch', '--arbeitsbestand', ab, '--konfig', konfig,
     '--zustand', path.join(tmp, 'zustand.json')], { env: { ...process.env, CYPHERDJ_INSTANZ: TEST_INSTANZ, ...(attrappe?.env ?? {}) }, stdio: ['ignore', 'pipe', 'pipe'] });
-  await new Promise((ok, f) => { att.stdout.once('data', ok); att.once('exit', (c) => f(new Error(`attrappe rc ${c}`))); });
+  // Hang cap (a real hang only: the stand-in prints its line within a second or two): an attrappe that neither prints nor exits would hold the file forever
+  // (a normal run hung 22 minutes here). So it fails with a message and the stand-in is killed.
+  await new Promise((ok, f) => {
+    const frist = setTimeout(() => { att.kill('SIGKILL'); f(new Error(`attrappe: no start line within ${ATTRAPPE_START_CAP_MS} ms (instance ${TEST_INSTANZ}, a stand-in left behind on its port?)`)); }, ATTRAPPE_START_CAP_MS);
+    att.stdout.once('data', (d) => { clearTimeout(frist); ok(d); });
+    att.once('exit', (c) => { clearTimeout(frist); f(new Error(`attrappe rc ${c}`)); });
+  });
   let laufend = null;   // Plan d1-s1 Task 1: erst nach gelungenem starte() gesetzt; Attrappe und Ordner räumen auch, wenn der Start scheitert
   t.after(async () => {
     if (laufend) await laufend.stoppe();
-    if (att.exitCode === null && att.signalCode === null) { const zu = new Promise((r) => att.once('exit', r)); att.kill('SIGTERM'); await zu; }
+    if (att.exitCode === null && att.signalCode === null) {
+      const zu = new Promise((r) => att.once('exit', r)); att.kill('SIGTERM');
+      const hart = setTimeout(() => att.kill('SIGKILL'), 10000);   // a stand-in that ignores TERM must not hold the file's end forever
+      await zu; clearTimeout(hart);
+    }
     fs.rmSync(tmp, { recursive: true, force: true }); fs.rmSync(path.dirname(ab), { recursive: true, force: true });
   });
   // V2 Fix F16 (Spec 6.33): Hüllen und alle tmpd()-Ordner (loops, kits, welle, muster, hc, raster, wirt) im eigenen tmp-Ordner des Stapels, den
@@ -159,10 +174,10 @@ export async function stapel(t, { mediathek, python, bestand, einleserModul, sam
   const o = new Oberflaeche(optionen);
   await starteOberflaeche(o, portFristMs);
   laufend = o;
-  for (let i = 0; i < 100 && o.kern.zustand !== 'verbunden'; i++) await warte(20);
+  await warteAufStapel(() => o.kern.zustand === 'verbunden');
   assert.equal(o.kern.zustand, 'verbunden');
   // the stand-in's first clock tick follows the connection: a POST /spur right after the start answered 409 keine_uhr under load (proj_fix_a5_spur, routing)
-  for (let i = 0; i < 100 && !o.kern.uhr; i++) await warte(20);
+  await warteAufStapel(() => !!o.kern.uhr);
   // The real core reports its whole regulator table on the first hello of a generation; the stand-in (--frisch) only reports rows it has changed. So the first
   // open of every test sent all ~20000 pool rows one packet after the other (200 packets, 12 s of the 13 to 14 s of a test that opens one project). The stand-in
   // holds every row at the default the page computes for an empty project (checked row by row), so the page is told what a real core would have said:

@@ -46,6 +46,8 @@ export const RASTER_TEXT = {
   hinweisZelleNote: 'shown in the step · Alt-drag up or down on a note · Alt-drag over notes: a ramp',
   keinTon: 'This pattern has no notes to read a key from.',
   nichtsZuTun: 'Nothing to change.',
+  zelle: 'MACHINE CELL · notes and step values; euclid, conditions, retrig, locks and kits live on the machine face',
+  muster: 'PATTERN',
 };
 const SKALA_SCHLUESSEL = 'djk-wb-skala';   // SCALE: the note grid shows only the pitches of the key
 const ARP_TEXT = { up: 'UP', down: 'DOWN', updown: 'UP-DOWN' };
@@ -109,9 +111,14 @@ ${a.art ? `<span class="w-chip" data-w="r-art">${RASTER_TEXT[a.art]}</span>` : '
 ${a.f && frei ? `<span class="w-etikett">TOOL</span>${(note ? WERKZEUGE_NOTE : WERKZEUGE).map((k) => knopf('seq-werkzeug', 'werkzeug', k, k.toUpperCase(), klassen(wz(a.art) === k && ' an'), WERKZEUG_TITEL[k])).join('')}${werkzeug === 'fill' ? FUELL_SCHRITTE.map((n) => knopf('seq-fuell', 'fuell', n, `1/${n}`, klassen(fuell === n && ' an'), `Fill every ${n === 1 ? '' : `${n === 2 ? '2nd' : '4th'} `}step`)).join('') : ''}` : ''}
 ${note && a.zeilenDa ? `<button data-w="r-fold" data-a="fold" class="w-rknopf${a.ts.fold ? ' an' : ''}" aria-pressed="${a.ts.fold}" title="Show only the pitches the pattern uses">FOLD</button>` : ''}
 <span class="w-rabstand"></span>
-${a.f ? `<span class="w-etikett">PAGE</span><button data-w="seq-seite" data-a="zurueck" data-richtung="-1" class="w-rknopf" title="Previous page">◀</button><b class="w-rfenster" data-w="r-fenster">${a.f.breite === 1 ? `BAR ${a.f.start + 1}` : `BAR ${a.f.start + 1} – ${a.f.start + a.f.breite}`}</b><button data-w="seq-seite" data-a="vor" data-richtung="1" class="w-rknopf" title="Next page">▶</button>
+${a.zelle ? zellenMuster(a) : ''}${a.f ? `<span class="w-etikett">PAGE</span><button data-w="seq-seite" data-a="zurueck" data-richtung="-1" class="w-rknopf" title="Previous page">◀</button><b class="w-rfenster" data-w="r-fenster">${a.f.breite === 1 ? `BAR ${a.f.start + 1}` : `BAR ${a.f.start + 1} – ${a.f.start + a.f.breite}`}</b><button data-w="seq-seite" data-a="vor" data-richtung="1" class="w-rknopf" title="Next page">▶</button>
 <span class="w-etikett">VIEW</span>${SICHTEN_SEITE.map((n) => `<button data-w="r-sicht" data-a="sicht" data-n="${n}" class="w-rknopf${a.f.sicht === n ? ' an' : ''}" title="Show ${n} bar${n === 1 ? '' : 's'} at once">${n}</button>`).join('')}<span class="w-etikett">bars</span>` : ''}
 </div>${note && a.f ? tonartHtml(a) : ''}`;
+  }
+  // Cell mode (D11): the 1..16 pattern row selects the slot of the machine; a filled slot is marked.
+  function zellenMuster(a) {
+    const z = ctx.zelle;
+    return `<span class="w-etikett">${RASTER_TEXT.muster}</span>${Array.from({ length: 16 }, (_, i) => `<button data-w="r-zmuster" data-a="zmuster" data-n="${i + 1}" class="w-rknopf${z.slot() === i + 1 ? ' an' : ''}${z.voll(a.spur, i + 1) ? ' voll' : ''}" title="Pattern ${i + 1}">${i + 1}</button>`).join('')}`;
   }
   // The second head row of a note grid: the key of the project (root, scale, SCALE fold, FIND) and what is done to the selected notes (or to all).
   function tonartHtml(a) {
@@ -162,8 +169,8 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
     const bar = lane(a, { html: 'BAR' }, z.takte.map((t) => `<div class="w-ru bar" data-w="r-bar" style="grid-column:span ${t.spanne}">BAR ${t.nr}</div>`).join(''), 'w-ln-zaehlung');
     const first = a.f.start * a.aufl;
     // above the row heads of a drum grid: what the three fields and the two buttons of every row are
-    const kap = a.art === 'drum' ? '<span class="w-zkap-frei"></span><span class="w-zkap lang" title="Own length of the row in steps: rows of different length drift against each other (polymeter)">LEN</span><span class="w-zkap lang" title="Swing of the row in percent">SWING</span><span class="w-zkap dir" title="Direction of the row: forward, or forward and back">DIR</span><span class="w-zkap schieb" title="Shift the hits of the row by one step">SHIFT</span>' : '';
-    const schritt = lane(a, { html: `STEP${kap}` }, z.schritte.map((s, i) => `<div class="${klassen('w-ru', s.betont && 'betont')}" data-w="r-schritt" data-schritt="${first + i}">${s.nr}</div>`).join(''), a.art === 'drum' ? 'w-ln-zaehlung w-ln-kap' : 'w-ln-zaehlung');
+    const kap = a.art === 'drum' && !a.zelle ? '<span class="w-zkap-frei"></span><span class="w-zkap lang" title="Own length of the row in steps: rows of different length drift against each other (polymeter)">LEN</span><span class="w-zkap lang" title="Swing of the row in percent">SWING</span><span class="w-zkap dir" title="Direction of the row: forward, or forward and back">DIR</span><span class="w-zkap schieb" title="Shift the hits of the row by one step">SHIFT</span>' : '';
+    const schritt = lane(a, { html: `STEP${kap}` }, z.schritte.map((s, i) => `<div class="${klassen('w-ru', s.betont && 'betont')}" data-w="r-schritt" data-schritt="${first + i}">${s.nr}</div>`).join(''), a.art === 'drum' && !a.zelle ? 'w-ln-zaehlung w-ln-kap' : 'w-ln-zaehlung');
     return bar + schritt;
   }
 
@@ -185,7 +192,7 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
   // The row head of a drum grid: the name (click plays it), LENGTH in steps (empty = pattern length), SWING in percent, direction (pendulum).
   function zeilenKopf(a, z) {
     const name = `<span data-w="zeilenname" data-a="reihe" data-ton="${z.ton}">${esc(z.name)}</span>`;
-    if (a.art !== 'drum') return name;
+    if (a.art !== 'drum' || a.zelle) return name;   // row settings do not exist on a cell (D11)
     const d = zeileDaten(a.clip, z.ton), aus = a.zust === 'muster' ? '' : ' disabled';
     return `${name}<input data-w="zeile-laenge" data-ton="${z.ton}" class="w-zin" inputmode="numeric" autocomplete="off" value="${d.schritte == null ? '' : zeilenLaengeInZellen(d.schritte, a.aufl)}" placeholder="${musterZellen(a.clip, a.aufl)}" title="Row length in steps of the view (empty: the pattern length)" aria-label="${esc(z.name)} length"${aus}>`
       + `<input data-w="zeile-swing" data-ton="${z.ton}" class="w-zin" inputmode="numeric" autocomplete="off" value="${d.swing ?? ''}" placeholder="0" title="Swing in percent: every second sixteenth is delayed" aria-label="${esc(z.name)} swing"${aus}>`
@@ -216,7 +223,7 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
   }
 
   // Knob lanes: the knobs of a Baukasten device that have an envelope in the clip or were added here. The slice grid shows k3 as PITCH.
-  const reglerVon = (a) => (a.info?.art === 'bk' ? a.info.regler ?? [] : []).filter((r) => typeof r.nr === 'number' && !(a.art === 'slice' && r.nr === 3));
+  const reglerVon = (a) => (a.zelle ? [] : a.info?.art === 'bk' ? a.info.regler ?? [] : []).filter((r) => typeof r.nr === 'number' && !(a.art === 'slice' && r.nr === 3));
   const knopfLanes = (a) => {
     const da = reglerVon(a).map((r) => r.nr);
     return [...new Set([...knopfSpuren(a.clip), ...a.ts.knoepfe])].filter((nr) => da.includes(nr)).sort((x, y) => x - y);
@@ -272,23 +279,25 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
     if (!st.sichtbar) { veraltet = true; return; }
     veraltet = false;
     kopfSchritt = null; kopfEls = [];
-    const spur = wahlSpur();
+    const echt = wahlSpur();
+    const zelle = !!echt && !!ctx.zelle?.aktiv(echt);
+    const spur = zelle ? { ...echt, clips: [ctx.zelle.clip(echt)] } : echt;   // cell mode: the pseudo clip of the selected slot (zelle_grid.js)
     if (!st.projekt || !spur) { akt = null; host.innerHTML = `<h3 class="w-titel" data-w="r-titel">${RASTER_TEXT.titel}</h3><p class="w-rtext" data-w="r-text">${RASTER_TEXT.keineSpur}</p>`; return; }
     const info = ctx.info(spur);
     gezeigteInfo = info;
-    const zust = zustand(spur);
+    const zust = zelle ? 'muster' : zustand(spur);   // a cell is edited as it is (its length is the pattern length, no 64 beat clip)
     const clip = (spur.clips ?? []).find((c) => c.art === 'midi') ?? null;
     host.style.setProperty?.('--spurfarbe', spur.farbe ?? '');
     const art = info === null && geraetArt(spur, null) !== 'kit' ? null : rasterArt(spur, info);
     const ts = spurZustand(spur);
-    const kopfA = { spur, clip, art, zust, ts, f: null, takte: 1, zeilenDa: false };
+    const kopfA = { spur, clip, art, zust, ts, f: null, takte: 1, zeilenDa: false, zelle };
     if (!clip || art === null) {
       akt = null;
       const text = zust === 'gesperrt' && !clip ? RASTER_TEXT.gesperrt : !clip ? RASTER_TEXT.keinClip : RASTER_TEXT.laedt;
       host.innerHTML = `${kopfHtml(kopfA)}<p class="w-rtext" data-w="r-text">${text}</p>`;
       return;
     }
-    const takte = modulTakte(st.projekt) ?? klemme(Math.ceil(musterTakte(clip) - EPS), 1, MAX_TAKTE);   // D6: a module length that is no length of the top bar falls back to the pattern
+    const takte = (zelle ? null : modulTakte(st.projekt)) ?? klemme(Math.ceil(musterTakte(clip) - EPS), 1, MAX_TAKTE);   // D6: a module length that is no length of the top bar falls back to the pattern
     // the grid is the module: every bar of it, in pages; a pattern shorter than the module (older projects) shows its repeats pale
     const f = fenster({ sicht, start: ts.start, aufl: ts.aufl }, takte);
     ts.start = f.start;
@@ -301,19 +310,19 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
     } else {
       zeilen = tonZeilen(ts.oben, ts.fold, clip, projektTonart(), nurSkala);
     }
-    const a = { spur, clip, art, zust, ts, f, takte, aufl: f.aufl, zeilen, ton, feld: ts.feld, zeilenDa: zeilen.length > 0, info, tonart: projektTonart() };
+    const a = { spur, clip, art, zust, ts, f, takte, aufl: f.aufl, zeilen, ton, feld: ts.feld, zeilenDa: zeilen.length > 0, info, tonart: projektTonart(), zelle };
     // LENGTH exists in the note and slice grids, REVERSE and PITCH in the slice grid only, a knob lane while its knob has one
     if (!TABS[art].includes(ts.feld) && !knopfLanes(a).includes(knopfNr(ts.feld))) a.feld = ts.feld = 'vel';
     akt = a;
-    const hinweis = zust === 'gesperrt' ? RASTER_TEXT.gesperrt : zust === 'strudel' ? JAM_TEXT.nurStrudel : '';
+    const hinweis = zelle ? RASTER_TEXT.zelle : zust === 'gesperrt' ? RASTER_TEXT.gesperrt : zust === 'strudel' ? JAM_TEXT.nurStrudel : '';
     const text = hinweis ? `<p class="w-rtext" data-w="r-text">${hinweis}</p>` : '';
-    host.innerHTML = `${kopfHtml(a)}${text}<div class="${klassen('w-raster', `sicht-${f.sicht}`, REIHEN_ART(art) && 'reihen', zust !== 'muster' && 'gesperrt')}" data-w="r-raster">${leisteHtml(a)}${bereichHtml(a)}${zaehlungHtml(a)}${zeilenHtml(a)}${wertHtml(a)}</div>`;
+    host.innerHTML = `${kopfHtml(a)}${text}<div class="${klassen('w-raster', `sicht-${f.sicht}`, REIHEN_ART(art) && 'reihen', zust !== 'muster' && 'gesperrt')}" data-w="r-raster">${leisteHtml(a)}${a.zelle ? '' : bereichHtml(a)}${zaehlungHtml(a)}${zeilenHtml(a)}${wertHtml(a)}</div>`;
     setzeKopf(kopfSchrittJetzt(performance.now()));
   }
 
   // ----- playhead -----
   function kopfSchrittJetzt(t) {
-    if (!akt) return null;
+    if (!akt || akt.zelle) return null;
     const b = ctx.kopfBeat(t);
     if (b === null || b === undefined || !Number.isFinite(b)) return null;
     const L = akt.takte * 4;
@@ -331,7 +340,9 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
   const mitFehler = (fn) => {
     try { return fn(); } catch (e) { if (e instanceof SeqFehler) { ctx.melde(e.message, true); return undefined; } throw e; }
   };
-  const sende = (label, befehle, schluessel) => { if (befehle.length) ctx.aendere(label, befehle, schluessel); };
+  // Cell mode: the note commands go through zelleAusBefehlen to one whole-cell write (ctx.zelle.schreibe); else the project writer.
+  const schreibeBefehle = (label, befehle, schluessel) => (akt?.zelle ? ctx.zelle.schreibe(akt.spur, label, befehle) : ctx.aendere(label, befehle, schluessel));
+  const sende = (label, befehle, schluessel) => { if (befehle.length) schreibeBefehle(label, befehle, schluessel); };
   const frei = () => akt && akt.zust === 'muster';
 
   // `erst`: the press that starts a gesture. REVERSE toggles, so only the press acts; a drag over the lane does nothing for it.
@@ -381,6 +392,7 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
     if (a.dataset.a !== 'zelle') skipKlick = false;
     const n = Number(a.dataset.n);
     switch (a.dataset.a) {
+      case 'zmuster': ctx.zelle?.setzeSlot(n); break;
       case 'werkzeug': werkzeug = a.dataset.n; zeichne(); break;
       case 'fuell': fuell = n; zeichne(); break;
       case 'richtung': {
@@ -564,7 +576,7 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
       }
     }
   }
-  const schreibe = (label, befehle) => { if (befehle.length) ctx.aendere(label, befehle); else zeichne(); };
+  const schreibe = (label, befehle) => { if (befehle.length) schreibeBefehle(label, befehle); else zeichne(); };
   function einzeln(c) {   // a press without movement: the step toggles
     const { spur, clip, art } = akt;
     mitFehler(() => schreibe(`${spur.name}: notes`, klickNote(c)));
@@ -757,7 +769,7 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
     await padAusSha(ctx, akt.spur.id, Number(n.dataset.ton), nutz.sha);
   });
   host.addEventListener('dblclick', (e) => {   // a double click on the brace removes the loop range
-    if (!e.target?.closest?.('[data-w="bereich"]') || !st.projekt || !bereichDaten(st.projekt).gesetzt) return;
+    if (!e.target?.closest?.('[data-w="bereich"]') || !st.projekt || akt?.zelle || !bereichDaten(st.projekt).gesetzt) return;
     ctx.aendere('Loop range off', [bereichAusBefehl()]);
   });
 
@@ -797,6 +809,7 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
   // ----- hooks -----
   ctx.beimProjekt.push((p, wechsel) => { if (wechsel) spurTexte.clear(); zeichne(); });
   ctx.beiWahl.push(() => zeichne());
+  (ctx.beiZelle ??= []).push(() => zeichne());   // the slot or a cell changed (werkbank/machine.js)
   ctx.beimSichtwechsel.push((sichtbar) => { if (sichtbar && veraltet) zeichne(); });
   ctx.vorBild.push((t) => setzeKopf(kopfSchrittJetzt(t)));
   (ctx.spurZeile ??= []).push((_zeile, spur) => { if (spur.id === st.wahl && ctx.info(spur) !== gezeigteInfo) zeichne(); });

@@ -76,6 +76,8 @@ export const handLogOrdnerVon = (vorgabe: string | undefined, inst: string): str
   vorgabe ?? (inst === '' ? path.join(os.homedir(), '.local', 'state', 'cypherdj') : `/dev/shm/cypherdj-${inst}`);
 export const STROM_MAX_BYTES = 4 * 1024 * 1024;   // unsent bytes per event stream before the stream is closed
 export const STRUDEL_ZEITLIMIT_MS = 2000;   // Plan-Review M3
+// Wall-clock limit of the pattern check child; tests on a loaded runner raise it via the env (default unchanged).
+export const strudelZeitlimitMs = (): number => Number(process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS) || STRUDEL_ZEITLIMIT_MS;
 
 // Tablet access (task 10). Off unless ~/.config/cypherdj/tablet.json says {"an": true}; a test instance (a..i) never reads it and keeps its pairing file in /dev/shm/cypherdj-<i>/ (kopplungPfadVon). Tests give their own paths.
 export interface TabletOptionen {

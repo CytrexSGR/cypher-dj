@@ -1,6 +1,6 @@
 // PRODUCTION: the parameter popover of one insert stage as a function (extracted from inserts.js, behaviour unchanged), and the floating popover the dock opens
-// at a chip. baueStufenPopover(ctx, strang, insert, { liste }) -> { el, aktualisiere(p), zerstoere() } builds the rows of a utility, a gate, a multiband (grouped by band), a transient shaper, an imager, a plugin (its generic parameter
-// list), a compressor (with the key select), a saturator, a limiter, an EQ, or the K rows of a Baukasten stage (liste: true; a Baukasten panel is the window's or
+// at a chip. baueStufenPopover(ctx, strang, insert) -> { el, aktualisiere(p), zerstoere() } builds the rows of a utility, a gate, a multiband (grouped by band), a transient shaper, an imager, a plugin (its generic parameter
+// list), a compressor (with the key select), a saturator, a limiter, an EQ, or the K rows of a Baukasten stage (a Baukasten panel is the window's or
 // the old row's business, see inserts.js and dock/window.js). bindeStufenPopover(ctx) sets ctx.oeffneStufenPopover(strang, insert, anker) -> { schliesse }:
 // one floating popover at a time, position: fixed at the bottom left of the anchor, closed by its X, Escape, a click outside, a project switch or when its stage is gone.
 // Every change goes through ctx.aendere (insert_param_setzen, coalesced per parameter), like the old rows did.
@@ -54,7 +54,7 @@ export function stufenZustand(ctx) {
   return z;
 }
 
-export function baueStufenPopover(ctx, strang, i0, { liste = false } = {}) {
+export function baueStufenPopover(ctx, strang, i0) {
   const z = stufenZustand(ctx), { greift, graphNamen, schl } = z;
   const s = { id: strang.id, name: strang.name }, i = i0;
   const el = document.createElement('div');
@@ -257,6 +257,43 @@ export function baueStufenPopover(ctx, strang, i0, { liste = false } = {}) {
   return { el, aktualisiere, zerstoere };
 }
 
+/** The place of a floating popover of size `groesse` ({width, height}) below `ref` (a rect, or null: the fixed fallback), moved back into the window `fenster`
+ *  ({innerWidth, innerHeight}). Pure. */
+export function popoverLage(ref, groesse, fenster) {
+  let left = ref ? ref.left : 16, top = ref ? ref.bottom + 2 : 60;
+  if (left + groesse.width > fenster.innerWidth) left = Math.max(0, fenster.innerWidth - groesse.width - 4);
+  if (top + groesse.height > fenster.innerHeight) top = Math.max(0, fenster.innerHeight - groesse.height - 4);
+  return { left: Math.max(0, left), top: Math.max(0, top) };   // an anchor scrolled out at the left or the top leaves the popover at the edge
+}
+
+/** Keeps a floating popover `el` in place while it is open: at the bottom left of its anchor (without one, of `ersatz`), clamped to the window at every
+ *  scroll (anywhere but inside the popover) and resize, so it follows its chip and never sits half outside. A click outside closes it through `zu`; so does Escape,
+ *  and that Escape belongs to the popover alone (default prevented and not passed on: no track selection is cleared, no drawer or pop-up closes with it).
+ *  Returns the function that takes the listeners off again. */
+export function haltSchwebend({ el, anker, ersatz, zu, fenster = globalThis.window }) {
+  let ref = (anker ?? ersatz)?.getBoundingClientRect?.() ?? null;
+  const lege = () => {
+    if (anker?.isConnected !== false) ref = (anker ?? ersatz)?.getBoundingClientRect?.() ?? ref;   // a chip the dock rebuilt keeps the last place
+    const l = popoverLage(ref, el.getBoundingClientRect(), fenster);
+    el.style.left = `${l.left}px`; el.style.top = `${l.top}px`;
+  };
+  // measured once at the anchor first, then clamped by the size the popover really has
+  el.style.left = `${ref ? ref.left : 16}px`; el.style.top = `${ref ? ref.bottom + 2 : 60}px`;
+  lege();
+  const aussen = (e) => {
+    if (e.type === 'keydown') { if (e.key === 'Escape') { e.preventDefault?.(); e.stopPropagation?.(); zu(); } return; }
+    if (el.contains(e.target) || anker?.contains?.(e.target)) return;   // the chip toggles itself
+    zu();
+  };
+  const folge = (e) => { if (!el.contains?.(e?.target)) lege(); };
+  fenster.addEventListener('pointerdown', aussen, true); fenster.addEventListener('keydown', aussen, true);
+  fenster.addEventListener('scroll', folge, true); fenster.addEventListener('resize', folge);
+  return () => {
+    fenster.removeEventListener('pointerdown', aussen, true); fenster.removeEventListener('keydown', aussen, true);
+    fenster.removeEventListener('scroll', folge, true); fenster.removeEventListener('resize', folge);
+  };
+}
+
 /** Sets ctx.oeffneStufenPopover(strang, insert, anker) -> { schliesse } | null: the parameter popover of a stage, floating at the chip (anker). A second call for
  *  the stage that is open closes it; a call for another stage replaces it. */
 export function bindeStufenPopover(ctx) {
@@ -265,7 +302,7 @@ export function bindeStufenPopover(ctx) {
   ctx.oeffneStufenPopover = (strang, insert, anker) => {
     if (offen?.insertId === insert.id) { zu(); return null; }
     zu();
-    const pop = baueStufenPopover(ctx, strang, insert, { liste: insert.art === 'bk' });
+    const pop = baueStufenPopover(ctx, strang, insert);
     const el = pop.el;
     el.classList.add('p-ins-schwebend');
     const x = document.createElement('button');
@@ -274,20 +311,9 @@ export function bindeStufenPopover(ctx) {
     x.addEventListener('click', zu);
     el.prepend(x);
     document.body.append(el);
-    // at the bottom left of the chip, moved into the window like the context menu; without an anchor (a stage just added from the + menu) at the dock
-    const ref = (anker ?? ctx.$?.('dock-wurzel'))?.getBoundingClientRect?.();
-    el.style.left = `${ref ? ref.left : 16}px`; el.style.top = `${ref ? ref.bottom + 2 : 60}px`;
-    const r = el.getBoundingClientRect();
-    if (r.right > window.innerWidth) el.style.left = `${Math.max(0, window.innerWidth - r.width - 4)}px`;
-    if (r.bottom > window.innerHeight) el.style.top = `${Math.max(0, window.innerHeight - r.height - 4)}px`;
+    const halt = haltSchwebend({ el, anker, ersatz: ctx.$?.('dock-wurzel'), zu, fenster: window });
     pop.aktualisiere(ctx.st.projekt);
-    const aussen = (e) => {
-      if (e.type === 'keydown') { if (e.key === 'Escape') zu(); return; }
-      if (el.contains(e.target) || anker?.contains?.(e.target)) return;   // the chip toggles itself
-      zu();
-    };
-    window.addEventListener('pointerdown', aussen, true); window.addEventListener('keydown', aussen, true);
-    const abbau = () => { window.removeEventListener('pointerdown', aussen, true); window.removeEventListener('keydown', aussen, true); pop.zerstoere(); };
+    const abbau = () => { halt(); pop.zerstoere(); };
     offen = { insertId: insert.id, strangId: strang.id, pop, abbau };
     return { schliesse: () => { if (offen?.pop === pop) zu(); } };
   };

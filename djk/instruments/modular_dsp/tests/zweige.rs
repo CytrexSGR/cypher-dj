@@ -154,9 +154,9 @@ fn verschachtelt(blende: u32) -> String {
 
 #[test]
 fn verschachtelte_wahl_bildet_zweige_in_zweigen() {
-    // outer branch 0: the inner selector's knob `k2` (nobody else reads it) + WahlVor + (Zweig + a1) + (Zweig + a2) + WahlMisch
-    // = 7 steps; then the inner branches a1 and a2 (1 step each, listed in program order after the outer one), c2, c3
-    assert_eq!(zweige(&verschachtelt(20)), vec![7, 1, 1, 1, 1]);
+    // outer branch 0: WahlVor + (Zweig + a1) + (Zweig + a2) + WahlMisch = 6 steps (the inner selector's knob `k2` is a folded
+    // `regler`, no step any more, falten.rs); then the inner branches a1 and a2 (1 step each, listed in program order after the outer one), c2, c3
+    assert_eq!(zweige(&verschachtelt(20)), vec![6, 1, 1, 1, 1]);
 }
 
 // ------------------------------------------------------------------------------------------------ switching at run time

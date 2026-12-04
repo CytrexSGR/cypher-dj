@@ -38,6 +38,7 @@
 #include "cypherdj/hulls.h"
 #include "cypherdj/capture.h"
 #include "cypherdj/hand_in.h"
+#include "cypherdj/core_types.h"
 #include "cypherdj/core_clock.h"
 #include "cypherdj/click.h"
 #include "cypherdj/mixer.h"
@@ -46,6 +47,7 @@
 #include "cypherdj/spsc_ring.h"
 #include "cypherdj/signalbox/i3.h"
 #include "cypherdj/signalbox/signalbox.h"
+#include "cypherdj/spielhilfe.h"
 #include "cypherdj/parts.h"
 #include "cypherdj/input.h"
 #include "cypherdj/midi_in.h"
@@ -65,212 +67,6 @@ constexpr int KERN_BK_STROM0 = MIX_BK_ZEILEN;                 // container core 
 constexpr int KERN_BK_ZEILEN = MIX_BK_ZEILEN + ERZ_STROEME;   // rows of bk_wert_: the mixer rows plus one per stream
 constexpr int KLICK_MASTER = MIX_KANAELE;  // Scheibe 25: Prüfklick-Ziele 0..17 = Mixer-Kanäle, 18 = master
 
-struct Befehl {
-  enum Art : int32_t {
-    SET_NEU = 1, KLICK = 2, TEMPO_RAMPE = 3, STORNO = 4,
-    TEIL = 5, ABBRUCH = 6, KI_STOPP = 7, KI_FREI = 8, KI_SPUR = 9, KI_STUFE = 10, HAND = 11,  // Scheibe 25
-    DECK_LADEN = 12, DECK_ENTLADEN = 13, DECK_START = 14, DECK_STOPP = 15,                   // Scheibe 31
-    MAPPING = 16,                                                                             // Scheibe 35: /k/mapping; S19: nr = slot (0 hand_in, 1..8 learn table of midi_ein_<nr>)
-    ERZ_STROM = 17, ERZ_FENSTER = 18,  // Plan 2026-09-27 (§4.8, ADR 024): nr = strom, zeiger = Kit*/ErzFenster* (container core K1: a stream has no channel); form = -1: Baukasten-Graph, zeiger = CypherBk*
-    // 19, 20, 21: free (container core K1: the loop box commands LOOP_LADEN/START/STOPP are gone with the loop boxes)
-    MITSCHNITT = 22,  // MVP 2 Scheibe 2 (§4.9 /k/loop/rec): nr = beats, pfad = name, zeiger = Mitschnitt*
-    DECK_LOOP = 23, DECK_SPRUNG = 24, DECK_HOTCUE = 25, DECK_HOTCUE_SETZEN = 26,  // Plan E9 (§4.4): nr = Hotcue
-    FX = 27,           // AUFTRAG 2026-09-28 (§4.10): deck = einheit (1,2), nr = art, dauer_beats = beats, wert = wet,
-                       // wert_beats = param1 (DSP-wirksam), raster_beats = param2, quell_beat = param3 (beide
-                       // reserviert; FX nutzt sonst weder Sprung-/Loop-Raster noch Start-Quellbeat), an = Einheit ON
-    FX_ZUWEISUNG = 28,  // deck = einheit (1, 2, 3; 3 = FX3, insert on fx/3), pfad = kanal, an = zugewiesen (0/1)
-    DECK_RASTER = 29,   // Plan Grid (§4.4 /k/deck/raster): deck, material_id, bpm = basis_bpm, fassung, versatz_f
-    // 30: free (LOOP_RASTER went with the loop boxes)
-    HOERSCHEIN = 31, HOERSCHEIN_WEG = 32,  // Ohr T12 (§4.5 /k/hoerschein, /k/hoerschein/weg)
-    FX_ROUTING = 33,  // Ohr T17 (§4.10 /k/fx/routing): an = routing (0 Post Fader, 1 Insert); nur Andreas' Hand
-    // 34, 35: frei
-    DECK_TAUSCH = 36,  // Welle 3 (ADR 028, §4.4 /k/deck/basis_tausch): deck, bpm = basis_bpm, fassung, ab_beat
-    // D1 K1 (§4.11): ARR_LADEN zeiger = ArrSnapshot*, arr_nr (an = 1: pending until ab_beat, studio jam); ARR_START ab_beat = start_beat, politik = quant;
-    // ARR_STOPP politik = quant; ARR_LOOP an, arr_von, arr_bis; ARR_METRONOM an, wert = pegel_db, nr = ziel
-    ARR_LADEN = 37, ARR_START = 38, ARR_STOPP = 39, ARR_LOOP = 40, ARR_METRONOM = 41,
-    ARR_FREEZE = 42,  // Paket K3 (§4.11 /k/arr/freeze): zeiger = ArrFreeze* (Auftrag samt Puffer, im Lade-Faden angelegt, 6.29)
-    DECK_SCRUB = 43,  // Hörbares Ziehen (§4.4 /k/deck/scrub): deck, nr = phase (0 los, 1 Griff, 2 Zug), wert_beats = delta_beats
-    DECK_LOOP_LAENGE = 44,  // §4.4 /k/deck/loop_laenge: Loop mit festem Start: quell_beat = start_beat, wert_beats = laenge_beats
-    REC_SPUR = 45, REC_START = 46, REC_STOPP = 47,  // 1.8 (§4.12): REC_SPUR nr = spur, an = scharf, deck = eingang, form = modus (0 stereo, 1 links, 2 rechts, 3 summe), politik = monitor (0 aus, 1 auto, 2 ein), zeiger = RecSpur*; REC_START nr = kennung, fassung = nachlauf_samples, versatz_f = frist_samples (0: Vorgabe), politik = vorzaehler_takte (0..4)
-    KANAL_GRAPH = 48,  // Baukasten S3c (§4.10 /k/kanal/graph): pfad = kanal (deck/1..4), zeiger = CypherBk* oder null (entfernen)
-    LERNEN = 49,       // S19 (§4.7 /k/lernen): an 1 arm / 0 disarm the MIDI learn capture, id is reported back in GELERNT
-    ARR_AUTO = 50,     // 1.12 S3 (§4.11 /k/arr/auto): nr = spur (1..128, 0 = all), politik = field (0 fader, 1 pan, 2 mute, 3 solo), an (1 lane plays, 0 the hand overrides)
-    HAND_FREI = 52,    // §4.3 /k/hand/frei: liste = pfade (Komma-Liste, Präfix auf /, *); only andreas; releases the human holder
-    ARR_ARM = 51,      // 1.12 S3 (§4.11 /k/arr/arm): nr = spur (1..128, 0 = all, only with an 0), an (1 arm, 0 disarm), politik = modus (0 touch, 1 latch, 2 write)
-    ARR_ABGRIFF = 53,  // 1.10 slice 7 (§4.11 /k/arr/abgriff): zeiger = ArrAbgriff* (job with buffer, allocated in the load thread), nr = the strip number
-    ARR_INS_HOST = 54, // plan 1.11 T5 (§4.11 /k/arr/ins_host): nr = host h (1..4), an = the server's health flag (0/1); applied at once, answered by event INS_HOST
-    ARR_INS_MESS = 55, // plan 1.11 T5 (§4.11 /k/arr/ins_mess): nr = host h (1..4); starts the round-trip measurement, answered by event INS_MESS
-    LED = 57,          // slice 35 B3 (§4.7 /k/led): pfad = led name, an = state 0 to 3; stored for hand_led (not derived by the kern)
-    ARR_EXPORT_LAUF = 56,  // plan 1.11 T12 (§4.11 /k/arr/export_lauf): zeiger = ArrExportLauf* (job with its ring, owned by a writer thread of the net layer); von/bis in the job; no event comes back, the job reports through its own phase
-    TASTEN_ZIEL = 59,      // Task N2 (§4.7 /k/live/tasten): nr = the stream (0 none, 2, 3, 5, 6, 7, 9, 10) that plays the keys of all midi_ein places; plain integers, applied at once in the cycle (Erzeuger::tasten_ziel)
-    ARR_STIFT = 60,        // kraken patch field (§4.11 /k/arr/stift): nr = spur (1..128), form = satz (0 A, 1 B), politik = zeile (0..15), fassung = spalte (0..15), wert = pin value (-1..1); sets one pin of the matrix of a bk track through Arrangement::live_stift (callback thread, stamped with the snapshot generation), no pointer, no allocation
-    ARR_ZELLE_START = 61,  // loop deck K6 (§4.11 /k/arr/zelle_start): pfad = track id text (hashed with arr_id in the kern), nr = zelle (1..8), ab_beat = core beat of the effect, wert_beats = versatz_beats (position inside the cell at ab_beat), id, quelle; Arrangement::launch_start (callback thread), plain values, no pointer, no allocation
-    ARR_ZELLE_STOPP = 62,  // loop deck K6 (§4.11 /k/arr/zelle_stopp): pfad = track id text, ab_beat = core beat at which the track falls silent, id, quelle; Arrangement::launch_stopp
-    CONTAINER_QUELLE = 63, // container core K1 (the former place-channel command, value kept): the input selection of a container (/k/container/quelle); K8 fills it, nothing handles it before
-    TAKTART = 64,          // time signature phase 2 (§4.2 /k/taktart): nr = beats per bar (2..12), id, quelle; applied at once in the cycle (takt_beats_), answered 1 and 3, no pointer, no allocation
-    ARR_NOTE = 58,         // sampler plan A1 task 7 (§4.11 /k/arr/note): nr = spur (1..128), politik = ton (0..127), fassung = vel (0..127, 0 = off); plays one note on a project track through Arrangement::live_note (callback thread, stamp = cycle start), no pointer, no allocation
-  };
-  int32_t art;
-  int32_t an;          // KLICK: 0 oder 1; KI_STUFE: Stufe 0 bis 3
-  int64_t id;
-  double bpm;          // SET_NEU: start_bpm; HOERSCHEIN: bpm_messung
-  char quelle[48];
-  double ab_beat;      // TEMPO_RAMPE, TEIL; HOERSCHEIN: gueltig_bis_beat
-  double ziel_bpm;     // TEMPO_RAMPE
-  double dauer_beats;  // TEMPO_RAMPE, TEIL
-  int64_t ziel_id;     // STORNO
-  // Scheibe 25
-  int64_t sample;      // HAND: Sample, an dem der Griff wirkt
-  float wert;          // TEIL: nach; HAND: midi_roh 0..1
-  int32_t nr;          // TEIL: teil
-  int32_t form;        // TEIL
-  int32_t politik;     // TEIL
-  char plan[48];       // TEIL, ABBRUCH
-  char pfad[48];       // TEIL, HAND: Regler-Pfad; KLICK: Kanal ("" oder "master" = Master); HOERSCHEIN: kanal
-  char gruppe[48];     // TEIL
-  char hoerschein[48]; // TEIL, DECK_*: hs_id; HOERSCHEIN, HOERSCHEIN_WEG: hs_id des Scheins selbst
-  char liste[128];     // ABBRUCH: teile ("*" oder "0,2,5"); KI_SPUR: kanaele
-  // Scheibe 31 (§4.4): DECK_LADEN nimmt basis_bpm aus bpm; START und STOPP ab_beat, politik, plan, gruppe, hoerschein
-  int32_t deck;          // DECK_*: 1 bis 4
-  int32_t fassung;       // DECK_LADEN; HOERSCHEIN: aus inhalt
-  int32_t mit_stems;     // DECK_LADEN
-  double quell_beat;     // DECK_START
-  int32_t takt;          // DECK_START: 1 = bar start (/k/deck/start politik 3): the core aligns the bar phase to the playing deck
-  char material_id[24];  // DECK_LADEN; HOERSCHEIN: aus inhalt
-  // Plan E9 (§4.4, §16.1): DECK_LOOP laenge_beats bzw. DECK_SPRUNG delta_beats; raster_beats bei Politik 2.
-  // DECK_HOTCUE_SETZEN trägt den Wert in quell_beat (NaN löscht), DECK_HOTCUE die Nummer in nr.
-  double wert_beats;
-  double raster_beats;
-  int64_t versatz_f;     // Plan Grid: DECK_RASTER (Frames, absolut)
-  // Scheibe 35: MAPPING trägt das im Netz-Faden geladene, geprüfte hand::Mapping (Besitz geht an den Kern, der es nach
-  // dem Tausch als MAPPING_ALT zurückgibt)
-  const void* zeiger;
-  // Ohr T12 (§4.5, §16.2): HOERSCHEIN trägt die restlichen Felder, die das Stellwerk (Task 13/14) für I3a braucht.
-  int32_t bpm_milli;       // HOERSCHEIN: aus inhalt (<material_id>/<bpm_milli>_r<fassung>)
-  double quell_von;        // HOERSCHEIN
-  double quell_bis;        // HOERSCHEIN
-  char urteil[8];          // HOERSCHEIN: nur "ok" wird gesendet (§4.5)
-  float sync_ms;           // HOERSCHEIN
-  float pegel_diff_db;     // HOERSCHEIN
-  float lufs_kurz;         // HOERSCHEIN
-  int64_t arr_nr;         // D1 K1: ARR_LADEN
-  double arr_von, arr_bis; // D1 K1: ARR_LOOP
-};
-
-struct Ereignis {
-  enum Art : int32_t {
-    UHR = 1, TAKT = 2, QUITTUNG = 3, ZYKLUS = 4, LUECKE = 5, QUANTUM = 6, NEUSTART = 7,
-    REGLER = 8, HAND = 9, HALTER = 10, KI = 11, INVARIANTE = 12,  // Scheibe 25, §5.7 bis §5.9
-    DECK = 13, GELADEN = 14, FRIST = 15,                           // Scheibe 31, §5.5, §5.9
-    TASTE = 16,                                                    // Scheibe 35, §5.8 /e/taste: pfad = Name, status = Wert
-    MAPPING_ALT = 17,                                              // Scheibe 35: getauschtes Mapping zur Freigabe im Netz-Faden (zeiger)
-    PEGEL = 18,                                                    // Scheibe 35, §5.6 /pegel: pfad = Kanal, pegel[7] wie die Felder
-    ERZ_ALT = 19,       // Plan 2026-09-27: abgelöstes Kit zur Freigabe im Netz-Faden (zeiger)
-    ERZ_QUITTUNG = 20,  // §4.8 /erz/quittung: deck = strom, fassung = sendung, erz_zahl, zeiger = verbrauchtes ErzFenster
-    // 21, 22: free (container core K1: /e/loop and the loop release event went with the loop boxes)
-    MITSCHNITT = 23,    // MVP 2 Scheibe 2, §5.11 /e/mitschnitt: status, beat = ab_beat, sample = ab_sample,
-                        // fassung = beats, pfad = name, zeiger = Mitschnitt* (das Netz schreibt und gibt frei)
-    HOTCUE = 24,        // Plan E9, §5.9 /e/hotcue: deck, material_id, status = nr, quell_beat, sample
-    FX = 25,            // AUFTRAG 2026-09-28, §5.12 /e/fx: deck = einheit (1,2), fx_art, fx_beats, fx_wet,
-                        // fx_param = param1, beats_bis_ende = param2, faktor = param3 (reserviert), status = an
-    FX_ZUWEISUNG = 26,  // §5.12 /e/fx/zuweisung: deck = einheit (1, 2, 3), pfad = kanal, status = zugewiesen (0/1)
-    RASTER = 27,        // Plan Grid, §5.9 /e/raster: deck, material_id, quell_beat, wert = Änderung in ms, sample
-    FX_ROUTING = 28,    // Ohr T17, §5.12 /e/fx/routing: status = routing (0 Post Fader, 1 Insert)
-    // 29: free (/zustand/box went with the loop boxes)
-    KOMP = 30,          // Effekt-Sektion 2026-10-11, §5.5c /zustand/komp: pfad = Kanal, wert = Absenkung in dB (10 Hz, nur aktive)
-    ARR_ALT = 31,       // D1 K1: abgelöster oder abgelehnter ArrSnapshot zur Freigabe im Lade-Faden (zeiger)
-    ARR_ZUSTAND = 32,   // D1 K1, §5.13 /zustand/arr: arr_*
-    ARR_FREEZE = 33,    // Paket K3: beendeter oder abgelehnter Freeze-Auftrag (zeiger = ArrFreeze*), status 0 fertig,
-                        // 1 abgebrochen, ARR_FREEZE_ABGELEHNT nur freigeben; der Lade-Faden schreibt die Datei (6.29),
-                        // das Netz meldet /e/freeze
-    EIN_ZUSTAND = 34,   // I08, §5.14 /zustand/ein: status = verbunden (Bit k-1: ein_k, Bit 8: midi_ein_1, Bit 9..15: midi_ein_2..8), ein_* (Zähler, Samples)
-    REC_ZUSTAND = 35, REC_ALT = 36,  // 1.8 §5.14 /zustand/rec: status, id = kennung, rec_scharf, rec_luecken, arr_beat, fassung = ausgang_vorhalt, nframes = quantum; REC_ALT: zeiger = abgelöster RecSpur* zur Freigabe im Netz-Faden (fassung = 1: ein RecMidi*, 1.8 T7a)
-    WARP_ZUSTAND = 37,               // 1.13 Slice 2, §5.13b /zustand/warp: warp_stimmen, warp_unterlauf, warp_kein_platz, warp_spaet, warp_faeden
-    ERZ_BK_ALT = 38,                 // Baukasten S3a: abgelöster Baukasten-Graph zur Freigabe im Netz-Faden (zeiger = CypherBk*)
-    GELERNT = 39,                    // S19 (§5.8 /e/gelernt): id, deck = quelle (0 hand_in, 1..8 midi_ein_1..8), fassung = kanal, teil = nr, neu = wert, status = belegt
-    AUTO_ZUSTAND = 40,               // 1.12 S3 (§5.13 /e/auto): deck = spur (1..128), fassung = field (0 fader .. 3 solo), status = 1 overridden / 0 the lane plays
-    AUTO_PUNKT = 41,                 // 1.12 S3 (§5.13 /e/auto_punkt): pfad = spur/<n>/<field>, beat = project beat at the grip sample, wert = hand value, sample = end of the block that sent it
-    MIX_ZUSTAND = 42,                // 1.15 A6 (§5.5d /zustand/mix): pfad = channel, pegel[0..4] = gate, multiband low/mid/high, limiter reduction in dB (>= 0), 10 Hz, only where a tool runs
-    HALL_ZUSTAND = 44,               // mehrkern Task 5 (§5.13 /zustand/hall_pool): hall_an, hall_faeden, hall_spaet, hall_zurueck; on change and at 2 Hz; without a HallPool an 0, faeden 0
-    SPUR_ZUSTAND = 45,               // mehrkern slice 3.2 task 7 (§5.13 /zustand/spur_pool): spur_an, spur_modus, spur_blocks_parallel, spur_einheiten_worker, spur_einheiten_caller, spur_seriell, spur_haengt, spur_spaet, spur_zurueck; on change of an/modus/haengt/spaet and at 2 Hz (the running counters and zurueck only with the beat); without a pool the pool-side values are 0, but seriell still counts the serial phases of the tracks
-    ARR_ABGRIFF = 46,                // 1.10 slice 7: finished or refused tap job (zeiger = ArrAbgriff*), status 0 done, 1 aborted, ARR_ABGRIFF_ABGELEHNT free only; the load thread writes the file, the net sends /e/abgriff
-    INS_HOST = 47,                   // plan 1.11 T5 (/e/ins_host): deck = h, status = the stage's health after the command (edge check AND server flag, 0/1)
-    INS_MESS = 48,                   // plan 1.11 T5 (/e/ins_mess): deck = h, status = round trip in samples or -1, grund = "" or laeuft, host_fehlt, kein_rueckweg
-    INS_HOST_ZUSTAND = 49,           // plan 1.11 T5 (/zustand/ins_host): host_gesund[h-1], host_rundweg[h-1]; on change and at 2 Hz while the host ports exist
-    STUFE_PEGEL = 50,                // device faces T9 (/e/stufe_pegel): pfad = ins/komp/<n>, ins/lim/<n> or komp/<channel>, pegel[0] = input peak, pegel[1] = output peak in dBFS since the last report (-200 for none), 20 Hz with the levels, only stages that ran in the last block; netz_loop sends it as /e/stufe_pegel ,sff (§5.5g)
-    ZELLE_ZUSTAND = 51,              // loop deck K6 (§5.13 /zustand/zelle): pfad = track id, zelle_*: one deck track, on change and at 2 Hz; verloren = launcher receipts dropped so far (the net thread logs a rise)
-    MIDI_ZUSTAND = 54,               // strand 7 task 3.3 (§5.13 /zustand/arr/midi ,iiiii): deck = spur (1..128), midi_zahl = gehalten, ein, aus, verloren since the playback was loaded; 2 Hz per track with an active MIDI stage, once with zeros after it goes away (53 is strand 6 MOD_ZUSTAND)
-    CONTAINER_QUELLE = 52,           // container core K1 (the former place-channel event, value kept): /e/container/quelle ,ii, K8 fills it, nothing reports it before
-    MOD_ZUSTAND = 53,                // strand 6 task 1.5 (§5.13 /zustand/mod ,if): deck = modulator nr (1..16), wert = output -1..1 before depth at the last sample of the previous block; 25 Hz per modulator of the snapshot, playing or stopped
-    INS_GR = 43,                    // 1.10 S4a (/e/ins_gr): pfad = ins/komp/<n> or ins/lim/<n> (T8: the pooled limiter stages), wert = gain reduction of the pooled stage in dB (>= 0), 20 Hz with the levels, only stages that ran in the last block; netz_loop sends it as /e/ins_gr ,sf (§5.5f)
-  };
-  int32_t art;
-  int32_t status;   // QUITTUNG: §5.1; KI: gestoppt 0/1
-  int64_t id;       // QUITTUNG
-  int64_t sample;   // UHR: Blockanfang; TAKT: Taktanfang; QUITTUNG: ist_sample; ZYKLUS, LUECKE, QUANTUM: Blockanfang
-  int64_t mono_ns;  // UHR; ZYKLUS: Callback-Anfang
-  int64_t takt;     // TAKT
-  int64_t phrase;   // TAKT
-  double beat;      // UHR, TAKT, QUITTUNG (ist_beat), REGLER, HAND, HALTER, INVARIANTE
-  double bpm;       // UHR, TAKT
-  double k;         // UHR: bpm_pro_s
-  int32_t generation;  // UHR; NEUSTART (§5.9 /e/neustart: generation, sample = erstes Sample der Generation)
-  int64_t verloren;    // UHR (Glanz 2.6): Ereignisse, die Kern::melde bisher verwarf (Ring voll); das Netz gleicht daran ab
-  int32_t keylock_aus;  // UHR (Keylock Task 3): 1 = Regler keylock aus (0, die Null-Vorgabe, heißt an); das Netz meldet den
-                        // Stand neuen Abonnenten (Task 3b)
-  char quelle[48];  // QUITTUNG
-  char grund[32];   // QUITTUNG: "" oder ein Code aus §16.2; KI: grund; INVARIANTE: art
-  int32_t dauer_us, aufwach_us, nframes, wartend;  // ZYKLUS
-  int64_t frame_luecken, ausgelassen;              // ZYKLUS: seit Generationsstart
-  int32_t frames, zyklen;                          // LUECKE (§5.9 /e/luecke)
-  int32_t alt, neu;                                // QUANTUM (§5.9 /e/quantum)
-  // Scheibe 25
-  char pfad[48];    // REGLER, HAND, HALTER
-  char text[48];    // REGLER, HALTER: halter; INVARIANTE: plan
-  float wert;       // REGLER, HAND
-  int32_t teil;     // INVARIANTE
-  // Scheibe 31: DECK (§5.5, status = Deck-Status, sample = Blockanfang), GELADEN und FRIST (§5.9)
-  int32_t deck;
-  int32_t fassung, mit_stems;
-  char material_id[24];
-  double basis_bpm, quell_beat, beats_bis_ende, faktor;
-  float vorlauf_ms;
-  int32_t hoerweg;          // DECK (§5.5): 0 direkt bzw. Varispeed, 1 Stretcher (Keylock: der Ring klingt mit)
-  int32_t stretcher_fuell;  // DECK (§5.5): Arbeitsvorlauf in Blöcken (Keylock: Ring), −1 ohne Stretcher
-  int32_t keylock_unterlauf, keylock_aufgegeben;  // DECK (§5.5, Keylock Task 3): Zähler des Decks seit dem Laden des Kerns
-  const void* zeiger;  // MAPPING_ALT: das abgelöste hand::Mapping
-  float pegel[7];      // PEGEL: spitze_db, echtspitze_dbtp, lufs_m, lufs_s, band_tief_db, band_mitte_db, band_hoch_db
-  int32_t erz_zahl[5];  // ERZ_QUITTUNG: verworfen, verworfen_anderes_muster, eingefuegt, zu_spaet, ungehoert
-  int32_t fx_art;       // FX (Beat-FX unit): kind
-  double fx_beats;      // FX: period in beats
-  float fx_wet;         // FX: share 0..1
-  float fx_param;       // FX (Plan 3): param 0..1
-  // D1 K1, ARR_ZUSTAND (§5.13): nr, status, loop_an, projekt_beat, ursprung_sample, start_beat, metronom_an
-  int64_t arr_nr, arr_ursprung;
-  double arr_beat, arr_start_beat;
-  int32_t arr_status, arr_loop_an, arr_metronom_an;
-  float arr_limiter_db;   // ARR_ZUSTAND: Absenkung des Set-Limiters, <= 0 (1.10 Slice 2)
-  // I08, EIN_ZUSTAND: MIDI-Zähler seit Kernstart, Kern-Sample des letzten MIDI-Ereignisses bzw. der letzten Flanke auf ein_1 (−1 ohne)
-  int64_t ein_gesehen, ein_verloren, ein_midi_sample, ein_flanke;
-  int32_t zelle_zelle, zelle_verwaist, zelle_wartend;   // loop deck K6, ZELLE_ZUSTAND (§5.13): playing cell (0 silent), orphaned 0/1, pending (-1 none, 0 stop, 1..8 start)
-  double zelle_ab_beat, zelle_versatz, zelle_wartend_ab;   // ZELLE_ZUSTAND: beat and offset of the playing launch, beat of the pending one (0 when none)
-  int32_t warp_stimmen, warp_unterlauf, warp_kein_platz, warp_spaet, warp_faeden;   // 1.13 Slice 2, WARP_ZUSTAND (§5.13b)
-  int32_t hall_an, hall_faeden, hall_spaet, hall_zurueck;   // mehrkern Task 5, HALL_ZUSTAND (§5.13)
-  // mehrkern slice 3.2 task 7, SPUR_ZUSTAND (§5.13): spur_blocks_parallel, spur_einheiten_*, spur_seriell are the low 31 bits of the kern's 64-bit counters (wrap, never negative);
-  // spur_haengt, spur_spaet, spur_zurueck saturate at INT32_MAX like the Hall pool's
-  int32_t spur_an, spur_modus, spur_blocks_parallel, spur_einheiten_worker, spur_einheiten_caller, spur_seriell, spur_haengt, spur_spaet, spur_zurueck;
-  int32_t host_gesund[ARR_INS_HOST], host_rundweg[ARR_INS_HOST];   // plan 1.11 T5, INS_HOST_ZUSTAND (8 hosts since strand 1 slice 5)
-  int32_t host_schluessel_da;   // strand 2 task 3.3 fix B1, INS_HOST_ZUSTAND: 1 the key ports arr_inskey_<h>_L/R are registered, 0 JACK refused them
-  int32_t rec_scharf;   // 1.8, REC_ZUSTAND: Zahl der scharfen Spuren (Audio)
-  int32_t rec_midi_scharf;   // 1.8 T7a, REC_ZUSTAND: Zahl der MIDI-scharfen Spuren (eingang 30)
-  int64_t rec_luecken;  // 1.8, REC_ZUSTAND: Lücken des laufenden Takes
-  int32_t midi_zahl[4];   // strand 7 task 3.3, MIDI_ZUSTAND: gehalten, ein, aus, verloren (the three counters wrap)
-};
-
-constexpr int32_t ARR_FREEZE_ABGELEHNT = 3;  // Paket K3: Ereignis ARR_FREEZE eines abgelehnten Auftrags (Quittung 6 kam schon)
-
-using Befehlsring = SpscRing<Befehl, 256>;
-using Ereignisring = SpscRing<Ereignis, 8192>;
 
 struct KernPruefZugang;   // tests only (test_arr_auto_eingriff_kern): plays the restart state of teile_nachreichen
 
@@ -581,6 +377,9 @@ class Kern {
   }
   uint64_t lern_ereignisse() const noexcept { return lern_ereignisse_; }      // midi_ein events translated with effect (all ports)
   uint64_t lern_ohne_wirkung() const noexcept { return lern_ohne_wirkung_; }  // midi_ein events with a table but no effect (all ports)
+  uint64_t seite_verworfen() const noexcept { return seite_verworfen_; }      // page target events dropped because a cycle had more than 16
+  uint64_t makro_verworfen() const noexcept { return makro_verworfen_; }      // control macro moves dropped (more than 16 per cycle, hand queue full)
+  uint64_t makro_griffe() const noexcept { return makro_griffe_; }            // griffs the control macros put into the hand queue
   void hand_neu_verbunden() noexcept {
     neu_verbunden_.store(true, std::memory_order_release);
     led_neu_.store(true, std::memory_order_release);
@@ -690,16 +489,19 @@ class Kern {
   bool midi_gemeldet_[ARR_SPUREN] = {};   // the track was reported with a stage: when the stage goes away one report with zeros follows
   // loop deck K6: receipts of the launcher need the source of the command, which the launcher does not keep; a small table id -> quelle, filled at the acceptance, freed by the receipt 3, 5 or 7
   struct ZelleQuelle { int64_t id = 0; char quelle[48] = {}; };
-  static constexpr int ZELLE_QUELLEN = 32;
+  static constexpr int ZELLE_QUELLEN = 256;   // sources of launch ids until their receipt is sent: pending launches (128 deck + 64 machine tracks) plus replaced ones whose receipt 7 waits; a full table drains the receipts, then refuses
   ZelleQuelle zelle_quelle_[ZELLE_QUELLEN];
-  int zelle_quelle_n_ = 0;                  // next slot to overwrite when the table is full
   void zelle_befehl(const Befehl& c, double beat0);   // ARR_ZELLE_START, ARR_ZELLE_STOPP (core_arr.cpp)
+  void geraet_wert_befehl(const Befehl& c, double beat0);   // ARR_GERAET_WERT (core_arr.cpp)
   void zelle_quittungen(const Karte& k);    // after arr_->block(): the launcher's receipts 3, 5, 7 into /q
   void zelle_zustand(int64_t n0, int n);    // /zustand/zelle per deck track, on change and at 2 Hz
   struct ZelleGemeldet { uint64_t kennung = 0; char text[33] = {}; int zelle = 0, verwaist = 0, wartend = -1; double ab = 0.0, versatz = 0.0, wartend_ab = 0.0; };
-  ZelleGemeldet zelle_gemeldet_[ARR_SPUREN];
+  // groove machines K3: at most one entry per track of the snapshot (deck and machine tracks share the ARR_SPUREN slots) plus the tracks of both launcher pools that left the snapshot but still sound or wait
+  static constexpr int ZELLE_STAND_MAX = ARR_SPUREN + ARR_LAUNCH_SPUREN + ARR_MLAUNCH_SPUREN;
+  ZelleGemeldet zelle_gemeldet_[ZELLE_STAND_MAX];
+  ZelleGemeldet zelle_neu_[ZELLE_STAND_MAX];   // scratch of zelle_zustand (no stack use in the callback)
   int zelle_gemeldet_n_ = 0;
-  LaunchStand zelle_stand_[ARR_SPUREN];     // scratch of zelle_zustand (no stack use in the callback)
+  LaunchStand zelle_stand_[ZELLE_STAND_MAX];   // scratch of zelle_zustand
   uint64_t zelle_verloren_ = 0;             // launcher receipts dropped, as last read
   void hall_zustand(int64_t n0, int n);   // mehrkern Task 5: /zustand/hall_pool (§5.13), on change and at 2 Hz
   void spur_zustand(int64_t n0, int n);   // mehrkern slice 3.2 task 7: /zustand/spur_pool (§5.13), on change and at 2 Hz
@@ -976,10 +778,45 @@ private:
   int n_midi_ = 0;
   MidiRoh midi_ein_roh_[MAX_MIDI];  // I08: Ereignisse dieses Zyklus aller Ports, nach versatz geordnet, gestempelt in midi_ein_stempeln()
   int n_midi_ein_ = 0;
+  uint64_t note_gehalten_[MIDI_EIN_PORTS][2] = {};   // plan 2 task 5: keys reported on by /e/note and not yet off, per midi_ein port (note_melden, port loss)
+  Pedal pedal_;   // sustain pedal (CC64) of the live keys: one state for every midi_ein place, used only inside midi_ein_stempeln (spielhilfe.h)
   std::atomic<bool> midi_ein_extern_{false};
   void midi_ein_stempeln(int n) noexcept;
   // S19: effect of one translated action, shared by hand_zyklus (slot 0) and midi_ein_stempeln (slots 1..8)
-  void hand_aktion(const HandAktion& a, uint64_t* mit, uint64_t* ohne);
+  // quelle: 0 hand_in (slot 0), 1..8 midi_ein_1..8 (the mapping the action's entry index belongs to)
+  void hand_aktion(const HandAktion& a, uint64_t* mit, uint64_t* ohne, int quelle);
+  // Learn page targets task 1 (§5.8 /e/seitenziel): a deck action the core does not run (everything but play and cue), and (task 4) every
+  // page target modul/<...> (a knob coalesced to its last value per cycle), is buffered here during
+  // the cycle and reported once at the end of hand_zyklus / midi_ein_stempeln. Fixed member array, no allocation; a fuller buffer drops and counts.
+  struct SeiteMeldung {
+    int64_t sample;
+    int32_t wert;
+    int16_t eintrag;
+    uint8_t quelle;
+    uint8_t stetig;
+  };
+  static constexpr int SEITE_JE_ZYKLUS = 16;
+  SeiteMeldung seite_[SEITE_JE_ZYKLUS] = {};
+  int n_seite_ = 0;
+  uint64_t seite_verworfen_ = 0;
+  bool seite_merken(int quelle, int16_t eintrag, int32_t wert, int64_t sample, bool stetig) noexcept;
+  void seite_melden() noexcept;
+  const hand::Mapping* seite_mapping(int quelle) const noexcept;   // task 4: the mapping of a page target's source, null when none
+  // Control macros (§7.2 steuermakro/<n>): a knob move is buffered per cycle (one slot per source and entry, the last value and sample win)
+  // and fanned out once at the end of hand_zyklus / midi_ein_stempeln into one hand griff per target. Fixed member array, no allocation.
+  struct MakroMeldung {
+    int64_t sample;
+    float x;
+    int16_t eintrag;
+    uint8_t quelle;
+  };
+  static constexpr int MAKRO_JE_ZYKLUS = 16;
+  MakroMeldung makro_[MAKRO_JE_ZYKLUS] = {};
+  int n_makro_ = 0;
+  uint64_t makro_verworfen_ = 0;
+  uint64_t makro_griffe_ = 0;
+  bool makro_merken(int quelle, int16_t eintrag, float x, int64_t sample) noexcept;
+  void makro_ausfuehren() noexcept;
   HandEin hand_ein_;
   const hand::Mapping* mapping_ = nullptr;
   const hand::Mapping* lern_mapping_[MIDI_EIN_PORTS] = {};
@@ -991,6 +828,8 @@ private:
   bool lern_an_ = false;
   int64_t lern_id_ = 0, lern_rest_ = 0;
   void lern_melden(int quelle, const uint8_t* d, uint32_t versatz) noexcept;
+  void note_melden(int port, uint8_t ton, uint8_t vel, uint32_t versatz) noexcept;
+  void note_port_weg(int port) noexcept;   // the port went away: an off for every key still reported on   // plan 2 task 5: /e/note for one played key
   uint64_t hand_ohne_wirkung_ = 0;
   uint64_t hand_ueberlauf_ = 0;
   uint64_t hand_ereignisse_ = 0;

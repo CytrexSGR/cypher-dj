@@ -16,6 +16,7 @@ import { type KitKlang, type MusterErgebnis, type MusterFehlschlag } from './pat
 import { createHash } from 'node:crypto';
 import { pruefeSchluessel, type SchluesselFrage } from './routing_rules.ts';
 import { PRESET_ID } from '../presets/preset_id.ts';
+import { modulationFehler, type ModSlot } from '../modulation_slots.ts';
 import { stiftFehler, type Steckfeld, type Stift } from '../steckfeld.ts';
 import { type Patch } from './patch.ts';
 import { klingtGleich, TAKE_KOPIE_EPS } from './takes.ts';
@@ -483,14 +484,21 @@ export function presetArg(x: unknown, wo: string): string | undefined {
 
 // Baukasten S20: {art: intern, name: bk, graph, parameter?}. The name rule always applies; with ctx.graphArt (the server injects a lookup into the
 // graph folder) an unknown graph and an effect graph are refused here, so Cypher gets the refusal at the command and not at the next load.
-export function baueBkGeraet(g: Args, ctx?: Kontext): Geraet {
-  erlaube(g, 'art', 'name', 'graph', 'parameter', 'preset', 'stifte');
+export function baueBkGeraet(g: Args, ctx?: Kontext, imGlied = false): Geraet {
+  erlaube(g, 'art', 'name', 'graph', 'parameter', 'preset', 'stifte', 'modulation');
   const preset = presetArg(g.preset, 'geraet.preset');
   // Kraken patch field (task 9): a whole pin list may ride in the device (a preset applies through spur_aendern); absent = the graph's default pins
   if (g.stifte !== undefined) { const f = stiftFehler(g.stifte); if (f !== null) ab('argument_ungueltig', `geraet.${f}`); }
   if (typeof g.graph !== 'string' || !BK_GRAPH_NAME.test(g.graph)) ab('argument_ungueltig', 'geraet.graph: graph name expected ([a-z0-9_-], 1..32 characters)');
   const art = ctx?.graphArt?.(g.graph);
   if (ctx?.graphArt && art === null) ab('argument_ungueltig', `geraet.graph: unknown graph ${g.graph}`);
+  // The track's own modulation matrix (absent = the graph file's list, a list - also empty - replaces it). Same slot rules as the graph file side; block names
+  // are checked against the graph's nodes when the server can read the graph. Ports, scene and audio-rate rules stay with the engine.
+  if (g.modulation !== undefined) {
+    if (imGlied) ab('argument_ungueltig', 'geraet.modulation: a rack member plays the graph as it is, only a track carries its own modulation');
+    const f = modulationFehler(g.modulation, ctx?.graphKnoten?.(g.graph) ?? null);
+    if (f !== null) ab('argument_ungueltig', `geraet.modulation: ${f}`);
+  }
   if (art === 'effekt') ab('argument_ungueltig', `geraet.graph: ${g.graph} is an effect graph, an instrument is expected`);
   const parameter: Record<string, number> = {};
   if (g.parameter !== undefined) {
@@ -502,7 +510,8 @@ export function baueBkGeraet(g: Args, ctx?: Kontext): Geraet {
     }
   }
   return { art: 'intern', name: 'bk', graph: g.graph, parameter, ...(preset !== undefined ? { preset } : {}),
-    ...(g.stifte !== undefined ? { stifte: (g.stifte as Stift[]).map((e): Stift => [e[0], e[1], e[2], e[3]]) } : {}) };
+    ...(g.stifte !== undefined ? { stifte: (g.stifte as Stift[]).map((e): Stift => [e[0], e[1], e[2], e[3]]) } : {}),
+    ...(g.modulation !== undefined ? { modulation: structuredClone(g.modulation) as ModSlot[] } : {}) };
 }
 
 // 1.9 (L25): {art: intern, name: kit, kit}. The name rule always applies; with ctx.kitDa (the server injects a lookup into the kit folder) an unknown
@@ -575,7 +584,7 @@ export function baueGeraet(p: Projekt, g: unknown, eigene?: string, ctx?: Kontex
   // T4 (spec 4.4): the slots of every other track and of its rack members, plus the siblings of a member under construction
   const belegt = new Set([...p.spuren.filter((s) => s.id !== eigene).flatMap(wirtSlots), ...(besetzt ?? [])]);
   const eigenerGeraet = eigene === undefined ? undefined : sucheSpur(p, eigene)?.geraet;
-  if (g.art === 'intern' && g.name === 'bk') return baueBkGeraet(g, ctx);                 // Baukasten S20
+  if (g.art === 'intern' && g.name === 'bk') return baueBkGeraet(g, ctx, besetzt !== undefined);                 // Baukasten S20
   if (g.art === 'intern' && g.name === 'kit') return baueKitGeraet(g, ctx);               // 1.9 (L25)
   if (g.art === 'intern') {
     erlaube(g, 'art', 'name', 'parameter', 'preset');
@@ -723,10 +732,13 @@ export const MIXER = ['fader_db', 'pan', 'mute', 'solo'] as const;
 export interface PresetInhalt { geraet: string; werte: Record<string, unknown> }
 export interface Kontext {
   quelle: Herkunft; graphArt?: (name: string) => 'instrument' | 'effekt' | null; kitDa?: (name: string) => boolean;
+  /** groove machines: the latched knob indices (0..63) of a graph, null when unknown; absent = unknown */ rastend?: (graph: string) => Set<number> | null;
   presetLies?: (id: string) => PresetInhalt | null;
   // Kraken patch field: the labels and default pins of the matrix node of a graph, null = no such graph or no matrix node; absent = no lookup (a
   // first pin is refused kein_steckfeld)
   steckfeldVon?: (graph: string) => Steckfeld | null;
+  // the node ids of a graph file (modulation slots name blocks); null = not readable; absent = shape check only
+  graphKnoten?: (graph: string) => ReadonlySet<string> | null;
   surgeBereich?: (name: string) => [number, number] | null;   // 1.9 U5: range of a Surge parameter (display units), null = unknown name
   surgeIst?: (slot: number, name: string) => number | null;   // 1.9 U5: the value the host of the slot plays now (display units), null = not known
   surgePatchDa?: (name: string) => boolean;                   // does the Surge patch library hold this name; absent = the name rule only
@@ -744,6 +756,10 @@ export interface Kontext {
   clipMeldung?: (m: ClipMeldung) => void;   // a command that creates a clip whose id the caller cannot know (noten_auslagern) reports it here
   // absolute project folder of the open project (absent in pure tests): commands that turn an absolute file path into a project-relative one
   ordner?: string;
+  /** groove machines: the rows (machine group id + slot) whose cells a command of the running list wrote, with the index of the last such command; the list
+   *  runner checks them ONCE against the final draft (so the order of the commands does not decide acceptance). Absent = check at once. */
+  maschinenZeilen?: Map<string, { gruppe: string; slot: number; index: number }>;
+  /** index of the command that runs now (set by the list runner) */ befehlIndex?: number;
   noteIdsAb?: number;   // fan-out of noten_neu (ADR 039): the notes carry drawn ids; the project note counter before the draw (see fuegeNotenEinMitIds)
 }
 /** The report of noten_auslagern: the new clip, where it came from, and how many notes the source clip holds afterwards (the caller's clips answer field). */

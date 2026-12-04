@@ -43,7 +43,7 @@ export type Anfrage = { code: string; takte: number | null };
 export type Antwort = MusterErgebnis | MusterFehlschlag;
 
 /** what the tests (and nobody else) read: the highest RSS and the most processor time the watcher saw, the most children alive at once */
-export const messung = { spitzeKB: 0, cpuMaxMs: 0, kinderMax: 0 };
+export const messung = { spitzeKB: 0, cpuMaxMs: 0, kinderMax: 0, niedrigeStarts: 0 };
 /** the wall clock ceiling; MUSTER_WAND_MS in the environment replaces it (tests only: the ceiling is too long to wait for) */
 const wandMs = (): number => Number(process.env.MUSTER_WAND_MS) > 0 ? Number(process.env.MUSTER_WAND_MS) : MUSTER_WAND_MS;
 
@@ -72,13 +72,24 @@ export function netzsperre(): boolean {
   return ok;
 }
 
+const NICE_PROG = '/usr/bin/nice', NICE_STUFE = '10';
+/** The command of one child. `niedrig`: started under `nice -n 10` (every process of the tree inherits it, bwrap and node alike); without a usable
+ *  nice binary it starts as before. Other callers of the pool never ask for it. */
+export function kindBefehl(niedrig: boolean): { prog: string; args: string[] } {
+  const ohne = netzsperre()
+    ? { prog: BWRAP_PROG, args: [...BWRAP, process.execPath, ...argumente()] }
+    : { prog: process.execPath, args: argumente() };
+  if (!niedrig || !fs.existsSync(NICE_PROG)) return ohne;
+  return { prog: NICE_PROG, args: ['-n', NICE_STUFE, ohne.prog, ...ohne.args] };
+}
+
 const argumente = (): string[] => [
   `--max-old-space-size=${MUSTER_HEAP_MB}`, '--permission', `--allow-fs-read=${DJK}`, `--allow-fs-read=${path.dirname(strudelPakete())}`, SKRIPT,
 ];
 // nothing of the server's environment: tokens and paths stay out of reach of a pattern
 const umgebung = (): NodeJS.ProcessEnv => ({ STRUDEL_PAKETE: strudelPakete(), LANG: 'C.UTF-8' });
 
-const ablehnung = (grund: string, fehler: string): MusterFehlschlag => ({ ok: false, grund, fehler: `Zeile 1: ${fehler}` });
+const ablehnung = (grund: string, fehler: string): MusterFehlschlag => ({ ok: false, grund, fehler: `Line 1: ${fehler}` });
 const zeitlimit = (): Antwort => ablehnung('muster_zeitlimit', `the pattern took longer than ${MUSTER_ZEITLIMIT_MS / 1000} s to evaluate`);
 const zuViel = (): Antwort => ablehnung('muster_zu_gross',
   `the pattern needs more memory than allowed (${Math.round(MUSTER_RSS_MAX_KB / 1024)} MB): make it smaller`);
@@ -166,11 +177,11 @@ function messeBaum(pid: number, tiefe = 0): { kb: number; cpuMs: number } | null
   return summe;
 }
 
-function wertung(a: Anfrage): Promise<Antwort> {
+function wertung(a: Anfrage, niedrig = false): Promise<Antwort> {
   return new Promise<Antwort>((fertig) => {
-    const k = netzsperre()
-      ? spawn(BWRAP_PROG, [...BWRAP, process.execPath, ...argumente()], { stdio: ['pipe', 'pipe', 'pipe'], env: umgebung() })
-      : spawn(process.execPath, argumente(), { stdio: ['pipe', 'pipe', 'pipe'], env: umgebung() });
+    const { prog, args } = kindBefehl(niedrig);
+    if (prog === NICE_PROG) messung.niedrigeStarts += 1;
+    const k = spawn(prog, args, { stdio: ['pipe', 'pipe', 'pipe'], env: umgebung() });
     lebende.add(k);
     let aus = '', fehler = '', abbruch: 'zeit' | 'speicher' | null = null, ende = false;
     const toete = (g: 'zeit' | 'speicher'): void => { if (abbruch === null) abbruch = g; k.kill('SIGKILL'); };
@@ -220,7 +231,7 @@ export function uebersetzeAusCache(a: Anfrage): Antwort {
 }
 
 /** Evaluates the patterns that are not cached, asynchronously, at most MUSTER_KINDER_MAX at a time; every outcome is cached. Never rejects. */
-export function vorlauf(anfragen: Anfrage[]): Promise<void> {
+export function vorlauf(anfragen: Anfrage[], opt: { niedrig?: boolean } = {}): Promise<void> {   // opt.niedrig: its new children run at a lower CPU priority
   const offen = new Map<string, Anfrage>();
   for (const a of anfragen) if (!cache.has(schluessel(a))) offen.set(schluessel(a), a);
   return Promise.all([...offen.entries()].map(([s, a]) => {
@@ -228,7 +239,7 @@ export function vorlauf(anfragen: Anfrage[]): Promise<void> {
     if (schon) return schon;
     const lauf = (async () => {
       await platz();
-      try { merke(a, await wertung(a)); } finally { frei(); }
+      try { merke(a, await wertung(a, opt.niedrig === true)); } finally { frei(); }
     })().catch(() => undefined).finally(() => { unterwegs.delete(s); });
     unterwegs.set(s, lauf);
     return lauf;
@@ -236,4 +247,4 @@ export function vorlauf(anfragen: Anfrage[]): Promise<void> {
 }
 
 /** tests only: forget everything */
-export function vergiss(): void { cache.clear(); messung.spitzeKB = 0; messung.cpuMaxMs = 0; messung.kinderMax = 0; }
+export function vergiss(): void { cache.clear(); messung.spitzeKB = 0; messung.cpuMaxMs = 0; messung.kinderMax = 0; messung.niedrigeStarts = 0; }

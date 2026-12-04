@@ -6,7 +6,8 @@ import type http from 'node:http';
 import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
 import type { SicherGrund } from '../../plugins/state.ts';
 import { json } from '../../http/transport.ts';
-import { AblageFehler } from '../../project/storage.ts';
+import { maschineArrangementRouten } from './machine_arrangement.ts';
+import { AblageFehler, type ProjektEintrag } from '../../project/storage.ts';
 import { BefehlFehler } from '../../project/commands.ts';
 import { KatalogFehler } from '../../catalog.ts';
 import { istObjekt } from '../../project/model.ts';
@@ -35,6 +36,11 @@ export interface ProjZugang {
   offen(): { slug: string; ordner: string; projekt: Projekt; verlauf: Verlauf } | null;   // der lebende Stand, bei jedem Aufruf
   arbeitsordner(): string;                                                               // <arr_ordner> der Instanz (Spec 2.9)
   liesProjekt(slug: string): Projekt;                                                    // read-only: a stored project by slug; refuses unknown slugs
+  // machine routes (S6.7): the store without opening a project: listing, the folder of a slug, a new empty module, writing a module the caller built
+  projektListe(): ProjektEintrag[];
+  projektOrdner(slug: string): string;
+  legeModul(name: string): { slug: string; projekt: Projekt };
+  speichereProjekt(slug: string, projekt: Projekt): void;
   haken(): Haken;                                                                        // speichere (project.json) und dekodiert wie /proj/aendern
   uebernimm(w: Wirkung, meta: Meta): Promise<void>;                                      // Stand synchron setzen, dann laden, Regler, SSE
   schreibeWiedergabe(p: Projekt): { nr: number; datei: string };                         // nächste Nummer des einen Zählers, ohne /k/arr/laden
@@ -156,7 +162,9 @@ export function kurzeOeffnenAntwort(r: Antwort): Antwort {
 export function projBereich(ctx: BereichKontext, opt: ProjOptionen = {}): Bereich & { sitzung: ProjSitzung; zugang: ProjZugang } {
   const s = new ProjSitzung(ctx, opt);
   const zugang: ProjZugang = {
-    offen: () => s.zugangOffen(), liesProjekt: (slug) => s.liesProjekt(slug),
+    offen: () => s.zugangOffen(), liesProjekt: (slug) => s.liesProjekt(slug), projektListe: () => s.projektListe(),
+      projektOrdner: (slug) => s.projektOrdner(slug),
+    legeModul: (name) => s.legeModul(name), speichereProjekt: (slug, p) => s.speichereProjekt(slug, p),
     arbeitsordner: () => s.arbeitsordner, haken: () => s.zugangHaken(), uebernimm: (w, meta) => s.uebernimm(w, meta),
     schreibeWiedergabe: (p) => s.schreibeWiedergabeFuer(p), naechsteNummer: () => s.naechsteNummer(), tempoAnMaster: () => s.tempoAnMaster(),
     sperreLaden: (fuer) => s.sperreLaden(fuer), ausgabeLauf: (l) => s.setzeAusgabeLauf(l),
@@ -218,6 +226,8 @@ export function projBereich(ctx: BereichKontext, opt: ProjOptionen = {}): Bereic
         return { code: 200, j: steckfeldSicht(o.projekt, id, steckfeldLookup) };
       }),
       lies('/proj/verlauf', () => s.verlaufListe()),
+      // machine to arrangement (S6.7): the sources and the write (areas/proj/machine_arrangement.ts)
+      ...maschineArrangementRouten({ zugang, lies, schreib }),
       // 1.9 (L25): the kits the kit folder offers for a kit track (proj_kits and the picker of the page)
       lies('/proj/kits', () => ({ code: 200, j: { kits: listeKits() } })),
       // the Surge patch library (own sounds and factory patches, the names `klang liste` prints) for the patch picker of a Surge track; ?text=<part of a name>

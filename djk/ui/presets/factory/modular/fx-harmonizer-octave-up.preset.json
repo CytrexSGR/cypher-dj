@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "name": "Harmonizer / octave up",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-harmonizer",
+ "werte": {
+  "knob1": 1.0,
+  "knob2": 0.5,
+  "knob3": 0.5,
+  "knob4": 0.5,
+  "knob5": 0.5,
+  "knob6": 0.5
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "simple",
+  "charakter": [
+   "bright",
+   "airy",
+   "wet"
+  ],
+  "genre": [
+   "techno",
+   "electro"
+  ],
+  "einsatz": [
+   "build",
+   "transition"
+  ],
+  "energie": 3,
+  "text": "One octave up, 50 ms window, 40 ms delay, feedback 30 % (repeats climb again), mix 50 %."
+ },
+ "tags": [
+  "fx-harmonizer"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-02).",
+ "angelegt": "2026-12-02T00:00:00.000Z",
+ "geaendert": "2026-12-02T00:00:00.000Z"
+}

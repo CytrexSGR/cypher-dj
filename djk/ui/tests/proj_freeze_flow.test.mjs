@@ -346,3 +346,23 @@ test('R7: schliesse() beendet einen wartenden Freeze sofort mit freeze_fehler, U
   assert.deepEqual([neu.code, neu.body.fehler, neu.body.text], [409, 'beschaeftigt', 'the server is shutting down']);
   assert.equal(a.freezes().length, 1, 'nichts mehr an den Kern');
 });
+
+// CI runs 365, 368, 370, 371, 374: the server stopped while the freeze still waited for the core's receipt (up to 4 s). schliesse() only ended the wait for
+// /e/freeze, so the stop was held by the receipt wait and then answered kein_kernstand. The receipt wait of the real server is up to 4 s long, the stand-in
+// of this file answers at once; so the test holds the receipt itself and never releases it: only a freeze that stops waiting for the receipt on its own ends.
+test('R7: schliesse() ends a freeze that still waits for the core\'s receipt at once with freeze_fehler (shutting down), not kein_kernstand', async (t) => {
+  const a = await aufbau(t, { kern: { art: 'ohne_quittung' }, opt: { stilleMs: 60_000, zugabeMs: 60_000 } });
+  let frei = null;
+  a.ctx.warteQuittung = () => new Promise((ok) => { frei = ok; });
+  t.after(() => frei?.(null));
+  const lauf = ruf(() => a.ausgabe.freeze({ spur_id: 's3', an: true }));
+  assert.ok(await warteBis(() => a.freezes().length === 1 && frei !== null), 'the freeze is sent and waits for the receipt');
+  a.ausgabe.schliesse();
+  // the cap only bounds a hang: the receipt is never released
+  const r = await Promise.race([lauf, new Promise((ok) => setTimeout(() => ok('haengt'), 10_000))]);
+  assert.notEqual(r, 'haengt', 'the freeze held the stop: it waits for a receipt that never comes');
+  assert.deepEqual([r.code, r.body.fehler, r.body.text], [502, 'freeze_fehler', 'the server is shutting down; the freeze was abandoned and nothing was saved']);
+  assert.deepEqual(a.ausgabe.zustand(), sauber);
+  assert.equal(a.s.ladenGesperrt(), false);
+  assert.equal(a.lead().freeze, null);
+});

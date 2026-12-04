@@ -122,7 +122,10 @@ export function* alleZellen(p: Projekt): Generator<Zelle> {
 }
 // every cell id of the project (all tracks)
 function alleZellenIds(p: Projekt): string[] {
-  return p.spuren.flatMap((s) => (s.zellen ?? []).flatMap((z) => (z && !istHalten(z) ? [z.id] : [])));
+  return p.spuren.flatMap((s) => [
+    ...(s.zellen ?? []).flatMap((z) => (z && !istHalten(z) ? [z.id] : [])),
+    ...(s.mzellen ?? []).flatMap((z) => (z ? [z.id] : [])),   // groove machine MIDI cells share the cell id space
+  ]);
 }
 // The loop deck group of a place (1 = deck A, 2 = deck B): the top group whose `loopdeck.platz` is `platz`
 export function loopDeckGruppe(p: Projekt, platz: 1 | 2): Gruppe | null {

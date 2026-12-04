@@ -14,11 +14,11 @@ import { beschriftung } from './beschriftung.ts';
 import { boxVon } from './box.ts';
 import { wertVon } from './value.ts';
 import { LernAblauf, type Zeit } from './flow.ts';
-import { LernFehler, LernSpeicher, PLAETZE, type Neu } from './store.ts';
-import { eintragsArt, zielArt } from './targets.ts';
+import { LernFehler, LernSpeicher, PLAETZE, type ErsetzModus, type ErsetzOpt, type MakroEintrag, type Neu } from './store.ts';
+import { MAX_MAKRO_NAME, MAX_MAKRO_ZIELE, STEUERMAKRO, eintragsArt, makroZielFehler, zielArt } from './targets.ts';
 
 // werkOrdner / presetOrdner are read by the controller Bereich (areas/controller/sequences.ts), which rides on the same options: the factory folder and the user folder of the controller presets.
-export interface LernenOptionen { ordner?: string; geraeteKonfig?: string; fristMs?: number; zeit?: Zeit; werkOrdner?: string; presetOrdner?: string; kartenName?: (name: string) => string | Promise<string> }
+export interface LernenOptionen { seitenziele?: () => Record<string, number>; ordner?: string; geraeteKonfig?: string; fristMs?: number; zeit?: Zeit; werkOrdner?: string; presetOrdner?: string; kartenName?: (name: string) => string | Promise<string> }
 
 // What the capture can arm: a continuous target (a graph knob bk/1..64 or any control of the table whose unit is not a switch). A switch needs a button.
 const erfassbar = (p: unknown): p is string => zielArt(p) === 'regler';
@@ -27,7 +27,11 @@ const zielFehler = (p: unknown, mitNull: boolean): LernFehler => zielArt(p) === 
   : new LernFehler('argument_ungueltig', 400, `pfad: a continuous target such as deck/1/fader or erz/5/bk/3${mitNull ? ', or null to cancel' : ''}`);
 // What a direct assignment or a delete takes: any of the three kinds of targets.ts.
 const setzbar = (p: unknown): p is string => zielArt(p) !== null;
-const setzFehler = (): LernFehler => new LernFehler('argument_ungueltig', 400, 'pfad: a continuous target such as deck/1/fader, a switch such as deck/1/pfl or deck/1/kill/tief, or the deck action deck/1/play or deck/1/cue');
+// A delete also takes a controller macro (steuermakro/<n>), which is never assigned through /lernen/setzen.
+const loeschbar = (p: unknown): p is string => setzbar(p) || (typeof p === 'string' && STEUERMAKRO.test(p));
+const setzFehler = (): LernFehler => new LernFehler('argument_ungueltig', 400,
+  'pfad: a continuous target such as deck/1/fader, a switch such as deck/1/pfl or deck/1/kill/tief, '
+  + 'or a deck action such as deck/1/play, deck/1/hotcue/1, deck/1/loop or deck/1/sprung_plus');
 
 // What the host learn Bereich (areas/hostlernen) borrows: the same checks and the same arming as POST /lernen, without the HTTP layer.
 export interface LernenBereich extends Bereich {
@@ -52,9 +56,11 @@ export function lernenBereich(ctx: BereichKontext, opt: LernenOptionen = {}): Le
 
   const gemeldet = new Map<string, number>();   // row -> the last value the kern reported (/e/regler), for `wert` of a live-channel knob (value.ts)
 
+  const makroListe = (): MakroEintrag[] => speicher.makros().map((m) => ({ ...m, name: m.name ?? `Macro ${m.ziel.split('/')[1]}` }));
   const lage = (): Record<string, unknown> => {
     const s = speicher.lies();
-    return { zuordnungen: s.zuordnungen.map((z) => { const box = boxVon(ctx, z.pfad); const wert = wertVon(ctx, z.pfad, gemeldet); return { ...z, name: beschriftung(ctx, z.pfad), ...(box === undefined ? {} : { box }), ...(wert === undefined ? {} : { wert }) }; }), wartet: ablauf.lage(), midi: { port: midiPort() }, controller: controller(), datei: s.datei };
+    const extra = opt.seitenziele ? { seitenziele: opt.seitenziele() } : {};   // counters of the page targets, additive
+    return { zuordnungen: s.zuordnungen.map((z) => { const box = boxVon(ctx, z.pfad); const wert = wertVon(ctx, z.pfad, gemeldet); return { ...z, name: beschriftung(ctx, z.pfad), ...(box === undefined ? {} : { box }), ...(wert === undefined ? {} : { wert }) }; }), wartet: ablauf.lage(), midi: { port: midiPort() }, controller: controller(), datei: s.datei, makros: makroListe(), ...extra };
   };
   const antwort = (e: unknown): { code: number; j: Record<string, unknown> } => {
     if (e instanceof LernFehler) return { code: e.code, j: { fehler: e.grund, text: e.text || grundText(e.grund) } };
@@ -76,6 +82,40 @@ export function lernenBereich(ctx: BereichKontext, opt: LernenOptionen = {}): Le
     },
   });
 
+  // The body of POST /lernen/makro as a MakroEintrag; every page rule is checked here, the core loader checks the same again (mapping.cpp).
+  const macroAusKoerper = (d: Record<string, unknown>): MakroEintrag => {
+    const ganz = (x: unknown, lo: number, hi: number): x is number => typeof x === 'number' && Number.isInteger(x) && x >= lo && x <= hi;
+    const falsch = (text: string): LernFehler => new LernFehler('argument_ungueltig', 400, text);
+    if (!ganz(d.kanal, 1, 16)) throw falsch('kanal: a MIDI channel 1..16');
+    if (!ganz(d.nr, 0, 127)) throw falsch('nr: a CC number 0..127');
+    if (!ganz(d.platz, 1, PLAETZE)) throw falsch(`platz: a controller place 1..${PLAETZE}`);
+    if (d.name !== undefined && (typeof d.name !== 'string' || d.name.length > MAX_MAKRO_NAME)) {
+      throw falsch(`name: text of at most ${MAX_MAKRO_NAME} characters`);
+    }
+    if (!Array.isArray(d.ziele) || d.ziele.length < 1 || d.ziele.length > MAX_MAKRO_ZIELE) {
+      throw falsch(`ziele: 1..${MAX_MAKRO_ZIELE} targets {pfad, von, bis}`);
+    }
+    const ziele: MakroEintrag['ziele'] = [];
+    for (const z of d.ziele as unknown[]) {
+      const o = (typeof z === 'object' && z !== null ? z : {}) as Record<string, unknown>;
+      const f = makroZielFehler(o.pfad, o.von, o.bis);
+      if (f !== null) throw falsch(`ziele: ${f}`);
+      if (ziele.some((x) => x.ziel === o.pfad)) throw falsch(`ziele: ${String(o.pfad)} is listed twice`);
+      ziele.push({ ziel: o.pfad as string, von: o.von as number, bis: o.bis as number });
+    }
+    let ziel: string;
+    if (d.ziel !== undefined) {
+      if (typeof d.ziel !== 'string' || !STEUERMAKRO.test(d.ziel)) throw falsch('ziel: steuermakro/1..32');
+      ziel = d.ziel;
+    } else {
+      const belegt = new Set(speicher.makros().map((x) => x.ziel));
+      const frei = Array.from({ length: 32 }, (_, i) => `steuermakro/${i + 1}`).find((x) => !belegt.has(x));
+      if (frei === undefined) throw new LernFehler('steuermakro_voll', 409, 'all 32 controller macros are in use; delete one first');
+      ziel = frei;
+    }
+    return { ziel, platz: d.platz, kanal: d.kanal, nr: d.nr, ...(d.name ? { name: d.name } : {}), ziele };
+  };
+
   const pruefeBereit = (): void => {
     if (controller().length === 0) throw new LernFehler('kein_midi_eingang', 409);
     if (speicher.lies().datei === 'kaputt') throw new LernFehler('lernen_datei_kaputt', 409);   // better refuse now than learn in vain
@@ -92,7 +132,8 @@ export function lernenBereich(ctx: BereichKontext, opt: LernenOptionen = {}): Le
     controller,
     loesche: (pfad: string) => ablauf.loesche(pfad),
     lage,
-    ersetze: (platz: number, neu: Neu[], modus?: 'bk' | 'alle') => ablauf.ersetze(platz, neu, modus),
+    ersetze: (platz: number, neu: Neu[], modus?: ErsetzModus, eigeneQuellen?: readonly Neu[], opt?: ErsetzOpt) =>
+      ablauf.ersetze(platz, neu, modus, eigeneQuellen, opt),
     routen: () => [
       { methode: 'GET', pfad: '/lernen', schutz: 'offen', handler: (_q: http.IncomingMessage, a: http.ServerResponse) => {
         try { json(a, 200, lage()); } catch (e) { const r = antwort(e); json(a, r.code, r.j); }
@@ -119,8 +160,21 @@ export function lernenBereich(ctx: BereichKontext, opt: LernenOptionen = {}): Le
         if (!controller().some((c) => c.platz === d.platz)) throw new LernFehler('argument_ungueltig', 400, `platz: no controller on place ${d.platz}`);
         await ablauf.setze(d.pfad, d.kanal, d.nr, d.platz, { typ, art });
       }),
+      // One controller macro (steuermakro/<n>): one knob (place, channel, CC) drives up to eight core rows, each from `von` to `bis` (spec control-macros 2).
+      // Without `ziel` the lowest free number is taken; with `ziel` that macro is replaced.
+      { methode: 'POST', pfad: '/lernen/makro', schutz: 'fremdePost', handler: async (q: http.IncomingMessage, a: http.ServerResponse) => {
+        try {
+          const d = await leseKoerper(q);
+          nurAndreas();
+          const m = macroAusKoerper(d);
+          pruefeBereit();
+          if (!controller().some((c) => c.platz === m.platz)) throw new LernFehler('argument_ungueltig', 400, `platz: no controller on place ${m.platz}`);
+          await ablauf.setzeMakro(m);
+          json(a, 200, { ok: true, ziel: m.ziel, ...lage() });
+        } catch (e) { const r = antwort(e); json(a, r.code, r.j); }
+      } },
       schreib('/lernen/loeschen', async (d) => {
-        if (!setzbar(d.pfad)) throw setzFehler();
+        if (!loeschbar(d.pfad)) throw setzFehler();
         await ablauf.loesche(d.pfad);
       }),
     ],

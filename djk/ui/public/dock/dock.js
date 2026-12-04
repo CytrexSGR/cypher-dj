@@ -77,6 +77,7 @@ export const DOCK_TEXT = {
   vonTitel: 'The tracks that send into this effect (turn the small knobs of a track to change it)', master: 'MASTER',
   wechsel: '⇄ CHANGE', wechselTitel: 'Change the instrument of this track; the notes stay',
   anTitelMischer: 'Main effect on or off', neueGruppe: '+ GROUP', neueGruppeTitel: 'Add a group track', gruppenVoll: (n) => `All ${n} groups are used`,
+  wegTitelMischer: 'Delete this return', wegFrageMischer: (name) => `Delete the return ${name}? (Undo brings it back)`,
   neuEffekt: '+ LOAD EFFECT', wegFrage: (name) => `Remove the effect ${name} from the rack? The sends into it go too (Undo brings both back).`,
 };
 

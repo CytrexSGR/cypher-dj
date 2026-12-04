@@ -8,6 +8,10 @@ using namespace wiedergabe_intern;
 
 void gib_wiedergabe(ArrSnapshot* s, ArrAudioCache& cache) {
   if (!s) return;
+  {   // groove machines K1: a stream a launcher voice still holds outlives the snapshot (deferred in the cache, freed by mstrom_nachholen once halter is 0)
+    const std::vector<ArrMzStrom*> alle = s->mstroeme;
+    for (ArrMzStrom* m : alle) cache.mstrom_uebernehmen(*s, m);
+  }
   cache.entsperre(*s);
   for (ArrAudio* a : s->audios) cache.gib(a);
 #ifndef CYPHERDJ_MUTATION_ARR_BK_OHNE_REF
@@ -115,30 +119,8 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
       lese_kette(j.at("pm"), "pm.", snap->kette[ARR_KETTE_PM], ins_belegt, cache, *snap);
       lese_rack(j.at("pm"), "pm.", snap->kette[ARR_KETTE_PM], snap->rack[ARR_KETTE_PM], rack_belegt);
     }
-    // Strand 7 task 5.2: the production harmony lane, `harmonie: [[beat, maske], ...]` (only /2..): beats finite, >= 0, strictly ascending; masks integers 1..4095;
-    // 1..ARR_HARMONIE_MAX entries. Every refusal is `format` and names the entry.
-    if (j.contains("harmonie")) {
-      if (!v2) format("harmonie exists only in cypherdj-arr/2");
-      const json& hl = j.at("harmonie");
-      if (!hl.is_array()) format("harmonie: not a list");
-      if (hl.empty()) format("harmonie: empty list (the key is absent without a lane)");
-      if (hl.size() > static_cast<size_t>(ARR_HARMONIE_MAX)) format("harmonie: more than " + std::to_string(ARR_HARMONIE_MAX) + " entries");
-      for (size_t hi = 0; hi < hl.size(); ++hi) {
-        const json& e = hl[hi];
-        const std::string wh = "harmonie[" + std::to_string(hi) + "]";
-        if (!e.is_array() || e.size() != 2) format(wh + ": [beat, maske] expected");
-        if (!e[0].is_number()) format(wh + ".beat: not a number");
-        const double b = e[0].get<double>();
-        if (!std::isfinite(b) || b < 0.0) format(wh + ".beat: finite and >= 0 expected");
-        if (hi > 0 && !(b > snap->harmonie_beat[hi - 1])) format(wh + ".beat: beats strictly ascending expected");
-        if (!e[1].is_number_integer()) format(wh + ".maske: not an integer");
-        if (e[1].is_number_unsigned() ? (e[1].get<uint64_t>() < 1u || e[1].get<uint64_t>() > 4095u) : (e[1].get<int64_t>() < 1 || e[1].get<int64_t>() > 4095))
-          format(wh + ".maske: outside 1 to 4095");
-        snap->harmonie_beat[hi] = b;
-        snap->harmonie_maske[hi] = static_cast<uint16_t>(e[1].get<int64_t>());
-      }
-      snap->n_harmonie = static_cast<int>(hl.size());
-    }
+    // Strand 7 task 5.2: the production harmony lane (lese_harmonie, arr_playback_vorab.cpp); every refusal is `format` and names the entry.
+    if (j.contains("harmonie")) lese_harmonie(j, v2, snap.get());
     // 1.10 Slice 3: returns (only /2). The core needs only WHICH returns exist; the sends are controls, not data (spec 5.1).
     // nr 1..ARR_RETURNS at most once, the output is master or (live container only) dj with nr 1..6 (returns do not feed returns or groups).
     if (j.contains("returns")) {
@@ -176,64 +158,10 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
     if (j.contains("master") && j.at("master").is_object() && j.at("master").contains("auto")) format("master.auto: the master takes no volume curve");
     // Zählen, dann reservieren: die Zeiger in ArrSpur zeigen in die Vektoren, die danach nie wachsen
     size_t n_clips = 0, n_noten = 0, n_warps = 0, n_punkte = 0, n_lanes = 0, n_auto_p = 0, n_hk_p = 0, n_fx = 0;
-    for (const json& s : spuren) {
-      if (s.contains("clips") && s.at("clips").is_array()) {
-        n_clips += s.at("clips").size();
-        for (const json& c : s.at("clips")) {   // Paket 1.13: Warps und Marker zählen, bevor reserviert wird (die Zeiger bleiben gültig)
-          if (c.is_object() && c.contains("gain_hk") && c.at("gain_hk").is_array()) n_hk_p += c.at("gain_hk").size();   // 1.12 slice 5: the hk points, own vector
-          if (c.is_object() && c.contains("warp") && c.at("warp").is_object() && c.at("warp").contains("w") && c.at("warp").at("w").is_array()) {
-            ++n_warps;
-            n_punkte += c.at("warp").at("w").size();
-            if (c.at("warp").contains("e") && c.at("warp").at("e").is_array()) n_punkte += c.at("warp").at("e").size();   // Slice 4: die Einheiten liegen hinter den Markern
-          }
-        }
-      }
-      if (s.contains("noten") && s.at("noten").is_array()) n_noten += s.at("noten").size();
-      for (const char* fx_name : {"bend", "pegel"})   // tracker task 16: the events of both lists share one budget (the checks follow in the track loop)
-        if (s.contains(fx_name) && s.at(fx_name).is_array()) n_fx += s.at(fx_name).size();
-      if (s.contains("auto") && s.at("auto").is_array()) {   // Automation Slice 1: count lanes and points (the checks follow in the track loop)
-        n_lanes += s.at("auto").size();
-        for (const json& l : s.at("auto")) {
-          if (!(l.is_object() && l.contains("punkte") && l.at("punkte").is_array())) continue;
-          if (l.at("punkte").size() > static_cast<size_t>(ARR_AUTO_LANE_PUNKTE_MAX))
-            throw Abbruch("zu_gross", "more than " + std::to_string(ARR_AUTO_LANE_PUNKTE_MAX) + " points in one automation lane");
-          n_auto_p += l.at("punkte").size();
-        }
-      }
+    {
+      const ArrZaehlung zz = zaehle_wiedergabe(j, spuren);   // the budgets (zu_gross) are checked in there
+      n_clips = zz.n_clips; n_noten = zz.n_noten; n_warps = zz.n_warps; n_punkte = zz.n_punkte; n_lanes = zz.n_lanes; n_auto_p = zz.n_auto_p; n_hk_p = zz.n_hk_p; n_fx = zz.n_fx;
     }
-    // 1.12 slice 6: the points of the insert and rack lanes (chain_auto of every strip) share the vector and the budget
-    auto zaehle_kette_auto = [&](const json& o) {
-      if (!(o.is_object() && o.contains("chain_auto") && o.at("chain_auto").is_array())) return;
-      for (const json& l : o.at("chain_auto")) {
-        if (!(l.is_object() && l.contains("punkte") && l.at("punkte").is_array())) continue;
-        if (l.at("punkte").size() > static_cast<size_t>(ARR_AUTO_LANE_PUNKTE_MAX))
-          throw Abbruch("zu_gross", "more than " + std::to_string(ARR_AUTO_LANE_PUNKTE_MAX) + " points in one automation lane");
-        n_auto_p += l.at("punkte").size();
-      }
-    };
-    for (const char* liste : {"returns", "gruppen"})   // the points of the return and group fader lanes (/3) share the vector and the budget: counted BEFORE the reserve (lanes point in)
-      if (j.contains(liste) && j.at(liste).is_array())
-        for (const json& r : j.at(liste)) {
-          if (!(r.is_object() && r.contains("auto") && r.at("auto").is_array())) continue;
-          for (const json& l : r.at("auto")) {
-            if (!(l.is_object() && l.contains("punkte") && l.at("punkte").is_array())) continue;
-            if (l.at("punkte").size() > static_cast<size_t>(ARR_AUTO_LANE_PUNKTE_MAX))
-              throw Abbruch("zu_gross", "more than " + std::to_string(ARR_AUTO_LANE_PUNKTE_MAX) + " points in one automation lane");
-            n_auto_p += l.at("punkte").size();
-          }
-        }
-    for (const json& s : spuren) zaehle_kette_auto(s);
-    if (j.contains("gruppen") && j.at("gruppen").is_array()) for (const json& g : j.at("gruppen")) zaehle_kette_auto(g);
-    if (j.contains("returns") && j.at("returns").is_array()) for (const json& r : j.at("returns")) zaehle_kette_auto(r);
-    if (j.contains("pm")) zaehle_kette_auto(j.at("pm"));
-    if (n_auto_p > static_cast<size_t>(ARR_AUTO_PUNKTE_MAX))
-      throw Abbruch("zu_gross", "more than " + std::to_string(ARR_AUTO_PUNKTE_MAX) + " automation points in all lanes");
-    // 1.12 slice 5: the gain envelopes count against the same budget as the lanes (one number for the server's roll-out, D7)
-    if (n_auto_p + n_hk_p > static_cast<size_t>(ARR_AUTO_PUNKTE_MAX))
-      throw Abbruch("zu_gross", "more than " + std::to_string(ARR_AUTO_PUNKTE_MAX) + " automation and gain envelope points in all");
-    if (n_clips > static_cast<size_t>(ARR_CLIPS_MAX)) throw Abbruch("zu_gross", "mehr als 4096 Clips");
-    if (n_noten > static_cast<size_t>(ARR_NOTEN_MAX)) throw Abbruch("zu_gross", "mehr als 65536 Noten");
-    if (n_fx > static_cast<size_t>(ARR_FX_PUNKTE_MAX)) throw Abbruch("zu_gross", "mehr als " + std::to_string(ARR_FX_PUNKTE_MAX) + " bend/pegel");
 #ifndef CYPHERDJ_MUTATION_ARR_WARP_OHNE_GESAMT   // Fehlerfall: die Gesamtgrenze der Marker aller Clips fehlt (Slice 3a, Task 15)
     if (n_punkte > static_cast<size_t>(ARR_WARP_PUNKTE_MAX))
       throw Abbruch("zu_gross", "mehr als " + std::to_string(ARR_WARP_PUNKTE_MAX) + " Warp-Marker in allen Clips");
@@ -255,6 +183,8 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
     std::set<int> nr_gesehen;
     std::set<int> strom_gesehen;   // container core K7: the streams read by strom tracks (at most one track each)
     std::set<std::string> kennungen;   // loop deck: the track ids of this playback (unique)
+    int n_maschinen = 0;               // groove machines K1: machine tracks (at most ARR_MLAUNCH_SPUREN)
+    int64_t n_mz_ereignisse = 0;       // groove machines K1: events of all streams (at most ARR_MZ_WIEDERGABE_MAX)
     // 1.9 U6: the device of a track or of a rack member (the one code for both): art "intern" with geraet rb338, bk or kit, or art "wirt" with a
     // slot. glied: the object is a rack member (its device goes to snap->glied_spur, a graph instance is keyed by its member slot, a Surge slot
     // must not be used by another member or track, a rack does not nest). The checks and the texts are those of a track.
@@ -326,9 +256,30 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
           sp.stift_n = static_cast<int32_t>(l.size());
           sp.stifte_da = true;
         }
+        std::string mod_text;
+        if (s.contains("modulation")) {   // the track's own modulation matrix: a list of slots, at most 64; the engine checks the slots when it builds the graph
+          if (!ist_bk || glied) format(wo + "modulation gibt es nur bei geraet bk auf einer Spur");
+          const json& l = s.at("modulation");
+          if (!l.is_array()) format(wo + "modulation ist keine Liste");
+          if (l.size() > 64) format(wo + "modulation: more than 64 slots");
+          for (size_t i = 0; i < l.size(); ++i)
+            if (!l[i].is_object()) format(wo + "modulation[" + std::to_string(i) + "] ist kein Objekt");
+          mod_text = l.dump();
+        }
         if (ist_bk) {   // all of the track's checks passed up to here: only now build or share the instance
           std::string grund, meldung;
-          const int32_t slot = cache.bk_hole(bk_nr, sp.graph, &sp.bk, &sp.bk_gen, grund, meldung, false, 0, &sp.bk_latenz);
+          int32_t slot = cache.bk_hole(bk_nr, sp.graph, &sp.bk, &sp.bk_gen, grund, meldung, false, 0, &sp.bk_latenz, s.contains("modulation") ? &mod_text : nullptr);
+          if (slot < 0 && s.contains("modulation") && mod_text != "[]") {
+            // The engine may refuse the graph because of the track's own list (unknown port, input not modulatable, audio-rate slot on a scene slot, voice source on a scene slot). One bad list
+            // must not refuse the whole playback: when the graph file alone builds, the track plays as the file (factory behaviour) and the refusal is recorded as a warning of this track.
+            std::string grund2, meldung2;
+            const int32_t slot2 = cache.bk_hole(bk_nr, sp.graph, &sp.bk, &sp.bk_gen, grund2, meldung2, false, 0, &sp.bk_latenz, nullptr);
+            if (slot2 >= 0) {
+              erg.warnungen.push_back(ArrLadeWarnung{bk_nr, "modulation_abgelehnt", meldung});
+              std::fprintf(stderr, "arr: %smodulation_abgelehnt: %s; the track plays the graph file without the list\n", wo.c_str(), meldung.c_str());
+              slot = slot2;
+            }
+          }
           if (slot < 0) throw Abbruch(grund, wo + meldung);
           snap->bk_refs.push_back(slot);
           sp.bk_rastet = cypher_bk_rastende(sp.bk);   // sampler A2: the knobs the core evaluates at each note's own beat
@@ -366,6 +317,26 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
       if (!nr_gesehen.insert(static_cast<int>(nr)).second) throw Abbruch("spur_bereich", wo + "nr doppelt");
       ArrSpur& sp = snap->spur[nr - 1];
       sp.nr = static_cast<int>(nr);
+      // Groove machines K1 (contract C1): a machine track is an rb338 or bk instrument track of a /4 playback. Checked first, so that a host track with `maschine`
+      // is refused as `zellen_ungueltig` (its lead `vorhalt` would be > 0) and not as an unknown art.
+      const bool maschine_spur = s.contains("maschine") || s.contains("mzellen");
+      if (maschine_spur) {
+        const auto ung = [&](const std::string& m) { throw Abbruch("zellen_ungueltig", wo + m); };
+        if (!v4) ung("maschine and mzellen exist only in cypherdj-arr/4");
+        const auto sz = [&](const char* k) { return s.contains(k) && s.at(k).is_string() ? s.at(k).get<std::string>() : std::string(); };
+        if (sz("art") != "intern" || (sz("geraet") != "rb338" && sz("geraet") != "bk"))
+          ung("a machine track is an instrument track with geraet rb338 or bk (a host, rack, kit or audio track cannot be one)");
+        if (s.contains("quelle")) ung("a machine track has no quelle");
+        if (!s.contains("maschine") || !s.contains("mzellen")) ung("maschine and mzellen belong together");
+        if (!s.contains("id")) ung("a machine track needs its project track id");
+        if (++n_maschinen > ARR_MLAUNCH_SPUREN) ung("more than " + std::to_string(ARR_MLAUNCH_SPUREN) + " machine tracks");
+        const json& mj = s.at("maschine");
+        if (!mj.is_number_integer() || mj.get<int64_t>() < 1 || mj.get<int64_t>() > 4) ung("maschine outside 1 to 4");
+        sp.maschine = static_cast<int8_t>(mj.get<int64_t>());
+        const json& mz = s.at("mzellen");
+        if (!mz.is_array() || mz.empty()) ung("mzellen must be a list of 1 to " + std::to_string(ARR_MZELLEN) + " entries");
+        if (mz.size() > static_cast<size_t>(ARR_MZELLEN)) ung("mzellen: more than " + std::to_string(ARR_MZELLEN) + " entries");
+      }
       if (s.contains("rack") && !v2) format(wo + "rack gibt es erst in cypherdj-arr/2");
       if (s.contains("chain") && !v2) format(wo + "chain gibt es erst in cypherdj-arr/2");   // like ausgang below
       lese_kette(s, wo, snap->kette[nr - 1], ins_belegt, cache, *snap);
@@ -476,7 +447,8 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
         if (sp.art != ArrArt::intern && sp.art != ArrArt::rack && sp.art != ArrArt::wirt) format(wo + "midi exists only on an instrument track (intern, rack or wirt)");
         lese_midi(s.at("midi"), wo + "midi", sp.midi);
       }
-      if ((s.contains("id") || s.contains("zellen")) && sp.art != ArrArt::audio) format(wo + "id and zellen exist only on an audio track");
+      if (s.contains("zellen") && sp.art != ArrArt::audio) format(wo + "zellen exist only on an audio track");
+      if (s.contains("id") && sp.art != ArrArt::audio && !maschine_spur) format(wo + "id exists only on an audio track or a machine track");
       if (s.contains("id") || s.contains("zellen")) {   // loop deck K1: the track id and the cells
         if (!v2) format(wo + "id and zellen exist only in cypherdj-arr/2");
         if (s.contains("id")) {
@@ -484,7 +456,10 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
           bool ok = !kid.empty() && kid.size() <= 32 && std::isalpha(static_cast<unsigned char>(kid[0]));
           for (const char ch : kid) ok = ok && (std::isalnum(static_cast<unsigned char>(ch)) || ch == '_' || ch == '-');
           if (!ok) format(wo + "id must match [A-Za-z][A-Za-z0-9_-]{0,31}");
-          if (!kennungen.insert(kid).second) format(wo + "id doppelt: " + kid);
+          if (!kennungen.insert(kid).second) {
+            if (maschine_spur) throw Abbruch("zellen_ungueltig", wo + "id doppelt: " + kid);   // a machine track id shared with another track
+            format(wo + "id doppelt: " + kid);
+          }
           sp.kennung = arr_id(kid);
           std::snprintf(sp.kennung_text, sizeof sp.kennung_text, "%s", kid.c_str());
         }
@@ -539,6 +514,21 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
             z.modus = static_cast<int8_t>(modus);
             ++sp.n_zellen;
           }
+        }
+      }
+      if (maschine_spur) {   // the streams (the entries were counted above); the bk graph of the track is loaded by now
+        const json& mz = s.at("mzellen");
+        sp.n_mzellen = static_cast<int>(mz.size());
+        for (size_t zi = 0; zi < mz.size(); ++zi) {
+          if (mz[zi].is_null()) continue;
+          ArrMzStrom* m = lese_mstrom(mz[zi], wo + "mzellen[" + std::to_string(zi) + "].", std::strcmp(sp.geraet, "bk") == 0, &n_mz_ereignisse);
+          try {
+            snap->mstroeme.push_back(m);
+          } catch (...) {
+            ArrMzStrom::frei(m);
+            throw;
+          }
+          sp.mzellen[zi] = m;
         }
       }
       if (sp.art == ArrArt::audio) {
@@ -942,6 +932,16 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
   }
   snap->audios = geholt;
   erg.snap = std::move(snap);
+  if (!offline) {   // per-track warnings reach the page server as a file beside the playback file: wiedergabe-<nr>.warnungen.json = [{spur, grund, meldung}] (no file = none)
+    const std::string wpfad = pfad.substr(0, pfad.size() >= 5 ? pfad.size() - 5 : pfad.size()) + ".warnungen.json";
+    if (erg.warnungen.empty()) {
+      std::remove(wpfad.c_str());
+    } else {
+      json w = json::array();
+      for (const ArrLadeWarnung& x : erg.warnungen) w.push_back({{"spur", x.spur}, {"grund", x.grund}, {"meldung", x.meldung}});
+      std::ofstream(wpfad, std::ios::trunc) << w.dump();
+    }
+  }
   return erg;
 }
 

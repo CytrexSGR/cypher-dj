@@ -19,6 +19,7 @@
 //     without an instance in use or to take over and for a rested instance with no event or start pending, false while anything is queued, due, in use or fading.
 // Mutations: ARR_BK_VERSATZ_NULL (1), ARR_BK_OHNE_ZURUECKSETZEN (2), ARR_BK_REGLER_NUR_START (3), ARR_BK_WECHSEL_HART (4),
 // ARR_BK_OHNE_AKTIV (4).
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -221,6 +222,88 @@ std::vector<float> fall7(int gn, std::initializer_list<std::pair<const char*, fl
   return aus;
 }
 
+// Case 11 (groove machines K4 fix round 2): a base value of geraet_wert belongs to the instance it was sent for. `basis` < 0: never sent. `art`: 0 no swap; 1 swap to another instance on the same
+// index at block 20 (same graph, not naming the knob); 2 the track leaves at block 20 and another instance takes the index at block 22; 3 as 1 but the value is sent again after the swap (the launcher's
+// re-send), which keeps it. A note starts at block 24 (the first one in 0, 1, 2 where the second instance exists), the result is the left output of 40 blocks of 256.
+std::vector<float> fall11(float basis, int art) {
+  Treiber t;
+  std::string g = bkt::G_T;
+  const size_t pos = g.find("\"nr\":1,");
+  PRUEF(pos != std::string::npos);
+  g.replace(pos, 7, "\"nr\":9,");
+  CypherBk* h1 = bkt::neu(g);
+  CypherBk* h2 = bkt::neu(g);
+  cdj::ArrSnapshot* a = Bau().spur(2, ArrArt::intern).fertig();
+  bkt::spur(a, 2, h1, 1, {{"k1", 0.5f}});
+  t.laden(a);
+  cdj::ArrBkSenke se(t.arr);
+  se.transport_start(1, 0);
+  if (basis >= 0.0f) se.geraet_wert(1, 8, basis, 0);
+  std::vector<float> aus;
+  for (int64_t s0 = 0; s0 < 256 * 40; s0 += 256) {
+    if (s0 == 256 * 20 && art >= 1) {
+      cdj::ArrSnapshot* b = Bau(2).spur(2, ArrArt::intern).fertig();
+      if (art == 2) std::memset(&b->spur[1], 0, sizeof b->spur[1]);
+      else bkt::spur(b, 2, h2, 1, {{"k1", 0.5f}});
+      t.s = s0;
+      t.laden(b);
+      if (art == 3 && basis >= 0.0f) se.geraet_wert(1, 8, basis, s0);
+    }
+    if (s0 == 256 * 22 && art == 2) {
+      cdj::ArrSnapshot* b = Bau(3).spur(2, ArrArt::intern).fertig();
+      bkt::spur(b, 2, h2, 1, {{"k1", 0.5f}});
+      t.s = s0;
+      t.laden(b);
+    }
+    se.takt(static_cast<double>(s0) / SPB, 128.0 / 60.0 / 48000.0);
+    if (s0 == 0 || (s0 == 256 * 24 && art >= 1)) se.note(1, s0 + 100, 57, 100, true);
+    std::vector<float> l(256, 0.0f), r(256, 0.0f);
+    se.block(1, s0, 256, l.data(), r.data());
+    aus.insert(aus.end(), l.begin(), l.end());
+  }
+  cypher_bk_frei(h1);
+  cypher_bk_frei(h2);
+  return aus;
+}
+
+// Case 10 (groove machines K4): the base value of geraet_wert on knob 9. The playback names k1 = 0.5 and, when `ref_wert` >= 0, k9 = `ref_wert`; geraet_wert(k9 = `basis`) is sent once
+// before the first block (basis < 0: never). `tausch` < -1: no swap; -1: a swap at block 20 to a new snapshot that names the same; >= 0: the new snapshot names k9 = `tausch`.
+// Returns the left output of 40 blocks of 256, one held note.
+std::vector<float> fall10(float basis, float ref_wert, float tausch, float melden = -1.0f) {
+  Treiber t;
+  std::string g = bkt::G_T;
+  const size_t pos = g.find("\"nr\":1,");
+  PRUEF(pos != std::string::npos);
+  g.replace(pos, 7, "\"nr\":9,");
+  CypherBk* h = bkt::neu(g);
+  cdj::ArrSnapshot* a = Bau().spur(2, ArrArt::intern).fertig();
+  if (ref_wert >= 0.0f) bkt::spur(a, 2, h, 1, {{"k1", 0.5f}, {"k9", ref_wert}});
+  else bkt::spur(a, 2, h, 1, {{"k1", 0.5f}});
+  t.laden(a);
+  cdj::ArrBkSenke se(t.arr);
+  se.transport_start(1, 0);
+  if (basis >= 0.0f) se.geraet_wert(1, 8, basis, 0);
+  std::vector<float> aus;
+  for (int64_t s0 = 0; s0 < 256 * 40; s0 += 256) {
+    if (s0 == 256 * 20 && tausch >= -1.0f) {
+      cdj::ArrSnapshot* b = Bau(2).spur(2, ArrArt::intern).fertig();
+      if (tausch >= 0.0f) bkt::spur(b, 2, h, 1, {{"k1", 0.5f}, {"k9", tausch}});
+      else if (ref_wert >= 0.0f) bkt::spur(b, 2, h, 1, {{"k1", 0.5f}, {"k9", ref_wert}});
+      else bkt::spur(b, 2, h, 1, {{"k1", 0.5f}});
+      t.laden(b);
+    }
+    se.takt(static_cast<double>(s0) / SPB, 128.0 / 60.0 / 48000.0);
+    if (s0 == 0) se.note(1, 100, 57, 100, true);
+    if (melden >= 0.0f) se.auto_parameter(1, 8, melden);   // a value reported in the block wins over the base value
+    std::vector<float> l(256, 0.0f), r(256, 0.0f);
+    se.block(1, s0, 256, l.data(), r.data());
+    aus.insert(aus.end(), l.begin(), l.end());
+  }
+  PRUEF(se.verloren() == 0);
+  cypher_bk_frei(h);
+  return aus;
+}
+
 }  // namespace
 
 int main() {
@@ -414,6 +497,34 @@ int main() {
       PRUEF(ist09 == ohne09);            // a named knob always wins over the graph's default
       PRUEF(ohne_fehlt == ohne05);       // no `vorgabe`: missing = explicit 0.5 as before
     }
+  }
+  {  // 10: the base value of geraet_wert (groove machines K4): like a snapshot value, held over the blocks, a reported value wins, a new snapshot that changes the knob drops it
+    const std::vector<float> ohne = fall10(-1.0f, -1.0f, -2.0f);          // knob 9 not named: 0.5
+    const std::vector<float> voll = fall10(-1.0f, 1.0f, -2.0f);           // knob 9 named 1.0 by the playback
+    const std::vector<float> basis = fall10(1.0f, -1.0f, -2.0f);          // base value 1.0 over an unnamed knob
+    const std::vector<float> basis_tausch = fall10(1.0f, -1.0f, -1.0f);   // a swap that names nothing new: the base value stays
+    const std::vector<float> basis_neu = fall10(1.0f, -1.0f, 0.5f);       // a swap that names the knob (it changed from unnamed to 0.5): the base value is dropped
+    const std::vector<float> basis_gemeldet = fall10(1.0f, -1.0f, -2.0f, 0.5f);   // a reported value 0.5 wins over the base value 1.0
+    const std::vector<float> ist05 = fall10(-1.0f, 0.5f, -2.0f);
+    const double e_ohne = energie(ohne, 4096, 10240), e_voll = energie(voll, 4096, 10240);
+    PRUEF(e_ohne > 1e-3);                        // positive control: the graph sounds
+    PRUEF(e_voll / e_ohne > 3.8 && e_voll / e_ohne < 4.2);   // 1.0 is twice the amplitude of 0.5
+    PRUEF(basis == voll);                        // the base value reaches the knob like a snapshot value
+    PRUEF(basis_tausch == voll);                 // and survives a swap that leaves the knob alone
+    PRUEF(basis_gemeldet == ist05);              // a reported value wins in its block
+    const double e_neu = energie(basis_neu, 8192, 10240), e_voll2 = energie(voll, 8192, 10240);
+    PRUEF(e_neu / e_voll2 > 0.2 && e_neu / e_voll2 < 0.3);   // after the swap the snapshot's 0.5 plays: a quarter of the energy of 1.0
+  }
+  {  // 11: a base value of geraet_wert does not survive another instance on the same index (the knob of a deleted machine must not act on the next bk track)
+    for (int art : {1, 2}) {
+      const std::vector<float> ohne = fall11(-1.0f, art), mit = fall11(1.0f, art);
+      const double e_ohne = energie(ohne, 256 * 26, 256 * 38), e_mit = energie(mit, 256 * 26, 256 * 38);
+      PRUEF(e_ohne > 1e-3);                              // positive control: the new instance sounds
+      PRUEF(std::equal(mit.begin() + 256 * 22, mit.end(), ohne.begin() + 256 * 22));   // after the old instance's fade the base value is gone: bit-identical to a run that never had one
+    }
+    const std::vector<float> ohne3 = fall11(-1.0f, 3), mit3 = fall11(1.0f, 3);   // sent again for the new instance (the launcher's re-send): it acts
+    const double r3 = energie(mit3, 256 * 26, 256 * 38) / energie(ohne3, 256 * 26, 256 * 38);
+    PRUEF(r3 > 3.8 && r3 < 4.2);                         // 1.0 against the unnamed 0.5: twice the amplitude
   }
   {  // 9: lane membership
     Treiber t;

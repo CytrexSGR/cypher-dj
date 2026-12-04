@@ -17,6 +17,14 @@ import { Karte, llround } from '../clock.mjs';
 
 const PROG = fileURLToPath(new URL('../../mock_core.mjs', import.meta.url));
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
+// Polls a condition; the cap only bounds a real hang, never the expected path.
+async function warteBis(bed, was, kappeMs = 30000) {
+  const ende = Date.now() + kappeMs;
+  while (!bed()) {
+    if (Date.now() > ende) assert.fail(`timeout waiting for ${was}`);
+    await warte(10);
+  }
+}
 const zustandDatei = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'attrappe-')), 'zustand.json');
 // eigene kern.toml im tmp-Ordner, damit kein Test von der Konfiguration des Betriebs abhängt
 function tmpKonfig(text = '') {
@@ -59,19 +67,25 @@ test('Anmeldung, /uhr je Zyklus in Echtzeit, Quittungen einer Tempo-Rampe über 
     const kp = await port;
     const an = (a, t, w) => e.s.send(kodiere(a, t, w), kp, '127.0.0.1');
     an('/k/hallo', 'sii', ['test', e.port, 1]);
-    await warte(300);
+    await warteBis(() => e.log.some((m) => m.adresse === '/k/willkommen'), '/k/willkommen');
+    const qHat = (id, status) => e.log.some((m) => m.adresse === '/q' && Number(m.werte[0]) === id && m.werte[2] === status);
     an('/k/set/neu', 'hsd', [1n, 'leitstand', 128]);
-    await warte(100);
+    await warteBis(() => qHat(1, 3), 'the receipts of /k/set/neu');
     an('/k/tempo/rampe', 'hsddd', [2n, 'leitstand', 2, 130, 2]);   // Beat 2 = Sample 45 000 bei 128 BPM
-    await warte(2200);
+    await warteBis(() => qHat(2, 3), 'the receipts of the tempo ramp');
     const q = e.log.filter((m) => m.adresse === '/q').map((m) => [Number(m.werte[0]), m.werte[2], Number(m.werte[3])]);
     assert.ok(e.log.some((m) => m.adresse === '/k/willkommen' && m.werte[0] === 1));
     assert.deepEqual(q.filter((x) => x[0] === 1).map((x) => x[1]), [1, 2, 3]);
     assert.deepEqual(q.filter((x) => x[0] === 2).map((x) => x.slice(1)).slice(1), [[2, 45000], [3, rampenEnde(2, 130, 2)]]);
+    // rate from the arrival times of the /uhr messages themselves over a window of at least one second (a fixed 1 s window loses
+    // messages when the process is starved; the long-run rate of the stand-in does not change)
+    const von = e.log.filter((m) => m.adresse === '/uhr').length;
     const t0 = Date.now();
-    await warte(1000);
-    const n = e.log.filter((m) => m.adresse === '/uhr' && m.t > t0).length;
-    assert.ok(n >= 150 && n <= 200, `/uhr je Sekunde: ${n} (Soll 187,5)`);
+    await warteBis(() => Date.now() - t0 >= 1000 && e.log.filter((m) => m.adresse === '/uhr').length - von >= 150, 'at least 150 /uhr in a window of one second');
+    const uhren = e.log.filter((m) => m.adresse === '/uhr').slice(von);
+    const dauerS = (uhren.at(-1).t - uhren[0].t) / 1000;
+    const rate = (uhren.length - 1) / dauerS;
+    assert.ok(rate >= 150 && rate <= 200, `/uhr je Sekunde: ${rate.toFixed(1)} über ${dauerS.toFixed(2)} s (Soll 187,5)`);
   } finally {
     p.kill('SIGTERM');
     e.s.close();

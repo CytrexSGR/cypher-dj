@@ -16,6 +16,7 @@ import { normaleStifte, stiftEinzelFehler, STIFT_SPALTEN, STIFT_ZEILEN, type Ste
 export type GraphArt = 'instrument' | 'effekt';
 /** `latenz`: samples the graph delays its signal at 48 kHz (0 = none), see graphLatenz. */
 export type GraphEintrag = { name: string; art: GraphArt; regler_namen: Record<string, string>; latenz: number; kategorie?: string; prinzip?: string; text?: string;
+  /** Picker tier (kategorien.json `stufe`): 'flagship' = listed first in the group Flagship; absent = simple. */ stufe?: 'flagship';
   /** true: a duplicate the instrument pickers do not offer (kategorien.json `verborgen`); the graph stays loadable by name. Absent = not hidden. */ verborgen?: boolean;
   /** Tracker (D16), from the device register: the device runs its effect commands as jumps per tick; absent = smooth. */ fx_stufig?: true;
   /** Tracker (D16), from the device register: knob numbers of the roles slot, start and reverse (latched knobs); absent = no roles. */ rollen?: FxRollen };
@@ -25,11 +26,13 @@ export const KATEGORIE_TEXT_MAX = 90;
 /** Synthesis types of the instruments (`prinzip` of kategorien.json): the picker's second grouping axis next to the role (`kategorie`). The page adds the
  *  groups `host` and `sonst` (Other) itself; no graph carries them. */
 export const PRINZIP_IDS = ['analog', 'wavetable', 'fm', 'physik', 'granular', 'sampler', 'drums', 'feedback'] as const;
-export type KategorieEintrag = { kategorie: string; prinzip?: string; text: string; verborgen?: true };
+export type KategorieEintrag = { kategorie: string; prinzip?: string; stufe?: 'flagship'; text: string; verborgen?: true };
 export type GraphListe = { graphen: GraphEintrag[]; uebersprungen: string[] };
 
 // Same rule as the kern (net_erz.cpp kit_name_ok): [a-z0-9_-], 1..32 characters. The graph name is the FILE name.
 export const GRAPH_NAME = /^[a-z0-9_-]{1,32}$/;
+/** Hidden candidate graphs of a station round: `kr-<12 hex>`; the lists skip them (project/sound_graphs.ts writes and deletes them). */
+export const KR_NAME = /^kr-[0-9a-f]{12}$/;
 
 // The kern always reads $HOME/.config/cypherdj/baukasten, whatever the instance. CYPHERDJ_BK_ORDNER is for tests.
 export function graphenOrdner(): string {
@@ -125,7 +128,10 @@ export function pruefeKategorien(roh: unknown): { gueltig: Record<string, Katego
     // verborgen is optional on read (an older install has none); only `true` hides, a non-boolean is reported and the entry stays without it
     const vb = (v as { verborgen?: unknown }).verborgen;
     if (vb !== undefined && typeof vb !== 'boolean') fehler.push(`${n}: verborgen must be true or false`);
-    gueltig[n] = { kategorie: e.kategorie, ...(prinzipOk ? { prinzip: p } : {}), text: e.text, ...(vb === true ? { verborgen: true as const } : {}) };
+    // stufe is optional: only "flagship" counts, absent means simple; any other value is reported and the entry stays without it
+    const st = (v as { stufe?: unknown }).stufe;
+    if (st !== undefined && st !== 'flagship') fehler.push(`${n}: stufe must be "flagship" or absent`);
+    gueltig[n] = { kategorie: e.kategorie, ...(prinzipOk ? { prinzip: p } : {}), ...(st === 'flagship' ? { stufe: 'flagship' as const } : {}), text: e.text, ...(vb === true ? { verborgen: true as const } : {}) };
   }
   return { gueltig, fehler };
 }
@@ -137,6 +143,7 @@ export function listeGraphen(ordner: string = graphenOrdner(), o: Ordner = {}, f
   try { dateien = fs.readdirSync(ordner).filter((d) => d.endsWith('.json')); } catch { /* no folder: empty list */ }
   for (const d of dateien.sort()) {
     const name = d.slice(0, -5);
+    if (KR_NAME.test(name)) continue;   // a candidate graph of a station round (find sound part 2): hidden
     if (!GRAPH_NAME.test(name)) { uebersprungen.push(name); continue; }
     let text: string;
     try { text = fs.readFileSync(path.join(ordner, d), 'utf8'); } catch { uebersprungen.push(name); continue; }
@@ -145,7 +152,7 @@ export function listeGraphen(ordner: string = graphenOrdner(), o: Ordner = {}, f
   }
   graphen.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const kat = ladeKategorien(ordner);   // instruments only; entries without one carry no fields (the page files them under "Other")
-  for (const g of graphen) if (g.art === 'instrument' && kat[g.name]) { g.kategorie = kat[g.name].kategorie; if (kat[g.name].prinzip) g.prinzip = kat[g.name].prinzip; g.text = kat[g.name].text; if (kat[g.name].verborgen) g.verborgen = true; }
+  for (const g of graphen) if (g.art === 'instrument' && kat[g.name]) { g.kategorie = kat[g.name].kategorie; if (kat[g.name].prinzip) g.prinzip = kat[g.name].prinzip; if (kat[g.name].stufe) g.stufe = kat[g.name].stufe; g.text = kat[g.name].text; if (kat[g.name].verborgen) g.verborgen = true; }
   // Sampler A1 D10: the generated devices of the cut store (smp-<id>) belong to the category `sampler`, named after their cut; no entry of kategorien.json.
   // A cut that reads as a chopped break (schnitt_kind.ts) is filed under the role `drums` with its own text.
   for (const g of graphen) {
@@ -156,6 +163,14 @@ export function listeGraphen(ordner: string = graphenOrdner(), o: Ordner = {}, f
     g.text = schnitt ? `Slices of ${schnitt.name}`.slice(0, KATEGORIE_TEXT_MAX) : 'Sliced sample';
     // a chopped break plays as drums: the role axis of the pickers files it under Drums, the type axis keeps it under Sampler
     if (schnitt && istBreakSchnitt(schnitt)) { g.kategorie = 'drums'; g.text = breakText(schnitt); }
+  }
+  // TAKT voice: the derived graphs of a library sample (tk-<cut id>) are filed under `sampler`, named after their cut
+  for (const g of graphen) {
+    if (g.art !== 'instrument' || !g.name.startsWith('tk-')) continue;
+    g.kategorie = 'sampler';
+    g.prinzip = 'sampler';
+    const schnitt = liesSchnitt(g.name.slice(3), o);
+    g.text = schnitt ? `TAKT voice · ${schnitt.name}`.slice(0, KATEGORIE_TEXT_MAX) : 'TAKT voice';
   }
   // Sampler C: the generated tones (ton-<cut>-<n>) are filed under `sampler` as well; the text names the tone and its root
   for (const g of graphen) {
@@ -220,7 +235,7 @@ import { GLYPHEN } from './public/panel_glyphen.js';
 import { BK_REGLER_ZAHL } from './project/modular.ts';
 
 /** `mitte`: value at knob position 0.5 (absent: the plain range). `vorgabe`: the knob position the graph starts at (0.5 where the node has none). */
-export type ReglerBereich = { min: number; max: number; log: boolean; mitte?: number; vorgabe: number };
+export type ReglerBereich = { min: number; max: number; log: boolean; mitte?: number; vorgabe: number; rastet?: 1 };
 export type ReglerBereiche = Record<string, ReglerBereich>;
 export type PanelAntwort = { name: string; art: GraphArt; regler: ReglerBereiche; panel: Record<string, unknown> | null; fehler: string[] };
 
@@ -243,7 +258,7 @@ export function reglerBereiche(graph: unknown): ReglerBereiche {
   if (!Array.isArray(knoten)) return aus;
   for (const k of knoten) {
     if (typeof k !== 'object' || k === null || (k as { art?: unknown }).art !== 'regler') continue;
-    const { nr, min, max, log, mitte, vorgabe } = k as { nr?: unknown; min?: unknown; max?: unknown; log?: unknown; mitte?: unknown; vorgabe?: unknown };
+    const { nr, min, max, log, mitte, vorgabe, rastet } = k as { rastet?: unknown; nr?: unknown; min?: unknown; max?: unknown; log?: unknown; mitte?: unknown; vorgabe?: unknown };
     if (typeof nr !== 'number' || !Number.isInteger(nr) || nr < 1 || nr > BK_REGLER_ZAHL || String(nr) in aus) continue;
     if (typeof min !== 'number' || typeof max !== 'number' || !Number.isFinite(min) || !Number.isFinite(max)) continue;
     const l = log === 1 || log === true;
@@ -253,10 +268,11 @@ export function reglerBereiche(graph: unknown): ReglerBereiche {
       if (typeof vorgabe !== 'number' || !(vorgabe >= 0 && vorgabe <= 1)) continue;   // the engine refuses this node
       v = vorgabe;
     }
-    if (mitte === undefined) { aus[String(nr)] = { min, max, log: l, vorgabe: v }; continue; }
+    const r: { rastet?: 1 } = rastet === 1 ? { rastet: 1 } : {};   // latched knob, INTERFACES 4.8; absent otherwise
+    if (mitte === undefined) { aus[String(nr)] = { min, max, log: l, vorgabe: v, ...r }; continue; }
     // the engine refuses a mitte that is not strictly between min and max, one with a vorgabe other than 0.5, and (log) one with min <= 0
     if (typeof mitte !== 'number' || v !== 0.5 || !((min < mitte && mitte < max) || (max < mitte && mitte < min)) || (l && !(min > 0))) continue;
-    aus[String(nr)] = { min, max, log: l, mitte, vorgabe: v };
+    aus[String(nr)] = { min, max, log: l, mitte, vorgabe: v, ...r };
   }
   return aus;
 }
@@ -267,6 +283,33 @@ export function reglerVonGraph(graphName: string, ordner: string = graphenOrdner
   let g: unknown;
   try { g = JSON.parse(fs.readFileSync(path.join(ordner, `${graphName}.json`), 'utf8')); } catch { return null; }
   return reglerBereiche(g);
+}
+
+const rastCache = new Map<string, { mtimeMs: number; knoepfe: Set<number> }>();
+/** The latched knobs of the graph file `<name>.json` in the graph folder: the knob indices (0..63 = k1..k64) whose `regler` nodes all carry `rastet: 1`
+ *  (a number with one unlatched node is not latched; numbers the engine would refuse are left out, see `reglerBereiche`). Read synchronously and cached by
+ *  the file's mtime. null when the file is unknown or unreadable: callers must not read null as "no knob is latched". The one lookup of the page server
+ *  (command context `rastend` and the playback translator). */
+export function rastendeKnoepfe(graphName: string, ordner: string = graphenOrdner()): Set<number> | null {
+  if (!GRAPH_NAME.test(graphName)) return null;
+  const datei = path.join(ordner, `${graphName}.json`);
+  let mtimeMs: number;
+  try { mtimeMs = fs.statSync(datei).mtimeMs; } catch { rastCache.delete(datei); return null; }
+  const da = rastCache.get(datei);
+  if (da && da.mtimeMs === mtimeMs) return da.knoepfe;
+  let g: unknown;
+  try { g = JSON.parse(fs.readFileSync(datei, 'utf8')); } catch { return null; }
+  const gueltig = reglerBereiche(g);
+  const knoten = ((g as { knoten?: unknown } | null)?.knoten ?? []) as unknown[];
+  const regler = knoten.filter((k): k is { nr: number; rastet?: unknown } => typeof k === 'object' && k !== null && (k as { art?: unknown }).art === 'regler'
+    && typeof (k as { nr?: unknown }).nr === 'number');
+  const knoepfe = new Set<number>();
+  for (const nr of Object.keys(gueltig)) {
+    const da2 = regler.filter((k) => String(k.nr) === nr);
+    if (da2.length > 0 && da2.every((k) => k.rastet === 1)) knoepfe.add(Number(nr) - 1);
+  }
+  rastCache.set(datei, { mtimeMs, knoepfe });
+  return knoepfe;
 }
 
 /** The graph's start position per knob, index 0 = knob 1, `BK_REGLER_ZAHL` entries (0.5 where the graph defines none), from the graph file `<name>.json` in the
@@ -415,7 +458,7 @@ export function pruefePanel(roh: unknown, graphName: string, regler: ReglerBerei
       if (typ === 'fader' && c.orientation !== undefined && c.orientation !== 'vertical' && c.orientation !== 'horizontal') f.push(`${wo}: orientation must be vertical or horizontal`);
       if (typ === 'selector') {
         const o = c.options;
-        if (!(Array.isArray(o) && o.length >= 2 && o.length <= 8 && o.every((x) => text(x, 12)))) f.push(`${wo}: options must be 2..8 texts of 1..12 characters`);
+        if (!(Array.isArray(o) && o.length >= 2 && o.length <= 8 && o.every((x) => text(x, 32)))) f.push(`${wo}: options must be 2..8 texts of 1..32 characters`);
         else if (c.default !== undefined && !(Number.isInteger(c.default) && (c.default as number) >= 0 && (c.default as number) < o.length)) f.push(`${wo}: default must be an option index 0..${o.length - 1}`);
       }
       if (typ === 'selector' && Array.isArray(c.options)) optionen.set(id, c.options.length);

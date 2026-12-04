@@ -51,10 +51,10 @@ const entwurf = (e, d = {}) => ruf(e.url, 'POST', '/proj/jam/produktion', d);
 async function spielt(e) {
   const tr = await ruf(e.url, 'POST', '/proj/transport', { aktion: 'start', beat: 0 });
   assert.equal(tr.code, 200, JSON.stringify(tr.j));
-  for (let i = 0; i < 200 && (await kernStatus(e.url)) !== 2; i++) await warte(25);
+  for (let i = 0; i < 1200 && (await kernStatus(e.url)) !== 2; i++) await warte(25);
   assert.equal(await kernStatus(e.url), 2, 'the transport plays');
-  assert.ok(await bis(() => art(e, 'take').length > 0, 3000), 'the take head is written');
-  for (let i = 0; i < 400; i++) {
+  assert.ok(await bis(() => art(e, 'take').length > 0, 30000), 'the take head is written');
+  for (let i = 0; i < 2000; i++) {
     const b = (await ruf(e.url, 'GET', '/lage')).j.uhr.beat;
     if (b % 4 > 0.1 && b % 4 < 0.9) return;
     await warte(15);
@@ -64,7 +64,7 @@ async function spielt(e) {
 const stopp = async (e) => {
   const r = await ruf(e.url, 'POST', '/proj/transport', { aktion: 'stopp' });
   assert.equal(r.code, 200, JSON.stringify(r.j));
-  assert.ok(await bis(() => art(e, 'ende').length > 0, 3000), 'the take end is written');
+  assert.ok(await bis(() => art(e, 'ende').length > 0, 30000), 'the take end is written');
 };
 // A module with scene A saved, then: PLAY, the pattern on the bass (swapped at a bar), scene B (a rest on the kick), STOP. Returns after the stop.
 async function mitTake(t, opt) {
@@ -73,10 +73,10 @@ async function mitTake(t, opt) {
   await spielt(e);
   const r = await muster(e, e.bass, BASS);
   assert.equal(r.code, 200, JSON.stringify(r.j));
-  assert.ok(await bis(() => jam(e, 'geschaltet').length === 1, 4000), 'the pattern was swapped in');
+  assert.ok(await bis(() => jam(e, 'geschaltet').length === 1, 30000), 'the pattern was swapped in');
   const s = await szene(e, 'starten', 'A');
   assert.equal(s.code, 200, JSON.stringify(s.j));
-  assert.ok(await bis(() => jam(e, 'geschaltet').length === 2, 4000), 'the scene was swapped in');
+  assert.ok(await bis(() => jam(e, 'geschaltet').length === 2, 30000), 'the scene was swapped in');
   await stopp(e);
   return e;
 }

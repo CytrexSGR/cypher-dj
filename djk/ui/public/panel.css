@@ -12,9 +12,6 @@
 /* Front panel of a Baukasten graph (panel.js). One look for every cypher-dj panel: a dark instrument plate, small-caps labels,
    teal value arcs. Colours and fonts come from style.css (:root). */
 .bkliste.mit-platte { display: block; }
-/* In a send-return row the knob list is a two-column grid inside a 300 px cell (style.css): a plate needs the whole row. */
-.sendrueck .sendzeile:has(> .bkliste.mit-platte) { grid-template-columns: 80px minmax(0, 1fr); }
-.sendrueck .sendzeile .bkliste.mit-platte { display: block; }
 .bkliste.mit-platte > .frontplatte { width: fit-content; max-width: 100%; }
 .frontplatte { background: linear-gradient(180deg, #1f232c 0%, #181b22 100%); border: 1px solid var(--line); border-radius: 10px;
   padding: 8px 12px 12px; color: var(--text); font-size: 12px; text-transform: none; letter-spacing: 0; user-select: none;
@@ -38,7 +35,7 @@
 
 /* knob: SVG with a value arc; vertical drag */
 .fp-knopf { width: 56px; height: 56px; border-radius: 50%; cursor: ns-resize; }
-.fxdetail .frontplatte svg, .frontplatte svg { display: block; width: 100%; height: 100%; max-width: none; background: none; border: 0; border-radius: 0; }
+.frontplatte svg { display: block; width: 100%; height: 100%; max-width: none; background: none; border: 0; border-radius: 0; }
 .fp-spur, .fp-bogen { fill: none; stroke-width: 4; stroke-linecap: round; }
 .fp-spur { stroke: var(--line); }
 .fp-bogen { stroke: var(--a); filter: drop-shadow(0 0 3px rgba(47, 214, 195, .45)); }
@@ -70,6 +67,9 @@
 .fp-option { border: 0; border-radius: 0; padding: 5px 9px; font-size: 10px; font-weight: 600; letter-spacing: .08em; background: transparent; color: var(--dim); }
 .fp-option + .fp-option { border-left: 1px solid var(--line); }
 .fp-option.an { background: var(--a); color: #0e0f12; font-weight: 700; }
+/* an option with a long text (up to 32 characters): one line each, the options give room to each other and the text is cut with an ellipsis (the title has it whole) */
+.fp-wahl-lang { min-width: 0; }
+.fp-wahl-lang .fp-option { flex: 0 1 auto; min-width: 3.5em; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* xy pad: grid, a crosshair that follows the puck */
 .fp-xy { position: relative; width: 100%; max-width: 190px; aspect-ratio: 1.35; min-height: 96px; cursor: crosshair; border: 1px solid var(--line); border-radius: 6px; background-color: #0e0f12;
@@ -309,3 +309,36 @@ body.tablet .fp-m-leiste .fp-option { min-height: 44px; min-width: 52px; }
 .fp-ir-zeile { display: flex; gap: 6px; padding: 2px 6px; border-radius: 4px; cursor: pointer; }
 .fp-ir-zeile:hover { background: var(--panel, rgba(255, 255, 255, .08)); }
 .fp-ir-zeile span { color: var(--dim); }
+
+/* Modulation view of a Baukasten panel (production/modulation_view.js): MOD button, slot table under the plate, counter badge and depth ring on a knob. */
+.fp-modtaste { margin-left: auto; }
+.fp-modtaste.an { color: var(--bg); background: var(--fp-akzent, var(--a)); border-color: var(--fp-akzent, var(--a)); }
+.fp-sp { flex: 1; }
+.fp-zelle:has(> .fp-modzahl) { position: relative; }
+.fp-modzahl { position: absolute; top: -2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 10px; font-weight: 700; line-height: 14px;
+  color: var(--bg); background: var(--fp-akzent, var(--a)); border: 1px solid rgba(0, 0, 0, .4); cursor: pointer; }
+.fp-modzahl:hover, .fp-modzahl:focus-visible { filter: brightness(1.2); outline: 2px solid var(--text); outline-offset: 1px; }
+.fp-modring { fill: none; stroke: var(--fp-akzent, var(--a)); stroke-width: 2; stroke-linecap: round; opacity: .85; pointer-events: none; }
+.fp-modtab { margin-top: 12px; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 10px; background: #14171d; font-size: 12px; color: var(--text); }
+.fp-modkopf { display: flex; align-items: center; gap: 10px; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 11px; letter-spacing: .15em; }
+.fp-modmarke { padding: 1px 8px; border-radius: 8px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; border: 1px solid var(--line); color: var(--dim); }
+.fp-modmarke.track { color: var(--bg); background: var(--fp-akzent, var(--a)); border-color: var(--fp-akzent, var(--a)); }
+.fp-modzahl-gesamt { color: var(--dim); font-size: 10px; }
+.fp-mod-leer { margin: 8px 0; color: var(--dim); }
+.fp-mod-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, .05); }
+.fp-mod-zeile.aus > :not(.fp-mod-bypass):not(.fp-mod-nr):not(.fp-mod-loeschen) { opacity: .45; }
+.fp-mod-nr { width: 18px; text-align: right; color: var(--dim); font-size: 10px; }
+.fp-mod-pfeil { color: var(--dim); }
+.fp-mod-zeile select, .fp-mod-zeile input[type="number"] { background: #0f1116; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 2px 4px; font-size: 11px; max-width: 190px; }
+.fp-mod-zeile select:focus-visible, .fp-mod-zeile input:focus-visible { outline: 2px solid var(--a); outline-offset: 1px; }
+.fp-mod-zahl { width: 56px; }
+.fp-mod-tiefe { display: inline-flex; align-items: center; gap: 4px; }
+.fp-mod-tiefe input[type="range"] { width: 110px; accent-color: var(--fp-akzent, var(--a)); }
+.fp-mod-bypass { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; color: var(--dim); cursor: pointer; }
+.fp-mod-loeschen { margin-left: auto; font-size: 14px; line-height: 1; padding: 1px 8px; }
+.fp-mod-fehler { flex-basis: 100%; margin: 0 0 0 24px; padding: 3px 8px; border-radius: 5px; font-size: 11px; color: #ffd0d0; background: rgba(255, 90, 90, .15); border: 1px solid rgba(255, 90, 90, .45); }
+.fp-mod-zeile.fehler { border-bottom-color: rgba(255, 90, 90, .45); }
+.fp-modpop { position: absolute; z-index: 20; min-width: 300px; max-width: 420px; padding: 6px 10px 8px; border: 1px solid var(--line); border-radius: 8px; background: #1a1d25; box-shadow: 0 6px 20px rgba(0, 0, 0, .55); }
+.fp-modpop-kopf { display: flex; align-items: center; gap: 8px; padding-bottom: 4px; margin-bottom: 2px; border-bottom: 1px solid var(--line); font-size: 11px; }
+.fp-mod-zeile.kompakt .fp-mod-name { min-width: 80px; font-size: 11px; }
+.fp-modhost { position: relative; }

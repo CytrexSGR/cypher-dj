@@ -17,6 +17,8 @@ export class LernFehler extends Error {
   constructor(grund: string, code = 400, text = '') { super(text ? `${grund}: ${text}` : grund); this.grund = grund; this.code = code; this.text = text; }
 }
 export const PLAETZE = 8;
+/** The sentence of the refusal when the knob that was moved carries a controller macro (also shown in the learn window). */
+export const MAKRO_AUF_KNOPF = 'that knob drives a controller macro; delete the macro first, then learn it';
 /** Device name of a place for /k/mapping and the file name without .json: place 1 keeps the reserved name "lernen". */
 export const lernName = (platz: number): string => (platz === 1 ? 'lernen' : `lernen-${platz}`);
 export type Typ = 'cc' | 'note';
@@ -28,7 +30,18 @@ export interface Zuordnung { pfad: string; kanal: number; nr: number; platz: num
 export type Eintrag = Record<string, unknown>;
 /** An assignment to write (the place is given apart): what zuordne takes, and what ersetzeKnoepfe replaces a table with. */
 export type Neu = Omit<Zuordnung, 'platz'>;
-const BK_ZIEL = /\/bk\/\d+$/;   // a graph knob row: <x>/bk/<k>, spur/<n>/bk/<k>
+/** A controller macro as the page and the learn window read it: one knob (place, channel, CC) and up to eight targets with their range. */
+export interface MakroEintrag { ziel: string; platz: number; kanal: number; nr: number; name?: string; ziele: { ziel: string; von: number; bis: number }[] }
+const BK_ZIEL = /\/bk\/\d+$/;
+const RACK_ZIEL = /^rack\/[1-9][0-9]?\/m[1-4]$/;   // a rack macro row: rack/<slot>/m<n>
+const INS_ZIEL = /^ins\/[a-z]+\/[1-9][0-9]*\/.+$/;   // a row of an effect stage: ins/<kind>/<slot>/<field>
+const STRIP_ZIEL = /^(grp|ret)\/[1-9][0-9]*\/.+$|^pm\/fader$|^master\/(pegel|kleber)$/;
+// a mixer strip row: grp/<n>/..., ret/<n>/..., pm/fader, the live master level and glue (above)
+/** What ersetzeKnoepfe replaces: 'bk' graph knobs, 'alle' every learned entry, 'folgen' graph knobs, rack macros and effect stage rows (the controller follow). */
+/** `auchWeg`: every entry (target and source) the follow wrote last time; in modus 'folgen' exactly an entry with that target AND that source goes, whatever kind of row
+ *  it is. This is the one rule that takes the previous card's rows off the knobs; an entry the human learned by hand has another target or another source and stays. */
+export interface ErsetzOpt { auchWeg?: readonly Neu[] }
+export type ErsetzModus = 'bk' | 'alle' | 'folgen';   // a graph knob row: <x>/bk/<k>, spur/<n>/bk/<k>
 // eintraege: the raw entries of all places one after the other (reading only); zuordnungen: the entries the learn flow writes (knob, button, pad) with their place
 export interface Stand { datei: 'fehlt' | 'ok' | 'kaputt'; eintraege: Eintrag[]; zuordnungen: Zuordnung[] }
 interface PlatzStand { datei: 'fehlt' | 'ok' | 'kaputt'; eintraege: Eintrag[] }
@@ -41,6 +54,7 @@ const gleicheQuelle = (e: Eintrag, typ: Typ, kanal: number, nr: number): boolean
 // (relativ, beruehrung, a note "absolut") is not ours and stays out of the list.
 function alsZuordnung(e: Eintrag, platz: number): Zuordnung | null {
   const n = e.nachricht;
+  if (e.ziele !== undefined) return null;   // a controller macro (steuermakro/<n>): never an assignment, so presets, FOLLOW and capture leave it alone
   if (!istObjekt(n) || (n.typ !== 'cc' && n.typ !== 'note') || (e.art !== 'absolut' && e.art !== 'taste') || typeof e.ziel !== 'string') return null;
   if (n.typ === 'note' && e.art !== 'taste') return null;
   if (!Number.isInteger(n.kanal) || !Number.isInteger(n.nr)) return null;
@@ -101,6 +115,8 @@ export class LernSpeicher {
     const ziel = z.platz ?? 1, typ = z.typ ?? 'cc', art = z.art ?? 'absolut';
     if (typ === 'note' && art !== 'taste') throw new LernFehler('argument_ungueltig', 400, 'a note can only drive a switch or a deck action (art taste)');
     const alle = this.gesund(), geaendert: number[] = [];
+    // A knob that carries a controller macro is not learned over: the macro stays and the learn step says why (delete the macro card first).
+    if (alle[ziel - 1]?.eintraege.some((e) => Array.isArray(e.ziele) && gleicheQuelle(e, typ, z.kanal, z.nr))) throw new LernFehler('lernen_makro_auf_knopf', 409, MAKRO_AUF_KNOPF);
     alle.forEach((p, i) => {
       const platz = i + 1;
       const rest = p.eintraege.filter((e) => e.ziel !== z.pfad && !(platz === ziel && gleicheQuelle(e, typ, z.kanal, z.nr)));
@@ -114,34 +130,86 @@ export class LernSpeicher {
 
   // Controller follow and presets: replace the learn entries of ONE place in a single write. modus 'bk' (default): the entries that point at a graph knob
   // row (<x>/bk/<k>, spur/<n>/bk/<k>) go and `neu` comes; modus 'alle': every entry the learn flow writes goes (a fest preset). Entries the server did not
-  // write stay in both. The uniqueness rule holds as in zuordne: an entry of another place on a target of `neu` goes. A new entry whose source (typ, channel,
+  // write stay in both. The uniqueness rule holds as in zuordne: an entry of another place on a target of `neu` goes (modus 'folgen': not a rack macro or effect stage row, a place that does not follow keeps what it learned). A new entry whose source (typ, channel,
   // number) already drives an entry that stays is not written and comes back in `kollidiert`; the first of two new entries on one target or on one source wins.
   // A place whose entries do not change is not written (no .bak, no file created). Answers the places whose file changed (the kern reloads exactly those).
-  ersetzeKnoepfe(platz: number, neu: Neu[], modus: 'bk' | 'alle' = 'bk'): { plaetze: number[]; gesetzt: Neu[]; kollidiert: Neu[] } {
+  ersetzeKnoepfe(platz: number, neu: Neu[], modus: ErsetzModus = 'bk', eigeneQuellen: readonly Neu[] = [], opt: ErsetzOpt = {}): { plaetze: number[]; gesetzt: Neu[]; kollidiert: Neu[] } {
     const alle = this.gesund();
     const eigen = alle[platz - 1].eintraege;
-    const geht = (e: Eintrag): boolean => alsZuordnung(e, platz) !== null && (modus === 'alle' || (typeof e.ziel === 'string' && BK_ZIEL.test(e.ziel)));
+    // modus 'folgen': an own rack macro entry always goes; an effect stage entry (ins/...) goes only when its source is one the follow drives (`eigeneQuellen`, the
+    // encoders of the model, or a source of `neu`): an insert knob the user learned by hand on another control stays. A bk entry goes when `neu` has a bk entry
+    // (the focus had a base), when its source is one of `neu`, or when its source is one the follow drives (a knob beyond the rows of a short stage).
+    const neuHatBk = neu.some((z) => BK_ZIEL.test(z.pfad));
+    const quelleNeu = (e: Eintrag): boolean => neu.some((z) => gleicheQuelle(e, z.typ ?? 'cc', z.kanal, z.nr));
+    const quelleFolgen = (e: Eintrag): boolean => quelleNeu(e) || eigeneQuellen.some((z) => gleicheQuelle(e, z.typ ?? 'cc', z.kanal, z.nr));
+    const geht = (e: Eintrag): boolean => {
+      if (alsZuordnung(e, platz) === null) return false;
+      const z = typeof e.ziel === 'string' ? e.ziel : '';
+      if (modus === 'alle') return true;
+      if (modus === 'folgen') {
+        if (opt.auchWeg?.some((w) => w.pfad === z && gleicheQuelle(e, w.typ ?? 'cc', w.kanal, w.nr))) return true;   // what the follow wrote itself: always
+        // fallback for entries the follow wrote before its memory was kept in a file (no memory file yet): by kind of row and by source
+        return RACK_ZIEL.test(z) || (INS_ZIEL.test(z) && quelleFolgen(e)) || (BK_ZIEL.test(z) && (neuHatBk || quelleFolgen(e)));
+      }
+      return BK_ZIEL.test(z);
+    };
     const bleibt = eigen.filter((e) => !geht(e));
     const gesetzt: Neu[] = [], kollidiert: Neu[] = [];
     const ziele = new Set<string>();
+    // One target has one source, with one exception: a pad of a device with banks (LPD8) is one entry per bank on the same target, so a note entry may join an
+    // earlier NOTE entry of this call on its target (a CC never joins another entry). A target an entry that stays already holds is never joined.
+    const notenZiel = new Set<string>();
     for (const z of neu) {
       const typ = z.typ ?? 'cc';
       const quelleBelegt = bleibt.some((e) => gleicheQuelle(e, typ, z.kanal, z.nr)) || gesetzt.some((g) => (g.typ ?? 'cc') === typ && g.nr === z.nr && (g.kanal === z.kanal || g.kanal === 0 || z.kanal === 0));
-      if (quelleBelegt || ziele.has(z.pfad) || bleibt.some((e) => e.ziel === z.pfad)) { kollidiert.push(z); continue; }
+      const zielBelegt = ziele.has(z.pfad) && !(typ === 'note' && notenZiel.has(z.pfad));
+      if (quelleBelegt || zielBelegt || bleibt.some((e) => e.ziel === z.pfad)) { kollidiert.push(z); continue; }
       ziele.add(z.pfad);
+      if (typ === 'note') notenZiel.add(z.pfad);
       gesetzt.push(z);
     }
     const eintraegeNeu = [...bleibt, ...gesetzt.map((z) => ({ nachricht: { typ: z.typ ?? 'cc', kanal: z.kanal, nr: z.nr }, ziel: z.pfad, art: z.art ?? 'absolut', ...(z.art === 'taste' && z.stufen ? { stufen: z.stufen } : {}) }))];
     const geaendert: number[] = [];
     alle.forEach((p, i) => {
       const nr = i + 1;
-      const rest = nr === platz ? eintraegeNeu : p.eintraege.filter((e) => typeof e.ziel !== 'string' || !ziele.has(e.ziel));
+      const rest = nr === platz ? eintraegeNeu : p.eintraege.filter((e) => typeof e.ziel !== 'string' || !ziele.has(e.ziel) || (modus === 'folgen' && (RACK_ZIEL.test(e.ziel) || INS_ZIEL.test(e.ziel) || STRIP_ZIEL.test(e.ziel))));
       const gleich = rest.length === p.eintraege.length && rest.every((e, k) => JSON.stringify(e) === JSON.stringify(p.eintraege[k]));
       if (gleich) return;
       this.schreibe(nr, rest);
       geaendert.push(nr);
     });
     return { plaetze: geaendert, gesetzt, kollidiert };
+  }
+
+  // Controller macros of all places (reading only): the entries with a `ziele` list that have the shape setzeMakro writes.
+  makros(): MakroEintrag[] {
+    const alle = Array.from({ length: PLAETZE }, (_, i) => ({ platz: i + 1, ...this.liesPlatz(i + 1) }));
+    const aus: MakroEintrag[] = [];
+    for (const p of alle) for (const e of p.eintraege) {
+      const n = e.nachricht;
+      if (!Array.isArray(e.ziele) || typeof e.ziel !== 'string' || !istObjekt(n) || n.typ !== 'cc') continue;
+      if (!Number.isInteger(n.kanal) || !Number.isInteger(n.nr)) continue;
+      const ziele = e.ziele.filter(istObjekt).map((z) => ({ ziel: String(z.ziel), von: Number(z.von), bis: Number(z.bis) }));
+      aus.push({ ziel: e.ziel, platz: p.platz, kanal: n.kanal as number, nr: n.nr as number, ...(typeof e.name === 'string' ? { name: e.name } : {}), ziele });
+    }
+    return aus;
+  }
+
+  // One controller macro: on its place the entry with the same source (any kind) and the entry with the same target go, on the other places the entry with the
+  // same target; then the new entry is written. Answers the places whose file changed (the kern reloads exactly those).
+  setzeMakro(m: MakroEintrag): number[] {
+    const alle = this.gesund(), geaendert: number[] = [];
+    alle.forEach((p, i) => {
+      const platz = i + 1;
+      const rest = p.eintraege.filter((e) => e.ziel !== m.ziel && !(platz === m.platz && gleicheQuelle(e, 'cc', m.kanal, m.nr)));
+      if (platz === m.platz) {
+        rest.push({ nachricht: { typ: 'cc', kanal: m.kanal, nr: m.nr }, ziel: m.ziel, art: 'absolut', ...(m.name ? { name: m.name } : {}), ziele: m.ziele });
+      }
+      else if (rest.length === p.eintraege.length) return;
+      this.schreibe(platz, rest);
+      geaendert.push(platz);
+    });
+    return geaendert;
   }
 
   loesche(pfad: string): number[] {

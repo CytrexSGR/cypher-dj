@@ -129,4 +129,4 @@ def test_bereiche_tabelle_im_repo():
     d = json.loads((Path(__file__).parent.parent / "surge_bereiche.json").read_text())
     p = d["parameter"]["a_filter1_cutoff"]
     assert p["index"] == 25 and [round(x, 3) for x in p["punkte"]] == [-60.0, -27.5, 5.0, 37.5, 70.0]
-    assert len(d["parameter"]) == 359  # gemessen 2026-09-29, alle monoton
+    assert len(d["parameter"]) == 367  # 359 measured 2026-09-29 + 8 macros (one dock 5b task 5), all monotone

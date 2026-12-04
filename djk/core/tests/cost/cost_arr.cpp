@@ -21,6 +21,7 @@
 //          steals all the time. Self-check as arr32kit (8 per beat), plus voices on the tracks; measurement and self-check, no gate.
 //   arr32bk  SEQ deck v2 slice K: arr32 with the tracks 1..4 as Baukasten tracks (odd: the graph drums-909, even: synth-mono, both from instruments/modular_dsp/demos), a note on every sixteenth over the 32 beats, one lane on the knob k1 (a triangle over the loop). About 1 ms per track on the lane thread. Self-check (exit 2 otherwise): 4 bk tracks sound, the bk sink holds 4 instances, nothing lost, no other lane touches the bk sink. The HASH line proves the serial and the pool run give the same bits (ctest kosten_arr_hash_bk_spur).
 //   arr32bk16  2026-11-18: arr32bk with the tracks 1..16 as Baukasten tracks (ARR_BK_MAX is 16). Measurement only: no hash reference, no ctest entry (the pool-vs-serial equality at 16 is pinned by test_arr_spur_pool case 30). Self-check as arr32bk with 16.
+//   arr36takt  TAKT voice light, task 8: 36 instrument tracks. 1..32 Baukasten tracks on the graph takt-stimme (the repo demos/takt-stimme.json, the light voice; KOSTEN_TAKT_GRAPH=<file> names another graph, e.g. instruments/modular_dsp/tests/daten/takt-stimme-referenz.json for the comparison run), a note on every sixteenth over the 32 beats and one lane on the latched knob k42 (cut_lock); 33..36 internal RB-338 as in arr32. The lane writes its own bk folder (the graph and amiga-rauschen.f32 under samples/) into the work directory. Self-check (exit 2 otherwise): 32 bk tracks and 4 RB tracks sound, the bk sink holds 32 instances, nothing lost. Gate of the plan: median block <= 2133 us (40 % of the period), p99.9 <= 4000 us (75 %), the track pool stays on (KOSTEN_HASH=1 prints pool_an and the spur_* counters); run with KOSTEN_HALL_FAEDEN=3 KOSTEN_SPUR_POOL=1 and no KOSTEN_SPUR_WARTE_US / KOSTEN_SPUR_GRENZE_US (the product thresholds).
 //   arr32g 1.10 Task 15: wie arr32 (32 klingende Spuren, Spur-Rampen, Solo auf Spur 3), aber mit Wiedergabe /2: die 32 Spuren
 //          laufen in 8 Gruppen zu je 4 Spuren (Spur sp in Gruppe (sp-1)%8+1), alle Gruppen in den PM. Dazu Rampen an den 8
 //          Gruppen-Fadern (Ziel −1 − g%3 dB) und am PM-Fader (−2 dB), Beat 24 über 240 Beats. Selbstprüfung wie arr32, dazu
@@ -194,11 +195,11 @@ static int voll_host_n() {
 // arr-fx slice 2: KOSTEN_VOLL_MAX=1 places the WHOLE insert pool on the lane arr32voll (every eq, saturator, limiter and utility of the pools
 // ARR_INS_EQ / ARR_INS_SAETT / ARR_INS_LIM / ARR_INS_UTIL), each computing; the default lane keeps what it always had (2 eq, 1 saett, 1 lim, no utility), so the gate figure stays comparable.
 // Placement: eq 3..N on the tracks 17 to 22, saett 2..N on the tracks 23, 24, 27, lim 2 on group 2, the utilities in pairs on the tracks 28 to 31 (all strips that sound, none of the host tracks 9 to 12).
-// arr32bk16: number of Baukasten tracks, 16 unless KOSTEN_BK_N (1..16) says otherwise (measurement: the same lane at 8 for the comparison with the old limit)
+// arr32bk16: number of Baukasten tracks, 16 unless KOSTEN_BK_N (1..ARR_BK_MAX = 32) says otherwise (measurement: the same lane at 8 for the comparison with the old limit)
 static int bk16_n() {
   const char* e = std::getenv("KOSTEN_BK_N");
   const int n = e ? std::atoi(e) : 16;
-  return n >= 1 && n <= 16 ? n : 16;
+  return n >= 1 && n <= cdj::ARR_BK_MAX ? n : 16;   // groove machines K5: the ceiling follows ARR_BK_MAX (32); the default stays 16, so KOSTEN_BK_N=32 is the 32 bk track run
 }
 static bool voll_max() { return std::getenv("KOSTEN_VOLL_MAX") != nullptr; }
 // the stages the lane places per kind (the self-check counts these, not the pool constants)
@@ -602,7 +603,7 @@ int main(int argc, char** argv) {
     const std::string eine = lagen.substr(a + 1, b - a - 1);
     if (!eine.empty() && eine != "ohne" && eine != "arr3" && eine != "arr3rb" && eine != "hand" && eine != "arr32" && eine != "arr32g" && eine != "arr32au" && eine != "arr32warp" &&
         eine != "arr32fest" && eine != "arr32lane" && eine != "arr32lanet" && eine != "arr32auto" && eine != "arr32ueber" && eine != "arr32arm" && eine != "arr32armgriff" && eine != "arr32solo" && eine != "arr32pan" && eine != "arr32cut" && eine != "arr32rb" && eine != "arr32steil" && eine != "arr32hk" && eine != "arr32hk32" && eine != "arr32fest32" && eine != "arr32mod" &&
-        eine != "arr32r" && eine != "arr32r_setze" && eine != "arr32r_oeffnen" && eine != "arr32ins" && eine != "arr32ins_aus" && eine != "arr32ins_k" && eine != "arr32ins_ke" && eine != "arr32ins_ks" && eine != "arr32ins_ol" && eine != "arr32voll" && eine != "arr64voll" && eine != "arr128voll" && eine != "arr128real" && eine != "arr32grp3" && eine != "arr32kit" && eine != "arr32kit_ton" && eine != "arr32rack" && eine != "arr32bk" && eine != "arr32bk16") {
+        eine != "arr32r" && eine != "arr32r_setze" && eine != "arr32r_oeffnen" && eine != "arr32ins" && eine != "arr32ins_aus" && eine != "arr32ins_k" && eine != "arr32ins_ke" && eine != "arr32ins_ks" && eine != "arr32ins_ol" && eine != "arr32voll" && eine != "arr64voll" && eine != "arr128voll" && eine != "arr128real" && eine != "arr32grp3" && eine != "arr32kit" && eine != "arr32kit_ton" && eine != "arr32rack" && eine != "arr32bk" && eine != "arr32bk16" && eine != "arr36takt") {
       std::fprintf(stderr, "kosten_arr: unbekannte Lage \"%s\"\n", eine.c_str());
       return 3;
     }
@@ -663,7 +664,7 @@ int main(int argc, char** argv) {
                       lagen.find(",arr32r_oeffnen,") != std::string::npos || lagen.find(",arr32ins,") != std::string::npos || lagen.find(",arr32ins_aus,") != std::string::npos ||
                       lagen.find(",arr32ins_k,") != std::string::npos || lagen.find(",arr32ins_ke,") != std::string::npos || lagen.find(",arr32ins_ks,") != std::string::npos || lagen.find(",arr32ins_ol,") != std::string::npos ||
                       lagen.find(",arr32voll,") != std::string::npos || lagen.find(",arr64voll,") != std::string::npos || lagen.find(",arr128voll,") != std::string::npos || lagen.find(",arr128real,") != std::string::npos || lagen.find(",arr32grp3,") != std::string::npos ||
-                      lagen.find(",arr32kit,") != std::string::npos || lagen.find(",arr32kit_ton,") != std::string::npos || lagen.find(",arr32rack,") != std::string::npos || lagen.find(",arr32bk,") != std::string::npos || lagen.find(",arr32bk16,") != std::string::npos;
+                      lagen.find(",arr32kit,") != std::string::npos || lagen.find(",arr32kit_ton,") != std::string::npos || lagen.find(",arr32rack,") != std::string::npos || lagen.find(",arr32bk,") != std::string::npos || lagen.find(",arr32bk16,") != std::string::npos || lagen.find(",arr36takt,") != std::string::npos;
   struct Aufraeumen {   // Ende 1, 2 oder 3 und Normalende räumen gleich auf (arr32 legt 8 x 5,8 MB in /dev/shm ab)
     std::string d;
     ~Aufraeumen() { std::error_code ec; std::filesystem::remove_all(d, ec); }
@@ -789,10 +790,10 @@ int main(int argc, char** argv) {
       }
       return c;
     };
-    const auto bau32 = [&](int nr, bool mit_gruppen, bool mit_lane = false, int mit_ret = 0, int mit_auto = 0, bool mit_ins = false, bool voll = false, bool mit_kit = false, bool mit_rack = false, bool grp3 = false, bool mit_bk = false, int bk_n = 4, int spn = 32, bool real = false, bool kit_ton = false) {   // mit_kit / mit_rack: 1.9 arr32kit / U6 arr32rack (merge 2026-11-07: numbers 19 and 20)   // mit_auto: 9 = arr32mod (arr32auto plus a relative fader lane on all 32 tracks), 6 = arr32hk (gain envelope on the 8 audio clips), 7 = arr32hk32 (32 audio tracks with the envelope), 8 = arr32fest32 (32 audio tracks, no envelope), 1 = slice 2 lanes (fader, pan, cutoff), 2 = plus solo lane, 3 = pan lane only, 4 = cutoff lane on tracks 1..8 only, 5 = steep fader and pan lanes on all tracks   // mit_ret: number of returns (1.10 slice 3, format /2)   // 1.10: nr 2 ohne Gruppen (/1), nr 3 mit 8 Gruppen zu je 4 Spuren (/2)
-    std::string j = std::string("{\"format\":\"") + (mit_gruppen || mit_lane || mit_ret || mit_auto || mit_ins || mit_rack || grp3 || mit_bk ? "cypherdj-arr/2" : "cypherdj-arr/1") + "\",\"nr\":" + std::to_string(nr) + ",\"spuren\":[";
+    const auto bau32 = [&](int nr, bool mit_gruppen, bool mit_lane = false, int mit_ret = 0, int mit_auto = 0, bool mit_ins = false, bool voll = false, bool mit_kit = false, bool mit_rack = false, bool grp3 = false, bool mit_bk = false, int bk_n = 4, int spn = 32, bool real = false, bool kit_ton = false, bool takt = false) {   // mit_kit / mit_rack: 1.9 arr32kit / U6 arr32rack (merge 2026-11-07: numbers 19 and 20)   // mit_auto: 9 = arr32mod (arr32auto plus a relative fader lane on all 32 tracks), 6 = arr32hk (gain envelope on the 8 audio clips), 7 = arr32hk32 (32 audio tracks with the envelope), 8 = arr32fest32 (32 audio tracks, no envelope), 1 = slice 2 lanes (fader, pan, cutoff), 2 = plus solo lane, 3 = pan lane only, 4 = cutoff lane on tracks 1..8 only, 5 = steep fader and pan lanes on all tracks   // mit_ret: number of returns (1.10 slice 3, format /2)   // 1.10: nr 2 ohne Gruppen (/1), nr 3 mit 8 Gruppen zu je 4 Spuren (/2)
+    std::string j = std::string("{\"format\":\"") + (mit_gruppen || mit_lane || mit_ret || mit_auto || mit_ins || mit_rack || grp3 || mit_bk || takt ? "cypherdj-arr/2" : "cypherdj-arr/1") + "\",\"nr\":" + std::to_string(nr) + ",\"spuren\":[";
     const int leer_ab = std::getenv("KOSTEN_ARR32_LEER") ? std::atoi(std::getenv("KOSTEN_ARR32_LEER")) : 0;   // KOSTEN_ARR32_LEER=<n>: the RB tracks above n are not in the playback at all (unloaded: no work), unlike KOSTEN_ARR32_LIVE, which only mutes
-    for (int sp = 1; sp <= spn; ++sp) {   // spn: 32, or 64 / 128 for the lanes arr64voll / arr128voll (the first three quarters RB-338, the rest audio)
+    for (int sp = 1; sp <= spn; ++sp) {   // spn: 32 (arr36takt: 36), or 64 / 128 for the lanes arr64voll / arr128voll (the first three quarters RB-338, the rest audio)
       if (leer_ab >= 1 && sp > leer_ab && sp <= 24) continue;
       j += (j.back() != '[' ? "," : "") + std::string("{\"nr\":") + std::to_string(sp);
       if (mit_gruppen) j += ",\"ausgang\":{\"art\":\"gruppe\",\"nr\":" + std::to_string((sp - 1) % 8 + 1) + "}";   // 8 Gruppen zu je 4 Spuren
@@ -814,6 +815,13 @@ int main(int argc, char** argv) {
                  ",\"laenge\":0.2,\"ton\":" + std::to_string(t[m]) + ",\"vel\":100}";
         }
         j += "]";
+      } else if (takt && sp <= 32) {   // arr36takt: 32 Baukasten tracks on takt-stimme, a note on every sixteenth (the pitch walks over the slices of the sample), one lane on the latched knob k42 (cut_lock)
+        j += ",\"art\":\"intern\",\"geraet\":\"bk\",\"graph\":\"takt-stimme\",\"noten\":[";
+        for (int i = 0; i < 128; ++i)
+          j += (i ? "," : "") + std::string("{\"id\":\"n/") + std::to_string(i) + "\",\"beat\":" + std::to_string(i * 0.25) + ",\"laenge\":0.2,\"ton\":" +
+               std::to_string(36 + (i + sp) % 24) + ",\"vel\":100}";
+        j += "],\"auto\":[{\"ziel\":\"geraet.k42\",\"punkte\":[[0.0,0.45,0],[16.0,0.55,0],[32.0,0.45,0]]}";
+        j += "]";
       } else if (mit_bk && sp <= bk_n) {   // SEQ deck v2 slice K, arr32bk: tracks 1..4 (arr32bk16: 1..16) are Baukasten tracks (odd: drums-909, even: synth-mono), one note per sixteenth, one lane on k1
         static const int TROMMEL[8] = {36, 38, 42, 46, 39, 41, 43, 45};
         j += std::string(",\"art\":\"intern\",\"geraet\":\"bk\",\"graph\":\"") + (sp % 2 ? "drums-909" : "synth-mono") + "\",\"noten\":[";
@@ -834,7 +842,7 @@ int main(int argc, char** argv) {
           j += (i ? "," : "") + std::string("{\"id\":\"n/") + std::to_string(i) + "\",\"beat\":" + std::to_string(i * 0.25) +
                ",\"laenge\":0.2,\"ton\":" + std::to_string((i + sp) % 2) + ",\"vel\":100}";
         j += "]";
-      } else if (sp <= spn * 3 / 4 && !a32spur) {
+      } else if ((sp <= spn * 3 / 4 || takt) && !a32spur) {   // arr36takt: the tracks 33..36 are the RB-338 tracks of arr32 (takt tracks before them took the branch above)
         j += ",\"art\":\"intern\",\"geraet\":\"rb338\",\"noten\":[";
         for (int i = 0; i < 128; ++i)   // vier Sechzehntel je Beat, 32 Beats; Tonhöhe je Spur versetzt
           j += (i ? "," : "") + std::string("{\"id\":\"n/") + std::to_string(i) + "\",\"beat\":" + std::to_string(i * 0.25) +
@@ -964,6 +972,7 @@ int main(int argc, char** argv) {
       std::ofstream(ordner + "/wiedergabe-20.json") << bau32(20, false, false, 0, 0, false, false, false, true);   // 1.9 U6 arr32rack: arr32 with the tracks 1..8 as racks of 4 members
       std::ofstream(ordner + "/wiedergabe-22.json") << bau32(22, false, false, 0, 0, false, false, false, false, false, true);   // SEQ deck v2 slice K, arr32bk: arr32 with the tracks 1..4 as Baukasten tracks
       std::ofstream(ordner + "/wiedergabe-23.json") << bau32(23, false, false, 0, 0, false, false, false, false, false, true, bk16_n());   // arr32bk16: the tracks 1..16 as Baukasten tracks
+      std::ofstream(ordner + "/wiedergabe-28.json") << bau32(28, false, false, 0, 0, false, false, false, false, false, false, 4, 36, false, false, true);   // arr36takt: 32 takt-stimme tracks + 4 RB-338
       std::ofstream(ordner + "/wiedergabe-6.json") << bau32(6, false, false, 2);   // the swap partner of arr32r_oeffnen: returns 3 and 4 are dropped
     }
   }
@@ -998,7 +1007,7 @@ int main(int argc, char** argv) {
     }
     if (rc) return rc;
   }
-  for (const char* lage : {"ohne", "arr3", "arr3rb", "hand", "arr32", "arr32g", "arr32fest", "arr32lane", "arr32lanet", "arr32auto", "arr32ueber", "arr32arm", "arr32armgriff", "arr32solo", "arr32pan", "arr32cut", "arr32rb", "arr32steil", "arr32hk", "arr32hk32", "arr32fest32", "arr32mod", "arr32r", "arr32r_setze", "arr32r_oeffnen", "arr32ins", "arr32ins_aus", "arr32ins_k", "arr32ins_ke", "arr32ins_ks", "arr32ins_ol", "arr32voll", "arr64voll", "arr128voll", "arr128real", "arr32grp3", "arr32kit", "arr32kit_ton", "arr32rack", "arr32bk", "arr32bk16"}) {
+  for (const char* lage : {"ohne", "arr3", "arr3rb", "hand", "arr32", "arr32g", "arr32fest", "arr32lane", "arr32lanet", "arr32auto", "arr32ueber", "arr32arm", "arr32armgriff", "arr32solo", "arr32pan", "arr32cut", "arr32rb", "arr32steil", "arr32hk", "arr32hk32", "arr32fest32", "arr32mod", "arr32r", "arr32r_setze", "arr32r_oeffnen", "arr32ins", "arr32ins_aus", "arr32ins_k", "arr32ins_ke", "arr32ins_ks", "arr32ins_ol", "arr32voll", "arr64voll", "arr128voll", "arr128real", "arr32grp3", "arr32kit", "arr32kit_ton", "arr32rack", "arr32bk", "arr32bk16", "arr36takt"}) {
     if (!lagen.empty() && lagen.find(std::string(",") + lage + ",") == std::string::npos) continue;
     Lauf l;
     if (const char* sc = std::getenv("KOSTEN_SCHLAF"); sc && std::string(sc) == "0") {   // reference arm: sleep off, right after the kern is built, so schlaf_bloecke counts nothing
@@ -1062,12 +1071,13 @@ int main(int argc, char** argv) {
     const bool rackl = std::string(lage) == "arr32rack";   // 1.9 U6: arr32 with tracks 1..8 as racks of four internal members (8 x 4 = 32 member slots)
     const bool bk16l = std::string(lage) == "arr32bk16";   // 2026-11-18: arr32bk with tracks 1..16 as Baukasten tracks (ARR_BK_MAX 16), measurement only
     const bool bkl = std::string(lage) == "arr32bk" || bk16l;   // SEQ deck v2 slice K: arr32 with tracks 1..4 as Baukasten tracks
+    const bool taktl = std::string(lage) == "arr36takt";   // TAKT voice light task 8: 32 takt-stimme tracks and 4 RB-338 (36 tracks)
     const int bk_n = bk16l ? bk16_n() : 4;
     const bool r32 = std::string(lage) == "arr32r", r32s = std::string(lage) == "arr32r_setze", r32o = std::string(lage) == "arr32r_oeffnen";
     // slice 4b T12 variants for the pool decision: _k = the 12 komp stages only (the slice 4a lane shape: eq and saett present but off), _ke = plus the eq, _ks = plus the saett
     const std::string lage_s = lage;
     const bool voll = voll_lage(lage_s);   // 1.10 slices 5 to 8, U0: the full-load lane (arr32voll; strand 1 task 6.8: arr64voll and arr128voll)
-    const int spn = voll_spuren(lage_s);   // tracks of the lane
+    const int spn = taktl ? 36 : voll_spuren(lage_s);   // tracks of the lane
     const bool real = lage_s == "arr128real";   // strand 12 B1: the realistic project (60 stages, no racks)
     const VollPlan vplan = voll ? voll_plan(spn, true, voll_host_n(), real) : VollPlan{};   // the expected counts: with the eq (KOSTEN_VOLL_OHNE_EQ is the error case, the file then misses it) (all pools, 4 racks x 16 mappings, PDC on a track and a group)
     const int host_n = voll ? voll_host_n() : 0;   // plan 1.11 T18: synthetic effect-host stages (KOSTEN_VOLL_HOST)
@@ -1143,8 +1153,8 @@ int main(int argc, char** argv) {
     const int ins_erwartet = ins_an ? komp_n + (eq_an ? eq_n : 0) + (saett_an ? saett_n : 0) + (lim_an ? lim_n : 0) + util_n : 0;
     const int stufen_basis = grp3 ? 12 + lane_lim_n(voll) : voll ? komp_n + eq_n + saett_n + lim_n + util_n : 12 + lane_eq_n(voll) + lane_saett_n(voll) + lane_lim_n(voll) + lane_util_n(voll);   // the stages of the file in the snapshot chains (without the host stages)   // 1.10 slice 4a (T8)
     const bool ret_lage = r32 || r32s || r32o || ins_lage;   // 1.10 slice 3: 32 tracks, 4 returns with a Hall each, 128 sends; _setze moves a Hall control every block, _oeffnen swaps the playback every 500 blocks
-    const bool a32 = std::string(lage) == "arr32" || g32 || ohne_rampen || ret_lage || kitl || rackl || bkl;
-    const int arr_nr32 = bk16l ? 23 : bkl ? 22 : rackl ? 20 : kit_tonl ? 27 : kitl ? 19 : real ? 26 : voll ? voll_arr_nr(spn) : grp3 ? 21 : ins_lage ? 13 : ret_lage ? 5 : g32 ? 3 : (lane || lanet) ? 4 : aut ? 7 : aut_solo ? 8 : aut_pan ? 9 : aut_cut ? 10 : aut_rb ? 11 : aut_steil ? 12 : hk ? 14 : hk32 ? 15 : fest32 ? 16 : mod ? 17 : 2;
+    const bool a32 = std::string(lage) == "arr32" || g32 || ohne_rampen || ret_lage || kitl || rackl || bkl || taktl;
+    const int arr_nr32 = taktl ? 28 : bk16l ? 23 : bkl ? 22 : rackl ? 20 : kit_tonl ? 27 : kitl ? 19 : real ? 26 : voll ? voll_arr_nr(spn) : grp3 ? 21 : ins_lage ? 13 : ret_lage ? 5 : g32 ? 3 : (lane || lanet) ? 4 : aut ? 7 : aut_solo ? 8 : aut_pan ? 9 : aut_cut ? 10 : aut_rb ? 11 : aut_steil ? 12 : hk ? 14 : hk32 ? 15 : fest32 ? 16 : mod ? 17 : 2;
     const int stumm_nr = std::getenv("KOSTEN_ARR32_STUMM") ? std::atoi(std::getenv("KOSTEN_ARR32_STUMM")) : 0;
     const int live_n = std::getenv("KOSTEN_ARR32_LIVE") ? std::atoi(std::getenv("KOSTEN_ARR32_LIVE")) : 0;   // 0: all tracks live
     float spitze_db[cdj::ARR_SPUREN + 1], zuletzt_db[cdj::ARR_SPUREN + 1];   // arr32: höchste Spur-Spitze seit Zyklus 100 je Spur (dB)
@@ -1175,7 +1185,7 @@ int main(int argc, char** argv) {
           if (e.status == 6) std::fprintf(stderr, "arr32: abgelehntes Teil id %lld, Grund \"%s\"\n", (long long)e.id, e.grund);
         } else if (a32 && e.art == cdj::Ereignis::PEGEL && zyk >= 100 && !std::strncmp(e.pfad, "spur/", 5)) {
           const int nr = std::atoi(e.pfad + 5);
-          if (nr >= 1 && nr <= (voll ? spn : 32)) {
+          if (nr >= 1 && nr <= (voll || taktl ? spn : 32)) {
             spitze_db[nr] = std::max(spitze_db[nr], e.pegel[0]);
             zuletzt_db[nr] = e.pegel[0];
             ++meld_n[nr];
@@ -1206,6 +1216,30 @@ int main(int argc, char** argv) {
     cache.setze_kit_leser(l.kern->arr_kit_leser());
     if (bkl) {   // the graphs of the lane are the repo examples; the reader is the bk sink of this run's core
       cache.setze_bk_ordner(std::string(CYPHERDJ_DJK) + "/instruments/modular_dsp/demos");
+      cache.setze_bk_leser(l.kern->arr_bk_leser());
+    }
+    if (taktl) {   // arr36takt: the lane's own bk folder: the graph takt-stimme (the repo light voice, or KOSTEN_TAKT_GRAPH) and its placeholder sample amiga-rauschen.f32 (as build_amiga_samples.py writes it)
+      const std::string bk = ordner + "/bk";
+      std::filesystem::create_directories(bk + "/samples");
+      const char* eg = std::getenv("KOSTEN_TAKT_GRAPH");
+      const std::string quelle = eg ? std::string(eg) : std::string(CYPHERDJ_DJK) + "/instruments/modular_dsp/demos/takt-stimme.json";
+      std::error_code ec;
+      std::filesystem::copy_file(quelle, bk + "/takt-stimme.json", std::filesystem::copy_options::overwrite_existing, ec);
+      if (ec) {
+        std::fprintf(stderr, "kosten_arr: arr36takt: graph %s: %s\n", quelle.c_str(), ec.message().c_str());
+        return 1;
+      }
+      std::fprintf(stderr, "kosten_arr: arr36takt: graph %s\n", quelle.c_str());
+      std::vector<float> rauschen(2 * 4096);   // the NES 15-bit shift register burst, quadratically falling amplitude, 8-bit integers / 128
+      int reg = 1;
+      for (int i = 0; i < 4096; ++i) {
+        const int a = 110 * (4096 - i) * (4096 - i) / (4096 * 4096);
+        rauschen[2 * i] = rauschen[2 * i + 1] = static_cast<float>((reg & 1) ? -a : a) / 128.0f;
+        reg = (reg >> 1) | (((reg ^ (reg >> 1)) & 1) << 14);
+      }
+      std::ofstream(bk + "/samples/amiga-rauschen.f32", std::ios::binary)
+          .write(reinterpret_cast<const char*>(rauschen.data()), static_cast<std::streamsize>(rauschen.size() * sizeof(float)));
+      cache.setze_bk_ordner(bk);
       cache.setze_bk_leser(l.kern->arr_bk_leser());
     }
     if (host_n > 0) cache.setze_host_da(true);   // plan 1.11 T18: the loader takes the host stages (the ports are the synthetic ones bound above)
@@ -1682,7 +1716,7 @@ int main(int argc, char** argv) {
     }
     if (a32) {
       int klingen = 0;
-      const int klang_spuren = voll ? spn : 32;   // the tracks the lane plays
+      const int klang_spuren = voll || taktl ? spn : 32;   // the tracks the lane plays
       for (int sp = 1; sp <= klang_spuren; ++sp) {
         if (spitze_db[sp] > -120.0f) ++klingen;
         else std::fprintf(stderr, "kosten_arr: arr32 Spur %d klingt nicht (Spitze %.1f dB)\n", sp, spitze_db[sp]);
@@ -1777,6 +1811,10 @@ int main(int argc, char** argv) {
       int anteil_spur = 0;
       int kit_klingen = 0;
       for (int sp = 1; sp <= klang_spuren; ++sp) {
+        if (taktl && sp <= 32) {   // arr36takt: the takt tracks play notes of 0.2 beat, no dense level, but each must sound in some level messages
+          kit_klingen += klang_n[sp] > 0;
+          continue;
+        }
         if (bkl && sp <= bk_n) {   // drum hits and short synth notes: no dense level, but every bk track must sound in some level messages
           kit_klingen += klang_n[sp] > 0;
           continue;
@@ -1837,6 +1875,15 @@ int main(int argc, char** argv) {
           std::fprintf(stderr, "kosten_arr: Lage arr32rack: the racks do not play, it does not measure what it should\n");
           return 2;
         }
+      } else if (taktl) {   // self-check of arr36takt: 32 takt tracks and 4 RB tracks sound, the bk sink holds 32 instances, nothing lost
+        int rb_klingen = 0;
+        for (int sp = 33; sp <= 36; ++sp) rb_klingen += klang_n[sp] > 0;
+        std::fprintf(stderr, "arr36takt: bk tracks sounding %d of 32, RB-338 tracks sounding %d of 4, bk sink: instances %d, resting %d, lost %llu; RB-338 lost %llu\n", kit_klingen, rb_klingen,
+                     l.kern->arr_bk().spielend(), l.kern->arr_bk().ruhend(), (unsigned long long)l.kern->arr_bk().verloren(), (unsigned long long)l.kern->arr_rb().verloren());
+        if (kit_klingen != 32 || rb_klingen != 4 || l.kern->arr_bk().spielend() != 32 || l.kern->arr_bk().verloren() != 0 || l.kern->arr_rb().verloren() != 0) {
+          std::fprintf(stderr, "kosten_arr: Lage arr36takt: the tracks do not all play, it does not measure what it should\n");
+          return 2;
+        }
       } else if (bkl) {   // self-check of arr32bk (4) and arr32bk16 (16): every bk track sounds, the bk sink holds that many instances, nothing lost
         std::fprintf(stderr, "%s: bk tracks sounding %d of %d, bk sink: instances %d, resting %d, lost %llu\n", lage, kit_klingen, bk_n, l.kern->arr_bk().spielend(), l.kern->arr_bk().ruhend(),
                      (unsigned long long)l.kern->arr_bk().verloren());
@@ -1848,7 +1895,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "kosten_arr: Lage %s: the kit sink started %llu voices without a kit track\n", lage, (unsigned long long)l.kern->arr_kit().einsaetze());
         return 2;
       }
-      if (!bkl && l.kern->arr_bk().spielend() != 0) {   // negative control: no other lane has a Baukasten instance in the bk sink
+      if (!bkl && !taktl && l.kern->arr_bk().spielend() != 0) {   // negative control: no other lane has a Baukasten instance in the bk sink
         std::fprintf(stderr, "kosten_arr: Lage %s: the bk sink holds %d instances without a bk track\n", lage, l.kern->arr_bk().spielend());
         return 2;
       }

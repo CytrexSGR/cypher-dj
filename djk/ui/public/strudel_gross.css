@@ -1,0 +1,119 @@
+/* The large Strudel deck view: one column per stream side by side (plan 2026-12-04-strudel-deck-large, task 3).
+   Every rule sits under #deck-c.deckflaeche.gross (id + 3 classes: as specific as `body:not(.studio) #deck-c .instanz .zug` of style.css and
+   one class more, so it wins without !important), so the small deck is untouched. The head items below are hidden outside .gross. */
+
+/* New head items: only in the large view. */
+#deck-c .sg-zustand, #deck-c .instanzkopf .meter, #deck-c .sg-landung, #deck-c .sg-uhr, #deck-c .sg-jetzt { display: none; }
+#deck-c .sq-gross { font-size: 15px; line-height: 1; padding: 0 9px; }
+
+#deck-c.deckflaeche.gross {
+  position: fixed; top: var(--sg-oben, 72px); left: var(--sg-rand, 8px); right: var(--sg-rand, 8px); bottom: 0; z-index: 24;
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+  background: var(--panel); border-radius: 8px 8px 0 0; box-shadow: 0 0 0 1px var(--line), 0 8px 40px rgba(0, 0, 0, .6);
+}
+#deck-c.deckflaeche.gross > .kanalband { display: none; }
+#deck-c.deckflaeche.gross > .instanzen { grid-row: 2; }
+
+/* Top bar: one line, clock and "now lands" before the REC group, the button at the right edge. */
+#deck-c.deckflaeche.gross > .deckkopf { grid-row: 1; display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; padding: 6px 10px; min-width: 0; }
+#deck-c.deckflaeche.gross .sg-uhr, #deck-c.deckflaeche.gross .sg-jetzt { display: inline; white-space: nowrap; font-size: 12px; }
+#deck-c.deckflaeche.gross .sg-uhr { font-variant-numeric: tabular-nums; font-weight: 700; }
+#deck-c.deckflaeche.gross .sg-jetzt { color: var(--dim); }
+#deck-c.deckflaeche.gross .sq-gross { margin-left: auto; order: 99; }
+/* The tabs give way to the columns; the "+ STREAM" select stays as a narrow last column. */
+#deck-c.deckflaeche.gross .strom-reiter .strom-reiter-tab { display: none; }
+#deck-c.deckflaeche.gross .strom-reiter { border-bottom: 0; padding-bottom: 0; order: 99; flex: 0 0 auto; align-items: flex-start; align-self: flex-start; }
+
+/* The columns. */
+#deck-c.deckflaeche.gross .instanzen { display: flex; flex-direction: row; gap: 8px; padding: 0 8px 8px; overflow-x: auto; overflow-y: hidden; min-height: 0; }
+/* `.instanzen > .instanz`: one class more than `body:not(.studio) #deck-c .instanz:not([hidden])` of style.css, whose `flex: 1 1 auto` would size a column by its content. */
+#deck-c.deckflaeche.gross .instanzen > .instanz {
+  flex: 1 0 max(320px, calc((100% - 132px) / 3));   /* three columns and the "+ STREAM" column (about 100 px) fit without a scroll bar */ display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow-y: auto;
+  border-top: 2px solid var(--farbe);
+}
+#deck-c.deckflaeche.gross .instanz[hidden] { display: flex; }
+
+/* Head: name, state word, level, landing line. */
+#deck-c.deckflaeche.gross .instanzkopf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+#deck-c.deckflaeche.gross .instanzkopf .sg-zustand { display: inline; font-size: 11px; font-weight: 800; letter-spacing: .1em; color: var(--dim); }
+#deck-c.deckflaeche.gross .instanzkopf .sg-zustand[data-zustand="PLAYING"] { color: var(--gut); }
+#deck-c.deckflaeche.gross .instanzkopf .sg-zustand[data-zustand="CHANGED"] { color: var(--farbe); }
+#deck-c.deckflaeche.gross .instanzkopf .sg-zustand[data-zustand="ERROR"] { color: var(--kill); }
+#deck-c.deckflaeche.gross .instanzkopf .sg-zustand[data-zustand="SILENT"] { color: var(--dim); }
+#deck-c.deckflaeche.gross .instanzkopf .meter { display: block; flex: 0 0 60px; width: 60px; }
+#deck-c.deckflaeche.gross .instanzkopf .sg-landung { display: inline; font-size: 11px; color: var(--dim); white-space: nowrap; }
+#deck-c.deckflaeche.gross .instanzkopf .sg-landung:empty { display: none; }
+
+/* Body: editor on top, strip below. */
+#deck-c.deckflaeche.gross .instanz-koerper { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-height: 0; }
+#deck-c.deckflaeche.gross .instanz-editor {
+  display: grid; grid-template-columns: repeat(5, auto) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto;
+  align-items: center; gap: 4px 6px; flex: 1 1 auto; min-height: 0;
+}
+#deck-c.deckflaeche.gross .musterzeile { display: contents; position: static; }
+#deck-c.deckflaeche.gross .musterzeile > .muster-auto { grid-row: 1; grid-column: 1; }
+#deck-c.deckflaeche.gross .musterzeile > .muster-stand { grid-row: 1; grid-column: 2 / -1; justify-self: end; }
+#deck-c.deckflaeche.gross .instanz-editor > .muster-feld { grid-row: 2; grid-column: 1 / -1; align-self: stretch; flex: none; min-height: 160px; height: 100%; }
+#deck-c.deckflaeche.gross .musterzeile > .muster-fehler {
+  grid-row: 3; grid-column: 1 / -1; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+}
+#deck-c.deckflaeche.gross .musterzeile > :is(button, input, select):not(.muster-auto) { grid-row: 4; }
+#deck-c.deckflaeche.gross .spurbaender { order: 9; }
+/* The sound part comes back with task 5 (its own block below this file's end). */
+#deck-c.deckflaeche.gross .sound-stimme { display: none; }
+
+/* The strip of the stream unfolded: its parts sit in rows across the column, no scroll bar. */
+#deck-c.deckflaeche.gross .instanz .zug {
+  width: auto; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); grid-template-rows: none; grid-auto-rows: auto; align-content: start;
+}
+#deck-c.deckflaeche.gross .instanz .zug .regler.senkrecht { min-height: 90px; }
+#deck-c.deckflaeche.gross .instanz .zug .faderspalte { min-height: 90px; }
+
+/* Task 5: the sound part. The body becomes a grid: editor across the top, the strip at the left below it, the sound part to the strip's right. */
+.sg-klang { display: none; }
+#deck-c.deckflaeche.gross .instanz-koerper { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 6px 8px; }
+#deck-c.deckflaeche.gross .instanz-koerper > .instanz-editor { grid-column: 1 / -1; grid-row: 1; }
+#deck-c.deckflaeche.gross .instanz-koerper > .zug { grid-column: 1; grid-row: 2; }
+#deck-c.deckflaeche.gross .instanz-koerper > .sg-klang {
+  display: flex; flex-direction: column; gap: 6px; grid-column: 2; grid-row: 2; min-width: 0; align-self: start;
+}
+#deck-c.deckflaeche.gross .sg-klang-kopf { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; color: var(--dim); }
+#deck-c.deckflaeche.gross .sg-klang-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#deck-c.deckflaeche.gross .sg-klang-knoepfe { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+#deck-c.deckflaeche.gross .sg-klang .sound-knopf { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; color: var(--dim); }
+#deck-c.deckflaeche.gross .sg-klang .knopf { width: 40px; height: 40px; }
+
+/* Task 7: kit chips and saved patterns, a compact block under the action row (the editor keeps its height: both lists scroll in a few lines). */
+.sg-hilfe { display: none; }
+#deck-c.deckflaeche.gross .instanz-editor > .sg-hilfe {
+  display: flex; flex-direction: column; gap: 4px; grid-row: 5; grid-column: 1 / -1; min-width: 0; align-self: start;
+}
+/* Fixed heights, and an empty list keeps its room: the action rows and the strips of all columns sit on one line whatever a column lists. */
+#deck-c.deckflaeche.gross .sg-chips, #deck-c.deckflaeche.gross .sg-gespeichert { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px; overflow-y: auto; }
+#deck-c.deckflaeche.gross .sg-chips { height: 52px; }
+#deck-c.deckflaeche.gross .sg-gespeichert { height: 26px; }
+#deck-c.deckflaeche.gross .sg-chips[hidden], #deck-c.deckflaeche.gross .sg-gespeichert[hidden] { display: flex; visibility: hidden; }
+#deck-c.deckflaeche.gross .sg-chip, #deck-c.deckflaeche.gross .sg-gesp { font-size: 11px; padding: 1px 7px; line-height: 1.5; }
+#deck-c.deckflaeche.gross .sg-gesp { color: var(--dim); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Task 11: the event strip under the help block (one bar: a row per sound or pitch, a playhead). */
+.sg-streifen { display: none; }
+#deck-c.deckflaeche.gross .instanz-editor > .sg-streifen { display: block; position: relative; height: var(--sg-hoehe, 64px); overflow: hidden; grid-row: 6; grid-column: 1 / -1; min-width: 0; }
+#deck-c.deckflaeche.gross .instanz-editor > .sg-streifen[hidden] { display: none; }
+#deck-c.deckflaeche.gross .sg-bild { display: block; width: 100%; height: 100%; background: color-mix(in srgb, var(--farbe) 6%, transparent); border-radius: 3px; }
+#deck-c.deckflaeche.gross .sg-box { fill: var(--farbe); }
+#deck-c.deckflaeche.gross .sg-gitter { stroke: var(--dim); stroke-width: 1; stroke-opacity: .35; vector-effect: non-scaling-stroke; }
+#deck-c.deckflaeche.gross .sg-kopf { stroke: var(--gut); stroke-width: 2; vector-effect: non-scaling-stroke; }
+#deck-c.deckflaeche.gross .sg-kopf[hidden] { display: none; }
+#deck-c.deckflaeche.gross .sg-streifen-hinweis { position: absolute; left: 4px; bottom: 2px; font-size: 10px; color: var(--dim); pointer-events: none; }
+#deck-c.deckflaeche.gross .sg-mehr { position: absolute; right: 4px; bottom: 2px; font-size: 10px; color: var(--dim); pointer-events: none; }
+#deck-c.deckflaeche.gross .sg-mehr:empty { display: none; }
+#deck-c.deckflaeche.gross .sg-streifen-hinweis:empty { display: none; }
+
+/* PLAY ALL CHANGED: the button and the group's landing text sit in the top bar of the large view only. */
+#deck-c .sg-gruppe { display: none; }
+#deck-c.deckflaeche.gross .sg-gruppe { display: inline; white-space: nowrap; font-size: 12px; font-weight: 700; color: var(--farbe); }
+#deck-c.deckflaeche.gross .sg-gruppe[data-fehler="1"] { color: var(--kill); }
+#deck-c .sg-alle[hidden] { display: none; }
+#deck-c.deckflaeche.gross .sg-alle { font-size: 12px; font-weight: 700; padding: 2px 10px; }
+#deck-c.deckflaeche.gross .sg-alle:disabled { opacity: .45; cursor: default; }

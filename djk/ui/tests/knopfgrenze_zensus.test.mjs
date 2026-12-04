@@ -37,6 +37,11 @@ const ERLAUBT = [
   { datei: 'hand/hand_live.ts', fragment: '01..32', grund: 'tool text: INS column slot digits' },
   { datei: 'hand/hand_proj.ts', fragment: 'platz? 1..32', grund: 'tool text: sampler slot number' },
   { datei: 'hand/hand_proj.ts', fragment: 'platz (1..32,', grund: 'tool text: sampler slot number' },
+  // 32 Cypher Modular tracks per project (ARR_BK_MAX, SPUR_BK_SLOTS = 32 since the groove machines), not knobs
+  { datei: 'ui/hand_operation.ts', fragment: 'spur\\/([1-9]|[12][0-9]|3[0-2])\\/bk', grund: 'controller path spur/<slot>/bk/<k>: 32 Baukasten track slots' },
+  { datei: 'conductor/src/controls_info.ts', fragment: 'slot 1..32 (the n-th Baukasten track', grund: 'comment: 32 Baukasten track slots' },
+  // a machine pattern is 0.5..32 beats long: a length in beats, not a knob
+  { datei: 'ui/project/machine_text.ts', fragment: 'b <= 32 + EPS', grund: 'machine pattern length bound in beats' },
   // loop lengths are bar counts (a pattern period of 1..32 bars, the jam is 32 bars), not knobs
   { datei: 'ui/project/model_types.ts', fragment: 'every whole number of bars 1..32', grund: 'comment: pattern period in bars' },
   { datei: 'ui/project/model_types.ts', fragment: 'a whole number of bars 1..32 expected', grund: 'message: pattern period in bars' },
@@ -53,6 +58,8 @@ const ERLAUBT = [
   { datei: 'ui/public/production/envelopes.js', fragment: "'geraet.k32'", grund: 'row of the knob table k1..k64' },
   { datei: 'ui/project/model_types.ts', fragment: "'geraet.k32'", grund: 'row of the knob table k1..k64' },
   { datei: 'ui/project/insert_key.ts', fragment: "name: 'k32'", grund: 'generated key list k1..k64' },
+  { datei: 'ui/areas/learn/area.ts', fragment: 'steuermakro/1..32', grund: 'message: number of a controller macro (32 macros), not a knob' },
+  { datei: 'ui/areas/learn/targets.ts', fragment: 'steuermakro\\/([1-9]|[12][0-9]|3[0-2])', grund: 'STEUERMAKRO counts controller macros 1..32, not knobs' },
   { datei: 'conductor/src/insert_controls.ts', fragment: "/k32'", grund: 'generated rows ins/bk/<n>/k1..k64' },
   // insert pools of 32 instances (strand 5: saturators 4 -> 32, transient shapers 32), not knobs
   { datei: 'ui/hand_operation.ts', fragment: 'ins\\/saett\\/([1-9]|[12][0-9]|3[0-2])', grund: 'saturator pool ins/saett/1..32' },

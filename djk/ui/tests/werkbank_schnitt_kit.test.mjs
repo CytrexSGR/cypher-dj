@@ -296,7 +296,7 @@ test('a second click on WRITE KIT while the first request runs sends nothing', a
 test('the dialog is bound to the strip action list only and leaves other tracks alone', async () => {
   aufbau(zweiSpuren());
   w.zeige(); await ruhe();
-  assert.deepEqual(w.ctx.schnittAktionen.map((a) => a.id).sort(), ['kit', 'ton'], 'TO KIT (plan B) next to TO TONE (plan C), nothing else');
+  assert.deepEqual(w.ctx.schnittAktionen.map((a) => a.id).sort(), ['kit', 'phoenix', 'ton'], 'TO KIT (plan B), PHOENIX (Phoenix task 14) and TO TONE (plan C), nothing else');
   assert.ok(klammer(dialog()), 'the dialog sits in the SOUND region');
   w.ctx.waehle('s2'); await ruhe();
   assert.ok(streifen().hidden);

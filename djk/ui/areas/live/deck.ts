@@ -82,8 +82,9 @@ export function rasterAus(this: Oberflaeche, d: Record<string, unknown>): number
   const r = d.raster ?? 0;
   return typeof r === 'number' && (RASTER_WAHL as readonly number[]).includes(r) ? r : null;
 }
-// Sprung (D4): {deck, ziel (Quell-Beat) | delta, raster}
-export function deckSprung(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): void {
+// Sprung (D4): {deck, ziel (Quell-Beat) | delta, raster, quittung?}. With `quittung: true` (the learn path) the answer waits for the core receipt: a jump the core
+// refuses (at the track end, out of the material) answers bewegt:false with `abgelehnt: <grund>`, so the caller counts it as no effect, not as carried out.
+export async function deckSprung(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): Promise<void> {
   const raster = this.rasterAus(d);
   if (raster === null) return this.json(a, 400, { fehler: 'raster' });
   if (!istOffenesDeck(d.deck)) return this.json(a, 400, { fehler: 'unbekanntes_deck' });
@@ -115,7 +116,11 @@ export function deckSprung(this: Oberflaeche, d: Record<string, unknown>, a: htt
       if (q && GRAPH_ABGELEHNT.includes(q.status) && jetzt) this.setzeAktivenLoop(st.deck, { ...jetzt, start: jetzt.start - schritt });
     });
   }
-  this.json(a, 200, { ok: true, felder });
+  if (d.quittung === true && delta !== 0) {
+    const q = await this.warteBisAb(Number(felder.id), ab);
+    if (q && GRAPH_ABGELEHNT.includes(q.status)) return this.json(a, 200, { ok: true, bewegt: false, abgelehnt: q.grund, felder });
+  }
+  this.json(a, 200, { ok: true, bewegt: delta !== 0, felder });
 }
 // Hörbares Ziehen (2026-10-17): {deck, phase 0 los | 1 Griff | 2 Zug, delta (Quell-Beats seit dem Griff)}. Der Kern liest das Material
 // an der Handposition; der Strom (~60 Hz) wird nicht quittiert und nicht gezählt, nur gesendet.

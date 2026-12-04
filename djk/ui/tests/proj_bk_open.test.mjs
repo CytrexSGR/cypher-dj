@@ -23,14 +23,15 @@ function aufbau(t, liste, { baukasten = true, opt = {}, hash = { 'juno-pad-dyn':
   if (k.bk) Object.assign(k.bk.hash, hash);
   return { ...e, slug, pr };
 }
-const bkTeile = (k, kanal) => k.teile(new RegExp(`^${kanal}/bk/`));
+// the core knows a stream's knobs only as strom/<n>/bk/<k> (ADR 043 point 6: erz/<n> is a page alias, not a core address)
+const bkTeile = (k, kanal) => k.teile(new RegExp(`^${kanal.replace(/^erz\//, 'strom/')}/bk/`));
 
 test('S17 T3.9 open restores the knobs, then the graph', async (t) => {
   const { s, k, slug } = aufbau(t, [eintrag('erz2', 'juno-pad-dyn')]);
   const r = await s.oeffnen(slug, 'andreas');
   assert.equal(r.code, 200, JSON.stringify(r.j));
   const teile = bkTeile(k, 'erz/2');
-  assert.deepEqual(teile.map((x) => [x.felder.pfad, x.felder.nach]), [...K9, ...Array(56).fill(0.5)].map((w, i) => [`erz/2/bk/${i + 1}`, w]), 'an old 8-number snapshot sends 64 rows, 9..64 at 0.5');
+  assert.deepEqual(teile.map((x) => [x.felder.pfad, x.felder.nach]), [...K9, ...Array(56).fill(0.5)].map((w, i) => [`strom/2/bk/${i + 1}`, w]), 'an old 8-number snapshot sends 64 rows, 9..64 at 0.5');
   assert.deepEqual(k.bk.aufrufe.map(({ kanal, name, quelle }) => ({ kanal, name, quelle })), [{ kanal: 'erz/2', name: 'juno-pad-dyn', quelle: 'andreas' }]);
   assert.ok(teile.every((x) => x.id <= k.bk.aufrufe[0].nach_id), 'all knob parts left before the graph call');
   assert.deepEqual(r.j.kern.baukasten[0], { kanal: 'erz/2', graph: 'juno-pad-dyn', ok: true, regler_gesendet: 64 });
@@ -43,8 +44,8 @@ test('64 knobs: a 64-number snapshot restores knob 9, knob 32, knob 33 and knob 
   const r = await s.oeffnen(slug, 'andreas');
   assert.equal(r.code, 200, JSON.stringify(r.j));
   const w = Object.fromEntries(bkTeile(k, 'erz/2').map((x) => [x.felder.pfad, x.felder.nach]));
-  assert.equal(w['erz/2/bk/9'], 0.9); assert.equal(w['erz/2/bk/32'], 0.1); assert.equal(w['erz/2/bk/33'], 0.3); assert.equal(w['erz/2/bk/64'], 0.7); assert.equal(Object.keys(w).length, 64);
-  assert.equal(w['erz/2/bk/65'], undefined);
+  assert.equal(w['strom/2/bk/9'], 0.9); assert.equal(w['strom/2/bk/32'], 0.1); assert.equal(w['strom/2/bk/33'], 0.3); assert.equal(w['strom/2/bk/64'], 0.7); assert.equal(Object.keys(w).length, 64);
+  assert.equal(w['strom/2/bk/65'], undefined);
 });
 
 test('S17 T3.10 negative control: a project without a snapshot sends nothing; channels not in the project are untouched', async (t) => {
@@ -63,12 +64,12 @@ test('S17 T3.10 negative control: a project without a snapshot sends nothing; ch
   assert.equal(bkTeile(b.k, 'deck/1').length, 0);
 });
 
-test('S17 T3.11 fx/3 entry: the graph is loaded, but no fx/3/bk/* part is sent (the kern has no such controls)', async (t) => {
+test('S17 T3.11 fx/3 entry: the graph is loaded and the 64 fx/3/bk/* rows are sent (the kern has them, core/signalbox controls.cpp; wave 4 lane A D3)', async (t) => {
   const { s, k, slug } = aufbau(t, [eintrag('fx3', 'fx-bandecho')]);
   const r = await s.oeffnen(slug, 'andreas');
   assert.deepEqual(k.bk.aufrufe.map((x) => x.kanal), ['fx/3']);
-  assert.equal(k.teile(/^fx\/3\/bk\//).length, 0);
-  assert.equal(r.j.kern.baukasten[0].regler_gesendet, 0);
+  assert.equal(k.teile(/^fx\/3\/bk\//).length, 64);
+  assert.equal(r.j.kern.baukasten[0].regler_gesendet, 64);
 });
 
 test('S17 T3.12 erz/5 entry: the kern refuses the graph channel, the knobs are sent, opening answers 200 and the file is unchanged', async (t) => {

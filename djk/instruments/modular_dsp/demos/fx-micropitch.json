@@ -1,0 +1,188 @@
+{
+ "format": "baukasten/2",
+ "name": "fx-micropitch",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "Detune",
+  "2": "Delay",
+  "3": "Window",
+  "4": "Wobble",
+  "5": "Mix"
+ },
+ "knoten": [
+  {
+   "id": "ein",
+   "art": "eingang"
+  },
+  {
+   "id": "detune",
+   "art": "regler",
+   "nr": 1,
+   "min": 0,
+   "max": 50,
+   "mitte": 12
+  },
+  {
+   "id": "delay",
+   "art": "regler",
+   "nr": 2,
+   "min": 0,
+   "max": 30,
+   "mitte": 8
+  },
+  {
+   "id": "window",
+   "art": "regler",
+   "nr": 3,
+   "min": 10,
+   "max": 100,
+   "mitte": 30
+  },
+  {
+   "id": "wobble",
+   "art": "regler",
+   "nr": 4,
+   "min": 0,
+   "max": 10,
+   "mitte": 2
+  },
+  {
+   "id": "mix",
+   "art": "regler",
+   "nr": 5,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  },
+  {
+   "id": "lfo",
+   "art": "lfo",
+   "rate": 0.4,
+   "form": 0
+  },
+  {
+   "id": "wob",
+   "art": "mul"
+  },
+  {
+   "id": "nwob",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "nde",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "cl",
+   "art": "add"
+  },
+  {
+   "id": "cr",
+   "art": "add"
+  },
+  {
+   "id": "vl",
+   "art": "tonhoehe",
+   "koepfe": 2,
+   "deglitch": 1
+  },
+  {
+   "id": "vr",
+   "art": "tonhoehe",
+   "koepfe": 2,
+   "deglitch": 1
+  },
+  {
+   "id": "hz",
+   "art": "leitung",
+   "max": 40
+  }
+ ],
+ "kanten": [
+  {
+   "von": "lfo.aus",
+   "nach": "wob.a"
+  },
+  {
+   "von": "wobble.aus",
+   "nach": "wob.b"
+  },
+  {
+   "von": "wob.aus",
+   "nach": "nwob.a"
+  },
+  {
+   "von": "detune.aus",
+   "nach": "nde.a"
+  },
+  {
+   "von": "nde.aus",
+   "nach": "cl.a"
+  },
+  {
+   "von": "wob.aus",
+   "nach": "cl.b"
+  },
+  {
+   "von": "detune.aus",
+   "nach": "cr.a"
+  },
+  {
+   "von": "nwob.aus",
+   "nach": "cr.b"
+  },
+  {
+   "von": "ein.l",
+   "nach": "vl.x"
+  },
+  {
+   "von": "cl.aus",
+   "nach": "vl.cent"
+  },
+  {
+   "von": "window.aus",
+   "nach": "vl.fenster"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "vl.mix"
+  },
+  {
+   "von": "ein.r",
+   "nach": "hz.x"
+  },
+  {
+   "von": "delay.aus",
+   "nach": "hz.zeit"
+  },
+  {
+   "von": "hz.aus",
+   "nach": "vr.x"
+  },
+  {
+   "von": "cr.aus",
+   "nach": "vr.cent"
+  },
+  {
+   "von": "window.aus",
+   "nach": "vr.fenster"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "vr.mix"
+  },
+  {
+   "von": "vl.aus",
+   "nach": "aus.l"
+  },
+  {
+   "von": "vr.aus",
+   "nach": "aus.r"
+  }
+ ]
+}

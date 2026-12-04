@@ -40,7 +40,7 @@ test('a loops place holds the deck container of its group: the LIVE head, the cl
   assert.doesNotMatch(z, /innerHTML|live-panel|modulHtml|bindeLoopWellen/);
   assert.doesNotMatch(z, /data-liveoeffnen/, 'the dead LIVE button toggle is gone');
   const o = funktion('liveOeffnen');
-  assert.match(o, /oeffneLive\(holeJson, \(t\) => window\.confirm\(t\)\)/);
+  assert.match(o, /oeffneLive\(holeJson, \(t\) => bestaetige\(t, \{ ok: 'OPEN' \}\)\)/);
   assert.match(modul, /live_laeuft[\s\S]*?frage\(/, 'the confirmation of the open live container');
   assert.doesNotMatch(css, /body\.live-offen/);
 });
@@ -50,7 +50,7 @@ test('the page never opens the live container by itself and never closes it', ()
   assert.equal((app.match(/oeffneLive\(/g) ?? []).length, 2, 'the call of liveOeffnen and the hook of the loop deck view');
   const hook = app.match(/\n[^\n]*haken\.oeffneLive\(\)/g) ?? [];
   assert.equal(hook.length, 1, 'one use of the hook');
-  assert.match(app, /!haken\.frage\(FRAGE_PROJEKT\)\) return[^\n]*\n\s*const o = await haken\.oeffneLive\(\);/, 'the question comes first');
+  assert.match(app, /!\(await haken\.frage\(FRAGE_PROJEKT\)\)\) return[^\n]*\n\s*const o = await haken\.oeffneLive\(\);/, 'the question comes first');
   const ohneImport = app.replace(/^import .*$/gm, '');   // since the module split a use is also imported once; the import lines are not uses
   assert.equal((ohneImport.match(/liveOeffnen/g) ?? []).length, 4, 'the definition, the registration, the OPEN LIVE button of the loop deck pop-up and the key of the closed-set banner (a click only), nothing else');
   // that button opens the container only on a click (the pop-up shows one line "No live project open"; nothing opens it by itself)

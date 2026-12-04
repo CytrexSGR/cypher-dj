@@ -5,9 +5,9 @@
 import { containerName, pfadVonPlatz } from './kanaele.js';
 
 /** The place types in the order of F5. */
-export const PLATZ_TYPEN = Object.freeze(['leer', 'track', 'strudel', 'seq', 'loops', 'stems']);
+export const PLATZ_TYPEN = Object.freeze(['leer', 'track', 'strudel', 'seq', 'loops', 'stems', 'maschine']);
 /** The words a person reads for a place type (titles of the type keys): the stored value `leer` is never shown. */
-export const PLATZ_WORT = Object.freeze({ leer: 'empty', track: 'track', strudel: 'Strudel', seq: 'SEQ', loops: 'loops', stems: 'stems' });
+export const PLATZ_WORT = Object.freeze({ leer: 'empty', track: 'track', strudel: 'Strudel', seq: 'SEQ', loops: 'loops', stems: 'stems', maschine: 'machine' });
 
 /** The types that may sit in one place only (C1: loops may appear twice, one per loop deck). */
 export const EINMALIG = Object.freeze(['strudel']);

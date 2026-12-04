@@ -28,6 +28,7 @@ void je_bereich(ArrSnapshot& s, F f) {
   if (s.hk_punkte.capacity())   // 1.12 slice 5 (D8): the gain envelopes of the clips
     f(static_cast<void*>(s.hk_punkte.data()), arr_seiten(s.hk_punkte.capacity() * sizeof(ArrAutoPunkt)));
 #endif
+  for (ArrMzStrom* m : s.mstroeme) f(static_cast<void*>(m), arr_seiten(m->bytes));   // groove machines K1: each stream is one block
 }
 }  // namespace
 
@@ -84,6 +85,11 @@ ArrAudioCache::~ArrAudioCache() {
   for (KitEintrag& e : kit_)   // 1.9: the same for the kit store, with unlock and unbooking
     if (e.k) kit_freigeben(std::move(e));
   for (KitEintrag& e : kit_aufgeschoben_) kit_freigeben(std::move(e));
+  for (const MzAufgeschoben& e : mstrom_aufgeschoben_) {   // groove machines K1: like the audio below, freed without asking the callback
+    if (sperren_ && e.gebucht) munlock(e.m, arr_seiten(e.m->bytes));
+    if (konto_ && e.gebucht) konto_->entlaste(e.gebucht);
+    ArrMzStrom::frei(e.m);
+  }
   for (auto& [sha, a] : audio_) {
     if (a->gesperrt) munlock(a->abbild, a->bytes);
     munmap(a->abbild, a->bytes);
@@ -257,13 +263,46 @@ int ArrAudioCache::audio_nachholen(const WarpWerk* w) {
   return frei;
 }
 
+// ---- groove machines K1: streams held past their snapshot ----------------------------------------------------------------
+bool ArrAudioCache::mstrom_uebernehmen(ArrSnapshot& s, ArrMzStrom* m) {
+  if (!m || std::atomic_ref<int32_t>(m->halter).load(std::memory_order_seq_cst) <= 0) return false;
+  auto it = std::find(s.mstroeme.begin(), s.mstroeme.end(), m);
+  if (it == s.mstroeme.end()) return false;
+  s.mstroeme.erase(it);
+  const int64_t b = static_cast<int64_t>(arr_seiten(m->bytes));
+  int64_t gebucht = 0;
+  if (s.gesperrt_bytes >= b) {   // the snapshot booked (and locked) it: the booking and the lock move to the deferred entry
+    s.gesperrt_bytes -= b;
+    gebucht = b;
+  }
+  mstrom_aufgeschoben_.push_back({m, gebucht});
+  return true;
+}
+
+int ArrAudioCache::mstrom_nachholen() {
+  int frei = 0;
+  for (size_t i = 0; i < mstrom_aufgeschoben_.size();) {
+    const MzAufgeschoben e = mstrom_aufgeschoben_[i];
+    if (std::atomic_ref<int32_t>(e.m->halter).load(std::memory_order_seq_cst) > 0) {
+      ++i;
+      continue;
+    }
+    mstrom_aufgeschoben_.erase(mstrom_aufgeschoben_.begin() + static_cast<std::ptrdiff_t>(i));
+    if (sperren_ && e.gebucht) munlock(e.m, arr_seiten(e.m->bytes));
+    if (konto_ && e.gebucht) konto_->entlaste(e.gebucht);
+    ArrMzStrom::frei(e.m);
+    ++frei;
+  }
+  return frei;
+}
+
 // ---- S20: graph store -------------------------------------------------------------------------------------------------
 namespace {
 constexpr size_t BK_DATEI_MAX = 4u << 20;   // a graph file larger than this is refused (a real graph is a few KiB)
 }
 
 int32_t ArrAudioCache::bk_hole(int nr, const std::string& graph, CypherBk** h, uint64_t* gen, std::string& grund,
-                               std::string& meldung, bool effekt, int lat_max, int* lat) {
+                               std::string& meldung, bool effekt, int lat_max, int* lat, const std::string* modulation) {
   grund = "format";
   // arr-bk: for an insert stage (effekt) a graph file that is not there is its own reason: the loader plays the stage dry instead of refusing the whole playback
   const char* const fehlt = effekt ? "bk_graph_fehlt" : "format";
@@ -279,10 +318,22 @@ int32_t ArrAudioCache::bk_hole(int nr, const std::string& graph, CypherBk** h, u
     meldung = "graph " + graph + ": " + pfad + " cannot be read";
     return -1;
   }
-  const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+  std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
   if (text.size() > BK_DATEI_MAX) {
     meldung = "graph " + graph + ": file larger than " + std::to_string(BK_DATEI_MAX >> 20) + " MiB";
     return -1;
+  }
+  if (modulation) {   // the track's own matrix: replaces the file's list; the engine checks it completely when it builds the graph. An unreadable file is left to the engine.
+    json g = json::parse(text, nullptr, false);
+    const json m = json::parse(*modulation, nullptr, false);
+    if (g.is_object() && m.is_array()) {
+      if (m.empty()) g.erase("modulation");
+      else {
+        g["format"] = "baukasten/3";
+        g["modulation"] = m;
+      }
+      text = g.dump();
+    }
   }
 #ifdef CYPHERDJ_MUTATION_ARR_BK_OHNE_TEILEN
   const std::string schluessel = std::to_string(nr) + "|" + graph + "|" + std::to_string(arr_id(text)) + "|" + std::to_string(++bk_zaehler_);   // fault: never shared

@@ -14,6 +14,7 @@ const SETS = [{ name: 'Warmup', raster: '1', zellen: 5, geaendert: '2026-11-20T1
 async function start(extra = {}) {
   const a = installiere({ html: HTML, antworten: { 'GET /loopdeck/stand': () => ({ j: { decks: { 1: deck(1), 2: deck(2) }, beat: 16, bpm: 120 } }), 'GET /loopsets': { j: { sets: SETS } }, ...extra } });
   const m = await import('../public/loopdeck/view.js');
+  ansichtModul = m;
   m.zuruecksetzen(); m.zeigeLoopdecks(); await ruhe();
   return { a, m };
 }
@@ -24,7 +25,8 @@ const oeffne = (n = 1) => dk(n).querySelector('.ld-set').click();
 const eintrag = (art, n = 1) => menue(n).querySelector(`[data-eintrag="set-${art}"]`);
 const tippe = (text, n = 1) => { const f = menue(n).querySelector('input'); f.value = text; return f; };
 const meldung = () => document.querySelector('#meldung').textContent;
-const bestaetige = (antwort) => { const frage = []; globalThis.confirm = (t) => { frage.push(t); return antwort; }; return frage; };
+let ansichtModul = null;   // the question is the dock dialog (a Promise); the test answers through the hook of the view
+const bestaetige = (antwort) => { const frage = []; ansichtModul.setzeLiveHaken({ frage: async (t) => { frage.push(t); return antwort; } }); return frage; };
 
 test('the SET button opens and closes the menu with its three entries', async () => {
   await start();

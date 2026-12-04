@@ -27,6 +27,11 @@ static_assert(ARR_RETURNS == sw::RET_REGLER_RETURNS, "return slots and return co
 static_assert(ARR_RETURNS == sw::SND_REGLER, "send controls per source must match the return slots (1.10 slice 3)");
 
 void Arrangement::setze_sofort(int regler, float wert) {
+  if (regler >= 0 && regler < sw::MAX_REGLER && regler_mfill_[regler] > 0) {   // groove machines K4: the fill switch of a DJ place
+    mfill_w_[regler_mfill_[regler]] = wert;
+    mfill_vl_[regler_mfill_[regler]] = nullptr;
+    return;
+  }
   if (regler >= 0 && regler < sw::MAX_REGLER && regler_bkz_[regler] >= 0) {   // production plan task 8: before the track branch, like the rack and insert rows
     BkUeber& u = bk_ueber_[regler_bkz_[regler] / BK_UEBER_KNOEPFE][regler_bkz_[regler] % BK_UEBER_KNOEPFE];
     u.wert = wert;
@@ -50,6 +55,10 @@ void Arrangement::setze_sofort(int regler, float wert) {
 }
 
 void Arrangement::verlauf(int regler, const float* werte) {
+  if (regler >= 0 && regler < sw::MAX_REGLER && regler_mfill_[regler] > 0) {   // K4: mlaunch_block latches the last sample of the block's course
+    if (werte) mfill_vl_[regler_mfill_[regler]] = werte;
+    return;
+  }
   if (regler >= 0 && regler < sw::MAX_REGLER && regler_bkz_[regler] >= 0) {   // production plan task 8: the block takes the last sample (bk_ueber_nehmen), as ArrInserts::nachfuehren does
     if (werte) bk_ueber_[regler_bkz_[regler] / BK_UEBER_KNOEPFE][regler_bkz_[regler] % BK_UEBER_KNOEPFE].vl = werte;
     return;

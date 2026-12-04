@@ -15,7 +15,8 @@ import { SLOTS, type Slot, modulAmPlatz } from '../../project/live.ts';
 import type { Soll } from './mapping.ts';
 import type { Verlauf } from '../../project/history.ts';
 import { bkDefVonId } from '../../project/modular.ts';
-import { findeGraph, steckfeldVon } from '../../graphs.ts';
+import { findeGraph, rastendeKnoepfe, steckfeldVon } from '../../graphs.ts';
+import { graphKnotenIds } from '../../modulation.ts';
 import { kanalOffen } from '../../hand_operation.ts';
 import { laneWert } from '../../project/lane.ts';
 import type { InhaltZugang } from '../../inhalt/access.ts';
@@ -111,7 +112,10 @@ export const liveSlotAntwort = (p: Projekt): Record<Slot, string | null> =>
 export const schlaf = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
 // Baukasten S20: lookup of a graph in the graph folder for the commands that set a bk device (null = no such graph)
 export const graphArt = (name: string): 'instrument' | 'effekt' | null => findeGraph(name)?.art ?? null;
+// groove machines: the latched knob indices of a graph (one lookup, shared with the playback translator); null = unknown graph
+export const rastend = (name: string): Set<number> | null => rastendeKnoepfe(name);
 // Kraken patch field: lookup of the matrix node (labels, default pins) of a graph for the pin commands (null = no such graph or no matrix node)
+export const graphKnotenLookup = (name: string): ReadonlySet<string> | null => graphKnotenIds(name);
 export const steckfeldLookup = (name: string): ReturnType<typeof steckfeldVon> => steckfeldVon(name);
 // arr-bk: the bk stages of the project whose graph file is not in the graph folder (the core plays such a stage dry and logs it): [{strang_id, stufe, graph}]
 type BkFehlt = { strang_id: string; stufe: string; graph: string };

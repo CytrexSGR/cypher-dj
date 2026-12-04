@@ -81,6 +81,8 @@ pub enum Fehler {
     Zonen { knoten: String, wert: String, grund: String },
     /// die Knoten-IDs, die im Kreis hängen oder hinter ihm liegen (sortiert)
     Schleife(Vec<String>),
+    /// slot of the `modulation` array unusable (format /3): `slot` counts from 0, `feld` is the field, `grund` the reason
+    Modulation { slot: usize, feld: String, grund: String },
 }
 
 impl std::fmt::Display for Fehler {
@@ -94,7 +96,7 @@ pub use pruefen::hall_vorgabe;
 use pruefen::{ganz, pruefe_grenzen, pruefe_plaetze, zonen_fehler};
 
 /// Arts whose node carries a `datei` (a file in the sample root, read at translation).
-const MIT_DATEI: [&str; 2] = ["sampler", "faltung"];
+const MIT_DATEI: [&str; 3] = ["sampler", "faltung", "takt"];
 
 
 fn teile(adr: &str) -> Result<(&str, &str), Fehler> { adr.split_once('.').ok_or_else(|| Fehler::Adresse(adr.to_string())) }
@@ -107,6 +109,9 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
     let g = Graph::lies(json).map_err(Fehler::Format)?;
     if !FORMATE.contains(&g.format.as_str()) {
         return Err(Fehler::FalschesFormat(g.format));
+    }
+    if !g.modulation.is_empty() && g.format != "baukasten/3" {
+        return Err(Fehler::Modulation { slot: 0, feld: "format".to_string(), grund: format!("a graph with modulation needs format baukasten/3, not {}", g.format) });
     }
     let g = crate::makro::aufloesen(g)?;
     let mut regler_namen = Vec::new();
@@ -139,11 +144,22 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
         }
         let w = |n: &str| k.werte.get(n).copied().or_else(|| def.frei.iter().find(|(f, _)| *f == n).map(|(_, v)| *v)).unwrap_or(0.0);
         let falsch = |wert: &str, grund| Err(Fehler::Wert { knoten: k.id.clone(), wert: wert.to_string(), grund });
-        if k.datei.is_some() && !MIT_DATEI.contains(&def.art) {
-            return falsch("datei", "datei is only allowed on sampler and faltung");
+        if k.datei.is_some() && !MIT_DATEI.contains(&def.art) && def.art != "granular" {
+            return falsch("datei", "datei is only allowed on sampler, faltung and granular");
         }
         if MIT_DATEI.contains(&def.art) && k.datei.is_none() {
             return Err(Fehler::FehlenderWert { knoten: k.id.clone(), wert: "datei".to_string() });
+        }
+        let n_dateien = k.dateien.as_ref().map_or(0, |d| d.len()) as f32;
+        if k.dateien.is_some() && def.art != "phoenix" {
+            return falsch("dateien", "dateien is only allowed on phoenix");
+        }
+        if def.art == "phoenix" {
+            match &k.dateien {
+                None => return Err(Fehler::FehlenderWert { knoten: k.id.clone(), wert: "dateien".to_string() }),
+                Some(d) if d.is_empty() || d.len() > crate::phoenix::MAX_DATEIEN => return falsch("dateien", "1..8 files"),
+                Some(_) => {}
+            }
         }
         if let Some(sp) = &k.spektren {
             if def.art != "wavetable" {
@@ -183,8 +199,8 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
                 return falsch("art", "at most one matrix per graph");
             }
         }
-        if k.grenzen.is_some() && def.art != "sampler" {
-            return falsch("grenzen", "grenzen is only allowed on sampler");
+        if k.grenzen.is_some() && def.art != "sampler" && def.art != "takt" {
+            return falsch("grenzen", "grenzen is only allowed on sampler and takt");
         }
         if k.grenzen.is_some() && k.werte.contains_key("scheiben") {
             return falsch("scheiben", "grenzen replaces scheiben: scheiben must be absent");
@@ -240,7 +256,8 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
             }
         }
         match def.art {
-            "sampler" if !(20.0..=2000.0).contains(&w("grund")) => return falsch("grund", "20..2000 Hz"),
+            "sampler" | "takt" if !(20.0..=2000.0).contains(&w("grund")) => return falsch("grund", "20..2000 Hz"),
+            "takt" if !(0.0..=4.0).contains(&w("pegel")) => return falsch("pegel", "0..4"),
             "sampler" if !ganz(w("scheiben"), 1.0, 64.0) => return falsch("scheiben", "integer 1..64"),
             "sampler" if !ganz(w("schleife"), 0.0, 1.0) => return falsch("schleife", "0 or 1"),
             "sampler" if !ganz(w("noten_wahl"), 0.0, 1.0) => return falsch("noten_wahl", "0 or 1"),
@@ -314,6 +331,52 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
             "komp" if !(-12.0..=24.0).contains(&w("makeup")) => return falsch("makeup", "-12..24 dB"),
             "komp" if !(0.0..=1.0).contains(&w("mix")) => return falsch("mix", "0..1"),
             "komp" if !(w("schp") == 0.0 || (20.0..=500.0).contains(&w("schp"))) => return falsch("schp", "0 off or 20..500 Hz"),
+            "eq" if !(1..=4).all(|i| ganz(w(&format!("t{i}")), 0.0, 6.0)) => return falsch("t1..t4", "integer 0..6 (0 off, 1 bell, 2 low shelf, 3 high shelf, 4 notch, 5 high-pass, 6 low-pass)"),
+            "eq" if !(1..=4).all(|i| ganz(w(&format!("s{i}")), 0.0, 3.0)) => return falsch("s1..s4", "integer 0..3 (12, 24, 36, 48 dB/oct)"),
+            "eq" if !(1..=4).all(|i| (10.0..=22_000.0).contains(&w(&format!("f{i}")))) => return falsch("f1..f4", "10..22000 Hz"),
+            "eq" if !(1..=4).all(|i| (-24.0..=24.0).contains(&w(&format!("g{i}")))) => return falsch("g1..g4", "-24..24 dB"),
+            "eq" if !(1..=4).all(|i| (0.1..=18.0).contains(&w(&format!("q{i}")))) => return falsch("q1..q4", "0.1..18"),
+            "fdn" if !(0.0..=1.0).contains(&w("mix")) => return falsch("mix", "0..1"),
+            "fdn" if !(0.1..=60.0).contains(&w("decay")) => return falsch("decay", "0.1..60 s"),
+            "fdn" if !(0.25..=4.0).contains(&w("groesse")) => return falsch("groesse", "0.25..4"),
+            "fdn" if !(500.0..=20_000.0).contains(&w("hoch")) => return falsch("hoch", "500..20000 Hz"),
+            "fdn" if !(0.25..=2.0).contains(&w("tief")) => return falsch("tief", "0.25..2"),
+            "fdn" if !(0.0..=1.0).contains(&w("mod")) => return falsch("mod", "0..1"),
+            "fdn" if !(0.0..=500.0).contains(&w("pre")) => return falsch("pre", "0..500 ms"),
+            "fdn" if !ganz(w("freeze"), 0.0, 1.0) => return falsch("freeze", "0 or 1"),
+            "fdn" if !(0.0..=1.0).contains(&w("breite")) => return falsch("breite", "0..1"),
+            "fdn" if !(0.25..=4.0).contains(&w("max_groesse")) => return falsch("max_groesse", "0.25..4"),
+            "rueckwaerts" if !(20.0..=8000.0).contains(&w("max")) => return falsch("max", "20..8000 ms"),
+            "rueckwaerts" if !(20.0..=w("max")).contains(&w("zeit")) => return falsch("zeit", "20 ms ..= max"),
+            "rueckwaerts" if !(0.0..=crate::rueckwaerts::FB_MAX).contains(&w("fb")) => return falsch("fb", "0..0.95"),
+            "rueckwaerts" if !(0.0..=1.0).contains(&w("mix")) => return falsch("mix", "0..1"),
+            "pan" if !(-1.0..=1.0).contains(&w("pan")) => return falsch("pan", "-1..1"),
+            "pan" if !(0.0..=2.0).contains(&w("breite")) => return falsch("breite", "0..2"),
+            "multitap" if !(1.0..=64.0).contains(&w("taps")) => return falsch("taps", "1..64"),
+            "multitap" if !(w("max") >= 10.0) => return falsch("max", "at least 10 ms (values above 10000 are clamped)"),
+            "multitap" if k.werte.contains_key("laenge") && !(10.0..=w("max").min(10_000.0)).contains(&w("laenge")) => return falsch("laenge", "10 ms ..= max"),
+            "multitap" if !(-1.0..=1.0).contains(&w("spread")) => return falsch("spread", "-1..1"),
+            "multitap" if !(-1.0..=1.0).contains(&w("taper")) => return falsch("taper", "-1..1"),
+            "multitap" if !(0.0..=1.0).contains(&w("breite")) => return falsch("breite", "0..1"),
+            "multitap" if !(0.0..=crate::multitap::FB_MAX).contains(&w("fb")) => return falsch("fb", "0..0.95"),
+            "multitap" if !(0.0..=1.0).contains(&w("mix")) => return falsch("mix", "0..1"),
+            "multitap" if !(0.0..=2000.0).contains(&w("glatt")) => return falsch("glatt", "0..2000 ms"),
+            "kennlinie" if k.werte.contains_key("kl") || k.werte.contains_key("kr") => return falsch("kl", "key inputs take edges only"),
+            "kennlinie" if !(-3.0..=2.0).contains(&w("funktion")) => return falsch("funktion", "-3..2"),
+            "kennlinie" if !(-60.0..=0.0).contains(&w("schwelle")) => return falsch("schwelle", "-60..0 dBFS"),
+            "kennlinie" if !(0.0..=crate::kennlinie::KNIE_MAX).contains(&w("knie")) => return falsch("knie", "0..24 dB"),
+            "kennlinie" if !(0.1..=200.0).contains(&w("attack")) => return falsch("attack", "0.1..200 ms"),
+            "kennlinie" if !(5.0..=2000.0).contains(&w("release")) => return falsch("release", "5..2000 ms"),
+            "kennlinie" if !(1.0..=40.0).contains(&w("daempf_max")) => return falsch("daempf_max", "1..40 dB"),
+            "kennlinie" if !(0.0..=30.0).contains(&w("gain_max")) => return falsch("gain_max", "0..30 dB"),
+            "kennlinie" if !ganz(w("key"), 0.0, 1.0) => return falsch("key", "0 or 1"),
+            "feder" if !(1.0..=3.0).contains(&w("federn")) => return falsch("federn", "1..3"),
+            "feder" if !(0.2..=10.0).contains(&w("decay")) => return falsch("decay", "0.2..10 s"),
+            "feder" if !(0.0..=1.0).contains(&w("spannung")) => return falsch("spannung", "0..1"),
+            "feder" if !(500.0..=16_000.0).contains(&w("hoch")) => return falsch("hoch", "500..16000 Hz"),
+            "feder" if !(20.0..=1000.0).contains(&w("tief")) => return falsch("tief", "20..1000 Hz"),
+            "feder" if !(0.0..=1.0).contains(&w("mix")) => return falsch("mix", "0..1"),
+            "feder" if !(0.3..=0.8).contains(&w("chirp")) => return falsch("chirp", "0.3..0.8"),
             "chorus" if !ganz(w("modus"), 0.0, 3.0) => return falsch("modus", "0 off, 1 = I, 2 = II, 3 = I+II"),
             "phaser" if !(ganz(w("stufen"), 2.0, 12.0) && w("stufen") % 2.0 == 0.0) => return falsch("stufen", "even integer 2..12"),
             "phaser" if !(w("tief") > 0.0 && w("tief") < w("hoch") && w("hoch") < sr * 0.5) => return falsch("tief", "0 < tief < hoch < sr/2"),
@@ -339,6 +402,12 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
             "allpass" if w("ordnung") != 1.0 && w("ordnung") != 2.0 => return falsch("ordnung", "1 or 2"),
             "paula" if !(4000.0..=48_000.0).contains(&w("quellrate")) => return falsch("quellrate", "4000..48000 Hz"),
             "paula" if !ganz(w("bits"), 4.0, 16.0) => return falsch("bits", "integer 4..16"),
+            "tonhoehe" if !(-24.0..=24.0).contains(&w("st")) => return falsch("st", "-24..24 semitones"),
+            "tonhoehe" if !(-100.0..=100.0).contains(&w("cent")) => return falsch("cent", "-100..100 cent"),
+            "tonhoehe" if !(crate::tonhoehe::FENSTER_MIN..=crate::tonhoehe::FENSTER_MAX).contains(&w("fenster")) => return falsch("fenster", "10..200 ms"),
+            "tonhoehe" if !(0.0..=1.0).contains(&w("mix")) => return falsch("mix", "0..1"),
+            "tonhoehe" if !(w("koepfe") == 2.0 || w("koepfe") == 4.0) => return falsch("koepfe", "2 or 4"),
+            "tonhoehe" if !ganz(w("deglitch"), 0.0, 1.0) => return falsch("deglitch", "0 or 1"),
             "lfsr" if !ganz(w("kurz"), 0.0, 1.0) => return falsch("kurz", "0 or 1"),
             "notenwahl" if !(1..=8).all(|i| ganz(w(&format!("n{i}")), -1.0, 127.0)) => return falsch("n1..n8", "integer -1..127"),
             "funktion" if !(crate::funktion::ZEIT_MIN as f32..=crate::funktion::ZEIT_MAX as f32).contains(&w("steigen")) => return falsch("steigen", "0.0001..60 s"),
@@ -353,6 +422,22 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
             "kreuz" if w("baender") != 2.0 && w("baender") != 3.0 => return falsch("baender", "2 or 3"),
             "sem" if !(0.0..=1.0).contains(&w("reso")) => return falsch("reso", "0..1"),
             "sem" if !(0.0..=1.0).contains(&w("form")) => return falsch("form", "0 low-pass, 0.5 notch, 1 high-pass"),
+            "phoenix" if !(0.0..=1.0).contains(&w("pos")) => return falsch("pos", "0..1"),
+            "phoenix" if !(-2.0..=2.0).contains(&w("tempo")) => return falsch("tempo", "-2..2 frames per output time"),
+            "phoenix" if !(0.0..=2.0).contains(&w("rauschen")) => return falsch("rauschen", "0..2"),
+            "phoenix" if !(-1.0..=1.0).contains(&w("kipp")) => return falsch("kipp", "-1..1"),
+            "phoenix" if !(0.0..=1.0).contains(&w("morph")) => return falsch("morph", "0..1"),
+            "phoenix" if !(-1.0..=1.0).contains(&w("spreiz")) => return falsch("spreiz", "-1..1"),
+            "phoenix" if !ganz(w("klang"), 0.0, 7.0) || w("klang") >= n_dateien => {
+                return falsch("klang", "integer 0..7 and below the number of dateien")
+            }
+            "phoenix" if !ganz(w("klang_b"), 0.0, 7.0) || w("klang_b") >= n_dateien => {
+                return falsch("klang_b", "integer 0..7 and below the number of dateien")
+            }
+            "phoenix" if w("grund") != 0.0 && !(20.0..=2000.0).contains(&w("grund")) => return falsch("grund", "0 (take f0_ref) or 20..2000 Hz"),
+            "phoenix" if !(0.0..=20_000.0).contains(&w("ausklang")) => return falsch("ausklang", "0..20000 ms"),
+            "phoenix" if !ganz(w("schleife"), 0.0, 1.0) => return falsch("schleife", "0 or 1"),
+            "phoenix" if !ganz(w("teiltoene"), 1.0, 64.0) => return falsch("teiltoene", "integer 1..64"),
             "wavetable" if !ganz(w("tabelle"), 0.0, (TABELLEN.len() - 1) as f32) => return falsch("tabelle", "0 saege, 1 rechteck, 2 dreieck, 3 sinus, 4 analog, 5 vokale, 6 orgel"),
             "wavetable" if !ganz(w("kopien"), 1.0, crate::wavetable::MAX_KOPIEN as f32) => return falsch("kopien", "integer 1..7"),
             "wavetable" if !(0.0..=1.0).contains(&w("pos")) => return falsch("pos", "0..1"),
@@ -382,7 +467,9 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
             "metall" if !(crate::metall::SCHNITT_MIN..=crate::metall::SCHNITT_MAX).contains(&w("schnitt")) => return falsch("schnitt", "1..100 ms to -60 dB"),
             "metall" if w("gruppe") != 0.0 && w("gruppe") != 1.0 => return falsch("gruppe", "0 or 1"),
             "metall" if !ganz(w("saat"), 0.0, 65_535.0) => return falsch("saat", "integer 0..65535"),
-            "granular" if !ganz(w("quelle"), 0.0, (crate::granular::QUELLEN.len() - 1) as f32) => return falsch("quelle", "0 wavetable, 1 puffer (input x), 2 rauschen"),
+            "granular" if !ganz(w("quelle"), 0.0, (crate::granular::QUELLEN.len() - 1) as f32) => return falsch("quelle", "0 wavetable, 1 puffer (input x), 2 rauschen, 3 datei"),
+            "granular" if !ganz(w("fenster_form"), 0.0, (crate::granular::FORMEN.len() - 1) as f32) => return falsch("fenster_form", "0 tukey, 1 trapez, 2 cosinus"),
+            "granular" if !(0.0..=512.0).contains(&w("kornbudget")) => return falsch("kornbudget", "0 (off) or 1..512 grains in all"),
             "granular" if !ganz(w("tabelle"), 0.0, (TABELLEN.len() - 1) as f32) => return falsch("tabelle", "0 saege, 1 rechteck, 2 dreieck, 3 sinus, 4 analog, 5 vokale, 6 orgel"),
             "granular" if !(crate::granular::PUFFER_MIN_S..=crate::granular::PUFFER_MAX_S).contains(&w("puffer")) => return falsch("puffer", "0.05..10 seconds"),
             "granular" if !(20.0..=2000.0).contains(&w("grund")) => return falsch("grund", "20..2000 Hz"),
@@ -408,6 +495,7 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
             "saite" if !(0.0..=1.0).contains(&w("koerper_mix")) => return falsch("koerper_mix", "0..1"),
             "ms20" if !ganz(w("modus"), 0.0, 2.0) => return falsch("modus", "0 both outputs, 1 only tp, 2 only hp"),
             "saite" if k.werte.contains_key("hz") && !(crate::saite::MIN_HZ as f32..=crate::saite::MAX_HZ_ANTEIL as f32 * sr).contains(&w("hz")) => return falsch("hz", "20 Hz ..= sr / 8"),
+            "takt" if sr < 44_100.0 => return falsch("sr", "sample rate >= 44.1 kHz"),
             "kamm" if sr < 44_100.0 => return falsch("sr", "sample rate >= 44.1 kHz"),
             "kamm" if !(crate::kamm::MIN_HZ as f32..=crate::kamm::MAX_HZ_ANTEIL as f32 * 2.0 * sr).contains(&w("hz")) => return falsch("hz", "20 Hz ..= 0.4 sr"),
             "kamm" if !(-1.0..=1.0).contains(&w("fb")) => return falsch("fb", "-1..1"),
@@ -500,7 +588,21 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
     }
     let mut verzoegert: BTreeSet<usize> = BTreeSet::new();
     let knoten: BTreeMap<&str, &crate::format::Knoten> = g.knoten.iter().map(|k| (k.id.as_str(), k)).collect();
-    let quelle = |k: &str, p: &str, verzoegert: &mut BTreeSet<usize>| -> Quelle {
+    // modulation matrix (format /3): one `Schritt::Mod` per modulated input, placed before the step of its block; the input reads the
+    // slot that step writes. Without active slots nothing changes (same slots, same steps).
+    let n_block_slots = slot.len();
+    let plaene = {
+        let pos: BTreeMap<&str, usize> = reihe.iter().enumerate().map(|(i, k)| (*k, i)).collect();
+        let ctx = crate::modmatrix::Kontext { art_von: &art_von, knoten: &knoten, pos: &pos, slot: &slot, sr };
+        crate::modmatrix::baue(&g.modulation, &ctx, n_block_slots, &mut verzoegert)?
+    };
+    let n_slots = n_block_slots + plaene.len();
+    let mod_slot: BTreeMap<(String, String), usize> = plaene.iter().map(|p| ((p.knoten.clone(), p.port.clone()), p.ziel.aus)).collect();
+    let mut plaene_je_knoten: BTreeMap<String, Vec<crate::modmatrix::Plan>> = BTreeMap::new();
+    for p in plaene {
+        plaene_je_knoten.entry(p.knoten.clone()).or_default().push(p);
+    }
+    let basis_quelle = |k: &str, p: &str, verzoegert: &mut BTreeSet<usize>| -> Quelle {
         match eingang.get(&(k.to_string(), p.to_string())) {
             // ohne Kante: der gleichnamige feste Wert des Knotens, sonst die Vorgabe der Art (chorus.mix 1), sonst 0
             None => Quelle::Fest(knoten[k].werte.get(p).copied()
@@ -515,6 +617,12 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
                     Quelle::Slot(s)
                 }
             }
+        }
+    };
+    let quelle = |k: &str, p: &str, verzoegert: &mut BTreeSet<usize>| -> Quelle {
+        match mod_slot.get(&(k.to_string(), p.to_string())) {
+            Some(s) => Quelle::Slot(*s),
+            None => basis_quelle(k, p, verzoegert),
         }
     };
     let aus = |k: &str, p: &str| slot[&(k.to_string(), p.to_string())];
@@ -556,9 +664,13 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
             .max()
             .unwrap_or(0);
         lat.insert(*k, vor + eigen);
+        for plan in plaene_je_knoten.remove(*k).unwrap_or_default() {
+            let basis = basis_quelle(k, &plan.port, &mut verzoegert);
+            schritte.push(Schritt::Mod { z: Box::new(plan.mit_basis(basis).ziel) });
+        }
         let mut q = |p: &str| quelle(k, p, &mut verzoegert);
         let s = match def.art {
-            "note" => Schritt::Note { hz: aus(k, "hz"), gate: aus(k, "gate"), vel: aus(k, "vel"), trig: aus(k, "trig"), erste: aus(k, "erste") },
+            "note" => Schritt::Note { hz: aus(k, "hz"), gate: aus(k, "gate"), vel: aus(k, "vel"), trig: aus(k, "trig"), erste: aus(k, "erste"), modrad: aus(k, "mod") },
             "konst" => Schritt::Konst { aus: aus(k, "aus"), wert: w("wert") },
             "regler" => Schritt::Regler { aus: aus(k, "aus"), nr: w("nr") as usize - 1, min: w("min"), max: w("max"), log: w("log") == 1.0, mitte: Some(w("mitte")).filter(|m| !m.is_nan()) },
             "saege" => Schritt::Saege { hz: q("hz"), sync: q("sync"), aus: aus(k, "aus"), zyklus: aus(k, "zyklus"), osz: [Osz::default(); MAX_STIMMEN], hart: hart_ein(k, &mut q)?, hart_aus: aus(k, "hart") },
@@ -627,6 +739,10 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
             "lpg" => Schritt::Lpg {
                 x: q("x"), cv: q("cv"), modus: q("modus"), abkling: q("abkling"), reso: q("reso"), versatz: q("versatz"),
                 aus: aus(k, "aus"), l: [crate::lpg::Lpg::default(); MAX_STIMMEN],
+            },
+            "tonhoehe" => Schritt::Tonhoehe {
+                x: q("x"), st: q("st"), cent: q("cent"), fenster: q("fenster"), mix: q("mix"), aus: aus(k, "aus"),
+                t: (0..g.stimmen).map(|_| crate::tonhoehe::Tonhoehe::neu(w("koepfe") as usize, w("deglitch") == 1.0, sr)).collect(),
             },
             "notenwahl" => Schritt::Notenwahl { hz: q("hz"), aus: aus(k, "aus"), noten: std::array::from_fn(|i| w(&format!("n{}", i + 1)) as i32) },
             "lfsr" => Schritt::Lfsr { hz: q("hz"), aus: aus(k, "aus"), kurz: w("kurz") == 1.0, l: [Lfsr::default(); MAX_STIMMEN] },
@@ -712,6 +828,65 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
                 });
                 Schritt::Komp { x: q("x"), l: q("l"), r: q("r"), kl: schluessel_quelle(k, "kl", &mut q), kr: schluessel_quelle(k, "kr", &mut q), key: schluessel_aktiv(k), wl: aus(k, "l"), wr: aus(k, "r"), k: kp }
             }
+            "eq" => Schritt::Eq {
+                x: q("x"),
+                l: q("l"),
+                r: q("r"),
+                p: std::array::from_fn(|b| ["f", "g", "q"].map(|n| q(&format!("{n}{}", b + 1)))),
+                wl: aus(k, "l"),
+                wr: aus(k, "r"),
+                vorgabe: std::array::from_fn(|b| ["f", "g", "q"].map(|n| w(&format!("{n}{}", b + 1)))),
+                e: Box::new(crate::eq::EqBlock::neu(sr, std::array::from_fn(|b| w(&format!("t{}", b + 1)) as u8), std::array::from_fn(|b| w(&format!("s{}", b + 1)) as u8))),
+            },
+            "fdn" => Schritt::Fdn {
+                x: q("x"),
+                l: q("l"),
+                r: q("r"),
+                p: ["mix", "decay", "groesse", "hoch", "tief", "mod", "pre"].map(|n| q(n)),
+                wl: aus(k, "l"),
+                wr: aus(k, "r"),
+                vorgabe: crate::fdn::FdnParam {
+                    mix: w("mix"), decay: w("decay"), groesse: w("groesse"), hoch: w("hoch"), tief: w("tief"), modul: w("mod"), pre: w("pre"),
+                },
+                f: Box::new(crate::fdn::FdnBlock::neu(sr, w("max_groesse"), w("freeze") != 0.0, w("breite"))),
+            },
+            "rueckwaerts" => Schritt::Rueckwaerts {
+                x: q("x"),
+                l: q("l"),
+                r: q("r"),
+                p: [q("zeit"), q("fb"), q("mix")],
+                wl: aus(k, "l"),
+                wr: aus(k, "r"),
+                vorgabe: crate::rueckwaerts::RueckParam { zeit: w("zeit"), fb: w("fb"), mix: w("mix") },
+                f: Box::new(crate::rueckwaerts::RueckBlock::neu(sr, w("max"))),
+            },
+            "pan" => Schritt::Pan {
+                x: q("x"),
+                l: q("l"),
+                r: q("r"),
+                pan: q("pan"),
+                breite: q("breite"),
+                wl: aus(k, "l"),
+                wr: aus(k, "r"),
+                vorgabe: (w("pan"), w("breite")),
+            },
+            "multitap" => Schritt::Multitap {
+                x: q("x"), l: q("l"), r: q("r"), taps: q("taps"), laenge: q("laenge"), spread: q("spread"), taper: q("taper"), fb: q("fb"), mix: q("mix"),
+                wl: aus(k, "l"), wr: aus(k, "r"),
+                m: Box::new(crate::multitap::Multitap::neu(sr, w("max"), w("glatt"), w("breite"))),
+            },
+            "kennlinie" => Schritt::Kennlinie {
+                x: q("x"), l: q("l"), r: q("r"), kl: schluessel_quelle(k, "kl", &mut q), kr: schluessel_quelle(k, "kr", &mut q),
+                p: ["funktion", "schwelle", "attack", "release", "daempf_max", "gain_max"].map(|n| q(n)),
+                wl: aus(k, "l"), wr: aus(k, "r"),
+                k: Box::new(crate::kennlinie::Kennlinie::neu(
+                    sr, w("attack"), w("release"), w("schwelle"), w("knie"), w("daempf_max"), w("gain_max"), w("key") == 1.0)),
+            },
+            "feder" => Schritt::Feder {
+                x: q("x"), l: q("l"), r: q("r"), federn: q("federn"), decay: q("decay"), spannung: q("spannung"), mix: q("mix"), hoch: q("hoch"),
+                wl: aus(k, "l"), wr: aus(k, "r"),
+                f: Box::new(crate::feder::FederTank::neu(sr, w("tief"), w("chirp"))),
+            },
             "phaser" => Schritt::Phaser {
                 x: q("x"),
                 l: q("l"),
@@ -808,6 +983,18 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
                     s2: if z_blendet { Some(Box::new([Sampler::default(); MAX_STIMMEN])) } else { None },
                 }
             }
+            "takt" => {
+                let wz = wurzel.ok_or_else(|| Fehler::Datei { knoten: k.to_string(), grund: "no sample root".to_string() })?;
+                let d = lade_datei(wz, knoten[k].datei.as_deref().unwrap_or_default(), k, &mut geladen)?;
+                // the four grid and slice-less players cut the file in 16 equal slices, the sampler wants 4 frames in each
+                if d.len() / 2 / 16 < 4 {
+                    return Err(Fehler::Wert { knoten: k.to_string(), wert: "scheiben".to_string(), grund: "a slice must have at least 4 frames" });
+                }
+                let gr = knoten[k].grenzen.as_deref().map(|t| pruefe_grenzen(t, Some((d.len() / 2) as u64)).map(|_| t.iter().map(|v| *v as usize).collect()));
+                let gr = gr.transpose().map_err(|grund| Fehler::Wert { knoten: k.to_string(), wert: "grenzen".to_string(), grund })?;
+                let ein = std::array::from_fn(|j| q(crate::takt::EIN[j]));
+                Schritt::Takt { ein, l: aus(k, "l"), r: aus(k, "r"), t: Box::new(crate::takt::Takt::neu(g.stimmen, sr, d, gr, w("grund"), w("pegel"))) }
+            }
             "faltung" => {
                 let name = knoten[k].datei.as_deref().unwrap_or_default();
                 let wz = wurzel.ok_or_else(|| Fehler::Datei { knoten: k.to_string(), grund: "no sample root".to_string() })?;
@@ -847,6 +1034,23 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
                     w: Box::new(std::array::from_fn(|i| WtStimme::neu(i, &e))),
                 }
             }
+            "phoenix" => {
+                let wz = wurzel.ok_or_else(|| Fehler::Datei { knoten: k.to_string(), grund: "no sample root".to_string() })?;
+                let mut d = Vec::new();
+                for name in knoten[k].dateien.as_deref().unwrap_or_default() {
+                    d.push(crate::phoenix_datei::lade_phoenix(wz, name, k, &mut geladen)?);
+                }
+                let e = crate::phoenix::Einstellung {
+                    teiltoene: w("teiltoene") as usize, schleife: w("schleife") == 1.0, ausklang_ms: w("ausklang"), grund: w("grund"), saat: 1,
+                };
+                Schritt::Phoenix {
+                    ein: ["hz", "trig", "gate", "pos", "tempo", "rauschen", "kipp", "morph", "spreiz", "klang", "klang_b", "vel"].map(|n| q(n)),
+                    wl: aus(k, "l"),
+                    wr: aus(k, "r"),
+                    d: d.into_boxed_slice(),
+                    p: Box::new(crate::phoenix::Phoenix::neu(&e)),
+                }
+            }
             "resonator" => {
                 let e = crate::resonator::Einstellung { moden: w("moden") as usize, anregung: w("anregung") as u8, burst_ms: w("burst"), saat: w("saat") as u32 };
                 Schritt::Resonator {
@@ -875,13 +1079,28 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
                 index: q("index"),
                 rueck: q("rueck"),
                 zeit: q("zeit"),
+                op: Box::new(std::array::from_fn(|n| q(crate::fm::OP_EIN[n]))),
                 aus: aus(k, "aus"),
                 e: crate::fm::Einstellung::aus_werten(&w),
                 v: Box::new([crate::fm::Stimme::neu(); MAX_STIMMEN]),
             },
             "granular" => {
-                let e = crate::granular::Einstellung { quelle: w("quelle") as usize, grund: w("grund"), streuung: w("streuung"), saat: w("saat") as u32 };
+                // the input `quelle` connected: all sources are built and every grain picks one; the sample file (if any) is read here
+                let mehr = eingang.contains_key(&(k.to_string(), "quelle".to_string()));
+                let e = crate::granular::Einstellung { quelle: w("quelle") as usize, grund: w("grund"), streuung: w("streuung"), saat: w("saat") as u32, mehr };
+                let daten = match knoten[k].datei.as_deref() {
+                    Some(name) if mehr || e.quelle == 3 => {
+                        let wz = wurzel.ok_or_else(|| Fehler::Datei { knoten: k.to_string(), grund: "no sample root".to_string() })?;
+                        Some(lade_datei(wz, name, k, &mut geladen)?)
+                    }
+                    None if e.quelle == 3 && !mehr => return Err(Fehler::FehlenderWert { knoten: k.to_string(), wert: "datei".to_string() }),
+                    _ => None,
+                };
                 Schritt::Granular {
+                    streuung: q("streuung"),
+                    quelle: q("quelle"),
+                    fenster_form: q("fenster_form"),
+                    budget: w("kornbudget") as f32,
                     hz: q("hz"),
                     trig: q("trig"),
                     gate: q("gate"),
@@ -899,7 +1118,7 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
                     wr: aus(k, "r"),
                     e,
                     // the table or the ring buffer is allocated here, at translation
-                    m: Box::new(crate::granular::Material::neu(&e, w("tabelle") as usize, w("puffer"), sr)),
+                    m: Box::new(crate::granular::Material::neu_mit(&e, w("tabelle") as usize, w("puffer"), sr, daten.as_deref())),
                     g: Box::new(std::array::from_fn(|i| crate::granular::Stimme::neu(i, &e))),
                 }
             }
@@ -954,5 +1173,5 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
             return Err(Fehler::Wert { knoten: k.id.clone(), wert: "rastet".to_string(), grund: "knobs with the same nr must agree on rastet" });
         }
     }
-    Ok(Programm::neu(g.name, g.stimmen, sr, schritte, slot.len(), verzoegert.into_iter().collect(), regler_namen, latenz, vorgaben, rastend))
+    Ok(Programm::neu(g.name, g.stimmen, sr, schritte, n_slots, verzoegert.into_iter().collect(), regler_namen, latenz, vorgaben, rastend))
 }

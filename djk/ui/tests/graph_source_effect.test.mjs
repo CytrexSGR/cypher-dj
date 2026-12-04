@@ -14,7 +14,7 @@ import { setzeAutonom } from '../../generator/src/pattern_state.mjs';
 belegeTestInstanz();
 const hol = (u, o = {}) => fetch(u, { ...o, headers: { connection: 'close', ...(o.headers ?? {}) } });
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
-const bis = async (f, ms = 3000) => { for (let i = 0; i < ms / 20 && !(await f()); i++) await warte(20); return f(); };
+const bis = async (f, ms = 30000) => { for (let i = 0; i < ms / 20 && !(await f()); i++) await warte(20); return f(); };
 
 // both graphs define knob 1 with a vorgabe: a normal load pushes that row before the load message (positive control for "no default rows")
 const INST = { format: 'baukasten/2', name: 'inst', stimmen: 1, regler_namen: { 1: 'Rate' },

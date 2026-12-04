@@ -23,8 +23,8 @@ export function innen(o) {
       const vorher = o.gesendet;
       await ctx.warteQuittung(ctx.sende(an ? '/k/ki/stopp' : '/k/ki/frei', { quelle: 'andreas' }));
       eigeneBefehle.set(o, (eigeneBefehle.get(o) ?? 0) + (o.gesendet - vorher));
-      for (let t = 0; t < 3000 && o.kiGestoppt !== an; t += 20) await new Promise((r) => setTimeout(r, 20));
-      if (o.kiGestoppt !== an) throw new Error(`innen.kiStopp(${an}): the server did not take over the stand-in's state within 3 s`);
+      for (let t = 0; t < 30000 && o.kiGestoppt !== an; t += 20) await new Promise((r) => setTimeout(r, 20));
+      if (o.kiGestoppt !== an) throw new Error(`innen.kiStopp(${an}): the server did not take over the stand-in's state within 30 s`);
     },
     // Stand-Spiegel (regler, decks, loops, fx, fxZuweisung, fxRouting, geladen); jedes Lesen holt das aktuelle Objekt,
     // denn ein Neustart ersetzt stand.loops und stand.fx

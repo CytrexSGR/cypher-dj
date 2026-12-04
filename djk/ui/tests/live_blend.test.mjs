@@ -185,3 +185,47 @@ test('the blend lane expansion in the playback carries the trim on the new fader
   assert.deepEqual([pn.at(-1)[0], pn.at(-1)[1]], [8, -10]);
   assert.deepEqual([pn[0][0], pn[0][1]], [0, -200]);
 });
+
+// Learn page targets task 5: a knob gesture (greife). Every value moves the two fader rows; the model gets the end value once after the rest time.
+const warteFertig = async (z, timeout = 4000) => {
+  const bis = Date.now() + timeout;
+  while (Date.now() < bis) { if (z.bl.stand().A?.drums?.zustand === 'fertig') return true; await new Promise((r) => setTimeout(r, 25)); }
+  return false;
+};
+
+test('greife: three values within 100 ms move both fader rows each time, ONE undo step after the rest time', async (t) => {
+  const z = await liveAufbau(t);
+  await z.exportiere('A');
+  await stemsUndPfade(z, z.gruppeVon(z.projekt(), 'A').id);
+  const vor = z.projekt();
+  const d0 = kind(vor, 'Drums');
+  const nrO = spurIn(vor, d0, 'audio').nr, nrN = spurIn(vor, d0, 'instrument').nr;
+  z.protokoll.gesendet.length = 0;
+  for (const w of [0.2, 0.5, 0.8]) { z.bl.greife('A', 'drums', w); await new Promise((r) => setTimeout(r, 20)); }
+  const zeilen = (nr) => z.protokoll.gesendet.filter((g) => g.adresse === '/k/teil' && g.felder.pfad === `spur/${nr}/fader`).map((g) => g.felder.nach);
+  assert.equal(zeilen(nrO).length, 3, 'original row moved three times');
+  assert.equal(zeilen(nrN).length, 3, 'new row moved three times');
+  assert.equal(z.projekt().rev, vor.rev, 'while the knob moves the model is untouched');
+  assert.ok(await warteFertig(z), 'the end value is written after the rest time');
+  const p = z.projekt();
+  assert.equal(p.rev, vor.rev + 1, 'one project edit for the whole gesture');
+  assert.equal(kind(p, 'Drums').blend, 0.8);
+  assert.equal(z.bl.stand().A.drums.wert, 0.8);
+  assert.deepEqual(z.protokoll.verteilt.filter((v) => v.a === 'modul' && v.f?.blend).at(-1).f.blend, { A: { drums: z.bl.stand().A.drums } });
+});
+
+test('greife on a stem without a new path writes nothing and logs kein_neuer_pfad; blende still answers as before', async (t) => {
+  const z = await liveAufbau(t);
+  await z.exportiere('A');
+  const vor = z.projekt();
+  z.protokoll.gesendet.length = 0;
+  z.bl.greife('A', 'bass', 0.5);
+  z.bl.greife('A', 'drums', 0.5);
+  await new Promise((r) => setTimeout(r, 600));
+  assert.deepEqual(z.protokoll.log.filter((l) => l.typ === 'modul_blend_griff_abgelehnt').map((l) => [l.stem, l.grund]),
+    [['bass', 'kein_neuer_pfad'], ['drums', 'kein_neuer_pfad']]);
+  assert.equal(z.projekt().rev, vor.rev);
+  assert.equal(z.protokoll.gesendet.filter((g) => g.adresse === '/k/teil').length, 0);
+  assert.deepEqual(await z.fehl(() => z.bl.blende({ slot: 'A', stem: 'drums', wert: 0.5 }, 'andreas')), { code: 409, fehler: 'kein_neuer_pfad' });
+  await assert.doesNotReject(async () => z.bl.greife('B', 'drums', 0.5), 'an empty place is logged, never thrown');
+});

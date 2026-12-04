@@ -24,11 +24,14 @@ const mixerEintraege = (s) => s.verlaufListe().j.filter((e) => e.label.startsWit
 
 test('B4 Rückweg: 26 Fader-Ereignisse über 500 ms → höchstens eine Speicherung je 250 ms, der letzte Wert gewinnt, ein Verlaufseintrag', async (t) => {
   const { s, k, saves } = await aufbau(t);
+  const t0 = Date.now();
   for (let i = 0; i <= 25; i++) { hand(s, 'spur/1/fader', -1 - i); await schlaf(20); }
-  assert.ok(await warteBis(() => s.aktuell().j.projekt.spuren[0].fader_db === -26, 2000), `fader ${s.aktuell().j.projekt.spuren[0].fader_db}`);
+  const dauerMs = Date.now() - t0;   // under load the loop takes longer than 500 ms: the bound on the saves follows the real duration
+  assert.ok(await warteBis(() => s.aktuell().j.projekt.spuren[0].fader_db === -26, 30000), `fader ${s.aktuell().j.projekt.spuren[0].fader_db}`);
   await schlaf(300);
   const abstaende = saves.slice(1).map((x, i) => x - saves[i]);
-  assert.ok(saves.length >= 2 && saves.length <= 4, `Speicherungen ${saves.length} (vorher je Ereignis eine)`);
+  const grenze = Math.ceil(dauerMs / 250) + 2;   // one save per 250 ms window plus the first and the closing one
+  assert.ok(saves.length >= 2 && saves.length <= Math.min(grenze, 25), `Speicherungen ${saves.length} in ${dauerMs} ms (vorher je Ereignis eine)`);
   assert.ok(abstaende.every((d) => d >= 240), `Abstände ${abstaende}`);
   assert.deepEqual(mixerEintraege(s).map((e) => [e.label, e.quelle]), [['Mixer: Audio 1 fader', 'andreas']], 'ein Eintrag je Geste');
   assert.equal(k.gesendet.length, 0, 'der Rückweg sendet nichts an den Kern');
@@ -39,10 +42,10 @@ test('B4 Rückweg: 26 Fader-Ereignisse über 500 ms → höchstens eine Speicher
 test('B4 Rückweg: 500 ms Ruhe schließt die Geste (zweiter Eintrag); Fader und Mute in einer Geste sind ein Eintrag, Undo nimmt beide zurück', async (t) => {
   const { s } = await aufbau(t);
   hand(s, 'spur/1/fader', -3);
-  assert.ok(await warteBis(() => s.aktuell().j.projekt.spuren[0].fader_db === -3, 1000));
+  assert.ok(await warteBis(() => s.aktuell().j.projekt.spuren[0].fader_db === -3, 30000));
   await schlaf(600);                                                             // Ruhe: die Geste ist zu
   hand(s, 'spur/1/fader', -6); await schlaf(40); hand(s, 'spur/1/mute', 1); await schlaf(40); hand(s, 'spur/1/fader', -9);
-  assert.ok(await warteBis(() => s.aktuell().j.projekt.spuren[0].fader_db === -9 && s.aktuell().j.projekt.spuren[0].mute === true, 1500));
+  assert.ok(await warteBis(() => s.aktuell().j.projekt.spuren[0].fader_db === -9 && s.aktuell().j.projekt.spuren[0].mute === true, 30000));
   await schlaf(300);
   assert.deepEqual(mixerEintraege(s).map((e) => e.label), ['Mixer: Audio 1 fader', 'Mixer: Audio 1 fader, Audio 1 mute']);
   const u = await s.umkehr('undo', { rev: s.aktuell().j.projekt.rev }, 'andreas');
@@ -54,8 +57,8 @@ test('B4 Rückweg Negativ-Kontrolle: ein einzelnes Hand-Ereignis wird sofort ges
   s.ereignis('/e/regler', { pfad: 'spur/1/pan', wert: 0.5, halter: 'frei', sample: 0n, beat: 0 });
   const t0 = Date.now();
   hand(s, 'spur/1/fader', -4);
-  assert.ok(await warteBis(() => s.aktuell().j.projekt.spuren[0].fader_db === -4, 1000));
-  assert.ok(Date.now() - t0 < 200, `${Date.now() - t0} ms`);
+  assert.ok(await warteBis(() => s.aktuell().j.projekt.spuren[0].fader_db === -4, 30000));
+  assert.ok(saves[0] - t0 < 250, `saved ${saves[0] - t0} ms after the event (the throttle window is 250 ms, an immediate save is far below it)`);
   assert.equal(s.aktuell().j.projekt.spuren[0].pan, 0);
   assert.equal(saves.length, 1);
 });
@@ -63,7 +66,7 @@ test('B4 Rückweg Negativ-Kontrolle: ein einzelnes Hand-Ereignis wird sofort ges
 test('B4 Rückweg: ein noch nicht gespeicherter letzter Wert geht beim Schliessen des Projekts nicht verloren', async (t) => {
   const { s, saves } = await aufbau(t);
   hand(s, 'spur/1/fader', -2);
-  assert.ok(await warteBis(() => saves.length === 1, 1000));
+  assert.ok(await warteBis(() => saves.length === 1, 30000));
   hand(s, 'spur/1/fader', -11);                                                 // innerhalb der 250 ms: wartet
   const slug = s.aktuell().j.slug;
   await s.neu('Anderes', 'andreas');

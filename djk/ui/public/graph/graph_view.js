@@ -1,0 +1,302 @@
+// GRAPH view (wave 4, D6): the sixth view. It draws GET /graph/studio at three zoom levels (pult -> modul -> block) as plain SVG; nothing here writes except
+// the graph picker, which loads through POST /graph/platz. app.js calls bindeGraph() once; the view switch calls zeige()/verberge(); while visible the current
+// level is polled every 2 s (no stream work). svgText() is pure (answer in, markup out) so a test can build the SVG for a fixture.
+import { layoutSchichten } from './layout.js';
+
+export const GRAPH_TEXT = {
+  pult: 'Console',
+  leerPlatz: 'Empty slot',
+  keinePlatz: 'This place takes no graph.',
+  laden: 'Loading…',
+  waehlen: 'Choose a graph',
+  aus: 'Off',
+  knoepfe: 'Knobs',
+  kaputt: 'The graph view could not be read',
+};
+const MAX_ZOOM0 = 1.5;
+export const POLL_MS = 2000;
+const KNOPF_SPALTE = { b: 190, h: 30, luecke: 60 };   // the compact knob column of a block graph, left of the layered boxes
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const kurz = (s, n) => { const t = String(s ?? ''); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
+const zahl = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '–');
+
+/** Sub line of a node: what it is (module kind, container type, device, graph node kind). */
+function unterzeile(k) {
+  const i = k.info ?? {};
+  return i.modul ?? i.typ ?? i.spur_art ?? i.fx ?? k.art;
+}
+
+/**
+ * The SVG of one answer of GET /graph/studio. `platzNamen`: slot id -> graph name (GET /graph/plaetze), for the badges.
+ * Returns { svg, grenzen: {x, y, b, h}, badges } where `svg` is the inner markup (no <svg> tag) and `grenzen` the content box in svg units.
+ */
+export function svgText(antwort, platzNamen = {}) {
+  const alle = antwort?.knoten ?? [];
+  const block = antwort?.ebene === 'block';
+  const regler = block ? alle.filter((k) => k.art === 'regler') : [];
+  const knoten = block ? alle.filter((k) => k.art !== 'regler') : alle;
+  const ids = new Set(knoten.map((k) => k.id));
+  const kanten = (antwort?.kanten ?? []).filter((e) => ids.has(e.von) && ids.has(e.nach));
+  const l = layoutSchichten(knoten, kanten);
+  const boxen = new Map(l.knoten.map((b) => [b.id, b]));
+  const teile = [];
+  // edges first: the boxes lie over them
+  for (const e of kanten) {
+    const a = boxen.get(e.von), c = boxen.get(e.nach);
+    const x1 = a.x + a.b, y1 = a.y + a.h / 2, x2 = c.x, y2 = c.y + c.h / 2;
+    const dx = Math.max(40, Math.abs(x2 - x1) / 2);
+    const art = ['send', 'noten'].includes(e.art) ? e.art : 'signal';
+    teile.push(`<path class="g-kante g-${art}" d="M${x1} ${y1} C${x1 + dx} ${y1} ${x2 - dx} ${y2} ${x2} ${y2}" marker-end="url(#g-pfeil)"/>`);
+    if (art === 'send' && Number.isFinite(e.wert)) {
+      teile.push(`<text class="g-wert" x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 4}" text-anchor="middle">${zahl(e.wert, 1)} dB</text>`);
+    }
+  }
+  const badges = [];
+  for (const k of knoten) {
+    const b = boxen.get(k.id);
+    const gehe = k.art === 'container' && antwort.ebene === 'pult' ? ` data-gehe="${esc(k.id)}"` : '';
+    teile.push(`<g class="g-knoten g-art-${esc(k.art)}${gehe ? ' g-klick' : ''}" data-id="${esc(k.id)}"${gehe}>`
+      + `<rect x="${b.x}" y="${b.y}" width="${b.b}" height="${b.h}" rx="7"/>`
+      + `<text class="g-name" x="${b.x + 10}" y="${b.y + 17}">${esc(kurz(k.name, 20))}</text>`
+      + `<text class="g-art" x="${b.x + 10}" y="${b.y + 31}">${esc(kurz(unterzeile(k), 24))}</text></g>`);
+    let bx = b.x + 8;
+    for (const pid of k.platz_ids ?? []) {
+      const name = platzNamen[pid] || '';
+      const text = name ? kurz(name, 16) : '+';
+      const w = Math.max(22, 14 + text.length * 6.2);
+      badges.push({ id: pid, graph: name });
+      teile.push(`<g class="g-badge ${name ? 'g-voll' : 'g-leer'}" data-platz="${esc(pid)}" data-graph="${esc(name)}">`
+        + `<title>${esc(pid)}${name ? `: ${esc(name)}` : `: ${GRAPH_TEXT.leerPlatz}`}</title>`
+        + `<rect x="${bx}" y="${b.y + b.h - 7}" width="${w}" height="17" rx="8.5"/>`
+        + `<text x="${bx + w / 2}" y="${b.y + b.h + 5}" text-anchor="middle">${esc(text)}</text></g>`);
+      bx += w + 4;
+    }
+  }
+  // knob column (block level): name, bar and value per `regler` node, sorted by knob number
+  let links = 0;
+  if (regler.length) {
+    regler.sort((p, q) => (p.info?.nr ?? 0) - (q.info?.nr ?? 0));
+    const x0 = -(KNOPF_SPALTE.b + KNOPF_SPALTE.luecke);
+    links = KNOPF_SPALTE.b + KNOPF_SPALTE.luecke;
+    teile.push(`<text class="g-kopf" x="${x0}" y="-8">${GRAPH_TEXT.knoepfe}</text>`);
+    regler.forEach((k, i) => {
+      const y = i * (KNOPF_SPALTE.h + 4), w = k.info?.wert;
+      const balken = Number.isFinite(w) ? Math.max(0, Math.min(1, w)) * (KNOPF_SPALTE.b - 16) : 0;
+      teile.push(`<g class="g-knopf" data-id="${esc(k.id)}"><rect x="${x0}" y="${y}" width="${KNOPF_SPALTE.b}" height="${KNOPF_SPALTE.h}" rx="5"/>`
+        + `<text class="g-name" x="${x0 + 8}" y="${y + 13}">${esc(kurz(k.name, 18))}</text>`
+        + `<text class="g-wert-k" x="${x0 + KNOPF_SPALTE.b - 8}" y="${y + 13}" text-anchor="end">${Number.isFinite(w) ? zahl(w) : '–'}</text>`
+        + `<rect class="g-balken" x="${x0 + 8}" y="${y + 21}" width="${balken}" height="3" rx="1.5"/></g>`);
+    });
+  }
+  const reglerHoehe = regler.length * (KNOPF_SPALTE.h + 4);
+  const hoehe = Math.max(l.hoehe, reglerHoehe, 40);
+  const grenzen = { x: -links - 30, y: -30, b: l.breite + links + 60, h: hoehe + 60 };
+  return { svg: teile.join(''), grenzen, badges };
+}
+
+const PFEIL = '<defs><marker id="g-pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="g-spitze"/></marker></defs>';
+const GERUEST = `
+<div class="g-pfad" data-g="pfad" role="navigation" aria-label="Graph level"></div>
+<div class="g-flaeche" data-g="flaeche"></div>
+<div class="g-waehler" data-g="waehler" hidden role="dialog" aria-label="Choose a graph"></div>
+<div class="g-meldung" data-g="meldung" role="status"></div>
+`;
+
+/**
+ * ctx: { wurzel, holeJson(url) -> {code, j}, post(url, body) -> {ok, code, j}, graphenListe() -> [{name, art}], melde(text, fehler) }.
+ * Returns { zeige, verberge, zustand } for the view switch (seitenrahmen.js).
+ */
+export function bindeGraph({ wurzel = document.querySelector('#graph'), holeJson, post, graphenListe = () => [], melde = () => {}, takt = POLL_MS } = {}) {
+  holeJson ??= async (u) => { const r = await fetch(u); return { code: r.status, j: await r.json() }; };
+  post ??= async (u, d) => { const r = await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d ?? {}) }); return { ok: r.ok, code: r.status, j: await r.json() }; };
+  wurzel.innerHTML = GERUEST;
+  const $ = (n) => wurzel.querySelector(`[data-g="${n}"]`);
+  const st = { ebene: 'pult', container: null, platz: null, pfad: [], sichtbar: false, timer: null, laeuft: false, letzte: '', namen: {}, plaetze: [], platzContainer: {}, sicht: new Map(), antwort: null };
+  const schluessel = () => `${st.ebene}|${st.container ?? ''}|${st.platz ?? ''}`;
+  const url = () => (st.ebene === 'pult' ? '/graph/studio?ebene=pult'
+    : st.ebene === 'modul' ? `/graph/studio?ebene=modul&container=${encodeURIComponent(st.container)}`
+      : `/graph/studio?ebene=block&platz=${encodeURIComponent(st.platz)}`);
+
+  // ---- breadcrumb
+  function zeichnePfad() {
+    const teile = st.pfad.map((p, i) => {
+      const letzt = i === st.pfad.length - 1;
+      return `<button type="button" class="g-krume${letzt ? ' g-jetzt' : ''}" data-krume="${i}"${p.waehler ? ' title="Choose another graph for this slot"' : ''}>${esc(p.text)}</button>`;
+    });
+    $('pfad').innerHTML = teile.join('<span class="g-trenn" aria-hidden="true">&gt;</span>');
+  }
+  function setzePfad() {
+    const p = [{ text: GRAPH_TEXT.pult, ebene: 'pult' }];
+    if (st.ebene === 'modul') p.push({ text: st.container, ebene: 'modul', container: st.container });
+    if (st.ebene === 'block') {
+      if (st.container) p.push({ text: st.container, ebene: 'modul', container: st.container });
+      p.push({ text: st.graphName || GRAPH_TEXT.leerPlatz, waehler: st.platz });
+    }
+    st.pfad = p;
+    zeichnePfad();
+  }
+
+  // ---- navigation
+  function geheNach(ebene, o = {}) {
+    st.ebene = ebene; st.container = o.container ?? null; st.platz = o.platz ?? null; st.graphName = o.graphName ?? '';
+    st.letzte = ''; st.antwort = null;
+    $('flaeche').innerHTML = `<div class="g-leer-text">${GRAPH_TEXT.laden}</div>`;
+    setzePfad();
+    void hole();
+  }
+
+  // ---- drawing with pan and zoom on the viewBox
+  const rechteck = (el) => { const r = el?.getBoundingClientRect?.(); return r && r.width ? r : { left: 0, top: 0, width: 1000, height: 600 }; };
+  const sichtVon = (g, r) => {   // content box -> viewBox of the element's aspect, centred
+    const s = Math.max(g.b / r.width, g.h / r.height, 1 / MAX_ZOOM0);   // a small graph is not blown up beyond MAX_ZOOM0 px per unit
+    const b = s * r.width, h = s * r.height;
+    return { x: g.x + (g.b - b) / 2, y: g.y + (g.h - h) / 2, b, h };
+  };
+  const setzeSicht = (svg, v) => svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.b} ${v.h}`);
+  function zeichne(antwort) {
+    const { svg, grenzen } = svgText(antwort, st.namen);
+    const f = $('flaeche');
+    f.innerHTML = `<svg class="g-svg" data-g="svg" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Studio graph">${PFEIL}<g data-g="inhalt">${svg}</g></svg>`;
+    const el = f.querySelector('[data-g="svg"]');
+    const key = schluessel();
+    const alt = st.sicht.get(key);
+    if (!alt || !alt.beruehrt) st.sicht.set(key, { v: sichtVon(grenzen, rechteck(el)), beruehrt: false, grenzen });
+    else alt.grenzen = grenzen;
+    setzeSicht(el, st.sicht.get(key).v);
+  }
+  function zeigeText(text, mitWahl) {
+    $('flaeche').innerHTML = `<div class="g-leer-text">${esc(text)}${mitWahl ? ` <button type="button" class="g-knopf-wahl" data-waehle="${esc(mitWahl)}">${GRAPH_TEXT.waehlen}</button>` : ''}</div>`;
+  }
+
+  // ---- polling
+  async function hole() {
+    if (st.laeuft) return;
+    st.laeuft = true;
+    const key = schluessel();
+    try {
+      const [s, p] = await Promise.all([holeJson(url()), holeJson('/graph/plaetze').catch(() => null)]);
+      if (key !== schluessel()) return;   // the person went elsewhere while the answer was on its way
+      if (p?.code === 200 && Array.isArray(p.j?.plaetze)) {
+        st.plaetze = p.j.plaetze;
+        st.namen = Object.fromEntries(p.j.plaetze.map((x) => [x.id, x.graph ?? '']));
+      }
+      if (st.ebene === 'block') {
+        const name = st.namen[st.platz] ?? '';
+        if (name !== st.graphName) { st.graphName = name; setzePfad(); }
+      }
+      const roh = JSON.stringify([s.code, s.j, st.namen]);
+      if (roh === st.letzte) return;   // nothing changed: leave the drawing (and the pan) alone
+      st.letzte = roh;
+      if (s.code === 200 && s.j?.knoten) {
+        st.antwort = s.j;
+        if (st.ebene === 'pult') for (const k of s.j.knoten) for (const id of k.platz_ids ?? []) if (k.art === 'container') st.platzContainer[id] = k.id;
+        zeichne(s.j);
+      } else if (s.code === 404 && s.j?.fehler === 'kein_graph') zeigeText(GRAPH_TEXT.leerPlatz, st.platz);
+      else zeigeText(s.j?.text || s.j?.fehler || GRAPH_TEXT.kaputt, null);
+    } catch (e) {
+      if (key === schluessel()) { st.letzte = ''; zeigeText(`${GRAPH_TEXT.kaputt}: ${e.message}`, null); }
+    } finally { st.laeuft = false; }
+  }
+  const starte = () => { if (st.timer) return; st.timer = setInterval(() => { void hole(); }, takt); };
+  const stoppe = () => { clearInterval(st.timer); st.timer = null; };
+
+  // ---- graph picker (the graph list of the page, loading through POST /graph/platz)
+  function oeffneWaehler(id) {
+    const platz = st.plaetze.find((p) => p.id === id);
+    const w = $('waehler');
+    w.hidden = false;
+    if (!platz || !platz.arten?.length) { w.innerHTML = `<div class="g-w-text">${esc(id)}: ${GRAPH_TEXT.keinePlatz}</div><button type="button" data-w="zu">Close</button>`; return; }
+    const optionen = (graphenListe() ?? []).filter((g) => platz.arten.includes(g.art)).map((g) => g.name).sort();
+    const aktuell = platz.graph ?? '';
+    if (aktuell && !optionen.includes(aktuell)) optionen.unshift(aktuell);
+    w.innerHTML = `<label>${esc(id)}</label><select data-w="wahl" aria-label="Graph for ${esc(id)}"><option value=""${aktuell ? '' : ' selected'}>${GRAPH_TEXT.aus}</option>`
+      + `${optionen.map((n) => `<option value="${esc(n)}"${n === aktuell ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select> <button type="button" data-w="zu">Close</button>`;
+    w.dataset.platz = id;
+  }
+  const schliesseWaehler = () => { const w = $('waehler'); w.hidden = true; w.innerHTML = ''; };
+  async function ladeInPlatz(id, name) {
+    let r;
+    try { r = await post('/graph/platz', { id, name: name || null }); } catch (e) { melde(`Page server unreachable: ${e.message}`, true); return; }
+    if (!r.ok) melde(`Graph refused: ${r.j?.text ?? r.j?.fehler ?? r.code}`, true);
+    schliesseWaehler();
+    st.letzte = '';
+    void hole();
+  }
+
+  // ---- input (delegated: the markup is replaced on every change)
+  let zug = null;   // the pointer drag on the drawing
+  wurzel.addEventListener('click', (e) => {
+    if (zug?.bewegt) { zug = null; return; }   // a drag is no click
+    const w = e.target.closest?.('[data-w]');
+    if (w?.dataset.w === 'zu') { schliesseWaehler(); return; }
+    const krume = e.target.closest?.('[data-krume]');
+    if (krume) {
+      const p = st.pfad[Number(krume.dataset.krume)];
+      if (p.waehler) oeffneWaehler(p.waehler);
+      else if (p.ebene === 'pult') geheNach('pult');
+      else if (p.ebene === 'modul') geheNach('modul', { container: p.container });
+      return;
+    }
+    const wahl = e.target.closest?.('[data-waehle]');
+    if (wahl) { oeffneWaehler(wahl.dataset.waehle); return; }
+    const badge = e.target.closest?.('.g-badge');
+    if (badge) {
+      const id = badge.dataset.platz, name = badge.dataset.graph;
+      if (!name) { oeffneWaehler(id); return; }
+      const container = st.ebene === 'modul' ? st.container : (st.platzContainer[id] ?? null);
+      geheNach('block', { platz: id, container: container && /^[A-D]$/.test(container) ? container : null, graphName: name });
+      return;
+    }
+    const gehe = e.target.closest?.('[data-gehe]');
+    if (gehe) geheNach('modul', { container: gehe.dataset.gehe });
+  });
+  wurzel.addEventListener('change', (e) => {
+    const s = e.target.closest?.('[data-w="wahl"]');
+    if (s) void ladeInPlatz($('waehler').dataset.platz, s.value);
+  });
+  // pan: drag on the drawing; zoom: wheel around the cursor. Both only change the viewBox of the current level, which is kept across polls.
+  const meet = (v, r) => { const s = Math.max(v.b / r.width, v.h / r.height); return { s, ox: (r.width - v.b / s) / 2, oy: (r.height - v.h / s) / 2 }; };
+  wurzel.addEventListener('pointerdown', (e) => {
+    const svg = e.target.closest?.('[data-g="svg"]');
+    if (!svg || (e.button ?? 0) !== 0) return;
+    zug = { svg, x: e.clientX, y: e.clientY, bewegt: false, v: { ...st.sicht.get(schluessel()).v } };
+  });
+  wurzel.addEventListener('pointermove', (e) => {
+    if (!zug) return;
+    const dx = e.clientX - zug.x, dy = e.clientY - zug.y;
+    if (!zug.bewegt && Math.hypot(dx, dy) < 4) return;
+    if (!zug.bewegt) zug.svg.setPointerCapture?.(e.pointerId);   // capture only once it is a drag: a plain click must still reach its badge
+    zug.bewegt = true;
+    const eintrag = st.sicht.get(schluessel());
+    const { s } = meet(zug.v, rechteck(zug.svg));
+    eintrag.v = { ...zug.v, x: zug.v.x - dx * s, y: zug.v.y - dy * s };
+    eintrag.beruehrt = true;
+    setzeSicht(zug.svg, eintrag.v);
+  });
+  const ende = () => { if (zug && !zug.bewegt) zug = null; else if (zug) setTimeout(() => { zug = null; }, 0); };   // the click that follows a drag still sees `bewegt`
+  wurzel.addEventListener('pointerup', ende);
+  wurzel.addEventListener('pointercancel', ende);
+  wurzel.addEventListener('wheel', (e) => {
+    const svg = e.target.closest?.('[data-g="svg"]');
+    const eintrag = svg && st.sicht.get(schluessel());
+    if (!eintrag) return;
+    e.preventDefault?.();
+    const r = rechteck(svg), v = eintrag.v, g = eintrag.grenzen;
+    const faktor = Math.exp((e.deltaY ?? 0) * 0.0015);
+    const b = Math.min(g.b * 4, Math.max(g.b / 40, v.b * faktor)), k = b / v.b;
+    const { s, ox, oy } = meet(v, r);
+    const cx = v.x + ((e.clientX ?? r.left) - r.left - ox) * s, cy = v.y + ((e.clientY ?? r.top) - r.top - oy) * s;   // the point under the cursor stays put
+    eintrag.v = { x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k, b, h: v.h * k };
+    eintrag.beruehrt = true;
+    setzeSicht(svg, eintrag.v);
+  }, { passive: false });
+
+  setzePfad();
+  return {
+    zeige() { st.sichtbar = true; st.letzte = ''; void hole(); starte(); },
+    verberge() { st.sichtbar = false; stoppe(); schliesseWaehler(); },
+    zustand: st,
+    hole,
+  };
+}

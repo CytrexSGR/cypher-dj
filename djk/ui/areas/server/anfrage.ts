@@ -15,11 +15,16 @@ import { kanalOffen } from '../../hand_operation.ts';
 import { Mediathek, bestandIds } from '../../media_library.ts';
 import { leseAusgang } from '../../output.ts';
 import { oszi } from '../../ear.ts';
-import { leseMusterStand, setzeAutonom } from '../../../generator/src/pattern_state.mjs';
+import { ereignisseVon } from '../live/strudel_ereignisse.ts';
+import { leseLebt, leseMusterStand, setzeAutonom } from '../../../generator/src/pattern_state.mjs';
 import { pultContainerPfad } from '../../../contract/pult.ts';
 import { geraetePanel } from '../../devices_parameter.ts';
 import { listeGraphen, findeGraph, ladePanel } from '../../graphs.ts';
+import { studioPult, studioModul, studioBlock, liesGraphDatei, istStudioFehler } from '../../graph_studio.ts';   // wave 4: GET /graph/studio
+import { liesModulation, schreibeModulation } from '../../modulation.ts';
+import { liesKatalog } from '../../modulation_catalog.ts';
 import { leseBestand, istOffenesDeck } from '../../server_kopf.ts';
+import { strudelGruppe } from '../live/strudel_group.ts';
 import { Oberflaeche } from '../../server.ts';
 
 // Host guard (DNS rebinding), then the key: a valid bearer token makes the request an agent request whatever x-djk-quelle says.
@@ -170,11 +175,36 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
     { methode: 'GET', pfad: '/fx', schutz: O, handler: (_q, a) => this.json(a, 200, this.stand.fx) },   // [FX1, FX2] oder null je Einheit
     { methode: 'GET', pfad: '/fx/zuweisung', schutz: O, handler: (_q, a) => this.json(a, 200, this.stand.fxZuweisung) },
     { methode: 'GET', pfad: '/graphen', schutz: O, handler: (_q, a) => this.json(a, 200, { ...listeGraphen(undefined, { ordner: this.opt.samplerOrdner }), geladen: this.stand.graphen_geladen, geladen_geprueft_vor_ms: this.graphenVomKernMs === null ? null : Date.now() - this.graphenVomKernMs }) },   // Baukasten S12/S16
+    // wave 4 (D5): the studio as a graph, read only. ?ebene=pult | modul&container=A..D | block&platz=<slot id>
+    { methode: 'GET', pfad: '/graph/studio', schutz: O, handler: (_q, a, url) => {
+      const ebene = url.searchParams.get('ebene') ?? 'pult';
+      const projekt = this.proj.zugang.offen()?.projekt ?? null;
+      const r = ebene === 'pult' ? studioPult(projekt, this.stand.regler)
+        : ebene === 'modul' ? studioModul(projekt, url.searchParams.get('container') ?? '')
+        : ebene === 'block' ? studioBlock(url.searchParams.get('platz') ?? '', { projekt, geladen: this.stand.graphen_geladen, regler: this.stand.regler, liesGraph: (n) => liesGraphDatei(n) })
+        : { code: 400, fehler: 'argument_ungueltig' as const, text: 'ebene: pult, modul or block expected' };
+      if (istStudioFehler(r)) return this.json(a, r.code, { fehler: r.fehler, ...(r.text ? { text: r.text } : {}) });
+      return this.json(a, 200, r);
+    } },
     { methode: 'GET', pfad: '/graphen/panel', schutz: O, handler: (_q, a, url) => {   // front panel of one graph (sidecar panels/<name>.json) plus its knob ranges
       const r = ladePanel(url.searchParams.get('name') ?? '');
       if (!r) return this.json(a, 404, { fehler: 'unbekannt' });
       if (!r.panel) { const g = geraetePanel({ art: 'bk', graph: r.name }); if (g.panel) r.panel = g.panel; }   // no file or a refused one (fehler keeps its problems): the automatic panel
       return this.json(a, 200, r);
+    } },
+    { methode: 'GET', pfad: '/graphen/modulation', schutz: O, handler: (_q, a, url) => {   // modulation slots of one graph file (format baukasten/3), mod_id = 1-based position
+      const r = liesModulation(url.searchParams.get('name') ?? '');
+      return this.json(a, r.code, r.j);
+    } },
+    { methode: 'GET', pfad: '/graphen/modulation_katalog', schutz: O, handler: (_q, a, url) => {   // what the modulation view may pick: sources, modulatable targets (engine table), knob that feeds each target
+      const r = liesKatalog(url.searchParams.get('name') ?? '');
+      return this.json(a, r.code, r.j);
+    } },
+    { methode: 'POST', pfad: '/graphen/modulation', schutz: F, handler: async (q, a) => {   // replace the slot list of a graph file, or write it as a copy (als)
+      if (this.quelle() === 'cypher' && this.kiGestoppt) return this.json(a, 409, { fehler: 'ki_gestoppt' });
+      const d = await this.koerper(q);
+      const r = schreibeModulation(typeof d.name === 'string' ? d.name : '', d.slots, typeof d.als === 'string' ? d.als : undefined);
+      return this.json(a, r.code, r.j);
     } },
     { methode: 'GET', pfad: '/geraete/panel', schutz: O, handler: (_q, a, url) => {   // panel and parameter table of a device: ?art=bk&graph=<name> | ?art=rb338 | ?art=surge
       const art = url.searchParams.get('art') ?? '';
@@ -185,6 +215,12 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
       return this.json(a, 200, geraetePanel({ art: 'bk', graph }));
     } },
     { methode: 'POST', pfad: '/graph', schutz: F, handler: async (q, a) => this.graphLaden(await this.koerper(q), a) },
+    { methode: 'GET', pfad: '/graph/plaetze', schutz: O, handler: (_q, a, url) => {   // Wave 4 lane A: every graph slot as one record, ?ebene=pult|modul
+      const e = url.searchParams.get('ebene');
+      if (e !== null && e !== 'pult' && e !== 'modul') return this.json(a, 400, { fehler: 'ebene' });
+      return this.json(a, 200, { plaetze: this.graphPlaetze(e ?? undefined) });
+    } },
+    { methode: 'POST', pfad: '/graph/platz', schutz: F, handler: async (q, a) => { const r = await this.graphPlatzSetzen(await this.koerper(q), this.quelle()); this.json(a, r.code, r.j); } },
     { methode: 'GET', pfad: '/fx/routing', schutz: O, handler: (_q, a) => this.json(a, 200, { routing: this.stand.fxRouting }) },
     { methode: 'POST', pfad: '/fx/routing', schutz: F, handler: async (q, a) => {   // Ohr T18: the Insert / Post Fader switch; strand 11: Cypher may switch it too (Stop Cypher still refuses)
       if (this.quelle() === 'cypher' && this.kiGestoppt) return this.json(a, 409, { fehler: 'ki_gestoppt' });
@@ -237,9 +273,18 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
     { methode: 'GET', pfad: '/strudel', schutz: O, handler: (_q, a, url) => {
       const strom = Oberflaeche.strom(url.searchParams.get('strom'));
       if (strom === null) return this.json(a, 400, { fehler: 'strom' });
-      return this.json(a, 200, leseMusterStand(this.musterOrdner(strom)));
+      // `ziel` (large view, task 6): the target the stream process reports in its heartbeat (e.g. 'kit:battery'), null without a heartbeat
+      const ordner = this.musterOrdner(strom);
+      // only while the heartbeat is fresh (the rule of the "no generator" hint): a dead stream process names no kit
+      const ziel = this.erzeugerLebt(strom) ? leseLebt(ordner)?.ziel : null;
+      return this.json(a, 200, { ...leseMusterStand(ordner), ziel: typeof ziel === 'string' ? ziel : null });
     } },
-    { methode: 'POST', pfad: ['/strudel', '/strudel/autonom'], schutz: F, handler: async (q, a, url) => {
+    { methode: 'POST', pfad: '/strudel/ereignisse', schutz: F, handler: async (q, a) => {   // large view: the events of one pattern, nothing is written
+      const r = await ereignisseVon(await this.koerper(q));
+      return this.json(a, r.code, r.j);
+    } },
+    { methode: 'POST', pfad: ['/strudel', '/strudel/autonom', '/strudel/gruppe'], schutz: F, handler: async (q, a, url) => {
+      if (url.pathname === '/strudel/gruppe') return await strudelGruppe.call(this, await this.koerper(q), a);
       if (url.pathname === '/strudel/autonom') {
         if (this.quelle() === 'cypher') return this.json(a, 403, { fehler: 'nur_andreas' });   // sein AUTO-Schalter (Review M5)
         const d = await this.koerper(q);

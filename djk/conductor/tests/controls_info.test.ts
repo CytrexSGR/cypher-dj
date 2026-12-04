@@ -25,8 +25,8 @@ function universum(): string[] {
   u.push('keylock', 'deck/1/keylock', 'pad/1/keylock');   // Keylock 3: nur der globale Knopf
   // S5r: Graph-Regler <kanal>/bk/<n> auf jedem Kanal, dazu die Ränder 0, 9, 32, 33, 64, 65 und Nicht-Kanäle (nur Kanäle mit Graph gelten)
   u.push(...kanaele.flatMap((k) => [0, 1, 8, 9, 10, 32, 33, 63, 64, 65, 100].map((n) => `${k}/bk/${n}`)), 'master/bk/1', 'cue/bk/1', 'pad/3/bk/1');
-  // controller targets: spur/<slot>/bk/<k>, slots 1..SPUR_BK_SLOTS (16), knobs 1..64 (the rows of core/signalbox/src/controls.cpp)
-  u.push(...[0, 1, 8, 9, 10, 16, 32].flatMap((n) => [0, 1, 2, 9, 33, 64, 65, 100].map((k) => `spur/${n}/bk/${k}`)), 'spur/1/bk/010', 'spur/1/bk/1x', 'spur/bk/1', 'spur/1/bk');
+  // controller targets: spur/<slot>/bk/<k>, slots 1..SPUR_BK_SLOTS (32), knobs 1..64 (the rows of core/signalbox/src/controls.cpp)
+  u.push(...[0, 1, 8, 9, 10, 16, 17, 32, 33].flatMap((n) => [0, 1, 2, 9, 33, 64, 65, 100].map((k) => `spur/${n}/bk/${k}`)), 'spur/1/bk/010', 'spur/1/bk/1x', 'spur/bk/1', 'spur/1/bk');
   // S14: the same for the send returns fx/1..5 (only fx/3 and fx/4 have graph knobs)
   u.push(...[1, 2, 3, 4, 5].flatMap((n) => [0, 1, 8, 9, 10, 32, 33, 64, 65].map((m) => `fx/${n}/bk/${m}`)));
   // 1.15 A2: every mix-tool suffix on every channel kind (positives where the contract has a row, wrong-kind negatives everywhere
@@ -90,7 +90,7 @@ test('1.15 A2: the table holds exactly the 201 tool paths of section 3 (containe
   // strand 5: the 4048 of the 13-channel table held 1178 ins/ rows (the first 8 compressors and EQs, 4 saturators, ...); every ins/ row is now counted
   // by kind in one sum (INS_ZEILEN, pinned per kind above), so the base is taken without them
   const INS_ZEILEN = insZeilen();
-  assert.equal(REGLER.size, 4048 - 1178 + 512 - 432 - 688 + 224 + 712 + 1024 + 128 + 160 + 128 + 64 + 44 + 32 * 3 + 96 * 24 + 8 * 16 + INS_ZEILEN);
+  assert.equal(REGLER.size, 4048 - 1178 + 512 - 432 - 688 + 224 + 712 + 1024 + 128 + 160 + 128 + 64 + 44 + 32 * 3 + 96 * 24 + 8 * 16 + 16 * 64 + INS_ZEILEN);   // + 1024 rows spur/17..32/bk/1..64 (groove machines K5, the core slots 16 -> 32)
   for (const p of soll) assert.equal(muster.test(p), true, `schema takes ${p}`);
 });
 
@@ -158,7 +158,7 @@ test('1.15 A2: tool rows are never "leiser machen" for Cypher (D16, default deny
 test('S5r: <kanal>/bk/<1..64> on the containers and the alias streams, 0..1, default 0.5, everybody may', () => {
   const mit = ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'erz/1', 'erz/2', 'erz/3', 'erz/5', 'erz/6', 'erz/7', 'erz/9', 'erz/10'];
   const bk = [...REGLER.keys()].filter((p) => /\/bk\/\d+$/.test(p));
-  assert.equal(bk.length, (mit.length + 3) * 64 + SPUR_BK_SLOTS * 64 + 16 * 64);   // + fx/3, fx/4, master; + spur/1..16/bk/1..64 (test below); + strom/1..16/bk/1..64
+  assert.equal(bk.length, (mit.length + 3) * 64 + SPUR_BK_SLOTS * 64 + 16 * 64);   // + fx/3, fx/4, master; + spur/1..32/bk/1..64 (test below); + strom/1..16/bk/1..64
   for (const k of ['deck/3', 'deck/4', 'erz/4', 'erz/8', 'bus/1']) assert.equal(REGLER.has(`${k}/bk/1`), false, k);
   assert.equal(kanalVon('master/bk/3'), null);   // the master sum is no channel
   for (const k of mit) assert.equal(kanalVon(`${k}/bk/3`), k);
@@ -180,15 +180,15 @@ test('S14: fx/3/bk/<1..64> and fx/4/bk/<1..64> are global graph knobs of the sen
   assert.equal(machtLeiser('fx/3/bk/1', 0.9, 0.1), false);
 });
 
-test('spur/<slot>/bk/<k>: slots 1..16 x knobs 1..64, linear 0..1, default 0.5, no channel, everybody may (as the core rows)', () => {
+test('spur/<slot>/bk/<k>: slots 1..32 x knobs 1..64, linear 0..1, default 0.5, no channel, everybody may (as the core rows)', () => {
   const spur = [...REGLER.keys()].filter((p) => p.startsWith('spur/') && p.includes('/bk/'));
-  assert.equal(SPUR_BK_SLOTS, 16);
+  assert.equal(SPUR_BK_SLOTS, 32);
   assert.equal(spur.length, SPUR_BK_SLOTS * 64);
   for (let n = 1; n <= SPUR_BK_SLOTS; n++) for (let k = 1; k <= 64; k++) {
     const i = reglerInfo(`spur/${n}/bk/${k}`)!;
     assert.deepEqual([i.einheit, i.min, i.max, i.vorgabe, i.nurHand, i.kanal], ['linear', 0, 1, 0.5, false, null], `spur/${n}/bk/${k}`);
   }
-  for (const p of ['spur/0/bk/1', 'spur/17/bk/1', 'spur/1/bk/0', 'spur/1/bk/65', 'spur/1/bk/01', 'spur/32/bk/1']) assert.equal(REGLER.has(p), false, p);   // negative controls
+  for (const p of ['spur/0/bk/1', 'spur/33/bk/1', 'spur/1/bk/0', 'spur/1/bk/65', 'spur/1/bk/01', 'spur/32/bk/65']) assert.equal(REGLER.has(p), false, p);   // negative controls
   assert.equal(machtLeiser('spur/1/bk/1', 0.9, 0.1), false);
 });
 

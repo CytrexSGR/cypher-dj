@@ -2,10 +2,12 @@
 // Befehl (Rückweg). Kein Server, kein Kern, keine Datei.
 import {
   FADER_MAX, FADER_MIN, HALL_FELDER, HALL_VORGABE, alleInserts, alleRacks, insertVorgabe, insertZeilen, MAX_GRUPPEN, MAX_MAKROS, MAX_RACK, MAX_INS,
-  MAX_RETURNS, MAX_SPUREN, EQ_BAENDER, EQ_MIN, EQ_MAX, eqZeilenWert, FX_NUMMERN, fxZeilenWert, type FxNr, type EqBand,
+  MAX_RETURNS, MAX_SPUREN, insertWertParameter, makroVon, type InsertPoolArt,
+  EQ_BAENDER, EQ_MIN, EQ_MAX, eqZeilenWert, FX_NUMMERN, fxZeilenWert, type FxNr, type EqBand,
   type Projekt, type Spur,
 } from '../../project/model.ts';
 import type { Quelle } from '../../project/history.ts';
+import { KOPF, EQ_BAND_PARAMETER } from '../../public/production/inserts.js';
 
 // --- Gründe → HTTP ----------------------------------------------------------------------------------------------------
 // Die Gründe sind die aus project/commands.ts (Spec 4) plus die des Bereichs; die Seite zeigt für jeden einen Text.
@@ -151,9 +153,34 @@ const REGLER_PFAD = /^spur\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\/(fader|pan|mu
 const FX_PFAD = /^spur\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\/fx\/([123])$/;
 const EQ_PFAD = /^spur\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\/eq\/(tief|mitte|hoch)$/;
 const GRUPPEN_PFAD = /^grp\/([1-9]|1[0-6])\/(fader|pan|mute|solo)$/;
-const SEND_PFAD = /^(?:(spur)\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])|(grp)\/([1-9]|1[0-6]))\/send\/([1-4])$/;
-const RET_PFAD = /^ret\/([1-4])\/(fader|pan|mute|solo)$/;
-const HALL_PFAD = new RegExp(`^ret/([1-4])/hall/(an|${HALL_FELDER.join('|')})$`);
+const SEND_PFAD = /^(?:(spur)\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])|(grp)\/([1-9]|1[0-6]))\/send\/([1-8])$/;
+const RET_PFAD = /^ret\/([1-8])\/(fader|pan|mute|solo)$/;
+const HALL_PFAD = new RegExp(`^ret/([1-8])/hall/(an|${HALL_FELDER.join('|')})$`);
+// Stage 3 slice 1: a controller grip on an insert row ins/<art>/<slot>/<field> of a continuous parameter is written into the project as insert_param_setzen.
+const INS_PFAD = /^ins\/([a-z]+)\/([1-9][0-9]*)\/(.+)$/;
+/** The parameter table entry of an insert row's field when the field is continuous (never the switch `an`, the key `sc`, a switch or a step list). */
+function insertStetig(art: string, feld: string): { min: number; max: number } | null {
+  if (art === 'host' || !(MAX_INS as Record<string, number>)[art]) return null;
+  const q = insertWertParameter(art as InsertPoolArt).find((x) => x.name === feld);
+  return q && q.kurve === 'linear' && !(q as { ganz?: boolean }).ganz ? q : null;
+}
+function insertFeldLabel(art: string, feld: string): string {
+  const band = /^b([1-8])\/(.+)$/.exec(feld);
+  const tabelle = (band ? EQ_BAND_PARAMETER : (KOPF as Record<string, { name: string; label: string }[]>)[art] ?? []) as { name: string; label: string }[];
+  const label = tabelle.find((q) => q.name === (band ? band[2] : feld))?.label ?? feld;
+  return band ? `band ${band[1]} ${label.toLowerCase()}` : label;
+}
+function insertZuBefehl(p: Projekt, m: RegExpExecArray, wert: number): { befehl: Record<string, unknown>; label: string } | null {
+  const q = insertStetig(m[1], m[3]);
+  const x = alleInserts(p).find((i) => i.insert.art === m[1] && i.insert.slot === Number(m[2]));
+  if (!q || !x || !Number.isFinite(wert)) return null;
+  const { strang, insert } = x;
+  if ((strang.automation ?? []).some((l) => (l.ziel as unknown) === `insert.${insert.id}.${m[3]}`) || makroVon(strang, insert.id, m[3])) return null;
+  const w = Math.min(q.max, Math.max(q.min, wert));
+  if (insert.werte[m[3]] === w) return null;
+  const name = x.strangId === 'master' ? 'Master' : (strang as { name?: string }).name ?? x.strangId;
+  return { befehl: { befehl: 'insert_param_setzen', insert_id: insert.id, param: m[3], wert: w }, label: `Controller: ${name} ${insertFeldLabel(m[1], m[3])}` };
+}
 const klemme = (k: keyof typeof FELD, wert: number): number | boolean => (k === 'mute' || k === 'solo' ? wert >= 0.5
   : k === 'fader' ? Math.min(FADER_MAX, Math.max(FADER_MIN, wert)) : Math.min(1, Math.max(-1, wert)));
 export function reglerZuBefehl(p: Projekt, pfad: string, wert: number): { befehl: Record<string, unknown>; label: string } | null {
@@ -162,6 +189,8 @@ export function reglerZuBefehl(p: Projekt, pfad: string, wert: number): { befehl
     const w = Math.min(FADER_MAX, Math.max(FADER_MIN, wert));
     return (p.master?.fader_db ?? 0) === w ? null : { befehl: { befehl: 'master_aendern', fader_db: w }, label: 'Mixer: Master fader' };
   }
+  const im = INS_PFAD.exec(pfad);
+  if (im) return insertZuBefehl(p, im, wert);
   const sm = SEND_PFAD.exec(pfad);                                       // slice 3: the hand moves a send -> send_setzen (label "Mixer: <track> send <return>")
   if (sm) {
     const nr = Number(sm[2] ?? sm[4]);
@@ -226,4 +255,8 @@ export function reglerZuBefehl(p: Projekt, pfad: string, wert: number): { befehl
 export const istSpurRegler = (pfad: string): boolean => REGLER_PFAD.test(pfad);
 export const istMixerRegler = (pfad: string): boolean => REGLER_PFAD.test(pfad) || EQ_PFAD.test(pfad) || FX_PFAD.test(pfad) || GRUPPEN_PFAD.test(pfad) ||
   pfad === 'pm/fader'
-  || SEND_PFAD.test(pfad) || RET_PFAD.test(pfad) || HALL_PFAD.test(pfad);
+  || SEND_PFAD.test(pfad) || RET_PFAD.test(pfad) || HALL_PFAD.test(pfad) || istStetigerInsertRegler(pfad);
+function istStetigerInsertRegler(pfad: string): boolean {
+  const m = INS_PFAD.exec(pfad);
+  return !!m && insertStetig(m[1], m[3]) !== null;
+}

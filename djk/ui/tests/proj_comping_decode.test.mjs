@@ -109,7 +109,7 @@ async function oeffneNurTake(t, extra = (_j, _wav) => {}) {
   return { url, d, slug, wav };
 }
 const warteFertig = async (url) => {
-  for (let i = 0; i < 600; i++) { if ((await takeClip(url))?.dekodiert === 'fertig') return true; await new Promise((r) => setTimeout(r, 25)); }
+  for (let i = 0; i < 4000; i++) { if ((await takeClip(url))?.dekodiert === 'fertig') return true; await new Promise((r) => setTimeout(r, 25)); }
   return false;
 };
 const takeClip = async (url) => (await ruf(url, 'GET', '/proj/aktuell')).j.projekt.spuren[0].takes?.[0]?.clips[0];
@@ -149,7 +149,7 @@ test('GET /welle?sha= serves a take-only sha through the open project (200); a s
 // --- playback reload: only a changed MAIN clip reaches the playback (task 5 round 2) ----------------------------------------------------------
 const wrev = async (url) => (await ruf(url, 'GET', '/proj/aktuell')).j.projekt.wiedergabe_rev;
 const alleFertig = async (url) => {
-  for (let i = 0; i < 800; i++) {
+  for (let i = 0; i < 4000; i++) {   // the cap only bounds a real hang; a decode on one starved core takes far longer than 15 s
     const p = (await ruf(url, 'GET', '/proj/aktuell')).j.projekt;
     const cs = p.spuren[0].clips.concat((p.spuren[0].takes ?? []).flatMap((x) => x.clips));
     if (cs.every((c) => c.dekodiert === 'fertig')) return true;
@@ -176,9 +176,11 @@ test('negative control: a changed main clip does reload the playback', async (t)
     j.spuren[0].clips = [clipJ('c30', SHAS8[0], 0, 4, w)];
     delete j.spuren[0].takes;
   });
-  assert.equal((await ruf(url, 'POST', '/proj/oeffnen', { slug })).code, 200);
-  const vor = await wrev(url);
+  // The baseline is the number in the answer of the open itself: a later GET can run after a decode on a starved machine and miss the rise.
+  const o = await ruf(url, 'POST', '/proj/oeffnen', { slug });
+  assert.equal(o.code, 200);
+  const vor = o.j.projekt.wiedergabe_rev;
   assert.ok(await alleFertig(url), 'main clip decoded');
-  await new Promise((r) => setTimeout(r, 300));
+  for (let i = 0; i < 4000 && !((await wrev(url)) > vor); i++) await new Promise((r) => setTimeout(r, 25));
   assert.ok(await wrev(url) > vor, 'wiedergabe_rev rose');
 });

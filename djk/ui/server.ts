@@ -417,6 +417,8 @@ export class Oberflaeche {
   private setzeGraphenGeladen(...a: Parameters<typeof GF.setzeGraphenGeladen>) { return GF.setzeGraphenGeladen.call(this, ...a); }
   private graphLaden(...a: Parameters<typeof GF.graphLaden>) { return GF.graphLaden.call(this, ...a); }
   private graphSetzen(...a: Parameters<typeof GF.graphSetzen>) { return GF.graphSetzen.call(this, ...a); }
+  private graphPlaetze(...a: Parameters<typeof GF.graphPlaetze>) { return GF.graphPlaetze.call(this, ...a); }
+  private graphPlatzSetzen(...a: Parameters<typeof GF.graphPlatzSetzen>) { return GF.graphPlatzSetzen.call(this, ...a); }
   private stromSpurDa(...a: Parameters<typeof GF.stromSpurDa>) { return GF.stromSpurDa.call(this, ...a); }
   private bkInsertVonStrom(...a: Parameters<typeof GF.bkInsertVonStrom>) { return GF.bkInsertVonStrom.call(this, ...a); }
   private graphAlsInsert(...a: Parameters<typeof GF.graphAlsInsert>) { return GF.graphAlsInsert.call(this, ...a); }
@@ -632,7 +634,8 @@ export class Oberflaeche {
     const beat = u?.beat ?? 0, bestand = leseBestand(this.opt.bestand);
     const decks = OFFENE_DECKS.map((n) => {
       const z = this.stand.decks[String(n)] as Record<string, unknown> | undefined;
-      if (!z) return { deck: n, status: 0 };
+      // an empty deck still says whether its channel is closed: the hand loads only onto a deck that reads `offen: false` (tool weiter)
+      if (!z) return { deck: n, status: 0, offen: kanalOffen(this.stand.regler, pultContainerPfad[n - 1]) };
       const st = this.deckStand(n), e = bestand.find((x) => x.material_id === z.material_id);
       const l = st ? this.loopVon(st) : null;
       const rel = Number(z.quell_beat) - (st?.eins ?? 0);

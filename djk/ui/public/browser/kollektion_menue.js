@@ -3,7 +3,8 @@
 import { menuePunkte } from '../collections.js';
 import { oeffneMenue } from '../production/context_menu.js';
 
-const gleich = (a, b) => a.art === b.art && (a.art === 'sample' ? a.sha === b.sha : a.art === 'preset' ? a.id === b.id : a.geraet === b.geraet);
+const gleich = (a, b) => a.art === b.art
+  && (a.art === 'sample' ? a.sha === b.sha : a.art === 'preset' ? a.id === b.id : a.art === 'box' ? a.slug === b.slug : a.geraet === b.geraet);
 
 export async function zeigeKollektionsMenue(host, posten, x, y, opt = {}) {
   const menue = opt.menue ?? oeffneMenue;

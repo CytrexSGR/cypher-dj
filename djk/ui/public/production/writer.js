@@ -15,6 +15,7 @@
 export const WIEDERHOLUNGEN = 3, WIEDERHOLE_PAUSE_MS = 80;
 export function neuerSchreiber({ holeJson, beiProjekt, beiFehler, beiVerworfen = () => {}, beiFremdeRev = () => {}, beiWiederhole = async () => {} }) {
   let slug = null, rev = null, unterwegs = false, gesendet = null;
+  let letzterFehler = null;   // the answer of the last refused write ({status, j}), null after an accepted one: a view that got `false` reads the reason here
   let vorlaeufig = [];       // events taken for ours while the request is in flight: [slug, rev]
   let leerWartende = [];     // resolvers of leerWarten()
   let eingereiht = 0, erledigt = 0, bisWartende = [];   // counters for bisHier(): requests queued so far / finished so far
@@ -48,6 +49,7 @@ export function neuerSchreiber({ holeJson, beiProjekt, beiFehler, beiVerworfen =
       gesendet = koerper.rev;
       try { r = await holeJson(a.kurzProjekt && a.weg === '/proj/aendern' ? '/proj/aendern?antwort=kurz' : a.weg, koerper); } catch (e) { r = { status: 0, j: { fehler: 'netz', text: e.message } }; }
       gesendet = null;
+      letzterFehler = r.status === 200 ? null : r;
       const offen = vorlaeufig; vorlaeufig = [];
       const bestaetigt = r.status === 200 && r.j && typeof r.j.rev === 'number' ? r.j.rev : null;
       for (const [vs, vr] of offen) if (vr !== bestaetigt) beiFremdeRev(vs, vr);
@@ -86,6 +88,7 @@ export function neuerSchreiber({ holeJson, beiProjekt, beiFehler, beiVerworfen =
   return {
     get rev() { return rev; },
     get slug() { return slug; },
+    get letzterFehler() { return letzterFehler; },
     istEigeneRev: (fremdSlug, neueRev) => {
       const moeglich = gesendet !== null && fremdSlug === slug && slug !== null && neueRev === gesendet + 1;
       if (moeglich) vorlaeufig.push([fremdSlug, neueRev]);

@@ -81,6 +81,21 @@ export function huellkurvePruefung(x: unknown, clip: ClipArt, spur: SpurArt | nu
   }
   return hkPunktePruefung(x.punkte, x.ziel);
 }
+// The lock lanes of a machine cell (groove machines spec 3.3): absolute knob positions 0..1 on geraet.k<n>, one pass long and always linked, so no other
+// target, no loop_beats and no unlinked lane. Run after huellkurvenPruefung (it checked the shape). Arrangement clip envelopes stay relative.
+export function mzBahnenPruefung(x: unknown): Fund {
+  if (!Array.isArray(x)) return null;
+  for (const h of x as Huellkurve[]) {
+    if (typeof h.ziel !== 'string' || !h.ziel.startsWith('geraet.'))
+      return fund('huellkurve_ziel', `${String(h.ziel)}: a machine cell takes lock lanes (geraet.k1..k64) only`);
+    if ('verknuepft' in h || 'loop_beats' in h)
+      return fund('argument_ungueltig', `${h.ziel}: a lock lane of a machine cell is always linked and has no loop_beats`);
+    for (const [i, q] of h.punkte.entries()) {
+      if (q.wert < 0 || q.wert > 1) return fund('punkte_ungueltig', `${h.ziel}: punkte[${i}].wert ${q.wert}: a lock lane is an absolute knob position, 0..1`);
+    }
+  }
+  return null;
+}
 export function huellkurvenPruefung(x: unknown, clip: ClipArt, spur: SpurArt | null): Fund {
   if (!Array.isArray(x) || x.length < 1) return fund('argument_ungueltig', 'huellkurven: non-empty list expected (absent when none)');
   const ziele = new Set<unknown>();

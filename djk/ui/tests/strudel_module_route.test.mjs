@@ -6,7 +6,7 @@ import { belegeTestInstanz } from './support/instance.mjs';
 import { echterServer, hol } from './support/echter_server.mjs';
 
 belegeTestInstanz();
-const T = { timeout: 60000 };
+const T = { timeout: 300_000 };   // bounds a real hang only: under one starved core a single test of this file takes 25 s
 const stromSpuren = (p) => p.spuren.filter((s) => s.art === 'strom');
 
 test('kein_liveprojekt without a project and with a production project; nothing is written', T, async (t) => {
@@ -74,6 +74,22 @@ test('GET /strudel is unchanged: it reads the stream folder and needs no project
   const { url } = await echterServer(t, 'sm6', 10);
   const r = await hol(`${url}/strudel`);
   assert.equal(r.status, 200);
-  assert.deepEqual(await r.json(), { text: '', von: null, zeit: null, bezeichnung: null, status: null, autonom: true });
+  assert.deepEqual(await r.json(), { text: '', von: null, zeit: null, bezeichnung: null, status: null, autonom: true, ziel: null });
   assert.equal((await hol(`${url}/strudel?strom=4`)).status, 400);
+});
+
+test('GET /strudel answers ziel from the heartbeat of the stream folder, null without it; the old fields stay', T, async (t) => {
+  const { url, muster } = await echterServer(t, 'sm5', 10);
+  let j = await (await hol(`${url}/strudel?strom=1`)).json();
+  assert.equal(j.ziel, null);
+  assert.ok('text' in j && 'von' in j && 'status' in j && 'autonom' in j, JSON.stringify(j));
+  fs.mkdirSync(muster, { recursive: true });
+  fs.writeFileSync(`${muster}/lebt.json`, JSON.stringify({ zeit: Date.now(), strom: 1, ziel: 'kit:battery' }));
+  j = await (await hol(`${url}/strudel?strom=1`)).json();
+  assert.equal(j.ziel, 'kit:battery');
+  assert.ok('text' in j && 'von' in j && 'status' in j && 'autonom' in j);
+  assert.equal((await (await hol(`${url}/strudel?strom=2`)).json()).ziel, null, 'another stream folder has no heartbeat');
+  // a stream process that died must not keep naming its kit: the same 6 s rule as the "no generator" hint
+  fs.writeFileSync(`${muster}/lebt.json`, JSON.stringify({ zeit: Date.now() - 30000, strom: 1, ziel: 'kit:battery' }));
+  assert.equal((await (await hol(`${url}/strudel?strom=1`)).json()).ziel, null, 'a stale heartbeat names no target');
 });

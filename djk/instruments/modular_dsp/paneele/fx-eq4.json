@@ -1,0 +1,173 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-eq4"
+ },
+ "title": "Cypher EQ 4",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "low",
+    "lowmid",
+    "highmid",
+    "high"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "low",
+   "title": "LOW",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "low_f",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "low_g",
+     "type": "knob",
+     "label": "Gain",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "low_q",
+     "type": "knob",
+     "label": "Q",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "einheitlos": true,
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "lowmid",
+   "title": "LOW MID",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "lowmid_f",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "lowmid_g",
+     "type": "knob",
+     "label": "Gain",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "lowmid_q",
+     "type": "knob",
+     "label": "Q",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "raw",
+     "einheitlos": true,
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "highmid",
+   "title": "HIGH MID",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "highmid_f",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "highmid_g",
+     "type": "knob",
+     "label": "Gain",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "highmid_q",
+     "type": "knob",
+     "label": "Q",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "raw",
+     "einheitlos": true,
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "high",
+   "title": "HIGH",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "high_f",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "high_g",
+     "type": "knob",
+     "label": "Gain",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "high_q",
+     "type": "knob",
+     "label": "Q",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "raw",
+     "einheitlos": true,
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

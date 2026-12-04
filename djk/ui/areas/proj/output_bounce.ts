@@ -236,7 +236,7 @@ async function tappe(ag: Ausgabe, z: ResamplePlan): Promise<{ datei: string; ken
     id = ag.ctx.sende('/k/arr/abgriff', { quelle: ag.ctx.quelle(), art: z.art, nr: z.nr, punkt: z.punkt === 'pre' ? 0 : 1, von_beat: z.von,
       bis_beat: z.bis, kennung });
     ag.abbruch.set(id, '');
-    const q = await ag.ctx.warteQuittung(id);
+    const q = await ag.ctx.warteQuittung(id, undefined, false, 4000);   // 4 s: the default 400 ms reported a loaded core as not answering
     if (q === null) fehl('kein_kernstand', 'no answer from the core to /k/arr/abgriff');
     if (q.status === 6 || q.status === 7) abgriffAbgelehnt(q.grund);
     const e = await ende.versprechen;

@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "name": "Harmonizer / H910 detune",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-harmonizer",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.59,
+  "knob3": 0.1875,
+  "knob4": 0.3368,
+  "knob5": 0.1667,
+  "knob6": 0.5
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "simple",
+  "charakter": [
+   "metallic",
+   "thin",
+   "wide"
+  ],
+  "genre": [
+   "electro",
+   "breaks"
+  ],
+  "einsatz": [
+   "intro",
+   "transition"
+  ],
+  "energie": 2,
+  "text": "Zero interval with +18 cent fine, 25 ms window, 12 ms delay, feedback 10 %, mix 50 %; the glassy slap of the first harmonizers."
+ },
+ "tags": [
+  "fx-harmonizer"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-02).",
+ "angelegt": "2026-12-02T00:00:00.000Z",
+ "geaendert": "2026-12-02T00:00:00.000Z"
+}

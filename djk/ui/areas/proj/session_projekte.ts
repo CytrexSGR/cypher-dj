@@ -2,6 +2,7 @@ import { AblageFehler } from '../../project/storage.ts';
 import { type Projekt, TEMPO_MAX, TEMPO_MIN, platzVonGruppe } from '../../project/model.ts';
 import type { Quelle } from './core_path.ts';
 import { SLOTS, type Slot, modulAmPlatz } from '../../project/live.ts';
+import { MIGRATION_LABEL, maschinenMigration } from '../../project/machine_migration.ts';
 import { kanalOffen } from '../../hand_operation.ts';
 import { pultContainerPfad } from '../../../contract/pult.ts';
 import { type Antwort, LIVE_SLUG, ProjFehler, liveSlotAntwort } from './session_helpers.ts';
@@ -32,9 +33,11 @@ export function oeffnen(this: ProjSitzung, slug: unknown, quelle: Quelle, bestae
     return this.oeffnetGerade(() => this.oeffneIntern(slug as string, quelle));
   }).then(async (r) => {
     if (r.code !== 200 || !this.liveFaderLauf) return r;
-    const fader = await this.liveFaderErgebnis();
-    if (fader.angehoben.length === 0 && fader.gemeldet.length === 0) return r;
-    return { code: 200, j: { ...r.j as object, ...(fader.angehoben.length ? { projekt: this.offen?.projekt } : {}), fader } };
+    const { maschinen, ...fader } = await this.liveFaderErgebnis();
+    if (fader.angehoben.length === 0 && fader.gemeldet.length === 0) {
+      return maschinen ? { code: 200, j: { ...r.j as object, projekt: this.offen?.projekt } } : r;
+    }
+    return { code: 200, j: { ...r.j as object, ...(fader.angehoben.length || maschinen ? { projekt: this.offen?.projekt } : {}), fader } };
   });
 }
 
@@ -92,15 +95,17 @@ export async function liveOeffnen(this: ProjSitzung, quelle: Quelle, bestaetigt 
   const r = await this.liveOeffnenOhneTempo(quelle, bestaetigt, nurWennLeer);
   if (r.code === 200) {
     await this.liveTempo(quelle);
-    const fader = await this.liveFaderErgebnis();
-    if (fader.angehoben.length > 0 || fader.gemeldet.length > 0) return { code: 200, j: { ...r.j as object, fader } };
+    const { maschinen, ...fader } = await this.liveFaderErgebnis();
+    const neu = maschinen ? { projekt: this.offen?.projekt } : {};   // the machines were migrated on this open: the page gets the project as it is now
+    if (fader.angehoben.length > 0 || fader.gemeldet.length > 0) return { code: 200, j: { ...r.j as object, ...neu, fader } };
+    if (maschinen) return { code: 200, j: { ...r.j as object, ...neu } };
   }
   return r;
 }
 
 // The result of the module fader migration for the open that just happened (started by oeffneIntern); a call on the open container runs it again,
 // so a slot that was only reported (channel open, or unknown) is raised as soon as its channel is closed and known.
-export async function liveFaderErgebnis(this: ProjSitzung): Promise<{ angehoben: string[]; gemeldet: string[] }> {
+export async function liveFaderErgebnis(this: ProjSitzung): Promise<{ angehoben: string[]; gemeldet: string[]; maschinen?: boolean }> {
   const lauf = this.liveFaderLauf;
   this.liveFaderLauf = null;
   return lauf ? lauf : this.liveModulFader();
@@ -188,6 +193,26 @@ export async function liveModulFaderLauf(this: ProjSitzung, modus: 'oeffnen' | '
     }
   }
   return aus;
+}
+
+// Old RB-338 machines of the live container (machine_migration.ts): ONE undo step, chained on the fader migrations. A refusal is logged once and never
+// fails the open (the machine plays as before). Answers whether the project changed.
+export function liveMaschinenMigration(this: ProjSitzung): Promise<boolean> {
+  const lauf = this.liveFaderKette.then(async () => {
+    const o = this.offen;
+    if (!o?.projekt.live) return false;
+    try {
+      const befehle = maschinenMigration(o.projekt);
+      if (befehle.length === 0) return false;
+      await this.aendern({ rev: o.projekt.rev, label: MIGRATION_LABEL, befehle }, 'andreas');
+      return true;
+    } catch (e) {
+      this.ctx.log({ typ: 'maschine_migration_abgelehnt', fehler: (e as Error).message });
+      return false;
+    }
+  });
+  this.liveFaderKette = lauf.catch(() => undefined);
+  return lauf;
 }
 
 // The live container follows the core tempo (display and render length only: the project says 120, the core plays 128). Only while no deck plays,
@@ -293,7 +318,9 @@ export async function oeffneIntern(this: ProjSitzung, slug: string, quelle: Quel
     this.offen = { slug, projekt, verlauf: o.verlauf, merk, vorhoeren: new Map() };
   this.liveFaderWartend.clear(); this.liveFaderGemeldet.clear();
   // every open of the live project (queued behind this job)
-  this.liveFaderLauf = projekt.live ? Promise.resolve().then(() => this.liveModulFader('oeffnen')) : null;
+  // then the machines (old one-unit RB-338 machines get their second unit and strips); the open answers after both
+  this.liveFaderLauf = projekt.live ? Promise.resolve().then(() => this.liveModulFader('oeffnen'))
+    .then(async (f) => ((await liveMaschinenMigration.call(this)) ? { ...f, maschinen: true } : f)) : null;
   this.meldeStand(this.offen);               // 1.8 S3 (D13): the core follows the opened project (tracks of the one before are disarmed)
   this.meldeEinsammeln(this.offen);
   this.hosts.abgleich(projekt);              // plan 1.11 task 7: the hosts start in the background; open never waits for one

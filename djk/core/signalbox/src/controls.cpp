@@ -339,9 +339,9 @@ ReglerTabelle::ReglerTabelle() {
     std::snprintf(p, sizeof p, "master/bk/%d", nr);
     neu(p, -1, Rolle::bk_regler, 0, 1, 0.5f, 0, false, false, false, false, linear(0, 1));
   }
-  // Production plan task 8: spur/<slot>/bk/<k>, slot 1..SPUR_BK_SLOTS (16), k 1..64, a transient override of a Baukasten knob (the Arrangement holds the written flag and clears it with every playback build, D11).
+  // Production plan task 8: spur/<slot>/bk/<k>, slot 1..SPUR_BK_SLOTS_VORN (16; slots 17..32 follow at the very end of the table, groove machines K5), k 1..64, a transient override of a Baukasten knob (the Arrangement holds the written flag and clears it with every playback build, D11).
   // Appended at the very end, slot-major: no index moves. Everybody may write (like the other graph knobs). Not stored in the state file (core_state.cpp).
-  for (int slot = 1; slot <= SPUR_BK_SLOTS; slot++)
+  for (int slot = 1; slot <= SPUR_BK_SLOTS_VORN; slot++)
     for (int nr = 1; nr <= SPUR_BK_KNOEPFE; nr++) {
       std::snprintf(p, sizeof p, "spur/%d/bk/%d", slot, nr);
       neu(p, -1, Rolle::spur_bk, 0, 1, 0.5f, 0, false, false, false, false, linear(0, 1));
@@ -457,6 +457,19 @@ ReglerTabelle::ReglerTabelle() {
     sk("mix", Rolle::strom_komp_mix, 0, 1, 1, MS(10), false, linear(0, 1));
     sk("sc", Rolle::strom_komp_sc, 0, 16, 0, 0, true, stufen(0, 16));
   }
+  // Groove machines K4: the fill switch of each DJ place, appended at the very end: no index moves. Global rows (channel -1), a switch like ret/<r>/mute, default off, everybody may write. Not stored in the
+  // state file and not restored (core_state.cpp): a restart never starts in a fill.
+  for (int platz = 1; platz <= MASCHINE_PLAETZE; platz++) {
+    std::snprintf(p, sizeof p, "maschine/%d/fill", platz);
+    neu(p, -1, Rolle::maschine_fill, 0, 1, 0, 0, false, false, true, true, K_SCHALTER);
+  }
+  // Groove machines K5: spur/17..32/bk/1..64, the live override rows of the bk slots 17..32 (ARR_BK_MAX 16 -> 32). Slot-major like slots 1..16 above, appended at the very end: no index moves.
+  // Same flags as slots 1..16; not stored in the state file (core_state.cpp).
+  for (int slot = SPUR_BK_SLOTS_VORN + 1; slot <= SPUR_BK_SLOTS; slot++)
+    for (int nr = 1; nr <= SPUR_BK_KNOEPFE; nr++) {
+      std::snprintf(p, sizeof p, "spur/%d/bk/%d", slot, nr);
+      neu(p, -1, Rolle::spur_bk, 0, 1, 0.5f, 0, false, false, false, false, linear(0, 1));
+    }
   for (int i = 0; i < n_; i++) sortiert_[i] = static_cast<int16_t>(i);
   std::sort(sortiert_, sortiert_ + n_, [&](int16_t a, int16_t b) { return std::strcmp(def_[a].pfad, def_[b].pfad) < 0; });
 }

@@ -10,7 +10,7 @@
 // Stand Slice 6 (S2-Integration): vollständig. Dazu Transport, Tempo-Regel, Rückweg der Hand, KI-Stopp, KI-Maske (immer spur/0) und der Neustart des Kerns.
 import fs from 'node:fs';
 import path from 'node:path';
-import { Projekte, projektWurzelVorgabe, setzeVorgabenQuelle } from '../../project/storage.ts';
+import { Projekte, projektWurzelVorgabe, setzeVorgabenQuelle, type ProjektEintrag } from '../../project/storage.ts';
 import { type AnalyseEintrag, type AnalyseEnde, AnalyseListe, type Anforderung, type Wunsch } from './analysis.ts';
 import { type DekodiertZustand, type Projekt, sucheSpur } from '../../project/model.ts';
 import { type AufnahmeZiel, AutoAufnahme } from './recording_auto.ts';
@@ -52,7 +52,7 @@ import { vorgabenVon } from '../../graphs.ts';
 import { takteProLive } from '../../project/taktart_live.ts';
 import {
   AUTO_PUNKTE_VORGABE, type Antwort, type AusgabeLauf, type Hinweis, type Koerper, MARKER_VORGABE, type Offen, ProjFehler,
-  type ProjOptionen, REV_JETZT, RUECKWEG_MS, TRANSIENTEN_VORGABE, bkGraphenFehlen, graphArt, steckfeldLookup,
+  type ProjOptionen, REV_JETZT, RUECKWEG_MS, TRANSIENTEN_VORGABE, bkGraphenFehlen, graphArt, graphKnotenLookup, rastend, steckfeldLookup,
 } from './session_helpers.ts';
 import {
   fremderLauf, kanalBelegtGesehen, kanalOffenGesehen, kanalZuUndBekannt, kopie, liveFaderErgebnis, liveFaderFaellig, liveModulFader,
@@ -146,7 +146,8 @@ export class ProjSitzung {
   private liveFaderKette: Promise<unknown> = Promise.resolve();   // the module fader migrations run one after the other
   private readonly liveFaderWartend = new Set<string>();   // module groups at -200 that wait for a closed channel and a stopped live playback
   private readonly liveFaderGemeldet = new Set<string>();   // groups whose refused raise was logged (one entry each)
-  private liveFaderLauf: Promise<{ angehoben: string[]; gemeldet: string[] }> | null = null;   // the run that the last open of the live project started
+  // the run that the last open of the live project started (fader migration, then the machines)
+  private liveFaderLauf: Promise<{ angehoben: string[]; gemeldet: string[]; maschinen?: boolean }> | null = null;
   readonly instrumente: InstrumentWirte;                         // plan 1.11 task 17: the foreign instrument hosts (plugin tracks)
   private readonly laneSpieler: PluginLanenSpieler;               // plan strand 2 slice 1: plugin parameter lanes to the hosts
   private readonly reglerWeiter: ReglerWeiterleitung;             // plan strand 2 slice 2: knob rows plug/<h>/k<m> to the plugin parameters
@@ -156,6 +157,9 @@ export class ProjSitzung {
   private hostBelegt = new Map<number, string>();
   private readonly hostFreiMs = new Map<number, number>();
   private readonly hostFreiLatenz = new Map<number, number>();   // samples of the stage that last left a slot
+  // kern warnings of the last load per track number (modulation_abgelehnt: the kern played the graph file without the track's list);
+  // GET /proj/aktuell `warnung`
+  private ladeWarnungen = new Map<number, { grund: string; text: string }>();
   private readonly hostVorab = new Map<number, { zwischen: number | null; konflikt: number[]; eintritt: number[]; geraeumt: number[];
     span: Map<number, number> }>();
 
@@ -428,7 +432,7 @@ export class ProjSitzung {
   liveOeffnen(quelle: Quelle, bestaetigt = false, nurWennLeer = false): Promise<Antwort> {
     return liveOeffnen.call(this, quelle, bestaetigt, nurWennLeer);
   }
-  private liveFaderErgebnis(): Promise<{ angehoben: string[]; gemeldet: string[] }> { return liveFaderErgebnis.call(this); }
+  private liveFaderErgebnis(): Promise<{ angehoben: string[]; gemeldet: string[]; maschinen?: boolean }> { return liveFaderErgebnis.call(this); }
   private kanalOffenGesehen(kanal: string): boolean { return kanalOffenGesehen.call(this, kanal); }
   private kanalBelegtGesehen(kanal: string): boolean { return kanalBelegtGesehen.call(this, kanal); }
   private liveModulFader(modus: 'oeffnen' | 'wartend' = 'wartend'): Promise<{ angehoben: string[]; gemeldet: string[] }> {
@@ -634,6 +638,12 @@ export class ProjSitzung {
     const o = this.offen;
     return o && o.slug === slug ? o.projekt : this.projekte.lies(slug);
   }
+  // Machine routes (S6.7): the project store seen from outside a session. None of these opens a project.
+  projektOrdner(slug: string): string { return path.resolve(this.projekte.wurzelPfad, slug); }
+  projektListe(): ProjektEintrag[] { return this.projekte.liste(); }
+  // a new, empty workbench module folder (not opened); the caller fills it with speichereProjekt
+  legeModul(name: string): { slug: string; projekt: Projekt } { return this.projekte.lege(name, { werkbank: true }); }
+  speichereProjekt(slug: string, projekt: Projekt): void { this.projekte.speichere(slug, projekt); }
   hoereBk(spurId: string, werte: Readonly<Record<string, number>>, quelle: Quelle, faderDb?: number): Promise<void> {
     return hoereBk.call(this, spurId, werte, quelle, faderDb);
   }
@@ -750,7 +760,7 @@ export class ProjSitzung {
 }
 // for the classes split out of ProjSitzung (session_device.ts, session_sources.ts)
 export type { Hinweis, Koerper, Offen };
-export { graphArt, steckfeldLookup };
+export { graphArt, graphKnotenLookup, rastend, steckfeldLookup };
 export {
   AUTO_PUNKTE_VORGABE, MARKER_VORGABE, ProjFehler, REV_JETZT, RUECKWEG_MS, TRANSIENTEN_MAX, TRANSIENTEN_VORGABE, bkGraphenFehlen, hkKurz,
   midiLage,

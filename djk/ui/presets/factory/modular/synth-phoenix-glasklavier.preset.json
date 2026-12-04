@@ -1,0 +1,51 @@
+{
+ "schema": 1,
+ "name": "Glass Keys",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "synth-phoenix",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 0.625,
+  "knob3": 0.15,
+  "knob4": 0.65,
+  "knob5": 0.66667,
+  "knob6": 0.16714,
+  "knob7": 0.77127,
+  "knob8": 0.5,
+  "knob9": 0.66667,
+  "knob10": 1.0,
+  "knob11": 0.0,
+  "knob12": 0.58197,
+  "knob13": 0.5,
+  "knob14": 0.0,
+  "knob15": 0.33333,
+  "knob16": 0.5
+ },
+ "beschreibung": {
+  "art": "keys",
+  "unterart": "electric_piano",
+  "charakter": [
+   "bright",
+   "soft",
+   "smooth"
+  ],
+  "genre": [
+   "house",
+   "deep_house"
+  ],
+  "einsatz": [
+   "build",
+   "drop"
+  ],
+  "energie": 2,
+  "text": "An electric piano taken apart and put together at half speed, a little brighter; the tone shimmers slowly while a key is held."
+ },
+ "tags": [
+  "synth-phoenix",
+  "resynthesis"
+ ],
+ "notiz": "Factory sounds of Phoenix: the held A2 of our own synth-poly, juno-pad, fm-epiano and hartsync-pad graphs (phoenix/*.phx).",
+ "angelegt": "2026-12-04T00:00:00.000Z",
+ "geaendert": "2026-12-04T00:00:00.000Z"
+}

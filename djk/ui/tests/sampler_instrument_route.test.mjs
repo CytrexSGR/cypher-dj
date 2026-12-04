@@ -48,8 +48,8 @@ async function aufbau(t) {
 
 test('the routes of the instrument part', () => {
   const r = instrumentRouten({ log() {}, quelle: () => 'andreas', kiGestoppt: () => false }, { sitzung: {}, zugang: {}, loops: '', module: '' });
-  assert.deepEqual(r.map((x) => `${x.methode} ${x.pfad}`), ['POST /sampler/instrument', 'GET /sampler/instrument/lauf', 'GET /sampler/instrumente', 'POST /sampler/instrument/spur', 'POST /sampler/instrument/loeschen']);
-  assert.deepEqual(r.map((x) => x.schutz), ['fremdePost', 'offen', 'offen', 'fremdePost', 'fremdePost']);
+  assert.deepEqual(r.map((x) => `${x.methode} ${x.pfad}`), ['POST /sampler/instrument', 'GET /sampler/instrument/lauf', 'GET /sampler/instrumente', 'POST /sampler/instrument/sfz', 'POST /sampler/instrument/sfz/export', 'POST /sampler/instrument/blenden', 'POST /sampler/instrument/spur', 'POST /sampler/instrument/loeschen']);
+  assert.deepEqual(r.map((x) => x.schutz), ['fremdePost', 'offen', 'offen', 'fremdePost', 'fremdePost', 'fremdePost', 'fremdePost', 'fremdePost']);
 });
 
 test('GET /sampler/dateien: the instrument field of a folder that reads as an instrument', async (t) => {
@@ -210,4 +210,75 @@ test('a second build at the same time answers laeuft_schon and the progress name
   assert.deepEqual([zweite.code, zweite.j.fehler], [409, 'laeuft_schon']);
   assert.deepEqual((await ruf(z.url, 'GET', '/sampler/instrument/lauf')).j, { laeuft: false, name: '', fertig: 0, von: 0 });
   assert.equal((await ruf(z.url, 'GET', '/sampler/instrumente')).j.instrumente.length, 1);
+});
+
+test('stage 2c values: default off is the old graph, a build carries them, the change route validates and rewrites the graph', async (t) => {
+  const z = await aufbau(t);
+  const smp = (id) => JSON.parse(fs.readFileSync(path.join(z.d.bk, `ins-${id}.json`), 'utf8')).knoten.find((k) => k.id === 'smp');
+  // default: no stage 2c field in the graph, none in the row
+  const a = await ruf(z.url, 'POST', '/sampler/instrument', { wurzel: 'Lib', ordner: 'Piano', name: 'Plain' });
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  for (const k of ['taste_blende', 'vel_blende', 'frei_halte']) assert.equal(k in smp(a.j.instrument.id), false);
+  assert.equal('blenden' in a.j.instrument, false);
+  // refusals before anything is built
+  for (const bad of [{ taste_blende: 25 }, { taste_blende: -1 }, { taste_blende: 1.5 }, { vel_blende: 128 }, { frei_halte: 61 }, { frei_halte: 'x' }, { vel_blende: null }]) {
+    const r = await ruf(z.url, 'POST', '/sampler/instrument', { wurzel: 'Lib', ordner: 'Piano', name: 'Bad', ...bad });
+    assert.equal(r.code, 400, JSON.stringify([bad, r.j]));
+    assert.equal(r.j.fehler, 'argument_ungueltig');
+  }
+  assert.equal((await ruf(z.url, 'GET', '/sampler/instrumente')).j.instrumente.length, 1);
+  // a build with values
+  const b = await ruf(z.url, 'POST', '/sampler/instrument', { wurzel: 'Lib', ordner: 'Piano', name: 'Soft', taste_blende: 4, vel_blende: 20, frei_halte: 2.5 });
+  assert.equal(b.code, 200, JSON.stringify(b.j));
+  assert.deepEqual(b.j.instrument.blenden, { taste_blende: 4, vel_blende: 20, frei_halte: 2.5 });
+  const sb = smp(b.j.instrument.id);
+  assert.deepEqual([sb.taste_blende, sb.vel_blende, sb.frei_halte], [4, 20, 2.5]);
+  // the change route: partial update keeps the rest; all zero removes the fields again
+  const id = a.j.instrument.id;
+  let r = await ruf(z.url, 'POST', '/sampler/instrument/blenden', { id, vel_blende: 30 });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.deepEqual(r.j.instrument.blenden, { taste_blende: 0, vel_blende: 30, frei_halte: 0 });
+  assert.deepEqual([smp(id).taste_blende, smp(id).vel_blende, smp(id).frei_halte], [0, 30, 0]);
+  r = await ruf(z.url, 'POST', '/sampler/instrument/blenden', { id, taste_blende: 7 });
+  assert.deepEqual(r.j.instrument.blenden, { taste_blende: 7, vel_blende: 30, frei_halte: 0 });
+  assert.equal((await ruf(z.url, 'GET', '/sampler/instrumente')).j.instrumente.find((x) => x.id === id).blenden.taste_blende, 7);
+  r = await ruf(z.url, 'POST', '/sampler/instrument/blenden', { id, taste_blende: 0, vel_blende: 0, frei_halte: 0 });
+  assert.equal(r.code, 200);
+  assert.equal('blenden' in r.j.instrument, false);
+  assert.equal('taste_blende' in smp(id), false);
+  // refusals
+  assert.equal((await ruf(z.url, 'POST', '/sampler/instrument/blenden', { id, taste_blende: 99 })).code, 400);
+  assert.equal((await ruf(z.url, 'POST', '/sampler/instrument/blenden', { id })).code, 400);
+  assert.equal((await ruf(z.url, 'POST', '/sampler/instrument/blenden', { id, name: 'x', vel_blende: 1 })).code, 400);
+  r = await ruf(z.url, 'POST', '/sampler/instrument/blenden', { id: 'gibt-es-nicht', vel_blende: 1 });
+  assert.deepEqual([r.code, r.j.fehler], [404, 'instrument_unbekannt']);
+});
+
+test('a blend change reaches a track that plays the instrument: the playback is loaded again, no history step; an unused instrument is only written', async (t) => {
+  const z = await aufbau(t);
+  await z.oeffne('Mod', 128);
+  const sitz = z.o.proj.sitzung;
+  let zahl = 0;
+  sitz.ladeLiveNeuFrei = async () => { zahl++; return true; };
+  const a = await ruf(z.url, 'POST', '/sampler/instrument', { wurzel: 'Lib', ordner: 'Piano', name: 'Spielt', spur: true });
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  const id = a.j.instrument.id;
+  const rev = (await z.projekt()).rev;
+  const b = await ruf(z.url, 'POST', '/sampler/instrument/blenden', { id, taste_blende: 5 });
+  assert.equal(b.code, 200, JSON.stringify(b.j));
+  assert.deepEqual([b.j.neu_geladen, zahl], [true, 1]);
+  assert.equal((await z.projekt()).rev, rev, 'no history step');
+  // an instrument no track plays: written, not reloaded
+  const c = await ruf(z.url, 'POST', '/sampler/instrument', { wurzel: 'Lib', ordner: 'Piano', name: 'Frei' });
+  const d = await ruf(z.url, 'POST', '/sampler/instrument/blenden', { id: c.j.instrument.id, vel_blende: 9 });
+  assert.deepEqual([d.code, d.j.neu_geladen, zahl], [200, false, 1]);
+  // a failing reload: the values are stored, the answer says so
+  sitz.ladeLiveNeuFrei = async () => { throw new Error('the core said no'); };
+  const e = await ruf(z.url, 'POST', '/sampler/instrument/blenden', { id, vel_blende: 7 });
+  assert.deepEqual([e.code, e.j.neu_geladen, e.j.instrument.blenden.vel_blende], [200, false, 7]);
+  assert.ok(typeof e.j.neu_laden_fehler === 'string' && e.j.neu_laden_fehler.length > 5);
+  // a load that a freeze defers
+  sitz.ladeLiveNeuFrei = async () => false;
+  const f = await ruf(z.url, 'POST', '/sampler/instrument/blenden', { id, vel_blende: 8 });
+  assert.deepEqual([f.code, f.j.neu_geladen, f.j.neu_laden_aufgeschoben, f.j.neu_laden_fehler], [200, false, true, undefined]);
 });

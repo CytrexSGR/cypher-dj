@@ -4,7 +4,10 @@
 #include "cypherdj/arr_kit_sink.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
+
+#include "cypherdj/spielhilfe.h"
 
 namespace cdj {
 
@@ -71,6 +74,11 @@ void ArrKitSenke::note(int spur, int64_t ziel, uint8_t ton, uint8_t vel, bool an
   schiebe(sp_[spur], Ev{ziel, 0, ton, vel});
 }
 
+void ArrKitSenke::bend_rad(int spur, int64_t ziel, int wert14) noexcept {
+  if (spur < 0 || spur >= ARR_SENKEN_PLAETZE) return;
+  schiebe(sp_[spur], Ev{ziel, 3, static_cast<uint8_t>(wert14 & 0x7f), static_cast<uint8_t>((wert14 >> 7) & 0x7f)});
+}
+
 void ArrKitSenke::alle_aus(int spur, int64_t ziel) noexcept {
   if (spur < 0 || spur >= ARR_SENKEN_PLAETZE) return;
   schiebe(sp_[spur], Ev{ziel, 2, 0, 0});
@@ -94,6 +102,7 @@ bool ArrKitSenke::spur_weg(int spur, int64_t, bool) noexcept {
 }
 
 void ArrKitSenke::leeren(Spur& p) noexcept {
+  p.bend = 1.0;
   for (Stimme& v : p.sti) v.klang = nullptr;
   for (Stimme& v : p.ak) v.klang = nullptr;
 }
@@ -121,6 +130,16 @@ void ArrKitSenke::ausklingen(Spur& p, Stimme& v) noexcept {
 void ArrKitSenke::einsatz(Spur& p, const Ev& e) noexcept {
   if (e.art == 2) {   // all notes off: every voice ends with the fade
     for (Stimme& v : p.sti) ausklingen(p, v);
+    p.bend = 1.0;   // the wheel starts from the centre again (the fading voices keep the pitch they have)
+    return;
+  }
+  if (e.art == 3) {   // pitch wheel
+    const double f = std::exp2(static_cast<double>(bend_halbtoene(e.ton | (e.vel << 7))) / 12.0);
+    p.bend = f;
+    for (Stimme& v : p.sti)
+      if (v.klang) v.les.setze_bend(f, BEND_GLEIT);
+    for (Stimme& v : p.ak)
+      if (v.klang) v.les.setze_bend(f, BEND_GLEIT);
     return;
   }
   if (e.ton >= KIT_NOTEN || !p.kit) return;
@@ -138,6 +157,7 @@ void ArrKitSenke::einsatz(Spur& p, const Ev& e) noexcept {
 #endif
   KitLeser les;
   if (!les.starte(ez)) return;
+  if (p.bend != 1.0) les.setze_bend(p.bend, 0);   // the wheel is off-centre: the new voice starts at the bent pitch
 #ifndef CYPHERDJ_MUTATION_ARR_KIT_OHNE_CHOKE
   if (ez.gruppe > 0)   // choke: every voice of this track in the same group ends with the 5 ms fade
     for (Stimme& v : p.sti)

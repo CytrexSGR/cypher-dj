@@ -13,7 +13,7 @@ import { stromSpur } from '../project/model.ts';
 belegeTestInstanz();
 const CYPHER = { 'x-djk-quelle': 'cypher' };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
-const bis = async (f, ms = 3000) => { for (let i = 0; i < ms / 20 && !(await f()); i++) await warte(20); return f(); };
+const bis = async (f, ms = 30000) => { for (let i = 0; i < ms / 20 && !(await f()); i++) await warte(20); return f(); };
 const INST = { format: 'baukasten/2', name: 'inst', stimmen: 1, regler_namen: { 1: 'Rate', 3: 'Tone' }, knoten: [
   { id: 'n', art: 'note' }, { id: 'a', art: 'regler', nr: 1, min: 0, max: 1, vorgabe: 0.25 }, { id: 'b', art: 'regler', nr: 3, min: 0, max: 1, vorgabe: 0.75 }, { id: 'o', art: 'ausgang' }], kanten: [] };
 const EFF = { format: 'baukasten/2', name: 'eff', stimmen: 1, knoten: [{ id: 'e', art: 'eingang' }, { id: 'o', art: 'ausgang' }], kanten: [] };
@@ -177,7 +177,7 @@ test('restore after a core restart replays instrument graphs on streams and cont
   const n0 = ladungen(s).length;
   s.lebt();   // the 6 s heartbeat of the erzeuger of stream 5 must be fresh when the replay runs
   neustart(2);
-  assert.ok(await bis(() => ladungen(s).length >= n0 + 2, 5000), 'both replays arrive');
+  assert.ok(await bis(() => ladungen(s).length >= n0 + 2, 30000), 'both replays arrive');
   await warte(700);
   const neu = ladungen(s).slice(n0).map((z) => [z.adresse, z.adresse === '/erz/strom' ? z.felder.ziel : z.felder.name]).sort();
   assert.deepEqual(neu, [['/erz/strom', 'bk:inst'], ['/k/kanal/graph', 'eff']], 'the strom-track insert is not replayed: the project translator carries it');

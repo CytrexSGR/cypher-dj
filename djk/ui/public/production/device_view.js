@@ -6,14 +6,16 @@
 // Every other control (RB-338, Surge) moves the display at once and sends nothing until the end of the gesture (panel.js calls adapter.ende): ONE
 // spur_aendern goes out with the whole device and the new values: one write, one undo step, and the graph instance of the track stays (the general path of spur_aendern).
 import { baueFrontplatte, steuerungen, parameterVon } from '../panel.js';
+import { bestaetige } from '../dock/bestaetigen.js';
 import { baueKopf, spurBeschreibung, tagVonGraph } from '../panel_kopf.js';
 import { parameterNachName } from '../panel_display.js';
 import { wendePresetAn } from './preset_apply.js';
 import { surgeAnzeige, surgeNorm } from '../surge_adapter.js';
 import { hatMod, lebendWert, modAnzeigeAnschluss } from '../mod_display.js';
+import { bindeModulation } from './modulation_view.js';
 
 export const BK_LIVE_MAX = 64;   // knobs k1..k64 have a core row spur/<slot>/bk/<k> (SPUR_BK_KNOEPFE; 32 until 2026-11-16); a page file cannot import the .ts, tests/production_device_view.test.mjs pins it
-export const BK_LIVE_SLOTS = 16; // every bk track has those rows (SPUR_BK_SLOTS = ARR_BK_MAX = 16 since 2026-11-21, 8 before); = BK_LIVE_SLOTS of project/model.ts, pinned by the same test
+export const BK_LIVE_SLOTS = 32; // every bk track has those rows (SPUR_BK_SLOTS = ARR_BK_MAX = 32 since groove machines K5, 16 since 2026-11-21, 8 before); = BK_LIVE_SLOTS of project/model.ts, pinned by the same test
 export const BK_LIVE_MS = 30;    // the throttle of a live drag, like pluginAdapter (plugin_panel.js)
 export const SURGE_MAX = 32;   // = SURGE_PARAMETER_MAX of project/model.ts (a page file cannot import the .ts; tests/production_device_view.test.mjs pins them equal)
 
@@ -341,7 +343,7 @@ export function bindeGeraetAnsicht(ctx, wurzel, opt = {}) {
     if (!jetzt?.fp || !jetzt.adapter || !/^spur\/\d+\/bk\/\d+$/.test(pfad)) return;
     if (/^spur\/(\d+)\//.exec(pfad)?.[1] === String(bkSlotNr(ctx.st?.projekt?.spuren, jetzt.spurId))) jetzt.fp.aktualisiere();
   };
-  const weg = () => { zaehler++; abmelden?.(); abmelden = null; jetzt?.fp?.zerstoere(); jetzt = null; wurzel.replaceChildren(); };
+  const weg = () => { zaehler++; abmelden?.(); abmelden = null; jetzt?.mod?.zerstoere(); jetzt?.fp?.zerstoere(); jetzt = null; wurzel.replaceChildren(); };
   const holeRegister = async () => {
     try { const r = await ctx.holeGet('/presets/register'); if (r?.status === 200) register = r.j?.register ?? register; } catch { /* the header keeps the old list */ }
   };
@@ -377,8 +379,8 @@ export function bindeGeraetAnsicht(ctx, wurzel, opt = {}) {
       const body = { ziel, name, beschreibung: spurBeschreibung(geraet, inhalt), tags: tag ? [tag] : [] };
       let r = await ctx.holeJson('/presets/von_ziel', body);
       if (r.status === 409 && r.j?.fehler === 'name_vergeben') {
-        const frage = opt.bestaetige ?? ((t) => globalThis.confirm?.(t));
-        if (!frage(`A preset named "${name}" already exists. Overwrite it?`)) return { ok: false, text: 'Not saved' };
+        const frage = opt.bestaetige ?? ((t) => bestaetige(t, { ok: 'OVERWRITE' }));
+        if (!(await frage(`A preset named "${name}" already exists. Overwrite it?`))) return { ok: false, text: 'Not saved' };
         r = await ctx.holeJson('/presets/von_ziel', { ...body, ueberschreiben: true });
       }
       if (r.status !== 200 && r.status !== 201) return { ok: false, text: `Not saved: ${r.j?.text ?? r.j?.fehler ?? `HTTP ${r.status}`}` };
@@ -410,6 +412,17 @@ export function bindeGeraetAnsicht(ctx, wurzel, opt = {}) {
       ...(lernen ? { lernen: lernen.stand(), beiLernen: (pfad) => lernen.lerne(pfad), beiVergessen: (pfad) => lernen.vergiss(pfad) } : {}),
       ...(typeof opt.beiSeite === 'function' ? { beiSeite: (id) => opt.beiSeite(spur.id, id) } : {}) });
     jetzt.kopfNeu = () => kopfHandle?.neu();   // Surge has no preset header
+    // modulation view (modulation_view.js): the MOD button, the table, the badges and rings on the knobs; Baukasten tracks only. The sources and targets come from the
+    // graph (GET /graphen/modulation_katalog), the factory list from GET /graphen/modulation; without them the panel stays as it was.
+    if (g.name === 'bk' && opt.modulation !== false) {
+      const [kr, wr] = await Promise.all([ctx.holeGet(`/graphen/modulation_katalog?name=${encodeURIComponent(g.graph)}`).catch(() => null), ctx.holeGet(`/graphen/modulation?name=${encodeURIComponent(g.graph)}`).catch(() => null)]);
+      if (nr !== zaehler || !jetzt?.fp) return;
+      if (kr?.status === 200 && kr.j?.ziele) {
+        const knopfNamen = {}; for (const c of steuerungen(j.panel)) for (const pn of parameterVon(c)) knopfNamen[pn] ??= c.label ?? c.id;
+        jetzt.mod = bindeModulation({ ctx, spurId: spur.id, geraet: g, kat: kr.j, werk: wr?.status === 200 ? (wr.j?.slots ?? []) : [], namen: knopfNamen, bereiche: reglerBereiche(j.parameter),
+          platte: wurzel.querySelector?.('.frontplatte') ?? null, host: wurzel, fp: jetzt.fp, dokument: d });
+      }
+    }
   }
 
   return {
@@ -420,7 +433,7 @@ export function bindeGeraetAnsicht(ctx, wurzel, opt = {}) {
     zeige(spur) {
       if (!spur || !kannGeraetAnsicht(spur)) { if (jetzt) weg(); return false; }
       const schluessel = geraetSchluessel(spur.geraet);
-      if (jetzt && jetzt.spurId === spur.id && jetzt.schluessel === schluessel) { jetzt.fp?.aktualisiere(); return true; }
+      if (jetzt && jetzt.spurId === spur.id && jetzt.schluessel === schluessel) { jetzt.fp?.aktualisiere(); jetzt.mod?.aktualisiere(); return true; }
       if (jetzt) weg();
       baue(spur).catch((e) => { if (jetzt) jetzt.fehler = true; text(`${GERAET_TEXT.fehler}: ${e.message}`); });
       return true;

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { installiere } from './helpers/pages_mock.mjs';
 
 installiere();
-const { chipMenuePunkte, schluesselPunkte, chipZustand } = await import('../public/dock/parts.js');
+const { chipMenuePunkte, schluesselPunkte, chipZustand, stufenBefehle } = await import('../public/dock/parts.js');
 const { schluesselGruppen } = await import('../public/production/key_choice.js');
 
 const ins = (id, art, extra = {}) => ({ id, art, slot: 1, an: true, werte: {}, ...extra });
@@ -96,4 +96,13 @@ test('chipZustand: the preset mark only for a stage set by a preset; no status f
   assert.deepEqual(chipZustand(ins('k1', 'komp', { preset: 'x' }), null, m).marke, m);
   assert.equal(chipZustand(ins('k1', 'komp'), null, m).marke, null);
   assert.equal(chipZustand(ins('k1', 'komp'), null, null).status, null);
+});
+
+test('the undo label of the bypass command follows the state it sets: Bypass when it turns the stage off, Enable when it turns it on', () => {
+  const s = strang([ins('k1', 'komp')]);
+  const b = stufenBefehle(s, s.inserts[0]);
+  assert.match(b.an(false).label, /^Bypass /);
+  assert.match(b.an(true).label, /^Enable /);
+  assert.equal(b.an(true).befehle[0].an, true);
+  assert.equal(b.an(false).befehle[0].an, false);
 });

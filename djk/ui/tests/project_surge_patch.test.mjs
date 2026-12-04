@@ -12,7 +12,8 @@ import { surgeBereich } from '../areas/proj/surge.ts';
 import { surgePatchDatei, listeSurgePatches } from '../areas/proj/surge_patches.ts';
 import { grundCode } from '../areas/proj/mapping.ts';
 import { GRUND_TEXT } from '../http/reasons.ts';
-import { sitzung, warteBis } from './support/proj_context.mjs';
+import { sitzung, warteBis as warteBisKurz } from './support/proj_context.mjs';
+const warteBis = (f) => warteBisKurz(f, 30000);   // the cap only bounds a real hang; a loaded runner needs more than the default 5 s
 import { falscherWirt, wirtOrdner } from './support/surge_instrument_host.mjs';
 import { stapel, hole, post } from './support/media_library.mjs';
 

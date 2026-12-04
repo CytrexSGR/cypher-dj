@@ -55,6 +55,7 @@ fn wurzel() -> std::path::PathBuf {
     baukasten_dsp::proben::schreibe_amiga_werk(&w);
     baukasten_dsp::proben::schreibe_vcsl_werk(&w);   // the acoustic key graphs read their packs
     baukasten_dsp::proben::schreibe_space_werk(&w);   // fx-space and its three rooms read their impulse response
+    baukasten_dsp::proben::schreibe_phoenix_werk(&w);   // synth-phoenix reads the shipped partial files
     w
 }
 

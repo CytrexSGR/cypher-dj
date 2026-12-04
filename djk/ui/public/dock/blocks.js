@@ -13,12 +13,16 @@ export const knopfEl = (klasse, w, text, titel) => { const b = mk('button', klas
 
 export const MAX_FRONT = 6;
 
-/** The knob controls shown on a card: the `front` list of the panel (params in that order), else the first knob controls in section order. */
+/** The knob controls shown on a card: the `front` list of the panel (params in that order), else the first knob controls in section order (a Mix knob beyond the cut takes the last place). */
 export function frontKnoepfe(panel, max = MAX_FRONT) {
   const knoepfe = steuerungen(panel).filter((c) => c.type === 'knob' && typeof c.bind?.param === 'string' && c.bind.param !== '');
   const front = Array.isArray(panel?.front) ? panel.front : null;
-  const wahl = front ? front.map((p) => knoepfe.find((c) => c.bind.param === p)).filter(Boolean) : knoepfe;
-  return wahl.slice(0, max);
+  if (front) return front.map((p) => knoepfe.find((c) => c.bind.param === p)).filter(Boolean).slice(0, max);
+  // without a front list the first knobs in section order, but a Mix (or Wet) knob that the cut would drop takes the last place: an effect card without its wet knob is
+  // the one thing the card cannot leave out
+  const mix = knoepfe.findIndex((c) => /^(mix|wet)$/i.test(String(c.label ?? '').trim()));
+  if (max > 0 && mix >= max) return [...knoepfe.slice(0, max - 1), knoepfe[mix]];
+  return knoepfe.slice(0, max);
 }
 
 export const farbFeld = (kurz, farbe) => { const b = mk('span', 'w-buchstabe', null, kurz); b.style.background = farbe; return b; };

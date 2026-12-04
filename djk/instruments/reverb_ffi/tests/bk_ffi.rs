@@ -366,8 +366,11 @@ fn neu_ist_fuer_alle_vorhandenen_beispiele_unveraendert() {
         if p.extension().map_or(true, |x| x != "json") { continue; }
         let text = std::fs::read_to_string(&p).unwrap();
         let h = neu(&text);
-        // sampler (S10), faltung (S21) and paula (the amiga device) read files from the graph folder, so they need a root
-        let datei = ["sampler", "faltung", "paula"].iter().any(|a| text.contains(&format!(r#""art": "{a}""#)) || text.contains(&format!(r#""art":"{a}""#)));
+        // sampler (S10), faltung (S21), paula (the amiga device), takt (the TAKT voice) and phoenix read files from the graph folder: they need a root
+        let art_datei = ["sampler", "faltung", "paula", "takt", "phoenix"].iter().any(|a| text.contains(&format!(r#""art": "{a}""#)) || text.contains(&format!(r#""art":"{a}""#)));
+        // a granular node with a `datei` field (source 3) reads its sample from the graph folder too
+        let granular_datei = text.lines().any(|l| (l.contains(r#""art": "granular""#) || l.contains(r#""art":"granular""#)) && l.contains(r#""datei""#));
+        let datei = art_datei || granular_datei;
         if datei {
             assert!(h.is_null(), "{p:?}: a graph with a file node needs a root");
             let w = wurzel_mit_probe("beispiel");
@@ -378,6 +381,7 @@ fn neu_ist_fuer_alle_vorhandenen_beispiele_unveraendert() {
             baukasten_dsp::proben::schreibe_amiga_werk(&w);
             baukasten_dsp::proben::schreibe_vcsl_werk(&w);   // the acoustic key graphs read their packs
             baukasten_dsp::proben::schreibe_space_werk(&w);   // fx-space and its three rooms read their impulse response
+            baukasten_dsp::proben::schreibe_phoenix_werk(&w);   // synth-phoenix reads the shipped partial files
             let (h2, f) = neu_wurzel(&text, Some(&w));
             assert!(!h2.is_null(), "{p:?}: {f}");
             cypher_bk_frei(h2);

@@ -147,6 +147,48 @@ struct ArrLSpur {
   ArrLStimme v[ARR_LAUNCH_STIMMEN];
 };
 
+// Groove machines K2: the pass being played. The three read indices (n, f, l) advance by beat together; an absent f or l reads the n list (src[v] = 0), so the
+// distinct lists are those with src[v] == v. `ende` is scratch of the sample being processed.
+struct ArrMPass {
+  const ArrMzStrom* s = nullptr;
+  const ArrMzEreignis* ev[3] = {};
+  int n[3] = {};
+  int idx[3] = {};
+  int ende[3] = {};
+  int8_t src[3] = {0, 1, 2};
+  double start = 0.0, ende_beat = 0.0, P = 0.0;   // core beats: the pass start, the next pass start (also the beat of an event at beat P), the pass length
+};
+
+// Groove machines K2: the launcher state of one machine track (pool ARR_MLAUNCH_SPUREN, separate from the loop deck pool).
+struct ArrMSpur {
+  bool belegt = false;
+  uint64_t kennung = 0;
+  char text[33] = {};
+  int spur = 0;                  // track index in the snapshot in force
+  int spur_neu = -1;             // the index in the snapshot a swap is about to put in force (taken by mlaunch_nach_tausch)
+  int8_t maschine = 0;           // DJ place 1..4
+  int zelle = 0;                 // playing cell 1..16, 0 none
+  ArrMzStrom* strom = nullptr;   // the stream held while playing (ArrMzStrom::halter)
+  double anker = 0.0;            // A: core beat of the launch (reported)
+  double basis_beat = 0.0;       // core beat at which pass `basis_n` starts; pass n starts at basis_beat + (n - basis_n) * pass_beats
+  int64_t basis_n = 0;
+  int64_t n = 0;                 // pass number since the launch: 0 einlauf, n >= 1 plays schleife[(n - 1) % K]
+  ArrMPass cur;                  // the lists of pass n
+  bool verwaist = false;
+  uint8_t klingt[128] = {};      // sounding note-ons per pitch
+  uint8_t quelle[128] = {};      // list (0 n, 1 f, 2 l) that emitted the sounding note-on of a pitch
+  uint64_t unterdr[2] = {};      // pitches whose note-on was not sent (another variant is active, or the event lies before the block): the off of that list is dropped
+  float live_w[64] = {};         // K4: the last live base values (geraet_wert_live) of the track, valid where the bit of live_da is set; the kit of a launch voids the parameters it carries, the others stay
+  uint64_t live_da = 0;
+  bool geraet_neu = false;       // K4 fix round 2: a swap changed the device of the track (parameter numbers differ): the held stream's kit and the live values are void until the next launch
+  bool neu_senden = false;       // K4: a swap put a new snapshot in force: kit and live values go to the sink again in the next block
+  int wartend = -1;              // -1 none, 0 stop, 1..ARR_MZELLEN start
+  double wartend_ab = 0.0;
+  int64_t wartend_id = 0;
+  bool wartend_cypher = false;
+  ArrMzStrom* wartend_strom = nullptr;   // held from the acceptance on
+};
+
 struct ArrZellUeber {
   bool da = false;     // the strip reads w (end of block) and zell_buf_ (per sample) instead of the knob
   bool frei = false;   // this block is the release ramp back to the knob; the flag ends at the next block

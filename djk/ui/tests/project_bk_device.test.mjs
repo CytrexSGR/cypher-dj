@@ -51,15 +51,15 @@ test('S20 model: refusals (graph missing or malformed, knobs, extra field, freez
   }
   const mitFreeze = mitBk(bk()); mitFreeze.spuren[1].freeze = null;
   assert.notEqual(pruefeFehler(mitFreeze), null, 'freeze on a bk track');
-  // seventeen bk tracks: the 17th is refused, sixteen pass (MAX_BK_SPUREN was 8 until 2026-11-18)
+  // thirty-three bk tracks: the 33rd is refused, thirty-two pass (MAX_BK_SPUREN was 8 until 2026-11-18, 16 until groove machines K5)
   const p = specProjekt(); p.spuren = [];
-  for (let i = 1; i <= 17; i += 1) {
+  for (let i = 1; i <= 33; i += 1) {
     p.spuren.push({ id: `b${i}`, nr: i, name: `b${i}`, farbe: '#3b8de0', art: 'instrument', geraet: bk(), fader_db: 0, pan: 0, mute: false, solo: false, clips: [] });
     const f = pruefeFehler(p);
     if (i <= MAX_BK_SPUREN) assert.equal(f, null, `track ${i}: ${f}`);
-    else assert.match(f ?? '', /at most 16/, `track ${i}: ${f}`);
+    else assert.match(f ?? '', /at most 32/, `track ${i}: ${f}`);
   }
-  assert.equal(MAX_BK_SPUREN, 16);
+  assert.equal(MAX_BK_SPUREN, 32);
 });
 
 test('MAX_BK_SPUREN equals ARR_BK_MAX, MAX_FX_PUNKTE equals ARR_FX_PUNKTE_MAX and BK_LIVE_SLOTS equals SPUR_BK_SLOTS (regex on the core headers)', () => {

@@ -57,6 +57,13 @@ int Uebersetzer::ereignis(const uint8_t* d, size_t groesse, int64_t zyklus_s0, u
       if (e.ziel_art == ZielArt::taste) {   // taste/autonomie: Stufe 0 bis 3 aus der Stellung
         aus->art = AusgabeArt::taste;
         aus->wert = static_cast<int32_t>(std::lround(wert * 3.0 / 127.0));
+      } else if (e.ziel_art == ZielArt::seite) {   // learn page targets task 4: the page server gets the CC value as it came
+        aus->art = AusgabeArt::seite;
+        aus->wert = wert;
+      } else if (e.ziel_art == ZielArt::steuermakro) {   // control macros: the position, fanned out by the kern
+        aus->art = AusgabeArt::steuermakro;
+        aus->x = static_cast<float>(wert / 127.0);
+        aus->wert = wert;
       } else {
         aus->art = AusgabeArt::regler_absolut;
         aus->x = static_cast<float>(wert / 127.0);
@@ -79,6 +86,8 @@ int Uebersetzer::ereignis(const uint8_t* d, size_t groesse, int64_t zyklus_s0, u
         case ZielArt::tempo: aus->art = AusgabeArt::tempo; break;
         case ZielArt::taste: aus->art = AusgabeArt::taste; break;
         case ZielArt::arr: aus->art = AusgabeArt::arr; break;   // die Mapping-Prüfung lässt nur taste zu
+        case ZielArt::seite: aus->art = AusgabeArt::seite; break;   // die Mapping-Prüfung lässt nur absolut und taste zu
+        case ZielArt::steuermakro: aus->art = AusgabeArt::steuermakro; break;   // the mapping check admits only absolut
       }
       break;
     }
@@ -99,9 +108,10 @@ int Uebersetzer::ereignis(const uint8_t* d, size_t groesse, int64_t zyklus_s0, u
         aus->art = e.stufen > 0 ? AusgabeArt::regler_stufe : AusgabeArt::regler_umschalten;
         aus->wert = 1;
       } else {
-        aus->art = e.ziel_art == ZielArt::deck  ? AusgabeArt::deck
-                   : e.ziel_art == ZielArt::arr ? AusgabeArt::arr
-                                                : AusgabeArt::taste;
+        aus->art = e.ziel_art == ZielArt::deck    ? AusgabeArt::deck
+                   : e.ziel_art == ZielArt::arr   ? AusgabeArt::arr
+                   : e.ziel_art == ZielArt::seite ? AusgabeArt::seite
+                                                  : AusgabeArt::taste;
         aus->wert = druck ? 1 : 0;
       }
       break;
@@ -121,6 +131,8 @@ const char* name(AusgabeArt a) {
     case AusgabeArt::tempo: return "tempo";
     case AusgabeArt::taste: return "taste";
     case AusgabeArt::arr: return "arr";
+    case AusgabeArt::seite: return "seite";
+    case AusgabeArt::steuermakro: return "steuermakro";
   }
   return "?";
 }

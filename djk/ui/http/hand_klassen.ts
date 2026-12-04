@@ -27,7 +27,7 @@ export const RANG: Readonly<Record<Stufe, number>> = { lesen: 0, schreiben: 1, z
 export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   // read
   lage: L, bestand: L, modul_stand: L, spuren: L, studio: L, loops: L, pegel: L, spektrum: L, oszilloskop: L, hoeren: L,
-  warte: L, graphen: L, bibliothek: L, anschluss: L, stoebern: L, klaenge: L, bestand_karte: L, sets: L, set_zeige: L,
+  warte: L, graphen: L, graph_plaetze: L, graph_studio: L, bibliothek: L, anschluss: L, stoebern: L, klaenge: L, bestand_karte: L, sets: L, set_zeige: L,
   proj_liste: L, module_suchen: L, proj_kits: L, proj_lage: L, insert_info: L, proj_routing: L, proj_verlauf: L, proj_versionen: L, proj_kommentare: L,
   proj_warp: L, proj_auto: L, geraete_lage: L, presets_suchen: L, presets_lesen: L, kollektionen: L, verwandt: L,
   // read, but sends a POST that only measures or resets a meter
@@ -36,7 +36,7 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   mischung: L,
   analyse_live: { ...L, lesendePost: ['/analyse/pegel/reset'] },
   // write
-  laden: S, deck_start: S, sprung: S, loop: S, loop_nach_box: S, live_oeffnen: S, modul_export: S, modul_stems: S,
+  laden: S, weiter: S, deck_start: S, sprung: S, loop: S, loop_nach_box: S, live_oeffnen: S, modul_export: S, modul_stems: S,
   modul_tonart: S, regler: S, fx: S, fx_zuweisung: S, graph: S, strudel: S, harmonie: S, inhalt: S, abbrechen: S, tempo: S, ansage: S, rec: S,
   loop_klang: S, spur: S, bogen: S, spur_stopp: S, vorbereiten: S, set_lege: S, set_vorbereiten: S, instrumente: S, stimme: S,
   proj_umbenennen: S, modul_einsetzen: S, modul_speichern: S, proj_muster: S, proj_midi_import: S, proj_neu: S,
@@ -66,6 +66,7 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   },
   tracker: { ...S, aktionen: { song: L, lesen: L } },
   loopdeck: { ...S, aktionen: { stand: L, sets: L, effekte: L, stopp: stoppt('stops the cell of the loop deck that plays') } },
+  maschine: { ...S, aktionen: { stand: L, verlauf: L, stopp: stoppt('stops every track of the machine, the notes that sound end') } },
   session: {
     ...S,
     aktionen: {
@@ -122,6 +123,7 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
     aktionen: { quellen: L, liste: L, lies: L, dateien: L, loeschen: loescht('deletes a sample or a sampler patch, no undo') },
   },
   steckfeld: { ...S, aktionen: { zeige: L } },
+  modulation: { ...ueberschreibt('replaces the modulation slots in a graph file of the graph folder, no undo (als writes a copy)'), aktionen: { zeige: L } },
   tags: { ...S, aktionen: { lesen: L, suchen: L, vokabular: L, gespeichert: L } },
   bibliothek_bauen: { ...S, aktionen: { stand: L, quellen: L } },
   jam: { ...S, aktionen: { stopp: stoppt('stops the transport of the module'), nach_produktion: S, takes: L } },

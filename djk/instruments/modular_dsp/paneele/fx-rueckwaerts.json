@@ -1,0 +1,63 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-rueckwaerts"
+ },
+ "title": "Cypher Reverse",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "umkehr",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "umkehr",
+   "title": "REVERSE",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "time",
+     "type": "knob",
+     "label": "Time",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "feedback",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

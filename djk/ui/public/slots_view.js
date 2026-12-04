@@ -13,9 +13,11 @@ import { remixFenster } from './effects_gemeinsam.js';
 import { zeigeRemix } from './remix_window.js';
 import { seqAnsicht } from './seq_field.js';
 import { zeichneSeq, ordneSeqStudio } from './seq_view.js';
+import { ordneStrudelGross } from './strudel_gross.js';
 import { zeigeLoopdecks } from './loopdeck/view.js';
 import { zeichneStems } from './stems_view.js';
 import { zeigeStromZeilen } from './strudel_module.js';
+import { zeigeMaschinen, maschinenKopf, oeffneWahl, schliesseWahl } from './maschine/platz.js';
 
 const speicherOderNull = () => { try { return localStorage; } catch { return null; } };
 let platzMini = ladeMini(speicherOderNull());   // the fold state of a Track place is a view preference of this browser, not a place layout
@@ -40,7 +42,7 @@ export async function holeLage() {
 }
 
 // ---------- nodes: one body per place ----------
-const KNOTEN = () => [...$$('#pult .deck'), $('#deck-c'), $('#platz-loops'), $('#platz-loops2'), $('#platz-remix'), ...$$('#pult .seqplatz'), ...$$('#pult .stemsplatz')];
+const KNOTEN = () => [...$$('#pult .deck'), $('#deck-c'), $('#platz-loops'), $('#platz-loops2'), $('#platz-remix'), ...$$('#pult .seqplatz'), ...$$('#pult .stemsplatz'), ...$$('#pult .maschplatz')];
 // The loop deck identity (1|2) a loops place shows: the LoopDeck.platz of its group; a group the page does not know yet falls back to the order of the loops places.
 function loopDeckVon(n) {
   const id = gruppeVon(zustand.plaetze, n), g = live.projekt?.gruppen?.find((x) => x.id === id);
@@ -55,6 +57,7 @@ const PLATZ_ANSICHT = {
   seq: (n) => $(`section.seqplatz[data-seq="${n}"]`),
   loops: (n) => $(loopDeckVon(n) === 2 ? '#platz-loops2' : '#platz-loops'),
   stems: (n) => $(`section.stemsplatz[data-stems="${n}"]`),
+  maschine: (n) => $(`section.maschplatz[data-maschine="${n}"]`),
 };
 const knotenVon = (n) => PLATZ_ANSICHT[typVon(zustand.plaetze, n)]?.(n) ?? null;
 const knotenAmPlatz = (p) => $(`#pult [data-platz="${p}"]`);
@@ -85,6 +88,7 @@ function zeigeZugKoepfe() {
 export function wendePlaetzeAn() {
   ordneKnoten();
   ordneSeqStudio(typen());   // the Studio view places the SEQ nodes by their order
+  ordneStrudelGross(zustand.plaetze ? typen() : null);   // the large Strudel deck follows the layout; before /lage answered there is none (the stored choice stays)
   ordneSpalten($, knotenAmPlatz);
   zeigeMini();
   zeigeZugKoepfe();
@@ -94,6 +98,7 @@ export function wendePlaetzeAn() {
   zeichneStems();
   zeigeStromZeilen();   // the rows of the Strudel module follow the project
   zeigeLoopdecks();   // a loop deck place shows: read its stand, create the deck when it does not exist yet
+  zeigeMaschinen();   // a machine place shows: read its stand, build the frame nodes
   if (remixFenster) { const r = $('#platz-remix'); r.hidden = false; r.classList.remove('platz-aus'); }   // the Remix window shows the plate
   zeigeRemix();
 }
@@ -103,6 +108,7 @@ const TYP_KOPF = { leer: 'EMPTY', strudel: 'STRUDEL', stems: 'STEMS' };
 function kopfText(platz) {
   const typ = typVon(zustand.plaetze, platz);
   if (TYP_KOPF[typ]) return TYP_KOPF[typ];
+  if (typ === 'maschine') return maschinenKopf(platz);
   if (typ === 'loops') return `LOOP ${loopDeckVon(platz)}`;   // the deck view draws its own head row (name, grid, set menu)
   if (typ === 'seq') { const a = seqAnsicht(live.projekt, platz); return `SEQ ${platz} · ${a.vorhanden ? `${a.folgen.length} pattern${a.folgen.length === 1 ? '' : 's'}` : 'empty'}`; }
   const z = zustand.decks[platz], id = z?.material_id ?? zustand.geladen[platz], e = id ? eintragVon(id) : null;
@@ -111,7 +117,7 @@ function kopfText(platz) {
   return [`TRACK ${platz}`, e?.titel ?? id, e?.camelot, Number.isFinite(bpm) ? String(Math.round(bpm)) : null].filter(Boolean).join(' · ');
 }
 // A place that holds a SEQ deck or a loop deck is parked by the server, not emptied: the still rule does not hold it (same exemption as POST /plaetze)
-const parkt = (platz) => ['seq', 'loops'].includes(typVon(zustand.plaetze, platz));
+const parkt = (platz) => ['seq', 'loops', 'maschine'].includes(typVon(zustand.plaetze, platz));
 // The key of the banner opens the live set through this hook (app.js wires the opener of live_view.js: it asks, reports its own result and re-reads); no import cycle
 let oeffnenHaken = null;
 export function setzeLiveOeffnen(f) { oeffnenHaken = typeof f === 'function' ? f : null; }
@@ -190,7 +196,13 @@ export function bindePlaetze() {
   });
   for (const k of $$('.platzkopf')) {
     const platz = Number(k.dataset.platzKopf);
-    for (const b of $$('[data-platz-typ]', k)) b.addEventListener('click', () => { if (!b.disabled) wechsle(platz, b.dataset.platzTyp); });
+    for (const b of $$('[data-platz-typ]', k)) b.addEventListener('click', () => {
+      if (b.disabled) return;
+      // MACHINE opens the choice (RB-338, TAKT-16, parked machines) instead of switching; on a machine place the key is pressed and does nothing
+      if (b.dataset.platzTyp === 'maschine') { if (typVon(zustand.plaetze, platz) !== 'maschine') oeffneWahl(b, platz, holeLage); return; }
+      schliesseWahl();
+      wechsle(platz, b.dataset.platzTyp);
+    });
   }
   for (const k of $$('.platzkopf')) {   // MINI in the head, or a double click on the head text, folds a Track place
     const platz = Number(k.dataset.platzKopf);

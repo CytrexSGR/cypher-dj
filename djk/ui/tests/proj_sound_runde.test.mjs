@@ -661,12 +661,12 @@ test('a sensitive knob gives three increasing places at fein, normal and grob (t
   assert.ok(f.staerke < n.staerke && n.staerke < g.staerke);
 });
 
-test('hoereBk reaches every bk track up to BK_LIVE_SLOTS (spur/<slot>/bk/<k>): the 9th and the 16th are live, nothing is refused, the project untouched', async (t) => {
+test('hoereBk reaches every bk track up to BK_LIVE_SLOTS (spur/<slot>/bk/<k>): the 9th, the 16th and the 32nd are live, nothing is refused, the project untouched', async (t) => {
   const a = await aufbau(t, { mitKick: false, mitWirt: false });
-  await a.aendern(Array.from({ length: 16 }, (_, i) => ({ befehl: 'spur_neu', art: 'instrument', name: `P${i + 1}`,
+  await a.aendern(Array.from({ length: 32 }, (_, i) => ({ befehl: 'spur_neu', art: 'instrument', name: `P${i + 1}`,
     geraet: { art: 'intern', name: 'bk', graph: 'bassmusik' } })));
   const rev = a.projekt().rev, vor = JSON.stringify(a.projekt());
-  for (const [name, slot] of [['P8', 8], ['P9', 9], ['P16', 16]]) {
+  for (const [name, slot] of [['P8', 8], ['P9', 9], ['P16', 16], ['P32', 32]]) {
     const sp = a.projekt().spuren.find((s) => s.name === name);
     a.protokoll.gesendet.length = 0;
     await a.echt.hoereBk(sp.id, { k3: 0.7 }, 'andreas');

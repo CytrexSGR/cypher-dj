@@ -242,8 +242,8 @@ test('the device graph: block values, knobs with their ranges, gain chain, valid
   assert.deepEqual(g.regler_namen, { 1: 'Level', 2: 'Speed', 3: 'Pitch', 4: 'Hold', 5: 'Release', 6: 'Cutoff', 7: 'Reso', 8: 'Crush' });
   const b = reglerBereiche(g);
   assert.deepEqual(b['1'], { min: 0, max: 2, log: false, mitte: 1, vorgabe: 0.5 });
-  assert.deepEqual(b['2'], { min: 0.25, max: 4, log: true, mitte: 1, vorgabe: 0.5 });
-  assert.deepEqual(b['3'], { min: -12, max: 12, log: false, vorgabe: 0.5 });
+  assert.deepEqual(b['2'], { min: 0.25, max: 4, log: true, mitte: 1, vorgabe: 0.5, rastet: 1 });
+  assert.deepEqual(b['3'], { min: -12, max: 12, log: false, vorgabe: 0.5, rastet: 1 });
   assert.deepEqual(b['4'], { min: 0, max: 1, log: false, vorgabe: 0 });
   assert.deepEqual(b['5'], { min: 1, max: 2000, log: true, vorgabe: 0.3 });
   assert.deepEqual(b['6'], { min: 40, max: 20000, log: true, vorgabe: 1 });

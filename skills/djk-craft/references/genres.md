@@ -652,3 +652,120 @@ Listen: the pump should be audible but not make the loop vanish.
 **Pitfall:** sweeping all the time. A filter that always moves is a filter nobody hears.
 
 More: `mix.md` for the sidechain pump, `sound.md` for the filter, `arrangement.md` for sweeps as sections.
+
+## G13: Dub reggae and roots reggae
+
+**When:** "reggae", "dub", "dancehall", "roots", "rockers", "one drop", or an artist named instead of a genre. Read a name
+as a request for the missing element, not for a new style: a horn section over a very deep sub, or an organ bubble. Say
+which element you add. Dub over a techno kick at 120 BPM is G3, not this card.
+
+- Tempo: 60 to 90 BPM, most often 70 to 80. This is a real tempo, not a half-time reading of 140: at 74 BPM one bar is
+  3.24 s, and the one drop needs exactly that space.
+- Key: minor, one chord or a two-chord vamp (i and iv); the harmony hardly moves.
+- Tonal centre: the bass. It carries the tune and the chords accompany it, the opposite of techno. Write it like a melody,
+  not like a foundation.
+- Elements: one-drop drums, a deep round bass, the skank on the offbeats, an organ bubble, a horn line, and the dub itself:
+  drops, echo, space.
+- Build order: bass, drums, skank, bubble, then horns and melody.
+- Instruments that fit: bass `synth-mono`, skank `synth-poly`, bubble `keys-organ`. Look up horns with `graphen`.
+
+**Play:**
+
+```strudel
+// kit
+// bars: 4
+// the one drop: kick and snare land together on beat 3, beat 1 stays empty
+stack(
+  s("<[~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~ ~ ~]!3 [~ ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ bd ~ ~]>").velocity(0.95),
+  s("<[~ ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~]!3 [~ ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~ ~ sd ~ ~]>").velocity(0.8),
+  s("[~ hh]*4").late(0.03).velocity(0.45),
+  s("<~!3 [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ oh ~]>").velocity(0.5)
+)
+```
+
+```strudel
+// key: G:minor
+// bars: 4
+// the bass starts on step 2, never on the one: that is the laziness
+n(cat(
+  "~ 0@5 ~ 2@2 0@7",
+  "~ 0@3 2@2 0@4 3@6",
+  "~ 3@5 ~ 4@2 3@7",
+  "~ 3@3 5@2 4@2 2@2 0@6"
+)).scale("G1:minor").clip(1)
+```
+
+```strudel
+// key: G:minor
+// bars: 4
+// the skank: short chords on the offbeats
+note(cat(
+  "~ ~ [g3,bb3,d4] ~ ~ ~ [g3,bb3,d4] ~ ~ ~ [g3,bb3,d4] ~ ~ ~ [g3,bb3,d4] ~",
+  "~ ~ [g3,bb3,d4] ~ ~ ~ [g3,bb3,d4] ~ ~ ~ [g3,bb3,d4] ~ ~ ~ [g3,bb3,d4] ~",
+  "~ ~ [c4,eb4,g4] ~ ~ ~ [c4,eb4,g4] ~ ~ ~ [c4,eb4,g4] ~ ~ ~ [c4,eb4,g4] ~",
+  "~ ~ [c4,eb4,g4] ~ ~ ~ [c4,eb4,g4] ~ ~ ~ [c4,eb4,g4] ~ ~ ~ ~ ~"
+)).clip(0.18).gain(0.8)
+```
+
+```strudel
+// key: G:minor
+// bars: 4
+// the organ bubble: sixteenth offbeats (steps 2, 4, 6 ... 16) an octave above the skank, two notes alternating with a third on
+// every second one; same chords as the skank (Gm, Gm, Cm, Cm)
+note(cat(
+  "~ [g4,bb4] ~ [g4,bb4,d5] ~ [g4,bb4] ~ [g4,bb4,d5] ~ [g4,bb4] ~ [g4,bb4,d5] ~ [g4,bb4] ~ [g4,bb4,d5]",
+  "~ [g4,bb4] ~ [g4,bb4,d5] ~ [g4,bb4] ~ [g4,bb4,d5] ~ [g4,bb4] ~ [g4,bb4,d5] ~ [g4,bb4] ~ [g4,bb4,d5]",
+  "~ [c5,eb5] ~ [c5,eb5,g5] ~ [c5,eb5] ~ [c5,eb5,g5] ~ [c5,eb5] ~ [c5,eb5,g5] ~ [c5,eb5] ~ [c5,eb5,g5]",
+  "~ [c5,eb5] ~ [c5,eb5,g5] ~ [c5,eb5] ~ [c5,eb5,g5] ~ [c5,eb5] ~ [c5,eb5,g5] ~ [c5,eb5] ~ [c5,eb5,g5]"
+)).late(0.012).clip(0.4).gain(0.75)
+```
+
+**Why it works:** four things separate this from every techno card in this file.
+
+1. **The one drop.** Kick and snare hit together on beat 3 (step 9) and the downbeat is empty. In techno the kick on the one is
+   the railing the rest leans on. Here there is no railing, the bar starts in mid-air, and that empty first beat makes the
+   groove nod instead of march. Two samples on one step also make a one-drop kit sound fat without a big kick.
+2. **The bass leads and starts off the beat.** Every bar of the bass above begins on step 2, and the long notes sit on the
+   offbeat. That one step of delay is the relaxed feel. It belongs in the writing, not in a `late()` call, which would move
+   the whole line including its relationship to the skank. A bass that starts on the one turns reggae into rock.
+3. **Skank and bubble own the offbeats** while the kick owns beat 3. The skank sits on the eighth offbeats (steps 3, 7, 11,
+   15) and is short; the bubble fills the sixteenth offbeats (steps 2, 4, 6 ... 16) an octave higher and is constant. They never
+   share a step, and both follow the same chord change (Gm for two bars, Cm for two). Two layers interlocking is the sound, one
+   alone reads as a mistake.
+4. **Dub is what you leave out.** The drop at the end of bar 4 is written into the pattern, and the echo fills what it leaves
+   behind.
+
+**Vary:** steppers is the other direction: kick on every beat with the snare under it, which turns the same material into
+something a house floor accepts. Rockers moves the one-drop snare early. Instrumental: drop the melody and let horns and
+organ talk. Build by adding the bubble first and the horns second; break by dropping kick and snare and leaving bass and
+bubble alone, then return on the one drop.
+
+**Keep it moving:** dub is not many instruments with reverb, it is an engineer taking things away. Six parts running
+continuously for ten minutes is the opposite of dub.
+
+- Every 4 to 8 bars: the written bar 4 drop; move one bass note a step; let the horns play a counter-figure once.
+- Every 16 to 32 bars: take the horns out for eight bars and let the skank carry; move the vamp to the iv for a phrase; a dub
+  drop where kick and snare go and only bass and bubble stay.
+- The second version is the point: take everything except bass and drums out for 4 to 8 bars and let the echo carry it, then
+  bring the parts back one at a time, each on its own bar. A dub piece is heard twice, once full and once poor. Throw a horn
+  or a chord into the delay and drop everything else for two bars.
+- Long ride: ride the echo send or the skank's send, never the bass. Here the bass is the melody, and a bass whose level moves
+  destroys the tune.
+
+**Check:** `mischung` with `ziel` `dub`, but do not chase the curves (see `djk-live`; they are rough). Here the bass sits at or
+above the drums, the opposite of the techno cards (one balance that worked read bass -1 and drums -11 dB on the faders). The
+`mitte` band reads high because skank and bubble live there: normal here, suspicious in techno. `oszilloskop` must show kick
+and snare peaking on the same step; a step apart means you wrote a two-drop. Listen for whether you can hum the bass line
+alone: that is the whole check.
+
+**Pitfall:** writing it as techno at half speed, or building the drums first and the bass last. Tempo down alone leaves the
+kick on the one and the whole thing reads as slow techno. Change the frame first (the one drop), then the tempo; and write the
+bass away from the drums so the one drop falls into its holes.
+
+**The way out into techno** is short, because both are 4/4 minor with a heavy low end. Keep the organ, the skank and the
+horns, they are the bridge, and change the frame underneath: tempo up in steps, kick to four on the floor, the bass from long
+notes to offbeat eighths. Old-genre voices over a new beat make a crossing sound like a development instead of a new track.
+Landing on industrial techno works the same way; a distorted riff over four-on-the-floor is the whole difference (A20).
+
+More: `bass.md` for a melodic bass, `rhythm.md` R17 for a percussion layer that does not go monotonous, `harmony.md` for the
+two-chord vamp, `mix.md` for the echo sends and the low end.

@@ -59,3 +59,44 @@ test('a group with a fader lane made by auto_neu shows treibt at the playhead an
   assert.equal(z.treibt, true); assert.equal(z.auto, true);
   assert.deepEqual(levelStand(host, { art: 'grp', id: gid, name: 'G' }), { db: laneWert(punkte, 8, 'fader'), auto: true });
 });
+
+// A return card in PRODUCTION (mixer switch on) carries the delete control; it asks first and then sends return_loeschen (the same question as the card's right click menu).
+async function fxKarteAufbau(host) {
+  const { installiere } = await import('./helpers/pages_mock.mjs');
+  installiere();
+  const { fxKarte } = await import('../public/dock/karten.js');
+  const { DOCK_TEXT } = await import('../public/dock/dock.js');
+  const r = { id: 'r1', nr: 1, name: 'Echo', farbe: '#e0a33e', fader_db: 0, mute: false, hall: { an: true, pre: 0.04, decay: 0.5, groesse: 0.3, tief: 0.5, highcut: 0.8, fahne: 0.6 }, inserts: [] };
+  const projekt = { returns: [r], spuren: [], gruppen: [] };
+  const gesendet = [], gefragt = [];
+  const h = { ansicht: 'production', schalter: { mischer: true }, projekt: () => projekt, kurz: () => 'R1', kopfBeat: () => null, beimBild: () => {}, adapterCtx: { st: { projekt } },
+    frage: async (t) => { gefragt.push(t); return h.antwort; }, aendere: async (label, befehle) => { gesendet.push([label, befehle]); return true; }, antwort: true, ...host };
+  const werk = { host: h, T: DOCK_TEXT, frisch: [], modell: null, gen: 0, returnVon: () => r, sendeVon: () => [], strangVon: () => r };
+  const el = fxKarte(werk, r, 0);
+  const weg = el.querySelector('[data-w="karte-weg"]');
+  return { el, weg, gesendet, gefragt, h };
+}
+const ruhig = () => new Promise((ok) => setImmediate(ok));
+
+test('PRODUCTION return card: the delete control is there and asks first (Cancel sends nothing, Delete sends return_loeschen)', async () => {
+  const a = await fxKarteAufbau({});
+  assert.ok(a.weg, 'the card head has a delete button');
+  assert.equal(a.weg.title, 'Delete this return');
+  a.h.antwort = false;
+  a.weg.dispatch('click'); await ruhig();
+  assert.deepEqual(a.gefragt, ['Delete the return Echo? (Undo brings it back)']);
+  assert.deepEqual(a.gesendet, [], 'cancelled: nothing is written');
+  a.h.antwort = true;
+  a.weg.dispatch('click'); await ruhig();
+  assert.deepEqual(a.gesendet, [['Delete return Echo', [{ befehl: 'return_loeschen', return_id: 'r1' }]]]);
+});
+
+test('return card: the live session (mixer on, no production) keeps deleting to the right click menu; STUDIO keeps its button and wording', async () => {
+  const sitzung = await fxKarteAufbau({ ansicht: 'session' });
+  assert.equal(sitzung.weg, null);
+  const studio = await fxKarteAufbau({ ansicht: 'werkbank', schalter: { mischer: false } });
+  assert.ok(studio.weg);
+  assert.equal(studio.weg.title, 'Remove this effect from the rack');
+  studio.weg.dispatch('click'); await ruhig();
+  assert.match(studio.gefragt[0], /^Remove the effect Echo from the rack\?/);
+});

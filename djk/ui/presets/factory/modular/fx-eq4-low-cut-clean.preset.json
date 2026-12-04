@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "4-Band EQ / Low Cut Clean",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-eq4",
+ "werte": {
+  "knob1": 0.1695,
+  "knob2": 0.1667,
+  "knob3": 0.2979,
+  "knob4": 0.5,
+  "knob5": 0.4167,
+  "knob6": 0.5,
+  "knob7": 0.5,
+  "knob8": 0.5,
+  "knob9": 0.5,
+  "knob10": 0.5,
+  "knob11": 0.5,
+  "knob12": 0.5
+ },
+ "beschreibung": {
+  "art": "eq",
+  "unterart": "corrective",
+  "charakter": [
+   "tight",
+   "clean",
+   "transparent"
+  ],
+  "genre": [
+   "techno",
+   "house",
+   "minimal"
+  ],
+  "einsatz": [
+   "mixdown",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "Low shelf 40 Hz down 12 dB, 3 dB dip at 400 Hz; clears sub rumble and boxiness before the bass comes in."
+ },
+ "tags": [
+  "fx-eq4"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-02).",
+ "angelegt": "2026-12-02T00:00:00.000Z",
+ "geaendert": "2026-12-02T00:00:00.000Z"
+}

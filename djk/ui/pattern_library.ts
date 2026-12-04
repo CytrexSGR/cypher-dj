@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 import { MUSTER_REF } from './collection.ts';
 
 export type Rolle = 'drums' | 'bass' | 'melodie';
-export interface MusterEintrag { id: string; quelle: 'eigen' | 'track' | 'dirigent' | 'starter'; name: string; rolle: Rolle | null; bpm: number | null; takte: number | null; text: string; ladbar: boolean }
+export interface MusterEintrag { id: string; quelle: 'eigen' | 'track' | 'dirigent' | 'starter'; name: string; rolle: Rolle | null; bpm: number | null; takte: number | null; text: string; ladbar: boolean; strom?: number; gespeichert?: string }
 export class MusterFehler extends Error {
   readonly code: number; readonly fehler: string;
   constructor(code: number, fehler: string) { super(fehler); this.code = code; this.fehler = fehler; }
@@ -29,9 +29,11 @@ export class MusterBibliothek {
     const aus: MusterEintrag[] = [];
     if (fs.existsSync(this.o.eigen)) for (const f of fs.readdirSync(this.o.eigen).filter((x) => x.endsWith('.js')).sort()) {
       const name = f.slice(0, -3); if (!NAME.test(name)) continue;
-      const meta = (liesJson(path.join(this.o.eigen, `${name}.json`)) ?? {}) as { rolle?: Rolle; bpm?: number };
+      const meta = (liesJson(path.join(this.o.eigen, `${name}.json`)) ?? {}) as { rolle?: Rolle; bpm?: number; strom?: unknown; gespeichert?: unknown };
       aus.push({ id: `eigen:${name}`, quelle: 'eigen', name, rolle: meta.rolle ?? null, bpm: meta.bpm ?? null, takte: null,
-        text: fs.readFileSync(path.join(this.o.eigen, f), 'utf8').trim(), ladbar: true });
+        text: fs.readFileSync(path.join(this.o.eigen, f), 'utf8').trim(), ladbar: true,
+        ...(Number.isInteger(meta.strom) ? { strom: meta.strom as number } : {}),   // large Strudel view: which stream and when (SAVE sidecar)
+        ...(typeof meta.gespeichert === 'string' ? { gespeichert: meta.gespeichert } : {}) });
     }
     if (this.o.starter !== undefined && fs.existsSync(this.o.starter)) for (const f of fs.readdirSync(this.o.starter).filter((x) => x.endsWith('.js')).sort()) {
       const name = f.slice(0, -3); if (!NAME.test(name)) continue;

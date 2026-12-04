@@ -65,8 +65,20 @@ void ArrInternSenke::note_regler(int spur, int64_t z, int param, float wert, boo
   if (ArrSenke* s = ziel(spur)) s->note_regler(spur, z, param, wert, relativ);   // the same sink as the note that follows
 }
 
+void ArrInternSenke::geraet_wert(int spur, int param, float wert, int64_t z) noexcept {
+  if (ArrSenke* s = innen(spur)) s->geraet_wert(spur, param, wert, z);
+}
+
 void ArrInternSenke::fx(int spur, int64_t z, bool pegel, float wert, int64_t gleit_samples) noexcept {
   if (ArrSenke* s = ziel(spur)) s->fx(spur, z, pegel, wert, gleit_samples);
+}
+
+void ArrInternSenke::bend_rad(int spur, int64_t z, int wert14) noexcept {
+  if (ArrSenke* s = ziel(spur)) s->bend_rad(spur, z, wert14);
+}
+
+void ArrInternSenke::mod_rad(int spur, int64_t z, int wert7) noexcept {
+  if (ArrSenke* s = ziel(spur)) s->mod_rad(spur, z, wert7);
 }
 
 void ArrInternSenke::block(int spur, int64_t s0, int m, float* l, float* r) noexcept { block_(spur, s0, m, l, r, nullptr); }

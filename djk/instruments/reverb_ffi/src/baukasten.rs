@@ -25,12 +25,14 @@ enum Ev {
     Bend { t: u32, st: f32, gleit: u32 },
     /// output level factor 0..1 from this sample, gliding linearly in the factor over `gleit` samples (0 = jump)
     Pegel { t: u32, faktor: f32, gleit: u32 },
+    /// mod wheel 0..1 (the `note` block's `mod` output) from this sample, gliding linearly over `gleit` samples (0 = jump)
+    Mod { t: u32, wert: f32, gleit: u32 },
 }
 
 impl Ev {
     fn t(&self) -> u32 {
         match *self {
-            Ev::AlleAus { t } | Ev::Aus { t, .. } | Ev::An { t, .. } | Ev::Regler { t, .. } | Ev::Bend { t, .. } | Ev::Pegel { t, .. } => t,
+            Ev::AlleAus { t } | Ev::Aus { t, .. } | Ev::An { t, .. } | Ev::Regler { t, .. } | Ev::Bend { t, .. } | Ev::Pegel { t, .. } | Ev::Mod { t, .. } => t,
         }
     }
     /// am selben Sample: alle_aus (0) vor aus (1) vor regler (2) vor an (3): a knob value runs before the note of its sample
@@ -38,13 +40,13 @@ impl Ev {
         match self {
             Ev::AlleAus { .. } => 0,
             Ev::Aus { .. } => 1,
-            Ev::Regler { .. } | Ev::Bend { .. } | Ev::Pegel { .. } => 2,
+            Ev::Regler { .. } | Ev::Bend { .. } | Ev::Pegel { .. } | Ev::Mod { .. } => 2,
             Ev::An { .. } => 3,
         }
     }
     fn verschiebe(&mut self, n: u32) {
         match self {
-            Ev::AlleAus { t } | Ev::Aus { t, .. } | Ev::An { t, .. } | Ev::Regler { t, .. } | Ev::Bend { t, .. } | Ev::Pegel { t, .. } => *t -= n,
+            Ev::AlleAus { t } | Ev::Aus { t, .. } | Ev::An { t, .. } | Ev::Regler { t, .. } | Ev::Bend { t, .. } | Ev::Pegel { t, .. } | Ev::Mod { t, .. } => *t -= n,
         }
     }
 }
@@ -76,6 +78,12 @@ pub struct CypherBk {
     pegel_ziel: f32,
     pegel_gleit: u32,
     pegel_rest: u32,
+    /// mod wheel now (0..1, what `Programm::setze_mod` holds); glide as for the bend, in the value
+    mod_w: f32,
+    mod_start: f32,
+    mod_ziel: f32,
+    mod_gleit: u32,
+    mod_rest: u32,
 }
 
 /// Reglerzeit wie im Plugin (`modular/src/lib.rs`: „20 ms geglättet“)
@@ -110,8 +118,11 @@ impl CypherBk {
         self.p.setze_regler(i + 1, w);
     }
 
-    /// Bend and level back to neutral (0 semitones, factor 1), glides stopped.
+    /// Bend, level and mod wheel back to neutral (0 semitones, factor 1, wheel 0), glides stopped.
     fn bend_pegel_neutral(&mut self) {
+        self.mod_w = 0.0;
+        self.mod_rest = 0;
+        self.p.setze_mod(0.0);
         self.bend_st = 0.0;
         self.bend_rest = 0;
         self.pegel = 1.0;
@@ -135,6 +146,19 @@ impl CypherBk {
             self.bend_ziel = st;
             self.bend_gleit = gleit;
             self.bend_rest = gleit;
+        }
+    }
+
+    fn mod_setzen(&mut self, wert: f32, gleit: u32) {
+        if gleit == 0 {
+            self.mod_w = wert;
+            self.mod_rest = 0;
+            self.p.setze_mod(wert);
+        } else {
+            self.mod_start = self.mod_w;
+            self.mod_ziel = wert;
+            self.mod_gleit = gleit;
+            self.mod_rest = gleit;
         }
     }
 
@@ -162,6 +186,16 @@ impl CypherBk {
                 self.bend_start + (self.bend_ziel - self.bend_start) * k
             };
             self.bend_anwenden();
+        }
+        if self.mod_rest > 0 {
+            self.mod_rest -= 1;
+            self.mod_w = if self.mod_rest == 0 {
+                self.mod_ziel
+            } else {
+                let k = (self.mod_gleit - self.mod_rest) as f32 / self.mod_gleit as f32;
+                self.mod_start + (self.mod_ziel - self.mod_start) * k
+            };
+            self.p.setze_mod(self.mod_w);
         }
         if self.pegel_rest > 0 {
             self.pegel_rest -= 1;
@@ -207,6 +241,7 @@ impl CypherBk {
                     Ev::Regler { nr, wert, .. } => self.setze_sofort(nr as usize, wert),
                     Ev::Bend { st, gleit, .. } => self.bend_setzen(st, gleit),
                     Ev::Pegel { faktor, gleit, .. } => self.pegel_setzen(faktor, gleit),
+                    Ev::Mod { wert, gleit, .. } => self.mod_setzen(wert, gleit),
                 }
                 k += 1;
             }
@@ -296,6 +331,11 @@ pub extern "C" fn cypher_bk_neu_wurzel(json: *const c_char, fs: f64, wurzel: *co
             pegel_ziel: 1.0,
             pegel_gleit: 0,
             pegel_rest: 0,
+            mod_w: 0.0,
+            mod_start: 0.0,
+            mod_ziel: 0.0,
+            mod_gleit: 0,
+            mod_rest: 0,
         })),
         Ok(Err(e)) => {
             schreibe_fehler(fehler, fehler_laenge, &e);
@@ -417,6 +457,21 @@ pub extern "C" fn cypher_bk_pegel_bei(h: *mut CypherBk, versatz: u32, faktor: f3
         return 0;
     }
     bk.melde(Ev::Pegel { t: versatz, faktor: faktor.clamp(0.0, 1.0), gleit })
+}
+
+/// Keys: the mod wheel (CC1 / 127, clamped to 0..1, NaN ignored) from sample `versatz` of the next `cypher_bk_block` on, `gleit`
+/// samples of linear glide in the value (0 = jump). The graph reads it at the `mod` output of its `note` block (0 on every voice lane
+/// while the wheel is at rest, also in graphs that never use the output). Same queue, offsets and order as `cypher_bk_bend_bei`;
+/// `alle_aus` and `cypher_bk_zuruecksetzen` return the wheel to 0. Return 0; -1 for h null or a full queue (counted in `verloren`).
+/// Allokiert nicht; nicht nebenläufig mit block.
+#[no_mangle]
+pub extern "C" fn cypher_bk_mod_bei(h: *mut CypherBk, versatz: u32, wert: f32, gleit: u32) -> i32 {
+    // SAFETY: wie cypher_bk_note_an
+    let Some(bk) = (unsafe { h.as_mut() }) else { return -1 };
+    if wert.is_nan() {
+        return 0;
+    }
+    bk.melde(Ev::Mod { t: versatz, wert: wert.clamp(0.0, 1.0), gleit })
 }
 
 /// Sampler A2: the latched knobs of the graph, bit nr-1 set when the graph's `regler` nodes of knob nr say `rastet` 1; 0 for a graph
@@ -654,6 +709,40 @@ mod tests {
         assert!(bk.bend_st == 12.0 && bk.pegel == 0.5 && bk.bend_rest == 0 && bk.pegel_rest == 0);
         cypher_bk_zuruecksetzen(h);
         assert!(bk.bend_st == 0.0 && bk.pegel == 1.0);
+        cypher_bk_frei(h);
+    }
+
+    /// The mod wheel: queued like the bend, glides to its value exactly at the last sample, shows at the `note` block's `mod`
+    /// output, and a reset (also `alle_aus`) returns it to 0. Mutation: drop `self.p.setze_mod(self.mod_w)` in `gleit_schritt`.
+    #[test]
+    fn mod_wheel_glides_and_resets() {
+        let json = std::ffi::CString::new(
+            r#"{"format":"baukasten/2","name":"t","stimmen":1,"knoten":[{"id":"n","art":"note"},{"id":"a","art":"ausgang"}],"kanten":[{"von":"n.mod","nach":"a.x"}]}"#,
+        )
+        .unwrap();
+        let mut f = [0 as c_char; 64];
+        let h = cypher_bk_neu(json.as_ptr(), 48_000.0, f.as_mut_ptr(), f.len());
+        assert!(!h.is_null());
+        let bk = unsafe { &mut *h };
+        assert_eq!(cypher_bk_mod_bei(h, 10, 0.5, 100), 0);
+        let (mut l, mut r) = ([9f32; 200], [9f32; 200]);
+        assert_eq!(cypher_bk_block(h, l.as_mut_ptr(), r.as_mut_ptr(), 200), 0);
+        assert!(l[..10].iter().all(|v| *v == 0.0), "before the sample of the event the wheel is at rest");
+        assert!(l[11] > 0.0 && l[11] < 0.02 && l[60] > 0.2 && l[60] < 0.3, "linear glide: {} {}", l[11], l[60]);
+        assert!(l.windows(2).all(|w| w[1] >= w[0]), "monotone, no zipper step");
+        assert_eq!(l[199], 0.5);
+        assert!(bk.mod_w == 0.5 && bk.mod_rest == 0);
+        assert_eq!(cypher_bk_mod_bei(h, 0, f32::NAN, 0), 0);
+        assert_eq!(cypher_bk_mod_bei(h, 0, 7.0, 0), 0);
+        assert_eq!(cypher_bk_block(h, l.as_mut_ptr(), r.as_mut_ptr(), 2), 0);
+        assert_eq!(l[1], 1.0, "a jump clamps to 1, NaN is ignored");
+        cypher_bk_alle_aus(h, 0);
+        assert_eq!(cypher_bk_block(h, l.as_mut_ptr(), r.as_mut_ptr(), 2), 0);
+        assert_eq!(l[1], 0.0, "alle_aus returns the wheel to rest");
+        assert_eq!(cypher_bk_mod_bei(h, 0, 0.7, 0), 0);
+        assert_eq!(cypher_bk_block(h, l.as_mut_ptr(), r.as_mut_ptr(), 1), 0);
+        cypher_bk_zuruecksetzen(h);
+        assert!(bk.mod_w == 0.0 && bk.mod_rest == 0);
         cypher_bk_frei(h);
     }
 

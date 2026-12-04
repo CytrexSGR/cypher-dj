@@ -6,7 +6,7 @@ import { installiere, attrappe } from './helpers/pages_mock.mjs';
 installiere();
 const { bindeWerkbank } = await import('../public/werkbank/werkbank.js');
 const { instrumentBalken, baufortschritt } = await import('../public/werkbank/regal_samples.js');
-const { instrumentZeilen, loeschFrage } = await import('../public/werkbank/regal_instruments.js');
+const { instrumentZeilen, loeschFrage, blendeKlemme, BLENDEN_FELDER } = await import('../public/werkbank/regal_instruments.js');
 
 const post = (w, k) => fetch(w, { method: 'POST', body: JSON.stringify(k) });
 const ruhe = async () => { for (let i = 0; i < 12; i++) await new Promise((ok) => setImmediate(ok)); };
@@ -231,4 +231,42 @@ test('stage 2b: the bar in the shelf shows the looped and release text of the li
   aufbau({ antworten: { ...dateiAntworten(LISTING({ ...INSTR, schleifen: 120, release: 30 })), ...KEIN_LAUF } });
   w.zeige(); await ruhe();
   assert.ok(balken().textContent.includes('This folder is an instrument: 88 notes, 4 layers, looped, 30 release samples'));
+});
+
+test('stage 2c controls: clamped values, the rows carry the stored values', () => {
+  const [key, vel, halte] = BLENDEN_FELDER;
+  assert.deepEqual(BLENDEN_FELDER.map((d) => d.label), ['KEY XFADE', 'VEL XFADE', 'REL HOLD']);
+  assert.deepEqual([blendeKlemme(key, '30'), blendeKlemme(key, '-3'), blendeKlemme(key, '2.6'), blendeKlemme(vel, '200'), blendeKlemme(halte, '2,55'), blendeKlemme(halte, '99'), blendeKlemme(halte, ''), blendeKlemme(halte, 'abc')], [24, 0, 3, 127, 2.55, 60, null, null]);
+  assert.deepEqual(instrumentZeilen({ instrumente: [{ id: 'a', name: 'A', blenden: { taste_blende: 4, vel_blende: 0, frei_halte: 1.5 } }, { id: 'b', name: 'B' }] }).map((x) => x.blenden),
+    [{ taste_blende: 4, vel_blende: 0, frei_halte: 1.5 }, { taste_blende: 0, vel_blende: 0, frei_halte: 0 }]);
+});
+
+test('INSTRUMENTS: three stage 2c controls per row; a value is sent with the id, a refusal puts the old value back', async () => {
+  await insOffen({ antworten: { 'POST /sampler/instrument/blenden': { j: { text: 'ok' } } } });
+  const feld = (n) => inZeile(zeilen()[0], `instrument-${n}`);
+  assert.deepEqual(zeilen()[0].querySelectorAll('.w-ins-blende-name').map((x) => x.textContent), ['KEY XFADE', 'VEL XFADE', 'REL HOLD']);
+  assert.equal(feld('taste_blende').value, '0');
+  feld('taste_blende').value = '40'; feld('taste_blende').dispatch('change'); await ruhe();
+  assert.deepEqual(POSTS('/sampler/instrument/blenden').map((p) => p.koerper), [{ id: 'ins-1', taste_blende: 24 }]);
+  assert.equal(feld('taste_blende').value, '24');
+  assert.equal(meldung().textContent, 'KEY XFADE 24: stored, applied when the instrument is put on a track');
+  attrappe.antworten['POST /sampler/instrument/blenden'] = { j: { neu_geladen: true } };
+  feld('taste_blende').value = '10'; feld('taste_blende').dispatch('change'); await ruhe();
+  assert.equal(meldung().textContent, 'KEY XFADE 10: applied to the running track');
+  attrappe.antworten['POST /sampler/instrument/blenden'] = { j: { neu_geladen: false, neu_laden_aufgeschoben: true } };
+  feld('taste_blende').value = '11'; feld('taste_blende').dispatch('change'); await ruhe();
+  assert.equal(meldung().textContent, 'KEY XFADE 11: stored, applied when the running freeze, export or recording ends');
+  attrappe.antworten['POST /sampler/instrument/blenden'] = { j: { neu_geladen: false, neu_laden_fehler: 'the playback could not be reloaded: boom' } };
+  feld('taste_blende').value = '12'; feld('taste_blende').dispatch('change'); await ruhe();
+  assert.equal(meldung().textContent, 'KEY XFADE 12: stored, but could not be applied to the running track: the playback could not be reloaded: boom');
+  attrappe.antworten['POST /sampler/instrument/blenden'] = { j: { text: 'ok' } };
+  feld('taste_blende').value = '24'; feld('taste_blende').dispatch('change'); await ruhe();
+  feld('frei_halte').value = '2.5'; feld('frei_halte').dispatch('change'); await ruhe();
+  assert.deepEqual(POSTS('/sampler/instrument/blenden').at(-1).koerper, { id: 'ins-1', frei_halte: 2.5 });
+  feld('vel_blende').value = 'x'; feld('vel_blende').dispatch('change'); await ruhe();
+  assert.equal(POSTS('/sampler/instrument/blenden').length, 6, 'not a number: nothing sent');
+  assert.equal(feld('vel_blende').value, '0');
+  attrappe.antworten['POST /sampler/instrument/blenden'] = { code: 400, j: { fehler: 'argument_ungueltig', text: 'vel_blende: bad' } };
+  feld('vel_blende').value = '10'; feld('vel_blende').dispatch('change'); await ruhe();
+  assert.equal(feld('vel_blende').value, '0');
 });

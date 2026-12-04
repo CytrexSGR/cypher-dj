@@ -185,6 +185,38 @@ void ArrRackSenke::transport_start(int spur, int64_t ziel) noexcept {
   }
 }
 
+void ArrRackSenke::bend_rad(int spur, int64_t ziel, int wert14) noexcept {
+  if (spur < 0 || spur >= ARR_SPUREN) return;
+  const ArrSnapshot* s = arr_.snapshot();
+  if (!s || s->spur[spur].art != ArrArt::rack) return;
+  Spur& p = sp_[spur];
+  for (int i = 0; i < s->spur[spur].n_glieder; ++i) {
+    const Rec* r = rec_fuer(p, s->spur[spur].glied[i]);
+    if (!r) continue;
+    if (r->art == 2) {
+      if (ArrSenke* w = r->slot >= 1 && r->slot <= ARR_WIRT_SLOTS ? wirt_[r->slot - 1] : nullptr) w->bend_rad(spur, ziel, wert14);
+    } else if (intern_) {
+      intern_->bend_rad(r->platz, ziel, wert14);
+    }
+  }
+}
+
+void ArrRackSenke::mod_rad(int spur, int64_t ziel, int wert7) noexcept {
+  if (spur < 0 || spur >= ARR_SPUREN) return;
+  const ArrSnapshot* s = arr_.snapshot();
+  if (!s || s->spur[spur].art != ArrArt::rack) return;
+  Spur& p = sp_[spur];
+  for (int i = 0; i < s->spur[spur].n_glieder; ++i) {
+    const Rec* r = rec_fuer(p, s->spur[spur].glied[i]);
+    if (!r) continue;
+    if (r->art == 2) {
+      if (ArrSenke* w = r->slot >= 1 && r->slot <= ARR_WIRT_SLOTS ? wirt_[r->slot - 1] : nullptr) w->mod_rad(spur, ziel, wert7);
+    } else if (intern_) {
+      intern_->mod_rad(r->platz, ziel, wert7);
+    }
+  }
+}
+
 bool ArrRackSenke::spur_weg(int spur, int64_t, bool) noexcept {
   if (spur < 0 || spur >= ARR_SPUREN) return false;
   Spur& p = sp_[spur];

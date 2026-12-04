@@ -10,7 +10,7 @@ import { Oberflaeche } from '../server.ts';
 import { schreibeLeerenRing } from './support/ring.mjs';
 import { K, TEST_INSTANZ, belegeTestInstanz, starteOberflaeche } from './support/instance.mjs';
 import { setzeAutonom, schreibeLebt, schreibeStatus } from '../../generator/src/pattern_state.mjs';
-import { listeGraphen, graphenOrdner, normalisierePanel, graphLatenz } from '../graphs.ts';
+import { listeGraphen, graphenOrdner, normalisierePanel, graphLatenz, reglerBereiche } from '../graphs.ts';
 import { stromVonZiel } from '../track.ts';
 
 belegeTestInstanz();
@@ -619,7 +619,29 @@ test('GET /geraete/panel and the automatic panel on /graphen/panel: auto without
   assert.equal(viaGraphen.panel.format, 'cypherdj-panel/2', '/graphen/panel answers the automatic panel');
   assert.match(viaGraphen.fehler[0], /not valid JSON/);
   assert.equal((await (await hol(`${url}/geraete/panel?art=rb338`)).json()).parameter.length, 7);
-  assert.equal((await (await hol(`${url}/geraete/panel?art=surge`)).json()).parameter.length, 359);
+  assert.equal((await (await hol(`${url}/geraete/panel?art=surge`)).json()).parameter.length, 367);
   assert.equal((await hol(`${url}/geraete/panel?art=bk&graph=gibt-es-nicht`)).status, 404);
   assert.equal((await hol(`${url}/geraete/panel?art=xx`)).status, 400);
+});
+
+test('reglerBereiche: rastet 1 on a latched knob only, the other entry keeps the old shape (no rastet key)', () => {
+  const g = { knoten: [
+    { id: 'a', art: 'regler', nr: 1, min: 0, max: 10, rastet: 1 },
+    { id: 'b', art: 'regler', nr: 2, min: 0, max: 1, mitte: 0.25 },
+    { id: 'c', art: 'regler', nr: 3, min: 0, max: 1, mitte: 0.25, rastet: 1 },
+  ] };
+  const r = reglerBereiche(g);
+  assert.deepEqual(r['1'], { min: 0, max: 10, log: false, vorgabe: 0.5, rastet: 1 });
+  assert.deepEqual(r['2'], { min: 0, max: 1, log: false, mitte: 0.25, vorgabe: 0.5 });
+  assert.ok(!('rastet' in r['2']));
+  assert.equal(r['3'].rastet, 1);
+});
+
+test('listeGraphen hides round graphs', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bk-kr-'));
+  graphDatei(dir, 'inst.json', INST);
+  graphDatei(dir, 'kr-0123456789ab.json', { ...INST, name: 'kr-0123456789ab' });
+  const l = listeGraphen(dir);
+  assert.deepEqual(l.graphen.map((g) => g.name), ['inst']);
+  assert.deepEqual(l.uebersprungen, []);
 });

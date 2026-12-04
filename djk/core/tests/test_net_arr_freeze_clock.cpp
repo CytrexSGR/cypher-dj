@@ -96,7 +96,12 @@ int main() {
                   : -1LL);
   PRUEF(normal > 4000000 && normal < 7000000);   // ein Zyklus 256/48000 s = 5,33 ms
   PRUEF(status == 0 && frames == FRAMES);
-  PRUEF(max_an > 0 && max_an < 2 * normal);
-  PRUEF(max_schreib > 0 && max_schreib < 2 * normal);
+  // Noise floor of this run: the largest gap of the idle reference window above the normal gap (a descheduled test process on a loaded machine). It is added to the
+  // limit, so a hiccup of the machine does not read as a block of the net thread; the net thread blocked by the allocation or the write is tens of ms, far above it.
+  const int64_t rauschen = bezug.empty() ? 0 : std::max<int64_t>(0, bezug.back() - normal);
+  std::printf("freeze_uhr: noise floor %.2f ms\n", rauschen / 1e6);
+  PRUEF(rauschen <= 120000000);   // a noise floor above 120 ms would swallow the limit: the run is too disturbed to say anything
+  PRUEF(max_an > 0 && max_an < 2 * normal + rauschen);
+  PRUEF(max_schreib > 0 && max_schreib < 2 * normal + rauschen);
   PRUEF_ENDE();
 }

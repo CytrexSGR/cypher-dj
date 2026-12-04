@@ -1,0 +1,104 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-multitap"
+ },
+ "title": "Cypher MultiTap",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "taps",
+    "shape",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "taps",
+   "title": "TAPS",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "taps",
+     "type": "knob",
+     "label": "Taps",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    },
+    {
+     "id": "laenge",
+     "type": "knob",
+     "label": "Length",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "ms",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "shape",
+   "title": "SHAPE",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "spread",
+     "type": "knob",
+     "label": "Spread",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    },
+    {
+     "id": "taper",
+     "type": "knob",
+     "label": "Taper",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "fb",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

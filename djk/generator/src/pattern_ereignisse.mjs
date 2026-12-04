@@ -5,7 +5,7 @@
 // function of the cycle position, so the same query always gives the same events.
 //
 // Result: { ok: true, takte, laenge_beats, loop_beats, periode_takte, ereignisse, stetig, komplex, hinweise }
-//      or { ok: false, grund, fehler: 'Zeile N: ...' }
+//      or { ok: false, grund, fehler: 'Line N: ...' }
 import { SCOPE, SCOPE_NAMEN, acorn } from './strudel.mjs';
 import { midiNote } from './window.mjs';
 import { strudelOrdner } from '../../contract/orte.ts';
@@ -121,12 +121,12 @@ const STRING_HINWEIS = ' (a plain string is not a pattern here: start with a pat
 
 export function kompiliereMuster(text) {
   const quelle = String(text ?? '').trim();
-  if (!quelle) return { ok: false, grund: 'muster_fehler', fehler: 'Zeile 1: empty pattern' };
+  if (!quelle) return { ok: false, grund: 'muster_fehler', fehler: 'Line 1: empty pattern' };
   try {
     acorn.parse(`(\n${quelle}\n)`, { ecmaVersion: 2022 });   // line 1 of the pattern is line 2 here
   } catch (e) {
     const zeile = Math.min(quelle.split('\n').length, Math.max(1, (e.loc?.line ?? 2) - 1));
-    return { ok: false, grund: 'muster_fehler', fehler: `Zeile ${zeile}: ${String(e.message).replace(/ \(\d+:\d+\)$/, '')}${tempoHinweis(quelle)}` };
+    return { ok: false, grund: 'muster_fehler', fehler: `Line ${zeile}: ${String(e.message).replace(/ \(\d+:\d+\)$/, '')}${tempoHinweis(quelle)}` };
   }
   const stetig = new Set();
   // musterZuEreignissen keeps the tempo collector for the whole run (a cpm inside a callback runs while the events are queried)
@@ -136,7 +136,7 @@ export function kompiliereMuster(text) {
   tempoSammler = tempo;
   try {
     const muster = new Function(...SCOPE_NAMEN, `"use strict"; return (\n${quelle}\n);`)(...SCOPE_NAMEN.map((k) => SCOPE_GEWICKELT[k]));
-    if (!muster || typeof muster.queryArc !== 'function') return { ok: false, grund: 'muster_fehler', fehler: 'Zeile 1: not a Strudel pattern (queryArc is missing)' };
+    if (!muster || typeof muster.queryArc !== 'function') return { ok: false, grund: 'muster_fehler', fehler: 'Line 1: not a Strudel pattern (queryArc is missing)' };
     // the probe also forces errors that sit inside lazily evaluated parts; it stops early on a pattern that is far over the event limit
     if (zuDicht(muster, 1)) return { ok: false, grund: 'muster_zu_gross', fehler: `the pattern has more than ${MAX_EREIGNISSE} events in a bar: make it smaller` };
     return { ok: true, muster, stetig, tempo };
@@ -145,13 +145,13 @@ export function kompiliereMuster(text) {
     if (/^\[mini\]/.test(msg)) {
       const s = miniStelle(quelle);
       const kurz = msg.replace(/^\[mini\] /, '').replace(/ at line \d+/, '');
-      return { ok: false, grund: 'muster_fehler', fehler: s ? `Zeile ${s.zeile}, Spalte ${s.spalte}: mini notation: ${kurz}` : `Zeile 1: mini notation: ${kurz}` };
+      return { ok: false, grund: 'muster_fehler', fehler: s ? `Line ${s.zeile}, column ${s.spalte}: mini notation: ${kurz}` : `Line 1: mini notation: ${kurz}` };
     }
     // a JavaScript error inside the code: the stack of a new Function names <anonymous>:LINE:COL, the code starts on line 4 of it (2 header lines + 'return (')
     const m = /<anonymous>:(\d+):(\d+)/.exec(String(e.stack ?? ''));
     const zeile = m ? Math.min(quelle.split('\n').length, Math.max(1, Number(m[1]) - 3)) : 1;
     const hinweis = /^"[^"]*"\.\w+ is not a function/.test(msg) || /^'[^']*'\.\w+ is not a function/.test(msg) ? STRING_HINWEIS : '';
-    return { ok: false, grund: 'muster_fehler', fehler: `Zeile ${zeile}${m ? `, Spalte ${m[2]}` : ''}: ${msg.slice(0, 300)}${hinweis}${tempoHinweis(quelle)}` };
+    return { ok: false, grund: 'muster_fehler', fehler: `Line ${zeile}${m ? `, column ${m[2]}` : ''}: ${msg.slice(0, 300)}${hinweis}${tempoHinweis(quelle)}` };
   } finally {
     sammler = null;
     if (eigenerTempoSammler) tempoSammler = null;
@@ -240,7 +240,7 @@ function musterZuEreignissen2({ code, takte = null }) {
     if (zuDicht(k.muster, frage)) roh = { zuviele: true };
     else roh = ereignisseVon(k.muster, 0, frage);
   } catch (e) {
-    return { ok: false, grund: 'muster_fehler', fehler: `Zeile 1: ${String(e.message).slice(0, 300)}` };
+    return { ok: false, grund: 'muster_fehler', fehler: `Line 1: ${String(e.message).slice(0, 300)}` };
   }
   if (roh.zuviele) return { ok: false, grund: 'muster_zu_gross', fehler: `the pattern has more than ${MAX_EREIGNISSE} events in ${frage} bars: make it smaller` };
   const hinweise = [];

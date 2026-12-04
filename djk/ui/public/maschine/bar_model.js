@@ -1,0 +1,256 @@
+// TAKT face: pure model. Trigs, panel pages, kit and parameter locks of a machine cell (spec 3.3, 3.4, 4). No DOM.
+// One step = 0.25 beat. Cells are never mutated: every writer returns a new cell.
+
+const EPS = 1e-6;
+const LOCK_EPS = 1e-4;
+export const LAENGEN = [0.0625, 0.125, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 8, 16];
+export const RETRIG_RATEN = ['1/1', '1/2', '1/3', '1/4', '1/5', '1/6', '1/8', '1/10', '1/12', '1/16', '1/20', '1/24', '1/32', '1/40', '1/48', '1/64', '1/80'];
+const BED_FEST = new Set(['pre', '!pre', 'nei', '!nei', '1st', '!1st', 'lst', '!lst', 'fill', '!fill']);
+export const TRIG_VORGABE = { ton: 60, vel: 100, laenge: 0.25 };
+
+export function bedingungOk(b) {
+  if (b === '') return true;
+  if (typeof b !== 'string') return false;
+  if (BED_FEST.has(b)) return true;
+  const m = /^!?(\d):(\d)$/.exec(b);
+  return !!m && +m[1] >= 1 && +m[1] <= +m[2] && +m[2] <= 8;
+}
+
+const klemme = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const schrittVon = (beat) => Math.floor(beat * 4 + EPS);
+const naechsteLaenge = (x) => LAENGEN.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
+const laengeSchritte = (zelle, L) => L ?? Math.round((zelle?.laenge_beats ?? 4) * 4);
+
+export const seitenZahl = (L) => Math.min(8, Math.ceil(L / 16));
+
+// ---- trigs ------------------------------------------------------------------------------------------------------------
+
+// The first note on a step (earliest beat, then array order) is the trig.
+function trigNoten(zelle, L) {
+  const karte = new Map();
+  for (const n of zelle?.noten || []) {
+    if (!(n.beat >= 0)) continue;
+    const i = schrittVon(n.beat);
+    if (i >= L) continue;
+    const alt = karte.get(i);
+    if (!alt || n.beat < alt.beat - EPS) karte.set(i, n);
+  }
+  return karte;
+}
+
+export function trigsAusZelle(zelle, L) {
+  const len = laengeSchritte(zelle, L);
+  const aus = Array.from({ length: len }, () => null);
+  for (const [i, n] of trigNoten(zelle, len)) {
+    const t = { ton: n.ton, vel: n.vel, laenge: n.laenge, note: n };
+    if (n.chance !== undefined) t.chance = n.chance;
+    if (n.bed !== undefined) t.bed = n.bed;
+    if (n.retrig !== undefined) t.retrig = n.retrig;
+    aus[i] = t;
+  }
+  return aus;
+}
+
+function wendeFelder(note, felder) {
+  const n = { ...note };
+  if ('ton' in felder) n.ton = klemme(Math.round(felder.ton), 0, 127);
+  if ('vel' in felder) n.vel = klemme(Math.round(felder.vel), 1, 127);
+  if ('laenge' in felder) n.laenge = naechsteLaenge(felder.laenge);
+  if ('chance' in felder) {
+    const c = felder.chance;
+    if (c === null || c === undefined || c >= 100) delete n.chance;
+    else n.chance = klemme(Math.round(c), 1, 99);
+  }
+  if ('bed' in felder && bedingungOk(felder.bed)) {
+    if (felder.bed === '') delete n.bed; else n.bed = felder.bed;
+  }
+  if ('retrig' in felder) {
+    const r = felder.retrig;
+    if (r === null || r === undefined) delete n.retrig;
+    else {
+      n.retrig = { rate: klemme(Math.round(r.rate), 0, 16), vfad: klemme(Math.round(r.vfad ?? 0), -64, 64) };
+      delete n.wdh;   // retrig and wdh exclude each other (spec 3.4)
+    }
+  }
+  return n;
+}
+
+// felder null removes every note of step i; otherwise the trig is updated (id and unknown fields kept) or added at beat i/4.
+// An invalid `bed` is ignored (field left as it was).
+export function setzeTrig(zelle, i, felder, vorgabe) {
+  const noten = zelle?.noten || [];
+  const aufSchritt = (n) => n.beat >= 0 && schrittVon(n.beat) === i;
+  if (felder === null) return { ...zelle, noten: noten.filter((n) => !aufSchritt(n)) };
+  const trig = trigNoten(zelle, Infinity).get(i);
+  if (trig) return { ...zelle, noten: noten.map((n) => (n === trig ? wendeFelder(n, felder) : n)) };
+  const basis = { beat: i / 4, ...TRIG_VORGABE, ...(vorgabe || {}) };
+  return { ...zelle, noten: [...noten, wendeFelder(basis, felder)] };
+}
+
+// ---- panel pages ------------------------------------------------------------------------------------------------------
+
+const SEITEN = { SRC: ['src'], FLTR: ['fltr', 'filter'], AMP: ['amp'], FX: ['fx'], MOD: ['mod'] };
+const reglerNr = (c) => {
+  const m = /^k(\d+)$/.exec(c?.bind?.param ?? '');
+  return m ? +m[1] : null;
+};
+
+export function seitenAusPanel(panel, regler, namen) {
+  const aus = {};
+  for (const key of Object.keys(SEITEN)) aus[key] = [];
+  if (!panel) return aus;
+  const reg = regler || {};
+  const seiten = panel.pages || [];
+  const eintrag = (c, nr) => {
+    const r = reg[nr] ?? reg['k' + nr];
+    return {
+      nr,
+      name: c.label ?? namen?.['k' + nr] ?? namen?.[nr] ?? 'K' + nr,
+      rastet: r?.rastet === 1,
+      vorgabe: r?.vorgabe ?? 0.5,
+    };
+  };
+  for (const [key, namenListe] of Object.entries(SEITEN)) {
+    const ids = new Set(seiten
+      .filter((p) => namenListe.includes(String(p.id).toLowerCase()) || namenListe.includes(String(p.title ?? '').toLowerCase()))
+      .map((p) => p.id));
+    if (!ids.size) continue;
+    for (const s of panel.sections || []) {
+      if (!ids.has(s.page)) continue;
+      for (const c of s.controls || []) {
+        if (c.type !== 'knob' && c.type !== 'fader') continue;
+        const nr = reglerNr(c);
+        if (nr === null || aus[key].length >= 8) continue;
+        aus[key].push(eintrag(c, nr));
+      }
+    }
+  }
+  // A panel without any of the five page names (bass-acid, drums-808, an automatic panel without pages): its knobs in panel order, eight per page.
+  if (Object.values(aus).every((l) => !l.length)) {
+    const keys = Object.keys(SEITEN), alle = [], gesehen = new Set();
+    for (const s of panel.sections || []) {
+      for (const c of s.controls || []) {
+        if (c.type !== 'knob' && c.type !== 'fader') continue;
+        const nr = reglerNr(c);
+        if (nr === null || gesehen.has(nr)) continue;
+        gesehen.add(nr);
+        alle.push(eintrag(c, nr));
+      }
+    }
+    alle.slice(0, keys.length * 8).forEach((e, i) => aus[keys[Math.floor(i / 8)]].push(e));
+  }
+  return aus;
+}
+
+// ---- lock partners (controller decision 2) ----------------------------------------------------------------------------
+// Cutoff, Reso, Volume and Pan are not latched. Their locks go to latched partner knobs as offsets; the lane value is the
+// partner's knob position 0..1 over its range. On unlocked steps the lane holds the neutral position (0.5 on all four).
+// Ranges of the main knobs (plan S1 C2): k9 20..20000 Hz log, k10 0..1, k23 0..2 x, k24 -1..1.
+export const LOCK_NEUTRAL = 0.5;
+export const LOCK_PARTNER = {
+  9: { partner: 42, min: -48, max: 48 },    // semitones
+  10: { partner: 43, min: -1, max: 1 },     // added
+  23: { partner: 44, min: 0, max: 2 },      // factor
+  24: { partner: 45, min: -1, max: 1 },     // added
+};
+const PARTNER_NRN = new Set(Object.values(LOCK_PARTNER).map((p) => p.partner));
+export const istLockPartner = (nr) => PARTNER_NRN.has(nr);
+export const lockPartnerVon = (nr) => LOCK_PARTNER[nr]?.partner ?? null;
+export const lockPartnerNeutral = () => LOCK_NEUTRAL;
+
+const HZ_MIN = 20;
+const HZ_MAX = 20000;
+export const cutoffPos = (hz) => Math.log(klemme(hz, HZ_MIN, HZ_MAX) / HZ_MIN) / Math.log(HZ_MAX / HZ_MIN);
+export const cutoffHz = (pos) => HZ_MIN * Math.pow(HZ_MAX / HZ_MIN, klemme(pos, 0, 1));
+const posVonWert = (p, w) => klemme((w - p.min) / (p.max - p.min), 0, 1);
+const wertVonPos = (p, pos) => p.min + klemme(pos, 0, 1) * (p.max - p.min);
+
+// Turned value of main knob nr (real units: Hz for k9, 0..1 for k10, factor for k23, -1..1 for k24) against the value
+// of the main knob `basis` (same units): knob position of the partner knob.
+export function lockPositionAusWert(nr, gedreht, basis) {
+  const p = LOCK_PARTNER[nr];
+  if (!p) return null;
+  let w;
+  if (nr === 9) w = 12 * Math.log2(klemme(gedreht, HZ_MIN, HZ_MAX) / klemme(basis, HZ_MIN, HZ_MAX));
+  else if (nr === 23) w = basis > 1e-9 ? gedreht / basis : (gedreht > 1e-9 ? p.max : 1);
+  else w = gedreht - basis;
+  return posVonWert(p, w);
+}
+
+// Inverse: the value the main knob shows for a lock position (clamped to the main knob's range).
+export function wertAusLockPosition(nr, pos, basis) {
+  const p = LOCK_PARTNER[nr];
+  if (!p) return null;
+  const w = wertVonPos(p, pos);
+  if (nr === 9) return klemme(klemme(basis, HZ_MIN, HZ_MAX) * Math.pow(2, w / 12), HZ_MIN, HZ_MAX);
+  if (nr === 23) return klemme(basis * w, 0, 2);
+  if (nr === 10) return klemme(basis + w, 0, 1);
+  return klemme(basis + w, -1, 1);
+}
+
+// ---- kit and locks ----------------------------------------------------------------------------------------------------
+
+export const kitWert = (zelle, nr, vorgabe) => zelle?.regler?.['k' + nr] ?? vorgabe;
+// value of the lane on unlocked steps: the kit value. The model does not know graphs: a TAKT lock partner lane is addressed by the caller
+// passing LOCK_NEUTRAL as `vorgabe` (and never a kit write); on any other graph k42..k45 are plain knobs.
+const grundWert = (zelle, nr, vorgabe) => kitWert(zelle, nr, vorgabe);
+const zielVon = (nr) => 'geraet.k' + nr;
+const laneVon = (zelle, nr) => (zelle?.huellkurven || []).find((h) => h.ziel === zielVon(nr));
+const punktBei = (lane, i) => lane?.punkte?.find((q) => Math.abs(q.beat - i / 4) < EPS);
+
+export function lockWert(zelle, i, nr, vorgabe) {
+  const q = punktBei(laneVon(zelle, nr), i);
+  if (!q) return null;
+  const grund = grundWert(zelle, nr, vorgabe);
+  return grund === undefined || Math.abs(q.wert - grund) > LOCK_EPS ? q.wert : null;
+}
+
+function trigSchritte(zelle) {
+  return [...trigNoten(zelle, Infinity).keys()].sort((a, b) => a - b);
+}
+
+function mitLane(zelle, nr, punkte, grund) {
+  const rest = (zelle.huellkurven || []).filter((h) => h.ziel !== zielVon(nr));
+  const alt = laneVon(zelle, nr);
+  const alle = punkte.every((q) => Math.abs(q.wert - grund) <= LOCK_EPS);
+  const neu = { ...zelle };
+  const liste = alle || !punkte.length ? rest : [...rest, { ...alt, ziel: zielVon(nr), punkte }];
+  if (liste.length) neu.huellkurven = liste; else delete neu.huellkurven;
+  return neu;
+}
+
+// schritte: step indices; wert null removes the lock there. A step without a trig carries no lock.
+export function setzeLock(zelle, schritte, nr, wert, vorgabe) {
+  const grund = grundWert(zelle, nr, vorgabe);
+  const gesetzt = new Set(schritte);
+  const punkte = trigSchritte(zelle).map((i) => {
+    const w = gesetzt.has(i) ? (wert ?? grund) : (lockWert(zelle, i, nr, vorgabe) ?? grund);
+    return { beat: i / 4, wert: w, form: 'sprung' };
+  });
+  return mitLane(zelle, nr, punkte, grund);
+}
+
+// vorgaben: { [nr]: vorgabe } (default of the knob); lanes of other targets are left alone.
+export function normalisiereLocks(zelle, vorgaben) {
+  let neu = zelle;
+  const trigs = trigSchritte(zelle);
+  for (const h of zelle?.huellkurven || []) {
+    const m = /^geraet\.k(\d+)$/.exec(h.ziel);
+    if (!m) continue;
+    const nr = +m[1];
+    const grund = grundWert(zelle, nr, vorgaben?.[nr]);
+    if (grund === undefined) continue;
+    const punkte = trigs.map((i) => ({ beat: i / 4, wert: lockWert(zelle, i, nr, vorgaben?.[nr]) ?? grund, form: 'sprung' }));
+    neu = mitLane(neu, nr, punkte, grund);
+  }
+  return neu;
+}
+
+export function setzeKit(zelle, nr, wert, vorgabe) {
+  const alt = kitWert(zelle, nr, vorgabe);
+  const neu = { ...zelle, regler: { ...(zelle?.regler || {}), ['k' + nr]: wert } };
+  const lane = laneVon(zelle, nr);
+  if (!lane) return neu;
+  const punkte = lane.punkte.map((q) => (alt !== undefined && Math.abs(q.wert - alt) <= LOCK_EPS ? { ...q, wert } : { ...q }));
+  return mitLane(neu, nr, punkte, wert);
+}

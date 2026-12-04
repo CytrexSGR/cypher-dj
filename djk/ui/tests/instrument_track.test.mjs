@@ -22,6 +22,8 @@ import { sitzung, pruefKontext, warteBis } from './support/proj_context.mjs';
 
 const W = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const schlaf = (ms) => new Promise((ok) => setTimeout(ok, ms));
+// the faked host start sleeps 5 s: an open that waited for it would take at least that; half of it separates the two cases on a starved CPU
+const NICHT_GEWARTET = 2500;
 const PL = (pfad = '/opt/plugins/Vital.vst3') => ({ format: 'vst3', pfad, uid: 'ABCDEF0123456789ABCDEF0123456789' });
 const INDEX = {
   v1: { ...PL(), name: 'Vital', art: 'instrument', status: 'ok' },
@@ -171,7 +173,7 @@ test('host: abgleich returns at once (start sleeps 5 s), starts djk-instrumente 
   e.A.startMs = 5000;
   const t0 = performance.now();
   e.verw.abgleich(e.projekt);
-  assert.ok(performance.now() - t0 < 200);
+  assert.ok(performance.now() - t0 < NICHT_GEWARTET, `abgleich took ${performance.now() - t0} ms`);
   assert.deepEqual(e.verw.lage().map((x) => [x.spur_id, x.slot, x.status]), [['s1', 1, 'startet']]);
   await schlaf(20);
   assert.equal(e.A.folge[0].spec, `plugin:${e.spec}`);
@@ -293,7 +295,7 @@ test('session: open returns in under 200 ms with a host start that sleeps 5 s; l
   e.A.startMs = 5000;
   const t0 = performance.now();
   const r = await e.s.oeffnen('i', 'andreas');
-  assert.ok(performance.now() - t0 < 200, `open took ${performance.now() - t0} ms`);
+  assert.ok(performance.now() - t0 < NICHT_GEWARTET, `open took ${performance.now() - t0} ms`);
   assert.equal(r.code, 200);
   assert.equal(e.s.aktuell().j.instrumente[0].status, 'startet');
   fs.rmSync(e.pfad, { recursive: true });
@@ -301,7 +303,7 @@ test('session: open returns in under 200 ms with a host start that sleeps 5 s; l
   await e.s.oeffnen('i', 'andreas');
   const t1 = performance.now();
   await e.s.oeffnen('i', 'andreas');
-  assert.ok(performance.now() - t1 < 200);
+  assert.ok(performance.now() - t1 < NICHT_GEWARTET, `open took ${performance.now() - t1} ms`);
   assert.deepEqual(e.s.aktuell().j.instrumente.map((x) => [x.spur_id, x.status]), [['s1', 'fehlt']]);
 });
 
@@ -351,8 +353,13 @@ test('session: plugin on slot 1, then a Surge project with a patch: the host swa
   const wirtDir = path.join(d, 'hosts'); fs.mkdirSync(wirtDir);
   const A = attrappe(null);
   const swap = { fertig: false }, empfang = [];
+  let tor; const torOffen = new Promise((ok) => { tor = ok; });   // the Surge host start is held at this gate until open has returned
   const alteStart = A.abhaengig.start;
-  A.abhaengig.start = async (slot, art) => { const r = await alteStart(slot, art); if (art === 'surge') { await schlaf(300); swap.fertig = true; } return r; };
+  A.abhaengig.start = async (slot, art) => { const r = await alteStart(slot, art); if (art === 'surge') {
+    // the gate has a hang cap: if the test never opens it, the start goes on after 30 s and the assertion below fails loudly
+    let uhr; await Promise.race([torOffen, new Promise((ok) => { uhr = setTimeout(() => { swap.tor_haengt = true; ok(); }, 30000); })]); clearTimeout(uhr);
+    swap.fertig = true;
+  } return r; };
   const srv = net.createServer((c) => { let b = ''; c.on('data', (x) => { b += x; if (!b.endsWith('\n')) return; const m = JSON.parse(b);
     empfang.push({ befehl: m.befehl, nachSwap: swap.fertig }); c.end(JSON.stringify(swap.fertig ? { ok: true, werte: {} } : { ok: false, fehler: 'plugin host' }) + '\n'); }); });
   await new Promise((ok) => srv.listen(path.join(wirtDir, 'wirt-arr1.sock'), ok));
@@ -366,11 +373,13 @@ test('session: plugin on slot 1, then a Surge project with a patch: the host swa
   A.ordner = path.join(wurzel, 'a');
   await s.aendern({ rev: s.aktuell().j.projekt.rev, label: 'plugin', befehle: [NEU()] }, 'andreas');
   assert.ok(await warteBis(() => s.instrumente.lage()[0]?.status === 'bereit'));
+  await s.surge.gleiche(s.aktuell().j.projekt);   // the mirror jobs queued by the setup (the lade of project B at its aendern, refused by the plugin host) are done before the log is cleared
   empfang.length = 0;
-  const t0 = performance.now();
   await s.oeffnen('b', 'andreas');
-  assert.ok(performance.now() - t0 < 200, 'open does not wait for the swap');
-  assert.ok(await warteBis(() => empfang.some((x) => x.befehl === 'lade' && x.nachSwap), 5000), JSON.stringify(empfang));
+  assert.equal(swap.fertig, false, 'open returned while the swap was still held');
+  tor();
+  assert.ok(await warteBis(() => empfang.some((x) => x.befehl === 'lade' && x.nachSwap), 30000), JSON.stringify(empfang));
+  assert.notEqual(swap.tor_haengt, true, 'the gate was opened by the test, not by the hang cap');
   assert.deepEqual(empfang.filter((x) => !x.nachSwap), [], 'nothing reached the slot before the Surge host was back');
   assert.ok(A.folge.some((z) => z.art === 'start' && z.spec === 'surge'));
   const lade = empfang.filter((x) => x.befehl === 'lade').length;

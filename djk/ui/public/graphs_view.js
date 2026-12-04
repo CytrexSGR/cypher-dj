@@ -1,8 +1,8 @@
 // Effect graphs and device panels per channel (graph choice, host areas, panel header, sound save).
 import { htmlText, hostName, instrumentWahlHtml, graphWahlHtml, bkSpeichernHtml, bkMarke } from './effects.js';
-import { steuerungen, parameterVon, vorgaben as panelVorgaben } from './panel.js';
-import { vergesseGesendet, surgeAdapter, surgeFensterKnopf, SURGE_FENSTER, surgeFensterSenden } from './surge_adapter.js';
-import { hostAdapter, istVonHost, rb338HostZuPanel, RB338_HOST_NAME, graphDesHosts, baukastenAutoPanel, knobHostName, hostKnobName } from './host_adapter.js';
+import { vorgaben as panelVorgaben } from './panel.js';
+import { surgeFensterKnopf, SURGE_FENSTER, surgeFensterSenden } from './surge_adapter.js';
+import { istVonHost, rb338HostZuPanel, hostKnobName } from './host_adapter.js';
 import { standardBeschreibung, tagVonGraph, baueKopf } from './panel_kopf.js';
 import { fehlerText } from './presets.js';   // 1.16: preset browser
 import { $, $$, melde, postJson, zustand } from './page_state.js';
@@ -11,9 +11,10 @@ import { baueSendKnobs, hostLernOpt, lernModus, lernModusUmschalten, lernSchicke
 import { bindeKnobs } from './effects_view.js';
 import { instrumenteAnsicht, presetSenden, wendeKanalPresetAn } from './effects_bindung.js';
 import { zeigeRemix } from './remix_window.js';
-import { beiAchse, katMerken, katSpeicherLesen, leseAchse, ACHSEN, gruppeVon } from './instrument_groups.js';
+import { beiAchse, katMerken, katSpeicherLesen, leseAchse, ACHSEN, stufenGruppeVon } from './instrument_groups.js';
 import { zeigePlaetze } from './slots_view.js';
 import { stromKanal } from './kanaele.js';
+import { neueHostKarten } from './live_dock/instrument_host_map.js';
 // Baukasten S12: graph picker. graphenInfo = GET /graphen (the folder), graphenGeladen = what the page server sent per channel
 // (SSE: stand.graphen_geladen, then a:'graphen'). Pickers sit on the strips of the four containers and of the instrument streams of the Strudel module, in the detail view
 // and in the SEND RETURNS block (fx/3, fx/4).
@@ -69,8 +70,8 @@ function ladePaneele() {
 export const SURGE_GRUPPE = { [stromKanal(2)]: 'bass', [stromKanal(3)]: 'melodie' };
 let graphenErhalten = false;   // the first graphen_geladen state arrived (SSE stand or GET /graphen): before it a channel may look empty although it plays a graph
 let surgeInfo, surgeHol = null;   // undefined = loading or not asked yet; null = failed; else { panel, parameter }
-const surgeKlang = new Map();     // gruppe -> patch name of the host the last time the area was built
-function holeSurge() {
+const hostListen = new Map();     // host channel -> the knob area that shows its plate (a refused card knob redraws it)
+export function holeSurge() {
   if (surgeInfo !== undefined) return Promise.resolve(surgeInfo);
   surgeHol ??= (async () => {
     let aus = null;
@@ -97,19 +98,31 @@ export async function baueHostBereich(liste, k) {
   catch (e) { if (gueltig()) hostZeile(liste, `The instrument host could not be read (${e.message}).`, neuLaden); return; }
   if (!gueltig()) return;
   const art = typeof wirt?.art === 'string' ? wirt.art : null;
+  hostWirte[k] = { art, klang: wirt?.klang ?? null };
   if (art === null) { hostZeile(liste, 'Surge XT is selected, but its host is not running on this channel.', null); return; }
-  const meldeAbgelehnt = () => liste._fp?.aktualisiere(true);
-  const hostPlatte = (platte, adapter) => { liste.innerHTML = ''; liste.classList.add('mit-platte'); liste._fpHostKanal = k; liste._fp = platteBauen(liste, { ...platte, adapter, ...hostLernOpt(k) }); };   // no header presets; LEARN through the slot rows (host learn)
+  const hostPlatte = (platte, adapter) => {
+    liste.innerHTML = '';
+    liste.classList.add('mit-platte');
+    liste._fpHostKanal = k;
+    hostListen.set(k, liste);
+    liste._fp = platteBauen(liste, { ...platte, adapter, ...hostLernOpt(k) });
+  };   // no header presets; LEARN through the slot rows (host learn)
   if (art === 'sfz:grand') { hostZeile(liste, 'Grand piano (samples), no controls', null); return; }
-  if (art === 'vst3:rb338') {   // RB-338 as host: its hand panel over the host's own parameters
-    const info = await holeRb338();
+  if (art === 'vst3:rb338') {   // RB-338 as host: its hand panel over the host's own parameters; the adapter is the registry's, shared with the live card
+    hostKarten.wirt(k, { art, klang: wirt.klang ?? null });
+    const e = await hostKarten.lade(k);
     if (!gueltig()) return;
-    if (!info) { hostZeile(liste, 'The RB-338 panel could not be loaded.', () => { rb338Info = undefined; rb338Hol = null; baueKnobsNeu(); }); return; }
-    let ist = {};
-    try { const r = await postJson('/klang', { gruppe, aktion: 'params' }); if (r.ok) ist = istVonHost(r.j?.params, rb338HostZuPanel); else melde(`The RB-338 values could not be read: ${r.j?.text ?? r.code}`, true); } catch { melde('The RB-338 values could not be read; the knobs show defaults until moved', true); }
+    if (!e) {
+      hostZeile(liste, 'The RB-338 panel could not be loaded.', () => { rb338Info = undefined; rb338Hol = null; hostKarten.vergiss(k); baueKnobsNeu(); });
+      return;
+    }
+    try {
+      const r = await postJson('/klang', { gruppe, aktion: 'params' });
+      if (r.ok) e.adapter.uebernimm(istVonHost(r.j?.params, rb338HostZuPanel));
+      else melde(`The RB-338 values could not be read: ${r.j?.text ?? r.code}`, true);
+    } catch { melde('The RB-338 values could not be read; the knobs show defaults until moved', true); }
     if (!gueltig()) return;
-    hostPlatte({ panel: info.panel, parameter: Object.fromEntries(info.parameter.map((p) => [p.name, p])) },
-      hostAdapter({ gruppe, kanal: k, hostName: (p) => RB338_HOST_NAME[p] ?? null, ist, post: postJson, melde, beiAbgelehnt: meldeAbgelehnt }));
+    hostPlatte({ panel: e.panel, parameter: e.parameter }, e.adapter);
     return;
   }
   if (art === 'vst3:baukasten') {   // Cypher Modular in the host: the panel of the graph it plays (found by its knob names), else an automatic panel of the reported knobs
@@ -117,13 +130,12 @@ export async function baueHostBereich(liste, k) {
     try { r = await postJson('/klang', { gruppe, aktion: 'params' }); } catch (e) { if (gueltig()) hostZeile(liste, `The instrument host could not be read (${e.message}).`, neuLaden); return; }
     if (!gueltig()) return;
     if (!r.ok) { hostZeile(liste, `The instrument host refused: ${r.j?.text ?? r.code}`, neuLaden); return; }
-    const graph = graphDesHosts(r.j?.namen, graphenInfo.graphen);
-    const gp = graph ? await holePanel(graph) : null;
+    hostKarten.wirt(k, { art, klang: wirt.klang ?? null });
+    const e = await hostKarten.lade(k);
     if (!gueltig()) return;
-    const panel = gp?.panel ?? baukastenAutoPanel(r.j?.params, r.j?.namen);
-    if (panel) {
-      hostPlatte({ panel, regler: gp?.regler },
-        hostAdapter({ gruppe, kanal: k, hostName: knobHostName, ist: istVonHost(r.j?.params, hostKnobName), post: postJson, melde, beiAbgelehnt: meldeAbgelehnt }));
+    if (e) {
+      e.adapter.uebernimm(istVonHost(r.j?.params, hostKnobName));
+      hostPlatte({ panel: e.panel, regler: e.regler }, e.adapter);
       return;
     }
   }
@@ -133,22 +145,19 @@ export async function baueHostBereich(liste, k) {
     return;
   }
   if (art !== 'lv2') { hostZeile(liste, 'This instrument has no controls here.', null); return; }
-  const info = await holeSurge();
+  // another patch drops the entry (and what was sent); the adapter is the registry's, shared with the live card
+  hostKarten.wirt(k, { art, klang: wirt.klang ?? null });
+  const e = await hostKarten.lade(k);
   if (!gueltig()) return;
-  if (!info) { hostZeile(liste, 'The Surge XT panel could not be loaded.', neuLaden); return; }
-  const lies = async (namen) => { const r = await postJson('/klang', { gruppe, aktion: 'ist', parameter: namen }); return r.ok ? r.j?.werte : null; };
-  const namen = [...new Set(steuerungen(info.panel).flatMap(parameterVon))];
-  let ist = null;
-  try { ist = await lies(namen); } catch { /* the defaults of the table are shown */ }
+  if (!e) { hostZeile(liste, 'The Surge XT panel could not be loaded.', () => { hostKarten.vergiss(k); neuLaden(); }); return; }
+  await hostKarten.neuLesen(k);   // every build of the face takes the host's values again (Cypher or Surge's own window may have moved them)
   if (!gueltig()) return;
-  if (!ist) melde('The Surge XT values could not be read; the knobs show defaults until moved', true);
-  if (surgeKlang.has(gruppe) && surgeKlang.get(gruppe) !== (wirt.klang ?? null)) vergesseGesendet(gruppe);   // another patch: what was sent no longer holds
-  surgeKlang.set(gruppe, wirt.klang ?? null);
   liste.innerHTML = '';
   liste.classList.add('mit-platte');
-  const adapter = surgeAdapter(gruppe, { kanal: k, parameter: info.parameter, ist, post: postJson, melde, lies, beiAbgelehnt: () => liste._fp?.aktualisiere(true) });
+  const adapter = e.adapter;
   liste._fpHostKanal = k;
-  liste._fp = platteBauen(liste, { panel: info.panel, parameter: Object.fromEntries(info.parameter.map((p) => [p.name, p])), adapter, ...hostLernOpt(k) });   // no header presets; LEARN through the slot rows (host learn)
+  hostListen.set(k, liste);   // the registry's beiAbgelehnt redraws this face
+  liste._fp = platteBauen(liste, { panel: e.panel, parameter: e.parameter, adapter, ...hostLernOpt(k) });   // no header presets; LEARN through the slot rows (host learn)
   surgeFensterAnbringen(liste, gruppe);
 }
 const surgeFensterAn = new Map();   // gruppe -> Surge's window shown (as asked by this page; the host keeps no other state)
@@ -173,7 +182,7 @@ function surgeFensterAnbringen(liste, gruppe) {
   });
 }
 let rb338Info, rb338Hol = null;   // undefined = not asked yet; null = failed; else { panel, parameter } of GET /geraete/panel?art=rb338
-function holeRb338() {
+export function holeRb338() {
   if (rb338Info !== undefined) return Promise.resolve(rb338Info);
   rb338Hol ??= (async () => {
     let aus = null;
@@ -261,6 +270,15 @@ export async function schickeVorgaben(kanal, werte) {
 // (localStorage, in try/catch: { <kanal>: { prinzip?: id, rolle?: id } }, an old string value is the role) and the group browsed to for the graph that was loaded
 // at that moment on that axis (it falls back to the loaded graph's own group). The axis itself (type or role) is the page-wide choice of instrument_groups.js.
 export const hostNamen = {};
+/** GET /klang per host channel as last read: { <kanal>: { art, klang } }. */
+export const hostWirte = {};
+/** The host plate registry of the page (live_dock/instrument_host_map.js): the face of a host and the live card share its adapter. */
+export const hostKarten = neueHostKarten({
+  klang: async () => { const r = await fetch('/klang'); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); },
+  post: (pfad, body) => postJson(pfad, body),
+  holeRb338: () => holeRb338(), holeSurge: () => holeSurge(), holePanel: (n) => holePanel(n), graphen: () => graphenInfo.graphen, melde,
+  beiAbgelehnt: (k) => hostListen.get(k)?._fp?.aktualisiere(true),
+});
 export const instrDurchsucht = {};
 let instrKat = {};
 try { instrKat = katSpeicherLesen(localStorage.getItem('djk-instrument-kat')); } catch { /* without storage: no memory */ }
@@ -280,7 +298,12 @@ export async function holeHostNamen() {
     if (!r.ok) return;
     const j = await r.json();
     let neu = false;
-    for (const [k, g] of Object.entries(SURGE_GRUPPE)) { const n = hostName(j?.[g]); if (hostNamen[k] !== n) { hostNamen[k] = n; neu = true; } }
+    for (const [k, g] of Object.entries(SURGE_GRUPPE)) {
+      const n = hostName(j?.[g]);
+      if (hostNamen[k] !== n) { hostNamen[k] = n; neu = true; }
+      hostWirte[k] = { art: typeof j?.[g]?.art === 'string' ? j[g].art : null, klang: j?.[g]?.klang ?? null };
+      hostKarten.wirt(k, hostWirte[k]);
+    }
     if (neu) { zeigeGraphWahl(); if (instrumenteSichtbar()) instrumenteAnsicht.neuBauen(); }
   } catch { /* the default name Surge XT stays */ }
 }
@@ -345,7 +368,7 @@ export function setzeGraphenGeladen(neu) {
 export async function waehleGraph(kanal, name) {
   let r;
   const gewaehlt = graphenInfo.graphen.find((g) => g.name === name);
-  if (gewaehlt) for (const a of ACHSEN) merkeInstrKat(kanal, gruppeVon(gewaehlt, a), a);   // the group of the chosen instrument, on both axes: what shows after "Off"
+  if (gewaehlt) for (const a of ACHSEN) merkeInstrKat(kanal, stufenGruppeVon(gewaehlt, a), a);   // the group of the chosen instrument, on both axes: what shows after "Off"
   if (lernen.wartet?.pfad?.startsWith(`${kanal}/bk/`)) lernSchicken('/lernen', { pfad: null });   // the knob it waited for is about to change meaning
   if (name) { const info = await holePanel(name); if (info) await schickeVorgaben(kanal, panelVorgaben(info.panel)); }   // every graph with knobs has a panel (file or automatic)
   try { r = await postJson('/graph', { kanal, name }); } catch (e) { melde(`Page server unreachable: ${e.message}`, true); zeigeGraphWahl(); return; }

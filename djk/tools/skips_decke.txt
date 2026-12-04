@@ -3,11 +3,12 @@
 # The shards of a split suite count together (ui-seriell-a..m without i = ui-seriell, core-ruhig = core, ui-ruhig = ui-seite). A suite without a line has ceiling 0.
 # Raising a ceiling needs a reason in the commit message.
 # ui-seite 159 -> 34: the CI image now carries google-chrome, so the 125 tests of the 23 page-test files no longer skip (measured: 168 tests, 125 skipped without Chrome, 0 with).
+# py-carla 43 -> 43: test_surge_macros_real.py reads the eight Surge XT macros from a real host; it skips where Surge XT (LV2) is not installed, as on the runner.
 core 1
 cues 3
 hand 1
-instruments 49
-py-carla 42
+instruments 50
+py-carla 43
 py-generator 1
 py-inhalt 2
 py-key_energy 1

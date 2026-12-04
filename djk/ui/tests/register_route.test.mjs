@@ -18,7 +18,8 @@ async function stapel(t, opt = {}) {
   const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-register-'));
   t.after(() => fs.rmSync(ordner, { recursive: true, force: true }));
   const router = new Router();
-  router.melde(registerBereich({ log: () => {}, quelle: () => 'andreas', ...(opt.baukasten ? { baukasten: opt.baukasten } : {}) }, { ordner: opt.ordner ?? ordner, aktiv: () => 'pult', midiPort: () => 'X:Y', host: () => ({}) }));
+  const ctx = { log: () => {}, quelle: () => 'andreas', ...(opt.baukasten ? { baukasten: opt.baukasten } : {}), ...(opt.projekt ? { projekt: opt.projekt } : {}) };
+  router.melde(registerBereich(ctx, { ordner: opt.ordner ?? ordner, aktiv: () => 'pult', midiPort: () => 'X:Y', host: () => ({}) }));
   const server = http.createServer(async (q, a) => {
     const url = new URL(q.url ?? '/', 'http://127.0.0.1');
     const r = router.finde(q.method ?? '', url.pathname);
@@ -143,12 +144,49 @@ test('register/ziele prefix: switches and deck actions come with their art, the 
     ['regler', 'regler', 'regler', 'schalter', 'schalter', 'schalter', 'aktion', 'aktion']);
   assert.deepEqual(d1.slice(0, 2).map((z) => [z.pfad, z.art, z.einheit]), [['deck/1/play', 'aktion', 'aktion'], ['deck/1/cue', 'aktion', 'aktion']], 'actions first');
   assert.ok(d1.every((z) => ['regler', 'schalter', 'aktion'].includes(z.art)));
-  assert.equal(art('deck/1/hotcue/1'), undefined, 'an action the kern does not run is not offered');
-  assert.equal(d1.filter((z) => z.art === 'aktion').length, 2);
+  assert.equal(art('deck/1/hotcue/1'), 'aktion', 'actions the page server runs are offered');
+  assert.equal(art('deck/1/hotcue/9'), undefined);
+  assert.equal(art('deck/1/nudge'), undefined, 'a loader action nobody runs yet stays out');
+  assert.equal(d1.filter((z) => z.art === 'aktion').length, 13);
+  assert.deepEqual(d1.slice(0, 13).map((z) => z.pfad), ['play', 'cue', ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `hotcue/${n}`), 'loop', 'sprung_plus', 'sprung_minus'].map((x) => `deck/1/${x}`));
   const alle = (await hole(url, '/register/ziele?prefix=')).j;
-  assert.equal(alle.ziele.filter((z) => z.art === 'aktion').map((z) => z.pfad).join(), 'deck/1/play,deck/1/cue,deck/2/play,deck/2/cue,deck/3/play,deck/3/cue,deck/4/play,deck/4/cue');
-  assert.equal(alle.gesamt, REGLER.size + 8, 'every control of the table plus the eight deck actions');
+  assert.equal(alle.ziele.filter((z) => z.art === 'aktion').length, 52);
+  assert.equal(alle.ziele.filter((z) => z.art === 'aktion').map((z) => z.pfad).slice(0, 3).join(), 'deck/1/play,deck/1/cue,deck/1/hotcue/1');
+  assert.equal(alle.gesamt, REGLER.size + 52 + 8, 'every control of the table plus the 13 deck actions of four decks plus the 8 blend targets');
   assert.deepEqual((await hole(url, '/register/ziele?prefix=master')).j.ziele.filter((z) => z.art === 'schalter').map((z) => z.pfad), ['master/pfl']);
   assert.deepEqual((await hole(url, '/register/ziele?prefix=deck/2/pfl')).j.ziele.map((z) => [z.pfad, z.art]), [['deck/2/pfl', 'schalter']], 'a single switch is its own prefix');
-  assert.deepEqual((await hole(url, '/register/ziele?prefix=deck/2&q=cue')).j.ziele.map((z) => z.pfad), ['deck/2/cue'], 'q still filters inside a prefix');
+  assert.deepEqual((await hole(url, '/register/ziele?prefix=deck/2&q=cue')).j.ziele.map((z) => z.pfad), ['deck/2/cue', ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `deck/2/hotcue/${n}`)], 'q still filters inside a prefix');
+});
+
+test('register/ziele prefix=modul lists the eight blend targets of Drums and Bass for places A..D, found by q too', async (t) => {
+  const { url } = await stapel(t);
+  const z = (await hole(url, '/register/ziele?prefix=modul')).j;
+  assert.equal(z.gesamt, 8);
+  assert.deepEqual(z.ziele.map((x) => x.pfad), ['A', 'B', 'C', 'D'].flatMap((p) => ['drums', 'bass'].map((s) => `modul/${p}/blend/${s}`)));
+  assert.deepEqual(z.ziele[0], { pfad: 'modul/A/blend/drums', einheit: 'blend', min: 0, max: 1, art: 'regler', name: 'Blend Drums, module A' });
+  assert.equal(z.ziele[7].name, 'Blend Bass, module D');
+  const q = (await hole(url, '/register/ziele?q=blend')).j.ziele.filter((x) => x.pfad.startsWith('modul/'));
+  assert.equal(q.length, 8, 'the continuous list without a prefix carries them');
+  assert.equal((await hole(url, '/register/ziele?prefix=modul/B')).j.ziele.length, 2);
+});
+
+test('register/ziele: a rack macro row carries "<macro name> (<strip>)" from the project', async (t) => {
+  const rack = { slot: 2, namen: ['Cutoff', '', '', ''], makros: [{ ziel: [] }, { ziel: [] }, { ziel: [] }, { ziel: [] }], werte: [0.25, 0, 0, 0] };
+  const projekt = { spuren: [{ id: 's1', name: 'Lead', nr: 1, rack }], gruppen: [], returns: [] };
+  const { url } = await stapel(t, { projekt: () => projekt });
+  const r = await hole(url, '/register/ziele?q=rack/2/m');
+  const n = Object.fromEntries(r.j.ziele.map((z) => [z.pfad, z.name]));
+  assert.equal(n['rack/2/m1'], 'Cutoff (Lead)');
+  assert.equal(n['rack/2/m2'], 'Macro 2 (Lead)');
+  const o = await hole(url, '/register/ziele?q=rack/3/m1');
+  assert.equal(o.j.ziele[0].name, undefined, 'no strip on slot 3');
+});
+
+test('register/ziele: an insert stage row carries "<parameter> (<strip>)" from the project', async (t) => {
+  const projekt = { spuren: [{ id: 's1', name: 'Lead', nr: 1, inserts: [{ id: 'i1', art: 'komp', slot: 3, an: true, werte: {} }] }], gruppen: [], returns: [] };
+  const { url } = await stapel(t, { projekt: () => projekt });
+  const r = await hole(url, '/register/ziele?q=ins/komp/3/schw');
+  assert.equal(r.j.ziele.find((z) => z.pfad === 'ins/komp/3/schwelle')?.name, 'Threshold (Lead)');
+  const o = await hole(url, '/register/ziele?q=ins/komp/4/schw');
+  assert.equal(o.j.ziele[0].name, undefined, 'no stage on slot 4');
 });

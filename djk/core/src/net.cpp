@@ -705,6 +705,14 @@ void Netz::ereignisse_senden() {
       osc::Schreiber s(v::e_taste);
       s.s(e.pfad).i(e.status).h(e.sample).d(e.beat);
       an_alle(s);
+    } else if (e.art == Ereignis::NOTE) {  // §5.8 /e/note: quelle, ton, vel, sample, beat (plan 2 task 5)
+      osc::Schreiber s(v::e_note);
+      s.i(e.deck).i(e.teil).i(e.status).h(e.sample).d(e.beat);
+      an_alle(s);
+    } else if (e.art == Ereignis::SEITENZIEL) {  // §5.8 /e/seitenziel: ziel, wert, quelle, sample, beat (learn page targets task 1)
+      osc::Schreiber s(v::e_seitenziel);
+      s.s(e.pfad).i(e.status).i(e.deck).h(e.sample).d(e.beat);
+      an_alle(s);
     } else if (e.art == Ereignis::HAND) {  // §5.8
       osc::Schreiber s(v::e_hand);
       s.s(e.pfad).f(e.wert).h(e.sample).d(e.beat);

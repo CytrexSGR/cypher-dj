@@ -129,6 +129,7 @@ static int launch_spur_suchen(const ArrSnapshot* snap, uint64_t kennung) {
 
 LaunchGrund Arrangement::launch_start(uint64_t kennung, int zelle, double ab_beat, double versatz_beats, int64_t id, bool von_cypher) {
   if (!snap_) return LaunchGrund::nicht_geladen;
+  if (const int midx = mlaunch_spur_suchen(kennung); midx >= 0) return mlaunch_start(midx, kennung, zelle, ab_beat, versatz_beats, id, von_cypher);   // groove machines K2: a machine track
   const int idx = launch_spur_suchen(snap_, kennung);
   if (idx < 0) return LaunchGrund::spur_bereich;
   if (zelle < 1 || zelle > ARR_ZELLEN || !launch_beat_ok(ab_beat) || !std::isfinite(versatz_beats) || versatz_beats < 0.0)
@@ -165,6 +166,12 @@ LaunchGrund Arrangement::launch_start(uint64_t kennung, int zelle, double ab_bea
 
 LaunchGrund Arrangement::launch_stopp(uint64_t kennung, double ab_beat, int64_t id, bool von_cypher) {
   if (!snap_) return LaunchGrund::nicht_geladen;
+  {   // groove machines K2: a machine track (also one that is gone from the snapshot but still plays)
+    const int midx = mlaunch_spur_suchen(kennung);
+    bool spielt = false;
+    for (const MSpur& x : ms_) spielt = spielt || (x.belegt && x.kennung == kennung && kennung != 0);
+    if (midx >= 0 || spielt) return mlaunch_stopp(midx, kennung, ab_beat, id, von_cypher);
+  }
   const int idx = launch_spur_suchen(snap_, kennung);
   LSpur* t = nullptr;
   for (LSpur& x : ls_)
@@ -772,9 +779,11 @@ void Arrangement::launch_spur_beenden(LSpur& t, int64_t s, bool sofort) {
 void Arrangement::launch_alles_aus(int64_t s, bool sofort) {
   for (LSpur& t : ls_)
     if (t.belegt) launch_spur_beenden(t, s, sofort);
+  mlaunch_alles_aus(s);   // groove machines K2: every note ends at s, pending launches dropped (receipt 7), holds released
 }
 
 void Arrangement::launch_ki_stopp() {
+  mlaunch_ki_stopp();
   for (LSpur& t : ls_) {
     if (!t.belegt || t.wartend < 0 || !t.wartend_cypher) continue;
     launch_vorab_frei(t);
@@ -786,6 +795,7 @@ void Arrangement::launch_ki_stopp() {
 }
 
 void Arrangement::launch_tauschen(const ArrSnapshot* neu, int64_t s) {
+  mlaunch_tauschen(neu, s);   // groove machines K2 (an unload ends the machine tracks inside launch_alles_aus below)
   if (!neu) {   // unload: nothing of the launcher outlives the snapshot
     launch_alles_aus(s, true);
     return;
@@ -843,6 +853,8 @@ void Arrangement::test_launch_paesse_sperren() noexcept {
 }
 
 bool Arrangement::launch_ruhig() const {
+  for (const MSpur& t : ms_)
+    if (t.belegt && (t.wartend >= 0 || t.zelle > 0)) return false;
   for (const LSpur& t : ls_) {
     if (t.belegt && t.wartend >= 0) return false;
     for (const LStimme& v : t.v)
@@ -896,7 +908,7 @@ int Arrangement::launch_stand(LaunchStand* aus, int max) const {
       for (int i = 0; i < ARR_SPUREN; ++i) da = da || (snap_->spur[i].kennung == t.kennung && snap_->spur[i].n_zellen > 0);
     if (!da) fuellen(&t, t.kennung, t.text);
   }
-  return n;
+  return mlaunch_stand(aus, n, max);   // groove machines K2: the machine tracks after the deck tracks
 }
 
 }  // namespace cdj

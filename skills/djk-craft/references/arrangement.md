@@ -78,7 +78,8 @@ marks, for example a crash and a roll. Fills only every second time keep them sp
 **Check:** The write answers `periode_takte` 4. Count: each group of 4 or 8 bars has at least
 one event; no new track starts at bar 3 of a group. Listen: does the last bar pull toward the next one?
 
-**Pitfall:** A fill every 4 bars. It wears out; keep the big gesture for 8 and 16.
+**Pitfall:** A big fill every 4 bars. It wears out; a small variation every 4 bars is right (the pattern may not repeat longer),
+but keep the big gesture for 8 and 16.
 
 ## A4: An intro a DJ can use
 
@@ -469,3 +470,112 @@ fewer things: lower the tempo a little, play eighths for sixteenths, remove a la
 change anything else in that time.
 
 **Pitfall:** Stopping the music. The answer to a loop is change, not silence.
+
+## A19: A long journey: tempo and key as the two big moves
+
+**When:** A live set or a long piece has to hold for many minutes, the human says "take us on a journey", or they start asking how
+long they are meant to keep listening to this.
+
+**Play:** Steps. Inside one key, the small changes (A13, A18): a NEW drum figure or a NEW bass line every two to three minutes, new
+material and not another break and drop over the same material. For the two big moves, step the tempo and then transpose the whole
+piece:
+
+```
+tempo down 4 to 8 BPM   a 4-beat ramp from the next bar; Strudel streams, decks and loops follow (tool tempo)
+every 2 to 3 minutes    new material (A13), one part at a time
+key change              transpose EVERY written part at once: pad, stab, bass, detail lines
+```
+
+A key change that carries: A minor down a whole tone to G minor. The bass stays in the sub register (A1 55 Hz, G1 49 Hz), the mood
+drops a step, and `Gm7 - Ebmaj7 - Bbmaj7 - Dm7` (i, VI, III, v) is all diatonic.
+
+**Why it works:** Tempo and key are the two changes the rest of the material cannot imitate: they move the whole piece at once, so
+the ear reads a new chapter and not another section. A small step downward is the cheapest big change there is, and the slower the
+tempo, the more the same patterns sound like dub.
+
+**Vary:** Modulate up a fourth instead (A minor to D minor) for a lift, but watch the bass: A1 (55 Hz) becomes D2 (73 Hz), which
+sits above the kick and thins the low end. Play that bass an octave lower instead, or keep the move downward. Change the key on a
+phrase line, never mid-phrase.
+
+**Check:** `mischung {strom: [...], tonart: "<the NEW key>"}` answers `tonklang`: the written notes per stream with
+`ausserhalb_anteil`, the share outside the key. The key is never found in the notes: it is the `tonart` argument, else the harmony
+lane, else a playing deck, and `tonart.quelle` in the answer names which one. Pass the new key explicitly after a modulation, or
+the streams are compared against the old lane or deck key. Without any key `ausserhalb_anteil` is null ("notes found, no key to
+compare with"), which is not "in key". It reads the notes written in the pattern text of the streams, not what sounds.
+After a modulation every stream should read in key; a part still in the old key shows up there. The human's ear decides.
+
+**Pitfall:** Modulating the pad and the stab and leaving a sparse detail line in the old key. A minor and G minor are not the same
+seven notes: A minor has E natural, G minor has Eb. Four notes that fitted A minor are not automatically diatonic a whole tone down,
+and a stream with no written notes reads "no notes" in `tonklang` and gets no key check at all, so a sparse line is easy to miss.
+
+## A20: Crossing into another genre, in stages
+
+**When:** The human wants to move from one genre into another while it plays: "go toward techno", "straight beats, slower".
+
+**Play:** Never one jump. Four stages, each several phrases long, each on its own line:
+
+```
+1  tempo       in steps of about 15 BPM, 8 bars apart      174 -> 158 -> 146 -> 134
+2  the frame   the beat changes, not the pieces            broken kick -> four on the floor
+3  the roles   the harmony moves to the parts that stay    the chord layer leaves, the bass takes the roots
+4  the detail  what the NEW genre does with it             chords return as a single stab, not as a bed
+```
+
+```strudel
+// kit
+// bars: 1
+// stage 2: a drum and bass set becoming techno
+stack(
+  s("bd*4"),                        // was: bd ~ ~ ~ ~ ~ ~ ~ sd ~ ~ ~ bd ~ ~ ~
+  s("~ cp ~ cp"),                   // was: the snare on the third beat
+  s("hh*8"),                        // was: hh*16 with swing
+  s("~ oh ~ oh ~ oh ~ oh")          // was: nothing
+)
+```
+
+**Why it works:** Adjacent genres share a tempo range, so a tempo step arrives as a development of the same piece and not as a
+switch. What has to go is whatever DEFINES the old genre: the broken kick and the swing on the hats, not the bass and not the
+atmosphere. And the harmony has to land somewhere: in techno it lives in the bass and in single stabs, so the bass inherits the
+roots the chord layer had, and the chords come back as an event rather than as a floor.
+
+**Vary:** A genre crossing is a good moment to move the key too (A19), but as its own stage, never with the tempo. The other
+direction (techno to drum and bass) is easier with the tempo step LAST: a broken kick reads fine inside a straight one, and the
+tempo turns the figures into a break once they are already there.
+
+**Check:** After every stage: `pegel` (what is still sounding), `mischung` with the `ziel` of the genre you are crossing into
+(`korrelation` should stay near 1 in a mono low end) and `lage` for the tempo. Count what you removed and say it: a chord layer you
+have taken out of the mix is still a chord layer in the room.
+
+**Pitfall:** Changing the tempo and the beat in the same phrase. The ear reads that as a different track starting. One stage per
+phrase is also what makes the whole move possible: a human needs about 20 seconds to arrive in a new state (observed in live
+sessions), and at 174 BPM that is roughly fourteen bars, not eight.
+
+## A21: Reducing, and the order of removal
+
+**When:** The human wants it more minimal, or the mix is full and nothing has room.
+
+**Play:** Count what is sounding, then take parts away in this order, one per phrase, over about two minutes:
+
+```
+1  the densest line        a counter-melody, a 16th hat wall, a busy perc lane
+2  the second bass layer   whichever of sub and mid bass is not carrying the key
+3  the percussion          and if it stays, thin its FIGURE (R17), do not fade it
+4  the melody              LAST, and only if the human asks
+```
+
+**Why it works:** minimal is not quieter, it is **fewer at once**. Pulling a fader down keeps every part in the room: the ear
+still has to track them all, only with less to hold onto, which is worse than either. Removing a part is what gives the remaining
+ones their size, and the order matters, because the densest line is the one hiding the others.
+
+The melody goes last and usually not at all. A listener who liked the piece liked it for its line; take away the accompanists
+first, the line is what stays.
+
+**Vary:** One removal per phrase, then let it settle: a human needs about 20 seconds to arrive in a new state, roughly eleven bars
+at 134 BPM. Name the state as a scene before the next removal so one word brings it back (`jam {szene: "...", sichern: true}` in
+a jam, `szene {aktion: "sichern", name}` in a live set).
+
+**Check:** Count the sounding parts before and after (`pegel`, and `lage` `studio.stroeme` or `jam {}`). Two parts fewer should
+leave the master peak within a few dB; if it fell a lot, the removal took weight and not only density, and the answer is a smaller
+cut somewhere else rather than putting it back.
+
+**Pitfall:** Reaching for the faders or a filter instead of removing a part. A filtered part is a part that is still there.

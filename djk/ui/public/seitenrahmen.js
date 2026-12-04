@@ -60,6 +60,7 @@ export function bindeSchublade() {
     if (grossOffen) return;   // the loop deck pop-up owns the keys while it is open (its Esc handler is in loopdeck/gross.js)
     if (e.target.closest('input, textarea, [contenteditable]')) { if (e.key === 'Escape') e.target.blur(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;          // Review: Strg+L u. a. bleiben beim Browser
+    if (document.body.classList.contains('graph')) return;   // GRAPH has no library drawer either: L, G, S and Space would act on a hidden library
     if (document.body.classList.contains('tracker')) return;   // TRACKER has no library drawer; its grid owns L, G, S, Space, Escape and the arrows (tracker/grid_view.js)
     if (e.key === 'Escape' && istGeraeteseite()) { if (!lernen.wartet) { e.preventDefault(); setzeGeraeteseite(false); } return; }   // an armed learn: Escape only cancels that (listener in bindeEffekte); the production selection skips an Escape the page used   // the device page first, then the library branches below
     if (e.key === 'l' || e.key === 'L') schublade(document.body.classList.contains('lib-zu'));
@@ -100,8 +101,9 @@ function gemerkteAnsicht() {
 }
 // Studio S1: Ansicht DJ | PRODUCTION | STUDIO | TRACKER; wechselt nur die Sicht, nie den Klang. Gemerkt pro Browser (nur Bequemlichkeit).
 // D1 V1: dritter Wert PRODUCTION (Modul production/production.js, gekapselt wie die Spurbänder)
-const ANSICHTEN = ['dj', 'produktion', 'werkbank', 'tracker'];   // a remembered 'studio' (the removed SESSION view) is not in the list: it reads as DJ
+const ANSICHTEN = ['dj', 'produktion', 'werkbank', 'tracker', 'graph'];   // a remembered 'studio' (the removed SESSION view) is not in the list: it reads as DJ
 export let produktion = null;
+export let graph = null;      // the graph view (graph/graph_view.js), the sixth value: label GRAPH
 export let tracker = null;    // the tracker view (tracker/tracker.js), the fifth value: label TRACKER
 export let werkbank = null;   // the workbench view (werkbank/werkbank.js), the fourth value: label STUDIO, value werkbank
 // The main window tells the page server which view it shows: the APC20 is the project mixer while it is PRODUCTION (areas/controller/pult_production.ts,
@@ -120,7 +122,7 @@ export function meldeAnsicht(a = gezeigteAnsicht, erneut = false) {
 }
 export function setzeAnsicht(a, merken = true) {
   setzeGeraeteseite(false);   // the layer sits on the page of one view; another view never keeps it
-  for (const k of ['produktion', 'werkbank', 'tracker']) document.body.classList.toggle(k, a === k);
+  for (const k of ['produktion', 'werkbank', 'tracker', 'graph']) document.body.classList.toggle(k, a === k);
   for (const b of $$('[data-ansicht]')) { const an = b.dataset.ansicht === a; b.classList.toggle('an', an); b.setAttribute('aria-pressed', String(an)); }
   if (merken) try { localStorage.setItem('djk-ansicht', a); } catch { /* ohne Speicher: DJ */ }
   gezeigteAnsicht = a;
@@ -129,6 +131,7 @@ export function setzeAnsicht(a, merken = true) {
   if (a === 'produktion') produktion?.zeige(); else produktion?.verberge();
   if (a === 'werkbank') werkbank?.zeige(); else werkbank?.verberge();
   if (a === 'tracker') tracker?.zeige(); else tracker?.verberge();
+  if (a === 'graph') graph?.zeige(); else graph?.verberge();
   ordneMitte(a);
 }
 export function bindeTablet() {
@@ -177,3 +180,4 @@ export function bindeMusterFeld() {
 export function setzeProduktion(p) { produktion = p; }
 export function setzeWerkbank(w) { werkbank = w; }
 export function setzeTracker(t) { tracker = t; }
+export function setzeGraph(g) { graph = g; }

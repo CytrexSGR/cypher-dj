@@ -107,7 +107,12 @@ test('Sets: alles vorbereiten reiht nur prepare-Posten ein, höchstens 2 zugleic
   db.prepare('INSERT INTO angabe(inhalt_sha256, feld, wert, quelle, erhoben_am) VALUES (?, ?, ?, ?, ?)').run(sha(9), 'typ', 'track', 'tag', '2026-01-01');
   db.prepare('INSERT INTO fundort(host, pfad, inhalt_sha256, erreichbar) VALUES (?, ?, ?, 1)').run(os.hostname(), neun, sha(9));
   db.close();
-  const e = baueEinleser(m.dir, { schlaf: 1 });
+  const e = baueEinleser(m.dir);
+  // the stand-in holds each run until the test releases it (a fixed 1 s sleep could end before a loaded server answered the status request,
+  // and the "two run, one waits" picture would be gone)
+  const freigabe = path.join(m.dir, 'freigabe');
+  t.after(() => { try { fs.writeFileSync(freigabe, ''); } catch { /* folder gone */ } });
+  fs.writeFileSync(e.skript, `#!/bin/sh\nprintf '%s\\n' "$@" >> '${e.log}'\nprintf -- '---\\n' >> '${e.log}'\nn=0; while [ ! -e '${freigabe}' ] && [ \$n -lt 1200 ]; do n=\$((n+1)); sleep 0.05; done\necho 'rauschen vor der Zeile'\necho '{"status":"neu","material_id":"x"}'\n`, { mode: 0o755 });
   const s = await stapel(t, { mediathek: m.db, sammlungen: sets, python: e.skript });
   await post(s.url, '/sammlungen', { name: 'D' });
   for (const n of [5, 2, 3, 9]) await post(s.url, '/sammlungen/d/posten', { art: 'track', material_id: mid(n) });
@@ -117,7 +122,8 @@ test('Sets: alles vorbereiten reiht nur prepare-Posten ein, höchstens 2 zugleic
   const st = (await hole(s.url, '/sammlungen/d')).j.posten.map((p) => p.status);
   assert.deepEqual([st[0], st[1], st[3]].sort(), ['laeuft', 'laeuft', 'wartet'], JSON.stringify(st));   // zwei laufen, einer wartet
   assert.equal(st[2], 'missing');
-  for (let i = 0; i < 80 && e.laeufe().length < 3; i++) await warte(100);   // der Wartende läuft nach (Timer 2 s)
+  fs.writeFileSync(freigabe, '');
+  for (let i = 0; i < 400 && e.laeufe().length < 3; i++) await warte(100);   // der Wartende läuft nach (Timer 2 s); the cap only bounds a hang
   assert.equal(e.laeufe().length, 3);
 });
 

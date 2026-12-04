@@ -331,6 +331,20 @@ export function ausgleichRest(pegelDb: number, faderDb: number | null): number {
 /** A place is only offered when COMPARE stays equally loud: what is left over after the level match is at most AUSGLEICH_REST_DB. */
 export const imDeckel = (pegelDb: number, faderDb: number | null): boolean => ausgleichRest(pegelDb, faderDb) <= AUSGLEICH_REST_DB;
 
+/** The station rule: only the loud side protects the ears. A candidate stays offered unless it is still LOUDER than A after the level match by more than
+ *  AUSGLEICH_REST_DB; a quieter one is offered (its place says how much quieter it stays, leiserRestDb). The knob round keeps imDeckel. */
+export function stationImDeckel(pegelDb: number, faderDb: number): boolean {
+  if (!Number.isFinite(pegelDb) || pegelDb <= -150) return true;
+  return pegelDb + ausgleichDb(pegelDb, faderDb) <= AUSGLEICH_REST_DB;
+}
+
+/** How many whole dB a place stays QUIETER than A after the level match; 0 under AUSGLEICH_REST_DB (not worth a note). */
+export function leiserRestDb(pegelDb: number, faderDb: number): number {
+  if (!Number.isFinite(pegelDb) || pegelDb <= -150) return 0;
+  const rest = -(pegelDb + ausgleichDb(pegelDb, faderDb));
+  return rest >= AUSGLEICH_REST_DB ? Math.round(rest) : 0;
+}
+
 /** The narrower step of a measured candidate whose level difference is over the cap: the travel is scaled by cap / difference (the level is about linear
  *  in the travel for small moves) with 10 % margin. Null at the last allowed try, at the smallest step, or when the level is not the cause. */
 export function deckelWeg(g: Gemessen, faderDb: number): Kandidat | null {
@@ -388,28 +402,58 @@ function handNotieren(b: Stammbaum, basis: Readonly<Record<string, number>>): vo
   b.aktiv = id;
 }
 
+/** The graph at a node: the root graph, overridden by the nearest node on the way from the root to `id` that names a graph. */
+export function graphDesKnotens(b: Stammbaum, id: string): string {
+  for (let k = knotenVon(b, id); k; k = k.eltern === null ? undefined : knotenVon(b, k.eltern)) if (k.graph !== undefined) return k.graph;
+  return b.graph;
+}
+
+/** The tree belongs to a track whose graph is `graph`: the active node resolves to that graph. Else it is ignored and replaced at the next pick. */
+export const baumGilt = (b: Stammbaum | null | undefined, graph: string): b is Stammbaum => !!b && graphDesKnotens(b, b.aktiv) === graph;
+
+// The tree a pick continues: a private copy with the manual change recorded, or a new root at the current sound (no tree, a tree of another graph,
+// a full tree, or one whose ids would leave the six digits of the shape check).
+function fortsetzen(baum: Stammbaum | null, graph: string, basis: Readonly<Record<string, number>>): Stammbaum {
+  if (baumGilt(baum, graph)) {
+    const b = kopie(baum);
+    handNotieren(b, basis);
+    if (b.knoten.length + 1 <= STAMM_MAX_KNOTEN && idZahl(neueId(b)) <= ID_MAX) return b;
+  }
+  return { graph, aktiv: 'n1', knoten: [{ id: 'n1', eltern: null, werte: { ...basis }, text: 'start' }] };
+}
+
 /** The tree after a pick: a manual change since the active node is recorded first, then the pick becomes the active node. */
 export function stammbaumNachWahl(o: {
   baum: Stammbaum | null; graph: string; basis: Readonly<Record<string, number>>; param: string; wert: number; text: string;
 }): Stammbaum {
-  let b: Stammbaum | null = null;
-  if (o.baum && o.baum.graph === o.graph) {
-    b = kopie(o.baum);
-    handNotieren(b, o.basis);
-    // a full tree, or one whose ids would leave the six digits of the shape check, starts again at the current sound
-    if (b.knoten.length + 1 > STAMM_MAX_KNOTEN || idZahl(neueId(b)) > ID_MAX) b = null;
-  }
-  if (!b) b = { graph: o.graph, aktiv: 'n1', knoten: [{ id: 'n1', eltern: null, werte: { ...o.basis }, text: 'start' }] };
+  const b = fortsetzen(o.baum, o.graph, o.basis);
   const id = neueId(b);
   b.knoten.push({ id, eltern: b.aktiv, werte: { [o.param]: o.wert }, text: o.text.slice(0, STAMM_TEXT_MAX) });
   b.aktiv = id;
   return b;
 }
 
-/** Back to `ziel` (default: the parent of the active node). `werte` are the knobs to write; null when there is nowhere to go. */
+/** The tree after a station pick (find sound part 2): like stammbaumNachWahl, the new node carries `station`, the knobs of `werte` (all knob values
+ *  after the pick) that differ from the active node or are new, and `graph` only when `neuGraph` differs from the graph it inherits. */
+export function stammbaumNachStation(o: {
+  baum: Stammbaum | null; graph: string; basis: Readonly<Record<string, number>>; neuGraph: string; werte: Readonly<Record<string, number>>;
+  station: string; text: string; inserts?: StammKnoten['inserts'];
+}): Stammbaum {
+  const b = fortsetzen(o.baum, o.graph, o.basis);
+  const alt = aufgeloest(b), werte: Record<string, number> = {};
+  for (const [k, v] of Object.entries(o.werte)) if (!(k in alt) || Math.abs(alt[k] - v) > TOLERANZ) werte[k] = v;
+  const id = neueId(b);
+  b.knoten.push({ id, eltern: b.aktiv, ...(o.neuGraph !== graphDesKnotens(b, b.aktiv) ? { graph: o.neuGraph } : {}), station: o.station, werte,
+    text: o.text.slice(0, STAMM_TEXT_MAX), ...(o.inserts ? { inserts: o.inserts } : {}) });
+  b.aktiv = id;
+  return b;
+}
+
+/** Back to `ziel` (default: the parent of the active node). `werte` are the knobs to write, `graph` the graph at `ziel` (when it is not the track's
+ *  graph, the caller changes the device first, with all knob values of `ziel`: aufgeloest(baum)); null when there is nowhere to go. */
 export function stammbaumZurueck(o: {
   baum: Stammbaum; ziel?: string; basis: Readonly<Record<string, number>>;
-}): { baum: Stammbaum; werte: Record<string, number> } | null {
+}): { baum: Stammbaum; werte: Record<string, number>; graph: string } | null {
   const b = kopie(o.baum);
   const aktiv = knotenVon(b, b.aktiv);
   const ziel = o.ziel ?? aktiv?.eltern ?? null;
@@ -419,7 +463,43 @@ export function stammbaumZurueck(o: {
   // A manual change is recorded unless the tree is full (then the move still happens, the change is not kept).
   if (hand && b.knoten.length < STAMM_MAX_KNOTEN && idZahl(neueId(b)) <= ID_MAX) handNotieren(b, o.basis);
   b.aktiv = ziel;
-  return { baum: b, werte: zielWerte(b, ziel, o.basis) };
+  return { baum: b, werte: zielWerte(b, ziel, o.basis), graph: graphDesKnotens(b, ziel) };
+}
+
+/** Where BACK goes without a named node: knobs turned by hand since the active node mean the active node itself (the hand change is recorded and
+ *  undone), else the parent (undefined lets stammbaumZurueck take it). */
+export function zielZurueck(baum: Stammbaum, jetzt: Readonly<Record<string, number>>): string | undefined {
+  const hand = Object.entries(aufgeloest(baum)).some(([k, v]) => k in jetzt && Math.abs(jetzt[k] - v) > TOLERANZ);
+  return hand ? baum.aktiv : undefined;
+}
+
+/** The commands of a BACK plan for the track `spurId` with its device `geraet`: the device change to the graph of the target with all its knob values
+ *  when the graph differs, else the knobs to write in knob order; then the tree. */
+export function zurueckBefehle(spurId: string, geraet: { graph: string }, z: { baum: Stammbaum; werte: Record<string, number>; graph: string },
+  einsaetze: Record<string, unknown>[] = []): Record<string, unknown>[] {
+  const baum = { befehl: 'stammbaum_setzen', spur_id: spurId, stammbaum: z.baum };
+  if (z.graph !== geraet.graph) {
+    return [...einsaetze, { befehl: 'spur_aendern', spur_id: spurId, geraet: { ...geraet, graph: z.graph, parameter: aufgeloest(z.baum) } }, baum];
+  }
+  const knoepfe = Object.entries(z.werte).sort(([x], [y]) => Number(x.slice(1)) - Number(y.slice(1)))
+    .map(([param, wert]) => ({ befehl: 'geraet_param_setzen', spur_id: spurId, param, wert }));
+  return [...einsaetze, ...knoepfe, baum];
+}
+
+/** The commands that undo what the picks left on the insert chain when BACK goes from the active node of `baum` to `ziel`: every node on the way up
+ *  that is not an ancestor of `ziel` (or `ziel` itself) is undone, newest first. The values a pick changed go back first, then the stages it added
+ *  are removed; a stage that is gone already (a hand change) is skipped. A way forward (a target below the active node) undoes nothing. */
+export function einsatzZurueck(baum: Stammbaum, ziel: string, stufen: readonly { id: string }[]): Record<string, unknown>[] {
+  const bleibt = new Set<string>();
+  for (let k = knotenVon(baum, ziel); k; k = k.eltern === null ? undefined : knotenVon(baum, k.eltern)) bleibt.add(k.id);
+  const da = new Set(stufen.map((i) => i.id)), weg = new Set<string>(), werte: Record<string, unknown>[] = [];
+  for (let k = knotenVon(baum, baum.aktiv); k && !bleibt.has(k.id); k = k.eltern === null ? undefined : knotenVon(baum, k.eltern)) {
+    for (const id of k.inserts?.neu ?? []) if (da.has(id)) weg.add(id);
+    for (const [id, w] of Object.entries(k.inserts?.vorher ?? {})) {
+      if (da.has(id)) werte.push({ befehl: 'insert_werte_setzen', insert_id: id, werte: { ...w } });
+    }
+  }
+  return [...werte.filter((b) => !weg.has(b.insert_id as string)), ...[...weg].map((id) => ({ befehl: 'insert_entfernen', insert_id: id }))];
 }
 
 // The knobs whose value at `ziel` differs from `basis`, with the value at `ziel`.
@@ -438,4 +518,16 @@ export function wegVon(b: Stammbaum): { id: string; text: string; zweige: number
     kind = k.id;
   }
   return weg;
+}
+
+/** The stations of the build path `weg` picked on the way from the root to the active node (a node carries `station: '<path>/<station id>'`); a
+ *  branch off that way does not count, and a tree that does not belong to `graph` (baumGilt) counts for nothing. */
+export function gewaehlteStationen(b: Stammbaum | null | undefined, graph: string, weg: string): Set<string> {
+  const aus = new Set<string>();
+  if (!baumGilt(b, graph)) return aus;
+  const vorsatz = `${weg}/`;
+  for (let k = knotenVon(b, b.aktiv); k; k = k.eltern === null ? undefined : knotenVon(b, k.eltern)) {
+    if (k.station?.startsWith(vorsatz)) aus.add(k.station.slice(vorsatz.length));
+  }
+  return aus;
 }

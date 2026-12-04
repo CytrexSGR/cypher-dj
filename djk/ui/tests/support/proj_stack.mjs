@@ -5,7 +5,8 @@ import { vorlauf } from '../../areas/proj/pattern_run.ts';
 import { JAM_TAKTE } from '../../project/jam_loop.ts';
 
 export const warte = (ms) => new Promise((r) => setTimeout(r, ms));
-export async function bis(pruef, ms = 3000) { for (let t = 0; t < ms && !pruef(); t += 20) await warte(20); return pruef(); }
+// The cap counts 20 ms steps (a loaded runner stretches it, as before); the wall clock bounds it at 10x so a starved timer cannot hold a file for minutes.
+export async function bis(pruef, ms = 3000) { for (let t = 0, t0 = Date.now(); t < ms && !pruef() && Date.now() - t0 < ms * 10; t += 20) await warte(20); return pruef(); }
 
 export function sse(url) {
   const ereignisse = [];
@@ -23,10 +24,17 @@ export function sse(url) {
   return { ereignisse, zu: () => ac.abort() };
 }
 
+const RUF_CAP_MS = 180000;
 export async function ruf(url, methode, pfad, koerper, kopf = {}) {
-  const r = await fetch(url + pfad, methode === 'GET' ? { headers: kopf }
-    : { method: 'POST', headers: { 'content-type': 'application/json', ...kopf }, body: typeof koerper === 'string' ? koerper : JSON.stringify(koerper ?? {}) });
-  const text = await r.text();
+  // Hang cap: an answer that never comes (server or stand-in stuck) fails with the request named instead of holding the file forever.
+  const signal = AbortSignal.timeout(RUF_CAP_MS);
+  const wo = `${methode} ${pfad}`;
+  const frage = async () => {
+    const r = await fetch(url + pfad, methode === 'GET' ? { headers: kopf, signal }
+      : { method: 'POST', headers: { 'content-type': 'application/json', ...kopf }, body: typeof koerper === 'string' ? koerper : JSON.stringify(koerper ?? {}), signal });
+    return { r, text: await r.text() };
+  };
+  const { r, text } = await frage().catch((e) => { throw signal.aborted ? new Error(`ruf: no answer to ${wo} within ${RUF_CAP_MS} ms`) : e; });
   return { code: r.status, j: text ? JSON.parse(text) : null };
 }
 export const CYPHER = { 'x-djk-quelle': 'cypher' };

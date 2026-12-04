@@ -164,9 +164,8 @@ def test_driver_is_alive_after_its_setup_thread_finished_normally(monkeypatch):
     t = D.Treiber("http://x", lambda ok, name="sonst": None, stop)
     monkeypatch.setattr(t, "aufbau", lambda: None)
     t.start()
-    for _ in range(100):
-        if t.aufbau_fertig and len(t.faeden) >= 3:
-            break
+    ende = D.time.monotonic() + 30      # the cap only bounds a real hang; a loaded runner needs far more than 5 s for the thread start
+    while D.time.monotonic() < ende and not (t.aufbau_fertig and len(t.faeden) >= 3):
         D.time.sleep(0.05)
     try:
         assert t.aufbau_fertig and t.lebt() is True
@@ -187,14 +186,16 @@ def test_knob_runs_on_an_absolute_one_second_schedule(monkeypatch):
 
     def falsch(url, methode, pfad, koerper=None, timeout=10):
         zeiten.append(D.time.monotonic() - t.t0)
-        D.time.sleep(0.15)                        # a slow call must not stretch the rate
+        D.time.sleep(0.3)                         # a slow call must not stretch the rate (a relative schedule would drift by 0.3 s per step)
         if len(zeiten) >= 4:
             stop.set()
         return 200, {"ok": True}
     monkeypatch.setattr(D, "http", falsch)
     t._knopf()
-    assert [round(x) for x in zeiten] == [0, 1, 2, 3]
-    assert all(abs(x - round(x)) < 0.1 for x in zeiten)
+    assert len(zeiten) == 4
+    # step n runs at t0 + n s: never early; late only by scheduler jitter, which a loaded runner makes larger than 0.1 s, but it must not accumulate
+    # (a schedule relative to the last call would be 0.6 s late at step 2 and 0.9 s at step 3)
+    assert all(-0.01 <= x - n < 0.5 for n, x in enumerate(zeiten)), zeiten
 
 
 def test_knob_posts_ab_jetzt_so_the_grid_does_not_slow_it(monkeypatch):

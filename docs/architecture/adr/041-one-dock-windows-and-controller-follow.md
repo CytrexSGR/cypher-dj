@@ -40,3 +40,7 @@ The owner wants one feeling across DJ, LIVE, STUDIO and PRODUCTION: the same car
 ## Amendment 2026-11-19: live hosts
 
 A host may hand the dock generic cards (`modell`, `aktionen`, D2 of plan `docs/superpowers/plans/2026-11-19-one-dock-stage-5a.md`) instead of a project. The cards are built from the same building blocks (`dock/blocks.js`). DJ and LIVE use it for the EFFECTS tab, and their writes stay on the live senders without undo.
+
+## Note 2026-12-03: preset drops on dock cards
+
+A preset dropped on a dock card or chip does what a drop on the old INSERTS row did (same handler in `production/storage.js`, same `presetZiel`): on a stage chip it applies to that stage when the kind matches; on the card body it adds a new stage (`insert_neu`) even if the strip already has a stage of that kind; an instrument preset is refused (`nur_spur`). Two differences are intended and stay as they are. The Hall chip refuses a preset with its own message (a return stage is not an insert stage). A drop on a track row of the arrangement reuses the first stage of that kind and only adds a new one when there is none. The behaviour is pinned by the `presetZiel` tests and the "task 13 drop wiring on the dock" test in `djk/ui/tests/production_browser.test.mjs`.

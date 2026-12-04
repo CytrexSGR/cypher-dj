@@ -126,6 +126,14 @@ fn echtzeitpfad_ohne_allokation() {
     assert_eq!(anforderungen(), vor, "allocation in the audio path");
 }
 
+/// CPU time of the calling thread in nanoseconds. Unlike wall-clock time it does not grow while the thread waits for a core on a loaded runner.
+fn thread_cpu_ns() -> u64 {
+    let mut ts = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    let rc = unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut ts) };
+    assert_eq!(rc, 0, "clock_gettime(CLOCK_THREAD_CPUTIME_ID)");
+    ts.tv_sec as u64 * 1_000_000_000 + ts.tv_nsec as u64
+}
+
 /// Cost: nanoseconds per sample with nothing sounding, with one pad and with all eight, with and without the skipping of the unplayed pads.
 #[test]
 fn kosten_je_stimme() {
@@ -133,13 +141,13 @@ fn kosten_je_stimme() {
         let mut p = uebersetze(graph, SR).unwrap();
         p.setze_zweige(zweige);
         for _ in 0..4800 { p.sample_stereo(); }
-        let t = std::time::Instant::now();
+        let t = thread_cpu_ns();
         let mut n = 0usize;
         for _ in 0..20 {
             for no in noten { p.note_an(*no, 0.8); }
             for _ in 0..24_000 { p.sample_stereo(); n += 1; }
         }
-        t.elapsed().as_nanos() as f64 / n as f64
+        (thread_cpu_ns() - t) as f64 / n as f64
     };
     let mess = |noten: &[u8], zweige: bool| mess_graph(GRAPH, noten, zweige);
     let alle_noten: Vec<u8> = PADS.iter().map(|p| p.1).collect();

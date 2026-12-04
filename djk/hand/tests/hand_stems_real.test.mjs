@@ -31,8 +31,10 @@ async function aufbau(t, trenner, { vonAndreas = false } = {}) {
     { befehl: 'spur_neu', art: 'audio', name: 'Ton' }, { befehl: 'clip_neu', spur_id: 's1', art: 'audio', start_beat: 0, laenge_beats: 4, sha256: SHA }] },
     vonAndreas ? {} : CYPHER);
   assert.equal(r.code, 200, JSON.stringify(r.j));
-  for (let i = 0; i < 500; i++) { if ((await ruf(url, 'GET', '/proj/aktuell')).j.projekt.spuren[0].clips[0].dekodiert === 'fertig') break; await warte(20); }
-  for (let i = 0; i < 100; i++) { const x = await ruf(url, 'POST', '/proj/stems', { clip_id: 'nix' }); if (x.j.fehler !== 'kein_kernstand') break; await warte(20); }
+  const bis = Date.now() + 60000; // the cap only bounds a real hang
+  while ((await ruf(url, 'GET', '/proj/aktuell')).j.projekt.spuren[0].clips[0].dekodiert !== 'fertig') { assert.ok(Date.now() < bis, 'clip never decoded'); await warte(20); }
+  const bis2 = Date.now() + 60000;
+  for (;;) { const x = await ruf(url, 'POST', '/proj/stems', { clip_id: 'nix' }); if (x.j.fehler !== 'kein_kernstand') break; assert.ok(Date.now() < bis2, 'core state never arrived'); await warte(20); }
   const c = new Client({ name: 'test', version: '0' });
   await c.connect(new StdioClientTransport({ command: process.execPath, args: [HAND, '--seite', url],
     env: { ...process.env, DJK_HAND_FRIST_PROJ_STEMS_MS: '60000', DJK_HAND_STEMS_FEHLT_MS: '300', CUDA_VISIBLE_DEVICES: '' } }));

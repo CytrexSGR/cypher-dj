@@ -3,12 +3,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
+import { EventEmitter } from 'node:events';
 import { liveAufbau } from './support/live_module.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loopdeckBereich } from '../areas/live/loopdeck.ts';
+
+// A stand-in for http.ServerResponse as far as the routes use it: the POST routes listen for 'close' on it (to stop a long job when the connection goes) and read
+// writableFinished; a real response is always an EventEmitter, so no route guards against one that is not.
+function antwortAttrappe() {
+  return Object.assign(new EventEmitter(), { code: 0, text: '', writableFinished: false,
+    writeHead(c) { this.code = c; }, end(s) { this.text = s; this.writableFinished = true; } });
+}
 
 const SHA = 'a'.repeat(64);
 const Z = (extra = {}) => ({ name: 'Loop', farbe: 3, art: 'loop', sha256: SHA, beats: 4, bpm: 120, gain_db: 0, ...extra });
@@ -205,7 +213,7 @@ test('HTTP: the routes answer JSON with the same bodies', async (t) => {
   assert.ok(routen.filter((r) => r.methode === 'POST').every((r) => r.schutz === 'fremdePost'));
   const ruf = async (r, body) => {
     const q = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]);
-    const aus = { code: 0, text: '', writeHead(c) { this.code = c; }, end(s) { this.text = s; } };
+    const aus = antwortAttrappe();
     await r.handler(q, aus, new URL('http://x/'));
     return { code: aus.code, j: JSON.parse(aus.text) };
   };
@@ -351,7 +359,7 @@ function graphOrdner(t, namen = ['fx-remix', 'fx-crunch', 'fx-delay-sync']) {
 const effektRoute = (z, pfad) => z.bereich.routen().find((r) => r.pfad === pfad);
 const rufRoute = async (r, body) => {
   const q = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]);
-  const aus = { code: 0, text: '', writeHead(c) { this.code = c; }, end(s) { this.text = s; } };
+  const aus = antwortAttrappe();
   await r.handler(q, aus, new URL('http://x/'));
   return { code: aus.code, j: JSON.parse(aus.text) };
 };

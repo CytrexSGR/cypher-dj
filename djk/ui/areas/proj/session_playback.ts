@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { type AudioClip, HALL_FELDER, type Projekt, alleInserts } from '../../project/model.ts';
 import { aendere } from '../../project/history.ts';
@@ -179,6 +180,7 @@ export async function ladeNr(this: ProjSitzung, ladeNr: number, quelle: Quelle, 
     if (warte > 0) await schlaf(warte);
   }
   const q = await this.kern.laden(ladeNr, quelle);
+  this.ladeWarnungen = liesKernWarnungen(this.arbeitsordner, ladeNr);
   if (v) for (const s of v.geraeumt) this.hostFreiMs.set(s, Date.now());
   // PD10: a jam snapshot that waits in the kern for its bar is sent again from this project; a failure here must not fail the load that succeeded
   try { await this.jam.nachLaden(); } catch (x) { this.ctx.log({ typ: 'jam_nachladen_fehler', fehler: (x as Error).message }); }
@@ -234,4 +236,21 @@ export function bereiteWiedergabe(this: ProjSitzung, o: Offen, p: Projekt, vorho
 export async function leereKiMaske(this: ProjSitzung): Promise<Record<string, unknown>> {
   const q = await this.kern.kiSpur('spur/0', 'andreas');
   return { kanaele: 'spur/0', quittung: q };
+}
+
+// The kern writes the per-track warnings of a load beside the playback file
+// (wiedergabe-<nr>.warnungen.json = [{spur, grund, meldung}], no file = none), before it answers the load.
+// A track whose own modulation list the engine refused plays the graph file without it
+// (grund modulation_abgelehnt, meldung = the engine's text).
+export function liesKernWarnungen(ordner: string, nr: number): Map<number, { grund: string; text: string }> {
+  const aus = new Map<number, { grund: string; text: string }>();
+  try {
+    const l: unknown = JSON.parse(fs.readFileSync(path.join(ordner, `wiedergabe-${nr}.warnungen.json`), 'utf8'));
+    if (Array.isArray(l)) {
+      for (const w of l) {
+        if (w && typeof w.spur === 'number' && typeof w.grund === 'string') aus.set(w.spur, { grund: w.grund, text: String(w.meldung ?? '') });
+      }
+    }
+  } catch { /* no file: no warnings */ }
+  return aus;
 }

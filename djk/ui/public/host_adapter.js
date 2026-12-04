@@ -14,15 +14,19 @@ export const hostKnobName = (name) => { const m = /^Knob ([1-9]|[1-5][0-9]|6[0-4
  * Adapter over a host: set() sends the latest value per parameter every `wartMs` (40) as {gruppe, aktion:'param', name: hostName(param), wert}. get() = the last value
  * sent, else the value the host reported (`ist`: {panel param: 0..1}, read when the panel was built), else undefined (the panel default). A refused send forgets the
  * value (get() falls back to the host's reading) and calls beiAbgelehnt().
+ * uebernimm(ist) replaces the host reading with `ist` and forgets every value sent (the host knows best; the registry calls it when a face is built and when
+ * the EFFECTS tab is entered, so a face and a card on one adapter agree). A send already waiting for its timer still goes out.
  * With opt.kanal (the channel, 'erz/2') the adapter has lernPfad(param) = `<kanal>/host/<host name>`, the key of host learn (POST /lernen/host {kanal, name}).
  * opt: { gruppe, kanal?, hostName(param) -> string | null, ist?, post(pfad, body) -> {ok, code, j}, melde?(text, fehler), beiAbgelehnt?(), wartMs?, timer?: {setTimeout} }.
  */
 export function hostAdapter(opt) {
   const wartMs = opt.wartMs ?? 40, setze = opt.timer?.setTimeout ?? globalThis.setTimeout;
   const ist = { ...(opt.ist ?? {}) }, gesendet = new Map(), warte = new Map(), neu = new Map();
+  const uebernimm = (neu) => { for (const k of Object.keys(ist)) delete ist[k]; Object.assign(ist, neu ?? {}); gesendet.clear(); };
   const zurueck = (param) => { gesendet.delete(param); opt.beiAbgelehnt?.(); };
   return {
     ...(opt.kanal ? { lernPfad: (param) => { const n = opt.hostName(param); return n ? `${opt.kanal}/host/${n}` : undefined; } } : {}),
+    uebernimm,
     get: (param) => gesendet.get(param) ?? (typeof ist[param] === 'number' ? ist[param] : undefined),
     set(param, v) {
       const name = opt.hostName(param);

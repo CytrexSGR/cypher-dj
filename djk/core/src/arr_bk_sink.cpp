@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include <cypherdj/dsp/denormal.h>
+#include "cypherdj/spielhilfe.h"
 
 namespace cdj {
 
@@ -24,7 +25,35 @@ float knopf_wert(const ArrSpur& q, int k, const float* vorgabe) {
   return vorgabe[k - 1];
 }
 
+// The value the playback names for knob k (1..64), NaN when it names none (the graph's own default applies then).
+float knopf_benannt(const ArrSpur& q, int k) {
+  char name[4] = {'k', 0, 0, 0};
+  if (k >= 10) { name[1] = static_cast<char>('0' + k / 10); name[2] = static_cast<char>('0' + k % 10); }
+  else name[1] = static_cast<char>('0' + k);
+  for (int i = 0; i < q.n_param; ++i)
+    if (std::strncmp(q.param[i].name, name, sizeof q.param[i].name) == 0) return q.param[i].wert;
+  return std::numeric_limits<float>::quiet_NaN();
+}
+inline bool ref_gleich(float a, float b) { return a == b || (a != a && b != b); }
+
 }  // namespace
+
+void ArrBkSenke::geraet_wert(int spur, int param, float wert, int64_t) noexcept {
+  if (spur < 0 || spur >= ARR_SENKEN_PLAETZE || param < 0 || param >= BK_KNOEPFE || !(wert == wert)) return;
+  const ArrSnapshot* snap = arr_.snapshot();
+  if (!snap) return;
+  const ArrSpur& x = snap->platz(spur);
+  if (x.art != ArrArt::intern || std::strcmp(x.geraet, "bk") != 0) return;
+  Spur& p = sp_[spur];
+  if (p.basis_h != x.bk || p.basis_gen != x.bk_gen) {   // values held for another instance (a deleted machine's knob) must not reach this one
+    std::memset(p.basis_da, 0, sizeof p.basis_da);
+    p.basis_h = x.bk;
+    p.basis_gen = x.bk_gen;
+  }
+  p.basis_wert[param] = wert < 0.0f ? 0.0f : (wert > 1.0f ? 1.0f : wert);
+  p.basis_ref[param] = knopf_benannt(x, param + 1);
+  p.basis_da[param] = true;
+}
 
 void ArrBkSenke::lade_vorgaben(Spur& p, const CypherBk* h) noexcept {
   for (int k = 1; k <= BK_KNOEPFE; ++k) {
@@ -131,7 +160,7 @@ void ArrBkSenke::note_regler(int spur, int64_t ziel, int param, float wert, bool
   p.rev[p.n_rev++] = Rev{ziel, wert, static_cast<uint8_t>(param), relativ};
 }
 
-void ArrBkSenke::fx(int spur, int64_t ziel, bool pegel, float wert, int64_t gleit_samples) noexcept {
+void ArrBkSenke::fev_stellen(int spur, int64_t ziel, int art, float wert, int64_t gleit_samples) noexcept {
   if (spur < 0 || spur >= ARR_SENKEN_PLAETZE || !(wert == wert)) return;
   Spur& p = sp_[spur];
   if (p.n_fev >= ARR_BK_WARTE) {   // its own queue is full: this event is lost (counted), notes are not touched
@@ -139,8 +168,14 @@ void ArrBkSenke::fx(int spur, int64_t ziel, bool pegel, float wert, int64_t glei
     return;
   }
   const int64_t g = gleit_samples < 0 ? 0 : (gleit_samples > 0xffffffffll ? 0xffffffffll : gleit_samples);
-  p.fev[p.n_fev++] = Fev{ziel, wert, static_cast<uint32_t>(g), pegel};
+  p.fev[p.n_fev++] = Fev{ziel, wert, static_cast<uint32_t>(g), static_cast<uint8_t>(art)};
 }
+
+void ArrBkSenke::fx(int spur, int64_t ziel, bool pegel, float wert, int64_t gleit_samples) noexcept { fev_stellen(spur, ziel, pegel ? 1 : 0, wert, gleit_samples); }
+
+void ArrBkSenke::bend_rad(int spur, int64_t ziel, int wert14) noexcept { fev_stellen(spur, ziel, 0, bend_halbtoene(wert14), BEND_GLEIT); }
+
+void ArrBkSenke::mod_rad(int spur, int64_t ziel, int wert7) noexcept { fev_stellen(spur, ziel, 2, mod_wert(wert7), MOD_GLEIT); }
 
 void ArrBkSenke::block(int spur, int64_t s0, int m, float* l, float* r) noexcept { block_bahn(spur, s0, m, l, r, arbeit0_); }
 
@@ -177,6 +212,16 @@ bool ArrBkSenke::leer(int spur) const noexcept {
   if (h && (h != p.h_last || x->bk_gen != p.gen_last || p.weg)) return false;   // a take-over or a swap is due: the next block computes (both instances in a swap)
   if (!p.aktiv.load(std::memory_order_acquire)) return true;
   return p.ruht && p.n == 0 && p.start < 0;
+}
+
+// The knob without a reported value: the base value of geraet_wert while the snapshot still names what it named then, else the snapshot's knob (and the base value is dropped).
+float ArrBkSenke::basis_(Spur& p, const ArrSpur& q, int k) noexcept {
+  if (p.basis_da[k - 1]) {
+    if (p.basis_h != q.bk || p.basis_gen != q.bk_gen) p.basis_da[k - 1] = false;   // sent for another instance
+    else if (ref_gleich(p.basis_ref[k - 1], knopf_benannt(q, k))) return p.basis_wert[k - 1];
+    p.basis_da[k - 1] = false;
+  }
+  return knopf_wert(q, k, p.knopf_vorgabe);
 }
 
 void ArrBkSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, ArrArbeit& a) noexcept {
@@ -331,7 +376,7 @@ void ArrBkSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, Arr
 #ifdef CYPHERDJ_MUTATION_ARR_BK_REGLER_NUR_START
     if (!sofort) continue;   // error case: knobs only at the start, a knob edited during playback never arrives
 #endif
-    float w = k_da[k - 1] ? k_gemeldet[k - 1] : knopf_wert(*q, k, p.knopf_vorgabe);   // a value reported for this block wins over the snapshot
+    float w = k_da[k - 1] ? k_gemeldet[k - 1] : basis_(p, *q, k);   // a value reported for this block wins over the base value and the snapshot
     if (!k_da[k - 1] && d_da[k - 1]) {   // a relative lane only: the snapshot's knob plus the summand
       w += k_delta[k - 1];
       w = w < 0.0f ? 0.0f : (w > 1.0f ? 1.0f : w);
@@ -374,7 +419,9 @@ void ArrBkSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, Arr
   // all-off and note-off and before note-on whatever the order here.
   for (int i = 0; i < p.n_fev; ++i) {
     const Fev& e = p.fev[i];
-    const int32_t rc = e.pegel ? cypher_bk_pegel_bei(h, versatz(e.ziel), e.wert, e.gleit) : cypher_bk_bend_bei(h, versatz(e.ziel), e.wert, e.gleit);
+    const int32_t rc = e.art == 1 ? cypher_bk_pegel_bei(h, versatz(e.ziel), e.wert, e.gleit)
+                     : e.art == 2 ? cypher_bk_mod_bei(h, versatz(e.ziel), e.wert, e.gleit)
+                                  : cypher_bk_bend_bei(h, versatz(e.ziel), e.wert, e.gleit);
     if (rc != 0) verloren_.fetch_add(1, std::memory_order_relaxed);
   }
   p.n_fev = 0;
@@ -389,7 +436,7 @@ void ArrBkSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, Arr
       if (k_da[k - 1]) {   // a value reported for this block (the live override spur/<slot>/bk/<k>) wins and the summand drops
         w = k_gemeldet[k - 1];
       } else {   // the snapshot's knob plus the summand
-        w += knopf_wert(*q, k, p.knopf_vorgabe);
+        w += basis_(p, *q, k);
         w = w < 0.0f ? 0.0f : (w > 1.0f ? 1.0f : w);
       }
     }

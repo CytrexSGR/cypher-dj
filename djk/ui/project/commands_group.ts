@@ -248,11 +248,11 @@ export const GRUPPE = {
   },
 
   // Workbench module: one instrument track to the master with its pattern clip (same body as seq_folge_neu, no group). Refused outside a module
-  // (kein_werkbank) and beyond MAX_WERKBANK_SPUREN instrument tracks (werkbank_voll).
+  // (kein_werkbank) and beyond MAX_WERKBANK_SPUREN instrument tracks (werkbank_voll); machine tracks (mzellen) do not count.
   werkbank_spur_neu(p, a, ctx) {
     erlaube(a, 'name', 'geraet', 'loop_beats', 'stumm', 'noten', 'seq', 'huellkurven', 'fader_db');
     if (!p.werkbank) ab('kein_werkbank', 'the open project is not a workbench module');
-    if (p.spuren.filter((s) => s.art === 'instrument').length >= MAX_WERKBANK_SPUREN) {
+    if (p.spuren.filter((s) => s.art === 'instrument' && !s.mzellen).length >= MAX_WERKBANK_SPUREN) {
       ab('werkbank_voll', `a module holds at most ${MAX_WERKBANK_SPUREN} instrument tracks`);
     }
     musterSpurNeu(p, a, ctx, null);

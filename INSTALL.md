@@ -275,8 +275,12 @@ It needs `cargo` (section 1) and writes only files that are absent; a file you e
 and reported as `kept`. Steps:
 
 - `graphen`: the example graphs go into the core's graph folder (`~/.config/cypherdj/baukasten/`, a link to
-  `~/cypherdj/werke/geraete/` on a fresh install, section 8), with the three
-  generated sample files that some of them need.
+  `~/cypherdj/werke/geraete/` on a fresh install, section 8), with the eight
+  generated sample files that some of them need (an orchestral hit and its layered form, a spring impulse response and five
+  impulse responses of the space effects), the four Phoenix partial files of the Phoenix instrument, and the five acoustic key packs (grand piano, upright piano,
+  harpsichord, pipe organ, vibraphone). The key packs are cut from the CC0 Versilian Community Sample Library: the first run downloads the
+  source notes (set `CYPHERDJ_VCSL` to a local copy instead), checks them against a sha256 and builds the packs on your machine. When that
+  fails, for example offline, the starter reports it, skips the acoustic keys and goes on; the next run tries again.
 - `kits`: the drum kits `starter` (909 style), `starter-808` and `gm` (a copy of `starter`, written only if you have
   neither `gm` nor `techno`) go into the kit folder (`~/.config/cypherdj/kits/`, a link to `~/cypherdj/werke/kits/`).
 - `loops`: three loops go into `~/.config/cypherdj/loops/` (a link to `~/cypherdj/werke/loops/`).
@@ -392,6 +396,8 @@ prints a start line.
 
 To let an AI agent play along, register the MCP server from `djk/hand/` with your agent, see
 `djk/hand/AUFRUF.md`.
+
+After the start, [First steps](docs/first-steps.md) walks through the demo, a first mix and a first project in about fifteen minutes.
 
 ## When something goes wrong
 

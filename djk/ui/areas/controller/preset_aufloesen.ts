@@ -32,11 +32,33 @@ function eintrag(r: Regler, pfad: string, daw: boolean, stufen?: number): Neu | 
 }
 
 /**
+ * The learn entries of a control on a target. A control of a device with banks (LPD8: four programs, each on its own MIDI channel with its own pad notes, catalog.ts
+ * `baenke`) that is a note (a pad) gets one entry per bank: that bank's note of this pad on that bank's channel, all on the same target, so the pad drives its target
+ * in every program. A knob sends the same CC in every program and stays one entry on any channel. A model without banks, and a bank without a note list, give the
+ * single entry of `eintrag`.
+ */
+function eintraegeVon(modell: string, r: Regler, pfad: string, daw: boolean, stufen?: number): Neu[] | null {
+  const e = eintrag(r, pfad, daw, stufen);
+  if (e === null) return null;
+  const g = KATALOG.find((k) => k.id === modell);
+  if (e.typ !== 'note' || !g?.baenke?.length || !g.regler) return [e];
+  const stelle = g.regler.filter((x) => x.typ === 'note').findIndex((x) => x.name === r.name);
+  const je: Neu[] = [];
+  for (const b of g.baenke) {
+    const nr = b.noten?.[stelle];
+    if (stelle >= 0 && nr !== undefined) je.push({ ...e, kanal: b.kanal, nr });
+  }
+  return je.length > 0 ? je : [e];
+}
+
+/**
  * Resolve a preset. An `instrument` preset needs the base of the focus ("erz/5/bk/", "spur/3/bk/"); with a null base every entry is skipped as
  * ziel_ungueltig. A `fest` preset ignores the base. `ausser`: targets that are not available (given to another place before). `daw`: the place
- * reads the DAW port of the device. `seite`: the page of the synth's panel that is in front (instrument presets with `seiten`).
+ * reads the DAW port of the device. `seite`: the page of the synth's panel that is in front (instrument presets with `seiten`). `pfadVon`: the row of knob n
+ * when the base is no prefix of it (an effect stage or a strip in front, vorn_lines.ts); null: the knob drives nothing here.
  */
-export function loese(preset: Preset, basis: string | null, ausser: ReadonlySet<string> = new Set(), daw = false, seite: string | null = null, programm: number | null = null): Aufgeloest {
+export function loese(preset: Preset, basis: string | null, ausser: ReadonlySet<string> = new Set(), daw = false, seite: string | null = null,
+  programm: number | null = null, pfadVon?: (knopf: number) => string | null): Aufgeloest {
   const regler = reglerVon(preset.modell);
   const eintraege: Neu[] = [], uebersprungen: Uebersprungen[] = [];
   const gesehen = new Set<string>(), vergeben = new Set<string>(ausser);
@@ -49,12 +71,12 @@ export function loese(preset: Preset, basis: string | null, ausser: ReadonlySet<
     if (!r) { uebersprungen.push({ regler: z.regler, grund: 'regler_unbekannt' }); continue; }
     if (gesehen.has(z.regler)) { uebersprungen.push({ regler: z.regler, grund: 'doppelt' }); continue; }
     gesehen.add(z.regler);
-    const pfad = 'knopf' in z ? (basis === null ? null : `${basis}${z.knopf}`) : z.pfad;
-    const e = pfad === null ? null : eintrag(r, pfad, daw, 'knopf' in z ? z.stufen : undefined);
-    if (!e) { uebersprungen.push({ regler: z.regler, grund: 'ziel_ungueltig' }); continue; }
-    if (vergeben.has(e.pfad)) { uebersprungen.push({ regler: z.regler, grund: 'ziel_vergeben' }); continue; }
-    vergeben.add(e.pfad);
-    eintraege.push(e);
+    const pfad = 'knopf' in z ? (pfadVon ? pfadVon(z.knopf) : basis === null ? null : `${basis}${z.knopf}`) : z.pfad;
+    const es = pfad === null ? null : eintraegeVon(preset.modell, r, pfad, daw, 'knopf' in z ? z.stufen : undefined);
+    if (!es) { uebersprungen.push({ regler: z.regler, grund: 'ziel_ungueltig' }); continue; }
+    if (vergeben.has(es[0].pfad)) { uebersprungen.push({ regler: z.regler, grund: 'ziel_vergeben' }); continue; }
+    vergeben.add(es[0].pfad);
+    eintraege.push(...es);
   }
   return { eintraege, uebersprungen };
 }
@@ -63,4 +85,26 @@ export function loese(preset: Preset, basis: string | null, ausser: ReadonlySet<
 export function bank(modell: string, basis: string, ausser: ReadonlySet<string> = new Set(), daw = false): Aufgeloest {
   const knoepfe = reglerVon(modell).filter((r) => r.art === 'knob').sort((a, b) => a.zeile - b.zeile || a.spalte - b.spalte);
   return loese({ schema: 1, name: 'bank', modell, art: 'instrument', graph: 'bank', eintraege: knoepfe.map((r, i) => ({ regler: r.name, knopf: i + 1 })) }, basis, ausser, daw);
+}
+
+/** The macro group: the controls `makro_knoepfe` of the model, in order, on the rack macros rack/<slot>/m1..m4. A model without the list gives none. */
+export function makroGruppe(modell: string, slot: number, ausser: ReadonlySet<string> = new Set(), daw = false): Aufgeloest {
+  const namen = KATALOG.find((k) => k.id === modell)?.makro_knoepfe ?? [];
+  const eintraege: Neu[] = [], uebersprungen: Uebersprungen[] = [];
+  namen.forEach((n, i) => {
+    const r = reglerVon(modell).find((x) => x.name === n);
+    if (!r) { uebersprungen.push({ regler: n, grund: 'regler_unbekannt' }); return; }
+    const pfad = `rack/${slot}/m${i + 1}`;
+    const e = eintrag(r, pfad, daw);
+    if (!e) { uebersprungen.push({ regler: n, grund: 'ziel_ungueltig' }); return; }
+    if (ausser.has(pfad)) { uebersprungen.push({ regler: n, grund: 'ziel_vergeben' }); return; }
+    eintraege.push(e);
+  });
+  return { eintraege, uebersprungen };
+}
+
+/** A stage in front: the knobs of the device in layout order (as `bank`) on the rows of `zeilen`, knob n on row n; knobs beyond the rows drive nothing. */
+export function vornBank(modell: string, zeilen: readonly string[], ausser: ReadonlySet<string> = new Set(), daw = false): Aufgeloest {
+  const knoepfe = reglerVon(modell).filter((r) => r.art === 'knob').sort((a, b) => a.zeile - b.zeile || a.spalte - b.spalte).slice(0, zeilen.length);
+  return loese({ schema: 1, name: 'vorn', modell, art: 'fest', eintraege: knoepfe.map((r, i) => ({ regler: r.name, pfad: zeilen[i] })) }, null, ausser, daw);
 }

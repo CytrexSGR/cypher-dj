@@ -1,0 +1,205 @@
+// Machine places (DOM): the four nodes `section.maschplatz[data-maschine=N]`, the stand of GET /maschine/stand, the events of the machines,
+// and the MACHINE choice menu of a place head. The faces read cells from the live project; this file reads only the stand.
+import { $, $$, el, melde, zustand } from '../page_state.js';
+import { live, pruefeLiveSpaeter } from '../live_view.js';
+import { zeigePlaetze } from '../slots_view.js';   // the head text follows the stand (import cycle: used at run time only)
+import { containerName, pfadVonPlatz } from '../kanaele.js';
+import { neueUhr, uhrMelde, beatJetzt } from '../loopdeck/model.js';
+import { maschineAnsicht, laufEreignis, werteEreignis, aufnahmeEreignis, ketteEreignis, TYP_WORT } from './model.js';
+import { baueRahmen } from './frame.js';
+import { neuerSchreiber, neuerLiveSender } from './write.js';
+
+const PLAETZE = [1, 2, 3, 4];
+const knoten = new Map();   // platz -> {wurzel, rahmen, schreiber, seite}
+const stand = {};           // "1".."4" -> machine entry | null
+const uhr = neueUhr();
+let geladen = false, ladend = false, nochmal = false, veraltet = false;
+const zahl = (x) => (x === null || x === undefined || x === '' ? NaN : Number(x));
+export const maschinenBeat = (ms = performance.now()) => beatJetzt(uhr, ms);
+export const maschinenBpm = () => (uhr.da ? uhr.bpm : null);
+export const maschinenStand = () => stand;
+let liveHaken = null, liveSender = null;
+/** The live knob sender of the compact unit rows, `f(platz, spur, key, wert)`. Default: an own sender (POST /maschine/live); tests replace it. */
+export function setzeMaschineLive(f) { liveHaken = typeof f === 'function' ? f : null; }
+const sendeLive = (p, spur, key, wert) => {
+  if (liveHaken) return liveHaken(p, spur, key, wert);
+  liveSender ??= neuerLiveSender({ melde: (t, f) => melde(t, f) });
+  return liveSender.sende(p, spur, key, wert);
+};
+
+// ---------- reading ----------
+export async function ladeMaschinen() {
+  if (ladend) { nochmal = true; return; }
+  ladend = true;
+  try {
+    do {
+      nochmal = false; veraltet = false;
+      try {
+        const r = await fetch('/maschine/stand');
+        if (r.ok) {
+          const j = await r.json();
+          // a workbench module answers `modul: true` (S6.5): its machine is the one of the studio view (place 1 there), not a machine of a DJ place
+          for (const n of PLAETZE) stand[String(n)] = j?.modul === true ? null : j?.[String(n)] ?? null;
+          geladen = true;
+        }
+      } catch { /* the next event or redraw reads again */ }
+      zeichneMaschinen();
+      zeigePlaetze();
+    } while (nochmal);
+  } finally { ladend = false; }
+}
+
+// ---------- the pop-up ----------
+// The pop-up (gross.js) registers `{ereignis(a, f), zeichne(platz)}`: every event and every redraw of a place is forwarded to it. It shares the page
+// state of a place (edit pattern, track) and its write chain with the compact frame.
+let grossPlatz = null;
+export function setzeMaschineGrossPlatz(g) { grossPlatz = g && typeof g === 'object' ? g : null; }
+/** Page state `{gewaehlt, spur}` of a place (not stored). */
+export function maschinenSeite(platz) { baueMaschinenPlaetze(); return knoten.get(platz).seite; }
+/** The write chain of a place: `(pfad, daten) -> Promise<{ok, j}>`. */
+export function maschinenSende(platz) { baueMaschinenPlaetze(); return (pfad, daten) => knoten.get(platz).schreiber.sende(pfad, daten); }
+/** A key of a frame changed the page state of a place: redraw the compact frame and the pop-up. */
+export function maschinenAenderung(platz) { zeichnePlatz(platz); try { grossPlatz?.zeichne(platz); } catch (e) { console.error('Machine pop-up:', e); } }
+
+// ---------- drawing ----------
+const sichtbar = (k) => !k.wurzel.hidden;
+const gruppenName = (n) => live.projekt?.gruppen?.find((g) => g.id === stand[String(n)]?.gruppe_id)?.name ?? '';
+function zeichnePlatz(n) {
+  const k = knoten.get(n);
+  if (k) k.rahmen.zeichne(maschineAnsicht(stand[String(n)] ?? null, n), { buchstabe: containerName(pfadVonPlatz(n)) ?? '', gruppe: gruppenName(n) });
+}
+export function zeichneMaschinen() {
+  for (const n of PLAETZE) zeichnePlatz(n);
+  try { grossPlatz?.zeichne(null); } catch (e) { console.error('Machine pop-up:', e); }
+}
+
+/** Head text of a machine place: `RB-338 2 · pattern 3 playing`, `· stopped`, `· empty`; `MACHINE 2` while no machine is known. */
+export function maschinenKopf(platz) {
+  const a = maschineAnsicht(stand[String(platz)] ?? null, platz);
+  if (!a.da) return `MACHINE ${platz}`;
+  const voll = a.muster.some((m) => m.zustand !== 'leer');
+  return `${a.wort} ${platz} · ${a.spielt ? `pattern ${a.spielt} playing` : voll ? 'stopped' : 'empty'}`;
+}
+
+// ---------- building ----------
+function baue(n) {
+  const wurzel = el('section', 'maschplatz deckflaeche');
+  wurzel.dataset.maschine = String(n);
+  wurzel.dataset.platzBody = 'maschine';
+  wurzel.hidden = true;
+  wurzel.setAttribute('aria-label', `Machine ${n}`);
+  const schreiber = neuerSchreiber({ melde, nachher: async (ok) => { if (!ok) pruefeLiveSpaeter(0); await ladeMaschinen(); } });
+  const seite = { gewaehlt: null, spur: 1 };
+  const rahmen = baueRahmen(wurzel, n, { sende: (pfad, daten) => schreiber.sende(pfad, daten), seite, beiAenderung: () => maschinenAenderung(n),
+    live: sendeLive, stand: () => stand[String(n)] ?? null, melde });
+  $('#pult').append(wurzel);
+  knoten.set(n, { wurzel, rahmen, schreiber, seite });
+}
+/** Builds the four nodes once; called from app.js next to baueStemsPlaetze(). */
+export function baueMaschinenPlaetze() { for (const n of PLAETZE) if (!knoten.has(n)) baue(n); }
+
+/** Called with every redraw of the places: builds missing nodes, reads the stand when a machine shows and the stand is old. */
+export function zeigeMaschinen() {
+  baueMaschinenPlaetze();
+  const zeigt = [...knoten.values()].some(sichtbar);
+  if (zeigt && (!geladen || veraltet)) ladeMaschinen(); else zeichneMaschinen();
+}
+
+// ---------- events ----------
+function zeichneAlles(platz) {
+  zeichnePlatz(platz);
+  try { grossPlatz?.zeichne(platz); } catch (e) { console.error('Machine pop-up:', e); }
+}
+export function maschineEreignis(a, f) {
+  try { grossPlatz?.ereignis(a, f); } catch (e) { console.error('Machine pop-up:', e); }
+  if (a === '/uhr') { uhrMelde(uhr, zahl(f?.beat), zahl(f?.bpm), performance.now()); return; }
+  const zeigt = [...knoten.values()].some(sichtbar);
+  if (a === 'maschine') {
+    if (f?.werte !== undefined) {   // a knob read-back: {platz, spur, werte}
+      if (werteEreignis(stand, f)) zeichneAlles(Number(f.platz));
+      return;
+    }
+    if (f?.aufnahme !== undefined) {   // a recording take: {platz, spur, aufnahme}
+      if (aufnahmeEreignis(stand, f)) zeichneAlles(Number(f.platz));
+      return;
+    }
+    if (f?.kette !== undefined) {   // a chain state: {platz, kette: {maschine, spuren}, fehler?, text?}
+      if (ketteEreignis(stand, f)) zeichneAlles(Number(f.platz));
+      if (f.fehler && f.text) melde(String(f.text), true);
+      return;
+    }
+    if (f?.lauf !== undefined) {
+      if (laufEreignis(stand, f)) { zeichneAlles(Number(f.platz)); zeigePlaetze(); }
+      if (f.lauf === null) { if (zeigt) ladeMaschinen(); else veraltet = true; }   // a new core generation: the live values are gone, read the stand
+      return;
+    }
+    if (f?.rev !== undefined) { if (zeigt) ladeMaschinen(); else veraltet = true; }
+    return;
+  }
+  if (a === 'proj' || a === 'stand') { if (zeigt) ladeMaschinen(); else veraltet = true; }
+}
+
+/** For tests: forget everything built and read so far. */
+export function maschinenZuruecksetzen() {
+  for (const k of knoten.values()) k.wurzel.remove();
+  knoten.clear(); grossPlatz = null; for (const k of Object.keys(stand)) delete stand[k];
+  geladen = false; ladend = false; nochmal = false; veraltet = false; Object.assign(uhr, neueUhr()); schliesseWahl();
+}
+
+// ---------- the MACHINE choice ----------
+let offen = null;   // {wurzel, anker, taste, aussen}
+export function schliesseWahl() {
+  if (!offen) return;
+  const o = offen; offen = null;
+  o.wurzel.remove();
+  document.removeEventListener('keydown', o.taste);
+  document.removeEventListener('click', o.aussen);
+}
+/** Parked machine groups of the live project: groups with `maschine` that no place holds. */
+export function geparkteMaschinen() {
+  return (live.projekt?.gruppen ?? []).filter((g) => g.maschine && !(zustand.plaetze ?? []).some((p) => p?.gruppe === g.id));
+}
+async function boxenLaden() {
+  try {
+    const r = await fetch('/maschine/boxen');
+    const j = r.ok ? await r.json() : null;
+    return (Array.isArray(j?.boxen) ? j.boxen : []).filter((b) => typeof b?.slug === 'string' && typeof b?.name === 'string');
+  } catch { return []; }
+}
+/** Opens (or closes, when already open for this key) the menu under `anker` for `platz`. `nachher()` re-reads the places after a successful write. */
+export function oeffneWahl(anker, platz, nachher) {
+  const war = offen?.anker === anker;
+  schliesseWahl();
+  if (war) return;
+  const menue = el('div', 'ma-wahl');
+  menue.setAttribute('role', 'menu');
+  baueMaschinenPlaetze();
+  const sende = (pfad, daten) => knoten.get(platz).schreiber.sende(pfad, daten);
+  const eintrag = (text, attr, wert, pfad, daten) => {
+    const b = el('button', 'ma-wahl-eintrag', text);
+    b.setAttribute('type', 'button'); b.setAttribute('role', 'menuitem'); b.setAttribute(attr, wert);
+    b.addEventListener('click', async () => {
+      schliesseWahl();
+      const r = await sende(pfad, daten);
+      if (r.ok) await nachher?.();
+    });
+    menue.append(b);
+  };
+  for (const typ of ['rb338', 'takt16']) eintrag(TYP_WORT[typ], 'data-ma-typ', typ, '/maschine/neu', { platz, typ });
+  for (const g of geparkteMaschinen()) {
+    eintrag(`${TYP_WORT[g.maschine.typ] ?? g.maschine.typ} (parked: ${g.name ?? g.id})`, 'data-ma-gruppe', g.id, '/plaetze',
+      { platz, typ: 'maschine', gruppe_id: g.id });
+  }
+  // the boxes (saved modules with a machine) below the types; they arrive after the menu is open, a menu closed by then gets nothing
+  boxenLaden().then((boxen) => {
+    if (offen?.wurzel !== menue) return;
+    for (const b of boxen) eintrag(`${b.name} (box)`, 'data-ma-box', b.slug, '/maschine/modul', { slug: b.slug, platz });
+  });
+  const taste = (e) => { if (e.key === 'Escape') schliesseWahl(); };
+  const aussen = (e) => { if (menue.contains(e.target) || anker.contains(e.target)) return; schliesseWahl(); };
+  menue.addEventListener('keydown', taste);
+  document.addEventListener('keydown', taste);
+  document.addEventListener('click', aussen);
+  (anker.parentElement ?? anker).append(menue);
+  offen = { wurzel: menue, anker, taste, aussen };
+}

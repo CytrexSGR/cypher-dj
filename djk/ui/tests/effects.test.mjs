@@ -14,7 +14,7 @@ import { REGLER } from '../../conductor/src/controls_info.ts';
 import { GRAPH_KANAL_ART, BK_KNOB_KANAELE, BK_KNOB_MIT_GRAPH, GRAPH_HOST_KANAELE } from '../public/effects.js';
 import { SC_KICK, kennlinie, kennlinienPfad, KOMP_PRESETS, AUTO_BEREICH, punktAusStelle, fxInhaltText } from '../public/effects.js';
 import { AUTO_BEREICH as SERVER_AUTO, pruefeAutomation } from '../loop_automation.ts';
-import { AUTO_VORLAGEN, vorlagePunkte, knobListe, KNOB_GRUPPE, htmlText, bkKnobListe, bkKnobHtml, graphWahlOptionen, graphWahlHtml, instrumentWahlHtml, instrumentKategorien, hostName, GRAPH_KATEGORIEN, sendRueckHtml, lernKnopfHtml, lernStand } from '../public/effects.js';
+import { AUTO_VORLAGEN, vorlagePunkte, knobListe, KNOB_GRUPPE, htmlText, bkKnobListe, bkKnobHtml, graphWahlOptionen, graphWahlHtml, instrumentWahlHtml, instrumentKategorien, hostName, GRAPH_KATEGORIEN, lernKnopfHtml, lernStand } from '../public/effects.js';
 
 test('Cypher Modular S2 knobListe: nur gemeldete Knobs, Namen aus dem Graphen, sonst „Knob n“; Surge ohne Knobs → leer', () => {
   const l = knobListe({ Volume: 0.75, 'Knob 1': 0.25, 'Knob 2': 1.5, 'Knob 8': 0 }, { 'Knob 1': 'Cutoff' });
@@ -161,20 +161,6 @@ test('S12 bkKnobListe: erz/3 with a loaded graph shows eight knobs named from re
   assert.deepEqual(f4.map((x) => [x.name, x.wert]), Array.from({ length: 8 }, (_, i) => [`Knob ${i + 1}`, 0.5]), 'no graph info: plain names at the default');
   assert.deepEqual(bkKnobListe('fx/2', {}), [], 'fx/2 is the hall: no graph knobs');
   assert.deepEqual(bkKnobListe('fx/1', {}, { graph: g }), []);
-});
-
-test('S14 sendRueckHtml: SEND RETURNS block without the fixed-at-0.5 label, one row per return with a picker place and a knob list', () => {
-  const html = sendRueckHtml();
-  assert.ok(html.includes('SEND RETURNS'), html);
-  assert.ok(!/fixed at 0\.5/.test(html), html);
-  for (const k of ['fx/3', 'fx/4']) {
-    const zeile = new RegExp(`<div class="sendzeile" data-kanal="${k}">[\\s\\S]*?</div>\\s*<div class="bkliste"></div>\\s*</div>`).exec(html);
-    assert.ok(zeile, `${k}: row with data-kanal and bkliste in ${html}`);
-    assert.ok(zeile[0].includes(`data-graphplatz="${k}"`), zeile[0]);
-  }
-  assert.equal((html.match(/class="bkliste"/g) ?? []).length, 2);
-  assert.ok(html.includes('RETURN 3') && html.includes('RETURN 4'));
-  assert.equal((sendRueckHtml(['fx/3']).match(/class="sendzeile"/g) ?? []).length, 1, 'one row per kanal given (negative control)');
 });
 
 test('S12 bkKnobHtml: a hostile knob name arrives escaped in the label text and in aria-label', () => {

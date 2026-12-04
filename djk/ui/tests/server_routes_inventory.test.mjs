@@ -672,13 +672,13 @@ test('/welle?material= (Review F7): Deck-Weg liefert die Welle der Fassung, unbe
 test('/strudel (Plan 2): lesen, schreiben mit von andreas, Fehler mit Zeile, AUTO-Schalter', { skip: OHNE_STRUDEL }, async (t) => {
   const d = fs.mkdtempSync(path.join(TMP, 'djk-muster-'));
   const { url } = await stapel(t, [], { musterOrdner: d, live: true });
-  assert.deepEqual(await (await fetch(`${url}/strudel`)).json(), { text: '', von: null, zeit: null, bezeichnung: null, status: null, autonom: true });
+  assert.deepEqual(await (await fetch(`${url}/strudel`)).json(), { text: '', von: null, zeit: null, bezeichnung: null, status: null, autonom: true, ziel: null });
   const ok = await postJson(url, '/strudel', { text: 's("bd*4")' });
   assert.equal(ok.code, 200, JSON.stringify(ok.j));
   const st = await (await fetch(`${url}/strudel`)).json();
   assert.equal(st.text, 's("bd*4")'); assert.equal(st.von, 'andreas');
   const f = await postJson(url, '/strudel', { text: 's("bd*4")\n  .gain(' });
-  assert.equal(f.code, 400); assert.match(f.j.fehler, /^Zeile 2: /);
+  assert.equal(f.code, 400); assert.match(f.j.fehler, /^Line 2: /);
   assert.equal((await (await fetch(`${url}/strudel`)).json()).text, 's("bd*4")', 'Fehler ändert nichts');
   assert.equal((await postJson(url, '/strudel/autonom', { an: false })).code, 200);
   assert.equal((await (await fetch(`${url}/strudel`)).json()).autonom, false);
@@ -713,7 +713,7 @@ test('/strudel (Plan-Review M3): Muster läuft ohne Schreibrecht und mit Zeitlim
   const g0 = Date.now(); const g = await fetch(`${url}/strudel`); const dauerGet = Date.now() - g0;
   assert.equal(g.status, 200); assert.ok(dauerGet < 300, `GET während der Prüfung ${dauerGet} ms`);
   const s = await schwer;
-  assert.equal(s.code, 400); assert.match(s.j.fehler, /Zeitlimit/);
+  assert.equal(s.code, 400); assert.match(s.j.fehler, /time limit/);
   assert.ok(Date.now() - t0 < 3500, `Zeitlimit griff nach ${Date.now() - t0} ms`);
 });
 
@@ -735,7 +735,7 @@ test('/strudel (Review F1–F4, F11): Reihenfolge, localhost, Endlosschleife, la
   // F11a: Endlosschleife → Zeitlimit greift (ohne SIGKILL käme keine Antwort)
   const t0 = Date.now();
   const e = await postJson(url, '/strudel', { text: 's("bd").gain((() => { for (;;) {} })())' });
-  assert.equal(e.code, 400); assert.match(e.j.fehler, /Zeitlimit/); assert.ok(Date.now() - t0 < 4000);
+  assert.equal(e.code, 400); assert.match(e.j.fehler, /time limit/); assert.ok(Date.now() - t0 < 4000);
   // F11c: ein Muster über 4 096 Zeichen wird angenommen
   const lang = `s("bd")${'.gain(1)'.repeat(700)}`;
   assert.ok(lang.length > 5000);

@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "name": "Kennlinie / umkehr",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-kennlinie",
+ "werte": {
+  "knob1": 0.8333,
+  "knob2": 0.375,
+  "knob3": 0.2943,
+  "knob4": 0.4628,
+  "knob5": 0.3966,
+  "knob6": 0.5
+ },
+ "beschreibung": {
+  "art": "compressor",
+  "unterart": "channel",
+  "charakter": [
+   "aggressive",
+   "punchy",
+   "dirty"
+  ],
+  "genre": [
+   "techno",
+   "breaks",
+   "idm"
+  ],
+  "einsatz": [
+   "breakdown",
+   "transition"
+  ],
+  "energie": 4,
+  "text": "Function 1.5: the louder the input above -30 dB, the quieter the output (up to 24 dB down), attack 1 ms; hits duck and tails swell."
+ },
+ "tags": [
+  "fx-kennlinie"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-04).",
+ "angelegt": "2026-12-04T00:00:00.000Z",
+ "geaendert": "2026-12-04T00:00:00.000Z"
+}

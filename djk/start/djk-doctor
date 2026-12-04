@@ -167,13 +167,13 @@ def cuda():
     if antwort == "CUDA":
         melde("OK", "PyTorch sees the GPU" + (f" ({gpu})" if gpu else ""))
     elif antwort == "CPU":
-        melde("NOTE", "PyTorch is installed but torch.cuda.is_available() is false; stem separation and analysis run on the CPU",
+        melde("NOTE", "PyTorch is installed but torch.cuda.is_available() is false; stem separation needs a GPU and is refused without one, analysis runs on the CPU",
               "check the NVIDIA driver, or install a CUDA build of PyTorch in the workshop venv" if gpu else "")
     elif gpu:
-        melde("NOTE", f"GPU found ({gpu}) but PyTorch is missing in the workshop venv; stem separation and analysis run on the CPU",
+        melde("NOTE", f"GPU found ({gpu}) but PyTorch is missing in the workshop venv; stem separation needs a GPU and is refused without it, analysis runs on the CPU",
               "set up the workshop venv with a CUDA build of PyTorch")
     else:
-        melde("NOTE", "no usable GPU (no NVIDIA driver and no CUDA PyTorch); stem separation and analysis run on the CPU")
+        melde("NOTE", "no usable GPU (no NVIDIA driver and no CUDA PyTorch); stem separation needs a GPU and is refused, analysis runs on the CPU")
 
 
 def katalog():

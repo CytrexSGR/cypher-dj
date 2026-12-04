@@ -66,8 +66,8 @@ export async function plaetzeSetzen(this: Oberflaeche, d: Record<string, unknown
   if (!o || o.projekt.live !== true || !o.projekt.plaetze) return this.json(a, 409, { fehler: 'kein_liveprojekt', text: 'places belong to the live container' });
   const aktuell = o.projekt.plaetze[platz - 1];
   if (aktuell.typ === typ && d.gruppe_id === undefined) return this.json(a, 200, { ok: true, plaetze: this.plaetzeLage(), rev: o.projekt.rev });
-  // a place that holds a SEQ deck or a loop deck is parked, not emptied: no still rule (the page mutes the group first)
-  const parken = aktuell.typ === 'seq' || aktuell.typ === 'loops';
+  // a place that holds a SEQ deck, a loop deck or a machine is parked, not emptied: no still rule (the page mutes the group first)
+  const parken = aktuell.typ === 'seq' || aktuell.typ === 'loops' || aktuell.typ === 'maschine';
   if (!parken) {
     const s = platzStill(platz, this.stand.regler);
     if (!s.still) return this.json(a, 409, { fehler: 'platz_offen', grund: s.offen[0].grund, kanal: s.offen[0].kanal, platz, text: s.text });

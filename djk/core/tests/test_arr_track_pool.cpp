@@ -1208,7 +1208,7 @@ int64_t echt_jetzt() {
 // mutation (limit from the entry) 75 percent after it. The case polls for the moment the held unit is counted as hanging and takes the time from before the
 // block thread starts; load can only make that moment later, so the mutation stays above the threshold in every attempt (50 percent), and a correct run that lost
 // the CPU for more than ~5 ms gets another attempt.
-bool fall21_versuch(int64_t* prozent, bool* gegabelt) {
+bool fall21_versuch(int64_t* dauer_ns, bool* gegabelt, int64_t grenze_ns = 0) {
   Pool pool(3);
   AtomSenke sa;
   Welt a(&sa);
@@ -1221,6 +1221,7 @@ bool fall21_versuch(int64_t* prozent, bool* gegabelt) {
   st.min_last = 0;
   st.jetzt_ns = JETZT;                    // the gate (and the origin of the limit) on the fake clock
   st.warte_spaet_ns = 10'000'000'000LL;   // the join-wait signal is not what this case looks at; the hard limit is the product one (no override)
+  if (grenze_ns > 0) st.grenze_ns = grenze_ns;   // control run: a limit that is already over, so the time measured is the reaction latency of this machine under its current load
   a.t.arr.setze_spur_test(st);
   cdj::SpurHaken hk;
   hk.halte_bahn = 2;
@@ -1244,18 +1245,33 @@ bool fall21_versuch(int64_t* prozent, bool* gegabelt) {
   const int64_t t1 = echt_jetzt();
   hk.frei.store(true);
   blk.join();
-  *prozent = (t1 - t0) * 100 / P;
+  *dauer_ns = t1 - t0;
   *gegabelt = a.t.arr.spur_lauf().z.seriell_spaet == 0 && a.t.arr.spur_lauf().z.blocks_parallel == 1;
   return da;
 }
 
 void fall21() {
+  // The detection moment is read by a polling thread: on a loaded machine (or one core) it is late by the scheduling latency, which has nothing to do with the limit.
+  // Each attempt first measures that latency with a limit that is already over (control run, same threads, same load) and subtracts it. On a quiet machine it is
+  // far below 5 ms, so the mutation (75 percent after the entry, 16 ms) still stays above the 50 percent threshold.
+  const int64_t P = cdj::ArrSpurLauf::periode_ns(1024);
   int64_t prozent = 0;
   bool gegabelt = false, ok = false;
-  for (int versuch = 0; versuch < 4 && !ok; ++versuch) {
-    const bool da = fall21_versuch(&prozent, &gegabelt);
-    PRUEF(gegabelt);   // it forked (fake gate: no load dependence)
-    ok = da && prozent < 50;
+  for (int versuch = 0; versuch < 6 && !ok; ++versuch) {
+    // The reaction latency is the smallest of five control runs: one sample can be a descheduled outlier that is subtracted in full and hides a late detection.
+    int64_t latenz = INT64_MAX, dauer = 0;
+    bool g0 = true, da0 = true;
+    for (int k = 0; k < 5; ++k) {
+      int64_t l = 0;
+      bool gk = false;
+      da0 = fall21_versuch(&l, &gk, 1) && da0;
+      g0 = gk && g0;
+      latenz = std::min(latenz, l);
+    }
+    const bool da = fall21_versuch(&dauer, &gegabelt);
+    PRUEF(gegabelt && g0);   // it forked (fake gate: no load dependence)
+    prozent = (dauer - (da0 ? latenz : 0)) * 100 / P;
+    ok = da && da0 && prozent < 50;
   }
   PRUEF(ok);   // counted as hanging well before 75 percent after the entry
   std::printf("case 21 q_grenze_ab_zyklusstart: hanging seen %lld percent of the period after the start\n", (long long)prozent);

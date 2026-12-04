@@ -24,7 +24,7 @@ test('Fehler: Zeile genannt, Rückgabe 2, altes Muster bleibt', () => {
   fs.writeFileSync(ziel, 's("bd*4")\n');
   const r = lauf(['--ziel', ziel, '-'], 's("bd*4")\n  .gain(');
   assert.equal(r.status, 2);
-  assert.match(r.stderr, /Zeile 2: /);
+  assert.match(r.stderr, /Line 2: /);
   assert.equal(fs.readFileSync(ziel, 'utf8'), 's("bd*4")\n');
 });
 

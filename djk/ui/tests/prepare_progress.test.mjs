@@ -17,7 +17,7 @@ function skript(dir, koerper) {
   fs.writeFileSync(p, `#!/bin/sh\n${koerper}\n`, { mode: 0o755 });
   return p;
 }
-const bis = async (f, ms = 5000) => { const t0 = Date.now(); for (;;) { const r = f(); if (r) return r; if (Date.now() - t0 > ms) assert.fail('Bedingung nicht eingetreten'); await warte(20); } };
+const bis = async (f, ms = 30000) => { const t0 = Date.now(); for (;;) { const r = f(); if (r) return r; if (Date.now() - t0 > ms) assert.fail('Bedingung nicht eingetreten'); await warte(20); } };
 function vorbereiter(t, dir, sh, extra = {}) {
   const v = new Vorbereiter({ python: sh, cwd: dir, bestand: dir, ...extra });
   t.after(() => v.stoppe());
@@ -115,11 +115,11 @@ test('Endpunkt GET /mediathek/vorbereiten reicht Stufe und Prozent des echten La
   const s = await stapel(t, { mediathek: m.db, python: sh });
   assert.equal((await post(s.url, '/mediathek/vorbereiten', { material_id: mid(5) })).code, 202);
   let j;
-  for (let i = 0; i < 100; i++) { j = (await hole(s.url, `/mediathek/vorbereiten?material_id=${mid(5)}`)).j; if (j.prozent === 40) break; await warte(30); }
+  for (let i = 0; i < 1000; i++) { j = (await hole(s.url, `/mediathek/vorbereiten?material_id=${mid(5)}`)).j; if (j.prozent === 40) break; await warte(30); }
   assert.equal(j.status, 'laeuft');
   assert.deepEqual([j.stufe, j.von, j.name, j.prozent, j.haengt], [4, 5, 'render', 40, false]);
   assert.equal(typeof j.vergangen_s, 'number');
-  for (let i = 0; i < 100 && (await hole(s.url, `/mediathek/vorbereiten?material_id=${mid(5)}`)).j.status === 'laeuft'; i++) await warte(50);
+  for (let i = 0; i < 1000 && (await hole(s.url, `/mediathek/vorbereiten?material_id=${mid(5)}`)).j.status === 'laeuft'; i++) await warte(50);
   assert.deepEqual((await hole(s.url, `/mediathek/vorbereiten?material_id=${mid(5)}`)).j, { status: 'neu' });
 });
 
@@ -140,14 +140,16 @@ async function bisFertig(v, mid, fertig) {
   return { n, haengt, dauer_ms: Date.now() - t0, fertig: fs.existsSync(fertig) };
 }
 
+const HAENGT_LANG = 6000;   // the threshold of the long-run tests; the run must outlast it by a second, so the bound follows the threshold
+
 test('R1: Kind rechnet in C-Schleifen (kein Python, keine Meldung) viel länger als die Schwelle → nie haengt; Stufe und Prozent bleiben', async (t) => {
   const d = tmpDir(t); const fertig = path.join(d, 'fertig');
-  const v = vorbereiter(t, d, skript(d, `echo '${Z1(2, 'beats', 'tracking')}' >&2\n${rechne(15)}\ntouch '${fertig}'\nexec sleep 30`), { haengtNachMs: 1500 });
+  const v = vorbereiter(t, d, skript(d, `echo '${Z1(2, 'beats', 'tracking')}' >&2\n${rechne(15)}\ntouch '${fertig}'\nexec sleep 30`), { haengtNachMs: HAENGT_LANG });
   v.starte('m1', '/q', 'T');
   await bis(() => v.stand('m1')?.name === 'beats');
   const r = await bisFertig(v, 'm1', fertig);
   if (!r.fertig) return t.skip(VOLL);
-  assert.ok(r.dauer_ms > 3500, `Arbeit muss deutlich länger als die Schwelle (1,5 s) laufen: ${r.dauer_ms} ms`);
+  assert.ok(r.dauer_ms > HAENGT_LANG + 1000, `Arbeit muss deutlich länger als die Schwelle (6 s) laufen: ${r.dauer_ms} ms`);
   assert.equal(r.haengt, 0, `haengt trotz rechnendem Kind: ${r.haengt} von ${r.n} Abfragen`);
   const st = v.stand('m1');
   assert.deepEqual([st.name, st.stufe, st.prozent, st.teil], ['beats', 2, null, 'tracking'], 'das Lebenszeichen ändert Stufe und Prozent nicht');
@@ -164,12 +166,12 @@ test('R1 NEGATIV-KONTROLLE: Kind macht nur sleep → haengt nach der Schwelle', 
 
 test('R1: ein ENKEL rechnet, der direkte Prozess und das Kind warten → nie haengt (Nachfahren-Summe)', async (t) => {
   const d = tmpDir(t); const fertig = path.join(d, 'fertig');
-  const v = vorbereiter(t, d, skript(d, `echo '${Z1(2, 'beats', 'tempo')}' >&2\nsh -c "${rechne(15)}; touch '${fertig}'; sleep 30" &\nwait`), { haengtNachMs: 1500 });
+  const v = vorbereiter(t, d, skript(d, `echo '${Z1(2, 'beats', 'tempo')}' >&2\nsh -c "${rechne(15)}; touch '${fertig}'; sleep 30" &\nwait`), { haengtNachMs: HAENGT_LANG });
   v.starte('m1', '/q', 'T');
   await bis(() => v.stand('m1')?.name === 'beats');
   const r = await bisFertig(v, 'm1', fertig);
   if (!r.fertig) return t.skip(VOLL);
-  assert.ok(r.dauer_ms > 3500, `Arbeit muss deutlich länger als die Schwelle laufen: ${r.dauer_ms} ms`);
+  assert.ok(r.dauer_ms > HAENGT_LANG + 1000, `Arbeit muss deutlich länger als die Schwelle laufen: ${r.dauer_ms} ms`);
   assert.equal(r.haengt, 0, `haengt trotz rechnendem Enkel: ${r.haengt} von ${r.n} Abfragen`);
 });
 
@@ -178,7 +180,7 @@ test('R1: nach dem Ende der Rechnung (CPU wächst nicht mehr) → haengt nach de
   const v = vorbereiter(t, d, skript(d, `${rechne(1)}\ntouch '${fertig}'\nexec sleep 30`), { haengtNachMs: 400 });
   v.starte('m1', '/q', 'T');
   if (!(await bis(() => fs.existsSync(fertig), 150_000).catch(() => false))) return t.skip(VOLL);
-  await bis(() => v.stand('m1')?.haengt === true, 6000);
+  await bis(() => v.stand('m1')?.haengt === true, 30000);
 });
 
 test('R2: cpuTicksBaum zählt beendete Kinder (cutime/cstime); nicht lesbar → null', async (t) => {

@@ -291,7 +291,7 @@ test('poly profile: monophonic orchestral parts take the free Cypher Modular slo
   assert.deepEqual(planeImport(klav, neuesProjekt('t'), { profil: 'poly' }, ctxOrch).bericht.spuren.map((s) => s.geraet_text), ['RB-338']);
 });
 
-// MAX_BK_SPUREN is 16 since 2026-11-18, but the import keeps its own cap of 8 AUTOMATIC Baukasten tracks (MIDI_BK_AUTO_MAX): the other 8 belong to the live container
+// MAX_BK_SPUREN is 32 since groove machines K5 (16 since 2026-11-18), but the import keeps its own cap of 8 AUTOMATIC Baukasten tracks (MIDI_BK_AUTO_MAX): the rest belongs to the live container
 const polyTeile = () => [40, 48, 56, 65, 73, 40, 48, 56, 65, 73].map((pr, i) => {
   const k = i % 8, n = i >= 8 ? 1 : 3;
   return spur([programm(k, pr), ...Array.from({ length: n }, (_, j) => note(k, 60 + j, 80, 48, j === 0 ? 0 : 1)).flat()]);

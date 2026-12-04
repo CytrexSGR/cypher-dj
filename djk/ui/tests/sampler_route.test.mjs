@@ -8,7 +8,8 @@ import path from 'node:path';
 import { schreibeWavAusF32 } from '../project/recording.ts';
 import { stapel } from './support/media_library.mjs';
 import { innen } from './support/inside.mjs';
-import { bis, ruf, warte, anKern, CYPHER } from './support/proj_stack.mjs';
+import { bis as bisKurz, ruf, warte, anKern, CYPHER } from './support/proj_stack.mjs';
+const bis = (pruef, ms = 30000) => bisKurz(pruef, ms);   // a loaded runner needs far more than the 3 s default; the cap only bounds a real hang
 import { samplerBereich } from '../areas/sampler/area.ts';
 import { fitWert, speedVon } from '../sampler/device.ts';
 
@@ -103,10 +104,11 @@ test('the routes of the Bereich', () => {
     ['GET /sampler/quellen', 'GET /sampler/liste', 'GET /sampler/schnitt', 'POST /sampler/schnitt', 'POST /sampler/spur', 'POST /sampler/fit', 'POST /sampler/loeschen', 'POST /sampler/hoeren',
       'POST /sampler/neu_schneiden', 'POST /sampler/marke', 'POST /sampler/ursprung',
       'POST /sampler/ton', 'GET /sampler/ton', 'POST /sampler/ton/grund', 'POST /sampler/ton/loeschen',
+      'POST /sampler/phoenix',
       'GET /sampler/dateien', 'GET /sampler/datei/hoer', 'POST /sampler/datei/spur', 'POST /sampler/datei/pad',
-      'POST /sampler/instrument', 'GET /sampler/instrument/lauf', 'GET /sampler/instrumente', 'POST /sampler/instrument/spur', 'POST /sampler/instrument/loeschen',
-      'GET /sampler/plaetze', 'POST /sampler/platz', 'POST /sampler/platz/aendern', 'POST /sampler/platz/leeren', 'POST /sampler/space_ir']);   // tracker sample slots (four);   // A2 (three), plan C (four), sample player (three), instruments (five), media browser (datei/hoer, datei/spur, datei/pad)
-  assert.deepEqual(b.routen().filter((r) => r.methode === 'POST').map((r) => r.schutz), Array(20).fill('fremdePost'));
+      'POST /sampler/instrument', 'GET /sampler/instrument/lauf', 'GET /sampler/instrumente', 'POST /sampler/instrument/sfz', 'POST /sampler/instrument/sfz/export', 'POST /sampler/instrument/blenden', 'POST /sampler/instrument/spur', 'POST /sampler/instrument/loeschen',
+      'GET /sampler/plaetze', 'POST /sampler/platz', 'POST /sampler/platz/aendern', 'POST /sampler/platz/leeren', 'POST /sampler/space_ir']);   // tracker sample slots (four);   // A2 (three), plan C (four), sample player (three), instruments (seven), media browser (datei/hoer, datei/spur, datei/pad)
+  assert.deepEqual(b.routen().filter((r) => r.methode === 'POST').map((r) => r.schutz), Array(24).fill('fremdePost'));
 });
 
 test('quellen lists loops and module audio; a cut from a module takes its tempo from the frames (review focus 2)', async (t) => {
@@ -341,12 +343,18 @@ const anSpur = async (z, quelle, tempo, extra = {}) => {
 test('hoeren sends the note on now and the off after the slice length; a new request ends the previous note first', async (t) => {
   const z = await aufbau(t);
   const spur = await anSpur(z, { art: 'loop', ref: 'l4' }, 128);        // 16 slices of 5625 frames, SPEED at 1
+  // Stamp every log line the moment the server emits it (same event loop as the timers): the check "the off does not go out at once" then compares the
+  // two emit times and needs no sleep, so a starved loop cannot make it flaky (a late poll does not move the stamps).
+  const roh = z.log.push.bind(z.log);
+  z.log.push = (...e) => { for (const x of e) x.stempel = performance.now(); return roh(...e); };
   const t0 = Date.now();
   const h = await ruf(z.url, 'POST', '/sampler/hoeren', { spur_id: spur.id, scheibe: 2 });
   assert.deepEqual([h.code, h.j], [200, { ok: true, dauer_ms: 117 }]);   // 5625 / 48
-  assert.deepEqual(noten(z), [[spur.nr, 2, 100]], 'the on went out and nothing else yet');
+  assert.deepEqual(noten(z)[0], [spur.nr, 2, 100], 'the on went out first');
   assert.ok(await bis(() => noten(z).length === 2), 'the off follows');
-  assert.deepEqual(noten(z)[1], [spur.nr, 2, 0]);
+  assert.deepEqual(noten(z), [[spur.nr, 2, 100], [spur.nr, 2, 0]], 'on, then the off, nothing else');
+  const msgs = anKern(z.log, '/k/arr/note');
+  assert.ok(msgs[1].stempel - msgs[0].stempel >= 117 - 5, `the off went out ${msgs[1].stempel - msgs[0].stempel} ms after the on, not immediately`);
   assert.ok(Date.now() - t0 >= 110, `the off came after ${Date.now() - t0} ms`);
   // two requests in a row: the first note is ended by the second request, then the second ends by its own timer
   const n = noten(z).length;
@@ -500,7 +508,7 @@ test('loeschen without a user removes audio, graph, panel and folder; a rack mem
 
 test('hoeren: the same slice twice in a row is On, On, one Off at the end (the overtaken off must not end the new note)', async (t) => {
   const z = await aufbau(t);
-  const spur = await anSpur(z, { art: 'loop', ref: 'l4' }, 128);
+  const spur = await anSpur(z, { art: 'loop', ref: 'l4' }, 60);   // lowest tempo (SPEED 0.47): the note lasts ~250 ms, so the second request overtakes the first off even on a starved loop
   const n = noten(z).length;
   const a = await ruf(z.url, 'POST', '/sampler/hoeren', { spur_id: spur.id, scheibe: 4 });
   const b = await ruf(z.url, 'POST', '/sampler/hoeren', { spur_id: spur.id, scheibe: 4 });

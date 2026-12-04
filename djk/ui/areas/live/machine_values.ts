@@ -1,0 +1,92 @@
+// Knob read-back of machine tracks (groove machines, plan groovebox-housing-1 task 3). The core never reports a live knob value, so the page server keeps
+// what it sent: a live map per track (accepted /maschine/live writes, launched kits). The stand answers `werte` per track: live value, else device value,
+// else the RB-338 default. Pure parts and one small throttle for the events; machine.ts only calls them.
+import { RB_PARAMETER, type Spur } from '../../project/model.ts';
+import { RB_VORGABE_NORM7 } from '../../project/rb_mapping.ts';
+
+export const WERTE_EVENT_MS = 50;
+export type WerteEintrag = { wert: number; geraet: number | undefined };   // `geraet` = the device value when the live value was written
+
+const geraetWerte = (s: Spur): Record<string, number> => {
+  const g = s.geraet as { parameter?: Record<string, unknown> } | undefined;
+  const aus: Record<string, number> = {};
+  for (const [k, v] of Object.entries(g?.parameter ?? {})) if (typeof v === 'number' && Number.isFinite(v)) aus[k] = v;
+  return aus;
+};
+
+export class WerteKarte {
+  private readonly karte = new Map<string, Map<string, WerteEintrag>>();
+
+  // a live value of one key; remembers the device value of that moment
+  setze(s: Spur, key: string, wert: number): void {
+    let m = this.karte.get(s.id);
+    if (!m) { m = new Map(); this.karte.set(s.id, m); }
+    m.set(key, { wert, geraet: geraetWerte(s)[key] });
+  }
+
+  loesche(): void { this.karte.clear(); }
+
+  // the live values of one track that are still valid (written against the device value it has now); what SAVE BOX writes into the box
+  nurLive(s: Spur): Record<string, number> {
+    const geraet = geraetWerte(s), aus: Record<string, number> = {};
+    for (const [key, e] of this.karte.get(s.id) ?? []) if (e.geraet === geraet[key]) aus[key] = e.wert;
+    return aus;
+  }
+
+  // drop every live value whose device value differs from the one it was written against (called on each project write)
+  pruefe(p: { spuren: Spur[] }): void {
+    for (const s of p.spuren) {
+      const m = this.karte.get(s.id);
+      if (!m) continue;
+      const geraet = geraetWerte(s);
+      for (const [key, e] of [...m]) if (e.geraet !== geraet[key]) m.delete(key);
+    }
+  }
+
+  // forget the tracks that are not in `ids` any more (a cleared or replaced machine)
+  behalte(ids: Set<string>): void { for (const id of [...this.karte.keys()]) if (!ids.has(id)) this.karte.delete(id); }
+
+  // The values of one track. A live value is dropped as soon as the device value of its key differs from the one it was written against (the core resets
+  // a live value when a new snapshot carries a different device value, so the stand follows the core).
+  lies(s: Spur, rb: boolean): Record<string, number> {
+    const geraet = geraetWerte(s), live = this.karte.get(s.id);
+    const gueltig = (key: string): number | undefined => {
+      const e = live?.get(key);
+      return e && e.geraet === geraet[key] ? e.wert : undefined;
+    };
+    const aus: Record<string, number> = {};
+    if (rb) {
+      for (const key of RB_PARAMETER) aus[key] = gueltig(key) ?? geraet[key] ?? RB_VORGABE_NORM7[key];
+      return aus;
+    }
+    for (const key of Object.keys(geraet)) aus[key] = geraet[key];
+    for (const key of live?.keys() ?? []) { const w = gueltig(key); if (w !== undefined) aus[key] = w; }
+    return aus;
+  }
+}
+
+type WerteFeld = { platz: number; spur: number; werte: Record<string, number> };
+
+// At most one event per track per WERTE_EVENT_MS; values that come in between are merged and the last one always goes out (a timer, unref'd).
+export class WerteEreignisse {
+  private readonly zuletzt = new Map<string, number>();
+  private readonly offen = new Map<string, { platz: number; spur: number; werte: Record<string, number>; timer: NodeJS.Timeout }>();
+  private readonly sende: (f: WerteFeld) => void;
+  private readonly jetzt: () => number;
+  constructor(sende: (f: WerteFeld) => void, jetzt: () => number) { this.sende = sende; this.jetzt = jetzt; }
+
+  melde(spurId: string, platz: number, spur: number, werte: Record<string, number>): void {
+    const o = this.offen.get(spurId);
+    if (o) { Object.assign(o.werte, werte); return; }
+    const rest = WERTE_EVENT_MS - (this.jetzt() - (this.zuletzt.get(spurId) ?? -Infinity));
+    if (rest <= 0) { this.zuletzt.set(spurId, this.jetzt()); this.sende({ platz, spur, werte: { ...werte } }); return; }
+    const neu = { platz, spur, werte: { ...werte }, timer: setTimeout(() => {
+      this.offen.delete(spurId); this.zuletzt.set(spurId, this.jetzt()); this.sende({ platz, spur, werte: neu.werte });
+    }, rest) };
+    neu.timer.unref();
+    this.offen.set(spurId, neu);
+  }
+
+  // a new core generation: nothing pending is true any more
+  vergiss(): void { for (const o of this.offen.values()) clearTimeout(o.timer); this.offen.clear(); this.zuletzt.clear(); }
+}

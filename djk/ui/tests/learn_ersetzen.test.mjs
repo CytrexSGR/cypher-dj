@@ -162,3 +162,140 @@ test('step entries: stufen is written with a taste entry on a knob row, read bac
   assert.deepEqual(s.lies().zuordnungen.map((z) => z.pfad), ['spur/2/bk/1'], 'the step entry goes with the knob entries');
   fs.rmSync(ordner, { recursive: true, force: true });
 });
+
+test("ersetzeKnoepfe modus 'folgen': rack macro and bk entries of the place go, other targets and rack entries of other places stay", (t) => {
+  const d = ordner(t), s = new LernSpeicher(d);
+  platz2(s);
+  s.zuordne({ pfad: 'rack/1/m2', kanal: 16, nr: 30, platz: 2 });
+  s.zuordne({ pfad: 'rack/1/m3', kanal: 16, nr: 31, platz: 3 });
+  const r = s.ersetzeKnoepfe(2, [{ pfad: 'rack/4/m1', kanal: 16, nr: 40 }, { pfad: 'spur/3/bk/1', kanal: 16, nr: 13 }], 'folgen');
+  assert.deepEqual(r.plaetze, [2]);
+  assert.deepEqual(ziele(s, 2), ['deck/1/fader', 'deck/1/pfl', 'rack/4/m1', 'spur/3/bk/1']);
+  assert.deepEqual(ziele(s, 3), ['rack/1/m3']);
+});
+
+test("ersetzeKnoepfe modus 'folgen': with only rack entries in neu a bk entry on another control stays and one on a group control goes", (t) => {
+  const d = ordner(t), s = new LernSpeicher(d);
+  platz2(s);   // erz/5/bk/1 on CC 13, erz/5/bk/2 on CC 14
+  s.zuordne({ pfad: 'rack/1/m1', kanal: 16, nr: 30, platz: 2 });
+  const r = s.ersetzeKnoepfe(2, [{ pfad: 'rack/2/m1', kanal: 0, nr: 14 }, { pfad: 'rack/2/m2', kanal: 0, nr: 15 }], 'folgen');
+  assert.deepEqual(r.plaetze, [2]);
+  assert.deepEqual(ziele(s, 2), ['deck/1/fader', 'deck/1/pfl', 'erz/5/bk/1', 'rack/2/m1', 'rack/2/m2']);
+});
+
+test("ersetzeKnoepfe modus 'folgen': a rack macro a place that does not follow learned stays on its target; modus 'bk' still takes a doubled bk target", (t) => {
+  const d = ordner(t), s = new LernSpeicher(d);
+  platz2(s);
+  s.zuordne({ pfad: 'rack/3/m1', kanal: 16, nr: 50, platz: 3 });
+  const r = s.ersetzeKnoepfe(2, [{ pfad: 'rack/3/m1', kanal: 16, nr: 40 }], 'folgen');
+  assert.deepEqual(r.plaetze, [2]);
+  assert.deepEqual(ziele(s, 3), ['rack/3/m1']);
+});
+
+test("ersetzeKnoepfe modus 'folgen': an own insert stage entry goes, an insert entry of another place stays, modus 'bk' keeps an own insert entry", (t) => {
+  const d = ordner(t), s = new LernSpeicher(d);
+  s.zuordne({ pfad: 'ins/komp/3/schwelle', kanal: 0, nr: 21, platz: 1 });
+  s.zuordne({ pfad: 'ins/eq/4/b1/gain', kanal: 0, nr: 22, platz: 1 });
+  s.zuordne({ pfad: 'ins/komp/3/ratio', kanal: 0, nr: 30, platz: 2 });
+  s.zuordne({ pfad: 'deck/1/fader', kanal: 0, nr: 31, platz: 1 });
+  s.ersetzeKnoepfe(1, [{ pfad: 'spur/3/bk/1', kanal: 0, nr: 40 }], 'bk');
+  assert.deepEqual(ziele(s, 1), ['deck/1/fader', 'ins/eq/4/b1/gain', 'ins/komp/3/schwelle', 'spur/3/bk/1'], "modus 'bk' keeps own insert entries");
+  const enc = [21, 22, 23].map((nr) => ({ pfad: 'x', kanal: 0, nr }));   // the encoders the follow drives
+  const r = s.ersetzeKnoepfe(1, [{ pfad: 'spur/5/bk/1', kanal: 0, nr: 41 }], 'folgen', enc);
+  assert.deepEqual(ziele(s, 1), ['deck/1/fader', 'spur/5/bk/1'], 'both own insert entries went');
+  assert.deepEqual(ziele(s, 2), ['ins/komp/3/ratio'], 'a place that does not follow keeps its learned insert entry');
+  assert.deepEqual(r.plaetze, [1]);
+  // the same row on the new list: the other place keeps its entry as with a rack macro row (the follow pass never takes a learned row away)
+  s.ersetzeKnoepfe(1, [{ pfad: 'ins/komp/3/ratio', kanal: 0, nr: 44 }], 'folgen');
+  assert.deepEqual(ziele(s, 2), ['ins/komp/3/ratio']);
+  assert.deepEqual(ziele(s, 1), ['deck/1/fader', 'ins/komp/3/ratio', 'spur/5/bk/1'], 'a bk entry on another control stays when neu has no bk entry');
+});
+
+test("ersetzeKnoepfe modus 'folgen': an insert entry learned by hand on a control the follow does not drive stays; a bk entry on a driven control beyond the new rows goes", (t) => {
+  const d = ordner(t), s = new LernSpeicher(d);
+  s.zuordne({ pfad: 'ins/komp/3/schwelle', kanal: 0, nr: 21, platz: 1 });   // an encoder of the follow
+  s.zuordne({ pfad: 'ins/komp/3/ratio', kanal: 0, nr: 60, platz: 1 });      // learned by hand on another control
+  s.zuordne({ pfad: 'spur/2/bk/7', kanal: 0, nr: 27, platz: 1 });           // an encoder beyond the rows of a short stage
+  const enc = [21, 22, 23, 24, 25, 26, 27, 28].map((nr) => ({ pfad: 'x', kanal: 0, nr }));
+  s.ersetzeKnoepfe(1, [{ pfad: 'ins/lim/1/gain', kanal: 0, nr: 21 }], 'folgen', enc);
+  assert.deepEqual(ziele(s, 1), ['ins/komp/3/ratio', 'ins/lim/1/gain'], 'hand-learned insert entry stays, the stale bk entry went');
+});
+
+test("ersetzeKnoepfe modus 'folgen': a strip entry goes only when target AND source are in auchWeg; hand entries stay, also on a source of neu; modus 'bk' ignores auchWeg", (t) => {
+  const d = ordner(t), s = new LernSpeicher(d);
+  s.zuordne({ pfad: 'ret/1/fader', kanal: 0, nr: 21, platz: 1 });          // written by the last pass: path and source are in auchWeg
+  s.zuordne({ pfad: 'grp/2/send/1', kanal: 0, nr: 22, platz: 1 });         // learned by hand on another source: stays
+  s.zuordne({ pfad: 'pm/fader', kanal: 0, nr: 23, platz: 1 });             // learned by hand, its source is in neu: stays (the new entry collides)
+  s.zuordne({ pfad: 'ret/3/hall/decay', kanal: 0, nr: 24, platz: 3 });     // another place that does not follow: stays
+  const auchWeg = [{ pfad: 'ret/1/fader', kanal: 0, nr: 21 }];
+  s.ersetzeKnoepfe(1, [{ pfad: 'ins/komp/3/schwelle', kanal: 0, nr: 23 }], 'bk', [], { auchWeg });
+  assert.deepEqual(ziele(s, 1), ['grp/2/send/1', 'pm/fader', 'ret/1/fader'], "modus 'bk' ignores auchWeg and strip entries");
+  const r = s.ersetzeKnoepfe(1, [{ pfad: 'ins/komp/3/schwelle', kanal: 0, nr: 23 }], 'folgen', [], { auchWeg });
+  assert.deepEqual(ziele(s, 1), ['grp/2/send/1', 'pm/fader'], 'ret/1/fader (auchWeg) went; the hand entries stayed');
+  assert.deepEqual(r.kollidiert.map((z) => z.pfad), ['ins/komp/3/schwelle'], 'the new entry on the source of a hand entry collides');
+  assert.deepEqual(ziele(s, 3), ['ret/3/hall/decay'], 'a place that does not follow keeps its strip entry');
+  s.ersetzeKnoepfe(1, [{ pfad: 'ret/3/hall/decay', kanal: 0, nr: 30 }], 'folgen');
+  assert.deepEqual(ziele(s, 3), ['ret/3/hall/decay'], 'even on a target of neu');
+});
+
+test('ersetzeKnoepfe modus folgen: a hand entry on the path the follow wrote, on another source, stays', (t) => {
+  const d = ordner(t), s = new LernSpeicher(d);
+  s.zuordne({ pfad: 'ret/1/fader', kanal: 0, nr: 26, platz: 1 });          // learned by hand onto another knob of the place (replaced the follow's entry on encoder 21)
+  s.ersetzeKnoepfe(1, [], 'folgen', [], { auchWeg: [{ pfad: 'ret/1/fader', kanal: 0, nr: 21 }] });
+  assert.deepEqual(ziele(s, 1), ['ret/1/fader']);
+});
+
+test('LernAblauf.ersetze passes auchWeg through to the store', async (t) => {
+  const x = ablauf(t);
+  x.speicher.zuordne({ pfad: 'ret/2/fader', kanal: 0, nr: 21, platz: 2 });
+  const r = await x.a.ersetze(2, [], 'folgen', [], { auchWeg: [{ pfad: 'ret/2/fader', kanal: 0, nr: 21 }] });
+  assert.equal(r.stand, 'fertig');
+  assert.deepEqual(r.plaetze, [2]);
+  assert.deepEqual(ziele(x.speicher, 2), []);
+});
+
+// ---- point 1: one target may have several sources (the same pad in the four programs of an LPD8) ----
+const padVier = (pfad, noten = [36, 35, 60, 36]) => noten.map((nr, i) => ({ pfad, kanal: i + 1, nr, typ: 'note', art: 'taste' }));
+const quellenVon = (s, platz, pfad) => s.lies().zuordnungen.filter((z) => z.platz === platz && z.pfad === pfad).map((z) => `${z.kanal}:${z.nr}`).sort();
+
+test('ersetzeKnoepfe: several note entries on one target (a pad in four programs) are all written; two cc entries on one target still keep the first only', (t) => {
+  const d = ordner(t), s = new LernSpeicher(d);
+  const r = s.ersetzeKnoepfe(1, [...padVier('deck/1/pfl'), { pfad: 'spur/1/bk/1', kanal: 0, nr: 1 }, { pfad: 'spur/1/bk/1', kanal: 0, nr: 2 }], 'folgen');
+  assert.equal(r.gesetzt.length, 5);
+  assert.deepEqual(r.kollidiert, [{ pfad: 'spur/1/bk/1', kanal: 0, nr: 2 }]);
+  assert.deepEqual(quellenVon(s, 1, 'deck/1/pfl'), ['1:36', '2:35', '3:60', '4:36']);
+});
+
+test('ersetzeKnoepfe: the same four entries again write nothing; a hand entry on the target keeps the target (the preset pad is skipped whole)', (t) => {
+  const d = ordner(t), s = new LernSpeicher(d);
+  const neu = padVier('spur/1/bk/9').map((z) => ({ ...z, stufen: 3 }));
+  assert.deepEqual(s.ersetzeKnoepfe(1, neu, 'folgen', [], {}).plaetze, [1]);
+  assert.equal(quellenVon(s, 1, 'spur/1/bk/9').length, 4);
+  assert.deepEqual(s.ersetzeKnoepfe(1, neu, 'folgen', [], { auchWeg: neu }).plaetze, [], 'identical table: no write');
+  const e = ordner(t), h = new LernSpeicher(e);
+  h.zuordne({ pfad: 'deck/1/pfl', kanal: 9, nr: 99, platz: 1, typ: 'note', art: 'taste' });   // by hand
+  const r = h.ersetzeKnoepfe(1, padVier('deck/1/pfl'), 'folgen');
+  assert.deepEqual([r.gesetzt.length, r.kollidiert.length], [0, 4]);
+  assert.deepEqual(quellenVon(h, 1, 'deck/1/pfl'), ['9:99']);
+});
+
+test('ersetzeKnoepfe: what the follow wrote for a pad goes with auchWeg (target and source pairs); a source taken by a hand entry only skips that program', (t) => {
+  const d = ordner(t), s = new LernSpeicher(d);
+  const alt = padVier('spur/1/bk/9').map((z) => ({ ...z, stufen: 3 }));
+  s.ersetzeKnoepfe(1, alt, 'folgen');
+  s.zuordne({ pfad: 'deck/1/play', kanal: 3, nr: 60, platz: 1, typ: 'note', art: 'taste' });   // by hand: replaces the program 3 entry on its source
+  assert.deepEqual(quellenVon(s, 1, 'spur/1/bk/9'), ['1:36', '2:35', '4:36']);
+  s.ersetzeKnoepfe(1, [], 'folgen', [], { auchWeg: alt });
+  assert.deepEqual(s.lies().zuordnungen.map((z) => z.pfad), ['deck/1/play'], 'the three entries of the follow went, the hand entry stays');
+  const e = ordner(t), h = new LernSpeicher(e);
+  h.zuordne({ pfad: 'deck/1/play', kanal: 3, nr: 60, platz: 1, typ: 'note', art: 'taste' });
+  const r = h.ersetzeKnoepfe(1, padVier('spur/1/bk/9'), 'folgen');
+  assert.deepEqual([r.gesetzt.length, r.kollidiert.map((z) => z.kanal)], [3, [3]]);
+});
+
+test('zuordne: learning a target by hand removes every source of it (all four program entries of a pad)', (t) => {
+  const d = ordner(t), s = new LernSpeicher(d);
+  s.ersetzeKnoepfe(1, padVier('deck/1/pfl'), 'folgen');
+  s.zuordne({ pfad: 'deck/1/pfl', kanal: 1, nr: 41, platz: 1, typ: 'note', art: 'taste' });
+  assert.deepEqual(quellenVon(s, 1, 'deck/1/pfl'), ['1:41']);
+});

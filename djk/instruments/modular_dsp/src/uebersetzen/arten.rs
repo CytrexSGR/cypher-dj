@@ -10,8 +10,9 @@ pub struct ArtDef {
     pub frei: &'static [(&'static str, f32)],
 }
 
-pub const ARTEN: [ArtDef; 62] = [
-    ArtDef { art: "note", ein: &[], aus: &["hz", "gate", "vel", "trig", "erste"], werte: &[], frei: &[] },
+pub const ARTEN: &[ArtDef] = &[
+    // `mod` (appended, keys slice): the host's mod wheel (CC1) as 0..1 on every voice lane, 0 while the wheel is at rest or never used
+    ArtDef { art: "note", ein: &[], aus: &["hz", "gate", "vel", "trig", "erste", "mod"], werte: &[], frei: &[] },
     ArtDef { art: "konst", ein: &[], aus: &["aus"], werte: &["wert"], frei: &[] },
     // `vorgabe`: knob position the graph starts at (0..1). `mitte`: value at knob position 0.5; its default NaN is the "absent" marker
     // (JSON cannot carry NaN, so a given value is never NaN), see `Schritt::Regler`. `rastet` (0/1, default 0): the host applies this knob
@@ -79,21 +80,34 @@ pub const ARTEN: [ArtDef; 62] = [
              frei: &[("satz", 0.0), ("moden", 32.0), ("anregung", 0.0), ("burst", 5.0), ("saat", 0.0), ("staerke", 1.0), ("material", 0.5),
                      ("helligkeit", 0.5), ("groesse", 1.0), ("position", 0.3), ("inharmonie", 1.0)] },
     // multi-operator FM (fm.rs); type 35 (appended in merge order after resonator). Six operators o1..o6 with ratio, fine (cent), level and ADSR each.
-    ArtDef { art: "fm", ein: &["hz", "gate", "trig", "vel", "index", "rueck", "zeit"], aus: &["aus"], werte: &[],
-             frei: &[("algo", 0.0), ("gate", 1.0), ("vel", 1.0), ("index", 1.0), ("rueck", 0.0), ("zeit", 1.0), ("anschlag", 0.0), ("sync", 1.0),
-                   ("o1_verh", 1.0), ("o1_fein", 0.0), ("o1_pegel", 1.0), ("o1_a", 0.001), ("o1_d", 1.0), ("o1_s", 1.0), ("o1_r", 0.1),
-                   ("o2_verh", 1.0), ("o2_fein", 0.0), ("o2_pegel", 0.0), ("o2_a", 0.001), ("o2_d", 1.0), ("o2_s", 1.0), ("o2_r", 0.1),
-                   ("o3_verh", 1.0), ("o3_fein", 0.0), ("o3_pegel", 0.0), ("o3_a", 0.001), ("o3_d", 1.0), ("o3_s", 1.0), ("o3_r", 0.1),
-                   ("o4_verh", 1.0), ("o4_fein", 0.0), ("o4_pegel", 0.0), ("o4_a", 0.001), ("o4_d", 1.0), ("o4_s", 1.0), ("o4_r", 0.1),
-                   ("o5_verh", 1.0), ("o5_fein", 0.0), ("o5_pegel", 0.0), ("o5_a", 0.001), ("o5_d", 1.0), ("o5_s", 1.0), ("o5_r", 0.1),
-                   ("o6_verh", 1.0), ("o6_fein", 0.0), ("o6_pegel", 0.0), ("o6_a", 0.001), ("o6_d", 1.0), ("o6_s", 1.0), ("o6_r", 0.1),
+    // multi-operator FM (fm.rs); type 35 (appended in merge order after resonator). Six operators o1..o6; the ports after the seven global
+    // inputs are the operator values that can be driven (ratio, fine, fixed Hz, level, feedback, ADSR; `fm::OP_EIN`), the other `o<n>_` values are fixed.
+    ArtDef { art: "fm", ein: &["hz", "gate", "trig", "vel", "index", "rueck", "zeit", "o1_verh", "o1_fein", "o1_fixhz", "o1_pegel", "o1_rueck", "o1_a", "o1_d", "o1_s", "o1_r", "o2_verh", "o2_fein", "o2_fixhz", "o2_pegel", "o2_rueck", "o2_a", "o2_d", "o2_s", "o2_r", "o3_verh", "o3_fein", "o3_fixhz", "o3_pegel", "o3_rueck", "o3_a", "o3_d", "o3_s", "o3_r", "o4_verh", "o4_fein", "o4_fixhz", "o4_pegel", "o4_rueck", "o4_a", "o4_d", "o4_s", "o4_r", "o5_verh", "o5_fein", "o5_fixhz", "o5_pegel", "o5_rueck", "o5_a", "o5_d", "o5_s", "o5_r", "o6_verh", "o6_fein", "o6_fixhz", "o6_pegel", "o6_rueck", "o6_a", "o6_d", "o6_s", "o6_r", "algo"], aus: &["aus"], werte: &[],
+             frei: &[
+                   ("algo", 0.0), ("gate", 1.0), ("vel", 1.0), ("index", 1.0), ("rueck", 0.0), ("zeit", 1.0), ("anschlag", 0.0), ("sync", 1.0), ("os", 0.0), ("waechter", 0.0),
+                   ("o1_verh", 1.0), ("o1_fein", 0.0), ("o1_fixhz", 0.0), ("o1_pegel", 1.0), ("o1_rueck", 0.0), ("o1_a", 0.001), ("o1_d", 1.0), ("o1_s", 1.0), ("o1_r", 0.1),
+                   ("o1_welle", 0.0), ("o1_vsens", -1.0), ("o1_bp", 60.0), ("o1_kl", 0.0), ("o1_kr", 0.0), ("o1_klk", 0.0), ("o1_krk", 0.0), ("o1_rate", 0.0),
+                   ("o2_verh", 1.0), ("o2_fein", 0.0), ("o2_fixhz", 0.0), ("o2_pegel", 0.0), ("o2_rueck", 0.0), ("o2_a", 0.001), ("o2_d", 1.0), ("o2_s", 1.0), ("o2_r", 0.1),
+                   ("o2_welle", 0.0), ("o2_vsens", -1.0), ("o2_bp", 60.0), ("o2_kl", 0.0), ("o2_kr", 0.0), ("o2_klk", 0.0), ("o2_krk", 0.0), ("o2_rate", 0.0),
+                   ("o3_verh", 1.0), ("o3_fein", 0.0), ("o3_fixhz", 0.0), ("o3_pegel", 0.0), ("o3_rueck", 0.0), ("o3_a", 0.001), ("o3_d", 1.0), ("o3_s", 1.0), ("o3_r", 0.1),
+                   ("o3_welle", 0.0), ("o3_vsens", -1.0), ("o3_bp", 60.0), ("o3_kl", 0.0), ("o3_kr", 0.0), ("o3_klk", 0.0), ("o3_krk", 0.0), ("o3_rate", 0.0),
+                   ("o4_verh", 1.0), ("o4_fein", 0.0), ("o4_fixhz", 0.0), ("o4_pegel", 0.0), ("o4_rueck", 0.0), ("o4_a", 0.001), ("o4_d", 1.0), ("o4_s", 1.0), ("o4_r", 0.1),
+                   ("o4_welle", 0.0), ("o4_vsens", -1.0), ("o4_bp", 60.0), ("o4_kl", 0.0), ("o4_kr", 0.0), ("o4_klk", 0.0), ("o4_krk", 0.0), ("o4_rate", 0.0),
+                   ("o5_verh", 1.0), ("o5_fein", 0.0), ("o5_fixhz", 0.0), ("o5_pegel", 0.0), ("o5_rueck", 0.0), ("o5_a", 0.001), ("o5_d", 1.0), ("o5_s", 1.0), ("o5_r", 0.1),
+                   ("o5_welle", 0.0), ("o5_vsens", -1.0), ("o5_bp", 60.0), ("o5_kl", 0.0), ("o5_kr", 0.0), ("o5_klk", 0.0), ("o5_krk", 0.0), ("o5_rate", 0.0),
+                   ("o6_verh", 1.0), ("o6_fein", 0.0), ("o6_fixhz", 0.0), ("o6_pegel", 0.0), ("o6_rueck", 0.0), ("o6_a", 0.001), ("o6_d", 1.0), ("o6_s", 1.0), ("o6_r", 0.1),
+                   ("o6_welle", 0.0), ("o6_vsens", -1.0), ("o6_bp", 60.0), ("o6_kl", 0.0), ("o6_kr", 0.0), ("o6_klk", 0.0), ("o6_krk", 0.0), ("o6_rate", 0.0),
              ] },
-    // granular engine on generated sources (granular.rs); type 36 (appended in merge order after fm)
-    ArtDef { art: "granular", ein: &["hz", "trig", "gate", "x", "groesse", "dichte", "pos", "pos_zufall", "tonhoehe", "ton_zufall", "breite", "fenster", "frieren"],
+    // granular engine (granular.rs); type 36 (appended in merge order after fm). Sources: 0 wavetable, 1 puffer, 2 rauschen, 3 datei (a sample file of the
+    // sample root, node field `datei`, required for `quelle` 3 and for a graph that connects the `quelle` input). `quelle` connected: every source is
+    // available and the input picks one per grain. `fenster_form` 0 tukey, 1 trapezoid, 2 raised cosine. `kornbudget` > 0: that many grains in all
+    // are shared by the voices that are playing (the density of each scales down; 0 = every voice keeps its own pool of 16).
+    ArtDef { art: "granular", ein: &["hz", "trig", "gate", "x", "groesse", "dichte", "pos", "pos_zufall", "tonhoehe", "ton_zufall", "breite", "fenster", "frieren",
+                    "streuung", "quelle", "fenster_form"],
              aus: &["l", "r"], werte: &[],
              frei: &[("quelle", 0.0), ("tabelle", 0.0), ("puffer", 2.0), ("grund", 261.6256), ("streuung", 0.0), ("saat", 0.0), ("hz", 261.6256), ("gate", 1.0),
                      ("groesse", 80.0), ("dichte", 20.0), ("pos", 0.0), ("pos_zufall", 0.0), ("tonhoehe", 0.0), ("ton_zufall", 0.0), ("breite", 0.0),
-                     ("fenster", 0.0), ("frieren", 0.0)] },
+                     ("fenster", 0.0), ("frieren", 0.0), ("fenster_form", 0.0), ("kornbudget", 0.0)] },
     // physical string model, digital waveguide (saite.rs); type 37 (appended in merge order after granular). `x` is an external excitation, added to the internal one.
     ArtDef { art: "saite", ein: &["x", "hz", "trig", "vel", "ausklang", "daempfung", "hell", "lage", "koerper_mix"], aus: &["aus"], werte: &[],
              frei: &[("anreger", 1.0), ("koerper", 0.0), ("saat", 0.0), ("vel", 1.0), ("ausklang", 2.0), ("daempfung", 0.5), ("hell", 0.5), ("lage", 0.13), ("koerper_mix", 0.5)] },
@@ -181,4 +195,56 @@ pub const ARTEN: [ArtDef; 62] = [
     // (for the `wahl` input of a selector). `n1`..`n8` are the pad notes (MIDI, -1 = not used); a note no pad owns plays the next pad below. No latency.
     ArtDef { art: "notenwahl", ein: &["hz"], aus: &["aus"], werte: &[],
              frei: &[("n1", -1.0), ("n2", -1.0), ("n3", -1.0), ("n4", -1.0), ("n5", -1.0), ("n6", -1.0), ("n7", -1.0), ("n8", -1.0)] },
+    // Pitch shifter (tonhoehe.rs); type 62 (appended after notenwahl). A delay line with two (`koepfe` 4: four) read heads that move at
+    // `1 - ratio` under raised-cosine windows. `st` (-24..24) and `cent` (-100..100) set the shift and may be modulated per sample (detune,
+    // vibrato), `fenster` is the window in ms (10..200), `mix` 0..1 blends the dry input, delayed by half a window to stay time aligned.
+    // `deglitch` 1 picks the splice offset by autocorrelation within +-2 ms (the H949 idea). `st` and `cent` both exactly 0 passes the
+    // input delayed only. Latency: the window delay, `fenster / 2` (25 ms at the default). A cycle must pass through a `leitung`.
+    ArtDef { art: "tonhoehe", ein: &["x", "st", "cent", "fenster", "mix"], aus: &["aus"], werte: &[],
+             frei: &[("x", 0.0), ("st", 0.0), ("cent", 0.0), ("fenster", 50.0), ("mix", 1.0), ("koepfe", 2.0), ("deglitch", 0.0)] },
+    // Four band equaliser (eq.rs) wrapping the channel EQ's band engine, as one stereo sum point; type 63 (appended after tonhoehe). Bands 1..4:
+    // `t<n>` type (0 off, 1 bell, 2 low shelf, 3 high shelf, 4 notch, 5 high-pass, 6 low-pass), `f<n>` Hz, `g<n>` dB, `q<n>`, `s<n>` cut slope
+    // (0..3 = 12..48 dB/oct, types 5 and 6 only). `f`, `g`, `q` are inputs too (read from voice 0, so they can be modulated or automated).
+    // Inputs and defaults in the order of `eq::EIN` and `eq::FREI`. Zero latency.
+    ArtDef { art: "eq", ein: &crate::eq::EIN, aus: &["l", "r"], werte: &[], frei: &crate::eq::FREI },
+    // the TAKT voice in one step (takt.rs): the note, the 45 knobs; `datei` and `grenzen` are named fields like the sampler's
+    ArtDef { art: "takt", ein: &crate::takt::EIN, aus: &["l", "r"], werte: &[], frei: &[("grund", 261.6256), ("pegel", 0.8)] },
+    // Open feedback delay network reverb (fdn.rs) as a stereo sum point, appended after takt. Eight modulated lines, Hadamard feedback, RT60 `decay`
+    // (s), line length factor `groesse`, damping corner `hoch` (Hz), low-band decay factor `tief`, line modulation `mod`, pre-delay `pre` (ms),
+    // dry/wet `mix` (0 passes the input bit-exactly). Values only: `freeze` 1 holds the tail (gains 1, damping off, input muted), `breite` 0..1 is
+    // the stereo width of the output, `max_groesse` (clamped to 4) sizes the buffers. A cycle through the graph needs a `leitung`. Zero latency.
+    ArtDef { art: "fdn", ein: &["x", "l", "r", "mix", "decay", "groesse", "hoch", "tief", "mod", "pre"], aus: &["l", "r"], werte: &[],
+             frei: &[("mix", 0.3), ("decay", 3.0), ("groesse", 1.0), ("hoch", 6000.0), ("tief", 1.0), ("mod", 0.3), ("pre", 10.0),
+                     ("freeze", 0.0), ("breite", 1.0), ("max_groesse", 4.0)] },
+    // Pan and width per voice (pan.rs), stateless, appended after takt. `L = x + l`, `R = x + r`, width on mid/side (`breite` 0 mono .. 2 double
+    // side), then the -3 dB pan law normalised to unity at the centre. `pan 0` with `breite 1` passes L and R bit-exactly. Zero latency.
+    ArtDef { art: "pan", ein: &crate::pan::EIN, aus: &["l", "r"], werte: &[], frei: &crate::pan::FREI },
+    // Reverse delay (rueckwaerts.rs), a stereo sum point appended after takt: two heads play the last `zeit` ms backward under raised-cosine
+    // windows, `fb` feeds the reversed output back, `mix` blends (0 passes the input bit-exactly). `max` sizes the buffers (ms, 20..8000). Zero latency.
+    ArtDef { art: "rueckwaerts", ein: &["x", "l", "r", "zeit", "fb", "mix"], aus: &["l", "r"], werte: &[],
+             frei: &[("zeit", 500.0), ("fb", 0.3), ("mix", 0.5), ("max", 4000.0)] },
+    // appended after takt: tapped delay (multitap.rs), a stereo sum point with up to 64 taps. `taps` (1..64, rounded), `laenge` (ms), `spread`
+    // and `taper` (-1..1), `fb` (0..0.95), `mix` (0..1) are inputs read from voice 0; `breite` (0..1, 1 = taps alternate hard left and right),
+    // `max` (ms, clamped to 10000) and `glatt` (ms) are values. Zero latency.
+    ArtDef { art: "multitap", ein: &["x", "l", "r", "taps", "laenge", "spread", "taper", "fb", "mix"], aus: &["l", "r"], werte: &[],
+             frei: &[("taps", 8.0), ("laenge", 1000.0), ("spread", 0.0), ("taper", 0.0), ("breite", 1.0), ("fb", 0.0), ("mix", 0.5),
+                      ("max", 2000.0), ("glatt", 100.0)] },
+    // appended after takt: signed dynamics curve (kennlinie.rs), a stereo sum point. `funktion` (-3..2, 0 = bit-exact pass, 1 = flat, above 1 reversal,
+    // below 0 expansion), `schwelle` (dB), `attack`, `release` (ms), `daempf_max` and `gain_max` (dB) are inputs read from voice 0; `knie` (dB) and `key`
+    // (0 or 1: detect on kl/kr, as komp) are values. Zero latency.
+    ArtDef { art: "kennlinie", ein: &["x", "l", "r", "kl", "kr", "funktion", "schwelle", "attack", "release", "daempf_max", "gain_max"], aus: &["l", "r"],
+             werte: &[], frei: &[("funktion", 0.0), ("schwelle", -20.0), ("knie", 6.0), ("attack", 5.0), ("release", 100.0), ("daempf_max", 30.0),
+                                 ("gain_max", 12.0), ("key", 0.0)] },
+    // appended after takt: spring reverb tank (feder.rs), a stereo sum point. `federn` (1..3, rounded), `decay` (s, RT60 of the 1.5 kHz band),
+    // `spannung` (0..1, transit 25..65 ms), `mix` (0..1) and `hoch` (Hz, low-pass corner) are inputs read from voice 0; `tief` (Hz, high-pass
+    // corner) and `chirp` (0.3..0.8, dispersion coefficient) are values. Zero latency.
+    ArtDef { art: "feder", ein: &["x", "l", "r", "federn", "decay", "spannung", "mix", "hoch"], aus: &["l", "r"], werte: &[],
+             frei: &[("federn", 2.0), ("decay", 2.0), ("spannung", 0.5), ("hoch", 5000.0), ("tief", 150.0), ("mix", 0.3), ("chirp", 0.6)] },
+    // appended after the bkknoten nodes: Phoenix, partials and shaped noise from a PHXP file (phoenix.rs), triggered voices. `dateien` (named field,
+    // 1..=8 files under the sample root) are the sounds; `klang` / `klang_b` index them and are latched at the note-on, `grund` 0 takes `f0_ref`
+    // of the file. `morph` and `spreiz` are read and ignored until slice 2. `l` and `r` carry the same mono value.
+    ArtDef { art: "phoenix", aus: &["l", "r"], werte: &[],
+             ein: &["hz", "trig", "gate", "pos", "tempo", "rauschen", "kipp", "morph", "spreiz", "klang", "klang_b", "vel"],
+             frei: &[("pos", 0.0), ("tempo", 1.0), ("rauschen", 1.0), ("kipp", 0.0), ("morph", 0.0), ("spreiz", 0.0), ("klang", 0.0), ("klang_b", 0.0),
+                     ("vel", 1.0), ("grund", 0.0), ("ausklang", 2000.0), ("schleife", 1.0), ("teiltoene", 64.0)] },
 ];

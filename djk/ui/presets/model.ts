@@ -1,5 +1,6 @@
 // Presets (package 1.16 "Browser"): data model, names, validation. No file access here (store.ts), no HTTP (area.ts).
 // Every product decision behind these rules is written down in DECISIONS.md; change both together.
+import { modulationFehler, type ModSlot } from '../modulation_slots.ts';
 import { GERAETE, geraetVon, paramVon, type GeraetDef, type GeraetTyp } from './devices.ts';
 import { stiftFehler, type Stift } from '../steckfeld.ts';
 import { FELDER, pruefeBeschreibung, fehlerText, type Beschreibung, type BeschreibungsFehler, type Familie, type Vokabular } from './vocabulary.ts';
@@ -21,6 +22,7 @@ export interface Preset {
   geraet: string;
   graph?: string;          // 1.16 F2: the Baukasten graph name; required for baukasten, forbidden otherwise
   werte: Record<string, Wert>;
+  modulation?: ModSlot[];  // modulation matrix slots (baukasten/3 `modulation`); baukasten only; absent = a track keeps its own list when the preset is applied
   stifte?: Stift[];        // Kraken patch field: the pins [satz, zeile, spalte, wert] (steckfeld.ts normal form); baukasten only; absent = the graph's default pins
   beschreibung: Beschreibung;
   tags: string[];
@@ -75,6 +77,8 @@ export const PRESET_TEXT: Readonly<Record<string, string>> = {
   wert_ungueltig: 'a parameter value has the wrong type or is out of range',
   stifte_ungueltig: 'the pins must be a sorted list of [satz 0..1, zeile 0..15, spalte 0..15, wert -1..1 but not 0], at most 512, no position twice',
   stifte_verboten: 'only a Cypher Modular preset carries pins',
+  modulation_ungueltig: 'the modulation must be a list of at most 64 valid slots',
+  modulation_verboten: 'only a Cypher Modular preset carries a modulation',
   tags_ungueltig: `up to ${TAGS_MAX} tags, each 1 to 24 characters a-z, 0-9, space or dash`,
   notiz_ungueltig: `the note may have up to ${NOTIZ_MAX} characters`,
   beschreibung_ungueltig: 'the description is not valid: kind, sub-kind, character, genre, use, energy and one sentence, with words from the vocabulary',
@@ -217,12 +221,22 @@ export function pruefeStifte(g: GeraetDef, roh: unknown): { stifte?: Stift[] } {
   return { stifte: (roh as Stift[]).map((e) => [e[0], e[1], e[2], e[3]] as Stift) };
 }
 
-export interface NeuEingabe { name: unknown; geraet: unknown; geraet_typ?: unknown; graph?: unknown; werte: unknown; stifte?: unknown; beschreibung: unknown; tags?: unknown; notiz?: unknown }
+// Modulation slots: absent is fine for every device, present only for baukasten and then a slot list of the shared rules (modulation_slots.ts; the blocks are not
+// checked here, a preset knows its graph only by name). Absent in the preset means "leave the track's list as it is" when it is applied.
+export function pruefeModulation(g: GeraetDef, roh: unknown): { modulation?: ModSlot[] } {
+  if (roh === undefined) return {};
+  if (g.id !== 'baukasten') throw new PresetFehler(400, 'modulation_verboten');
+  const f = modulationFehler(roh, null);
+  if (f !== null) throw new PresetFehler(400, 'modulation_ungueltig', `${PRESET_TEXT.modulation_ungueltig} (${f})`);
+  return { modulation: structuredClone(roh) as ModSlot[] };
+}
+
+export interface NeuEingabe { name: unknown; geraet: unknown; geraet_typ?: unknown; graph?: unknown; werte: unknown; stifte?: unknown; modulation?: unknown; beschreibung: unknown; tags?: unknown; notiz?: unknown }
 // A new or overwritten preset from user input (strict). The timestamps are set by the store.
 export function pruefeEingabe(e: NeuEingabe, vok: Vokabular): Omit<Preset, 'angelegt' | 'geaendert'> {
   const g = pruefeGeraet(e.geraet);
   if (e.geraet_typ !== undefined && e.geraet_typ !== g.typ) throw new PresetFehler(400, 'geraet_typ_falsch');
-  return { schema: SCHEMA, name: pruefeName(e.name), geraet_typ: g.typ, geraet: g.id, ...pruefeGraph(g, e.graph), werte: pruefeWerte(g, e.werte, true).werte, ...pruefeStifte(g, e.stifte),
+  return { schema: SCHEMA, name: pruefeName(e.name), geraet_typ: g.typ, geraet: g.id, ...pruefeGraph(g, e.graph), werte: pruefeWerte(g, e.werte, true).werte, ...pruefeStifte(g, e.stifte), ...pruefeModulation(g, e.modulation),
     beschreibung: pruefeBeschreibungFuer(g, e.beschreibung, vok, 400), tags: pruefeTags(e.tags), notiz: pruefeNotiz(e.notiz) };
 }
 
@@ -241,9 +255,9 @@ export function pruefeDatei(j: unknown, geraetOrdner: string, vok: Vokabular): P
     const name = pruefeName(o.name), tags = pruefeTags(o.tags), notiz = pruefeNotiz(o.notiz);
     const beschreibung = pruefeBeschreibungFuer(g, o.beschreibung, vok, 409);
     const graph = pruefeGraph(g, o.graph);
-    const stifte = pruefeStifte(g, o.stifte);
+    const stifte = pruefeStifte(g, o.stifte), modulation = pruefeModulation(g, o.modulation);
     if (o.autor !== undefined && o.autor !== 'cypher') throw new PresetFehler(409, 'preset_ungueltig');
-    return { schema: SCHEMA, name, geraet_typ: g.typ, geraet: g.id, ...graph, werte, ...stifte, beschreibung, tags, notiz, ...(o.autor === 'cypher' ? { autor: 'cypher' as const } : {}),
+    return { schema: SCHEMA, name, geraet_typ: g.typ, geraet: g.id, ...graph, werte, ...stifte, ...modulation, beschreibung, tags, notiz, ...(o.autor === 'cypher' ? { autor: 'cypher' as const } : {}),
       angelegt: o.angelegt, geaendert: o.geaendert, verworfen };
   } catch (e) {
     if (e instanceof PresetFehler && e.code === 400) throw new PresetFehler(409, 'preset_ungueltig', `${PRESET_TEXT.preset_ungueltig} (${e.fehler})`);

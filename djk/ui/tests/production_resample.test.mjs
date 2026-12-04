@@ -152,6 +152,7 @@ const resamples = async (s, ab = 0) => (await log(s)).slice(ab).filter((e) => e.
 async function seiteMit(t, ausgabe = { freezeMs: 1200 }) {
   const s = await starteSeite();
   t.after(() => s.stoppe());
+  const bis0 = s.bis; s.bis = (fn, ms = 30000) => bis0(fn, ms);   // the cap only bounds a real hang, never the expected path
   await s.oeffne(); await s.saat(projekt());
   await fetch(`${s.url}attrappe/ausgabe`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(ausgabe) });
   return s;
@@ -179,22 +180,22 @@ for (const [wie, sel, id] of KOEPFE) {
     assert.ok(await s.bis(async () => (await resamples(s, n)).length === 1), 'one request');
     assert.deepEqual((await resamples(s, n))[0].koerper, { strang_id: id, punkt: 'post' });
     assert.ok(await s.bis(async () => /^Resampling /.test((await text(s, '[data-p="ausgabe"]')) ?? '')), 'busy text shows during the run');
-    assert.ok(await s.bis(async () => (await s.projekt()).spuren.some((x) => /\(resampled\)$/.test(x.name)), 6000), 'the new track is in the project');
+    assert.ok(await s.bis(async () => (await s.projekt()).spuren.some((x) => /\(resampled\)$/.test(x.name))), 'the new track is in the project');
     assert.ok(await s.bis(async () => (await text(s, '[data-p="ausgabe"]')) === ''), 'busy text gone');
   });
 }
 
 test('page: a reload in the middle of a resample still shows "Resampling Bass" (ausgabe_lauf), not "Exporting"', KLEIN, async (t) => {
-  const s = await seiteMit(t, { freezeMs: 3000 });
+  const s = await seiteMit(t, { freezeMs: 12000 });   // the run must still be going after the reload on a loaded machine; the wait for its end below is capped at 30 s
   const n = (await log(s)).length;
   fetch(`${s.url}proj/resample`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ strang_id: 's2' }) }).catch(() => {});   // another client (Cypher)
   assert.ok(await s.bis(async () => (await resamples(s, n)).length === 1));
-  await s.w('location.reload()');
-  await warte(1500);
+  await s.w('window.__alt = 1; location.reload()');   // the mark is gone once the new document runs
+  assert.ok(await s.bis(async () => { try { return (await s.w(`!window.__alt && !!window.djkProd?.projekt`)) === true; } catch { return false; } }), 'the page is back with its project');
   await s.b.klick('[data-ansicht="produktion"]');
   assert.ok(await s.bis(async () => (await text(s, '[data-p="ausgabe"]')) === 'Resampling Bass'), `shown after the reload: ${await text(s, '[data-p="ausgabe"]')}`);
   assert.equal(await s.w(`document.querySelector('[data-p="export"]').disabled`), true);
-  assert.ok(await s.bis(async () => (await text(s, '[data-p="ausgabe"]')) === '', 6000), 'gone when the run ends');
+  assert.ok(await s.bis(async () => (await text(s, '[data-p="ausgabe"]')) === ''), 'gone when the run ends');
 });
 
 test('page: refusal on the page (silent strip): the reason text, no busy state, no track (error case)', KLEIN, async (t) => {

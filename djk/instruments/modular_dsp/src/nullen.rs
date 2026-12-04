@@ -148,15 +148,12 @@ mod tests {
     }
 
     #[test]
-    fn regler_hinter_dem_chaos_wird_davor_gestellt() {
-        // the knob node is listed after the chaos and made by a step that sits after it: it moves in front
+    fn regler_hinter_dem_chaos_ist_gefaltet_und_die_wache_bleibt() {
+        // the knob node is listed after the chaos: `vorbereiten` moves it in front, then the folding takes it out of the list
+        // (its slot is written when the knob changes), so the factor is current at the chaos and the guard stays
         let p = uebersetze(&graph("m.a", KNOPF), 48_000.0).unwrap();
-        let reihenfolge: Vec<&str> = p.schritte_fuer_test().iter().filter_map(|s| match s {
-            Schritt::Chaos { .. } => Some("chaos"),
-            Schritt::Regler { .. } => Some("regler"),
-            _ => None,
-        }).collect();
-        assert_eq!(reihenfolge, vec!["regler", "chaos"]);
+        assert!(p.schritte_fuer_test().iter().all(|s| !matches!(s, Schritt::Regler { .. })), "regler steps are folded out");
+        assert_eq!(betraege(&p), vec![1]);
     }
 
     #[test]

@@ -14,6 +14,7 @@ import { SESSION } from '../project/commands_session.ts';
 import { TRACKER } from '../project/commands_tracker.ts';
 import { LOOPDECK } from '../project/commands_loopdeck.ts';
 import { CONTAINER } from '../project/commands_container.ts';
+import { MASCHINE } from '../project/commands_machine.ts';
 import { AUDIO_NOTEN } from '../project/commands_audio_notes.ts';
 import { JAM } from '../project/commands_jam.ts';
 import { KOMMENTAR } from '../project/commands_kommentar.ts';
@@ -76,6 +77,8 @@ const NAMEN_FX = ['fx_setzen'];
 const NAMEN_LOOPDECK = ['loopdeck_aendern', 'loopdeck_effekt', 'loopdeck_leeren', 'loopdeck_neu', 'loopdeck_send', 'zelle_aendern', 'zelle_bewegen', 'zelle_setzen'];
 // the container commands (family CONTAINER): the places and the strudel module
 const NAMEN_CONTAINER = ['platz_setzen', 'strom_send', 'strom_spur_neu'];
+// the groove machine commands (family MASCHINE)
+const NAMEN_MASCHINE = ['maschine_aendern', 'maschine_einheit_neu', 'maschine_leeren', 'maschine_neu', 'maschine_noten_setzen', 'maschine_zelle_setzen'];
 // the session view commands (family SESSION): the launch grid, the hold slot and the scene rows (szene_loeschen stays in SZENEN and takes slot or zeile)
 const NAMEN_SESSION = ['session_aendern', 'szene_aendern', 'szene_doppeln', 'szene_fangen', 'szene_neu', 'zelle_halten', 'zelle_huelle'];
 const NAMEN_STECKFELD = ['geraet_stift_setzen', 'geraet_stifte_setzen'];
@@ -104,7 +107,7 @@ const NAMEN_KOMMENTAR = ['kommentar_erledigt', 'kommentar_loeschen', 'kommentar_
 // slice to track in a production project (family SCHEIBEN, card t_8ec3d888 point 4c)
 const NAMEN_SCHEIBEN = ['scheiben_spur'];
 const NAMEN_ALLE = [...NAMEN_MAIN, ...NAMEN_SZENEN, ...NAMEN_TRACKER, ...NAMEN_ABSCHNITTE, ...NAMEN_VERBUND, ...NAMEN_FX, ...NAMEN_LOOPDECK,
-  ...NAMEN_CONTAINER, ...NAMEN_SESSION, ...NAMEN_STECKFELD, ...NAMEN_AUDIO_NOTEN, ...NAMEN_ABGABE, ...NAMEN_ROLLE, ...NAMEN_AUSLAGERN, ...NAMEN_MARKER, ...NAMEN_PLUGIN, ...NAMEN_MIDI, ...NAMEN_HARMONIE, ...NAMEN_MOD, ...NAMEN_JAM, ...NAMEN_KOMMENTAR, ...NAMEN_SCHEIBEN];
+  ...NAMEN_CONTAINER, ...NAMEN_MASCHINE, ...NAMEN_SESSION, ...NAMEN_STECKFELD, ...NAMEN_AUDIO_NOTEN, ...NAMEN_ABGABE, ...NAMEN_ROLLE, ...NAMEN_AUSLAGERN, ...NAMEN_MARKER, ...NAMEN_PLUGIN, ...NAMEN_MIDI, ...NAMEN_HARMONIE, ...NAMEN_MOD, ...NAMEN_JAM, ...NAMEN_KOMMENTAR, ...NAMEN_SCHEIBEN];
 
 test('PRO_BEFEHL holds the 82 commands of the table before the split plus the 3 scene commands, the tracker command, the 8 time and section commands the 2 linked-clip commands and the effect command, the 8 loop deck commands, the 3 container commands, the 7 session commands, the 4 note editor commands, the release metadata command, the 2 piano roll tool commands and the 2 marker commands', () => {
   assert.equal(NAMEN_MAIN.length, ZAHLEN.befehle_main, pinText('NAMEN_MAIN length differs from tests/zaehlstaende.json'));
@@ -115,7 +118,7 @@ test('PRO_BEFEHL holds the 82 commands of the table before the split plus the 3 
 });
 
 test('every command is defined in exactly one family table; BEFEHL_NAMEN is the key list of the registry', () => {
-  const familien = { SPUR, CLIP, GRUPPE, INSERT, AUTO, TRANSPORT, SZENEN, TRACKER, LOOPDECK, CONTAINER, SESSION, AUDIO_NOTEN, JAM, KOMMENTAR, SCHEIBEN };
+  const familien = { SPUR, CLIP, GRUPPE, INSERT, AUTO, TRANSPORT, SZENEN, TRACKER, LOOPDECK, CONTAINER, MASCHINE, SESSION, AUDIO_NOTEN, JAM, KOMMENTAR, SCHEIBEN };
   for (const [name, t] of Object.entries(familien)) assert.ok(Object.keys(t).length > 0, `${name} is not empty`);
   const alle = Object.values(familien).flatMap((t) => Object.keys(t));
   assert.equal(new Set(alle).size, alle.length, 'no command twice');

@@ -58,6 +58,32 @@ test('start without a schritt sends only the track; a state that is not measurin
   assert.equal(a.grund, 'spur_still');
 });
 
+test('start passes station', async (t) => {
+  const station = { id: 'bandpass', titel: 'Band-pass', entscheidung: 'which output', alternativen: [{ id: 'bp', text: 'band-pass', ops: [{ op: 'quelle_umlegen', alt: 'filter.aus', neu: 'filter.bp' }] }] };
+  const { c, gesehen } = await verbinde(t, (e) => (e.methode === 'POST' ? [200, LAGE('fertig', { station: { bauweg: null, id: 'bandpass', titel: 'Band-pass', entscheidung: 'x', nr: null, anzahl: null, abgelehnt: [] } })]
+    : [404, {}]));
+  const r = await runde(c, { aktion: 'start', spur_id: 's1', station });
+  assert.ok(!r.isError, r.content[0].text.slice(0, 300));
+  assert.deepEqual(gesehen[0].koerper, { spur_id: 's1', station });
+  assert.equal(antwort(r).station.id, 'bandpass');
+  const x = await runde(c, { aktion: 'start', spur_id: 's1', station: 'bandpass' });
+  assert.ok(x.isError, 'a station id without bauweg is refused');
+  const y = await runde(c, { aktion: 'start', spur_id: 's1', station: 7 });
+  assert.ok(y.isError, 'a station that is neither object nor id is refused');
+  assert.equal(gesehen.length, 1, 'without a request');
+});
+
+test('start passes bauweg and kick_id', async (t) => {
+  const { c, gesehen } = await verbinde(t, (e) => (e.methode === 'POST' ? [200, LAGE('fertig', { station: { bauweg: 'dub-akkord', id: 'duck', titel: 'x', entscheidung: 'x', nr: 10, anzahl: 10, abgelehnt: [] } })] : [404, {}]));
+  const r = await runde(c, { aktion: 'start', spur_id: 's1', bauweg: 'dub-akkord', station: 'duck', kick_id: 's2' });
+  assert.ok(!r.isError, r.content[0].text.slice(0, 300));
+  assert.deepEqual(gesehen[0].koerper, { spur_id: 's1', station: 'duck', bauweg: 'dub-akkord', kick_id: 's2' });
+  assert.equal(antwort(r).station.bauweg, 'dub-akkord');
+  const z = await runde(c, { aktion: 'start', spur_id: 's1', bauweg: 'dub-akkord' });
+  assert.ok(!z.isError);
+  assert.deepEqual(gesehen[1].koerper, { spur_id: 's1', bauweg: 'dub-akkord' });
+});
+
 test('lage reads, hoeren and ende post', async (t) => {
   const { c, gesehen } = await verbinde(t, (e) => [200, e.pfad === '/proj/klang/ende' ? { ok: true } : LAGE('fertig', { aktiv: 'B' })]);
   assert.equal(antwort(await runde(c, { aktion: 'lage' })).aktiv, 'B');
@@ -131,7 +157,7 @@ test('the schema and the description', async (t) => {
   assert.ok(x, 'klang_runde is listed');
   assert.deepEqual(x.inputSchema.required, ['aktion']);
   assert.deepEqual(x.inputSchema.properties.aktion.enum, ['start', 'lage', 'hoeren', 'waehlen', 'zurueck', 'ende']);
-  assert.deepEqual(Object.keys(x.inputSchema.properties).sort(), ['aktion', 'knoten', 'platz', 'runde', 'schritt', 'spur_id', 'vergleich']);
+  assert.deepEqual(Object.keys(x.inputSchema.properties).sort(), ['aktion', 'bauweg', 'kick_id', 'knoten', 'platz', 'runde', 'schritt', 'spur_id', 'station', 'vergleich']);
   assert.equal(x.inputSchema.properties.vergleich.type, 'boolean', 'vergleich is a boolean');
   assert.deepEqual(x.inputSchema.properties.platz.enum, ['A', 'B', 'C', 'D']);
   assert.deepEqual(x.inputSchema.properties.schritt.enum, ['fein', 'normal', 'grob']);

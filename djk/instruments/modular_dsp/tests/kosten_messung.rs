@@ -281,6 +281,21 @@ fn kosten_granular() {
     }
 }
 
+/// Sylphe cost: 16 voices of the file source with a full pool each (dichte 400 x 100 ms, 16 sound per voice = 256 grains), against the same graph with
+/// `kornbudget` 128 (8 per voice). Block 128. Not gated.
+#[test]
+#[ignore]
+fn kosten_sylphe() {
+    let w = std::env::temp_dir().join(format!("bk-sylphe-kosten-{}", std::process::id()));
+    std::fs::create_dir_all(&w).unwrap();
+    let d: Vec<f32> = (0..2 * 96_000).map(|i| ((i / 2) as f32 * 0.03).sin() * 0.5 + (((i / 2) * 7919 % 1000) as f32 / 1000.0 - 0.5) * 0.2).collect();
+    std::fs::write(w.join("sylphe-kosten.f32"), baukasten_dsp::proben::bytes(&d)).unwrap();
+    for budget in [0, 128] {
+        let g = format!(r#"{{"format":"baukasten/2","name":"sylphe-datei-16x-budget{budget}","stimmen":16,"knoten":[{{"id":"n","art":"note"}},{{"id":"g","art":"granular","quelle":3,"datei":"sylphe-kosten.f32","pos":0.3,"pos_zufall":0.3,"ton_zufall":20,"breite":1,"groesse":100,"dichte":400,"kornbudget":{budget}}},{{"id":"o","art":"ausgang"}}],"kanten":[{{"von":"n.hz","nach":"g.hz"}},{{"von":"n.gate","nach":"g.gate"}},{{"von":"n.trig","nach":"g.trig"}},{{"von":"g.l","nach":"o.l"}},{{"von":"g.r","nach":"o.r"}}]}}"#);
+        miss_w(&g, 128, Some(&w));
+    }
+}
+
 /// Six `sinus` nodes per voice chained through their `fm` inputs, each behind a `transponiere` and a `mul` (level), with
 /// six `adsr` and six `mul` for the envelopes: the parts an fm node replaces.
 fn sechs_sinus(stimmen: usize) -> String {

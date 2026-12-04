@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "name": "Shimmer / fifth rise",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-shimmer",
+ "werte": {
+  "knob1": 0.3958,
+  "knob2": 0.65,
+  "knob3": 0.5833,
+  "knob4": 0.3892,
+  "knob5": 0.5
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "shimmer",
+  "charakter": [
+   "bright",
+   "evolving",
+   "wet"
+  ],
+  "genre": [
+   "ambient",
+   "progressive",
+   "idm"
+  ],
+  "einsatz": [
+   "build",
+   "transition"
+  ],
+  "energie": 3,
+  "text": "Reverb into +7 st, window 100 ms, feedback 60 %, damp 3.5 kHz, mix 50 %; the tail climbs by fifths and darkens as it goes."
+ },
+ "tags": [
+  "fx-shimmer"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-02).",
+ "angelegt": "2026-12-02T00:00:00.000Z",
+ "geaendert": "2026-12-02T00:00:00.000Z"
+}

@@ -164,3 +164,16 @@ test('wiring: the module panel handlers are gone; the container strips write <ch
   assert.doesNotMatch(app, /live-blendregler|sendeBlend|passeTonartAn\(slot, holeJson\)|bindeLive\b|#live-panel/);
   assert.match(app, /istKanalZustand\(f\.pfad\) && liveOffen\(\)/);
 });
+
+test('an asynchronous question (the dock dialog, a Promise) that answers no sends no confirmed repeat', async () => {
+  const { mitBestaetigung } = await import('../public/production/project_choice.js');
+  const laeuft = { status: 409, j: { fehler: 'live_laeuft' } };
+  const g = [];
+  const nein = await mitBestaetigung(async (w, k) => { g.push(k); return laeuft; }, '/proj/oeffnen', { slug: 'x' }, async () => false);
+  assert.equal(g.length, 1);
+  assert.equal(nein.abgelehnt, true);
+  const h = [];
+  const l = await oeffneLive(async (w, k) => { h.push(k); return { status: 409, j: { fehler: 'live_laeuft' } }; }, async () => false);
+  assert.equal(h.length, 1);
+  assert.equal(l.abgelehnt, true);
+});

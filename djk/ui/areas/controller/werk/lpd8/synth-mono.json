@@ -1,1 +1,12 @@
-{"schema":1,"name":"synth-mono","modell":"lpd8","art":"instrument","graph":"synth-mono","eintraege":[]}
+{"schema":1,"name":"synth-mono","modell":"lpd8","art":"instrument","graph":"synth-mono",
+"eintraege":[{"regler":"Pad 1","knopf":14,"stufen":3},{"regler":"Pad 2","knopf":15,"stufen":3},{"regler":"Pad 3","knopf":12,"stufen":5},{"regler":"Pad 4","knopf":17,"stufen":3},{"regler":"Pad 5","knopf":31,"stufen":3},{"regler":"Pad 6","knopf":5,"stufen":5},{"regler":"Pad 7","knopf":51,"stufen":5}],
+"seiten":{"main":[{"regler":"Pad 1","knopf":14,"stufen":3},{"regler":"Pad 2","knopf":15,"stufen":3},{"regler":"Pad 3","knopf":12,"stufen":5},{"regler":"Pad 4","knopf":17,"stufen":3},{"regler":"Pad 5","knopf":31,"stufen":3},{"regler":"Pad 6","knopf":5,"stufen":5},{"regler":"Pad 7","knopf":51,"stufen":5}],"mod":[{"regler":"Pad 1","knopf":44,"stufen":4},{"regler":"Pad 2","knopf":45,"stufen":7},{"regler":"Pad 3","knopf":46,"stufen":5}],"fx":[{"regler":"Pad 1","knopf":54,"stufen":3},{"regler":"Pad 2","knopf":60,"stufen":2}]},
+"programme":[
+{"name":"OSCILLATORS \u00b7 MIXER \u00b7 FILTER \u00b7 TUNE","seite":"main",
+"eintraege":[{"regler":"Pad 1","knopf":14,"stufen":3},{"regler":"Pad 2","knopf":15,"stufen":3},{"regler":"Pad 3","knopf":12,"stufen":5},{"regler":"Pad 4","knopf":17,"stufen":3},{"regler":"Pad 5","knopf":31,"stufen":3},{"regler":"Pad 6","knopf":5,"stufen":5},{"regler":"Pad 7","knopf":51,"stufen":5}]},
+{"name":"FILTER ENV \u00b7 AMP ENV \u00b7 LFO \u00b7 VOICE \u00b7 AMP","seite":"main",
+"eintraege":[{"regler":"Pad 1","knopf":25,"stufen":5},{"regler":"Pad 2","knopf":29,"stufen":3}]},
+{"name":"MOD ENV \u00b7 LFO 2 \u00b7 VELOCITY \u00b7 CHAOS","seite":"mod",
+"eintraege":[{"regler":"Pad 1","knopf":44,"stufen":4},{"regler":"Pad 2","knopf":45,"stufen":7},{"regler":"Pad 3","knopf":46,"stufen":5}]},
+{"name":"CHORUS \u00b7 DELAY \u00b7 REVERB","seite":"fx",
+"eintraege":[{"regler":"Pad 1","knopf":54,"stufen":3},{"regler":"Pad 2","knopf":60,"stufen":2}]}]}

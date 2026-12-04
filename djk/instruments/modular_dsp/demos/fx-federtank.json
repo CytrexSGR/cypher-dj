@@ -1,0 +1,104 @@
+{
+ "format": "baukasten/2",
+ "name": "fx-federtank",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "Mix",
+  "2": "Decay",
+  "3": "Tension",
+  "4": "Springs",
+  "5": "Damp"
+ },
+ "knoten": [
+  {
+   "id": "ein",
+   "art": "eingang"
+  },
+  {
+   "id": "mix",
+   "art": "regler",
+   "nr": 1,
+   "min": 0,
+   "max": 1,
+   "mitte": 0.3
+  },
+  {
+   "id": "decay",
+   "art": "regler",
+   "nr": 2,
+   "min": 0.2,
+   "max": 10,
+   "log": 1,
+   "mitte": 2
+  },
+  {
+   "id": "spannung",
+   "art": "regler",
+   "nr": 3,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "federn",
+   "art": "regler",
+   "nr": 4,
+   "min": 1,
+   "max": 3
+  },
+  {
+   "id": "hoch",
+   "art": "regler",
+   "nr": 5,
+   "min": 1000,
+   "max": 12000,
+   "log": 1,
+   "mitte": 5000
+  },
+  {
+   "id": "q",
+   "art": "feder"
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "ein.l",
+   "nach": "q.l"
+  },
+  {
+   "von": "ein.r",
+   "nach": "q.r"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "q.mix"
+  },
+  {
+   "von": "decay.aus",
+   "nach": "q.decay"
+  },
+  {
+   "von": "spannung.aus",
+   "nach": "q.spannung"
+  },
+  {
+   "von": "federn.aus",
+   "nach": "q.federn"
+  },
+  {
+   "von": "hoch.aus",
+   "nach": "q.hoch"
+  },
+  {
+   "von": "q.l",
+   "nach": "aus.l"
+  },
+  {
+   "von": "q.r",
+   "nach": "aus.r"
+  }
+ ]
+}

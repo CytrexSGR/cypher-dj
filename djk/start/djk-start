@@ -56,7 +56,7 @@
 #                   Wache (digital_watch.py, F22); startet sie nicht, läuft das Studio mit Warnung weiter.
 #                   CYPHERDJ_DIGITALWACHE_PCI=<pci> erzwingt sie (nur Prüfstand).
 #   Prüfmodus       Vorgabe bis Scheibe 35 (hand_osc): der Kern startet mit --pruefmodus, sonst kommt die Hand der Seite
-#                   (/test/hand) nicht an. djk-start sagt das beim Start an (EMERGENCY.md §3). MVP.md sagt für den
+#                   (/test/hand) nicht an. djk-start sagt das beim Start an (EMERGENCY.md §3). Für den
 #                   Betrieb: nicht der Prüfmodus; ab hand_osc wird die Vorgabe umgedreht.
 #   --ohne-pruefmodus  Kern ohne /test/* (die Seite sendet dann ins Leere). --pruefmodus bleibt als Schreibweise der
 #                   Vorgabe erlaubt.
@@ -68,6 +68,11 @@
 #                   $CYPHERDJ_INSTANZ, sonst leer (Betrieb).
 #                   Graph folder (devices, recipes, panels, categories; steps 2b2 to 2d): a test instance installs only files that are absent and
 #                   never overwrites a differing one (note on stderr); the folder is the instance's own (kind geraete), handed to the kern as CYPHERDJ_BK_ORDNER.
+#                   The generated impulse responses space-*.f32 (station raum, fx-space) are not in the repo: a test instance takes the ones the production
+#                   graph folder holds (read only), into its own samples folder, absent only.
+#   --geraete-erneuern  (needs --instanz) a test instance also replaces the files of that folder that differ from the shipped ones, but only when the folder
+#                   is the instance's own /dev/shm/cypherdj-<i>/geraete. A folder handed in by CYPHERDJ_BK_ORDNER and the production folder are never
+#                   written by it (one note on stderr, the files stay as they are).
 #   --journal       Journal mode of the leitstand (lean operating journal, INTERFACES §15): voll journals every message, schlank leaves out
 #                   what carries no news. Default: schlank for the production instance (no --instanz), voll for a test instance. The option
 #                   wins over the default AND over the key `journal` of leitstand.toml (it is passed as --journal to the leitstand). Another
@@ -108,7 +113,7 @@ ABLAGE_AUS=$(ABLAGE_PY shell) \
   || { echo "djk-start: the storage table could not be read (python3 -m ablage shell). Nothing started." >&2; exit 2; }
 eval "$ABLAGE_AUS"
 
-I=${CYPHERDJ_INSTANZ:-}; MASTER=""; CUE=""; OHNE_CUE=0; TON_FREI=0; STRUDEL=0; INSTR=0; ARR1=0; ARR2=0; KIT=techno; KIT2=battery; KIT3=battery; KIT_G=0; KIT2_G=0; KIT3_G=0; MELODIE=surge; BASS=""; BK_STROEME=0; KERN_KONFIG=""; LS_KONFIG=""; KIT_ORDNER=""; PRUEF=1
+I=${CYPHERDJ_INSTANZ:-}; MASTER=""; CUE=""; OHNE_CUE=0; TON_FREI=0; STRUDEL=0; INSTR=0; ARR1=0; ARR2=0; KIT=techno; KIT2=battery; KIT3=battery; KIT_G=0; KIT2_G=0; KIT3_G=0; MELODIE=surge; BASS=""; BK_STROEME=0; ERNEUERN=0; KERN_KONFIG=""; LS_KONFIG=""; KIT_ORDNER=""; PRUEF=1
 MODUS=start; VORLAGEN_NACH=""; JOURNAL=""
 # Option mit Wert: fehlt er (letztes Argument) oder ist er selbst eine Option, Abbruch 2. Nur --instanz darf leer sein.
 wert() {
@@ -121,7 +126,7 @@ while [ $# -gt 0 ]; do
     --master|--cue|--strudel-kit|--strudel-kit2|--strudel-kit3|--melodie|--bass|--instanz|--kern-konfig|--leitstand-konfig|--kit-ordner|--vorlagen-nach|--journal) wert "$1" $# "${2-}";;
   esac
   case "$1" in
-    --master) MASTER=$2; shift 2;; --cue) CUE=$2; shift 2;; --ohne-cue) OHNE_CUE=1; shift;; --strudel) STRUDEL=1; shift;; --instrumente) INSTR=1; shift;; --arr1) ARR1=1; shift;; --arr2) ARR2=1; shift;; --bk-stroeme) BK_STROEME=1; shift;; --melodie) MELODIE=$2; shift 2;; --bass) BASS=$2; shift 2;; --strudel-kit) KIT=$2; KIT_G=1; shift 2;; --strudel-kit2) KIT2=$2; KIT2_G=1; shift 2;; --strudel-kit3) KIT3=$2; KIT3_G=1; shift 2;;
+    --master) MASTER=$2; shift 2;; --cue) CUE=$2; shift 2;; --ohne-cue) OHNE_CUE=1; shift;; --strudel) STRUDEL=1; shift;; --instrumente) INSTR=1; shift;; --arr1) ARR1=1; shift;; --arr2) ARR2=1; shift;; --bk-stroeme) BK_STROEME=1; shift;; --geraete-erneuern) ERNEUERN=1; shift;; --melodie) MELODIE=$2; shift 2;; --bass) BASS=$2; shift 2;; --strudel-kit) KIT=$2; KIT_G=1; shift 2;; --strudel-kit2) KIT2=$2; KIT2_G=1; shift 2;; --strudel-kit3) KIT3=$2; KIT3_G=1; shift 2;;
     --ton-frei) TON_FREI=1; shift;; --instanz) I=$2; shift 2;;
     --kern-konfig) KERN_KONFIG=$(realpath -m -- "$2") || { echo "djk-start: --kern-konfig $2: file not found" >&2; exit 2; }; shift 2;;
     --leitstand-konfig) LS_KONFIG=$(realpath -m -- "$2") || { echo "djk-start: --leitstand-konfig $2: file not found" >&2; exit 2; }; shift 2;;
@@ -135,6 +140,7 @@ while [ $# -gt 0 ]; do
 done
 [ "$INSTR" = 1 ] && [ "$STRUDEL" != 1 ] && { echo "djk-start: --instrumente needs --strudel" >&2; exit 2; }
 [ "$BK_STROEME" = 1 ] && [ "$STRUDEL" != 1 ] && { echo "djk-start: --bk-stroeme needs --strudel" >&2; exit 2; }
+[ "$ERNEUERN" = 1 ] && [ -z "$I" ] && { echo "djk-start: --geraete-erneuern needs --instanz (the production start replaces differing files anyway)" >&2; exit 2; }
 [ "$MELODIE" != surge ] && [ "$INSTR" != 1 ] && { echo "djk-start: --melodie needs --instrumente" >&2; exit 2; }
 [ -n "$BASS" ] && [ "$INSTR" != 1 ] && { echo "djk-start: --bass needs --instrumente" >&2; exit 2; }
 # Storage layout (task 14): a real start of the production instance first lays out the new home folder (missing folders, the links
@@ -429,12 +435,22 @@ done
 # on every unit of the instance below. $DJK is the checkout this script runs from, possibly an older branch. So the production instance (I empty)
 # copies a file when it is absent or differs (cmp -s), and a test instance (I set) copies only when it is absent and leaves a differing file alone,
 # with one note on stderr (a folder handed in by CYPHERDJ_BK_ORDNER may hold files of a studio). A test start therefore never replaces what a studio has installed.
+# --geraete-erneuern: a test instance replaces differing files too, but only in its own folder under /dev/shm. ERN_OK is 1 only then: the flag is set,
+# the instance is set, CYPHERDJ_BK_ORDNER is empty (a handed-in folder is never ours to rewrite) and the folder is exactly /dev/shm/cypherdj-<i>/geraete.
+ERN_OK=0
+if [ "${ERNEUERN:-0}" = 1 ]; then
+  if [ -n "$I" ] && [ -z "${CYPHERDJ_BK_ORDNER:-}" ] && [ "$(realpath -m -- "$BK_ORDNER")" = "$(realpath -m -- "/dev/shm/cypherdj-$I/geraete")" ]; then
+    ERN_OK=1
+  else
+    echo "djk-start: --geraete-erneuern ignored: $BK_ORDNER is not the own folder /dev/shm/cypherdj-${I:-<i>}/geraete of this instance (differing files stay untouched)" >&2
+  fi
+fi
 # installiere SOURCE TARGET TEXT: TEXT names what is announced on a copy ("installed the <TEXT>").
 installiere() {
   local quelle=$1 ziel=$2 text=$3
   if [ -e "$ziel" ]; then
     cmp -s -- "$quelle" "$ziel" && return 0
-    if [ -n "$I" ]; then
+    if [ -n "$I" ] && [ "$ERN_OK" != 1 ]; then
       echo "djk-start: test instance leaves the installed $text untouched (differs from $quelle); the kern reads the installed version" >&2
       return 0
     fi
@@ -467,6 +483,13 @@ if [ -f "$REZEPTE/MANIFEST.json" ]; then
     installiere "$quelle" "$BK_ORDNER/$g.json" "recipe graph $g into $BK_ORDNER"
   done < <(python3 -c 'import json,sys; [print(p["datei"][:-5]) for p in json.load(open(sys.argv[1]))["patches"]]' "$REZEPTE/MANIFEST.json" 2>/dev/null)
 fi
+
+# 2b4 The shipped Phoenix partial files (instruments/modular_dsp/phoenix/*.phx): the device synth-phoenix reads them from <graph folder>/samples, so
+# they are installed with the graph (same rule as 2b2). Without them the graph of 2b2 would not load on a studio that never ran djk-starter again.
+for f in "$DJK"/instruments/modular_dsp/phoenix/*.phx; do
+  [ -f "$f" ] || continue
+  installiere "$f" "$BK_ORDNER/samples/$(basename "$f")" "Phoenix sound $(basename "$f") into $BK_ORDNER/samples"
+done
 
 # 2c Shipped front panels (sidecar files of the graphs, format cypherdj-panel/2): copied into <graph folder>/panels, same rule as 2b2, so an updated
 # panel reaches the studio. The kern reads only top-level *.json of the graph folder, the subfolder is inert for it.
@@ -518,6 +541,23 @@ if [ ${#BELEGT[@]} -gt 0 ]; then
   printf 'djk-start: busy, nothing started:\n'  >&2
   printf '  - %s\n' "${BELEGT[@]}" >&2
   exit 4
+fi
+
+# 2e The generated impulse responses (space-*.f32; the cargo example erzeuge_probe makes them, djk-starter installs them, the repo does not ship them): a test
+# instance takes the ones the production graph folder holds (read only; the table asked WITHOUT instance and WITHOUT CYPHERDJ_BK_ORDNER) into its own
+# samples folder, same rule as 2b2 (absent only; with --geraete-erneuern differing ones too). Placed after the busy check: a refused start copies nothing. Without them station raum and fx-space fail with render_fehler. Nothing is written outside $BK_ORDNER/samples.
+if [ -n "$I" ]; then
+  PROD_SAMPLES=$(env -u CYPHERDJ_BK_ORDNER -u CYPHERDJ_INSTANZ PYTHONPATH="$DJK${PYTHONPATH:+:$PYTHONPATH}" PYTHONSAFEPATH=1 python3 -m ablage pfad geraete 2>/dev/null)
+  PROD_SAMPLES=${PROD_SAMPLES:+$PROD_SAMPLES/samples}
+  INST_STILL=1; INST_N=0; IR_DA=0
+  for f in "${PROD_SAMPLES:-/nonexistent}"/space-*.f32; do
+    [ -f "$f" ] || continue
+    IR_DA=$((IR_DA + 1))
+    installiere "$f" "$BK_ORDNER/samples/$(basename "$f")" "impulse response $(basename "$f") into $BK_ORDNER/samples"
+  done
+  INST_STILL=""
+  [ "$INST_N" -gt 0 ] && echo "djk-start: installed $INST_N impulse responses (space-*.f32) into $BK_ORDNER/samples"
+  [ "$IR_DA" = 0 ] && [ ! -e "$BK_ORDNER/samples/space-halle.f32" ] && echo "djk-start: no space-*.f32 impulse responses to copy (none in the production graph folder; run djk-starter): station raum will not render in this instance" >&2
 fi
 
 # 4 Ziele: die stumme Vorgabe-Senke wird angelegt, ein ausdrückliches Ziel muss da sein.
@@ -605,7 +645,7 @@ T0=$(date '+%Y-%m-%d %H:%M:%S')
 echo "djk-start: cypherdj$SFX, load $(cut -d' ' -f1-3 /proc/loadavg)"
 if [ "$PRUEF" = 1 ]; then
   echo "  test mode  ON: kern runs with --pruefmodus, so the page's hand (/test/hand) arrives; default until slice 35"
-  echo "             (hand_osc). MVP.md: not for the real set. Off with --ohne-pruefmodus (EMERGENCY.md §3)."
+  echo "             (hand_osc). Not for the real set. Off with --ohne-pruefmodus (EMERGENCY.md §3)."
 else
   echo "  kern runs without --pruefmodus (--ohne-pruefmodus): the page's faders and buttons do NOT reach the kern."
 fi

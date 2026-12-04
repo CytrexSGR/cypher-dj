@@ -410,3 +410,76 @@ percussion with a different swing amount only if you can hear why.
 **Check:** `spektrum`: the ride and hats keep above the kick's band. Listen for whether the swung hats agree with any shaker.
 
 **Pitfall:** A ride that rings through the whole bar. Shorten it or duck it.
+
+## R16: The tick layer that never breathes
+
+**When:** The human says it is exhausting or tiring, or that they cannot listen for long, usually a few minutes into a fast piece.
+
+**Play:** Find the continuous bright layer and take it OUT, not down. A 16th hat that runs from bar 1 to bar 8 with no gap, plus a
+ride on top of it, is the usual cause: at 174 BPM the 16ths alone are nearly twelve bright hits a second with no rest between them.
+
+```strudel
+// kit
+// bars: 1
+s("hh*16").velocity(0.4)
+```
+
+```strudel
+// kit
+// bars: 1
+s("[~ hh]*8").velocity(0.3)
+```
+
+The first block is the wall, the second is the same layer on the offbeats only.
+
+**Why it works:** Fatigue is not a level problem, so no fader cures it and the meter will not show it. What tires the ear is hits
+per second with no gap; halving the density and removing the second bright layer keeps the pulse and puts air back in. Measured on
+the master in one session: the air band fell about 5 dB with no fader touched, which was the evidence that the layer was the cause.
+
+**Vary:** Take the ride out first and keep the 16ths, then try the other way round, and let the human say which one it was: their
+answer tells you what they were actually hearing. Leave the layer out for one bar in eight. Once the density is right, a slow
+filter ride on the remaining layer gives back the motion the thinning cost.
+
+**Check:** `mischung {ziel: ...}` before and after: the `luft` band (above 6 kHz) should fall several dB (`baender` is only
+answered with a `ziel`). Count the bright hits per bar in the text and name the rate per second when you report: it is the
+measurement the human can hold against their ear.
+
+**Pitfall:** Pulling the hat fader down instead. The wall stays, only quieter, and the tiredness stays with it.
+
+## R17: A percussion layer that is not monotonous
+
+**When:** The human says the percussion has gone monotonous, usually a few minutes after a conga or a shaker has been playing.
+
+**Play:** Two drums, a changing figure and a hole. The example is four bars of a high and a low tone; carry the idea over sixteen
+bars in the piece (eight bars is short enough that the ear learns it as a loop, sixteen is long enough not to repeat inside a
+phrase).
+
+```strudel
+// key: C:minor
+// bars: 4
+// pitched percussion, two tones: high g4 and low c4
+note(cat(
+  "~ ~ g4 ~ ~ ~ ~ ~ ~ ~ c4 ~ ~ ~ ~ ~",
+  "~ ~ g4 ~ ~ ~ c4 ~ ~ ~ c4 ~ ~ ~ c4 ~",
+  "c4 ~ c4 ~ ~ g4 c4 ~ ~ ~ c4 ~ g4 ~ c4 ~",
+  "~ ~ g4 ~ ~ ~ c4 ~ ~ ~ ~ ~ ~ ~ ~ ~"
+)).gain(0.7)
+```
+
+**Why it works:** monotony has **two** sources, and adding hits only answers one of them. A layer playing **one pitch** on a **fixed
+grid** is monotonous however many hits arrive: the ear stops hearing a rhythm and starts hearing a pulse. Three things fix it, in
+this order:
+
+1. **A second pitch.** A high drum and a low drum turn a pulse into a figure. This is the step that actually cures it.
+2. **A changing figure, not a growing one.** A build that adds one hit per bar is still the same figure. Change the *placement*:
+   shift a hit, drop a hit, let the accent move to another step.
+3. **A hole.** Eight bars of percussion and then a silent bar, or a bar with one hit, makes the return of the full figure an event.
+   Without the hole there is nothing to return from.
+
+**Vary:** Move the hole to bar 5 instead of bar 8. Rotate which of the two pitches carries the syncopation every eight bars. Add a
+third drum once two work; a conga set has three or four.
+
+**Check:** `pegel` on the percussion track: with two pitches the maximum stays about the same but the **median** rises, because more
+of the time is filled. Listen for whether you could hum the figure; if you cannot, it is still a pulse.
+
+**Pitfall:** answering "monotonous" with more notes at the same pitch. That is louder monotony.

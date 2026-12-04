@@ -4,6 +4,7 @@ import { $, $$, BUCHSTABE, LADE_DECKS, klasseLaden, melde, postJson, zustand } f
 import { stoebernLaden, stz } from './browse_table.js';
 import { ladeBaum, markiereTyp, schliesseListenMenue, zeigeDetail } from './browse_detail.js';
 import { fmtZeit, ladeBestand, laden } from './deck_view.js';
+import { bestaetige } from './dock/bestaetigen.js';
 import { zeigePlaetzeSpaeter } from './slots_view.js';
 import { merkeBenutzt } from './usage.js';
 import { zaehlText } from './format_text.js';
@@ -282,7 +283,7 @@ export function bindeSets() {
   });
   $('#set-loeschen').addEventListener('click', async () => {
     const slug = $('#set-wahl').value;
-    if (!slug || !confirm(`Move set “${$('#set-wahl').selectedOptions[0].textContent}” to the trash?`)) return;
+    if (!slug || !(await bestaetige(`Move set “${$('#set-wahl').selectedOptions[0].textContent}” to the trash?`, { ok: 'MOVE' }))) return;
     const r = await postJson(`/sammlungen/${encodeURIComponent(slug)}/loeschen`, {});
     if (!r.ok) return melde(`Delete set: ${r.j.fehler}`, true);
     setzeAktivesSet(''); ladeSetListe();

@@ -21,10 +21,26 @@ export interface KatalogJobOptionen {
   analyseMax?: number;
   /** The storage folder `importe` (browser plan 1): the one source the page registers by itself; `leer` ignores it. */
   importeOrdner?: () => string;
-  /** Test seam: starts the builder command (args after `python -m bibliothek`); the default runs the real one and lowers its priority to `nice`. */
-  befehl?: (args: string[], nice: number) => ChildProcess;
+  /** Test seam: starts the builder command (args after `python -m bibliothek`, or after `python -m mediathek` when `art` is 'mediathek'); the default runs the real one and lowers its priority to `nice`. */
+  befehl?: (args: string[], nice: number, art?: 'bibliothek' | 'mediathek') => ChildProcess;
   /** Plan 7 task 12: called once when a run is over and its LAST build succeeded (after the analysis follow-up build when there was one). */
   nachLetztemBau?: () => void;
+  /** A catalogue built by cypher-mediathek (`zeige` says foreign) is never touched by the bibliothek builder. When it is set and the catalogue is
+   *  foreign, a build is `python -m mediathek scan --nur <importe>` (readers dateiname and tag, catalogue rebuilt) and `katalog --wenn-alt` of that project
+   *  instead; same debounce, same single child, same `letzter_bau`. Not set: a foreign catalogue stays refused (exit 3). */
+  fremdBau?: FremdBau;
+  /** Failures of the mediathek build, one object each (the page server passes its log). */
+  log?: (e: object) => void;
+}
+export interface FremdBau {
+  /** The python of the cypher-mediathek checkout (its venv) and its folder as the working directory. */
+  python: string;
+  cwd: string;
+  /** The mediathek the studio reads (`--db`), and the root to scan: the folder `importe`, exactly as quellen.toml names it. */
+  db: string;
+  wurzel: () => string;
+  /** Wall-clock limit of one mediathek command (default 15 min). */
+  fristMs?: number;
 }
 /** What `zeige --json` says, as far as this job reads it. */
 export interface Zeige {
@@ -47,6 +63,7 @@ const ENTPRELL_STANDARD_MS = 3000;
 const SCHLIESS_FRIST_MS = 2000;
 const ZEIGE_FRIST_MS = 20_000;
 const ZEIGE_ALTER_MS = 10_000;
+const FREMD_FRIST_MS = 900_000;
 const MIDI_HINWEIS = 'only MIDI files so far, no audio to catalogue';
 export const BAU_ARGS = ['bauen', '--fortschritt-json', '--midi-liste'];
 
@@ -75,9 +92,11 @@ export class KatalogJob {
   /** The child of the running build (tests read its priority). */
   pid(): number | undefined { return this.kind?.pid; }
 
-  private starteKind(args: string[], nice: number): ChildProcess {
-    if (this.o.befehl) return this.o.befehl(args, nice);
-    const k = spawn(this.o.python, ['-m', 'bibliothek', ...args], { cwd: this.o.cwd, env: this.env, stdio: ['ignore', 'pipe', 'pipe'] });
+  private starteKind(args: string[], nice: number, art: 'bibliothek' | 'mediathek' = 'bibliothek'): ChildProcess {
+    if (this.o.befehl) return this.o.befehl(args, nice, art);
+    const f = art === 'mediathek' ? this.o.fremdBau : undefined;
+    const k = f ? spawn(f.python, ['-m', 'mediathek', ...args], { cwd: f.cwd, env: this.env, stdio: ['ignore', 'pipe', 'pipe'] })
+      : spawn(this.o.python, ['-m', 'bibliothek', ...args], { cwd: this.o.cwd, env: this.env, stdio: ['ignore', 'pipe', 'pipe'] });
     try { if (k.pid !== undefined) os.setPriority(k.pid, nice); } catch { /* the priority is a courtesy */ }
     return k;
   }
@@ -131,13 +150,13 @@ export class KatalogJob {
   ruht(): Promise<void> { return this.laeuft ? new Promise((ok) => { this.fertigWarten.push(ok); }) : Promise.resolve(); }
 
   /** Runs one builder command as the one child; progress lines move phase/fertig/gesamt, the last plain stderr line is the candidate reason. */
-  private kindLaufen(args: string[], nice: number, fristMs?: number): Promise<{ rc: number; grund?: string; letzteStdout: string }> {
+  private kindLaufen(args: string[], nice: number, fristMs?: number, art: 'bibliothek' | 'mediathek' = 'bibliothek'): Promise<{ rc: number; grund?: string; letzteStdout: string }> {
     return new Promise((fertig) => {
       let k: ChildProcess;
       let plain = '', letzteStdout = '';
       let frist: NodeJS.Timeout | null = null, abgelaufen = false;
       const ende = (rc: number, grund?: string): void => { if (frist) clearTimeout(frist); this.kind = null; fertig({ rc, ...(grund ? { grund } : {}), letzteStdout }); };
-      try { k = this.starteKind(args, nice); } catch (e) { return ende(-1, `the build could not be started: ${(e as Error).message}`); }
+      try { k = this.starteKind(args, nice, art); } catch (e) { return ende(-1, `the build could not be started: ${(e as Error).message}`); }
       this.kind = k;
       if (fristMs !== undefined) frist = setTimeout(() => { abgelaufen = true; try { k.kill('SIGKILL'); } catch { /* gone */ } }, fristMs);
       let fehlRest = '', ausRest = '';
@@ -174,10 +193,26 @@ export class KatalogJob {
   /** One build; sets `letzter_bau` and returns its exit code. */
   private async bau(): Promise<number> {
     this.phase = 'scan'; this.fertig = 0; this.gesamt = null;
+    if (this.o.fremdBau && (await this.zeige(true))?.zustand === 'foreign') return this.mediathekBau(this.o.fremdBau);
     const r = await this.kindLaufen(BAU_ARGS, 10);
     let dateien = 0;
     if (r.rc === 0) { try { dateien = Number((JSON.parse(r.letzteStdout) as { dateien?: unknown }).dateien) || 0; } catch { /* no summary line */ } }
     this.letzter = { zeit: new Date().toISOString(), dateien, rc: r.rc, ...(r.grund ? { grund: r.grund } : {}) };
+    return r.rc;
+  }
+
+  /** A build of a catalogue that cypher-mediathek owns: scan the importe root (the scan reads the new files and rebuilds the catalogue file itself), then
+   *  `katalog --wenn-alt` as the safety net. A failure is logged and lands in `letzter_bau`; it never reaches the import answer (the hook runs after it). */
+  private async mediathekBau(f: FremdBau): Promise<number> {
+    const frist = f.fristMs ?? FREMD_FRIST_MS;
+    let r = await this.kindLaufen(['--db', f.db, 'scan', '--nur', f.wurzel()], 10, frist, 'mediathek');
+    let dateien = 0;
+    if (r.rc === 0) {
+      try { dateien = Object.values((JSON.parse(r.letzteStdout) as { katalog?: Record<string, number> }).katalog ?? {}).reduce((a, b) => a + (Number(b) || 0), 0); } catch { /* no summary line */ }
+      if (!this.zu) { this.phase = 'schreiben'; r = await this.kindLaufen(['--db', f.db, 'katalog', '--wenn-alt'], 10, frist, 'mediathek'); }
+    }
+    this.letzter = { zeit: new Date().toISOString(), dateien: r.rc === 0 ? dateien : 0, rc: r.rc, ...(r.grund ? { grund: r.grund } : {}) };
+    if (r.rc !== 0) { try { this.o.log?.({ typ: 'katalog_fremd_bau_fehler', rc: r.rc, grund: r.grund ?? 'the mediathek build failed' }); } catch { /* a log is a courtesy */ } }
     return r.rc;
   }
 

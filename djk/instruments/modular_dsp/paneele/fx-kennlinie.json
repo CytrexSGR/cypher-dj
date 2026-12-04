@@ -1,0 +1,102 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-kennlinie"
+ },
+ "title": "Cypher Kennlinie",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "kurve",
+    "zeit",
+    "grenzen"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "kurve",
+   "title": "CURVE",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "funktion",
+     "type": "knob",
+     "label": "Function",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    },
+    {
+     "id": "schwelle",
+     "type": "knob",
+     "label": "Threshold",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "zeit",
+   "title": "TIME",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "attack",
+     "type": "knob",
+     "label": "Attack",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "release",
+     "type": "knob",
+     "label": "Release",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "ms",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "grenzen",
+   "title": "LIMITS",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "daempf_max",
+     "type": "knob",
+     "label": "Atten limit",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "gain_max",
+     "type": "knob",
+     "label": "Gain limit",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

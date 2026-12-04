@@ -9,11 +9,14 @@ import { schreibeMuster } from '../../generator/src/pattern_storage.mjs';
 import { leseMusterStand } from '../../generator/src/pattern_state.mjs';
 
 belegeTestInstanz();
+process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = '30000';   // the 2 s wall-clock check child loses on a starved core; the cap only bounds a hang
 const T = { timeout: 60000 };
 const CYPHER = { 'x-djk-quelle': 'cypher' };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
-const bis = async (f, ms = 4000) => { for (let i = 0; i < ms / 20 && !(await f()); i++) await warte(20); return f(); };
+// cap only bounds a real hang; the expected path returns as soon as the condition holds
+const bis = async (f, ms = 30000) => { for (let i = 0; i < ms / 20 && !(await f()); i++) await warte(20); return f(); };
 const get = async (s, p) => (await fetch(`${s.url}${p}`)).json();
+const erwarte = async (f, soll, was) => { let ist; await bis(async () => { ist = await f(); return ist === soll; }); assert.equal(ist, soll, was); };
 const bezLage = async (s, strom) => (await get(s, '/lage')).studio.stroeme.find((x) => x.strom === strom)?.bezeichnung;
 
 async function aufbau(t, n) {
@@ -27,14 +30,14 @@ test('POST /strudel with bezeichnung shows in /lage and GET /strudel; silence cl
   const s = await aufbau(t, 20);
   let r = await s.post('/strudel', { strom: 1, text: 's("bd*4")', bezeichnung: 'kick + hats' });
   assert.equal(r.code, 200, JSON.stringify(r.j));
-  assert.equal(await bezLage(s, 1), 'kick + hats');
-  assert.equal((await get(s, '/strudel?strom=1')).bezeichnung, 'kick + hats');
+  await erwarte(() => bezLage(s, 1), 'kick + hats', 'lage label');
+  await erwarte(async () => (await get(s, '/strudel?strom=1')).bezeichnung, 'kick + hats', 'strudel label');
   r = await s.post('/strudel', { strom: 1, text: 's("bd*2")' });   // no label: clears
   assert.equal(r.code, 200, JSON.stringify(r.j));
-  assert.equal(await bezLage(s, 1), null);
+  await erwarte(() => bezLage(s, 1), null, 'label cleared');
   await s.post('/strudel', { strom: 1, text: 's("bd*4")', bezeichnung: 'again' });
   assert.equal((await s.post('/strudel', { strom: 1, text: 'silence' })).code, 200);
-  assert.equal((await get(s, '/strudel?strom=1')).bezeichnung, null);
+  await erwarte(async () => (await get(s, '/strudel?strom=1')).bezeichnung, null, 'silence clears label');
 });
 
 test('61 characters or a non-string is 400 and writes nothing', T, async (t) => {
@@ -44,7 +47,7 @@ test('61 characters or a non-string is 400 and writes nothing', T, async (t) => 
     const r = await s.post('/strudel', { strom: 1, text: 's("bd*8")', bezeichnung });
     assert.equal(r.code, 400, JSON.stringify([bezeichnung, r.j]));
   }
-  assert.equal((await get(s, '/strudel?strom=1')).text, 's("bd*4")');
+  await erwarte(async () => (await get(s, '/strudel?strom=1')).text, 's("bd*4")', 'refused writes leave the pattern');
   assert.equal((await s.post('/strudel', { strom: 1, text: 's("bd*8")', bezeichnung: 'x'.repeat(60) })).code, 200);
 });
 
@@ -55,7 +58,7 @@ test('a spur strom move with bezeichnung labels the stream when its pattern is w
   assert.equal(r.code, 200, JSON.stringify(r.j));
   s.o.kern.uhr = { beat: 38, bpm: 128, mono_ns: 0 };   // anchor bar 10 = beat 36, move at bar 11 = beat 40, written from beat 38
   assert.ok(await bis(() => s.log.some((z) => z.typ === 'spur_muster')), 'timer fired');
-  assert.equal(await bezLage(s, 2), 'sub bass');
+  await erwarte(() => bezLage(s, 2), 'sub bass', 'spur label');
 });
 
 test('pruefeSpur: label only on strom entries, string 1..60', () => {
@@ -97,5 +100,5 @@ test('A2: a control character in bezeichnung is 400 and the server still answers
   const sp = await s.post('/spur', { spur: { name: 'bz2', fahrten: [{ ziel: 'strom:2', ab_takt: 2, muster: 'note("c2")', bezeichnung: 'a\u0000b' }] }, anker_takt: 10 }, CYPHER);
   assert.equal(sp.code, 400, JSON.stringify(sp.j));
   assert.equal((await s.post('/strudel', { strom: 1, text: 's("bd*4")', bezeichnung: 'fine' })).code, 200);
-  assert.equal(await bezLage(s, 1), 'fine');
+  await erwarte(() => bezLage(s, 1), 'fine', 'label after refused ones');
 });

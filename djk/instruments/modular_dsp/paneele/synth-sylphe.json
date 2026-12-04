@@ -1,0 +1,463 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "synth-sylphe"
+ },
+ "title": "Sylphe",
+ "akzent": "gruen",
+ "pages": [
+  {
+   "id": "main",
+   "title": "Sylphe",
+   "all": true
+  }
+ ],
+ "layout": {
+  "rows": [
+   [
+    "source",
+    "position",
+    "grain"
+   ],
+   [
+    "density",
+    "pitch",
+    "spray"
+   ],
+   [
+    "window",
+    "envelope"
+   ],
+   [
+    "filter",
+    "output"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "source",
+   "title": "SOURCE",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c1",
+     "type": "selector",
+     "label": "Source",
+     "bind": {
+      "param": "k1"
+     },
+     "options": [
+      "File",
+      "Vowels",
+      "Noise"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c2",
+     "type": "selector",
+     "label": "Freeze",
+     "bind": {
+      "param": "k2"
+     },
+     "options": [
+      "Off",
+      "On"
+     ],
+     "default": 0
+    },
+    {
+     "id": "t_src",
+     "type": "label",
+     "span": 2,
+     "text": "File: the sample of the device. Vowels: the wavetable. Freeze holds the position."
+    }
+   ]
+  },
+  {
+   "id": "position",
+   "title": "POSITION",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c3",
+     "type": "knob",
+     "label": "Position",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.3
+    },
+    {
+     "id": "c4",
+     "type": "knob",
+     "label": "Scan Depth",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "percent",
+     "default": 0.25
+    },
+    {
+     "id": "c5",
+     "type": "knob",
+     "label": "Scan Rate",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "raw",
+     "default": 0.435756,
+     "unit": "Hz"
+    },
+    {
+     "id": "c24",
+     "type": "knob",
+     "label": "Env > Position",
+     "bind": {
+      "param": "k24"
+     },
+     "format": "percent",
+     "default": 0.6
+    }
+   ]
+  },
+  {
+   "id": "grain",
+   "title": "GRAIN",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c6",
+     "type": "knob",
+     "label": "Grain Size",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "raw",
+     "default": 0.451545,
+     "unit": "ms"
+    }
+   ]
+  },
+  {
+   "id": "density",
+   "title": "DENSITY",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c8",
+     "type": "knob",
+     "label": "Density",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "raw",
+     "default": 0.435659,
+     "unit": "/s"
+    },
+    {
+     "id": "c9",
+     "type": "knob",
+     "label": "Env > Density",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "x"
+    },
+    {
+     "id": "t_dens",
+     "type": "label",
+     "span": 2,
+     "text": "At most 128 grains sound in all; the playing voices share them."
+    }
+   ]
+  },
+  {
+   "id": "pitch",
+   "title": "PITCH",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c10",
+     "type": "knob",
+     "label": "Coarse",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st"
+    },
+    {
+     "id": "c11",
+     "type": "knob",
+     "label": "Fine",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "ct"
+    },
+    {
+     "id": "c12",
+     "type": "knob",
+     "label": "Vibrato",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "ct"
+    }
+   ]
+  },
+  {
+   "id": "spray",
+   "title": "SPRAY / JITTER",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c13",
+     "type": "knob",
+     "label": "Position Jitter",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "percent",
+     "default": 0.05
+    },
+    {
+     "id": "c14",
+     "type": "knob",
+     "label": "Pitch Jitter",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "ct"
+    },
+    {
+     "id": "c15",
+     "type": "knob",
+     "label": "Pan Spread",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c16",
+     "type": "knob",
+     "label": "Interval Jitter",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "window",
+   "title": "WINDOW",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c17",
+     "type": "selector",
+     "label": "Shape",
+     "bind": {
+      "param": "k17"
+     },
+     "options": [
+      "Tukey",
+      "Trapezoid",
+      "Cosine"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c7",
+     "type": "knob",
+     "label": "Edge",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.7
+    },
+    {
+     "id": "t_win",
+     "type": "label",
+     "span": 2,
+     "text": "Tukey and Cosine round the grain; Trapezoid has straight edges."
+    }
+   ]
+  },
+  {
+   "id": "envelope",
+   "title": "ENVELOPE",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c18",
+     "type": "knob",
+     "label": "Attack",
+     "bind": {
+      "param": "k18"
+     },
+     "format": "raw",
+     "default": 0.669679,
+     "unit": "s"
+    },
+    {
+     "id": "c19",
+     "type": "knob",
+     "label": "Decay",
+     "bind": {
+      "param": "k19"
+     },
+     "format": "raw",
+     "default": 0.629488,
+     "unit": "s"
+    },
+    {
+     "id": "c20",
+     "type": "knob",
+     "label": "Sustain",
+     "bind": {
+      "param": "k20"
+     },
+     "format": "percent",
+     "default": 0.35
+    },
+    {
+     "id": "c21",
+     "type": "knob",
+     "label": "Release",
+     "bind": {
+      "param": "k21"
+     },
+     "format": "raw",
+     "default": 0.481535,
+     "unit": "s"
+    },
+    {
+     "id": "c22",
+     "type": "knob",
+     "label": "ModEnv Decay",
+     "bind": {
+      "param": "k22"
+     },
+     "format": "raw",
+     "default": 0.547291,
+     "unit": "s"
+    },
+    {
+     "id": "c23",
+     "type": "knob",
+     "label": "ModEnv Sustain",
+     "bind": {
+      "param": "k23"
+     },
+     "format": "percent",
+     "default": 0.2
+    }
+   ]
+  },
+  {
+   "id": "filter",
+   "title": "FILTER",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c25",
+     "type": "knob",
+     "label": "Cutoff",
+     "bind": {
+      "param": "k25"
+     },
+     "format": "hz",
+     "default": 0.477713
+    },
+    {
+     "id": "c26",
+     "type": "knob",
+     "label": "Resonance",
+     "bind": {
+      "param": "k26"
+     },
+     "format": "percent",
+     "default": 0.1
+    },
+    {
+     "id": "c27",
+     "type": "knob",
+     "label": "Filter Env",
+     "bind": {
+      "param": "k27"
+     },
+     "format": "raw",
+     "default": 0.7,
+     "unit": "st"
+    },
+    {
+     "id": "c28",
+     "type": "knob",
+     "label": "Filter Key",
+     "bind": {
+      "param": "k28"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "x"
+    }
+   ]
+  },
+  {
+   "id": "output",
+   "title": "OUTPUT",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c29",
+     "type": "knob",
+     "label": "Volume",
+     "bind": {
+      "param": "k29"
+     },
+     "format": "percent",
+     "default": 0.25
+    },
+    {
+     "id": "c30",
+     "type": "knob",
+     "label": "Vel Sens",
+     "bind": {
+      "param": "k30"
+     },
+     "format": "percent",
+     "default": 0.0
+    }
+   ]
+  }
+ ]
+}

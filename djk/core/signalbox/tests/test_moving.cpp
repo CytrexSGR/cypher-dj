@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -60,7 +61,8 @@ std::vector<Soll> projekt_oeffnen() {
 
 FALL(projekt_oeffnen_144_regler_alle_mit_verlauf) {
   SimUhr uhr(128.0);
-  Stellwerk sw(uhr);
+  const auto sw_heap = std::make_unique<Stellwerk>(uhr);   // heap: sizeof(Stellwerk) is above the 8 MB default stack
+  Stellwerk& sw = *sw_heap;
   std::printf("  sizeof(Stellwerk) = %zu, MAX_BEWEGT = %d\n", sizeof(Stellwerk), MAX_BEWEGT);
   const std::vector<Soll> soll = projekt_oeffnen();
   PRUEFE_GLEICH(soll.size(), 144);
@@ -89,7 +91,8 @@ FALL(projekt_oeffnen_144_regler_alle_mit_verlauf) {
 // genau dann, wenn der Deckel gerissen ist (erwartet_voll > 0).
 static void teile_plus_griff(int n_teile, int64_t erwartet_voll) {
   SimUhr uhr(128.0);
-  Stellwerk sw(uhr);
+  const auto sw_heap = std::make_unique<Stellwerk>(uhr);   // heap: sizeof(Stellwerk) is above the 8 MB default stack
+  Stellwerk& sw = *sw_heap;
   const ReglerTabelle& t = sw.tabelle();
   std::vector<Soll> soll;
   int extra = -1;
@@ -132,7 +135,8 @@ FALL(deckel_255_teile_plus_ein_griff_verliert_nichts) { teile_plus_griff(MAX_TEI
 
 FALL(projekt_oeffnen_mit_gruppen_177_regler_alle_mit_verlauf) {
   SimUhr uhr(128.0);
-  Stellwerk sw(uhr);
+  const auto sw_heap = std::make_unique<Stellwerk>(uhr);   // heap: sizeof(Stellwerk) is above the 8 MB default stack
+  Stellwerk& sw = *sw_heap;
   std::vector<Soll> soll = projekt_oeffnen();
   for (int n = 1; n <= GRP_REGLER_GRUPPEN; ++n) {
     char p[32];
@@ -227,7 +231,8 @@ FALL(maximalprojekt_hat_381_regler) {
 // reaches slot_fuer, so bewegt_voll stays 0 (sort_in.cpp:64-66 sits before core.cpp:240-242).
 FALL(oeffnen_in_einem_zug_laeuft_ueber_max_teile) {
   SimUhr uhr(128.0);
-  Stellwerk sw(uhr);
+  const auto sw_heap = std::make_unique<Stellwerk>(uhr);   // heap: sizeof(Stellwerk) is above the 8 MB default stack
+  Stellwerk& sw = *sw_heap;
   const std::vector<Soll> soll = maximalprojekt_oeffnen();
   sw.prozess(0, 256);
   int64_t id = 100;
@@ -241,7 +246,8 @@ FALL(oeffnen_in_einem_zug_laeuft_ueber_max_teile) {
 // the fix: packets of at most 100, waiting for the end status of each packet (plan P11)
 FALL(oeffnen_in_paketen_zu_100_mit_endstatus_laeuft_nicht_ueber) {
   SimUhr uhr(128.0);
-  Stellwerk sw(uhr);
+  const auto sw_heap = std::make_unique<Stellwerk>(uhr);   // heap: sizeof(Stellwerk) is above the 8 MB default stack
+  Stellwerk& sw = *sw_heap;
   const std::vector<Soll> soll = maximalprojekt_oeffnen();
   sw.prozess(0, 256);
   int64_t id = 100;
@@ -261,7 +267,8 @@ FALL(oeffnen_in_paketen_zu_100_mit_endstatus_laeuft_nicht_ueber) {
 // negative control for "wait for the end status": a packet of 300 (over the ceiling) is rejected in part although the wait is for the end
 FALL(paket_zu_300_laeuft_ueber_auch_mit_endstatus) {
   SimUhr uhr(128.0);
-  Stellwerk sw(uhr);
+  const auto sw_heap = std::make_unique<Stellwerk>(uhr);   // heap: sizeof(Stellwerk) is above the 8 MB default stack
+  Stellwerk& sw = *sw_heap;
   const std::vector<Soll> soll = maximalprojekt_oeffnen();
   sw.prozess(0, 256);
   int64_t id = 100;
@@ -273,7 +280,8 @@ FALL(paket_zu_300_laeuft_ueber_auch_mit_endstatus) {
 // refused (teile_voll 1); after their end status the same Teil is accepted. This is why the wait must be for the end status.
 FALL(teil_haelt_seinen_platz_ueber_status_2_bis_3) {
   SimUhr uhr(128.0);
-  Stellwerk sw(uhr);
+  const auto sw_heap = std::make_unique<Stellwerk>(uhr);   // heap: sizeof(Stellwerk) is above the 8 MB default stack
+  Stellwerk& sw = *sw_heap;
   const ReglerTabelle& t = sw.tabelle();
   std::vector<Soll> soll;
   std::string extra;

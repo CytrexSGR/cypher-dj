@@ -1,0 +1,236 @@
+# Reference index
+
+This page is a list. It has one row for every feature that belongs to release 1.0. Each row says what the feature is,
+where you find it in the program, and which document describes it. If there is no document yet, the row says "not
+documented yet". Features that are marked as labs are not part of the 1.0 promise. They are not in the tables of the
+groups below; the last section, [Labs](#labs-not-part-of-the-10-promise), names the ones that have a control in the page
+or an agent tool, and the [Labs](features.md#labs) section of the feature list is the full list.
+
+How to read the "Where" column:
+
+- A name in capitals in code format (`PLAY`, `LIBRARY`) is the label on the button, tab or field in the page.
+- A name in the top bar means the row of buttons at the top of the page: `DJ`, `STUDIO`, `PRODUCTION`, `GRAPH`. (`TRACKER` is also there; it is labs, see the last section.)
+- `BROWSER` in the top bar opens a drawer with the sections `THIS PROJECT`, `PROJECTS`, `LIBRARY`,
+  `INSTRUMENTS AND EFFECTS`, `PRESETS` and `KITS`. (`COLLECTIONS` is also there; it is labs.)
+- The bottom panel of the DJ view has the tabs `LIBRARY`, `EFFECTS`, `INSTRUMENTS`, `PRESETS` and `CONTROLLERS ↗`.
+- A command in code format is typed in a terminal. A name such as `proj_neu` is a tool of the agent (see the last group).
+
+If you are new, read [First steps](first-steps.md) first. The longer chapters are the journeys:
+[Journey 0](journeys/j0-own-sounds.md), [Journey 1](journeys/j1-dj.md), [Journey 2](journeys/j2-live-set.md),
+[Journey 3](journeys/j3-production.md), [Journey 4](journeys/j4-sound-design.md) and
+[Journey 5](journeys/j5-agent.md). The feature list is [features](features.md).
+
+## DJ decks and library
+
+![DJ view with four places around one mixer](screens/dj-view.png)
+
+| Item | Where in the app | Document |
+|---|---|---|
+| Four track decks: load, start on the bar in sync with the master, stop | `DJ` view; set a place to `TRACK` (place N is deck N); `PLAY`, `SYNC`, `CUE` on the deck; `LOAD A` and `LOAD B` in the library | [Journey 1](journeys/j1-dj.md), sections "2. Load, record, play" and "3. Bring in the second deck"; [features](features.md), "What it does", Play |
+| Key lock on decks | `KEY` button next to the `BPM` field in the top bar (for all decks and loop decks) | [Journey 1](journeys/j1-dj.md), section "2. Load, record, play"; [features](features.md), "What it does", Play |
+| Decks follow the master tempo, master tempo ramps | `BPM` field in the top bar (type a value and press Enter; the `−` and `+` buttons step by 1 BPM); `SYNC` on a deck | [Journey 1](journeys/j1-dj.md), section "3. Bring in the second deck"; [features](features.md), "What it does", Play (live master tempo) |
+| Beat grid (detected, shown, editable) | Beat grid row of a deck: `◀` and `▶` move the grid, `SET` makes the beat under the playhead bar 1, `FIX` keeps the grid for this track; `PREPARE` in the Status column of the library finds the grid | [Journey 1](journeys/j1-dj.md), section "1. Find the tracks"; [features](features.md), "More in the box", Grid by hand |
+| Hotcues 1 to 8 (shot and loop cues), deck loops 1 to 64 beats, jumps | Pads `Cue 1–8` under the waveform; `SHOT` and `LOOP` below the pads choose what the next empty pad stores; the trash button, then a pad, deletes a cue; `LOOP` with the length buttons `1 2 4 8 16 32 64` | [Journey 1](journeys/j1-dj.md), section "6. Cues, loops, jumps and scrub"; [first steps](first-steps.md), section "3. DJ: two tracks, play, sync, mix, a loop, stems" |
+| Scrub and waveform with phase kept | Drag the waveform of a deck | [Journey 1](journeys/j1-dj.md), section "6. Cues, loops, jumps and scrub" |
+| Pre-listen on headphones | `PFL` on a channel strip; `PHONES` button in the top bar with the knobs `MIX` and `LEVEL` | [Journey 1](journeys/j1-dj.md), section "7. Listen on the headphones"; [features](features.md), "Measure before it is loud" |
+| Spectrum analyser and level meters | `SPECTRUM` in the bottom panel (a selector picks one channel or the master); meters on the channel strips | [features](features.md), "What it does", Play (spectrum analyser of 29 bands) |
+| The four DJ places, each showing one kind of module | Header of each place: `EMPTY`, `TRACK`, `STRUDEL`, `SEQ`, `LOOPS`, `MACHINE` (the type `STEMS` is labs) | [Journey 2](journeys/j2-live-set.md), section "2. Fill the containers"; [features](features.md), "What it does", Play (a DJ view with four places) |
+| Containers A to D as the console unit | The four channel strips A, B, C and D around the master column; their faders belong to the four places | [Journey 2](journeys/j2-live-set.md), sections "1. Open the live set" and "4. Play"; [features](features.md), "What it does", Play |
+| Library browser: search, browse tracks, loops, one-shots, patterns | Bottom panel tab `LIBRARY` with the tabs `TRACKS`, `LOOPS` and `BROWSE` (the tabs `SETS` and `MODULES` are labs); the search field `Search title or key`; in the `BROWSER` drawer the tabs `TRACKS`, `LOOPS`, `ONE-SHOTS`, `MIDI` and `PATTERNS` | [Journey 0](journeys/j0-own-sounds.md), sections "2. Wait for the catalogue" and "4. Find the kick"; [Journey 1](journeys/j1-dj.md), section "1. Find the tracks"; screenshot `screens/library-browser.png` |
+| Workshop: analyse and render a track so it can be loaded | `PREPARE` in the Status column of a track (turns to `READY`); `PREPARE` per track is the 1.0 route (`PREPARE ALL` in the `SETS` tab is labs) | [Journey 1](journeys/j1-dj.md), section "1. Find the tracks"; [features](features.md), "What it does", Prepare; [INSTALL](../INSTALL.md), section "7. The workshop (optional, for preparing your own tracks)" |
+| Media library over several disks | `BROWSER` drawer, section `LIBRARY`: `ADD FOLDER` opens the dialog `Choose a folder` with Home and every mounted disk | [Journey 0](journeys/j0-own-sounds.md), section "1. Point the app at your folder"; [INSTALL](../INSTALL.md), section "10. Your own folders (optional)" |
+| Master clock with bar and beat counter | Top bar: `BAR`, four beat dots, `PHRASE` | [features](features.md), "What it does", Play (one clock) |
+| Import into the library: drop files, pick a folder, import by path | `BROWSER` drawer, section `LIBRARY`: `ADD FOLDER`, `IMPORT`, `RESCAN`; drop audio files on the panel (a dropped folder is refused) | [Journey 0](journeys/j0-own-sounds.md), sections "1. Point the app at your folder" and "3. Add one more file". Import by path: not documented yet |
+| REC MIX: record the DJ mix and the live set to a WAV file | `REC MIX` in the top bar (it shows a red dot and a clock while it runs; the file name is shown after the stop) | [Journey 1](journeys/j1-dj.md), section "2. Load, record, play"; [Journey 2](journeys/j2-live-set.md), sections "4. Play" and "5. Stop and keep the recording" |
+
+## Mixer and FX
+
+| Item | Where in the app | Document |
+|---|---|---|
+| Channel strip: fader, trim, 3-band EQ with kills, filter | Each channel strip in the `DJ` view: `GAIN`, `HIGH`, `MID` and `LOW` with a `K` kill button each, `FILTER`, the channel fader, and the switch `A`, `THRU`, `B` for the crossfader | [Journey 1](journeys/j1-dj.md), section "4. Swap the basses"; [features](features.md), "What it does", Play |
+| Colour FX per channel | The `FILTER` knob of each channel strip is its colour knob; the buttons under `COLOR` in the middle column pick what it does: `FILTER`, `SPACE`, `DUB ECHO`, `SWEEP`, `NOISE`, `CRUSH`, with the knob `PARAMETER` | [features](features.md), "What it does", Play (sound color FX) |
+| Beat FX units 1 and 2 with eight types | Top bar: `FX1` and `FX2` with the type button (`ECHO` and the others, click for the next), the beat length buttons `◀` and `▶`, and `ON`; the keys `1` and `2` on a channel strip assign the channel | [Journey 1](journeys/j1-dj.md), section "5. Take deck A out, play with FX"; [features](features.md), "What it does", Play |
+| Channel compressor | Bottom panel tab `EFFECTS`: the `COMP` stage of each channel | [Journey 1](journeys/j1-dj.md), section "8. Compressor and reverb"; [features](features.md), "What it does", Play |
+| Channel and master limiter | Bottom panel tab `EFFECTS`: `LIMITER` in the `MASTER` strip | [features](features.md), "More in the box", Effects section |
+| Reverb pool (Hall) shared by the strips | Beat FX type `REVERB`; the `HALL` send in the channel strip of a loop track | [Journey 1](journeys/j1-dj.md), section "8. Compressor and reverb"; [features](features.md), "Own instruments and effects", Cypher Hall |
+| Output routing and headphone mixing | `PHONES` button in the top bar with `MIX` and `LEVEL`; `PFL` on the strips; `OUT` indicator for the digital output | [Journey 1](journeys/j1-dj.md), section "7. Listen on the headphones"; [features](features.md), "More in the box", Mixer details |
+| FX wiring (which channel feeds which FX) | Keys `1` and `2` on each channel strip; `ROUTING` in the Beat FX group switches between `POST FADER` and `INSERT` | [features](features.md), "More in the box", Mixer details. A step-by-step text for the keys: not documented yet |
+| Mixer faders and EQ also reachable through the agent's ramps | Agent tool `regler`; no button | [Journey 5](journeys/j5-agent.md), sections "2. What the agent can do" and "6. Ramps and automation tracks" |
+
+## Loop decks
+
+![A loop deck with its tracks and cells](screens/loop-deck.png)
+
+| Item | Where in the app | Document |
+|---|---|---|
+| Loop decks 1 and 2: 4 tracks of 8 cells, launch on the bar, switch, stop | `DJ` view; set a place to `LOOPS`; the panels `LOOP 1` and `LOOP 2`; the launch grid buttons `1/4`, `1/2`, `1`, `BAR`, `4` | [Journey 2](journeys/j2-live-set.md), sections "2. Fill the containers" and "4. Play"; [features](features.md), "What it does", Play |
+| Loop deck pop-up with strips, scenes and the clip editor tabs | Open it from a loop deck place; `×` or Esc closes it; bottom area with the tabs `CLIP` and `DEVICES`; `STRIP` opens the channel strip of a track | [Journey 2](journeys/j2-live-set.md), section "7. The loop deck pop-up: strips, slices, warp, devices" |
+| Scenes: launch a row across both loop decks | The row numbers 1 to 8 on the left of the loop deck | [Journey 2](journeys/j2-live-set.md), sections "2. Fill the containers" and "4. Play" |
+| Slices and warp inside a loop cell | Pop-up, clip editor tabs `SLICES` (with `SLICE BY`) and `WARP` (with `KEYLOCK`) | [Journey 2](journeys/j2-live-set.md), section "7. The loop deck pop-up: strips, slices, warp, devices" |
+| Loop library and recording a loop from the generators | Library tab `LOOPS` (drag a loop onto an empty cell); `REC` in the Strudel place records into a new loop | [Journey 2](journeys/j2-live-set.md), section "2. Fill the containers"; [features](features.md), "What it does", Play (loop decks) |
+| Loops follow the master clock and keep their pitch | `KEY` in the top bar; `KEYLOCK` in the pop-up warp tab | [Journey 2](journeys/j2-live-set.md), section "7. The loop deck pop-up: strips, slices, warp, devices" |
+| Loop slots on DJ channels | Place set to `LOOPS` on container A or B; the container faders | [Journey 2](journeys/j2-live-set.md), section "2. Fill the containers" |
+
+## Live modules (Strudel, SEQ deck, tracker)
+
+![A SEQ deck](screens/seq-deck.png)
+
+| Item | Where in the app | Document |
+|---|---|---|
+| Strudel place: three streams (drums, bass, melody) plus extra streams | Place set to `STRUDEL`; the tabs `DRUMS`, `BASS` and `MELODY`; `PLAY ⏎` runs the pattern text | [Journey 2](journeys/j2-live-set.md), section "2. Fill the containers"; [features](features.md), "What it does", Play; extra streams: "More in the box", Extra pattern streams |
+| Strudel pattern as a MIDI clip in the arrangement | `PRODUCTION` view, area `CLIP` below the arrangement: fields `PATTERN` and `BARS`, button `GENERATE` | [First steps](first-steps.md), section "4. Production: a new project, drums, a bass line, a loop range, export"; [features](features.md), "What it does", Produce (pattern to clip) |
+| Live container: a persistent project that holds live modules in places A to D | `OPEN LIVE SET` in the `DJ` view | [Journey 2](journeys/j2-live-set.md), section "1. Open the live set" |
+| SEQ deck on a deck place: patterns, lanes, scenes | Place set to `SEQ`; `+ pattern`; the row `SCENES` with `SAVE` and the numbers; `M` mutes a pattern; `▶ PLAY` | [Journey 2](journeys/j2-live-set.md), section "2. Fill the containers"; [features](features.md), "What it does", Play (SEQ) |
+| Time signature 4/4 | Top bar: `BAR` counter and the beat dots follow the meter of the project. Where the meter is set: not documented yet | [features](features.md), "What it does", Produce (tempo, loop range and metronome) |
+| Sampler: slicer, sample player, kit, instrument, loop points | `STUDIO` view, shelf tab `SAMPLES` (`TO TRACK`), the shelf tab `CUTS`, the shelf tab `INSTRUMENTS`; the buttons `TO KIT`, `KIT TO TRACK`, `TO TONE`, `CUT AGAIN` | [features](features.md), "More in the box", Sampler (STUDIO), Sample player (STUDIO) and Multisample instruments (STUDIO); [Journey 0](journeys/j0-own-sounds.md), section "5. Put it on a pad" |
+| STUDIO view (loop workbench): raster, shelf, dock, sequencer, mix and export | `STUDIO` view in the top bar; `SHELF`; `EXPORT WAV` and `EXPORT MIDI` | [features](features.md), "More in the box", Loop workbench (STUDIO) and Step sequencer (STUDIO); [Journey 0](journeys/j0-own-sounds.md), section "6. Listen"; screenshot `screens/studio-view.png` |
+
+## Production
+
+![PRODUCTION view with an arrangement](screens/production-view.png)
+
+| Item | Where in the app | Document |
+|---|---|---|
+| Arrangement: tracks, clips, nested groups, loop range, metronome | `PRODUCTION` view; `NEW`, `+ KIT`, `+ RB-338`; double click in a lane makes a clip; `LOOP` with the fields after `BAR` and `TO` | [First steps](first-steps.md), section "4. Production: a new project, drums, a bass line, a loop range, export"; [production](production.md), "Tracks, groups, returns, master" and "Arrangement, piano roll, export" |
+| Piano roll and MIDI editing tools | Area `CLIP` below the arrangement; double click adds a note, right click deletes one; the controls `SNAP`, `QUANTIZE`, `HUMANIZE`, `SCALE` | [Journey 4](journeys/j4-sound-design.md), section "10. Notes in the piano roll"; [features](features.md), "What it does", Produce (piano roll tools) |
+| Transport: start, stop, quantised start, tempo handover | `▶ PLAY` and `■ STOP` in the transport bar; the position counter | [First steps](first-steps.md), section "2. The demo in five minutes"; [Journey 3](journeys/j3-production.md), section "6. Mix: one volume, one send". Quantised start and tempo handover: not documented yet |
+| Undo, redo and history with the source | `↶ UNDO` and `↷ REDO` in the toolbar (titles `Undo (Ctrl+Z)` and `Redo (Ctrl+Shift+Z)`) | [Journey 3](journeys/j3-production.md), section "14. Undo and redo"; [production](production.md), "Tracks, groups, returns, master" |
+| Project file, atomic write, older formats lifted on open | No control; a project is a folder with a JSON file, and an older project is lifted when you open it | [INSTALL](../INSTALL.md), section "8. Your paths"; [features](features.md), "What it does", Produce (projects are folders with a JSON file) |
+| Recording audio and MIDI onto armed tracks | `●` arm button and the input selector in a track head; `● REC` key in the transport bar | [Journey 3](journeys/j3-production.md), section "4. Get audio onto an audio track"; [features](features.md), "What it does", Produce (recording) |
+| Warp: repitch and other modes, markers, quantise, transients | Sample editor below the arrangement when an audio clip is selected; modes `RE-PITCH`, `COMPLEX`, `TONES`, `BEATS`; `Quantize Audio` | [production](production.md), section "Warp"; [Journey 3](journeys/j3-production.md), section "5. Give the clip another tempo"; screenshot `screens/production-warp-stems.png` |
+| Automation lanes | `A` button on a track head opens the lane row; `Show automation lanes of this track`; `Add a lane for another target to this track` | [production](production.md), section "Automation"; [Journey 3](journeys/j3-production.md), section "9. Draw a volume lane" |
+| Routing: groups, sends, returns, production master | `ROUTING MATRIX`; `+ LOAD EFFECT` in the EFFECTS row makes a return (`R1`); `Ctrl+G` groups selected tracks | [production](production.md), "Tracks, groups, returns, master"; [Journey 3](journeys/j3-production.md), section "6. Mix: one volume, one send"; screenshot `screens/production-routing.png` |
+| Rack with devices on a track, macros, member targets | Rack on an instrument track; `Save variation` and `Load variation` keep the macro values | [Journey 3](journeys/j3-production.md), section "16. A rack with two devices and a macro"; [production](production.md), "Inserts, sidechain, macros". Where the rack is added: not documented yet |
+| Insert effects on tracks and groups with face windows | Insert chain of a track, group, return and master (up to five stages); `Mod` in the stage popover | [production](production.md), section "Inserts, sidechain, macros"; [Journey 3](journeys/j3-production.md), section "10. Effects on a track" |
+| Plugin delay compensation | No control; the engine delays the other tracks | [Journey 3](journeys/j3-production.md), section "11. Plugin delay compensation"; [production](production.md), "Inserts, sidechain, macros" |
+| Surge XT instrument tracks with patch choice and freeze | `INSTRUMENTS` list of the browser: double click `Surge`; `Freeze` | [Journey 3](journeys/j3-production.md), section "3. Choose a sound"; [production](production.md), "Tracks, groups, returns, master"; [INSTALL](../INSTALL.md), section "6. Instruments (optional)" |
+| Merge selected tracks into one new track | `Merge` (select two or more tracks) | [Journey 3](journeys/j3-production.md), section "18. Merge"; [production](production.md), "Takes, comping, bounce, merge" |
+| Bounce in place and bounce to a new track | Right click a clip: `Bounce to New Track` | [Journey 3](journeys/j3-production.md), section "4. Get audio onto an audio track"; [production](production.md), "Takes, comping, bounce, merge" |
+| Resample a strip to a new track | `Resample` | [Journey 3](journeys/j3-production.md), section "19. Resample"; [production](production.md), "Takes, comping, bounce, merge" |
+| Export a project as WAV | `EXPORT` in the transport bar; in the dialog the format `Master only` and the row `Export to` | [First steps](first-steps.md), section "4. Production: a new project, drums, a bass line, a loop range, export"; [Journey 3](journeys/j3-production.md), section "8. Export" |
+| Export MIDI | `STUDIO` view: `EXPORT MIDI` | [Journey 3](journeys/j3-production.md), section "12. Export the notes as MIDI" |
+| Collect a project | `COLLECT ALL` in the project section of the browser | [Journey 3](journeys/j3-production.md), section "13. Collect, move and bring back a project"; [features](features.md), "More in the box", Storage layout and collecting |
+| Import of Standard MIDI files | `IMPORT MIDI`, then `IMPORT` in the preview | [Journey 3](journeys/j3-production.md), section "2. Bring in a MIDI part"; [production](production.md), "Arrangement, piano roll, export" |
+| Kit tracks | `+ KIT` in the `PRODUCTION` view lists the kits of your kit folder | [First steps](first-steps.md), section "4. Production: a new project, drums, a bass line, a loop range, export"; [Journey 0](journeys/j0-own-sounds.md), section "5. Put it on a pad" |
+| Analysis of a strip, comparison to a reference | Agent tools `proj_analyse` and `analyse_referenz`; the `ANALYZE` window in the `STUDIO` view with `COMPARE WITH` and `SAVE REF` | [Track analysis](analysis.md); [Journey 3](journeys/j3-production.md), section "20. Analysis and reference comparison" |
+| ANALYZE window | `STUDIO` view: the button `ANALYZE` | [features](features.md), "More in the box", ANALYZE window (STUDIO); [Track analysis](analysis.md), section "What it measures" |
+| Automatic and named project versions with restore | `PROJECTS` section of the browser: `VERSIONS`, the field `Name of this version`, `SAVE VERSION`, `RESTORE` | [Journey 3](journeys/j3-production.md), section "7. Save a version" |
+| Rescue and placement of a take recorded when the program was killed | No control | Not documented yet |
+| Portable project zip | `EXPORT PROJECT` and `IMPORT PROJECT` | [Journey 3](journeys/j3-production.md), section "13. Collect, move and bring back a project" |
+| Missing files: find, relink and clean up | `MISSING` list with `FIND` and `PICK FILE` | [Journey 3](journeys/j3-production.md), section "13. Collect, move and bring back a project". Clean up: not documented yet |
+| Project browser: THIS PROJECT and PROJECTS | `BROWSER` drawer: `THIS PROJECT` and `PROJECTS`; the `OPEN…` selector next to `NEW` lists earlier projects | [Journey 3](journeys/j3-production.md), sections "1. Create the project" and "7. Save a version"; [features](features.md), "What it does", Prepare (the BROWSER button). Rename: not documented yet |
+| Kits from a folder and as a zip | `BROWSER` drawer: `KITS` | [features](features.md), "What it does", Prepare (the BROWSER button lists `KITS`). Make, rename, duplicate, delete, preview, export and import of kits: not documented yet |
+
+## Own instruments and effects
+
+![The INSTRUMENTS tab with the front panels](screens/instruments.png)
+
+| Item | Where in the app | Document |
+|---|---|---|
+| Cypher Modular: JSON graphs from 72 block types | Instrument front panel in the bottom panel tab `INSTRUMENTS` and on a track in `PRODUCTION`; the `GRAPH` view draws the studio as a graph; `MOD` in the panel title bar opens the modulation matrix. Editing blocks and wires in the page: not documented yet | [Cypher Modular](cypher-modular.md), sections "A patch", "The blocks" and "Modulation matrix (format `baukasten/3`)"; [Journey 4](journeys/j4-sound-design.md), section "6. Change the graph itself" |
+| Registered devices: drums | `INSTRUMENTS AND EFFECTS` section of the browser; the `INSTRUMENTS` tab | [Journey 4](journeys/j4-sound-design.md), section "7. Every kind of device sounds" (`drums-909`); [Cypher Modular](cypher-modular.md), "Instruments built from the blocks". Most drum devices have no text of their own: not documented yet |
+| Registered devices: mono synths | `INSTRUMENTS AND EFFECTS` section of the browser | [Cypher Modular](cypher-modular.md), "Instruments built from the blocks" (Mono Synth); [Journey 4](journeys/j4-sound-design.md), section "7. Every kind of device sounds" |
+| Registered devices: poly synths | `INSTRUMENTS AND EFFECTS` section of the browser | [Cypher Modular](cypher-modular.md), "Instruments built from the blocks" (Poly Synth). Most of the family has no text of its own: not documented yet |
+| Registered devices: neuro synths | `INSTRUMENTS AND EFFECTS` section of the browser; the graph `bass-banddrive` | [Cypher Modular](cypher-modular.md), "Instruments built from the blocks" (Neuro Bass); [features](features.md), "Own instruments and effects", Band Drive Bass; [Journey 4](journeys/j4-sound-design.md), section "1. Open an instrument" |
+| Registered devices: effects | `INSTRUMENTS AND EFFECTS` section of the browser; `+ LOAD EFFECT` in the EFFECTS row | [features](features.md), "Own instruments and effects" (Filterbox, Cypher Chorus and the others); [Cypher Modular](cypher-modular.md), "Where a graph can sit" |
+| Synth panels (analog, FM, wavetable, sampler, drums) | The front panel of a track or channel; `OPEN ↗` shows the device in the page, `WINDOW ↗` opens it in its own browser window | [Journey 4](journeys/j4-sound-design.md), section "2. Change it"; [Cypher Modular](cypher-modular.md), section "Front panels"; screenshot `screens/device-page-mono-synth.png` |
+| Drum synth: one recipe and its own knobs per pad | The graph `drum-synth` in the `INSTRUMENTS AND EFFECTS` section | [Journey 4](journeys/j4-sound-design.md), section "9. Drum Synth: one recipe and its own knobs per pad"; [Cypher Modular](cypher-modular.md), "Instruments built from the blocks" |
+| Kick synth and the drum devices | The graphs `drums-909` and `drums-808` | [features](features.md), "Own instruments and effects", Drums 909 and Drums 808. The kick synth: not documented yet |
+| Kraken: semi-modular instrument | The graph `synth-kraken` | [Cypher Modular](cypher-modular.md), "Instruments built from the blocks" (Kraken); [Journey 4](journeys/j4-sound-design.md), section "8. Kraken and its patch field" |
+| Greif: hybrid wavetable synth | The graph `synth-greif` | [features](features.md), "Own instruments and effects", Greif; [Cypher Modular](cypher-modular.md), "Instruments built from the blocks" |
+| Greif 2, the three Juno Pad variants and the sync lead example | The graphs `synth-greif2`, `juno-pad` and `lead` | [features](features.md), "Own instruments and effects", Greif 2; [Cypher Modular](cypher-modular.md), section "Example patches" |
+| Cypher EQ | Insert stage `EQ` on a strip; the face window of the stage | [features](features.md), "Own instruments and effects", Cypher EQ; [Journey 3](journeys/j3-production.md), section "10. Effects on a track" |
+| Cypher Hall (reverb) | Return effect (`+ LOAD EFFECT`), beat FX type `REVERB`, send `HALL` | [features](features.md), "Own instruments and effects", Cypher Hall; [production](production.md), "Tracks, groups, returns, master" |
+| Cypher Komp (compressor) | Insert stage `Komp`; `COMP` on a DJ channel | [features](features.md), "Own instruments and effects", Cypher Comp; [Journey 3](journeys/j3-production.md), section "10. Effects on a track" |
+| Cypher Saett (saturator) | Insert stage `Saett` | [features](features.md), "Own instruments and effects", Cypher Saturation; [Journey 3](journeys/j3-production.md), section "10. Effects on a track" |
+| RB-338: 303-style bass with its own engine | `+ RB-338` in the `PRODUCTION` view; place type `MACHINE` | [First steps](first-steps.md), section "4. Production: a new project, drums, a bass line, a loop range, export"; [features](features.md), "Own instruments and effects", RB-338 |
+| Patch field (16 x 16 pin matrix, used by Kraken) | Panel of a `synth-kraken` track | [Journey 4](journeys/j4-sound-design.md), section "8. Kraken and its patch field"; [Cypher Modular](cypher-modular.md), "Instruments built from the blocks" (Kraken) |
+| Device windows and the INSTRUMENTS and EFFECTS tabs | Bottom panel tab `INSTRUMENTS`; `INSTRUMENTS AND EFFECTS` section of the browser; `OPEN ↗` and `WINDOW ↗` | [Journey 4](journeys/j4-sound-design.md), sections "1. Open an instrument" and "2. Change it"; [features](features.md), "More in the box", Front panels and Device window |
+| Presets: factory presets and user presets | `PRESETS`; the selectors `Device` and `Origin` (`Mine` lists your own) | [Journey 4](journeys/j4-sound-design.md), sections "4. Save it as a preset" and "5. Use it again"; [features](features.md), "What it does", Produce (presets) |
+| PRESETS tab: search, preview, apply to a target, save as user preset | `PRESETS`; `SAVE AS PRESET`, `SAVE CURRENT`; drag a preset onto a track | [Journey 4](journeys/j4-sound-design.md), section "4. Save it as a preset"; [First steps](first-steps.md), section "5. Your own instrument in Cypher Modular" |
+| Sound snapshot of a project | No control | Not documented yet |
+| Device documentation (one page per device) | Not applicable | Not documented yet |
+
+## Agent over MCP
+
+The agent works through the MCP server `djk-hand`. You register it with `cypher-dj mcp` (see
+[First steps](first-steps.md), section "6. The agent in one line"). The full list of tools with every argument is in
+`djk/hand/AUFRUF.md`. In the page you see and control the agent with `Stop Cypher`, `Release`, `AGENTS STOPPED` and
+`AGENT LOG` in the top bar.
+
+| Item | Where in the app | Document |
+|---|---|---|
+| MCP server `djk-hand` | `cypher-dj mcp` prints the registration line | [Journey 5](journeys/j5-agent.md), section "1. Connect the agent"; [First steps](first-steps.md), section "6. The agent in one line" |
+| Deck and mixer control: `lage`, `bestand`, `laden`, `deck_start`, `deck_stopp`, `sprung`, `loop`, `pad`, `regler`, `fx`, `fx_zuweisung`, `tempo`, `abbrechen`, `warte`, `stille` | Agent tools; the same controls as the `DJ` view | [Journey 5](journeys/j5-agent.md), section "2. What the agent can do"; [features](features.md), "Let an agent play along" |
+| Ramps and automation tracks on the bar grid: `spur`, `spur_stopp`, `spuren` | Agent tools | [Journey 5](journeys/j5-agent.md), section "6. Ramps and automation tracks" |
+| Listening tools: `hoeren`, `pegel`, `spektrum`, `oszilloskop`, `analyse_live`, `analyse_referenz`, `proj_analyse` | Agent tools | [Journey 5](journeys/j5-agent.md), section "2. What the agent can do"; [features](features.md), "Measure before it is loud"; [Track analysis](analysis.md) |
+| Library tools: `bibliothek`, `stoebern`, `klaenge`, `bestand_karte`, `vorbereiten` | Agent tools | [features](features.md), "More in the box", The agent's side. A per-tool text: not documented yet |
+| Strudel and stream tools: `strudel`, `studio`, `rec`, `loops`, `box` | Agent tools | [features](features.md), "What it does", Let an agent play along (timed moves and arcs); [skills/djk-live](../skills/djk-live/SKILL.md) |
+| Loop deck, session, SEQ and tracker tools: `loopdeck`, `session`, `seq` | Agent tools | [features](features.md), "What it does", Play (SEQ: the `seq` tool writes a whole pattern as text) |
+| Live module tools: `live_oeffnen`, `modul_leeren`, `modul_stand` | Agent tools | [skills/djk-live](../skills/djk-live/SKILL.md). A per-tool text: not documented yet |
+| Baukasten tools: `graphen`, `graph`, `klang`, `instrumente`, `steckfeld` | Agent tools | [features](features.md), "More in the box", Cypher Modular; [Cypher Modular](cypher-modular.md); [skills/djk-craft](../skills/djk-craft/SKILL.md) |
+| Project tools: `proj_liste`, `proj_neu`, `proj_oeffnen`, `proj_lage`, `proj_routing`, `proj_aendern`, `proj_undo`, `proj_redo`, `proj_verlauf`, `proj_transport` | Agent tools | [Journey 5](journeys/j5-agent.md), section "2. What the agent can do"; [skills/djk-production](../skills/djk-production/SKILL.md) |
+| Project production tools: `proj_freeze`, `proj_export`, `proj_zusammenfuehren`, `proj_bounce`, `proj_resample`, `proj_aufnahme`, `proj_strom_aufnehmen`, `proj_warp`, `proj_auto`, `proj_auto_zustand` | Agent tools | [features](features.md), "What it does", Produce (the agent builds and edits the same projects); [skills/djk-production](../skills/djk-production/SKILL.md) |
+| Kits, pattern and MIDI tools: `proj_kits`, `proj_muster`, `proj_midi_import` | Agent tools: `proj_kits` lists the kits of the kit folder with their sound counts; `proj_muster` turns a Strudel pattern into a MIDI clip with its envelopes; `proj_midi_import` imports a Standard MIDI file into the open project as one undo step (`vorschau` only reports) | [features](features.md), "What it does", Produce (pattern to clip, MIDI import); [skills/djk-production](../skills/djk-production/SKILL.md) |
+| Presets, collections, sampler and plugin tools: `presets_suchen`, `presets_anwenden`, `sampler` | Agent tools | [features](features.md), "More in the box", Sampler (STUDIO). A per-tool text: not documented yet |
+| Agent safety rules: refuses on an open deck, the owner's grab beats agent automation, agent changes carry the source `cypher` | `Stop Cypher` and `Release` in the top bar | [Journey 5](journeys/j5-agent.md), sections "3. What the agent cannot do", "4. Take a control over" and "5. Stop Cypher" |
+| Browser, import, version and file tools: `import_datei`, `bibliothek_bauen`, `kits`, `preset_vorhoeren`, `mix_aufnahme`, `proj_dateien`, `proj_umbenennen`, `proj_versionen`, `proj_version_sichern`, `proj_version_zurueck` | Agent tools | Not documented yet (only named in `djk/hand/AUFRUF.md`) |
+
+## Operations (install, start, backup, controllers)
+
+| Item | Where in the app | Document |
+|---|---|---|
+| Install from source | Terminal | [INSTALL](../INSTALL.md), sections "1. System packages (checked)" to "4. Node.js 22.18 or newer (checked)" |
+| Start and stop | `cypher-dj start`, `cypher-dj stop`, `cypher-dj status`; from a source checkout `djk-start` and `djk-stop` | [INSTALL](../INSTALL.md), sections "From the package" and "11. Start"; [First steps](first-steps.md), section "1. Install and start" |
+| Starter content (demo loops, patterns, render) | `djk-starter`; `cypher-dj demo` opens the starter project `demo` | [INSTALL](../INSTALL.md), section "9. First sounds (optional)"; [First steps](first-steps.md), section "2. The demo in five minutes" |
+| Storage layout and move to another disk | `djk-umzug` | [INSTALL](../INSTALL.md), section "8. Your paths"; [features](features.md), "More in the box", Storage layout and collecting |
+| Library tools | `djk-bibliothek` with `dazu`, `bauen`, `zeige`, `weg`; `djk-exporte` | [INSTALL](../INSTALL.md), section "10. Your own folders (optional)"; [Journey 1](journeys/j1-dj.md), section "What you need" |
+| Core restart without losing the studio | No control | [First steps](first-steps.md), section "7. Help, and what to do when something hangs"; [INSTALL](../INSTALL.md), section "When something goes wrong". The behaviour of the restart itself: not documented yet |
+| Controller follow (one dock, controller follows the page) | Bottom panel tab `CONTROLLERS ↗` opens the `CONTROLLERS` window; `FOLLOW`, `SAVE MAPPING` | [features](features.md), "Hardware controllers" |
+| Akai APC20: DJ and session functions | Plug it in; the window `CONTROLLERS` lists it | [features](features.md), "Hardware controllers"; [Journey 2](journeys/j2-live-set.md), section "6. A controller on the set" |
+| Install from the package and the `cypher-dj` launcher | `cypher-dj start`, `stop`, `status`, `demo`, `mcp`, `help` | [INSTALL](../INSTALL.md), section "From the package"; [First steps](first-steps.md), section "1. Install and start" |
+| `cypher-dj doctor` and `cypher-dj report` | Terminal | [First steps](first-steps.md), section "1. Install and start"; [INSTALL](../INSTALL.md), section "From the package" |
+
+## Features without a document
+
+These 1.0 features have no document, or only a name in one, so far:
+
+- Import by path into the library
+- Time signature: where the meter is set
+- Quantised start of the transport and the tempo handover
+- Where a rack is added to an instrument track
+- Rescue and placement of a take recorded when the program was killed
+- Cleaning up missing files in a project
+- Renaming a project in the project browser
+- Make, rename, duplicate, delete, preview, export and import of kits
+- Editing blocks and wires of a Cypher Modular graph in the page
+- Most drum devices and most poly synths, and the kick synth
+- Sound snapshot of a project
+- Device documentation (one page per device)
+- Agent tools: library tools, live module tools, presets and sampler tools, and browser, import, version and file tools (one text per tool), and `proj_kits`
+- What a core restart does (only the commands to run are documented)
+- A step-by-step text for FX wiring with the keys `1` and `2`
+
+## Labs (not part of the 1.0 promise)
+
+These features are built and may be visible in the page or the tools, but no journey checks them, or they are
+unfinished, need a GPU or special hardware, or are niche. They can change or go away without notice. The rows are
+the ones that earlier groups of this page leave out. The full list is [features](features.md#labs).
+
+| Item | Where in the app | Status |
+|---|---|---|
+| Prepared sets and `PREPARE ALL` | Library tab `SETS`; agent tools `sets`, `set_*` | Labs |
+| Collections | `COLLECTIONS` section of the `BROWSER` drawer; agent tools `kollektionen`, `kollektion_aendern` | Labs |
+| Tags, RELATED items and saved searches | Browser; agent tools `tags`, `verwandt` | Labs |
+| What fits after this track | Agent tool `anschluss` | Labs |
+| Strudel pattern library | Strudel place | Labs |
+| A loop as a Strudel sound | Agent tool `loop_klang` | Labs |
+| Loop cell to module or workshop, deck loop into a loop cell, loop sets | Loop deck; agent tool `loop_nach_box` | Labs |
+| Live modules: export, stems, blend, key adaptation, library, search | Library tab `MODULES`; agent tools `modul_export`, `modul_stems`, `modul_blend`, `modul_tonart`, `module_suchen`, `modul_einsetzen`, `modul_speichern` | Labs |
+| Tracker view and MOD import | `TRACKER` in the top bar; agent tool `tracker` | Labs |
+| Takes and comping | Production recording | Labs |
+| Foreign plugins and plugin learning | Agent tool `plugins` | Labs |
+| Stem separation (needs an NVIDIA GPU) | Right click an audio clip, `Separate Stems`; the place type `STEMS`; agent tool `proj_stems` | Labs |
+| Loudness per track | Agent tool `proj_lautheit` | Labs |
+| FIND SOUND (variant round, and a walk along a build path with `PATH`) | `STUDIO` view; agent tool `klang_runde` | Labs |
+| Agent skills, Hermes profile, command-line player | `docs/veroeffentlichung/public/skills` and others | Labs |

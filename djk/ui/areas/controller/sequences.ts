@@ -5,7 +5,7 @@
 //
 // What is applied is remembered per place as a signature `<model>|<graph>|<base>`: the same signature is not applied twice, so a repeated focus message
 // or a hook that finds nothing new writes nothing. The signature is only set when the kern took the table. The focus lives in memory only: a restart of the
-// page server forgets it (the page sends it again); the tables are files and stay.
+// page server forgets it (the page sends it again); the tables are files and stay. What the follow wrote last (`geschrieben`) is a file too (GEDAECHTNIS).
 // Re-resolve hooks (a changed signature is applied): the focus message itself, the kern event /e/graph (another graph on an instrument channel), the
 // project's change listener (a track added, removed or given another graph: the slot or graph of the focused track moved) and a change of the devices file
 // (a place starts following, another device on a place). Without a hook, a change is only seen at the next focus message.
@@ -17,29 +17,37 @@
 // write-back (that value is the newer truth), never for a knob a lane or clip envelope drives. The hold of the hand (32 beats) is released first
 // with /k/hand/frei, as the write-back does, since the core refuses a /k/teil on a held row.
 import type http from 'node:http';
+import fs from 'node:fs';
 import path from 'node:path';
 import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
 import { grundText } from '../../http/reasons.ts';
 import { json } from '../../http/transport.ts';
 import { geraeteDatei } from '../../paths.ts';
-import { BK_KANAELE } from '../../../conductor/src/controls_info.ts';
+import { BK_KANAELE, BK_SEND_KANAELE } from '../../../conductor/src/controls_info.ts';
 import { bkSlot, BK_KNOPF_VORGABE, BK_LIVE_SLOTS } from '../../project/model.ts';
 import { leseKoerper } from '../proj/area.ts';
 import { ProjFehler } from '../proj/session.ts';
 import { GeraeteFehler, GeraeteSpeicher, controllerPlaetze, folgenVon, type Konfig } from '../devices/store.ts';
 import type { LernenBereich } from '../learn/area.ts';
 import { LernFehler, PLAETZE, type Neu, type Zuordnung } from '../learn/store.ts';
+import { schreibeAtomar } from '../devices/edges.ts';
 import { KATALOG } from './catalog.ts';
-import { bank, loese, type Uebersprungen } from './preset_aufloesen.ts';
+import { bank, loese, makroGruppe, vornBank, type Aufgeloest, type Uebersprungen } from './preset_aufloesen.ts';
 import { ControllerPresets, SEITE, slugVon, type InstrumentEintrag, type Preset } from './preset_store.ts';
+import { liveMasterZeilen, zeilenVonZiel, type ZielZeilen } from './vorn_lines.ts';
+import { ladePanel } from '../../graphs.ts';
+import { parseZiel } from '../../public/dock/target.js';
 import { ReglerZurueck, laneTreibt, spurDerZeile, type ZurueckZugang } from './zurueck.ts';
 import { tastenSenke, type TastenArm } from './tasten.ts';
 import { sendeLiveTasten, stromVonKanal } from './tasten_live.ts';
 
 export interface FolgenOptionen { geraeteKonfig?: string; werk?: string; nutzer?: string; zugang?: ZurueckZugang; ruheMs?: number; tasten?: TastenArm }
 export type FokusGrund = 'kein_graph' | 'kein_bk' | 'slot_ohne_zeile';
-interface Fokus { kanal?: string; spur_id?: string; graph: string | null; basis: string | null; grund?: FokusGrund }
-type Eingabe = { kanal: string } | { spur_id: string } | null;
+interface Fokus {
+  kanal?: string; spur_id?: string; ziel?: string; ziel_name?: string; zeilen?: string[];
+  graph: string | null; basis: string | null; grund?: FokusGrund | 'ziel_weg' | 'keine_zeilen'; rack?: number;
+}
+type Eingabe = { kanal: string } | { spur_id: string } | { ziel: string } | null;
 /** Where the MIDI keys go (N1): a project track (the focus arm), a live channel (N2) or nowhere, with the reason. */
 export type TastenGrund = 'kein_fokus' | 'kein_instrument' | 'keine_senke' | 'kein_ziel' | 'kern_alt';
 interface TastenZiel { ziel: { spur_id: string } | { kanal: string } | null; grund?: TastenGrund }
@@ -59,6 +67,35 @@ export const modellVonPort = (port: string): string | null => KATALOG.find((k) =
 /** Whether a port is the DAW port of its catalogue device (Launch Control 3: "LC3 1: DAW In"): its controls may send on another channel there (`kanal_daw`). */
 export const dawPort = (port: string): boolean => { const g = KATALOG.find((k) => k.weg === 'lernen' && k.midi !== null && port.includes(k.midi)); return !!g && typeof g.rueckweg_port === 'string' && port.includes(g.rueckweg_port); };
 
+/** The file next to the learn tables that holds what the follow wrote last, per place: JSON `{version:1, plaetze:{"<place>":[{pfad,kanal,nr,typ?,art?,stufen?}]}}`.
+ *  Not named *.json on purpose: the controller register (register.ts) lists every *.json of this folder as a device. */
+export const GEDAECHTNIS = 'folgen-geschrieben.state';
+const gedaechtnisText = (m: ReadonlyMap<number, readonly Neu[]>): string =>
+  JSON.stringify({ version: 1, plaetze: Object.fromEntries([...m].filter(([, l]) => l.length > 0).sort((a, b) => a[0] - b[0])) }) + '\n';
+/** Reads the memory file; a missing file is an empty memory, a damaged or foreign one is reported and ignored (it is replaced at the next run). */
+function ladeGedaechtnis(datei: string, melde: (text: string) => void): [number, Neu[]][] {
+  let text: string;
+  try { text = fs.readFileSync(datei, 'utf8'); } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') melde(`memory file not readable: ${(e as Error).message}`); return []; }
+  const aus: [number, Neu[]][] = [];
+  try {
+    const j = JSON.parse(text) as { version?: unknown; plaetze?: unknown };
+    if (j === null || typeof j !== 'object' || Array.isArray(j) || j.version !== 1 || typeof j.plaetze !== 'object' || j.plaetze === null || Array.isArray(j.plaetze)) throw new Error('not the known shape');
+    for (const [k, liste] of Object.entries(j.plaetze as Record<string, unknown>)) {
+      const platz = Number(k);
+      if (!Number.isInteger(platz) || platz < 1 || platz > PLAETZE || !Array.isArray(liste)) throw new Error('bad place');
+      const neu: Neu[] = [];
+      for (const z of liste as Record<string, unknown>[]) {
+        if (typeof z !== 'object' || z === null || typeof z.pfad !== 'string' || !Number.isInteger(z.kanal) || !Number.isInteger(z.nr)) throw new Error('bad entry');
+        const typ = z.typ === 'note' ? { typ: 'note' as const } : {}, art = z.art === 'taste' ? { art: 'taste' as const } : {};
+        const stufen = Number.isInteger(z.stufen) ? { stufen: z.stufen as number } : {};
+        neu.push({ pfad: z.pfad, kanal: z.kanal as number, nr: z.nr as number, ...typ, ...art, ...stufen });
+      }
+      if (neu.length > 0) aus.push([platz, neu]);
+    }
+  } catch (e) { melde(`memory file ignored: ${(e as Error).message}`); return []; }
+  return aus;
+}
+
 export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt: FolgenOptionen = {}): ControllerBereich {
   const geraete = new GeraeteSpeicher(opt.geraeteKonfig ?? geraeteDatei());
   const konfig = (): Konfig | null => { try { return geraete.lies(); } catch { return null; } };   // a damaged devices file: no places known, nothing is touched
@@ -66,6 +103,7 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
   const zurueck = opt.zugang ? new ReglerZurueck(ctx, opt.zugang, opt.ruheMs) : null;   // write-back of controller values on project tracks (zurueck.ts)
   let eingabe: Eingabe = null;
   let fokus: Fokus | null = null;
+  let vorn: ZielZeilen | null = null;   // the rows of the card in front when the focus is a target (a stage, a strip), else null
   // The page of the synth's panel that is in front (MAIN, MOD, FX ...), told with the focus by a page that shows the panel. It belongs to the synth it came
   // with: a focus on the same synth without a page keeps it, another synth starts without one.
   let seite: string | null = null;
@@ -79,27 +117,50 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
   let liveKanal: string | null = null;   // the channel the live-key target was last set to (N2); null: not set
   let liveFehl: { kanal: string; grund: 'kern_alt' } | null = null;   // the core refused that channel: not tried again until the focus or the core changes
   const angewandt = new Map<number, { sig: string; preset: string | null; programm?: { nr: number; von: number; name: string } }>();
+  // geschrieben: per place every entry (target and source) the last pass wrote, whatever the row; kept when FOLLOW goes off, so the next pass still takes exactly
+  // those away (also in a file next to the tables, read at start, so a restart keeps it). A focus that puts another card in front, or none with rows, removes exactly these and nothing else.
+  // The memory is also a file next to the learn tables (GEDAECHTNIS), written atomically after every pass that changes it and read when the area starts, so the
+  // rule holds across a restart of the page server. The tables themselves carry no mark: an older reader sees them exactly as before.
+  const gedaechtnisDatei = path.join(lern.speicher.ordner, GEDAECHTNIS);
+  const geschrieben = new Map<number, Neu[]>(ladeGedaechtnis(gedaechtnisDatei, (t) => ctx.log({ typ: 'controller_folgen_fehler', fehler: t })));
+  const sichereGedaechtnis = (): void => {
+    try { schreibeAtomar(gedaechtnisDatei, gedaechtnisText(geschrieben)); }
+    catch (e) { ctx.log({ typ: 'controller_folgen_fehler', fehler: `memory file not written: ${(e as Error)?.message ?? String(e)}` }); }
+  };
   let kette: Promise<unknown> = Promise.resolve();
   const zeilenIst = new Map<string, number>();   // step-target row -> the value last seen on it (event or own write); unknown after a core start
 
   // ---- focus ----
   function leite(e: Eingabe): Fokus | null {
+    vorn = null;
     if (e === null) return null;
     if ('kanal' in e) {
       let graph: string | null = null;
       try { graph = ctx.baukasten?.geladen()[e.kanal] || null; } catch { /* no graph known */ }
-      if (!BK_KANAELE.includes(e.kanal)) return { kanal: e.kanal, graph, basis: null, grund: 'kein_bk' };
+      if (e.kanal === 'master') {   // the live MASTER card: level, glue, then its effect knobs (the project master is the target `master`)
+        vorn = liveMasterZeilen(graph, (g) => ladePanel(g)?.panel ?? null);
+        return { kanal: e.kanal, ziel_name: vorn.name, zeilen: vorn.zeilen, basis: vorn.basis, graph: vorn.schluessel };
+      }
+      if (!BK_KANAELE.includes(e.kanal) && !BK_SEND_KANAELE.includes(e.kanal)) return { kanal: e.kanal, graph, basis: null, grund: 'kein_bk' };
       return graph === null ? { kanal: e.kanal, graph, basis: null, grund: 'kein_graph' } : { kanal: e.kanal, graph, basis: `${e.kanal}/bk/` };
     }
     let projekt = null;
     try { projekt = ctx.projekt?.() ?? null; } catch { /* no project known */ }
+    if ('ziel' in e) {   // a card in front that is no synth: the rows its front knobs drive (vorn_lines.ts)
+      const z = zeilenVonZiel(projekt, e.ziel, (g) => ladePanel(g)?.panel ?? null);
+      // a gone target is not in front: the answer names no `ziel` (the page marks nothing), only the reason; a card without rows is still in front
+      if ('grund' in z) return z.grund === 'ziel_weg' ? { graph: null, basis: null, grund: z.grund } : { ziel: e.ziel, graph: null, basis: null, grund: z.grund };
+      vorn = z;
+      return { ziel: z.ziel, ziel_name: z.name, zeilen: z.zeilen, basis: z.basis, graph: z.schluessel };
+    }
     const spur = projekt?.spuren.find((s) => s.id === e.spur_id);
     const g = spur?.geraet;
-    if (!projekt || !spur || g?.art !== 'intern' || g.name !== 'bk') return { spur_id: e.spur_id, graph: null, basis: null, grund: 'kein_bk' };
-    if (!g.graph) return { spur_id: e.spur_id, graph: null, basis: null, grund: 'kein_graph' };
+    const rack = spur?.rack ? { rack: spur.rack.slot } : {};   // the rack macros of the focused track, with or without a Baukasten base
+    if (!projekt || !spur || g?.art !== 'intern' || g.name !== 'bk') return { spur_id: e.spur_id, graph: null, basis: null, grund: 'kein_bk', ...rack };
+    if (!g.graph) return { spur_id: e.spur_id, graph: null, basis: null, grund: 'kein_graph', ...rack };
     const slot = bkSlot(projekt, spur.id);
-    if (slot === null || slot > BK_LIVE_SLOTS) return { spur_id: e.spur_id, graph: g.graph, basis: null, grund: 'slot_ohne_zeile' };
-    return { spur_id: e.spur_id, graph: g.graph, basis: `spur/${slot}/bk/` };
+    if (slot === null || slot > BK_LIVE_SLOTS) return { spur_id: e.spur_id, graph: g.graph, basis: null, grund: 'slot_ohne_zeile', ...rack };
+    return { spur_id: e.spur_id, graph: g.graph, basis: `spur/${slot}/bk/`, ...rack };
   }
 
   const plaetzeLage = (): { platz: number; modell: string | null; folgen: boolean; preset: string | null; programm?: { nr: number; von: number; name: string } }[] => {
@@ -126,7 +187,12 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
   function tastenWunsch(): TastenZiel {
     if (!tastenAn) return { ziel: null };
     if (eingabe === null) return { ziel: null, grund: 'kein_fokus' };
-    if ('kanal' in eingabe) return stromVonKanal(eingabe.kanal) === null ? { ziel: null, grund: 'kein_ziel' } : { ziel: { kanal: eingabe.kanal } };
+    if ('ziel' in eingabe) return tastenStand;   // a card in front that is no synth never moves the keys
+    if ('kanal' in eingabe) {
+      if (stromVonKanal(eingabe.kanal) !== null) return { ziel: { kanal: eingabe.kanal } };
+      // the live MASTER card and the send channels FX3/FX4 are target foci: they never move the keys
+      return eingabe.kanal === 'master' || BK_SEND_KANAELE.includes(eingabe.kanal) ? tastenStand : { ziel: null, grund: 'kein_ziel' };
+    }
     let projekt = null;
     try { projekt = ctx.projekt?.() ?? null; } catch { /* no project known */ }
     const spur = projekt?.spuren.find((s) => s.id === eingabe.spur_id);
@@ -154,32 +220,74 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
   // ---- follow ----
   // Every following place with a known model gets the knob entries of the preset (or bank) resolved onto the base. Lower places keep their targets
   // when two places follow the same synth: a place never takes a target from a lower following place.
+  // The place must resolve again next pass; what it wrote on strip rows stays remembered, the file still holds it.
+  const vergiss = (platz: number): void => {
+    angewandt.delete(platz);
+  };
+  /** Knob n of a saved per-kind mapping on the card in front: row n of the kind's full list, or null (past the list, or a row a rack macro or lane drives). */
+  const pfadVonVorn = (v: ZielZeilen) => {
+    const frei = new Set(v.frei);
+    return (n: number): string | null => { const pfad = v.alle[n - 1]; return pfad !== undefined && frei.has(pfad) ? pfad : null; };
+  };
+  const ACHT_ZEILEN = Array.from({ length: 8 }, (_, i) => `ins/x/1/k${i + 1}`);
+  // rows the catalogue resolves: the encoders of the model, for source matching
+  const ACHT_GUELTIG = Array.from({ length: 8 }, (_, i) => `ins/bk/1/k${i + 1}`);
   async function wende(): Promise<void> {
     const k = konfig();
     if (!k) return;
     for (const c of controllerPlaetze(k)) if (!folgenVon(k, c.platz) || modellVonPort(c.port) === null) angewandt.delete(c.platz);
-    if (!fokus || fokus.basis === null || fokus.graph === null) return;   // a focus without a base removes nothing
-    const { basis, graph } = fokus;
+    const { basis, graph, rack } = fokus ?? { basis: null, graph: null, rack: undefined };
+    const zeilen = fokus?.zeilen;
+    const hatBasis = basis !== null && graph !== null;
+    if (!fokus) return;   // no focus at all (the page tells nothing is in front): nothing is removed
+    // A focus that yields no rows (a kit track, a gone or row-less card, a channel without graph) clears what the follow wrote: `aufg` stays empty below.
     for (const c of controllerPlaetze(k)) {
       const modell = modellVonPort(c.port);
       if (!folgenVon(k, c.platz) || modell === null) continue;
-      const treffer = presets.findeInstrument(modell, graph);
+      const treffer = hatBasis ? presets.findeInstrument(modell, graph) : null;   // a card in front: the mapping saved for its kind, else its front rows
       // the preset's own content is part of the signature: a preset that changed on disk (saved again, a new factory file) is applied at the next pass
-      const pi = treffer ? programmVon(c.platz, treffer.preset) : null;
-      const sig = `${modell}|${graph}|${basis}|${seite ?? ''}|${pi ?? ''}|${treffer ? JSON.stringify([treffer.id, treffer.preset.eintraege, treffer.preset.seiten ?? null, treffer.preset.programme ?? null]) : ''}`;
+      const pi = treffer && !zeilen ? programmVon(c.platz, treffer.preset) : null;
+      const zielSig = zeilen ? `|ziel:${fokus!.ziel ?? fokus!.kanal}|${zeilen.join(',')}` : '';   // a stage in front: the rows are part of the signature
+      const sig = `${modell}|${graph}|${basis}|${seite ?? ''}|${pi ?? ''}|${treffer ? JSON.stringify([treffer.id, treffer.preset.eintraege, treffer.preset.seiten ?? null, treffer.preset.programme ?? null]) : ''}|rack:${rack ?? '-'}${zielSig}`;
       if (angewandt.get(c.platz)?.sig === sig) continue;
+      if (!hatBasis && rack === undefined && !(geschrieben.get(c.platz)?.length)) { angewandt.set(c.platz, { sig, preset: null }); continue; }   // no rows and nothing of ours on the knobs: nothing to write
       const vergeben = new Set<string>();
-      for (const z of lern.speicher.lies().zuordnungen) if (z.platz < c.platz && folgenVon(k, z.platz) && z.pfad.startsWith(basis)) vergeben.add(z.pfad);
-      const aufg = treffer ? loese(treffer.preset, basis, vergeben, dawPort(c.port), seite, pi) : bank(modell, basis, vergeben, dawPort(c.port));
+      const rackPraefix = rack === undefined ? null : `rack/${rack}/`;
+      for (const z of lern.speicher.lies().zuordnungen) {
+        if (z.platz >= c.platz || !folgenVon(k, z.platz)) continue;
+        if ((basis !== null && z.pfad.startsWith(basis)) || (rackPraefix !== null && z.pfad.startsWith(rackPraefix))) vergeben.add(z.pfad);
+      }
+      let aufg: Aufgeloest = { eintraege: [], uebersprungen: [] };
+      if (zeilen) {
+        const daw = dawPort(c.port);
+        aufg = treffer && vorn ? loese(treffer.preset, basis, vergeben, daw, null, null, pfadVonVorn(vorn)) : vornBank(modell, zeilen, vergeben, daw);
+      }
+      else if (hatBasis) aufg = treffer ? loese(treffer.preset, basis, vergeben, dawPort(c.port), seite, pi) : bank(modell, basis!, vergeben, dawPort(c.port));
+      if (rack !== undefined && !zeilen) {
+        // the macro group wins over the preset: its controls leave the preset entries (same type and number)
+        const g = makroGruppe(modell, rack, vergeben, dawPort(c.port));
+        const gruppe = (z: Neu): boolean => g.eintraege.some((m) => (m.typ ?? 'cc') === (z.typ ?? 'cc') && m.nr === z.nr);
+        aufg = { eintraege: [...g.eintraege, ...aufg.eintraege.filter((z) => !gruppe(z))], uebersprungen: [...aufg.uebersprungen, ...g.uebersprungen] };
+      }
       try {
-        const r = await lern.ersetze(c.platz, aufg.eintraege, 'bk');
-        if (r.stand === 'abgelehnt') { angewandt.delete(c.platz); continue; }
+        // the sources the follow drives on this controller (its encoders): an old entry on one of them is the follow's own, whatever the focus now needs
+        // (ACHT_ZEILEN resolves to no entry; a card in front, or the pass after one, needs the real list: a saved mapping may use any encoder)
+        const warZiel = angewandt.get(c.platz)?.sig.includes('|ziel:') ?? false;
+        const eigene = vornBank(modell, zeilen || warZiel ? ACHT_GUELTIG : ACHT_ZEILEN, new Set(), dawPort(c.port)).eintraege;
+        const r = await lern.ersetze(c.platz, aufg.eintraege, 'folgen', eigene, { auchWeg: geschrieben.get(c.platz) });
+        if (r.stand === 'abgelehnt') { vergiss(c.platz); continue; }
         const pl = treffer && pi !== null ? treffer.preset.programme! : null;
         for (const e of aufg.eintraege) zeilenIst.delete(e.pfad);   // the table was written: the step rows start from the project value again
-        angewandt.set(c.platz, { sig, preset: treffer ? treffer.id : 'bank', ...(pl ? { programm: { nr: pi! + 1, von: pl.length, name: pl[pi!].name } } : {}) });
-        for (const p of r.plaetze) if (p > c.platz) angewandt.delete(p);   // a higher place lost a target to this one: it resolves again, below
+        const vorherText = gedaechtnisText(geschrieben);
+        if (r.gesetzt.length > 0) geschrieben.set(c.platz, r.gesetzt); else geschrieben.delete(c.platz);
+        if (gedaechtnisText(geschrieben) !== vorherText || !fs.existsSync(gedaechtnisDatei)) sichereGedaechtnis();
+        angewandt.set(c.platz, {
+          sig, preset: treffer ? treffer.id : hatBasis || zeilen ? 'bank' : null,
+          ...(pl ? { programm: { nr: pi! + 1, von: pl.length, name: pl[pi!].name } } : {}),
+        });
+        for (const p of r.plaetze) if (p > c.platz) vergiss(p);   // a higher place lost a target to this one: it resolves again, below
       } catch (e) {
-        angewandt.delete(c.platz);
+        vergiss(c.platz);
         ctx.log({ typ: 'controller_folgen_fehler', platz: c.platz, fehler: (e as Error)?.message ?? String(e) });
       }
     }
@@ -277,7 +385,15 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
     const { platz, modell } = platzMitModell(d.platz);
     const eigene = lern.speicher.lies().zuordnungen.filter((z) => z.platz === platz);
     let preset: Preset;
-    if (d.art === 'instrument') {
+    if (d.art === 'instrument' && vorn && fokus?.zeilen && fokus.graph !== null) {
+      // a card in front (a stage, a strip): the entries on rows of its kind, by knob number = place in the kind's full list; saved under the kind
+      const alle = vorn.alle;
+      const eintraege = eigene.filter((z) => alle.includes(z.pfad)).sort((a, b) => alle.indexOf(a.pfad) - alle.indexOf(b.pfad))
+        .map((z) => ({ regler: steuerung(modell, z), knopf: alle.indexOf(z.pfad) + 1 }))
+        .filter((e): e is { regler: string; knopf: number } => e.regler !== null);
+      if (eintraege.length === 0) throw ungueltig('platz: the place has no knob of this device assigned on the card in front; nothing to save');
+      preset = { schema: 1, name: vorn.etikett.slice(0, NAME_MAX), modell, art: 'instrument', graph: fokus.graph, eintraege };
+    } else if (d.art === 'instrument') {
       if (!fokus || fokus.basis === null || fokus.graph === null) throw new LernFehler('kein_fokus', 409);
       const basis = fokus.basis;
       const eintraege = eigene.filter((z) => z.pfad.startsWith(basis) && /^[1-9][0-9]?$/.test(z.pfad.slice(basis.length)))
@@ -307,18 +423,32 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
     if (typeof d.id !== 'string') throw ungueltig('id: a preset id such as nutzer:lc3/synth-poly');
     const { preset } = presets.lies(d.id);
     if (preset.modell !== modell) throw ungueltig(`id: the preset is for the model ${preset.modell}, the device on place ${platz} is ${modell}`);
-    let neu: Neu[], uebersprungen: Uebersprungen[], modus: 'bk' | 'alle';
+    let neu: Neu[], uebersprungen: Uebersprungen[], modus: 'bk' | 'alle' | 'folgen';
     if (preset.art === 'instrument') {
       if (!fokus || fokus.basis === null || fokus.graph === null) throw new LernFehler('kein_fokus', 409);
       if (fokus.graph !== preset.graph) throw new LernFehler('graph_anders', 409, `the preset is for the graph ${preset.graph}, the synth in front has ${fokus.graph}`);
-      ({ eintraege: neu, uebersprungen } = loese(preset, fokus.basis, undefined, daw, seite, programmVon(platz, preset)));
-      modus = 'bk';
+      if (vorn && fokus.zeilen) {
+        ({ eintraege: neu, uebersprungen } = loese(preset, fokus.basis, undefined, daw, null, null, pfadVonVorn(vorn)));
+        modus = 'folgen';
+      }
+      else { ({ eintraege: neu, uebersprungen } = loese(preset, fokus.basis, undefined, daw, seite, programmVon(platz, preset))); modus = 'bk'; }
     } else {
       ({ eintraege: neu, uebersprungen } = loese(preset, null, undefined, daw));
       modus = 'alle';
     }
-    const r = await lern.ersetze(platz, neu, modus);
-    if (r.stand === 'abgelehnt') throw new LernFehler('lernen_abgelehnt', 409, `the assignment was refused (${r.grund ?? 'abgelehnt'}); nothing was changed`);
+    // a card in front is replaced as the follow does it: its own entries on the encoders of the model go, a fixed assignment stays
+    const eigene = modus === 'folgen' ? vornBank(modell, ACHT_GUELTIG, new Set(), daw).eintraege : [];
+    const r = await lern.ersetze(platz, neu, modus, eigene, modus === 'folgen' ? { auchWeg: geschrieben.get(platz) } : {});
+    if (r.stand === 'abgelehnt') throw new LernFehler('lernen_abgelehnt', 409, `the assignment was refused (${r.grund ?? 'abgelehnt'}); nothing was changed`);   // the core rolled the table back: remember nothing
+    const vorherText = gedaechtnisText(geschrieben);
+    if (modus === 'folgen') {
+      if (r.gesetzt.length > 0) geschrieben.set(platz, r.gesetzt); else geschrieben.delete(platz);
+    } else if (modus === 'bk') {   // a graph preset replaced the graph rows only: what the follow wrote on other rows is still its own
+      const rest = (geschrieben.get(platz) ?? []).filter((e) => !/\/bk\/\d+$/.test(e.pfad));
+      const jetzt = [...rest, ...r.gesetzt];
+      if (jetzt.length > 0) geschrieben.set(platz, jetzt); else geschrieben.delete(platz);
+    } else geschrieben.delete(platz);   // a fixed preset is the person's own table: nothing in it is the follow's
+    if (gedaechtnisText(geschrieben) !== vorherText || !fs.existsSync(gedaechtnisDatei)) sichereGedaechtnis();   // the route load persists like a follow pass
     const vorher = JSON.stringify(plaetzeLage());
     angewandt.set(platz, { sig: angewandt.get(platz)?.sig ?? '', preset: d.id });
     if (JSON.stringify(plaetzeLage()) !== vorher) ctx.verteile({ a: 'controller_fokus', f: lage() });
@@ -382,15 +512,22 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
         try {
           const d = await leseKoerper(q);
           nurAndreas();
-          const gegeben = ['kanal', 'spur_id'].filter((s) => d[s] !== undefined);
-          if (gegeben.length > 1) throw ungueltig('give either kanal or spur_id, or nothing for no synth in front');
+          const gegeben = ['kanal', 'spur_id', 'ziel'].filter((s) => d[s] !== undefined);
+          if (gegeben.length > 1) throw ungueltig('give either kanal, spur_id or ziel, or nothing for no synth in front');
           let neu: Eingabe = null;
           if (d.kanal !== undefined) {
-            if (typeof d.kanal !== 'string' || !KANAL.test(d.kanal)) throw ungueltig('kanal: an instrument channel such as erz/5');
+            if (typeof d.kanal !== 'string' || !(KANAL.test(d.kanal) || d.kanal === 'master')) {
+              throw ungueltig('kanal: an instrument channel such as erz/5, a send such as fx/3 or master');
+            }
             neu = { kanal: d.kanal };
           } else if (d.spur_id !== undefined) {
             if (typeof d.spur_id !== 'string' || !SPUR_ID.test(d.spur_id)) throw ungueltig('spur_id: a track id such as s3');
             neu = { spur_id: d.spur_id };
+          } else if (d.ziel !== undefined) {
+            if (typeof d.ziel !== 'string' || d.ziel.length > 64 || !['ins', 'grp', 'ret', 'master'].includes(parseZiel(d.ziel)?.art ?? '')) {
+              throw ungueltig('ziel: an effect stage, group, return or master such as ins:<stage id>, grp:<id>, ret:<id> or master');
+            }
+            neu = { ziel: d.ziel };
           }
           if (d.seite !== undefined && d.seite !== null && (typeof d.seite !== 'string' || !SEITE.test(d.seite))) throw ungueltig('seite: a page id of the panel such as main, mod, fx');
           const gleich = JSON.stringify(neu) === JSON.stringify(eingabe);

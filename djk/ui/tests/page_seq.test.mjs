@@ -542,7 +542,7 @@ test('every write goes through the chain of the page with live.seqLaeuft, a refu
   assert.match(knoten, /live\.seqLaeuft \+= 1/); assert.match(knoten, /live\.seqLaeuft -= 1/);
   assert.match(knoten, /einreihen/); assert.match(knoten, /pruefeLiveSpaeter\(0\)/); assert.match(knoten, /melde\(/);
   assert.match(knoten, /instanceof SeqFehler/);
-  assert.match(knoten, /window\.confirm\(/); assert.match(knoten, /requestAnimationFrame/); assert.match(knoten, /kopfZelle\(/);
+  assert.match(knoten, /await bestaetige\(/); assert.match(knoten, /requestAnimationFrame/); assert.match(knoten, /kopfZelle\(/);
   assert.match(knoten, /addEventListener\('wheel'/); assert.match(knoten, /pointerdown/);
 });
 
@@ -556,7 +556,7 @@ test('the page draws the nodes from the live project on every live change, and r
 
 test('a place switch away from SEQ posts /plaetze and the server parks the deck; the place head counts the patterns', () => {
   const b = lies('slots_view.js');
-  assert.match(b, /const parkt = \(platz\) => \['seq', 'loops'\]\.includes\(typVon\(zustand\.plaetze, platz\)\);/, 'a SEQ place is parked by the server, the silence rule does not hold it');
+  assert.match(b, /const parkt = \(platz\) => \['seq', 'loops', 'maschine'\]\.includes\(typVon\(zustand\.plaetze, platz\)\);/, 'a SEQ place is parked by the server, the silence rule does not hold it');
   assert.match(b, /if \(!s\.still && !parkt\(platz\)\)/);
   assert.match(b, /fetch\('\/plaetze', \{ method: 'POST'/);
   assert.match(b, /const a = seqAnsicht\(live\.projekt, platz\); return `SEQ \$\{platz\} · \$\{a\.vorhanden \? `\$\{a\.folgen\.length\} pattern/, 'the head counts the patterns');

@@ -1,5 +1,6 @@
 // Controller write-back for project tracks: a value a controller put on the core row spur/<slot>/bk/<k> reaches the project as ONE geraet_param_setzen
-// per knob once it has rested (400 ms), label "Controller", as Andreas' own change (undoable).
+// per knob once it has rested (400 ms), label "Controller", as Andreas' own change (undoable). The same holds for a rack macro row rack/<slot>/m<n>:
+// the value reaches the strip that carries the rack on that slot as ONE rack_makro (a lane on rack.m<n> of that strip wins and is never overwritten).
 //
 // Origin: the kern event /e/regler carries `halter` (INTERFACES 5.7: frei | mensch | plan:<id> | <source>). `mensch` is set ONLY by the stellwerk's hand
 // path (a controller grip through a mapping table, hand.cpp hand_anwenden); everything the page server writes goes out as /k/teil with the holder
@@ -13,14 +14,16 @@
 // The hand holds the row for 32 beats after the last grip and the core refuses a /k/teil on it, so before the write the hold is released with
 // /k/hand/frei (source andreas, only that row); the controller's next grip takes it again.
 import type { BereichKontext } from '../../http/router.ts';
+import { alleRacks } from '../../project/model_ids.ts';
 import { BK_KNOPF_VORGABE, bkSlot, BK_LIVE_SLOTS, type Projekt } from '../../project/model.ts';
 
 export const RUHE_MS = 400;
 const ZEILE = /^spur\/([1-9][0-9]?)\/bk\/([1-9][0-9]?)$/;   // the slot range itself is BK_LIVE_SLOTS (spurDerZeile)
+const RACK_ZEILE = /^rack\/([1-9][0-9]?)\/m([1-4])$/;
 const EPS = 1e-6;
 
 export interface ZurueckZugang {
-  offen(): { projekt: Projekt } | null;
+  offen(): { slug?: string; projekt: Projekt } | null;
   aendern(d: Record<string, unknown>, quelle: 'andreas' | 'cypher'): Promise<unknown>;
 }
 
@@ -38,6 +41,11 @@ export function laneTreibt(spur: Projekt['spuren'][number], param: string): bool
   return (spur.clips ?? []).some((c) => ((c as { huellkurven?: { ziel: string }[] }).huellkurven ?? []).some((h) => h.ziel === ziel));
 }
 
+/** True when a lane of the strip drives rack macro `nr` (1..4). */
+export function rackLaneTreibt(strang: { automation?: { ziel: unknown }[] }, nr: number): boolean {
+  return (strang.automation ?? []).some((l) => (l.ziel as unknown) === `rack.m${nr}`);
+}
+
 export class ReglerZurueck {
   private readonly ctx: BereichKontext;
   private readonly zugang: ZurueckZugang;
@@ -53,7 +61,7 @@ export class ReglerZurueck {
     const pfad = f.pfad, wert = f.wert;
     if (typeof pfad !== 'string' || typeof wert !== 'number' || !Number.isFinite(wert)) return;
     const m = ZEILE.exec(pfad);
-    if (!m || Number(m[2]) > 64) return;
+    if (m ? Number(m[2]) > 64 : !RACK_ZEILE.test(pfad)) return;
     const vorher = this.letzt.get(pfad);
     this.letzt.set(pfad, wert);
     if (f.halter !== 'mensch') return;                                        // the page, a plan, a release: never a controller grip
@@ -76,6 +84,7 @@ export class ReglerZurueck {
   verwirf(): void { for (const w of this.wartend.values()) clearTimeout(w.timer); this.wartend.clear(); }
 
   private async schreibe(pfad: string, wert: number): Promise<void> {
+    if (RACK_ZEILE.test(pfad)) return this.schreibeRack(pfad, wert);
     const m = ZEILE.exec(pfad);
     const o = this.zugang.offen();
     if (!m || !o) return;
@@ -89,10 +98,29 @@ export class ReglerZurueck {
     const id = this.ctx.sende('/k/hand/frei', { quelle: 'andreas', pfade: pfad });
     await this.ctx.warteQuittung(id);
     const jetzt = this.zugang.offen();
-    if (!jetzt) return;                                                        // the project was closed meanwhile
+    if (!jetzt || jetzt.slug !== o.slug) return;                               // the project was closed or replaced meanwhile
     const p = jetzt.projekt;                                                   // it may have changed while the hold was released: look again
     const z2 = spurDerZeile(p, Number(m[1]));
     if (!z2 || z2.id !== z.id || laneTreibt(z2.spur, param)) return;
     await this.zugang.aendern({ rev: p.rev, label: 'Controller', befehle: [{ befehl: 'geraet_param_setzen', spur_id: z.id, param, wert: w }] }, 'andreas');
+  }
+
+  private async schreibeRack(pfad: string, wert: number): Promise<void> {
+    const m = RACK_ZEILE.exec(pfad);
+    const o = this.zugang.offen();
+    if (!m || !o) return;
+    const slot = Number(m[1]), nr = Number(m[2]);
+    const x = alleRacks(o.projekt).find((r) => r.rack.slot === slot);
+    if (!x || rackLaneTreibt(x.strang, nr)) return;
+    const w = Math.min(1, Math.max(0, wert));
+    if (Math.abs((x.rack.werte[nr - 1] ?? 0) - w) < EPS) return;
+    const id = this.ctx.sende('/k/hand/frei', { quelle: 'andreas', pfade: pfad });
+    await this.ctx.warteQuittung(id);
+    const jetzt = this.zugang.offen();
+    if (!jetzt || jetzt.slug !== o.slug) return;                               // the project was closed or replaced meanwhile
+    const p = jetzt.projekt;                                                   // it may have changed while the hold was released: look again
+    const x2 = alleRacks(p).find((r) => r.rack.slot === slot);
+    if (!x2 || x2.strangId !== x.strangId || rackLaneTreibt(x2.strang, nr)) return;
+    await this.zugang.aendern({ rev: p.rev, label: 'Controller', befehle: [{ befehl: 'rack_makro', strang_id: x.strangId, nr, wert: w }] }, 'andreas');
   }
 }

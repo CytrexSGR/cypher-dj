@@ -23,9 +23,9 @@ test('scaling: linear and log match the engine formula, ends and middle', () => 
   assert.equal(skaliere(NaN, lin), 0);
 });
 
-test('scaling matches the engine source: the formula text is still in programm.rs', () => {
-  const rs = fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'instruments', 'modular_dsp', 'src', 'programm.rs'), 'utf8');
-  assert.match(rs, /if \*log \{ \*min \* \(\*max \/ \*min\)\.powf\(k\) \} else \{ \*min \+ \(\*max - \*min\) \* k \}/, 'the engine formula changed: update panel_skala.js and this test');
+test('scaling matches the engine source: the formula text is still in programm/falten.rs', () => {
+  const rs = fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'instruments', 'modular_dsp', 'src', 'programm', 'falten.rs'), 'utf8');
+  assert.match(rs, /if log \{ min \* \(max \/ min\)\.powf\(k\) \} else \{ min \+ \(max - min\) \* k \}/, 'the engine formula changed: update panel_skala.js and this test');
 });
 
 test('scaling: entskaliere is the inverse, clamped; degenerate ranges map to 0', () => {

@@ -47,10 +47,10 @@
 @keyframes w-szene-blink { to { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { #werkbank .w-szene.wartet { animation: none; } }
 /* Without a pattern field and/or without the bar the grid drops the row (no 8px gap left behind). */
-body.werkbank #werkbank.ohne-jam { grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "top top" "jb jb" "sp no" "dk dk"; }
-body.werkbank #werkbank.ohne-leiste { grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "top top" "sp jm" "sp no" "dk dk"; }
-body.werkbank #werkbank.ohne-jam.ohne-leiste { grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "top top" "sp no" "dk dk"; }
-body.werkbank #werkbank.ohne-jam .w-leer { grid-row: 2 / 4; }
+body.werkbank #werkbank.ohne-jam { grid-template-rows: auto auto auto minmax(0, 1fr) auto; grid-template-areas: "top top" "ma ma" "jb jb" "sp no" "dk dk"; }
+body.werkbank #werkbank.ohne-leiste { grid-template-rows: auto auto auto minmax(0, 1fr) auto; grid-template-areas: "top top" "ma ma" "sp jm" "sp no" "dk dk"; }
+body.werkbank #werkbank.ohne-jam.ohne-leiste { grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "top top" "ma ma" "sp no" "dk dk"; }
+body.werkbank #werkbank.ohne-jam .w-leer { grid-row: 3 / 5; }
 /* TO PRODUCTION: stays at the right edge while the scenes scroll under it; its list hangs below the bar (fixed: the bar clips what overflows). */
 #werkbank [hidden].w-jamproduktion { display: none !important; }
 #werkbank .w-jamproduktion {

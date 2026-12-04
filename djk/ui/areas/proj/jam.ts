@@ -25,7 +25,8 @@ import { kitDa, kitKlaenge } from './kits.ts';
 import { bkReglerVon } from './bk_controls.ts';
 import type { KernLage } from './state.ts';
 import { uebersetzeAusCache } from './pattern_run.ts';
-import { type Antwort, type Koerper, MAX_MUSTER_JE_AUFRUF, type Offen, type ProjOptionen, ProjFehler, REV_JETZT, graphArt, steckfeldLookup,
+import { type Antwort, type Koerper, MAX_MUSTER_JE_AUFRUF, type Offen, type ProjOptionen, ProjFehler, REV_JETZT, graphArt,
+  graphKnotenLookup, rastend, steckfeldLookup,
   surgePatchDa } from './session_helpers.ts';
 import { surgeBereich } from './surge.ts';
 import { szenenZielBeat, taktBeats } from './szenen_bar.ts';
@@ -336,7 +337,8 @@ export class JamLauf {
     const u = this.d.umgebung, o = this.d.offen();
     try {
       return fuehreListeAus(p, befehle, {
-        geraetFx, quelle, ordner: o ? u.ordner(o.slug) : '', transienten: u.transienten, graphArt, steckfeldVon: steckfeldLookup,
+        geraetFx, quelle, ordner: o ? u.ordner(o.slug) : '', transienten: u.transienten, graphArt, rastend,
+        graphKnoten: graphKnotenLookup, steckfeldVon: steckfeldLookup,
         kitDa, presetLies: u.presetLies, surgeBereich, surgePatchDa, pluginDa: (pl) => pl.format !== 'vst3' || fs.existsSync(pl.pfad),
         musterUebersetze: uebersetzeAusCache, kitKlaenge, bkRegler: bkReglerVon, ...(musterMeldung ? { musterMeldung } : {}),
         ...(u.pluginIndex ? { pluginIndex: u.pluginIndex } : {}) }).projekt;

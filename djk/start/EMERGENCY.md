@@ -8,10 +8,10 @@ fix) · `cypher-dj report` (a scrubbed support file in the current folder). `cyp
 run `cypher-dj doctor` first. The sound belongs to the core;
 the page and the control room may hang without the sound stopping. **Rule of thumb: listen first, then `--zustand`, then act.**
 
-**Test mode is the default until slice 35.** `djk-start` starts the core with `--pruefmodus`, because the page's hand
-(faders, buttons) only reaches `hand_osc` as `/test/hand` until then. The start announces this (`test mode ON`), and `--zustand` shows
-it in the `kern` line. With `--ohne-pruefmodus` it starts without test mode, and then the page's controls do **not** take effect. MVP.md
-says for operation: not test mode; once `hand_osc` is in place the default is reversed and this paragraph drops out.
+**Test mode is the default for now.** `djk-start` starts the core with `--pruefmodus`, because the page's hand
+(faders, buttons) only reaches `hand_osc` as `/test/hand` in that mode. The start announces this (`test mode ON`), and `--zustand` shows
+it in the `kern` line. With `--ohne-pruefmodus` it starts without test mode, and then the page's controls do **not** take effect.
+Test mode is meant for trying things out; the default is reversed once `hand_osc` is in place, and this paragraph drops out.
 
 ## 1. Silence
 
@@ -61,7 +61,7 @@ The sound keeps running, the page is only display and hand. Do not restart the c
 ## 4. Fallback to the XDJ-XZ with a USB stick
 
 Prepare beforehand: a stick with the tracks as files in folders, file system **FAT32 or HFS+** (the XZ does not read exFAT and
-NTFS; manual p. 6). Assumption, not yet confirmed with Andreas: the XZ is connected with MASTER OUT
+NTFS; manual p. 6). Assumption, not yet confirmed: the XZ is connected with MASTER OUT
 to the speakers and is already running while djk is playing.
 
 1. On the computer, go quiet: master or crossfader down on the page, then `djk-stop`.

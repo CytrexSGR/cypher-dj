@@ -2,7 +2,7 @@
 // Docked in PRODUCTION; the drawer of the other views comes with task 5 (until then it stays hidden there). Updates come from the SSE
 // event `proj` (forwarded by stream.js as window event djk:ereignis), 300 ms after the last one; there is no polling.
 import { holeHost } from './host.js';
-import { liesOffen, schalte, tasteB, drawerBreite } from './frame.js';
+import { liesOffen, schalte, tasteB, drawerBreite, ansichtVon } from './frame.js';
 import { istGrossOffen } from '../seitenrahmen.js';
 import { baueProjektAbschnitt } from './sektion_project.js';
 import { baueProjekteAbschnitt } from './sektion_projekte.js';
@@ -11,6 +11,7 @@ import { baueGeraeteAbschnitt } from './sektion_devices.js';
 import { bauePresetsAbschnitt } from './sektion_presets.js';
 import { baueKitsAbschnitt } from './sektion_kits.js';
 import { baueKollektionenAbschnitt } from './sektion_collections.js';
+import { baueBoxenAbschnitt } from './sektion_boxes.js';
 import { bindeEinwurf } from './einwurf.js';
 import { waehleOrdner } from './ordner_dialog.js';
 import { baueSuchleiste, filtereZeilen } from './suche.js';
@@ -23,10 +24,9 @@ export const ABSCHNITTE = [
   { id: 'geraete', titel: 'INSTRUMENTS AND EFFECTS', baue: baueGeraeteAbschnitt },
   { id: 'presets', titel: 'PRESETS', baue: bauePresetsAbschnitt },
   { id: 'kits', titel: 'KITS', baue: baueKitsAbschnitt },
+  { id: 'boxen', titel: 'BOXES', baue: baueBoxenAbschnitt },
   { id: 'kollektionen', titel: 'COLLECTIONS', baue: baueKollektionenAbschnitt },
 ];
-
-const ansichtVon = (body) => ['produktion', 'werkbank', 'tracker'].find((k) => body.classList.contains(k)) ?? 'dj';
 
 export function bindeBrowser(opt = {}) {
   const wurzel = document.getElementById('browser');

@@ -38,6 +38,7 @@ export function surgeAdapter(gruppe, opt) {
     opt.beiAbgelehnt?.();
   };
   return {
+    uebernimm,   // replace what is remembered by the host's reading {name: display value} (the registry's re-read, the host knows best)
     ...(opt.kanal ? { lernPfad: (param) => (tabelle[param] ? `${opt.kanal}/host/${param}` : undefined) } : {}),
     get: (param) => gesendet.get(schluessel(param)) ?? tabelle[param]?.vorgabe,
     set(param, v) {

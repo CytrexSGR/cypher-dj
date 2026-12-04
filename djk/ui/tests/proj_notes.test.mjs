@@ -26,7 +26,8 @@ async function mitNoten(t, { fall = 'ok', env = {}, netz = NETZ, zeitlimitMs, ki
   t.after(() => b.analyse.schliesse());
   const stand = () => r.s.aktuell().j.noten;
   const ende = async (ms = 20000) => { assert.ok(await warteBis(() => stand() && stand().zustand !== 'laeuft', ms), JSON.stringify(stand())); return stand(); };
-  const lies = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').map((z) => JSON.parse(z)) : []);
+  // only complete lines count: the log file exists (empty or half-written) a moment before its first full line
+  const lies = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').slice(0, -1).filter((z) => z.trim()).map((z) => JSON.parse(z)) : []);
   const aufrufe = () => lies(prot).map((z) => z.befehl);
   const clip = () => r.projekt().spuren[0].clips[0];
   const notenOrdner = path.join(r.arbeitsordner, 'noten');
@@ -158,7 +159,7 @@ test('network path: no runtime (--pruefen fails) -> the own detector, no hint; a
   const e = await z.ende();
   assert.deepEqual([e.zustand, e.detektor, e.hinweis], ['fertig', 'pyin', undefined]);
   await z.ruf('POST', '/proj/noten/erkennen', { clip_id: 'c1', neu: true });
-  await warteBis(() => z.stand().zustand === 'laeuft', 2000);
+  await warteBis(() => z.stand().zustand === 'laeuft', 30000);
   await z.ende();
   assert.equal(z.lies(z.netzProt).length, 1, 'one --pruefen, then remembered');
 });
@@ -271,7 +272,7 @@ test('abort during a slow run: abgebrochen, temp folder gone, no project change;
   const z = await mitNoten(t, { fall: 'langsam', netz: null });
   const rev0 = z.projekt().rev;
   const a = await z.ruf('POST', '/proj/noten/erkennen', { clip_id: 'c1' });
-  assert.ok(await warteBis(() => z.temps().length === 1, 2000), 'the folder of the run exists');
+  assert.ok(await warteBis(() => z.temps().length === 1, 30000), 'the folder of the run exists');
   const falsch = await z.ruf('POST', '/proj/noten/abbrechen', { auftrag_id: a.j.auftrag_id + 99 });
   assert.deepEqual([falsch.code, falsch.j.fehler], [404, 'kein_auftrag']);
   assert.equal(falsch.j.text, 'no note detection with this id is running');
@@ -290,12 +291,12 @@ test('abort during a slow run: abgebrochen, temp folder gone, no project change;
 test('a child that ignores SIGTERM is killed after killMs', async (t) => {
   const z = await mitNoten(t, { fall: 'taub', netz: null, killMs: 300 });
   const a = await z.ruf('POST', '/proj/noten/erkennen', { clip_id: 'c1' });
-  await warteBis(() => z.lies(z.prot).length > 0, 3000);
+  assert.ok(await warteBis(() => z.lies(z.prot).length > 0, 30000), 'the child started');   // a condition; the cap only bounds a hang
   const t0 = Date.now();
   await z.ruf('POST', '/proj/noten/abbrechen', { auftrag_id: a.j.auftrag_id });
-  const e = await z.ende(10000);
+  const e = await z.ende(30000);
   assert.equal(e.zustand, 'abgebrochen');
-  assert.ok(Date.now() - t0 < 5000);
+  assert.ok(Date.now() - t0 < 15000, 'killed after killMs (300 ms) plus a loaded runner, not left to run');
   assert.deepEqual(z.temps(), []);
 });
 
@@ -311,7 +312,7 @@ test('the time limit cancels the run: abgebrochen noten_zeitlimit', async (t) =>
 test('the clip changed during the run: veraltet, nothing placed', async (t) => {
   const z = await mitNoten(t, { env: { NOTEN_ATTRAPPE_SCHLAF_MS: '800' }, netz: null });
   await z.ruf('POST', '/proj/noten/erkennen', { clip_id: 'c1' });
-  await warteBis(() => z.lies(z.prot).length > 0, 3000);
+  await warteBis(() => z.lies(z.prot).length > 0, 30000);
   await z.vorbei([{ befehl: 'clip_loeschen', clip_id: 'c1' }], 'Hand');
   const e = await z.ende();
   assert.deepEqual([e.zustand, e.grund], ['veraltet', 'veraltet'], JSON.stringify(e));
@@ -322,7 +323,7 @@ test('the clip changed during the run: veraltet, nothing placed', async (t) => {
 test('the project was closed during the run: the run is aborted, nothing is placed', async (t) => {
   const z = await mitNoten(t, { fall: 'langsam', netz: null });
   await z.ruf('POST', '/proj/noten/erkennen', { clip_id: 'c1' });
-  await warteBis(() => z.lies(z.prot).length > 0, 3000);
+  await warteBis(() => z.lies(z.prot).length > 0, 30000);
   await z.s.neu('Zweiter Track', 'andreas');                                      // switching the project closes the first one
   assert.ok(await warteBis(() => !z.an.laeuft(), 10000), 'the run is over');
   const letzte = z.protokoll.verteilt.filter((x) => x.a === 'proj' && x.f?.noten).at(-1).f.noten;
@@ -334,9 +335,9 @@ test('the project was closed during the run: the run is aborted, nothing is plac
 test('the server stop (schliesse) kills the child at once and removes the temp folder', async (t) => {
   const z = await mitNoten(t, { fall: 'langsam', netz: null });
   await z.ruf('POST', '/proj/noten/erkennen', { clip_id: 'c1' });
-  await warteBis(() => z.lies(z.prot).length > 0, 3000);
+  await warteBis(() => z.lies(z.prot).length > 0, 30000);
   z.an.schliesse();
-  assert.ok(await warteBis(() => !z.an.laeuft(), 5000), 'the run is over');
+  assert.ok(await warteBis(() => !z.an.laeuft(), 30000), 'the run is over');
   assert.deepEqual(z.temps(), []);
 });
 
@@ -352,7 +353,7 @@ test('startup cleanup: folders noten-<n> are removed, a process with a path insi
   const kind = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)', path.join(ord, 'noten-9', 'x.f32')], { stdio: 'ignore' });
   t.after(() => { try { kind.kill('SIGKILL'); } catch { /* gone */ } });
   const beendet = new Promise((ok) => kind.on('close', (rc, sig) => ok(sig)));
-  await warteBis(() => { try { return fs.readFileSync(`/proc/${kind.pid}/cmdline`, 'utf8').includes('noten-9'); } catch { return false; } }, 3000);
+  await warteBis(() => { try { return fs.readFileSync(`/proc/${kind.pid}/cmdline`, 'utf8').includes('noten-9'); } catch { return false; } }, 30000);
   const log = [];
   const r = raeumeNotenReste(ord, (x) => log.push(x));
   assert.deepEqual(r.ordner.sort(), ['noten-7', 'noten-9']);

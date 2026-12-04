@@ -1,0 +1,239 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "synth-phoenix"
+ },
+ "title": "Phoenix",
+ "akzent": "gruen",
+ "front": [
+  "k1",
+  "k2",
+  "k3",
+  "k4",
+  "k9",
+  "k12"
+ ],
+ "sections": [
+  {
+   "id": "sound",
+   "title": "SOUND",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "c1",
+     "type": "knob",
+     "label": "Position",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c2",
+     "type": "knob",
+     "label": "Speed",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "raw",
+     "default": 0.75,
+     "unit": "x"
+    },
+    {
+     "id": "c3",
+     "type": "knob",
+     "label": "Noise",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "x"
+    },
+    {
+     "id": "c4",
+     "type": "knob",
+     "label": "Tilt",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    },
+    {
+     "id": "c5",
+     "type": "selector",
+     "label": "Sound",
+     "bind": {
+      "param": "k5"
+     },
+     "options": [
+      "Poly",
+      "Juno",
+      "E-Piano",
+      "Hardsync"
+     ],
+     "default": 0,
+     "span": 2
+    }
+   ]
+  },
+  {
+   "id": "morph",
+   "title": "MORPH",
+   "cols": 4,
+   "controls": [
+    {
+     "id": "c14",
+     "type": "knob",
+     "label": "Morph",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c15",
+     "type": "selector",
+     "label": "Sound B",
+     "bind": {
+      "param": "k15"
+     },
+     "options": [
+      "Poly",
+      "Juno",
+      "E-Piano",
+      "Hardsync"
+     ],
+     "default": 1,
+     "span": 2
+    },
+    {
+     "id": "c16",
+     "type": "knob",
+     "label": "Spread",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "pitch",
+   "title": "PITCH",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "c13",
+     "type": "knob",
+     "label": "Tune",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st"
+    }
+   ]
+  },
+  {
+   "id": "envelope",
+   "title": "ENVELOPE",
+   "cols": 4,
+   "controls": [
+    {
+     "id": "c6",
+     "type": "knob",
+     "label": "Attack",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "ms",
+     "default": 0.277619
+    },
+    {
+     "id": "c7",
+     "type": "knob",
+     "label": "Decay",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "ms",
+     "default": 0.493648
+    },
+    {
+     "id": "c8",
+     "type": "knob",
+     "label": "Sustain",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0.8
+    },
+    {
+     "id": "c9",
+     "type": "knob",
+     "label": "Release",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "ms",
+     "default": 0.634656
+    }
+   ]
+  },
+  {
+   "id": "filter",
+   "title": "FILTER",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "c10",
+     "type": "knob",
+     "label": "Cutoff",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "hz",
+     "default": 1.0
+    },
+    {
+     "id": "c11",
+     "type": "knob",
+     "label": "Resonance",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "percent",
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "id": "output",
+   "title": "OUTPUT",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "c12",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "x"
+    }
+   ]
+  }
+ ]
+}

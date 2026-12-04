@@ -6,7 +6,7 @@ import { PLATZ_TYPEN, EINMALIG, plaetzeAusLage, typVon, gruppeVon, erlaubt, stil
 const LAGE = [{ typ: 'track' }, { typ: 'seq', gruppe: 'g2' }, { typ: 'strudel', gruppe: 'g3' }, { typ: 'leer' }];
 
 test('PLATZ_TYPEN is the order of F5 and only strudel is single', () => {
-  assert.deepEqual([...PLATZ_TYPEN], ['leer', 'track', 'strudel', 'seq', 'loops', 'stems']);
+  assert.deepEqual([...PLATZ_TYPEN], ['leer', 'track', 'strudel', 'seq', 'loops', 'stems', 'maschine']);
   assert.deepEqual([...EINMALIG], ['strudel']);
 });
 

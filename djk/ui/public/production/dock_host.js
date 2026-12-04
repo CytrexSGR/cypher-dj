@@ -1,6 +1,7 @@
 // PRODUCTION mounts the shared dock (../dock/) below the arrangement: the card rows TRACKS, GROUPS and EFFECTS with the MASTER card, and the window layer.
 // This file builds the host object of PRODUCTION (D2, documented at the top of ../dock/dock.js) from the view context and binds the dock and the window layer.
 // Every host function is a closure that reads the ctx at call time, so a part that sets its ctx field later (bindeInsertDienste, bindeSpuren) is still heard.
+import { bestaetige } from '../dock/bestaetigen.js';
 import { oeffneMenue } from './context_menu.js';
 import { produktionKurz, produktionZuege } from '../dock/model.js';
 import { montiereDock } from '../dock/dock.js';
@@ -8,6 +9,7 @@ import { montiereFenster } from '../dock/window.js';
 import { neuePanelQuelle } from '../dock/panel_source.js';
 import { fxMenue } from '../werkbank/mix.js';
 import { hostLatenzen } from './pdc.js';
+import { fokus } from '../controller_fokus.js';
 
 /** The host object of PRODUCTION (once per ctx). */
 export function produktionDockHost(ctx) {
@@ -18,11 +20,16 @@ export function produktionDockHost(ctx) {
     projekt: () => ctx.st.projekt,
     aendere: (...a) => ctx.aendere(...a),
     melde: (...a) => ctx.melde(...a),
-    frage: (t) => globalThis.confirm?.(t) ?? false,
+    frage: (t) => bestaetige(t),
     holeGet: (w) => ctx.holeGet(w), holeJson: (w, k) => ctx.holeJson(w, k),
     lies: (k, v) => ctx.lies(k, v), merke: (k, v) => ctx.merke(k, v),
     fensterSchluessel: 'djk-prod-fenster-',
-    wahl: { lies: () => ctx.einzelSpur?.() ?? null, setze: (id) => ctx.waehleSpur?.(id), beiWechsel: (fn) => { ctx.beiWahl.push(fn); } },
+    wahl: {
+      lies: () => ctx.einzelSpur?.() ?? null,
+      // a click on the selected card brings the track back in front
+      setze: (id) => { ctx.waehleSpur?.(id); if (id) fokus.melde({ spur_id: id }, 'production'); },
+      beiWechsel: (fn) => { ctx.beiWahl.push(fn); },
+    },
     beimProjekt: (fn) => { ctx.beimProjekt.push(fn); },
     beimEreignis: (fn) => { ctx.beimEreignis.push(fn); },
     beimBild: (fn) => { ctx.beimBild.push(fn); },
@@ -46,7 +53,8 @@ export function produktionDockHost(ctx) {
     stufenPopover: (s, i, a) => ctx.oeffneStufenPopover?.(s, i, a) ?? null,
     kopfBeat: () => ctx.st.kopfBeat ?? null,
     adapterCtx: ctx,
-    schalter: { gruppen: true, sends: true, mischer: true, stufenFenster: true },
+    sichtbar: () => ctx.st?.sichtbar !== false,   // the dock shows (the window-focus source of a stage asks)
+    schalter: { gruppen: true, sends: true, mischer: true, stufenFenster: true, stufenFokus: true },   // stufenFokus: a stage click goes to the controller
   });
 }
 

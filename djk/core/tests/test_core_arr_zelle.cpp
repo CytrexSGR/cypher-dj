@@ -18,6 +18,10 @@
 //  13  S1b K6 review: an unload (ARR_LADEN with nullptr) while an envelope drives the filter lets the mirror go: the knob once, then nothing; after a reload nothing stale is reported
 //      and the next launch reports the envelope again
 //  14  case 10 also with an envelope cell and a turning knob: the mirror events (many) cost no allocation, lock or sleep
+//  15  groove machines K3: a machine track m1 (cell 12 filled, cell 5 empty) next to the deck track s1 in a `cypherdj-arr/4` file: cell 12 on m1 is accepted (1), pending in the state
+//      (wartend 12), takes effect (3) and is reported (zelle 12, versatz 0, ab_beat); the same cell 12 on the deck track s1 is refused ausserhalb_bereich; cell 17 and a versatz on m1 are
+//      refused ausserhalb_bereich, the empty cell 5 zelle_leer; a stop of m1 takes effect (3) and the state goes to 0; the deck launch of case 1 still works beside it; two launches in
+//      one block keep their own sources in the receipt table (all 20 receipts reach /q with the right source)
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -550,6 +554,114 @@ int main() {
     PRUEF(positiv >= 1);
     PRUEF(summe.summe() == 0);
     PRUEF(zustaende > 10 && quittungen > 15);   // it really ran
+  }
+  {  // 15: groove machines K3, machine track through the kern
+    arr35::Lauf x(ab.pfad, "test_kern_arr_zelle_m");
+    const std::string a = x.ordner.sinus('a', FRAMES, 441.0, 0.4f);
+    const std::string strom = "{\"pass_beats\":4,\"einlauf\":{\"n\":[[0,36,100,1],[0.5,36,0,0]]},\"schleife\":[{\"n\":[[0,36,100,1],[0.5,36,0,0]]}]}";
+    std::string mz = "[";
+    for (int c = 1; c <= 16; ++c) mz += std::string(c > 1 ? "," : "") + (c == 12 ? strom : std::string("null"));
+    mz += "]";
+    const std::string spur_m = "{\"nr\":2,\"art\":\"intern\",\"id\":\"m1\",\"geraet\":\"rb338\",\"parameter\":{},\"noten\":[],\"maschine\":1,\"mzellen\":" + mz + "}";
+    x.ordner.wiedergabe2(1, spuren(x, a) + "," + spur_m, "", "cypherdj-arr/4");
+    cdj::ArrLadeErgebnis le = cdj::lade_wiedergabe(x.ordner.pfad, 1, x.cache);
+    PRUEF(le.snap != nullptr);
+    if (le.snap) {
+      B lb = x.neu(B::ARR_LADEN, "andreas");
+      lb.zeiger = le.snap.release();
+      lb.arr_nr = 1;
+      x.sende(lb);
+    } else {
+      std::printf("15: load failed: %s %s\n", le.grund.c_str(), le.meldung.c_str());
+    }
+    x.lauf(4 * N);
+    const auto weiter = [&](int64_t d) { x.lauf(x.kern->sample() + d); };   // lauf() takes the absolute sample
+    // refusals first (they leave no state)
+    const int64_t i_deck = start(x, "andreas", "s1", 12, 8.0);
+    const int64_t i_17 = start(x, "andreas", "m1", 17, 8.0);
+    const int64_t i_vers = start(x, "andreas", "m1", 12, 8.0, 1.0);
+    const int64_t i_leer = start(x, "andreas", "m1", 5, 8.0);
+    weiter(2 * N);
+    PRUEF(hat_status(x, i_deck, 6, "ausserhalb_bereich"));
+    PRUEF(hat_status(x, i_17, 6, "ausserhalb_bereich"));
+    PRUEF(hat_status(x, i_vers, 6, "ausserhalb_bereich"));
+    PRUEF(hat_status(x, i_leer, 6, "zelle_leer"));
+    PRUEF(!q(x, i_deck, 1) && !q(x, i_17, 1) && !q(x, i_vers, 1) && !q(x, i_leer, 1));
+    // cell 12 on the machine track: accepted, pending, effect, reported
+    const int64_t id = start(x, "andreas", "m1", 12, 8.0);
+    weiter(6 * N);
+    PRUEF(hat_status(x, id, 1));
+    PRUEF(!q(x, id, 3));
+    const E* w = letzter(x.alle(E::ZELLE_ZUSTAND, "m1"));
+    PRUEF(w != nullptr);
+    if (w) {
+      std::printf("15: pending event zelle %d wartend %d wartend_ab %.3f\n", w->zelle_zelle, w->zelle_wartend, w->zelle_wartend_ab);
+      PRUEF(w->zelle_zelle == 0 && w->zelle_wartend == 12 && w->zelle_wartend_ab == 8.0);
+    }
+    x.lauf(8 * SPB + 4 * N);   // absolute: past the effect
+    const k35::Q* d = q(x, id, 3);
+    PRUEF(d != nullptr);
+    if (d) PRUEF(d->sample == 8 * SPB && d->beat == 8.0);
+    const E* s = letzter(x.alle(E::ZELLE_ZUSTAND, "m1"));
+    PRUEF(s != nullptr);
+    if (s) {
+      std::printf("15: playing event zelle %d wartend %d ab_beat %.3f versatz %.3f verwaist %d\n", s->zelle_zelle, s->zelle_wartend, s->zelle_ab_beat, s->zelle_versatz, s->zelle_verwaist);
+      PRUEF(s->zelle_zelle == 12 && s->zelle_wartend == -1 && s->zelle_ab_beat == 8.0 && s->zelle_versatz == 0.0 && s->zelle_verwaist == 0);
+    }
+    // the deck track is still reported (silent) beside the machine track
+    const E* sd = letzter(x.alle(E::ZELLE_ZUSTAND, "s1"));
+    PRUEF(sd != nullptr && sd->zelle_zelle == 0);
+    // a stop takes effect and the state goes to 0
+    const int64_t is = stopp(x, "andreas", "m1", static_cast<double>(x.kern->sample() / SPB + 2));
+    weiter(3 * SPB + 4 * N);
+    PRUEF(q(x, is, 3) != nullptr);
+    const E* s0 = letzter(x.alle(E::ZELLE_ZUSTAND, "m1"));
+    PRUEF(s0 != nullptr && s0->zelle_zelle == 0 && s0->zelle_wartend == -1);
+    // the deck launch beside it works (cell 1 of s1)
+    const int64_t id_d = start(x, "andreas", "s1", 1, static_cast<double>(x.kern->sample() / SPB + 2));
+    weiter(3 * SPB + 4 * N);
+    PRUEF(q(x, id_d, 3) != nullptr);
+    // 16 launches in one block: every id keeps its own source (the table holds them all) and reaches /q with it
+    {
+      const double ab = static_cast<double>(x.kern->sample() / SPB + 4);
+      int64_t ids[16];
+      for (int i = 0; i < 16; ++i) ids[i] = start(x, i % 2 ? "andreas" : "cypher", "m1", 12, ab + i);
+      weiter(26 * SPB);
+      int n3 = 0, n7 = 0;
+      for (int i = 0; i < 16; ++i) {
+        const k35::Q* r3 = q(x, ids[i], 3);
+        const k35::Q* r7 = q(x, ids[i], 7);
+        n3 += r3 != nullptr;
+        n7 += r7 != nullptr;
+        PRUEF(q(x, ids[i], 1) != nullptr);
+        PRUEF((r3 != nullptr) != (r7 != nullptr));   // each launch ends in exactly one of 3 or 7
+        const k35::Q* e = r3 ? r3 : r7;
+        if (e) PRUEF(e->quelle == (i % 2 ? "andreas" : "cypher"));
+      }
+      std::printf("15: 16 launches in one block: %d took effect, %d replaced\n", n3, n7);
+      PRUEF(n3 + n7 == 16);
+    }
+    // 150 replacing launches in one block (more than the old 64-entry source table): every receipt carries its quelle, the replaced ones end in 7, the last one is the one that plays
+    {
+      const double ab = static_cast<double>(x.kern->sample() / SPB + 6);
+      constexpr int NL = 150;
+      int64_t ids[NL];
+      for (int i = 0; i < NL; ++i) ids[i] = start(x, i % 2 ? "andreas" : "cypher", "m1", 12, ab);
+      weiter(12 * SPB);
+      int n3 = 0, n7 = 0, ohne_quelle = 0;
+      for (int i = 0; i < NL; ++i) {
+        for (int st : {1, 3, 7}) {
+          const k35::Q* r = q(x, ids[i], st);
+          if (r && r->quelle != (i % 2 ? "andreas" : "cypher")) ++ohne_quelle;
+          n3 += st == 3 && r != nullptr;
+          n7 += st == 7 && r != nullptr;
+        }
+      }
+      std::printf("15: %d replacing launches: %d took effect, %d replaced, %d receipts with a wrong or empty quelle\n", NL, n3, n7, ohne_quelle);
+      PRUEF(ohne_quelle == 0);
+      PRUEF(n3 == 1 && n7 == NL - 1);
+      PRUEF(q(x, ids[NL - 1], 3) != nullptr);
+    }
   }
   PRUEF_ENDE();
 }

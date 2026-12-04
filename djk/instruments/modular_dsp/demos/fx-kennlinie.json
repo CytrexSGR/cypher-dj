@@ -1,0 +1,119 @@
+{
+ "format": "baukasten/2",
+ "name": "fx-kennlinie",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "Function",
+  "2": "Threshold",
+  "3": "Attack",
+  "4": "Release",
+  "5": "Atten limit",
+  "6": "Gain limit"
+ },
+ "knoten": [
+  {
+   "id": "ein",
+   "art": "eingang"
+  },
+  {
+   "id": "funktion",
+   "art": "regler",
+   "nr": 1,
+   "min": -3,
+   "max": 2,
+   "mitte": 0.5
+  },
+  {
+   "id": "schwelle",
+   "art": "regler",
+   "nr": 2,
+   "min": -60,
+   "max": 0,
+   "mitte": -20
+  },
+  {
+   "id": "attack",
+   "art": "regler",
+   "nr": 3,
+   "min": 0.1,
+   "max": 200,
+   "log": 1,
+   "mitte": 5
+  },
+  {
+   "id": "release",
+   "art": "regler",
+   "nr": 4,
+   "min": 5,
+   "max": 2000,
+   "log": 1,
+   "mitte": 100
+  },
+  {
+   "id": "daempf_max",
+   "art": "regler",
+   "nr": 5,
+   "min": 1,
+   "max": 40,
+   "mitte": 30
+  },
+  {
+   "id": "gain_max",
+   "art": "regler",
+   "nr": 6,
+   "min": 0,
+   "max": 30,
+   "mitte": 12
+  },
+  {
+   "id": "q",
+   "art": "kennlinie"
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "ein.l",
+   "nach": "q.l"
+  },
+  {
+   "von": "ein.r",
+   "nach": "q.r"
+  },
+  {
+   "von": "funktion.aus",
+   "nach": "q.funktion"
+  },
+  {
+   "von": "schwelle.aus",
+   "nach": "q.schwelle"
+  },
+  {
+   "von": "attack.aus",
+   "nach": "q.attack"
+  },
+  {
+   "von": "release.aus",
+   "nach": "q.release"
+  },
+  {
+   "von": "daempf_max.aus",
+   "nach": "q.daempf_max"
+  },
+  {
+   "von": "gain_max.aus",
+   "nach": "q.gain_max"
+  },
+  {
+   "von": "q.l",
+   "nach": "aus.l"
+  },
+  {
+   "von": "q.r",
+   "nach": "aus.r"
+  }
+ ]
+}

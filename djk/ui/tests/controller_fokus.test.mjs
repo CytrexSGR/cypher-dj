@@ -112,3 +112,28 @@ test('sender: before a send function is connected the latest selection waits and
   await warte();
   assert.deepEqual(gesendet, [{ kanal: 'erz/3' }]);
 });
+
+test('fokusVon: a target (ziel) is passed before a channel; a long or empty one is not a target', () => {
+  assert.deepEqual(fokusVon({ ziel: 'ins:i7' }), { ziel: 'ins:i7' });
+  assert.deepEqual(fokusVon({ ziel: ' ins:i7 ', seite: 'main' }), { ziel: 'ins:i7', seite: 'main' });
+  assert.deepEqual(fokusVon({ ziel: 'ins:i7', kanal: 'erz/5' }), { ziel: 'ins:i7' });
+  assert.deepEqual(fokusVon({ ziel: '', kanal: 'erz/5' }), { kanal: 'erz/5' });
+  assert.equal(fokusVon({ ziel: 'x'.repeat(65) }), null);
+  assert.deepEqual(fokusVon({ ziel: 'x'.repeat(64) }), { ziel: 'x'.repeat(64) });
+  assert.deepEqual(fokusVon('ins:i7'), { spur_id: 'ins:i7' }, 'a plain string stays as it was');
+});
+test('sender: the server state with a target is the last focus, so the same target is not sent again', async () => {
+  const { s, gesendet } = bereit();
+  s.vomServer({ fokus: { ziel: 'ins:i7', basis: 'ins/komp/3/' } });
+  assert.equal(s.melde({ ziel: 'ins:i7' }), false);
+  assert.equal(s.melde({ ziel: 'ins:i8' }), true);
+  await warte();
+  assert.deepEqual(gesendet, [{ ziel: 'ins:i8' }]);
+});
+
+test('fokusVon: the live master is the object form { kanal: master }; the plain string master stays a track id', () => {
+  assert.deepEqual(fokusVon({ kanal: 'master' }), { kanal: 'master' });
+  assert.deepEqual(fokusVon({ kanal: 'fx/3' }), { kanal: 'fx/3' });
+  assert.deepEqual(fokusVon('master'), { spur_id: 'master' }, 'a plain string is a track id, as before');
+  assert.deepEqual(fokusVon({ kanal: 'master', seite: 'main' }), { kanal: 'master', seite: 'main' });
+});

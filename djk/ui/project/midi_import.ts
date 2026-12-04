@@ -8,8 +8,9 @@ import {
 } from './model.ts';
 import { rbNorm } from './rb_mapping.ts';
 
-// The poly profile never hands out more than 8 Baukasten tracks on its own: MAX_BK_SPUREN is 16 since 2026-11-18, the other 8 belong to the live
-// container and the SEQ decks. Existing Baukasten tracks count against the cap.
+// The poly profile never hands out more than 8 Baukasten tracks on its own: MAX_BK_SPUREN is 32 since groove machines K5 (16 since 2026-11-18), the
+// rest belongs to the live
+// container, the SEQ decks and the machines. Existing Baukasten tracks count against the cap.
 const MIDI_BK_AUTO_MAX = 8;
 
 export class MidiImportFehler extends Error {

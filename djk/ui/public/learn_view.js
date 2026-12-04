@@ -81,7 +81,7 @@ const LERN_MELDUNG = {
   hand_in: (f) => [f.text, true],
   abgelaufen: (f) => [`Learn timed out for ${f.pfad}`, true],
   abbrechen: () => ['', false],
-  abgelehnt: (f) => [`The core refused the learn table (${f.grund}); the previous table is kept`, true],
+  abgelehnt: (f) => f.grund === 'lernen_makro_auf_knopf' ? [f.text || 'That knob drives a controller macro; delete the macro first, then learn it', true] : [`The core refused the learn table (${f.grund}); the previous table is kept`, true],
   ohne_antwort: () => ['Learn table saved; the core did not answer yet, it loads it at its next start', true],
 };
 export function lernEreignis(f) {

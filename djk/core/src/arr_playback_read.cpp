@@ -26,6 +26,161 @@ std::string text(const json& o, const char* name, const std::string& wo) {
   return w.get<std::string>();
 }
 
+// Groove machines K1 (contract C1): a stream of a machine track. Two passes over the text: the first checks every rule and counts, the second fills the block of exactly
+// the needed size, so a refused stream allocates nothing.
+ArrMzStrom* lese_mstrom(const json& sj, const std::string& wz, bool bk, int64_t* ereignisse_gesamt) {
+  const auto ung = [&](const std::string& m) { throw Abbruch("zellen_ungueltig", wz + m); };
+  if (!sj.is_object()) ung("is not an object (a stream or null)");
+  const auto zahl_in = [&](const json& w, const std::string& was) {
+    if (!w.is_number() || !std::isfinite(w.get<double>())) ung(was + " is not a finite number");
+    return w.get<double>();
+  };
+  const auto ganz_in = [&](const json& w, const std::string& was, int64_t lo, int64_t hi) {
+    if (!w.is_number_integer()) ung(was + " is not an integer");
+    const int64_t v = w.get<int64_t>();
+    if (v < lo || v > hi) ung(was + " " + std::to_string(v) + " outside " + std::to_string(lo) + " to " + std::to_string(hi));
+    return v;
+  };
+  if (!sj.contains("pass_beats")) ung("pass_beats missing");
+  const double P = zahl_in(sj.at("pass_beats"), "pass_beats");
+  if (P < 0.125 || P > 256.0) ung("pass_beats " + std::to_string(P) + " outside 0.125 to 256");
+  // the kit
+  int n_kit = 0;
+  if (sj.contains("regler")) {
+    const json& k = sj.at("regler");
+    if (!k.is_array()) ung("regler is not a list");
+    if (k.size() > static_cast<size_t>(ARR_MZ_KIT_MAX)) ung("regler: more than " + std::to_string(ARR_MZ_KIT_MAX) + " pairs");
+    for (size_t i = 0; i < k.size(); ++i) {
+      const std::string w = "regler[" + std::to_string(i) + "]";
+      if (!k[i].is_array() || k[i].size() != 2) ung(w + " is not a pair [parameter, value]");
+      ganz_in(k[i][0], w + " parameter", 0, bk ? 63 : 6);
+      const double v = zahl_in(k[i][1], w + " value");
+      if (v < 0.0 || v > 1.0) ung(w + " value outside 0 to 1");
+      ++n_kit;
+    }
+  }
+  // one pass: the lists n, f, l. `fuell` is called per event (checked) after the list is validated: pass 0 counts, pass 1 stores
+  struct ListeRef {
+    const json* l;
+    std::string wo;
+  };
+  std::vector<ListeRef> listen;   // in storage order: einlauf n f l, then schleife[0] n f l, ...
+  struct PassForm {
+    int idx[3];   // index into `listen`, -1 = absent
+  };
+  std::vector<PassForm> passes;
+  const auto pass_lesen = [&](const json& pj, const std::string& wp) {
+    if (!pj.is_object()) ung(wp + " is not an object");
+    if (!pj.contains("n")) ung(wp + " has no list n");
+    PassForm pf{{-1, -1, -1}};
+    int v = 0;
+    for (const char* name : {"n", "f", "l"}) {
+      if (pj.contains(name)) {
+        const json& l = pj.at(name);
+        if (!l.is_array()) ung(wp + "." + name + " is not a list");
+        pf.idx[v] = static_cast<int>(listen.size());
+        listen.push_back({&l, wp + "." + name});
+      }
+      ++v;
+    }
+    passes.push_back(pf);
+  };
+  if (!sj.contains("einlauf")) ung("einlauf missing");
+  pass_lesen(sj.at("einlauf"), "einlauf");
+  if (!sj.contains("schleife")) ung("schleife missing");
+  const json& sl = sj.at("schleife");
+  if (!sl.is_array() || sl.empty()) ung("schleife must be a list of 1 to " + std::to_string(ARR_MZ_SCHLEIFE_MAX) + " passes");
+  if (sl.size() > static_cast<size_t>(ARR_MZ_SCHLEIFE_MAX)) ung("schleife: more than " + std::to_string(ARR_MZ_SCHLEIFE_MAX) + " passes");
+  for (size_t j = 0; j < sl.size(); ++j) pass_lesen(sl[j], "schleife[" + std::to_string(j) + "]");
+  // check every list, count events and knob triples
+  int64_t n_ev = 0, n_rg = 0;
+  for (const ListeRef& lr : listen) {
+    const json& l = *lr.l;
+    if (l.size() > static_cast<size_t>(ARR_MZ_LISTE_MAX)) ung(lr.wo + ": more than " + std::to_string(ARR_MZ_LISTE_MAX) + " events");
+    n_ev += static_cast<int64_t>(l.size());
+    if (n_ev > ARR_MZ_STROM_MAX) ung(lr.wo + ": the stream holds more than " + std::to_string(ARR_MZ_STROM_MAX) + " events");
+    double vb = -1.0;
+    int va = 0;
+    for (size_t i = 0; i < l.size(); ++i) {
+      const std::string we = lr.wo + "[" + std::to_string(i) + "]";
+      const json& e = l[i];
+      if (!e.is_array() || (e.size() != 4 && e.size() != 5)) ung(we + " is not [beat, ton, vel, art] or [beat, ton, vel, art, knobs]");
+      const double beat = zahl_in(e[0], we + " beat");
+      ganz_in(e[1], we + " ton", 0, 127);
+      const int64_t art = ganz_in(e[3], we + " art", 0, 2);
+      const int64_t vel = ganz_in(e[2], we + " vel", art == 1 ? 1 : 0, art == 1 ? 127 : 0);
+      (void)vel;
+      if (art == 2 ? !(beat > 0.0 && beat <= P) : !(beat >= 0.0 && (art == 0 ? beat <= P : beat < P)))
+        ung(we + " beat " + std::to_string(beat) + " outside the pass (0 <= beat < " + std::to_string(P) + (art == 0 ? ", an off may sit at the pass length" : art == 2 ? "; a late off 0 < beat <= pass length" : "") + ")");
+      if (beat < vb || (beat == vb && art < va)) ung(we + " is not in order (beat ascending, at equal beat art 0, 1, 2)");
+      vb = beat;
+      va = static_cast<int>(art);
+      if (e.size() == 5) {
+        if (art != 1) ung(we + " knob triples only on a note on (art 1)");
+        if (!bk) ung(we + " knob triples only on a Baukasten (bk) track");
+        const json& rg = e[4];
+        if (!rg.is_array() || rg.empty()) ung(we + " knobs is not a non-empty list of [k, w, rel]");
+        if (rg.size() > static_cast<size_t>(ARR_MZ_REGLER_JE)) ung(we + " knobs: more than " + std::to_string(ARR_MZ_REGLER_JE) + " triples");
+        for (size_t r = 0; r < rg.size(); ++r) {
+          const std::string wr = we + " knobs[" + std::to_string(r) + "]";
+          if (!rg[r].is_array() || rg[r].size() != 3) ung(wr + " is not [k, w, rel]");
+          ganz_in(rg[r][0], wr + " k", 0, 63);
+          const int64_t rel = ganz_in(rg[r][2], wr + " rel", 0, 1);
+          const double w = zahl_in(rg[r][1], wr + " w");
+          if (rel == 0 ? (w < 0.0 || w > 1.0) : (w < -1.0 || w > 1.0)) ung(wr + " w outside " + (rel == 0 ? "0 to 1" : "-1 to 1"));
+          ++n_rg;
+        }
+      }
+    }
+  }
+  if (ereignisse_gesamt) {
+    *ereignisse_gesamt += n_ev;
+    if (*ereignisse_gesamt > ARR_MZ_WIEDERGABE_MAX) ung("the playback holds more than " + std::to_string(ARR_MZ_WIEDERGABE_MAX) + " machine events");
+  }
+  // fill
+  ArrMzStrom* s = ArrMzStrom::neu(static_cast<int>(n_ev), static_cast<int>(n_rg));
+  try {
+    ArrMzEreignis* ev = const_cast<ArrMzEreignis*>(s->ereignisse);
+    ArrMzRegler* rg = const_cast<ArrMzRegler*>(s->regler);
+    s->pass_beats = P;
+    s->n_kit = n_kit;
+    for (int i = 0; i < n_kit; ++i) {
+      const json& k = sj.at("regler")[static_cast<size_t>(i)];
+      s->kit[i] = ArrMzKit{static_cast<uint8_t>(k[0].get<int>()), static_cast<float>(k[1].get<double>())};
+    }
+    int32_t ie = 0, ir = 0;
+    std::vector<ArrMzListe> geschrieben(listen.size());
+    for (size_t li = 0; li < listen.size(); ++li) {
+      const json& l = *listen[li].l;
+      geschrieben[li].von = ie;
+      geschrieben[li].n = static_cast<int32_t>(l.size());
+      for (const json& e : l) {
+        ArrMzEreignis& x = ev[ie++];
+        x.beat = e[0].get<double>();
+        x.ton = static_cast<uint8_t>(e[1].get<int>());
+        x.vel = static_cast<uint8_t>(e[2].get<int>());
+        x.art = static_cast<uint8_t>(e[3].get<int>());
+        x.n_regler = 0;
+        x.regler_von = ir;
+        if (e.size() == 5) {
+          x.n_regler = static_cast<uint8_t>(e[4].size());
+          for (const json& r : e[4]) rg[ir++] = ArrMzRegler{static_cast<uint8_t>(r[0].get<int>()), static_cast<uint8_t>(r[2].get<int>()), static_cast<float>(r[1].get<double>())};
+        }
+      }
+    }
+    const auto uebernehme = [&](const PassForm& pf, ArrMzPass& dst) {
+      for (int v = 0; v < 3; ++v) dst.liste[v] = pf.idx[v] < 0 ? ArrMzListe{} : geschrieben[static_cast<size_t>(pf.idx[v])];
+    };
+    uebernehme(passes[0], s->einlauf);
+    s->n_schleife = static_cast<int32_t>(passes.size() - 1);
+    for (size_t j = 1; j < passes.size(); ++j) uebernehme(passes[j], s->schleife[j - 1]);
+  } catch (...) {
+    ArrMzStrom::frei(s);
+    throw;
+  }
+  return s;
+}
+
 // Session view S1b K2 (index 2.2): the keys `rueckwaerts`, `blende`, `scheiben`, `pitch` and `huellen` of one cell into z.karte, z.pitch and z.huellen.
 // Every violation is `zellen_ungueltig` and the snapshot is not loaded. `beats` is the cell length of the entry (a one-shot carries it for the slice table
 // and the envelope range although ArrZelle::beats stays 0 there). Beats become source frames linearly (frames / beats).
@@ -278,11 +433,6 @@ void lese_kette(const json& o, const std::string& wo, ArrKette& k, bool* slot_be
 // 1.10 slice 4c T15: the rack of a strip, `rack: {slot: 1..ARR_RACKS, ziele: [{makro: 0..3, stufe: position in the chain of the strip, param: parameter index of the stage kind, von, bis}, ...]}`
 // (optional; only on a strip with a chain; at most ARR_MAKRO_ZIELE targets). A rack slot belongs to one strip of the whole playback; a target (stufe, param) is driven by one macro only
 // (one writer per parameter, spec D13). The stage switch (index 0) and the compressor key cannot be mapped. Every refusal names the field and the rule (reason `format`).
-namespace {
-int ins_param_zahl(ArrInsArt a) {
-  return a == ArrInsArt::komp ? INS_KOMP_PARAM : a == ArrInsArt::eq ? INS_EQ_PARAM : a == ArrInsArt::lim ? INS_LIM_PARAM : a == ArrInsArt::host ? INS_HOST_PARAM : a == ArrInsArt::utility ? INS_UTIL_PARAM : a == ArrInsArt::bk ? INS_BK_PARAM : a == ArrInsArt::gate ? INS_GATE_PARAM : a == ArrInsArt::mb ? INS_MB_PARAM : a == ArrInsArt::trans ? INS_TRANS_PARAM : a == ArrInsArt::bild ? INS_BILD_PARAM : INS_SAETT_PARAM;
-}
-}  // namespace
 void lese_rack(const json& o, const std::string& wo, const ArrKette& k, ArrRack& r, bool* rack_belegt, GliedRoh* roh, bool rack_spur) {
   if (!o.contains("rack")) return;
   const json& rj = o.at("rack");
@@ -514,207 +664,6 @@ void lese_kette_auto(const json& o, const std::string& wo, int strip, ArrSnapsho
     lane.n = static_cast<int>(pl.size());
     lane.p = snap.auto_punkte.data() + p0;
     snap.klane[snap.n_klanes++] = lane;
-  }
-}
-
-// Strand 6 (plan 2026-11-27, formats of section 2): the top-level `mod` list, only /3 and /4. [{nr, art, form, takt | hz, phase?, glatt_ms?, saat, ziele: [{spur | ret, ziel, tiefe, uni?}]}].
-// nr 1..ARR_MODS unique; art lfo or folger (slice 3: quelle 1..128 of a track in the playback, angriff_ms 0.1..500, abfall_ms 1..5000, empfindlich_db -24..24, the LFO fields refused);
-// lfo: form 0..4; exactly one of takt [1/64, 256] and hz [0.01, 40]; phase [0, 1) (default 0); glatt_ms [0, 500] (default 1); saat a u32. 1..ARR_MOD_ZIELE
-// targets: `spur` 1..128 of a track in the playback with ziel fader (depth -24..24 dB), pan (-1..1) or a geraet.* name of AUTO_ZIELE that the track's device carries (-1..1); `ret` 1..8 of an
-// existing return, ziel fader (-24..24 dB) or pan (-1..1, 8E-6). The same target twice in one modulator is refused; several modulators on one target add up (D9). The distinct fader/pan targets of all
-// modulators get the buffer indices 0..ARR_MOD_FELDER - 1 in snap.mod_feld (more: zu_gross). Fader slot = track index, a return = ARR_SPUREN + r (the slots of slot_lane in arr_auto.cpp).
-// Slice 4 (task 4.1): `spur` also takes send.<r> (r a return in the playback, -24..24 dB); a chain target {kette: spur|grp|ret|pm, nr, stufe, param} or {kette, nr, makro} (pm: nr 1)
-// follows the rules of lese_kette_auto: the stage in the strip's chain, not a host stage, not param 0, not the compressor key, not a parameter a rack macro maps; a macro needs the rack.
-// Depth -1..1 (a stage: fraction of the row range; a macro: macro units).
-// `ziele` may be empty (0..ARR_MOD_ZIELE): a modulator whose targets are all plugin.* still runs and reports (Kern::mod_zustand), the server plays its targets.
-void lese_mod(const json& j, ArrSnapshot& snap) {
-  const json& ml = j.at("mod");
-  if (!ml.is_array()) format("mod is not a list");
-  if (ml.size() > static_cast<size_t>(ARR_MODS)) throw Abbruch("zu_gross", "mod: more than " + std::to_string(ARR_MODS) + " modulators");
-  bool nr_da[ARR_MODS] = {};
-  for (size_t mi = 0; mi < ml.size(); ++mi) {
-    const json& o = ml[mi];
-    const std::string wm = "mod[" + std::to_string(mi) + "].";
-    if (!o.is_object()) format(wm + "not an object");
-    ArrMod md{};
-    const int64_t nr = ganz(o, "nr", wm);
-    if (nr < 1 || nr > ARR_MODS) format(wm + "nr outside 1 to " + std::to_string(ARR_MODS));
-    if (nr_da[nr - 1]) format(wm + "nr " + std::to_string(nr) + " twice");
-    nr_da[nr - 1] = true;
-    md.nr = static_cast<uint8_t>(nr);
-    const std::string art = text(o, "art", wm);
-    if (art != "lfo" && art != "folger") format(wm + "art " + art + " unknown (lfo, folger)");
-    md.art = art == "lfo" ? 0 : 1;
-    // the fields of the other kind are refused, as the project model refuses them (MOD_FELDER_NUR in model.ts)
-    static const char* const NUR_FOLGER[] = {"quelle", "angriff_ms", "abfall_ms", "empfindlich_db"};
-    static const char* const NUR_LFO[] = {"form", "takt", "hz", "phase", "saat"};
-    for (const char* k : NUR_FOLGER)
-      if (md.art == 0 && o.contains(k)) format(wm + k + " belongs to art folger");
-    for (const char* k : NUR_LFO)
-      if (md.art == 1 && o.contains(k)) format(wm + k + " belongs to art lfo");
-    if (md.art == 1) {   // slice 3 (D12): the envelope follower, source = a track of the playback
-      const int64_t q = ganz(o, "quelle", wm);
-      if (q < 1 || q > ARR_SPUREN) format(wm + "quelle outside 1 to " + std::to_string(ARR_SPUREN));
-      if (snap.spur[q - 1].nr == 0) format(wm + "quelle " + std::to_string(q) + " is not in the playback");
-      md.quelle = static_cast<int16_t>(q - 1);
-      const auto bereich = [&](const char* k, double lo, double hi, float& ziel) {
-        if (!o.contains(k)) return;   // absent: the default of the formats section
-        const double v = zahl(o, k, wm);
-        if (!(v >= lo && v <= hi)) format(wm + k + " outside " + nlohmann::json(lo).dump() + " to " + nlohmann::json(hi).dump());
-        ziel = static_cast<float>(v);
-      };
-      bereich("angriff_ms", 0.1, 500.0, md.angriff_ms);
-      bereich("abfall_ms", 1.0, 5000.0, md.abfall_ms);
-      bereich("empfindlich_db", -24.0, 24.0, md.empfindlich_db);
-    } else {
-      const int64_t form = ganz(o, "form", wm);
-      if (form < 0 || form > 4) format(wm + "form outside 0 to 4");
-      md.form = static_cast<uint8_t>(form);
-      const bool mit_takt = o.contains("takt"), mit_hz = o.contains("hz");
-      if (mit_takt == mit_hz) format(wm + "takt or hz: exactly one of them");
-      if (mit_takt) {
-        md.takt = zahl(o, "takt", wm);
-        if (!(md.takt >= 1.0 / 64.0 && md.takt <= 256.0)) format(wm + "takt outside 1/64 to 256");
-      } else {
-        md.frei = true;
-        md.hz = zahl(o, "hz", wm);
-        if (!(md.hz >= 0.01 && md.hz <= 40.0)) format(wm + "hz outside 0.01 to 40");
-      }
-      if (o.contains("phase")) {
-        md.phase = zahl(o, "phase", wm);
-        if (!(md.phase >= 0.0 && md.phase < 1.0)) format(wm + "phase outside [0, 1)");
-      }
-      const int64_t saat = ganz(o, "saat", wm);
-      if (saat < 0 || saat > 0xffffffffLL) format(wm + "saat is not an unsigned 32-bit integer");
-      md.saat = static_cast<uint32_t>(saat);
-    }
-    if (o.contains("glatt_ms")) {
-      const double g = zahl(o, "glatt_ms", wm);
-      if (!(g >= 0.0 && g <= 500.0)) format(wm + "glatt_ms outside 0 to 500");
-      md.glatt_ms = static_cast<float>(g);
-    }
-    const json& zl = feld(o, "ziele", wm);
-    // an empty list: every target of the modulator is a plugin.* (played by the page server from /zustand/mod); it runs and reports, it applies nothing in the core
-    if (!zl.is_array() || zl.size() > static_cast<size_t>(ARR_MOD_ZIELE)) format(wm + "ziele is not a list of 0 to " + std::to_string(ARR_MOD_ZIELE) + " targets");
-    for (size_t zi = 0; zi < zl.size(); ++zi) {
-      const json& zo = zl[zi];
-      const std::string wz = wm + "ziele[" + std::to_string(zi) + "].";
-      if (!zo.is_object()) format(wz + "not an object");
-      const bool mit_kette = zo.contains("kette");
-      const bool mit_spur = zo.contains("spur"), mit_ret = zo.contains("ret");
-      if (mit_kette ? (mit_spur || mit_ret || zo.contains("ziel")) : mit_spur == mit_ret)
-        format(wz + "spur, ret or kette: exactly one of them (a chain target names no ziel)");
-      const std::string zname = mit_kette ? std::string("kette") : text(zo, "ziel", wz);
-      const double tiefe = zahl(zo, "tiefe", wz);
-      ArrModZiel z{};
-      if (zo.contains("uni")) {
-        if (!zo.at("uni").is_boolean()) format(wz + "uni is not a boolean");
-        z.uni = zo.at("uni").get<bool>();
-      }
-      if (md.art == 1) z.uni = true;   // D6: a follower is unipolar on every target (its course runs as 2 * out - 1, so the offset is tiefe * out)
-      double t_min = -1.0, t_max = 1.0;
-      if (mit_kette) {   // slice 4: a stage parameter or a rack macro of a strip's chain, the rules of lese_kette_auto (the chains and racks are read already)
-        const std::string ka = text(zo, "kette", wz);
-        const int64_t kn = ganz(zo, "nr", wz);
-        int strip = -1;
-        if (ka == "spur") {
-          if (kn < 1 || kn > ARR_SPUREN || snap.spur[kn - 1].nr == 0) format(wz + "kette spur " + std::to_string(kn) + " is not in the playback");
-          strip = static_cast<int>(kn) - 1;
-        } else if (ka == "grp") {
-          if (kn < 1 || kn > ARR_GRUPPEN) format(wz + "kette grp nr outside 1 to " + std::to_string(ARR_GRUPPEN));
-          strip = ARR_SPUREN + static_cast<int>(kn) - 1;
-        } else if (ka == "ret") {
-          if (kn < 1 || kn > ARR_RETURNS || !snap.ret_da[kn - 1]) format(wz + "kette ret " + std::to_string(kn) + " is not in the playback");
-          strip = ARR_KETTE_RET0 + static_cast<int>(kn) - 1;
-        } else if (ka == "pm") {
-          if (kn != 1) format(wz + "kette pm takes nr 1");
-          strip = ARR_KETTE_PM;
-        } else {
-          format(wz + "kette " + ka + " unknown (spur, grp, ret, pm)");
-        }
-        const ArrKette& k = snap.kette[strip];
-        const ArrRack& rk = snap.rack[strip];
-        z.slot = static_cast<int16_t>(strip);
-        if (zo.contains("makro")) {
-          if (zo.contains("stufe") || zo.contains("param")) format(wz + "makro and stufe/param in one target");
-          const int64_t mk = ganz(zo, "makro", wz);
-          if (mk < 0 || mk >= ARR_MAKROS) format(wz + "makro outside 0 to " + std::to_string(ARR_MAKROS - 1));
-          if (rk.slot < 0) format(wz + "makro: the strip has no rack");
-          z.art = 4;
-          z.param = static_cast<uint8_t>(mk);
-        } else {
-          const int64_t st = ganz(zo, "stufe", wz), pa = ganz(zo, "param", wz);
-          if (st < 0 || st >= k.n) format(wz + "stufe " + std::to_string(st) + " is not in the chain (" + std::to_string(k.n) + " stages)");
-          const ArrInsArt art = k.st[st].art;
-          if (art == ArrInsArt::host) format(wz + "a host stage takes no modulator in the core (a plugin target is played by the server)");
-          if (pa < 0 || pa >= ins_param_zahl(art)) format(wz + "param " + std::to_string(pa) + " outside the parameters of the stage");
-          if (pa == 0) format(wz + "param 0 (an) cannot be modulated");
-          if (art == ArrInsArt::komp && pa == 9) format(wz + "param 9 (sc, the key) cannot be modulated");
-          if (art == ArrInsArt::komp && (pa == INS_KOMP_GLUE || pa == INS_KOMP_AUTO)) format(wz + "param " + std::to_string(pa) + " (glue/auto, a switch) cannot be modulated");   // strand 13 slice 1
-          if (art == ArrInsArt::eq && pa == INS_EQ_SC) format(wz + "param 85 (sc, the key) cannot be modulated");   // strand 5 slice 4
-          if (art == ArrInsArt::mb && pa == INS_MB_SC) format(wz + "param 33 (sc, the key) cannot be modulated");   // strand 13 slice 4
-          for (int q = 0; q < rk.n; ++q)
-            if (rk.z[q].stufe == st && rk.z[q].param == pa)
-              format(wz + "(stufe " + std::to_string(st) + ", param " + std::to_string(pa) + ") is mapped by a rack macro (modulate the macro)");
-          z.art = 3;
-          z.stufe = static_cast<uint8_t>(st);
-          z.param = static_cast<uint8_t>(pa);
-        }
-      } else if (mit_spur) {
-        const int64_t sn = ganz(zo, "spur", wz);
-        if (sn < 1 || sn > ARR_SPUREN) format(wz + "spur outside 1 to " + std::to_string(ARR_SPUREN));
-        const ArrSpur& sp = snap.spur[sn - 1];
-        if (sp.nr == 0) format(wz + "spur " + std::to_string(sn) + " is not in the playback");
-        const AutoZiel* az = nullptr;
-        for (const AutoZiel& a : AUTO_ZIELE)
-          if (zname == a.name) az = &a;
-        if (!az || !(az->ziel == ARR_AUTO_FADER || az->ziel == ARR_AUTO_PAN || az->ziel == ARR_AUTO_GERAET || az->ziel == ARR_AUTO_SEND))
-          format(wz + "ziel " + zname + " is no modulator target (fader, pan, send.*, geraet.*)");
-        if (az->geraet == 1 && !(sp.art == ArrArt::intern && std::strcmp(sp.geraet, "rb338") == 0)) format(wz + "ziel " + zname + " only on an RB-338 track");
-        if (az->geraet == 2 && !(sp.art == ArrArt::intern && std::strcmp(sp.geraet, "bk") == 0)) format(wz + "ziel " + zname + " only on a Baukasten (bk) track");
-        z.slot = static_cast<int16_t>(sn - 1);
-        if (az->ziel == ARR_AUTO_GERAET) {
-          z.art = 1;
-          z.param = az->param;
-        } else if (az->ziel == ARR_AUTO_SEND) {   // slice 4: send.<r>, r a return in the playback, depth in dB
-          if (!snap.ret_da[az->param]) format(wz + "ziel " + zname + ": return " + std::to_string(az->param + 1) + " is not in the playback");
-          z.art = 2;
-          z.param = az->param;
-          t_min = -24.0, t_max = 24.0;
-        } else {
-          z.art = 0;
-          z.feld = az->ziel;   // ARR_AUTO_FADER 0, ARR_AUTO_PAN 1 (= the mixer field)
-          if (az->ziel == ARR_AUTO_FADER) t_min = -24.0, t_max = 24.0;
-        }
-      } else {
-        const int64_t rn = ganz(zo, "ret", wz);
-        if (rn < 1 || rn > ARR_RETURNS) format(wz + "ret outside 1 to " + std::to_string(ARR_RETURNS));
-        if (!snap.ret_da[rn - 1]) format(wz + "ret " + std::to_string(rn) + " is not in the playback");
-        if (zname != "fader" && zname != "pan") format(wz + "ziel " + zname + ": a return takes a fader or pan modulator only");
-        z.art = 0;
-        z.slot = static_cast<int16_t>(ARR_SPUREN + rn - 1);
-        z.feld = zname == "pan" ? ARR_AUTO_PAN : ARR_AUTO_FADER;
-        if (zname == "fader") t_min = -24.0, t_max = 24.0;   // pan keeps -1..1
-      }
-      if (!(tiefe >= t_min && tiefe <= t_max)) format(wz + "tiefe outside the range of " + zname);
-      z.tiefe = static_cast<float>(tiefe);
-      for (int q = 0; q < md.n; ++q)
-        if (md.z[q].art == z.art && md.z[q].slot == z.slot && (z.art == 0 ? md.z[q].feld == z.feld : md.z[q].param == z.param) && (z.art != 3 || md.z[q].stufe == z.stufe))
-          format(wz + "ziel " + zname + " twice in one modulator");
-      if (z.art == 0) {   // the buffer of the (slot, field) pair, shared by every modulator on it
-        int b = 0;
-        while (b < snap.n_mod_felder && !(snap.mod_feld[b].slot == z.slot && snap.mod_feld[b].feld == z.feld)) ++b;
-        if (b == snap.n_mod_felder) {
-          if (b >= ARR_MOD_FELDER) throw Abbruch("zu_gross", wz + "more than " + std::to_string(ARR_MOD_FELDER) + " distinct fader and pan targets in all modulators");
-          snap.mod_feld[b].slot = z.slot;
-          snap.mod_feld[b].feld = z.feld;
-          ++snap.n_mod_felder;
-        }
-        z.puffer = static_cast<int8_t>(b);
-      }
-      md.z[md.n++] = z;
-    }
-    snap.mod[snap.n_mod++] = md;
   }
 }
 

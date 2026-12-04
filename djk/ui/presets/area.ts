@@ -45,7 +45,7 @@ export interface PresetOptionen extends SpeicherOptionen {
 
 // What the catalogue needs of a graph: name and art, plus the role (`kategorie`) and the synthesis type (`prinzip`) when the graph has them. The type is
 // optional on read: an older install without it lists its instruments under "Other" in the page.
-export type KatalogGraph = Pick<GraphEintrag, 'name' | 'art' | 'kategorie'> & { prinzip?: string; verborgen?: boolean; titel?: string };
+export type KatalogGraph = Pick<GraphEintrag, 'name' | 'art' | 'kategorie'> & { prinzip?: string; stufe?: string; verborgen?: boolean; titel?: string };
 // User IR copies of the Space device (space-<6 hex>) are derived graphs: reached from the Space panel, not listed in the browser.
 const ABGELEITET = /^space-/;   // room variants of Cypher Space (space-raum, space-platte, space-kammer) and copies with a user impulse response (space-<hex>)
 
@@ -68,7 +68,7 @@ export function katalog(graphen: readonly KatalogGraph[]): Record<string, unknow
   return {
     instrumente: [{ geraet: 'rb338', titel: 'RB-338', ziel: 'spur_neu' }, { geraet: 'surge', titel: 'Surge', ziel: 'spur_neu' },
       ...graphen.filter((g) => g.art === 'instrument').map((g) => ({ geraet: 'bk', titel: g.name, ziel: 'spur_neu', graph: g.name,
-        ...(g.kategorie ? { kategorie: g.kategorie } : {}), ...(g.prinzip ? { prinzip: g.prinzip } : {}), ...(g.verborgen === true ? { verborgen: true } : {}) }))],
+        ...(g.kategorie ? { kategorie: g.kategorie } : {}), ...(g.prinzip ? { prinzip: g.prinzip } : {}), ...(g.stufe ? { stufe: g.stufe } : {}), ...(g.verborgen === true ? { verborgen: true } : {}) }))],
     effekte: [effekt('komp', 'Compressor', 'not active yet'), effekt('eq', 'EQ', 'comes with slice 4b'), effekt('saett', 'Saturation', 'comes with slice 4b'),
       { geraet: 'hall', titel: 'Hall', ziel: 'insert', aktiv: false, grund: 'the return hall lives on returns' },
       // an effect graph is a bk stage (art bk in INSERT_ARTEN_AKTIV); its presets apply to such a stage (apply.ts bkStufenPlan)
@@ -166,7 +166,7 @@ export function presetsBereich(ctx: Ctx, opt: PresetOptionen = {}): Bereich & { 
         const d = await lesen(q);
         const v = werteVonZiel(d.ziel as Ziel, opt.projekt?.() ?? null);
         const r = await wiederhole(() => speicher.speichere(
-          { name: d.name, geraet: v.geraet, graph: v.graph, werte: v.werte, stifte: v.stifte, beschreibung: d.beschreibung, tags: d.tags, notiz: d.notiz },
+          { name: d.name, geraet: v.geraet, graph: v.graph, werte: v.werte, stifte: v.stifte, modulation: v.modulation, beschreibung: d.beschreibung, tags: d.tags, notiz: d.notiz },
           { ueberschreiben: d.ueberschreiben === true, quelle: ctx.quelle() }));
         ctx.log({ typ: 'preset_gespeichert', geraet: r.preset.geraet, slug: r.slug, neu: r.neu, quelle: ctx.quelle(), von_ziel: true });
         return json(a, r.neu ? 201 : 200, { herkunft: 'nutzer', geraet: r.preset.geraet, slug: r.slug, geaendert: r.preset.geaendert });
@@ -174,7 +174,7 @@ export function presetsBereich(ctx: Ctx, opt: PresetOptionen = {}): Bereich & { 
       if (p === '/presets' && q.method === 'POST') {
         const d = await lesen(q);
         const r = await wiederhole(() => speicher.speichere(
-          { name: d.name, geraet: d.geraet, geraet_typ: d.geraet_typ, graph: d.graph, werte: d.werte, stifte: d.stifte, beschreibung: d.beschreibung, tags: d.tags, notiz: d.notiz },
+          { name: d.name, geraet: d.geraet, geraet_typ: d.geraet_typ, graph: d.graph, werte: d.werte, stifte: d.stifte, modulation: d.modulation, beschreibung: d.beschreibung, tags: d.tags, notiz: d.notiz },
           { ueberschreiben: d.ueberschreiben === true, erwartet: typeof d.erwartet === 'string' ? d.erwartet : undefined, quelle: ctx.quelle() }));
         ctx.log({ typ: 'preset_gespeichert', geraet: r.preset.geraet, slug: r.slug, neu: r.neu, quelle: ctx.quelle() });
         return json(a, r.neu ? 201 : 200, { herkunft: 'nutzer', geraet: r.preset.geraet, slug: r.slug, geaendert: r.preset.geaendert });

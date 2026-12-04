@@ -31,11 +31,11 @@ function graphOrdner(t) {
   t.after(() => { if (alt === undefined) delete process.env.CYPHERDJ_BK_ORDNER; else process.env.CYPHERDJ_BK_ORDNER = alt; });
 }
 
-test('spur/<slot>/bk/<k> is a continuous target: capturable, assignable as a CC, never as a note; 17 and 0 and 65 are no target', () => {
+test('spur/<slot>/bk/<k> is a continuous target: capturable, assignable as a CC, never as a note; 33 and 0 and 65 are no target', () => {
   assert.equal(PFAD.test('spur/3/bk/64'), true);
-  for (const p of ['spur/1/bk/1', 'spur/16/bk/64', 'spur/5/bk/33']) { assert.equal(zielArt(p), 'regler', p); assert.equal(eintragsArt('regler', 'cc'), 'absolut'); }
+  for (const p of ['spur/1/bk/1', 'spur/17/bk/1', 'spur/32/bk/64', 'spur/5/bk/33']) { assert.equal(zielArt(p), 'regler', p); assert.equal(eintragsArt('regler', 'cc'), 'absolut'); }
   assert.equal(eintragsArt(zielArt('spur/1/bk/1'), 'note'), null);
-  for (const p of ['spur/0/bk/1', 'spur/17/bk/1', 'spur/1/bk/0', 'spur/1/bk/65', 'spur/1/bk/01', 'spur/1/bk']) { assert.equal(zielArt(p), null, p); assert.equal(PFAD.test(p), false, p); }
+  for (const p of ['spur/0/bk/1', 'spur/33/bk/1', 'spur/1/bk/0', 'spur/1/bk/65', 'spur/1/bk/01', 'spur/1/bk']) { assert.equal(zielArt(p), null, p); assert.equal(PFAD.test(p), false, p); }
 });
 
 test('names: the knob name of the graph on the slot track plus the track name; no project, no slot, no graph name: the plain path', (t) => {
@@ -84,7 +84,7 @@ test('GET /register/ziele?prefix=spur/1: the 64 knobs with the knob name and tra
   const leer = (await hole(url, '/register/ziele?prefix=spur/7/bk')).j.ziele;
   assert.equal(leer.length, 64);
   assert.ok(leer.every((x) => x.name === undefined));
-  assert.equal((await hole(url, '/register/ziele?prefix=spur/17/bk')).j.ziele.length, 0);
+  assert.equal((await hole(url, '/register/ziele?prefix=spur/33/bk')).j.ziele.length, 0);
   assert.equal((await hole(url, '/register/ziele?prefix=spur/1')).j.ziele.filter((x) => x.pfad.includes('/bk/')).length, 64, 'under spur/1 the 64 knobs sit with fader, pan and the rest');
 });
 
@@ -115,4 +115,22 @@ test('ins/trans/<n>/* (1..32) and ins/bild/<n>/* (1..16) are controller paths; u
 test('ins/eq/<n>/d<m>/{dyn,schwelle,bereich}, dyn_attack and dyn_release are controller paths; band 0 and 9, unknown names and slot 161 are not', () => {
   for (const p of ['ins/eq/1/d1/dyn', 'ins/eq/160/d8/bereich', 'ins/eq/42/d3/schwelle', 'ins/eq/1/dyn_attack', 'ins/eq/160/dyn_release', 'ins/eq/1/b8/platz']) assert.equal(PFAD.test(p), true, p);
   for (const p of ['ins/eq/1/d0/dyn', 'ins/eq/1/d9/bereich', 'ins/eq/1/d1/an', 'ins/eq/1/b1/dyn', 'ins/eq/1/d1/dyn_attack', 'ins/eq/161/dyn_release', 'ins/eq/1/dyn']) assert.equal(PFAD.test(p), false, p);
+});
+
+test('learn targets: hot cue 1..8, loop and jump of a deck are actions driven by a press; others stay out', () => {
+  for (const p of ['deck/3/hotcue/8', 'deck/1/hotcue/1', 'deck/1/loop', 'deck/4/sprung_plus', 'deck/2/sprung_minus', 'deck/1/play', 'deck/1/cue']) assert.equal(zielArt(p), 'aktion', p);
+  for (const p of ['deck/1/hotcue/9', 'deck/1/hotcue/0', 'deck/1/hotcue/01', 'deck/5/loop', 'deck/1/hotcue_setzen/1', 'deck/1/nudge']) assert.equal(zielArt(p), null, p);
+  assert.equal(eintragsArt('aktion', 'note'), 'taste');
+});
+
+test('modul/<A..D>/blend/<stem> is a continuous target: capturable and assignable as a CC; a place or stem outside the lists is none', () => {
+  for (const p of ['modul/A/blend/drums', 'modul/D/blend/piano', 'modul/B/blend/bass']) {
+    assert.equal(zielArt(p), 'regler', p);
+    assert.equal(eintragsArt('regler', 'cc'), 'absolut');
+  }
+  assert.equal(eintragsArt(zielArt('modul/A/blend/drums'), 'note'), null);
+  for (const p of ['modul/E/blend/drums', 'modul/a/blend/drums', 'modul/A/blend/tuba', 'modul/A/blend', 'modul/A/blend/drums/x', 'modul/']) {
+    assert.equal(zielArt(p), null, p);
+  }
+  assert.equal(beschriftung({ projekt: () => null }, 'modul/A/blend/drums'), 'Blend Drums, module A');
 });

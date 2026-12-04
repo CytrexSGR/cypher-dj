@@ -7,6 +7,7 @@
 import { htmlText, werkzeugAnfrage } from './effects.js';
 import { ohneVerborgene } from './instrument_groups.js';   // the graph select of the save panel does not offer hidden duplicates
 import { planMitFrage } from './preset_graph_frage.js';   // D28: a sound of another instrument asks to load it
+import { bestaetige } from './dock/bestaetigen.js';
 import { PRESET_TYP, presetNutzlast } from './production/preset_target.js';   // 1.16 rest U7: the drag payload (pure, shared with the drop side)
 
 export const HERKUNFT_TEXT = { nutzer: 'MINE', werk: 'FACTORY' };
@@ -313,7 +314,7 @@ const VORGABE_HOST = {
     const r = await fetch(pfad, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(daten ?? {}) });
     return { code: r.status, j: await r.json() };
   },
-  bestaetige: (text) => globalThis.confirm?.(text) ?? false,
+  bestaetige: (text) => bestaetige(text, { ok: 'OK' }),
   frage: (text, vorgabe) => globalThis.prompt?.(text, vorgabe) ?? null,
   ziehbar: () => false,                 // 1.16 rest U7: PRODUCTION rows are dragged onto the arrangement
   ziele: () => null,                    // 1.16 rest U7: PRODUCTION: geraet → [{wert, text, ziel}] of the open project (null: not PRODUCTION, save the values from aktuell)
@@ -423,7 +424,7 @@ export class PresetPanel {
     let r = await this.host.senden(pfad, koerper);
     if (r.code === 409 && r.j.fehler === 'name_vergeben') {
       const alt = this.z.liste.find((e) => e.herkunft === 'nutzer' && e.geraet === geraet && falte(e.name) === falte(name.trim()));
-      if (!this.host.bestaetige(`A preset named "${name.trim()}" already exists. Overwrite it?`)) return this.melde('Not saved');
+      if (!(await this.host.bestaetige(`A preset named "${name.trim()}" already exists. Overwrite it?`, { ok: 'OVERWRITE' }))) return this.melde('Not saved');
       r = await this.host.senden(pfad, { ...koerper, ueberschreiben: true, ...(!vonZiel && alt?.geaendert ? { erwartet: alt.geaendert } : {}) });
     }
     if (r.code !== 200 && r.code !== 201) {
@@ -455,7 +456,7 @@ export class PresetPanel {
 
   async loesche(id) {
     const e = this.z.liste.find((x) => presetId(x) === id);
-    if (!this.host.bestaetige(`Delete the preset "${e?.name ?? id}"? It is moved to the trash folder.`)) return;
+    if (!(await this.host.bestaetige(`Delete the preset "${e?.name ?? id}"? It is moved to the trash folder.`))) return;
     const r = await this.host.senden(presetPfad(id, '/loeschen'), {});
     if (r.code !== 200) return this.melde(`Not deleted: ${fehlerText(r)}`, true);
     if (this.z.gewaehlt === id) { this.z.gewaehlt = null; this.z.detail = null; }

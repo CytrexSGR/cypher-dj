@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { REPO } from '../../paths.ts';
+import { pythonVorgabe } from '../../server_kopf.ts';
 
 export const warte = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -29,7 +30,8 @@ export function bibUmgebung(t) {
     CYPHERDJ_KATALOG: path.join(d, 'kat', 'katalog.sqlite'), CYPHERDJ_BIBLIOTHEK_CACHE: path.join(d, 'cache.sqlite'),
     CYPHERDJ_BIBLIOTHEK_KONFIG: path.join(d, 'bibliothek.json'), CYPHERDJ_HEIM: path.join(d, 'heimat'),
   };
-  const python = path.join(REPO, 'djk', 'workshop', '.venv', 'bin', 'python');
+  // the werkstatt venv is not tracked: a git worktree takes CYPHERDJ_PYTHON or the venv of the main checkout (pythonVorgabe), like the server does
+  const python = pythonVorgabe();
   const cwd = path.join(REPO, 'djk');
   const cli = (args) => execFileSync(python, ['-m', 'bibliothek', ...args], { cwd, env: { ...process.env, ...env }, encoding: 'utf8' });
   const katalog = env.CYPHERDJ_KATALOG;

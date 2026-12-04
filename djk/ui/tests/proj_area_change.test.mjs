@@ -8,6 +8,7 @@ import { baueKatalog, ksha } from './support/catalog.mjs';
 import { wav } from './support/proj_context.mjs';
 import { tmpOrdner } from './support/project.mjs';
 import { GRUND_TEXT } from '../http/reasons.ts';   // Spec 6.34: jede Antwort mit Grund trägt einen englischen text
+const bisL = (pruef) => bis(pruef, 30000);   // the cap only bounds a real hang; the expected path returns as soon as the condition holds
 
 test('Körperlimit 1 MiB auf /proj/aendern (Spec 3.4): darüber 413 koerper_zu_gross, knapp darunter wird gelesen', async (t) => {
   const { url } = await stapel(t);
@@ -25,7 +26,7 @@ test('ändern als Cypher mit der Kern-Attrappe: neue Wiedergabe geladen, SSE pro
     { befehl: 'clip_neu', spur_id: 's1', art: 'midi', start_beat: 0, laenge_beats: 4, noten: [{ beat: 0, laenge: 1, ton: 36, vel: 100 }] }] }, CYPHER);
   assert.equal(a.code, 200, JSON.stringify(a.j));
   assert.equal(a.j.kern.wiedergabe.quittung.status, 3);
-  assert.ok(await bis(() => s.ereignisse.some((e) => e.a === 'proj' && e.f.rev === 1 && e.f.quelle === 'cypher' && e.f.label === 'Setup')));
+  assert.ok(await bisL(() => s.ereignisse.some((e) => e.a === 'proj' && e.f.rev === 1 && e.f.quelle === 'cypher' && e.f.label === 'Setup')));
   const v = (await ruf(url, 'GET', '/proj/verlauf')).j;
   assert.deepEqual(v.map((e) => [e.rev, e.art, e.quelle, e.label]), [[1, 'aendern', 'cypher', 'Setup']]);
   assert.equal(typeof v[0].zeit, 'number');
@@ -49,9 +50,9 @@ test('Audio aus dem Katalog: clip_neu mit sha256, Dekodieren meldet SSE proj {cl
   const c = await ruf(url, 'POST', '/proj/aendern', { rev: 1, label: 'Kick', befehle: [{ befehl: 'clip_neu', spur_id: 's1', art: 'audio', start_beat: 0, laenge_beats: 1, sha256: ksha(1) }] });
   assert.equal(c.code, 200, JSON.stringify(c.j));
   const clip = c.j.projekt.spuren[0].clips[0];
-  assert.ok(await bis(() => s.ereignisse.some((e) => e.a === 'proj' && e.f.clip_id === clip.id && e.f.dekodiert === 'fertig'), 15000));
+  assert.ok(await bisL(() => s.ereignisse.some((e) => e.a === 'proj' && e.f.clip_id === clip.id && e.f.dekodiert === 'fertig')));
   let akt;   // die neue Wiedergabe lädt der Server nach dem Dekodieren (seriell hinter dem SSE-Ereignis)
-  for (let i = 0; i < 100; i++) { akt = await ruf(url, 'GET', '/proj/aktuell'); if (akt.j.projekt.wiedergabe_rev > c.j.projekt.wiedergabe_rev) break; await warte(50); }
+  for (let i = 0; i < 600; i++) { akt = await ruf(url, 'GET', '/proj/aktuell'); if (akt.j.projekt.wiedergabe_rev > c.j.projekt.wiedergabe_rev) break; await warte(50); }
   assert.equal(akt.j.projekt.rev, 2); assert.equal(akt.j.projekt.spuren[0].clips[0].dekodiert, 'fertig');
   assert.ok(akt.j.projekt.wiedergabe_rev > c.j.projekt.wiedergabe_rev, 'nach dem Dekodieren eine neue Wiedergabe');
   assert.deepEqual((await ruf(url, 'POST', '/proj/aendern', { rev: 2, label: 'x', befehle: [{ befehl: 'clip_neu', spur_id: 's1', art: 'audio', start_beat: 2, laenge_beats: 1, sha256: 'e'.repeat(64) }] })).j,

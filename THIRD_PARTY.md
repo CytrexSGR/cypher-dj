@@ -22,6 +22,12 @@ Generated with Faust 2.70.3 and included as C++ in `djk/core/include/cypherdj/ge
 (`zita_rev1_stereo` from Faust's `reverbs.lib`, Julius O. Smith III, STK-4.3 license, MIT-style).
 Sources in `djk/core/gen/*.dsp`, rebuild with `djk/core/gen/generate.sh`.
 
+Re-implemented from a third-party table: the routings of the 32 DX7 algorithms of the `fm` block of Cypher Modular come from the
+table `plaits/dsp/fm/algorithms.cc` of Plaits (Mutable Instruments), which is MIT licensed. The table was replayed through its
+bus semantics and written out as data, in `djk/instruments/modular_dsp/src/fm/algorithmen.rs`; none of the Plaits source files is
+copied into this repository. The licence is the one named in the comments of that file; the upstream licence file is not part of
+this repository.
+
 ## Linked or loaded at build or run time (not included, install them yourself)
 
 | Component | Tested with | License | How cypher-dj uses it |
@@ -34,6 +40,8 @@ Sources in `djk/core/gen/*.dsp`, rebuild with `djk/core/gen/generate.sh`.
 | Model Context Protocol SDK | | MIT | agent interface ("the hand") |
 | Node.js | 22 | MIT | web interface, generators, agent interface |
 | Python, NumPy, SciPy, scikit-learn, soundfile, jsonschema | 3.12 | various permissive | workshop and analysis |
+| realfft (Rust crate) | 3.5.0 | MIT | FFT for the band engine of the EQ, the Hall and Cypher Modular blocks (`djk/instruments/`) |
+| rustfft (Rust crate, via realfft) | 6.4.1 | MIT OR Apache-2.0 | the FFT behind realfft |
 | nih-plug (Rust crate, with its VST3 bindings) | | ISC; the VST3 bindings are GPL-3.0 | VST3 wrappers of the own instruments in `djk/instruments/` (EQ, Hall, Comp, RB-338, Labor), which are GPL-3.0-or-later for that reason |
 
 ## Separate programs (own processes, talked to over JACK, MIDI or OSC)
@@ -69,3 +77,11 @@ Bring your own audio. Sample-kit paths are configured on your machine (`djk/conf
 The kits, loops and the demo that `djk-starter` renders on your machine come from this project's own graphs and code.
 They are yours; the authors dedicate any rights they might hold in them to the public domain (CC0 1.0). Surge XT factory
 sounds are not part of this repository; they come with your Surge XT installation.
+
+## Sample packs built on your machine
+
+| Component | License | Note |
+|---|---|---|
+| Versilian Community Sample Library (VCSL, Versilian Studios) | CC0 1.0 Universal | the five acoustic key packs (grand piano, upright piano, harpsichord, pipe organ, vibraphone) are cut from it. They are not stored in this repository: `djk-starter` downloads the source notes, resamples and levels them on your machine and checks a sha256 per pack (`djk/instruments/modular_dsp/vcsl/SOURCES.md` names every source file). The result is CC0 as well |
+
+The four Phoenix factory sounds that `djk-starter` installs are analyses of renders of this project's own instruments, so they fall under the paragraph above.

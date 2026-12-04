@@ -14,23 +14,27 @@ import { nodeSkillFiles } from '@modelcontextprotocol/server/ext/skills/node';
 import { SEITE, FEHL_STATUS, type Json, AUFRUF, AUFRUF_PRAEFIX, type Werkzeug } from './hand_core.ts';
 import { WERKZEUGE_LIVE } from './hand_live.ts';
 import { WERKZEUGE_BIBLIOTHEK } from './hand_library.ts';
+import { WERKZEUGE_WEITER } from './hand_weiter.ts';
 import { WERKZEUGE_PROJ } from './hand_proj.ts';
 import { WERKZEUGE_PROJ_CLIPS } from './hand_proj_clips.ts';
 import { WERKZEUGE_SAMPLER } from './hand_sampler.ts';
 import { WERKZEUGE_VOX } from './hand_vox.ts';
 import { WERKZEUGE_JAM } from './hand_jam.ts';
 import { WERKZEUGE_KOMMENTAR } from './hand_kommentar.ts';
+import { WERKZEUGE_MASCHINE } from './hand_machine.ts';
 
 let aufrufZaehler = 0;
 const W: Werkzeug[] = [
   ...WERKZEUGE_LIVE,
   ...WERKZEUGE_BIBLIOTHEK,
+  ...WERKZEUGE_WEITER,
   ...WERKZEUGE_PROJ,
   ...WERKZEUGE_PROJ_CLIPS,
   ...WERKZEUGE_SAMPLER,
   ...WERKZEUGE_VOX,
   ...WERKZEUGE_JAM,
   ...WERKZEUGE_KOMMENTAR,
+  ...WERKZEUGE_MASCHINE,
 ];
 
 // Ergebnis → MCP: HTTP ≥ 400 oder eine Quittung mit Fehlerstatus ist ein Werkzeugfehler mit Grund

@@ -47,6 +47,16 @@ void ArrWirtSenke::note(int, int64_t ziel, uint8_t ton, uint8_t vel, bool an) no
   }
 }
 
+void ArrWirtSenke::bend_rad(int, int64_t ziel, int wert14) noexcept {
+  achse();
+  schreibe(ziel, 0xE0, static_cast<uint8_t>(wert14 & 0x7f), static_cast<uint8_t>((wert14 >> 7) & 0x7f));
+}
+
+void ArrWirtSenke::mod_rad(int, int64_t ziel, int wert7) noexcept {
+  achse();
+  schreibe(ziel, 0xB0, 1, static_cast<uint8_t>(wert7 & 0x7f));
+}
+
 void ArrWirtSenke::alle_aus(int, int64_t ziel) noexcept { schreibe(ziel, 0xB0, 123, 0); }   // All Notes Off, Kanal 1
 
 bool ArrWirtSenke::spur_weg(int spur, int64_t s, bool andere_spur) noexcept {

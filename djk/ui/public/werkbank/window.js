@@ -7,8 +7,6 @@
 import { montiereFenster } from '../dock/window.js';
 import { werkbankDockHost } from './dock.js';
 
-export { FENSTER_TEXT } from '../dock/window.js';
-
 export function bindeFenster(ctx) {
   const { st } = ctx;
   const host = werkbankDockHost(ctx);

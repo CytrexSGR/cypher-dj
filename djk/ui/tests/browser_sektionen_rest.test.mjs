@@ -68,7 +68,7 @@ test('UNBLOCK posts the id; a running scan and an unknown plugin say so; no meld
 import { kitZeilen, ladeKits, kitAusOrdner, loescheKit, vorhoereKit, importiereKit, benenneKitUm, KITS_NICHT_DA } from '../public/browser/sektion_kits.js';
 import { zeigeKollektionsMenue } from '../public/browser/kollektion_menue.js';
 import { beiAchse, merkeAchse, leseAchse } from '../public/instrument_groups.js';
-import { presetZusatzHtml, vorschau, setzeStern, importiere, ladeExport } from '../public/browser/sektion_presets.js';
+import { presetZusatzHtml, vorschau, setzeStern, importiere, ladeExport, ladeFavoritenIds } from '../public/browser/sektion_presets.js';
 import { panelHtml, PresetPanel } from '../public/presets.js';
 
 test('presetZusatzHtml: PREVIEW, EXPORT and the star; the id is escaped; a damaged file disables PREVIEW and EXPORT', () => {
@@ -103,6 +103,20 @@ test('the star writes the favourites collection with {art: preset, id}', async (
   assert.equal((await setzeStern(h, 'werk:komp/x', true)).status, 'ok');
   assert.equal((await setzeStern(h, 'werk:komp/x', false)).status, 'ok');
   assert.deepEqual(h.posts, [['/kollektionen/favourites/posten', { hinzu: [{ art: 'preset', id: 'werk:komp/x' }] }], ['/kollektionen/favourites/posten', { weg: [{ art: 'preset', id: 'werk:komp/x' }] }]]);
+});
+
+test('ladeFavoritenIds asks for the favourites collection only when the list has it (no 404 in the console on a fresh store)', async () => {
+  let h = aktHost({ '/kollektionen': { status: 200, j: [{ slug: 'a', name: 'A' }] } });
+  assert.deepEqual([...await ladeFavoritenIds(h)], []);
+  assert.deepEqual(h.gets, ['/kollektionen'], 'a store without favourites: one list request, no request for the missing collection');
+  h = aktHost({ '/kollektionen': { status: 200, j: [{ slug: 'favourites', name: 'Favourites' }] },
+    '/kollektionen/favourites': { status: 200, j: { posten: [{ art: 'preset', id: 'werk:komp/x' }, { art: 'geraet', geraet: 'komp' }, { art: 'preset', id: 7 }] } } });
+  assert.deepEqual([...await ladeFavoritenIds(h)], ['werk:komp/x']);
+  assert.deepEqual(h.gets, ['/kollektionen', '/kollektionen/favourites']);
+  h = aktHost({ '/kollektionen': { status: 404 }, '/kollektionen/favourites': { status: 200, j: { posten: [{ art: 'preset', id: 'p' }] } } });
+  assert.deepEqual([...await ladeFavoritenIds(h)], ['p'], 'an unreadable list falls back to asking for the collection itself');
+  h = aktHost({ '/kollektionen': { status: 404 }, '/kollektionen/favourites': { status: 404 } });
+  assert.deepEqual([...await ladeFavoritenIds(h)], []);
 });
 
 test('IMPORT PRESET sends the raw text with only the JSON content type; a refusal shows the server text; 404 is not available', async () => {

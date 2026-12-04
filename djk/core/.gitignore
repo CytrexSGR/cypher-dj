@@ -12,3 +12,4 @@ build-ohr-asan/
 # D1 K3 (Fix L13): Hand- und Stellwerk-Bauten neben dem Kern-Bau
 /build-stellwerk/
 /build-hand/
+/build-*/

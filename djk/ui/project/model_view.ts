@@ -57,6 +57,9 @@ export function spurSicht(s: Spur, mitFreeze = true): unknown {
         ...(z.scheiben ? { scheiben: z.scheiben.grenzen.map((g, k) => [g, z.scheiben!.folge[k]]) } : {}),
         ...(z.huellen ? { huellen: z.huellen.map((h) => ({ ziel: h.ziel, punkte: h.punkte.map((q) => [q.beat, q.wert, q.form ?? 'linear']) })) } : {}) }
       : null)) } : {}),
+    // groove machine cells: the unrolled streams of the playback are built from them (a pattern write is a new playback). Name and colour are not playback.
+    // Absent adds no key.
+    ...(s.mzellen ? { mzellen: s.mzellen.map((z) => { if (!z) return null; const { name: _n, farbe: _f, ...rest } = z; return rest; }) } : {}),
     clips: s.clips.map((c) => (c.art === 'audio'
       ? { id: c.id, art: c.art, sha256: c.quelle.sha256, dekodiert: c.dekodiert, start_beat: c.start_beat, laenge_beats: c.laenge_beats,
         loop_beats: c.loop_beats ?? null, offset_s: c.offset_s, gain_db: c.gain_db, fade_ein_beats: c.fade_ein_beats, fade_aus_beats: c.fade_aus_beats,
@@ -82,6 +85,9 @@ export const wiedergabeSicht = (p: Projekt): unknown => ({
       // live: the place of a top group decides the container it plays into (absent = parked); the grid (`raster`) is server business and stays out
       ...(platzVonGruppe(p, g.id) !== null ? { dj: platzVonGruppe(p, g.id) } : {}),
       ...(g.inserts?.length ? { inserts: kettenSicht(g.inserts) } : {}), ...(g.rack ? { rack: rackSicht(g) } : {}),
+      // groove machine: type, swing, perform and length reach the unroller; the grid (`raster`) does not
+      ...(g.maschine ? { maschine: { typ: g.maschine.typ, swing: g.maschine.swing ?? 50, perform: g.maschine.perform ?? false,
+        laenge_steps: g.maschine.laenge_steps ?? null } } : {}),
       ...laneSicht(g) })) } : {}),
   // 1.10 slice 3: the return topology (id, nr) only when there are returns; sends and hall values are controls, not part of the view
   ...((p.returns ?? []).length ? { returns: [...(p.returns ?? [])].sort((a, b) => a.nr - b.nr).map((r) => ({ id: r.id, nr: r.nr,

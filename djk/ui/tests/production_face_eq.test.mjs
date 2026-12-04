@@ -26,6 +26,7 @@ const BAENDER = [['b1/an', 1], ['b1/typ', 3], ['b1/freq', 60], ['b1/steil', 1], 
 async function seite(t, p, opt = { hoehe: 1080 }) {
   const s = await starteSeite(opt);
   t.after(() => s.stoppe());
+  const bis0 = s.bis; s.bis = (fn, ms = 30000) => bis0(fn, ms);   // the cap only bounds a real hang, never the expected path
   await s.oeffne();
   await s.saat(p);
   return s;
@@ -118,7 +119,9 @@ test('a hollow handle drag turns the band on', { skip: !CHROME && 'no google-chr
   await s.b.ziehe(griff(3), 40, -20, 4);
   assert.ok(await s.bis(async () => (await werteVon(s))['b3/an'] === 1), `band 3 is on: ${JSON.stringify(await aend(s))} ${JSON.stringify(await werteVon(s))}`);
   assert.ok((await werteVon(s))['b3/freq'] > 3000);
-  assert.equal(await s.w(`document.querySelector('${griff(3)}').classList.contains('aus')`), false, 'the ring is filled now');
+  // the ring follows the page's copy of the project, which the project echo refreshes a moment after the stub holds the value (late under load): wait for the DOM itself
+  const hohl = () => s.w(`document.querySelector('${griff(3)}').classList.contains('aus')`);
+  assert.ok(await s.bis(async () => (await hohl()) === false), `the ring is filled now (still hollow at the end of the wait): ${JSON.stringify(await werteVon(s))}`);
 });
 
 test('failure case: the project refuses the write (HTTP 409): the handle goes back to the last confirmed value', { skip: !CHROME && 'no google-chrome' }, async (t) => {
@@ -142,7 +145,7 @@ test('failure case: the EQ stage is removed while a drag is running: the face cl
   await s.b.maus('mouseMoved', m.x + 20, m.y - 10);
   assert.ok(await s.bis(async () => (await aend(s)).length >= 1), 'the drag wrote');
   await entferne(s);
-  assert.ok(await s.bis(async () => (await s.w(`document.querySelectorAll('${FACE}').length`)) === 0, 500), 'the face is gone');
+  assert.ok(await s.bis(async () => (await s.w(`document.querySelectorAll('${FACE}').length`)) === 0), 'the face is gone');
   const n = (await aend(s)).length;
   await s.b.maus('mouseMoved', m.x + 60, m.y - 30);
   await s.b.maus('mouseReleased', m.x + 60, m.y - 30);

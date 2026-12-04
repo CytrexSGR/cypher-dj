@@ -1,0 +1,122 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-eq-pult"
+ },
+ "title": "Cypher EQ Pult",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "low",
+    "high",
+    "cut"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "low",
+   "title": "LOW",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "lf",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "lb",
+     "type": "knob",
+     "label": "Boost",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "db",
+     "default": 0
+    },
+    {
+     "id": "lc",
+     "type": "knob",
+     "label": "Cut",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "db",
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "high",
+   "title": "HIGH BOOST",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "hf",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "hb",
+     "type": "knob",
+     "label": "Boost",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "db",
+     "default": 0
+    },
+    {
+     "id": "bw",
+     "type": "knob",
+     "label": "Bandwidth",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "raw",
+     "einheitlos": true,
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "cut",
+   "title": "HIGH CUT",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "cf",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "hc",
+     "type": "knob",
+     "label": "Cut",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "db",
+     "default": 0
+    }
+   ]
+  }
+ ]
+}

@@ -10,6 +10,7 @@ import { aufbauOrdnerVorgabe } from '../paths.ts';
 import { aufbauZumLaden, pruefeAufbau } from '../setup.ts';
 
 belegeTestInstanz();
+process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = '30000';   // the 2 s wall-clock check child loses on a starved core; the cap only bounds a hang
 const CYPHER = { 'x-djk-quelle': 'cypher' };
 const ORDNER = aufbauOrdnerVorgabe(TEST_INSTANZ);
 const raeumen = () => fs.rmSync(ORDNER, { recursive: true, force: true });
@@ -74,6 +75,8 @@ test('aufbau: sichern and zeige round-trip; after a core restart (faders at -200
   assert.ok(r.j.ausgelassen.length === 0, JSON.stringify(r.j.ausgelassen));
   assert.ok(r.j.regler.includes('master/pegel'), 'the master raise of 17 dB ramps instead of nur_rampe: ' + JSON.stringify(r.j));
   const an = (adr) => s.log.filter((z) => z.typ === 'an_kern' && z.adresse === adr);
+  const bereit = async () => { for (let i = 0; i < 1500 && !(an('/k/teil').some((z) => z.felder?.pfad === 'deck/1/fader') && an('/k/tempo/rampe').length >= 1); i++) await new Promise((ok) => setTimeout(ok, 20)); };
+  await bereit();   // the core sends may land after the HTTP answer: wait for them, not for a time
   const fader = an('/k/teil').find((z) => z.felder?.pfad === 'deck/1/fader');
   assert.ok(fader, JSON.stringify(an('/k/teil').map((z) => z.felder?.pfad)));
   assert.deepEqual([fader.felder.nach, fader.felder.dauer_beats, fader.felder.quelle], [-4, 8, 'cypher']);
@@ -125,7 +128,8 @@ test('aufbau laden opens the live container first when no project is open', asyn
 });
 
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
-const bis = async (f, ms = 4000) => { for (let i = 0; i < ms / 20 && !(await f()); i++) await warte(20); return f(); };
+// cap only bounds a real hang; the expected path returns as soon as the condition holds
+const bis = async (f, ms = 30000) => { for (let i = 0; i < ms / 20 && !(await f()); i++) await warte(20); return f(); };
 
 test('B7: a container fader at or below -90 dB is not stored and is listed under warnung; a later laden leaves it alone', async (t) => {
   raeumen();

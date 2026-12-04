@@ -16,15 +16,15 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 const NAMEN = ['lage', 'bestand', 'laden', 'deck_start', 'deck_stopp', 'sprung', 'loop', 'pad', 'loop_nach_box', 'box',
   'regler', 'fx', 'fx_zuweisung', 'strudel', 'harmonie', 'abbrechen', 'warte', 'hoeren',
-  'studio', 'loops', 'rec', 'loop_klang', 'spur', 'bogen', 'spur_stopp', 'spuren', 'stille', 'szene', 'aufbau', 'mischung', 'stimme', 'pegel', 'graphen', 'graph', 'klang', 'instrumente', 'bibliothek', 'anschluss', 'stoebern', 'klaenge', 'bestand_karte', 'vorbereiten',
-  'sets', 'set_zeige', 'set_lege', 'set_vorbereiten', 'tempo', 'ansage',
+  'studio', 'loops', 'rec', 'loop_klang', 'spur', 'bogen', 'spur_stopp', 'spuren', 'stille', 'szene', 'aufbau', 'mischung', 'stimme', 'pegel', 'graphen', 'graph', 'graph_plaetze', 'klang', 'instrumente', 'bibliothek', 'anschluss', 'stoebern', 'klaenge', 'bestand_karte', 'vorbereiten',
+  'sets', 'set_zeige', 'set_lege', 'set_vorbereiten', 'weiter', 'tempo', 'ansage',
   'proj_liste', 'proj_neu', 'proj_oeffnen', 'proj_lage', 'proj_kommentare', 'proj_auto_zustand', 'proj_aendern', 'proj_undo', 'proj_redo', 'proj_verlauf', 'proj_transport', 'proj_freeze', 'proj_export', 'proj_export_spuren', 'proj_lautheit', 'geraete_lage', 'proj_aufnahme', 'proj_warp', 'proj_auto', 'proj_bk', 'proj_stems', 'proj_stems_abbrechen', 'proj_zusammenfuehren', 'proj_bounce', 'proj_strom_aufnehmen',
   'spektrum', 'take_vorhoeren', 'proj_kits', 'proj_muster', 'proj_routing', 'insert_info', 'proj_resample', 'proj_noten', 'proj_midi_import',
   'presets_suchen', 'presets_lesen', 'presets_speichern', 'presets_anwenden', 'kollektionen', 'kollektion_aendern', 'plugins',
   'live_oeffnen', 'modul_export', 'modul_leeren', 'modul_stems', 'modul_stand', 'modul_tonart', 'modul_blend',
   'module_suchen', 'modul_einsetzen', 'modul_speichern',
-  'oszilloskop', 'seq', 'tracker', 'sampler', 'proj_analyse', 'analyse_live', 'analyse_referenz', 'klang_runde', 'mix_runde', 'steckfeld', 'loopdeck', 'session',
-  'import_datei', 'bibliothek_bauen', 'proj_dateien', 'proj_umbenennen', 'proj_versionen', 'proj_version_sichern', 'proj_version_zurueck', 'kits', 'preset_vorhoeren', 'tags', 'verwandt', 'jam', 'mix_aufnahme', 'vox', 'inhalt'];   // browser plan 2   // ANALYZE slices 1 and 2; FIND SOUND: klang_runde;   // live-module task 10; SEQ deck slice 1 task 6: seq; Sampler A1 task 9: sampler
+  'oszilloskop', 'seq', 'tracker', 'sampler', 'proj_analyse', 'analyse_live', 'analyse_referenz', 'klang_runde', 'mix_runde', 'steckfeld', 'modulation', 'loopdeck', 'graph_studio', 'session',
+  'import_datei', 'bibliothek_bauen', 'proj_dateien', 'proj_umbenennen', 'proj_versionen', 'proj_version_sichern', 'proj_version_zurueck', 'kits', 'preset_vorhoeren', 'tags', 'verwandt', 'jam', 'mix_aufnahme', 'vox', 'inhalt', 'maschine'];   // browser plan 2   // ANALYZE slices 1 and 2; FIND SOUND: klang_runde;   // live-module task 10; SEQ deck slice 1 task 6: seq; Sampler A1 task 9: sampler
   //   // 1.16 rest U5; 1.9 T2.5 proj_kits; 1.14 comping S1 T9; D1 S2 (Spec 3.5), Paket 1.18 E-b, Paket 1.13 Warp, Slice 6 Stems
 
 async function aufbau(t, antworten, env) {
@@ -1344,7 +1344,7 @@ test('S18 djk-hand: strudel enum is the stream table, graph names erz/5..7 and p
   assert.deepEqual(strudel.inputSchema.properties.strom.enum, [...ALLE_STROEME]);
   assert.match(strudel.description, /5, 6, 7 \(erz\/5\.\.7\)/);
   const graph = tools.find((x) => x.name === 'graph');
-  assert.deepEqual(graph.inputSchema.properties.kanal.enum.slice(0, 7), ['erz/2', 'erz/3', 'erz/5', 'erz/6', 'erz/7', 'pad/1', 'pad/2']);
+  assert.deepEqual(graph.inputSchema.properties.kanal.enum.slice(0, 9), ['erz/2', 'erz/3', 'erz/5', 'erz/6', 'erz/7', 'erz/9', 'erz/10', 'pad/1', 'pad/2']);
   for (const s of ['erz/5', 'erz/6', 'erz/7', 'pad/1', 'pad/2', 'djk-stroeme']) assert.match(graph.description, new RegExp(s.replace('/', '\\/')), s);
   assert.match(graph.description, /ordinary streams/);
   assert.doesNotMatch(graph.description, /summed with the loop/);
@@ -2518,4 +2518,18 @@ test('djk-hand kits stimmen passes name and tonart', async (t) => {
   const r = await c.callTool({ name: 'kits', arguments: { aktion: 'stimmen', name: 'techno', tonart: 'a' } });
   assert.ok(!r.isError, JSON.stringify(r));
   assert.deepEqual(gesehen.map((x) => [x.methode, x.pfad, x.koerper]), [['POST', '/kits/stimmen', { name: 'techno', tonart: 'a' }]]);
+});
+
+test('djk-hand graph_studio: GET /graph/studio with the level arguments, description names the levels and errors', async (t) => {
+  const { c, gesehen } = await aufbau(t, (m, u) => (u?.startsWith('/graph/studio') ? [200, { ebene: 'pult', knoten: [], kanten: [] }] : null));
+  const r = await c.callTool({ name: 'graph_studio', arguments: {} });
+  assert.ok(!r.isError, r.content[0].text);
+  assert.equal(JSON.parse(r.content[0].text).ebene, 'pult');
+  await c.callTool({ name: 'graph_studio', arguments: { ebene: 'modul', container: 'B' } });
+  await c.callTool({ name: 'graph_studio', arguments: { ebene: 'block', platz: 'ins/bk/3' } });
+  const pfade = gesehen.filter((x) => x.pfad.startsWith('/graph/studio')).map((x) => [x.methode, x.pfad]);
+  assert.deepEqual(pfade, [['GET', '/graph/studio'], ['GET', '/graph/studio?ebene=modul&container=B'], ['GET', '/graph/studio?ebene=block&platz=ins%2Fbk%2F3']]);
+  const w = (await c.listTools()).tools.find((x) => x.name === 'graph_studio');
+  assert.match(w.description, /read only/); assert.match(w.description, /kein_liveprojekt/); assert.match(w.description, /platz_ids/);
+  assert.deepEqual(w.inputSchema.properties.ebene.enum, ['pult', 'modul', 'block']);
 });

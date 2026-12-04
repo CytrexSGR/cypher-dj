@@ -70,6 +70,14 @@ def fenster_zeigen(host, an) -> dict:
     return {"ok": True, "fenster": an}
 
 
+def entnormiert(punkte: list, norm: float) -> float:
+    """Inverse of klang.normiert: Carla parameter 0..1 -> table value, piecewise linear over the measured points (clamped)."""
+    n = len(punkte) - 1
+    pos = min(max(norm, 0.0), 1.0) * n
+    k = min(int(pos), n - 1)
+    return punkte[k] + (punkte[k + 1] - punkte[k]) * (pos - k)
+
+
 class Steuerung:
     def __init__(self, host, arbeitsordner: str, aktiv, bereiche=None):
         self.host = host
@@ -289,6 +297,9 @@ class Steuerung:
     def istwert(self, name: str) -> float:
         if name in self.ist:
             return self.ist[name]
+        if name.startswith("makro_"):   # a Surge macro lives in customcontroller/entry, not in a named patch element: read the host's own parameter value
+            b = self.bereiche[name]
+            return entnormiert(b["punkte"], float(self.host.get_current_parameter_value(0, b["index"])))
         werte = dict(klang.werte(klang.xml_aus_patch(self.zustand()), f"^{name}$"))
         return float(re.search(r'value="([^"]*)"', werte[name]).group(1))
 

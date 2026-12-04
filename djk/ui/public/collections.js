@@ -10,9 +10,11 @@
 import { ZIEH_TYP, GERAET_TYP, nutzlast, clipName, geraetNutzlast } from './production/drag.js';
 import { PRESET_TYP, presetNutzlast } from './production/preset_target.js';
 import { oeffneMenue } from './production/context_menu.js';
+import { bestaetige as dockFrage } from './dock/bestaetigen.js';
 import { FAVORITEN_SLUG, ZULETZT_SLUG } from './usage.js';
 import { eintraege as geraeteZeilen } from './production/devices_browser.js';   // the device rows in the order the browser shows them
 import { leseAchse } from './instrument_groups.js';
+import { LADE_PLAETZE, ladeBox } from './browser/sektion_boxes.js';   // a box row loads like in BOXES (groovebox plan 1 task 10)
 
 const html = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const SHA = /^[0-9a-f]{64}$/;
@@ -20,7 +22,7 @@ const REGISTER_ID = /^(werk|nutzer):([a-z0-9-]+)\/([a-z0-9][a-z0-9-]{0,47})$/;
 const GRAPH = /^[a-z0-9_-]{1,32}$/;
 // the devices a collection may hold (collections/model.ts GERAET_ARTEN, plus bk:<graph>); the hall is no device of PRODUCTION
 const GERAETE = new Set(['rb338', 'surge', 'komp', 'eq', 'saett']);
-const ART_TEXT = { sample: 'Sample', preset: 'Preset', geraet: 'Device' };
+const ART_TEXT = { sample: 'Sample', preset: 'Preset', geraet: 'Device', box: 'Box' };
 const katalogEintraege = (k) => [...(k?.instrumente ?? []), ...(k?.effekte ?? [])];
 const fehlerText = (r) => r?.j?.text ?? r?.j?.fehler ?? `HTTP ${r?.status ?? 'none'}`;
 
@@ -35,9 +37,11 @@ export function postenVonGeraet(e) {
   if (e.geraet === 'bk') return typeof e.graph === 'string' && GRAPH.test(e.graph) ? { art: 'geraet', geraet: `bk:${e.graph}` } : null;
   return GERAETE.has(e.geraet) ? { art: 'geraet', geraet: e.geraet } : null;
 }
-const postenText = (p) => (p.art === 'sample' ? `sample ${p.sha.slice(0, 8)}` : p.art === 'preset' ? p.id : p.geraet);
-const gleichePosten = (a, b) => a.art === b.art && (a.art === 'sample' ? a.sha === b.sha : a.art === 'preset' ? a.id === b.id : a.geraet === b.geraet);
+const postenText = (p) => (p.art === 'sample' ? `sample ${p.sha.slice(0, 8)}` : p.art === 'preset' ? p.id : p.art === 'box' ? p.slug : p.geraet);
+const gleichePosten = (a, b) => a.art === b.art
+  && (a.art === 'sample' ? a.sha === b.sha : a.art === 'preset' ? a.id === b.id : a.art === 'box' ? a.slug === b.slug : a.geraet === b.geraet);
 
+const boxText = (b) => `${b.name}, ${b.einheiten} unit${b.einheiten === 1 ? '' : 's'}`;
 // ---- T8.1 resolving one item ----
 const fehlt = (p) => ({ posten: p, text: `${postenText(p)} (missing)`, typ: null, nutzlast: null, fehlt: true });
 /** -> {posten, text, typ, nutzlast, fehlt}. typ null: not draggable (missing, or known but without its file). q: {holeGet, katalog}. */
@@ -61,6 +65,10 @@ export async function loesePosten(p, q) {
     const n = geraetNutzlast(e);
     return n ? { posten: p, text: e.titel, typ: GERAET_TYP, nutzlast: n, fehlt: false } : fehlt(p);
   }
+  if (p?.art === 'box') {   // q.boxen: the rows of GET /maschine/boxen; a module that is gone stays as a missing row
+    const b = (q.boxen ?? []).find((x) => x.slug === p.slug);
+    return b ? { posten: p, text: boxText(b), typ: null, nutzlast: null, fehlt: false, box: { slug: b.slug, name: b.name } } : fehlt(p);
+  }
   return fehlt(p);
 }
 
@@ -82,6 +90,8 @@ export function kollektionenHtml(z) {
   }
   const zeile = (x, i) => `<li class="koll-zeile${x.fehlt ? ' fehlt' : ''}" data-koll-i="${i}" draggable="${!!x.typ}"${x.typ ? '' : ' title="Not available: remove it or bring the source back"'}>`
     + `<span class="koll-art">${ART_TEXT[x.posten.art] ?? ''}</span><span class="koll-text">${html(x.text)}</span>`
+    + (x.box ? LADE_PLAETZE.map((k) => `<button data-koll-aktion="box-laden" data-koll-i="${i}" data-koll-platz="${k.platz}"`
+      + ` title="Copy this box onto place ${k.text.slice(5)}">${k.text}</button>`).join('') : '')
     + `<button data-koll-aktion="weg" data-koll-i="${i}" title="Remove from the collection">x</button></li>`;
   return `<div class="koll-kopf"><button data-koll-aktion="zurueck" title="All collections">BACK</button><span class="koll-titel">${html(o.name)}</span>`
     + `${o.autor === 'cypher' ? '<span class="koll-autor">by Cypher</span>' : ''}`
@@ -102,7 +112,7 @@ export function menuePunkte(kollektionen, { hinzu, neu }) {
 // opt: frage, bestaetige, menue (injectable for tests; the page uses prompt, confirm, oeffneMenue).
 export function bindeKollektionen(ctx, opt = {}) {
   const frage = opt.frage ?? ((t, v) => globalThis.prompt?.(t, v) ?? null);
-  const bestaetige = opt.bestaetige ?? ((t) => globalThis.confirm?.(t) ?? false);
+  const bestaetige = opt.bestaetige ?? ((t) => dockFrage(t));
   const menue = opt.menue ?? oeffneMenue;
   const wurzel = opt.wurzel ?? document.getElementById('kollektionen');   // opt.wurzel: the browser's COLLECTIONS section renders into its own element
   const z = { liste: [], offen: null };
@@ -120,7 +130,12 @@ export function bindeKollektionen(ctx, opt = {}) {
     if (r.status === 404 && istFest(slug)) r = { status: 200, j: { slug, name: FESTE.find(([s]) => s === slug)[1], posten: [] } };
     if (r.status !== 200) { z.offen = null; ctx.melde(`Collection not available: ${fehlerText(r)}`, true); zeige(); return; }
     await holeKatalog();
-    const zeilen = await Promise.all((r.j.posten ?? []).map((p) => loesePosten(p, { holeGet: ctx.holeGet, katalog })));
+    let boxen = [];
+    if ((r.j.posten ?? []).some((p) => p.art === 'box')) {
+      const b = await ctx.holeGet('/maschine/boxen');
+      if (b.status === 200 && Array.isArray(b.j?.boxen)) boxen = b.j.boxen;
+    }
+    const zeilen = await Promise.all((r.j.posten ?? []).map((p) => loesePosten(p, { holeGet: ctx.holeGet, katalog, boxen })));
     z.offen = { slug: r.j.slug ?? slug, name: r.j.name, autor: r.j.autor, geaendert: r.j.geaendert, zeilen };
     zeige();
   }
@@ -150,6 +165,10 @@ export function bindeKollektionen(ctx, opt = {}) {
     if (a === 'neu') return neu();
     if (a === 'zurueck') { z.offen = null; return lade(); }
     if (!o) return null;
+    if (a === 'box-laden') {
+      const x = o.zeilen[Number(ds.kollI)];
+      return x?.box ? ladeBox({ holeJson: ctx.holeJson, melde: ctx.melde }, x.box, Number(ds.kollPlatz)) : null;
+    }
     if (a === 'weg') {
       const x = o.zeilen[Number(ds.kollI)];
       if (!x) return null;
@@ -166,7 +185,7 @@ export function bindeKollektionen(ctx, opt = {}) {
       return lade();
     }
     if (a === 'loeschen') {
-      if (!bestaetige(`Delete the collection "${o.name}"? It is moved to the trash folder.`)) return null;
+      if (!(await bestaetige(`Delete the collection "${o.name}"? It is moved to the trash folder.`))) return null;
       const r = await ctx.holeJson(`/kollektionen/${encodeURIComponent(o.slug)}/loeschen`, {});
       if (r.status !== 200) { ctx.melde(`Not deleted: ${fehlerText(r)}`, true); return null; }
       z.offen = null;

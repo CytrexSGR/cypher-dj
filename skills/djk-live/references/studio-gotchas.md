@@ -8,9 +8,16 @@ in the studio; add a line whenever a call surprises you.
 - **Beat FX 1 and 2 cannot be put on one Strudel stream of a container.** `fx_zuweisung {einheit: 1, kanal: "erz/3"}`
   came back with status 6, `ausserhalb_bereich`; `kanal: "strom/3"` with `fehler: kanal`. The pattern streams of one
   container share its strip. `fx` still answers `ok` for the unrouted unit, so an `ok` from `fx` is no proof that
-  anything is audible: check `lage.quittungen` for the refused assignment. For texture on ONE stream use its reverb
-  send, `regler erz/<n>/send/2` (audible on the return).
+  anything is audible: check `lage.quittungen` for the refused assignment. For texture on ONE stream use its hall
+  send, `regler erz/<n>/send/1` (audible on the return once `strom_send` created the module returns; `send/2` is the delay).
+- **Beat FX unit 3 is not a beat FX.** `fx_zuweisung {einheit: 3, kanal, an: true}` sends a source channel (`deck/1|2`, `pad/1|2`,
+  `erz/1..3`, `erz/5..7`, never `master`) into the insert on `fx/3`; what it does is decided by the graph on `fx/3`
+  (for example `graph {kanal: "fx/3", name: "fx-remix"}`), steered with `regler fx/3/bk/1..64`. `fx` takes the units 1 and 2 only, so
+  no `fx` call exists for unit 3. What unit 3 does while `fx/3` holds no graph was not checked.
 - Switch a dead FX unit off again (`fx {..., an: false, wet: 0}`) so it surprises nobody later.
+- **A master Beat FX throw adds level, not just space.** An echo assigned to `master` at `wet 0.55` pushed the master peak
+  from -6.5 to -4.9 dBFS with the drums muted. Keep a master throw at or below `wet 0.35`, or pull `master/pegel` down for
+  its length; step the wet up and down, then unassign the unit (`fx_zuweisung {einheit, kanal, an: false}`).
 
 ## Chord patches (Surge)
 
@@ -27,11 +34,15 @@ in the studio; add a line whenever a call surprises you.
 - Layers on the SAME stream stack, they do not replace each other. To swap a pattern mid-arc, end the old layer with
   `bis_takt`.
 - A `bruch` silences every arc stream that is not in `behalte`, also one you forgot. List every stream that stays.
+  `behalte` may only name streams that have a layer in the arc (`bruch.behalte[n]: stream N has no layer in this arc`); a
+  stream the arc has no layer on is never touched and keeps playing.
+- To make ONE stream drop out at a bar and return later, give it a layer with `muster: "silence"` at that bar and the real
+  pattern at the later one; the server folds both into one section per stream.
 - `fahrten` inside an arc take mixer paths and refuse `von` (`fahrten[n].von: number, only for wirt targets`): leave it
   off, a mixer ramp starts from the current value. `{ziel: "erz/5/filter", ab_takt: 9, takte: 8, nach: -1}` closes a
   filter over eight bars, also on a stream that plays a Baukasten graph.
-- The anchor is computed when the call arrives, so it moves between `probe: true` and the real call. Pass `anker_takt`
-  for a fixed bar.
+- The anchor is computed when the call arrives, so it moves between `probe: true` and the real call (on a busy session the
+  anchor of the probe is already past: `anker_vorbei`). Pass `anker_takt` for a fixed bar, taken from `lage.uhr.naechster_takt`.
 - `spur_stopp` on an arc that already ended answers `keine_spur`: nothing to fix.
 
 ## Measuring
@@ -46,18 +57,55 @@ in the studio; add a line whenever a call surprises you.
 - **`pegel` names one stream three ways, and `erz/<n>` is not one of them:** `strom/<n>` is the stream's own output
   (before the fader, and hot: a Baukasten graph sat at -3.6 dBFS there), `spur/<k>` its track and `grp/<k>` its group,
   both after the fader. A `regler erz/5/fader` shows up on a `spur/<k>`.
+- **A silent master with a healthy group is the container strip.** The Strudel place feeds one container strip (`lage.plaetze`
+  shows which: `deck/1`, `deck/2`, `pad/1`, `pad/2` are the places A to D). With that fader closed the streams measure at
+  `spur/<k>` and `grp/<k>` but `pm` and `master` stay at -200, and `master/pegel` changes nothing. Raise the container
+  fader as a ramp. Container strip faders end at 0 dB (`ausserhalb_bereich` above).
+- **A later `bogen` or `spur` ride on the same mixer path silently undoes an earlier channel EQ.** A ride value is an absolute
+  dB: in a chained hour, arcs riding `erz/1/eq/hoch` back towards 0 dB removed a -5 dB shelf set by hand, and `mischung`
+  read "luft over by 9.5". A tone fix that has to hold over a set belongs in the pattern, or is set again by a `spur`.
+- **If the fader no longer lifts a part, the patch is the ceiling.** A Surge bass stayed about 10 dB under the kick with its
+  fader at 0 dB: `klang zeige` showed a low cut (`a_lowcut` around -30) and a low `a_filter1_cutoff`. Read the instrument
+  before you chase the mix.
 - Every measurement costs real time: `mischung {takte: 4}` runs four bars, `pegel {sek: 5}` plus the round trips add up
   to 10 to 30 bars between two decisions. Decide per phrase, not per bar.
 
-## A fourth voice: Baukasten graphs on streams 5 to 10
+## A fourth voice: Baukasten graphs on the streams 5, 6, 7, 9, 10
 
 - `graphen` answers short by default (name, art, kategorie); `graphen {art: "instrument", text: "bass"}` narrows it,
   `graphen {name}` gives one graph with its knobs. A wrong name in `graph` is a refusal, not a sound.
+- The streams are 5, 6, 7, 9, 10 (4 and 8 are not used). The `graph` tool text accepts `erz/9` and `erz/10`, but its input
+  enum lists only `erz/2`, `erz/3`, `erz/5`, `erz/6`, `erz/7` among the streams: a client that checks the enum may refuse
+  the two; the page server itself takes them. They need the extra generator (`kein_erzeuger` otherwise).
 - `graph {kanal: "erz/5", name}` works while everything else plays: the stream stays silent until its fader opens. The
   graph's own output is hot, so open the channel low and ramp: -16 dB put one 13 dB under the kick, -9 dB about 6 dB
   under.
 - A graph on `erz/2` or `erz/3` REPLACES that stream's sound. `erz/1` is a drum stream: no instrument there; an effect
-  graph goes on `erz/1..3` as an insert (`belegt` where an instrument plays).
+  graph goes on `erz/1..3` as an insert (`belegt` where an instrument plays). A channel holds one graph, an instrument or
+  an effect.
+- **`klang`'s group `melodie` is the instance on stream 3, not a free voice:** `klang lade` there silently replaces what
+  `erz/3` plays, and only `pegel` shows it. For a second voice put a graph on `erz/5`, `erz/6` or `erz/7`. `klang lade`
+  needs the full path (`Chords/Minor 7`); `lage` shows the short name and the short name is refused.
+- **Drive has to live inside the instrument graph.** An effect graph behind a stream instrument was refused by an earlier
+  session (`fx-crunch` on `fx/3` and `fx/4` answered `pruefung`), and `regler erz/5/send/1` answered `kein_alias_ziel` (the
+  Strudel module had no hall return yet; `proj_aendern strom_send` creates it). On a stream alias `send/1` is the hall return and `send/2` the delay return of the module, `send/3|4` are `kein_modul_send`. Look for a drive knob in
+  `graphen {name}` before you promise a processed sound.
+- **Read a graph's knobs before you steer them.** `graphen {name}` answers `regler_namen` (number to name) and `knoepfe`
+  (min, max, log, vorgabe). `regler <kanal>/bk/<nr>` takes 0..1, not the named value.
+- **Do not ride a new voice up over a whole arc just because it starts quiet.** A `fahrten` move on `erz/<n>/fader` keeps
+  raising it bar by bar and ends far above what the ear accepted (a pad ridden from -14 to -2 dB: "comes in too hard").
+  Give a pad a fixed level and put the long ride on the reverb send or a filter.
+
+## Writing patterns
+
+- **One stream holds ONE `stack`.** Writing a stream replaces every layer in it: a change meant as "the beat stays, only the
+  kick changes" must repeat the other layers character for character.
+- **A new stream sounds at the fader value of the bar it arrives on, so set the fade-in up BEFORE the pattern.** The
+  `strudel` write and a `regler` ramp both anchor to the next bar. Send the pattern in the same breath as a ramp that starts
+  low (closed at -60, ramped to -14 over 4 bars) and the entrance rises with the ramp. A pattern written while the fader is
+  already open appears at full level; a layer cannot be faded in after it has arrived.
+- **A name is lowercase only** (`^[a-z0-9_-]{1,32}$`) for `szene`, `aufbau`, `spur`, `bogen` and `rec`: `melodie-AB` is refused
+  at the argument, use `melodie-ab`.
 
 ## Drum kits
 

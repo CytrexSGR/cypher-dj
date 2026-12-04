@@ -8,16 +8,19 @@ import { MAX_SPUREN } from '../project/model.ts';
 
 const SHA = 'b'.repeat(64);
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
+// polls the condition; the cap only bounds a real hang
+const bis = async (f, cap = 30000) => { const t0 = Date.now(); while (!f()) { if (Date.now() - t0 > cap) return false; await warte(10); } return true; };
 
 // Schein-Seiten-Server: /strom mit stand und /uhr (bpm 120), /echo meldet die gesehenen Köpfe, /x antwortet "oben"
-async function oben() {
-  const stroeme = new Set();
+async function oben({ handgesteuert = false } = {}) {
+  const stroeme = new Set(), zweite = [];
   const srv = http.createServer((q, a) => {
     if (q.url === '/strom') {
       a.writeHead(200, { 'content-type': 'text/event-stream' });
       a.write(`data: ${JSON.stringify({ a: 'stand', f: { regler: {} } })}\n\n`);
       a.write(`data: ${JSON.stringify({ a: '/uhr', f: { beat: 0, bpm: 120 } })}\n\ndata: {"a":"/uh`);   // halbe Nachricht am Ende
-      setTimeout(() => a.write(`r","f":{"beat":1,"bpm":120}}\n\n`), 150);   // zweite Hälfte spät: dazwischen mischt die Attrappe ein
+      const rest = () => a.write(`r","f":{"beat":1,"bpm":120}}\n\n`);   // zweite Hälfte spät: dazwischen mischt die Attrappe ein
+      if (handgesteuert) zweite.push(rest); else setTimeout(rest, 150);   // handgesteuert: der Test gibt sie frei, wenn das Ereignis durch ist (keine Uhr, die unter Last überholt)
       stroeme.add(a); q.on('close', () => stroeme.delete(a));
       return;
     }
@@ -25,7 +28,7 @@ async function oben() {
     a.writeHead(200, { 'content-type': 'text/plain' }); a.end('oben');
   });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
-  return { url: `http://127.0.0.1:${srv.address().port}/`, stoppe: () => new Promise((r) => { for (const a of stroeme) a.end(); srv.closeAllConnections(); srv.close(r); }) };
+  return { url: `http://127.0.0.1:${srv.address().port}/`, gibZweiteHaelfte: () => { for (const f of zweite.splice(0)) f(); }, stoppe: () => new Promise((r) => { for (const a of stroeme) a.end(); srv.closeAllConnections(); srv.close(r); }) };
 }
 
 // SSE-Leser: sammelt {a, f} aus /strom der Attrappe
@@ -112,13 +115,15 @@ test('V1 Attrappe: SSE mischt proj-Ereignisse an Nachrichtengrenzen ein, Dekodie
 });
 
 test('V1 Attrappe: eingemischtes Ereignis zerreißt keine halbe Nachricht des Seiten-Servers', async () => {
-  const o = await oben();
+  const o = await oben({ handgesteuert: true });
   const at = await starteProjAttrappe({ oben: o.url });
   const s = lies(at.url);
   try {
-    await warte(60);                                        // die erste Hälfte der zweiten /uhr ist unterwegs
+    await bis(() => s.n.some((x) => x.a === '/uhr'));       // die erste Hälfte der zweiten /uhr ist unterwegs (steht beim Seiten-Server noch offen)
     await post(at.url, '/attrappe/sse', { a: 'probe', f: { n: 1 } });
-    await warte(250);
+    await bis(() => s.n.some((x) => x.a === 'probe'));
+    o.gibZweiteHaelfte();
+    await bis(() => s.n.length >= 4);
     assert.deepEqual(s.n.map((x) => x.a), ['stand', '/uhr', 'probe', '/uhr']);
   } finally { s.zu(); await at.stoppe(); await o.stoppe(); }
 });

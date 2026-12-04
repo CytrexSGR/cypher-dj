@@ -144,10 +144,10 @@ for (const k of BK_SEND_KANAELE) {
 // §1.5: 64 graph knobs master/bk/<m> of the effect graph on the DJ master sum; global (no channel), linear 0..1, default 0.5, everybody may
 for (let m = 1; m <= BK_REGLER_N; m++) tabelle.set(`master/bk/${m}`, { pfad: `master/bk/${m}`, kanal: null, ...r('linear', 0, 1, 0.5) });
 
-// Controller targets: spur/<slot>/bk/<k>, slot 1..16 (the n-th Baukasten track of the open project, bkSlot in ui/project/model.ts), k 1..64. The core rows
+// Controller targets: spur/<slot>/bk/<k>, slot 1..32 (the n-th Baukasten track of the open project, bkSlot in ui/project/model.ts), k 1..64. The core rows
 // (core/signalbox/src/controls.cpp, SPUR_BK_SLOTS x SPUR_BK_KNOEPFE, appended last) are global (no channel), linear 0..1, default 0.5, everybody may; a value on
 // them is a transient override that is not in the project and that every playback rebuild clears.
-export const SPUR_BK_SLOTS = 16;
+export const SPUR_BK_SLOTS = 32;   // 16 until groove machines K5 (slots 17..32 sit at the very end of the core table)
 for (let n = 1; n <= SPUR_BK_SLOTS; n++) {
   for (let m = 1; m <= BK_REGLER_N; m++) tabelle.set(`spur/${n}/bk/${m}`, { pfad: `spur/${n}/bk/${m}`, kanal: null, ...r('linear', 0, 1, 0.5) });
 }

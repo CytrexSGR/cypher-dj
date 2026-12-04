@@ -14,6 +14,7 @@ import * as PATCH from '../project/patch.ts';
 import { DekodierCache } from '../project/decode.ts';
 import { pruefeProjekt, kanonisch, neuesProjekt } from '../project/model.ts';
 import { tmpOrdner, specProjekt, kopie, zufall, ohneAbgeleitetes, mitVon, SHA_A, SHA_B } from './support/project.mjs';
+import { lastFaktor } from './support/load_faktor.mjs';
 
 const { fuehreAus, fuehreListeAus, BefehlFehler, gleicheDekodiertAb } = BEFEHLE;
 const { Projekte, AblageFehler } = ABLAGE;
@@ -495,7 +496,8 @@ test('Leistung: noten_neu mit 20000 Noten (ohne IDs) dauert unter 1 s, wächst l
   const p = specProjekt();
   const zeit = (n) => { let best = Infinity; for (let k = 0; k < 2; k++) { const t0 = performance.now(); fuehreAus(p, { befehl: 'noten_neu', clip_id: 'c2', noten: neueNoten(n) }); best = Math.min(best, performance.now() - t0); } return best; };
   const klein = zeit(5000), gross = zeit(20000);
-  assert.ok(gross < 1000, `20000 Noten: ${gross.toFixed(0)} ms (Grenze 1000)`);
+  const grenze = 1000 * lastFaktor();   // 1 s on an idle core, scaled by the measured load of the machine
+  assert.ok(gross < grenze, `20000 Noten: ${gross.toFixed(0)} ms (Grenze ${grenze.toFixed(0)})`);
   assert.ok(gross / klein < 9, `Verhältnis 20000/5000 = ${(gross / klein).toFixed(1)} (quadratisch wäre 16)`);
   const r = fuehreAus(p, { befehl: 'noten_neu', clip_id: 'c2', noten: neueNoten(20000) });
   const ids = r.projekt.spuren[1].clips[0].noten.map((n) => n.id);
@@ -507,7 +509,8 @@ test('Leistung: Undo und Redo eines noten_neu mit 20000 Noten (Patch anwenden) d
   const zeit = (f) => { const t0 = performance.now(); const x = f(); return [performance.now() - t0, x]; };
   const [redo, nachRedo] = zeit(() => PATCH.wende(p, r.vor)); const [undo, nachUndo] = zeit(() => PATCH.wende(r.projekt, r.zurueck));
   assert.equal(ohneAbgeleitetes(nachRedo), ohneAbgeleitetes(r.projekt)); assert.equal(ohneAbgeleitetes(nachUndo), ohneAbgeleitetes(p));
-  assert.ok(redo < 500 && undo < 500, `Redo ${redo.toFixed(0)} ms, Undo ${undo.toFixed(0)} ms`);
+  const grenze = 500 * lastFaktor();   // 500 ms on an idle core, scaled by the measured load of the machine
+  assert.ok(redo < grenze && undo < grenze, `Redo ${redo.toFixed(0)} ms, Undo ${undo.toFixed(0)} ms (Grenze ${grenze.toFixed(0)} ms)`);
 });
 
 test('Leistung: noten_neu mit ausdrücklichen und erzeugten IDs gemischt: keine Kollision, Ablehnung doppelter ID bleibt', () => {
@@ -525,7 +528,8 @@ test('Leistung: ein Fader-Schritt bei 60000 Noten klont nichts tief (kein struct
   try { const t0 = performance.now(); for (let i = 0; i < 5; i++) r = fuehreAus(p, { befehl: 'spur_aendern', spur_id: 's1', fader_db: -3 - i }); dt = (performance.now() - t0) / 5; }
   finally { globalThis.structuredClone = orig; }
   assert.equal(klone, 0, `structuredClone-Aufrufe: ${klone}`);
-  assert.ok(dt < 60, `${dt.toFixed(1)} ms je Schritt (vorher gemessen: ~380 ms)`);
+  const grenze = 60 * lastFaktor();   // 60 ms on an idle core, scaled by the measured load of the machine
+  assert.ok(dt < grenze, `${dt.toFixed(1)} ms je Schritt (Grenze ${grenze.toFixed(0)} ms, vorher gemessen: ~380 ms)`);
   assert.deepEqual(r.vor, [{ op: 'replace', pfad: '/spuren/s1/fader_db', wert: -7 }]); assert.deepEqual(r.zurueck, [{ op: 'replace', pfad: '/spuren/s1/fader_db', wert: 0 }]);
   assert.deepEqual(r.regler_aenderungen, [{ pfad: 'spur/1/fader', wert: -7 }]); assert.equal(r.betrifft_wiedergabe, false);
   assert.equal(p.spuren[0].fader_db, 0, 'Eingabe unverändert'); assert.equal(kanonisch(p.spuren[0]) + p.tempo_bpm, eingabe);

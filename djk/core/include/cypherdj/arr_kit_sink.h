@@ -45,6 +45,9 @@ class ArrKitSenke final : public ArrSenke, public ArrKitLeser {
   void note(int spur, int64_t ziel, uint8_t ton, uint8_t vel, bool an) noexcept override;
   void alle_aus(int spur, int64_t ziel) noexcept override;
   void transport_start(int spur, int64_t ziel) noexcept override;
+  // keyboard pitch wheel: every sounding voice of the track (and the ones that start later) reads at the rate times 2^(semitones / 12), +-BEND_BEREICH_ST, glided; the factor is back at 1 with an
+  // all-off and a transport start. A track whose wheel never moved reads exactly as before.
+  void bend_rad(int spur, int64_t ziel, int wert14) noexcept override;
   void transport_abbruch(int spur) noexcept override;   // audit U33: a stop while the start waits cancels it (start and fade state)
   void block(int spur, int64_t s0, int m, float* l, float* r) noexcept override;
   // The same body with the mix buffers of the lane struct (a.kit_l / a.kit_r) instead of the sink's own. A Kit track is a lane unit, and so is every rack that holds
@@ -66,7 +69,7 @@ class ArrKitSenke final : public ArrSenke, public ArrKitLeser {
  private:
   struct Ev {
     int64_t ziel;
-    uint8_t art;   // 0 note on, 1 note off (only for a Kit with a held sound), 2 all off
+    uint8_t art;   // 0 note on, 1 note off (only for a Kit with a held sound), 2 all off, 3 pitch wheel (ton: low 7 bits, vel: high 7 bits of the 14-bit value)
     uint8_t ton, vel;
   };
   struct Stimme {
@@ -87,6 +90,7 @@ class ArrKitSenke final : public ArrSenke, public ArrKitLeser {
     bool weg = false;                  // the track left the sink: the next block fades the voices out
     bool stumm = false;                // short fade done, silent until the block of the start
     uint64_t zaehler = 0;
+    double bend = 1.0;                 // the pitch wheel factor of the track (new voices start with it)
     Stimme sti[ARR_KIT_STIMMEN];
     Stimme ak[ARR_KIT_AUS_PLAETZE];
     std::atomic<const Kit*> aktiv{nullptr};    // published with release order: the Kit this slot plays

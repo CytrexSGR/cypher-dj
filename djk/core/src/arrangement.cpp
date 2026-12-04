@@ -175,6 +175,7 @@ const ArrSnapshot* Arrangement::tausche(const ArrSnapshot* neu, int64_t s, const
     }
   }
   snap_ = neu;
+  mlaunch_nach_tausch();   // groove machines K2: the machine tracks take their index in the new snapshot
   ++snap_gen_;
   if (neu)   // initial mute (playback field stumm_start): the track starts muted in this very block, no fade from the old state; the kern sets the rows beside it (Kern ARR_LADEN)
     for (int i = 0; i < ARR_SPUREN; ++i)
@@ -305,6 +306,7 @@ bool Arrangement::start(double start_beat, int quant, bool von_cypher, int64_t s
   durchlauf_ = 0;   // strand 7 task 1.3: the pass count of the new run
   for (int i = 0; i < ARR_SPUREN; ++i) {   // Noten vor dem Einsatz gehen nie hinaus; Senken setzen zurück (K2: RB-FFI)
     gesendet_bis_[i] = start_s_;
+    if (snap_ && snap_->spur[i].maschine > 0) continue;   // groove machines K4: a machine track plays on its own clock; the transport neither resets its sink nor cuts its notes
     if (ArrSenke* se = senke_fuer(snap_, i)) se->transport_start(i, start_s_);
   }
   geaendert_ = true;
@@ -335,7 +337,7 @@ void Arrangement::stopp(int quant, int64_t s, const Karte& k) {
     stopp_s_ = -1;
     for (int i = 0; i < n_offen_; ++i) offen_[i].aus = offen_[i].an;   // vorab gesendete Noten: Off auf ihr On
     for (int i = 0; i < ARR_SPUREN; ++i)   // audit U33: the entry announced by start() will not come: the sinks drop it
-      if (ArrSenke* se = senke_fuer(snap_, i)) se->transport_abbruch(i);
+      if (ArrSenke* se = snap_ && snap_->spur[i].maschine > 0 ? nullptr : senke_fuer(snap_, i)) se->transport_abbruch(i);   // K4: not a machine track
     alle_noten_aus(s);
     gestoppt_bei_ = s;
     beendet_s_ = s;   // 1.8
@@ -786,6 +788,7 @@ void Arrangement::block(const Karte& k, int64_t s0, int m, float* aus_l, float* 
     a = b;
   }
   launch_block(k, s0, m);   // loop deck K2: the launcher voices add to the track buses, whether the transport plays or not
+  mlaunch_block(k, s0, m);  // groove machines K2: the machine tracks play their pass streams into their sinks, whether the transport plays or not
   mod_planen(k, s0, m);   // strand 6: the beat of the block and the modulator outputs at its last sample, before any block-rate target is handed on
   bk_ueber_melden(m);   // production plan task 8: the written spur/<slot>/bk/<k> go to the bk sinks in every block, also with the transport stopped; a lane (auto_geraet, next) wins
   auto_geraet();   // Automation slice 2 (E9): the `geraet` lane values go to the sinks before their block()

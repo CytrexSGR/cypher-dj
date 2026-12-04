@@ -8,7 +8,7 @@ export const NAME_HINWEIS = 'Name: 1 to 64 letters, digits, space, - or _ (no sp
 export const nameGueltig = (n) => typeof n === 'string' && SET_NAME.test(n) && n.trim() === n;
 
 // o.speichern(name) / o.laden(name) / o.leeren(): -> Promise<boolean> (true: it worked, the menu closes)
-// o.liste(): -> Promise<{name, raster, zellen}[] | null>   o.frage(text): -> boolean   o.schliesse(): closes the menu
+// o.liste(): -> Promise<{name, raster, zellen}[] | null>   o.frage(text): -> boolean | Promise<boolean>   o.schliesse(): closes the menu
 export function baueSetMenue(knoten, o) {
   const kopf = el('div', 'ld-setzeile');
   const speichern = el('button', 'ld-seteintrag', 'SAVE SET'); speichern.type = 'button'; speichern.dataset.eintrag = 'set-speichern'; speichern.title = 'Save this deck as a named set';
@@ -34,7 +34,7 @@ export function baueSetMenue(knoten, o) {
     if (!nameGueltig(name)) { zeigeHinweis(NAME_HINWEIS); return false; }
     zeigeHinweis('');
     const vorhanden = (await o.liste())?.some((s) => s.name === name);
-    if (vorhanden && !o.frage(`The set "${name}" exists. Overwrite it?`)) return false;
+    if (vorhanden && !(await o.frage(`The set "${name}" exists. Overwrite it?`))) return false;
     return o.speichern(name);
   });
   ok.addEventListener('click', sichern);
@@ -61,7 +61,7 @@ export function baueSetMenue(knoten, o) {
     }
     listeKnoten.hidden = false;
   });
-  leeren.addEventListener('click', () => nurEinmal(async () => (o.frage('Clear every cell of this deck?') ? o.leeren() : false)));
+  leeren.addEventListener('click', () => nurEinmal(async () => ((await o.frage('Clear every cell of this deck?')) ? o.leeren() : false)));
 
   // the menu opens fresh: no half-typed name, no old list
   return { zuruecksetzen() { namensZeile.hidden = true; listeKnoten.hidden = true; zeigeHinweis(''); feld.value = ''; } };

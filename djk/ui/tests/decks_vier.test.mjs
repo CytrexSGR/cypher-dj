@@ -170,11 +170,14 @@ test('deck 4: jump, hotcue and PFL send the same core commands as deck 3; the lo
   for (const n of [3, 4]) {
     assert.equal((await postJson(url, '/deck/start', { deck: n, quell_beat: eins() })).code, 200);
     await deckZustand(o, n, (x) => x.status === 2);
-    assert.equal((await postJson(url, '/deck/sprung', { deck: n, delta: 4, raster: 1 })).code, 200, `sprung ${n}`);
+    const sp = await postJson(url, '/deck/sprung', { deck: n, delta: 4, raster: 1 });
+    assert.equal(sp.code, 200, `sprung ${n}`);
+    assert.equal(sp.j.bewegt, true, `sprung ${n} moves`);
     assert.equal((await postJson(url, '/deck/hotcue', { deck: n, nr: 1, aktion: 'setzen', quell_beat: eins() + 8, raster: 1 })).code, 200, `hotcue ${n}`);
     assert.equal((await postJson(url, '/regler', { pfad: `deck/${n}/pfl`, nach: 1 })).code, 200);
   }
   assert.deepEqual(kommandos(log, 4), kommandos(log, 3));
+  assert.equal((await postJson(url, '/deck/sprung', { deck: 3, delta: 0, raster: 0 })).j.bewegt, false, 'a zero jump moves nothing');
   assert.match(log.filter((z) => z.typ === 'an_kern').map((z) => JSON.stringify(z.felder)).join('\n'), /deck\/4\/pfl/);
   assert.equal((await postJson(url, '/deck/loop', { deck: 4, laenge: 4, raster: 1 })).code, 200);
   await deckZustand(o, 4, (x) => x.status === 3);

@@ -36,47 +36,7 @@
 #include "cypherdj/clock.h"
 #include "cypherdj/warp_factory.h"
 
-namespace cdj {
-
-constexpr int ARR_BLOCK = 1024;         // größter Teilblock (= MIX_BLOCK; Kern::audio teilt danach)
-static_assert(PDC_BLOCK_MAX == ARR_BLOCK, "ArrPdc::verzoegere() takes the longest block of the mixer");
-static_assert(ARR_HOST_BLOCK == ARR_BLOCK, "ArrHostStufe::block() takes the longest block of the mixer");
-constexpr int ARR_STIMMEN = 8 * ARR_SPUREN;    // gleichzeitig klingende Audio-Clips (fester Pool), je Spur wie bei 8 Spuren (E3)
-constexpr int ARR_NAHT = 96;            // Kurzblende an Naht, Stopp und Tausch (2 ms, wie ERZ_AUS)
-constexpr int ARR_EIN = 32;             // Kurz-Einblende beim Einstieg mitten in einen Clip (wie ERZ_EIN)
-constexpr int ARR_STUMM_BLENDE = 480;   // Mute und Solo: 10 ms
-constexpr int ARR_OFFEN = 32 * ARR_SPUREN;     // offene Noten (Off ausstehend), Liste fester Größe, je Spur wie bei 8 Spuren (E3)
-constexpr int ARR_KLICK_LAENGE = 96;    // Metronom-Klick, Form wie der Prüfklick (click.h)
-constexpr int ARR_ZIEL_BLENDE = 480;    // 1.10: Ziel-Wechsel einer Spur (master ↔ Gruppe) blendet über 10 ms
-constexpr int ARR_PM = ARR_SPUREN + ARR_GRUPPEN;   // strip index of the production master: 0..127 tracks, 128..143 groups, 144 PM (returns 145..152)
-constexpr int ARR_RET0 = ARR_PM + 1;              // 1.10 Slice 3 (P2): the return strips follow the PM, no existing index moves
-constexpr int ARR_STREIFEN = ARR_PM + 1 + ARR_RETURNS;
-// Fields per strip: 0 fader (dB), 1 pan, 2 mute, 3 solo. Tracks and groups: 4..7 send to return 1..4 (dB), 13..16 send to return 5..8. Returns: 4 hall on, 5..10 hall pre, decay, size, low, highcut, tail.
-constexpr int ARR_FELDER = 24;   // loop deck channel strip KZ1: 11 -> 13 (the track EQ fields 10..12); container core K6: 13 -> 17 (the sends to returns 5..8, fields 13..16); K7: 17 -> 21 (track trim, fields 17..20: ARR_F_TRIM and the three kill fields; the track pfl rides on ARR_F_CUE); loop lane strip K1: 21 -> 24 (fields 21..23: spur/<n>/fx/1..3)
-constexpr int ARR_F_SEND0 = 4;
-constexpr int ARR_F_SEND4 = 13;   // K6: the sends to returns 5..8 sit behind the track EQ fields so that no existing field moves
-constexpr int arr_f_send(int r) { return r < 4 ? ARR_F_SEND0 + r : ARR_F_SEND4 + (r - 4); }   // field of the send to return r (0-based)
-// Live modules task 6: field 8 of a GROUP strip is its headphone cue switch (grp/<n>/cue). Groups use 0..3 and the sends 4..7, so 8 is free there (the return fields 8..10 belong to the return strips).
-constexpr int ARR_F_CUE = 8;
-static_assert(ARR_F_CUE >= ARR_F_SEND0 + 4 && ARR_F_CUE < ARR_FELDER, "the group cue field must not collide with the sends");
-constexpr int ARR_F_FILTER = 9;   // loop deck K7a: spur/<n>/filter of a track (-1..+1); groups, returns and the PM never use it
-static_assert(ARR_F_FILTER > ARR_F_CUE && ARR_F_FILTER < ARR_FELDER, "the track filter field must not collide with the sends or the group cue field");
-// Loop deck channel strip KZ1: spur/<n>/eq/{tief,mitte,hoch} of a track (dB, -200 = kill), fields 10, 11, 12. Return strips use 8..10 for their hall values and tracks never read those, so the index 10 overlaps by design.
-constexpr int ARR_F_EQ0 = 10;
-static_assert(ARR_F_EQ0 > ARR_F_FILTER && ARR_F_EQ0 + 2 < ARR_FELDER, "the track EQ fields must follow the filter field and fit into the strip");
-constexpr int ARR_F_TRIM = 17;    // container core K7: spur/<n>/trim of a track (dB, before the strip)
-constexpr int ARR_F_KILL0 = 18;   // container core K7: spur/<n>/kill/{tief,mitte,hoch} of a track (fields 18..20, 0/1)
-constexpr int ARR_F_FX0 = 21;     // loop lane strip K1: spur/<n>/fx/{1,2,3} of a track (fields 21..23, 0/1: beat FX unit 1, unit 2, the FX 3 bus)
-static_assert(ARR_F_FX0 == ARR_F_KILL0 + 3 && ARR_F_FX0 + 2 < ARR_FELDER, "the track fx fields follow the kill fields and fit into the strip");
-static_assert(ARR_F_TRIM > arr_f_send(ARR_RETURNS - 1) && ARR_F_KILL0 == ARR_F_TRIM + 1 && ARR_F_KILL0 + 2 < ARR_FELDER, "the track trim and kill fields follow the sends and fit into the strip");
-static_assert(ARR_F_SEND4 > ARR_F_EQ0 + 2 && arr_f_send(ARR_RETURNS - 1) < ARR_FELDER, "the sends to returns 5..8 follow the EQ fields and fit into the strip");
-static_assert(ARR_KETTE_PM == ARR_PM && ARR_KETTE_RET0 == ARR_RET0 && ARR_KETTEN == ARR_STREIFEN, "the chain index is the strip index");
-static_assert(ARR_BLOCK == INS_BLOCK, "the insert scratch buffers must match the block size");
-static_assert(ARR_BLOCK == ARR_RET_BLOCK, "the return buffers must match the block size");
-static_assert(ARR_BLOCK == INS_BLOCK && sizeof(ArrArbeit::rb_l) == sizeof(float) * ARR_BLOCK, "the per-lane scratch buffers must match the block size");
-static_assert(sizeof(ArrArbeit::rack_l) == sizeof(float) * ARR_BLOCK && sizeof(ArrArbeit::kit_l) == sizeof(float) * ARR_BLOCK, "the rack and Kit lane scratch must match the block size");
-
-}  // namespace cdj
+#include "cypherdj/arr_konst.h"   // the size constants and the strip field layout (ARR_BLOCK, ARR_STREIFEN, ARR_F_*, ...)
 
 #include "cypherdj/arr_intern.h"   // W2-K1: the private value types of the Arrangement (they need ARR_NAHT and ARR_EIN above)
 
@@ -326,6 +286,7 @@ class Arrangement {
   LaunchGrund launch_start(uint64_t kennung, int zelle, double ab_beat, double versatz_beats, int64_t id, bool von_cypher);
   LaunchGrund launch_stopp(uint64_t kennung, double ab_beat, int64_t id, bool von_cypher);
   void launch_block(const Karte& k, int64_t s0, int m);
+  void mlaunch_block(const Karte& k, int64_t s0, int m);   // groove machines K2 (arr_mlauncher.cpp): the machine tracks of the block; public like launch_block (tests drive it alone)
   int launch_stimmen() const;                          // sounding launcher voices
   bool launch_ruhig() const;                           // no voice and nothing pending
   void test_launch_paesse_sperren() noexcept;          // tests only: takes every keylock pass slot that is free now (a pool that is full); never given back
@@ -336,6 +297,11 @@ class Arrangement {
   void launch_alles_aus(int64_t s, bool sofort);             // every voice fades over ARR_NAHT from s (sofort: ends at s), pending launches dropped (receipt 7), holds released
   void launch_ki_stopp();                                    // drops the pending launches that came from cypher (receipt 7)
   uint64_t launch_meldungen_verloren() const { return lm_verloren_; }
+  void test_mfill_setzen(int platz, float w) noexcept { if (platz >= 1 && platz <= 4) { mfill_w_[platz] = w; mfill_vl_[platz] = nullptr; } }   // tests only: the row maschine/<platz>/fill without a table
+  // Groove machines K4 (addendum L): a live base value for device parameter `param` of the machine track with this id (rb338 0..6, bk 0..63). Recorded now, handed to the sink's geraet_wert at the start of
+  // the next mlaunch_block (like a launch), also with the transport stopped. Refusals: nicht_geladen (nothing loaded), spur_bereich (no machine track with that id, or no room), ausserhalb_bereich (param
+  // outside the device's range, value outside 0..1 or not finite). Callback thread, no allocation, no lock.
+  LaunchGrund geraet_wert_live(uint64_t kennung, int param, float wert);
   uint32_t launch_aenderung() const { return launch_aend_; }   // increments on every state change
   int warp_stimmen() const;          // Paket 1.13: davon gewarpt (nur Prüfung und Kosten)
   int werk_stimmen() const;          // Paket 1.13 Slice 2: davon im Warp-Werk (COMPLEX, TONES), eine auslaufende mitgezählt
@@ -361,6 +327,10 @@ class Arrangement {
   // live_alle_aus closes every held key (per-key offs to the stored sinks, no all-off: the notes of the playback on the same track keep sounding), live_spur_aus one track.
   void live_note(int spur0, int64_t ziel, uint8_t ton, uint8_t vel, bool an) noexcept;
   void live_alle_aus(int64_t ziel) noexcept;
+  // The pitch wheel of the keyboard on one armed track: 14-bit value (8192 = centre), sent to the sink in force for the track (ArrSenke::bend_rad), at most one per cycle (the Kern coalesces).
+  void live_bend(int spur0, int64_t ziel, int wert14) noexcept;
+  // The mod wheel (CC1, 0..127) of the keyboard on one armed track, sent to the sink in force for the track (ArrSenke::mod_rad), at most one per cycle (the Kern coalesces).
+  void live_mod(int spur0, int64_t ziel, int wert7) noexcept;
   void live_spur_aus(int spur0, int64_t ziel) noexcept;
   // kraken patch field: one pin of the matrix of a bk track, callback thread before arr_->block like live_note. Goes to the sink of the track now (senke_fuer) stamped with snap_gen_; the sink
   // drops a pending pin whose stamp is older than the generation of the snapshot it plays (a swap in between: the newer snapshot was built from a project that already held the pin or undid it). Nothing when there is no sink.
@@ -623,7 +593,7 @@ class Arrangement {
   using LStimme = ArrLStimme;   // arr_intern.h
   using LPass = ArrLPass;   // arr_intern.h
   using LSpur = ArrLSpur;   // arr_intern.h
-  static constexpr int LAUNCH_MELDUNGEN = 128;
+  static constexpr int LAUNCH_MELDUNGEN = 256;   // a TAKT-16 launch sends 16 receipts
   LSpur ls_[ARR_LAUNCH_SPUREN];
   LPass lp_[ARR_LAUNCH_PAESSE];
   uint32_t launch_gen_ = 0;   // K3: the tempo map generation the launcher has seen
@@ -631,6 +601,36 @@ class Arrangement {
   int lm_n_ = 0;
   uint64_t lm_verloren_ = 0;   // K5: receipts lost to buffer overflow
   uint32_t launch_aend_ = 0;
+  // Groove machines K2 (arr_mlauncher.cpp): the MIDI launcher of the machine tracks, own pool, same receipts. Callback thread.
+  using MSpur = ArrMSpur;
+  using MPass = ArrMPass;
+  MSpur ms_[ARR_MLAUNCH_SPUREN];
+  // K4: the control row maschine/<platz>/fill. regler_mfill_[row] = place 1..4, 0: none (regler_binden). setze_sofort sets mfill_w_, verlauf hands the course of the block in mfill_vl_; mlaunch_block latches
+  // the last sample of the course (the fill switch is read once per block, like a hand switch) and drops the pointer (it is good for one block).
+  float mfill_w_[5] = {};
+  const float* mfill_vl_[5] = {};
+  int8_t regler_mfill_[cypherdj::stellwerk::MAX_REGLER];
+  float mfill(int platz) const noexcept { return platz >= 1 && platz <= 4 ? mfill_w_[platz] : 0.0f; }
+  struct MLive { uint64_t kennung = 0; int param = 0; float wert = 0.0f; };   // a live base value recorded by geraet_wert_live, applied at the next block start
+  static constexpr int MLIVE_MAX = 64;
+  MLive mlive_[MLIVE_MAX];
+  int mlive_n_ = 0;
+  void mlaunch_live_anwenden(int64_t s0);                    // block start: the recorded live values go to the sinks (and are kept in the track's state)
+  void mlaunch_kit_senden(MSpur& t, int64_t s, bool live_auch);   // the kit of the held stream (and the live values, after a swap) to the sink at sample s
+  int mlaunch_spur_suchen(uint64_t kennung) const;   // machine track of the snapshot in force with this id, -1: none
+  LaunchGrund mlaunch_start(int idx, uint64_t kennung, int zelle, double ab_beat, double versatz_beats, int64_t id, bool von_cypher);
+  LaunchGrund mlaunch_stopp(int idx, uint64_t kennung, double ab_beat, int64_t id, bool von_cypher);
+  void mlaunch_spur_block(MSpur& t, const Karte& k, int64_t s0, int m);
+  void mlaunch_anwenden(MSpur& t, const Karte& k, int64_t s0);
+  void mlaunch_alle_aus(MSpur& t, int64_t s);                // a note-off for every sounding pitch at s
+  void mlaunch_ende(MSpur& t);                               // the track stops: hold released, state cleared (no events)
+  void mlaunch_pass_laden(MSpur& t, MPass& p, int64_t n);    // the lists of pass n of the held stream
+  void mlaunch_tauschen(const ArrSnapshot* neu, int64_t s);
+  void mlaunch_nach_tausch();                                // after snap_ is replaced: the machine tracks take their new index
+  void mlaunch_alles_aus(int64_t s);
+  void mlaunch_ki_stopp();
+  void mlaunch_kit(MSpur& t, int64_t s);                     // K4: the kit of the stream at the launch sample goes to the sink as base values (the live values of the earlier run are void)
+  int mlaunch_stand(LaunchStand* aus, int n, int max) const;
   void launch_spur_beenden(LSpur& t, int64_t s, bool sofort);   // K5: drop the pending launch of t, fade or end its voices
   void launch_melden(int64_t id, int status, int64_t sample, double beat);
   void launch_anwenden(LSpur& t, const Karte& k, int64_t s0);

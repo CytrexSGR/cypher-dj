@@ -87,7 +87,9 @@ export function montiereFenster(hostRoh) {
     const leiste = el('span', 'w-fenster-leiste', 'fenster-leiste');
     const f = { def, e, koerper: el('div', 'w-fenster-koerper', 'fenster-koerper'), leiste, handle: null, zu: false, x: 0, y: 0, frisch: [] };
     const zu = knopf('w-fenster-zu', 'fenster-zu', '✕', FENSTER_TEXT.zu, () => schliesse(def.id));
-    kopf.append(el('b', 'w-fenster-titel', 'fenster-titel', def.titel), el('span', 'w-fenster-unter', 'fenster-unter', def.untertitel ?? ''), leiste, ...(def.voll ? [] : [zu]));
+    const titelEl = el('b', 'w-fenster-titel', 'fenster-titel', def.titel), unterEl = el('span', 'w-fenster-unter', 'fenster-unter', def.untertitel ?? '');
+    f.titelEl = titelEl; f.unterEl = unterEl;
+    kopf.append(titelEl, unterEl, leiste, ...(def.voll ? [] : [zu]));
     e.append(kopf, f.koerper);
     if (def.voll) { flaeche.append(e); offene.set(def.id, f); f.handle = def.bauen(f.koerper, leiste, f) ?? null; return f; }
     // drag by the title bar
@@ -117,6 +119,14 @@ export function montiereFenster(hostRoh) {
     f.def.nachSchliessen?.();
     f.e.remove();
   }
+  // title and subtitle come from def.beschrifte() -> {titel, untertitel} | null at every project change: a track that moved (its letter), a renamed strip or a changed
+  // instrument must not leave the title bar of an open window stale
+  function beschrifte(f) {
+    const b = f.def.beschrifte?.();
+    if (!b) return;
+    if (b.titel !== f.titelEl.textContent) { f.titelEl.textContent = b.titel; f.e.setAttribute('aria-label', b.titel); }
+    if (b.untertitel !== f.unterEl.textContent) f.unterEl.textContent = b.untertitel;
+  }
   const schliesseAlle = () => { for (const id of [...offene.keys()]) schliesse(id); };
   const fenster = { oeffne, schliesse, schliesseAlle, offen: () => [...offene.keys()] };
 
@@ -124,6 +134,7 @@ export function montiereFenster(hostRoh) {
     if (!p || wechsel) { schliesseAlle(); return; }
     for (const [id, f] of [...offene]) {
       if (f.def.pruefe && !f.def.pruefe()) { schliesse(id); continue; }
+      beschrifte(f);
       for (const g of f.frisch) g();
       f.handle?.aktualisiere?.();
     }
@@ -181,6 +192,7 @@ export function montiereFenster(hostRoh) {
     const f = oeffne({
       id: `spur:${spurId}`, spurId, titel: `${buchstabe} · ${spur.name}`.trim(), untertitel: geraetText(spur), art: geraetSchluessel(spur.geraet) ?? String(spur.geraet?.name ?? 'instrument'),
       pruefe: () => jetztSpur() !== null,
+      beschrifte: () => { const s = jetztSpur(); return s ? { titel: `${host.kurz(host.projekt(), spurId) ?? ''} · ${s.name}`.trim(), untertitel: geraetText(s) } : null; },
       bauen: (koerper, leiste) => {
         if (kannGeraetFenster(spur)) leiste.append(knopf('w-effekt-knopf', 'fenster-fenster', GERAET_FENSTER_TEXT.knopf, GERAET_FENSTER_TEXT.titel, () => oeffneGeraetFenster(spurId, host.melde)));   // OPEN ↗: its own browser window
         const panelHost = el('div', 'w-fenster-geraet', 'fenster-geraet');
@@ -204,6 +216,7 @@ export function montiereFenster(hostRoh) {
     return oeffne({
       id: `stufe:${r.id}:hall`, titel: `${host.kurz(host.projekt(), r.id)} · ${r.name}`, untertitel: 'HALL', art: 'hall',
       pruefe: () => ret() !== null,
+      beschrifte: () => { const x = ret(); return x ? { titel: `${host.kurz(host.projekt(), x.id)} · ${x.name}`, untertitel: 'HALL' } : null; },
       bauen: (koerper, leiste, f) => {
         const frisch = stufenLeiste(leiste, r.id, 'hall');
         f.frisch.push(frisch); frisch();
@@ -219,7 +232,7 @@ export function montiereFenster(hostRoh) {
   function parameterFenster(platz, leiste, strang, insert) {
     const strangKopf = { id: strang.id, name: strang.name };
     const ins = () => strangVon(strang.id)?.inserts.find((i) => i.id === insert.id) ?? null;
-    const liste = baueStufenPopover(host.adapterCtx, strangKopf, insert, { liste: false });
+    const liste = baueStufenPopover(host.adapterCtx, strangKopf, insert);
     platz.append(liste.el); liste.aktualisiere(host.projekt());
     let zeigeStatus = () => {};
     if (insert.art === 'host' && typeof host.pluginFenster === 'function') {
@@ -243,6 +256,7 @@ export function montiereFenster(hostRoh) {
       id: `stufe:${strang.id}:${insert.id}`, titel: `${strang.name} · ${kopf}`, untertitel: insert.art === 'bk' ? 'Cypher Modular' : String(insert.art).toUpperCase(), voll,
       art: insert.art === 'bk' ? `bk:${insert.graph}` : String(insert.art),
       pruefe: () => aktuell() !== null,
+      beschrifte: () => { const i = aktuell(); return i ? { titel: `${strangVon(strang.id).name} · ${effektKachel(i).text}`, untertitel: i.art === 'bk' ? 'Cypher Modular' : String(i.art).toUpperCase() } : null; },
       bauen: (koerper, leiste, f) => {
         const frisch = stufenLeiste(leiste, strang.id, insert.id, voll);
         f.frisch.push(frisch); frisch();
@@ -259,7 +273,7 @@ export function montiereFenster(hostRoh) {
         const baueListe = () => {
           raeume(); zeigtListe = true;
           const ins = aktuell();
-          if (ins) { liste = baueStufenPopover(host.adapterCtx, strangKopf, ins, { liste: true }); platz.append(liste.el); liste.aktualisiere(host.projekt()); }
+          if (ins) { liste = baueStufenPopover(host.adapterCtx, strangKopf, ins); platz.append(liste.el); liste.aktualisiere(host.projekt()); }
         };
         const baueTafel = (i) => {
           raeume(); zeigtListe = false;
@@ -272,8 +286,15 @@ export function montiereFenster(hostRoh) {
           schalter.title = zeigtListe ? FENSTER_TEXT.panel : FENSTER_TEXT.liste;
           schalter.setAttribute('aria-pressed', String(zeigtListe));
         };
+        // the choice is remembered per graph: a window opened again (or after the stage's chain was rebuilt) shows what was shown last
+        const listeKey = `${KEY}liste:${insert.graph}`;
+        const gemerkt = () => mitListe && host.lies(listeKey, '') === '1';
         if (mitListe) {
-          schalter = knopf('w-effekt-knopf', 'fenster-liste', 'List', FENSTER_TEXT.liste, () => { if (!info) return; if (zeigtListe) baueTafel(info); else baueListe(); schalterText(); });
+          schalter = knopf('w-effekt-knopf', 'fenster-liste', 'List', FENSTER_TEXT.liste, () => {
+            if (!info) return;
+            if (zeigtListe) baueTafel(info); else baueListe();
+            schalterText(); host.merke(listeKey, zeigtListe ? '1' : '0');
+          });
           schalter.setAttribute('aria-pressed', 'false'); schalter.hidden = true;
           leiste.append(schalter);
         }
@@ -283,13 +304,17 @@ export function montiereFenster(hostRoh) {
           const g = (quelle.bekannt?.() ?? []).find((x) => x.name === insert.graph);
           const ohneDatei = mitListe && JSON.stringify(i.panel) === JSON.stringify(ersatzPanel(insert.graph, g?.regler_namen, i.regler));   // panelVon made it up
           if (ohneDatei) { baueListe(); return; }
-          baueTafel(i);
+          if (gemerkt()) baueListe(); else baueTafel(i);
           if (schalter) { schalter.hidden = false; schalterText(); }
         });
         return { aktualisiere: () => { panel?.aktualisiere?.(); liste?.aktualisiere(host.projekt()); }, zerstoere: () => { weg = true; kopfWeg?.(); panel?.zerstoere?.(); liste?.zerstoere(); } };
       },
     });
   }
+  // window focus: the stage that was opened last, while it still exists and the dock shows (controller_fokus.js asks every source)
+  let letzteStufe = null;
+  const stufeDa = () => straenge(host.projekt()).some((s) => s.inserts.some((i) => i.id === letzteStufe));
+  fokus.registriere('dock-stufe', () => (letzteStufe && (host.sichtbar?.() ?? true) && stufeDa() ? { ziel: `ins:${letzteStufe}` } : null));
   // A stage of a strip: the Hall of a return, a native insert (its floating face) or a Baukasten stage (a window). Returns the window, the face or null.
   const oeffneStufe = (strangId, teil, anker) => {   // anker: the element that was clicked (a chip, OPEN); the parameter popover floats at it
     const strang = strangVon(strangId);
@@ -300,6 +325,7 @@ export function montiereFenster(hostRoh) {
     }
     const insert = strang.inserts.find((i) => i.id === teil);
     if (!insert) return null;
+    if (host.schalter.stufenFokus) { letzteStufe = teil; fokus.melde({ ziel: `ins:${teil}` }, 'dock-stufe'); }   // the controller follows the stage in front
     if (FACE_ARTEN.includes(insert.art)) return host.insertFaceOeffnen?.(strang, insert) ?? null;
     if (PARAMETER_ARTEN.includes(insert.art) && typeof host.stufenPopover === 'function') return host.stufenPopover(strang, insert, anker) ?? null;   // PRODUCTION: the parameter popover at the chip
     return stufenFenster(strang, insert);

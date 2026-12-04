@@ -79,3 +79,21 @@ test('Anzeige: Send in dB, aus als −∞, Hall-Werte vorläufig in Prozent', ()
   assert.equal(formatiere('ret/1/hall/an', 0), '');
   assert.equal(formatiere('ret/1/mute', 1), 'MUTE');
 });
+
+// Container core K6: the returns go to 8 (MAX_RETURNS) and ZIELE already lists send/5..8 and ret/5..8; the control kind and the default must follow.
+test('returns and sends 5..8: control kind, default and range like 1..4', () => {
+  for (const r of [5, 6, 7, 8]) {
+    const pfade = ['spur/3/send/' + r, 'grp/2/send/' + r, ...['fader', 'pan', 'mute', 'solo'].map((f) => `ret/${r}/${f}`), ...HALL.map((f) => `ret/${r}/hall/${f}`)];
+    for (const p of pfade) {
+      assert.ok(ZIELE.has(p), `${p} is a target`);
+      assert.notEqual(art(p), null, `${p}: no control kind`);
+      const v = REGLER.get(p);
+      assert.ok(Math.abs(vorgabe(p) - v.vorgabe) < 1e-6, `${p}: default ${vorgabe(p)} instead of ${v.vorgabe}`);
+      assert.ok(Math.abs(wertAusMidi(p, 1) - v.max) < 1e-4, `${p}: top`);
+    }
+    assert.equal(art(`spur/3/send/${r}`), 'send');
+    assert.equal(art(`ret/${r}/fader`), 'spur_fader');
+    assert.equal(art(`ret/${r}/hall/decay`), 'hall');
+  }
+  for (const p of ['spur/1/send/9', 'ret/9/fader', 'ret/0/hall/an']) assert.equal(art(p), null, p);
+});

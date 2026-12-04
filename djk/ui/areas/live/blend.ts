@@ -16,6 +16,8 @@ import type { ProjZugang } from '../proj/area.ts';
 import { fahreRampe, type RampeEnde } from './ramp.ts';
 import { LEEREN_TAKTE, type LeerenOptionen } from './leeren.ts';
 
+export const GRIFF_RUHE_MS = 400;                                                  // a knob gesture ends when no new value came for this long
+const LOG_PAUSE_MS = 60_000;                                                    // one refusal line per stem, reason and minute
 const STEM_NAME: Record<Stem, string> = { drums: 'Drums', bass: 'Bass', other: 'Other', vocals: 'Vocals', guitar: 'Guitar', piano: 'Piano' };
 export interface BlendStand {
   zustand: 'rampe' | 'fertig' | 'abgebrochen' | 'fehler'; stem: Stem; wert: number; takte: number; ende?: RampeEnde;
@@ -28,6 +30,8 @@ export class ModulBlend {
   private readonly o: LeerenOptionen;
   private readonly zustand: Partial<Record<Slot, Partial<Record<Stem, BlendStand>>>> = {};
   private readonly laufend = new Map<string, Promise<void>>();
+  private readonly griffe = new Map<string, { timer: ReturnType<typeof setTimeout>; wert: number; slug: string; top: string; kindId: string }>();
+  private readonly geloggt = new Map<string, number>();
   constructor(ctx: BereichKontext, zugang: ProjZugang, o: LeerenOptionen = {}) { this.ctx = ctx; this.zugang = zugang; this.o = o; }
 
   stand(): Record<string, unknown> { return JSON.parse(JSON.stringify(this.zustand)) as Record<string, unknown>; }
@@ -89,23 +93,96 @@ export class ModulBlend {
     }, () => undefined);
   }
 
+  private gleich(slug: string, slot: Slot, top: string): Projekt | null {
+    const o = this.zugang.offen();
+    return o && o.slug === slug && modulAmPlatz(o.projekt, slot) === top ? o.projekt : null;
+  }
+
+  private zeilenZurueck(p: Projekt | null, kindId: string): void {
+    const pf = p ? blendPfad(p, kindId) : null;
+    if (pf) { this.schreibeZeile(pf.original.nr, pf.original.fader_db); this.schreibeZeile(pf.neu.nr, pf.neu.fader_db); }
+  }
+
+  /** The commit part: the blend value into the model as one undo step ("Blend Drums module A"); answers the new revision. */
+  private async schreibeModell(p: Projekt, slot: Slot, stem: Stem, kindId: string, nach: number, quelle: 'andreas' | 'cypher'): Promise<number> {
+    const neu = fuehreListeAus(p, [{ befehl: 'blend_setzen', gruppe_id: kindId, wert: nach }], { quelle }).projekt;
+    const meta = { quelle, label: `Blend ${STEM_NAME[stem]} module ${slot}` };
+    const w = aendereStand(this.zugang.offen()!.verlauf, p, neu, meta, this.zugang.haken());
+    if (w.eintrag !== null) await this.zugang.uebernimm(w, meta);
+    return this.zugang.offen()?.projekt.rev ?? w.projekt.rev;
+  }
+
+  /**
+   * A step of a knob gesture (learned CC on modul/<X>/blend/<stem>, source andreas): the two fader rows follow every value; after GRIFF_RUHE_MS without
+   * a new value of this stem the end value goes into the model once (one undo step per gesture) and the event {a:'modul', f:{blend}} is published.
+   * Answers true when the step was taken, false when refused; a refusal is logged as modul_blend_griff_abgelehnt (once per stem, reason and minute), never thrown. A running ramp of the stem wins.
+   */
+  greife(slot: Slot, stem: Stem, wert: number): boolean {
+    const key = `${slot}/${stem}`;
+    const ab = (grund: string): false => { this.logEinmal(key, grund, { slot, stem }); return false; };
+    try {
+      const o = this.zugang.offen();
+      if (!o || !o.projekt.live) return ab('kein_liveprojekt');
+      const top = modulAmPlatz(o.projekt, slot);
+      if (top === undefined) return ab('slot_leer');
+      const kind = o.projekt.gruppen.find((g) => g.ausgang?.id === top && g.name === STEM_NAME[stem]);
+      if (!kind || !blendPfad(o.projekt, kind.id)) return ab('kein_neuer_pfad');
+      if (this.laufend.has(key)) return ab('rampe_laeuft');
+      this.bewegeZeilen(o.projekt, kind.id, wert);
+      const alt = this.griffe.get(key);
+      if (alt) clearTimeout(alt.timer);
+      const timer = setTimeout(() => this.griffEnde(slot, stem), GRIFF_RUHE_MS);
+      this.griffe.set(key, { timer, wert, slug: o.slug, top, kindId: kind.id });
+      return true;
+    } catch (e) {
+      this.ctx.log({ typ: 'modul_blend_griff_abgelehnt', slot, stem, grund: 'intern', text: (e as Error)?.message ?? String(e) });
+      return false;
+    }
+  }
+
+  private griffEnde(slot: Slot, stem: Stem): void {
+    const key = `${slot}/${stem}`;
+    const g = this.griffe.get(key);
+    if (!g) return;
+    this.griffe.delete(key);
+    if (this.laufend.has(key)) return;                                               // a ramp that started meanwhile wins
+    const p = this.gleich(g.slug, slot, g.top);
+    if (!p) return this.logEinmal(key, 'projekt_gewechselt', { slot, stem });
+    const lauf = (async (): Promise<void> => {
+      try {
+        const rev = await this.schreibeModell(p, slot, stem, g.kindId, g.wert, 'andreas');
+        this.setze(slot, stem, { zustand: 'fertig', stem, wert: g.wert, takte: 0, rev });
+      } catch (e) {
+        this.zeilenZurueck(this.gleich(g.slug, slot, g.top), g.kindId);
+        const fehler = e instanceof ProjFehler ? e.fehler : (e as { grund?: string }).grund ?? 'intern';
+        this.ctx.log({ typ: 'modul_blend_fehler', slot, stem, fehler: (e as Error).message });
+        this.setze(slot, stem, { zustand: 'fehler', stem, wert: g.wert, takte: 0, grund: fehler, text: (e as Error).message });
+      }
+    })().finally(() => this.laufend.delete(key));
+    this.laufend.set(key, lauf);
+  }
+
+  private logEinmal(key: string, grund: string, z: Record<string, unknown>): void {
+    const k = `${key}/${grund}`, jetzt = Date.now(), zuletzt = this.geloggt.get(k);
+    if (zuletzt !== undefined && jetzt - zuletzt < LOG_PAUSE_MS) return;
+    this.geloggt.set(k, jetzt);
+    this.ctx.log({ typ: 'modul_blend_griff_abgelehnt', ...z, grund });
+  }
+
+  /** Moves the two track fader rows of the stem group to blend `b` (nothing when the group has no new path any more). */
+  private bewegeZeilen(p: Projekt | null, kindId: string, b: number): void {
+    const pf = p ? blendPfad(p, kindId) : null;
+    if (!p || !pf) return;
+    const f = blendFader(b, p.gruppen.find((g) => g.id === kindId)?.neu_trim_db ?? 0);
+    this.schreibeZeile(pf.original.nr, f.original);
+    this.schreibeZeile(pf.neu.nr, f.neu);
+  }
+
   private async lauf(slot: Slot, stem: Stem, slug: string, top: string, kindId: string, von: number, nach: number, takte: number,
     quelle: 'andreas' | 'cypher'): Promise<void> {
-    const gleich = (): Projekt | null => {
-      const o = this.zugang.offen();
-      return o && o.slug === slug && modulAmPlatz(o.projekt, slot) === top ? o.projekt : null;
-    };
-    const zeilen = (b: number): void => {
-      const p = gleich(), pf = p ? blendPfad(p, kindId) : null;
-      if (!pf) return;
-      const f = blendFader(b, p!.gruppen.find((g) => g.id === kindId)?.neu_trim_db ?? 0);
-      this.schreibeZeile(pf.original.nr, f.original);
-      this.schreibeZeile(pf.neu.nr, f.neu);
-    };
-    const zurueck = (): void => {                                                  // the rows go back to what the model says
-      const p = gleich(), pf = p ? blendPfad(p, kindId) : null;
-      if (pf) { this.schreibeZeile(pf.original.nr, pf.original.fader_db); this.schreibeZeile(pf.neu.nr, pf.neu.fader_db); }
-    };
+    const gleich = (): Projekt | null => this.gleich(slug, slot, top);
+    const zeilen = (b: number): void => this.bewegeZeilen(gleich(), kindId, b);
+    const zurueck = (): void => this.zeilenZurueck(gleich(), kindId);              // the rows go back to what the model says
     if (takte > 0) this.setze(slot, stem, { zustand: 'rampe', stem, wert: nach, takte });
     const proTakt = takteProLive(gleich()?.taktart);                                // beats per bar of the project at the start of the ramp (4 in 4/4)
     try {
@@ -119,13 +196,10 @@ export class ModulBlend {
           return this.setze(slot, stem, { zustand: 'abgebrochen', stem, wert: nach, takte, ende, grund: ki ? 'ki_gestoppt' : 'projekt_gewechselt' });
         }
       }
-      const o = this.zugang.offen(), p = gleich();
-      if (!o || !p) return this.setze(slot, stem, { zustand: 'abgebrochen', stem, wert: nach, takte, ...(ende ? { ende } : {}), grund: 'projekt_gewechselt' });
-      const neu = fuehreListeAus(p, [{ befehl: 'blend_setzen', gruppe_id: kindId, wert: nach }], { quelle }).projekt;
-      const meta = { quelle, label: `Blend ${STEM_NAME[stem]} module ${slot}` };
-      const w = aendereStand(o.verlauf, p, neu, meta, this.zugang.haken());
-      if (w.eintrag !== null) await this.zugang.uebernimm(w, meta);
-      this.setze(slot, stem, { zustand: 'fertig', stem, wert: nach, takte, ...(ende ? { ende } : {}), rev: this.zugang.offen()?.projekt.rev ?? w.projekt.rev });
+      const p = gleich();
+      if (!p) return this.setze(slot, stem, { zustand: 'abgebrochen', stem, wert: nach, takte, ...(ende ? { ende } : {}), grund: 'projekt_gewechselt' });
+      const rev = await this.schreibeModell(p, slot, stem, kindId, nach, quelle);
+      this.setze(slot, stem, { zustand: 'fertig', stem, wert: nach, takte, ...(ende ? { ende } : {}), rev });
     } catch (e) {
       zurueck();
       const fehler = e instanceof ProjFehler ? e.fehler : (e as { grund?: string }).grund ?? 'intern';

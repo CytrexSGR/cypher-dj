@@ -28,6 +28,8 @@ export const FACE_ARTEN = [
   'mb',
 ];
 
+/** The second title line of a stage face: the strip and the place of the stage in its chain. */
+const ortText = (strang, insertId) => `${strang.name} · stage ${strang.inserts.findIndex((i) => i.id === insertId) + 1}`;
 const finde = (ctx, strangId, insertId) => {
   const strang = straenge(ctx.st.projekt).find((t) => t.id === strangId);
   const insert = strang?.inserts.find((i) => i.id === insertId) ?? null;
@@ -237,10 +239,9 @@ export function bindeInsertFace(ctx, grStand, pegelStand = () => ({})) {
     if (insert.art === 'eq') return oeffneEq(strang, insert);
     const geraet = faceGeraet(insert.art);
     const quelle = geraet ? insertQuelleGeraet(ctx, strang, insert, geraet.liste, geraet.tabelle, grStand, pegelStand) : insertQuelleKomp(ctx, strang, insert, grStand, pegelStand);
-    const pos = strang.inserts.findIndex((i) => i.id === insert.id);
     let bau = null;
     const f = oeffneFace({
-      id: `face:${insert.id}`, titel: geraet?.titel ?? 'COMPRESSOR', untertitel: `${strang.name} · stage ${pos + 1}`, akzent: geraet?.akzent ?? 'orange', an: quelle.an, einbetten: ctx.faceEinbettung ?? null,
+      id: `face:${insert.id}`, titel: geraet?.titel ?? 'COMPRESSOR', untertitel: ortText(strang, insert.id), akzent: geraet?.akzent ?? 'orange', an: quelle.an, einbetten: ctx.faceEinbettung ?? null,
       bauen: (inhalt, steuer) => { kopfKnoepfe(ctx, steuer, strang.id, insert.id, () => schliesseFace()); bau = geraet ? geraet.bauen(inhalt, quelle) : baueKompFace(inhalt, quelle); return bau; },
       live: geraet && !['lim', 'saett', 'trans', 'mb'].includes(insert.art) ? undefined : (zeit) => bau?.live(zeit) ?? false,   // the frame loop runs while this face is open and nowhere else; a face without a live value has none
     });
@@ -250,9 +251,8 @@ export function bindeInsertFace(ctx, grStand, pegelStand = () => ({})) {
   const oeffneEq = (strang, insert) => {
     let bau = null;
     const quelle = insertQuelleEq(ctx, strang, insert, { band: 1 }, grStand);
-    const pos = strang.inserts.findIndex((i) => i.id === insert.id);
     const f = oeffneFace({
-      id: `face:${insert.id}`, titel: 'EQ', untertitel: `${strang.name} · stage ${pos + 1}`, akzent: 'orange', an: quelle.an, einbetten: ctx.faceEinbettung ?? null,
+      id: `face:${insert.id}`, titel: 'EQ', untertitel: ortText(strang, insert.id), akzent: 'orange', an: quelle.an, einbetten: ctx.faceEinbettung ?? null,
       bauen: (inhalt, steuer) => {
         const key = kopfKnoepfe(ctx, steuer, strang.id, insert.id, () => schliesseFace());
         quelle.beiLinear = (an) => keyLinear(key, an);
@@ -267,8 +267,9 @@ export function bindeInsertFace(ctx, grStand, pegelStand = () => ({})) {
   ctx.beimProjekt.push((p) => {
     const o = offenesFace();
     if (!o || !aktuell || o.id !== `face:${aktuell.insertId}`) return;
-    const { insert } = p ? finde(ctx, aktuell.strangId, aktuell.insertId) : { insert: null };
+    const { strang, insert } = p ? finde(ctx, aktuell.strangId, aktuell.insertId) : { strang: null, insert: null };
     if (!insert) { schliesseFace(); aktuell = null; return; }
+    aktuell.face.beschrifte(ortText(strang, aktuell.insertId));   // a move earlier or later (or a rename of the strip) changes the second line
     aktuell.face.aktualisiere();
   });
   ctx.faceVerfuegbar = (spur) => (spur?.inserts ?? []).some((i) => FACE_ARTEN.includes(i.art));

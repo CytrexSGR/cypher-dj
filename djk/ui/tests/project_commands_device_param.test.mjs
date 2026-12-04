@@ -148,10 +148,10 @@ test('refusals: spur_unbekannt, geraet_falsch (RB-338), argument_ungueltig, argu
   assert.equal(kein.hinweise, undefined);
 });
 
-// ARR_BK_MAX = MAX_BK_SPUREN = BK_LIVE_SLOTS = 16: every bk track has override rows
+// ARR_BK_MAX = MAX_BK_SPUREN = BK_LIVE_SLOTS = 32: every bk track has override rows
 const sechzehn = () => { const p = specProjekt(); p.spuren = Array.from({ length: MAX_BK_SPUREN }, (_, i) => spur(`t${i + 1}`, i + 1, bk())); return p; };
 
-test('tracks 1..16: bkSlot counts on, bkLive is true for all, geraet_param_setzen stays light (row spur/<slot>/bk/<k>, no rebuild)', () => {
+test('tracks 1..32: bkSlot counts on, bkLive is true for all, geraet_param_setzen stays light (row spur/<slot>/bk/<k>, no rebuild)', () => {
   const p = sechzehn();
   assert.equal(BK_LIVE_SLOTS, MAX_BK_SPUREN);
   for (let i = 1; i <= MAX_BK_SPUREN; i += 1) {
@@ -159,7 +159,7 @@ test('tracks 1..16: bkSlot counts on, bkLive is true for all, geraet_param_setze
     assert.equal(bkLive(p, `t${i}`), true, `live t${i}`);
   }
   assert.equal(bkLive(p, 'nix'), false);
-  for (const i of [9, 12, 16]) {
+  for (const i of [9, 16, 17, 32]) {
     const r = fuehreListeAus(p, [setze(`t${i}`, 'k5', 0.8)]);
     assert.equal(r.betrifft_wiedergabe, false, `t${i}: no rebuild`);
     assert.deepEqual(r.regler_aenderungen, [{ pfad: `spur/${i}/bk/5`, wert: 0.8 }], `t${i}: the row`);

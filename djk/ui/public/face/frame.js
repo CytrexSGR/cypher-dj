@@ -15,7 +15,8 @@ export function schliesseFace(wurzel = globalThis.document) { offene.get(wurzel)
 /** Opens the face `id` and returns {el, schliesse(), aktualisiere()}; null when the same id was open (it is closed now). Another face that is open closes first.
  *  bauen(inhalt, steuer) builds the face into `inhalt` and may put header controls into `steuer`; it returns {aktualisiere(), zerstoere?()}.
  *  live(jetzt) -> boolean runs once per frame while the face is open (only when given) and says whether something changed; the builder redraws inside it.
- *  an: {get(), set(b)} gives the header an ON/OFF button. untertitel (extra): a second line of the title bar, e.g. the strip.
+ *  an: {get(), set(b)} gives the header an ON/OFF button. untertitel (extra): a second line of the title bar, e.g. the strip; the returned beschrifte(text) replaces it
+ *  while the face is open (a stage that moved in its chain).
  *  einbetten (an element): the face is drawn INTO that element as a plain block (class p-face-eingebettet), not as the floating overlay: no close button, no Esc
  *  (the stage and strip windows, which are the face). The builder, the ON/OFF button and the frame loop are the same. */
 export function oeffneFace({ id, titel, untertitel = '', akzent, an, bauen, live, wurzel = globalThis.document, takt = STANDARD_TAKT, einbetten = null }) {
@@ -33,7 +34,8 @@ export function oeffneFace({ id, titel, untertitel = '', akzent, an, bauen, live
   const kopf = mk('div', 'p-face-kopf');
   const name = mk('b', 'p-face-titel', titel);
   kopf.append(name);
-  if (untertitel) kopf.append(mk('span', 'p-face-ort', untertitel));
+  const ort = untertitel ? mk('span', 'p-face-ort', untertitel) : null;
+  if (ort) kopf.append(ort);
   const steuer = mk('span', 'p-face-steuer');
   let anKnopf = null;
   if (an) {
@@ -72,9 +74,14 @@ export function oeffneFace({ id, titel, untertitel = '', akzent, an, bauen, live
     if (offene.get(wurzel)?.el === el) offene.delete(wurzel);
   };
   const aktualisiere = () => { if (!offen) return; zeigeAn(); baustein?.aktualisiere?.(); };
+  const beschrifte = (text) => {
+    if (!offen || !ort || ort.textContent === text) return;
+    ort.textContent = text;
+    el.setAttribute('aria-label', `${titel} ${text}`);
+  };
   zu.addEventListener('click', schliesse);
   if (!einbetten) wurzel.addEventListener('keydown', taste, true);
-  const o = { id, el, schliesse, aktualisiere };
+  const o = { id, el, schliesse, aktualisiere, beschrifte };
   offene.set(wurzel, o);
   (einbetten ?? wurzel.body ?? globalThis.document.body).append(el);
   try { baustein = bauen(inhalt, steuer); } catch (e) { schliesse(); throw e; }

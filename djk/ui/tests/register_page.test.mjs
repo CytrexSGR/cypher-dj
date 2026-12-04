@@ -424,3 +424,29 @@ test('geraeteZeilen: two ports of one device are one row with the note "2 ports"
   assert.equal(z[0].port, 'Midi-Bridge:Launchpad Mini MK3: LPMiniMK3 MI (capture)', 'ADD takes the plain MIDI port, not the DAW one');
   assert.match(z[0].hinweis, /LPMiniMK3 DA .*LPMiniMK3 MI/);
 });
+
+test('module blend targets: modul/<X> is "Module <X>", the label is "Blend <stem>", the LIVE view lists the module', async () => {
+  const { modulVon, zielLabel, zielZeilen, modulZaehler, SICHTEN } = await import('../public/register_view.js');
+  assert.deepEqual(modulVon('modul/B/blend/bass'), { id: 'modul/B', name: 'Module B' });
+  assert.equal(zielLabel('modul/B/blend/bass'), 'Blend bass');
+  assert.equal(zielLabel('modul/A/blend/drums'), 'Blend drums');
+  assert.ok(SICHTEN.find((x) => x.id === 'live').module.includes('modul/'), 'the LIVE view lists modules');
+  assert.ok(!SICHTEN.find((x) => x.id === 'dj').module.includes('modul/'));
+  const ziele = ['A', 'B'].flatMap((x) => ['drums', 'bass'].map((s) => ({ pfad: `modul/${x}/blend/${s}`, art: 'regler' })));
+  const zeilen = zielZeilen(ziele, {}, { sicht: 'live' });
+  assert.deepEqual(zeilen.map((z) => `${z.modul}: ${z.label}`), ['Module A: Blend drums', 'Module A: Blend bass', 'Module B: Blend drums', 'Module B: Blend bass']);
+  assert.deepEqual(modulZaehler(ziele, {}, { sicht: 'live' }).map((m) => m.name), ['Module A', 'Module B']);
+  assert.equal(zielZeilen(ziele, {}, { sicht: 'dj' }).length, 0);
+});
+
+test('rack macros: modulVon names the rack module, zielLabel says Macro n or the given name, the PRODUCTION view lists module rack/3', async () => {
+  const { modulVon, zielLabel, SICHTEN, modulZaehler } = await import('../public/register_view.js');
+  assert.deepEqual(modulVon('rack/3/m2'), { id: 'rack/3', name: 'Rack 3' });
+  assert.equal(zielLabel('rack/3/m2'), 'Macro 2');
+  assert.equal(zielLabel('rack/3/m2', 'Cutoff (Lead)'), 'Cutoff (Lead)');
+  const modulId = modulVon('rack/3/m2').id;
+  const sicht = SICHTEN.find((x) => x.id === 'production');
+  assert.ok(sicht.module.some((m) => (m.endsWith('/') ? modulId.startsWith(m) : modulId === m)), 'production lists rack/3');
+  const z = modulZaehler([{ pfad: 'rack/3/m1', art: 'regler' }, { pfad: 'rack/3/m2', art: 'regler' }], { zuordnungen: [] }, { sicht: 'production' });
+  assert.deepEqual(z.map((x) => [x.id, x.name]), [['rack/3', 'Rack 3']]);
+});

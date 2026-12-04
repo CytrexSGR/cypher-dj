@@ -2,6 +2,19 @@
 import path from 'node:path';
 import { type Json, instrumenteLaden, http, deck, ab, type Werkzeug } from './hand_core.ts';
 
+// The poll loop of the tool `vorbereiten`, shared with `weiter` (hand_weiter.ts): POST, then GET every 2 s up to 150 s.
+export async function vorbereitenWarten(mid: string): Promise<{ code: number; j: Json }> {
+  const r = await http('POST', '/mediathek/vorbereiten', { material_id: mid });
+  if (r.code !== 202) return r;
+  const t0 = Date.now();
+  for (;;) {
+    await new Promise((ok) => setTimeout(ok, 2000));
+    const s = await http('GET', `/mediathek/vorbereiten?material_id=${mid}`);
+    // HTTP >= 400: sofort zurück (antwort() macht daraus den Werkzeugfehler); nach 150 s das Statusobjekt, kein Fehler
+    if (s.code >= 400 || s.j.status !== 'laeuft' || Date.now() - t0 > 150000) return s;
+  }
+}
+
 export const WERKZEUGE_BIBLIOTHEK: Werkzeug[] = [
   { name: 'bibliothek', description: 'Search the whole media library (tracks only): text (title, artist, mix), camelot key, bpm range "124-130", genre. Each hit: material_id, title, artist, bpm, key, genre, length, pfad_da (file reachable), im_bestand (ready to load). Not ready: use vorbereiten.',
     inputSchema: { type: 'object', properties: { text: { type: 'string' }, camelot: { type: 'string' }, bpm: { type: 'string', pattern: '^\\d+-\\d+$' }, genre: { type: 'string' }, max: { type: 'integer', minimum: 1, maximum: 200 } } },
@@ -39,17 +52,7 @@ export const WERKZEUGE_BIBLIOTHEK: Werkzeug[] = [
     lauf: () => http('GET', '/klaenge/karte') },
   { name: 'vorbereiten', description: 'Run one library track through the workshop (analysis + render at 128 BPM, about a minute) so it can be loaded on a deck. Waits up to 150 s and returns the final status (neu, vorhanden, fehler) or laeuft if still running.',
     inputSchema: { type: 'object', required: ['material_id'], properties: { material_id: { type: 'string', pattern: '^[0-9a-f]{16}$' } } },
-    lauf: async (p) => {
-      const r = await http('POST', '/mediathek/vorbereiten', { material_id: p.material_id });
-      if (r.code !== 202) return r;
-      const t0 = Date.now();
-      for (;;) {
-        await new Promise((ok) => setTimeout(ok, 2000));
-        const s = await http('GET', `/mediathek/vorbereiten?material_id=${p.material_id}`);
-        // HTTP >= 400: sofort zurück (antwort() macht daraus den Werkzeugfehler); nach 150 s das Statusobjekt, kein Fehler
-        if (s.code >= 400 || s.j.status !== 'laeuft' || Date.now() - t0 > 150000) return s;
-      }
-    } },
+    lauf: (p) => vorbereitenWarten(String(p.material_id)) },
   { name: 'sets', description: 'List the prepared sets (free collections of tracks for a planned DJ set): slug, name, number of items.',
     inputSchema: { type: 'object', properties: {} }, lauf: () => http('GET', '/sammlungen?art=set') },
   { name: 'set_zeige', description: 'Show one set: every item with title, artist, bpm, key, genre, length, status (ready = loadable via laden with laden_mid, prepare, missing, wartet, laeuft, fehler) and a summary (total length, bpm range, keys, genres, status counts).',

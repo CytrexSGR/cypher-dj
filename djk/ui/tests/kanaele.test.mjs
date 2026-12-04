@@ -41,9 +41,9 @@ test('fxIndex follows the F1 order', () => {
   assert.equal(fxIndex('erz/1'), null);
 });
 
-test('fxReiter lists MASTER, A, B, C, D, SENDS, BUS in this order and no stream tab', () => {
-  assert.deepEqual(fxReiter().map((r) => r.text), ['MASTER', 'A', 'B', 'C', 'D', 'SENDS', 'BUS']);
-  assert.deepEqual(fxReiter().map((r) => r.id), ['master', 'deck/1', 'deck/2', 'pad/1', 'pad/2', 'sends', 'bus']);
+test('fxReiter lists the containers A, B, C, D in this order, no master, send, bus or stream entry', () => {
+  assert.deepEqual(fxReiter().map((r) => r.text), ['A', 'B', 'C', 'D']);
+  assert.deepEqual(fxReiter().map((r) => r.id), ['deck/1', 'deck/2', 'pad/1', 'pad/2']);
 });
 
 test('ALIAS_SUFFIXE equals pult.js pultAliasSuffixe', () => {

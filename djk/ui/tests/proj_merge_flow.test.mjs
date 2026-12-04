@@ -57,7 +57,7 @@ test('Merge: ein Render der Menge, Regler-Datei, neue Spur mit dem Render als Qu
   const stumm = (id) => p.spuren.find((s) => s.id === id).mute;
   assert.deepEqual([stumm('s1'), stumm('s2'), stumm('s3'), stumm('s4'), stumm(r.body.spur_id)], [true, true, false, false, false],
     'Quellen stumm, s3, s4 und die neue Spur nicht');
-  assert.equal(await warteBis(() => spur(a, r.body.spur_id).clips[0].dekodiert === 'fertig', 10000), true, 'der Dekodier-Cache nimmt die WAV an');
+  assert.equal(await warteBis(() => spur(a, r.body.spur_id).clips[0].dekodiert === 'fertig', 30000), true, 'der Dekodier-Cache nimmt die WAV an');
   assert.equal(a.protokoll.uebernommen.length, 1, 'ein uebernimm');
   assert.equal(a.protokoll.log.at(-1).typ, 'proj_zusammenfuehren');
   assert.equal(a.protokoll.log.at(-1).regler_quelle, 'projekt', 'der Merge-Render rechnet ohne Kern-Zustand (Fund 9)');
@@ -151,7 +151,12 @@ test('Merge: Gründe vor dem Render (merge_freeze_noetig, merge_gruppen, merge_t
 // ---- Task 3: Fehlerfälle, Riegel, Abbruch, Neustart (D10 bis D13). Jede Zeile der Tabelle hat ihre Negativ-Kontrolle. ----------------------------------
 
 const SCHLAF = (ms) => ({ RENDER_ATTRAPPE_SCHLAF_MS: String(ms) });
-const warte = (ms) => new Promise((ok) => setTimeout(ok, ms));
+// A render that is held open until the test lets it go (RENDER_ATTRAPPE_HALT): no fixed time decides whether the render still runs when the test acts.
+let haltNr = 0;
+const halt = (a) => { const datei = path.join(a.tmp, `halt-${++haltNr}`); return { env: { RENDER_ATTRAPPE_HALT: datei }, weiter: () => fs.writeFileSync(datei, '') }; };
+// the render double logs its call at its start: wait until `n` calls are there (the run is alive and held)
+const rendertLaeuft = async (a, n = 1) => assert.equal(await warteBis(() => renderAufrufe(a).length >= n, 30000), true, 'the render is running');
+const lauftAusgabe = async (a) => assert.equal(await warteBis(() => a.ausgabe.zustand().lauf !== null, 30000), true, 'the run holds the lock');
 const arr = (a, status) => { a.zustand.kernStatus = status; a.arrMeldung(); };
 const lebende = (a) => { try { return execFileSync('pgrep', ['-f', a.tmp], { encoding: 'utf8' }).trim().split('\n').filter(Boolean); } catch { return []; } };
 // zwei weitere Audio-Spuren s4, s5 mit dekodiertem Kick-Clip (Katalog: sha a…), von der Quelle wählbar
@@ -159,7 +164,7 @@ async function mitPaar(a, quelle = 'andreas') {
   await a.aendern([{ befehl: 'spur_neu', art: 'audio', name: 'Pad' }, { befehl: 'spur_neu', art: 'audio', name: 'Perc' },
     { befehl: 'clip_neu', spur_id: 's4', art: 'audio', start_beat: 0, laenge_beats: 1, sha256: 'a'.repeat(64) },
     { befehl: 'clip_neu', spur_id: 's5', art: 'audio', start_beat: 0, laenge_beats: 1, sha256: 'a'.repeat(64) }], 'Paar', quelle);
-  assert.equal(await warteBis(() => ['s4', 's5'].every((id) => spur(a, id).clips[0].dekodiert === 'fertig'), 10000), true, 'Paar dekodiert');
+  assert.equal(await warteBis(() => ['s4', 's5'].every((id) => spur(a, id).clips[0].dekodiert === 'fertig'), 30000), true, 'Paar dekodiert');
 }
 const S12 = { spur_ids: ['s1', 's2'], von_beat: 0, bis_beat: 4 };
 const S45 = { spur_ids: ['s4', 's5'], von_beat: 0, bis_beat: 1 };
@@ -180,10 +185,12 @@ test('Merge T3-1: Transport läuft beim Start → transport_laeuft (kein Render,
 test('Merge T3-2: Freeze, Export, Lautheit laufen → beschaeftigt mit der Art im Text; nach dem Ende läuft der Merge', async (t) => {
   const a = await aufbau(t, { tempo: 120 });
   const neben = async (starte, text) => {
-    const lauf = mitUmgebung({ ...MISCHUNG(a), ...SCHLAF(300) }, () => ruf(starte));
-    await warte(150);
+    const h = halt(a), n0 = renderAufrufe(a).length;
+    const lauf = mitUmgebung({ ...MISCHUNG(a), ...h.env }, () => ruf(starte));
+    await rendertLaeuft(a, n0 + 1);
     const r = await merge(a, S12);
     assert.deepEqual([r.code, r.body.fehler, r.body.text], [409, 'beschaeftigt', text]);
+    h.weiter();
     assert.equal((await lauf).code, 200);
   };
   await neben(() => a.ausgabe.exportiere({ von_beat: 0, bis_beat: 4 }), 'an export is running');
@@ -191,7 +198,7 @@ test('Merge T3-2: Freeze, Export, Lautheit laufen → beschaeftigt mit der Art i
   // Freeze: das Kern-Doppel hängt, der Freeze belegt den Lauf, bis der Server schließt
   const b = await aufbau(t, { tempo: 120, kern: { art: 'haengt' } });
   const freeze = ruf(() => b.ausgabe.freeze({ spur_id: 's3', an: true }));
-  await warte(150);
+  await lauftAusgabe(b);
   const f = await merge(b, S12);
   assert.deepEqual([f.code, f.body.fehler, f.body.text], [409, 'beschaeftigt', 'a freeze is running']);
   b.ausgabe.schliesse(); await freeze;
@@ -202,11 +209,13 @@ test('Merge T3-2: Freeze, Export, Lautheit laufen → beschaeftigt mit der Art i
 test('Merge T3-3: zweiter Merge während des ersten → beschaeftigt, der erste endet mit rev+1; danach läuft ein dritter (der Riegel hängt nicht)', async (t) => {
   const a = await aufbau(t, { tempo: 120 }); await mitPaar(a);
   const rev0 = a.projekt().rev;
-  const erster = merge(a, S12, SCHLAF(300));
-  await warte(150);
+  const h = halt(a);
+  const erster = merge(a, S12, h.env);
+  await rendertLaeuft(a);
   assert.deepEqual(a.s.aktuell().j.ausgabe_lauf, { art: 'merge' });
   const zweiter = await merge(a, S45);
   assert.deepEqual([zweiter.code, zweiter.body.fehler, zweiter.body.text], [409, 'beschaeftigt', 'a merge is running']);
+  h.weiter();
   const e = await erster;
   assert.deepEqual([e.code, e.body.rev], [200, rev0 + 1]);
   const dritter = await merge(a, S45);
@@ -266,15 +275,17 @@ test('Merge T3-8: Stop Cypher MITTEN im Render → ki_gestoppt, WAV und merge/ w
   const a = await aufbau(t, { tempo: 120 }); await mitPaar(a, 'cypher');
   a.zustand.quelle = 'cypher';
   const rev0 = a.projekt().rev;
-  const lauf = merge(a, S45, SCHLAF(300));
-  await warte(150); a.zustand.ki = true;
+  const h = halt(a);
+  const lauf = merge(a, S45, h.env);
+  await rendertLaeuft(a); a.zustand.ki = true; h.weiter();
   const r = await lauf;
   assert.deepEqual([r.code, r.body.fehler], [409, 'ki_gestoppt']);
   assert.ok(!fs.existsSync(mergeOrdner(a)), 'merge/ weg'); assert.equal(a.projekt().rev, rev0);
   const b = await aufbau(t, { tempo: 120 }); await mitPaar(b, 'cypher');
   const rev1 = b.projekt().rev;
-  const l2 = merge(b, S45, SCHLAF(300));
-  await warte(150); b.zustand.ki = true;
+  const h2 = halt(b);
+  const l2 = merge(b, S45, h2.env);
+  await rendertLaeuft(b); b.zustand.ki = true; h2.weiter();
   const r2 = await l2;
   assert.deepEqual([r2.code, r2.body.rev], [200, rev1 + 1], 'Negativ-Kontrolle: Quelle Andreas, ki gesetzt');
 });
@@ -297,15 +308,17 @@ test('Merge T3-9: all tracks used → merge_keine_spur_frei at the start; one tr
 test('Merge T3-10: Platz geht im Render verloren → merge_keine_spur_frei, WAV weg; bleibt Platz, läuft der Merge', async (t) => {
   const a = await aufbau(t, { tempo: 120 });
   await fuelle(a, MAX_SPUREN - 5);                                           // two free
-  const lauf = merge(a, S12, SCHLAF(300));
-  await warte(150); await fuelle(a, 2);                                       // full
+  const h = halt(a);
+  const lauf = merge(a, S12, h.env);
+  await rendertLaeuft(a); await fuelle(a, 2); h.weiter();                     // full
   const r = await lauf;
   assert.deepEqual([r.code, r.body.fehler], [409, 'merge_keine_spur_frei']);
   assert.ok(!fs.existsSync(mergeOrdner(a)), 'WAV weg');
   const b = await aufbau(t, { tempo: 120 });
   await fuelle(b, MAX_SPUREN - 5);
-  const l2 = merge(b, S12, SCHLAF(300));
-  await warte(150); await fuelle(b, 1);                                       // one free
+  const h2 = halt(b);
+  const l2 = merge(b, S12, h2.env);
+  await rendertLaeuft(b); await fuelle(b, 1); h2.weiter();                    // one free
   assert.equal((await l2).code, 200, 'Negativ-Kontrolle: bleibt Platz');
 });
 
@@ -318,9 +331,11 @@ test('Merge T3-11 und 20: Quelle ändert sich im Render (Fader, Clip, Tempo, Sol
   ];
   for (const [name, befehle] of aenderungen) {
     const a = await aufbau(t, { tempo: 120 });
-    const lauf = merge(a, S12, SCHLAF(300));
-    await warte(150); await a.vorbei(befehle, name);
+    const h = halt(a);
+    const lauf = merge(a, S12, h.env);
+    await rendertLaeuft(a); await a.vorbei(befehle, name);
     const stand = a.projekt().rev;
+    h.weiter();
     const r = await lauf;
     assert.deepEqual([r.code, r.body.fehler], [409, 'veraltet'], name);
     assert.ok(!fs.existsSync(mergeOrdner(a)), `${name}: WAV weg`);
@@ -328,16 +343,19 @@ test('Merge T3-11 und 20: Quelle ändert sich im Render (Fader, Clip, Tempo, Sol
     assert.ok(a.protokoll.log.every((z) => z.typ !== 'proj_zusammenfuehren'), `${name}: kein Merge-Eintrag`);
   }
   const b = await aufbau(t, { tempo: 120 });
-  const l2 = merge(b, S12, SCHLAF(300));
-  await warte(150); await b.vorbei([{ befehl: 'spur_aendern', spur_id: 's3', fader_db: -3 }, { befehl: 'spur_aendern', spur_id: 's3', solo: false }]);
+  const h2 = halt(b);
+  const l2 = merge(b, S12, h2.env);
+  await rendertLaeuft(b); await b.vorbei([{ befehl: 'spur_aendern', spur_id: 's3', fader_db: -3 }, { befehl: 'spur_aendern', spur_id: 's3', solo: false }]);
+  h2.weiter();
   assert.equal((await l2).code, 200, 'Negativ-Kontrolle: s3 ist nicht gewählt');
 });
 
 test('Merge T3-12: Projekt wird im Render geschlossen → kein_projekt, WAV und merge/ weg; ohne Schließen rev+1', async (t) => {
   const a = await aufbau(t, { tempo: 120 });
   const rev0 = a.projekt().rev;
-  const lauf = merge(a, S12, SCHLAF(300));
-  await warte(150); a.zustand.zu = true;
+  const h = halt(a);
+  const lauf = merge(a, S12, h.env);
+  await rendertLaeuft(a); a.zustand.zu = true; h.weiter();
   const r = await lauf; a.zustand.zu = false;
   assert.deepEqual([r.code, r.body.fehler], [409, 'kein_projekt']);
   assert.ok(!fs.existsSync(mergeOrdner(a))); assert.equal(a.projekt().rev, rev0, 'rev des alten Projekts unberührt');
@@ -350,10 +368,12 @@ test('Merge T3-13: ein anderes Projekt wird im Render geöffnet (Slug ≠) → v
   async (t) => {
   const a = await aufbau(t, { tempo: 120 });
   const alt = a.offen().slug, ordner = a.offen().ordner;
-  const lauf = merge(a, S12, SCHLAF(300));
-  await warte(150);
+  const h = halt(a);
+  const lauf = merge(a, S12, h.env);
+  await rendertLaeuft(a);
   const echt = a.zugang.offen;
   a.zugang.offen = () => { const o = echt(); return o && { ...o, slug: `${o.slug}-anderes` }; };   // das Projekt unter dem Lauf ist ein anderes
+  h.weiter();
   const r = await lauf; a.zugang.offen = echt;
   assert.deepEqual([r.code, r.body.fehler], [409, 'veraltet']);
   assert.ok(!fs.existsSync(path.join(ordner, 'merge')), 'WAV weg'); assert.notEqual(alt, `${alt}-anderes`);
@@ -364,7 +384,7 @@ test('Merge T3-13: ein anderes Projekt wird im Render geöffnet (Slug ≠) → v
 });
 
 test('Merge T3-14 bis 16: Render scheitert (RC 4), keine lesbare Antwort, Zeitlimit → 502 render_fehler, nichts bleibt liegen; ohne Störung 200', async (t) => {
-  const a = await aufbau(t, { tempo: 120, opt: { zeitlimitMs: 2500 } });
+  const a = await aufbau(t, { tempo: 120, opt: { zeitlimitMs: 10000 } });
   const rev0 = a.projekt().rev;
   const rc = await merge(a, S12, { RENDER_ATTRAPPE_RC: '4' });
   assert.deepEqual([rc.code, rc.body.fehler], [502, 'render_fehler']);
@@ -373,7 +393,7 @@ test('Merge T3-14 bis 16: Render scheitert (RC 4), keine lesbare Antwort, Zeitli
   const kaputt = await merge(a, S12, { RENDER_ATTRAPPE_AUSGABE: 'kaputt' });
   assert.deepEqual([kaputt.code, kaputt.body.fehler], [502, 'render_fehler']);
   assert.ok(!fs.existsSync(mergeOrdner(a)), '.teil und Regler-Datei weg');
-  const zeit = await merge(a, S12, SCHLAF(8000));
+  const zeit = await merge(a, S12, halt(a).env);                              // never released: only the time limit ends it
   assert.deepEqual([zeit.code, zeit.body.fehler], [502, 'render_fehler']);
   assert.deepEqual(lebende(a), [], 'Gruppe getötet'); assert.ok(!fs.existsSync(mergeOrdner(a)));
   assert.equal(a.projekt().rev, rev0);
@@ -384,8 +404,8 @@ test('Merge T3-14 bis 16: Render scheitert (RC 4), keine lesbare Antwort, Zeitli
 
 test('Merge T3-17: Serverstopp im Render (D13) → 502 render_fehler, kein Waise-Prozess, Dateien weg; schliesse() ohne Lauf ändert nichts', async (t) => {
   const a = await aufbau(t, { tempo: 120 });
-  const lauf = merge(a, S12, SCHLAF(3000));
-  await warte(200); a.ausgabe.schliesse();
+  const lauf = merge(a, S12, halt(a).env);
+  await rendertLaeuft(a); a.ausgabe.schliesse();
   const r = await lauf;
   assert.deepEqual([r.code, r.body.fehler], [502, 'render_fehler']);
   assert.deepEqual(lebende(a), []); assert.ok(!fs.existsSync(mergeOrdner(a)));
@@ -398,13 +418,14 @@ test('Merge T3-17: Serverstopp im Render (D13) → 502 render_fehler, kein Waise
 test('Merge T3-18: Kern-Neustart im Render (D13) → der Merge endet trotzdem mit rev+1; ein Freeze im selben Aufbau endet mit freeze_fehler', async (t) => {
   const a = await aufbau(t, { tempo: 120 });
   const rev0 = a.projekt().rev;
-  const lauf = merge(a, S12, SCHLAF(300));
-  await warte(150); a.vomKern('/e/neustart', { generation: 2 });
+  const h = halt(a);
+  const lauf = merge(a, S12, h.env);
+  await rendertLaeuft(a); a.vomKern('/e/neustart', { generation: 2 }); h.weiter();
   const r = await lauf;
   assert.deepEqual([r.code, r.body.rev], [200, rev0 + 1]);
   const b = await aufbau(t, { tempo: 120, kern: { art: 'haengt' } });
   const freeze = ruf(() => b.ausgabe.freeze({ spur_id: 's3', an: true }));
-  await warte(150); b.vomKern('/e/neustart', { generation: 2 });
+  await lauftAusgabe(b); b.vomKern('/e/neustart', { generation: 2 });
   const f = await freeze;
   assert.deepEqual([f.code, f.body.fehler], [502, 'freeze_fehler'], 'der Neustart-Pfad wirkt beim Freeze');
 });
@@ -431,14 +452,16 @@ test('Merge T3-21: Transport startet NACH dem Start → der Merge endet mit rev+
   async (t) => {
   const a = await aufbau(t, { tempo: 120 });
   const rev0 = a.projekt().rev;
-  const lauf = merge(a, S12, SCHLAF(300));
-  await warte(150); arr(a, 1);
+  const h = halt(a);
+  const lauf = merge(a, S12, h.env);
+  await rendertLaeuft(a); arr(a, 1); h.weiter();
   const r = await lauf;
   assert.deepEqual([r.code, r.body.rev], [200, rev0 + 1]);
   arr(a, 0);
   const b = await aufbau(t, { tempo: 120 });
-  const l2 = mitUmgebung({ ...MISCHUNG(b), ...SCHLAF(300) }, () => ruf(() => b.ausgabe.exportiere({ von_beat: 0, bis_beat: 4 })));
-  await warte(150); arr(b, 1);
+  const h2 = halt(b);
+  const l2 = mitUmgebung({ ...MISCHUNG(b), ...h2.env }, () => ruf(() => b.ausgabe.exportiere({ von_beat: 0, bis_beat: 4 })));
+  await rendertLaeuft(b); arr(b, 1); h2.weiter();
   assert.equal((await l2).code, 200, 'Export: Transport nach dem Start stört nicht');
   arr(b, 1);
   assert.equal((await merge(b, S12)).body.fehler, 'transport_laeuft', 'Negativ-Kontrolle: Start bei Status 1');

@@ -66,7 +66,7 @@ try {
   await strgEnter();
   await warte(2500);
   f = await feld();
-  pruefe('T4.5 Fehler rot mit Zeile, strom1 unverändert', /^Zeile 1: /.test(f.fehler) && f.fehlerKlasse === 'fehler' && strom() === 's("hh*16")', { strom: strom(), ...f });
+  pruefe('T4.5 Fehler rot mit Zeile, strom1 unverändert', /^Line 1: /.test(f.fehler) && f.fehlerKlasse === 'fehler' && strom() === 's("hh*16")', { strom: strom(), ...f });
   await b.bild(path.join(BILDER, 'feld-2-fehler.png'));
 
   // T4.6 Gutfall
@@ -103,7 +103,7 @@ try {
   fs.renameSync(path.join(ORDNER, 'strom1.js.neu'), path.join(ORDNER, 'strom1.js'));
   await warte(5000);
   f = await feld();
-  pruefe('F9 Erzeuger-Fehler rot sichtbar', /^Zeile 1: /.test(f.fehler) && f.fehlerKlasse === 'fehler', f);
+  pruefe('F9 Erzeuger-Fehler rot sichtbar', /^Line 1: /.test(f.fehler) && f.fehlerKlasse === 'fehler', f);
   muster('s("hh*8, bd*2")');
   await warte(5000);
   f = await feld();

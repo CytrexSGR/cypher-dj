@@ -91,9 +91,21 @@ const routingGets = async (s, ab = 0) => (await zeit(s)).slice(ab).filter((e) =>
 async function seite(t, p) {
   const s = await starteSeite();
   t.after(() => s.stoppe());
+  const bis0 = s.bis; s.bis = (fn, ms = 30000) => bis0(fn, ms);   // the cap only bounds a real hang, never the expected path
   await s.oeffne(); await s.saat(p);
   return s;
 }
+// fake clock for the page's timers (those of `nur` ms, default all; the send click wait is 500 ms, other timers of the page run on the real clock): they run only when the test ticks, so a loaded machine cannot stretch the
+// gap between two clicks (or two project changes) past the window the page waits for the second one
+const uhrAn = (s, nur = null) => s.w(`(() => {
+  const echt = { st: window.setTimeout, ct: window.clearTimeout }, q = new Map(); let jetzt = 0, n = 1e9;
+  window.__echt = echt;
+  window.setTimeout = (f, ms = 0, ...a) => { if (${nur} !== null && ms !== ${nur}) return echt.st.call(window, f, ms, ...a); const id = ++n; q.set(id, { t: jetzt + ms, f, a }); return id; };
+  window.clearTimeout = (id) => { if (q.has(id)) q.delete(id); else echt.ct.call(window, id); };
+  window.__tick = (ms) => { jetzt += ms; for (const [id, e] of [...q].sort((x, y) => x[1].t - y[1].t)) if (e.t <= jetzt) { q.delete(id); e.f(...e.a); } };
+  window.__offen = () => q.size;
+})()`);
+const uhrAus = (s) => s.w('window.setTimeout = window.__echt.st; window.clearTimeout = window.__echt.ct');
 const sicht = (s, sel) => s.w(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({ block: 'center' })`);
 async function klick(s, sel) { await sicht(s, sel); await warte(30); await s.b.klick(sel); }
 async function doppelklick(s, sel) {
@@ -154,14 +166,19 @@ test('page: a send click toggles 0 dB and off, a double click edits the number',
   await klick(s, k);
   assert.ok(await s.bis(async () => !(await s.projekt()).spuren[0].sends?.some((x) => x.id === 'r2')), '0 dB -> off');
   const n = (await zeit(s)).length;
-  await doppelklick(s, k); await warte(500);
+  await uhrAn(s, 500);   // the page waits 500 ms for a second click: on a loaded machine the real gap between the two clicks can exceed it
+  await doppelklick(s, k);
+  assert.equal(await s.w('window.__offen()'), 0, 'the double click cancelled the pending toggle');
+  await uhrAus(s); await warte(500);
   assert.equal((await anfragen(s, n)).length, 0, 'a double click sends nothing by itself (the single click waits)');
   assert.equal(await s.w(`document.querySelectorAll('.p-mx-sendfeld').length`), 1, 'an input opened');
   await s.w(`(() => { const e = document.querySelector('.p-mx-sendfeld'); e.value = '-12'; e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
   assert.ok(await s.bis(async () => (await s.projekt()).spuren[0].sends?.some((x) => x.id === 'r2' && x.db === -12)), 'typed -12 dB');
   // error case: a typed text that is no number sends nothing and keeps the level
   const m = (await zeit(s)).length;
-  await doppelklick(s, k); await warte(400);
+  await uhrAn(s, 500);
+  await doppelklick(s, k);
+  await uhrAus(s);
   await s.w(`(() => { const e = document.querySelector('.p-mx-sendfeld'); e.value = 'loud'; e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
   await warte(400);
   assert.equal((await anfragen(s, m)).length, 0);
@@ -204,12 +221,18 @@ test('page: ten project changes in 100 ms make one matrix fetch; a closed view f
   await s.post('/proj/aendern', { rev: 1, label: 'closed', befehle: [{ befehl: 'master_aendern', fader_db: -1 }] });
   await warte(600);
   assert.equal((await routingGets(s, n0)).length, 0, 'closed: no fetch');
-  await oeffne(s); await warte(400);
+  await oeffne(s);
+  await uhrAn(s, 150);   // only the page's 150 ms refetch debounce is held: the ten changes arrive however slowly the machine posts them
   const n = (await zeit(s)).length;
   const rev = (await s.projekt()).rev;
   for (let i = 0; i < 10; i++) await s.post('/proj/aendern', { rev: rev + i, label: `x${i}`, befehle: [{ befehl: 'master_aendern', fader_db: -2 - i }] });
-  await warte(900);
   assert.equal((await s.projekt()).rev, rev + 10, 'precondition: ten changes');
+  assert.ok(await s.bis(async () => (await s.w('window.djkProd.projekt?.rev')) === rev + 10), 'the page saw all ten changes');
+  assert.equal(await s.w('window.__offen()'), 1, 'one pending refetch for ten changes');
+  assert.equal((await routingGets(s, n)).length, 0, 'nothing fetched before the debounce is over');
+  await s.w('window.__tick(150)');
+  assert.ok(await s.bis(async () => (await routingGets(s, n)).length >= 1), 'the fetch followed');
+  await uhrAus(s); await warte(300);
   assert.equal((await routingGets(s, n)).length, 1, `fetches ${(await routingGets(s, n)).length}`);
 });
 test('page: GET /proj/routing offline says "Routing unavailable" and does not throw', KLEIN, async (t) => {
@@ -227,23 +250,14 @@ test('page: a slow double click (400 ms between the clicks) sends no toggle and 
   await sicht(s, k); await warte(30);
   const m = await s.b.mitte(k), n = (await zeit(s)).length;
   await s.b.maus('mouseMoved', m.x, m.y, { buttons: 0 });
-  // fake clock for the page's timers: the 400 ms between the clicks are advanced by hand, so a loaded machine cannot stretch them past the 500 ms the
-  // page waits for a second click (the real 400 ms wait was red under load: the single-click timer fired first and sent a toggle)
-  await s.w(`(() => {
-    const echt = { st: window.setTimeout, ct: window.clearTimeout }, q = new Map(); let jetzt = 0, n = 1e9;
-    window.__echt = echt;
-    window.setTimeout = (f, ms = 0, ...a) => { const id = ++n; q.set(id, { t: jetzt + ms, f, a }); return id; };
-    window.clearTimeout = (id) => { if (q.has(id)) q.delete(id); else echt.ct.call(window, id); };
-    window.__tick = (ms) => { jetzt += ms; for (const [id, e] of [...q].sort((x, y) => x[1].t - y[1].t)) if (e.t <= jetzt) { q.delete(id); e.f(...e.a); } };
-    window.__offen = () => q.size;
-  })()`);
+  await uhrAn(s, 500);   // the 400 ms between the clicks are advanced by hand (the real wait was red under load: the single-click timer fired first and sent a toggle)
   await s.b.maus('mousePressed', m.x, m.y, { clickCount: 1 }); await s.b.maus('mouseReleased', m.x, m.y, { clickCount: 1 });
   assert.equal(await s.w('window.__offen()'), 1, 'the first click waits for a second one');
   await s.w('window.__tick(400)');
   assert.equal(await s.w('window.__offen()'), 1, 'after 400 ms the page is still waiting');
   await s.b.maus('mousePressed', m.x, m.y, { clickCount: 2 }); await s.b.maus('mouseReleased', m.x, m.y, { clickCount: 2 });
   assert.equal(await s.w('window.__offen()'), 0, 'the double click cancelled the pending toggle');
-  await s.w('window.setTimeout = window.__echt.st; window.clearTimeout = window.__echt.ct');
+  await uhrAus(s);
   await warte(300);
   assert.equal((await anfragen(s, n)).length, 0, 'no toggle request');
   assert.equal(await s.w(`document.querySelectorAll('.p-mx-sendfeld').length`), 1, 'the field is open');

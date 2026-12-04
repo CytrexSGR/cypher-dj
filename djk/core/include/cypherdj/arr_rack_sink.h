@@ -49,6 +49,10 @@ class ArrRackSenke final : public ArrSenke {
   void note(int spur, int64_t ziel, uint8_t ton, uint8_t vel, bool an) noexcept override;
   void alle_aus(int spur, int64_t ziel) noexcept override;
   void transport_start(int spur, int64_t ziel) noexcept override;
+  // keyboard pitch wheel: to every current member, at once (not through the event queue: a wheel is a state, not a note): internal members through the dispatcher by member slot (a
+  // Baukasten member bends, a kit or RB-338 member ignores it), host members as the raw 0xE0 of their slot
+  void bend_rad(int spur, int64_t ziel, int wert14) noexcept override;
+  void mod_rad(int spur, int64_t ziel, int wert7) noexcept override;   // the same dispatch for the keyboard mod wheel (CC1): Baukasten members get the `mod` output, host members the raw CC1
   void block(int spur, int64_t s0, int m, float* l, float* r) noexcept override;
   void block_bahn(int spur, int64_t s0, int m, float* l, float* r, ArrArbeit& a) noexcept override;
   // 1.9 U8 T9 (E12): a macro target on member `glied` of the rack track `spur`: param 0..3 the RB-338 parameters and 8..15 the Baukasten knobs go to the sink of the member's device

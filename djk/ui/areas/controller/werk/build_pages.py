@@ -9,11 +9,12 @@ that would cross from encoder 8 to 9 starts at 9 and the encoders before it stay
 selectors and switches to buttons 1..8, both in reading order; a button steps its selector (`stufen` = number of options). A box that alone has
 more than 16 knobs is cut into runs of 16.
 synth-mono comes out as Andreas asked on 2026-11-18: 1 = Oscillators 1..3, Mixer 4..7, Filter 9..13, Tune 14..15; 2 = Filter env, Amp env, LFO, Voice, Amp; 3 = the MOD
-page; 4 = the FX page. The LPD8 gets no entries for these synths (a file without entries, so its place does not fall back to the default bank).
+page; 4 = the FX page. The LPD8 gets the choice fields on its pads: pad n does what button n does (a note entry with `stufen`), the same programs and pages; its knobs stay free,
+and a synth without choice fields gets a file without entries, so its place does not fall back to the default bank.
 `eintraege` is program 1; `seiten` holds the first program of every page for a place that knows a page but no program.
 
 Usage: build_pages.py [graph ...] | --alle   (default: every graph in GRAPHEN; --alle: every instrument panel in paneele/, 2026-11-18). Writes
-werk/lc3/<graph>.json next to this file, and werk/lpd8/<graph>.json (empty) for the graphs in GRAPHEN only: any other instrument keeps the LPD8's
+werk/lc3/<graph>.json next to this file, and werk/lpd8/<graph>.json (pads only) for the graphs in GRAPHEN only: any other instrument keeps the LPD8's
 default bank (its first knobs on the eight knobs).
 """
 import json, os, sys
@@ -22,7 +23,7 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 PANEELE = os.path.join(HIER, '..', '..', '..', '..', 'instruments', 'modular_dsp', 'paneele')
 GRAPHEN = ['synth-mono', 'synth-poly', 'synth-neuro', 'wavetable-reese', 'wavetable-supersaw', 'wavetable-chor']
 DREH_MAX, TASTEN_MAX, REIHE = 16, 8, 8   # encoders, buttons, encoders per row
-LEER = ['lpd8']   # devices that get a file without entries (for the graphs in GRAPHEN)
+PAD_GERAETE = ['lpd8']   # devices with pads and no buttons: pad n takes the choice field of button n, the knobs stay free (for the graphs in GRAPHEN)
 GRAPH_ORDNER = os.path.expanduser('~/cypherdj/werke/geraete')   # installed graphs: an effect graph has a node with art 'eingang'
 
 
@@ -91,6 +92,14 @@ def programme_von(panel):
     return aus
 
 
+def pads_von(lc3, kopf):
+    """The preset of a pad device from the Launch Control 3 preset: the same programs and pages, each choice field (`Btn n`) on `Pad n` as a note entry
+    with `stufen`; the encoders are left out. The note of a pad comes from the device catalogue (catalog.ts), not from the file."""
+    pads = lambda liste: [{**e, 'regler': 'Pad ' + e['regler'][4:]} for e in liste if e['regler'].startswith('Btn ')]
+    return {**kopf, 'eintraege': pads(lc3['eintraege']), 'seiten': {s: pads(l) for s, l in lc3['seiten'].items()},
+            'programme': [{**p, 'eintraege': pads(p['eintraege'])} for p in lc3['programme']]}
+
+
 def baue(graph):
     panel = json.load(open(os.path.join(PANEELE, f'{graph}.json')))
     programme = []
@@ -103,13 +112,13 @@ def baue(graph):
         seiten.setdefault(p['seite'], p['eintraege'])
     kopf = lambda modell: {'schema': 1, 'name': graph, 'modell': modell, 'art': 'instrument', 'graph': graph}
     dateien = {'lc3': {**kopf('lc3'), 'eintraege': programme[0]['eintraege'] if programme else [], 'seiten': seiten, 'programme': programme}}
-    for modell in (LEER if graph in GRAPHEN else []):
-        dateien[modell] = {**kopf(modell), 'eintraege': []}
+    for modell in (PAD_GERAETE if graph in GRAPHEN else []):
+        dateien[modell] = pads_von(dateien['lc3'], kopf(modell))
     for modell, preset in dateien.items():
         ziel = os.path.join(HIER, modell, f'{graph}.json')
         os.makedirs(os.path.dirname(ziel), exist_ok=True)
         text = json.dumps(preset, separators=(',', ':'))
-        for feld in ('"eintraege":[{"regler":"Enc 1"', '"seiten":', '"programme":', '{"name":'):
+        for feld in ('"eintraege":[{"regler":"Enc 1"', '"eintraege":[{"regler":"Pad 1"', '"seiten":', '"programme":', '{"name":'):
             text = text.replace(feld, '\n' + feld)
         with open(ziel, 'w') as f:
             f.write(text + '\n')

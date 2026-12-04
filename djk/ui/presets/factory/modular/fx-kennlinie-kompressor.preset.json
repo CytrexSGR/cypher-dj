@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "name": "Kennlinie / kompressor",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-kennlinie",
+ "werte": {
+  "knob1": 0.5667,
+  "knob2": 0.45,
+  "knob3": 0.594,
+  "knob4": 0.5677,
+  "knob5": 0.5,
+  "knob6": 0.5
+ },
+ "beschreibung": {
+  "art": "compressor",
+  "unterart": "channel",
+  "charakter": [
+   "tight",
+   "punchy",
+   "clean"
+  ],
+  "genre": [
+   "house",
+   "techno",
+   "electro"
+  ],
+  "einsatz": [
+   "mixdown",
+   "drop"
+  ],
+  "energie": 2,
+  "text": "Function 0.7: 0.3 dB out per dB in above -24 dB (about 3:1), attack 10 ms, release 150 ms; a plain feed-forward compressor."
+ },
+ "tags": [
+  "fx-kennlinie"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-04).",
+ "angelegt": "2026-12-04T00:00:00.000Z",
+ "geaendert": "2026-12-04T00:00:00.000Z"
+}

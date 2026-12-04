@@ -1,0 +1,47 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-breite"
+ },
+ "title": "Cypher Width",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "stereo"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "stereo",
+   "title": "STEREO",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "pan",
+     "type": "knob",
+     "label": "Pan",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    },
+    {
+     "id": "width",
+     "type": "knob",
+     "label": "Width",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    }
+   ]
+  }
+ ]
+}

@@ -56,12 +56,13 @@ code: `knoten` are nodes, `kanten` are wires, `art` is the block type, `stimmen`
 |---|---|
 | Notes and control | `note` (hz, gate, velocity, trigger), `konst`, `regler` (one of the knobs, mapped to a range, with an optional start value `vorgabe` and centre value `mitte`), `transponiere`, `glatt` (smoothing) |
 | Oscillators and noise | `saege`, `puls`, `dreieck`, `sinus`, `rauschen`; the saw, pulse and triangle also take a band-limited hard sync input and output (`hart`) |
-| Sound sources | `trommeln` (a drum kit in one block: the note picks the drum), `wavetable` (band-limited tables with up to seven detuned copies in one voice), `fm` (six operators, sixteen algorithms), `granular` (grains of a generated source), `resonator` (a modal bank of up to 32 modes per voice), `saite` (a digital waveguide string), `metall` (metallic oscillator bank for hi-hats and cymbals), `sampler` (plays a sample file), `paula` (a bank of up to 32 sample slots with latched slot, start and direction, in the manner of an Amiga voice), `lfsr` (console-style shift-register noise, long or short register), `notenwahl` (the note picks one of eight pads: the index for a selector, so a kit of Cypher Modular sounds is one graph) |
+| Sound sources | `trommeln` (a drum kit in one block: the note picks the drum), `wavetable` (band-limited tables with up to seven detuned copies in one voice), `fm` (six operators, 48 algorithms: sixteen of our own routings and the 32 classic DX7 routings; one envelope, one feedback amount and optionally a fixed frequency per operator, key scaling, three drawn operator waveforms next to the sine, and an optional 2x oversampling path), `granular` (grains of a generated source, of the block's own input or of a sample file; the file is read from a lower-resolution copy when it is moved up, so there is no aliasing), `resonator` (a modal bank of up to 32 modes per voice), `saite` (a digital waveguide string), `metall` (metallic oscillator bank for hi-hats and cymbals), `phoenix` (resynthesis: a held note moves through a file of partials that an analysis made, with a tilt of the overtones, a spread, a morph between two sounds and a noise part per voice), `takt` (the sample voice of the groove machines in one block; it renders bit for bit like the graph it replaces and costs less processor time), `sampler` (plays a sample file), `paula` (a bank of up to 32 sample slots with latched slot, start and direction, in the manner of an Amiga voice), `lfsr` (console-style shift-register noise, long or short register), `notenwahl` (the note picks one of eight pads: the index for a selector, so a kit of Cypher Modular sounds is one graph) |
 | Filters and shaping | `ladder`, `svf`, `allpass` (first or second order phase rotator), `schieber` (frequency shifter: every partial moves by the same number of Hz), `kreuz` (Linkwitz-Riley crossover with two or three bands), `saett` (saturation), `roehre` (one triode stage), `krume` (bit and sample rate reduction), `ms20` (low-pass and high-pass with saturating feedback), `sem` (12 dB state-variable filter that morphs from low-pass through notch to high-pass, plus a band-pass output), `diode` (diode-ladder low-pass), `kamm` (tuned feedback comb filter), `formant` (vowel filter of five parallel band-passes), `falter` (wavefolder with antialiasing and 2x oversampling), `labor` (Cypher Labor, see below), `lpg` (low-pass gate: a filter and amplifier opened by a model of a vactrol, fast to open and slow to close) |
 | Modulation | `adsr`, `lfo`, `mseg` (multi-stage envelope, up to eight stages with curves, a sustain stage and a loop), `sh` (sample and hold, clocked by a trigger, in beats or in Hz), `folger` (envelope follower), `drift` (per-voice analog drift), `chaos` (a Lorenz or Roessler attractor as a never-repeating LFO with two outputs), `funktion` (a dual-slope function generator: envelope, slew limiter, LFO and audio oscillator in one block) |
 | Arithmetic | `mul`, `add` |
-| Effects | `chorus`, `phaser`, `hall` (reverb), `delay`, `faltung` (convolution with an impulse response file, no added latency), `vocoder` (11-band channel vocoder), `remix` (beat-synchronous remix station, see Cypher Remix below) |
-| Dynamics | `limiter`, `gate`, `komp` |
+| Effects | `chorus`, `phaser`, `hall` (reverb), `delay`, `faltung` (convolution with an impulse response file, no added latency), `vocoder` (11-band channel vocoder), `tonhoehe` (real-time pitch shifter with windowed read heads; the dry path is delayed by half a window), `eq` (four band equaliser, see below), `fdn` (open feedback delay network reverb with eight modulated lines, decay time, size, damping and freeze, no added latency), `rueckwaerts` (reverse delay: two backward read heads under raised-cosine windows, with feedback), `multitap` (tapped delay with up to 64 taps and a spread and taper control), `feder` (spring reverb tank with up to three dispersive springs), `remix` (beat-synchronous remix station, see Cypher Remix below) |
+| Dynamics | `limiter`, `gate`, `komp`, `kennlinie` (signed dynamics curve: compression, flat level, reversal or expansion by one Function control, bit-exact at 0) |
+| Stereo | `pan` (pan and width per voice, bit-exact at centre and width 1) |
 | Wiring | `ausgang` (output), `eingang` (input, for effect graphs), `leitung` (a feedback path that can be wired freely), `wahl` (a selector over up to eight inputs, with a crossfade), `matrix` (a 16 by 16 pin matrix that routes sixteen sources to sixteen destinations, with two weight sets and a morph between them) |
 
 The `sampler` block also has a zone mode, used by the multisample instruments of the STUDIO view: a table of up to 1024
@@ -80,7 +81,13 @@ A `regler` node can also carry `rastet` 1. That knob does not glide: it takes it
 track a lane or envelope on it is read at the beat of each note, so every hit gets the value of its own step. The slice
 device uses it for SPEED and PITCH.
 
-That makes 62 block types. The graph is checked when it loads and runs in a fixed order. Feedback is only allowed through
+The `eq` block is a four band equaliser for effect graphs. Each band has a type (off, bell, low shelf, high shelf, notch, high-pass, low-pass), a
+frequency, a gain and a Q; the frequency, gain and Q of every band are inputs (`f1`..`f4`, `g1`..`g4`, `q1`..`q4`) and can be modulated, the type `t1`..`t4` and
+the cut slope `s1`..`s4` (12 to 48 dB per octave, for high-pass and low-pass) are fixed values. It uses the band engine of the channel EQ, runs at the host
+rate and adds no latency. Like `komp` and `limiter` it is one stereo sum point: the voices are added and left and right go through the same four bands. The
+devices Cypher EQ 4 (four bands, twelve knobs) and Cypher EQ Pult (low boost and cut, high boost, high cut) are built on it.
+
+That makes 72 block types. The graph is checked when it loads and runs in a fixed order. Feedback is only allowed through
 a wire marked `"verzoegerung": 1` or through `leitung`. Up to 16 voices run side by side; the audio callback does not
 allocate.
 
@@ -93,6 +100,68 @@ above); the agent turns them through the same route (`/klang`). A `regler` node 
 (the knob position a graph starts at, 0 to 1, default 0.5) and a centre value `mitte` (the value at knob position 0.5),
 so a new knob can begin at "off" while older projects and presets keep their sound. The VST3 plug-in exposes 64 knob
 parameters.
+
+## Modulation matrix (format `baukasten/3`)
+
+A graph of format `baukasten/3` may carry an optional `modulation` list. Each slot routes a source to one input of a
+block without drawing a wire. Formats 1 to 3 load; a graph without `modulation` renders bit for bit as before.
+
+```json
+"modulation": [
+  {"quelle": "wobble.aus", "ziel": "filter.cutoff", "tiefe": 0.3, "via": "note.velocity", "via_tiefe": 0.8, "glatt": 8}
+]
+```
+
+| Field | Meaning |
+|---|---|
+| `quelle` | `block.port`, `regler:k1` to `regler:k64`, `note.velocity`, `note.gate` or `note.hz` |
+| `ziel` | `block.port` of a modulatable input (list below) |
+| `tiefe` | depth, -1 to 1; at depth 1 the source swing covers the target's full modulation range |
+| `polaritaet` | `bipolar` (default), `unipolar` or `invertiert` |
+| `via` / `via_tiefe` | a second source that scales the depth (0 to 1, default 1) |
+| `kurve` | `linear` (default), `exp`, `log` or `s` |
+| `glatt` | one-pole smoothing of the slot depth in ms, 0 to 100 |
+| `ebene` | `stimme` (per voice, default) or `szene` (one value for all voices, read from voice 0) |
+| `rate` | `block` (default: evaluated every 32 samples, linear ramp) or `audio` (every sample; pitch, phase and FM targets only) |
+| `bypass` | 1 skips the slot |
+
+The result is base value plus the sum of all slot offsets, clamped to the target's range. Semitone, octave and dB targets
+move multiplicatively, linear targets additively. NaN and infinity from a source count as 0. A voice source on a scene
+target is a load error. Every error names the slot index, the field and the reason.
+
+Modulatable inputs:
+
+- Filter cutoff (`ladder`, `svf`, `sem`, `ms20`, `diode`): plus or minus 60 semitones, 5 to 22000 Hz. `reso`: 0 to 1.
+  `antrieb` (`diode`, `saett`, `ms20`): plus or minus 24 dB.
+- Oscillator pitch `hz` (`saege`, `puls`, `dreieck`, `sinus`, `wavetable`): plus or minus 24 semitones, audio rate allowed.
+  `sinus.fm`, `wavetable.pm` and `fm.index`: audio rate allowed.
+  `fm.rueck` and the operator ports `fm.o1_verh` to `o6_verh` (plus or minus 2 octaves), `_fein` (plus or minus 100 cent), `_pegel` and `_rueck` (0 to 1) are
+  targets too; the algorithm choice `algo` is a switch and not.
+- `mul.a`, `mul.b`: plus or minus 24 dB. `puls.pwm`, `wavetable.pos`, `warp`, `breite`, `granular.pos`: 0 to 1.
+- `lfo.rate` and `chaos.rate`: plus or minus 4 octaves. `adsr.a`, `d`, `r`: plus or minus 4 octaves, `adsr.s`: 0 to 1.
+- FX `mix` (`kamm`, `formant` per voice; `chorus`, `hall`, `delay`, `phaser`, `vocoder`, `faltung` scene only): 0 to 1.
+- `tonhoehe.st` (plus or minus 24 semitones), `tonhoehe.cent` (plus or minus 100 cent), `tonhoehe.mix`: 0 to 1.
+- `eq` bands (scene only, one stereo sum point): `f1` to `f4` plus or minus 60 semitones, 10 to 22000 Hz; `g1` to `g4` plus or minus 24 dB; `q1` to `q4` plus or minus 3 octaves, 0.1 to 18.
+
+### Editing the matrix in the device panel
+
+On a Baukasten track the title bar of the device panel has a **MOD** button. It opens a table under the front plate with
+one row per slot: source, target, depth (slider and number, -1 to 1), polarity, via and via depth, curve, level, rate,
+glide, bypass and delete. **+ SLOT** adds a row, up to 64. Ports that a knob feeds show the knob's name (for example
+"Resonance"); every other port shows `block.port`. The choices come from the graph, so only targets the engine accepts
+are offered.
+
+The badge next to the table title says whose list is playing. **factory** means the track plays the list stored in the
+graph file; the first change copies it into the track and the badge turns to **track**. **RESET TO FACTORY** removes
+the track's own list again, so the graph file's list plays. A slider sends its value when it is released. Each edit is
+one change of the track's device, so Undo takes back exactly one step. If the server refuses an edit, the reason
+appears under the row.
+
+A knob that is a modulation target carries a small counter badge. Clicking it lists the slots that move this knob, with
+an editable depth. A ring around the knob shows how far the modulation can move it (read only, in the device colour).
+Dragging a source onto a knob is not part of this version.
+
+Modwheel, aftertouch and pitch bend are not sources yet: the note block does not receive them.
 
 ## Front panels
 
@@ -123,10 +192,29 @@ automatic panel. The plate opens enlarged on a device page, with a live spectrum
   it as jacks and cables. Fourteen factory presets.
 - **Neuro Bass** (`synth-neuro`): three detuned copies bent by FM, ring modulation and a wavefolder, seven switchable
   filters, a tempo-synced second LFO, sample and hold, a second oscillator, key follow, warp, stack, phase modulation, chaos, drift, delay and reverb.
+- **Hydra** (`synth-hydra`): a six-operator FM synth with eight voices, built on the `fm` block: 48 algorithms, a global feedback knob, a decay, sustain and release envelope on
+  every operator, a fixed frequency on operators 1 to 5 and feedback on operators 1 to 4 (each as a knob), a stereo stage and seven modulation slots. Sixteen
+  factory presets. The `fm` block can also draw operator waveforms and scale by key, but those are graph values without a knob and no preset uses them. Built and measured, not yet judged by a listener.
+- **Sylphe** (`synth-sylphe`): a granular instrument with eight voices that can play its grains from a sample file (the starter sample is a
+  short orchestral hit), the vowel wavetable or noise. Grain window, jitter per axis, a grain budget, and an output stage that removes DC
+  and keeps the bass below 150 Hz mono. Ten factory presets. The source is a file of the sample folder; there is no live input. Built and
+  measured, not yet judged by a listener.
+- **Phoenix** (`synth-phoenix`): resynthesis. A sound analysed into partials plays on the keys, frozen at one moment or running as recorded,
+  with a tilt, a spread of the overtones, a morph from one sound to a second one and a noise part. Sixteen knobs, five presets, four
+  factory sounds made from our own instruments. In the cut view of STUDIO the `PHOENIX` button analyses your own cut into a partial file
+  and builds a device of the same kind from it. Built and measured, not yet judged by a listener.
+- **TAKT voice** (`takt-stimme`): the sample voice of the TAKT-16 groove machine, one track per voice, with a one-shot, a grid and a slice
+  mode, a bit reducer, overdrive, a sample rate reducer and six filter types.
 - **Drums 909 and Drums 808** (`drums-909`, `drums-808`): two drum machines built on the `trommeln` block.
 - **Drum Synth** (`drum-synth`): a kit of eight pads (kick, rim, snare, clap, low tom, closed hat, open hat, cymbal); every pad is a
   drum recipe of Cypher Modular with its own knobs, selected by the played note (`notenwahl` into a selector).
 - **Filterbox** (`fx-filterbox`): an effect with six filter models and three modulation sources.
+- **Cypher EQ 4 and Cypher EQ Pult** (`fx-eq4`, `fx-eq-pult`): the two equalisers built on the `eq` block, four presets each.
+- **Cypher MicroPitch, Harmonizer and Shimmer** (`fx-micropitch`, `fx-harmonizer`, `fx-shimmer`): three effects on the `tonhoehe` block
+  (a thickener, a harmonizer and a shimmer), three presets each. MicroPitch adds latency and delays its dry path by the same amount; in Harmonizer and Shimmer the dry part of the Mix is not delayed, and the latency sits on the shifted voice (Shimmer: inside the loop only).
+- **Six more effects**, two presets each: Cypher FDN (`fx-fdn`, the `fdn` reverb), Cypher MultiTap (`fx-multitap`, up to 64 taps),
+  Cypher Federtank (`fx-federtank`, a spring tank), Cypher Width (`fx-breite`, the `pan` block), Cypher Kennlinie (`fx-kennlinie`, a
+  dynamics curve from compression to expansion) and Cypher Reverse (`fx-rueckwaerts`). Built and measured for cost, not yet judged by a listener.
 - **Cypher Labor** (`labor`, `fx-labor`): a two-channel feedback processor in one block: a model of a one-bit
   delay chip, a resonant filter whose resonance depends on the level, clipping, channel and cross feedback and one
   modulator, run sample by sample at twice the base rate. As an instrument a note pings both filters (key tracking,
@@ -153,7 +241,7 @@ been judged by a listener yet. The three wavetable synths (`wavetable-reese`, `w
   playing through it);
 - erz/5 to erz/7, erz/9 and erz/10, each as an instrument on its own pattern stream (start the studio with
   `djk/start/djk-start --strudel --bk-stroeme`); these streams can be recorded onto production tracks;
-- a production instrument track (the device is the graph and its knob values; up to 16 such tracks), played from the
+- a production instrument track (the device is the graph and its knob values; up to 32 such tracks), played from the
   project's notes live and in the offline render;
 - an effect graph as an insert on a deck channel, on the DJ master sum, on a loop deck channel or on one of the three
   Strudel channels, or on one of two send returns (the examples `fx-*`: echo, spring reverb, filter ride, phaser,
@@ -168,6 +256,6 @@ In `djk/instruments/modular_dsp/demos/`: `juno-pad` (eight voices, chorus; with 
 `-hall`, `-echo` and `-dyn` variants), `lead` (sync lead), `bassmusik` (wobble bass with growl), `saite` (a plucked
 string), `rueckkopplung` (a feedback patch), `saege-ladder`, and since then `fm-*` (bass, electric piano, bell, lead),
 `wavetable-*` (supersaw, reese, choir), `granular-*`, `resonator-*`, `metall-*` (hi-hat, ride, crash), `saite-*`
-(guitar, harp, piano, Karplus-Strong), `hartsync-*`, `sampler-fairlight`, `synth-mono`, `synth-poly`, `synth-neuro`, `drums-909`, `drums-808` and the `fx-*` effect graphs (among them `fx-filterbox`). 213 factory presets of our own devices ship with the preset browser, 165 of them for Cypher Modular graphs. Greif 2, the three Juno Pad variants and the sync lead example are no longer offered in the instrument pickers because they duplicate other graphs; they still load by name, and their sounds stay in the sound list. The folder
-`rezepte/` holds 46 more, one per sub-type of the instrument vocabulary (bass 8, drums 5, fx 5, keys 6, lead 7, pad 6,
+(guitar, harp, piano, Karplus-Strong), `hartsync-*`, `sampler-fairlight`, `synth-mono`, `synth-poly`, `synth-neuro`, `drums-909`, `drums-808` and the `fx-*` effect graphs (among them `fx-filterbox`). 371 factory presets of our own devices ship with the preset browser, 323 of them for Cypher Modular graphs. Greif 2, the three Juno Pad variants and the sync lead example are no longer offered in the instrument pickers because they duplicate other graphs; they still load by name, and their sounds stay in the sound list. The subfolder
+`recipes/` holds 46 more, one per sub-type of the instrument vocabulary (bass 8, drums 5, fx 5, keys 6, lead 7, pad 6,
 percussion 5, pluck 4), each built from a written recipe card.

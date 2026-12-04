@@ -99,9 +99,13 @@ test('host adapters (RB-338, Cypher Modular knobs): lernPfad is the host name ke
 
 test('app.js wiring: the three host panels get the channel and the host learn options; the production views offer no LEARN', () => {
   const app = liesApp();
-  assert.match(app, /surgeAdapter\(gruppe, \{ kanal: k,/);
-  assert.equal([...app.matchAll(/hostAdapter\(\{ gruppe, kanal: k,/g)].length, 2);
-  assert.match(app, /\.\.\.hostLernOpt\(k\) \}\);/);
+  // The three adapters are built by the host plate registry of the live dock (shared by the face and the live card); each gets the channel there.
+  const karte = fs.readFileSync(path.join(import.meta.dirname, '..', 'public', 'live_dock', 'instrument_host_map.js'), 'utf8');
+  assert.match(karte, /const adapterOpt = \(kanal, gruppe\) => \(\{\s*gruppe, kanal,/);
+  assert.equal([...karte.matchAll(/hostAdapter\(\{ \.\.\.adapterOpt\(kanal, gruppe\),/g)].length, 2);
+  assert.match(karte, /surgeAdapter\(gruppe, \{ kanal,/);
+  // The face passes the host learn options to every plate it builds (RB-338 and Cypher Modular through hostPlatte, Surge directly).
+  assert.equal([...app.matchAll(/\.\.\.hostLernOpt\(k\) \}\);/g)].length, 2);
   assert.match(app, /lernSchicken\(a\.pfad, a\.daten\)/);
   const lies = (f) => fs.readFileSync(path.join(import.meta.dirname, '..', 'public', 'production', f), 'utf8');
   for (const f of ['plugin_panel.js', 'plugin_device.js', 'inserts.js']) {

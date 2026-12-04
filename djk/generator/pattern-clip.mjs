@@ -15,6 +15,6 @@ try {
   const a = JSON.parse(roh);
   aus = musterZuEreignissen({ code: a.code, takte: a.takte ?? null });
 } catch (e) {
-  aus = { ok: false, grund: 'muster_fehler', fehler: `Zeile 1: ${String(e?.message ?? e).slice(0, 300)}` };
+  aus = { ok: false, grund: 'muster_fehler', fehler: `Line 1: ${String(e?.message ?? e).slice(0, 300)}` };
 }
 process.stdout.write(`\nMUSTER-CLIP ${JSON.stringify(aus)}\n`);

@@ -51,7 +51,7 @@ test('the start reads /lage and the heads show the places of the live project', 
 test('the titles of the type keys say English words: "Show track here" on an empty place, never "leer"', async () => {
   const { PLATZ_WORT } = await import('../public/slots.js');
   assert.equal(PLATZ_WORT.leer, 'empty');
-  assert.deepEqual({ ...PLATZ_WORT }, { leer: 'empty', track: 'track', strudel: 'Strudel', seq: 'SEQ', loops: 'loops', stems: 'stems' });
+  assert.deepEqual({ ...PLATZ_WORT }, { leer: 'empty', track: 'track', strudel: 'Strudel', seq: 'SEQ', loops: 'loops', stems: 'stems', maschine: 'machine' });
   zustand.regler = {};
   lagePlaetze = STAND; await ansicht.holeLage();
   assert.equal(text(3), 'EMPTY');
@@ -141,8 +141,8 @@ test('no live project: all heads are disabled with the hint, a click posts nothi
   lagePlaetze = STAND; await ansicht.holeLage();
 });
 
-test('every head offers the six types in the order of F5', () => {
-  for (const p of [1, 2, 3, 4]) assert.deepEqual(kopf(p).querySelectorAll('[data-platz-typ]').map((b) => b.dataset.platzTyp), ['leer', 'track', 'strudel', 'seq', 'loops', 'stems']);
+test('every head offers the seven types in the order of F5', () => {
+  for (const p of [1, 2, 3, 4]) assert.deepEqual(kopf(p).querySelectorAll('[data-platz-typ]').map((b) => b.dataset.platzTyp), ['leer', 'track', 'strudel', 'seq', 'loops', 'stems', 'maschine']);
 });
 
 test('the page never reads or writes localStorage djk-plaetze', () => {

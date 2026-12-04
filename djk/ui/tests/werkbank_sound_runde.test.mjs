@@ -34,12 +34,13 @@ let wurzel, w, zustand;   // zustand: what GET /proj/klang/runde answers (null =
 const gebaut = [];
 afterEach(() => { for (const x of gebaut.splice(0)) x.querySelectorAll('[data-w="fenster-zu"]').forEach((b) => b.dispatch('click')); });
 const $w = (n) => wurzel.querySelector(`[data-w="${n}"]`);
-function aufbau({ start = lage(), speicher = {}, plan = { weg: 'proj', rev: 3, label: 'Find sound: brighter · Cutoff 420 → 610', befehle: [{ befehl: 'geraet_param_setzen' }] }, antworten = {} } = {}) {
+function aufbau({ start = lage(), speicher = {}, plan = { weg: 'proj', rev: 3, label: 'Find sound: brighter · Cutoff 420 → 610', befehle: [{ befehl: 'geraet_param_setzen' }] }, antworten = {}, bauwege } = {}) {
   zustand = start;
   installiere({ speicher, antworten: {
     'GET /proj/aktuell': { j: { slug: 'm', projekt: modul() } }, 'GET /proj/liste': { j: [] }, 'GET /proj/werkbank/vorlagen': { j: { vorlagen: [] } },
     'GET /graphen': { j: { graphen: [] } }, 'GET /proj/kits': { j: { kits: [] } },
     'POST /proj/klang/runde': (k) => ({ j: { ...(zustand ?? lage()), schritt: k.schritt } }),
+    'GET /proj/klang/bauwege': { j: { bauwege: bauwege ?? [] } },
     'GET /proj/klang/runde': () => (zustand ? { j: zustand } : { code: 404, j: { grund: 'keine_runde', text: 'There is no round.' } }),
     'POST /proj/klang/hoeren': (k) => ({ j: { ...(zustand ?? lage()), aktiv: k.platz, vergleich: VGL(k.vergleich ? k.platz : null, k.platz) } }),
     'POST /proj/klang/waehlen': { j: plan }, 'POST /proj/klang/zurueck': { j: plan }, 'POST /proj/klang/ende': { j: { ok: true } }, ...antworten } });
@@ -247,6 +248,30 @@ test('polling every 400 ms while measuring, every 2 s when done; a 404 starts a 
   assert.equal(RUNDEN().length, 2, 'the round is gone on the server: a new one');
 });
 
+test('the polling stops once the round is over (path complete) and runs again when a new round starts', async (t) => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(() => mock.timers.reset());
+  let fertig = false;
+  const FERTIG = { code: 409, j: { grund: 'bauweg_fertig', text: 'Every station of this build path is picked.' } };
+  await start({ bauwege: WEG, start: STATION(), speicher: { 'runde.bauweg': 'dub-akkord' },
+    antworten: { 'POST /proj/klang/runde': () => (fertig ? FERTIG : { j: { ...zustand } }) } });
+  fertig = true; zustand = null;   // the server ended the round with the last pick: it answers 404 from now on
+  $w('runde-neu').dispatch('click'); await ruhe();
+  assert.equal(text('runde-station'), 'Path complete');
+  const gets = () => ANRUFE('GET', '/proj/klang/runde').length;
+  mock.timers.tick(2000); await ruhe();   // at most one more read may find the 404
+  const g = gets();
+  for (let i = 0; i < 5; i++) { mock.timers.tick(2000); await ruhe(); }
+  assert.equal(gets(), g, 'no read of a round that is over');
+  assert.equal(text('runde-station'), 'Path complete');
+  // a new round (the user starts something else) polls again
+  fertig = false; zustand = STATION((a) => { a.runde = 9; a.zustand = 'misst'; });
+  $w('runde-neu').dispatch('click'); await ruhe();
+  const g2 = gets();
+  mock.timers.tick(400); await ruhe();
+  assert.ok(gets() > g2, 'the polling runs again');
+});
+
 test('closing the window ends the round and stops the polling', async (t) => {
   mock.timers.enable({ apis: ['setTimeout'] });
   t.after(() => mock.timers.reset());
@@ -395,4 +420,222 @@ test('the tooltip of a place names the gain the listening adds', async () => {
   await start({ start: lage((a) => { a.plaetze[1].ausgleich_db = -3; }) });
   assert.match($w('runde-platz-B').title, /played -3\.0 dB/);
   assert.doesNotMatch($w('runde-platz-C').title, /played/);
+});
+
+const WEG = [{ name: 'dub-akkord', titel: 'Dub chord', stationen: 10, braucht_kick: true }];
+const STATION = (aendere) => lage((a) => {
+  a.station = { bauweg: 'dub-akkord', id: 'hohl', titel: 'Thin, hollow', entscheidung: 'how much low end the chord keeps', nr: 1, anzahl: 10, abgelehnt: [] };
+  aendere?.(a);
+});
+
+test('path select starts a station round', async () => {
+  await start({ bauwege: WEG, start: STATION() });
+  assert.deepEqual($w('runde-bauweg').querySelectorAll('option').map((o) => [o.value, o.textContent]), [['', 'knob round'], ['dub-akkord', 'Dub chord']]);
+  $w('runde-bauweg').value = 'dub-akkord'; $w('runde-bauweg').dispatch('change'); await ruhe();
+  assert.deepEqual(RUNDEN().at(-1).koerper, { spur_id: 's1', bauweg: 'dub-akkord' });
+  assert.equal(text('runde-station'), '1/10 Thin, hollow: how much low end the chord keeps');
+  assert.equal($w('runde-schritt').hidden, true, 'no level select in a station round');
+  assert.equal($w('runde-zurueck').hidden, false, 'BACK is shown in a station round');
+  assert.equal(localStorage.getItem('runde.bauweg'), 'dub-akkord');
+});
+
+test('a remembered path starts the first round as a station round, the kick is passed on', async () => {
+  await start({ bauwege: WEG, start: STATION((a) => { a.station.kick_id = 's2'; }), speicher: { 'runde.bauweg': 'dub-akkord', 'runde.kick': 's2' } });   // the server echoes the kick of the round
+  assert.deepEqual(RUNDEN().map((a) => a.koerper), [{ spur_id: 's1', bauweg: 'dub-akkord', kick_id: 's2' }]);
+  assert.equal($w('runde-kick').hidden, false);
+  assert.deepEqual($w('runde-kick').querySelectorAll('option').map((o) => o.value), ['', 's2'], 'tracks of the project except the one sounded');
+  assert.equal($w('runde-kick').value, 's2');
+});
+
+test('the kick select is hidden unless a path is chosen and the path may need a kick', async () => {
+  await start({ bauwege: [{ name: 'dub-akkord', titel: 'Dub chord', stationen: 10, braucht_kick: false }], start: STATION() });
+  assert.equal($w('runde-kick').hidden, true);
+  $w('runde-bauweg').value = 'dub-akkord'; $w('runde-bauweg').dispatch('change'); await ruhe();
+  assert.equal($w('runde-kick').hidden, true);
+  assert.deepEqual(RUNDEN().at(-1).koerper, { spur_id: 's1', bauweg: 'dub-akkord' });
+});
+
+test('after a pick the next station starts', async () => {
+  await start({ bauwege: WEG, start: STATION(), speicher: { 'runde.bauweg': 'dub-akkord' } });
+  w.ctx.aendere = async () => true;
+  $w('runde-platz-B').dispatch('click'); await ruhe();
+  $w('runde-waehlen').dispatch('click'); await ruhe();
+  assert.equal(ANRUFE('POST', '/proj/klang/waehlen').length, 1);
+  assert.equal(RUNDEN().length, 2);
+  assert.deepEqual(RUNDEN()[1].koerper, RUNDEN()[0].koerper);
+  assert.deepEqual(RUNDEN()[1].koerper, { spur_id: 's1', bauweg: 'dub-akkord' });
+});
+
+test('refused alternatives are listed', async () => {
+  await start({ bauwege: WEG, start: STATION((a) => {
+    a.station.abgelehnt = [{ id: 'b', text: 'Band-pass: the graph could not be rendered', grund: 'render_fehler' },
+      { id: 'c', text: 'Notch: operation 1: no such node', grund: 'graph_op' }, { id: 'd', text: 'Low-pass: too loud', grund: 'pegel_deckel' }];
+  }) });
+  const zeilen = $w('runde-abgelehnt').querySelectorAll('[data-w="runde-abgelehnt-zeile"]');
+  assert.deepEqual(zeilen.map((z) => z.textContent), ['Band-pass: the graph could not be rendered', 'Notch: operation 1: no such node', 'Low-pass: too loud'],
+    'the text of the server only, no reason code');
+  assert.equal($w('runde-abgelehnt').hidden, false);
+});
+
+test('a finished path shows a calm line in the station row, not an error', async () => {
+  await start({ bauwege: WEG, start: STATION(), speicher: { 'runde.bauweg': 'dub-akkord' },
+    antworten: { 'POST /proj/klang/runde': { code: 409, j: { grund: 'bauweg_fertig', text: 'Every station of this build path is picked.' } } } });
+  assert.equal($w('runde-station').hidden, false);
+  assert.equal(text('runde-station'), 'Path complete');
+  assert.equal($w('runde-stand').classList.contains('w-runde-fehler'), false);
+  assert.doesNotMatch(text('runde-stand'), /picked|bauweg_fertig/);
+});
+
+test('a round started by the hand shows its station', async () => {
+  await start({ bauwege: WEG, start: null });
+  assert.equal($w('runde-station').hidden, true);
+  zustand = STATION();
+  w.ctx.uebernimm('m', modul(4)); await ruhe();
+  assert.equal(text('runde-station'), '1/10 Thin, hollow: how much low end the chord keeps');
+  assert.equal($w('runde-station').hidden, false);
+  assert.equal($w('runde-zurueck').hidden, false);
+});
+
+test('without a path file the select shows only the knob round', async () => {
+  await start();
+  assert.deepEqual($w('runde-bauweg').querySelectorAll('option').map((o) => o.textContent), ['knob round']);
+  assert.equal($w('runde-station').hidden, true);
+  assert.equal($w('runde-kick').hidden, true);
+});
+
+const UEBERSPRUNGEN = () => STATION((a) => {
+  a.zustand = 'fehler'; a.grund = 'station_leer'; a.text = 'every alternative of the station was refused; station.abgelehnt says why'; a.plaetze = a.plaetze.slice(0, 1);
+  Object.assign(a.station, { id: 'bandpass', titel: 'Band-pass', nr: 3, anzahl: 10, uebersprungen: true,
+    abgelehnt: [{ id: 'bp', text: 'band-pass: its level is 14 dB above the current sound, more than the listening can level', grund: 'pegel_deckel' }] });
+});
+
+test('a skipped station shows a calm line with the refused list, and the next control leads on', async () => {
+  await start({ bauwege: WEG, start: UEBERSPRUNGEN(), speicher: { 'runde.bauweg': 'dub-akkord' } });
+  assert.equal($w('runde-station').hidden, false);
+  assert.equal(text('runde-station'), 'Station 3 of 10 skipped: no alternative could be offered');
+  assert.equal($w('runde-stand').classList.contains('w-runde-fehler'), false, 'calm, not an error');
+  assert.doesNotMatch(text('runde-stand'), /station_leer|every alternative/);
+  assert.equal($w('runde-abgelehnt').hidden, false);
+  assert.equal($w('runde-abgelehnt').querySelectorAll('[data-w="runde-abgelehnt-zeile"]').length, 1);
+  assert.equal(text('runde-neu'), 'NEXT STATION');
+  assert.equal($w('runde-neu').disabled, false);
+  assert.equal($w('runde-waehlen').disabled, true);
+  zustand = STATION((a) => { a.station.nr = 4; a.station.id = 'naechste'; });
+  $w('runde-neu').dispatch('click'); await ruhe();
+  assert.deepEqual(RUNDEN().at(-1).koerper, { spur_id: 's1', bauweg: 'dub-akkord' }, 'a start without station: the server goes on');
+  assert.match(text('runde-station'), /^4\/10 /);
+  assert.equal(text('runde-neu'), 'NEW NEIGHBOURS');
+});
+
+test('path mode shows the path chips and BACK goes back across graphs', async () => {
+  const baum = lage().stammbaum;
+  await start({ bauwege: WEG, start: STATION((a) => {
+    a.stammbaum = baum; a.zurueck_moeglich = true;
+    a.weg = [{ id: 'n1', text: 'start', zweige: 0 }, { id: 'n2', text: 'Thin, hollow: high-pass form', zweige: 0 }];
+  }), speicher: { 'runde.bauweg': 'dub-akkord' } });
+  assert.equal($w('runde-zurueck').hidden, false);
+  assert.equal($w('runde-zurueck').disabled, false);
+  assert.deepEqual($w('runde-weg').querySelectorAll('[data-w="runde-knoten"]').map((k) => k.textContent), ['start', 'Thin, hollow: high-pass form']);
+  $w('runde-zurueck').dispatch('click'); await ruhe();
+  assert.deepEqual(ANRUFE('POST', '/proj/klang/zurueck').at(-1).koerper, { runde: 3 });
+  $w('runde-weg').querySelectorAll('[data-w="runde-knoten"]')[0].dispatch('click'); await ruhe();
+  assert.deepEqual(ANRUFE('POST', '/proj/klang/zurueck').at(-1).koerper, { knoten: 'n1', runde: 3 });
+});
+
+// --- follow-up: "Path complete" stays until the user starts something else ---------------------------------------------------------------------------
+test('Path complete is not flipped back by a poll that still sees the old skipped round', async (t) => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(() => mock.timers.reset());
+  let fertig = false;
+  const FERTIG = { code: 409, j: { grund: 'bauweg_fertig', text: 'Every station of this build path is picked.' } };
+  await start({ bauwege: WEG, start: UEBERSPRUNGEN(), speicher: { 'runde.bauweg': 'dub-akkord' },
+    antworten: { 'POST /proj/klang/runde': (k) => (fertig ? FERTIG : { j: { ...zustand, schritt: k.schritt } }) } });
+  assert.match(text('runde-station'), /^Station 3 of 10 skipped/);
+  fertig = true;
+  $w('runde-neu').dispatch('click'); await ruhe();
+  assert.equal(text('runde-station'), 'Path complete');
+  // the poll still gets the old round (number 3) from the server: not adopted
+  mock.timers.tick(2000); await ruhe(); mock.timers.tick(2000); await ruhe();
+  assert.equal(text('runde-station'), 'Path complete', 'the old round is not adopted again');
+  assert.equal(text('runde-neu'), 'NEW NEIGHBOURS');
+  // a round with a newer number (the hand started one) is adopted
+  zustand = STATION((a) => { a.runde = 4; });
+  mock.timers.tick(2000); await ruhe();
+  assert.match(text('runde-station'), /^1\/10 /);
+});
+
+test('Path complete goes when the user starts something else', async () => {
+  let fertig = true;
+  await start({ bauwege: WEG, start: STATION(), speicher: { 'runde.bauweg': 'dub-akkord' },
+    antworten: { 'POST /proj/klang/runde': (k) => (fertig ? { code: 409, j: { grund: 'bauweg_fertig', text: 'x' } } : { j: { ...zustand, schritt: k.schritt } }) } });
+  assert.equal(text('runde-station'), 'Path complete');
+  fertig = false;
+  $w('runde-bauweg').value = ''; $w('runde-bauweg').dispatch('change'); await ruhe();
+  assert.equal($w('runde-station').hidden || text('runde-station') !== 'Path complete', true);
+  assert.deepEqual(RUNDEN().at(-1).koerper, { spur_id: 's1', schritt: 'normal' });
+});
+
+// --- follow-up: the request follows the round that is shown, not the stored choice ------------------------------------------------------------------
+test('NEXT STATION on a round the hand started asks for the path and the kick of that round', async () => {
+  await start({ bauwege: WEG, start: UEBERSPRUNGEN() });   // no stored path, no stored kick: the knob round is the stored choice
+  assert.deepEqual(RUNDEN().map((a) => a.koerper), [{ spur_id: 's1', schritt: 'normal' }]);
+  zustand = STATION((a) => { a.zustand = 'fehler'; a.grund = 'station_leer'; a.plaetze = a.plaetze.slice(0, 1); a.station.uebersprungen = true; a.station.kick_id = 's2'; a.runde = 4; });
+  w.ctx.uebernimm('m', modul(4)); await ruhe();
+  assert.equal(text('runde-neu'), 'NEXT STATION');
+  $w('runde-neu').dispatch('click'); await ruhe();
+  assert.deepEqual(RUNDEN().at(-1).koerper, { spur_id: 's1', bauweg: 'dub-akkord', kick_id: 's2' });
+});
+
+test('a round without a kick sends none, even when a kick is stored', async () => {
+  await start({ bauwege: WEG, start: STATION((a) => { a.station.kick_id = null; }), speicher: { 'runde.bauweg': 'dub-akkord', 'runde.kick': 's2' } });
+  $w('runde-neu').dispatch('click'); await ruhe();
+  assert.deepEqual(RUNDEN().at(-1).koerper, { spur_id: 's1', bauweg: 'dub-akkord' });
+});
+
+test('the restart after a pick uses the path of the shown round', async () => {
+  await start({ bauwege: WEG, start: STATION((a) => { a.station.kick_id = 's2'; }) });   // the hand started it; stored choice: knob round
+  w.ctx.aendere = async () => true;
+  $w('runde-platz-B').dispatch('click'); await ruhe();
+  $w('runde-waehlen').dispatch('click'); await ruhe();
+  assert.deepEqual(RUNDEN().at(-1).koerper, { spur_id: 's1', bauweg: 'dub-akkord', kick_id: 's2' });
+});
+
+test('choosing the knob round while a path round is shown starts a knob round', async () => {
+  await start({ bauwege: WEG, start: STATION(), speicher: { 'runde.bauweg': 'dub-akkord' } });
+  $w('runde-bauweg').value = ''; $w('runde-bauweg').dispatch('change'); await ruhe();
+  assert.deepEqual(RUNDEN().at(-1).koerper, { spur_id: 's1', schritt: 'normal' });
+});
+
+test('the kick select shows the kick of the round that is shown, not the stored one', async () => {
+  await start({ bauwege: WEG, start: STATION((a) => { a.station.kick_id = 's2'; }), speicher: { 'runde.kick': '' } });   // the hand started a round with kick s2; nothing stored
+  assert.equal($w('runde-kick').value, 's2');
+  assert.equal($w('runde-kick').hidden, false, 'the shown path needs a kick, so the select shows');
+});
+
+test('a shown round without a kick shows the empty kick even when a kick is stored', async () => {
+  await start({ bauwege: WEG, start: STATION((a) => { a.station.kick_id = null; }), speicher: { 'runde.bauweg': 'dub-akkord', 'runde.kick': 's2' } });
+  assert.equal($w('runde-kick').value, '');
+});
+
+// --- E2: a change of the kick select acts on the path of the round that is shown --------------------------------------------------------------------
+test('a kick change on a round the hand started (no stored path) starts the next round of the SHOWN path with that kick', async () => {
+  await start({ bauwege: WEG, start: STATION() });   // a round of dub-akkord without a kick; stored choice: knob round, no kick
+  const vorher = RUNDEN().length;
+  $w('runde-kick').value = 's2'; $w('runde-kick').dispatch('change'); await ruhe();
+  assert.equal(RUNDEN().length, vorher + 1, 'a round starts, the select is not a dead control');
+  assert.deepEqual(RUNDEN().at(-1).koerper, { spur_id: 's1', bauweg: 'dub-akkord', kick_id: 's2' });
+  assert.equal(localStorage.getItem('runde.kick'), 's2');
+});
+
+test('a kick change with ANOTHER stored path still acts on the path of the shown round', async () => {
+  const zwei = [...WEG, { name: 'bass-druck', titel: 'Bass push', stationen: 6, braucht_kick: true }];
+  await start({ bauwege: zwei, start: STATION(), speicher: { 'runde.bauweg': 'bass-druck' } });   // the page stored bass-druck, the round on show is dub-akkord
+  $w('runde-kick').value = 's2'; $w('runde-kick').dispatch('change'); await ruhe();
+  assert.deepEqual(RUNDEN().at(-1).koerper, { spur_id: 's1', bauweg: 'dub-akkord', kick_id: 's2' }, 'not the stored path');
+});
+
+test('clearing the kick of a shown round starts the next round of that path without a kick', async () => {
+  await start({ bauwege: WEG, start: STATION((a) => { a.station.kick_id = 's2'; }) });
+  $w('runde-kick').value = ''; $w('runde-kick').dispatch('change'); await ruhe();
+  assert.deepEqual(RUNDEN().at(-1).koerper, { spur_id: 's1', bauweg: 'dub-akkord' });
 });

@@ -22,6 +22,10 @@ const mitUmgebung = async (werte, f) => {
 const protokollDatei = (a) => path.join(a.tmp, 'render.jsonl');
 const renderAufrufe = (a) => (fs.existsSync(protokollDatei(a)) ? fs.readFileSync(protokollDatei(a), 'utf8').trim().split('\n').map((z) => JSON.parse(z)) : []);
 const MISCHUNG = (a) => ({ RENDER_ATTRAPPE_MISCHUNG: '1', RENDER_ATTRAPPE_PROTOKOLL: protokollDatei(a) });
+// A render held open until the test releases it (RENDER_ATTRAPPE_HALT): no fixed time decides whether the render still runs when the test acts.
+let haltNr = 0;
+const halt = (a) => { const datei = path.join(a.tmp, `halt-${++haltNr}`); return { env: { RENDER_ATTRAPPE_HALT: datei }, weiter: () => fs.writeFileSync(datei, '') }; };
+const rendertLaeuft = async (a, n = 1) => assert.equal(await warteBis(() => renderAufrufe(a).length >= n, 30000), true, 'the render is running');
 const tmpReste = () => fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith('djk-lautheit-')).sort();
 const nr = (r, n) => r.body.spuren.find((s) => s.nr === n);
 // The renders of one run start side by side (two at once), so the protocol order is not the order of the strips: pick a call by its controls.
@@ -102,10 +106,12 @@ test('Lautheit: Prüfungen wie beim Export (Stop Cypher, Bereich, Argumente, lau
   assert.equal((await ruf(() => a.ausgabe.lautheit({ von_beat: 0, bis_beat: 4000 }))).body.fehler, 'export_bereich');
   assert.equal((await ruf(() => a.ausgabe.lautheit({ spur: 1 }))).body.fehler, 'argument_ungueltig');
   assert.equal((await ruf(() => a.ausgabe.lautheit({ von_beat: 'a' }))).body.fehler, 'argument_ungueltig');
-  const lauf = mitUmgebung({ ...MISCHUNG(a), RENDER_ATTRAPPE_SCHLAF_MS: '300' }, () => ruf(() => a.ausgabe.lautheit({ von_beat: 0, bis_beat: 4 })));
-  await new Promise((ok) => setTimeout(ok, 150));
+  const h = halt(a);
+  const lauf = mitUmgebung({ ...MISCHUNG(a), ...h.env }, () => ruf(() => a.ausgabe.lautheit({ von_beat: 0, bis_beat: 4 })));
+  await rendertLaeuft(a);
   assert.deepEqual(a.s.aktuell().j.ausgabe_lauf, { art: 'lautheit' });
   assert.equal((await ruf(() => a.ausgabe.exportiere({}))).body.fehler, 'beschaeftigt', 'ein Export neben der Messung ist beschäftigt');
+  h.weiter();
   assert.equal((await lauf).code, 200);
   assert.equal(a.s.aktuell().j.ausgabe_lauf, null);
   // ein Render-Fehler endet als render_fehler und räumt trotzdem auf
@@ -131,9 +137,11 @@ test('Lautheit: belegteSpuren und reglerEinzeln (reine Teile)', async (t) => {
 test('Lautheit G1: ein zweiter Lauf neben der Messung hört "a loudness measurement is running"; neben Export und Freeze bleibt der alte Text', async (t) => {
   const a = await aufbau(t, { tempo: 120 });
   const neben = async (starte, frage) => {
-    const lauf = mitUmgebung({ ...MISCHUNG(a), RENDER_ATTRAPPE_SCHLAF_MS: '300' }, () => ruf(starte));
-    await new Promise((ok) => setTimeout(ok, 150));
+    const h = halt(a), n0 = renderAufrufe(a).length;
+    const lauf = mitUmgebung({ ...MISCHUNG(a), ...h.env }, () => ruf(starte));
+    await rendertLaeuft(a, n0 + 1);
     const r = await ruf(frage);
+    h.weiter();
     assert.equal((await lauf).code, 200);
     return r;
   };
@@ -208,7 +216,7 @@ test('Lautheit 1.10: Solo auf einer Gruppe macht Spuren außerhalb stumm und lä
 });
 
 // --- Automation slice 2, task 5 (E10): isolation of the single-track renders -------------------------------------------------------------------
-const warteGeladen = (a) => warteBis(() => a.zustand.kernNr === a.projekt().wiedergabe_rev && !a.s.ladenGesperrt(), 5000);
+const warteGeladen = (a) => warteBis(() => a.zustand.kernNr === a.projekt().wiedergabe_rev && !a.s.ladenGesperrt(), 30000);
 const dateien = (a) => fs.readdirSync(a.arbeitsordner).filter((n) => /^wiedergabe-\d+\.json$/.test(n)).sort();
 // adds a lane with the given points to a track (two commands: auto_neu, then auto_punkte on the new lane)
 async function lane(a, spur, ziel, punkte) {

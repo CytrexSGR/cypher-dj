@@ -1,6 +1,7 @@
 // PROJECTS (browser plan 2, task 4): the stored projects, most recently opened first, with NEW, OPEN, SAVE AS, RENAME, DUPLICATE and DELETE.
 // Every action goes through a route the hand can reach too; a refusal shows the route's own text through host.melde(text, true).
 import { baueAbschnitt, holeAbschnitt } from './abschnitt.js';
+import { bestaetige } from '../dock/bestaetigen.js';
 import { routeFuerDatei, echterSender } from './einwurf.js';
 
 // rows of the section: the open project is marked, a broken project is shown but cannot be opened
@@ -35,9 +36,9 @@ export async function umbenenne(host, z, name) {
   return r;
 }
 // DELETE moves the project to the bin of the project folder after one question; the open project is never deleted from here
-export async function loesche(host, z, frage = (t) => globalThis.confirm?.(t) ?? false) {
+export async function loesche(host, z, frage = (t) => bestaetige(t, { ok: 'MOVE' })) {
   if (z.offen) return { ok: false };
-  if (!frage(`Move the project ${z.name} to the bin of the project folder?`)) return { ok: false };
+  if (!(await frage(`Move the project ${z.name} to the bin of the project folder?`))) return { ok: false };
   const r = antwort(await host.holeJson('/proj/loeschen', { slug: z.slug }));
   melde(host, r);
   return r;
@@ -92,8 +93,8 @@ export async function sichereVersion(host, name) {
   return { status: 'ok', id: r.j?.id };
 }
 export const WIEDERHERSTELLEN_FRAGE = 'Restore this version? The current state is saved as a version first.';
-export async function stelleWiederHer(host, id, frage = (t) => globalThis.confirm?.(t) ?? false) {
-  if (!frage(WIEDERHERSTELLEN_FRAGE)) return { status: 'abgebrochen' };
+export async function stelleWiederHer(host, id, frage = (t) => bestaetige(t, { ok: 'RESTORE' })) {
+  if (!(await frage(WIEDERHERSTELLEN_FRAGE))) return { status: 'abgebrochen' };
   const r = await host.holeJson('/proj/version_zurueck', { id });
   if (r.status === 404 && !(r.j?.grund ?? r.j?.fehler)) return { status: 'nicht_da' };
   if (!ok2(r) || r.j?.ok === false) { const text = FEHLER(r); host.melde(text, true); return { status: 'fehler', text }; }

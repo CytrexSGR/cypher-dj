@@ -19,15 +19,16 @@ const jam = (e, art) => e.ev.ereignisse.filter((x) => x.a === 'jam' && x.f.art =
 const zehnNoten = (n) => Array.from({ length: n }, (_, i) => ({ beat: i * 0.4, laenge: 0.2, ton: 36, vel: 100 }));
 
 // A module at 200 BPM with an empty track (`leer`) and a track with `anzahl` notes (`hand`)
-async function modul(t, { anzahl = 1 } = {}) {
+// `bpm` defaults to 200; tests that write twice inside ONE bar pass a slow tempo so the bar outlasts a loaded runner.
+async function modul(t, { anzahl = 1, bpm = 200 } = {}) {
   const arbeitsordner = fs.mkdtempSync(path.join(fs.realpathSync('/dev/shm'), 'djk-jam-b6-'));
   t.after(() => fs.rmSync(arbeitsordner, { recursive: true, force: true }));
-  const { url, log, o, optionen } = await stapel(t, { attrappe: { toml: 'start_bpm = 200\n' }, proj: { arbeitsordner } });
+  const { url, log, o, optionen } = await stapel(t, { attrappe: { toml: `start_bpm = ${bpm}\n` }, proj: { arbeitsordner } });
   const ev = sse(url);
   t.after(() => ev.zu());
   const neu = await ruf(url, 'POST', '/proj/neu', { name: 'Jam', werkbank: true });
   assert.equal(neu.code, 200, JSON.stringify(neu.j));
-  const befehle = [{ befehl: 'tempo_setzen', bpm: 200 }, { befehl: 'loop_setzen', an: true, von_beat: 0, bis_beat: 16 },
+  const befehle = [{ befehl: 'tempo_setzen', bpm }, { befehl: 'loop_setzen', an: true, von_beat: 0, bis_beat: 16 },
     { befehl: 'werkbank_spur_neu', name: 'Kick', geraet: bkGeraet('drums-909'), loop_beats: 16 },
     { befehl: 'werkbank_spur_neu', name: 'Bass', geraet: bkGeraet('bass-banddrive'), loop_beats: 16, noten: zehnNoten(anzahl) }];
   const a = await ruf(url, 'POST', '/proj/aendern', { rev: neu.j.projekt.rev, label: 'Setup', befehle });
@@ -45,10 +46,10 @@ const art = (e, a) => zeilen(e).filter((z) => z.art === a);
 async function spielt(e) {
   const tr = await ruf(e.url, 'POST', '/proj/transport', { aktion: 'start', beat: 0 });
   assert.equal(tr.code, 200, JSON.stringify(tr.j));
-  for (let i = 0; i < 200 && (await kernStatus(e.url)) !== 2; i++) await warte(25);
+  for (let i = 0; i < 1200 && (await kernStatus(e.url)) !== 2; i++) await warte(25);
   assert.equal(await kernStatus(e.url), 2, 'the transport plays');
-  assert.ok(await bis(() => art(e, 'take').length > 0, 3000), 'the take head is written');
-  for (let i = 0; i < 400; i++) {
+  assert.ok(await bis(() => art(e, 'take').length > 0, 30000), 'the take head is written');
+  for (let i = 0; i < 2000; i++) {
     const b = (await ruf(e.url, 'GET', '/lage')).j.uhr.beat;
     if (b % 4 > 0.1 && b % 4 < 0.9) return;
     await warte(15);
@@ -58,7 +59,7 @@ async function spielt(e) {
 const stopp = async (e) => {
   const r = await ruf(e.url, 'POST', '/proj/transport', { aktion: 'stopp' });
   assert.equal(r.code, 200, JSON.stringify(r.j));
-  assert.ok(await bis(() => art(e, 'ende').length > 0, 3000), 'the take end is written');
+  assert.ok(await bis(() => art(e, 'ende').length > 0, 30000), 'the take end is written');
 };
 const muster = (e, spur, code, bezeichnung, kopf = {}) => ruf(e.url, 'POST', '/proj/jam/muster', { spur_id: spur, code, bezeichnung, ueberschreiben: true }, kopf);
 const ruhe = (e, spur, ruht) => ruf(e.url, 'POST', '/proj/jam/ruhe', { spur_id: spur, ruht });
@@ -70,7 +71,7 @@ const aendere = async (e, befehle, label = 'edit') => {
 const geschaltet = (e) => jam(e, 'geschaltet').flatMap((x) => x.f.spur_ids);
 
 test('a take has head, changes and end', async (t) => {
-  const e = await modul(t);
+  const e = await modul(t, { bpm: 60 });
   await spielt(e);
   const lage = (await ruf(e.url, 'GET', '/proj/jam')).j;
   assert.equal(lage.take, 1);
@@ -80,14 +81,14 @@ test('a take has head, changes and end', async (t) => {
   const r = await ruhe(e, e.hand, true);
   assert.equal(r.code, 200, JSON.stringify(r.j));
   assert.equal(r.j.takt_ab, m.j.takt_ab, 'both land on the same bar');
-  assert.ok(await bis(() => geschaltet(e).includes(e.leer) && geschaltet(e).includes(e.hand), 4000), 'both swaps were reported');
+  assert.ok(await bis(() => geschaltet(e).includes(e.leer) && geschaltet(e).includes(e.hand), 30000), 'both swaps were reported');
   await warte(200);
   await stopp(e);
   const z = zeilen(e);
   assert.equal(z[0].art, 'take');
   assert.deepEqual(Object.keys(z[0]), ['art', 'take', 'zeit', 'tempo', 'takt_laenge', 'spuren']);
   assert.equal(z[0].take, 1);
-  assert.equal(z[0].tempo, 200);
+  assert.equal(z[0].tempo, 60);
   assert.equal(z[0].takt_laenge, 4);
   assert.ok(!Number.isNaN(Date.parse(z[0].zeit)));
   assert.deepEqual(z[0].spuren.map((s) => [s.id, s.name, s.instrument, s.stand.quelle]), [[e.leer, 'Kick', 'bk:drums-909', 'stumm'], [e.hand, 'Bass', 'bk:bass-banddrive', 'hand']]);
@@ -120,7 +121,7 @@ test('a step edit is logged at the next bar', async (t) => {
   const e = await modul(t, { anzahl: 40 });
   await spielt(e);
   await aendere(e, [{ befehl: 'noten_neu', clip_id: clipVon(await aktuell(e.url), e.hand).id, noten: [{ beat: 9, laenge: 1, ton: 43, vel: 100 }] }], 'step');
-  assert.ok(await bis(() => art(e, 'stand').length === 1, 4000), 'a line at the next bar');
+  assert.ok(await bis(() => art(e, 'stand').length === 1, 30000), 'a line at the next bar');
   const s = art(e, 'stand')[0];
   assert.equal(s.spur, e.hand);
   assert.equal(s.stand.quelle, 'hand');
@@ -135,10 +136,10 @@ test('a mixer mute is logged', async (t) => {
   const e = await modul(t, { anzahl: 8 });
   await spielt(e);
   await aendere(e, [{ befehl: 'spur_aendern', spur_id: e.hand, mute: true }], 'mute');
-  assert.ok(await bis(() => art(e, 'stand').length === 1, 4000), 'muted at the next bar');
+  assert.ok(await bis(() => art(e, 'stand').length === 1, 30000), 'muted at the next bar');
   assert.deepEqual(art(e, 'stand')[0].stand, { quelle: 'stumm' });
   await aendere(e, [{ befehl: 'spur_aendern', spur_id: e.hand, mute: false }], 'unmute');
-  assert.ok(await bis(() => art(e, 'stand').length === 2, 4000), 'and back');
+  assert.ok(await bis(() => art(e, 'stand').length === 2, 30000), 'and back');
   const s = art(e, 'stand')[1];
   assert.equal(s.stand.quelle, 'hand');
   assert.equal(s.stand.noten.length, 8);
@@ -149,7 +150,7 @@ test('tempo during a take', async (t) => {
   const e = await modul(t);
   await spielt(e);
   await aendere(e, [{ befehl: 'tempo_setzen', bpm: 180 }], 'tempo');
-  assert.ok(await bis(() => art(e, 'tempo').length > 0, 4000), 'a tempo line');
+  assert.ok(await bis(() => art(e, 'tempo').length > 0, 30000), 'a tempo line');
   const z = art(e, 'tempo');
   assert.equal(z.length, 1);
   assert.equal(z[0].bpm, 180);
@@ -163,7 +164,7 @@ test('takes count up and labels come back', async (t) => {
   await spielt(e);
   const m = await muster(e, e.leer, 'note("c2*4")', 'kick');
   assert.equal(m.code, 200, JSON.stringify(m.j));
-  assert.ok(await bis(() => geschaltet(e).includes(e.leer), 4000));
+  assert.ok(await bis(() => geschaltet(e).includes(e.leer), 30000));
   await warte(200);
   await stopp(e);
   await spielt(e);
@@ -197,7 +198,7 @@ test('a stopped write writes no line', async (t) => {
   assert.equal(w.code, 200, JSON.stringify(w.j));
   assert.equal(w.j.sofort, false);
   await stopp(e);
-  assert.ok(await bis(() => geschaltet(e).includes(e.hand), 3000), 'applied by the stop');
+  assert.ok(await bis(() => geschaltet(e).includes(e.hand), 30000), 'applied by the stop');
   assert.deepEqual(zeilen(e).map((x) => x.art), ['take', 'ende']);
 });
 
@@ -219,13 +220,13 @@ test('closing the module ends the take; the core drops what waits', async (t) =>
 });
 
 test('a second writer on a track is named in the stand line of the swap', async (t) => {
-  const e = await modul(t);
+  const e = await modul(t, { bpm: 60 });
   await spielt(e);
   const a = await muster(e, e.leer, 'note("c2*4")', 'cypher kick', CYPHER);
   assert.equal(a.code, 200, JSON.stringify(a.j));
   const b = await muster(e, e.leer, 'note("c2*2")', 'my kick');
   assert.equal(b.code, 200, JSON.stringify(b.j));
-  assert.ok(await bis(() => geschaltet(e).includes(e.leer), 4000));
+  assert.ok(await bis(() => geschaltet(e).includes(e.leer), 30000));
   await warte(200);
   await stopp(e);
   const st = art(e, 'stand');

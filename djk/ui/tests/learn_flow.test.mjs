@@ -171,3 +171,18 @@ test('learn name: the kartenName hook gives the resolved copy, which the kern is
   await ein(a2, 1);
   assert.deepEqual(geladen(), ['lernen']);
 });
+
+test('learn flow: a knob that carries a controller macro is refused with the sentence; the macro stays, the kern is not asked to reload; setze rejects with the same reason', async (t) => {
+  const x = aufbau(t);
+  x.speicher.setzeMakro({ ziel: 'steuermakro/1', platz: 1, kanal: 1, nr: 74, ziele: [{ ziel: 'deck/1/filter', von: 0, bis: 1 }] });
+  const vorher = fs.readFileSync(x.datei, 'utf8');
+  x.a.scharf('erz/5/bk/3');
+  x.a.ereignis('/e/gelernt', gelernt(101));
+  await still();
+  const e = x.verteilt.at(-1).f;
+  assert.deepEqual([e.stand, e.grund], ['abgelehnt', 'lernen_makro_auf_knopf']);
+  assert.match(e.text, /controller macro/);
+  assert.equal(fs.readFileSync(x.datei, 'utf8'), vorher);
+  assert.equal(x.sendet.filter((s) => s.a === '/k/mapping').length, 0);
+  await assert.rejects(x.a.setze('deck/1/fader', 1, 74, 1), (er) => er.grund === 'lernen_makro_auf_knopf' && er.code === 409);
+});

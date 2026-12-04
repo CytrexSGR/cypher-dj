@@ -18,7 +18,8 @@
 
 namespace cdj {
 
-enum class HandArt : uint8_t { griff, deck, taste, tempo, arr };   // arr: D1 K1, arr/start_stopp
+// arr: D1 K1, arr/start_stopp; seite: modul/<...> (page target); steuermakro: steuermakro/<n> (control macro, the kern fans it out)
+enum class HandArt : uint8_t { griff, deck, taste, tempo, arr, seite, steuermakro };
 
 struct HandAktion {
   HandArt art = HandArt::taste;
@@ -29,6 +30,8 @@ struct HandAktion {
   hand::Quant quant = hand::Quant::sofort;
   hand::Taste taste = hand::Taste::annehmen;
   int32_t wert = 0;                      // deck, taste: 1 Druck, 0 Loslassen, oder Rasten; tempo: Rasten
+  int16_t eintrag = -1;                  // index of the mapping entry that produced the action (learn page targets task 1), -1 unknown
+  float x = 0;                           // art steuermakro: knob position 0..1 (CC / 127)
 };
 
 class HandEin {

@@ -149,13 +149,13 @@ test('19 fields without a number are kept as values; objects are reported as kom
 });
 
 test('20 errors name the place: JavaScript syntax, unknown function, mini notation (line and column of the string)', () => {
-  assert.match(musterZuEreignissen({ code: 'note("c e")\n.add(' }).fehler, /^Zeile 2: /);
+  assert.match(musterZuEreignissen({ code: 'note("c e")\n.add(' }).fehler, /^Line 2: /);
   const f = musterZuEreignissen({ code: 's("bd hh")\n.fooBar(2)' });
   assert.equal(f.ok, false);
-  assert.match(f.fehler, /^Zeile 2, Spalte \d+: .*fooBar is not a function/);
+  assert.match(f.fehler, /^Line 2, column \d+: .*fooBar is not a function/);
   const m = musterZuEreignissen({ code: 's("bd hh")\n.fast("<2 [3")' });
-  assert.match(m.fehler, /^Zeile 2, Spalte \d+: mini notation/);
-  assert.match(musterZuEreignissen({ code: '  ' }).fehler, /^Zeile 1: empty/);
+  assert.match(m.fehler, /^Line 2, column \d+: mini notation/);
+  assert.match(musterZuEreignissen({ code: '  ' }).fehler, /^Line 1: empty/);
   assert.match(musterZuEreignissen({ code: '42' }).fehler, /not a Strudel pattern/);
   assert.equal(musterZuEreignissen({ code: 's("bd")', takte: 0 }).grund, 'argument_ungueltig');
 });

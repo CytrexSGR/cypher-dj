@@ -472,7 +472,7 @@
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
       {"name": "spur", "typ": "s", "einheit": "text", "notiz": "project track id of a loop deck track (playback key id), max 32 chars"},
-      {"name": "zelle", "typ": "i", "einheit": "nummer", "bereich": [1, 8], "notiz": "cell index on that track"},
+      {"name": "zelle", "typ": "i", "einheit": "nummer", "bereich": [1, 16], "notiz": "cell index on that track: 1..8 on a loop deck track, 1..16 on a machine track"},
       {"name": "ab_beat", "typ": "d", "einheit": "beat", "notiz": "core beat at which the cell takes effect"},
       {"name": "versatz_beats", "typ": "d", "einheit": "beat", "notiz": "position inside the cell at ab_beat, 0 <= v < beats"}]},
     {"adresse": "/k/arr/zelle_stopp", "typen": ",hssd", "abschnitt": "4.11", "richtung": "an_kern", "felder": [
@@ -480,6 +480,12 @@
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
       {"name": "spur", "typ": "s", "einheit": "text", "notiz": "project track id of a loop deck track"},
       {"name": "ab_beat", "typ": "d", "einheit": "beat", "notiz": "core beat at which the track falls silent (ARR_NAHT fade)"}]},
+    {"adresse": "/k/arr/geraet_wert", "typen": ",hssif", "abschnitt": "4.11", "richtung": "an_kern", "felder": [
+      {"name": "id", "typ": "h", "einheit": "kennung"},
+      {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
+      {"name": "spur", "typ": "s", "einheit": "text", "notiz": "project track id of a machine track, max 32 chars"},
+      {"name": "param", "typ": "i", "einheit": "nummer", "bereich": [0, 63], "notiz": "device parameter index on that track: the RB_PARAMETER index on an rb338 track, k<n> minus 1 on a takt16 track"},
+      {"name": "wert", "typ": "f", "einheit": "faktor", "bereich": [0, 1], "notiz": "live value, applied at once; no project write, no undo step, no event"}]},
     {"adresse": "/k/rec/spur", "typen": ",hsiiiii", "abschnitt": "4.12", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
@@ -604,6 +610,18 @@
     {"adresse": "/e/taste", "typen": ",sihd", "abschnitt": "5.8", "richtung": "vom_kern", "felder": [
       {"name": "name", "typ": "s", "einheit": "text", "werte": "taste"},
       {"name": "wert", "typ": "i", "einheit": "zahl"},
+      {"name": "sample", "typ": "h", "einheit": "sample"},
+      {"name": "beat", "typ": "d", "einheit": "beat"}]},
+    {"adresse": "/e/note", "typen": ",iiihd", "abschnitt": "5.8", "richtung": "vom_kern", "felder": [
+      {"name": "quelle", "typ": "i", "einheit": "code", "bereich": [1, 8], "notiz": "1..8 midi_ein_1..8 (port + 1)"},
+      {"name": "ton", "typ": "i", "einheit": "zahl", "bereich": [0, 127]},
+      {"name": "vel", "typ": "i", "einheit": "zahl", "bereich": [0, 127], "notiz": "0 = note off (a 0x80 is sent as 0)"},
+      {"name": "sample", "typ": "h", "einheit": "sample"},
+      {"name": "beat", "typ": "d", "einheit": "beat"}]},
+    {"adresse": "/e/seitenziel", "typen": ",siihd", "abschnitt": "5.8", "richtung": "vom_kern", "felder": [
+      {"name": "ziel", "typ": "s", "einheit": "pfad", "notiz": "the target text of the learned entry exactly as in the mapping file (at most 47 characters)"},
+      {"name": "wert", "typ": "i", "einheit": "zahl", "notiz": "art taste: 1 press, 0 release"},
+      {"name": "quelle", "typ": "i", "einheit": "code", "bereich": [0, 8], "notiz": "0 hand_in (slot 0), 1..8 midi_ein_1..8"},
       {"name": "sample", "typ": "h", "einheit": "sample"},
       {"name": "beat", "typ": "d", "einheit": "beat"}]},
     {"adresse": "/e/gelernt", "typen": ",hiiiii", "abschnitt": "5.8", "richtung": "vom_kern", "felder": [
@@ -737,11 +755,11 @@
       {"name": "wert", "typ": "f", "einheit": "faktor", "bereich": [-1, 1], "notiz": "modulator output before depth at the last sample of the previous block; 25 Hz per modulator, playing or stopped, none without modulators"}]},
     {"adresse": "/zustand/zelle", "typen": ",siiddid", "abschnitt": "5.13", "richtung": "vom_kern", "felder": [
       {"name": "spur", "typ": "s", "einheit": "text", "notiz": "project track id"},
-      {"name": "zelle", "typ": "i", "einheit": "nummer", "bereich": [0, 8], "notiz": "playing cell, 0 = silent"},
+      {"name": "zelle", "typ": "i", "einheit": "nummer", "bereich": [0, 16], "notiz": "playing cell, 0 = silent (1..8 on a loop deck track, 1..16 on a machine track)"},
       {"name": "verwaist", "typ": "i", "einheit": "code", "bereich": [0, 1], "notiz": "1: the voice plays audio that is no longer the cell's audio in the loaded snapshot (E7)"},
       {"name": "ab_beat", "typ": "d", "einheit": "beat", "notiz": "core beat of the playing launch"},
       {"name": "versatz_beats", "typ": "d", "einheit": "beat"},
-      {"name": "wartend", "typ": "i", "einheit": "nummer", "bereich": [-1, 8], "notiz": "-1 nothing pending, 0 a pending stop, 1..8 a pending start"},
+      {"name": "wartend", "typ": "i", "einheit": "nummer", "bereich": [-1, 16], "notiz": "-1 nothing pending, 0 a pending stop, 1..8 a pending start (1..16 on a machine track)"},
       {"name": "wartend_ab", "typ": "d", "einheit": "beat", "notiz": "core beat of the pending launch, 0 when none"}]},
     {"adresse": "/zustand/ins_host", "typen": ",iiiiiiiiiiiiiiiiiiiiiiiii", "abschnitt": "5.13", "richtung": "vom_kern", "felder": [
       {"name": "h_1", "typ": "i", "einheit": "nummer", "bereich": [1, 1]},

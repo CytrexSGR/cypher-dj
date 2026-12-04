@@ -4,7 +4,7 @@ Die Karte der Quelle (§13.2 `tempo_karte_quelle`: quell_sekunde -> quell_beat) 
 `rubberband -3 --timemap`: jeder Eintrag (s, q) geht von Quell-Frame round(s * 48000) auf Ziel-Frame
 erster_schlag_frame + q * 60 / basis_bpm * 48000 (starres Raster, §13.1). Vor dem ersten und nach dem
 letzten Eintrag gilt das Randtempo der Karte; daraus folgen erster_schlag_frame und die Ziellaenge.
-Float rein, Float raus; die -12 dB Luft (08 NP K5) setzt der Aufrufer vorher (pegel.py). Die
+Float rein, Float raus; die -12 dB Luft (08 NP K5) setzt der Aufrufer vorher (level.py). Die
 Stimmungskorrektur laeuft im selben Aufruf (-p in Halbtoenen, §12.3)."""
 import os
 import re

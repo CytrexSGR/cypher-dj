@@ -10,6 +10,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { kodiere, dekodiere } from '../../contract/mock_core/osc.mjs';
+import { legeGruppeAb } from '../src/group_storage.mjs';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const PROZESS = path.join(HIER, '../generator_bk.mjs');
@@ -192,4 +193,33 @@ test('stream 6 follows ITS taktart file while stream 5 without a file stays on 4
   assert.match(x.log, /stream 6: bar 3 -> 4 beats/);
   assert.doesNotMatch(x.log, /stream 5: bar/);
   assert.ok(x.eingang.length > vorher);
+});
+
+// Strudel common bar task 2: the group landing beat reaches every stream of the shared process
+test('streams 5 and 6 get group pairs with one ziel_beat: both statuses carry it; stream 7 is untouched', { timeout: 20000 }, async (t) => {
+  const x = await starte(t);
+  for (const s of [5, 6, 7]) fs.writeFileSync(path.join(x.tmp, `erzeuger${s}/strom1.js`), 'note("c3 e3")');
+  x.uhr(6.0);                           // 240 BPM: 4 beats per second
+  await warte(500);
+  const status = (s) => JSON.parse(fs.readFileSync(path.join(x.tmp, `erzeuger${s}/status.json`), 'utf8'));
+  const vorher7 = status(7), nr0 = { 5: status(5).nr, 6: status(6).nr };
+  for (const s of [5, 6]) legeGruppeAb(path.join(x.tmp, `erzeuger${s}`), { text: 'note("g3 b3")', von: 'test', zeit: Date.now(), ziel_beat: 16, gruppe: 'g1' });
+  await warte(600);
+  for (const s of [5, 6]) {
+    const st = status(s);
+    assert.equal(st.ab_beat, 16, `stream ${s}: ${x.log}`);
+    assert.equal(st.gruppe, 'g1');
+    assert.equal(st.nr, nr0[s] + 1);
+    assert.equal(st.verpasst, undefined);
+  }
+  assert.deepEqual(status(7), vorher7);
+  // a pair whose landing beat has passed: missed on stream 5, the stream keeps nr and ab_beat
+  const vorher5 = status(5);
+  legeGruppeAb(path.join(x.tmp, 'erzeuger5'), { text: 'note("a3")', von: 'test', zeit: Date.now(), ziel_beat: 6.5, gruppe: 'g2' });
+  await warte(600);
+  const st5 = status(5);
+  assert.equal(st5.verpasst?.gruppe, 'g2', x.log);
+  assert.equal(st5.nr, vorher5.nr);
+  assert.equal(st5.ab_beat, vorher5.ab_beat);
+  assert.equal(status(6).verpasst, undefined);
 });

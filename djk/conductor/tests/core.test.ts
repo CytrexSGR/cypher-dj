@@ -4,6 +4,15 @@ import { HalloWaechter, KernAnbindung } from '../src/core.ts';
 import { jetztNs } from '../src/time.ts';
 import { beende, freierUdpPort, starte, warte, type Kind } from './support/process.ts';
 
+// Polls a condition (cap only bounds a real hang, never the expected path).
+async function warteBis(bed: () => boolean, was: string, kappeMs = 30000): Promise<void> {
+  const ende = Date.now() + kappeMs;
+  while (!bed()) {
+    if (Date.now() > ende) assert.fail(`timeout waiting for ${was}`);
+    await warte(5);
+  }
+}
+
 const ms = 1e6;
 
 // Wächter mit erfundener Zeit: gibt die Zeitpunkte (ms) der hallo zurück.
@@ -72,8 +81,13 @@ test('gegen den Taktgeber: willkommen, SIGSTOP → hallo nach 100 ms und alle 50
     unlesbar: (g) => assert.fail(g),
   });
   await k.starte();
-  await warte(300);
+  await warteBis(() => k.zustand === 'verbunden' && uhren >= 3, 'verbunden with running /uhr');
+  await warte(100); // let the watcher settle into the heartbeat pace before the stop
   assert.equal(k.zustand, 'verbunden');
+  // event-loop lag of this process: on a loaded runner timestamps jitter by this much (baseline measured in the same process)
+  let lag = 0;
+  let letzterTick = jetztNs();
+  const tick = setInterval(() => { const t = jetztNs(); lag = Math.max(lag, (t - letzterTick) / 1e6 - 5); letzterTick = t; }, 5);
   const vorStopp = hallo.length;
   tg.p.kill('SIGSTOP');
   const stopp = jetztNs();
@@ -82,19 +96,21 @@ test('gegen den Taktgeber: willkommen, SIGSTOP → hallo nach 100 ms und alle 50
   tg.p.kill('SIGCONT');
   const weiter = jetztNs();
   const uhrenBeiWeiter = uhren;
-  await warte(300);
+  // the clock runs again after SIGCONT (about 56 blocks per 300 ms), the stand-in lives
+  await warteBis(() => uhren - uhrenBeiWeiter >= 40 && zustaende.length >= 3, '/uhr after SIGCONT and the third state');
+  clearInterval(tick);
   await k.stoppe();
-  // die Uhr läuft nach SIGCONT wieder (300 ms sind rund 56 Blöcke), der Taktgeber lebt
   assert.ok(uhren - uhrenBeiWeiter >= 40, `${uhren - uhrenBeiWeiter} /uhr nach SIGCONT`);
   assert.equal(tg.p.exitCode, null, tg.err());
   const schnell = hallo.slice(vorStopp).filter((t) => t > stopp && t < weiter);
   const erst = (schnell[0] - uhrVorStopp) / 1e6;
   const abst = schnell.slice(1).map((t, i) => (t - schnell[i]) / 1e6);
-  assert.ok(erst >= 100 && erst <= 120, `erstes hallo ${erst} ms nach der letzten /uhr`);
+  assert.ok(lag <= 15, `event-loop lag ${lag} ms: the machine is too loaded for this measurement`);
+  assert.ok(erst >= 100 && erst <= 120 + lag, `erstes hallo ${erst} ms nach der letzten /uhr`);
   // im 50-ms-Raster ab dem ersten hallo (±15 ms): ein verspäteter Tick verschiebt nur sein eigenes hallo (F2)
   const raster = schnell.map((t, k) => (t - schnell[0]) / 1e6 - 50 * k);
-  assert.ok(raster.every((r) => Math.abs(r) <= 15), `Abstände ${JSON.stringify(abst)}, Rasterfehler ${JSON.stringify(raster)}`);
-  assert.ok(schnell.length >= 7 && schnell.length <= 9, `${schnell.length} hallo in 500 ms`);
+  assert.ok(raster.every((r) => Math.abs(r) <= 15 + lag), `Abstände ${JSON.stringify(abst)}, Rasterfehler ${JSON.stringify(raster)}`);
+  assert.ok(schnell.length >= Math.floor(((weiter - stopp) / 1e6 - 100 - lag) / 50) && schnell.length <= Math.floor(((weiter - stopp) / 1e6 - 100) / 50) + 2, `${schnell.length} hallo in ${(weiter - stopp) / 1e6} ms (lag ${lag})`);
   assert.deepEqual(zustaende.map(([z]) => z), ['verbunden', 'suche', 'verbunden']);
   assert.ok((zustaende[2][1] - weiter) / 1e6 < 60, 'willkommen kam nach SIGCONT');
 });

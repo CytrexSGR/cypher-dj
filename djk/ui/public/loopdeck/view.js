@@ -3,6 +3,7 @@
 // { a: 'loopdeck', f: { deck, spur, lauf } } (run state of one track). The nodes are built once and only updated afterwards, so focus and
 // drags survive a redraw. Per deck: head row (name, grid, STOP ALL, set menu, create button), scene column, four track columns.
 import { $$, el, melde } from '../page_state.js';
+import { bestaetige } from '../dock/bestaetigen.js';
 import { leereWellen, starteTakt } from '../session/waves.js';
 import { baueSpalte } from '../session/spalte.js';
 import { KERN, kernAusX, kernZuX } from '../curves.js';
@@ -26,7 +27,7 @@ const exportLaeuft = new Set();   // track decks with an export request in fligh
 
 // The live container belongs to live_view.js (which imports this module): it registers how to read "is it open" and how to open it (with its own
 // confirmation). Without it (tests of this view alone) the container counts as closed and opening fails.
-const haken = { liveOffen: () => false, oeffneLive: async () => ({ ok: false }), frage: (t) => window.confirm(t) };
+const haken = { liveOffen: () => false, oeffneLive: async () => ({ ok: false }), frage: (t) => bestaetige(t, { ok: 'OK' }) };
 export function setzeLiveHaken(h) { Object.assign(haken, h); }
 // The large view of a deck (gross.js, the pop-up) registers how to open it: the head button and a double click on the deck name call it.
 let grossHaken = null;
@@ -45,7 +46,7 @@ async function senden(weg, daten, { ohneFrage = false, wiederholt = false } = {}
     const r = await fetch(weg, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(daten) });
     const j = await r.json().catch(() => ({}));
     if (r.status === 409 && j.grund === 'projekt_offen' && !wiederholt) {
-      if (ohneFrage || !haken.frage(FRAGE_PROJEKT)) return { ok: false, j, abgelehnt: true };
+      if (ohneFrage || !(await haken.frage(FRAGE_PROJEKT))) return { ok: false, j, abgelehnt: true };
       const o = await haken.oeffneLive();
       if (!o?.ok) return { ok: false, j, abgelehnt: true };
       return senden(weg, daten, { wiederholt: true });
@@ -371,18 +372,26 @@ export const exportBusy = (von) => exportLaeuft.has(von);
 // The stand is read once for the export row even when no loop place shows (the L1/L2 toggle and the target need it).
 export function sorgeFuerStand() { if (!standAngefragt) ladeStand(); }
 export async function exportiereVonDeck(von, spur = null) {
-  if (exportLaeuft.has(von)) return false;   // one request per track deck: a double click does not fill two cells
-  exportLaeuft.add(von); meldeExport();
-  try { return await sendeExport(von, spur); } finally { exportLaeuft.delete(von); meldeExport(); }
+  return schickeExport(von, { von_deck: von }, spur, () => 'Loop exported');
 }
-async function sendeExport(von, spur) {
+// SEQ place -> loop deck: the same request with the deck rendered offline as the source (POST /loopdeck/laden { quelle: { von_seq } }).
+// The busy key is `seq<platz>`, apart from the track deck numbers.
+export async function exportiereVonSeq(platz, spur = null) {
+  return schickeExport(`seq${platz}`, { von_seq: platz }, spur, () => `SEQ ${'ABCD'[platz - 1] ?? platz} exported`);
+}
+async function schickeExport(schluessel, quelle, spur, wort) {
+  if (exportLaeuft.has(schluessel)) return false;   // one request per source: a double click does not fill two cells
+  exportLaeuft.add(schluessel); meldeExport();
+  try { return await sendeExport(quelle, spur, wort); } finally { exportLaeuft.delete(schluessel); meldeExport(); }
+}
+async function sendeExport(quelle, spur, wort) {
   const ziel = exportZiel();
-  const koerper = { deck: ziel.deck, quelle: { von_deck: von } };
+  const koerper = { deck: ziel.deck, quelle };
   if (spur !== null) { koerper.spur = spur; if (ziel.spur === spur) koerper.zelle = ziel.zelle; }
   const r = await senden('/loopdeck/laden', koerper);
   if (!r.ok) return false;
   const a = ansichten.get(ziel.deck); if (a) a.ziel = null;
-  melde(`Loop exported to LOOP ${ziel.deck} track ${r.j.spur ?? '?'}, cell ${r.j.zelle ?? '?'}`);
+  melde(`${wort()} to LOOP ${ziel.deck} track ${r.j.spur ?? '?'}, cell ${r.j.zelle ?? '?'}`);
   await ladeStand();
   return true;
 }

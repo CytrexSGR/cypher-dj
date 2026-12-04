@@ -23,6 +23,7 @@ function projekt(ketten = {}, werte = [], rack = null) {
 async function seite(t, p, opt = { hoehe: 1080 }) {
   const s = await starteSeite(opt);
   t.after(() => s.stoppe());
+  const bis0 = s.bis; s.bis = (fn, ms = 30000) => bis0(fn, ms);   // the cap only bounds a real hang, never the expected path
   await s.oeffne();
   await s.saat(p);
   return s;
@@ -100,7 +101,7 @@ test('failure case: the stage is removed under the open face: the face closes wi
   await oeffneKlick(s);
   assert.equal(await zaehle(s, FACE), 1);
   await entferne(s);
-  assert.ok(await s.bis(async () => (await zaehle(s, FACE)) === 0, 500), 'the face is gone');
+  assert.ok(await s.bis(async () => (await zaehle(s, FACE)) === 0), 'the face is gone');
   const n = (await aend(s)).length;
   assert.deepEqual((await aend(s)).at(-1).befehle, ['insert_entfernen']);
   await warte(300);

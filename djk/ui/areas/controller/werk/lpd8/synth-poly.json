@@ -1,1 +1,13 @@
-{"schema":1,"name":"synth-poly","modell":"lpd8","art":"instrument","graph":"synth-poly","eintraege":[]}
+{"schema":1,"name":"synth-poly","modell":"lpd8","art":"instrument","graph":"synth-poly",
+"eintraege":[{"regler":"Pad 1","knopf":47,"stufen":2},{"regler":"Pad 2","knopf":48,"stufen":5},{"regler":"Pad 3","knopf":51,"stufen":2},{"regler":"Pad 4","knopf":9,"stufen":3}],
+"seiten":{"main":[{"regler":"Pad 1","knopf":47,"stufen":2},{"regler":"Pad 2","knopf":48,"stufen":5},{"regler":"Pad 3","knopf":51,"stufen":2},{"regler":"Pad 4","knopf":9,"stufen":3}],"mod":[{"regler":"Pad 1","knopf":40,"stufen":4},{"regler":"Pad 2","knopf":41,"stufen":7},{"regler":"Pad 3","knopf":42,"stufen":5},{"regler":"Pad 4","knopf":59,"stufen":4},{"regler":"Pad 5","knopf":61,"stufen":2},{"regler":"Pad 6","knopf":58,"stufen":7}]},
+"programme":[
+{"name":"OSCILLATOR \u00b7 OSC 2 \u00b7 UNISON","seite":"main",
+"eintraege":[{"regler":"Pad 1","knopf":47,"stufen":2},{"regler":"Pad 2","knopf":48,"stufen":5},{"regler":"Pad 3","knopf":51,"stufen":2},{"regler":"Pad 4","knopf":9,"stufen":3}]},
+{"name":"FILTER \u00b7 FILTER ENV \u00b7 AMP ENV","seite":"main",
+"eintraege":[{"regler":"Pad 1","knopf":8,"stufen":3}]},
+{"name":"LFO \u00b7 CHORUS \u00b7 VOICE / TUNE","seite":"main",
+"eintraege":[{"regler":"Pad 1","knopf":44,"stufen":5},{"regler":"Pad 2","knopf":27,"stufen":3},{"regler":"Pad 3","knopf":54,"stufen":7}]},
+{"name":"MOD ENV \u00b7 LFO 2 \u00b7 WAVE \u00b7 WARP / STACK \u00b7 PHASE MOD","seite":"mod",
+"eintraege":[{"regler":"Pad 1","knopf":40,"stufen":4},{"regler":"Pad 2","knopf":41,"stufen":7},{"regler":"Pad 3","knopf":42,"stufen":5},{"regler":"Pad 4","knopf":59,"stufen":4},{"regler":"Pad 5","knopf":61,"stufen":2},{"regler":"Pad 6","knopf":58,"stufen":7}]},
+{"name":"CHAOS","seite":"mod","eintraege":[]}]}

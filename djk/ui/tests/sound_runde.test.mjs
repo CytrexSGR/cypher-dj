@@ -3,12 +3,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   merkmale, wirkung, kosinus, schluesselVon, kandidaten, annehmbar, auffuellen, zahlText, platzA, bauePlatz,
-  aufgeloest, stammbaumNachWahl, stammbaumZurueck, wegVon, wortFrei, stufenWerte, weiter, ausgleichDb, ausgleichRest, imDeckel,
+  aufgeloest, stammbaumNachWahl, stammbaumNachStation, stammbaumZurueck, graphDesKnotens, wegVon,
+  wortFrei, stufenWerte, weiter, ausgleichDb, ausgleichRest, imDeckel,
 } from '../project/sound_runde.ts';
 import {
   pruefeStammbaum, STAMM_MAX_KNOTEN, SKALA, WORTE, WORT_MIN, MERKMALE, RUNGEN, MAX_STUFEN_KNOPF, START_RUNGE, UEBERSCHUSS,
 } from '../project/sound_runde_contract.ts';
 import { ZWOELFTEL_HZ } from '../project/sound_contract.ts';
+import { pruefeProjekt } from '../project/model_check_project.ts';
+import { normalisiere } from '../project/storage.ts';
 
 const NULL = { hell: 0, sub: 0, hoehen: 0, bewegung: 0, fuelle: 0, breite: 0, punch: 0, pegel: 0 };
 const mit = (o) => ({ ...NULL, ...o });
@@ -522,4 +525,89 @@ test('what the level match cannot make up: the fader cap leaves a rest, a track 
   assert.equal(ausgleichRest(-9.1, null), 0);  // no fader to move: no match at all, nothing is promised
   assert.equal(ausgleichRest(-30, -6), 18);
   assert.ok(imDeckel(-6.9, 0) && !imDeckel(-7.1, 0) && !imDeckel(-9.1, 0));
+});
+
+// --- find sound part 2, task 8: tree nodes carry graph and station ---------------------------------------------------------------------------
+const G_BAUM = { graph: 'g1', aktiv: 'n3', knoten: [
+  { id: 'n1', eltern: null, werte: BASIS, text: 'start' },
+  { id: 'n2', eltern: 'n1', graph: 'g1-a1b2c3', station: 'dub-akkord/bandpass', werte: { k2: 0.4 }, text: 'band-pass' },
+  { id: 'n3', eltern: 'n2', werte: { k1: 0.7 }, text: 'brighter' },
+  { id: 'n4', eltern: 'n1', werte: { k3: 0.2 }, text: 'darker' }] };
+
+test('tree with a graph node', () => {
+  assert.deepEqual(pruefeStammbaum(G_BAUM), []);
+  assert.deepEqual(pruefeStammbaum({ ...G_BAUM, knoten: G_BAUM.knoten.map((k) => (k.id === 'n2' ? { ...k, station: 'inline/bandpass' } : k)) }), []);
+  const st = (station) => pruefeStammbaum({ ...G_BAUM, knoten: G_BAUM.knoten.map((k) => (k.id === 'n2' ? { ...k, station } : k)) });
+  assert.equal(st(`${'a'.repeat(24)}/${'b'.repeat(24)}`).length, 0, '49 characters are fine');
+  assert.equal(st(`${'a'.repeat(25)}/${'b'.repeat(24)}`).length, 1, '50 characters are refused');
+  assert.equal(st('no-slash').length, 1);
+  assert.equal(st('').length, 1);
+  const gr = (graph) => pruefeStammbaum({ ...G_BAUM, knoten: G_BAUM.knoten.map((k) => (k.id === 'n2' ? { ...k, graph } : k)) });
+  assert.equal(gr('Bad Name').length, 1);
+  assert.equal(gr('x'.repeat(33)).length, 1);
+  assert.equal(pruefeStammbaum({ ...G_BAUM, knoten: [{ ...G_BAUM.knoten[0], graph: 'g2' }, ...G_BAUM.knoten.slice(1)] }).length, 1,
+    'the root takes its graph from the tree');
+  assert.equal(pruefeStammbaum({ ...G_BAUM, knoten: [G_BAUM.knoten[0], { ...G_BAUM.knoten[1], farbe: 1 }, ...G_BAUM.knoten.slice(2)] }).length, 1,
+    'other unknown fields are still refused');
+  assert.equal(graphDesKnotens(G_BAUM, 'n1'), 'g1');
+  assert.equal(graphDesKnotens(G_BAUM, 'n2'), 'g1-a1b2c3');
+  assert.equal(graphDesKnotens(G_BAUM, 'n3'), 'g1-a1b2c3', 'below the node its graph is inherited');
+  assert.equal(graphDesKnotens(G_BAUM, 'n4'), 'g1', 'a branch above it keeps the root graph');
+});
+
+test('old trees are unchanged', () => {
+  const b1 = stammbaumNachWahl({ baum: null, graph: 'g1', basis: BASIS, param: 'k1', wert: 0.68, text: 'p1' });
+  const vorher = JSON.stringify(b1);
+  const b2 = stammbaumNachWahl({ baum: b1, graph: 'g1', basis: { ...BASIS, k1: 0.68 }, param: 'k2', wert: 0.43, text: 'p2' });
+  assert.equal(JSON.stringify({ ...b2, aktiv: b1.aktiv, knoten: b2.knoten.slice(0, b1.knoten.length) }), vorher, 'the old nodes stay byte-equal');
+  assert.deepEqual(Object.keys(b2.knoten[2]), ['id', 'eltern', 'werte', 'text'], 'a knob pick writes no graph and no station');
+  const z = stammbaumZurueck({ baum: b2, basis: { ...BASIS, k1: 0.68, k2: 0.43 } });
+  assert.deepEqual(Object.keys(z.baum.knoten[0]), ['id', 'eltern', 'werte', 'text']);
+  assert.equal(z.graph, 'g1');
+});
+
+test('a stored project with a tree of before part 2 loads and continues unchanged', () => {
+  const text = readFileSync(new URL('./fixtures/stammbaum_projekt_vor_bauweg.json', import.meta.url), 'utf8');
+  const roh = JSON.parse(text);
+  const g = pruefeProjekt(roh);
+  assert.ok('projekt' in g, g.fehler);
+  assert.equal(JSON.stringify(normalisiere(g.projekt), null, 1) + '\n', text, 'the file is written back byte-equal');
+  const spur = g.projekt.spuren[0], baum = spur.stammbaum;
+  assert.deepEqual(baum, roh.spuren[0].stammbaum);
+  assert.equal(graphDesKnotens(baum, baum.aktiv), spur.geraet.graph, 'the tree is valid for the track');
+  const jetzt = spur.geraet.parameter;
+  assert.deepEqual(aufgeloest(baum), jetzt);
+  const neu = stammbaumNachWahl({ baum, graph: spur.geraet.graph, basis: jetzt, param: 'k4', wert: 0.55, text: 'wider' });
+  assert.equal(JSON.stringify(neu.knoten.slice(0, baum.knoten.length)), JSON.stringify(baum.knoten), 'the tree continues, old nodes byte-equal');
+  assert.deepEqual(neu.knoten.at(-1), { id: 'n6', eltern: 'n5', werte: { k4: 0.55 }, text: 'wider' });
+  const z = stammbaumZurueck({ baum, basis: jetzt });
+  assert.equal(z.baum.aktiv, 'n2'); assert.deepEqual(z.werte, { k5: 0.6 }); assert.equal(z.graph, spur.geraet.graph);
+});
+
+test('a station pick adds a node with its graph; the knob round continues the tree on the device; back names the graph', () => {
+  const k = { k1: 0.3, k2: 0.2 };
+  const b = stammbaumNachStation({ baum: null, graph: 'sem', basis: k, neuGraph: 'sem-abc123', werte: { ...k, k2: 0.44 },
+    station: 'inline/bandpass', text: 'Band-pass: band-pass, more resonance' });
+  assert.deepEqual(b, { graph: 'sem', aktiv: 'n2', knoten: [
+    { id: 'n1', eltern: null, werte: k, text: 'start' },
+    { id: 'n2', eltern: 'n1', graph: 'sem-abc123', station: 'inline/bandpass', werte: { k2: 0.44 }, text: 'Band-pass: band-pass, more resonance' }] });
+  assert.deepEqual(pruefeStammbaum(b), []);
+  // a pick that keeps the graph writes no graph field
+  const gleich = stammbaumNachStation({ baum: null, graph: 'sem', basis: k, neuGraph: 'sem', werte: { ...k, k1: 0.5 }, station: 'inline/s', text: 't' });
+  assert.equal('graph' in gleich.knoten[1], false);
+  // the knob round on the device: the tree continues instead of starting again
+  const b2 = stammbaumNachWahl({ baum: b, graph: 'sem-abc123', basis: { ...k, k2: 0.44 }, param: 'k1', wert: 0.6, text: 'brighter' });
+  assert.equal(b2.knoten.length, 3);
+  assert.equal(graphDesKnotens(b2, b2.aktiv), 'sem-abc123');
+  assert.equal('graph' in b2.knoten[2], false);
+  // ... and a tree whose active graph is not the track's graph is replaced as before
+  assert.equal(stammbaumNachWahl({ baum: b, graph: 'sem', basis: k, param: 'k1', wert: 0.6, text: 'x' }).knoten.length, 2);
+  // back over the station node names the root graph and all knob values of the target
+  const z = stammbaumZurueck({ baum: b2, ziel: 'n1', basis: { k1: 0.6, k2: 0.44 } });
+  assert.equal(z.graph, 'sem');
+  assert.deepEqual(aufgeloest(z.baum), k);
+  // a second station pick on the device appends below it; the graph field only when it differs from the inherited one
+  const b3 = stammbaumNachStation({ baum: b2, graph: 'sem-abc123', basis: { k1: 0.6, k2: 0.44 }, neuGraph: 'sem-abc123', werte: { k1: 0.6, k2: 0.44, k7: 0.5 },
+    station: 'inline/echo', text: 'echo' });
+  assert.deepEqual(b3.knoten.at(-1), { id: 'n4', eltern: 'n3', station: 'inline/echo', werte: { k7: 0.5 }, text: 'echo' });
 });

@@ -1,0 +1,10 @@
+/* The confirm dialog of the dock (dock/bestaetigen.js). It sits on the page body, so its classes carry their own prefix (w-frage-*).
+   z-index above the menus and plugin popovers of the page (1000): a dialog that takes Enter must never be hidden behind one. */
+.w-frage-huelle { position: fixed; inset: 0; z-index: 1100; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .55); }
+.w-frage { width: min(380px, 92vw); display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; font-size: 12px; color: var(--text); }
+.w-frage-text { line-height: 1.4; white-space: pre-line; }
+.w-frage-fuss { display: flex; justify-content: flex-end; gap: 8px; }
+.w-frage-knopf { background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px 12px; font: inherit; font-size: 10px; letter-spacing: .06em; cursor: pointer; }
+.w-frage-knopf:hover, .w-frage-knopf:focus-visible { border-color: var(--text); outline: none; }
+.w-frage-knopf:focus-visible { box-shadow: 0 0 0 2px rgba(255, 255, 255, .25); }
+.w-frage-ja:hover, .w-frage-ja:focus-visible { color: var(--kill); border-color: var(--kill); }

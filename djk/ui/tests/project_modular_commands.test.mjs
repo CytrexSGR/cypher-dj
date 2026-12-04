@@ -40,7 +40,9 @@ test('S17 T1.8 refusals', () => {
   const p = ok(neuesProjekt('T'), { befehl: 'bk_setzen', kanal: 'erz/2', graph: 'a' }).projekt;
   const b = (x) => ({ befehl: 'bk_setzen', kanal: 'erz/2', graph: 'a', ...x });
   lehntAb(p, b({ kanal: 'erz/4' }), 'argument_ungueltig');
-  lehntAb(p, b({ kanal: 'erz/9' }), 'argument_ungueltig');
+  lehntAb(p, b({ kanal: 'erz/8' }), 'argument_ungueltig');   // stream 8 is the cue-only input; erz/9 and erz/10 are instrument streams since wave 4 lane A (D3)
+  lehntAb(p, b({ kanal: 'deck/3' }), 'argument_ungueltig');   // the old table still had deck/3 and deck/4
+  assert.ok(ok(p, b({ kanal: 'erz/9' })) && ok(p, b({ kanal: 'master' })), 'erz/9 and master are channels now');
   lehntAb(p, b({ kanal: 'deck/5' }), 'argument_ungueltig');
   lehntAb(p, b({ graph: '../x' }), 'argument_ungueltig');
   lehntAb(p, b({ regler: Array(7).fill(0.5) }), 'argument_ungueltig');

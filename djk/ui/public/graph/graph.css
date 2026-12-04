@@ -1,0 +1,69 @@
+/* GRAPH view (wave 4, D6). Applies only under body.graph; the other views stay untouched. The page's own colours and system font, calm: one accent per kind. */
+#graph { display: none; }
+body.graph, body.graph.lib-zu, body.graph.lib-gross {
+  grid-template-rows: var(--kopf) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "kopf" "gr";
+}
+body.graph #kopf { grid-area: kopf; }
+body.graph #pult, body.graph #bestand { display: none; }
+body.graph #graph {
+  grid-area: gr; display: grid; position: relative; min-width: 0; min-height: 0; gap: 8px;
+  grid-template-rows: auto minmax(0, 1fr); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; overflow: hidden;
+}
+#graph [hidden] { display: none !important; }
+#graph .g-pfad { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; }
+#graph .g-krume { padding: 4px 12px; border-radius: 8px; background: transparent; border-color: transparent; color: var(--dim); font-weight: 600; letter-spacing: .04em; }
+#graph .g-krume:hover { color: var(--text); border-color: var(--line); }
+#graph .g-krume.g-jetzt { color: var(--text); background: var(--panel2); border-color: var(--line); }
+#graph .g-trenn { color: var(--line); }
+#graph .g-flaeche { position: relative; min-height: 0; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+#graph .g-svg { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#graph .g-svg:active { cursor: grabbing; }
+#graph .g-leer-text { padding: 24px; color: var(--dim); }
+#graph .g-knopf-wahl { margin-left: 10px; padding: 3px 12px; }
+
+#graph .g-knoten rect { fill: var(--panel2); stroke: var(--line); stroke-width: 1.2; }
+#graph .g-knoten.g-klick { cursor: pointer; }
+#graph .g-knoten.g-klick:hover rect { stroke: var(--dim); }
+#graph .g-name { fill: var(--text); font-size: 13px; font-weight: 600; }
+#graph .g-art { fill: var(--dim); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+#graph .g-kopf { fill: var(--dim); font-size: 11px; letter-spacing: .16em; font-weight: 600; text-transform: uppercase; }
+#graph .g-art-container rect { stroke: var(--a); }
+#graph .g-art-master rect { stroke: var(--b); }
+#graph .g-art-bus rect, #graph .g-art-fx rect, #graph .g-art-cue rect { stroke: var(--c2); }
+#graph .g-art-gruppe rect { stroke: var(--c2); }
+#graph .g-art-spur rect { stroke: var(--d3); }
+#graph .g-art-return rect { stroke: var(--c); }
+#graph .g-art-eingang rect, #graph .g-art-ausgang rect { stroke: var(--a); }
+#graph .g-art-note rect, #graph .g-art-notenwahl rect { stroke: var(--b); }
+
+#graph .g-kante { fill: none; stroke: #4a4f5c; stroke-width: 1.4; }
+#graph .g-kante.g-send { stroke: var(--c); stroke-dasharray: 6 5; }
+#graph .g-kante.g-noten { stroke: var(--b); opacity: .7; }
+#graph .g-spitze { fill: #4a4f5c; }
+#graph .g-wert { fill: var(--c); font-size: 11px; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; font-variant-numeric: tabular-nums; }
+
+#graph .g-badge { cursor: pointer; }
+#graph .g-badge rect { fill: var(--bg); stroke: var(--line); stroke-width: 1; }
+#graph .g-badge text { fill: var(--dim); font-size: 10px; font-weight: 600; }
+#graph .g-badge.g-voll rect { stroke: var(--a); }
+#graph .g-badge.g-voll text { fill: var(--a); }
+#graph .g-badge:hover rect { fill: var(--panel2); }
+
+#graph .g-knopf rect:first-child { fill: var(--panel2); stroke: var(--line); }
+#graph .g-wert-k { fill: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+#graph .g-balken { fill: var(--a); opacity: .8; stroke: none; }
+
+#graph .g-waehler { position: absolute; top: 52px; left: 12px; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px #0008; }
+#graph .g-waehler select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; min-width: 14ch; max-width: 60vw; }
+#graph .g-meldung { position: absolute; right: 16px; bottom: 16px; font-size: 12px; color: var(--dim); }
+
+@media (max-width: 640px) {
+  body.graph #graph { padding: 8px; }
+  #graph .g-krume { padding: 6px 10px; }
+}
+
+/* like the tracker: the DJ head zone (ROUTING, FX1, FX2, COLOR, FX3, scenes, phones) is folded away behind the DJ FX toggle */
+body.graph #djfx-auf { display: inline-block; }
+body.graph:not(.djfx-auf) #kopf > #fx, body.graph:not(.djfx-auf) #kopf > #seq-szenen { display: none; }

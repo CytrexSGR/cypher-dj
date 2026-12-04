@@ -16,6 +16,7 @@
 #include <string>
 #include <vector>
 
+#include "cypherdj/arr_mz_limits.h"   // groove machines: the ARR_MZ_* limits
 #include "cypherdj/kit.h"             // 1.9: the Kit struct (header-only destructor; kit.cpp stays out of the link of the standalone targets)
 #include "cypherdj/store_account.h"
 #include "cypherdj/signalbox/controls.h"   // BK_REGLER_N: the knob count of a Baukasten graph (header-only constants)
@@ -84,7 +85,7 @@ static_assert(ARR_INS_KOMP <= 999 && ARR_INS_LIM <= 999 && ARR_INS_GATE <= 999 &
 static_assert(ARR_INS_KOMP <= 256 && ARR_INS_EQ <= 256 && ARR_INS_SAETT <= 256 && ARR_INS_TRANS <= 256 && ARR_INS_BILD <= 256, "ArrStufe::slot is uint8_t");
 constexpr int BK_KNOEPFE = cypherdj::stellwerk::BK_REGLER_N;   // knobs k1..k64 of a Baukasten graph (track device parameters, insert stages, channel rows)
 constexpr int ARR_PARAMETER = BK_KNOEPFE;   // device parameters per internal track: the four RB-338 ones and the Baukasten knobs k1..k64 (was 8 before the 32-knob widening, 32 before the 64-knob one)
-constexpr int ARR_BK_MAX = 16;          // S20: Baukasten tracks per playback (8 until 2026-11-18); = MAX_BK_SPUREN in model.ts (pinned by tests/project_bk_device.test.mjs)
+constexpr int ARR_BK_MAX = 32;          // S20: Baukasten tracks per playback (8 until 2026-11-18, 16 until groove machines K5); = MAX_BK_SPUREN in model.ts (pinned by tests/project_bk_device.test.mjs)
 // Every bk track has live override rows spur/<slot>/bk/<k> (since 2026-11-21 SPUR_BK_SLOTS == ARR_BK_MAX; Arrangement::bk_slot_ is -1 only for non-bk tracks).
 static_assert(cypherdj::stellwerk::SPUR_BK_SLOTS == ARR_BK_MAX, "every bk track has live override rows: SPUR_BK_SLOTS must equal ARR_BK_MAX");
 // arr-bk slice 3: the track number an insert stage uses in the key of the graph store (tracks and members are below 1000)
@@ -295,6 +296,56 @@ struct ArrZelle {
   ZellHuelle huellen[ZELL_HUELLEN_MAX] = {};
 };
 
+// Groove machines (contract C1): one MIDI cell of a machine track as a pass stream. The page server unrolls a pattern into passes; the core only plays them
+// (K2). A stream is ONE block of locked pages: this head, then the event array, then the knob triples (pointers into the same block). Built by the loader
+// thread, never allocated in the callback. `halter` is a plain field, accessed only through std::atomic_ref<int32_t> (like ArrAudio::halter): a launcher
+// voice playing the stream holds it past the swap of the snapshot, so a rewritten pattern takes effect at the next pass start, never mid pass.
+struct ArrMzEreignis {
+  double beat;          // pass beats
+  uint8_t ton, vel;     // note 0..127; velocity 1..127 for art 1, 0 for art 0 and 2
+  uint8_t art;          // 0 note off, 1 note on, 2 late off (after the note-ons of the same sample)
+  uint8_t n_regler;     // knob triples of this event (art 1 only, 0..ARR_MZ_REGLER_JE)
+  int32_t regler_von;   // index into ArrMzStrom::regler
+};
+struct ArrMzRegler {
+  uint8_t k;            // knob index 0..63 (bk only)
+  uint8_t rel;          // 0 absolute (w 0..1), 1 summand (w -1..1)
+  float w;
+};
+struct ArrMzKit {
+  uint8_t p;            // device parameter index (rb338: 0..6, bk: knob 0..63)
+  float w;              // 0..1
+};
+struct ArrMzListe {
+  int32_t von = 0;      // index into ArrMzStrom::ereignisse
+  int32_t n = -1;       // number of events; -1 = absent variant (f, l: "same as n")
+};
+constexpr int ARR_MZ_NORMAL = 0, ARR_MZ_FILL = 1, ARR_MZ_LST = 2;   // variant index into ArrMzPass::liste
+struct ArrMzPass {
+  ArrMzListe liste[3];   // n, f, l
+};
+struct ArrMzStrom {
+  double pass_beats = 0;                 // core beats per pass
+  int32_t n_kit = 0;
+  ArrMzKit kit[ARR_MZ_KIT_MAX];
+  ArrMzPass einlauf;                     // pass 1 after a launch
+  int32_t n_schleife = 0;                // 1..ARR_MZ_SCHLEIFE_MAX, launch pass n >= 1 plays schleife[(n - 1) % n_schleife]
+  ArrMzPass schleife[ARR_MZ_SCHLEIFE_MAX];
+  int32_t n_ereignisse = 0, n_regler = 0;
+  const ArrMzEreignis* ereignisse = nullptr;
+  const ArrMzRegler* regler = nullptr;
+  size_t bytes = 0;                      // size of the block (head and arrays), for booking
+  int32_t halter = 0;                    // launcher voices holding this stream; std::atomic_ref only
+  // The events of variant v of a pass (an absent f or l is the normal list). *n = event count.
+  const ArrMzEreignis* hole(const ArrMzPass& p, int v, int* n) const noexcept {
+    const ArrMzListe& l = (v > 0 && v < 3 && p.liste[v].n >= 0) ? p.liste[v] : p.liste[ARR_MZ_NORMAL];
+    *n = l.n < 0 ? 0 : l.n;
+    return ereignisse + l.von;
+  }
+  static ArrMzStrom* neu(int n_ereignisse, int n_regler);   // one block of locked-page memory (arr_seiten_neu); head initialised, arrays zeroed; throws std::bad_alloc
+  static void frei(ArrMzStrom* s) noexcept;                  // munmap (lifts the lock); nullptr is fine
+};
+
 struct ArrSpur {
   int nr = 0;                        // 1..ARR_SPUREN (128); 0 = leer
   ArrArt art = ArrArt::leer;
@@ -347,6 +398,11 @@ struct ArrSpur {
   // S1b K5 reads the envelopes (`huellen`) at the cell position; for an `einmal` cell ArrZelle::beats is 0, so K5 must not divide by it.
   int n_zellen = 0;                  // filled cells
   ArrZelle zellen[ARR_ZELLEN] = {};  // index i = cell i+1
+  // Groove machines (playback /4 keys `maschine`, `mzellen`): the DJ place 1..4 of a machine track (0 = not a machine track) and its MIDI cells; index i = cell i+1,
+  // nullptr = empty slot. The streams belong to ArrSnapshot::mstroeme (freed through the cache, which defers a stream a launcher voice still holds).
+  int8_t maschine = 0;
+  int n_mzellen = 0;                 // entries of the list `mzellen` (including empty slots)
+  ArrMzStrom* mzellen[ARR_MZELLEN] = {};
 };
 
 // K1-Fix 8: Speicher in eigenen, anonym abgebildeten Seiten. Der Lade-Faden sperrt ihn nach dem Bau (mlock) und bucht ihn
@@ -364,6 +420,24 @@ inline void* arr_seiten_neu(size_t bytes) {         // wirft std::bad_alloc
 }
 inline void arr_seiten_frei(void* p, size_t bytes) noexcept {
   if (p) munmap(p, arr_seiten(bytes ? bytes : 1));
+}
+
+// Groove machines K1: the stream block (inline like the helpers above, so every translation unit with snapshots has it). Layout: head, events, knob triples.
+inline ArrMzStrom* ArrMzStrom::neu(int n_ereignisse, int n_regler) {
+  const size_t kopf = (sizeof(ArrMzStrom) + 7) / 8 * 8;
+  const size_t bytes = kopf + static_cast<size_t>(n_ereignisse) * sizeof(ArrMzEreignis) + static_cast<size_t>(n_regler) * sizeof(ArrMzRegler);
+  void* p = arr_seiten_neu(bytes);   // zeroed anonymous pages
+  ArrMzStrom* s = new (p) ArrMzStrom();
+  char* c = static_cast<char*>(p) + kopf;
+  s->ereignisse = reinterpret_cast<const ArrMzEreignis*>(c);
+  s->regler = reinterpret_cast<const ArrMzRegler*>(c + static_cast<size_t>(n_ereignisse) * sizeof(ArrMzEreignis));
+  s->n_ereignisse = n_ereignisse;
+  s->n_regler = n_regler;
+  s->bytes = bytes;
+  return s;
+}
+inline void ArrMzStrom::frei(ArrMzStrom* s) noexcept {
+  if (s) arr_seiten_frei(s, s->bytes);
 }
 
 // Geladenes Audio: rohes f32, 48 kHz, Stereo verschränkt (Spec 2.8). Gehört dem Cache; der Callback liest daten und
@@ -515,6 +589,21 @@ struct ArrPdcTabelle {
 
 constexpr int ARR_HARMONIE_MAX = 512;   // strand 7 task 5.2: entries of the playback head key `harmonie`
 
+// Owner list of the machine streams of one snapshot: frees what is left in it (error paths of the loader, tests; gib_wiedergabe hands the held
+// ones to the cache first and empties the list). Move-only, so a snapshot moved into another (tests do that) neither leaks nor frees twice.
+struct ArrMzStromListe : std::vector<ArrMzStrom*> {
+  ArrMzStromListe() = default;
+  ~ArrMzStromListe() { leeren(); }
+  ArrMzStromListe(const ArrMzStromListe&) = delete;
+  ArrMzStromListe& operator=(const ArrMzStromListe&) = delete;
+  ArrMzStromListe(ArrMzStromListe&& o) noexcept : std::vector<ArrMzStrom*>(std::move(static_cast<std::vector<ArrMzStrom*>&>(o))) { o.clear(); }
+  ArrMzStromListe& operator=(ArrMzStromListe&& o) noexcept {
+    if (this != &o) { leeren(); std::vector<ArrMzStrom*>::operator=(std::move(static_cast<std::vector<ArrMzStrom*>&>(o))); o.clear(); }
+    return *this;
+  }
+  void leeren() noexcept { for (ArrMzStrom* m : *this) ArrMzStrom::frei(m); clear(); }
+};
+
 struct ArrSnapshot {
   ArrSnapshot() {
     for (int i = 0; i < ARR_SPUREN; ++i) spur_ordnung[i] = static_cast<uint8_t>(i);
@@ -592,6 +681,7 @@ struct ArrSnapshot {
   // 1.12 slice 5 (D8): the gain envelope points of all clips, hintereinander. Own vector, reserved in the prescan before any push_back: ArrClip::hk points into it,
   // and the lane pointers into auto_punkte must not depend on it. Listed in je_bereich, so booked and locked with the snapshot (gesperrt_bytes).
   std::vector<ArrAutoPunkt, ArrSeiten<ArrAutoPunkt>> hk_punkte;
+  ArrMzStromListe mstroeme;   // groove machines: every stream of every machine track once (ArrSpur::mzellen points into them); booked and locked with the snapshot (je_bereich)
   std::vector<ArrAudio*> audios;     // jedes genutzte Audio genau einmal (Referenz im Cache); der Callback liest es nie
   std::vector<int32_t> bk_refs;      // S20: slots of the graph store this snapshot holds a reference on (released by gib_wiedergabe)
   std::vector<int32_t> kit_refs;     // 1.9: slots of the kit store this snapshot holds a reference on (released by gib_wiedergabe)
@@ -691,6 +781,11 @@ class ArrAudioCache {
   int audio_nachholen(const WarpWerk* w);   // K4: retries the deferred list (w: the werk to ask, nullptr: the one of setze_werk); returns how many were freed
   void setze_werk(const WarpWerk* w) { werk_ = w; }   // K4: gib() asks it too (before the thread starts)
   int audio_aufgeschoben() const { return static_cast<int>(audio_aufgeschoben_.size()); }
+  // Groove machines K1: a stream with halter > 0 outlives its snapshot. mstrom_uebernehmen moves such a stream (its booking and lock) from the snapshot to the cache and
+  // returns true; false: halter is 0, the snapshot keeps it. mstrom_nachholen (loader thread, every pass) frees the deferred ones whose halter is 0, returns how many.
+  bool mstrom_uebernehmen(ArrSnapshot& s, ArrMzStrom* m);
+  int mstrom_nachholen();
+  int mstrom_aufgeschoben() const { return static_cast<int>(mstrom_aufgeschoben_.size()); }
   // K1-Fix 8: Schnappschuss nach dem Bau buchen und (wenn der Cache sperrt) sperren; false mit grund "zu_gross"
   bool sperre(ArrSnapshot& s, std::string& grund, std::string& meldung);
   void entsperre(ArrSnapshot& s);   // vor dem Löschen: entsperren und zurückbuchen
@@ -706,7 +801,8 @@ class ArrAudioCache {
   // returns its slot (>= 0, for ArrSnapshot::bk_refs) or -1 with grund "format" and meldung (the sample root is <bk_ordner>/samples).
   // effekt = true (arr-bk slice 3, an insert stage): the graph must be an EFFECT graph (it has an `eingang` node) and may have a latency up to `lat_max` samples (reported in *lat); the key of
   // the store entry carries `nr` like a track's, so an insert stage passes ARR_BK_INSERT_NR + global slot (never a track number).
-  int32_t bk_hole(int nr, const std::string& graph, CypherBk** h, uint64_t* gen, std::string& grund, std::string& meldung, bool effekt = false, int lat_max = 0, int* lat = nullptr);
+  int32_t bk_hole(int nr, const std::string& graph, CypherBk** h, uint64_t* gen, std::string& grund, std::string& meldung, bool effekt = false, int lat_max = 0, int* lat = nullptr,
+                  const std::string* modulation = nullptr);   // modulation: JSON array text of the track's own matrix (replaces the graph file's list; nullptr = the file as it is)
   void bk_gib(int32_t slot);   // reference - 1; at 0 free the instance, or defer the free while the sink still uses it
   bool bk_nachholen();         // free deferred instances the sink has let go of; true = something was freed
   int bk_eintraege() const;    // live instances (with at least one reference)
@@ -763,16 +859,28 @@ class ArrAudioCache {
   bool sperren_;
   int64_t gesperrt_ = 0;
   std::map<std::string, std::unique_ptr<ArrAudio>> audio_;
+  struct MzAufgeschoben {
+    ArrMzStrom* m;
+    int64_t gebucht;   // bytes booked on the account (and locked when the cache locks) by the snapshot that held it; 0 for a snapshot that was never booked
+  };
+  std::vector<MzAufgeschoben> mstrom_aufgeschoben_;   // groove machines K1: still held by a launcher voice
   std::vector<ArrAudio*> audio_aufgeschoben_;   // K4: reference count 0, but a launcher voice or a werk slot still reads it
   const WarpWerk* werk_ = nullptr;
   bool audio_gehalten(const ArrAudio* a, const WarpWerk* w) const;
   void audio_freigeben(ArrAudio* a);
 };
 
+// A track the loader could play only in a reduced form (the playback loads): spur = track number, grund = reason code, meldung = the engine's text
+struct ArrLadeWarnung {
+  int spur = 0;
+  std::string grund;
+  std::string meldung;
+};
 struct ArrLadeErgebnis {
   std::unique_ptr<ArrSnapshot> snap;   // nullptr bei Fehler
   std::string grund;                   // "", "datei_fehlt", "format", "audio_fehlt", "zu_gross", "spur_bereich"
   std::string meldung;                 // für stderr, mit Feld und Wert
+  std::vector<ArrLadeWarnung> warnungen;   // per-track warnings of a loaded snapshot (e.g. modulation_abgelehnt); the lader writes them beside the playback file
 };
 
 // Pfad der Wiedergabe-Datei (Spec 2.9): <ordner>/wiedergabe-<nr>.json

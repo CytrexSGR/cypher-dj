@@ -134,3 +134,20 @@ test('frame.js: the ON button of the header writes through an.set and shows the 
   assert.throws(() => oeffneFace({ id: 'x', titel: 'X', wurzel: dok, bauen: () => { throw new Error('boom'); } }), /boom/);
   assert.equal(offenesFace(dok), null); assert.equal(dok.hoerer.length, 0); assert.equal(dok.body.finde('p-face').length, 0);
 });
+
+test('frame.js: beschrifte replaces the second title line (and the dialog label) while the face is open, and does nothing once it is closed', () => {
+  const dok = neuesDokument();
+  const f = oeffneFace({ id: 'a', titel: 'COMPRESSOR', untertitel: 'T1 · stage 1', wurzel: dok, ...baustein() });
+  const ort = () => f.el.alles().find((e) => e.klassen.has('p-face-ort'));
+  assert.equal(ort().textContent, 'T1 · stage 1');
+  f.beschrifte('T1 · stage 3');
+  assert.equal(ort().textContent, 'T1 · stage 3');
+  assert.equal(f.el.getAttribute('aria-label'), 'COMPRESSOR T1 · stage 3');
+  f.schliesse();
+  f.beschrifte('T1 · stage 9');
+  assert.equal(ort().textContent, 'T1 · stage 3', 'closed: unchanged');
+  const g = oeffneFace({ id: 'b', titel: 'X', wurzel: dok, ...baustein() });   // a face without a second line has nothing to replace
+  g.beschrifte('whatever');
+  assert.equal(g.el.alles().find((e) => e.klassen.has('p-face-ort')), undefined);
+  g.schliesse();
+});

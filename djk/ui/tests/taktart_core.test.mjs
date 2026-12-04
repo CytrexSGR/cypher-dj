@@ -6,7 +6,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { stapel } from './support/media_library.mjs';
-import { ruf, anKern, warte, bis } from './support/proj_stack.mjs';
+import { ruf, anKern, warte, bis as bisKurz } from './support/proj_stack.mjs';
+
+// Waits for the CONDITION; the cap only bounds a real hang (a loaded runner delays the stand-in core and the page server by seconds), and a timeout fails here.
+const bis = async (pruef, ms = 30000) => { const ok = await bisKurz(pruef, ms); assert.ok(ok, `timed out after ${ms} ms waiting for: ${pruef}`); return ok; };
 import { quittungsFristMs } from '../areas/proj/recording_deadline.ts';
 
 async function aufbau(t, opt = {}) {
@@ -56,9 +59,12 @@ test('new generation in a 3/4 project: /k/taktart 3 again; the same generation s
   await bis(() => s.beats().length >= 1);
   s.neustart(31);
   await bis(() => s.beats().length >= 2);
-  await warte(600);   // the stand-in answers a re-subscription with its own hello of generation 0, which the page server takes for a brake start and says 3 once more
+  // the stand-in answers a re-subscription with its own hello of generation 0, which the page server takes for a brake start and says 3 once more. The
+  // server holds generation 31 from the line above, so generation 0 is that hello, handled in the same step that sends the second extra 3: wait for it
+  await bis(() => s.o.generation === 0);   // the stand-in hello of generation 0 came
+  await bis(() => s.beats().length >= 3);
   const bisher = s.beats();
-  assert.ok(bisher.length >= 2 && bisher.every((b) => b === 3), `the restarted core counts 4 again, the page server tells it 3: ${bisher}`);
+  assert.deepEqual(bisher, [3, 3, 3], `the restarted core counts 4 again, the page server tells it 3 (new generation, then the brake start): ${bisher}`);
   s.neustart(s.o.generation);   // the generation the page server holds now
   await warte(300);
   assert.deepEqual(s.beats(), bisher, 'the same generation: nothing');

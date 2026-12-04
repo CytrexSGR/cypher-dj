@@ -28,6 +28,7 @@
 //   waehleScheiben(indizes)               sets the selection (sorted, deduplicated, indices outside the cut dropped)
 //   schnittAktionen: [{ id, text, titel, aktiv(wahl) -> boolean, lauf(wahl) -> Promise }]   read on every draw; buttons after FIT, disabled while aktiv is false
 //   zeichneSchnitt()                      redraw (call it after changing schnittAktionen)
+//   schnittQuelle(schnitt_id)             the `quelle` {art, ref, stem?} of the loaded cut of that id, null while it is not loaded
 import { leseWelle, spalten, zeichneSpalte } from '../wave.js';
 import { zaehlText } from '../format_text.js';
 
@@ -486,6 +487,7 @@ export function bindeSchnittStreifen(ctx, host) {
     zeichneWahl();
   }
   ctx.zeichneSchnitt = () => zeichne();
+  ctx.schnittQuelle = (id) => cache.get(id)?.schnitt?.quelle ?? null;
 
   ctx.beiWahl.push(() => {
     for (const [id, e] of cache) if (e.fehler) cache.delete(id);   // selecting the track again tries a cut that could not be read once more

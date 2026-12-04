@@ -1,6 +1,6 @@
 ---
 name: track-analysis
-description: 'Use when a finished recording should become playable parts in cypher-dj: loops for a set, an acapella, drums without vocals, cue points for a deck, or a beat grid you can trust. Also when a cut loop does not close cleanly, drifts against another track, stays silent in the player or suddenly sounds an octave too high, and when you need to know whether a grid really sits on the beat. Not for generating new music.'
+description: 'Use when a finished recording should become playable parts in cypher-dj: loops for a set, an acapella, drums without vocals, stems of a clip (proj_stems), slices or spoken words cut with the sampler, cue points for a deck, or a beat grid you can trust. Also when a cut loop does not close cleanly, drifts against another track, stays silent in the player or suddenly sounds an octave too high, and when you need to know whether a grid really sits on the beat. Not for judging the sound of something that plays in the studio (djk-measure), not for building a track from the cut parts (djk-production) and not for generating new music.'
 ---
 
 # Measuring and cutting a track
@@ -9,7 +9,7 @@ Your ears are not at the computer. Every sentence about how something sounds is 
 a sentence.
 
 That decides everything else. With images you see the result. Here you see a number, and the number can come from a
-buffer that has not been updated for forty seconds. In one session that hid for forty minutes that no sound came out
+buffer that has not been updated for a long time. In one session that hid for a long stretch that no sound came out
 at all; the human heard it at once. Without a working instrument the human becomes the instrument. That is allowed,
 but then every attempt has to settle as much as possible instead of using them up as a sensor.
 
@@ -26,9 +26,24 @@ Six steps. Each one ends with a measurement.
 | 5 | **Wire them in** | the target file is provably fetched by the player |
 | 6 | **Listen** | level measured against a real zero point, or the human |
 
-In cypher-dj: `djk/workshop/werkstatt/stems.py` separates a range on the GPU (or Separate Stems in the PRODUCTION
-view; there is no CPU path), `kick_meter.py` finds where the kick of each expected beat starts, `phase.py` measures the grid's phase against
-the hits. `analyse_referenz {aktion: groove, gruppe_id}` measures the groove of the Drums and Bass stems of a stems group per bar (`takt1_beat` is the project beat of bar 1), and `analyse_referenz {aktion: kicks, referenz, ordner}` ranks kick files by how well they fit that reference.
+In cypher-dj: the agent starts step 1 with `proj_stems` (one audio clip of the open project; GPU only, there is no CPU
+path; `proj_stems_abbrechen` stops a run), the workshop script `djk/workshop/werkstatt/stems.py` does the separation
+(also reachable as Separate Stems in the PRODUCTION view), `kick_meter.py` finds where the kick of each expected beat starts, `phase.py` measures the grid's phase against
+the hits. `analyse_referenz {aktion: groove, gruppe_id}` measures the groove of the Drums and Bass stems of a stems group per bar (`takt1_beat` is the project beat of bar 1), and `analyse_referenz {aktion: kicks, referenz, ordner}` ranks kick files by how well they fit that reference. `sampler` cuts
+the loops and slices (step 4).
+
+**More detail in `references/stems-and-cuts.md`:** read it before you separate stems with `proj_stems`, cut with `sampler` or
+`vox`, or put a cut part into a loop deck or a kit.
+
+## Cutting: four cut kinds, and where the part goes
+
+- `sampler neu {quelle, methode}` cuts at the grid (`raster`), at the hits found in the audio (`anschlag`), at the pauses of
+  speech (`pause`, one slice per phrase) or at the words of a transcript (`wort`, made with `vox transkript` first). A cut
+  that finds nothing is refused (`kein_raster`, `keine_anschlaege`, `keine_pausen`, `keine_worte`) and writes nothing.
+- The cut is not a loop. `sampler` writes into no loop deck cell: a slice becomes a kit (`kit`, `kit_spur`, `kits aus_dateien`),
+  a break track (`bk_spur`) or a tone (`ton`). A loop deck cell takes a library loop, a file or a module stem
+  (`loopdeck laden {quelle}`); a loop out of a vocal file is built with `vox loop`.
+- Read what arrived (`loops` `still`, `loopdeck stand`, `proj_lage`) before you call a part playable.
 
 ## Is the grid constant? Measure, then decide
 
@@ -68,51 +83,57 @@ delivers only one kind delivers the wrong one for half the uses.
 Five traps, each paid for once.
 
 **`atempo` does not hit the length.** It rounds per block; of 16 files, 7 were more than 5 ms off, up to 14 ms. Over ten
-loop passes that is 140 ms, audible. Fix: stretch 0.5 % too long on purpose, then trim hard to the sample count
-(`atrim=end_sample=N`). The error is then zero, not small.
+loop passes that is 140 ms, audible. Do not fix it by stretching 0.5 % too long on purpose and trimming to the sample
+count: that fixes the length and stretches the content, so the beats come 0.5 % too slow (about 2.4 ms per beat, 73 ms
+over 32 beats, measured on hand-cut loops; `docs/architecture/dossiers/08-analyse-passung.md`, P3). Fix: stretch exactly
+to the target length (Rubber Band `-D <seconds>`, or `atempo` with the exact rate and padding), trim only the rounding
+remainder (`atrim=end_sample=N`), and measure the beat drift of the result against a rigid grid: it must be zero.
 
 **The column order of a CSV tool is not the order you asked for.** `ffprobe -show_entries
 stream=duration_ts,sample_rate -of csv=p=0` answers `48000,749695`: rate first, then the sample count. Whoever takes
 `[0]` reads the rate and gets the same value for every file. Fix: ask for one field at a time, or use `-of json`. And in
 general: when a check gives the same result for every item, the checker is broken, not the items.
 
-**Long samples do not play.** In Strudel, 16- and 20-bar loops (5.7 MB) were loaded and never played: master at
--180 dB, while short ones sat at -29 dB. Below 3 MB everything ran. 4 and 8 bars are the lengths you mix with anyway.
+**A loop can load and play nothing.** The tools say when: `loops` marks a file of digital silence `still: true` (it loads
+but plays nothing: do not build on it), `loopdeck laden` refuses a cell over 60 s (`zu_lang`) and more than 512 MiB of
+distinct audio (`audio_budget`), and a cell that is still loading answers `zelle_laedt`. Read these before you blame the
+player; 4 and 8 bars are the lengths you mix with anyway.
 
-**Without a set tempo the bass becomes an organ.** If the environment runs at its default tempo, `loopAt(n)` squeezes the
-sample: a sub-bass lands two octaves higher and sounds like a deep-house organ. The human heard it faster than any
-measurement. Set `cps = BPM/60/4` (one cycle is one bar) and check: `n/cps` must hit the loop length.
+**The tempo of a pattern is the project's.** A pattern text sets no tempo: `setcps(...)` and `setcpm(...)` are refused
+("the tempo is the project's: leave out setcps/setcpm"), and a `.cpm()` call is recorded and does nothing (the clip carries
+a hint). Change the tempo of the project (`proj_aendern` `tempo_setzen {bpm}`, 60..200, refused with `deck_laeuft` while
+a deck plays). `loopAt(n)` makes the event n cycles long, that is n times the beats per bar in beats (at 4 beats per bar
+`loopAt(2)` gives `laenge_beats` 8), and the core plays the sample stretched to that length. So check the loop's own
+length in beats against it. In an older setup a sample squeezed by the wrong ratio put a sub-bass two octaves higher
+(an organ); whether that still happens is unmeasured, so a loop that sounds high is a reason to check the ratio.
 
-**After a switch the level tap measures wrong, in both directions.** Right after switching, the master tap once
-reported -180 dB while a simultaneous recording of the system output heard -24.1 dB; in another run it read 36 dB too
-low. Settled, both agree within 0.3 dB (10 runs). The tap is not broken, it is **empty during the transition**. That
-produces silent results that are not. The wait that helps is not a constant: it depends on the tail of the previous
-sample and scales with its length (measured 8 s for short loops, 18 s for long ones).
+**After a switch the level tap measures wrong.** In the old two-deck prototype the master tap reported -18 dB right after a
+switch where there was silence, and after 20 s it read -180. The tap is not broken, it is **empty
+or slow during the transition**. That produces silent results that are not. Today the
+meters say so themselves: `-200` (`pegel`), `leer` and `veraltet` (`spektrum`), `steht` and `luecke_s` (`analyse_live`).
 
-- Measure the wait once for the loop length in use, instead of guessing it per run.
+- Wait for those flags to clear, instead of guessing a wait per run; the wait depends on the tail of the previous sample.
 - Before "silent" becomes a finding: a **second, independent instrument**. A recording of the system output (`parec` on
   the monitor of the default sink, with a moment of lead-in) depends on nothing the engine does.
 
 ## Listening means measuring, and measuring needs a zero point
 
 A loop only counts as playable once it has been measured against **forced silence**. Silence must give a different
-value from signal, or the instrument measures nothing. With an intact path the gap is huge: -180 dB against -23 dB,
-nothing in between. If zero point and signal carry the same value, the series is frozen.
+value from signal, or the instrument measures nothing. With an intact path the gap is huge: -180 dB against -24.1 dB
+in the old prototype, nothing in between. If zero point and signal carry the same value, the series is frozen.
 
-A second proof that costs nothing: the access log of the sample server. Does the player fetch the file at all? A
-`GET … 200` is harder evidence than any level, because it has no inertia.
+A second proof that costs nothing: ask the player whether it fetched the file at all. In the old two-deck prototype that
+was the access log of the sample server, and a `GET … 200` was harder evidence than any level, because it has no inertia. Today ask the other side what it holds (below).
 
-**A silent loop is not a finding until it was silent a second time.** In one check, 5 of 48 stayed silent on the first
-try and all played on the second. Two causes were possible and were not cleanly separated: the engine loads a sample
-only on its first trigger, and the tap is empty after a switch. In practice: second try, and on a contradiction the
-independent instrument.
+**A silent loop is not a finding until it was silent a second time.** A first read can fall into the empty stretch after a
+switch, or into a cell that is still loading. In practice: second try, and on a contradiction the independent instrument.
 
 ## When nothing comes
 
-Before guessing at the cause, make the other side's state visible. An endpoint that returns what is really loaded in
-the player costs three lines and ends every speculation. Measured: forty minutes of guessing against ten seconds of
-looking. In that case the editor held the raw JSON envelope instead of the code, because the endpoint expected plain
-text.
+Before guessing at the cause, make the other side's state visible. A call that returns what is really loaded costs one
+line and ends every speculation: `loopdeck {aktion: stand}` for the loop decks, `loops` for the library, `graphen`
+(`geladen`) for the Baukasten, `proj_lage` for the project. In one session the editor held the raw JSON envelope
+instead of the code, because the endpoint expected plain text; looking showed it at once.
 
 And: an error message that appears at the same place on **every** call is never cosmetic, however plausible the
 numbers next to it look.

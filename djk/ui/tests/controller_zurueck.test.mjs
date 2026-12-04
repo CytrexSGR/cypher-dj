@@ -1,18 +1,19 @@
 // Controller write-back on project tracks: only a controller grip (halter mensch) on spur/<slot>/bk/<k> reaches the project, once per knob after the rest.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ReglerZurueck, laneTreibt } from '../areas/controller/zurueck.ts';
+import { ReglerZurueck, laneTreibt, rackLaneTreibt } from '../areas/controller/zurueck.ts';
 import { BK_LIVE_SLOTS } from '../project/model.ts';
 
 const bk = (id, nr, extra = {}) => ({ id, nr, geraet: { art: 'intern', name: 'bk', graph: 'x', parameter: {} }, clips: [], ...extra });
 const projekt = (spuren, rev = 7) => ({ rev, spuren });
 function bau(p, ruheMs = 25) {
   const gesendet = [], log = [], aendern = [];
-  let offen = p === null ? null : { projekt: p };
-  const ctx = { sende: (a, f) => { gesendet.push({ a, f }); return gesendet.length; }, warteQuittung: async () => ({ status: 3, grund: '' }), log: (z) => log.push(z) };
+  let offen = p === null ? null : { slug: 'a', projekt: p };
+  const haken = { beiFrei: null };
+  const ctx = { sende: (a, f) => { gesendet.push({ a, f }); return gesendet.length; }, warteQuittung: async () => { haken.beiFrei?.(); return { status: 3, grund: '' }; }, log: (z) => log.push(z) };
   const zugang = { offen: () => offen, aendern: async (d, q) => { aendern.push({ d, q }); if (zugang.wirf) throw new Error('rev_veraltet'); return { code: 200, j: {} }; } };
   const z = new ReglerZurueck(ctx, zugang, ruheMs);
-  return { z, gesendet, log, aendern, zugang, setze: (n) => { offen = n === null ? null : { projekt: n }; } };
+  return { z, gesendet, log, aendern, zugang, haken, setze: (n, slug = 'a') => { offen = n === null ? null : { slug, projekt: n }; } };
 }
 const ev = (pfad, wert, halter = 'mensch') => ({ pfad, wert, halter });
 const warte = (ms = 120) => new Promise((r) => setTimeout(r, ms));
@@ -88,7 +89,7 @@ test('rows without a bk track (slot beyond the tracks), channel rows, other rows
   assert.equal(y.aendern.length, 0);
 });
 
-test('a slot beyond BK_LIVE_SLOTS has no core row: it gives nothing even if a row name is sent; the 16th bk track writes back', async () => {
+test('a slot beyond BK_LIVE_SLOTS has no core row: it gives nothing even if a row name is sent; the 32nd bk track writes back', async () => {
   const spuren = Array.from({ length: BK_LIVE_SLOTS + 1 }, (_, i) => bk(`s${i + 1}`, i + 1));
   const x = bau(projekt(spuren));
   x.z.ereignis(ev(`spur/${BK_LIVE_SLOTS + 1}/bk/1`, 0.9));
@@ -96,7 +97,7 @@ test('a slot beyond BK_LIVE_SLOTS has no core row: it gives nothing even if a ro
   assert.equal(x.aendern.length, 0);
   x.z.ereignis(ev(`spur/${BK_LIVE_SLOTS}/bk/1`, 0.9));
   await warte();
-  assert.equal(BK_LIVE_SLOTS, 16);
+  assert.equal(BK_LIVE_SLOTS, 32);
   assert.equal(x.aendern.length, 1);
   assert.equal(x.aendern[0].d.befehle[0].spur_id, `s${BK_LIVE_SLOTS}`);
 });
@@ -134,4 +135,63 @@ test('wartet: true from the grip until its write-back is done, false for other r
   x.z.ereignis(ev('spur/1/bk/2', 0.1));
   x.z.verwirf();
   assert.equal(x.z.wartet('spur/1/bk/2'), false);
+});
+
+const rackSpur = (id, nr, slot, werte = [0, 0, 0, 0], extra = {}) => ({
+  id, nr, name: id, clips: [], ...extra,
+  rack: { slot, namen: ['', '', '', ''], makros: [{ ziel: [] }, { ziel: [] }, { ziel: [] }, { ziel: [] }], werte },
+});
+
+test('rack macro: three controller grips on rack/2/m1 give ONE rack_makro with the last value after the rest, the hold released first', async () => {
+  const x = bau(projekt([bk('s1', 1), rackSpur('s2', 2, 2)]));
+  x.z.ereignis(ev('rack/2/m1', 0.2));
+  x.z.ereignis(ev('rack/2/m1', 0.3));
+  x.z.ereignis(ev('rack/2/m1', 0.8));
+  assert.equal(x.aendern.length, 0, 'nothing before the rest');
+  assert.equal(x.z.wartet('rack/2/m1'), true);
+  await warte();
+  assert.deepEqual(x.gesendet, [{ a: '/k/hand/frei', f: { quelle: 'andreas', pfade: 'rack/2/m1' } }]);
+  assert.deepEqual(x.aendern, [{ d: { rev: 7, label: 'Controller', befehle: [{ befehl: 'rack_makro', strang_id: 's2', nr: 1, wert: 0.8 }] }, q: 'andreas' }]);
+});
+
+test('rack macro: holder andreas, a lane on the macro, a slot without a rack and the project value write nothing; bk rows still write', async () => {
+  const lane = { automation: [{ id: 'l1', ziel: 'rack.m2', punkte: [] }] };
+  const p = projekt([rackSpur('s1', 1, 2, [0.6, 0, 0, 0]), rackSpur('s2', 2, 3, [0, 0, 0, 0], lane), bk('s3', 3)]);
+  const x = bau(p);
+  x.z.ereignis(ev('rack/2/m3', 0.9, 'andreas'));
+  x.z.ereignis(ev('rack/3/m2', 0.9));                    // the lane drives it
+  x.z.ereignis(ev('rack/5/m1', 0.9));                    // no strip on slot 5
+  x.z.ereignis(ev('rack/2/m1', 0.6));                    // the value the project holds
+  await warte();
+  assert.equal(x.aendern.length, 0);
+  assert.equal(x.gesendet.length, 0, 'and no hold is released');
+  x.z.ereignis(ev('rack/3/m1', 0.4));                    // another macro of the lane strip
+  x.z.ereignis(ev('spur/1/bk/3', 0.9));
+  await warte();
+  assert.deepEqual(x.aendern.map((a) => a.d.befehle[0].befehl).sort(), ['geraet_param_setzen', 'rack_makro']);
+  assert.equal(rackLaneTreibt(p.spuren[1], 2), true);
+  assert.equal(rackLaneTreibt(p.spuren[1], 1), false);
+  assert.equal(rackLaneTreibt({}, 1), false);
+});
+
+test('rack macro: a rack path outside m1..m4 or slot 0 is no row', async () => {
+  const x = bau(projekt([rackSpur('s1', 1, 2)]));
+  for (const pfad of ['rack/2/m5', 'rack/0/m1', 'rack/2/m0']) x.z.ereignis(ev(pfad, 0.9));
+  await warte();
+  assert.equal(x.aendern.length, 0);
+});
+
+test('a project switch while the hold is released drops the value although the strand id is the same (bk path and rack macro path)', async () => {
+  const x = bau(projekt([bk('s1', 1), rackSpur('s2', 2, 2)]));
+  let n = 0;   // every release is followed by another project with the same strand ids
+  x.haken.beiFrei = () => x.setze(projekt([bk('s1', 1), rackSpur('s2', 2, 2)]), `b${++n}`);
+  x.z.ereignis(ev('spur/1/bk/1', 0.8));
+  x.z.ereignis(ev('rack/2/m1', 0.8));
+  await warte();
+  assert.equal(x.gesendet.length, 2, 'both holds were released');
+  assert.deepEqual(x.aendern, [], 'a value for another project is dropped');
+  x.haken.beiFrei = null;
+  x.z.ereignis(ev('spur/1/bk/1', 0.3));
+  await warte();
+  assert.equal(x.aendern.length, 1, 'the same project still writes');
 });

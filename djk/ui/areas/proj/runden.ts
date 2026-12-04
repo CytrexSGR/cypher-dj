@@ -12,7 +12,11 @@ import { messeLautheit } from '../../project/loudness.ts';
 import { SCHWELLEN } from '../../project/sound_contract.ts';
 import type { ProjZugang } from './area.ts';
 import { analysiereImWerk } from './sound_analysis.ts';
-import { KlangRunde } from './sound_runde.ts';
+import { KlangRunde, LEERLAUF_MS } from './sound_runde.ts';
+import { bauwegListe } from '../../project/bauweg.ts';
+import { KR_NAME, loescheRundenGraphen } from '../../project/sound_graphs.ts';
+import { graphenOrdner } from '../../graphs.ts';
+import { pruefeBkSchreiben } from '../../sampler/bk_schutz.ts';
 import { TaktUhr, baueTaktZugang } from './sound_bar.ts';
 import { MixRunde } from './mix_runde.ts';
 import fs from 'node:fs';
@@ -78,10 +82,32 @@ function notenVorschlag(zugang: ProjZugang, d: Record<string, unknown>): { kandi
   return { kandidaten: notenVarianten(o.projekt, spur, { ...(arten === undefined ? {} : { arten }), ...(groove === undefined ? {} : { groove }) }) };
 }
 
+/** Round graphs a crashed server left behind: every `kr-<12 hex>.json` in the graph folder older than `alterMs` (twice the idle time of a round).
+ *  A round renews its files' modification time with every request, so the files of a round that is still running are younger. Never throws (a
+ *  test instance that points at the owner's folder is refused by the guard and logged); answers the names it removed. */
+export function raeumeRundenGraphen(
+  log: (z: string) => void, ordner: string = graphenOrdner(), alterMs = 2 * LEERLAUF_MS, jetzt = Date.now(),
+): string[] {
+  const weg: string[] = [];
+  try {
+    for (const d of fs.readdirSync(ordner)) {
+      const name = d.replace(/\.json$/, '');
+      if (!d.endsWith('.json') || !KR_NAME.test(name)) continue;
+      const datei = path.join(ordner, d);
+      if (jetzt - fs.statSync(datei).mtimeMs <= alterMs) continue;
+      pruefeBkSchreiben(datei);
+      weg.push(name);
+    }
+    loescheRundenGraphen(weg, ordner);
+  } catch (e) { log(`find sound: sweep of round graphs failed: ${e instanceof Error ? e.message : String(e)}`); return []; }
+  return weg;
+}
+
 export function baueRunden(ctx: BereichKontext, a: Ausgabe, zugang: ProjZugang, uhr: TaktUhr): { klang: KlangRunde; mix: MixRunde; routen: Route[] } {
   const pruefeSchreiben = (): void => {
     if (ctx.quelle() === 'cypher' && ctx.kiGestoppt()) throw new AusgabeFehler('ki_gestoppt', 'Stop Cypher is set');
   };
+  raeumeRundenGraphen((z) => ctx.log({ typ: 'klang_raeumen', text: z }));
   const takt = baueTaktZugang(ctx, uhr, () => zugang.offen());
   const klang: KlangRunde = new KlangRunde({ ausgabe: a, zugang, quelle: () => ctx.quelle(), log: (z) => ctx.log(z), takt,
     kiGestoppt: () => ctx.kiGestoppt(), pruefeSchreiben, andereEnde: () => mix.ende() });
@@ -98,6 +124,7 @@ export function baueRunden(ctx: BereichKontext, a: Ausgabe, zugang: ProjZugang, 
   const routen: Route[] = [
     { methode: 'POST', pfad: '/proj/klang/runde', schutz: 'fremdePost', handler: antworte(async (d) => klang.starte(d)) },
     { methode: 'GET', pfad: '/proj/klang/runde', schutz: 'offen', handler: lage(() => klang.lage()) },
+    { methode: 'GET', pfad: '/proj/klang/bauwege', schutz: 'offen', handler: lage(() => ({ bauwege: bauwegListe() })) },
     { methode: 'POST', pfad: '/proj/klang/hoeren', schutz: 'fremdePost', handler: antworte((d) => klang.hoere(d)) },
     { methode: 'POST', pfad: '/proj/klang/waehlen', schutz: 'fremdePost', handler: antworte(async (d) => klang.waehle(d)) },
     { methode: 'POST', pfad: '/proj/klang/zurueck', schutz: 'fremdePost', handler: antworte(async (d) => klang.zurueck(d)) },

@@ -13,10 +13,10 @@ const lies = (n) => fs.readFileSync(path.join(PUBLIC, n), 'utf8');
 const app = liesApp(), html = lies('index.html'), css = lies('style.css');
 const funktion = (name) => { const a = app.indexOf(`function ${name}(`); assert.ok(a >= 0, name); return app.slice(a, app.indexOf('\n}\n', a) + 3); };
 
-test('four place heads with a type switch each: six buttons in the order of PLATZ_TYPEN, no Loops2 node', () => {
+test('four place heads with a type switch each: seven buttons in the order of PLATZ_TYPEN, no Loops2 node', () => {
   for (const n of [1, 2, 3, 4]) assert.match(html, new RegExp(`class="platzkopf" data-platz-kopf="${n}"`), `head ${n}`);
   for (const typ of PLATZ_TYPEN) assert.equal((html.match(new RegExp(`data-platz-typ="${typ}"`, 'g')) ?? []).length, 4, typ);
-  assert.equal((html.match(/data-platz-typ="/g) ?? []).length, 24);
+  assert.equal((html.match(/data-platz-typ="/g) ?? []).length, 28);
   const kopf = html.slice(html.indexOf('data-platz-kopf="1"'), html.indexOf('data-platz-kopf="2"'));
   assert.deepEqual([...kopf.matchAll(/data-platz-typ="(\w+)"/g)].map((m) => m[1]), [...PLATZ_TYPEN]);
   assert.equal((html.match(/data-platz-typ="(remix|loops2)"/g) ?? []).length, 0, 'Remix is an effect with its own window, a second loop deck is a second loops entry');

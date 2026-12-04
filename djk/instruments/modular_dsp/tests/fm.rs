@@ -55,26 +55,34 @@ fn stationaer(werte: &str, m: usize) -> Vec<f32> {
 fn fm_ist_art_35_mit_ein_und_ausgaengen() {
     let a = ARTEN.get(35).expect("ARTEN has no entry 35 (fm)");
     assert_eq!(a.art, "fm");
-    assert_eq!(a.ein, &["hz", "gate", "trig", "vel", "index", "rueck", "zeit"]);
+    // seven global inputs, then the 54 operator ports (ratio, fine, fixed Hz, level, feedback, ADSR per operator) and `algo`
+    assert_eq!(&a.ein[..7], &["hz", "gate", "trig", "vel", "index", "rueck", "zeit"]);
+    assert_eq!(&a.ein[7..], &baukasten_dsp::fm::OP_EIN, "the ports of ARTEN are fm::OP_EIN");
+    assert_eq!(a.ein.len(), 7 + 6 * 9 + 1, "plus the algorithm as the last port");
     assert_eq!(a.aus, &["aus"]);
     assert!(a.werte.is_empty());
     for f in [("algo", 0.0), ("gate", 1.0), ("vel", 1.0), ("index", 1.0), ("rueck", 0.0), ("zeit", 1.0), ("anschlag", 0.0), ("sync", 1.0),
               ("o1_pegel", 1.0), ("o2_pegel", 0.0), ("o6_verh", 1.0), ("o6_r", 0.1)] {
         assert!(a.frei.contains(&f), "{f:?}");
     }
-    assert_eq!(a.frei.len(), 8 + 6 * 7);
+    for f in [("os", 0.0), ("waechter", 0.0), ("o3_fixhz", 0.0), ("o4_rueck", 0.0), ("o2_welle", 0.0), ("o5_vsens", -1.0), ("o1_bp", 60.0), ("o6_rate", 0.0)] {
+        assert!(a.frei.contains(&f), "{f:?}");
+    }
+    assert_eq!(a.frei.len(), 10 + 6 * (9 + 8), "the node's values: 10 global, 9 ports and 8 fixed values per operator");
     assert_eq!(ARTEN[32].art, "wavetable", "existing type numbers must not move");
 }
 
 #[test]
 fn werte_werden_geprueft() {
     let ok = |v: &str| uebersetze(&mit_note(v, 1), SR);
-    for v in [r#","algo":16"#, r#","algo":1.5"#, r#","algo":-1"#, r#","sync":2"#, r#","anschlag":1.1"#, r#","index":2.1"#, r#","rueck":-0.1"#,
+    for v in [r#","algo":48"#, r#","algo":1.5"#, r#","algo":-1"#, r#","sync":2"#, r#","anschlag":1.1"#, r#","index":2.1"#, r#","rueck":-0.1"#,
               r#","zeit":0.01"#, r#","zeit":21"#, r#","vel":2"#, r#","o1_verh":0"#, r#","o3_verh":33"#, r#","o2_fein":101"#, r#","o6_pegel":1.5"#,
-              r#","o4_a":-1"#, r#","o5_d":0"#, r#","o2_s":1.2"#, r#","o1_r":61"#] {
+              r#","o4_a":-1"#, r#","o5_d":0"#, r#","o2_s":1.2"#, r#","o1_r":61"#,
+              r#","os":2"#, r#","waechter":-1"#, r#","o1_fixhz":-1"#, r#","o1_fixhz":20001"#, r#","o2_rueck":1.1"#, r#","o3_welle":4"#, r#","o3_welle":0.5"#,
+              r#","o1_vsens":1.1"#, r#","o1_bp":128"#, r#","o2_kl":1.5"#, r#","o2_klk":2"#, r#","o2_rate":1.5"#] {
         assert!(matches!(ok(v), Err(Fehler::Wert { .. })), "{v}: {:?}", ok(v).err());
     }
-    for v in ["", r#","algo":15"#, r#","o1_verh":0.03125"#, r#","o6_verh":32"#, r#","o2_fein":-100"#, r#","o3_pegel":1"#, r#","o4_a":0"#,
+    for v in ["", r#","algo":15"#, r#","algo":47"#, r#","os":1"#, r#","waechter":1"#, r#","o1_fixhz":440"#, r#","o2_welle":3"#, r#","o1_vsens":0"#, r#","o1_kl":-1"#, r#","o1_verh":0.03125"#, r#","o6_verh":32"#, r#","o2_fein":-100"#, r#","o3_pegel":1"#, r#","o4_a":0"#,
               r#","o5_d":60"#, r#","index":2"#, r#","rueck":1"#, r#","zeit":20"#, r#","sync":0"#, r#","anschlag":1"#] {
         assert!(ok(v).is_ok(), "{v}: {:?}", ok(v).err());
     }
@@ -344,7 +352,7 @@ fn baeume_werden_getrennt_begrenzt() {
     };
     let e = baukasten_dsp::fm::Einstellung::aus_werten(&w);
     let mut v = baukasten_dsp::fm::Stimme::neu();
-    v.prozess(&e, SR, baukasten_dsp::fm::Eingabe { hz: 880.0, gate: 1.0, trig: 0.0, vel: 1.0, index: 1.0, rueck: 0.0, zeit: 1.0 });
+    v.prozess(&e, SR, baukasten_dsp::fm::Eingabe { hz: 880.0, gate: 1.0, trig: 0.0, vel: 1.0, index: 1.0, rueck: 0.0, zeit: 1.0, op: baukasten_dsp::fm::op_aus_werten(&w) });
     println!("MESS trees at 880 Hz: body pair limit {:.3}, tine pair limit {:.3} (index product, 1 = as set)", v.index_grenze(0), v.index_grenze(2));
     assert_eq!(v.index_grenze(0), 2.0, "the body pair must not be limited");
     assert!(v.index_grenze(2) < 1.0, "the tine pair must be limited at 880 Hz ({})", v.index_grenze(2));

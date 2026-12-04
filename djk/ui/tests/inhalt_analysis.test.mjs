@@ -41,7 +41,7 @@ function aufbau(t, { env = {}, ...extra } = {}) {
   const staende = [];
   analyse.beiStand((s) => staende.push(s));
   t.after(() => { analyse.schliesse(); fs.rmSync(d, { recursive: true, force: true }); });
-  const aufrufe = () => (fs.existsSync(protokoll) ? fs.readFileSync(protokoll, 'utf8').trim().split('\n').filter(Boolean).map((z) => JSON.parse(z)) : []);
+  const aufrufe = () => (fs.existsSync(protokoll) ? fs.readFileSync(protokoll, 'utf8').trim().split('\n').filter(Boolean).map((z) => { try { return JSON.parse(z); } catch { return null; } }).filter(Boolean) : []);   // a half-written line is not there yet
   // resolves with the last state once the job is over (the listener sees laeuft false only after the job is cleared)
   const ende = () => new Promise((ok) => {
     if (!analyse.laeuft()) return ok(analyse.stand());
@@ -55,6 +55,8 @@ const umschlag = (art, eintraege = [], sha = SHA) => ({
   erzeuger: { name: 'test', version: '1' }, grad: eintraege.length ? 'erkannt' : 'initial', erzeugt: '2026-12-02T07:00:00Z', eintraege,
 });
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
+// waits on a condition with a deadline (no fixed sleep): under parallel CI load the stand-in child needs seconds to start
+const bis = async (bed, was, ms = 60000) => { for (let t = 0; t < ms && !bed(); t += 20) await warte(20); assert.ok(bed(), `timeout after ${ms} ms: ${was}`); };
 const lebt = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const SEKUNDEN = 2;
 // a decode: stereo float32 at 48 kHz, silence with three short bursts at 0.5, 1.0 and 1.5 s
@@ -117,7 +119,7 @@ test('the command line: nice 19 ionice -c3 in front of the interpreter, behind t
 test('the child runs in the idle I/O class', async (t) => {
   const x = aufbau(t, { env: { INHALT_ATTRAPPE_FALL: 'langsam' } });
   x.analyse.starte({ sha: SHA, pfad: x.pfad, arten: ['tempo'], grund: 'hand' });
-  await warte(400);
+  await bis(() => x.aufrufe().length >= 1, 'the child wrote its protocol line');
   const [a] = x.aufrufe();
   assert.ok(a, 'the child started');
   const io = execFileSync('ionice', ['-p', String(a.pid)], { encoding: 'utf8' });
@@ -143,7 +145,7 @@ test('no start while a recording or a set recording runs (aufnahme_laeuft); a re
   assert.equal(x.aufrufe().length, 0, 'no child was started');
   x.aufnahme.laeuft = false;
   assert.ok('auftrag_id' in x.analyse.starte({ sha: SHA, pfad: x.pfad, arten: ['tempo'], grund: 'hand' }));
-  await warte(300);
+  await bis(() => x.aufrufe().length >= 1, 'the child wrote its protocol line');
   x.aufnahme.laeuft = true;
   const s = await x.ende();
   assert.equal(s.grund, 'aufnahme_laeuft');
@@ -156,14 +158,14 @@ test('abort: SIGTERM to the process group, the child and its grandchild are gone
     const x = aufbau(t, { env: { INHALT_ATTRAPPE_FALL: fall } });
     assert.equal(x.analyse.abbrechen(), false, 'nothing runs: nothing to abort');
     x.analyse.starte({ sha: SHA, pfad: x.pfad, arten: ['tempo'], grund: 'hand' });
-    await warte(400);
+    await bis(() => x.aufrufe().length >= 1 && x.aufrufe()[0].enkel !== undefined, `${fall}: child and grandchild wrote the protocol line`);
     const [a] = x.aufrufe();
     assert.ok(lebt(a.pid) && lebt(a.enkel), `${fall}: child and grandchild run`);
     assert.equal(x.analyse.abbrechen(), true);
     const s = await x.ende();
     assert.equal(s.grund, 'abbruch', fall);
     assert.deepEqual(s.arten, { tempo: 'abgebrochen' });
-    await warte(100);
+    await bis(() => !lebt(a.pid) && !lebt(a.enkel), `${fall}: child and grandchild gone`, 30000);
     assert.equal(lebt(a.pid), false, `${fall}: child gone`);
     assert.equal(lebt(a.enkel), false, `${fall}: grandchild gone with the group`);
   }
@@ -374,7 +376,7 @@ test('job notice: zustand fertig, abgebrochen, fehler and veraltet; clip_id trav
 
   const a = aufbau(t, { env: { INHALT_ATTRAPPE_FALL: 'langsam' } });
   assert.ok('auftrag_id' in a.analyse.starte({ sha: SHA, pfad: a.pfad, arten: ['tempo'], grund: 'hand' }));
-  await warte(200);
+  await bis(() => a.aufrufe().length >= 1, 'the child wrote its protocol line');
   assert.equal(a.analyse.abbrechen(), true);
   assert.equal((await a.ende()).zustand, 'abgebrochen');
 

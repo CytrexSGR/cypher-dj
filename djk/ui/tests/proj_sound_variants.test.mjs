@@ -144,3 +144,44 @@ test('a plugin stage is refused before any render', async (t) => {
   assert.deepEqual([r.code, r.body.fehler], [409, 'host_insert_echtzeit']);
   assert.equal(renderAufrufe(a).length, 0);
 });
+
+// FIND SOUND part 2 task 3: a variant can be a candidate project, and the render environment is per call
+const bkGraph = (aufruf) => aufruf.wiedergabe.spuren.find((x) => x.geraet === 'bk').graph;
+const mitProjekt = (a, f) => { const q = structuredClone(a.projekt()); f(q); return q; };
+const lauf2 = (a, spur, varianten, opt) =>
+  mitUmgebung(UMG(a), () => ruf(() => a.ausgabe.rendereKlangVarianten(spur, varianten, 0, 8, async (r) => sammle(r), opt)));
+
+test('a candidate project variant renders its own graph', async (t) => {
+  const a = await mitPad(t);
+  const P = mitProjekt(a, (q) => { q.spuren.find((x) => x.id === 's4').geraet.graph = 'sem-house-akkord'; });
+  const r = await lauf2(a, 's4', [{}, { projekt: P }]);
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  const mein = renderAufrufe(a);
+  assert.equal(mein.length, 2);
+  assert.equal(bkGraph(mein[0]), 'juno-pad', 'the first variant is the open project');
+  assert.equal(bkGraph(mein[1]), 'sem-house-akkord', 'the candidate renders its own graph');
+  assert.equal(a.projekt().spuren.find((x) => x.id === 's4').geraet.graph, 'juno-pad', 'the open project is untouched');
+});
+
+test('env reaches the render process', async (t) => {
+  const a = await mitPad(t);
+  const r = await lauf2(a, 's4', [{}, { k1: 0.5 }], { env: { CYPHERDJ_BK_ORDNER: '/x' } });
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  const mein = renderAufrufe(a);
+  assert.equal(mein.length, 2);
+  assert.ok(mein.every((x) => x.bk_ordner === '/x'));
+  await lauf2(a, 's4', [{}]);
+  assert.notEqual(renderAufrufe(a).at(-1).bk_ordner, '/x', 'without env the process keeps its own');
+});
+
+test('a candidate without the track is refused', async (t) => {
+  const a = await mitPad(t);
+  const ohne = mitProjekt(a, (q) => { q.spuren = q.spuren.filter((x) => x.id !== 's4'); });
+  const audio = mitProjekt(a, (q) => { q.spuren.find((x) => x.id === 's4').geraet = { art: 'intern', name: 'rb338', parameter: {} }; });
+  for (const P of [ohne, audio]) {
+    const r = await lauf2(a, 's4', [{}, { projekt: P }]);
+    assert.deepEqual([r.code, r.body.fehler], [400, 'argument_ungueltig']);
+  }
+  assert.equal(renderAufrufe(a).length, 0, 'nothing was rendered');
+  assert.equal(a.s.aktuell().j.ausgabe_lauf, null);
+});

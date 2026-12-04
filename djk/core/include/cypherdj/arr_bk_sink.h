@@ -66,6 +66,9 @@ class ArrBkSenke final : public ArrSenke, public ArrBkLeser {
   // strand 6 task 1.4: the modulator offset of knob `param` (0..63) for the next block(): added after the whole stack (reported value or snapshot knob, plus a relative summand), also to
   // the per-note values of a latched knob (note_regler), clamped 0..1. Taken and cleared by that block like the summand.
   void mod_summand(int spur, int param, float delta) noexcept override;
+  // groove machines K4: the BASE value of knob `param` (0..63) of the slot (kit, live command): it replaces the snapshot's knob in every block, until the next geraet_wert for the knob or until a new
+  // snapshot changes that knob (the value the snapshot named then differs from the one at the call). A value reported in a block (live override row, lane, rack macro) still wins over it.
+  void geraet_wert(int spur, int param, float wert, int64_t ziel) noexcept override;
   // sampler A2: the value of a latched knob (param 0..63) for the note-on at sample `ziel`, handed by the core right before that note. Kept in a queue of its own, separate from the notes: the
   // notes go to the instance first, the knob values after them, so a block with more events than the FFI takes loses knob values and never a note (a lost value counts in verloren()).
   // `relativ`: wert is a summand on the knob of the snapshot (clamped 0..1), as in the block loop; otherwise the final value. The instance sets it at the offset of the note, before the note.
@@ -74,6 +77,9 @@ class ArrBkSenke final : public ArrSenke, public ArrBkLeser {
   // the knob values: the instance gets it after all notes of the block (a surplus costs these events, never notes) and puts it, at one sample, after all-off and note-off and before note-on
   // (cypher_bk_bend_bei / cypher_bk_pegel_bei). A transport start and all-off set the instance neutral (bend 0, pegel 1).
   void fx(int spur, int64_t ziel, bool pegel, float wert, int64_t gleit_samples) noexcept override;
+  void fev_stellen(int spur, int64_t ziel, int art, float wert, int64_t gleit_samples) noexcept;   // the queue behind fx, bend_rad and mod_rad: art 0 bend, 1 pegel, 2 mod wheel
+  void bend_rad(int spur, int64_t ziel, int wert14) noexcept override;   // keyboard pitch wheel: a glided bend of the track's instance (same queue as fx)
+  void mod_rad(int spur, int64_t ziel, int wert7) noexcept override;   // keyboard mod wheel: a glided 0..1 value on the `mod` output of the graph's `note` block (same queue)
 
   // ArrBkLeser: does the callback still use this instance (play it or fade it)? Called from the loader thread.
   bool nutzt(const CypherBk* h) const noexcept override;   // true also when the second reader (the insert stages, arr-bk slice 3) uses it
@@ -101,11 +107,11 @@ class ArrBkSenke final : public ArrSenke, public ArrBkLeser {
     uint8_t param;   // 0..63
     bool relativ;
   };
-  struct Fev {   // a bend or pegel event (fx)
+  struct Fev {   // a bend, pegel or mod event (fx, mod_rad)
     int64_t ziel;
     float wert;
     uint32_t gleit;   // samples
-    bool pegel;
+    uint8_t art;      // 0 bend (semitones), 1 pegel (factor), 2 mod wheel (0..1)
   };
   struct Spur {
     Ev ev[ARR_BK_WARTE];
@@ -126,6 +132,11 @@ class ArrBkSenke final : public ArrSenke, public ArrBkLeser {
     uint64_t stift_gen[2 * BK_STIFTE_SATZ];     // the generation each pending pin was sent under
     uint64_t stift_offen[2 * BK_STIFTE_SATZ / 64] = {};   // bit i: stift_wert[i] is pending
     uint64_t stift_folge = UINT64_MAX;  // folge of the snapshot whose pins this slot applied last; UINT64_MAX = none yet (a hand-built snapshot has folge 0)
+    float basis_wert[BK_KNOEPFE] = {};           // groove machines K4: base values (geraet_wert), held until replaced or until the snapshot's own value of the knob changes
+    float basis_ref[BK_KNOEPFE] = {};            // the value the snapshot named for the knob when the base value was set (NaN: it named none)
+    bool basis_da[BK_KNOEPFE] = {};
+    const CypherBk* basis_h = nullptr;           // the instance (and generation) the base values were sent for: another instance on this index drops them all
+    uint64_t basis_gen = 0;
     float knopf_wert[BK_KNOEPFE] = {};           // knobs reported for the next block (auto_parameter)
     bool knopf_da[BK_KNOEPFE] = {};
     float knopf_delta[BK_KNOEPFE] = {};          // summands reported for the next block (auto_parameter_summand)
@@ -137,6 +148,7 @@ class ArrBkSenke final : public ArrSenke, public ArrBkLeser {
     std::atomic<const CypherBk*> blende{nullptr};   // the instance this slot fades out in the current block
   };
   void schiebe(Spur& p, const Ev& e) noexcept;
+  static float basis_(Spur& p, const ArrSpur& q, int k) noexcept;   // groove machines K4: base value or snapshot knob
   static void lade_vorgaben(Spur& p, const CypherBk* h) noexcept;   // knopf_vorgabe from the graph of the instance (take-over only)
 
   const Arrangement& arr_;

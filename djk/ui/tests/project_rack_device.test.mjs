@@ -69,15 +69,15 @@ test('T1 (c) limits count tracks plus members; the three constants equal the cor
   assert.match(pruefeFehler(viele([kitSpur(), kitSpur(), kitSpur(), kitSpur(), k4(), kitSpur()])) ?? '', /at most 8 kit devices/);
   const b4 = () => rackG(['g1', 'g2', 'g3', 'g4'].map((id) => ({ id, geraet: bk() })));
   assert.equal(pruefeFehler(viele([bk(), bk(), bk(), bk(), b4()])), null);
-  const bk15 = Array.from({ length: 15 }, () => bk());
+  const bk31 = Array.from({ length: 31 }, () => bk());
   const b1 = () => rackG([{ id: 'g1', geraet: bk() }]), b2 = () => rackG([{ id: 'g1', geraet: bk() }, { id: 'g2', geraet: bk() }]);
-  assert.equal(pruefeFehler(viele([...bk15, b1()])), null, '15 bk tracks plus a rack with 1 bk member are 16');
-  assert.match(pruefeFehler(viele([...bk15, b2()])) ?? '', /at most 16 Cypher Modular/);   // the 17th counts as a member
-  assert.match(pruefeFehler(viele([...bk15, bk(), b1()])) ?? '', /at most 16 Cypher Modular/);
+  assert.equal(pruefeFehler(viele([...bk31, b1()])), null, '31 bk tracks plus a rack with 1 bk member are 32');
+  assert.match(pruefeFehler(viele([...bk31, b2()])) ?? '', /at most 32 Cypher Modular/);   // the 33rd counts as a member
+  assert.match(pruefeFehler(viele([...bk31, bk(), b1()])) ?? '', /at most 32 Cypher Modular/);
   const einzel = () => rackG([{ id: 'g1', geraet: kit('kit_rack') }]);
   assert.equal(pruefeFehler(viele(Array.from({ length: MAX_RACK_GERAETE }, einzel))), null);
   assert.match(pruefeFehler(viele(Array.from({ length: MAX_RACK_GERAETE + 1 }, einzel))) ?? '', /at most 8 rack devices/);
-  assert.equal(MAX_KIT_GERAETE, 8); assert.equal(MAX_BK_SPUREN, 16);
+  assert.equal(MAX_KIT_GERAETE, 8); assert.equal(MAX_BK_SPUREN, 32);
   const h = fs.readFileSync(path.join(hier, '..', '..', 'core', 'include', 'cypherdj', 'arr_playback.h'), 'utf8');
   const konst = (n) => Number(new RegExp(`constexpr int ${n} = (\\d+);`).exec(h)?.[1]);
   assert.equal(MAX_RACK_GERAETE, konst('ARR_RACK_MAX'));

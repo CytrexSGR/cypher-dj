@@ -219,6 +219,9 @@ static_assert(k_arr_zelle_start.typen.size() - 1 == k_arr_zelle_start.felder);
 // §4.11 /k/arr/zelle_stopp ,hssd
 inline constexpr Adresse k_arr_zelle_stopp{"/k/arr/zelle_stopp", ",hssd", Richtung::an_kern, false, 4};
 static_assert(k_arr_zelle_stopp.typen.size() - 1 == k_arr_zelle_stopp.felder);
+// §4.11 /k/arr/geraet_wert ,hssif
+inline constexpr Adresse k_arr_geraet_wert{"/k/arr/geraet_wert", ",hssif", Richtung::an_kern, false, 5};
+static_assert(k_arr_geraet_wert.typen.size() - 1 == k_arr_geraet_wert.felder);
 // §4.12 /k/rec/spur ,hsiiiii
 inline constexpr Adresse k_rec_spur{"/k/rec/spur", ",hsiiiii", Richtung::an_kern, false, 7};
 static_assert(k_rec_spur.typen.size() - 1 == k_rec_spur.felder);
@@ -276,6 +279,12 @@ static_assert(e_hand.typen.size() - 1 == e_hand.felder);
 // §5.8 /e/taste ,sihd
 inline constexpr Adresse e_taste{"/e/taste", ",sihd", Richtung::vom_kern, false, 4};
 static_assert(e_taste.typen.size() - 1 == e_taste.felder);
+// §5.8 /e/note ,iiihd
+inline constexpr Adresse e_note{"/e/note", ",iiihd", Richtung::vom_kern, false, 5};
+static_assert(e_note.typen.size() - 1 == e_note.felder);
+// §5.8 /e/seitenziel ,siihd
+inline constexpr Adresse e_seitenziel{"/e/seitenziel", ",siihd", Richtung::vom_kern, false, 5};
+static_assert(e_seitenziel.typen.size() - 1 == e_seitenziel.felder);
 // §5.8 /e/gelernt ,hiiiii
 inline constexpr Adresse e_gelernt{"/e/gelernt", ",hiiiii", Richtung::vom_kern, false, 6};
 static_assert(e_gelernt.typen.size() - 1 == e_gelernt.felder);
@@ -406,7 +415,7 @@ static_assert(test_hand.typen.size() - 1 == test_hand.felder);
 inline constexpr Adresse test_klick{"/test/klick", ",hssi", Richtung::an_kern, true, 4};
 static_assert(test_klick.typen.size() - 1 == test_klick.felder);
 
-inline constexpr std::array<Adresse, 128> alle{
+inline constexpr std::array<Adresse, 131> alle{
     k_hallo,
     k_tschuess,
     k_willkommen,
@@ -473,6 +482,7 @@ inline constexpr std::array<Adresse, 128> alle{
     k_arr_stift,
     k_arr_zelle_start,
     k_arr_zelle_stopp,
+    k_arr_geraet_wert,
     k_rec_spur,
     k_rec_start,
     k_rec_stopp,
@@ -492,6 +502,8 @@ inline constexpr std::array<Adresse, 128> alle{
     e_regler,
     e_hand,
     e_taste,
+    e_note,
+    e_seitenziel,
     e_gelernt,
     e_geladen,
     e_halter,
@@ -612,6 +624,7 @@ namespace k_arr_note { enum : std::size_t { id = 0, quelle = 1, spur = 2, ton = 
 namespace k_arr_stift { enum : std::size_t { id = 0, quelle = 1, spur = 2, satz = 3, zeile = 4, spalte = 5, wert = 6 }; }
 namespace k_arr_zelle_start { enum : std::size_t { id = 0, quelle = 1, spur = 2, zelle = 3, ab_beat = 4, versatz_beats = 5 }; }
 namespace k_arr_zelle_stopp { enum : std::size_t { id = 0, quelle = 1, spur = 2, ab_beat = 3 }; }
+namespace k_arr_geraet_wert { enum : std::size_t { id = 0, quelle = 1, spur = 2, param = 3, wert = 4 }; }
 namespace k_rec_spur { enum : std::size_t { id = 0, quelle = 1, spur = 2, scharf = 3, eingang = 4, modus = 5, monitor = 6 }; }
 namespace k_rec_start { enum : std::size_t { id = 0, quelle = 1, kennung = 2, nachlauf_samples = 3, frist_samples = 4, vorzaehler_takte = 5 }; }
 namespace k_rec_stopp { enum : std::size_t { id = 0, quelle = 1 }; }
@@ -631,6 +644,8 @@ namespace pegel { enum : std::size_t { kanal = 0, spitze_db = 1, echtspitze_dbtp
 namespace e_regler { enum : std::size_t { pfad = 0, wert = 1, halter = 2, sample = 3, beat = 4 }; }
 namespace e_hand { enum : std::size_t { pfad = 0, wert = 1, sample = 2, beat = 3 }; }
 namespace e_taste { enum : std::size_t { name = 0, wert = 1, sample = 2, beat = 3 }; }
+namespace e_note { enum : std::size_t { quelle = 0, ton = 1, vel = 2, sample = 3, beat = 4 }; }
+namespace e_seitenziel { enum : std::size_t { ziel = 0, wert = 1, quelle = 2, sample = 3, beat = 4 }; }
 namespace e_gelernt { enum : std::size_t { id = 0, quelle = 1, kanal = 2, nr = 3, wert = 4, belegt = 5 }; }
 namespace e_geladen { enum : std::size_t { deck = 0, material_id = 1, basis_bpm = 2, fassung = 3, mit_stems = 4, sample = 5 }; }
 namespace e_halter { enum : std::size_t { pfad = 0, halter = 1, sample = 2, beat = 3 }; }
@@ -729,12 +744,15 @@ namespace k_arr_auto { inline constexpr double spur_min = 0; inline constexpr do
 namespace k_arr_arm { inline constexpr double spur_min = 0; inline constexpr double spur_max = 128; inline constexpr double an_min = 0; inline constexpr double an_max = 1; inline constexpr double modus_min = 0; inline constexpr double modus_max = 2; }
 namespace k_arr_note { inline constexpr double spur_min = 1; inline constexpr double spur_max = 128; inline constexpr double ton_min = 0; inline constexpr double ton_max = 127; inline constexpr double vel_min = 0; inline constexpr double vel_max = 127; }
 namespace k_arr_stift { inline constexpr double spur_min = 1; inline constexpr double spur_max = 128; inline constexpr double satz_min = 0; inline constexpr double satz_max = 1; inline constexpr double zeile_min = 0; inline constexpr double zeile_max = 15; inline constexpr double spalte_min = 0; inline constexpr double spalte_max = 15; inline constexpr double wert_min = -1; inline constexpr double wert_max = 1; }
-namespace k_arr_zelle_start { inline constexpr double zelle_min = 1; inline constexpr double zelle_max = 8; }
+namespace k_arr_zelle_start { inline constexpr double zelle_min = 1; inline constexpr double zelle_max = 16; }
+namespace k_arr_geraet_wert { inline constexpr double param_min = 0; inline constexpr double param_max = 63; inline constexpr double wert_min = 0; inline constexpr double wert_max = 1; }
 namespace k_rec_spur { inline constexpr double spur_min = 1; inline constexpr double spur_max = 128; inline constexpr double scharf_min = 0; inline constexpr double scharf_max = 1; inline constexpr double eingang_min = 0; inline constexpr double eingang_max = 30; inline constexpr double modus_min = 0; inline constexpr double modus_max = 3; inline constexpr double monitor_min = 0; inline constexpr double monitor_max = 2; }
 namespace k_rec_start { inline constexpr double kennung_min = 0; inline constexpr double nachlauf_samples_min = 0; inline constexpr double nachlauf_samples_max = 480000; inline constexpr double frist_samples_min = 0; inline constexpr double frist_samples_max = 1440000; inline constexpr double vorzaehler_takte_min = 0; inline constexpr double vorzaehler_takte_max = 4; }
 namespace erz_quittung { inline constexpr double strom_min = 1; inline constexpr double strom_max = 16; }
 namespace takt { inline constexpr double takt_min = 1; inline constexpr double phrase_min = 1; }
 namespace zustand_deck { inline constexpr double deck_min = 1; inline constexpr double deck_max = 4; inline constexpr double stretcher_fuell_min = -1; }
+namespace e_note { inline constexpr double quelle_min = 1; inline constexpr double quelle_max = 8; inline constexpr double ton_min = 0; inline constexpr double ton_max = 127; inline constexpr double vel_min = 0; inline constexpr double vel_max = 127; }
+namespace e_seitenziel { inline constexpr double quelle_min = 0; inline constexpr double quelle_max = 8; }
 namespace e_gelernt { inline constexpr double quelle_min = 0; inline constexpr double quelle_max = 8; inline constexpr double kanal_min = 1; inline constexpr double kanal_max = 16; inline constexpr double nr_min = 0; inline constexpr double nr_max = 127; inline constexpr double wert_min = 0; inline constexpr double wert_max = 127; inline constexpr double belegt_min = 0; inline constexpr double belegt_max = 1; }
 namespace e_geladen { inline constexpr double deck_min = 1; inline constexpr double deck_max = 4; }
 namespace e_rueckfall { inline constexpr double deck_min = 1; inline constexpr double deck_max = 4; }
@@ -748,7 +766,7 @@ namespace e_container_quelle { inline constexpr double container_min = 1; inline
 namespace zustand_arr { inline constexpr double status_min = 0; inline constexpr double status_max = 3; inline constexpr double loop_an_min = 0; inline constexpr double loop_an_max = 1; inline constexpr double metronom_an_min = 0; inline constexpr double metronom_an_max = 1; inline constexpr double limiter_db_min = -200; inline constexpr double limiter_db_max = 0; }
 namespace zustand_arr_midi { inline constexpr double spur_min = 1; inline constexpr double spur_max = 128; }
 namespace zustand_mod { inline constexpr double nr_min = 1; inline constexpr double nr_max = 16; inline constexpr double wert_min = -1; inline constexpr double wert_max = 1; }
-namespace zustand_zelle { inline constexpr double zelle_min = 0; inline constexpr double zelle_max = 8; inline constexpr double verwaist_min = 0; inline constexpr double verwaist_max = 1; inline constexpr double wartend_min = -1; inline constexpr double wartend_max = 8; }
+namespace zustand_zelle { inline constexpr double zelle_min = 0; inline constexpr double zelle_max = 16; inline constexpr double verwaist_min = 0; inline constexpr double verwaist_max = 1; inline constexpr double wartend_min = -1; inline constexpr double wartend_max = 16; }
 namespace zustand_ins_host { inline constexpr double h_1_min = 1; inline constexpr double h_1_max = 1; inline constexpr double gesund_1_min = 0; inline constexpr double gesund_1_max = 1; inline constexpr double rundweg_1_min = -1; inline constexpr double rundweg_1_max = 16383; inline constexpr double h_2_min = 2; inline constexpr double h_2_max = 2; inline constexpr double gesund_2_min = 0; inline constexpr double gesund_2_max = 1; inline constexpr double rundweg_2_min = -1; inline constexpr double rundweg_2_max = 16383; inline constexpr double h_3_min = 3; inline constexpr double h_3_max = 3; inline constexpr double gesund_3_min = 0; inline constexpr double gesund_3_max = 1; inline constexpr double rundweg_3_min = -1; inline constexpr double rundweg_3_max = 16383; inline constexpr double h_4_min = 4; inline constexpr double h_4_max = 4; inline constexpr double gesund_4_min = 0; inline constexpr double gesund_4_max = 1; inline constexpr double rundweg_4_min = -1; inline constexpr double rundweg_4_max = 16383; inline constexpr double h_5_min = 5; inline constexpr double h_5_max = 5; inline constexpr double gesund_5_min = 0; inline constexpr double gesund_5_max = 1; inline constexpr double rundweg_5_min = -1; inline constexpr double rundweg_5_max = 16383; inline constexpr double h_6_min = 6; inline constexpr double h_6_max = 6; inline constexpr double gesund_6_min = 0; inline constexpr double gesund_6_max = 1; inline constexpr double rundweg_6_min = -1; inline constexpr double rundweg_6_max = 16383; inline constexpr double h_7_min = 7; inline constexpr double h_7_max = 7; inline constexpr double gesund_7_min = 0; inline constexpr double gesund_7_max = 1; inline constexpr double rundweg_7_min = -1; inline constexpr double rundweg_7_max = 16383; inline constexpr double h_8_min = 8; inline constexpr double h_8_max = 8; inline constexpr double gesund_8_min = 0; inline constexpr double gesund_8_max = 1; inline constexpr double rundweg_8_min = -1; inline constexpr double rundweg_8_max = 16383; inline constexpr double schluessel_da_min = 0; inline constexpr double schluessel_da_max = 1; }
 namespace zustand_hall_pool { inline constexpr double an_min = 0; inline constexpr double an_max = 1; }
 namespace zustand_spur_pool { inline constexpr double an_min = 0; inline constexpr double an_max = 1; inline constexpr double modus_min = 0; inline constexpr double modus_max = 2; }

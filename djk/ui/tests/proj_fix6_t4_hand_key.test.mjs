@@ -61,17 +61,16 @@ async function aufbau(t) {
   const ctx = o.bereichKontext();
   const r = await ruf(url, 'POST', '/proj/transport', { aktion: 'start' }, CYPHER);
   assert.equal(r.code, 200);
-  assert.ok(await bis(() => status === 2, 3000), 'Cyphers Transport läuft');
+  assert.ok(await bis(() => status === 2, 30000), 'Cyphers Transport läuft');
   return { ...st, ctx, status: () => status };
 }
-const taste = async (ctx) => { ctx.sende('/test/hand', { pfad: 'arr/start_stopp', midi_roh: 1, sample: 0 }); await warte(200); ctx.sende('/test/hand', { pfad: 'arr/start_stopp', midi_roh: 0, sample: 0 }); await warte(200); };
+// press, wait until the transport followed (the condition), then release
+const taste = async (ctx, status, ziel) => { ctx.sende('/test/hand', { pfad: 'arr/start_stopp', midi_roh: 1, sample: 0 }); assert.ok(await bis(() => status() === ziel, 30000), 'Hand-Taste: Status ' + ziel); ctx.sende('/test/hand', { pfad: 'arr/start_stopp', midi_roh: 0, sample: 0 }); };
 
 test('T4 Stapel: Cypher startet, Andreas stoppt und startet per Hand-Taste → Cyphers Stopp 409 transport_laeuft; Stop Cypher: der Transport läuft weiter', async (t) => {
   const { url, ctx, status } = await aufbau(t);
-  await taste(ctx);
-  assert.ok(await bis(() => status() === 0, 2000), 'Hand-Taste stoppt');
-  await taste(ctx);
-  assert.ok(await bis(() => status() === 2, 3000), 'Hand-Taste startet');
+  await taste(ctx, status, 0);
+  await taste(ctx, status, 2);
   const r = await ruf(url, 'POST', '/proj/transport', { aktion: 'stopp' }, CYPHER);
   assert.deepEqual([r.code, r.j.fehler], [409, 'transport_laeuft'], 'Andreas\' Lauf: Cyphers Stopp abgelehnt');
   assert.equal(status(), 2);
@@ -85,7 +84,7 @@ test('T4 Stapel, Negativ-Kontrolle: Cypher startet → ohne Hand-Taste gehört d
   const { url, status } = await aufbau(t);
   const r = await ruf(url, 'POST', '/proj/transport', { aktion: 'stopp' }, CYPHER);
   assert.equal(r.code, 200);
-  const steht = await bis(() => status() === 0, 2000);
+  const steht = await bis(() => status() === 0, 30000);
   console.log(`T4 stapel kontrolle ${JSON.stringify({ status: status() })}`);
   assert.ok(steht, 'Cyphers Lauf stoppt auf ihren Stopp');
 });

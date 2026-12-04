@@ -90,9 +90,16 @@ void Kern::midi_ein_stempeln(int n) noexcept {
     if ((ein_verb_gesehen_ & ~vb & MIDI_BITS) != 0) {
       arr_->live_alle_aus(sample_);
       erz_->tasten_alle_aus();   // Task N2: the keys held on the stream of /k/live/tasten close as well
+      pedal_.leeren();           // everything is closed: the pedal and the offs it held back go with it
+      for (int p = 0; p < MIDI_EIN_PORTS; ++p)
+        if (((ein_verb_gesehen_ & ~vb) >> (8 + p)) & 1u) note_port_weg(p);   // /e/note: the page server learns that the held keys ended
     }
     ein_verb_gesehen_ = vb;
   }
+  int bend14 = -1;   // pitch wheel of this cycle: the last 0xE0 on any midi_ein place (coalesced, one event per cycle for the instruments)
+  int64_t bend_z = 0;
+  int mod7 = -1;     // mod wheel (CC1) of this cycle, coalesced the same way
+  int64_t mod_z = 0;
   aufnahme_.midi_beginn();   // 1.8 T7a: the recorder keeps the events of ONE cycle; this stamping runs before arr_->block and before Aufnahme::block of the cycle
   for (int i = 0; i < n_midi_ein_; ++i) {
     const MidiRoh& m = midi_ein_roh_[i];
@@ -104,14 +111,32 @@ void Kern::midi_ein_stempeln(int n) noexcept {
 #endif
     if (m.groesse == 3) {   // 1.8 T7b: live notes on every MIDI-armed instrument track, also when nothing records; the stamp is clamped into the first sub-block
       const uint8_t t = m.d[0] & 0xF0;
-      if (t == 0x80 || t == 0x90) {
-        const int64_t z = Arrangement::live_ziel(sample_, m.versatz, n);
+      const int64_t z = Arrangement::live_ziel(sample_, m.versatz, n);
+      const hand::Mapping* lm = m.port < MIDI_EIN_PORTS ? lern_mapping_[m.port] : nullptr;
+      // One key to both consumers: the armed tracks (ascending track order) and the stream of /k/live/tasten. Task N2: a note that the learn table of its place maps is a button,
+      // not a key: it only triggers its action. (The armed-track path does not make this distinction and is left as it was.)
+      auto taste = [&](uint8_t ton, uint8_t vel, bool an) {
+        aufnahme_.midi_maske().je_bit([&](int b) { arr_->live_note(b, z, ton, vel, an); });
+        if (!(lm && hand::suche(*lm, hand::NachrichtTyp::note, (m.d[0] & 0x0F) + 1, ton) >= 0)) erz_->taste(ton, vel, an, z);
+      };
+      if (t == 0xE0) {
+        bend14 = bend_wert(m.d[1], m.d[2]);
+        bend_z = z;
+      } else if (t == 0x80 || t == 0x90) {
         const bool an = t == 0x90 && m.d[2] != 0;
-        aufnahme_.midi_maske().je_bit([&](int b) { arr_->live_note(b, z, m.d[1], m.d[2], an); });   // ascending track order
-        // Task N2: the stream of /k/live/tasten (one test of the target when none is set). A note that the learn table of its place maps is a button, not a key: it only triggers its action.
-        // (The armed-track path above does not make this distinction and is left as it was.)
-        const hand::Mapping* lm = m.port < MIDI_EIN_PORTS ? lern_mapping_[m.port] : nullptr;
-        if (!(lm && hand::suche(*lm, hand::NachrichtTyp::note, (m.d[0] & 0x0F) + 1, m.d[1]) >= 0)) erz_->taste(m.d[1], m.d[2], an, z);
+        // the PLAYED key (before the pedal filters); offs the pedal lets go later are not reported again
+        note_melden(m.port, m.d[1], an ? m.d[2] : 0, m.versatz);
+        if (pedal_.taste(m.d[1], an)) taste(m.d[1], m.d[2], an);   // an off held back by the sustain pedal waits for the pedal
+      } else if (t == 0xB0 && m.d[1] == 1 && !(lm && hand::suche(*lm, hand::NachrichtTyp::cc, (m.d[0] & 0x0F) + 1, 1) >= 0)) {
+        // mod wheel (a CC1 that the learn table of its place maps is a knob of that table, not the wheel)
+        mod7 = m.d[2] & 0x7f;
+        mod_z = z;
+      } else if (t == 0xB0 && m.d[1] == 64 && !(lm && hand::suche(*lm, hand::NachrichtTyp::cc, (m.d[0] & 0x0F) + 1, 64) >= 0)) {
+        // sustain pedal (a CC64 that the learn table of its place maps is a knob of that table, not a pedal): released keys go off together at the stamp of the pedal event
+        uint64_t lose[2];
+        if (pedal_.pedal(m.d[2], lose))
+          for (int b = 0; b < 2; ++b)
+            for (uint64_t bits = lose[b]; bits != 0; bits &= bits - 1) taste(static_cast<uint8_t>(b * 64 + __builtin_ctzll(bits)), 0, false);
       }
     }
     // S19 capture: the first 3-byte CC after arming is reported and consumed (also without a learn table)
@@ -135,7 +160,17 @@ void Kern::midi_ein_stempeln(int n) noexcept {
       ++lern_ohne_wirkung_;
       continue;
     }
-    hand_aktion(a, &lern_ereignisse_, &lern_ohne_wirkung_);
+    hand_aktion(a, &lern_ereignisse_, &lern_ohne_wirkung_, 1 + tp);
+  }
+  seite_melden();   // learn page targets task 1: the page target presses of this cycle (slots 1..8), in order, before the wheels
+  makro_ausfuehren();   // control macros of this cycle (slots 1..8)
+  if (bend14 >= 0) {   // pitch wheel: every armed track and the stream of /k/live/tasten get the value the wheel had at the end of the cycle
+    aufnahme_.midi_maske().je_bit([&](int b) { arr_->live_bend(b, bend_z, bend14); });
+    erz_->bend(bend14, bend_z);
+  }
+  if (mod7 >= 0) {   // mod wheel: the same two consumers
+    aufnahme_.midi_maske().je_bit([&](int b) { arr_->live_mod(b, mod_z, mod7); });
+    erz_->mod(mod7, mod_z);
   }
   n_midi_ein_ = 0;
 #ifndef CYPHERDJ_MUTATION_EIN_MIDI_OHNE_ABFLUSS  // Fehlerfall: niemand leert den Ring, nach 4096 Ereignissen zählt jedes weitere als verloren
@@ -156,15 +191,17 @@ void Kern::hand_zyklus(int64_t n0, int n) {
     if (!hand_ein_.ereignis(m.d, m.groesse, m.versatz, n0, static_cast<uint32_t>(n), *sw_, &a)) {
 #ifdef CYPHERDJ_MUTATION_LERN_AUCH_HAND_IN  // failure case S19: hand_in events without an entry in slot 0 reach the learn table
       if (lern_mapping_[0] && hand_ein_.ereignis_ein(m.d, m.groesse, m.versatz, n0, static_cast<uint32_t>(n), *sw_, &a)) {
-        hand_aktion(a, &lern_ereignisse_, &lern_ohne_wirkung_);
+        hand_aktion(a, &lern_ereignisse_, &lern_ohne_wirkung_, 1);   // translated with slot 1 (lern_mapping_[0])
         continue;
       }
 #endif
       ++hand_ohne_wirkung_;
       continue;
     }
-    hand_aktion(a, &hand_ereignisse_, &hand_ohne_wirkung_);
+    hand_aktion(a, &hand_ereignisse_, &hand_ohne_wirkung_, 0);
   }
+  seite_melden();   // learn page targets task 1: the page target presses of slot 0 in this cycle
+  makro_ausfuehren();   // control macros of slot 0 in this cycle
   n_midi_ = 0;
 }
 
@@ -188,8 +225,34 @@ void Kern::lern_melden(int quelle, const uint8_t* d, uint32_t versatz) noexcept 
 #endif
 }
 
+// Plan 2 task 5 (§5.8 /e/note): one played key of a midi_ein port, stamped like the live note (cycle start + JACK offset);
+// a full ring drops it like the other events. note_gehalten_ remembers the keys reported on, for the port loss.
+void Kern::note_melden(int port, uint8_t ton, uint8_t vel, uint32_t versatz) noexcept {
+  ton &= 0x7F;
+  vel &= 0x7F;
+  if (port >= 0 && port < MIDI_EIN_PORTS) {
+    const uint64_t bit = uint64_t{1} << (ton & 63);
+    if (vel != 0) note_gehalten_[port][ton >> 6] |= bit; else note_gehalten_[port][ton >> 6] &= ~bit;
+  }
+  Ereignis x{};
+  x.art = Ereignis::NOTE;
+  x.sample = sample_ + versatz;
+  x.beat = plan_.karte().beat_at(static_cast<double>(x.sample));
+  x.deck = port + 1;
+  x.teil = ton;
+  x.status = vel;
+  melde(x);
+}
+
+// The port went away: the core closes its held keys itself, so every key still reported on gets its /e/note off (at the cycle start).
+void Kern::note_port_weg(int port) noexcept {
+  for (int b = 0; b < 2; ++b)
+    for (uint64_t bits = note_gehalten_[port][b]; bits != 0; bits &= bits - 1) note_melden(port, static_cast<uint8_t>(b * 64 + __builtin_ctzll(bits)), 0, 0);
+  note_gehalten_[port][0] = note_gehalten_[port][1] = 0;
+}
+
 // The effect of one translated action (shared by slot 0 and slot 1); mit/ohne are the counters of the calling slot.
-void Kern::hand_aktion(const HandAktion& a, uint64_t* mit, uint64_t* ohne) {
+void Kern::hand_aktion(const HandAktion& a, uint64_t* mit, uint64_t* ohne, int quelle) {
   switch (a.art) {
     case HandArt::griff:  // §7.3 Punkte 1 bis 3: das Stellwerk entscheidet am Sample des Griffs
       if (hand_.rein(HandGriff{a.griff.sample, a.griff.regler, a.griff.x, static_cast<uint8_t>(a.griff.art),
@@ -198,12 +261,15 @@ void Kern::hand_aktion(const HandAktion& a, uint64_t* mit, uint64_t* ohne) {
       else
         ++*ohne;
       break;
-    case HandArt::deck:  // Scheibe 35 Teil A: play und cue (Plan 35 E3, E4); der Rest der Deck-Tasten kommt mit Teil B
-      if ((a.aktion == hand::DeckAktion::play || a.aktion == hand::DeckAktion::cue) &&
-          hand_deck(a.deck, a.aktion, a.quant, a.wert, a.sample))
-        ++*mit;
-      else
+    case HandArt::deck:  // Scheibe 35 Teil A: play und cue (Plan 35 E3, E4) run in the core
+      if (a.aktion == hand::DeckAktion::play || a.aktion == hand::DeckAktion::cue) {
+        if (hand_deck(a.deck, a.aktion, a.quant, a.wert, a.sample)) ++*mit;
+        else ++*ohne;
+      } else if (seite_merken(quelle, a.eintrag, a.wert, a.sample, false)) {
+        ++*mit;   // learn page targets task 1: every other deck action is reported as /e/seitenziel, the page server runs it
+      } else {
         ++*ohne;
+      }
       break;
     case HandArt::taste:  // §5.8 /e/taste für jede Taste; die Stopp-Taste wirkt wie /k/ki/stopp (§7.3 Punkt 8, E6)
       hand_taste(a.taste, a.wert, a.sample);
@@ -215,10 +281,111 @@ void Kern::hand_aktion(const HandAktion& a, uint64_t* mit, uint64_t* ohne) {
     case HandArt::tempo:  // §7.3 Punkt 7: Hand-Tempo kommt mit Scheibe 51
       ++*ohne;
       break;
+    case HandArt::seite: {  // learn page targets task 4: modul/<...>, the page server runs it; a knob (art absolut) is coalesced per cycle
+      const hand::Mapping* m = seite_mapping(quelle);
+      const bool stetig = m && a.eintrag >= 0 && a.eintrag < m->n_eintraege && m->eintrag[a.eintrag].art == hand::Art::absolut;
+      if (seite_merken(quelle, a.eintrag, a.wert, a.sample, stetig)) ++*mit;
+      else ++*ohne;
+      break;
+    }
+    case HandArt::steuermakro:  // control macros: coalesced per cycle, fanned out by makro_ausfuehren at the end of the cycle
+      if (makro_merken(quelle, a.eintrag, a.x, a.sample)) ++*mit;
+      else ++*ohne;
+      break;
   }
 }
 
-namespace {
+// Control macros: buffer one knob move of this cycle. The same source and entry overwrite x and sample of their slot (also when the buffer
+// is full); a new one is appended; a full buffer drops and counts. Bounded by MAKRO_JE_ZYKLUS.
+bool Kern::makro_merken(int quelle, int16_t eintrag, float x, int64_t sample) noexcept {
+  for (int i = 0; i < n_makro_; ++i) {
+    MakroMeldung& m = makro_[i];
+    if (m.quelle == quelle && m.eintrag == eintrag) {
+      m.x = x;
+      m.sample = sample;
+      return true;
+    }
+  }
+  if (n_makro_ >= MAKRO_JE_ZYKLUS) {
+    ++makro_verworfen_;
+    return false;
+  }
+  MakroMeldung& m = makro_[n_makro_++];
+  m.sample = sample;
+  m.x = x;
+  m.eintrag = eintrag;
+  m.quelle = static_cast<uint8_t>(quelle);
+  return true;
+}
+
+// Fan the buffered macros out: one absolute griff per target at the macro's sample, with the target's own curve (a pointer into the loaded
+// mapping, the same lifetime rule as Eintrag::kurve). A missing mapping, an entry out of range or without a macro block is skipped; a full
+// hand queue counts. At most 16 x 8 griffs per cycle. Then the buffer is empty.
+void Kern::makro_ausfuehren() noexcept {
+  for (int i = 0; i < n_makro_; ++i) {
+    const MakroMeldung& mm = makro_[i];
+    const hand::Mapping* m = seite_mapping(mm.quelle);
+    if (!m || mm.eintrag < 0 || mm.eintrag >= m->n_eintraege) continue;
+    const int b = m->eintrag[mm.eintrag].makro;
+    if (b < 0 || b >= m->n_makros) continue;
+    const hand::MakroZiele& z = m->makro[b];
+    for (int k = 0; k < z.n && k < hand::MAX_STEUERMAKRO_ZIELE; ++k) {
+      if (hand_.rein(HandGriff{mm.sample, z.ziel[k].regler, mm.x, 0, &z.ziel[k].kurve})) ++makro_griffe_;
+      else ++makro_verworfen_;
+    }
+  }
+  n_makro_ = 0;
+}
+
+// The mapping a page target entry index belongs to: 0 hand_in (slot 0), 1..8 midi_ein_1..8; null when none is loaded.
+const hand::Mapping* Kern::seite_mapping(int quelle) const noexcept {
+  return quelle == 0 ? mapping_ : (quelle >= 1 && quelle <= MIDI_EIN_PORTS ? lern_mapping_[quelle - 1] : nullptr);
+}
+
+// Learn page targets task 1: buffer one page target press of this cycle (fixed array, no allocation). A full buffer drops and counts.
+// Task 4: a turning knob (stetig, art absolut) keeps one slot per entry and cycle: a later value of the same entry overwrites wert and
+// sample of its slot (the page server gets the last value of the cycle), also when the buffer is full. Presses are never coalesced.
+bool Kern::seite_merken(int quelle, int16_t eintrag, int32_t wert, int64_t sample, bool stetig) noexcept {
+  if (stetig) {
+    for (int i = 0; i < n_seite_; ++i) {   // bounded by SEITE_JE_ZYKLUS
+      SeiteMeldung& s = seite_[i];
+      if (s.stetig && s.quelle == quelle && s.eintrag == eintrag) {
+        s.wert = wert;
+        s.sample = sample;
+        return true;
+      }
+    }
+  }
+  if (n_seite_ >= SEITE_JE_ZYKLUS) {
+    ++seite_verworfen_;
+    return false;
+  }
+  SeiteMeldung& m = seite_[n_seite_++];
+  m.sample = sample;
+  m.wert = wert;
+  m.eintrag = eintrag;
+  m.quelle = static_cast<uint8_t>(quelle);
+  m.stetig = stetig ? 1 : 0;
+  return true;
+}
+
+// Report the buffered page target presses as Ereignis SEITENZIEL (§5.8 /e/seitenziel) in the order they came, then empty the buffer.
+// pfad = the entry's target text from the mapping of its source; a missing mapping or an entry index out of range is skipped.
+void Kern::seite_melden() noexcept {
+  for (int i = 0; i < n_seite_; ++i) {
+    const SeiteMeldung& s = seite_[i];
+    const hand::Mapping* m = seite_mapping(s.quelle);
+    if (!m || s.eintrag < 0 || s.eintrag >= m->n_eintraege) continue;
+    Ereignis x{};
+    x.art = Ereignis::SEITENZIEL;
+    kopiere_text(x.pfad, sizeof x.pfad, m->eintrag[s.eintrag].ziel);
+    x.status = s.wert;
+    x.deck = s.quelle;
+    x.sample = s.sample;
+    x.beat = plan_.karte().beat_at(static_cast<double>(s.sample));
+    melde(x);
+  }
+  n_seite_ = 0;
 }
 
 bool Kern::hand_taste(hand::Taste t, int32_t wert, int64_t s) noexcept {

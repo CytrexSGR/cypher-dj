@@ -16,6 +16,8 @@
 // the MIDI keys go. An older page server without the field shows no line.
 // A page server that does not know the routes (404) leaves the switch disabled with a short text and shows no preset buttons; the rest works as before.
 import { CONTAINER, STROEME, containerName, stromKanal, stromName } from './kanaele.js';
+import { makroBereich, makroKacheln, fokussiereMakro } from './register_macro.js';
+import { stufenSpeicherAngebot, stufenVorn } from './register_stufe.js';
 const FEHLER_TEXT = { json: 'does not parse', form: 'not a mapping file (version 1 with eintraege)' };
 const SOFTWARE = (q) => /^bluez_midi\./.test(q.port) || /Midi Through/i.test(`${q.port} ${q.alias ?? ''}`);
 const quelleName = (q) => String(q.alias || '').split(':')[0].trim() || q.port;
@@ -32,9 +34,12 @@ export function modulVon(ziel) {
   if (t[0] === 'erz') return { id: stromKanal(n), name: stromName(Number(n)) === `S${n}` ? `Stream ${n}` : { 1: 'Drums', 2: 'Bass', 3: 'Melody' }[n] };
   if (t[0] === 'fx') return { id: `fx/${n}`, name: n === '3' ? 'FX3 Remix' : `FX${n}` };
   if (t[0] === 'spur') return { id: `spur/${n}`, name: `Track ${n}` };
+  if (t[0] === 'rack') return { id: `rack/${n}`, name: `Rack ${n}` };   // a rack macro row rack/<slot>/m1..m4
+  if (t[0] === 'steuermakro') return { id: 'steuermakro', name: 'Controller macros' };
   if (t[0] === 'grp') return { id: `grp/${n}`, name: `Group ${n}` };
   if (t[0] === 'ret') return { id: `ret/${n}`, name: `Return ${n}` };
   if (t[0] === 'bus') return { id: `bus/${n}`, name: `Bus ${n}` };
+  if (t[0] === 'modul' && n) return { id: `modul/${n}`, name: `Module ${n}` };
   if (t[0] === 'seite' || t[0] === '<kanal>') return { id: 'graph', name: 'Graph knobs (Maschine)' };
   const fest = { color: 'Color FX', duck: 'Ducking', xfader: 'Crossfader', master: 'Master', ansicht: 'S8 screens', cue: 'Cue', keylock: 'Keylock', ins: 'Inserts', pm: 'Project master', spektrum: 'Spectrum' }[t[0]];
   return { id: t[0], name: fest ?? t[0] };
@@ -42,8 +47,8 @@ export function modulVon(ziel) {
 // Which modules a view of the page shows (the module ids of modulVon; a trailing "/" is a prefix).
 export const SICHTEN = [
   { id: 'dj', name: 'DJ', module: [...CONTAINER.map((c) => c.pfad), 'fx/', 'color', 'duck', 'xfader', 'master', 'ansicht'] },
-  { id: 'live', name: 'LIVE', module: [...STROEME.map(stromKanal), ...CONTAINER.filter((c) => c.player > 2).map((c) => c.pfad), 'fx/', 'color', 'duck', 'master', 'graph'] },
-  { id: 'production', name: 'PRODUCTION', module: ['spur/', 'master'] },
+  { id: 'live', name: 'LIVE', module: [...STROEME.map(stromKanal), ...CONTAINER.filter((c) => c.player > 2).map((c) => c.pfad), 'fx/', 'color', 'duck', 'master', 'graph', 'modul/'] },
+  { id: 'production', name: 'PRODUCTION', module: ['spur/', 'rack/', 'master'] },
 ];
 const inSicht = (modulId, sichtId) => { const s = SICHTEN.find((x) => x.id === sichtId); return !s || s.module.some((m) => (m.endsWith('/') ? modulId.startsWith(m) : modulId === m)); };
 
@@ -67,7 +72,7 @@ const TEIL = { fader: 'fader', trim: 'trim', eq: 'EQ', tief: 'low', mitte: 'mid'
   hysterese: 'hysteresis', bereich: 'range', hold: 'hold', util: 'utility', balance: 'balance', breite: 'width', bassmono: 'bass mono', mb: 'multiband',
   grenze_tief: 'split low', grenze_hoch: 'split high', knie: 'knee', lim: 'limiter', decke: 'ceiling', abklingen: 'decay', pan: 'pan', pegel: 'level', kleber: 'glue',
   notenwert: 'note length', rueckkopplung: 'feedback', rueckweg: 'return', tiefe: 'depth', art: 'type', param: 'parameter', pre: 'pre-delay', decay: 'decay',
-  groesse: 'size', highcut: 'high cut', fahne: 'tail', hall: 'reverb', drums: 'drums', bass: 'bass', vocals: 'vocals', other: 'other',
+  groesse: 'size', highcut: 'high cut', fahne: 'tail', hall: 'reverb', blend: 'blend', drums: 'drums', bass: 'bass', vocals: 'vocals', other: 'other',
   // switches and deck actions (a button or pad drives them)
   kill: 'kill', pfl: 'PFL', split: 'split', mute: 'mute', solo: 'solo', an: 'on', umgehen: 'bypass', phase_l: 'phase L', phase_r: 'phase R', tausch: 'swap', dc: 'DC filter', propq: 'proportional Q',
   play: 'play', cue: 'cue', hotcue: 'hotcue', hotcue_setzen: 'set hotcue', loop: 'loop', loop_laenge: 'loop length', sprung_plus: 'jump +', sprung_minus: 'jump -', nudge: 'nudge',
@@ -76,9 +81,10 @@ const TEIL = { fader: 'fader', trim: 'trim', eq: 'EQ', tief: 'low', mitte: 'mid'
 export function zielLabel(pfad, knopfName) {
   if (knopfName) return knopfName;
   const t = String(pfad).split('/');
-  const rest = /^(deck|pad|erz|fx|spur|grp|ret|bus)$/.test(t[0]) ? t.slice(2) : t.slice(1);
+  const rest = /^(deck|pad|erz|fx|spur|grp|ret|bus|modul|rack)$/.test(t[0]) ? t.slice(2) : t.slice(1);
   if (rest.length === 0) return modulVon(pfad).name;
   if (rest[0] === 'bk' && rest.length === 2) return `Knob ${rest[1]}`;
+  if (t[0] === 'rack' && /^m[1-4]$/.test(rest[0])) return `Macro ${rest[0][1]}`;
   const text = rest.map((x) => TEIL[x] ?? x).join(' ');
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -152,7 +158,7 @@ export function falteModule(chips, offen = new Set(), gewaehlt = null) {
   }
   return aus;
 }
-const MODUL_REIHE = ['deck', 'pad', 'erz', 'fx', 'color', 'duck', 'xfader', 'master', 'cue', 'keylock', 'spur', 'grp', 'ret', 'bus', 'ins', 'pm', 'spektrum', 'ansicht', 'graph'];
+const MODUL_REIHE = ['deck', 'pad', 'erz', 'fx', 'color', 'duck', 'xfader', 'master', 'cue', 'keylock', 'spur', 'grp', 'ret', 'bus', 'ins', 'pm', 'spektrum', 'ansicht', 'graph', 'modul'];
 
 /**
  * The tiles of a device from its control layout (`regler`, catalog.ts) and the learn table (`zuordnungen`: GET /lernen). `opt.platz` is the
@@ -288,6 +294,7 @@ export function geraeteZeilen(register, geraete, lern, tablets = null) {
 const GRUND_FOLGEN = {
   kein_graph: (ort) => `${ort} has no graph loaded`,
   kein_bk: (ort) => `${ort} is not a Cypher Modular synth`,
+  ziel_weg: () => 'the card in front is gone',   // the answer names no place at all (sequences.ts), so `ort` is not used
   slot_ohne_zeile: (ort) => `${ort} has no controller row (its Cypher Modular slot is beyond the controller rows)`,
 };
 const presetName = (id, liste) => (liste ?? []).find((p) => p.id === id)?.name ?? String(id).split('/').pop();
@@ -304,10 +311,10 @@ export function folgenAnsicht(stand, platz, opt = {}) {
   if (!p.folgen) return { verfuegbar: true, folgt: false, text: '', titel };
   const f = stand.fokus;
   if (!f) return { verfuegbar: true, folgt: true, text: 'follows: no synth in front', titel };
-  const ort = f.kanal ? (opt.kanalName?.(f.kanal) ?? f.kanal) : (opt.spurName?.(f.spur_id) ?? `track ${f.spur_id}`);
+  const ort = f.grund === 'ziel_weg' ? '' : f.ziel ? (f.ziel_name ?? f.ziel) : f.kanal ? (opt.kanalName?.(f.kanal) ?? f.kanal) : (opt.spurName?.(f.spur_id) ?? `track ${f.spur_id}`);
   if (!f.basis) return { verfuegbar: true, folgt: true, text: `follows: ${(GRUND_FOLGEN[f.grund] ?? ((o) => `${o} cannot be followed`))(ort)}`, titel };
   const dazu = p.preset ? ` · ${p.preset === 'bank' ? 'default bank' : `preset ${presetName(p.preset, opt.presets)}`}` : '';
-  return { verfuegbar: true, folgt: true, text: `follows ${f.graph} on ${ort}${dazu}`, titel };
+  return { verfuegbar: true, folgt: true, text: `follows ${f.ziel ? ort : `${f.graph} on ${ort}`}${dazu}`, titel };
 }
 const GRUND_TASTEN = {
   kein_fokus: 'no synth in front',
@@ -529,7 +536,7 @@ export function baueKacheln(el, ks, opt = {}) {
   for (const k of ks) {
     const t = document.createElement('div');
     t.classList.add('reg-kachel');
-    t.classList.add(k.ziel ? 'belegt' : 'frei');
+    t.classList.add(k.ziel ? 'belegt' : 'frei'); if (k.makro) t.classList.add('makro');
     if (!k.zuweisbar) t.classList.add('aus');
     if (opt.offen && opt.offen.schluessel === k.schluessel) t.classList.add('offen');
     platz(t, 2 * k.zeile - 1, k.spalte);
@@ -544,13 +551,13 @@ export function baueKacheln(el, ks, opt = {}) {
     kopf.append(zelle('span', k.name, 'reg-kachel-name'));
     if (!k.extra) kopf.append(zelle('span', `${TYP_TEXT[k.typ] ?? k.typ} ${k.nr}`, 'reg-kachel-cc'));
     t.append(kopf, zelle('div', k.ziel ? `${k.modul} · ${k.label}` : k.zuweisbar ? 'free' : 'not assignable', 'reg-kachel-ziel'));
-    if (k.ziel) {
+    if (k.ziel && !k.makro) {   // a macro tile is removed by the REMOVE of its macro card only
       const tat = document.createElement('div');
       tat.classList.add('reg-kachel-tat');
       tat.append(knopf('CHANGE', `Pick another target for ${k.name}`, () => opt.oeffne?.(k)), knopf('REMOVE', `Remove the assignment of ${k.ziel}`, () => opt.entferne?.(k)));
       t.append(tat);
     }
-    if (k.zuweisbar) t.addEventListener('click', () => opt.oeffne?.(k));
+    if (k.zuweisbar) t.addEventListener('click', () => (k.makro ? opt.oeffneMakro?.(k.makro) : opt.oeffne?.(k)));
     raster.append(t);
     if (opt.kompakt && opt.offen && opt.offen.schluessel === k.schluessel) raster.append(tafel());
   }
@@ -763,7 +770,7 @@ async function holeRegister() {
 const folgenOpt = () => ({ kanalName: extra.kanalName, spurName: (id) => spurNamen.get(id) ?? null, presets: presetListe ?? [] });
 const geraeteListe = () => geraeteZeilen(stand, geraeteStand, lernHolen?.stand?.(), tablets).map((z) => (z.art === 'platz' && z.regler ? { ...z, folgen: folgenAnsicht(folgenStand, z.platz, folgenOpt()) } : z));
 /** The tiles of the picked device (null: it has no layout or no place). */
-const kachelnVon = (g, bank = bankVon.get(g?.schluessel) ?? 0) => (g?.regler && g.platz ? kacheln(g.regler, lernHolen?.stand?.()?.zuordnungen, { platz: g.platz, daw: g.daw, namen: knopfNamen, baenke: g.baenke, bank }) : null);
+const kachelnVon = (g, bank = bankVon.get(g?.schluessel) ?? 0) => (g?.regler && g.platz ? makroKacheln(kacheln(g.regler, lernHolen?.stand?.()?.zuordnungen, { platz: g.platz, daw: g.daw, namen: knopfNamen, baenke: g.baenke, bank }), lernHolen?.stand?.()?.makros, g.platz) : null);
 const waehlerWaehle = () => document.activeElement?.classList?.contains?.('reg-waehler-suche');   // typing in the picker: a redraw would take the focus away
 
 /**
@@ -806,10 +813,10 @@ function zeichne(erzwingen = false) {
     const baenke = gewaehlt.baenke?.map((b, i) => { const z = kachelZaehler(kachelnVon(gewaehlt, i)); return { id: i, name: `${b.name} (ch ${b.kanal})`, frei: z.frei, gesamt: z.gesamt, anzahl: `${z.frei} of ${z.gesamt} free` }; });
     const praesets = gewaehlt.modell ? document.createElement('div') : null;
     if (praesets) bauePresets(praesets, presetFehlt ? { verfuegbar: false, text: 'Presets are not available on this page server yet' }
-      : { verfuegbar: true, speichern: speicherAngebot(folgenStand), zeilen: praesetAnsicht(presetListe, gewaehlt.modell, folgenStand, gewaehlt.platz) }, praesetAktionen(gewaehlt.platz));
+      : { verfuegbar: true, speichern: stufenSpeicherAngebot(folgenStand) ?? speicherAngebot(folgenStand), zeilen: praesetAnsicht(presetListe, gewaehlt.modell, folgenStand, gewaehlt.platz) }, praesetAktionen(gewaehlt.platz));
     baueKacheln(inhalt, kachelSicht(ks, { nurFrei, sicht, filter }), { geraet: gewaehlt.name, kompakt: nurFrei, offen: offenK, praesets,
       baenke, bank: bankVon.get(gewaehlt.schluessel) ?? 0, waehleBank: (i) => { bankVon.set(gewaehlt.schluessel, i); offen = null; zeichne(true); }, bedienung: gewaehlt.bedienung,
-      oeffne: (k) => { offen = offen === k.schluessel ? null : k.schluessel; zeichne(true); },
+      oeffne: (k) => { offen = offen === k.schluessel ? null : k.schluessel; zeichne(true); }, oeffneMakro: (z) => { offen = null; fokussiereMakro(z); zeichne(true); },
       entferne: async (k) => { offen = null; await lernHolen?.schicken('/lernen/loeschen', { pfad: k.ziel }); await holeRegister(); zeichne(true); },
       fuelle: (panel, k) => {
         // the picker lists what this tile takes (a knob the continuous targets, a button or pad the switches and actions), and its chips count exactly that
@@ -825,13 +832,14 @@ function zeichne(erzwingen = false) {
           setze: (z) => zuweisen(z.pfad, gewaehlt.platz, k, ks),
         });
       } });
+    if (gewaehlt.platz) makroBereich(inhalt, { platz: gewaehlt.platz, ks, zieleAlle, lernHolen, holeRegister, zeichne, get spurEl() { return spurEl; } });   // the controller macros of this place
     return;
   }
   if (modus === 'modul') {
     const freie = ks ? ks.filter((k) => k.zuweisbar && !k.ziel && k.art === 'knob') : [];                // the menu of a continuous row
     const freieTasten = ks ? ks.filter((k) => k.zuweisbar && !k.ziel && k.art !== 'knob') : [];         // the menu of a switch or action row
     const mehr = filter === '' ? versteckt(modul) : 0;
-    baueZiele(inhalt, zielZeilen(zieleAlle, stand, { modul, sicht, nurFrei, filter, namen, namenlose: knoepfe }), { leer: leer(nurFrei ? 'Every target of this module is assigned' : 'No targets'),
+    baueZiele(inhalt, stufenVorn(zielZeilen(zieleAlle, stand, { modul, sicht, nurFrei, filter, namen, namenlose: knoepfe }), folgenStand?.fokus), { leer: leer(nurFrei ? 'Every target of this module is assigned' : 'No targets'),
       mehr: mehr ? { text: `+ ${mehr} unnamed knobs`, titel: 'Show the graph knobs no loaded graph names', klick: () => { knoepfe = true; zeichne(true); } } : null,
       wartet: lernHolen?.stand?.()?.wartet?.pfad ?? null, freie, freieTasten, geraet: gewaehlt?.name, menue,
       lerne: async (pfad) => { menue = null; const w = lernHolen?.stand?.()?.wartet?.pfad; await lernHolen?.schicken('/lernen', { pfad: w === pfad ? null : pfad }); zeichneLernen(); zeichne(true); },

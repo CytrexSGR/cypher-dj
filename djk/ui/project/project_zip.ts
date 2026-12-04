@@ -35,7 +35,7 @@ export function projektAusserhalb(a: { projekt: unknown; projektOrdner: string; 
 }
 
 export const EXPORT_OHNE: string[] = [`${VERSIONEN_ORDNER}/`, '.papierkorb/', 'aufnahmen/.laufend-*.json', 'kits/.alt-*', 'kits/.einspielen-*', '.lauf',
-  '.sperre', '*.teil'];
+  '.sperre', '*.teil', '.klang-uebersprungen.json'];   // skipped marks of the sound round: working state of this studio, not handed over
 
 function ordnerBytes(ordner: string): number {
   let n = 0;

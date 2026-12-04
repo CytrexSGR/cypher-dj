@@ -240,6 +240,45 @@ FALL(arr_start_stopp_ist_eine_taste) {
   PRUEFE(std::string(name(AusgabeArt::arr)) == "arr");
 }
 
+FALL(seite_absolut_meldet_den_cc_wert_taste_druck_und_loslassen) {
+  // Learn page targets task 4 (§7.2, §5.8): a modul/<...> entry is a page target; absolut gives the CC value 0..127, taste 1 / 0
+  const char* text = R"({"version":1,"geraet":"seite","quelle_port":"q","eintraege":[
+    {"nachricht":{"typ":"cc","kanal":1,"nr":21},"ziel":"modul/A/blend/drums","art":"absolut"},
+    {"nachricht":{"typ":"note","kanal":1,"nr":36},"ziel":"modul/B/blend/bass","art":"taste"}]})";
+  auto m = std::make_unique<Mapping>();
+  Fehler f;
+  PRUEFE(lade(text, stellwerk::ReglerTabelle(), m.get(), &f));
+  Uebersetzer u(m.get());
+  Ausgabe x{};
+  const uint8_t cc[3] = {0xB0, 21, 90}, an[3] = {0x90, 36, 100}, aus[3] = {0x80, 36, 0};
+  PRUEFE_GLEICH(u.ereignis(cc, 3, 1000, 5, 256, &x), 1);
+  PRUEFE(x.art == AusgabeArt::seite && x.eintrag == 0 && x.sample == 1005);
+  PRUEFE_GLEICH(x.wert, 90);
+  PRUEFE_GLEICH(u.ereignis(an, 3, 1000, 7, 256, &x), 1);
+  PRUEFE(x.art == AusgabeArt::seite && x.eintrag == 1 && x.wert == 1);
+  PRUEFE_GLEICH(u.ereignis(aus, 3, 1000, 9, 256, &x), 1);
+  PRUEFE(x.art == AusgabeArt::seite && x.eintrag == 1 && x.wert == 0);
+  PRUEFE(std::string(name(AusgabeArt::seite)) == "seite");
+}
+
+FALL(steuermakro_absolut_gibt_die_stellung) {
+  // Control macros task 5 (§7.2): a CC on a steuermakro entry gives AusgabeArt::steuermakro with x = CC / 127 and wert = CC
+  const char* text = R"({"version":1,"geraet":"makro","quelle_port":"q","eintraege":[
+    {"nachricht":{"typ":"cc","kanal":1,"nr":21},"ziel":"steuermakro/1","art":"absolut",
+     "ziele":[{"ziel":"deck/1/filter","von":0,"bis":0.8},{"ziel":"deck/1/send/1","von":-60,"bis":-6}]}]})";
+  auto m = std::make_unique<Mapping>();
+  Fehler f;
+  PRUEFE(lade(text, stellwerk::ReglerTabelle(), m.get(), &f));
+  Uebersetzer u(m.get());
+  Ausgabe x{};
+  const uint8_t cc[3] = {0xB0, 21, 64};
+  PRUEFE_GLEICH(u.ereignis(cc, 3, 1000, 5, 256, &x), 1);
+  PRUEFE(x.art == AusgabeArt::steuermakro && x.eintrag == 0 && x.sample == 1005);
+  PRUEFE_NAH(x.x, 64.0 / 127.0, 1e-6);
+  PRUEFE_GLEICH(x.wert, 64);
+  PRUEFE(std::string(name(AusgabeArt::steuermakro)) == "steuermakro");
+}
+
 FALL(negativ_kontrolle_ohne_ereignis_keine_ausgabe) {
   Aufbau a;
   const UebersetzerZaehler& z = a.u->zaehler();

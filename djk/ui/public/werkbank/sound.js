@@ -15,9 +15,8 @@ import {
 import { bindeInsertFace } from '../production/insert_face.js';
 import { bindeSchnittStreifen } from './schnitt_streifen.js';
 import { bindeSchnittTon } from './schnitt_tone.js';
+import { bindePhoenix } from './schnitt_phoenix.js';
 import { neuePanelQuelle } from '../dock/panel_source.js';
-
-export const KLANG_TEXT = { wechsel: '\u21c4 CHANGE', wechselTitel: 'Change the instrument of this track; the notes stay' };
 
 export function bindeKlang(ctx) {
   const { st, $ } = ctx;
@@ -49,9 +48,10 @@ export function bindeKlang(ctx) {
     const w = wechselBefehle(spur, clip, eintrag.geraet, ctx.info?.(spur) ?? null);
     if (w.meldung) { ctx.melde(w.meldung, true); return; }
     if (!w.befehle.length) return;
-    if (w.frage && !(await ctx.frage(w.frage))) return;
+    if (w.frage && !(await ctx.frage(w.frage, 'OK'))) return;
     await ctx.aendere(`Instrument ${spur.name}: ${eintrag.text}`, w.befehle);
   }
   bindeSchnittStreifen(ctx, $('schnitt'));   // sampler A1 task 8: the strip of a sampler cut (shown for a slice track only)
   bindeSchnittTon(ctx, $('schnitt'));        // sampler C task 5: TO TONE on the strip, the ROOT box of a tone track (after the strip: it resets schnittAktionen)
+  bindePhoenix(ctx, $('schnitt'));           // Phoenix task 14: the PHOENIX button on the strip (after TO TONE: the button sits next to it)
 }

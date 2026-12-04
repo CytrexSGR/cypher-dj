@@ -2,14 +2,15 @@
 // Löschen gibt es hier nicht (G3: Löschen gehört Andreas, und die Spec kennt keine Route dafür).
 // Spec 6.2: opening or creating a project while the live container plays stops its modules. The server answers 409 live_laeuft until Andreas confirms;
 // then the same request goes again with bestaetigt: true. `abgelehnt` in the result = he said no (nothing to report).
+import { bestaetige } from '../dock/bestaetigen.js';
 export const LIVE_LAEUFT_FRAGE = 'Modules are playing in the live container. Opening another project stops them. Open anyway?';
 export async function mitBestaetigung(holeJson, pfad, koerper, frage) {
   const r = await holeJson(pfad, koerper);
   if (r.status !== 409 || r.j?.fehler !== 'live_laeuft') return r;
-  if (!frage(LIVE_LAEUFT_FRAGE)) return { ...r, abgelehnt: true };
+  if (!(await frage(LIVE_LAEUFT_FRAGE))) return { ...r, abgelehnt: true };
   return holeJson(pfad, { ...koerper, bestaetigt: true });
 }
-const frageAndreas = (t) => globalThis.confirm?.(t) ?? false;
+const frageAndreas = (t) => bestaetige(t, { ok: 'OK' });
 
 export function bindeProjektwahl(ctx) {
   const { $ } = ctx;

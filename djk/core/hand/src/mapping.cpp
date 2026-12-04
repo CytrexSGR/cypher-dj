@@ -87,6 +87,9 @@ struct Pruefung {
   }
 };
 
+// Learn page targets task 4: prefixes of the targets the page server owns (ZielArt::seite)
+constexpr const char* SEITEN_PRAEFIXE[] = {"modul/"};
+
 // ziel -> Eintrag-Felder; false: unbekanntes Ziel
 bool ziel_aufloesen(const char* z, const stellwerk::ReglerTabelle& tab, Eintrag* e) {
   e->regler = -1;
@@ -114,6 +117,24 @@ bool ziel_aufloesen(const char* z, const stellwerk::ReglerTabelle& tab, Eintrag*
   if (std::strncmp(z, "taste/", 6) == 0) {
     e->ziel_art = ZielArt::taste;
     return taste_aus_text(z + 6, &e->taste);
+  }
+  // Learn page targets task 4 (§7.2): a target under one of these prefixes belongs to the page server; the core reports it as
+  // /e/seitenziel (§5.8) and runs nothing itself. The prefix alone is no target.
+  for (const char* pr : SEITEN_PRAEFIXE) {
+    const size_t l = std::strlen(pr);
+    if (std::strncmp(z, pr, l) == 0 && z[l] != 0) {
+      e->ziel_art = ZielArt::seite;
+      return true;
+    }
+  }
+  // Control macros (§7.2): steuermakro/<1..32>, no leading zero; the targets come from the entry's "ziele"
+  if (std::strncmp(z, "steuermakro/", 12) == 0) {
+    const char* n = z + 12;
+    int nr = 0, stellen = 0;
+    while (n[stellen] >= '0' && n[stellen] <= '9' && stellen < 3) nr = nr * 10 + (n[stellen++] - '0');
+    if (stellen == 0 || n[stellen] != 0 || n[0] == '0' || nr < 1 || nr > MAX_STEUERMAKROS) return false;
+    e->ziel_art = ZielArt::steuermakro;
+    return true;
   }
   // deck/<n>/<aktion>
   if (std::strncmp(z, "deck/", 5) != 0 || z[5] < '1' || z[5] > '4' || z[6] != '/') return false;
@@ -200,6 +221,11 @@ bool art_passt(const Eintrag& e, const stellwerk::ReglerTabelle& tab, std::strin
     case ZielArt::arr:   // D1 K1: arr/start_stopp ist eine Taste
       if (e.art != Art::taste) *warum = "arr/start_stopp nur taste";
       return e.art == Art::taste;
+    case ZielArt::seite:   // learn page targets task 4: a knob (absolut, the CC value) or a key (taste, press and release)
+      if (e.art != Art::absolut && e.art != Art::taste) *warum = "seite nur absolut oder taste";
+      return e.art == Art::absolut || e.art == Art::taste;    case ZielArt::steuermakro:   // control macros: a knob or fader (CC value -> position 0..1)
+      if (e.art != Art::absolut) *warum = "steuermakro only absolut";
+      return e.art == Art::absolut;
   }
   return false;
 }
@@ -214,13 +240,56 @@ bool ist_alias(const std::string& z) {
   return i + 1 < z.size() && z[i] == '/';
 }
 
-bool eintrag_lesen(Pruefung& p, const Wert& v, const stellwerk::ReglerTabelle& tab, Eintrag* e) {
+// Control macros (§7.2): "ziele" of a steuermakro entry -> the next free block of m. 1..8 objects {ziel, von, bis}; ziel a core control row
+// (not a transport holder, not a switch, not a step list), no row twice, von and bis inside the row's min..max, von != bis.
+bool ziele_lesen(Pruefung& p, const Wert& v, const stellwerk::ReglerTabelle& tab, Mapping* m, Eintrag* e) {
+  const Wert* zl = p.pflicht(v, "ziele", Wert::liste);
+  if (!zl) return false;
+  if (zl->l.empty()) return p.fehl(FehlerArt::feld_typ, zl->zeile, "\"ziele\" needs 1 to " + std::to_string(MAX_STEUERMAKRO_ZIELE) + " targets");
+  if (zl->l.size() > static_cast<size_t>(MAX_STEUERMAKRO_ZIELE))
+    return p.fehl(FehlerArt::zu_viele, zl->zeile, "at most " + std::to_string(MAX_STEUERMAKRO_ZIELE) + " targets per controller macro");
+  if (m->n_makros >= MAX_STEUERMAKROS)
+    return p.fehl(FehlerArt::zu_viele, v.zeile, "at most " + std::to_string(MAX_STEUERMAKROS) + " controller macros per file");
+  MakroZiele& b = m->makro[m->n_makros];
+  b = MakroZiele{};
+  for (const Wert& z : zl->l) {
+    if (z.art != Wert::objekt) return p.fehl(FehlerArt::feld_typ, z.zeile, "a target must be an object");
+    static const char* const ZF[] = {"ziel", "von", "bis"};
+    if (!p.nur_felder(z, ZF, 3)) return false;
+    const Wert* pfad = p.pflicht(z, "ziel", Wert::text);
+    const Wert* von = pfad ? p.pflicht(z, "von", Wert::zahl) : nullptr;
+    const Wert* bis = von ? p.pflicht(z, "bis", Wert::zahl) : nullptr;
+    if (!bis) return false;
+    const int r = tab.suche(pfad->s.c_str());
+    if (r < 0 || tab.def(r).transport) return p.fehl(FehlerArt::unbekanntes_ziel, pfad->zeile, "\"" + pfad->s + "\"");
+    const stellwerk::ReglerDef& d = tab.def(r);
+    if (d.kurve.typ == stellwerk::KurvenTyp::schalter || d.kurve.typ == stellwerk::KurvenTyp::stufen)
+      return p.fehl(FehlerArt::falsche_art, pfad->zeile, "controller macro only on continuous controls, not on " + pfad->s);
+    if (von->d < d.min || von->d > d.max || bis->d < d.min || bis->d > d.max || von->d == bis->d)
+      return p.fehl(FehlerArt::feld_typ, von->zeile,
+                    "von != bis inside " + std::to_string(d.min) + " to " + std::to_string(d.max) + " required (" + pfad->s + ")");
+    for (int i = 0; i < b.n; ++i)
+      if (b.ziel[i].regler == r) return p.fehl(FehlerArt::doppelt, pfad->zeile, "\"" + pfad->s + "\" twice in one controller macro");
+    MakroZiel& mz = b.ziel[b.n++];
+    mz.regler = static_cast<int16_t>(r);
+    mz.kurve.typ = stellwerk::KurvenTyp::linear;
+    mz.kurve.min = static_cast<float>(von->d);
+    mz.kurve.max = static_cast<float>(bis->d);
+    mz.kurve.kill_unter_min = false;
+  }
+  e->makro = static_cast<int8_t>(m->n_makros++);
+  return true;
+}
+
+bool eintrag_lesen(Pruefung& p, const Wert& v, const stellwerk::ReglerTabelle& tab, Mapping* m, Eintrag* e) {
   std::memset(e, 0, sizeof *e);
   e->regler = -1;
+  e->makro = -1;
   e->zeile = v.zeile;
   if (v.art != Wert::objekt) return p.fehl(FehlerArt::feld_typ, v.zeile, "Eintrag muss ein Objekt sein");
-  static const char* const F[] = {"nachricht", "ziel", "art", "kodierung", "kurve", "kill_unter_min", "quant", "stufen"};
-  if (!p.nur_felder(v, F, 8)) return false;
+  // name: free text of the page server (a controller macro's label); the core ignores it
+  static const char* const F[] = {"nachricht", "ziel", "art", "kodierung", "kurve", "kill_unter_min", "quant", "stufen", "ziele", "name"};
+  if (!p.nur_felder(v, F, 10)) return false;
   const Wert* n = p.pflicht(v, "nachricht", Wert::objekt);
   if (!n || !p.nachricht(*n, &e->nachricht)) return false;
   const Wert* ziel = p.pflicht(v, "ziel", Wert::text);
@@ -261,6 +330,12 @@ bool eintrag_lesen(Pruefung& p, const Wert& v, const stellwerk::ReglerTabelle& t
   }
   std::string warum;
   if (!art_passt(*e, tab, &warum)) return p.fehl(FehlerArt::falsche_art, art->zeile, warum + " (Ziel " + e->ziel + ")");
+  // ziele: required on steuermakro/<n>, refused on every other target
+  if (e->ziel_art == ZielArt::steuermakro) {
+    if (!ziele_lesen(p, v, tab, m, e)) return false;
+  } else if (const Wert::Feld* zf = v.feld("ziele")) {
+    return p.fehl(FehlerArt::feld_unbekannt, zf->zeile, std::string("\"ziele\" only on steuermakro/<n> (target ") + e->ziel + ")");
+  }
 
   // kurve und kill_unter_min
   const Wert::Feld* ku = v.feld("kurve");
@@ -377,7 +452,7 @@ bool lade(const char* text, const stellwerk::ReglerTabelle& tab, Mapping* m, Feh
 #endif
     }
     Eintrag& e = m->eintrag[m->n_eintraege];
-    if (!eintrag_lesen(p, v, tab, &e)) return false;
+    if (!eintrag_lesen(p, v, tab, m, &e)) return false;
     int16_t& idx = m->index[static_cast<int>(e.nachricht.typ)][kanal_slot(e.nachricht.kanal)][e.nachricht.nr];
     if (idx >= 0)
       return p.fehl(FehlerArt::doppelt, v.zeile,

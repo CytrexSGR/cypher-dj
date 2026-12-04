@@ -86,6 +86,8 @@ uint32_t cypher_bk_latenz(const CypherBk*) { return 0; }
 uint32_t cypher_bk_rettungen(const CypherBk*) { return 0; }
 uint32_t cypher_bk_verloren(const CypherBk*) { return 0; }
 uint32_t cypher_bk_panik(const CypherBk*) { return 0; }
+int32_t cypher_bk_bend_bei(CypherBk*, uint32_t, float, uint32_t) { return 0; }   // pitch wheel: the stand-in has no pitch
+int32_t cypher_bk_mod_bei(CypherBk*, uint32_t, float, uint32_t) { return 0; }    // mod wheel: likewise
 }
 
 namespace {

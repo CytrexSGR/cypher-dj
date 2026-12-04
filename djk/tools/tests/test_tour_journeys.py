@@ -838,14 +838,14 @@ def post(pfad, k):
         kopf["x-fake-nicht-ablehnen"] = "1"
     q = urllib.request.Request(SEITE + pfad, data=json.dumps(k).encode(), method="POST", headers=kopf)
     try:
-        with urllib.request.urlopen(q, timeout=5) as r:
+        with urllib.request.urlopen(q, timeout=60) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
         return {**json.load(e), "_fehler": True}
 
 
 def hole(pfad):
-    with urllib.request.urlopen(urllib.request.Request(SEITE + pfad, headers={"x-djk-quelle": "cypher"}), timeout=5) as r:
+    with urllib.request.urlopen(urllib.request.Request(SEITE + pfad, headers={"x-djk-quelle": "cypher"}), timeout=60) as r:
         return json.load(r)
 
 
@@ -926,6 +926,7 @@ class SeiteJ5:
         self.griff_pos = {}
         self.klip = None                     # (start_beat, laenge_beats)
         self.aufrufe = []
+        self._uhr_sperre = threading.Lock()
         self._t0 = self.uhr.monotonic()
         self._beat0 = 100.0
         self._b = self._beat0
@@ -1004,9 +1005,10 @@ class SeiteJ5:
 
     # -- the clock: beats advance with the (sped up) real time, the tempo may change on the way
     def _uhr_fortschreiben(self):
-        jetzt = self.uhr.monotonic()
-        self._b += (jetzt - self._t) * ZEITRAFFER * self.bpm / 60.0
-        self._t = jetzt
+        with self._uhr_sperre:      # the handler threads of a ThreadingHTTPServer may read the clock at the same moment: advance it once
+            jetzt = self.uhr.monotonic()
+            self._b += (jetzt - self._t) * ZEITRAFFER * self.bpm / 60.0
+            self._t = jetzt
 
     def beat(self):
         self._uhr_fortschreiben()

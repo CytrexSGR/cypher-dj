@@ -3,16 +3,19 @@
 import type http from 'node:http';
 import type { BereichKontext, Route } from '../../http/router.ts';
 import { json } from '../../http/transport.ts';
-import { baueInstrument, instrumentLauf, instrumentName, instrumentText, liesInstrument, listeInstrumente, loescheInstrument, mitteVon, zeileVon, type Instrument } from '../../sampler/instrument.ts';
+import { aendereBlenden, baueInstrument, pruefeBlenden, instrumentLauf, instrumentName, instrumentText, liesInstrument, listeInstrumente, loescheInstrument, mitteVon, zeileVon, type Instrument } from '../../sampler/instrument.ts';
+import { exportiereSfz, importiereSfz } from '../../sampler/sfz_instrument.ts';
 import { SchnittFehler, type Ordner } from '../../sampler/schnitt.ts';
 import { alsAntwort, leseKoerper } from '../proj/area.ts';
 import { ProjFehler, type Antwort } from '../proj/session.ts';
-import type { SamplerOptionen } from './area.ts';
+import { nutzer, type SamplerOptionen } from './area.ts';
 import { fundstellen, geraetAufSpur, inGebrauch, offenFuerSpur } from './tone_routes.ts';
 
 type Quelle = 'andreas' | 'cypher';
 const SPUR_BEATS = 2;   // length of the one note of an instrument track, in beats
 
+/** The stage 2c fields of a build or change request (sampler node in zone mode): key cross-fade 0..24 keys, velocity cross-fade 0..127, release hold 0..60 s; 0 is off. */
+const BLENDEN_FELDER = ['taste_blende', 'vel_blende', 'frei_halte'] as const;
 const arg = (text: string): ProjFehler => new ProjFehler(400, 'argument_ungueltig', { text });
 const nurSchluessel = (d: Record<string, unknown>, ...erlaubt: string[]): void => {
   for (const k of Object.keys(d)) if (!erlaubt.includes(k)) throw new ProjFehler(400, 'argument_unbekannt', { text: `${k}: the request has no field of that name`, detail: k });
@@ -46,16 +49,63 @@ export function instrumentRouten(ctx: BereichKontext, opt: SamplerOptionen): Rou
   };
 
   const neu = async (d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> => {
-    nurSchluessel(d, 'wurzel', 'ordner', 'name', 'spur', 'release');
+    nurSchluessel(d, 'wurzel', 'ordner', 'name', 'spur', 'release', ...BLENDEN_FELDER);
     if (typeof d.wurzel !== 'string' || d.wurzel === '') throw arg('wurzel: the name of a sample root expected');
     if (d.ordner !== undefined && typeof d.ordner !== 'string') throw arg('ordner: a path inside the root expected');
     if (d.spur !== undefined && typeof d.spur !== 'boolean') throw arg('spur: true or false expected');
     if (d.release !== undefined && typeof d.release !== 'boolean') throw arg('release: true or false expected');
+    const blenden = pruefeBlenden(d);
     gesperrt(quelle);
     if (d.spur === true) offenFuerSpur(opt);                             // before anything is made
-    const g = await baueInstrument({ wurzel: d.wurzel, ordner: (d.ordner as string | undefined) ?? '', name: d.name as string | undefined, release: d.release as boolean | undefined }, ordner());
+    const g = await baueInstrument({ wurzel: d.wurzel, ordner: (d.ordner as string | undefined) ?? '', name: d.name as string | undefined, release: d.release as boolean | undefined, blenden }, ordner());
     if (d.spur !== true) return { code: 200, j: instrumentKern(g.instrument, g.varianten) };
     return aufSpur(g.instrument, quelle, g.varianten, true);
+  };
+
+  /** An .sfz inside a sample root becomes an instrument; the answer carries what was ignored, left out and approximated (see sampler/sfz_instrument.ts). */
+  const sfzNeu = async (d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> => {
+    nurSchluessel(d, 'wurzel', 'datei', 'name', 'spur', ...BLENDEN_FELDER);
+    if (typeof d.wurzel !== 'string' || d.wurzel === '') throw arg('wurzel: the name of a sample root expected');
+    if (typeof d.datei !== 'string' || d.datei === '') throw arg('datei: the path of an .sfz file inside the root expected');
+    if (d.spur !== undefined && typeof d.spur !== 'boolean') throw arg('spur: true or false expected');
+    const blenden = pruefeBlenden(d);
+    gesperrt(quelle);
+    if (d.spur === true) offenFuerSpur(opt);                             // before anything is made
+    const g = await importiereSfz({ wurzel: d.wurzel, datei: d.datei, name: d.name as string | undefined, blenden }, ordner());
+    const extra = { ignoriert: g.ignoriert, uebersprungen: g.uebersprungen, hinweise: g.hinweise };
+    if (d.spur !== true) return { code: 200, j: { ...instrumentKern(g.instrument), ...extra } };
+    const a = await aufSpur(g.instrument, quelle, [], true);
+    return a.code === 200 ? { code: 200, j: { ...(a.j as Record<string, unknown>), ...extra } } : a;
+  };
+
+  /** Writes an instrument as an .sfz with WAV samples into a folder of a sample root; an existing target is never overwritten. */
+  const sfzAus = async (d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> => {
+    nurSchluessel(d, 'id', 'wurzel', 'ordner');
+    const id = idArg(d.id);
+    if (typeof d.wurzel !== 'string' || d.wurzel === '') throw arg('wurzel: the name of a sample root expected');
+    if (d.ordner !== undefined && typeof d.ordner !== 'string') throw arg('ordner: a path inside the root expected');
+    gesperrt(quelle);
+    return { code: 200, j: await exportiereSfz({ id, wurzel: d.wurzel, ordner: d.ordner as string | undefined }, ordner()) };
+  };
+
+  /** Sets the stage 2c values of a stored instrument and writes its graph again. A track of the open project that plays the instrument takes the values at once:
+   *  the playback is loaded again (no history step), as for a tone root. While a freeze, export or recording holds the load lock the load is only remembered
+   *  (`neu_laden_aufgeschoben`); a failing load is reported in `neu_laden_fehler`, the values stay stored. */
+  const blenden = async (d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> => {
+    nurSchluessel(d, 'id', ...BLENDEN_FELDER);
+    const id = idArg(d.id);
+    if (!BLENDEN_FELDER.some((k) => d[k] !== undefined)) throw arg('taste_blende, vel_blende or frei_halte expected');
+    pruefeBlenden(d);
+    gefunden(id);
+    gesperrt(quelle);
+    const i = aendereBlenden(id, d, ordner());
+    const o = opt.zugang.offen();
+    const spielt = o !== null && o !== undefined && nutzer(o.projekt, instrumentName(id)).length > 0;
+    let neuGeladen = false, aufgeschoben = false, fehler: string | undefined;
+    if (spielt) {
+      try { neuGeladen = await opt.sitzung.ladeLiveNeuFrei(); aufgeschoben = !neuGeladen; } catch (e) { fehler = `the playback could not be reloaded: ${(e as Error).message}`; }
+    }
+    return { code: 200, j: { ...instrumentKern(i), neu_geladen: neuGeladen, ...(aufgeschoben ? { neu_laden_aufgeschoben: true } : {}), ...(fehler !== undefined ? { neu_laden_fehler: fehler } : {}) } };
   };
 
   const spur = async (d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> => {
@@ -91,6 +141,9 @@ export function instrumentRouten(ctx: BereichKontext, opt: SamplerOptionen): Rou
     post('/sampler/instrument', neu),
     { methode: 'GET', pfad: '/sampler/instrument/lauf', schutz: 'offen', handler: async (_q, r) => antworte(r, () => ({ code: 200, j: instrumentLauf() })) },
     { methode: 'GET', pfad: '/sampler/instrumente', schutz: 'offen', handler: async (_q, r) => antworte(r, () => ({ code: 200, j: { instrumente: listeInstrumente(ordner()).map(zeileVon) } })) },
+    post('/sampler/instrument/sfz', sfzNeu),
+    post('/sampler/instrument/sfz/export', sfzAus),
+    post('/sampler/instrument/blenden', blenden),
     post('/sampler/instrument/spur', spur),
     post('/sampler/instrument/loeschen', loeschen),
   ];

@@ -5,7 +5,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ACHSEN, PRINZIPIEN, GRAPH_KATEGORIEN, gruppenVon, gruppeVon, nebenText, mitNeben, sortiere, leseAchse, merkeAchse, beiAchse, andereAchse,
-  katSpeicherLesen, katMerken, menuePunkte, oeffneAchsenMenue, ohneVerborgene } from '../public/instrument_groups.js';
+  katSpeicherLesen, katMerken, menuePunkte, oeffneAchsenMenue, ohneVerborgene, stufenGruppen, stufenGruppeVon } from '../public/instrument_groups.js';
 import * as effekte from '../public/effects.js';
 import { graphWahlHtml, graphWahlOptionen, instrumentWahlHtml, instrumentKategorien } from '../public/effects.js';
 import { geraeteHtml, eintraege } from '../public/production/devices_browser.js';
@@ -445,4 +445,93 @@ test('device browser: the catalogue carries verborgen, the browser does not list
   for (const a of ACHSEN) assert.ok(!titel(a).some((t) => t.startsWith('dup-')), a);
   assert.ok(!geraeteHtml(k, 'prinzip').includes('dup-a'));
   assert.ok(geraeteHtml(k, 'prinzip').includes('ms20-bass'));
+});
+
+// ---- tiers: Flagship first on both axes, everything else under "Simple" ----
+const SG = [
+  ...G.filter((g) => g.art === 'instrument'),
+  { name: 'synth-greif', art: 'instrument', regler_namen: {}, kategorie: 'lead', prinzip: 'wavetable', stufe: 'flagship', latenz: 0 },
+  { name: 'drums-808', art: 'instrument', regler_namen: {}, kategorie: 'drums', prinzip: 'drums', stufe: 'flagship', latenz: 0 },
+  { name: 'dup-flag', art: 'instrument', regler_namen: {}, kategorie: 'bass', prinzip: 'analog', stufe: 'flagship', verborgen: true, latenz: 0 },
+].map((g) => (g.name === 'drums-909' ? { ...g, stufe: 'flagship' } : g));
+const SWAHL = SG.map((g) => ({ gruppe: 'Cypher Modular', text: g.name, name: g.name, geraet: { art: 'intern', name: 'bk', graph: g.name } }));
+
+test('tiers: stufenGruppen puts Flagship first and names the others Simple; an entry without the field is simple; the host entry never is flagship', () => {
+  for (const a of ACHSEN) {
+    assert.deepEqual(stufenGruppen(a, [{ name: 'x' }]), gruppenVon(a), 'no flagship entry: the plain groups, no Simple prefix');
+    assert.deepEqual(stufenGruppen(a), gruppenVon(a));
+    const sg = stufenGruppen(a, SG);
+    assert.deepEqual(sg[0], { id: 'flagship', name: 'Flagship' });
+    assert.deepEqual(sg.slice(1).map((g) => g.id), gruppenVon(a).map((g) => g.id));
+    assert.ok(sg.slice(1).every((g) => g.name.startsWith('Simple \u00b7 ')));
+    assert.equal(stufenGruppeVon({ prinzip: 'fm', kategorie: 'bass', stufe: 'flagship' }, a), 'flagship');
+    assert.equal(stufenGruppeVon({ prinzip: 'fm', kategorie: 'bass' }, a), gruppeVon({ prinzip: 'fm', kategorie: 'bass' }, a));
+    assert.equal(stufenGruppeVon({ prinzip: 'fm', kategorie: 'bass', stufe: 'simple' }, a), gruppeVon({ prinzip: 'fm', kategorie: 'bass' }, a));
+    assert.equal(stufenGruppeVon({ host: true, stufe: 'flagship' }, a), 'host');
+  }
+  assert.equal(gruppenVon('prinzip'), PRINZIPIEN, 'the plain groups stay as they were');
+});
+
+test('tiers: sortiere lists the flagship entries first on both axes, the rest in the old order', () => {
+  for (const a of ACHSEN) {
+    const namen = sortiere(SG, a).map((e) => e.name), n = SG.filter((e) => e.stufe === 'flagship').length;
+    assert.ok(namen.slice(0, n).every((x) => SG.find((e) => e.name === x).stufe === 'flagship'), a);
+    assert.deepEqual(namen.slice(n), sortiere(SG.filter((e) => e.stufe !== 'flagship'), a).map((e) => e.name), a);
+  }
+});
+
+test('tiers: single picker and INSTRUMENTS area show Flagship first, once, hidden flagship stays hidden, type shown on the flagship entries', () => {
+  for (const a of ACHSEN) {
+    const og = optgruppen(graphWahlHtml('erz/5', SG, '', '', a));
+    assert.equal(og[0].name, 'Flagship');
+    const flag = og[0].optionen.map((o) => o.wert);
+    assert.deepEqual([...flag].sort(), ['drums-808', 'drums-909', 'synth-greif']);
+    assert.ok(og.slice(1).every((g) => g.name.startsWith('Simple \u00b7 ')));
+    const alle = og.flatMap((g) => g.optionen.map((o) => o.wert));
+    assert.equal(new Set(alle).size, alle.length, 'no entry twice');
+    assert.ok(!alle.includes('dup-flag'));
+    assert.ok(alle.includes('eigen') && alle.includes('unbekannt'), 'entries without the field are simple, none drops out');
+    const greif = og[0].optionen.find((o) => o.wert === 'synth-greif').text;
+    assert.ok(greif === (a === 'prinzip' ? 'synth-greif \u00b7 Lead' : 'synth-greif \u00b7 Wavetable'), greif);
+    const w = instrumentWahlHtml('erz/5', SG, '', '', null, a);
+    const ks = opts(w, 'graphkat');
+    assert.ok(ks[0].wert === 'flagship' && ks[0].text === 'Flagship');
+    assert.ok(ks.slice(1).every((k) => k.text.startsWith('Simple \u00b7 ')));
+    const imFlag = opts(instrumentWahlHtml('erz/5', SG, '', '', 'flagship', a), 'graphwahl').map((o) => o.wert).filter((x) => x);
+    assert.deepEqual([...imFlag].sort(), ['drums-808', 'drums-909', 'synth-greif']);
+    assert.ok(opts(instrumentWahlHtml('erz/5', SG, 'dup-flag', '', null, a), 'graphwahl').some((o) => o.wert === 'dup-flag'), 'a loaded hidden one stays selectable');
+  }
+  assert.deepEqual(instrumentKategorien('erz/5', SG, '', null, 'prinzip').ids[0], 'flagship');
+  assert.equal(instrumentKategorien('erz/5', SG, 'synth-greif', null, 'rolle').gewaehlt, 'flagship', 'the loaded flagship graph selects the Flagship group');
+});
+
+test('tiers: menus put the group Flagship first with every flagship entry once', () => {
+  for (const a of ACHSEN) {
+    const p = menuePunkte(SWAHL, SG, a, () => {}, () => {});
+    assert.deepEqual(p[0], { gruppe: true, text: 'Flagship' });
+    const kopf = p.filter((x) => x.gruppe).map((x) => x.text);
+    assert.ok(kopf.slice(1, -1).every((t) => t.startsWith('Simple \u00b7 ')), kopf.join('|'));
+    const ersterRest = p.findIndex((x, i) => i > 0 && x.gruppe);
+    assert.deepEqual(p.slice(1, ersterRest).map((x) => x.text.split(' \u00b7 ')[0]).sort(), ['drums-808', 'drums-909', 'synth-greif']);
+    const eintr = p.filter((x) => !x.gruppe).map((x) => x.text.split(' \u00b7 ')[0]);
+    assert.equal(new Set(eintr).size, eintr.length);
+    assert.ok(!eintr.includes('dup-flag'));
+    assert.ok(menuePunkte(SWAHL, SG, a, () => {}, () => {}, 'dup-flag').some((x) => x.text === 'dup-flag' || x.text?.startsWith('dup-flag \u00b7')), 'behalte keeps a hidden one');
+  }
+});
+
+test('tiers: the device browser lists Flagship first, once, with the other axis behind the name', () => {
+  const k = katalog(SG);
+  assert.equal(k.instrumente.find((r) => r.graph === 'synth-greif').stufe, 'flagship');
+  assert.ok(!('stufe' in k.instrumente.find((r) => r.graph === 'ms20-bass')));
+  for (const a of ACHSEN) {
+    const h = geraeteHtml(k, a), kopf = [...h.matchAll(/<h5>([^<]*)<\/h5>/g)].map((m) => m[1]);
+    assert.equal(kopf[0], 'Flagship');
+    assert.ok(kopf.slice(1).every((t) => t.startsWith('Simple \u00b7 ')));
+    const titel = eintraege(k, a).filter((e) => e.graph).map((e) => e.titel);
+    assert.deepEqual([...titel.slice(0, 3)].sort(), ['drums-808', 'drums-909', 'synth-greif']);
+    assert.equal(new Set(titel).size, titel.length);
+    assert.ok(!titel.includes('dup-flag'));
+    assert.equal((h.match(/data-geraet-i/g) ?? []).length, eintraege(k, a).length);
+  }
 });

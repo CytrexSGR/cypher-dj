@@ -52,9 +52,9 @@ async function stapel(t, { wirtOrdner } = {}) {
     log: (z) => log.push({ ...z, _beat: o?.kern.uhr?.beat ?? null }) });
   await starteOberflaeche(o);
   laufend = o;
-  for (let i = 0; i < 100 && o.kern.zustand !== 'verbunden'; i++) await warte(20);
+  for (let i = 0; i < 1500 && o.kern.zustand !== 'verbunden'; i++) await warte(20);   // cap only bounds a real hang
   assert.equal(o.kern.zustand, 'verbunden');
-  for (let i = 0; i < 100 && !o.kern.uhr; i++) await warte(20);
+  for (let i = 0; i < 1500 && !o.kern.uhr; i++) await warte(20);
   return { o, log, url: `http://127.0.0.1:${47300 + K}` };
 }
 

@@ -1,0 +1,154 @@
+{
+ "format": "baukasten/2",
+ "name": "fx-eq-pult",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "Low freq",
+  "2": "Low boost",
+  "3": "Low cut",
+  "4": "High freq",
+  "5": "High boost",
+  "6": "Bandwidth",
+  "7": "Cut freq",
+  "8": "High cut"
+ },
+ "knoten": [
+  {
+   "id": "ein",
+   "art": "eingang"
+  },
+  {
+   "id": "q",
+   "art": "eq",
+   "t1": 2,
+   "q1": 0.55,
+   "t2": 2,
+   "q2": 0.9,
+   "t3": 1,
+   "t4": 3,
+   "q4": 0.55
+  },
+  {
+   "id": "lf",
+   "art": "regler",
+   "nr": 1,
+   "min": 20,
+   "max": 200,
+   "log": 1,
+   "mitte": 60
+  },
+  {
+   "id": "lb",
+   "art": "regler",
+   "nr": 2,
+   "min": 0,
+   "max": 15
+  },
+  {
+   "id": "lc",
+   "art": "regler",
+   "nr": 3,
+   "min": 0,
+   "max": -15
+  },
+  {
+   "id": "hf",
+   "art": "regler",
+   "nr": 4,
+   "min": 3000,
+   "max": 16000,
+   "log": 1,
+   "mitte": 8000
+  },
+  {
+   "id": "hb",
+   "art": "regler",
+   "nr": 5,
+   "min": 0,
+   "max": 15
+  },
+  {
+   "id": "bw",
+   "art": "regler",
+   "nr": 6,
+   "min": 3.0,
+   "max": 0.3,
+   "log": 1,
+   "mitte": 0.9
+  },
+  {
+   "id": "cf",
+   "art": "regler",
+   "nr": 7,
+   "min": 5000,
+   "max": 20000,
+   "log": 1,
+   "mitte": 10000
+  },
+  {
+   "id": "hc",
+   "art": "regler",
+   "nr": 8,
+   "min": 0,
+   "max": -15
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "ein.l",
+   "nach": "q.l"
+  },
+  {
+   "von": "ein.r",
+   "nach": "q.r"
+  },
+  {
+   "von": "q.l",
+   "nach": "aus.l"
+  },
+  {
+   "von": "q.r",
+   "nach": "aus.r"
+  },
+  {
+   "von": "lf.aus",
+   "nach": "q.f1"
+  },
+  {
+   "von": "lf.aus",
+   "nach": "q.f2"
+  },
+  {
+   "von": "lb.aus",
+   "nach": "q.g1"
+  },
+  {
+   "von": "lc.aus",
+   "nach": "q.g2"
+  },
+  {
+   "von": "hf.aus",
+   "nach": "q.f3"
+  },
+  {
+   "von": "hb.aus",
+   "nach": "q.g3"
+  },
+  {
+   "von": "bw.aus",
+   "nach": "q.q3"
+  },
+  {
+   "von": "cf.aus",
+   "nach": "q.f4"
+  },
+  {
+   "von": "hc.aus",
+   "nach": "q.g4"
+  }
+ ]
+}

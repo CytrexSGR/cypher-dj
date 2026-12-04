@@ -35,6 +35,10 @@ pub fn wurzel() -> PathBuf {
         baukasten_dsp::proben::schreibe_space_werk(&w);   // fx-space and its three rooms read their impulse response
         let sch: Vec<f32> = (0..96_000usize).flat_map(|i| { let v = 0.3 * (i as f32 * 0.05).sin() * (-(i as f32) / 20_000.0).exp(); [v, v] }).collect();
         std::fs::write(w.join("orchester-schlag-schichten.f32"), bytes(&sch)).unwrap();
+        // synth-phoenix reads the shipped partial files (phoenix/*.phx)
+        for q in std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("phoenix")).unwrap().flatten().filter(|q| q.path().extension().is_some_and(|x| x == "phx")) {
+            std::fs::copy(q.path(), w.join(q.file_name())).unwrap();
+        }
         w
     }).clone()
 }
@@ -90,4 +94,17 @@ pub fn fingerabdruck(x: &[f32]) -> u64 {
     let mut h = 0xcbf2_9ce4_8422_2325u64;
     x.iter().for_each(|v| fnv(&mut h, *v));
     h
+}
+
+/// Renders `json` with `spiele` at each setting and asserts the fingerprint. On a mismatch every actual line is printed as
+/// `PIN <name> <setting> <hash>` before the failure: that output is how a node writes its pin.
+pub fn pin_pruefen(name: &str, json: &str, erwartet: &[(Option<f32>, u64)]) {
+    let ist: Vec<(Option<f32>, u64)> = erwartet.iter().map(|(k, _)| {
+        let mut p = lade(json).unwrap_or_else(|e| panic!("{name}: {e}"));
+        (*k, fingerabdruck(&spiele(&mut p, *k)))
+    }).collect();
+    if ist != erwartet {
+        for (k, h) in &ist { println!("PIN {name} {k:?} {h:#018x}"); }
+        panic!("{name}: render fingerprint differs from the pin");
+    }
 }

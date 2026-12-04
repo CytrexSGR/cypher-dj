@@ -23,7 +23,9 @@ enum class AusgabeArt : uint8_t {
   deck,               // Deck-Aktion: wert = 1 Druck / 0 Loslassen (taste) oder Rasten (loop_laenge, nudge)
   tempo,              // Hand-Segment: wert = Rasten (je TEMPO_SCHRITT_BPM)
   taste,              // taste/<name>: wert = 1 Druck / 0 Loslassen; autonomie 0..3; spielart, laenge, kiste_wahl Rasten
-  arr                 // D1 K1: arr/<aktion>: wert = 1 Druck / 0 Loslassen
+  arr,                // D1 K1: arr/<aktion>: wert = 1 Druck / 0 Loslassen
+  seite,              // page target modul/<...> (§5.8 /e/seitenziel): absolut wert = CC value 0..127, taste wert = 1 press / 0 release
+  steuermakro         // control macro steuermakro/<n>: x = position 0..1 (wert / 127), wert = CC value; the kern fans it out to the rows
 };
 
 struct Ausgabe {

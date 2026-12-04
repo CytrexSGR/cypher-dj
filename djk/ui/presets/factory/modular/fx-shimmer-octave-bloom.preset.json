@@ -1,0 +1,39 @@
+{
+ "schema": 1,
+ "name": "Shimmer / octave bloom",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-shimmer",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.5,
+  "knob3": 0.5,
+  "knob4": 0.5,
+  "knob5": 0.4
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "shimmer",
+  "charakter": [
+   "airy",
+   "wet",
+   "wide"
+  ],
+  "genre": [
+   "ambient",
+   "downtempo"
+  ],
+  "einsatz": [
+   "breakdown",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "Reverb into +12 st, window 80 ms, feedback 45 %, damp 5 kHz, mix 40 %; each round trip stacks another octave of tail."
+ },
+ "tags": [
+  "fx-shimmer"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-02).",
+ "angelegt": "2026-12-02T00:00:00.000Z",
+ "geaendert": "2026-12-02T00:00:00.000Z"
+}

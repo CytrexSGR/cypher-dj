@@ -34,7 +34,8 @@ enum class Art : uint8_t { absolut, relativ, beruehrung, taste };
 // §7.2 kodierung (nur bei art relativ)
 enum class Kodierung : uint8_t { keine, zweierkomplement, versatz64 };
 // §7.2 ziel: Regler-Pfad, Deck-Aktion, tempo, taste/<name> oder arr/<aktion> (D1 K1, am Ende angehängt)
-enum class ZielArt : uint8_t { regler, deck, tempo, taste, arr };
+// seite: modul/<...>, run by the page server (§5.8 /e/seitenziel); steuermakro: steuermakro/<1..32>, one knob fanned out to up to 8 core rows
+enum class ZielArt : uint8_t { regler, deck, tempo, taste, arr, seite, steuermakro };
 // §7.2 Deck-Aktionen; `pfl` ist zugleich Regler-Pfad deck/<n>/pfl (§1.5) und wird als Regler geführt
 enum class DeckAktion : uint8_t {
   play, cue, hotcue, hotcue_setzen, loop, loop_laenge, roll, sprung_plus, sprung_minus, nudge, tap, slip, laden
@@ -49,6 +50,19 @@ enum class Taste : uint8_t {
   spielart, laenge, spielart_start, basstausch, kiste_laden, kiste_wahl, tempo_basis, zuruf
 };
 constexpr int TASTEN = 17;
+
+// Control macros (§7.2 steuermakro/<n>): per entry up to 8 core rows, each with a linear curve min = von, max = bis in the row's unit
+// (von > bis inverts, ReglerTabelle::aus_x). The block lives in the Mapping; the kern points its griffs at these curves.
+constexpr int MAX_STEUERMAKROS = 32;
+constexpr int MAX_STEUERMAKRO_ZIELE = 8;
+struct MakroZiel {
+  int16_t regler;            // index in stellwerk::ReglerTabelle
+  stellwerk::Kurve kurve;
+};
+struct MakroZiele {
+  uint8_t n;
+  MakroZiel ziel[MAX_STEUERMAKRO_ZIELE];
+};
 
 struct Eintrag {
   Nachricht nachricht;
@@ -69,6 +83,7 @@ struct Eintrag {
   Taste taste;
   ArrAktion arr_aktion;      // ZielArt::arr (D1 K1)
   uint8_t stufen;            // art taste at a continuous control (range 0..1): N equidistant positions, 2..16; 0 = off
+  int8_t makro;              // ZielArt::steuermakro: index into Mapping::makro, otherwise -1
 };
 
 struct Led {
@@ -89,6 +104,8 @@ struct Mapping {
   int n_leds;
   Led led[MAX_LEDS];
   int16_t index[2][17][128];   // [typ][kanal - 1, Platz 16 = kanal 0 (jeder Kanal)][nr] -> Eintrag oder -1
+  int n_makros;                // control macros: blocks used in makro
+  MakroZiele makro[MAX_STEUERMAKROS];
 };
 
 enum class FehlerArt : uint8_t {

@@ -9,7 +9,7 @@ plays the arrangement, on the same sample clock.
 ## Tracks, groups, returns, master
 
 Up to 128 tracks, 16 group tracks and 8 returns. Every track goes to the production master or into one group, and a group can go into another group: a DRUMS group can hold a KICK, a PERC and a HATS group, each with its own inserts, fader and sends. Audio tracks
-take samples and tracks dragged from the library; instrument tracks play the RB-338, a Cypher Modular graph (up to 16 such
+take samples and tracks dragged from the library; instrument tracks play the RB-338, a Cypher Modular graph (up to 32 such
 tracks) or a hosted instrument plugin (Surge XT or a third-party plugin, two such slots). To add an instrument track, double click an entry in the INSTRUMENTS list of the browser on the left (or drag it onto the arrangement): RB-338, Surge or a Cypher Modular graph. The graphs are listed under their file names, for example `synth-kraken` for Kraken and `synth-mono` for the Mono Synth. In a project without tracks the arrangement says so. Per track: volume, pan, mute, solo, a meter. Every change is one undo step, and the undo
 history survives a restart.
 
@@ -196,9 +196,17 @@ rendered audio and keeps the old ones in a lane named Before bounce; Bounce to N
 Paste Bounced Audio (after Copy for Bounced Paste) renders the copied material after the fader and writes it onto an audio
 track at a beat, overwriting that track's main lane there. All of them are an offline render by the same core and one undo step.
 
+## Groove machine to arrangement
+
+The `+ MACHINE` button, next to `+ KIT` in the corner of the track list, writes what a groove machine plays into the open production
+project as instrument tracks. The dialog takes a machine of a DJ place or of a module as the source and builds either a chain of
+pattern numbers (the 16 bank keys or typed numbers, 1 to 64 entries) or the launches the machine recorded as a run. You give a start
+position in beats (the playhead snapped to the bar) and choose a new group or one of the groups of an earlier insert. The result is one
+undo step. The button is disabled until a project is open. The dialog was tested; it has not been listened to yet.
+
 ## Presets
 
-A browser for presets of our own devices (EQ, Hall, compressor, saturator, RB-338, Cypher Modular): 213 factory presets,
+A browser for presets of our own devices (EQ, Hall, compressor, saturator, RB-338, Cypher Modular): 371 factory presets,
 your own, and collections of samples, presets and devices. The Hall presets cannot be applied yet: applying one is refused, because the Hall of a return is another device. Presets are described with words from one closed vocabulary,
 and the agent can search them by those words. Drag a preset onto a track, a stage or a strip row, or save the current
 state of a target as a new preset.
@@ -212,6 +220,12 @@ Reorder, repeat, shorten and reverse the hits in the SLICE grid, and pitch singl
 changes what a slice sounds like and leaves the notes alone; adding or removing a marker renumbers the notes of the open
 module in one undo step. Selected slices can become a drum kit for a drum track (a Strudel text can play it) or a tone for
 a note track. The generated track starts at 0 dB; its pan law leaves it about 3 dB below the loop.
+
+The PHOENIX button on the cut strip of the STUDIO workbench analyses the whole cut into partials and builds a Phoenix instrument from it
+(a device of Cypher Modular, see [Cypher Modular](cypher-modular.md#instruments-built-from-the-blocks)). The strip shows the root
+frequency the analysis found (or that the cut has no clear pitch), the length and the number of partials; PUT ON A TRACK then adds an
+instrument track with the new device. A cut of a catalogue file cannot be analysed yet, and the analysis refuses while the store of
+Phoenix files is full or another analysis is running. Levels of the shipped sounds were measured; the result has not been listened to yet.
 
 ## Arrangement, piano roll, export
 

@@ -52,7 +52,8 @@ bool Netz::arr_paket(const v::Adresse* a, const osc::Nachricht& m) {
   const bool note = a->pfad == v::k_arr_note.pfad;   // sampler plan A1 task 7
   const bool stift = a->pfad == v::k_arr_stift.pfad;   // kraken patch field
   const bool zstart = a->pfad == v::k_arr_zelle_start.pfad, zstopp = a->pfad == v::k_arr_zelle_stopp.pfad;   // loop deck K6
-  if (!laden && !start && !stopp && !loop && !metronom && !auto_ && !arm && !note && !stift && !zstart && !zstopp) return false;
+  const bool gwert = a->pfad == v::k_arr_geraet_wert.pfad;   // groove machines K4
+  if (!laden && !start && !stopp && !loop && !metronom && !auto_ && !arm && !note && !stift && !zstart && !zstopp && !gwert) return false;
   Befehl b{};
   b.id = m.werte[0].h;
   kopiere(b.quelle, m.werte[1].s, sizeof b.quelle);
@@ -152,6 +153,14 @@ bool Netz::arr_paket(const v::Adresse* a, const osc::Nachricht& m) {
     if (b.nr < 1 || b.nr > ARR_SPUREN) return ab("spur_bereich");
     if (b.form < 0 || b.form > 1 || b.politik < 0 || b.politik > 15 || b.fassung < 0 || b.fassung > 15 || !(b.wert >= -1.0f && b.wert <= 1.0f))
       return ab("ausserhalb_bereich");   // the comparison is false for NaN; inf is outside
+  } else if (gwert) {   // groove machines K4 (§4.11). Refusals here: ki_gestoppt (above), spur_bereich (empty id or over 32 chars); the kern checks the track, then param and value
+    namespace f = v::feld::k_arr_geraet_wert;
+    const char* spur = m.werte[f::spur].s;
+    if (spur[0] == 0 || std::strlen(spur) > 32) return ab("spur_bereich");
+    kopiere(b.pfad, spur, sizeof b.pfad);
+    b.art = Befehl::ARR_GERAET_WERT;
+    b.nr = m.werte[f::param].i;
+    b.wert = m.werte[f::wert].f;
   } else if (zstart || zstopp) {   // loop deck K6 (§4.11). Order of the refusals: ki_gestoppt (above, also for the stop), spur_bereich (track id over 32 chars). The kern checks cell, range and the track
     const char* spur = m.werte[zstart ? static_cast<size_t>(v::feld::k_arr_zelle_start::spur) : static_cast<size_t>(v::feld::k_arr_zelle_stopp::spur)].s;
     if (std::strlen(spur) > 32) return ab("spur_bereich");

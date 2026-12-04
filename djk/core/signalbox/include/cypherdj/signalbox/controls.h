@@ -7,7 +7,7 @@
 
 namespace cypherdj::stellwerk {
 
-constexpr int MAX_REGLER = 24576;   // 2026-10-11: 384 → 512 für komp/* je Quellkanal (98 Regler); 2026-10-20 (E1): 512 → 1024, Deckel
+constexpr int MAX_REGLER = 26624;   // 2026-10-11: 384 → 512 für komp/* je Quellkanal (98 Regler); 2026-10-20 (E1): 512 → 1024, Deckel
                                    // für 32 Spuren (564 Regler), gemessen: Median und p99,9 des Zyklus unverändert
                                    // (~/messungen/2026-10-20-e1-deckel/BERICHT.md). CDJ_Z_REGLER (state.h) muss mit.
                                    // 2026-11-03 (1.15 A1a): 1024 -> 2048, room for the 96 insert controls of slice 4 plus margin; cost measured (A0).
@@ -28,6 +28,8 @@ constexpr int MAX_REGLER = 24576;   // 2026-10-11: 384 → 512 für komp/* je Qu
                                    // strand 13 slice 2: + 32 rows ins/saett/<n>/knie (23 558 rows); the ceiling, CDJ_Z_REGLER and the version stay.
                                    // strand 13 slice 4: + 80 rows ins/mb/<n>/u<m>/{schwelle,ratio,bereich} and ins/mb/<n>/sc (23 638 rows); the ceiling, CDJ_Z_REGLER and the version stay.
                                    // live stream compressor: + 128 rows strom/<n>/komp/<field> (8 fields x 16 streams); the ceiling, CDJ_Z_REGLER and the version stay.
+                                   // groove machines K5: + 1024 rows spur/17..32/bk/1..64 (ARR_BK_MAX 32): the reserve was 806, so 24576 -> 26624; CDJ_Z_REGLER moves with it and
+                                   // CDJ_ZUSTAND_VERSION 6 -> 7 (a 24576-row version 6 file is taken over, state_file.cpp).
 constexpr int MAX_KANAELE = 20;     // deck/1..4, erz/1..8, pad/1..2, bus/1..4, master, cue
 
 enum class Rolle : uint8_t {
@@ -135,15 +137,20 @@ enum class Rolle : uint8_t {
   // Live stream compressor (appended after ins_mb_sc, now the last role: the order stays). strom/<n>/komp/{an,schwelle,ratio,attack,release,makeup,mix,sc}, n = 1..16:
   // the channel compressor of Erzeuger stream n, same fields and ranges as <container>/komp/*, except sc (0 = own signal, 1..16 = the stream whose raw buffer is the key).
   // The eight roles are consecutive in the field order (the mixer takes the field from the distance to strom_komp_an).
-  strom_komp_an, strom_komp_schwelle, strom_komp_ratio, strom_komp_attack, strom_komp_release, strom_komp_makeup, strom_komp_mix, strom_komp_sc
+  strom_komp_an, strom_komp_schwelle, strom_komp_ratio, strom_komp_attack, strom_komp_release, strom_komp_makeup, strom_komp_mix, strom_komp_sc,
+  // Groove machines K4 (appended after strom_komp_sc, now the last role: the order stays). maschine/<platz>/fill, platz = 1..MASCHINE_PLAETZE: the fill switch of the DJ place's machine tracks
+  // (0 off, 1 on); the MIDI launcher reads it once per block.
+  maschine_fill
 };
 // strand 2 slice 2: plug/<h>/k<m>. The hosts are ARR_INS_HOST of arr_playback.h (8), which this library cannot include; the knob count is
 // MAX_PLUGIN_REGLER of djk/ui/project/model.ts (16).
 constexpr int REGLER_PLUG_HOSTS = 8;
 constexpr int REGLER_PLUG_KNOEPFE = 16;
+constexpr int MASCHINE_PLAETZE = 4;    // groove machines K4: maschine/<platz>/fill, platz = 1..4, appended behind the strom/<n>/komp rows
 constexpr int STROM_KOMP_FELDER = 8;   // strom/<n>/komp/{an,schwelle,ratio,attack,release,makeup,mix,sc}, n = 1..STROM_BK_STROEME, appended behind the plug rows
 constexpr int STROM_BK_STROEME = 16;   // container core K2: strom/<n>/bk/<k>, n = 1..16 (ERZ_STROEME of generator.h), appended behind spur/32/eq/hoch, n outer, k inner
-constexpr int SPUR_BK_SLOTS = 16;     // Baukasten slots of spur/<slot>/bk/<k>: one per bk track (8 until 2026-11-21, then = ARR_BK_MAX; static_assert in arr_playback.h)
+constexpr int SPUR_BK_SLOTS = 32;     // Baukasten slots of spur/<slot>/bk/<k>: one per bk track (8 until 2026-11-21, 16 until groove machines K5, then = ARR_BK_MAX; static_assert in arr_playback.h)
+constexpr int SPUR_BK_SLOTS_VORN = 16;   // groove machines K5: slots 1..16 keep their place in the middle of the table, slots 17..32 are appended at the very end (no index moves)
 constexpr int SPUR_BK_KNOEPFE = 64;   // knobs of a slot reachable as a live override: spur/<slot>/bk/1..64 (32 until 2026-11-16; production plan task 8)
 // strand 1 slice 6: the tracks whose rows sit in the in-place blocks; tracks 33..SPUR_REGLER_SPUREN are in the trailing block
 constexpr int SPUR_REGLER_SPUREN_ALT = 32;

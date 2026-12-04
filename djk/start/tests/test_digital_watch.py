@@ -229,7 +229,10 @@ def test_term_ends_the_wache_while_the_monitor_keeps_dying(karte):
     # the setting of the hang: a monitor that dies at once is restarted every beat, so finished Popen objects are collected all the time
     (karte / "dw/stirbt").write_text("")
     for runde in range(8):
+        (karte / "status.json").unlink(missing_ok=True)     # the file of the round before must not count as this round's first beat
         p = starte(karte, "--takt-ms", "50")
-        time.sleep(0.15 + 0.05 * runde)
+        # TERM before the wache has installed its handler kills the interpreter (rc -15): wait until it has run a beat (status written), not a fixed time
+        assert warte_auf(lambda: status(karte) != {} or p.poll() is not None, 30), f"round {runde}: the wache never wrote a status"
+        time.sleep(0.05 * runde)
         p.terminate()
-        assert p.wait(timeout=5) == 0, f"round {runde}"
+        assert p.wait(timeout=30) == 0, f"round {runde}"

@@ -6,12 +6,13 @@ import { MAX_SPUREN } from '../project/model.ts';
 import { stapel } from './support/media_library.mjs';
 import { bis, ruf, anKern, CYPHER } from './support/proj_stack.mjs';
 import { GRUND_TEXT } from '../http/reasons.ts';   // Spec 6.34: jede Antwort mit Grund trägt einen englischen text
+const bisL = (pruef) => bis(pruef, 30000);   // the cap only bounds a real hang; the expected path returns as soon as the condition holds
 
 const LESEN_OEFFNEN = ['GET /proj/liste', 'GET /proj/aktuell', 'GET /proj/verlauf', 'POST /proj/neu', 'POST /proj/oeffnen'];
 
 test('Routen und Schutz: lesen ohne Projekt (null bzw. kein_projekt), POST nur JSON und eigene Herkunft, kaputtes JSON 400, unbekannter Pfad 404', async (t) => {
   const { o, url } = await stapel(t);
-  assert.ok(await bis(() => o.gesendet === 2), '1.12 slice 3: the server start sends /k/arr/auto spur 0 an 1 and /k/arr/arm spur 0 an 0 (AK34, D6), the two commands of its own');
+  assert.ok(await bisL(() => o.gesendet === 2), '1.12 slice 3: the server start sends /k/arr/auto spur 0 an 1 and /k/arr/arm spur 0 an 0 (AK34, D6), the two commands of its own');
   const gesendet0 = o.gesendet;
   const proj = o.routen().filter((e) => e.bereich === 'proj');
   for (const r of LESEN_OEFFNEN) assert.ok(proj.some((e) => `${e.methode} ${e.pfad}` === r), r);
@@ -35,7 +36,9 @@ test('neu und öffnen mit der Kern-Attrappe: Wiedergabe geladen (Quittung 3), er
   assert.equal(n.j.slug, 'first-track');
   assert.equal(n.j.kern.wiedergabe.quittung.status, 3, 'Attrappe lädt die Wiedergabe');
   assert.deepEqual(n.j.kern.regler_fehler, [], 'erz/4 und Spur-Regler angenommen');
-  assert.equal(anKern(log, '/k/teil').filter((z) => /^spur\/\d+\/(fader|pan|mute|solo)$/.test(z.felder.pfad)).length, 4 * MAX_SPUREN);
+  const spurTeile = () => anKern(log, '/k/teil').filter((z) => /^spur\/\d+\/(fader|pan|mute|solo)$/.test(z.felder.pfad)).length;
+  assert.ok(await bisL(() => spurTeile() === 4 * MAX_SPUREN), 'the track controls arrive in packets');
+  assert.equal(spurTeile(), 4 * MAX_SPUREN);
   assert.equal(anKern(log, '/k/teil').filter((z) => /^erz\//.test(z.felder.pfad)).length, 0, 'streams have no strip any more: nothing goes to erz/*');
   assert.deepEqual(anKern(log, '/k/arr/laden').map((z) => z.felder.nr), [n.j.projekt.wiedergabe_rev]);
   assert.deepEqual((await ruf(url, 'GET', '/proj/liste')).j.map((e) => [e.slug, e.name]), [['first-track', 'First Track']]);
@@ -53,7 +56,7 @@ test('neu und öffnen mit der Kern-Attrappe: Wiedergabe geladen (Quittung 3), er
 
 test('POST /regler mit Pfad spur/* → 409 ueber_projekt (jede Quelle), nichts an den Kern; erz/* und Pfadfehler bleiben wie sie waren', async (t) => {
   const { o, url } = await stapel(t);
-  assert.ok(await bis(() => o.gesendet === 2), '1.12 slice 3: the server start sends /k/arr/auto spur 0 an 1 and /k/arr/arm spur 0 an 0 (AK34, D6)');
+  assert.ok(await bisL(() => o.gesendet === 2), '1.12 slice 3: the server start sends /k/arr/auto spur 0 an 1 and /k/arr/arm spur 0 an 0 (AK34, D6)');
   const gesendet0 = o.gesendet;
   for (const pfad of ['spur/1/fader', 'spur/8/pan', 'spur/3/mute', 'spur/2/solo']) {
     for (const kopf of [{}, CYPHER]) {

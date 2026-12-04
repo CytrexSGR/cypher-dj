@@ -2,7 +2,8 @@
 // that one thing, big, in its own window. Like the instrument window (device_window.js) it is a full page instance: it loads the project and writes
 // back through the same coalescing writer (window_project.js), reads the same events, and shows the SAME content the floating panel of the main page
 // shows: the native face of a stage is the face builder of production/insert_face.js drawn INTO the window (ctx.faceEinbettung), so OPEN and WINDOW ↗
-// cannot drift apart. It does not follow the controller focus and sends none (only the instrument window does).
+// cannot drift apart. It takes the controller focus: it registers a source (zielFokusQuelle) that answers `{ ziel: <its target text> }` while the target exists, so
+// bindeFensterFokus (controller_fokus.js) sends the target when the window loads and when it gets the browser focus (dock stage 3, task 12).
 // UI texts English.
 import { neuesFensterProjekt } from './window_project.js';
 import { bindeInsertDienste, straenge, ARTEN, HOST_ART } from './production/inserts.js';
@@ -16,6 +17,7 @@ import { antwortText } from './production/production.js';
 import { schliesseFace } from './face/frame.js';
 import { GERAET_FENSTER_TEXT } from './device_open.js';
 import { zielAusHash } from './dock/target.js';
+import { fokus } from './controller_fokus.js';
 
 /** The strip of a target and what it is called in the window title. For a stage target `ins:<id>` the stage is found in whichever strip holds it. */
 export function findeStufe(projekt, stufenId) {
@@ -48,6 +50,9 @@ export function zielFensterLage({ ziel, slug0, slug, projekt }) {
   }
   return { art: 'weg', text: '' };
 }
+
+/** The window-focus source of a target window: `{ ziel: <target text> }` while `lage().art` is 'ok' (the target exists), else null. Pure. */
+export const zielFokusQuelle = (ziel, lage) => () => (lage().art === 'ok' ? { ziel: ziel.text } : null);
 
 /**
  * Builds the window page into `wurzel`. opt: { ziel (parsed, dock/target.js), post, holeGet?, wurzel, dokument?, zeitgeber? }.
@@ -100,9 +105,12 @@ export function bindeZielFenster(opt) {
   }
 
   const lage = () => zielFensterLage({ ziel, slug0: fp.slug0(), slug: st.slug, projekt: st.projekt });
+  fokus.registriere('ziel-fenster', zielFokusQuelle(ziel, lage));
   let offenId = null;   // the stage whose face is drawn
+  let gemeldet = false;   // the target was reported since it last became available (the project loads after the page: the load-time send found nothing)
   function zeige() {
     const l = lage();
+    if (l.art === 'ok' && !gemeldet) { gemeldet = true; fokus.melde({ ziel: ziel.text }, 'ziel-fenster'); } else if (l.art !== 'ok') gemeldet = false;
     wurzel.classList.toggle('gf-weg', l.art !== 'ok');
     hinweis.textContent = l.art === 'ok' ? '' : l.text;
     if (st.getrennt) hinweis.textContent = GERAET_FENSTER_TEXT.offline;

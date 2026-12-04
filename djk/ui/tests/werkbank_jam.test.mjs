@@ -753,24 +753,24 @@ test('R2 the scene title and the header width', async () => {
 
 // ----- review round: the place of an error, a launch that is in flight or one that waits while other tracks swap -----
 test('R3 fehlerMeldung: the reason first, the place after; without a place the general text', () => {
-  assert.equal(fehlerMeldung({ fehler: 'muster_fehler', text: 'the Strudel pattern does not run', detail: 'Zeile 1: Unexpected token' }), 'does not run: Zeile 1: Unexpected token');
+  assert.equal(fehlerMeldung({ fehler: 'muster_fehler', text: 'the Strudel pattern does not run', detail: 'Line 1: Unexpected token' }), 'does not run: Line 1: Unexpected token');
   assert.equal(fehlerMeldung({ fehler: 'muster_fehler', text: 'the Strudel pattern does not run' }), 'the Strudel pattern does not run');
   assert.equal(fehlerMeldung({ fehler: 'szene_unbekannt', text: 'no such scene', detail: 'break' }), 'no such scene: break');
   assert.equal(fehlerMeldung({ fehler: 'x', text: 'general', detail: '' }), 'general');
-  assert.deepEqual(statusZeile(lageSpur('s1'), { fehler: 'muster_fehler', text: 'general', detail: 'Zeile 2: boom' }), { text: 'does not run: Zeile 2: boom', art: 'fehler' });
+  assert.deepEqual(statusZeile(lageSpur('s1'), { fehler: 'muster_fehler', text: 'general', detail: 'Line 2: boom' }), { text: 'does not run: Line 2: boom', art: 'fehler' });
 });
 
 test('R3 a refused pattern shows the place in the status line, a refused scene or REST shows it in the message', async () => {
   aufbau(projektMit([spur('s1', 1, clip({ noten: NOTEN, muster: { code: 's("bd")', abdruck: 'x' } }))]), {
-    antworten: { 'POST /proj/jam/muster': { code: 400, j: { fehler: 'muster_fehler', text: 'the Strudel pattern does not run; the message names the line', detail: 'Zeile 1: Unexpected token' } },
-      'POST /proj/jam/szene': { code: 400, j: { fehler: 'muster_fehler', text: 'the Strudel pattern does not run', detail: 'Zeile 3: boom', spur_id: 's1' } } },
+    antworten: { 'POST /proj/jam/muster': { code: 400, j: { fehler: 'muster_fehler', text: 'the Strudel pattern does not run; the message names the line', detail: 'Line 1: Unexpected token' } },
+      'POST /proj/jam/szene': { code: 400, j: { fehler: 'muster_fehler', text: 'the Strudel pattern does not run', detail: 'Line 3: boom', spur_id: 's1' } } },
   });
   lage = szeneLage([SZ('A')]);
   await zeigen();
   strg('foo(('); await ruhe();
-  assert.equal($w('jam-status').textContent, 'does not run: Zeile 1: Unexpected token');
+  assert.equal($w('jam-status').textContent, 'does not run: Line 1: Unexpected token');
   szeneKnopf('A').dispatch('click', { detail: 1 }); await ruhe();
-  assert.equal($w('meldung').textContent, 'does not run: Zeile 3: boom');
+  assert.equal($w('meldung').textContent, 'does not run: Line 3: boom');
   assert.ok($w('meldung').classList.contains('fehler'));
 });
 
