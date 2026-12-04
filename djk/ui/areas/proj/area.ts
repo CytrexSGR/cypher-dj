@@ -137,8 +137,10 @@ const notenZahl = (p: Projekt): Record<string, number> => {
 };
 export function kurzeAntwort(r: Antwort): Antwort {
   if (r.code !== 200) return r;
-  const j = r.j as { rev: number; projekt: Projekt; kern?: Record<string, unknown>; hinweise?: unknown[]; muster?: unknown[]; clips?: unknown[] };
+  const j = r.j as { rev: number; projekt: Projekt; kern?: Record<string, unknown>; hinweise?: unknown[]; muster?: unknown[]; clips?: unknown[];
+    lanes_neu?: unknown[] };
   return { code: 200, j: { rev: j.rev, kern: j.kern ?? {}, noten_zahl: notenZahl(j.projekt), ...(j.hinweise ? { hinweise: j.hinweise } : {}),
+    ...(j.lanes_neu ? { lanes_neu: j.lanes_neu } : {}),   // wave 22 A3: the ids of the lanes auto_neu made
     ...(j.muster ? { muster: j.muster } : {}),   // strudel-clip: the report of each generated clip
     ...(j.clips ? { clips: j.clips } : {}) } };   // noten_auslagern: the new clip of each extraction
 }
@@ -275,7 +277,7 @@ export function projBereich(ctx: BereichKontext, opt: ProjOptionen = {}): Bereic
       lies('/proj/auto', (url) => {
         const modId = url.searchParams.get('mod_id');   // strand 6: the live offsets of one modulator, alone (not with lane_id, spur_id or clip_id)
         if (modId) {
-          if (['lane_id', 'spur_id', 'clip_id'].some((k) => url.searchParams.get(k))) {
+          if (['lane_id', 'spur_id', 'strang_id', 'clip_id'].some((k) => url.searchParams.get(k))) {
             throw new ProjFehler(400, 'argument_ungueltig', { text: 'mod_id comes alone: not together with lane_id, spur_id or clip_id' });
           }
           return s.modAutoLage(modId);
@@ -291,7 +293,9 @@ export function projBereich(ctx: BereichKontext, opt: ProjOptionen = {}): Bereic
         if (mx !== null && (!Number.isInteger(mx) || mx < 1 || mx > 8192)) {
           throw new ProjFehler(400, 'argument_ungueltig', { text: 'punkte_max: an integer from 1 to 8192 is required' });
         }
-        return s.autoLage(url.searchParams.get('lane_id') || null, url.searchParams.get('spur_id') || null, zahlArg('von_beat'), zahlArg('bis_beat'),
+        const spurArg = url.searchParams.get('spur_id') || null, strangArg = url.searchParams.get('strang_id') || null;
+        if (spurArg !== null && strangArg !== null) throw new ProjFehler(400, 'argument_ungueltig', { text: 'spur_id and strang_id: give one of them' });
+        return s.autoLage(url.searchParams.get('lane_id') || null, spurArg ?? strangArg, zahlArg('von_beat'), zahlArg('bis_beat'),
           zahlArg('bei_beat'), mx, url.searchParams.get('clip_id') || null, url.searchParams.get('ziel') || null);
       }),
       // Spec 6.32: ?antwort=kurz (Werkzeuge proj_neu, proj_oeffnen) liefert slug, rev, Spuren ohne Noten, noten_zahl und kern statt des Projekts

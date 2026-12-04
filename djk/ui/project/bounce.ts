@@ -74,7 +74,7 @@ const ohneInserts = (s: Spur, rolle: string): void => {
   }
 };
 const nichtAndreas = (s: Spur, quelle: Herkunft, was: string): void => {
-  if (quelle === 'cypher' && herkunft(s) === 'andreas') ab('merge_andreas_spur', `${s.name} belongs to Andreas; Cypher may not ${was} it`);
+  if (quelle === 'cypher' && herkunft(s) === 'andreas') ab('merge_andreas_spur', `${s.name} belongs to the human; Cypher may not ${was} it`);
 };
 
 // Spec R2, R3, D4, D5, D8, D11, D12. Throws MergeFehler. `sicht` is the freshness key of the state the plan was built on (R6).

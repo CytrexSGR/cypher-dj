@@ -94,6 +94,7 @@ import * as DK from './areas/live/deck.ts';
 import * as GF from './areas/live/graph_fx.ts';
 import * as NS from './areas/live/restart.ts';
 import * as SD from './areas/live/strudel.ts';
+import { BewegungsBuch } from './areas/live/bewegung.ts';
 import * as RS from './areas/live/grid.ts';
 import * as RG from './areas/live/controls.ts';
 import * as WI from './areas/live/instrument_host.ts';
@@ -121,6 +122,7 @@ export class Oberflaeche {
   private readonly seitenfehler: Seitenfehler;
   private readonly stroeme = new Set<http.ServerResponse>();
   private readonly letzte = new Map<string, number>();
+  readonly bewegung = new BewegungsBuch(Date.now());   // standstill reading (GET /bewegung)
   private readonly pegelPuffer = new PegelPuffer();   // ungedrosselt, vor der SSE-Drossel gefüttert (GET /pegel)
   private readonly wartend = new Map<string, NodeJS.Timeout>();
   private spektrumLetzt: { kanal: string; rahmen: number; pegel: string; zeit: number } | null = null;   // 1.15 A7b: last /zustand/spektrum frame
@@ -661,7 +663,7 @@ export class Oberflaeche {
     return { uhr: { naechster_takt: Math.floor(this.abVon('takt') / proTakt) + 1, naechste_phrase_takt: Math.floor(this.abVon('phrase') / proTakt) + 1,
       beat: Math.round(beat * 100) / 100, takt: Math.floor(beat / proTakt) + 1, schlag: Math.floor(((beat % proTakt) + proTakt) % proTakt) + 1,
       bpm: u?.bpm ?? null }, ...(proTakt !== 4 ? { taktart: [proTakt, 4] } : {}), ki: { gestoppt: this.kiGestoppt }, ...(this.harmonie.lesen(this.harmonieTakte()) ? { harmonie: this.harmonie.lesen(this.harmonieTakte()) } : {}), decks, regler, fx: this.stand.fx,
-      fx_routing: this.stand.fxRouting, plaetze: this.plaetzeLage(), container: this.proj.sitzung.lage.container.map((art) => ({ art: CONTAINER_ART[art] })), ...(Object.keys(insGr).length ? { ins_gr: insGr } : {}), ...(this.stand.kanalLimiter ? { kanal_limiter: { ...this.stand.kanalLimiter } } : {}), ...(this.stand.hallPool ? { hall_pool: { ...this.stand.hallPool } } : {}), ...(this.stand.spurPool ? { spur_pool: { ...this.stand.spurPool } } : {}), quittungen: this.cypherQuittungen.slice(-10), studio: this.studioLage(), ausgang: leseAusgang(this.opt.digitalout) };
+      fx_routing: this.stand.fxRouting, fx_zuweisung: this.stand.fxZuweisung.map((z) => Object.keys(z).filter((k) => z[k])), plaetze: this.plaetzeLage(), container: this.proj.sitzung.lage.container.map((art) => ({ art: CONTAINER_ART[art] })), ...(Object.keys(insGr).length ? { ins_gr: insGr } : {}), ...(this.stand.kanalLimiter ? { kanal_limiter: { ...this.stand.kanalLimiter } } : {}), ...(this.stand.hallPool ? { hall_pool: { ...this.stand.hallPool } } : {}), ...(this.stand.spurPool ? { spur_pool: { ...this.stand.spurPool } } : {}), quittungen: this.cypherQuittungen.slice(-10), studio: this.studioLage(), ausgang: leseAusgang(this.opt.digitalout) };
   }
 
   // Plan Hand D1: Quelle je Anfrage. Kopf x-djk-quelle: cypher → jeder Kern-Befehl dieser Anfrage (auch über await)

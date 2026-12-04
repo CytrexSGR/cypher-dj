@@ -4,6 +4,7 @@
 // cypher in jeden Kern-Befehl (Stop Cypher blockt, Andreas' Hand bricht Rampen ab, „nur Hand“-Regler lehnt der Kern ab,
 // geschlossene Kanäle öffnen und auf offene Decks springen sperrt der Server, bis das Ohr Hörscheine ausstellt).
 // Aufruf: node hand.ts [--seite http://127.0.0.1:47300]
+import { bereichVon, bereichText } from './hand_areas.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +12,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { SkillsExtension, type SkillFiles } from '@modelcontextprotocol/server/ext/skills';
 import { nodeSkillFiles } from '@modelcontextprotocol/server/ext/skills/node';
-import { SEITE, FEHL_STATUS, type Json, AUFRUF, AUFRUF_PRAEFIX, type Werkzeug } from './hand_core.ts';
+import { SEITE, FEHL_STATUS, type Json, AUFRUF, AUFRUF_PRAEFIX, unbekanntesFeld, type Werkzeug } from './hand_core.ts';
 import { WERKZEUGE_LIVE } from './hand_live.ts';
 import { WERKZEUGE_BIBLIOTHEK } from './hand_library.ts';
 import { WERKZEUGE_WEITER } from './hand_weiter.ts';
@@ -42,12 +43,15 @@ function antwort(r: { code: number; j: Json; text?: string; roh?: string }): { c
   const q = r.j.quittung as { status: number; grund: string } | null | undefined;
   const fehler = r.code >= 400 || (q && FEHL_STATUS.has(q.status));
   if (fehler && r.roh !== undefined) return { content: [{ type: 'text', text: r.roh }], isError: true };   // plan 7: the tag tools carry {ok, grund, text} of the page unchanged
+  // A5: a receipt of status 6 (ausserhalb_bereich) on a regler path names the range of that path
+  const fe = r.j.felder as { pfad?: unknown; nach?: unknown } | undefined;
+  const bereich = q?.status === 6 && q.grund === 'ausserhalb_bereich' && typeof fe?.pfad === 'string' ? bereichVon(fe.pfad) : null;
   const text = fehler
     // Ohr T11: kein_hoerschein trägt urteil/gruende des letzten Scheins (server.ts regler()) — mitgeben, sonst
     // verschwindet der Beleg für den Fehlerfall hinter der generischen Fehlerform.
     // ziel: welche Fahrt einer Spur abgelehnt wurde (ueber_projekt, D1 Spec 6.22/6.30)
     // seq_geleert: a stopped track of a SEQ deck place was ejected by this refused open; the same call may succeed now (plan seq-fader-frei)
-    ? JSON.stringify({ fehler: r.j.fehler ?? q?.grund ?? `http ${r.code}`, text: r.j.text, detail: r.j.detail, details: r.j.details, ziel: r.j.ziel, urteil: r.j.urteil, gruende: r.j.gruende, seq_geleert: r.j.seq_geleert, quittung: q ?? undefined })
+    ? JSON.stringify({ fehler: r.j.fehler ?? q?.grund ?? `http ${r.code}`, text: bereich && fe ? bereichText(fe.pfad as string, fe.nach, bereich) : r.j.text, bereich: bereich ?? undefined, detail: r.j.detail, details: r.j.details, ziel: r.j.ziel, urteil: r.j.urteil, gruende: r.j.gruende, seq_geleert: r.j.seq_geleert, quittung: q ?? undefined })
     : r.text ?? JSON.stringify(r.j);
   return fehler ? { content: [{ type: 'text', text }], isError: true } : { content: [{ type: 'text', text }] };
 }
@@ -86,6 +90,8 @@ serveStdio(() => {
     if (!w) return { content: [{ type: 'text', text: `unknown tool ${req.params.name}` }], isError: true };
     const args = (req.params.arguments ?? {}) as Json;
     const kopf = { werkzeug: w.name, aktion: w.aktion?.(args) ?? (typeof args.aktion === 'string' ? args.aktion : null), aufruf: `${AUFRUF_PRAEFIX}-${++aufrufZaehler}` };
+    const fremd = unbekanntesFeld(w, args);
+    if (fremd !== null) return antwort(fremd);
     try { return antwort(await AUFRUF.run(kopf, () => w.lauf(args))); }
     catch (e) { return { content: [{ type: 'text', text: JSON.stringify({ fehler: 'seite_nicht_erreichbar', text: (e as Error).message, seite: SEITE }) }], isError: true }; }
   });

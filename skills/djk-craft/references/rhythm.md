@@ -100,8 +100,9 @@ the ear stops hearing it; change one step every four or eight bars.
 The second layer has a trap too: the sample index wraps around the bank, so in a kit with only one or two hat sounds `hh:2`
 plays `hh:0` again and the layer doubles the first one. Both kits shipped with the studio (`starter` and `starter-808`)
 have exactly two hat sounds, so there `hh:2` is `hh:0`; use `hh:1` for the second layer, or load a kit with more hats.
-`kits` lists only the pads and `proj_kits` only the total number of sounds, so neither gives the hat count: listen to
-`hh:0`, `hh:1` and `hh:2` one after the other and check that they differ.
+`proj_kits {name}` (or `kits {aktion: "zeige", name}`) gives the variants of each sound, so read the hat count there; a
+variant that does not exist is the first one again, so listen to `hh:0`, `hh:1` and `hh:2` one after the other and check that
+they differ.
 
 ## R4: Clap or snare on 2 and 4, and the variants
 

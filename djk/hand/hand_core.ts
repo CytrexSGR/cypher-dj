@@ -12,6 +12,7 @@ import { type Ziele } from './mischung.ts';
 import { ladeVokabular } from '../ui/presets/vocabulary.ts';   // 1.16 U5: the search tool's schema is the server's own definition
 import { frageSchema } from '../ui/presets/register.ts';
 import { ALLE_STROEME } from '../contract/streams.ts';   // container core U7: the stream list is the shared table, not a copy here
+import { aehnlicheNamen } from '../ui/project/aehnlich.ts';
 import { RANG } from '../ui/http/hand_klassen.ts';   // strand 9: the level order the server enforces, one table
 
 export const { values: arg } = parseArgs({ options: { seite: { type: 'string', default: 'http://127.0.0.1:47300' } } });
@@ -148,12 +149,14 @@ export const FRIST_GRUND: Readonly<Record<Lang, string>> = {
   proj_stems: 'at most 600 s of source take about 1 min on the GPU (measured 2026-11-06: 8 min in 43 s); the limit keeps a wide reserve',
   proj_zusammenfuehren: 'one render of the range (time limit 4 * 1024 s + 60 s) plus hashing the result, below 80 min; a normal merge takes seconds',
   proj_bounce: 'one render of the range (time limit 4 * 1024 s + 60 s) plus hashing the result, below 80 min; a normal bounce takes seconds',
-  proj_lautheit: 'enough for normal ranges, but the server allows about 153.3 h in the extreme case: 129 renders of 1024 beats at 60 BPM, each at its time limit',
+  proj_lautheit: 'one render per track plus the sum, so it grows with the tracks and the bars (measured 2026-12-04: 4 to 6 minutes for 64 bars with 11 tracks and je_takte 8 on a loaded host); the limit is enough for that, and the server allows about 153.3 h in the extreme case: 129 renders of 1024 beats at 60 BPM, each at its time limit',
   proj_noten: 'a detection of a normal clip takes seconds; a long source takes longer, the run goes on after the wait',
   analyse_groove: 'one analysis of the Drums and Bass stems takes seconds to a minute; the child stops itself after 270 s',
   analyse_kicks: 'up to 2000 candidate files are measured one by one; the child stops itself after 870 s',
-  proj_analyse: 'one render of the strip and, with a comparison, of the second one, for at most 1024 beats each, plus the analysis in a worker thread; a normal range takes seconds, and a Surge track that must be frozen first adds its freeze',
+  proj_analyse: 'one render of the strip and, with a comparison, of the second one, for at most 1024 beats each, plus the analysis in a worker thread; a single strip of a normal range takes seconds to a minute, but urteil and alle_paare render every track once, so the time grows with the tracks and the bars (measured 2026-12-04: about 11 minutes for urteil over 64 bars with 11 tracks on a loaded host), and a Surge track that must be frozen first adds its freeze',
 };
+// Wave 22 B6: the sentence of every tool whose answer names a file the server wrote (proj_export, proj_export_spuren, proj_stems, mix_aufnahme)
+export const FLUECHTIG_SATZ = ' An answer with fluechtig: true names a file or folder under /dev/shm/cypherdj* (RAM): it is gone at djk-stop or a reboot, copy it out before.';
 export const fristText = (name: Lang): string => `The call waits at most ${FRIST_VORGABE_MS[name] / 60_000} min (tool limit, DJK_HAND_FRIST_${name.toUpperCase()}_MS; `
   + `${FRIST_GRUND[name]}); after that it answers hand_frist, and the run may still finish on the server: a repeated call `
   + 'answers beschaeftigt while it runs.';
@@ -203,6 +206,18 @@ export const proTaktVon = (lage: unknown): number => {
 export const MISCHUNG_ZIELE = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'mischung_ziele.json'), 'utf8')) as Ziele;   // ROUGH genre curves
 // aktion: the class action of a tool that has no `aktion` argument (header x-djk-aktion), null when the call has none (hand_klassen.ts)
 export interface Werkzeug { name: string; description: string; inputSchema: Json; aktion?: (args: Json) => string | null; lauf: (p: Json) => Promise<{ code: number; j: Json; text?: string; roh?: string }> }
+
+// A tool whose schema is closed (additionalProperties: false) refuses a field it does not list: argument_ungueltig naming the field and the nearest right one.
+export function unbekanntesFeld(w: { name: string; inputSchema: Json }, args: Json): { code: number; j: Json } | null {
+  const sch = w.inputSchema as { additionalProperties?: unknown; properties?: Record<string, unknown> };
+  if (sch.additionalProperties !== false || typeof sch.properties !== 'object' || sch.properties === null) return null;
+  const bekannt = Object.keys(sch.properties);
+  const falsch = Object.keys(args).filter((k) => !bekannt.includes(k));
+  if (falsch.length === 0) return null;
+  const rat = falsch.map((k) => { const n = aehnlicheNamen(k, bekannt, 1)[0]; return n === undefined ? null : `${k} -> ${n}`; }).filter((x) => x !== null);
+  return fehlerAntwort(400, 'argument_ungueltig', `${w.name} has no field ${falsch.map((k) => `"${k}"`).join(', ')} (it would be ignored); fields: ${bekannt.join(', ')}`
+    + (rat.length > 0 ? `; did you mean ${rat.join(', ')}?` : ''), { unbekannt: falsch });
+}
 
 export const fehlerAntwort = (code: number, fehler: string, text: string, detail?: unknown): { code: number; j: Json } => ({ code, j: { fehler, text, ...(detail === undefined ? {} : { detail }) } });
 

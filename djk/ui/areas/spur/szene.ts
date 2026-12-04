@@ -264,6 +264,7 @@ export async function szeneLaden(this: Oberflaeche, name: string, s: Szene, takt
     if (fang.code !== 200) ausgelassen.push({ ziel: `spur:${sp.name}`, grund: String(fang.j().fehler ?? `http_${fang.code}`) });
   }
   this.opt.log?.({ typ: 'szene_laden', name, anker_takt: ankerTakt, muster: p.muster, regler: p.regler.length, graphen, fx, klang, ausgelassen: ausgelassen.length });
+  this.bewegung.vermerkeSzene();   // a scene load counts as a change for the standstill reading
   this.json(a, 200, { ok: true, name, anker_takt: ankerTakt, muster: p.muster, regler: p.regler, graphen, fx, fx_ab_takt: fx.length ? ankerTakt : null, klang, ausgelassen });
 }
 // Strand 11 slice 7 (7a): POST /aufbau, stored session setups outside any project (setup.ts; folder aufbauOrdnerVorgabe, file mode 0600).

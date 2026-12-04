@@ -106,27 +106,27 @@ export const CLIP = {
   clip_neu(p, a) {
     erlaube(a, 'spur_id', 'art', 'start_beat', 'laenge_beats', 'loop_beats', 'sha256', 'name', 'pfad_hinweis', 'noten', 'warp', 'seq');
     const s = spurVon(p, idArg(a, 'spur_id'));
-    if (a.art !== 'audio' && a.art !== 'midi') ab('argument_ungueltig', 'art: audio oder midi erwartet');
+    if (a.art !== 'audio' && a.art !== 'midi') ab('argument_ungueltig', 'art: audio or midi expected');
     if (a.art !== (s.art === 'audio' ? 'audio' : 'midi')) ab('art_passt_nicht', `${a.art}-Clip auf ${s.art}-Spur`);
     const start = zahl(a, 'start_beat', 0, MAX_BEAT)!, laenge = zahl(a, 'laenge_beats', 0, MAX_BEAT, { offenUnten: true })!;
     // Spec 6.17: loop_beats 1/16 ≤ x ≤ laenge_beats; null oder fehlend = kein Loop (das Feld bleibt dann weg)
     const loop = a.loop_beats === undefined || a.loop_beats === null ? null : zahl(a, 'loop_beats', LOOP_MIN, MAX_BEAT)!;
-    if (loop !== null && loop > laenge + 1e-9) ab('argument_ungueltig', `loop_beats: höchstens laenge_beats (${laenge})`);
+    if (loop !== null && loop > laenge + 1e-9) ab('argument_ungueltig', `loop_beats: at most laenge_beats (${laenge})`);
     const id = neueId(p, 'clip');
     if (a.art === 'audio') {
-      if (a.noten !== undefined) ab('argument_ungueltig', 'noten: nur für MIDI-Clips');
+      if (a.noten !== undefined) ab('argument_ungueltig', 'noten: only for MIDI clips');
       if (a.seq !== undefined) ab('argument_ungueltig', 'seq: only for MIDI clips');
       const warp = warpArg(a.warp);
-      if (typeof a.sha256 !== 'string' || !SHA.test(a.sha256)) ab('sha_ungueltig', 'sha256: 64 Hex-Zeichen (klein) aus dem Katalog erwartet');
+      if (typeof a.sha256 !== 'string' || !SHA.test(a.sha256)) ab('sha_ungueltig', 'sha256: 64 Hex-Zeichen (klein) aus dem Katalog expected');
       const hinweis = a.pfad_hinweis === undefined ? ''
-        : (typeof a.pfad_hinweis === 'string' && a.pfad_hinweis.length <= 4096 ? a.pfad_hinweis : ab('argument_ungueltig', 'pfad_hinweis: Text erwartet'));
+        : (typeof a.pfad_hinweis === 'string' && a.pfad_hinweis.length <= 4096 ? a.pfad_hinweis : ab('argument_ungueltig', 'pfad_hinweis: Text expected'));
       const vonPfad = hinweis.split('/').pop()?.replace(/\.[^.]*$/, '').slice(0, 80);
       s.clips.push({ id, art: 'audio', name: text(a, 'name', 80) ?? (vonPfad || 'Audio'), start_beat: start, laenge_beats: laenge,
         quelle: { sha256: a.sha256, pfad_hinweis: hinweis }, dekodiert: 'nein', offset_s: 0, gain_db: 0, fade_ein_beats: 0, fade_aus_beats: 0,
         ...(loop === null ? {} : { loop_beats: loop }), ...(warp === null ? {} : { warp }) });
     } else {
       if (a.warp !== undefined) ab('feld_nur_audio', 'warp');
-      if (a.sha256 !== undefined || a.pfad_hinweis !== undefined) ab('argument_ungueltig', 'sha256/pfad_hinweis: nur für Audio-Clips');
+      if (a.sha256 !== undefined || a.pfad_hinweis !== undefined) ab('argument_ungueltig', 'sha256/pfad_hinweis: only for audio clips');
       const sicht = a.seq === undefined ? null : seqSichtArg(a.seq);
       const clip: MidiClip = { id, art: 'midi', name: text(a, 'name', 80) ?? 'MIDI', start_beat: start, laenge_beats: laenge,
         ...(loop === null ? {} : { loop_beats: loop }), noten: [], ...(sicht === null ? {} : { seq: sicht }) };
@@ -211,7 +211,7 @@ export const CLIP = {
       'versatz_beats', 'stumm', 'entstehung', 'seq'];
     if (a.seq !== undefined && clip.art !== 'midi') ab('argument_ungueltig', 'seq: only for MIDI clips');
     const sicht = a.seq === undefined || a.seq === null ? null : seqSichtArg(a.seq);   // checked before anything changes
-    if (felder.every((k) => a[k] === undefined)) ab('argument_ungueltig', 'keine Änderung angegeben');
+    if (felder.every((k) => a[k] === undefined)) ab('argument_ungueltig', 'no change given');
     for (const k of ['offset_s', 'gain_db', 'fade_ein_beats', 'fade_aus_beats', 'versatz_beats', 'stumm', 'entstehung']) {
       if (a[k] !== undefined && clip.art !== 'audio') ab('feld_nur_audio', k);
     }
@@ -234,7 +234,7 @@ export const CLIP = {
     if (laenge !== undefined) clip.laenge_beats = laenge;
     // Spec 6.17: loop_beats ≤ laenge_beats. Ausdrücklich zu lang ist ein Fehler; eine kürzere Länge zieht den Loop mit.
     if (loop !== undefined) {
-      if (loop !== null && loop > clip.laenge_beats + 1e-9) ab('argument_ungueltig', `loop_beats: höchstens laenge_beats (${clip.laenge_beats})`);
+      if (loop !== null && loop > clip.laenge_beats + 1e-9) ab('argument_ungueltig', `loop_beats: at most laenge_beats (${clip.laenge_beats})`);
       clip.loop_beats = loop;
     } else if (clip.loop_beats != null && clip.loop_beats > clip.laenge_beats) clip.loop_beats = clip.laenge_beats;
     // 1.12 slice 5: an envelope loop longer than the clip is clamped like the clip loop; its points stay (silent beyond the clip)
@@ -243,7 +243,7 @@ export const CLIP = {
     if (clip.art === 'midi' && a.seq !== undefined) { if (sicht === null) delete clip.seq; else clip.seq = sicht; }   // null removes the descriptor
     if (clip.art === 'audio') {
       // Paket 1.13: bei Warp an liest der Clip nicht über offset_s, sondern über versatz_beats (Beats, tempounabhängig)
-      if (offset !== undefined && clip.warp?.an) ab('offset_bei_warp', 'der Clip ist gewarpt: den Inhalt verschiebt versatz_beats');
+      if (offset !== undefined && clip.warp?.an) ab('offset_bei_warp', 'the clip is warped: versatz_beats moves the content');
       if (versatz !== undefined && !clip.warp) ab('kein_warp', clip.id);
       const fv = versatz !== undefined && clip.warp ? warpPruefung({ ...clip.warp, versatz_beats: versatz }) : null;
       if (fv) ab(fv.grund, fv.text);
@@ -251,7 +251,7 @@ export const CLIP = {
       if (versatz !== undefined && clip.warp) clip.warp = { ...clip.warp, versatz_beats: versatz };
       if (gain !== undefined) clip.gain_db = gain;
       if (a.stumm !== undefined) {
-        if (typeof a.stumm !== 'boolean') ab('argument_ungueltig', 'stumm: true oder false erwartet');
+        if (typeof a.stumm !== 'boolean') ab('argument_ungueltig', 'stumm: true or false expected');
         if (a.stumm) clip.stumm = true; else delete clip.stumm;
       }
       if (a.entstehung !== undefined) {   // S15: provenance of a stream take; null deletes the field (absent, never null in the file)
@@ -278,7 +278,7 @@ export const CLIP = {
     if (clip.art === 'midi') entknuepfe(spur, clip);   // ADR 039: both parts are unlinked
     const beat = zahl(a, 'beat', -MAX_BEAT, MAX_BEAT)!;
     const rel = beat - clip.start_beat, rest = clip.start_beat + clip.laenge_beats - beat;
-    if (!(rel > 0 && rest > 0)) ab('beat_ausserhalb', `${beat} liegt nicht im Inneren von ${clip.start_beat}..${clip.start_beat + clip.laenge_beats}`);
+    if (!(rel > 0 && rest > 0)) ab('beat_ausserhalb', `${beat} is not inside ${clip.start_beat}..${clip.start_beat + clip.laenge_beats}`);
     const id = neueId(p, 'clip');
     let zweiter: Clip;
     if (clip.art === 'audio') {
@@ -324,12 +324,12 @@ export const CLIP = {
     const clip = gefunden.art === 'audio' ? gefunden : ab('feld_nur_audio', 'warp');
     const einzeln = WARP_FELDER.filter((k) => a[k] !== undefined);
     if (a.warp !== undefined) {
-      if (einzeln.length) ab('argument_ungueltig', `warp: entweder das ganze Objekt oder einzelne Felder (${einzeln.join(', ')})`);
+      if (einzeln.length) ab('argument_ungueltig', `warp: either the whole object or single fields (${einzeln.join(', ')})`);
       const w = warpArg(a.warp);
       if (w === null) delete clip.warp; else clip.warp = w;
       return;
     }
-    if (!einzeln.length) ab('argument_ungueltig', 'keine Änderung angegeben');
+    if (!einzeln.length) ab('argument_ungueltig', 'no change given');
     const alt = clip.warp ?? ab('kein_warp', clip.id);
     const neu: Warp = structuredClone(alt);
     if (a.an !== undefined) neu.an = flagge(a, 'an')!;
@@ -359,7 +359,7 @@ export const CLIP = {
     const clip = warpClip(p, a);
     const warp = gueltig(mitWarp(() => tempoSkalieren(clip.warp, a.faktor)));
     const laenge = clip.laenge_beats * a.faktor;
-    if (laenge > MAX_BEAT) ab('argument_ungueltig', `laenge_beats: höchstens ${MAX_BEAT}`);
+    if (laenge > MAX_BEAT) ab('argument_ungueltig', `laenge_beats: at most ${MAX_BEAT}`);
     const loop = clip.loop_beats == null ? null : clip.loop_beats * a.faktor;
     if (loop !== null && loop < LOOP_MIN) ab('argument_ungueltig', `loop_beats: mindestens ${LOOP_MIN}`);
     if (clip.fade_ein_beats + clip.fade_aus_beats > laenge + 1e-9) ab('fade_zu_lang', `${clip.fade_ein_beats} + ${clip.fade_aus_beats} > ${laenge}`);
@@ -372,11 +372,11 @@ export const CLIP = {
   warp_marker(p, a) {
     erlaube(a, 'clip_id', 'setze', 'loesche', 'verschiebe');
     const clip = warpClip(p, a);
-    if (a.setze === undefined && a.loesche === undefined && a.verschiebe === undefined) ab('argument_ungueltig', 'keine Änderung angegeben');
+    if (a.setze === undefined && a.loesche === undefined && a.verschiebe === undefined) ab('argument_ungueltig', 'no change given');
     const setze = a.setze === undefined ? undefined : objekte(a, 'setze', ['quell_s', 'beat']).map((s): MarkerSetze => ({
       quell_s: zahl(s, 'quell_s', 0, 1e7)!, ...(s.beat === undefined ? {} : { beat: zahl(s, 'beat', -MAX_BEAT, MAX_BEAT)! }) }));
     const loesche = a.loesche === undefined ? undefined
-      : listeArg(a, 'loesche').map((b) => (zahlOk(b) ? b : ab('argument_ungueltig', 'loesche: Beats (Zahlen) erwartet')));
+      : listeArg(a, 'loesche').map((b) => (zahlOk(b) ? b : ab('argument_ungueltig', 'loesche: beats (numbers) expected')));
     const verschiebe = a.verschiebe === undefined ? undefined : objekte(a, 'verschiebe', ['beat', 'neu_beat', 'neu_quell_s']).map((v): MarkerVerschiebe => ({
       beat: zahl(v, 'beat', -MAX_BEAT, MAX_BEAT)!, ...(v.neu_beat === undefined ? {} : { neu_beat: zahl(v, 'neu_beat', -MAX_BEAT, MAX_BEAT)! }),
       ...(v.neu_quell_s === undefined ? {} : { neu_quell_s: zahl(v, 'neu_quell_s', 0, 1e7)! }) }));
@@ -390,7 +390,7 @@ export const CLIP = {
     erlaube(a, 'clip_id', 'beat', 'art');
     const clip = warpClip(p, a);
     const beat = zahl(a, 'beat', -MAX_BEAT, MAX_BEAT)!;
-    if (a.art !== 'gerade' && a.art !== 'start') ab('argument_ungueltig', 'art: gerade oder start erwartet');
+    if (a.art !== 'gerade' && a.art !== 'start') ab('argument_ungueltig', 'art: gerade or start expected');
     if (a.art === 'start') ab('argument_ungueltig', 'warp_ab_hier start braucht den Katalog des Servers (Tempo-Angaben der Library)');
     const marker = abHierGerade(clip.warp.marker, beat);
     if (marker !== null) clip.warp = gueltig(handWarp(clip.warp, marker));
@@ -412,7 +412,7 @@ export const CLIP = {
     const { warp, verschoben } = einsHier(clip.warp, zahl(a, 'quell_s', 0, 1e7)!);
     const laenge = runde9(clip.laenge_beats - verschoben);
     if (!(laenge > 0)) ab('beat_ausserhalb', `die neue Eins liegt ${verschoben} Beats hinter dem Anfang, der Clip hat ${clip.laenge_beats}`);
-    if (laenge > MAX_BEAT) ab('argument_ungueltig', `laenge_beats: höchstens ${MAX_BEAT}`);
+    if (laenge > MAX_BEAT) ab('argument_ungueltig', `laenge_beats: at most ${MAX_BEAT}`);
     if (clip.fade_ein_beats + clip.fade_aus_beats > laenge + 1e-9) ab('fade_zu_lang', `${clip.fade_ein_beats} + ${clip.fade_aus_beats} > ${laenge}`);
     clip.warp = gueltig(warp); clip.laenge_beats = laenge;
     if (clip.loop_beats != null && clip.loop_beats > laenge) clip.loop_beats = laenge;
@@ -424,7 +424,7 @@ export const CLIP = {
   tempo_vom_clip(p, a) {
     erlaube(a, 'clip_id');
     warpClip(p, a);
-    ab('argument_ungueltig', 'tempo_vom_clip braucht den Server (er setzt das Projekttempo über tempo_setzen)');
+    ab('argument_ungueltig', 'tempo_vom_clip needs the server (it sets the project tempo through tempo_setzen)');
   },
 
   // spur_id (optional): the track the copy goes to (at ziel_beat); without it, or with the clip's own track, the copy sits right behind the original.
@@ -575,11 +575,11 @@ export const CLIP = {
     const roh = listeArg(a, 'noten');
     const nachId = new Map(clip.noten.map((n, k) => [n.id, k] as const));  // linear statt find je Note (S2-Integration Slice 1)
     const aenderungen = roh.map((r, i) => {
-      if (!istObjekt(r)) return ab('argument_ungueltig', `noten[${i}]: Objekt erwartet`);
+      if (!istObjekt(r)) return ab('argument_ungueltig', `noten[${i}]: object expected`);
       erlaube(r as Args, 'id', 'beat', 'laenge', 'ton', 'vel', 'chance', 'wdh', 'versatz', 'spalte', 'platz');
-      if (typeof r.id !== 'string') ab('argument_ungueltig', `noten[${i}].id: ID erwartet`);
+      if (typeof r.id !== 'string') ab('argument_ungueltig', `noten[${i}].id: id expected`);
       const { f, weg } = notenFelder(r as Args, `noten[${i}]`, true);
-      if (Object.keys(f).length === 0 && weg.length === 0) ab('argument_ungueltig', `noten[${i}]: keine Änderung angegeben`);
+      if (Object.keys(f).length === 0 && weg.length === 0) ab('argument_ungueltig', `noten[${i}]: no change given`);
       const k = nachId.get(r.id as string) ?? ab('noten_unbekannt', String(r.id));
       return { k, f, weg };
     });

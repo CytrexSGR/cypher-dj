@@ -10,7 +10,8 @@ import {
   type Abgleich, type AnalyseAntwort, type AnalyseQuelle, type Hinweis, type Lautheitswerte, type Messung, type RefMessung, type RefQuelle, type Ueberdeckung,
 } from '../../project/sound_contract.ts';
 import type { Teilmessung, MaskierungPaar, MaskierungTeil, ResonanzBand, ResonanzBefehl, ResonanzStrang } from '../../project/sound_measurement.ts';
-import { MAX_INSERTS_PRO_STRANG } from '../../project/model.ts';
+import { MAX_INSERTS_PRO_STRANG, type Projekt } from '../../project/model.ts';
+import { grundtoeneHz } from '../../project/ear_notes.ts';
 import { abgleich } from '../../public/sound_match.js';
 
 export interface WerkAuftrag { quelle: string | null; vergleich?: string | null; frames: number[]; versatz?: number[] }
@@ -21,9 +22,9 @@ export interface KlangAnalyseOptionen {
    *  references only). Default: the worker sound_factory.ts. */
   analysiere?: (dateien: WerkAuftrag) => Promise<WerkErgebnis>;
   /** The objective hints (hinweiseQuelle, hinweiseUeberdeckung). Default: loaded from project/sound_measurement.ts at the first run. */
-  hinweise?: { quelle: (m: Messung) => Hinweis[]; ueberdeckung: (q: Messung, v: Messung, u: Ueberdeckung) => Hinweis[];
+  hinweise?: { quelle: (m: Messung, grundHz?: readonly number[]) => Hinweis[]; ueberdeckung: (q: Messung, v: Messung, u: Ueberdeckung) => Hinweis[];
     /** Strand 5 slice 5: resonanzVorschlag and resonanzBefehle (without them the answer carries no `vorschlaege`). */
-    resonanz?: (m: Messung) => ResonanzBand[]; befehle?: (b: ResonanzBand[], s: ResonanzStrang) => ResonanzBefehl[] | null };
+    resonanz?: (m: Messung, grundHz?: readonly number[]) => ResonanzBand[]; befehle?: (b: ResonanzBand[], s: ResonanzStrang) => ResonanzBefehl[] | null };
   /** Module of the pure analysis , loaded lazily by the default hints and by the default worker. Default: '../../project/sound_measurement.ts'. */
   messungModul?: string;
   ffmpeg?: string[];
@@ -69,6 +70,12 @@ export function lautheitswerte(t: Teilmessung, l: Lautheit | null, uebersprungen
   return lautheit;
 }
 
+/** The fundamentals of the notes a track strip plays in the range (none for any other strip): what the resonance hint must not report. */
+function grundHzVon(p: Projekt, q: AnalyseQuelle, von: number, bis: number): number[] {
+  const s = q.art === 'spur' ? p.spuren.find((x) => x.id === q.id) : undefined;
+  return s ? grundtoeneHz(s, von, bis) : [];
+}
+
 function messung(q: AnalyseQuelle, name: string, t: Teilmessung, l: Lautheit | null, uebersprungen: boolean): Messung {
   const stumm = uebersprungen || t.stumm;
   return { quelle: q, name, stumm, lautheit: lautheitswerte(t, l, uebersprungen), stereo: t.stereo, spektrum: t.spektrum, zeitbild: t.zeitbild };
@@ -79,6 +86,7 @@ export interface MaskierungAntwort {
   rev: number; von_beat: number; bis_beat: number; tempo_bpm: number;
   /** How many strips were analysed; `begrenzt`: more strips sounded, only the 24 loudest were analysed. */
   anzahl: number; begrenzt: boolean; maskierung: MaskierungPaar[];
+  messpunkt?: 'vor_master'; rechenzeit_s?: number;
 }
 /** The default measuring of several files: the worker of one strip, one file after the other (memory stays at one analysis). */
 export async function analysiereVieleImWerk(dateien: (string | null)[], frames: number, messungModul = MESSUNG_MODUL): Promise<Teilmessung[]> {
@@ -107,8 +115,9 @@ export class KlangAnalyse {
     if (d.urteil !== undefined) return (await import('./sound_verdict.ts')).urteilLauf(this.a, this.o, d) as unknown as Promise<AnalyseAntwort>;
     const pre = this.a.analyseVorpruefung(d);
     const q = d.quelle as AnalyseQuelle, v = (d.vergleich ?? undefined) as AnalyseQuelle | RefQuelle | undefined;
+    const vorMaster = d.ohne_master === true;
     // a reference is part of the key as the file is now: a replaced file or a removed reference is never answered from the cache (it refuses here)
-    const stempel = istRefQuelle(v) ? this.o.referenz?.stempel?.(v) ?? '' : '';
+    const stempel = (istRefQuelle(v) ? this.o.referenz?.stempel?.(v) ?? '' : '') + (vorMaster ? '|vor_master' : '');
     const schl = this.schluessel(pre.slug, pre.rev, q, v, pre.von, pre.bis, stempel);
     const treffer = this.lru.get(schl);
     if (treffer) { this.lru.delete(schl); this.lru.set(schl, treffer); return treffer; }
@@ -123,13 +132,13 @@ export class KlangAnalyse {
       if (pre.rev === im.rev || pre.rev === a.rev) return a;
       return this.analysiere(d);
     }
-    const lauf = this.messe(q, v, pre.von, pre.bis, d.ohne_freeze === true, pre.tempo_bpm, stempel).finally(() => { this.imFlug.delete(flug); });
+    const lauf = this.messe(q, v, pre.von, pre.bis, d.ohne_freeze === true, pre.tempo_bpm, stempel, vorMaster).finally(() => { this.imFlug.delete(flug); });
     this.imFlug.set(flug, { rev: pre.rev, lauf });
     return lauf;
   }
 
   private async messe(q: AnalyseQuelle, vAlle: AnalyseQuelle | RefQuelle | undefined, von: number, bis: number, ohneFreeze: boolean,
-    tempo: number, stempel = ''): Promise<AnalyseAntwort> {
+    tempo: number, stempel = '', vorMaster = false): Promise<AnalyseAntwort> {
     const t0 = Date.now();
     // a reference as the comparison is measured first (an unknown file fails before anything is rendered); only the strip is rendered
     const ref = vAlle && istRefQuelle(vAlle) ? vAlle : undefined;
@@ -166,16 +175,17 @@ export class KlangAnalyse {
       // no masking and no hints for a silent side
       const u = mv && !mq.stumm && !mv.stumm ? werk.ueberdeckung : undefined;
       const hf = this.hinweisFn ?? (this.hinweisFn = await this.ladeHinweise());
-      const hinweise: Hinweis[] = [...hf.quelle(mq), ...(mv ? hf.quelle(mv) : []), ...(mv && u ? hf.ueberdeckung(mq, mv, u) : [])];
+      const gq = grundHzVon(r.projekt, q, von, bis), gv = v ? grundHzVon(r.projekt, v, von, bis) : [];   // the notes a track plays are no resonance
+      const hinweise: Hinweis[] = [...hf.quelle(mq, gq), ...(mv ? hf.quelle(mv, gv) : []), ...(mv && u ? hf.ueberdeckung(mq, mv, u) : [])];
       // a reference: the level-matched difference of the spectra, no masking and only the hints of the source
       const ag: Abgleich | undefined = refMessung && !mq.stumm && !refMessung.stumm ?
         abgleich(mq.spektrum.mittel_db, refMessung.spektrum.mittel_db) as Abgleich : undefined;
       const aus: AnalyseAntwort = { rev: r.rev, von_beat: von, bis_beat: bis, dauer_s: (bis - von) * 60 / r.tempo_bpm, tempo_bpm: r.tempo_bpm, quelle: mq,
         ...(mv ? { vergleich: mv } : {}), ...(refMessung ? { vergleich: refMessung } : {}), ...(u ? { ueberdeckung: u } : {}), ...(ag ? { abgleich: ag } : {}),
-        hinweise };
+        hinweise, ...(vorMaster ? { messpunkt: 'vor_master' as const } : {}), rechenzeit_s: Math.round((Date.now() - t0) / 100) / 10 };
       // strand 5 slice 5: the resonances of the source as dynamic EQ bands, with the ready command list for proj_aendern (one undo step)
       if (!mq.stumm && hf.resonanz && hf.befehle) {
-        const baender = hf.resonanz(mq);
+        const baender = hf.resonanz(mq, gq);
         if (baender.length) {
           // a test double of Ausgabe may lack the method: then the bands come without a target strip
           const ziel = typeof this.a.resonanzZiel === 'function' ? this.a.resonanzZiel(q, baender.length) : null;
@@ -185,7 +195,7 @@ export class KlangAnalyse {
       const fehler = pruefeAntwort(aus);
       if (fehler.length) throw new AusgabeFehler('render_fehler', `the analysis answer is malformed: ${fehler.slice(0, 3).join('; ')}`);
       return aus;
-    });
+    }, { ohneMaster: vorMaster });
     this.merke(this.schluessel(slug, antwort.rev, q, vAlle, von, bis, stempel), antwort);
     this.a.protokolliere({ typ: 'proj_analyse', slug, von_beat: von, bis_beat: bis, quelle: quellenSchluessel(q), vergleich: quellenSchluessel(vAlle),
       ms: Date.now() - t0 });
@@ -196,12 +206,15 @@ export class KlangAnalyse {
    *  with the highest peak at most) and answers the five worst masking conflicts over all pairs, each with a proposed EQ move on the quieter strip.
    *  Nothing is changed in the project: the proposal is a list of commands for `proj_aendern`. */
   async maskierung(d: Record<string, unknown>): Promise<MaskierungAntwort> {
-    for (const k of Object.keys(d)) if (!['alle_paare', 'von_beat', 'bis_beat', 'ohne_freeze'].includes(k)) {
+    for (const k of Object.keys(d)) if (!['alle_paare', 'von_beat', 'bis_beat', 'ohne_freeze', 'ohne_master'].includes(k)) {
       throw new AusgabeFehler('argument_ungueltig', `unknown field ${k}`);
     }
     if (d.alle_paare !== true) throw new AusgabeFehler('argument_ungueltig', 'alle_paare: true is required');
     if (d.ohne_freeze !== undefined && typeof d.ohne_freeze !== 'boolean')
       throw new AusgabeFehler('argument_ungueltig', 'ohne_freeze: true or false is required');
+    if (d.ohne_master !== undefined && typeof d.ohne_master !== 'boolean') {
+      throw new AusgabeFehler('argument_ungueltig', 'ohne_master: true or false is required');
+    }
     // the range and the open project are checked as for a strip (the master stands in for a source)
     const pre = this.a.analyseVorpruefung({ quelle: { art: 'master' }, von_beat: d.von_beat, bis_beat: d.bis_beat });
     const spuren = this.a.klingendeSpuren(pre.von, pre.bis);
@@ -230,9 +243,9 @@ export class KlangAnalyse {
       const fn = this.o.maskierung ?? (await import(this.o.messungModul ?? MESSUNG_MODUL)).maskierungPaare;
       return { rev: r.rev, von_beat: pre.von, bis_beat: pre.bis, tempo_bpm: r.tempo_bpm, anzahl: gewaehlt.length,
         begrenzt, maskierung: fn(teile, 5) as MaskierungPaar[] };
-    });
+    }, { ohneMaster: d.ohne_master === true });
     this.a.protokolliere({ typ: 'proj_analyse', alle_paare: true, von_beat: pre.von, bis_beat: pre.bis, anzahl: antwort.anzahl, ms: Date.now() - t0 });
-    return antwort;
+    return { ...antwort, ...(d.ohne_master === true ? { messpunkt: 'vor_master' as const } : {}), rechenzeit_s: Math.round((Date.now() - t0) / 100) / 10 };
   }
 
   private async ladeHinweise(): Promise<NonNullable<KlangAnalyseOptionen['hinweise']>> {

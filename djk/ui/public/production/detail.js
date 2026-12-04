@@ -18,7 +18,6 @@ import { RACK_TEXT } from './rack_device.js';
 import { bindeMusterFeld } from './pattern_field.js';
 import { bindeGeraetAnsicht, kannGeraetAnsicht, GERAET_TEXT } from './device_view.js';
 import { geraetText } from './track_heads.js';
-import { bindeMidiStufe } from './midi_stufe_operation.js';
 import { oeffneGeraetFenster, GERAET_FENSTER_TEXT } from '../device_open.js';
 
 // Gain-Regler: Bereich aus FELDER.gain_db (Spec 6.27, −96..+24 dB), sonst schnitte er Werte ab (V2 Fix F8: vorher −36..+12, +20 dB zeigte 12)
@@ -63,7 +62,6 @@ const GERUEST = `<div class="p-detail-kopf"><span data-d="titel">CLIP</span><spa
 <div class="p-clip-muster" data-d="muster" hidden></div>
 <div class="p-clip-hk" data-d="hk" hidden></div>
 <div class="p-irack" data-d="rack" hidden></div>
-<div class="p-midistufe" data-d="midistufe" hidden></div>
 <div class="p-gerpanel" data-d="geraet" hidden></div>`;
 const LABEL = { name: 'Rename clip', start_beat: 'Move clip', laenge_beats: 'Clip length', gain_db: 'Clip gain', fade_ein_beats: 'Fade in', fade_aus_beats: 'Fade out', offset_s: 'Clip offset', versatz_beats: 'Clip offset' };
 
@@ -83,7 +81,6 @@ export function bindeDetail(ctx) {
   // front panels task 8: mode `geraet`: a click on the device label of a bk or RB-338 track (ctx.geraetOeffnen, track_heads.js) shows the front panel of the device
   // (device_view.js); selecting a clip goes back, and so does a device that no longer has a view (the track was switched to Surge)
   const geraetTeil = bindeGeraetAnsicht(ctx, d('geraet'));
-  const midiTeil = bindeMidiStufe(ctx, d('midistufe'));   // strand 7 task 1.5: MIDI FX strip above the front panel
   st.geraetSpur = null;
   // OPEN ↗ in the header of the rack panel and of the device panel: the track in its own window (device_window.js)
   d('fenster').addEventListener('click', () => { const id = st.rackSpur ?? st.geraetSpur; if (id) oeffneGeraetFenster(id, ctx.melde); });
@@ -197,7 +194,7 @@ export function bindeDetail(ctx) {
       for (const k of ['loop', 'teilen', 'duplizieren', 'loeschen']) d(k).disabled = true;
       for (const k of ['leer', 'audio', 'midi', 'reiter', 'hk', 'muster', 'geraet']) d(k).hidden = true;
       d('fenster').hidden = false;
-      geraetTeil.zeige(null); midiTeil.zeige(null); d('rack').hidden = false; d('titel').textContent = RACK_TEXT.titel; d('info').textContent = `${rs.name} · ${RACK_TEXT.info}`;
+      geraetTeil.zeige(null); d('rack').hidden = false; d('titel').textContent = RACK_TEXT.titel; d('info').textContent = `${rs.name} · ${RACK_TEXT.info}`;
       rolle.zeige(null); editor.zeige(null); notenTeil.zeige(null); inhaltTeil.zeige(null); hkTeil.zeige(null); musterTeil.zeige(null); rackTeil.zeige(rs);
       return;
     }
@@ -208,10 +205,10 @@ export function bindeDetail(ctx) {
       for (const k of ['leer', 'audio', 'midi', 'reiter', 'hk', 'muster']) d(k).hidden = true;
       d('fenster').hidden = false;
       d('geraet').hidden = false; d('titel').textContent = GERAET_TEXT.titel; d('info').textContent = `${gs.name} · ${geraetText(gs)}`;
-      rolle.zeige(null); editor.zeige(null); notenTeil.zeige(null); inhaltTeil.zeige(null); hkTeil.zeige(null); musterTeil.zeige(null); geraetTeil.zeige(gs); midiTeil.zeige(gs);
+      rolle.zeige(null); editor.zeige(null); notenTeil.zeige(null); inhaltTeil.zeige(null); hkTeil.zeige(null); musterTeil.zeige(null); geraetTeil.zeige(gs);
       return;
     }
-    st.geraetSpur = null; d('geraet').hidden = true; geraetTeil.zeige(null); midiTeil.zeige(null);
+    st.geraetSpur = null; d('geraet').hidden = true; geraetTeil.zeige(null);
     const t = gezeigt();
     for (const k of ['loop', 'teilen', 'duplizieren', 'loeschen']) d(k).disabled = !t;
     const loop = t?.clip.loop_beats != null;

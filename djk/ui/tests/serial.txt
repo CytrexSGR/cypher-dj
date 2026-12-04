@@ -112,6 +112,7 @@ starter_pattern.test.mjs
 vorbereit_source.test.mjs
 graph_restart.test.mjs
 oszi_route.test.mjs
+bewegung.test.mjs
 ear_takte.test.mjs
 analysis_live_route.test.mjs
 deck3.test.mjs
@@ -197,3 +198,6 @@ modulation_catalog.test.mjs
 sampler_phoenix.test.mjs
 strudel_ereignisse_route.test.mjs
 pattern_satz_route.test.mjs
+controls_listening_slip_text.test.mjs
+strudel_hints.test.mjs
+jam_hints.test.mjs

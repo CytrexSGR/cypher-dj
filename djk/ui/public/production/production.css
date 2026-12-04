@@ -602,7 +602,18 @@ dialog.p-export .b-dialog button.b-dialog-zeile { padding: 4px 8px; border: 0; b
 .p-hp-midi.an, .p-hp-midi.wartet { color: var(--a); border-color: currentColor; }
 .p-hp-midi.frage { color: var(--w, #c33); border-color: currentColor; }
 
-/* MIDI FX strip above the front panel of an instrument track (strand 7, task 1.5) */
+/* MIDI FX strip of an instrument track (strand 7, task 1.5), inside the MIDI FX section below */
+/* MIDI FX section below an instrument (wave 23 M1): closed by default, the head carries the mark while a stage is on */
+.w-mfx { margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.w-mfx[data-offen="nein"] { position: sticky; bottom: 0; z-index: 1; background: var(--panel); }   /* closed: the head (and its mark) stays in view while the window body scrolls */
+.w-mfx[hidden], .w-mfx-koerper[hidden], .w-mfx-marke[hidden] { display: none; }
+.w-mfx-kopf { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; text-align: left; cursor: pointer; }
+.w-mfx-titel { font-size: 11px; letter-spacing: 0.08em; }
+.w-mfx-pfeil { width: 1em; color: var(--dim); }
+.w-mfx-marke { font-size: 11px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.w-mfx-marke.an { background: var(--a); border-color: var(--a); color: #0e0f12; }
+.w-mfx-marke.aus { color: var(--warn); border-color: var(--warn); }
+.w-mfx-koerper .p-midistufe { border-bottom: 0; border-top: 1px solid var(--line); }
 .p-midistufe { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .p-midistufe[hidden] { display: none; }
 .p-midistufe.aus .p-ms-feld, .p-midistufe.aus .p-ms-knopf[data-m="arp"] { opacity: 0.5; }

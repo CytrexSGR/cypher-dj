@@ -127,3 +127,24 @@ test('B3: a hot peak inside the window is named in the verdict as peak_db', asyn
   assert.equal(r.peak_db, -0.2);
   assert.match(r.urteil, /peak too hot \(-0\.2 dB\)/);
 });
+
+test('B7 K3: a flat chroma (kick-heavy material) makes the key reading a reservation, a clean chroma with a low match stays "does not show"', () => {
+  // the numbers of the probe: passt 0.26, strongest classes 0.07 (A#, A, B, D)
+  const sag = urteil({ peak_db: -3, regionen: {}, tonart: { name: 'Dm', passt: 0.26, staerkste_anteil: 0.07, schwach_belegt: true } });
+  assert.match(sag, /key Dm not judged \(0\.26\)/);
+  assert.match(sag, /too little pitched material/);
+  assert.match(sag, /strongest class 0\.07/);
+  assert.match(sag, /proj_noten/);
+  assert.doesNotMatch(sag, /does not show/);
+  // from a chroma: nearly flat (every class 0.07 to 0.095) is marked, a chroma with three strong classes is not
+  const flach = [0.07, 0.095, 0.09, 0.07, 0.08, 0.09, 0.095, 0.08, 0.07, 0.09, 0.09, 0.07];
+  const t = tonartPasst(flach, 'Dm');
+  assert.equal(t.schwach_belegt, true);
+  assert.ok(t.staerkste_anteil <= 0.10);
+  const klar = new Array(12).fill(0.01);
+  for (const pc of [9, 0, 4]) klar[pc] = 0.3;
+  const k = tonartPasst(klar, 'F#');
+  assert.equal(k.schwach_belegt, undefined);
+  assert.ok(k.staerkste_anteil > 0.2);
+  assert.match(urteil({ peak_db: -3, regionen: {}, tonart: k }), /key F# does not show/);
+});

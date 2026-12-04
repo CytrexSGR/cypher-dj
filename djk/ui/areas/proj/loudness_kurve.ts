@@ -39,6 +39,8 @@ export interface LautheitAntwort {
   gruppen: GruppenLautheit[];
   returns: GruppenLautheit[];
   verlauf?: LautheitVerlauf;   // only with je_takte
+  messpunkt?: 'vor_master';    // only with ohne_master: every strip and the sum were rendered without the master stages and its fader (B1)
+  rechenzeit_s: number;        // B3: seconds this call took (renders, freeze wait and measuring), one decimal
 }
 
 // The curve (je_takte): loudness and true peak per window of N bars over the range, per strip, from the same single render per strip. Window i spans

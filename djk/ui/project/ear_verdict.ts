@@ -24,7 +24,7 @@ export interface UrteilEingabe {
 const TIEF0 = 3, TIEF1 = 7, SCHARF0 = 20, SCHARF1 = 23, HELL0 = 20, TERZ = 30;
 export const SCHWELLEN_OHR = {
   aktivDb: -55, stilleDb: -60, kickFensterDb: 15, naeheDb: 9, maskAnteil: 0.6, scharfAnteil: 0.18, pegelAbstandDb: 3, monoKorr: 0.5,
-  grooveLoseMs: 25, grooveVersatzMs: 15, bogenSpreizDb: 2.5, schrittDb: 4, aufbauDb: 1.5,
+  grooveLoseMs: 25, grooveVersatzMs: 15, bogenSpreizDb: 2.5, schrittDb: 4, aufbauDb: 1.5, bogenDropDb: 3, monoBodenDb: -50,
 } as const;
 
 const lin = (db: number): number => (db > -150 ? 10 ** (db / 10) : 0);
@@ -106,7 +106,9 @@ function schaerfe(mix: Kurven, teile: readonly Teil[], spb: Int16Array, bloecke:
 }
 
 // A track against its role window (dB re the whole mix while the track sounds); only where at least two tracks sound.
-function pegelRolle(teile: readonly Teil[], mix: Kurven, spb: Int16Array, bloecke: readonly Block[]): Roh[] {
+// A section marked `abfall` (the level falls by 4 dB or more against the section before) is a break: a track under its usual window there is wanted,
+// so no `pegel_zu_leise` is made for it (`abfall` holds the block numbers; the call says so in `ungeprueft` when it held something back).
+function pegelRolle(teile: readonly Teil[], mix: Kurven, spb: Int16Array, bloecke: readonly Block[], abfall: ReadonlySet<number>, zurueck: Set<number>): Roh[] {
   const aus: Roh[] = [];
   const grenze = lin(SCHWELLEN_OHR.aktivDb);
   for (const b of bloecke) {
@@ -121,6 +123,7 @@ function pegelRolle(teile: readonly Teil[], mix: Kurven, spb: Int16Array, bloeck
       const leise = lo - rel, laut = rel - hi, miss = Math.max(leise, laut);
       if (miss < SCHWELLEN_OHR.pegelAbstandDb) continue;
       const schwere: Schwere = miss >= 12 ? 3 : miss >= 6 ? 2 : 1, zuLeise = leise > laut;
+      if (zuLeise && abfall.has(b.nr)) { zurueck.add(b.nr); continue; }
       aus.push({ art: zuLeise ? 'pegel_zu_leise' : 'pegel_zu_laut', block: b.nr, spuren: bs([t]), wert: runde1(rel), schwere,
         satz: (m) => `${t.name} (${t.rolle}) sits ${m ? 'up to ' : ''}${runde1(miss)} dB ${zuLeise ? 'under' : 'over'} `
           + `the usual ${lo} to ${hi} dB against the mix `
@@ -138,7 +141,7 @@ const countCols = (a: Float64Array, spb: Int16Array, nr: number, grenze: number)
 // Mono compatibility below 150 Hz: the correlation of the low band, weighted by its level, over the columns that carry it.
 function monoTief(teile: readonly Teil[], spb: Int16Array, bloecke: readonly Block[]): Roh[] {
   const aus: Roh[] = [];
-  const grenze = lin(SCHWELLEN_OHR.stilleDb);
+  const grenze = lin(SCHWELLEN_OHR.monoBodenDb);   // a decay or a fade-out far under the track's level is not a mono problem anyone hears
   for (const t of teile) {
     if (!t.k) continue;
     for (const b of bloecke) {
@@ -158,14 +161,34 @@ function monoTief(teile: readonly Teil[], spb: Int16Array, bloecke: readonly Blo
 
 // ---- the checks that read the notes ----
 
-function groove(p: Projekt, teile: readonly Teil[], bloecke: readonly Block[]): Roh[] {
+// Wave 22 B7 (K9): a roll is a run of at least ROLL_MIN hits, each at most ROLL_LUECKE beats (under three quarters of a sixteenth) after the one before.
+// A roll sits on no fixed grid (it speeds up), so the spread around the 1/16 grid says nothing about it: its hits are left out of the groove measure.
+const ROLL_MIN = 5, ROLL_LUECKE = 0.18;
+export function ohneRoll<T extends { beat: number }>(noten: readonly T[]): { rest: T[]; roll: number } {
+  const s = [...noten].sort((a, b) => a.beat - b.beat), rest: T[] = [];
+  let roll = 0, lauf: T[] = [];
+  const schliesse = (): void => { if (lauf.length >= ROLL_MIN) roll += lauf.length; else rest.push(...lauf); lauf = []; };
+  for (const n of s) { if (lauf.length && n.beat - lauf[lauf.length - 1].beat > ROLL_LUECKE) schliesse(); lauf.push(n); }
+  schliesse();
+  return { rest, roll };
+}
+
+function groove(p: Projekt, teile: readonly Teil[], bloecke: readonly Block[], ungeprueft: string[] = []): Roh[] {
   const aus: Roh[] = [];
+  const rollen = new Map<string, { n: number; von: number; bis: number }>();
   const schlag = teile.filter((t) => t.k && t.spur?.art === 'instrument' && SCHLAG_ROLLEN.includes(t.rolle));   // only what sounds
   const kick = schlag.find((t) => t.rolle === 'kick');
-  const masse = (t: Teil, b: Block) => grooveMass(absNoten(t.spur!, b.von, b.bis), p.tempo_bpm);
+  const masse = (t: Teil, b: Block, merke = false) => {
+    const { rest, roll } = ohneRoll(absNoten(t.spur!, b.von, b.bis));
+    if (merke && roll > 0) {
+      const r = rollen.get(t.name) ?? { n: 0, von: b.nr, bis: b.nr };
+      rollen.set(t.name, { n: r.n + roll, von: Math.min(r.von, b.nr), bis: Math.max(r.bis, b.nr) });
+    }
+    return grooveMass(rest, p.tempo_bpm);
+  };
   for (const t of schlag) {
     for (const b of bloecke) {
-      const g = masse(t, b);
+      const g = masse(t, b, true);
       if (!g) continue;
       if (g.streuung_ms >= SCHWELLEN_OHR.grooveLoseMs) {
         aus.push({ art: 'groove_lose', block: b.nr, spuren: bs([t]), wert: runde1(g.streuung_ms), schwere: g.streuung_ms >= 40 ? 3 : 2,
@@ -184,6 +207,10 @@ function groove(p: Projekt, teile: readonly Teil[], bloecke: readonly Block[]): 
         }
       }
     }
+  }
+  for (const [name, r] of rollen) {
+    ungeprueft.push(`Groove: ${name}: ${r.n} hits in rolls (sections ${r.von}-${r.bis}, at most ${ROLL_LUECKE} beat apart) are not measured: `
+      + 'a roll sits on no grid, the spread is that of the other hits around their grid.');
   }
   return aus;
 }
@@ -214,10 +241,24 @@ function bogen(mix: Kurven | null, teile: readonly Teil[], spb: Int16Array, bloe
   if (mitPegel.length >= 3) {
     const ps = mitPegel.map((a) => a.pegel_db!), ns = mitPegel.map((a) => a.spuren_aktiv);
     const spreiz = Math.max(...ps) - Math.min(...ps), dichte = Math.max(...ns) - Math.min(...ns);
+    // the loudest section (the drop) against the first (intro) and the last (outro), whichever of the two it is not itself; section level of the mix
+    const intro = mitPegel[0], outro = mitPegel[mitPegel.length - 1];
+    const drop = mitPegel.reduce((a, x) => (x.pegel_db! > a.pegel_db! ? x : a));
+    const ueberIntro = drop === intro ? null : runde1(drop.pegel_db! - intro.pegel_db!);
+    const ueberOutro = drop === outro ? null : runde1(drop.pegel_db! - outro.pegel_db!);
+    const ueber = [ueberIntro, ueberOutro].filter((v): v is number => v !== null);
+    const lage = drop === intro ? 'the loudest section (the intro' : drop === outro ? 'the loudest section (the outro' : 'the loudest middle section (bars';
+    const teile = [ueberIntro !== null ? `${ueberIntro} dB over the intro` : '', ueberOutro !== null ? `${ueberOutro} dB over the outro` : ''];
+    const vgl = teile.filter(Boolean).join(' and ');
     if (spreiz < SCHWELLEN_OHR.bogenSpreizDb && dichte <= 1) {
       for (const b of bloecke) roh.push({ art: 'bogen_flach', block: b.nr, spuren: [], wert: runde1(spreiz), schwere: 2,
         satz: () => `the level moves only ${runde1(spreiz)} dB over ${mitPegel.length} sections and ${Math.max(...ns)} tracks sound throughout: `
           + 'no build, break or drop' });
+    } else if (Math.max(...ueber) < SCHWELLEN_OHR.bogenDropDb) {
+      for (const b of bloecke) roh.push({ art: 'bogen_flach', block: b.nr, spuren: [], wert: Math.max(...ueber), schwere: 2,
+        satz: () => `${lage} ${lage.endsWith('bars') ? `${drop.takt_von}-${drop.takt_bis}` : `, bars ${drop.takt_von}-${drop.takt_bis}`}) is only ${vgl} `
+          + `(section level of the mix, under ${SCHWELLEN_OHR.bogenDropDb} dB against ${ueber.length > 1 ? 'both' : 'it'}): `
+          + 'the drop does not stand out' });
     }
   }
   return { abschnitte, roh };
@@ -280,13 +321,18 @@ export function urteil(e: UrteilEingabe & { rev?: number }): UrteilAntwort {
   else ungeprueft.push('Bass masking: needs a sounding kick or drums track and a bass track (roles come from the device or the name); '
     + `found kick/drums: ${kick.length}, bass: ${bass.length}.`);
   if (mix) roh.push(...schaerfe(mix, teile, spb, bloecke));
-  if (mix) roh.push(...pegelRolle(teile, mix, spb, bloecke));
   const mono = master ? [...teile, { id: 'master', name: 'Master', rolle: 'other' as Rolle, spur: undefined, k: master }] : teile;
   roh.push(...monoTief(mono, spb, bloecke));
   for (const t of teile) if (t.spur && t.k) roh.push(...tonartClash(p, t.spur, t.rolle, bloecke, (k: Tonart) => tonartText(k)));
-  roh.push(...groove(p, teile, bloecke));
+  roh.push(...groove(p, teile, bloecke, ungeprueft));
   const { abschnitte, roh: bogenRoh } = bogen(mix, teile, spb, bloecke, tb);
+  const abfall = new Set(bloecke.filter((b) => abschnitte[b.nr]?.marke === 'abfall').map((b) => b.nr)), zurueck = new Set<number>();
+  if (mix) roh.push(...pegelRolle(teile, mix, spb, bloecke, abfall, zurueck));
   roh.push(...bogenRoh);
+  if (zurueck.size) {
+    const takte = [...zurueck].sort((x, y) => x - y).map((i) => `${abschnitte[i].takt_von}-${abschnitte[i].takt_bis}`).join(', ');
+    ungeprueft.push(`Level against the role: no "too quiet" finding in the sections marked abfall (bars ${takte}): a drop in level is wanted in a break.`);
+  }
   if (abschnitte.filter((a) => a.pegel_db !== null).length < 3) {
     ungeprueft.push('Arc over the sections: needs at least 3 sections with sound (give a longer range or takte_je_block).');
   }

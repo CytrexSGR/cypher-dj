@@ -23,6 +23,12 @@ import { PULT_ALIAS_STROEME, pultContainerPfad } from '../../../contract/pult.ts
 import { findeGraph } from '../../graphs.ts';
 import { ueberProjekt, ueberProjektText, OFFENE_DECKS } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
+import { autoAusText } from '../../auto_off_text.ts';
+
+/** The refusal text of a closed strip without a hearing check: the rule stays, the text says what Cypher can do instead. */
+const kanalZuText = (typ: string | undefined): string => 'channel is closed; opening needs a valid hearing check (Ohr). '
+  + (typ === 'maschine' ? 'A machine place plays no track, so there is nothing to hearing-check: only the human\'s hand opens its strip. ' : '')
+  + 'Cypher cannot reopen a strip it closed: keep the strip open while you work on it (change its level, do not close it), or ask the human to open it';
 
 export function merkeQuittung(this: Oberflaeche, f: Felder): void {
   if (f.quelle === 'cypher') { this.cypherQuittungen.push(f); if (this.cypherQuittungen.length > 20) this.cypherQuittungen.shift(); }
@@ -168,7 +174,7 @@ export async function regler(this: Oberflaeche, d: Record<string, unknown>, a: h
   if (form !== 's' && form !== 'linear') return this.json(a, 400, { fehler: 'form' });
   if (this.quelle() === 'cypher') {
     const st = this.stromVonZielOffen(pfad);   // the alias form first: erz/<n>/... still means stream n; a row spur/<nr>/... of a strom track too
-    if (st !== null && !leseMusterStand(this.musterOrdner(st)).autonom) return this.json(a, 409, { fehler: 'auto_aus', strom: st, text: 'AUTO is off: Andreas holds this stream' });
+    if (st !== null && !leseMusterStand(this.musterOrdner(st)).autonom) return this.json(a, 409, { fehler: 'auto_aus', strom: st, text: autoAusText(st) });
   }
   if (this.quelle() === 'cypher' && this.rampePflicht(pfad, nach, takte)) return this.json(a, 409, { fehler: 'nur_rampe', pfad, text: GRUND_TEXT.nur_rampe });
   let alias = loeseAlias(projekt, pfad, (k) => this.graphArt(k));
@@ -208,7 +214,7 @@ export async function regler(this: Oberflaeche, d: Record<string, unknown>, a: h
           const q = eintrag ? await this.warteQuittung(eintrag.id) : null;
           if (!q || ![1, 2, 3].includes(q.status)) { this.seqEntladen.delete(platz); geleert = false; }
         }
-        return this.json(a, 409, { fehler: 'kein_hoerschein', text: 'channel is closed; opening needs a valid hearing check (Ohr)',
+        return this.json(a, 409, { fehler: 'kein_hoerschein', text: kanalZuText(typ),
           urteil: letzterSchein?.urteil ?? null, gruende: letzterSchein?.gruende ?? [], ...(geleert ? { seq_geleert: true } : {}) });
       }
       hoerscheinId = schein.hs_id;

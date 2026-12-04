@@ -18,6 +18,7 @@ import { graphenOrdner } from '../../graphs.ts';
 import { TYPEN } from '../../server_kopf.ts';
 import type { Oberflaeche } from '../../server.ts';
 import { loopRecErlaubt } from '../../project/taktart_live.ts';
+import { autoAusText } from '../../auto_off_text.ts';
 
 export function loopOrdner(this: Oberflaeche): string { return this.opt.loops ?? loopOrdnerVorgabe(instanz()); }
 // Loop actions of the page server: rec and kit. Loading and starting loops is the loop deck (container core).
@@ -78,7 +79,7 @@ export function loopKit(this: Oberflaeche, d: Record<string, unknown>, a: http.S
   // Riegel für Cypher: der Zusatz-Kit rec hängt am Drums-Erzeuger (Strom 1); Stop Cypher und AUTO aus gelten auch hier
   if (this.quelle() === 'cypher') {
     if (this.kiGestoppt) return this.json(a, 409, { fehler: 'ki_gestoppt' });
-    if (!leseMusterStand(this.musterOrdner(1)).autonom) return this.json(a, 409, { fehler: 'auto_aus', strom: 1, text: 'AUTO is off for the drums instance: Andreas holds it' });
+    if (!leseMusterStand(this.musterOrdner(1)).autonom) return this.json(a, 409, { fehler: 'auto_aus', strom: 1, text: autoAusText(1) });
   }
   try {
     const r = loopZuKlang({ loopOrdner: this.loopOrdner(), kitsOrdner: this.opt.kits ?? kitsOrdnerVorgabe(),

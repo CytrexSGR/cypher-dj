@@ -83,7 +83,8 @@ When the human describes a problem in their words, start here:
 6. **Nothing stands still for more than eight bars.** A small change every 4 to 8 bars (a fill, one riff note, an open hat),
    a bigger one every 16 or 32 (a layer in or out), and one slow ride under the sections. Write variations into the
    patterns (4- and 8-bar cycles) and play a take with rides instead of only stitching scenes (`motion.md`). A drop needs
-   a break before it, and a break needs something to take away.
+   a break before it, and a break needs something to take away. In a live set `analyse_live` answers `stillstand`:
+   `still: true` after eight bars with no pattern, sound or mixer move on the streams; it does not read jam tracks.
 7. **One step, then listen.** Change one thing, let it play for a few bars, measure. You do not hear: say what you measured and
    let the human's ear decide.
 8. **The human's word is a direction for one element.** "More groove" changes the groove, not the whole track.
@@ -101,7 +102,9 @@ pattern (`strudel`) or as a clip (`proj_muster`). What you need to know:
 - **Pitched tracks:** `note("f2 ab2")` with note names, or scale degrees with `n("0 2 4").scale("F2:minor")` (0 = root, 7 =
   the octave above in a seven-tone scale, negative numbers go down). Degrees keep a pattern in key when you change the key.
 - **Drum tracks** (`kit:<name>`): `s("bd hh sd hh")` with the standard names `bd sd cp hh oh rim rd cr lt mt ht`; some kits have
-  more (the 808 kit has `perc`). The answer of a refused write lists the names the kit has; `proj_kits` lists the kits.
+  more (the 808 kit has `perc`). `proj_kits {name}` and `kits {aktion: "zeige", name}` give the sound names of one kit with the
+  number of variants of each; the answer of a refused write lists them too (`klang_unbekannt`). On a drum stream an unknown
+  name is dropped without a word, so look the names up first.
 - **Dynamics:** `.velocity("0.9 0.5")` (0..1) for accents; `.clip(0.5)` shortens notes to half their step, `.clip(1)` makes
   them touch.
 - **Periods of 1, 2, 4, 8 or 16 bars close cleanly.** Any other whole period up to 16 bars (3, 6, 12 ...) is kept but jumps where the 32-bar module wraps (the answer says `naht: true`); a pattern with no period up to 16 bars is cut at 16 bars.
@@ -115,9 +118,9 @@ pattern (`strudel`) or as a clip (`proj_muster`). What you need to know:
   also `chop`): the answer lists them in `ohne_ziel` with the reason `kein_kit_parameter`. They play on a drum stream (`strudel`).
   Tempo (`setcps`, `cpm`) is never played: the tempo is the project's.
 - **`.add("<0 3>")` with a plain string is skipped on every path** (live stream, jam track, clip): the Strudel core only adds
-  a number pattern to a control pattern such as `n(...)` or `note(...)`. Write `.add(n("<0 3>"))` before `.scale`. Nothing
-  says so on a stream or a jam write: you only see it as `periode_takte` 1 and one fixed note. `proj_muster` shows the
-  warning "Can't do arithmetic on control pattern" in `muster[].hinweise`.
+  a number pattern to a control pattern such as `n(...)` or `note(...)`. Write `.add(n("<0 3>"))` before `.scale`. The
+  write says so in `hinweise` (a stream write, a jam write, and `proj_muster` as `muster[].hinweise`): read the list after
+  every write; without it the only sign is `periode_takte` 1 and one fixed note.
 - **The whole dialect** (what works, what is deaf, sounds, fields, ten patterns, the common mistakes): skill `djk-live`,
   `references/strudel.md`.
 

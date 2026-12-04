@@ -3,7 +3,7 @@ import path from 'node:path';
 import { PRESET_ID } from '../ui/presets/preset_id.ts';
 import { akkordBei, tonartBei } from '../ui/inhalt/leser.ts';
 import {
-  FEHL_STATUS, type Json, http, FRIST_VORGABE_MS, fristVon, FRIST_GRUND, zahl, deck, ab, raster, SUCHE, isObj, definiert, PRESET_ZIEL, type Werkzeug,
+  FEHL_STATUS, type Json, http, FRIST_VORGABE_MS, fristVon, FRIST_GRUND, FLUECHTIG_SATZ, zahl, deck, ab, raster, SUCHE, isObj, definiert, PRESET_ZIEL, type Werkzeug,
   fehlerAntwort, mitRev,
 } from './hand_core.ts';
 
@@ -88,7 +88,9 @@ export const WERKZEUGE_PROJ_CLIPS: Werkzeug[] = [
     lauf: (p) => projNoten(p) },
   // Automation Slice 1/2 (ADR 032): read the points of a lane; changing goes through proj_aendern (auto_neu, auto_punkte, auto_loeschen, auto_aendern)
   { name: 'proj_auto', description: 'Read the automation lines (lanes) of the open project. Give lane_id (from proj_lage lanes, e.g. a1) for one lane '
-    + 'or spur_id for all lanes of one track (also a group, a return or "master": their insert and rack lanes). Answers {lane_id, spur_id, ziel, gesperrt? (true only when the lane is locked), punkte_zahl (all points of the lane), punkte_gezeigt, '
+    + 'or spur_id for all lanes of one track (also a group, a return or "master": their insert and rack lanes; strang_id is the same field under the name proj_aendern auto_neu uses for those strips). '
+    + 'With none of lane_id, spur_id, strang_id, clip_id, mod_id it lists EVERY lane of the project, without points: {lanes_zahl, lanes: [{lane_id, spur_id (the strip that owns it: track, group, return or master), ziel, punkte_zahl, gesperrt?}]}; '
+    + 'proj_aendern auto_neu answers the ids it made as lanes_neu: [{index, lane_id, spur_id, ziel}]. Answers {lane_id, spur_id, ziel, gesperrt? (true only when the lane is locked), punkte_zahl (all points of the lane), punkte_gezeigt, '
     + 'punkte: [{beat (project beat), wert, form (linear | s | sprung: the segment INTO this point)}], '
     + 'weiter_ab_beat? (more points after the shown ones), bei?: {beat, wert}}; with spur_id: {spur_id, lanes: [...]}. '
     + 'ziel and the unit of wert: fader (dB, -200..6, -200 = off), pan (-1..1), mute and solo (0 or 1, always jumps), '
@@ -110,13 +112,14 @@ export const WERKZEUGE_PROJ_CLIPS: Werkzeug[] = [
       lane_id: { type: 'string', description: 'lane id from proj_lage, e.g. a1' },
       mod_id: { type: 'string', description: 'modulator id from proj_lage modulatoren, e.g. m1: read its live offsets (alone)' },
       spur_id: { type: 'string', description: 'track id: all lanes of that track (instead of lane_id)' },
+      strang_id: { type: 'string', description: 'like spur_id, for any strip: a track, a group id, a return id or master (not together with spur_id)' },
       clip_id: { type: 'string', description: 'clip id from proj_lage: read the clip envelopes (instead of lane_id or spur_id); then the beats below are CLIP beats' },
       ziel: { type: 'string', description: 'with clip_id: the envelope target to read (gain | transpose | spur_fader | spur_pan | geraet.lautstaerke | geraet.cutoff | geraet.resonanz | geraet.env_mod | geraet.k1..geraet.k64); without it every envelope of the clip' },
       von_beat: zahl('first beat of the point list (project beat for a lane, clip beat for a clip envelope)', {}),
       bis_beat: zahl('last beat of the point list (project beat for a lane, clip beat for a clip envelope)', {}),
       bei_beat: zahl('beat at which to read the lane value (project beat; clip beat for a clip envelope), in the unit of the lane target', {}),
       punkte_max: { type: 'integer', minimum: 1, maximum: 8192, description: 'at most this many points in the list (default 200)' } } },
-    lauf: (p) => http('GET', `/proj/auto?${['lane_id', 'mod_id', 'spur_id', 'clip_id', 'ziel', 'von_beat', 'bis_beat', 'bei_beat', 'punkte_max'].filter((k) => p[k] !== undefined)
+    lauf: (p) => http('GET', `/proj/auto?${['lane_id', 'mod_id', 'spur_id', 'strang_id', 'clip_id', 'ziel', 'von_beat', 'bis_beat', 'bei_beat', 'punkte_max'].filter((k) => p[k] !== undefined)
       .map((k) => `${k}=${encodeURIComponent(String(p[k]))}`).join('&')}`) },
   // Automation Slice 3 (ADR 032, D9): Cypher may only re-enable overridden lanes; the override route (/proj/auto/uebersteuern) is Andreas' hand and is never called here
   { name: 'proj_auto_zustand', description: 'Give overridden automation lanes back (re-enable). A lane is overridden (uebersteuert: true in proj_lage) when Andreas grabbed its field (fader, pan, mute or solo of a track) on the page or the controller; '
@@ -182,7 +185,7 @@ export const WERKZEUGE_PROJ_CLIPS: Werkzeug[] = [
     + 'If the project was changed or closed meanwhile, the run is cancelled and the answer is unbekannt (the result is not visible here: check proj_lage); '
     + 'a failed status query also answers unbekannt with detail. Only one run at a time (stems_laeuft). Refused on a track of Andreas (nur_andreas_spur), with Stop Cypher (ki_gestoppt), with a looped clip (stems_loop), with more or less than '
     + 'one audio clip in the range (mehrere_clips), when six free tracks are missing (zu_viele_spuren), before the core has reported (kein_kernstand), '
-    + 'with a range over 600 s of source (stems_zu_gross). Runs on the GPU only, geraet cpu is refused with stems_nur_gpu (BS-RoFormer, about 45 s per 8-minute track, about 3 GB video memory); without a free GPU it is refused (keine_gpu, gpu_belegt).',
+    + 'with a range over 600 s of source (stems_zu_gross). Runs on the GPU only, geraet cpu is refused with stems_nur_gpu (BS-RoFormer, about 45 s per 8-minute track, about 3 GB video memory); without a free GPU it is refused (keine_gpu, gpu_belegt).' + FLUECHTIG_SATZ,
     inputSchema: { type: 'object', properties: {
       clip_id: { type: 'string', description: 'audio clip id from proj_lage, e.g. c3 (or spur_id)' },
       spur_id: { type: 'string', description: 'track id; exactly one audio clip must lie in the range' },

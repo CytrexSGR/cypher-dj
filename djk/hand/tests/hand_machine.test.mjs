@@ -297,3 +297,12 @@ test('neu passes spuren', async (t) => {
   assert.ok(!r.isError, JSON.stringify(r.content));
   assert.deepEqual(gesehen.at(-1), { methode: 'POST', pfad: '/maschine/neu', quelle: 'cypher', koerper: { platz: 2, typ: 'frei', spuren } });
 });
+
+test('C5 neu answers a short receipt (place, typ, tracks by machine position), not the whole project', async (t) => {
+  const projekt = { spuren: [{ nr: 12, id: 's2', name: 'M1.2', ausgang: { id: 'g1' } }, { nr: 11, id: 's1', name: 'M1.1', ausgang: { id: 'g1' } }, { nr: 3, id: 'x', name: 'Bass', ausgang: { id: 'g0' } }] };
+  const { c } = await aufbau(t, (m, u) => (u === '/maschine/neu' ? [200, { ok: true, rev: 5, gruppe_id: 'g1', projekt, kanal_ausgelassen: ['delay'] }] : null));
+  const r = await c.callTool({ name: 'maschine', arguments: { aktion: 'neu', platz: 1, typ: 'takt16' } });
+  assert.ok(!r.isError, JSON.stringify(r.content));
+  assert.deepEqual(JSON.parse(r.content[0].text), { ok: true, platz: 1, typ: 'takt16', rev: 5, gruppe_id: 'g1',
+    spuren: [{ nr: 1, spur_id: 's1', name: 'M1.1' }, { nr: 2, spur_id: 's2', name: 'M1.2' }], kanal_ausgelassen: ['delay'] });
+});

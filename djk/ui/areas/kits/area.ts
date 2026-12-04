@@ -1,6 +1,6 @@
 // The kit routes of the page server (browser plan 5).
 //   GET  /kits                              { kits: [{ name, pads, quelle }] }                       open
-//   GET  /kits/klaenge?name=                 { name, klaenge: [{ note, name, tasten? }] } the sounds of a kit; 404 kit_unbekannt            open
+//   GET  /kits/klaenge?name=[&quelle=projekt] { name, klaenge: [{ note, name, tasten? }], namen: [{ name, varianten, sekunden: [..] }] } the sounds of a kit; 404 kit_unbekannt   open
 //   GET  /kits/export?name=[&quelle=projekt] the kit as a zip download                              owner, loopback Host
 //   POST /kits/import?name=                  raw zip body (x-djk-roh: 1) -> { ok, name, umbenannt? }  owner
 //   POST /kits/umbenennen {name, neu, quelle?} · /kits/kopie {name, neu?, quelle?} · /kits/loeschen {name, trotzdem?, quelle?} -> { ok, name }   page
@@ -31,7 +31,8 @@ import { bearbeitePad } from '../../project/kit_pad.ts';
 import { stelleKlangEin } from '../../project/kit_sound.ts';
 import { stimmeKit } from '../../project/kit_voices.ts';
 import { legeKitAusDateien, legeKitAusOrdner, type AusOrdnerOpt } from '../../sampler/kit_ordner.ts';
-import { kitKlaenge } from '../proj/kits.ts';
+import { kitKlaenge, klangNamenVon } from '../proj/kits.ts';
+import { kitsOrdnerVorgabe } from '../../paths.ts';
 import { kitSchreibGrund } from '../../sampler/bk_schutz.ts';
 
 export interface KitsBereichOptionen {
@@ -214,12 +215,23 @@ export function kitsBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt: Ki
   };
 
   // The sounds of a kit as Strudel names them ("bd:36"); the page offers them as chips in the large Strudel view.
+  const klaengeAus = (ordner: string): { note: number; name: string }[] | null => {
+    const n = klangNamenVon(ordner);
+    if (n === null) return null;
+    try {
+      const j = JSON.parse(fs.readFileSync(path.join(ordner, 'kit.json'), 'utf8')) as { klaenge: { note?: unknown; name?: unknown }[] };
+      return j.klaenge.filter((k) => Number.isInteger(k.note) && typeof k.name === 'string').map((k) => ({ note: k.note as number, name: k.name as string }));
+    } catch { return null; }
+  };
   const klaenge: Route['handler'] = (q, a, url) => {
     try {
       const name = url.searchParams.get('name') ?? '';
-      const k = kitKlaenge(name);
+      const projekt = url.searchParams.get('quelle') === 'projekt';
+      const po = projektOrdner();
+      const ordner = projekt ? (po !== null && KIT_NAME.test(name) ? path.join(po, 'kits', name) : null) : path.join(kitsOrdnerVorgabe(), name);
+      const k = projekt ? (ordner === null ? null : klaengeAus(ordner)) : kitKlaenge(name);
       if (k === null) throw new KitFehler(404, 'kit_unbekannt');
-      json(a, 200, { name, klaenge: k });
+      json(a, 200, { name, klaenge: k, namen: klangNamenVon(ordner as string) ?? [] });
     } catch (e) { unerwartet(q, a, e); }
   };
 

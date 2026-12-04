@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { json } from '../../http/transport.ts';
 import { ImportFehler, erlaubteWurzeln, istOrdner, loeseAuf } from '../../importe.ts';
-import { instanz, renderProgramm } from '../../paths.ts';
+import { instanz, mitFluechtig, renderProgramm } from '../../paths.ts';
 import { alleInserts, wirtSlots, type Freeze, type Projekt } from '../../project/model.ts';
 import { brauchtFreeze } from '../../project/freeze.ts';
 import { reglerAusProjekt, rendere, schluesselPlan, schluesselReturns, type Abgriff, type RenderAntwort } from '../../project/render.ts';
@@ -131,7 +131,7 @@ export async function exportiere(ag: Ausgabe, d: Record<string, unknown>): Promi
     const lautheit = await messeLautheit(ziel, ag.opt.ffmpeg, undefined, { abbruch: ag.zu.signal });
     const antwort: ExportAntwort = { datei: ziel, frames: r.frames, spitze_db: r.spitze_db, regler_quelle: r.regler_quelle, abgriff,
       ueber_decke: r.ueber_decke ?? false, limiter_db_max: r.limiter_db_max ?? 0,
-      ...(hatDjSchluessel(p) ? { dj_schluessel: true as const } : {}), ...lautheit };
+      ...(hatDjSchluessel(p) ? { dj_schluessel: true as const } : {}), ...mitFluechtig(ziel), ...lautheit };
     if (abgaben) antwort.abgaben = await schreibeAbgaben(ag, ziel, abgaben, ohneMeta ? () => ({}) : (a) => abgabeTags(p, a.format));
     if (lautZiel) pruefeAntwortZiel(antwort, lautZiel);
     ag.ctx.log({ typ: 'proj_export', slug: jetzt.slug, nr: w.nr, von_beat: von, bis_beat: bis, ...antwort });
@@ -223,7 +223,7 @@ async function exportiereEchtzeit(ag: Ausgabe, von: number, bis: number, gewaehl
     // and the limiter reduction is not known
     const antwort: ExportAntwort = { datei: ziel, frames: wav.frames, spitze_db: spitze, regler_quelle: 'kern', abgriff: 'produktion',
       ueber_decke: ueberDecke(spitze, (ag.opt.limiterDbtp ?? limiterDbtpVonKonfig)()),
-      ...(hatDjSchluessel(p0) ? { dj_schluessel: true as const } : {}), echtzeit: true, dauer_s: dauerS, ...lautheit };
+      ...(hatDjSchluessel(p0) ? { dj_schluessel: true as const } : {}), echtzeit: true, dauer_s: dauerS, ...mitFluechtig(ziel), ...lautheit };
     return antwort;
   } finally {
     if (sicht) await liveNeu(ag, sicht);
@@ -443,7 +443,7 @@ export async function exportiereSpuren(ag: Ausgabe, d: Record<string, unknown>):
       ag.ctx.log({ typ: 'proj_export_spuren', slug: jetzt.slug, nr: w.nr, von_beat: von, bis_beat: bis, ordner: ziel, dateien: dateien.length });
       fertig = true;
       nachExportLauf(ag, ziel, gewaehlt !== null);
-      return { ordner: ziel, von_beat: von, bis_beat: bis, dateien, ...(abgabe ? { abgabe } : {}) };
+      return { ordner: ziel, von_beat: von, bis_beat: bis, dateien, ...(abgabe ? { abgabe } : {}), ...mitFluechtig(ziel) };
     } finally {
       ag.renderAbbruch = null;
       fs.rmSync(w.datei, { force: true });                             // die Export-Wiedergabe verdrängt sonst die geladene (BEHALTE 5)

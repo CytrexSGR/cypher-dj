@@ -104,17 +104,22 @@ function korr(a: readonly number[], b: readonly number[]): number {
 }
 
 // Krumhansl profile correlation of the chroma with the given key, clamped to 0..1 (0.8 is a clean fit, below 0.5 the key does not show).
-export function tonartPasst(chr: readonly number[], tonart: string): { name: string; passt: number; staerkste: string[] } | null {
+// Wave 22 B7 (K3): a chroma whose strongest class holds less than FLACH_ANTEIL of the energy (twelve equal classes hold 0.083, a clean key about 0.14 and
+// more) is nearly flat: kick, bass and noise, too little pitched material to judge a key from. `staerkste_anteil` says it, `schwach_belegt: true` marks it.
+export const FLACH_ANTEIL = 0.10;
+export function tonartPasst(chr: readonly number[], tonart: string): { name: string; passt: number; staerkste: string[]; staerkste_anteil: number; schwach_belegt?: true } | null {
   const k = parseTonart(tonart);
   if (!k) return null;
   const profil = k.moll ? KS_MOLL : KS_DUR;
   const dreh = Array.from({ length: 12 }, (_, i) => profil[(((i - k.tonika) % 12) + 12) % 12]);
   const r = korr(chr, dreh);
   const staerkste = chr.map((v, i) => ({ v, i })).sort((a, b) => b.v - a.v).slice(0, 3).map((x) => KLASSEN[x.i]);
-  return { name: KLASSEN[k.tonika] + (k.moll ? 'm' : ''), passt: Math.max(0, Math.min(1, r)), staerkste };
+  const spitze = Math.max(0, ...chr), summe = chr.reduce((a, b) => a + b, 0);
+  const flach = summe > 0 && spitze < FLACH_ANTEIL;
+  return { name: KLASSEN[k.tonika] + (k.moll ? 'm' : ''), passt: Math.max(0, Math.min(1, r)), staerkste, staerkste_anteil: Math.round(spitze * 100) / 100, ...(flach ? { schwach_belegt: true as const } : {}) };
 }
 
-export interface UrteilEin { peak_db: number | null; regionen: Partial<Record<Region, number | null>>; tonart?: { name: string; passt: number } | null; ziel?: string }
+export interface UrteilEin { peak_db: number | null; regionen: Partial<Record<Region, number | null>>; tonart?: { name: string; passt: number; staerkste_anteil?: number; schwach_belegt?: boolean } | null; ziel?: string }
 
 // One line: hot peak, regions off by more than 3 dB (with sign; the presence region 4 dB or more over the target is called sharp), key match below 0.5; else ok.
 export function urteil(e: UrteilEin): string {
@@ -124,7 +129,11 @@ export function urteil(e: UrteilEin): string {
     const d = e.regionen[r];
     if (d !== null && d !== undefined && Math.abs(d) > 3) teile.push(`${r === 'praesenz' && d >= SCHARF_DB ? 'sharp: ' : ''}${r} ${d > 0 ? 'over' : 'under'} by ${Math.abs(d).toFixed(1)} dB`);
   }
-  if (e.tonart && e.tonart.passt < 0.5) teile.push(`key ${e.tonart.name} does not show (${e.tonart.passt.toFixed(2)})`);
+  if (e.tonart && e.tonart.passt < 0.5) {
+    // K3: on kick-heavy material the chroma is flat; then the low match is no clash, it is a reading from too little pitched material
+    if (e.tonart.schwach_belegt) teile.push(`key ${e.tonart.name} not judged (${e.tonart.passt.toFixed(2)}): too little pitched material in the chroma (strongest class ${(e.tonart.staerkste_anteil ?? 0).toFixed(2)}), check the notes with proj_noten`);
+    else teile.push(`key ${e.tonart.name} does not show (${e.tonart.passt.toFixed(2)})`);
+  }
   const bezug = e.ziel ? ` (target ${e.ziel}, rough)` : '';
   return teile.length > 0 ? teile.join('; ') + bezug : 'ok' + bezug;
 }
@@ -172,6 +181,38 @@ export function urteilStrom(takte: readonly TaktEin[], ziel_db: number, rolle: R
     urteil = `sharp in ${scharfe.length} of ${takte.length} bars (worst bar ${schlimmste.t.takt}, +${eine(schlimmste.t.praesenz_rel_db - ziel_db)} dB)`;
   }
   return { urteil, takte: zeilen.map(({ t, u }) => ({ takt: t.takt, urteil: u.urteil, scharf_db: rund(t.praesenz_rel_db - ziel_db), einsaetze: t.einsaetze, rms_db: t.rms_db })) };
+}
+
+// ---- Low end of two streams side by side (the six band ring values of /ohr/takte) ----
+export const BAND_NAMEN = ['sub', 'tief', 'tiefmitte', 'mitte', 'praesenz', 'hoch'] as const;
+export const TIEF_GLEICH_DB = 1.5;       // sub band difference under this: neither stream leads
+
+// Mean level per band over the bars that are not silent (power mean, dB); null when no bar sounds.
+function bandMittel(takte: readonly TaktEin[]): number[] | null {
+  const laut = takte.filter((t) => t.rms_db > STILL_RMS_DB && t.baender_db.length === BAND_NAMEN.length);
+  if (laut.length === 0) return null;
+  return BAND_NAMEN.map((_, b) => 10 * Math.log10(laut.reduce((s, t) => s + 10 ** (t.baender_db[b] / 10), 0) / laut.length));
+}
+
+// Which of two streams leads in the low end. The ring has six bands (sub 30-90, tief 90-250, ...), none ends at 120 Hz: the sub band is the one that lies
+// wholly below 120 Hz and decides; the tief band (it starts at 90 Hz) is in the difference but not in the verdict.
+export function tiefVergleich(a: { name: string; takte: readonly TaktEin[] }, b: { name: string; takte: readonly TaktEin[] }): {
+  a: string; b: string; baender_db: Record<string, Record<string, number> | null>; differenz_db: Record<string, number> | null; fuehrt_unter_120_hz: string; zeile: string;
+} {
+  const ma = bandMittel(a.takte), mb = bandMittel(b.takte);
+  const tabelle = (m: number[] | null): Record<string, number> | null => (m === null ? null : Object.fromEntries(BAND_NAMEN.map((n, i) => [n, rund(m[i])])));
+  const kopf = { a: a.name, b: b.name, baender_db: { [a.name]: tabelle(ma), [b.name]: tabelle(mb) } };
+  if (ma === null || mb === null) {
+    const still = [ma === null ? a.name : null, mb === null ? b.name : null].filter((x) => x !== null).join(' and ');
+    return { ...kopf, differenz_db: null, fuehrt_unter_120_hz: 'keiner', zeile: `${still} is silent in the bars looked at: no comparison` };
+  }
+  const diff = Object.fromEntries(BAND_NAMEN.map((n, i) => [n, rund(ma[i] - mb[i])]));
+  const d = ma[0] - mb[0];
+  const fuehrt = Math.abs(d) < TIEF_GLEICH_DB ? 'gleich' : d > 0 ? a.name : b.name;
+  const zeile = fuehrt === 'gleich'
+    ? `neither stream leads below 120 Hz: the sub band (30-90 Hz) differs by ${eine(Math.abs(d))} dB, under ${TIEF_GLEICH_DB} dB`
+    : `${fuehrt} leads below 120 Hz by ${eine(Math.abs(d))} dB in the sub band (30-90 Hz); tief band (90-250 Hz): ${a.name} ${diff.tief >= 0 ? '+' : ''}${eine(diff.tief)} dB against ${b.name}`;
+  return { ...kopf, differenz_db: diff, fuehrt_unter_120_hz: fuehrt, zeile };
 }
 
 // ---- Key clash from the PLANNED notes (the pattern text of a stream), not from audio: the ring has six bands, too coarse for a pitch ----

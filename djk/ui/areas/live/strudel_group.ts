@@ -14,6 +14,7 @@ import { autonomAn, leseMusterStand, leseVersatz } from '../../../generator/src/
 import { legeGruppeAb, stellWiederHer, GRUPPE_MUSTER } from '../../../generator/src/group_storage.mjs';
 import { musterSatz } from './pattern_satz.ts';
 import { beatJetzt, grenzeBeats, landeBeat, auswerten } from './strudel_group_bar.ts';
+import { autoAusText } from '../../auto_off_text.ts';
 
 const PRUEFEN = path.join(REPO, 'djk', 'generator', 'pattern_pruefen.mjs');
 const POLL_MS = 25;
@@ -25,7 +26,7 @@ const liesJson = (datei: string): any => { try { return JSON.parse(fs.readFileSy
 const schlafe = (ms: number) => new Promise<void>((f) => setTimeout(f, ms));
 
 // One spawn of the check child: refusal -> {fehler, strom}; success -> compile ms per stream.
-function pruefeAlle(this: Oberflaeche, liste: Eintrag[]): Promise<{ ms: Record<number, number> } | Abweisung> {
+function pruefeAlle(this: Oberflaeche, liste: Eintrag[]): Promise<{ ms: Record<number, number>; hinweise: Record<number, string[]> } | Abweisung> {
   const strudel = path.dirname(strudelPakete());
   const limit = strudelZeitlimitMs() * liste.length;
   return new Promise((fertig) => {
@@ -55,7 +56,7 @@ function pruefeAlle(this: Oberflaeche, liste: Eintrag[]): Promise<{ ms: Record<n
       }
       let j: any = null;
       try { j = code === 0 ? JSON.parse(aus.trim().split('\n').pop() ?? '') : null; } catch { /* below */ }
-      if (j?.ok === true && j.ms) return fertig({ ms: j.ms });
+      if (j?.ok === true && j.ms) return fertig({ ms: j.ms, hinweise: j.hinweise && typeof j.hinweise === 'object' ? j.hinweise : {} });
       const zeilen = fehler.split('\n').map((z) => z.trim()).filter((z) => z && !/^Node\.js v/.test(z));
       const grund = zeilen.find((z) => /Error|ERR_|muster_pruefen:/.test(z)) ?? zeilen.pop() ?? `rc ${code}`;
       fertig({ code: 400, j: { fehler: `Line 1: check failed (${grund.slice(0, 200)})` } });
@@ -92,7 +93,7 @@ function vorpruefung(this: Oberflaeche, d: Record<string, unknown>): { liste: Ei
   }
   if (von === 'cypher') {
     const aus = liste.find((x) => !autonomAn(this.musterOrdner(x.strom)));
-    if (aus) return { code: 409, j: { fehler: 'auto_aus', strom: aus.strom, text: 'AUTO is off: Andreas holds the pattern' } };
+    if (aus) return { code: 409, j: { fehler: 'auto_aus', strom: aus.strom, text: autoAusText(aus.strom) } };
   }
   if (!this.kern.uhr) return { code: 409, j: { fehler: 'keine_uhr', text: 'no clock from the core yet: no bar can be picked' } };
   return { liste, von };
@@ -123,7 +124,7 @@ async function strudelGruppeLauf(this: Oberflaeche, d: Record<string, unknown>):
     // AUTO asked again right before writing (AUTO can go off while the check ran)
     if (von === 'cypher') {
       const aus = liste.find((x) => !autonomAn(this.musterOrdner(x.strom)));
-      if (aus) return { code: 409, j: { fehler: 'auto_aus', strom: aus.strom, text: 'AUTO is off: Andreas holds the pattern' } };
+      if (aus) return { code: 409, j: { fehler: 'auto_aus', strom: aus.strom, text: autoAusText(aus.strom) } };
     }
     for (const x of liste) {   // the strom tracks first: creating one takes time that must not eat the bound
       try { await this.sorgeFuerStromSpur(x.strom, von); } catch (e) {
@@ -180,7 +181,7 @@ async function strudelGruppeLauf(this: Oberflaeche, d: Record<string, unknown>):
     });
   }
   const stroeme = liste.map((x) => ausgang[x.strom] === 'gelandet'
-    ? { strom: x.strom, nr: staende[x.strom]?.nr, ab_beat: staende[x.strom]?.ab_beat }
+    ? { strom: x.strom, nr: staende[x.strom]?.nr, ab_beat: staende[x.strom]?.ab_beat, hinweise: pr.hinweise[x.strom] ?? [] }
     : { strom: x.strom, verpasst: ausgang[x.strom] === 'verpasst' ? 'verpasst' : 'keine_antwort' });
   this.opt.log?.({ typ: 'muster_gruppe', gruppe, stroeme: liste.map((x) => x.strom), ab_beat: ab, verpasst: schlecht.map((x) => x.strom) });
   return { code: 200, j: { ok: true, gruppe, ab_beat: ab, takt: ab / proTakt + 1, stroeme } };

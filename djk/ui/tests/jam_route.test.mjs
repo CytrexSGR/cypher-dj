@@ -64,6 +64,18 @@ test('stopped: a pattern applies at once', async (t) => {
   assert.deepEqual([s.quelle, s.code, s.autor, s.bezeichnung, s.ruht, s.ausstehend], ['strudel', 'note("c2*4")', 'andreas', 'kick', false, undefined]);
 });
 
+test('C7 the jam write carries the Strudel warnings in hinweise (also the second time: a warning is not lost to the logger debounce); a clean pattern has none', async (t) => {
+  const e = await modul(t);
+  const code = 'n("0 2").add("<0 3>").scale("C3:major")';
+  for (let i = 0; i < 2; i++) {
+    const r = await ruf(e.url, 'POST', '/proj/jam/muster', { spur_id: e.leer, code, ueberschreiben: true });
+    assert.equal(r.code, 200, JSON.stringify(r.j));
+    assert.ok(Array.isArray(r.j.hinweise) && r.j.hinweise.some((h) => /arithmetic on control pattern/.test(h)), `${i}: ${JSON.stringify(r.j.hinweise)}`);
+  }
+  const sauber = await ruf(e.url, 'POST', '/proj/jam/muster', { spur_id: e.leer, code: 'note("c2*4")', ueberschreiben: true });
+  assert.deepEqual(sauber.j.hinweise, []);
+});
+
 test('playing: the pattern waits for its bar, one /k/arr/laden_ab, events ausstehend then geschaltet', async (t) => {
   const e = await modul(t);
   await spielt(e.url);

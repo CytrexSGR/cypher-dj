@@ -79,7 +79,7 @@ test('the schema and the description', async (t) => {
   const { c } = await verbinde(t);
   const x = (await c.listTools()).tools.find((y) => y.name === 'proj_analyse');
   assert.ok(x, 'proj_analyse is listed');
-  assert.deepEqual(Object.keys(x.inputSchema.properties).sort(), ['alle_paare', 'bis_beat', 'fein', 'quelle', 'takte_je_block', 'urteil', 'vergleich', 'von_beat']);
+  assert.deepEqual(Object.keys(x.inputSchema.properties).sort(), ['alle_paare', 'bis_beat', 'fein', 'ohne_master', 'quelle', 'takte_je_block', 'urteil', 'vergleich', 'von_beat']);
   assert.equal(x.inputSchema.required, undefined, 'quelle is checked in the tool: alle_paare and urteil need none');
   assert.equal(x.inputSchema.properties.alle_paare.type, 'boolean');
   for (const wort of ['alle_paare', 'maskierung', 'vorschlag', 'befehle', 'proj_aendern', 'begrenzt']) assert.ok(x.description.includes(wort), `the description names ${wort}`);
@@ -134,7 +134,7 @@ test('analyse_live: GET /analyse/live, the spectrum is reduced to 30 bands by th
 
 test('analyse_live: fein keeps the 120 bands, leer passes through, a refusal is a tool error', async (t) => {
   let n = 0;
-  const { c } = await verbinde(t, (m, u) => (u === '/analyse/pegel' ? [200, { leer: true }] : n++ === 0 ? [200, LIVE(Array.from({ length: 120 }, (_, i) => -i))]
+  const { c } = await verbinde(t, (m, u) => (u === '/analyse/pegel' ? [200, { leer: true }] : u === '/bewegung' ? [404, { fehler: 'x' }] : n++ === 0 ? [200, LIVE(Array.from({ length: 120 }, (_, i) => -i))]
     : n === 2 ? [200, { leer: true, grund: 'engine not running' }] : [503, { fehler: 'kern_aus', text: 'no core' }]));
   const a = antwort(await live(c, { fein: true }));
   assert.equal(a.spektrum.hz.length, 120);
@@ -163,11 +163,21 @@ test('analyse_live: master meter in the answer without vektor; reset posts and d
   assert.equal(a.master.lufs_i, -11.2);
   assert.equal(a.master.luecke_s, 0.5);
   assert.equal('vektor' in a, false);
-  assert.deepEqual(gesehen.map((g) => g.methode + ' ' + g.pfad), ['GET /analyse/pegel', 'GET /analyse/live']);
+  assert.deepEqual(gesehen.map((g) => g.methode + ' ' + g.pfad), ['GET /analyse/pegel', 'GET /analyse/live', 'GET /bewegung']);
   gesehen.length = 0;
   const b = antwort(await live(c, { reset: true }));
   assert.equal(b.master.lufs_i, -11.2);
-  assert.deepEqual(gesehen.map((g) => g.methode + ' ' + g.pfad), ['POST /analyse/pegel/reset', 'GET /analyse/live']);
+  assert.deepEqual(gesehen.map((g) => g.methode + ' ' + g.pfad), ['POST /analyse/pegel/reset', 'GET /analyse/live', 'GET /bewegung']);
+});
+
+test('analyse_live: stillstand from GET /bewegung, null when the route fails', async (t) => {
+  const stroeme = [{ kanal: 'erz/1', seit_takten: 12, quelle: 'muster' }, { kanal: 'erz/2', seit_takten: 0, quelle: 'klang' }];
+  const mischer = { seit_takten: 9, quelle: 'seit_start' };
+  const still = { still: true, still_seit_takten: 9, zeile: 'Nothing changed for 9 bars', stroeme, mischer, bpm: 128 };
+  const { c } = await verbinde(t, (m, u) => (u === '/bewegung' ? [200, still] : u.startsWith('/analyse/pegel') ? [200, { leer: true }] : [200, LIVE(Array.from({ length: 120 }, () => -30))]));
+  assert.deepEqual(antwort(await live(c)).stillstand, { still: true, still_seit_takten: 9, zeile: 'Nothing changed for 9 bars', stroeme, mischer });
+  const { c: c2 } = await verbinde(t, (m, u) => (u === '/bewegung' ? [404, { fehler: 'x' }] : u.startsWith('/analyse/pegel') ? [200, { leer: true }] : [200, LIVE(Array.from({ length: 120 }, () => -30))]));
+  assert.equal(antwort(await live(c2)).stillstand, null);
 });
 
 test('analyse_referenz: every action sends the right method, path and body', async (t) => {

@@ -156,6 +156,7 @@
    "decks",
    "fx",
    "fx_routing",
+   "fx_zuweisung",
    "kanal_limiter",
    "ki",
    "plaetze",
@@ -208,6 +209,11 @@
     null
    ],
    "fx_routing": "post_fader",
+   "fx_zuweisung": [
+    [],
+    [],
+    []
+   ],
    "plaetze": null,
    "container": [
     {
@@ -540,6 +546,7 @@
    "decks",
    "fx",
    "fx_routing",
+   "fx_zuweisung",
    "kanal_limiter",
    "ki",
    "plaetze",
@@ -592,6 +599,11 @@
     null
    ],
    "fx_routing": "post_fader",
+   "fx_zuweisung": [
+    [],
+    [],
+    []
+   ],
    "plaetze": null,
    "container": [
     {

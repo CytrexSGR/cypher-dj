@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { praesenzZiel, urteilTakt, urteilStrom, notenAusText, tonklang, urteil, SCHARF_DB, SCHARF_SPITZE_DB } from '../mischung.ts';
+import { tiefVergleich, praesenzZiel, urteilTakt, urteilStrom, notenAusText, tonklang, urteil, SCHARF_DB, SCHARF_SPITZE_DB } from '../mischung.ts';
 import { ZWOELFTEL_HZ } from '../../ui/project/sound_contract.ts';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -238,4 +238,50 @@ test('mischung je_takt: the master check also gives one line per bar of the obse
   assert.doesNotMatch(j.takte_je[0].urteil, /sharp/);
   assert.match(j.takte_je[1].urteil, /sharp: praesenz over by/);
   assert.equal(j.takte_je[1].scharf, true);
+});
+
+test('tiefVergleich: the stream with more level in the sub band (30-90 Hz) leads below 120 Hz, the difference is per band in dB, silent bars do not count', () => {
+  const kick = [1, 2, 3].map((n) => takt({ takt: n, baender_db: [-20, -24, -30, -40, -50, -60] }));
+  const bass = [1, 2, 3].map((n) => takt({ takt: n, baender_db: [-14, -26, -45, -60, -70, -80] }));
+  const v = tiefVergleich({ name: 'erz/5', takte: kick }, { name: 'erz/6', takte: bass });
+  assert.deepEqual(Object.keys(v.differenz_db), ['sub', 'tief', 'tiefmitte', 'mitte', 'praesenz', 'hoch']);
+  assert.equal(v.differenz_db.sub, -6);      // erz/5 minus erz/6
+  assert.equal(v.differenz_db.tief, 2);
+  assert.equal(v.fuehrt_unter_120_hz, 'erz/6');
+  assert.match(v.zeile, /erz\/6 leads below 120 Hz by 6\.0 dB/);
+  assert.match(v.zeile, /sub band \(30-90 Hz\)/);
+  // within 1.5 dB: neither leads
+  const gleich = tiefVergleich({ name: 'a', takte: kick }, { name: 'b', takte: kick.map((t) => ({ ...t, baender_db: [-20.5, ...t.baender_db.slice(1)] })) });
+  assert.equal(gleich.fuehrt_unter_120_hz, 'gleich');
+  // a silent bar of one stream is left out of its mean; a stream that is silent everywhere is named
+  const luecke = [kick[0], { ...kick[1], rms_db: -200, baender_db: [-200, -200, -200, -200, -200, -200] }, kick[2]];
+  assert.equal(tiefVergleich({ name: 'a', takte: luecke }, { name: 'b', takte: bass }).differenz_db.sub, -6);
+  const stumm = tiefVergleich({ name: 'a', takte: [] }, { name: 'b', takte: bass });
+  assert.equal(stumm.fuehrt_unter_120_hz, 'keiner');
+  assert.match(stumm.zeile, /a is silent/);
+});
+
+test('mischung strom with vergleich: needs exactly two streams, answers the low end comparison; without it the answer has no vergleich', async (t) => {
+  const kick = [10, 11].map((n) => takt({ takt: n, baender_db: [-20, -24, -30, -40, -50, -60] }));
+  const bass = [10, 11].map((n) => takt({ takt: n, baender_db: [-14, -26, -45, -60, -70, -80] }));
+  const { c } = await mitServer(t, (pfad) => {
+    if (pfad === '/lage') return { uhr: { beat: 100, bpm: 128, takt: 26 }, decks: [] };
+    if (pfad === '/ohr/takte') return { bpm: 128, pro_takt: 4, takte_geliefert: 2, kanaele: { 'erz/5': kick, 'erz/6': bass, 'erz/7': bass } };
+    if (pfad === '/strudel') return { text: '' };
+    return { code: 404, j: { fehler: 'x' } };
+  });
+  const r = await aufruf(c, { strom: ['erz/5', 'erz/6'], takte: 2, vergleich: true });
+  assert.equal(r.fehler, false, JSON.stringify(r.j));
+  assert.equal(r.j.vergleich.a, 'erz/5');
+  assert.equal(r.j.vergleich.fuehrt_unter_120_hz, 'erz/6');
+  assert.equal(r.j.vergleich.differenz_db.sub, -6);
+  assert.ok(r.j.stroeme['erz/5'], 'the per stream answer stays');
+  const ohne = await aufruf(c, { strom: ['erz/5', 'erz/6'], takte: 2 });
+  assert.equal(ohne.j.vergleich, undefined);
+  const drei = await aufruf(c, { strom: ['erz/5', 'erz/6', 'erz/7'], vergleich: true });
+  assert.equal(drei.fehler, true);
+  assert.equal(drei.j.fehler, 'vergleich_ungueltig');
+  const ohneStrom = await aufruf(c, { vergleich: true });
+  assert.equal(ohneStrom.fehler, true);
+  assert.equal(ohneStrom.j.fehler, 'vergleich_ungueltig');
 });

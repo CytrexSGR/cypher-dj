@@ -194,7 +194,9 @@ test('Lautheit error case: a project without groups and returns has empty lists,
   assert.equal(r.code, 200, JSON.stringify(r.body));
   assert.deepEqual(r.body.gruppen, []);
   assert.deepEqual(r.body.returns, []);
-  assert.deepEqual(Object.keys(r.body), ['von_beat', 'bis_beat', 'spuren', 'summe', 'gruppen', 'returns'], 'the new lists come after the old fields');
+  assert.deepEqual(Object.keys(r.body), ['von_beat', 'bis_beat', 'spuren', 'summe', 'gruppen', 'returns', 'rechenzeit_s'],
+    'the new lists come after the old fields, the seconds the call took (B3) come last');
+  assert.equal(typeof r.body.rechenzeit_s, 'number');
   const calls = aufrufe(a);
   assert.equal(calls.length, r.body.spuren.length + 1, 'one render per track and the sum: nothing else');
   assert.ok(calls.every((c) => !trocken(c) && !c.argv.includes('--nur-schluessel')));

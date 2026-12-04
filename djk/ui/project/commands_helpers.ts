@@ -47,6 +47,8 @@ export interface LaneHinweis { index: number; hinweis: 'lane_treibt'; lane_id: s
 const istStrangMischLane = (p: Projekt, strang: InsertTraeger, l: Lane): boolean =>
   (l.ziel === 'fader' && ((p.returns ?? []).includes(strang as Return) || (p.gruppen ?? []).includes(strang as Gruppe)))
   || (l.ziel === 'pan' && (p.returns ?? []).includes(strang as Return));
+/** the fader lane of a TRACK (wave 22 A4): a write to the track fader is kept but changes nothing audible while the arrangement plays the lane */
+const istSpurFaderLane = (p: Projekt, strang: InsertTraeger, l: Lane): boolean => l.ziel === 'fader' && (p.spuren ?? []).includes(strang as Spur);
 /** the stored value of every lane-driven parameter, keyed by strip and lane id (chain and knob lanes and the fader lane of a return or group;
  *  the lanes of a track fader, pan, mute and solo have the hand override) */
 export function laneRuhewerte(p: Projekt): Map<string, { wert: number | undefined; lane: Lane; strangId: string }> {
@@ -55,6 +57,7 @@ export function laneRuhewerte(p: Projekt): Map<string, { wert: number | undefine
     for (const l of strang.automation ?? []) {
       let wert: number | undefined;
       if (istStrangMischLane(p, strang, l)) wert = l.ziel === 'pan' ? (strang as Return).pan : (strang as Return | Gruppe).fader_db;
+      else if (istSpurFaderLane(p, strang, l)) wert = (strang as Spur).fader_db;   // wave 22 A4: a track fader under a lane
       else if (istKettenZiel(l.ziel)) {
         const z = zerlegeKettenZiel(l.ziel);
         if (z && 'makro' in z) wert = strang.rack?.werte[z.makro - 1];
@@ -69,7 +72,8 @@ export function laneRuhewerte(p: Projekt): Map<string, { wert: number | undefine
   return aus;
 }
 export const hatLaneRuhewerte = (p: Projekt): boolean =>
-  alleStraenge(p).some(({ strang }) => (strang.automation ?? []).some((l) => istStrangMischLane(p, strang, l) || istKettenZiel(l.ziel)
+  alleStraenge(p).some(({ strang }) => (strang.automation ?? []).some((l) => istStrangMischLane(p, strang, l) || istSpurFaderLane(p, strang, l)
+    || istKettenZiel(l.ziel)
     || /^geraet\.k([1-9]|[1-5][0-9]|6[0-4])$/.test(l.ziel)));
 /** the hints of one command: every lane-driven parameter whose stored value the command changed (a lane the command created or removed has none) */
 function laneHinweise(vorher: Map<string, { wert: number | undefined; lane: Lane; strangId: string }> | null, nachher: Projekt, index: number): LaneHinweis[] {
@@ -79,7 +83,10 @@ function laneHinweise(vorher: Map<string, { wert: number | undefined; lane: Lane
     const v = vorher.get(k);
     if (!v || v.wert === n.wert) continue;
     aus.push({ index, hinweis: 'lane_treibt', lane_id: n.lane.id, ziel: n.lane.ziel, strang_id: n.strangId,
-      text: `parameter is driven by lane ${n.lane.id} (${n.lane.ziel}): saved as the rest value, it applies only while the transport is stopped `
+      text: n.lane.ziel === 'fader' && /^s[0-9]+$/.test(n.strangId)
+        ? `the track fader is driven by lane ${n.lane.id} (fader): the new value is saved as the rest value and changes nothing audible `
+          + 'while the arrangement plays; edit the lane (proj_aendern auto_punkte) or remove it (auto_loeschen) to change the level'
+        : `parameter is driven by lane ${n.lane.id} (${n.lane.ziel}): saved as the rest value, it applies only while the transport is stopped `
         + 'and after the lane is removed; while the arrangement plays the lane holds its first and last value beyond its points' });
   }
   return aus;
@@ -94,16 +101,16 @@ export function erlaube(a: Args, ...namen: string[]): void {
 export const zahlOk = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 export function zahl(a: Args, k: string, min: number, max: number, o: { opt?: boolean; ganz?: boolean; offenUnten?: boolean } = {}): number | undefined {
   const x = a[k];
-  if (x === undefined) { if (o.opt) return undefined; return ab('argument_ungueltig', `${k}: fehlt`); }
+  if (x === undefined) { if (o.opt) return undefined; return ab('argument_ungueltig', `${k}: missing`); }
   if (!zahlOk(x) || x > max || (o.offenUnten ? x <= min : x < min) || (o.ganz && !Number.isInteger(x))) {
-    return ab('argument_ungueltig', `${k}: ${o.ganz ? 'ganze ' : ''}Zahl ${o.offenUnten ? '>' : '≥'} ${min} und ≤ ${max} erwartet`);
+    return ab('argument_ungueltig', `${k}: ${o.ganz ? 'whole ' : ''}number ${o.offenUnten ? '>' : '>='} ${min} and <= ${max} expected`);
   }
   return x;
 }
 export function flagge(a: Args, k: string, opt = false): boolean | undefined {
   const x = a[k];
   if (x === undefined && opt) return undefined;
-  return typeof x === 'boolean' ? x : ab('argument_ungueltig', `${k}: true oder false erwartet`);
+  return typeof x === 'boolean' ? x : ab('argument_ungueltig', `${k}: true or false expected`);
 }
 
 // 1.8 S0: the recording input of a track as the command carries it. Audio tracks take an internal tap or an external pair (mode defaults to stereo),
@@ -127,7 +134,7 @@ export function eingangVon(art: 'audio' | 'instrument', roh: unknown): EingangIn
 export function text(a: Args, k: string, max: number, opt = true): string | undefined {
   const x = a[k];
   if (x === undefined && opt) return undefined;
-  return typeof x === 'string' && x.trim().length >= 1 && x.length <= max ? x : ab('argument_ungueltig', `${k}: Text mit 1 bis ${max} Zeichen erwartet`);
+  return typeof x === 'string' && x.trim().length >= 1 && x.length <= max ? x : ab('argument_ungueltig', `${k}: text of 1 to ${max} characters expected`);
 }
 // Paket 1.18, E-c (Review S2): der Gruppenname trägt keine Leerzeichen am Rand, sonst wären ' bass' und 'bass' zwei Gruppen; wie model.ts beim Laden
 export function gruppeArg(a: Args, opt = true): string | undefined {
@@ -137,15 +144,15 @@ export function gruppeArg(a: Args, opt = true): string | undefined {
 // The hall object of return_neu / return_aendern: a partial object of the Hall fields (an: true/false, the rest 0..1); writes into `ziel`
 export function hallArg(x: unknown, ziel: Return['hall']): void {
   if (x === undefined) return;
-  if (!istObjekt(x)) ab('argument_ungueltig', 'hall: Objekt erwartet');
+  if (!istObjekt(x)) ab('argument_ungueltig', 'hall: object expected');
   for (const k of Object.keys(x)) if (k !== 'an' && !(HALL_FELDER as readonly string[]).includes(k)) ab('argument_unbekannt', `hall.${k}`);
-  if (Object.keys(x).length === 0) ab('argument_ungueltig', 'hall: leeres Objekt');
-  if (x.an !== undefined) { if (typeof x.an !== 'boolean') ab('argument_ungueltig', 'hall.an: true oder false erwartet'); ziel.an = x.an; }
+  if (Object.keys(x).length === 0) ab('argument_ungueltig', 'hall: empty object');
+  if (x.an !== undefined) { if (typeof x.an !== 'boolean') ab('argument_ungueltig', 'hall.an: true or false expected'); ziel.an = x.an; }
   for (const k of HALL_FELDER) if (x[k] !== undefined) ziel[k] = zahl(x as Args, k, 0, 1)!;
 }
 export function idArg(a: Args, k: string): string {
   const x = a[k];
-  return typeof x === 'string' && x ? x : ab('argument_ungueltig', `${k}: ID erwartet`);
+  return typeof x === 'string' && x ? x : ab('argument_ungueltig', `${k}: id expected`);
 }
 // 1.9 T10: strip, rack and variation name of the three makro_variation_* commands
 export function variationArgs(p: Projekt, a: Args): { rack: Rack; name: string } {
@@ -215,18 +222,18 @@ export function pluginIdentitaet(a: Args, ctx: Kontext, art: 'effekt' | 'instrum
   let indexName: string | undefined;
   let pl: unknown = a.plugin;
   if (a.plugin_id !== undefined) {   // the plugin index resolves the identity; only an `ok` effect can be inserted
-    if (typeof a.plugin_id !== 'string' || a.plugin_id === '') ab('argument_ungueltig', 'plugin_id: eine Kennung erwartet');
+    if (typeof a.plugin_id !== 'string' || a.plugin_id === '') ab('argument_ungueltig', 'plugin_id: an identifier expected');
     const e = ctx.pluginIndex?.(a.plugin_id as string) ?? ab('plugin_unbekannt', String(a.plugin_id));
     if (e.status !== 'ok') ab('plugin_blockiert', `${e.name}: ${e.grund ?? 'blocked'}`);
     if (e.art !== art) ab(art === 'effekt' ? 'kein_effekt' : 'kein_instrument', `${e.name} is an ${e.art}`);
     pl = { format: e.format, pfad: e.pfad, uid: e.uid };
     indexName = e.name;
   }
-  if (!istObjekt(pl)) return ab('argument_ungueltig', 'plugin: {format, pfad, uid} erwartet');
+  if (!istObjekt(pl)) return ab('argument_ungueltig', 'plugin: {format, pfad, uid} expected');
   for (const k of Object.keys(pl)) if (!['format', 'pfad', 'uid'].includes(k)) ab('argument_unbekannt', `plugin.${k}`);
-  if (pl.format !== 'vst3' && pl.format !== 'lv2') ab('argument_ungueltig', 'plugin.format: vst3 oder lv2 erwartet');
-  if (typeof pl.pfad !== 'string' || !HOST_PFAD_ZEICHEN.test(pl.pfad)) ab('argument_ungueltig', 'plugin.pfad: Pfad ohne Steuerzeichen erwartet');
-  if (typeof pl.uid !== 'string' || !HOST_UID_ZEICHEN.test(pl.uid) || (pl.format === 'vst3' && pl.uid === '')) ab('argument_ungueltig', 'plugin.uid: erwartet');
+  if (pl.format !== 'vst3' && pl.format !== 'lv2') ab('argument_ungueltig', 'plugin.format: vst3 or lv2 expected');
+  if (typeof pl.pfad !== 'string' || !HOST_PFAD_ZEICHEN.test(pl.pfad)) ab('argument_ungueltig', 'plugin.pfad: path without control characters expected');
+  if (typeof pl.uid !== 'string' || !HOST_UID_ZEICHEN.test(pl.uid) || (pl.format === 'vst3' && pl.uid === '')) ab('argument_ungueltig', 'plugin.uid: expected');
   const identitaet = { format: pl.format as 'vst3' | 'lv2', pfad: pl.pfad, uid: pl.uid };
   if (ctx.pluginDa && !ctx.pluginDa(identitaet)) ab('plugin_nicht_ladbar', `${pl.pfad}`);
   return { identitaet, ...(indexName !== undefined ? { indexName } : {}), pfad: pl.pfad };
@@ -469,7 +476,7 @@ export function gueltig(w: Warp): Warp {
 }
 export function objekte(a: Args, k: string, erlaubt: string[]): Args[] {
   return listeArg(a, k).map((x, i) => {
-    if (!istObjekt(x)) return ab('argument_ungueltig', `${k}[${i}]: Objekt erwartet`);
+    if (!istObjekt(x)) return ab('argument_ungueltig', `${k}[${i}]: object expected`);
     erlaube(x as Args, ...erlaubt);
     return x as Args;
   });
@@ -500,12 +507,18 @@ export function baueBkGeraet(g: Args, ctx?: Kontext, imGlied = false): Geraet {
     if (f !== null) ab('argument_ungueltig', `geraet.modulation: ${f}`);
   }
   if (art === 'effekt') ab('argument_ungueltig', `geraet.graph: ${g.graph} is an effect graph, an instrument is expected`);
+  // a sample file the graph names but the graph folder lacks: the core would refuse the whole playback (receipt 6),
+  // and every later change inherits it
+  const fehlt = ctx?.graphDatei?.(g.graph) ?? [];
+  if (fehlt.length > 0) {
+    ab('graph_datei_fehlt', `geraet.graph: ${g.graph} needs the sample file ${fehlt.join(', ')} that is not in the graph folder (samples/)`);
+  }
   const parameter: Record<string, number> = {};
   if (g.parameter !== undefined) {
-    if (!istObjekt(g.parameter)) ab('argument_ungueltig', 'geraet.parameter: Objekt erwartet');
+    if (!istObjekt(g.parameter)) ab('argument_ungueltig', 'geraet.parameter: object expected');
     for (const [k, v] of Object.entries(g.parameter as Record<string, unknown>)) {
       if (!BK_PARAMETER.includes(k)) ab('argument_unbekannt', `geraet.parameter.${k} (allowed: ${BK_PARAMETER.join(', ')})`);
-      if (!zahlOk(v) || v < 0 || v > 1) ab('argument_ungueltig', `geraet.parameter.${k}: Zahl 0..1 erwartet`);
+      if (!zahlOk(v) || v < 0 || v > 1) ab('argument_ungueltig', `geraet.parameter.${k}: number 0..1 expected`);
       parameter[k] = v as number;
     }
   }
@@ -527,7 +540,7 @@ export function baueKitGeraet(g: Args, ctx?: Kontext): Geraet {
 // ranges of surge_bereiche.json) an unknown name is argument_unbekannt and a value outside its range argument_ungueltig.
 export function surgeParameter(x: unknown, ctx?: Kontext): { parameter?: Record<string, number> } {
   if (x === undefined) return {};
-  if (!istObjekt(x)) return ab('argument_ungueltig', 'geraet.parameter: Objekt erwartet');
+  if (!istObjekt(x)) return ab('argument_ungueltig', 'geraet.parameter: object expected');
   const e = Object.entries(x as Record<string, unknown>);
   if (e.length > SURGE_PARAMETER_MAX) ab('argument_ungueltig', `geraet.parameter: at most ${SURGE_PARAMETER_MAX} entries`);
   const parameter: Record<string, number> = {};
@@ -579,7 +592,7 @@ export function baueRackGeraet(p: Projekt, g: Args, eigene: string | undefined, 
   return { art: 'rack', glieder, kette: kette ?? 0 };
 }
 export function baueGeraet(p: Projekt, g: unknown, eigene?: string, ctx?: Kontext, besetzt?: Set<number>, spurId?: string): Geraet {
-  if (!istObjekt(g)) return ab('argument_ungueltig', 'geraet: Objekt erwartet');
+  if (!istObjekt(g)) return ab('argument_ungueltig', 'geraet: object expected');
   if (g.art === 'rack') return baueRackGeraet(p, g, eigene, ctx);
   // T4 (spec 4.4): the slots of every other track and of its rack members, plus the siblings of a member under construction
   const belegt = new Set([...p.spuren.filter((s) => s.id !== eigene).flatMap(wirtSlots), ...(besetzt ?? [])]);
@@ -592,10 +605,10 @@ export function baueGeraet(p: Projekt, g: unknown, eigene?: string, ctx?: Kontex
     if (g.name !== undefined && g.name !== 'rb338') ab('argument_ungueltig', 'geraet.name: intern knows rb338, bk or kit');
     const parameter: Record<string, number> = {};
     if (g.parameter !== undefined) {
-      if (!istObjekt(g.parameter)) ab('argument_ungueltig', 'geraet.parameter: Objekt erwartet');
+      if (!istObjekt(g.parameter)) ab('argument_ungueltig', 'geraet.parameter: object expected');
       for (const [k, v] of Object.entries(g.parameter as Record<string, unknown>)) {
         if (!RB_PARAMETER.includes(k)) ab('argument_unbekannt', `geraet.parameter.${k} (erlaubt: ${RB_PARAMETER.join(', ')})`);
-        if (!zahlOk(v) || v < 0 || v > 1) ab('argument_ungueltig', `geraet.parameter.${k}: Zahl 0..1 erwartet`);
+        if (!zahlOk(v) || v < 0 || v > 1) ab('argument_ungueltig', `geraet.parameter.${k}: number 0..1 expected`);
         parameter[k] = v as number;
       }
     }
@@ -640,9 +653,9 @@ export const NOTEN_OPTIONAL = { chance: [1, 99], wdh: [2, 8], versatz: [-95, 95]
 export function notenFelder(n: Args, wo: string, teil: boolean): { f: Partial<Note>; weg: ('chance' | 'wdh' | 'versatz' | 'spalte' | 'platz')[] } {
   const ausgabe: Partial<Note> = {}, weg: ('chance' | 'wdh' | 'versatz' | 'spalte' | 'platz')[] = [];
   const f = (k: 'beat' | 'laenge' | 'ton' | 'vel', min: number, max: number, o: { ganz?: boolean; offenUnten?: boolean }): void => {
-    if (n[k] === undefined) { if (!teil) ab('argument_ungueltig', `${wo}.${k}: fehlt`); return; }
+    if (n[k] === undefined) { if (!teil) ab('argument_ungueltig', `${wo}.${k}: missing`); return; }
     if (!zahlOk(n[k]) || n[k] > max || (o.offenUnten ? n[k] <= min : n[k] < min) || (o.ganz && !Number.isInteger(n[k]))) {
-      ab('argument_ungueltig', `${wo}.${k}: ungültig`);
+      ab('argument_ungueltig', `${wo}.${k}: invalid`);
     }
     ausgabe[k] = n[k];
   };
@@ -660,7 +673,7 @@ export function notenFelder(n: Args, wo: string, teil: boolean): { f: Partial<No
   return { f: ausgabe, weg };
 }
 export function listeArg(a: Args, k: string): unknown[] {
-  return Array.isArray(a[k]) && a[k].length >= 1 && a[k].length <= 65536 ? a[k] : ab('argument_ungueltig', `${k}: nicht leere Liste erwartet`);
+  return Array.isArray(a[k]) && a[k].length >= 1 && a[k].length <= 65536 ? a[k] : ab('argument_ungueltig', `${k}: a non-empty list expected`);
 }
 // Linear in der Zahl der Noten: der Zähler wird einmal gelesen und danach hochgezählt, die Kollisionsprüfung läuft über ein Set.
 // Spec 6.28/6.30: der Zähler gehört dem Projekt (einer für alle Clips). Eine ausdrücklich mitgegebene ID n<k> unter dem Zähler war schon einmal
@@ -672,14 +685,14 @@ export function fuegeNotenEin(p: Projekt, clip: MidiClip, roh: unknown[]): void 
   const vorhanden = new Set(clip.noten.map((n) => n.id));
   let naechste = notenZaehler(p);
   roh.forEach((r, i) => {
-    if (!istObjekt(r)) ab('argument_ungueltig', `noten[${i}]: Objekt erwartet`);
+    if (!istObjekt(r)) ab('argument_ungueltig', `noten[${i}]: object expected`);
     erlaube(r as Args, 'id', 'beat', 'laenge', 'ton', 'vel', 'chance', 'wdh', 'versatz', 'spalte', 'platz');
     const f = notenFelder(r as Args, `noten[${i}]`, false).f as Omit<Note, 'id'>;
     let id = (r as Args).id as string | undefined;
-    if (id !== undefined && (typeof id !== 'string' || !NOTEN_ID.test(id))) ab('argument_ungueltig', `noten[${i}].id: ungültig`);
+    if (id !== undefined && (typeof id !== 'string' || !NOTEN_ID.test(id))) ab('argument_ungueltig', `noten[${i}].id: invalid`);
     if (id !== undefined) {
       const k = notenNummer(id);
-      if (k !== null && k >= NOTEN_NR_GRENZE) ab('argument_ungueltig', `noten[${i}].id: Nummer unter 2^31 erwartet`);
+      if (k !== null && k >= NOTEN_NR_GRENZE) ab('argument_ungueltig', `noten[${i}].id: number below 2^31 expected`);
       if (vorhanden.has(id) || (k !== null && k < naechste)) ab('id_belegt', id);
       if (k !== null) naechste = k + 1;
     } else {
@@ -701,14 +714,14 @@ export function fuegeNotenEinMitIds(p: Projekt, clip: MidiClip, roh: unknown[], 
   const vorhanden = new Set(clip.noten.map((n) => n.id));
   let naechste = notenZaehler(p);
   roh.forEach((r, i) => {
-    if (!istObjekt(r)) ab('argument_ungueltig', `noten[${i}]: Objekt erwartet`);
+    if (!istObjekt(r)) ab('argument_ungueltig', `noten[${i}]: object expected`);
     erlaube(r as Args, 'id', 'beat', 'laenge', 'ton', 'vel', 'chance', 'wdh', 'versatz', 'spalte', 'platz');
     const f = notenFelder(r as Args, `noten[${i}]`, false).f as Omit<Note, 'id'>;
     let id = (r as Args).id as string | undefined;
-    if (id !== undefined && (typeof id !== 'string' || !NOTEN_ID.test(id))) ab('argument_ungueltig', `noten[${i}].id: ungültig`);
+    if (id !== undefined && (typeof id !== 'string' || !NOTEN_ID.test(id))) ab('argument_ungueltig', `noten[${i}].id: invalid`);
     if (id !== undefined) {
       const k = notenNummer(id);
-      if (k !== null && k >= NOTEN_NR_GRENZE) ab('argument_ungueltig', `noten[${i}].id: Nummer unter 2^31 erwartet`);
+      if (k !== null && k >= NOTEN_NR_GRENZE) ab('argument_ungueltig', `noten[${i}].id: number below 2^31 expected`);
       if (vorhanden.has(id) || (k !== null && k < boden)) ab('id_belegt', id);
       if (k !== null && k >= naechste) naechste = k + 1;
     } else {
@@ -732,6 +745,7 @@ export const MIXER = ['fader_db', 'pan', 'mute', 'solo'] as const;
 export interface PresetInhalt { geraet: string; werte: Record<string, unknown> }
 export interface Kontext {
   quelle: Herkunft; graphArt?: (name: string) => 'instrument' | 'effekt' | null; kitDa?: (name: string) => boolean;
+  /** the sample files a graph names that are missing from the graph folder (E1); absent = not checked */ graphDatei?: (name: string) => string[];
   /** groove machines: the latched knob indices (0..63) of a graph, null when unknown; absent = unknown */ rastend?: (graph: string) => Set<number> | null;
   presetLies?: (id: string) => PresetInhalt | null;
   // Kraken patch field: the labels and default pins of the matrix node of a graph, null = no such graph or no matrix node; absent = no lookup (a

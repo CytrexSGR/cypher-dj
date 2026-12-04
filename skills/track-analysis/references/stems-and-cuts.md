@@ -17,6 +17,8 @@ name, field and refusal below is the one the tool schema or its description give
 - **Other refusals:** `stems_laeuft` (one run at a time), `stems_loop` (a looped clip), `mehrere_clips` (more or less than
   one audio clip in the range), `zu_viele_spuren` (six free tracks are missing), `stems_zu_gross` (over 600 s),
   `kein_kernstand`, `ki_gestoppt`, and a track the human owns (`nur_andreas_spur`).
+- **A test instance:** when the answer of `proj_stems` says `fluechtig: true`, the stem files lie in a RAM folder and are gone
+  when that instance stops: copy them out before you stop it.
 - **Waiting:** the call waits for the end or up to 20 minutes, then answers `laeuft` with an `auftrag_id`; the run goes on.
   `proj_stems_abbrechen {auftrag_id}` ends it (`kein_auftrag` for an unknown or ended run, `zu_spaet` while the result is
   saved). If the project changed or closed meanwhile the run is cancelled and the answer is `unbekannt`: check `proj_lage`.
@@ -113,6 +115,9 @@ The `sampler` writes into **no loop deck cell**. A cut part reaches a sound in o
 | the running deck loop in a loop deck cell | `loop_nach_box {deck, box}` | first empty cell of loop deck 1 or 2 |
 | a library loop as a Strudel sound | `loop_klang {name}` | `rec0`, `rec1` ... in the drums kit; it reloads the kit and may cut sounding voices |
 
+- A test instance without a kit folder of its own refuses these kit writes (`sampler kit`, `kits aus_dateien`) with
+  `kit_ordner_fehlt` instead of writing into the owner's folder; the sound names of a finished kit are
+  `kits {aktion: zeige, name}` and `proj_kits {name}`.
 - The live DRUMS stream does not see a new kit: its base kit is fixed when the studio starts. Play a new kit from a track
   (`proj_muster` with `s("bd sd")`).
 - To get a library loop out of a vocal file: `vox {aktion: loop, pfad, name, beats, takes}` builds a loop of 4, 8, 16 or 32

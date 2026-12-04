@@ -17,6 +17,7 @@ import { findeGraph, reglerVonGraph, GRAPH_NAME, GRAPH_KANAELE, INSTRUMENT_KANAE
 import { GRAPH_ABGELEHNT } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
 import { FX_BEATS_KERN } from '../../project/taktart_live.ts';
+import { autoAusText } from '../../auto_off_text.ts';
 
 export function fx(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): void {
   const anteil = (x: unknown) => typeof x === 'number' && x >= 0 && x <= 1;
@@ -102,7 +103,7 @@ export async function graphSetzen(this: Oberflaeche, d: Record<string, unknown>,
   }
   if (quelle === 'cypher' && !o.wieder) {
     if (this.kiGestoppt) return { code: 409, j: { fehler: 'ki_gestoppt' } };
-    if (erz && !leseMusterStand(this.musterOrdner(strom)).autonom) return { code: 409, j: { fehler: 'auto_aus', strom, text: 'AUTO is off: Andreas holds this stream' } };
+    if (erz && !leseMusterStand(this.musterOrdner(strom)).autonom) return { code: 409, j: { fehler: 'auto_aus', strom, text: autoAusText(strom) } };
   }
   // S18: streams 5..10 are played by the multi-stream erzeuger (djk/start/djk-stroeme). Without a fresh heartbeat nobody would
   // play the graph: say so instead of loading a silent one. Taking a graph off never needs the process (the kern replays the stored target).

@@ -3,6 +3,53 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-04, late night, thirty-ninth update (source only, no new package)
+
+Fixes from looking at the last two updates on a running test instance, and a round for the agent that plays.
+The page changes below were seen in a browser at 1920 x 1080 and 1280 x 720; the tool changes ran against
+test stubs only.
+
+**Correction to the thirty-eighth update**
+- The MIDI FX strip with the Groove section existed in the code but could not be reached on the page. It is now
+  a folded section "MIDI FX" under the device of every instrument track, in the device window and in the dock;
+  its head shows when a stage is on. Tracks that belong to a groove machine do not carry it, because the machine
+  starts its own notes.
+
+**Production**
+- Strudel warnings such as "Can't do arithmetic on control pattern" show as a quiet line under the editor
+  (large view) or in place of the state line (small deck), also after PLAY ALL CHANGED. The same warnings come
+  back to the agent as `hinweise` from the live stream and the jam.
+- A graph whose sample file is missing is refused at once, and a state the core did not load is said in
+  proj_aendern, proj_lage and at the start; the page shows a sentence for both instead of the bare code.
+- Overlapping clips on one track are reported. The verdict "the drop does not stand out" is no longer given when
+  the loudest part lies at the start or the end of the piece.
+- The GRAPH view routes its feedback line around the nodes.
+
+**Sampler**
+- A refused .sfz says why (what the file lacks or what is not supported) instead of calling itself "not an
+  instrument". The MAP window counts zones in the words of the shelf and fits at 1280 x 720.
+
+**Controllers**
+- Switching FOLLOW off removes the rows the following wrote; rows learned by hand, and a preset loaded by hand
+  onto a place without FOLLOW, stay.
+- The Launch Control 3 tile shows its whole line, and channel 0 reads "ch any".
+- The machine text routes find the machine of an open module.
+
+**For the agent that plays (MCP tools and skills)**
+- `stille` over a stream whose AUTO switch is off: that stream plays on, and the refusal now names it, says
+  whether it still plays a pattern and which container strip can be closed with `regler` to make it inaudible.
+  The skill djk-live says the same.
+- The live analysis says after eight bars without a change that the set stands still. New per beat pump numbers
+  and a low end comparison of two channels; measuring before the master chain; honest computing times; no false
+  alarms for breaks, key and clap rolls.
+- `regler` takes several moves in one call on one bar, `warte` waits for an absolute bar, `stille` with `alles`
+  also stops decks, machines, loop decks and the transport it may stop and reports the master level.
+- A refusal by a hand lock reads as that lock, not as "value out of range"; a wrong field, a wrong command or
+  writing too fast is answered with the range or the waiting time. Kit sound names come with their lengths, and
+  every automation lane of a project is listed.
+- Export, stems and the mix recording say when their file lies in memory and is gone after a stop.
+- Skills: a third pass over all six skills for the tool changes above.
+
 ## 2026-12-04, night, thirty-eighth update (source only, no new package)
 
 A day's work that is built and tested but not yet seen or heard on a running studio; the notes say so where it

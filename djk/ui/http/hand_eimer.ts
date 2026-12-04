@@ -42,7 +42,8 @@ export function eimerRegel(jetzt: () => number = Date.now): HandRegel {
     e.t = t;
     if (e.n < 1) {
       const wieder = Math.ceil((1 - e.n) / NACHFUELLUNG[art]);
-      return { ok: false, code: 429, fehler: 'zu_schnell', text: 'too many agent writes; wait', mehr: { wieder_in_ms: wieder } };
+      const sek = Math.round(wieder / 100) / 10;   // the wait the agent can sleep on, in seconds with one decimal
+      return { ok: false, code: 429, fehler: 'zu_schnell', text: `too many agent writes; wait ${sek} s and send again`, mehr: { wieder_in_ms: wieder } };
     }
     e.n -= 1;
     if (q.aufruf) {

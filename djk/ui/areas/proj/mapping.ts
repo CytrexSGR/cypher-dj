@@ -47,7 +47,8 @@ export const BEREICH_GRUENDE: readonly string[] = ['kein_projekt', 'rev_veraltet
   'kein_liveprojekt_flag',   // review fix
   'kanal_offen',   // DJ view places task 7
   'noten_laeuft', 'noten_vorhanden', 'noten_mehrstimmig', 'noten_fehler', 'noten_zeitlimit', 'noten_programm_fehlt',   // note editor B2: the detection job
-  'noten_render_fehlt', 'noten_render_fehler', 'noten_kurve_fehlt'];   // note editor B4: the render of a note edit
+  'noten_render_fehlt', 'noten_render_fehler', 'noten_kurve_fehlt',
+  'wiedergabe_nicht_geladen'];   // wave 22 E5: the core did not load this revision (session_transport.ts)   // note editor B4: the render of a note edit
 
 // --- Regler -----------------------------------------------------------------------------------------------------------
 export interface Soll { pfad: string; wert: number }

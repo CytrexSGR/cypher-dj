@@ -309,6 +309,12 @@ test('free box counts its bk tracks', () => {
   const e = fehler(zwei, { befehl: 'maschine_neu', platz: 3, typ: 'frei', spuren: ['rb338', 'bk:takt-stimme'] });
   assert.equal(e.grund, 'zu_viele_bk');
   assert.match(e.detail, /1 Cypher Modular track; 32 of 32 are used/);
+  assert.match(e.detail, /32 of 32 are used \(machine MACHINE 1: 16, machine MACHINE 2: 16\)/, e.detail);   // C5: what occupies the pool
+  // loose bk tracks are named by track
+  let lose = live();
+  for (let i = 0; i < MAX_BK_SPUREN; i++) lose = lauf(lose, { befehl: 'spur_neu', art: 'instrument', name: `b${i}`, geraet: { art: 'intern', name: 'bk', graph: 'x' } });
+  const e2 = fehler(lose, { befehl: 'maschine_neu', platz: 1, typ: 'takt16' });
+  assert.match(e2.detail, /32 of 32 are used \(track b0: 1, track b1: 1, .*, \.\.\.\)/, e2.detail);
   const ok = lauf(zwei, { befehl: 'maschine_neu', platz: 3, typ: 'frei', spuren: ['rb338', 'rb338'] });
   valide(ok);
   assert.equal(ok.plaetze[2].typ, 'maschine');

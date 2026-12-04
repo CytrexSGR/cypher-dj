@@ -103,3 +103,37 @@ test('modulLauf: null while nothing runs or outside a module; the running patter
   spiegel(1);
   assert.deepEqual(z.bereich.modulLauf(), { kette: [1, 1, 2], pos: 0 });
 });
+
+// wave 23 C3: the text routes find the machine of a workbench module like the other machine routes; a place without a machine is 409, never 500
+test('a module: POST and GET /maschine/text read and write the machine of place 1; a place without a machine is 409 maschine_fehlt on both', async (t) => {
+  const z = await aufbau(t);
+  await modulOffen(z);
+  const n = await z.bereich.neu({ platz: 1, typ: 'rb338' }, 'andreas');
+  assert.equal(n.code, 200, JSON.stringify(n.j));
+  const text = async (d) => { try { return await z.bereich.text(d, 'andreas'); } catch (e) { return alsAntwort(e, z.ctx); } };
+  const lesen = (platz, muster) => { try { return z.bereich.textLesen(new URL(`http://x/maschine/text?platz=${platz}&muster=${muster}`)); } catch (e) { return alsAntwort(e, z.ctx); } };
+  const w = await text({ platz: 1, text: 'muster 2  1bar\nspur 1\nnoten bass  1/16  c1 . d1 .\n' });
+  assert.equal(w.code, 200, JSON.stringify(w.j));
+  const r = lesen(1, 2);
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.match(r.j.text, /^muster 2 /);
+  assert.match(r.j.text, /^spur 1/m);
+  assert.equal(z.projekt().spuren.some((s) => s.mzellen?.[1]), true, 'the cell is in the module');
+  for (const platz of [2, 4]) {
+    const a = await text({ platz, text: 'muster 1  1bar\nspur 1\nnoten bass  1/16  c1 . d1 .\n' });
+    assert.equal([a.code, a.j.fehler].join(), '409,maschine_fehlt', `POST place ${platz}`);
+    const b = lesen(platz, 1);
+    assert.equal([b.code, b.j.fehler].join(), '409,maschine_fehlt', `GET place ${platz}`);
+  }
+});
+
+test('the text functions answer maschine_fehlt (not a plain Error) for a module or a container without a machine', async () => {
+  const { neuesProjekt } = await import('../project/model.ts');
+  const { schreibeMusterText, maschinenTextBefehle } = await import('../project/machine_text.ts');
+  const { BefehlFehler } = await import('../project/commands.ts');
+  const m = neuesProjekt('mod'); m.werkbank = { schema: 1 };
+  assert.throws(() => schreibeMusterText(m, 1, 1), (e) => e instanceof BefehlFehler && e.grund === 'maschine_fehlt');
+  assert.equal(maschinenTextBefehle(m, 1, 'muster 1  1bar\n').grund, 'maschine_fehlt');
+  const l = neuesProjekt('live'); l.live = true; l.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
+  assert.throws(() => schreibeMusterText(l, 2, 1), (e) => e instanceof BefehlFehler && e.grund === 'maschine_fehlt');
+});

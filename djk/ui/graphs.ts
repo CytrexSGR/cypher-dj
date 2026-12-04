@@ -196,6 +196,29 @@ export function listeGraphen(ordner: string = graphenOrdner(), o: Ordner = {}, f
   return { graphen, uebersprungen };
 }
 
+/** The sample files a graph names (`datei` of its nodes: a convolution impulse, a sampler pack, a granular source), in file order without duplicates.
+ *  Unknown or unreadable graph: none. The core reads them from <graph folder>/samples and refuses the WHOLE playback when one is not readable. */
+export function graphDateien(name: string, ordner: string = graphenOrdner()): string[] {
+  if (!GRAPH_NAME.test(name)) return [];
+  let g: unknown;
+  try { g = JSON.parse(fs.readFileSync(path.join(ordner, `${name}.json`), 'utf8')); } catch { return []; }
+  const knoten = (g as { knoten?: unknown } | null)?.knoten;
+  if (!Array.isArray(knoten)) return [];
+  const aus: string[] = [];
+  for (const k of knoten) {
+    const d = (k as { datei?: unknown } | null)?.datei;
+    if (typeof d === 'string' && d !== '' && !aus.includes(d)) aus.push(d);
+  }
+  return aus;
+}
+
+/** The sample files of a graph that are not (readable) in <graph folder>/samples. */
+export function graphDateiFehlt(name: string, ordner: string = graphenOrdner()): string[] {
+  return graphDateien(name, ordner).filter((d) => {
+    try { return !fs.statSync(path.join(ordner, 'samples', d)).isFile(); } catch { return true; }
+  });
+}
+
 export function findeGraph(name: string, ordner: string = graphenOrdner()): GraphEintrag | null {
   if (!GRAPH_NAME.test(name)) return null;
   try { return eintrag(name, fs.readFileSync(path.join(ordner, `${name}.json`), 'utf8')); } catch { return null; }

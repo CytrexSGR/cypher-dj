@@ -109,11 +109,19 @@ function miniStelle(quelle) {
 
 // Strudel reports a problem it survives (e.g. "Can't do arithmetic on control pattern": the add is skipped) only through its logger, which writes to
 // console.log with a %c style marker. The lines are collected during one run and returned as hinweise, so the skipped add is not silent.
+// Strudel's logger drops a message equal to the one before it within one second, so a second run would lose its warning. Each run first logs a message
+// of its own (swallowed here), which makes the next real message differ from the last one.
+let logLauf = 0;
 export function mitStrudelLog(f) {
   const zeilen = [];
   const alt = console.log;
-  console.log = (...a) => { if (typeof a[0] === 'string' && a[0].startsWith('%c')) { const z = a[0].slice(2); if (!zeilen.includes(z)) zeilen.push(z); } };
-  try { return { wert: f(), zeilen }; } finally { console.log = alt; }
+  console.log = (...a) => {
+    if (typeof a[0] === 'string' && a[0].startsWith('%c') && !a[0].startsWith('%cdjk-reset ')) { const z = a[0].slice(2); if (!zeilen.includes(z)) zeilen.push(z); }
+  };
+  try {
+    if (typeof SCOPE.logger === 'function') SCOPE.logger(`djk-reset ${++logLauf}`);
+    return { wert: f(), zeilen };
+  } finally { console.log = alt; }
 }
 const TEMPO_HINWEIS = ' (the tempo is the project\'s: leave out setcps/setcpm, change the tempo of the project instead)';
 const tempoHinweis = (quelle) => (/\bsetcp[sm]\s*\(/.test(quelle) ? TEMPO_HINWEIS : '');

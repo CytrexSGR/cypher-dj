@@ -190,5 +190,5 @@
 #werkbank .w-ik-streifen { height: 28px; border-top: 0; }
 #werkbank .w-ik-detail { min-height: 16px; margin-top: 6px; font-size: 12px; }
 #werkbank .w-ik-lese, #werkbank .w-ik-fehler { padding: 8px; font-size: 12px; color: var(--dim); }
-#werkbank .w-ik-welle { margin-top: 6px; }
+#werkbank .w-ik-welle { margin-top: 6px; min-height: 92px; }   /* the slot keeps the wave's height before the answer: the body is measured with it */
 #werkbank .w-ik-wellenflaeche { display: block; max-width: 100%; height: 90px; border: 1px solid var(--line); }

@@ -643,6 +643,7 @@ export interface OsziAntwort {
   rms_db: number;                 // power sum of the 6 band RMS values, averaged over the window
   einsaetze: { t_ms: number; db: number }[];
   pumptiefe_db: number | null;
+  pump_je_schlag: { schlag: number; tiefe_db: number; min_pos: number }[];   // oldest beat first; min_pos 0..1 inside the beat
   klick_verdacht: number[];       // ms relative to the window end
 }
 
@@ -707,8 +708,9 @@ export function oszi(saetze: Satz[], opt: OsziOpt): OsziAntwort {
     }
   }
 
-  // pump depth: per whole beat (counted back from the window end) max/min of the smoothed low-band envelope, averaged
+  // pump depth: per whole beat of the master-clock grid (Satz.beat) max/min of the smoothed low-band envelope, averaged
   let pumptiefe: number | null = null;
+  const jeSchlag: { schlag: number; tiefe_db: number; min_pos: number }[] = [];
   if (opt.bpm && opt.bpm > 0 && Number.isFinite(opt.bpm)) {
     const takt = 60000 / opt.bpm;
     const schlaege = Math.floor(n / takt);
@@ -723,19 +725,39 @@ export function oszi(saetze: Satz[], opt: OsziOpt): OsziAntwort {
       }
       let summe = 0;
       let zaehl = 0;
-      for (let j = 0; j < schlaege; ++j) {
-        const bis = Math.round(n - j * takt);
-        const von = Math.round(n - (j + 1) * takt);
+      // Beat windows: the master-clock beat of each record (Satz.beat) cuts the series at whole beats of the grid, so min_pos is a phase inside the
+      // beat and does not depend on the moment of the call. Records without a finite beat fall back to windows counted back from the window end.
+      const beatOk = s.length > 0 && s.every((x) => Number.isFinite(x.beat));
+      const fenster: { von: number; bis: number; beat0: number }[] = [];
+      if (beatOk) {
+        const halb = Math.floor(glatt / 2);   // the smoothed value i belongs to the records i..i+glatt-1, its centre is i+halb
+        let von = 0;
+        for (let i = 1; i <= tiefDb.length; ++i) {
+          const fort = i < tiefDb.length && Math.floor(s[i + halb].beat) === Math.floor(s[von + halb].beat);
+          if (fort) continue;
+          if (i - von >= 0.95 * takt) fenster.push({ von, bis: i, beat0: Math.floor(s[von + halb].beat) });   // a beat cut by the window edge is shorter and drops out
+          von = i;
+        }
+      } else {
+        for (let j = 0; j < schlaege; ++j) fenster.unshift({ von: Math.round(n - (j + 1) * takt), bis: Math.round(n - j * takt), beat0: NaN });
+      }
+      for (const w of fenster) {
+        const { von, bis } = w;
         let hi = OSZI_BODEN_DB;
         let lo = Infinity;
+        let iLo = von;
         for (let i = von; i < Math.min(bis, tiefDb.length); ++i) {
           hi = Math.max(hi, tiefDb[i]);
-          lo = Math.min(lo, tiefDb[i]);
+          if (tiefDb[i] < lo) { lo = tiefDb[i]; iLo = i; }
         }
         if (lo === Infinity || hi < OSZI_PUMP_HOERBAR_DB) continue;
-        summe += hi - Math.max(lo, -90);
+        const tiefe = hi - Math.max(lo, -90);
+        summe += tiefe;
         zaehl += 1;
+        const pos = beatOk ? s[iLo + Math.floor(glatt / 2)].beat - w.beat0 : (iLo - von) / (bis - von);
+        jeSchlag.push({ schlag: 0, tiefe_db: rund1(tiefe), min_pos: Math.round(Math.min(1, Math.max(0, pos)) * 100) / 100 });
       }
+      jeSchlag.forEach((b, k) => { b.schlag = k + 1; });
       pumptiefe = zaehl ? rund1(summe / zaehl) : 0;
     }
   }
@@ -760,6 +782,7 @@ export function oszi(saetze: Satz[], opt: OsziOpt): OsziAntwort {
     rms_db: rund1(dbAmp(rms)),
     einsaetze,
     pumptiefe_db: pumptiefe,
+    pump_je_schlag: jeSchlag,
     klick_verdacht: klick,
   };
 }

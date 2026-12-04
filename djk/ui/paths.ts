@@ -35,6 +35,11 @@ export function ports(i: string = instanz()): { port: number; kernPort: number; 
   return { port: PORT_BASIS.http + k, kernPort: PORT_BASIS.kern + k, aboPort: PORT_BASIS.abo + k, leitstandWs: PORT_BASIS.leitstandWs + k };
 }
 export function shmOrdner(i: string = instanz()): string { return `/dev/shm/cypherdj${i ? `-${i}` : ''}`; }
+// Wave 22 B6: a file under /dev/shm/cypherdj[-i] lives in RAM and is gone at djk-stop or a reboot. The answers that name such a file carry `fluechtig: true`
+// (only when true); nothing about a file elsewhere changes. Any instance letter counts, whatever this process runs as.
+export const fluechtig = (datei: string): boolean => /^\/dev\/shm\/cypherdj(-[a-z])?(\/|$)/.test(path.resolve(datei));
+export const FLUECHTIG_TEXT = 'the file lies in RAM (/dev/shm/cypherdj*) and is gone at djk-stop or a reboot: copy it out before then';
+export const mitFluechtig = (datei: string): { fluechtig?: true } => (fluechtig(datei) ? { fluechtig: true } : {});
 // Slice 3a: die Analyse-Ablage der Nachtanalyse (Karten je Track, djk/workshop/werkstatt/inventory.py:33 standard_ablage). Nur der Betrieb hat eine Vorgabe: eine
 // Prüfinstanz (a..i) liest sie nur mit ausdrücklichem --analyse, damit sie nie die echte Ablage berührt (Fixture-Katalog, Aufträge).
 export function analyseVorgabe(i: string = instanz()): string | null {

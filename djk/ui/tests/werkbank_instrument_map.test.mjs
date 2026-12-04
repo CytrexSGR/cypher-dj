@@ -146,3 +146,36 @@ test('a pack_fehlt refusal shows its text under the grid in place of the wave', 
   assert.ok(slot.textContent.includes('the sample pack of instrument ins-1 is missing'), slot.textContent);
   assert.equal(slot.querySelectorAll('canvas').length, 0, 'no wave canvas beside the text');
 });
+
+test('the detail line names the count of a cell that several zones share', async () => {
+  aufbau();
+  (await knopf()).dispatch('click'); await ruhe();
+  assert.ok(wd('instrument-karte-detail').textContent.endsWith('RR 1 · 3 zones in this cell'), wd('instrument-karte-detail').textContent);
+});
+
+test('a window shorter than its content shrinks the grid first; a click still hits by the new height', async () => {
+  aufbau({ zonen: { j: ZWEI } });
+  attrappe.antworten['GET /sampler/instrument/spitzen'] = { j: spitzenAntwort(0) };
+  const k = await knopf();
+  k.dispatch('click');
+  const koerper = fenster()[0].querySelectorAll('[data-w="fenster-koerper"]')[0];
+  Object.defineProperty(koerper, 'scrollHeight', { value: 402 });
+  Object.defineProperty(koerper, 'clientHeight', { value: 342 });
+  await ruhe();
+  assert.equal(wd('instrument-karte-raster').style.height, '160px', 'the body overflows by 60: the grid gives them up');
+  assert.equal(wd('instrument-karte-streifen').style.height, '28px', 'the key strip keeps its size');
+  klickeZelle(590, 150); await ruhe();   // inside the grid at the new height, at the bottom (low velocity) of the right cell
+  assert.deepEqual(SPITZEN().map((x) => x.searchParams.get('zone')), ['0', '1']);
+});
+
+test('a very short window: the grid is at its minimum and the wave slot gives the rest, but not below its minimum', async () => {
+  aufbau({ zonen: { j: ZWEI } });
+  attrappe.antworten['GET /sampler/instrument/spitzen'] = { j: spitzenAntwort(0) };
+  (await knopf()).dispatch('click');
+  const koerper = fenster()[0].querySelectorAll('[data-w="fenster-koerper"]')[0];
+  Object.defineProperty(koerper, 'scrollHeight', { value: 402 + 200 });
+  Object.defineProperty(koerper, 'clientHeight', { value: 402 });
+  await ruhe();
+  assert.equal(wd('instrument-karte-raster').style.height, '60px');
+  assert.equal(wd('instrument-karte-welle').style.minHeight, '52px', 'overflow 200: the grid gave 160, the wave gives the other 40 (90 to 50, its minimum)');
+});

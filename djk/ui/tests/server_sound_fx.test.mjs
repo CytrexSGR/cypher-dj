@@ -120,6 +120,19 @@ test('T3 /klang: AUTO des Stroms aus sperrt Cypher (409 auto_aus), Andreas nicht
   assert.equal((await postJson(url, '/klang', { aktion: 'liste', filter: 'Lead' }, CYPHER)).code, 200);
 });
 
+test('T3 /klang: a changing action marks the stream channel of the group in the standstill book (bass erz/2, melodie erz/3); a read does not', async (t) => {
+  const { url, o } = await klangStapel(t);
+  const quelle = (k) => o.bewegung.letzte(k).quelle;
+  assert.equal(quelle('erz/2'), 'seit_start');
+  assert.equal((await postJson(url, '/klang', { gruppe: 'bass', aktion: 'zeige' })).code, 200);
+  assert.equal(quelle('erz/2'), 'seit_start', 'zeige is a read');
+  assert.equal((await postJson(url, '/klang', { gruppe: 'bass', aktion: 'lade', name: 'x' })).code, 200);
+  assert.equal(quelle('erz/2'), 'klang');
+  assert.equal(quelle('erz/3'), 'seit_start');
+  assert.equal((await postJson(url, '/klang', { gruppe: 'melodie', aktion: 'lade', name: 'x' })).code, 200);
+  assert.equal(quelle('erz/3'), 'klang');
+});
+
 test('T3 /klang: fremde Herkunft und falscher content-type wie bei /strudel (403, 415)', async (t) => {
   const { url } = await klangStapel(t);
   const f = await fetch(`${url}/klang`, { method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://boese.example' }, body: JSON.stringify({ gruppe: 'bass', aktion: 'zeige' }) });
@@ -334,6 +347,16 @@ test('T3 GET /klang: liest wirt-<gruppe>.json aus dem Wirt-Ordner, fehlende Date
   fs.writeFileSync(path.join(wo, 'wirt-bass.json'), JSON.stringify({ klang: 'Leads/X', pid: 1 }));
   const r = await (await fetch(`${url}/klang`)).json();
   assert.deepEqual(r, { bass: { klang: 'Leads/X', pid: 1 }, melodie: null });
+});
+
+test('C4 /lage.fx_zuweisung: per unit the channels the kern reported as assigned; none after a restart', async (t) => {
+  const { url, o } = await klangStapel(t);
+  assert.deepEqual((await (await fetch(`${url}/lage`)).json()).fx_zuweisung, [[], [], []]);
+  o.vomKern({ adresse: '/e/fx/zuweisung', felder: { einheit: 1, kanal: 'deck/1', an: 1 } });
+  o.vomKern({ adresse: '/e/fx/zuweisung', felder: { einheit: 1, kanal: 'master', an: 1 } });
+  o.vomKern({ adresse: '/e/fx/zuweisung', felder: { einheit: 1, kanal: 'deck/2', an: 0 } });
+  o.vomKern({ adresse: '/e/fx/zuweisung', felder: { einheit: 3, kanal: 'erz/1', an: 1 } });
+  assert.deepEqual((await (await fetch(`${url}/lage`)).json()).fx_zuweisung, [['deck/1', 'master'], [], ['erz/1']]);
 });
 
 // Task 4 (djk-hand-Nachrüstung): /lage trägt den Studio-Zustand (AUTO/Muster je Strom, geladener Surge-Klang).

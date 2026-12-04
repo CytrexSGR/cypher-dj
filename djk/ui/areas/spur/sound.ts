@@ -14,6 +14,7 @@ import { KLANG_ERR_MAX, KLANG_GRUPPEN, KLANG_AUS_MAX } from '../../server_kopf.t
 import type { Eintrag } from '../../server_kopf.ts';
 import { instanz, REPO_PFADE, baukastenOrdnerVorgabe } from '../../paths.ts';
 import type { Oberflaeche } from '../../server.ts';
+import { autoAusText } from '../../auto_off_text.ts';
 
 // Task 3: Surge-Klänge. Die Python-Logik von djk-klang bleibt (kein Nachbau); der Server spawnt sie ohne Shell.
 // fahre geht NICHT dorthin, sondern als Wirt-Befehl (Spur klang-<gruppe>), damit /abbruch und Stop Cypher es halten können.
@@ -76,7 +77,7 @@ export async function klang(this: Oberflaeche, d: Record<string, unknown>, a: ht
     const r = await wirtRuf(this.wirtSock(gruppe as string), { befehl: 'param', name: n, wert: w });
     return r.ok ? this.json(a, 200, { ok: true }) : this.json(a, 409, { fehler: 'wirt', gruppe, text: String(r.fehler ?? 'wirt refused') });
   } else if (aktion === 'fenster') {   // plan 2026-11-11 task 9: show or hide the plug-in's own editor on the host's display (Andreas' button; not Cypher's)
-    if (this.quelle() === 'cypher') return this.json(a, 403, { fehler: 'nur_andreas', text: 'the Surge window is Andreas\'s' });
+    if (this.quelle() === 'cypher') return this.json(a, 403, { fehler: 'nur_andreas', text: 'the Surge window is the human\'s' });
     if (typeof d.an !== 'boolean') return this.json(a, 400, { fehler: 'an', text: 'an: true or false' });
     const r = await wirtRuf(this.wirtSock(gruppe as string), { befehl: 'fenster', an: d.an });
     return r.ok ? this.json(a, 200, { ok: true, fenster: r.fenster === true, ...(typeof r.grund === 'string' ? { grund: r.grund } : {}) }) : this.json(a, 409, { fehler: 'wirt', gruppe, text: String(r.fehler ?? 'wirt refused') });
@@ -135,6 +136,6 @@ export function reglerNamen(this: Oberflaeche, gruppe: string): Record<string, s
 export function klangSperre(this: Oberflaeche, gruppe: string): Record<string, unknown> | null {
   if (this.kiGestoppt) return { fehler: 'ki_gestoppt' };
   const strom = gruppe === 'bass' ? 2 : 3;
-  if (!leseMusterStand(this.musterOrdner(strom)).autonom) return { fehler: 'auto_aus', strom, text: 'AUTO is off for this instance: Andreas holds it' };
+  if (!leseMusterStand(this.musterOrdner(strom)).autonom) return { fehler: 'auto_aus', strom, text: autoAusText(strom) };
   return null;
 }

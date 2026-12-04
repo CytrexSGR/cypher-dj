@@ -216,6 +216,14 @@ export function ohneFremdeLanen(p: Projekt, s: Spur, behalte: readonly Spur[] = 
   }
   return q;
 }
+// B1 (ohne_master): the rows that take the production master out of a render: every master stage off and the master fader at 0 dB. The group chains and
+// the returns stay as the mix has them. Empty when the master has no stage and no fader move (the render is the same either way).
+export function masterVorStufe(p: Projekt): Record<string, number> {
+  const r: Record<string, number> = {};
+  for (const i of p.master?.inserts ?? []) r[`ins/${i.art}/${i.slot}/an`] = 0;
+  if ((p.master?.fader_db ?? 0) !== 0) r['pm/fader'] = 0;
+  return r;
+}
 export function exportSicht(p: Projekt): Projekt {
   const q = structuredClone(p);
   q.spuren = q.spuren.filter((s) => !(istWirt(s) && !s.freeze));
@@ -268,10 +276,14 @@ export function kurzeFreezeAntwort(r: { rev: number; projekt: Projekt }, spurId:
 // die Sample-Spitze des Exports liegt über der Limiter-Decke (P10), limiter_db_max = größte Absenkung des Set-Limiters während des Renders
 // (positive dB, 0 = griff nie ein).
 export type ExportAntwort = Pick<RenderAntwort, 'frames' | 'spitze_db' | 'regler_quelle'>
-  & { datei: string; abgriff: Abgriff; ueber_decke: boolean; limiter_db_max?: number; dj_schluessel?: true; echtzeit?: true; dauer_s?: number } & Lautheit
+  & { datei: string; abgriff: Abgriff; ueber_decke: boolean; limiter_db_max?: number; dj_schluessel?: true; echtzeit?: true; dauer_s?: number }
+  & { fluechtig?: true } & Lautheit
   & { abgaben?: AbgabeErgebnis[] }   // present exactly when the request carried `abgabe`, same order
   // the three fields are present exactly when the request carried `ziel`; ziel_pruefung is the check of the master
-  & { ziel?: LautheitZiel; ziel_pruefung?: ZielPruefung; ziel_ok?: boolean | null };
+  & { ziel?: LautheitZiel; ziel_pruefung?: ZielPruefung; ziel_ok?: boolean | null; ziel_regel?: ZielRegel };
+// What ziel_ok did with the numbers (wave 22 B5): the distances of the master (measured minus target, 0.1 dB, positive = louder), the tolerance used for each
+// (null: none applies, 0: any excess counts) and one sentence. Only the true peak ceiling is judged, the loudness is information.
+export interface ZielRegel { lufs_abstand: number | null; lufs_toleranz_db: null; tp_abstand: number | null; tp_toleranz_db: 0 | null; text: string }
 // One delivery file of an export (project/abgabe.ts): the request entry (defaults filled), the file and its loudness measured on that file;
 // a delivery that could not be written has datei null and fehler, the master is a complete export anyway
 export type AbgabeErgebnis = Abgabe & Lautheit & { datei: string | null; fehler?: string; ziel_pruefung?: ZielPruefung };
@@ -286,6 +298,7 @@ export interface ExportSpurenAntwort {
   dateien: { art: 'mix' | 'spur' | 'return'; spur_id?: string; return_id?: string; nr?: number; name: string; datei: string | null; spitze_db: number;
     stumm: boolean }[];
   abgabe?: Abgabe;   // the delivery format of the files (defaults filled), only when the request sent one: the folder then holds that format only
+  fluechtig?: true;  // wave 22 B6: the folder lies in /dev/shm/cypherdj* (RAM), gone at djk-stop or a reboot; only when true
 }
 // 1.10 slice 5 (plan E7): a stage keyed by a DJ input (deck/1..4, erz/1) hears nothing in an export (no deck plays in the render): the answer says so,
 // only when it is true
@@ -303,6 +316,21 @@ export function pruefeAntwortZiel(a: ExportAntwort, z: LautheitZiel): void {
   const dateien: Lautheit[] = [a, ...geschrieben];
   const fehlt = (l: Lautheit): boolean => (z.lufs_i !== undefined && l.lufs_i === null) || (z.true_peak_dbtp !== undefined && l.true_peak_dbtp === null);
   a.ziel_ok = pruef.some((p) => p.tp_ueber === true) ? false : dateien.some(fehlt) ? null : true;
+  a.ziel_regel = zielRegel(a.ziel_pruefung, z);
+}
+
+function zielRegel(p: ZielPruefung, z: LautheitZiel): ZielRegel {
+  const wie = (d: number, was: string): string => `${Math.abs(d)} dB ${d < 0 ? 'under' : 'over'} ${was}`;
+  const teile: string[] = [];
+  if (z.lufs_i !== undefined) {
+    teile.push(p.lufs_abstand === null ? 'loudness not measured' : `loudness ${p.lufs_abstand === 0 ? 'on the' : wie(p.lufs_abstand, 'the')} loudness target`);
+  }
+  if (z.true_peak_dbtp !== undefined) {
+    teile.push(p.tp_abstand === null ? 'true peak not measured' : `true peak ${p.tp_abstand === 0 ? 'at' : wie(p.tp_abstand, 'the')} ceiling`);
+  }
+  return { lufs_abstand: p.lufs_abstand, lufs_toleranz_db: null, tp_abstand: p.tp_abstand, tp_toleranz_db: z.true_peak_dbtp === undefined ? null : 0,
+    text: `${teile.join(', ')}. ziel_ok judges only the true peak ceiling (tolerance 0 dB) and whether a needed measurement is missing; `
+      + 'the loudness distance has no tolerance and never changes ziel_ok.' };
 }
 
 const STUMM_GRENZE = -120;          // INTERFACES §1.2: jeder Fader-Wert ≤ −120 dB ist stumm

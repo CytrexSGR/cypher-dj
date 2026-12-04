@@ -16,7 +16,7 @@ const EPS = 1e-9;
 export const TRANSPORT = {
   tempo_setzen(p, a) {
     erlaube(a, 'bpm');
-    if (!zahlOk(a.bpm)) ab('argument_ungueltig', 'bpm: Zahl erwartet');
+    if (!zahlOk(a.bpm)) ab('argument_ungueltig', 'bpm: number expected');
     if (a.bpm < TEMPO_MIN || a.bpm > TEMPO_MAX) ab('tempo_bereich', `${a.bpm} (${TEMPO_MIN}..${TEMPO_MAX})`);
     p.tempo_bpm = a.bpm;
   },
@@ -32,7 +32,7 @@ export const TRANSPORT = {
   loop_setzen(p, a) {
     erlaube(a, 'an', 'von_beat', 'bis_beat');
     const an = flagge(a, 'an')!, von = zahl(a, 'von_beat', 0, MAX_BEAT)!, bis = zahl(a, 'bis_beat', 0, MAX_BEAT)!;
-    if (bis - von < 1) ab('loop_bereich', `bis_beat − von_beat muss mindestens 1 sein (${von}..${bis})`);
+    if (bis - von < 1) ab('loop_bereich', `bis_beat - von_beat must be at least 1 (${von}..${bis})`);
     p.loop = { an, von_beat: von, bis_beat: bis };
   },
 
@@ -40,7 +40,7 @@ export const TRANSPORT = {
   // (nested, off the fast path) and not a playback command (wiedergabeSicht does not know it).
   aufnahme_setzen(p, a) {
     erlaube(a, 'vorzaehler_takte', 'punch', 'overdub');
-    if (['vorzaehler_takte', 'punch', 'overdub'].every((k) => a[k] === undefined)) ab('argument_ungueltig', 'keine Änderung angegeben');
+    if (['vorzaehler_takte', 'punch', 'overdub'].every((k) => a[k] === undefined)) ab('argument_ungueltig', 'no change given');
     const neu = structuredClone(p.aufnahme ?? AUFNAHME_VORGABE) as ProjektAufnahme;
     if (a.vorzaehler_takte !== undefined) {
       if (!(VORZAEHLER_WERTE as readonly unknown[]).includes(a.vorzaehler_takte)) ab('argument_ungueltig', 'vorzaehler_takte: 0, 1, 2 or 4 expected');
@@ -104,7 +104,7 @@ export const TRANSPORT = {
       return;
     }
     const gegeben = META_FELDER.filter((k) => k in a && a[k] !== undefined);
-    if (gegeben.length === 0) ab('argument_ungueltig', `keine Änderung angegeben (${META_FELDER.join(', ')} or aus)`);
+    if (gegeben.length === 0) ab('argument_ungueltig', `no change given (${META_FELDER.join(', ')} or aus)`);
     const m: Record<string, unknown> = { ...p.abgabe_meta };
     for (const k of gegeben) {
       if (a[k] === null) { delete m[k]; continue; }
@@ -157,9 +157,9 @@ export const TRANSPORT = {
 
   metronom_setzen(p, a) {
     erlaube(a, 'an', 'pegel_db', 'ziel');
-    if (['an', 'pegel_db', 'ziel'].every((k) => a[k] === undefined)) ab('argument_ungueltig', 'keine Änderung angegeben');
+    if (['an', 'pegel_db', 'ziel'].every((k) => a[k] === undefined)) ab('argument_ungueltig', 'no change given');
     const an = flagge(a, 'an', true), pegel = zahl(a, 'pegel_db', -60, 0, { opt: true });
-    if (a.ziel !== undefined && a.ziel !== 'master' && a.ziel !== 'cue') ab('argument_ungueltig', 'ziel: master oder cue erwartet');
+    if (a.ziel !== undefined && a.ziel !== 'master' && a.ziel !== 'cue') ab('argument_ungueltig', 'ziel: master or cue expected');
     if (an !== undefined) p.metronom.an = an;
     if (pegel !== undefined) p.metronom.pegel_db = pegel;
     if (a.ziel !== undefined) p.metronom.ziel = a.ziel;

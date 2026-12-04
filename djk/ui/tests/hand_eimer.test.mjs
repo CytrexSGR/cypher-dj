@@ -64,3 +64,12 @@ test('at most 100 keys are kept: the oldest is forgotten', () => {
   for (let i = 0; i < 100; i++) regel(schreib({ wer: wer(`k${i}`), aufruf: 'p' }));
   assert.equal(regel(schreib({ aufruf: 'a21' })), null);
 });
+
+test('A5: the 429 text names the wait in seconds', () => {
+  const { regel } = neu();
+  for (let i = 0; i < 20; i++) regel(schreib({ aufruf: `a${i}` }));
+  assert.match(regel(schreib({ aufruf: 'a20' })).text, /wait 0\.5 s/);
+  const { regel: r2 } = neu();
+  for (let i = 0; i < 3; i++) r2(zerstoer({ aufruf: `d${i}` }));
+  assert.match(r2(zerstoer({ aufruf: 'd3' })).text, /wait 20 s/);
+});

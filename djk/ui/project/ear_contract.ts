@@ -32,6 +32,8 @@ export interface Abschnitt {
   marke: '' | 'drop' | 'aufbau' | 'abfall';
 }
 export interface UrteilAntwort {
+  /** B1/B3: messpunkt only with ohne_master; rechenzeit_s the seconds the run took (added by the route, not by the judgement function). */
+  messpunkt?: 'vor_master'; rechenzeit_s?: number;
   rev: number; von_beat: number; bis_beat: number; tempo_bpm: number; taktart: [number, number]; takte_je_block: number | null;
   /** Tracks measured (at most 24, the loudest by peak); `begrenzt`: more tracks sounded. */
   anzahl: number; begrenzt: boolean;

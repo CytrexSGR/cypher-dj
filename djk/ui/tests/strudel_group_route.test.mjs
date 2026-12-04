@@ -68,6 +68,17 @@ test('three good patterns: equal ziel_beat and gruppe in all folders, one answer
   assert.ok(s.log.some((z) => z.typ === 'muster_gruppe' && z.gruppe === r.j.gruppe && z.verpasst.length === 0));
 });
 
+test('W23 M2 the group answer carries the Strudel warnings per landed stream; a clean pattern has an empty list', T, async (t) => {
+  const s = await live(t, 'sg1h');
+  const stopps = [1, 2].map((st) => attrappe(s.ordner(st), 'landet'));
+  const r = await s.post('/strudel/gruppe', { muster: [MUSTER(1, 'n("0 2").add("<0 3>").scale("C3:major")'), MUSTER(2, 'note("c2")')] });
+  stopps.forEach((f) => f());
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  const eins = r.j.stroeme.find((x) => x.strom === 1), zwei = r.j.stroeme.find((x) => x.strom === 2);
+  assert.ok(Array.isArray(eins.hinweise) && eins.hinweise.some((h) => /^Strudel: .*arithmetic on control pattern/.test(h)), JSON.stringify(eins));
+  assert.deepEqual(zwei.hinweise, []);
+});
+
 test('one broken pattern among three: 400 naming the stream, NO folder changed (content and mtime)', T, async (t) => {
   const s = await live(t, 'sg2');
   fs.mkdirSync(s.ordner(2), { recursive: true });

@@ -171,8 +171,8 @@ of the beta. The short version is the [README](../README.md).
   transport stands and are rendered the same way in the export; the faces of the compressor, saturator and limiter draw a
   ring on a modulated knob. Up to 16 modulators with 8 targets each per project; set them with "+ Mod" in the lane row of a
   track head, with "Mod" in an insert's popover and in the parameter rows of a plugin, or by the agent. The live value shows as a ring around the knob and a second marker on the fader and pan, and the agent reads it with `proj_auto` and a `mod_id`
-- **MIDI FX**: a chain on an instrument track between notes and instrument, in a strip above the front panel of the device
-  view: arpeggiator (seven patterns, rates 1/2 to 1/32 with triplets on the project grid or free in Hz, 1 to 4 octaves, gate),
+- **MIDI FX**: a chain on an instrument track between notes and instrument, in a section titled MIDI FX below the device
+  of the instrument window (closed by default, a mark on its head shows that a stage is on): arpeggiator (seven patterns, rates 1/2 to 1/32 with triplets on the project grid or free in Hz, 1 to 4 octaves, gate),
   and chord, scale, velocity (curve, fixed, random) and chance, in the order chord, scale, arp, velocity, chance, with a seed
   that makes the random parts repeat. Clip notes, played keys and the agent's notes all go through it, the export renders it
   like the playback, and a recording keeps what you played. The agent reads per track how many notes went in and out

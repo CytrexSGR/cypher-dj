@@ -62,6 +62,9 @@ import { loopdeckBereich } from '../live/loopdeck.ts';
 import { maschinenBereich } from '../live/machine.ts';
 import { sessionBereich } from '../live/session.ts';
 import { loopsetsBereich } from '../live/loopsets.ts';
+import { bewegungBereich } from '../live/bewegung.ts';
+import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
+import { ALLE_STROEME, STROM_KANAL, istBkStrom } from '../../../contract/streams.ts';
 import { renderPegelMesser } from '../live/level.ts';
 import { pluginsBereich } from '../plugins/area.ts';
 import { PluginIndex } from '../../plugins/index.ts';
@@ -310,4 +313,12 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
       module: () => this.proj.sitzung.liste().j as unknown as Record<string, unknown>[],
     }),
   }));
+  // standstill reading: which sounding stream and the mixer last changed, how many bars ago (GET /bewegung)
+  this.router.melde(bewegungBereich(this.bereichKontext(), { buch: this.bewegung,
+    bpm: () => { const b = Number((this.kern.uhr as unknown as { bpm?: number } | null)?.bpm); return b > 0 ? b : null; },
+    proTakt: () => this.proTakt(),
+    stroeme: () => ALLE_STROEME.filter((st) => !istBkStrom(st) || this.erzeugerLebt(st)).flatMap((st) => {
+      const m = leseMusterStand(this.musterOrdner(st));
+      return m.text.trim() === '' ? [] : [{ kanal: STROM_KANAL[st as keyof typeof STROM_KANAL], musterMs: typeof m.zeit === 'number' ? m.zeit : null }];
+    }) }));
 }

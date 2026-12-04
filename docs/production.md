@@ -144,8 +144,9 @@ the transport stands, but it is not sample exact like the other targets.
 
 ## MIDI FX
 
-An instrument track can carry a MIDI FX chain between its notes and its instrument. The strip sits above the front panel in the
-device view of a track (RB-338, Cypher Modular instrument, Surge XT) and has the sections Arp, Chord, Scale, Velocity, Chance,
+An instrument track can carry a MIDI FX chain between its notes and its instrument. The strip is a section titled MIDI FX below
+the device, in the instrument window of a track (OPEN on its card) and in the device window. It is closed by default; a mark on
+its head names the stages that are on. It has the sections Arp, Chord, Scale, Velocity, Chance,
 Groove and Seed. A section is on when you set it; On/Off switches the whole chain without losing the settings. The order is fixed:
 Chord, Scale, Arp, Velocity, Chance, Groove.
 

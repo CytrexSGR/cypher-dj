@@ -848,14 +848,20 @@ test('djk-hand proj_lautheit (Paket 1.18 E-b): Körper, Quelle cypher, Ergebnis 
   const e2 = await c.callTool({ name: 'proj_lautheit', arguments: { von_beat: 4, bis_beat: 12 } });
   assert.equal(e2.isError, true); assert.match(e2.content[0].text, /wirt_fehlt/); assert.match(e2.content[0].text, /djk-instrumente --arr1/);
   await c.callTool({ name: 'proj_lautheit', arguments: { je_takte: 8, von_beat: 0 } });   // the curve: je_takte goes through to the server as it is
+  await c.callTool({ name: 'proj_lautheit', arguments: { ohne_master: true } });   // wave 22 B1: the measuring point goes through as it is
   assert.deepEqual(gesehen.map((x) => [x.methode, x.pfad, x.quelle, x.koerper]), [
     ['POST', '/proj/lautheit', 'cypher', {}], ['POST', '/proj/lautheit', 'cypher', { von_beat: 4, bis_beat: 12 }],
-    ['POST', '/proj/lautheit', 'cypher', { von_beat: 0, je_takte: 8 }]]);
+    ['POST', '/proj/lautheit', 'cypher', { von_beat: 0, je_takte: 8 }], ['POST', '/proj/lautheit', 'cypher', { ohne_master: true }]]);
   const werkzeuge = (await c.listTools()).tools;
   const la = werkzeuge.find((x) => x.name === 'proj_lautheit');
-  assert.deepEqual(Object.keys(la.inputSchema.properties).sort(), ['bis_beat', 'je_takte', 'von_beat']);
+  assert.deepEqual(Object.keys(la.inputSchema.properties).sort(), ['bis_beat', 'je_takte', 'ohne_master', 'von_beat']);
+  assert.equal(la.inputSchema.properties.ohne_master.type, 'boolean');
   assert.deepEqual([la.inputSchema.properties.je_takte.type, la.inputSchema.properties.je_takte.minimum, la.inputSchema.properties.je_takte.maximum], ['integer', 1, 256]);
   for (const g of ['lufs_i', 'stumm', 'wirt_fehlt', 'ki_gestoppt', 'export_bereich', 'summe', 'proj_export', 'null (not -70)', 'je_takte', 'verlauf', 'grenzen_beat', 'true_peak', 'grund ruht', 'ruht_clips', 'clip_stumm', 'stumme_clips']) assert.ok(la.description.includes(g), `proj_lautheit nennt ${g}`);
+  for (const n of ['proj_export', 'proj_export_spuren', 'proj_stems', 'mix_aufnahme']) {   // wave 22 B6: the RAM-disk answer field is named
+    const d = werkzeuge.find((x) => x.name === n).description;
+    assert.ok(d.includes('fluechtig: true') && d.includes('/dev/shm/cypherdj*') && d.includes('djk-stop'), `${n} nennt fluechtig`);
+  }
   const pegel = werkzeuge.find((x) => x.name === 'pegel');
   for (const g of ['spur/1..128', 'proj_lautheit', 'sample peak']) assert.ok(pegel.description.includes(g), `pegel nennt ${g}`);
 });
@@ -2178,7 +2184,7 @@ test('djk-hand: oszilloskop asks /oszi and answers figures first, then an envelo
   const { c, gesehen } = await aufbau(t, (m, u) => {
     if (u === '/oszi?kanal=master&sek=5') return [200, { kanal: 'master', bpm: 128, n: 5000, angefragt_ms: 5000, verfuegbar_ms: 5000, vollstaendig: true, ms_je_punkt: 8.3,
       huellkurve_min_db: huelle.map((x) => x - 6), huellkurve_max_db: huelle, spitze_db: -3.1, spitze_t_ms: -2400, rms_db: -18.2,
-      einsaetze: [{ t_ms: -2500, db: 41.2 }, { t_ms: -1200, db: 38 }], pumptiefe_db: 5.9, klick_verdacht: [-300] }];
+      einsaetze: [{ t_ms: -2500, db: 41.2 }, { t_ms: -1200, db: 38 }], pumptiefe_db: 5.9, pump_je_schlag: [{ schlag: 1, tiefe_db: 6.1, min_pos: 0.1 }, { schlag: 2, tiefe_db: 5.7, min_pos: 0.15 }], klick_verdacht: [-300] }];
     if (u === '/oszi?kanal=cue&sek=2') return [409, { fehler: 'kein_ring' }];
   });
   const o = await c.callTool({ name: 'oszilloskop', arguments: { kanal: 'master' } });
@@ -2192,6 +2198,7 @@ test('djk-hand: oszilloskop asks /oszi and answers figures first, then an envelo
   assert.match(text, /RMS -18\.2 dB/);
   assert.match(text, /Onsets \(2\): -2500 ms \+41\.2 dB, -1200 ms \+38 dB/);
   assert.match(text, /Pump depth: 5\.9 dB per beat \(128 BPM\)/);
+  assert.match(text, /Pump per beat \(oldest first, dip dB at position in beat 0..1\): 6\.1 dB at 0\.1, 5\.7 dB at 0\.15/);
   assert.match(text, /Click suspects \(1\): -300 ms/);
   assert.ok(text.indexOf('Peak') < text.indexOf('Envelope'), 'figures before the envelope line');
   const linie = zeilen.find((z) => z.startsWith('Envelope')).split(': ')[1];

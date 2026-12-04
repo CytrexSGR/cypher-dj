@@ -99,6 +99,12 @@ test('13b Strudel skips an add on a control pattern with only a log line; the cl
   assert.match(f.fehler, /plain string is not a pattern/);
 });
 
+test('C7 the same Strudel warning twice within a second is reported both times (the logger drops a repeat inside one second; the run resets it)', () => {
+  const code = 'n("0 2").add("<0 3>").scale("C3:major")';
+  const ersterLauf = lauf(code), zweiterLauf = lauf(code);
+  for (const r of [ersterLauf, zweiterLauf]) assert.ok(r.hinweise.some((h) => /arithmetic on control pattern/.test(h)), JSON.stringify(r.hinweise));
+});
+
 test('14 signal: cutoff(sine.range(200,2000).slow(4)) is sampled at the note starts and flagged continuous; period is four bars', () => {
   const r = lauf('note("48*4").cutoff(sine.range(200,2000).slow(4))');
   assert.deepEqual(r.stetig, ['cutoff']);

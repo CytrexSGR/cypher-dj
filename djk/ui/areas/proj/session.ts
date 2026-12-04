@@ -8,6 +8,7 @@
 // angenommen, kern.regler kein_kern) → Wiedergabe schreiben, wenn nötig (Freeze-Sperre erneut geprüft), dann EINMAL speichern und ins Log → laden,
 // Loop, Metronom, Tempo nachziehen → SSE proj. Der Rückweg der Hand speichert zusammengefasst (höchstens alle 250 ms, ein Eintrag je Geste).
 // Stand Slice 6 (S2-Integration): vollständig. Dazu Transport, Tempo-Regel, Rückweg der Hand, KI-Stopp, KI-Maske (immer spur/0) und der Neustart des Kerns.
+import type { LadeAblehnung } from './core_laedt_nicht.ts';
 import type { StartLauf } from '../../project/machine_render.ts';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -163,6 +164,8 @@ export class ProjSitzung {
   // kern warnings of the last load per track number (modulation_abgelehnt: the kern played the graph file without the track's list);
   // GET /proj/aktuell `warnung`
   private ladeWarnungen = new Map<number, { grund: string; text: string }>();
+  /** E5: the last playback the core refused (receipt 6), null after a load it accepted; the revision is the project's wiedergabe_rev */
+  ladeAblehnung: LadeAblehnung | null = null;
   private readonly hostVorab = new Map<number, { zwischen: number | null; konflikt: number[]; eintritt: number[]; geraeumt: number[];
     span: Map<number, number> }>();
 

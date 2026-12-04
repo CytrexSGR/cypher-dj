@@ -64,8 +64,9 @@ class K {
     this.classList = { add: (c) => klassen.add(c), remove: (c) => klassen.delete(c), toggle: (c, an) => (an ?? !klassen.has(c) ? klassen.add(c) : klassen.delete(c)), contains: (c) => klassen.has(c) };
   }
   setAttribute(k, v) { this.attr[k] = String(v); }
-  append(...k) { this.kinder.push(...k); }
-  replaceChildren(...k) { this.kinder = [...k]; }
+  removeAttribute(k) { delete this.attr[k]; }   // the MIDI FX strip (midi_stufe_operation.js) drops aria-pressed on its dice button
+  append(...k) { for (const c of k) c.parentElement = this; this.kinder.push(...k); }
+  replaceChildren(...k) { for (const c of k) c.parentElement = this; this.kinder = [...k]; }
   addEventListener(t, f) { (this.ev[t] ??= []).push(f); }
   getBoundingClientRect() { return { left: 0, top: 0, width: 200, height: 100 }; }
 }
@@ -108,6 +109,20 @@ test('window: shows the track and tells the page server its track when it loads 
   assert.equal(a.sender.erneut(), true, 'the browser focus: the window sends its track again, whatever the server has');
   await warte(0);
   assert.deepEqual(a.gesendet, [{ spur_id: 's1' }]);
+});
+
+test('window: the MIDI FX section sits below the device, closed; it is hidden while the track is gone (wave 23 M1)', async () => {
+  const a = aufbau();
+  await warte(20);
+  const platte = a.wurzel.kinder[2];
+  const abschnitt = platte.kinder.at(-1);
+  assert.equal(abschnitt.className, 'w-mfx', 'the section is the last thing of the plate: below the device');
+  assert.equal(abschnitt.hidden, false);
+  assert.equal(abschnitt.kinder[0].kinder[1].textContent, 'MIDI FX', 'the head says MIDI FX');
+  assert.equal(abschnitt.kinder[1].hidden, true, 'closed by default');
+  a.z.spuren = [];
+  await a.nachladen(2);
+  assert.equal(abschnitt.hidden, true, 'no track: no section');
 });
 
 test('window: track deleted says so and shows no panel, it comes back when the track exists again', async () => {

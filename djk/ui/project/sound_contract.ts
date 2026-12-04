@@ -41,6 +41,8 @@ export const LIVE_FRAMES = 16384, LIVE_LAUTHEIT_FRAMES = 19200, LIVE_VORLAUF_FRA
 
 export interface AnalyseAntwort { rev: number; von_beat: number; bis_beat: number; dauer_s: number; tempo_bpm: number;
   quelle: Messung; vergleich?: Messung | RefMessung; ueberdeckung?: Ueberdeckung; abgleich?: Abgleich; hinweise: Hinweis[];
+  /** B1: only with ohne_master, the strip was rendered without the production master stages. B3: the seconds this run took (a cached answer keeps its own). */
+  messpunkt?: 'vor_master'; rechenzeit_s?: number;
   /** Strand 5 slice 5: only with resonances in a sounding source. `befehle` is ready for proj_aendern, null when nothing fits (chain full, no free band). */
   vorschlaege?: { resonanz: {
     baender: { hz: number; q: number; schwelle_db: number; bereich_db: number }[]; strang_id: string | null; befehle: unknown[] | null } } }

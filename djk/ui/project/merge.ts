@@ -83,7 +83,7 @@ export function mergePlan(p: Projekt, a: { spur_ids?: unknown; von_beat?: unknow
   const von = a.von_beat as number, bis = a.bis_beat as number;
   const spuren = ids.map((id) => sucheSpur(p, id) ?? ab('spur_unbekannt', id));
   if (quelle === 'cypher' && spuren.some((s) => herkunft(s) === 'andreas')) {
-    ab('merge_andreas_spur', 'Cypher may not merge a track of Andreas: it would be muted');
+    ab('merge_andreas_spur', 'Cypher may not merge a track of the human: it would be muted');
   }
   for (const s of spuren) {
     if (brauchtFreeze(s)) ab('merge_freeze_noetig', `${s.name} has notes that are not frozen; freeze it first (proj_freeze)`);

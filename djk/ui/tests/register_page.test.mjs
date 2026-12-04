@@ -1,6 +1,7 @@
 // Controller register, page side: registerZeilen and geraeteZeilen (pure), baueRegister, baueGeraete and baueLernen over a tiny fake DOM.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { registerZeilen, baueRegister, baueLernen, baueGeraete, namenVon, kacheln, kachelSicht, kachelZaehler, zielZeilen, modulZaehler, zielLabel, falteModule, baueKacheln, baueWaehler, baueZiele, baueWahl, geraeteZeilen } from '../public/register_view.js';
 
 const daten = {
@@ -449,4 +450,22 @@ test('rack macros: modulVon names the rack module, zielLabel says Macro n or the
   assert.ok(sicht.module.some((m) => (m.endsWith('/') ? modulId.startsWith(m) : modulId === m)), 'production lists rack/3');
   const z = modulZaehler([{ pfad: 'rack/3/m1', art: 'regler' }, { pfad: 'rack/3/m2', art: 'regler' }], { zuordnungen: [] }, { sicht: 'production' });
   assert.deepEqual(z.map((x) => [x.id, x.name]), [['rack/3', 'Rack 3']]);
+});
+
+test('P4: channel 0 (a row FOLLOW wrote or a preset: any channel) reads "ch any" in the source column; a real channel keeps its number', () => {
+  const folgen = { geraete: [{ id: 'lernen-2', datei: 'lernen-2.json', rolle: 'lernen', eintraege: 2, leds: 0, fehler: null }], kanten: [
+    { geraet: 'lernen-2', besitzer: 'platz:2', weg: 'kern', quelle: { typ: 'cc', kanal: 0, nr: 13 }, ziel: 'deck/2/filter', art: 'absolut', kurve: null, einheit: 'linear' },
+    { geraet: 'lernen-2', besitzer: 'platz:2', weg: 'kern', quelle: { typ: 'cc', kanal: 1, nr: 14 }, ziel: 'deck/2/trim', art: 'absolut', kurve: null, einheit: 'linear' },
+    { geraet: 'lernen-2', besitzer: 'platz:2', weg: 'kern', quelle: { typ: 'note', kanal: 0, nr: 36 }, ziel: 'deck/2/pfl', art: 'taste', kurve: null, einheit: 'schalter' }] };
+  const q = registerZeilen(folgen, '', { namen: NAMEN }).map((z) => z.quelle).sort();
+  assert.deepEqual(q, ['CC 13 · ch any', 'CC 14 · ch 1', 'Note 36 · ch any']);
+  assert.ok(!q.some((t) => /ch 0/.test(t)), 'no "ch 0" is left');
+});
+
+test('P4: the device row lines wrap instead of cutting the text (the LC3 row lost "default b..." and "8 of ...")', () => {
+  const css = fs.readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+  const regel = css.match(/\.register \.reg-geraet-info \{([^}]*)\}/)?.[1] ?? '';
+  assert.ok(regel.includes('color'), 'the rule exists');
+  assert.ok(!/white-space:\s*nowrap/.test(regel) && !/text-overflow/.test(regel), regel);
+  assert.match(regel, /overflow-wrap:\s*anywhere/);
 });

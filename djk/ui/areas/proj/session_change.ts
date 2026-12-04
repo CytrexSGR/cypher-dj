@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { AnalyseEintrag, AnalyseEnde, Anforderung, Wunsch } from './analysis.ts';
 import { type Anfrage, ausCache, uebersetzeAusCache, vorlauf } from './pattern_run.ts';
 import { type Projekt, type Warp, sucheClip } from '../../project/model.ts';
+import { alleStraenge } from '../../project/model_ids.ts';
 import { aendere } from '../../project/history.ts';
 import type { Quelle } from './core_path.ts';
 import { type MusterMeldung, type ClipMeldung, fuehreListeAus } from '../../project/commands.ts';
@@ -16,10 +17,27 @@ import { pultContainerPfad } from '../../../contract/pult.ts';
 import { schreibeEinsKorrektur } from './sources.ts';
 import { steckfeldVon } from '../../graphs.ts';
 import {
-  type Antwort, type Hinweis, type Koerper, MAX_MUSTER_JE_AUFRUF, type Offen, ProjFehler, REV_JETZT, graphArt, graphKnotenLookup, rastend, schlaf,
+  type Antwort, type Hinweis, type Koerper, MAX_MUSTER_JE_AUFRUF, type Offen, ProjFehler, REV_JETZT, graphArt, graphDatei, graphKnotenLookup, rastend, schlaf,
   steckfeldLookup, surgePatchDa,
 } from './session_helpers.ts';
+import { neueUeberlappungen, ueberlappungHinweis } from './clips_ueberlappen.ts';
+import { geltendeAblehnung, ladeAblehnungFelder } from './core_laedt_nicht.ts';
 import type { ProjSitzung } from './session.ts';
+
+// wave 22 A3: the lanes a command list created, so the caller does not have to guess the id: each auto_neu names the lane that carries its strip and target
+// after the run (index = the command in the list). A command that did not create a lane (the lane was there before) is not listed.
+function neueLanes(alt: Projekt, neu: Projekt, befehle: { befehl?: string; strang_id?: string; spur_id?: string; ziel?: string }[]): Record<string, unknown>[] {
+  const vorher = new Set(alleStraenge(alt).flatMap(({ strang, strangId }) => (strang.automation ?? []).map((l) => `${strangId}:${l.id}`)));
+  const aus: Record<string, unknown>[] = [];
+  befehle.forEach((b, index) => {
+    if (b?.befehl !== 'auto_neu') return;
+    const id = b.strang_id ?? b.spur_id;
+    const s = alleStraenge(neu).find((x) => x.strangId === id);
+    const l = s?.strang.automation?.find((x) => x.ziel === b.ziel);
+    if (s && l && !vorher.has(`${s.strangId}:${l.id}`)) aus.push({ index, lane_id: l.id, spur_id: s.strangId, ziel: l.ziel });
+  });
+  return aus;
+}
 
 export function pruefeRev(this: ProjSitzung, o: Offen, rev: unknown): void {
   if (rev === REV_JETZT) return;   // an in-process caller (the loop deck writes): the rev of the moment the write runs, read inside the serial chain
@@ -29,7 +47,7 @@ export function pruefeRev(this: ProjSitzung, o: Offen, rev: unknown): void {
 // The options of the command run that /proj/aendern and the read-only probe (session_mix.ts) share: the lookups of the session, nothing per call.
 export function aenderOptionen(this: ProjSitzung, o: Offen, quelle: Quelle): NonNullable<Parameters<typeof fuehreListeAus>[2]> {
   return { geraetFx, quelle, ordner: path.resolve(this.projekte.wurzelPfad, o.slug), transienten: this.transienten,
-    graphArt, rastend, graphKnoten: graphKnotenLookup, steckfeldVon: steckfeldLookup,
+    graphArt, graphDatei, rastend, graphKnoten: graphKnotenLookup, steckfeldVon: steckfeldLookup,
     kitDa, presetLies: this.presetLies, surgeBereich, surgePatchDa, pluginDa: (pl) => pl.format !== 'vst3' || fs.existsSync(pl.pfad),
     musterUebersetze: uebersetzeAusCache, kitKlaenge, bkRegler: bkReglerVon, ...(this.pluginIndex ? { pluginIndex: this.pluginIndex } : {}) };
 }
@@ -110,12 +128,20 @@ export async function aendernImLauf(this: ProjSitzung, d: Koerper, quelle: Quell
       probe.stift_aenderungen ?? [], probe.projekt);
   if (antwort.code === 200) this.starteAnalysen(o, quelle, wuensche, alt);
   const stufen = antwort.code === 200 ? await this.stromKompLiveAus(alt, o.projekt) : [];
-  const alle = antwort.code === 200 ? [...hinweise, ...(probe.hinweise ?? []), ...this.einsRueckweg(o, d.befehle, quelle), ...stufen] : hinweise;
+  // E5: the core refused the playback of this revision (or of an earlier one this change inherits): say it, with the revision and the likely cause
+  const gelt = antwort.code === 200 ? geltendeAblehnung(this.ladeAblehnung, o.slug, o.projekt.wiedergabe_rev, this.lage.arr?.nr) : null;
+  const geladen: Hinweis[] = gelt ? [{ index: 0, hinweis: 'kern_laedt_nicht', ...ladeAblehnungFelder(gelt) }] : [];
+  // E6: a change that leaves two clips of one track overlapping (both fire); at most 5 are named, none is a refusal
+  const ueberlappt: Hinweis[] = antwort.code === 200 ? neueUeberlappungen(alt, o.projekt).slice(0, 5).map(ueberlappungHinweis) : [];
+  const alle = antwort.code === 200
+    ? [...hinweise, ...(probe.hinweise ?? []), ...this.einsRueckweg(o, d.befehle, quelle), ...stufen, ...geladen, ...ueberlappt] : hinweise;
   // strudel-clip: one report per generated clip (muster); noten_auslagern: one report per new clip (clips)
+  const neu = antwort.code === 200 ? neueLanes(alt, o.projekt, befehle as { befehl?: string; strang_id?: string; spur_id?: string; ziel?: string }[]) : [];
   const mitBerichten = (j: object): object => ({
-    ...j, ...(musterBerichte.length ? { muster: musterBerichte } : {}), ...(clipBerichte.length ? { clips: clipBerichte } : {}),
+    ...j, ...(neu.length ? { lanes_neu: neu } : {}),
+    ...(musterBerichte.length ? { muster: musterBerichte } : {}), ...(clipBerichte.length ? { clips: clipBerichte } : {}),
   });
-  return antwort.code === 200 && (alle.length || musterBerichte.length || clipBerichte.length)
+  return antwort.code === 200 && (alle.length || musterBerichte.length || clipBerichte.length || neu.length)
     ? { code: 200, j: mitBerichten(alle.length ? { ...(antwort.j as object), hinweise: alle } : (antwort.j as object)) } : antwort;
 }
 

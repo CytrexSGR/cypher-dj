@@ -318,8 +318,12 @@ export function autoLage(this: ProjSitzung, laneId: string | null, spurId: strin
     return { code: 200, j: huellkurveAnsicht(g.clip.id, g.spur.id, g.clip, h, von, bis, bei, grenzeC) };
   }
   if (ziel !== null) throw new ProjFehler(400, 'argument_ungueltig', { text: 'ziel belongs to clip_id' });
-  if (!laneId && !spurId) throw new ProjFehler(400, 'argument_ungueltig', { text: 'lane_id, spur_id or clip_id is required' });
   const grenze = max ?? AUTO_PUNKTE_VORGABE;
+  if (!laneId && !spurId) {   // wave 22 A3: no id lists every lane of the project (tracks, groups, returns, master), without points
+    const alle = alleStraenge(o.projekt).flatMap(({ strang, strangId }) => (strang.automation ?? []).map((l) => ({
+      lane_id: l.id, spur_id: strangId, ziel: l.ziel, punkte_zahl: l.punkte.length, ...(l.gesperrt ? { gesperrt: true } : {}) })));
+    return { code: 200, j: { lanes_zahl: alle.length, lanes: alle } };
+  }
   if (laneId) {
     for (const { strang, strangId } of alleStraenge(o.projekt)) {   // 1.12 slice 6: a lane may sit on a group, a return or the master
       const l = (strang.automation ?? []).find((x) => x.id === laneId);

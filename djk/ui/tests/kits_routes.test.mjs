@@ -145,7 +145,7 @@ test('GET /kits/klaenge lists the sounds of a kit; an unknown or invalid name an
   t.after(() => { if (alt === undefined) delete process.env.CYPHERDJ_KIT_ORDNER; else process.env.CYPHERDJ_KIT_ORDNER = alt; });
   const r = await s.ruf('GET', '/kits/klaenge?name=drums-a');
   assert.equal(r.code, 200);
-  assert.deepEqual(r.j, { name: 'drums-a', klaenge: [{ note: 36, name: 'bd:36' }, { note: 38, name: 'bd:38' }] });
+  assert.deepEqual(r.j.klaenge, [{ note: 36, name: 'bd:36' }, { note: 38, name: 'bd:38' }]);
   for (const n of ['nix', '..%2Fx', '']) {
     const f = await s.ruf('GET', `/kits/klaenge?name=${n}`);
     assert.deepEqual([f.code, f.j.grund], [404, 'kit_unbekannt'], n);
@@ -323,4 +323,22 @@ test('POST /kits/aus_dateien builds the kit in the given order and answers gain_
   assert.equal(JSON.parse(fs.readFileSync(path.join(s.kits, 'dat', 'kit.json'), 'utf8')).klaenge[0].note, 36);
   const v = await s.post('/kits/aus_dateien', { dateien: ['/etc/hostname'], name: 'x2' });
   assert.deepEqual([v.code, v.j.fehler], [403, 'pfad_verboten']);
+});
+
+test('GET /kits/klaenge answers namen: the sound names with the number of variants and the length of each sound; quelle=projekt reads the project kit', async (t) => {
+  const s = await stapel(t, { projekt: true });
+  const alt = process.env.CYPHERDJ_KIT_ORDNER;
+  process.env.CYPHERDJ_KIT_ORDNER = s.kits;
+  t.after(() => { if (alt === undefined) delete process.env.CYPHERDJ_KIT_ORDNER; else process.env.CYPHERDJ_KIT_ORDNER = alt; });
+  schreibeKit(path.join(s.kits, 'dr'), { noten: [0, 1, 2, 3], frames: 48000, aendere: (j) => {
+    j.klaenge[0].name = 'bd:0'; j.klaenge[1].name = 'bd:1'; j.klaenge[2].name = 'hh:0'; j.klaenge[3].name = 'cp:0'; j.klaenge[3].frames = 24000; } });
+  const r = await s.ruf('GET', '/kits/klaenge?name=dr');
+  assert.deepEqual(r.j.namen, [
+    { name: 'bd', varianten: 2, sekunden: [1, 1] }, { name: 'hh', varianten: 1, sekunden: [1] }, { name: 'cp', varianten: 1, sekunden: [0.5] }]);
+  schreibeKit(path.join(s.projekt, 'kits', 'pk'), { noten: [0], frames: 96000, aendere: (j) => { j.klaenge[0].name = 'rim:0'; } });
+  const p = await s.ruf('GET', '/kits/klaenge?name=pk&quelle=projekt');
+  assert.equal(p.code, 200);
+  assert.deepEqual(p.j.namen, [{ name: 'rim', varianten: 1, sekunden: [2] }]);
+  const f = await s.ruf('GET', '/kits/klaenge?name=pk');
+  assert.equal(f.code, 404, 'a project kit is not found as a global one');
 });

@@ -33,6 +33,7 @@ every argument and every refusal. This card says which route to take and what tr
 ## Kits
 
 - `kits {aktion: "liste"}` shows the kits and whether each is global or of the open project. The `starter` kit ships with the studio.
+  `kits {aktion: "zeige", name}` (or `proj_kits {name}`) answers the sound names of one kit with their variants and the length of each variant: read it before you write a name in a pattern.
 - Build a kit from files with `aus_dateien` (the order is the pad order, the first file becomes pad 36) or from a folder with `aus_ordner`.
   `normieren_db` brings every pad to one peak.
 - A kit that a project names is never changed in place: `pad_bearbeiten` and `klang_einstellen` write a copy `<name>-2` and say so (`kopie: true`).
@@ -43,6 +44,8 @@ every argument and every refusal. This card says which route to take and what tr
   Hats, snare and clap stay. The answer lists what moved; the source kit is not changed.
 - A kit track starts the sound of the note number at the exact sample. It has no parameters and cannot be automated. At most eight kit devices
   per project. In Strudel text `bd:2` is the third sound of the bank `bd`; an unknown name is refused with the kit's list.
+- A test instance that has no kit folder of its own is refused with `kit_ordner_fehlt` when it would write a kit (`aus_ordner`, `aus_dateien`, `stimmen`, `klang_einstellen`, `pad_bearbeiten`)
+  instead of writing into the owner's kit folder: give it a folder of its own first (the environment variable `CYPHERDJ_KIT_ORDNER`).
 - `vorhoeren` plays a kit on the headphone cue; with no headphones it answers `kein_kopfhoerer`.
 
 ## Instruments from files and resynthesis
@@ -92,7 +95,7 @@ project tempo from the file, all in one undo step.
 
 `proj_export {}` renders the mix of the loop range and reports `lufs_i`, `lra` and `true_peak_dbtp`. `proj_export_spuren {}` writes a folder with the mix, every unmuted track alone
 (its own fader and pan) and every fed return wet only. Use it when the human wants stems or a mastering engineer needs separate files. Without `abgabe` the files are 48 kHz
-32 bit float WAV; `abgabe {format: "wav" | "flac", bits, rate_hz, dither}` writes every file in that format. The folder is new every time, nothing is overwritten. With a plugin stage on
+32 bit float WAV; `abgabe {format: "wav" | "flac", bits, rate_hz, dither}` writes every file in that format. The folder is new every time, nothing is overwritten. An answer with `fluechtig: true` (also from `proj_export`) names a file or folder in a RAM folder of a test instance: it is gone when that instance stops, so copy it out first. With a plugin stage on
 (a foreign effect) it is refused with `host_insert_echtzeit`: export the mix with `proj_export`, which captures it in real time. An answer entry with `datei: null` is a muted track; `stumm: true`
 means a file of silence.
 

@@ -386,7 +386,8 @@
   "* (muster)",
   "* (muster)",
   "* (muster)",
-  "GET /suche"
+  "GET /suche",
+  "GET /bewegung"
  ],
  "ergebnis": [
   {
@@ -711,6 +712,9 @@
      "null"
     ],
     "fx_routing": "string",
+    "fx_zuweisung": [
+     "[]"
+    ],
     "ki": {
      "gestoppt": "boolean"
     },

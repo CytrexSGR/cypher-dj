@@ -186,7 +186,8 @@ s("sd*<4 8 16 32>").velocity("<0.4 0.55 0.75 1>")
 sounds like the tempo is rising while it stays fixed. The same idea works with any short sound.
 
 **Vary:** Two bars (quarter, then sixteenth) for a shorter build. Open a filter or raise the send level to a hall or delay
-over the same bars with `regler` or a send lane. Play it on a clap for a lighter feel. End with a beat of silence (A10).
+over the same bars with `regler` or a send lane; moves that must start on the same bar go in one `regler {griffe: [...]}`
+call (up to 8, answer `gleicher_takt`). Play it on a clap for a lighter feel. End with a beat of silence (A10).
 
 **Check:** Count the events per bar in the pattern: 4, 8, 16, 32. `pegel` max grows bar by bar. Listen: does it speed up, and
 does the bar after it hit harder?

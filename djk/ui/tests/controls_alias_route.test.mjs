@@ -98,6 +98,7 @@ test('auto_aus for cypher on erz/2/fader when AUTO is off for stream 2; Andreas 
   assert.equal((await s.post('/strudel/autonom', { an: false, strom: 2 })).code, 200);
   const r = await regler(s, { pfad: 'erz/2/fader', nach: -6 });
   assert.deepEqual([r.code, r.j.fehler, r.j.strom], [409, 'auto_aus', 2], JSON.stringify(r.j));
+  assert.match(r.j.text, /^AUTO is off for stream 2: only the human can switch it on/, r.j.text);   // C2: it says what to do
   assert.equal(teile(s).length, 0);
   assert.equal((await regler(s, { pfad: 'erz/2/fader', nach: -6 }, {})).code, 200);
 });

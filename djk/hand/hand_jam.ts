@@ -207,7 +207,7 @@ export const WERKZEUGE_JAM: Werkzeug[] = [
     + '{spur: n, instrument: bk:<graph> | kit:<name> | rb338 | surge:<patch>, name?} adds track n (the next free number) or changes the instrument of track n (1 to 8; a ninth is spur_voll; '
     + 'a Surge track without its host is wirt_fehlt, start it with instrumente {produktion}). '
     + '{spur: n, muster: code, bezeichnung?, ueberschreiben?} writes a Strudel pattern into track n (label every write); answers takt_ab (the bar it lands on, null with sofort true when the transport stands), '
-    + 'periode_takte, loop_takte, naht, ohne_ziel, and ruht true with a hinweis when the track rests (the pattern is written but silent until stumm false); refused with muster_fehler / muster_zu_gross / muster_zeit (the evaluation text) and handarbeit_vorhanden (hand work in the track: ueberschreiben true replaces it). '
+    + 'periode_takte, loop_takte, naht, ohne_ziel, hinweise (Strudel warnings such as a skipped arithmetic on a control pattern: the pattern plays unchanged there), and ruht true with a hinweis when the track rests (the pattern is written but silent until stumm false); refused with muster_fehler / muster_zu_gross / muster_zeit (the evaluation text) and handarbeit_vorhanden (hand work in the track: ueberschreiben true replaces it). '
     + '{spur: n, stumm: true | false} rests or lifts the rest of track n at the next bar line (answers takt_ab). '
     + '{szene: name, sichern: true} saves the current state of all tracks as a scene (same name overwrites, at most 16); {szene: name} launches it at the next bar line (answers takt_ab and the tracks that change); '
     + '{szene: name, loeschen: true} deletes it (szene_unbekannt, szenen_voll). '

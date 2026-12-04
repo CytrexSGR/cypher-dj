@@ -13,13 +13,16 @@ export interface UrteilOptionen {
   analysiereViele?: (dateien: (string | null)[], frames: number) => Promise<Teilmessung[]>;
   messungModul?: string;
 }
-const FELDER = ['urteil', 'von_beat', 'bis_beat', 'takte_je_block', 'ohne_freeze'];
+const FELDER = ['urteil', 'von_beat', 'bis_beat', 'takte_je_block', 'ohne_freeze', 'ohne_master'];
 
 export async function urteilLauf(a: Ausgabe, o: UrteilOptionen, d: Record<string, unknown>): Promise<UrteilAntwort> {
   for (const k of Object.keys(d)) if (!FELDER.includes(k)) throw new AusgabeFehler('argument_ungueltig', `unknown field ${k}`);
   if (d.urteil !== true) throw new AusgabeFehler('argument_ungueltig', 'urteil: true is required');
   if (d.ohne_freeze !== undefined && typeof d.ohne_freeze !== 'boolean') {
     throw new AusgabeFehler('argument_ungueltig', 'ohne_freeze: true or false is required');
+  }
+  if (d.ohne_master !== undefined && typeof d.ohne_master !== 'boolean') {
+    throw new AusgabeFehler('argument_ungueltig', 'ohne_master: true or false is required');
   }
   const tj = d.takte_je_block;
   if (tj !== undefined && !(Number.isInteger(tj) && (tj as number) >= 1 && (tj as number) <= MAX_BLOECKE)) {
@@ -54,8 +57,8 @@ export async function urteilLauf(a: Ausgabe, o: UrteilOptionen, d: Record<string
     const von = (x: unknown): Teilmessung | null => { const i = liste.findIndex((y) => y === x); return i < 0 ? null : ms[i]; };
     const eing: UrteilSpur[] = spuren.map((s) => ({ id: s.id, name: s.name, messung: von(gewaehlt.find((g) => g.s === s)) }));
     return mod.urteil({ projekt: p, von: pre.von, bis: pre.bis, takteJeBlock, spuren: eing, master: von(master), begrenzt, rev: r.rev });
-  });
+  }, { ohneMaster: d.ohne_master === true });
   a.protokolliere({ typ: 'proj_analyse', urteil: true, von_beat: pre.von, bis_beat: pre.bis, anzahl: antwort.anzahl, befunde: antwort.befunde.length,
     ms: Date.now() - t0 });
-  return antwort;
+  return { ...antwort, ...(d.ohne_master === true ? { messpunkt: 'vor_master' as const } : {}), rechenzeit_s: Math.round((Date.now() - t0) / 100) / 10 };
 }

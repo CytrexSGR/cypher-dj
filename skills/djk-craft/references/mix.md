@@ -391,7 +391,8 @@ do not trust the limiter's display. The export is taken after the master fader a
 **Pitfall:** A master fader above 0 dB, or loudness chased with the limiter while the mix is still crowded.
 
 **Pitfall, the target flag:** with a `ziel` the export answers `ziel_ok`, and the loudness distance alone never changes it, only
-a true peak above the ceiling does. Read `lufs_abstand` too: in one project `ziel_ok` was true at 1.7 dB under the target.
+a true peak above the ceiling does. Read `lufs_abstand` too: in one project `ziel_ok` was true at 1.7 dB under the target. `ziel_regel` in the answer says the same
+in a sentence and gives the tolerances it used.
 The export is also the cheap measuring loop: a round of about a minute for two minutes of music in that project, against
 several minutes for `proj_lautheit` and about ten for `proj_analyse {urteil: true}` (host busy; one project).
 
@@ -432,7 +433,8 @@ means a phase or width problem. `proj_lautheit` reads silent tracks as `stumm: t
 **Pitfall, a hot master:** a strip measure of `proj_lautheit` runs through the group and the production master chain. With a
 master utility pushed up and a limiter behind it, each loud strip reads the limiter ceiling and the strip loudnesses no longer
 add up or follow the faders (one project: kick -10.4 LUFS, every loud strip at -1.0 dBTP). Set the levels of the strips first,
-then the master gain.
+then the master gain; or measure with `ohne_master: true`, which leaves out the production master stages and its fader (the
+answer says `messpunkt: "vor_master"`).
 
 ## X15: Muddy, harsh, thin, boxy, cold, smeared
 

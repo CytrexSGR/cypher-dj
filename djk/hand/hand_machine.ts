@@ -49,6 +49,14 @@ async function startWert(p: Json): Promise<number | null> {
   return letzte.get(knopf(p)) ?? null;
 }
 
+// `neu` answers a short receipt: the place, the kind and the tracks by their position in the machine (the `spur` of the other aktionen), not the whole project.
+function neuQuittung(p: Json, r: { code: number; j: Json }): { code: number; j: Json } {
+  const j = r.j as { rev?: number; gruppe_id?: string; projekt?: { spuren?: { nr: number; id: string; name: string; ausgang?: { id?: string } }[] }; kanal_ausgelassen?: unknown };
+  if (r.code !== 200 || !Array.isArray(j.projekt?.spuren) || typeof j.gruppe_id !== 'string') return r;
+  const spuren = j.projekt.spuren.filter((s) => s.ausgang?.id === j.gruppe_id).sort((x, y) => x.nr - y.nr).map((s, i) => ({ nr: i + 1, spur_id: s.id, name: s.name }));
+  return { code: 200, j: { ok: true, platz: p.platz as number, typ: p.typ as string, rev: j.rev ?? null, gruppe_id: j.gruppe_id, spuren, ...(j.kanal_ausgelassen !== undefined ? { kanal_ausgelassen: j.kanal_ausgelassen } : {}) } as Json };
+}
+
 async function live(p: Json): Promise<{ code: number; j: Json }> {
   const k = knopf(p);
   const nein = liveFehler(p);
@@ -105,7 +113,7 @@ export const WERKZEUGE_MASCHINE: Werkzeug[] = [
       + 'grid point (an empty slot stops its track). '
     + 'A free box (typ frei) holds 1..16 tracks, each an RB-338 voice or a Cypher Modular graph: neu {platz, typ: "frei", spuren: ["rb338", '
       + '"bk:takt-stimme", ...]}; it is made from the hand or the text and kept as a saved box, there is no box editor. '
-    + 'aktion: stand (all four places: tracks, cells, run state, fill), neu {platz, typ, spuren?}, leeren {platz}, '
+    + 'aktion: stand (all four places: tracks, each with its sound klang (the Cypher Modular graph, e.g. takt-stimme on a TAKT-16; null on an RB-338 track), cells, run state, fill), neu {platz, typ, spuren?} (answers a receipt {ok, platz, typ, rev, gruppe_id, spuren: [{nr, spur_id, name}], kanal_ausgelassen?}, not the whole project), leeren {platz}, '
       + 'start {platz, muster 1..16 | kette, raster?, spur?} (answers '
       + 'ab_beat, gestartet, gestoppt; spur launches ONE unit of an RB-338, the other keeps playing; kette = 1..16 pattern numbers instead of muster: '
       + 'each run advances on the pattern end, [1,1,2,3] plays 1 twice, then 2, then 3, then starts over, until the next start or stopp; '
@@ -165,7 +173,7 @@ export const WERKZEUGE_MASCHINE: Werkzeug[] = [
       + '...` (rate 0..16, vfad), `euklid c2 3 8 [r1 n] [r2 n] [tro n] [op or|xor|and|sub]`; `;` starts a comment. '
     + 'A write onto a machine that plays takes effect at the next pass, never mid pass; launches and stops are quantised to the grid. '
     + 'Refused with 409 or 400: maschine_fehlt (no machine on that place), kein_liveprojekt, ki_gestoppt (Stop Cypher), kanal_offen and deck_laeuft (neu or '
-      + 'leeren on a place whose channel is open or whose deck plays), platz_belegt, zu_viele_bk (a TAKT-16 adds 16 Cypher Modular tracks and a free box one per bk entry; refused when that would pass 32 bk tracks in the project), '
+      + 'leeren on a place whose channel is open or whose deck plays), platz_belegt, zu_viele_bk (a TAKT-16 adds 16 Cypher Modular tracks and a free box one per bk entry; refused when that would pass 32 bk tracks in the project; the text names what occupies the pool, per machine or track), '
     + 'kette_abgelehnt (the core refused a queued chain launch), zu_viele_durchlaeufe (a row needs more than 64 passes), '
     + 'zu_viele_ereignisse (a stream over the caps), rev_veraltet, keine_uhr (no core clock yet), '
       + 'argument_ungueltig, argument_unbekannt.',
@@ -295,6 +303,7 @@ export const WERKZEUGE_MASCHINE: Werkzeug[] = [
       if (!weg) return falsch(`unknown aktion ${String(p.aktion)}`);
       const d: Json = {};
       for (const k of weg[1]) if (p[k] !== undefined) d[k] = p[k];
-      return httpGrund('POST', weg[0], d);
+      const r = await httpGrund('POST', weg[0], d);
+      return p.aktion === 'neu' ? neuQuittung(p, r) : r;
     } },
 ];

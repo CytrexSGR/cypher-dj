@@ -33,6 +33,13 @@ export function absNoten(s: Pick<Spur, 'clips'>, von: number, bis: number): AbsN
   return aus.sort((x, y) => x.beat - y.beat);
 }
 
+/** The fundamentals (Hz, MIDI standard A4 = 69 = 440 Hz) of the distinct notes a pitched track plays in [von, bis); none for a kit track, whose note
+ *  numbers pick samples, not pitches. The resonance hint leaves a peak on one of them out. */
+export function grundtoeneHz(s: Pick<Spur, 'clips' | 'geraet'>, von: number, bis: number): number[] {
+  if (s.geraet?.art === 'intern' && s.geraet.name === 'kit') return [];
+  return [...new Set(absNoten(s, von, bis).map((n) => n.ton))].sort((a, b) => a - b).map((ton) => 440 * 2 ** ((ton - 69) / 12));
+}
+
 /** The key of the project at a beat: the harmony lane entry in force, else the project key; null = none. */
 export function tonartBei(p: Pick<Projekt, 'tonart' | 'harmonie'>, beat: number): Tonart | null {
   let k: Tonart | null = p.tonart ?? null;

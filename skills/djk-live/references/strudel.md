@@ -196,8 +196,9 @@ s("<bd ~ ~ ~ sd ~ ~ ~>") // expect: period=8
 - `add(7)` on a control pattern (after `.scale`) is skipped with a warning in `hinweise`: add before `.scale`, or use
   `.add(note(7))`.
 - `.add("<0 3>")` with a plain string on `n(...)` or `note(...)` is skipped the same way, on a live stream, a jam track and a
-  clip alike. Write `.add(n("<0 3>"))`. Only `proj_muster` returns the warning (`muster[].hinweise`); a stream or jam write
-  answers without it, so check `periode_takte` or listen.
+  clip alike. Write `.add(n("<0 3>"))`. The warning comes back in `hinweise` of the `strudel` write, of the `jam` write and
+  of `proj_muster` (`muster[].hinweise`). Read `hinweise` after every write: an empty list is a clean pattern, a line
+  starting with `Strudel:` means the pattern plays unchanged at that spot.
 - `cpm(...)` is recorded and ignored: the tempo stays the project's.
 - `.voicing()` without a chord and an arp on a name list (`arp("<up down>")`) make no events: the answer has no notes.
 - `.hush()` is silence; use it only when you want silence.
@@ -227,8 +228,8 @@ Kits ship in `djk/starter/kits.json` and the folder `proj_kits` lists. The publi
 | `rim` | 1 | `cp` | 1 |
 | `lt mt ht` | 2 each | `cr rd` | 3 each |
 
-`starter-808` has the same banks, two `bd` and a `perc` bank of two. Other kits (your own, recorded loops) differ: read the list
-with `proj_kits` or `kits {aktion: "liste"}` before you write a name. The standard names in the craft cards (`bd sd cp hh oh
+`starter-808` has the same banks, two `bd` and a `perc` bank of two. Other kits (your own, recorded loops) differ: read the sound names of the kit with `kits {aktion: "zeige", name}` or
+`proj_kits {name}` before you write a name (`kits {aktion: "liste"}` and `proj_kits` alone list only the kits). The standard names in the craft cards (`bd sd cp hh oh
 rim rd cr lt mt ht`) exist in every shipped kit.
 
 ```strudel-check
@@ -244,7 +245,7 @@ What the three paths do with an unknown sound differs, and only one tells you:
 
 - A **kit track** (jam, `proj_muster`) refuses the whole pattern with `klang_unbekannt`; the text lists the kit's banks.
 - A **drum stream** drops the event silently. Nothing in the answer says so (only a line in the generator log). If a
-  stream layer is quiet, check its names against `kits` first.
+  stream layer is quiet, check its names with `kits {aktion: "zeige", name}` first.
 - An **instrument track** with `s("...")` and no note refuses with `muster_ziel_passt_nicht`. With a note, `s` is ignored.
 
 Baukasten graph tracks and streams take notes only: the graph is the sound. A chord is written out
@@ -386,13 +387,13 @@ note("<[c3,eb3,g3] [ab2,c3,eb3] [bb2,d3,f3] [g2,bb2,d3]>").clip(1)
 Each case shows the symptom an agent sees.
 
 1. **A sound the kit lacks.** `s("bd perc")` on the starter kit: a jam track or clip answers `klang_unbekannt` and lists the
-   banks; a drum stream plays only the `bd` and says nothing. Read the kit list first.
+   banks; a drum stream plays only the `bd` and says nothing. Read the kit's sound names first (`kits zeige`).
 2. **A note on a kit track, a sound on an instrument track.** `note("c2")` on a kit track and `s("bd*4")` on a bass track
    are `muster_ziel_passt_nicht`. Drums need `s`, pitched tracks need `note` or `n().scale()`.
 3. **Tone fields in the pattern.** `lpf`, `room`, `pan` on a live stream: no error, no sound change, `taub` in
    `studio`. On a jam track: `ohne_ziel`, or `kein_filter` / `kein_send` / `kein_kit_parameter` with the next step. Put the tone in the device.
 4. **Arithmetic after `.scale`, or with a plain string.** `n("0 2").scale("C2:minor").add(7)` and `n("0 2").add("<0 3>")` play the
-   plain notes and warn in `hinweise` (only `proj_muster` returns it). Add before `.scale`, and add a pattern: `.add(note(7))`
+   plain notes and warn in `hinweise`, which every write answers. Add before `.scale`, and add a pattern: `.add(note(7))`
    or `.add(n("<0 3>"))`.
 5. **A period that does not divide 32.** `s("bd*4").slow(3)` repeats every 3 bars: the jam keeps the 3-bar loop but it jumps
    where the 32-bar module wraps (`naht: true`). For a clean loop pick 1, 2, 4, 8 or 16 bars.

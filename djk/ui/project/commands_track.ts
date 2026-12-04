@@ -86,10 +86,10 @@ export const SPUR = {
   spur_neu(p, a, ctx) {
     erlaube(a, 'art', 'name', 'geraet', 'gruppe');
     const art = a.art;
-    if (art !== 'audio' && art !== 'instrument') ab('argument_ungueltig', 'art: audio oder instrument erwartet');
-    if (art === 'audio' && a.geraet !== undefined) ab('argument_ungueltig', 'geraet: nur für Instrument-Spuren');
-    if (p.spuren.length >= MAX_SPUREN) ab('spur_bereich', `alle ${MAX_SPUREN} Spuren belegt`);
-    const nr = Array.from({ length: MAX_SPUREN }, (_, i) => i + 1).find((n) => !p.spuren.some((s) => s.nr === n)) ?? ab('spur_bereich', 'keine freie Nummer');
+    if (art !== 'audio' && art !== 'instrument') ab('argument_ungueltig', 'art: audio or instrument expected');
+    if (art === 'audio' && a.geraet !== undefined) ab('argument_ungueltig', 'geraet: only for instrument tracks');
+    if (p.spuren.length >= MAX_SPUREN) ab('spur_bereich', `all ${MAX_SPUREN} tracks are used`);
+    const nr = Array.from({ length: MAX_SPUREN }, (_, i) => i + 1).find((n) => !p.spuren.some((s) => s.nr === n)) ?? ab('spur_bereich', 'no free number');
     const spurId = neueId(p, 'spur');
     const geraet = art === 'instrument' ? baueGeraet(p, a.geraet ?? { art: 'intern' }, undefined, ctx, undefined, spurId) : undefined;
     const standard = geraet?.art === 'rack' ? 'Rack' : geraet?.art === 'intern'   // S20: a bk track is named after its graph; 1.9: a kit track after its kit
@@ -105,16 +105,16 @@ export const SPUR = {
   },
 
   spur_aendern(p, a, ctx) {
-    if (a.von !== undefined) ab('argument_ungueltig', 'von: unveränderlich (Spec 6.22), die Herkunft einer Spur ändert kein Befehl');
+    if (a.von !== undefined) ab('argument_ungueltig', 'von: immutable (spec 6.22), no command changes where a track came from');
     erlaube(a, 'spur_id', 'name', 'farbe', 'fader_db', 'pan', 'mute', 'solo', 'geraet', 'gruppe', 'arm', 'eingang', 'monitor', 'filter', 'eq', 'kill', 'fx');
     const s = spurVon(p, idArg(a, 'spur_id'));
     const FELDER = ['name', 'farbe', 'fader_db', 'pan', 'mute', 'solo', 'geraet', 'gruppe', 'arm', 'eingang', 'monitor', 'filter', 'eq', 'kill', 'fx'];
     if (FELDER.every((k) => a[k] === undefined)) {
-      ab('argument_ungueltig', 'keine Änderung angegeben');
+      ab('argument_ungueltig', 'no change given');
     }
     const name = text(a, 'name', 80);
     const gruppe = a.gruppe === null ? null : gruppeArg(a);       // null nimmt die Spur aus ihrer Gruppe
-    if (a.farbe !== undefined && (typeof a.farbe !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(a.farbe))) ab('argument_ungueltig', 'farbe: #rrggbb erwartet');
+    if (a.farbe !== undefined && (typeof a.farbe !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(a.farbe))) ab('argument_ungueltig', 'farbe: #rrggbb expected');
     const fader = zahl(a, 'fader_db', FADER_MIN, FADER_MAX, { opt: true }), pan = zahl(a, 'pan', -1, 1, { opt: true });
     const filter = zahl(a, 'filter', -1, 1, { opt: true });
     if (filter !== undefined && s.zellen === undefined) ab('argument_ungueltig', 'filter: only for a track of a loop deck');
@@ -125,10 +125,10 @@ export const SPUR = {
     const fx = a.fx === undefined ? undefined : fxArg(a.fx);
     if (fx !== undefined && s.zellen === undefined) ab('argument_ungueltig', 'fx: only for a track of a loop deck');
     const mute = flagge(a, 'mute', true), solo = flagge(a, 'solo', true);
-    if (a.geraet !== undefined && s.art !== 'instrument') ab('argument_ungueltig', 'geraet: nur für Instrument-Spuren');
+    if (a.geraet !== undefined && s.art !== 'instrument') ab('argument_ungueltig', 'geraet: only for instrument tracks');
     const geraet = a.geraet !== undefined ? baueGeraet(p, a.geraet, s.id, ctx) : undefined;
     if (a.arm !== undefined || a.eingang !== undefined || a.monitor !== undefined) {   // 1.8: kein Regler, kein Neuladen (wiedergabeSicht kennt das Feld nicht)
-      if (a.arm !== undefined && typeof a.arm !== 'boolean') ab('argument_ungueltig', 'arm: true oder false erwartet');
+      if (a.arm !== undefined && typeof a.arm !== 'boolean') ab('argument_ungueltig', 'arm: true or false expected');
       if (a.monitor !== undefined && !['aus', 'auto', 'ein'].includes(a.monitor as string)) ab('argument_ungueltig', 'monitor: aus, auto or ein expected');
       const alt = s.aufnahme ?? { scharf: false, eingang: null };
       let eingang = alt.eingang;
@@ -140,7 +140,7 @@ export const SPUR = {
       // the cap of eight counts audio tracks only; an armed instrument track (midi) does not take a slot
       if (s.art === 'audio' && scharf && !alt.scharf
         && p.spuren.filter((x) => x !== s && x.art === 'audio' && x.aufnahme?.scharf).length >= MAX_ARM_AUDIO) {
-        ab('zu_viele_scharf', `höchstens ${MAX_ARM_AUDIO} scharfe Audio-Spuren`);
+        ab('zu_viele_scharf', `at most ${MAX_ARM_AUDIO} armed audio tracks`);
       }
       if (scharf || eingang !== null || monitor !== undefined) s.aufnahme = { scharf, eingang, ...(monitor !== undefined ? { monitor } : {}) } as SpurAufnahme;
       else delete s.aufnahme;
@@ -258,7 +258,7 @@ export const SPUR = {
   spur_verschieben(p, a) {
     erlaube(a, 'spur_id', 'index');
     const s = spurVon(p, idArg(a, 'spur_id'));
-    if (!Number.isInteger(a.index)) ab('argument_ungueltig', 'index: ganze Zahl erwartet');
+    if (!Number.isInteger(a.index)) ab('argument_ungueltig', 'index: whole number expected');
     if (a.index < 0 || a.index >= p.spuren.length) ab('index_bereich', `${a.index} (0..${p.spuren.length - 1})`);
     p.spuren.splice(p.spuren.indexOf(s), 1);
     p.spuren.splice(a.index, 0, s);

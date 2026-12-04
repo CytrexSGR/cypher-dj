@@ -1,0 +1,136 @@
+// Wave 22 lane C: helpers of the live hand that hand_live.ts calls (several regler moves in one call, the full stop of stille, warte until a bar).
+import { type Json, http, AUFRUF, lageForm, proTaktVon, FEHL_STATUS, WARTE_FRIST_MAX_MS } from './hand_core.ts';
+
+const isObj = (x: unknown): x is Json => x !== null && typeof x === 'object' && !Array.isArray(x);
+const ungueltig = (text: string) => ({ code: 400, j: { fehler: 'argument_ungueltig', text } });
+export const GRIFFE_MAX = 8;
+
+// A move failed when the page refused it (HTTP 4xx/5xx) or the core receipt says refused, cancelled or late-dropped.
+const gescheitert = (r: { code: number; j: Json }): boolean => r.code >= 400 || FEHL_STATUS.has(Number((r.j.quittung as { status?: number } | null | undefined)?.status));
+
+// regler {griffe: [{pfad, nach, takte?, ab?, form?}, ...]}: the moves go out together (one HTTP call each, all started at once), so they land on the same bar line.
+export async function reglerGriffe(p: Json): Promise<{ code: number; j: Json }> {
+  const liste = p.griffe;
+  if (!Array.isArray(liste) || liste.length < 1 || liste.length > GRIFFE_MAX) return ungueltig(`griffe: a list of 1..${GRIFFE_MAX} moves {pfad, nach, takte?, ab?, form?}`);
+  if (p.pfad !== undefined || p.nach !== undefined || p.takte !== undefined || p.ab !== undefined || p.form !== undefined) {
+    return ungueltig('griffe: give either griffe or a single move (pfad, nach, ...), not both');
+  }
+  for (const [i, g] of liste.entries()) {
+    if (!isObj(g) || typeof g.pfad !== 'string' || g.pfad === '' || typeof g.nach !== 'number') return ungueltig(`griffe[${i}]: pfad (text) and nach (number) are needed`);
+    const fremd = Object.keys(g).filter((k) => !['pfad', 'nach', 'takte', 'ab', 'form'].includes(k));
+    if (fremd.length) return ungueltig(`griffe[${i}]: unknown field ${fremd.join(', ')} (allowed: pfad, nach, takte, ab, form)`);
+  }
+  // The hearing-check gate of the page judges each move against the level standing BEFORE the call, so fader and trim of one container strip sent
+  // together could each look like "not opening" while both together open it. Such a pair goes in separate calls (the second then sees the first).
+  const streifen = new Map<string, string[]>();
+  for (const g of liste as Json[]) {
+    const m = /^((?:deck|pad)\/\d+)\/(fader|trim)$/.exec(g.pfad as string);
+    if (m) streifen.set(m[1], [...(streifen.get(m[1]) ?? []), m[2]]);
+  }
+  for (const [strip, welche] of streifen) {
+    if (new Set(welche).size > 1) return { code: 409, j: { fehler: 'streifen_getrennt', text: `griffe: fader and trim of ${strip} in one call could open the strip past the hearing check; send them as separate regler calls` } };
+  }
+  // Every move is its own write for the rate limit: each request carries its own call id (else the bucket would count the whole call once).
+  const aufruf = AUFRUF.getStore();
+  const sende = (g: Json, i: number) => (aufruf ? AUFRUF.run({ ...aufruf, aufruf: `${aufruf.aufruf}#${i}` }, () => http('POST', '/regler', g)) : http('POST', '/regler', g));
+  const antworten = await Promise.all((liste as Json[]).map((g, i) => sende(g, i).catch((e: Error) => ({ code: 502, j: { fehler: 'seite_nicht_erreichbar', text: e.message } as Json }))));
+  const griffe = antworten.map((r, i) => ({ ...r.j, pfad: (liste as Json[])[i].pfad, code: r.code, ok: !gescheitert(r) }));
+  const takte = new Set(griffe.map((g) => (g.felder as { ab_beat?: number } | undefined)?.ab_beat).filter((x) => typeof x === 'number'));
+  const schlecht = griffe.filter((g) => !g.ok);
+  const j: Json = { ok: schlecht.length === 0, griffe, gleicher_takt: takte.size <= 1 };
+  if (schlecht.length === 0) return { code: 200, j };
+  const grund = (g: Json) => `${String(g.pfad)}: ${String(g.fehler ?? (g.quittung as { grund?: string } | undefined)?.grund ?? `http ${String(g.code)}`)}`;
+  return { code: Math.max(...schlecht.map((g) => (g.code as number) >= 400 ? g.code as number : 409)), j: { ...j, detail: { griffe }, fehler: 'teilweise', text: `${schlecht.length} of ${griffe.length} moves refused: ${schlecht.map(grund).join('; ')}` } };
+}
+
+// stille {alles: true}: after the strudel silence, stop what the hand may stop (running track decks, groove machines, loop decks, the transport that
+// plays SEQ decks and jam tracks) and report the master level. A transport the person started is refused by the page: that goes to nicht_gestoppt.
+export async function stilleAlles(): Promise<{ gestoppt: Json[]; nicht_gestoppt: Json[]; master_pegel: unknown }> {
+  const lies = async (pfad: string): Promise<Json | null> => { try { const r = await http('GET', pfad); return r.code === 200 ? r.j : null; } catch { return null; } };
+  const [lage, maschinen, loopdecks] = await Promise.all([lies('/lage'), lies('/maschine/stand'), lies('/loopdeck/stand')]);
+  const ziele: { art: string; nr?: number; pfad: string; koerper: Json }[] = [];
+  for (const d of (Array.isArray(lage?.decks) ? lage.decks : []) as Json[]) if (Number(d.status) >= 2) ziele.push({ art: 'deck', nr: Number(d.deck), pfad: '/deck/stopp', koerper: { deck: Number(d.deck) } });
+  for (const [platz, e] of Object.entries(maschinen ?? {})) {
+    const spielt = (e as { spuren?: { lauf?: { muster?: number | null } }[] } | null)?.spuren?.some((s) => s.lauf?.muster != null);
+    if (spielt) ziele.push({ art: 'maschine', nr: Number(platz), pfad: '/maschine/stopp', koerper: { platz: Number(platz) } });
+  }
+  for (const [deck, e] of Object.entries((loopdecks?.decks ?? {}) as Json)) {
+    const spielt = (e as { spuren?: { lauf?: { zelle?: number | null } }[] } | null)?.spuren?.some((s) => s.lauf?.zelle != null);
+    if (spielt) ziele.push({ art: 'loopdeck', nr: Number(deck), pfad: '/loopdeck/stopp', koerper: { deck: Number(deck) } });
+  }
+  ziele.push({ art: 'transport', pfad: '/proj/transport', koerper: { aktion: 'stopp' } });
+  const gestoppt: Json[] = [], nicht_gestoppt: Json[] = [];
+  await Promise.all(ziele.map(async (z) => {
+    const r = await http('POST', z.pfad, z.koerper).catch((e: Error) => ({ code: 0, j: { fehler: e.message } as Json }));
+    const kopf = { art: z.art, ...(z.nr !== undefined ? { nr: z.nr } : {}) };
+    // no project open is no failure of the transport stop: there is nothing of it to stop
+    if (r.code < 400 && !FEHL_STATUS.has(Number((r.j.quittung as { status?: number } | null | undefined)?.status))) gestoppt.push(kopf);
+    else if (!(z.art === 'transport' && r.j.fehler === 'kein_projekt')) nicht_gestoppt.push({ ...kopf, grund: String(r.j.fehler ?? `http ${r.code}`) });
+  }));
+  const nach = await lies('/lage');
+  return { gestoppt, nicht_gestoppt, master_pegel: (nach?.regler as Json | undefined)?.['master/pegel'] ?? null };
+}
+
+// stille over a stream whose AUTO is off: the page refuses the write (auto_aus) and the pattern of that stream plays on. The answer must say which
+// stream that is, whether it still plays a pattern, and what is left to the agent: the container strip that carries the Strudel module can be closed
+// (the three studio streams 1..3 run through it; a Baukasten stream has no such strip), and only the human gives the stream back.
+const CONTAINER_STREIFEN = ['deck/1', 'deck/2', 'pad/1', 'pad/2'];
+export async function stilleGesperrt(stroeme: number[]): Promise<{ gesperrt: Json[]; text: string }> {
+  let lage: Json | null = null;
+  try { const r = await http('GET', '/lage'); lage = r.code === 200 ? r.j : null; } catch { /* the answer then says what it does not know */ }
+  const kurz = new Map<number, string>();
+  for (const s of ((lage?.studio as { stroeme?: Json[] } | undefined)?.stroeme ?? [])) if (typeof s.text_kurz === 'string') kurz.set(Number(s.strom), s.text_kurz);
+  const streifen = (Array.isArray(lage?.plaetze) ? lage.plaetze as (Json | null)[] : []).flatMap((pl, i) => (pl?.typ === 'strudel' && CONTAINER_STREIFEN[i] ? [CONTAINER_STREIFEN[i]] : []));
+  const gesperrt = stroeme.map((strom) => {
+    const muster = kurz.get(strom) ?? null;
+    const spielt = muster === null ? null : !['', 'silence'].includes(muster.trim());
+    return { strom, muster, spielt, ...(strom <= 3 && streifen.length ? { streifen } : {}) };
+  });
+  const laut = gesperrt.filter((g) => g.spielt !== false);
+  const wo = (l: Json[]) => `stream${l.length === 1 ? '' : 's'} ${l.map((g) => String(g.strom)).join(', ')}`;
+  if (laut.length === 0) return { gesperrt, text: `AUTO is off on ${wo(gesperrt)}, but the pattern there is silence already: nothing of it sounds.` };
+  const zu = [...new Set(laut.flatMap((g) => (g.streifen as string[] | undefined) ?? []))];
+  const ohne = laut.filter((g) => !g.streifen);
+  return { gesperrt, text: `AUTO is off on ${wo(laut)}: the pattern there is unchanged and plays on, and no tool can change it or move its erz fader. `
+    + (zu.length ? `To make it inaudible now, close the container strip that carries the Strudel module: regler ${zu.map((s) => `${s}/fader`).join(', ')} to -200 (that strip also carries the other studio streams). ` : '')
+    + (ohne.length ? `${wo(ohne)[0].toUpperCase()}${wo(ohne).slice(1)} ${ohne.length === 1 ? 'has' : 'have'} no strip I can close. ` : '')
+    + 'Then tell the human which stream it is: only the AUTO button of that stream on the studio page gives it back.' };
+}
+
+// The answer of stille: the streams, the snapshot, with alles what was stopped, and for streams with AUTO off what stilleGesperrt found.
+// A refused stream makes the call an error, and the error form of the hand keeps only fehler, text and detail: what the agent needs goes there.
+export async function stilleAntwort(code: number, stroeme: Json[], sicherung: Json | string, fehler: string[], alles: boolean): Promise<{ code: number; j: Json }> {
+  const mehr = alles ? await stilleAlles() : {};
+  const zu = stroeme.filter((s) => s.fehler === 'auto_aus').map((s) => s.strom as number);
+  const sperre = zu.length ? await stilleGesperrt(zu) : null;
+  const detail = fehler.length ? { detail: { ...(sperre ? { gesperrt: sperre.gesperrt } : {}), ...mehr } } : {};
+  return { code, j: { stroeme, szene_vorher: sicherung, ...mehr, ...(fehler.length ? { fehler: 'teilweise: ' + fehler.join('; ') } : {}), ...(sperre ? { text: sperre.text } : {}), ...detail } };
+}
+
+export const WARTE_TAKTE_MAX = 64;
+export const BIS_TAKT_VORAUS_MAX = 128;
+
+// warte {bis_takt: N}: wait until the master clock reaches the start of absolute bar N (bars count from 1, the meter of lage). A bar that has begun already
+// answers at once with grund "schon_da". Answer {grund: "takt", takt_ziel, ...lage}. The deadline is the remaining time at 60 BPM plus 10 s, capped.
+export async function warteBis(p: Json): Promise<{ code: number; j: Json }> {
+  const n = p.bis_takt;
+  if (p.takte !== undefined) return { code: 400, j: { fehler: 'bis_takt', text: 'bis_takt and takte exclude each other' } };
+  if (typeof n !== 'number' || !Number.isInteger(n) || n < 1) return { code: 400, j: { fehler: 'bis_takt', text: 'bis_takt: an absolute bar, integer from 1 (bar 1 starts at beat 0)' } };
+  const l0 = await http('GET', '/lage');
+  const beat0 = (l0.j as { uhr?: { beat?: number } }).uhr?.beat;
+  if (typeof beat0 !== 'number') return { code: l0.code >= 400 ? l0.code : 502, j: { fehler: 'keine_uhr', text: 'GET /lage carries no master clock beat', lage: l0.j } };
+  const proTakt = proTaktVon(l0.j);
+  const ziel = (n - 1) * proTakt;
+  const mit = (l: { code: number; j: Json }, grund: string) => { const f = lageForm(l, p); return f.code === 200 ? { code: 200, j: { grund, takt_ziel: n, ...f.j } } : f; };
+  if (beat0 >= ziel) return mit(l0, 'schon_da');
+  if (ziel - beat0 > BIS_TAKT_VORAUS_MAX * proTakt) {
+    return { code: 400, j: { fehler: 'bis_takt', text: `bis_takt ${n} is more than ${BIS_TAKT_VORAUS_MAX} bars ahead of the clock (bar ${Math.floor(beat0 / proTakt) + 1}); wait in steps` } };
+  }
+  const t0 = Date.now(), fristMs = Math.min(WARTE_FRIST_MAX_MS, (ziel - beat0) * 1000 + 10_000);
+  for (;;) {
+    const l = await http('GET', '/lage');
+    if ((l.j as { uhr?: { beat?: number } }).uhr?.beat! >= ziel) return mit(l, 'takt');
+    if (Date.now() - t0 > fristMs) return { code: 504, j: { fehler: 'warte_frist', text: `the master clock did not reach bar ${n} (beat ${ziel}) within ${Math.round(fristMs / 1000)} s (clock stopped?)`, lage: l.j } };
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}

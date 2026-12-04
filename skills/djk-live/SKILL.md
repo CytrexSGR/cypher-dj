@@ -114,7 +114,10 @@ once per evening. It needs a prepared set (`set_vorbereiten` before the evening)
 | Find a track | `bibliothek {text?, camelot?, bpm:"124-130"?, genre?}`, then `laden`, or `vorbereiten` (about a minute) if not yet rendered |
 | Sets | `sets` · `set_zeige` · `set_lege` · `set_vorbereiten` · `weiter {set?, energie?, wahl?}` (next set track on a free closed deck) |
 | Levels | `pegel {sek 1..10}`: per channel `max_db`, `median_db` |
-| Silence the Strudel streams | `stille`, wait ~12 s, then `pegel`. It does not stop machines or loop decks: stop a machine with `maschine stopp {platz}`, a loop deck with `loopdeck stopp`, a track deck with `deck_stopp`, then check `pegel` |
+| Several mixer moves on one bar | `regler {griffe: [{pfad, nach, takte?, ab?, form?}, ...]}` (1 to 8 moves): they land on the same bar line, so a drop of four moves costs one bar and not four. The answer has one entry per move and `gleicher_takt`; a refused move does not stop the others and the call ends as `teilweise`. Each move counts as one write for the rate limit. Fader and trim of one container strip go in separate calls (`streifen_getrennt`) |
+| Did anything change lately? | `analyse_live`: its `stillstand` answers `still: true` and one sentence when no pattern, sound (`klang`, scene load) or mixer move was seen for 8 bars at the current tempo; `stroeme` and `mischer` give the bars since each last changed. It reads the DJ streams and the mixer, not the tracks of a jam |
+| Sound names of a drum kit | `kits {aktion: "zeige", name}` (or `proj_kits {name}`): the names a pattern may use, with their variants. An unknown name in a pattern is dropped silently, so look before you write |
+| Silence the Strudel streams | `stille`, wait ~12 s, then `pegel`. Alone it silences only the Strudel streams (it makes no stream track for a stream that never sounded). For "stop everything" use `stille {alles: true}`: it also stops running track decks, groove machines, loop decks and the arrangement transport (SEQ decks, jam tracks), and answers `gestoppt`, `nicht_gestoppt` (with the reason) and `master_pegel`. Read `nicht_gestoppt`: a transport the human started stays running, and `transport` can appear under `gestoppt` although nothing was playing. Then check `pegel` |
 | Loops | `loops` · `loopdeck {aktion stand\|laden, deck, spur?, zelle?, quelle}` · `loopdeck laden {quelle: {loop} \| {sha} \| {modul} \| {von_deck: 1..4} \| {von_seq: 1..4}}` (`von_seq` renders the SEQ deck of that place offline) · `box {box 1\|2, aktion laden, name}` (box 1/2 = loop deck 1/2; `start` and `stopp` answer `box_ersetzt`: use `loopdeck start` / `loopdeck stopp`) · `loop_nach_box` (the running deck loop into a cell) |
 | Record the Strudel channels | `rec {beats 1 · 2 · 4 · 8 · 16 · 32, name, summe?}` (other lengths at 4/4: `unbekannte_beats`): DRUMS (`erz/1`) alone, or with `summe: true` DRUMS + BASS + MELODY, before trim and not the master; at any fixed tempo, refused while a tempo ramp runs or is queued. The loop appears in `loops` when the take has ended; load it with `loopdeck laden {quelle: {loop: name}}` |
 | Groove machines (RB-338, TAKT-16, free box) | `maschine {aktion, platz 1..4, ...}`: read `references/groovebox.md` before the first call (start, change a pattern, mute a track, stop one machine) |
@@ -127,7 +130,10 @@ once per evening. It needs a prepared set (`set_vorbereiten` before the evening)
 | Tempo | `tempo {bpm 60..200}`: a 4-beat ramp from the next bar |
 | Listen behind a closed fader | `hoeren {deck}`: `vergleich.trim_vorschlag_db` is the absolute target for `deck/N/trim` (clamped to ±24); `trim_unbekannt` means no suggestion |
 | Stop what you started | `abbrechen` (also stops running `klang fahre` fades) |
-| Wait on the clock | `warte {takte 1..8}` |
+| Wait on the clock | `warte {takte 1..64}` (a count from now) or `warte {bis_takt N}` (until bar N begins, counted from 1 as in `lage.uhr`; a bar that has begun answers at once, `schon_da`; at most 128 bars ahead). To land a pattern on bar N: a pattern plays from the next bar, so `warte {bis_takt: N-1}` and write at once. A stopped clock ends `bis_takt` only at its deadline (`warte_frist`), so look at `lage` when it takes long |
+
+Read `hinweise` in the answer of every `strudel` write: an empty list is clean, a `Strudel:` line means Strudel skipped
+something and the pattern plays unchanged there (the usual one is arithmetic with a plain string, see `references/strudel.md`).
 
 Pattern language: DRUMS (kit samples) understands `s n gain velocity begin end`; BASS and MELODY (MIDI to the
 instrument) take `note freq n velocity gain`. `speed lpf room shape pan` are swallowed: tone colour comes from the
@@ -154,7 +160,7 @@ zero silenced the whole first beat. Write 16 values.
 - **The master is the measure, not the channel.** Equal peaks are not a good mix: kick on top, bass just below, the rest
   back. A mix the human liked: drums −6.6 · bass −6.6 · acid 0 · kick loop −6.9 · sidechain −8 to −11. For pressure,
   layer the kick (a body, a sub, a click); glue is the human's knob.
-- After every change `pegel`: does the kick lead, is the master below −3 dBFS? **A new layer is the one that escapes the
+- After every change `pegel`: does the kick lead, is the master peak under the limiter ceiling (default −1 dBTP; `pegel` does not enforce it)? **A new layer is the one that escapes the
   eye:** measure the master the moment it is in. Two players on one part (a doubled lead, a sub under a bass) can add 4 to
   6 dB of peak by themselves; one session reached −1.6 dBFS that way, because the level had been checked before the layer
   went in. Start a new layer about 12 dB under the running mix and ramp it up: 8 bars for a part, 2 to 4 for an accent.
@@ -187,7 +193,7 @@ zero silenced the whole first beat. Write 16 values.
 - **When you take over** ("keep going", "change something every 8 bars"): one change every 8 bars, announced, followed by
   `pegel`. 16 bars felt like "nothing happens here", several pattern jumps at once "too much". But as a rigid rule over a
   long time it "drove me crazy, little variety". What carried was a form in **arcs**: plan a minute ahead, plan the next
-  one while it plays.
+  one while it plays. `analyse_live` `stillstand` is the check behind "nothing stands still": `still: true` (with a sentence) means 8 bars without a pattern, sound or mixer change on the DJ streams and mixer, so make the next change now.
 - **Every phase changes at least one AUDIBLE element** (a layer in or out, rhythm, pitch, tempo). Filter breathing and
   variants alone are not enough: a scene of twelve minutes of only that was "a bit boring" after four.
 - **"Always the same loop" means CHANGE it, never stop.** "You just stop. That's another way to pull someone out of the
@@ -297,7 +303,9 @@ duration is computed in seconds at the start).
 
 ## Locks (held by the server, do not work around them)
 
-AUTO off → `auto_aus` · Stop Cypher → `ki_gestoppt` (it also stops FX routing, the live keys and the deck grid) ·
+`stille` over a stream with AUTO off: that stream plays on and the call comes back as a refusal; its `text` names the stream and `detail.gesperrt` lists `{strom, muster, spielt, streifen}`. If `spielt` is true and the human asked for silence, close the strip in `streifen` (`regler pad/1/fader` to -200: the fader of the container that carries the Strudel module is not locked by AUTO, the `erz/<n>` fader is), check `pegel`, and say which stream is held and that only their AUTO button gives it back. Do not keep sending `silence` to it.
+
+AUTO off → `auto_aus` (the `strudel` refusal says what to do: only the human can switch AUTO on, with the AUTO button of that stream on the studio page, no tool can; ask, or play in a `jam` module or a `proj_*` project where AUTO does not matter) · Stop Cypher → `ki_gestoppt` (it also stops FX routing, the live keys and the deck grid) ·
 human only (`nur_hand`, or 403 `nur_andreas` for page actions): the headphone level `cue/pegel`, `deck/<n>/transport`, the
 AUTO switch, releasing Stop Cypher and accepting or dropping proposals, the hand grip, MIDI learn and arming, pairing, the
 plugin scan and windows · everything else on the mixer you may turn: crossfader and its sides, master level and
@@ -317,8 +325,10 @@ Loading into a loop deck cell (`box laden`, `loop_nach_box`, `loopdeck laden`) h
   lower runs toward −60 dB and is set silent only at its end (read in the code, not heard): the last stretch of a
   fade-out is a step from about −60 to silence, so plan its tail as a drop and listen to what `pegel` shows.
 - Writes are rate limited per key: 20, refilled at 2 per second; only 3 for calls that delete, overwrite without undo,
-  export or stop sound (`stille`, `szene ersetzen`), refilled at one per 20 seconds. Over it: 429 `zu_schnell` with
-  `wieder_in_ms`; wait that long instead of looping.
+  export or stop sound (`stille`, `szene ersetzen`), refilled at one per 20 seconds. Over it: 429 `zu_schnell`, and the text
+  names the wait in seconds; wait that long instead of looping. Each move of a `regler {griffe}` call counts as a write.
+- A `regler` value outside its range comes back `ausserhalb_bereich`; for the paths whose range the tool text states, the
+  refusal names it (`bereich {min, max, einheit}`), so correct the number from the answer.
 
 ## Restarting
 

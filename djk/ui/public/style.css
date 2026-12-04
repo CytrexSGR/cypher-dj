@@ -348,6 +348,9 @@ body.lib-zu #bestand .tabelle { display: none; }
 .muster-stand { color: var(--dim); white-space: nowrap; }
 .muster-fehler { flex: 1; min-width: 0; font-family: ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .muster-fehler.fehler { color: var(--kill); } .muster-fehler.ok { color: var(--gut); }
+/* Strudel warnings of the last write (wave 23 M2): quiet, one line; in the small deck they take the place of the state line */
+.muster-hinweis { flex: 0 1 auto; min-width: min(36ch, 100%); color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.muster-hinweis:not([hidden]) + .muster-stand { display: none; }
 .musterzeile button { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 5px; }
 .muster-senden { border-color: var(--farbe); color: var(--farbe); }
 .muster-stopp { border-color: var(--rot, #e5484d); color: var(--rot, #e5484d); }
@@ -1025,7 +1028,7 @@ body.lib-zu #bestand .register { display: none; }
 .register .reg-geraet.reg-alle { font-weight: 600; }
 .register .reg-geraet-text { flex: 1; min-width: 0; }
 .register .reg-geraet-name { font-weight: 600; font-size: 13px; }
-.register .reg-geraet-info { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.register .reg-geraet-info { color: var(--dim); overflow-wrap: anywhere; }   /* wraps: a line like "follows amiga on Amiga · default bank" is shown whole */
 .register .reg-geraet-tat { display: flex; gap: 4px; flex: none; }
 .register .reg-punkt { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--dim); }
 .register .reg-punkt.an { background: #2ecc71; border-color: #2ecc71; }

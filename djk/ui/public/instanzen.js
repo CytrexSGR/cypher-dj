@@ -20,11 +20,18 @@ function musterStandText(s) {
 // The editor of one stream: the pattern field and its key row. strudel_module.js (the Strudel place) and stream_field.js (the Strudel field of STUDIO,
 // PRODUCTION and TRACKER) both put this markup in a `.instanz-editor` and bind it with neueInstanz.
 const PLATZHALTER = { 1: 's("bd*4, hh*8")', 2: 's("bat_synth*4")', 3: 's("bat_stab*2")' };
+/** The Strudel warnings of a write (`hinweise` of POST /strudel and of a landed stream of POST /strudel/gruppe) as one line: the text of the first
+ *  (without the log prefix `Strudel: [warn]: `), "+n" for the rest. The title of the line keeps every hint as the server sent it. */
+export function hinweisText(h) {
+  const l = Array.isArray(h) ? h.filter((x) => typeof x === 'string' && x !== '') : [];
+  const kurz = (x) => x.replace(/^Strudel: (\[\w+\]: )?/, '');
+  return l.length === 0 ? '' : l.length === 1 ? kurz(l[0]) : `${kurz(l[0])} +${l.length - 1}`;
+}
 export function musterEditorHtml(n) {
   return `<textarea class="muster-feld" spellcheck="false" autocomplete="off" placeholder='${PLATZHALTER[n] ?? 's("bd*4")'}' aria-label="${stromName(n)} pattern (Ctrl+Enter plays from the next bar)"></textarea>`
     + '<div class="musterzeile">'
     + '<button class="muster-auto an" aria-pressed="true" title="AUTO on: Cypher plays on its own. Off: the last pattern keeps playing until you send one.">AUTO</button>'
-    + '<span class="muster-stand">–</span><span class="muster-fehler" role="status"></span><button class="muster-uebernehmen" hidden>take over</button>'
+    + '<span class="muster-hinweis" hidden></span><span class="muster-stand">–</span><span class="muster-fehler" role="status"></span><button class="muster-uebernehmen" hidden>take over</button>'
     + '<button class="muster-senden" title="Play from the next bar (Ctrl+Enter)">PLAY ⏎</button>'
     + '<button class="muster-stopp" title="Stop from the next bar, your text stays (Ctrl+Backspace)">STOP</button>'
     + '<button class="muster-zurueck" title="Back to what is playing (Ctrl+.)">REVERT</button>'
@@ -37,6 +44,12 @@ export function neueInstanz(w) {
   const zeigeAuto = (an) => { const k = q('.muster-auto'); k.classList.toggle('an', an); k.setAttribute('aria-pressed', String(an)); };
   const zeigeFehler = (t) => { q('.muster-fehler').textContent = t; q('.muster-fehler').className = 'muster-fehler fehler'; i.fehler = true; i.satzPlay = false; };
   const zeigeOk = (t) => { q('.muster-fehler').textContent = t; q('.muster-fehler').className = 'muster-fehler ok'; i.fehler = false; i.satzPlay = false; };
+  // Strudel warnings: they belong to the pattern the last write set (the pattern plays, so this is no error); the next write replaces or clears them
+  const zeigeHinweise = (h) => {
+    const t = hinweisText(h), z = q('.muster-hinweis');
+    z.textContent = t; z.hidden = t === '';
+    if (t === '') z.removeAttribute('title'); else z.setAttribute('title', h.filter((x) => typeof x === 'string' && x !== '').join('\n'));
+  };
   i.hole = async () => {
     const n = ++i.frage;
     let s;
@@ -66,15 +79,15 @@ export function neueInstanz(w) {
     try { r = await jsonPost('/strudel', { text, strom: i.strom }); j = await r.json(); }
     catch { return zeigeFehler('page server unreachable, nothing sent'); }   // Review F10
     if (!r.ok) return zeigeFehler(j.text ?? j.fehler);   // the server text of a refusal (kein_strudel_modul, ...), else its reason code
-    zeigeOk('from the next bar'); i.satzPlay = true;   // only this sentence is cleared by the large view once the PLAY landed
+    zeigeOk('from the next bar'); i.satzPlay = true; zeigeHinweise(j.hinweise);   // only this sentence is cleared by the large view once the PLAY landed
     if (q('.muster-feld').value === text) { i.schmutzig = false; q('.muster-uebernehmen').hidden = true; }   // Review m1
     await i.hole();
   };
   // PLAY ALL CHANGED (strudel_gross.js): the success part of i.sende for a stream the group landed, and a refusal that names this stream.
   // i.vormerken runs BEFORE the group POST (as i.sende does): the answer comes only at the landing, the 1 s poll has the new status.nr by then.
   i.vormerken = () => { i.gesendetNr = i.server?.status?.nr ?? null; i.gesendetZeit = Date.now(); };
-  i.nachGruppe = async (text, takt) => {
-    zeigeOk(`group lands at bar ${takt}`); i.satzPlay = true;
+  i.nachGruppe = async (text, takt, hinweise) => {
+    zeigeOk(`group lands at bar ${takt}`); i.satzPlay = true; zeigeHinweise(hinweise);
     if (q('.muster-feld').value === text) { i.schmutzig = false; q('.muster-uebernehmen').hidden = true; }
     await i.hole();
   };
@@ -89,7 +102,7 @@ export function neueInstanz(w) {
     catch { return zeigeFehler('page server unreachable, not stopped'); }
     if (!r.ok) return zeigeFehler(j.fehler);
     f.value = text; i.schmutzig = text !== 'silence';
-    zeigeOk('stopped from the next bar');
+    zeigeOk('stopped from the next bar'); zeigeHinweise(j.hinweise);
     await i.hole();
     f.value = text;
     q('.muster-uebernehmen').hidden = true; i.fremd = null;

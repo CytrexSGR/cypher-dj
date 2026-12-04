@@ -17,6 +17,7 @@ import { ALLE_STROEME, istBkStrom } from '../../../contract/streams.ts';
 import { ueberProjekt, ueberProjektText, KLANG_GRUPPEN, schleifeAusDatei } from '../../server_kopf.ts';
 import type { SpurLauf } from '../../server_kopf.ts';
 import type { Oberflaeche } from '../../server.ts';
+import { autoAusText } from '../../auto_off_text.ts';
 
 // F2: laufende Spuren überstehen den Neustart des Seiten-Servers. Nach jeder Änderung atomar nach <wirtBasis>/spuren.json
 // (tmpfs wie die Wirt-Sockets); beim Start geladen. Abgelaufene Spuren räumt spurenAufraeumen ab, sobald die Uhr da ist.
@@ -106,7 +107,7 @@ export async function spurStart(this: Oberflaeche, d: Record<string, unknown>, a
     // F4: AUTO aus auf einem Strom heißt, Andreas hält ihn; Cyphers Spur darf ihn nicht berühren (Kern, Wirt, Muster)
     for (const f of r.spur.fahrten) {
       const st = this.stromVonZielOffen(f.ziel);
-      if (st !== null && !leseMusterStand(this.musterOrdner(st)).autonom) return this.json(a, 409, { fehler: 'auto_aus', strom: st, ziel: f.ziel, text: 'AUTO is off: Andreas holds this stream' });
+      if (st !== null && !leseMusterStand(this.musterOrdner(st)).autonom) return this.json(a, 409, { fehler: 'auto_aus', strom: st, ziel: f.ziel, text: autoAusText(st) });
     }
     // 1.12 S7: for a loop over two passes, so that the seam (end of pass k → start of pass k+1) is checked from the start
     const p = oeffnetKanal(this.stand.regler, schleife ? [...g.teile, ...planeDurchlauf(r.spur, g.ende_beat, 0, 0, this.proTakt()).teile] : g.teile);
@@ -212,7 +213,7 @@ export async function spurStopp(this: Oberflaeche, d: Record<string, unknown>, a
   this.spurenAufraeumen();
   const lauf = this.spuren.get(name);
   if (!lauf) return this.json(a, 404, { fehler: 'keine_spur', name });
-  if (this.quelle() === 'cypher' && lauf.quelle !== 'cypher') return this.json(a, 403, { fehler: 'nur_andreas', text: 'this track is Andreas\'s' });
+  if (this.quelle() === 'cypher' && lauf.quelle !== 'cypher') return this.json(a, 403, { fehler: 'nur_andreas', text: 'this track is the human\'s' });
   const { felder, wirt } = await this.spurAbbrechen(name, lauf, this.quelle());
   this.json(a, 200, { ok: true, name, felder, wirt });
 }
@@ -231,7 +232,7 @@ export async function spurAendern(this: Oberflaeche, d: Record<string, unknown>,
   if (!lauf.schleife) return this.json(a, 409, { fehler: 'keine_schleife', name, text: 'only a running loop can be changed; stop and start it' });
   if (lauf.quelle !== quelle) {
     return lauf.quelle === 'cypher' ? this.json(a, 403, { fehler: 'nur_cypher', text: 'this loop is Cypher\'s' })
-      : this.json(a, 403, { fehler: 'nur_andreas', text: 'this loop is Andreas\'s' });
+      : this.json(a, 403, { fehler: 'nur_andreas', text: 'this loop is the human\'s' });
   }
   const r = pruefeSpur(d.spur, this.fahrbar);
   if ('fehler' in r) return this.json(a, 400, { fehler: 'spur', text: r.fehler });
@@ -249,7 +250,7 @@ export async function spurAendern(this: Oberflaeche, d: Record<string, unknown>,
   if (quelle === 'cypher') {
     for (const f of r.spur.fahrten) {
       const st = this.stromVonZielOffen(f.ziel);
-      if (st !== null && !leseMusterStand(this.musterOrdner(st)).autonom) return this.json(a, 409, { fehler: 'auto_aus', strom: st, ziel: f.ziel, text: 'AUTO is off: Andreas holds this stream' });
+      if (st !== null && !leseMusterStand(this.musterOrdner(st)).autonom) return this.json(a, 409, { fehler: 'auto_aus', strom: st, ziel: f.ziel, text: autoAusText(st) });
     }
     const g = planeDurchlauf(r.spur, ab, 0, 0, this.proTakt());
     const p = oeffnetKanal(this.stand.regler, [...g.teile, ...planeDurchlauf(r.spur, g.ende_beat, 0, 0, this.proTakt()).teile]);

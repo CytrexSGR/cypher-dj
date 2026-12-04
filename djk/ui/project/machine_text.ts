@@ -23,6 +23,7 @@
 // `maschine_zelle_setzen` per named track, all or nothing) and `schreibeMusterText` (a row as text). Cell numbers in messages count from 0, lines from 1.
 // The writer says what it cannot express (notes with wdh or versatz, off-grid notes, envelopes other than lock lanes) in `;` comment lines.
 import { artenVon, artVonTyp, SPUR_ART_WORT, type SpurArt } from './machine_kind.ts';
+import { ab } from './commands_helpers.ts';
 import { laengeTextTakt, bandVon, type Urteil, type Befehl } from './seq_text.ts';
 import { BED_FORMEN, EUKLID_OPS, MASCHINEN_ZELLEN, MZ_TEMPO_FAKTOREN, RB_PARAMETER, type Gruppe, type Maschine, type MaschinenTyp, type MaschinenZelle,
   type Note, type Projekt, type Spur } from './model.ts';
@@ -380,9 +381,11 @@ export function leseMaschinenText(text: string, typ: MaschinenTyp, spuren: numbe
 }
 
 // ---------- the project side ----------
+// The machine of a place: in the live container the group the place holds, in a workbench module (no places) its one machine as place 1 (as maschineAm does).
 function maschineVon(p: Projekt, platz: number): { g: Gruppe; m: Maschine; spuren: Spur[] } | null {
   const e = p.live ? p.plaetze?.[platz - 1] : undefined;
-  const g = e && e.typ === 'maschine' ? (p.gruppen ?? []).find((x) => x.id === e.gruppe) : undefined;
+  const g = p.werkbank && !p.live ? (platz === 1 ? (p.gruppen ?? []).find((x) => x.maschine) : undefined)
+    : e && e.typ === 'maschine' ? (p.gruppen ?? []).find((x) => x.id === e.gruppe) : undefined;
   if (!g?.maschine) return null;
   return { g, m: g.maschine, spuren: p.spuren.filter((s) => s.ausgang?.id === g.id && s.mzellen) };
 }
@@ -539,10 +542,10 @@ function schreibeSpur(nr: number, z: MaschinenZelle, art: SpurArt, musterLaenge:
   return zeilen;
 }
 
-/** The pattern (row) `muster` of the machine on `platz` as text. Throws when the place holds no machine. */
+/** The pattern (row) `muster` of the machine on `platz` as text. Throws BefehlFehler `maschine_fehlt` when the place holds no machine (a 409, never a 500). */
 export function schreibeMusterText(p: Projekt, platz: number, muster: number): string {
   const e = maschineVon(p, platz);
-  if (!e) throw new Error(`place ${platz} holds no machine`);
+  if (!e) return ab('maschine_fehlt', `place ${platz} holds no machine`);
   if (!Number.isInteger(muster) || muster < 1 || muster > MASCHINEN_ZELLEN) throw new Error(`muster: 1..${MASCHINEN_ZELLEN} expected`);
   const zellen = e.spuren.map((s) => s.mzellen?.[muster - 1] ?? null);
   const L = zellen.reduce((a, z) => Math.max(a, z?.laenge_beats ?? 0), 0) || 4;

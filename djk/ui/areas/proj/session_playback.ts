@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { type AudioClip, HALL_FELDER, type Projekt, alleInserts } from '../../project/model.ts';
 import { aendere } from '../../project/history.ts';
-import { type Quelle, type Quittung, quittungAbgelehnt } from './core_path.ts';
+import { type Quelle, type Quittung, quittungAbgelehnt, quittungOk } from './core_path.ts';
+import { ursachenVon } from './core_laedt_nicht.ts';
 import { type Soll, alleRegler, reglerZuBefehl } from './mapping.ts';
 import { type Wiedergabe, WiedergabeFehler, schreibeWiedergabe, uebersetze } from '../../project/playback.ts';
 import { abNachLauf } from '../../project/master_ab.ts';
@@ -186,6 +187,11 @@ export async function ladeNr(this: ProjSitzung, ladeNr: number, quelle: Quelle, 
   }
   const q = await this.kern.laden(ladeNr, quelle);
   this.ladeWarnungen = liesKernWarnungen(this.arbeitsordner, ladeNr);
+  // E5: a refused load (receipt 6) is remembered with its likely cause; a load the core accepted clears it; no receipt (no core) changes nothing
+  if (q && q.status === 6) {
+    const p = this.offen?.projekt;
+    this.ladeAblehnung = { nr: schluessel, slug: this.offen?.slug, status: q.status, grund: q.grund, ursachen: p ? ursachenVon(p) : [] };
+  } else if (q && quittungOk(q)) this.ladeAblehnung = null;
   if (v) for (const s of v.geraeumt) this.hostFreiMs.set(s, Date.now());
   // PD10: a jam snapshot that waits in the kern for its bar is sent again from this project; a failure here must not fail the load that succeeded
   try { await this.jam.nachLaden(); } catch (x) { this.ctx.log({ typ: 'jam_nachladen_fehler', fehler: (x as Error).message }); }

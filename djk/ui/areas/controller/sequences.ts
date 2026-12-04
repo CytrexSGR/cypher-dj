@@ -1,7 +1,7 @@
 // Controller presets and follow: bereich controller. The page tells the server which synth is in front (POST /controller/fokus: an instrument channel or
 // a project track), the server derives graph and base (`erz/5/bk/`, `spur/3/bk/`) and rewrites the learn table of every controller place that follows
 // (geraete.json `folgen`): the knob entries that point at a graph knob row are replaced by the instrument preset of (device model, graph) or by the
-// default bank. Entries on other targets stay. A place that does not follow is never touched by a focus change. Presets are saved and loaded here too.
+// default bank. Entries on other targets stay. A place that does not follow is never written by a focus change; when FOLLOW goes off it loses the rows the follow wrote (raeume). Presets are saved and loaded here too.
 //
 // What is applied is remembered per place as a signature `<model>|<graph>|<base>`: the same signature is not applied twice, so a repeated focus message
 // or a hook that finds nothing new writes nothing. The signature is only set when the kern took the table. The focus lives in memory only: a restart of the
@@ -116,9 +116,9 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
   let tastenStand: TastenZiel = { ziel: null, grund: 'kein_fokus' };
   let liveKanal: string | null = null;   // the channel the live-key target was last set to (N2); null: not set
   let liveFehl: { kanal: string; grund: 'kern_alt' } | null = null;   // the core refused that channel: not tried again until the focus or the core changes
-  const angewandt = new Map<number, { sig: string; preset: string | null; programm?: { nr: number; von: number; name: string } }>();
-  // geschrieben: per place every entry (target and source) the last pass wrote, whatever the row; kept when FOLLOW goes off, so the next pass still takes exactly
-  // those away (also in a file next to the tables, read at start, so a restart keeps it). A focus that puts another card in front, or none with rows, removes exactly these and nothing else.
+  const angewandt = new Map<number, { sig: string; preset: string | null; programm?: { nr: number; von: number; name: string }; gewollt?: Neu[] }>();   // gewollt: every row the last pass meant to write (C2)
+  // geschrieben: per place every entry (target and source) the last pass wrote, whatever the row; when FOLLOW goes off exactly those are taken away and the list is emptied
+  // (raeume; also in a file next to the tables, read at start, so a restart keeps it). A focus that puts another card in front, or none with rows, removes exactly these and nothing else.
   // The memory is also a file next to the learn tables (GEDAECHTNIS), written atomically after every pass that changes it and read when the area starts, so the
   // rule holds across a restart of the page server. The tables themselves carry no mark: an older reader sees them exactly as before.
   const gedaechtnisDatei = path.join(lern.speicher.ordner, GEDAECHTNIS);
@@ -165,10 +165,21 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
     return { spur_id: e.spur_id, graph: g.graph, basis: `spur/${slot}/bk/`, ...rack };
   }
 
-  const plaetzeLage = (): { platz: number; modell: string | null; folgen: boolean; preset: string | null; programm?: { nr: number; von: number; name: string } }[] => {
+  // C2: the rows of the card in front a place did not get because a learned entry holds the control (channel 0 of a follow row is any channel, so a second
+  // row would fire on one move). Counted live against the table: a hand entry learned after the pass is seen at once, one deleted is gone from the count.
+  const ausgelassenJe = (platz: number, tabelle: readonly Zuordnung[]): number => {
+    const gewollt = angewandt.get(platz)?.gewollt;
+    if (!gewollt?.length) return 0;
+    return gewollt.filter((z) => tabelle.some((t) => t.platz === platz && t.pfad !== z.pfad && (t.typ ?? 'cc') === (z.typ ?? 'cc') && t.nr === z.nr && (t.kanal === z.kanal || t.kanal === 0 || z.kanal === 0))).length;
+  };
+  const plaetzeLage = (): { platz: number; modell: string | null; folgen: boolean; preset: string | null; programm?: { nr: number; von: number; name: string }; ausgelassen?: number }[] => {
     const k = konfig();
     if (!k) return [];
-    return controllerPlaetze(k).map((c) => { const a = angewandt.get(c.platz); return { platz: c.platz, modell: modellVonPort(c.port), folgen: folgenVon(k, c.platz), preset: a?.preset ?? null, ...(a?.programm ? { programm: a.programm } : {}) }; });
+    const tabelle = [...angewandt.values()].some((a) => a.gewollt?.length) ? lern.speicher.lies().zuordnungen : [];
+    return controllerPlaetze(k).map((c) => {
+      const a = angewandt.get(c.platz), aus = ausgelassenJe(c.platz, tabelle);
+      return { platz: c.platz, modell: modellVonPort(c.port), folgen: folgenVon(k, c.platz), preset: a?.preset ?? null, ...(a?.programm ? { programm: a.programm } : {}), ...(aus > 0 ? { ausgelassen: aus } : {}) };
+    });
   };
   // The program index of a place for a preset, or null when the preset has no programs. A place without one yet, or one whose program is on another
   // page than the one in front, takes the first program of the page in front (else program 1).
@@ -234,10 +245,25 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
   const ACHT_ZEILEN = Array.from({ length: 8 }, (_, i) => `ins/x/1/k${i + 1}`);
   // rows the catalogue resolves: the encoders of the model, for source matching
   const ACHT_GUELTIG = Array.from({ length: 8 }, (_, i) => `ins/bk/1/k${i + 1}`);
+  // C1: a place whose FOLLOW is off loses the rows the follow wrote for it (exactly the remembered ones: learned entries stay, also a rack macro or a knob on
+  // another synth's row) and the remembered list. A refused table keeps the memory, the next pass tries again. A place that follows but has no known model is not touched.
+  async function raeume(k: Konfig): Promise<void> {
+    for (const c of controllerPlaetze(k)) {
+      const alt = geschrieben.get(c.platz);
+      if (folgenVon(k, c.platz) || !alt?.length) continue;
+      try {
+        const r = await lern.ersetze(c.platz, [], 'folgen', [], { auchWeg: alt, nurGemerkt: true });
+        if (r.stand === 'abgelehnt') continue;
+        geschrieben.delete(c.platz);
+        sichereGedaechtnis();
+      } catch (e) { ctx.log({ typ: 'controller_folgen_fehler', platz: c.platz, fehler: (e as Error)?.message ?? String(e) }); }
+    }
+  }
   async function wende(): Promise<void> {
     const k = konfig();
     if (!k) return;
     for (const c of controllerPlaetze(k)) if (!folgenVon(k, c.platz) || modellVonPort(c.port) === null) angewandt.delete(c.platz);
+    await raeume(k);
     const { basis, graph, rack } = fokus ?? { basis: null, graph: null, rack: undefined };
     const zeilen = fokus?.zeilen;
     const hatBasis = basis !== null && graph !== null;
@@ -281,6 +307,7 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
         angewandt.set(c.platz, {
           sig, preset: treffer ? treffer.id : hatBasis || zeilen ? 'bank' : null,
           ...(pl ? { programm: { nr: pi! + 1, von: pl.length, name: pl[pi!].name } } : {}),
+          ...(r.gesetzt.length + r.kollidiert.length > 0 ? { gewollt: [...r.gesetzt, ...r.kollidiert] } : {}),
         });
         for (const p of r.plaetze) if (p > c.platz) vergiss(p);   // a higher place lost a target to this one: it resolves again, below
       } catch (e) {
@@ -328,7 +355,11 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
 
   // One pass: derive the focus again, apply, and tell the pages when the state changed. Passes run one after the other.
   function durchlauf(neu?: Eingabe | undefined, immer = false): Promise<void> {
-    if (neu === undefined && eingabe === null && !immer) return stufenLauf();   // a hook without a focus: only the step rows (the table may still hold targets)
+    if (neu === undefined && eingabe === null && !immer) {   // a hook without a focus: the places that stopped following are cleared (C1), then only the step rows (the table may still hold targets)
+      const lauf = kette.then(async () => { const k = konfig(); if (k) await raeume(k); }).catch((e) => ctx.log({ typ: 'controller_folgen_fehler', fehler: (e as Error)?.message ?? String(e) }));
+      kette = lauf;
+      return lauf.then(stufenLauf);
+    }
     const lauf = kette.then(async () => {
       const vorher = JSON.stringify(lage());
       if (neu !== undefined) eingabe = neu;
@@ -416,7 +447,7 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
 
   // Load a preset onto a place. An instrument preset replaces the knob entries on the focus base (as the follow does); a fest preset replaces every learned entry.
   async function lade(d: Record<string, unknown>): Promise<Record<string, unknown>> {
-    const { platz, modell, daw } = platzMitModell(d.platz);
+    const { platz, modell, daw, k } = platzMitModell(d.platz);
     if (typeof d.id !== 'string') throw ungueltig('id: a preset id such as nutzer:lc3/synth-poly');
     const { preset } = presets.lies(d.id);
     if (preset.modell !== modell) throw ungueltig(`id: the preset is for the model ${preset.modell}, the device on place ${platz} is ${modell}`);
@@ -438,11 +469,13 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
     const r = await lern.ersetze(platz, neu, modus, eigene, { ...(modus === 'folgen' ? { auchWeg: geschrieben.get(platz) } : {}), behalte: geschrieben });   // what the follow wrote on the other places stays (C1)
     if (r.stand === 'abgelehnt') throw new LernFehler('lernen_abgelehnt', 409, `the assignment was refused (${r.grund ?? 'abgelehnt'}); nothing was changed`);   // the core rolled the table back: remember nothing
     const vorherText = gedaechtnisText(geschrieben);
+    // a place whose FOLLOW is off owns what it loads by hand: only a following place remembers loaded rows as the follow's (else the next pass would clear them)
+    const gesetzt = folgenVon(k, platz) ? r.gesetzt : [];
     if (modus === 'folgen') {
-      if (r.gesetzt.length > 0) geschrieben.set(platz, r.gesetzt); else geschrieben.delete(platz);
+      if (gesetzt.length > 0) geschrieben.set(platz, gesetzt); else geschrieben.delete(platz);
     } else if (modus === 'bk') {   // a graph preset replaced the graph rows only: what the follow wrote on other rows is still its own
       const rest = (geschrieben.get(platz) ?? []).filter((e) => !/\/bk\/\d+$/.test(e.pfad));
-      const jetzt = [...rest, ...r.gesetzt];
+      const jetzt = [...rest, ...gesetzt];
       if (jetzt.length > 0) geschrieben.set(platz, jetzt); else geschrieben.delete(platz);
     } else geschrieben.delete(platz);   // a fixed preset is the person's own table: nothing in it is the follow's
     if (gedaechtnisText(geschrieben) !== vorherText || !fs.existsSync(gedaechtnisDatei)) sichereGedaechtnis();   // the route load persists like a follow pass

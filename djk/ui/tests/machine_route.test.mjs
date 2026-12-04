@@ -103,6 +103,15 @@ test('start on rb338: one zelle_start with the computed beat and the track id; a
   assert.equal(b.j.ab_beat, 10.5);
 });
 
+test('C5 stand names the sound (klang) of each takt16 track; a rb338 track has none', async (t) => {
+  const z = await aufbau(t);
+  await z.neu(1, 'takt16');
+  await z.neu(2, 'rb338');
+  const j = z.bereich.stand().j;
+  assert.deepEqual(j[1].spuren.map((x) => x.klang), Array(16).fill('takt-stimme'));
+  assert.deepEqual(j[2].spuren.map((x) => x.klang), [null, null]);
+});
+
 test('start on takt16: 16 messages with ONE shared ab_beat; filled slots start, empty slots stop', async (t) => {
   const z = await aufbau(t);
   await z.neu(1, 'takt16');

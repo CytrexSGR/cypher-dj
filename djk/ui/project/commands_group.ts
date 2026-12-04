@@ -127,7 +127,7 @@ export const GRUPPE = {
     erlaube(a, 'gruppe', 'spur_id');
     const gruppe = gruppeArg(a, false) as string;
     const gewaehlt = spurVon(p, idArg(a, 'spur_id'));
-    if (gewaehlt.gruppe !== gruppe) ab('argument_ungueltig', `spur_id: ${gewaehlt.id} gehört nicht zur Gruppe ${gruppe}`);
+    if (gewaehlt.gruppe !== gruppe) ab('argument_ungueltig', `spur_id: ${gewaehlt.id} does not belong to group ${gruppe}`);
     for (const s of p.spuren) if (s.gruppe === gruppe) s.mute = s !== gewaehlt;
   },
 
@@ -137,15 +137,15 @@ export const GRUPPE = {
     const gl = (p.gruppen ??= []);
     if (gl.length >= MAX_GRUPPEN) ab('routing_grenze', `all ${MAX_GRUPPEN} groups are used`);
     const nr = Array.from({ length: MAX_GRUPPEN }, (_, i) => i + 1).find((n) => !gl.some((g) => g.nr === n)) ?? ab('routing_grenze', 'no free group number');
-    if (a.farbe !== undefined && (typeof a.farbe !== 'string' || !FARBE_OK.test(a.farbe))) ab('argument_ungueltig', 'farbe: #rrggbb erwartet');
+    if (a.farbe !== undefined && (typeof a.farbe !== 'string' || !FARBE_OK.test(a.farbe))) ab('argument_ungueltig', 'farbe: #rrggbb expected');
     let mitglieder: (Spur | Gruppe)[] = [];
     if (a.mitglieder !== undefined) {
       if (!Array.isArray(a.mitglieder) || a.mitglieder.length < 1 || a.mitglieder.length > MAX_SPUREN) {
-        ab('argument_ungueltig', 'mitglieder: nicht leere Liste von Spur-IDs erwartet');
+        ab('argument_ungueltig', 'mitglieder: a non-empty list of track ids expected');
       }
       const ids = new Set<string>();
       mitglieder = a.mitglieder.map((x: unknown) => {
-        if (typeof x !== 'string' || ids.has(x)) return ab('argument_ungueltig', 'mitglieder: Spur-IDs ohne Doppelte erwartet');
+        if (typeof x !== 'string' || ids.has(x)) return ab('argument_ungueltig', 'mitglieder: Spur-IDs ohne Doppelte expected');
         ids.add(x);
         return sucheSpur(p, x) ?? (p.gruppen ?? []).find((q) => q.id === x) ?? ab('spur_unbekannt', x);   // a member is a track or a group
       });
@@ -165,9 +165,9 @@ export const GRUPPE = {
   gruppenspur_aendern(p, a) {
     erlaube(a, 'gruppe_id', 'name', 'farbe', 'fader_db', 'pan', 'mute', 'solo', 'gefaltet');
     const g = gruppeVon(p, idArg(a, 'gruppe_id'));
-    if (GRUPPE_LEICHT.every((k) => a[k] === undefined)) ab('argument_ungueltig', 'keine Änderung angegeben');
+    if (GRUPPE_LEICHT.every((k) => a[k] === undefined)) ab('argument_ungueltig', 'no change given');
     const name = text(a, 'name', 80);
-    if (a.farbe !== undefined && (typeof a.farbe !== 'string' || !FARBE_OK.test(a.farbe))) ab('argument_ungueltig', 'farbe: #rrggbb erwartet');
+    if (a.farbe !== undefined && (typeof a.farbe !== 'string' || !FARBE_OK.test(a.farbe))) ab('argument_ungueltig', 'farbe: #rrggbb expected');
     const fader = zahl(a, 'fader_db', FADER_MIN, FADER_MAX, { opt: true }), pan = zahl(a, 'pan', -1, 1, { opt: true });
     const mute = flagge(a, 'mute', true), solo = flagge(a, 'solo', true), gefaltet = flagge(a, 'gefaltet', true);
     if (name !== undefined) g.name = name;
@@ -315,7 +315,7 @@ export const GRUPPE = {
     let gid: string | null;
     if (z === 'master' || (istObjekt(z) && z.art === 'master')) gid = null;
     else if (istObjekt(z) && z.art === 'gruppe' && typeof z.id === 'string') gid = z.id;
-    else return ab('argument_ungueltig', "ausgang: 'master' oder {art: 'gruppe', id} erwartet");
+    else return ab('argument_ungueltig', "ausgang: 'master' or {art: 'gruppe', id} expected");
     if (gid !== null && !(p.gruppen ?? []).some((g) => g.id === gid)) ab('ziel_unbekannt', gid);
     const spur = sucheSpur(p, id);
     if (spur) {
@@ -349,25 +349,25 @@ export const GRUPPE = {
     const id = idArg(a, 'strang_id');
     const strang = sucheStrang(p, id) ?? ab('spur_unbekannt', id);
     const roh = a.makros;
-    if (!Array.isArray(roh) || roh.length > MAX_MAKROS) ab('argument_ungueltig', `makros: Liste mit höchstens ${MAX_MAKROS} Einträgen erwartet`);
+    if (!Array.isArray(roh) || roh.length > MAX_MAKROS) ab('argument_ungueltig', `makros: a list of at most ${MAX_MAKROS} entries expected`);
     const kette = strang.inserts ?? [];
     const namen: string[] = [], makros: { ziel: RackZiel[] }[] = [];
     const gesehen = new Set<string>();
     for (let i = 0; i < MAX_MAKROS; i++) {
       const m: unknown = i < (roh as unknown[]).length ? (roh as unknown[])[i] : {};   // only a missing entry is an empty macro; null is refused
-      if (!istObjekt(m)) ab('argument_ungueltig', `makros[${i}]: Objekt erwartet`);
+      if (!istObjekt(m)) ab('argument_ungueltig', `makros[${i}]: object expected`);
       for (const k of Object.keys(m)) if (k !== 'name' && k !== 'ziel') ab('argument_unbekannt', `makros[${i}].${k}`);
       const name = m.name === undefined ? '' : m.name;
       if (typeof name !== 'string' || name.length > MAKRO_NAME_MAX) {
-        ab('argument_ungueltig', `makros[${i}].name: Text mit höchstens ${MAKRO_NAME_MAX} Zeichen erwartet`);
+        ab('argument_ungueltig', `makros[${i}].name: text of at most ${MAKRO_NAME_MAX} characters expected`);
       }
       namen.push(name);
       const roh_z = m.ziel === undefined ? [] : m.ziel;
-      if (!Array.isArray(roh_z)) ab('argument_ungueltig', `makros[${i}].ziel: Liste erwartet`);
+      if (!Array.isArray(roh_z)) ab('argument_ungueltig', `makros[${i}].ziel: list expected`);
       const ziel: RackZiel[] = [];
       (roh_z as unknown[]).forEach((zx, k) => {
         const wo = `makros[${i}].ziel[${k}]`;
-        if (!istObjekt(zx)) ab('argument_ungueltig', `${wo}: Objekt erwartet`);
+        if (!istObjekt(zx)) ab('argument_ungueltig', `${wo}: object expected`);
         if ('glied' in zx) {   // 1.9 U8 T7 (E12): a target on a member of the rack device of this track
           for (const key of Object.keys(zx)) if (!['glied', 'param', 'von', 'bis'].includes(key)) ab('argument_unbekannt', `${wo}.${key}`);
           const spur = sucheSpur(p, id);
@@ -388,7 +388,7 @@ export const GRUPPE = {
         }
         for (const key of Object.keys(zx)) if (!['insert', 'param', 'von', 'bis'].includes(key)) ab('argument_unbekannt', `${wo}.${key}`);
         const iid = zx.insert;
-        if (typeof iid !== 'string') ab('argument_ungueltig', `${wo}.insert: ID erwartet`);
+        if (typeof iid !== 'string') ab('argument_ungueltig', `${wo}.insert: id expected`);
         const st = kette.find((x) => x.id === iid) ?? ab('insert_unbekannt', `${String(iid)} is no stage of the chain of ${id}`);
         const art = st.art as InsertPoolArt;
         const pn = zx.param;

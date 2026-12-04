@@ -109,6 +109,8 @@ in the studio; add a line whenever a call surprises you.
   heard). A four-entry `<a b c d>` that lands on bar 11 (cycle 10) starts on its third entry. The phrase grid is
   bar 1 of every 8 (`lage.uhr.naechste_phrase_takt` names the next one), so a form of 1, 2, 4 or 8 bars that lands there
   starts on its first entry; a 16-bar form only on every second phrase bar.
+  To land a write on a chosen bar N (a phrase bar, say), `warte {bis_takt: N-1}` and write at once: the pattern plays from the
+  next bar, which is N. A `warte {takte}` count drifts with the time of each call, the absolute bar does not.
 - **The anchor of a stream is not the phase of its cycles.** `anker` (the bar a pattern was switched in) is time zero only
   for `.rein(n)` and `.raus(n)`; it does not move `<>` or `cat`. What does shift a cycle is the phase offset `versatz`
   (whole cycles, applied as `.late`): a scene restore sets it so a form resumes where it was (stored offset + the anchor

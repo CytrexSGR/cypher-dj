@@ -51,7 +51,7 @@ test('spur_neu: elfte Spur → spur_bereich (10 belegt); nach Löschen wird die 
   for (let i = 1; i <= MAX_SPUREN; i++) p = ok(p, { befehl: 'spur_neu', art: 'audio' }).projekt;
   assert.deepEqual(p.spuren.map((s) => s.nr), Array.from({ length: MAX_SPUREN }, (_, i) => i + 1));
   lehntAb(p, { befehl: 'spur_neu', art: 'audio' }, 'spur_bereich');
-  assert.throws(() => fuehreAus(p, { befehl: 'spur_neu', art: 'audio' }), (e) => e.detail === `alle ${MAX_SPUREN} Spuren belegt`, 'Fehlertext aus der Konstanten (T06)');
+  assert.throws(() => fuehreAus(p, { befehl: 'spur_neu', art: 'audio' }), (e) => e.detail === `all ${MAX_SPUREN} tracks are used`, 'Fehlertext aus der Konstanten (T06)');
   const q = ok(p, { befehl: 'spur_loeschen', spur_id: 's4' });
   pruefeErgebnis(p, q);
   assert.deepEqual(q.regler_aenderungen, [{ pfad: 'spur/4/fader', wert: 0 }, { pfad: 'spur/4/pan', wert: 0 }, { pfad: 'spur/4/mute', wert: 0 }, { pfad: 'spur/4/solo', wert: 0 }]);
@@ -585,4 +585,19 @@ test('feindliche Parameter: spur_neu/spur_aendern/spur_loeschen werfen nur Befeh
   }
   const g = fuehreAus(eine, { befehl: 'spur_aendern', spur_id: 's1', fader_db: -6 });
   assert.equal(g.projekt.spuren[0].fader_db, -6, 'Negativ-Kontrolle: gültige Zeile ändert das Projekt');
+});
+
+test('A6: befehl_unbekannt names the nearest commands; a missing befehl says so; refusal texts are English', () => {
+  const p = leer();
+  const f = (b) => { try { fuehreAus(p, b); } catch (e) { return e; } return null; };
+  const e = f({ befehl: 'spur_aendren', spur_id: 'x' });
+  assert.equal(e.grund, 'befehl_unbekannt');
+  assert.match(e.detail ?? e.message, /nearest commands: .*spur_aendern/);
+  assert.match(f({}).detail ?? f({}).message, /no command/);
+  const q = mitSpur();
+  const h = (b) => { try { fuehreAus(q, b); } catch (x) { return x; } return null; };
+  const id = q.spuren[0].id;
+  assert.equal(h({ befehl: 'spur_aendern', spur_id: id, arm: 'ja' }).detail, 'arm: true or false expected');
+  assert.equal(h({ befehl: 'spur_aendern', spur_id: id }).detail, 'no change given');
+  assert.equal(h({ befehl: 'spur_neu', art: 'audio', geraet: { art: 'rack' } }).detail, 'geraet: only for instrument tracks');
 });

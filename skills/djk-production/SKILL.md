@@ -31,7 +31,9 @@ not tell you whether the track is good. Say what you measured and leave the verd
 2. **One list, one idea.** Give every `proj_aendern` a `label` that says what it does ("Bass line bars 1-8"). The label
    is what the human reads in the undo history.
 3. **A failed command voids the whole list.** Read the reason, fix that command, send the list again. `rev_veraltet`
-   means the project moved under you: read `proj_lage` again and rebuild the list on the new state.
+   means the project moved under you: read `proj_lage` again and rebuild the list on the new state. A field the tool does not
+   know is refused with `argument_ungueltig` and the nearest right field (`von_beat` for `beat`), so nothing runs from a wrong
+   name; an unknown command is `befehl_unbekannt` with the nearest command names.
 4. **Transport and rendering exclude each other.** `proj_export`, `proj_freeze` and `proj_lautheit` need a stopped
    transport. A transport the human started is theirs: `transport_laeuft` means wait or ask, never stop it for them.
    In the live container `proj_transport {aktion: "start"}` also mutes every module group that is not muted yet (one history step
@@ -64,7 +66,9 @@ Preconditions: no deck is playing (`tempo_setzen` is refused with `deck_laeuft` 
 ]}
 ```
 
-   Use a kit name from `proj_kits` and a graph name from `graphen`; an unknown name is refused.
+   Use a kit name from `proj_kits` and a graph name from `graphen`; an unknown name is refused. `proj_kits {name}` answers the sound
+   names of that one kit with their variants and the length of each, so look there before you write an `s("...")` line.
+   A graph whose sample file is gone from the graph folder is refused at the command (`graph_datei_fehlt`, naming graph and file).
 
    Chopped breaks: `graphen {text: "break"}` lists the break chop devices (`smp-*`, role drums). `sampler bk_spur {id}` puts one on a new
    track with one clip that plays the slices in order (slice n on note n - 1, note n + 63 reversed); a cut tempo that differs from the
@@ -73,7 +77,7 @@ Preconditions: no deck is playing (`tempo_setzen` is refused with `deck_laeuft` 
 4. `proj_lage` gives the ids of the three tracks.
 5. Write the clips. The short way is a Strudel pattern per clip with `proj_muster {spur_id, start_beat, code, takte}`
    (one cycle is one bar; in 4/4 that is four beats, see "Limits and other meters"):
-   - drums: `s("bd*4, ~ cp ~ cp, hh*8")` (an unknown sound name is refused with the list of the kit's sounds)
+   - drums: `s("bd*4, ~ cp ~ cp, hh*8")` (an unknown sound name is refused with the list of the kit's sounds; on a live drum stream it is dropped silently)
    - bass: `note("a1 ~ a1 [~ a1] c2 ~ a1 ~")`
    - pad: `note("<[a3,c4,e4] [f3,a3,c4]>")`
 
@@ -125,8 +129,8 @@ few elements, a build, a break that removes the kick, a drop that brings it back
 thins out again. Copy and move clips with the clip commands of `proj_aendern`; its tool description lists every command
 with its arguments. Movement inside a part comes from automation (`proj_auto`), modulators (`mod_neu` in
 `proj_aendern`) and filter rides, not from more tracks. A lane drives its parameter while the transport plays: a value you write on it stays only the rest value, and the
-answer says `lane_treibt` with the lane id (for chain parameters, rack macros, Baukasten knobs and the fader of a group or return, not for the fader, pan, mute and solo lane of a track). Move the lane, do not write
-the value again: `proj_auto {lane_id}` reads one, `{spur_id}` all of a track, a group, a return or `master`. A lane the human grabbed by hand (`uebersteuert` in `proj_lage`) keeps his value; `proj_auto_zustand` gives it back when he wants the line again.
+answer says `lane_treibt` with the lane id (for chain parameters, rack macros, Baukasten knobs, the fader of a track, group or return and the pan of a return; not for the pan, mute and solo lane of a track). A track fader written under its lane changes nothing audible: edit the lane or remove it. Move the lane, do not write
+the value again: `auto_neu` answers the ids it made as `lanes_neu`, `proj_auto {lane_id}` reads one, `{spur_id}` all of a track, a group, a return or `master` (`strang_id` is the same field), and `proj_auto` with none of them lists every lane of the project without points. A lane the human grabbed by hand (`uebersteuert` in `proj_lage`) keeps his value; `proj_auto_zustand` gives it back when he wants the line again.
 
 ## Mix and master
 
@@ -139,20 +143,23 @@ the value again: `proj_auto {lane_id}` reads one, `{spur_id}` all of a track, a 
   or below the others. `je_takte: 8` adds the curve over the whole range, one value per window of eight bars, from the same renders: ask once for the
   whole song, not once per section.
   A track the project keeps silent is listed with its reason (`ruht` for resting clips, `clip_stumm` for muted ones), not as an empty measurement.
-  The per-track numbers pass through the master chain, a `lim` stage included. In one session, with the master pushed hard into the limiter, every loud track read near the ceiling and the
-  numbers no longer followed the faders: balance the tracks before you raise the master gain.
+  The per-track numbers pass through the master chain by default, a `lim` stage included. In one session, with the master pushed hard into the limiter, every loud track read near the ceiling and the
+  numbers no longer followed the faders. For the balance of the tracks use `ohne_master: true` (also on `proj_analyse`): it renders without the master stages and fader, the group chains, sends and returns stay as the mix has them, and the answer says `messpunkt: "vor_master"`. Measure the balance that way, set the master level afterwards. Every answer carries `rechenzeit_s`.
 - `proj_analyse` compares one strip against another or against the master (band energies, overlap).
 - `proj_analyse {urteil: true}` is your ear while you produce: one line per finding over the whole range (bass masking,
   harshness, key clash, level against the role, mono bass, groove, flat arc), worst first. Run it after a section is
-  built and before you call it finished. It is measured, not heard (`gehoert: false`): name it that way. Two things from one session: a finding for a part you left out on purpose (the kick in a break)
-  is yours to dismiss, and say so; and it stayed silent on the arc while the limiter and a hot kick kept intro and outro as loud as the drop, so read the curve of `proj_lautheit {je_takte: 8}` too.
+  built and before you call it finished. It is measured, not heard (`gehoert: false`): name it that way. It no longer says "too quiet" for a section whose level fell by 4 dB or more
+  against the one before (a break; `ungeprueft` names the bars it held back), it compares the loudest section with the intro and with the outro for the arc, `mono_tief` does not count a track's low band below -50 dB, and the resonance hint of a track strip skips the fundamental of a note that track plays. A finding for a part you left out on purpose that still comes is yours to dismiss, and say so; where a hot kick and the limiter keep intro and outro as loud as the drop,
+  read the curve of `proj_lautheit {je_takte: 8}` too.
   A run costs time (one session, 64 bars, 11 tracks: `proj_lautheit` 4 to 6 minutes, `urteil` about 11, `proj_export` about 1). A call waits as long as its description says, and the run goes on if your
   client gives up first, so set a long client timeout; a second `urteil` during a run is answered `beschaeftigt`.
 - `mischung {ziel}` gives a rough verdict on the playing master against a genre curve. It is a hint, not a grade.
 - To print a track, group or return to audio, use `proj_resample`: `proj_bounce` and `proj_zusammenfuehren` refuse a chain with inserts (`merge_inserts`). Files of the mix, every track alone and every return: `proj_export_spuren`. Both are in `references/sampler.md`.
 - `proj_export {}` renders the loop range to a WAV file and reports `lufs_i`, `lra` and `true_peak_dbtp`. A true peak
   above -1 dBTP or a loudness far from what the human asked for is a fault you name. It is also the cheapest measuring loop for loudness corrections. With `ziel {lufs_i, true_peak_dbtp}` read `lufs_abstand`:
-  `ziel_ok` ignores the loudness distance and turns false only on the peak.
+  `ziel_ok` ignores the loudness distance and turns false only on the peak; `ziel_regel` says it in the answer (the distances, the tolerance used, loudness none, true peak any excess).
+  Nothing enforces a master level: the set limiter ceiling (default -1 dBTP) is what the peak is compared with.
+  An answer of `proj_export`, `proj_export_spuren`, `proj_stems` or `mix_aufnahme` with `fluechtig: true` names a file in a RAM folder of a test instance: it is gone when that instance stops, so copy it out before.
 
 ### Duck any track under any other track (sidechain)
 
@@ -222,6 +229,11 @@ the ceiling. Raise `gain` in small steps; the limiter should reduce by about 3 d
 | `muster_fehler` | the pattern does not parse | fix the line and column it names |
 | `wirt_fehlt` | the Surge host of a production slot is down | `instrumente {produktion: [slot]}`, then again |
 | `live_laeuft` | the live set sounds; a project switch would silence it | save, announce, `stille`, then switch (skill `djk-live`) |
+| `wiedergabe_nicht_geladen` | the core refused to load the playback of this revision; a start would play an older one or nothing | read `text` (`ursachen` names a graph and the sample file it lacks), fix that, change something so a new revision loads, `proj_lage` again |
+
+**The core can refuse a whole playback for one bad thing**, with no word from the commands. When it did, `proj_lage` carries `kern.nicht_geladen` (`rev_nicht_geladen`, `kern_grund`, `text`, `ursachen`),
+`proj_aendern` answers a hint with the same text, and `proj_transport {aktion: "start"}` is refused. A project that sounds like an old state after your change is the sign. Without `ursachen` the reason is only in the core's journal: `proj_undo` the last change and tell the human.
+A `proj_aendern` that leaves two clips of one track overlapping answers the hint `clips_ueberlappen` (track, both clip ids, the beats): both play, which doubles hits on a kit track; move or shorten one if it is not meant.
 
 After a mistake that reached the project, `proj_undo` is the clean way back, `proj_redo` brings an undone step back until the next change, and `proj_verlauf` lists the steps with
 who made them. `proj_versionen` and `proj_version_sichern` keep named states; save one before a large change. `proj_version_zurueck {id}` restores one (it saves the current state as

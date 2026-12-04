@@ -7,6 +7,7 @@
 // berührte Spur wird flach kopiert, Clips und Noten werden geteilt, es gibt weder Volltiefen-Klon noch Wiedergabe-Vergleich. Das ist
 // die Bewegung, die der Verlauf zusammenfasst (Spec 6.5); `{voll: true}` erzwingt den allgemeinen Weg (Test: beide ergeben dasselbe).
 // `rev` und `wiedergabe_rev` fasst kein Befehl an: sie zählt der Verlauf (history.ts).
+import { aehnlicheNamen } from './aehnlich.ts';
 import {
   MAX_AUTO_PUNKTE, MAX_FX_PUNKTE, MAX_LANE_PUNKTE, alleStraenge, FADER_MIN, MAX_CLIPS, MAX_NOTEN, MAX_RETURNS, HALL_FELDER, HALL_VORGABE, type InsertPoolArt,
   alleInserts, notenZaehler, sucheStrang, alleRacks, MAX_MAKROS, type Rack, bkSlot, bkLive, istObjekt, kanonisch, pruefeFehler, spurSicht, wiedergabeSicht,
@@ -70,7 +71,12 @@ function verwerfeFreezes(vorher: Vorher, neu: Projekt): void {
 
 function pruefeBefehl(b: unknown): asserts b is Befehl {
   if (!istObjekt(b) || typeof b.befehl !== 'string' || !Object.hasOwn(PRO_BEFEHL, b.befehl)) {
-    ab('befehl_unbekannt', istObjekt(b) && typeof b.befehl === 'string' ? b.befehl : 'kein Befehl');
+    // the detail names the nearest commands (von_beat-style typos of a command name), else says the field befehl is missing
+    if (istObjekt(b) && typeof b.befehl === 'string') {
+      const nah = aehnlicheNamen(b.befehl, Object.keys(PRO_BEFEHL));
+      ab('befehl_unbekannt', nah.length > 0 ? `${b.befehl} (nearest commands: ${nah.join(', ')})` : b.befehl);
+    }
+    ab('befehl_unbekannt', 'no command: the field "befehl" names one of the commands');
   }
 }
 function wendeAn(entwurf: Projekt, b: unknown, ctx: Kontext): void {
@@ -519,18 +525,18 @@ export function pruefeGrenzen(entwurf: Projekt, o: { transienten?: TransientenQu
 // ohne gilt Raster 1/16.
 export function fuehreListeAus(projekt: Projekt, befehle: unknown[],
   o: { voll?: boolean; quelle?: Herkunft; transienten?: TransientenQuelle; graphArt?: Kontext['graphArt'];
-    rastend?: Kontext['rastend']; kitDa?: Kontext['kitDa'];
+    rastend?: Kontext['rastend']; kitDa?: Kontext['kitDa']; graphDatei?: Kontext['graphDatei'];
     presetLies?: Kontext['presetLies']; surgeBereich?: Kontext['surgeBereich']; surgeIst?: Kontext['surgeIst'];
     surgeFilter1An?: Kontext['surgeFilter1An']; surgePatchDa?: Kontext['surgePatchDa']; pluginDa?: Kontext['pluginDa'];
     pluginIndex?: Kontext['pluginIndex']; musterUebersetze?: Kontext['musterUebersetze']; kitKlaenge?: Kontext['kitKlaenge'];
     bkRegler?: Kontext['bkRegler']; musterMeldung?: Kontext['musterMeldung']; clipMeldung?: Kontext['clipMeldung'];
     geraetFx?: GeraetFxFn; steckfeldVon?: Kontext['steckfeldVon']; graphKnoten?: Kontext['graphKnoten'];
     ordner?: Kontext['ordner'] } = {}): BefehlErgebnis {
-  if (!Array.isArray(befehle) || befehle.length === 0) ab('argument_ungueltig', 'befehle: nicht leere Liste erwartet');
+  if (!Array.isArray(befehle) || befehle.length === 0) ab('argument_ungueltig', 'befehle: a non-empty list expected');
   if (!o.voll && befehle.every((b) => istLeicht(projekt, b))) return fuehreLeichtAus(projekt, befehle);
   const entwurf = (o.voll ? null : notenEntwurf(projekt, befehle)) ?? structuredClone(projekt);
   const ctx: Kontext = { quelle: o.quelle ?? 'andreas', ...(o.graphArt ? { graphArt: o.graphArt } : {}),
-    ...(o.rastend ? { rastend: o.rastend } : {}), ...(o.kitDa ? { kitDa: o.kitDa } : {}),
+    ...(o.rastend ? { rastend: o.rastend } : {}), ...(o.kitDa ? { kitDa: o.kitDa } : {}), ...(o.graphDatei ? { graphDatei: o.graphDatei } : {}),
     ...(o.presetLies ? { presetLies: o.presetLies } : {}), ...(o.surgeBereich ? { surgeBereich: o.surgeBereich } : {}),
     ...(o.surgeIst ? { surgeIst: o.surgeIst } : {}),
     ...(o.surgeFilter1An ? { surgeFilter1An: o.surgeFilter1An } : {}), ...(o.surgePatchDa ? { surgePatchDa: o.surgePatchDa } : {}),

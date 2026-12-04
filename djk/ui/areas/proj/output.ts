@@ -62,7 +62,7 @@ import {
   AusgabeFehler, type BounceAntwort, EXPORT_MAX_BEATS, type ExportAntwort, type ExportMidiAntwort, type ExportSpurenAntwort, LaufFehler,
   RUHE_WARTE_MS, type ResampleAntwort, type Schritt, type ZusammenfuehrAntwort, alsAntwort, analyseBeteiligte, analyseQuelleLesen,
   belegteSpuren, maschinenKlingt, brauchtEchtzeit, exportSicht, fehl, fehlendesAudio, freezeAbgelehnt, gruppeStummImMix, hatLane, kurzeFreezeAntwort,
-  mitgliederVon, ohneFremdeLanen, reglerEinzeln, reglerGruppe, reglerReturn, returnGespeist, returnStummImMix, stummImMix,
+  mitgliederVon, masterVorStufe, ohneFremdeLanen, reglerEinzeln, reglerGruppe, reglerReturn, returnGespeist, returnStummImMix, stummImMix,
 } from './output_controls.ts';
 import { exportiere, exportiereMidi, exportiereSpuren, zeigeExport } from './output_export.ts';
 import { zusammenfuehre, bounce, resample } from './output_bounce.ts';
@@ -528,8 +528,10 @@ export class Ausgabe {
   // plays nothing by the definition of belegteSpuren, and the entry says grund 'ruht' with the clip ids.
   async lautheit(d: Record<string, unknown>): Promise<LautheitAntwort> {
     await this.warteNachEigenemFreeze();                                 // 1.9 T12
-    const { von, bis } = this.pruefeBereich(d, ['von_beat', 'bis_beat', 'je_takte']);
+    const { von, bis } = this.pruefeBereich(d, ['von_beat', 'bis_beat', 'je_takte', 'ohne_master']);
+    if (d.ohne_master !== undefined && typeof d.ohne_master !== 'boolean') fehl('argument_ungueltig', 'ohne_master: true or false is required');
     const kurve = leseKurve(d.je_takte, this.offen().projekt.taktart, von, bis, fehl);
+    const t0 = Date.now();
     if (brauchtEchtzeit(this.offen().projekt)) {
       fehl('host_insert_echtzeit', 'a plugin stage is active; the loudness measurement renders offline and cannot capture it');
     }
@@ -543,7 +545,8 @@ export class Ausgabe {
         if (this.geschlossen) this.renderAbbruch.abort();
         const render = async (name: string, regler: Record<string, number>, nrW = w.nr, nurSchluessel: string[] = [], trockenAus = false): Promise<Messung> => {
           const aus = path.join(dir, `${name}.wav`);
-          const r = await this.rendereTeil({ p, nr: nrW, von, bis, aus, reglerDatei: path.join(dir, `${name}.json`), regler, nurSchluessel, trockenAus });
+          const r = await this.rendereTeil({ p, nr: nrW, von, bis, aus, reglerDatei: path.join(dir, `${name}.json`), nurSchluessel, trockenAus,
+            regler: d.ohne_master === true ? { ...regler, ...masterVorStufe(p) } : regler });
           return messeRender(r, aus, this.opt.ffmpeg, kurve, von, p.tempo_bpm);
         };
         // the jobs fill their places in the lists by index, so the answer keeps the order of the old serial loop whatever finishes first
@@ -607,7 +610,8 @@ export class Ausgabe {
         await mitGrenze(jobs, Math.max(1, this.opt.renderParallel ?? RENDER_PARALLEL), () => this.renderAbbruch?.abort());
         const antwort: LautheitAntwort = { von_beat: von, bis_beat: bis, spuren: spuren.eintraege,
           summe: { ...summe.l, spitze_db: summe.r.spitze_db, unter_messgrenze: summe.unter, regler_quelle: summe.r.regler_quelle },
-          gruppen: gruppen.eintraege, returns: returns.eintraege };
+          gruppen: gruppen.eintraege, returns: returns.eintraege, ...(d.ohne_master === true ? { messpunkt: 'vor_master' as const } : {}),
+          rechenzeit_s: Math.round((Date.now() - t0) / 100) / 10 };
         if (kurve) {
           antwort.verlauf = { je_takte: kurve.je_takte, takt_beats: kurve.takt_beats, grenzen_beat: kurve.grenzen,
             takt: kurve.grenzen.slice(0, -1).map((g) => Math.round((g / kurve.takt_beats + 1) * 100) / 100), summe: summe.reihe ?? leereReihe(kurve),
@@ -627,9 +631,10 @@ export class Ausgabe {
   // default of songBereich), then the sources: a vanished track, group or return is refused here, before anything is rendered. The lock and the
   // transport are not looked at: a cached answer or a join with the running analysis must work while another run holds the lock.
   analyseVorpruefung(d: Record<string, unknown>): { slug: string; rev: number; von: number; bis: number; tempo_bpm: number } {
-    for (const k of Object.keys(d)) if (!['quelle', 'vergleich', 'von_beat', 'bis_beat', 'ohne_freeze'].includes(k)) fehl('argument_ungueltig',
+    for (const k of Object.keys(d)) if (!['quelle', 'vergleich', 'von_beat', 'bis_beat', 'ohne_freeze', 'ohne_master'].includes(k)) fehl('argument_ungueltig',
       `unknown field ${k}`);
     if (d.ohne_freeze !== undefined && typeof d.ohne_freeze !== 'boolean') fehl('argument_ungueltig', 'ohne_freeze: true or false is required');
+    if (d.ohne_master !== undefined && typeof d.ohne_master !== 'boolean') fehl('argument_ungueltig', 'ohne_master: true or false is required');
     if (d.quelle === undefined) fehl('argument_ungueltig', 'quelle: a source {art, id} is required');
     const q = analyseQuelleLesen(d.quelle, 'quelle');
     // null = no comparison; a reference (slice 2) is allowed here and never as `quelle`
@@ -677,9 +682,12 @@ export class Ausgabe {
     nimm: (r: { rev: number; slug: string; tempo_bpm: number;
       /** The model the strips were rendered from (read only: copy what is needed before the first await). */
       projekt: Projekt;
-      teile: ({ name: string; datei: string; spitze_db: number; frames: number } | { name: string; stumm: true })[] }) => Promise<T>): Promise<T> {
-    return this.analyseLauf(quellen, ohneFreeze, true, async ({ jetzt, p, w, render }) => {
+      teile: ({ name: string; datei: string; spitze_db: number; frames: number } | { name: string; stumm: true })[] }) => Promise<T>,
+    opt: { ohneMaster?: boolean } = {}): Promise<T> {
+    return this.analyseLauf(quellen, ohneFreeze, true, async ({ jetzt, p, w, render: render0 }) => {
       const wnr = w!.nr;
+      // B1: ohne_master takes the production master stages and its fader out of every render of this call
+      const render: typeof render0 = (name, regler, ...rest) => render0(name, opt.ohneMaster ? { ...regler, ...masterVorStufe(p) } : regler, ...rest);
       const teile: ({ name: string; datei: string; spitze_db: number; frames: number } | { name: string; stumm: true })[] = [];
       for (const x of quellen) {
         if (x.art === 'spur') {

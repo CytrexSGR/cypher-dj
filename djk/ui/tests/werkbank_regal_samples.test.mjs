@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { installiere, attrappe } from './helpers/pages_mock.mjs';
 
 installiere();
+const { fehlerText } = await import('../public/production/production.js');
 const { bindeWerkbank } = await import('../public/werkbank/werkbank.js');
 const { krumen, groesseText, zeilenModell, naechsteZeile, vorhoerUrl, listenUrl } = await import('../public/werkbank/regal_samples.js');
 
@@ -222,6 +223,22 @@ test('a refused .sfz import shows the refusal text under the row', async () => {
   w.zeige(); await ruhe();
   wd('samples-sfz')[0].dispatch('click'); await ruhe();
   assert.ok(regal().querySelector('[data-w="samples-sfz-bericht"]').textContent.includes('larger than 2 MiB'));
+});
+
+test('a refused .sfz that gives no zone shows the server text, not the plugin sentence (kein_instrument is shared)', async () => {
+  const text = 'Orgel/kaputt.sfz gives no zone: 1 missing_file (nirgends.wav); 1 no_sample';
+  aufbau({ aktuell: MODUL_AKTUELL, antworten: { ...dateiAntworten(SFZ_ANTWORT), 'POST /sampler/instrument/sfz': { code: 422, j: { fehler: 'kein_instrument', text } } } });
+  w.zeige(); await ruhe();
+  wd('samples-sfz')[0].dispatch('click'); await ruhe();
+  const bericht = regal().querySelector('[data-w="samples-sfz-bericht"]').textContent;
+  assert.ok(bericht.includes(text), bericht);
+  assert.ok(!bericht.includes('not an instrument'), bericht);
+});
+
+test('kein_instrument without a server text keeps the plugin sentence', () => {
+  assert.equal(fehlerText({ status: 422, j: { fehler: 'kein_instrument' } }), 'That plugin is not an instrument');
+  assert.equal(fehlerText({ status: 422, j: { fehler: 'kein_instrument', text: 'the folder has 1 different note in the names of its 3 audio files; an instrument needs at least 2' } }),
+    'The folder has 1 different note in the names of its 3 audio files; an instrument needs at least 2');
 });
 
 test('search: debounced, sends suche; Escape clears and lists again', async () => {

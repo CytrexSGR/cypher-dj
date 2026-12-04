@@ -265,7 +265,7 @@ chase each other. Reverb on the low end would blur it.
 **Vary:** more drive for dirt, less feedback on the delay for a cleaner line. A closed filter with the delay open for a break.
 
 **Check:** keep resonance at 0.8 or lower on the knob (about 32 in the pattern field), and take highs down with an EQ rather
-than turning everything up. `pegel` after each change; the master stays below -3 dBFS. The human listens for "ouch".
+than turning everything up. `pegel` after each change; the master peak stays under the limiter ceiling (default -1 dBTP). The human listens for "ouch".
 
 **Pitfall:** delay before drive: the echoes get distorted twice and the line turns to noise.
 
@@ -508,7 +508,7 @@ a question of which graph to load, and it is answered in one step instead of thr
 **Vary:** real metal is not a louder lead, it is power chords (K22). Drop the register before you drop the drive: a line at g4
 to eb5 through a lot of tube is shrill, the same line at g3 to eb4 is fat.
 
-**Check:** `pegel` on the channel: a driven voice reads high even before the fader. Keep the master under -3 dBFS and put the
+**Check:** `pegel` on the channel: a driven voice reads high even before the fader. Keep the master under the limiter ceiling (default -1 dBTP) and put the
 channel 6 to 10 dB under the kick. The human listens for whether it hurts.
 
 **Pitfall:** searching the effect list for a guitar amp. Look for a drive knob on an instrument first; the search for an amp
@@ -548,7 +548,7 @@ show the root and the fifth and almost nothing of the third while the riff plays
 spectrum of everything that sounds, so read it as a trend). A strong third means you are writing rock.
 
 **Pitfall:** fixing this with more drive. A uniform riff at full drive is not metal, it is a loud synth. And measure after the
-second guitar: two players on one part is a layer, and a layer is what puts the master over -3 dBFS.
+second guitar: two players on one part is a layer, and a layer is what puts the master onto the limiter.
 
 ## K23: The newer instruments and effects, one line each
 

@@ -23,6 +23,10 @@ test('only instrument tracks get the strip', () => {
   assert.equal(kannMidiStufe(spur()), true);
   assert.equal(kannMidiStufe({ art: 'audio' }), false);
 });
+test('machine tracks (maschine / mzellen) get no strip: their notes bypass the MIDI stage in the core', () => {
+  assert.equal(kannMidiStufe({ ...spur(), mzellen: [null] }), false);
+  assert.equal(kannMidiStufe({ ...spur(), maschine: { art: 'takt16' } }), false);
+});
 test('arp on from nothing: body with the default arp, accepted by the project check', () => {
   const b = koerper('s1', { ...stufeVonSpur(spur()), arpAn: true }, null);
   assert.equal(b.befehl, 'midi_stufe_setzen'); assert.equal(b.spur_id, 's1');

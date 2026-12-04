@@ -41,13 +41,26 @@ function unterzeile(k) {
   return artWort(i.modul ?? i.typ ?? i.spur_art ?? i.fx ?? k.art);
 }
 
+/** A back edge (feedback: the target lies left of the source, or in the same column): out of the right edge of the source into the gap behind it, up (or down)
+ *  to a lane above (below) every box that lies between the two ends, along that lane, and down into the gap before the target. The lane is the one closer to the
+ *  ends, above on a tie; the way stays inside the layout width (the gaps are 70 wide, the legs sit 24 off the boxes). */
+function rueckPfad(a, c, boxen, x1, y1, x2, y2, versatz) {
+  const g = 24, xa = x1 + g, xb = x2 - g;
+  const band = boxen.filter((b) => b.x + b.b > xb && b.x < xa);   // the columns the lane runs across (the ends included)
+  const oben = Math.min(...band.map((b) => b.y)) - 14 - Math.abs(versatz), unten = Math.max(...band.map((b) => b.y + b.h)) + 14 + Math.abs(versatz);
+  const mitte = (y1 + y2) / 2;
+  const yd = Math.abs(oben - mitte) <= Math.abs(unten - mitte) ? oben : unten;
+  const ym1 = (y1 + yd) / 2, ym2 = (yd + y2) / 2;
+  return { d: `M${x1} ${y1} C${xa} ${y1} ${xa} ${ym1} ${xa} ${yd} L${xb} ${yd} C${xb} ${ym2} ${xb} ${y2} ${x2} ${y2}`, yd };
+}
+
 /** Path of an edge from box a to box c. A forward edge that would run through a foreign box leaves its column, runs above or below every box between the two
  *  columns and comes back in the gap before the target. */
 function kantenPfad(a, c, boxen, versatz = 0) {
   const x1 = a.x + a.b, y1 = a.y + a.h / 2 + versatz, x2 = c.x, y2 = c.y + c.h / 2 + versatz;
   const dx = Math.max(40, Math.abs(x2 - x1) / 2);
   const gerade = `M${x1} ${y1} C${x1 + dx} ${y1} ${x2 - dx} ${y2} ${x2} ${y2}`;
-  if (x2 <= x1) return { d: gerade };
+  if (x2 <= x1) return rueckPfad(a, c, boxen, x1, y1, x2, y2, versatz);
   const fremd = boxen.filter((b) => b !== a && b !== c && b.x >= x1 && b.x + b.b <= x2);
   const trifft = (x, y) => fremd.some((b) => x > b.x - 2 && x < b.x + b.b + 2 && y > b.y - 2 && y < b.y + b.h + 2);
   let kreuzt = false;

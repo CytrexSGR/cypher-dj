@@ -1080,17 +1080,69 @@ test('two places: a card with more rows than the LPD8 has knobs: the LPD8 holds 
   assert.deepEqual(reihen(x, 2), Array.from({ length: 16 }, (_, i) => `erz/6/bk/${i + 1}`));
 });
 
-test('two places: a place that stops following is no longer touched (it keeps what it had until it follows again) and the other keeps following', async (t) => {
-  const x = await aufbau(t, { konfig: ZWEI });
-  await x.fokus({ kanal: 'erz/6' });
+const folgenAus = async (x, platz) => {
   const k = x.speicher.lies();
-  k.controller[0].folgen = false;
+  if (platz === 1) k.midi.folgen = false; else k.controller.find((c) => c.platz === platz).folgen = false;
   x.speicher.schreibe(k);
   await x.cb.anstoss();
-  assert.equal(reihen(x, 1).length, 8, 'place 1 keeps its rows');
+};
+const gemerkt = (x) => JSON.parse(fs.readFileSync(gedaechtnisDatei(x), 'utf8')).plaetze;
+
+test('two places: a place that stops following loses exactly the rows the follow wrote (wave 23 C1), the other keeps following; learned entries stay', async (t) => {
+  const x = await aufbau(t, { konfig: ZWEI });
+  await x.fokus({ kanal: 'erz/6' });
+  x.lern.speicher.zuordne({ pfad: 'deck/1/fader', kanal: 0, nr: 120, platz: 1 });   // by hand
+  x.lern.speicher.zuordne({ pfad: 'erz/5/bk/1', kanal: 1, nr: 99, platz: 1 });      // by hand, on a knob row of another synth
+  assert.equal(reihen(x, 1).length, 10);
+  const geladen = x.mappings().length;
+  await folgenAus(x, 1);
+  assert.deepEqual(reihen(x, 1), ['erz/5/bk/1', 'deck/1/fader'], 'place 1 keeps only what was learned');
+  assert.equal(reihen(x, 2).length, 16, 'place 2 still follows');
+  assert.deepEqual(Object.keys(gemerkt(x)), ['2'], 'the remembered list of place 1 is gone, the file says so');
+  assert.ok(x.mappings().length > geladen, 'the core was told to reload the table');
   await x.fokus({ ziel: 'master' });
-  assert.ok(reihen(x, 1).every((p) => !p.startsWith('erz/6/')), 'place 1 moved to the master rows');
-  assert.ok(reihen(x, 2).every((p) => p.startsWith('erz/6/bk/')), 'the place that stopped keeps what it had until it follows again');
+  assert.deepEqual(reihen(x, 1), ['erz/5/bk/1', 'deck/1/fader'], 'a later focus does not bring rows back');
+  assert.ok(reihen(x, 2).every((p) => !p.startsWith('erz/6/')), 'place 2 moved to the master rows');
+  assert.equal((await x.get('/controller/fokus')).j.plaetze.find((p) => p.platz === 1).folgen, false);
+  await x.fokus({ kanal: 'erz/6' });
+  const k = x.speicher.lies(); k.midi.folgen = true; x.speicher.schreibe(k);   // follows again: the rows of the card in front come back
+  await x.cb.anstoss();
+  assert.ok(reihen(x, 1).length > 2, 'rows are written again');
+});
+
+test('wave 23 C1: FOLLOW off also clears when the page server knows no focus (after a restart), and a hand rack macro on that place stays', async (t) => {
+  const x = await aufbau(t, { konfig: ZWEI, stand: { projekt: mitAllem() } });
+  await x.fokus({ kanal: 'erz/6' });
+  assert.equal(reihen(x, 2).length, 16);
+  x.lern.speicher.zuordne({ pfad: 'rack/1/m1', kanal: 1, nr: 99, platz: 2 });   // by hand: a rack macro row the follow did not write
+  const y = await x.neustart();
+  assert.equal((await y.get('/controller/fokus')).j.fokus, null);
+  const k = x.speicher.lies(); k.controller[0].folgen = false; x.speicher.schreibe(k);
+  await y.cb.anstoss();
+  assert.deepEqual(reihen(x, 2), ['rack/1/m1'], 'the follow rows are gone without a focus, the hand entry stays');
+  assert.equal(reihen(x, 1).length, 8, 'place 1 still follows');
+  assert.deepEqual(Object.keys(gemerkt(x)), ['1']);
+});
+
+test('wave 23 C2: a learned entry that holds a control of the card in front is reported per place (ausgelassen); channel 0 of a follow row means any channel', async (t) => {
+  const x = await aufbau(t);
+  await x.fokus({ kanal: 'erz/6' });
+  const lc3 = () => x.lern.speicher.lies().zuordnungen.filter((z) => z.platz === 2 && /^erz\/[56]\/bk\//.test(z.pfad));
+  assert.equal(lc3().length, 16);
+  const acht = lc3().find((z) => z.pfad === 'erz/6/bk/8');
+  assert.equal(acht.kanal, 0, 'a follow row is written on channel 0');
+  assert.equal((await x.get('/controller/fokus')).j.plaetze.find((p) => p.platz === 2).ausgelassen, undefined, 'nothing left out: no field');
+  x.lern.speicher.zuordne({ pfad: 'deck/1/fader', kanal: 1, nr: acht.nr, platz: 2 });   // by hand: the same CC on channel 1
+  assert.equal(lc3().length, 15, 'the learn step took the follow row of that control away: channel 0 is any channel, two rows would fire on one move');
+  assert.equal((await x.get('/controller/fokus')).j.plaetze.find((p) => p.platz === 2).ausgelassen, 1, 'the answer names it without a new pass');
+  await x.fokus({ kanal: 'erz/5' });
+  assert.equal(lc3().length, 15, 'the next card leaves the control out too');
+  const j = (await x.get('/controller/fokus')).j;
+  assert.equal(j.plaetze.find((p) => p.platz === 2).ausgelassen, 1);
+  assert.equal(x.fokusEreignisse().at(-1).f.plaetze.find((p) => p.platz === 2).ausgelassen, 1, 'and so does the event the tile listens to');
+  x.lern.speicher.zuordne({ pfad: 'deck/1/fader', kanal: 1, nr: 77, platz: 2 });   // the hand entry moves to another control: it holds nothing of the card now
+  await x.fokus({ kanal: 'erz/6' });
+  assert.equal((await x.get('/controller/fokus')).j.plaetze.find((p) => p.platz === 2).ausgelassen, undefined);
 });
 
 test('two places: a LPD8 pad and a LC3 button drive the same switch of the card in front', async (t) => {
@@ -1172,4 +1224,19 @@ test('POST /controller/stellung: a position of a target two places hold is not t
   assert.equal(r.code, 200);
   assert.deepEqual(x.sendet.slice(vor), [{ a: '/k/hand/stellung', f: { quelle: 'andreas', pfad: 'erz/6/bk/9', wert: 0.25 } }]);
   assert.equal(r.j.gesendet, 1);
+});
+
+test('presets: an instrument preset loaded by hand onto a place with FOLLOW off stays after the next pass (it is not remembered as written by the follow)', async (t) => {
+  const x = await aufbau(t);
+  x.werkPreset('lc3', 'bass-mono', { ...synthPoly, name: 'bass-mono', graph: 'bass-mono', eintraege: [{ regler: 'Enc 1', knopf: 3 }] });
+  await x.fokus({ kanal: 'erz/6' });
+  const k = x.speicher.lies(); k.controller.find((c) => c.platz === 2).folgen = false; x.speicher.schreibe(k);
+  await x.cb.anstoss();
+  const ok = await x.post('/controller/presets/laden', { platz: 2, id: 'werk:lc3/bass-mono' });
+  assert.equal(ok.code, 200);
+  assert.deepEqual(x.ziele(2), ['erz/6/bk/3']);
+  await x.cb.anstoss();
+  await x.fokus({ ziel: 'master' });
+  assert.deepEqual(x.ziele(2), ['erz/6/bk/3'], 'the hand-loaded row is still there');
+  assert.ok(!(2 in gemerkt(x)), 'nothing is remembered as the follow\'s for place 2');
 });

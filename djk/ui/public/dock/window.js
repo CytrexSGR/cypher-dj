@@ -16,6 +16,7 @@
 //   fenster-rechts, fenster-weg), button fenster-zu) and div[data-w="fenster-koerper"].
 // UI texts English.
 import { bindeGeraetAnsicht, geraetSchluessel } from '../production/device_view.js';
+import { baueMidiFxAbschnitt } from '../production/midi_fx_abschnitt.js';
 import { straenge, anBefehl, entfernenBefehl, ordnungBefehl, verschoben, baueInsertAdapter, insertLabels, HOST_STATUS_TEXT } from '../production/inserts.js';
 import { FACE_ARTEN } from '../production/insert_face.js';
 import { returnQuelleHall } from '../production/return_face.js';
@@ -203,13 +204,17 @@ export function montiereFenster(hostRoh) {
         const panelHost = el('div', 'w-fenster-geraet', 'fenster-geraet');
         koerper.append(panelHost);
         const ansicht = bindeGeraetAnsicht(host.adapterCtx, panelHost, { breit: true });
+        // MIDI FX (wave 23 M1): a section below the device, closed by default; it reads the project live and writes through the host
+        const mfx = baueMidiFxAbschnitt({ st: { get projekt() { return host.projekt(); } }, aendere: (...a) => host.aendere(...a) });
+        koerper.append(mfx.el);
         const zeige = () => {
           const s = jetztSpur();
+          mfx.zeige(s);
           if (ansicht.zeige(s) || !s) return;
           panelHost.replaceChildren(el('p', '', null, FENSTER_TEXT.keinPanel));
         };
         zeige();
-        return { aktualisiere: zeige, zerstoere: () => ansicht.zeige(null) };
+        return { aktualisiere: zeige, zerstoere: () => { ansicht.zeige(null); mfx.zeige(null); } };
       },
       nachSchliessen: () => host.spurFensterHaken?.zu(spurId),
     });

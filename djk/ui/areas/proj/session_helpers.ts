@@ -15,7 +15,7 @@ import { SLOTS, type Slot, modulAmPlatz } from '../../project/live.ts';
 import type { Soll } from './mapping.ts';
 import type { Verlauf } from '../../project/history.ts';
 import { bkDefVonId } from '../../project/modular.ts';
-import { findeGraph, rastendeKnoepfe, steckfeldVon } from '../../graphs.ts';
+import { findeGraph, graphDateiFehlt, rastendeKnoepfe, steckfeldVon } from '../../graphs.ts';
 import { graphKnotenIds } from '../../modulation.ts';
 import { kanalOffen } from '../../hand_operation.ts';
 import { laneWert } from '../../project/lane.ts';
@@ -111,6 +111,7 @@ export const liveSlotAntwort = (p: Projekt): Record<Slot, string | null> =>
   string | null>;
 export const schlaf = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
 // Baukasten S20: lookup of a graph in the graph folder for the commands that set a bk device (null = no such graph)
+export const graphDatei = (name: string): string[] => graphDateiFehlt(name);
 export const graphArt = (name: string): 'instrument' | 'effekt' | null => findeGraph(name)?.art ?? null;
 // groove machines: the latched knob indices of a graph (one lookup, shared with the playback translator); null = unknown graph
 export const rastend = (name: string): Set<number> | null => rastendeKnoepfe(name);

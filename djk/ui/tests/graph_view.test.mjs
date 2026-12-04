@@ -243,3 +243,29 @@ test('two edges between the same nodes are drawn side by side, a single edge kee
   assert.equal(new Set(doppelt).size, 3);
   assert.equal(doppelt[2], pfade([E, F])[1], 'a single edge keeps its path');
 });
+
+// P3 (wave 23): the feedback edge of fx-shimmer (le -> sum, target left of the source) was a line that overshot both ends and ran behind foreign nodes
+test('P3: a back edge (target left of the source) runs above the boxes, inside the picture, from the source right to the target left', () => {
+  const ids = ['in', 'sum', 'ol', 'nwl', 'hall', 'le', 'out'];
+  const knoten = ids.map((id) => ({ id, art: 'effekt', name: id }));
+  const kette = [['in', 'sum'], ['sum', 'ol'], ['ol', 'hall'], ['sum', 'nwl'], ['nwl', 'hall'], ['hall', 'le'], ['le', 'out']];
+  const kanten = [...kette.map(([von, nach]) => ({ von, nach, art: 'signal' })), { von: 'le', nach: 'sum', art: 'signal' }];
+  const { svg, grenzen } = svgText({ ebene: 'block', knoten, kanten }, {});
+  const boxen = new Map([...svg.matchAll(/data-id="([^"]+)"><rect x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)]
+    .map((m) => [m[1], { x: +m[2], y: +m[3], b: +m[4], h: +m[5] }]));
+  const pfade = [...svg.matchAll(/<path class="g-kante[^"]*" d="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(pfade.length, kanten.length);
+  const rueck = pfade.at(-1), le = boxen.get('le'), sum = boxen.get('sum');
+  assert.ok(sum.x < le.x, 'the target lies left of the source');
+  const punkte = pfadPunkte(rueck);
+  assert.deepEqual(punkte[0], [le.x + le.b, le.y + le.h / 2], 'starts at the right edge of the source');
+  assert.deepEqual(punkte.at(-1).map(Math.round), [sum.x, Math.round(sum.y + sum.h / 2)], 'ends at the left edge of the target');
+  for (const [x, y] of punkte) {
+    assert.ok(x >= grenzen.x && x <= grenzen.x + grenzen.b && y >= grenzen.y && y <= grenzen.y + grenzen.h, `inside the picture: ${x},${y}`);
+    for (const [id, b] of boxen) {
+      if (x > b.x + 1 && x < b.x + b.b - 1 && y > b.y + 1 && y < b.y + b.h - 1) assert.fail(`the back edge runs through ${id}`);
+    }
+  }
+  const oberste = Math.min(...[...boxen.values()].map((b) => b.y));
+  assert.ok(Math.min(...punkte.map((p) => p[1])) < oberste, 'the way back leaves the row band above the boxes');
+});

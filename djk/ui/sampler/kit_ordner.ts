@@ -7,6 +7,7 @@ import { erlaubteWurzeln, type Wurzel } from '../importe.ts';
 import { KitFehler, kitsOrdnerVon, pruefeKitOrdner } from '../project/kit_storage.ts';
 import { dekodiereDateiAsync } from './file.ts';
 import { SchnittFehler } from './schnitt.ts';
+import { kitSchreibGrund } from './bk_schutz.ts';
 import { KLANG_MAX_FRAMES, baender, bankVorschlag, legeKitAusAudio } from './kit.ts';
 
 export const KIT_PADS_MAX = 16;
@@ -38,6 +39,12 @@ export type AusOrdnerOpt = {
   kitsOrdner?: string;
   erlaubt?: () => Wurzel[];                                       // default erlaubteWurzeln()
   dekodiere?: (pfad: string) => Promise<Float32Array>;            // default: ffmpeg through the sampler decoder, at most 60.5 s (KLANG_MAX_FRAMES plus a margin, kit.ts)
+};
+
+/** A test instance without a kit folder of its own is refused before any file is decoded (legeKitAusAudio checks again at the write). */
+const pruefeKitSchreibenFrueh = (wurzel: string): void => {
+  const g = kitSchreibGrund(wurzel);
+  if (g !== null) throw new KitFehler(409, 'kit_ordner_fehlt', g);
 };
 
 /** The realpath of `pfad`, inside an allowed root; 403 pfad_verboten otherwise. */
@@ -112,6 +119,7 @@ export async function legeKitAusDateien(a: { dateien: unknown; name: string; nor
   const echte = (a.dateien as unknown[]).map((p) => innerhalb(p, wurzeln));
   if (new Set(echte).size !== echte.length) throw new KitFehler(400, 'argument_ungueltig', 'dateien names the same file twice');
   const kitsWurzel = kitsOrdnerVon(o);
+  pruefeKitSchreibenFrueh(kitsWurzel);
   try { fs.lstatSync(path.join(kitsWurzel, a.name)); throw new KitFehler(409, 'kit_vorhanden'); } catch (e) { if (e instanceof KitFehler) throw e; }
   const dekodiere = o.dekodiere ?? ((p: string) => dekodiereDateiAsync(p, (KLANG_MAX_FRAMES + 24000) / 48000));
   const geladen: Geladen[] = [];
@@ -139,6 +147,7 @@ export async function legeKitAusOrdner(a: { pfad: string; name: string; normiere
   try { st = fs.statSync(ordner); } catch { throw new KitFehler(403, 'pfad_verboten'); }
   if (!st.isDirectory()) throw new KitFehler(400, 'kein_ordner');
   const kitsWurzel = kitsOrdnerVon(o);
+  pruefeKitSchreibenFrueh(kitsWurzel);
   try { fs.lstatSync(path.join(kitsWurzel, a.name)); throw new KitFehler(409, 'kit_vorhanden'); } catch (e) { if (e instanceof KitFehler) throw e; }
 
   // candidates: the folder's own audio files, as readable as the roots allow (a link that leaves them is not read)

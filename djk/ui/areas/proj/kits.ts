@@ -50,3 +50,23 @@ export function kitKlaenge(name: string): { note: number; name: string; tasten?:
       ...(Array.isArray(k.tasten) && k.tasten.length === 2 ? { tasten: [k.tasten[0], k.tasten[1]] as [number, number] } : {}) }));
   } catch { return null; }
 }
+
+export interface KlangNameEintrag { name: string; varianten: number; sekunden: (number | null)[] }
+
+// The sound names of one kit folder as a Strudel pattern says them: "bd:3" is the variant 3 of the sound bd. Per name the number of variants and the
+// length in seconds of each (frames of kit.json at 48 kHz; null where kit.json carries no frame count).
+// Order = first appearance in kit.json. null = unreadable.
+export function klangNamenVon(ordner: string): KlangNameEintrag[] | null {
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(ordner, 'kit.json'), 'utf8')) as { klaenge?: unknown };
+    if (!Array.isArray(j.klaenge)) return null;
+    const karte = new Map<string, (number | null)[]>();
+    for (const k of j.klaenge as { name?: unknown; frames?: unknown }[]) {
+      if (typeof k !== 'object' || k === null || typeof k.name !== 'string') continue;
+      const stamm = k.name.split(':')[0];
+      const sek = typeof k.frames === 'number' && k.frames >= 0 ? Math.round(k.frames / 48000 * 100) / 100 : null;
+      (karte.get(stamm) ?? karte.set(stamm, []).get(stamm) as (number | null)[]).push(sek);
+    }
+    return [...karte].map(([name, sekunden]) => ({ name, varianten: sekunden.length, sekunden }));
+  } catch { return null; }
+}

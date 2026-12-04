@@ -28,6 +28,8 @@ import { strudelGruppe } from '../live/strudel_group.ts';
 import { Oberflaeche } from '../../server.ts';
 
 // Host guard (DNS rebinding), then the key: a valid bearer token makes the request an agent request whatever x-djk-quelle says.
+// The Surge host groups sit on stream channels erz/2 (bass) and erz/3 (melodie); the standstill book is keyed by channel.
+const KLANG_KANAL: Record<string, string> = { bass: 'erz/2', melodie: 'erz/3' };
 export function anfrage(this: Oberflaeche, q: http.IncomingMessage, a: http.ServerResponse): Promise<void> {
   const host = String(q.headers.host ?? '');
   if (host !== `127.0.0.1:${this.opt.port}` && host !== `localhost:${this.opt.port}`) {
@@ -125,7 +127,7 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
     { methode: 'GET', pfad: '/ausgang', schutz: O, handler: (_q, a) => this.json(a, 200, leseAusgang(this.opt.digitalout)) },   // Glanz 2.1 (F22)
     { methode: 'POST', pfad: ['/deck/start', '/deck/stopp'], schutz: F, handler: async (q, a, url) => await this.deckStartStopp(url.pathname === '/deck/start', await this.koerper(q), a) },   // Plan Hand T5
     { methode: 'POST', pfad: '/abbruch', schutz: F, handler: async (_q, a) => {   // Plan Hand T8: Cypher bricht die eigenen Teile ab
-      if (this.quelle() !== 'cypher') return this.json(a, 403, { fehler: 'nur_cypher', text: 'Andreas stops Cypher with Stop Cypher' });
+      if (this.quelle() !== 'cypher') return this.json(a, 403, { fehler: 'nur_cypher', text: 'the human stops Cypher with Stop Cypher' });
       const felder = { id: Number(++this.id), quelle: 'cypher', plan: 'cypher', teile: '*' };
       this.kern.sende('/k/abbruch', felder);
       this.gesendet++;
@@ -312,7 +314,7 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
       return this.json(a, 200, { ok: true, ansage: this.ansageZeile });
     } },
     { methode: 'GET', pfad: '/klang', schutz: O, handler: (_q, a) => this.json(a, 200, this.leseWirtMeldungen()) },   // Task 3: was die Wirte gerade melden (wirt-<gruppe>.json), null ohne Datei
-    { methode: 'POST', pfad: '/klang', schutz: F, handler: async (q, a) => { const d = await this.koerper(q); if (!this.aktionPasst(q, d, a)) return; await this.klang(d, a); } },
+    { methode: 'POST', pfad: '/klang', schutz: F, handler: async (q, a) => { const d = await this.koerper(q); if (!this.aktionPasst(q, d, a)) return; await this.klang(d, a); if (a.statusCode === 200 && ['lade', 'setze', 'fahre', 'param'].includes(String(d.aktion))) { const kanal = KLANG_KANAL[String(d.gruppe)]; if (kanal) this.bewegung.vermerke(kanal, 'klang'); } } },   // the book keys the stream channel; `params` is a read
     { methode: 'GET', pfad: '/welle', schutz: O, handler: async (_q, a, url) => await this.welleAus(url, a) },
     { methode: 'GET', pfad: '/fassung', schutz: O, handler: (_q, a, url) => this.fassungAus(url, a) },
   ];

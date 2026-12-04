@@ -28,7 +28,7 @@ test('the real worker analyses a bass and a kick, the answer is valid and the tw
   const kick = schreibe(dir, 'kick.wav', (s) => 0.3 * Math.sin(2 * Math.PI * 55 * s) + 0.1 * Math.sin(2 * Math.PI * 1000 * s));
   const a = {
     analyseVorpruefung: () => ({ slug: 'ende', rev: 1, von: 0, bis: 8, tempo_bpm: 120 }),
-    rendereStreifen: async (_q, _von, _bis, _ohne, nimm) => nimm({ rev: 1, slug: 'ende', tempo_bpm: 120,
+    rendereStreifen: async (_q, _von, _bis, _ohne, nimm) => nimm({ rev: 1, slug: 'ende', tempo_bpm: 120, projekt: { spuren: [] },
       teile: [{ name: 'Bass', ...bass }, { name: 'Kick', ...kick }] }),
     protokolliere: () => {},
   };

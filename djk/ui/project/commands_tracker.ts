@@ -117,7 +117,7 @@ export const TRACKER = {
   abschnitt_umbenennen(p, a) {
     erlaube(a, 'id', 'name');
     mitMarke(p);
-    if (a.name === undefined) ab('argument_ungueltig', 'name: fehlt (text or null)');
+    if (a.name === undefined) ab('argument_ungueltig', 'name: missing (text or null)');
     abschnittUmbenennen(p, idArg(a, 'id'), a.name === null ? null : (text(a, 'name', 40) ?? null));
   },
 

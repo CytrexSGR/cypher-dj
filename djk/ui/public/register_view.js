@@ -24,6 +24,8 @@ const quelleName = (q) => String(q.alias || '').split(':')[0].trim() || q.port;
 const PRUEF_TEXT = 'present, not connected (test instance)';   // a test instance lists the real devices at the desk but never takes them (CYPHERDJ_ECHTE_GERAETE=1 opts in)
 const WEG_TEXT = { pult: 'desk bridge', lernen: 'learn input', offen: 'not bound yet' };
 const TYP_TEXT = { cc: 'CC', note: 'Note' };
+// MIDI channels count 1..16; an entry on channel 0 (a row FOLLOW wrote, a preset) answers on any channel
+const kanalWort = (k) => (k === 0 ? 'any' : k);
 const ART_TEXT = { absolut: 'knob', relativ: 'encoder', taste: 'button', beruehrung: 'touch', umschalten: 'toggle' };
 
 export { spurSlotNamen, setzeSpurNamen, modulVon } from './register_module.js';
@@ -180,7 +182,7 @@ export function kacheln(regler, zuordnungen, opt = {}) {
   const unten = aus.reduce((m, k) => Math.max(m, k.zeile), 0);
   meine.filter((z) => !benutzt.has(z)).forEach((z, i) => {
     const pad = typVon(z) === 'note';
-    aus.push(mit(z, { schluessel: `${pad ? 'xn' : 'x'}:${z.kanal}:${z.nr}`, name: `${pad ? 'Note' : 'CC'} ${z.nr} · ch ${z.kanal}`, typ: typVon(z), kanal: z.kanal, nr: z.nr, art: pad ? 'pad' : z.art === 'taste' ? 'button' : 'knob', zeile: unten + 1 + Math.floor(i / 8), spalte: (i % 8) + 1, zuweisbar: true, extra: true }));
+    aus.push(mit(z, { schluessel: `${pad ? 'xn' : 'x'}:${z.kanal}:${z.nr}`, name: `${pad ? 'Note' : 'CC'} ${z.nr} · ch ${kanalWort(z.kanal)}`, typ: typVon(z), kanal: z.kanal, nr: z.nr, art: pad ? 'pad' : z.art === 'taste' ? 'button' : 'knob', zeile: unten + 1 + Math.floor(i / 8), spalte: (i % 8) + 1, zuweisbar: true, extra: true }));
   });
   return aus;
 }
@@ -383,7 +385,7 @@ export const namenVon = (zeilen) => new Map(zeilen.filter((z) => z.schluessel).m
 export function registerZeilen(daten, filter, opt = {}) {
   const rolle = new Map((daten?.geraete ?? []).map((g) => [g.id, g.rolle]));
   const f = String(filter ?? '').trim().toLowerCase();
-  const quelleText = (q) => (q && q.name !== undefined ? String(q.name) : `${TYP_TEXT[q?.typ] ?? q?.typ} ${q?.nr} · ch ${q?.kanal}`);
+  const quelleText = (q) => (q && q.name !== undefined ? String(q.name) : `${TYP_TEXT[q?.typ] ?? q?.typ} ${q?.nr} · ch ${kanalWort(q?.kanal)}`);
   const zeilen = [];
   for (const k of daten?.kanten ?? []) {
     const r = rolle.get(k.geraet) ?? '';

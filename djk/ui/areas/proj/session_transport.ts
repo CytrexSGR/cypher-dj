@@ -4,6 +4,7 @@ import { aendernImLauf } from './session_change.ts';
 import { type Quelle, type Quittung, quittungAbgelehnt, quittungOk } from './core_path.ts';
 import { grundText } from '../../http/reasons.ts';
 import { type Antwort, type Koerper, MARKER_TOLERANZ_S, type Offen, ProjFehler, REV_JETZT, VORZAEHL_BEATS, schlaf } from './session_helpers.ts';
+import { geltendeAblehnung, ladeAblehnungFelder } from './core_laedt_nicht.ts';
 import type { ProjSitzung } from './session.ts';
 import { takteProLive } from '../../project/taktart_live.ts';
 
@@ -25,6 +26,11 @@ export function transport(this: ProjSitzung, d: Koerper, quelle: Quelle): Promis
     if (d.aktion !== 'start') throw new ProjFehler(400, 'aktion_unbekannt');
     const beat = d.beat === undefined ? 0 : d.beat;
     if (typeof beat !== 'number' || !Number.isFinite(beat) || beat < 0 || beat > MAX_BEAT) throw new ProjFehler(400, 'beat_ungueltig');
+    // E5: the core refused the playback of this revision; a start would play an older one or nothing. Cypher is told and nothing is sent; the page
+    // (Andreas) may start anyway and gets the warning in the answer.
+    const gelt = geltendeAblehnung(this.ladeAblehnung, o.slug, o.projekt.wiedergabe_rev, this.lage.arr?.nr);
+    const nichtGeladen = gelt ? ladeAblehnungFelder(gelt) : null;
+    if (nichtGeladen && quelle === 'cypher') throw new ProjFehler(409, 'wiedergabe_nicht_geladen', nichtGeladen);
     // Spec 6.37 Nachtrag (Re-Review Fix7 RR7-2, rr7 T_start: der Kern beendet beim Start einen laufenden Lauf, core_arr.cpp:97, und Cypher wurde
     // Starterin; ihr Stopp ging danach durch): Cyphers Start über Andreas' Lauf (oder einen unbekannten) wird abgelehnt, nichts gesendet. Geprüft
     // vor der Tempo-Rampe und noch einmal unmittelbar vor /k/arr/start (Andreas kann während der Rampe am Gerät starten).
@@ -70,7 +76,7 @@ export function transport(this: ProjSitzung, d: Koerper, quelle: Quelle): Promis
     this.transportQuelle = quelle;
     const q = await this.kern.start(beat, quant, quelle, vorzaehl as number);
     if (!quittungOk(q) && this.transportQuelle === quelle) this.transportQuelle = vorher;
-    return { code: 200, j: { ok: quittungOk(q), quittung: q, quant, start_beat: beat, tempo } };
+    return { code: 200, j: { ok: quittungOk(q), quittung: q, quant, start_beat: beat, tempo, ...(nichtGeladen ? { nicht_geladen: nichtGeladen } : {}) } };
   });
 }
 

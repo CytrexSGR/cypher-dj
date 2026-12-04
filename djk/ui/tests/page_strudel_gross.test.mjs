@@ -316,3 +316,69 @@ test('the top bar has its own fast tick: the bar it names is the bar a click lan
   assert.match(q(deckC(), '.sg-jetzt').textContent, /^a PLAY now lands at bar 6 · in 4\.2 beats$/, 'the fast tick alone moved the top bar');
   knopf().click();
 });
+
+// ---- wave 23 M2: the Strudel warnings (`hinweise`) of a write show in a quiet line; the next write without them takes it away ----
+const hinweis = (n) => q(zeile(n), '.muster-hinweis');
+const ARITH = 'Strudel: [warn]: Can\'t do arithmetic on control pattern.';
+const ARITH_KURZ = 'Can\'t do arithmetic on control pattern.';   // the line drops the log prefix, the title keeps it
+
+test('W23 M2 a single write shows the first warning and "+n" for the rest, quiet and in one line; the next write without any clears it', async () => {
+  await zeige(PLATZ_C);
+  knopf().click();
+  await stehe(1, 2, 3, 5);
+  assert.equal(hinweis(1).hidden, true, 'nothing written yet: no line');
+  tippe(1, 'n("0 2").add("<0 3>")');
+  postAntwort = () => ({ j: { ok: true, hinweise: [ARITH, 'Strudel: second', 'Strudel: third'] } });
+  await instanzen.get(1).sende();
+  assert.equal(hinweis(1).textContent, `${ARITH_KURZ} +2`);
+  assert.equal(hinweis(1).hidden, false);
+  assert.ok(!/fehler/.test(hinweis(1).className), 'not an error: the pattern plays');
+  assert.equal(hinweis(1).getAttribute('title'), [ARITH, 'Strudel: second', 'Strudel: third'].join('\n'), 'the whole list is in the title');
+  assert.equal(q(zeile(1), '.muster-fehler').textContent, 'from the next bar', 'the sentence of the write is its own line');
+  assert.equal(hinweis(3).hidden, true, 'another column is untouched');
+  postAntwort = () => ({ j: { ok: true, hinweise: [ARITH] } });
+  await instanzen.get(1).sende();
+  assert.equal(hinweis(1).textContent, ARITH_KURZ, 'one warning: no +n');
+  postAntwort = () => ({ j: { ok: true, hinweise: [] } });
+  await instanzen.get(1).sende();
+  assert.equal(hinweis(1).hidden, true); assert.equal(hinweis(1).textContent, '');
+  postAntwort = () => ({ j: { ok: true, hinweise: [ARITH] } });
+  await instanzen.get(1).sende();
+  postAntwort = () => ({ j: { ok: true } });   // an old server answer without the field: no warnings either
+  await instanzen.get(1).sende();
+  assert.equal(hinweis(1).hidden, true);
+  postAntwort = null;
+  knopf().click();
+});
+
+test('W23 M2 PLAY ALL CHANGED shows the warnings per stream the group landed', async () => {
+  await zeige(PLATZ_C);
+  knopf().click();
+  uhrKopf.melde(14, 0, performance.now(), true);
+  await stehe(1, 2, 3, 5);
+  tippe(1, 'n("0 2").add("<0 3>")'); tippe(3, 's("sine*2")');
+  gruppeAntwort = () => ({ j: { ok: true, gruppe: 'g3', ab_beat: 16, takt: 5, stroeme: [
+    { strom: 1, nr: 2, ab_beat: 16, hinweise: [ARITH, 'Strudel: second'] }, { strom: 3, nr: 2, ab_beat: 16, hinweise: [] }] } });
+  alle().click();
+  await warte(); await warte();
+  assert.equal(hinweis(1).textContent, `${ARITH_KURZ} +1`);
+  assert.equal(hinweis(3).hidden, true, 'a clean stream of the group shows none');
+  tippe(1, 'note("c2")'); tippe(3, 's("sine*3")');
+  gruppeAntwort = () => ({ j: { ok: true, gruppe: 'g4', ab_beat: 24, takt: 7, stroeme: [
+    { strom: 1, nr: 3, ab_beat: 24, hinweise: [] }, { strom: 3, verpasst: 'verpasst' }] } });
+  alle().click();
+  await warte(); await warte();
+  assert.equal(hinweis(1).hidden, true, 'the next group write without warnings clears the line');
+  gruppeAntwort = null;
+  q(zeile(1), '.muster-zurueck').click(); q(zeile(3), '.muster-zurueck').click();
+  knopf().click();
+});
+
+test('W23 M2 the small deck shows the warning in the place of the state line (the markup and the rules)', () => {
+  const lies = (p) => fs.readFileSync(path.join(PUBLIC, p), 'utf8');
+  assert.match(lies('instanzen.js'), /<span class="muster-hinweis" hidden><\/span><span class="muster-stand">/, 'the warning sits right in front of the state line');
+  assert.match(lies('style.css'), /\.muster-hinweis:not\(\[hidden\]\) \+ \.muster-stand \{ display: none; \}/, 'small: it takes the place of the state line');
+  const gr = lies('strudel_gross.css');
+  assert.match(gr, /\.muster-hinweis:not\(\[hidden\]\) \+ \.muster-stand \{ display: block; \}/, 'large: the state line stays where it is');
+  assert.match(gr, /\.musterzeile > \.muster-hinweis \{[^}]*grid-row: 3/, 'large: under the editor, in the row of the refusal sentence');
+});

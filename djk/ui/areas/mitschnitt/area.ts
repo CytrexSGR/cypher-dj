@@ -15,6 +15,7 @@ import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
 import { json, koerper } from '../../http/transport.ts';
 import { fehlerKoerper } from '../../http/error_form.ts';
 import { grundText } from '../../http/reasons.ts';
+import { mitFluechtig } from '../../paths.ts';
 
 export const MITSCHNITT_NAME = /^[a-z0-9_-]{1,40}$/;
 export const NAME_TEXT = 'a recording name has 1 to 40 characters from a-z, 0-9, _ and -';
@@ -158,7 +159,7 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
         fs.mkdirSync(path.dirname(opt.zustandsDatei), { recursive: true });
         fs.writeFileSync(opt.zustandsDatei, JSON.stringify(z));
         ctx.log({ typ: 'mitschnitt_start', datei });
-        json(a, 200, { ok: true, datei, seit: z.seit });
+        json(a, 200, { ok: true, datei, seit: z.seit, ...mitFluechtig(datei) });
       } catch (e) {
         ctx.log({ typ: 'mitschnitt_fehler', fehler: (e as Error)?.message ?? String(e) });
         fehler(a, 500, 'mitschnitt_fehler', { detail: (e as Error)?.message ?? String(e) });
@@ -187,7 +188,7 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
         const ereignisse = Array.isArray(ende.ereignisse) ? ende.ereignisse as Array<{ art?: unknown }> : [];
         const zaehle = (art: string): number => ereignisse.filter((e) => e?.art === art).length;
         ctx.log({ typ: 'mitschnitt_stopp', datei: z.datei });
-        json(a, 200, { ok: true, datei: z.datei, sekunden: Math.round(ende.frames / 48) / 1000, luecken: zaehle('luecke'), spruenge: zaehle('sprung') });
+        json(a, 200, { ok: true, datei: z.datei, sekunden: Math.round(ende.frames / 48) / 1000, luecken: zaehle('luecke'), spruenge: zaehle('sprung'), ...mitFluechtig(z.datei) });
       } catch (e) {
         ctx.log({ typ: 'mitschnitt_fehler', fehler: (e as Error)?.message ?? String(e) });
         fehler(a, 500, 'mitschnitt_fehler', { detail: (e as Error)?.message ?? String(e) });
@@ -200,7 +201,7 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
       const z = await laufend();
       if (!z) return json(a, 200, { laeuft: false });
       const spitze = spitzeAusLog(`${z.datei}.log`);
-      json(a, 200, { laeuft: true, datei: z.datei, seit: z.seit, sekunden: Math.max(0, Math.round((jetzt().getTime() - z.start_ms) / 100) / 10), ...(spitze !== undefined ? { spitze_db: spitze } : {}) });
+      json(a, 200, { laeuft: true, datei: z.datei, ...mitFluechtig(z.datei), seit: z.seit, sekunden: Math.max(0, Math.round((jetzt().getTime() - z.start_ms) / 100) / 10), ...(spitze !== undefined ? { spitze_db: spitze } : {}) });
     } catch (e) {
       fehler(a, 500, 'mitschnitt_fehler', { detail: (e as Error)?.message ?? String(e) });
     }

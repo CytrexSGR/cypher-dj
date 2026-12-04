@@ -46,11 +46,11 @@ export const text = (x: unknown, wo: string, max: number): string => (
 
 export function beatsPruefung(x: unknown): { grund: string; text: string } | null {
   const ab = (grund: string, text: string) => ({ grund, text });
-  if (!istObjekt(x)) return ab('argument_ungueltig', 'warp.beats: Objekt erwartet');
+  if (!istObjekt(x)) return ab('argument_ungueltig', 'warp.beats: object expected');
   for (const k of Object.keys(x)) if (!['raster', 'loop', 'huelle'].includes(k)) return ab('argument_unbekannt', `warp.beats.${k}`);
-  if (!(BEATS_RASTER as readonly unknown[]).includes(x.raster)) return ab('argument_ungueltig', `warp.beats.raster: ${BEATS_RASTER.join(' | ')} erwartet`);
-  if (!(BEATS_LOOP as readonly unknown[]).includes(x.loop)) return ab('argument_ungueltig', `warp.beats.loop: ${BEATS_LOOP.join(' | ')} erwartet`);
-  if (!ganz(x.huelle) || x.huelle < 0 || x.huelle > 100) return ab('argument_ungueltig', 'warp.beats.huelle: ganze Zahl 0..100 erwartet');
+  if (!(BEATS_RASTER as readonly unknown[]).includes(x.raster)) return ab('argument_ungueltig', `warp.beats.raster: ${BEATS_RASTER.join(' | ')} expected`);
+  if (!(BEATS_LOOP as readonly unknown[]).includes(x.loop)) return ab('argument_ungueltig', `warp.beats.loop: ${BEATS_LOOP.join(' | ')} expected`);
+  if (!ganz(x.huelle) || x.huelle < 0 || x.huelle > 100) return ab('argument_ungueltig', 'warp.beats.huelle: whole number 0..100 expected');
   return null;
 }
 
@@ -79,52 +79,52 @@ export function entstehungPruefung(x: unknown): { grund: string; text: string } 
 // Prüfung eines Warp-Objekts (Modell und Befehle teilen sie): null = gültig, sonst Grund (der Befehls-Grund) und Text.
 export function warpPruefung(w: unknown): { grund: string; text: string } | null {
   const ab = (grund: string, text: string) => ({ grund, text });
-  if (!istObjekt(w)) return ab('argument_ungueltig', 'warp: Objekt erwartet');
+  if (!istObjekt(w)) return ab('argument_ungueltig', 'warp: object expected');
   const pflicht = ['an', 'modus', 'marker', 'versatz_beats', 'quelle', 'transpose_st', 'detune_ct'];
   const optional = ['eins_unsicher', 'beats', 'ziel'];
   for (const k of Object.keys(w)) if (!pflicht.includes(k) && !optional.includes(k)) return ab('argument_unbekannt', `warp.${k}`);
-  for (const k of pflicht) if (!(k in w)) return ab('argument_ungueltig', `warp.${k}: fehlt`);
-  if (typeof w.an !== 'boolean') return ab('argument_ungueltig', 'warp.an: true oder false erwartet');
+  for (const k of pflicht) if (!(k in w)) return ab('argument_ungueltig', `warp.${k}: missing`);
+  if (typeof w.an !== 'boolean') return ab('argument_ungueltig', 'warp.an: true or false expected');
   if ('eins_unsicher' in w && typeof w.eins_unsicher !== 'boolean') {
-    return ab('argument_ungueltig', 'warp.eins_unsicher: true oder false erwartet');
+    return ab('argument_ungueltig', 'warp.eins_unsicher: true or false expected');
   }
   if ('beats' in w) { const f = beatsPruefung(w.beats); if (f) return f; }
   if ('ziel' in w && w.ziel !== 'anschlag') {
     return ab('argument_ungueltig', `warp.ziel: ${WARP_ZIELE.slice(1).join(' | ')} (the default material is the absent field)`);
   }
-  if (!(WARP_MODI as readonly unknown[]).includes(w.modus)) return ab('warp_modus', `warp.modus: ${WARP_MODI.join(' | ')} erwartet`);
+  if (!(WARP_MODI as readonly unknown[]).includes(w.modus)) return ab('warp_modus', `warp.modus: ${WARP_MODI.join(' | ')} expected`);
   if (!(WARP_QUELLEN as readonly unknown[]).includes(w.quelle)) {
-    return ab('argument_ungueltig', `warp.quelle: ${WARP_QUELLEN.join(' | ')} erwartet`);
+    return ab('argument_ungueltig', `warp.quelle: ${WARP_QUELLEN.join(' | ')} expected`);
   }
   if (!zahl(w.versatz_beats) || Math.abs(w.versatz_beats) > MAX_BEAT) {
-    return ab('argument_ungueltig', `warp.versatz_beats: Zahl von −${MAX_BEAT} bis ${MAX_BEAT} erwartet`);
+    return ab('argument_ungueltig', `warp.versatz_beats: number from -${MAX_BEAT} to ${MAX_BEAT} expected`);
   }
   if (!ganz(w.transpose_st) || w.transpose_st < TRANSPOSE_MIN || w.transpose_st > TRANSPOSE_MAX) {
-    return ab('argument_ungueltig', `warp.transpose_st: ganze Zahl ${TRANSPOSE_MIN}..${TRANSPOSE_MAX} erwartet`);
+    return ab('argument_ungueltig', `warp.transpose_st: whole number ${TRANSPOSE_MIN}..${TRANSPOSE_MAX} expected`);
   }
   if (!zahl(w.detune_ct) || Math.abs(w.detune_ct) > DETUNE_MAX) {
-    return ab('argument_ungueltig', `warp.detune_ct: Zahl ${-DETUNE_MAX}..${DETUNE_MAX} erwartet`);
+    return ab('argument_ungueltig', `warp.detune_ct: number ${-DETUNE_MAX}..${DETUNE_MAX} expected`);
   }
   if ((w.modus === 'repitch' || w.modus === 'beats') && (w.transpose_st !== 0 || w.detune_ct !== 0)) {   // D6b: BEATS wie RE-PITCH
-    return ab('transpose_repitch', 'RE-PITCH und BEATS folgen dem Tempo; Transpose und Detune gibt es dort nicht');
+    return ab('transpose_repitch', 'RE-PITCH and BEATS follow the tempo; transpose and detune do not exist there');
   }
   const gesamt = w.transpose_st * 100 + w.detune_ct;
   if (gesamt < GESAMT_CT_MIN || gesamt > GESAMT_CT_MAX) {
     return ab('argument_ungueltig', `warp: transpose_st · 100 + detune_ct ${GESAMT_CT_MIN}..${GESAMT_CT_MAX} Cent`);
   }
   const m = w.marker;
-  if (!Array.isArray(m) || m.length < 2 || m.length > MAX_MARKER) return ab('warp_marker', `warp.marker: 2 bis ${MAX_MARKER} Marker erwartet`);
+  if (!Array.isArray(m) || m.length < 2 || m.length > MAX_MARKER) return ab('warp_marker', `warp.marker: 2 bis ${MAX_MARKER} Marker expected`);
   for (let i = 0; i < m.length; i++) {
     const p = m[i];
-    if (!Array.isArray(p) || p.length !== 2 || !zahl(p[0]) || !zahl(p[1])) return ab('warp_marker', `warp.marker[${i}]: [quell_s, beat] erwartet`);
-    if (p[0] < 0 || p[0] > 1e7) return ab('warp_marker', `warp.marker[${i}]: quell_s 0..1e7 erwartet`);
-    if (Math.abs(p[1]) > MAX_BEAT) return ab('warp_marker', `warp.marker[${i}]: beat von −${MAX_BEAT} bis ${MAX_BEAT} erwartet`);
+    if (!Array.isArray(p) || p.length !== 2 || !zahl(p[0]) || !zahl(p[1])) return ab('warp_marker', `warp.marker[${i}]: [quell_s, beat] expected`);
+    if (p[0] < 0 || p[0] > 1e7) return ab('warp_marker', `warp.marker[${i}]: quell_s 0..1e7 expected`);
+    if (Math.abs(p[1]) > MAX_BEAT) return ab('warp_marker', `warp.marker[${i}]: beat von −${MAX_BEAT} to ${MAX_BEAT} expected`);
     if (i > 0 && !(p[0] > m[i - 1][0] && p[1] > m[i - 1][1])) {
-      return ab('warp_marker', `warp.marker[${i}]: quell_s und beat müssen streng steigen`);
+      return ab('warp_marker', `warp.marker[${i}]: quell_s and beat must rise strictly`);
     }
     // so sieht sie der Kern (Frames = quell_s · 48 000, Beat minus Versatz): zwei Doubles, die danach gleich sind, lehnt er mit format ab
     if (i > 0 && !(p[0] * SAMPLERATE > m[i - 1][0] * SAMPLERATE && p[1] - w.versatz_beats > m[i - 1][1] - w.versatz_beats)) {
-      return ab('warp_marker', `warp.marker[${i}]: nach der Umrechnung (Frames, Beat minus Versatz) nicht mehr streng steigend`);
+      return ab('warp_marker', `warp.marker[${i}]: no longer strictly rising after the conversion (frames, beat minus offset)`);
     }
   }
   for (let i = 0; i + 1 < m.length; i++) {
@@ -222,10 +222,10 @@ export const kettenLanen = (strang: { automation?: Lane[] }): Lane[] => (strang.
 // `strang` (1.12 slice 6): the strip that carries the lane; a chain target needs it (the stage and its parameter are looked up there)
 export function lanePruefung(l: unknown, strang?: { inserts?: Insert[]; rack?: Rack; sends?: Send[] }): { grund: string; text: string } | null {
   const ab = (grund: string, text: string) => ({ grund, text });
-  if (!istObjekt(l)) return ab('argument_ungueltig', 'lane: Objekt erwartet');
+  if (!istObjekt(l)) return ab('argument_ungueltig', 'lane: object expected');
   for (const k of Object.keys(l)) if (k !== 'id' && k !== 'ziel' && k !== 'punkte' && k !== 'gesperrt') return ab('argument_unbekannt', `lane.${k}`);
-  for (const k of ['id', 'ziel', 'punkte']) if (!(k in l)) return ab('argument_ungueltig', `lane.${k}: fehlt`);
-  if (typeof l.id !== 'string' || !ID.test(l.id)) return ab('argument_ungueltig', 'lane.id: ID erwartet');
+  for (const k of ['id', 'ziel', 'punkte']) if (!(k in l)) return ab('argument_ungueltig', `lane.${k}: missing`);
+  if (typeof l.id !== 'string' || !ID.test(l.id)) return ab('argument_ungueltig', 'lane.id: id expected');
   let bereich: ZielBereich | undefined;
   if (istKettenZiel(l.ziel)) {
     const b = strang ? kettenZielBereich(strang, l.ziel) : null;
@@ -259,27 +259,27 @@ export const wertImBereich = (ziel: string, wert: unknown, bereich: ZielBereich 
 };
 export function punktePruefung(pk: unknown, ziel: string, bereich: ZielBereich = ZIEL_BEREICH[ziel as Ziel]): { grund: string; text: string } | null {
   const ab = (grund: string, text: string) => ({ grund, text });
-  if (!Array.isArray(pk) || pk.length < 1) return ab('punkte_ungueltig', 'punkte: mindestens ein Punkt erwartet (use auto_loeschen)');
-  if (pk.length > MAX_LANE_PUNKTE) return ab('zu_gross', `punkte: höchstens ${MAX_LANE_PUNKTE} je Lane`);
+  if (!Array.isArray(pk) || pk.length < 1) return ab('punkte_ungueltig', 'punkte: mindestens ein Punkt expected (use auto_loeschen)');
+  if (pk.length > MAX_LANE_PUNKTE) return ab('zu_gross', `punkte: at most ${MAX_LANE_PUNKTE} per lane`);
   const { min, max, nurSprung } = bereich;
   let gleich = 0;
   for (let i = 0; i < pk.length; i++) {
     const x = pk[i];
-    if (!istObjekt(x)) return ab('argument_ungueltig', `punkte[${i}]: Objekt erwartet`);
+    if (!istObjekt(x)) return ab('argument_ungueltig', `punkte[${i}]: object expected`);
     for (const k of Object.keys(x)) if (k !== 'beat' && k !== 'wert' && k !== 'form') return ab('argument_unbekannt', `punkte[${i}].${k}`);
-    if (!zahl(x.beat) || x.beat < 0 || x.beat > MAX_BEAT) return ab('argument_ungueltig', `punkte[${i}].beat: Zahl 0..${MAX_BEAT} erwartet`);
+    if (!zahl(x.beat) || x.beat < 0 || x.beat > MAX_BEAT) return ab('argument_ungueltig', `punkte[${i}].beat: number 0..${MAX_BEAT} expected`);
     if (!zahl(x.wert) || !wertImBereich(ziel, x.wert, bereich)) {
       return ab('argument_ungueltig', `punkte[${i}].wert: ${nurSprung ? '0 or 1' : `number ${min}..${max}`} expected`);
     }
     if ('form' in x && !(AUTO_FORMEN as readonly unknown[]).includes(x.form)) {
-      return ab('argument_ungueltig', `punkte[${i}].form: ${AUTO_FORMEN.join(' | ')} erwartet`);
+      return ab('argument_ungueltig', `punkte[${i}].form: ${AUTO_FORMEN.join(' | ')} expected`);
     }
     if (nurSprung && 'form' in x && x.form !== 'sprung') return ab('punkte_ungueltig', `punkte[${i}].form: ${ziel} points are always sprung`);
     if (i > 0) {
       const v = pk[i - 1] as Record<string, number>;
-      if (x.beat < v.beat) return ab('punkte_ungueltig', `punkte[${i}].beat: aufsteigend erwartet`);
+      if (x.beat < v.beat) return ab('punkte_ungueltig', `punkte[${i}].beat: aufsteigend expected`);
       gleich = x.beat === v.beat ? gleich + 1 : 0;
-      if (gleich >= 2) return ab('punkte_ungueltig', `punkte[${i}].beat: höchstens zwei Punkte am gleichen Beat`);
+      if (gleich >= 2) return ab('punkte_ungueltig', `punkte[${i}].beat: at most two points on the same beat`);
     }
   }
   return null;

@@ -40,7 +40,7 @@ export const JAM = {
     const roh = listeArg(a, 'noten');
     const loop = zahl(a, 'loop_beats', LOOP_MIN, clip.laenge_beats)!;
     roh.forEach((n, i) => {
-      if (!istObjekt(n)) ab('argument_ungueltig', `noten[${i}]: Objekt erwartet`);
+      if (!istObjekt(n)) ab('argument_ungueltig', `noten[${i}]: object expected`);
       else notenFelder(n as Args, `noten[${i}]`, false);
     });
     const alt = clip.noten;

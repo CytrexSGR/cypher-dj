@@ -10,7 +10,8 @@ saved boxes of the machines are listed by `maschine boxen`.
 - **RB-338** (`typ: "rb338"`): two units (tracks 1 and 2), each a bass synth. Knobs: `lautstaerke`, `wellenform`, `cutoff`,
   `resonanz`, `env_mod`, `decay`, `accent` (0..1).
 - **TAKT-16** (`typ: "takt16"`): 16 tracks, knobs `k1..k64`. Its 16 tracks count against the 32 Cypher Modular tracks a
-  live project takes: when others already use them, `neu` answers `zu_viele_bk`.
+  live project takes: when others already use them, `neu` answers `zu_viele_bk` and its text names what occupies the pool,
+  per machine or track.
 - **Free box** (`typ: "frei"`): 1 to 16 tracks, each an RB-338 voice or a Cypher Modular graph, named in order:
   `maschine {aktion: "neu", platz: 2, typ: "frei", spuren: ["rb338", "bk:takt-stimme"]}`. There is no box editor; a free
   box is made from the hand or from text.
@@ -21,9 +22,11 @@ saved boxes of the machines are listed by `maschine boxen`.
 
 ## Start one
 
-1. `maschine stand` shows the four places: tracks, cells, run state. Read it first.
+1. `maschine stand` shows the four places: tracks (each with its sound `klang`, the Cypher Modular graph of a TAKT-16 track,
+   `null` on an RB-338 track), cells, run state. Read it first.
 2. `neu {platz, typ}` creates the machine. The place must be empty or hold a track, its strip must be closed and its
-   deck must not play (`platz_belegt`, `kanal_offen`, `deck_laeuft`). Without an open live project: `kein_liveprojekt`.
+   deck must not play (`platz_belegt`, `kanal_offen`, `deck_laeuft`). Without an open live project: `kein_liveprojekt`. The answer
+   is a short receipt (place, kind, `spuren` with their position `nr` for the later calls, `gruppe_id`), not the project.
 3. Write patterns as text, all or nothing: `text {platz, text}`, for example `muster 1 1bar`, then per track
    `spur 1 1bar`, then `noten bass 1/16 c1! ~ . c1^ d#1 . . c2` (`!` accent, `^` slide, `~` tie, `.` rest) or a trigger lane
    `noten kick 36 1/16 x...x...x.o.x...`. `text {platz, muster: n}` reads pattern n back. A single cell goes in with
@@ -33,7 +36,8 @@ saved boxes of the machines are listed by `maschine boxen`.
    `djk/ui/hand_operation.ts` gives only a SEQ deck without a track, a Strudel module, an empty container, loops and stems the free pass), so opening its fader may be refused with `kein_hoerschein`; ask the human to open it.
    This is read from the code. One test instance with no human at the fader agrees: a machine strip the agent had closed and
    emptied answered `kein_hoerschein` on every try to open it again, so do not close a machine's strip unless the human is
-   there to open it. After it is open: `pegel`, as for every new layer.
+   there to open it. The refusal text now says the same: a machine place plays no track to check, only the human's hand opens
+   its strip, so keep the strip open while you work and change its level instead of closing it. After it is open: `pegel`, as for every new layer.
 
 ## Change a pattern while it plays
 
@@ -54,7 +58,8 @@ saved boxes of the machines are listed by `maschine boxen`.
   project the first write that needs a missing stage is a playback load: do that between phrases.
 - Stop one unit: `stopp {platz, spur}` (the other unit of an RB-338 keeps playing). Stop the machine: `stopp {platz}`. Both
   stop on the grid and touch nothing else in the room: the Strudel streams, the decks and the other machines play on.
-  `stille` silences Strudel streams only, it does not stop a machine.
+  `stille` alone silences Strudel streams only, it does not stop a machine; `stille {alles: true}` also stops running machines
+  (and decks, loop decks, the transport) and lists them under `gestoppt`.
 - Stop Cypher blocks every write (`ki_gestoppt`).
 
 ## Afterwards

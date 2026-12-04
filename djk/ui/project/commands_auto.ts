@@ -24,7 +24,7 @@ export const AUTO = {
       ? (sucheStrang(p, idArg(a, 'strang_id')) ?? ab('spur_unbekannt', String(a.strang_id)))
       : spurVon(p, idArg(a, 'spur_id'));
     const kennung = strangKennung(p, strang);
-    if (a.ziel === undefined) ab('argument_ungueltig', 'ziel: fehlt');
+    if (a.ziel === undefined) ab('argument_ungueltig', 'ziel: missing');
     const kettig = istKettenZiel(a.ziel);
     const pluginZiel = istPluginZiel(a.ziel);
     if (pluginZiel) {   // strand 2 slice 1: a parameter of a host stage on this strip (track, group, return, master, like chain lanes)
@@ -111,13 +111,13 @@ export const AUTO = {
     const { spur: traeger, lane } = laneVon(p, idArg(a, 'lane_id'));
     const bereich = laneBereichVon(traeger, lane);
     const von = zahl(a, 'loesche_von', -Infinity, Infinity, { opt: true }), bis = zahl(a, 'loesche_bis', -Infinity, Infinity, { opt: true });
-    if (a.setze !== undefined && !Array.isArray(a.setze)) ab('argument_ungueltig', 'setze: Liste erwartet');
+    if (a.setze !== undefined && !Array.isArray(a.setze)) ab('argument_ungueltig', 'setze: list expected');
     const setze = (a.setze ?? []) as unknown[];
     if (setze.length === 0 && von === undefined && bis === undefined) {
-      ab('argument_ungueltig', 'keine Änderung angegeben (setze, loesche_von oder loesche_bis)');
+      ab('argument_ungueltig', 'no change given (setze, loesche_von or loesche_bis)');
     }
     const neu: Punkt[] = setze.map((x, i) => {
-      if (!istObjekt(x)) return ab('argument_ungueltig', `setze[${i}]: Objekt erwartet`);
+      if (!istObjekt(x)) return ab('argument_ungueltig', `setze[${i}]: object expected`);
       erlaube(x as Args, 'beat', 'wert', 'form');
       return { ...(x as unknown as Punkt) };
     });

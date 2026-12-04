@@ -91,7 +91,7 @@ type Quelle = 'andreas' | 'cypher';
 type PlatzNr = 1 | 2 | 3 | 4;
 export type { MLauf };
 export type MEintrag = { gruppe_id: string; typ: string; raster: MaschinenRaster; swing: number; perform: boolean; laenge_steps: number | null;
-  spuren: { spur_id: string; name: string; zellen: ZellenSicht[]; lauf: MLauf; werte: Record<string, number>; aufnahme: AufStand | null;
+  spuren: { spur_id: string; name: string; klang: string | null; zellen: ZellenSicht[]; lauf: MLauf; werte: Record<string, number>; aufnahme: AufStand | null;
     kette: KettenStand | null }[];
   lauf: MLauf; fill: 0 | 1; kette: KettenStand | null;
   kanal: Record<string, KanalStand> };   // the mixer strips: '1'..'n' per unit and 'master' (machine_channel.ts)
@@ -399,7 +399,7 @@ export class MaschinenBereich {
     if (!e) return null;
     const laeufe = this.spurLaeufe(p, platz), ks = this.ketten.stand(platz);
     return { gruppe_id: e.g.id, typ: e.m.typ, raster: e.m.raster, swing: e.m.swing ?? 50, perform: e.m.perform === true, laenge_steps: e.m.laenge_steps ?? null,
-      spuren: e.spuren.map((s, i) => ({ spur_id: s.id, name: s.name, lauf: laeufe[i], werte: this.werte.lies(s, artenVon(e.m, [s])[0] === 'rb'),
+      spuren: e.spuren.map((s, i) => ({ spur_id: s.id, name: s.name, klang: s.geraet?.art === 'intern' && s.geraet.name === 'bk' ? s.geraet.graph ?? null : null, lauf: laeufe[i], werte: this.werte.lies(s, artenVon(e.m, [s])[0] === 'rb'),
         aufnahme: this.aufn.stand(s.id), kette: ks.spuren[i] ?? null,
         zellen: Array.from({ length: MASCHINEN_ZELLEN }, (_, k) => zellSicht(s.mzellen?.[k] ?? null)) })),
       lauf: this.laufVon(p, platz), fill: this.fill.get(platz) ?? 0, kette: ks.maschine,

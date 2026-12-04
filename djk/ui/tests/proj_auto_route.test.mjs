@@ -60,7 +60,7 @@ test('S1 T9.2 GET /proj/auto: points, bei_beat, range, cap, spur_id, errors', as
   const u = await ruf(url, 'GET', '/proj/auto?lane_id=a9');
   assert.equal(u.code, 404); assert.equal(u.j.fehler, 'lane_unbekannt'); assert.match(u.j.text, /lane/);
   assert.equal((await ruf(url, 'GET', '/proj/auto?spur_id=s9')).code, 404);
-  assert.equal((await ruf(url, 'GET', '/proj/auto')).code, 400);
+  assert.equal((await ruf(url, 'GET', '/proj/auto?punkte_max=5&ziel=fader')).code, 400, 'ziel belongs to clip_id, also without an id');
   assert.equal((await ruf(url, 'GET', '/proj/auto?lane_id=a1&bei_beat=abc')).code, 400);
   assert.equal((await ruf(url, 'GET', '/proj/auto?lane_id=a1&punkte_max=0')).code, 400);
 });
@@ -235,4 +235,29 @@ test('proj_auto_master_abgelehnt: the master takes no fader lane, a group takes 
   // and on the group (W2-K1)
   const rev2 = (await ruf(url, 'GET', '/proj/aktuell?nur=rev')).j.rev;
   assert.equal((await aendern(url, rev2, [{ befehl: 'auto_neu', strang_id: 'g1', ziel: 'fader' }])).code, 200);
+});
+
+test('A3: auto_neu answers the id of the lane it made; proj_auto without an id lists every lane of the project; strang_id takes group, return and master', async (t) => {
+  const { url, rev } = await aufbau(t);
+  const b = await aendern(url, rev, [{ befehl: 'gruppenspur_neu', name: 'Drums' }, { befehl: 'return_neu', name: 'Hall' },
+    { befehl: 'auto_neu', spur_id: 's2', ziel: 'pan' }, { befehl: 'auto_neu', strang_id: 'r1', ziel: 'fader' }, { befehl: 'auto_neu', strang_id: 'g1', ziel: 'fader' }]);
+  assert.equal(b.code, 200, JSON.stringify(b.j));
+  assert.deepEqual(b.j.lanes_neu, [{ index: 2, lane_id: 'a2', spur_id: 's2', ziel: 'pan' }, { index: 3, lane_id: 'a3', spur_id: 'r1', ziel: 'fader' },
+    { index: 4, lane_id: 'a4', spur_id: 'g1', ziel: 'fader' }]);
+  const kurz = await ruf(url, 'POST', '/proj/aendern?antwort=kurz', { rev: b.j.rev, label: 'm', befehle: [{ befehl: 'auto_neu', strang_id: 'master', ziel: 'insert.nix.x' }] }, CYPHER);
+  assert.notEqual(kurz.code, 200, 'a refused command makes no lane');
+  const k2 = await ruf(url, 'POST', '/proj/aendern?antwort=kurz', { rev: b.j.rev, label: 'm', befehle: [{ befehl: 'spur_aendern', spur_id: 's1', name: 'x' }] }, CYPHER);
+  assert.equal(k2.code, 200, JSON.stringify(k2.j));
+  assert.equal('lanes_neu' in k2.j, false, 'no new lane, no field');
+  const l = await ruf(url, 'GET', '/proj/auto');
+  assert.equal(l.code, 200, JSON.stringify(l.j));
+  assert.deepEqual(l.j.lanes.map((x) => [x.lane_id, x.spur_id, x.ziel, x.punkte_zahl]),
+    [['a1', 's1', 'fader', 2], ['a2', 's2', 'pan', 2], ['a4', 'g1', 'fader', 2], ['a3', 'r1', 'fader', 2]]);   // order: tracks, groups, returns, master
+  assert.equal(l.j.lanes_zahl, 4);
+  // strang_id = spur_id for the strands of the project
+  const g = await ruf(url, 'GET', '/proj/auto?strang_id=g1');
+  assert.deepEqual([g.code, g.j.spur_id, g.j.lanes.map((x) => x.lane_id)], [200, 'g1', ['a4']]);
+  assert.equal((await ruf(url, 'GET', '/proj/auto?strang_id=master')).j.spur_id, 'master');
+  assert.equal((await ruf(url, 'GET', '/proj/auto?strang_id=g1&spur_id=s1')).code, 400, 'one of them');
+  assert.equal((await ruf(url, 'GET', '/proj/auto?strang_id=g9')).code, 404);
 });

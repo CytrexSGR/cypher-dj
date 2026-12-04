@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { schreibeMuster, autonomAn } from './src/pattern_storage.mjs';
+import { mitStrudelLog } from './src/pattern_ereignisse.mjs';
 import { ALLE_STROEME } from '../contract/streams.ts';   // S18: the shared stream table
 
 const HILFE = "Aufruf: djk-muster [--instanz i] [--strom N: 1 2 3 5 6 7 9 10] [--von name] (--text '<muster>' | <datei> | -) [--ziel <.../strom1.js>]\n";
@@ -38,8 +39,10 @@ const abweisen = () => {
   process.exit(4);
 };
 if (!opt['als-andreas'] && !autonomAn(ordner)) abweisen();   // früh: vor dem Kompilieren
-const r = schreibeMuster(ordner, text, opt.von, Date.now(), () => opt['als-andreas'] || autonomAn(ordner), Number(opt.versatz), opt.bezeichnung ?? null);
+// the warnings Strudel logs while the text is evaluated (a skipped add, ...) go to stdout, one line each: the page server reads them into hinweise
+const { wert: r, zeilen } = mitStrudelLog(() => schreibeMuster(ordner, text, opt.von, Date.now(), () => opt['als-andreas'] || autonomAn(ordner), Number(opt.versatz), opt.bezeichnung ?? null));
 if (r.abgewiesen) abweisen();
 if (r.fehler) { process.stderr.write(`djk-muster: ${r.fehler}\n`); process.exit(2); }
+for (const z of zeilen.slice(0, 5)) process.stdout.write(`djk-muster: hinweis: Strudel: ${z.replace(/\s+/g, ' ')}\n`);
 process.stdout.write(`djk-muster: gesetzt (${ziel}, von ${opt.von}); gilt ab dem nächsten Takt\n`);
 process.exit(0);   // Review F5: ein Timer aus dem Muster hält den Prozess sonst offen

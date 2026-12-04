@@ -412,9 +412,9 @@ n("~ 0 ~ 0 ~ 0 ~ 0 ~ 0 ~ 0 ~ 0 ~ 0").add(n("<0 3 5 6 0 3 5 4 0 3 5 6 5 4 3 6>"))
 ```
 
 The session wrote the degree list as a plain string in `add`. The pattern evaluator of the studio that I ran does not carry that
-form: it plays the one fixed note, and the jam answer shows no warning (only `periode_takte` 1; `proj_muster` lists "Can't do
-arithmetic on control pattern" in `muster[].hinweise`). So the list is wrapped in `n(...)` here. Check `periode_takte` after every
-write with an `add`.
+form: it plays the one fixed note, and the sign is `periode_takte` 1 (the `hinweise` of a write now lists "Can't do arithmetic on
+control pattern"; `proj_muster` has it in `muster[].hinweise`). So the list is wrapped in `n(...)` here. Read `hinweise` and
+check `periode_takte` after every write with an `add`.
 
 Other genres took another rule for the same aim: in drum and bass the kick sat on steps 1 and 12 and the bass had long
 notes (B15) with its low band split in the mixer (B8); in dub the bass never began on the step one. Played, not measured.

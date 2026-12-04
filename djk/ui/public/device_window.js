@@ -16,6 +16,7 @@
 // UI texts English.
 import { bindeGeraetAnsicht, bkZeilenPfad, GERAET_TEXT } from './production/device_view.js';
 import { bindeRackPanel } from './production/rack_device_operation.js';
+import { baueMidiFxAbschnitt } from './production/midi_fx_abschnitt.js';
 import { neuesFensterProjekt } from './window_project.js';
 import { nachladenNoetig } from './production/stems.js';
 import { geraetText } from './seq_field.js';
@@ -153,6 +154,9 @@ export function bindeGeraetFenster(opt) {
   try { if (typeof fenster?.MutationObserver === 'function') new fenster.MutationObserver(() => passeGroesse()).observe(ansichtHost, { childList: true }); } catch { /* no observer: page switch and resize still apply it */ }
   const ansicht = bindeGeraetAnsicht(ctx, ansichtHost, { breit: true, dokument: d, lernen, lernKopf: false, beiSeite, ...(opt.ansichtOpt ?? {}) });
   const rack = bindeRackPanel(ctx, rackHost);
+  // MIDI FX (wave 23 M1): a section below the device, closed by default; the strip writes like the one of the main page (ctx.aendere)
+  const mfx = baueMidiFxAbschnitt(ctx, { dokument: d });
+  platte.append(mfx.el);
   let gemeldet = false, zuletzt = null;
   const lage = () => geraetFensterLage({ spurId, slug0: fp.slug0(), slug: st.slug, projekt: st.projekt });
   function zeige() {
@@ -164,6 +168,7 @@ export function bindeGeraetFenster(opt) {
     hinweis.textContent = l.text || (st.getrennt ? GERAET_FENSTER_TEXT.offline : '');
     d.title = s ? `${s.name} · ${geraetText(s)}` : 'djk device';
     wurzel.classList.toggle('gf-weg', l.art !== 'ok');   // gone: only the line above, nothing to click
+    mfx.zeige(l.art === 'ok' ? s : null);
     const istRack = s?.geraet?.art === 'rack';
     ansichtHost.hidden = istRack || !s; rackHost.hidden = !istRack;
     if (istRack) { ansicht.zeige(null); rack.zeige(s); return; }

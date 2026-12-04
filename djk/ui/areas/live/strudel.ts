@@ -17,6 +17,7 @@ import { ALLE_STROEME } from '../../../contract/streams.ts';
 import { strudelZeitlimitMs } from '../../server_kopf.ts';
 import { musterSatz } from './pattern_satz.ts';
 import { Oberflaeche } from '../../server.ts';
+import { autoAusText } from '../../auto_off_text.ts';
 
 export function strudel(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse, intern: { versatz?: number; abBeat?: number } = {}): Promise<void> {
   const lauf = this.musterKette.then(() => this.strudelEins(d, a, intern));
@@ -39,30 +40,31 @@ export async function strudelEins(this: Oberflaeche, d: Record<string, unknown>,
   const ordner = this.musterOrdner(strom);
   fs.mkdirSync(ordner, { recursive: true });   // Review F4: im Kindprozess scheitert das Schreiben in einen neuen Ordner
   const strudel = path.dirname(strudelPakete());
-  const r = await new Promise<{ code: number | null; fehler: string; zeitlimit: boolean }>((fertig) => {
+  const r = await new Promise<{ code: number | null; fehler: string; zeitlimit: boolean; aus: string }>((fertig) => {
     let k: ReturnType<typeof spawn>;
     try {
     k = spawn(process.execPath, ['--max-old-space-size=512', '--permission', `--allow-fs-read=${path.join(REPO, 'djk')}`, `--allow-fs-read=${strudel}`,
       `--allow-fs-read=${ordner}`, `--allow-fs-write=${ordner}`, REPO_PFADE.djkMuster,
       '--ziel', path.join(ordner, 'strom1.js'), ...(von === 'cypher' ? ['--von', 'cypher'] : ['--von', 'andreas', '--als-andreas']),
       ...(Number.isInteger(intern.versatz) && intern.versatz !== 0 ? [`--versatz=${intern.versatz}`] : []),
-      ...(typeof d.bezeichnung === 'string' ? [`--bezeichnung=${d.bezeichnung}`] : []), '-'], { stdio: ['pipe', 'ignore', 'pipe'] });
+      ...(typeof d.bezeichnung === 'string' ? [`--bezeichnung=${d.bezeichnung}`] : []), '-'], { stdio: ['pipe', 'pipe', 'pipe'] });
     } catch (e) {   // a throwing spawn (bad argument) is a logged error, never an unhandled rejection
       const m = e instanceof Error ? e.message : String(e);
       this.opt.log?.({ typ: 'muster_spawn_fehler', text: m });
-      return fertig({ code: 1, fehler: `Error: ${m}`, zeitlimit: false });
+      return fertig({ code: 1, fehler: `Error: ${m}`, zeitlimit: false, aus: '' });
     }
-    let fehler = '';
+    let fehler = '', aus = '';
     let zeitlimit = false;
     const uhr = setTimeout(() => { zeitlimit = true; k.kill('SIGKILL'); }, strudelZeitlimitMs());
     k.stderr!.on('data', (b: Buffer) => { if (fehler.length < 4096) fehler += b.toString(); });
+    k.stdout!.on('data', (b: Buffer) => { if (aus.length < 8192) aus += b.toString(); });   // djk-muster: hinweis: ... lines (Strudel warnings)
     k.on('error', (e) => { fehler += e.message; });
-    k.on('close', (code) => { clearTimeout(uhr); fertig({ code, fehler, zeitlimit }); });
+    k.on('close', (code) => { clearTimeout(uhr); fertig({ code, fehler, zeitlimit, aus }); });
     k.stdin!.on('error', () => {});
     k.stdin!.end(d.text as string);
   });
   if (r.zeitlimit) return this.json(a, 400, { fehler: `Line 1: time limit of ${strudelZeitlimitMs() / 1000} s exceeded` });
-  if (r.code === 4 && von === 'cypher') return this.json(a, 409, { fehler: 'auto_aus', text: 'AUTO is off: Andreas holds the pattern' });
+  if (r.code === 4 && von === 'cypher') return this.json(a, 409, { fehler: 'auto_aus', text: autoAusText(strom) });
   if (r.code === 2) {
     const zeile = r.fehler.split('\n').find((z) => z.startsWith('djk-muster: ')) ?? r.fehler;
     return this.json(a, 400, { fehler: musterSatz(d.text, zeile.replace(/^djk-muster: /, '').trim() || 'Line 1: unknown error') });
@@ -75,9 +77,12 @@ export async function strudelEins(this: Oberflaeche, d: Record<string, unknown>,
   this.opt.log?.({ typ: 'muster', von, laenge: d.text.length });
   // the switch bar: a track move knows its beat; a direct pattern takes effect at the next bar the erzeuger can still reach
   this.musterAnkerTakt.set(strom, Math.floor((typeof intern.abBeat === 'number' ? intern.abBeat : this.abVon('takt')) / this.proTakt()) + 1);
+  // a plain silence (what the stille tool writes) needs no track: it must not make one on a stream that never sounded
+  if (offen && d.text.trim() === 'silence' && !stromSpur(offen.projekt, strom)) return this.json(a, 200, { ok: true, hinweise: [] });
   let spur: { id: string; neu: boolean };
   try { spur = await this.sorgeFuerStromSpur(strom, von); } catch (e) { const r = alsAntwort(e, this.bereichKontext()); return this.json(a, r.code, r.j); }
-  this.json(a, 200, { ok: true, strom_spur: spur.id, ...(spur.neu ? { strom_spur_neu: true } : {}) });
+  const hinweise = [...r.aus.matchAll(/^djk-muster: hinweis: (.*)$/gm)].map((m) => m[1]);   // the Strudel warnings of the evaluation, as the clip path says them
+  this.json(a, 200, { ok: true, strom_spur: spur.id, ...(spur.neu ? { strom_spur_neu: true } : {}), hinweise });
 }
 // The stream that AUTO holds for a target: the alias and host forms of stromVonZiel, and a row `spur/<nr>/...` of a strom track of the open project
 // (the direct form of the carve-out) holds the stream of that track, so the AUTO switch cannot be bypassed through the row.

@@ -1,6 +1,7 @@
 import { modAutoAntwort, modulatorenLage } from './state.ts';
 import type { Quelle } from './core_path.ts';
 import { type Antwort, type Koerper, ProjFehler, ohneNoten } from './session_helpers.ts';
+import { geltendeAblehnung, ladeAblehnungFelder } from './core_laedt_nicht.ts';
 import type { ProjSitzung } from './session.ts';
 
 // ansicht (Spec 6.30, Leistung): 'voll' (die Seite), 'noten_zahl' (Werkzeug proj_lage: je MIDI-Clip noten_zahl statt noten), 'rev' ({slug, rev}
@@ -22,7 +23,10 @@ export function aktuell(this: ProjSitzung, ansicht: 'voll' | 'noten_zahl' | 'rev
   // Slice 3a (T8): laufende Analysen dieses Projekts, flüchtig (nie im Projekt); nur wenn welche laufen, damit sich sonst nichts an der Antwort ändert
   const an = this.analysen?.stand(o.slug) ?? [];
   const limiter = a && Number.isFinite(a.limiter_db) ? { limiter_db: a.limiter_db } : {};   // D12: absent without core state or from an older core
-  const kern = { rev_geladen: a ? a.nr : null, status: a ? a.status : null, ...limiter, ...(this.lage.insHost ? { ins_host: this.lage.insHost } : {}) };
+  const gelt = geltendeAblehnung(this.ladeAblehnung, o.slug, o.projekt.wiedergabe_rev, a?.nr);
+  const nicht = gelt ? { nicht_geladen: ladeAblehnungFelder(gelt) } : {};   // E5
+  const kern = { rev_geladen: a ? a.nr : null, status: a ? a.status : null, ...limiter, ...(this.lage.insHost ? { ins_host: this.lage.insHost } : {}),
+    ...nicht };
   // the page (full view) learns the overridden fields from here after a reload (D8); only present when something is overridden
   const ueber = ansicht === 'voll' ? this.uebersteuertListe(o.projekt) : [];
   const mods = ansicht === 'noten_zahl' ? modulatorenLage(o.projekt, this.lage) : undefined;   // proj_lage lists the modulators in readable form (strand 6)

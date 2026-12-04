@@ -90,3 +90,30 @@ test('oszi: fewer records than requested use what is there and say so', () => {
   const j = oszi(reihe(3000, (i) => (i < 1000 ? 0.9 : 0.1)), { sek: 1, bpm: null });
   assert.ok(Math.abs(j.spitze_db - db(0.1)) < 0.1);
 });
+
+test('oszi: min_pos is the phase inside the beat of the master clock, the same whatever moment the window ends at', () => {
+  // dip at 200..300 ms of every 500 ms beat; the windows end at different moments of the beat
+  for (const ende of [4000, 4130, 4290, 4470]) {
+    const alle = reihe(ende, (i) => ((i % 500) >= 200 && (i % 500) < 300 ? 0.125 : 0.5));
+    const r = oszi(alle, { sek: 4, bpm: 120 });
+    assert.ok(r.pump_je_schlag.length >= 6, `end ${ende}: ${r.pump_je_schlag.length} beats`);
+    for (const b of r.pump_je_schlag) {
+      assert.ok(b.min_pos >= 0.4 && b.min_pos <= 0.6, `end ${ende} beat ${b.schlag} min at ${b.min_pos}`);
+      assert.ok(Math.abs(b.tiefe_db - 12.04) < 0.8);
+    }
+  }
+});
+
+test('oszi: pump per beat lists the dip in dB and where in the beat the minimum sits (oldest beat first)', () => {
+  const r = oszi(reihe(4000, (i) => ((i % 500) >= 200 && (i % 500) < 300 ? 0.125 : 0.5)), { sek: 4, bpm: 120 });
+  assert.equal(r.pump_je_schlag.length, 8);
+  r.pump_je_schlag.forEach((b, k) => {
+    assert.equal(b.schlag, k + 1);
+    assert.ok(Math.abs(b.tiefe_db - 12.04) < 0.8, `beat ${b.schlag}: ${b.tiefe_db}`);
+    assert.ok(b.min_pos >= 0.4 && b.min_pos <= 0.6, `beat ${b.schlag} min at ${b.min_pos}`);
+  });
+  endlich(r);
+  // no tempo, less than one beat, or silent beats: empty list
+  assert.deepEqual(oszi(reihe(4000, () => 0.5), { sek: 4, bpm: null }).pump_je_schlag, []);
+  assert.deepEqual(oszi(reihe(4000, () => 0.0001), { sek: 4, bpm: 120 }).pump_je_schlag, []);
+});

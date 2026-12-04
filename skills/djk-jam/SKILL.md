@@ -43,7 +43,7 @@ jam {spur: 2, muster: "note(\"c2 [~ c2] eb2 g2\")", bezeichnung: "bass"}
 jam {start: true}
 ```
 
-Instruments are `bk:<graph>` (a Baukasten graph from `graphen`), `kit:<name>` (`proj_kits`), `rb338` and `surge:<patch>` (needs
+Instruments are `bk:<graph>` (a Baukasten graph from `graphen`), `kit:<name>` (`proj_kits`; `proj_kits {name}` answers the sound names of that kit and their variants, so read it before you write an `s("...")` line), `rb338` and `surge:<patch>` (needs
 its production host: `instrumente {produktion: [1]}`, else `wirt_fehlt`). Track `n` is the next free number or an existing
 one (then only its instrument changes); a ninth track is `spur_voll`. These four are the instrument forms `jam` names; a foreign plugin instrument (tool `plugins`) is the
 device of a production track, so it comes in after the draft (`nach_produktion`, skill `djk-production`).
@@ -64,6 +64,7 @@ A static Baukasten lead gets its movement from a modulator, not from the pattern
 - `periode_takte` and `loop_takte`: how long the pattern is before it repeats. The module gets this length if it was shorter.
 - `naht: true`: the loop jumps at the wrap of the 32-bar module: its period does not divide 32 (3, 5, 6, 12 bars and so on), or the pattern has no period up to 16 bars and is cut at 16 bars. Whole periods of 1 to 16 bars are kept as they are; 1, 2, 4, 8 and 16 close cleanly.
   Rewrite it to a clean length if the seam is audible.
+- `hinweise`: warnings Strudel logged while it evaluated the text, for example arithmetic with a plain string on a control pattern (`.add("<0 3>")`: write `.add(n("<0 3>"))`). The pattern plays unchanged where it was skipped, so read the list after every write; an empty list is clean. (On a draft the same field means something else, see "Rides come back as automation".)
 - `ohne_ziel`: the Strudel fields in your text that this studio does not play. Do not rely on them. `ohne_ziel_gruende` gives the reason per field and `ohne_ziel_saetze` one sentence each with the next step (`kein_send`, `kein_filter`, `kein_kit_parameter`; see below).
 - `bereich_gesetzt`: the human set a loop region; it was left alone.
 - `ruht: true` with a `hinweis`: the track rests, so the new pattern is written but stays silent until you lift the rest with `jam {spur, stumm: false}`. Without the field the track plays.
@@ -112,6 +113,12 @@ from `jam {}`. The human can launch your scenes by button when the room wants it
 A section of 8 or 16 bars needs a change at its end (a new element, a fill, a track dropping out), or it is a loop and not a
 song. A drop needs a break before it, and a break needs something to take away.
 
+## Does anything move?
+
+The first complaint about a long jam is "nothing changes". Let a section of 8 or 16 bars end with a change, as above. The reading
+`analyse_live {stillstand}` (`still: true` after 8 bars without a change) covers the DJ streams and the mixer only, not the tracks of a
+module: for a jam read `jam {}` and the bar of your last write yourself.
+
 ## When the human redirects
 
 A human who touches a track takes it: its source in `jam {}` turns `hand`, and a write of yours is refused with
@@ -130,14 +137,18 @@ playing. No scene is written for it, but the `stand` lines of the tracks that ch
 
 ## Silence on request
 
-When they say stop, silence comes first and words after: one call, `jam {stopp: true}`. It needs no module read before it. With
+When they say stop, silence comes first and words after: one call, `jam {stopp: true}`. It needs no module read before it.
+When the whole room must fall silent (decks, groove machines, loop decks and Strudel streams too), `stille {alles: true}` also stops the
+transport that plays the jam tracks, and answers what it stopped (`gestoppt`), what it could not (`nicht_gestoppt`, a transport the human started
+stays) and `master_pegel`. With
 the transport stopped a write applies at once and nothing swaps; the next start plays the state as it is.
 `ki_gestoppt` means the human pressed Stop Cypher: your writes are refused until they lift it.
 
 ## Timing
 
 A change lands on the next bar line, or one bar later when the evaluation is slow: the answer names the bar it really lands on.
-Wait for that bar with `warte`; do not write the same track again to "make it come". A second write to a track before the first
+Wait for that bar with `warte`; do not write the same track again to "make it come". `warte {bis_takt: N}` waits until bar N of the
+master clock begins (counted from 1 as in `lage`) and does not drift with the time of your call; a bar that has begun answers at once, and a clock that does not move holds the call until its deadline (`warte_frist`). A second write to a track before the first
 has landed replaces the pending one.
 
 ## The song

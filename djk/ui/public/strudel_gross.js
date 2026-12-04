@@ -188,7 +188,7 @@ async function sendeGruppe() {
     if (i) i.gruppenFehler(f.satz); else gruppeSatz = f.satz;
   } else if (r) {
     gruppeAntwort = j;
-    for (const s of j.stroeme ?? []) if (!s.verpasst) instanzen.get(s.strom)?.nachGruppe(liste.find((x) => x.strom === s.strom)?.text, j.takt);
+    for (const s of j.stroeme ?? []) if (!s.verpasst) instanzen.get(s.strom)?.nachGruppe(liste.find((x) => x.strom === s.strom)?.text, j.takt, s.hinweise);
   }
   zeigeGrossJetzt();
 }

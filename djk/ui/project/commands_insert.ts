@@ -37,10 +37,10 @@ function linearPruefen(p: Projekt): void {
 }
 // the value of the linear switch as a command carries it: 0 | 1 | false | true
 function linearWert(x: unknown): boolean {
-  if (x === undefined) return ab('argument_ungueltig', 'wert: fehlt');
+  if (x === undefined) return ab('argument_ungueltig', 'wert: missing');
   if (x === true || x === 1) return true;
   if (x === false || x === 0) return false;
-  return ab('argument_ungueltig', 'wert: 0, 1, true oder false erwartet');
+  return ab('argument_ungueltig', 'wert: 0, 1, true or false expected');
 }
 
 // strand 2 slice 1: the plugin lanes of a strip go with their host stage. A removed stage takes them, and so does a replaced one (a replacement gets
@@ -104,7 +104,7 @@ export const INSERT = {
     const rl = p.returns ?? [];
     if (rl.length >= MAX_RETURNS) ab('routing_grenze', `all ${MAX_RETURNS} returns are used`);
     const nr = Array.from({ length: MAX_RETURNS }, (_, i) => i + 1).find((n) => !rl.some((r) => r.nr === n)) ?? ab('routing_grenze', 'no free return number');
-    if (a.farbe !== undefined && (typeof a.farbe !== 'string' || !FARBE_OK.test(a.farbe))) ab('argument_ungueltig', 'farbe: #rrggbb erwartet');
+    if (a.farbe !== undefined && (typeof a.farbe !== 'string' || !FARBE_OK.test(a.farbe))) ab('argument_ungueltig', 'farbe: #rrggbb expected');
     const name = text(a, 'name', 80);
     const hall = { ...HALL_VORGABE };
     hallArg(a.hall, hall);
@@ -126,9 +126,9 @@ export const INSERT = {
     erlaube(a, 'return_id', 'name', 'farbe', 'fader_db', 'pan', 'mute', 'solo', 'hall', 'pre');
     const r = returnVon(p, idArg(a, 'return_id'));
     const felderRet = ['name', 'farbe', 'fader_db', 'pan', 'mute', 'solo', 'hall', 'pre'];
-    if (felderRet.every((k) => a[k] === undefined)) ab('argument_ungueltig', 'keine Änderung angegeben');
+    if (felderRet.every((k) => a[k] === undefined)) ab('argument_ungueltig', 'no change given');
     const name = text(a, 'name', 80);
-    if (a.farbe !== undefined && (typeof a.farbe !== 'string' || !FARBE_OK.test(a.farbe))) ab('argument_ungueltig', 'farbe: #rrggbb erwartet');
+    if (a.farbe !== undefined && (typeof a.farbe !== 'string' || !FARBE_OK.test(a.farbe))) ab('argument_ungueltig', 'farbe: #rrggbb expected');
     const fader = zahl(a, 'fader_db', FADER_MIN, FADER_MAX, { opt: true }), pan = zahl(a, 'pan', -1, 1, { opt: true });
     const mute = flagge(a, 'mute', true), solo = flagge(a, 'solo', true), pre = flagge(a, 'pre', true);
     const hall = { ...r.hall };
@@ -207,7 +207,7 @@ export const INSERT = {
     const werte = insertVorgabe(pool);
     const wp = insertWertParameter(pool);
     if (a.werte !== undefined) {
-      if (!istObjekt(a.werte)) ab('argument_ungueltig', 'werte: Objekt erwartet');
+      if (!istObjekt(a.werte)) ab('argument_ungueltig', 'werte: object expected');
       for (const k of Object.keys(a.werte)) if (!wp.some((q) => q.name === k)) ab('argument_unbekannt', werteName(k));
       for (const q of wp) {
         if (a.werte[q.name] !== undefined) werte[q.name] = insertZahl(pool, q, a.werte as Args, q.name);
@@ -254,7 +254,7 @@ export const INSERT = {
     const { strang, insert } = insertVon(p, idArg(a, 'insert_id'));
     const param = a.param;
     if (param === 'key' && insert.art === 'host') {   // strand 2 task 3.4: a host stage whose plugin has a key pair; null removes the key
-      if (a.wert === undefined) ab('argument_ungueltig', 'wert: fehlt');
+      if (a.wert === undefined) ab('argument_ungueltig', 'wert: missing');
       const key = hostSchluesselDef(p, strangKennung(p, strang), insert.plugin!, a.wert, ctx, insert);
       if (key) insert.key = key; else delete insert.key;
       return;
@@ -268,7 +268,7 @@ export const INSERT = {
       if (insert.art !== 'komp' && insert.art !== 'eq' && insert.art !== 'mb') {
         ab('argument_unbekannt', `param: sc (only the compressor, the EQ and the multiband have a key; ${insert.art})`);
       }
-      if (a.wert === undefined) ab('argument_ungueltig', 'wert: fehlt');
+      if (a.wert === undefined) ab('argument_ungueltig', 'wert: missing');
       const sc = schluesselArg(p, a.wert, strangKennung(p, strang), insert);
       if (sc > 0) insert.sc = sc; else delete insert.sc;
       delete insert.key;   // slice 5 (E8): a stage has one key at most; the row key replaces a structural one (a structure change, see istLeicht)
@@ -278,7 +278,7 @@ export const INSERT = {
       if (insert.art !== 'komp' && insert.art !== 'eq' && insert.art !== 'mb') {
         ab('argument_unbekannt', `param: key (only the compressor, the EQ and the multiband have a key; ${insert.art})`);
       }
-      if (a.wert === undefined) ab('argument_ungueltig', 'wert: fehlt');
+      if (a.wert === undefined) ab('argument_ungueltig', 'wert: missing');
       const def = schluesselDef(p, strangKennung(p, strang), a.wert, insert);
       if (def === null) delete insert.key;
       else if ('sc' in def) { if (def.sc > 0) insert.sc = def.sc; else delete insert.sc; delete insert.key; }
@@ -307,7 +307,7 @@ export const INSERT = {
     if (Number((param as string).slice(1)) > BK_LIVE_KNOEPFE) {
       ab('param_nicht_live', `${String(param)}: only k1..k${BK_LIVE_KNOEPFE} are live, change the others with spur_aendern`);
     }
-    if (!zahlOk(a.wert) || a.wert < 0 || a.wert > 1) ab('argument_ungueltig', 'wert: Zahl 0..1 erwartet');
+    if (!zahlOk(a.wert) || a.wert < 0 || a.wert > 1) ab('argument_ungueltig', 'wert: number 0..1 expected');
     (spur.geraet as { parameter: Record<string, number> }).parameter[param as string] = a.wert;
   },
 
@@ -449,7 +449,7 @@ export const INSERT = {
   insert_werte_setzen(p, a) {
     erlaube(a, 'insert_id', 'werte', 'preset');
     const { strang, insert } = insertVon(p, idArg(a, 'insert_id'));
-    if (!istObjekt(a.werte)) ab('argument_ungueltig', 'werte: Objekt erwartet');
+    if (!istObjekt(a.werte)) ab('argument_ungueltig', 'werte: object expected');
     const werte = a.werte as Args;
     const wp = insertWertParameter(insert.art as InsertPoolArt);
     for (const k of Object.keys(werte)) if (!wp.some((q) => q.name === k)) ab('argument_unbekannt', werteName(k));

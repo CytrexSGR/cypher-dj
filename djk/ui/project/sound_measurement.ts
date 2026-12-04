@@ -347,10 +347,13 @@ export function notenName(hz: number): string {
 
 // The resonance bands of a source: a narrow peak that stands SCHWELLEN.resonanzDb over the median of the six bands on each side, at most three, strongest
 // first. `n` is the index in the 1/12 octave raster, `d` the height over the median (dB). The resonance hints and the tame proposal share it.
-function resonanzBaender(m: Messung): { n: number; d: number }[] {
+// `grundHz`: the fundamentals of the notes the strip plays; a peak within a semitone of one of them is the note itself (a sub bass on F1 is not a
+// resonance of 43.7 Hz) and is left out.
+function resonanzBaender(m: Messung, grundHz: readonly number[] = []): { n: number; d: number }[] {
   const db = m.spektrum.mittel_db, res: { n: number; d: number }[] = [];
   for (let n = 0; n < db.length; n++) {
     if (!(db[n] > SCHWELLEN.pegelMinDb)) continue;
+    if (grundHz.some((f) => Math.abs(12 * Math.log2(ZWOELFTEL_HZ[n] / f)) <= 1)) continue;
     const nachbarn: number[] = [];
     for (let j = Math.max(0, n - 6); j <= Math.min(db.length - 1, n + 6); j++) if (j !== n) nachbarn.push(db[j]);
     nachbarn.sort((a, b) => a - b);
@@ -366,7 +369,7 @@ function resonanzBaender(m: Messung): { n: number; d: number }[] {
 }
 
 // Objective findings about one source: bass_nicht_mono, true_peak, resonanz. A silent source has none.
-export function hinweiseQuelle(m: Messung): Hinweis[] {
+export function hinweiseQuelle(m: Messung, grundHz: readonly number[] = []): Hinweis[] {
   if (m.stumm) return [];
   const aus: Hinweis[] = [];
   const bass = m.stereo.baender[0];
@@ -377,7 +380,7 @@ export function hinweiseQuelle(m: Messung): Hinweis[] {
   const tp = m.lautheit.true_peak_dbtp;
   if (tp !== null && tp > SCHWELLEN.truePeak) aus.push({ art: 'true_peak',
     text: `${m.name}: true peak ${tp.toFixed(1)} dBTP is above ${SCHWELLEN.truePeak} dBTP` });
-  for (const { n, d } of resonanzBaender(m)) {
+  for (const { n, d } of resonanzBaender(m, grundHz)) {
     const hz = ZWOELFTEL_HZ[n];
     aus.push({ art: 'resonanz', hz, text: `${m.name}: narrow peak at ${hzText(hz)} (${notenName(hz)}), ${d.toFixed(1)} dB above its octave` });
   }
@@ -477,9 +480,9 @@ const zwischen = (x: number, lo: number, hi: number): number => Math.min(hi, Mat
 
 /** At most three dynamic Bell bands for the resonances of a source: Q 8, range -6 dB, threshold = the level of the band minus 3 dB (the peak sits in its
  *  own 1/12 octave band, so that is what the detector at the band sees). A silent source has none. Strongest resonance first. */
-export function resonanzVorschlag(m: Messung): ResonanzBand[] {
+export function resonanzVorschlag(m: Messung, grundHz: readonly number[] = []): ResonanzBand[] {
   if (m.stumm) return [];
-  return resonanzBaender(m).map(({ n }) => ({ hz: rundeAuf(zwischen(ZWOELFTEL_HZ[n], 10, 22000), 1), q: RESONANZ_Q,
+  return resonanzBaender(m, grundHz).map(({ n }) => ({ hz: rundeAuf(zwischen(ZWOELFTEL_HZ[n], 10, 22000), 1), q: RESONANZ_Q,
     schwelle_db: rundeAuf(zwischen(m.spektrum.mittel_db[n] - RESONANZ_SCHWELLE_ABZUG_DB, -60, 0), 1), bereich_db: RESONANZ_BEREICH_DB }));
 }
 

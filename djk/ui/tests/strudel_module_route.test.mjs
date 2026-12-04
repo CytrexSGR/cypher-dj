@@ -51,6 +51,34 @@ test('the strom track is created on demand with the stream number; a second call
   assert.equal(projekt().rev, rev, 'the second call does not touch the project');
 });
 
+test('C4: silence on a stream without a strom track makes none (stille has no side effect on the project); a sounding pattern still makes it', T, async (t) => {
+  const { post, o, muster, projekt } = await echterServer(t, 'sm7', 10);
+  await o.proj.sitzung.liveOeffnen('andreas');
+  const rev = projekt().rev;
+  let r = await post('/strudel', { strom: 6, text: 'silence' });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.equal(r.j.strom_spur, undefined);
+  assert.equal(r.j.strom_spur_neu, undefined);
+  assert.equal(stromSpuren(projekt()).length, 0, 'no strom track for a silence');
+  assert.equal(projekt().rev, rev, 'the project was not touched');
+  assert.match(fs.readFileSync(`${muster}6/strom1.js`, 'utf8'), /silence/, 'the pattern itself is written');
+  r = await post('/strudel', { strom: 6, text: 'note("c3")' });
+  assert.equal(r.j.strom_spur_neu, true, 'a pattern that sounds gets its track as before');
+});
+
+test('C7 the live write carries the Strudel warnings in hinweise, every time; a clean pattern has an empty list', T, async (t) => {
+  const { post, o } = await echterServer(t, 'sm8', 10);
+  await o.proj.sitzung.liveOeffnen('andreas');
+  for (let i = 0; i < 2; i++) {
+    const r = await post('/strudel', { strom: 2, text: 'n("0 2").add("<0 3>").scale("C3:major")' });
+    assert.equal(r.code, 200, JSON.stringify(r.j));
+    assert.ok(Array.isArray(r.j.hinweise) && r.j.hinweise.some((h) => /^Strudel: .*arithmetic on control pattern/.test(h)), `${i}: ${JSON.stringify(r.j)}`);
+    assert.equal(r.j.ok, true);
+  }
+  const sauber = await post('/strudel', { strom: 2, text: 'note("c3")' });
+  assert.deepEqual(sauber.j.hinweise, []);
+});
+
 test('a pattern that fails leaves no strom track behind', T, async (t) => {
   const { post, o, projekt } = await echterServer(t, 'sm4', 10);
   await o.proj.sitzung.liveOeffnen('andreas');

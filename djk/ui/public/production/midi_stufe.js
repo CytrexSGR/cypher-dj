@@ -38,8 +38,8 @@ export const SWING_MIN = 50, SWING_MAX = 75, HUMANISE_MAX = 20;
 const ARP_VORGABE = { muster: 'up', sync: true, rate: '1/16', oktaven: 1, gate: 0.5 };
 const HZ_VORGABE = 8;
 
-/** The track carries a MIDI stage only on instrument tracks. */
-export const kannMidiStufe = (spur) => spur?.art === 'instrument';
+/** The track carries a MIDI stage only on instrument tracks, not on machine tracks (maschine / mzellen): their notes go straight to the synth in the core and bypass the stage. */
+export const kannMidiStufe = (spur) => spur?.art === 'instrument' && spur.maschine === undefined && spur.mzellen === undefined;
 
 /** Control values of a track: { aus, arpAn, muster, rate ('1/16'.. or 'frei'), hz, oktaven, gate (percent) }. Without a stage: chain on, arp off, defaults. */
 export function stufeVonSpur(spur) {
@@ -81,6 +81,15 @@ export function koerper(spurId, w, bisher = null) {
 
 /** Undo step label of a gesture. */
 export const midiStufeLabel = (was) => `${MIDI_STUFE_TEXT.label}: ${was}`;
+
+/** The mark on the closed head of the MIDI FX section: the stages that are on in chain order ('Arp · Chord'), or 'Bypassed' while the chain is off. { text, art }, art 'an' | 'aus' | ''. */
+const STUFEN_MARKE = [['arp', 'Arp'], ['akkord', 'Chord'], ['skala', 'Scale'], ['velocity', 'Velocity'], ['chance', 'Chance'], ['groove', 'Groove']];
+export function midiFxMarke(spur) {
+  const m = spur?.midi;
+  const an = kannMidiStufe(spur) && m ? STUFEN_MARKE.filter(([k]) => m[k] !== undefined).map(([, t]) => t) : [];
+  if (!an.length) return { text: '', art: '' };
+  return m.aus === true ? { text: 'Bypassed', art: 'aus' } : { text: an.join(' \u00b7 '), art: 'an' };
+}
 
 /** The suffix of the track head device label: ' · ARP' while an arp is on and the chain is not bypassed. */
 export const arpKopfText = (spur) => (spur?.midi?.arp && spur.midi.aus !== true ? ' · ARP' : '');

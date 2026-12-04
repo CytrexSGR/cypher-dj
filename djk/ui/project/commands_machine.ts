@@ -14,6 +14,19 @@ import { kanalAnlegen } from './machine_channel_anlegen.ts';
 import { geraetVonText } from './seq_text.ts';
 import { MASCHINE_SPUREN_MAX } from './model_types.ts';
 
+// What holds the Cypher Modular tracks of the pool: one entry per machine, one per track outside a machine (at most 8 named, then "...").
+function bkBelegung(p: Projekt): string {
+  const zaehl = new Map<string, number>();
+  for (const s of p.spuren) {
+    if (!(s.geraet?.art === 'intern' && s.geraet.name === 'bk')) continue;
+    const g = s.ausgang?.id ? (p.gruppen ?? []).find((x) => x.id === s.ausgang!.id) : undefined;
+    const wo = g?.maschine ? `machine ${g.name}` : `track ${s.name}`;
+    zaehl.set(wo, (zaehl.get(wo) ?? 0) + 1);
+  }
+  const eintraege = [...zaehl].map(([wo, n]) => `${wo}: ${n}`);
+  return eintraege.length > 8 ? `${eintraege.slice(0, 8).join(', ')}, ...` : eintraege.join(', ');
+}
+
 export const MASCHINE_LABEL = {
   maschine_neu: 'New machine', maschine_einheit_neu: 'Add unit', maschine_leeren: 'Clear machine', maschine_aendern: 'Change machine',
   maschine_zelle_setzen: 'Set machine cell', maschine_noten_setzen: 'Edit pattern notes',
@@ -148,7 +161,7 @@ export const MASCHINE = {
       const bk = p.spuren.filter((s) => s.geraet?.art === 'intern' && s.geraet.name === 'bk').length;
       const wer = typ === 'takt16' ? 'a takt16 machine' : 'this free box';
       if (bk + dazu > MAX_BK_SPUREN)
-        ab('zu_viele_bk', `${wer} takes ${dazu} Cypher Modular track${dazu === 1 ? '' : 's'}; ${bk} of ${MAX_BK_SPUREN} are used`);
+        ab('zu_viele_bk', `${wer} takes ${dazu} Cypher Modular track${dazu === 1 ? '' : 's'}; ${bk} of ${MAX_BK_SPUREN} are used (${bkBelegung(p)})`);
     }
     const g = legeMaschineAn(p, platz, typ, ctx, geraete);
     if (!imModul) p.plaetze![platz - 1] = { typ: 'maschine', gruppe: g.id };

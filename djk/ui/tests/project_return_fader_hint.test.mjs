@@ -1,5 +1,5 @@
 // Return fader lane, T4: a write to the fader of a return that has a fader lane is kept (it is the rest value) but answered with the hint `lane_treibt`, like
-// a chain parameter with a lane; a track fader lane has the hand override instead and gives no hint. The page shows the hint through meldeNachSchreiben.
+// a chain parameter with a lane; a track fader lane gives the hint too (wave 22 A4: the write changes nothing audible while a lane holds the fader). The page shows the hint through meldeNachSchreiben.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fuehreAus, fuehreListeAus } from '../project/commands.ts';
@@ -33,11 +33,11 @@ test('kein_hinweis: same value, other fields, no lane, track fader, and the comm
   assert.equal(ok(p, faderBefehl(-6)).hinweise, undefined, 'same value: nothing changed');
   assert.equal(ok(p, { befehl: 'return_aendern', return_id: 'r1', pan: 0.5 }).hinweise, undefined, 'another field');
   assert.equal(ok(basis({ returnLane: false }), faderBefehl(-3)).hinweise, undefined, 'a return without the lane');
-  const t = basis({ returnLane: false, spurLane: true });
-  assert.equal(ok(t, { befehl: 'spur_aendern', spur_id: 's1', fader_db: -3 }).hinweise, undefined, 'the track fader has the override, no hint');
   const mit = basis({ returnLane: true, spurLane: true });
   assert.equal(mit.returns[0].automation[0].id, 'a2');
-  assert.equal(ok(mit, { befehl: 'spur_aendern', spur_id: 's1', fader_db: -3 }).hinweise, undefined, 'a return lane does not make the track write a hint');
+  assert.deepEqual(ok(mit, { befehl: 'spur_aendern', spur_id: 's1', fader_db: -3 }).hinweise.map((h) => [h.lane_id, h.strang_id]), [['a1', 's1']], 'only the lane of the track, not the one of the return');
+  assert.equal(ok(basis({ returnLane: false, spurLane: true }), { befehl: 'spur_aendern', spur_id: 's1', pan: 0.2 }).hinweise, undefined, 'another field of the track');
+  assert.equal(ok(basis({ returnLane: false, spurLane: true }), { befehl: 'spur_aendern', spur_id: 's1', fader_db: 0 }).hinweise, undefined, 'same value (0 dB is the start value)');
   assert.equal(ok(basis({ returnLane: false }), { befehl: 'auto_neu', strang_id: 'r1', ziel: 'fader' }).hinweise, undefined, 'creating the lane');
 });
 
@@ -70,4 +70,17 @@ test('hinweis_gruppe_fader_lane: the write to the fader of a group with a fader 
   assert.deepEqual({ ...r.hinweise[0], text: undefined }, { index: 0, hinweis: 'lane_treibt', lane_id: 'a1', ziel: 'fader', strang_id: gid, text: undefined });
   assert.equal(schreibe(mit, 0).projekt.gruppen[0].fader_db, 0);
   assert.equal(ok(mit, { befehl: 'gruppenspur_aendern', gruppe_id: gid, pan: 0.5 }).hinweise, undefined, 'another field');
+});
+
+test('A4: spur_aendern fader_db on a track with a fader lane answers lane_treibt with the lane id and says what holds the fader', () => {
+  const t = basis({ returnLane: false, spurLane: true });
+  const r = ok(t, { befehl: 'spur_aendern', spur_id: 's1', fader_db: -9 });
+  assert.equal(r.projekt.spuren[0].fader_db, -9, 'the value is still stored');
+  assert.deepEqual({ ...r.hinweise[0], text: undefined }, { index: 0, hinweis: 'lane_treibt', lane_id: 'a1', ziel: 'fader', strang_id: 's1', text: undefined });
+  assert.match(r.hinweise[0].text, /lane a1/);
+  assert.match(r.hinweise[0].text, /track fader/);
+  // negative control: a track without a fader lane (a pan lane only) says nothing
+  let q = ok(neuesProjekt('T'), { befehl: 'spur_neu', art: 'audio', name: 'A' }).projekt;
+  q = ok(q, { befehl: 'auto_neu', spur_id: 's1', ziel: 'pan' }).projekt;
+  assert.equal(ok(q, { befehl: 'spur_aendern', spur_id: 's1', fader_db: -9 }).hinweise, undefined);
 });

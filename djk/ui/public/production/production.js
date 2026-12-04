@@ -163,6 +163,8 @@ export const FEHLER_TEXT = {
   bauweg_unbekannt: 'There is no build path with that name', station_unbekannt: 'That station is not part of the build path',
   station_braucht: 'This station needs something the track does not have yet',
   bauweg_passt_nicht: 'This build path does not fit the graph of this track',
+  graph_datei_fehlt: 'A graph of this track names a sample file that is not in the graph folder (samples/)',
+  wiedergabe_nicht_geladen: 'The core did not load the playback of this revision; a start would play an older one or nothing',
   probe_datei_fehlt: 'A graph of this project needs a sample or impulse file that is not in the sample folder',
   maschine_nicht_offline: 'The offline render cannot play a machine of a workbench module',
   bauweg_fertig: 'Every station of this build path is picked',
@@ -401,6 +403,8 @@ export function fehlerText(r) {
   if (MUSTER_GRUENDE.has(code) && typeof r?.j?.detail === 'string') return `${FEHLER_TEXT[code]}: ${r.j.detail}`;
   // tracker reasons: the detail of the server names the clip and the track, the table sentence says what the reason means
   if (TRACKER_GRUENDE.has(code) && typeof r?.j?.detail === 'string' && r.j.detail !== '') return `${FEHLER_TEXT[code]}: ${r.j.detail}`;
+  // kein_instrument has two meanings: a plugin that is no instrument, and a sampler import that gives no zone (a .sfz, a folder): the server text names which
+  if (code === 'kein_instrument' && typeof r?.j?.text === 'string' && r.j.text !== '') return `${r.j.text.charAt(0).toUpperCase()}${r.j.text.slice(1)}`;
   return mehrdeutigText(r) ?? FEHLER_TEXT[code] ?? `Rejected: ${code ?? `HTTP ${r?.status}`}`;
 }
 // D1 V2 Nachzug (7c, 7d): eine angenommene Änderung, die der Kern nicht nachvollzieht, ist kein stiller Erfolg. /proj/aendern (und

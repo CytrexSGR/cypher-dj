@@ -2,7 +2,7 @@
 // Route: GET /sampler/instrument/zonen?id= {id, name, frames, blenden?, zonen: [{nr, datei, laenge, grund, lo, hi, vlo, vhi, gain_db, pan, lage?, rr?, art?,
 // loop?}]}.
 // Layout, hit list, cycling and texts are decided in instrument_grid.js; this file only reads, paints and wires the click.
-import { rasterVon, zellRechteck, treffer, naechste, kopfText, zonenText } from './instrument_grid.js';
+import { rasterVon, zellRechteck, treffer, naechste, kopfText, detailText, zahlMarke, hoehen } from './instrument_grid.js';
 import { zeichneWelle } from './instrument_wave.js';
 import { istSchwarz, tonName } from '../noten/view.js';
 
@@ -13,7 +13,7 @@ export const KARTE_TEXT = {
   rasterTitel: 'Zones: keys across, velocity up. Click a cell to select a zone; click again to cycle through zones that share the spot',
 };
 const BREITE = 600, RASTER_H = 220, STREIFEN_H = 28, WELLE_H = 90, MAX_PUNKTE = 2000;
-const FARBEN = { zelle: '#2fa6d6', release: '#d68a2f', linie: '#0b1b24', wahl: '#ffffff', klaviatur: '#e8e8e8', schwarz: '#222', text: '#111' };
+const FARBEN = { zelle: '#2fa6d6', release: '#d68a2f', linie: '#0b1b24', wahl: '#ffffff', klaviatur: '#e8e8e8', schwarz: '#222', text: '#111', platte: 'rgba(11, 27, 36, 0.9)', platteText: '#fff' };
 
 const el = (tag, klasse, w, text) => {
   const e = document.createElement(tag);
@@ -54,16 +54,20 @@ function zeichneRaster(g, raster, zonen, wahl, b, h) {
       for (let k = -r.h; k < r.b; k += 6) { g.moveTo(r.x + k, r.y + r.h); g.lineTo(r.x + k + r.h, r.y); }
       g.stroke(); g.restore();
     }
-    if (c.nr.length > 1) {   // count marker: how many zones share the cell
-      g.fillStyle = FARBEN.text; g.font = '10px sans-serif'; g.textBaseline = 'top';
-      g.fillText(String(c.nr.length), r.x + 3, r.y + 2);
-    }
   }
   const z = zonen.find((q) => q.nr === wahl);
   if (z) {
     const r = zellRechteck(z, raster, b, h);
     g.strokeStyle = FARBEN.wahl; g.lineWidth = 2;
     g.strokeRect(r.x + 1, r.y + 1, Math.max(0, r.b - 2), Math.max(0, r.h - 2));
+  }
+  // count marks last, on a small plate, so no neighbour cell and no frame paints over them; a cell too small for a plate has none (the detail line says the count)
+  g.font = 'bold 11px sans-serif'; g.textBaseline = 'middle';
+  for (const c of raster.zellen) {
+    const r = zellRechteck(c, raster, b, h), m = zahlMarke(c, r);
+    if (!m) continue;
+    g.fillStyle = FARBEN.platte; g.fillRect(r.x + 4, r.y + 4, m.b, m.h);
+    g.fillStyle = FARBEN.platteText; g.fillText(m.text, r.x + 4 + 4, r.y + 4 + m.h / 2);
   }
 }
 
@@ -101,8 +105,20 @@ export function oeffneKarte(ctx, { id, name }) {
       koerper.replaceChildren(kopf, flaeche, streifen, detail, welle);
       if (!zonen.length) { detail.textContent = KARTE_TEXT.kein; return; }
       const b = Math.min(BREITE, koerper.clientWidth || BREITE);
-      const gr = leinwand(flaeche, b, RASTER_H), gs = leinwand(streifen, b, STREIFEN_H);
+      const gs = leinwand(streifen, b, STREIFEN_H);
+      // the window fits its content: the grid shrinks first by what the body overflows, the wave slot keeps its height (css min-height)
+      let rh = RASTER_H, wh = WELLE_H, gr = null;
+      const stelleHoehe = (h) => {
+        rh = h.raster; wh = h.welle; gr = leinwand(flaeche, b, rh);
+        welle.style.minHeight = `${wh + 2}px`;   // the slot keeps the wave's height before its answer: the body is measured with it
+      };
+      const passeHoehe = () => {
+        stelleHoehe(hoehen(0, { raster: RASTER_H, welle: WELLE_H }));
+        stelleHoehe(hoehen(koerper.scrollHeight - koerper.clientHeight, { raster: RASTER_H, welle: WELLE_H }));
+      };
       let wahl = ersteWahl(zonen, raster), folge = 0;
+      detail.textContent = detailText(zonen.find((q) => q.nr === wahl) ?? zonen[0], raster);   // the body is measured with its detail line (it may wrap)
+      passeHoehe();
       // the wave of the selected zone: the latest request wins, a late answer of an older one is dropped
       const ladeWelle = async () => {
         const mein = ++folge, nr = wahl;
@@ -116,20 +132,20 @@ export function oeffneKarte(ctx, { id, name }) {
           return;
         }
         const c = el('canvas', 'w-ik-wellenflaeche', 'instrument-karte-wellenflaeche');
-        c.width = Math.round(b * dpr); c.height = Math.round(WELLE_H * dpr);
-        c.style.width = `${b}px`; c.style.height = `${WELLE_H}px`;
+        c.width = Math.round(b * dpr); c.height = Math.round(wh * dpr);
+        c.style.width = `${b}px`; c.style.height = `${wh}px`;
         c.setAttribute('data-zone', String(nr));
-        zeichneWelle(c.getContext('2d'), a.j, a.j.loop ?? null, b, WELLE_H, dpr);
+        zeichneWelle(c.getContext('2d'), a.j, a.j.loop ?? null, b, wh, dpr);
         welle.replaceChildren(c);
       };
       const zeige = () => {
-        zeichneRaster(gr, raster, zonen, wahl, b, RASTER_H);
+        zeichneRaster(gr, raster, zonen, wahl, b, rh);
         const z = zonen.find((q) => q.nr === wahl);
-        detail.textContent = z ? zonenText(z) : '';
+        detail.textContent = z ? detailText(z, raster) : '';
       };
       zeichneStreifen(gs, raster, b, STREIFEN_H); zeige(); ladeWelle();
       const klick = (ev) => {
-        const liste = treffer(zonen, raster, ev.offsetX ?? 0, ev.offsetY ?? 0, b, RASTER_H);
+        const liste = treffer(zonen, raster, ev.offsetX ?? 0, ev.offsetY ?? 0, b, rh);
         const n = naechste(wahl, liste);
         if (n === null) return;
         const neu = n !== wahl;
@@ -137,7 +153,9 @@ export function oeffneKarte(ctx, { id, name }) {
         if (neu) ladeWelle();
       };
       flaeche.addEventListener('pointerdown', klick);
-      abhoeren = () => flaeche.removeEventListener('pointerdown', klick);
+      const neuPassen = () => { passeHoehe(); zeige(); ladeWelle(); };
+      globalThis.addEventListener?.('resize', neuPassen);
+      abhoeren = () => { flaeche.removeEventListener('pointerdown', klick); globalThis.removeEventListener?.('resize', neuPassen); };
     })();
     return { zerstoere() { zu = true; abhoeren(); } };
   }

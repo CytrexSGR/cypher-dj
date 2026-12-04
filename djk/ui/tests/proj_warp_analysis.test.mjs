@@ -45,7 +45,9 @@ test('dieselbe sha doppelt: ein Auftrag, der zweite Hinweis ist analyse_laeuft, 
   await offen(s);
   await aendern(s, [clipNeu(1, 0)]);
   const zwei = await aendern(s, [clipNeu(1, 100), clipNeu(7, 200)]);
-  assert.deepEqual(zwei.j.hinweise, [{ index: 0, hinweis: 'analyse_laeuft' }, { index: 1, hinweis: 'analyse_angefordert' }]);
+  // the warped clips (their length comes from the analysis tempo) overlap on the one track: the overlap hint of E6 is part of the answer, the analysis hints stay as before
+  assert.deepEqual(zwei.j.hinweise.filter((h) => h.hinweis !== 'clips_ueberlappen'), [{ index: 0, hinweis: 'analyse_laeuft' }, { index: 1, hinweis: 'analyse_angefordert' }]);
+  assert.deepEqual(zwei.j.hinweise.filter((h) => h.hinweis === 'clips_ueberlappen').map((h) => h.clips), [['c1', 'c2'], ['c2', 'c3']]);
   assert.equal(starter.aufrufe.length, 1);
   const stand = s.aktuell().j.analyse;
   assert.deepEqual(stand, [{ clip_id: 'c1', status: 'laeuft' }, { clip_id: 'c2', status: 'laeuft' }, { clip_id: 'c3', status: 'wartet' }]);

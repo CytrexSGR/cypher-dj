@@ -8,6 +8,7 @@ import type http from 'node:http';
 import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
 import { json } from '../../http/transport.ts';
 import { grundText } from '../../http/reasons.ts';
+import { mitFluechtig } from '../../paths.ts';
 import { aendereStand } from '../../project/state.ts';
 import { schreibeWavAusF32Stueckweise } from '../../project/recording.ts';
 import { STEMS, STEMS_PFLICHT, StemsFehler, baueStemsProjekt, pruefeNochGleich, stemsPlan, type Stem, type StemsPlan } from '../../project/stems.ts';
@@ -124,7 +125,8 @@ export class Stems {
         await this.verknuepfe(l.plan.sha256, l.plan.n, dateien);   // before uebernimm: the decode triggers the analysis
         if (w.eintrag !== null) await this.zugang.uebernimm(w, meta);
         return { spuren: neu.spuren, rev: this.zugang.offen()?.projekt.rev ?? w.projekt.rev,
-          rest_db: e.rest_db ?? null, ...(neu.hinweis ? { hinweis: neu.hinweis } : {}), ...(neu.hinweisText ? { hinweis_text: neu.hinweisText } : {}) };
+          rest_db: e.rest_db ?? null, ...mitFluechtig(this.zugang.offen()?.ordner ?? ''), ...(neu.hinweis ? { hinweis: neu.hinweis } : {}),
+          ...(neu.hinweisText ? { hinweis_text: neu.hinweisText } : {}) };
       },
     };
   }

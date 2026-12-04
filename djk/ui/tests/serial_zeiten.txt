@@ -147,6 +147,7 @@
 2.3 graph_source_effect.test.mjs
 2.3 proj_mix_access.test.mjs
 2.2 oszi_route.test.mjs
+3.1 bewegung.test.mjs
 2.2 reference_groove_route.test.mjs
 2.1 e_auto_stream.test.mjs
 2.1 proj_sound_runde_route.test.mjs
@@ -182,3 +183,6 @@
 1.5 sampler_phoenix.test.mjs
 7.5 strudel_ereignisse_route.test.mjs
 14.0 pattern_satz_route.test.mjs
+3.0 controls_listening_slip_text.test.mjs
+8.0 strudel_hints.test.mjs
+3.0 jam_hints.test.mjs
