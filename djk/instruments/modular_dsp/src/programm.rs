@@ -446,12 +446,14 @@ impl Programm {
                     }
                     slots[*aus] = *z;
                 }
-                Schritt::Leitung { x, zeit, hz, aus, l } => {
+                Schritt::Leitung { x, zeit, hz, aus, l, glatt_k, gleit } => {
                     let (x, z, h) = (spur(*x, slots, vorher), spur(*zeit, slots, vorher), spur(*hz, slots, vorher));
                     let mut o = [0.0; MAX_STIMMEN];
                     for i in 0..n {
                         // Gesamtverzögerung d (D2); die Kante hat schon ein Sample beigetragen (D3)
                         let d = if h[i] > 0.0 { sr as f64 / h[i] as f64 } else { z[i] as f64 * sr as f64 / 1000.0 };
+                        // `glatt` 0 (the default) leaves the time as it is, bit for bit
+                        let d = if *glatt_k < 1.0 { gleit[i].schritt(d, *glatt_k) } else { d };
                         o[i] = l[i].prozess(x[i], d.max(1.0) - 1.0);
                     }
                     slots[*aus] = o;

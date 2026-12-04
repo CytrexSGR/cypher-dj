@@ -271,6 +271,11 @@
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle", "notiz": "only andreas (nur_andreas otherwise)"},
       {"name": "pfade", "typ": "s", "einheit": "text", "notiz": "comma list of regulator paths; an entry ending in / is a prefix (spur/ = every regulator below it); * = every regulator"}]},
+    {"adresse": "/k/hand/stellung", "typen": ",hssf", "abschnitt": "4.3", "richtung": "an_kern", "felder": [
+      {"name": "id", "typ": "h", "einheit": "kennung"},
+      {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
+      {"name": "pfad", "typ": "s", "einheit": "text", "notiz": "regulator path whose control (encoder, knob) was told its position"},
+      {"name": "wert", "typ": "f", "einheit": "faktor", "bereich": [0, 1], "notiz": "the physical position of that control now (the value a bridge sent to the device); position only: no value, no holder, no event, no quittung on success"}]},
     {"adresse": "/k/ki/stopp", "typen": ",hs", "abschnitt": "4.7", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"}]},

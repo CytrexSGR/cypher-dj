@@ -13,7 +13,9 @@
 //!
 //! Click free: the transit time glides behind a 100 ms one-pole, and every spring has its own 10 ms on/off ramp on its input and output, so
 //! changing `federn` fades springs in and out. Springs always run (a spring that is off keeps decaying silently), so a spring that comes back
-//! never plays stale memory. Output is `dry + mix * wet`, so `mix 0` returns the input bit-exactly. Everything written to a line is clamped to
+//! never plays stale memory. Output is `dry + mix * nass * wet`, so `mix 0` returns the input bit-exactly. `nass` (fixed, default 1) is the
+//! make-up gain of the wet path: the tank itself keeps only about -8 dB of the input power (band-pass, two springs summed under
+//! `1 / sqrt(n)`), so a device that wants `mix` to mean the wet level against the dry sets it (the Federtank graph sets 2.6, +8.3 dB). Everything written to a line is clamped to
 //! +-4 with non-finite values as 0 (`leitung.rs`). All buffers are allocated in `neu`; `prozess` does not allocate.
 use crate::diffusor::Kette;
 use crate::leitung::Leitung;
@@ -74,6 +76,8 @@ pub struct FederTank {
     gain: [[f64; FEDERN_MAX]; 2],
     k_hoch: f32,
     betrag_ref: f64,
+    /// make-up gain of the wet path (linear)
+    nass: f32,
     erst: bool,
 }
 
@@ -107,8 +111,15 @@ impl FederTank {
             gain: [[0.0; FEDERN_MAX]; 2],
             k_hoch: 0.0,
             betrag_ref: 1.0,
+            nass: 1.0,
             erst: true,
         }
+    }
+
+    /// Fixes the make-up gain of the wet path (linear, 0..8; default 1, a non-finite value counts as 1)
+    pub fn mit_nass(mut self, nass: f32) -> Self {
+        self.nass = if nass.is_finite() { nass.clamp(0.0, 8.0) } else { 1.0 };
+        self
     }
 
     fn transit_samples(&self, spannung: f32, seite: usize, i: usize) -> f64 {
@@ -143,7 +154,7 @@ impl FederTank {
         self.cache = [spannung.to_bits(), decay.to_bits(), hoch.to_bits()];
     }
 
-    /// One sample: (left, right) = dry + mix * wet. `federn` is rounded to 1..3, `decay` in s (0.2..10), `spannung` 0..1, `mix` 0..1,
+    /// One sample: (left, right) = dry + mix * nass * wet. `federn` is rounded to 1..3, `decay` in s (0.2..10), `spannung` 0..1, `mix` 0..1,
     /// `hoch` in Hz (500..16000, the low-pass corner); non-finite values count as 2, 2.0, 0.5, 0 and 5000.
     #[inline]
     #[allow(clippy::too_many_arguments)]
@@ -193,7 +204,8 @@ impl FederTank {
             wet[s] = summe * norm;
         }
         self.erst = false;
-        (ein[0] + mix * wet[0], ein[1] + mix * wet[1])
+        let m = mix * self.nass;
+        (ein[0] + m * wet[0], ein[1] + m * wet[1])
     }
 
     pub fn zuruecksetzen(&mut self) {

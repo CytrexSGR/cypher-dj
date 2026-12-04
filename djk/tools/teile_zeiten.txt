@@ -65,6 +65,7 @@ mock_core 3 tests/fx_routing.test.mjs
 mock_core 2 tests/arr_arm.test.mjs
 mock_core 2 tests/hand.test.mjs
 mock_core 2 tests/hand_free.test.mjs
+mock_core 1 tests/hand_stellung.test.mjs
 mock_core 2 tests/container_source.test.mjs
 mock_core 2 tests/arr_note.test.mjs
 mock_core 1 tests/arr_zelle.test.mjs

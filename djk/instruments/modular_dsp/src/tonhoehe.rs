@@ -9,10 +9,13 @@
 //! * De-glitch (`deglitch` 1, the idea of the H949): when a head wraps (its window is 0 at that moment) it re-enters the line at the
 //!   offset within +-`SUCHE_MS` whose preceding waveform correlates best with the head that is fully open, so the next crossfade
 //!   blends two waveforms that are in phase instead of two arbitrary ones.
+//! * The window is the knob that moves the heads' sweep length, so it is smoothed (a two-stage glide of `FENSTER_GLEIT_MS`): turning it
+//!   while sound runs no longer clicks (a 4 s sweep of the Window knob stayed at -70 to -80 dBFS above 3 kHz at block 1 and -38 dBFS at
+//!   block 64 before, below -138 dBFS now). A static window is unchanged.
 //! * No allocation after `neu`: the line is sized from the largest window. Non-finite input counts as 0, written values are limited to
 //!   +-`GRENZE` and denormals are flushed (same guard as `leitung`), so a feedback above 1 stays bounded.
 use crate::chorus::lagrange4;
-use crate::leitung::GRENZE;
+use crate::leitung::{Gleit, GRENZE};
 
 /// Smallest and largest window in ms
 pub const FENSTER_MIN: f32 = 10.0;
@@ -23,6 +26,8 @@ pub const SUCHE_MS: f64 = 2.0;
 const VERGLEICH_MS: f64 = 5.0;
 /// Crossfade into and out of the unity path (ms)
 const UNITY_MS: f64 = 5.0;
+/// Glide time of the window (ms, two one-poles): a window turned while sound runs moves the read heads smoothly, it does not jump them
+const FENSTER_GLEIT_MS: f64 = 60.0;
 const NULL: f32 = 1e-30;
 
 pub struct Tonhoehe {
@@ -40,6 +45,9 @@ pub struct Tonhoehe {
     suche: isize,
     vergleich: usize,
     max_verz: f64,
+    /// glided window in ms and the coefficient of one glide stage
+    fenster_gleit: Gleit,
+    k_fenster: f64,
 }
 
 impl Tonhoehe {
@@ -59,6 +67,7 @@ impl Tonhoehe {
         Tonhoehe {
             buf: vec![0.0; laenge], maske: laenge - 1, pos: 0, sr, koepfe, deglitch, phase, versatz: [0.0; 4], unity: 0.0,
             suche, vergleich, max_verz: (laenge - vergleich - 8) as f64,
+            fenster_gleit: Gleit::default(), k_fenster: Gleit::koeffizient(FENSTER_GLEIT_MS, sr),
         }
     }
 
@@ -67,6 +76,7 @@ impl Tonhoehe {
         self.pos = 0;
         self.unity = 0.0;
         self.versatz = [0.0; 4];
+        self.fenster_gleit.zuruecksetzen();
         for i in 0..self.koepfe {
             let p = 0.5 + i as f64 / self.koepfe as f64;
             self.phase[i] = if p >= 1.0 { p - 1.0 } else { p };
@@ -134,7 +144,8 @@ impl Tonhoehe {
         let halbtoene = st as f64 + cent as f64 / 100.0;
         let ratio = (halbtoene / 12.0).exp2();
         let einklang = halbtoene == 0.0;
-        let w = fenster as f64 * 1e-3 * self.sr;
+        let fenster = self.fenster_gleit.schritt(fenster as f64, self.k_fenster);
+        let w = fenster * 1e-3 * self.sr;
         let rate = (1.0 - ratio) / w;
         // advance; a head that wrapped is re-aimed at the end of the loop below
         let mut umbruch = [false; 4];

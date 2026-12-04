@@ -9,6 +9,38 @@ pub const GRENZE: f32 = 4.0;
 /// kleiner als das wird 0
 const NULL: f32 = 1e-30;
 
+/// Glide of a delay time in samples: two cascaded one-poles (so the speed of the read head changes smoothly, not in a step, which
+/// is what makes a knob turned while sound runs click). The first call takes the target as it is (no glide in from 0 samples).
+#[derive(Clone, Copy, Default)]
+pub struct Gleit {
+    a: f64,
+    z: f64,
+    belegt: bool,
+}
+
+impl Gleit {
+    /// Coefficient of one stage for a total glide time of `ms` (two stages of `ms / 2` each); 0 ms is 1 (no glide)
+    pub fn koeffizient(ms: f64, sr: f64) -> f64 {
+        if ms > 0.0 { 1.0 - (-2.0 / (ms * 1e-3 * sr)).exp() } else { 1.0 }
+    }
+
+    /// One sample: the smoothed delay for the target `ziel` (non-finite targets are taken as they are, the line clamps them)
+    #[inline]
+    pub fn schritt(&mut self, ziel: f64, k: f64) -> f64 {
+        if !self.belegt || !ziel.is_finite() {
+            (self.a, self.z, self.belegt) = (ziel, ziel, ziel.is_finite());
+            return ziel;
+        }
+        self.a += k * (ziel - self.a);
+        self.z += k * (self.a - self.z);
+        self.z
+    }
+
+    pub fn zuruecksetzen(&mut self) {
+        *self = Gleit::default();
+    }
+}
+
 pub struct Leitung {
     buf: Vec<f32>,
     maske: usize,

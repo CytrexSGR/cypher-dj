@@ -14,6 +14,7 @@ const LEER = T('leer');
 const warte = () => new Promise((r) => setTimeout(r, 30));
 let lagePlaetze = null, ansicht, live, instanzen, gross, einer, uhrKopf;
 const fensterTasten = [];
+const intervalle = [];
 let serverAntwort = { text: '', status: null, autonom: true };
 let postAntwort = null;
 let gruppeAntwort = null;
@@ -49,6 +50,8 @@ before(async () => {
       'GET /lage': () => ({ j: { plaetze: lagePlaetze, container: [{ art: 'leer' }, { art: 'leer' }, { art: 'leer' }, { art: 'leer' }] } }),
     },
   });
+  const timer = globalThis.setInterval;
+  globalThis.setInterval = (f, ms, ...r) => { intervalle.push({ f, ms }); return timer(f, ms, ...r); };   // recorded: the top bar must tick faster than the 250 ms follow-up
   globalThis.addEventListener = (art, f) => { if (art === 'keydown') fensterTasten.push(f); };
   const El = attrappe.body.constructor;
   if (!('cells' in El.prototype)) Object.defineProperty(El.prototype, 'cells', { get() { return this.children.filter((c) => typeof c !== 'string'); } });
@@ -295,5 +298,21 @@ test('PLAY ALL CHANGED: a refusal naming a stream shows on that column only; one
   assert.equal(q(zeile(1), '.sg-zustand').textContent, 'CHANGED');
   gruppeAntwort = null;
   q(zeile(1), '.muster-zurueck').click(); q(zeile(3), '.muster-zurueck').click();
+  knopf().click();
+});
+
+test('the top bar has its own fast tick: the bar it names is the bar a click lands on at that moment, not one from 250 ms ago', async () => {
+  await zeige(PLATZ_C);
+  if (knopf().getAttribute('aria-pressed') !== 'true') knopf().click();
+  assert.equal(gross.strudelGrossOffen(), true);
+  const schnell = intervalle.filter((i) => i.ms <= 60);
+  assert.ok(schnell.length >= 1, `an interval of at most 60 ms exists (found ${intervalle.map((i) => i.ms).join(', ')})`);
+  uhrKopf.melde(15.5, 0, performance.now(), true);   // frozen, 0.5 beat before the bar line
+  gross.zeigeGrossJetzt();
+  assert.match(q(deckC(), '.sg-jetzt').textContent, /^a PLAY now lands at bar 5 · in 0\.5 beats$/);
+  uhrKopf.melde(2, 0, performance.now(), true);      // (a jump of more than half a beat is taken at once)
+  uhrKopf.melde(15.8, 0, performance.now(), true);   // inside the last quarter beat: the stream process takes the next bar line
+  for (const i of schnell) i.f();
+  assert.match(q(deckC(), '.sg-jetzt').textContent, /^a PLAY now lands at bar 6 · in 4\.2 beats$/, 'the fast tick alone moved the top bar');
   knopf().click();
 });

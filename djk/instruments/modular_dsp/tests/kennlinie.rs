@@ -143,3 +143,32 @@ fn ausgabe_bleibt_begrenzt_und_endlich() {
     assert!(l.is_finite() && r.is_finite());
     assert!(m <= 4.0, "output above the write clamp: {m}");
 }
+
+/// Hearing report E3 (2026-12-04): "Function at the minimum raises a loud input to +12 dBFS without a brake". The output peak of the
+/// device never exceeds the input peak by more than the Gain limit allows, for every Function below 0, for a loud burst (peak 1.0,
+/// pink-ish noise and a sine) as well as for a quiet one, and a Gain limit of 30 dB does not lift it beyond the +12 dBFS write clamp.
+/// The +12.0 dBFS of the report is the default Gain limit (12 dB) on a 0 dBFS input, not a missing brake.
+#[test]
+fn der_pegel_bleibt_unter_eingang_plus_gain_limit() {
+    for gain_db in [0.0f32, 6.0, 12.0, 30.0] {
+        for funktion in [-0.5f32, -1.0, -2.0, -3.0] {
+            for (name, db) in [("loud", 0.0f32), ("mid", -12.0), ("quiet", -30.0)] {
+                let mut k = Kennlinie::neu(SR, 5.0, 100.0, -20.0, 6.0, 30.0, gain_db, false);
+                let (mut z, mut ein, mut aus) = (12345u32, 0.0f32, 0.0f32);
+                for i in 0..96_000 {
+                    // burst of noise from 0.1 s to 1.1 s, a sine afterwards
+                    z = z.wrapping_mul(1664525).wrapping_add(1013904223);
+                    let n = (z >> 8) as f32 / (1u32 << 24) as f32 * 2.0 - 1.0;
+                    let x = if (4_800..52_800).contains(&i) { n * 10f32.powf(db / 20.0) } else { sinus(i, db) };
+                    let (l, r) = k.prozess(x, x, 0.0, 0.0, funktion);
+                    ein = ein.max(x.abs());
+                    aus = aus.max(l.abs()).max(r.abs());
+                }
+                let grenze = (ein * 10f32.powf(gain_db / 20.0)).min(4.0) * 1.0001;
+                println!("MESS kennlinie Function {funktion}, Gain limit {gain_db} dB, {name}: in {:.1} dBFS out {:.1} dBFS (allowed {:.1})",
+                         20.0 * ein.log10(), 20.0 * aus.log10(), 20.0 * grenze.log10());
+                assert!(aus <= grenze, "Function {funktion}, Gain limit {gain_db}, {name}: out {aus} above in {ein} + gain limit");
+            }
+        }
+    }
+}

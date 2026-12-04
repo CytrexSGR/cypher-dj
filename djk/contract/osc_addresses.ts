@@ -35,6 +35,7 @@ export const ADRESSEN = {
   '/k/hoerschein/weg': { typen: ',hss', abschnitt: '4.5', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'hs_id'], bereiche: {} },
   '/k/schuss': { typen: ',hsdsiiifi', abschnitt: '4.6', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'ab_beat', 'material_id', 'fassung', 'schuss_nr', 'pad', 'pegel_db', 'politik'], bereiche: { fassung: [1, null], pad: [1, 2] } },
   '/k/hand/frei': { typen: ',hss', abschnitt: '4.3', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'pfade'], bereiche: {} },
+  '/k/hand/stellung': { typen: ',hssf', abschnitt: '4.3', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'pfad', 'wert'], bereiche: { wert: [0, 1] } },
   '/k/ki/stopp': { typen: ',hs', abschnitt: '4.7', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle'], bereiche: {} },
   '/k/ki/frei': { typen: ',hs', abschnitt: '4.7', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle'], bereiche: {} },
   '/k/ki/spur': { typen: ',hss', abschnitt: '4.7', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'kanaele'], bereiche: {} },
@@ -172,6 +173,7 @@ export interface Werte {
   '/k/hoerschein/weg': [id: bigint, quelle: string, hs_id: string];
   '/k/schuss': [id: bigint, quelle: string, ab_beat: number, material_id: string, fassung: number, schuss_nr: number, pad: number, pegel_db: number, politik: number];
   '/k/hand/frei': [id: bigint, quelle: string, pfade: string];
+  '/k/hand/stellung': [id: bigint, quelle: string, pfad: string, wert: number];
   '/k/ki/stopp': [id: bigint, quelle: string];
   '/k/ki/frei': [id: bigint, quelle: string];
   '/k/ki/spur': [id: bigint, quelle: string, kanaele: string];

@@ -316,6 +316,7 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
             "limiter" if !(0.5..=5.0).contains(&w("vorlauf")) => return falsch("vorlauf", "0.5..5 ms"),
             "limiter" if !(1.0..=1000.0).contains(&w("release")) => return falsch("release", "1..1000 ms"),
             "leitung" if !(1.0..=2000.0).contains(&w("max")) => return falsch("max", "1..2000 ms"),
+            "leitung" if !(0.0..=2000.0).contains(&w("glatt")) => return falsch("glatt", "0..2000 ms"),
             // key inputs take edges only: a value would be silently ignored (S9, D1)
             "gate" | "komp" if k.werte.contains_key("kl") || k.werte.contains_key("kr") => return falsch("kl", "key inputs take edges only"),
             "gate" if !(-90.0..=0.0).contains(&w("schwelle")) => return falsch("schwelle", "-90..0 dBFS"),
@@ -377,6 +378,7 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
             "feder" if !(20.0..=1000.0).contains(&w("tief")) => return falsch("tief", "20..1000 Hz"),
             "feder" if !(0.0..=1.0).contains(&w("mix")) => return falsch("mix", "0..1"),
             "feder" if !(0.3..=0.8).contains(&w("chirp")) => return falsch("chirp", "0.3..0.8"),
+            "feder" if !(0.0..=8.0).contains(&w("nass")) => return falsch("nass", "0..8"),
             "chorus" if !ganz(w("modus"), 0.0, 3.0) => return falsch("modus", "0 off, 1 = I, 2 = II, 3 = I+II"),
             "phaser" if !(ganz(w("stufen"), 2.0, 12.0) && w("stufen") % 2.0 == 0.0) => return falsch("stufen", "even integer 2..12"),
             "phaser" if !(w("tief") > 0.0 && w("tief") < w("hoch") && w("hoch") < sr * 0.5) => return falsch("tief", "0 < tief < hoch < sr/2"),
@@ -778,7 +780,8 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
             }
             "leitung" => {
                 let max = ((w("max") * sr / 1000.0).ceil() as usize).max(1);
-                Schritt::Leitung { x: q("x"), zeit: q("zeit"), hz: q("hz"), aus: aus(k, "aus"), l: (0..g.stimmen).map(|_| Leitung::neu(max)).collect() }
+                Schritt::Leitung { x: q("x"), zeit: q("zeit"), hz: q("hz"), aus: aus(k, "aus"), l: (0..g.stimmen).map(|_| Leitung::neu(max)).collect(),
+                                   glatt_k: crate::leitung::Gleit::koeffizient(w("glatt") as f64, sr as f64), gleit: vec![Default::default(); g.stimmen] }
             }
             "chorus" => Schritt::Chorus { x: q("x"), mix: q("mix"), l: aus(k, "l"), r: aus(k, "r"), c: Chorus::neu(w("modus") as u8, sr) },
             "hall" => {
@@ -885,7 +888,7 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
             "feder" => Schritt::Feder {
                 x: q("x"), l: q("l"), r: q("r"), federn: q("federn"), decay: q("decay"), spannung: q("spannung"), mix: q("mix"), hoch: q("hoch"),
                 wl: aus(k, "l"), wr: aus(k, "r"),
-                f: Box::new(crate::feder::FederTank::neu(sr, w("tief"), w("chirp"))),
+                f: Box::new(crate::feder::FederTank::neu(sr, w("tief"), w("chirp")).mit_nass(w("nass"))),
             },
             "phaser" => Schritt::Phaser {
                 x: q("x"),
@@ -1082,7 +1085,7 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
                 op: Box::new(std::array::from_fn(|n| q(crate::fm::OP_EIN[n]))),
                 aus: aus(k, "aus"),
                 e: crate::fm::Einstellung::aus_werten(&w),
-                v: Box::new([crate::fm::Stimme::neu(); MAX_STIMMEN]),
+                v: Box::new(std::array::from_fn(crate::fm::Stimme::mit_nr)),
             },
             "granular" => {
                 // the input `quelle` connected: all sources are built and every grain picks one; the sample file (if any) is read here

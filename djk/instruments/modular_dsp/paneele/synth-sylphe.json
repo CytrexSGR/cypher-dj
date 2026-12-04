@@ -445,7 +445,7 @@
       "param": "k29"
      },
      "format": "percent",
-     "default": 0.25
+     "default": 0.5
     },
     {
      "id": "c30",

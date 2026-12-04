@@ -201,3 +201,27 @@ fn alle_sylphe_presets_haben_pegel_ohne_gleichanteil_und_mono_bass() {
     if !(-22.5..=-18.5).contains(&med) { fehler.push(format!("median {med:.2} LUFS outside -22.5 .. -18.5")); }
     assert!(fehler.is_empty(), "{}", fehler.join("; "));
 }
+
+/// Source switch and default level (measured 2026-12-04: the vowel table was +19.9 dB and the noise +8.0 dB above the file at the same
+/// settings, and the default patch sat at -30.1 LUFS momentary against -25.3 / -23.7 for synth-phoenix / synth-hydra): at the default
+/// settings all three sources stay within 3 dB of each other, and the default sits near -24 LUFS like the other flagship synths.
+#[test]
+fn quellen_stehen_im_vorgabezustand_gleich_laut() {
+    let w = wurzel();
+    let mut lu = vec![];
+    for (name, knopf) in [("file", 0.0f32), ("vowels", 0.5), ("noise", 1.0)] {
+        let mut p = uebersetze_mit_wurzel(SYLPHE, SR, Some(&w)).unwrap_or_else(|e| panic!("{e}"));
+        p.setze_regler(1, knopf);
+        let (mut l, mut r) = (vec![], vec![]);
+        p.note_an(60, 0.79);
+        lauf(&mut p, 1.0, &mut l, &mut r);
+        p.note_aus(60);
+        lauf(&mut p, 1.5, &mut l, &mut r);
+        let x = lufs(&l, &r);
+        println!("MESS sylphe_quellen source {name:<7} default level {x:+.1} LUFS, peak {:+.1} dBFS", db(spitze(&l).max(spitze(&r))));
+        lu.push(x);
+    }
+    let (lo, hi) = (lu.iter().cloned().fold(f64::MAX, f64::min), lu.iter().cloned().fold(f64::MIN, f64::max));
+    assert!(hi - lo <= 3.0, "sources span {:.1} dB at the default settings (file {:.1}, vowels {:.1}, noise {:.1} LUFS)", hi - lo, lu[0], lu[1], lu[2]);
+    assert!((-26.0..=-22.0).contains(&lu[0]), "default level {:.1} LUFS is not near -24", lu[0]);
+}

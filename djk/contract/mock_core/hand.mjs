@@ -116,6 +116,13 @@ export default {
         return null;
       });
     },
+    // §4.3 /k/hand/stellung: position only (the physical position of the control behind `pfad` is now `wert`); no value, no holder, no event, silent on success
+    '/k/hand/stellung': (K, a, b) => {
+      const r = K.r.get(a.pfad);
+      if (!r) return K.q(b, 6, 'ausserhalb_bereich');
+      r.physisch = a.wert;
+      r.punkt = a.wert;
+    },
     '/test/hand': (K, a, b, von) => {
       const pfad = a.pfad;
       if (!REGLER.has(pfad) && !pfad.startsWith('taste/') && !DECK_AKTION.test(pfad) && !ARR_ZIELE.has(pfad))

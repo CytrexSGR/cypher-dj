@@ -28,7 +28,7 @@ import {
 } from '../../project/sound_runde_contract.ts';
 import {
   ausgleichDb, baumGilt, bildVon, gewaehlteStationen, hoerDiff, leiserRestDb, merkmale, platzA, stationImDeckel, stammbaumNachStation,
-  einsatzZurueck, stammbaumZurueck, wirkung, wegVon, zielZurueck, zurueckBefehle,
+  einsatzZurueck, stammbaumZurueck, wirkung, wortFrei, wegVon, zielZurueck, zurueckBefehle,
 } from '../../project/sound_runde.ts';
 import { baueUnion, platzZeilen, type KandidatRoh } from '../../project/mix_union.ts';
 import { LEERLAUF_MS, BESCHAEFTIGT_VERSUCHE, BESCHAEFTIGT_MS } from './sound_runde.ts';
@@ -103,6 +103,9 @@ export class KlangStation {
   /** The project slugs whose sidecar was read into the map (read once per slug).
    *  The sidecar is `.klang-uebersprungen.json` in the project folder, not in project.json. */
   private readonly geladen = new Set<string>();
+  /** The word each alternative carried in the last round of its station, per `<slug>|<track>|<station>|<alternative>`: kept from round to round. */
+  private readonly worte = new Map<string, string>();
+  private wortSchluessel = (r: Runde, e: Eintrag): string => `${r.slug}|${r.spurId}|${r.station.id}|${e.alt.id}`;
 
   constructor(a: KlangRundeAbhaengig, naechsteNummer: () => number) {
     this.a = a; this.naechsteNummer = naechsteNummer;
@@ -465,11 +468,28 @@ export class KlangStation {
       this.ablehnen(r, x.e, 'pegel_deckel', `its level is ${db} dB above the current sound, more than the listening can level`);
       return false;
     });
+    // a place that does not differ from A is not offered; the others take a word as the knob round does (wortFrei: no word twice in one round,
+    // the word an alternative carried in an earlier round is kept while it still fits), and one without a free word is not offered either
+    const unterschied = this.a.unterschied ?? ((x: Messung, y: Messung) => hoerDiff(x, y).d);
+    const vergeben = new Set<string>(), wortVon = new Map<Eintrag, string>();
+    gemessen = gemessen.filter((x) => {
+      if (x.t.still || !(unterschied(a.m, x.t.m) > 0)) {
+        this.ablehnen(r, x.e, 'kein_unterschied', 'it does not sound different from the current sound');
+        return false;
+      }
+      const w = wortFrei(wirkung(a.m.m, x.t.m.m).e, vergeben, this.worte.get(this.wortSchluessel(r, x.e)));
+      if (w === null) {
+        r.vorlaeufig.add(x.e.alt.id);   // a matter of this round's other places, not of the graph: the station is not marked skipped for it
+        this.ablehnen(r, x.e, 'wort_vergeben', 'its difference has no word that another place of the round does not carry already');
+        return false;
+      }
+      vergeben.add(w); wortVon.set(x.e, w);
+      return true;
+    });
     angebot = gemessen.map((x) => x.e);
     if (!angebot.length) { this.leer(r); return; }
     const un = baueUnion(r.a, angebot.map((e): KandidatRoh => ({ ok: true, p: e.p as Projekt, befehle: e.befehle })),
       (b) => (this.a.zugang.probe as NonNullable<typeof this.a.zugang.probe>)(b));
-    const unterschied = this.a.unterschied ?? ((x: Messung, y: Messung) => hoerDiff(x, y).d);
     const behalten: { e: Eintrag; t: Teil; modell: Projekt }[] = [];
     gemessen.forEach((x, i) => {
       const abl = un.ablehnungen[i];
@@ -482,9 +502,10 @@ export class KlangStation {
     r.aktivModell = un.modelle[0] as Projekt;
     const leiser = (pegel: number): string => { const n = leiserRestDb(pegel, faderDb(r.a)); return n > 0 ? ` · ${n} dB quieter` : ''; };
     r.plaetze = [platzA(a.m.m), ...behalten.map((x, i) => {
-      const w = wirkung(a.m.m, x.t.m.m), pegel = Math.round((x.t.m.m.pegel - a.m.m.pegel) * 10) / 10;
-      return { ...platzA(x.t.m.m), platz: PLAETZE[i + 1], wort: w.wort, staerke: x.t.still ? 0 : unterschied(a.m, x.t.m), pegel_db: pegel === 0 ? 0 : pegel,
-        ausgleich_db: ausgleichDb(pegel, faderDb(r.a)), text: `${x.e.alt.text} · ${w.wort}${leiser(pegel)}`, alternative: x.e.alt.id };
+      const wort = wortVon.get(x.e) as string, pegel = Math.round((x.t.m.m.pegel - a.m.m.pegel) * 10) / 10;
+      this.worte.set(this.wortSchluessel(r, x.e), wort);
+      return { ...platzA(x.t.m.m), platz: PLAETZE[i + 1], wort, staerke: x.t.still ? 0 : unterschied(a.m, x.t.m), pegel_db: pegel === 0 ? 0 : pegel,
+        ausgleich_db: ausgleichDb(pegel, faderDb(r.a)), text: `${x.e.alt.text} · ${wort}${leiser(pegel)}`, alternative: x.e.alt.id };
     })];
     // the places stand only when the union is in the core (a failure ends the round with nicht_geladen)
     if (!(await this.laden(r))) return;

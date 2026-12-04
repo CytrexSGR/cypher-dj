@@ -102,6 +102,9 @@ static_assert(k_schuss.typen.size() - 1 == k_schuss.felder);
 // §4.3 /k/hand/frei ,hss
 inline constexpr Adresse k_hand_frei{"/k/hand/frei", ",hss", Richtung::an_kern, false, 3};
 static_assert(k_hand_frei.typen.size() - 1 == k_hand_frei.felder);
+// §4.3 /k/hand/stellung ,hssf
+inline constexpr Adresse k_hand_stellung{"/k/hand/stellung", ",hssf", Richtung::an_kern, false, 4};
+static_assert(k_hand_stellung.typen.size() - 1 == k_hand_stellung.felder);
 // §4.7 /k/ki/stopp ,hs
 inline constexpr Adresse k_ki_stopp{"/k/ki/stopp", ",hs", Richtung::an_kern, false, 2};
 static_assert(k_ki_stopp.typen.size() - 1 == k_ki_stopp.felder);
@@ -415,7 +418,7 @@ static_assert(test_hand.typen.size() - 1 == test_hand.felder);
 inline constexpr Adresse test_klick{"/test/klick", ",hssi", Richtung::an_kern, true, 4};
 static_assert(test_klick.typen.size() - 1 == test_klick.felder);
 
-inline constexpr std::array<Adresse, 131> alle{
+inline constexpr std::array<Adresse, 132> alle{
     k_hallo,
     k_tschuess,
     k_willkommen,
@@ -443,6 +446,7 @@ inline constexpr std::array<Adresse, 131> alle{
     k_hoerschein_weg,
     k_schuss,
     k_hand_frei,
+    k_hand_stellung,
     k_ki_stopp,
     k_ki_frei,
     k_ki_spur,
@@ -585,6 +589,7 @@ namespace k_hoerschein { enum : std::size_t { id = 0, quelle = 1, hs_id = 2, kan
 namespace k_hoerschein_weg { enum : std::size_t { id = 0, quelle = 1, hs_id = 2 }; }
 namespace k_schuss { enum : std::size_t { id = 0, quelle = 1, ab_beat = 2, material_id = 3, fassung = 4, schuss_nr = 5, pad = 6, pegel_db = 7, politik = 8 }; }
 namespace k_hand_frei { enum : std::size_t { id = 0, quelle = 1, pfade = 2 }; }
+namespace k_hand_stellung { enum : std::size_t { id = 0, quelle = 1, pfad = 2, wert = 3 }; }
 namespace k_ki_stopp { enum : std::size_t { id = 0, quelle = 1 }; }
 namespace k_ki_frei { enum : std::size_t { id = 0, quelle = 1 }; }
 namespace k_ki_spur { enum : std::size_t { id = 0, quelle = 1, kanaele = 2 }; }
@@ -717,6 +722,7 @@ namespace k_deck_raster { inline constexpr double deck_min = 1; inline constexpr
 namespace k_deck_slip { inline constexpr double deck_min = 1; inline constexpr double deck_max = 4; }
 namespace k_deck_basis_tausch { inline constexpr double deck_min = 1; inline constexpr double deck_max = 4; inline constexpr double fassung_min = 1; }
 namespace k_schuss { inline constexpr double fassung_min = 1; inline constexpr double pad_min = 1; inline constexpr double pad_max = 2; }
+namespace k_hand_stellung { inline constexpr double wert_min = 0; inline constexpr double wert_max = 1; }
 namespace k_ki_stufe { inline constexpr double stufe_min = 0; inline constexpr double stufe_max = 3; }
 namespace k_lernen { inline constexpr double an_min = 0; inline constexpr double an_max = 1; }
 namespace k_live_tasten { inline constexpr double strom_min = 0; inline constexpr double strom_max = 10; }

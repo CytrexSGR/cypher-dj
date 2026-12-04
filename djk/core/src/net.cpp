@@ -479,6 +479,19 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
       return;
     }
     einreihen(b);
+  } else if (a->pfad == v::k_hand_stellung.pfad) {  // §4.3 /k/hand/stellung: the position a bridge gave a device control (value feedback)
+    namespace f = v::feld::k_hand_stellung;
+    Befehl b{};
+    b.art = Befehl::HAND_STELLUNG;
+    b.id = m.werte[f::id].h;
+    kopiere(b.quelle, m.werte[f::quelle].s, sizeof b.quelle);
+    kopiere(b.pfad, m.werte[f::pfad].s, sizeof b.pfad);
+    b.wert = m.werte[f::wert].f;
+    if (!quelle_bekannt(b.quelle) || !(b.wert >= 0.0f && b.wert <= 1.0f)) {
+      quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
+      return;
+    }
+    einreihen(b);
   } else if (a->pfad == v::k_abbruch.pfad) {  // §4.3 /k/abbruch; die Liste der Teile liest der Callback
     namespace f = v::feld::k_abbruch;
     Befehl b{};

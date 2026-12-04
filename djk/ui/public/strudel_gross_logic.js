@@ -27,6 +27,9 @@ export function editorZustand({ serverText, schmutzig, fehler }) {
   return t !== '' && t !== 'silence' ? 'PLAYING' : 'SILENT';
 }
 
+// Tick of the top bar text (ms): short against a beat (about 470 ms at 128 bpm) so the bar named never lags the running beat noticeably.
+export const KOPF_MS = 50;
+
 // The bar a PLAY lands on (the stream process rule: now + 0.25 beat, up to the next bar line): bar number and beats until then.
 export function naechsterTakt(beat, proTakt) {
   const ab = Math.ceil((beat + 0.25) / proTakt) * proTakt;

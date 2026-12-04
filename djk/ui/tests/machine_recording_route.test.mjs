@@ -423,3 +423,46 @@ test('an off after a focus change closes the note in the take that holds it', as
   assert.equal(n.length, 1);
   assert.ok(n[0].laenge < 0.5, `closed at the off, not at the flush (length ${n[0].laenge})`);
 });
+
+// acceptance run 2026-12-04 (B6): REPL switched on during a running take showed REPL and replaced nothing, because replace cleared only at the first flush of a slot
+const modusSetzen = (z, modus) => z.bereich.aufnahme({ platz: 1, spur: 1, an: true, modus }, 'andreas');
+
+test('switching overdub -> replace during a take: the next flush of the slot clears the cell once', async (t) => {
+  const z = await aufbau(t);
+  await z.bereit('overdub');
+  await z.an(9.0, 40); z.uhr(11.0); await z.ruhe();
+  assert.deepEqual(z.noten().map((n) => n.ton).sort(), [36, 40], 'overdub keeps the kick');
+  assert.equal((await modusSetzen(z, 'ersetzen')).code, 200);
+  await z.an(14.0, 41); z.uhr(15.0); await z.ruhe();
+  assert.deepEqual(z.noten().map((n) => n.ton), [41], 'the cell was cleared by this flush');
+  await z.an(17.5, 42); z.uhr(19.0); await z.ruhe();
+  assert.deepEqual(z.noten().map((n) => n.ton).sort(), [41, 42], 'cleared once only: the next flush adds');
+});
+
+test('switching replace -> overdub during a take just stops clearing', async (t) => {
+  const z = await aufbau(t);
+  await z.bereit('ersetzen');
+  await z.an(9.0, 40); z.uhr(11.0); await z.ruhe();
+  assert.deepEqual(z.noten().map((n) => n.ton), [40]);
+  assert.equal((await modusSetzen(z, 'overdub')).code, 200);
+  await z.an(14.0, 41); z.uhr(15.0); await z.ruhe();
+  assert.deepEqual(z.noten().map((n) => n.ton).sort(), [40, 41]);
+  assert.equal((await modusSetzen(z, 'ersetzen')).code, 200);   // and back: clears again once
+  await z.an(17.5, 42); z.uhr(19.0); await z.ruhe();
+  assert.deepEqual(z.noten().map((n) => n.ton), [42]);
+});
+
+test('UNDO PASS goes pass by pass across a mode change', async (t) => {
+  const z = await aufbau(t);
+  await z.bereit('overdub');
+  await z.an(9.0, 40); z.uhr(11.0); await z.ruhe();                                   // pass 1 (overdub): [36, 40]
+  await modusSetzen(z, 'ersetzen');
+  await z.an(13.0, 41); z.uhr(15.0); await z.ruhe();                                  // pass 2 (replace): [41]
+  assert.deepEqual(z.noten().map((n) => n.ton), [41]);
+  const zurueck = () => z.bereich.aufnahmeZurueck({ platz: 1, spur: 1 }, 'andreas');
+  assert.equal((await zurueck()).code, 200);
+  assert.deepEqual(z.noten().map((n) => n.ton).sort(), [36, 40], 'pass 2 undone: the cleared notes are back');
+  assert.equal((await zurueck()).code, 200);
+  assert.deepEqual(z.noten().map((n) => n.ton), [36], 'pass 1 undone');
+  assert.equal((await zurueck()).code, 409, 'nothing more to undo');
+});

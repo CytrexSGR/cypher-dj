@@ -15,7 +15,7 @@
 // KEYS line under the device list: "KEYS -> <track or channel>" with a switch (POST /controller/fokus/tasten {an}); the field `tasten` of GET /controller/fokus says where
 // the MIDI keys go. An older page server without the field shows no line.
 // A page server that does not know the routes (404) leaves the switch disabled with a short text and shows no preset buttons; the rest works as before.
-import { CONTAINER, STROEME, containerName, stromKanal, stromName } from './kanaele.js';
+import { CONTAINER, STROEME, stromKanal } from './kanaele.js';
 import { makroBereich, makroKacheln, fokussiereMakro } from './register_macro.js';
 import { stufenSpeicherAngebot, stufenVorn } from './register_stufe.js';
 const FEHLER_TEXT = { json: 'does not parse', form: 'not a mapping file (version 1 with eintraege)' };
@@ -26,24 +26,9 @@ const WEG_TEXT = { pult: 'desk bridge', lernen: 'learn input', offen: 'not bound
 const TYP_TEXT = { cc: 'CC', note: 'Note' };
 const ART_TEXT = { absolut: 'knob', relativ: 'encoder', taste: 'button', beruehrung: 'touch', umschalten: 'toggle' };
 
-/** The module of the studio a target belongs to, by its path: {id, name}. */
-export function modulVon(ziel) {
-  const t = String(ziel).split('/'), n = t[1];
-  const letter = containerName(`${t[0]}/${n}`);   // a container strip (deck/1, deck/2, pad/1, pad/2) is named by its place letter
-  if (letter) return { id: `${t[0]}/${n}`, name: `Container ${letter}` };
-  if (t[0] === 'erz') return { id: stromKanal(n), name: stromName(Number(n)) === `S${n}` ? `Stream ${n}` : { 1: 'Drums', 2: 'Bass', 3: 'Melody' }[n] };
-  if (t[0] === 'fx') return { id: `fx/${n}`, name: n === '3' ? 'FX3 Remix' : `FX${n}` };
-  if (t[0] === 'spur') return { id: `spur/${n}`, name: `Track ${n}` };
-  if (t[0] === 'rack') return { id: `rack/${n}`, name: `Rack ${n}` };   // a rack macro row rack/<slot>/m1..m4
-  if (t[0] === 'steuermakro') return { id: 'steuermakro', name: 'Controller macros' };
-  if (t[0] === 'grp') return { id: `grp/${n}`, name: `Group ${n}` };
-  if (t[0] === 'ret') return { id: `ret/${n}`, name: `Return ${n}` };
-  if (t[0] === 'bus') return { id: `bus/${n}`, name: `Bus ${n}` };
-  if (t[0] === 'modul' && n) return { id: `modul/${n}`, name: `Module ${n}` };
-  if (t[0] === 'seite' || t[0] === '<kanal>') return { id: 'graph', name: 'Graph knobs (Maschine)' };
-  const fest = { color: 'Color FX', duck: 'Ducking', xfader: 'Crossfader', master: 'Master', ansicht: 'S8 screens', cue: 'Cue', keylock: 'Keylock', ins: 'Inserts', pm: 'Project master', spektrum: 'Spectrum' }[t[0]];
-  return { id: t[0], name: fest ?? t[0] };
-}
+export { spurSlotNamen, setzeSpurNamen, modulVon } from './register_module.js';
+import { setzeSpurNamen, modulVon } from './register_module.js';
+
 // Which modules a view of the page shows (the module ids of modulVon; a trailing "/" is a prefix).
 export const SICHTEN = [
   { id: 'dj', name: 'DJ', module: [...CONTAINER.map((c) => c.pfad), 'fx/', 'color', 'duck', 'xfader', 'master', 'ansicht'] },
@@ -755,6 +740,18 @@ export function registerFokus(f) {
   const id = f.fokus?.spur_id;
   if (id && !spurNamen.has(id)) holeFolgen().then(() => zeichne(true)); else zeichne(true);
 }
+let projektLauf = 0;
+/** The project changed (stream event `proj` with a revision: opened, any write such as a track rename): read the track names again and redraw, so a
+ *  target never keeps the name of a track that was renamed or of the project that was closed. A late answer of an older read is dropped. */
+export async function registerProjekt(f) {
+  if (!f || typeof f !== 'object' || !('rev' in f || 'slug' in f)) return;   // `proj` also carries the content analysis ({inhalt}): no project change
+  const lauf = ++projektLauf;
+  const p = (await holeJson('/proj/aktuell'))?.projekt ?? null;
+  if (lauf !== projektLauf) return;
+  setzeSpurNamen(p);
+  spurNamen = new Map((p?.spuren ?? []).filter((x) => x?.id && x.name).map((x) => [x.id, x.name]));
+  if (wurzelEl && !wurzelEl.hidden && stand) zeichne(true);
+}
 async function holeGeraete() {
   await holeFolgen();
   geraeteStand = (await holeJson('/geraete')) ?? geraeteStand;
@@ -765,6 +762,7 @@ async function holeRegister() {
   version++;
   stand = (await holeJson('/register')) ?? stand;
   const z = await holeJson('/register/ziele?prefix=');   // every learnable target, with the graph knob names
+  setzeSpurNamen((await holeJson('/proj/aktuell'))?.projekt);   // the track that owns a core slot, so a target reads by the track's name
   if (Array.isArray(z?.ziele)) { zieleAlle = z.ziele; knopfNamen = new Map(z.ziele.filter((x) => x.name).map((x) => [x.pfad, x.name])); }
 }
 const folgenOpt = () => ({ kanalName: extra.kanalName, spurName: (id) => spurNamen.get(id) ?? null, presets: presetListe ?? [] });

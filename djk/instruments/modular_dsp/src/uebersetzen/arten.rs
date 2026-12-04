@@ -33,7 +33,7 @@ pub const ARTEN: &[ArtDef] = &[
     ArtDef { art: "adsr", ein: &["gate", "trig", "a", "d", "s", "r"], aus: &["aus"], werte: &["a", "d", "s", "r"], frei: &[] },
     ArtDef { art: "mul", ein: &["a", "b"], aus: &["aus"], werte: &[], frei: &[] },
     ArtDef { art: "add", ein: &["a", "b", "c", "d"], aus: &["aus"], werte: &[], frei: &[] },
-    ArtDef { art: "leitung", ein: &["x", "zeit", "hz"], aus: &["aus"], werte: &[], frei: &[("zeit", 10.0), ("hz", 0.0), ("max", 1000.0)] },
+    ArtDef { art: "leitung", ein: &["x", "zeit", "hz"], aus: &["aus"], werte: &[], frei: &[("zeit", 10.0), ("hz", 0.0), ("max", 1000.0), ("glatt", 0.0)] },
     ArtDef { art: "chorus", ein: &["x", "mix"], aus: &["l", "r"], werte: &[], frei: &[("modus", 1.0), ("mix", 1.0)] },
     ArtDef { art: "hall", ein: &["x", "l", "r", "mix"], aus: &["l", "r"], werte: &[],
              frei: &[("mix", 0.3), ("decay", 2.0), ("groesse", 60.0), ("pre", 10.0), ("frueh", 0.5), ("breite", 1.0), ("tief", 1.2), ("hoch", 0.6), ("rahmen", 2.0)] },
@@ -237,9 +237,9 @@ pub const ARTEN: &[ArtDef] = &[
                                  ("gain_max", 12.0), ("key", 0.0)] },
     // appended after takt: spring reverb tank (feder.rs), a stereo sum point. `federn` (1..3, rounded), `decay` (s, RT60 of the 1.5 kHz band),
     // `spannung` (0..1, transit 25..65 ms), `mix` (0..1) and `hoch` (Hz, low-pass corner) are inputs read from voice 0; `tief` (Hz, high-pass
-    // corner) and `chirp` (0.3..0.8, dispersion coefficient) are values. Zero latency.
+    // corner), `chirp` (0.3..0.8, dispersion coefficient) and `nass` (0..8, linear make-up gain of the wet path, default 1) are values. Zero latency.
     ArtDef { art: "feder", ein: &["x", "l", "r", "federn", "decay", "spannung", "mix", "hoch"], aus: &["l", "r"], werte: &[],
-             frei: &[("federn", 2.0), ("decay", 2.0), ("spannung", 0.5), ("hoch", 5000.0), ("tief", 150.0), ("mix", 0.3), ("chirp", 0.6)] },
+             frei: &[("federn", 2.0), ("decay", 2.0), ("spannung", 0.5), ("hoch", 5000.0), ("tief", 150.0), ("mix", 0.3), ("chirp", 0.6), ("nass", 1.0)] },
     // appended after the bkknoten nodes: Phoenix, partials and shaped noise from a PHXP file (phoenix.rs), triggered voices. `dateien` (named field,
     // 1..=8 files under the sample root) are the sounds; `klang` / `klang_b` index them and are latched at the note-on, `grund` 0 takes `f0_ref`
     // of the file. `morph` and `spreiz` are read and ignored until slice 2. `l` and `r` carry the same mono value.

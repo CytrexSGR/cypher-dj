@@ -14,7 +14,7 @@ import { GRUND_TEXT, eintragVon, zeigeDeck, zeigePegel, zeigeSchlag } from './de
 import { fxRoutingVomKern, fxVomKern, fxZuweisungVomKern, setzeFxLaengen } from './beat_fx_view.js';
 import { bkMarkeSpaeter, holeBkSpaeter, setzeGraphenGeladen } from './graphs_view.js';
 import { lernEreignis, zeigeSendKnobs } from './learn_view.js';
-import { registerHand, registerFokus } from './register_view.js';
+import { registerHand, registerFokus, registerProjekt } from './register_view.js';
 import { fokus } from './controller_fokus.js';
 import { geraetFensterEreignis } from './device_window.js';
 import { zielFensterEreignis } from './target_window.js';
@@ -105,7 +105,7 @@ export function strom() {
       case 'controller_fokus': fokus.vomServer(f); registerFokus(f); zeigeCtlMarke(f); break;
       case 'pult': zeigeApcBank(f); break;   // the APC20 bank in PRODUCTION (areas/controller/pult_production.ts)   // the synth in front or what a controller place applied changed (page server, body of GET /controller/fokus)
       case '/e/hand': registerHand(String(f.pfad ?? '')); break;   // a controller moved a control: the Controllers window marks its row
-      case 'proj': holeBkSpaeter(); liveEreignis(a, f); holeLage(); break;   // S17: the project changed or was opened; live modules task 4: the panel follows
+      case 'proj': registerProjekt(f); holeBkSpaeter(); liveEreignis(a, f); holeLage(); break;   // S17: the project changed or was opened; live modules task 4: the panel follows
       case 'modul': liveEreignis(a, f); break;   // live modules task 4: slot state of the module export (separation)
       case 'session': liveEreignis(a, f); break;   // loop deck pop-up: the state of one column changed ({spur_id, lauf})
       case 'maschine': liveEreignis(a, f); break;   // machine write ({platz, rev}): read the project when its revision differs

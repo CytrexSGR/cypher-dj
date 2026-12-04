@@ -3,6 +3,52 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-04, evening, thirty-seventh update (source only, no new package)
+
+Fixes for the faults the thirty-sixth update named as open, and for what a run against a running instance found.
+Everything here is measured or tested; nothing of it was heard, and no real controller was attached.
+
+**Sound**
+- Five effect knobs no longer click when turned while sound runs: Harmonizer Delay and Window, MultiTap Length
+  and Taps, Micropitch Window. Delay times and the pitch window now glide; MultiTap tap levels fade over 150 ms
+  instead of 10 ms, so an automated MultiTap sounds different from before.
+- The spring tank is 8.3 dB louder on its wet path, so its default Mix sits at about -10 dB wet against dry like
+  the other reverbs. A project that already uses it gets the louder wet signal.
+- Sylphe: the default volume is doubled and each source has its own level trim, so the three sources sit within
+  3 dB of each other at the default settings (the switch jumped by up to 20 dB). Factory presets keep their
+  level; a sound you saved yourself with the vowel or noise source is quieter now.
+- Hydra: the preset Sub FM Techno stays under full scale with eight notes, and fixed-frequency FM operators get
+  a start phase per voice, so voices no longer add up in phase.
+- The dub chord path of FIND SOUND offers only alternatives that differ by measurement, and its 264 ms echo no
+  longer builds up over the others.
+- Kennlinie is unchanged: its output never exceeds the input peak plus the Gain limit knob (12 dB at most), and a
+  test pins that now.
+
+**Controllers**
+- Launch Control 3 with value feedback: after the bridge sent a value to the device, the next detent continues
+  from the true value instead of jumping (jumps of up to 0.15 of the range were measured before).
+- The device display shows the parameter name alone for graph knobs (the graph name used up 11 of 18 characters),
+  with a short owner in front of strip, rack and insert rows; box names in the overlay have a separator.
+- The Controllers window names a target of a project track by the track's name and number in the project, not by
+  the core slot.
+
+**Live**
+- Large Strudel view: the bar the top bar announces is the bar a click lands on at that moment, also in the last
+  quarter beat before a bar line.
+- A refused Strudel pattern gets one sentence for an unclosed quotation mark, an unbalanced bracket or a
+  mini-notation error, with the line.
+- Groove machine take: switching from overdub to replace while a take runs now replaces, from the next pass of
+  each track on.
+
+**Production**
+- FIND SOUND station rounds do not offer a place that equals place A, and the words of the places no longer
+  repeat or change between rounds.
+- The GRAPH view shows a sentence instead of a code when a module is open, its node kinds are English, and edges
+  go around foreign nodes.
+- Export in real time (a project with a plugin stage) reports whether the file goes over the ceiling from the
+  measured peak, gives no limiter figure it cannot know, and waits up to 20 s for a starting plugin host instead
+  of refusing.
+
 ## 2026-12-04, thirty-sixth update (source only, no new package)
 
 Two days of work, grouped by what you notice. Several parts are built and measured but nobody has heard them yet;

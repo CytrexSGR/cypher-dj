@@ -94,6 +94,8 @@ export interface AusgabeOptionen {
   erlaubt?: () => Wurzel[];       // export to a chosen folder: the folders `ordner` may name (Vorgabe erlaubteWurzeln(): home and the mounts)
   renderParallel?: number;        // loudness: renders in flight at once (Vorgabe 2; BEHALTE 5: previous loaded + loaded + export + 2)
   streifenVoll?: boolean;         // C5-1: true = every per-strip loudness render carries the whole project (the old way; test hook and emergency switch)
+  hostWarteMs?: number;           // 2026-12-04: a host stage that is still starting is waited for this long before a real-time export refuses (Vorgabe 20000)
+  limiterDbtp?: () => number;     // 2026-12-04: the limiter ceiling in dBTP for ueber_decke of a real-time export (Vorgabe: kern.toml limiter_dbtp, else -1.0)
   gesundMs?: number;              // plan 1.11 T13: every host healthy this long before a real-time export starts (Vorgabe 1100: the core's 1 s hold-off)
 }
 

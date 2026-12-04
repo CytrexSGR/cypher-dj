@@ -11,7 +11,7 @@ import { stromName } from './kanaele.js';
 import { menueOffen } from './production/context_menu.js';
 import { beiGrossOffen, meldeGross } from './gross_einer.js';
 import { grossLesen, grossSchreiben, grossGilt, grossEscape, editorZustand, landung, gelandet, uhrText, jetztText, playTaste,
-  gruppenAuswahl, gruppenText, gruppenFehler } from './strudel_gross_logic.js';
+  gruppenAuswahl, gruppenText, gruppenFehler, KOPF_MS } from './strudel_gross_logic.js';
 
 const ANDERE_ANSICHT = ['produktion', 'werkbank', 'tracker', 'graph', 'geraeteseite'];
 let offen = false;         // the stored choice
@@ -83,6 +83,7 @@ export function bindeStrudelGross() {
   lies();
   baueGruppe();
   $('[data-strudel-gross]', knoten())?.addEventListener('click', () => setze(!gross));
+  setInterval(zeigeGrossKopf, KOPF_MS);
   window.addEventListener('keydown', taste, true);   // first on the window: the Escape of the page and of a later menu come after
   beiGrossOffen('strudel', () => { if (gross || offen) setze(false); });
 }
@@ -90,15 +91,26 @@ export function bindeStrudelGross() {
 /** After the layout was applied: the large view follows it (a place that is no Strudel place or is hidden is never large). */
 export function ordneStrudelGross(typen) { layoutJetzt = typen; wende(); }
 
+/** The top bar alone (clock and "a PLAY now lands at bar n"): a running beat read now, so the bar named is the bar a click lands on at this moment.
+ *  It has its own tick (KOPF_MS): the 250 ms follow-up is more than half a beat at 128 bpm, long enough to name a bar one too early. */
+export function zeigeGrossKopf() {
+  if (!gross) return;
+  const k = knoten(), proTakt = proTaktJetzt();
+  const beat = uhrKopf.laeuft ? uhrKopf.beat(performance.now()) : null;
+  const uhr = $('.sg-uhr', k), jetzt = $('.sg-jetzt', k);
+  const u = uhrText({ beat, proTakt }), j = jetztText({ beat, proTakt });
+  if (uhr.textContent !== u) uhr.textContent = u;
+  uhr.hidden = beat === null;
+  if (jetzt.textContent !== j) jetzt.textContent = j;
+}
+
 /** The texts of the large view (the 250 ms follow-up): top bar clock and landing, state word, level slot and landing line per column. */
 export function zeigeGrossJetzt() {
   if (!gross) return;
   spielText();
   const k = knoten(), proTakt = proTaktJetzt(), jetzt = Date.now();
   const beat = uhrKopf.laeuft ? uhrKopf.beat(performance.now()) : null;   // a stopped transport has no bar to land on
-  const uhr = $('.sg-uhr', k);
-  uhr.textContent = uhrText({ beat, proTakt }); uhr.hidden = beat === null;
-  $('.sg-jetzt', k).textContent = jetztText({ beat, proTakt });
+  zeigeGrossKopf();
   zeigeGruppe(beat, proTakt);
   for (const z of $$('.instanz', k)) {
     const i = instanzen.get(Number(z.dataset.strom));

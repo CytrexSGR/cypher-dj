@@ -15,6 +15,7 @@ import { Mediathek } from '../../media_library.ts';
 import { stromVonZiel } from '../../track.ts';
 import { ALLE_STROEME } from '../../../contract/streams.ts';
 import { strudelZeitlimitMs } from '../../server_kopf.ts';
+import { musterSatz } from './pattern_satz.ts';
 import { Oberflaeche } from '../../server.ts';
 
 export function strudel(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse, intern: { versatz?: number; abBeat?: number } = {}): Promise<void> {
@@ -64,7 +65,7 @@ export async function strudelEins(this: Oberflaeche, d: Record<string, unknown>,
   if (r.code === 4 && von === 'cypher') return this.json(a, 409, { fehler: 'auto_aus', text: 'AUTO is off: Andreas holds the pattern' });
   if (r.code === 2) {
     const zeile = r.fehler.split('\n').find((z) => z.startsWith('djk-muster: ')) ?? r.fehler;
-    return this.json(a, 400, { fehler: zeile.replace(/^djk-muster: /, '').trim() || 'Line 1: unknown error' });
+    return this.json(a, 400, { fehler: musterSatz(d.text, zeile.replace(/^djk-muster: /, '').trim() || 'Line 1: unknown error') });
   }
   if (r.code !== 0) {   // Review F3: die Fehlerzeile, nicht die letzte Zeile (das ist „Node.js v22…“)
     const zeilen = r.fehler.split('\n').map((z) => z.trim()).filter((z) => z && !/^Node\.js v/.test(z));

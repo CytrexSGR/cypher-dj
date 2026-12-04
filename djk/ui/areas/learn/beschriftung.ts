@@ -24,6 +24,16 @@ const kollidiertMitStreifen = (label: string): boolean => STREIFEN_LABEL.has(lab
 /** The label of an effect row as shown: on a group, return or master strip an effect knob that is called like one of the strip's own rows carries the effect's name
  *  ("Echo Level" next to the strip's "Level"), so no two rows of one focus read the same. */
 const insertAnzeige = (iz: { label: string; effekt: string; streifen: boolean }): string => (iz.streifen && kollidiertMitStreifen(iz.label) ? `${iz.effekt} ${iz.label}` : iz.label);
+/** The short owner of a strip, track or rack on a controller display: "Master", "G<nr>" (group), "R<nr>" (return), "T<nr>" (track). Empty if the strip has no number. */
+function kurzBesitzer(projekt: { gruppen?: { id: string; nr: number }[]; returns?: { id: string; nr: number }[] }, strangId: string, strang: { nr?: number }): string {
+  if (strangId === 'master') return 'Master';
+  const g = (projekt.gruppen ?? []).find((x) => x.id === strangId);
+  if (g) return `G${g.nr}`;
+  const r = (projekt.returns ?? []).find((x) => x.id === strangId);
+  if (r) return `R${r.nr}`;
+  return typeof strang.nr === 'number' ? `T${strang.nr}` : '';
+}
+const mitBesitzer = (kurz: string, text: string): string => (kurz ? `${kurz} ${text}` : text);
 const SPUR_KNOPF = /^spur\/([1-9][0-9]*)\/bk\/(\d+)$/;
 
 /** The Baukasten track of the open project that sits on `slot` (1 = the lowest track number among the tracks with the device bk), or null. */
@@ -36,7 +46,7 @@ export function spurVonSlot(ctx: Pick<BereichKontext, 'projekt'>, slot: number):
 /** The strip, macro name and stored value of a rack macro row rack/<k>/m<n> in the open project, or null (no such path, no project, no strip on slot k). */
 export function rackMakroVon(
   ctx: Pick<BereichKontext, 'projekt'>, pfad: string,
-): { strangId: string; strang: string; nr: number; name: string; wert: number } | null {
+): { strangId: string; strang: string; kurz: string; nr: number; name: string; wert: number } | null {
   const m = RACK_MAKRO.exec(pfad);
   if (!m) return null;
   let projekt = null;
@@ -46,7 +56,7 @@ export function rackMakroVon(
   if (!x) return null;
   const nr = Number(m[2]);
   const strang = x.strangId === 'master' ? 'Master' : (x.strang as { name?: string }).name ?? '';
-  return { strangId: x.strangId, strang, nr, name: x.rack.namen[nr - 1] || `Macro ${nr}`, wert: x.rack.werte[nr - 1] };
+  return { strangId: x.strangId, strang, kurz: kurzBesitzer(projekt, x.strangId, x.strang as { nr?: number }), nr, name: x.rack.namen[nr - 1] || `Macro ${nr}`, wert: x.rack.werte[nr - 1] };
 }
 
 const graphKnopf = (graph: string, nr: string): string | null => (graph ? findeGraph(graph)?.regler_namen?.[nr] : undefined) || null;
@@ -113,6 +123,22 @@ export function beschriftung(ctx: Kontext, pfad: string): string {
   return n && m ? `${m[1]} ${n}` : pfad;
 }
 
+/** What a controller display shows for a learned target (it holds 18 characters): a knob of a graph by its parameter name alone ("Cutoff", the graph name
+ *  would eat most of the 18); every other row keeps a short owner first ("G1 Level", "R2 Level", "Master Level", "T5 Cutoff"), so rows of different
+ *  strips, tracks or racks do not read the same. null where the target has no such name (the path stays the text). */
+export function anzeigeName(ctx: Kontext, pfad: string): string | null {
+  if (blendName(pfad)) return null;
+  const sz = streifenZeileVon(ctx, pfad);
+  if (sz) return mitBesitzer(sz.kurz, sz.label);
+  const r = rackMakroVon(ctx, pfad);
+  if (r) return mitBesitzer(r.kurz, r.name);
+  const iz = insertZeileVon(ctx, pfad);
+  if (iz) return mitBesitzer(iz.kurz, insertAnzeige(iz));
+  const s = spurKnopf(ctx, pfad);
+  if (s) return s.knopf;
+  return /^(.+)\/bk\/\d+$/.test(pfad) && !SPUR_KNOPF.test(pfad) ? knopfName(ctx, pfad) : null;
+}
+
 type ParamTabelle = { name: string; label: string; vorgabe: number }[];
 
 /**
@@ -120,7 +146,7 @@ type ParamTabelle = { name: string; label: string; vorgabe: number }[];
  * project, no stage of that kind on that slot, no core row). A value the stage does not store yet is the parameter's default.
  */
 export function insertZeileVon(ctx: Pick<BereichKontext, 'projekt'>, pfad: string):
-  { strang: string; art: string; feld: string; label: string; effekt: string; streifen: boolean; wert: number; min: number; max: number } | null {
+  { strang: string; kurz: string; art: string; feld: string; label: string; effekt: string; streifen: boolean; wert: number; min: number; max: number } | null {
   const m = INS_ZEILE.exec(pfad);
   if (!m) return null;
   const info = reglerInfo(pfad);
@@ -146,14 +172,14 @@ export function insertZeileVon(ctx: Pick<BereichKontext, 'projekt'>, pfad: strin
   const wert = typeof roh === 'number' && Number.isFinite(roh) ? roh : vorgabe;
   const strang = x.strangId === 'master' ? 'Master' : (x.strang as { name?: string }).name ?? '';
   const streifen = x.strangId === 'master' || (projekt.gruppen ?? []).some((g) => g.id === x.strangId) || (projekt.returns ?? []).some((q) => q.id === x.strangId);
-  return { strang, art: m[1], feld, label, effekt: String(x.insert.graph ?? x.insert.art), streifen, wert, min: info.min, max: info.max };
+  return { strang, kurz: kurzBesitzer(projekt, x.strangId, x.strang as { nr?: number }), art: m[1], feld, label, effekt: String(x.insert.graph ?? x.insert.art), streifen, wert, min: info.min, max: info.max };
 }
 
 /**
  * The strip, label and stored value of a mixer strip row of the open project, or null (no such path, no project, no such strip): grp/<n>/fader and
  * grp/<n>/send/<r> (dB), ret/<n>/fader (dB), ret/<n>/hall/<field> (0..1), pm/fader (dB). `db` rows are the core's fader curve (`dbZuX` in value.ts).
  */
-export function streifenZeileVon(ctx: Pick<BereichKontext, 'projekt'>, pfad: string): { strang: string; label: string; wert: number; db: boolean } | null {
+export function streifenZeileVon(ctx: Pick<BereichKontext, 'projekt'>, pfad: string): { strang: string; kurz: string; label: string; wert: number; db: boolean } | null {
   const g = GRP_ZEILE.exec(pfad), r = RET_ZEILE.exec(pfad), master = pfad === 'pm/fader';
   if (!g && !r && !master) return null;
   let projekt = null;
@@ -164,18 +190,18 @@ export function streifenZeileVon(ctx: Pick<BereichKontext, 'projekt'>, pfad: str
     const ret = (projekt.returns ?? []).find((x) => x.nr === retNr);
     return ret ? zahl((sends ?? []).find((x) => x.id === ret.id)?.db, -200) : null;
   };
-  if (master) return { strang: 'Master', label: 'Level', wert: zahl(projekt.master?.fader_db, 0), db: true };
+  if (master) return { strang: 'Master', kurz: 'Master', label: 'Level', wert: zahl(projekt.master?.fader_db, 0), db: true };
   if (g) {
     const grp = (projekt.gruppen ?? []).find((x) => x.nr === Number(g[1]));
     if (!grp) return null;
-    if (g[2] === 'fader') return { strang: grp.name, label: 'Level', wert: zahl(grp.fader_db, 0), db: true };
+    if (g[2] === 'fader') return { strang: grp.name, kurz: `G${grp.nr}`, label: 'Level', wert: zahl(grp.fader_db, 0), db: true };
     const db = sendDb(grp.sends, Number(g[3]));
     const ret = (projekt.returns ?? []).find((x) => x.nr === Number(g[3]));
-    return db === null || !ret ? null : { strang: grp.name, label: `Send ${ret.name}`, wert: db, db: true };
+    return db === null || !ret ? null : { strang: grp.name, kurz: `G${grp.nr}`, label: `Send ${ret.name}`, wert: db, db: true };
   }
   const ret = (projekt.returns ?? []).find((x) => x.nr === Number(r![1]));
   if (!ret) return null;
-  if (r![2] === 'fader') return { strang: ret.name, label: 'Level', wert: zahl(ret.fader_db, 0), db: true };
+  if (r![2] === 'fader') return { strang: ret.name, kurz: `R${ret.nr}`, label: 'Level', wert: zahl(ret.fader_db, 0), db: true };
   const f = r![3] as keyof typeof ret.hall;
-  return { strang: ret.name, label: HALL_NAME[f], wert: zahl(ret.hall?.[f], reglerInfo(pfad)?.vorgabe ?? 0), db: false };
+  return { strang: ret.name, kurz: `R${ret.nr}`, label: HALL_NAME[f], wert: zahl(ret.hall?.[f], reglerInfo(pfad)?.vorgabe ?? 0), db: false };
 }

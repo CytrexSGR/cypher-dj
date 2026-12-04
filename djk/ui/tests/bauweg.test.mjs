@@ -54,6 +54,29 @@ test('knob values of the Dub path are 0..1 and match the graph ranges', () => {
   assert.equal(alt('echo', 'punkt').befehle[0].werte.k1, 0.2857);
 });
 
+test('the Dub path offers only alternatives that differ by measurement, at least two per station (hearing report E4, 2026-12-04)', () => {
+  // measured pairs that could not be told apart (fine spectrum under 3 dB, envelope under 1 dB, level under 1 dB): b10 and b8, bp and bp-reso,
+  // d30 / d80 / d150, hc1500 / lc400-hc2500 / lc800, wow and wow-drive. One of each pair is kept.
+  const ids = Object.fromEntries(weg().stationen.map((s) => [s.id, s.alternativen.map((a) => a.id)]));
+  assert.deepEqual(ids.bits, ['b10', 'b6']);
+  assert.deepEqual(ids.bandpass, ['bp', 'bp-450']);
+  assert.deepEqual(ids.chuff, ['d30', 'd150']);
+  assert.deepEqual(ids.echofilter, ['hc1500', 'lc800']);
+  assert.deepEqual(ids.band, ['wow', 'drive']);
+  for (const s of weg().stationen) {
+    if (s.id !== 'duck') assert.ok(s.alternativen.length >= 2, `${s.id} keeps at least two alternatives`);
+  }
+});
+
+test('echo alternative frei264 stays within 6 dB of its sisters: feedback 60 %, not the 85 % that ran up to +25 dB (hearing report E4)', () => {
+  const alt = weg().stationen.find((x) => x.id === 'echo').alternativen.find((x) => x.id === 'frei264');
+  assert.match(alt.text, /feedback 60 %/);
+  const fb = alt.befehle[0].werte.k3;                       // Feedback knob: 0..95 %, 45 % at 0.5 (linear on both halves)
+  const prozent = fb <= 0.5 ? fb * 0.9 : 0.45 + (fb - 0.5) * 1.0;
+  assert.ok(Math.abs(prozent - 0.6) < 0.005, `feedback ${prozent}`);
+  assert.ok(prozent <= 0.65, 'above about 70 % the saturated loop builds up (measured: 75 % +7 dB, 80 % +17 dB, 85 % +25 dB against the sisters)');
+});
+
 test('the commands of every alternative run through the project reducer', () => {
   let p = fuehreListeAus(neuesProjekt('T'), [{ befehl: 'spur_neu', art: 'audio' }, { befehl: 'spur_neu', art: 'audio' }]).projekt;
   const [spur, kick] = p.spuren.map((s) => s.id);

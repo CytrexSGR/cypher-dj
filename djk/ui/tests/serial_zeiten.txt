@@ -180,3 +180,4 @@
 0.0 sampler_render.test.mjs
 1.5 sampler_phoenix.test.mjs
 7.5 strudel_ereignisse_route.test.mjs
+14.0 pattern_satz_route.test.mjs

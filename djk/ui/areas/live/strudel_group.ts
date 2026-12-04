@@ -12,6 +12,7 @@ import { strudelZeitlimitMs } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
 import { autonomAn, leseMusterStand, leseVersatz } from '../../../generator/src/pattern_state.mjs';
 import { legeGruppeAb, stellWiederHer, GRUPPE_MUSTER } from '../../../generator/src/group_storage.mjs';
+import { musterSatz } from './pattern_satz.ts';
 import { beatJetzt, grenzeBeats, landeBeat, auswerten } from './strudel_group_bar.ts';
 
 const PRUEFEN = path.join(REPO, 'djk', 'generator', 'pattern_pruefen.mjs');
@@ -48,7 +49,9 @@ function pruefeAlle(this: Oberflaeche, liste: Eintrag[]): Promise<{ ms: Record<n
       if (zeitlimit) return fertig({ code: 400, j: { fehler: `Line 1: time limit of ${limit / 1000} s exceeded` } });
       if (code === 2) {
         const m = /^muster_pruefen: (\d+): (.*)$/m.exec(fehler);
-        return fertig({ code: 400, j: { fehler: (m?.[2] ?? fehler).trim() || 'Line 1: unknown error', ...(m ? { strom: Number(m[1]) } : {}) } });
+        const satz = (m?.[2] ?? fehler).trim() || 'Line 1: unknown error';
+        const eigener = m ? liste.find((e) => e.strom === Number(m[1]))?.text : undefined;
+        return fertig({ code: 400, j: { fehler: eigener === undefined ? satz : musterSatz(eigener, satz), ...(m ? { strom: Number(m[1]) } : {}) } });
       }
       let j: any = null;
       try { j = code === 0 ? JSON.parse(aus.trim().split('\n').pop() ?? '') : null; } catch { /* below */ }

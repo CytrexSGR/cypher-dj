@@ -11,6 +11,7 @@ import { brauchtFreeze } from '../../project/freeze.ts';
 import { reglerAusProjekt, rendere, schluesselPlan, schluesselReturns, type Abgriff, type RenderAntwort } from '../../project/render.ts';
 import { leseZiel, messeLautheit, type LautheitZiel } from '../../project/loudness.ts';
 import { STILLE_DB } from './loudness_kurve.ts';
+import { kernToml } from './config.ts';
 import { AbgabeFehler, abgabeName, abgabeTags, legeAb, leseAbgaben, wandle, type Abgabe } from '../../project/abgabe.ts';
 import { schreibeWavAusF32Stueckweise } from '../../project/recording.ts';
 import { schreibeSmf, bendGeklemmt, SMF_BEND_MAX } from '../../project/smf.ts';
@@ -218,8 +219,11 @@ async function exportiereEchtzeit(ag: Ausgabe, von: number, bis: number, gewaehl
     const wav = await schreibeWavAusF32Stueckweise(roh, ziel, !gewaehlt);
     ag.datei = ziel;
     const lautheit = await messeLautheit(ziel, ag.opt.ffmpeg, undefined, { abbruch: ag.zu.signal });
-    const antwort: ExportAntwort = { datei: ziel, frames: wav.frames, spitze_db: spitze, regler_quelle: 'kern', abgriff: 'produktion', ueber_decke: false,
-      limiter_db_max: 0, ...(hatDjSchluessel(p0) ? { dj_schluessel: true as const } : {}), echtzeit: true, dauer_s: dauerS, ...lautheit };
+    // the real-time path has no set limiter in it: the ceiling check is the offline rule on the measured peak,
+    // and the limiter reduction is not known
+    const antwort: ExportAntwort = { datei: ziel, frames: wav.frames, spitze_db: spitze, regler_quelle: 'kern', abgriff: 'produktion',
+      ueber_decke: spitze > (ag.opt.limiterDbtp ?? limiterDbtpVonKonfig)(),
+      ...(hatDjSchluessel(p0) ? { dj_schluessel: true as const } : {}), echtzeit: true, dauer_s: dauerS, ...lautheit };
     return antwort;
   } finally {
     if (sicht) await liveNeu(ag, sicht);
@@ -228,10 +232,31 @@ async function exportiereEchtzeit(ag: Ausgabe, von: number, bis: number, gewaehl
   }
 }
 
+// the limiter ceiling of the instance (kern.toml `limiter_dbtp`, the value the offline render compares the peak with); the core's default -1.0 without the line
+function limiterDbtpVonKonfig(): number {
+  try {
+    const m = /^[ \t]*limiter_dbtp[ \t]*=[ \t]*(-?[0-9.]+)[ \t]*(#.*)?$/m.exec(fs.readFileSync(kernToml(instanz()), 'utf8'));
+    if (m && Number.isFinite(Number(m[1]))) return Number(m[1]);
+  } catch { /* no file: the default */ }
+  return -1.0;
+}
+
+// a host stage that was just set is still `startet` (about 12 s on the acceptance run): wait for it,
+// at most `hostWarteMs` (20 s), and not past the stop of the server
+async function warteAufStartendeHosts(ag: Ausgabe, p: Projekt, ids: ReadonlySet<string>): Promise<void> {
+  const bis = Date.now() + (ag.opt.hostWarteMs ?? 20_000);
+  const startet = (): boolean => {
+    const lage = ag.zugang.hostLage?.() ?? [];
+    return alleInserts(p).some((x) => ids.has(x.insert.id) && lage.find((y) => y.insert_id === x.insert.id)?.status === 'startet');
+  };
+  while (startet() && Date.now() < bis && !ag.geschlossen && !ag.zu.signal.aborted) await new Promise((ok) => setTimeout(ok, 100));
+}
+
 // every host stage that is on must be `bereit` (host_fehlt names the strip), then every one of them must have been healthy for `gesundMs`
 async function pruefeHostBereit(ag: Ausgabe, p: Projekt, ids: ReadonlySet<string>): Promise<void> {
   const z = ag.zugang;
   const gesundMs = ag.opt.gesundMs ?? 1100;
+  await warteAufStartendeHosts(ag, p, ids);
   const pruefe = (): void => {
     const lage = z.hostLage?.() ?? [];
     for (const x of alleInserts(p)) {

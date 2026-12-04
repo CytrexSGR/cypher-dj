@@ -6,10 +6,14 @@
 //! same energy for 1, 8 or 64 taps. `breite` 1 sends the taps alternately hard left and hard right, 0 puts every tap in the centre
 //! (constant power balance of the two lines).
 //!
-//! Click free by construction: every tap time glides behind the `glatt` one-pole (so a moving `laenge`, `spread` or a changed tap
-//! count never jumps a read head), and every tap level slews at 10 ms per full scale, so changing `taps` fades taps in and out. A tap
-//! whose level and target are both 0 is skipped; its time snaps to the target when it wakes up. After a reset the first call starts
-//! every tap at its target (no ramp-in), so the first impulse is heard at full level.
+//! Click free by construction: every tap time glides behind two cascaded one-poles of `glatt` ms in total (so a moving `laenge`,
+//! `spread` or a changed tap count never jumps a read head, and the speed of a head changes smoothly, not in a step) and is
+//! limited to `GLEIT_MAX` samples per sample (a head never moves faster than a quarter of the playback speed, which bounds the pitch
+//! bend of the echoes and of the feedback loop), and every tap level slews at 150 ms per full scale, so changing `taps` fades taps
+//! in and out. A slower fade or a one-pole glide still leaves steps above -70 dBFS for a 4 s sweep of the Taps or Length knob (a
+//! linear 10 ms fade -46 dBFS, a one-pole glide at full speed -59 dBFS). A tap whose level and target are both 0 is skipped; its time
+//! snaps to the target when it wakes up. After a reset the first call starts every tap at its target (no ramp-in), so the first
+//! impulse is heard at full level.
 //!
 //! The feedback head reads both lines at `laenge` (where the last tap sits) at unity level and feeds `fb` of it back to the line
 //! inputs; `fb` is clamped to 0.95, and everything written to a line is clamped to +-4 with non-finite values as 0 and denormals
@@ -33,7 +37,9 @@ const GRENZE: f32 = 4.0;
 /// below this a written value is 0
 const NULL: f32 = 1e-30;
 /// time of the on/off ramp of a tap in seconds
-const RAMPE_S: f64 = 0.010;
+const RAMPE_S: f64 = 0.150;
+/// fastest move of a tap time or of the feedback head in samples per sample (0.25: the echoes bend by a quarter at most)
+const GLEIT_MAX: f64 = 0.25;
 
 pub struct Multitap {
     buf: [Vec<f32>; 2],
@@ -42,9 +48,10 @@ pub struct Multitap {
     je_ms: f64,
     max_samples: f64,
     k_glatt: f64,
-    /// level change per sample (a full scale in 10 ms)
+    /// level change per sample (a full scale in RAMPE_S, 150 ms)
     schritt: f32,
-    /// smoothed delay of each tap in samples
+    /// delay of each tap in samples: first glide stage and the final, speed limited one
+    zeit_a: [f64; TAPS_MAX],
     zeit: [f64; TAPS_MAX],
     /// current and target level of each tap
     pegel: [f32; TAPS_MAX],
@@ -57,7 +64,8 @@ pub struct Multitap {
     n_alt: usize,
     spread_alt: u32,
     taper_alt: u32,
-    /// smoothed delay of the feedback head
+    /// delay of the feedback head: first glide stage and the final one
+    fb_zeit_a: f64,
     fb_zeit: f64,
     erst: bool,
 }
@@ -85,6 +93,7 @@ impl Multitap {
             max_samples,
             k_glatt,
             schritt: (1.0 / (RAMPE_S * sr as f64)) as f32,
+            zeit_a: [0.0; TAPS_MAX],
             zeit: [0.0; TAPS_MAX],
             pegel: [0.0; TAPS_MAX],
             ziel: [0.0; TAPS_MAX],
@@ -93,9 +102,18 @@ impl Multitap {
             n_alt: 0,
             spread_alt: 0,
             taper_alt: 0,
+            fb_zeit_a: 0.0,
             fb_zeit: 0.0,
             erst: true,
         }
+    }
+
+    /// One step of the two-stage glide: `a` follows `ziel` (one-pole), `z` follows `a` (one-pole) at most `GLEIT_MAX` per sample
+    #[inline]
+    fn gleite(&self, a: &mut f64, z: &mut f64, ziel: f64) {
+        let k = (2.0 * self.k_glatt).min(1.0);
+        *a += k * (ziel - *a);
+        *z += (k * (*a - *z)).clamp(-GLEIT_MAX, GLEIT_MAX);
     }
 
     /// Recomputes tap positions and target levels for `n` taps (called only when `n`, `spread` or `taper` changed)
@@ -142,6 +160,7 @@ impl Multitap {
         let erst = self.erst;
         if erst {
             self.fb_zeit = laenge_s;
+            self.fb_zeit_a = laenge_s;
             self.pegel = self.ziel;
             self.erst = false;
         }
@@ -155,8 +174,11 @@ impl Multitap {
             // a fresh tap, or the very first sample, starts at its target; a running one glides
             if erst || self.pegel[k] == 0.0 {
                 self.zeit[k] = t;
+                self.zeit_a[k] = t;
             } else {
-                self.zeit[k] += self.k_glatt * (t - self.zeit[k]);
+                let (mut a, mut z) = (self.zeit_a[k], self.zeit[k]);
+                self.gleite(&mut a, &mut z, t);
+                (self.zeit_a[k], self.zeit[k]) = (a, z);
             }
             let d = ziel - self.pegel[k];
             self.pegel[k] = if d.abs() <= self.schritt { ziel } else { self.pegel[k] + self.schritt * d.signum() };
@@ -169,7 +191,9 @@ impl Multitap {
                 wr += self.pegel[k] * gr * lagrange4(&self.buf[1], self.maske, self.pos, v);
             }
         }
-        self.fb_zeit += self.k_glatt * (laenge_s - self.fb_zeit);
+        let (mut a, mut z) = (self.fb_zeit_a, self.fb_zeit);
+        self.gleite(&mut a, &mut z, laenge_s);
+        (self.fb_zeit_a, self.fb_zeit) = (a, z);
         let v = self.fb_zeit.clamp(MIN_SAMPLES, self.max_samples) - 1.0;
         let (fl, fr) = (lagrange4(&self.buf[0], self.maske, self.pos, v), lagrange4(&self.buf[1], self.maske, self.pos, v));
         self.pos = (self.pos + 1) & self.maske;
@@ -181,6 +205,7 @@ impl Multitap {
     pub fn zuruecksetzen(&mut self) {
         self.buf.iter_mut().for_each(|b| b.iter_mut().for_each(|v| *v = 0.0));
         self.pos = 0;
+        self.zeit_a = [0.0; TAPS_MAX];
         self.zeit = [0.0; TAPS_MAX];
         self.pegel = [0.0; TAPS_MAX];
         self.ziel = [0.0; TAPS_MAX];
@@ -188,6 +213,7 @@ impl Multitap {
         self.n_alt = 0;
         self.spread_alt = 0;
         self.taper_alt = 0;
+        self.fb_zeit_a = 0.0;
         self.fb_zeit = 0.0;
         self.erst = true;
     }

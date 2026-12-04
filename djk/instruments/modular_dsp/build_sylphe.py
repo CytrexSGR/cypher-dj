@@ -70,7 +70,7 @@ K_ROHE = [
     ("f_env", "Filter Env", -60, 60, 0, 24, "raw", "st"),
     ("f_key", "Filter Key", 0, 3, 0, 0, "raw", "x"),
     # output
-    ("vol", "Volume", 0, 1, 0, 0.25, "percent", None),
+    ("vol", "Volume", 0, 1, 0, 0.5, "percent", None),
     ("vsens", "Vel Sens", 0, 1, 0, 0.0, "percent", None),
 ]
 K = [(i + 1, *k) for i, k in enumerate(K_ROHE)]       # (nr, id, name, min, max, log, default, format, unit)
@@ -78,6 +78,9 @@ KK = {k[1]: k for k in K}
 assert len(K) <= 64 and len(KK) == len(K), len(K)
 
 OUT_GAIN = 10.0          # fixed gain of the voice sum (grain gain is normalised to one grain stream, so the sum is quiet)
+# Level trim per source (file, vowels, noise), measured 2026-12-04: at the same settings the vowel table was +19.9 dB and the noise +8.0 dB
+# above the file (momentary LUFS, one note), so the source switch jumped. The trim sits in the amp gain, before the output limiter.
+SRC_TRIM = (1.0, 0.083, 0.4)
 LIM_DB = -1.5            # peak ceiling of the output limiter in dBFS (true peak stays at or below -1 dBTP)
 LIM_MS = 2.0             # limiter look-ahead in ms
 LIM_REL = 60.0           # limiter release in ms
@@ -172,7 +175,12 @@ def graph():
 
     # --- amp: volume x velocity ((1 - Vel Sens) + Vel Sens x velocity squared) x envelope, fixed gain
     vel = add("vel_g", 1.0, mul("vel_neg", k("vsens"), -1.0), mul("vel_k", mul("vel_sq", "note.vel", "note.vel"), k("vsens")))
-    amp = mul("amp", mul("amp_e", "env.aus", vel), mul("amp_g", k("vol"), OUT_GAIN))
+    # source trim: 1 + a x src + b x src squared passes exactly SRC_TRIM at src = 0, 1, 2 (the selector steps)
+    t0, t1, t2 = SRC_TRIM
+    trim_b = (t2 - t0 - 2 * (t1 - t0)) / 2
+    trim_a = (t1 - t0) - trim_b
+    trim = add("src_trim", t0, mul("trim_lin", k("src"), trim_a), mul("trim_quad", "q_sq.aus", trim_b))
+    amp = mul("amp", mul("amp_e", "env.aus", vel), mul("amp_g", mul("vol_g", k("vol"), OUT_GAIN), trim))
     amp_l, amp_r = mul("amp_l", "filt_l.aus", amp), mul("amp_r", "filt_r.aus", amp)
 
     # --- output stage (as in synth-hydra): a 12 Hz high-pass per side takes out the small mean that the grain windows leave, then the

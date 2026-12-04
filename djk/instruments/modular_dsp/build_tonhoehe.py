@@ -64,7 +64,7 @@ def harmonizer():
           {"id": "aus", "art": "ausgang"},
           {"id": "ms", "art": "add"}, {"id": "mo", "art": "mul", "b": 0.5},
           {"id": "sum", "art": "add"}, {"id": "t", "art": "tonhoehe", "koepfe": 2, "deglitch": 1},
-          {"id": "le", "art": "leitung", "max": 600}, {"id": "fb", "art": "mul"}]
+          {"id": "le", "art": "leitung", "max": 600, "glatt": 80}, {"id": "fb", "art": "mul"}]
     kt = [{"von": "ein.l", "nach": "ms.a"}, {"von": "ein.r", "nach": "ms.b"}, {"von": "ms.aus", "nach": "mo.a"},
           {"von": "mo.aus", "nach": "sum.a"}, {"von": "fb.aus", "nach": "sum.b"},
           {"von": "sum.aus", "nach": "t.x"}, {"von": "pitch.aus", "nach": "t.st"}, {"von": "fine.aus", "nach": "t.cent"}, {"von": "window.aus", "nach": "t.fenster"},

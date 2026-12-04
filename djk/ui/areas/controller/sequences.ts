@@ -478,6 +478,20 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
         return {};
       }),
       { methode: 'GET', pfad: '/controller/fokus', schutz: 'offen', handler: (_q: http.IncomingMessage, a: http.ServerResponse) => json(a, 200, lage()) },
+      // Value feedback of a device bridge (lc3.py): {stellungen: [{pfad, wert}]}, wert 0..1 = the physical position the control behind `pfad` has now, because the
+      // bridge sent that value to the device. The core takes it as the position the next absolute value scales from (/k/hand/stellung: position only, no value,
+      // no holder, no event), so the next turn continues from the value shown. Sent without waiting for an answer: the core is silent on success.
+      { methode: 'POST', pfad: '/controller/stellung', schutz: 'fremdePost', handler: async (q: http.IncomingMessage, a: http.ServerResponse) => {
+        try {
+          const d = await leseKoerper(q);
+          const liste = d.stellungen;
+          const gut = (x: unknown): x is { pfad: string; wert: number } => typeof x === 'object' && x !== null && typeof (x as { pfad?: unknown }).pfad === 'string'
+            && /^[a-z0-9_/.]{1,47}$/.test((x as { pfad: string }).pfad) && typeof (x as { wert?: unknown }).wert === 'number' && (x as { wert: number }).wert >= 0 && (x as { wert: number }).wert <= 1;
+          if (!Array.isArray(liste) || liste.length < 1 || liste.length > 32 || !liste.every(gut)) throw ungueltig('stellungen: 1 to 32 entries {pfad: a regulator path, wert: 0..1}');   // a path the core does not know is answered there and dropped
+          for (const x of liste) ctx.sende('/k/hand/stellung', { quelle: 'andreas', pfad: x.pfad, wert: x.wert });
+          json(a, 200, { ok: true, gesendet: liste.length });
+        } catch (e) { const r = antwort(e); json(a, r.code, r.j); }
+      } },
       // Step the program of a following place: {platz, schritt: 1 | -1} (Page down / up on the device, sent by its bridge) or {platz, nr} (1-based, a click
       // on the page). The ends hold (no wrap). The page in front becomes the page of the new program, so the device window shows it.
       { methode: 'POST', pfad: '/controller/programm', schutz: 'fremdePost', handler: async (q: http.IncomingMessage, a: http.ServerResponse) => {

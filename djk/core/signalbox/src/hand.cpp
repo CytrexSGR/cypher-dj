@@ -139,6 +139,12 @@ void Stellwerk::hand_anwenden(const Griff& g, int64_t sample, int i, double beat
   ReglerZustand& z = reg_[r];
   const ReglerDef& d = tab_.def(r);
   const Kurve& k = g.kurve ? *g.kurve : d.kurve;
+  if (g.art == GriffArt::stellung) {   // the device was told its position: the next absolute value scales from here; nothing else changes
+    z.phys = std::min(1.0f, std::max(0.0f, g.x));
+    z.anker = z.phys;
+    z.phys_bekannt = true;
+    return;
+  }
 #ifdef CYPHERDJ_MUTATION_STELLWERK_PICKUP_VOR_VERWURF
   pickup(r);   // error case: the pickup runs before the discard checks, also for a dead-zone step and a release
 #endif

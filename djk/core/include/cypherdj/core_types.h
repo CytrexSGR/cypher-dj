@@ -55,6 +55,7 @@ struct Befehl {
     CONTAINER_QUELLE = 63, // container core K1 (the former place-channel command, value kept): the input selection of a container (/k/container/quelle); K8 fills it, nothing handles it before
     TAKTART = 64,          // time signature phase 2 (§4.2 /k/taktart): nr = beats per bar (2..12), id, quelle; applied at once in the cycle (takt_beats_), answered 1 and 3, no pointer, no allocation
     ARR_GERAET_WERT = 65,  // groove machines K4 (§4.11 /k/arr/geraet_wert): pfad = machine track id text, nr = device parameter (rb338 index 0..6, bk knob 0..63), wert = 0..1; Arrangement::geraet_wert_live (callback thread), applied at the start of the next block as the base value of the sink; no pointer, no allocation
+    HAND_STELLUNG = 66,    // lc3 value feedback (§4.3 /k/hand/stellung): pfad = regulator path, wert = physical position 0..1 of its control now; queued as a Griff of art stellung (position only), no pointer, no allocation, no quittung on success
     ARR_NOTE = 58,         // sampler plan A1 task 7 (§4.11 /k/arr/note): nr = spur (1..128), politik = ton (0..127), fassung = vel (0..127, 0 = off); plays one note on a project track through Arrangement::live_note (callback thread, stamp = cycle start), no pointer, no allocation
   };
   int32_t art;

@@ -78,7 +78,8 @@ pub enum Schritt {
     Saett { x: Quelle, antrieb: Quelle, aus: usize, a: [Adaa1; MAX_STIMMEN] },
     Glatt { x: Quelle, setzen: Quelle, aus: usize, zeit: f32, z: Spur },
     /// je Stimme eine Leitung (Slice 4f); `x` kommt immer verzögert (Vorher), die Leitung verzögert um den Rest d − 1
-    Leitung { x: Quelle, zeit: Quelle, hz: Quelle, aus: usize, l: Vec<Leitung> },
+    /// `glatt_k` the coefficient of one glide stage (1 = no glide, the default), `gleit` the glide state of each voice
+    Leitung { x: Quelle, zeit: Quelle, hz: Quelle, aus: usize, l: Vec<Leitung>, glatt_k: f64, gleit: Vec<crate::leitung::Gleit> },
     /// pitch shifter (tonhoehe.rs, type 62), one per voice; the line is allocated at translation time
     Tonhoehe { x: Quelle, st: Quelle, cent: Quelle, fenster: Quelle, mix: Quelle, aus: usize, t: Vec<crate::tonhoehe::Tonhoehe> },
     /// Zeiten a, d, s, r als Eingänge; ohne Kante gelten die festen Werte des Knotens
@@ -230,7 +231,10 @@ impl Schritt {
             Schritt::Wahl { v, .. } => **v = [crate::wahl::Stimme::default(); MAX_STIMMEN],
             Schritt::Saett { a, .. } => *a = [Adaa1::default(); MAX_STIMMEN],
             Schritt::Glatt { z, .. } => *z = [0.0; MAX_STIMMEN],
-            Schritt::Leitung { l, .. } => l.iter_mut().for_each(|v| v.zuruecksetzen()),
+            Schritt::Leitung { l, gleit, .. } => {
+                l.iter_mut().for_each(|v| v.zuruecksetzen());
+                gleit.iter_mut().for_each(|v| v.zuruecksetzen());
+            }
             Schritt::Tonhoehe { t, .. } => t.iter_mut().for_each(|v| v.zuruecksetzen()),
             Schritt::Ladder { f, reso_glatt, .. } => {
                 *f = [Ladder::default(); MAX_STIMMEN];
@@ -272,7 +276,7 @@ impl Schritt {
             Schritt::Phoenix { p, .. } => p.zuruecksetzen(),
             Schritt::Resonator { v, e, .. } => **v = std::array::from_fn(|i| RsStimme::neu(i, e)),
             Schritt::Metall { m, e, .. } => **m = std::array::from_fn(|i| MtStimme::neu(i, e)),
-            Schritt::Fm { v, .. } => **v = [crate::fm::Stimme::neu(); MAX_STIMMEN],
+            Schritt::Fm { v, .. } => **v = std::array::from_fn(crate::fm::Stimme::mit_nr),
             Schritt::Granular { m, g, e, .. } => {
                 m.zuruecksetzen();
                 **g = std::array::from_fn(|i| GrStimme::neu(i, e));

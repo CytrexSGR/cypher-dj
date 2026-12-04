@@ -119,7 +119,7 @@ def platz_von(lernen):
 def soll(lernen, platz):
     """{LED index: (colour, text)} from the assignments of `platz` (GET /lernen `zuordnungen`): the 16 encoders (text = what the display shows)
     and the 8 buttons (text None: no display). A colour is the RGB of the box of the target (`box`), else the palette index of its group
-    (encoder) or white (button); a free control is dark."""
+    (encoder) or white (button); a free control is dark. The text is `anzeige` (the parameter name alone) where the server gives one, else `name`."""
     aus = {i: (FARBE_AUS, "free") for i in ENCODER}
     aus.update({i: (FARBE_AUS, None) for i in TASTEN})
     raenge = box_raenge(lernen.get("zuordnungen") or [], platz)
@@ -134,7 +134,7 @@ def soll(lernen, platz):
         if z.get("typ", "cc") != "cc" or z.get("art", "absolut") != "absolut":
             continue   # a learned button or pad (note, or a switch/action "taste"): not an encoder
         pfad = str(z.get("pfad", ""))
-        aus[z["nr"]] = (box_farbe(z, raenge) or FARBEN.get(pfad.split("/")[0], FARBE_SONST), str(z.get("name") or pfad))
+        aus[z["nr"]] = (box_farbe(z, raenge) or FARBEN.get(pfad.split("/")[0], FARBE_SONST), str(z.get("anzeige") or z.get("name") or pfad))
     return aus
 
 
@@ -158,6 +158,29 @@ def werte(lernen, platz):
     return aus
 
 
+def stellungen(lernen, platz, gesendet):
+    """[{pfad, wert}] for the encoders of `platz` that were just sent a value (`gesendet`, {cc: 0..127}): the position each control has now (value / 127).
+    The kern takes it as the position the next turn scales from, so the turn continues from the value the device was given."""
+    aus = []
+    for z in lernen.get("zuordnungen") or []:
+        if z.get("platz", 1) != platz or z.get("kanal") not in (DAW_KANAL, 0) or z.get("nr") not in ENCODER or z.get("nr") not in gesendet:
+            continue
+        if z.get("typ", "cc") != "cc" or z.get("art", "absolut") != "absolut" or not isinstance(z.get("pfad"), str):
+            continue
+        aus.append({"pfad": z["pfad"], "wert": gesendet[z["nr"]] / 127})
+    return aus
+
+
+def melde_stellungen(liste):
+    """Tells the page server (and through it the kern) the positions of controls that were sent a value; nothing for an empty list."""
+    if not liste:
+        return
+    req = urllib.request.Request(SEITE + "/controller/stellung", data=json.dumps({"stellungen": liste}).encode(),
+                                 method="POST", headers={"content-type": "application/json"})
+    with urllib.request.urlopen(req, timeout=1.0) as r:
+        r.read()
+
+
 def wert_nachrichten(soll_werte, geraet, bewegt, jetzt, ruhe=RUHE_S):
     """The CCs (channel 16) that bring the encoders to `soll_werte`: one per encoder whose value differs from what the device holds (`geraet`,
     {cc: value}) and that has rested for `ruhe` seconds (`bewegt`, {cc: time of its last move}). Returns [(cc, bytes)]."""
@@ -179,12 +202,18 @@ def programm_von(fokus, platz):
 
 
 def programm_zeilen(name, breite=TEXT_MAX):
-    """Two display lines from a program name like "OSCILLATORS · MIXER · FILTER · TUNE": whole box names, as many as fit on the first line, the rest on the second."""
+    """Two display lines from a program name like "OSCILLATORS · MIXER · FILTER · TUNE": whole box names, as many as fit on the first line (joined by "/"), the rest on the second."""
     teile = [t.strip() for t in name.split("\u00b7") if t.strip()]
     eins, zwei = [], []
     for t in teile:
-        (eins if not zwei and (not eins or len(" ".join([*eins, t])) <= breite) else zwei).append(t)
-    return " ".join(eins), " ".join(zwei)
+        (eins if not zwei and (not eins or len("/".join([*eins, t])) <= breite) else zwei).append(t)
+    return _zeile(eins, breite), _zeile(zwei, breite)
+
+
+def _zeile(namen, breite):
+    """The box names of one line, told apart by an ASCII separator (the display takes 0x20..0x7E only): " / " if the line still fits, else "/"."""
+    lang = " / ".join(namen)
+    return lang if len(lang) <= breite else "/".join(namen)
 
 
 def programm_anzeige(programm):
@@ -281,10 +310,16 @@ def lauf(stop, log, hole=hole_lernen, takt=1.0, schalte=sende_programm, fokus=ho
                         time.sleep(0.002)
                     gesendet = neu
                     lies()   # moves that came in while the page server answered
+                    neu_gesendet = {}
                     for cc, n in wert_nachrichten(werte(lernen, platz), geraet, bewegt, geholt):
                         seq.send(aus, n)
                         geraet[cc] = n[2]
+                        neu_gesendet[cc] = n[2]
                         time.sleep(0.002)
+                    try:
+                        melde_stellungen(stellungen(lernen, platz, neu_gesendet))   # the next turn of these encoders continues from the values just sent
+                    except (OSError, ValueError) as e:
+                        log("LC3: positions not told to the kern:", e)
                     try:
                         pr = programm_von(fokus(), platz)
                     except (OSError, ValueError):

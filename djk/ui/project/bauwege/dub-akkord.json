@@ -55,13 +55,6 @@
           ]
         },
         {
-          "id": "b8",
-          "text": "8 bits",
-          "ops": [
-            {"op":"block_einfuegen","vor":"vca.a","knoten":{"id":"bits","art":"krume","bits":8},"ein":"x","aus":"aus"}
-          ]
-        },
-        {
           "id": "b6",
           "text": "6 bits",
           "ops": [
@@ -81,16 +74,6 @@
           "ops": [
             {"op":"quelle_umlegen","alt":"filter.aus","neu":"filter.bp"}
           ]
-        },
-        {
-          "id": "bp-reso",
-          "text": "band-pass, more resonance",
-          "ops": [
-            {"op":"quelle_umlegen","alt":"filter.aus","neu":"filter.bp"}
-          ],
-          "werte": {
-            "k2": 0.44
-          }
         },
         {
           "id": "bp-450",
@@ -167,23 +150,6 @@
           ]
         },
         {
-          "id": "d80",
-          "text": "chuff 80 ms",
-          "ops": [
-            {"op":"knoten_neu","knoten":{"id":"chuff_rausch","art":"rauschen"}},
-            {"op":"knoten_neu","knoten":{"id":"chuff_env","art":"adsr","a":0.002,"d":0.08,"s":0,"r":0.02}},
-            {"op":"kante_neu","von":"note.gate","nach":"chuff_env.gate"},
-            {"op":"kante_neu","von":"note.trig","nach":"chuff_env.trig"},
-            {"op":"knoten_neu","knoten":{"id":"chuff_huelle","art":"mul"}},
-            {"op":"kante_neu","von":"chuff_rausch.aus","nach":"chuff_huelle.a"},
-            {"op":"kante_neu","von":"chuff_env.aus","nach":"chuff_huelle.b"},
-            {"op":"knoten_neu","knoten":{"id":"chuff_pegel","art":"mul"}},
-            {"op":"kante_neu","von":"chuff_huelle.aus","nach":"chuff_pegel.a"},
-            {"op":"knopf_neu","id":"k_chuff","name":"Chuff","min":0,"max":0.3,"vorgabe":0.3,"nach":"chuff_pegel.b"},
-            {"op":"kante_neu","von":"chuff_pegel.aus","nach":"mix.d"}
-          ]
-        },
-        {
           "id": "d150",
           "text": "chuff 150 ms",
           "ops": [
@@ -222,9 +188,9 @@
         },
         {
           "id": "frei264",
-          "text": "echo 264 ms, feedback 85 %",
+          "text": "echo 264 ms, feedback 60 %",
           "befehle": [
-            {"befehl":"insert_setzen","strang_id":"$spur","art":"bk","graph":"fx-echo","werte":{"k7":0,"k1":1,"k2":0.4516,"k3":0.9}}
+            {"befehl":"insert_setzen","strang_id":"$spur","art":"bk","graph":"fx-echo","werte":{"k7":0,"k1":1,"k2":0.4516,"k3":0.65}}
           ]
         },
         {
@@ -249,13 +215,6 @@
           "text": "high cut 1500 Hz",
           "befehle": [
             {"befehl":"insert_werte_setzen","insert_id":{"$stufe":"fx-echo"},"werte":{"k5":0.126}}
-          ]
-        },
-        {
-          "id": "lc400-hc2500",
-          "text": "low cut 400 Hz, high cut 2500 Hz",
-          "befehle": [
-            {"befehl":"insert_werte_setzen","insert_id":{"$stufe":"fx-echo"},"werte":{"k4":0.801,"k5":0.2847}}
           ]
         },
         {
@@ -315,13 +274,6 @@
           "text": "drive 6 dB",
           "befehle": [
             {"befehl":"insert_werte_setzen","insert_id":{"$stufe":"fx-echo"},"werte":{"k6":0.6}}
-          ]
-        },
-        {
-          "id": "wow-drive",
-          "text": "wow 30 %, drive 6 dB",
-          "befehle": [
-            {"befehl":"insert_werte_setzen","insert_id":{"$stufe":"fx-echo"},"werte":{"k8":0.5625,"k6":0.6}}
           ]
         }
       ]

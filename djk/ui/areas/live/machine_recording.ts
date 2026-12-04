@@ -34,7 +34,7 @@ interface Take {
   platz: PlatzNr; nr: number; spur_id: string; modus: AufModus; quelle: Quelle;
   pend: Map<number, AufNote[]>;      // slot -> notes waiting for their flush
   offen: Map<number, Offen>;         // pitch -> the note that is still held
-  geleert: Set<number>;              // slots that had their first flush (replace clears only on that one)
+  geleert: Set<number>;              // slots already cleared by this take's replace (replace clears once per slot, again after a change to replace)
   geflusht: Map<number, string>;     // slot -> the pass (anchor/pass number) flushed last
   stufen: Stufe[]; flug: Promise<unknown>; zu: boolean; verworfen: boolean; gesendet: string;
 }
@@ -68,7 +68,12 @@ export class MaschinenAufnahme {
   async arm(platz: PlatzNr, nr: number, spur_id: string, an: boolean, modus: AufModus, quelle: Quelle = 'andreas'): Promise<void> {
     const alt = this.takes.get(spur_id);
     if (!an) { if (alt) await this.beende(alt); return; }
-    if (alt && !alt.zu) { alt.modus = modus; alt.quelle = quelle; this.melde(alt); return; }
+    if (alt && !alt.zu) {
+      // a change to replace during the take: the next flush of each slot clears it once, as if the take had started in replace now;
+      // a change to overdub only stops clearing (the flush reads the mode)
+      if (modus === 'ersetzen' && alt.modus !== 'ersetzen') alt.geleert.clear();
+      alt.modus = modus; alt.quelle = quelle; this.melde(alt); return;
+    }
     const t: Take = { platz, nr, spur_id, modus, quelle, pend: new Map(), offen: new Map(), geleert: new Set(), geflusht: new Map(), stufen: alt?.stufen ?? [],   // a re-arm continues the levels of the ended take
       flug: alt?.flug ?? Promise.resolve(), zu: false, verworfen: false, gesendet: '' };
     this.takes.set(spur_id, t);

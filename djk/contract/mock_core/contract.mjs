@@ -74,6 +74,7 @@ export const BEFEHLE = {
   '/k/arr/ins_host': f('hsii', 'id quelle h gesund'),                                // plan 1.11 T5 (§4.11)
   '/k/arr/ins_mess': f('hsi', 'id quelle h'),                                         // plan 1.11 T5 (§4.11)
   '/k/arr/export_lauf': f('hssdd', 'id quelle pfad von_beat bis_beat'),               // plan 1.11 T12 (§4.11)
+  '/k/hand/stellung': f('hssf', 'id quelle pfad wert'),                               // §4.3: the position a bridge gave a device control (value feedback)
   '/k/hand/frei': f('hss', 'id quelle pfade'),                                      // §4.3: a project switch releases the human holder
   '/k/arr/auto': f('hsisi', 'id quelle spur ziel an'),                              // 1.12 Slice 3 (§4.11)
   '/k/arr/arm': f('hsiii', 'id quelle spur an modus'),                              // 1.12 Slice 3 (§4.11)

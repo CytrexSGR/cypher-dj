@@ -445,6 +445,21 @@ test('pages: a focus with a page takes the entries of that page of the preset; t
   assert.equal((await x.fokus({ spur_id: 's2', seite: 'NO' })).code, 400);
 });
 
+test('POST /controller/stellung: the positions a device bridge gave its controls go to the core as /k/hand/stellung (position only); a bad body is refused', async (t) => {
+  const x = await aufbau(t);
+  const vor = x.sendet.length;
+  const r = await x.post('/controller/stellung', { stellungen: [{ pfad: 'spur/2/bk/11', wert: 102 / 127 }, { pfad: 'fx/1/rueckkopplung', wert: 0 }] });
+  assert.deepEqual([r.code, r.j.gesendet], [200, 2]);
+  assert.deepEqual(x.sendet.slice(vor), [{ a: '/k/hand/stellung', f: { quelle: 'andreas', pfad: 'spur/2/bk/11', wert: 102 / 127 } },
+    { a: '/k/hand/stellung', f: { quelle: 'andreas', pfad: 'fx/1/rueckkopplung', wert: 0 } }]);
+  const n = x.sendet.length;
+  for (const body of [{}, { stellungen: [] }, { stellungen: [{ pfad: 'spur/2/bk/11', wert: 1.5 }] }, { stellungen: [{ pfad: 'spur/2/bk/11', wert: '0.5' }] },
+    { stellungen: [{ pfad: 7, wert: 0.5 }] }, { stellungen: [{ pfad: 'a b', wert: 0.5 }] }, { stellungen: Array.from({ length: 33 }, () => ({ pfad: 'xfader', wert: 0.5 })) }]) {
+    assert.equal((await x.post('/controller/stellung', body)).code, 400, JSON.stringify(body).slice(0, 60));
+  }
+  assert.equal(x.sendet.length, n, 'a refused body sends nothing');
+});
+
 test('programs: a place takes program 1, POST /controller/programm steps it and moves the page; a page from the window takes the first program of that page; the ends hold', async (t) => {
   const x = await aufbau(t, { stand: { projekt: { spuren: [spurMit('s1', 1, BKG), spurMit('s2', 2, BKG)] } } });
   const e = (k) => [{ regler: 'Enc 1', knopf: k }];

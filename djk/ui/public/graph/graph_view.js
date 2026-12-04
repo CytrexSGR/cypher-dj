@@ -13,6 +13,20 @@ export const GRAPH_TEXT = {
   knoepfe: 'Knobs',
   kaputt: 'The graph view could not be read',
 };
+// the refusal codes of GET /graph/studio that carry no text of their own: one sentence that says what to do
+const FEHLER_SATZ = {
+  kein_liveprojekt: 'The live set is not open. Open the live set to see the modules of its containers here.',
+  leerer_container: 'This container is empty. Put a module into it to see it here.',
+};
+// node kinds and sub lines the server sends under their internal (German) names, as the page words them
+const ART_WORT = {
+  gruppe: 'Group', leer: 'Empty', eingang: 'Input', ausgang: 'Output', spur: 'Track', wahl: 'Select', leitung: 'Wire', transponiere: 'Transpose',
+  saett: 'Saturator', glatt: 'Smooth', puls: 'Pulse', saege: 'Saw', rauschen: 'Noise', dreieck: 'Triangle', akkord: 'Chord', krume: 'Crumble',
+  komp: 'Compressor', roehre: 'Tube', konst: 'Constant', falter: 'Folder', kreuz: 'Crossfade', kamm: 'Comb', faltung: 'Convolver', tonhoehe: 'Pitch',
+  saite: 'String', trommeln: 'Drums', schieber: 'Slider', funktion: 'Function', takt: 'Clock', rueckwaerts: 'Reverse', folger: 'Follower', metall: 'Metal',
+  regler: 'Knob', note: 'Note', notenwahl: 'Note select', hall: 'Reverb', baukasten: 'Modular', feder: 'Spring', kennlinie: 'Curve', labor: 'Lab', maschine: 'Machine',
+};
+const artWort = (s) => ART_WORT[s] ?? s;
 const MAX_ZOOM0 = 1.5;
 export const POLL_MS = 2000;
 const KNOPF_SPALTE = { b: 190, h: 30, luecke: 60 };   // the compact knob column of a block graph, left of the layered boxes
@@ -24,7 +38,30 @@ const zahl = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '–');
 /** Sub line of a node: what it is (module kind, container type, device, graph node kind). */
 function unterzeile(k) {
   const i = k.info ?? {};
-  return i.modul ?? i.typ ?? i.spur_art ?? i.fx ?? k.art;
+  return artWort(i.modul ?? i.typ ?? i.spur_art ?? i.fx ?? k.art);
+}
+
+/** Path of an edge from box a to box c. A forward edge that would run through a foreign box leaves its column, runs above or below every box between the two
+ *  columns and comes back in the gap before the target. */
+function kantenPfad(a, c, boxen) {
+  const x1 = a.x + a.b, y1 = a.y + a.h / 2, x2 = c.x, y2 = c.y + c.h / 2;
+  const dx = Math.max(40, Math.abs(x2 - x1) / 2);
+  const gerade = `M${x1} ${y1} C${x1 + dx} ${y1} ${x2 - dx} ${y2} ${x2} ${y2}`;
+  if (x2 <= x1) return { d: gerade };
+  const fremd = boxen.filter((b) => b !== a && b !== c && b.x >= x1 && b.x + b.b <= x2);
+  const trifft = (x, y) => fremd.some((b) => x > b.x - 2 && x < b.x + b.b + 2 && y > b.y - 2 && y < b.y + b.h + 2);
+  let kreuzt = false;
+  for (let i = 1; i < 40 && !kreuzt; i++) {   // the curve at 40 points
+    const t = i / 40, u = 1 - t;
+    const x = u ** 3 * x1 + 3 * u * u * t * (x1 + dx) + 3 * u * t * t * (x2 - dx) + t ** 3 * x2;
+    const y = u ** 3 * y1 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t ** 3 * y2;
+    kreuzt = trifft(x, y);
+  }
+  if (!kreuzt) return { d: gerade };
+  const oben = Math.min(...fremd.map((b) => b.y)) - 14, unten = Math.max(...fremd.map((b) => b.y + b.h)) + 14;
+  const yd = Math.abs(oben - (y1 + y2) / 2) <= Math.abs(unten - (y1 + y2) / 2) ? oben : unten;
+  const g = 30, xa = x1 + g, xb = x2 - g, ym1 = (y1 + yd) / 2, ym2 = (yd + y2) / 2;
+  return { d: `M${x1} ${y1} C${xa} ${y1} ${xa} ${ym1} ${xa} ${yd} L${xb} ${yd} C${xb} ${ym2} ${xb} ${y2} ${x2} ${y2}`, yd };
 }
 
 /**
@@ -41,13 +78,15 @@ export function svgText(antwort, platzNamen = {}) {
   const l = layoutSchichten(knoten, kanten);
   const boxen = new Map(l.knoten.map((b) => [b.id, b]));
   const teile = [];
+  let yMin = 0, yMax = 0;   // a detour of an edge may leave the box of the layout
   // edges first: the boxes lie over them
   for (const e of kanten) {
     const a = boxen.get(e.von), c = boxen.get(e.nach);
     const x1 = a.x + a.b, y1 = a.y + a.h / 2, x2 = c.x, y2 = c.y + c.h / 2;
-    const dx = Math.max(40, Math.abs(x2 - x1) / 2);
     const art = ['send', 'noten'].includes(e.art) ? e.art : 'signal';
-    teile.push(`<path class="g-kante g-${art}" d="M${x1} ${y1} C${x1 + dx} ${y1} ${x2 - dx} ${y2} ${x2} ${y2}" marker-end="url(#g-pfeil)"/>`);
+    const pfad = kantenPfad(a, c, l.knoten);
+    if (pfad.yd !== undefined) { yMin = Math.min(yMin, pfad.yd); yMax = Math.max(yMax, pfad.yd); }
+    teile.push(`<path class="g-kante g-${art}" d="${pfad.d}" marker-end="url(#g-pfeil)"/>`);
     if (art === 'send' && Number.isFinite(e.wert)) {
       teile.push(`<text class="g-wert" x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 4}" text-anchor="middle">${zahl(e.wert, 1)} dB</text>`);
     }
@@ -90,8 +129,8 @@ export function svgText(antwort, platzNamen = {}) {
     });
   }
   const reglerHoehe = regler.length * (KNOPF_SPALTE.h + 4);
-  const hoehe = Math.max(l.hoehe, reglerHoehe, 40);
-  const grenzen = { x: -links - 30, y: -30, b: l.breite + links + 60, h: hoehe + 60 };
+  const hoehe = Math.max(l.hoehe, reglerHoehe, 40, yMax);
+  const grenzen = { x: -links - 30, y: Math.min(-30, yMin - 16), b: l.breite + links + 60, h: hoehe + 60 - Math.min(0, Math.min(-30, yMin - 16) + 30) };
   return { svg: teile.join(''), grenzen, badges };
 }
 
@@ -193,7 +232,7 @@ export function bindeGraph({ wurzel = document.querySelector('#graph'), holeJson
         if (st.ebene === 'pult') for (const k of s.j.knoten) for (const id of k.platz_ids ?? []) if (k.art === 'container') st.platzContainer[id] = k.id;
         zeichne(s.j);
       } else if (s.code === 404 && s.j?.fehler === 'kein_graph') zeigeText(GRAPH_TEXT.leerPlatz, st.platz);
-      else zeigeText(s.j?.text || s.j?.fehler || GRAPH_TEXT.kaputt, null);
+      else zeigeText(s.j?.text || FEHLER_SATZ[s.j?.fehler] || s.j?.fehler || GRAPH_TEXT.kaputt, null);
     } catch (e) {
       if (key === schluessel()) { st.letzte = ''; zeigeText(`${GRAPH_TEXT.kaputt}: ${e.message}`, null); }
     } finally { st.laeuft = false; }

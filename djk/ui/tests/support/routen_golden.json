@@ -364,6 +364,7 @@
   "POST /controller/presets/laden",
   "POST /controller/presets/loeschen",
   "GET /controller/fokus",
+  "POST /controller/stellung",
   "POST /controller/programm",
   "POST /controller/fokus/tasten",
   "POST /controller/fokus",

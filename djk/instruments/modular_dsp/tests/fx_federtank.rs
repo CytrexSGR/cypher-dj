@@ -74,6 +74,48 @@ fn grundpruefung() {
     }
 }
 
+/// Hearing report E2 (2026-12-04): the default wet level was -18.4 dB against the dry, the other reverbs sit at -11.1 (space), -8.6
+/// (fdn) and -3.7 dB (federhall). The tank keeps only about -8 dB of its input power, so the graph sets the block's `nass` make-up
+/// gain (2.6, +8.3 dB). Measured as in the report: a pink noise burst of 0.6 s, left and right correlated by 0.5, wet = render minus
+/// render at Mix 0, RMS in the burst window. The wanted range is -11.5 .. -8.5 dB at the default Mix.
+#[test]
+fn nass_gegen_trocken_liegt_im_bereich_der_anderen_hallgeraete() {
+    // Kellet's pink filter on three white noises: left = a + b, right = a + c
+    let mut s: u32 = 0x2468_ace1;
+    let mut weiss = move || { s ^= s << 13; s ^= s >> 17; s ^= s << 5; s as f32 / u32::MAX as f32 * 2.0 - 1.0 };
+    let mut rosa = || { let mut b = [0.0f32; 6]; move |w: f32| { b[0] = 0.99886 * b[0] + w * 0.0555179; b[1] = 0.99332 * b[1] + w * 0.0750759;
+        b[2] = 0.969 * b[2] + w * 0.153852; b[3] = 0.8665 * b[3] + w * 0.3104856; b[4] = 0.55 * b[4] + w * 0.5329522; b[5] = -0.7616 * b[5] - w * 0.016898;
+        b.iter().sum::<f32>() + w * 0.5362 } };
+    let (mut pa, mut pb, mut pc) = (rosa(), rosa(), rosa());
+    let n = 28_800;
+    let eing: Vec<(f32, f32)> = (0..n + 96_000).map(|i| {
+        let (a, b, c) = (pa(weiss()), pb(weiss()), pc(weiss()));
+        if i < n { (0.07 * (a + b), 0.07 * (a + c)) } else { (0.0, 0.0) }
+    }).collect();
+    let fahre = |p: &mut Programm| -> Vec<(f32, f32)> {
+        let y: Vec<(f32, f32)> = eing.iter().map(|&(l, r)| { p.setze_eingang(l, r); p.sample_stereo() }).collect();
+        assert!(y.iter().all(|(l, r)| l.is_finite() && r.is_finite()) && p.rettungen == 0, "not finite or rescued");
+        y
+    };
+    let mess = |k: &[(usize, f32)]| {
+        let mit = fahre(&mut lade(k));
+        let mut k0 = k.to_vec();
+        k0.retain(|(n, _)| *n != 1);
+        k0.push((1, 0.0));
+        let ohne = fahre(&mut lade(&k0));
+        let nass: Vec<(f32, f32)> = mit.iter().zip(&ohne).map(|(a, b)| (a.0 - b.0, a.1 - b.1)).collect();
+        20.0 * (rms(&nass[..n]) / rms(&ohne[..n])).log10()
+    };
+    let standard = mess(&[]);
+    // the two factory presets (knob positions as in presets/factory/modular/fx-federtank-{kurz,surf}.preset.json)
+    let kurz = mess(&[(1, 0.417), (2, 0.301), (3, 0.5), (4, 0.0), (5, 0.431)]);
+    let surf = mess(&[(1, 0.571), (2, 0.626), (3, 0.5), (4, 1.0), (5, 0.604)]);
+    println!("MESS fx-federtank wet against dry: default {standard:.1} dB, kurz {kurz:.1} dB, surf {surf:.1} dB");
+    assert!((-11.5..=-8.5).contains(&standard), "default wet {standard} dB against dry");
+    // character kept: kurz stays a touch drier than the default, surf wetter
+    assert!(kurz < standard + 1.0 && surf > standard, "kurz {kurz}, surf {surf}, default {standard}");
+}
+
 #[test]
 fn decay_verlaengert_den_schwanz() {
     let mut x = rauschen(4_800, 0.4);
@@ -135,5 +177,5 @@ fn kosten_bei_48_khz() {
 /// written by the first green run of the finished node (run with a wrong pin, copy the `PIN` lines); they guard later drift.
 #[test]
 fn render_abdruecke() {
-    render_hilfe::pin_pruefen("fx-federtank", GRAPH, &[(None, 0x4d1ad19f0203430b), (Some(0.2), 0x8d8654ff87092640), (Some(0.8), 0x54d4d2b563a650be)]);
+    render_hilfe::pin_pruefen("fx-federtank", GRAPH, &[(None, 0x04f5ae55f5057c79), (Some(0.2), 0x13983e57753c3380), (Some(0.8), 0xe390af67ca86ad5a)]);
 }

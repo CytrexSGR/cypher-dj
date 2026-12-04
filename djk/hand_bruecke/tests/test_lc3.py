@@ -136,8 +136,8 @@ def test_program_goes_on_the_display():
     fokus = {"plaetze": [{"platz": 1}, {"platz": 2, "programm": {"nr": 2, "von": 4, "name": "FILTER ENV"}}]}
     assert lc3.programm_von(fokus, 2) == (2, 4, "FILTER ENV")
     assert lc3.programm_von(fokus, 1) is None and lc3.programm_von({}, 2) is None
-    assert lc3.programm_zeilen("OSCILLATORS \u00b7 MIXER \u00b7 FILTER \u00b7 TUNE") == ("OSCILLATORS MIXER", "FILTER TUNE")
-    assert lc3.programm_zeilen("FILTER ENV \u00b7 AMP ENV \u00b7 LFO \u00b7 VOICE \u00b7 AMP") == ("FILTER ENV AMP ENV", "LFO VOICE AMP")
+    assert lc3.programm_zeilen("OSCILLATORS \u00b7 MIXER \u00b7 FILTER \u00b7 TUNE") == ("OSCILLATORS/MIXER", "FILTER / TUNE")
+    assert lc3.programm_zeilen("FILTER ENV \u00b7 AMP ENV \u00b7 LFO \u00b7 VOICE \u00b7 AMP") == ("FILTER ENV/AMP ENV", "LFO / VOICE / AMP")
     assert lc3.programm_zeilen("MOD") == ("MOD", "")
     n = lc3.programm_anzeige((2, 4, "MOD \u00b7 A VERY LONG BOX NAME INDEED"))
     assert n[0] == bytes([0xF0, 0x00, 0x20, 0x29, 0x02, 0x16, 0x04, 54, 2, 0xF7])
@@ -145,3 +145,46 @@ def test_program_goes_on_the_display():
     assert n[2] == bytes([0xF0, 0x00, 0x20, 0x29, 0x02, 0x16, 0x06, 54, 1]) + b"MOD" + bytes([0xF7])
     assert n[3] == bytes([0xF0, 0x00, 0x20, 0x29, 0x02, 0x16, 0x06, 54, 2]) + b"A VERY LONG BOX NA" + bytes([0xF7])
     assert n[4] == bytes([0xF0, 0x00, 0x20, 0x29, 0x02, 0x16, 0x04, 54, 0x7F, 0xF7])
+
+
+def test_display_text_is_the_parameter_name_alone_where_the_server_gives_one():
+    lernen = {"zuordnungen": [{"pfad": "spur/1/bk/4", "kanal": 16, "nr": 13, "platz": 2, "name": "synth-mono Cutoff", "anzeige": "Cutoff"},
+                              {"pfad": "spur/1/bk/5", "kanal": 16, "nr": 14, "platz": 2, "name": "synth-mono Mod envelope to cutoff amount", "anzeige": "Mod envelope to cutoff amount"}]}
+    s = lc3.soll(lernen, 2)
+    assert s[13][1] == "Cutoff"
+    assert s[14][1] == "Mod envelope to cutoff amount", "the cut at 18 bytes happens on the way out, only for a name that is itself longer"
+    assert lc3.anzeige_text(lc3.ANZEIGE_OVERLAY, 0, s[14][1]).endswith(b"Mod envelope to cu\xf7")
+
+
+def test_positions_told_to_the_kern_are_the_values_sent_to_the_device():
+    lernen = {"zuordnungen": [{"pfad": "spur/2/bk/11", "kanal": 0, "nr": 13, "platz": 2, "wert": 0.8},
+                              {"pfad": "spur/2/bk/9", "kanal": 16, "nr": 14, "platz": 2, "wert": 0.2},
+                              {"pfad": "spur/1/bk/14", "kanal": 0, "nr": 37, "platz": 2, "art": "taste", "wert": 0.25},   # a button: no position
+                              {"pfad": "spur/2/bk/2", "kanal": 0, "nr": 15, "platz": 1, "wert": 0.1}]}                      # another place
+    sent = {13: 102, 14: 25, 15: 13, 37: 127}
+    assert lc3.stellungen(lernen, 2, sent) == [{"pfad": "spur/2/bk/11", "wert": 102 / 127}, {"pfad": "spur/2/bk/9", "wert": 25 / 127}]
+    assert lc3.stellungen(lernen, 2, {}) == [], "nothing sent, nothing told (a device without feedback behaves as before)"
+
+
+def test_the_kern_is_told_after_the_values_went_out(monkeypatch):
+    posted = []
+
+    class Antwort:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b"{}"
+
+    def fake(req, timeout):
+        posted.append((req.full_url, req.get_method(), req.data))
+        return Antwort()
+
+    monkeypatch.setattr(lc3.urllib.request, "urlopen", fake)
+    lc3.melde_stellungen([{"pfad": "spur/2/bk/11", "wert": 0.5}])
+    assert posted == [(lc3.SEITE + "/controller/stellung", "POST", b'{"stellungen": [{"pfad": "spur/2/bk/11", "wert": 0.5}]}')]
+    lc3.melde_stellungen([])
+    assert len(posted) == 1, "an empty list is not posted"

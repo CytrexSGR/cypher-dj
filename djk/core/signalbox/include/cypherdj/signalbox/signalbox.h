@@ -34,7 +34,9 @@ struct TeilBefehl {
 };
 
 // Ein Griff der Hand (§7.3). Der Kern (Scheibe 35) macht ihn aus JACK-MIDI, der Prüfeingang aus /test/hand (§19.0).
-enum class GriffArt : uint8_t { absolut, relativ, beruehrung, freigabe };
+// stellung: the physical position x (0..1) of the control behind the regulator is now x (a bridge sent a value to the device and the device adopted it).
+// Position only: no value, no grip, no holder, no event. The next absolute value scales from it (hand_anwenden).
+enum class GriffArt : uint8_t { absolut, relativ, beruehrung, freigabe, stellung };
 struct Griff {
   int64_t sample;        // Sample, an dem der Griff wirkt
   int16_t regler;        // Index in der Regler-Tabelle

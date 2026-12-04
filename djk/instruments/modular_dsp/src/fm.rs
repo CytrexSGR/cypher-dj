@@ -204,6 +204,12 @@ pub fn sinus(p: u32) -> f32 {
 #[inline]
 fn phase_von(rad: f32) -> u32 { ((rad * (4_294_967_296.0 / std::f32::consts::TAU)) as i64) as u32 }
 
+/// Start phase (u32 phase units) of operator `o` on voice `nr`: 0 for voice 0, else a fixed spread over the circle (golden ratio steps per voice,
+/// a different step per operator, so the operators of one voice do not start in a fixed relation to each other either).
+fn startphase(nr: u32, o: usize) -> u32 {
+    if nr == 0 { 0 } else { nr.wrapping_mul(0x9E37_79B9).wrapping_add((o as u32 + 1).wrapping_mul(0x7F4A_7C15).wrapping_mul(nr)) }
+}
+
 #[inline]
 fn endlich(x: f32, sonst: f32) -> f32 { if x.is_finite() { x } else { sonst } }
 
@@ -508,6 +514,8 @@ fn besteht(a: &Algorithmus, fr: &[f32; OPERATOREN], pegel: &[f32; OPERATOREN], h
 #[derive(Clone, Copy, Debug)]
 pub struct Stimme {
     phase: [u32; OPERATOREN],
+    /// voice number: seeds the start phase of the fixed-frequency operators (voice 0 starts at phase 0, as every voice did before)
+    nr: u32,
     inc: [u32; OPERATOREN],
     /// operator below Nyquist (otherwise muted)
     aktiv: [bool; OPERATOREN],
@@ -563,8 +571,15 @@ pub struct Stimme {
 }
 
 impl Stimme {
-    pub fn neu() -> Stimme {
+    pub fn neu() -> Stimme { Stimme::mit_nr(0) }
+
+    /// A voice with its number. A trig with `sync` restarts the operator phases; a fixed-frequency operator sounds the same on every
+    /// key, so every voice would make the identical signal and a chord of such voices (noise percussion with full feedback) would add
+    /// in phase (+18.1 dB for eight voices, measured 2026-12-04). So a fixed operator restarts at a phase that depends on the voice
+    /// number (see `startphase`); ratio operators and voice 0 restart at 0 as before.
+    pub fn mit_nr(nr: usize) -> Stimme {
         Stimme {
+            nr: nr as u32,
             phase: [0; OPERATOREN],
             inc: [0; OPERATOREN],
             aktiv: [false; OPERATOREN],
@@ -879,7 +894,7 @@ impl Stimme {
         let start = trig || (gate && !self.gate_vorher);
         self.gate_vorher = gate;
         if trig && e.sync {
-            self.phase = [0; OPERATOREN];
+            self.phase = std::array::from_fn(|o| if self.fix[o] > 0.0 { startphase(self.nr, o) } else { 0 });
             self.fb = [[0.0; 2]; OPERATOREN];
         }
         let mut env = [0.0f32; OPERATOREN];

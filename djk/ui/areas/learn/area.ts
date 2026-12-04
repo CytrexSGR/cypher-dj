@@ -10,7 +10,7 @@ import { controllerOrdner, geraeteDatei } from '../../paths.ts';
 import { leseKoerper } from '../proj/area.ts';
 import { ProjFehler } from '../proj/session.ts';
 import { GeraeteFehler, GeraeteSpeicher, controllerPlaetze, type ControllerZeile } from '../devices/store.ts';
-import { beschriftung } from './beschriftung.ts';
+import { anzeigeName, beschriftung } from './beschriftung.ts';
 import { boxVon } from './box.ts';
 import { wertVon } from './value.ts';
 import { LernAblauf, type Zeit } from './flow.ts';
@@ -60,7 +60,7 @@ export function lernenBereich(ctx: BereichKontext, opt: LernenOptionen = {}): Le
   const lage = (): Record<string, unknown> => {
     const s = speicher.lies();
     const extra = opt.seitenziele ? { seitenziele: opt.seitenziele() } : {};   // counters of the page targets, additive
-    return { zuordnungen: s.zuordnungen.map((z) => { const box = boxVon(ctx, z.pfad); const wert = wertVon(ctx, z.pfad, gemeldet); return { ...z, name: beschriftung(ctx, z.pfad), ...(box === undefined ? {} : { box }), ...(wert === undefined ? {} : { wert }) }; }), wartet: ablauf.lage(), midi: { port: midiPort() }, controller: controller(), datei: s.datei, makros: makroListe(), ...extra };
+    return { zuordnungen: s.zuordnungen.map((z) => { const box = boxVon(ctx, z.pfad); const wert = wertVon(ctx, z.pfad, gemeldet); return { ...z, name: beschriftung(ctx, z.pfad), ...(anzeigeName(ctx, z.pfad) === null ? {} : { anzeige: anzeigeName(ctx, z.pfad) }), ...(box === undefined ? {} : { box }), ...(wert === undefined ? {} : { wert }) }; }), wartet: ablauf.lage(), midi: { port: midiPort() }, controller: controller(), datei: s.datei, makros: makroListe(), ...extra };
   };
   const antwort = (e: unknown): { code: number; j: Record<string, unknown> } => {
     if (e instanceof LernFehler) return { code: e.code, j: { fehler: e.grund, text: e.text || grundText(e.grund) } };

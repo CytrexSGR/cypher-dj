@@ -62,10 +62,10 @@ function aufbau({ schlecht = null, projOrdner = null, analyseFehlt = null } = {}
   const renderLog = [];
   const ausgabe = { rendereKlangVarianten: async (spurId, varianten, von, bis, nimm, opt) => {
     renderLog.push({ spurId, varianten, von, bis, opt });
-    const beschr = varianten.map((v) => {
+    const beschr = varianten.map((v, i) => {
       if (!('projekt' in v)) return { g: 'sem-house-akkord', p: {} };
       const g = v.projekt.spuren.find((s) => s.id === spurId).geraet;
-      return { g: g.graph, p: g.parameter };
+      return { g: g.graph, p: g.parameter, i };
     });
     if (schlecht && beschr.some((b) => schlecht(b, dir))) throw new AusgabeFehler('render_fehler', 'the translator refused the graph: port filter.x is unwired');
     return nimm({ rev: projekt.rev, slug: 'p', tempo_bpm: 120, teile: beschr.map((b) => ({ datei: JSON.stringify(b), spitze_db: -3, frames: 96000 })) });
@@ -76,6 +76,16 @@ function aufbau({ schlecht = null, projOrdner = null, analyseFehlt = null } = {}
     if (analyseFehlt && analyseFehlt(b)) throw new AusgabeFehler('render_fehler', 'the analysis failed', 'worker gone');
     if (b.g !== 'sem-house-akkord') m.hell = 0.3;
     if (b.p?.k2 !== undefined && Math.abs(b.p.k2 - KNOEPFE.k2) > 1e-9) m.hell += 0.2;
+    // a second and a third feature, so that the places of a round differ in more than the word "brighter" (a word is never repeated in a round)
+    // (the alternatives of a station batch: place 2 differs in movement, place 3 in sub, place 1 only in "brighter")
+    const k = (n) => b.p?.[n];
+    const marke = k('k3') === 0.77 ? 'gleich' : [0.71, 0.72].includes(k('k4')) ? 'hell_sub' : [0.74, 0.75].includes(k('k4')) ? 'hell' : null;
+    if (marke === 'gleich') { m.hell = 0; m.bewegung = 0; m.sub = 0; b.i = 0; }   // measures exactly like A
+    if (marke === 'hell_sub') { m.hell = 0.3; m.sub = 4; b.i = 0; }                // brighter and more sub, equally strong
+    if (marke === 'hell') { m.hell = 0.3; b.i = 0; }                               // brighter only
+    if (b.i >= 1 && m.hell === 0) m.hell = 0.1 * b.i;   // an alternative that changes no graph and no knob of the fake still differs from A
+    if (b.i === 2) m.bewegung = 4;
+    if (b.i === 3) m.sub = 4;
     m.pegel = -10 * m.hell + pegelRegel(b);
     return { m, bild: [] };
   };
@@ -847,4 +857,55 @@ test('a station whose graphs the translator refuses for good is marked skipped: 
   assert.notEqual(x.r.starte({ spur_id: 's1', bauweg: 'dub-akkord' }).station.id, 'hohl');
   await x.r.warteFertig();
   await x.r.ende();
+});
+
+const ALT = (id, werte) => ({ id, text: id, ops: [BP], werte });
+const station = (id, alternativen) => ({ id, titel: 'T', entscheidung: 'e', alternativen });
+
+test('a place that measures exactly like A is not offered and is listed as refused', async () => {
+  const x = aufbau();
+  x.r.starte({ spur_id: 's1', station: station('s', [ALT('echt'), { id: 'gleich', text: 'same', werte: { k3: 0.77 } }]) });
+  await x.r.warteFertig();
+  const l = x.r.lage();
+  assert.equal(l.zustand, 'fertig');
+  assert.deepEqual(l.plaetze.map((p) => p.alternative), [undefined, 'echt']);
+  assert.deepEqual(l.station.abgelehnt.map((a) => [a.id, a.grund]), [['gleich', 'kein_unterschied']]);
+  await x.r.ende();
+});
+
+test('when no place differs from A the round ends as it does when every alternative is refused', async () => {
+  const x = aufbau();
+  x.r.starte({ spur_id: 's1', station: station('s', [{ id: 'gleich', text: 'same', werte: { k3: 0.77 } }]) });
+  await x.r.warteFertig();
+  const l = x.r.lage();
+  assert.deepEqual([l.zustand, l.grund], ['fehler', 'station_leer']);
+  assert.deepEqual(l.station.abgelehnt.map((a) => a.grund), ['kein_unterschied']);
+  await x.r.ende();
+});
+
+test('no word twice in one round: a place whose difference has no free word is not offered', async () => {
+  const x = aufbau();
+  x.r.starte({ spur_id: 's1', station: station('s', [ALT('p', { k4: 0.74 }), ALT('q', { k4: 0.75 })]) });
+  await x.r.warteFertig();
+  const l = x.r.lage();
+  assert.deepEqual(l.plaetze.map((p) => p.alternative), [undefined, 'p']);
+  assert.equal(l.plaetze[1].wort, 'brighter');
+  assert.deepEqual(l.station.abgelehnt.map((a) => [a.id, a.grund]), [['q', 'wort_vergeben']]);
+  await x.r.ende();
+});
+
+test('a place of the same alternative keeps its word from round to round, whatever the order of the round', async () => {
+  const x = aufbau();
+  const worte = async (alts) => {
+    x.r.starte({ spur_id: 's1', station: station('s', alts) });
+    await x.r.warteFertig();
+    const l = x.r.lage();
+    await x.r.ende();
+    return Object.fromEntries(l.plaetze.slice(1).map((p) => [p.alternative, p.wort]));
+  };
+  const P = ALT('p', { k4: 0.71 }), Q = ALT('q', { k4: 0.72 });
+  const eins = await worte([P, Q]);
+  assert.deepEqual(eins, { p: 'brighter', q: 'more sub' });
+  assert.deepEqual(await worte([Q, P]), eins, 'swapped order, same words');
+  assert.deepEqual(await worte([P, Q]), eins);
 });

@@ -195,3 +195,4 @@ taktart_core.test.mjs
 modulation_catalog.test.mjs
 sampler_phoenix.test.mjs
 strudel_ereignisse_route.test.mjs
+pattern_satz_route.test.mjs

@@ -248,6 +248,15 @@ void Kern::einsortieren25(const Befehl& c) {
       if (n == -1) decks_abbruch(c.quelle, c.plan);  // Scheibe 31: wartende Deck-Teile des Plans (§4.3)
       break;
     }
+    case Befehl::HAND_STELLUNG: {  // §4.3 /k/hand/stellung: position only, in order with the grips of the cycle; an unknown path is answered, a known one is silent
+      const int r = sw_->tabelle().suche(c.pfad);
+      if (r < 0) {
+        quittung(c.id, c.quelle, 6, sample_, beat0, "ausserhalb_bereich");
+        break;
+      }
+      sw_->hand(sw::Griff{sample_, static_cast<int16_t>(r), sw::GriffArt::stellung, c.wert, nullptr});
+      break;
+    }
     case Befehl::HAND_FREI: {  // §4.3 /k/hand/frei: a project switch is a fresh start (Andreas, 2026-11-02); only Andreas' hand
       if (q != sw::Quelle::andreas) {
         quittung(c.id, c.quelle, 6, sample_, beat0, "nur_andreas");

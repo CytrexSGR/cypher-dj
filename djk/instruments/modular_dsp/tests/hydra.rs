@@ -444,3 +444,69 @@ fn der_algorithmus_ist_ein_port_und_schaltet_im_lauf() {
     let v = lauf(&mut p, 4096);
     assert!(d(&b, &v) < 1e-9, "port 20 equals value 20 ({})", d(&b, &v));
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Fixed-frequency operators: every voice starts at its own phase
+
+/// Factory preset `synth-hydra-<slug>` on the shipped graph, as the studio loads it (knob values by number).
+fn hydra_preset(slug: &str) -> Programm {
+    let pfad = format!("{}/../../ui/presets/factory/modular/synth-hydra-{slug}.preset.json", env!("CARGO_MANIFEST_DIR"));
+    let doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&pfad).unwrap()).unwrap();
+    let mut p = uebersetze(include_str!("../demos/synth-hydra.json"), SR).unwrap_or_else(|e| panic!("{e}"));
+    for (k, x) in doc["werte"].as_object().unwrap() {
+        p.setze_regler(k.trim_start_matches("knob").parse().unwrap(), x.as_f64().unwrap() as f32);
+    }
+    p
+}
+
+/// RMS (both sides) over the first 0.4 s of `noten` played together at velocity 0.79.
+fn anschlag_rms(slug: &str, noten: &[u8]) -> f64 {
+    let mut p = hydra_preset(slug);
+    for n in noten { p.note_an(*n, 0.79); }
+    let mut s = 0.0f64;
+    let n = (0.4 * SR) as usize;
+    for _ in 0..n { let (l, r) = p.sample_stereo(); s += (l as f64).powi(2) + (r as f64).powi(2); }
+    (s / (2 * n) as f64).sqrt()
+}
+
+/// Measured 2026-12-04: Noise Perc with eight notes was 18.1 dB louder than with one (= 20 log10 8): its operators run at fixed
+/// frequencies, so every key made the same noise and the voices added in phase. Each voice starts the fixed operators at its own
+/// phase now, so the sum of eight voices grows like uncorrelated noise (about 9 dB for steady noise; this decaying burst measures +4.9 dB), not like a copy (18 dB).
+#[test]
+fn rauschen_der_festen_operatoren_ist_je_stimme_unkorreliert() {
+    let eins = anschlag_rms("noise-perc", &[60]);
+    let acht = anschlag_rms("noise-perc", &[48, 50, 51, 53, 55, 56, 58, 60]);
+    let zuwachs = 20.0 * (acht / eins).log10();
+    println!("MESS noise-perc eight notes against one: {zuwachs:+.1} dB (copies: +18.1, uncorrelated steady noise: +9.0)");
+    assert!(zuwachs < 12.0, "eight voices add {zuwachs:.1} dB: the noise of the voices is still in phase");
+    assert!(zuwachs > 3.0, "eight voices add only {zuwachs:.1} dB");
+}
+
+/// Only fixed-frequency operators start at a voice-dependent phase: a ratio-mode operator follows the key and every voice plays the
+/// same key in phase as before, and voice 0 starts both kinds as before.
+#[test]
+fn nur_feste_operatoren_starten_je_stimme_anders() {
+    let spiele = |nr: usize, fix: f32| -> Vec<f32> {
+        let w = |n: &str| -> f32 {
+            match n { "algo" => 20.0, "o1_pegel" => 1.0, "o1_rueck" => 1.0, "o1_fixhz" => fix, "os" => 1.0, "waechter" => 1.0,
+                      _ => baukasten_dsp::ARTEN[35].frei.iter().find(|(k, _)| *k == n).map(|(_, v)| *v).unwrap_or(0.0) }
+        };
+        let e = fm::Einstellung::aus_werten(&w);
+        let mut v = fm::Stimme::mit_nr(nr);
+        (0..2_000).map(|_| v.prozess(&e, SR, fm::Eingabe { hz: 220.0, gate: 1.0, trig: 1.0, vel: 1.0, index: 1.0, rueck: 0.0, zeit: 1.0, op: fm::op_aus_werten(&w) })).collect()
+    };
+    for fix in [0.0f32, 340.0] {
+        let (n0, n3, alt) = (spiele(0, fix), spiele(3, fix), {
+            // the state of `Stimme::neu()`, which is what every voice had before
+            let w = |n: &str| -> f32 {
+                match n { "algo" => 20.0, "o1_pegel" => 1.0, "o1_rueck" => 1.0, "o1_fixhz" => fix, "os" => 1.0, "waechter" => 1.0,
+                          _ => baukasten_dsp::ARTEN[35].frei.iter().find(|(k, _)| *k == n).map(|(_, v)| *v).unwrap_or(0.0) }
+            };
+            let e = fm::Einstellung::aus_werten(&w);
+            let mut v = fm::Stimme::neu();
+            (0..2_000).map(|_| v.prozess(&e, SR, fm::Eingabe { hz: 220.0, gate: 1.0, trig: 1.0, vel: 1.0, index: 1.0, rueck: 0.0, zeit: 1.0, op: fm::op_aus_werten(&w) })).collect::<Vec<f32>>()
+        });
+        assert_eq!(n0, alt, "voice 0 must start as before (fixed {fix})");
+        if fix == 0.0 { assert_eq!(n0, n3, "a ratio-mode operator starts in phase on every voice"); } else { assert_ne!(n0, n3, "a fixed operator must start at its own phase on voice 3"); }
+    }
+}

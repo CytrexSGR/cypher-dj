@@ -173,3 +173,62 @@ test('wiring: the sixth view is pinned in the page files', () => {
   assert.match(lies('public/app.js'), /setzeGraph\(bindeGraph\(\{ post: jsonPost/);
   assert.match(lies('areas/controller/pult_production.ts'), /const ANSICHT = [^\n]*graph\)\$\//);
 });
+
+// ---- acceptance fixes (wave 19, S4): a sentence instead of the raw code, English kinds, no edge behind a foreign node
+test('S4: a module open instead of the live set shows a sentence, not the code kein_liveprojekt', async () => {
+  await aufbau();
+  antworten['/graph/studio?ebene=modul&container=A'] = { code: 409, j: { fehler: 'kein_liveprojekt' } };
+  eins('[data-gehe="A"]').click();
+  await setzt();
+  const t = eins('[data-g="flaeche"]').textContent;
+  assert.ok(!/kein_liveprojekt/.test(t), t);
+  assert.match(t, /^The live set is not open\. Open the live set/);
+  antworten['/graph/studio?ebene=modul&container=A'] = { code: 409, j: { fehler: 'leerer_container' } };
+  w.zustand.letzte = ''; await w.hole();
+  assert.match(eins('[data-g="flaeche"]').textContent, /empty/i);
+});
+
+test('S4: node kinds and sub lines are English; a name the table does not know stays as it is', () => {
+  const k = (art, info) => ({ id: art, art, name: 'x', info });
+  const alles = { ebene: 'modul', knoten: [k('gruppe', { modul: 'gruppe' }), k('container', { typ: 'leer' }), k('eingang'), k('ausgang'), k('wahl'), k('zzz_neu')], kanten: [] };
+  const { svg } = svgText(alles, {});
+  const zeilen = [...svg.matchAll(/class="g-art" [^>]*>([^<]*)</g)].map((m) => m[1]);
+  assert.deepEqual(zeilen, ['Group', 'Empty', 'Input', 'Output', 'Select', 'zzz_neu']);
+  for (const wort of ['GRUPPE', 'LEER', 'EINGANG', 'AUSGANG', 'gruppe', 'leer', 'eingang', 'ausgang']) assert.ok(!zeilen.includes(wort), wort);
+});
+
+// points on the drawn edge (M, C and L segments of the path), 40 per curve
+function pfadPunkte(d) {
+  const zahlen = (s) => s.trim().split(/[ ,]+/).map(Number);
+  const teile = [...d.matchAll(/([MCL])([^MCL]*)/g)];
+  const pts = []; let p = null;
+  for (const [, c, rest] of teile) {
+    const z = zahlen(rest);
+    if (c === 'M') { p = [z[0], z[1]]; pts.push(p); }
+    else if (c === 'L') { const q = [z[0], z[1]]; for (let i = 1; i <= 40; i++) pts.push([p[0] + (q[0] - p[0]) * i / 40, p[1] + (q[1] - p[1]) * i / 40]); p = q; }
+    else for (let o = 0; o + 5 < z.length; o += 6) {
+      const [x1, y1, x2, y2, x3, y3] = z.slice(o, o + 6);
+      for (let i = 1; i <= 40; i++) { const t = i / 40, u = 1 - t;
+        pts.push([u ** 3 * p[0] + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t ** 3 * x3, u ** 3 * p[1] + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t ** 3 * y3]); }
+      p = [x3, y3];
+    }
+  }
+  return pts;
+}
+
+test('S4: an edge that spans a layer does not run through a foreign node (DELAY 1 -> Container A behind MACHINE 1)', () => {
+  const modul = { ebene: 'modul', knoten: [
+    { id: 'm1', art: 'spur', name: 'M1.1' }, { id: 'm2', art: 'spur', name: 'M1.2' }, { id: 'g', art: 'gruppe', name: 'MACHINE 1' },
+    { id: 'r', art: 'return', name: 'DELAY 1' }, { id: 'A', art: 'container', name: 'Container A' }],
+  kanten: [{ von: 'm1', nach: 'g', art: 'signal' }, { von: 'm2', nach: 'g', art: 'signal' }, { von: 'g', nach: 'A', art: 'signal' }, { von: 'r', nach: 'A', art: 'signal' }] };
+  const { svg } = svgText(modul, {});
+  const boxen = [...svg.matchAll(/data-id="([^"]+)"><rect x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)]
+    .map((m) => ({ id: m[1], x: +m[2], y: +m[3], b: +m[4], h: +m[5] }));
+  const pfade = [...svg.matchAll(/<path class="g-kante[^"]*" d="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(pfade.length, 4);
+  const innen = (p, b) => p[0] > b.x + 1 && p[0] < b.x + b.b - 1 && p[1] > b.y + 1 && p[1] < b.y + b.h - 1;
+  const kanten = modul.kanten;
+  kanten.forEach((e, i) => {
+    for (const p of pfadPunkte(pfade[i])) for (const b of boxen) if (b.id !== e.von && b.id !== e.nach) assert.ok(!innen(p, b), `${e.von}->${e.nach} runs through ${b.id}`);
+  });
+});
