@@ -323,7 +323,12 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
       return m.text.trim() === '' ? [] : [{ kanal: STROM_KANAL[st as keyof typeof STROM_KANAL], musterMs: typeof m.zeit === 'number' ? m.zeit : null }];
     }) }));
   // counter per voice (W26): the same events as the book above (graph changes), the pattern files for first sight, GET and POST /gewissen
-  this.bewegung.hoere((kanal, quelle) => { const n = quelle === 'graph' ? stromVonKanal(kanal) : null; if (n !== null) this.gewissen.material(n, 'graph'); });
+  this.bewegung.hoere((kanal, quelle) => {
+    const n = quelle === 'graph' || quelle === 'regler' ? stromVonKanal(kanal) : null;
+    if (n === null) return;
+    if (quelle === 'graph') this.gewissen.material(n, 'graph');
+    else this.gewissen.fahrt(n, (st) => this.gewissenRolle(st));   // S6b: a ramp on a knob of the graph is a sound ride
+  });
   this.gewissenSehen = (ausser) => this.gewissen.beobachte(ALLE_STROEME.filter((st) => st !== ausser && (!istBkStrom(st) || this.erzeugerLebt(st))).map((st) => ({ strom: st, text: leseMusterStand(this.musterOrdner(st)).text })));
   const rolleVon = (st: number) => {
     const ziel = this.erzeugerLebt(st) ? leseLebt(this.musterOrdner(st))?.ziel : null;

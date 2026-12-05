@@ -6,7 +6,7 @@
 // und L dem Browser links (app.js bindeSchublade). Gibt ctx.zug (Zug-Lauf) und die Auswahl an die Piano-Roll weiter.
 // Clip-Loop (Spec 6.17): Strg+L schaltet den Loop der gewählten Clips (loop_beats = Länge bzw. null), danach zieht die rechte Kante die
 // Länge; die Überlagerung zeigt jede Wiederholung als Kachel mit Trennstrich. Teilen und links kürzen sind bei Loop-Clips gesperrt.
-import { xZuBeat, rasterBeats, beatsProTakt, rasten } from './timeline.js';
+import { xZuBeat, rasterBeats, beatsProTakt, rasten, clipSekText } from './timeline.js';
 import { CLIP_KOPF, clipKasten, sichtbar, spurIndexBeiTabelle, spurZeile } from './layout.js';
 import { neueClipIds, neuerZugLauf, findeClip } from './draft.js';
 import { oeffneMenue } from './context_menu.js';
@@ -24,6 +24,8 @@ export function bindeClips(ctx) {
   ctx.beimAuswahl = [];
   ueber.tabIndex = 0;
   ueber.title = 'Click: select clip, start marker · drag: move · edges: trim · top corners: fade · Del · Ctrl+D duplicate · Ctrl+E split at marker · Ctrl+J glue · Ctrl+C copy · Ctrl+X cut · Ctrl+V paste at the marker · Ctrl+L loop on/off · right click: edit menu · double click on an instrument track: new MIDI clip · wheel: scroll · Ctrl+wheel: zoom';
+
+  const TITEL = ueber.title;
 
   ctx.setzeAuswahl = (ids) => {
     const neu = [...new Set(ids)];
@@ -78,6 +80,7 @@ export function bindeClips(ctx) {
     const t = trefferClip(st.projekt, st.ansicht, e.offsetX, e.offsetY, ctx.zeilen());
     st.hover = t ? { id: t.clip.id, zone: t.zone } : null;
     ueber.style.cursor = t && (t.zone === 'links' || t.zone === 'rechts') ? 'ew-resize' : '';
+    ueber.title = t ? `${t.clip.name ? `${t.clip.name}: ` : ''}${clipSekText(t.clip, st.projekt.tempo_karte, st.projekt.tempo_bpm || 120)} · ${TITEL}` : TITEL;   // tempo map task 17
   });
   ueber.addEventListener('pointerleave', () => { if (!st.hover && !ueber.style.cursor) return; st.hover = null; ueber.style.cursor = ''; });
 
@@ -109,7 +112,7 @@ export function bindeClips(ctx) {
       // Spec 6.34: aus dem Stand p, der gezeigt bzw. gesendet wird (nicht aus p0): derselbe Clip dort, dieselbe Bewegung der Maus
       zug.bewege((p) => {
         const f = findeClip(p, t.clip.id);
-        const befehle = f ? zugBefehle(p, { ...t, clip: f.clip, spur: f.spur, spurIndex: f.spurIndex }, auswahl, dBeat, dSpur, raster, p.tempo_bpm) : [];
+        const befehle = f ? zugBefehle(p, { ...t, clip: f.clip, spur: f.spur, spurIndex: f.spurIndex }, auswahl, dBeat, dSpur, raster, p) : [];
         return { label: zugLabel(t.zone, befehle), befehle };
       });
     };

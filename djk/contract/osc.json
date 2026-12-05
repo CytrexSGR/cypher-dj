@@ -67,7 +67,7 @@
     "invariante_art": {"abschnitt": "5.9", "liste": ["sub_doppelt", "master_leer", "hoerschein"]},
     "protokollfehler_grund": {"abschnitt": "16.2", "liste": ["unbekannte_adresse", "falsche_typen", "protokoll"]},
     "nb_zustand": {"abschnitt": "5.10", "codes": {"0": "durchreichen", "1": "schleife", "2": "ausgeblendet", "3": "rueckgabe"}},
-    "gruende": {"abschnitt": "16.2", "liste": ["zu_spaet", "regler_beim_menschen", "regler_verplant", "ueberlappung", "nur_hand", "nur_rampe", "unbekannter_regler", "unbekanntes_deck", "ausserhalb_bereich", "kein_hoerschein", "hoerschein_anderer_kanal", "hoerschein_anderer_inhalt", "hoerschein_anderes_tempo", "hoerschein_abgelaufen", "hoerschein_anderer_abschnitt", "ziel_ungehoert", "keine_stems", "hoerschein_nicht_sync", "hoerschein_pegel", "invariante_sub_doppelt", "invariante_master_leer", "deck_beruehrt", "deck_hoerbar", "deck_laeuft", "nicht_geladen", "material_fehlt", "pruefung", "budget_speicher", "budget_stretcher", "karte_voll", "tempo_rampe", "ki_gestoppt", "rechner_fehlt", "kein_stretcher", "autonomie", "form", "hand", "abbruch", "ki_stopp", "unbekannte_adresse", "falsche_typen", "protokoll", "grenze_sub", "neustart", "datei_fehlt", "format", "audio_fehlt", "zu_gross", "spur_bereich", "reserviert", "kein_eingang", "aufnahme_laeuft", "zu_viele_scharf", "eingang_fehlt", "kein_platz", "warp_maschine_fehlt", "nur_andreas", "auto_ziel_unbekannt", "laeuft", "host_fehlt", "kein_rueckweg", "belegt", "schreiber_ueberlauf", "zelle_leer", "live_ohne_container", "dj_doppelt", "send_ausser_modul", "zellen_ungueltig"]}
+    "gruende": {"abschnitt": "16.2", "liste": ["zu_spaet", "regler_beim_menschen", "regler_verplant", "ueberlappung", "nur_hand", "nur_rampe", "unbekannter_regler", "unbekanntes_deck", "ausserhalb_bereich", "kein_hoerschein", "hoerschein_anderer_kanal", "hoerschein_anderer_inhalt", "hoerschein_anderes_tempo", "hoerschein_abgelaufen", "hoerschein_anderer_abschnitt", "ziel_ungehoert", "keine_stems", "hoerschein_nicht_sync", "hoerschein_pegel", "invariante_sub_doppelt", "invariante_master_leer", "deck_beruehrt", "deck_hoerbar", "deck_laeuft", "nicht_geladen", "material_fehlt", "pruefung", "budget_speicher", "budget_stretcher", "karte_voll", "tempo_rampe", "tempo_karte", "ki_gestoppt", "rechner_fehlt", "kein_stretcher", "autonomie", "form", "hand", "abbruch", "ki_stopp", "unbekannte_adresse", "falsche_typen", "protokoll", "grenze_sub", "neustart", "datei_fehlt", "format", "audio_fehlt", "zu_gross", "spur_bereich", "reserviert", "kein_eingang", "aufnahme_laeuft", "zu_viele_scharf", "eingang_fehlt", "kein_platz", "warp_maschine_fehlt", "nur_andreas", "auto_ziel_unbekannt", "laeuft", "host_fehlt", "kein_rueckweg", "belegt", "schreiber_ueberlauf", "zelle_leer", "live_ohne_container", "dj_doppelt", "send_ausser_modul", "zellen_ungueltig"]}
   },
   "adressen": [
     {"adresse": "/k/hallo", "typen": ",sii", "abschnitt": "4.1", "richtung": "an_kern", "felder": [
@@ -416,6 +416,10 @@
       {"name": "an", "typ": "i", "einheit": "schalter", "bereich": [0, 1]},
       {"name": "pegel_db", "typ": "f", "einheit": "db", "bereich": [-60, 0]},
       {"name": "ziel", "typ": "i", "einheit": "code", "bereich": [0, 1], "notiz": "0 master (vor dem Limiter), 1 cue"}]},
+    {"adresse": "/k/arr/tempo_karte", "typen": ",hsi", "abschnitt": "4.11", "richtung": "an_kern", "felder": [
+      {"name": "id", "typ": "h", "einheit": "kennung"},
+      {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
+      {"name": "an", "typ": "i", "einheit": "schalter", "bereich": [0, 1], "notiz": "1 the tempo map of the playback plays again (armed from the current project beat), 0 it is off"}]},
     {"adresse": "/k/arr/freeze", "typen": ",hsiddi", "abschnitt": "4.11", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
@@ -749,6 +753,8 @@
       {"name": "ein", "typ": "i", "einheit": "anzahl", "notiz": "input note ons taken in since this playback was loaded (wraps at 2^32)"},
       {"name": "aus", "typ": "i", "einheit": "anzahl", "notiz": "output note ons sent since this playback was loaded (a step skipped by chance does not count; wraps at 2^32)"},
       {"name": "verloren", "typ": "i", "einheit": "anzahl", "notiz": "input note ons dropped (queue or held set full) since this playback was loaded (wraps at 2^32); 2 Hz per track with an active stage, playing or stopped, once with zeros when the stage goes away"}]},
+    {"adresse": "/zustand/arr/tempo_karte", "typen": ",i", "abschnitt": "5.13", "richtung": "vom_kern", "felder": [
+      {"name": "zustand", "typ": "i", "einheit": "code", "bereich": [0, 3], "notiz": "0 no map in the playback, 1 aktiv (the core plays the map), 2 uebersteuert (the hand ramped the tempo), 3 aus (switched off with /k/arr/tempo_karte); on change and at 2 Hz"}]},
     {"adresse": "/zustand/warp", "typen": ",iiiii", "abschnitt": "5.13", "richtung": "vom_kern", "felder": [
       {"name": "stimmen", "typ": "i", "einheit": "anzahl", "notiz": "Stimmen im Warp-Werk (COMPLEX, TONES), eine auslaufende mitgezählt"},
       {"name": "unterlauf", "typ": "i", "einheit": "anzahl", "notiz": "Ausfälle des Rings während einer Stimme (Stille mit 2-ms-Blende), seit Kern-Start; soll 0 bleiben"},

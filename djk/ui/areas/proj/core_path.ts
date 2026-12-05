@@ -172,6 +172,12 @@ export class KernWeg {
     const id = this.ctx.sende('/k/hand/frei', { quelle, pfade });
     return this.ctx.warteQuittung(id);
   }
+  // Tempo map task 18 (D7, §4.11 /k/arr/tempo_karte): an 1 plays the playback's tempo map again, an 0 switches it off. Any source may; the state comes
+  // back as /zustand/arr/tempo_karte.
+  async tempoKarte(an: boolean, quelle: Quelle): Promise<Quittung> {
+    const id = this.ctx.sende('/k/arr/tempo_karte', { quelle, an: an ? 1 : 0 });
+    return this.ctx.warteQuittung(id);
+  }
   // AK34 (D6): end every override in the core, source andreas (server housekeeping, as nachNeustart)
   autoFrei(): Promise<Quittung> { return this.auto(0, 'fader', 1, 'andreas'); }
   // 1.12 slice 3 (D11): arm one track for automation recording; spur 0 only with an 0 (disarms all). Only the source andreas may do it (nur_andreas).

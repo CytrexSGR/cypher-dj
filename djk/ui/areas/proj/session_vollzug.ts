@@ -2,6 +2,8 @@ import {
   BK_LIVE_SLOTS, BK_PARAMETER, FADER_MAX, FADER_MIN, type Projekt, alleStraenge, bkSlot, kanonisch, sucheClip, sucheSpur, sucheStrang,
 } from '../../project/model.ts';
 import { alleAudioClips } from '../../project/commands.ts';
+import { hatKarte } from '../../project/tempo_rechnung.ts';
+import { basisWechselUnterKarte } from '../../project/tempo_playback.ts';
 import { HK_ZIELE } from '../../project/envelope.ts';
 import type { Haken, Meta, Wirkung } from '../../project/history.ts';
 import { type Quelle, type Quittung, quittungAbgelehnt, quittungOk } from './core_path.ts';
@@ -81,7 +83,7 @@ export async function vollziehe(this: ProjSitzung, o: Offen, quelle: Quelle, reg
       const dekodiertAnders = this.betrifftWiedergabe(p, this.gleicheDekodiertAb(p, false));
       // 1.14: a gone track or take ends its audition and the map change always reloads. The map itself changes only after the entry is logged.
       vorab.vorhoeren = this.gueltigeVorhoeren(o, p);
-      if (betrifftWiedergabe || dekodiertAnders || vorab.vorhoeren.size !== o.vorhoeren.size) {
+      if (betrifftWiedergabe || dekodiertAnders || basisWechselUnterKarte(alt, p) || vorab.vorhoeren.size !== o.vorhoeren.size) {
         vorab.wiedergabe = this.bereiteWiedergabe(o, p, vorab.vorhoeren);
       }
     }
@@ -126,7 +128,8 @@ export async function vollziehe(this: ProjSitzung, o: Offen, quelle: Quelle, reg
   if (kanonisch(alt.metronom) !== kanonisch(neu.metronom)) kern.metronom = await this.kern.metronom(neu, quelle);
   // a container that gets a module is told after the swap; a refusal takes the swap back (below); what the core reported stays in /lage
   const nach = neu.live ? await this.sendeContainer(neu, 'nach', quelle) : [];
-  if (alt.tempo_bpm !== neu.tempo_bpm) {                                                               // Spec 2.7: ein Tempo-Weg
+  // under a map (old or new) no kern.tempo: the playback reload carries base and map, the next start sets the master
+  if (alt.tempo_bpm !== neu.tempo_bpm && !hatKarte(alt) && !hatKarte(neu)) {                           // Spec 2.7: ein Tempo-Weg
     if (this.sperren > 0) { o.merk.tempo = true; kern.tempo = { aufgeschoben: true }; } else kern.tempo = await this.kern.tempo(neu.tempo_bpm, quelle);
   }
   this.hosts.abgleich(neu);                  // plan 1.11 task 7: after the playback is loaded (a removed stage is gone from the core before its host stops)
@@ -231,7 +234,7 @@ export function uebernimm(this: ProjSitzung, w: Wirkung, meta: Meta): Promise<vo
     if (stummStart.length) o.merk.stummStart = stummStart;
     this.meldeRegler(o, await this.kern.setzeRegler(vorher, quelle));
     const dekodiertAnders = neu.live ? dekodiert : this.betrifftWiedergabe(neu, this.gleicheDekodiertAb(neu, false));
-    if (w.betrifft_wiedergabe || dekodiertAnders) {
+    if (w.betrifft_wiedergabe || dekodiertAnders || basisWechselUnterKarte(alt, neu)) {
       const l = await this.ladeOderMerke(quelle);
       if (nachher.length) {
         if (l.aufgeschoben === true) o.merk.reglerNach.push(...nachher);

@@ -136,7 +136,7 @@ RenderErgebnis rendere(const RenderAuftrag& a) {
   if (a.gegenprobe_auto) {
     if (w.snap->n_auto_lanes == 0) return weg("gegenprobe", "keine Lane");
 #ifndef CYPHERDJ_MUTATION_RENDER_GEGENPROBE_AUTO_BLIND   // error case (Automation Slice 1): the counter-check does not touch a lane, so it stays equal (blind)
-    const double schritt = a.bpm / 60.0 / 48000.0;   // beats of one sample at the constant tempo of the render
+    const double schritt = a.bpm / 60.0 / 48000.0;   // beats of one sample at the constant tempo of the render (with a tempo map: the tempo at von_beat; the counter-check only)
     for (ArrAutoPunkt& pt : w.snap->auto_punkte) pt.beat += schritt;   // the points are in w.snap (not yet in the core), changeable like warp_frame
 #endif
   }

@@ -69,6 +69,7 @@ export const BEFEHLE = {
   '/k/arr/stopp': f('hsi', 'id quelle quant'),
   '/k/arr/loop': f('hsidd', 'id quelle an von_beat bis_beat'),
   '/k/arr/metronom': f('hsifi', 'id quelle an pegel_db ziel'),
+  '/k/arr/tempo_karte': f('hsi', 'id quelle an'),   // tempo map task 3 (§4.11)
   '/k/arr/freeze': f('hsiddi', 'id quelle spur von_beat bis_beat kennung'),        // Paket K3
   '/k/arr/abgriff': f('hsiiiddi', 'id quelle art nr punkt von_beat bis_beat kennung'),   // 1.10 slice 7 (T5)
   '/k/arr/ins_host': f('hsii', 'id quelle h gesund'),                                // plan 1.11 T5 (§4.11)
@@ -134,6 +135,7 @@ export const AUSGABEN = {
   '/zustand/ein': f('ihhhh', 'verbunden midi_gesehen midi_verloren midi_sample flanke_sample'),   // I08 (§5.14)
   '/zustand/rec': f('iiihdiii', 'status kennung scharf luecken projekt_beat ausgang_vorhalt quantum rec_midi_scharf'),   // 1.8 (§5.14)
   '/zustand/zelle': f('siiddid', 'spur zelle verwaist ab_beat versatz_beats wartend wartend_ab'),   // loop deck V0 (§5.13): the cell state of one loop deck track
+  '/zustand/arr/tempo_karte': f('i', 'zustand'),   // tempo map task 3 (§5.13)
   '/zustand/arr/midi': f('iiiii', 'spur gehalten ein aus verloren'),   // strand 7 task 3.3 (§5.13), type entry only: the Attrappe never sends it
   '/zustand/mod': f('if', 'nr wert'),   // strand 6 D11 (§5.13), type entry only: the Attrappe has no modulators and never sends it
   '/zustand/warp': f('iiiii', 'stimmen unterlauf kein_platz spaet faeden'),   // 1.13 Slice 2 (§5.13): Zähler des Warp-Werks

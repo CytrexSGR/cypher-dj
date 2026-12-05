@@ -9,9 +9,38 @@ import { tonartFehler } from '../public/harmonie.js';
 import { META_FELDER, metaWertFehler } from './abgabe_meta.ts';
 import { ab, erlaube, zahlOk, zahl, flagge, idArg, type Args, type Handler } from './commands_helpers.ts';
 import { ordneMarker } from './marker.ts';
+import { ordneTempoKarte, TEMPO_KARTE_EINTRAEGE_MAX, rampeBeats } from './tempo_map_model.ts';
+import type { TempoPunkt } from './model.ts';
 import { MARKER_FARBE_MAX, MARKER_MAX, markerNameFehler } from '../public/production/marker.js';
 
 const EPS = 1e-9;
+
+// One entry of the tempo map from command arguments (`wo` names it in the detail and turns on the unknown-field check):
+// beat 0..MAX_BEAT, bpm TEMPO_MIN..TEMPO_MAX, rampe_beats >= 1 optional.
+function tempoPunktAus(a: Args, wo: string): TempoPunkt {
+  const sp = (k: string): string => (wo ? `${wo}.${k}` : k);
+  if (wo) for (const k of Object.keys(a)) if (!['beat', 'bpm', 'rampe_beats'].includes(k)) ab('argument_ungueltig', `${sp(k)}: unknown field`);
+  const beat = a.beat, bpm = a.bpm, r = a.rampe_beats;
+  if (!zahlOk(beat) || beat < 0 || beat > MAX_BEAT) ab('argument_ungueltig', `${sp('beat')}: number 0..${MAX_BEAT} expected`);
+  if (!zahlOk(bpm) || bpm < TEMPO_MIN || bpm > TEMPO_MAX) ab('argument_ungueltig', `${sp('bpm')}: number ${TEMPO_MIN}..${TEMPO_MAX} expected`);
+  if (r !== undefined && (!zahlOk(r) || r < 1 || r > MAX_BEAT)) ab('argument_ungueltig', `${sp('rampe_beats')}: number 1..${MAX_BEAT} expected`);
+  return r === undefined ? { beat: beat as number, bpm: bpm as number } : { beat: beat as number, bpm: bpm as number, rampe_beats: r as number };
+}
+
+// The whole map after a command: sorted, at most 31 entries (tempo_karte_zu_viele), one entry per beat (argument_ungueltig) and every ramp over before
+// the next entry (tempo_ueberlappung); an empty list takes the field away.
+function setzeTempoKarte(p: Projekt, liste: TempoPunkt[]): void {
+  if (liste.length > TEMPO_KARTE_EINTRAEGE_MAX) ab('tempo_karte_zu_viele', `at most ${TEMPO_KARTE_EINTRAEGE_MAX} tempo map entries`);
+  const l = [...liste].sort((x, y) => x.beat - y.beat);
+  for (let i = 1; i < l.length; i += 1) {
+    const v = l[i - 1];
+    if (l[i].beat - v.beat < EPS) ab('argument_ungueltig', `two entries on beat ${v.beat}`);
+    const ende = v.beat + rampeBeats(v);
+    if (l[i].beat < ende - EPS) ab('tempo_ueberlappung', `the ramp at beat ${v.beat} ends on beat ${ende}, after the entry at beat ${l[i].beat}`);
+  }
+  p.tempo_karte = l;
+  ordneTempoKarte(p);
+}
 
 export const TRANSPORT = {
   tempo_setzen(p, a) {
@@ -19,6 +48,34 @@ export const TRANSPORT = {
     if (!zahlOk(a.bpm)) ab('argument_ungueltig', 'bpm: number expected');
     if (a.bpm < TEMPO_MIN || a.bpm > TEMPO_MAX) ab('tempo_bereich', `${a.bpm} (${TEMPO_MIN}..${TEMPO_MAX})`);
     p.tempo_bpm = a.bpm;
+  },
+
+  // Tempo map (project field `tempo_karte`, stored sorted by beat, never empty, project beats only; `tempo_setzen` stays the tempo at beat 0).
+  // {eintraege: [{beat, bpm, rampe_beats?}]}: replaces the whole map, [] removes it. {beat, bpm, rampe_beats?}: inserts the entry or replaces the one on
+  // that beat. {beat}: removes the entry (tempo_punkt_unbekannt). tempo_karte_zu_viele: the 32nd entry. tempo_ueberlappung: a ramp ends after the next entry.
+  // tracker_live: the live container follows the core tempo and has no map.
+  tempo_karte_setzen(p, a) {
+    erlaube(a, 'eintraege');
+    if (p.live) ab('tracker_live', 'the live container has no tempo map');
+    if (!Array.isArray(a.eintraege)) ab('argument_ungueltig', 'eintraege: list expected');
+    setzeTempoKarte(p, (a.eintraege as unknown[]).map((e, i) => {
+      if (!istObjekt(e)) return ab('argument_ungueltig', `eintraege[${i}]: object expected`);
+      return tempoPunktAus(e as Args, `eintraege[${i}]`);
+    }));
+  },
+
+  tempo_punkt(p, a) {
+    erlaube(a, 'beat', 'bpm', 'rampe_beats');
+    if (p.live) ab('tracker_live', 'the live container has no tempo map');
+    const e = tempoPunktAus(a, '');
+    setzeTempoKarte(p, [...(p.tempo_karte ?? []).filter((x) => Math.abs(x.beat - e.beat) >= EPS), e]);
+  },
+
+  tempo_punkt_weg(p, a) {
+    erlaube(a, 'beat');
+    const beat = zahl(a, 'beat', 0, MAX_BEAT)!;
+    if (!(p.tempo_karte ?? []).some((x) => Math.abs(x.beat - beat) < EPS)) ab('tempo_punkt_unbekannt', `no tempo map entry on beat ${beat}`);
+    setzeTempoKarte(p, p.tempo_karte!.filter((x) => Math.abs(x.beat - beat) >= EPS));
   },
 
   // Meter n/4 (plan production, Task 13): one per project, denominator 4. Not a playback change: the page server sends the beats per bar

@@ -93,6 +93,7 @@ import * as SC from './areas/spur/schleifen.ts';
 import * as DK from './areas/live/deck.ts';
 import * as GF from './areas/live/graph_fx.ts';
 import * as NS from './areas/live/restart.ts';
+import * as TS from './areas/live/tempo_state.ts';
 import * as SD from './areas/live/strudel.ts';
 import { BewegungsBuch } from './areas/live/bewegung.ts';
 import { Gewissen } from './areas/live/gewissen.ts';
@@ -126,7 +127,8 @@ export class Oberflaeche {
   private readonly letzte = new Map<string, number>();
   readonly bewegung = new BewegungsBuch(Date.now());   // standstill reading (GET /bewegung)
   readonly gewissen = new Gewissen({ takt: () => { const b = Number((this.kern.uhr as unknown as { beat?: number } | null)?.beat); return Number.isFinite(b) ? Math.floor(b / this.proTakt()) + 1 : null; },
-    zaehlt: (strom) => !istBkStrom(strom) || this.erzeugerLebt(strom) });   // counter of material age per stream (GET /gewissen), fed by the same events as the book
+    zaehlt: (strom) => !istBkStrom(strom) || this.erzeugerLebt(strom),
+    unhoerbar: (strom) => { const f = this.stand.regler[`erz/${strom}/fader`]; return typeof f === 'number' && f <= -60; } });   // counter of material age per stream (GET /gewissen), fed by the same events as the book
   private readonly pegelPuffer = new PegelPuffer();   // ungedrosselt, vor der SSE-Drossel gefüttert (GET /pegel)
   private readonly wartend = new Map<string, NodeJS.Timeout>();
   private spektrumLetzt: { kanal: string; rahmen: number; pegel: string; zeit: number } | null = null;   // 1.15 A7b: last /zustand/spektrum frame
@@ -218,7 +220,7 @@ export class Oberflaeche {
     this.pruefmodus = this.pruefmodusAusKonfig();
     this.kern = new KernAnbindung({ kernPort: opt.kernPort, aboPort: opt.aboPort, name: 'oberflaeche' }, {
       nachricht: (d) => this.vomKern(d),
-      gesendet: (adresse, felder) => { if (adresse !== '/k/hallo') opt.log?.({ typ: 'an_kern', adresse, felder }); },
+      gesendet: (adresse, felder) => { if (adresse !== '/k/hallo') opt.log?.({ typ: 'an_kern', adresse, felder }); this.tempoGesendet(adresse, felder); },
       zustand: (neu) => this.verteile({ a: 'kern', f: { zustand: neu } }),
       unlesbar: (grund) => opt.log?.({ typ: 'unlesbar', grund }),
     });
@@ -339,6 +341,7 @@ export class Oberflaeche {
     if (neuerKern && erstkontakt && platte !== null) this.planWartet = { generation: Number(f.generation), plan: this.boxFxSchnappschuss() };
     else if (neuerKern) this.boxFxPlanen();   // Paket 2 Slice 5 (F07): Schnappschuss VOR dem Leeren (B15)
     this.planWartetFuehren(d.adresse, Number(f.generation), gruss);
+    if (d.adresse === '/k/willkommen' || d.adresse === '/e/neustart') this.tempoWort(d.adresse, Number(f.generation), gruss, neuerKern, erstkontakt);   // W28 S7: a kern that has just started gets the tempo of the studio again
     if (neuerKern || gebremst) this.spektrumLetzt = null;   // 1.15 A7b: the new kern starts with the selector at 0
     if (neuerKern || gebremst) { this.stand.fx = [null, null]; this.stand.fxZuweisung = [{}, {}, {}]; }  // after a restart all units are off
     if (neuerKern || gebremst) this.stand.hallPool = null;   // mehrkern Task 5: a new kern says it again within 0.5 s, or has no pool
@@ -476,6 +479,14 @@ export class Oberflaeche {
   private vomPlatte: NeustartStand | null = null;
   private kernSample: number | null = null;   // the sample position of the kern's last greeting: the file keeps it to tell another kern life
   private planTimer: ReturnType<typeof setTimeout> | null = null;
+  // W28 S7: the tempo of the studio survives a restart (letztes_tempo.json), see areas/live/tempo_state.ts
+  readonly tempoStand = TS.neuerTempoStand(undefined);
+  private tempoDatei(...a: Parameters<typeof TS.tempoDatei>) { return TS.tempoDatei.call(this, ...a); }
+  ladeTempoStand(...a: Parameters<typeof TS.ladeTempoStand>) { return TS.ladeTempoStand.call(this, ...a); }
+  tempoGesendet(...a: Parameters<typeof TS.tempoGesendet>) { return TS.tempoGesendet.call(this, ...a); }
+  merkeTempo(...a: Parameters<typeof TS.merkeTempo>) { return TS.merkeTempo.call(this, ...a); }
+  private tempoWort(...a: Parameters<typeof TS.tempoWort>) { return TS.tempoWort.call(this, ...a); }
+  private tempoSenden(...a: Parameters<typeof TS.tempoSenden>) { return TS.tempoSenden.call(this, ...a); }
   ladeNeustartStand(...a: Parameters<typeof NS.ladeNeustartStand>) { return NS.ladeNeustartStand.call(this, ...a); }
   private uebernehmeNeustartStand(...a: Parameters<typeof NS.uebernehmeNeustartStand>) { return NS.uebernehmeNeustartStand.call(this, ...a); }
   merkeNeustartStand(...a: Parameters<typeof NS.merkeNeustartStand>) { return NS.merkeNeustartStand.call(this, ...a); }
@@ -848,12 +859,14 @@ async function main(): Promise<void> {
     port: { type: 'string' }, 'kern-port': { type: 'string' }, 'abo-port': { type: 'string' },
     'leitstand-ws': { type: 'string' }, bestand: { type: 'string' }, arbeitsbestand: { type: 'string' }, log: { type: 'string' },
     'kern-pruefmodus': { type: 'string' }, 'ziel-kurve': { type: 'string' }, loops: { type: 'string' }, mediathek: { type: 'string' }, analyse: { type: 'string' }, korrekturen: { type: 'string' }, python: { type: 'string' }, katalog: { type: 'string' }, sammlungen: { type: 'string' }, 'welle-cache': { type: 'string' }, 'muster-ordner': { type: 'string' }, 'muster-bibliothek': { type: 'string' }, 'muster-sets': { type: 'string' }, kit: { type: 'string' }, digitalout: { type: 'string' },
-    'proj-wurzel': { type: 'string' }, 'arr-ordner': { type: 'string' },   // D1 S3 (Auftrag 14 e): Proben gegen den echten Server mit eigenen Ordnern
+    'proj-wurzel': { type: 'string' }, 'arr-ordner': { type: 'string' }, tempo: { type: 'string' },   // D1 S3 (Auftrag 14 e): Proben gegen den echten Server mit eigenen Ordnern
   } });
   const zk = v['ziel-kurve'];
   if (zk !== undefined && !ZIEL_KURVEN.includes(zk)) throw new Error(`--ziel-kurve ${zk}: erlaubt sind ${ZIEL_KURVEN.join(' oder ')}`);
   const pm = v['kern-pruefmodus'];
   if (pm !== undefined && pm !== 'an' && pm !== 'aus') throw new Error(`--kern-pruefmodus ${pm}: erlaubt sind an oder aus`);
+  const tempo = v.tempo === undefined ? undefined : Number(v.tempo);
+  if (tempo !== undefined && !(tempo >= 60 && tempo <= 200)) throw new Error(`--tempo ${v.tempo}: erlaubt sind 60 bis 200`);
   if (instanz() === '') heimPruefen();   // the page server started alone refuses an unmarked CYPHERDJ_HEIM at once, as djk-umzug does (a test instance keeps its shm folders)
   const vorgabe = ports();   // wirft bei ungültiger CYPHERDJ_INSTANZ (Startfehler, Exit 2), wie zuvor versatz()
   const logDatei = v.log ? fs.openSync(v.log, 'a') : null;
@@ -866,6 +879,7 @@ async function main(): Promise<void> {
     arbeitsbestand: v.arbeitsbestand ?? arbeitsbestandVorgabe(instanz()),
     mutationen: (process.env.OBERFLAECHE_MUTATION ?? '').split(',').filter(Boolean),
     kernPruefmodus: pm === undefined ? null : pm === 'an',
+    ...(tempo !== undefined ? { tempo } : {}),
     zielKurve: zk,
     loops: v.loops,
     digitalout: v.digitalout,

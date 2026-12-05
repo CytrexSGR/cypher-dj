@@ -23,6 +23,7 @@
 #include "cypherdj/deck_factory.h"
 #include "cypherdj/dsp/analysis_bands.h"
 #include "cypherdj/arr_host_measurement.h"
+#include "cypherdj/arr_tempo_map.h"
 #include "cypherdj/arrangement.h"
 #include "cypherdj/auto_pickup.h"
 #include "cypherdj/recording.h"
@@ -86,6 +87,9 @@ class Kern {
   int wartend() const { return plan_.wartend() + schatten_.wartend(); }  // §5.4 befehle_wartend
   bool neue_zeitachse() const { return neue_zeitachse_; }  // /k/set/neu im letzten Zyklus
   const Karte& karte() const { return plan_.karte(); }
+  int tempo_karte_zustand() const { return tempo_karte_.zustand; }   // tempo map task 3: 0 no map, 1 aktiv, 2 uebersteuert, 3 aus (tests)
+  int tempoplan_projekt_wartend() const { return plan_.wartend_quelle("projekt"); }   // tempo map task 3: armed entries that have not started (tests)
+  int64_t tempoplan_projekt_abgelehnt() const { return plan_.projekt_abgelehnt(); }   // tempo map task 2: map entries the plan refused (tests)
   int tempoplan_eintraege() const { return plan_.eintraege(); }   // Paket K3: offene Rampen (Spec 6.33, Tests)
   uint64_t ereignisse_verloren() const { return verloren_; }
 
@@ -485,6 +489,9 @@ class Kern {
   void warp_zustand(int64_t n0, int n);   // 1.13 Slice 2: /zustand/warp (§5.13b), bei Änderung und mit 2 Hz, solange ein Warp-Werk hängt
   void mod_zustand(int64_t n0, int n);    // strand 6 task 1.5: /zustand/mod (§5.13), one event per modulator of the snapshot at 25 Hz (every 1920 samples)
   int32_t warp_gemeldet_[4] = {-1, -1, -1, -1};
+  void tempo_karte_befehl(const Befehl& c, double beat0);   // tempo map task 3: /k/arr/tempo_karte (core.cpp)
+  void tempo_karte_melden(int64_t n0, int n);   // tempo map task 3: /zustand/arr/tempo_karte on change and at 2 Hz (core.cpp)
+  int tempo_karte_gemeldet_ = -1;
   void midi_zustand(int64_t n0, int n);   // strand 7 task 3.3: /zustand/arr/midi (§5.13) per track with an active MIDI stage at 2 Hz
   bool midi_gemeldet_[ARR_SPUREN] = {};   // the track was reported with a stage: when the stage goes away one report with zeros follows
   // loop deck K6: receipts of the launcher need the source of the command, which the launcher does not keep; a small table id -> quelle, filled at the acceptance, freed by the receipt 3, 5 or 7
@@ -627,6 +634,7 @@ class Kern {
     const int* art_;   // the four container arts of the kern (container_art_)
   };
   Tempoplan plan_;
+  TempoKarteStand tempo_karte_;   // tempo map task 2: what the per-cycle arming of the playback head key `tempo_karte` remembers (arr_tempo_map.h)
   KernUhr uhr_{plan_};
   cypherdj::stellwerk::HoerscheinRegister hoerschein_reg_;  // Ohr T14
   std::unique_ptr<cypherdj::stellwerk::Stellwerk> sw_;

@@ -428,7 +428,10 @@ export const verbindung = {
     },
     '/k/tempo/rampe': (K, a, b) => {
       // D1 Spec 6.33: eine Rampe im Bereich (den prüft im Kern schon das Netz) bricht einen Freeze ab (arr.mjs)
-      if (a.ziel_bpm >= 60 && a.ziel_bpm <= 200 && a.dauer_beats >= 1 && Number.isFinite(a.ab_beat)) K.arrTempoRampe?.(K.jetzt);
+      if (a.ziel_bpm >= 60 && a.ziel_bpm <= 200 && a.dauer_beats >= 1 && Number.isFinite(a.ab_beat)) {
+        if (K.arrTempoKarteRampe?.(a, b)) return;   // tempo map task 3 (D7): refused while the map plays and the source is not andreas
+        K.arrTempoRampe?.(K.jetzt);
+      }
       K.einsortieren(K.teilNeu(b, { ...a, politik: 1 }, 'tempo', { ziel: a.ziel_bpm }));
     },
     '/k/storno': (K, a, b) => {

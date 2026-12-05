@@ -1,5 +1,6 @@
 // 1.8 Slice 1: reine Teile der Take-Übernahme. Rohdatei (f32 verschränkt, 48 kHz, Stereo) -> WAV (IEEE float, Kopf 58 Byte wie core/include/cypherdj/wav.h),
 // und der Clip auf der Spur nach der Ersetzen-Regel (Spec 1.8 R7) mit den vorhandenen Befehlen, damit ein Verlaufseintrag entsteht.
+import { clipBpm } from './tempo_rechnung.ts';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -122,7 +123,8 @@ export function nehmeTakeAuf(projekt: Projekt, a: TakeAngabe): Projekt {
 }
 function nehme(projekt: Projekt, a: TakeAngabe): Projekt {
   const versatz = a.versatzSamples ?? 0, nachlauf = a.nachlaufSamples ?? 0;
-  const proSample = projekt.tempo_bpm / 60 / RATE;                       // beats per sample
+  const bpm = clipBpm(projekt, a.startBeat);                             // the take lies in one constant stretch (a start across a change is refused)
+  const proSample = bpm / 60 / RATE;                       // beats per sample
   const abzug = a.abgebrochen ? versatz : nachlauf;                      // D9: a take with a tail loses the tail, an early-ended one its own offset
   const laenge = abzug === 0 ? a.laengeBeats : Math.max(0, a.laengeBeats - abzug * proSample);
   if (!(laenge > 0)) throw new TakeFehler('leer', 'the take holds no audio after the latency offset');
@@ -141,7 +143,7 @@ function nehme(projekt: Projekt, a: TakeAngabe): Projekt {
   teileClipsAn(p, spur, [von, bis]);
   // what the range overwrites: a part that is a copy of a take clip (inside its range) is dropped, every other part is kept in the Original lane
   const alleTakeClips = (spur.takes ?? []).flatMap((t) => t.clips);
-  const istKopie = (c: Clip): boolean => c.art === 'audio' && alleTakeClips.some((t) => klingtGleich(c, t, p.tempo_bpm)
+  const istKopie = (c: Clip): boolean => c.art === 'audio' && alleTakeClips.some((t) => klingtGleich(c, t, clipBpm(p, a.startBeat))
     && c.start_beat >= t.start_beat - TAKE_KOPIE_EPS && c.start_beat + c.laenge_beats <= t.start_beat + t.laenge_beats + TAKE_KOPIE_EPS);
   const drin = spur.clips.filter(ueberlappt);
   const zuOriginal = drin.filter((c) => !istKopie(c)) as AudioClip[];
@@ -176,10 +178,10 @@ function nehme(projekt: Projekt, a: TakeAngabe): Projekt {
   spur = sucheSpur(p, a.spurId)!;
   const haupt = spur.clips.find((c) => !vorher.has(c.id)) as AudioClip;
   // the sample the player's signal begins at (the latency offset) plus the part of the take in front of the punch-in; the lane copy below carries it
-  const versatzS = versatz / RATE + (von - takeVon) * 60 / projekt.tempo_bpm;
+  const versatzS = versatz / RATE + (von - takeVon) * 60 / bpm;
   if (versatzS !== 0) haupt.offset_s = versatzS;
   if (schnittVorn || schnittHinten) {   // seam fades, only where a main-lane clip touches the new clip at a cut edge
-    const fade = (PUNCH_FADE_SAMPLES / RATE) * projekt.tempo_bpm / 60;
+    const fade = (PUNCH_FADE_SAMPLES / RATE) * bpm / 60;
     const ende = (c: Clip): number => c.start_beat + c.laenge_beats;
     for (const m of spur.clips.filter((c): c is AudioClip => c.art === 'audio' && c !== haupt)) {
       const ziel = Math.min(fade, Math.min(m.laenge_beats, haupt.laenge_beats) / 2);

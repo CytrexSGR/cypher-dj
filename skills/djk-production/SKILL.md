@@ -239,8 +239,9 @@ the ceiling. Raise `gain` in small steps; the limiter should reduce by about 3 d
 
 **The core can refuse a whole playback for one bad thing**, with no word from the commands. When it did, `proj_lage` carries `kern.nicht_geladen` (`rev_nicht_geladen`, `kern_grund`, `text`, `ursachen`),
 `proj_aendern` answers a hint with the same text, and `proj_transport {aktion: "start"}` is refused. A project that sounds like an old state after your change is the sign. Without `ursachen` the reason is only in the core's journal: `proj_undo` the last change and tell the human.
+While the transport runs, a `proj_aendern` that made the core load the playback again answers the hint `wiedergabe_neu_geladen {wiedergabe_rev, text}`: the human may hear a short crackle, so make such a change between phrases or with the transport stopped.
 A `proj_aendern` that leaves two clips of one track overlapping answers the hint `clips_ueberlappen` (track, both clip ids, the beats): both play, which doubles hits on a kit track; move or shorten one if it is not meant.
 
 After a mistake that reached the project, `proj_undo` is the clean way back, `proj_redo` brings an undone step back until the next change, and `proj_verlauf` lists the steps with
-who made them. `proj_versionen` and `proj_version_sichern` keep named states; save one before a large change. `proj_version_zurueck {id}` restores one (it saves the current state as
+who made them. `proj_versionen` and `proj_version_sichern` keep named states; save one before a large change. `proj_versionen {vergleich: [a, b]}` (two ids from the list, `"jetzt"` is the open state) changes nothing and answers what changed from a to b in project terms: `vergleich.zeile` is the three biggest changes in one line, `gleich` is true when nothing differs, and the other fields (tempo, key, length, tracks, clips, notes, markers) are there only when they say something. Read it before `proj_version_zurueck`. `proj_version_zurueck {id}` restores one (it saves the current state as
 "before restore" and reopens the project, so it is refused like any project switch). `proj_liste` lists the projects.

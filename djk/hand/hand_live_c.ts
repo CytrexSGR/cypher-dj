@@ -37,7 +37,7 @@ export async function reglerGriffe(p: Json): Promise<{ code: number; j: Json }> 
   const vor = await Promise.all((liste as Json[]).map(vorabLauteste));
   const antworten = await Promise.all((liste as Json[]).map((g, i) => sende(g, i).catch((e: Error) => ({ code: 502, j: { fehler: 'seite_nicht_erreichbar', text: e.message } as Json }))));
   const lauteste = await nachLauteste(antworten.map((r, i) => ({ v: vor[i], r })));   // the raises of one call share one level read (N2)
-  const griffe = antworten.map((r, i) => ({ ...r.j, pfad: (liste as Json[])[i].pfad, code: r.code, ok: !gescheitert(r), ...(lauteste[i] !== null ? { hinweise: [lauteste[i]] } : {}) }));
+  const griffe = antworten.map((r, i) => ({ ...r.j, pfad: (liste as Json[])[i].pfad, code: r.code, ok: !gescheitert(r), ...(lauteste[i] !== null ? { hinweise: [...(Array.isArray(r.j.hinweise) ? r.j.hinweise : []), lauteste[i]] } : {}) }));   // W28: the server's own hints stay
   const takte = new Set(griffe.map((g) => (g.felder as { ab_beat?: number } | undefined)?.ab_beat).filter((x) => typeof x === 'number'));
   const schlecht = griffe.filter((g) => !g.ok);
   const j: Json = { ok: schlecht.length === 0, griffe, gleicher_takt: takte.size <= 1 };

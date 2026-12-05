@@ -6,7 +6,8 @@
 //   graph    another instrument graph on the channel (the kern reports /e/graph, see BewegungsBuch.hoere)
 //   klang    another sound patch (POST /klang aktion lade)
 // NOT a change: a fader ride, a send, an EQ move, a scene save or load, a knob nudge. A stream that falls silent leaves the count; when it comes back its
-// age starts at 0. A stream whose fader is merely lowered still counts: lowering is not resting.
+// age starts at 0. A stream whose fader is merely lowered still counts: lowering is not resting. A stream whose fader is closed (at or below -60 dB)
+// keeps its count but carries `unhoerbar: true`: nobody hears it, so the hint and the line never name it.
 // nie_aus: true while the stream has not been silent for NIE_AUS_TAKTE bars since the piece began. The piece begins when the first stream plays after
 // all were silent (stille writes silence to every stream, so it ends the piece the same way).
 import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
@@ -14,9 +15,12 @@ import { json, koerper } from '../../http/transport.ts';
 import { ALLE_STROEME } from '../../../contract/streams.ts';
 
 export const NIE_AUS_TAKTE = 8;
+/** S1 (wave 28): a second change of material by the same writer within this many bars is a correction of the first, not the replacement of a running part. */
+export const KORREKTUR_TAKTE = 4;
 
 export type MaterialQuelle = 'muster' | 'graph' | 'klang' | 'seit_start' | 'gelobt';
-export interface GewissenOptionen { takt(): number | null; zaehlt?(strom: number): boolean }
+/** `unhoerbar`: the stream's fader is closed (at or below -60 dB): it still counts, but it is marked and never named as the next one to work on. */
+export interface GewissenOptionen { takt(): number | null; zaehlt?(strom: number): boolean; unhoerbar?(strom: number): boolean }
 export interface MaterialZeile { strom: number; spielt: boolean; seit_takt: number | null; nie_aus: boolean; quelle: MaterialQuelle }
 
 interface Strom {
@@ -28,7 +32,16 @@ interface Strom {
   stillSeit: number | null;        // bar since which the stream is silent (null: never seen silent before it played)
   ausGewesen: boolean;             // silent for NIE_AUS_TAKTE bars or more at some point of this piece
   mindestens: number | null;       // a floor of the counter (zu_viel), cleared by the next change of material
+  schrift: { takt: number; von: string } | null;   // the last pattern write by a known writer (S1: a correction is no replacement)
+  pause: number;                   // bars of this material that were left alone on purpose and are over (S6a): they do not count
+  lassen: { ab: number; bis: number } | null;   // S6a: left alone from bar `ab` until bar `bis`: the counter stands still
 }
+/** S1: the material that a write would replace: how many bars the old material played, and where that count comes from (seit_start: a lower bound). */
+export interface Ersetzt { takte_alt: number; quelle: MaterialQuelle }
+
+/** S6a: how long `lassen` leaves a counter alone when no length is given, and the longest it may be. */
+export const LASSEN_TAKTE = 32;
+export const LASSEN_MAX = 128;
 
 const normal = (t: string): string => t.replace(/\s+/g, ' ').trim();
 const istStill = (text: string): boolean => { const n = normal(text); return n === '' || n === 'silence'; };
@@ -48,19 +61,22 @@ export class GewissenBuch {
     const t = this.o.takt();
     if (t === null || !Number.isFinite(t)) return null;
     if (this.zuletzt !== null && t < this.zuletzt) {
-      for (const s of this.stroeme.values()) { if (s.seit !== null) s.seit = t; if (s.stillSeit !== null) s.stillSeit = t; s.mindestens = null; }
+      for (const s of this.stroeme.values()) { if (s.seit !== null) { s.seit = t; s.pause = 0; s.lassen = null; } s.schrift = null; if (s.stillSeit !== null) s.stillSeit = t; s.mindestens = null; }
       if (this.stueckBeginn !== null) this.stueckBeginn = t;
       this.beginnTakt = t;
     }
     this.zuletzt = t;
     if (this.beginnTakt === null) this.beginnTakt = t;
-    for (const s of this.stroeme.values()) if (s.spielt && s.seit === null) s.seit = t;
+    for (const s of this.stroeme.values()) {
+      if (s.spielt && s.seit === null) s.seit = t;
+      if (s.lassen !== null && t >= s.lassen.bis) { s.pause += s.lassen.bis - s.lassen.ab; s.lassen = null; }   // the window is over: those bars never counted
+    }
     if (this.stueckLaeuft && this.stueckBeginn === null) this.stueckBeginn = t;
     return t;
   }
   protected neu(): Strom {
     // before its first sight a stream counts as silent since the piece began
-    return { spielt: false, text: '', inhalt: null, seit: null, quelle: 'seit_start', stillSeit: this.stueckLaeuft ? this.stueckBeginn : null, ausGewesen: false, mindestens: null };
+    return { spielt: false, text: '', inhalt: null, seit: null, quelle: 'seit_start', stillSeit: this.stueckLaeuft ? this.stueckBeginn : null, ausGewesen: false, mindestens: null, schrift: null, pause: 0, lassen: null };
   }
   protected keinerSpielt(): boolean { for (const s of this.stroeme.values()) if (s.spielt) return false; return true; }
 
@@ -73,30 +89,50 @@ export class GewissenBuch {
       s.ausGewesen = false;
     } else if (s.stillSeit !== null && t !== null && t - s.stillSeit >= NIE_AUS_TAKTE) s.ausGewesen = true;
     s.spielt = true;
-    s.seit = t;
+    this.frisch(s, t);
     s.quelle = quelle;
     s.stillSeit = null;
     s.mindestens = null;
   }
+  /** The material of a stream is new at bar `t`: the age restarts, and a freeze (S6a) is over with it. */
+  protected frisch(s: Strom, t: number | null): void { s.seit = t; s.pause = 0; s.lassen = null; }
 
-  /** A pattern was written (single or group write). `spielt`: the evaluation found events (null: unknown, the text decides). */
-  muster(strom: number, e: { text: string; inhalt: string | null; spielt: boolean | null }): void {
+  /** A pattern was written (single or group write). `spielt`: the evaluation found events (null: unknown, the text decides). `von`: who wrote it (S1).
+   *  Answers what the write replaced (S1): a stream that played other material, unless the same writer wrote it within KORREKTUR_TAKTE bars; else null. */
+  muster(strom: number, e: { text: string; inhalt: string | null; spielt: boolean | null; von?: string }): Ersetzt | null {
     const t = this.jetzt();
     const s = this.stroeme.get(strom) ?? this.neu();
     this.stroeme.set(strom, s);
     const spielt = e.spielt ?? !istStill(e.text);
     const text = normal(e.text);
     const gleicherText = text === s.text;
+    const korrektur = t !== null && e.von !== undefined && s.schrift !== null && s.schrift.von === e.von && t - s.schrift.takt <= KORREKTUR_TAKTE;
     if (!spielt) {
-      if (s.spielt) { s.spielt = false; s.stillSeit = t; s.seit = null; s.mindestens = null; }
+      if (s.spielt) { s.spielt = false; s.stillSeit = t; s.seit = null; s.mindestens = null; s.lassen = null; s.pause = 0; }
       s.text = text; s.inhalt = e.inhalt;
       if (this.keinerSpielt()) this.stueckLaeuft = false;
-      return;
+      return null;
     }
-    if (!s.spielt) this.beginnSpielen(s, t, 'muster');
-    else if (!(gleicherText || (e.inhalt !== null && s.inhalt !== null && e.inhalt === s.inhalt))) { s.seit = t; s.quelle = 'muster'; s.mindestens = null; }
+    let ersetzt: Ersetzt | null = null;
+    // the writer is noted when the material starts or changes, not for the same music written again: that is no decision of its own
+    if (!s.spielt) { this.beginnSpielen(s, t, 'muster'); if (t !== null && e.von !== undefined) s.schrift = { takt: t, von: e.von }; }
+    else if (!(gleicherText || (e.inhalt !== null && s.inhalt !== null && e.inhalt === s.inhalt))) {
+      if (!korrektur && t !== null && s.seit !== null) ersetzt = { takte_alt: Math.max(0, t - s.seit), quelle: s.quelle };
+      this.frisch(s, t); s.quelle = 'muster'; s.mindestens = null;
+      if (t !== null && e.von !== undefined) s.schrift = { takt: t, von: e.von };
+    }
     s.text = text;
     s.inhalt = e.inhalt ?? (gleicherText ? s.inhalt : null);
+    return ersetzt;
+  }
+
+  /** The same question as `muster` for a write that is NOT made (the dry run): what would it replace? Nothing moves, and a correction counts as a replacement here. */
+  ersetztWaere(strom: number, e: { text: string; inhalt: string | null; spielt: boolean | null }): Ersetzt | null {
+    const t = this.jetzt();
+    const s = this.stroeme.get(strom);
+    if (!s || !s.spielt || t === null || s.seit === null || !(e.spielt ?? !istStill(e.text))) return null;
+    if (normal(e.text) === s.text || (e.inhalt !== null && s.inhalt !== null && e.inhalt === s.inhalt)) return null;
+    return { takte_alt: Math.max(0, t - s.seit), quelle: s.quelle };
   }
 
   /** The kern reported another instrument graph (graph) or a sound patch was loaded (klang) on the channel of a stream. */
@@ -111,7 +147,7 @@ export class GewissenBuch {
     }
     const s = this.stroeme.get(strom);
     if (!s || !s.spielt || quelle === undefined) return;   // a silent stream starts at 0 when it plays again
-    s.seit = t; s.quelle = quelle; s.mindestens = null;
+    this.frisch(s, t); s.quelle = quelle; s.mindestens = null;
   }
 
   /** The patterns on disk as the page server sees them now: a stream met for the first time counts from this bar (quelle seit_start); a text that
@@ -142,9 +178,9 @@ export const SCHWELLEN = { faellig: 24, ruhen: 48, ueberfaellig: 72 } as const;
 export const NIE_AUS_FAKTOR = 1.5;
 export const FAKTOR_MIN = 0.25;
 export const FAKTOR_MAX = 4;
-export type Urteil = 'frisch' | 'faellig' | 'ruhen' | 'ueberfaellig';
+export type Urteil = 'frisch' | 'faellig' | 'ruhen' | 'ueberfaellig' | 'gelassen';
 export const urteilVon = (g: number): Urteil => (g >= SCHWELLEN.ueberfaellig ? 'ueberfaellig' : g >= SCHWELLEN.ruhen ? 'ruhen' : g >= SCHWELLEN.faellig ? 'faellig' : 'frisch');
-const URTEIL_WORT: Record<Urteil, string> = { frisch: 'fresh', faellig: 'due', ruhen: 'time to rest', ueberfaellig: 'overdue' };
+const URTEIL_WORT: Record<Urteil, string> = { frisch: 'fresh', faellig: 'due', ruhen: 'time to rest', ueberfaellig: 'overdue', gelassen: 'left alone' };
 
 /** What its turn means, by role: the kick frame and the bass are not taken out (M18: move the sound, not the level), a lead and a texture rest. */
 const ZUG: Record<Rolle, { lang: string; kurz: string }> = {
@@ -164,7 +200,7 @@ export function standardRolle(e: { strom: number; ziel: string | null; graph: st
     if (/kick/.test(g)) return 'geruest';
     if (/^(percussion|drums)-/.test(g)) return 'perkussion';
     if (/^pad-/.test(g)) return 'textur';
-    if (/^lead-/.test(g)) return 'lead';
+    if (/^(lead|resonator|pluck|keys)-/.test(g)) return 'lead';
     if (/^bass-/.test(g)) return 'bass';
     return 'figur';
   }
@@ -177,7 +213,7 @@ export class GewissenFehler extends Error {
   readonly text: string;
   constructor(code: number, fehler: string, text: string) { super(text); this.code = code; this.fehler = fehler; this.text = text; }
 }
-export interface GewissenZeile { strom: number; rolle: Rolle; rolle_quelle: 'vermutet' | 'gesetzt'; gewicht: number; material_seit_takt: number; takte_alt: number; nie_aus: boolean; quelle: MaterialQuelle; gewissen: number; urteil: Urteil }
+export interface GewissenZeile { strom: number; rolle: Rolle; rolle_quelle: 'vermutet' | 'gesetzt'; gewicht: number; material_seit_takt: number; takte_alt: number; nie_aus: boolean; quelle: MaterialQuelle; gewissen: number; urteil: Urteil; gelassen_bis?: number; unhoerbar?: true }
 export interface GewissenStand {
   takt: number | null; quelle: 'seit_start'; zaehlt_seit_takt: number | null; faktor: number;
   schwellen: typeof SCHWELLEN; stand: GewissenZeile[]; zeile: string | null; grenzen: string;
@@ -196,14 +232,40 @@ export class Gewissen extends GewissenBuch {
   /** The human praised what plays: every counter to 0 (the age restarts now; nie_aus stays as it is). */
   gelobt(): void {
     const t = this.jetzt();
-    for (const s of this.stroeme.values()) if (s.spielt) { s.seit = t; s.quelle = 'gelobt'; s.mindestens = null; }
+    for (const s of this.stroeme.values()) if (s.spielt) {
+      s.seit = t; s.pause = 0; s.quelle = 'gelobt'; s.mindestens = null;
+      if (s.lassen !== null && t !== null) s.lassen.ab = t;   // a left voice stays left alone; its age restarts from 0 and stands still
+    }
   }
   /** The human said it is too much: this stream is at 72 at once (it grows on from there; the next change of material clears it). */
   zuViel(strom: number): void {
     this.jetzt();
     const s = this.stroeme.get(strom);
     if (!s || !s.spielt) throw new GewissenFehler(409, 'strom_still', `stream ${strom} is silent: there is nothing to count`);
+    this.beendeLassen(s, this.zuletzt);
     s.mindestens = SCHWELLEN.ueberfaellig;
+  }
+  /** S6a: leave this voice alone for `takte` bars (default 32): its counter stands still and its row reads `gelassen`; afterwards it counts on from there. */
+  lassen(strom: number, takte?: unknown): void {
+    if (takte !== undefined && (typeof takte !== 'number' || !Number.isInteger(takte) || takte < 1 || takte > LASSEN_MAX)) throw new GewissenFehler(400, 'takte', `takte: a whole number from 1 to ${LASSEN_MAX}`);
+    const t = this.jetzt();
+    const s = this.stroeme.get(strom);
+    if (!s || !s.spielt) throw new GewissenFehler(409, 'strom_still', `stream ${strom} is silent: there is nothing to leave alone`);
+    if (t === null) throw new GewissenFehler(409, 'keine_uhr', 'the clock is not known yet: ask again in a moment');
+    this.beendeLassen(s, t);
+    s.lassen = { ab: t, bis: t + (takte ?? LASSEN_TAKTE) };
+  }
+  /** A freeze that ends before its time (a new freeze, `zu_viel`): the bars it stood still count as left alone. */
+  private beendeLassen(s: Strom, t: number | null): void {
+    if (s.lassen === null) return;
+    if (t !== null) s.pause += Math.max(0, Math.min(t, s.lassen.bis) - s.lassen.ab);
+    s.lassen = null;
+  }
+  /** S6b: a sound ride (a fade of a Surge parameter, a ramp on a knob of the graph, the filter) restarts the age of a frame or bass voice: for them a change of
+   *  sound is what its turn means. For the others a ride is no new material. `vorschlag` is the role a stream has when nobody set one. */
+  fahrt(strom: number, vorschlag: (strom: number) => Rolle): void {
+    const rolle = this.rollen.get(strom) ?? vorschlag(strom);
+    if (rolle === 'geruest' || rolle === 'bass') this.material(strom, 'klang');
   }
   faktor(wert: unknown): void {
     if (typeof wert !== 'number' || !Number.isFinite(wert) || wert < FAKTOR_MIN || wert > FAKTOR_MAX) throw new GewissenFehler(400, 'faktor', `wert: a number from ${FAKTOR_MIN} to ${FAKTOR_MAX}`);
@@ -219,28 +281,31 @@ export class Gewissen extends GewissenBuch {
         if (!s.spielt || s.seit === null || !this.sichtbar(strom)) continue;
         const gesetzt = this.rollen.get(strom);
         const rolle = gesetzt ?? vorschlag(strom);
-        const takteAlt = Math.max(0, t - s.seit);
+        const takteAlt = Math.max(0, (s.lassen !== null ? s.lassen.ab : t) - s.seit - s.pause);
         const roh = takteAlt * GEWICHT[rolle] * (s.ausGewesen ? 1 : NIE_AUS_FAKTOR) * this.faktorWert;
         const g = Math.round(Math.max(roh, s.mindestens ?? 0));
         zeilen.push({ strom, rolle, rolle_quelle: gesetzt ? 'gesetzt' : 'vermutet', gewicht: GEWICHT[rolle], material_seit_takt: s.seit, takte_alt: takteAlt,
-          nie_aus: !s.ausGewesen, quelle: s.quelle, gewissen: g, urteil: urteilVon(g) });
+          nie_aus: !s.ausGewesen, quelle: s.quelle, gewissen: g, urteil: s.lassen !== null ? 'gelassen' : urteilVon(g), ...(s.lassen !== null ? { gelassen_bis: s.lassen.bis } : {}),
+          ...(this.o.unhoerbar?.(strom) ? { unhoerbar: true as const } : {}) });
       }
       zeilen.sort((a, b) => b.gewissen - a.gewissen || a.strom - b.strom);
     }
     return { takt: t, quelle: 'seit_start', zaehlt_seit_takt: this.beginnTakt, faktor: this.faktorWert, schwellen: SCHWELLEN, stand: zeilen, zeile: zeileVon(zeilen),
-      grenzen: 'Counts bars of the live clock from the last change of material the page server saw (a pattern whose events differ, another graph or sound patch); a fader ride, a send, an EQ move or a rewrite of the same music does not reset it. It is lost when the page server restarts and counts from then (quelle seit_start).' };
+      grenzen: 'Counts bars of the live clock from the last change of material the page server saw (a pattern whose events differ, another graph or sound patch); a fader ride, a send, an EQ move or a rewrite of the same music does not reset it (a sound ride does for a frame or bass voice). `lassen` freezes a voice on purpose. It is lost when the page server restarts and counts from then (quelle seit_start).' };
   }
 
   /** The hint of a stream write: the one OTHER stream that is overdue, the highest only; null when none is. */
   hinweis(ausser: number | null, vorschlag: (strom: number) => Rolle): string | null {
-    const z = this.stand(vorschlag).stand.find((x) => x.strom !== ausser && x.urteil === 'ueberfaellig');
+    const z = this.stand(vorschlag).stand.find((x) => x.strom !== ausser && x.urteil === 'ueberfaellig' && !x.unhoerbar);
     return z ? `stream ${z.strom} (${z.rolle}) has played the same material for ${z.takte_alt} bars (${z.gewissen}): its turn before a new colour; ${ZUG[z.rolle].kurz}` : null;
   }
 }
 
-function zeileVon(z: GewissenZeile[]): string | null {
+function zeileVon(alle: GewissenZeile[]): string | null {
+  if (alle.length === 0) return null;
+  const z = alle.filter((x) => x.urteil !== 'gelassen' && !x.unhoerbar);   // a voice left alone on purpose or behind a closed fader is not the one to work on
   const h = z[0];
-  if (!h) return null;
+  if (!h) return 'Nothing is due: every voice is left alone or behind a closed fader.';
   if (h.urteil === 'frisch') return `Nothing is due: the highest counter is stream ${h.strom} (${h.rolle}) at ${h.gewissen} of ${SCHWELLEN.faellig}.`;
   return `Stream ${h.strom} (${h.rolle}) is next: ${h.takte_alt} bars on the same material, counter ${h.gewissen} (${URTEIL_WORT[h.urteil]}); ${ZUG[h.rolle].lang}.`;
 }
@@ -252,9 +317,16 @@ export interface GewissenRoutenOptionen {
   /** Reads the streams' pattern files into the book before it answers (first sight and changes made behind its back). */
   sehen(): void;
 }
-const AKTIONEN = ['rolle', 'gelobt', 'zu_viel', 'faktor'] as const;
+const AKTIONEN = ['rolle', 'gelobt', 'zu_viel', 'faktor', 'lassen'] as const;
 
-/** GET /gewissen: the counter per stream. POST /gewissen {aktion: rolle {strom, rolle} | gelobt | zu_viel {strom} | faktor {wert}}: the human's words that move it. */
+/** S6b: does this write to POST /klang ride the sound of a stream? A fade (`fahre`) of any parameter but the volume, or a set of a filter parameter. */
+export function istKlangFahrt(d: Record<string, unknown>): boolean {
+  if (d.aktion === 'fahre') return !(typeof d.parameter === 'string' && /^volume$/i.test(d.parameter.trim()));
+  if (d.aktion === 'setze' && typeof d.werte === 'object' && d.werte !== null) return Object.keys(d.werte).some((k) => /filter/i.test(k));
+  return false;
+}
+
+/** GET /gewissen: the counter per stream. POST /gewissen {aktion: rolle {strom, rolle} | gelobt | zu_viel {strom} | faktor {wert} | lassen {strom, takte?}}: the human's words that move it. */
 export function gewissenBereich(ctx: BereichKontext, o: GewissenRoutenOptionen): Bereich {
   const antwort = (): GewissenStand => { o.sehen(); return o.buch.stand(o.vorschlag); };
   const strom = (x: unknown): number => {
@@ -274,6 +346,7 @@ export function gewissenBereich(ctx: BereichKontext, o: GewissenRoutenOptionen):
         else if (d.aktion === 'gelobt') o.buch.gelobt();
         else if (d.aktion === 'zu_viel') o.buch.zuViel(strom(d.strom));
         else if (d.aktion === 'faktor') o.buch.faktor(d.wert);
+        else if (d.aktion === 'lassen') o.buch.lassen(strom(d.strom), d.takte);
         else throw new GewissenFehler(400, 'aktion', `aktion: one of ${AKTIONEN.join(', ')} (stand is the GET)`);
         ctx.log({ typ: 'gewissen', aktion: d.aktion, von: ctx.quelle() });
         json(a, 200, { ok: true, aktion: d.aktion, ...o.buch.stand(o.vorschlag) });

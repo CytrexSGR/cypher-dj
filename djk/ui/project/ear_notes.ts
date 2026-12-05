@@ -4,6 +4,8 @@ import type { MidiClip, Projekt, Spur, Tonart } from './model.ts';
 import { fuerAusgerollteNoten } from './playback_ausrollen.ts';
 import { TON_NAMEN, klassen } from '../public/harmonie.js';
 import type { Block, Roh } from './ear_contract.ts';
+import { bpmBei } from '../public/production/tempo_map.js';
+import type { TempoEintrag } from './tempo_rechnung.ts';
 import { SCHLAG_ROLLEN, SLICE_GERAET, TON_ROLLEN, type Rolle } from './ear_roles.ts';
 
 /** `beat` is where the note sounds (swing, per-note offset, repeats and mirrored passes included), `raster` is where it is written on the grid (no swing,
@@ -114,9 +116,11 @@ const ungerade = (raster: number, sechzehntel: boolean): number =>
  *  spread or less). Swing is no scatter: the median of the even and the odd sixteenths is taken out before the spread (RMS, ms) is computed;
  *  `swing_ms` is the difference of the two medians and `mittel_ms` the mean offset before that (the position of the track against the grid).
  *  Null under 8 notes. */
-export function grooveMass(noten: readonly AbsNote[], tempo: number): Groove | null {
+export function grooveMass(noten: readonly AbsNote[], tempo: number, karte?: readonly TempoEintrag[]): Groove | null {
   if (noten.length < 8) return null;
-  const msProBeat = 60000 / tempo;
+  // under a map the length of a beat is read at the mean beat of the notes (a block is one stretch of one tempo in practice)
+  const mittel = noten.reduce((q, n) => q + n.beat, 0) / noten.length;
+  const msProBeat = Array.isArray(karte) && karte.length > 0 ? 60000 / bpmBei(karte, tempo, mittel) : 60000 / tempo;
   const mit = (schritte: readonly number[]) => {
     const sechzehntel = schritte.length === 1 && schritte[0] === SECHZEHNTEL;
     const roh = noten.map((n) => {

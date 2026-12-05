@@ -43,7 +43,8 @@ export function knoepfeForm(r: Antwort, panel: Antwort | undefined): Antwort {
     return { k: `k${nr}`, nr, name, min: q.min, max: q.max, log: q.log, ...(q.mitte !== undefined ? { mitte: q.mitte } : {}),
       vorgabe_norm: q.vorgabe, vorgabe: r6(anzeigeWert(q, q.vorgabe)), ...steuerung((panel.j as Zeile).panel, q.name) };
   });
-  // what the graph brings with it (server side, from the graph file): built-in delays and reverbs, a slow default attack; present only when there is something
-  const mit = (['eingebaut', 'leise_vorgaben'] as const).filter((f) => Array.isArray((panel.j as Zeile)[f])).map((f) => [f, (panel.j as Zeile)[f]]);
+  // what the graph brings with it (server side, from the graph file): built-in delays, reverbs and free modulators, a slow default attack, one pitch only; present only when there is something
+  const mit: [string, unknown][] = (['eingebaut', 'leise_vorgaben'] as const).filter((f) => Array.isArray((panel.j as Zeile)[f])).map((f) => [f, (panel.j as Zeile)[f]]);
+  if (istZeile((panel.j as Zeile).tonhoehe)) mit.push(['tonhoehe', (panel.j as Zeile).tonhoehe]);   // wave 28 G2: the graph plays one pitch until a knob is opened
   return { code: 200, j: { ...r.j, graphen: [{ ...g, knoepfe, ...Object.fromEntries(mit) }] } as Json };
 }

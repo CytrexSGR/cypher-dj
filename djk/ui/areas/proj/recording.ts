@@ -26,6 +26,7 @@ import {
 } from '../../project/recording.ts';
 import { aufnahmeVon, MAX_BEAT, MAX_SPUREN, type EingangExtern, type EingangIntern, type Projekt, type SpurAufnahme } from '../../project/model.ts';
 import { quittungsFristMs } from './recording_deadline.ts';
+import { clipBpm, langsamsteBpm, tempoWechselAb, tempoWechselZwischen } from '../../project/tempo_rechnung.ts';
 import { takteProLive } from '../../project/taktart_live.ts';
 import { tastenSenke, type TastenArm } from '../controller/tasten.ts';
 import { geraeteDatei } from '../../paths.ts';
@@ -331,6 +332,13 @@ export class Aufnahme {
     if (scharf.some((s) => (s.art === 'audio' ? eingangVon(s).art !== 'intern' && eingangVon(s).art !== 'extern' : eingangVon(s).art !== 'midi'))) {
       throw new ProjFehler(409, 'eingang_fehlt');
     }
+    // tempo map: a take across a tempo change comes later. A start inside a running transport has no known start beat yet: every change may lie ahead
+    // With the loop on, every pass wraps back to loop.von_beat and the MIDI passes convert with the one start tempo: no change may lie in the looped stretch.
+    const lp = o.projekt.loop;
+    const ab = laufend ? 0 : lp.an ? Math.min(beat, lp.von_beat) : beat;
+    const wechselt = lp.an ? tempoWechselZwischen(o.projekt, ab, lp.bis_beat) : tempoWechselAb(o.projekt, ab);
+    if (wechselt) throw new ProjFehler(409, 'tempo_karte', {
+      text: 'Recording does not follow a tempo map yet; remove the map to record, or record in a project without one.' });
     this.pruefePlatz(o.ordner);                                                    // 409 kein_platz, before anything goes to the core
     // before the lock and before anything goes to the core: a refusal leaves no trace
     const { versatz, kompensiert, hinweise } = await this.plane(scharf, quelle);
@@ -347,7 +355,7 @@ export class Aufnahme {
     this.abbruch = null;
     try {
       await this.zugang.beendeVorhoeren();   // 1.14 (R3): a recording start ends any audition first; the core must play the main lane
-      await this.zugang.tempoAnMaster();
+      await this.zugang.tempoAnMaster(laufend ? undefined : beat);   // a running transport already has its master tempo
       await this.mitVorhalt(versatz, kompensiert);   // 1.8 T2: only now the playback in the core is the one of the project (audition ended, tempo set)
       nachlauf = Math.max(0, ...versatz.values());
       // Scharf-Stand im Kern angleichen (D13): einmal je Kern-Generation alle Spuren (der Kern kann von früher armiert sein), danach nur die Unterschiede,
@@ -396,7 +404,7 @@ export class Aufnahme {
       // The horizon counts from the command, so the time the transport call already waited is not added a second time.
       const quant = (((t?.j as { quant?: number } | null)?.quant ?? 0) as 0 | 1 | 2);
       const proTakt = takteProLive(o.projekt.taktart);
-      const frist = quittungsFristMs({ bpm: o.projekt.tempo_bpm, quant, vorzaehlerTakte: vorzaehler, laufend, loopBeats, proTakt });
+      const frist = quittungsFristMs({ bpm: langsamsteBpm(o.projekt), quant, vorzaehlerTakte: vorzaehler, laufend, loopBeats, proTakt });
       const rest = Math.max(1, frist - (Date.now() - t0));
       const rq = wartetEinsatz ? await this.ctx.warteQuittung(recId, undefined, false, rest) : await this.ctx.warteQuittung(recId);
       const verworfen = this.abbruch ?? (rq && rq.status === 7 ? (rq.grund || 'abbruch') : null);
@@ -411,7 +419,7 @@ export class Aufnahme {
       }
       // D8: inside a running transport the take began where receipt 2 says (a project beat); after a stopped start it began at the transport start beat
       const startBeat = laufend ? (this.einsatzBeat ?? beat) : beat;
-      this.lauf = { ordner: o.ordner, kennung, recId, startBeat, bpm: o.projekt.tempo_bpm, quelle, seit: Date.now(), verworfen: null, abschluss: null,
+      this.lauf = { ordner: o.ordner, kennung, recId, startBeat, bpm: clipBpm(o.projekt, startBeat), quelle, seit: Date.now(), verworfen: null, abschluss: null,
         nachlauf, laufend, punch,
         overdub: au.overdub, loop: o.projekt.loop.an ? { von_beat: o.projekt.loop.von_beat, bis_beat: o.projekt.loop.bis_beat } : null,
         spuren: scharf.map((s) => ({ id: s.id, nr: s.nr, name: s.name, versatz_samples: versatz.get(s.nr) ?? 0,

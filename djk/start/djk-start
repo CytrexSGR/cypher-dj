@@ -18,7 +18,7 @@
 #                   (until 2026-11-06 the stems were fixed at 2-7,10-15): the stems are now all OTHER online CPUs, a CPU that is not online is a start error (2), and the list
 #                   is written back normalised as ranges ("0 1 8 9" -> "0-1 8-9"). CYPHERDJ_STEMS_CPUS overlapping the kern CPUs gives a note, not an error.
 #   CYPHERDJ_PYTHON=<absoluter Pfad>   (Umgebung, keine Option) Python der Oberfläche (Werkstatt-Aufträge, waveform.py); ohne: die Vorgabe der Seite (pythonVorgabe).
-#                   [--kern-konfig DATEI] [--leitstand-konfig DATEI] [--kit-ordner DIR] [--ohne-pruefmodus] [--journal voll|schlank]
+#                   [--kern-konfig DATEI] [--leitstand-konfig DATEI] [--kit-ordner DIR] [--ohne-pruefmodus] [--journal voll|schlank] [--tempo BPM]
 #         djk-start --zustand [--instanz a..i]
 #         djk-start --vorlagen-nach DIR [--master ...]   (füllt die Betriebs-Drop-ins, installiert nichts)
 #   --master/--cue  Präfix "<Senke>:<Portbasis>" des Ziels, an das "L" und "R" gehängt werden (INTERFACES §8),
@@ -73,6 +73,9 @@
 #   --geraete-erneuern  (needs --instanz) a test instance also replaces the files of that folder that differ from the shipped ones, but only when the folder
 #                   is the instance's own /dev/shm/cypherdj-<i>/geraete. A folder handed in by CYPHERDJ_BK_ORDNER and the production folder are never
 #                   written by it (one note on stderr, the files stay as they are).
+#   --tempo BPM     (60 to 200) W28 S7: the tempo a freshly started kern is set to by the page server, and again after every kern start of this run (a kern that has run longer is left alone). Without it the
+#                   page server sends the last tempo the studio ran at (letztes_tempo.json in the hotcue folder, which djk-stop leaves alone) to a kern that has
+#                   just started (a project sets its own tempo at its transport start). The command-line tempo wins over the stored one.
 #   --journal       Journal mode of the leitstand (lean operating journal, INTERFACES §15): voll journals every message, schlank leaves out
 #                   what carries no news. Default: schlank for the production instance (no --instanz), voll for a test instance. The option
 #                   wins over the default AND over the key `journal` of leitstand.toml (it is passed as --journal to the leitstand). Another
@@ -114,7 +117,7 @@ ABLAGE_AUS=$(ABLAGE_PY shell) \
 eval "$ABLAGE_AUS"
 
 I=${CYPHERDJ_INSTANZ:-}; MASTER=""; CUE=""; OHNE_CUE=0; TON_FREI=0; STRUDEL=0; INSTR=0; ARR1=0; ARR2=0; KIT=techno; KIT2=battery; KIT3=battery; KIT_G=0; KIT2_G=0; KIT3_G=0; MELODIE=surge; BASS=""; BK_STROEME=0; ERNEUERN=0; KERN_KONFIG=""; LS_KONFIG=""; KIT_ORDNER=""; PRUEF=1
-MODUS=start; VORLAGEN_NACH=""; JOURNAL=""
+MODUS=start; VORLAGEN_NACH=""; JOURNAL=""; TEMPO=""
 # Option mit Wert: fehlt er (letztes Argument) oder ist er selbst eine Option, Abbruch 2. Nur --instanz darf leer sein.
 wert() {
   if [ "$2" -lt 2 ] || { [ -z "$3" ] && [ "$1" != --instanz ]; } || [[ "$3" == -* ]]; then
@@ -123,7 +126,7 @@ wert() {
 }
 while [ $# -gt 0 ]; do
   case "$1" in
-    --master|--cue|--strudel-kit|--strudel-kit2|--strudel-kit3|--melodie|--bass|--instanz|--kern-konfig|--leitstand-konfig|--kit-ordner|--vorlagen-nach|--journal) wert "$1" $# "${2-}";;
+    --master|--cue|--strudel-kit|--strudel-kit2|--strudel-kit3|--melodie|--bass|--instanz|--kern-konfig|--leitstand-konfig|--kit-ordner|--vorlagen-nach|--journal|--tempo) wert "$1" $# "${2-}";;
   esac
   case "$1" in
     --master) MASTER=$2; shift 2;; --cue) CUE=$2; shift 2;; --ohne-cue) OHNE_CUE=1; shift;; --strudel) STRUDEL=1; shift;; --instrumente) INSTR=1; shift;; --arr1) ARR1=1; shift;; --arr2) ARR2=1; shift;; --bk-stroeme) BK_STROEME=1; shift;; --geraete-erneuern) ERNEUERN=1; shift;; --melodie) MELODIE=$2; shift 2;; --bass) BASS=$2; shift 2;; --strudel-kit) KIT=$2; KIT_G=1; shift 2;; --strudel-kit2) KIT2=$2; KIT2_G=1; shift 2;; --strudel-kit3) KIT3=$2; KIT3_G=1; shift 2;;
@@ -134,6 +137,7 @@ while [ $# -gt 0 ]; do
     --pruefmodus) PRUEF=1; shift;; --ohne-pruefmodus) PRUEF=0; shift;; --zustand) MODUS=zustand; shift;;
     --vorlagen-nach) MODUS=vorlagen; VORLAGEN_NACH=$2; shift 2;;
     --journal) JOURNAL=$2; shift 2;;
+    --tempo) TEMPO=$2; shift 2;;
     -h|--help) sed -n '2,/^set -uo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0;;
     *) echo "djk-start: unknown option $1 (see --help)" >&2; exit 2;;
   esac
@@ -160,6 +164,7 @@ if [ "$STRUDEL" = 1 ] && [ "$MODUS" != zustand ]; then
   KIT2=$(kit_wahl "$KITS" "$KIT2_G" "$KIT2") || exit 2
   KIT3=$(kit_wahl "$KITS" "$KIT3_G" "$KIT3") || exit 2
 fi
+case "$TEMPO" in "") ;; *) awk -v t="$TEMPO" 'BEGIN { exit !(t ~ /^[0-9]+([.][0-9]+)?$/ && t + 0 >= 60 && t + 0 <= 200) }' || { echo "djk-start: --tempo '$TEMPO' invalid, use a number from 60 to 200" >&2; exit 2; };; esac
 case "$JOURNAL" in ""|voll|schlank) ;; *) echo "djk-start: --journal '$JOURNAL' invalid, use voll or schlank" >&2; exit 2;; esac
 case "$BASS" in ""|surge|rb338) ;; *) echo "djk-start: --bass '$BASS' invalid, use surge or rb338" >&2; exit 2;; esac
 case "$MELODIE" in surge|fluegel|baukasten) ;; *) echo "djk-start: --melodie '$MELODIE' invalid, use surge, fluegel or baukasten" >&2; exit 2;; esac
@@ -302,6 +307,7 @@ LS_ARGS="$LS_ARGS --bestand-ordner $(q "$ABLAGE_BESTAND")"
 if [ -n "$I" ]; then LOOPS=/dev/shm/cypherdj-$I/loops; else LOOPS=$ABLAGE_LOOPS; fi
 mkdir -p "$LOOPS"
 OF_ARGS="--kern-port $P_KERN --leitstand-ws $P_WS --arbeitsbestand $ARBEITSBESTAND --loops $LOOPS --digitalout $RUN/digitalout.json"
+[ -n "$TEMPO" ] && OF_ARGS="$OF_ARGS --tempo $TEMPO"
 # Listen und eigene Strudel-Muster (Plan 2026-10-10, S2b): Prüfinstanzen schreiben in eine eigene Ablage, nie in die Bibliothek des
 # Betriebs (<repo>/bibliothek, Vorgabe der Seite). Sonst erscheinen Proben-Listen in Andreas' Lists-Ast (Review S2b Befund 7).
 if [ -n "$I" ]; then BIB=/dev/shm/cypherdj-$I/bibliothek; mkdir -p "$BIB/sets" "$BIB/muster"; OF_ARGS="$OF_ARGS --sammlungen $BIB/sets --muster-bibliothek $BIB/muster"

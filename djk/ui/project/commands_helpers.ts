@@ -21,6 +21,7 @@ import { stiftFehler, type Steckfeld, type Stift } from '../steckfeld.ts';
 import { type Patch } from './patch.ts';
 import { klingtGleich, TAKE_KOPIE_EPS } from './takes.ts';
 import { WarpFehler } from './warp.ts';
+import type { TempoHinweis } from './tempo_check.ts';
 
 export class BefehlFehler extends Error {
   readonly grund: string;
@@ -34,7 +35,7 @@ export interface ReglerAenderung { pfad: string; wert: number }
 /** Kraken patch field: one live pin of the matrix block of the project track `nr` (light path only; last write per position, value 0 = pin removed) */
 export interface StiftAenderung { nr: number; satz: number; zeile: number; spalte: number; wert: number }
 export interface BefehlErgebnis {
-  projekt: Projekt; vor: Patch; zurueck: Patch; betrifft_wiedergabe: boolean; regler_aenderungen: ReglerAenderung[]; hinweise?: LaneHinweis[];
+  projekt: Projekt; vor: Patch; zurueck: Patch; betrifft_wiedergabe: boolean; regler_aenderungen: ReglerAenderung[]; hinweise?: (LaneHinweis | TempoHinweis)[];
   stift_aenderungen?: StiftAenderung[]
 }
 /** The answer of a command that wrote the value of a parameter on which a lane lies (an insert stage parameter, a rack macro, a Baukasten knob): the write is

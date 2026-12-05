@@ -20,7 +20,7 @@ import { Oberflaeche } from '../../server.ts';
 import { autoAusText } from '../../auto_off_text.ts';
 import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
 import { kanalVonStrom } from '../../../contract/streams.ts';
-import { faktenAusAusgabe, inhaltAusAusgabe, stromHinweise, type StromZustand } from './strudel_hints.ts';
+import { ersetztHinweis, faktenAusAusgabe, inhaltAusAusgabe, stromHinweise, tonhoeheHinweise, type StromZustand } from './strudel_hints.ts';
 import { schreibHinweise } from './schritte_hints.ts';
 import { strudelPruefen } from './strudel_pruefen.ts';
 
@@ -45,6 +45,7 @@ export async function strudelEins(this: Oberflaeche, d: Record<string, unknown>,
   if (!offen || offen.projekt.live !== true) return this.json(a, 409, { fehler: 'kein_liveprojekt', text: 'the strudel module sits in the live container' });
   const modul = strudelGruppe(offen.projekt);
   if (!modul || platzVonGruppe(offen.projekt, modul.id) === null) return this.json(a, 409, { fehler: 'kein_strudel_modul', text: 'no place holds the strudel module; place it with POST /plaetze' });
+  this.gewissenSehen(null);   // W28 S1: the counter sees the stream as it plays NOW, before this write replaces its file (a restart of the page server forgets it)
   const ordner = this.musterOrdner(strom);
   fs.mkdirSync(ordner, { recursive: true });   // Review F4: im Kindprozess scheitert das Schreiben in einen neuen Ordner
   const strudel = path.dirname(strudelPakete());
@@ -86,7 +87,8 @@ export async function strudelEins(this: Oberflaeche, d: Record<string, unknown>,
   // the counter of material age (W26 W1): streams not seen yet are taken from their files first (this one was just written, so it is left out), then this write
   this.gewissenSehen(strom);
   const fakten = faktenAusAusgabe(r.aus);
-  this.gewissen.muster(strom, { text: d.text, inhalt: inhaltAusAusgabe(r.aus), spielt: fakten ? fakten.ereignisse > 0 : null });
+  const entscheidung = intern.abBeat === undefined && intern.versatz === undefined;   // a direct write; the internal write of an arc or a track is no decision of the moment (S1)
+  const ersetzt = this.gewissen.muster(strom, { text: d.text, inhalt: inhaltAusAusgabe(r.aus), spielt: fakten ? fakten.ereignisse > 0 : null, ...(entscheidung ? { von } : {}) });
   // the switch bar: a track move knows its beat; a direct pattern takes effect at the next bar the erzeuger can still reach
   this.musterAnkerTakt.set(strom, Math.floor((typeof intern.abBeat === 'number' ? intern.abBeat : this.abVon('takt')) / this.proTakt()) + 1);
   // a plain silence (what the stille tool writes) needs no track: it must not make one on a stream that never sounded
@@ -98,11 +100,15 @@ export async function strudelEins(this: Oberflaeche, d: Record<string, unknown>,
   // wave 26 V3: the findings on the step map that this pattern takes part in, after the hints of wave 25 (a stream that cannot sound the pattern has none);
   // not for the internal writes of a track or a scene restore
   const w26: string[] = [];
-  if (intern.abBeat === undefined && intern.versatz === undefined) {
+  if (entscheidung) {
     w26.push(...(await schreibHinweise.call(this, [{ strom, text: d.text, fakten: faktenAusAusgabe(r.aus) }], w25.length > 0 ? new Set([strom]) : undefined)).get(strom) ?? []);
   }
-  // W26 W3: ONE hint when another stream is overdue: the last in rank, never the fourth hint of these waves; a write of silence gets none
-  const dieseWellen = [...w25, ...w26].slice(0, 3);
+  // W28 S1: the write replaces a part that plays (not for the internal write of an arc or a track, which is no decision of the moment); after the map findings
+  const s1 = ersetzt !== null && entscheidung ? [ersetztHinweis(strom, ersetzt)] : [];
+  // W26 W3: ONE hint when another stream is overdue: the last in rank; of waves 25 to 28 never more than three hints; a write of silence gets none
+  // W28 G2: several pitches on a graph that plays one pitch
+  const g2 = tonhoeheHinweise(strom, faktenAusAusgabe(r.aus), stromZustand.call(this, strom));
+  const dieseWellen = [...w25, ...w26, ...g2, ...s1].slice(0, 3);
   const gewissen = d.text.trim() === 'silence' || dieseWellen.length >= 3 ? null : this.gewissen.hinweis(strom, this.gewissenRolle);
   const hinweise = [...warnungen, ...dieseWellen, ...(gewissen ? [gewissen] : [])];
   this.json(a, 200, { ok: true, strom_spur: spur.id, ...(spur.neu ? { strom_spur_neu: true } : {}), hinweise });
@@ -112,7 +118,15 @@ export async function strudelEins(this: Oberflaeche, d: Record<string, unknown>,
 export function stromZustand(this: Oberflaeche, strom: number): StromZustand {
   const kanal = kanalVonStrom(strom);
   const noten = leseMusterStand(this.musterOrdner(strom)).status?.noten;
-  return { instrument: (kanal && this.stand.graphen_geladen[kanal]) || null, effekt: this.bkInsertVonStrom(strom)?.graph || null, noten: typeof noten === 'string' ? noten : null };
+  // the running positions of the instrument graph's knobs (rows `strom/<n>/bk/<nr>`, or the channel form `erz/<n>/bk/<nr>`)
+  const regler = new Map<number, number>();
+  for (const vor of [`strom/${strom}/bk/`, ...(kanal ? [`${kanal}/bk/`] : [])]) {
+    for (const [pfad, wert] of Object.entries(this.stand.regler)) {
+      const nr = pfad.startsWith(vor) ? Number(pfad.slice(vor.length)) : NaN;
+      if (Number.isInteger(nr) && typeof wert === 'number' && !regler.has(nr)) regler.set(nr, wert);
+    }
+  }
+  return { instrument: (kanal && this.stand.graphen_geladen[kanal]) || null, effekt: this.bkInsertVonStrom(strom)?.graph || null, noten: typeof noten === 'string' ? noten : null, regler };
 }
 // The stream that AUTO holds for a target: the alias and host forms of stromVonZiel, and a row `spur/<nr>/...` of a strom track of the open project
 // (the direct form of the carve-out) holds the stream of that track, so the AUTO switch cannot be bypassed through the row.

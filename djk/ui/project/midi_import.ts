@@ -132,6 +132,39 @@ function dauerSekunden(d: SmfDatei, bisTick: number): number | null {
   return runde(s + ((bisTick - ab) * aktuell) / d.ticksProViertel / 1e6, 1);
 }
 
+const TEMPO_KARTE_MAX = 31;   // entries of a tempo map (the model's limit, tempo_map_model.ts)
+/**
+ * Every tempo event of the file as the base tempo and a tempo map of steps (D1): beat = tick / ticksProViertel. An event closer than one beat to the
+ * one before it folds into it (the later bpm wins, hint `midi_tempo_gefaltet`); a bpm outside the project range is clamped (`midi_tempo_geklemmt`);
+ * more than 31 entries (or beats beyond the project's end) are cut (`midi_tempo_karte_gekuerzt`, naming the beat where the map ends).
+ */
+function tempoKarteAusDatei(d: SmfDatei, hinweise: BerichtHinweis[]): { basis: number; eintraege: { beat: number; bpm: number }[] } {
+  const tpq = d.ticksProViertel;
+  const behalten: { beat: number; bpm: number }[] = [];
+  let gefaltet = 0;
+  for (const t of d.tempi) {
+    const beat = t.tick / tpq, l = behalten[behalten.length - 1];
+    if (l && beat - l.beat < 1 - 1e-9) { l.bpm = t.bpm; gefaltet++; } else behalten.push({ beat, bpm: t.bpm });
+  }
+  if (gefaltet > 0) hinweise.push({ code: 'midi_tempo_gefaltet',
+    text: `${gefaltet} tempo event${gefaltet === 1 ? '' : 's'} less than a beat after the one before were folded into it (the later tempo wins)` });
+  let geklemmt = 0;
+  const klemme = (x: { beat: number; bpm: number }): { beat: number; bpm: number } => {
+    const bpm = Math.min(TEMPO_MAX, Math.max(TEMPO_MIN, x.bpm));
+    if (bpm !== x.bpm) geklemmt++;
+    return { beat: x.beat, bpm: runde(bpm, 2) };
+  };
+  const alle = behalten.map(klemme);
+  if (geklemmt > 0) hinweise.push({ code: 'midi_tempo_geklemmt',
+    text: `${geklemmt} tempo${geklemmt === 1 ? '' : 's'} of the file lay outside ${TEMPO_MIN} to ${TEMPO_MAX} bpm and were set to the nearest limit` });
+  const spaeter = alle.slice(1);
+  const passt = spaeter.filter((x, i) => i < TEMPO_KARTE_MAX && x.beat <= MAX_BEAT);
+  if (passt.length < spaeter.length) hinweise.push({ code: 'midi_tempo_karte_gekuerzt',
+    text: `the tempo map is cut after ${passt.length} entries: it ends at beat ${runde(passt.length ? passt[passt.length - 1].beat : 0, 3)}, `
+      + `${spaeter.length - passt.length} later tempo change${spaeter.length - passt.length === 1 ? '' : 's'} of the file are not mapped` });
+  return { basis: alle[0].bpm, eintraege: passt };
+}
+
 export function planeImport(d: SmfDatei, projekt: Projekt | null, eingabe: ImportEingabe, ctx: ImportKontext): ImportPlan {
   const hinweise: BerichtHinweis[] = d.hinweise.map((h) => ({ code: h.code, text: h.text }));
   const alle = new Map(d.teile.map((t) => [teilSchluessel(t), t]));
@@ -166,12 +199,17 @@ export function planeImport(d: SmfDatei, projekt: Projekt | null, eingabe: Impor
   const leer = projekt === null || projekt.spuren.length === 0;
   const wollen = quelleBpm !== null && (modus === 'uebernehmen' || (modus === 'auto' && leer));
   let gesetzt: number | null = null;
+  let kartenEintraege: { beat: number; bpm: number }[] = [];   // the later tempo events of the file, as a tempo map
   if (wollen && quelleBpm !== null) {
     if (quelleBpm < TEMPO_MIN || quelleBpm > TEMPO_MAX) {
       hinweise.push({ code: 'midi_tempo_ausserhalb',
         text: `the file's tempo ${quelleBpm} bpm is outside ${TEMPO_MIN} to ${TEMPO_MAX}; the project tempo stays, `
           + `so the piece plays ${runde(projekt?.tempo_bpm ?? 120, 1)}/${quelleBpm} times as fast as written` });
-    } else if (projekt === null || Math.abs(projekt.tempo_bpm - quelleBpm) > 1e-9) gesetzt = quelleBpm;
+    } else {
+      const k = tempoKarteAusDatei(d, hinweise);
+      kartenEintraege = k.eintraege;
+      if (projekt === null || Math.abs(projekt.tempo_bpm - k.basis) > 1e-9) gesetzt = k.basis;
+    }
   } else if (quelleBpm !== null && modus === 'auto' && projekt && Math.abs(projekt.tempo_bpm - quelleBpm) > 0.01) {
     hinweise.push({ code: 'midi_tempo_nicht_uebernommen',
       text: `the project already holds tracks, so its tempo ${projekt.tempo_bpm} bpm stays (the file says ${quelleBpm}); `
@@ -183,9 +221,10 @@ export function planeImport(d: SmfDatei, projekt: Projekt | null, eingabe: Impor
         + 'the project takes the first tempo for the whole piece' });
   }
   if (quelleBpm === null) hinweise.push({ code: 'midi_kein_tempo', text: 'the file sets no tempo (the SMF default is 120 bpm); the project tempo stays' });
-  if (wiederholt.length > 0) {
+  const kartenGenommen = wollen && quelleBpm !== null && quelleBpm >= TEMPO_MIN && quelleBpm <= TEMPO_MAX;   // the file's tempi became the map
+  if (wiederholt.length > 0 && kartenEintraege.length === 0 && !kartenGenommen) {
     hinweise.push({ code: 'midi_tempowechsel',
-      text: `${wiederholt.length} tempo change${wiederholt.length === 1 ? '' : 's'} in the file are not mapped (a project has one tempo); `
+      text: `${wiederholt.length} tempo change${wiederholt.length === 1 ? '' : 's'} in the file are not mapped (the project tempo is not taken); `
         + 'the notes keep their beat positions and play at the project tempo throughout' });
   }
   const takt0 = d.taktarten[0] ? ([d.taktarten[0].zaehler, d.taktarten[0].nenner] as [number, number]) : null;
@@ -242,6 +281,7 @@ export function planeImport(d: SmfDatei, projekt: Projekt | null, eingabe: Impor
     befehle.push({ befehl: 'taktart_setzen', taktart: takt0 });
   }
   if (gesetzt !== null) befehle.push({ befehl: 'tempo_setzen', bpm: gesetzt });
+  if (kartenEintraege.length > 0) befehle.push({ befehl: 'tempo_karte_setzen', eintraege: kartenEintraege });
   const simulation = projekt ? structuredClone(projekt) : null;     // spur_neu takes its id from neueId; predicting it needs the same counter
   const spuren: BerichtSpur[] = [];
   const NAME_MAX = 80;

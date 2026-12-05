@@ -189,6 +189,9 @@ static_assert(k_arr_loop.typen.size() - 1 == k_arr_loop.felder);
 // §4.11 /k/arr/metronom ,hsifi
 inline constexpr Adresse k_arr_metronom{"/k/arr/metronom", ",hsifi", Richtung::an_kern, false, 5};
 static_assert(k_arr_metronom.typen.size() - 1 == k_arr_metronom.felder);
+// §4.11 /k/arr/tempo_karte ,hsi
+inline constexpr Adresse k_arr_tempo_karte{"/k/arr/tempo_karte", ",hsi", Richtung::an_kern, false, 3};
+static_assert(k_arr_tempo_karte.typen.size() - 1 == k_arr_tempo_karte.felder);
 // §4.11 /k/arr/freeze ,hsiddi
 inline constexpr Adresse k_arr_freeze{"/k/arr/freeze", ",hsiddi", Richtung::an_kern, false, 6};
 static_assert(k_arr_freeze.typen.size() - 1 == k_arr_freeze.felder);
@@ -360,6 +363,9 @@ static_assert(zustand_arr.typen.size() - 1 == zustand_arr.felder);
 // §5.13 /zustand/arr/midi ,iiiii
 inline constexpr Adresse zustand_arr_midi{"/zustand/arr/midi", ",iiiii", Richtung::vom_kern, false, 5};
 static_assert(zustand_arr_midi.typen.size() - 1 == zustand_arr_midi.felder);
+// §5.13 /zustand/arr/tempo_karte ,i
+inline constexpr Adresse zustand_arr_tempo_karte{"/zustand/arr/tempo_karte", ",i", Richtung::vom_kern, false, 1};
+static_assert(zustand_arr_tempo_karte.typen.size() - 1 == zustand_arr_tempo_karte.felder);
 // §5.13 /zustand/warp ,iiiii
 inline constexpr Adresse zustand_warp{"/zustand/warp", ",iiiii", Richtung::vom_kern, false, 5};
 static_assert(zustand_warp.typen.size() - 1 == zustand_warp.felder);
@@ -418,7 +424,7 @@ static_assert(test_hand.typen.size() - 1 == test_hand.felder);
 inline constexpr Adresse test_klick{"/test/klick", ",hssi", Richtung::an_kern, true, 4};
 static_assert(test_klick.typen.size() - 1 == test_klick.felder);
 
-inline constexpr std::array<Adresse, 132> alle{
+inline constexpr std::array<Adresse, 134> alle{
     k_hallo,
     k_tschuess,
     k_willkommen,
@@ -475,6 +481,7 @@ inline constexpr std::array<Adresse, 132> alle{
     k_arr_stopp,
     k_arr_loop,
     k_arr_metronom,
+    k_arr_tempo_karte,
     k_arr_freeze,
     k_arr_abgriff,
     k_arr_export_lauf,
@@ -532,6 +539,7 @@ inline constexpr std::array<Adresse, 132> alle{
     e_graph,
     zustand_arr,
     zustand_arr_midi,
+    zustand_arr_tempo_karte,
     zustand_warp,
     zustand_mod,
     zustand_zelle,
@@ -618,6 +626,7 @@ namespace k_arr_start { enum : std::size_t { id = 0, quelle = 1, start_beat = 2,
 namespace k_arr_stopp { enum : std::size_t { id = 0, quelle = 1, quant = 2 }; }
 namespace k_arr_loop { enum : std::size_t { id = 0, quelle = 1, an = 2, von_beat = 3, bis_beat = 4 }; }
 namespace k_arr_metronom { enum : std::size_t { id = 0, quelle = 1, an = 2, pegel_db = 3, ziel = 4 }; }
+namespace k_arr_tempo_karte { enum : std::size_t { id = 0, quelle = 1, an = 2 }; }
 namespace k_arr_freeze { enum : std::size_t { id = 0, quelle = 1, spur = 2, von_beat = 3, bis_beat = 4, kennung = 5 }; }
 namespace k_arr_abgriff { enum : std::size_t { id = 0, quelle = 1, art = 2, nr = 3, punkt = 4, von_beat = 5, bis_beat = 6, kennung = 7 }; }
 namespace k_arr_export_lauf { enum : std::size_t { id = 0, quelle = 1, pfad = 2, von_beat = 3, bis_beat = 4 }; }
@@ -675,6 +684,7 @@ namespace e_container_quelle { enum : std::size_t { container = 0, art = 1 }; }
 namespace e_graph { enum : std::size_t { kanal = 0, name = 1 }; }
 namespace zustand_arr { enum : std::size_t { nr = 0, status = 1, loop_an = 2, projekt_beat = 3, ursprung_sample = 4, start_beat = 5, metronom_an = 6, limiter_db = 7 }; }
 namespace zustand_arr_midi { enum : std::size_t { spur = 0, gehalten = 1, ein = 2, aus = 3, verloren = 4 }; }
+namespace zustand_arr_tempo_karte { enum : std::size_t { zustand = 0 }; }
 namespace zustand_warp { enum : std::size_t { stimmen = 0, unterlauf = 1, kein_platz = 2, spaet = 3, faeden = 4 }; }
 namespace zustand_mod { enum : std::size_t { nr = 0, wert = 1 }; }
 namespace zustand_zelle { enum : std::size_t { spur = 0, zelle = 1, verwaist = 2, ab_beat = 3, versatz_beats = 4, wartend = 5, wartend_ab = 6 }; }
@@ -741,6 +751,7 @@ namespace k_arr_start { inline constexpr double start_beat_min = 0.0; inline con
 namespace k_arr_stopp { inline constexpr double quant_min = 0; inline constexpr double quant_max = 2; }
 namespace k_arr_loop { inline constexpr double an_min = 0; inline constexpr double an_max = 1; inline constexpr double von_beat_min = 0.0; }
 namespace k_arr_metronom { inline constexpr double an_min = 0; inline constexpr double an_max = 1; inline constexpr double pegel_db_min = -60; inline constexpr double pegel_db_max = 0; inline constexpr double ziel_min = 0; inline constexpr double ziel_max = 1; }
+namespace k_arr_tempo_karte { inline constexpr double an_min = 0; inline constexpr double an_max = 1; }
 namespace k_arr_freeze { inline constexpr double spur_min = 1; inline constexpr double spur_max = 128; inline constexpr double von_beat_min = 0.0; inline constexpr double kennung_min = 0; }
 namespace k_arr_abgriff { inline constexpr double art_min = 0; inline constexpr double art_max = 3; inline constexpr double nr_min = 1; inline constexpr double nr_max = 128; inline constexpr double punkt_min = 0; inline constexpr double punkt_max = 1; inline constexpr double von_beat_min = 0.0; inline constexpr double kennung_min = 0; }
 namespace k_arr_export_lauf { inline constexpr double von_beat_min = 0.0; }
@@ -771,6 +782,7 @@ namespace e_fx_routing { inline constexpr double routing_min = 0; inline constex
 namespace e_container_quelle { inline constexpr double container_min = 1; inline constexpr double container_max = 4; inline constexpr double art_min = 0; inline constexpr double art_max = 2; }
 namespace zustand_arr { inline constexpr double status_min = 0; inline constexpr double status_max = 3; inline constexpr double loop_an_min = 0; inline constexpr double loop_an_max = 1; inline constexpr double metronom_an_min = 0; inline constexpr double metronom_an_max = 1; inline constexpr double limiter_db_min = -200; inline constexpr double limiter_db_max = 0; }
 namespace zustand_arr_midi { inline constexpr double spur_min = 1; inline constexpr double spur_max = 128; }
+namespace zustand_arr_tempo_karte { inline constexpr double zustand_min = 0; inline constexpr double zustand_max = 3; }
 namespace zustand_mod { inline constexpr double nr_min = 1; inline constexpr double nr_max = 16; inline constexpr double wert_min = -1; inline constexpr double wert_max = 1; }
 namespace zustand_zelle { inline constexpr double zelle_min = 0; inline constexpr double zelle_max = 16; inline constexpr double verwaist_min = 0; inline constexpr double verwaist_max = 1; inline constexpr double wartend_min = -1; inline constexpr double wartend_max = 16; }
 namespace zustand_ins_host { inline constexpr double h_1_min = 1; inline constexpr double h_1_max = 1; inline constexpr double gesund_1_min = 0; inline constexpr double gesund_1_max = 1; inline constexpr double rundweg_1_min = -1; inline constexpr double rundweg_1_max = 16383; inline constexpr double h_2_min = 2; inline constexpr double h_2_max = 2; inline constexpr double gesund_2_min = 0; inline constexpr double gesund_2_max = 1; inline constexpr double rundweg_2_min = -1; inline constexpr double rundweg_2_max = 16383; inline constexpr double h_3_min = 3; inline constexpr double h_3_max = 3; inline constexpr double gesund_3_min = 0; inline constexpr double gesund_3_max = 1; inline constexpr double rundweg_3_min = -1; inline constexpr double rundweg_3_max = 16383; inline constexpr double h_4_min = 4; inline constexpr double h_4_max = 4; inline constexpr double gesund_4_min = 0; inline constexpr double gesund_4_max = 1; inline constexpr double rundweg_4_min = -1; inline constexpr double rundweg_4_max = 16383; inline constexpr double h_5_min = 5; inline constexpr double h_5_max = 5; inline constexpr double gesund_5_min = 0; inline constexpr double gesund_5_max = 1; inline constexpr double rundweg_5_min = -1; inline constexpr double rundweg_5_max = 16383; inline constexpr double h_6_min = 6; inline constexpr double h_6_max = 6; inline constexpr double gesund_6_min = 0; inline constexpr double gesund_6_max = 1; inline constexpr double rundweg_6_min = -1; inline constexpr double rundweg_6_max = 16383; inline constexpr double h_7_min = 7; inline constexpr double h_7_max = 7; inline constexpr double gesund_7_min = 0; inline constexpr double gesund_7_max = 1; inline constexpr double rundweg_7_min = -1; inline constexpr double rundweg_7_max = 16383; inline constexpr double h_8_min = 8; inline constexpr double h_8_max = 8; inline constexpr double gesund_8_min = 0; inline constexpr double gesund_8_max = 1; inline constexpr double rundweg_8_min = -1; inline constexpr double rundweg_8_max = 16383; inline constexpr double schluessel_da_min = 0; inline constexpr double schluessel_da_max = 1; }
@@ -813,7 +825,7 @@ inline constexpr std::array<std::string_view, 17> taste{"annehmen", "verwerfen",
 inline constexpr std::array<std::string_view, 3> invariante_art{"sub_doppelt", "master_leer", "hoerschein"};
 inline constexpr std::array<std::string_view, 3> protokollfehler_grund{"unbekannte_adresse", "falsche_typen", "protokoll"};
 enum class NbZustand : std::int32_t { durchreichen = 0, schleife = 1, ausgeblendet = 2, rueckgabe = 3 };
-inline constexpr std::array<std::string_view, 68> gruende{"zu_spaet", "regler_beim_menschen", "regler_verplant", "ueberlappung", "nur_hand", "nur_rampe", "unbekannter_regler", "unbekanntes_deck", "ausserhalb_bereich", "kein_hoerschein", "hoerschein_anderer_kanal", "hoerschein_anderer_inhalt", "hoerschein_anderes_tempo", "hoerschein_abgelaufen", "hoerschein_anderer_abschnitt", "ziel_ungehoert", "keine_stems", "hoerschein_nicht_sync", "hoerschein_pegel", "invariante_sub_doppelt", "invariante_master_leer", "deck_beruehrt", "deck_hoerbar", "deck_laeuft", "nicht_geladen", "material_fehlt", "pruefung", "budget_speicher", "budget_stretcher", "karte_voll", "tempo_rampe", "ki_gestoppt", "rechner_fehlt", "kein_stretcher", "autonomie", "form", "hand", "abbruch", "ki_stopp", "unbekannte_adresse", "falsche_typen", "protokoll", "grenze_sub", "neustart", "datei_fehlt", "format", "audio_fehlt", "zu_gross", "spur_bereich", "reserviert", "kein_eingang", "aufnahme_laeuft", "zu_viele_scharf", "eingang_fehlt", "kein_platz", "warp_maschine_fehlt", "nur_andreas", "auto_ziel_unbekannt", "laeuft", "host_fehlt", "kein_rueckweg", "belegt", "schreiber_ueberlauf", "zelle_leer", "live_ohne_container", "dj_doppelt", "send_ausser_modul", "zellen_ungueltig"};
+inline constexpr std::array<std::string_view, 69> gruende{"zu_spaet", "regler_beim_menschen", "regler_verplant", "ueberlappung", "nur_hand", "nur_rampe", "unbekannter_regler", "unbekanntes_deck", "ausserhalb_bereich", "kein_hoerschein", "hoerschein_anderer_kanal", "hoerschein_anderer_inhalt", "hoerschein_anderes_tempo", "hoerschein_abgelaufen", "hoerschein_anderer_abschnitt", "ziel_ungehoert", "keine_stems", "hoerschein_nicht_sync", "hoerschein_pegel", "invariante_sub_doppelt", "invariante_master_leer", "deck_beruehrt", "deck_hoerbar", "deck_laeuft", "nicht_geladen", "material_fehlt", "pruefung", "budget_speicher", "budget_stretcher", "karte_voll", "tempo_rampe", "tempo_karte", "ki_gestoppt", "rechner_fehlt", "kein_stretcher", "autonomie", "form", "hand", "abbruch", "ki_stopp", "unbekannte_adresse", "falsche_typen", "protokoll", "grenze_sub", "neustart", "datei_fehlt", "format", "audio_fehlt", "zu_gross", "spur_bereich", "reserviert", "kein_eingang", "aufnahme_laeuft", "zu_viele_scharf", "eingang_fehlt", "kein_platz", "warp_maschine_fehlt", "nur_andreas", "auto_ziel_unbekannt", "laeuft", "host_fehlt", "kein_rueckweg", "belegt", "schreiber_ueberlauf", "zelle_leer", "live_ohne_container", "dj_doppelt", "send_ausser_modul", "zellen_ungueltig"};
 }  // namespace werte
 
 }  // namespace cypherdj::osc

@@ -1,3 +1,4 @@
+import { hatKarte, renderBpm } from '../../project/tempo_rechnung.ts';
 import { MAX_BEAT, type Projekt, kanonisch, sucheSpur } from '../../project/model.ts';
 import { modulGruppen } from '../../project/live.ts';
 import { aendernImLauf } from './session_change.ts';
@@ -23,6 +24,11 @@ export function transport(this: ProjSitzung, d: Koerper, quelle: Quelle): Promis
       if (quittungOk(q)) this.transportQuelle = null;
       return { code: 200, j: { ok: quittungOk(q), quittung: q } };
     }
+    if (d.aktion === 'tempo_karte_an' || d.aktion === 'tempo_karte_aus') {   // tempo map task 18 (D7): the map plays again / is switched off
+      if (!hatKarte(o.projekt)) throw new ProjFehler(409, 'keine_tempo_karte', { text: 'the project has no tempo map; set an entry with tempo_punkt first' });
+      const q = await this.kern.tempoKarte(d.aktion === 'tempo_karte_an', quelle);
+      return { code: 200, j: { ok: quittungOk(q), quittung: q } };
+    }
     if (d.aktion !== 'start') throw new ProjFehler(400, 'aktion_unbekannt');
     const beat = d.beat === undefined ? 0 : d.beat;
     if (typeof beat !== 'number' || !Number.isFinite(beat) || beat < 0 || beat > MAX_BEAT) throw new ProjFehler(400, 'beat_ungueltig');
@@ -36,7 +42,7 @@ export function transport(this: ProjSitzung, d: Koerper, quelle: Quelle): Promis
     // vor der Tempo-Rampe und noch einmal unmittelbar vor /k/arr/start (Andreas kann während der Rampe am Gerät starten).
     this.sperreFremderStart(quelle);
     this.sperreTransport();                                            // Spec 6.32: vor der Tempo-Rampe
-    const tempo = await this.tempoVorStart(o.projekt.tempo_bpm, quelle);
+    const tempo = await this.tempoVorStart(renderBpm(o.projekt, beat), quelle);   // under a map: the map's tempo at the start beat
     // Paket 1.18, E-a (Entscheidung von Cypher 2026-10-20, Andreas kann umstellen): fällt Stop Cypher in die Wartezeit auf die Tempo-Rampe, beendet der Kern
     // Cyphers Rampe mit 7 ki_stopp. Dann dieselbe Antwort wie beim verworfenen wartenden Start (200, ok false, 7 ki_stopp) statt 409 tempo_abgelehnt; es ging
     // kein Start hinaus, und transportQuelle ist unberührt.
@@ -121,9 +127,18 @@ export function sperreTransport(this: ProjSitzung): void {
 export async function tempoVorStart(this: ProjSitzung, ziel: number, quelle: Quelle): Promise<Record<string, unknown>> {
   const u = this.lage.uhr;
   if (!u || Math.abs(u.bpm - ziel) < 0.005) return { gesetzt: false };
+  // tempo map task 18 (D7): while the map plays the core counts any ramp of source andreas as the hand (it would switch the map off), so the restart of a run
+  // sends none; the core arms the map from the new start beat. Under `uebersteuert` / `aus` the ramp is the project tempo as before.
+  const a = this.lage.arr, istKarte = a?.tempo_karte === 'aktiv' && (a.status === 1 || a.status === 2);
+  if (istKarte && !!this.offen && hatKarte(this.offen.projekt)) {
+    return { gesetzt: false, grund: 'karte_laeuft', text: 'the tempo map is playing: the start follows the map and sends no ramp' };
+  }
   if (this.lage.deckLaeuft()) return { gesetzt: false, grund: 'deck_laeuft', text: grundText('deck_laeuft'), master_bpm: u.bpm };
   const r = await this.kern.tempo(ziel, quelle);
-  if (!r || !quittungOk(r.quittung)) return { gesetzt: false, fehler: 'tempo_abgelehnt', text: grundText('tempo_abgelehnt'), quittung: r?.quittung ?? null };
+  if (!r || !quittungOk(r.quittung)) {
+    const karte = (r?.quittung as { grund?: string } | null | undefined)?.grund === 'tempo_karte';   // the playing map holds the tempo (D7)
+    return { gesetzt: false, fehler: 'tempo_abgelehnt', text: grundText(karte ? 'tempo_karte' : 'tempo_abgelehnt'), quittung: r?.quittung ?? null };
+  }
   const ende = r.ab_beat + r.dauer_beats, t0 = Date.now();
   let beat = this.lage.uhr?.beat ?? -Infinity, seit = t0;
   while (!(this.lage.uhr && this.lage.uhr.beat >= ende)) {
@@ -192,7 +207,7 @@ export async function holeNach(this: ProjSitzung, o: Offen): Promise<void> {
   if (o.merk.tempo) {
     if (this.sperren > 0 || this.offen !== o) return;
     o.merk.tempo = false;
-    ergebnis.tempo = await this.kern.tempo(o.projekt.tempo_bpm, 'andreas');
+    if (!hatKarte(o.projekt)) ergebnis.tempo = await this.kern.tempo(o.projekt.tempo_bpm, 'andreas');   // under a map the snapshot carries it
   }
   this.ctx.log({ typ: 'proj_nachgeholt', slug: o.slug, ...ergebnis });
 }
@@ -233,7 +248,8 @@ export function pruefeAufnahmeSpuren(this: ProjSitzung, p: Projekt, befehle: rea
 
 export function pruefeSperre(this: ProjSitzung, alt: Projekt, neu: Projekt, betrifftWiedergabe: boolean): void {
   if (this.sperren === 0) return;
-  if (betrifftWiedergabe || alt.tempo_bpm !== neu.tempo_bpm || kanonisch(alt.loop) !== kanonisch(neu.loop)) {
+  if (betrifftWiedergabe || alt.tempo_bpm !== neu.tempo_bpm
+    || kanonisch(alt.loop) !== kanonisch(neu.loop) || kanonisch(alt.tempo_karte) !== kanonisch(neu.tempo_karte)) {
     throw new ProjFehler(409, 'beschaeftigt', { text: 'a freeze is running; changes to the playback wait until it is done' });
   }
 }

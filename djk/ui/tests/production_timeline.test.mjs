@@ -160,3 +160,53 @@ test('S2 T6 fix 5: another project drops the chosen lane targets, the same proje
   assert.equal(st.laneZiel.size, 0, 'another project: dropped');
   assert.deepEqual([...st.laneOffen], ['s1', 'g1'], 'tracks and groups stay (slice 1 leftover); returns and master are collapsed by default');
 });
+
+// Tempo map task 17: seconds under the bar labels, the length of a clip in seconds.
+// The acceptance map: 120 up to beat 64, a step to 140 (one beat), at beat 96 a ramp over 32 beats down to 100.
+// By hand: beat 64 at 32 s; beat 92 at 32 + 60/130 + 27*60/140 = 44.03 s; beat 124 is 28 beats into the ramp: 140 t - 1.25 t^2 = 1680, t = 13.668 s, so 45.747 + 13.668 = 59.415 s.
+const KARTE17 = [{ beat: 64, bpm: 140 }, { beat: 96, bpm: 100, rampe_beats: 32 }];
+test('task 17: ruler seconds text m:ss of the acceptance map at bars 16, 24, 32', async () => {
+  const { linealSekText } = await import('../public/production/timeline.js');
+  assert.equal(linealSekText(64, KARTE17, 120), '0:32');    // bar 16
+  assert.equal(linealSekText(92, KARTE17, 120), '0:44');    // bar 24
+  assert.equal(linealSekText(124, KARTE17, 120), '0:59');   // bar 32
+  assert.equal(linealSekText(0, KARTE17, 120), '0:00');
+  assert.equal(linealSekText(160, KARTE17, 120), '1:21');   // 80.95 s
+  assert.equal(linealSekText(7200, undefined, 120), '1:00:00', 'an hour and more get h:mm:ss');
+});
+
+test('task 17: without a map the labels at 120 are beat * 0.5 seconds', async () => {
+  const { linealSekText, linien } = await import('../public/production/timeline.js');
+  for (const beat of [0, 4, 16, 64, 100, 128, 240]) {
+    const s = beat * 0.5;
+    assert.equal(linealSekText(beat, undefined, 120), `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`);
+    assert.equal(linealSekText(beat, [], 120), linealSekText(beat, undefined, 120));
+  }
+  const a = { beat0: 0, pxProBeat: 10 };
+  assert.deepEqual(linien(a, 800, 4), linien(a, 800, 4, null, null), 'no seconds asked: the lines are the old ones');
+  assert.ok(linien(a, 800, 4).every((l) => !('sek' in l)));
+  const l = linien(a, 800, 4, null, { karte: undefined, basis: 120 }).filter((x) => x.haupt);
+  assert.ok(l.length > 2 && l.every((x) => x.sek === linealSekText(x.beat, undefined, 120)));
+  assert.ok(linien(a, 800, 4, null, { karte: undefined, basis: 120 }).filter((x) => !x.haupt).every((x) => x.sek === null));
+});
+
+test('task 17: moving a step moves the labels behind it', async () => {
+  const { linien } = await import('../public/production/timeline.js');
+  const a = { beat0: 0, pxProBeat: 4 };
+  const bei = (karte, beat) => linien(a, 800, 4, null, { karte, basis: 120 }).find((l) => l.beat === beat).sek;
+  assert.equal(bei(KARTE17, 128), '1:02');                                   // 61.75 s
+  assert.equal(bei([{ beat: 32, bpm: 140 }, ...KARTE17.slice(1)], 128), '0:59');   // the step earlier: 29.75 s at beat 64, 59.46 s at beat 128
+  assert.equal(bei(KARTE17, 32), '0:16', 'before the step nothing moved');
+});
+
+test('task 17: a clip shows its length in seconds, over the map', async () => {
+  const { clipSekText } = await import('../public/production/timeline.js');
+  const clip = (start, laenge) => ({ start_beat: start, laenge_beats: laenge });
+  assert.equal(clipSekText(clip(0, 16), undefined, 120), '8.0 s');
+  assert.equal(clipSekText(clip(0, 16), KARTE17, 120), '8.0 s', 'ahead of the first step');
+  assert.equal(clipSekText(clip(64, 32), KARTE17, 120), '13.7 s', 'one beat of the step (0.46 s) and 31 beats at 140 (13.29 s)');
+  assert.equal(clipSekText(clip(96, 32), KARTE17, 120), '16.0 s', 'the ramp 140 to 100 over 32 beats takes 32*60/120');
+  // a step moves under the clip: its length changes
+  assert.equal(clipSekText(clip(60, 8), KARTE17, 120), '3.7 s');                       // 2 s at 120, then 0.46 + 1.29 s
+  assert.equal(clipSekText(clip(60, 8), [{ beat: 66, bpm: 140 }], 120), '3.9 s');    // the step moved under the clip: 3 s, then 0.46 + 0.43 s
+});

@@ -9,6 +9,8 @@
 //! stehen im Log, die Parameter heißen fest, weil ein VST3 seine Parameterliste beim Laden festlegt.
 //! Slice 2b: der Ausgang ist Stereo, Kanal 0 links und Kanal 1 rechts (`Programm::sample_stereo`); ein Graph ohne
 //! `l`/`r` am Ausgang klingt auf beiden Kanälen gleich.
+//! W28 G3: Tempo und Beat-Position des Hosts gehen je Block an den Graphen (`takt_block`), damit Knoten mit `takt` > 0 (lfo, delay)
+//! mit dem Host laufen statt mit dem Vorgabetakt der Engine (128 BPM).
 use baukasten_dsp::{uebersetze, Programm};
 
 /// Knobs this plugin exposes as VST3 parameters: the engine limit (`baukasten_dsp::REGLER`, 64). Ids `knob1`..`knob8`
@@ -121,6 +123,8 @@ pub struct Modular {
     params: Arc<ModularParams>,
     programm: Option<Programm>,
     knoepfe: Knoepfe,
+    /// the plug-in's own beat count (see `takt_block`)
+    beat: f64,
 }
 
 #[derive(Params)]
@@ -351,7 +355,39 @@ impl Default for ModularParams {
 }
 
 impl Default for Modular {
-    fn default() -> Self { Self { params: Arc::new(ModularParams::default()), programm: None, knoepfe: Knoepfe::neu([0.5; REGLER], 48_000.0) } }
+    fn default() -> Self { Self { params: Arc::new(ModularParams::default()), programm: None, knoepfe: Knoepfe::neu([0.5; REGLER], 48_000.0), beat: 0.0 } }
+}
+
+/// What the plug-in reads from the host transport. A copy of the three fields it needs: nih-plug's `Transport` cannot be built
+/// outside nih-plug, so the test drives `takt_block` with this.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct HostTakt {
+    /// beats per minute, if the host reports it
+    pub tempo: Option<f64>,
+    /// position of the first sample of the block in beats (quarter notes), if the host reports it
+    pub beat: Option<f64>,
+    /// is the host transport running
+    pub laeuft: bool,
+}
+
+impl HostTakt {
+    fn von(t: &Transport) -> Self { Self { tempo: t.tempo, beat: t.pos_beats(), laeuft: t.playing } }
+}
+
+/// Hands the host tempo and the beat of the block's first sample to the graph (`Programm::setze_takt`). With the transport running and a
+/// position given, the engine follows the host (a jump or a loop moves the phase). Otherwise the beat goes on at the host tempo from
+/// the plug-in's own count `lokal`, so a beat-bound modulator keeps moving with the host stopped. Without a usable tempo nothing
+/// changes and the engine keeps its default tempo.
+#[inline]
+fn takt_block(p: &mut Programm, t: &HostTakt, lokal: &mut f64, n: usize, sr: f32) {
+    let Some(tempo) = t.tempo.filter(|x| x.is_finite() && *x > 0.0) else { return };
+    let bps = tempo / 60.0 / f64::from(sr);
+    let beat0 = match (t.laeuft, t.beat) {
+        (true, Some(b)) if b.is_finite() => b,
+        _ => *lokal,
+    };
+    p.setze_takt(beat0, bps);
+    *lokal = beat0 + bps * n as f64;
 }
 
 impl Plugin for Modular {
@@ -394,10 +430,12 @@ impl Plugin for Modular {
         if let Some(p) = self.programm.as_mut() {
             p.zuruecksetzen();
         }
+        self.beat = 0.0;
     }
 
     fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, ctx: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(p) = self.programm.as_mut() else { return ProcessStatus::Normal };
+        takt_block(p, &HostTakt::von(ctx.transport()), &mut self.beat, buffer.samples(), ctx.transport().sample_rate);
         let mut ev = ctx.next_event();
         for (i, mut kanaele) in buffer.iter_samples().enumerate() {
             while let Some(e) = ev {
@@ -875,5 +913,71 @@ mod tests {
         params.lautstaerke.smoothed.reset(0.5);
         assert_eq!(sample(&mut p, &params, &mut z), (0.125, 0.25));
         assert_eq!((kanal(0, 0.25, 0.5), kanal(1, 0.25, 0.5)), (0.25, 0.5), "Kanal 0 links, Kanal 1 rechts");
+    }
+
+    /// G3: the host tempo and beat position reach a beat-bound modulator. A saw LFO of one beat per period is a pure function of the beat:
+    /// the value is 2 * fract(beat) - 1.
+    fn takt_graph() -> Programm {
+        let j = r#"{"format":"baukasten/2","name":"tk","stimmen":1,"knoten":[{"id":"l","art":"lfo","form":2,"takt":1},{"id":"o","art":"ausgang"}],"kanten":[{"von":"l.aus","nach":"o.x"}]}"#;
+        baukasten_dsp::uebersetze(j, SR).unwrap()
+    }
+
+    /// One block like `process` runs it: the host transport first, then the samples.
+    fn block(p: &mut Programm, lokal: &mut f64, t: &HostTakt, n: usize) -> Vec<f32> {
+        takt_block(p, t, lokal, n, SR);
+        (0..n).map(|_| p.sample_stereo().0).collect()
+    }
+
+    #[test]
+    fn host_tempo_und_beat_erreichen_den_taktgebundenen_lfo() {
+        let mut p = takt_graph();
+        let mut lokal = 0.0;
+        // 120 BPM = 2 beats per second: 12000 samples at 48 kHz are half a beat
+        let t = HostTakt { tempo: Some(120.0), beat: Some(3.25), laeuft: true };
+        let a = block(&mut p, &mut lokal, &t, 12_000);
+        assert!((a[0] - -0.5).abs() < 1e-3, "starts at the host beat 3.25: {}", a[0]);
+        let b = block(&mut p, &mut lokal, &HostTakt { beat: Some(3.75), ..t }, 1);
+        assert!((b[0] - 0.5).abs() < 1e-3, "the next block starts at 3.75: {}", b[0]);
+        // the host moved the position (a jump or a loop): the phase follows it
+        let c = block(&mut p, &mut lokal, &HostTakt { beat: Some(8.0), ..t }, 1);
+        assert!((c[0] - -1.0).abs() < 1e-3, "jump to beat 8.0: {}", c[0]);
+    }
+
+    #[test]
+    fn halbes_tempo_haelt_die_phase_doppelt_so_lang() {
+        let mut p = takt_graph();
+        let mut lokal = 0.0;
+        let t = HostTakt { tempo: Some(60.0), beat: Some(0.0), laeuft: true };
+        let a = block(&mut p, &mut lokal, &t, 12_000);
+        // 60 BPM: 12000 samples are a quarter beat, the saw ends at 2 * 0.25 - 1
+        assert!((a[11_999] - -0.5).abs() < 1e-3, "{}", a[11_999]);
+    }
+
+    #[test]
+    fn steht_der_transport_laeuft_der_beat_im_plugin_weiter() {
+        let mut p = takt_graph();
+        let mut lokal = 0.0;
+        let t = HostTakt { tempo: Some(120.0), beat: Some(0.0), laeuft: false };
+        let a = block(&mut p, &mut lokal, &t, 12_000);
+        assert!((a[0] - -1.0).abs() < 1e-3, "a stopped host gives no position, the local beat starts at 0: {}", a[0]);
+        let b = block(&mut p, &mut lokal, &t, 1);
+        assert!((b[0] - 0.0).abs() < 1e-3, "the local beat went on by half a beat: {}", b[0]);
+        // a host that plays but reports no position: also free-running, at the host tempo
+        let c = block(&mut p, &mut lokal, &HostTakt { tempo: Some(120.0), beat: None, laeuft: true }, 1);
+        assert!((c[0] - 0.0).abs() < 1e-3, "{}", c[0]);
+    }
+
+    #[test]
+    fn ohne_host_tempo_bleibt_der_vorgabetakt() {
+        let mut p = takt_graph();
+        let mut lokal = 0.0;
+        for t in [HostTakt::default(), HostTakt { tempo: Some(0.0), beat: Some(1.0), laeuft: true }, HostTakt { tempo: Some(f64::NAN), beat: Some(1.0), laeuft: true }] {
+            let a = block(&mut p, &mut lokal, &t, 1);
+            assert!(a[0].is_finite());
+            assert_eq!(lokal, 0.0, "an unusable tempo changes nothing: {t:?}");
+        }
+        // the engine default (128 BPM) runs: 22500 samples are 1 beat at 48 kHz and 128 BPM
+        let a = block(&mut p, &mut lokal, &HostTakt::default(), 22_500);
+        assert!((a[22_499] - -1.0).abs() < 0.01, "{}", a[22_499]);
     }
 }

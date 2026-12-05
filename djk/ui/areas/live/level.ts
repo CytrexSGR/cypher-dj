@@ -10,6 +10,7 @@ import { mergeRegler, mergeWiedergabe } from '../../project/merge.ts';
 import { rendere } from '../../project/render.ts';
 import { NEU_TRIM_MAX, NEU_TRIM_MIN, type Projekt } from '../../project/model.ts';
 import type { ProjZugang } from '../proj/area.ts';
+import { dauerMs, renderBpm } from '../../project/tempo_rechnung.ts';
 
 // rms in dB (full scale) of one track rendered alone at 0 dB; throws when the render fails
 export type PegelMesser = (p: Projekt, spurId: string) => Promise<number>;
@@ -53,9 +54,9 @@ export function renderPegelMesser(zugang: Pick<ProjZugang, 'schreibeWiedergabe' 
       w = zugang.schreibeWiedergabe(mergeWiedergabe(q, [spurId]));
       fs.writeFileSync(regler, JSON.stringify(mergeRegler(q, [spurId])));
       const von = o.vonBeat ?? 0, bis = o.bisBeat ?? 32;
-      await rendere({ programm: (o.programm ?? (() => [renderProgramm()]))(), nr: w.nr, von_beat: von, bis_beat: bis, bpm: q.tempo_bpm, aus,
+      await rendere({ programm: (o.programm ?? (() => [renderProgramm()]))(), nr: w.nr, von_beat: von, bis_beat: bis, bpm: renderBpm(q, von), aus,
         arbeitsordner: zugang.arbeitsordner(), spurRegler: regler, ohneZustand: true, instanz: (o.instanz ?? instanzVorgabe)(),
-        zeitlimitMs: o.zeitlimitMs ?? Math.ceil(4 * (bis - von) * 60_000 / q.tempo_bpm) + 60_000, abgriff: 'produktion' });
+        zeitlimitMs: o.zeitlimitMs ?? Math.ceil(4 * dauerMs(q, von, bis)) + 60_000, abgriff: 'produktion' });
       return rmsDbVonWav(aus);
     } finally {
       if (w) fs.rmSync(w.datei, { force: true });

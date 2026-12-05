@@ -48,6 +48,19 @@ test('E6b: the trim weiter wrote goes back to 0 when the next track is loaded in
   assert.deepEqual(s.teile, [], 'and writes nothing');
 });
 
+// W28 S8: the places 3 and 4 are the strips pad/1 and pad/2; weiter writes there, so the memory has to hold and give back on those strips too
+for (const [platz, streifen, name] of [[3, 'pad/1/trim', 'C'], [4, 'pad/2/trim', 'D']]) {
+  test(`S8: the trim weiter wrote on ${streifen} goes back to 0 when the next track is loaded on place ${platz}`, T, async (t) => {
+    const s = await aufbau(t, 100 + platz);
+    await s.trimSetzen(WEITER, streifen, -3);
+    const r = await s.laden(platz);
+    assert.equal(r.code, 200, JSON.stringify(r.j));
+    assert.deepEqual(s.teile.map((x) => [x.pfad, x.nach]), [[streifen, 0]], 'the strip is set back to 0');
+    assert.equal(r.j.hinweise.length, 1);
+    assert.match(r.j.hinweise[0], new RegExp(`^trim -3 dB on place ${name} was set by weiter for the track before`));
+  });
+}
+
 test('E6b: a trim that a human (or any other writer) set is never touched, whether the number changed or not', T, async (t) => {
   const s = await aufbau(t, 97);
   // another number in the mirror (a knob on a controller moved it)

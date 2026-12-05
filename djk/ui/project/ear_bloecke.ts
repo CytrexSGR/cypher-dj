@@ -2,6 +2,8 @@
 import type { Projekt } from './model.ts';
 import { RATE, FFT_N } from './sound_contract.ts';
 import type { Block } from './ear_contract.ts';
+import { beatZuSek, sekZuBeat } from '../public/production/tempo_map.js';
+import type { TempoEintrag } from './tempo_rechnung.ts';
 
 export const MAX_BLOECKE = 64;
 const EPS = 1e-9;
@@ -41,11 +43,15 @@ export function baueBloecke(
 
 /** The section index of every time column of a measurement (hop `sek_je_spalte`, window 8192 frames: a column stands at its window centre); a column
  *  behind the range is put into the last section. */
-export function spaltenBloecke(spalten: number, sekJeSpalte: number, von: number, tempo: number, bloecke: readonly Block[]): Int16Array {
+export function spaltenBloecke(spalten: number, sekJeSpalte: number, von: number, tempo: number, bloecke: readonly Block[],
+  karte?: readonly TempoEintrag[]): Int16Array {
   const aus = new Int16Array(spalten);
   const beatsJeSek = tempo / 60;
+  const mitKarte = Array.isArray(karte) && karte.length > 0;
+  const sek0 = mitKarte ? beatZuSek(karte, tempo, von) : 0;
   for (let c = 0, b = 0; c < spalten; c++) {
-    const beat = von + (c * sekJeSpalte + FFT_N / 2 / RATE) * beatsJeSek;
+    const beat = mitKarte ? sekZuBeat(karte, tempo, sek0 + c * sekJeSpalte + FFT_N / 2 / RATE)
+      : von + (c * sekJeSpalte + FFT_N / 2 / RATE) * beatsJeSek;
     while (b < bloecke.length - 1 && beat >= bloecke[b].bis - EPS) b++;
     aus[c] = b;
   }

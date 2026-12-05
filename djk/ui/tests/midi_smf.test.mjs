@@ -1,7 +1,7 @@
 // SMF reader (project/smf.ts): fixtures are built from bytes in the test, no real MIDI file is read.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { leseSmf, SmfFehler, gmProgrammName } from '../project/smf.ts';
+import { leseSmf, schreibeSmf, smfTempi, SmfFehler, gmProgrammName } from '../project/smf.ts';
 import { smf, spur, nameMeta, tempoMeta, taktMeta, programm, an, aus, note, meta } from './helpers/smf_build.mjs';
 
 const wirft = (f, grund) => assert.throws(f, (e) => e instanceof SmfFehler && e.grund === grund, grund);
@@ -100,4 +100,28 @@ test('RIFF RMID wrapper is unwrapped', () => {
   const kopf = new Uint8Array([...Buffer.from('RIFF'), 0, 0, 0, 0, ...Buffer.from('RMID'), ...Buffer.from('data'), inner.length & 255, inner.length >> 8, 0, 0]);
   const d = leseSmf(new Uint8Array([...kopf, ...inner]));
   assert.equal(d.notenZahl, 1);
+});
+
+test('writer with a tempo map: without tempi the bytes are the old ones; with them every entry sits at its tick, a ramp as one step per beat', () => {
+  const opt = { titel: 'x', tempo_bpm: 120, taktart: [4, 4], teile: [{ name: 'a', noten: [{ beat: 0, laenge: 1, ton: 60, vel: 90 }] }] };
+  const alt = schreibeSmf(opt);
+  assert.deepEqual(schreibeSmf({ ...opt, tempi: undefined }), alt);
+  assert.deepEqual(schreibeSmf({ ...opt, tempi: [] }), alt);
+  assert.deepEqual(schreibeSmf({ ...opt, tempi: [{ beat: 0, bpm: 120 }] }), alt);
+  const karte = [{ beat: 64, bpm: 140 }, { beat: 96, bpm: 100, rampe_beats: 32 }];
+  const tempi = smfTempi(karte, 120, 0, 160);
+  assert.deepEqual([tempi[0], tempi[1]], [{ beat: 0, bpm: 120 }, { beat: 64, bpm: 140 }]);
+  assert.equal(tempi.filter((t) => t.beat >= 96 && t.beat < 128).length, 32);
+  assert.deepEqual(tempi.at(-1), { beat: 128, bpm: 100 });
+  const d = leseSmf(schreibeSmf({ ...opt, tempi }));
+  assert.deepEqual(d.tempi.map((t) => t.tick / 480), tempi.map((t) => t.beat));
+  assert.ok(d.tempi.every((t, i) => Math.abs(t.bpm - tempi[i].bpm) < 0.01));
+  assert.equal(d.teile[0].noten.length, 1, 'the notes are read through the extra tempo events');
+  // a range from beat 100 starts at the tempo of that beat and counts its beats from the start of the file
+  const spaet = smfTempi(karte, 120, 100, 140);
+  assert.equal(spaet[0].beat, 0);
+  assert.deepEqual(spaet.at(-1), { beat: 28, bpm: 100 });
+  assert.ok(spaet.every((t) => t.beat <= 40));
+  // a map that starts later than the range ends changes nothing
+  assert.deepEqual(smfTempi(karte, 120, 0, 16), [{ beat: 0, bpm: 120 }]);
 });

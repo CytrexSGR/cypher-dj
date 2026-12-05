@@ -140,11 +140,14 @@ export function alsAntwort(e: unknown): { code: number; body: { fehler: string; 
 }
 
 // Kern-Gründe einer Ablehnung (/q 6) oder eines Abbruchs (/q 7) des Freeze als Antwort
-export function freezeAbgelehnt(grund: string): never {
+export function freezeAbgelehnt(grund: string, karte = false): never {
   if (grund === 'ki_gestoppt' || grund === 'ki_stopp') return fehl('ki_gestoppt', 'Stop Cypher is set');
   if (grund === 'nicht_geladen') return fehl('nicht_geladen', 'the core has not loaded the current arrangement');
   if (grund === 'ueberlappung') return fehl('transport_laeuft', 'the core is playing or already freezing; stop the transport first');
   // Spec 6.33: eine offene Tempo-Rampe (gleich aus welcher Quelle) lässt den Kern ablehnen; nichts ist geschehen, später noch einmal
+  // the map's own ramps: waiting does not help
+  if (grund === 'tempo_rampe' && karte) return fehl('tempo_karte',
+    'Freeze does not work under a tempo map yet; the export (offline or real time) plays the map, or remove the map to freeze.');
   if (grund === 'tempo_rampe') return fehl('beschaeftigt', 'the core is still ramping the tempo; a freeze waits until the ramp is done');
   if (grund === 'abbruch') {
     return fehl('freeze_fehler', 'the core aborted the freeze (transport start or stop, loading, hand key or a tempo ramp); nothing was saved');
@@ -154,10 +157,12 @@ export function freezeAbgelehnt(grund: string): never {
 
 // 1.10 slice 7: the refusal (/q 6) or abort (/q 7) reasons of the core's tap /k/arr/abgriff as an answer (the reasons are those of net_arr_tap.cpp
 // and Arrangement::abgriff: ki_gestoppt, nicht_geladen, ueberlappung, tempo_rampe, zu_gross, ausserhalb_bereich, spur_bereich, abbruch, ki_stopp)
-export function abgriffAbgelehnt(grund: string): never {
+export function abgriffAbgelehnt(grund: string, karte = false): never {
   if (grund === 'ki_gestoppt' || grund === 'ki_stopp') return fehl('ki_gestoppt', 'Stop Cypher is set');
   if (grund === 'nicht_geladen') return fehl('nicht_geladen', 'the core has not loaded the current arrangement');
   if (grund === 'ueberlappung') return fehl('transport_laeuft', 'the core is playing, freezing or already tapping; stop the transport first');
+  if (grund === 'tempo_rampe' && karte) return fehl('tempo_karte',
+    'Resample does not work under a tempo map yet; the export (offline or real time) plays the map, or remove the map to resample.');
   if (grund === 'tempo_rampe') return fehl('beschaeftigt', 'the core is still ramping the tempo; a resample waits until the ramp is done');
   if (grund === 'zu_gross') return fehl('zu_gross', 'the core accepts at most 256 beats for a resample');
   if (grund === 'abbruch') {
@@ -372,6 +377,7 @@ export function belegteSpuren(p: Projekt, von: number, bis: number, lauf?: Start
   return p.spuren.filter((s) => {
     if (maschinenKlingt(p, s, lauf)) return true;
     if (s.freeze) {
+      // one tempo: unreachable under a map (bounce, resample and merge refuse first, D5)
       const f0 = s.freeze.von_beat ?? 0, f1 = f0 + (s.freeze.frames / SAMPLERATE) * (p.tempo_bpm / 60);
       return f0 < bis && f1 > von;
     }

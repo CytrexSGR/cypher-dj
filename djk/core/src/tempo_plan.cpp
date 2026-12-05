@@ -81,6 +81,60 @@ bool Tempoplan::storno(int64_t ziel_id, const char* quelle) {
   return false;
 }
 
+ArmErgebnis Tempoplan::arme_projekt(const double* beat, const double* bpm, const double* rampe_beats, int n, int ab_index, int max_n, double p_von, double p_bis,
+                                    double offset, int64_t n0) {
+  ArmErgebnis r;
+  r.naechster = ab_index;
+  for (int i = ab_index; i < n; ++i) {
+    if (beat[i] >= p_bis) break;
+    if (r.armiert + r.abgelehnt >= max_n) {
+      r.naechster = i;
+      return r;
+    }
+    const double ende = beat[i] + rampe_beats[i];
+    if (ende <= p_von) continue;
+    const double ab = beat[i] < p_von ? p_von : beat[i];
+    const Einsortiert e = rampe(--projekt_id_, "projekt", ab + offset, bpm[i], ende - ab, n0);
+    if (e == Einsortiert::angenommen || e == Einsortiert::verspaetet) {
+      ++r.armiert;
+    } else {
+      ++r.abgelehnt;
+      ++projekt_abgelehnt_;
+    }
+  }
+  r.naechster = n;
+  return r;
+}
+
+int Tempoplan::storno_quelle(const char* quelle) {
+  int weg = 0;
+  for (int i = 0; i < n_;) {
+    if (e_[i].gestartet || std::strncmp(e_[i].quelle, quelle, sizeof e_[i].quelle) != 0) {
+      ++i;
+      continue;
+    }
+    entferne(i);
+    ++weg;
+  }
+  if (weg == 0) return 0;
+  Karte kandidat;
+  if (baue(kandidat)) karte_ = kandidat;  // fewer ramps never need more segments
+  ++generation_;
+  return weg;
+}
+
+int Tempoplan::eintraege_ausser(const char* quelle) const {
+  int z = 0;
+  for (int i = 0; i < n_; ++i) z += std::strncmp(e_[i].quelle, quelle, sizeof e_[i].quelle) != 0 ? 1 : 0;
+  return z;
+}
+
+int Tempoplan::wartend_quelle(const char* quelle) const {
+  int z = 0;
+  for (int i = 0; i < n_; ++i) z += !e_[i].gestartet && std::strncmp(e_[i].quelle, quelle, sizeof e_[i].quelle) == 0 ? 1 : 0;
+  return z;
+}
+
 void Tempoplan::verwerfe_vor(int64_t n0) {
   basis_.verwerfe_vor(n0);
   karte_.verwerfe_vor(n0);

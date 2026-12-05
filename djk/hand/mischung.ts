@@ -11,7 +11,7 @@ export const KLASSEN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A
 export const SCHARF_DB = 4;            // sustained: presence this far over the target (mean of a bar, or the level-matched presence region of the master)
 export const SCHARF_SPITZE_DB = 9;     // a short peak: the loudest 100 ms of a bar this far over the target
 export const BUSY_EINSAETZE = 17;      // onsets per bar from which a tonal stream is called busy: more than a 16th grid (the onset detector follows the level since W27 and dates 16ths up to 200 bpm, so 17 or more per bar is denser than 16th notes)
-const STILL_RMS_DB = -80;              // below this a bar is silent
+export const STILL_RMS_DB = -80;              // below this a bar is silent
 
 const gueltig = (d: number): boolean => Number.isFinite(d) && d > -120;
 

@@ -8,7 +8,11 @@
 // What it tolerates and reports in `hinweise`: a truncated or damaged track chunk (the events read so far are kept), notes still open at the end of the
 // track (closed there), a note-off without a note-on (dropped), a zero-length note (one tick), more or fewer track chunks than the header says.
 //
+// The writer (`schreibeSmf`, `smfTempi`) reads the tempo map through the one conversion of the page (public/production/tempo_map.js, pure).
+//
 // Time stays in ticks here; `ticksProViertel` converts to beats exactly (beat = tick / ticksProViertel, a division of two integers).
+
+import { beatZuSek, bpmBei } from '../public/production/tempo_map.js';
 
 export class SmfFehler extends Error {
   grund: 'smf_kein_smf' | 'smf_format2' | 'smf_smpte' | 'smf_beschaedigt' | 'smf_leer';
@@ -268,7 +272,10 @@ export const bendBereich = (bend: readonly { st: number }[] | undefined): number
   Math.min(SMF_BEND_MAX, Math.max(SMF_BEND_BEREICH, Math.ceil(Math.max(0, ...(bend ?? []).map((x) => Math.abs(x.st))) - 1e-9)));
 /** How many bend points of a part lie beyond what a receiver can take (more than SMF_BEND_MAX semitones from the centre). */
 export const bendGeklemmt = (bend: readonly { st: number }[] | undefined): number => (bend ?? []).filter((x) => Math.abs(x.st) > SMF_BEND_MAX + 1e-9).length;
-export interface SmfSchreibOpt { titel: string; tempo_bpm: number; taktart: [number, number]; teile: SmfSchreibTeil[] }
+// tempi: the tempo events of the file when a tempo map is on (beats from the start of the file, see `smfTempi`); absent = one event of tempo_bpm.
+export interface SmfSchreibOpt {
+  titel: string; tempo_bpm: number; taktart: [number, number]; teile: SmfSchreibTeil[]; tempi?: { beat: number; bpm: number }[]
+}
 
 const vlq = (n: number): number[] => {
   const aus = [n & 0x7f];
@@ -282,12 +289,52 @@ const nameBytes = (s: string): number[] => {
 };
 const chunk = (ev: number[]): number[] => [0x4d, 0x54, 0x72, 0x6b, ...u32b(ev.length), ...ev];
 
+const tempoEreignis = (bpm: number): number[] => {
+  const us = Math.round(60_000_000 / bpm);
+  return [0xff, 0x51, 0x03, (us >>> 16) & 255, (us >>> 8) & 255, us & 255];
+};
+
+/**
+ * The tempo events of an export from project beat `von` to `bis` under a tempo map, beats counted from `von`: the tempo at `von` first, a step as one
+ * event, a ramp as one event per beat whose value keeps that beat's real duration (60 / seconds of the beat), then the target tempo where the ramp ends.
+ */
+export function smfTempi(karte: readonly { beat: number; bpm: number; rampe_beats?: number }[], basisBpm: number, von: number, bis: number):
+  { beat: number; bpm: number }[] {
+  const aus: { beat: number; bpm: number }[] = [{ beat: 0, bpm: bpmBei(karte, basisBpm, von) }];
+  const setze = (beat: number, bpm: number): void => {
+    if (beat >= bis - von - 1e-9 && beat > 0) return;
+    const l = aus[aus.length - 1];
+    if (Math.abs(l.beat - beat) < 1e-9) l.bpm = bpm; else if (Math.abs(l.bpm - bpm) > 1e-9) aus.push({ beat, bpm });
+  };
+  for (const e of [...karte].sort((a, b) => a.beat - b.beat)) {
+    const n = e.rampe_beats ?? 1, ende = e.beat + n;
+    if (ende <= von || e.beat >= bis) continue;
+    if (n <= 1) { if (e.beat >= von) setze(e.beat - von, e.bpm); continue; }
+    for (let b = e.beat; b < ende - 1e-9; b += 1) {
+      if (b < von - 1e-9) continue;
+      const z = Math.min(b + 1, ende);
+      setze(b - von, 60 * (z - b) / (beatZuSek(karte, basisBpm, z) - beatZuSek(karte, basisBpm, b)));
+    }
+    if (ende > von) setze(ende - von, e.bpm);
+  }
+  return aus;
+}
+
 export function schreibeSmf(o: SmfSchreibOpt): Uint8Array {
-  const us = Math.round(60_000_000 / o.tempo_bpm);
   const nenner = Math.max(0, Math.round(Math.log2(o.taktart[1])));
+  const tempi = o.tempi?.length ? [...o.tempi].sort((a, b) => a.beat - b.beat) : null;
+  if (tempi && tempi[0].beat > 0) tempi.unshift({ beat: 0, bpm: o.tempo_bpm });
+  const rest: number[] = [];
+  let tickVor = 0;
+  for (const t of (tempi ?? []).slice(1)) {
+    const tick = Math.round(t.beat * SMF_TICKS);
+    rest.push(...vlq(tick - tickVor), ...tempoEreignis(t.bpm));
+    tickVor = tick;
+  }
   const kopf = [...nameBytes(o.titel),
-    0, 0xff, 0x51, 0x03, (us >>> 16) & 255, (us >>> 8) & 255, us & 255,
+    0, ...tempoEreignis(tempi ? tempi[0].bpm : o.tempo_bpm),
     0, 0xff, 0x58, 0x04, o.taktart[0] & 255, nenner, 24, 8,
+    ...rest,
     0, 0xff, 0x2f, 0x00];
   const spuren: number[][] = [chunk(kopf)];
   for (const t of o.teile) {

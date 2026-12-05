@@ -638,12 +638,19 @@ the chord part carries it     chords first, then the bass on their roots, then t
 the chord, bass last          chords first, then the drums, then the bass                     (G3)
 the bass carries it           the bass first, then the drums, then what accompanies it        (G13)
 the kick carries it           low end first: the kick with its short bass figure or rumble    (G2, G5)
+the drone carries it          drone first, then the pad on its root, then the high line, then texture; a pulse last or never   (G15, ambient)
 no harmony to speak of        kick to groove; there is no key to place
 ```
 
 **Why it works:** The first part sets the key and the feel; what comes later is written against it. This is a rule of thumb
 read from the genre cards, not measured: the cards G3, G8, G10 and G13 name a build order that follows their tonal centre.
 There is no played counter-case on record; G14 (the bass carries the key) was played with drums and bass entering together.
+
+**A piece without a kick (G15, ambient and drone).** The card names the drone as the tonal centre and the order drone, pad,
+high line, texture. The arrangement cards that fit such a piece need no pulse and no drop: A8 (a filter ride over the pad or
+the drone), A13 (change the content: a new chord order or a new high line in each section), A16 (the density curve: with no
+sections, the number of voices that sound is the form), A19 (the key as the big move; the tempo is only a feel here, so leave
+it) and A18 ("it is only a loop"). The cards that hang on a kick, a snare or a drop (A4 and A5 for the DJ, A7, A9, A10) do not.
 
 **Vary:** Start with the key part alone for a phrase (it can hold a plain kick under it) before the next part joins. A genre
 the cards do not list: ask which part the human would hum, and start with that one.

@@ -163,7 +163,8 @@ export const hkKurz = <T extends { huellkurven?: Huellkurve[] }>(c: T): Omit<T, 
 // Strand 7 task 1.6: the MIDI stage of an instrument track in real units (step and gate in ms, steps per bar), as proj_lage shows it
 const rund1 = (x: number): number => Math.round(x * 10) / 10;
 // zaehler (strand 7 task 3.3): the core's counters of that track (/zustand/arr/midi), null while none came; absent: the member is left out
-export function midiLage(m: MidiStufe, bpm: number, taktart: [number, number], zaehler?: MidiZaehler | null): Record<string, unknown> {
+export function midiLage(m: MidiStufe, bpm: number, taktart: [number, number], zaehler?: MidiZaehler | null,
+  karte = false): Record<string, unknown> {
   const kette = (['akkord', 'skala', 'arp', 'velocity', 'chance', 'groove'] as const).filter((k) => m[k] !== undefined);
   const aus: Record<string, unknown> = { ...(m.aus ? { aus: true } : {}), kette };
   if (m.arp) {
@@ -177,6 +178,8 @@ export function midiLage(m: MidiStufe, bpm: number, taktart: [number, number], z
   }
   if (m.groove) aus.groove = { swing: m.groove.swing, raster: m.groove.raster, humanise_ms: m.groove.humanise };
   if (zaehler !== undefined) aus.zaehler = zaehler;
+  // display values at the base tempo; under a tempo map the real step length changes with the beat (OPEN row of the tempo map plan)
+  if (karte) aus.tempo_hinweis = 'at the base tempo; the tempo map changes it';
   return aus;
 }
 export const ohneNoten = (p: Projekt, ueber?: UeberFrage, zaehler?: (nr: number) => MidiZaehler | null): unknown => ({ ...p, ...bkKurz(p),
@@ -185,7 +188,8 @@ export const ohneNoten = (p: Projekt, ueber?: UeberFrage, zaehler?: (nr: number)
   ...(p.master?.automation ? { master: ohneLanePunkte(p.master, 'master', ueber) } : {}),
   spuren: p.spuren.map((s) => ({
   ...ohneTakes(ohneLanePunkte(s, s.id, ueber)),
-  ...(s.midi ? { midi: midiLage(s.midi, p.tempo_bpm, p.taktart, zaehler ? zaehler(s.nr) : undefined) } : {}), clips: s.clips.map((c) => {
+  ...(s.midi ? { midi: midiLage(s.midi, p.tempo_bpm, p.taktart, zaehler ? zaehler(s.nr) : undefined, p.tempo_karte !== undefined) } : {}),
+  clips: s.clips.map((c) => {
   if (c.art === 'audio') return c.warp ? { ...hkKurz(c), warp: warpKurz(c.warp) } : hkKurz(c);
   const { noten, ...rest } = hkKurz(c);
   return { ...rest, noten_zahl: noten.length };

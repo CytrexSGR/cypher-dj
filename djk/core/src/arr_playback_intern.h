@@ -200,6 +200,7 @@ inline int ins_param_zahl(ArrInsArt a) {
   return a == ArrInsArt::komp ? INS_KOMP_PARAM : a == ArrInsArt::eq ? INS_EQ_PARAM : a == ArrInsArt::lim ? INS_LIM_PARAM : a == ArrInsArt::host ? INS_HOST_PARAM : a == ArrInsArt::utility ? INS_UTIL_PARAM : a == ArrInsArt::bk ? INS_BK_PARAM : a == ArrInsArt::gate ? INS_GATE_PARAM : a == ArrInsArt::mb ? INS_MB_PARAM : a == ArrInsArt::trans ? INS_TRANS_PARAM : a == ArrInsArt::bild ? INS_BILD_PARAM : INS_SAETT_PARAM;
 }
 void lese_harmonie(const json& j, bool v2, ArrSnapshot* snap);   // arr_playback_vorab.cpp: the `harmonie` lane (only /2..)
+void lese_tempo_karte(const json& j, bool v2, bool live, ArrSnapshot* snap);   // arr_playback_vorab.cpp: the `tempo_karte` head key (/2.., not live)
 // The list sizes of the file, counted before the snapshot vectors are reserved (arr_playback_vorab.cpp).
 struct ArrZaehlung {
   size_t n_clips = 0, n_noten = 0, n_warps = 0, n_punkte = 0, n_lanes = 0, n_auto_p = 0, n_hk_p = 0, n_fx = 0;

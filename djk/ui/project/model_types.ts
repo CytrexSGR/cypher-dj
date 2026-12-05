@@ -799,6 +799,8 @@ export interface HarmonieEintrag { beat: number; grundton: number; skala: string
 export interface Harmonie { eintraege: HarmonieEintrag[] }
 export const HARMONIE_MAX = 512;
 
+/** A tempo map entry: the tempo starts to move at `beat` and reaches `bpm` at `beat + rampe_beats` (absent = 1, a step); linear in time. */
+export interface TempoPunkt { beat: number; bpm: number; rampe_beats?: number }
 /** A named point on the arrangement timeline (project/marker.ts): stored sorted by beat, one per beat, ids m<n>. */
 export interface Marker { id: string; beat: number; name: string; farbe?: number }
 /** A note at a beat of the arrangement (project/kommentar.ts): stored sorted by beat, ids k<n>, text 1..280 characters, zeit ISO (UTC), quelle = who wrote
@@ -828,6 +830,7 @@ export interface Projekt {
   tonart?: Tonart;          // key of the project (public/harmonie.js): the note editors mark and fold by it; only in /2, absent without a key
   abgabe_meta?: AbgabeMeta;   // release metadata for the tags of delivery files (project/abgabe.ts): only in /2, never empty, absent when no field is set
   session?: SessionEinstellung;   // session view: global grid and the 8 scenes; only in a live project, written with the first session command
+  tempo_karte?: TempoPunkt[];   // tempo map (tempo_map_model.ts): format /3, never empty, not in the live container; beat 0 plays `tempo_bpm`
   marker?: Marker[];        // arrangement markers (project/marker.ts): current format /3, not in the live container, never empty; no part of the playback
   // arrangement comments (project/kommentar.ts): optional (older projects have none), not in the live container, never empty; no part of the playback
   kommentare?: Kommentar[];

@@ -20,7 +20,7 @@ async function verbinde(t, o = {}) {
     if (q.url.startsWith('/lage')) return ende(200, lage);
     if (q.url.startsWith('/proj/aktuell')) return ende(200, { projekt: { spuren: z.spuren ?? [{ art: 'strom', strom: 3, nr: 12, id: 'a' }, { art: 'strom', strom: 5, nr: 14, id: 'b' }] } });
     if (q.url.startsWith('/pegel')) { z.pegelLesungen++; return ende(z.pegelCode, z.pegelCode === 200 ? { sek: 1, kanaele: z.pegel } : { fehler: 'kaputt' }); }
-    if (q.url.startsWith('/regler')) return ende(200, { ok: true, felder: { ab_beat: 101 }, quittung: { status: 3 } });
+    if (q.url.startsWith('/regler')) return ende(200, { ok: true, felder: { ab_beat: 101 }, quittung: { status: 3 }, ...(z.serverHinweise ? { hinweise: z.serverHinweise } : {}) });
     return ende(200, { ok: true });
   });
   await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
@@ -107,4 +107,17 @@ test('the tool text names the hint', async (t) => {
   const { c } = await verbinde(t, { pegel: {} });
   const w = (await c.listTools()).tools.find((x) => x.name === 'regler');
   assert.match(w.description, /loudest/);
+});
+
+// W28 B2/B3: the page server's own hints (a running arc moves the path; the highest fader of a ramp) travel on; the hint of the level read comes after them
+test('server hints stay with the answer of regler and of every griff of griffe, next to the loudest-channel hint', async (t) => {
+  const { c } = await verbinde(t, { serverHinweise: ['this path is moved by arc bg: its next move in 3 bars sets it to -12'], pegel: { 'spur/12': kanal(-9), 'spur/14': kanal(-14), 'strom/3': kanal(-3) } });
+  const j = await rufe(c, { pfad: 'erz/3/fader', nach: -6 });
+  assert.equal(j.hinweise.length, 2, JSON.stringify(j));
+  assert.match(j.hinweise[0], /moved by arc bg/);
+  assert.match(j.hinweise[1], /loudest channel/);
+  const g = JSON.parse((await c.callTool({ name: 'regler', arguments: { griffe: [{ pfad: 'erz/3/fader', nach: -6 }, { pfad: 'erz/3/fader', nach: -6, takte: 4 }] } })).content[0].text);
+  assert.match(g.griffe[0].hinweise[0], /moved by arc bg/);
+  assert.match(g.griffe[0].hinweise.at(-1), /loudest channel/, JSON.stringify(g.griffe[0]));
+  assert.deepEqual(g.griffe[1].hinweise, ['this path is moved by arc bg: its next move in 3 bars sets it to -12']);
 });

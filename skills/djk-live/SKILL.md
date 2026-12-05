@@ -174,12 +174,15 @@ zero silenced the whole first beat. Write 16 values.
 - **Low hits on the same step are the fault, and the pattern text shows them before any meter does.** A bass or low
   percussion note on the same 16th as the kick does not read as an event, it reads as an unclean kick. One session had a bass
   figure on step 5 and a conga `c2` (65 Hz) on step 13, both on kick steps (1, 5, 9, 13), and the human heard it on the master
-  before the agent saw it in the text. Before a new low or dense part goes live: (1) write down the kick's steps from the drum
+  before the agent saw it in the text. The first move before a new low or dense part is the dry run: `strudel {code, strom, pruefen: true}` writes nothing and
+  answers the errors, the warnings, the hints and the step map of the candidate against what plays (`schritte {kandidat: {strom,
+  muster}}` gives the same map alone, with `takte` up to 8 for a part that changes). Then by hand, before it goes live: (1) write down the kick's steps from the drum
   pattern, (2) write down the steps of every low note of the candidate (below c3, 131 Hz), (3) move each note that shares a step
   with the kick: one step to the side, or an octave up (`c2` to `c3`), (4) only then open it, and read its level on the cue
   (`regler <kanal>/pfl 1`, next bullet). The tool `schritte` (wave 26) lists the onsets of every playing stream on the 16th
-  grid and names `tief_auf_tief` where two low voices strike on one step; `strudel` with `pruefen: true` gives the same for a
-  candidate pattern without writing it. A bass that plays ON the kick on purpose is a style choice: then say so, and read the
+  grid and names `tief_auf_tief` where two low voices strike on one step, `ohne_loch` for a voice that strikes all 16 steps and
+  `oben_dicht` when the voices that are not low are too dense. A write of a stream carries up to three of these findings as
+  hints, and never refuses for them. A bass that plays ON the kick on purpose is a style choice: then say so, and read the
   result on the cue.
 - **Text first, EQ last.** In that session an EQ cut on the bass (`erz/2/eq/tief` -11 dB, a two bar ramp) was the first
   reach and the wrong one: the 24.8 Hz band moved by 1.3 dB, 99 Hz by 10 dB and 125 Hz by 15 dB (`spektrum`, n=1). A band that
@@ -205,7 +208,10 @@ zero silenced the whole first beat. Write 16 values.
 - **Read a graph or a preset before its channel goes to main:** four things in one file can spoil the beat while every level
   meter reads fine.
   - **A graph can carry its own DELAY, and it may or may not follow the clock.** A delay node with `takt > 0` is a note
-    length in beats and stays on the clock; only a node with a fixed `zeit` is tied to seconds, not to the tempo. `lead-fm`
+    length in beats and stays on the clock; only a node with a fixed `zeit` is tied to seconds, not to the tempo. A graph on
+    a stream gets the studio tempo and beat per block since the core of 2026-12-04; before that every tempo bound block of a
+    stream graph (delay `takt`, LFO `takt`) ran at 128 BPM, so at 174 BPM a half-beat echo came 234 ms after the note instead
+    of 172 ms. On a core that is older, a `takt` echo is off the grid at any tempo but 128, and the delay mix below is the lever. `lead-fm`
     has `takt: 0.5` (an eighth), so its delay sits on the grid. Only its `Delay mix` (knob 4) and `Hall mix` (knob 5) are
     knobs, never the time. An echo that is not tempo-synced repeats every note off the grid: with four hits a bar that is
     dozens of displaced events a minute, and the listener is handed a second, false grid ("it keeps tripping me out of the
@@ -404,12 +410,43 @@ began, times `faktor`. `urteil`: `frisch` below 24, `faellig` from 24, `ruhen` f
   "due to rest" after 89 bars), so scale all weights with `gewissen {aktion: "faktor", wert}` (0.25 to 4).
 - **Three words of the human move it.** Praise for what plays: `gewissen {aktion: "gelobt"}` sets every counter to 0, what they
   hear and like may stand. "Too much" about one part: `gewissen {aktion: "zu_viel", strom}` puts that stream at 72 at once.
-  "Leave it" about one part: his word beats the number; the tool has no hold for it, so skip that voice yourself and work on
-  the next one on the list.
+  "Leave it" about one part: his word beats the number. Wave 28 defines the action `lassen {strom, takte?}` for it (default 32
+  bars: the counter of that stream is frozen and its `urteil` reads `gelassen`); where the tool text of your version does not
+  list it, skip that voice yourself and work on the next one on the list.
 - **You are not asked to look.** The answer of a stream write carries one hint when another stream is `ueberfaellig`, and
   `ueberblick` and `analyse_live` carry `gewissen: {hoechster, faellige}` once a stream is due. Work the highest first, one
   voice at a time, and let it come before a new colour: the answer to an overdue voice is to take something away. The
   counter lives in the page server and starts again at a restart (`quelle: "seit_start"`).
+
+## Defined for wave 28 (read your tool text before you rely on it)
+
+Three lanes of wave 28 build the following in parallel. This is what the plan defines for each, no more; a version whose tool
+text does not mention a point does not have it yet.
+
+- **Arcs** (`bogen`, `spur`). B1: the probe and the start check every `strom:` move like a single stream write and answer
+  hints per section (`abschnitte: [{ab_takt, hinweise}]`, at most three per section; `geprueft: true` when nothing was found);
+  the start is never refused for a hint. B2: a `regler` on a path that a running arc or track will move again answers a hint
+  that names the arc and the value its next move sets, and an arc start that touches a path of a running `regler` ramp names
+  the ramp; neither refuses. B3: the loudest-channel hint also covers a `regler` ramp and the last fader target of each
+  stream in an arc. B4: `ab: "nach:<name>"` starts an arc or track at the first bar after the end of the running one of that
+  name, the way to chain arcs without a gap; it is refused when no such arc runs.
+- **Answers of the single write and the meters.** S1: a write that replaces a part that has played a while with different
+  material answers a hint to add a voice instead, or to prepare the change for 8 to 16 bars; not within 4 bars of your own
+  write to that stream, not for an arc; the dry run shows it as `ersetzt: {strom, takte_alt}`. S2: when `klingt` finds the
+  fader closed and the generator sounding, it adds `klingt.tief`, the low-end comparison with the kick stream (close the fader,
+  write, read `klingt`, open). S3: for a stream without a slot in the level ring (stream 10) `klingt`, the grid verdict and
+  `oszilloskop` say in `grund` that it cannot be read before its fader and what is read instead. S4: when the master is silent and
+  a `grp/<k>` carries level, `pegel` and `mischung` name the closed container strip. S5: `mischung` takes pitch and sounds from the
+  evaluation facts of the pattern instead of its text and names a kit or sample stream with onsets in the 2 to 6 kHz band as a
+  possible masker of the melody.
+- **The counter.** S6: `lassen {strom, takte?}` (above); for the roles `geruest` and `bass` a ride of the sound (`klang fahre`, a
+  `regler` ramp on `erz/<n>/bk/<k>`, the Surge filter) counts as a change and sets the age back, for the other roles it does
+  not; a graph whose name starts with `resonator-`, `pluck-`, `keys-` or `lead-` gets the role `lead` by default.
+- **Graphs.** G1: `graphen {name}` lists in `eingebaut` the LFOs, pulses and sequencers that are not tied to the tempo (a fixed
+  rate or a knob in Hz) with `tempo_gebunden: false`, a tempo bound one with its length in beats; the tool text says what a
+  free pulse does to a groove at a tempo it was not made for. G2: `graphen {name}` names the key-follow knob of a percussion
+  graph that plays one pitch until it is opened (`tonhoehe: {folgt_noten: false, knopf: {nr, name, vorgabe}}`), and a stream
+  write hints when a pattern writes several pitches to a graph that does not follow the keys.
 
 ## Scenes as a habit
 

@@ -1,6 +1,6 @@
 // The tool `weiter` (voice journey plan 1, spec 3): one call = one move of the set journey. It picks the next unplayed set track that fits
 // the running open deck, loads it on a free CLOSED deck, starts it on the next bar, hears 4 bars and sets the trim. It composes existing
-// routes only. Its write set is closed: /mediathek/vorbereiten, /laden, /deck/start and /regler on `deck/<chosen deck>/trim`.
+// routes only. Its write set is closed: /mediathek/vorbereiten, /laden, /deck/start and /regler on the trim of the chosen place (`deck/1`, `deck/2`, `pad/1`, `pad/2`).
 import { type Json, http, proTaktVon, type Werkzeug } from './hand_core.ts';
 import { vorbereitenWarten } from './hand_library.ts';
 import { bewerte, type EnergieWunsch, type Merkmale } from '../ui/connection.ts';
@@ -38,6 +38,8 @@ export function bezugVon(lage: Lage, posten: Posten[]): Bezug | null {
 
 // Spec 3.3: track places only (no places info: decks 1 and 2); free = channel KNOWN closed (`offen === false`; a missing `offen` is unknown, not
 // closed) and not running. Lowest number wins.
+// W28 S8: the places 3 and 4 are the strips pad/1 and pad/2 of the pult (deck/3 and deck/4 do not exist as strips)
+export const streifenVonPlatz = (n: number): string => ['deck/1', 'deck/2', 'pad/1', 'pad/2'][n - 1];
 export type DeckFehler = { fehler: 'kein_freies_deck' | 'deck_nicht_frei' | 'deck_kein_track' | 'argument_ungueltig'; text: string; decks: Json[] };
 export function freiesDeck(lage: Lage, wunsch?: number): { deck: number } | DeckFehler {
   const plaetze = lage.plaetze ?? null;
@@ -226,7 +228,7 @@ async function bewegung(p: Json): Promise<{ code: number; j: Json; roh?: string 
     const z2 = l2.code < 400 ? ((l2.j as Lage).decks ?? []).find((d) => d.deck === deckNr) : undefined;
     if (z2?.offen !== false) trimAus = 'deck_nicht_geschlossen';
     else {
-      const rg = await http('POST', '/regler', { pfad: `deck/${deckNr}/trim`, nach: v.trim_vorschlag_db });
+      const rg = await http('POST', '/regler', { pfad: streifenVonPlatz(deckNr) + '/trim', nach: v.trim_vorschlag_db });
       if (rg.code < 400) trim = v.trim_vorschlag_db;
     }
   }

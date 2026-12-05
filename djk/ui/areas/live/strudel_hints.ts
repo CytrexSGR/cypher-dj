@@ -2,11 +2,13 @@
 // instrument: streams 5, 6, 7, 9 and 10 only through a Baukasten graph (nothing without one), stream 2 and 3 through their Surge or Cypher synth or a graph
 // (notes), stream 1 through its kit (s(...)). The facts of the pattern come from the evaluation (generator/src/pattern_fakten.mjs), never from the text.
 import { istBkStrom, kanalVonStrom } from '../../../contract/streams.ts';
+import { tonhoeheVonDatei, type TonhoeheAntwort } from '../../graphs_tonhoehe.ts';
 
 /** taub (wave 26 V5): the fields of the pattern that do nothing on a stream, for an instrument stream (midi) and for a kit stream; a kind is only there when it has some. */
-export type MusterFakten = { ereignisse: number; mit_ton: number; klaenge: string[]; taub?: { midi?: string[]; kit?: string[] } };
+/** toene (wave 28 G2): the number of different pitches, only from two on. */
+export type MusterFakten = { ereignisse: number; mit_ton: number; toene?: number; klaenge: string[]; taub?: { midi?: string[]; kit?: string[] } };
 /** instrument: the instrument graph on the stream's channel; effekt: the effect graph (bk insert) of its strom track; noten: status.json `noten` of the erzeuger. */
-export type StromZustand = { instrument: string | null; effekt: string | null; noten: string | null };
+export type StromZustand = { instrument: string | null; effekt: string | null; noten: string | null; regler?: ReadonlyMap<number, number> };   // regler: the running knob positions of the instrument graph (bk/<nr>)
 
 /** The facts line `djk-muster: fakten: {json}` of the check child's stdout, or null (no line, no JSON, wrong shape). */
 export function faktenAusAusgabe(aus: string): MusterFakten | null {
@@ -25,7 +27,7 @@ export function faktenForm(j: unknown): MusterFakten | null {
   const strings = (x: unknown): string[] => (Array.isArray(x) ? x.filter((y): y is string => typeof y === 'string') : []);
   const t = f.taub as { midi?: unknown; kit?: unknown } | undefined;
   const taub = t && typeof t === 'object' ? { ...(strings(t.midi).length > 0 ? { midi: strings(t.midi) } : {}), ...(strings(t.kit).length > 0 ? { kit: strings(t.kit) } : {}) } : {};
-  return { ereignisse: f.ereignisse as number, mit_ton: f.mit_ton as number, klaenge: f.klaenge.filter((x): x is string => typeof x === 'string'), ...(taub.midi || taub.kit ? { taub } : {}) };
+  return { ereignisse: f.ereignisse as number, mit_ton: f.mit_ton as number, ...(Number.isInteger(f.toene) && (f.toene as number) >= 2 ? { toene: f.toene as number } : {}), klaenge: f.klaenge.filter((x): x is string => typeof x === 'string'), ...(taub.midi || taub.kit ? { taub } : {}) };
 }
 
 /**
@@ -66,4 +68,31 @@ export function stromHinweise(strom: number, f: MusterFakten | null, z: StromZus
     return [`stream ${strom} plays an instrument, not a kit: s(...) triggers nothing here. Write the pattern with note(...), or n(...) with a scale.`];
   }
   return [];
+}
+
+/**
+ * Wave 28 G2: ONE hint when the pattern writes several pitches to an instrument graph that plays one pitch until a key follow knob is opened (read from the graph file,
+ * graphs_tonhoehe.ts). Not for a kit stream (its notes are kit indices), a stream without a graph, one pitch or silence. `lese` is the graph lookup (a stub in tests).
+ */
+export function tonhoeheHinweise(strom: number, f: MusterFakten | null, z: StromZustand, lese: (graph: string, stand?: ReadonlyMap<number, number>) => TonhoeheAntwort | null = (g, st) => tonhoeheVonDatei(g, undefined, st)): string[] {
+  if (!f || f.ereignisse === 0 || !z.instrument || z.noten === 'kit' || (f.toene ?? 0) < 2) return [];
+  const t = lese(z.instrument, z.regler);
+  if (!t) return [];
+  const kanal = kanalVonStrom(strom) ?? `erz/${strom}`;
+  const wo = `stream ${strom} carries the graph ${z.instrument}, which plays every note at one pitch`;
+  const zahl = `this pattern writes ${f.toene} different pitches`;
+  if (t.knopf) return [`${wo} until knob ${t.knopf.nr} ${t.knopf.name} is opened: ${zahl}. Open the knob with regler ${kanal}/bk/${t.knopf.nr} 1, or write one pitch.`];
+  return [`${wo} and has no knob that changes it: ${zahl}. Write one pitch, or load a graph that follows the keys for a melody.`];
+}
+
+/**
+ * Wave 28 S1: the write replaces a part that is playing. `takte_alt` is how long the counter has seen the old material; a count that starts at the first sight of the stream
+ * (quelle seit_start) is only a lower bound. The hint says what to do instead: stack a voice, or prepare the change for 8 to 16 bars.
+ */
+export function ersetztHinweis(strom: number, e: { takte_alt: number; quelle: string }): string {
+  const lage = e.quelle === 'seit_start'
+    ? (e.takte_alt >= 1 ? `played this material for at least ${e.takte_alt} bars` : 'was playing another pattern')
+    : `played this material for ${e.takte_alt} ${e.takte_alt === 1 ? 'bar' : 'bars'}`;
+  return `stream ${strom} ${lage}: the write replaces it at the next bar. To add a voice keep the old line and stack the new one; `
+    + 'replace a running part only when the human asked for it or after preparing it for 8 to 16 bars.';
 }

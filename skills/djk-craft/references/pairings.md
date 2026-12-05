@@ -406,8 +406,8 @@ the execution is a cell).
   with one tonic note, G. Every two bars, so the cell is a statement and the rest is air.
 - It stood in G minor already when the human asked for "Mozart, minimal". No transposition was needed: when the piece is in
   another key, change the scale of the block, not the figure.
-- Short notes come from the grid. On a live stream `clip` is deaf, so each note lasts its 16th and the rests between the
-  notes do the chopping.
+- Short notes: the 16th grid with rests around each note, as written. `clip` would shorten them further, on a stream as on a
+  jam track; the card does not need it.
 - Say: "From minimal I took the clicky kick and the bare frame at 126, from Mozart one falling half-tone cell every two bars,
   asking and answering."
 - **Check:** `schritte` (or `strudel` with `pruefen: true`) shows the cell's steps against the kick's; the cell sits above c3 and

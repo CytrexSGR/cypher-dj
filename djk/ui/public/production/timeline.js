@@ -2,6 +2,8 @@
 // laufen im Browser und in node (Tests, Muster track_tape.js). Ansicht = { beat0, pxProBeat }: beat0 ist der Beat am
 // linken Rand der Spurfläche, pxProBeat der Zoom. Taktart: [n, 4] per project (beatsProTakt), default 4/4.
 
+import { beatZuSek, dauerSek } from './tempo_map.js';
+
 export const PX_PRO_BEAT_MIN = 0.5;
 export const PX_PRO_BEAT_MAX = 400;
 export const PX_PRO_BEAT_VORGABE = 24;
@@ -76,11 +78,20 @@ export function linealText(beat, haupt, beatsProTakt = 4) {
   return haupt >= beatsProTakt ? p[0] : haupt >= 1 ? `${p[0]}.${p[1]}` : p.join('.');
 }
 
+// Ruler seconds (tempo map): the time of a project beat as m:ss (h:mm:ss from an hour), rounded to the second, over the map; without a map the old
+// one-tempo expression. A clip's length in seconds over the map, one decimal, for its hover title.
+export function linealSekText(beat, karte, basisBpm) {
+  const s = Math.max(0, Math.round(beatZuSek(karte, basisBpm, beat))), m = Math.floor(s / 60), ss = String(s % 60).padStart(2, '0');
+  return s >= 3600 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+export const clipSekText = (clip, karte, basisBpm) => `${Math.max(0, dauerSek(karte, basisBpm, clip.start_beat, clip.start_beat + clip.laenge_beats)).toFixed(1)} s`;
+
 // Linien im sichtbaren Bereich [0, breite): { beat, x, haupt, takt, text }
 // raster (optional, the piano roll): the minor lines follow this step in beats, also finer than a sixteenth and triplets, when they are at least 6 px apart;
 // otherwise (no raster, 0, or too fine) the lines are the default ones. Beats are rounded to 1e-9 then (1/3 steps).
+// sekunden (optional) { karte, basis }: every line gets `sek`, the seconds text of its beat on a main line, null on a minor one. Without it the lines are as before.
 export const LINIEN_MIN_PX = 6;
-export function linien(a, breite, beatsProTakt = 4, raster = null) {
+export function linien(a, breite, beatsProTakt = 4, raster = null, sekunden = null) {
   const stufen = linealStufen(a.pxProBeat, beatsProTakt), haupt = stufen.haupt;
   const eigen = raster > 0 && raster * a.pxProBeat >= LINIEN_MIN_PX - 1e-9;
   const neben = eigen ? Math.min(raster, haupt) : stufen.neben;
@@ -88,7 +99,9 @@ export function linien(a, breite, beatsProTakt = 4, raster = null) {
   const aus = [];
   for (let k = Math.max(0, Math.ceil(a.beat0 / neben - 1e-9)); k * neben <= ende; k++) {   // max: nie -0 (Test 5)
     const beat = eigen ? Math.round(k * neben * 1e9) / 1e9 : k * neben, h = vielfaches(beat, haupt);
-    aus.push({ beat, x: beatZuX(a, beat), haupt: h, takt: vielfaches(beat, beatsProTakt), text: h ? linealText(beat, haupt, beatsProTakt) : null });
+    const l = { beat, x: beatZuX(a, beat), haupt: h, takt: vielfaches(beat, beatsProTakt), text: h ? linealText(beat, haupt, beatsProTakt) : null };
+    if (sekunden) l.sek = h ? linealSekText(beat, sekunden.karte, sekunden.basis) : null;
+    aus.push(l);
   }
   return aus;
 }

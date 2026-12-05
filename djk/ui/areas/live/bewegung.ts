@@ -105,7 +105,7 @@ export function bewegungBereich(ctx: BereichKontext, o: BewegungsOptionen): Bere
         const vorher = regler.get(f.pfad);
         regler.set(f.pfad, f.wert);
         if (vorher === f.wert || jetzt() < wiederholungBis) return;   // an unchanged value and the replay after a hello are no move
-        const m = /^erz\/(\d+)\/bk\//.exec(f.pfad);
+        const m = /^(?:erz|strom)\/(\d+)\/bk\//.exec(f.pfad);   // the kern says strom/<n>/bk/<k>, the page mirror keeps erz/<n>/... as an alias
         o.buch.vermerke(m ? `erz/${m[1]}` : 'mischer', 'regler');
       } else if (adresse === '/e/graph' && typeof f.kanal === 'string' && typeof f.name === 'string') {
         const s = /^strom\/([1-9][0-9]?)$/.exec(f.kanal);

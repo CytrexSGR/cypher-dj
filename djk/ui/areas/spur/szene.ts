@@ -199,11 +199,11 @@ export async function szeneLaden(this: Oberflaeche, name: string, s: Szene, takt
   let lauf: SpurLauf | undefined;
   if (p.fahrten.length) {
     let fang = this.innenAntwort();
-    await this.spurStart({ spur: { name: spurName, fahrten: p.fahrten }, anker_takt: p.ankerTakt }, fang as unknown as http.ServerResponse, { versatz: p.versatz });
+    await this.spurStart({ spur: { name: spurName, fahrten: p.fahrten }, anker_takt: p.ankerTakt }, fang as unknown as http.ServerResponse, { versatz: p.versatz, ohnePruefung: true });
     if (fang.code === 409 && fang.j().fehler === 'anker_vorbei') {   // the clock moved past the anchor while the track started: once more, fresh
       p = planen(this.szeneAnkerTakt());
       fang = this.innenAntwort();
-      await this.spurStart({ spur: { name: spurName, fahrten: p.fahrten }, anker_takt: p.ankerTakt }, fang as unknown as http.ServerResponse, { versatz: p.versatz });
+      await this.spurStart({ spur: { name: spurName, fahrten: p.fahrten }, anker_takt: p.ankerTakt }, fang as unknown as http.ServerResponse, { versatz: p.versatz, ohnePruefung: true });
     }
     const j = fang.j();
     if (fang.code !== 200) {
@@ -260,7 +260,7 @@ export async function szeneLaden(this: Oberflaeche, name: string, s: Szene, takt
   for (const sp of s.spuren ?? []) {
     if (this.spuren.has(sp.name)) continue;
     const fang = this.innenAntwort();
-    await this.spurStart({ spur: { name: sp.name, fahrten: sp.fahrten, schleife_takte: sp.schleife_takte }, anker_takt: ankerTakt }, fang as unknown as http.ServerResponse);
+    await this.spurStart({ spur: { name: sp.name, fahrten: sp.fahrten, schleife_takte: sp.schleife_takte }, anker_takt: ankerTakt }, fang as unknown as http.ServerResponse, { ohnePruefung: true });
     if (fang.code !== 200) ausgelassen.push({ ziel: `spur:${sp.name}`, grund: String(fang.j().fehler ?? `http_${fang.code}`) });
   }
   this.opt.log?.({ typ: 'szene_laden', name, anker_takt: ankerTakt, muster: p.muster, regler: p.regler.length, graphen, fx, klang, ausgelassen: ausgelassen.length });

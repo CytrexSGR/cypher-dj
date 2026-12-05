@@ -5,6 +5,7 @@ import { fuehreListeAus } from './commands.ts';
 import { FREEZE_MAX_BEATS, istWirt, klingendeNoten } from './freeze.ts';
 import { PAN_MITTE_DB } from './merge.ts';
 import { nachkommen } from './routing_rules.ts';
+import { stempelKarte, type TempoEintrag } from './tempo_rechnung.ts';
 import { MAX_SPUREN, sucheGruppe, sucheSpur, type Herkunft, type Projekt, type Spur } from './model.ts';
 
 export const RESAMPLE_MAX_BEATS = FREEZE_MAX_BEATS;   // the core limit of the tap (bis - von, zu_gross above)
@@ -20,6 +21,7 @@ const ab = (grund: string, text: string): never => { throw new ResampleFehler(gr
 export type ResamplePunkt = 'pre' | 'post';
 export interface ResamplePlan {
   strangId: string; art: 0 | 1 | 2 | 3; nr: number; name: string; punkt: ResamplePunkt; von: number; bis: number; index: number; tempo: number;
+  tempo_karte?: TempoEintrag[];   // only under a map (stamp, D5)
 }
 
 // strip kind of the tap (arr 0 track, 1 group, 2 return, 3 production master) and number of the project's own strip id (D6)
@@ -49,7 +51,7 @@ export function resamplePlan(p: Projekt, a: Record<string, unknown>, vorgabe: { 
   }
   if (p.spuren.length >= MAX_SPUREN) ab('merge_keine_spur_frei', `all ${MAX_SPUREN} tracks are used`);
   return { strangId: a.strang_id, art: st.art, nr: st.nr, name: st.name, punkt: (a.punkt as ResamplePunkt | undefined) ?? 'post', von, bis,
-    index: st.index, tempo: p.tempo_bpm };
+    index: st.index, tempo: p.tempo_bpm, ...stempelKarte(p) };
 }
 
 // D10: the Surge tracks that play into the strip in this range and are not frozen play along in real time through the host: a dead host would give a
@@ -63,7 +65,8 @@ export function wirtSpurenImStrang(p: Projekt, z: ResamplePlan): Spur[] {
 
 // what must still hold after the run: the tempo (the WAV is fixed in seconds), the strip, a free track slot. null = still the project of the start
 export function pruefeResampleNochGleich(p: Projekt, z: ResamplePlan): 'veraltet' | 'merge_keine_spur_frei' | null {
-  if (p.tempo_bpm !== z.tempo || strang(p, z.strangId) === null) return 'veraltet';
+  if (p.tempo_bpm !== z.tempo || JSON.stringify(stempelKarte(p).tempo_karte ?? null) !== JSON.stringify(z.tempo_karte ?? null)
+    || strang(p, z.strangId) === null) return 'veraltet';
   if (p.spuren.length >= MAX_SPUREN) return 'merge_keine_spur_frei';
   return null;
 }

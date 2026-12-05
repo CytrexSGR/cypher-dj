@@ -2,6 +2,7 @@
 // derived highlight (spec R6) and the body of the audition request (R8). The row geometry is layout.js (zeilenTabelle), the heads takes_operation.js.
 // Page words: "take lane" for the user, `take` in the code, never `lane` (that word means automation on this page).
 import { warpAn } from './warp.js';
+import { bpmBei, dauerSek } from './tempo_map.js';
 
 export const TAKE_TEXT = {
   knopf_titel: 'Show the take lanes of this track',
@@ -59,7 +60,8 @@ const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // Is the main clip a copy of (a part of) the take clip, same material at the same place on the take's own timeline? R6, mirrors project/takes.ts istTakeKopie:
 // same sha; main.start_beat - take.start_beat == (main.offset_s - take.offset_s) * bpm / 60 within 1e-6 beats. Warp clips (both warped, equal markers)
 // compare versatz_beats instead of offset_s; a warp on one side only is no copy; loop clips never count. Ranges are not looked at here (genutzteBereiche).
-export function istTakeKopie(haupt, take, bpm) {
+// `tempo`: one bpm, or the project ({ tempo_bpm, tempo_karte }): under a map the offset difference is compared as seconds between the two start beats.
+export function istTakeKopie(haupt, take, tempo) {
   if (haupt?.art === 'midi' && take?.art === 'midi') return istMidiTakeKopie(haupt, take);   // strand 7 D10
   if (haupt?.art !== 'audio' || take?.art !== 'audio') return false;
   if (haupt.quelle?.sha256 !== take.quelle?.sha256) return false;
@@ -67,18 +69,26 @@ export function istTakeKopie(haupt, take, bpm) {
   const abstand = haupt.start_beat - take.start_beat;
   if (warpAn(haupt) !== warpAn(take)) return false;
   if (warpAn(haupt)) return gleich(haupt.warp.marker, take.warp.marker) && Math.abs(abstand - (haupt.warp.versatz_beats - take.warp.versatz_beats)) <= EPS;
-  return Math.abs(abstand - ((haupt.offset_s - take.offset_s) * bpm) / 60) <= EPS;
+  if (tempo !== null && typeof tempo === 'object') {
+    const { tempo_karte: karte, tempo_bpm: basis } = tempo;
+    if (Array.isArray(karte) && karte.length) {
+      const sek = dauerSek(karte, basis, take.start_beat, haupt.start_beat);
+      return Math.abs(sek - (haupt.offset_s - take.offset_s)) <= (EPS * 60) / bpmBei(karte, basis, haupt.start_beat);
+    }
+    tempo = basis;
+  }
+  return Math.abs(abstand - ((haupt.offset_s - take.offset_s) * tempo) / 60) <= EPS;
 }
 
 // The regions of the take lanes the main lane uses right now: [{take_id, von, bis}] in beats, derived (R6), never stored. Per take in the order of
 // spur.takes, regions ascending; regions of one take that touch are merged. A moved main clip simply stops matching.
-export function genutzteBereiche(spur, bpm) {
+export function genutzteBereiche(spur, tempo) {
   const aus = [];
   for (const take of spur?.takes ?? []) {
     const teile = [];
     for (const tc of take.clips ?? []) {
       for (const mc of spur.clips ?? []) {
-        if (!istTakeKopie(mc, tc, bpm)) continue;
+        if (!istTakeKopie(mc, tc, tempo)) continue;
         const von = Math.max(mc.start_beat, tc.start_beat), bis = Math.min(mc.start_beat + mc.laenge_beats, tc.start_beat + tc.laenge_beats);
         if (bis > von) teile.push([von, bis]);
       }

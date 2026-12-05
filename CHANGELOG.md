@@ -3,6 +3,57 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-05, forty-second update (source only, no new package)
+
+Two things again. A project of the production side can now change its tempo over the arrangement. And the tools
+for the agent that plays got a second round from the same three live sessions: this time the answers name what a
+move does to the music that is already playing. Measured and tested throughout; nothing of it has been heard by a
+human yet.
+
+**Tempo map (production)**
+- A project can carry a tempo map: steps and ramps at chosen beats (`tempo_karte`, at most 31 entries, 60 to
+  200 BPM). The human sets them on a tempo lane above the ruler (drag, double click for the number), an agent with
+  `proj_aendern` (`tempo_karte_setzen`, `tempo_punkt`, `tempo_punkt_weg`); undo and redo cover them.
+- Playback follows the map, the page converts beats and seconds through one shared function, and the export
+  (offline and real time) plays the map. The MIDI export writes every tempo entry, the MIDI import reads every
+  tempo of a file into the map. Measured on a test instance: beat and time of the playback match the computed
+  values, and the note onsets of the offline render sit at the computed samples.
+- In a loop the entries apply on every pass at the same project beats. The core never jumps the tempo, so a loop
+  that ends at another tempo than it starts carries the end tempo into the next pass; the checker says so.
+- What does not follow yet says so: freeze, bounce, resample, merge and a recording across a tempo change refuse
+  with a text that says what to do; an unwarped audio clip cannot cross a tempo change ("warp the clip first").
+- The hand of the human on the tempo control wins: the map is overridden until it is switched on again
+  (`proj_transport` `tempo_karte_an` / `tempo_karte_aus`, or the button on the lane); an agent's live ramp is
+  refused while a map plays.
+
+**For the agent that plays**
+- Arcs and tracks check their patterns like a single write: every section answers the hints a stream write would
+  give, before anything plays. `ab: "nach:<name>"` chains an arc onto a running one. A ramp and an arc name the
+  highest fader they leave behind, and a move names the other mover that already rides the same control.
+- A write that replaces a playing part says how long the old material played and what to do instead (stack a
+  voice, or prepare the change); the dry run names it too.
+- `klingt` got more honest: a stream behind a closed fader is still, with the fader as the reason, and the answer
+  compares its low end with the kick before the fader opens. `pegel` and `mischung` name a closed container fader
+  when the master is silent over a loud group, and `mischung` names a sample stream that masks the melody.
+- The counter per voice (`gewissen`) can leave a voice alone on purpose (`lassen`), counts a sound ride as the
+  turn of a kick or a bass, marks a voice behind a closed fader as inaudible and never names it, and the page
+  shows the counter on the stream strips with a menu for the human's words.
+- `graphen {name}` names the modulators of a graph that run free of the tempo and whether the graph follows the
+  keys; a pattern with several pitches on a graph that plays one pitch gets a hint that names the knob to open.
+- The studio tempo survives a restart. The listening trim of places 3 and 4 goes to the real strips.
+
+**Page**
+- The step map as a panel in the large Strudel view; the counter marks on the stream strips; cleaner detours in
+  the graph view.
+
+**Plugin**
+- The modular plugin passes the host's tempo and beat position to the graph, so tempo bound delays and LFOs follow
+  the host.
+
+**Skills**
+- The lessons of the playing agent's last notes, the tools of the last two updates, ambient in the arrangement
+  mapping, and three statements corrected against the code (kit `clip`, the grid verdict example, a `seq` action).
+
 ## 2026-12-05, forty-first update (source only, no new package)
 
 Two things at once. An AI agent played three live sessions in the studio and wrote down what went wrong; most of

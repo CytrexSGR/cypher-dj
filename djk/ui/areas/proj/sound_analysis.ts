@@ -12,6 +12,8 @@ import {
 import type { Teilmessung, MaskierungPaar, MaskierungTeil, ResonanzBand, ResonanzBefehl, ResonanzStrang } from '../../project/sound_measurement.ts';
 import { MAX_INSERTS_PRO_STRANG, type Projekt } from '../../project/model.ts';
 import { grundtoeneHz } from '../../project/ear_notes.ts';
+import { dauerSek } from '../../public/production/tempo_map.js';
+import type { TempoEintrag } from '../../project/tempo_rechnung.ts';
 import { abgleich } from '../../public/sound_match.js';
 
 export interface WerkAuftrag { quelle: string | null; vergleich?: string | null; frames: number[]; versatz?: number[] }
@@ -132,13 +134,14 @@ export class KlangAnalyse {
       if (pre.rev === im.rev || pre.rev === a.rev) return a;
       return this.analysiere(d);
     }
-    const lauf = this.messe(q, v, pre.von, pre.bis, d.ohne_freeze === true, pre.tempo_bpm, stempel, vorMaster).finally(() => { this.imFlug.delete(flug); });
+    const lauf = this.messe(q, v, pre.von, pre.bis, d.ohne_freeze === true, pre.tempo_bpm, stempel, vorMaster,
+      pre.tempo_karte).finally(() => { this.imFlug.delete(flug); });
     this.imFlug.set(flug, { rev: pre.rev, lauf });
     return lauf;
   }
 
   private async messe(q: AnalyseQuelle, vAlle: AnalyseQuelle | RefQuelle | undefined, von: number, bis: number, ohneFreeze: boolean,
-    tempo: number, stempel = '', vorMaster = false): Promise<AnalyseAntwort> {
+    tempo: number, stempel = '', vorMaster = false, karte?: TempoEintrag[]): Promise<AnalyseAntwort> {
     const t0 = Date.now();
     // a reference as the comparison is measured first (an unknown file fails before anything is rendered); only the strip is rendered
     const ref = vAlle && istRefQuelle(vAlle) ? vAlle : undefined;
@@ -147,7 +150,7 @@ export class KlangAnalyse {
     if (ref) {
       if (!this.o.referenz) throw new AusgabeFehler('argument_ungueltig', 'vergleich: references are not available here');
       // the window of the reference is as long as the analysed range, but never under 8 s (a one-bar loop would compare against too short a piece)
-      refMessung = await this.o.referenz.messe(ref, Math.min(900, Math.max(8, (bis - von) * 60 / tempo)));
+      refMessung = await this.o.referenz.messe(ref, Math.min(900, Math.max(8, dauerSek(karte, tempo, von, bis))));
     }
     let slug = '';   // the slug of the project that was rendered
     const antwort = await this.a.rendereStreifen(v ? [q, v] : [q], von, bis, ohneFreeze, async (r) => {
@@ -155,7 +158,7 @@ export class KlangAnalyse {
       // a part is measured when it was rendered and is not silent; the others are analysed as silence on the frame count of the rendered ones
       const klingt = (t: typeof r.teile[number]): t is Extract<typeof t, { datei: string }> => 'datei' in t && t.spitze_db > STILLE_DB;
       const framesVon = r.teile.filter((t): t is Extract<typeof t, { datei: string }> => 'datei' in t).map((t) => t.frames);
-      const erwartet = Math.max(1, Math.round((bis - von) * 60 / r.tempo_bpm * 48000));
+      const erwartet = Math.max(1, Math.round(dauerSek(r.tempo_karte, r.tempo_bpm, von, bis) * 48000));
       const frames = framesVon.length ? Math.min(...framesVon) : erwartet;
       const datei = (i: number): string | null => { const t = r.teile[i]; return klingt(t) ? t.datei : null; };
       // the loudness run is checked at once: a failing ffmpeg is an error with its reason, never a silent null
@@ -180,7 +183,8 @@ export class KlangAnalyse {
       // a reference: the level-matched difference of the spectra, no masking and only the hints of the source
       const ag: Abgleich | undefined = refMessung && !mq.stumm && !refMessung.stumm ?
         abgleich(mq.spektrum.mittel_db, refMessung.spektrum.mittel_db) as Abgleich : undefined;
-      const aus: AnalyseAntwort = { rev: r.rev, von_beat: von, bis_beat: bis, dauer_s: (bis - von) * 60 / r.tempo_bpm, tempo_bpm: r.tempo_bpm, quelle: mq,
+      const aus: AnalyseAntwort = { rev: r.rev, von_beat: von, bis_beat: bis, dauer_s: dauerSek(r.tempo_karte, r.tempo_bpm, von, bis), tempo_bpm: r.tempo_bpm,
+        ...(r.tempo_karte?.length ? { tempo_karte: r.tempo_karte } : {}), quelle: mq,
         ...(mv ? { vergleich: mv } : {}), ...(refMessung ? { vergleich: refMessung } : {}), ...(u ? { ueberdeckung: u } : {}), ...(ag ? { abgleich: ag } : {}),
         hinweise, ...(vorMaster ? { messpunkt: 'vor_master' as const } : {}), rechenzeit_s: Math.round((Date.now() - t0) / 100) / 10 };
       // strand 5 slice 5: the resonances of the source as dynamic EQ bands, with the ready command list for proj_aendern (one undo step)

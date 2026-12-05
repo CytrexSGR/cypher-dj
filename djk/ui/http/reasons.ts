@@ -30,6 +30,7 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   strom_ohne_erzeuger: 'no erzeuger process serves that stream, so a pattern for it would stay silent; start djk-stroeme first',
   bogen: 'the arc is not valid; the text names the field',
   bogen_schleife: 'an arc cannot loop; repeat it with warte bis spur_ende and a new bogen',
+  nach_ohne_bogen: 'ab nach:<name> needs a running arc or track of that name with an end (not a loop); start with ab takt or phrase instead',
   anker_vorbei: 'the requested anchor bar is no longer ahead; pick the bar named in fruehester_takt or a later one, or anchor symbolically with ab: "takt", "phrase" or "phrase+1" (spur and bogen), which the server resolves at the moment of the call',
   szene_vorhanden: 'a scene of that name exists: a live scene is replaced with aktion ersetzen, a jam scene by saving it without nur_neu; or pick another name',
   szene_unbekannt: 'no scene of that name in the open project (a live scene or a jam scene of the module); read the scene names first',
@@ -266,6 +267,9 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   warp_auto_neuer_clip: 'warp_auto needs a clip that exists before this call; for a new clip give clip_neu warp: "auto"',
   beat_ausserhalb: 'that position is outside the clip',
   tempo_bereich: 'tempo must be 60 to 200 BPM',
+  tempo_karte_zu_viele: 'the tempo map holds at most 31 entries',
+  tempo_ueberlappung: 'a tempo ramp must end before the next tempo map entry',
+  tempo_punkt_unbekannt: 'no tempo map entry lies on that beat',
   loop_bereich: 'the loop needs at least 1 beat',
   modul_bereich: 'the range must lie inside the module length',
   projekt_ungueltig: 'the change would make the project invalid; nothing was saved',
@@ -574,6 +578,10 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   noten_render_fehlt: 'a note edit is still being rendered; try the export again in a moment',
   noten_render_fehler: 'the note edit could not be rendered; the clip plays without it',
   noten_kurve_fehlt: 'the pitch curve of this clip is gone and cannot be recomputed here; detect the notes again',
+  keine_tempo_karte: 'The project has no tempo map: set an entry with tempo_punkt or on the tempo lane first.',
+  karte_laeuft: 'The tempo map is playing: the start follows the map and sends no ramp.',
+  tempo_karte: 'A tempo ramp is not sent while the project has a tempo map: change the map on the tempo lane, or switch the map off.',
+  tempo_im_clip: 'An unwarped audio clip cannot cross a tempo change; warp the clip, move it, or move the tempo change out of the clip.',
 };
 
 // Text zu einem Grund; ein Grund ohne Eintrag bekommt einen englischen Rückfall (der Test hält die Tabelle vollständig)

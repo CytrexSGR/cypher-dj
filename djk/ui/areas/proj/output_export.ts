@@ -14,7 +14,9 @@ import { STILLE_DB } from './loudness_kurve.ts';
 import { kernToml } from './config.ts';
 import { AbgabeFehler, abgabeName, abgabeTags, legeAb, leseAbgaben, wandle, type Abgabe } from '../../project/abgabe.ts';
 import { schreibeWavAusF32Stueckweise } from '../../project/recording.ts';
-import { schreibeSmf, bendGeklemmt, SMF_BEND_MAX } from '../../project/smf.ts';
+import { schreibeSmf, smfTempi, bendGeklemmt, SMF_BEND_MAX } from '../../project/smf.ts';
+import { dauerMs as kartenDauerMs, hatKarte, renderBpm } from '../../project/tempo_rechnung.ts';
+import { dauerSek } from '../../public/production/tempo_map.js';
 import { geraetFx } from '../../devices_parameter.ts';
 import { klingendesProjekt } from '../../project/jam_state.ts';
 import { ausgelasseneSpuren, midiTeile, kanalGeteilt, sicherName, zweistellig as zwei2 } from '../../project/export_midi.ts';
@@ -111,12 +113,12 @@ export async function exportiere(ag: Ausgabe, d: Record<string, unknown>): Promi
       if (gewaehlt && !istOrdner(gewaehlt)) fehl('pfad_fehlt', 'ordner: the folder is gone');
       // the controls file is a helper of the render, never renamed into place: in the project's export folder or the temp folder, not in a chosen folder
       const teil = `${ziel}.${process.pid}.teil`, regler = path.join(gewaehlt ? os.tmpdir() : ordner, `.regler-${process.pid}.json`);
-      const dauerMs = (bis - von) * 60_000 / p.tempo_bpm;
+      const dauerMs = kartenDauerMs(p, von, bis);             // the map's duration; without a map the old expression
       try {                                                             // R4: auch eine halb geschriebene Regler-Datei geht im finally weg
         fs.writeFileSync(regler, JSON.stringify(reglerAusProjekt(p))); // Spec 6.20: immer als Datei mit
         ag.renderAbbruch = new AbortController();
         if (ag.geschlossen) ag.renderAbbruch.abort();               // RR3: schliesse() kam während des Freeze, kein Render mehr
-        r = await rendere({ programm: (ag.opt.render ?? (() => [renderProgramm()]))(), nr: w.nr, von_beat: von, bis_beat: bis, bpm: p.tempo_bpm,
+        r = await rendere({ programm: (ag.opt.render ?? (() => [renderProgramm()]))(), nr: w.nr, von_beat: von, bis_beat: bis, bpm: renderBpm(p, von),
           aus: teil, arbeitsordner: ag.zugang.arbeitsordner(), spurRegler: regler, instanz: (ag.opt.instanz ?? instanz)(),
           zeitlimitMs: Math.ceil(4 * dauerMs) + 60_000, abbruch: ag.renderAbbruch.signal, abgriff });
         await legeAb(teil, ziel);                                    // nie ersetzen (Spec 6.25): Link oder Kopie schlagen fehl, wenn es ziel gibt
@@ -191,11 +193,11 @@ async function exportiereEchtzeit(ag: Ausgabe, von: number, bis: number, gewaehl
   let sicht: { nr: number; datei: string } | null = null, roh: string | null = null;
   try {
     await z.beendeVorhoeren();                                         // the export needs the main playback loaded, as the freeze does
-    await z.tempoAnMaster();                                           // the core captures on the master clock: master = project tempo, or deck_laeuft
+    await z.tempoAnMaster(von);                                          // the core captures on the master clock: master = project tempo, or deck_laeuft
     const o = ag.offen();
     const q = structuredClone(o.projekt);                              // exportSicht without its filter: unfrozen host tracks play live
     sicht = await (z.ladeEchtzeitSicht ?? (() => fehl('kein_kernstand', 'no real-time export without the session')))(q);
-    const dauerS = (bis - von) * 60 / q.tempo_bpm;
+    const dauerS = hatKarte(q) ? dauerSek(q.tempo_karte, q.tempo_bpm, von, bis) : (bis - von) * 60 / q.tempo_bpm;
     z.ausgabeLauf({ art: 'export', echtzeit: true, start_ms: Date.now(), dauer_s: dauerS });
     // /k/arr/export_lauf carries the path as an OSC string (47 bytes at most, §1.4): the work folder (~/.cache/cypherdj[-<i>]/arr) is too long for it
     // (found on the real core), so the raw capture goes to a short folder of its own
@@ -315,7 +317,11 @@ function exportAbgelehnt(ag: Ausgabe, grund: string): never {
   if (grund === 'ki_gestoppt' || grund === 'ki_stopp') return fehl('ki_gestoppt', 'Stop Cypher is set');
   if (grund === 'nicht_geladen') return fehl('nicht_geladen', 'the core has not loaded the export view');
   if (grund === 'belegt' || grund === 'ueberlappung') return fehl('beschaeftigt', 'the core is recording, freezing, tapping or exporting; try again later');
-  if (grund === 'tempo_rampe') return fehl('beschaeftigt', 'the core is still ramping the tempo; the export waits until the ramp is done');
+  if (grund === 'tempo_rampe') {
+    return fehl('beschaeftigt', hatKarte(ag.offen().projekt)
+      ? 'a live tempo ramp is open (not the map of the project); let it end or stop it, then export again'
+      : 'the core is still ramping the tempo; the export waits until the ramp is done');
+  }
   if (grund === 'zu_gross') return fehl('zu_gross', 'the core accepts at most 3600 seconds for a real-time export');
   if (grund === 'ausserhalb_bereich') return fehl('export_bereich', 'the core refused the export range');
   if (grund === 'schreiber_ueberlauf') return fehl('export_luecke', 'the disk writer fell behind and the file was removed; nothing was exported');
@@ -343,7 +349,8 @@ export async function exportiereMidi(ag: Ausgabe, d: Record<string, unknown>): P
   if (!teile.length) fehl('export_leer', 'no unmuted instrument track has a note in this range');
   const ziel = exportOrdnerZiel(path.join(o.ordner, 'export'), o.slug, (ag.opt.jetzt ?? (() => new Date()))());
   try {
-    const opt = { titel: p.name, tempo_bpm: p.tempo_bpm, taktart: p.taktart };
+    const tempi = hatKarte(p) ? { tempi: smfTempi(p.tempo_karte!, p.tempo_bpm, von, bis) } : {};   // the map's events; without one the file is the old one
+    const opt = { titel: p.name, tempo_bpm: p.tempo_bpm, taktart: p.taktart, ...tempi };
     const dateien: ExportMidiAntwort['dateien'] = [];
     const alle = `${o.slug}.mid`;
     const smfTeile = teile.map(({ name, noten, bend, pegel, kanal }) => ({ name, noten, bend, pegel, kanal }));

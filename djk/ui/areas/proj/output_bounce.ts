@@ -7,6 +7,7 @@ import { instanz, renderProgramm } from '../../paths.ts';
 import { KENNUNG_MAX, MAX_SPUREN, sucheSpur, wirtSlots, type Projekt, type Spur } from '../../project/model.ts';
 import type { Meta } from '../../project/history.ts';
 import { aendereStand } from '../../project/state.ts';
+import { hatKarte } from '../../project/tempo_rechnung.ts';
 import { rendere, RenderFehler } from '../../project/render.ts';
 import { type Lautheit } from '../../project/loudness.ts';
 import { STILLE_DB } from './loudness_kurve.ts';
@@ -26,6 +27,9 @@ import type { Ausgabe } from './output.ts';
 // ein Undo. Keine Sperre über die Render-Dauer (wie Export und Lautheit), kein Einfrieren (D7), nach dem Render eine frische Prüfung (D12).
 export async function zusammenfuehre(ag: Ausgabe, d: Record<string, unknown>): Promise<ZusammenfuehrAntwort> {
   const quelle = ag.ctx.quelle();                                          // vor dem ersten await (Muster stems.ts:224)
+  // D5: the merge is fixed in seconds at one tempo
+  if (hatKarte(ag.offen().projekt)) fehl('tempo_karte',
+    'Merging does not work under a tempo map yet; the export (offline or real time) plays the map, or remove the map to merge.');
   for (const k of ['von_beat', 'bis_beat']) if (typeof d[k] !== 'number') fehl('argument_ungueltig', `${k}: a number is required`);
   const ids = Array.isArray(d.spur_ids) ? d.spur_ids.filter((x): x is string => typeof x === 'string') : [];
   await ag.warteNachEigenemFreeze();                                 // 1.9 T12
@@ -94,6 +98,9 @@ export async function bounce(ag: Ausgabe, d: Record<string, unknown>): Promise<B
   const quelle = ag.ctx.quelle();                                          // before the first await
   ag.pruefeSchreiben();                                                    // ki_gestoppt
   const o0 = ag.offen();                                                   // kein_projekt
+  // D5 (covers the one-tempo seconds below)
+  if (hatKarte(o0.projekt)) fehl('tempo_karte',
+    'Bounce does not work under a tempo map yet; the export (offline or real time) plays the map, or remove the map to bounce.');
   ag.pruefeFrei();                                                         // beschaeftigt
   await ag.warteNachEigenemFreeze();
   if (ag.arr && ag.arr.status !== 0) fehl('transport_laeuft', 'stop the transport first');
@@ -166,6 +173,9 @@ export async function resample(ag: Ausgabe, d: Record<string, unknown>): Promise
   const quelle = ag.ctx.quelle();                                          // before the first await
   ag.pruefeSchreiben();
   const o0 = ag.offen();
+  // D5 (covers the one-tempo frist and tempo check below)
+  if (hatKarte(o0.projekt)) fehl('tempo_karte',
+    'Resample does not work under a tempo map yet; the export (offline or real time) plays the map, or remove the map to resample.');
   ag.pruefeFrei();
   const z = resamplePlan(o0.projekt, d, ag.songBereich());                 // wirft ResampleFehler
   await ag.warteNachEigenemFreeze();                                       // 1.9 T12 as in the freeze, export and bounce (Audit U06)
@@ -238,7 +248,7 @@ async function tappe(ag: Ausgabe, z: ResamplePlan): Promise<{ datei: string; ken
     ag.abbruch.set(id, '');
     const q = await ag.ctx.warteQuittung(id, undefined, false, 4000);   // 4 s: the default 400 ms reported a loaded core as not answering
     if (q === null) fehl('kein_kernstand', 'no answer from the core to /k/arr/abgriff');
-    if (q.status === 6 || q.status === 7) abgriffAbgelehnt(q.grund);
+    if (q.status === 6 || q.status === 7) abgriffAbgelehnt(q.grund, hatKarte(ag.offen().projekt));
     const e = await ende.versprechen;
     if (e.art === 'neustart') fehl('resample_fehler', 'the core restarted during the resample; nothing was saved');
     if (e.art === 'geschlossen') fehl('resample_fehler', 'the server is shutting down; the resample was abandoned and nothing was saved');
@@ -247,7 +257,7 @@ async function tappe(ag: Ausgabe, z: ResamplePlan): Promise<{ datei: string; ken
     if (e.art !== 'e_abgriff') return fehl('resample_fehler', 'unexpected end of the resample; nothing was saved');
     if (e.status !== 0) {
       const g = ag.abbruch.get(id) ?? '';
-      if (g) abgriffAbgelehnt(g);
+      if (g) abgriffAbgelehnt(g, hatKarte(ag.offen().projekt));
       fehl('resample_fehler', e.status === 1 ? 'the core aborted the resample; nothing was saved' : 'the core did not write the tap file; nothing was saved');
     }
     const datei = `abgriff-${z.art}-${z.nr}-${kennung}.f32`;

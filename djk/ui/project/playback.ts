@@ -21,6 +21,7 @@ import { rastendeKnoepfe } from '../graphs.ts';   // default device mode of `ueb
 import { LOOP_MAX_FRAMES, MAX_RETURNS, MASCHINEN_ZELLEN, MZ_WIEDERGABE_MAX, zellFehler, loopDeckGruppe, platzVonGruppe, strudelGruppe, istHalten,
   MOD_ANGRIFF_VORGABE, MOD_ABFALL_VORGABE, MOD_EMPFINDLICH_VORGABE } from './model.ts';
 import { skalaMaske } from '../public/harmonie.js';
+import { tempoKopf, type WTempoKarte } from './tempo_playback.ts';
 import { rolleZeileAus, MaschinenFehler, type Strom } from './machine_ausrollen.ts';
 import { artenVon } from './machine_kind.ts';
 import { startKette, type StartLauf } from './machine_render.ts';
@@ -141,6 +142,7 @@ export interface Wiedergabe {
   returns?: WReturn[]; pm?: { chain: WInsert[]; rack?: WRack; chain_auto?: WKettenLane[] };
   // plan strand 7, 5.1 (/2..): the production harmony lane [beat, pitch class mask], beats strictly ascending; only when a track's scale follows it
   harmonie?: [number, number][];
+  tempo_karte?: WTempoKarte;   // /2..: the tempo map in project beats (tempo_playback.ts), only with a map and never in the live container
 
   // strand 6 (/3 and /4): the project's switched-on modulators; only with at least one translatable target
   mod?: WMod[] }
@@ -655,7 +657,7 @@ function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
       const datei = path.join(o.arbeitsordner, s.freeze.datei);
       if (!(o.existiert ?? fs.existsSync)(datei)) throw new WiedergabeFehler('datei_fehlt', datei);
       clips += 1;                                            // die sha256 steht im Projekt (beim Einfrieren berechnet, Spec 6.2): die Datei wird nicht gelesen
-      const laenge = s.freeze.frames / SAMPLERATE * p.tempo_bpm / 60;
+      const laenge = s.freeze.frames / SAMPLERATE * p.tempo_bpm / 60;   // under a map no freeze exists (dropped on a map change, refused to make)
       return { nr: s.nr, art: 'audio', clips: [{ id: `${s.id}/freeze`, start_beat: s.freeze.von_beat ?? 0, laenge_beats: laenge,
         sha256: s.freeze.sha256, datei, frames: s.freeze.frames, offset_frames: 0, gain_db: 0, ein_beats: 0, aus_beats: 0 }] };
     }
@@ -847,8 +849,9 @@ function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
   const harmonieW: [number, number][] | null = p.harmonie && spuren.some((sp) => sp.midi?.skala?.lane === true)
     ? p.harmonie.eintraege.map((e): [number, number] => [e.beat, skalaMaske(e.grundton, e.skala)]) : null;
   // ohne Routing, Warp und Lane byteweise die alte Datei (AK3)
+  const tempoK = tempoKopf(p);                                               // the key `tempo_karte` needs /2 like `harmonie`
   const midiDa = spuren.some((sp) => sp.midi !== undefined);                 // the key `midi` is refused in /1 by the core loader: it forces /2
-  if (!midiDa && !harmonieW && !routing && !gewarpt && !automatisiert && !hatReturns &&
+  if (!midiDa && !harmonieW && !tempoK.tempo_karte && !routing && !gewarpt && !automatisiert && !hatReturns &&
     !eingefuegt && !huellen && !hatRack && !stummig && !fxDa && !modW.length) {
     return { format: WIEDERGABE_FORMAT, nr: opt.nr, spuren };
   }
@@ -860,7 +863,7 @@ function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
     gruppen: gruppenW,
     ...(hatReturns ? { returns: returnsW } : {}),
     ...(pmW ? { pm: pmW } : {}),
-    ...(harmonieW ? { harmonie: harmonieW } : {}), ...modTeil };
+    ...(harmonieW ? { harmonie: harmonieW } : {}), ...tempoK, ...modTeil };
 }
 
 export const wiedergabeDatei = (arbeitsordner: string, nr: number): string => path.join(arbeitsordner, `wiedergabe-${nr}.json`);

@@ -33,6 +33,7 @@ export async function starte(this: Oberflaeche): Promise<void> {
   this.spurenLaden();   // Studio S6 F2
   this.ladeAktiveLoops();   // gemerkter Deck-Loop von vor dem Neustart
   this.ladeNeustartStand();   // t_7f487235: FX, Boxen, Graphen und ihre Besitzer von vor dem Neustart
+  this.ladeTempoStand();   // W28 S7: the tempo the studio last ran at
   const reste = raeumeAuf(this.opt.arbeitsbestand);
   if (reste > 0) this.opt.log?.({ typ: 'aufgeraeumt', anzahl: reste, arbeitsbestand: this.opt.arbeitsbestand });
   const importReste = raeumeImportReste(this.loopOrdner());   // S6: Arbeitsordner eines abgestürzten Loop-Imports

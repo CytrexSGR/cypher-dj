@@ -48,6 +48,14 @@ test('a stream that sounds: klingt carries the level after the fader, no hint is
   assert.ok(z.lesungen.some((l) => l.startsWith('GET /pegel?sek=1')));
 });
 
+test('a fader at -60 dB lets a trace through (-78 dBFS after it): that is still, with the fader as the reason, not a level', async (t) => {
+  const { c } = await verbinde(t, { lage: { regler: { 'erz/3/fader': -60 } }, pegel: { 'spur/12': kanal(-77.7), 'strom/3': kanal(-17.7) } });
+  const j = await rufe(c, { code: 'note("c3")', strom: 3 });
+  assert.equal(j.klingt.still, true, JSON.stringify(j.klingt));
+  assert.equal(j.klingt.pegel_db, undefined);
+  assert.match(j.klingt.grund, /the fader is closed \(erz\/3\/fader at -60 dB\) and the generator sounds at -17\.7 dBFS before the fader: open the fader/);
+});
+
 test('behind a closed fader with a hot generator: still, the level before the fader, the first hint says do not announce it', async (t) => {
   const { c } = await verbinde(t, { lage: { regler: { 'erz/3/fader': -70 } }, hinweise: ['Strudel: something'], pegel: { 'spur/12': kanal(-200), 'strom/3': kanal(-12) } });
   const j = await rufe(c, { code: 'note("c3")', strom: 3 });

@@ -51,11 +51,15 @@ test('the four actions are POSTs with the aktion in the body and in the header, 
   await ruf(c, { aktion: 'gelobt' });
   await ruf(c, { aktion: 'zu_viel', strom: 7 });
   await ruf(c, { aktion: 'faktor', wert: 0.5 });
+  await ruf(c, { aktion: 'lassen', strom: 5, takte: 16 });
+  await ruf(c, { aktion: 'lassen', strom: 3 });
   assert.deepEqual(gesehen.map((g) => [g.methode, g.pfad, g.aktion, g.koerper]), [
     ['POST', '/gewissen', 'rolle', { aktion: 'rolle', strom: 5, rolle: 'lead' }],
     ['POST', '/gewissen', 'gelobt', { aktion: 'gelobt' }],
     ['POST', '/gewissen', 'zu_viel', { aktion: 'zu_viel', strom: 7 }],
-    ['POST', '/gewissen', 'faktor', { aktion: 'faktor', wert: 0.5 }]]);
+    ['POST', '/gewissen', 'faktor', { aktion: 'faktor', wert: 0.5 }],
+    ['POST', '/gewissen', 'lassen', { aktion: 'lassen', strom: 5, takte: 16 }],
+    ['POST', '/gewissen', 'lassen', { aktion: 'lassen', strom: 3 }]]);
 });
 
 test('a refusal of the page is a tool error with its field; an unknown field or action is refused before it is sent', async (t) => {
@@ -75,8 +79,8 @@ test('the tool text carries the definition: weights, thresholds, what counts, th
   const { c } = await aufbau(t, () => [200, STAND]);
   const x = (await c.listTools()).tools.find((y) => y.name === 'gewissen');
   assert.ok(x);
-  assert.deepEqual(Object.keys(x.inputSchema.properties), ['aktion', 'strom', 'rolle', 'wert']);
-  for (const wort of ['geruest 0.4', 'textur 0.6', 'perkussion 0.8', 'bass 1.0', 'figur 1.5', 'lead 3.0', '24', '48', '72', 'nie_aus', 'lowering is not resting', 'gelobt', 'zu_viel', 'faktor', 'ueberfaellig', 'seit_start']) {
+  assert.deepEqual(Object.keys(x.inputSchema.properties), ['aktion', 'strom', 'rolle', 'wert', 'takte']);
+  for (const wort of ['geruest 0.4', 'textur 0.6', 'perkussion 0.8', 'bass 1.0', 'figur 1.5', 'lead 3.0', '24', '48', '72', 'nie_aus', 'lowering is not resting', 'gelobt', 'zu_viel', 'faktor', 'ueberfaellig', 'seit_start', 'lassen', 'gelassen', 'gelassen_bis', 'sound ride']) {
     assert.ok(x.description.includes(wort), `the description names ${wort}`);
   }
   const szene = (await c.listTools()).tools.find((y) => y.name === 'szene');
@@ -94,6 +98,12 @@ test('the short form: highest voice and how many are due, nothing while all are 
   assert.equal(gewissenFeld({ stand: [] }), null);
   assert.equal(gewissenFeld(null), null);
   assert.equal(gewissenFeld({ fehler: 'x' }), null);
+});
+
+test('the short form skips the voices that are left alone: they are neither the highest nor due', () => {
+  const st = { stand: [zeile(5, 'lead', 201, 603, 'gelassen'), zeile(3, 'figur', 30, 45, 'faellig'), zeile(1, 'geruest', 18, 7, 'frisch')] };
+  assert.deepEqual(gewissenFeld(st), { hoechster: { strom: 3, rolle: 'figur', takte_alt: 30, gewissen: 45, urteil: 'faellig' }, faellige: 1 });
+  assert.equal(gewissenFeld({ stand: [zeile(5, 'lead', 201, 603, 'gelassen'), zeile(1, 'geruest', 18, 7, 'frisch')] }), null);
 });
 
 test('ueberblick carries gewissen only when a stream is due; without the source it is as before', () => {

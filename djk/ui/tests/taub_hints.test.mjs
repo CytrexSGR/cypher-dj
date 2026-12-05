@@ -83,3 +83,21 @@ test('the group write names the deaf field per stream', T, async (t) => {
   assert.deepEqual(je[1], []);
   assert.match(je[2][0], /^delay has no effect on a stream/);
 });
+
+// Wave 28 G2: several pitches on a graph that plays one pitch until a key follow knob is opened
+test('G2 a write, the dry run and the group write say that the graph plays one pitch; one pitch and a following graph say nothing', T, async (t) => {
+  const s = await live(t, 'tb4', 63);
+  const fs = await import('node:fs'), path = await import('node:path');
+  const rezepte = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'instruments', 'modular_dsp', 'demos', 'recipes');
+  const graphOrdner = process.env.CYPHERDJ_BK_ORDNER;
+  for (const n of ['percussion-tom', 'lead-fm']) fs.copyFileSync(path.join(rezepte, `${n}.json`), path.join(graphOrdner, `${n}.json`));
+  s.o.stand.graphen_geladen = { ...s.o.stand.graphen_geladen, 'erz/2': 'percussion-tom', 'erz/3': 'lead-fm' };
+  const w = async (strom, text, extra = {}) => { const r = await s.post('/strudel', { strom, text, ...extra }); assert.equal(r.code, 200, JSON.stringify(r)); return r.j; };
+  const melodie = 'note("c3 e3 g3 c3")';
+  const trocken = await w(2, melodie, { pruefen: true });
+  assert.ok(trocken.hinweise.some((h) => h === 'stream 2 carries the graph percussion-tom, which plays every note at one pitch until knob 6 Key follow is opened: this pattern writes 3 different pitches. Open the knob with regler erz/2/bk/6 1, or write one pitch.'), JSON.stringify(trocken.hinweise));
+  const echt = await w(2, melodie);
+  assert.match(echt.hinweise.at(-1), /^stream 2 carries the graph percussion-tom, which plays every note at one pitch until knob 6 Key follow is opened/);
+  assert.deepEqual((await w(2, 'note("c3 ~ ~ ~")')).hinweise, [], 'one pitch: nothing');
+  assert.deepEqual((await w(3, melodie)).hinweise, [], 'a graph that follows the keys: nothing');
+});

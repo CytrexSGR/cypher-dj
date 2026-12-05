@@ -30,6 +30,48 @@ void lese_harmonie(const json& j, bool v2, ArrSnapshot* snap) {
   snap->n_harmonie = static_cast<int>(hl.size());
 }
 
+// Tempo map task 2: the head key `tempo_karte: {"basis_bpm": B, "punkte": [[beat, bpm, rampe_beats?], ...]}` (/2.., not the live container). basis_bpm and every bpm 60..200;
+// 1..ARR_TEMPO_KARTE_MAX entries, beats finite, >= 0, strictly ascending; rampe_beats >= 1 (absent: 1, a step); a ramp ends at or before the next entry's beat. Every refusal is
+// `format` and names the member (`tempo_karte.punkte[3].bpm`).
+void lese_tempo_karte(const json& j, bool v2, bool live, ArrSnapshot* snap) {
+  if (!v2) format("tempo_karte exists only in cypherdj-arr/2 and later");
+  if (live) format("tempo_karte: not in the live container");
+  const json& t = j.at("tempo_karte");
+  if (!t.is_object()) format("tempo_karte: not an object");
+  if (!t.contains("basis_bpm") || !t.at("basis_bpm").is_number()) format("tempo_karte.basis_bpm: a number expected");
+  const double basis = t.at("basis_bpm").get<double>();
+  if (!(basis >= 60.0 && basis <= 200.0)) format("tempo_karte.basis_bpm: 60 to 200 expected");
+  if (!t.contains("punkte") || !t.at("punkte").is_array()) format("tempo_karte.punkte: a list expected");
+  const json& pl = t.at("punkte");
+  if (pl.empty()) format("tempo_karte.punkte: empty list (the key is absent without a map)");
+  if (pl.size() > static_cast<size_t>(ARR_TEMPO_KARTE_MAX)) format("tempo_karte.punkte: more than " + std::to_string(ARR_TEMPO_KARTE_MAX) + " entries");
+  for (size_t i = 0; i < pl.size(); ++i) {
+    const json& e = pl[i];
+    const std::string w = "tempo_karte.punkte[" + std::to_string(i) + "]";
+    if (!e.is_array() || e.size() < 2 || e.size() > 3) format(w + ": [beat, bpm, rampe_beats?] expected");
+    if (!e[0].is_number()) format(w + ".beat: not a number");
+    const double b = e[0].get<double>();
+    if (!std::isfinite(b) || b < 0.0) format(w + ".beat: finite and >= 0 expected");
+    if (i > 0 && !(b > snap->tempo_beat[i - 1])) format(w + ".beat: beats strictly ascending expected");
+    if (i > 0 && snap->tempo_beat[i - 1] + snap->tempo_rampe[i - 1] > b)
+      format("tempo_karte.punkte[" + std::to_string(i - 1) + "].rampe_beats: the ramp reaches into the next entry");
+    if (!e[1].is_number()) format(w + ".bpm: not a number");
+    const double bpm = e[1].get<double>();
+    if (!(bpm >= 60.0 && bpm <= 200.0)) format(w + ".bpm: 60 to 200 expected");
+    double rampe = 1.0;
+    if (e.size() == 3) {
+      if (!e[2].is_number()) format(w + ".rampe_beats: not a number");
+      rampe = e[2].get<double>();
+      if (!std::isfinite(rampe) || rampe < 1.0) format(w + ".rampe_beats: 1 or more expected");
+    }
+    snap->tempo_beat[i] = b;
+    snap->tempo_bpm[i] = bpm;
+    snap->tempo_rampe[i] = rampe;
+  }
+  snap->tempo_basis = basis;
+  snap->n_tempo = static_cast<int>(pl.size());
+}
+
 // Counts clips, notes, warps, points, lanes and events of all strips of the file and throws zu_gross for every budget but the warp marker budget (that check
 // stays at the call site, where its mutation switch is).
 ArrZaehlung zaehle_wiedergabe(const json& j, const json& spuren) {

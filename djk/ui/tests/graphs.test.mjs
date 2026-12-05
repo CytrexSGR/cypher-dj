@@ -642,6 +642,21 @@ test('GET /geraete/panel carries eingebaut for an instrument graph with a delay 
   assert.equal('eingebaut' in f, false);
 });
 
+test('GET /geraete/panel carries tonhoehe for a graph that plays one pitch (G2), with the key follow knob; a following graph and an effect graph have none', async (t) => {
+  const dir = baueOrdner();
+  graphDatei(dir, 'fest.json', { ...INST, name: 'fest', regler_namen: { 1: 'Key follow' },
+    knoten: [...INST.knoten, { id: 'k1', art: 'regler', nr: 1, min: 0, max: 1, vorgabe: 0 }, { id: 'm', art: 'mul' }, { id: 'a', art: 'add', a: 100 }, { id: 'p', art: 'puls' }],
+    kanten: [{ von: 'n.hz', nach: 'm.a' }, { von: 'k1.aus', nach: 'm.b' }, { von: 'm.aus', nach: 'a.b' }, { von: 'a.aus', nach: 'p.hz' }, { von: 'p.aus', nach: 'o.l' }] });
+  graphDatei(dir, 'folgt.json', { ...INST, name: 'folgt', knoten: [...INST.knoten, { id: 'p', art: 'puls' }], kanten: [{ von: 'n.hz', nach: 'p.hz' }, { von: 'p.aus', nach: 'o.l' }] });
+  graphDatei(dir, 'fxfest.json', { ...EFF, name: 'fxfest', knoten: [...EFF.knoten, { id: 'p', art: 'puls', hz: 100 }] });
+  const { url } = await stapel(t, { bkOrdner: dir });
+  const f = await (await hol(`${url}/geraete/panel?art=bk&graph=fest`)).json();
+  assert.deepEqual(f.tonhoehe, { folgt_noten: false, knopf: { nr: 1, name: 'Key follow', vorgabe: 0 } });
+  assert.equal(f.parameter.length, 1, 'the rest of the panel answer is unchanged');
+  assert.equal('tonhoehe' in await (await hol(`${url}/geraete/panel?art=bk&graph=folgt`)).json(), false);
+  assert.equal('tonhoehe' in await (await hol(`${url}/geraete/panel?art=bk&graph=fxfest`)).json(), false);
+});
+
 test('reglerBereiche: rastet 1 on a latched knob only, the other entry keeps the old shape (no rastet key)', () => {
   const g = { knoten: [
     { id: 'a', art: 'regler', nr: 1, min: 0, max: 10, rastet: 1 },

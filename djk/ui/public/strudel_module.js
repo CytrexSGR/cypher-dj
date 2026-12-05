@@ -16,6 +16,8 @@ import { baueGrossKlang, auffrischeGrossKlang } from './strudel_gross_sound.js';
 import { baueGrossHilfe, auffrischeGrossHilfe } from './strudel_gross_help.js';
 import { baueEreignisStreifen, auffrischeStreifen } from './strudel_gross_streifen.js';
 import { strudelGrossOffen, bindeStrudelGross, zeigeGrossJetzt } from './strudel_gross.js';
+import { baueSchrittekarte, auffrischeSchrittekarte } from './schritte_map.js';
+import { gewissenMarkeHtml, bindeGewissenMarke, auffrischeGewissen, starteGewissen } from './strudel_gewissen.js';
 
 const geoeffnet = new Set();   // streams opened by the picker (rows without a track)
 const KNOPF = '<svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg>';
@@ -42,6 +44,7 @@ function waehleTab(n) { leseTab(); gewaehlt = n; merkeTab(n); zeigeAuswahl(); }
 
 function zeilenHtml(n) {
   return `<div class="instanzkopf"><span class="instanzname">${stromName(n)}</span>`
+    + gewissenMarkeHtml(n)
     + `<span class="sg-zustand"></span><div class="meter waagrecht" data-kanal="${stromKanal(n)}"><i></i></div><span class="sg-landung"></span>`
     + '<span class="erzeuger-hinweis" hidden>no generator</span>'
     + `<button class="strom-geraete" data-strom-geraete="${n}" title="Effects and device of this stream's track in its own window" hidden>${GERAET_FENSTER_TEXT.knopf}</button></div>`
@@ -77,6 +80,7 @@ export function baueStromZeile(n) {
   if (nach) w.insertBefore(z, nach); else w.append(z);
   instanzen.set(n, neueInstanz(z));
   $('[data-strom-geraete]', z).addEventListener('click', () => { const spur = stromSpur(live.projekt, n); if (spur) oeffneGeraetFenster(spur.id, melde); });
+  bindeGewissenMarke(z, n);
   bindeKnoepfe(z); bindeFxZuweisung(z);
   for (const o of $$('[data-wert]', z)) zeigeWert(o.dataset.wert);
   for (const k of $$('.schalter[data-pfad]', z)) zeigeWert(k.dataset.pfad);
@@ -215,7 +219,9 @@ export function schliesseGeoeffnete() { geoeffnet.clear(); zeigeStromZeilen(); }
 export function bindeStromZeilen() {
   zeigeStromZeilen();
   bindeStrudelGross();
-  const auffrischen = () => { auffrischeSound(); auffrischeGrossKlang(); auffrischeGrossHilfe(); auffrischeStreifen(); zeigeGrossJetzt(); for (const z of $$('.instanz', wurzel())) $('.erzeuger-hinweis', z).hidden = hatErzeuger(zustand.regler, Number(z.dataset.strom)); zeigeMarken(); };
+  baueSchrittekarte();
+  starteGewissen();
+  const auffrischen = () => { auffrischeSound(); auffrischeGrossKlang(); auffrischeGrossHilfe(); auffrischeStreifen(); auffrischeGewissen(); auffrischeSchrittekarte(); zeigeGrossJetzt(); for (const z of $$('.instanz', wurzel())) $('.erzeuger-hinweis', z).hidden = hatErzeuger(zustand.regler, Number(z.dataset.strom)); zeigeMarken(); };
   setInterval(auffrischen, 250);
 }
 

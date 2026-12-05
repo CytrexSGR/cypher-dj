@@ -57,7 +57,7 @@ The reading is done when you can name the meter, the window, the fresh value and
 | Which notes does a clip hold? Which pitches does a recording hold? | `proj_noten {clip_id}` | MIDI clip: `noten`, `ton_zaehlung`; audio clip: `erkennen: true` detects notes of one voice (`noten_mehrstimmig` otherwise: separate stems first) |
 | Notes outside the harmony lane? | `studio` → `status.harmonie.fremd`, together with `mischung.tonart.passt` | a count, not a sound |
 | A lead will not stand in front though its own level is right | `mischung {strom: ["erz/3", "erz/7"], takte: 4}` | compare `scharf_db` across the streams: the one far over target is the masker, not the lead |
-| Do the hits of a new percussion part sit on the grid? | `oszilloskop {kanal, sek}` before it goes on the mix | the onset times: every gap must be a whole multiple of a 16th (60000 / bpm / 4 ms, 86.2 ms at 174 BPM) |
+| Do the hits of a new percussion part sit on the grid? | `mischung {strom: ["erz/<n>"], takte: 4}` before it goes on the mix | `raster`: the best fit of the 16th grid, the swung 16th grid and the 8th-triplet grid (`art`, `anteil_auf_raster`, `median_ms`, `urteil`), and the bar lines say `off the grid`; judged up to 200 BPM in 4/4, above that no verdict. By hand: the onset times of `oszilloskop` must be whole multiples of a 16th (60000 / bpm / 4 ms, 86.2 ms at 174 BPM) |
 | Does the sidechain pump? Do the hits land? A click? | `oszilloskop {kanal, sek}` | `pumptiefe_db` (one number for the window, `unknown` without a tempo), `pump_je_schlag` (the dip in dB of each beat and where in the beat its minimum sits), onsets, click suspects, the envelope line |
 | Does the bass sit under the kick, which of the two leads below 120 Hz? | `mischung {strom: [kick, bass], vergleich: true}` (exactly two channels) | `vergleich.differenz_db` per band, `fuehrt_unter_120_hz`, `zeile` |
 | Has anything changed lately, or does the set stand still? | `analyse_live` | `stillstand.still` (true after 8 bars without a pattern, sound or mixer change on the DJ streams and mixer, not on jam tracks), `zeile`, bars per stream |
@@ -74,9 +74,15 @@ time in a session.
 - **A stream scope reads before the fader.** `oszilloskop` and `pegel strom/<n>` of a Baukasten stream show what the stream
   puts out, hot, whatever its fader says: a graph sat at -0.2 dBFS there while its channel was set far lower. Neither tells you
   what the master hears. Read `spur/<k>` or `master` as well, and never judge the level of the mix from the stream.
-- **Check a percussion part against the grid before it goes on the mix.** A hat whose onsets came 100 and 160 ms apart in turn
-  had a cycle of 260 ms, which is 3.015 beats at 174 BPM: it never locked to the grid and the human heard "the new element
-  feels off the beat". Read the onsets with `oszilloskop` first; every gap a multiple of the 16th, or the part waits.
+- **Check a percussion part against the grid before it goes on the mix, below 150 BPM.** Ask `mischung {strom: ["erz/<n>"]}`
+  for the grid verdict (`raster`); it says `off the grid` per bar when fewer than 70 % of the onsets lie within 12 ms of the
+  best of three grids. Above 150 BPM in 4/4 the 16th is shorter than the onset detector pause (100 ms): a straight 16th hat at
+  174 BPM reads as steps of 100 and 160 ms (a 260 ms cycle, 3.016 16ths) that drift against the grid whatever the player did,
+  so the verdict gives no answer there; judge such a part by ear and by its pattern. Below that, the part waits until it is on
+  the grid. A part that is off the beat has three causes, in the order to check: a delay or echo that is not tied to the tempo (a graph on a
+  stream gets the studio tempo and beat from a core built after 2026-12-04, so a `takt` delay follows the clock; an older core ran
+  it at 128 BPM, and a fixed `zeit` never follows),
+  a free pulse (an LFO or pulse in Hz, `djk-live` `references/studio-gotchas.md`), onsets off the grid (the verdict above).
 - **When a lead will not stand out, look at what sits in its band before you touch the lead.** `mischung {strom: [...]}`
   gives `scharf_db` per stream (its 2 to 6 kHz presence against the genre curve). A lead reading below target while another
   part reads far over it is not too quiet: the other part stands in its band (a metal hat at +13 dB in one session). Cut

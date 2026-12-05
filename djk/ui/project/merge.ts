@@ -3,6 +3,7 @@
 import { fuehreListeAus } from './commands.ts';
 import { gruppenKette, routingRegler } from './render.ts';
 import { nachkommen } from './routing_rules.ts';
+import { stempelKarte } from './tempo_rechnung.ts';
 import { brauchtFreeze, istWirt } from './freeze.ts';
 import {
   MAX_SPUREN, istSendZiel, SAMPLERATE, herkunft, kanonisch, spurSicht, sucheSpur, type Gruppe, type Herkunft, type Projekt, type Spur,
@@ -49,6 +50,7 @@ export function mergeSicht(p: Projekt, ids: string[], unter?: string): string {
   return kanonisch({
     ...(zwischen.length ? { zwischen } : {}),
     tempo: p.tempo_bpm,
+    ...stempelKarte(p),                                  // D5: a map set after the plan makes the stamp stale (absent without a map)
     spuren: ids.map((id) => {
       const s = sucheSpur(p, id);
       if (!s) return null;
@@ -62,6 +64,7 @@ export function mergeSicht(p: Projekt, ids: string[], unter?: string): string {
 // slice 3: the sends of a track sorted by return id, so that two lists compare by content
 export const sendsSortiert = (s: Spur): { id: string; db: number }[] => [...(s.sends ?? [])].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
+// one tempo: unreachable under a map (the callers refuse first, D5)
 export function liegtAusserhalb(s: Spur, von: number, bis: number, tempo: number): boolean {
   if (s.clips.some((c) => c.start_beat < von - EPS || c.start_beat + c.laenge_beats > bis + EPS)) return true;
   if (!s.freeze) return false;

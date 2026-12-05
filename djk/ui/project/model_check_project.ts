@@ -4,6 +4,7 @@ import { bkInsertAuffuellen, pruefeBkListe } from './modular.ts';
 import { ersterUngueltigerSchluessel } from './routing_verdict.ts';
 import { insertSpaeterAuffuellen } from './insert_spaeter.ts';
 import { markerFehler } from './marker.ts';
+import { tempoKarteFehler } from './tempo_map_model.ts';
 import { kommentareFehler } from './kommentar.ts';
 import { metaFehler } from './abgabe_meta.ts';
 import { pruefeMaschinen } from './model_check_machine.ts';
@@ -545,7 +546,7 @@ function pruefeAlles(x: unknown): void {
   const pflicht = ['format', 'name', 'rev', 'wiedergabe_rev', 'tempo_bpm', 'taktart', 'loop', 'metronom', 'spuren', ...(neu2 ? ['gruppen', 'master'] : [])];
   // returns, baukasten in /1: unknown field
   const nur2 = ['returns', 'baukasten', 'aufnahme', 'live', 'werkbank', 'tracker', 'tonart',
-    'harmonie', 'abgabe_meta', 'marker', 'kommentare', 'szenen', 'plaetze', 'session',
+    'harmonie', 'abgabe_meta', 'marker', 'tempo_karte', 'kommentare', 'szenen', 'plaetze', 'session',
     'modulatoren'];
   const o = felder(x, 'projekt', pflicht, ['naechste_id', 'naechste_noten_id', ...(neu2 ? nur2 : [])]);
   if ('szenen' in o) pruefeSzenen(o.szenen);
@@ -563,6 +564,10 @@ function pruefeAlles(x: unknown): void {
     const f = markerFehler(o.marker, MAX_BEAT);
     if (f) throw new Fehl(f);
     if (o.live === true) werfe('marker', 'unknown field (the live container has no markers)');
+  }
+  if ('tempo_karte' in o) {
+    const f = tempoKarteFehler(o.tempo_karte, MAX_BEAT); if (f) throw new Fehl(f);
+    if (o.live === true) werfe('tempo_karte', 'unknown field (the live container has no tempo map)');
   }
   if ('kommentare' in o) {
     const f = kommentareFehler(o.kommentare, MAX_BEAT);

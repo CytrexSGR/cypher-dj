@@ -1,7 +1,7 @@
 // PRODUCTION V1: reine Teile des Transports (transport.js)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { kernText, kopfStand, ARR_ALTER_MS, limiterAn } from '../public/production/transport.js';
+import { kernText, kopfStand, ARR_ALTER_MS, limiterAn, kartenName, arrMitKarte } from '../public/production/transport.js';
 
 test('V1 Transport: Kern-Anzeige liest das Feld nr aus /zustand/arr (Spec 3.1), nicht rev', () => {
   assert.equal(kernText({ nr: 7, status: 2 }), 'core rev 7 · playing');
@@ -51,4 +51,12 @@ test('Klick im Lauf: springt nur bei laufendem oder startendem Transport und bek
   assert.equal(springtImLauf({ status: 0 }, false), false, 'gestoppt: nur Startmarker setzen');
   assert.equal(springtImLauf({ status: 2 }, true), false, 'Zustand unbekannt: nie blind starten');
   assert.equal(springtImLauf(null, false), false);
+});
+
+test('review fix (tempo map task 18): the map state of the core reaches st.arr and survives the next /zustand/arr', () => {
+  assert.deepEqual([0, 1, 2, 3, 9].map(kartenName), [null, 'aktiv', 'uebersteuert', 'aus', null]);
+  const f = { nr: 1, status: 2 };
+  assert.equal(arrMitKarte(f, undefined), f, 'not reported yet: the report as it is');
+  assert.deepEqual(arrMitKarte(f, 'uebersteuert'), { nr: 1, status: 2, tempo_karte: 'uebersteuert' });
+  assert.equal(arrMitKarte(f, null).tempo_karte, null);
 });

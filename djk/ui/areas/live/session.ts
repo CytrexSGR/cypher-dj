@@ -26,6 +26,7 @@ import type http from 'node:http';
 import path from 'node:path';
 import type { BereichKontext, Route } from '../../http/router.ts';
 import { json } from '../../http/transport.ts';
+import { grundText } from '../../http/reasons.ts';
 import { alsAntwort, leseKoerper, type ProjZugang } from '../proj/area.ts';
 import { SESSION_LABEL } from '../../project/commands_session.ts';
 import { LOOPDECK_LABEL } from '../../project/commands_loopdeck.ts';
@@ -155,12 +156,13 @@ export class SessionBereich {
       if (bpm !== undefined && this.o.ladenGesperrt?.()) throw new LoopFehler(409, 'beschaeftigt', TEXTE.beschaeftigt);
       const ab = this.ld.zielBeat(sessionRaster(p));
       const r = await this.ld.zeileStarten(this.ld.spalten(p).map((x) => x.spur), zeile, ab, quelle);
-      let tempo: { tempo?: number; tempo_abgelehnt?: string } | null = null;
+      let tempo: { tempo?: number; tempo_abgelehnt?: string; tempo_text?: string } | null = null;
       if (bpm !== undefined) {
         const ziel = Math.round(bpm * 100) / 100;
         const id = this.ctx.sende('/k/tempo/rampe', { quelle, ab_beat: ab, ziel_bpm: ziel, dauer_beats: 1 });
         const q = await this.ctx.warteQuittung(id, ab);
-        tempo = q === null ? { tempo_abgelehnt: 'kein_kern' } : { tempo: bpm, ...(q.status === 6 ? { tempo_abgelehnt: q.grund } : {}) };
+        const karte = q?.status === 6 && q.grund === 'tempo_karte' ? { tempo_text: grundText('tempo_karte') } : {};   // tempo map task 18: say what to do
+        tempo = q === null ? { tempo_abgelehnt: 'kein_kern' } : { tempo: bpm, ...(q.status === 6 ? { tempo_abgelehnt: q.grund, ...karte } : {}) };
       }
       return { code: 200, j: { ok: true, ab_beat: ab, gestartet: r.gestartet, gestoppt: r.gestoppt, gehalten: r.gehalten,
         ...(r.laedt.length ? { laedt: r.laedt } : {}), ...(r.abgelehnt.length ? { abgelehnt: r.abgelehnt } : {}), ...(tempo ?? {}) } };

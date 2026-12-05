@@ -103,7 +103,7 @@ test('table: the graphen entry (hand_live.ts) tells the agent about knoepfe', as
   const { WERKZEUGE_LIVE } = await import('../hand_live.ts');
   const g = WERKZEUGE_LIVE.find((w) => w.name === 'graphen');
   assert.match(g.description, /knoepfe/); assert.match(g.inputSchema.properties.name.description, /knoepfe/);
-  assert.match(g.description, /eingebaut/); assert.match(g.description, /tempo_gebunden/); assert.match(g.description, /set its mix knob to 0 \(regler <channel>\/bk\/<nr> 0\)/);
+  assert.match(g.description, /eingebaut/); assert.match(g.description, /tempo_gebunden/); assert.match(g.description, /set its mix knob to 0 \(regler <channel>\/bk\/<nr> 0\)/); assert.match(g.description, /art lfo, sh or chaos/); assert.match(g.description, /tempo \/ 60 times n/); assert.match(g.description, /tonhoehe \{folgt_noten: false/);
   assert.equal(g.aktion, undefined);
 });
 
@@ -117,4 +117,7 @@ test('eingebaut and leise_vorgaben of the panel answer land in the graph entry; 
   assert.equal('leise_vorgaben' in nur.j.graphen[0], false);
   const leer = knoepfeForm(eintrag(GRAPHEN), { code: 200, j: PANEL });
   assert.equal('eingebaut' in leer.j.graphen[0], false); assert.equal('leise_vorgaben' in leer.j.graphen[0], false);
+  const tonhoehe = { folgt_noten: false, knopf: { nr: 5, name: 'Key follow', vorgabe: 0 } };
+  assert.deepEqual(knoepfeForm(eintrag(GRAPHEN), { code: 200, j: { ...PANEL, tonhoehe } }).j.graphen[0].tonhoehe, tonhoehe);
+  assert.equal('tonhoehe' in leer.j.graphen[0], false);
 });

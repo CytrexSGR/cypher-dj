@@ -54,12 +54,18 @@ function rueckPfad(a, c, boxen, x1, y1, x2, y2, versatz, nr = 0, von = 1) {
   const aussen = hoch ? nr : von - 1 - nr, yd = hoch ? oben - 16 * aussen : unten + 16 * aussen;
   const g = 24 + 6 * aussen, xa = x1 + g, xb = x2 - g;
   const ym1 = (y1 + yd) / 2, ym2 = (yd + y2) / 2;
-  return { d: `M${x1} ${y1} C${xa} ${y1} ${xa} ${ym1} ${xa} ${yd} L${xb} ${yd} C${xb} ${ym2} ${xb} ${y2} ${x2} ${y2}`, yd, lx: (xa + xb) / 2, ly: yd - 4 };
+  return { d: `M${x1} ${y1} C${xa} ${y1} ${xa} ${ym1} ${xa} ${yd} L${xb} ${yd} C${xb} ${ym2} ${xb} ${y2} ${x2} ${y2}`, yd, lx: (xa + xb) / 2, ly: yd - 4,
+    belegt: { hoch, yd, xa, xb, ya: y1, yb: y2 } };
 }
+
+const LABEL = 20;   // two lanes of one side keep this far apart: the dB label of a back edge sits above its lane (12 high)
+/** The legs and lanes a forward detour has to stay clear of: `belegt` is the list of `belegt` entries of the back edges drawn before. */
+const beinFrei = (x, yA, yd, hoch, belegt) => !belegt.some((r) => r.hoch === hoch && [[r.xa, r.ya], [r.xb, r.yb]].some(([rx, ry]) => Math.abs(rx - x) < 4
+  && Math.min(yA, yd) < Math.max(ry, r.yd) && Math.max(yA, yd) > Math.min(ry, r.yd)));
 
 /** Path of an edge from box a to box c. A forward edge that would run through a foreign box leaves its column, runs above or below every box between the two
  *  columns and comes back in the gap before the target. */
-function kantenPfad(a, c, boxen, versatz = 0, nr = 0, von = 1) {
+function kantenPfad(a, c, boxen, versatz = 0, nr = 0, von = 1, belegt = []) {
   const x1 = a.x + a.b, y1 = a.y + a.h / 2 + versatz, x2 = c.x, y2 = c.y + c.h / 2 + versatz;
   const dx = Math.max(40, Math.abs(x2 - x1) / 2);
   const gerade = `M${x1} ${y1} C${x1 + dx} ${y1} ${x2 - dx} ${y2} ${x2} ${y2}`;
@@ -74,9 +80,25 @@ function kantenPfad(a, c, boxen, versatz = 0, nr = 0, von = 1) {
     kreuzt = trifft(x, y);
   }
   if (!kreuzt) return { d: gerade };
-  const oben = Math.min(...fremd.map((b) => b.y)) - 14, unten = Math.max(...fremd.map((b) => b.y + b.h)) + 14;
-  const yd = Math.abs(oben - (y1 + y2) / 2) <= Math.abs(unten - (y1 + y2) / 2) ? oben : unten;
-  const g = 30, xa = x1 + g, xb = x2 - g, ym1 = (y1 + yd) / 2, ym2 = (yd + y2) / 2;
+  // the detour: a lane above or below every box between the two columns. The back edges are drawn first (`belegt`): the lane keeps LABEL off every lane of a
+  // back edge on its side that runs over the same columns (it takes the other side when that one is free, else it goes outside of them), and the legs
+  // step off a leg of a back edge that stands in their way. Without back edges: the lane 14 off the boxes and the legs 30 off the columns, as before.
+  const oben = Math.min(...fremd.map((b) => b.y)) - 14, unten = Math.max(...fremd.map((b) => b.y + b.h)) + 14, mitte = (y1 + y2) / 2;
+  const xmin = x1 + 24, xmax = x2 - 24;   // the part of the lane the detour needs: between its legs
+  const nah = (hoch, yd) => belegt.some((r) => r.hoch === hoch && Math.abs(r.yd - yd) < LABEL && Math.min(r.xa, r.xb) < xmax && Math.max(r.xa, r.xb) > xmin);
+  const seiten = (Math.abs(oben - mitte) <= Math.abs(unten - mitte) ? [true, false] : [false, true]).map((hoch) => ({ hoch, yd: hoch ? oben : unten }));
+  let wahl = seiten.find((sd) => !nah(sd.hoch, sd.yd));
+  if (!wahl) {
+    wahl = { ...seiten[0] };
+    for (let i = 0; i < belegt.length + 1 && nah(wahl.hoch, wahl.yd); i++) {
+      const aussen = belegt.filter((r) => r.hoch === wahl.hoch).map((r) => r.yd);
+      wahl.yd = wahl.hoch ? Math.min(wahl.yd, ...aussen) - LABEL : Math.max(wahl.yd, ...aussen) + LABEL;
+    }
+  }
+  const { hoch, yd } = wahl;
+  let g = 30;
+  while (g < 60 && !(beinFrei(x1 + g, y1, yd, hoch, belegt) && beinFrei(x2 - g, y2, yd, hoch, belegt))) g += 6;
+  const xa = x1 + g, xb = x2 - g, ym1 = (y1 + yd) / 2, ym2 = (yd + y2) / 2;
   return { d: `M${x1} ${y1} C${xa} ${y1} ${xa} ${ym1} ${xa} ${yd} L${xb} ${yd} C${xb} ${ym2} ${xb} ${y2} ${x2} ${y2}`, yd };
 }
 
@@ -99,14 +121,26 @@ export function svgText(antwort, platzNamen = {}) {
   // two edges between the same nodes (different ports; the answer carries no ports) are drawn side by side: a small vertical offset per parallel edge
   const parallel = new Map(), gezeichnet = new Map();
   for (const e of kanten) parallel.set(`${e.von}\n${e.nach}`, (parallel.get(`${e.von}\n${e.nach}`) ?? 0) + 1);
-  for (const e of kanten) {
+  // the back edges are laid first, the forward detours after them: a detour keeps clear of the lanes and legs that are taken (W28 U3); the drawing order stays
+  const posten = kanten.map((e) => {
     const a = boxen.get(e.von), c = boxen.get(e.nach);
     const schl = `${e.von}\n${e.nach}`, nr = gezeichnet.get(schl) ?? 0, von = parallel.get(schl);
     gezeichnet.set(schl, nr + 1);
-    const versatz = von > 1 ? (nr - (von - 1) / 2) * 6 : 0;
+    return { a, c, nr, von, versatz: von > 1 ? (nr - (von - 1) / 2) * 6 : 0, rueck: c.x <= a.x + a.b };
+  });
+  const pfade = new Array(posten.length), belegt = [];
+  for (const rueck of [true, false]) {
+    posten.forEach((p, i) => {
+      if (p.rueck !== rueck) return;
+      pfade[i] = kantenPfad(p.a, p.c, l.knoten, p.versatz, p.nr, p.von, belegt);
+      if (pfade[i].belegt) belegt.push(pfade[i].belegt);
+    });
+  }
+  for (const [i, e] of kanten.entries()) {
+    const { a, c } = posten[i];
     const x1 = a.x + a.b, y1 = a.y + a.h / 2, x2 = c.x, y2 = c.y + c.h / 2;
     const art = ['send', 'noten'].includes(e.art) ? e.art : 'signal';
-    const pfad = kantenPfad(a, c, l.knoten, versatz, nr, von);
+    const pfad = pfade[i];
     if (pfad.yd !== undefined) { yMin = Math.min(yMin, pfad.yd); yMax = Math.max(yMax, pfad.yd); }
     teile.push(`<path class="g-kante g-${art}" d="${pfad.d}" marker-end="url(#g-pfeil)"/>`);
     if (art === 'send' && Number.isFinite(e.wert)) {

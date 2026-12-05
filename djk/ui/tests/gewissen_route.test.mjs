@@ -107,10 +107,12 @@ test('W3a: the stream write says in its LAST hint that another stream is overdue
   assert.deepEqual((await s.schreib(1, 's("bd*4")')).hinweise, [], 'nothing is overdue yet');
   s.bar(90);   // 2: 89 x 1.0 x 1.5 = 133; 3: 89 x 1.5 x 1.5 = 200 (the figure, the default role of stream 3); 1: 85 x 0.4 x 1.5 = 51
   const h = (await s.schreib(1, 's("bd*8")')).hinweise;
-  assert.equal(h.length, 1, JSON.stringify(h));
-  assert.match(h[0], /^stream 3 \(figur\) has played the same material for 89 bars \(200\): its turn before a new colour; /);
-  assert.deepEqual((await s.schreib(3, 'note("c4*8")')).hinweise.filter((x) => /^stream 3 /.test(x)), [], 'the stream that is written is not named');
-  assert.deepEqual((await s.schreib(2, 'note("c3 e3")')).hinweise, [], 'stream 3 was just changed: nothing overdue is left');
+  // wave 28 S1: the write also replaces the kick that played for 85 bars, so its hint comes first and the counter's hint stays the LAST one
+  assert.equal(h.length, 2, JSON.stringify(h));
+  assert.match(h[0], /^stream 1 played this material for 85 bars: the write replaces it at the next bar/);
+  assert.match(h[1], /^stream 3 \(figur\) has played the same material for 89 bars \(200\): its turn before a new colour; /);
+  assert.deepEqual((await s.schreib(3, 'note("c4*8")')).hinweise.filter((x) => /^stream 3 \(/.test(x)), [], 'the stream that is written is not named');
+  assert.deepEqual((await s.schreib(2, 'note("c3 e3")')).hinweise.filter((x) => /^stream 3 \(/.test(x)), [], 'stream 3 was just changed: nothing overdue is left');
   assert.deepEqual((await s.schreib(1, 'silence')).hinweise, [], 'a silence write gets no hint');
 });
 
@@ -124,4 +126,20 @@ test('W3a: after the hint of wave 25, never before it', T, async (t) => {
   assert.equal(h.length, 2, JSON.stringify(h));
   assert.match(h[0], /^stream 6 has no instrument: nothing will sound/);
   assert.match(h[1], /^stream 2 \(bass\) has played the same material/);
+});
+
+// W28 U1: the page's menu on the stream strips is the human's hand. Its POSTs carry no agent header, so the stop of the agent (Stop Cypher) that holds
+// every agent write does not touch them; the same body with the agent header is refused.
+test('W28 U1: the human words of the page menu are accepted while the agent is stopped, the agent\'s own are not', T, async (t) => {
+  const s = await live(t, 'gw6', 36);
+  s.bar(1);
+  await s.schreib(2, 'note("c2 c2")');
+  s.bar(41);
+  s.o.handBremse = true;   // what Stop Cypher sets: agent writes answer 409 ki_gestoppt
+  for (const d of [{ aktion: 'gelobt' }, { aktion: 'zu_viel', strom: 2 }, { aktion: 'rolle', strom: 2, rolle: 'lead' }]) {
+    const r = await s.post('/gewissen', d);   // the page: no x-djk-quelle
+    assert.equal(r.code, 200, JSON.stringify([d, r]));
+  }
+  const agent = await s.post('/gewissen', { aktion: 'gelobt' }, { 'x-djk-quelle': 'cypher' });
+  assert.deepEqual([agent.code, agent.j.fehler], [409, 'ki_gestoppt']);
 });

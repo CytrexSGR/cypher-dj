@@ -27,6 +27,7 @@ import {
   BefehlFehler, ab, laneRuhewerte, hatLaneRuhewerte, laneHinweise, GRUPPE_LEICHT, MIXER, PRO_BEFEHL, mergeTabellen, type ReglerAenderung, type StiftAenderung,
   type BefehlErgebnis, type LaneHinweis, type Befehl, type Args, type Kontext,
 } from './commands_helpers.ts';
+import { tempoImClip, tempoHinweise, tempoStand, type TempoHinweis } from './tempo_check.ts';
 import { SPUR } from './commands_track.ts';
 import { CLIP } from './commands_clip.ts';
 import { GRUPPE } from './commands_group.ts';
@@ -56,16 +57,18 @@ export const BEFEHL_NAMEN: readonly string[] = Object.keys(PRO_BEFEHL);
 // Ein eingefrorener Wirt-Spur-Klang gilt nur zu genau den Noten, dem Gerät und dem Tempo, mit denen er entstanden ist
 // (Spec 3.3: Noten oder Gerät; Tempo ergänzt, weil das Audio in Sekunden fest ist und die Noten in Beats wandern).
 // `Vorher` hält nur, was dafür nötig ist: Tempo und die Klang-Sicht der eingefrorenen Spuren. Ohne Freeze im Projekt kostet das nichts.
-interface Vorher { tempo: number; sichten: Map<string, string> }
+interface Vorher { tempo: number; karte: string; sichten: Map<string, string> }
 function merkeFreezes(p: Projekt): Vorher | null {
   const frozen = p.spuren.filter((s) => s.freeze);
-  return frozen.length === 0 ? null : { tempo: p.tempo_bpm, sichten: new Map(frozen.map((s) => [s.id, kanonisch(spurSicht(s, false))])) };
+  if (frozen.length === 0) return null;
+  return { tempo: p.tempo_bpm, karte: kanonisch(p.tempo_karte ?? null), sichten: new Map(frozen.map((s) => [s.id, kanonisch(spurSicht(s, false))])) };
 }
 function verwerfeFreezes(vorher: Vorher, neu: Projekt): void {
   for (const s of neu.spuren) {
     if (!s.freeze) continue;
     const alt = vorher.sichten.get(s.id);
-    if (alt === undefined || vorher.tempo !== neu.tempo_bpm || alt !== kanonisch(spurSicht(s, false))) s.freeze = null;
+    const tempoGleich = vorher.tempo === neu.tempo_bpm && vorher.karte === kanonisch(neu.tempo_karte ?? null);   // the base tempo and the map (D3)
+    if (alt === undefined || !tempoGleich || alt !== kanonisch(spurSicht(s, false))) s.freeze = null;
   }
 }
 
@@ -392,13 +395,13 @@ function fuehreLeichtAus(projekt: Projekt, befehle: unknown[]): BefehlErgebnis {
     else { in_(entwurf.spuren); in_(entwurf.gruppen); in_(entwurf.returns); }
     kopiert.add(key);
   };
-  const hinweise: LaneHinweis[] = [];
+  const hinweise: (LaneHinweis | TempoHinweis)[] = [];
   // production plan task 9: spur/<slot>/bk/<k> -> value, the last write of a knob wins; this is the only producer of such a row
   const bkZeilen = new Map<string, number>();
   // Kraken patch field: the pins to send, the last write of a position wins (a Map keeps the first insertion order, the value is overwritten)
   const stifte = new Map<string, StiftAenderung>();
   befehle.forEach((b, i) => {
-    const vorher = hatLaneRuhewerte(entwurf) ? laneRuhewerte(entwurf) : null;
+    const vorher = hatLaneRuhewerte(entwurf) ? laneRuhewerte(entwurf) : null, tempoVorher = tempoStand(entwurf);
     try {
       const a = b as Args;
       if ((a.befehl === 'rack_makro' || a.befehl === 'makro_variation_laden') && typeof a.strang_id === 'string') kopiereRack(a.strang_id);
@@ -440,7 +443,7 @@ function fuehreLeichtAus(projekt: Projekt, befehle: unknown[]): BefehlErgebnis {
         bkZeilen.set(`spur/${bkSlot(entwurf, a.spur_id)}/bk/${Number(a.param.slice(1))}`, a.wert);
       }
     } catch (e) { if (e instanceof BefehlFehler) e.index = i; throw e; }
-    hinweise.push(...laneHinweise(vorher, entwurf, i));
+    hinweise.push(...laneHinweise(vorher, entwurf, i), ...tempoHinweise(tempoVorher, entwurf, i));
   });
   return { projekt: entwurf, vor: leichterUnterschied(projekt, entwurf), zurueck: leichterUnterschied(entwurf, projekt),
     betrifft_wiedergabe: false, regler_aenderungen: [...reglerAenderungen(projekt, entwurf), ...[...bkZeilen].map(([pfad, wert]) => ({ pfad, wert }))],
@@ -469,9 +472,15 @@ function notenEntwurf(projekt: Projekt, befehle: unknown[]): Projekt | null {
 
 type TransientenQuelle = (sha256: string) => number[] | null;
 // The checks every command list ends with (model validity, the core's limits after unrolling loops, warp markers); also the end of a recording.
-export function pruefeGrenzen(entwurf: Projekt, o: { transienten?: TransientenQuelle; geraetFx?: GeraetFxFn } = {}): void {
+export function pruefeGrenzen(entwurf: Projekt, o: { transienten?: TransientenQuelle; geraetFx?: GeraetFxFn; vorher?: Projekt } = {}): void {
   const fehler = pruefeFehler(entwurf);
   if (fehler !== null) ab('projekt_ungueltig', fehler);
+  const imClip = tempoImClip(entwurf);   // D6: an unwarped clip never overlaps a ramp
+  if (imClip) {
+    const kartenFehler = o.vorher !== undefined && JSON.stringify(o.vorher.tempo_karte) !== JSON.stringify(entwurf.tempo_karte);
+    ab('tempo_im_clip', kartenFehler ? `${imClip.clip_id} is not warped and would sit on the tempo change at beat ${imClip.beat}; warp the clip first`
+      : `${imClip.clip_id} would cross the tempo change at beat ${imClip.beat}; warp it first or keep it inside one tempo`);
+  }
   const g = zaehleAusgerollt(entwurf);                                         // Spec 6.17: die Grenzen gelten nach dem Ausrollen
   // Spec 6.34: englisch (der Text kam bisher deutsch an die Seite, die bei zu_gross den Text der Antwort zeigt)
   if (g.clips > MAX_CLIPS || g.noten > MAX_NOTEN) {
@@ -546,16 +555,16 @@ export function fuehreListeAus(projekt: Projekt, befehle: unknown[],
     ...(o.musterMeldung ? { musterMeldung: o.musterMeldung } : {}), ...(o.clipMeldung ? { clipMeldung: o.clipMeldung } : {}),
     ...(o.steckfeldVon ? { steckfeldVon: o.steckfeldVon } : {}), ...(o.graphKnoten ? { graphKnoten: o.graphKnoten } : {}),
     ...(o.ordner ? { ordner: o.ordner } : {}) };
-  const hinweise: LaneHinweis[] = [];
+  const hinweise: (LaneHinweis | TempoHinweis)[] = [];
   ctx.maschinenZeilen = new Map();                         // groove machines: the rows the list touches are checked once, against the final draft
   befehle.forEach((b, i) => {
     ctx.befehlIndex = i;
-    const vorher = hatLaneRuhewerte(entwurf) ? laneRuhewerte(entwurf) : null;
+    const vorher = hatLaneRuhewerte(entwurf) ? laneRuhewerte(entwurf) : null, tempoVorher = tempoStand(entwurf);
     try { wendeAn(entwurf, b, ctx); } catch (e) { if (e instanceof BefehlFehler) e.index = i; throw e; }
-    hinweise.push(...laneHinweise(vorher, entwurf, i));
+    hinweise.push(...laneHinweise(vorher, entwurf, i), ...tempoHinweise(tempoVorher, entwurf, i));
   });
   pruefeMaschinenZeilen(entwurf, ctx);
-  pruefeGrenzen(entwurf, o);
+  pruefeGrenzen(entwurf, { ...o, vorher: projekt });
   // a role lane of the effect commands would replace a lane the track holds (the playback lets the role lane win): refuse what the list newly creates
   const kollision = fxKollisionen(entwurf, o.geraetFx);
   if (kollision.size > 0) {

@@ -26,7 +26,7 @@ export function aktuell(this: ProjSitzung, ansicht: 'voll' | 'noten_zahl' | 'rev
   const gelt = geltendeAblehnung(this.ladeAblehnung, o.slug, o.projekt.wiedergabe_rev, a?.nr);
   const nicht = gelt ? { nicht_geladen: ladeAblehnungFelder(gelt) } : {};   // E5
   const kern = { rev_geladen: a ? a.nr : null, status: a ? a.status : null, ...limiter, ...(this.lage.insHost ? { ins_host: this.lage.insHost } : {}),
-    ...nicht };
+    ...nicht, ...(a?.tempo_karte ? { tempo_karte: a.tempo_karte } : {}) };   // tempo map task 18: only while the playback has a map
   // the page (full view) learns the overridden fields from here after a reload (D8); only present when something is overridden
   const ueber = ansicht === 'voll' ? this.uebersteuertListe(o.projekt) : [];
   const mods = ansicht === 'noten_zahl' ? modulatorenLage(o.projekt, this.lage) : undefined;   // proj_lage lists the modulators in readable form (strand 6)

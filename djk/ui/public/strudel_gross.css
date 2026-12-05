@@ -8,7 +8,7 @@
 
 #deck-c.deckflaeche.gross {
   position: fixed; top: var(--sg-oben, 72px); left: var(--sg-rand, 8px); right: var(--sg-rand, 8px); bottom: 0; z-index: 24;
-  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
   background: var(--panel); border-radius: 8px 8px 0 0; box-shadow: 0 0 0 1px var(--line), 0 8px 40px rgba(0, 0, 0, .6);
 }
 #deck-c.deckflaeche.gross > .kanalband { display: none; }
@@ -47,7 +47,7 @@
 /* Body: editor on top, strip below. */
 #deck-c.deckflaeche.gross .instanz-koerper { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-height: 0; }
 #deck-c.deckflaeche.gross .instanz-editor {
-  display: grid; grid-template-columns: repeat(5, auto) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  display: grid; grid-template-columns: repeat(5, auto) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto auto auto;
   align-items: center; gap: 4px 6px; flex: 1 1 auto; min-height: 0;
 }
 #deck-c.deckflaeche.gross .musterzeile { display: contents; position: static; }
@@ -92,7 +92,7 @@
 /* Task 7: kit chips and saved patterns, a compact block under the action row (the editor keeps its height: both lists scroll in a few lines). */
 .sg-hilfe { display: none; }
 #deck-c.deckflaeche.gross .instanz-editor > .sg-hilfe {
-  display: flex; flex-direction: column; gap: 4px; grid-row: 5; grid-column: 1 / -1; min-width: 0; align-self: start;
+  display: flex; flex-direction: column; gap: 4px; grid-row: 6; grid-column: 1 / -1; min-width: 0; align-self: start;
 }
 /* Fixed heights, and an empty list keeps its room: the action rows and the strips of all columns sit on one line whatever a column lists. */
 #deck-c.deckflaeche.gross .sg-chips, #deck-c.deckflaeche.gross .sg-gespeichert { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px; overflow-y: auto; }
@@ -104,7 +104,7 @@
 
 /* Task 11: the event strip under the help block (one bar: a row per sound or pitch, a playhead). */
 .sg-streifen { display: none; }
-#deck-c.deckflaeche.gross .instanz-editor > .sg-streifen { display: block; position: relative; height: var(--sg-hoehe, 64px); overflow: hidden; grid-row: 6; grid-column: 1 / -1; min-width: 0; }
+#deck-c.deckflaeche.gross .instanz-editor > .sg-streifen { display: block; position: relative; height: var(--sg-hoehe, 64px); overflow: hidden; grid-row: 7; grid-column: 1 / -1; min-width: 0; }
 #deck-c.deckflaeche.gross .instanz-editor > .sg-streifen[hidden] { display: none; }
 #deck-c.deckflaeche.gross .sg-bild { display: block; width: 100%; height: 100%; background: color-mix(in srgb, var(--farbe) 6%, transparent); border-radius: 3px; }
 #deck-c.deckflaeche.gross .sg-box { fill: var(--farbe); }
@@ -123,3 +123,49 @@
 #deck-c .sg-alle[hidden] { display: none; }
 #deck-c.deckflaeche.gross .sg-alle { font-size: 12px; font-weight: 700; padding: 2px 10px; }
 #deck-c.deckflaeche.gross .sg-alle:disabled { opacity: .45; cursor: default; }
+
+/* Wave 28 U1: the counter per voice. A small mark in the head of a stream row (small and large view); it appears only when the counter has something to say.
+   The colours are the existing tokens: --warn for the warning steps, --kill for the strongest, --dim for the human's pause. */
+.sg-gewissen { font-size: 10px; font-weight: 800; letter-spacing: .06em; line-height: 1.5; padding: 0 7px; border-radius: 9px; white-space: nowrap; cursor: pointer;
+  background: transparent; color: var(--dim); border: 1px solid var(--line); }
+.sg-gewissen[hidden] { display: none; }
+.sg-gewissen[data-urteil="faellig"] { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.sg-gewissen[data-urteil="ruhen"] { color: var(--warn); border-color: var(--warn); background: color-mix(in srgb, var(--warn) 20%, transparent); }
+.sg-gewissen[data-urteil="ueberfaellig"] { color: var(--bg); border-color: var(--kill); background: var(--kill); }
+.sg-gewissen[data-urteil="gelassen"] { color: var(--dim); border-style: dashed; }
+
+/* Wave 28 U2: the step map under the columns of the large view (its own grid row; a column keeps its size and scrolls, the panel is capped). */
+.sg-karte { display: none; }
+#deck-c.deckflaeche.gross > .sg-karte {
+  display: flex; flex-direction: column; gap: 4px; grid-row: 3; min-width: 0; padding: 6px 10px 8px; border-top: 1px solid var(--line);
+  max-height: clamp(96px, 26vh, 240px);
+}
+#deck-c.deckflaeche.gross > .sg-karte[hidden] { display: none; }
+.sg-karte-knopf[hidden] { display: none; }
+#deck-c .sg-karte-knopf { font-size: 15px; line-height: 1; padding: 0 9px; }   /* an icon, as the enlarge button: a wider chip wraps the top bar at 1280 px */
+.sg-karte-knopf[aria-pressed="true"] { color: var(--c); border-color: var(--c); }
+.sk-kopf { display: flex; align-items: baseline; gap: 12px; font-size: 11px; min-width: 0; flex: none; }
+.sk-titel { font-weight: 800; letter-spacing: .1em; color: var(--dim); }
+.sk-takt { color: var(--dim); font-variant-numeric: tabular-nums; }
+.sk-befund { color: var(--warn); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-reihen { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; }
+.sk-reihe { display: grid; grid-template-columns: minmax(130px, 220px) minmax(0, 1fr) 28px; align-items: center; gap: 8px; font-size: 11px; flex: none; }
+.sk-name { display: flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sk-name small { color: var(--dim); font-size: 10px; }
+.sk-punkt { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--farbe); }
+.sk-strom { color: var(--dim); }
+.sk-name b { flex: none; font-size: 9px; font-weight: 800; letter-spacing: .06em; padding: 0 4px; border-radius: 3px; border: 1px solid var(--line); color: var(--dim); }
+.sk-name b.sk-loch { color: var(--warn); border-color: var(--warn); }
+.sk-zellen { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 1px; }
+.sk-zelle { display: block; height: 12px; border-radius: 2px; background: color-mix(in srgb, var(--dim) 14%, transparent); }
+.sk-zelle.sk-beat { margin-left: 3px; }
+.sk-zelle:first-child { margin-left: 0; }
+.sk-zelle[data-an] { background: var(--farbe); }
+.sk-reihe[data-tief] .sk-zelle[data-an] { box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .35); }
+.sk-zelle[data-klash] { background: var(--kill); box-shadow: 0 0 0 1px var(--kill); }
+.sk-zelle[data-dicht] { box-shadow: 0 0 0 1px var(--warn); }
+.sk-reihe[data-loch] .sk-zellen { outline: 1px solid var(--warn); outline-offset: 1px; border-radius: 2px; }
+.sk-zahl { text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
+.sk-summe { color: var(--dim); }
+.sk-zahlzelle { background: none; font-size: 9px; line-height: 12px; text-align: center; color: var(--dim); font-variant-numeric: tabular-nums; }
+.sk-leer { font-size: 11px; color: var(--dim); }

@@ -148,6 +148,8 @@ void Kern::einsortieren(const Befehl& c) {
       erz_->leeren();      // Plan 2026-09-27: Erzeuger-Ereignisse der alten Zeitachse ebenso
       if (Mitschnitt* mt = mitschnitt_aufnahme_.leeren()) mitschnitt_melden(mt, 1);  // MVP 2 Scheibe 2: laufender Mitschnitt = abgebrochen
       plan_.neu(c.bpm);
+      tempo_karte_.scharf = false;  // tempo map task 2: the entries of the old axis are gone with the plan; the next cycle arms again
+      tempo_karte_.zustand = 0;     // tempo map task 3: a new axis starts the map aktiv again (an override belonged to the old axis)
       sample_ = 0;
       generation_ = 0;
       arr_->launch_alles_aus(0, false);   // loop deck K6 (plan deviation 4): a jump to another set is a new arrangement; launcher voices fade over ARR_NAHT from the new axis, pending launches get 7 abbruch
@@ -261,6 +263,12 @@ void Kern::einsortieren(const Befehl& c) {
       // 1.8 T9 (AK26): a tempo ramp would move the beat grid under a take that is waiting or running (status 2, 3 and the closing phase of 3)
       if (aufnahme_.status() != 0) { quittung(c.id, c.quelle, 6, sample_, beat0, "tempo_rampe"); break; }
 #endif
+      if (tempo_karte_gilt(*arr_, tempo_karte_)) {   // tempo map task 3 (D7): the hand wins over the map, nobody else may ramp while it plays
+        if (std::strcmp(c.quelle, "andreas")) { quittung(c.id, c.quelle, 6, sample_, beat0, "tempo_karte"); break; }
+        tempo_karte_.zustand = 2;
+        tempo_karte_.scharf = false;
+        plan_.storno_quelle("projekt");
+      }
       if (arr_->abgriff_laeuft()) arr_->stopp(0, sample_, plan_.karte());   // 1.10 slice 7: a tap aborts on a ramp too (not part of the freeze mutation)
       if (arr_->export_laeuft()) arr_->stopp(0, sample_, plan_.karte());    // plan 1.11 T12: and an export run
 #ifndef CYPHERDJ_MUTATION_ARR_FREEZE_RAMPE_OHNE_ABBRUCH
@@ -276,6 +284,7 @@ void Kern::einsortieren(const Befehl& c) {
         case Einsortiert::karte_voll: quittung(c.id, c.quelle, 6, sample_, beat0, "karte_voll"); break;
       }
       break;
+    case Befehl::TEMPO_KARTE: tempo_karte_befehl(c, beat0); break;   // tempo map task 3 (D7)
     case Befehl::STORNO:
       if (plan_.storno(c.ziel_id, c.quelle)) {
         quittung(c.ziel_id, c.quelle, 8, sample_, beat0);
@@ -370,6 +379,7 @@ void Kern::zyklus(int n, int64_t mono_ns) {
   const int64_t n0 = sample_;
   for (MidiAus& m : midi_aus_) m.leer();  // Studio S5: MIDI dieses Zyklus
   zyklus_n0_ = n0;
+  tempo_karte_zyklus(plan_, *arr_, tempo_karte_, n0);  // tempo map task 2: arm the playback's tempo map before the plan reports starts
   plan_.faellige(n0, n, [&](const RampeEintrag& e, int32_t st, int64_t s, double b) { quittung(e.id, e.quelle, st, s, b); });
   const Karte& karte = plan_.karte();
   const double beat0 = karte.beat_at((double)n0);
@@ -393,6 +403,7 @@ void Kern::zyklus(int n, int64_t mono_ns) {
   warp_zustand(n0, n);   // 1.13 Slice 2: /zustand/warp (§5.13b)
   mod_zustand(n0, n);    // strand 6 task 1.5: /zustand/mod (§5.13)
   midi_zustand(n0, n);   // strand 7 task 3.3: /zustand/arr/midi (§5.13)
+  tempo_karte_melden(n0, n);   // tempo map task 3: /zustand/arr/tempo_karte (§5.13)
   zelle_zustand(n0, n);  // loop deck K6: /zustand/zelle (§5.13)
   ins_host_zustand(n0, n);   // plan 1.11 T5: /zustand/ins_host
   spur_zustand(n0, n);   // mehrkern slice 3.2 task 7: /zustand/spur_pool (§5.13)
@@ -496,6 +507,33 @@ void Kern::mitschnitt_nachreichen() {
   for (int i = 0; i < mitschnitt_wartend_; ++i)
     if (!ereignisse_->schiebe(mitschnitt_wartet_[i])) mitschnitt_wartet_[w++] = mitschnitt_wartet_[i];
   mitschnitt_wartend_ = w;
+}
+
+
+// Tempo map task 3 (D7, INTERFACES §4.11 /k/arr/tempo_karte): an 1 plays the playback's map again (armed from the current project beat by the next cycle), an 0 switches it off and
+// cancels the entries that have not started (a ramp that runs goes on). Without a map in the playback the command is acknowledged and nothing changes.
+void Kern::tempo_karte_befehl(const Befehl& c, double beat0) {
+  quittung(c.id, c.quelle, 1, sample_, beat0);
+  const ArrSnapshot* snap = arr_->snapshot();
+  const int ziel = c.an ? 1 : 3;
+  if (snap && snap->n_tempo > 0 && tempo_karte_.zustand != ziel) {
+    tempo_karte_.zustand = ziel;
+    tempo_karte_.scharf = false;   // the cycle arms again (an 1) or, in the state aus, cancels nothing more
+    plan_.storno_quelle("projekt");
+  }
+  quittung(c.id, c.quelle, 2, sample_, beat0);
+}
+
+// /zustand/arr/tempo_karte: on every change of the state and at 2 Hz, like the other §5.13 reports (a late listener hears it too).
+void Kern::tempo_karte_melden(int64_t n0, int n) {
+  const bool takt = (n0 + 24000 - 1) / 24000 * 24000 < n0 + n;
+  if (tempo_karte_.zustand == tempo_karte_gemeldet_ && !takt) return;
+  tempo_karte_gemeldet_ = tempo_karte_.zustand;
+  Ereignis e{};
+  e.art = Ereignis::TEMPO_KARTE_ZUSTAND;
+  e.sample = n0;
+  e.tempo_karte_zustand = tempo_karte_.zustand;
+  melde(e);
 }
 
 }  // namespace cdj

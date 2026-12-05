@@ -5,6 +5,7 @@
 // @ts-ignore plain JS module of the production page (the scales of the project key)
 import { klassen } from '../public/harmonie.js';
 import type { MidiClip, Note, Projekt, Spur, Tonart } from './model.ts';
+import { clipBpm } from './tempo_rechnung.ts';
 
 export const NOTEN_ARTEN = ['referenz', 'luft', 'legato', 'oktave', 'synkope', 'antwort', 'akzent'] as const;
 export type NotenArt = typeof NOTEN_ARTEN[number];
@@ -234,10 +235,10 @@ const referenz = (bars: GrooveBar[][]): Zug => (p, _s, a) => {
   if (bars.length === 0 || a.takt < 4 - EPS) return aus;
   const proBar: Note[][] = Array.from({ length: a.takte }, () => []);
   for (const n of a.aktiv) proBar[Math.min(a.takte - 1, takteVon(a, n))].push(n);
-  const schrittMs = 15000 / p.tempo_bpm;
   const neu: Omit<Note, 'id'>[] = [];
   proBar.forEach((noten, b) => {
     if (noten.length === 0) return;
+    const schrittMs = 15000 / clipBpm(p, a.start + a.w0 + b * a.takt);   // a 16th in ms at the tempo of this bar
     const ereignisse: Note[][] = [];                                    // notes that start together
     for (const n of noten) {
       const e = ereignisse[ereignisse.length - 1];

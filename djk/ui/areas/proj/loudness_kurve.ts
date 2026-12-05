@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import { fensterWerte, rund1, type Lautheit, type LautheitFrame, messeLautheit } from '../../project/loudness.ts';
 import type { Spur } from '../../project/model.ts';
 import type { RenderAntwort } from '../../project/render.ts';
+import type { TempoEintrag } from '../../project/tempo_rechnung.ts';
+import { dauerSek } from '../../public/production/tempo_map.js';
 
 // Paket 1.18, E-b. Unter dieser Spitze (dBFS) gilt ein Render als Stille: die Lautheit ist null, nicht der Gate-Boden −70 von ffmpeg.
 export const STILLE_DB = -90;
@@ -84,8 +86,8 @@ export function leseKurve(v: unknown, taktart: readonly [number, number], von: n
 }
 
 // The values of every window from the frame log of one strip's render (the file starts at beat `von`).
-export function kurvenReihe(frames: readonly LautheitFrame[], k: Kurve, von: number, bpm: number): VerlaufReihe {
-  const sek = (b: number): number => (b - von) * 60 / bpm;
+export function kurvenReihe(frames: readonly LautheitFrame[], k: Kurve, von: number, karte: TempoEintrag[] | undefined, basisBpm: number): VerlaufReihe {
+  const sek = (b: number): number => dauerSek(karte, basisBpm, von, b);
   const lufs: (number | null)[] = [], true_peak: (number | null)[] = [];
   for (let i = 0; i + 1 < k.grenzen.length; i++) {
     const f = fensterWerte(frames, sek(k.grenzen[i]), sek(k.grenzen[i + 1]));
@@ -121,12 +123,12 @@ export function stilleAngaben(ru: { ruhend: string[]; stumm: string[] }): { grun
 // (a whole song is hundreds of MB).
 export type Messung = { r: RenderAntwort; l: Lautheit; unter: boolean; reihe?: VerlaufReihe };
 export async function messeRender(r: RenderAntwort, aus: string, ffmpeg: string[] | undefined, kurve: Kurve | null, von: number,
-  bpm: number): Promise<Messung> {
+  karte: TempoEintrag[] | undefined, basisBpm: number): Promise<Messung> {
   try {
     if (r.spitze_db <= STILLE_DB) return { r, l: OHNE_LAUTHEIT, unter: false, ...(kurve ? { reihe: leereReihe(kurve) } : {}) };
     const frames: LautheitFrame[] = [];
     const m = untermessgrenze(await messeLautheit(aus, ffmpeg, 120_000, kurve ? { frames } : {}));
-    return { r, l: m.l, unter: m.unter, ...(kurve ? { reihe: kurvenReihe(frames, kurve, von, bpm) } : {}) };
+    return { r, l: m.l, unter: m.unter, ...(kurve ? { reihe: kurvenReihe(frames, kurve, von, karte, basisBpm) } : {}) };
   } finally { fs.rmSync(aus, { force: true }); }
 }
 

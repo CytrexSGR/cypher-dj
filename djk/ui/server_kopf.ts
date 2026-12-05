@@ -91,6 +91,7 @@ export interface ServerOptionen {
   tablet?: TabletOptionen;
   hand?: { ordner?: string; logOrdner?: string; streng?: boolean };   // agent keys (ordner), call log (logOrdner), strict = a bare cypher header is refused
   port: number; kernPort: number; aboPort: number; leitstandWs: number; bestand: string; arbeitsbestand: string;
+  tempo?: number;   // W28 S7: djk-start --tempo BPM (60 to 200): the tempo the kern is set to at its first contact and after every kern start of this run; wins over the stored one
   wiederOeffnenFristMs?: number;   // how long the start waits for the kern before it gives up reopening the remembered project (default 15000)
   systemstartMs?: number;   // boot time of the machine in epoch ms (tests; default /proc/stat btime), see systemstartMs()
   mutationen?: string[]; log?: (zeile: Record<string, unknown>) => void;
@@ -161,7 +162,7 @@ export const INS_GR_FRIST_MS = 500;   // 1.10 slice 4a: as the page's meters (MI
 export const DURCHREICHEN = new Set(['/uhr', '/zustand/deck', '/pegel', '/e/regler', '/e/hand', '/e/geladen', '/e/hotcue', '/e/fx',
   '/e/fx/zuweisung', '/e/fx/routing', '/e/container/quelle', '/q', '/e/protokollfehler', '/e/halter', '/e/neustart', '/k/willkommen', '/e/ki', '/e/mitschnitt', '/e/raster',
   '/zustand/komp',   // Effekt-Sektion 2026-10-11: Absenkung je aktivem Kompressor (10 Hz)
-  '/zustand/arr', '/zustand/arr/midi', '/e/freeze', '/zustand/ein', '/zustand/rec', '/e/aufnahme',   // D1 S2 (Spec 3.4); I08 (§5.14)
+  '/zustand/arr', '/zustand/arr/midi', '/zustand/arr/tempo_karte', '/e/freeze', '/zustand/ein', '/zustand/rec', '/e/aufnahme',   // D1 S2 (Spec 3.4); I08 (§5.14)
   '/e/ins_gr',   // 1.10 slice 4a (§5.5f): gain reduction per running insert stage, 20 Hz from the kern, throttled per kanal
   '/e/stufe_pegel',   // device faces T9 (§5.5g): input and output peak per running compressor or limiter stage, 20 Hz from the kern, throttled per kanal
   '/zustand/mod',   // strand 6: modulator outputs (25 Hz per nr, 40 ms throttle per nr)
@@ -339,6 +340,15 @@ export const NEUSTART_PLAN_VERSPAETUNG_MS = 5000;
 export const NEUSTART_FRISCH_FRAMES = 30 * 48000;
 /** The kern words after which the memory of the restore plan changed (the first three are the stand itself, /e/graph the graph map) */
 export const NEUSTART_STAND_ADRESSEN: ReadonlySet<string> = new Set(['/e/fx', '/e/fx/zuweisung', '/e/graph']);
+
+/** W28 S7: the tempo of letztes_tempo.json ({v: 1, bpm}), or null for anything that is not exactly the file this server writes or a tempo outside 60 to 200. */
+export function leseTempoStand(text: string | null): number | null {
+  if (text === null) return null;
+  let j: unknown;
+  try { j = JSON.parse(text); } catch { return null; }
+  if (!istObjekt(j) || j.v !== 1 || !istZahl(j.bpm) || j.bpm < 60 || j.bpm > 200) return null;
+  return j.bpm;
+}
 
 /** The slug of offenes_projekt.json (the project that was open last), or null for anything that is not exactly the file this server writes (nothing remembered). */
 export function leseOffenesProjekt(text: string | null): string | null {

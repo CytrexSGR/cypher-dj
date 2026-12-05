@@ -133,7 +133,7 @@ export class Arrangement {
       if (z.art !== 'take') continue;
       const spur = p.spuren[z.spur], take = spur?.takes?.[z.take];
       if (!take) continue;
-      if (!genutzt.has(z.spur)) genutzt.set(z.spur, genutzteBereiche(spur, p.tempo_bpm));
+      if (!genutzt.has(z.spur)) genutzt.set(z.spur, genutzteBereiche(spur, p));
       const bereiche = genutzt.get(z.spur).filter((r) => r.take_id === take.id), grau = { ...spur, farbe: '#8a8d98', freeze: null }, farbig = { ...spur, freeze: null };
       for (const c of take.clips) {
         const k = { x: beatZuX(a, c.start_beat), y: z.y + 1, w: c.laenge_beats * a.pxProBeat, h: z.h - 2 };
@@ -201,7 +201,7 @@ export class Arrangement {
         g.translate(0, k.y + CLIP_KOPF);
         for (let x = x0; x < x1; x++) {
           // Paket 1.13: hinter dem Ende der Quelle bricht nur der ungewarpte Clip ab; ein gewarpter Loop-Clip überspringt die Stille und zeichnet die nächste Kopie
-          const r = welleSpalteFuer(c, p.tempo_bpm, e.welle.hop, a.pxProBeat, x - k.x, e.welle.spalten);
+          const r = welleSpalteFuer(c, p, e.welle.hop, a.pxProBeat, x - k.x, e.welle.spalten);
           if (r === 'ende') break;
           if (r === 'leer') continue;
           zeichneSpalte(g, x, mitte, spalten(e.welle, r[0], r[1]), e.welle.gain);
@@ -228,13 +228,17 @@ export class Arrangement {
       g.fillStyle = '#e8e8ec'; g.fillRect(x0, 0, 2, LOOP_ZONE); g.fillRect(x1 - 2, 0, 2, LOOP_ZONE);
       if (loopZug) { g.font = '10px ui-monospace, monospace'; g.fillStyle = '#e8e8ec'; g.fillText(loopText(loop, beatsProTakt(projekt?.taktart)), x1 + 6, LOOP_ZONE - 2); }   // the range being dragged, in bars
     }
-    g.font = '11px ui-monospace, monospace';
-    for (const l of linien(a, w, beatsProTakt(projekt?.taktart))) {
+    const sek = projekt ? { karte: projekt.tempo_karte, basis: projekt.tempo_bpm || 120 } : null;   // seconds row under the bar labels (follows the tempo map)
+    for (const l of linien(a, w, beatsProTakt(projekt?.taktart), null, sek)) {
       const x = Math.round(l.x) + 0.5;
       g.strokeStyle = l.haupt ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.2)';
       g.beginPath(); g.moveTo(x, l.haupt ? LOOP_ZONE : h - 5); g.lineTo(x, h); g.stroke();
-      if (l.text) { g.fillStyle = 'rgba(232,232,236,0.8)'; g.fillText(l.text, x + 3, h - 4); }
+      if (l.text) {
+        g.font = '11px ui-monospace, monospace'; g.fillStyle = 'rgba(232,232,236,0.8)'; g.fillText(l.text, x + 3, sek ? h - 11 : h - 4);
+        if (l.sek) { g.font = '9px ui-monospace, monospace'; g.fillStyle = 'rgba(232,232,236,0.5)'; g.fillText(l.sek, x + 3, h - 2); }
+      }
     }
+    g.font = '11px ui-monospace, monospace';
     for (const ab of lineal_abschnitte(projekt)) {   // section borders and names (tracker marker with a stored list only)
       const x = Math.round(beatZuX(a, ab.von_beat)) + 0.5;
       if (x < -1 || x > w + 1) continue;

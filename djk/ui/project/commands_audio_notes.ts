@@ -12,6 +12,7 @@ import { zeitAnwenden } from '../public/noten/time.js';
 import { ROLL_RASTER, rasterBeatsRolle } from '../public/production/notes_tools.js';
 import { tonartFehler } from '../public/harmonie.js';
 import { clipRaster, naechsteLinie, naechsteStufe } from './notes_grid.ts';
+import { clipBpm } from './tempo_rechnung.ts';
 
 // The field of an audio clip: clip_unbekannt, feld_nur_audio (MIDI clip) and keine_audio_noten (409) are the refusals of all three commands, in this order
 function feldVon(p: Projekt, a: Args): { clip: AudioClip; feld: AudioNotenFeld } {
@@ -114,7 +115,7 @@ export const AUDIO_NOTEN = {
     }
     const tonart = a.ton === 'tonart' ? ((a.tonart ?? p.tonart) as { grundton: number; skala: string } | undefined) : undefined;
     if (a.ton === 'tonart' && tonart === undefined) ab('argument_ungueltig', 'tonart: the project has no key and none was given');
-    const raster = clipRaster(clip, p.tempo_bpm);
+    const raster = clipRaster(clip, clipBpm(p, clip.start_beat));
     const wahl: Set<string> | null = a.ids === undefined ? null : idsArg(a, feld.liste);
     const eff = (n: AudioNote) => n.a ?? n.qa;
     const ziele = (feld.liste.filter((n) => (wahl !== null ? wahl.has(n.id) :

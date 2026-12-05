@@ -2,6 +2,7 @@
 // Nur Zeilen der Typen oneshot, loop, track mit Katalog-sha; die Nutzlast ist der sha (und der Titel als Clip-Name), den Pfad löst der Server selbst
 // (Spec 3.4 clip_neu). Was der Server ohnehin ablehnte (pfad_da=false, Ableton-geschützt), bietet die Seite gar nicht an.
 import { rasten } from './timeline.js';
+import { beatZuSek, sekZuBeat } from './tempo_map.js';
 
 export const ZIEH_TYP = 'application/x-djk-clip';
 const ZIEHBAR = new Set(['oneshot', 'loop', 'track']);
@@ -30,8 +31,12 @@ export function ablageBefehl(projekt, nutz, spurIndex, beat, raster) {
   const spur = projekt?.spuren?.[spurIndex];
   if (!spur) return { fehler: 'keine_spur' };
   if (spur.art !== 'audio') return { fehler: 'keine_audiospur' };
-  return { befehl: { befehl: 'clip_neu', spur_id: spur.id, art: 'audio', start_beat: Math.max(0, rasten(beat, raster)),
-    laenge_beats: (nutz.dauer_s * projekt.tempo_bpm) / 60, sha256: nutz.sha, warp: 'auto', ...(nutz.name ? { name: nutz.name } : {}) } };
+  const start = Math.max(0, rasten(beat, raster)), karte = projekt.tempo_karte, basis = projekt.tempo_bpm;
+  // under a map the file's seconds run on from the drop beat through the map; without one the old expression, literally
+  const laenge = Array.isArray(karte) && karte.length
+    ? sekZuBeat(karte, basis, beatZuSek(karte, basis, start) + nutz.dauer_s) - start : (nutz.dauer_s * basis) / 60;
+  return { befehl: { befehl: 'clip_neu', spur_id: spur.id, art: 'audio', start_beat: start,
+    laenge_beats: laenge, sha256: nutz.sha, warp: 'auto', ...(nutz.name ? { name: nutz.name } : {}) } };
 }
 export const ABLAGE_TEXT = { keine_spur: 'Drop the sample on a track', keine_audiospur: 'Samples go on audio tracks only' };
 

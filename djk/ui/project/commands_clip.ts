@@ -20,6 +20,7 @@ import {
   ab, erlaube, zahlOk, zahl, flagge, text, idArg, spurVon, laneStart, clipVon, midiVon, runde9, SHA, warpArg, WARP_FELDER, warpClip, mitWarp, gueltig,
   objekte, notenFelder, listeArg, fuegeNotenEin, fuegeNotenEinMitIds, type Args, type Handler,
 } from './commands_helpers.ts';
+import { clipBpm } from './tempo_rechnung.ts';
 
 // The view descriptor of a pattern clip (field `seq` of clip_neu and clip_aendern): checked, copied.
 function seqSichtArg(x: unknown): SeqSicht {
@@ -283,7 +284,7 @@ export const CLIP = {
     let zweiter: Clip;
     if (clip.art === 'audio') {
       const zw: AudioClip = { ...structuredClone(clip), id, start_beat: beat, laenge_beats: rest,
-        offset_s: runde9(clip.offset_s + rel * 60 / p.tempo_bpm), fade_ein_beats: 0, fade_aus_beats: Math.min(clip.fade_aus_beats, rest) };
+        offset_s: runde9(clip.offset_s + rel * 60 / clipBpm(p, clip.start_beat)), fade_ein_beats: 0, fade_aus_beats: Math.min(clip.fade_aus_beats, rest) };
       // Paket 1.13: der zweite Teil beginnt rel Beats weiter im Inhalt, exakt in Beats und unabhängig vom Tempo
       if (zw.warp) zw.warp = { ...zw.warp, versatz_beats: runde9(zw.warp.versatz_beats + rel) };
       zweiter = zw;
@@ -485,7 +486,7 @@ export const CLIP = {
         if (Math.abs(n.start_beat - (v.start_beat + v.laenge_beats)) > 1e-9) {
           nein('the clips do not touch: glue of different audio needs a bounce of the track');
         }
-        const weiter = (v.warp?.an || Math.abs(n.offset_s - (v.offset_s + v.laenge_beats * 60 / p.tempo_bpm)) < 1e-6)
+        const weiter = (v.warp?.an || Math.abs(n.offset_s - (v.offset_s + v.laenge_beats * 60 / clipBpm(p, v.start_beat))) < 1e-6)
           && (!v.warp || Math.abs(n.warp!.versatz_beats - (v.warp.versatz_beats + v.laenge_beats)) < 1e-9);
         if (!weiter) nein('the source does not continue where the previous clip ends: glue of different audio needs a bounce of the track');
         if (v.fade_aus_beats > 0 || n.fade_ein_beats > 0) nein('a fade at the join would be lost');

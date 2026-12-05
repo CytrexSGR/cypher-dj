@@ -13,6 +13,7 @@ import { json } from '../../http/transport.ts';
 import { grundText } from '../../http/reasons.ts';
 import { aendereStand } from '../../project/state.ts';
 import { sucheSpur } from '../../project/model.ts';
+import { clipBpm } from '../../project/tempo_rechnung.ts';
 import { alsAntwort, leseKoerper } from './area.ts';
 import { ProjFehler, type Antwort } from './session.ts';
 
@@ -297,7 +298,7 @@ export function rettungBereich(ctx: BereichKontext, zugang: ProjZugang): Bereich
     let neu: Projekt;
     try {
       neu = nehmeTakeAuf(structuredClone(o.projekt), { spurId: t.spur_id, startBeat: t.start_beat,
-        laengeBeats: (t.frames / RATE) * (o.projekt.tempo_bpm / 60), sha256: t.sha256, pfadHinweis: wav, name: `Take ${kennung} (recovered)`,
+        laengeBeats: (t.frames / RATE) * (clipBpm(o.projekt, t.start_beat) / 60), sha256: t.sha256, pfadHinweis: wav, name: `Take ${kennung} (recovered)`,
         versatzSamples: t.versatz_samples, nachlaufSamples: t.nachlauf_samples, abgebrochen: t.abgebrochen });
     } catch (e) {
       if (e instanceof TakeFehler) return { code: 409, j: { ok: false, fehler: e.grund, grund: e.grund, text: grundText(e.grund) } };

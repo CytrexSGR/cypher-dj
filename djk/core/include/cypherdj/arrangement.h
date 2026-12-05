@@ -222,7 +222,7 @@ class Arrangement {
   // counts the swaps (tausche): a new value is a new snapshot, whatever its address (the loader frees and allocates, an address can come back); sinks that act once per snapshot compare this, not the pointer
   uint64_t snapshot_generation() const { return snap_gen_; }
   ArrStatus status() const { return status_; }
-  double start_beat() const { return start_beat_; }
+  double start_beat() const { return start_beat_; }  friend struct ArrTempoKarteZugriff;   // tempo map task 2 (arr_tempo_map.h)
   bool von_cypher() const { return von_cypher_; }
   int64_t letzte_naht() const { return letzte_naht_; }       // Kern-Sample des letzten Wraps, −1: keiner
   bool spur_belegt(int i) const { return snap_ && snap_->spur[i].art != ArrArt::leer; }

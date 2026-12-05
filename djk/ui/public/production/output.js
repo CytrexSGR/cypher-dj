@@ -3,6 +3,7 @@
 // Fortschritt ohne eigenes Ereignis (Spec 3.4 kennt keins): ein Freeze ist ein Echtzeit-Durchlauf, /zustand/arr meldet ihn mit
 // status 3 und projekt_beat (Spec 3.1); den Render danach sieht die Seite nicht, sie zählt die Sekunden.
 import { positionText } from './timeline.js';
+import { dauerSek } from './tempo_map.js';
 
 // Gründe, die S3 nennt (Plan d1-export-api 2026-10-15-d1-s3-export-api.md: areas/proj/output.ts STATUS und fehl(…), project/freeze.ts
 // FreezeFehler, project/render.ts RenderFehler). Alle übrigen Gründe (kein_projekt, ki_gestoppt, nicht_geladen, spur_unbekannt,
@@ -85,6 +86,7 @@ export function hatHostStufe(p) {
 export function exportDauerS(p) {
   let bis = 0, von = 0;
   if (p?.loop?.an) { von = p.loop.von_beat; bis = p.loop.bis_beat; } else for (const s of p?.spuren ?? []) for (const c of s.clips ?? []) bis = Math.max(bis, c.start_beat + c.laenge_beats);
+  if (Array.isArray(p?.tempo_karte) && p.tempo_karte.length) return Math.max(0, dauerSek(p.tempo_karte, p.tempo_bpm || 120, von, Math.max(von, bis)));
   return Math.max(0, bis - von) * 60 / (p?.tempo_bpm || 120);
 }
 export const echtzeitHinweis = (p) => (hatHostStufe(p) ? `Real-time export (foreign plugins): about ${mmss(exportDauerS(p))}` : '');

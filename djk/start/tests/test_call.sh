@@ -222,5 +222,21 @@ rm -rf "$O/v"; lauf "$O/a8.txt" "$START/djk-start" "${VN[@]}" "$O/v" --journal; 
 lauf "$O/a8.txt" "$START/djk-start" --help; R=$?
 [ "$R" = 0 ] && grep -q -- "^  --journal " "$O/a8.txt"; pruef $? "A8 --help describes --journal: return $R"
 
+# A9 --tempo (W28 S7): not given, the page server gets no --tempo; --tempo 132.5 is handed to it; a number outside 60 to 200 and text are return 2 naming the option
+rm -rf "$O/v"; lauf "$O/a9.txt" "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+OF=$(grep '^ExecStart=' "$O/v/cypherdj-oberflaeche.service" 2>/dev/null)
+[ "$R" = 0 ] && [ -n "$OF" ] && [[ "$OF" != *"--tempo"* ]]; pruef $? "A9 without --tempo: the page server gets none ($R): $OF"
+rm -rf "$O/v"; lauf "$O/a9.txt" "$START/djk-start" "${VN[@]}" "$O/v" --tempo 132.5; R=$?
+OF=$(grep '^ExecStart=' "$O/v/cypherdj-oberflaeche.service" 2>/dev/null)
+[ "$R" = 0 ] && [[ "$OF" == *"--tempo 132.5"* ]]; pruef $? "A9 --tempo 132.5 is handed to the page server ($R): $OF"
+for v in 59 201 schnell 1e2; do
+  rm -rf "$O/v"; lauf "$O/a9.txt" "$START/djk-start" "${VN[@]}" "$O/v" --tempo "$v"; R=$?
+  [ "$R" = 2 ] && grep -q -- "--tempo" "$O/a9.txt" && [ ! -e "$O/v/cypherdj-oberflaeche.service" ]; pruef $? "A9 --tempo $v: return $R, message names the option, nothing filled"
+done
+rm -rf "$O/v"; lauf "$O/a9.txt" "$START/djk-start" "${VN[@]}" "$O/v" --tempo; R=$?
+[ "$R" = 2 ] && grep -q -- "--tempo" "$O/a9.txt"; pruef $? "A9 --tempo without a value: return $R"
+lauf "$O/a9.txt" "$START/djk-start" --help; R=$?
+[ "$R" = 0 ] && grep -q -- "^  --tempo " "$O/a9.txt"; pruef $? "A9 --help describes --tempo: return $R"
+
 echo "ERGEBNIS $OK OK, $FEHL FEHL"
 [ "$FEHL" = 0 ]

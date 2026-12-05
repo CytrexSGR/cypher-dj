@@ -24,6 +24,8 @@ import { findeGraph } from '../../graphs.ts';
 import { ueberProjekt, ueberProjektText, OFFENE_DECKS } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
 import { autoAusText } from '../../auto_off_text.ts';
+import { reglerBewegtHinweise } from './path_hints.ts';
+import { faderStromVon, hoechsterFaderHinweise, spielendeStroeme } from './hoechster_fader.ts';
 
 /** The refusal text of a closed strip without a hearing check: the rule stays, the text says what Cypher can do instead. */
 const kanalZuText = (typ: string | undefined): string => 'channel is closed; opening needs a valid hearing check (Ohr). '
@@ -240,10 +242,14 @@ export async function regler(this: Oberflaeche, d: Record<string, unknown>, a: h
   // another one (it starts from the end of that one) and not without a known value: then the field is absent.
   const standJetzt = this.stand.regler[kernPfad] ?? this.stand.regler[pfad];
   const von = takte > 0 && verschobenAuf === undefined && typeof standJetzt === 'number' && Number.isFinite(standJetzt) ? standJetzt : undefined;
+  const hinweise = this.quelle() === 'cypher' ? reglerBewegtHinweise.call(this, pfad) : [];
+  const stromFader = this.quelle() === 'cypher' && takte > 0 ? faderStromVon.call(this, pfad) : null;   // W28 B3: a ramp that makes a stream the highest fader
+  if (stromFader !== null) hinweise.push(...hoechsterFaderHinweise.call(this, new Map([[stromFader, kernWert]]), spielendeStroeme.call(this)));   // W28 B2: a running arc or track that moves this path; read before the wait for the core
   const quittung = await this.warteQuittung(felder.id, verschobenAuf !== undefined ? undefined : felder.ab_beat);   // verschoben: nur das kurze Fenster (Sofort-Ablehnungen des Kerns), nicht bis zum Startbeat
   const trimPlatz = /\/trim$/.test(pfad) ? containerVonPfad(pfad) : null;
   if (trimPlatz !== null) this.trimMerken(trimPlatz, werkzeug, kernWert, takte, quittung);   // W26 E6b: only weiter's own trim write is remembered
-  this.json(a, 200, { ok: true, felder, ...(von !== undefined ? { von } : {}), ...(verschobenAuf !== undefined ? { verschoben_auf: verschobenAuf } : {}), quittung });
+  this.json(a, 200, { ok: true, felder, ...(von !== undefined ? { von } : {}), ...(verschobenAuf !== undefined ? { verschoben_auf: verschobenAuf } : {}), quittung,
+    ...(hinweise.length > 0 ? { hinweise } : {}) });
 }
 // erz/<n>/komp/* and the knobs of a bk effect graph live in a project insert of the strom track: the value goes through the project as the caller's
 // source (undo, save); a ramp has no row to ride on, so takte must be 0 (the insert rows were `ueber_projekt` for ramps already).

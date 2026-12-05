@@ -4,6 +4,7 @@
 import { fuehreListeAus } from './commands.ts';
 import { MAX_GRUPPEN, MAX_SPUREN, SAMPLERATE, sucheClip, sucheSpur, type AudioClip, type Herkunft, type Projekt, type Warp } from './model.ts';
 import { beatBeiQuelle, quellSekunde } from './warp.ts';
+import { clipBpm, stempelKarte, type TempoEintrag } from './tempo_rechnung.ts';
 
 // Six stems since 2026-11-06 (BS-RoFormer-SW, plan 2026-11-06-stems-roformer-gpu); werkstatt.stems drops empty guitar and piano (D4), the result
 // line names the placed ones, in this order.
@@ -23,12 +24,13 @@ const ab = (grund: string, text: string): never => { throw new StemsFehler(grund
 export interface StemsPlan {
   spurId: string; clipId: string; clipName: string; sha256: string; von: number; bis: number; f0: number; f1: number; n: number;
   bClip0: number;                                                                // Clip-Beat am Bereichsanfang (Versatz der Stem-Clips)
-  start: number; laenge: number; offset: number; tempo: number; warpText: string;              // Stand des Clips beim Start (D16)
+  start: number; laenge: number; offset: number; tempo: number; warpText: string; tempo_karte?: TempoEintrag[];              // Stand des Clips beim Start (D16)
 }
 
 const gewarpt = (c: AudioClip): c is AudioClip & { warp: Warp } => c.warp?.an === true;
 function quellS(p: Projekt, c: AudioClip, beat: number): number {
-  return gewarpt(c) ? quellSekunde(c.warp.marker, beat - c.start_beat + c.warp.versatz_beats) : c.offset_s + (beat - c.start_beat) * 60 / p.tempo_bpm;
+  if (gewarpt(c)) return quellSekunde(c.warp.marker, beat - c.start_beat + c.warp.versatz_beats);
+  return c.offset_s + (beat - c.start_beat) * 60 / clipBpm(p, c.start_beat);
 }
 
 export function stemsPlan(p: Projekt, a: { clip_id?: unknown; spur_id?: unknown; von_beat?: unknown; bis_beat?: unknown }): StemsPlan {
@@ -62,7 +64,8 @@ export function stemsPlan(p: Projekt, a: { clip_id?: unknown; spur_id?: unknown;
   if (p.spuren.length + STEMS.length > MAX_SPUREN) ab('zu_viele_spuren', `stems need ${STEMS.length} free tracks (${MAX_SPUREN - p.spuren.length} free)`);
   return { spurId, clipId: clip.id, clipName: clip.name, sha256: clip.quelle.sha256, von, bis, f0, f1, n: f1 - f0,
     bClip0: gewarpt(clip) ? von - clip.start_beat + clip.warp.versatz_beats : 0,
-    start: clip.start_beat, laenge: clip.laenge_beats, offset: clip.offset_s, tempo: p.tempo_bpm, warpText: JSON.stringify(clip.warp ?? null) };
+    start: clip.start_beat, laenge: clip.laenge_beats, offset: clip.offset_s, tempo: p.tempo_bpm, warpText: JSON.stringify(clip.warp ?? null),
+    ...stempelKarte(p) };
 }
 
 // D5: Marker um F0/48000 s verschoben; an den Rändern Marker auf der Geraden des Originals (beatBeiQuelle), innen nur Marker ≥ 1 Frame vom Rand
@@ -141,7 +144,8 @@ export function pruefeNochGleich(p: Projekt, z: StemsPlan, anzahl: number = STEM
   const c = g.clip;
   if (c.quelle.sha256 !== z.sha256 || c.start_beat !== z.start || c.laenge_beats !== z.laenge || c.loop_beats != null) return 'veraltet';
   if (JSON.stringify(c.warp ?? null) !== z.warpText) return 'veraltet';
-  if (!gewarpt(c) && (c.offset_s !== z.offset || p.tempo_bpm !== z.tempo)) return 'veraltet';   // ungewarpt hängt F0 am Tempo (wie setze)
+  if (!gewarpt(c) && (c.offset_s !== z.offset || p.tempo_bpm !== z.tempo
+    || JSON.stringify(stempelKarte(p).tempo_karte ?? null) !== JSON.stringify(z.tempo_karte ?? null))) return 'veraltet';   // F0 hangs on the tempo
   if (z.von < c.start_beat - EPS || z.bis > c.start_beat + c.laenge_beats + EPS) return 'veraltet';
   if (p.spuren.length + anzahl > MAX_SPUREN) return 'zu_viele_spuren';
   return null;

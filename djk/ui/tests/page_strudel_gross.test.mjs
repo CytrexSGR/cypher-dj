@@ -404,7 +404,11 @@ test('W24 U1 the large view never hides the hint under the write sentence: its o
   assert.equal(rows('\\.musterzeile > \\.muster-fehler'), 3);
   assert.equal(rows('\\.musterzeile > \\.muster-hinweis'), 4, 'the hint sits in the row under the sentence, not in its cell');
   assert.equal(rows('\\.musterzeile > :is\\(button, input, select\\):not\\(\\.muster-auto\\)'), 5, 'the buttons move one row down');
-  assert.match(gr, /grid-template-rows: auto minmax\(0, 1fr\) auto auto auto;/, 'five rows');
+  // wave 28 U2: the help block and the strip sit BELOW the button row. Two fully placed items in row 5 (help block spanning all columns) pushed the
+  // button row into implicit columns, which took the width of the editor: the textarea was 86 px wide in a column of 367 px at 1280 px.
+  assert.match(gr, /grid-template-rows: auto minmax\(0, 1fr\) auto auto auto auto auto;/, 'seven rows: head, field, sentence, hint, buttons, help, strip');
+  assert.equal(rows('\\.instanz-editor > \\.sg-hilfe'), 6, 'the help block has its own row under the buttons');
+  assert.equal(rows('\\.instanz-editor > \\.sg-streifen'), 7, 'the strip is the last row');
 });
 
 test('W24 U2 a refused write clears the hint of the write before', async () => {

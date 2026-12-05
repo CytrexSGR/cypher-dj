@@ -108,19 +108,32 @@ body.produktion .preset-kopf select { max-width: 14ch; }
 .p-verlauf .p-verlauf-undo, .p-verlauf .p-verlauf-redo { color: var(--dim); }
 
 /* Arrangement: Ecke | Lineal, darunter Köpfe | Spurfläche in EINEM senkrecht scrollenden Körper */
-.p-arr { display: grid; grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: 16px auto 28px minmax(0, 1fr) 14px; min-height: 0;
+.p-arr { display: grid; grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: 16px 16px auto 28px minmax(0, 1fr) 14px; min-height: 0;
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; position: relative; }
-.p-ecke { grid-row: 1 / 4; display: flex; gap: 2px; align-items: center; padding: 0 3px; border-right: 1px solid var(--line); }
+.p-ecke { grid-row: 1 / 5; display: flex; gap: 2px; align-items: center; padding: 0 3px; border-right: 1px solid var(--line); }
 .p-ecke button { font-size: 9px; font-weight: 700; padding: 2px 2px; letter-spacing: 0; border-radius: 4px; white-space: nowrap; }
-.p-marker-leiste { grid-column: 2; grid-row: 1; position: relative; height: 16px; overflow: hidden; background: var(--panel2); border-bottom: 1px solid var(--line); }
-.p-harmonie-zeile { grid-column: 2; grid-row: 2; position: relative; height: 16px; overflow: hidden; background: var(--panel2); border-bottom: 1px solid var(--line); }
+.p-tempo-leiste { grid-column: 2; grid-row: 1; position: relative; height: 16px; overflow: hidden; background: var(--panel2); border-bottom: 1px solid var(--line); }
+.p-tempo-leiste.aus .p-tempo-punkt, .p-tempo-leiste.aus .p-tempo-basis, .p-tempo-leiste.aus .p-tempo-rampe { opacity: .55; }
+.p-tempo-punkt { position: absolute; top: 0; height: 15px; margin: 0; padding: 0 5px 0 4px; max-width: 160px; overflow: hidden; white-space: nowrap; z-index: 2;
+  font-size: 10px; line-height: 13px; font-weight: 700; letter-spacing: 0; font-variant-numeric: tabular-nums; border-radius: 0 3px 3px 0; border: 1px solid var(--line); border-left: 3px solid var(--warn);
+  background: var(--panel); cursor: pointer; }
+.p-tempo-punkt:hover, .p-tempo-punkt:focus-visible { background: #232733; z-index: 3; }
+.p-tempo-punkt.zieht { opacity: .75; z-index: 4; }
+.p-tempo-rampe { position: absolute; top: 11px; height: 3px; background: var(--warn); opacity: .6; pointer-events: none; }
+.p-tempo-basis { position: absolute; top: 0; padding: 0 4px; font-size: 10px; line-height: 15px; color: var(--dim); font-variant-numeric: tabular-nums; pointer-events: none; }
+.p-tempo-status { position: absolute; right: 90px; top: 0; z-index: 5; padding: 0 6px; white-space: nowrap; background: var(--panel2); font-size: 10px; line-height: 15px; color: var(--dim); }
+.p-tempo-an { position: absolute; right: 6px; top: 0; height: 15px; background: var(--panel2); font-size: 10px; line-height: 13px; padding: 0 6px; z-index: 5; }
+.p-tempo-an[hidden], .p-tempo-status[hidden], .p-tempo-basis[hidden] { display: none; }
+.p-tempo-feld { position: absolute; top: 0; height: 15px; box-sizing: border-box; margin: 0; padding: 0 4px; font-size: 10px; z-index: 4; }
+.p-marker-leiste { grid-column: 2; grid-row: 2; position: relative; height: 16px; overflow: hidden; background: var(--panel2); border-bottom: 1px solid var(--line); }
+.p-harmonie-zeile { grid-column: 2; grid-row: 3; position: relative; height: 16px; overflow: hidden; background: var(--panel2); border-bottom: 1px solid var(--line); }
 .p-harmonie-zeile[hidden] { display: none; }
 .p-harmonie-block { position: absolute; top: 0; height: 15px; margin: 0; padding: 0 5px 0 4px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 10px; line-height: 13px; font-weight: 700; letter-spacing: 0; border-radius: 0 3px 3px 0; border: 1px solid var(--line); border-left: 3px solid #b48cf0; background: var(--panel); cursor: pointer; }
 .p-harmonie-block:hover, .p-harmonie-block:focus-visible { background: #232733; z-index: 2; }
 .p-harmonie-block.zieht { opacity: .75; z-index: 3; }
 .p-harmonie-feld { position: absolute; top: 0; height: 15px; width: 110px; box-sizing: border-box; margin: 0; padding: 0 4px; font-size: 10px; z-index: 4; }
-.p-lineal { grid-column: 2; grid-row: 3; display: block; width: 100%; height: 28px; cursor: pointer; touch-action: none; }
+.p-lineal { grid-column: 2; grid-row: 4; display: block; width: 100%; height: 28px; cursor: pointer; touch-action: none; }
 /* a flag: one line, may cover the next one (no layout), the full name is in its title; the left border is the colour, the accent without one */
 .p-marker { position: absolute; top: 0; height: 15px; margin: 0; padding: 0 5px 0 4px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 10px; line-height: 13px; font-weight: 700; letter-spacing: 0; border-radius: 0 3px 3px 0; border: 1px solid var(--line); border-left: 3px solid var(--a);
@@ -128,9 +141,9 @@ body.produktion .preset-kopf select { max-width: 14ch; }
 .p-marker:hover, .p-marker:focus-visible { background: #232733; z-index: 2; }
 .p-marker.zieht { opacity: .75; z-index: 3; }
 .p-marker-feld { position: absolute; top: 0; height: 15px; width: 140px; box-sizing: border-box; margin: 0; padding: 0 4px; font-size: 10px; z-index: 4; }
-.p-koerper { grid-column: 1 / -1; grid-row: 4; display: grid; grid-template-columns: 264px minmax(0, 1fr); overflow-y: auto; overflow-x: hidden; min-height: 0; }
+.p-koerper { grid-column: 1 / -1; grid-row: 5; display: grid; grid-template-columns: 264px minmax(0, 1fr); overflow-y: auto; overflow-x: hidden; min-height: 0; }
 .p-koepfe { border-right: 1px solid var(--line); }
-.p-hleiste { grid-column: 2; grid-row: 5; overflow-x: auto; overflow-y: hidden; height: 14px; }   /* sichtbare Scrollleiste (Andreas 2026-10-30) */
+.p-hleiste { grid-column: 2; grid-row: 6; overflow-x: auto; overflow-y: hidden; height: 14px; }   /* sichtbare Scrollleiste (Andreas 2026-10-30) */
 .p-hleiste > div { height: 1px; }
 .p-flaeche { position: relative; min-height: 100%; }
 .p-flaeche canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }

@@ -1,4 +1,4 @@
-import type { Projekt } from '../../project/model.ts';
+import { kanonisch, type Projekt } from '../../project/model.ts';
 import { rueckgaengig, wiederholen } from '../../project/history.ts';
 import { type Quelle, type Quittung, type ReglerErgebnis, quittungOk } from './core_path.ts';
 import { setzeDekodiert, vergleiche } from '../../project/commands.ts';
@@ -27,7 +27,8 @@ export function umkehrVollzug(this: ProjSitzung, o: Offen, art: 'undo' | 'redo',
     throw e;
   }
   setzeDekodiert(probe, (sha) => this.zustandVon(sha));
-  if (probe.tempo_bpm !== o.projekt.tempo_bpm && this.lage.deckLaeuft()) throw new ProjFehler(409, 'deck_laeuft');
+  const tempoAnders = probe.tempo_bpm !== o.projekt.tempo_bpm || kanonisch(probe.tempo_karte) !== kanonisch(o.projekt.tempo_karte);
+  if (tempoAnders && this.lage.deckLaeuft()) throw new ProjFehler(409, 'deck_laeuft');
   const vergleich = vergleiche(o.projekt, probe);
   this.pruefeSperre(o.projekt, probe, vergleich.betrifft_wiedergabe);
   const f = art === 'undo' ? rueckgaengig : wiederholen;

@@ -588,6 +588,7 @@ struct ArrPdcTabelle {
 };
 
 constexpr int ARR_HARMONIE_MAX = 512;   // strand 7 task 5.2: entries of the playback head key `harmonie`
+constexpr int ARR_TEMPO_KARTE_MAX = 31;   // tempo map task 2: entries of the playback head key `tempo_karte` (2 segments each in the 64 of the clock)
 
 // Owner list of the machine streams of one snapshot: frees what is left in it (error paths of the loader, tests; gib_wiedergabe hands the held
 // ones to the cache first and empties the list). Move-only, so a snapshot moved into another (tests do that) neither leaks nor frees twice.
@@ -645,6 +646,10 @@ struct ArrSnapshot {
   int n_harmonie = 0;
   double harmonie_beat[ARR_HARMONIE_MAX] = {};
   uint16_t harmonie_maske[ARR_HARMONIE_MAX] = {};
+  // Tempo map task 2: head key `tempo_karte: {"basis_bpm": B, "punkte": [[beat, bpm, rampe_beats?], ...]}` (/2.., not the live container), project beats. The core arms the entries
+  // as ramps at every start, wrap and swap (arr_tempo_map.h). n_tempo 0 = no map: nothing is ever armed.
+  int n_tempo = 0;
+  double tempo_basis = 0.0, tempo_beat[ARR_TEMPO_KARTE_MAX] = {}, tempo_bpm[ARR_TEMPO_KARTE_MAX] = {}, tempo_rampe[ARR_TEMPO_KARTE_MAX] = {};
   ArrKette kette[ARR_KETTEN];        // 1.10 slice 4a: insert chain per strip (index as ARR_KETTEN); a chain with n = 0 costs nothing
   ArrRack rack[ARR_KETTEN];           // 1.10 slice 4c: rack macros per strip (index as kette); a strip with slot -1 or n = 0 has no mapping pass
   ArrPdcTabelle pdc;                 // 1.10 slice 4b T13: delays that align every path at the sums; set by arr_pdc_rechnen() (loader, test harness)

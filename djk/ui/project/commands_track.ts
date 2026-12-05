@@ -50,6 +50,7 @@ import {
   COMP_EPS, teileClipsAn, compGleich, compFade, baueGeraet, runde9, type Handler,
 } from './commands_helpers.ts';
 import { notenImBereich, notenGleich } from './takes.ts';
+import { clipBpm } from './tempo_rechnung.ts';
 
 // eq: {band: dB} and kill: {band: boolean}; only the three bands, at least one key, nothing else
 function baenderArg(x: unknown, k: string): Record<string, unknown> {
@@ -222,7 +223,7 @@ export const SPUR = {
     for (const c of [...spur.clips, ...quellen]) {
       if (c.loop_beats != null && (schneidet(c, von) || schneidet(c, bis))) ab('ersetzen_loop', c.id);
     }
-    if (compGleich(spur.clips.filter(drin), quellen, von, bis, p.tempo_bpm)) return;                       // no-op: nothing spent, nothing changed
+    if (compGleich(spur.clips.filter(drin), quellen, von, bis, clipBpm(p, von))) return;                       // no-op: nothing spent, nothing changed
     const klon = new Set<string>();
     for (const c of quellen) { const k = { ...structuredClone(c), id: neueId(p, 'clip') }; klon.add(k.id); spur.clips.push(k); }
     teileClipsAn(p, spur, [von, bis], (alt, neu) => { if (klon.has(alt.id)) klon.add(neu.id); });         // the second part of a clone is a clone
@@ -234,8 +235,8 @@ export const SPUR = {
       const i = spur.clips.findIndex((c) => !klon.has(c.id) && c.start_beat >= k.start_beat - COMP_EPS);
       spur.clips.splice(i < 0 ? spur.clips.length : i, 0, k);
     }
-    const fade = (COMP_FADE_S * p.tempo_bpm) / 60;
     for (const m of haupt) for (const k of klone) {                                                        // seams only where main and clone touch
+      const fade = (COMP_FADE_S * clipBpm(p, k.start_beat)) / 60;                                          // 4 ms at the tempo the clone lies in
       const ziel = Math.min(fade, Math.min(m.laenge_beats, k.laenge_beats) / 2);
       const nahe = (x: number, y: number): boolean => Math.abs(x - y) <= COMP_EPS;
       if (nahe(ende(m), von) && nahe(k.start_beat, von)) { compFade(m, 'fade_aus_beats', ziel); compFade(k, 'fade_ein_beats', ziel); }

@@ -278,7 +278,7 @@ replaces the label, and a write without one clears it.
 |---|---|---|
 | `s n note freq` | play (`note` on a kit stream shifts the sound by semitones from c2 = 36) | play (kit tracks need `s`, instrument tracks need a note; `note` on a kit track plays the key of a sound with `tasten`, a note outside them is refused with `klang_ausserhalb_tasten`) |
 | `gain`, `velocity` | level of the note | note velocity; a `gain` driven by a signal is a fader ride instead |
-| `clip` (also `legato`) | shortens the note on an instrument stream (`clip` times its step; 0, negative or no number: as before); not read on a kit stream | shortens the note (`clip` times its step) |
+| `clip` (also `legato`) | shortens the note on an instrument stream (`clip` times its step; 0, negative or no number: as before); on a kit stream it is read and holds the hit, audible only on a kit sound that holds | shortens the note (`clip` times its step) |
 | `begin`, `end`, `speed`, `cut`, `attack`, `release`, `unit` | play on kit streams (`speed` also reverses, `cut` is a cut group per stream, `attack` and `release` are seconds; `loopAt` and `fit` set the window length in beats) | `ohne_ziel`, reason `kein_kit_parameter` |
 | `pan` | deaf | track pan ride |
 | `cutoff` (`lpf`), `resonance` (`lpq`) | deaf | ride on an RB-338 or a graph with a Cutoff / Resonance knob; else `kein_filter` |

@@ -40,6 +40,8 @@ export interface LiveMessung { leer: false; w: number; steht: boolean; stumm: bo
 export const LIVE_FRAMES = 16384, LIVE_LAUTHEIT_FRAMES = 19200, LIVE_VORLAUF_FRAMES = 4800;
 
 export interface AnalyseAntwort { rev: number; von_beat: number; bis_beat: number; dauer_s: number; tempo_bpm: number;
+  /** Only under a tempo map: the project's map (project beats); `dauer_s` is the map's duration of the range. */
+  tempo_karte?: { beat: number; bpm: number; rampe_beats?: number }[];
   quelle: Messung; vergleich?: Messung | RefMessung; ueberdeckung?: Ueberdeckung; abgleich?: Abgleich; hinweise: Hinweis[];
   /** B1: only with ohne_master, the strip was rendered without the production master stages. B3: the seconds this run took (a cached answer keeps its own). */
   messpunkt?: 'vor_master'; rechenzeit_s?: number;
@@ -166,6 +168,7 @@ export function pruefeAntwort(j: unknown): string[] {
   const fehler: string[] = [];
   if (!obj(j)) return ['answer: not an object'];
   for (const k of ['rev', 'von_beat', 'bis_beat', 'dauer_s', 'tempo_bpm']) if (!num(j[k])) fehler.push(`${k}: not a number`);
+  if (j.tempo_karte !== undefined && !Array.isArray(j.tempo_karte)) fehler.push('tempo_karte: not a list');
   pruefeMessung(j.quelle, 'quelle', fehler);
   if (j.vergleich !== undefined) pruefeMessung(j.vergleich, 'vergleich', fehler, true);
   if (j.abgleich !== undefined) {

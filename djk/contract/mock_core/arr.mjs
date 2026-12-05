@@ -114,6 +114,38 @@ function startAbbrechen(K, s, grund) {   // wartender Start ohne Einsatz: Endqui
   a.b_start = null;
 }
 
+// Tempo map task 3 (D7, INTERFACES 4.11 /k/arr/tempo_karte, 5.13 /zustand/arr/tempo_karte): the stand-in reads `tempo_karte` from <arr_ordner>/wiedergabe-<nr>.json at a load
+// (file not there or unreadable: what it knew stays). State 0 no map, 1 aktiv, 2 uebersteuert, 3 aus; a map starts aktiv, 2 and 3 survive a swap that keeps a map, no map is 0.
+function tempoKarteAusDatei(K, nr) {
+  if (!K.cfg.arr_ordner) return null;
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(K.cfg.arr_ordner, `wiedergabe-${nr}.json`), 'utf8'));
+    return Array.isArray(j.tempo_karte?.punkte) && j.tempo_karte.punkte.length > 0;
+  } catch {
+    return null;
+  }
+}
+function tempoKarteZustand(K, z) {
+  const t = K.arr.tempoKarte;
+  if (z === undefined) z = !t.da ? 0 : t.zustand === 0 ? 1 : t.zustand;
+  t.zustand = z;
+  if (t.gemeldet === z) return;
+  t.gemeldet = z;
+  K.aus('/zustand/arr/tempo_karte', [z]);
+}
+// The map is on the clock: a playback with a map, a start that waits or plays (not a freeze), the state aktiv. Like the core a ramp of another source is refused then (6 tempo_karte),
+// a ramp of andreas sets the state 2. Returns true when the ramp is refused (core.mjs /k/tempo/rampe calls it for every ramp in range).
+function tempoKarteRampe(K, a, b) {
+  const t = K.arr.tempoKarte;
+  if (!t.da || t.zustand !== 1 || !(K.arr.status === 1 || K.arr.status === 2) || K.arr.freeze) return false;
+  if (a.quelle !== 'andreas') {
+    K.q(b, 6, 'tempo_karte');
+    return true;
+  }
+  tempoKarteZustand(K, 2);
+  return false;
+}
+
 function beidesQ(K, b, tu) {   // Quittung 1 jetzt, 3 am nächsten Blockanfang (wie der Kern: angenommen und fertig)
   K.q(b, 1);
   K.sofortQ.push(() => {
@@ -194,6 +226,9 @@ function ladenTausch(K, s, nr, b) {
   if (lanen) lanenTauschen(K, lanen);
   const maschinen = maschinenAusDatei(K, nr);
   if (maschinen) K.arr.maschinen = maschinen;
+  const karte = tempoKarteAusDatei(K, nr);
+  if (karte !== null) K.arr.tempoKarte.da = karte;
+  tempoKarteZustand(K);
 }
 // Studio jam (/k/arr/laden_ab): the pending load waits for its master beat on the mock clock. A newer one replaces it, /k/arr/stopp and /k/set/neu drop it (7 abbruch).
 function abVerwerfen(K, s) {
@@ -229,6 +264,7 @@ const modul = {
       maschinen: new Map(),   // groove machines: the machine tracks of the loaded playback file (see maschinenAusDatei); empty without a file
       zellen: new Map(),   // loop deck V0: spur (project track id, string) -> { zelle, ab_beat, versatz_beats, wartend, wartend_ab }, the state /zustand/zelle reports; a track enters on its first launch or stop
       zellenWarten: new Map(),   // loop deck V0: spur -> the one pending launch { art: 'start' | 'stopp', zelle, versatz_beats, ab_beat, sample, spaet, b } (a newer command for the same track replaces it)
+      tempoKarte: { da: false, zustand: 0, gemeldet: null },   // tempo map task 3: the loaded playback has a map, the state of D7, the last state reported
       arm: new Map(),      // 1.12 Slice 3 (D11): armed tracks, spur 1..128 -> mode (0 touch, 1 latch, 2 write); a new core generation (a new stand-in) starts empty
       punkte: new Map(),   // 1.12 Slice 3 (D12): "spur/ziel" -> { gemeldet: sample of the block end that sent the last point, halt: the held point or null }
       lanen: new Set(),    // the fields that have a lane in the loaded playback, same keys
@@ -269,6 +305,7 @@ const modul = {
       melde(K, s);
     };
     // Spec 6.33 (core.mjs /k/tempo/rampe ruft es für jede Rampe im Bereich, gleich von welcher Quelle): bricht den Freeze ab
+    K.arrTempoKarteRampe = (a, b) => tempoKarteRampe(K, a, b);
     K.arrTempoRampe = (s) => {
       const a = K.arr;
       if (!a.freeze || K.mutation.has('arr_freeze_rampe_ohne_abbruch')) return;
@@ -282,6 +319,8 @@ const modul = {
   setNeu(K) {
     const a = K.arr;
     a.punkte.clear();   // the rate windows count in samples of the old axis
+    a.tempoKarte.zustand = 0;   // tempo map task 3: a new axis starts the map aktiv again
+    tempoKarteZustand(K);
     zelleAbbrechen(K, 0);   // loop deck V0: pending launches count in samples of the old axis
     abVerwerfen(K, 0);   // studio jam: a pending laden_ab counts in beats of the old axis
     if (!a.freeze || K.mutation.has('arr_freeze_set_neu_bleibt')) return;
@@ -362,6 +401,15 @@ const modul = {
       });
     },
     // 1.12 Slice 3 (§4.11, D11): arm a track for automation recording. Only andreas; spur 0 only disarms; the state lives in the stand-in like in the core.
+    // Tempo map task 3 (D7): an 1 plays the map again, an 0 switches it off; 1 and 2 at once, nothing changes without a map. Any source may switch.
+    '/k/arr/tempo_karte': (K, a, b) => {
+      if (a.an !== 0 && a.an !== 1) return K.q(b, 6, 'ausserhalb_bereich');
+      K.q(b, 1);
+      K.sofortQ.push(() => {
+        if (K.arr.tempoKarte.da) tempoKarteZustand(K, a.an ? 1 : 3);
+        K.q(b, 2, '', K.stempel);
+      });
+    },
     '/k/arr/arm': (K, a, b) => {
       if (!(a.spur >= 0 && a.spur <= 128) || (a.an !== 0 && a.an !== 1) || !(a.modus >= 0 && a.modus <= 2) || (a.spur === 0 && a.an === 1)) return K.q(b, 6, 'format');
       if (a.quelle !== 'andreas' && !K.mutation.has('arr_arm_cypher')) return K.q(b, 6, 'nur_andreas');

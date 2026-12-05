@@ -109,11 +109,59 @@ test('tempo: kept when the project already has tracks unless asked; outside 60..
   assert.ok(e.bericht.hinweise.some((h) => h.code === 'midi_tempo_ausserhalb'));
 });
 
-test('tempo changes are counted and reported, not mapped', () => {
+test('tempo changes become a tempo map when the file tempo is taken; they stay unmapped (and are reported) when it is not', () => {
   const f = smf([spur([tempoMeta(100), ...note(0, 60, 80, 48), tempoMeta(140, 400), ...note(0, 62, 80, 48)])]);
-  const b = planeImport(leseSmf(f), neuesProjekt('t'), {}, ctx).bericht;
-  assert.equal(b.tempo.aenderungen, 1); assert.equal(b.tempo.gesetzt_bpm, 100);
-  assert.ok(b.hinweise.some((h) => h.code === 'midi_tempowechsel' && /^1 tempo change/.test(h.text)));
+  const b = planeImport(leseSmf(f), neuesProjekt('t'), {}, ctx);
+  assert.equal(b.bericht.tempo.aenderungen, 1); assert.equal(b.bericht.tempo.gesetzt_bpm, 100);
+  assert.equal(b.bericht.hinweise.some((h) => h.code === 'midi_tempowechsel'), false);
+  const p = lauf(neuesProjekt('t'), b);
+  assert.equal(p.tempo_bpm, 100);
+  assert.deepEqual(p.tempo_karte, [{ beat: 448 / 192, bpm: 140 }]);
+  assert.ok(b.befehle.findIndex((x) => x.befehl === 'tempo_karte_setzen') > b.befehle.findIndex((x) => x.befehl === 'tempo_setzen'));
+  // a project with tracks keeps its tempo and gets no map; the hint says the changes are not mapped
+  const voll = neuesProjekt('t'); voll.tempo_bpm = 120;
+  voll.spuren.push(lauf(neuesProjekt('t'), planeImport(leseSmf(datei()), neuesProjekt('t'), { auswahl: ['2.10'] }, ctx)).spuren[0]);
+  const c = planeImport(leseSmf(f), voll, {}, ctx);
+  assert.equal(c.befehle.some((x) => x.befehl === 'tempo_karte_setzen'), false);
+  assert.ok(c.bericht.hinweise.some((h) => h.code === 'midi_tempowechsel' && /^1 tempo change/.test(h.text)));
+});
+
+const mitTempi = (liste) => smf([spur(liste.flatMap(([bpm, dt]) => [tempoMeta(bpm, dt)]).concat(note(0, 60, 80, 48)))]);
+
+test('three tempi: the first is the base tempo, the two others are two map entries at tick / ticks per quarter', () => {
+  const f = mitTempi([[90, 0], [120, 192 * 8], [150, 192 * 8]]);
+  const plan = planeImport(leseSmf(f), neuesProjekt('t'), {}, ctx);
+  const p = lauf(neuesProjekt('t'), plan);
+  assert.equal(p.tempo_bpm, 90);
+  assert.deepEqual(p.tempo_karte, [{ beat: 8, bpm: 120 }, { beat: 16, bpm: 150 }]);
+  assert.equal(plan.bericht.tempo.aenderungen, 2);
+});
+
+test('events closer than one beat fold into the kept one (the later bpm wins, hint); a bpm outside 60..200 is clamped with a hint', () => {
+  const f = mitTempi([[90, 0], [100, 96], [120, 192 * 4], [250, 192 * 4]]);
+  const plan = planeImport(leseSmf(f), neuesProjekt('t'), {}, ctx);
+  const p = lauf(neuesProjekt('t'), plan);
+  assert.equal(p.tempo_bpm, 100, 'the second event is half a beat after the first and folds into the base');
+  assert.deepEqual(p.tempo_karte, [{ beat: 4.5, bpm: 120 }, { beat: 8.5, bpm: 200 }]);
+  assert.ok(plan.bericht.hinweise.some((h) => h.code === 'midi_tempo_gefaltet'));
+  assert.ok(plan.bericht.hinweise.some((h) => h.code === 'midi_tempo_geklemmt'));
+});
+
+test('40 tempi: the map is cut at 31 entries with a hint that names the beat where it ends', () => {
+  const f = mitTempi(Array.from({ length: 40 }, (_, i) => [80 + i, i === 0 ? 0 : 192 * 2]));
+  const plan = planeImport(leseSmf(f), neuesProjekt('t'), {}, ctx);
+  const p = lauf(neuesProjekt('t'), plan);
+  assert.equal(p.tempo_bpm, 80);
+  assert.equal(p.tempo_karte.length, 31);
+  assert.equal(p.tempo_karte.at(-1).beat, 62);
+  const h = plan.bericht.hinweise.find((x) => x.code === 'midi_tempo_karte_gekuerzt');
+  assert.ok(h && /beat 62/.test(h.text), JSON.stringify(h));
+});
+
+test('a file with one tempo writes no map command', () => {
+  const plan = planeImport(leseSmf(datei()), neuesProjekt('t'), {}, ctx);
+  assert.equal(plan.befehle.some((x) => x.befehl === 'tempo_karte_setzen'), false);
+  assert.equal(lauf(neuesProjekt('t'), plan).tempo_karte, undefined);
 });
 
 test('selection and assignment: by key; unknown keys are refused; null leaves the track muted', () => {

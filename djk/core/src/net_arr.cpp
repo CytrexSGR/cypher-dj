@@ -53,7 +53,8 @@ bool Netz::arr_paket(const v::Adresse* a, const osc::Nachricht& m) {
   const bool stift = a->pfad == v::k_arr_stift.pfad;   // kraken patch field
   const bool zstart = a->pfad == v::k_arr_zelle_start.pfad, zstopp = a->pfad == v::k_arr_zelle_stopp.pfad;   // loop deck K6
   const bool gwert = a->pfad == v::k_arr_geraet_wert.pfad;   // groove machines K4
-  if (!laden && !start && !stopp && !loop && !metronom && !auto_ && !arm && !note && !stift && !zstart && !zstopp && !gwert) return false;
+  const bool tkarte = a->pfad == v::k_arr_tempo_karte.pfad;   // tempo map task 3
+  if (!laden && !start && !stopp && !loop && !metronom && !auto_ && !arm && !note && !stift && !zstart && !zstopp && !gwert && !tkarte) return false;
   Befehl b{};
   b.id = m.werte[0].h;
   kopiere(b.quelle, m.werte[1].s, sizeof b.quelle);
@@ -175,6 +176,10 @@ bool Netz::arr_paket(const v::Adresse* a, const osc::Nachricht& m) {
       b.art = Befehl::ARR_ZELLE_STOPP;
       b.ab_beat = m.werte[v::feld::k_arr_zelle_stopp::ab_beat].d;
     }
+  } else if (tkarte) {   // tempo map task 3 (D7): the map plays again (1) or is off (0)
+    b.art = Befehl::TEMPO_KARTE;
+    b.an = m.werte[v::feld::k_arr_tempo_karte::an].i;
+    if (b.an != 0 && b.an != 1) return ab("ausserhalb_bereich");
   } else {
     namespace f = v::feld::k_arr_metronom;
     b.art = Befehl::ARR_METRONOM;
@@ -281,6 +286,12 @@ bool Netz::arr_ereignis(const Ereignis& e) {
   if (e.art == Ereignis::MIDI_ZUSTAND) {   // strand 7 task 3.3, §5.13 /zustand/arr/midi ,iiiii: spur, gehalten, ein, aus, verloren
     osc::Schreiber s(v::zustand_arr_midi);
     s.i(e.deck).i(e.midi_zahl[0]).i(e.midi_zahl[1]).i(e.midi_zahl[2]).i(e.midi_zahl[3]);
+    an_alle(s);
+    return true;
+  }
+  if (e.art == Ereignis::TEMPO_KARTE_ZUSTAND) {   // tempo map task 3, §5.13 /zustand/arr/tempo_karte ,i: zustand
+    osc::Schreiber s(v::zustand_arr_tempo_karte);
+    s.i(e.tempo_karte_zustand);
     an_alle(s);
     return true;
   }

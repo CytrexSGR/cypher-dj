@@ -21,6 +21,7 @@ import type { Art, Umschlag } from '../../inhalt/envelope.ts';
 import type { ProjZugang } from '../proj/area.ts';
 import { keineAnalyse } from './analysis_schnitt.ts';
 import type { InhaltAnalyse } from './analysis_schnitt.ts';
+import { clipBpm } from '../../project/tempo_rechnung.ts';
 
 export interface InhaltOptionen {
   inhalt?: InhaltZugang;                                       // the access layer (default: over `ablage`)
@@ -191,7 +192,7 @@ export function inhaltBereich(k: BereichKontext, zugang: ProjZugang, o: InhaltOp
         const tempo = (await inhalt.lies(sha, 'tempo')) as Umschlag | null;
         for (const art of wahl ?? ARTEN) {
           const u = art === 'tempo' ? tempo : ((await inhalt.lies(sha, art)) as Umschlag | null);
-          if (u) arten[art] = bereichsSicht(g.clip, offen.projekt.tempo_bpm, u, tempo);
+          if (u) arten[art] = bereichsSicht(g.clip, clipBpm(offen.projekt, g.clip.start_beat), u, tempo);
         }
       }
       return { code: 200, j: { clip_id: id, quelle_sha: sha, start_beat: g.clip.start_beat, arten } };

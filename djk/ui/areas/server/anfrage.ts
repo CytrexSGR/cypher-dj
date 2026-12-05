@@ -7,6 +7,7 @@ import { kopfWert } from '../../http/hand_stufe.ts';
 import { handLogKopf } from '../../http/hand_log.ts';
 import { Router, type Route } from '../../http/router.ts';
 import { HarmonieFehler } from '../live/harmonie.ts';
+import { istKlangFahrt } from '../live/gewissen.ts';
 import { ZIELE, ZIEL_KURVE } from '../../public/curves.js';
 import { HAND_PRUEFMODUS_TEXT } from '../../public/messages.js';
 import { leseLoops } from '../../loops.ts';
@@ -23,6 +24,7 @@ import { geraetePanel } from '../../devices_parameter.ts';
 import { listeGraphen, findeGraph, ladePanel } from '../../graphs.ts';
 import { kanalBelegung } from '../../graph_belegt.ts';
 import { eingebautVonDatei } from '../../graphs_eingebaut.ts';
+import { tonhoeheFeld } from '../../graphs_tonhoehe.ts';
 import { studioPult, studioModul, studioBlock, liesGraphDatei, istStudioFehler } from '../../graph_studio.ts';   // wave 4: GET /graph/studio
 import { liesModulation, schreibeModulation } from '../../modulation.ts';
 import { liesKatalog } from '../../modulation_catalog.ts';
@@ -221,7 +223,7 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
       if (art !== 'bk') return this.json(a, 200, geraetePanel({ art }));
       const graph = url.searchParams.get('graph') ?? '';
       if (!findeGraph(graph)) return this.json(a, 404, { fehler: 'unbekannt' });
-      return this.json(a, 200, { ...geraetePanel({ art: 'bk', graph }), ...eingebautVonDatei(graph) });   // + eingebaut / leise_vorgaben when the graph has something to say
+      return this.json(a, 200, { ...geraetePanel({ art: 'bk', graph }), ...eingebautVonDatei(graph), ...tonhoeheFeld(graph) });   // + eingebaut / leise_vorgaben / tonhoehe when the graph has something to say
     } },
     { methode: 'POST', pfad: '/graph', schutz: F, handler: async (q, a) => this.graphLaden(await this.koerper(q), a) },
     { methode: 'GET', pfad: '/graph/plaetze', schutz: O, handler: (_q, a, url) => {   // Wave 4 lane A: every graph slot as one record, ?ebene=pult|modul
@@ -326,7 +328,7 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
       return this.json(a, 200, { ok: true, ansage: this.ansageZeile });
     } },
     { methode: 'GET', pfad: '/klang', schutz: O, handler: (_q, a) => this.json(a, 200, this.leseWirtMeldungen()) },   // Task 3: was die Wirte gerade melden (wirt-<gruppe>.json), null ohne Datei
-    { methode: 'POST', pfad: '/klang', schutz: F, handler: async (q, a) => { const d = await this.koerper(q); if (!this.aktionPasst(q, d, a)) return; await this.klang(d, a); if (a.statusCode === 200 && ['lade', 'setze', 'fahre', 'param'].includes(String(d.aktion))) { const kanal = KLANG_KANAL[String(d.gruppe)]; if (kanal) { this.bewegung.vermerke(kanal, 'klang'); if (d.aktion === 'lade') this.gewissen.material(stromVonKanal(kanal)!, 'klang'); } } } },   // the book keys the stream channel; `params` is a read
+    { methode: 'POST', pfad: '/klang', schutz: F, handler: async (q, a) => { const d = await this.koerper(q); if (!this.aktionPasst(q, d, a)) return; await this.klang(d, a); if (a.statusCode === 200 && ['lade', 'setze', 'fahre', 'param'].includes(String(d.aktion))) { const kanal = KLANG_KANAL[String(d.gruppe)]; if (kanal) { this.bewegung.vermerke(kanal, 'klang'); if (d.aktion === 'lade') this.gewissen.material(stromVonKanal(kanal)!, 'klang'); else if (istKlangFahrt(d)) this.gewissen.fahrt(stromVonKanal(kanal)!, this.gewissenRolle); } } } },   // the book keys the stream channel; `params` is a read
     { methode: 'GET', pfad: '/welle', schutz: O, handler: async (_q, a, url) => await this.welleAus(url, a) },
     { methode: 'GET', pfad: '/fassung', schutz: O, handler: (_q, a, url) => this.fassungAus(url, a) },
   ];

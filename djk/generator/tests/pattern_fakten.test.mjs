@@ -22,7 +22,7 @@ test('n("0 2") with a scale gives notes; n without a scale and without s is a pi
   assert.equal(musterFakten('n("0 2")').mit_ton, 2);
 });
 test('s("sawtooth").note("c3 e3"): pitch and sound name together', () => {
-  assert.deepEqual(musterFakten('note("c3 e3").s("sawtooth")'), { ereignisse: 2, mit_ton: 2, klaenge: ['sawtooth'] });
+  assert.deepEqual(musterFakten('note("c3 e3").s("sawtooth")'), { ereignisse: 2, mit_ton: 2, toene: 2, klaenge: ['sawtooth'] });
 });
 test('s("bd*2").n("1 2"): a sound with an index is NOT a pitch (midiNote leaves n alone when s is set)', () => {
   assert.deepEqual(musterFakten('s("bd*2").n("1 2")'), { ereignisse: 2, mit_ton: 0, klaenge: ['bd'] });
@@ -59,4 +59,20 @@ test('taub: room and lpf (cutoff) are deaf on both kinds, clip is carried; a pla
 });
 test('taub: a kit field is deaf on an instrument stream only', () => {
   assert.deepEqual(musterFakten('s("bd*2").speed(2)').taub, { midi: ['speed'] });
+});
+
+// Wave 28 G2: `toene`, the number of different pitches in the first bars, only when there are two or more (one pitch and no pitch say nothing)
+test('toene: counted by pitch, not by event; absent for one pitch, for no pitch and for silence', () => {
+  assert.equal(musterFakten('note("c3 e3 g3 c3")').toene, 3);
+  assert.equal(musterFakten('n("0 2 4").scale("C3:major")').toene, 3);
+  assert.equal(Object.hasOwn(musterFakten('note("c3*8")'), 'toene'), false);
+  assert.equal(Object.hasOwn(musterFakten('s("hh*16")'), 'toene'), false);
+  assert.equal(Object.hasOwn(musterFakten('silence'), 'toene'), false);
+});
+test('toene: a second pitch in a later bar of a long cycle counts (8 bars are asked)', () => {
+  assert.equal(musterFakten('cat(note("c3*4"), note("c3*4"), note("g3"))').toene, 2);
+});
+test('toene: a chord counts each of its notes; the same note an octave up is another pitch', () => {
+  assert.equal(musterFakten('note("[c3,e3,g3]")').toene, 3);
+  assert.equal(musterFakten('note("c3 c4")').toene, 2);
 });

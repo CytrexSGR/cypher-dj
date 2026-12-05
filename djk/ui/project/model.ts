@@ -44,7 +44,7 @@ export {
   type ReturnHall, type ReturnLoopdeck, type ReturnStrudel, type SchluesselQuelle, type Send, type SendZiel, type SessionEinstellung,
   type SessionSzene, type Spur, type SpurAufnahme, type Szene, type Take, type Tonart, type Warp, type WarpModus, type WarpQuelle, type WarpZiel,
   type Euklid, type EuklidOp, type Maschine, type MaschinenRaster, type MaschinenTyp, type MaschinenZelle,
-  type WirtGeraet, type Zeile, type ZellHuelle, type ZellScheiben, type ZellSlot, type ZellZiel, type Zelle, type Ziel, type ZielBereich,
+  type TempoPunkt, type WirtGeraet, type Zeile, type ZellHuelle, type ZellScheiben, type ZellSlot, type ZellZiel, type Zelle, type Ziel, type ZielBereich,
 } from './model_types.ts';
 export {
   alleInserts, alleRacks, alleStraenge, alleZellen, entferneLeereTakes, ersterFreierPlatz, geparkteGruppen, hoechste, insertZeilen,

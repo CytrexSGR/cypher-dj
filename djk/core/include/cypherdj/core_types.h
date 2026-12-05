@@ -56,6 +56,7 @@ struct Befehl {
     TAKTART = 64,          // time signature phase 2 (§4.2 /k/taktart): nr = beats per bar (2..12), id, quelle; applied at once in the cycle (takt_beats_), answered 1 and 3, no pointer, no allocation
     ARR_GERAET_WERT = 65,  // groove machines K4 (§4.11 /k/arr/geraet_wert): pfad = machine track id text, nr = device parameter (rb338 index 0..6, bk knob 0..63), wert = 0..1; Arrangement::geraet_wert_live (callback thread), applied at the start of the next block as the base value of the sink; no pointer, no allocation
     HAND_STELLUNG = 66,    // lc3 value feedback (§4.3 /k/hand/stellung): pfad = regulator path, wert = physical position 0..1 of its control now; queued as a Griff of art stellung (position only), no pointer, no allocation, no quittung on success
+    TEMPO_KARTE = 67,      // tempo map task 3 (§4.11 /k/arr/tempo_karte): an = 1 the playback's tempo map plays again (armed from the current project beat), an = 0 it is off; receipts 1 and 2 at once, no pointer
     ARR_NOTE = 58,         // sampler plan A1 task 7 (§4.11 /k/arr/note): nr = spur (1..128), politik = ton (0..127), fassung = vel (0..127, 0 = off); plays one note on a project track through Arrangement::live_note (callback thread, stamp = cycle start), no pointer, no allocation
   };
   int32_t art;
@@ -152,6 +153,7 @@ struct Ereignis {
     MOD_ZUSTAND = 53,                // strand 6 task 1.5 (§5.13 /zustand/mod ,if): deck = modulator nr (1..16), wert = output -1..1 before depth at the last sample of the previous block; 25 Hz per modulator of the snapshot, playing or stopped
     NOTE = 55,                       // plan 2 task 5 (§5.8 /e/note): deck = quelle (1..8 midi_ein_1..8), teil = ton, status = vel (0 = off),
                                      // sample = cycle start + JACK offset, beat = clock beat there
+    TEMPO_KARTE_ZUSTAND = 56,        // tempo map task 3 (§5.13 /zustand/arr/tempo_karte ,i): tempo_karte_zustand 0 no map, 1 aktiv, 2 uebersteuert (the hand's ramp), 3 aus; on change and at 2 Hz
     SEITENZIEL = 66,                 // learn page targets task 1 (§5.8 /e/seitenziel): pfad = target text of the learned entry,
                                      // status = wert (taste: 1 press, 0 release),
                                      // deck = quelle (0 hand_in, 1..8 midi_ein_1..8), sample = cycle start + JACK offset, beat = clock beat there
@@ -218,6 +220,7 @@ struct Ereignis {
   int32_t rec_midi_scharf;   // 1.8 T7a, REC_ZUSTAND: Zahl der MIDI-scharfen Spuren (eingang 30)
   int64_t rec_luecken;  // 1.8, REC_ZUSTAND: Lücken des laufenden Takes
   int32_t midi_zahl[4];   // strand 7 task 3.3, MIDI_ZUSTAND: gehalten, ein, aus, verloren (the three counters wrap)
+  int32_t tempo_karte_zustand;   // tempo map task 3, TEMPO_KARTE_ZUSTAND: 0 no map, 1 aktiv, 2 uebersteuert, 3 aus
 };
 
 constexpr int32_t ARR_FREEZE_ABGELEHNT = 3;  // Paket K3: Ereignis ARR_FREEZE eines abgelehnten Auftrags (Quittung 6 kam schon)

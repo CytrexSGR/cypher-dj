@@ -48,7 +48,7 @@ export interface ProjZugang {
   maschinenLauf?(): StartLauf | null;
   schreibeWiedergabe(p: Projekt): { nr: number; datei: string };                         // nächste Nummer des einen Zählers, ohne /k/arr/laden
   naechsteNummer(): number;                                                              // Spec 6.25: Freeze-Kennung aus dem einen Wiedergabe-Zähler
-  tempoAnMaster(): Promise<void>;                                                        // wirft deck_laeuft, wenn Master-Tempo abweicht und ein Deck läuft
+  tempoAnMaster(beat?: number): Promise<void>;   // wirft deck_laeuft, wenn Master-Tempo abweicht und ein Deck läuft
   // Spec 6.23: gibt die Freigabe zurück; 6.32: wirft 409 beschaeftigt, solange ein Öffnen läuft
   sperreLaden(fuer?: 'aufnahme'): () => void;   // 1.8: 'aufnahme' darf den eigenen Transport starten (Nachbesserung 1, B1)
   ausgabeLauf(l: AusgabeLauf | null): void;                                              // Spec 6.34 (Paket S3): laufender Freeze/Export für GET /proj/aktuell
@@ -171,7 +171,7 @@ export function projBereich(ctx: BereichKontext, opt: ProjOptionen = {}): Bereic
       projektOrdner: (slug) => s.projektOrdner(slug),
     legeModul: (name) => s.legeModul(name), speichereProjekt: (slug, p) => s.speichereProjekt(slug, p),
     arbeitsordner: () => s.arbeitsordner, haken: () => s.zugangHaken(), uebernimm: (w, meta) => s.uebernimm(w, meta),
-    schreibeWiedergabe: (p) => s.schreibeWiedergabeFuer(p), naechsteNummer: () => s.naechsteNummer(), tempoAnMaster: () => s.tempoAnMaster(),
+    schreibeWiedergabe: (p) => s.schreibeWiedergabeFuer(p), naechsteNummer: () => s.naechsteNummer(), tempoAnMaster: (beat) => s.tempoAnMaster(beat),
     sperreLaden: (fuer) => s.sperreLaden(fuer), ausgabeLauf: (l) => s.setzeAusgabeLauf(l),
     transport: (d, quelle) => s.transport(d, quelle),
     aendern: (d, quelle) => s.aendern(d, quelle), aufnahmeLauf: (l) => s.setzeAufnahmeLauf(l), aufnahmeAktiv: () => s.aufnahmeAktiv(),

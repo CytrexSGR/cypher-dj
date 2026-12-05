@@ -23,6 +23,10 @@ export function kopfStand({ arr, arrZeit, t, hochrechne, loop }) {
 // 1.12 S3 task 5 (AK11): the button RE-ENABLE AUTOMATION gives every overridden lane back; it is active only while the server lists an override
 export const RE_ENABLE_TEXT = 'RE-ENABLE AUTOMATION';
 export const reEnableAn = (liste) => Array.isArray(liste) && liste.length > 0;
+/** The name of the core's tempo map state (/zustand/arr/tempo_karte): 0 no map, 1 aktiv, 2 uebersteuert, 3 aus; an unknown code is no map. */
+export const kartenName = (z) => [null, 'aktiv', 'uebersteuert', 'aus'][Number(z)] ?? null;
+/** A /zustand/arr report with the last known map state (the core sends it as its own report; undefined = not reported yet, the report stays as it is). */
+export const arrMitKarte = (arr, karte) => (karte === undefined ? arr : { ...arr, tempo_karte: karte });
 export const kernText = (f) => `core rev ${f.nr} · ${STATUS_TEXT[f.status] ?? f.status}`;
 export const KERN_UNBEKANNT = 'core state unknown';
 // 1.10 Slice 2 (AK19): Lampe SET LIMITER. limiter_db ist die größte Absenkung des Set-Limiters (≤ 0, hält 0,5 s im Kern); unter −0,1 dB leuchtet sie.
@@ -132,8 +136,13 @@ export function bindeTransport(ctx) {
   // the text is cut to 16 characters in a narrow window (production.css): the title keeps all of it
   const kernAnzeige = (t) => { setzeText($('kern'), t); $('kern').title = t; };   // title equals the text (layout audit)
   ctx.beimEreignis.push((a, f) => {
+    if (a === '/zustand/arr/tempo_karte') {   // tempo map task 18: the core's state of the map (0 no map, 1 aktiv, 2 uebersteuert, 3 aus); kept over every /zustand/arr
+      st.tempoKarte = kartenName(f.zustand);
+      if (st.arr) st.arr = arrMitKarte(st.arr, st.tempoKarte);
+      return;
+    }
     if (a !== '/zustand/arr') return;
-    st.arr = f; arrZeit = performance.now();
+    st.arr = arrMitKarte(f, st.tempoKarte); arrZeit = performance.now();
     kopf.melde(Number(f.projekt_beat), ctx.bpm(), arrZeit, f.status === 2);
     kernAnzeige(kernText(f));
     $('limiter').hidden = !limiterAn(f);

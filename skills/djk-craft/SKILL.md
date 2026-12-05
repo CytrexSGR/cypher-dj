@@ -134,8 +134,8 @@ pattern (`strudel`) or as a clip (`proj_muster`). What you need to know:
   number of variants of each; the answer of a refused write lists them too (`klang_unbekannt`). On a drum stream an unknown
   name is dropped without a word, so look the names up first.
 - **Dynamics:** `.velocity("0.9 0.5")` (0..1) for accents; `.clip(0.5)` shortens notes to half their step, `.clip(1)` makes
-  them touch. `clip` works on a jam track and in a clip only: on a live
-  stream it is deaf and a note lasts its whole step, so a card played on a stream (`strudel`) writes its short notes as 16ths with rests.
+  them touch. `clip` (and `legato`) sets the note length on a jam track, in a clip and on an instrument stream alike, so a card
+  plays on a stream as it is written.
 - **Periods of 1, 2, 4, 8 or 16 bars close cleanly.** Any other whole period up to 16 bars (3, 6, 12 ...) is kept but jumps where the 32-bar module wraps (the answer says `naht: true`); a pattern with no period up to 16 bars is cut at 16 bars.
   Three-against-four figures are written to close inside one bar (see `sequences.md`).
 - **Randomness loops after 16 bars.** `rand`, `?`, `degradeBy`, `sometimes` differ from bar to bar, but the clip keeps 16 bars of

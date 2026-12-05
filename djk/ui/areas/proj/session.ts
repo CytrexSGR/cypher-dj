@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Projekte, projektWurzelVorgabe, setzeVorgabenQuelle, type ProjektEintrag } from '../../project/storage.ts';
 import { type AnalyseEintrag, type AnalyseEnde, AnalyseListe, type Anforderung, type Wunsch } from './analysis.ts';
+import { renderBpm } from '../../project/tempo_rechnung.ts';
 import { type DekodiertZustand, type Projekt, sucheSpur } from '../../project/model.ts';
 import { type AufnahmeZiel, AutoAufnahme } from './recording_auto.ts';
 import type { BereichKontext } from '../../http/router.ts';
@@ -712,9 +713,9 @@ export class ProjSitzung {
   }
   // Projekttempo an den Master auf dem einen Tempo-Weg (Spec 2.7), zurück erst nach dem Rampen-Ende. deck_laeuft nur, wenn das Master-Tempo
   // abweicht UND ein Deck läuft.
-  async tempoAnMaster(): Promise<void> {
+  async tempoAnMaster(beat = 0): Promise<void> {
     const o = this.brauchOffen();
-    const t = await this.tempoVorStart(o.projekt.tempo_bpm, 'andreas');
+    const t = await this.tempoVorStart(renderBpm(o.projekt, beat), 'andreas');
     const grund = (t.fehler ?? t.grund) as string | undefined;
     if (grund) throw new ProjFehler(grund === 'kein_kern' ? 503 : 409, grund, { tempo: t });
   }

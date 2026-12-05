@@ -45,6 +45,7 @@ import { pfadVon, pfadVonGruppe, reglerAusProjekt, rendere, schluesselPlan, schl
 import { streifenSicht } from './loudness_streifen.ts';
 import { messeLautheit, type Lautheit } from '../../project/loudness.ts';
 import { mitGrenze } from '../../project/pool.ts';
+import { dauerMs, hatKarte, renderBpm, stempelKarte, type TempoEintrag } from '../../project/tempo_rechnung.ts';
 import {
   GRUND_RUHT, OHNE_LAUTHEIT, RENDER_PARALLEL, STILLE_DB, Zeilen, leseKurve, leereReihe, messeRender, ruhendeClips, stilleAngaben, untermessgrenze, type
   GruppenLautheit, type GruppenReihe, type LautheitAntwort, type LautheitVerlauf, type Messung, type SpurLautheit, type SpurReihe,
@@ -215,7 +216,7 @@ export class Ausgabe {
   gib(): void { this.lauf = null; this.zugang.ausgabeLauf(null); }
   private sicht(p: Projekt, spurId: string): string | null {
     const s = sucheSpur(p, spurId);
-    return s ? `${kanonisch(spurSicht(s, false))}@${p.tempo_bpm}` : null;
+    return s ? `${kanonisch(spurSicht(s, false))}@${p.tempo_bpm}${hatKarte(p) ? `@${JSON.stringify(p.tempo_karte)}` : ''}` : null;
   }
 
   async freeze(d: Record<string, unknown>): Promise<{ rev: number; projekt: Projekt }> {
@@ -225,6 +226,8 @@ export class Ausgabe {
     if (typeof an !== 'boolean') return fehl('argument_ungueltig', 'an: true or false is required');
     this.pruefeSchreiben();
     const o = this.offen();
+    if (hatKarte(o.projekt)) fehl('tempo_karte',
+      'Freeze does not work under a tempo map yet; the export (offline or real time) plays the map, or remove the map to freeze.');
     const spur = sucheSpur(o.projekt, spurId) ?? fehl('spur_unbekannt', `there is no track ${spurId}`);
     if (!istWirt(spur)) fehl('keine_wirtspur', `${spur.name} is not a Surge track`);
     if (Boolean(spur.freeze) === an) return { rev: o.projekt.rev, projekt: o.projekt };   // schon so: kein Fehler, nichts geändert
@@ -273,6 +276,9 @@ export class Ausgabe {
 
   // Freeze an: Prüfungen, dann die Sperre (Spec 6.33: vor tempoAnMaster), Echtzeit-Durchlauf, Eintrag, Freigabe in jedem Ausgang
   private async friereEinUndSetze(spurId: string, name: string): Promise<{ rev: number; projekt: Projekt }> {
+    // Every freeze path ends here (freeze(), export, loudness, analysis): frozen audio is fixed in seconds at the base tempo and would drift against a map
+    if (hatKarte(this.offen().projekt)) fehl('tempo_karte',
+      'Freeze does not work under a tempo map yet; the export (offline or real time) plays the map, or remove the map to freeze.');
     const vorher = sucheSpur(this.offen().projekt, spurId) ?? fehl('spur_unbekannt', `there is no track ${spurId}`);
     const b = klingendeNoten(vorher) > 0 ? freezeBereich(vorher) : null;
     if (b === null) return fehl('spur_leer', `${vorher.name} has no notes that sound`);
@@ -447,6 +453,9 @@ export class Ausgabe {
   // Spec 2.5: Wirt-Spuren vorher einfrieren, eine nach der anderen (mit Sperre wie /proj/freeze, Spec 6.23, 6.33), dann die Export-Wiedergabe schreiben
   // (nie geladen; der Aufrufer löscht die Datei). was: für die Meldung „new notes … during the <was>“.
   async friereEinUndSchreibe(was: string): Promise<{ jetzt: ProjOffen; p: Projekt; w: { nr: number; datei: string } }> {
+    // Under a tempo map nothing may freeze (it would be frozen at the base tempo); refuse before the first track, not half way through
+    if (hatKarte(this.offen().projekt) && this.offen().projekt.spuren.some(brauchtFreeze)) fehl('tempo_karte',
+      'Freeze does not work under a tempo map yet; the export (offline or real time) plays the map, or remove the map to freeze.');
     // 1.9 (E3): the hosts of every slot that must be frozen are checked before the first freeze, so a dead second host does not leave the first track frozen
     this.pruefeWirt([...new Set(this.offen().projekt.spuren.filter(brauchtFreeze).flatMap(wirtSlots))].sort());
     let erster = true;
@@ -503,11 +512,11 @@ export class Ausgabe {
   rendereTeil(o: { p: Projekt; nr: number; von: number; bis: number; aus: string; reglerDatei: string; regler: Record<string, number>;
     nurSchluessel: string[]; trockenAus: boolean; env?: Record<string, string> }): Promise<RenderAntwort> {
     fs.writeFileSync(o.reglerDatei, JSON.stringify(o.regler));
-    const dauerMs = (o.bis - o.von) * 60_000 / o.p.tempo_bpm;
-    return rendere({ programm: (this.opt.render ?? (() => [renderProgramm()]))(), nr: o.nr, von_beat: o.von, bis_beat: o.bis, bpm: o.p.tempo_bpm,
+    const dauer = dauerMs(o.p, o.von, o.bis);
+    return rendere({ programm: (this.opt.render ?? (() => [renderProgramm()]))(), nr: o.nr, von_beat: o.von, bis_beat: o.bis, bpm: renderBpm(o.p, o.von),
       aus: o.aus, arbeitsordner: this.zugang.arbeitsordner(), spurRegler: o.reglerDatei, ohneZustand: true, instanz: (this.opt.instanz ?? instanz)(),
       // 1.10: alle am PM, damit die Summe dem Standard-Export gleicht (AK24)
-      zeitlimitMs: Math.ceil(4 * dauerMs) + 60_000, abbruch: this.renderAbbruch!.signal, abgriff: 'produktion', nurSchluessel: o.nurSchluessel,
+      zeitlimitMs: Math.ceil(4 * dauer) + 60_000, abbruch: this.renderAbbruch!.signal, abgriff: 'produktion', nurSchluessel: o.nurSchluessel,
       trockenAus: o.trockenAus, env: o.env });
   }
 
@@ -547,7 +556,7 @@ export class Ausgabe {
           const aus = path.join(dir, `${name}.wav`);
           const r = await this.rendereTeil({ p, nr: nrW, von, bis, aus, reglerDatei: path.join(dir, `${name}.json`), nurSchluessel, trockenAus,
             regler: d.ohne_master === true ? { ...regler, ...masterVorStufe(p) } : regler });
-          return messeRender(r, aus, this.opt.ffmpeg, kurve, von, p.tempo_bpm);
+          return messeRender(r, aus, this.opt.ffmpeg, kurve, von, p.tempo_karte, p.tempo_bpm);
         };
         // the jobs fill their places in the lists by index, so the answer keeps the order of the old serial loop whatever finishes first
         const jobs: (() => Promise<void>)[] = [];
@@ -630,7 +639,7 @@ export class Ausgabe {
   // ANALYZE window, slice 1 (POST /proj/analyse): checks that need no lock. Argument fields, Stop Cypher, open project, range (as the export, with the
   // default of songBereich), then the sources: a vanished track, group or return is refused here, before anything is rendered. The lock and the
   // transport are not looked at: a cached answer or a join with the running analysis must work while another run holds the lock.
-  analyseVorpruefung(d: Record<string, unknown>): { slug: string; rev: number; von: number; bis: number; tempo_bpm: number } {
+  analyseVorpruefung(d: Record<string, unknown>): { slug: string; rev: number; von: number; bis: number; tempo_bpm: number; tempo_karte?: TempoEintrag[] } {
     for (const k of Object.keys(d)) if (!['quelle', 'vergleich', 'von_beat', 'bis_beat', 'ohne_freeze', 'ohne_master'].includes(k)) fehl('argument_ungueltig',
       `unknown field ${k}`);
     if (d.ohne_freeze !== undefined && typeof d.ohne_freeze !== 'boolean') fehl('argument_ungueltig', 'ohne_freeze: true or false is required');
@@ -649,7 +658,7 @@ export class Ausgabe {
       if (x.art === 'gruppe' && !(p.gruppen ?? []).some((g) => g.id === x.id)) fehl('gruppe_unbekannt', `there is no group ${x.id}`);
       if (x.art === 'return' && !(p.returns ?? []).some((r) => r.id === x.id)) fehl('return_unbekannt', `there is no return ${x.id}`);
     }
-    return { slug: o.slug, rev: p.rev, von, bis, tempo_bpm: p.tempo_bpm };
+    return { slug: o.slug, rev: p.rev, von, bis, tempo_bpm: p.tempo_bpm, ...stempelKarte(p) };
   }
 
   /** Strand 5 slice 6 (masking over all pairs): the tracks that sound in the range with the length of their insert chain. The same selection as
@@ -679,7 +688,7 @@ export class Ausgabe {
    *  WAVs to `nimm` while they exist. A strip the mix silences is a part with `stumm: true` and no render. Everything temporary is gone when this returns,
    *  whatever happens. Unlike lautheit() the transport may run when no track needs a freeze (the offline render does not touch the playing core). */
   async rendereStreifen<T>(quellen: AnalyseQuelle[], von: number, bis: number, ohneFreeze: boolean,
-    nimm: (r: { rev: number; slug: string; tempo_bpm: number;
+    nimm: (r: { rev: number; slug: string; tempo_bpm: number; tempo_karte?: TempoEintrag[];
       /** The model the strips were rendered from (read only: copy what is needed before the first await). */
       projekt: Projekt;
       teile: ({ name: string; datei: string; spitze_db: number; frames: number } | { name: string; stumm: true })[] }) => Promise<T>,
@@ -714,7 +723,7 @@ export class Ausgabe {
           teile.push({ name: 'Master', ...await render('master', reglerAusProjekt(p), wnr) });
         }
       }
-      return nimm({ rev: p.rev, slug: jetzt.slug, tempo_bpm: p.tempo_bpm, projekt: p, teile });
+      return nimm({ rev: p.rev, slug: jetzt.slug, tempo_bpm: p.tempo_bpm, ...stempelKarte(p), projekt: p, teile });
     }, von, bis);
   }
 
@@ -741,7 +750,7 @@ export class Ausgabe {
   }
 
   async rendereKlangVarianten<T>(spurId: string, varianten: readonly KlangVariante[], von: number, bis: number,
-    nimm: (r: { rev: number; slug: string; tempo_bpm: number;
+    nimm: (r: { rev: number; slug: string; tempo_bpm: number; tempo_karte?: TempoEintrag[];
       teile: ({ datei: string; spitze_db: number; frames: number } | { stumm: true })[] }) => Promise<T>,
     opt: { env?: Record<string, string> } = {}): Promise<T> {
     const s0 = sucheSpur(this.offen().projekt, spurId) ?? fehl('spur_unbekannt', `there is no track ${spurId}`);
@@ -766,7 +775,7 @@ export class Ausgabe {
       const teile: ({ datei: string; spitze_db: number; frames: number } | { stumm: true })[] = [];
       if ((stummImMix(p, s) && !hatLane(s)) || !belegteSpuren(p, von, bis, this.zugang.maschinenLauf?.()).includes(s)) {
         for (const _ of varianten) teile.push({ stumm: true });
-        return nimm({ rev: p.rev, slug: jetzt.slug, tempo_bpm: p.tempo_bpm, teile });
+        return nimm({ rev: p.rev, slug: jetzt.slug, tempo_bpm: p.tempo_bpm, ...stempelKarte(p), teile });
       }
       for (const [i, v] of varianten.entries()) {
         const cand = 'projekt' in v ? v.projekt : null;     // regler and key plan follow the candidate (a stage keyed by the kick keeps its source)
@@ -779,7 +788,7 @@ export class Ausgabe {
         try { teile.push(await render(`variante-${i + 1}`, regler, w.nr, plan.ids, false, opt.env)); }
         finally { fs.rmSync(w.datei, { force: true }); }
       }
-      return nimm({ rev: p.rev, slug: jetzt.slug, tempo_bpm: p.tempo_bpm, teile });
+      return nimm({ rev: p.rev, slug: jetzt.slug, tempo_bpm: p.tempo_bpm, ...stempelKarte(p), teile });
     }, von, bis);
   }
 

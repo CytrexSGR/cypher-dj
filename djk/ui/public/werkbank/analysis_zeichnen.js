@@ -2,6 +2,7 @@
 // the source list of the selectors and number text. No DOM here (tested in tests/werkbank_analysis_zeichnen.test.mjs); analysis.js draws with them.
 // UI texts English.
 import { tonName } from '../production/pianoroll.js';
+import { beatZuSek } from '../production/tempo_map.js';
 import { mixZuege } from './mix.js';
 import { returnListe } from '../production/routing.js';
 
@@ -41,7 +42,10 @@ export function spalteBei(beat, antwort) {
   const z = antwort?.quelle?.zeitbild;
   if (!z || !Number.isFinite(beat) || !(antwort.tempo_bpm > 0) || !(z.sek_je_spalte > 0)) return null;
   if (beat < antwort.von_beat || beat >= antwort.bis_beat) return null;
-  const s = Math.floor(((beat - antwort.von_beat) * 60 / antwort.tempo_bpm) / z.sek_je_spalte);
+  // under a tempo map (the answer carries it) the seconds of a beat are the map's, else the old one-tempo expression
+  const k = antwort.tempo_karte, b0 = antwort.von_beat;
+  const sek = k?.length ? beatZuSek(k, antwort.tempo_bpm, beat) - beatZuSek(k, antwort.tempo_bpm, b0) : (beat - b0) * 60 / antwort.tempo_bpm;
+  const s = Math.floor(sek / z.sek_je_spalte);
   return Math.min(z.spalten - 1, Math.max(0, s));
 }
 

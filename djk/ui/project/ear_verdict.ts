@@ -11,6 +11,7 @@ import {
 } from './ear_contract.ts';
 import { rolleVon, KICK_QUELLEN, PEGEL_FENSTER, SCHLAG_ROLLEN, TON_ROLLEN, type Rolle } from './ear_roles.ts';
 import { absNoten, grooveMass, tonartClash, tonPruefbar } from './ear_notes.ts';
+import { stempelKarte } from './tempo_rechnung.ts';
 import { baueBloecke, spaltenBloecke, takt, takteBeats, letzterTakt } from './ear_bloecke.ts';
 
 export interface UrteilSpur { id: string; name: string; messung: Teilmessung | null }
@@ -184,7 +185,7 @@ function groove(p: Projekt, teile: readonly Teil[], bloecke: readonly Block[], u
       const r = rollen.get(t.name) ?? { n: 0, von: b.nr, bis: b.nr };
       rollen.set(t.name, { n: r.n + roll, von: Math.min(r.von, b.nr), bis: Math.max(r.bis, b.nr) });
     }
-    return grooveMass(rest, p.tempo_bpm);
+    return grooveMass(rest, p.tempo_bpm, p.tempo_karte);
   };
   for (const t of schlag) {
     for (const b of bloecke) {
@@ -301,7 +302,7 @@ export function urteil(e: UrteilEingabe & { rev?: number }): UrteilAntwort {
   const { bloecke, fest } = baueBloecke(p, e.von, e.bis, e.takteJeBlock);
   const erste = e.master ?? e.spuren.find((s) => s.messung)?.messung ?? null;
   const n = Math.min(...[e.master, ...e.spuren.map((s) => s.messung)].filter((m): m is Teilmessung => m !== null).map((m) => m.spalten), Infinity);
-  const spb = erste && Number.isFinite(n) ? spaltenBloecke(n, erste.zeitbild.sek_je_spalte, e.von, p.tempo_bpm, bloecke) : new Int16Array(0);
+  const spb = erste && Number.isFinite(n) ? spaltenBloecke(n, erste.zeitbild.sek_je_spalte, e.von, p.tempo_bpm, bloecke, p.tempo_karte) : new Int16Array(0);
   const teile: Teil[] = e.spuren.map((s) => {
     const spur = p.spuren.find((x) => x.id === s.id);
     const k = s.messung && !s.messung.stumm && spb.length ? kurven(s.messung, spb.length) : null;
@@ -350,7 +351,7 @@ export function urteil(e: UrteilEingabe & { rev?: number }): UrteilAntwort {
   const alle = verschmelze(roh, bloecke, tb);
   const max = e.max ?? BEFUND_MAX, befunde = alle.slice(0, max);
   const tonartAnz = p.harmonie?.eintraege.length ? 'follows the harmony lane' : p.tonart ? tonartText(p.tonart) : null;
-  return { rev: e.rev ?? p.rev, von_beat: e.von, bis_beat: e.bis, tempo_bpm: p.tempo_bpm, taktart: [...p.taktart], takte_je_block: fest,
+  return { rev: e.rev ?? p.rev, von_beat: e.von, bis_beat: e.bis, tempo_bpm: p.tempo_bpm, ...stempelKarte(p), taktart: [...p.taktart], takte_je_block: fest,
     anzahl: e.spuren.length, begrenzt: e.begrenzt,
     tonart: tonartAnz, rollen: teile.map((t) => ({ id: t.id, name: t.name, rolle: t.rolle })), abschnitte, befunde, weitere: alle.length - befunde.length,
     zeilen: befunde.map(zeile), ungeprueft, grenze: GRENZE_TEXT, gehoert: false };

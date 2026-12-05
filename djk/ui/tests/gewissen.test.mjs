@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import { Gewissen, GewissenFehler, standardRolle, urteilVon, SCHWELLEN } from '../areas/live/gewissen.ts';
 
 const vorschlag = (n) => (n === 1 ? 'geruest' : 'figur');
-function bau(takt = 100, zaehlt) {
+function bau(takt = 100, zaehlt, unhoerbar) {
   const uhr = { takt };
-  const g = new Gewissen({ takt: () => uhr.takt, zaehlt });
+  const g = new Gewissen({ takt: () => uhr.takt, zaehlt, unhoerbar });
   const spiel = (n, inhalt = `i${n}`) => g.muster(n, { text: `t${n}${inhalt}`, inhalt, spielt: true });
   return { uhr, g, spiel };
 }
@@ -157,4 +157,19 @@ test('standardRolle: from the kind of the stream (kit, instrument graph) and els
   assert.equal(e(7, null, 'drums-kick'), 'geruest');
   assert.equal(e(3, null, 'hypno-figur'), 'figur');
   assert.deepEqual([e(1, null, null), e(2, null, null), e(3, null, null)], ['geruest', 'bass', 'figur']);
+});
+
+test('a voice behind a closed fader is marked unhoerbar and is never the one named: not in the hint, not in the line', () => {
+  const zu = new Set([5]);
+  const { uhr, g, spiel } = bau(100, undefined, (n) => zu.has(n));
+  spiel(1); uhr.takt = 110; spiel(5); spiel(3);
+  g.rolle(5, 'lead'); g.rolle(3, 'textur');
+  uhr.takt = 140;   // 5: 30 x 3 = 90, overdue by the count
+  const st = g.stand(vorschlag);
+  assert.deepEqual(st.stand.map((z) => [z.strom, z.urteil, z.unhoerbar ?? false]), [[5, 'ueberfaellig', true], [1, 'faellig', false], [3, 'frisch', false]]);
+  assert.equal(g.hinweis(null, vorschlag), null, 'the closed voice is not named');
+  assert.match(st.zeile, /^Stream 1 \(geruest\) is next: /);
+  zu.clear();
+  assert.match(g.hinweis(null, vorschlag), /^stream 5 \(lead\) has played the same material for 30 bars/);
+  assert.equal(g.stand(vorschlag).stand[0].unhoerbar, undefined, 'the field is only there when it says something');
 });

@@ -1,6 +1,7 @@
 // Wave 26 lane KLINGT: answers that say what was measured. `pegel` in a silent studio (N3), the level of a stream after a pattern write (N1) and the
 // loudest-channel hint after a fader raise (N2). All of it is built from routes the page server already has (/pegel, /lage, /graphen, /proj/aktuell).
 import { type Json, http, isObj, proTaktVon } from './hand_core.ts';
+import { masterStillZu, ringZusatz } from './hand_signal.ts';
 
 export const STILL_DB = -90;   // a channel at or below this reads as silence (the line pegel nur_hoerbar draws)
 
@@ -10,10 +11,12 @@ export async function pegelAntwort(p: Json): Promise<{ code: number; j: Json }> 
   const sek = p.sek ?? 3;
   const r = await http('GET', `/pegel?sek=${sek}`);
   const k = r.j.kanaele;
+  const satz = r.code === 200 && isObj(k) ? await masterStillZu(k) : null;   // W28 S4: a silent master over a loud group
+  if (satz !== null && p.nur_hoerbar !== true) return { code: r.code, j: { ...r.j, text: satz } };
   if (p.nur_hoerbar !== true || r.code !== 200 || !isObj(k)) return r;
   const alle = Object.entries(k);
   const hoerbar = alle.filter(([, v]) => !(Number((v as { max_db?: number } | null)?.max_db) <= STILL_DB));
-  const j: Json = { ...r.j, kanaele: Object.fromEntries(hoerbar), kanaele_gesamt: alle.length };
+  const j: Json = { ...r.j, kanaele: Object.fromEntries(hoerbar), kanaele_gesamt: alle.length, ...(satz !== null ? { text: satz } : {}) };
   if (alle.length === 0) {
     return { code: r.code, j: { ...j, keine_daten: true, text: `no channel has reported a level in the last ${String(sek)} s: this is not a silent studio, the level route has no data. Check lage (is the core running, is the clock moving?) before you trust it` } };
   }
@@ -124,7 +127,7 @@ async function stilleGrund(strom: number, code: string, lage: Json, spur: number
 }
 
 // What the hand measured on stream `strom` after the write of `code`: {klingt, hinweis?}. Never throws.
-export async function messeKlingt(strom: number, code: string): Promise<{ klingt: Json; hinweis?: string }> {
+export async function messeKlingt(strom: number, code: string): Promise<{ klingt: Json; hinweis?: string; mehr?: string[] }> {
   const ungeprueft = (grund: string) => ({ klingt: { strom, ungeprueft: true, grund } });
   try {
     const [lage, proj] = await Promise.all([lies('/lage'), lies('/proj/aktuell?noten=zahl')]);
@@ -146,10 +149,17 @@ export async function messeKlingt(strom: number, code: string): Promise<{ klingt
     const db = (k: string): number | null => { const v = pegel[k]; return isObj(v) && zahl(v.max_db) ? v.max_db : null; };
     const nach = spur !== null ? db(`spur/${spur}`) : null, vor = db(`strom/${strom}`);
     const fader = isObj(lage.regler) ? lage.regler[`erz/${strom}/fader`] : undefined;
-    if (nach !== null && nach > STILL_DB) return { klingt: { strom, pegel_db: rund(nach) } };
-    if (spur === null && vor !== null && vor > STILL_DB && !(zahl(fader) && fader <= FADER_ZU_DB)) return { klingt: { strom, pegel_db: rund(vor), vor_fader: true } };
+    const zu = zahl(fader) && fader <= FADER_ZU_DB;
+    // W28 S2 and S3: what the level ring adds (the low end against the kick behind a closed fader with a sounding generator; the reason for a stream without a slot)
+    const mitRing = async (klingt: Json, hinweis: string | undefined, tiefNoetig: boolean) => {
+      const z = await ringZusatz(strom, tiefNoetig, uhr.naechster_takt);
+      return { klingt: { ...klingt, ...(z.ring !== undefined ? { ring: z.ring } : {}), ...(z.tief !== undefined ? { tief: z.tief } : {}) },
+        ...(hinweis !== undefined ? { hinweis } : {}), ...(z.satz !== undefined ? { mehr: [z.satz] } : {}) };
+    };
+    if (nach !== null && nach > STILL_DB && !zu) return mitRing({ strom, pegel_db: rund(nach) }, undefined, false);
+    if (spur === null && vor !== null && vor > STILL_DB && !zu) return mitRing({ strom, pegel_db: rund(vor), vor_fader: true }, undefined, false);
     const g = await stilleGrund(strom, code, lage, spur, vor, sek);
-    return { klingt: { strom, still: true, grund: g.grund }, ...(g.pruefen !== undefined ? { hinweis: `this stream does not sound: do not announce it; check ${g.pruefen}` } : {}) };
+    return mitRing({ strom, still: true, grund: g.grund }, g.pruefen !== undefined ? `this stream does not sound: do not announce it; check ${g.pruefen}` : undefined, zu && vor !== null && vor > STILL_DB);
   } catch (e) { return ungeprueft(`the measurement failed: ${e instanceof Error ? e.message : String(e)}`); }
 }
 
@@ -159,6 +169,6 @@ export async function strudelSchreiben(p: Json): Promise<Antwort> {
   const r = await http('POST', '/strudel', { text: p.code, strom: p.strom ?? 1, ...(p.bezeichnung !== undefined ? { bezeichnung: p.bezeichnung } : {}), ...(probe ? { pruefen: true } : {}) });
   if (r.code !== 200 || r.j.ok !== true || p.ohne_messung === true || probe || typeof p.code !== 'string' || p.code.trim() === 'silence') return r;
   const m = await messeKlingt(Number(p.strom ?? 1), p.code);
-  const hinweise = [...(m.hinweis !== undefined ? [m.hinweis] : []), ...(Array.isArray(r.j.hinweise) ? r.j.hinweise : [])];
+  const hinweise = [...(m.hinweis !== undefined ? [m.hinweis] : []), ...(m.mehr ?? []), ...(Array.isArray(r.j.hinweise) ? r.j.hinweise : [])];
   return { code: r.code, j: { ...r.j, ...(hinweise.length > 0 || Array.isArray(r.j.hinweise) ? { hinweise } : {}), klingt: m.klingt } };
 }

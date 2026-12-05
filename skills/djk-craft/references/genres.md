@@ -999,8 +999,9 @@ from once in four bars to once a bar, then to every beat; tempo comes last (`arr
 the shortest way, because it keeps a held chord, a drone-like bass and a long reverb.
 
 **Status:** the blocks were played on a silent test instance (streams 1 to 3 and the Baukasten streams 5 to 7, tempo 70) and
-measured, not heard by a human. Every block ran without error and without `hinweise`; `clip` was measured on a
-live stream before it was read there (the notes were still held: drone and pad median within 3 dB of the maximum). A pattern written mid-round starts
+measured, not heard by a human. Every block ran without error and without `hinweise`; `clip` did nothing on a live stream when
+this card was measured (the notes were still held: drone and pad median within 3 dB of the maximum); it shortens the note there
+now, so the drone and the pad ring for `clip` times their step. A pattern written mid-round starts
 sounding only at its next note onset, which for the drone is up to eight bars later. Peaks on streams 2 and 3: drone, pad and
 line within 1 dB of each other; the kick at velocity 0.45 about 10 dB under them. The drone put its energy between 63 and 125 Hz and the
 pad sat above 160 Hz. `jam` and `mischung` were not run. The preset notes above say the same of the sounds: measured, not heard.
@@ -1112,7 +1113,7 @@ n(cat(
 ```
 
 The chord loop and the bass above also play over the trap kit: the key stays F minor, the 808 replaces the bass, and the loop
-sits quieter (`gain` 0.6, or the fader `erz/3`: on the default melody patch `gain` changed the measured level by less than 1 dB) with its clip shortened to 0.4 (`clip` shapes a jam track or clip; a live stream ignores it). Both sub-styles follow the conventions of the genre; the tempo was set to 90 and 140 and the blocks measured, not heard.
+sits quieter (`gain` 0.6, or the fader `erz/3`: on the default melody patch `gain` changed the measured level by less than 1 dB) with its clip shortened to 0.4 (`clip` shortens the note on a stream as on a jam track). Both sub-styles follow the conventions of the genre; the tempo was set to 90 and 140 and the blocks measured, not heard.
 
 **Why it works:** boom bap lives in the gap between the grid and the hand. The kick sits on the grid (steps 1 and 11), the snare
 comes about 32 ms late (`late(0.012)` is 0.012 * 240000 / 90), the hats swing about 62 percent (`late("[0 0.015]*8")`, 0.015 is
@@ -1155,7 +1156,7 @@ snare the lateness first. Trap with a kick on 1 and 3 and hats on sixteenths all
 808 whose long notes overlap another bass or whose pitch sits at a note that is not in the key. The two sub-styles are different
 frames: do not put the late boom bap snare in the trap kit.
 
-**Status:** written from the conventions of the genre; the blocks were played on a silent test instance and measured (no error, no `hinweise`, level on every stream, one key; `status.taub` lists only `clip` on the bass and chord streams, as documented for live streams), not heard by a human.
+**Status:** written from the conventions of the genre; the blocks were played on a silent test instance and measured (no error, no `hinweise`, level on every stream, one key; `status.taub` listed `clip` on the bass and chord streams at that time; it no longer does, `clip` shortens the note there now), not heard by a human.
 
 More: `rhythm.md` R6 for swing and R18 for the lazy backbeat, `bass.md` B9 for roots and B11 for note length against the kick,
 `harmony.md` H5 for seventh chords and H10 for stabs, `sound.md` K3 for the sub, `arrangement.md` A20 for the move between genres.

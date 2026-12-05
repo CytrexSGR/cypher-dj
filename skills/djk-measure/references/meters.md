@@ -30,7 +30,7 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
 
 ### oszilloskop
 - **Measures:** the 1 ms envelope of one channel over `sek` seconds (1..15, default 5). It gives the peak and when it
-  happened, RMS, onsets (rises of more than 6 dB over the quietest of the 5 blocks before), pump depth (`pumptiefe_db`, and `pump_je_schlag` per beat), click
+  happened, RMS, onsets (a hit is found when a 10 ms block rises 6 dB over the quietest block after the peak of the hit before; 50 ms dead time, so a flam of 30 ms is one onset), pump depth (`pumptiefe_db`, and `pump_je_schlag` per beat), click
   suspects (a spike more than 20 dB over both neighbours) and a one-line envelope.
 - **Channels:** `deck/1..4`, `erz/1..4` (`erz/4` = the production sum), `erz/5`, `erz/6`, `erz/7`, `erz/9` (the Baukasten
   streams, before their fader; `erz/8` and `erz/10` have no ring slot and the tool refuses them), `pad/1|2`, `master`
@@ -98,6 +98,13 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
   always the onsets. The onset detector keeps a 50 ms dead time, so about 37 per bar at 128 bpm is its ceiling (the old 100 ms pause capped it near 18, so `busy` is now reachable at fast tempos).
 - **`strom` takes channel names, not numbers.** `strom: ["erz/1", "erz/2"]` works; `strom: [1, 2, 3]` was refused in one
   session. Names as `oszilloskop` takes them.
+- **`raster`, the grid verdict.** Per stream `raster {art, anteil_auf_raster, median_ms, einsaetze, swing_ms?, urteil}`: do the
+  onsets lie on the bar grid? It tries the 16th grid, the 16th grid with every second 16th late by the swing the stream shows
+  and the 8th-triplet grid, and names the best fit; an onset within 12 ms of a grid position is on it, and below 70 % a bar
+  reads `off the grid` in its line. A bar needs 6 onsets, master, deck, pad and cue are not judged. The detector dates an
+  onset within about 2 ms, so the verdict holds for straight 16ths up to 200 BPM in 4/4 (a 16th of 73 ms or longer); above that
+  no verdict is given instead of a false one. The field `grenzen` repeats the limits: a hit within 50 ms of another is one
+  onset, and a hit on a tail that has not fallen 6 dB (a long open hat or a pad under the hits) is not found.
 - **Roles:** master, deck, pad and cue are judged against the genre target as sums (density only said). A stream whose
   pattern text holds no pitch (hats, claps, one-shots) is named percussion and not judged; a tonal stream is judged on its own.
 - **`tonklang`:** the PLANNED notes of the streams (note names in the pattern text of `erz/1..3`, `5..7`, `9`): this is what

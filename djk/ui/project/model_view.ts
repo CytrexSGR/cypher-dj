@@ -79,6 +79,9 @@ export const wiedergabeSicht = (p: Projekt): unknown => ({
   // the production lane reaches the playback only through tracks whose scale follows the project (plan strand 7, 5.1): a lane edit is then a new playback
   ...(p.harmonie && p.spuren.some((s) => s.midi?.skala && 'quelle' in s.midi.skala) ?
     { midi_harmonie: p.harmonie.eintraege.map((e) => [e.beat, e.grundton, e.skala]) } : {}),
+  // the tempo map is in the playback head with the base tempo: a map or a base tempo change under a map is a new playback (no map: no key)
+  ...(p.tempo_karte?.length && p.live !== true
+    ? { tempo_karte: { basis: p.tempo_bpm, punkte: p.tempo_karte.map((e) => [e.beat, e.bpm, e.rampe_beats ?? 1]) } } : {}),
   // 1.10: die Topologie nur, wenn es welche gibt (neutral: wie vorher)
   ...((p.gruppen ?? []).length ? { gruppen: [...p.gruppen].sort((a, b) => a.nr - b.nr)
     .map((g) => ({ id: g.id, nr: g.nr, ...(g.ausgang ? { ausgang: g.ausgang.id } : {}),

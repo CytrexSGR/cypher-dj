@@ -3,7 +3,7 @@
 // Projektstand: den rechnet der Server, die Seite zeigt ihn (während eines Zugs über draft.js). Lagen rasten auf das
 // GRID der Transportleiste (timeline.js rasten); Fades rasten nicht (frei wie in jeder DAW).
 import { rasten } from './timeline.js';
-import { CLIP_KOPF, clipKasten, spurIndexBeiTabelle, zeilenFuer, spurZeile } from './layout.js';
+import { CLIP_KOPF, clipKasten, spurIndexBeiTabelle, zeilenFuer, spurZeile, lokalBpm } from './layout.js';
 import { beatBeiQuelle, warpAn } from './warp.js';
 
 export const GRIFF_PX = 6;          // Breite der Kürz-Griffe an den Clip-Rändern
@@ -97,7 +97,8 @@ export function kuerzeRechts(clip, dBeat, raster) {
 // Linken Rand ziehen: Anfang rastet, das Ende bleibt stehen. Audio: offset_s wandert mit (Sekunde im Clip = Beat · 60 / Tempo,
 // kein Warp in D1), nie vor den Anfang der Quelle. MIDI: die Noten bleiben, wo sie im Projekt klingen (ihr beat ist relativ
 // zum Clip und wandert gegenläufig); Noten, die vor dem neuen Anfang enden, werden gelöscht, angeschnittene gekürzt.
-export function kuerzeLinks(clip, dBeat, raster, bpm) {
+export function kuerzeLinks(clip, dBeat, raster, tempo) {   // tempo: one bpm or the project (the clip's own tempo under a map)
+  const bpm = lokalBpm(tempo, clip.start_beat);
   if (istLoop(clip)) return [];   // Spec 6.17: der Loop beginnt immer am Clip-Anfang; ein neuer Anfang änderte jede Wiederholung (CLIP_TEXT.loop_links)
   const ende = clip.start_beat + clip.laenge_beats;
   let start = Math.min(rasten(clip.start_beat + dBeat, raster), ende - minLaenge(clip, raster));
@@ -139,11 +140,11 @@ export function zieheFade(clip, seite, dBeat) {
 }
 
 // Ein Zug im Arrangement: Zone des Treffers → Befehle
-export function zugBefehle(projekt, treffer, auswahl, dBeat, dSpur, raster, bpm) {
+export function zugBefehle(projekt, treffer, auswahl, dBeat, dSpur, raster, tempo) {
   const c = treffer.clip;
   switch (treffer.zone) {
     case 'mitte': return verschiebe(projekt, auswahl.includes(c.id) ? auswahl : [c.id], c.id, dBeat, dSpur, raster);
-    case 'links': return kuerzeLinks(c, dBeat, raster, bpm);
+    case 'links': return kuerzeLinks(c, dBeat, raster, tempo);
     case 'rechts': return kuerzeRechts(c, dBeat, raster);
     case 'fade_ein': return zieheFade(c, 'ein', dBeat);
     case 'fade_aus': return zieheFade(c, 'aus', dBeat);

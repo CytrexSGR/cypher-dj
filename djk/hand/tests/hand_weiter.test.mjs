@@ -276,6 +276,20 @@ test('unknown is not free: a deck entry without offen is refused, nothing is wri
   assert.equal(S.zeilen.filter((z) => z.methode === 'POST').length, 0);
 });
 
+// W28 S8: the places 3 and 4 are the strips pad/1 and pad/2 of the pult; deck/3/trim does not exist, so the trim goes to the real strip
+for (const [platz, streifen] of [[1, 'deck/1/trim'], [2, 'deck/2/trim'], [3, 'pad/1/trim'], [4, 'pad/2/trim']]) {
+  test(`the trim of place ${platz} is written on the strip ${streifen}`, async (t) => {
+    const decks = [1, 2, 3, 4].map((n) => deckLage(n, n === platz ? {} : { status: 2, material_id: `m${n}`, titel: `T${n}`, camelot: '8A', takt_im_track: 20, offen: true }));
+    const { S, rufe } = await studio(t, { decks, posten: [A(), B(), C()], plaetze: ['track', 'track', 'track', 'track'].map((typ) => ({ typ })) });
+    const { fehler, j } = await rufe({ set: 's', deck: platz });
+    merke(S);
+    assert.equal(fehler, false, JSON.stringify(j));
+    assert.equal(j.deck, platz);
+    assert.deepEqual(S.zeilen.find((z) => z.pfad === '/regler').koerper, { pfad: streifen, nach: -1.5 });
+    assert.equal(j.hoeren.trim_db, -1.5);
+  });
+}
+
 test('Andreas brings the deck in during the 4 bars: the trim is not written and the answer says so', async (t) => {
   const { S, rufe } = await studio(t, { decks: decksEins(), posten: [A(), B()] });
   S.beiHoeren = () => { S.decks[1].offen = true; };
@@ -318,7 +332,7 @@ test('write set is closed: over every test above only the four routes of spec 3.
   assert.ok(ALLE_SCHREIBEN.length > 0);
   for (const w of ALLE_SCHREIBEN) {
     assert.ok(erlaubt.has(w.pfad), `unexpected write ${w.pfad}`);
-    if (w.pfad === '/regler') assert.match(w.koerper.pfad, /^deck\/[1-4]\/trim$/);
+    if (w.pfad === '/regler') assert.match(w.koerper.pfad, /^(deck\/[12]|pad\/[12])\/trim$/);
   }
 });
 

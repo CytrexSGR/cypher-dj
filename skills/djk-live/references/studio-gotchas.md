@@ -170,7 +170,9 @@ in the studio. When a call surprises you, write it into `own-notes.md` (an updat
 - **While a graph sits on `erz/2` or `erz/3`, `klang lade` on that instance is inaudible.** The graph owns the channel and
   swallows the note events, while `klang` still answers `ok`, so the swap looks done and sounds unchanged. To put a
   different Surge instrument there, take the graph off first with `graph {kanal: "erz/2", name: ""}` (this one is safe
-  on `erz/2` and `erz/3`); the channel then plays the Surge instance and the new patch is heard. Read `graph_plaetze` when
+  on `erz/2` and `erz/3`); the channel then plays the Surge instance and the new patch is heard. **The order is: graph off the
+  channel first, then load the sound with `klang lade`.** A `klang lade` sent while the graph still sits there
+  changes nothing you can hear, so do not count it as done. Read `graph_plaetze` when
   you cannot tell whether a channel is a graph channel: a patch change that "did nothing" is usually this, not a bad patch.
 - `graph {kanal: "erz/5", name}` works while everything else plays: the stream stays silent until its fader opens. The
   graph's own output is hot, so open the channel low and ramp: -16 dB put one 13 dB under the kick, -9 dB about 6 dB
@@ -223,10 +225,11 @@ in the studio. When a call surprises you, write it into `own-notes.md` (an updat
   warnings and the hints, and shows the 16th-step map of the candidate against what plays; it writes nothing. Use it for a new
   low or dense part. The old trick, a free stream without a graph as a test bench, only checks the syntax: nothing sounds there,
   and a foreign pattern left sitting on the channel (write `silence` back) is the cost.
-- **`.clip()` is deaf on a live stream, although the line compiles without a word.** `studio.status.taub` lists `clip` once
-  `taub_muster` equals the stream's `nr`. The craft cards use `.clip(...)` because they are written for a jam track, so on a
-  stream a card's note sounds for its whole step. Short notes on a stream come from the grid: write 16ths with rests (a 16th is
-  about 120 ms at 126 BPM). A write answer that names deaf functions in a hint (wave 26) says the same.
+- **`.clip()` and `.legato()` set the note length on an instrument stream.** A note sounds for `clip` times its step, on a stream
+  exactly as on a jam track (neither is listed in `studio.status.taub` any more), so the craft cards play on a stream as they
+  are written. Older notes that call `clip` deaf on a stream are out of date. A value above 1 lets the notes overlap. A kit
+  stream does read `clip` (it holds the hit and scales its length), but it is heard only on a kit sound that holds (`hat_halten`);
+  on a one-shot sound it changes nothing you can hear.
 - **One stream holds ONE `stack`.** Writing a stream replaces every layer in it: a change meant as "the beat stays, only the
   kick changes" must repeat the other layers character for character.
 - **A new stream sounds at the fader value of the bar it arrives on, so set the fade-in up BEFORE the pattern.** The
@@ -319,8 +322,10 @@ places, the stream places, the returns and the project tracks), `bestand_karte`,
   through the strip of its place.
 - **A SEQ deck is a second sequencer with its own instruments.** `seq stand {platz}` shows its patterns (one session had
   11 in place 2, each an instrument track with note lanes, value lanes and knob curves). They sound on the strip of the
-  place. In that session a pattern written by text through `seq` came up muted and the human had to bring it in; read the
-  mute state in `seq stand` before you count on it.
+  place. A pattern the agent writes into a SEQ deck (`seq folge {platz, text}`) starts muted (`stumm`) and the human brings it in;
+  `seq szene_starten` applies a mute picture that was saved with `szene_speichern` on the next bar, and a scene saved while the
+  pattern was muted keeps it muted. This holds for the SEQ deck only: a `strudel` stream write sounds from the next bar, and a
+  `jam` write plays unless the track rests (`ruht`). Read the mute state in `seq stand` before you count on a deck pattern.
 - **The loop decks hold loops** (`loopdeck stand`: name, beats and bpm of every cell); they sound on the strip of their
   place.
 - **"No channel left" almost never means a new stream.** The ways out, in order: (1) merge two things into one stream (a

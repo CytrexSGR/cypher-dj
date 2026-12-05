@@ -97,3 +97,100 @@ test('a broken graph answers {} and never throws', () => {
   for (const x of [null, 3, {}, { knoten: 'x' }, { knoten: [null, { art: 'delay' }], kanten: 'x' }]) assert.doesNotThrow(() => eingebautVon(x));
   assert.deepEqual(eingebautVon(null), {});
 });
+
+// Wave 28 G1: modulation that runs free of the tempo (LFO, sample and hold, chaos, an oscillator used as a modulator) next to the delays and reverbs
+const frei = (g) => (eingebautVon(g).eingebaut ?? []).filter((e) => e.art === 'lfo' || e.art === 'sh' || e.art === 'chaos');
+
+test('G1 pad-atmosphere: the 5.5 Hz square pulse on the filter resonance is listed, free of the tempo, with its depth knob', () => {
+  const l = frei(lies('pad-atmosphere'));
+  assert.deepEqual(l, [{ art: 'lfo', baustein: 'lfo', block: 'ring_lfo', form: 'square', tempo_gebunden: false, rate_hz: 5.5, ziel: 'filter', tiefe: 0.5, tiefe_knopf: { nr: 2, name: 'Ring depth', vorgabe: 0.5 } }]);
+});
+
+test('G1 a graph without any LFO lists none (lead-fm, bass-sub)', () => {
+  assert.deepEqual(frei(lies('lead-fm')), []);
+  assert.deepEqual(frei(lies('bass-sub')), []);
+});
+
+test('G1 an LFO with takt is tempo bound and carries its length in beats; a knob in Hz names the knob', () => {
+  const g = (lfo) => G([{ id: 'o', art: 'saege' }, { id: 'l', art: 'lfo', ...lfo }, { id: 'f', art: 'svf', reso: 0 }, { id: 'k', art: 'regler', nr: 3, min: 0.5, max: 8, log: 1 }],
+    [{ von: 'note.hz', nach: 'o.hz' }, { von: 'o.aus', nach: 'f.x' }, { von: 'l.aus', nach: 'f.cutoff' }, { von: 'f.tp', nach: 'aus.l' }, ...(lfo.knopf ? [{ von: 'k.aus', nach: 'l.rate' }] : [])], { 3: 'Wobble rate' });
+  assert.deepEqual(frei(g({ rate: 2 })), [{ art: 'lfo', baustein: 'lfo', block: 'l', form: 'sine', tempo_gebunden: false, rate_hz: 2, ziel: 'filter', tiefe: 1 }]);
+  const t = frei(g({ takt: 2, form: 1 }));
+  assert.deepEqual(t, [{ art: 'lfo', baustein: 'lfo', block: 'l', form: 'triangle', tempo_gebunden: true, takt_schlaege: 2, ziel: 'filter', tiefe: 1 }]);
+  const k = frei(g({ knopf: 1 }))[0];
+  assert.equal(k.tempo_gebunden, false);
+  assert.deepEqual(k.rate_knopf, { nr: 3, name: 'Wobble rate', vorgabe: 2, einheit: 'Hz' });
+  assert.equal(k.rate_hz, 2);
+});
+
+test('G1 the target is read from where the signal ends: level (a vca in the audio path), pitch (oscillator or transpose input), filter; one row per target', () => {
+  const basis = (ziel, rest = []) => G([{ id: 'o', art: 'saege' }, { id: 'l', art: 'lfo', rate: 6 }, { id: 'v', art: 'mul' }, ...rest],
+    [{ von: 'note.hz', nach: 'o.hz' }, { von: 'o.aus', nach: 'v.a' }, ...ziel]);
+  const pegel = frei(basis([{ von: 'l.aus', nach: 'v.b' }, { von: 'v.aus', nach: 'aus.l' }]));
+  assert.deepEqual(pegel.map((e) => [e.ziel, e.tiefe]), [['pegel', 1]]);
+  const vib = G([{ id: 't', art: 'transponiere' }, { id: 'o', art: 'saege' }, { id: 'l', art: 'lfo', rate: 5 }, { id: 'm', art: 'mul', b: 0.25 }],
+    [{ von: 'note.hz', nach: 't.hz' }, { von: 't.aus', nach: 'o.hz' }, { von: 'l.aus', nach: 'm.a' }, { von: 'm.aus', nach: 't.st' }, { von: 'o.aus', nach: 'aus.l' }]);
+  assert.deepEqual(frei(vib).map((e) => [e.ziel, e.tiefe, e.tiefe_einheit]), [['tonhoehe', 0.25, 'semitones']]);
+  // the same transpose block feeding a cutoff: the target is the filter (semitones of cutoff), and a vibrato of 4.5 cent is not counted
+  const cut = G([{ id: 'o', art: 'saege' }, { id: 't', art: 'transponiere', hz: 800 }, { id: 'l', art: 'lfo', rate: 0.3 }, { id: 'm', art: 'mul', b: 6 }, { id: 'f', art: 'ladder' }],
+    [{ von: 'note.hz', nach: 'o.hz' }, { von: 'o.aus', nach: 'f.x' }, { von: 'l.aus', nach: 'm.a' }, { von: 'm.aus', nach: 't.st' }, { von: 't.aus', nach: 'f.cutoff' }, { von: 'f.aus', nach: 'aus.l' }]);
+  assert.deepEqual(frei(cut).map((e) => [e.ziel, e.tiefe, e.tiefe_einheit]), [['filter', 6, 'semitones']]);
+  const leise = JSON.parse(JSON.stringify(vib)); leise.knoten.find((k) => k.id === 'm').b = 0.045; leise.kanten.find((k) => k.nach === 't.st').nach = 't.cent';
+  assert.deepEqual(frei(leise), [], '4.5 cent of vibrato is inaudible');
+  const hoerbar = JSON.parse(JSON.stringify(leise)); hoerbar.knoten.find((k) => k.id === 'm').b = 20;
+  assert.deepEqual(frei(hoerbar).map((e) => [e.ziel, e.tiefe]), [['tonhoehe', 0.2]], '20 cent is 0.2 semitones');
+  const beides = G([{ id: 'o', art: 'saege' }, { id: 'l', art: 'lfo', rate: 5 }, { id: 'f', art: 'svf', reso: 0 }, { id: 'v', art: 'mul' }],
+    [{ von: 'note.hz', nach: 'o.hz' }, { von: 'o.aus', nach: 'f.x' }, { von: 'l.aus', nach: 'f.cutoff' }, { von: 'f.tp', nach: 'v.a' }, { von: 'l.aus', nach: 'v.b' }, { von: 'v.aus', nach: 'aus.l' }]);
+  assert.deepEqual(frei(beides).map((e) => e.ziel).sort(), ['filter', 'pegel']);
+});
+
+test('G1 a modulator that reaches nothing audible, has depth 0 at the default, or runs from a note or another block says nothing', () => {
+  // goes nowhere
+  assert.deepEqual(frei(G([{ id: 'l', art: 'lfo', rate: 3 }], [])), []);
+  // depth knob at 0 by default
+  const tot = G([{ id: 'o', art: 'saege' }, { id: 'l', art: 'lfo', rate: 3 }, { id: 'k', art: 'regler', nr: 1, min: 0, max: 1, vorgabe: 0 }, { id: 'm', art: 'mul' }, { id: 'f', art: 'svf', reso: 0 }],
+    [{ von: 'o.aus', nach: 'f.x' }, { von: 'l.aus', nach: 'm.a' }, { von: 'k.aus', nach: 'm.b' }, { von: 'm.aus', nach: 'f.cutoff' }, { von: 'f.tp', nach: 'aus.l' }]);
+  assert.deepEqual(frei(tot), []);
+  // rate comes from another block (a key tracked LFO is not a fixed value or a knob)
+  const folgt = G([{ id: 'o', art: 'saege' }, { id: 'l', art: 'lfo' }, { id: 'f', art: 'svf', reso: 0 }],
+    [{ von: 'note.hz', nach: 'l.rate' }, { von: 'o.aus', nach: 'f.x' }, { von: 'l.aus', nach: 'f.cutoff' }, { von: 'f.tp', nach: 'aus.l' }]);
+  assert.deepEqual(frei(folgt), []);
+});
+
+test('G1 sample and hold with a clock rate and a pulse oscillator used as a modulator are listed; sh with a trig edge is not', () => {
+  const sh = (extra, kanten = []) => G([{ id: 'o', art: 'saege' }, { id: 's', art: 'sh', ...extra }, { id: 'f', art: 'svf', reso: 0 }],
+    [{ von: 'note.hz', nach: 'o.hz' }, { von: 'o.aus', nach: 'f.x' }, { von: 's.aus', nach: 'f.cutoff' }, { von: 'f.tp', nach: 'aus.l' }, ...kanten]);
+  assert.deepEqual(frei(sh({})), [{ art: 'sh', baustein: 'sh', block: 's', tempo_gebunden: false, rate_hz: 8, ziel: 'filter', tiefe: 1 }]);
+  assert.deepEqual(frei(sh({ takt: 0.25 })).map((e) => [e.tempo_gebunden, e.takt_schlaege]), [[true, 0.25]]);
+  assert.deepEqual(frei(sh({}, [{ von: 'note.trig', nach: 's.trig' }])), []);
+  const puls = G([{ id: 'o', art: 'saege' }, { id: 'p', art: 'puls', hz: 3 }, { id: 'f', art: 'svf', reso: 0 }],
+    [{ von: 'note.hz', nach: 'o.hz' }, { von: 'o.aus', nach: 'f.x' }, { von: 'p.aus', nach: 'f.cutoff' }, { von: 'f.tp', nach: 'aus.l' }]);
+  assert.deepEqual(frei(puls).map((e) => [e.art, e.baustein, e.block, e.rate_hz, e.ziel]), [['lfo', 'puls', 'p', 3, 'filter']]);
+  const ton = G([{ id: 'p', art: 'puls' }], [{ von: 'note.hz', nach: 'p.hz' }, { von: 'p.aus', nach: 'aus.l' }]);
+  assert.deepEqual(frei(ton), [], 'an oscillator that carries the sound is not a modulator');
+});
+
+test('G1 delays and modulators sit together in one list, delays first; an effect graph lists neither', () => {
+  const r = eingebautVon(lies('pad-atmosphere')).eingebaut;
+  assert.deepEqual(r.map((e) => e.art), ['hall', 'delay', 'lfo']);
+  assert.deepEqual(eingebautVon({ knoten: [{ id: 'e', art: 'eingang' }, { id: 'l', art: 'lfo', rate: 2 }, { id: 'a', art: 'ausgang' }], kanten: [] }), {});
+});
+
+test('G1 tremolo: lfo times a depth knob into an adder into the amplifier is a level modulation with the knob factor and the knob; knob 0 says nothing', () => {
+  const bau = (vorgabe) => G([{ id: 'o', art: 'saege' }, { id: 'l', art: 'lfo', rate: 5 }, { id: 'k', art: 'regler', nr: 1, min: 0, max: 0.2, vorgabe }, { id: 'm1', art: 'mul' }, { id: 'ad', art: 'add', a: 0.9 }, { id: 'v', art: 'mul' }],
+    [{ von: 'o.aus', nach: 'v.a' }, { von: 'l.aus', nach: 'm1.a' }, { von: 'k.aus', nach: 'm1.b' }, { von: 'm1.aus', nach: 'ad.b' }, { von: 'ad.aus', nach: 'v.b' }, { von: 'v.aus', nach: 'aus.l' }], { 1: 'Depth' });
+  const r = eingebautVon(bau(0.1)).eingebaut.filter((e) => e.baustein === 'lfo');
+  assert.equal(r.length, 1);
+  assert.equal(r[0].ziel, 'pegel');
+  assert.ok(Math.abs(r[0].tiefe - 0.02) < 1e-6, `depth ${r[0].tiefe}`);
+  assert.equal(r[0].tiefe_knopf.nr, 1);
+  assert.deepEqual((eingebautVon(bau(0)).eingebaut ?? []).filter((e) => e.baustein === 'lfo'), []);
+});
+
+test('G1 an lfo straight into an adder in front of the amplifier is listed as a level modulation', () => {
+  const g = G([{ id: 'o', art: 'saege' }, { id: 'l', art: 'lfo', rate: 5 }, { id: 'ad', art: 'add', b: 0.5 }, { id: 'v', art: 'mul' }],
+    [{ von: 'o.aus', nach: 'v.a' }, { von: 'l.aus', nach: 'ad.a' }, { von: 'ad.aus', nach: 'v.b' }, { von: 'v.aus', nach: 'aus.l' }]);
+  const r = eingebautVon(g).eingebaut.filter((e) => e.baustein === 'lfo');
+  assert.equal(r.length, 1);
+  assert.equal(r[0].ziel, 'pegel');
+});

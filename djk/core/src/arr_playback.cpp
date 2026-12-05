@@ -121,6 +121,7 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
     }
     // Strand 7 task 5.2: the production harmony lane (lese_harmonie, arr_playback_vorab.cpp); every refusal is `format` and names the entry.
     if (j.contains("harmonie")) lese_harmonie(j, v2, snap.get());
+    if (j.contains("tempo_karte")) lese_tempo_karte(j, v2, live, snap.get());   // tempo map task 2
     // 1.10 Slice 3: returns (only /2). The core needs only WHICH returns exist; the sends are controls, not data (spec 5.1).
     // nr 1..ARR_RETURNS at most once, the output is master or (live container only) dj with nr 1..6 (returns do not feed returns or groups).
     if (j.contains("returns")) {

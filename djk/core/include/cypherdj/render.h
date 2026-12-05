@@ -44,7 +44,7 @@ struct RenderAuftrag {
   std::string arr_ordner;                  // Arbeitsordner der Instanz: wiedergabe-<nr>.json, audio/, freeze-*.f32
   int64_t nr = 0;                          // Wiedergabe-Nummer
   double von_beat = 0.0, bis_beat = 0.0;   // Export-Bereich [von, bis) in Projekt-Beats
-  double bpm = 120.0;                      // Projekttempo (60..200)
+  double bpm = 120.0;                      // Projekttempo (60..200); with a tempo map in the playback: the tempo at von_beat (the map itself comes with the playback, arr_tempo_map.h)
   int quantum = 256;                       // Blockgröße wie live (16..8192)
   double limiter_dbtp = -1.0;              // kern.toml
   double filter_guete = 0.707;             // kern.toml

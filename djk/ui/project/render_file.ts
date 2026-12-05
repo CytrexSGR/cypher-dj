@@ -10,6 +10,7 @@ import { pruefeProjekt, sucheSpur, type Projekt } from './model.ts';
 import { reglerAusProjekt, rendere, RenderFehler, schluesselPlan } from './render.ts';
 import { klingendesProjekt } from './jam_state.ts';
 import { TransientenLager } from './transients.ts';
+import { dauerMs, renderBpm } from './tempo_rechnung.ts';
 import { schreibeWiedergabe, uebersetze, WiedergabeFehler } from './playback.ts';
 
 export class RenderDateiFehler extends Error {
@@ -69,10 +70,10 @@ export async function rendereProjektDatei(a: RenderDateiAuftrag): Promise<Render
     const lager = new TransientenLager(path.join(a.arbeitsOrdner, 'audio'));
     schreibeWiedergabe(a.arbeitsOrdner, uebersetze(klingendesProjekt(sicht), {   // a resting clip plays nothing
       geraetFx, nr: 1, audioOrdner: path.join(a.arbeitsOrdner, 'audio'), arbeitsordner: a.arbeitsOrdner, transienten: (sha) => lager.fuer(sha) }));
-    const dauerMs = (a.bisBeat - a.vonBeat) * 60_000 / p.tempo_bpm;
-    const r = await rendere({ programm: [programm], nr: 1, von_beat: a.vonBeat, bis_beat: a.bisBeat, bpm: p.tempo_bpm, aus: a.ziel,
+    const dauer = dauerMs(p, a.vonBeat, a.bisBeat);
+    const r = await rendere({ programm: [programm], nr: 1, von_beat: a.vonBeat, bis_beat: a.bisBeat, bpm: renderBpm(p, a.vonBeat), aus: a.ziel,
       arbeitsordner: a.arbeitsOrdner, spurRegler: reglerDatei, ohneZustand: true, instanz: '',
-      zeitlimitMs: a.timeoutMs ?? Math.ceil(4 * dauerMs) + 120_000, abgriff: 'produktion', nurSchluessel,
+      zeitlimitMs: a.timeoutMs ?? Math.ceil(4 * dauer) + 120_000, abgriff: 'produktion', nurSchluessel,
       ...(a.env ? { env: a.env } : {}), ...(a.abbruch ? { abbruch: a.abbruch } : {}) });
     return { datei: r.datei, frames: r.frames, spitze_db: r.spitze_db, rms_db: rmsDb(r.datei) };
   } catch (e) {

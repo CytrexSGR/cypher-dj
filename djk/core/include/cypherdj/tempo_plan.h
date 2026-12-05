@@ -19,6 +19,13 @@ enum class Einsortiert {
   karte_voll,    // mehr als 64 Segmente: Quittung 6, Grund karte_voll (§1.3, 02 NP N4)
 };
 
+// Tempo map task 2: result of one arme_projekt call. naechster is the index of the first entry not looked at (n: the pass is done).
+struct ArmErgebnis {
+  int armiert = 0;    // entries inserted as ramps of the source "projekt"
+  int abgelehnt = 0;  // entries the plan refused (overlap with a running ramp, karte_voll); they are skipped
+  int naechster = 0;
+};
+
 struct RampeEintrag {
   int64_t id;
   char quelle[48];
@@ -49,6 +56,18 @@ class Tempoplan {
   // fertig, andere Quelle oder unbekannt).
   bool storno(int64_t ziel_id, const char* quelle);
 
+  // Tempo map task 2 (INTERFACES.md section 4.11, head key `tempo_karte`): arms map entries i = ab_index.. of one pass as ramps of the source "projekt"
+  // (negative ids, so no command id can clash). The pass shows the project range [p_von, p_bis); a project beat p lies on the core beat p + offset. An entry that ended
+  // at or before p_von is skipped; one in progress at p_von is armed from p_von to its end with its target; an entry at or behind p_bis ends the pass. At most max_n
+  // entries are looked at per call. n0 is the block start as for rampe(). Callback-safe.
+  ArmErgebnis arme_projekt(const double* beat, const double* bpm, const double* rampe_beats, int n, int ab_index, int max_n, double p_von, double p_bis,
+                           double offset, int64_t n0);
+  // Cancels every not started entry of one source (a started ramp runs on). Returns how many were cancelled. Callback-safe.
+  int storno_quelle(const char* quelle);
+  int eintraege_ausser(const char* quelle) const;  // entries of any other source (started or not)
+  int wartend_quelle(const char* quelle) const;    // not started entries of this source
+  int64_t projekt_abgelehnt() const { return projekt_abgelehnt_; }  // map entries the plan refused since construction (diagnosis, tests)
+
   // Starts und Enden im Block [n0, n0 + n): melde(eintrag, status, ist_sample, ist_beat) mit Status 2 oder 5 am
   // Start-Sample und 3 am End-Sample. Ein fertiger Eintrag verschwindet danach.
   template <class F>
@@ -75,6 +94,8 @@ class Tempoplan {
   RampeEintrag e_[MAX_WARTEND];
   int n_ = 0;
   uint32_t generation_ = 1;
+  int64_t projekt_id_ = 0;         // arme_projekt: counts down, the ids are negative
+  int64_t projekt_abgelehnt_ = 0;
 };
 
 template <class F>

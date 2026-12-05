@@ -92,6 +92,8 @@ const NAMEN_ROLLE = ['noten_humanisieren', 'noten_quantisieren'];
 const NAMEN_AUSLAGERN = ['noten_auslagern'];
 // the arrangement marker commands (family TRANSPORT)
 const NAMEN_MARKER = ['marker_loeschen', 'marker_setzen'];
+// the tempo map commands (family TRANSPORT, tempo map plan task 6)
+const NAMEN_TEMPO_KARTE = ['tempo_karte_setzen', 'tempo_punkt', 'tempo_punkt_weg'];
 // the plugin knob command (family INSERT, strand 2 task 2.2)
 const NAMEN_PLUGIN = ['plugin_regler_setzen'];
 // the MIDI stage command (family SPUR, strand 7 task 1.4)
@@ -107,7 +109,7 @@ const NAMEN_KOMMENTAR = ['kommentar_erledigt', 'kommentar_loeschen', 'kommentar_
 // slice to track in a production project (family SCHEIBEN, card t_8ec3d888 point 4c)
 const NAMEN_SCHEIBEN = ['scheiben_spur'];
 const NAMEN_ALLE = [...NAMEN_MAIN, ...NAMEN_SZENEN, ...NAMEN_TRACKER, ...NAMEN_ABSCHNITTE, ...NAMEN_VERBUND, ...NAMEN_FX, ...NAMEN_LOOPDECK,
-  ...NAMEN_CONTAINER, ...NAMEN_MASCHINE, ...NAMEN_SESSION, ...NAMEN_STECKFELD, ...NAMEN_AUDIO_NOTEN, ...NAMEN_ABGABE, ...NAMEN_ROLLE, ...NAMEN_AUSLAGERN, ...NAMEN_MARKER, ...NAMEN_PLUGIN, ...NAMEN_MIDI, ...NAMEN_HARMONIE, ...NAMEN_MOD, ...NAMEN_JAM, ...NAMEN_KOMMENTAR, ...NAMEN_SCHEIBEN];
+  ...NAMEN_CONTAINER, ...NAMEN_MASCHINE, ...NAMEN_SESSION, ...NAMEN_STECKFELD, ...NAMEN_AUDIO_NOTEN, ...NAMEN_ABGABE, ...NAMEN_ROLLE, ...NAMEN_AUSLAGERN, ...NAMEN_MARKER, ...NAMEN_TEMPO_KARTE, ...NAMEN_PLUGIN, ...NAMEN_MIDI, ...NAMEN_HARMONIE, ...NAMEN_MOD, ...NAMEN_JAM, ...NAMEN_KOMMENTAR, ...NAMEN_SCHEIBEN];
 
 test('PRO_BEFEHL holds the 82 commands of the table before the split plus the 3 scene commands, the tracker command, the 8 time and section commands the 2 linked-clip commands and the effect command, the 8 loop deck commands, the 3 container commands, the 7 session commands, the 4 note editor commands, the release metadata command, the 2 piano roll tool commands and the 2 marker commands', () => {
   assert.equal(NAMEN_MAIN.length, ZAHLEN.befehle_main, pinText('NAMEN_MAIN length differs from tests/zaehlstaende.json'));

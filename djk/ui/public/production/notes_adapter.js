@@ -7,6 +7,7 @@
 import { findeClip } from './draft.js';
 import { beatBeiQuelle, quellSekunde, warpAn } from './warp.js';
 import { beatsProTakt } from './timeline.js';
+import { lokalBpm } from './layout.js';
 import { rasteEin, tonartOk } from '../harmonie.js';
 import { spalten, SR } from '../wave.js';
 
@@ -69,7 +70,7 @@ export function neuerNotenAdapter(ctx, clipId, { wellen, kurven = new Map(), lag
     const kurve = k ? { hopS: k.hopS, ct: k.ct } : null;
     const quelleS = w.welle ? (w.welle.spalten * w.welle.hop) / SR : w.fehler && kurve ? kurve.ct.length * kurve.hopS : 0;
     const marker = clip ? warpMarker(clip) : null, versatz = marker ? (clip.warp.versatz_beats ?? 0) : 0;
-    const bpm = p?.tempo_bpm, tempoOk = zahl(bpm) && bpm > 0;
+    const bpm = clip && p ? lokalBpm(p, clip.start_beat) : p?.tempo_bpm, tempoOk = zahl(bpm) && bpm > 0;
     let hoerbarS = [0, 0], raster = null;
     if (clip && marker) {
       hoerbarS = [quellSekunde(marker, versatz), quellSekunde(marker, versatz + clip.laenge_beats)];

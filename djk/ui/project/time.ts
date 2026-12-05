@@ -7,6 +7,7 @@ import { ABSCHNITT_BEATS_MAX, ABSCHNITTE_MAX, type TrackerAbschnitt } from './tr
 import { ab, runde9 } from './commands_helpers.ts';
 import { mitglieder } from './verbund.ts';
 import { bewegeMarker, ordneMarker } from './marker.ts';
+import { bewegeTempoKarte } from './tempo_map_model.ts';
 
 const EPS = 1e-9;
 /** The length of a default section in beats (the page shows a project without `abschnitte` in sections of this length). */
@@ -48,6 +49,12 @@ function bewegeKommentare(p: Projekt, ziel: (beat: number) => number | null): vo
   if (neu.length === 0) delete p.kommentare; else p.kommentare = neu;
 }
 
+/** Move the tempo map entries with a time operation; a map the move would break (a ramp running into the next entry) refuses the operation. */
+function tempoBewegen(p: Projekt, ziel: (beat: number) => number | null): void {
+  const f = bewegeTempoKarte(p, ziel, MAX_BEAT);
+  if (f !== null) ab('tempo_karte', f);
+}
+
 /** Insert `beats` of empty time at `beat`: everything at or after it moves later. A clip that crosses `beat` is refused (zeit_schnitt). */
 export function zeitEinfuegen(p: Projekt, beat: number, beats: number): void {
   const t = grenzText(p, [beat]);
@@ -64,6 +71,11 @@ export function zeitEinfuegen(p: Projekt, beat: number, beats: number): void {
   bewegeMarker(p, (b) => {          // markers move like lane points: at or behind the insert point later
     const n = b >= beat - EPS ? runde9(b + beats) : b;
     if (n > MAX_BEAT) ab('zu_gross', `marker ${markerId.get(b)} would end past beat ${MAX_BEAT}`);
+    return n;
+  });
+  tempoBewegen(p, (b) => {          // tempo map entries the same way as the markers
+    const n = b >= beat - EPS ? runde9(b + beats) : b;
+    if (n > MAX_BEAT) ab('zu_gross', `tempo map entry on beat ${b} would end past beat ${MAX_BEAT}`);
     return n;
   });
   const kommentarId = new Map((p.kommentare ?? []).map((k) => [k.beat, k.id]));
@@ -112,6 +124,7 @@ export function zeitEntfernen(p: Projekt, beat: number, beats: number): void {
   for (const { strang } of alleStraenge(p)) for (const l of strang.automation ?? []) entferneAusLane(l, beat, e, beats);
   // markers follow the lane points: [beat, end) goes (also a marker on `beat`), a marker on the end lands on `beat`, later ones move earlier
   bewegeMarker(p, (b) => (b < beat - EPS ? b : b < e - EPS ? null : runde9(b - beats)));
+  tempoBewegen(p, (b) => (b < beat - EPS ? b : b < e - EPS ? null : runde9(b - beats)));   // tempo map entries the same way
   bewegeKommentare(p, (b) => (b < beat - EPS ? b : b < e - EPS ? null : runde9(b - beats)));   // comments the same way
   const hin = (x: number): number => (x <= beat + EPS ? x : x >= e - EPS ? runde9(x - beats) : beat);
   const von = hin(p.loop.von_beat), bis = hin(p.loop.bis_beat);
@@ -260,6 +273,7 @@ export function abschnittVerschieben(p: Projekt, id: string, richtung: number): 
   }
   for (const m of p.marker ?? []) { const d = lage(m.beat); if (d !== null) m.beat = runde9(m.beat + d); }
   ordneMarker(p);
+  tempoBewegen(p, (b) => runde9(b + (lage(b) ?? 0)));      // tempo map entries move with their section
   [l[k], l[k + 1]] = [l[k + 1], l[k]];
 }
 

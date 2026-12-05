@@ -26,6 +26,7 @@ import { bindePresetHost } from './preset_host.js';   // 1.16 rest U7: host of t
 import { bindeKollektionen } from '../collections.js';   // 1.16 rest U8: the COLLECTIONS panel and "Add to collection"
 import { bindeTransport } from './transport.js';
 import { bindeMarker } from './marker_operation.js';
+import { bindeTempoSpur } from './tempo_track_operation.js';
 import { bindeHarmonie } from './harmonie_line_operation.js';
 import { bindeInhalt } from './inhalt_track.js';   // content model slice 1 (C13): the content lane under audio tracks
 import { bindeVerlauf } from './history_display.js';
@@ -47,7 +48,7 @@ import { neuerClipWaehler } from './clip_waehlen.js';
 import { bindeMasterMeter } from './master_meter.js';   // permanent master meter at the end of the transport bar
 import { registriereHost } from '../browser/host.js';   // browser plan 2: what the docked browser needs from this view
 
-const BINDER = [bindeZeitachse, bindeProjektwahl, bindeSpuren, bindeMatrix, bindeInsertDienste, bindeDockProduktion, bindeAblage, bindeTransport, bindeMarker, bindeHarmonie, bindeInhalt, bindeVerlauf, bindeLanen, bindeComp, bindeClips, bindeEditWerkzeuge, bindeDetail, bindeAusgabe, bindeMidiImport, bindeMaschineArrangement, bindeSlicesSpur, bindeVariantenReihen, bindeGeraete, bindeAufnahme,
+const BINDER = [bindeZeitachse, bindeProjektwahl, bindeSpuren, bindeMatrix, bindeInsertDienste, bindeDockProduktion, bindeAblage, bindeTransport, bindeMarker, bindeTempoSpur, bindeHarmonie, bindeInhalt, bindeVerlauf, bindeLanen, bindeComp, bindeClips, bindeEditWerkzeuge, bindeDetail, bindeAusgabe, bindeMidiImport, bindeMaschineArrangement, bindeSlicesSpur, bindeVariantenReihen, bindeGeraete, bindeAufnahme,
   bindeGeraeteBrowser, bindePresetHost, bindePresetMarken, bindeKollektionen, bindeEinklappen, bindeRecOptionen, bindeMasterMeter];
 
 const GERUEST = `
@@ -123,6 +124,7 @@ const GERUEST = `
   <div class="p-ecke">
     <button data-p="neu-audio" title="Add an audio track" disabled>+ AUDIO</button><button data-p="neu-rb" title="Add an instrument track with the RB-338" disabled>+ RB-338</button><button data-p="neu-surge" title="Add an instrument track with Surge (host slot 1 or 2)" disabled>+ SURGE</button><button data-p="neu-rack" title="Add an instrument track with a rack: up to 4 devices side by side, each with key, velocity and chain zones" disabled>+ RACK</button><button data-p="neu-kit" title="Add an instrument track that plays a kit from the kit folder (pick the kit)" disabled>+ KIT</button><button data-p="gruppieren" class="p-gruppieren" title="Group the selected tracks (Ctrl+G). Select tracks with Ctrl+click or Shift+click on their heads">GROUP</button>
   </div>
+  <div class="p-tempo-leiste" data-p="tempo-leiste"></div>
   <div class="p-marker-leiste" data-p="marker-leiste"></div>
   <div class="p-harmonie-zeile" data-p="harmonie-zeile" hidden></div>
   <canvas class="p-lineal" data-p="lineal" title="Top strip: drag the loop bracket · bottom strip: click sets the start marker"></canvas>
@@ -306,7 +308,7 @@ export const FEHLER_TEXT = {
   spur_bereich: `At most ${MAX_SPUREN} tracks`, slot_belegt: 'Both Surge slots are in use (1, 2)', kein_werkbank: 'The open project is not a workbench module',
   werkbank_voll: 'A module holds at most 8 instrument tracks', vorlage_unbekannt: 'That module template does not exist', wirt_antwortet_nicht: 'The instrument host did not answer', spur_unbekannt: 'That track no longer exists', geraet_falsch: 'This track does not carry a Cypher Modular instrument', param_nicht_live: 'Only the first 64 knobs change while dragged; the others change on release', clip_unbekannt: 'That clip no longer exists',
   kein_eingang: 'A track can only be armed with a recording input', eingang_nicht_frei: 'This input is not released for Cypher: release it in the device settings (Cypher may use)', latenz_ungueltig: 'The latency profile of this input is not plausible: measure it again', eingang_fehlt: 'That recording input does not exist', zu_viele_scharf: 'At most 8 audio tracks can be armed at once', aufnahme_laeuft: 'A recording is running', nichts_scharf: 'No track is armed', keine_aufnahme: 'No recording is running', kein_platz: 'Not enough free disk space to record', ersetzen_loop: 'A looped clip is in the way; split or move it first (a recorded take is kept as a file)', veraltet_spur: 'The armed track no longer exists', ueberlappung: 'A transport is already running; stop it before recording', transport_abgelehnt: 'The transport did not start; nothing was recorded', einsatz_ausgeblieben: 'The take did not begin within the expected time (count-in or next bar); nothing was recorded', punch_leer: 'The punch range does not touch the take; nothing was placed (the take is kept as a file)', aufnahme_abgelehnt: 'The core refused the recording', aufnahme_abgebrochen: 'The core dropped the recording before it began; nothing was recorded', leer: 'The take contains no audio', keine_noten: 'The MIDI take holds no complete note inside the recorded range; nothing was placed (the take is kept as a file)', take_zu_lang: 'The take is longer than a WAV file can hold (about 3 hours); the raw file is kept', uebernahme_fehler: 'The take could not be placed on the track; the raw file is kept',
-  index_bereich: 'No such track position', tempo_bereich: 'Tempo: 60 to 200 BPM', loop_bereich: 'The loop needs at least 1 beat', modul_bereich: 'The range must lie inside the module length',
+  index_bereich: 'No such track position', tempo_bereich: 'Tempo: 60 to 200 BPM', tempo_karte_zu_viele: 'The tempo map holds at most 31 entries', tempo_ueberlappung: 'A tempo ramp must end before the next entry', tempo_karte: 'A tempo ramp is not sent while the project has a tempo map: change the map on the tempo lane, or switch the map off.', tempo_punkt_unbekannt: 'No tempo map entry on that beat', keine_tempo_karte: 'The project has no tempo map: set an entry on the tempo lane first', karte_laeuft: 'The tempo map is playing: the start follows the map, no ramp is sent', tempo_im_clip: 'An unwarped audio clip cannot cross a tempo change: warp the clip, move it, or move the tempo change out of the clip', loop_bereich: 'The loop needs at least 1 beat', modul_bereich: 'The range must lie inside the module length',
   suche_quelle: 'This part of the search could not be read; the other groups are complete',
   argument_ungueltig: 'That value is not allowed', argument_unbekannt: 'The core does not know that setting', befehl_unbekannt: 'The server does not know that command',
   verbinden_spur: 'Clips on different tracks cannot be glued',
@@ -434,6 +436,8 @@ export const HINWEIS_TEXT = {
   eins_rueckweg_fehler: 'Bar one set in this clip, but the correction could not be saved with the track',
   // 1.12: a write to a parameter on which a lane lies (the server's text names the lane; this one is the fallback)
   lane_treibt: 'This parameter is driven by an automation lane while the arrangement plays: the value is saved as the rest value',
+  // Tempo map: the loop ends at another tempo than it starts at (the server's text names both tempi; this one is the fallback)
+  tempo_loop_naht: 'The loop ends at another tempo than it starts at: after the first pass the loop starts at the tempo of its end',
 };
 // the server text names the lane by id and target ("lane a1 (fader)"); the page names it by its readable label ("the Volume lane")
 function laneHinweisText(h) {

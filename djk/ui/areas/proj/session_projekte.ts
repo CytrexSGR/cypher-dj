@@ -1,6 +1,7 @@
 import { AblageFehler } from '../../project/storage.ts';
 import { type Projekt, TEMPO_MAX, TEMPO_MIN, platzVonGruppe } from '../../project/model.ts';
-import type { Quelle } from './core_path.ts';
+import { type Quelle, quittungAbgelehnt } from './core_path.ts';
+import { hatKarte } from '../../project/tempo_rechnung.ts';
 import { SLOTS, type Slot, modulAmPlatz } from '../../project/live.ts';
 import { MIGRATION_LABEL, maschinenMigration } from '../../project/machine_migration.ts';
 import { kanalOffen } from '../../hand_operation.ts';
@@ -215,6 +216,7 @@ export function liveMaschinenMigration(this: ProjSitzung): Promise<boolean> {
   return lauf;
 }
 
+// The live container never holds a tempo map (D1: the checker refuses `tempo_karte` there), so this single tempo is the whole story of its time.
 // The live container follows the core tempo (display and render length only: the project says 120, the core plays 128). Only while no deck plays,
 // because tempo_setzen is refused then; with a playing deck it stays as it is. Never fails the open.
 export async function liveTempo(this: ProjSitzung, quelle: Quelle): Promise<void> {
@@ -341,6 +343,15 @@ export async function oeffneIntern(this: ProjSitzung, slug: string, quelle: Quel
   // S17: the saved sound goes back while the controls are synchronised (not after a page server restart in front of a running kern: it kept everything)
   const [kern, bk] = await Promise.all([this.synchronisiere(quelle, wieder),
     wieder || !projekt.baukasten ? Promise.resolve(null) : this.bk.wiederherstellen(projekt, quelle, { schonGeladenUeberspringen: true }), autoFrei]);
+  // tempo map task 18 (D7): the core keeps `uebersteuert`/`aus` over a snapshot swap that keeps a map and cannot tell projects apart;
+  // a project with a map starts aktiv
+  if (!wieder && hatKarte(projekt)) {
+    try {
+      const q = await this.kern.tempoKarte(true, 'andreas');
+      if (q === null || quittungAbgelehnt(q)) this.ctx.log({ typ: 'proj_tempo_karte_an_fehler', quittung: q });
+    }
+    catch (e) { this.ctx.log({ typ: 'proj_tempo_karte_an_fehler', fehler: (e as Error).message }); }
+  }
   if (wieder && projekt.baukasten) kern.baukasten = { uebersprungen: 'wiederanlauf' }; else if (bk) kern.baukasten = bk;
   if (projekt.live) {   // the playback is loaded: now the container sources (a refusal is reported, it never fails the open)
     const abgelehnt = await this.sendeContainer(projekt, 'beide', quelle);

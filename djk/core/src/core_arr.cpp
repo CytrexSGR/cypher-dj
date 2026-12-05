@@ -453,7 +453,7 @@ void Kern::einsortieren_export(const Befehl& c, double beat0) {
     f->verwerfen(grund);
   };
   if (ist_cypher(c.quelle) && sw_->ki_gestoppt()) return ab("ki_gestoppt");
-  if (plan_.eintraege() > 0) return ab("tempo_rampe");   // an open tempo ramp moves the grid under the run (spec 6.33)
+  if (plan_.eintraege_ausser("projekt") > 0) return ab("tempo_rampe");   // an open tempo ramp moves the grid under the run (spec 6.33); the map's own ramps are armed for the run
   if (aufnahme_.status() != 0) return ab("belegt");      // a recording waits or runs
   const int64_t vorhalt = erz_midi_vorhalt(zyklus_n_);
   const char* grund = "";

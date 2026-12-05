@@ -15,7 +15,7 @@ import { legeGruppeAb, stellWiederHer, GRUPPE_MUSTER } from '../../../generator/
 import { musterSatz } from './pattern_satz.ts';
 import { beatJetzt, grenzeBeats, landeBeat, auswerten } from './strudel_group_bar.ts';
 import { autoAusText } from '../../auto_off_text.ts';
-import { faktenForm, stromHinweise, type MusterFakten } from './strudel_hints.ts';
+import { faktenForm, stromHinweise, tonhoeheHinweise, type MusterFakten } from './strudel_hints.ts';
 import { stromZustand } from './strudel.ts';
 import { schreibHinweise } from './schritte_hints.ts';
 
@@ -192,7 +192,7 @@ async function strudelGruppeLauf(this: Oberflaeche, d: Record<string, unknown>):
   const gelandet = liste.filter((x) => ausgang[x.strom] === 'gelandet');
   const w26 = await schreibHinweise.call(this, gelandet.map((x) => ({ strom: x.strom, text: x.text, fakten: pr.fakten[x.strom] ?? null })), new Set(gelandet.filter((x) => w25.get(x.strom)!.length > 0).map((x) => x.strom)));
   const stroeme = liste.map((x) => ausgang[x.strom] === 'gelandet'
-    ? { strom: x.strom, nr: staende[x.strom]?.nr, ab_beat: staende[x.strom]?.ab_beat, hinweise: [...(pr.hinweise[x.strom] ?? []), ...w25.get(x.strom)!, ...(w26.get(x.strom) ?? [])] }
+    ? { strom: x.strom, nr: staende[x.strom]?.nr, ab_beat: staende[x.strom]?.ab_beat, hinweise: [...(pr.hinweise[x.strom] ?? []), ...[...w25.get(x.strom)!, ...(w26.get(x.strom) ?? []), ...tonhoeheHinweise(x.strom, pr.fakten[x.strom] ?? null, stromZustand.call(this, x.strom))].slice(0, 3)] }
     : { strom: x.strom, verpasst: ausgang[x.strom] === 'verpasst' ? 'verpasst' : 'keine_antwort' });
   this.opt.log?.({ typ: 'muster_gruppe', gruppe, stroeme: liste.map((x) => x.strom), ab_beat: ab, verpasst: schlecht.map((x) => x.strom) });
   const gewissen = this.gewissen.hinweis(null, this.gewissenRolle);   // W26 W3: ONE hint when a stream outside this group is overdue

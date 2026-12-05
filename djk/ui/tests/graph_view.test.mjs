@@ -334,3 +334,45 @@ test('W24 U6: a forward send edge keeps its label in the middle of the edge', ()
   assert.equal(werte.length, 1);
   assert.equal(werte[0].text, '-3.0 dB');
 });
+
+// W28 U3: a forward edge that goes around a block (in -> out over the whole chain) took the lane of a back edge (le -> sum) of the same band: both ran on
+// one line above the boxes (the lane is "above every box between the ends, 14 off", the same number for both), and their legs stood 30 and 24 off the boxes.
+const umwegAnsicht = (zusatz) => rueckAnsicht(zusatz);
+const naehe = (p, q, d = 2) => p.filter((a) => q.some((b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < d)).length;   // sample points of p within d of q
+const beine = (d) => { const m = d.match(/C([-\d.]+) [-\d.]+ [-\d.]+ [-\d.]+ ([-\d.]+) /); return { xa: +m[1] }; };   // x of the first leg
+
+test('W28 U3: a forward detour and a back edge of the same band run on different lanes and do not lie on each other', () => {
+  const vor = { von: 'in', nach: 'out', art: 'signal' }, rueck = { von: 'le', nach: 'sum', art: 'signal' };
+  const { pfade, grenzen } = umwegAnsicht([vor, rueck]);
+  assert.equal(pfade.length, 2);
+  const [pv, pr] = pfade.map(pfadPunkte);
+  assert.ok(Math.abs(bahn(pfade[0]) - bahn(pfade[1])) >= 16, `two lanes, at least 16 apart (a label fits between): ${bahn(pfade[0])} and ${bahn(pfade[1])}`);
+  assert.ok(naehe(pv, pr) <= 2 && naehe(pr, pv) <= 2, `the two ways touch in at most a crossing: ${naehe(pv, pr)} and ${naehe(pr, pv)} sample points within 2 units`);
+  for (const [x, y] of pv) assert.ok(x >= grenzen.x && x <= grenzen.x + grenzen.b && y >= grenzen.y && y <= grenzen.y + grenzen.h, `the detour stays inside the picture: ${x},${y}`);
+});
+
+test('W28 U3: the order of the edges in the answer does not matter, and a back edge that comes later is not moved by the detour', () => {
+  const vor = { von: 'in', nach: 'out', art: 'signal' }, rueck = { von: 'le', nach: 'sum', art: 'signal' };
+  const a = umwegAnsicht([vor, rueck]).pfade, b = umwegAnsicht([rueck, vor]).pfade;
+  assert.equal(bahn(a[0]), bahn(b[1]), 'the detour takes the same lane either way');
+  assert.equal(bahn(a[1]), bahn(b[0]), 'the back edge keeps its lane either way');
+  const allein = umwegAnsicht([rueck]).pfade[0];
+  assert.equal(bahn(a[1]), bahn(allein), 'the back edge is where it is without any detour (it was drawn first)');
+});
+
+test('W28 U3: a detour alone keeps its lane (14 above the boxes it passes) and its legs; nothing else is moved', () => {
+  const { pfade, svg } = umwegAnsicht([{ von: 'in', nach: 'out', art: 'signal' }]);
+  const boxen = [...svg.matchAll(/data-id="(sum|ol|nwl|hall|le)"><rect x="[-\d.]+" y="([-\d.]+)"/g)].map((m) => +m[2]);
+  assert.equal(bahn(pfade[0]), Math.min(...boxen) - 14);
+  assert.equal(beine(pfade[0]).xa - +pfade[0].match(/^M([-\d.]+)/)[1], 30);
+});
+
+test('W28 U3: with two nested back edges above, the detour takes the free side below the boxes', () => {
+  const vor = { von: 'in', nach: 'out', art: 'signal' }, rueck = { von: 'le', nach: 'sum', art: 'signal' };
+  const { pfade, svg } = umwegAnsicht([vor, rueck, rueck]);   // two back edges: the lanes above are taken (nested), the detour must not join them
+  const [pv, p1, p2] = pfade.map(pfadPunkte);
+  assert.ok(naehe(pv, p1) <= 2 && naehe(pv, p2) <= 2, 'the detour lies on none of the back lanes');
+  assert.equal(new Set(pfade.map(bahn)).size, 3, `three lanes: ${pfade.map(bahn)}`);
+  const unterste = Math.max(...[...svg.matchAll(/data-id="(sum|ol|nwl|hall|le)"><rect x="[-\d.]+" y="([-\d.]+)" width="[\d.]+" height="([\d.]+)"/g)].map((m) => +m[2] + +m[3]));
+  assert.equal(bahn(pfade[0]), unterste + 14, 'the free side: 14 below the lowest box of the band');
+});

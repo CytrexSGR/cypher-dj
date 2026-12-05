@@ -61,6 +61,9 @@ how it sounds, open `djk-measure` and take the reading from the meter it names.
 - **What plays and what they like stays.** Never remove, thin or swap a sound that is playing while you "improve"
   something else: the room has built a mood on it. A new idea comes as an extra layer; the running parts stay word for
   word, with the same notes, velocities and levels.
+- **Never replace a part that is playing unless they asked.** A new idea comes as an added voice (the old line stays, the new
+  one is stacked on it) or it is prepared for 8 to 16 bars: it enters quiet while the old part still runs. One big event
+  every few minutes (a break, a drop, a new key), never two at once. A write that would replace a running part is a stop sign.
 - **A wish is about one element.** "Bring in techno kicks" means a kick layer in what runs, not a new tempo, a new bass
   or a new genre. Change the whole track only when they say so.
 - **A remark is a direction for the next phrase**, not a bug to fix now. The running phrase plays on; change the

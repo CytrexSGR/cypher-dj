@@ -10,7 +10,10 @@ import { modVersatz, modWert } from '../../project/mod_formula.ts';
 export interface ArrZustand {
   nr: number; status: number; loop_an: number; projekt_beat: number; ursprung_sample: number; start_beat: number; metronom_an: number;
   limiter_db: number;   // 1.10: gain reduction of the set limiter in dB (<= 0); NaN from an older core that does not send the field
+  tempo_karte?: TempoKarteLage;   // tempo map task 18 (D7): /zustand/arr/tempo_karte; null = no map in the playback, absent = not reported yet
 }
+export type TempoKarteLage = null | 'aktiv' | 'uebersteuert' | 'aus';
+const TEMPO_KARTE_NAMEN: TempoKarteLage[] = [null, 'aktiv', 'uebersteuert', 'aus'];
 
 export type ZielLage = ZielEingang;
 
@@ -24,6 +27,7 @@ const KLINGT_AB_DB = -60, KLINGT_FRIST_MS = 2000;
 export class KernLage {
   uhr: { beat: number; bpm: number } | null = null;
   arr: ArrZustand | null = null;
+  private tempoKarte: TempoKarteLage | undefined;   // the last /zustand/arr/tempo_karte, kept over every /zustand/arr (which replaces `arr`)
   generation: number | null = null;
   // What feeds container A..D as the core reported it (/e/container/quelle: 0 empty, 1 player, 2 module). A new core starts with every container on its player.
   container: (0 | 1 | 2)[] = [1, 1, 1, 1];
@@ -52,9 +56,14 @@ export class KernLage {
         if (Number.isInteger(spur) && Object.values(z).every(Number.isFinite)) this.midi.set(spur, z);
         break;
       }
+      case '/zustand/arr/tempo_karte':
+        this.tempoKarte = TEMPO_KARTE_NAMEN[Number(f.zustand)] ?? null;
+        if (this.arr) this.arr.tempo_karte = this.tempoKarte;
+        break;
       case '/zustand/arr': this.arr = {
         nr: Number(f.nr), status: Number(f.status), loop_an: Number(f.loop_an), projekt_beat: Number(f.projekt_beat),
-        ursprung_sample: Number(f.ursprung_sample), start_beat: Number(f.start_beat), metronom_an: Number(f.metronom_an), limiter_db: Number(f.limiter_db) };
+        ursprung_sample: Number(f.ursprung_sample), start_beat: Number(f.start_beat), metronom_an: Number(f.metronom_an), limiter_db: Number(f.limiter_db),
+        ...(this.tempoKarte !== undefined ? { tempo_karte: this.tempoKarte } : {}) };
         if (this.paarBeat !== null && Number.isFinite(this.paarBeat) && Number.isFinite(this.arr.projekt_beat)) {
           this.offset = this.paarBeat - this.arr.projekt_beat;
         }
@@ -74,7 +83,7 @@ export class KernLage {
         // neu meldet, ist es unbekannt. Die Uhr bleibt (sie kommt ohnehin laufend nach).
         if (g !== alt) {
           this.decks.clear(); this.regler.clear(); this.mod.clear(); this.midi.clear();
-          this.arr = null; this.insHost = null; this.offset = null; this.paarBeat = null;
+          this.arr = null; this.tempoKarte = undefined; this.insHost = null; this.offset = null; this.paarBeat = null;
           this.container = [1, 1, 1, 1];
         }
         return { neustart: g !== alt };
