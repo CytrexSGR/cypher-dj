@@ -470,6 +470,9 @@ ReglerTabelle::ReglerTabelle() {
       std::snprintf(p, sizeof p, "spur/%d/bk/%d", slot, nr);
       neu(p, -1, Rolle::spur_bk, 0, 1, 0.5f, 0, false, false, false, false, linear(0, 1));
     }
+  // Link and clock task 6: CLOCK, the MIDI clock on the JACK port `clock`. One global switch (channel -1) like keylock, default off, everybody may write, immediate. Appended at the very end:
+  // no index moves. Stored in the restart state by path (core_state.cpp), so a restart with CLOCK on writes a stop and arms a new start (core_clock.cpp).
+  neu("clock", -1, Rolle::clock, 0, 1, 0, 0, false, false, true, true, K_SCHALTER);
   for (int i = 0; i < n_; i++) sortiert_[i] = static_cast<int16_t>(i);
   std::sort(sortiert_, sortiert_ + n_, [&](int16_t a, int16_t b) { return std::strcmp(def_[a].pfad, def_[b].pfad) < 0; });
 }

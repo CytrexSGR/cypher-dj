@@ -408,6 +408,7 @@ fn zuruecksetzen_wie_frisch() {
 #[test]
 fn render_fingerabdruck() {
     // written by the first green run of the finished device (`PIN fx-feder-physik ...` lines); guards later drift, not the first version
+    render_hilfe::pin_start("fx-feder-physik", GRAPH, &render_hilfe::panel_start("fx-feder-physik"), 0xace289de6286c764);   // panel start table (set before the first sample)
     render_hilfe::pin_pruefen("fx-feder-physik", GRAPH, &[(None, 0x49d5a155c6868202), (Some(0.2), 0x8383d3b7c5cfec78), (Some(0.8), 0x0c98d4ee69b45862)]);
 }
 

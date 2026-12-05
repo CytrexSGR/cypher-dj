@@ -350,7 +350,8 @@ export class Aufnahme {
     if ((kz === 2 || kz === 3) && hatKarte(o.projekt)) {
       throw new ProjFehler(409, 'tempo_karte_nicht_aktiv', {
         text: `the core does not play the tempo map (${kz === 2 ? 'overridden by a hand ramp' : 'switched off'}), `
-        + 'so a take would get beats and a stamp of a map that was not played; switch the map on (tempo_karte_an) first, then record again' });
+        + 'so a take would get beats and a stamp of a map that was not played; switch the map on again '
+        + '(Map on again in the tempo lane; tool action tempo_karte_an), then record again' });
     }
     this.pruefePlatz(o.ordner);                                                    // 409 kein_platz, before anything goes to the core
     // before the lock and before anything goes to the core: a refusal leaves no trace

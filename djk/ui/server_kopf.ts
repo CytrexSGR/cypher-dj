@@ -25,7 +25,8 @@ import { type Fassung, hatHandEins } from './deck_operation.ts';
 import { Vorhoeren } from './prelisten.ts';
 import type { MusterPlan, Fahrt } from './track.ts';
 import { MAX_SCHLEIFE_TAKTE, type Spur } from './track.ts';
-import { vorgabenVon, reglerVonGraph } from './graphs.ts';
+import { reglerVonGraph } from './graphs.ts';
+import { startwerteVon } from './graph_startwerte.ts';
 
 // The main checkout behind a git worktree (its `.git` is a file pointing at .git/worktrees/<n>, whose `commondir` leads
 // back to the shared .git). The main checkout itself resolves to itself; a folder without git to null.
@@ -261,7 +262,7 @@ export const werkzeugAbweichend = (p: string, w: number): boolean => {
 const BK_ZEILE = /^((?:deck\/[1-4]|erz\/(?:[1-35-7]|9|10)|pad\/[12]|fx\/[34]|master))\/bk\/([1-9]|[1-5][0-9]|6[0-4])$/;
 /** Per graph name: the start position per knob and the knob numbers the graph has (a `regler` node); null = the graph file cannot be read. */
 export type BkVorgabe = { vorgabe: number[]; knoepfe: ReadonlySet<number> } | null;
-/** A graph knob row differs from where its graph starts it (the graph's `vorgabe`, 0.5 where it has none) AND belongs to a graph that sits on the channel: the core keeps
+/** A graph knob row differs from where its graph starts it (the panel default, else the graph's `vorgabe`, 0.5 where it has none) AND belongs to a graph that sits on the channel: the core keeps
  *  its row table when a graph leaves or changes (W26 E3), so a row of a channel without a graph, or of a knob the loaded graph does not have, is a leftover and no knob.
  *  A graph file that cannot be read gives no judgement (the row is compared with 0.5 as before). `cache` memoises the file reads of one call. */
 export const bkAbweichend = (p: string, w: number, geladen: Record<string, string> = {}, cache: Map<string, BkVorgabe> = new Map()): boolean => {
@@ -269,7 +270,7 @@ export const bkAbweichend = (p: string, w: number, geladen: Record<string, strin
   if (!m) return false;
   const name = geladen[m[1]];
   if (!name) return false;
-  if (!cache.has(name)) { const b = reglerVonGraph(name); cache.set(name, b ? { vorgabe: vorgabenVon(name) ?? [], knoepfe: new Set(Object.keys(b).map(Number)) } : null); }
+  if (!cache.has(name)) { const b = reglerVonGraph(name); cache.set(name, b ? { vorgabe: startwerteVon(name) ?? [], knoepfe: new Set(Object.keys(b).map(Number)) } : null); }
   const g = cache.get(name) ?? null, k = Number(m[2]);
   if (g && !g.knoepfe.has(k)) return false;
   return w !== (g?.vorgabe[k - 1] ?? 0.5);

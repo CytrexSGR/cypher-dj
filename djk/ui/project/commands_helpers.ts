@@ -14,6 +14,7 @@ import {
 import type { ReglerBereiche } from '../graphs.ts';
 import { type KitKlang, type MusterErgebnis, type MusterFehlschlag } from './pattern_clip.ts';
 import { createHash } from 'node:crypto';
+import { bkStartwerteSetzen, vorgabenVonGraph } from './modular.ts';
 import { pruefeSchluessel, type SchluesselFrage } from './routing_rules.ts';
 import { PRESET_ID } from '../presets/preset_id.ts';
 import { modulationFehler, type ModSlot } from '../modulation_slots.ts';
@@ -493,7 +494,9 @@ export function presetArg(x: unknown, wo: string): string | undefined {
 
 // Baukasten S20: {art: intern, name: bk, graph, parameter?}. The name rule always applies; with ctx.graphArt (the server injects a lookup into the
 // graph folder) an unknown graph and an effect graph are refused here, so Cypher gets the refusal at the command and not at the next load.
-export function baueBkGeraet(g: Args, ctx?: Kontext, imGlied = false): Geraet {
+// `neu`: only a device that comes into being now (spur_neu, not a copy) starts at its panel. A stored device has an absent knob = the graph's vorgabe,
+// so an edit (spur_aendern), a copy and a rack member must keep it absent.
+export function baueBkGeraet(g: Args, ctx?: Kontext, imGlied = false, neu = false): Geraet {
   erlaube(g, 'art', 'name', 'graph', 'parameter', 'preset', 'stifte', 'modulation');
   const preset = presetArg(g.preset, 'geraet.preset');
   // Kraken patch field (task 9): a whole pin list may ride in the device (a preset applies through spur_aendern); absent = the graph's default pins
@@ -524,6 +527,8 @@ export function baueBkGeraet(g: Args, ctx?: Kontext, imGlied = false): Geraet {
       parameter[k] = v as number;
     }
   }
+  // the engine starts an absent knob at the graph's vorgabe: only a knob whose panel says otherwise is written
+  if (neu) bkStartwerteSetzen(parameter, g.parameter as Record<string, unknown> | undefined, g.graph, vorgabenVonGraph(g.graph));
   return { art: 'intern', name: 'bk', graph: g.graph, parameter, ...(preset !== undefined ? { preset } : {}),
     ...(g.stifte !== undefined ? { stifte: (g.stifte as Stift[]).map((e): Stift => [e[0], e[1], e[2], e[3]]) } : {}),
     ...(g.modulation !== undefined ? { modulation: structuredClone(g.modulation) as ModSlot[] } : {}) };
@@ -599,7 +604,9 @@ export function baueGeraet(p: Projekt, g: unknown, eigene?: string, ctx?: Kontex
   // T4 (spec 4.4): the slots of every other track and of its rack members, plus the siblings of a member under construction
   const belegt = new Set([...p.spuren.filter((s) => s.id !== eigene).flatMap(wirtSlots), ...(besetzt ?? [])]);
   const eigenerGeraet = eigene === undefined ? undefined : sucheSpur(p, eigene)?.geraet;
-  if (g.art === 'intern' && g.name === 'bk') return baueBkGeraet(g, ctx, besetzt !== undefined);                 // Baukasten S20
+  // Baukasten S20: only a device picked for a new track starts at its panel (a stored device or a copy keeps its values)
+  const neu = spurId !== undefined && ctx?.geraetIstKopie !== true;
+  if (g.art === 'intern' && g.name === 'bk') return baueBkGeraet(g, ctx, besetzt !== undefined, neu);
   if (g.art === 'intern' && g.name === 'kit') return baueKitGeraet(g, ctx);               // 1.9 (L25)
   if (g.art === 'intern') {
     erlaube(g, 'art', 'name', 'parameter', 'preset');
@@ -746,6 +753,8 @@ export const MIXER = ['fader_db', 'pan', 'mute', 'solo'] as const;
 // ctx.presetLies (1.9, O28): reads a preset by id ("werk:rb338/dark-dub") from the preset store, null = no such preset; absent = preset_anwenden refuses
 export interface PresetInhalt { geraet: string; werte: Record<string, unknown> }
 export interface Kontext {
+  /** set by the pattern commands (seq_folge_neu, werkbank_spur_neu): the device they carry is a stored one (a copy or a template), not a new pick */
+  geraetIstKopie?: boolean;
   quelle: Herkunft; graphArt?: (name: string) => 'instrument' | 'effekt' | null; kitDa?: (name: string) => boolean;
   /** the sample files a graph names that are missing from the graph folder (E1); absent = not checked */ graphDatei?: (name: string) => string[];
   /** groove machines: the latched knob indices (0..63) of a graph, null when unknown; absent = unknown */ rastend?: (graph: string) => Set<number> | null;

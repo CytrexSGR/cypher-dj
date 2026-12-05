@@ -253,10 +253,7 @@ fn alle_regler_am_anschlag_bleiben_endlich_und_beschraenkt() {
 fn render_abdruecke() {
     render_hilfe::pin_pruefen("fx-taps", GRAPH, &[(Some(0.2), 0x5bc55358847cbe31), (Some(0.8), 0xdc54ea38dfa21f5d)]);
     // the start position is the start table set before the first sample (the graph itself starts at the 0.5 fill)
-    let mut p = render_hilfe::lade(GRAPH).unwrap();
-    for (i, &v) in START.iter().enumerate() { p.setze_regler(i + 1, v); }
-    let h = render_hilfe::fingerabdruck(&render_hilfe::spiele(&mut p, None));
-    assert_eq!(h, 0x87f8edc31b090d8f, "start table render fingerprint {h:#018x}");
+    render_hilfe::pin_start("fx-taps", GRAPH, &render_hilfe::start_liste(&START), 0x87f8edc31b090d8f);
 }
 
 // ------------------------------------------------------------------------------------------------------------ measured properties

@@ -8,7 +8,7 @@
   ]},
   "sections": [
     { "id": "src", "title": "SOURCE", "cols": 3, "controls": [
-      {"id": "frieren", "type": "switch", "label": "Freeze", "span": 2, "bind": {"param": "k4"}, "default": 0},
+      {"id": "frieren", "type": "switch", "label": "Freeze", "span": 2, "bind": {"param": "k4"}, "mitte_aus": true},
       {"id": "s1", "type": "label", "span": 3, "text": "Two saws a fifth apart (7 st)"},
       {"id": "s2", "type": "label", "span": 3, "text": "Live buffer 4 s; freeze stops writing"},
       {"id": "s3", "type": "label", "span": 3, "text": "2 voices"}

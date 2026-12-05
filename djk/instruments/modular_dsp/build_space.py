@@ -155,7 +155,7 @@ def panel(name, raum):
       {{"id": "breite", "type": "knob", "label": "Width", "bind": {{"param": "k5"}}, "format": "percent", "default": 0.5, {wirkt}}}
     ]}},
     {{ "id": "blend", "title": "BLEND", "cols": 1, "controls": [
-      {{"id": "algo", "type": "knob", "label": "Algo blend", "bind": {{"param": "k6"}}, "format": "percent", "default": 0, {wirkt}}}
+      {{"id": "algo", "type": "knob", "label": "Algo blend", "bind": {{"param": "k6"}}, "format": "percent", "default": 0.5, {wirkt}}}
     ]}}
   ]
 }}

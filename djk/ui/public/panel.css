@@ -59,17 +59,20 @@
 .fp-zelle.waagrecht .fp-griff::after { left: 50%; right: auto; top: 3px; bottom: 3px; width: 1px; height: auto; }
 
 /* switch and selector */
-.fp-schalter { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 6px; font-size: 10px; }
-.fp-schalter .fp-name { color: inherit; }
+.fp-schalter { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 6px; font-size: 10px; white-space: nowrap; }
+.fp-schalter .fp-name { color: inherit; white-space: nowrap; overflow-wrap: normal; }
 .fp-led { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
 .fp-schalter.an .fp-led { background: var(--a); box-shadow: 0 0 6px var(--a); }
-.fp-wahl { display: inline-flex; max-width: 100%; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
-.fp-option { border: 0; border-radius: 0; padding: 5px 9px; font-size: 10px; font-weight: 600; letter-spacing: .08em; background: transparent; color: var(--dim); }
+.fp-wahl { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.fp-option { border: 0; border-radius: 0; padding: 5px 9px; font-size: 10px; font-weight: 600; letter-spacing: .08em; background: transparent; color: var(--dim); white-space: nowrap; }
 .fp-option + .fp-option { border-left: 1px solid var(--line); }
 .fp-option.an { background: var(--a); color: #0e0f12; font-weight: 700; }
 /* an option with a long text (up to 32 characters): one line each, the options give room to each other and the text is cut with an ellipsis (the title has it whole) */
 .fp-wahl-lang { min-width: 0; }
 .fp-wahl-lang .fp-option { flex: 0 1 auto; min-width: 3.5em; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* five to twelve options of up to 16 characters (the scales of the diatonic devices): the options wrap into rows and keep their whole text, a cut "M..." tells no scale */
+.fp-wahl-umbruch { flex-wrap: wrap; gap: 3px; border: 0; overflow: visible; }
+.fp-wahl-umbruch .fp-option { flex: 1 1 auto; border: 1px solid var(--line); border-radius: 5px; white-space: nowrap; }
 
 /* xy pad: grid, a crosshair that follows the puck */
 .fp-xy { position: relative; width: 100%; max-width: 190px; aspect-ratio: 1.35; min-height: 96px; cursor: crosshair; border: 1px solid var(--line); border-radius: 6px; background-color: #0e0f12;
@@ -172,6 +175,8 @@ body.bereich-instrumente #bestand .tabelle { display: none !important; }
 .fp-seite.an { color: var(--text); border-color: var(--fp-akzent, var(--text)); }
 /* knob scale (inside the knob SVG): ticks and range or step texts */
 .fp-knopf.fp-skaliert { width: 92px; height: 92px; margin: -10px 0; }
+.fp-knopf.fp-skaliert svg { overflow: visible; }   /* a long range end ("-14.0 steps") reaches past the 92 unit box into the gap of the cell instead of being cut */
+.fp-knopf.fp-skaliert.fp-beschriftet { margin-top: 4px; }   /* the step names above the arc would touch the title of the knob */
 .fp-tick { stroke: #8a90a2; stroke-width: 1.2; stroke-linecap: round; }
 .fp-tick-ende { stroke: var(--dim); stroke-width: 1.6; }
 .fp-skalatext { fill: var(--dim); font-size: 8.5px; font-weight: 600; font-variant-numeric: tabular-nums; }

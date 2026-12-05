@@ -43,6 +43,7 @@ extern jack_port_t* g_hand_in;    // Scheibe 35: JACK-MIDI vom Controller (§7.1
 extern jack_port_t* g_ein[cdj::EIN_PAARE][2];  // I08: ein_<k>_L/R
 extern jack_port_t* g_midi_ein[cdj::MIDI_EIN_PORTS];  // I08: midi_ein_1..8
 extern jack_port_t* g_midi_aus[cdj::ERZ_MIDI_PORTS];  // Studio S5: §7.1 midi_aus_1 bis _4
+extern jack_port_t* g_clock;  // Link and clock task 6: the MIDI clock output `clock` (one-byte events, core_clock.cpp)
 // Slice 3 (F06/B10/B17): All-Off nach Neuverbindung eines MIDI-Ausgangs. Der Verbinder setzt je Port zwei Fälligkeiten
 // (mono_ns; 0 = keine), process() sendet und löscht sie. g_allaus_pos/_maske nur im Callback.
 extern cdj::AllAusPlan g_allaus_plan[cdj::ERZ_MIDI_PORTS];                  // Verbinder setzt, process() arbeitet ab

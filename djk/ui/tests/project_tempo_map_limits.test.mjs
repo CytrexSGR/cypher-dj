@@ -46,7 +46,7 @@ test('a clip move across a step is refused with the clip text, inside a constant
   assert.equal(fehler(p, { befehl: 'clip_aendern', clip_id: 'c1', start_beat: 20 }), null);
   const e = fehler(p, { befehl: 'clip_aendern', clip_id: 'c1', start_beat: 12 });
   assert.equal(e?.grund, 'tempo_im_clip');
-  assert.match(e.detail, /c1 would cross the tempo change at beat 16; warp it first or keep it inside one tempo/);
+  assert.match(e.detail, /t \(c1\) would cross the tempo change at beat 16; warp it first or keep it inside one tempo/);
 });
 
 test('a warped clip across a ramp passes', () => {

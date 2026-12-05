@@ -266,7 +266,8 @@ int main() {
     PRUEF(tab->anzahl() == 3958 + iz::ZEILEN_GESAMT +
           (cypherdj::stellwerk::SPUR_REGLER_SPUREN - cypherdj::stellwerk::SPUR_REGLER_SPUREN_ALT) * 24 +
           cypherdj::stellwerk::REGLER_PLUG_HOSTS * cypherdj::stellwerk::REGLER_PLUG_KNOEPFE + cypherdj::stellwerk::STROM_BK_STROEME * cypherdj::stellwerk::STROM_KOMP_FELDER + cypherdj::stellwerk::MASCHINE_PLAETZE +
-          (cypherdj::stellwerk::SPUR_BK_SLOTS - cypherdj::stellwerk::SPUR_BK_SLOTS_VORN) * 64);   // groove machines K5: spur/17..32/bk/1..64 at the table end
+          (cypherdj::stellwerk::SPUR_BK_SLOTS - cypherdj::stellwerk::SPUR_BK_SLOTS_VORN) * 64 +
+          1);   // groove machines K5: spur/17..32/bk/1..64 at the table end; + 1 the clock switch (link and clock task 6)
     PRUEF(cypherdj::stellwerk::MAX_REGLER - tab->anzahl() >= 44);   // reserve
     PRUEF(tab->suche("spur/1/bk/1") == 1290 + iz::ZEILEN_GESAMT);   // the row sits behind the insert block (1290 rows outside it come before); slot-major
   }

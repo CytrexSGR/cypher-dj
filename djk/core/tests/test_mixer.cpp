@@ -75,7 +75,8 @@ int main() {
           (sw::RET_REGLER_RETURNS - sw::RET_REGLER_RETURNS_ALT) * (sw::SPUR_REGLER_SPUREN_ALT + sw::GRP_REGLER_GRUPPEN_ALLE + 11) +
           (sw::SPUR_REGLER_SPUREN - sw::SPUR_REGLER_SPUREN_ALT) * 24 +
           sw::REGLER_PLUG_HOSTS * sw::REGLER_PLUG_KNOEPFE +   // strand 2 slice 2: plug/<h>/k<m>, global, no consumer in the core
-          sw::MASCHINE_PLAETZE);   // groove machines K4: maschine/<platz>/fill (spur/17..32/bk/* of K5 are inside SPUR_BK_SLOTS above)
+          sw::MASCHINE_PLAETZE +   // groove machines K4: maschine/<platz>/fill (spur/17..32/bk/* of K5 are inside SPUR_BK_SLOTS above)
+          1);   // link and clock task 6: the clock switch (Rolle::clock falls into spaeter)
     // + container core K6/K7 rows (ret/5..8, spur pfl/trim/kill);   // loop deck channel strip KZ1: + 96 spur/<n>/eq/<band> rows   // production plan task 8: + the 256 spur/<slot>/bk/<k> rows (role spur_bk, class spaeter); live modules task 6: + the 16 grp/<n>/cue rows (role class spaeter);   // arr-bk: + 8 bk instances x 9 rows; arr-fx: pools 8 eq, 4 saett, 2 lim and 8 utilities x 5 rows; master limiter: + 3 ins/lim rows (role class spaeter); 1.10 slice 4b: + 59 eq and 4 saett insert rows (eq pool 2 since 2026-11-06: 2 x 59); slice 4c T15: + 48 rack macro rows rack/<k>/m<n>   // loop lane strip K1: + 96 spur/<n>/fx/1..3 rows
     PRUEF(n[static_cast<int>(cdj::MixRolle::fx_rueckweg)] == 4);                     // fx/1..4/rueckweg (K2 Slice 2)
     int abweichend = 0;

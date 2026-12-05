@@ -360,5 +360,6 @@ fn kosten_bei_48_khz() {
 /// written by the first green run of the finished device (run with a wrong pin, copy the `PIN` lines); they guard later drift.
 #[test]
 fn render_abdruecke() {
+    render_hilfe::pin_start("fx-pitch-roh-dual", GRAPH, &render_hilfe::panel_start("fx-pitch-roh-dual"), 0x33d7a6bca21da5cb);   // panel start table (set before the first sample)
     render_hilfe::pin_pruefen("fx-pitch-roh-dual", GRAPH, &[(None, 0x34a0ee296272c486), (Some(0.2), 0xc25fb0d9789fa8a9), (Some(0.8), 0xedbda0f7593f5689)]);
 }

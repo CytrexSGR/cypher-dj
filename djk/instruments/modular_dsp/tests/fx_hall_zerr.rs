@@ -326,6 +326,7 @@ fn zuruecksetzen_wie_frisch() {
 #[test]
 fn render_fingerabdruck() {
     // written by the first green run of the finished device (`PIN fx-hall-zerr ...` lines); guards later drift, not the first version
+    render_hilfe::pin_start("fx-hall-zerr", HALL, &render_hilfe::panel_start("fx-hall-zerr"), 0x853cc8749574f206);   // panel start table (set before the first sample)
     render_hilfe::pin_pruefen("fx-hall-zerr", HALL, &[(None, 0x0da0d7d1f54ccfe4), (Some(0.2), 0xfeab91031fade499), (Some(0.8), 0x1dd61ecca0b2f745)]);
 }
 

@@ -398,9 +398,6 @@ fn kosten_bei_48_khz() {
 /// the `PIN` lines); they guard later drift.
 #[test]
 fn render_abdruecke() {
-    let mut p = lade(&[]);
-    let start = render_hilfe::fingerabdruck(&render_hilfe::spiele(&mut p, None));
-    println!("PIN fx-chor-drei start table {start:#018x}");
-    assert_eq!(start, 0x517715db0c3c3d46, "render fingerprint at the start table differs from the pin");
+    render_hilfe::pin_start("fx-chor-drei", GRAPH, &START, 0x517715db0c3c3d46);
     render_hilfe::pin_pruefen("fx-chor-drei", GRAPH, &[(None, 0xa95636bf69ecb970), (Some(0.2), 0x017e9bf11fd29ceb), (Some(0.8), 0xca9b6c51c73c07cf)]);
 }

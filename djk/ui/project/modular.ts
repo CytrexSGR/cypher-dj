@@ -51,6 +51,27 @@ let vorgabenQuelle: VorgabenQuelle = () => null;
 export const setzeVorgabenQuelle = (f: VorgabenQuelle | null): void => { vorgabenQuelle = f ?? (() => null); };
 export const vorgabenVonGraph = (graph: string): readonly number[] | null => vorgabenQuelle(graph);
 
+// Where a graph STARTS (the panel default per knob, else the graph's `vorgabe`, else 0.5; graph_startwerte.ts, wired by the project session).
+// Not the fill and trim source above: that one says what a STORED array means and must not move under a stored project.
+// This one is asked when a stage or device is created.
+let startwerteQuelle: VorgabenQuelle = () => null;
+export const setzeStartwerteQuelle = (f: VorgabenQuelle | null): void => { startwerteQuelle = f ?? (() => null); };
+export const startwerteVonGraph = (graph: string): readonly number[] | null => startwerteQuelle(graph);
+// Sets the knobs of a NEW stage or device to the start values of its graph: every knob of `werte` (a {k<n>: value} map) that the caller did not
+// give in `gegeben` and whose start differs from `neutral` (the fill of the stage itself: 0.5 for an insert stage, the graph's `vorgabe` for a device).
+// A value the caller gives wins. Without a source nothing changes.
+export const bkStartwerteSetzen = (
+  werte: Record<string, number>, gegeben: Record<string, unknown> | undefined, graph: string, neutral: readonly number[] | null = null,
+): void => {
+  const start = startwerteVonGraph(graph);
+  if (!start) return;
+  for (let i = 0; i < BK_REGLER_ZAHL; i++) {
+    const k = `k${i + 1}`, w = start[i];
+    if (gegeben?.[k] !== undefined || typeof w !== 'number' || !Number.isFinite(w)) continue;
+    if (w !== (neutral?.[i] ?? BK_VORGABE_WERT)) werte[k] = w;
+  }
+};
+
 const vorgabeAn = (v: readonly number[] | null | undefined, i: number): number => {
   const w = v?.[i];
   return typeof w === 'number' && Number.isFinite(w) ? w : BK_VORGABE_WERT;

@@ -13,7 +13,7 @@ HIER = pathlib.Path(__file__).parent
 # Rate mode positions: Free, then the note values; beats per period of the synced lfo (1/4 note = 1 beat at 4/4)
 RATE_MODI = ["Free", "1/16", "1/8", "1/4", "1/2", "1 bar", "2 bars", "4 bars"]
 TAKT_BEATS = [0.25, 0.5, 1, 2, 4, 8, 16]
-RATE_MODUS_VORGABE = 3   # the panel pushes 1/4 on load (index 3); the graph keeps the 0.5 fill (index 4 = 1/2)
+RATE_MODUS_VORGABE = 4   # the device always started at the 0.5 fill (index 4 = 1/2); the panel shows that position
 
 
 def regler(nr, kid, **w):
@@ -103,9 +103,9 @@ def tremolo():
             knob("depth", "Depth", 3, "percent"),
             knob("form", "Shape", 4, "percent", wirkt={"alle": [{"ueber": ["depth", 0.01]}, {"ueber": ["mix", 0.01]}]},
                  wirkt_text="Needs Depth and Mix above zero"),
-            wahl_steuerung("pan", "Mode", 5, ["Tremolo", "Pan"], default=0, span=2),
+            wahl_steuerung("pan", "Mode", 5, ["Tremolo", "Pan"], default=1, span=2),
         ]},
-        {"id": "outsec", "title": "OUT", "cols": 1, "controls": [knob("mix", "Mix", 6, "percent", default=1)]},
+        {"id": "outsec", "title": "OUT", "cols": 1, "controls": [knob("mix", "Mix", 6, "percent")]},
     ])
     return graph("fx-tremolo", namen, kn, kt), p
 
@@ -161,7 +161,7 @@ def chorus():
         raten_panel(),
         {"id": "voice", "title": "VOICE", "cols": 2, "controls": [
             knob("depth", "Depth", 3, "ms"), knob("delay", "Delay", 4, "ms"),
-            knob("width", "Width", 5, "percent", default=1, span=2),
+            knob("width", "Width", 5, "percent", span=2),
         ]},
         {"id": "outsec", "title": "OUT", "cols": 1, "controls": [knob("mix", "Mix", 6, "percent")]},
     ])

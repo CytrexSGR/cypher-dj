@@ -3,6 +3,27 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-05, forty-eighth update (source only, no new package)
+
+A device starts as its panel says, wherever it is loaded; and the leftovers of the two updates before.
+
+- **Start values.** Until now every Cypher Modular device started with the values of its graph, also on the page: the page
+  set the start values of the panel and the page server then overwrote them. For the thirty effects of the update before
+  that meant every knob in the middle. Now the page server sets the start values of the panel when a device is loaded on
+  the page, by a tool, as a new insert stage of a production track or as the instrument of a new track. A value given in
+  the same request wins, a stored project loads unchanged, and the window of an insert stage shows the values the stage
+  has. The older devices keep the sound they always had: their panels now show the values they really start with.
+- **Panels.** A knob with named steps reads the name (a key reads F#, a modulation source reads Ramp). Five layout
+  faults of the new panels are gone (cut scale ends, a switch label broken in two, selector rows that cut options).
+- **Tempo map.** A freeze, tap or export run ends with its receipt when the map is switched off right at its start,
+  instead of rendering at the base tempo. The refusals say what to do in words of the page (Map on again in the tempo
+  lane) and name a clip by its name. Measured: an audio take across tempo changes holds every click within one sample
+  of the beat of the map.
+- **Device costs.** Measured again on an idle machine: from under 1 to about 18 percent of one core (Diatonic Eight);
+  the documents of the devices carry the numbers. Every one of the thirty devices has a test that pins its start sound.
+- **Core.** A MIDI clock output (port `clock`, 24 per quarter note, start on a bar one) is in the core; its switch on
+  the page comes with the next update.
+
 ## 2026-12-05, forty-seventh update (source only, no new package)
 
 Thirty new effect devices for Cypher Modular, each with a panel, three presets, a document and measured
@@ -17,7 +38,7 @@ and measured, not yet judged by a listener.
 - **Reverbs:** Vast, Stereo Room, Nine Rooms, Three Mic Room, Torn Hall, Shimmer Hall, Spring Lab.
 
 132 devices and 461 factory presets ship now. The document of each device says what it does not do and what it
-costs (from under 1 to about 15 percent of one core).
+costs (from under 1 to about 18 percent of one core).
 
 On the page a device starts as designed, because its panel sets the start values. Loaded by a tool or as an
 insert stage, every knob starts in the middle until a factory preset is applied.

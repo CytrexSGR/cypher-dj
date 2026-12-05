@@ -335,6 +335,7 @@ fn zuruecksetzen_wie_frisch() {
 #[test]
 fn render_fingerabdruck() {
     // written by the first green run of the finished device (`PIN fx-hall-schimmer ...` lines); guards later drift, not the first version
+    render_hilfe::pin_start("fx-hall-schimmer", HALL, &render_hilfe::panel_start("fx-hall-schimmer"), 0xaf1cdf6c47a61700);   // panel start table (set before the first sample)
     render_hilfe::pin_pruefen("fx-hall-schimmer", HALL, &[(None, 0xb15203c3fb31a918), (Some(0.2), 0x3993710d37dce671), (Some(0.8), 0x5f4a3b8ff5712b15)]);
 }
 

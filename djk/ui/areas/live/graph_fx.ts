@@ -14,6 +14,7 @@ import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
 import { istBkStrom, kanalVonStrom, stromVonKanal } from '../../../contract/streams.ts';
 import { baueGraphPlaetze, parsePlatzId, type GraphPlatz } from '../../graph_slots.ts';
 import { kanalBelegung, stromEffekt } from '../../graph_belegt.ts';   // Wave 4: graph slots as data
+import { startwerteVon } from '../../graph_startwerte.ts';
 import { findeGraph, reglerVonGraph, GRAPH_NAME, GRAPH_KANAELE, INSTRUMENT_KANAELE, EFFEKT_KANAELE } from '../../graphs.ts';
 import { GRAPH_ABGELEHNT } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
@@ -192,13 +193,14 @@ export async function graphAlsInsert(this: Oberflaeche, strom: number, kanal: st
   if (r.code !== 200) return { code: r.code, j: r.j };
   return { code: 200, j: { ok: true, kanal, name, insert_id: this.bkInsertVonStrom(strom)?.id ?? null } };
 }
-// The `vorgabe` rows of graph `name` on `kanal` as one batch, waited for until the end status of every row; returns the channel's current values of these rows
+// The start rows of graph `name` on `kanal` (panel default, else `vorgabe`) as one batch, waited for until the end status of every row; returns the channel's current values of these rows
 // (0.5 = the kern's table default where the page has no report yet), empty when nothing was sent.
 export async function schiebeVorgaben(this: Oberflaeche, kanal: string, name: string, quelle: string): Promise<{ pfad: string; wert: number }[]> {
   const b = reglerVonGraph(name);
   if (!b) return [];
+  const start = startwerteVon(name);   // the panel default per knob, else the graph's vorgabe: a graph sounds as its panel shows it, loaded by the page or by a tool
   const strom = stromVonKanal(kanal);   // the knobs of a stream's instrument graph are the rows strom/<n>/bk/<k> (container core M9)
-  const neu = Object.entries(b).map(([nr, r]) => ({ pfad: `${strom !== null ? `strom/${strom}` : kanal}/bk/${nr}`, wert: r.vorgabe })).filter((z) => PFAD.test(z.pfad));
+  const neu = Object.entries(b).map(([nr, r]) => ({ pfad: `${strom !== null ? `strom/${strom}` : kanal}/bk/${nr}`, wert: start?.[Number(nr) - 1] ?? r.vorgabe })).filter((z) => PFAD.test(z.pfad));
   if (!neu.length) return [];
   const alt = neu.map((z) => ({ pfad: z.pfad, wert: this.stand.regler[z.pfad] ?? 0.5 }));
   await this.kernWeg().setzeRegler(neu, quelle === 'cypher' ? 'cypher' : 'andreas');

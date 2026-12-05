@@ -21,6 +21,9 @@ export interface TempoHinweis { index: number; hinweis: 'tempo_loop_naht'; text:
 
 const drei = (x: number): number => Math.round(x * 1000) / 1000;
 
+/** A clip as a player names it: its name with the id in brackets (the id alone for an unnamed clip). */
+const klang = (c: { id: string; name?: string }): string => (c.name ? `${c.name} (${c.id})` : c.id);
+
 /**
  * E4, the check of every command list: the first audio clip the tempo map does not allow, as `{ clip_id, text }`, or null. `vorher` is the project before
  * the list (a map edit is a changed `tempo_bpm` or `tempo_karte`; absent counts as a clip edit).
@@ -38,7 +41,7 @@ export function tempoImClipPruefung(p: Pick<Projekt, 'spuren' | 'tempo_karte' | 
       if (c.art !== 'audio' || c.warp?.an === true) continue;
       const stempel = c.karten_stempel;
       if (stempel) {
-        const von = c.start_beat, bis = c.start_beat + c.laenge_beats, wo = `${c.id} was rendered under the tempo map`;
+        const von = c.start_beat, bis = c.start_beat + c.laenge_beats, wo = `${klang(c)} was rendered under the tempo map`;
         if (c.loop_beats != null && c.loop_beats < c.laenge_beats - 1e-9) return { clip_id: c.id, text: `${wo} and cannot loop; warp it first` };
         if (stempelGleich(stempel, kartenStempel(p, von, bis))) continue;
         return { clip_id: c.id,
@@ -49,8 +52,8 @@ export function tempoImClipPruefung(p: Pick<Projekt, 'spuren' | 'tempo_karte' | 
       for (const k of audioKopien(c)) {
         const e = tempoWechselIn(p.tempo_karte, k.start_beat, k.start_beat + k.laenge_beats);
         if (e) {
-          return { clip_id: c.id, text: kartenEdit ? `${c.id} is not warped and would sit on the tempo change at beat ${e.beat}; warp the clip first`
-            : `${c.id} would cross the tempo change at beat ${e.beat}; warp it first or keep it inside one tempo` };
+          return { clip_id: c.id, text: kartenEdit ? `${klang(c)} is not warped and would sit on the tempo change at beat ${e.beat}; warp the clip first`
+            : `${klang(c)} would cross the tempo change at beat ${e.beat}; warp it first or keep it inside one tempo` };
         }
       }
     }

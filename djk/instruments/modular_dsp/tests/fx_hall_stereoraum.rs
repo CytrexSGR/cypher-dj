@@ -199,6 +199,7 @@ fn die_enden_der_regler_bleiben_im_rahmen() {
 fn render_fingerabdruck() {
     // written by the first green run (`PIN fx-hall-stereoraum ...` lines); guards later drift of the blocks and the graph, not the first version.
     // The script is half a second long: at 0.8 every knob is up, Predelay is then 600 ms and Kill is on, so 0.4 stands for the third setting
+    render_hilfe::pin_start("fx-hall-stereoraum", HALL, &render_hilfe::panel_start("fx-hall-stereoraum"), 0x59bc1b7b6d5e08bb);   // panel start table (set before the first sample)
     render_hilfe::pin_pruefen("fx-hall-stereoraum", HALL, &[(None, 0x013bca8de71e1137), (Some(0.2), 0x1a1bea7539e96b32), (Some(0.4), 0x6136d43a08ec7f42)]);
 }
 

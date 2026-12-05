@@ -93,8 +93,7 @@
      "label": "Delay",
      "bind": {
       "param": "k3"
-     },
-     "default": 1
+     }
     },
     {
      "id": "time1",
@@ -234,8 +233,7 @@
      "label": "Cycle",
      "bind": {
       "param": "k25"
-     },
-     "default": 1
+     }
     },
     {
      "id": "amt",
@@ -334,8 +332,7 @@
      "label": "Delay",
      "bind": {
       "param": "k15"
-     },
-     "default": 1
+     }
     },
     {
      "id": "time2",

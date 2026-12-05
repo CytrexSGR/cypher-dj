@@ -1,5 +1,6 @@
 // Renderer for the panel layout fields (Task 2 of the surfaces plan): module rows, dividers, pages, scale ticks, glyph options.
 import test from 'node:test';
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { normalisierePanel, reglerBereiche } from '../graphs.ts';
 import { baueFrontplatte } from '../public/panel.js';
@@ -116,6 +117,10 @@ test('not breit: only a knob whose file asks has a scale; ticks count and labels
   assert.equal(zelle('b').finde('fp-skala')[0].finde('fp-tick').length, 5);
   assert.deepEqual(zelle('c').finde('fp-skala')[0].finde('fp-skalatext').map((t) => t.textContent), ["32'", "16'", "8'", "4'"]);
   assert.equal(zelle('c').finde('fp-skala')[0].finde('fp-tick').length, 4, 'one tick per label');
+  assert.equal(zelle('c').finde('fp-beschriftet').length, 1, 'a knob with step names keeps clear of its title');
+  assert.equal(zelle('b').finde('fp-beschriftet').length, 0, 'a ticks-only knob keeps the tight layout');
+  assert.equal(zelle('c').finde('fp-wert')[0].textContent.length > 0, true);
+  assert.match(fs.readFileSync(new URL('../public/panel.css', import.meta.url), 'utf8'), /\.fp-knopf\.fp-skaliert\.fp-beschriftet \{ margin-top: 4px; \}/);
 });
 
 test('glyph options: SVG with the glyph path, aria-label and title = option text; null option stays text; readout shows the text', () => {

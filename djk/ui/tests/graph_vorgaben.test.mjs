@@ -161,34 +161,29 @@ test('no graph usable as an insert stage (every graph with an eingang node among
 });
 
 // ---- panel defaults ----
-// Panels that push a default other than 0.5 on a knob whose graph keeps 0.5: the page pushes it on load; the graph keeps 0.5 so old projects and playbacks do not change.
-// Written once from the first run (9 pairs on 3 panels), plus fx-crunch and fx-polaritaet (2 pairs), fx-wahl-filter (1 pair).
+// A device starts as its panel says, and a device the owner knows keeps its sound: for the nineteen older graphs whose panel once named a start value other than
+// the graph's own, the panel default is now the value the device has always started with (the graph's `vorgabe`, else 0.5), so panel and graph agree numerically.
+// What is left is a control whose panel default is an OPTION INDEX or a touch parameter, which cannot be written as 0.5: a selector shows the position the graph takes
+// at 0.5 (a `wahl` splits 0..1 into n equal zones, position floor(n/2); `mitte` graphs read 0.5 as the value named), the panel pushes that position's own value
+// (index / (n-1)), which lands in the same zone. [graph, knob, option index the panel shows, why]; the touch pad of fx-remix always pushes 0 for its touch knob
+// and the graph reads 0.5 there as not touched (above 0.5 = on).
 const PANEL_ERLAUBT = [
-  ['fx-filter-regler', 1], ['fx-filter-regler', 2],
-  ['fx-filterbox', 1], ['fx-filterbox', 2], ['fx-filterbox', 3], ['fx-filterbox', 5], ['fx-filterbox', 7], ['fx-filterbox', 8],
-  ['granular-drone', 4],
-  ['fx-wahl-filter', 1],   // the filter type selector starts on LP 12 (index 0 of 4); the graph keeps 0.5 so a project saved before the panel plays as it did
-  ['fx-drive', 1], ['fx-drive', 6], ['fx-drive', 9],   // fx-drive: Tape on load, Mix 100 % on load, Bands = Full on load (position 0; the 0.5 fill also reads Full through mitte 0.2, the selector default is the 0 end)
-  ['fx-eq-pult', 2], ['fx-eq-pult', 3], ['fx-eq-pult', 5], ['fx-eq-pult', 8],   // fx-eq-pult: the four boost and cut gains start at 0 dB on load; as an insert stage the graph keeps the 0.5 fill like every effect graph
-  ['fx-crunch', 8], ['fx-polaritaet', 1],   // Mix 100 % on load; the polarity selector's Off stop (index 2 of 4 = 2/3) while the 0.5 fill is Off too (zone 2)
-  // fx-labor: the switches Delay 1, Delay 2 and Cycle start on and the filter selectors start on LP; the 0.5 fill reads the same (on, on, on, LP, LP)
-  ['fx-labor', 3], ['fx-labor', 7], ['fx-labor', 15], ['fx-labor', 19], ['fx-labor', 25],
-  // fx-remix: the switches 12..18 and 23 start off (default 0) and 24, 25 start on (default 1; the graph reads 0.5 as on through `mitte` 0.99); the Isolate type
-  // selector 6 starts on index 2 of 4 (2/3; the graph reads 0.5 as the same type through `mitte` 2.6); the pad's touch parameter 11 starts at 0 (not touched)
-  ...[12, 13, 14, 15, 16, 17, 18, 23, 24, 25, 6, 11].map((k) => ['fx-remix', k]),
-  // fx-echo: the Time selector starts on 1/8 dotted (index 2 of 8; the 0.5 fill reads 1/4 dotted) and Ping-pong starts Off (the 0.5 fill reads On)
-  ['fx-echo', 1], ['fx-echo', 7],
-  // slice 3: modulation. Rate mode starts on 1/4 (index 3 of 8; the 0.5 fill is 1/2), the tremolo Mode on Tremolo (index 0 of 2; the 0.5 fill is Pan) and its Mix on 100 %
-  ['fx-tremolo', 1], ['fx-tremolo', 5], ['fx-tremolo', 6],
-  ['fx-chorus', 1], ['fx-chorus', 5],   // Rate mode 1/4; Width 100 %
-  ['fx-flanger-sync', 1], ['fx-phaser-sync', 1],
-  // fx-space: Algo blend starts at 0 (a pure convolution; the graph keeps 0.5 because a blend of exactly 0 at the knob centre would need a `mitte` of 0, which the translator
-  // refuses); knob 6 of each of the four Space graphs
-  ...['fx-space', 'space-raum', 'space-platte', 'space-kammer'].flatMap((n) => [[n, 6]]),
+  ['fx-wahl-filter', 1, 2],   // wahl n=4: floor(0.5*4) = 2 = HP 12
+  ['fx-drive', 1, 3],         // wahl n=6: zone 3 = Hard
+  ['fx-drive', 9, 0],         // `mitte` 0.2: 0.5 reads 0.2 = zone 0 = Full
+  ['fx-polaritaet', 1, 2],    // wahl n=4: zone 2 = Off
+  ['fx-labor', 7, 0], ['fx-labor', 19, 0],   // the filter type is HP above 0.5: 0.5 is LP
+  ['fx-remix', 6, 2],         // `mitte` 2.6: 0.5 reads 2.6 = index 2 = ISOLATOR
+  ['fx-remix', 11, null],     // touch knob of the pad: pushed 0, read as not touched at 0.5 too
+  ['fx-echo', 1, 4], ['fx-echo', 7, 1],      // wahl n=8: zone 4 = 1/4 dotted; wahl n=2: zone 1 = On
+  ['fx-tremolo', 1, 4], ['fx-tremolo', 5, 1],   // wahl n=8: 1/2; wahl n=2: Pan
+  ['fx-chorus', 1, 4], ['fx-flanger-sync', 1, 4], ['fx-phaser-sync', 1, 4],   // rate mode 1/2
+  ['fx-filterbox', 1, 3],     // wahl n=6: zone 3 = SEM
 ];
 // The thirty devices of 2026-12-05 were built with the panel as the home of their start values: the panel pushes them on load, the graph keeps the 0.5 fill like
 // every effect graph (an insert stage stores a knob at 0.5 as absent). They are allowed as a whole instead of pair by pair; a device loaded without its panel
 // starts with every knob at 0.5 until a preset is applied.
+const steuerungenVon = (x) => (Array.isArray(x) ? x.flatMap(steuerungenVon) : x && typeof x === 'object' ? [...(x.bind ? [x] : []), ...Object.values(x).flatMap(steuerungenVon)] : []);
 const PANEL_TRAEGT_STARTWERTE = ['fx-eq-para', 'fx-eq-kerb', 'fx-zeitausgleich', 'fx-dynamik-wende', 'fx-zerrstufe', 'fx-phaser-klassik', 'fx-flanger-klassik',
   'fx-chor-drei', 'fx-tremolo-fm', 'fx-rotor', 'fx-kanalzug', 'fx-kanalzug-gross', 'fx-taps', 'fx-filterstimmen', 'fx-pitch-roh', 'fx-pitch-roh-dual',
   'fx-pitch-glatt', 'fx-pitch-glatt-dual', 'fx-feinpitch', 'fx-rueck-pitch', 'fx-diatonik-acht', 'fx-diatonik-vier', 'fx-werkbank', 'fx-hall-weit',
@@ -196,8 +191,8 @@ const PANEL_TRAEGT_STARTWERTE = ['fx-eq-para', 'fx-eq-kerb', 'fx-zeitausgleich',
 // where the plan's own knobs start: from this number on (and the Drift knob) the panel default must EQUAL the graph's vorgabe
 const ERWEITERT = { 'synth-mono': { ab: 33, extra: [32] }, 'synth-poly': { ab: 29, extra: [28] }, 'synth-neuro': { ab: 25, extra: [] } };
 
-test('panel defaults: every shipped panel control bound to a knob equals the graph vorgabe, except the 49 listed pairs of knobs that keep 0.5', () => {
-  assert.equal(PANEL_ERLAUBT.length, 49);
+test('panel defaults: every shipped panel control bound to a knob equals the graph vorgabe, except the 16 listed selector and touch pairs (same position, not the same number)', () => {
+  assert.equal(PANEL_ERLAUBT.length, 16);
   assert.equal(PANEL_TRAEGT_STARTWERTE.length, 30);
   const benutzt = new Set();
   let geprueft = 0;
@@ -218,6 +213,12 @@ test('panel defaults: every shipped panel control bound to a knob equals the gra
       if (PANEL_TRAEGT_STARTWERTE.includes(graph)) { assert.equal(graphWert, 0.5, `${graph} k${nr}: the graph keeps the 0.5 fill`); continue; }
       const i = PANEL_ERLAUBT.findIndex(([p, k]) => p === graph && k === nr);
       assert.ok(i >= 0 && !planKnopf && graphWert === 0.5, `${graph} k${nr}: panel default ${wert} but graph vorgabe ${graphWert}${planKnopf ? ' (a knob of this plan: must be equal)' : ''}`);
+      const erwIndex = PANEL_ERLAUBT[i][2];
+      if (erwIndex !== null) {   // the panel control must be a selector showing exactly the position the graph takes at 0.5
+        const c = steuerungenVon(panel).find((x) => x.bind?.param === `k${nr}`);
+        assert.equal(c?.type, 'selector', `${graph} k${nr}: a selector`);
+        assert.equal(c.default, erwIndex, `${graph} k${nr}: the selector shows the position of the 0.5 fill`);
+      }
       benutzt.add(i);
     }
   }
@@ -300,6 +301,29 @@ test('(c) POST /graph on the 53 graphs and the fixtures: one batch of /k/teil wi
     letzteArt[a] = n;
   }
   assert.ok(letzteArt.instrument && letzteArt.effekt);
+});
+
+test('(c) a graph with a panel is pushed at its panel defaults, a graph without one at its own vorgabe (start values of the page server)', async (t) => {
+  const { lade } = await stapel(t);
+  const graphDatei = path.join(ORDNER, 'fx-hall-typen.json');
+  const panelDatei = path.join(ORDNER, 'panels', 'fx-hall-typen.json');
+  fs.mkdirSync(path.dirname(panelDatei), { recursive: true });
+  fs.copyFileSync(path.join(BK, 'paneele', 'fx-hall-typen.json'), panelDatei);
+  for (const d of ['demos', path.join('demos', 'recipes')]) if (fs.existsSync(path.join(BK, d, 'fx-hall-typen.json'))) fs.copyFileSync(path.join(BK, d, 'fx-hall-typen.json'), graphDatei);
+  try {
+    const r = await lade({ kanal: 'deck/1', name: 'fx-hall-typen' });
+    assert.equal(r.code, 200);
+    const rows = zeilen(r.gesendet.filter((z) => z.adresse === '/k/teil'));
+    const panel = panelVorgaben(JSON.parse(fs.readFileSync(panelDatei, 'utf8')));
+    // a device of wave 32 (a new device: its designed start is the panel); the older graphs start as their graph says, their panels agree with it
+    const anders = Object.entries(panel).filter(([p, w]) => /^k\d+$/.test(p) && `deck/1/bk/${p.slice(1)}` in rows && Math.abs(w - 0.5) > 1e-6);
+    assert.ok(anders.length > 0, 'the panel names a start value other than the graph 0.5');
+    for (const [p, w] of anders) assert.ok(Math.abs(rows[`deck/1/bk/${p.slice(1)}`] - w) < 1e-6, `${p}: the panel default, not the graph 0.5`);
+    for (const [param, wert] of Object.entries(panel)) {
+      const m = /^k(\d+)$/.exec(param);
+      if (m && `deck/1/bk/${m[1]}` in rows) assert.ok(Math.abs(rows[`deck/1/bk/${m[1]}`] - wert) < 1e-6, param);
+    }
+  } finally { fs.rmSync(path.dirname(panelDatei), { recursive: true, force: true }); fs.rmSync(graphDatei, { force: true }); }
 });
 
 test('(c) the push happens only when the graph name changes: the same graph again, an unload and a refused name push nothing', async (t) => {

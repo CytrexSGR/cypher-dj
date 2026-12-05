@@ -440,6 +440,18 @@ test('insert stage adapter: a parameter driven by a rack macro is blocked and sh
   assert.equal(ad.get('k1'), 0.1);
 });
 
+test('insert stage adapter: an absent knob reads 0.5, so the panel of a stage shows what the stage has, never the panel default', () => {
+  const ctx = { st: { projekt: { spuren: [{ id: 's1', name: 'T', inserts: [{ id: 'i1', art: 'bk', graph: 'g', werte: { k5: 0.2 } }] }] } }, aendere: () => {} };
+  const ad = baueInsertAdapter(ctx, { id: 's1', name: 'T' }, 'i1');
+  assert.equal(ad.get('k5'), 0.2);
+  assert.equal(ad.get('k6'), 0.5, 'k6 is absent in the stage');
+  const mitDefault = (id, param, d) => ({ ...knob(id, param), default: d });
+  const fp = baueFrontplatte(new K('div'), { panel: panelV2('bk', [mitDefault('c5', 'k5', 0.8), mitDefault('c6', 'k6', 0.8)]), regler: {}, adapter: ad, dokument: DOK });
+  assert.equal(fp.werte().k5, 0.2); assert.equal(fp.werte().k6, 0.5, 'the panel default 0.8 is not shown for a knob the stage does not hold');
+  ctx.st.projekt.spuren[0].inserts = [];   // the stage is gone: nothing to read (the panel keeps its own default for a face that is closing)
+  assert.equal(ad.get('k6'), undefined);
+});
+
 test('panel.js: a key up of an unrelated key does not end a wheel gesture; an arrow key up does', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let ende = 0;

@@ -194,6 +194,8 @@ void registriere_ports(cdj::ArrLader& arr_lader) {
     std::snprintf(name, sizeof name, "midi_aus_%d", p + 1);
     g_midi_aus[p] = jack_port_register(g_client, name, JACK_DEFAULT_MIDI_TYPE, JackPortIsOutput, 0);
   }
+  g_clock = jack_port_register(g_client, "clock", JACK_DEFAULT_MIDI_TYPE, JackPortIsOutput, 0);   // Link and clock task 6: MIDI clock out
+  if (!g_clock) std::fprintf(stderr, "Port clock not created: kern without MIDI clock output\n");
   for (int e = 0; e < 8; ++e)
     for (int s = 0; s < 2; ++s) {
       char name[32];

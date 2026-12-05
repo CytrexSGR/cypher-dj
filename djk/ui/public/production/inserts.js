@@ -511,7 +511,8 @@ export const baueInsertAdapter = (ctx, s, insertId) => ({
     const x = (strang?.inserts ?? []).find((y) => y.id === insertId);
     const nr = strang && x ? gemapptVon(strang, insertId, param) : null;
     if (nr !== null) { const z = strang.rack.makros[nr - 1].ziel.find((y) => y.insert === insertId && y.param === param); return makroWert(z, rackWerte(strang)[nr - 1]); }
-    return typeof x?.werte?.[param] === 'number' ? x.werte[param] : undefined;
+    // a knob the stage does not hold is at 0.5 (the stored form drops a knob at 0.5; the panel default is where a NEW stage starts, not what an existing one has)
+    return typeof x?.werte?.[param] === 'number' ? x.werte[param] : x ? 0.5 : undefined;
   },
   gesperrt: (param) => { const strang = straenge(ctx.st.projekt).find((t) => t.id === s.id); return !!strang && gemapptVon(strang, insertId, param) !== null; },
   set: (param, v) => ctx.aendere(`${param.toUpperCase()} ${ARTEN.bk.name} on ${s.name}`, [paramBefehl(insertId, param, v)], `${insertId}:${param}`),

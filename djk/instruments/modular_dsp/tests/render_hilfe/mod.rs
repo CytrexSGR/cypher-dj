@@ -108,3 +108,47 @@ pub fn pin_pruefen(name: &str, json: &str, erwartet: &[(Option<f32>, u64)]) {
         panic!("{name}: render fingerprint differs from the pin");
     }
 }
+
+/// A start table as the panel pushes it after loading: `(knob number, position)`, set before the first sample.
+pub type Start = Vec<(usize, f32)>;
+
+/// A start table given as a plain list: entry `i` is the position of knob `i + 1`.
+pub fn start_liste(positionen: &[f32]) -> Start {
+    positionen.iter().enumerate().map(|(i, &v)| (i + 1, v)).collect()
+}
+
+/// The start table a panel file carries: the `default` of every control that binds a knob (`kN`), as a position (a selector holds
+/// an option index, its position is `index / (options - 1)`; a control without a default starts at 0.5).
+pub fn panel_start(name: &str) -> Start {
+    let pfad = Path::new(env!("CARGO_MANIFEST_DIR")).join("paneele").join(format!("{name}.json"));
+    let panel: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&pfad).unwrap_or_else(|e| panic!("{}: {e}", pfad.display()))).unwrap();
+    let mut t: Start = Vec::new();
+    for s in panel["sections"].as_array().unwrap() {
+        for c in s["controls"].as_array().unwrap() {
+            let Some(nr) = c["bind"]["param"].as_str().and_then(|p| p.strip_prefix('k')).and_then(|n| n.parse::<usize>().ok()) else { continue };
+            let d = c["default"].as_f64().unwrap_or(0.5);
+            let pos = match c["type"].as_str().unwrap_or("") {
+                "selector" => d / (c["options"].as_array().unwrap().len() as f64 - 1.0),
+                _ => d,
+            };
+            t.push((nr, pos as f32));
+        }
+    }
+    t
+}
+
+/// `spiele` with the start table set before the first sample (the third mode next to `None` and one uniform value).
+pub fn spiele_start(p: &mut Programm, start: &[(usize, f32)]) -> Vec<f32> {
+    for &(nr, v) in start { p.setze_regler(nr, v); }
+    spiele(p, None)
+}
+
+/// Renders `json` with the start table and asserts the fingerprint; on a mismatch the actual line is printed as `PIN <name> start <hash>`.
+pub fn pin_start(name: &str, json: &str, start: &[(usize, f32)], erwartet: u64) {
+    let mut p = lade(json).unwrap_or_else(|e| panic!("{name}: {e}"));
+    let h = fingerabdruck(&spiele_start(&mut p, start));
+    if h != erwartet {
+        println!("PIN {name} start {h:#018x}");
+        panic!("{name}: render fingerprint at the start table differs from the pin");
+    }
+}

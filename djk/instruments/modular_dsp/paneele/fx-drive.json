@@ -9,7 +9,7 @@
   ]},
   "sections": [
     { "id": "curve", "title": "CURVE", "cols": 1, "controls": [
-      {"id": "curve", "type": "selector", "label": "Curve", "bind": {"param": "k1"}, "options": ["Tape", "Tube", "Soft", "Hard", "Fold", "Crush"], "default": 0, "wirkt": {"ueber": ["mix", 0.02]}, "wirkt_text": "Dry only: turn up Mix"}
+      {"id": "curve", "type": "selector", "label": "Curve", "bind": {"param": "k1"}, "options": ["Tape", "Tube", "Soft", "Hard", "Fold", "Crush"], "default": 3, "wirkt": {"ueber": ["mix", 0.02]}, "wirkt_text": "Dry only: turn up Mix"}
     ]},
     { "id": "drive", "title": "DRIVE", "cols": 2, "controls": [
       {"id": "input", "type": "knob", "label": "Input", "bind": {"param": "k8"}, "format": "db", "default": 0.5, "wirkt": {"ueber": ["mix", 0.02]}, "wirkt_text": "Dry only: turn up Mix"},
@@ -20,7 +20,7 @@
     { "id": "out", "title": "OUT", "cols": 1, "controls": [
       {"id": "tone", "type": "knob", "label": "Tone", "bind": {"param": "k4"}, "format": "percent", "default": 0.5, "wirkt": {"ueber": ["mix", 0.02]}, "wirkt_text": "Dry only: turn up Mix"},
       {"id": "output", "type": "knob", "label": "Output", "bind": {"param": "k5"}, "format": "db", "default": 0.5, "wirkt": {"ueber": ["mix", 0.02]}, "wirkt_text": "Dry only: turn up Mix"},
-      {"id": "mix", "type": "knob", "label": "Mix", "bind": {"param": "k6"}, "format": "percent", "default": 1}
+      {"id": "mix", "type": "knob", "label": "Mix", "bind": {"param": "k6"}, "format": "percent", "default": 0.5}
     ]},
     { "id": "bands", "title": "BANDS", "cols": 5, "controls": [
       {"id": "bands", "type": "selector", "label": "Bands", "span": 5, "bind": {"param": "k9"}, "options": ["Full", "Three bands"], "default": 0, "wirkt": {"ueber": ["mix", 0.02]}, "wirkt_text": "Dry only: turn up Mix"},

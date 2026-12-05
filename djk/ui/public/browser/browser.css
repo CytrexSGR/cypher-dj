@@ -2,6 +2,8 @@
    In DJ, STUDIO and TRACKER it is a drawer (task 5): fixed at the left under the header, z-index 15 (menus are 20 and up). */
 #browser { display: none; }
 body.produktion #bestand { display: none; }
+/* A device window (device_window.js, target_window.js) carries the class produktion too, but shows one device and nothing else: no browser above it. */
+body.produktion.geraet-fenster #browser:not([hidden]) { display: none; }
 body.produktion #browser:not([hidden]) { display: flex; flex-direction: column; grid-area: bestand; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden;
   background: var(--panel); border-right: 1px solid var(--line); padding: 4px 0; font-size: 12px; }
 #browser .b-abschnitt { border-bottom: 1px solid var(--line); }

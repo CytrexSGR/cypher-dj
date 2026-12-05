@@ -172,6 +172,7 @@ fn die_enden_der_regler_bleiben_im_rahmen() {
 #[test]
 fn render_fingerabdruck() {
     // written by the first green run (`PIN fx-hall-weit ...` lines); guards later drift of the blocks and the graph, not the first version
+    render_hilfe::pin_start("fx-hall-weit", HALL, &render_hilfe::panel_start("fx-hall-weit"), 0xc84216c20100c07d);   // panel start table (set before the first sample)
     render_hilfe::pin_pruefen("fx-hall-weit", HALL, &[(None, 0xf7809b4a937c676e), (Some(0.2), 0x38627d91049dfd94), (Some(0.8), 0x4e3b9bc1a96d73e5)]);
 }
 

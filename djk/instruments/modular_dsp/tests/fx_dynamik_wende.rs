@@ -391,10 +391,7 @@ fn render_fingerabdruck() {
     // written by the first green run of the finished device (`PIN fx-dynamik-wende ...` lines); guards later drift, not the first version
     render_hilfe::pin_pruefen("fx-dynamik-wende", GRAPH, &[(Some(0.2), 0xa74e393fccf16c25), (Some(0.8), 0x894928b173969c6d)]);
     // the start table set before the first sample: the pin of the former default state
-    let mut p = lade(&[]);
-    let h = render_hilfe::fingerabdruck(&render_hilfe::spiele(&mut p, None));
-    println!("PIN fx-dynamik-wende start table {h:#018x}");
-    assert_eq!(h, 0x60dc0b06f092bfc9, "start table render differs from the pin");
+    render_hilfe::pin_start("fx-dynamik-wende", GRAPH, &render_hilfe::start_liste(&START), 0x60dc0b06f092bfc9);
     // the bare 0.5 state (no knob set)
     render_hilfe::pin_pruefen("fx-dynamik-wende", GRAPH, &[(None, 0x170726a70de854dd)]);
 }

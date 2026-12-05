@@ -9,6 +9,8 @@
 //   (d) refusals: a waiting ramp of "leitstand" still refuses the freeze and the tap (tempo_rampe); so does a ramp of the map that runs on the clock after a stop inside it
 //   (e) ramps during a run: a ramp of "cypher" is refused tempo_karte and the freeze ends with 3; a ramp of "andreas" aborts it (7 abbruch)
 //   (e2) the map switched off during a freeze or a tap aborts it (7 abbruch)
+//   (e3) the map switched off or overridden BEFORE the window is fixed (in the block of the request, the map not yet armed) ends a freeze, a tap or an export run too: 7 abbruch
+//        and no sound at the base tempo; a run without a map and a run whose map stays on end as before
 //   (f) capacity: 31 steps, all armed in the first cycle of the freeze, the frames equal the reference
 //   (g) arming must be complete before the run's transport starts: with 59 of the 64 segments taken the run ends with 7 abbruch, never with a wrong window
 // Task 2 (E1, the core proof, no production code): track 1 is the internal RB-338 with a note on every beat 0..139.
@@ -23,6 +25,7 @@
 #include <vector>
 
 #include "arr_run.h"
+#include "cypherdj/arr_export_run.h"
 #include "cypherdj/arr_tempo_map.h"
 #include "cypherdj/tempo_plan.h"
 #include "cypherdj/clock.h"
@@ -341,6 +344,53 @@ int main() {
       PRUEF(a.x->quittung(id, 7) && a.x->quittung(id, 7)->grund == "abbruch" && !a.x->quittung(id, 3));
       PRUEF(tap ? g->status == 1 : f->status == 1);
     }
+  }
+  {  // (e3) the map is switched off in the block of the request, before its window is fixed: the run ends (7 abbruch), it never renders at the base tempo
+    for (const int art : {0, 1, 2}) {   // freeze, tap, export run
+      for (const bool aus : {true, false}) {   // an 0, or a ramp of the hand (override)
+        Aufbau a("test_kern_arr_tempo_karte_lauf_e4", 120.0, KARTE);
+        a.master_auf(a.tempo_bei(60.0));
+        auto f = freeze_auftrag(1, 60.0, 70.0);
+        auto g = abgriff_auftrag(3, 1, 1, 60.0, 70.0);
+        auto x = std::make_unique<cdj::ArrExportLauf>();
+        x->von_beat = 60.0;
+        x->bis_beat = 70.0;
+        int64_t id;
+        if (art == 0) {
+          id = freeze(a, f.get());
+        } else if (art == 1) {
+          id = abgriff(a, g.get());
+        } else {
+          cdj::Befehl b = a.x->neu(cdj::Befehl::ARR_EXPORT_LAUF, "andreas");
+          b.zeiger = x.get();
+          id = a.x->sende(b);
+        }
+        if (aus) {
+          cdj::Befehl r = a.x->neu(cdj::Befehl::TEMPO_KARTE, "andreas");
+          r.an = 0;
+          a.x->sende(r);
+        } else {
+          a.rampe(std::ceil(a.jetzt_beat()) + 4.0, 130.0, 2.0, "andreas");
+        }
+        for (int i = 0; i < 40; ++i) a.zyklus();
+        std::printf("e3: kind %d %s: receipt 1 %d, 3 %d, 7 %d, running %d\n", art, aus ? "off" : "ramp", a.x->quittung(id, 1) != nullptr, a.x->quittung(id, 3) != nullptr,
+                    a.x->quittung(id, 7) != nullptr, (int)(a.arr().freeze_laeuft() || a.arr().abgriff_laeuft() || a.arr().export_laeuft()));
+        PRUEF(!a.x->quittung(id, 3));
+        if (aus) PRUEF(a.x->quittung(id, 7));   // the abort is receipted, not silent
+        PRUEF(!a.arr().freeze_laeuft() && !a.arr().abgriff_laeuft() && !a.arr().export_laeuft());
+        if (art == 0) PRUEF(f->status == 1);
+        if (art == 1) PRUEF(g->status == 1);
+      }
+    }
+  }
+  {  // (e3b) a run without a map keeps its constant tempo window and ends with 3, not 7
+    Aufbau a("test_kern_arr_tempo_karte_lauf_e5", 128.0, {});
+    auto f = freeze_auftrag(1, 0.0, 10.0);
+    const int64_t id = freeze(a, f.get());
+    PRUEF(a.bis_quittung(id, 3));
+    const int64_t konst = std::llround((10.0 + cdj::ARR_FREEZE_NACHLAUF) * 60.0 / 128.0 * 48000.0);
+    std::printf("e3b: no map: window %lld frames, constant tempo says %lld\n", (long long)f->frames, (long long)konst);
+    PRUEF(!a.x->quittung(id, 7) && f->status == 0 && std::llabs(f->frames - konst) <= 2);
   }
   {  // (f) 31 steps: 62 ramp segments and the current one fit in the first cycle
     std::vector<Eintrag> e;

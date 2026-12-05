@@ -478,6 +478,7 @@ fn kosten_bei_48_khz() {
 fn render_fingerabdruck() {
     // written by the first green run of the finished device (`PIN fx-werkbank ...` lines); guards later drift, not the first version.
     // The script is shorter than most delays, so the pins mostly see the dry path and the shifters' first window; the wet pin below covers the loops
+    render_hilfe::pin_start("fx-werkbank", GRAPH, &start(), 0xf453aa4c64b2333d);   // panel start table (set before the first sample)
     render_hilfe::pin_pruefen("fx-werkbank", GRAPH, &[(None, 0x47a24bc2f98c1da1), (Some(0.2), 0x7d8919d1aba77149), (Some(0.8), 0xd09221c9450040a1)]);
 }
 

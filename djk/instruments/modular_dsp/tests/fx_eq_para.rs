@@ -321,10 +321,7 @@ fn eq_aus_nimmt_die_glocken_und_laesst_die_cuts() {
 fn render_fingerabdruck() {
     // written by the first green run of the finished device (`PIN fx-eq-para ...` lines); guards later drift, not the first version
     // the start setting is the start table set before the first sample (the graph itself starts at the 0.5 fill)
-    let mut p = render_hilfe::lade(GRAPH).unwrap();
-    for &(n, v) in &START { p.setze_regler(n, v); }
-    let start = render_hilfe::fingerabdruck(&render_hilfe::spiele(&mut p, None));
-    if start != 0x30fee732ceadb329 { println!("PIN fx-eq-para start {start:#018x}"); panic!("fx-eq-para: render fingerprint at the start table differs from the pin"); }
+    render_hilfe::pin_start("fx-eq-para", GRAPH, &START, 0x30fee732ceadb329);
     render_hilfe::pin_pruefen("fx-eq-para", GRAPH, &[(Some(0.2), 0xc97dd93b5d387e7d), (Some(0.8), 0x57a7b64856d691cd)]);
 }
 

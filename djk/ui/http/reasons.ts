@@ -121,7 +121,7 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   patch_unbekannt: 'that Surge patch is not in the library (the names `klang liste` prints: own sounds and the factory patches)',
   richtung_wirkungslos: 'that direction word moves filter 1, and filter 1 is off in the patch the Surge host plays: load a patch with filter 1 on, or use another word',
   preset_unbekannt: 'that preset does not exist',
-  tempo_karte_nicht_aktiv: 'the core does not play the tempo map (overridden by a hand ramp, or switched off), so a freeze, resample or recording would not fit the map; switch the map on (tempo_karte_an) and try again',
+  tempo_karte_nicht_aktiv: 'the core does not play the tempo map (overridden by a hand ramp, or switched off), so a freeze, resample or recording would not fit the map; switch the map on again (Map on again in the tempo lane; tool action tempo_karte_an) and try again',
   wirt_spiegel_fehler: 'the Surge host did not take the track\'s parameter map, so a freeze would render a sound that differs from the project; check the Surge host and try again',
   wirt_wert_unbekannt: 'the current value of a Surge parameter is not known: the project does not hold it and the Surge host did not tell it',
   takes_voll: 'a track holds at most 32 take lanes',

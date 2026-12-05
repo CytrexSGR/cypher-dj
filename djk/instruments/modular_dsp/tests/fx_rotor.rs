@@ -469,5 +469,6 @@ fn kosten_bei_48_khz() {
 /// the first green run of the finished device (run with a wrong pin, copy the `PIN` lines); they guard later drift.
 #[test]
 fn render_abdruecke() {
+    render_hilfe::pin_start("fx-rotor", GRAPH, &render_hilfe::start_liste(&START), 0x24d8245889979467);   // panel start table (set before the first sample)
     render_hilfe::pin_pruefen("fx-rotor", GRAPH, &[(None, 0x3bff09b57fd8b4ec), (Some(0.2), 0x6a21e855aab74336), (Some(0.8), 0x67fc246c2811f57d)]);
 }

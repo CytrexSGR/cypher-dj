@@ -23,7 +23,7 @@
       {"id": "l2", "type": "label", "text": "Limiter -1 dBFS"}
     ]},
     { "id": "out", "title": "OUT", "cols": 1, "controls": [
-      {"id": "mix", "type": "knob", "label": "Mix", "bind": {"param": "k8"}, "format": "percent", "default": 1}
+      {"id": "mix", "type": "knob", "label": "Mix", "bind": {"param": "k8"}, "format": "percent", "default": 0.5}
     ]}
   ]
 }

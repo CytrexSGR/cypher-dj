@@ -140,7 +140,10 @@ enum class Rolle : uint8_t {
   strom_komp_an, strom_komp_schwelle, strom_komp_ratio, strom_komp_attack, strom_komp_release, strom_komp_makeup, strom_komp_mix, strom_komp_sc,
   // Groove machines K4 (appended after strom_komp_sc, now the last role: the order stays). maschine/<platz>/fill, platz = 1..MASCHINE_PLAETZE: the fill switch of the DJ place's machine tracks
   // (0 off, 1 on); the MIDI launcher reads it once per block.
-  maschine_fill
+  maschine_fill,
+  // Link and clock task 6 (appended after maschine_fill, now the last role: the order stays). clock: the global switch of the MIDI clock on the JACK port clock (0 off, 1 on),
+  // like keylock a part command, stored in the restart state.
+  clock
 };
 // strand 2 slice 2: plug/<h>/k<m>. The hosts are ARR_INS_HOST of arr_playback.h (8), which this library cannot include; the knob count is
 // MAX_PLUGIN_REGLER of djk/ui/project/model.ts (16).

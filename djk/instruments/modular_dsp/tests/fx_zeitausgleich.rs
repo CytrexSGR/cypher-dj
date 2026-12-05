@@ -415,10 +415,7 @@ fn die_polaritaet_dreht_nur_das_vorzeichen() {
 fn render_fingerabdruck() {
     // written by the first green run of the finished device (`PIN fx-zeitausgleich ...` lines); guards later drift, not the first version
     // the start setting is the start table set before the first sample (the graph itself starts at the 0.5 fill)
-    let mut p = render_hilfe::lade(GRAPH).unwrap();
-    for &(n, v) in &START { p.setze_regler(n, v); }
-    let start = render_hilfe::fingerabdruck(&render_hilfe::spiele(&mut p, None));
-    if start != 0x7372a58e8998c68d { println!("PIN fx-zeitausgleich start {start:#018x}"); panic!("fx-zeitausgleich: render fingerprint at the start table differs from the pin"); }
+    render_hilfe::pin_start("fx-zeitausgleich", GRAPH, &START, 0x7372a58e8998c68d);
     render_hilfe::pin_pruefen("fx-zeitausgleich", GRAPH, &[(Some(0.2), 0x25fda211b35a4105), (Some(0.8), 0xc1eeabdd51dca345)]);
 }
 

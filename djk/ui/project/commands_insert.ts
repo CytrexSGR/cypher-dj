@@ -8,7 +8,7 @@ import {
 } from './model.ts';
 import { pdcRechnen } from '../public/production/pdc.js';
 import { MAX_PLUGIN_REGLER, MAX_PLUGIN_INDEX } from './model.ts';   // strand 2 task 2.2
-import { bkSetzen } from './modular.ts';
+import { bkSetzen, bkStartwerteSetzen } from './modular.ts';
 import { normaleStifte, stiftFehler, stiftEinzelFehler, STIFT_SAETZE, type Stift } from '../steckfeld.ts';
 import { wendeAn as richtungAnwenden } from './direction.ts';
 import { pruefeStammbaum, type Stammbaum } from './sound_runde_contract.ts';   // find sound: the family tree of a track
@@ -214,6 +214,8 @@ export const INSERT = {
       }
     }
     const graph = pool === 'bk' ? bkEffektGraph(a.graph, ctx) : undefined;
+    // a new stage starts as the panel of its graph says (a knob the caller gave keeps that value; the stored form drops the 0.5 knobs)
+    if (graph !== undefined) bkStartwerteSetzen(werte, a.werte as Args | undefined, graph);
     if (pool !== 'bk' && a.graph !== undefined) ab('argument_unbekannt', `graph: only a bk stage has a graph (${art})`);
     if (pool !== 'komp' && pool !== 'eq' && pool !== 'mb' && a.sc !== undefined) {
       ab('argument_unbekannt', `sc: only the compressor, the EQ and the multiband have a key (${art})`);

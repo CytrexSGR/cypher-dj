@@ -222,6 +222,7 @@ fn die_enden_der_regler_bleiben_im_rahmen() {
 fn render_fingerabdruck() {
     // written by the first green run (`PIN fx-drei-mikro ...` lines); guards later drift of the blocks and the graph, not the first version.
     // The script is half a second long and sets every knob once before the first sample
+    render_hilfe::pin_start("fx-drei-mikro", GERAET, &render_hilfe::panel_start("fx-drei-mikro"), 0x5b1dd6dd58d57e11);   // panel start table (set before the first sample)
     render_hilfe::pin_pruefen("fx-drei-mikro", GERAET, &[(None, 0x5b1dd6dd58d57e11), (Some(0.2), 0xc480f0d3abb65827), (Some(0.8), 0x3630472eb56de0fc)]);
 }
 

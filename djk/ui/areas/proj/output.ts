@@ -199,7 +199,7 @@ export class Ausgabe {
     const z = this.kartenZustand;
     if ((z === 2 || z === 3) && hatKarte(this.offen().projekt)) {
       const wie = z === 2 ? 'overridden by a hand ramp' : 'switched off';
-      fehl('tempo_karte_nicht_aktiv', `the core has the tempo map ${wie}; switch it on (tempo_karte_an) first, then run this again`);
+      fehl('tempo_karte_nicht_aktiv', `the tempo map is ${wie}; switch it on again (Map on again in the tempo lane; tool action tempo_karte_an), then retry`);
     }
   }
 

@@ -27,6 +27,7 @@
 #include "cypherdj/arrangement.h"
 #include "cypherdj/auto_pickup.h"
 #include "cypherdj/recording.h"
+#include "cypherdj/clock_bar.h"
 #include "cypherdj/arr_ab_load.h"
 #include "cypherdj/arr_bk_sink.h"
 #include "cypherdj/arr_intern_sink.h"
@@ -288,6 +289,7 @@ class Kern {
   void hand_midi(const uint8_t* daten, size_t groesse, uint32_t versatz) noexcept;
   // Studio S5: MIDI der Erzeuger-Ströme dieses Zyklus je Port (1..ERZ_MIDI_PORTS), gültig bis zum nächsten zyklus().
   const MidiAus& midi_aus(int port) const { return midi_aus_[std::clamp(port, 1, ERZ_MIDI_PORTS) - 1]; }
+  const ClockAus& clock_aus() const { return clock_aus_; }   // Link and clock task 6: the one-byte MIDI clock events of the last cycle (port `clock`)
   // Studio S5: Rückweg eines Wirts auf erz/<erz> (1..8) für den NÄCHSTEN zyklus(); nullptr = keiner. Der Aufrufer
   // (main.cpp) setzt ihn vor jedem zyklus() mit den JACK-Puffern dieses Zyklus; n Samples ab Index 0 werden gelesen.
   void rueck(int erz, const float* l, const float* r) noexcept {
@@ -492,6 +494,10 @@ class Kern {
   void tempo_karte_befehl(const Befehl& c, double beat0);   // tempo map task 3: /k/arr/tempo_karte (core.cpp)
   void tempo_karte_melden(int64_t n0, int n);   // tempo map task 3: /zustand/arr/tempo_karte on change and at 2 Hz (core.cpp)
   int tempo_karte_gemeldet_ = -1;
+  ClockTakt clock_;   // Link and clock task 6 (core_clock.cpp): the MIDI clock writer, its events of this cycle and the row `clock`
+  ClockAus clock_aus_;
+  int16_t clock_regler_ = -1;
+  void clock_zyklus(const Karte& k, int64_t n0, int n) noexcept;
   void midi_zustand(int64_t n0, int n);   // strand 7 task 3.3: /zustand/arr/midi (§5.13) per track with an active MIDI stage at 2 Hz
   bool midi_gemeldet_[ARR_SPUREN] = {};   // the track was reported with a stage: when the stage goes away one report with zeros follows
   // loop deck K6: receipts of the launcher need the source of the command, which the launcher does not keep; a small table id -> quelle, filled at the acceptance, freed by the receipt 3, 5 or 7

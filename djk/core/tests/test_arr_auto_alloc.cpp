@@ -166,7 +166,8 @@ int main() {
   PRUEF(tab->anzahl() == 3958 + iz::ZEILEN_GESAMT +
         (cypherdj::stellwerk::SPUR_REGLER_SPUREN - cypherdj::stellwerk::SPUR_REGLER_SPUREN_ALT) * 24 +
         cypherdj::stellwerk::REGLER_PLUG_HOSTS * cypherdj::stellwerk::REGLER_PLUG_KNOEPFE + cypherdj::stellwerk::STROM_BK_STROEME * cypherdj::stellwerk::STROM_KOMP_FELDER + cypherdj::stellwerk::MASCHINE_PLAETZE +
-        (cypherdj::stellwerk::SPUR_BK_SLOTS - cypherdj::stellwerk::SPUR_BK_SLOTS_VORN) * 64);   // groove machines K5: spur/17..32/bk rows at the table end
+        (cypherdj::stellwerk::SPUR_BK_SLOTS - cypherdj::stellwerk::SPUR_BK_SLOTS_VORN) * 64 +
+        1);   // groove machines K5: spur/17..32/bk rows at the table end; + 1 the clock switch (link and clock task 6)
   PRUEF(voll == 0);
   PRUEF_ENDE();
 }

@@ -181,7 +181,7 @@ for (const [zustand, name] of [[2, 'overridden by a hand ramp'], [3, 'switched o
       const r = await ergebnis(e.a.start({ von_beat: 16 }, 'andreas'));
       assert.deepEqual([r.code, r.fehler], [409, NICHT_AKTIV], JSON.stringify(r));
       assert.equal(r.text, `the core does not play the tempo map (${name}), so a take would get beats and a stamp of a map that was not played; `
-        + 'switch the map on (tempo_karte_an) first, then record again');
+        + 'switch the map on again (Map on again in the tempo lane; tool action tempo_karte_an), then record again');
       assert.equal(e.k.gesendet.length, 0, `nothing went to the core: ${JSON.stringify(e.k.gesendet.map((g) => g.adresse))}`);
       assert.equal(e.a.lauf, null);
       z.v = 1;                                                            // the map is on again: the same start runs

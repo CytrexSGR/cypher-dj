@@ -29,7 +29,7 @@ test('clip_neu with karteStempeln accepts a clip over the changes and writes the
   assert.deepEqual(clipVon(q).karten_stempel, STEMPEL);
   const e = fehler(p, [audio(56, 76)]);
   assert.equal(e?.grund, 'tempo_im_clip');
-  assert.match(e.detail, /c1 would cross the tempo change at beat 64; warp it first or keep it inside one tempo/);
+  assert.match(e.detail, /t \(c1\) would cross the tempo change at beat 64; warp it first or keep it inside one tempo/);
 });
 
 test('clip_neu with karteStempeln: no stamp where the range holds no change, none for a warped clip', () => {
@@ -48,7 +48,7 @@ test('a map edit inside a stamped clip is refused with the map-edit text naming 
   const p = mitClip();
   const e = fehler(p, [punkt(80, 130)]);
   assert.equal(e?.grund, 'tempo_im_clip');
-  assert.match(e.detail, /^c1 was rendered under the tempo map and the edit changes the map inside it \(beat 56 to 132\): warp it, or render it again after the edit$/);
+  assert.match(e.detail, /^t \(c1\) was rendered under the tempo map and the edit changes the map inside it \(beat 56 to 132\): warp it, or render it again after the edit$/);
   assert.doesNotMatch(e.detail, /[äöüß]/);
 });
 
@@ -64,7 +64,7 @@ test('an edit before the clip is refused when the tempo arriving at the clip cha
 test('a move of the stamped clip is refused with the move text', () => {
   const e = fehler(mitClip(), [{ befehl: 'clip_aendern', clip_id: 'c1', start_beat: 60 }]);
   assert.equal(e?.grund, 'tempo_im_clip');
-  assert.match(e.detail, /^c1 was rendered under the tempo map and fits only where the map changes as it does between beat 60 and 136: move it back, or warp it$/);
+  assert.match(e.detail, /^t \(c1\) was rendered under the tempo map and fits only where the map changes as it does between beat 60 and 136: move it back, or warp it$/);
 });
 
 test('a clip over a single step carries the stamp of that step and may be shortened inside the same tempo', () => {
@@ -134,7 +134,7 @@ test('a left trim keeps the stamp of what is left', () => {
 test('a loop on a stamped clip is refused with the loop text', () => {
   const e = fehler(mitClip(), [{ befehl: 'clip_aendern', clip_id: 'c1', loop_beats: 8 }]);
   assert.equal(e?.grund, 'tempo_im_clip');
-  assert.match(e.detail, /^c1 was rendered under the tempo map and cannot loop; warp it first$/);
+  assert.match(e.detail, /^t \(c1\) was rendered under the tempo map and cannot loop; warp it first$/);
 });
 
 test('a warped stamped clip is accepted under a moved map: the stamp is kept and ignored', () => {
@@ -158,6 +158,9 @@ test('tempoImClipPruefung: a project without a map or a stamp answers as slice 1
   assert.equal(tempoImClipPruefung(r)?.clip_id, 'x');
   assert.match(tempoImClipPruefung(r).text, /would cross the tempo change at beat 64/);
   assert.match(tempoImClipPruefung(r, { ...r, tempo_karte: [] }).text, /is not warped and would sit on the tempo change at beat 64; warp the clip first/);
+  const benannt = { ...r, spuren: [{ ...r.spuren[0], clips: [{ ...r.spuren[0].clips[0], name: 'Click loop' }] }] };
+  assert.match(tempoImClipPruefung(benannt).text, /^Click loop \(x\) would cross the tempo change at beat 64/, 'a named clip is named, the id stands in brackets');
+  assert.match(tempoImClipPruefung(r).text, /^x would cross/, 'an unnamed clip keeps its id');
 });
 
 test('without a stamp and without an option the commands stay byte-identical: a stamp is not written by clip_neu alone', () => {

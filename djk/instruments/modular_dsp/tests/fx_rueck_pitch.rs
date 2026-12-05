@@ -307,5 +307,22 @@ fn zuruecksetzen_wie_frisch() {
 #[test]
 fn render_fingerabdruck() {
     // written by the first green run of the finished device (`PIN fx-rueck-pitch ...` lines); guards later drift, not the first version
+    render_hilfe::pin_start("fx-rueck-pitch", GRAPH, &render_hilfe::panel_start("fx-rueck-pitch"), 0xd42fc55e91983f2f);   // panel start table (set before the first sample)
     render_hilfe::pin_pruefen("fx-rueck-pitch", GRAPH, &[(None, 0x220c3878c3968b3b), (Some(0.2), 0x82a834aaf41221d8), (Some(0.8), 0xd09221c9450040a1)]);
+}
+
+#[test]
+fn kosten_bei_48_khz() {
+    // the cost at the panel start table, two seconds of pink noise through the per-sample path; best of five fresh runs (the fastest is the least disturbed)
+    let x = rosa(96_000, 0.4, 7);
+    let (mut ns, mut s) = (f64::MAX, 0.0f32);
+    for _ in 0..5 {
+        let mut p = lade(&render_hilfe::panel_start("fx-rueck-pitch"));
+        let a = std::time::Instant::now();
+        let mut sum = 0.0f32;
+        for &v in &x { p.setze_eingang(v, v); let (l, r) = p.sample_stereo(); sum += l + r; }
+        let t = a.elapsed().as_nanos() as f64 / x.len() as f64;
+        if t < ns { ns = t; s = sum; }
+    }
+    println!("MESS cost fx-rueck-pitch defaults: {ns:.0} ns/sample = {:.2} % of one core at 48 kHz (best of 5, checksum {s:.1})", ns * SR as f64 / 1e7);
 }

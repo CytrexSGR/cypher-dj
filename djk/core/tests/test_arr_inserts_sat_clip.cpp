@@ -283,7 +283,7 @@ int main() {
     const auto& d = tab.def(r32);
     PRUEF(d.rolle == cypherdj::stellwerk::Rolle::ins_saett_knie && d.min == 0.0f && d.max == 12.0f && d.vorgabe == 0.0f && !d.ganzzahlig);
     std::printf("7: rows ins/saett/1/knie %d, ins/saett/32/knie %d, table %d rows\n", r1, r32, tab.anzahl());
-    PRUEF(tab.anzahl() == 25314);   // + 520 ins/bk/9..16 rows (the Baukasten insert pool grew from 8 to 16 stages, 8 x (an + k1..k64)); 24 794 before; + 1024 spur/17..32/bk rows (groove machines K5); 23 770 before; + 4 maschine/<platz>/fill rows (groove machines K4); 23 766 before; + 128 strom/<n>/komp rows (live stream compressor); 23 638 before; 23 526 since strand 13 slice 1, + 32 knie rows, + 80 mb rows (key and upward, slice 3)
+    PRUEF(tab.anzahl() == 25315);   // + 1 the clock switch (link and clock task 6); 25 314 before; + 520 ins/bk/9..16 rows (the Baukasten insert pool grew from 8 to 16 stages, 8 x (an + k1..k64)); 24 794 before; + 1024 spur/17..32/bk rows (groove machines K5); 23 770 before; + 4 maschine/<platz>/fill rows (groove machines K4); 23 766 before; + 128 strom/<n>/komp rows (live stream compressor); 23 638 before; 23 526 since strand 13 slice 1, + 32 knie rows, + 80 mb rows (key and upward, slice 3)
   }
 
   PRUEF_ENDE();

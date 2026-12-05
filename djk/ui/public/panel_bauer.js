@@ -26,6 +26,7 @@ export function bauer(ctx) {
       svg.setAttribute('viewBox', sc ? '-14 -14 92 92' : '0 0 64 64');   // a scale needs room outside the arc
       svg.setAttribute('aria-hidden', 'true');
       if (sc) dreh.classList.add('fp-skaliert');
+      if (sc?.labels) dreh.classList.add('fp-beschriftet');   // step names stand above the knob: no negative top margin into the title
       const spur = el('path', 'fp-spur', undefined, true), wert = el('path', 'fp-bogen', undefined, true), kappe = el('circle', 'fp-kappe', undefined, true), strich = el('line', 'fp-strich', undefined, true);
       spur.setAttribute('d', bogenPfad(32, 32, 26, KNOB_START, KNOB_START + KNOB_BOGEN));
       kappe.setAttribute('cx', '32'); kappe.setAttribute('cy', '32'); kappe.setAttribute('r', '19');
@@ -96,7 +97,9 @@ export function bauer(ctx) {
     selector(c, zelle) {
       const nr = parameterVon(c)[0], n = c.options.length;
       beschrifte(zelle, c);
-      const gruppe = el('div', c.options.some((t) => String(t).length > 12) ? 'fp-wahl fp-wahl-lang' : 'fp-wahl');   // long texts (a Phoenix sound named after its source) are cut, not wrapped
+      const lang = c.options.some((t) => String(t).length > 12);
+      const umbruch = lang && n >= 5 && n <= 12 && c.options.every((t) => String(t).length <= 16);   // a scale list: rows, whole texts
+      const gruppe = el('div', umbruch ? 'fp-wahl fp-wahl-umbruch' : lang ? 'fp-wahl fp-wahl-lang' : 'fp-wahl');   // longer texts (a Phoenix sound named after its source) are cut, not wrapped
       gruppe.setAttribute('role', 'radiogroup');
       gruppe.setAttribute('aria-label', c.label ?? c.id);
       const tasten = c.options.map((text, i) => {

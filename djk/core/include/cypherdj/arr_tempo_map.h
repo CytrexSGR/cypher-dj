@@ -89,6 +89,7 @@ struct TempoKarteStand {
   int idx = 0;                  // the next entry of it
   bool naht = false;            // the seam ramp of the pass being armed is decided (armed or not needed)
   bool lauf_fix = false;        // the window of the running freeze, tap or export was recomputed
+  int zustand_vor = 0;          // `zustand` at the end of the previous cycle: a run that starts in the block where it changes from 1 was requested under the map
 };
 
 // Access to the private state of the arrangement that the arming needs (a friend, so arrangement.h does not grow).
@@ -159,12 +160,16 @@ inline bool tempo_karte_gilt(const Arrangement& a, const TempoKarteStand& st) no
 inline void tempo_karte_zyklus(Tempoplan& plan, Arrangement& a, TempoKarteStand& st, int64_t n0) {
   const ArrSnapshot* snap = a.snapshot();
   const ArrTempoKarteZugriff::Lage l = ArrTempoKarteZugriff::lage(a);
+  const int vor = st.zustand_vor;
   if (!snap || snap->n_tempo <= 0) st.zustand = 0;          // no map: nothing to switch
   else if (st.zustand == 0) st.zustand = 1;                 // a map starts aktiv; 2 and 3 survive a swap that keeps a map
+  st.zustand_vor = st.zustand;
   if (!snap || snap->n_tempo <= 0 || !l.aktiv || st.zustand != 1) {
     // A freeze, a tap or an export run whose window was already computed with the map must not go on at constant tempo (switched off by /k/arr/tempo_karte an 0, or the map gone):
-    // its length is the map's, its sound would not be. The run ends (abort 7), never a file with a wrong length.
-    if (l.lauf && l.aktiv && st.lauf_fix) ArrTempoKarteZugriff::lauf_abbrechen(a, plan.karte(), n0);
+    // its length is the map's, its sound would not be. The run ends (abort 7), never a file with a wrong length. The same when the map was switched off or overridden before the window
+    // was fixed (the run was requested in the block where the state left 1): a run requested under a map never renders at the base tempo.
+    const bool verlassen = vor == 1 && snap && snap->n_tempo > 0 && st.zustand != 1;
+    if (l.lauf && l.aktiv && (st.lauf_fix || verlassen)) ArrTempoKarteZugriff::lauf_abbrechen(a, plan.karte(), n0);
     if (st.scharf) plan.storno_quelle("projekt");
     st.scharf = false;
     st.lauf_fix = false;

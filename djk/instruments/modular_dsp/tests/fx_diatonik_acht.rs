@@ -374,6 +374,7 @@ fn kosten_bei_48_khz() {
 fn render_fingerabdruck() {
     // written by the first green run of the finished device (`PIN fx-diatonik-acht ...` lines); guards later drift, not the first version.
     // The script is shorter than the voices' delay, so the 0.8 and 0.2 pins mostly see the dry path; the eight-voice pin below covers the wet side
+    render_hilfe::pin_start("fx-diatonik-acht", GRAPH, &render_hilfe::panel_start("fx-diatonik-acht"), 0xcb76bcfadd66087c);   // panel start table (set before the first sample)
     render_hilfe::pin_pruefen("fx-diatonik-acht", GRAPH, &[(None, 0xb5079a0dec3d0151), (Some(0.2), 0x5b252b256186c71b), (Some(0.8), 0xd09221c9450040a1)]);
 }
 

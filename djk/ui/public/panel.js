@@ -117,6 +117,7 @@ export function vorgaben(panel) {
 export function wertText(c, param, k, regler, parameter) {
   if (c.type === 'selector') return c.options?.[diskretIndex(k, c.options.length)] ?? '-';
   if (c.type === 'switch') return schalterAn(c, k) ? 'ON' : 'OFF';
+  if (c.scale?.labels?.length) return String(c.scale.labels[diskretIndex(k, c.scale.labels.length)]);   // a discrete knob reads its step name
   const p = parameter?.[param];   // a device parameter (RB-338, Surge): the units come from its table entry
   if (p) return anzeigeText(p, k);
   const b = bereichVon(regler, param);

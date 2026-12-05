@@ -44,6 +44,7 @@ jack_port_t* g_hand_in = nullptr;    // Scheibe 35: JACK-MIDI vom Controller (§
 jack_port_t* g_ein[cdj::EIN_PAARE][2] = {};  // I08: ein_<k>_L/R
 jack_port_t* g_midi_ein[cdj::MIDI_EIN_PORTS] = {};  // I08: midi_ein_1..8
 jack_port_t* g_midi_aus[cdj::ERZ_MIDI_PORTS] = {};  // Studio S5: §7.1 midi_aus_1 bis _4
+jack_port_t* g_clock = nullptr;  // Link and clock task 6
 // Slice 3 (F06/B10/B17): All-Off nach Neuverbindung eines MIDI-Ausgangs. Der Verbinder setzt je Port zwei Fälligkeiten
 // (mono_ns; 0 = keine), process() sendet und löscht sie. g_allaus_pos/_maske nur im Callback.
 cdj::AllAusPlan g_allaus_plan[cdj::ERZ_MIDI_PORTS];                  // Verbinder setzt, process() arbeitet ab
@@ -192,6 +193,11 @@ int process(jack_nframes_t n, void*) {
   for (int s = 0; s < cdj::ARR_WIRT_SLOTS; ++s)  // D1 K2b: Wirt-Slots des Arrangements (Noten um 2n vorgezogen)
     midi_ausgeben(g_arr_midi[s], n, (int64_t)cu * 1000, g_arr_allaus_plan[s], g_arr_allaus_gesendet[s],
                   g_arr_allaus_luecken[s], g_kern->arr_midi_aus(s + 1));
+  if (g_clock) {  // Link and clock task 6: 0xF8 / 0xFA / 0xFC of this cycle, one byte each
+    void* mb = jack_port_get_buffer(g_clock, n);
+    jack_midi_clear_buffer(mb);
+    cdj::clock_ausgeben(g_kern->clock_aus(), n, [&](uint32_t t, uint8_t b) { return jack_midi_event_write(mb, t, &b, 1) == 0; });
+  }
   for (int s = 0; s < cdj::ARR_WIRT_SLOTS; ++s)  // F9: Zähler fortlaufend seit Start, gespiegelt für die Diagnosezeile
     g_arr_midi_verloren[s].store((uint64_t)g_kern->arr_midi_aus(s + 1).verloren, std::memory_order_relaxed);
   g_arr_rb_verloren.store(g_kern->arr_rb().verloren(), std::memory_order_relaxed);

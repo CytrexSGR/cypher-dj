@@ -482,5 +482,6 @@ fn kosten_bei_48_khz() {
 /// the first green run of the finished device (run with a wrong pin, copy the `PIN` lines); they guard later drift.
 #[test]
 fn render_abdruecke() {
+    render_hilfe::pin_start("fx-tremolo-fm", GRAPH, &render_hilfe::start_liste(&START), 0x754e8884ff951687);   // panel start table (set before the first sample)
     render_hilfe::pin_pruefen("fx-tremolo-fm", GRAPH, &[(None, 0x3c8aaa5edcf9d90c), (Some(0.2), 0x089fe96ec1cc7211), (Some(0.8), 0xee03da77d36b71b2)]);
 }

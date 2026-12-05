@@ -35,7 +35,7 @@ function musterSpurNeu(p: Projekt, a: Args, ctx: Kontext, g: Gruppe | null): voi
   if (Math.abs(loop * 8 - Math.round(loop * 8)) > 1e-9) ab('argument_ungueltig', 'loop_beats: a multiple of 0.125 beat expected');
   const stumm = flagge(a, 'stumm', true) ?? false;
   const huell = a.huellkurven === undefined ? [] : listeArg(a, 'huellkurven');
-  PRO_BEFEHL.spur_neu(p, { befehl: 'spur_neu', art: 'instrument', name, geraet: a.geraet }, ctx);
+  PRO_BEFEHL.spur_neu(p, { befehl: 'spur_neu', art: 'instrument', name, geraet: a.geraet }, { ...ctx, geraetIstKopie: true });
   const spur = p.spuren[p.spuren.length - 1];
   // a start level with headroom: two new patterns at 0 dB would reach 0 dBFS in the sum. A workbench track may name its own (a sliced loop is mixed material)
   spur.fader_db = (g ? undefined : zahl(a, 'fader_db', FADER_MIN, FADER_MAX, { opt: true })) ?? -6;

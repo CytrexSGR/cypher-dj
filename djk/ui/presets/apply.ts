@@ -11,6 +11,7 @@ import { rbNorm, rbPlain, RB_DEFS } from '../project/rb_mapping.ts';
 import { geraetVon, paramVon, type GeraetDef } from './devices.ts';
 import { PresetFehler, GRAPH_FEHLT_ANWENDEN, type Wert } from './model.ts';
 import { vorgabenVon } from '../graphs.ts';
+import { startwerteVon } from '../graph_startwerte.ts';
 import { type Stift } from '../steckfeld.ts';
 import type { ModSlot } from '../modulation_slots.ts';
 import { BK_REGLER_ZAHL } from '../project/modular.ts';
@@ -181,8 +182,8 @@ function kanalPlan(preset: AnzuwendenPreset, g: GeraetDef, kanal: string, gelade
     if (tausch && opt.graphLaden !== true) throw new PresetFehler(409, geladenerGraph ? 'graph_anders' : 'kein_graph', undefined, undefined, { graph: preset.graph });
     if (tausch && !INSTRUMENT_KANAELE.includes(kanal)) throw new PresetFehler(409, 'kanal_art');   // a deck, a bus, the drum kit stream: no instrument graph goes there
     if (tausch) pruefeInstrument(preset, opt);
-    // the start position for a knob the preset does not carry is the vorgabe of the graph the knobs will run on (0.5 where it defines none or the file is unknown)
-    const vorgaben = vorgabenVon(String(preset.graph));
+    // the start position for a knob the preset does not carry is where the graph the knobs will run on starts (panel default, else vorgabe) (0.5 where it defines none or the file is unknown)
+    const vorgaben = startwerteVon(String(preset.graph));
     for (let n = 1; n <= BK_REGLER_ZAHL; n++) { const w = preset.werte[`knob${n}`]; anfragen.push({ pfad: `${kanal}/bk/${n}`, nach: typeof w === 'number' ? w : (vorgaben?.[n - 1] ?? 0.5) }); }
     // pins have no /regler path: only a track device carries them
     if (preset.stifte) uebersprungen.push('stifte');

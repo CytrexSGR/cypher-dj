@@ -53,6 +53,8 @@ import { analyseVorgabe } from '../../paths.ts';
 import { arrOrdner, zaehlerDateiVorgabe } from './config.ts';
 import { kanalOffen } from '../../hand_operation.ts';
 import { vorgabenVon } from '../../graphs.ts';
+import { startwerteVon } from '../../graph_startwerte.ts';
+import { setzeStartwerteQuelle } from '../../project/modular.ts';
 import { takteProLive } from '../../project/taktart_live.ts';
 import {
   AUTO_PUNKTE_VORGABE, type Antwort, type AusgabeLauf, type Hinweis, type Koerper, MARKER_VORGABE, type Offen, ProjFehler,
@@ -231,6 +233,7 @@ export class ProjSitzung {
     }, opt.instrument?.zeiten);
     this.kern = new KernWeg(ctx, this.lage, { proTakt: () => takteProLive(this.offen?.projekt?.taktart), ...opt.kernWeg });
     this.bk = new ProjBk(ctx, this.lage, this.kern, opt.bkFristMs ?? 5000);
+    setzeStartwerteQuelle((name) => startwerteVon(name));   // where a graph starts (panel default first): a new insert stage or device takes these
     setzeVorgabenQuelle((name) => vorgabenVon(name));   // the graph's `vorgabe` list: fill and trim of the knob rows of a project use the same one
     this.projekte = new Projekte(opt.wurzel ?? projektWurzelVorgabe(instanz));
     this.arbeitsordner = opt.arbeitsordner ?? arrOrdner(instanz);

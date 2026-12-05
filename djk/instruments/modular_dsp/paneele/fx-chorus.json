@@ -38,7 +38,7 @@
       "2 bars",
       "4 bars"
      ],
-     "default": 3,
+     "default": 4,
      "span": 2
     },
     {
@@ -96,7 +96,7 @@
       "param": "k5"
      },
      "format": "percent",
-     "default": 1,
+     "default": 0.5,
      "span": 2
     }
    ]

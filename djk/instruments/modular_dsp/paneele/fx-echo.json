@@ -9,7 +9,7 @@
   ]},
   "sections": [
     { "id": "time", "title": "TIME", "cols": 2, "controls": [
-      {"id": "time", "type": "selector", "label": "Time", "bind": {"param": "k1"}, "options": ["1/16", "1/8", "1/8 dot", "1/4", "1/4 dot", "1/2", "1 bar", "Free"], "default": 2, "span": 2},
+      {"id": "time", "type": "selector", "label": "Time", "bind": {"param": "k1"}, "options": ["1/16", "1/8", "1/8 dot", "1/4", "1/4 dot", "1/2", "1 bar", "Free"], "default": 4, "span": 2},
       {"id": "free", "type": "knob", "label": "Free time", "bind": {"param": "k2"}, "format": "ms", "default": 0.5, "span": 2, "wirkt": {"ist": ["time", [7]]}, "wirkt_text": "Only with Time on Free"}
     ]},
     { "id": "feedback", "title": "FEEDBACK", "cols": 2, "controls": [
@@ -20,7 +20,7 @@
     ]},
     { "id": "character", "title": "CHARACTER", "cols": 1, "controls": [
       {"id": "wow", "type": "knob", "label": "Wow", "bind": {"param": "k8"}, "format": "percent", "default": 0.5},
-      {"id": "pp", "type": "selector", "label": "Ping-pong", "bind": {"param": "k7"}, "options": ["Off", "On"], "default": 0}
+      {"id": "pp", "type": "selector", "label": "Ping-pong", "bind": {"param": "k7"}, "options": ["Off", "On"], "default": 1}
     ]},
     { "id": "duck", "title": "DUCK", "cols": 2, "controls": [
       {"id": "duckamt", "type": "knob", "label": "Duck", "bind": {"param": "k9"}, "format": "percent", "default": 0.5},

@@ -228,12 +228,14 @@ automatic panel. The plate opens enlarged on a device page, with a live spectrum
     scale set by hand, there is no pitch detection), Patch Bench (`fx-werkbank`);
   - reverbs: Vast (`fx-hall-weit`), Stereo Room (`fx-hall-stereoraum`), Nine Rooms (`fx-hall-typen`), Three Mic Room
     (`fx-drei-mikro`), Torn Hall (`fx-hall-zerr`), Shimmer Hall (`fx-hall-schimmer`), Spring Lab (`fx-feder-physik`).
-  Their start values live in the panel: loaded on the page a device starts as designed; loaded by a tool or as an insert stage of a
-  project every knob starts in the middle until a factory preset is applied (an effect graph carries no start values of its own).
+  Their start values live in the panel (an effect graph carries no start values of its own), and the page server reads them: a device
+  starts as designed wherever it is loaded, on the page, by a tool or as a new insert stage of a project. A value you give in the same
+  request wins, and a stage that is already stored keeps its values. The bare middle position (every knob at 0.5) exists only for a graph
+  loaded with `vorgaben: false`.
   Each has its document under `docs/presets/devices/` with what it does not do. Ranges are chosen, not measured against any
   hardware. Built and measured for function and cost, not yet judged by a listener. The cost of each is in its document:
-  from under 1 percent of one core for the equalisers to about 15 percent for the largest (Channel Strip XL, Nine Rooms,
-  Diatonic Four), measured at 48 kHz on a busy machine.
+  from under 1 percent of one core for the equalisers to about 18 percent for the largest (Diatonic Eight, Nine Rooms,
+  Smooth Shifter Dual, Channel Strip XL), measured at 48 kHz on an idle machine, one core.
 - **Cypher Labor** (`labor`, `fx-labor`): a two-channel feedback processor in one block: a model of a one-bit
   delay chip, a resonant filter whose resonance depends on the level, clipping, channel and cross feedback and one
   modulator, run sample by sample at twice the base rate. As an instrument a note pings both filters (key tracking,

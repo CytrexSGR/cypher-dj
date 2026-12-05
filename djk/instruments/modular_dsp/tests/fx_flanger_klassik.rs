@@ -486,9 +486,6 @@ fn kosten_bei_48_khz() {
 /// the `PIN` lines); they guard later drift.
 #[test]
 fn render_abdruecke() {
-    let mut p = lade(&[]);
-    let start = render_hilfe::fingerabdruck(&render_hilfe::spiele(&mut p, None));
-    println!("PIN fx-flanger-klassik start table {start:#018x}");
-    assert_eq!(start, 0xf2029bdc4c63d4b1, "render fingerprint at the start table differs from the pin");
+    render_hilfe::pin_start("fx-flanger-klassik", GRAPH, &START, 0xf2029bdc4c63d4b1);
     render_hilfe::pin_pruefen("fx-flanger-klassik", GRAPH, &[(None, 0x9f6a50ec49210b79), (Some(0.2), 0xcd9c1c2776585ff5), (Some(0.8), 0xa51c678a5a7582ef)]);
 }

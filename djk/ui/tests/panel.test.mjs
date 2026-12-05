@@ -190,6 +190,12 @@ test('pure helpers: defaults, value text, keys, arc geometry', () => {
   assert.equal(wertText({ type: 'knob' }, 'k5', 0.25, BEREICHE), '25 %', 'no range known: percent of travel');
   assert.equal(wertText({ type: 'selector', options: ['LP', 'BP', 'HP'] }, 'k3', 0.5, BEREICHE), 'BP');
   assert.equal(wertText({ type: 'switch' }, 'k3', 1, BEREICHE), 'ON');
+  const NOTEN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const notenKnopf = { type: 'knob', format: 'raw', scale: { labels: NOTEN } };
+  assert.equal(wertText(notenKnopf, 'k39', 0, BEREICHE), 'C', 'a knob with scale labels reads the step name, not a number');
+  assert.equal(wertText(notenKnopf, 'k39', 1, BEREICHE), 'B');
+  assert.equal(wertText(notenKnopf, 'k39', 9 / 11, BEREICHE), 'A');
+  assert.equal(wertText({ type: 'knob', scale: { labels: ['Sine', 'Tri', 'Peak'] } }, 'k9', 0.5, BEREICHE), 'Tri');
   assert.deepEqual(tastenSchritt('ArrowUp', false), { schritt: 0.01 });
   assert.deepEqual(tastenSchritt('ArrowLeft', true), { schritt: -0.001 });
   assert.deepEqual(tastenSchritt('PageUp', false), { schritt: 0.1 });
@@ -351,6 +357,41 @@ test('selector with a long option text (a Phoenix sound named after its source, 
   assert.match(regel, /min-width:\s*3/);
   assert.match(regel, /max-width:\s*16ch/);   // a long text takes at most 16 characters, so the short options beside it stay whole
   assert.match(css, /\.fp-wahl-lang \{[^}]*min-width:\s*0/);
+});
+
+test('a device window shows no browser column above the device', () => {
+  const css = fs.readFileSync(new URL('../public/browser/browser.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+  assert.match(css, /body\.produktion\.geraet-fenster #browser:not\(\[hidden\]\) \{\s*display:\s*none/);
+});
+
+test('the knob scale may reach past its box, so a long range end is not cut', () => {
+  const css = fs.readFileSync(new URL('../public/panel.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+  assert.match(css, /\.fp-knopf\.fp-skaliert svg \{[^}]*overflow:\s*visible/);
+});
+
+test('a switch label stays on one line, so "Saturate" is not broken into "SATURAT" and "E"', () => {
+  const css = fs.readFileSync(new URL('../public/panel.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+  assert.match(css, /\.fp-schalter \{[^}]*white-space:\s*nowrap/);
+  assert.match(css, /\.fp-schalter \.fp-name \{[^}]*white-space:\s*nowrap;[^}]*overflow-wrap:\s*normal/);
+});
+
+test('a selector row wraps into a second row instead of cutting its last options (Sync "4 bars", Algorithm "Smooth")', () => {
+  const css = fs.readFileSync(new URL('../public/panel.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+  assert.match(css, /\.fp-wahl \{[^}]*flex-wrap:\s*wrap/);
+  assert.match(css, /\.fp-option \{[^}]*white-space:\s*nowrap/);
+});
+
+test('selector with five to twelve options of up to 16 characters (the scales of the diatonic devices) wraps into rows with whole texts', () => {
+  const skalen = ['Major', 'Natural Minor', 'Dorian', 'Phrygian', 'Lydian', 'Mixolydian', 'Harmonic Minor', 'Melodic Minor'];
+  const panel = { ...PANEL, sections: mitControls([{ id: 'sc', type: 'selector', bind: { regler: 1 }, options: skalen },
+    { id: 'zwei', type: 'selector', bind: { regler: 2 }, options: ['Chorus', 'Chorale Long Name'] }]) };
+  const { zelle } = baue(panel);
+  const gruppe = zelle('sc').finde('fp-wahl')[0];
+  assert.equal(gruppe.klassen.has('fp-wahl-umbruch'), true);
+  assert.equal(gruppe.klassen.has('fp-wahl-lang'), false, 'the scale list is not cut');
+  assert.equal(zelle('zwei').finde('fp-wahl')[0].klassen.has('fp-wahl-umbruch'), false, 'two options stay in one row');
+  const css = fs.readFileSync(new URL('../public/panel.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+  assert.match(css, /\.fp-wahl-umbruch \{[^}]*flex-wrap:\s*wrap/);
 });
 
 test('xy: a press sets both axes from the pointer position, shift moves relatively, arrows step one axis, double click goes to the default', () => {

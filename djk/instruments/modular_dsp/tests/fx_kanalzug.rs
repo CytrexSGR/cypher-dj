@@ -212,6 +212,7 @@ fn alle_regler_am_anschlag_bleiben_endlich_und_beschraenkt() {
 /// written by the first green run of the finished device (run with a wrong pin, copy the `PIN` lines); they guard later drift.
 #[test]
 fn render_abdruecke() {
+    render_hilfe::pin_start("fx-kanalzug", GRAPH, &render_hilfe::panel_start("fx-kanalzug"), 0xa7d84b5a4d6b9f11);   // panel start table (set before the first sample)
     render_hilfe::pin_pruefen("fx-kanalzug", GRAPH, &[(None, 0x4fe5ddcf2d9dac01), (Some(0.2), 0xc902e2de7857b821), (Some(0.8), 0x2c3ca76d12dcb6e5)]);
 }
 

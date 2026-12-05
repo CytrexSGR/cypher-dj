@@ -441,9 +441,9 @@ instruments. The human listens for ticks at note starts.
 3. `preset_vorhoeren {id}` plays a short preview on the human's headphones. No audio returns to you, so ask them and report only
    what you measured.
 4. `presets_anwenden {id, ziel}` puts it on a track (one undo step; with `graph_laden` it loads its own instrument).
-   An effect device that you load by a tool, or that sits as an insert stage, starts with every knob in the middle (0.5): the designed start
-   values live in its panel, which only the page pushes. So after loading an effect, apply one of its factory presets (each of the newer
-   effects has three) and work from there; do not judge the device by its bare state.
+   An effect device that you load by a tool, or that sits as a new insert stage, starts at the values of its panel (Mix, a scale, a delay
+   time), exactly as on the page; a value you give in the same request wins, and a stage that is already stored keeps its values. Apply a
+   factory preset (each of the newer effects has three) to move from the designed start to a character.
 5. Fine-tune with words on an RB-338 (`geraet_richtung`: `bright`, `dark`, `aggressive`, `soft`, `tight`, `deep`), or on a Baukasten
    track with `klang_runde`, which offers three variants next to the current one and lets you hear each.
 6. If it is good, keep it with `presets_speichern`.

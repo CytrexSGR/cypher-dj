@@ -249,6 +249,7 @@ fn beide_rueckkopplungen_am_anschlag_klingen_ab() {
 /// written by the first green run of the finished device (run with a wrong pin, copy the `PIN` lines); they guard later drift.
 #[test]
 fn render_abdruecke() {
+    render_hilfe::pin_start("fx-kanalzug-gross", GRAPH, &render_hilfe::panel_start("fx-kanalzug-gross"), 0xa7d84b5a4d6b9f11);   // panel start table (set before the first sample)
     render_hilfe::pin_pruefen("fx-kanalzug-gross", GRAPH, &[(None, 0x1b053c4fa334ab7b), (Some(0.2), 0xc902e2de7857b821), (Some(0.8), 0xf5ac4db00218f0c2)]);
 }
 

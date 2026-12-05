@@ -17,6 +17,7 @@ Kern::Kern(double start_bpm, cdj_ring_kopf* ring, Befehlsring* befehle, Ereignis
   // Scheibe 25: Stellwerk und Mixer einmal hier (nicht im Callback), der Mixer mit der Regler-Tabelle des Stellwerks
   sw_ = std::make_unique<cypherdj::stellwerk::Stellwerk>(uhr_, pruefer_i3_.get());
   mixer_ = std::make_unique<Mixer>(sw_->tabelle());
+  clock_regler_ = static_cast<int16_t>(sw_->tabelle().suche("clock"));   // Link and clock task 6
   erz_ = std::make_unique<Erzeuger>();  // Plan 2026-09-27: 400 KB, darum hier und nicht im Callback
   quell_mem_.reset(new float[static_cast<size_t>(QP_PUFFER) * MIX_BLOCK]());   // K3 (F2): the 48 source buffers, once, not in the callback
   quell_.binde(quell_mem_.get());
@@ -150,6 +151,8 @@ void Kern::einsortieren(const Befehl& c) {
       plan_.neu(c.bpm);
       tempo_karte_.scharf = false;  // tempo map task 2: the entries of the old axis are gone with the plan; the next cycle arms again
       tempo_karte_.zustand = 0;     // tempo map task 3: a new axis starts the map aktiv again (an override belonged to the old axis)
+      tempo_karte_.zustand_vor = 0; // the state of the previous cycle belonged to the old axis too: a stale 1 must not read as "left the map" in the first cycle of the new axis
+      tempo_karte_.lauf_fix = false;  // the window of a run of the old axis is gone with the run (aborted below); a stale flag would skip the next run's window
       sample_ = 0;
       generation_ = 0;
       arr_->launch_alles_aus(0, false);   // loop deck K6 (plan deviation 4): a jump to another set is a new arrangement; launcher voices fade over ARR_NAHT from the new axis, pending launches get 7 abbruch
@@ -382,6 +385,7 @@ void Kern::zyklus(int n, int64_t mono_ns) {
   tempo_karte_zyklus(plan_, *arr_, tempo_karte_, n0);  // tempo map task 2: arm the playback's tempo map before the plan reports starts
   plan_.faellige(n0, n, [&](const RampeEintrag& e, int32_t st, int64_t s, double b) { quittung(e.id, e.quelle, st, s, b); });
   const Karte& karte = plan_.karte();
+  clock_zyklus(karte, n0, n);   // Link and clock task 6: the MIDI clock of this cycle on the final map
   const double beat0 = karte.beat_at((double)n0);
 
   // 2) Uhr je Zyklus (§5.2)
