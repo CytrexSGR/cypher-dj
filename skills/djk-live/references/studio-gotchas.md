@@ -1,7 +1,7 @@
 # Studio tool behaviour that does not do what it looks like
 
 Each entry: what was tried, what came back, what to do instead. Most entries were found by an agent playing a live set
-in the studio; add a line whenever a call surprises you.
+in the studio. When a call surprises you, write it into `own-notes.md` (an update keeps that file and replaces this one).
 
 ## Effects
 
@@ -43,7 +43,45 @@ in the studio; add a line whenever a call surprises you.
   filter over eight bars, also on a stream that plays a Baukasten graph.
 - The anchor is computed when the call arrives, so it moves between `probe: true` and the real call (on a busy session the
   anchor of the probe is already past: `anker_vorbei`). Pass `anker_takt` for a fixed bar, taken from `lage.uhr.naechster_takt`.
+- **A fader target of an arc is not checked against the other tracks.** One arc rode a conga to -20 dB, about 17 dB under
+  a kick at full level, which is close to inaudible, and the next ride of that path lay far away. Judge a target against the
+  kick, not against 0 dB. Where the arc answer has `pegelziele` (`pfad`, `von`, `nach` per fader target), read it before the
+  arc runs, and a hint appears for a stream whose last target is -18 dB or lower while the arc writes a pattern to it.
 - `spur_stopp` on an arc that already ended answers `keine_spur`: nothing to fix.
+- **Stop a running arc before you rebuild by hand.** An arc keeps writing its own values to its paths for its whole length,
+  so a hand-made change to one of those paths (fader, send, EQ) is overwritten at the arc's next move: the rebuild and the
+  arc fight over the same controls and the ear hears neither cleanly. `spur_stopp` first, then read `lage.regler`, then put
+  the paths the arc was moving where you want them.
+
+## Automation tracks (`spur`) and ramps
+
+- **Check the anchor in the reply.** `spur` anchors at the next bar by default; `ab: "phrase"` snaps to the 8-bar phrase
+  grid, and the grid is absolute while your picture of the clock is not. In one session a `spur` meant to lift a piece the
+  human had just called boring came back anchored 25 bars out: over a minute of the state the human was tired of before the
+  first move fired. The reply carries `anker_takt`: compare it with `lage.uhr.naechster_takt` and re-anchor (`ab: "takt"`,
+  or `anker_takt` for a fixed bar) when the gap is more than a bar or two. Reach for `ab: "phrase"` when you WANT the first
+  move on the phrase grid. For a `spur` or `bogen` call, a newer version also answers how many bars away the anchor is
+  (`takte_bis_anker`) and a hint when it is far; where the field is missing, do the comparison yourself.
+  A bar number you read a few seconds ago is already stale: two `bogen` calls in one session came back `anker_vorbei`
+  (the second time a slow write lay between the read and the call). What works: `probe: true` with an `anker_takt`, then read
+  `lage.uhr.naechste_phrase_takt` fresh and pass that value in the real call, or take the phrase after it when time is short.
+  Where the version has the symbolic anchors `ab: "phrase"` and `ab: "phrase+1"`, the server resolves them when the call
+  arrives, and the text of an `anker_vorbei` refusal names them.
+- **`abbrechen` and `spur_stopp` stop the moves, not the values.** A ride cut halfway leaves its path where it stood: an
+  aborted `erz/1/filter` ride kept the drum channel's DJ filter at +0.9 and thinned the drums long after the arc was gone,
+  and a break the arc had opened (drums and bass at -60) was never closed, because the moves that would have brought them
+  back are dropped with the track. After aborting OR stopping, read `lage.regler` and set every path the arc was moving to
+  the value you want. A newer version lists the paths a stop left behind (`liegen_geblieben`, with their values).
+- **A `regler` ramp is a spur entry.** The reply carries `pfad: "spur/<n>/fader"` with `ab_beat` and `dauer_beats`, so a
+  ramp of yours shows up in `spuren` like any arc, and `abbrechen` ends it like any arc: the value stays where the abort
+  caught it (in one session an 8-bar fade to -60 read -52.9 dB when it was cut).
+- **A `spur` ends and does nothing more.** It loops only with `schleife_takte`; after the last move the piece stands still
+  again. Chain the next arc before the current one ends: the reply's `ende_beat` (or `anker_takt` plus the last `ab_takt`
+  plus `takte`) gives the bar to anchor the next one at.
+- **Parallel `regler` calls can come back `ueberlappung`.** In one session four ramps to four different stream faders sent
+  in one batch came back three times `ueberlappung`, although `spuren` listed nothing on those paths; sent one by one they
+  worked. Send ramps to several channels in sequence, or retry the refused ones. Several moves that belong together go in
+  one `regler {griffe}` call.
 
 ## Measuring
 
@@ -52,6 +90,9 @@ in the studio; add a line whenever a call surprises you.
   body, 60 to 250 Hz) and left the bass 7 dB under the kick. Balance by the reference: kick leads, bass just under it.
   The curves are `ziel_grob`. A balance that measured right in one set: kick -9.4, bass -13.7, acid -15.8, chords
   -18.5 dBFS on the tracks, master peak -7.3 dBFS, correlation 0.96.
+- **`pegel {nur_hoerbar: true}` with nothing audible says `{"kanaele": {}}`, and that reads like a dead studio.** Where the
+  answer has `still: true` and `kanaele_gesamt`, the studio runs and nothing plays. Without them, tell a quiet room from a dead
+  one with `lage` (the clock moves, `uhr.takt` advances) before you call anything broken, not with three more calls.
 - **A tone setting does not survive a change of layers.** `eq/hoch -4` on the drums cured "luft over by 5.9" in a deep
   house phase and read "präsenz under by 5.4" once 16th hats came in. Check the same value again per phase.
 - **`pegel` names one stream three ways, and `erz/<n>` is not one of them:** `strom/<n>` is the stream's own output
@@ -59,8 +100,29 @@ in the studio; add a line whenever a call surprises you.
   both after the fader. A `regler erz/5/fader` shows up on a `spur/<k>`.
 - **A silent master with a healthy group is the container strip.** The Strudel place feeds one container strip (`lage.plaetze`
   shows which: `deck/1`, `deck/2`, `pad/1`, `pad/2` are the places A to D). With that fader closed the streams measure at
-  `spur/<k>` and `grp/<k>` but `pm` and `master` stay at -200, and `master/pegel` changes nothing. Raise the container
-  fader as a ramp. Container strip faders end at 0 dB (`ausserhalb_bereich` above).
+  `spur/<k>` and `grp/<k>` but `pm` and `master` stay at -200, `master/pegel` changes nothing, `mischung` answers
+  `nichts_gehoert` ("the engine stands or the master is silent") and `spektrum` reads `{"leer": true}`. All -200 at
+  `master` and `pm` while a `grp/<k>` still has level is therefore a closed container strip, not a dead studio. Raise the
+  container fader as a ramp. Container strip faders end at 0 dB (`ausserhalb_bereich` above).
+- **When it is not clear which strip holds the Strudel module, try the four container faders.** The ones that accept open
+  silently; a place that holds a track, a machine or a project without places refuses with `kein_hoerschein`, and that
+  refusal is the tell that this strip is NOT a bare module (in one set `deck/2`, `pad/1` and `pad/2` opened, `deck/1`
+  held a groove machine and refused, and `pad/1` turned out to be the Strudel strip).
+- **A container strip can carry a large `trim` of its own, and the master pays for it.** In one session a container sat at
+  trim +15.1 dB: with the streams at ordinary faders the strip measured -2.1 dBFS and the master peaked at -1.4, and nothing
+  looked wrong on any stream. The tell is `pegel`: the container strip reads far hotter than its own group (`pad/1` -2.1
+  against `grp/3` -11.5). Read `pad/<n>/trim` in `lage.regler` before you conclude that the mix is hot, and fix it at the
+  container (`regler pad/1/fader` or `trim` down a ramp), not on the streams.
+- **The opposite also happens: a patch can be hot, so its stream fader has to sit far down.** A factory sub patch carried
+  `volume +12` dB, so `strom/2` measured above 0 dBFS and its fader had to sit 18 dB under the kick to place it. Read
+  `volume` with `klang {aktion: "zeige"}` before you blame the fader (on a Surge instance the action is `zeige`;
+  `{aktion: "params"}` is refused there as an unknown action, while on a Cypher modular instance `params` and `param` are
+  valid actions).
+- **`spektrum` can stay `{"leer": true}` although the master sounds.** In one session every `spektrum` call answered
+  `leer` for the whole run while `pegel` read the master at -5.7 dBFS. So `leer` alone is no proof of a silent master:
+  confirm the level with `pegel` (and `mischung`, which worked once the master sounded). `spektrum` reads the source
+  chosen with `regler spektrum/kanal` (0 off, 1..4 the containers, 9 the master sum): check that it is not 0 and that it
+  is the strip that carries the sound.
 - **A later `bogen` or `spur` ride on the same mixer path silently undoes an earlier channel EQ.** A ride value is an absolute
   dB: in a chained hour, arcs riding `erz/1/eq/hoch` back towards 0 dB removed a -5 dB shelf set by hand, and `mischung`
   read "luft over by 9.5". A tone fix that has to hold over a set belongs in the pattern, or is set again by a `spur`.
@@ -74,9 +136,42 @@ in the studio; add a line whenever a call surprises you.
 
 - `graphen` answers short by default (name, art, kategorie); `graphen {art: "instrument", text: "bass"}` narrows it,
   `graphen {name}` gives one graph with its knobs. A wrong name in `graph` is a refusal, not a sound.
-- The streams are 5, 6, 7, 9, 10 (4 and 8 are not used). The `graph` tool text accepts `erz/9` and `erz/10`, but its input
-  enum lists only `erz/2`, `erz/3`, `erz/5`, `erz/6`, `erz/7` among the streams: a client that checks the enum may refuse
-  the two; the page server itself takes them. They need the extra generator (`kein_erzeuger` otherwise).
+- The streams are 5, 6, 7, 9, 10 (4 and 8 are not used), so there are five free voices, not three. The `graph` tool text
+  accepts `erz/9` and `erz/10`, but its input enum lists only `erz/2`, `erz/3`, `erz/5`, `erz/6`, `erz/7` among the streams:
+  a client that checks the enum may refuse the two, one that does not check it got through (`graph {kanal: "erz/9", name:
+  "percussion-conga"}` was verified); the page server itself takes them. They need the extra generator (`kein_erzeuger`
+  otherwise). Read `studio` for an unused stream before you overwrite one that already carries a voice: moving a new part
+  onto a busy stream because it is the one you were last editing reads to the human as "you ran out of channels".
+- **A stream carries what was loaded on it, and some channels hold an EFFECT graph.** `graph {kanal: "erz/10", name:
+  "bass-rolling"}` answered `belegt`: "erz/10 carries the effect graph fx-federhall: take it off first". A pattern written
+  to a channel with an effect graph stays silent too. Read `graphen`: its `geladen` block lists which channel carries which
+  graph, and each graph's `art` says `instrument` or `effekt`. Do this before you put an instrument pattern on a channel.
+- **Two tools may name different places for one graph, and the refusal tells you which one holds it.** One session got
+  `belegt` ("erz/10 carries the effect graph fx-federhall: take it off first") while `graph_plaetze` said `graph: null` for
+  that stream and put fx-federhall on `ins/bk/5`, a project return. Before you give a channel a graph, read `graphen` (its
+  `geladen` block, with `art` instrument or effekt where the version names effect graphs) and `graph_plaetze` for that channel;
+  if they disagree, trust the place the refusal names. If freeing the channel is not a clean move, do not fight for it: put the
+  second line on a stream that already plays with `stack`, so the running part keeps its notes and gains a line an octave up.
+- **Do not read a Baukasten from the `bk/*` values.** `lage.regler` showed `erz/2/bk/1..56` with no graph on `erz/2` (the Surge
+  bass runs there) and `erz/7/bk/5+6` for a graph with four knobs: a value can outlive the graph it was set for. What sits on a
+  channel is what `graphen.geladen` and `graph_plaetze` say; a knob that the loaded graph does not have is not a graph.
+- **NEVER take a graph off an `erz/*` channel to "free it up": a channel without a graph is SILENT.** `graph {kanal, name:
+  ""}` looks like it hands the channel back to the samples, and `strudel` still answers `ok`, but the channel then has no
+  instrument at all: its strip vanishes from `pegel` (not quiet, absent) and nothing sounds. Only `erz/2` and `erz/3`
+  survive it, because the Surge BASS and MELODY instances are bound to those two streams; no other `erz` channel has a
+  fallback. To change a voice, load the new graph over the old one (`graph {kanal, name: "bass-rolling"}`). In one session
+  this cost a whole round of promised elements (counter voice, kick, bass run) that were never audible, and the human
+  noticed, not the agent. A newer version of the page server says so in the answer of the removal (`ohne_instrument`).
+- **A graph channel wants `note()`, not `s()`, and stays silent without complaining.** `s("hh*16")` on `erz/5` to `erz/10`
+  triggers nothing: `strudel` answers `ok`, `oszilloskop` reads -200 dB, the strip is missing from `pegel`. `note("...")`
+  plays it. Rule of thumb: drum samples go through `s()` on a drum stream, graphs through `note()`. When a freshly written
+  channel stays silent, that is the first suspect, before the fader and before the pattern. A newer version of the page
+  server adds a hint to `hinweise` in these cases; read the list, and do not take its absence for proof that it sounds.
+- **While a graph sits on `erz/2` or `erz/3`, `klang lade` on that instance is inaudible.** The graph owns the channel and
+  swallows the note events, while `klang` still answers `ok`, so the swap looks done and sounds unchanged. To put a
+  different Surge instrument there, take the graph off first with `graph {kanal: "erz/2", name: ""}` (this one is safe
+  on `erz/2` and `erz/3`); the channel then plays the Surge instance and the new patch is heard. Read `graph_plaetze` when
+  you cannot tell whether a channel is a graph channel: a patch change that "did nothing" is usually this, not a bad patch.
 - `graph {kanal: "erz/5", name}` works while everything else plays: the stream stays silent until its fader opens. The
   graph's own output is hot, so open the channel low and ramp: -16 dB put one 13 dB under the kick, -9 dB about 6 dB
   under.
@@ -85,19 +180,53 @@ in the studio; add a line whenever a call surprises you.
   an effect.
 - **`klang`'s group `melodie` is the instance on stream 3, not a free voice:** `klang lade` there silently replaces what
   `erz/3` plays, and only `pegel` shows it. For a second voice put a graph on `erz/5`, `erz/6` or `erz/7`. `klang lade`
-  needs the full path (`Chords/Minor 7`); `lage` shows the short name and the short name is refused.
+  needs the full path (`Chords/Minor 7`); `lage` shows the short name and the short name is refused. `klang liste` prints a
+  source column in front of the path (`factory<TAB>Plucks/Fantasy Bell`): the source is not part of the name, so copy the
+  PATH only. Passing the listed line verbatim was refused with `no sound 'factory\tPlucks/Fantasy Bell'`.
 - **Drive has to live inside the instrument graph.** An effect graph behind a stream instrument was refused by an earlier
   session (`fx-crunch` on `fx/3` and `fx/4` answered `pruefung`), and `regler erz/5/send/1` answered `kein_alias_ziel` (the
   Strudel module had no hall return yet; `proj_aendern strom_send` creates it). On a stream alias `send/1` is the hall return and `send/2` the delay return of the module, `send/3|4` are `kein_modul_send`. Look for a drive knob in
   `graphen {name}` before you promise a processed sound.
 - **Read a graph's knobs before you steer them.** `graphen {name}` answers `regler_namen` (number to name) and `knoepfe`
-  (min, max, log, vorgabe). `regler <kanal>/bk/<nr>` takes 0..1, not the named value.
+  (min, max, log, vorgabe). `regler <kanal>/bk/<nr>` takes 0..1, not the named value. A percussion graph sounds ONE pitch
+  until its "Key follow" knob is opened (`percussion-conga`: `vorgabe` 0), so a two-note figure needs `regler
+  erz/<n>/bk/<nr> 1` first (`nr` from `regler_namen`); otherwise every hit of the figure is the same tone and the layer
+  reads as monotonous.
+- **A drum or percussion graph on a free stream is a drum voice the human's DRUMS stream does not own.** Load it with
+  `graph {kanal: "erz/7", name}` (for example `metall-hihat`) and trigger it with `note(...)`: such a graph takes its MIDI
+  note, which the project's own clip shows (`proj_lage` listed `ton: 42` for the `metall-hihat` track). When the human
+  holds DRUMS (AUTO off) and you still want a hat, rim or shaker, put it on `erz/5..7` instead of touching that channel.
+- **Graph outputs differ in level, and a graph that will not come up is a level fact of that graph.** Measured in one
+  session over one running mix: `percussion-shaker` -2.9 dBFS and `percussion-conga` -7.6 on `strom/<n>`, while
+  `keys-organ` sat at -26 and `lead-mono` at -8, so a pad on `erz/5` had to sit at fader 0 to be heard under parts at -12.
+  Read `strom/<n>` before you blame the fader. Check the graph's own knobs first as well: `keys-organ` has an Attack knob
+  from 0.15 s to 2.4 s (log, in `graphen {name}`), so a short note barely opens it, and in that session it sounded as clicks
+  only (median -92 dB) until `regler erz/5/bk/1` went down to 0.05.
+- **A graph can run past 0 dBFS on its own stream while its fader hides it: fix that inside the graph.** In one session a
+  metal hi-hat graph (`demos/metall-hihat.json`) read +1.6 dBFS on `strom/7` with its fader at -26 (its track read -33): the
+  fader had made an overdriven generator quiet, not clean, and a generator clipping at its own output is distortion no mixer
+  move undoes. The graph's own tone knobs are the remedy (there: `Noise` 0.2 to 0.05 and `Color` 0.45 to 0.2 brought
+  `strom/7` to -2.2 dBFS with the character kept; these are normalized 0..1 knob positions, not display values, and `Color`'s
+  display range starts at 0.5; find the knobs in `graphen {name}`). The `drums-hihat` recipe has no such knobs (Tune, Decay,
+  High-pass, Room mix). Treat a `strom/<n>` reading at or above 0 dBFS as a knob problem, never as a reason to pull the
+  fader further down.
+- **`oszilloskop` on a stream channel reads BEFORE the fader.** The metal-hat graph read `Peak -0.2 dBFS` (and up to
+  +1.62) while almost nothing arrived behind a fader at -26 and its track read -36. A high scope reading means a hot
+  generator, not a hot mix: cross-check with `pegel`.
 - **Do not ride a new voice up over a whole arc just because it starts quiet.** A `fahrten` move on `erz/<n>/fader` keeps
   raising it bar by bar and ends far above what the ear accepted (a pad ridden from -14 to -2 dB: "comes in too hard").
   Give a pad a fixed level and put the long ride on the reverb send or a filter.
 
 ## Writing patterns
 
+- **Check a pattern without writing it.** `strudel` with `pruefen: true` (wave 26) evaluates the pattern, answers the errors, the
+  warnings and the hints, and shows the 16th-step map of the candidate against what plays; it writes nothing. Use it for a new
+  low or dense part. The old trick, a free stream without a graph as a test bench, only checks the syntax: nothing sounds there,
+  and a foreign pattern left sitting on the channel (write `silence` back) is the cost.
+- **`.clip()` is deaf on a live stream, although the line compiles without a word.** `studio.status.taub` lists `clip` once
+  `taub_muster` equals the stream's `nr`. The craft cards use `.clip(...)` because they are written for a jam track, so on a
+  stream a card's note sounds for its whole step. Short notes on a stream come from the grid: write 16ths with rests (a 16th is
+  about 120 ms at 126 BPM). A write answer that names deaf functions in a hint (wave 26) says the same.
 - **One stream holds ONE `stack`.** Writing a stream replaces every layer in it: a change meant as "the beat stays, only the
   kick changes" must repeat the other layers character for character.
 - **A new stream sounds at the fader value of the bar it arrives on, so set the fade-in up BEFORE the pattern.** The
@@ -119,8 +248,97 @@ in the studio; add a line whenever a call surprises you.
   stored `versatz` per stream; in one project's scenes a restored set carried an offset on all eight streams, and later
   scenes kept it only on the streams nobody had rewritten. Repair: write every long-cycle stream again in one go, on a
   phrase bar, without finished `.rein`/`.raus` layers; each plain write puts its offset at 0, so all line up on the absolute count.
+- **`<a b c ...>` picks ONE element per BAR, so a whole 16-step line inside `<>` plays one token per bar, mostly a rest.**
+  A melody written as `n("<~ ~ ~ 4 ~ ~ ~ ~ ...>").harm(5)` read `noten: 0` on `studio` and stayed silent: its 128 tokens
+  became 128 bars with one token each, and the cycles the counter looked at fell on rests. Wrap each bar in its own
+  brackets (`<[~ ~ ~ 4 ~ ~ ~ ~ ~ ~ 2 ~ ~ ~ ~ ~] [0 ~ ...] ...>`), the way the drum and bass blocks of the genre cards do. The
+  same trap in `note("<~ ~ c4 ~ ~ g4 ...>")`: a conga played one hit every few bars instead of a light figure. A flat string
+  with no `<>` is the 8-bar sequence you wrote.
+- **AUTO off blocks the channel fader too, not only the pattern.** `regler erz/1/fader` on a stream the human holds came
+  back `auto_aus`, so the stream fader of a held channel is not yours either. Build a break or a drop from your own streams
+  (the free instrument voices `erz/5..7` and your own patterns), or let the human move the held channel. The AUTO switch is
+  human-only: `lage.studio.stroeme[].autonom` shows whose a stream is (`false` with `von: <name>` means held); ask the human
+  to flip it on the page, and afterwards the stream reads `autonom: true, von: cypher` and the fader is yours too.
 - **A name is lowercase only** (`^[a-z0-9_-]{1,32}$`) for `szene`, `aufbau`, `spur`, `bogen` and `rec`: `melodie-AB` is refused
   at the argument, use `melodie-ab`.
+
+## Tracks, ids and sends
+
+- **A stream track has three names, and `proj_aendern` wants the one a mixer call never shows.** `regler` writes to
+  `spur/20/fader`, `pegel` shows `spur/20`, the `strudel` reply answers `strom_spur: "s65"`, and `proj_aendern` takes that
+  `s`-id (`send_setzen`, `strom_send`, `spur_aendern`). The `s`-id is NOT the `nr`. `proj_routing` is the one read that
+  shows both (`{art: "spur", id: "s65", nr: 20, name: "STR 1"}`) together with every group, every return and their sends:
+  read it once before the first `proj_aendern` command of a session instead of guessing from the mixer path.
+- **Per-voice sends are how a dub throw is made; look for them before you reach for the global Colour FX.** `proj_routing`
+  lists the returns and which track already sends to one (`sends: [{return_id: "r5", db: -16}]`). `regler
+  erz/<n>/send/1|2` then ramps that send like any mixer path, so an echo throw on ONE voice is a single call. A send that is
+  missing goes in with `proj_aendern {befehl: "send_setzen", strang_id, return_id, db}`, or with `strom_send {spur_id,
+  ziel: hall|delay, db}`, which creates the module's return on first use. Prefer this to `color/art 2` (DUB ECHO), which
+  smears every channel at once. Measured in one session: opening the skank's delay send from -16 to -6 dB raised the delay
+  return's median from -31.9 to -21.3 dB and moved the master from about -12 to -11.3 in the same bars, so the throw is real
+  and visible in `pegel`.
+
+## Things that crackle
+
+- **A project change that adds an insert reloads the playback.** `proj_aendern` with `insert_setzen {art: "bk", graph:
+  "fx-..."}` answered `kern: {regler: "ok", wiedergabe: {nr, quittung: {status: 3}}}`: the core reloaded the playback, and
+  while the piece plays that is one audible crackle (the ear reports it, `pegel` afterwards shows nothing wrong). Make a
+  structure change (an insert, a routing change, a new return) at a phrase boundary and say so beforehand, or while nothing
+  sounds. It is not a transition tool.
+- **`rec` starts a recording inside the core** and writes it to the loop library: `rec {beats: 8, name}` appeared in
+  `loops` a few seconds later with `quelle: "mitschnitt"`. It answers at once (`status 1`), so the take is not in the
+  library the moment the call returns.
+
+## The bass and its sub
+
+- **Transposing a bass line is a change of the low end.** The bass patch (`Sub 2`) sounds roughly an octave below the
+  written note, so a line at `G1:minor` puts its sub near 24 Hz (felt, hardly heard) while the same line at `C2:minor` puts
+  it near 32 Hz, where it booms. The ear reported "something booms in the bass" right after such a transposition; writing
+  the line back to `G1:minor` dropped the sub band from +11.5 to +2 dB over the dub target (`mischung {ziel: "dub"}`, one
+  session). Check `baender.sub` after a transposition, or cut `erz/2/eq/tief`. When the harmony moves under a bass, a
+  pedal point avoids the transposition altogether (`djk-craft`, `references/bass.md`).
+
+## Stopping
+
+- **`stille` saves a scene by itself.** Its answer carries `szene_vorher: {name: "_vor_stille"}`, so the state before the
+  stop comes back with `szene laden {name: "_vor_stille"}`; no separate save is needed before a stop. `stille` together with
+  `abbrechen` is the whole stop: the first silences the streams (the tails ring for about 10 s), the second ends every
+  running ramp and arc of yours. Verify with `pegel` about 12 s later, not with `studio` alone: `studio` already shows
+  `silence` while the tails still sound.
+
+## Reading what the studio holds
+
+The studio is bigger than the one stream you are writing to. Before you conclude that a channel, a voice or a place is
+missing, read it: `lage` (clock, places, mixer), `studio` (the Strudel streams), `graphen` (its `geladen` block names the
+graph on each channel), `graph_plaetze` (every place a graph can sit and the knobs of whatever is loaded there: the pult
+places, the stream places, the returns and the project tracks), `bestand_karte`, `seq stand {platz}`, `loopdeck stand` and
+`geraete_lage`.
+
+- **Eight streams hold patterns: 1, 2, 3, 5, 6, 7, 9, 10.** All eight can be full at once; there is no ninth. Four places
+  (the containers A to D, `deck/1|2` and `pad/1|2`) have one strip each, and everything the Strudel module plays goes
+  through the strip of its place.
+- **A SEQ deck is a second sequencer with its own instruments.** `seq stand {platz}` shows its patterns (one session had
+  11 in place 2, each an instrument track with note lanes, value lanes and knob curves). They sound on the strip of the
+  place. In that session a pattern written by text through `seq` came up muted and the human had to bring it in; read the
+  mute state in `seq stand` before you count on it.
+- **The loop decks hold loops** (`loopdeck stand`: name, beats and bpm of every cell); they sound on the strip of their
+  place.
+- **"No channel left" almost never means a new stream.** The ways out, in order: (1) merge two things into one stream (a
+  `stack`, or the octave doubling written into the pattern itself); (2) use the SEQ deck or the loop decks; (3) read
+  `graph_plaetze` before you decide anything.
+- **The harmony lane is a live modulator, and it checks for free.** `harmonie {folge: "Gm | Cm"}` sets one chord per bar,
+  derives the key and answers `jetzt.akkord` and `naechster_wechsel_takt`. A stream written as degrees follows it:
+  `n("~ ~ [0,1,2] ~ ~ ~ [0,1,2] ~").akkordton(4)` is the current chord's three tones, `.harm(n)` takes degrees of the lane
+  key. With the skank and the organ bubble written that way, changing the lane from `Gm | Cm` to `Gm | Cm | Eb | F` moved
+  both parts within a bar. That is the cheapest way to modulate a piece: one call and the whole band follows, and every
+  part that must NOT follow (a bass pedal) is written out in notes. `studio.status.harmonie` reports per stream `{noten,
+  fremd, fremd_toene}`, how many written notes lie outside the lane, so it is also a harmonic check (a stream that follows
+  the lane reads `fremd: 0`). `clip` stays valid in those patterns.
+- **A Surge patch's filter is where a dull sound lives, and `fahre` is the lever for slow change.** `klang {gruppe,
+  aktion: "zeige", filter: "cutoff"}` on the melody instance read `a_filter1_cutoff = -37.8` (far closed) with `a_ws_drive
+  0`, which is why the skank sounded soft and covered. `klang {aktion: "fahre", parameter: "a_filter1_cutoff", ziel,
+  sekunden, von}` moves it steplessly over seconds: for an instrument that has played a long time this is a slow morph of the
+  running sound, where a `lade` resets the patch volume and clicks. Read the patch before you conclude that a part is weak.
 
 ## Drum kits
 

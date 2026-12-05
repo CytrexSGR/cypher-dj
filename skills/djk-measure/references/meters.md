@@ -11,6 +11,8 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
   `pad/1..2`, `deck/1..2` (the container strips), `ret/<k>`, `pm` (production master), `master`, `cue`.
 - **Answer:** `kanaele{<name>: {n, max_db, median_db}}`; `-200` = silence; `nur_hoerbar: true` drops channels at or
   below -90 dB.
+  With `nur_hoerbar` and nothing audible the answer is `{"kanaele": {}}`; where it has `still: true` and `kanaele_gesamt`, the
+  studio runs and nothing plays, and the `text` says so (a different text when the level route has no data at all).
 - **Cost:** now.
 - **Use for:** clipping, the master peak against the set limiter ceiling (default -1 dBTP; nothing here enforces a master level), the kick leading, whether a channel plays.
 - **Limits:** peak, not loudness. Behind a closed fader it reads -200 whatever the source plays.
@@ -93,7 +95,9 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
 - **Answer:** `stroeme{<name>: {urteil, takte[{takt, urteil, scharf_db, einsaetze, rms_db}]}}`, `tonart?`, `tonklang?`,
   `grenzen`. A bar line says `silent`, `sharp` (2-6 kHz against the 90 Hz-2 kHz body over the genre target by 4 dB or more
   as the bar mean, or 9 dB or more in its loudest 100 ms), `busy` (17 onsets or more per bar on a tonal stream) or `ok`, and
-  always the onsets. The onset detector pauses 100 ms, so about 18 per bar at 128 bpm is its ceiling.
+  always the onsets. The onset detector keeps a 50 ms dead time, so about 37 per bar at 128 bpm is its ceiling (the old 100 ms pause capped it near 18, so `busy` is now reachable at fast tempos).
+- **`strom` takes channel names, not numbers.** `strom: ["erz/1", "erz/2"]` works; `strom: [1, 2, 3]` was refused in one
+  session. Names as `oszilloskop` takes them.
 - **Roles:** master, deck, pad and cue are judged against the genre target as sums (density only said). A stream whose
   pattern text holds no pitch (hats, claps, one-shots) is named percussion and not judged; a tonal stream is judged on its own.
 - **`tonklang`:** the PLANNED notes of the streams (note names in the pattern text of `erz/1..3`, `5..7`, `9`): this is what

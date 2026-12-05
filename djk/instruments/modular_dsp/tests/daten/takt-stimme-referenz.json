@@ -354,7 +354,7 @@
     {"id": "gain_a", "art": "mul"},
     {"id": "lfo_vol_h", "art": "mul", "b": 0.5},
     {"id": "lfo_vol_g", "art": "add", "a": 1.0},
-    {"id": "gain_l", "art": "mul", "b": 0.8},
+    {"id": "gain_l", "art": "mul", "b": 0.56486},
     {"id": "gain", "art": "mul"},
     {"id": "out", "art": "mul"},
     {"id": "pan_sum", "art": "add"},

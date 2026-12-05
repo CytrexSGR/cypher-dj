@@ -50,7 +50,7 @@ def vorgabe(kid):
 
 
 # output volume per preset (knob `vol`), set from the preview renders so that the role levels of round 1 hold (examples/hydra_messung.rs)
-VOL = {"E-Piano": 0.481, "Glass Bell": 0.459, "FM Bass Round": 0.497, "FM Bass Growl": 0.292, "Metal Hit": 0.442, "Soft Pluck": 0.551, "Brass Stab": 0.256, "Glass Pad": 0.333, "Drawbar Organ": 0.442, "Sub FM Techno": 0.62, "Acid FM Lead": 0.493, "Noise Perc": 0.478, "Evolving Pad": 0.537, "Glass Pluck": 0.471, "Index Stab": 0.349, "Metal Texture": 0.267}
+VOL = {"E-Piano": 0.3607, "Glass Bell": 0.4283, "FM Bass Round": 0.336, "FM Bass Growl": 0.219, "Metal Hit": 0.4221, "Soft Pluck": 0.3946, "Brass Stab": 0.3298, "Glass Pad": 0.3609, "Drawbar Organ": 0.4736, "Sub FM Techno": 0.7284, "Acid FM Lead": 0.5468, "Noise Perc": 1.0, "Evolving Pad": 0.6166, "Glass Pluck": 0.4055, "Index Stab": 0.2772, "Metal Texture": 0.3771}
 
 # name, overrides by knob id, (art, unterart, charakter, genre, einsatz, energie), text
 # Round 2: every preset gets the stereo stage (width, chorus; the bass stays mono below 150 Hz by the graph) and motion (vsens: velocity to

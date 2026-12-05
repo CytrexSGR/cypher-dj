@@ -132,9 +132,23 @@ P = [
      "An unsettled drone: warped hollow spectra, a Lorenz wander and a frequency shifter that turns the harmonics inharmonic."),
 ]
 
+# Volume (dB) per preset after the loudness rule (docs/presets/LAUTHEIT.md): the value of `lautheit_tabelle --presets --trim`, rounded down to
+# 0.1 dB, on top of the graph's fixed output trim. It replaces the Volume of the table P (the committed presets carried hand-lowered values).
+VOLUME_LAUTHEIT = {
+ "synth-greif": {
+  "Bell Keys": -0.8, "Chaos Drift Pad": -2.9, "Glass Lead": -1.1, "Octave Choir": -3.4, "Phase Growl": -7.3, "Pluck Stab": -2.5, "Shift Drone": 2.1,
+  "Slow Scan Pad": 0.0, "Sub Anchor": -9.5, "Sync Edge": -5.0, "Sync Stab Bass": -7.3, "Vowel Lead": -4.9,
+ },
+ "synth-greif2": {
+  "Bell Keys": 0.8, "Chaos Drift Pad": -1.1, "Glass Lead": 0.0, "Octave Choir": 0.1, "Phase Growl": -5.7, "Pluck Stab": -0.5, "Shift Drone": 5.1,
+  "Slow Scan Pad": 0.4, "Sub Anchor": -8.8, "Sync Edge": -4.3, "Sync Stab Bass": -6.1, "Vowel Lead": -4.9,
+ },
+}
+
 ZIEL.mkdir(parents=True, exist_ok=True)
 for name, ue, (art, unter, char, genre, eins, en), text in P:
     assert set(ue) <= set(NAMEN), set(ue) - set(NAMEN)
+    ue = {**ue, "Volume": VOLUME_LAUTHEIT[GRAPH][name]}
     slug = f"{GRAPH}-" + name.lower().replace(" ", "-")
     werte = {f"knob{k[0]}": round(norm(k[2], ue[k[2]]) if k[2] in ue else vorgabe(k[2]), 5) for k in K}
     # on Greif 2 the display name gets " II" so the sound list does not show every Greif sound twice; slug, id and values stay

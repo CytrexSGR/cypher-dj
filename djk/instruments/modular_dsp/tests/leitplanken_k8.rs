@@ -42,6 +42,16 @@ fn knob_names_follow_the_convention() {
     assert_eq!(namen(PAD_DYN), [&kopf[..], &["Echo mix", "Echo time", "Hall mix"]].concat());
 }
 
+/// The pad variants carry their own output trim (loudness plan: each variant is trimmed to the target on its own), so a bit
+/// comparison between two variants runs on graphs with `pegel_aus_*` put back to 1.0 (x * 1.0 is x): the state these pins were taken at.
+fn ohne_pegel(g: &str) -> String {
+    let mut j: serde_json::Value = serde_json::from_str(g).unwrap();
+    for k in j["knoten"].as_array_mut().unwrap() {
+        if k["id"].as_str().is_some_and(|i| i.starts_with("pegel_aus_")) { k["b"] = serde_json::json!(1.0); }
+    }
+    j.to_string()
+}
+
 /// The graph with the regler node `id` replaced by a constant range (min = max = `wert`), i.e. what the node sat at before the knob existed.
 fn mit_konstante(g: &str, id: &str, wert: f64) -> String {
     let mut j: serde_json::Value = serde_json::from_str(g).unwrap();
@@ -79,10 +89,11 @@ fn echo_mix_knob_acts_and_zero_is_the_dry_pad() {
     }
     // negative control and equality: with the echo mix at 0 the echo variant is bit-equal to the hall variant at the same
     // positions (hall variant knob 6 = Hall mix 0.5 -> 0.25, knobs 7 and 8 = Sub and Chorus at their baked 0.5 positions)
-    let (hall, echo) = (akkord(PAD_HALL, &[], 36_000, 12_000), akkord(PAD_ECHO, &[(6, 0.0)], 36_000, 12_000));
+    let (pad_hall, pad_echo) = (ohne_pegel(PAD_HALL), ohne_pegel(PAD_ECHO));
+    let (hall, echo) = (akkord(&pad_hall, &[], 36_000, 12_000), akkord(&pad_echo, &[(6, 0.0)], 36_000, 12_000));
     assert_eq!(erste_abweichung(&hall, &echo), usize::MAX, "echo mix 0 must be the hall variant");
     // and at the default position the echo is there (not accidentally off)
-    assert!(abweichung_nach(&hall, &akkord(PAD_ECHO, &[], 36_000, 12_000), 18_000) > 0.01);
+    assert!(abweichung_nach(&hall, &akkord(&pad_echo, &[], 36_000, 12_000), 18_000) > 0.01);
 }
 
 #[test]

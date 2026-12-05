@@ -151,7 +151,7 @@
     {"id": "vel_k", "art": "mul"},
     {"id": "vel_g", "art": "add", "a": 1.0},
     {"id": "amp_v", "art": "mul"},
-    {"id": "amp_g", "art": "mul", "b": 1.5},
+    {"id": "amp_g", "art": "mul", "b": 0.992},
     {"id": "amp", "art": "mul"},
     {"id": "dcb", "art": "svf", "pole": 2, "cutoff": 12, "reso": 0},
     {"id": "lo1", "art": "svf", "pole": 2, "cutoff": 180, "reso": 0},
@@ -169,7 +169,14 @@
     {"id": "out_l", "art": "add"},
     {"id": "sw_neg", "art": "mul", "b": -1.0},
     {"id": "out_r", "art": "add"},
-    {"id": "lfo2", "art": "lfo", "rate": 0.17}
+    {"id": "lfo2", "art": "lfo", "rate": 0.17},
+    {"id": "mr_sel", "art": "mul", "b": 1000.0},
+    {"id": "mr_null", "art": "konst", "wert": 0.0},
+    {"id": "mr_lfo", "art": "lfo", "form": 0, "rate": 5.5},
+    {"id": "mr_tief", "art": "mul", "b": 35.0},
+    {"id": "mr_vib", "art": "mul"},
+    {"id": "mr_w", "art": "wahl", "n": 2, "blende": 0},
+    {"id": "mr_in", "art": "add"}
   ],
   "kanten": [
     {"von": "note.gate", "nach": "menv.gate"},
@@ -180,7 +187,7 @@
     {"von": "note.hz", "nach": "vib.hz"},
     {"von": "lfo.aus", "nach": "vib_ct.a"},
     {"von": "l_pit.aus", "nach": "vib_ct.b"},
-    {"von": "vib_ct.aus", "nach": "vib.cent"},
+    {"von": "mr_in.aus", "nach": "vib.cent"},
     {"von": "vib.aus", "nach": "fm.hz"},
     {"von": "note.gate", "nach": "fm.gate"},
     {"von": "note.trig", "nach": "fm.trig"},
@@ -289,7 +296,16 @@
     {"von": "lo.tp", "nach": "out_r.a"},
     {"von": "mid.aus", "nach": "out_r.b"},
     {"von": "sw_neg.aus", "nach": "out_r.c"},
-    {"von": "out_r.aus", "nach": "aus.r"}
+    {"von": "out_r.aus", "nach": "aus.r"},
+    {"von": "note.mod", "nach": "mr_sel.a"},
+    {"von": "note.mod", "nach": "mr_tief.a"},
+    {"von": "mr_lfo.aus", "nach": "mr_vib.a"},
+    {"von": "mr_tief.aus", "nach": "mr_vib.b"},
+    {"von": "mr_null.aus", "nach": "mr_w.e1"},
+    {"von": "mr_vib.aus", "nach": "mr_w.e2"},
+    {"von": "mr_sel.aus", "nach": "mr_w.wahl"},
+    {"von": "vib_ct.aus", "nach": "mr_in.a"},
+    {"von": "mr_w.aus", "nach": "mr_in.b"}
   ],
   "modulation": [
     {"quelle": "note.velocity", "ziel": "fm.index", "tiefe": 0.4, "via": "regler:k5", "via_tiefe": 1, "glatt": 5},

@@ -1,5 +1,6 @@
 // Task 7.2: pure functions of the `mischung` hand tool (mix check over N bars): averaging, genre target, chroma, key match, verdict.
 import { TERZ_HZ, ZWOELFTEL_HZ, terzVon, DB_BODEN } from '../ui/project/sound_contract.ts';
+import { rasterStrom, type RasterErgebnis, type RasterStrom } from './mischung_grid.ts';
 
 export interface Ziele { v: number; grob: boolean; quelle: string; anker_hz: number[]; ziele: Record<string, number[]> }
 export const REGIONEN = ['sub', 'bass', 'mitte', 'praesenz', 'luft'] as const;
@@ -9,7 +10,7 @@ export const KLASSEN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A
 // Sharpness: energy in 2..6 kHz against the genre target. The thresholds are rough like the targets themselves.
 export const SCHARF_DB = 4;            // sustained: presence this far over the target (mean of a bar, or the level-matched presence region of the master)
 export const SCHARF_SPITZE_DB = 9;     // a short peak: the loudest 100 ms of a bar this far over the target
-export const BUSY_EINSAETZE = 17;      // onsets per bar from which a tonal stream is called busy: more than a 16th grid (the detector pauses 100 ms, about 18 per bar at 128 bpm is its ceiling)
+export const BUSY_EINSAETZE = 17;      // onsets per bar from which a tonal stream is called busy: more than a 16th grid (the onset detector follows the level since W27 and dates 16ths up to 200 bpm, so 17 or more per bar is denser than 16th notes)
 const STILL_RMS_DB = -80;              // below this a bar is silent
 
 const gueltig = (d: number): boolean => Number.isFinite(d) && d > -120;
@@ -139,7 +140,22 @@ export function urteil(e: UrteilEin): string {
 }
 
 // ---- Per bar and per stream (ring measurement, GET /ohr/takte) ----
-export interface TaktEin { takt: number; n: number; spitze_db: number; rms_db: number; baender_db: number[]; einsaetze: number; praesenz_rel_db: number; praesenz_rel_spitze_db: number }
+// W25 F4: the `strom` argument. A number N (or a digit string) means the stream channel erz/N, a name stays as it is. Returns the channel names, or a refusal
+// text that names the wrong entry and lists the valid channels. 1..8 different channels.
+export function stromKanaele(roh: unknown, gueltig: readonly string[]): { namen: string[] } | { fehler: string } {
+  const liste = `${gueltig.join(', ')}; a number N means erz/N`;
+  if (!Array.isArray(roh) || roh.length < 1 || roh.length > 8) return { fehler: `strom: 1..8 different channels out of ${liste}` };
+  const namen: string[] = [];
+  for (const x of roh) {
+    const name = typeof x === 'number' && Number.isInteger(x) ? `erz/${x}` : typeof x === 'string' && /^\d{1,3}$/.test(x) ? `erz/${Number(x)}` : typeof x === 'string' ? x : null;
+    if (name === null || !gueltig.includes(name)) return { fehler: `strom: "${String(x)}"${typeof x !== 'string' || name !== x ? ` (${name ?? 'not a channel'})` : ''} is not a channel; valid: ${liste}` };
+    if (namen.includes(name)) return { fehler: `strom: ${name} twice; give every channel once` };
+    namen.push(name);
+  }
+  return { namen };
+}
+
+export interface TaktEin { takt: number; n: number; spitze_db: number; rms_db: number; baender_db: number[]; einsaetze: number; einsatz_ms?: number[]; praesenz_rel_db: number; praesenz_rel_spitze_db: number }
 
 // The genre target as the ring sees it: 2-6 kHz power against 90 Hz-2 kHz power, in dB (sums of the third-octave targets inside each range).
 export function praesenzZiel(anker_hz: readonly number[], werte: readonly number[]): number {
@@ -157,9 +173,10 @@ const rund = (x: number): number => Math.round(x * 10) / 10;
 export type Rolle = 'ton' | 'schlag' | 'summe';
 
 // One line per bar: silent, sharp (sustained or a short peak, with the numbers), busy (tonal streams only), or ok; the onsets are always said.
-export function urteilTakt(t: TaktEin, ziel_db: number, rolle: Rolle = 'ton'): { urteil: string; scharf: boolean } {
+export function urteilTakt(t: TaktEin, ziel_db: number, rolle: Rolle = 'ton', raster: RasterErgebnis | null = null): { urteil: string; scharf: boolean } {
   if (!(t.rms_db > STILL_RMS_DB)) return { urteil: `bar ${t.takt}: silent`, scharf: false };
-  if (rolle === 'schlag') return { urteil: `bar ${t.takt}: percussion (sharpness not judged), ${t.einsaetze} onsets`, scharf: false };
+  const neben = raster !== null && !raster.auf_dem_raster ? `, ${raster.urteil}` : '';   // W25 F5: said only when the bar is off the grid
+  if (rolle === 'schlag') return { urteil: `bar ${t.takt}: percussion (sharpness not judged), ${t.einsaetze} onsets${neben}`, scharf: false };
   const mittel = t.praesenz_rel_db - ziel_db, spitze = t.praesenz_rel_spitze_db - ziel_db;
   const teile: string[] = [];
   let scharf = false;
@@ -167,20 +184,36 @@ export function urteilTakt(t: TaktEin, ziel_db: number, rolle: Rolle = 'ton'): {
   else if (spitze >= SCHARF_SPITZE_DB) { scharf = true; teile.push(`sharp peaks (presence +${eine(spitze)} dB over target in the loudest 100 ms)`); }
   const busy = rolle === 'ton' && t.einsaetze >= BUSY_EINSAETZE;
   teile.push(busy ? `busy (${t.einsaetze} onsets)` : `${t.einsaetze} onsets`);
-  if (!scharf && !busy) teile.unshift('ok');
+  if (neben !== '') teile.push(neben.slice(2));
+  if (!scharf && !busy && neben === '') teile.unshift('ok');
   return { urteil: `bar ${t.takt}: ${teile.join(', ')}`, scharf };
 }
 
-export function urteilStrom(takte: readonly TaktEin[], ziel_db: number, rolle: Rolle = 'ton'): { urteil: string; takte: { takt: number; urteil: string; scharf_db: number; einsaetze: number; rms_db: number }[] } {
+export interface RasterAus { art: string; anteil_auf_raster: number; median_ms: number; einsaetze: number; swing_ms?: number; urteil: string }
+// `grid` (W25 F5, optional): the bar length for streams whose bars carry no length of their own, and the meter; with it every bar and the stream get a grid verdict.
+export function urteilStrom(takte: readonly TaktEin[], ziel_db: number, rolle: Rolle = 'ton', grid?: { pro_takt: number; takt_ms: number | null }): {
+  urteil: string; raster?: RasterAus; takte: { takt: number; urteil: string; scharf_db: number; einsaetze: number; rms_db: number }[];
+} {
   if (takte.length === 0) return { urteil: 'no whole bar in the ring', takte: [] };
-  const zeilen = takte.map((t) => ({ t, u: urteilTakt(t, ziel_db, rolle) }));
+  const rs: RasterStrom | null = grid && rolle !== 'summe' ? rasterStrom(takte, grid.pro_takt, grid.takt_ms) : null;
+  const zeilen = takte.map((t, i) => ({ t, u: urteilTakt(t, ziel_db, rolle, rs?.takte[i] ?? null) }));
   const scharfe = zeilen.filter((z) => z.u.scharf);
   let urteil = rolle === 'schlag' ? 'percussion: sharpness and density not judged' : 'ok';
   if (scharfe.length > 0) {
     const schlimmste = scharfe.reduce((a, b) => (b.t.praesenz_rel_db > a.t.praesenz_rel_db ? b : a));
     urteil = `sharp in ${scharfe.length} of ${takte.length} bars (worst bar ${schlimmste.t.takt}, +${eine(schlimmste.t.praesenz_rel_db - ziel_db)} dB)`;
   }
-  return { urteil, takte: zeilen.map(({ t, u }) => ({ takt: t.takt, urteil: u.urteil, scharf_db: rund(t.praesenz_rel_db - ziel_db), einsaetze: t.einsaetze, rms_db: t.rms_db })) };
+  let raster: RasterAus | undefined;
+  if (rs?.gesamt) {
+    const g = rs.gesamt;
+    raster = { art: g.art, anteil_auf_raster: g.anteil_auf_raster, median_ms: g.median_ms, einsaetze: g.einsaetze, ...(g.swing_ms !== undefined ? { swing_ms: g.swing_ms } : {}), urteil: g.urteil };
+    const neben = rs.takte.filter((r) => r !== null && !r.auf_dem_raster).length;
+    if (neben > 0 || !g.auf_dem_raster) {
+      const text = neben > 0 ? `off the grid in ${neben} of ${takte.length} bars` : 'off the grid over the bars looked at';
+      urteil = urteil === 'ok' ? text : `${urteil}; ${text}`;
+    }
+  }
+  return { urteil, ...(raster ? { raster } : {}), takte: zeilen.map(({ t, u }) => ({ takt: t.takt, urteil: u.urteil, scharf_db: rund(t.praesenz_rel_db - ziel_db), einsaetze: t.einsaetze, rms_db: t.rms_db })) };
 }
 
 // ---- Low end of two streams side by side (the six band ring values of /ohr/takte) ----

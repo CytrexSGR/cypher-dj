@@ -18,6 +18,8 @@ import math
 import pathlib
 import sys
 
+import ausbau as A
+
 NAME = "synth-sylphe"
 TITEL = "Sylphe"
 STIMMEN = 8
@@ -77,7 +79,9 @@ K = [(i + 1, *k) for i, k in enumerate(K_ROHE)]       # (nr, id, name, min, max,
 KK = {k[1]: k for k in K}
 assert len(K) <= 64 and len(KK) == len(K), len(K)
 
-OUT_GAIN = 10.0          # fixed gain of the voice sum (grain gain is normalised to one grain stream, so the sum is quiet)
+# fixed gain of the voice sum (grain gain is normalised to one grain stream, so the sum is quiet). Was 10.0; the loudness rule
+# (lautheit.json) puts the eight-note chord at velocity 127 at -3 dBFS. Found by steps, because the output limiter caps the peak at -1.5.
+OUT_GAIN = 6.85
 # Level trim per source (file, vowels, noise), measured 2026-12-04: at the same settings the vowel table was +19.9 dB and the noise +8.0 dB
 # above the file (momentary LUFS, one note), so the source switch jumped. The trim sits in the amp gain, before the output limiter.
 SRC_TRIM = (1.0, 0.083, 0.4)
@@ -200,6 +204,8 @@ def graph():
     e(add("out_r", mid, mul("sw_neg", "sw.hp", -1.0)), "lim.r")
     n("aus", "ausgang")
     e("lim.l", "aus.l"); e("lim.r", "aus.r")
+    # mod wheel: vibrato on the cent port of vib_n (0 at rest, +-35 cents at 5.5 Hz at full wheel; spec 2026-12-04-mod-wheel-vibrato)
+    A.modrad({'knoten': knoten, 'kanten': kanten}, "vib_n.cent", "cent")
     return {"format": "baukasten/2", "name": NAME, "stimmen": STIMMEN, "regler_namen": {str(x[0]): x[2] for x in K}, "knoten": knoten, "kanten": kanten}
 
 

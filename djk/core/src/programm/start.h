@@ -18,6 +18,8 @@ cdj_ring_kopf* oeffne_ring(const char* inst);
 
 // Legt den Hüllkurven-Ring an (§6.2) oder öffnet einen vorhandenen gültigen; nullptr mit Meldung sonst.
 cdj_huellen_kopf* oeffne_huellen(const char* inst);
+// The same for a ring file at `pfad` (oeffne_huellen names the file of the instance); a file of the size from before the extension block is grown.
+cdj_huellen_kopf* oeffne_huellen_pfad(const char* pfad);
 
 // Scheibe 31: Seitenfehler eines Fadens dieses Prozesses (Felder 10 und 12 von /proc/self/task/<tid>/stat).
 bool seitenfehler(int tid, long long& minflt, long long& majflt);

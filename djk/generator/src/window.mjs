@@ -2,18 +2,10 @@
 // 1 Zyklus = 1 Takt = proTakt Beats (4 ohne Angabe, wie proben/06-erzeuger-muster/uhr/sender.mjs; Plan studio-taktart: n/4 -> n).
 import { noteFuer } from './kit.mjs';
 import { SCOPE } from './strudel.mjs';
+import { PARAMETER, PARAMETER_KIT, BEKANNT_MIDI, BEKANNT_KIT } from './fields_bekannt.mjs';
 import { ERZ_PARAMETER } from '../../contract/osc_addresses.ts';
 
-// Scheibe 3 (§4.8 Parameter-Schwanz): Strudel-Felder, die als Paar (nr, wert) an /erz/ev gehen, mit ihrer Vorgabe.
-// Ein neuer Parameter ist hier eine Zeile und im Kern ein case; der Vertrag bekommt nur einen Code.
-const PARAMETER = [['begin', 0], ['end', 1]];
-// P3-kit T3: on a kit target (not kit.midi) the sound's own settings come along; the event value combines with the sound's static one
-// (speed multiplies, attack/release/cut override). Vorgabe null = every finite value is sent (an explicit cut(0) must undo a static choke).
-const PARAMETER_KIT = [['speed', 1], ['cut', null], ['attack', null], ['release', null]];
-// Strudel-Felder, die der Erzeuger heute versteht (Rest wird gemeldet, nicht still verschluckt)
-const BEKANNT_MIDI = new Set(['s', 'n', 'gain', 'velocity', 'note', 'freq', ...PARAMETER.map(([k]) => k)]);
-const BEKANNT_KIT = new Set([...BEKANNT_MIDI, ...PARAMETER_KIT.map(([k]) => k), 'clip', 'legato']);
-
+// The Strudel fields the generator carries (and the rule that names the others deaf) live in fields_bekannt.mjs: the page server reads that file too.
 // Bundle-Rechnung in Bytes (§2: höchstens 1 400): Kopf 16, /erz/fenster 4 + 68, /erz/ev 4 + 56 + 10 je Paar
 // (Typen-Zeichenkette auf 4 Bytes gerundet). Ein /erz/ev ohne Schwanz: 60 Bytes.
 export const BUNDLE_MAX = 1400;
@@ -87,6 +79,10 @@ export function ereignisse(plan, kit, a, b, proTakt = 4) {
           param.push([ERZ_PARAMETER.halten, 1]);
           if (Number.isFinite(klipp) && (v.clip != null || v.legato != null)) dauer *= klipp;
         }
+      } else {
+        // wave 26 V5: clip and legato set the length of the note on an instrument stream too (the core ends the note at beat + dauer); 0, negative or no number: as before
+        const klipp = Number(v?.clip ?? v?.legato);
+        if (Number.isFinite(klipp) && klipp > 0) dauer *= klipp;
       }
       if (v && typeof v === 'object') for (const f of Object.keys(v)) if (!bekannt.has(f) && !f.startsWith('_')) felder.add(f);  // _slices u. a.: Strudel-intern
       evs.push({ beat, note, dauer,

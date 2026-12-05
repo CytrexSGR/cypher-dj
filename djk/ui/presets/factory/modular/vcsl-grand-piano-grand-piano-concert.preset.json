@@ -26,12 +26,12 @@
    "breakdown"
   ],
   "energie": 2,
-  "text": "Concert grand from CC0 recordings: thirteen zones, natural release, full tone; for slow chords and breakdowns."
+  "text": "Concert grand from CC0 recordings: thirteen notes in two velocity layers, natural release, full tone; for slow chords and breakdowns."
  },
  "tags": [
   "vcsl-grand-piano"
  ],
- "notiz": "VCSL (CC0) Steinway B sustains, close microphone, velocity layer 3: JHPiano_Sus_Close_<note>_vl3_rr1.wav for C2 E2 G#2 C3 E3 G#3 C4 E4 G#4 C5 E5 G#5 C6; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
+ "notiz": "VCSL (CC0) Steinway B sustains, close microphone, velocity layers 2 and 4 (split at 64): JHPiano_Sus_Close_<note>_<vl2|vl4>_rr1.wav for C2 E2 G#2 C3 E3 G#3 C4 E4 G#4 C5 E5 G#5 C6; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
  "angelegt": "2026-11-30T00:00:00.000Z",
  "geaendert": "2026-11-30T00:00:00.000Z"
 }

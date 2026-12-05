@@ -46,6 +46,7 @@ import { SurgeSpiegel } from './surge.ts';
 import type { TempoQuelle } from '../../project/warp.ts';
 import { TransientenLager } from '../../project/transients.ts';
 import type { VersionEintrag } from '../../project/versionen.ts';
+import { type Vergleich, vergleicheVersionen } from '../../project/versionen_comparison.ts';
 import { type Wiedergabe, WiedergabeZaehler, containerQuellen, schreibeWiedergabe } from '../../project/playback.ts';
 import { analyseVorgabe } from '../../paths.ts';
 import { arrOrdner, zaehlerDateiVorgabe } from './config.ts';
@@ -432,6 +433,12 @@ export class ProjSitzung {
   oeffnen(slug: unknown, quelle: Quelle, bestaetigt = false): Promise<Antwort> { return oeffnen.call(this, slug, quelle, bestaetigt); }
   // B10 versions (project/versionen.ts). The list of the open project; nothing open: empty.
   versionen(): VersionEintrag[] { return this.offen ? this.projekte.versionen.liste(this.offen.slug) : []; }
+  // Wave 27 P3, read-only: what changed from version `von` to version `nach` ("jetzt" = the open state). Writes nothing, closes nothing.
+  versionVergleich(von: string, nach: string): { von: string; nach: string } & Vergleich {
+    const o = this.brauchOffen();
+    const hole = (id: string) => (id === 'jetzt' ? o.projekt : this.projekte.pruefeVersion(o.slug, id).projekt);
+    return { von, nach, ...vergleicheVersionen(hole(von), hole(nach)) };
+  }
   versionSichern(name: string, quelle: string): Promise<{ id: string }> { return versionSichern.call(this, name, quelle); }
   versionZurueck(id: string, quelle: string): Promise<{ gesichert_als: string }> { return versionZurueck.call(this, id, quelle); }
   schliessen(quelle: Quelle, bestaetigt = false): Promise<Antwort> { return schliessen.call(this, quelle, bestaetigt); }

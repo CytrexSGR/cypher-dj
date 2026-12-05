@@ -91,14 +91,26 @@ fn mit(g: &str, edit: impl Fn(&mut serde_json::Value)) -> String {
 
 fn modelle() -> [(&'static str, &'static str, bool); 2] { [("909", G909, false), ("808", G808, true)] }
 
+/// The graph with its fixed output trim `pegel_aus_x` (loudness rule) set to 1: the sound of the kit itself, which the pins below hold.
+fn ohne_trim(g: &str) -> String {
+    mit(g, |v| {
+        for k in v["knoten"].as_array_mut().unwrap() {
+            if k["id"] == "pegel_aus_x" {
+                k["b"] = serde_json::json!(1.0);
+            }
+        }
+    })
+}
+
 #[test]
 fn null_bei_null_db() {
+    let (g909, g808) = (ohne_trim(G909), ohne_trim(G808));
     let alle: Vec<(usize, f32)> = LV.iter().map(|n| (*n, 0.5)).collect();
-    assert_eq!(render_hash(G909, &alle_hits(false), &alle), VORHER_909, "909 at 0 dB is not the old sound");
-    assert_eq!(render_hash(G808, &alle_hits(true), &alle), VORHER_808, "808 at 0 dB is not the old sound");
+    assert_eq!(render_hash(&g909, &alle_hits(false), &alle), VORHER_909, "909 at 0 dB is not the old sound");
+    assert_eq!(render_hash(&g808, &alle_hits(true), &alle), VORHER_808, "808 at 0 dB is not the old sound");
     // and with the knobs untouched (their start value)
-    assert_eq!(render_hash(G909, &alle_hits(false), &[]), VORHER_909);
-    assert_eq!(render_hash(G808, &alle_hits(true), &[]), VORHER_808);
+    assert_eq!(render_hash(&g909, &alle_hits(false), &[]), VORHER_909);
+    assert_eq!(render_hash(&g808, &alle_hits(true), &[]), VORHER_808);
 }
 
 #[test]
@@ -264,6 +276,6 @@ fn nan_pegel_faellt_auf_vorgabe() {
 #[test]
 #[ignore]
 fn print_reference_hashes() {
-    println!("VORHER_909 = {:#018x}", render_hash(G909, &alle_hits(false), &[]));
-    println!("VORHER_808 = {:#018x}", render_hash(G808, &alle_hits(true), &[]));
+    println!("VORHER_909 = {:#018x}", render_hash(&ohne_trim(G909), &alle_hits(false), &[]));
+    println!("VORHER_808 = {:#018x}", render_hash(&ohne_trim(G808), &alle_hits(true), &[]));
 }

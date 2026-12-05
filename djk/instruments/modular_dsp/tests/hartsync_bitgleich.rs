@@ -109,18 +109,48 @@ fn oszillator_graphen() -> Vec<(String, String)> {
     v
 }
 
+/// Output trims that `level_setzen.py` (loudness rule, `pegel_tabelle.json`) set on these old graphs:
+/// (graph, node, the trim these pins were taken at).
+const ALTE_PEGEL: &[(&str, &str, f64)] = &[
+    ("lead", "pegel", 0.35),
+    ("roehre-lead", "pegel", 0.25),
+    ("rueckkopplung", "pegel", 0.75),
+    ("wavetable-reese", "pegel_l", 0.2),
+    ("wavetable-reese", "pegel_r", 0.2),
+    ("sampler-fairlight", "pl", 0.475),
+    ("sampler-fairlight", "pr", 0.475),
+];
+
+/// The loudness trim is a pure gain change of the graph, not of the engine (like the wavetable-chor trim below): the pin puts the
+/// trims back, so it keeps proving that the engine renders the pre-hard-sync graph bit for bit. The nodes `pegel_aus_*` that the script
+/// inserts in front of the output go to 1.0 (x * 1.0 is x), the set trims go back to the value in `ALTE_PEGEL`.
+fn ohne_pegel_tabelle(name: &str, json: &str) -> String {
+    let mut g: serde_json::Value = serde_json::from_str(json).unwrap();
+    for k in g["knoten"].as_array_mut().unwrap() {
+        let id = k["id"].as_str().unwrap().to_string();
+        if id.starts_with("pegel_aus_") {
+            k["b"] = serde_json::json!(1.0);
+        }
+        if let Some((_, _, b)) = ALTE_PEGEL.iter().find(|(g, n, _)| *g == name && *n == id) {
+            k["b"] = serde_json::json!(b);
+        }
+    }
+    serde_json::to_string(&g).unwrap()
+}
+
 fn alle() -> Vec<(String, u64)> {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("demos");
     let mut v = Vec::new();
     for name in ALTE_BEISPIELE {
         let json = std::fs::read_to_string(dir.join(format!("{name}.json"))).unwrap();
+        let json = ohne_pegel_tabelle(name, &json);
         // Commit f8f57ce47 (audit, over-hot sounds) lowered the output trim of the wavetable-chor graph from 0.2 to 0.135 on
         // purpose (-3.4 dB, a pure gain change: the new render scaled by 0.2/0.135 equals the old one to -135 dB, no sample
         // equal otherwise). That edit is the graph's, not the engine's, so the pin restores the old trim and keeps proving
         // that the engine renders the pre-hard-sync graph bit for bit.
         let json = if name == "wavetable-chor" {
-            assert_eq!(json.matches(r#""b": 0.135"#).count(), 2, "wavetable-chor trim changed again: adjust the pin");
-            json.replace(r#""b": 0.135"#, r#""b": 0.2"#)
+            assert_eq!(json.matches(r#""b":0.135"#).count(), 2, "wavetable-chor trim changed again: adjust the pin");
+            json.replace(r#""b":0.135"#, r#""b":0.2"#)
         } else { json };
         let mut p = lade(name, &json);
         v.push((format!("{name}@0.5"), fingerabdruck(&spiele(&mut p))));

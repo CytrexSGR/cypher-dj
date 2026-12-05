@@ -36,8 +36,8 @@
     {"id": "dcblock_l", "art": "svf", "cutoff": 15, "reso": 0},
     {"id": "dcblock_r", "art": "svf", "cutoff": 15, "reso": 0},
     {"id": "aus", "art": "ausgang"},
-    {"id": "pegel_l", "art": "mul", "b": 0.6319},
-    {"id": "pegel_r", "art": "mul", "b": 0.6319}
+    {"id": "pegel_l", "art": "mul", "b": 0.6199},
+    {"id": "pegel_r", "art": "mul", "b": 0.6199}
   ],
   "kanten": [
     {"von": "vib_lfo.aus", "nach": "vib.a"},

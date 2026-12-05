@@ -621,6 +621,12 @@ cut somewhere else rather than putting it back.
 
 **Pitfall:** Reaching for the faders or a filter instead of removing a part. A filtered part is a part that is still there.
 
+**To replace a part that has run for a long time, let another voice take its role first.** A skank, a lead or a pad that has
+carried the track for minutes is a role (the offbeat chord, the tune, the harmony bed) as much as a sound. Cutting it leaves
+the role empty and the change reads as a hole. Check which other voice already does the job (in one dub session the guitar
+already doubled the skank), or bring a second voice in on that role quietly, in its own register. Let both run for a phrase,
+then take the old one out on a bar line, with its tail ringing. Played, not measured.
+
 ## A22: Start with the part that carries the key
 
 **When:** You begin from nothing and must decide what comes first, or the opening sounds like drums with a chord laid on top.

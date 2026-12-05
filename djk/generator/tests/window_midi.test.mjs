@@ -34,3 +34,31 @@ test('Negativ-Kontrolle: Kit-Ziel wie bisher (note ohne s → unbekannt)', () =>
   const { evs } = ereignisse(plan('note("c2")'), kit, 0, 4);
   assert.equal(evs.length, 0);
 });
+
+// Wave 26 V5: clip and legato on an instrument stream set the length of the note (the core ends the note at beat + dauer); before, the field was named deaf
+// (status.taub) and the note ran one full event length. A kit stream already did this (see window_kitklang.test.mjs).
+test('clip / legato on an instrument stream shorten the note to that part of the event; the field is no longer deaf', () => {
+  const r = ereignisse(plan('note("c2 eb2 g2 bb1").clip(0.5)'), MIDI, 0, 4);
+  assert.deepEqual(r.evs.map((e) => [e.beat, e.note, e.dauer]), [[0, 36, 0.5], [1, 39, 0.5], [2, 43, 0.5], [3, 34, 0.5]]);
+  assert.equal(r.felder.size, 0, 'clip is carried, so it is not named deaf');
+  assert.deepEqual(ereignisse(plan('note("c2 e2").legato(0.25)'), MIDI, 0, 4).evs.map((e) => e.dauer), [0.5, 0.5], 'legato: a quarter of an event of 2 beats');
+  assert.deepEqual(ereignisse(plan('note("c2*4").clip(2)'), MIDI, 0, 4).evs.map((e) => e.dauer), [2, 2, 2, 2], 'clip above 1 lets the note ring past its event');
+});
+
+test('clip that is zero, negative or not a number leaves the length alone; the other fields are unchanged', () => {
+  for (const c of ['0', '-1']) assert.deepEqual(ereignisse(plan(`note("c2*4").clip(${c})`), MIDI, 0, 4).evs.map((e) => e.dauer), [1, 1, 1, 1], c);
+  const r = ereignisse(plan('note("c2*4").room(0.5).lpf(300)'), MIDI, 0, 4);
+  assert.deepEqual([...r.felder].sort(), ['cutoff', 'room'], 'lpf is the field cutoff');
+  assert.ok(r.evs.every((e) => e.dauer === 1));
+});
+
+test('fields_bekannt.mjs: the rule of the deaf fields has no imports (the page server reads it) and names what each kind carries', async () => {
+  const fs = await import('node:fs');
+  const quelle = fs.readFileSync(new URL('../src/fields_bekannt.mjs', import.meta.url), 'utf8');
+  assert.equal(/^\s*import\s/m.test(quelle), false, 'no import: the page server must not load Strudel');
+  const { taubeFelder, BEKANNT_MIDI, BEKANNT_KIT } = await import('../src/fields_bekannt.mjs');
+  assert.ok(BEKANNT_MIDI.has('clip') && BEKANNT_MIDI.has('legato') && BEKANNT_KIT.has('clip'));
+  assert.deepEqual(taubeFelder(['room', 'clip', 'lpf', 'room', '_slices', 's'], true), ['lpf', 'room']);
+  assert.deepEqual(taubeFelder(['unit', 'speed', 'delay'], false), ['delay'], 'unit belongs to a kit sound; speed is a kit field');
+  assert.deepEqual(taubeFelder(['speed', 'unit'], true), ['speed', 'unit'], 'on an instrument stream speed and unit are deaf');
+});

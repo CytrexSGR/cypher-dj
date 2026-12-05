@@ -104,7 +104,7 @@
     {"id": "trim_quad", "art": "mul", "b": 0.617},
     {"id": "src_trim", "art": "add", "a": 1.0},
     {"id": "amp_e", "art": "mul"},
-    {"id": "vol_g", "art": "mul", "b": 10.0},
+    {"id": "vol_g", "art": "mul", "b": 6.85},
     {"id": "amp_g", "art": "mul"},
     {"id": "amp", "art": "mul"},
     {"id": "amp_l", "art": "mul"},
@@ -123,7 +123,14 @@
     {"id": "out_l", "art": "add"},
     {"id": "sw_neg", "art": "mul", "b": -1.0},
     {"id": "out_r", "art": "add"},
-    {"id": "aus", "art": "ausgang"}
+    {"id": "aus", "art": "ausgang"},
+    {"id": "mr_sel", "art": "mul", "b": 1000.0},
+    {"id": "mr_null", "art": "konst", "wert": 0.0},
+    {"id": "mr_lfo", "art": "lfo", "form": 0, "rate": 5.5},
+    {"id": "mr_tief", "art": "mul", "b": 35.0},
+    {"id": "mr_vib", "art": "mul"},
+    {"id": "mr_w", "art": "wahl", "n": 2, "blende": 0},
+    {"id": "mr_in", "art": "add"}
   ],
   "kanten": [
     {"von": "note.gate", "nach": "menv.gate"},
@@ -141,7 +148,7 @@
     {"von": "note.hz", "nach": "vib_n.hz"},
     {"von": "lfo.aus", "nach": "vib_ct.a"},
     {"von": "vib.aus", "nach": "vib_ct.b"},
-    {"von": "vib_ct.aus", "nach": "vib_n.cent"},
+    {"von": "mr_in.aus", "nach": "vib_n.cent"},
     {"von": "vib_n.aus", "nach": "korn.hz"},
     {"von": "gate_g.aus", "nach": "korn.gate"},
     {"von": "note.trig", "nach": "korn.trig"},
@@ -241,6 +248,15 @@
     {"von": "sw_neg.aus", "nach": "out_r.b"},
     {"von": "out_r.aus", "nach": "lim.r"},
     {"von": "lim.l", "nach": "aus.l"},
-    {"von": "lim.r", "nach": "aus.r"}
+    {"von": "lim.r", "nach": "aus.r"},
+    {"von": "note.mod", "nach": "mr_sel.a"},
+    {"von": "note.mod", "nach": "mr_tief.a"},
+    {"von": "mr_lfo.aus", "nach": "mr_vib.a"},
+    {"von": "mr_tief.aus", "nach": "mr_vib.b"},
+    {"von": "mr_null.aus", "nach": "mr_w.e1"},
+    {"von": "mr_vib.aus", "nach": "mr_w.e2"},
+    {"von": "mr_sel.aus", "nach": "mr_w.wahl"},
+    {"von": "vib_ct.aus", "nach": "mr_in.a"},
+    {"von": "mr_w.aus", "nach": "mr_in.b"}
   ]
 }

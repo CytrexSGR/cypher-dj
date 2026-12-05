@@ -1,318 +1,73 @@
 {
- "format": "baukasten/2",
- "name": "vcsl-grand-piano",
- "stimmen": 8,
- "regler_namen": {
-  "1": "Release",
-  "2": "Tone"
- },
- "knoten": [
-  {
-   "id": "note",
-   "art": "note"
-  },
-  {
-   "id": "k_release",
-   "art": "regler",
-   "nr": 1,
-   "min": 0.08,
-   "max": 2.5,
-   "log": 1,
-   "mitte": 0.35,
-   "vorgabe": 0.5
-  },
-  {
-   "id": "k_tone",
-   "art": "regler",
-   "nr": 2,
-   "min": 1500,
-   "max": 18000,
-   "log": 1,
-   "vorgabe": 1.0
-  },
-  {
-   "id": "smp",
-   "art": "sampler",
-   "datei": "vcsl-grand-piano.f32",
-   "zonen": [
-    0,
-    81600,
-    35.955,
-    0,
-    37,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    81600,
-    163200,
-    39.958,
-    38,
-    41,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    163200,
-    244800,
-    43.993,
-    42,
-    45,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    244800,
-    326400,
-    47.974,
-    46,
-    49,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    326400,
-    408000,
-    51.976,
-    50,
-    53,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    408000,
-    489600,
-    55.983,
-    54,
-    57,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    489600,
-    571200,
-    59.992,
-    58,
-    62,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    571200,
-    652800,
-    64.014,
-    63,
-    66,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    652800,
-    734400,
-    68.008,
-    67,
-    70,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    734400,
-    816000,
-    72.044,
-    71,
-    74,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    816000,
-    897600,
-    76.064,
-    75,
-    78,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    897600,
-    979200,
-    80.091,
-    79,
-    82,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    979200,
-    1060800,
-    84.159,
-    83,
-    127,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0
-   ],
-   "loop_blende": 20
-  },
-  {
-   "id": "env",
-   "art": "adsr",
-   "a": 0.001,
-   "d": 0,
-   "s": 1,
-   "r": 0.3
-  },
-  {
-   "id": "vl",
-   "art": "mul"
-  },
-  {
-   "id": "vr",
-   "art": "mul"
-  },
-  {
-   "id": "fl",
-   "art": "svf",
-   "pole": 2,
-   "reso": 0
-  },
-  {
-   "id": "fr",
-   "art": "svf",
-   "pole": 2,
-   "reso": 0
-  },
-  {
-   "id": "pl",
-   "art": "mul",
-   "b": 1.0
-  },
-  {
-   "id": "pr",
-   "art": "mul",
-   "b": 1.0
-  },
-  {
-   "id": "aus",
-   "art": "ausgang"
-  }
- ],
- "kanten": [
-  {
-   "von": "note.hz",
-   "nach": "smp.hz"
-  },
-  {
-   "von": "note.trig",
-   "nach": "smp.trig"
-  },
-  {
-   "von": "note.gate",
-   "nach": "smp.gate"
-  },
-  {
-   "von": "note.vel",
-   "nach": "smp.vel"
-  },
-  {
-   "von": "note.gate",
-   "nach": "env.gate"
-  },
-  {
-   "von": "note.trig",
-   "nach": "env.trig"
-  },
-  {
-   "von": "k_release.aus",
-   "nach": "env.r"
-  },
-  {
-   "von": "smp.l",
-   "nach": "vl.a"
-  },
-  {
-   "von": "smp.r",
-   "nach": "vr.a"
-  },
-  {
-   "von": "env.aus",
-   "nach": "vl.b"
-  },
-  {
-   "von": "env.aus",
-   "nach": "vr.b"
-  },
-  {
-   "von": "vl.aus",
-   "nach": "fl.x"
-  },
-  {
-   "von": "vr.aus",
-   "nach": "fr.x"
-  },
-  {
-   "von": "k_tone.aus",
-   "nach": "fl.cutoff"
-  },
-  {
-   "von": "k_tone.aus",
-   "nach": "fr.cutoff"
-  },
-  {
-   "von": "fl.tp",
-   "nach": "pl.a"
-  },
-  {
-   "von": "fr.tp",
-   "nach": "pr.a"
-  },
-  {
-   "von": "pl.aus",
-   "nach": "aus.l"
-  },
-  {
-   "von": "pr.aus",
-   "nach": "aus.r"
-  }
- ]
+  "format": "baukasten/2",
+  "name": "vcsl-grand-piano",
+  "stimmen": 8,
+  "regler_namen": {"1": "Release", "2": "Tone"},
+  "knoten": [
+    {"id": "note", "art": "note"},
+    {"id": "k_release", "art": "regler", "nr": 1, "min": 0.08, "max": 2.5, "log": 1, "mitte": 0.35, "vorgabe": 0.5},
+    {"id": "k_tone", "art": "regler", "nr": 2, "min": 1500, "max": 18000, "log": 1, "vorgabe": 1.0},
+    {"id": "smp", "art": "sampler", "datei": "vcsl-grand-piano.f32", "zonen": [0, 81600, 35.971, 0, 37, 1, 63, 1, 0, 0, 0, 0, 81600, 163200, 39.968, 38, 41, 1, 63, 1, 0, 0, 0, 0, 163200, 244800, 44.003, 42, 45, 1, 63, 1, 0, 0, 0, 0, 244800, 326400, 47.984, 46, 49, 1, 63, 1, 0, 0, 0, 0, 326400, 408000, 51.983, 50, 53, 1, 63, 1, 0, 0, 0, 0, 408000, 489600, 55.99, 54, 58, 1, 63, 1, 0, 0, 0, 0, 489600, 571200, 60.019, 59, 62, 1, 63, 1, 0, 0, 0, 0, 571200, 652800, 64.013, 63, 66, 1, 63, 1, 0, 0, 0, 0, 652800, 734400, 68.007, 67, 70, 1, 63, 1, 0, 0, 0, 0, 734400, 816000, 72.046, 71, 74, 1, 63, 1, 0, 0, 0, 0, 816000, 897600, 76.056, 75, 78, 1, 63, 1, 0, 0, 0, 0, 897600, 979200, 80.088, 79, 82, 1, 63, 1, 0, 0, 0, 0, 979200, 1060800, 84.164, 83, 127, 1, 63, 1, 0, 0, 0, 0, 1060800, 1142400, 35.971, 0, 37, 64, 127, 1, 0, 0, 0, 0, 1142400, 1224000, 39.968, 38, 41, 64, 127, 1, 0, 0, 0, 0, 1224000, 1305600, 44.003, 42, 45, 64, 127, 1, 0, 0, 0, 0, 1305600, 1387200, 47.984, 46, 49, 64, 127, 1, 0, 0, 0, 0, 1387200, 1468800, 51.983, 50, 53, 64, 127, 1, 0, 0, 0, 0, 1468800, 1550400, 55.99, 54, 58, 64, 127, 1, 0, 0, 0, 0, 1550400, 1632000, 60.019, 59, 62, 64, 127, 1, 0, 0, 0, 0, 1632000, 1713600, 64.013, 63, 66, 64, 127, 1, 0, 0, 0, 0, 1713600, 1795200, 68.007, 67, 70, 64, 127, 1, 0, 0, 0, 0, 1795200, 1876800, 72.046, 71, 74, 64, 127, 1, 0, 0, 0, 0, 1876800, 1958400, 76.056, 75, 78, 64, 127, 1, 0, 0, 0, 0, 1958400, 2040000, 80.088, 79, 82, 64, 127, 1, 0, 0, 0, 0, 2040000, 2121600, 84.164, 83, 127, 64, 127, 1, 0, 0, 0, 0], "loop_blende": 20},
+    {"id": "env", "art": "adsr", "a": 0.001, "d": 0, "s": 1, "r": 0.3},
+    {"id": "vl", "art": "mul"},
+    {"id": "vr", "art": "mul"},
+    {"id": "vm1", "art": "add", "b": -1},
+    {"id": "vm2", "art": "mul", "b": 0.5},
+    {"id": "vkurve", "art": "add", "b": 1},
+    {"id": "vg", "art": "mul"},
+    {"id": "fl", "art": "svf", "pole": 2, "reso": 0},
+    {"id": "fr", "art": "svf", "pole": 2, "reso": 0},
+    {"id": "pl", "art": "mul", "b": 0.46821},
+    {"id": "pr", "art": "mul", "b": 0.46821},
+    {"id": "aus", "art": "ausgang"},
+    {"id": "mr_sel", "art": "mul", "b": 1000.0},
+    {"id": "mr_null", "art": "konst", "wert": 0.0},
+    {"id": "mr_lfo", "art": "lfo", "form": 0, "rate": 5.5},
+    {"id": "mr_tief", "art": "mul", "b": 35.0},
+    {"id": "mr_vib", "art": "mul"},
+    {"id": "mr_f", "art": "transponiere", "hz": 1.0},
+    {"id": "mr_f1", "art": "add", "b": -1.0},
+    {"id": "mr_d", "art": "mul"},
+    {"id": "mr_w", "art": "wahl", "n": 2, "blende": 0},
+    {"id": "mr_in", "art": "add"}
+  ],
+  "kanten": [
+    {"von": "mr_in.aus", "nach": "smp.hz"},
+    {"von": "note.trig", "nach": "smp.trig"},
+    {"von": "note.gate", "nach": "smp.gate"},
+    {"von": "note.vel", "nach": "smp.vel"},
+    {"von": "note.gate", "nach": "env.gate"},
+    {"von": "note.trig", "nach": "env.trig"},
+    {"von": "k_release.aus", "nach": "env.r"},
+    {"von": "smp.l", "nach": "vl.a"},
+    {"von": "smp.r", "nach": "vr.a"},
+    {"von": "note.vel", "nach": "vm1.a"},
+    {"von": "vm1.aus", "nach": "vm2.a"},
+    {"von": "vm2.aus", "nach": "vkurve.a"},
+    {"von": "env.aus", "nach": "vg.a"},
+    {"von": "vkurve.aus", "nach": "vg.b"},
+    {"von": "vg.aus", "nach": "vl.b"},
+    {"von": "vg.aus", "nach": "vr.b"},
+    {"von": "vl.aus", "nach": "fl.x"},
+    {"von": "vr.aus", "nach": "fr.x"},
+    {"von": "k_tone.aus", "nach": "fl.cutoff"},
+    {"von": "k_tone.aus", "nach": "fr.cutoff"},
+    {"von": "fl.tp", "nach": "pl.a"},
+    {"von": "fr.tp", "nach": "pr.a"},
+    {"von": "pl.aus", "nach": "aus.l"},
+    {"von": "pr.aus", "nach": "aus.r"},
+    {"von": "note.mod", "nach": "mr_sel.a"},
+    {"von": "note.mod", "nach": "mr_tief.a"},
+    {"von": "mr_lfo.aus", "nach": "mr_vib.a"},
+    {"von": "mr_tief.aus", "nach": "mr_vib.b"},
+    {"von": "mr_vib.aus", "nach": "mr_f.cent"},
+    {"von": "mr_f.aus", "nach": "mr_f1.a"},
+    {"von": "mr_f1.aus", "nach": "mr_d.a"},
+    {"von": "note.hz", "nach": "mr_d.b"},
+    {"von": "mr_null.aus", "nach": "mr_w.e1"},
+    {"von": "mr_d.aus", "nach": "mr_w.e2"},
+    {"von": "mr_sel.aus", "nach": "mr_w.wahl"},
+    {"von": "note.hz", "nach": "mr_in.a"},
+    {"von": "mr_w.aus", "nach": "mr_in.b"}
+  ]
 }

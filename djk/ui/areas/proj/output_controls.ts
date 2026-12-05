@@ -293,6 +293,7 @@ export interface ExportMidiAntwort {
   ordner: string; von_beat: number; bis_beat: number;
   dateien: { art: 'alle' | 'spur'; spur_id?: string; name: string; datei: string; noten: number }[];
   hinweise?: string[];   // what the file could not hold exactly: a bend cut at 24 semitones, parts that share a channel
+  nicht_angewandt?: { spur_id: string; name: string; stufen: string[] }[];   // MIDI stages of a track the file does not hold (random ones), absent when none
   ausgelassen?: MidiAusgelassen[];   // the tracks that are not in the files and why (muted, audio, stream, machine, no note in the range); absent when none
   fluechtig?: true;  // the folder lies in /dev/shm/cypherdj* (RAM), gone at djk-stop or a reboot; only when true
 }

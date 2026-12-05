@@ -7,6 +7,7 @@ import { schreibeLeerenRing } from './support/ring.mjs';
 import { K as OHR_K } from '../ear.ts';
 import { K, TEST_INSTANZ, belegeTestInstanz, serverInstanzSetzen, starteOberflaeche } from './support/instance.mjs';
 import { pruefeWirtOrdner } from './support/instrument_host_sock.mjs';
+import { sse } from './support/sse_stream.mjs';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
 import fs from 'node:fs';
@@ -105,22 +106,7 @@ export async function stapel(t, mutationen = [], { bestand = BESTAND, vorher, ke
   return { o, log, ab, url: `http://127.0.0.1:${47300 + K}` };
 }
 
-export function sse(url) {
-  const ereignisse = [];
-  const ac = new AbortController();
-  (async () => {
-    const r = await fetch(`${url}/strom`, { signal: ac.signal });
-    const dec = new TextDecoder();
-    let puffer = '';
-    for await (const teil of r.body) {
-      puffer += dec.decode(teil, { stream: true });
-      let i;
-      while ((i = puffer.indexOf('\n\n')) >= 0) { ereignisse.push(JSON.parse(puffer.slice(6, i))); puffer = puffer.slice(i + 2); }
-    }
-  })().catch(() => {});
-  return { ereignisse, zu: () => ac.abort() };
-}
-
+export { sse };
 export const post = (url, pfad, daten) => fetch(url + pfad, { method: 'POST', body: JSON.stringify(daten) }).then(async (r) => ({ code: r.status, j: await r.json() }));
 
 // Plan 2: JSON-Post wie die Seite (content-type json, gleiche Herkunft oder ohne Origin)

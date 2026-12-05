@@ -70,6 +70,8 @@
   "POST /harmonie",
   "GET /strudel",
   "POST /strudel/ereignisse",
+  "GET /schritte",
+  "POST /schritte",
   "POST /strudel|/strudel/autonom|/strudel/gruppe",
   "GET /ansage",
   "POST /ansage",
@@ -387,7 +389,9 @@
   "* (muster)",
   "* (muster)",
   "GET /suche",
-  "GET /bewegung"
+  "GET /bewegung",
+  "GET /gewissen",
+  "POST /gewissen"
  ],
  "ergebnis": [
   {
@@ -866,6 +870,7 @@
    "code": 200,
    "art": "application/json; charset=utf-8",
    "form": {
+    "belegt": {},
     "geladen": {},
     "geladen_geprueft_vor_ms": "null",
     "graphen": "[]",
@@ -2769,7 +2774,8 @@
    "art": "application/json; charset=utf-8",
    "fehler": "aktion",
    "form": {
-    "fehler": "string"
+    "fehler": "string",
+    "text": "string"
    }
   },
   {

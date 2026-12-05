@@ -63,8 +63,9 @@ import { maschinenBereich } from '../live/machine.ts';
 import { sessionBereich } from '../live/session.ts';
 import { loopsetsBereich } from '../live/loopsets.ts';
 import { bewegungBereich } from '../live/bewegung.ts';
-import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
-import { ALLE_STROEME, STROM_KANAL, istBkStrom } from '../../../contract/streams.ts';
+import { gewissenBereich, standardRolle } from '../live/gewissen.ts';
+import { leseMusterStand, leseLebt } from '../../../generator/src/pattern_state.mjs';
+import { ALLE_STROEME, STROM_KANAL, istBkStrom, stromVonKanal } from '../../../contract/streams.ts';
 import { renderPegelMesser } from '../live/level.ts';
 import { pluginsBereich } from '../plugins/area.ts';
 import { PluginIndex } from '../../plugins/index.ts';
@@ -321,4 +322,13 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
       const m = leseMusterStand(this.musterOrdner(st));
       return m.text.trim() === '' ? [] : [{ kanal: STROM_KANAL[st as keyof typeof STROM_KANAL], musterMs: typeof m.zeit === 'number' ? m.zeit : null }];
     }) }));
+  // counter per voice (W26): the same events as the book above (graph changes), the pattern files for first sight, GET and POST /gewissen
+  this.bewegung.hoere((kanal, quelle) => { const n = quelle === 'graph' ? stromVonKanal(kanal) : null; if (n !== null) this.gewissen.material(n, 'graph'); });
+  this.gewissenSehen = (ausser) => this.gewissen.beobachte(ALLE_STROEME.filter((st) => st !== ausser && (!istBkStrom(st) || this.erzeugerLebt(st))).map((st) => ({ strom: st, text: leseMusterStand(this.musterOrdner(st)).text })));
+  const rolleVon = (st: number) => {
+    const ziel = this.erzeugerLebt(st) ? leseLebt(this.musterOrdner(st))?.ziel : null;
+    return standardRolle({ strom: st, ziel: typeof ziel === 'string' ? ziel : null, graph: this.stand.graphen_geladen[STROM_KANAL[st as keyof typeof STROM_KANAL]] ?? null });
+  };
+  this.gewissenRolle = rolleVon;
+  this.router.melde(gewissenBereich(this.bereichKontext(), { buch: this.gewissen, vorschlag: rolleVon, sehen: () => this.gewissenSehen(null) }));
 }

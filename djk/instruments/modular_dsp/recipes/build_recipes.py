@@ -3,7 +3,7 @@
 
 Run from anywhere: `python3 build_recipes.py`. The script is the source of the patches: edit a recipe here, run it, and
 commit the generated JSON together with the script. `--pegel FILE` reads output trims measured by tests/rezepte.rs
-(`MESS_PEGEL name trim` lines), so every patch peaks at the same level, and stores them in PEGEL below; without it the
+(`MESS_PEGEL name trim` lines), so every pitched patch has the same loudness (the rule of docs/presets/LAUTHEIT.md), and stores them in PEGEL below; without it the
 trims in PEGEL are used.
 
 Conventions (the ones of beispiele/*.json, checked by tests/beispiele_konvention.rs):
@@ -79,55 +79,56 @@ def json_graph(p):
     return "\n".join(zeilen) + "\n"
 
 
-# Output trims, measured by tests/rezepte.rs (`MESS_PEGEL`): each patch peaks at -6 dBFS on its test render (the hi-hat
-# 1 dB lower: at -6 dBFS it peaks at 0.898 on the convention probe, too close to the lint's 0.9).
+# Output trims, measured by tests/rezepte.rs (`MESS_PEGEL`). Pitched cards follow the loudness rule (docs/presets/LAUTHEIT.md:
+# the reference phrase lands on the target, lowered where the chord bound of -3 dBFS needs it, shortfalls listed in
+# lautheit.json `ausnahmen`); drum and percussion cards follow the same rule on the drum pattern. Fx cards keep their earlier trims.
 PEGEL = {
-    "bass-acid": 0.8958,
-    "bass-analog": 0.2847,
-    "bass-fm": 0.744,
-    "bass-pluck": 0.8916,
-    "bass-reese": 1.3195,
-    "bass-rolling": 1.0297,
-    "bass-sub": 1.1856,
-    "bass-wobble": 1.2476,
-    "drums-clap": 1.2735,
-    "drums-cymbal": 0.9563,
-    "drums-hihat": 1.578,
-    "drums-kick": 1.0542,
-    "drums-snare": 1.5472,
+    "bass-acid": 1.021,
+    "bass-analog": 0.2094,
+    "bass-fm": 0.944,
+    "bass-pluck": 1.2594,
+    "bass-reese": 0.9233,
+    "bass-rolling": 1.4545,
+    "bass-sub": 0.3185,
+    "bass-wobble": 0.6128,
+    "drums-clap": 1.3897,
+    "drums-cymbal": 0.5747,
+    "drums-hihat": 1.3519,
+    "drums-kick": 1.145,
+    "drums-snare": 1.9204,
     "fx-downlifter": 1.5392,
     "fx-impact": 0.5749,
     "fx-noise": 2.6373,
     "fx-riser": 2.0387,
     "fx-texture": 0.9006,
-    "keys-bell": 0.2619,
-    "keys-chord": 0.3038,
-    "keys-electric-piano": 0.4842,
-    "keys-mallet": 0.4052,
-    "keys-organ": 0.1161,
-    "keys-piano": 0.5314,
-    "lead-acid": 1.05,
-    "lead-arp": 0.8888,
-    "lead-fm": 0.1525,
-    "lead-mono": 0.4359,
-    "lead-poly": 0.1153,
-    "lead-supersaw": 0.2343,
-    "lead-sync": 0.4238,
-    "pad-analog": 0.3981,
-    "pad-atmosphere": 1.7848,
-    "pad-choir": 0.166,
-    "pad-drone": 1.1043,
-    "pad-granular": 0.0823,
-    "pad-strings": 0.6319,
-    "percussion-conga": 1.5135,
-    "percussion-metallic": 0.7857,
-    "percussion-rim": 2.1824,
-    "percussion-shaker": 4.55,
-    "percussion-tom": 1.209,
-    "pluck-mallet": 0.4175,
-    "pluck-stab": 0.4234,
-    "pluck-string": 0.6715,
-    "pluck-synth": 0.4934,
+    "keys-bell": 0.2106,
+    "keys-chord": 0.4291,
+    "keys-electric-piano": 0.3325,
+    "keys-mallet": 0.4109,
+    "keys-organ": 0.0997,
+    "keys-piano": 0.3232,
+    "lead-acid": 1.455,
+    "lead-arp": 1.2534,
+    "lead-fm": 0.152,
+    "lead-mono": 0.1202,
+    "lead-poly": 0.112,
+    "lead-supersaw": 0.2204,
+    "lead-sync": 0.1805,
+    "pad-analog": 0.4314,
+    "pad-atmosphere": 2.2557,
+    "pad-choir": 0.1607,
+    "pad-drone": 0.9955,
+    "pad-granular": 0.0924,
+    "pad-strings": 0.6199,
+    "percussion-conga": 2.1379,
+    "percussion-metallic": 0.8396,
+    "percussion-rim": 3.0826,
+    "percussion-shaker": 4.1427,
+    "percussion-tom": 1.7078,
+    "pluck-mallet": 0.46,
+    "pluck-stab": 0.2916,
+    "pluck-string": 0.8801,
+    "pluck-synth": 0.3788,
 }
 
 STIMMEN = {"note": 1}

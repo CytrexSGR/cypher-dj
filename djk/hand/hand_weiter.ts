@@ -220,6 +220,7 @@ async function bewegung(p: Json): Promise<{ code: number; j: Json; roh?: string 
   // 7. trim behind the closed fader: the only /regler this tool ever writes
   // The proposal was measured against a master without this deck; it holds only while the channel is still known closed. Read it again.
   let trim: number | null = null, trimAus: string | null = null;
+  const trimHinweis = typeof v.trim_hinweis === 'string' ? v.trim_hinweis : undefined;   // W26 E6: the page cut the suggestion at +-9 dB and says so
   if (h.code < 400 && typeof v.trim_vorschlag_db === 'number' && v.trim_unbekannt !== true) {
     const l2 = await http('GET', '/lage');
     const z2 = l2.code < 400 ? ((l2.j as Lage).decks ?? []).find((d) => d.deck === deckNr) : undefined;
@@ -238,7 +239,7 @@ async function bewegung(p: Json): Promise<{ code: number; j: Json; roh?: string 
     posten: { id: wahl.id, material_id: wahl.material_id, laden_mid: mid, titel: wahl.titel, kuenstler: wahl.kuenstler, bpm: wahl.bpm,
       camelot: wahl.camelot, energie: wahl.energie },
     wahl: w.wahl, bezug: bezug ? { deck: bezug.deck, titel: bezug.titel } : null, vorbereitet,
-    start: { ab_beat: abBeat, takt, zeit_ms: zeitMs }, hoeren: { urteil, trim_db: trim, ...(trimAus ? { trim_aus: trimAus } : {}) }, rest: w.rest, uebergangen: w.uebergangen, andreas } };
+    start: { ab_beat: abBeat, takt, zeit_ms: zeitMs }, hoeren: { urteil, trim_db: trim, ...(trimAus ? { trim_aus: trimAus } : {}), ...(trimHinweis !== undefined && trim !== null ? { trim_hinweis: trimHinweis } : {}) }, rest: w.rest, uebergangen: w.uebergangen, andreas } };
 }
 
 export const WERKZEUGE_WEITER: Werkzeug[] = [

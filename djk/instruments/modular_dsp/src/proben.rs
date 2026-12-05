@@ -283,11 +283,11 @@ pub fn schreibe_amiga_werk(wurzel: &std::path::Path) {
 
 /// The packs of the acoustic key graphs `demos/vcsl-*.json`: file name and frames (48 kHz, stereo).
 pub const VCSL_DATEIEN: [(&str, usize); 5] = [
-    ("vcsl-grand-piano.f32", 1_060_800),
+    ("vcsl-grand-piano.f32", 2_121_600),
     ("vcsl-upright-piano.f32", 1_060_800),
     ("vcsl-harpsichord.f32", 480_000),
     ("vcsl-pipe-organ.f32", 806_400),
-    ("vcsl-vibraphone.f32", 844_800),
+    ("vcsl-vibraphone.f32", 1_689_600),
 ];
 
 /// One stand-in pack: a plucked sine with a different pitch per name, repeated every 0.5 s (deterministic, audible, never silent).

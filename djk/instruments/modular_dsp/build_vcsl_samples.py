@@ -13,13 +13,14 @@ Usage: build_vcsl_samples.py [--vcsl DIR] [--aus DIR] [--nur NAME] [--manifest]
 
 Where the source notes come from (first hit wins):
   1. --vcsl DIR or the environment variable CYPHERDJ_VCSL: a local VCSL folder (a clone or an unpacked copy);
-  2. a download of just the needed files from https://raw.githubusercontent.com/sgossner/VCSL/<VCSL_STAND>/<path> (about 200 MB
+  2. a download of just the needed files from https://raw.githubusercontent.com/sgossner/VCSL/<VCSL_STAND>/<path> (about 310 MB
      in total) into the cache ~/.cache/cypherdj/vcsl/ (XDG_CACHE_HOME is honoured). The VCSL commit is pinned (VCSL_STAND), so upstream changes never alter a build; CYPHERDJ_VCSL_REF names another branch or commit.
 Every source file is checked against the sha256 in vcsl/packs.json, every built pack too; a mismatch is an error and nothing is
 installed. A pack that already exists at the target with the right sha256 is left alone (idempotent). Offline without a local
 copy the script says so and exits 4; everything else of the starter still works, only the acoustic keys are missing.
 
-The data are small on purpose: velocity-mid notes every 3 to 4 semitones, one velocity layer, no round robin. The sampler
+The data are small on purpose: velocity-mid notes every 3 to 4 semitones, two velocity layers where the source has them
+(grand piano, vibraphone), hard splits, one layer elsewhere, no round robin. The sampler
 reads packs as stereo frames only, so a mono source would cost the same; the stereo of the source is kept.
 VCSL: https://github.com/sgossner/VCSL (CC0 1.0).
 """
@@ -47,16 +48,27 @@ VCSL_URL = 'https://raw.githubusercontent.com/sgossner/VCSL/{ref}/{pfad}'
 SR = 48000
 NOTE = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
 
+# Fixed output trim (`pl`, `pr`) per pack, from `lautheit_tabelle --trim` (loudness rule, docs/presets/LAUTHEIT.md): the reference phrase
+# lands on the target, lowered where the chord bound of -3 dBFS needs it (reason `akkord`); shortfalls are listed in lautheit.json.
+PEGEL = {
+    'vcsl-grand-piano': 0.46821,  # the one-layer value: the velocity curve is 1.0 at 127, so the chord bound (-3.0 dBFS at 127) holds as before; velocity 100 sits about 1 dB below the old pack
+    'vcsl-upright-piano': 0.4130,
+    'vcsl-harpsichord': 0.34332,  # 0.7 (the bright attack peaked at 0.996 on the example probe) times the tool's 0.49046
+    'vcsl-pipe-organ': 0.24702,
+    'vcsl-vibraphone': 0.34338,  # the one-layer value: the velocity curve is 1.0 at 127, so the chord bound (-3.0 dBFS at 127) holds as before
+}
+
 # name -> description of the instrument. `pattern` is the VCSL repo path of one note (one velocity layer / one register),
 # `notes` the note names (as in the VCSL file names) to use, `laenge` the kept length in seconds, `fade` the fade-out in seconds,
 # `schleife` (seconds from, seconds to) a sustain loop, or None.
 INSTRUMENTE = {
     'vcsl-grand-piano': {
-        'pattern': 'Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_{n}_vl3_rr1.wav',
+        'pattern': 'Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_{n}_{v}_rr1.wav',
+        'lagen': ['vl2', 'vl4'],
         'notes': ['C2', 'E2', 'G#2', 'C3', 'E3', 'G#3', 'C4', 'E4', 'G#4', 'C5', 'E5', 'G#5', 'C6'],
         'oktave': 0, 'laenge': 1.7, 'fade': 0.5, 'schleife': None, 'release': (0.05, 2.0, 0.35),
         'regler': {1: 'Release', 2: 'Tone'},
-        'quelle': 'VCSL Chordophones/Zithers/Grand Piano, Steinway B/Sus, close microphone, velocity layer 3, round robin 1'},
+        'quelle': 'VCSL Chordophones/Zithers/Grand Piano, Steinway B/Sus, close microphone, velocity layers 2 and 4, round robin 1'},
     'vcsl-upright-piano': {
         'pattern': 'Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_{n}.wav',
         'notes': ['A1', 'C#2', 'F2', 'A2', 'C#3', 'F3', 'A3', 'C#4', 'F4', 'A4', 'C#5', 'F5', 'A5'],
@@ -67,7 +79,6 @@ INSTRUMENTE = {
         'pattern': 'Chordophones/Zithers/Harpsichord, English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_{n}_rr1.wav',
         'notes': ['C2', 'E2', 'G#2', 'C3', 'E3', 'G#3', 'C4', 'E4', 'G#4', 'C5'],
         'oktave': 12, 'laenge': 1.0, 'fade': 0.25, 'schleife': None, 'release': (0.02, 1.0, 0.15),
-        'pegel': 0.7,  # output gain: the bright attack peaked at 0.996 on the example probe (limit 0.9, beispiele_konvention)
         'regler': {1: 'Release', 2: 'Tone'},
         'quelle': 'VCSL Chordophones/Zithers/Harpsichord, English/Sustains/Normal, round robin 1'},
     'vcsl-pipe-organ': {
@@ -77,11 +88,15 @@ INSTRUMENTE = {
         'regler': {1: 'Release', 2: 'Tone'},
         'quelle': "VCSL Aerophones/Edge-blown Aerophones/Renaissance Organ/8', room microphone (single 8-foot flue rank), looped sustain"},
     'vcsl-vibraphone': {
-        'pattern': 'Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_{n}_v2_rr1_Main.wav',
+        'pattern': 'Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_{n}_{v}_rr1_Main.wav',
+        'lagen': ['v1', 'v2'],
+        # Two notes have no v1 round robin 1 in VCSL, only round robin 2.
+        'ersatz': {'v1 C3': 'Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_C3_v1_rr2_Main.wav',
+                   'v1 E3': 'Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_E3_v1_rr2_Main.wav'},
         'notes': ['F2', 'A2', 'C3', 'E3', 'G3', 'B3', 'D4', 'F4', 'A4', 'C5', 'E5'],
         'oktave': 12, 'laenge': 1.6, 'fade': 0.5, 'schleife': None, 'release': (0.05, 2.0, 0.4),
         'regler': {1: 'Release', 2: 'Tone'},
-        'quelle': 'VCSL Idiophones/Struck Idiophones/Vibraphone/Soft Mallets, velocity layer 2, round robin 1, main microphone'},
+        'quelle': 'VCSL Idiophones/Struck Idiophones/Vibraphone/Soft Mallets, velocity layers 1 and 2 (round robin 1, two notes round robin 2), main microphone'},
 }
 
 
@@ -111,9 +126,21 @@ def lade_manifest(pfad=PACKS_JSON):
         return json.load(f)
 
 
-def quell_pfad(d, n):
-    """VCSL repo path of note `n` of instrument `d`."""
-    return d['pattern'].format(n=n)
+def quell_pfad(d, n, v=None):
+    """VCSL repo path of note `n` of instrument `d`. `v` is the layer token of a layered entry (default: the loudest); an `ersatz`
+    entry '<token> <note>' replaces the path of that file."""
+    if d.get('lagen'):
+        v = v or d['lagen'][-1]
+        if f'{v} {n}' in d.get('ersatz', {}):
+            return d['ersatz'][f'{v} {n}']
+    return d['pattern'].format(n=n, v=v)
+
+
+def quell_pfade(d):
+    """All source paths of instrument `d` in pack order: layer-major (soft first), notes in order."""
+    if d.get('lagen'):
+        return [quell_pfad(d, n, v) for v in d['lagen'] for n in d['notes']]
+    return [quell_pfad(d, n) for n in d['notes']]
 
 
 def hole_datei(pfad, erwartet, lokal=None, ref=None):
@@ -218,8 +245,75 @@ def lade(pfad):
     return x
 
 
+def _zone_ausschnitt(x, d, name, n):
+    """One note cut at its onset, with the fade-out and the 2 ms fade-in (the peak is not normalised here)."""
+    mono = x.mean(axis=1)
+    on = int(np.argmax(np.abs(mono) > 0.01 * np.abs(mono).max()))
+    a0 = max(0, on - int(0.004 * SR))
+    n_fr = int(d['laenge'] * SR)
+    seg = x[a0:a0 + n_fr].copy()
+    if seg.shape[0] < n_fr:
+        raise BauFehler(f'{name} {n}: source shorter than {d["laenge"]} s')
+    nf = int(d['fade'] * SR)
+    seg[-nf:] *= (0.5 + 0.5 * np.cos(np.linspace(0, np.pi, nf)))[:, None]
+    seg[:int(0.002 * SR)] *= np.linspace(0, 1, int(0.002 * SR))[:, None]
+    return seg
+
+
+def _grenzen(roots):
+    """Key ranges: the border lies half way between two roots. Returns [(lo, hi)] per note."""
+    out = []
+    for i in range(len(roots)):
+        lo = 0 if i == 0 else out[i - 1][1] + 1
+        hi = 127 if i == len(roots) - 1 else int(math.floor((roots[i] + roots[i + 1]) / 2))
+        out.append((lo, hi))
+    return out
+
+
+def baue_lagen(name, d, hole):
+    """Layered pack: one root and one key range per note shared by all layers, one factor per note (0.5 over the peak of the
+    loudest layer) applied to every layer so the recorded level relation stays. Layer-major order, soft layer first."""
+    if d['schleife']:
+        raise BauFehler(f'{name}: a layered entry cannot have a sustain loop')
+    lagen = d['lagen']
+    n_lagen = len(lagen)
+    segs = {}      # (layer index, note index) -> segment
+    dateien = {}
+    roots, faktoren = [], []
+    for j, n in enumerate(d['notes']):
+        oben = len(lagen) - 1
+        pfad = hole(quell_pfad(d, n, lagen[oben]))
+        x = lade(pfad)
+        wurzel, _, _ = f0_nach_name(x, nominal(n) + d['oktave'])
+        roots.append(wurzel)
+        dateien[(oben, j)] = pfad
+        segs[(oben, j)] = _zone_ausschnitt(x, d, name, n)
+        faktor = 0.5 / np.abs(segs[(oben, j)]).max()
+        faktoren.append(faktor)
+        for i in range(oben):
+            dateien[(i, j)] = hole(quell_pfad(d, n, lagen[i]))
+            segs[(i, j)] = _zone_ausschnitt(lade(dateien[(i, j)]), d, name, n)
+    grenzen = _grenzen(roots)
+    daten, zonen, quellen = [], [], []
+    pos, n_fr = 0, int(d['laenge'] * SR)
+    for i, v in enumerate(lagen):
+        vlo, vhi = 1 + i * 127 // n_lagen, (i + 1) * 127 // n_lagen
+        for j, n in enumerate(d['notes']):
+            seg = segs[(i, j)] * faktoren[j]
+            if np.abs(seg).max() > 1.0:
+                raise BauFehler(f'{name} {n} {v}: the layer would exceed full scale after the per-note level factor '
+                                f'(peak {np.abs(seg).max():.3f}); the layers are not ordered soft to loud')
+            zonen.append([pos, pos + n_fr, round(roots[j], 3), grenzen[j][0], grenzen[j][1], vlo, vhi, 1.0, 0.0, 0, 0, 0])
+            daten.append(seg.astype('<f4'))
+            quellen.append((f'{n} {v}', os.path.basename(dateien[(i, j)]), round(roots[j], 2), d['oktave']))
+            pos += n_fr
+    return np.concatenate(daten).reshape(-1), zonen, quellen
+
+
 def baue(name, d, hole):
     """Builds one pack. `hole(repo_path)` returns the local file of a VCSL source note."""
+    if d.get('lagen'):
+        return baue_lagen(name, d, hole)
     daten, zonen, quellen = [], [], []
     pos = 0
     roots = []
@@ -261,6 +355,7 @@ def baue(name, d, hole):
 
 
 def graph(name, d, zonen):
+    schichten = bool(d.get('lagen'))
     flach = [float(v) if not float(v).is_integer() else int(v) for z in zonen for v in z]
     return {
         'format': 'baukasten/2', 'name': name, 'stimmen': 8,
@@ -272,8 +367,10 @@ def graph(name, d, zonen):
             {'id': 'smp', 'art': 'sampler', 'datei': name + '.f32', 'zonen': flach, 'loop_blende': 20},
             {'id': 'env', 'art': 'adsr', 'a': 0.001, 'd': 0, 's': 1, 'r': 0.3},
             {'id': 'vl', 'art': 'mul'}, {'id': 'vr', 'art': 'mul'},
+            *([{'id': 'vm1', 'art': 'add', 'b': -1}, {'id': 'vm2', 'art': 'mul', 'b': 0.5},
+               {'id': 'vkurve', 'art': 'add', 'b': 1}, {'id': 'vg', 'art': 'mul'}] if schichten else []),
             {'id': 'fl', 'art': 'svf', 'pole': 2, 'reso': 0}, {'id': 'fr', 'art': 'svf', 'pole': 2, 'reso': 0},
-            {'id': 'pl', 'art': 'mul', 'b': d.get('pegel', 1.0)}, {'id': 'pr', 'art': 'mul', 'b': d.get('pegel', 1.0)},
+            {'id': 'pl', 'art': 'mul', 'b': PEGEL.get(name, 1.0)}, {'id': 'pr', 'art': 'mul', 'b': PEGEL.get(name, 1.0)},
             {'id': 'aus', 'art': 'ausgang'},
         ],
         'kanten': [
@@ -281,7 +378,10 @@ def graph(name, d, zonen):
             {'von': 'note.vel', 'nach': 'smp.vel'},
             {'von': 'note.gate', 'nach': 'env.gate'}, {'von': 'note.trig', 'nach': 'env.trig'}, {'von': 'k_release.aus', 'nach': 'env.r'},
             {'von': 'smp.l', 'nach': 'vl.a'}, {'von': 'smp.r', 'nach': 'vr.a'},
-            {'von': 'env.aus', 'nach': 'vl.b'}, {'von': 'env.aus', 'nach': 'vr.b'},
+            *([{'von': 'note.vel', 'nach': 'vm1.a'}, {'von': 'vm1.aus', 'nach': 'vm2.a'}, {'von': 'vm2.aus', 'nach': 'vkurve.a'},
+               {'von': 'env.aus', 'nach': 'vg.a'}, {'von': 'vkurve.aus', 'nach': 'vg.b'},
+               {'von': 'vg.aus', 'nach': 'vl.b'}, {'von': 'vg.aus', 'nach': 'vr.b'}] if schichten else
+              [{'von': 'env.aus', 'nach': 'vl.b'}, {'von': 'env.aus', 'nach': 'vr.b'}]),
             {'von': 'vl.aus', 'nach': 'fl.x'}, {'von': 'vr.aus', 'nach': 'fr.x'},
             {'von': 'k_tone.aus', 'nach': 'fl.cutoff'}, {'von': 'k_tone.aus', 'nach': 'fr.cutoff'},
             {'von': 'fl.tp', 'nach': 'pl.a'}, {'von': 'fr.tp', 'nach': 'pr.a'},
@@ -297,10 +397,11 @@ def werkzeug_staende():
     return {'numpy': np.__version__, 'scipy': scipy.__version__, 'soundfile': sf.__version__}
 
 
-def sorge_fuer_packs(aus, vcsl=None, nur=None, melde=None):
+def sorge_fuer_packs(aus, vcsl=None, nur=None, melde=None, nach_pack=None):
     """Makes sure the packs listed in packs.json exist in `aus` with the recorded sha256: builds the missing or wrong ones from the
     VCSL sources (local copy `vcsl` or CYPHERDJ_VCSL, else downloaded), verifies source and result and installs atomically.
-    Returns {name: 'neu' | 'behalten'}; raises BauFehler (nothing is installed for the failing pack)."""
+    Returns {name: 'neu' | 'behalten'}; raises BauFehler (nothing is installed for the failing pack).
+    `nach_pack(name)` is called right after each pack is installed, so a caller can follow up per pack even when a later one fails."""
     melde = melde or (lambda text: None)
     vcsl = vcsl or os.environ.get('CYPHERDJ_VCSL') or None
     manifest = lade_manifest()
@@ -317,7 +418,7 @@ def sorge_fuer_packs(aus, vcsl=None, nur=None, melde=None):
             ergebnis[name] = 'behalten'
             continue
         quell_sha = {q['path']: q['sha256'] for q in soll['sources']}
-        if sorted(quell_sha) != sorted(quell_pfad(d, n) for n in d['notes']):
+        if sorted(quell_sha) != sorted(quell_pfade(d)):
             raise BauFehler(f'packs.json lists other source files than the script for {name}; run --manifest again')
         melde(f'building {name} ({len(quell_sha)} source files)')
         pack, _, _ = baue(name, d, lambda pfad: hole_datei(pfad, quell_sha[pfad], vcsl))
@@ -335,6 +436,8 @@ def sorge_fuer_packs(aus, vcsl=None, nur=None, melde=None):
         finally:
             _weg(tmp)
         ergebnis[name] = 'neu'
+        if nach_pack:
+            nach_pack(name)
     return ergebnis
 
 
@@ -382,7 +485,7 @@ def schreibe_manifest(a):
             f.write('\n')
         frames = pack.size // 2
         manifest[name] = {'frames': frames, 'bytes': pack.size * 4, 'zones': len(zonen), 'sha256': hashlib.sha256(daten).hexdigest(),
-                          'sources': [{'path': quell_pfad(d, n), 'sha256': gesehen[quell_pfad(d, n)]} for n in d['notes']]}
+                          'sources': [{'path': p, 'sha256': gesehen[p]} for p in quell_pfade(d)]}
         gesamt += pack.size * 4
         quellen_md.append(f'## {name}\n\n{d["quelle"]}.\n\nZones: {len(zonen)}, {frames / SR:.1f} s, {pack.size * 4 / 1e6:.1f} MB. Notes of the VCSL file names '
                           f'(note name in the file, VCSL file, measured root as MIDI note, octave shift against the name):\n')
@@ -397,7 +500,7 @@ def schreibe_manifest(a):
         with open(os.path.join(HIER, 'vcsl', 'SOURCES.md'), 'w') as f:
             f.write('# Sources of the acoustic sample packs\n\nAll packs are cut from the Versilian Community Sample Library (Versilian Studios) (VCSL), '
                     'https://github.com/sgossner/VCSL, CC0 1.0 Universal (public domain dedication). The data built from it are CC0 as well.\n'
-                    'Resampled to 48 kHz, trimmed, faded and levelled by `build_vcsl_samples.py`; one pack per instrument, '
+                    'Resampled to 48 kHz, trimmed, faded and levelled per note on the loudest layer by `build_vcsl_samples.py`; one pack per instrument, '
                     'raw stereo float32 frames. The packs are not stored in the repository: `djk-starter` builds them on the '
                     'user\'s machine (download of the source notes, sha256 of every source and every pack in `packs.json`).\n\n' + '\n'.join(quellen_md))
         print('total', round(gesamt / 1e6, 1), 'MB')

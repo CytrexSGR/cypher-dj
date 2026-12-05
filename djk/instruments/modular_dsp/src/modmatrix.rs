@@ -21,7 +21,7 @@
 //!    voices; only scene sources (`regler:kN`, `regler` and `konst` blocks, a beat-synced `lfo`) are allowed there, and targets on
 //!    sum-point blocks (reverb, delay, chorus, ... `mix`) only accept scene slots because they have no voices.
 use crate::format::{Knoten, ModSlot};
-use crate::programm::{Quelle, Spur, MAX_STIMMEN, REGLER};
+use crate::programm::{Quelle, SpurN, REGLER};
 use crate::uebersetzen::{ArtDef, Fehler};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -207,7 +207,7 @@ struct Slot {
 
 /// One modulated input at run time: the base it reads, its slots, and the ramp state per voice.
 #[derive(Clone, Debug)]
-pub struct ModZiel {
+pub struct ModZiel<const N: usize> {
     /// slot the step writes; the block reads it in place of the input
     pub aus: usize,
     basis: Quelle,
@@ -219,11 +219,11 @@ pub struct ModZiel {
     slots: Vec<Slot>,
     phase: usize,
     /// current value of the ramp: a factor (multiplicative units, rests at 1) or an offset (linear units, rests at 0)
-    akt: [f32; MAX_STIMMEN],
-    schritt: [f32; MAX_STIMMEN],
+    akt: [f32; N],
+    schritt: [f32; N],
     bereit: bool,
     /// smoothed depth per slot and voice; NaN = not yet set (the first value is taken as it is, no glide from 0)
-    tiefe_z: Vec<[f32; MAX_STIMMEN]>,
+    tiefe_z: Vec<[f32; N]>,
 }
 
 #[inline]
@@ -231,7 +231,9 @@ fn endlich(x: f32) -> f32 { if x.is_finite() { x } else { 0.0 } }
 
 impl Quell {
     #[inline]
-    fn lies(&self, v: usize, slots: &[Spur], vorher: &[Spur], hz: &Spur, gate: &Spur, vel: &Spur, regler: &[f32; REGLER]) -> f32 {
+    fn lies<const N: usize>(
+        &self, v: usize, slots: &[SpurN<N>], vorher: &[SpurN<N>], hz: &SpurN<N>, gate: &SpurN<N>, vel: &SpurN<N>, regler: &[f32; REGLER],
+    ) -> f32 {
         endlich(match self.q {
             Q::Slot(s) => slots[s][v],
             Q::Vorher(s) => vorher[s][v],
@@ -249,7 +251,10 @@ impl Quell {
 impl Slot {
     /// This slot's offset in the unit of the target for voice `v`, with the depth smoother advanced by `a`.
     #[inline]
-    fn wert(&self, zustand: &mut f32, a: f32, v: usize, bereich: f32, slots: &[Spur], vorher: &[Spur], hz: &Spur, gate: &Spur, vel: &Spur, regler: &[f32; REGLER]) -> f32 {
+    fn wert<const N: usize>(
+        &self, zustand: &mut f32, a: f32, v: usize, bereich: f32, slots: &[SpurN<N>], vorher: &[SpurN<N>], hz: &SpurN<N>, gate: &SpurN<N>,
+        vel: &SpurN<N>, regler: &[f32; REGLER],
+    ) -> f32 {
         let s = self.quelle.lies(v, slots, vorher, hz, gate, vel, regler);
         let s = match self.pol {
             Pol::Bi => s,
@@ -272,13 +277,13 @@ impl Slot {
     }
 }
 
-impl ModZiel {
+impl<const N: usize> ModZiel<N> {
     /// Write the modulated input into `slots[self.aus]` for the `n` voices in use.
     #[inline]
-    pub fn prozess(&mut self, n: usize, slots: &mut [Spur], vorher: &[Spur], hz: &Spur, gate: &Spur, vel: &Spur, regler: &[f32; REGLER]) {
+    pub fn prozess(&mut self, n: usize, slots: &mut [SpurN<N>], vorher: &[SpurN<N>], hz: &SpurN<N>, gate: &SpurN<N>, vel: &SpurN<N>, regler: &[f32; REGLER]) {
         if self.audio || self.phase == 0 {
             let mal = self.einheit != Einheit::Linear;
-            let mut ziel = [0.0f32; MAX_STIMMEN];
+            let mut ziel = [0.0f32; N];
             let a_audio = self.audio;
             // scene slots: read once at voice 0, the same for every voice
             let mut szene = 0.0f32;
@@ -303,7 +308,7 @@ impl ModZiel {
             }
             if self.audio || !self.bereit {
                 self.akt[..n].copy_from_slice(&ziel[..n]);
-                self.schritt = [0.0; MAX_STIMMEN];
+                self.schritt = [0.0; N];
                 self.bereit = !self.audio;
             } else {
                 for v in 0..n {
@@ -314,7 +319,7 @@ impl ModZiel {
         let mal = self.einheit != Einheit::Linear;
         // the base is read in every sample (an edge can move at any rate), the offset ramps
         let b = match self.basis {
-            Quelle::Fest(w) => [w; MAX_STIMMEN],
+            Quelle::Fest(w) => [w; N],
             Quelle::Slot(s) => slots[s],
             Quelle::Vorher(s) => vorher[s],
         };
@@ -332,10 +337,10 @@ impl ModZiel {
     pub(crate) fn zuruecksetzen(&mut self) {
         self.phase = 0;
         self.bereit = false;
-        self.akt = [0.0; MAX_STIMMEN];
-        self.schritt = [0.0; MAX_STIMMEN];
+        self.akt = [0.0; N];
+        self.schritt = [0.0; N];
         for z in &mut self.tiefe_z {
-            *z = [f32::NAN; MAX_STIMMEN];
+            *z = [f32::NAN; N];
         }
     }
 
@@ -408,20 +413,20 @@ fn quelle(name: &str, i: usize, feld: &str, ziel_pos: usize, ctx: &Kontext, verz
 }
 
 /// A target that has active slots, ready to become a `Schritt::Mod`.
-pub struct Plan {
+pub struct Plan<const N: usize> {
     pub knoten: String,
     pub port: String,
-    pub ziel: ModZiel,
+    pub ziel: ModZiel<N>,
 }
 
 /// Check the whole `modulation` array and build one `ModZiel` per modulated input. `n_slots` is the number of slots of the graph so
 /// far; the output slot of target number j is `n_slots + j`. Sources read from the sample before are added to `verz`.
 /// Bypassed slots are checked like the others but build nothing: with every slot of a target bypassed there is no step.
-pub fn baue(mod_slots: &[ModSlot], ctx: &Kontext, n_slots: usize, verz: &mut BTreeSet<usize>) -> Result<Vec<Plan>, Fehler> {
+pub fn baue<const N: usize>(mod_slots: &[ModSlot], ctx: &Kontext, n_slots: usize, verz: &mut BTreeSet<usize>) -> Result<Vec<Plan<N>>, Fehler> {
     if mod_slots.len() > MAX_SLOTS {
         return Err(fehler(MAX_SLOTS, "modulation", format!("{} slots, at most {MAX_SLOTS}", mod_slots.len())));
     }
-    let mut plaene: BTreeMap<(String, String), Plan> = BTreeMap::new();
+    let mut plaene: BTreeMap<(String, String), Plan<N>> = BTreeMap::new();
     for (i, m) in mod_slots.iter().enumerate() {
         let Some((zk, zp)) = m.ziel.split_once('.') else {
             return Err(fehler(i, "ziel", format!("'{}': expected block.port", m.ziel)));
@@ -526,8 +531,8 @@ pub fn baue(mod_slots: &[ModSlot], ctx: &Kontext, n_slots: usize, verz: &mut BTr
                     audio: false,
                     slots: Vec::new(),
                     phase: 0,
-                    akt: [basis_ruhe; MAX_STIMMEN],
-                    schritt: [0.0; MAX_STIMMEN],
+                    akt: [basis_ruhe; N],
+                    schritt: [0.0; N],
                     bereit: false,
                     tiefe_z: Vec::new(),
                 },
@@ -535,15 +540,15 @@ pub fn baue(mod_slots: &[ModSlot], ctx: &Kontext, n_slots: usize, verz: &mut BTr
         });
         p.ziel.audio |= audio;
         p.ziel.slots.push(slot);
-        p.ziel.tiefe_z.push([f32::NAN; MAX_STIMMEN]);
+        p.ziel.tiefe_z.push([f32::NAN; N]);
     }
-    let mut v: Vec<Plan> = plaene.into_values().collect();
+    let mut v: Vec<Plan<N>> = plaene.into_values().collect();
     // the output slots follow the order of the targets in the program, which the caller fixes; keep them dense and unique
     v.sort_by_key(|p| p.ziel.aus);
     Ok(v)
 }
 
-impl Plan {
+impl<const N: usize> Plan<N> {
     /// Set the base the step reads (the input as it was before the redirect).
     pub fn mit_basis(mut self, basis: Quelle) -> Self {
         self.ziel.basis = basis;

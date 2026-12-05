@@ -59,7 +59,7 @@ fn manifest_has_the_sizes_of_the_stand_ins_and_names_every_source() {
         assert!(quellen.iter().all(|q| hex(&q["sha256"]) && q["path"].as_str().map_or(false, |p| p.ends_with(".wav"))), "{g}: source entry");
         summe += frames as u64 * 8;
     }
-    assert!(summe < 40_000_000, "the packs together must stay below 40 MB, are {summe}");
+    assert!(summe < 70_000_000, "the packs together must stay below 70 MB, are {summe}");
 }
 
 #[test]
@@ -105,5 +105,96 @@ fn every_pack_names_its_vcsl_source_files() {
         let g = name.trim_end_matches(".f32");
         let teil = q.split("## ").find(|t| t.starts_with(g)).unwrap_or_else(|| panic!("{g} missing in SOURCES.md"));
         assert!(teil.contains(".wav"), "{g}: no VCSL file names");
+    }
+}
+
+/// Zone rows `[start, end, root, lo, hi, vlo, vhi, gain, ...]` of the sampler node of a graph.
+fn zonen_des_graphen(g: &str) -> Vec<Vec<f64>> {
+    let v: serde_json::Value = serde_json::from_str(&graph(g)).unwrap();
+    let smp = v["knoten"].as_array().unwrap().iter().find(|k| k["art"] == "sampler").unwrap_or_else(|| panic!("{g}: no sampler"));
+    let flach: Vec<f64> = smp["zonen"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+    flach.chunks(12).map(|c| c.to_vec()).collect()
+}
+
+#[test]
+fn layers_of_a_note_share_root_and_keys() {
+    for (name, _) in VCSL_DATEIEN {
+        let g = name.trim_end_matches(".f32");
+        let mut je_tasten: std::collections::BTreeMap<(i64, i64), Vec<&Vec<f64>>> = Default::default();
+        let zonen = zonen_des_graphen(g);
+        for z in &zonen { je_tasten.entry((z[3] as i64, z[4] as i64)).or_default().push(z); }
+        for ((lo, hi), mut zs) in je_tasten {
+            assert!(zs.iter().all(|z| z[2] == zs[0][2]), "{g} keys {lo}..{hi}: the layers have different roots");
+            zs.sort_by(|a, b| a[5].partial_cmp(&b[5]).unwrap());
+            let mut erwartet = 1.0;
+            for z in &zs {
+                assert_eq!(z[5], erwartet, "{g} keys {lo}..{hi}: velocity gap or overlap at {erwartet}");
+                assert!(z[6] >= z[5], "{g} keys {lo}..{hi}: empty velocity range");
+                erwartet = z[6] + 1.0;
+            }
+            assert_eq!(erwartet, 128.0, "{g} keys {lo}..{hi}: velocity ranges do not reach 127");
+        }
+    }
+}
+
+/// Spectral centroid (Hz) of 0.1 .. 0.6 s of a note played at `vel` (left channel, 16384 samples from 0.1 s).
+fn schwerpunkt(p: &mut Programm, note: u8, vel: f32) -> f64 {
+    p.note_an(note, vel);
+    let mut l = Vec::with_capacity(16_384);
+    for i in 0..(4_800 + 16_384) {
+        let (a, _) = p.sample_stereo();
+        if i >= 4_800 { l.push(a); }
+    }
+    p.note_aus(note);
+    for _ in 0..48_000 { p.sample_stereo(); }
+    let n = l.len();
+    for (i, x) in l.iter_mut().enumerate() { *x *= 0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / n as f32).cos(); }
+    let mut fft = realfft::RealFftPlanner::<f32>::new();
+    let r2c = fft.plan_fft_forward(n);
+    let mut sp = r2c.make_output_vec();
+    r2c.process(&mut l, &mut sp).unwrap();
+    let (mut zaehler, mut nenner) = (0.0f64, 0.0f64);
+    for (k, c) in sp.iter().enumerate() {
+        let m = c.norm() as f64;
+        zaehler += m * k as f64 * SR as f64 / n as f64;
+        nenner += m;
+    }
+    zaehler / nenner
+}
+
+#[test]
+fn grand_piano_gets_brighter_with_velocity() {
+    let Some(w) = gebaute_packs() else { return };
+    let mut p = uebersetze_mit_wurzel(&graph("vcsl-grand-piano"), SR, Some(&w)).unwrap();
+    for note in [48u8, 64, 72] {
+        let weich = schwerpunkt(&mut p, note, 0.39);
+        let hart = schwerpunkt(&mut p, note, 0.79);
+        assert!(hart > weich, "note {note}: centroid at velocity 0.79 ({hart:.0} Hz) is not above 0.39 ({weich:.0} Hz)");
+    }
+}
+
+/// RMS of the left channel over the first second of a note played at `vel`.
+fn rms_erste_sekunde(p: &mut Programm, note: u8, vel: f32) -> f64 {
+    p.note_an(note, vel);
+    let mut summe = 0.0f64;
+    for _ in 0..48_000 {
+        let (l, _) = p.sample_stereo();
+        summe += (l as f64) * (l as f64);
+    }
+    p.note_aus(note);
+    for _ in 0..48_000 { p.sample_stereo(); }
+    (summe / 48_000.0).sqrt()
+}
+
+#[test]
+fn vibraphone_steps_up_in_level_with_velocity() {
+    let Some(w) = gebaute_packs() else { return };
+    let mut p = uebersetze_mit_wurzel(&graph("vcsl-vibraphone"), SR, Some(&w)).unwrap();
+    // F2, D4 and C5 of the source, one octave up (the entry's `oktave` is 12): keys 53, 74 and 84.
+    for note in [53u8, 74, 84] {
+        let weich = rms_erste_sekunde(&mut p, note, 0.39);
+        let hart = rms_erste_sekunde(&mut p, note, 0.79);
+        let db = 20.0 * (hart / weich).log10();
+        assert!(db >= 6.0, "note {note}: velocity 0.79 is only {db:.1} dB above 0.39 (soft {weich:.5}, hard {hart:.5})");
     }
 }

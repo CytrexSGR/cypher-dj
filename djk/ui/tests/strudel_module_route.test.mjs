@@ -6,6 +6,7 @@ import { belegeTestInstanz } from './support/instance.mjs';
 import { echterServer, hol } from './support/echter_server.mjs';
 
 belegeTestInstanz();
+process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = '30000';   // the 2 s wall-clock check child loses on a starved core (CI 392: a 400 time limit); the cap only bounds a hang
 const T = { timeout: 300_000 };   // bounds a real hang only: under one starved core a single test of this file takes 25 s
 const stromSpuren = (p) => p.spuren.filter((s) => s.art === 'strom');
 
@@ -63,6 +64,7 @@ test('C4: silence on a stream without a strom track makes none (stille has no si
   assert.equal(projekt().rev, rev, 'the project was not touched');
   assert.match(fs.readFileSync(`${muster}6/strom1.js`, 'utf8'), /silence/, 'the pattern itself is written');
   r = await post('/strudel', { strom: 6, text: 'note("c3")' });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
   assert.equal(r.j.strom_spur_neu, true, 'a pattern that sounds gets its track as before');
 });
 

@@ -117,3 +117,78 @@ test('oszi: pump per beat lists the dip in dB and where in the beat the minimum 
   assert.deepEqual(oszi(reihe(4000, () => 0.5), { sek: 4, bpm: null }).pump_je_schlag, []);
   assert.deepEqual(oszi(reihe(4000, () => 0.0001), { sek: 4, bpm: 120 }).pump_je_schlag, []);
 });
+
+// ---- W27 A1: the onset detector dates fast hits (no fixed pause; it follows the level) ----
+// Hits as an envelope: each hit jumps to `a` (after a linear attack of `att` ms) and decays with `tau` ms; tails of neighbours add up.
+function treffer(n, zeiten, { tau = 20, a = 0.3, att = 0, boden = 0.0005 } = {}) {
+  return reihe(n, (i) => {
+    let v = boden;
+    for (const t of zeiten) if (i >= t) { const d = i - t; v += a * (d < att ? d / att : 1) * Math.exp(-Math.max(0, d - att) / tau); }
+    return v;
+  });
+}
+const datum = (r) => r.einsaetze.map((e) => r.n - 1 + e.t_ms);   // onset dates as record index (ms from the window start)
+// every hit has exactly one onset, dated within `tol` ms of the hit
+function trifft(r, zeiten, tol, was) {
+  const d = datum(r);
+  assert.equal(d.length, zeiten.length, `${was}: ${d.length} onsets for ${zeiten.length} hits: ${d.slice(0, 12)}`);
+  d.forEach((x, k) => assert.ok(Math.abs(x - zeiten[k]) <= tol, `${was}: hit ${k} at ${zeiten[k]} dated ${x}`));
+}
+const sechzehntel = (bpm, von = 200, bis = 5000, swing = 0) => {
+  const s = 60000 / bpm / 4, z = [];
+  for (let k = 0, t = von; t < bis; k++, t = von + k * s) z.push(Math.round(t + (k % 2 ? swing * s : 0)));
+  return z;
+};
+
+test('oszi: straight 16ths at 126, 150, 174 and 200 BPM each give one onset per hit, dated within 2 ms', () => {
+  for (const bpm of [126, 150, 174, 200]) {
+    const z = sechzehntel(bpm);
+    trifft(oszi(treffer(5200, z), { sek: 5.2, bpm: null }), z, 2, `${bpm} BPM`);
+  }
+});
+
+test('oszi: hits on the tail of the one before are found while the tail has fallen 6 dB or more between them', () => {
+  for (const tau of [10, 30, 60]) for (const bpm of [126, 200]) {
+    const z = sechzehntel(bpm);
+    trifft(oszi(treffer(5200, z, { tau }), { sek: 5.2, bpm: null }), z, 2, `tau ${tau} ms at ${bpm} BPM`);
+  }
+  // a tail that stays within 6 dB of the next hit hides it: the limit of an envelope detector, not a pause
+  const z = sechzehntel(200);
+  assert.ok(oszi(treffer(5200, z, { tau: 100 }), { sek: 5.2, bpm: null }).einsaetze.length < z.length / 2);
+});
+
+test('oszi: swung 16ths and 8th triplets are dated too', () => {
+  const sw = sechzehntel(126, 200, 5000, 0.25);
+  trifft(oszi(treffer(5200, sw), { sek: 5.2, bpm: null }), sw, 2, 'swung 126');
+  const sw174 = sechzehntel(174, 200, 5000, 0.25);
+  trifft(oszi(treffer(5200, sw174), { sek: 5.2, bpm: null }), sw174, 2, 'swung 174');
+  const tri = []; for (let t = 200; t < 5000; t += 1000 / 6) tri.push(Math.round(t));
+  trifft(oszi(treffer(5200, tri), { sek: 5.2, bpm: null }), tri, 2, 'triplets');
+});
+
+test('oszi: a flam of 30 ms stays one onset, a pair 60 ms apart is two', () => {
+  for (let phase = 0; phase < 10; ++phase) {   // the 10 ms blocks make the result depend on where the hit falls in a block: every phase must give one onset
+    const flam = []; for (let t = 200 + phase; t < 4800; t += 500) flam.push(t, t + 30);
+    const e = datum(oszi(treffer(5200, flam, { tau: 10 }), { sek: 5.2, bpm: null }));
+    assert.equal(e.length, flam.length / 2, `phase ${phase}: ${e}`);
+  }
+  const paar = []; for (let t = 200; t < 4800; t += 500) paar.push(t, t + 60);
+  trifft(oszi(treffer(5200, paar, { tau: 10 }), { sek: 5.2, bpm: null }), paar, 2, 'pairs 60 ms apart');
+});
+
+test('oszi: a long attack ramp is one onset, a slow swell of a pad is none', () => {
+  for (const att of [5, 20, 35]) {
+    const z = [300, 1300, 2300];
+    trifft(oszi(treffer(3000, z, { tau: 200, att }), { sek: 3, bpm: null }), z, att + 10, `attack ${att} ms`);
+  }
+  // 0.0005 -> 0.3 over 4 s is 55 dB: 0.7 dB per 50 ms
+  const swell = oszi(reihe(4000, (i) => 0.0005 * (600 ** (i / 4000))), { sek: 4, bpm: null });
+  assert.deepEqual(swell.einsaetze, []);
+});
+
+test('oszi: an onset needs the quiet reference after the peak of the last one (a bump on a steady tone is none)', () => {
+  const z = [200];
+  const r = oszi(reihe(3000, (i) => (i < 200 ? 0.0005 : 0.3 * (1 + 0.15 * Math.sin(i / 40)))), { sek: 3, bpm: null });
+  assert.equal(r.einsaetze.length, 1, JSON.stringify(r.einsaetze));
+  trifft(r, z, 2, 'steady tone');
+});

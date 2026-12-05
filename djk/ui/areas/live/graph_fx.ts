@@ -12,7 +12,8 @@ import { instanz } from '../../paths.ts';
 import { PFAD } from '../../hand_operation.ts';
 import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
 import { istBkStrom, kanalVonStrom, stromVonKanal } from '../../../contract/streams.ts';
-import { baueGraphPlaetze, parsePlatzId, type GraphPlatz } from '../../graph_slots.ts';   // Wave 4: graph slots as data
+import { baueGraphPlaetze, parsePlatzId, type GraphPlatz } from '../../graph_slots.ts';
+import { kanalBelegung, stromEffekt } from '../../graph_belegt.ts';   // Wave 4: graph slots as data
 import { findeGraph, reglerVonGraph, GRAPH_NAME, GRAPH_KANAELE, INSTRUMENT_KANAELE, EFFEKT_KANAELE } from '../../graphs.ts';
 import { GRAPH_ABGELEHNT } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
@@ -68,6 +69,12 @@ export async function graphLaden(this: Oberflaeche, d: Record<string, unknown>, 
 // S17: the body of POST /graph as a function with an explicit source, shared with the Bereich bridge (bereichKontext().baukasten)
 // `wieder` (restore after a kern restart, graphWieder): the graph was sounding before the restart, so Cypher's pre-checks for a NEW load (kit mode, Stop
 // Cypher, AUTO off) do not apply here; the caller decides about Stop Cypher. The channel is not marked as set again either.
+// Wave 25 S2: after a removal the Baukasten streams (5, 6, 7, 9, 10) have no sound of their own: the answer says so (streams 1 to 3 fall back to Surge, the synth or the kit)
+export function ohneInstrument(this: Oberflaeche, kanal: string): Record<string, unknown> {
+  const strom = stromVonKanal(kanal);
+  if (strom === null || !istBkStrom(strom) || this.stand.graphen_geladen[kanal]) return {};
+  return { ohne_instrument: true, text: `stream ${strom} has no instrument now: nothing sounds there until one is loaded (graph {kanal: "${kanal}", name})` };
+}
 export async function graphSetzen(this: Oberflaeche, d: Record<string, unknown>, quelle: string, o: { wieder?: boolean } = {}): Promise<{ code: number; j: Record<string, unknown> }> {
   const kanal = d.kanal, name = d.name;
   if (typeof kanal !== 'string' || !GRAPH_KANAELE.includes(kanal)) return { code: 400, j: { fehler: 'ausserhalb_bereich' } };
@@ -90,7 +97,12 @@ export async function graphSetzen(this: Oberflaeche, d: Record<string, unknown>,
   if (neuG && !(instrument ? INSTRUMENT_KANAELE : EFFEKT_KANAELE).includes(kanal)) return { code: 400, j: { fehler: 'falsche_art', art: neuG.art } };
   // one graph per channel: an effect does not go onto a channel whose stream plays an instrument graph, nor the other way round (on erz/<n> the effect side is the bk insert)
   if (neuG && jetzt !== '' && jetzt !== name && istInstrument(jetzt) !== instrument) {
-    return { code: 409, j: { fehler: 'belegt', kanal, graph: jetzt, text: `${kanal} carries the ${instrument ? 'effect' : 'instrument'} graph ${jetzt}: take it off first` } };
+    // the refusal names the slot the other tools name (GET /graph/plaetze, graphen belegt): strom/<n> for the instrument of a stream, ins/bk/<slot> for its effect insert
+    const b = kanalBelegung(this.proj.zugang.offen()?.projekt ?? null, this.stand.graphen_geladen, (n) => findeGraph(n)?.art ?? null)[kanal];
+    const art = istInstrument(jetzt) ? 'instrument' : 'effekt', platz = b?.platz ?? kanal;
+    const alle = stromKanal !== null && art === 'effekt' ? stromEffekt(this.proj.zugang.offen()?.projekt ?? null, stromKanal)?.alle ?? [platz] : [platz];
+    const wo = platz === kanal ? '' : art === 'effekt' && stromKanal !== null ? ` (${alle.length > 1 ? 'slots' : 'slot'} ${alle.join(', ')}, the insert${alle.length > 1 ? 's' : ''} of the strom track of stream ${stromKanal}; graph_plaetze lists ${alle.length > 1 ? 'them' : 'it'} there)` : ` (slot ${platz})`;
+    return { code: 409, j: { fehler: 'belegt', kanal, graph: jetzt, art, platz, text: `${kanal} carries the ${instrument ? 'effect' : 'instrument'} graph ${jetzt}${wo}: take it off first with graph {kanal: "${kanal}", name: ""}` } };
   }
   const strom = erz ? (stromKanal as number) : 0;
   // S15 (break 7): a stream whose erzeuger runs in kit mode sends kit indices, a graph would get wrong or no notes. Unknown mode passes.
@@ -137,7 +149,7 @@ export async function graphSetzen(this: Oberflaeche, d: Record<string, unknown>,
   }
   // an instrument graph sounds in a container only through a strom track that reads its stream: say so when none does (a hint, not a refusal)
   const ohneSpur = erz && name !== '' && !this.stromSpurDa(strom);
-  return { code: 200, j: { ok: true, kanal, name, quittung, ...(warnung ? { warnung } : {}), ...(ohneSpur ? { hinweis: 'kein_strudel_modul' } : {}) } };
+  return { code: 200, j: { ok: true, kanal, name, quittung, ...(warnung ? { warnung } : {}), ...(ohneSpur ? { hinweis: 'kein_strudel_modul' } : {}), ...(name === '' && erz ? ohneInstrument.call(this, kanal) : {}) } };
 }
 // The strom track of stream n in a placed strudel module of the open live project (none: no strudel module, or no track for the stream yet)
 export function stromSpurDa(this: Oberflaeche, strom: number): boolean {
@@ -163,9 +175,11 @@ export async function graphAlsInsert(this: Oberflaeche, strom: number, kanal: st
   if (!modul || platzVonGruppe(o.projekt, modul.id) === null) return { code: 409, j: { fehler: 'kein_strudel_modul', strom, text: 'no place holds the strudel module; place it with POST /plaetze' } };
   const da = this.bkInsertVonStrom(strom);
   if (name === '') {
-    if (!da) return { code: 200, j: { ok: true, kanal, name: '', entfernt: false } };
-    const r = await this.proj.sitzung.aendern({ rev: o.projekt.rev, label: `Strom ${strom} graph off`, befehle: [{ befehl: 'insert_entfernen', insert_id: da.id }] }, quelle);
-    return r.code === 200 ? { code: 200, j: { ok: true, kanal, name: '', entfernt: true } } : { code: r.code, j: r.j };
+    if (!da) return { code: 200, j: { ok: true, kanal, name: '', entfernt: false, ...ohneInstrument.call(this, kanal) } };
+    // the channel holds one graph: taking it off removes every bk insert of the strom track (a track can carry several through project edits), as ONE step
+    const weg = (stromSpur(o.projekt, strom)?.inserts ?? []).filter((i) => i.art === 'bk');
+    const r = await this.proj.sitzung.aendern({ rev: o.projekt.rev, label: `Strom ${strom} graph off`, befehle: weg.map((i) => ({ befehl: 'insert_entfernen', insert_id: i.id })) }, quelle);
+    return r.code === 200 ? { code: 200, j: { ok: true, kanal, name: '', entfernt: true, ...(weg.length > 1 ? { inserts_entfernt: weg.length } : {}), ...ohneInstrument.call(this, kanal) } } : { code: r.code, j: r.j };
   }
   if (da?.graph === name) return { code: 200, j: { ok: true, kanal, name, insert_id: da.id, unveraendert: true } };
   try { await this.sorgeFuerStromSpur(strom, quelle); } catch (e) { const r = alsAntwort(e, this.bereichKontext()); return { code: r.code, j: r.j }; }

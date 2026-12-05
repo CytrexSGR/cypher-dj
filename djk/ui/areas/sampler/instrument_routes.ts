@@ -3,7 +3,7 @@
 import type http from 'node:http';
 import type { BereichKontext, Route } from '../../http/router.ts';
 import { json } from '../../http/transport.ts';
-import { aendereBlenden, baueInstrument, dateienVon, pruefeBlenden, instrumentLauf, instrumentName, instrumentText, liesInstrument, listeInstrumente, loescheInstrument, mitteVon, zeileVon, type Instrument } from '../../sampler/instrument.ts';
+import { aendereBlenden, baueInstrument, dateienVon, graphStimmen, pruefeBlenden, instrumentLauf, instrumentName, instrumentText, liesInstrument, listeInstrumente, loescheInstrument, mitteVon, zeileVon, type Instrument } from '../../sampler/instrument.ts';
 import { neuerSpitzenSpeicher, zonenKarte, zonenSpitzen } from '../../sampler/instrument_map.ts';
 import { exportiereSfz, importiereSfz } from '../../sampler/sfz_instrument.ts';
 import { SchnittFehler, type Ordner } from '../../sampler/schnitt.ts';
@@ -163,7 +163,7 @@ export function instrumentRouten(ctx: BereichKontext, opt: SamplerOptionen): Rou
   return [
     post('/sampler/instrument', neu),
     { methode: 'GET', pfad: '/sampler/instrument/lauf', schutz: 'offen', handler: async (_q, r) => antworte(r, () => ({ code: 200, j: instrumentLauf() })) },
-    { methode: 'GET', pfad: '/sampler/instrumente', schutz: 'offen', handler: async (_q, r) => antworte(r, () => ({ code: 200, j: { instrumente: listeInstrumente(ordner()).map(zeileVon) } })) },
+    { methode: 'GET', pfad: '/sampler/instrumente', schutz: 'offen', handler: async (_q, r) => antworte(r, () => ({ code: 200, j: { instrumente: listeInstrumente(ordner()).map((i) => { const stimmen = graphStimmen(i.id, ordner()); return { ...zeileVon(i), ...(stimmen !== undefined ? { stimmen } : {}) }; }) } })) },
     { methode: 'GET', pfad: '/sampler/instrument/zonen', schutz: 'offen', handler: async (_q, r, url) => antworte(r, () => ({ code: 200, j: zonenKarte(gefunden(idArg(url.searchParams.get('id')))) })) },
     { methode: 'GET', pfad: '/sampler/instrument/spitzen', schutz: 'offen', handler: async (_q, r, url) => antworte(r, () => spitzen(url)) },
     post('/sampler/instrument/sfz', sfzNeu),

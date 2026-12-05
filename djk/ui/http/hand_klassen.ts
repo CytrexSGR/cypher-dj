@@ -46,6 +46,8 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   presets_anwenden: S, modul_blend: S, import_datei: S, preset_vorhoeren: S,
   // a live recording: a new file, never overwrites
   mix_aufnahme: { ...S, aktionen: { stand: L } },
+  // the counter per voice: the read is a read, the four actions (rolle, gelobt, zu_viel, faktor) are writes of the class the stream write has
+  gewissen: { ...S, aktionen: { stand: L } },
   // destructive: stops sound
   deck_stopp: stoppt('stops the deck, which silences the loop that is playing'),
   stille: stoppt('releases the generators and silences what plays'),
@@ -113,6 +115,10 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
     },
     lesendePost: ['/analyse/referenz/messen', '/analyse/referenz/groove', '/analyse/referenz/kicks'],
   },
+  // wave 25: the overview reads many routes at once; its two POSTs only read (the sound list and the preset count), sent with the aktion header liste
+  ueberblick: { ...L, aktionen: { liste: L }, lesendePost: ['/klang', '/presets/suche'] },
+  // wave 26: the step map evaluates patterns and writes nothing; its POST only reads
+  schritte: { ...L, lesendePost: ['/schritte'] },
   klang_runde: { ...S, aktionen: { lage: L } },
   mix_runde: { ...S, aktionen: { lage: L, noten_vorschlag: L } },
   proj_transport: { ...S, aktionen: { stopp: stoppt('stops the transport of the open project') } },

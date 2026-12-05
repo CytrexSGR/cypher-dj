@@ -188,23 +188,25 @@ fn alle_sylphe_presets_haben_pegel_ohne_gleichanteil_und_mono_bass() {
         if db(pz) > -1.4 { fehler.push(format!("{name}: peak {:.2} dBFS", db(pz))); }
         if db(tpk) > -1.0 { fehler.push(format!("{name}: true peak {:.2} dBTP", db(tpk))); }
         // loudness floor and ceiling, per seed: synth-hydra presets span -30.1 to -16.6 LUFS on this phrase (median -20.5);
-        // the floor sits above the old levels (-29 to -21 LUFS) so that the presets cannot drift quiet again
-        for x in &lu { if !(-25.0..=-16.6).contains(x) { fehler.push(format!("{name}: {x:.1} LUFS outside -25.0 .. -16.6")); } }
+        // the floor sits above the levels of the loudness rule (2026-12-04: the output gain came down so that the eight-note chord at
+        // velocity 127 stays under -3 dBFS; the quietest presets now read -27.1 LUFS here) so that the presets cannot drift quieter
+        for x in &lu { if !(-28.0..=-16.6).contains(x) { fehler.push(format!("{name}: {x:.1} LUFS outside -28.0 .. -16.6")); } }
 
         if dcr >= -60.0 { fehler.push(format!("{name}: dc/rms {dcr:.1} dB")); }
         if c < 0.95 { fehler.push(format!("{name}: low corr {c:.3}")); }
     }
-    // the median of the ten presets stays within 2 LU of the synth-hydra median (-20.5 LUFS)
+    // the median of the ten presets stays within 3 LU of the synth-hydra median (-20.5 LUFS); it reads -22.4 since the loudness rule
     mitte.sort_by(|a, b| a.partial_cmp(b).unwrap());
     let med = (mitte[4] + mitte[5]) / 2.0;
     println!("MESS sylphe_pegel median LUFS {med:+.2} (synth-hydra -20.5)");
-    if !(-22.5..=-18.5).contains(&med) { fehler.push(format!("median {med:.2} LUFS outside -22.5 .. -18.5")); }
+    if !(-23.5..=-18.5).contains(&med) { fehler.push(format!("median {med:.2} LUFS outside -23.5 .. -18.5")); }
     assert!(fehler.is_empty(), "{}", fehler.join("; "));
 }
 
 /// Source switch and default level (measured 2026-12-04: the vowel table was +19.9 dB and the noise +8.0 dB above the file at the same
 /// settings, and the default patch sat at -30.1 LUFS momentary against -25.3 / -23.7 for synth-phoenix / synth-hydra): at the default
-/// settings all three sources stay within 3 dB of each other, and the default sits near -24 LUFS like the other flagship synths.
+/// settings all three sources stay within 3 dB of each other. The default sits near -27.7 LUFS since the loudness rule (2026-12-04:
+/// the output gain came down for the eight-note chord bound of -3 dBFS at velocity 127; `lautheit_alle` holds the rule itself).
 #[test]
 fn quellen_stehen_im_vorgabezustand_gleich_laut() {
     let w = wurzel();
@@ -223,5 +225,5 @@ fn quellen_stehen_im_vorgabezustand_gleich_laut() {
     }
     let (lo, hi) = (lu.iter().cloned().fold(f64::MAX, f64::min), lu.iter().cloned().fold(f64::MIN, f64::max));
     assert!(hi - lo <= 3.0, "sources span {:.1} dB at the default settings (file {:.1}, vowels {:.1}, noise {:.1} LUFS)", hi - lo, lu[0], lu[1], lu[2]);
-    assert!((-26.0..=-22.0).contains(&lu[0]), "default level {:.1} LUFS is not near -24", lu[0]);
+    assert!((-29.0..=-26.0).contains(&lu[0]), "default level {:.1} LUFS is not near -27.7", lu[0]);
 }

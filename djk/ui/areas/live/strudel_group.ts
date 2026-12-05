@@ -15,6 +15,9 @@ import { legeGruppeAb, stellWiederHer, GRUPPE_MUSTER } from '../../../generator/
 import { musterSatz } from './pattern_satz.ts';
 import { beatJetzt, grenzeBeats, landeBeat, auswerten } from './strudel_group_bar.ts';
 import { autoAusText } from '../../auto_off_text.ts';
+import { faktenForm, stromHinweise, type MusterFakten } from './strudel_hints.ts';
+import { stromZustand } from './strudel.ts';
+import { schreibHinweise } from './schritte_hints.ts';
 
 const PRUEFEN = path.join(REPO, 'djk', 'generator', 'pattern_pruefen.mjs');
 const POLL_MS = 25;
@@ -26,7 +29,7 @@ const liesJson = (datei: string): any => { try { return JSON.parse(fs.readFileSy
 const schlafe = (ms: number) => new Promise<void>((f) => setTimeout(f, ms));
 
 // One spawn of the check child: refusal -> {fehler, strom}; success -> compile ms per stream.
-function pruefeAlle(this: Oberflaeche, liste: Eintrag[]): Promise<{ ms: Record<number, number>; hinweise: Record<number, string[]> } | Abweisung> {
+export function pruefeAlle(this: Oberflaeche, liste: Eintrag[]): Promise<{ ms: Record<number, number>; hinweise: Record<number, string[]>; fakten: Record<number, MusterFakten | null>; inhalt: Record<number, string> } | Abweisung> {
   const strudel = path.dirname(strudelPakete());
   const limit = strudelZeitlimitMs() * liste.length;
   return new Promise((fertig) => {
@@ -56,7 +59,9 @@ function pruefeAlle(this: Oberflaeche, liste: Eintrag[]): Promise<{ ms: Record<n
       }
       let j: any = null;
       try { j = code === 0 ? JSON.parse(aus.trim().split('\n').pop() ?? '') : null; } catch { /* below */ }
-      if (j?.ok === true && j.ms) return fertig({ ms: j.ms, hinweise: j.hinweise && typeof j.hinweise === 'object' ? j.hinweise : {} });
+      if (j?.ok === true && j.ms) return fertig({ ms: j.ms, hinweise: j.hinweise && typeof j.hinweise === 'object' ? j.hinweise : {},
+        fakten: Object.fromEntries(Object.entries(j.fakten && typeof j.fakten === 'object' ? j.fakten : {}).map(([k, v]) => [k, faktenForm(v)])),
+        inhalt: Object.fromEntries(Object.entries(j.inhalt && typeof j.inhalt === 'object' ? j.inhalt : {}).filter(([, v]) => typeof v === 'string')) as Record<number, string> });
       const zeilen = fehler.split('\n').map((z) => z.trim()).filter((z) => z && !/^Node\.js v/.test(z));
       const grund = zeilen.find((z) => /Error|ERR_|muster_pruefen:/.test(z)) ?? zeilen.pop() ?? `rc ${code}`;
       fertig({ code: 400, j: { fehler: `Line 1: check failed (${grund.slice(0, 200)})` } });
@@ -116,6 +121,7 @@ async function strudelGruppeLauf(this: Oberflaeche, d: Record<string, unknown>):
   const { liste, von } = v;
   const pr = await pruefeAlle.call(this, liste);
   if ('code' in pr) return pr;
+  this.gewissenSehen(null);   // the counter of material age sees the streams as they are before this group replaces them
   const gruppe = `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   if (!GRUPPE_MUSTER.test(gruppe)) return { code: 500, j: { fehler: 'intern' } };
   type Erinnert = { text: string | null; von: unknown; zeit: unknown; bezeichnung: string | null; versatz: number; anker: number | undefined };
@@ -180,9 +186,15 @@ async function strudelGruppeLauf(this: Oberflaeche, d: Record<string, unknown>):
       }
     });
   }
+  for (const x of liste) if (ausgang[x.strom] === 'gelandet') this.gewissen.muster(x.strom, { text: x.text, inhalt: pr.inhalt[x.strom] ?? null, spielt: pr.fakten[x.strom] ? pr.fakten[x.strom]!.ereignisse > 0 : null });
+  // wave 25 S1: the stream cannot sound its pattern; wave 26 V3: the findings on the step map that each landed pattern takes part in (one map with all of them in place)
+  const w25 = new Map(liste.map((x) => [x.strom, stromHinweise(x.strom, pr.fakten[x.strom] ?? null, stromZustand.call(this, x.strom))]));
+  const gelandet = liste.filter((x) => ausgang[x.strom] === 'gelandet');
+  const w26 = await schreibHinweise.call(this, gelandet.map((x) => ({ strom: x.strom, text: x.text, fakten: pr.fakten[x.strom] ?? null })), new Set(gelandet.filter((x) => w25.get(x.strom)!.length > 0).map((x) => x.strom)));
   const stroeme = liste.map((x) => ausgang[x.strom] === 'gelandet'
-    ? { strom: x.strom, nr: staende[x.strom]?.nr, ab_beat: staende[x.strom]?.ab_beat, hinweise: pr.hinweise[x.strom] ?? [] }
+    ? { strom: x.strom, nr: staende[x.strom]?.nr, ab_beat: staende[x.strom]?.ab_beat, hinweise: [...(pr.hinweise[x.strom] ?? []), ...w25.get(x.strom)!, ...(w26.get(x.strom) ?? [])] }
     : { strom: x.strom, verpasst: ausgang[x.strom] === 'verpasst' ? 'verpasst' : 'keine_antwort' });
   this.opt.log?.({ typ: 'muster_gruppe', gruppe, stroeme: liste.map((x) => x.strom), ab_beat: ab, verpasst: schlecht.map((x) => x.strom) });
-  return { code: 200, j: { ok: true, gruppe, ab_beat: ab, takt: ab / proTakt + 1, stroeme } };
+  const gewissen = this.gewissen.hinweis(null, this.gewissenRolle);   // W26 W3: ONE hint when a stream outside this group is overdue
+  return { code: 200, j: { ok: true, gruppe, ab_beat: ab, takt: ab / proTakt + 1, stroeme, ...(gewissen ? { hinweise: [gewissen] } : {}) } };
 }

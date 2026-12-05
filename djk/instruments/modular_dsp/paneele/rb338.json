@@ -17,7 +17,7 @@
       {"id": "accent", "type": "knob", "label": "Accent", "bind": {"param": "accent"}, "format": "percent", "default": 0.6}
     ]},
     { "id": "out", "title": "OUT", "cols": 1, "controls": [
-      {"id": "vol", "type": "knob", "label": "Volume", "bind": {"param": "lautstaerke"}, "format": "db", "default": 0.7103}
+      {"id": "vol", "type": "knob", "label": "Volume", "bind": {"param": "lautstaerke"}, "format": "db", "default": 0.9368}
     ]}
   ]
 }

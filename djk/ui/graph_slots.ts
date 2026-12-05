@@ -9,6 +9,7 @@ import { KONSOLE_PLAETZE, type PlatzArt } from './graph_platz_table.ts';
 import { INSTRUMENT_STROEME, kanalVonStrom } from '../contract/streams.ts';
 import { alleInserts, bkSlot, BK_LIVE_SLOTS, MAX_INS_BK, type Insert, type Projekt, type Spur } from './project/model.ts';
 import type { GraphArt } from './graphs.ts';
+import { stromEffekt } from './graph_belegt.ts';
 
 export type { PlatzArt };
 export { KONSOLE_PLAETZE };
@@ -29,6 +30,9 @@ export interface GraphPlatz {
   knopf_praefix: string;
   /** the knobs the loaded graph names; `wert` only where a value is known (kern mirror or project) */
   knoepfe: { k: number; name: string; wert?: number }[];
+  /** `strom/<n>` only, when the strom track of the stream carries an effect insert: the slot that holds it (`ins/bk/<slot>`) and its graph, `weitere` the slots of further bk inserts of that track. `graph` above is the
+   *  instrument half of the channel, so null with `effekt` set means the channel is taken by the effect (one graph per channel). */
+  effekt?: { platz: string; graph: string; weitere?: string[] };
 }
 
 /** What the builder needs from the page server. All inputs are plain data or a lookup, so a test builds them by hand. */
@@ -75,8 +79,10 @@ export function baueGraphPlaetze(e: PlatzEingabe): GraphPlatz[] {
     const graph = e.geladen[kanal] || null;
     const praefix = `strom/${n}/bk/`;
     const instrument = (INSTRUMENT_STROEME as readonly number[]).includes(n);   // stream 1 is the drum kit: its notes are kit indices, no graph
+    const fx = stromEffekt(e.projekt, n);
     aus.push({ id: `strom/${n}`, ebene: 'modul', ort: { art: 'strom', ref: n }, arten: instrument ? ['instrument'] : [], latenz_max: 0, besitzer: 'kern',
-      graph: instrument ? graph : null, knopf_praefix: praefix, knoepfe: instrument ? knoepfe(graph, e.graph, (k) => e.regler[`${praefix}${k}`]) : [] });
+      graph: instrument ? graph : null, knopf_praefix: praefix, knoepfe: instrument ? knoepfe(graph, e.graph, (k) => e.regler[`${praefix}${k}`]) : [],
+      ...(fx ? { effekt: { platz: fx.platz, graph: fx.graph, ...(fx.alle.length > 1 ? { weitere: fx.alle.slice(1) } : {}) } } : {}) });
   }
   const p = e.projekt;
   if (!p) return aus;

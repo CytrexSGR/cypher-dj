@@ -161,7 +161,7 @@ A knob that is a modulation target carries a small counter badge. Clicking it li
 an editable depth. A ring around the knob shows how far the modulation can move it (read only, in the device colour).
 Dragging a source onto a knob is not part of this version.
 
-Modwheel, aftertouch and pitch bend are not sources yet: the note block does not receive them.
+Pitch bend and the mod wheel reach the note block (`note.hz` is bent, `note.mod` carries the wheel 0..1); aftertouch is not a source yet.
 
 ## Front panels
 

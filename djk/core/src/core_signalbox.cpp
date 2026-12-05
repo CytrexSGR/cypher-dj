@@ -309,7 +309,8 @@ void Kern::audio(int64_t n0, int n) {
 // belegt werden. Echtzeit: keine Allokation, kein I/O.
 void Kern::huellen_block(int64_t s0, int m, const float* cue_l, const float* cue_r) {
   if (!huellen_) return;
-  constexpr int HK = HUELLEN_KANAELE;  // Ring hat 16 Kanäle, der Mixer 9 Züge (Busse gehören nicht in den Ring)
+  constexpr int HK = HUELLEN_ALLE;  // Ring hat 16 Kanäle + den Zusatz-Kanal (stream 10), der Mixer 9 Züge (Busse gehören nicht in den Ring)
+  const bool zusatz_an = cdj_huellen_zusatz_n(huellen_) >= CDJ_HUELLEN_ZUSATZ;   // a ring from before has no extension block: not one byte of it is written
   if (huellen_naechstes_s0_ != s0) {  // M1: Sample-Sprung (SET_NEU, Neustart) — alle 16 neu ausrichten
     for (int c = 0; c < HK; ++c) huellen_an_[c]->zuruecksetzen(s0);
   }
@@ -325,11 +326,12 @@ void Kern::huellen_block(int64_t s0, int m, const float* cue_l, const float* cue
   // K9 (D-K9): the 16 slots keep their place by today's name. 0, 1 = containers A, B (strip tap); 2, 3 = the raw buffers of players 3, 4 (deck/3, deck/4); 4..6 = streams 1..3;
   // 7 = the production service (hidden strip); 8..10 = streams 5..7; 11 = stream 9; 12, 13 = containers C, D (pad/1, pad/2); 14 = master; 15 = cue.
   // Stream n reads strom_l[n - 1]. Until 2026-12-01 slots 8..10 read strom_l[c - 3], i.e. streams 6..8 (measured: slot 8 carried erz/6, erz/5 was in no slot);
-  // stream 10 has no slot (the ring has 16). The table is published as huellen_slots in kern-faehigkeiten.json, the page server reads it from there.
+  // stream 10 sits in the extension channel 16 (behind the 16-channel block, see hulls.h). The table is published as huellen_slots in kern-faehigkeiten.json, the page server reads it from there.
   for (int c = 0; c < HK; ++c) {
     // ADR 038: a container channel is also occupied while a group of the playback leads into it (a SEQ deck on an empty deck): the ear reads it behind /hoeren
     if (c < 2) belegt[c] = decks_->deck[c].geladen() || deck_gereicht(c);
     else if (c < 4) belegt[c] = decks_->deck[c].geladen();
+    else if (c >= HUELLEN_KANAELE) belegt[c] = zusatz_an;   // the extension channel (stream 10): analysed only when the ring has room for it
     else belegt[c] = true;                // streams, the production service, containers C, D, master, cue: always
   }
   for (int c = 0; c < HK; ++c) {
@@ -369,7 +371,9 @@ void Kern::huellen_block(int64_t s0, int m, const float* cue_l, const float* cue
     const int64_t sample = s0 + hw[14][i].ende_offset;
     const double beat = karte.beat_at((double)sample);
     for (int c = 0; c < HK; ++c) {
-      cdj_huellen_satz* satz = cdj_huellen_ort(huellen_, r_idx, c);
+      if (c >= HUELLEN_KANAELE && !zusatz_an) continue;
+      cdj_huellen_satz* satz = c < HUELLEN_KANAELE ? cdj_huellen_ort(huellen_, r_idx, static_cast<unsigned>(c))
+                                                   : cdj_huellen_zusatz_ort(huellen_, r_idx, static_cast<unsigned>(c - HUELLEN_KANAELE));
       satz->sample = sample;
       satz->beat = beat;
       satz->reserve[0] = satz->reserve[1] = 0.0f;

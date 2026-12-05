@@ -8,6 +8,14 @@ use std::time::Instant;
 const SR: f32 = 48_000.0;
 const GRAPH: &str = include_str!("../demos/synth-mono.json");
 
+/// The loudness trim of the graph (`pegel_aus_l`, set by `level_setzen.py`) in dB. The absolute bounds below were taken before
+/// the trim existed, so they move with it.
+fn pegel_db() -> f64 {
+    let g: serde_json::Value = serde_json::from_str(GRAPH).unwrap();
+    let b = g["knoten"].as_array().unwrap().iter().find(|k| k["id"] == "pegel_aus_l").map_or(1.0, |k| k["b"].as_f64().unwrap());
+    20.0 * b.log10()
+}
+
 // knob numbers (regler_namen of the graph)
 const RESO: usize = 2;
 const TYP: usize = 5;
@@ -106,14 +114,16 @@ fn grundklang_alle_regler_auf_vorgabe() {
     let (pk, rms, dc) = (spitze(&y), rms_db(&y), dc_dbfs(&y));
     println!("MESS synth-mono default: peak {pk:.3} rms {rms:.1} dB dc {dc:.1} dBFS");
     assert!(y.iter().all(|v| v.is_finite()) && p.rettungen == 0);
-    assert!(pk > 0.3 && pk < 0.7, "peak {pk}");
-    assert!((-22.0..=-14.0).contains(&rms), "rms {rms} dB (existing bass/lead recipes sit between -14 and -23)");
+    // the output trim sits the probe at the loudness target; the peak window of 0.3..0.7 before the trim moves with it
+    let t = 10f64.powf(pegel_db() / 20.0) as f32;
+    assert!(pk > 0.3 * t && pk < 0.7 * t, "peak {pk}");
+    assert!((-25.6..=-22.6).contains(&rms), "rms {rms} dB (loudness target, -24.1 dB at this probe)");
     assert!(dc < -60.0, "dc {dc} dBFS");
     // the probe is a bass line: a lot of energy below 300 Hz and some above 1 kHz (not a sine, not a buzz)
     let seg = &y[9_600..9_600 + 8192]; // A2, 0.2 s into the first note
     // the default Drift (25 %) moves the pitch by a few cent, so the fundamental is the strongest bin within +-2 Hz (and the drifted cutoff costs 0.5 dB of the 12 dB margin: 11.5 dB measured)
     let g = (0..9).map(|i| dft_db(seg, 108.0 + i as f32 * 0.5)).fold(f32::MIN, f32::max);
-    assert!(g > -30.0 && g - dft_db(seg, 880.0) > 10.0, "fundamental {g} dB, 880 Hz {} dB", dft_db(seg, 880.0));
+    assert!(g as f64 > -30.0 + pegel_db() && g - dft_db(seg, 880.0) > 10.0, "fundamental {g} dB, 880 Hz {} dB", dft_db(seg, 880.0));
 }
 
 #[test]
@@ -399,7 +409,7 @@ fn der_saubere_sub_umgeht_filter_saettiger_und_haengt_an_der_huelle() {
     let ((aus, _), (an, nach)) = (nimm(0.0), nimm(1.0));
     let (d_aus, d_an) = (dft_db(&aus[12_000..12_000 + 8192], 55.0), dft_db(&an[12_000..12_000 + 8192], 55.0));
     println!("MESS synth-mono clean sub: 55 Hz {d_aus:.1} dB off, {d_an:.1} dB on");
-    assert!(d_an > d_aus + 12.0 && d_an > -18.0, "off {d_aus} dB, on {d_an} dB");
+    assert!(d_an > d_aus + 12.0 && d_an as f64 > -18.0 + pegel_db(), "off {d_aus} dB, on {d_an} dB");
     assert!(spitze(&nach[nach.len() - 4800..]) < 1e-3, "the clean sub does not follow the envelope release");
 }
 

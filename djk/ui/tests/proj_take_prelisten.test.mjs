@@ -477,7 +477,7 @@ async function stapelMitTakes(t) {
 test('route: POST /proj/take_vorhoeren sets and clears, GET and /proj/aktuell carry the map, SSE sends one event per change, Cypher may use it', async (t) => {
   const url = await stapelMitTakes(t);
   const strom = sse(url); t.after(() => strom.zu());
-  await schlaf(100);
+  assert.ok(await strom.anfangsbild(), 'the stream is connected before the first change');
   const alle = () => strom.ereignisse.filter((x) => x.a === 'take_vorhoeren');
   const r = await ruf(url, 'POST', '/proj/take_vorhoeren', { spur_id: 's1', take_id: 't1' });
   assert.deepEqual([r.code, r.j.vorhoeren], [200, { s1: 't1' }]);

@@ -255,6 +255,13 @@ from build_kraken import STIFTE_A_ROH
 _def = v1_stifte({})
 assert len(_def) == len(STIFTE_A_ROH) and all(a[:3] == b[:3] and abs(a[3] - b[3]) < 1.5e-4 for a, b in zip(_def, STIFTE_A_ROH)), (_def, STIFTE_A_ROH)
 
+# Volume (dB) per preset after the loudness rule (docs/presets/LAUTHEIT.md): the value of `lautheit_tabelle --presets --trim`, rounded down to
+# 0.1 dB, on top of the graph's fixed output trim. It replaces the `vol` of the tables P and P2 (the committed presets carried hand-lowered values).
+VOL_LAUTHEIT = {
+ "Bongo Pluck": 6, "Cross-Mod Growl": -5.7, "Diode Acid": -3.8, "Feedback Drone": -4.6, "FM Bell": 4.7, "Fold Drone": -2.3, "Gate Walker": 1.2,
+ "Glass Rain": 3.2, "Hard MS-20 Lead": -7.4, "Krell": 3.2, "Ladder Bass": 1.6, "Self Mover": -6.0, "SEM Pad": -0.1, "Two Faces": 0.0,
+}
+
 def main():
     global ZIEL
     if "--verlust" in sys.argv:
@@ -269,7 +276,7 @@ def main():
     ZIEL.mkdir(parents=True, exist_ok=True)
     slugs = set()
     for name, ue, stifte, (art, unter, char, genre, eins, en), text in alle():
-        ue = {**ue, **UEBER}
+        ue = {**ue, "vol": VOL_LAUTHEIT[name], **UEBER}
         assert set(ue) <= set(KK), set(ue) - set(KK)
         assert 10 <= len(text) <= 160, (name, len(text))
         slug = f"{GRAPH}-" + name.lower().replace(" ", "-")

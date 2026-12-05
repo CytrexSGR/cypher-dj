@@ -103,5 +103,18 @@ test('table: the graphen entry (hand_live.ts) tells the agent about knoepfe', as
   const { WERKZEUGE_LIVE } = await import('../hand_live.ts');
   const g = WERKZEUGE_LIVE.find((w) => w.name === 'graphen');
   assert.match(g.description, /knoepfe/); assert.match(g.inputSchema.properties.name.description, /knoepfe/);
+  assert.match(g.description, /eingebaut/); assert.match(g.description, /tempo_gebunden/); assert.match(g.description, /set its mix knob to 0 \(regler <channel>\/bk\/<nr> 0\)/);
   assert.equal(g.aktion, undefined);
+});
+
+test('eingebaut and leise_vorgaben of the panel answer land in the graph entry; without them the entry has neither key', () => {
+  const eingebaut = [{ art: 'delay', baustein: 'delay', block: 'echo', tempo_gebunden: false, zeit_s: 0.33, mix_knopf: { nr: 5, name: 'Echo', vorgabe: 0.25 } }];
+  const leise = [{ was: 'attack', attack_s: 0.6, kurze_note_s: 0.125, spitze_db: -13.6, text: 'slow' }];
+  const r = knoepfeForm(eintrag(GRAPHEN), { code: 200, j: { ...PANEL, eingebaut, leise_vorgaben: leise } });
+  assert.deepEqual(r.j.graphen[0].eingebaut, eingebaut); assert.deepEqual(r.j.graphen[0].leise_vorgaben, leise);
+  assert.equal(r.j.graphen[0].knoepfe.length, 6);
+  const nur = knoepfeForm(eintrag(GRAPHEN), { code: 200, j: { ...PANEL, eingebaut } });
+  assert.equal('leise_vorgaben' in nur.j.graphen[0], false);
+  const leer = knoepfeForm(eintrag(GRAPHEN), { code: 200, j: PANEL });
+  assert.equal('eingebaut' in leer.j.graphen[0], false); assert.equal('leise_vorgaben' in leer.j.graphen[0], false);
 });

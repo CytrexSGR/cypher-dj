@@ -33,6 +33,8 @@ import math
 import pathlib
 import sys
 
+import ausbau as A
+
 HIER = pathlib.Path(__file__).resolve().parent
 NAME = "synth-kraken"
 TITEL = "Kraken"
@@ -210,6 +212,9 @@ STIFTE_A = [
 STIFTE_A_ROH = sorted([[0, ZEILEN.index(z), SPALTEN.index(sp), w] for z, sp, w in STIFTE_A], key=lambda x: (x[0], x[1], x[2]))
 DELAY_DAEMPF = 4000
 ST_PER_DB = 12 / (20 * math.log10(2))   # transponiere: gain = 2^(st/12), so dB x 1.9932 semitones
+# Fixed output trim of the loudness rule (docs/presets/LAUTHEIT.md): the `hz` of the Volume transponiere, so Volume still moves from it.
+# Value = `lautheit_tabelle --trim synth-kraken` (the reference phrase at -21.4 LUFS); the Volume default stays 0 dB.
+OUT_TRIM = 0.71099
 
 
 # ---- graph -----------------------------------------------------------------------------------------------------------------
@@ -430,11 +435,13 @@ def graph():
 
     # --- master: Volume in dB through transponiere
     n("vol_st", "mul", b=ST_PER_DB); e(k("vol"), "vol_st.a")
-    n("vol_g", "transponiere", hz=1.0); e("vol_st.aus", "vol_g.st")
+    n("vol_g", "transponiere", hz=OUT_TRIM); e("vol_st.aus", "vol_g.st")
     n("aus", "ausgang")
     for c in "lr":
         mul(f"master_{c}", f"hall.{c}", "vol_g.aus")
         e(f"master_{c}.aus", f"aus.{c}")
+    # mod wheel: vibrato on the pitch Hz (every consumer of gl_sel.aus is a pitch port; 0 at rest, +-35 cents at 5.5 Hz at full wheel; spec 2026-12-04-mod-wheel-vibrato)
+    A.modrad({"knoten": knoten, "kanten": kanten}, "gl_sel.aus", "hz")
     return {"format": "baukasten/2", "name": NAME, "stimmen": STIMMEN,
             "regler_namen": {str(x[0]): x[2] for x in K}, "knoten": knoten, "kanten": kanten}
 

@@ -38,7 +38,7 @@ pub struct Rb338Params {
 impl Default for Rb338Params {
     fn default() -> Self {
         Self {
-            lautstaerke: FloatParam::new("Volume", util::db_to_gain(-12.0),
+            lautstaerke: FloatParam::new("Volume", util::db_to_gain(-2.3),
                 FloatRange::Skewed { min: util::db_to_gain(-48.0), max: util::db_to_gain(0.0),
                                      factor: FloatRange::gain_skew_factor(-48.0, 0.0) })
                 .with_smoother(SmoothingStyle::Logarithmic(20.0))

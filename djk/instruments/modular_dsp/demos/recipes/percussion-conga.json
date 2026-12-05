@@ -33,8 +33,8 @@
     {"id": "dcblock_l", "art": "svf", "cutoff": 15, "reso": 0},
     {"id": "dcblock_r", "art": "svf", "cutoff": 15, "reso": 0},
     {"id": "aus", "art": "ausgang"},
-    {"id": "pegel_l", "art": "mul", "b": 1.5135},
-    {"id": "pegel_r", "art": "mul", "b": 1.5135}
+    {"id": "pegel_l", "art": "mul", "b": 2.1379},
+    {"id": "pegel_r", "art": "mul", "b": 2.1379}
   ],
   "kanten": [
     {"von": "note.hz", "nach": "kf_verhaeltnis.a"},

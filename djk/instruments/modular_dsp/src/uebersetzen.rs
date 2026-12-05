@@ -90,9 +90,11 @@ impl std::fmt::Display for Fehler {
 }
 
 mod arten;
+mod breit;
 mod pruefen;
 pub use arten::{ArtDef, ARTEN};
 pub use pruefen::hall_vorgabe;
+pub use breit::{uebersetze_breit_mit_wurzel, Breite, MAX_STIMMEN_BREIT};
 use pruefen::{ganz, pruefe_grenzen, pruefe_plaetze, zonen_fehler};
 
 /// Arts whose node carries a `datei` (a file in the sample root, read at translation).
@@ -106,6 +108,17 @@ pub fn uebersetze(json: &str, sr: f32) -> Result<Programm, Fehler> { uebersetze_
 /// Like `uebersetze`, with a sample root for `sampler` nodes: the files `wurzel/<datei>` are read here, at translation, never
 /// in the run (S10, D3). Without a root a sampler graph is an error (`Fehler::Datei`), there is no hidden default path.
 pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Result<Programm, Fehler> {
+    baue::<MAX_STIMMEN>(json, sr, wurzel)
+}
+
+/// Like `uebersetze`, for a program that runs `N` voices wide: `uebersetze_mit_wurzel` is this with `N = MAX_STIMMEN`.
+#[doc(hidden)]
+pub fn uebersetze_breite<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -> Result<Programm<N>, Fehler> {
+    baue::<N>(json, sr, wurzel)
+}
+
+/// The translation itself, generic over the lane width: a graph asks for 1..=`N` voices.
+pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -> Result<Programm<N>, Fehler> {
     let g = Graph::lies(json).map_err(Fehler::Format)?;
     if !FORMATE.contains(&g.format.as_str()) {
         return Err(Fehler::FalschesFormat(g.format));
@@ -121,7 +134,7 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
             _ => return Err(Fehler::ReglerName(nr.clone())),
         }
     }
-    if g.stimmen == 0 || g.stimmen > MAX_STIMMEN {
+    if g.stimmen == 0 || g.stimmen > N {
         return Err(Fehler::Stimmen(g.stimmen));
     }
     // Knoten: ID eindeutig, Art bekannt, Werte vollständig und ohne Fremde
@@ -600,7 +613,7 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
     };
     let n_slots = n_block_slots + plaene.len();
     let mod_slot: BTreeMap<(String, String), usize> = plaene.iter().map(|p| ((p.knoten.clone(), p.port.clone()), p.ziel.aus)).collect();
-    let mut plaene_je_knoten: BTreeMap<String, Vec<crate::modmatrix::Plan>> = BTreeMap::new();
+    let mut plaene_je_knoten: BTreeMap<String, Vec<crate::modmatrix::Plan<N>>> = BTreeMap::new();
     for p in plaene {
         plaene_je_knoten.entry(p.knoten.clone()).or_default().push(p);
     }
@@ -675,10 +688,10 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
             "note" => Schritt::Note { hz: aus(k, "hz"), gate: aus(k, "gate"), vel: aus(k, "vel"), trig: aus(k, "trig"), erste: aus(k, "erste"), modrad: aus(k, "mod") },
             "konst" => Schritt::Konst { aus: aus(k, "aus"), wert: w("wert") },
             "regler" => Schritt::Regler { aus: aus(k, "aus"), nr: w("nr") as usize - 1, min: w("min"), max: w("max"), log: w("log") == 1.0, mitte: Some(w("mitte")).filter(|m| !m.is_nan()) },
-            "saege" => Schritt::Saege { hz: q("hz"), sync: q("sync"), aus: aus(k, "aus"), zyklus: aus(k, "zyklus"), osz: [Osz::default(); MAX_STIMMEN], hart: hart_ein(k, &mut q)?, hart_aus: aus(k, "hart") },
-            "puls" => Schritt::Puls { hz: q("hz"), pwm: q("pwm"), sync: q("sync"), aus: aus(k, "aus"), zyklus: aus(k, "zyklus"), osz: [Osz::default(); MAX_STIMMEN], hart: hart_ein(k, &mut q)?, hart_aus: aus(k, "hart") },
-            "dreieck" => Schritt::Dreieck { hz: q("hz"), sync: q("sync"), aus: aus(k, "aus"), zyklus: aus(k, "zyklus"), osz: [Osz::default(); MAX_STIMMEN], hart: hart_ein(k, &mut q)?, hart_aus: aus(k, "hart") },
-            "sinus" => Schritt::Sinus { hz: q("hz"), fm: q("fm"), sync: q("sync"), aus: aus(k, "aus"), zyklus: aus(k, "zyklus"), osz: [Sinus::default(); MAX_STIMMEN], hart_aus: aus(k, "hart") },
+            "saege" => Schritt::Saege { hz: q("hz"), sync: q("sync"), aus: aus(k, "aus"), zyklus: aus(k, "zyklus"), osz: [Osz::default(); N], hart: hart_ein(k, &mut q)?, hart_aus: aus(k, "hart") },
+            "puls" => Schritt::Puls { hz: q("hz"), pwm: q("pwm"), sync: q("sync"), aus: aus(k, "aus"), zyklus: aus(k, "zyklus"), osz: [Osz::default(); N], hart: hart_ein(k, &mut q)?, hart_aus: aus(k, "hart") },
+            "dreieck" => Schritt::Dreieck { hz: q("hz"), sync: q("sync"), aus: aus(k, "aus"), zyklus: aus(k, "zyklus"), osz: [Osz::default(); N], hart: hart_ein(k, &mut q)?, hart_aus: aus(k, "hart") },
+            "sinus" => Schritt::Sinus { hz: q("hz"), fm: q("fm"), sync: q("sync"), aus: aus(k, "aus"), zyklus: aus(k, "zyklus"), osz: [Sinus::default(); N], hart_aus: aus(k, "hart") },
             "rauschen" => Schritt::Rauschen { aus: aus(k, "aus"), r: std::array::from_fn(Rauschen::neu) },
             "lfo" => Schritt::Lfo { rate: q("rate"), trig: q("trig"), aus: aus(k, "aus"), form: w("form") as u8, neustart: w("neustart") == 1.0, takt: w("takt"), versatz: w("versatz") as f64, einmal: w("einmal") == 1.0, l: std::array::from_fn(Lfo::neu) },
             "sh" => Schritt::Sh { x: q("x"), trig: q("trig"), rate: q("rate"), glatt: q("glatt"), aus: aus(k, "aus"),
@@ -690,16 +703,16 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
                 Schritt::Mseg { gate: q("gate"), trig: q("trig"), aus: aus(k, "aus"),
                                 c: MsegSatz { stufen: w("stufen") as u8, halt: w("halt") as u8, von: w("von") as u8, bis: w("bis") as u8,
                                               p: std::array::from_fn(|i| n(i + 1, "p")), t: std::array::from_fn(|i| n(i + 1, "t")), k: std::array::from_fn(|i| n(i + 1, "k")) },
-                                e: [Mseg::default(); MAX_STIMMEN] }
+                                e: [Mseg::default(); N] }
             }
-            "folger" => Schritt::Folger { x: q("x"), an: q("an"), ab: q("ab"), aus: aus(k, "aus"), f: [Folger::default(); MAX_STIMMEN] },
+            "folger" => Schritt::Folger { x: q("x"), an: q("an"), ab: q("ab"), aus: aus(k, "aus"), f: [Folger::default(); N] },
             "transponiere" => Schritt::Transponiere { hz: q("hz"), st: q("st"), cent: q("cent"), aus: aus(k, "aus") },
-            "diode" => Schritt::Diode { x: q("x"), cutoff: q("cutoff"), reso: q("reso"), antrieb: q("antrieb"), bass: q("bass"), aus: aus(k, "aus"), f: [Diode::default(); MAX_STIMMEN] },
-            "svf" => Schritt::Svf { x: q("x"), cutoff: q("cutoff"), reso: q("reso"), tp: aus(k, "tp"), bp: aus(k, "bp"), hp: aus(k, "hp"), vier: w("pole") == 4.0, f: [Svf::default(); MAX_STIMMEN] },
-            "allpass" => Schritt::Allpass { x: q("x"), fc: q("fc"), fc2: q("fc2"), aus: aus(k, "aus"), ordnung: w("ordnung") as u8, f: [Allpass::default(); MAX_STIMMEN] },
-            "kreuz" => Schritt::Kreuz { x: q("x"), fc1: q("fc1"), fc2: q("fc2"), lo: aus(k, "lo"), mid: aus(k, "mid"), hi: aus(k, "hi"), baender: w("baender") as u8, f: [Kreuz::default(); MAX_STIMMEN] },
+            "diode" => Schritt::Diode { x: q("x"), cutoff: q("cutoff"), reso: q("reso"), antrieb: q("antrieb"), bass: q("bass"), aus: aus(k, "aus"), f: [Diode::default(); N] },
+            "svf" => Schritt::Svf { x: q("x"), cutoff: q("cutoff"), reso: q("reso"), tp: aus(k, "tp"), bp: aus(k, "bp"), hp: aus(k, "hp"), vier: w("pole") == 4.0, f: [Svf::default(); N] },
+            "allpass" => Schritt::Allpass { x: q("x"), fc: q("fc"), fc2: q("fc2"), aus: aus(k, "aus"), ordnung: w("ordnung") as u8, f: [Allpass::default(); N] },
+            "kreuz" => Schritt::Kreuz { x: q("x"), fc1: q("fc1"), fc2: q("fc2"), lo: aus(k, "lo"), mid: aus(k, "mid"), hi: aus(k, "hi"), baender: w("baender") as u8, f: [Kreuz::default(); N] },
             "chaos" => Schritt::Chaos { rate: q("rate"), trig: q("trig"), aus: aus(k, "aus"), aus2: aus(k, "aus2"), form: w("form") as u8, saat: w("saat") as u32, betrag: Box::new([]), c: std::array::from_fn(|i| crate::chaos::Chaos::neu(i, w("saat") as u32, w("form") as u8)) },
-            "schieber" => Schritt::Schieber { x: q("x"), hz: q("hz"), auf: aus(k, "auf"), ab: aus(k, "ab"), f: Box::new([crate::schieber::Schieber::default(); MAX_STIMMEN]) },
+            "schieber" => Schritt::Schieber { x: q("x"), hz: q("hz"), auf: aus(k, "auf"), ab: aus(k, "ab"), f: Box::new([crate::schieber::Schieber::default(); N]) },
             "paula" => {
                 let wz = wurzel.ok_or_else(|| Fehler::Datei { knoten: k.to_string(), grund: "no sample root".to_string() })?;
                 let mut plaetze = Vec::new();
@@ -726,7 +739,7 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
                     wl: aus(k, "l"),
                     wr: aus(k, "r"),
                     b: Box::new(PaulaBank::neu(plaetze, w("quellrate"), w("bits") as u8)),
-                    v: Box::new([PaulaStimme::default(); MAX_STIMMEN]),
+                    v: Box::new([PaulaStimme::default(); N]),
                 }
             }
             "matrix" => {
@@ -736,35 +749,35 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
             }
             "funktion" => Schritt::Funktion {
                 x: q("x"), trig: q("trig"), halt: q("halt"), steigen: q("steigen"), fallen: q("fallen"), form: q("form"), zyklus: q("zyklus"), tempo: q("tempo"),
-                aus: aus(k, "aus"), ende: aus(k, "ende"), steigt: aus(k, "steigt"), f: [crate::funktion::Funktion::default(); MAX_STIMMEN],
+                aus: aus(k, "aus"), ende: aus(k, "ende"), steigt: aus(k, "steigt"), f: [crate::funktion::Funktion::default(); N],
             },
             "lpg" => Schritt::Lpg {
                 x: q("x"), cv: q("cv"), modus: q("modus"), abkling: q("abkling"), reso: q("reso"), versatz: q("versatz"),
-                aus: aus(k, "aus"), l: [crate::lpg::Lpg::default(); MAX_STIMMEN],
+                aus: aus(k, "aus"), l: [crate::lpg::Lpg::default(); N],
             },
             "tonhoehe" => Schritt::Tonhoehe {
                 x: q("x"), st: q("st"), cent: q("cent"), fenster: q("fenster"), mix: q("mix"), aus: aus(k, "aus"),
                 t: (0..g.stimmen).map(|_| crate::tonhoehe::Tonhoehe::neu(w("koepfe") as usize, w("deglitch") == 1.0, sr)).collect(),
             },
             "notenwahl" => Schritt::Notenwahl { hz: q("hz"), aus: aus(k, "aus"), noten: std::array::from_fn(|i| w(&format!("n{}", i + 1)) as i32) },
-            "lfsr" => Schritt::Lfsr { hz: q("hz"), aus: aus(k, "aus"), kurz: w("kurz") == 1.0, l: [Lfsr::default(); MAX_STIMMEN] },
-            "sem" => Schritt::Sem { x: q("x"), cutoff: q("cutoff"), reso: q("reso"), form: q("form"), aus: aus(k, "aus"), bp: aus(k, "bp"), f: [Sem::default(); MAX_STIMMEN] },
-            "saett" => Schritt::Saett { x: q("x"), antrieb: q("antrieb"), aus: aus(k, "aus"), a: [Adaa1::default(); MAX_STIMMEN] },
-            "glatt" => Schritt::Glatt { x: q("x"), setzen: q("setzen"), aus: aus(k, "aus"), zeit: w("zeit"), z: [0.0; MAX_STIMMEN] },
+            "lfsr" => Schritt::Lfsr { hz: q("hz"), aus: aus(k, "aus"), kurz: w("kurz") == 1.0, l: [Lfsr::default(); N] },
+            "sem" => Schritt::Sem { x: q("x"), cutoff: q("cutoff"), reso: q("reso"), form: q("form"), aus: aus(k, "aus"), bp: aus(k, "bp"), f: [Sem::default(); N] },
+            "saett" => Schritt::Saett { x: q("x"), antrieb: q("antrieb"), aus: aus(k, "aus"), a: [Adaa1::default(); N] },
+            "glatt" => Schritt::Glatt { x: q("x"), setzen: q("setzen"), aus: aus(k, "aus"), zeit: w("zeit"), z: [0.0; N] },
             "ladder" => Schritt::Ladder {
                 x: q("x"),
                 cutoff: q("cutoff"),
                 reso: q("reso"),
                 aus: aus(k, "aus"),
-                f: [Ladder::default(); MAX_STIMMEN],
-                reso_glatt: [0.0; MAX_STIMMEN],
+                f: [Ladder::default(); N],
+                reso_glatt: [0.0; N],
             },
             "adsr" => Schritt::Adsr {
                 gate: q("gate"),
                 trig: q("trig"),
                 zeiten: [q("a"), q("d"), q("s"), q("r")],
                 aus: aus(k, "aus"),
-                e: [Adsr::default(); MAX_STIMMEN],
+                e: [Adsr::default(); N],
             },
             "mul" => Schritt::Mul { a: q("a"), b: q("b"), aus: aus(k, "aus") },
             "add" => Schritt::Add { a: q("a"), b: q("b"), c: q("c"), d: q("d"), aus: aus(k, "aus") },
@@ -775,7 +788,7 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
                     wahl: q("wahl"),
                     aus: aus(k, "aus"),
                     e,
-                    v: Box::new([crate::wahl::Stimme::default(); MAX_STIMMEN]),
+                    v: Box::new([crate::wahl::Stimme::default(); N]),
                 }
             }
             "leitung" => {
@@ -914,7 +927,7 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
                 voreinstellung: [w("zisch"), w("mix")],
                 v: Vocoder::neu(sr, w("attack"), w("release"), w("pole") as usize),
             },
-            "krume" => Schritt::Krume { x: q("x"), bits: q("bits"), rate: q("rate"), aus: aus(k, "aus"), bits0: w("bits"), rate0: w("rate"), k: [Krume::default(); MAX_STIMMEN] },
+            "krume" => Schritt::Krume { x: q("x"), bits: q("bits"), rate: q("rate"), aus: aus(k, "aus"), bits0: w("bits"), rate0: w("rate"), k: [Krume::default(); N] },
             "roehre" => {
                 // a modulated bias selects among eleven pre-built tables, an unmodulated one needs exactly one (C5)
                 let moduliert = eingang.contains_key(&(k.to_string(), "bias".to_string()));
@@ -928,8 +941,8 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
                     bias0: w("bias"),
                     zwei: w("stufen") == 2.0,
                     satz,
-                    r1: [Roehre::default(); MAX_STIMMEN],
-                    r2: [Roehre::default(); MAX_STIMMEN],
+                    r1: [Roehre::default(); N],
+                    r2: [Roehre::default(); N],
                 }
             }
             "sampler" => {
@@ -982,8 +995,8 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
                     rr2: 0,
                     e: Einstellung { grund: w("grund"), scheiben, schleife: w("schleife") == 1.0 },
                     d,
-                    s: [Sampler::default(); MAX_STIMMEN],
-                    s2: if z_blendet { Some(Box::new([Sampler::default(); MAX_STIMMEN])) } else { None },
+                    s: [Sampler::default(); N],
+                    s2: if z_blendet { Some(Box::new([Sampler::default(); N])) } else { None },
                 }
             }
             "takt" => {
@@ -1051,7 +1064,7 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
                     wl: aus(k, "l"),
                     wr: aus(k, "r"),
                     d: d.into_boxed_slice(),
-                    p: Box::new(crate::phoenix::Phoenix::neu(&e)),
+                    p: Box::new(crate::phoenix::Phoenix::neu_n(&e)),
                 }
             }
             "resonator" => {
@@ -1143,8 +1156,8 @@ pub fn uebersetze_mit_wurzel(json: &str, sr: f32, wurzel: Option<&Path>) -> Resu
                 }
             }
             "kamm" => Schritt::Kamm { x: q("x"), hz: q("hz"), fb: q("fb"), daempf: q("daempf"), mix: q("mix"), aus: aus(k, "aus"), k: (0..g.stimmen).map(|_| crate::kamm::Kamm::neu(sr)).collect() },
-            "formant" => Schritt::Formant { x: q("x"), vokal: q("vokal"), versatz: q("versatz"), q: q("q"), mix: q("mix"), aus: aus(k, "aus"), f: Box::new([crate::formant::Stimme::neu(); MAX_STIMMEN]) },
-            "ms20" => Schritt::Ms20 { x: q("x"), cutoff: q("cutoff"), reso: q("reso"), antrieb: q("antrieb"), tp: aus(k, "tp"), hp: aus(k, "hp"), modus: w("modus") as u8, f: Box::new([crate::ms20::Ms20::default(); MAX_STIMMEN]) },
+            "formant" => Schritt::Formant { x: q("x"), vokal: q("vokal"), versatz: q("versatz"), q: q("q"), mix: q("mix"), aus: aus(k, "aus"), f: Box::new([crate::formant::Stimme::neu(); N]) },
+            "ms20" => Schritt::Ms20 { x: q("x"), cutoff: q("cutoff"), reso: q("reso"), antrieb: q("antrieb"), tp: aus(k, "tp"), hp: aus(k, "hp"), modus: w("modus") as u8, f: Box::new([crate::ms20::Ms20::default(); N]) },
             "trommeln" => {
                 let e = crate::trommeln::Einstellung::neu(w("modell") as u8, w("schnitt"), w("saat") as u32, sr);
                 Schritt::Trommeln { ein: crate::trommeln::EIN.map(|p| q(p)), aus: aus(k, "aus"), e, t: Box::new(crate::trommeln::Kit::neu(&e)) }

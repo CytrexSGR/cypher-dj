@@ -1,61 +1,113 @@
 {
  "vcsl-grand-piano": {
-  "frames": 1060800,
-  "bytes": 8486400,
-  "zones": 13,
-  "sha256": "e6325a97ded7e29b261962515f9615ad50eb07ed7f92ee23d3f7aa8d1dc7d58f",
+  "frames": 2121600,
+  "bytes": 16972800,
+  "zones": 26,
+  "sha256": "ef225283f4cb99cbef2bf2641d08459b0c62aca3d6fbfd2d4487bffd88ef55b1",
   "sources": [
    {
-    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C2_vl3_rr1.wav",
-    "sha256": "6d27c3cc5fec4abb27e96e9a0246840804e5925de1e46d1733cc61373d13ee9c"
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C2_vl2_rr1.wav",
+    "sha256": "3a4dd3fb33db802db7ec63e559a7fd715e5ff4b4f3134480b4df0272a04d3194"
    },
    {
-    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E2_vl3_rr1.wav",
-    "sha256": "6303029e8926b8b30dd6062d50c3d6dbf87ed4ec6a9d2309854a21be6a72c667"
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E2_vl2_rr1.wav",
+    "sha256": "12553b088d5322638bec391c3a118add253faadc32f24cf88c5689f5b90bc687"
    },
    {
-    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#2_vl3_rr1.wav",
-    "sha256": "728d6c855648b125d0eb9516f26d99963b0193a6bb940ee68c287b0ed63602e0"
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#2_vl2_rr1.wav",
+    "sha256": "0358484d55a9ce5c1b60345f6a1f26686f047635954b2e038486cbf1036c3aec"
    },
    {
-    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C3_vl3_rr1.wav",
-    "sha256": "9910a6e13c4572d78ed336f053132b3b806fa0483cc32a52730fdf18b4e72489"
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C3_vl2_rr1.wav",
+    "sha256": "8659d6dfde71a5644ba52b648fa4df12cb6aad62905df1d057ed74075e2cf3fc"
    },
    {
-    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E3_vl3_rr1.wav",
-    "sha256": "10cfd9b20d0c477407cae841b6e08e5131cca58390fc4963eca2772cd8803470"
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E3_vl2_rr1.wav",
+    "sha256": "52e28ebe55cdcf9202c3f753a60862cc59a4d417c03a55500f36812b1fd90d7c"
    },
    {
-    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#3_vl3_rr1.wav",
-    "sha256": "76a501e9bd19eefff87e103a89065b04ede5fab359040dc31184df0436d3ad86"
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#3_vl2_rr1.wav",
+    "sha256": "e9f010da4ce3333e6f9ce05ee1d7b8498a5b321fcef684c196b3ec97f9b81415"
    },
    {
-    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C4_vl3_rr1.wav",
-    "sha256": "1e7ec3baf2c9bb784d5c5bc1e3ff2a2dff70ceb2a9c887281a89b6a5df5a2e88"
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C4_vl2_rr1.wav",
+    "sha256": "63a1eabb40bc288d310e68b399ffcd3558c41e628fe45733c120248efdff1e9d"
    },
    {
-    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E4_vl3_rr1.wav",
-    "sha256": "27cdbe9e92b07d0412f3378c1206f467f7ec4cda64580615d9797914affad2c4"
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E4_vl2_rr1.wav",
+    "sha256": "5f67a30325b3dc46123abc024616f4bc7f3e9b78e2a12112b2ca19f7c7dfa7e3"
    },
    {
-    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#4_vl3_rr1.wav",
-    "sha256": "654604eb87a5907fcb81c1a188de34c9bc1d07ad2b519c316d2028230ab2f37a"
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#4_vl2_rr1.wav",
+    "sha256": "67789ba22e2831a15ec967773b87ff3f659425effd8edd8862c4795ac6cf4fa1"
    },
    {
-    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C5_vl3_rr1.wav",
-    "sha256": "c1251ce77aac2a28d475f12ccd7d183e427ac79950cb8776187a0ccd79f1328e"
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C5_vl2_rr1.wav",
+    "sha256": "f53297008efdec0753c8eedd90a8f97d5d4363ffd897ce06b0dd48de009d1dae"
    },
    {
-    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E5_vl3_rr1.wav",
-    "sha256": "f6b18118f863401320dec215597f14643ac94d7b9dff43d9496b12d0f0916859"
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E5_vl2_rr1.wav",
+    "sha256": "b240ef85e7199960cb9104651e82cde24aef00ab2efcad7d552ec508ef2d3c93"
    },
    {
-    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#5_vl3_rr1.wav",
-    "sha256": "1d3959d90d2832bfa4b800bf055440aecb5f045eebf29a8e622c14aa63de3f98"
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#5_vl2_rr1.wav",
+    "sha256": "586dbc660203723e95ac64e19606421fa676a37a4efddf835826973e584dce7a"
    },
    {
-    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C6_vl3_rr1.wav",
-    "sha256": "5c162458135f81ae20a52851412f79a7b360ca9254af54f6b5c5cb7ffee45d3f"
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C6_vl2_rr1.wav",
+    "sha256": "54e543e7cc23701f0abc36099ad27a974426bbb7910a9367dac92115d7b2524e"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C2_vl4_rr1.wav",
+    "sha256": "891533f4ffd39f4aff2f61f50d48ef8bb639936d205c7d064f8986a9798af92c"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E2_vl4_rr1.wav",
+    "sha256": "97f07711ab81680662fe48ed302ee11ea375c1bdeaa3f3b4d82c547616ea7935"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#2_vl4_rr1.wav",
+    "sha256": "a727ec714d915f2ee3b38f37b3d0060499a26c57f457fd11aed879200e8a9bc5"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C3_vl4_rr1.wav",
+    "sha256": "4995528f2f4b2ddbf903b86f25468f918dde3e68d5d1936ea3fcae044d353bb5"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E3_vl4_rr1.wav",
+    "sha256": "fb3a10e51a809597bd11738336e9c9e60f14e66ee7cf74471abd5047a37b74d5"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#3_vl4_rr1.wav",
+    "sha256": "34e9df7fadb916335c99dbac907a682a231cd248aae4161b6942f014b2a5070d"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C4_vl4_rr1.wav",
+    "sha256": "685f41c6e8e8e4668628a17c8e4bcb3a4993d65391a30d907332e531188e1c8e"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E4_vl4_rr1.wav",
+    "sha256": "8dddd495a900b4c165149d5bad0fe2c0c82e17000819d0be07ba1be9b9a0fd9b"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#4_vl4_rr1.wav",
+    "sha256": "d02644f6902698a6f22cdb3e5675b0d1019288f5c28dd044d7a59210f75e9f9a"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C5_vl4_rr1.wav",
+    "sha256": "0275bfb13af31cc0254a585946b90a1a678c8a8a8b56abe0d19031663df0e10b"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E5_vl4_rr1.wav",
+    "sha256": "707f4aee717d845ff62f112c1c06a24ba9a0954c064ca843f3d0db69361f7e7f"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#5_vl4_rr1.wav",
+    "sha256": "57a5a31891005ed223ff27fb6b8eded41ca7aff35e496c6095bb92a133f903c7"
+   },
+   {
+    "path": "Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C6_vl4_rr1.wav",
+    "sha256": "a82af5b0bfef82f70c32c4f8af49c8491d533fee9228492d7f4d07065d4a898c"
    }
   ]
  },
@@ -232,11 +284,55 @@
   ]
  },
  "vcsl-vibraphone": {
-  "frames": 844800,
-  "bytes": 6758400,
-  "zones": 11,
-  "sha256": "81834a04004364638eb8800523c5e986b54aa33ab50eabf470dbc86963d78f57",
+  "frames": 1689600,
+  "bytes": 13516800,
+  "zones": 22,
+  "sha256": "ed9c2e6336f96dd99cce7e6d498586267d65a38a6778e5794f5475fd6e69442f",
   "sources": [
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_F2_v1_rr1_Main.wav",
+    "sha256": "df5cfcc72af80fac2191300d09922474c4ac25c5cbc43ff387953d607f7c1320"
+   },
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_A2_v1_rr1_Main.wav",
+    "sha256": "b6e23a94322107d0ab884d7c38e51be538eb45f613c6a24e980c2261151bed75"
+   },
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_C3_v1_rr2_Main.wav",
+    "sha256": "1dda9a4c3205c365345d66dcb68c8e09c0dca76a310b8fe8108e43c7e8c1cd0a"
+   },
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_E3_v1_rr2_Main.wav",
+    "sha256": "620a241017d0de0e6cb789c97d439401f25d659d08f753746690632e71de8f0b"
+   },
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_G3_v1_rr1_Main.wav",
+    "sha256": "9b479e4c84fb1caafba8c1c106a8922cea20bba81c37d65f93afae339626767f"
+   },
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_B3_v1_rr1_Main.wav",
+    "sha256": "7edfbd70f93781d2cbb17c2fc8befe474de9987c6353db2358af4e13a0269345"
+   },
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_D4_v1_rr1_Main.wav",
+    "sha256": "daedf613863d4de0a383d66b2db6ab9ffd8dc492d16ff7d735cf3b3107046a26"
+   },
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_F4_v1_rr1_Main.wav",
+    "sha256": "95b7d6eeb71d77cce607c0c52b0a6dfd23d0eeedc2eb393fb9a6c5a5768f4aa5"
+   },
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_A4_v1_rr1_Main.wav",
+    "sha256": "48e942290a982768d7a0038e28a76a99cb666673518b29ebdc55de5e1491025f"
+   },
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_C5_v1_rr1_Main.wav",
+    "sha256": "be995c1164dcbbcf83688d095864a4abd0feaa68b71d1d2e78c35f62461fc03b"
+   },
+   {
+    "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_E5_v1_rr1_Main.wav",
+    "sha256": "d2a9412550115bfdc4e1087cad3cd6e9d8146c1f4a91bf47f60aa7936c5f5dbe"
+   },
    {
     "path": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_F2_v2_rr1_Main.wav",
     "sha256": "14c3f7a2492f6a87aecd6463611bbbbfe2094383bfa267a2df67f94766e00df5"

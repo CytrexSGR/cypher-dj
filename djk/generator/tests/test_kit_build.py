@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import kit_build as kit_bauen  # noqa: E402
@@ -379,3 +380,16 @@ def test_anlauf_wird_geschnitten_und_in_kit_json_geschrieben(tmp_path):
 def test_ohne_spitzen_regel_aendert_sich_nichts(tmp_path):
     kit = _kit_aus(tmp_path, {"cr1": _klick(50.0, 30.0)}, {"rollen": {}})
     assert kit["klaenge"][0]["frames"] == int(0.4 * 48000) and "spitze_ms" not in kit["klaenge"][0]
+
+
+def test_gain_db_is_written_only_when_asked_and_checked_against_the_core_range(tmp_path):
+    q, ext, liste = _basis(tmp_path)
+    ohne = kit_bauen.baue(liste, q, tmp_path / "a", "t", 4.0)
+    assert "gain_db" not in ohne and "gain_db" not in json.loads((tmp_path / "a" / "kit.json").read_text())
+    mit = kit_bauen.baue(liste, q, tmp_path / "b", "t", 4.0, gain_db=-6.2)
+    assert mit["gain_db"] == -6.2 and json.loads((tmp_path / "b" / "kit.json").read_text())["gain_db"] == -6.2
+    assert (tmp_path / "a" / "hh_0.f32").read_bytes() == (tmp_path / "b" / "hh_0.f32").read_bytes()   # the key does not touch the sound bytes
+    for schlecht in (-24.5, 12.5):
+        with pytest.raises(ValueError, match="gain_db"):
+            kit_bauen.baue(liste, q, tmp_path / "c", "t", 4.0, gain_db=schlecht)
+    assert not (tmp_path / "c").exists()

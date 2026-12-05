@@ -1,27 +1,40 @@
 # Sources of the acoustic sample packs
 
 All packs are cut from the Versilian Community Sample Library (Versilian Studios) (VCSL), https://github.com/sgossner/VCSL, CC0 1.0 Universal (public domain dedication). The data built from it are CC0 as well.
-Resampled to 48 kHz, trimmed, faded and levelled by `build_vcsl_samples.py`; one pack per instrument, raw stereo float32 frames. The packs are not stored in the repository: `djk-starter` builds them on the user's machine (download of the source notes, sha256 of every source and every pack in `packs.json`).
+Resampled to 48 kHz, trimmed, faded and levelled per note on the loudest layer by `build_vcsl_samples.py`; one pack per instrument, raw stereo float32 frames. The packs are not stored in the repository: `djk-starter` builds them on the user's machine (download of the source notes, sha256 of every source and every pack in `packs.json`).
 
 ## vcsl-grand-piano
 
-VCSL Chordophones/Zithers/Grand Piano, Steinway B/Sus, close microphone, velocity layer 3, round robin 1.
+VCSL Chordophones/Zithers/Grand Piano, Steinway B/Sus, close microphone, velocity layers 2 and 4, round robin 1.
 
-Zones: 13, 22.1 s, 8.5 MB. Notes of the VCSL file names (note name in the file, VCSL file, measured root as MIDI note, octave shift against the name):
+Zones: 26, 44.2 s, 17.0 MB. Notes of the VCSL file names (note name in the file, VCSL file, measured root as MIDI note, octave shift against the name):
 
-- C2: `JHPiano_Sus_Close_C2_vl3_rr1.wav`, root 35.95, shift +0 octave semitones
-- E2: `JHPiano_Sus_Close_E2_vl3_rr1.wav`, root 39.96, shift +0 octave semitones
-- G#2: `JHPiano_Sus_Close_G#2_vl3_rr1.wav`, root 43.99, shift +0 octave semitones
-- C3: `JHPiano_Sus_Close_C3_vl3_rr1.wav`, root 47.97, shift +0 octave semitones
-- E3: `JHPiano_Sus_Close_E3_vl3_rr1.wav`, root 51.98, shift +0 octave semitones
-- G#3: `JHPiano_Sus_Close_G#3_vl3_rr1.wav`, root 55.98, shift +0 octave semitones
-- C4: `JHPiano_Sus_Close_C4_vl3_rr1.wav`, root 59.99, shift +0 octave semitones
-- E4: `JHPiano_Sus_Close_E4_vl3_rr1.wav`, root 64.01, shift +0 octave semitones
-- G#4: `JHPiano_Sus_Close_G#4_vl3_rr1.wav`, root 68.01, shift +0 octave semitones
-- C5: `JHPiano_Sus_Close_C5_vl3_rr1.wav`, root 72.04, shift +0 octave semitones
-- E5: `JHPiano_Sus_Close_E5_vl3_rr1.wav`, root 76.06, shift +0 octave semitones
-- G#5: `JHPiano_Sus_Close_G#5_vl3_rr1.wav`, root 80.09, shift +0 octave semitones
-- C6: `JHPiano_Sus_Close_C6_vl3_rr1.wav`, root 84.16, shift +0 octave semitones
+- C2 vl2: `JHPiano_Sus_Close_C2_vl2_rr1.wav`, root 35.97, shift +0 octave semitones
+- E2 vl2: `JHPiano_Sus_Close_E2_vl2_rr1.wav`, root 39.97, shift +0 octave semitones
+- G#2 vl2: `JHPiano_Sus_Close_G#2_vl2_rr1.wav`, root 44.0, shift +0 octave semitones
+- C3 vl2: `JHPiano_Sus_Close_C3_vl2_rr1.wav`, root 47.98, shift +0 octave semitones
+- E3 vl2: `JHPiano_Sus_Close_E3_vl2_rr1.wav`, root 51.98, shift +0 octave semitones
+- G#3 vl2: `JHPiano_Sus_Close_G#3_vl2_rr1.wav`, root 55.99, shift +0 octave semitones
+- C4 vl2: `JHPiano_Sus_Close_C4_vl2_rr1.wav`, root 60.02, shift +0 octave semitones
+- E4 vl2: `JHPiano_Sus_Close_E4_vl2_rr1.wav`, root 64.01, shift +0 octave semitones
+- G#4 vl2: `JHPiano_Sus_Close_G#4_vl2_rr1.wav`, root 68.01, shift +0 octave semitones
+- C5 vl2: `JHPiano_Sus_Close_C5_vl2_rr1.wav`, root 72.05, shift +0 octave semitones
+- E5 vl2: `JHPiano_Sus_Close_E5_vl2_rr1.wav`, root 76.06, shift +0 octave semitones
+- G#5 vl2: `JHPiano_Sus_Close_G#5_vl2_rr1.wav`, root 80.09, shift +0 octave semitones
+- C6 vl2: `JHPiano_Sus_Close_C6_vl2_rr1.wav`, root 84.16, shift +0 octave semitones
+- C2 vl4: `JHPiano_Sus_Close_C2_vl4_rr1.wav`, root 35.97, shift +0 octave semitones
+- E2 vl4: `JHPiano_Sus_Close_E2_vl4_rr1.wav`, root 39.97, shift +0 octave semitones
+- G#2 vl4: `JHPiano_Sus_Close_G#2_vl4_rr1.wav`, root 44.0, shift +0 octave semitones
+- C3 vl4: `JHPiano_Sus_Close_C3_vl4_rr1.wav`, root 47.98, shift +0 octave semitones
+- E3 vl4: `JHPiano_Sus_Close_E3_vl4_rr1.wav`, root 51.98, shift +0 octave semitones
+- G#3 vl4: `JHPiano_Sus_Close_G#3_vl4_rr1.wav`, root 55.99, shift +0 octave semitones
+- C4 vl4: `JHPiano_Sus_Close_C4_vl4_rr1.wav`, root 60.02, shift +0 octave semitones
+- E4 vl4: `JHPiano_Sus_Close_E4_vl4_rr1.wav`, root 64.01, shift +0 octave semitones
+- G#4 vl4: `JHPiano_Sus_Close_G#4_vl4_rr1.wav`, root 68.01, shift +0 octave semitones
+- C5 vl4: `JHPiano_Sus_Close_C5_vl4_rr1.wav`, root 72.05, shift +0 octave semitones
+- E5 vl4: `JHPiano_Sus_Close_E5_vl4_rr1.wav`, root 76.06, shift +0 octave semitones
+- G#5 vl4: `JHPiano_Sus_Close_G#5_vl4_rr1.wav`, root 80.09, shift +0 octave semitones
+- C6 vl4: `JHPiano_Sus_Close_C6_vl4_rr1.wav`, root 84.16, shift +0 octave semitones
 
 ## vcsl-upright-piano
 
@@ -83,18 +96,29 @@ Zones: 14, 16.8 s, 6.5 MB. Notes of the VCSL file names (note name in the file, 
 
 ## vcsl-vibraphone
 
-VCSL Idiophones/Struck Idiophones/Vibraphone/Soft Mallets, velocity layer 2, round robin 1, main microphone.
+VCSL Idiophones/Struck Idiophones/Vibraphone/Soft Mallets, velocity layers 1 and 2 (round robin 1, two notes round robin 2), main microphone.
 
-Zones: 11, 17.6 s, 6.8 MB. Notes of the VCSL file names (note name in the file, VCSL file, measured root as MIDI note, octave shift against the name):
+Zones: 22, 35.2 s, 13.5 MB. Notes of the VCSL file names (note name in the file, VCSL file, measured root as MIDI note, octave shift against the name):
 
-- F2: `Vibes_soft_F2_v2_rr1_Main.wav`, root 53.01, shift +12 octave semitones
-- A2: `Vibes_soft_A2_v2_rr1_Main.wav`, root 57.0, shift +12 octave semitones
-- C3: `Vibes_soft_C3_v2_rr1_Main.wav`, root 59.99, shift +12 octave semitones
-- E3: `Vibes_soft_E3_v2_rr1_Main.wav`, root 64.0, shift +12 octave semitones
-- G3: `Vibes_soft_G3_v2_rr1_Main.wav`, root 67.0, shift +12 octave semitones
-- B3: `Vibes_soft_B3_v2_rr1_Main.wav`, root 71.0, shift +12 octave semitones
-- D4: `Vibes_soft_D4_v2_rr1_Main.wav`, root 74.0, shift +12 octave semitones
-- F4: `Vibes_soft_F4_v2_rr1_Main.wav`, root 77.0, shift +12 octave semitones
-- A4: `Vibes_soft_A4_v2_rr1_Main.wav`, root 81.0, shift +12 octave semitones
-- C5: `Vibes_soft_C5_v2_rr1_Main.wav`, root 84.0, shift +12 octave semitones
-- E5: `Vibes_soft_E5_v2_rr1_Main.wav`, root 88.0, shift +12 octave semitones
+- F2 v1: `Vibes_soft_F2_v1_rr1_Main.wav`, root 53.01, shift +12 octave semitones
+- A2 v1: `Vibes_soft_A2_v1_rr1_Main.wav`, root 57.0, shift +12 octave semitones
+- C3 v1: `Vibes_soft_C3_v1_rr2_Main.wav`, root 59.99, shift +12 octave semitones
+- E3 v1: `Vibes_soft_E3_v1_rr2_Main.wav`, root 64.0, shift +12 octave semitones
+- G3 v1: `Vibes_soft_G3_v1_rr1_Main.wav`, root 67.0, shift +12 octave semitones
+- B3 v1: `Vibes_soft_B3_v1_rr1_Main.wav`, root 71.0, shift +12 octave semitones
+- D4 v1: `Vibes_soft_D4_v1_rr1_Main.wav`, root 74.0, shift +12 octave semitones
+- F4 v1: `Vibes_soft_F4_v1_rr1_Main.wav`, root 77.0, shift +12 octave semitones
+- A4 v1: `Vibes_soft_A4_v1_rr1_Main.wav`, root 81.0, shift +12 octave semitones
+- C5 v1: `Vibes_soft_C5_v1_rr1_Main.wav`, root 84.0, shift +12 octave semitones
+- E5 v1: `Vibes_soft_E5_v1_rr1_Main.wav`, root 88.0, shift +12 octave semitones
+- F2 v2: `Vibes_soft_F2_v2_rr1_Main.wav`, root 53.01, shift +12 octave semitones
+- A2 v2: `Vibes_soft_A2_v2_rr1_Main.wav`, root 57.0, shift +12 octave semitones
+- C3 v2: `Vibes_soft_C3_v2_rr1_Main.wav`, root 59.99, shift +12 octave semitones
+- E3 v2: `Vibes_soft_E3_v2_rr1_Main.wav`, root 64.0, shift +12 octave semitones
+- G3 v2: `Vibes_soft_G3_v2_rr1_Main.wav`, root 67.0, shift +12 octave semitones
+- B3 v2: `Vibes_soft_B3_v2_rr1_Main.wav`, root 71.0, shift +12 octave semitones
+- D4 v2: `Vibes_soft_D4_v2_rr1_Main.wav`, root 74.0, shift +12 octave semitones
+- F4 v2: `Vibes_soft_F4_v2_rr1_Main.wav`, root 77.0, shift +12 octave semitones
+- A4 v2: `Vibes_soft_A4_v2_rr1_Main.wav`, root 81.0, shift +12 octave semitones
+- C5 v2: `Vibes_soft_C5_v2_rr1_Main.wav`, root 84.0, shift +12 octave semitones
+- E5 v2: `Vibes_soft_E5_v2_rr1_Main.wav`, root 88.0, shift +12 octave semitones

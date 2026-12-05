@@ -1,4 +1,5 @@
 // Wave 22 lane C: helpers of the live hand that hand_live.ts calls (several regler moves in one call, the full stop of stille, warte until a bar).
+import { vorabLauteste, nachLauteste } from './hand_klingt.ts';
 import { type Json, http, AUFRUF, lageForm, proTaktVon, FEHL_STATUS, WARTE_FRIST_MAX_MS } from './hand_core.ts';
 
 const isObj = (x: unknown): x is Json => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -33,8 +34,10 @@ export async function reglerGriffe(p: Json): Promise<{ code: number; j: Json }> 
   // Every move is its own write for the rate limit: each request carries its own call id (else the bucket would count the whole call once).
   const aufruf = AUFRUF.getStore();
   const sende = (g: Json, i: number) => (aufruf ? AUFRUF.run({ ...aufruf, aufruf: `${aufruf.aufruf}#${i}` }, () => http('POST', '/regler', g)) : http('POST', '/regler', g));
+  const vor = await Promise.all((liste as Json[]).map(vorabLauteste));
   const antworten = await Promise.all((liste as Json[]).map((g, i) => sende(g, i).catch((e: Error) => ({ code: 502, j: { fehler: 'seite_nicht_erreichbar', text: e.message } as Json }))));
-  const griffe = antworten.map((r, i) => ({ ...r.j, pfad: (liste as Json[])[i].pfad, code: r.code, ok: !gescheitert(r) }));
+  const lauteste = await nachLauteste(antworten.map((r, i) => ({ v: vor[i], r })));   // the raises of one call share one level read (N2)
+  const griffe = antworten.map((r, i) => ({ ...r.j, pfad: (liste as Json[])[i].pfad, code: r.code, ok: !gescheitert(r), ...(lauteste[i] !== null ? { hinweise: [lauteste[i]] } : {}) }));
   const takte = new Set(griffe.map((g) => (g.felder as { ab_beat?: number } | undefined)?.ab_beat).filter((x) => typeof x === 'number'));
   const schlecht = griffe.filter((g) => !g.ok);
   const j: Json = { ok: schlecht.length === 0, griffe, gleicher_takt: takte.size <= 1 };

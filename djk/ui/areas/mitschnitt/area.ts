@@ -1,9 +1,14 @@
 // Mix and set recording from the page (journey tours, task 2). The recorder cypherdj-setmitschnitt only reads the core's audio ring and writes a WAV
 // plus <file.wav>.json; it never touches the core. It runs in its own transient user unit (cypherdj-setmitschnitt plus the instance suffix, the name djk-demo
 // uses too, so a demo recording and a page recording exclude each other), not as a child of the page server: a page restart does not stop a recording.
-//   POST /mitschnitt/start {name?}  -> { ok, datei, seit }                                      page   (name: [a-z0-9_-]{1,40}, default date and time)
-//   POST /mitschnitt/stopp          -> { ok, datei, sekunden, luecken, spruenge }                page
-//   GET  /mitschnitt/stand          -> { laeuft, datei?, seit?, sekunden?, spitze_db? }          open
+//   POST /mitschnitt/start {name?, segment_min?} -> { ok, datei, seit }                         page   (name: [a-z0-9_-]{1,40}, default date and time;
+//                                                                                                   segment_min: 1..180, default 60, see below)
+//   POST /mitschnitt/stopp          -> { ok, datei, sekunden, luecken, spruenge, segmente }      page
+//   GET  /mitschnitt/stand          -> { laeuft, datei?, seit?, sekunden?, spitze_db?, segmente?, beendet? }  open
+// Segments (wave 28): a WAV file holds 4 GiB, so the recorder cuts after segment_min minutes: <name>-01.wav, <name>-02.wav ...; a recording that never reaches
+// the first cut keeps <name>.wav. `datei` stays the name the recording was started under (the plain path, which does not exist once it was cut); `segmente` lists
+// the files: [{datei (full path), sekunden}] and, while it runs, the open one as {datei, offen: true}. The source is <name>.segmente.json beside them. The
+// recorder also stops by itself when less than 2 GiB are free; stand then answers once { laeuft: false, beendet: { datei, ende, sekunden, segmente } }.
 // State of a running recording: <zustandsDatei> (/dev/shm/cypherdj[-<i>]/mitschnitt.json) { unit, datei, seit, start_ms }. After a restart stand and stopp find it
 // there (unit active), else the file is stale and removed. Stop = the --stopp file, up to 5 s for the unit to end, then the unit is stopped.
 // Reasons: mitschnitt_laeuft 409, kein_mitschnitt 409, kern_fehlt 503, mitschnitt_fehler 500 (the log's last line in `detail`), name_ungueltig 400.
@@ -19,6 +24,8 @@ import { mitFluechtig } from '../../paths.ts';
 
 export const MITSCHNITT_NAME = /^[a-z0-9_-]{1,40}$/;
 export const NAME_TEXT = 'a recording name has 1 to 40 characters from a-z, 0-9, _ and -';
+export const SEGMENT_STANDARD_MIN = 60;
+export const SEGMENT_MIN_TEXT = 'segment_min is the length of one recording file in minutes: a number from 1 to 180 (default 60)';
 
 /** The seam to systemd: tests give a fake, the server the real one (systemd-run / systemctl --user). */
 export interface EinheitLaeufer {
@@ -59,6 +66,24 @@ export interface MitschnittOptionen {
   jetzt?: () => Date;
   anlaufMs?: number;                    // how long the unit must stay up to count as started (default 1000)
   stoppWarteMs?: number;                // how long the unit gets to end after the --stopp file (default 5000)
+}
+
+export interface SegmentAntwort { datei: string; sekunden?: number; offen?: true }
+
+/** The files of a recording from <name>.segmente.json beside it (the closed ones), plus the open one while it runs; without that file one plain file. */
+export function segmenteVon(datei: string, laeuft: boolean, gesamtSekunden?: number): SegmentAntwort[] {
+  const stamm = datei.replace(/\.wav$/, '');
+  let liste: Array<{ datei?: unknown; samples?: unknown }> | null = null;
+  try {
+    const j = JSON.parse(fs.readFileSync(`${stamm}.segmente.json`, 'utf8')) as { segmente?: unknown };
+    if (Array.isArray(j.segmente)) liste = j.segmente as Array<{ datei?: unknown; samples?: unknown }>;
+  } catch { /* no cut yet, or a recorder without segments */ }
+  const ordner = path.dirname(datei);
+  const zu: SegmentAntwort[] = (liste ?? []).filter((g) => typeof g?.datei === 'string' && typeof g?.samples === 'number')
+    .map((g) => ({ datei: path.join(ordner, g.datei as string), sekunden: Math.round((g.samples as number) / 48) / 1000 }));
+  if (!laeuft) return zu.length > 0 ? zu : [{ datei, ...(gesamtSekunden !== undefined ? { sekunden: gesamtSekunden } : {}) }];
+  const offen = zu.length === 0 ? datei : `${stamm}-${String(zu.length + 1).padStart(2, '0')}.wav`;
+  return [...zu, { datei: offen, offen: true }];
 }
 
 interface Zustand { unit: string; datei: string; seit: string; start_ms: number }
@@ -129,6 +154,8 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
     try { body = await koerper(q); } catch { return fehler(a, 400, 'json'); }
     const roh = body.name;
     if (roh !== undefined && (typeof roh !== 'string' || !MITSCHNITT_NAME.test(roh))) return fehler(a, 400, 'name_ungueltig', { text: NAME_TEXT });
+    const seg = body.segment_min;
+    if (seg !== undefined && (typeof seg !== 'number' || !Number.isFinite(seg) || seg < 1 || seg > 180)) return fehler(a, 400, 'argument_ungueltig', { text: SEGMENT_MIN_TEXT });
     await seriell(async () => {
       try {
         // the unit of a demo recording counts too: no state file of ours, but the same unit name is taken
@@ -139,13 +166,15 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
         const jetztWert = jetzt();
         const stamm = typeof roh === 'string' ? roh : standardName(jetztWert);
         let datei = path.join(ordner, `${stamm}.wav`);
-        for (let n = 2; fs.existsSync(datei) || fs.existsSync(`${datei}.json`); n++) datei = path.join(ordner, `${stamm}-${n}.wav`);   // never overwrite an earlier recording
+        // never overwrite an earlier recording: a cut one has no plain file, only <name>-01.wav and <name>.segmente.json (after a crash no .json either)
+        const vorhanden = (d: string): boolean => fs.existsSync(d) || fs.existsSync(`${d}.json`) || fs.existsSync(d.replace(/\.wav$/, '-01.wav')) || fs.existsSync(d.replace(/\.wav$/, '.segmente.json'));
+        for (let n = 2; vorhanden(datei); n++) datei = path.join(ordner, `${stamm}-${n}.wav`);
         const stoppDatei = datei.replace(/\.wav$/, '.stopp');
         const logDatei = `${datei}.log`;
         fs.rmSync(stoppDatei, { force: true });
         fs.writeFileSync(logDatei, '');
         // stderr goes to <file>.log beside the WAV (a unit property, so no pipe of the page server is involved)
-        await laeufer.start(unit, opt.programm(), ['--aus', datei, '--stopp', stoppDatei], { CYPHERDJ_INSTANZ: opt.instanz ?? '' }, logDatei);
+        await laeufer.start(unit, opt.programm(), ['--aus', datei, '--stopp', stoppDatei, '--segment-minuten', String(seg ?? SEGMENT_STANDARD_MIN)], { CYPHERDJ_INSTANZ: opt.instanz ?? '' }, logDatei);
         const bis = Date.now() + anlaufMs;
         let aktiv = true;
         while (Date.now() < bis) { aktiv = await laeufer.aktiv(unit); if (!aktiv) break; await schlaf(Math.min(50, Math.max(1, bis - Date.now()))); }
@@ -188,7 +217,8 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
         const ereignisse = Array.isArray(ende.ereignisse) ? ende.ereignisse as Array<{ art?: unknown }> : [];
         const zaehle = (art: string): number => ereignisse.filter((e) => e?.art === art).length;
         ctx.log({ typ: 'mitschnitt_stopp', datei: z.datei });
-        json(a, 200, { ok: true, datei: z.datei, sekunden: Math.round(ende.frames / 48) / 1000, luecken: zaehle('luecke'), spruenge: zaehle('sprung'), ...mitFluechtig(z.datei) });
+        const sekunden = Math.round(ende.frames / 48) / 1000;
+        json(a, 200, { ok: true, datei: z.datei, sekunden, luecken: zaehle('luecke'), spruenge: zaehle('sprung'), segmente: segmenteVon(z.datei, false, sekunden), ...mitFluechtig(z.datei) });
       } catch (e) {
         ctx.log({ typ: 'mitschnitt_fehler', fehler: (e as Error)?.message ?? String(e) });
         fehler(a, 500, 'mitschnitt_fehler', { detail: (e as Error)?.message ?? String(e) });
@@ -198,10 +228,24 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
 
   const standRoute: Route['handler'] = async (_q, a) => {
     try {
+      const vorher = liesZustand();
       const z = await laufend();
-      if (!z) return json(a, 200, { laeuft: false });
+      if (!z) {
+        // the recorder ended by itself (disk nearly full): its end file says why; this is told once, the stale state file is gone now
+        let beendet: Record<string, unknown> | undefined;
+        if (vorher) {
+          try {
+            const e = JSON.parse(fs.readFileSync(`${vorher.datei}.json`, 'utf8')) as { frames?: unknown; ende?: unknown };
+            if (typeof e.frames === 'number' && typeof e.ende === 'string') {
+              const sekunden = Math.round(e.frames / 48) / 1000;
+              beendet = { datei: vorher.datei, ende: e.ende, sekunden, segmente: segmenteVon(vorher.datei, false, sekunden) };
+            }
+          } catch { /* no end file */ }
+        }
+        return json(a, 200, { laeuft: false, ...(beendet ? { beendet } : {}) });
+      }
       const spitze = spitzeAusLog(`${z.datei}.log`);
-      json(a, 200, { laeuft: true, datei: z.datei, ...mitFluechtig(z.datei), seit: z.seit, sekunden: Math.max(0, Math.round((jetzt().getTime() - z.start_ms) / 100) / 10), ...(spitze !== undefined ? { spitze_db: spitze } : {}) });
+      json(a, 200, { laeuft: true, datei: z.datei, ...mitFluechtig(z.datei), segmente: segmenteVon(z.datei, true), seit: z.seit, sekunden: Math.max(0, Math.round((jetzt().getTime() - z.start_ms) / 100) / 10), ...(spitze !== undefined ? { spitze_db: spitze } : {}) });
     } catch (e) {
       fehler(a, 500, 'mitschnitt_fehler', { detail: (e as Error)?.message ?? String(e) });
     }

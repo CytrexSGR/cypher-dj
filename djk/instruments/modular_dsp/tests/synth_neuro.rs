@@ -168,9 +168,8 @@ fn grundklang_alle_knoepfe_auf_0_5() {
     let (sp, aktiv, dc) = (spitze(&y), aktiv_db(&mitte(&y)), dc_db(&y));
     println!("MESS default on the lint probe: peak {sp:.3}, active rms {aktiv:.1} dBFS, dc {dc:.1} dBFS");
     assert!(sp < 0.9, "{sp}");
-    // the recipes (bass-reese, bass-wobble, wavetable-reese, ms20-bass, formant-neuro-bass) sit at -17 to -20 dBFS over the whole probe,
-    // somewhat higher over the active frames
-    assert!((-21.0..-13.0).contains(&aktiv), "{aktiv}");
+    // the output trim sits the probe at the loudness target: -24.4 dBFS over the active frames (it was -21..-13 before the trim)
+    assert!((-26.0..-23.0).contains(&aktiv), "{aktiv}");
     assert!(dc < -50.0, "{dc}");
     // the corner "all knobs at 0.5" (delay mix, reverb mix, osc 2, LFO 2 amount ... all half way, LFO 2 on the fold at 0.5 = the
     // pitch target): finite, nothing rescued, below the clip bound, no DC. It is a different sound from the default, not a quiet one.

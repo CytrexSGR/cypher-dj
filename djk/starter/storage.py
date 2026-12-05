@@ -66,6 +66,19 @@ def _pruefe_klang_parameter(k: dict, note: int, frames: int, schema: int) -> str
     return None
 
 
+KIT_GAIN_MIN_DB, KIT_GAIN_MAX_DB = -24.0, 12.0   # the kit level key gain_db of kit.json (kit.cpp lade_kit), default 0
+
+
+def pruefe_kit_pegel(j: dict) -> str | None:
+    """None when the kit-level key gain_db is absent or a number in -24..12 (a bool is no number, as in the core), else the reason."""
+    if "gain_db" not in j:
+        return None
+    g = j["gain_db"]
+    if isinstance(g, bool) or not isinstance(g, (int, float)) or not KIT_GAIN_MIN_DB <= g <= KIT_GAIN_MAX_DB:
+        return f"kit.json: gain_db must be a number from {KIT_GAIN_MIN_DB:g} to {KIT_GAIN_MAX_DB:g} dB"
+    return None
+
+
 def pruefe_kit(ordner: Path) -> str | None:
     """None when the core would load this kit folder, else the first reason (same rules as kit.cpp:30-60)."""
     try:
@@ -78,6 +91,9 @@ def pruefe_kit(ordner: Path) -> str | None:
     klaenge = j.get("klaenge")
     if not isinstance(klaenge, list) or not klaenge:
         return "kit.json: no sounds"
+    grund = pruefe_kit_pegel(j)
+    if grund is not None:
+        return grund
     noten: set[int] = set()
     gesamt = 0
     for k in klaenge:

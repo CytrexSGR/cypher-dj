@@ -17,6 +17,27 @@ echo "setmitschnitt: 10 s, peak -12.5 dBFS" >&2
 while [ ! -e "$S" ]; do sleep 0.05; done
 printf '{"datei":"x","frames":480000,"ok":true,"ereignisse":[{"art":"luecke"},{"art":"luecke"},{"art":"steht"}]}' > "$A.json"
 `;
+// A recorder that is past its first cut: set.wav became set-01.wav (closed, listed), set-02.wav is open; at the stop both are listed.
+const SEGMENTIERT = `#!/bin/sh
+while [ $# -gt 0 ]; do case $1 in --aus) A=$2; shift 2;; --stopp) S=$2; shift 2;; *) shift;; esac; done
+B=\${A%.wav}; N=\$(basename "$B")
+printf RIFF > "$B-01.wav"; printf RIFF > "$B-02.wav"
+printf '{"rate":48000,"kanaele":2,"segmente":[{"datei":"%s-01.wav","start_sample":0,"samples":144000}],"gesamt_samples":144000}' "$N" > "$B.segmente.json"
+echo "setmitschnitt: 10 s, peak -12.5 dBFS" >&2
+while [ ! -e "$S" ]; do sleep 0.05; done
+printf '{"rate":48000,"kanaele":2,"segmente":[{"datei":"%s-01.wav","start_sample":0,"samples":144000},{"datei":"%s-02.wav","start_sample":144000,"samples":96000}],"gesamt_samples":240000}' "$N" "$N" > "$B.segmente.json"
+printf '{"datei":"x","frames":240000,"ok":true,"ende":"stoppdatei","segmente":["a","b"],"ereignisse":[]}' > "$A.json"
+`;
+// A recorder that ends by itself (disk nearly full) while the page does not ask.
+const PLATTE_VOLL = `#!/bin/sh
+while [ $# -gt 0 ]; do case $1 in --aus) A=$2; shift 2;; --stopp) S=$2; shift 2;; *) shift;; esac; done
+B=\${A%.wav}; N=\$(basename "$B")
+printf RIFF > "$A"
+sleep 0.6
+printf '{"rate":48000,"kanaele":2,"segmente":[{"datei":"%s.wav","start_sample":0,"samples":480000}],"gesamt_samples":480000}' "$N" > "$B.segmente.json"
+printf '{"datei":"x","frames":480000,"ok":true,"ende":"platte_voll","segmente":["x"],"ereignisse":[]}' > "$A.json"
+echo "setmitschnitt: less than 2048 MiB free on the disk of $A, stopping" >&2
+`;
 const KAPUTT = `#!/bin/sh
 echo "setmitschnitt: out.wav: writing failed" >&2
 exit 5
@@ -182,4 +203,77 @@ test('a recording that has no end file after the stop is mitschnitt_fehler', asy
   await s.post('/mitschnitt/start', {});
   const z = await s.post('/mitschnitt/stopp');
   assert.deepEqual([z.code, z.j.grund], [500, 'mitschnitt_fehler']);
+});
+
+test('segment_min: the recorder gets --segment-minuten (60 without the parameter), a value outside 1 to 180 is 400 argument_ungueltig', async (t) => {
+  const s = await stapel(t);
+  for (const segment_min of [0, 0.5, 181, -3, '60', null, Number.NaN]) {
+    const r = await s.post('/mitschnitt/start', { segment_min });
+    assert.deepEqual([r.code, r.j.grund], [400, 'argument_ungueltig'], String(segment_min));
+    assert.match(r.j.text, /segment_min/);
+  }
+  assert.equal(s.laeufer.gestartet.length, 0, 'nothing started');
+  const a = await s.post('/mitschnitt/start', {});
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  const args = s.laeufer.gestartet[0].args;
+  assert.equal(args[args.indexOf('--segment-minuten') + 1], '60');
+  await s.post('/mitschnitt/stopp');
+  const b = await s.post('/mitschnitt/start', { segment_min: 30 });
+  assert.equal(b.code, 200, JSON.stringify(b.j));
+  const args2 = s.laeufer.gestartet[1].args;
+  assert.equal(args2[args2.indexOf('--segment-minuten') + 1], '30');
+  assert.equal(args2.includes('--max-minuten'), false, 'the minute cap is gone');
+  await s.post('/mitschnitt/stopp');
+});
+
+test('stand lists the closed segments and the open one; stopp lists all of them with their length', async (t) => {
+  const s = await stapel(t, { skript: SEGMENTIERT });
+  const a = await s.post('/mitschnitt/start', { name: 'langes-set' });
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  const roh = path.join(s.d, 'aufnahmen');
+  const st = await s.stand();
+  assert.deepEqual(st.j.segmente, [
+    { datei: path.join(roh, 'langes-set-01.wav'), sekunden: 3 },
+    { datei: path.join(roh, 'langes-set-02.wav'), offen: true },
+  ]);
+  const z = await s.post('/mitschnitt/stopp');
+  assert.equal(z.code, 200, JSON.stringify(z.j));
+  assert.equal(z.j.sekunden, 5);
+  assert.deepEqual(z.j.segmente, [
+    { datei: path.join(roh, 'langes-set-01.wav'), sekunden: 3 },
+    { datei: path.join(roh, 'langes-set-02.wav'), sekunden: 2 },
+  ]);
+});
+
+test('a recording that never reached a cut: stand and stopp name the one plain file', async (t) => {
+  const s = await stapel(t);
+  const a = await s.post('/mitschnitt/start', { name: 'kurz' });
+  const st = await s.stand();
+  assert.deepEqual(st.j.segmente, [{ datei: a.j.datei, offen: true }]);
+  const z = await s.post('/mitschnitt/stopp');
+  assert.deepEqual(z.j.segmente, [{ datei: a.j.datei, sekunden: 10 }]);
+});
+
+test('a recorder that stopped by itself (disk full): stand says why, once; stopp then has nothing to stop', async (t) => {
+  const s = await stapel(t, { skript: PLATTE_VOLL });
+  const a = await s.post('/mitschnitt/start', { name: 'voll' });
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  await new Promise((ok) => setTimeout(ok, 600));
+  const st = await s.stand();
+  assert.equal(st.j.laeuft, false);
+  assert.deepEqual(st.j.beendet, { datei: a.j.datei, ende: 'platte_voll', sekunden: 10, segmente: [{ datei: a.j.datei, sekunden: 10 }] });
+  assert.equal('beendet' in (await s.stand()).j, false, 'told once');
+  assert.equal((await s.post('/mitschnitt/stopp')).j.grund, 'kein_mitschnitt');
+});
+
+test('a name whose segments exist is not reused after a crash (no end file, the plain name is gone)', async (t) => {
+  const s = await stapel(t);
+  const roh = path.join(s.d, 'aufnahmen');
+  fs.mkdirSync(roh, { recursive: true });
+  fs.writeFileSync(path.join(roh, 'abgestuerzt-01.wav'), 'RIFF');
+  fs.writeFileSync(path.join(roh, 'abgestuerzt.segmente.json'), '{}');
+  const a = await s.post('/mitschnitt/start', { name: 'abgestuerzt' });
+  assert.equal(path.basename(a.j.datei), 'abgestuerzt-2.wav');
+  assert.equal(fs.readFileSync(path.join(roh, 'abgestuerzt-01.wav'), 'utf8'), 'RIFF', 'the earlier segment is untouched');
+  await s.post('/mitschnitt/stopp');
 });

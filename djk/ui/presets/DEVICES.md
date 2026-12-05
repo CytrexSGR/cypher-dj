@@ -91,7 +91,7 @@ Monophonic 303-style voice: oscillator (saw or square) -> 4-pole ladder (TPT, ta
 
 | parameter id | meaning | unit | range | default | notes |
 |---|---|---|---|---|---|
-| `lautstaerke` | output volume ("Volume") | dB (stored as linear gain) | -48 .. 0 dB, gain-skewed, log smoothing 20 ms | -12 dB | `lib.rs:41-47` |
+| `lautstaerke` | output volume ("Volume") | dB (stored as linear gain) | -48 .. 0 dB, gain-skewed, log smoothing 20 ms | -2.3 dB | `lib.rs:41-47` |
 | `wellenform` | waveform ("Square") | bool | off = sawtooth, on = square | off | `lib.rs:48` |
 | `cutoff` | filter cutoff base | Hz | 40 .. 5000, skew -2.0, log smoothing 20 ms | 800 | `lib.rs:49-50` |
 | `resonanz` | filter resonance | 0..1 (1 = self-oscillation, `filter.rs:10`) | 0 .. 1, linear smoothing 20 ms | 0.3 | `lib.rs:51-52` |
@@ -117,7 +117,7 @@ How to read the tables:
 
 - **Three kinds of names per node.** `werte` = required fixed values (missing -> `FehlenderWert`), `frei` = optional fixed values with a default, `ein` = input ports. Every input port may additionally carry a fixed value with its own name; it applies when no edge is connected (`uebersetzen.rs:82-84` doc of `ArtDef.frei`; checks :197-205). An input with neither edge nor value nor `frei` default reads 0. Values not named in any of the three lists are rejected (`UnbekannterWert`, :197-199). Non-finite values are rejected (:201-203).
 - **range column.** "(reject)" = the translator refuses the graph outside the range (cited line in the block header). "(clamp)" = no validation; the DSP clamps at run time. "-" = nothing enforced or nothing known. A range for an input port refers to the signal value, not to a validation.
-- **Limits.** 16 voices (`MAX_STIMMEN`, `programm.rs:26`), 8 knobs for `regler` nodes (`REGLER`, `programm.rs:29`); `note`, `eingang` at most once per graph; `ausgang` at least once (`uebersetzen.rs:314-322`). Sample rate is the host's; `faltung` needs 48 kHz (`:277`), `vocoder` >= 13 kHz (:272), `phaser` needs `hoch < sr/2` (:267).
+- **Limits.** 16 voices by default (`MAX_STIMMEN`, `programm.rs:18`; 32 wide for graphs with `stimmen` 17 to 32, which the core translates in a 32-lane program), 64 knobs for `regler` nodes (`REGLER`, `programm.rs:23`); `note`, `eingang` at most once per graph; `ausgang` at least once (`uebersetzen.rs:314-322`). Sample rate is the host's; `faltung` needs 48 kHz (`:277`), `vocoder` >= 13 kHz (:272), `phaser` needs `hoch < sr/2` (:267).
 - **"Sum point"** = the block adds all voices before processing and outputs in voice 0 only (hall, delay, limiter, gate, komp, chorus, phaser, vocoder, faltung).
 - **"settings"** in the summary counts fixed values plus control inputs (without the audio-signal inputs `x`, `l`, `r`, `kl`, `kr` and the signal inputs of `mul`/`add`); the 193 are settable names, counting `fm` per operator (6 x 7 = 42).
 - The same parameter names are used by effect blocks that exist as plug-ins (`hall`, `komp`) or in the core. Ranges differ between the places (examples in the block tables): baukasten `komp` accepts attack 0.1..200 ms, release 5..2000 ms, make-up -12..24 dB, whereas the VST3 Cypher Komp exposes 0.1..100, 10..1000, 0..24; baukasten `hall` accepts `tief`/`hoch` 0.05..4, the plug-in 0.25..4 and 0.1..2.
@@ -180,7 +180,7 @@ Inputs (`ein`): none. Outputs (`aus`): hz, gate, vel, trig, erste, mod.
 | `vel (output)` | out: note velocity as delivered by the host (nih-plug NoteOn velocity) | 0..1 | - | - | output port |
 | `trig (output)` | out: 1 for one sample at note-on | 0/1 | - | - | output port |
 | `erste (output)` | out: 1 at the first use of a voice since reset | 0/1 | - | - | output port |
-| `mod (output)` | out: the mod wheel (CC 1) of the keyboard, the same value on every voice lane; 0 while the wheel rests, in a graph of a stream or a track that gets no wheel, and after a reset or an all-off. Glided over 5 ms by the core (`cypher_bk_mod_bei`), set by `Programm::setze_mod` | 0..1 | 0..1 | 0 | output port, appended after `erste`; no factory graph reads it |
+| `mod (output)` | out: the mod wheel (CC 1) of the keyboard, the same value on every voice lane; 0 while the wheel rests, in a graph of a stream or a track that gets no wheel, and after a reset or an all-off. Glided over 5 ms by the core (`cypher_bk_mod_bei`), set by `Programm::setze_mod` | 0..1 | 0..1 | 0 | output port, appended after `erste`; every factory keys device (all 61 graphs of the keys families in `geraete.json`, none left out) reads it as pitch vibrato, see each device document; the drum devices (families `drums`, no keys) and the fx devices ignore it |
 
 #### 1 `konst` (building block, type 1)
 

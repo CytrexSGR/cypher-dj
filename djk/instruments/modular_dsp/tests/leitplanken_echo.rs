@@ -11,6 +11,16 @@ const PAD_ECHO: &str = include_str!("../demos/juno-pad-echo.json");
 
 fn akkord(regler: &[(usize, f32)]) -> Vec<(f32, f32)> { spiele_graph(PAD_ECHO, &[45, 49, 52, 57], regler) }
 
+/// The pad variants carry their own output trim (loudness plan: each variant is trimmed to the target on its own), so a bit
+/// comparison between two variants runs on graphs with `pegel_aus_*` put back to 1.0 (x * 1.0 is x): the state these pins were taken at.
+fn ohne_pegel(g: &str) -> String {
+    let mut j: serde_json::Value = serde_json::from_str(g).unwrap();
+    for k in j["knoten"].as_array_mut().unwrap() {
+        if k["id"].as_str().is_some_and(|i| i.starts_with("pegel_aus_")) { k["b"] = serde_json::json!(1.0); }
+    }
+    j.to_string()
+}
+
 #[test]
 fn grundstellung_ist_hoerbar() {
     let x = akkord(&[]);
@@ -61,7 +71,7 @@ fn echo_setzt_genau_nach_der_delay_zeit_ein() {
     // danach weicht der Pad mit Echo deutlich ab. Das erste abweichende Sample liegt bei 18 000 oder kurz danach: sind
     // die ersten Samples des Pads exakt 0 (Attack ab 0), beginnt auch das Echo später; erlaubt sind 10 ms
     let lauf = |g: &str| {
-        let mut p = uebersetze(g, SR).unwrap();
+        let mut p = uebersetze(&ohne_pegel(g), SR).unwrap();
         for nr in 1..=REGLER {
             p.setze_regler(nr, 0.5);
         }

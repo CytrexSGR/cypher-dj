@@ -51,14 +51,14 @@ test('S1 stream: two sources in the same millisecond both pass (key per source);
 
 test('S6 GET /spektrum: the last frame, or {leer:true}', async (t) => {
   const { i, lies } = await oeffneStrom(t);
-  assert.deepEqual(await lies(), { leer: true }, 'no frame yet');
+  assert.equal((await lies()).leer, true, 'no frame yet');
   i.vomKern('/e/regler', { pfad: 'spektrum/kanal', wert: 0, halter: 'frei', sample: 0, beat: 0 });
   i.vomKern('/zustand/spektrum', rahmen('deck/1', 4));   // a late frame while the selector is 0
-  assert.deepEqual(await lies(), { leer: true }, 'selector 0: empty even though a frame is stored');
+  assert.equal((await lies()).leer, true, 'selector 0: empty even though a frame is stored');
   i.vomKern('/e/regler', { pfad: 'spektrum/kanal', wert: 2, halter: 'frei', sample: 0, beat: 0 });   // deck/2
-  assert.deepEqual(await lies(), { leer: true }, 'the switch dropped the stored frame');
+  assert.equal((await lies()).leer, true, 'the switch dropped the stored frame');
   i.vomKern('/zustand/spektrum', rahmen('deck/1', 5));   // the old source arrives late
-  assert.deepEqual(await lies(), { leer: true }, 'a late frame of the previous source is not served');
+  assert.equal((await lies()).leer, true, 'a late frame of the previous source is not served');
   i.vomKern('/zustand/spektrum', rahmen('deck/2', 1));
   const r = await lies();
   assert.equal(r.leer, false);
@@ -70,7 +70,7 @@ test('S6 GET /spektrum: the last frame, or {leer:true}', async (t) => {
   i.vomKern('/zustand/spektrum', rahmen('master', 2));
   assert.equal((await lies()).kanal, 'master', 'selector 9 is master');
   i.vomKern('/e/regler', { pfad: 'spektrum/kanal', wert: 0, halter: 'frei', sample: 0, beat: 0 });
-  assert.deepEqual(await lies(), { leer: true }, 'back to 0: empty again');
+  assert.equal((await lies()).leer, true, 'back to 0: empty again');
 });
 
 test('S6 GET /spektrum: a server that missed the selector echo still serves the frames it sees', async (t) => {
@@ -90,7 +90,33 @@ test('S6 GET /spektrum: X -> 0 -> X does not serve the frame from before the sto
   await warte(300);
   i.vomKern('/e/regler', { pfad: 'spektrum/kanal', wert: 2, halter: 'frei', sample: 0, beat: 0 });
   const r = await lies();
-  assert.deepEqual(r, { leer: true }, 'back on deck/2 without a new frame: empty, not the old frame: ' + JSON.stringify(r));
+  assert.equal(r.leer, true, 'back on deck/2 without a new frame: empty, not the old frame: ' + JSON.stringify(r));
   i.vomKern('/zustand/spektrum', rahmen('deck/2', 1));
   assert.equal((await lies()).rahmen, 1, 'positive control: a new frame is served');
+});
+
+// U1 (wave 25): {leer:true} says why it is empty and what to set. The agent's session read {leer:true} for hours although the master sounded: the selector
+// spektrum/kanal is 0 after every start of the core, and nothing in the answer said so. A silent master is not a reason (a source with no signal still delivers frames).
+test('U1 GET /spektrum: leer:true names the reason and the selector values', async (t) => {
+  const { i, lies } = await oeffneStrom(t);
+  const a = await lies();   // fresh server, the selector was never chosen
+  assert.equal(a.leer, true);
+  assert.equal(a.grund, 'aus', 'nothing chosen since the start: the analyser is off');
+  assert.match(a.text, /spektrum\/kanal/, 'the text names the selector');
+  assert.match(a.text, /9 = master sum/, 'and the value for the master');
+  assert.match(a.text, /silent/, 'and says a silent master is not the reason');
+  i.vomKern('/e/regler', { pfad: 'spektrum/kanal', wert: 0, halter: 'frei', sample: 0, beat: 0 });
+  assert.equal((await lies()).grund, 'aus', 'selector 0 chosen explicitly: off');
+  i.vomKern('/e/regler', { pfad: 'spektrum/kanal', wert: 9, halter: 'frei', sample: 0, beat: 0 });
+  const w = await lies();   // chosen, first frame not there yet
+  assert.equal(w.leer, true);
+  assert.equal(w.grund, 'wartet', 'a source is chosen: the window refills');
+  assert.match(w.text, /master/, 'names the chosen source');
+  assert.doesNotMatch(w.text, /9 = master sum/, 'no instruction to set it again');
+  i.vomKern('/zustand/spektrum', rahmen('bus/1', 3));   // a late frame of another source
+  assert.equal((await lies()).grund, 'wartet', 'a late frame of the previous source is waiting, not off');
+  i.vomKern('/zustand/spektrum', rahmen('master', 1));
+  const r = await lies();
+  assert.equal(r.leer, false);
+  assert.ok(!('grund' in r) && !('text' in r), 'a frame carries no reason');
 });

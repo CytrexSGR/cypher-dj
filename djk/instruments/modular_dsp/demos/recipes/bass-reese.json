@@ -38,8 +38,8 @@
     {"id": "dcblock_l", "art": "svf", "cutoff": 15, "reso": 0},
     {"id": "dcblock_r", "art": "svf", "cutoff": 15, "reso": 0},
     {"id": "aus", "art": "ausgang"},
-    {"id": "pegel_l", "art": "mul", "b": 1.3195},
-    {"id": "pegel_r", "art": "mul", "b": 1.3195}
+    {"id": "pegel_l", "art": "mul", "b": 0.9233},
+    {"id": "pegel_r", "art": "mul", "b": 0.9233}
   ],
   "kanten": [
     {"von": "note.hz", "nach": "glide.x"},

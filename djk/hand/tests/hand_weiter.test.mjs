@@ -208,6 +208,17 @@ test('hearing without a trim proposal: trim_unbekannt writes no /regler', async 
   assert.equal(S.zeilen.filter((z) => z.pfad === '/regler').length, 0);
 });
 
+test('W26 E6: a clamped suggestion is still written (it is bounded) and its note reaches the answer', async (t) => {
+  const { S, rufe } = await studio(t, { decks: decksEins(), posten: [A(), B()] });
+  const hinweis = 'the listen was very quiet: check what you heard before trusting this trim; the suggestion was cut from +14.2 dB to +9 dB';
+  S.hoerenAntwort = [200, { urteil: 'ok', vergleich: { trim_vorschlag_db: 9, trim_begrenzt: true, trim_hinweis: hinweis } }];
+  const { fehler, j } = await rufe({ set: 's' });
+  merke(S);
+  assert.equal(fehler, false, JSON.stringify(j));
+  assert.deepEqual(j.hoeren, { urteil: 'ok', trim_db: 9, trim_hinweis: hinweis });
+  assert.match(j.andreas, /trim 9 dB/);
+});
+
 test('pure helpers: bezugVon takes the newest open running deck, freiesDeck skips running closed decks', () => {
   const lage = { decks: [deckLage(1, { status: 2, offen: true, takt_im_track: 40, material_id: 'mA' }),
     deckLage(3, { status: 2, offen: true, takt_im_track: 3, material_id: 'mB', camelot: '9A' }), deckLage(2, { status: 2, offen: false })],

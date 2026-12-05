@@ -18,6 +18,7 @@ import { ueberProjekt, ueberProjektText, KLANG_GRUPPEN, schleifeAusDatei } from 
 import type { SpurLauf } from '../../server_kopf.ts';
 import type { Oberflaeche } from '../../server.ts';
 import { autoAusText } from '../../auto_off_text.ts';
+import { ankerAbstand, bogenPegelziele, liegenGeblieben, spurPfade } from './liegen.ts';
 
 // F2: laufende Spuren überstehen den Neustart des Seiten-Servers. Nach jeder Änderung atomar nach <wirtBasis>/spuren.json
 // (tmpfs wie die Wirt-Sockets); beim Start geladen. Abgelaufene Spuren räumt spurenAufraeumen ab, sobald die Uhr da ist.
@@ -52,12 +53,12 @@ export function spurenLaden(this: Oberflaeche): void {
   }
   if (this.spuren.size) this.opt.log?.({ typ: 'spuren_geladen', anzahl: this.spuren.size });
 }
-// POST /spur {spur, ab?='takt'} (Studio S6): Anker = nächste Takt- bzw. Phrasen-Eins; Kanalzug-Fahrten als /k/teil mit
+// POST /spur {spur, ab?='takt'} (Studio S6): Anker = nächste Takt- bzw. Phrasen-Eins ('phrase+1' W26: the phrase bar after the next one); Kanalzug-Fahrten als /k/teil mit
 // Plan spur:<name> (ein Handgriff bricht sie im Kern ab, /spur/stopp über /k/abbruch). D8 gilt für Cyphers Spur ganz.
 // intern.versatz (live scene restore only): phase offset per stream for the strom: moves of this track
 export async function spurStart(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse, intern: { versatz?: Record<number, number>; bogen?: SpurLauf['bogen'] } = {}): Promise<void> {
   const ab = d.ab ?? 'takt';
-  if (ab !== 'takt' && ab !== 'phrase') return this.json(a, 400, { fehler: 'ab', text: 'ab: takt or phrase' });
+  if (ab !== 'takt' && ab !== 'phrase' && ab !== 'phrase+1') return this.json(a, 400, { fehler: 'ab', text: 'ab: takt, phrase or phrase+1 (the phrase bar after the next one)' });
   // 1.1 anchor: anker_takt = an absolute bar instead of ab; probe = every check, nothing sent, nothing entered
   const ankerTakt = d.anker_takt, probe = d.probe === true;
   if (d.probe !== undefined && typeof d.probe !== 'boolean') return this.json(a, 400, { fehler: 'probe', text: 'probe: boolean' });
@@ -84,10 +85,10 @@ export async function spurStart(this: Oberflaeche, d: Record<string, unknown>, a
   const u = this.kern.uhr as unknown as { beat: number; bpm: number; mono_ns: number } | null;
   if (!u) return this.json(a, 409, { fehler: 'keine_uhr' });
   const fruehest = this.abVon('takt'), proTaktA = this.proTakt();
-  let anker = this.abVon(ab);
+  let anker = ab === 'phrase+1' ? this.abVon('phrase') + 8 * proTaktA : this.abVon(ab);   // phrase = 8 bars, the grid abRaster('phrase') uses
   if (typeof ankerTakt === 'number') {
     anker = proTaktA * (ankerTakt - 1);
-    if (anker < fruehest) return this.json(a, 409, { fehler: 'anker_vorbei', fruehester_takt: Math.floor(fruehest / proTaktA) + 1, text: 'the requested anchor bar is no longer ahead; use fruehester_takt or later' });
+    if (anker < fruehest) return this.json(a, 409, { fehler: 'anker_vorbei', fruehester_takt: Math.floor(fruehest / proTaktA) + 1, text: GRUND_TEXT.anker_vorbei });
     if (anker - fruehest > proTaktA * MAX_TAKT) return this.json(a, 400, { fehler: 'anker_takt', text: `anker_takt: at most ${MAX_TAKT} bars ahead` });
   }
   // 1.1: a stream played by the multi-stream erzeuger needs its process, else the pattern would never sound
@@ -113,8 +114,9 @@ export async function spurStart(this: Oberflaeche, d: Record<string, unknown>, a
     const p = oeffnetKanal(this.stand.regler, schleife ? [...g.teile, ...planeDurchlauf(r.spur, g.ende_beat, 0, 0, this.proTakt()).teile] : g.teile);
     if (p) return this.json(a, 409, { fehler: 'kein_hoerschein', pfad: p, text: 'this track opens a closed channel; Cypher may not (Plan Hand D8)' });
   }
+  const abstand = ankerAbstand(anker, u.beat, proTaktA, r.spur.fahrten.length ? Math.min(...r.spur.fahrten.map((f) => f.ab_takt)) : 1);   // W25 F3
   if (probe) {
-    return this.json(a, 200, { ok: true, probe: true, anker_beat: anker, anker_takt: Math.floor(anker / proTaktA) + 1, ende_beat: g.ende_beat,
+    return this.json(a, 200, { ok: true, probe: true, anker_beat: anker, anker_takt: Math.floor(anker / proTaktA) + 1, ...abstand, ende_beat: g.ende_beat,
       muster: g.muster.map((m) => ({ strom: m.strom, ab_takt_absolut: Math.floor(m.ab_beat / proTaktA) + 1 })) });
   }
   const offen = g.muster.map((m) => (intern.versatz?.[m.strom] ? { ...m, versatz: intern.versatz[m.strom] } : m));
@@ -187,7 +189,7 @@ export async function spurStart(this: Oberflaeche, d: Record<string, unknown>, a
   this.spurenSichern();
   this.opt.log?.({ typ: 'spur', name, quelle, anker, teile: g.teile.length, wirt: g.wirt.length, muster: g.muster.length });
   const quittung = lauf.ids.length ? await this.warteQuittung(lauf.ids[0], g.teile[0].ab_beat) : null;
-  this.json(a, 200, { ok: true, name, anker_beat: anker, anker_takt: Math.floor(anker / this.proTakt()) + 1, ende_beat: g.ende_beat,
+  this.json(a, 200, { ok: true, name, anker_beat: anker, anker_takt: Math.floor(anker / this.proTakt()) + 1, ...abstand, ende_beat: g.ende_beat,
     teile: g.teile.length, wirt: g.wirt.length, muster: g.muster.length, quittung, abgelehnt: this.spurAbgelehnt(lauf) });
 }
 // Strand 11 slice 5 (5.2): POST /szene, live scenes (files in <project folder>/szenen/, not the launcher scenes of project.json `szenen`).
@@ -214,8 +216,9 @@ export async function spurStopp(this: Oberflaeche, d: Record<string, unknown>, a
   const lauf = this.spuren.get(name);
   if (!lauf) return this.json(a, 404, { fehler: 'keine_spur', name });
   if (this.quelle() === 'cypher' && lauf.quelle !== 'cypher') return this.json(a, 403, { fehler: 'nur_andreas', text: 'this track is the human\'s' });
+  const liegen = liegenGeblieben.call(this, spurPfade(lauf));   // W25 F2: a stop keeps the values where the moves were
   const { felder, wirt } = await this.spurAbbrechen(name, lauf, this.quelle());
-  this.json(a, 200, { ok: true, name, felder, wirt });
+  this.json(a, 200, { ok: true, name, felder, wirt, ...(liegen.length ? { liegen_geblieben: liegen } : {}) });
 }
 // POST /spur/aendern {name, spur} (1.12 S7, S8 plan "Festlegungen"): the new line of a running loop, checked like POST /spur (schleife_takte
 // required, it may change), waits as naechste and applies from the next pass not yet sent; a later change replaces a waiting one. Only the
@@ -350,7 +353,10 @@ export async function bogenStart(this: Oberflaeche, d: Record<string, unknown>, 
   if (ab !== undefined) rein.ab = ab;
   if (anker_takt !== undefined) rein.anker_takt = anker_takt;
   if (probe !== undefined) rein.probe = probe;
+  const ziele = bogenPegelziele.call(this, k.spur.fahrten);   // W26 N4: read BEFORE the start, spurStart waits for the core clock and the first move would already have changed the fader value
   await this.spurStart(rein, fang as unknown as http.ServerResponse, { bogen: { name: k.spur.name, takte: (bogen as { takte: number }).takte, plan: k.plan } });
   const j = fang.j();
-  this.json(a, fang.code, fang.code === 200 ? { ...j, kompiliert: k.spur, plan: k.plan } : j);
+  if (fang.code !== 200) return this.json(a, fang.code, j);
+  const hinweise = [...(Array.isArray(j.hinweise) ? j.hinweise : []), ...(ziele.hinweise ?? [])];
+  this.json(a, 200, { ...j, kompiliert: k.spur, plan: k.plan, ...(ziele.pegelziele ? { pegelziele: ziele.pegelziele } : {}), ...(hinweise.length > 0 ? { hinweise } : {}) });
 }

@@ -235,6 +235,11 @@ an octave (`F4:minor`); filter it (cutoff, with a filter on the track).
 **Pitfall:** a long stab on the beat. It covers the kick and the bass, fills the gaps the groove needs, and the track seems
 to stumble. Short, off the beat, or both.
 
+**Pitfall:** a stab that never lands on a beat. The regular offbeat eighths above carry their own anchor: the ear counts the
+pulse against the kick. A syncopated figure (hits on 16th steps 2, 6, 8 and 12, say) has no such pulse, and a stab with no
+note on any beat gave the human no way to find the bar ("it keeps tripping me out of the beat"). Give a syncopated stab at
+least the downbeat, and check that its effect chain has no echo that is not tied to the tempo.
+
 ## H11: A pad under the track
 
 **When:** the track needs a surface or a mood bed, but the groove should stay clear.

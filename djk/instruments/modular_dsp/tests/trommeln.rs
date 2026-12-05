@@ -9,6 +9,13 @@ const SR: f32 = 48_000.0;
 const G909: &str = include_str!("../demos/drums-909.json");
 const G808: &str = include_str!("../demos/drums-808.json");
 
+/// The loudness trim of a kit (`pegel_aus_x`, set by `level_setzen.py`) as a gain. The absolute audibility floors below were taken
+/// before the trim existed, so they move with it: a drum must stay as audible against full scale as before.
+fn pegel(g: &str) -> f32 {
+    let j: serde_json::Value = serde_json::from_str(g).unwrap();
+    j["knoten"].as_array().unwrap().iter().find(|k| k["id"] == "pegel_aus_x").map_or(1.0, |k| k["b"].as_f64().unwrap() as f32)
+}
+
 fn lade(g: &str) -> Programm { uebersetze(g, SR).unwrap_or_else(|e| panic!("{e}")) }
 
 /// Plays `hits` (second, note, velocity), each released 0.125 s later, for `dauer` seconds; knobs at 0.5 unless `knoepfe` says otherwise.
@@ -112,14 +119,15 @@ fn kick_und_toms_sind_gestimmt() {
 
 #[test]
 fn kick_hat_jede_trommel_hoerbar_und_unter_der_grenze() {
-    // every drum alone at the default knobs: audible (peak above 0.2) and clear of clipping (below 0.9)
+    // every drum alone at the default knobs: audible (peak above 0.2 before the output trim, so 0.2 times the trim) and clear of
+    // clipping (below 0.9)
     for (g, name, noten) in [(G909, "909", vec![36u8, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 53, 55, 57, 59]),
                              (G808, "808", vec![35, 36, 37, 38, 39, 41, 42, 44, 45, 46, 48, 49, 51, 56, 75])] {
         for n in noten {
             let x = spiele(g, &[(0.0, n, 0.9)], 3.0, &[]);
             let (p, r) = (spitze(&x), rms_db(&x[..14_400]));
             println!("MESS {name} note {n:3}: peak {p:.3}  rms(0.3 s) {r:6.1} dB");
-            assert!(p > 0.2 && p < 0.9, "{name} note {n}: peak {p}");
+            assert!(p > 0.2 * pegel(g) && p < 0.9, "{name} note {n}: peak {p}");
         }
     }
     // the 909 has no cowbell and no clave: note 75 is silent, 56 plays the splash
@@ -164,7 +172,7 @@ fn offene_hihat_wird_von_der_geschlossenen_abgewuergt() {
         let ohne = spiele(g, &[(0.0, 46, 0.9)], 1.0, &[]);
         let fenster = |x: &[f32]| rms_db(&x[(0.2 * SR) as usize..(0.3 * SR) as usize]);
         println!("MESS {name} open hat 0.2..0.3 s: with choke {:.1} dB, without {:.1} dB", fenster(&mit), fenster(&ohne));
-        assert!(fenster(&ohne) > -60.0, "positive control: the open hat still rings at 0.42 s");
+        assert!(fenster(&ohne) as f64 > -60.0 + 20.0 * (pegel(g) as f64).log10(), "positive control: the open hat still rings at 0.42 s");
         assert!(fenster(&mit) < fenster(&ohne) - 25.0, "{name}: the open hat must be cut");
         // no step: the cut is an exponential fall within 8 ms, so the largest sample difference at the cut stays below the strike's own
         let schritt = |x: &[f32], a: f32, b: f32| x[(a * SR) as usize..(b * SR) as usize].windows(2).fold(0.0f32, |m, w| m.max((w[1] - w[0]).abs()));

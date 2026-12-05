@@ -891,3 +891,40 @@ test('demo overlay: POST /ansage reaches the stream, a late page gets the curren
   s.zu();
   spaet.zu();
 });
+
+// Wave 25 S3: lade with a graph on the channel hints, a liste line is accepted as a name, an unknown aktion names the valid ones
+test('S3 /klang lade: an instrument graph on the stream channel replaces Surge, so the answer hints that the patch is inaudible; other channels and other actions stay quiet', async (t) => {
+  const { url, o } = await klangStapel(t);
+  o.setzeGraphenGeladen({ 'erz/2': 'lead-fm' });
+  const r = await postJson(url, '/klang', { gruppe: 'bass', aktion: 'lade', name: 'x' });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.equal(r.j.hinweise.length, 1, JSON.stringify(r.j));
+  assert.match(r.j.hinweise[0], /^the instrument graph lead-fm sits on erz\/2: the patch is loaded but will not be heard\. Take the graph off with graph \{kanal: "erz\/2", name: ""\}/);
+  const m = await postJson(url, '/klang', { gruppe: 'melodie', aktion: 'lade', name: 'x' });
+  assert.equal('hinweise' in m.j, false, 'erz/3 has no graph');
+  const z = await postJson(url, '/klang', { gruppe: 'bass', aktion: 'zeige' });
+  assert.equal('hinweise' in z.j, false, 'a read says nothing');
+  o.setzeGraphenGeladen({});
+  const n = await postJson(url, '/klang', { gruppe: 'bass', aktion: 'lade', name: 'x' });
+  assert.equal('hinweise' in n.j, false, 'the graph is gone: no hint');
+});
+
+test('S3 /klang lade: a whole line of liste (source, tab, path) loads the path', async (t) => {
+  const { url } = await klangStapel(t);
+  const argv = async (name) => JSON.parse((await postJson(url, '/klang', { gruppe: 'bass', aktion: 'lade', name })).j.text);
+  assert.deepEqual((await argv('factory\tLeads/Acidofil')).slice(-2), ['lade', 'Leads/Acidofil']);
+  assert.deepEqual((await argv('own\tmy-bass')).slice(-2), ['lade', 'my-bass']);
+  assert.deepEqual((await argv('Chords/Own Thing')).slice(-2), ['lade', 'Chords/Own Thing'], 'a plain name stays as it is');
+  assert.deepEqual((await argv('factory/x')).slice(-2), ['lade', 'factory/x'], 'no tab: not a liste line');
+});
+
+test('S3 /klang: an unknown aktion is refused with the list of the valid ones', async (t) => {
+  const { url } = await klangStapel(t);
+  const r = await postJson(url, '/klang', { gruppe: 'bass', aktion: 'loesche' }, CYPHER);
+  assert.equal(r.code, 400, JSON.stringify(r.j));
+  assert.equal(r.j.fehler, 'aktion');
+  assert.match(r.j.text, /^unknown aktion "loesche"; valid: lade, setze, fahre, zeige, speichere, hoere, liste, param, params, ist, fenster$/);
+  const leer = await postJson(url, '/klang', { gruppe: 'bass' }, CYPHER);
+  assert.equal(leer.code, 400);
+  assert.match(leer.j.text, /valid: lade/);
+});

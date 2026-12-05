@@ -210,8 +210,9 @@ def _stufen(von_takt: int, bis_takt: int, werte: tuple[float, ...]) -> list[tupl
 def bauen() -> dict:
     zaehler = 1
     spuren = []
+    # Drums fader 0: the drum devices sit at the loudness target since the instrument loudness plan (task 9); -6 dB compensated the old, louder kit
     spec = [
-        ("Drums", "#e0563b", {"art": "intern", "name": "kit", "kit": "starter"}, drums(), -6, None,
+        ("Drums", "#e0563b", {"art": "intern", "name": "kit", "kit": "starter"}, drums(), 0, None,
          [{"id": "r1", "db": -16}, {"id": "r2", "db": -10}], None, None),
         ("Bass", "#3b7be0", {"art": "intern", "name": "bk", "graph": "bassmusik", "parameter": BASS_PARAMETER},
          bass(), 0, "g1", None,

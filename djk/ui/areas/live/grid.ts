@@ -15,6 +15,8 @@ import { pultContainerPfad } from '../../../contract/pult.ts';
 import { OFFENE_DECKS, istOffenesDeck } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
 
+const TRIM_GRENZE_DB = 9;   // W26 E6: the most a trim suggestion may ask for, either way
+
 export function rasterWert(this: Oberflaeche, deck: number, f: Fassung): { versatz_frames: number; gespeichert_frames: number } {
   const g = this.rasterGespeichert(f);
   const x = this.rasterLive[String(deck)];
@@ -108,7 +110,7 @@ export function hoerenAus(this: Oberflaeche, url: URL, a: http.ServerResponse): 
     r.j.sync = { sync_ms: s.sync_ms, deck_gegen_deck_ms: s.deck_gegen_deck_ms, n: s.n, partner: partnerDeck, validiert: false };
     r.j.hoerschein = this.hoerscheinstelle.letzter(deck);   // Ohr T10
     // Task 1.5: der Mess-Abgriff liegt NACH dem Trim (adr/008), also relativ korrigieren, nicht absolut.
-    // Einheit dB; absoluter Soll für deck/N/trim (derselbe Pfad wie /regler), geklemmt auf die Reglertabelle ±24.
+    // Einheit dB; absoluter Soll für deck/N/trim (derselbe Pfad wie /regler), geklemmt auf ±9 dB (W26 E6; die Reglertabelle ginge bis ±24).
     // Kein Vorschlag, wenn der alte Trim unbekannt ist (stand.regler startet nach Seiten-Neustart leer, der Kern
     // schickt Neuabonnenten keine Regler: `trim_unbekannt`) oder wenn eine Seite stumm ist (ohr db10 −200).
     const v = r.j.vergleich;
@@ -116,7 +118,13 @@ export function hoerenAus(this: Oberflaeche, url: URL, a: http.ServerResponse): 
     if (typeof pd === 'number' && Number.isFinite(pd) && v.neu.lufs > -200 && v.laufend.lufs > -200) {
       const trimAlt = this.stand.regler[`deck/${deck}/trim`];
       if (typeof trimAlt === 'number' && Number.isFinite(trimAlt)) {
-        v.trim_vorschlag_db = Math.max(-24, Math.min(24, Math.round((trimAlt - pd) * 10) / 10));
+        // W26 E6: a suggestion beyond +-9 dB is no trim, it is a listen that went wrong (a quiet or half-measured window): cut it and say so
+        const roh = Math.round((trimAlt - pd) * 10) / 10;
+        v.trim_vorschlag_db = Math.max(-TRIM_GRENZE_DB, Math.min(TRIM_GRENZE_DB, roh));
+        if (v.trim_vorschlag_db !== roh) {
+          v.trim_begrenzt = true;
+          v.trim_hinweis = `the listen was very ${roh > 0 ? 'quiet' : 'loud'}: check what you heard before trusting this trim; the suggestion was cut from ${roh > 0 ? '+' : ''}${roh} dB to ${v.trim_vorschlag_db > 0 ? '+' : ''}${v.trim_vorschlag_db} dB`;
+        }
       } else {
         v.trim_unbekannt = true;
       }

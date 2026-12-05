@@ -145,7 +145,7 @@ void ArrRbSenke::mod_summand(int spur, int param, float delta) noexcept {
 
 namespace {
 // Normalised defaults of the RB-338 (= RB_VORGABE_NORM in model.ts; test_arr_rb_senke_auto case 6 checks them against cypher_rb_vorgaben)
-constexpr float RB_VORGABE_NORM[ARR_GERAET_PARAMS] = {0.71034f, 0.62565f, 0.3f, 0.4f};
+constexpr float RB_VORGABE_NORM[ARR_GERAET_PARAMS] = {0.9368f, 0.62565f, 0.3f, 0.4f};
 }  // namespace
 
 float ArrRbSenke::basiswert(const ArrSnapshot* snap, int spur, int param) noexcept {

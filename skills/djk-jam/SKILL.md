@@ -13,6 +13,11 @@ take), so a jam is never lost.
 Playing over running decks with the DJ streams is a different job: that is `djk-live` and the tool `strudel`. If the aim is
 music that can become a song, you are here.
 
+**First step of every session: call `ueberblick` once, before anything else.** It reads what the studio holds right now (the eight
+streams, the four places, graphs, the library) and changes nothing. Then `jam {}` shows the module you play in.
+
+**Your own notes:** read `references/own-notes.md` if it has entries; write what you learn there, not into the other files: an update keeps this file and replaces the others.
+
 ## The loop
 
 1. **Read.** `jam {}` shows the module: tempo, loop length, transport, take and bar, per track its number, instrument, source

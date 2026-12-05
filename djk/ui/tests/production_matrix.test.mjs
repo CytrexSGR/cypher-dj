@@ -116,6 +116,9 @@ async function doppelklick(s, sel) {
 }
 const oeffne = async (s) => { await sicht(s, '[data-p="matrix"] > summary'); await s.b.klick('[data-p="matrix"] > summary'); assert.ok(await s.bis(async () => (await s.w(`document.querySelectorAll('.p-mx-zeile').length`)) > 0), 'the matrix arrived'); };
 const text = (s, sel) => s.w(`document.querySelector(${JSON.stringify(sel)})?.textContent ?? null`);
+// the matrix is drawn again after every project change (SSE, 150 ms debounce, GET /proj/routing, replaced cells): a click that lands before that is lost or hits a cell
+// that is being replaced between press and release. The cell showing the new value is the proof that the redraw has happened (it is the last one: the shown rev is current).
+const zeigt = async (s, sel, soll, warum) => assert.ok(await s.bis(async () => (await text(s, sel)) === soll), `${warum}: the matrix shows ${soll}`);
 const KLEIN = { skip: !CHROME && 'no google-chrome' };
 
 test('page: the matrix lists every strip, the columns and the send levels', KLEIN, async (t) => {
@@ -163,8 +166,10 @@ test('page: a send click toggles 0 dB and off, a double click edits the number',
   const k = '.p-mx-send[data-strang="s1"][data-ret="r2"]';
   await klick(s, k);
   assert.ok(await s.bis(async () => (await s.projekt()).spuren[0].sends?.some((x) => x.id === 'r2' && x.db === 0)), 'off -> 0 dB');
+  await zeigt(s, k, '0.0', 'after off -> 0 dB');
   await klick(s, k);
   assert.ok(await s.bis(async () => !(await s.projekt()).spuren[0].sends?.some((x) => x.id === 'r2')), '0 dB -> off');
+  await zeigt(s, k, 'off', 'after 0 dB -> off');
   const n = (await zeit(s)).length;
   await uhrAn(s, 500);   // the page waits 500 ms for a second click: on a loaded machine the real gap between the two clicks can exceed it
   await doppelklick(s, k);
@@ -174,6 +179,7 @@ test('page: a send click toggles 0 dB and off, a double click edits the number',
   assert.equal(await s.w(`document.querySelectorAll('.p-mx-sendfeld').length`), 1, 'an input opened');
   await s.w(`(() => { const e = document.querySelector('.p-mx-sendfeld'); e.value = '-12'; e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
   assert.ok(await s.bis(async () => (await s.projekt()).spuren[0].sends?.some((x) => x.id === 'r2' && x.db === -12)), 'typed -12 dB');
+  await zeigt(s, k, '-12.0', 'after typing -12 dB');
   // error case: a typed text that is no number sends nothing and keeps the level
   const m = (await zeit(s)).length;
   await uhrAn(s, 500);

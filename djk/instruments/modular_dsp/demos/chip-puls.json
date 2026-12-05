@@ -27,7 +27,15 @@
     {"id": "g1", "art": "mul"},
     {"id": "g2", "art": "mul"},
     {"id": "aus_m", "art": "mul"},
-    {"id": "aus", "art": "ausgang"}
+    {"id": "pegel_aus_x", "art": "mul", "b": 0.436965},
+    {"id": "aus", "art": "ausgang"},
+    {"id": "mr_sel", "art": "mul", "b": 1000.0},
+    {"id": "mr_null", "art": "konst", "wert": 0.0},
+    {"id": "mr_lfo", "art": "lfo", "form": 0, "rate": 5.5},
+    {"id": "mr_tief", "art": "mul", "b": 35.0},
+    {"id": "mr_vib", "art": "mul"},
+    {"id": "mr_w", "art": "wahl", "n": 2, "blende": 0},
+    {"id": "mr_in", "art": "add"}
   ],
   "kanten": [
     {"von": "k_duty.aus", "nach": "duty.wahl"},
@@ -44,7 +52,7 @@
     {"von": "lfo.aus", "nach": "vib.a"},
     {"von": "k_vib.aus", "nach": "vib.b"},
     {"von": "note.hz", "nach": "hz.hz"},
-    {"von": "vib.aus", "nach": "hz.cent"},
+    {"von": "mr_in.aus", "nach": "hz.cent"},
     {"von": "hz.aus", "nach": "puls.hz"},
     {"von": "duty.aus", "nach": "puls.pwm"},
     {"von": "note.trig", "nach": "puls.sync"},
@@ -57,6 +65,16 @@
     {"von": "k_lvl.aus", "nach": "g2.b"},
     {"von": "halb.aus", "nach": "aus_m.a"},
     {"von": "g2.aus", "nach": "aus_m.b"},
-    {"von": "aus_m.aus", "nach": "aus.x"}
+    {"von": "aus_m.aus", "nach": "pegel_aus_x.a"},
+    {"von": "pegel_aus_x.aus", "nach": "aus.x"},
+    {"von": "note.mod", "nach": "mr_sel.a"},
+    {"von": "note.mod", "nach": "mr_tief.a"},
+    {"von": "mr_lfo.aus", "nach": "mr_vib.a"},
+    {"von": "mr_tief.aus", "nach": "mr_vib.b"},
+    {"von": "mr_null.aus", "nach": "mr_w.e1"},
+    {"von": "mr_vib.aus", "nach": "mr_w.e2"},
+    {"von": "mr_sel.aus", "nach": "mr_w.wahl"},
+    {"von": "vib.aus", "nach": "mr_in.a"},
+    {"von": "mr_w.aus", "nach": "mr_in.b"}
   ]
 }

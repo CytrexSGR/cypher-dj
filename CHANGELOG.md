@@ -3,6 +3,58 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-05, forty-first update (source only, no new package)
+
+Two things at once. An AI agent played three live sessions in the studio and wrote down what went wrong; most of
+this update turns that list into answers the tools give by themselves. And the factory instruments now sit at one
+loudness. Measured and tested throughout; the instrument levels have not been heard by a human yet.
+
+**For the agent that plays**
+- New tool `ueberblick`: one read-only call at the start of a session for what there is to play with (streams
+  and what each plays with, the four places, effects, the stock of sounds), and the hand tells a fresh session
+  to call it first.
+- An ok is not a sound any more. A pattern write says when the stream cannot play the pattern (`s(...)` on an
+  instrument graph, a stream without an instrument, an effect graph in place of an instrument, a field the stream
+  ignores), and the answer carries `klingt`: the level measured after the pattern started, or why nothing arrives.
+- Seeing a clash before it sounds. New tool `schritte` draws who plays on which 16th, per stream and voice, and
+  finds low hits that fall together and layers without a hole; `strudel {pruefen: true}` is a dry run that
+  evaluates a pattern against what plays and writes nothing; a real write carries the same findings as hints.
+- New tool `gewissen`: a counter per voice that grows while its material stays the same, weighted by role (a lead
+  is due sooner than a kick), with the three things a human says about a part (praised, too much, the role).
+  A write names the one voice that is overdue.
+- Rides say where things stand: a ramp answers the value it starts from, a stop lists what was left where, an arc
+  lists its fader targets and how many bars until its first move, and `ab: "phrase+1"` anchors without a race.
+- `mischung` takes stream numbers and judges whether a stream's onsets sit on the 16th, triplet or swung grid, now
+  up to 200 BPM (the onset detector no longer pauses 100 ms). `spektrum` and `pegel` say why an answer is empty.
+- `graphen {name}` names what a graph brings with it: built-in delays and reverbs with their mix knob, whether
+  they are tied to the tempo, and a default attack too slow for short notes.
+- Tools that disagreed now agree: one picture of what sits on a stream channel (`graph`, `graphen`,
+  `graph_plaetze`), no stale knob rows in `lage`, a listening trim that is clamped and taken back when its track
+  leaves.
+
+**Core**
+- Instrument graphs on a Strudel stream now get the studio tempo and beat. Until now their tempo bound delays and
+  LFOs ran at 128 BPM whatever the studio played, which put every echo beside the beat at any other tempo.
+- `clip` and `legato` shorten the notes of an instrument stream (they were ignored there).
+
+**Instruments**
+- The factory instruments are aligned to one loudness, so swapping the instrument of a track keeps its level:
+  the recipes, the synths, the drum devices, the sampled packs, the groove machines and their presets. Struck and
+  plucked sounds stay quieter where a full chord would otherwise clip.
+- The grand piano plays with 32 voices and two velocity layers; the mod wheel gives vibrato on the factory synths.
+
+**Production**
+- `proj_export_midi` applies the deterministic MIDI stages of a track and names the ones it does not apply.
+- `proj_versionen {vergleich: [a, b]}` says what changed between two versions of a project.
+- `proj_aendern` says when a change reloaded the playback while it was running.
+
+**Skills**
+- The playing agent's own lessons from the three sessions are in the skills (text first, EQ last; density before
+  colour; lowering is not resting; an arc chain that carried 24 minutes), and each skill has `references/own-notes.md`
+  for what an agent learns itself. The installer keeps that file and sets aside every other file an agent changed.
+- The profile template starts a session with `ueberblick`, announces a part only when it sounds and reports in
+  three lines.
+
 ## 2026-12-04, late night, fortieth update (source only, no new package)
 
 Mostly for the agent that plays: more music it knows how to make, and tools that say what they do. The new cards

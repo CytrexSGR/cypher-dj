@@ -12,7 +12,7 @@ import { alsAntwort, sha256Datei } from '../areas/proj/output.ts';
 import { projektSchluessel } from '../check/b14_measure.mjs';
 import { BOUNCE_LANE_NAME } from '../project/bounce.ts';
 import { PAN_MITTE_DB } from '../project/merge.ts';
-import { protokollZeilen } from './support/protokoll.mjs';
+import { protokollDatei, renderAufrufe } from './support/render_aufrufe.mjs';
 
 async function ruf(f) {
   try { return { code: 200, body: await f() }; } catch (e) { return alsAntwort(e); }
@@ -24,8 +24,6 @@ const mitUmgebung = async (werte, f) => {
     for (const [k, v] of Object.entries(alt)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   }
 };
-const protokollDatei = (a) => path.join(a.tmp, 'render.jsonl');
-const renderAufrufe = (a) => protokollZeilen(protokollDatei(a));
 const MISCHUNG = (a) => ({ RENDER_ATTRAPPE_MISCHUNG: '1', RENDER_ATTRAPPE_PROTOKOLL: protokollDatei(a) });
 const SCHLAF = (ms) => ({ RENDER_ATTRAPPE_SCHLAF_MS: String(ms) });
 const bounce = (a, d, env = {}) => mitUmgebung({ ...MISCHUNG(a), ...env }, () => ruf(() => a.ausgabe.bounce(d)));

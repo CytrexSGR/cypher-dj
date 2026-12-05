@@ -58,10 +58,9 @@ Each entry has the facts that make a language recognisable, one or two blocks th
 blocks are written to play on their own on one jam track; in a pairing you move them into the part named in rule 4. All blocks
 are checked by the card checker (`node craft/check_cards.mjs`) and were played on a silent test instance (see Status).
 
-Two things the test instance showed that the blocks do not say. **`clip` is deaf on a live stream** (`status.taub` lists
-`clip`, `hinweise` stays empty): there a note sounds for its whole step, and `clip` shortens notes only on a jam track. The
-short skank, the held bass notes and the held sub below therefore read as written on a jam track; on a live stream they last
-one step (the skank a sixteenth, the sub on the one a beat). **Two blocks of an entry in different keys are alternatives, not
+Two things the test instance showed that the blocks do not say. **`clip` shortens the note on an instrument stream too**
+(it is no longer listed in `status.taub`): a note sounds for `clip` times its step, on a jam track and on a live stream alike.
+The short skank, the held bass notes and the held sub below therefore read as written. **Two blocks of an entry in different keys are alternatives, not
 layers:** the two blocks of L5 (C whole-tone, Db major) and of L7 (E and A pentatonic) are not to be stacked.
 
 ### L1: Mozart
@@ -378,6 +377,53 @@ note(cat(
 )).clip(0.3).gain(0.8)
 ```
 
+**A theme with a development** (when the human asks you to compose, "be the reggae Mozart"). Dub carries a written subject
+better than any techno card. The recipe is not tied to dub: it works wherever a groove leaves room for a line. What carried
+in one session at 80 BPM in G minor, in place of the short Alberti phrase above:
+
+- **One subject, 16 bars, in the lead register.** Lead, never on the one: every phrase starts on the "and" of 1. Plenty of
+  rests: a subject that fills every bar is the thing that annoys after two minutes.
+- **Two 8-bar halves.** The first states (rise to the 5th, fall home, cadence on the iv); the second starts on the iv, climbs
+  a third higher and works back down. Same motif, bigger arc.
+- **Register is the development.** A second voice doubles the subject an octave lower and enters only in the second half:
+  same notes, other register, no new material. It is the cheapest and clearest development there is.
+- **Put the form on the subject's own grid.** A 16-bar subject needs a phrase start (bar 1 of every 16) as the `spur`
+  anchor; a break landing mid-phrase reads as an accident. The break is the subject alone: drums, bass, shaker and
+  percussion out, subject plus its octave plus the skank.
+- **Check:** the subject on its track should sit 2 to 6 dB under the bass, not 10 (one session; the bass leads in G13). A
+  subject too quiet to follow is heard as "another layer", not as the tune. When the human then calls the melody too
+  present or tiring, rest it (`motion.md` M19) rather than writing a longer one.
+
+### Minimal Mozart
+
+Groove: G2 at 126 BPM in G minor. Language: L1, reduced to one cell ("simplified complexity": the shape stays recognisable,
+the execution is a cell).
+
+- Drums and bass: the G2 blocks unchanged (the kick on steps 1, 5, 9 and 13, a very short bass figure). The cell is a part of
+  its own, high, so it never shares a step with a low note.
+- **The cell is the falling half-tone of Mozart's phrases, chopped.** Eb, D, D: a half-step down and a repeat of the lower
+  note, on the 16th grid, with rests around it. It asks in bar 1 (it ends on D, the dominant of G minor) and answers in bar 2
+  with one tonic note, G. Every two bars, so the cell is a statement and the rest is air.
+- It stood in G minor already when the human asked for "Mozart, minimal". No transposition was needed: when the piece is in
+  another key, change the scale of the block, not the figure.
+- Short notes come from the grid. On a live stream `clip` is deaf, so each note lasts its 16th and the rests between the
+  notes do the chopping.
+- Say: "From minimal I took the clicky kick and the bare frame at 126, from Mozart one falling half-tone cell every two bars,
+  asking and answering."
+- **Check:** `schritte` (or `strudel` with `pruefen: true`) shows the cell's steps against the kick's; the cell sits above c3 and
+  on none of the kick's steps. A cell that is heard in every bar becomes a hook that wears out: rest it for a block when it is
+  due (`djk-live`, the counter, `motion.md` M19).
+
+```strudel
+// key: G:minor
+// bars: 2
+// the cell: eb5 d5 on steps 6 and 7, d5 on step 11 (asks, ends on the dominant); bar 2 answers with g4 on step 11, the rest is air
+note(cat(
+  "~ ~ ~ ~ ~ eb5 d5 ~ ~ ~ d5 ~ ~ ~ ~ ~",
+  "~ ~ ~ ~ ~ ~ ~ ~ ~ ~ g4 ~ ~ ~ ~ ~"
+)).velocity("0.8")
+```
+
 ### Techno Bach
 
 Groove: G6 in F minor, 132 BPM. Language: L2.
@@ -428,7 +474,8 @@ n("<0!2 3!2 0!2 3 0>").scale("A1:dorian").clip(1).struct("x ~ ~ ~")
 
 Written from the conventions of the idioms and checked by the card checker (every block evaluates, no seam, no note outside
 the declared key). Every block was also played on a silent test instance (streams 1 drums, 2 bass, 3 melody, the tempo of the
-card where one is named: 88, 74, 132, 120 BPM) and measured: no `fehler`, no `hinweise`, `taub` lists only `clip` on the
+card where one is named: 88, 74, 132, 120 BPM) and measured: no `fehler`, no `hinweise`, `taub` lists nothing on the
 bass and melody streams, every stream gives level (peaks between -1 and -10 dB on the generator level, none silent, none more
-than 9 dB from the other streams of its card at the peak, the sub of the Satie pairing being the loudest). Not heard by a human: what the pairings sound like is for the
+than 9 dB from the other streams of its card at the peak, the sub of the Satie pairing being the loudest). The Minimal Mozart block was played by an agent in a live session (one cell, G minor, 126 to 130 BPM) and is checked by the card
+checker; it was not played again on the test instance. Not heard by a human: what the pairings sound like is for the
 human's ear, and the first one played may need its velocities and lengths adjusted.

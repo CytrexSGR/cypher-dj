@@ -423,6 +423,7 @@ export async function laden(this: Oberflaeche, d: Record<string, unknown>, a: ht
     fassung: eintrag.fassung, mit_stems: kopie.mit_stems };
   this.kern.sende('/k/deck/laden', felder);
   this.gesendet++;
+  const hinweis = this.weiterTrimZurueck(deck, 'track');   // W26 E6b: the trim weiter measured on the track before
   this.json(a, 200, { ok: true, gesendet: '/k/deck/laden', felder,
-    kopie: { kopiert: kopie.kopiert, bytes: kopie.bytes, dauer_ms: kopie.dauer_ms } });
+    kopie: { kopiert: kopie.kopiert, bytes: kopie.bytes, dauer_ms: kopie.dauer_ms }, ...(hinweis !== undefined ? { hinweise: [hinweis] } : {}) });
 }

@@ -25,7 +25,7 @@ import { type Fassung, hatHandEins } from './deck_operation.ts';
 import { Vorhoeren } from './prelisten.ts';
 import type { MusterPlan, Fahrt } from './track.ts';
 import { MAX_SCHLEIFE_TAKTE, type Spur } from './track.ts';
-import { vorgabenVon } from './graphs.ts';
+import { vorgabenVon, reglerVonGraph } from './graphs.ts';
 
 // The main checkout behind a git worktree (its `.git` is a file pointing at .git/worktrees/<n>, whose `commondir` leads
 // back to the shared .git). The main checkout itself resolves to itself; a folder without git to null.
@@ -258,13 +258,20 @@ export const werkzeugAbweichend = (p: string, w: number): boolean => {
 };
 // S5r: graph knobs <channel>/bk/1..64 (default 0.5) show in lage only once they differ, like komp; S14: fx/3, fx/4 /bk/1..64 too; master/bk/1..64 (master insert graph)
 const BK_ZEILE = /^((?:deck\/[1-4]|erz\/(?:[1-35-7]|9|10)|pad\/[12]|fx\/[34]|master))\/bk\/([1-9]|[1-5][0-9]|6[0-4])$/;
-/** A graph knob row differs from where its graph starts it (the graph's `vorgabe`, 0.5 where it has none or no graph is known); `vorgabe` caches per graph name for one call. */
-export const bkAbweichend = (p: string, w: number, geladen: Record<string, string> = {}, vorgabe: Map<string, number[] | null> = new Map()): boolean => {
+/** Per graph name: the start position per knob and the knob numbers the graph has (a `regler` node); null = the graph file cannot be read. */
+export type BkVorgabe = { vorgabe: number[]; knoepfe: ReadonlySet<number> } | null;
+/** A graph knob row differs from where its graph starts it (the graph's `vorgabe`, 0.5 where it has none) AND belongs to a graph that sits on the channel: the core keeps
+ *  its row table when a graph leaves or changes (W26 E3), so a row of a channel without a graph, or of a knob the loaded graph does not have, is a leftover and no knob.
+ *  A graph file that cannot be read gives no judgement (the row is compared with 0.5 as before). `cache` memoises the file reads of one call. */
+export const bkAbweichend = (p: string, w: number, geladen: Record<string, string> = {}, cache: Map<string, BkVorgabe> = new Map()): boolean => {
   const m = BK_ZEILE.exec(p);
   if (!m) return false;
   const name = geladen[m[1]];
-  if (name && !vorgabe.has(name)) vorgabe.set(name, vorgabenVon(name));
-  return w !== ((name ? vorgabe.get(name)?.[Number(m[2]) - 1] : undefined) ?? 0.5);
+  if (!name) return false;
+  if (!cache.has(name)) { const b = reglerVonGraph(name); cache.set(name, b ? { vorgabe: vorgabenVon(name) ?? [], knoepfe: new Set(Object.keys(b).map(Number)) } : null); }
+  const g = cache.get(name) ?? null, k = Number(m[2]);
+  if (g && !g.knoepfe.has(k)) return false;
+  return w !== (g?.vorgabe[k - 1] ?? 0.5);
 };
 // Bug t_bffc3708: every channel whose mixer a player sets, not erz/1..3 only (a level helper took the missing erz/5..7 fader for 0 dB). erz/4 belongs to
 // the production, erz/8 is cue only: both stay out. Fader, trim, eq, kill and filter always show (a closed fader is a value); a send (1..4) only off its default.

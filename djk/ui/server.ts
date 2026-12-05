@@ -79,11 +79,11 @@ import { OhrLeser, K as OHR_K, Hoerscheinstelle, type Hoerschein } from './ear.t
 // @ts-expect-error reines .mjs ohne Typen (djk/generator); muster_stand lädt Strudel NICHT (Plan-Review M3)
 import { PegelPuffer } from './level_buffer.ts';
 import { leseLebt } from '../generator/src/pattern_state.mjs';
-import { ALLE_STROEME } from '../contract/streams.ts';   // S18: stream <-> channel table
+import { ALLE_STROEME, istBkStrom } from '../contract/streams.ts';   // S18: stream <-> channel table
 import { pultContainerPfad } from '../contract/pult.ts';
 import { graphenNachNeustart } from './graphs.ts';   // Baukasten S12
 
-import { handOrdnerVon, handLogOrdnerVon, kopplungPfadVon, pythonVorgabe, STROM_MAX_BYTES, DROSSEL_MS, INS_GR_FRIST_MS, DURCHREICHEN, leseBestand, kompAbweichend, OFFENE_DECKS, istOffenesDeck, WERKZEUG_PFAD, werkzeugAbweichend, bkAbweichend, LAGE_KANALZUG, LAGE_SEND, LAGE_ABWEICHEND, NEUSTART_STAND_ADRESSEN, CONTAINER_ART, type NeustartStand } from './server_kopf.ts';
+import { handOrdnerVon, handLogOrdnerVon, kopplungPfadVon, pythonVorgabe, STROM_MAX_BYTES, DROSSEL_MS, INS_GR_FRIST_MS, DURCHREICHEN, leseBestand, kompAbweichend, OFFENE_DECKS, istOffenesDeck, WERKZEUG_PFAD, werkzeugAbweichend, bkAbweichend, type BkVorgabe, LAGE_KANALZUG, LAGE_SEND, LAGE_ABWEICHEND, NEUSTART_STAND_ADRESSEN, CONTAINER_ART, type NeustartStand } from './server_kopf.ts';
 import type { ServerOptionen, Pruefmodus, SpurLauf } from './server_kopf.ts';
 import * as ST from './areas/bibliothek/browse.ts';
 import * as SL from './areas/spur/run.ts';
@@ -95,9 +95,11 @@ import * as GF from './areas/live/graph_fx.ts';
 import * as NS from './areas/live/restart.ts';
 import * as SD from './areas/live/strudel.ts';
 import { BewegungsBuch } from './areas/live/bewegung.ts';
+import { Gewissen } from './areas/live/gewissen.ts';
 import * as RS from './areas/live/grid.ts';
 import * as RG from './areas/live/controls.ts';
 import * as WI from './areas/live/instrument_host.ts';
+import * as WT from './areas/live/weiter_trim.ts';
 import * as LW from './areas/live/loop_wave.ts';
 import * as LB from './areas/server/lebenslauf.ts';
 import * as AN from './areas/server/anfrage.ts';
@@ -123,6 +125,8 @@ export class Oberflaeche {
   private readonly stroeme = new Set<http.ServerResponse>();
   private readonly letzte = new Map<string, number>();
   readonly bewegung = new BewegungsBuch(Date.now());   // standstill reading (GET /bewegung)
+  readonly gewissen = new Gewissen({ takt: () => { const b = Number((this.kern.uhr as unknown as { beat?: number } | null)?.beat); return Number.isFinite(b) ? Math.floor(b / this.proTakt()) + 1 : null; },
+    zaehlt: (strom) => !istBkStrom(strom) || this.erzeugerLebt(strom) });   // counter of material age per stream (GET /gewissen), fed by the same events as the book
   private readonly pegelPuffer = new PegelPuffer();   // ungedrosselt, vor der SSE-Drossel gefüttert (GET /pegel)
   private readonly wartend = new Map<string, NodeJS.Timeout>();
   private spektrumLetzt: { kanal: string; rahmen: number; pegel: string; zeit: number } | null = null;   // 1.15 A7b: last /zustand/spektrum frame
@@ -563,6 +567,7 @@ export class Oberflaeche {
   // of 2026-11-18); it never ejects a track that arrived while the page server was watching (a load of Andreas after the SEQ deck), and no path ejects a
   // track with a start planned by Andreas: /zustand/deck has no "start planned" status (it reads 1), the unload would cancel the start.
   private readonly seqNachgeladen = new Set<number>();
+  readonly weiterTrim = new WT.WeiterTrim();   // W26 E6b: the trim weiter wrote per container strip
   private merkeNachgeladen(...a: Parameters<typeof RG.merkeNachgeladen>) { return RG.merkeNachgeladen.call(this, ...a); }
   private readonly startGeplant = new Map<number, number>();   // deck -> ab_beat of the last start sent by the page (any source)
   private startSteht(...a: Parameters<typeof RG.startSteht>) { return RG.startSteht.call(this, ...a); }
@@ -630,6 +635,8 @@ export class Oberflaeche {
   private spektrum(...a: Parameters<typeof WI.spektrum>) { return WI.spektrum.call(this, ...a); }
   private plaetzeLage(...a: Parameters<typeof WI.plaetzeLage>) { return WI.plaetzeLage.call(this, ...a); }
   private plaetzeSetzen(...a: Parameters<typeof WI.plaetzeSetzen>) { return WI.plaetzeSetzen.call(this, ...a); }
+  private trimMerken(...a: Parameters<typeof WT.trimMerken>) { return WT.trimMerken.call(this, ...a); }
+  private weiterTrimZurueck(...a: Parameters<typeof WT.weiterTrimZurueck>) { return WT.weiterTrimZurueck.call(this, ...a); }
 
   private lage(): Record<string, unknown> {
     const u = this.kern.uhr as unknown as { beat: number; bpm: number } | null;
@@ -649,7 +656,7 @@ export class Oberflaeche {
         beats_bis_ende: z.beats_bis_ende === Infinity ? null : z.beats_bis_ende, loop: l, offen: kanalOffen(this.stand.regler, pultContainerPfad[n - 1]),
         hoerschein: hs ? { urteil: hs.urteil, gueltig_bis_takt: Math.floor(hs.gueltig_bis_beat / 4) + 1, gruende: hs.gruende } : null };
     });
-    const bkVorgabe = new Map<string, number[] | null>();
+    const bkVorgabe = new Map<string, BkVorgabe>();
     const regler: Record<string, number | null> = Object.fromEntries(Object.entries(this.stand.regler)
       .filter(([p, w]) => LAGE_KANALZUG.test(p) || /^(xfader|master\/pegel)$/.test(p) || (p in LAGE_ABWEICHEND && w !== LAGE_ABWEICHEND[p]) || (LAGE_SEND.test(p) && w !== -200) || kompAbweichend(p, w) || bkAbweichend(p, w, this.stand.graphen_geladen, bkVorgabe) || werkzeugAbweichend(p, w))   // erst abweichend von der Vorgabe sichtbar (K2: Kleber, Duck, Hall-Rückweg und -Send)ar
       .map(([p, w]) => [p, p === 'master/kleber' || p === 'color/param' || p.includes('/bk/') || WERKZEUG_PFAD.test(p) ? Math.round(w * 100) / 100 : Math.round(w * 10) / 10]));
@@ -678,6 +685,8 @@ export class Oberflaeche {
   readonly inhalt: ReturnType<typeof inhaltBereich>;   // content model slice 1 (task 6): Bereich inhalt (/inhalt/*, /proj/clip/:id/inhalt); .analyse is the job (task 9)
   private readonly notenRender: NotenRender;           // note editor (slice 1, B4): render cache and queue of the note edits
   private tagsStopp: () => void = () => {};
+  gewissenRolle: (strom: number) => import('./areas/live/gewissen.ts').Rolle = () => 'figur';   // the role of a stream until the agent sets one (for the hint of a pattern write)
+  gewissenSehen: (ausser: number | null) => void = () => {};   // set by the gewissen Bereich: the streams' pattern files as the counter of material age sees them
   private readonly aufnahme: ReturnType<typeof aufnahmeBereich>;   // 1.8: Bereich proj-aufnahme
   private readonly einsammler: Einsammler;   // A5
   private readonly quellen: Quellen;   // A4

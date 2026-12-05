@@ -134,7 +134,7 @@ test('analyse_live: GET /analyse/live, the spectrum is reduced to 30 bands by th
 
 test('analyse_live: fein keeps the 120 bands, leer passes through, a refusal is a tool error', async (t) => {
   let n = 0;
-  const { c } = await verbinde(t, (m, u) => (u === '/analyse/pegel' ? [200, { leer: true }] : u === '/bewegung' ? [404, { fehler: 'x' }] : n++ === 0 ? [200, LIVE(Array.from({ length: 120 }, (_, i) => -i))]
+  const { c } = await verbinde(t, (m, u) => (u === '/analyse/pegel' ? [200, { leer: true }] : u === '/bewegung' || u === '/gewissen' ? [404, { fehler: 'x' }] : n++ === 0 ? [200, LIVE(Array.from({ length: 120 }, (_, i) => -i))]
     : n === 2 ? [200, { leer: true, grund: 'engine not running' }] : [503, { fehler: 'kern_aus', text: 'no core' }]));
   const a = antwort(await live(c, { fein: true }));
   assert.equal(a.spektrum.hz.length, 120);
@@ -163,11 +163,11 @@ test('analyse_live: master meter in the answer without vektor; reset posts and d
   assert.equal(a.master.lufs_i, -11.2);
   assert.equal(a.master.luecke_s, 0.5);
   assert.equal('vektor' in a, false);
-  assert.deepEqual(gesehen.map((g) => g.methode + ' ' + g.pfad), ['GET /analyse/pegel', 'GET /analyse/live', 'GET /bewegung']);
+  assert.deepEqual(gesehen.map((g) => g.methode + ' ' + g.pfad), ['GET /analyse/pegel', 'GET /analyse/live', 'GET /bewegung', 'GET /gewissen']);
   gesehen.length = 0;
   const b = antwort(await live(c, { reset: true }));
   assert.equal(b.master.lufs_i, -11.2);
-  assert.deepEqual(gesehen.map((g) => g.methode + ' ' + g.pfad), ['POST /analyse/pegel/reset', 'GET /analyse/live', 'GET /bewegung']);
+  assert.deepEqual(gesehen.map((g) => g.methode + ' ' + g.pfad), ['POST /analyse/pegel/reset', 'GET /analyse/live', 'GET /bewegung', 'GET /gewissen']);
 });
 
 test('analyse_live: stillstand from GET /bewegung, null when the route fails', async (t) => {
@@ -178,6 +178,21 @@ test('analyse_live: stillstand from GET /bewegung, null when the route fails', a
   assert.deepEqual(antwort(await live(c)).stillstand, { still: true, still_seit_takten: 9, zeile: 'Nothing changed for 9 bars', stroeme, mischer });
   const { c: c2 } = await verbinde(t, (m, u) => (u === '/bewegung' ? [404, { fehler: 'x' }] : u.startsWith('/analyse/pegel') ? [200, { leer: true }] : [200, LIVE(Array.from({ length: 120 }, () => -30))]));
   assert.equal(antwort(await live(c2)).stillstand, null);
+});
+
+test('analyse_live: gewissen {hoechster, faellige} only when a stream is due (wave 26), in the fein form too', async (t) => {
+  const zeile = (strom, rolle, takte_alt, gewissen, urteil) => ({ strom, rolle, rolle_quelle: 'gesetzt', gewicht: 1, material_seit_takt: 1, takte_alt, nie_aus: false, quelle: 'muster', gewissen, urteil });
+  const faellig = { takt: 300, stand: [zeile(5, 'lead', 201, 603, 'ueberfaellig'), zeile(3, 'figur', 18, 27, 'faellig'), zeile(1, 'geruest', 18, 7, 'frisch')] };
+  const ruhig = { takt: 300, stand: [zeile(1, 'geruest', 18, 7, 'frisch')] };
+  const bau = (g) => (m, u) => (u === '/gewissen' ? g : u === '/bewegung' ? [404, { fehler: 'x' }] : u.startsWith('/analyse/pegel') ? [200, { leer: true }] : [200, LIVE(Array.from({ length: 120 }, () => -30))]);
+  const { c } = await verbinde(t, bau([200, faellig]));
+  const erwartet = { hoechster: { strom: 5, rolle: 'lead', takte_alt: 201, gewissen: 603, urteil: 'ueberfaellig' }, faellige: 2 };
+  assert.deepEqual(antwort(await live(c)).gewissen, erwartet);
+  assert.deepEqual(antwort(await live(c, { fein: true })).gewissen, erwartet);
+  const { c: c2 } = await verbinde(t, bau([200, ruhig]));
+  assert.equal('gewissen' in antwort(await live(c2)), false, 'nothing is due: the field is not there');
+  const { c: c3 } = await verbinde(t, bau([404, { fehler: 'x' }]));
+  assert.equal('gewissen' in antwort(await live(c3)), false, 'the route does not answer: no field, no fault');
 });
 
 test('analyse_referenz: every action sends the right method, path and body', async (t) => {

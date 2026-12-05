@@ -822,10 +822,24 @@ async function hoerenMitK(t, kDeck, kMaster, trim = -3) {
   return (await r.json()).vergleich;
 }
 
-test('Ohr 1.5: Vorschlag wird auf [-24, +24] geklemmt (Deck ~40 dB lauter, Trim -3)', async (t) => {
+test('Ohr 1.5 / W26 E6: the suggestion is clamped to -9 and says so (deck ~40 dB louder, trim -3)', async (t) => {
   const v = await hoerenMitK(t, 10, 1e-3);
   assert.ok(v.pegel_diff_db > 30, `pegel_diff_db=${v.pegel_diff_db}`);
-  assert.equal(v.trim_vorschlag_db, -24);
+  assert.equal(v.trim_vorschlag_db, -9);
+  assert.equal(v.trim_begrenzt, true);
+  assert.match(v.trim_hinweis, /^the listen was very loud: check what you heard before trusting this trim/);
+});
+
+test('Ohr 1.5 / W26 E6: a very quiet listen asks for at most +9 and says so', async (t) => {
+  const v = await hoerenMitK(t, 1e-4, 1e-3, 0);
+  assert.ok(v.pegel_diff_db < -9, `pegel_diff_db=${v.pegel_diff_db}`);
+  assert.equal(v.trim_vorschlag_db, 9);
+  assert.equal(v.trim_hinweis, `the listen was very quiet: check what you heard before trusting this trim; the suggestion was cut from +${Math.round((0 - v.pegel_diff_db) * 10) / 10} dB to +9 dB`);
+});
+
+test('Ohr 1.5 / W26 E6: a suggestion inside -9..+9 carries no clamp note', async (t) => {
+  const v = await hoerenMitK(t, 3e-3, 1e-3);
+  assert.ok(Math.abs(v.trim_vorschlag_db) < 9 && v.trim_begrenzt === undefined && v.trim_hinweis === undefined, JSON.stringify(v));
 });
 
 test('Ohr 1.5: stummes Deck (db10 -200, pegel_diff ~ -186) -> kein Vorschlag', async (t) => {

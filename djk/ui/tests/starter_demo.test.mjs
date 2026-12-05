@@ -15,7 +15,9 @@ const RENDER = process.env.CYPHERDJ_RENDER || path.join(import.meta.dirname, '..
 
 // RMS windows of each track alone over the whole 128 beats (measured on the render of 2026-11-15, +-2 dB): the drums are the loudest track,
 // bass, acid and pad sit 2 to 5 dB under (the pad plays quietly from bar 5 and is pulled up in the break, the acid from bar 13, the bass from bar 9).
-const FENSTER = { Drums: [-26, -22], Bass: [-28, -24], Acid: [-29, -25], Pad: [-31, -27] };
+// Moved on 2026-12-04 (instrument loudness plan): bass (bassmusik) and pad (synth-poly) now sit 1.4 and 1.6 dB lower (measured -29.4 and -32.6), so their windows
+// moved 3 dB down; the drums kept their window because the demo's Drums fader went from -6 to 0 dB (the kit now sits at the target, -7 dB under the old one).
+const FENSTER = { Drums: [-26, -22], Bass: [-31, -27], Acid: [-29, -25], Pad: [-34, -30] };
 // first bar (1-based) in which a track is audible: the arrangement of demo_build.py
 const EINSATZ = { Drums: 1, Bass: 9, Acid: 13, Pad: 5 };
 const TAKT_FRAMES = 4 * 60 / 128 * 48000;   // 90 000 frames per 4/4 bar at 128 BPM
@@ -74,7 +76,7 @@ test('real render of the demo: the mix and each track alone are audible, the mix
   const w = liesWav(mix.datei);
   const intro = rmsTakte(w, 0, 8), aufbau = rmsTakte(w, 8, 16), pause = rmsTakte(w, 16, 20), drop = rmsTakte(w, 20, 32);
   console.log(`# measured sections rms_db: intro ${intro.toFixed(2)} build ${aufbau.toFixed(2)} break ${pause.toFixed(2)} drop ${drop.toFixed(2)}`);
-  assert.ok(drop >= -19 && drop <= -15, `drop rms ${drop}`);
+  assert.ok(drop >= -21 && drop <= -17, `drop rms ${drop}`);   // was -19..-15; measured -19.44 on 2026-12-04 (bass and pad 1.5 dB lower since the loudness plan)
   assert.ok(intro <= drop - 4, `intro ${intro} must be 4 dB under the drop ${drop}`);
   assert.ok(pause <= drop - 6, `break ${pause} must be clearly (6 dB) under the drop ${drop}`);
   assert.ok(aufbau <= drop - 2, `build ${aufbau} must be under the drop ${drop}`);

@@ -88,6 +88,7 @@ uint32_t cypher_bk_verloren(const CypherBk*) { return 0; }
 uint32_t cypher_bk_panik(const CypherBk*) { return 0; }
 int32_t cypher_bk_bend_bei(CypherBk*, uint32_t, float, uint32_t) { return 0; }   // pitch wheel: the stand-in has no pitch
 int32_t cypher_bk_mod_bei(CypherBk*, uint32_t, float, uint32_t) { return 0; }    // mod wheel: likewise
+void cypher_bk_takt(CypherBk* h, double, double) { if (h) Eintritt e(h); }   // wave 26 C1: counted like every call, so one on a handle a thread computes on shows as an overlap or as an entry in a `*_waehrend == 0` check
 }
 
 namespace {

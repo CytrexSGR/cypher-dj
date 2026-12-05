@@ -304,6 +304,10 @@ present the whole time. Then remove. Two moves carry most of the value:
 
 Then bring the parts back one at a time, on different bar lines, each with its own ramp, never together.
 
+**Lowering is not taking away.** A part pushed to -20 dB is still present the whole time, and a counter of how long each
+voice has been there (`djk-live`, the tool `gewissen`) still counts it. A lead or a texture rests when it is out completely for
+a block; a kick or a bass is not taken out, its filter, figure or role changes.
+
 **Why it works:** space is a positive quality, not the absence of sound. Every part that stays out makes the others bigger,
 and a part the listener had stopped noticing becomes audible again because it is no longer buried.
 
@@ -365,6 +369,28 @@ human and were not measured here; if he says it is still too quick, lengthen the
 
 **Pitfall:** the move is longer than the part is wanted: 32 bars at 138 beats per minute are 56 seconds, so write the
 state clock (M14) around it and do not start a second slow move on the same part.
+
+## M19: A foreground hook wears out; rest it, do not repaint it
+
+**When:** the human says one part "gets on your nerves", "goes on about it", or names a melody as wearing thin after a few
+minutes, while nothing else about the piece is wrong and the level is fine.
+
+**Play:** name the one voice meant (usually the lead or the tune) and take it out of whole sections, not down a few dB. An
+8-bar form with four bars of rest is the mild version; leaving it out for a 16- or 32-bar block and letting the other parts
+carry is the strong one. If it is meant for the piece rather than for a section, pull it for good: a correction like this
+holds for the rest of the session. Do not answer it with a different melody, a new patch or a "second version" of the same
+hook: it is the presence that grates, not the notes.
+
+**Why it works:** the ear stops predicting a hook it has heard twelve times and starts waiting for it; the figure is only
+special while it is absent. Two dB less changes nothing, because the shape is still in every bar.
+
+**Vary:** swap the register instead of removing it (an octave down, out of the foreground), or keep the hook and give it only
+the last bar of every phrase.
+
+**Check:** count the bars the voice sounds in a 32-bar window. If it is most of them, it is still the irritant.
+
+**Pitfall:** "it repeats too much" answered by writing a longer melody. A longer line is still in every bar; a written subject
+that rests and develops (`pairings.md`, "Reggae Mozart") is the other cure.
 
 ## The rule behind this file
 

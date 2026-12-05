@@ -9,7 +9,7 @@ import path from 'node:path';
 import { aufbau } from './support/output_setup.mjs';
 import { warteBis } from './support/proj_context.mjs';
 import { alsAntwort, Ausgabe, exportSicht, exportZiel, fehlendesAudio } from '../areas/proj/output.ts';
-import { protokollZeilen } from './support/protokoll.mjs';
+import { protokollDatei, renderAufrufe } from './support/render_aufrufe.mjs';
 
 async function ruf(f) {
   try { return { code: 200, body: await f() }; } catch (e) { return alsAntwort(e); }
@@ -19,8 +19,6 @@ const mitUmgebung = async (werte, f) => {
   for (const [k, v] of Object.entries(werte)) { alt[k] = process.env[k]; process.env[k] = v; }
   try { return await f(); } finally { for (const [k, v] of Object.entries(alt)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
 };
-const protokollDatei = (a) => path.join(a.tmp, 'render.jsonl');
-const renderAufrufe = (a) => protokollZeilen(protokollDatei(a));
 const sauber = { lauf: null, wartend: 0, abbruch: 0 };
 const geladen = (a) => warteBis(() => a.zustand.kernNr === a.projekt().wiedergabe_rev && !a.s.ladenGesperrt());
 

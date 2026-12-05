@@ -31,7 +31,7 @@ TITEL = "TAKT voice"
 STIMMEN = 1
 HIER = pathlib.Path(__file__).resolve().parent
 PLATZHALTER = "amiga-rauschen.f32"
-OUT_GAIN = 0.8          # fixed gain of the voice output (the probe of beispiele_konvention must peak below 0.9)
+OUT_GAIN = 0.56486      # fixed gain of the voice output: 0.8 x the TRIM 0.70608 of lautheit_tabelle (target -21.4 LUFS)
 
 OPT_MODE = ["Oneshot", "Grid", "Slice"]
 OPT_PLAY = ["Fwd", "Rev", "Fwd loop", "Rev loop"]

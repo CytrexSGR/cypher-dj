@@ -325,10 +325,11 @@ function exportAbgelehnt(ag: Ausgabe, grund: string): never {
 // File export of the workbench, MIDI (POST /proj/export_midi): nothing is rendered, so no transport check and no lock. The range follows the same rules
 // as the other exports (the project loop or the whole song by default). One folder, `<slug>.mid` with all parts and one file per part.
 export async function exportiereMidi(ag: Ausgabe, d: Record<string, unknown>): Promise<ExportMidiAntwort> {
-  for (const k of Object.keys(d)) if (k !== 'von_beat' && k !== 'bis_beat') fehl('argument_ungueltig', `unknown field ${k}`);
+  for (const k of Object.keys(d)) if (k !== 'von_beat' && k !== 'bis_beat' && k !== 'stufen') fehl('argument_ungueltig', `unknown field ${k}`);
   for (const k of ['von_beat', 'bis_beat']) {
     if (d[k] !== undefined && (typeof d[k] !== 'number' || !Number.isFinite(d[k]))) fehl('argument_ungueltig', `${k}: a number is required`);
   }
+  if (d.stufen !== undefined && typeof d.stufen !== 'boolean') fehl('argument_ungueltig', 'stufen: true or false is required');
   ag.pruefeSchreiben();
   const o = ag.offen(), p = o.projekt;
   const vorgabe = ag.songBereich(true);
@@ -338,7 +339,7 @@ export async function exportiereMidi(ag: Ausgabe, d: Record<string, unknown>): P
   }
   // the file holds what plays: a resting jam clip (ruht) has nothing to play, as in the playback translation
   const kl = klingendesProjekt(p);
-  const teile = midiTeile(kl, von, bis, geraetFx);
+  const teile = midiTeile(kl, von, bis, geraetFx, { stufen: d.stufen !== false });
   if (!teile.length) fehl('export_leer', 'no unmuted instrument track has a note in this range');
   const ziel = exportOrdnerZiel(path.join(o.ordner, 'export'), o.slug, (ag.opt.jetzt ?? (() => new Date()))());
   try {
@@ -363,8 +364,11 @@ export async function exportiereMidi(ag: Ausgabe, d: Record<string, unknown>): P
     if (kanalGeteilt(teile)) {
       hinweise.push('more parts than MIDI channels: some parts with pitch bend or level events share a channel, so their bends act on each other');
     }
+    const nichtAngewandt = teile.filter((t) => t.nicht_angewandt?.length).map((t) => ({ spur_id: t.spur_id, name: t.name, stufen: t.nicht_angewandt! }));
+    for (const x of nichtAngewandt) hinweise.push(`${x.name}: the stage(s) ${x.stufen.join(', ')} are drawn at random by the core and are not in the file`);
     const ausgelassen = ausgelasseneSpuren(kl, teile);
-    return { ordner: ziel, von_beat: von, bis_beat: bis, dateien, ...(ausgelassen.length ? { ausgelassen } : {}), ...(hinweise.length ? { hinweise } : {}),
+    return { ordner: ziel, von_beat: von, bis_beat: bis, dateien, ...(nichtAngewandt.length ? { nicht_angewandt: nichtAngewandt } : {}),
+      ...(ausgelassen.length ? { ausgelassen } : {}), ...(hinweise.length ? { hinweise } : {}),
       ...mitFluechtig(ziel) };
   } catch (e) { fs.rmSync(ziel, { recursive: true, force: true }); throw e; }
 }

@@ -15,6 +15,8 @@ constexpr int KIT_NOTEN = 128;               // Noten je kit.json (0..127)
 constexpr int KIT_KLAENGE = 2 * KIT_NOTEN;   // F08 (Glanz 2.4.2): kit:<a>+<b> legt b auf KIT_NOTEN + note
 constexpr int64_t KIT_MAX_FRAMES = 2880000;        // 60 s bei 48 kHz je Klang (23 MB); Ladezeit-Pruefung, der Callback liest nur
 constexpr int64_t KIT_MAX_BYTES = 256LL << 20;     // je Kit
+constexpr double KIT_GAIN_MIN_DB = -24.0;          // kit-level key gain_db (kit.json, top level, both schemas): range, default 0
+constexpr double KIT_GAIN_MAX_DB = 12.0;
 
 struct KitKlang {
   std::string name;          // Strudel-Name "<s>:<n>", z. B. "bd:0"
@@ -40,6 +42,7 @@ struct Kit {
   int n = 0;                 // Zahl der belegten Noten
   KitKlang klang[KIT_KLAENGE];
   bool hat_halten = false;   // some sound holds (halten): only then the arrangement sink queues note offs
+  double gain_db = 0.0;      // the kit-level key gain_db of kit.json, already applied to every sound's data by lade_kit (0: data untouched)
 };
 
 // 8E-4d: per-event overrides of the static sound parameters (live Erzeuger streams, T2); the defaults are neutral.

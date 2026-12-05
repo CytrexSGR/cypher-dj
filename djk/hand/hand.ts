@@ -12,6 +12,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { SkillsExtension, type SkillFiles } from '@modelcontextprotocol/server/ext/skills';
 import { nodeSkillFiles } from '@modelcontextprotocol/server/ext/skills/node';
+import { ALLE_STROEME } from '../contract/streams.ts';
 import { SEITE, FEHL_STATUS, type Json, AUFRUF, AUFRUF_PRAEFIX, unbekanntesFeld, type Werkzeug } from './hand_core.ts';
 import { WERKZEUGE_LIVE } from './hand_live.ts';
 import { WERKZEUGE_BIBLIOTHEK } from './hand_library.ts';
@@ -23,6 +24,9 @@ import { WERKZEUGE_VOX } from './hand_vox.ts';
 import { WERKZEUGE_JAM } from './hand_jam.ts';
 import { WERKZEUGE_KOMMENTAR } from './hand_kommentar.ts';
 import { WERKZEUGE_MASCHINE } from './hand_machine.ts';
+import { WERKZEUGE_UEBERBLICK } from './hand_ueberblick.ts';
+import { WERKZEUGE_GEWISSEN } from './hand_gewissen.ts';
+import { WERKZEUGE_SCHRITTE } from './hand_schritte.ts';
 
 let aufrufZaehler = 0;
 const W: Werkzeug[] = [
@@ -36,6 +40,9 @@ const W: Werkzeug[] = [
   ...WERKZEUGE_JAM,
   ...WERKZEUGE_KOMMENTAR,
   ...WERKZEUGE_MASCHINE,
+  ...WERKZEUGE_UEBERBLICK,
+  ...WERKZEUGE_GEWISSEN,
+  ...WERKZEUGE_SCHRITTE,
 ];
 
 // Ergebnis → MCP: HTTP ≥ 400 oder eine Quittung mit Fehlerstatus ist ein Werkzeugfehler mit Grund
@@ -81,9 +88,22 @@ try {
   console.error(`djk-hand: ${katalog.entries.length} skills`);
 } catch (e) { console.error(`djk-hand: no skills (${(e as Error).message})`); }
 
+// Wave 25: sent at initialize (Claude Code shows it; Hermes reads only the capabilities of the initialize answer, so the tool texts of ueberblick, lage and studio carry the same first step), so a new session knows what it plays with before the human says a word. Plain facts and the one first step; the tool texts
+// carry the rest. The fixed numbers are the stream table of contract/streams.ts and the four places of the live container.
+const INSTRUCTIONS = [
+  'djk-hand is the hand of the cypher-dj studio: you play, mix and produce through these tools.',
+  `First step of every session: call ueberblick once, before anything else. It reads what the studio holds right now and changes nothing.`,
+  `The studio has ${ALLE_STROEME.length} Strudel streams (${ALLE_STROEME.join(', ')}), no ninth: when the streams are full, merge two parts into one stream or use the SEQ deck and the loop decks.`,
+  'Four DJ places A to D (strips deck/1, deck/2, pad/1, pad/2) hold a track, the Strudel module, a SEQ deck, loop decks, stems or a groove machine; a stream sounds through the place that plays it.',
+  'Before you write to a stream, read studio: AUTO off means the human holds it and your write is refused. After a write, check pegel: a channel that is not listed is silent.',
+  skille !== undefined
+    ? 'Skills come with this server: djk-live (play over streams and decks), djk-jam (a jam that becomes a song), djk-production, djk-craft (what to play), djk-measure (before you say how it sounds); load the one that fits.'
+    : 'Skills djk-live, djk-jam, djk-production, djk-craft and djk-measure tell how to play; this server could not load them, so use them from your own skill folder if you have them.',
+].join(' ');
+
 // serveStdio picks the era from the opening exchange: 2026-07-28 (server/discover) or 2025 (initialize), one instance per connection
 serveStdio(() => {
-  const mcp = new McpServer({ name: 'djk-hand', version: '0.2.0' }, { capabilities: { tools: {} } });
+  const mcp = new McpServer({ name: 'djk-hand', version: '0.2.0' }, { capabilities: { tools: {} }, instructions: INSTRUCTIONS });
   mcp.server.setRequestHandler('tools/list', async () => ({ tools: W.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) }));
   mcp.server.setRequestHandler('tools/call', async (req) => {
     const w = W.find((x) => x.name === req.params.name);

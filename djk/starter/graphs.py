@@ -62,7 +62,8 @@ def schreibe_wenn_fehlt(daten: bytes, ziel: Path) -> bool:
 
 
 def installiere_graphen(quellen: list[Path], ziel: Path) -> dict[str, list[str]]:
-    """Copies graphs that are absent in `ziel`. Existing ones are kept whatever they contain."""
+    """Copies graphs that are absent in `ziel`. Existing ones are kept whatever they contain.
+    VCSL graphs are the exception: they follow their pack (installiere_vcsl)."""
     r: dict[str, list[str]] = {"neu": [], "behalten": [], "uebersprungen": []}
     for q in quellen:
         name = q.stem
@@ -135,23 +136,51 @@ def lade_vcsl_bauer():
     return modul
 
 
-def installiere_vcsl(ziel: Path, manifest: Path = VCSL_MANIFEST, lader=lade_vcsl_bauer) -> list[str]:
-    """The acoustic key packs (VCSL, CC0) in <ziel>/samples, the folder the graphs read; returns the names built now."""
-    return baue_vcsl_packs(ziel / "samples", manifest, lader)
+def installiere_vcsl(ziel: Path, manifest: Path = VCSL_MANIFEST, lader=lade_vcsl_bauer,
+                     graphen_quelle: Path = VCSL_BAUER.parent / "demos") -> list[str]:
+    """The acoustic key packs (VCSL, CC0) in <ziel>/samples, the folder the graphs read; returns the names built now.
+    Each pack built now brings its graph (`graphen_quelle/<name>.json`) over the installed one, so the zone table matches.
+    The graph follows right after its own pack is installed, so a failure at a later pack leaves no new pack beside an old graph."""
+    def graph_nach(datei: str) -> None:
+        quelle = graphen_quelle / (Path(datei).stem + ".json")
+        if quelle.is_file():
+            ersetze_datei(quelle.read_bytes(), ziel / quelle.name)
+
+    return baue_vcsl_packs(ziel / "samples", manifest, lader, nach_pack=graph_nach)
 
 
-def baue_vcsl_packs(samples: Path, manifest: Path = VCSL_MANIFEST, lader=lade_vcsl_bauer) -> list[str]:
+def ersetze_datei(daten: bytes, ziel: Path) -> None:
+    """Writes `daten` over `ziel` through a temporary sibling and an atomic rename."""
+    ziel.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".starter-", dir=ziel.parent)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(daten)
+        umask = os.umask(0)
+        os.umask(umask)
+        os.chmod(tmp, 0o666 & ~umask)
+        os.replace(tmp, ziel)
+    finally:
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+
+
+def baue_vcsl_packs(samples: Path, manifest: Path = VCSL_MANIFEST, lader=lade_vcsl_bauer, nach_pack=None) -> list[str]:
     """Makes sure the five acoustic key packs are in `samples` with the sha256 of packs.json; returns the names built now.
     Nothing is stored in the repository: the builder downloads the source notes (CYPHERDJ_VCSL names a local copy),
     verifies source and result and installs atomically. Nothing to do (no imports, no network) when all packs are in place.
-    Raises WerkzeugFehlt (offline, missing libraries, hash mismatch); the caller skips the acoustic keys and goes on."""
+    Raises WerkzeugFehlt (offline, missing libraries, hash mismatch); the caller skips the acoustic keys and goes on.
+    `nach_pack("<name>.f32")` runs right after each pack is installed, also when a later pack then fails."""
     soll = {k: v["sha256"] for k, v in json.loads(manifest.read_text(encoding="utf-8")).items() if not k.startswith("_")}
     if all((samples / f"{n}.f32").is_file() and _sha256(samples / f"{n}.f32") == h for n, h in soll.items()):
         return []
     bauer = lader()
     samples.mkdir(parents=True, exist_ok=True)
     try:
-        r = bauer.sorge_fuer_packs(str(samples), melde=lambda t: print(t, file=sys.stderr, flush=True))
+        r = bauer.sorge_fuer_packs(str(samples), melde=lambda t: print(t, file=sys.stderr, flush=True),
+                                   nach_pack=(lambda n: nach_pack(f"{n}.f32")) if nach_pack else None)
     except bauer.BauFehler as e:
         raise WerkzeugFehlt("vcsl", f"acoustic keys skipped: {e}") from e
     return [f"{n}.f32" for n, was in r.items() if was == "neu"]

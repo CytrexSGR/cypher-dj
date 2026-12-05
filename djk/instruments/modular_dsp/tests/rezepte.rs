@@ -1,7 +1,7 @@
 //! The 46 recipe patches (`demos/recipes/*.json`, built by `recipes/build_recipes.py` from `recipes/RECIPES.md`).
 //!
 //!  * every patch in the manifest loads, plays its probe (a 4-note chord, or one note for mono patches and drums) for 2 s at
-//!    48 kHz without NaN, infinity, rescue or a sample above 0 dBFS, and peaks within `PEGEL_FENSTER` (level-matched),
+//!    48 kHz without NaN, infinity, rescue or a sample above 0 dBFS (the level window of the pitched cards is `lautheit_alle`),
 //!  * voice use: at most 16 voices, mono patches have one, a poly patch gives every chord note its own voice,
 //!  * every knob at 0 and at 1 stays finite without rescue,
 //!  * one measurable check per card (`PRUEFUNGEN`), each with the card's number and its window,
@@ -9,21 +9,15 @@
 //!  * bright against dark pairs by spectral centroid.
 //!
 //! `cargo test --release -p baukasten_dsp --test rezepte -- --nocapture` prints every measured value (`MESS ...`) and a
-//! `MESS_PEGEL name trim` line per patch that `build_recipes.py --pegel` reads to level-match the patches.
-use baukasten_dsp::{uebersetze_mit_wurzel, Programm, MAX_STIMMEN, REGLER};
+//! `MESS_PEGEL name trim` line per patch that `build_recipes.py --pegel` reads to level-match the patches: for pitched cards the
+//! trim of the loudness rule (`baukasten_dsp::lautheit::trim` of the reference phrase), for drum cards the same function on the
+//! drum pattern, for fx cards the trim they carry.
+use baukasten_dsp::{lautheit, uebersetze_mit_wurzel, Programm, MAX_STIMMEN, REGLER};
 use realfft::RealFftPlanner;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
 const SR: f32 = 48_000.0;
-/// peak of the probe render in dBFS: every patch must land inside (target -6 dBFS)
-const PEGEL_FENSTER: (f32, f32) = (-7.5, -4.5);
-
-/// Patches whose loudest phrase sits well above their probe peak got a lower trim for headroom on every phrase (werkscheck, all six
-/// phrases at most -1 dBFS): the shaker (noise, +1.07 dBFS at the probe-level trim, trim -2.15 dB) and lead-acid (+0.82 dBFS, trim -1.9 dB).
-/// Their probe peak therefore lies below the window; the lower bound is relaxed for these names only.
-const PEGEL_AUSNAHMEN: [(&str, f32); 2] = [("percussion-shaker", -9.0), ("lead-acid", -9.0)];
-
 fn verzeichnis() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("demos/recipes") }
 
 fn manifest() -> Value {
@@ -637,6 +631,29 @@ fn trim(json: &str) -> f64 {
     g["knoten"].as_array().unwrap().iter().find(|k| k["id"] == "pegel" || k["id"] == "pegel_l").unwrap()["b"].as_f64().unwrap()
 }
 
+/// The trim a card should carry: pitched cards by the loudness rule (the current trim times the factor the reference phrase and
+/// the chord bound ask for; the tool's `trim` is relative to the graph as rendered), drum cards by the loudness of the drum pattern, fx cards keep their trim.
+fn mess_pegel(e: &Value, json: &str, probe_spitze_db: f32) -> f64 {
+    let art = e["beschreibung"]["art"].as_str().unwrap_or("");
+    if art == "fx" {
+        return trim(json);
+    }
+    let regel = lautheit::regel(&lautheit::daten());
+    if art == "drums" || art == "percussion" {
+        // the drum pattern of the rule (two bars, velocity 100; peak at velocity 127), played with the card's probe notes
+        let noten: Vec<u8> = e["probe"]["noten"].as_array().map_or(vec![60], |n| n.iter().map(|x| x.as_u64().unwrap() as u8).collect());
+        let gemessen = lautheit::phrase_drums(&mut lade(json), &noten);
+        let spitze = lautheit::drums_spitze_db(&mut lade(json), &noten);
+        let probe = 10f64.powf((regel.akkord_spitze_dbfs - probe_spitze_db as f64) / 20.0);
+        return trim(json) * lautheit::trim(gemessen, spitze, &regel).0.min(probe);
+    }
+    let gemessen = lautheit::phrase_tonal(&mut lade(json));
+    let akkord = lautheit::akkord_spitze_db(&mut lade(json), e["stimmen"].as_u64() == Some(1));
+    // the card's own probe (another note or velocity than the bound's) must keep the same headroom: never a sample near 0 dBFS
+    let probe = 10f64.powf((regel.akkord_spitze_dbfs - probe_spitze_db as f64) / 20.0);
+    trim(json) * lautheit::trim(gemessen, akkord, &regel).0.min(probe)
+}
+
 #[test]
 fn jeder_patch_laedt_spielt_endlich_und_pegelgleich() {
     let alle = patches();
@@ -649,12 +666,11 @@ fn jeder_patch_laedt_spielt_endlich_und_pegelgleich() {
         let spitze = y.iter().fold(0.0f32, |m, (l, r)| m.max(l.abs()).max(r.abs()));
         let pk = 20.0 * spitze.max(1e-9).log10();
         println!("MESS {name:24} peak {pk:6.2} dBFS  rms {:6.1} dB  voices {}", db(rms(&y.iter().map(|(l, r)| 0.5 * (l + r)).collect::<Vec<_>>())), p.stimmen);
-        println!("MESS_PEGEL {name} {:.4}", trim(json) * 10f64.powf((-6.0 - pk as f64) / 20.0));
+        // rounded down to four digits: a trim rounded up could put the chord peak a few thousandths of a dB above the bound
+        println!("MESS_PEGEL {name} {:.4}", (mess_pegel(e, json, pk) * 1e4 + 1e-6).floor() / 1e4);
         if !y.iter().all(|(l, r)| l.is_finite() && r.is_finite()) { f.push(format!("{name}: not finite")); }
         if p.rettungen != 0 { f.push(format!("{name}: rescued {} times", p.rettungen)); }
         if spitze > 1.0 { f.push(format!("{name}: peak {pk:.2} dBFS above 0 dBFS")); }
-        let unten = PEGEL_AUSNAHMEN.iter().find(|(n, _)| *n == name).map_or(PEGEL_FENSTER.0, |(_, u)| *u);
-        if !(unten..=PEGEL_FENSTER.1).contains(&pk) { f.push(format!("{name}: peak {pk:.2} dBFS outside {PEGEL_FENSTER:?}")); }
         // voices: within 16, mono = 1, a poly patch gives each chord note its own voice
         if p.stimmen > MAX_STIMMEN { f.push(format!("{name}: {} voices", p.stimmen)); }
         if p.stimmen as u64 != e["stimmen"].as_u64().unwrap() { f.push(format!("{name}: manifest voices differ")); }

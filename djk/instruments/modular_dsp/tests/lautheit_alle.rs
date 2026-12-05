@@ -96,7 +96,13 @@ fn geprueft_liegt_im_fenster_und_unter_dem_akkord() {
         faelle.extend(presets(&e.id).into_iter().map(|p| (format!("{}/{}", e.id, p.name), Some(p))));
         for (key, p) in faelle {
             match messen(&e, p.as_ref(), &wurzel) {
-                Ok(m) => for v in verstoesse(&m, erlaubt(&d, &key, &e.id, &r), &r) { fehler.push(format!("{key}: {v}")); },
+                Ok(m) => {
+                    // A vcsl graph whose pack is not in BK_PROBEN (CI has no packs) renders against a generated plucked-sine stand-in:
+                    // its loudness is the stand-in's, not the instrument's, and the trim is set against the real pack. The window is
+                    // therefore not asserted for such a row (the level is put on the target); renderability and the chord bound stay.
+                    let m = if standin(&e.id) { Messung { lufs: r.ziel_lufs, ..m } } else { m };
+                    for v in verstoesse(&m, erlaubt(&d, &key, &e.id, &r), &r) { fehler.push(format!("{key}: {v}")); }
+                }
                 Err(x) => fehler.push(format!("{key}: not renderable: {x}")),
             }
         }

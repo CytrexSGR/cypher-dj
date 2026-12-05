@@ -1,4 +1,4 @@
-// Project versions (spec B10), routes: GET /proj/versionen, POST /proj/version_sichern {name}, POST /proj/version_zurueck {id}.
+// Project versions (spec B10), routes: GET /proj/versionen[?vergleich=a,b], POST /proj/version_sichern {name}, POST /proj/version_zurueck {id}.
 // Pattern of aufnahmeBereich. Error answers carry {ok:false, grund, text} next to the usual {fehler, text} (route contract, plan 3).
 import type http from 'node:http';
 import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
@@ -10,6 +10,7 @@ import type { Antwort } from './session.ts';
 // the narrow interface of this Bereich; ProjSitzung implements it
 export interface VersionenZugang {
   versionen(): VersionEintrag[];
+  versionVergleich(von: string, nach: string): object;
   versionSichern(name: string, quelle: string): Promise<{ id: string }>;
   versionZurueck(id: string, quelle: string): Promise<{ gesichert_als: string }>;
 }
@@ -25,7 +26,18 @@ export function versionenBereich(ctx: BereichKontext, zugang: VersionenZugang): 
     json(r, x.code, x.j);
   };
   const routen = (): Route[] => [
-    { methode: 'GET', pfad: '/proj/versionen', schutz: 'offen', handler: (_q, r) => antworte(r, () => ({ code: 200, j: { versionen: zugang.versionen() } })) },
+    { methode: 'GET', pfad: '/proj/versionen', schutz: 'offen', handler: (q, r) => antworte(r, () => {
+      const alle = new URL(q.url ?? '/', 'http://seite').searchParams.getAll('vergleich');
+      if (!alle.length) return { code: 200, j: { versionen: zugang.versionen() } };
+      // ?vergleich=a&vergleich=b (a named version id may hold a comma) or the short form ?vergleich=a,b: read-only diff of two versions
+      // ("jetzt" = the open state); exactly two ids, else argument_ungueltig
+      const ids = (alle.length === 1 ? alle[0].split(',') : alle).map((x) => x.trim());
+      if (ids.length !== 2 || ids.some((x) => x === '')) {
+        return { code: 400, j: { ok: false, grund: 'argument_ungueltig', fehler: 'argument_ungueltig',
+          text: 'vergleich takes exactly two version ids, as vergleich=a&vergleich=b or vergleich=a,b ("jetzt" is the open state)' } };
+      }
+      return { code: 200, j: { vergleich: zugang.versionVergleich(ids[0], ids[1]) } };
+    }) },
     { methode: 'POST', pfad: '/proj/version_sichern', schutz: 'fremdePost', handler: (q, r) => antworte(r, async () => {
       const quelle = ctx.quelle();
       const d = await leseKoerper(q);

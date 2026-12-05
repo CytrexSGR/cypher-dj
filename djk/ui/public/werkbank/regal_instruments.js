@@ -1,5 +1,5 @@
 // Workbench shelf tab INSTRUMENTS (sample player stage 2): the stored multisample instruments, each with TO TRACK and DELETE.
-// Routes (page server): GET /sampler/instrumente {instrumente: [{id, name, noten, zonen, bytes, erstellt, schleifen?, release?}]}, POST /sampler/instrument/spur {id},
+// Routes (page server): GET /sampler/instrumente {instrumente: [{id, name, noten, zonen, bytes, erstellt, schleifen?, release?, stimmen?}]} (stimmen: voices of the stored graph, shown when above 16), POST /sampler/instrument/spur {id},
 // POST /sampler/instrument/blenden {id, taste_blende?, vel_blende?, frei_halte?} (stage 2c: KEY XFADE 0..24 keys, VEL XFADE 0..127, REL HOLD 0..60 s; 0 is off),
 // POST /sampler/instrument/loeschen {id} (refused while something plays it; the text names the places). Class names carry the prefix w-ins-.
 import { groesseText, mehrzahl } from './regal_samples.js';
@@ -39,7 +39,7 @@ export function instrumentZeilen(antwort) {
     id: x.id, name: x.name, erstellt: typeof x.erstellt === 'string' ? x.erstellt : '',
     blenden: { taste_blende: x.blenden?.taste_blende ?? 0, vel_blende: x.blenden?.vel_blende ?? 0, frei_halte: x.blenden?.frei_halte ?? 0 },
     info: [mehrzahl(x.noten ?? 0, 'note', 'notes'), mehrzahl(x.zonen ?? 0, 'zone', 'zones'),
-      ...(x.schleifen > 0 ? ['looped'] : []), ...(x.release > 0 ? [`${x.release} release`] : [])].join(' · '),
+      ...(x.schleifen > 0 ? ['looped'] : []), ...(x.release > 0 ? [`${x.release} release`] : []), ...(x.stimmen > 16 ? [`${x.stimmen} voices`] : [])].join(' · '),
     groesse: groesseText(x.bytes),
   })).sort((a, b) => b.erstellt.localeCompare(a.erstellt) || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
 }

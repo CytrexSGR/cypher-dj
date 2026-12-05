@@ -276,3 +276,11 @@ test('INSTRUMENTS: three stage 2c controls per row; a value is sent with the id,
   feld('vel_blende').value = '10'; feld('vel_blende').dispatch('change'); await ruhe();
   assert.equal(feld('vel_blende').value, '0');
 });
+
+test('voices: a row with stimmen above 16 shows "32 voices", 16 or no field shows no voice text', () => {
+  const z = instrumentZeilen({ instrumente: [
+    { id: 'a', name: 'A', noten: 30, zonen: 30, release: 30, stimmen: 32, bytes: 1, erstellt: '2026-11-16T10:00:00Z' },
+    { id: 'b', name: 'B', noten: 3, zonen: 3, stimmen: 16, bytes: 1, erstellt: '2026-11-15T10:00:00Z' },
+    { id: 'c', name: 'C', noten: 3, zonen: 3, bytes: 1, erstellt: '2026-11-14T10:00:00Z' }] });
+  assert.deepEqual(z.map((x) => x.info), ['30 notes · 30 zones · 30 release · 32 voices', '3 notes · 3 zones', '3 notes · 3 zones']);
+});

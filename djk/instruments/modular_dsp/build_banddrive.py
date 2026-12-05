@@ -24,6 +24,8 @@ import math
 import pathlib
 import sys
 
+import ausbau as A
+
 HIER = pathlib.Path(__file__).parent
 
 # (nr, id, name, min, max, log, default in knob units, panel format, unit)
@@ -223,6 +225,8 @@ def graph():
         # DC block: the high output of a 2-band kreuz at 12 Hz (LR4, flushes its states, so the tail never ends in subnormal floats)
         n(id=f"dcout_{c}", art="kreuz", baender=2, fc1=12); e(f"vca_{c}.aus", f"dcout_{c}.x")
         e(f"dcout_{c}.hi", f"aus.{c}")
+    # mod wheel: vibrato on the pitch Hz (every consumer of gl_sel.aus is a pitch port; 0 at rest, +-35 cents at 5.5 Hz at full wheel; spec 2026-12-04-mod-wheel-vibrato)
+    A.modrad({"knoten": knoten, "kanten": kanten}, "gl_sel.aus", "hz")
     return {"format": "baukasten/2", "name": "bass-banddrive", "stimmen": 1,
             "regler_namen": {str(k[0]): k[2] for k in K}, "knoten": knoten, "kanten": kanten}
 

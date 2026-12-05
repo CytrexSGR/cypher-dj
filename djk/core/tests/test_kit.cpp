@@ -1,9 +1,12 @@
 // Plan 2026-09-27 Task 2: Kit laden (ADR 024). Gutes Kit mit zwei Klängen; jede Prüfung einzeln verletzt.
 // 8E-4d T1 (schema 2): k1 every new field read back, k2 schema 1 refuses a new key by name, k3 tasten builds aliases, k4 a tasten overlap
 // is refused, k5 the window limits, k6 lade_kits moves an alias of b to 128 + n with its source. Mutation KIT_TASTEN_IGNORIERT: k3 red.
+// Kit level key (wave 28 K1): k7 a kit without gain_db (and with 0) loads bit-identical, k8 gain_db scales every sound once at load,
+// k9 the range -24..12 and the type are checked in both schemas, k10 lade_kits scales each kit with its own key.
 #include <unistd.h>
 
 #include <cmath>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -202,6 +205,68 @@ int main() {
       cdj::KitEinsatz e;
       PRUEF(cdj::kit_einsatz(*m, 128 + 5, cdj::KitEvParam{}, &e) && e.klang == &m->klang[128]);
       PRUEF(m->n == 4);   // 2 + 2 sounds, aliases do not count
+    }
+  }
+  {  // k7: a kit without the key, and one with gain_db 0, load the file bytes unchanged (bit for bit)
+    fs::create_directories(dir / "pegel");
+    const std::vector<float> roh = {0.5f, -0.25f, 0.1f, 0.3f, 1.0f, -1.0f, 1e-7f, -3.5f};
+    f32(dir / "pegel/x.f32", roh);
+    const std::string klg = R"("klaenge":[{"note":3,"name":"x:0","datei":"x.f32","frames":4},{"note":4,"name":"y:0","datei":"x.f32","frames":4}])";
+    text(dir / "pegel/kit.json", R"({"schema":1,"name":"p",)" + klg + "}");
+    std::string f7;
+    auto ohne = cdj::lade_kit((dir / "pegel").string(), &f7);
+    PRUEF(ohne && f7.empty());
+    text(dir / "pegel/kit.json", R"({"schema":1,"name":"p","gain_db":0,)" + klg + "}");
+    auto null_db = cdj::lade_kit((dir / "pegel").string(), &f7);
+    PRUEF(null_db && f7.empty());
+    if (ohne && null_db) {
+      PRUEF(ohne->gain_db == 0.0 && null_db->gain_db == 0.0);
+      for (const auto* kit : {ohne.get(), null_db.get()})
+        for (int n : {3, 4}) PRUEF(kit->klang[n].daten.size() == roh.size() && std::memcmp(kit->klang[n].daten.data(), roh.data(), roh.size() * sizeof(float)) == 0);
+    }
+  }
+  {  // k8: gain_db multiplies every sample of every sound once, in a schema 1 and in a schema 2 kit
+    const std::vector<float> roh = {0.5f, -0.25f, 0.1f, 0.3f, 1.0f, -1.0f, 1e-7f, -3.5f};
+    const std::string klg = R"("klaenge":[{"note":3,"name":"x:0","datei":"x.f32","frames":4},{"note":4,"name":"y:0","datei":"x.f32","frames":4}])";
+    for (int schema : {1, 2}) {
+      text(dir / "pegel/kit.json", R"({"schema":)" + std::to_string(schema) + R"(,"name":"p","gain_db":-6.0,)" + klg + "}");
+      std::string f8;
+      auto k8 = cdj::lade_kit((dir / "pegel").string(), &f8);
+      PRUEF(k8 && f8.empty());
+      if (!k8) continue;
+      PRUEF(k8->gain_db == -6.0);
+      const float g = static_cast<float>(std::pow(10.0, -6.0 / 20.0));
+      for (int n : {3, 4})
+        for (size_t i = 0; i < roh.size(); ++i) PRUEF(k8->klang[n].daten[i] == roh[i] * g);
+    }
+    text(dir / "pegel/kit.json", R"({"schema":1,"name":"p","gain_db":12,)" + klg + "}");   // the upper edge, an integer in JSON
+    std::string f8b;
+    auto hoch = cdj::lade_kit((dir / "pegel").string(), &f8b);
+    PRUEF(hoch && std::fabs(hoch->klang[3].daten[0] - 0.5f * 3.98107171f) < 1e-6f);
+    text(dir / "pegel/kit.json", R"({"schema":1,"name":"p","gain_db":-24,)" + klg + "}");   // the lower edge
+    auto tief = cdj::lade_kit((dir / "pegel").string(), &f8b);
+    PRUEF(tief && std::fabs(tief->klang[3].daten[0] - 0.5f * 0.0630957344f) < 1e-7f);
+  }
+  {  // k9: out of range or not a number is refused by name, nothing is clamped
+    const std::string klg = R"("klaenge":[{"note":3,"name":"x:0","datei":"x.f32","frames":4}])";
+    for (const char* wert : {"-24.5", "12.5", "\"laut\"", "null", "true", "[1]"}) {
+      text(dir / "pegel/kit.json", std::string(R"({"schema":1,"name":"p","gain_db":)") + wert + "," + klg + "}");
+      const std::string t = fehler_von(dir / "pegel");
+      std::printf("k9 %s: %s\n", wert, t.c_str());
+      PRUEF(t.find("gain_db") != std::string::npos);
+    }
+  }
+  {  // k10: lade_kits scales a with its key and b with its own key (the key belongs to the kit, not to the merged kit)
+    fs::create_directories(dir / "kb");
+    f32(dir / "kb/x.f32", {1.0f, 1.0f});
+    text(dir / "kb/kit.json", R"({"schema":1,"name":"kb","gain_db":-12,"klaenge":[{"note":3,"name":"z:0","datei":"x.f32","frames":1}]})");
+    text(dir / "pegel/kit.json", R"({"schema":1,"name":"p","gain_db":6,"klaenge":[{"note":3,"name":"x:0","datei":"x.f32","frames":4}]})");
+    std::string f10;
+    auto m = cdj::lade_kits((dir / "pegel").string(), (dir / "kb").string(), &f10);
+    PRUEF(m && f10.empty());
+    if (m) {
+      PRUEF(std::fabs(m->klang[3].daten[0] - 0.5f * static_cast<float>(std::pow(10.0, 6.0 / 20.0))) < 1e-6f);
+      PRUEF(std::fabs(m->klang[128 + 3].daten[0] - static_cast<float>(std::pow(10.0, -12.0 / 20.0))) < 1e-6f);
     }
   }
   fs::remove_all(dir);

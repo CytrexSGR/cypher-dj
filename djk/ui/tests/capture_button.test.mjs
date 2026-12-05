@@ -88,6 +88,20 @@ test('stop: one line "Saved: <file name>" with the full path in the title for 10
   assert.equal(a.knopf.textContent, RUHE_TEXT);
 });
 
+test('stop of a recording that was cut into segments: the line names the first file and how many more, the title lists every path', async () => {
+  let gestoppt = false;
+  const o = '/home/x/werke/mitschnitte/';
+  const a = aufbau({
+    'GET /mitschnitt/stand': () => ({ code: 200, j: gestoppt ? { laeuft: false } : { laeuft: true, sekunden: 3, datei: `${o}lang.wav` } }),
+    'POST /mitschnitt/stopp': () => { gestoppt = true; return { code: 200, j: { ok: true, datei: `${o}lang.wav`, sekunden: 7300, luecken: 0, spruenge: 0,
+      segmente: [{ datei: `${o}lang-01.wav`, sekunden: 3600 }, { datei: `${o}lang-02.wav`, sekunden: 3600 }, { datei: `${o}lang-03.wav`, sekunden: 100 }] } }; },
+  });
+  await a.fertig();
+  await a.k.klick();
+  assert.equal(a.knopf.textContent, 'Saved: lang-01.wav and 2 more files');
+  assert.equal(a.knopf.title, `${o}lang-01.wav\n${o}lang-02.wav\n${o}lang-03.wav`);
+});
+
 test('a refusal shows its reason text in the same place', async () => {
   const a = aufbau({
     'GET /mitschnitt/stand': STAND_AUS,

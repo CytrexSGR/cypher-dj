@@ -674,7 +674,10 @@ which element you add. Dub over a techno kick at 120 BPM is G3, not this card.
 - Elements: one-drop drums, a deep round bass, the skank on the offbeats, an organ bubble, a horn line, and the dub itself:
   drops, echo, space.
 - Build order: bass, drums, skank, bubble, then horns and melody.
-- Instruments that fit: bass `synth-mono`, skank `synth-poly`, bubble `keys-organ`. Look up horns with `graphen`.
+- Instruments that fit: bass `synth-mono`, skank `synth-poly`, bubble `keys-organ`. Look up horns with `graphen`. In one
+  session `graphen {text: "horn"}` found nothing on that instance; `lead-poly` (a "brassy poly lead") is the closest graph
+  and reads as a section on a free stream `erz/5..7`. A shaker (`percussion-shaker`) or a conga (`percussion-conga`) on a
+  free stream is the drive the one drop lacks.
 
 **Play:**
 
@@ -746,6 +749,11 @@ note(cat(
 something a house floor accepts. Rockers moves the one-drop snare early. Instrumental: drop the melody and let horns and
 organ talk. Build by adding the bubble first and the horns second; break by dropping kick and snare and leaving bass and
 bubble alone, then return on the one drop.
+
+**If the human calls it boring, the steppers frame is the first move, not a new sound.** The one drop at 74 BPM is the
+slowest frame in this file, and a listener who wants drive hears it as standing still. One move: tempo to 78 to 82, kick on
+every beat with the snare under it, and a 16th shaker or conga on a free stream, all together. That reads as the same piece
+being pushed, not as a new one, which is what a correction like "I am falling asleep" asks for (`djk-live`, "Boring").
 
 **Keep it moving:** dub is not many instruments with reverb, it is an engineer taking things away. Six parts running
 continuously for ten minutes is the opposite of dub.
@@ -991,8 +999,8 @@ from once in four bars to once a bar, then to every beat; tempo comes last (`arr
 the shortest way, because it keeps a held chord, a drone-like bass and a long reverb.
 
 **Status:** the blocks were played on a silent test instance (streams 1 to 3 and the Baukasten streams 5 to 7, tempo 70) and
-measured, not heard by a human. Every block ran without error and without `hinweise`; `clip` is reported deaf on every
-live stream (the notes were still held: drone and pad median within 3 dB of the maximum). A pattern written mid-round starts
+measured, not heard by a human. Every block ran without error and without `hinweise`; `clip` was measured on a
+live stream before it was read there (the notes were still held: drone and pad median within 3 dB of the maximum). A pattern written mid-round starts
 sounding only at its next note onset, which for the drone is up to eight bars later. Peaks on streams 2 and 3: drone, pad and
 line within 1 dB of each other; the kick at velocity 0.45 about 10 dB under them. The drone put its energy between 63 and 125 Hz and the
 pad sat above 160 Hz. `jam` and `mischung` were not run. The preset notes above say the same of the sounds: measured, not heard.
@@ -1171,8 +1179,7 @@ a tune to carry rather than a groove to ride. The form is the point: sections th
 
 As streams, the kit goes on stream 1 and the bass on stream 2. The chords and the top line cannot share stream 3, so give the chords
 a graph (`keys-piano` on `erz/5`) and the top line another (`lead-mono` on `erz/6`), raise their faders, and send the chorus top line
-to the same stream as the verse one. `clip` is deaf on a stream (the answer lists it in `status.taub`): the notes ring as long as
-the instrument lets them. A graph stream measures far hotter before its fader than the kit and the Surge streams, so start the top
+to the same stream as the verse one. `clip` sets the length of a note on an instrument stream too: the notes ring for `clip` times their step. A graph stream measures far hotter before its fader than the kit and the Surge streams, so start the top
 line fader low and read `pegel` (see the status line).
 
 ```strudel
@@ -1286,8 +1293,7 @@ house track with a piano, and the human will say "boring". Change the section at
 let the drums stay small in the verse. A second pitfall: a busy drum part under a sparse top line; pop drums serve the song.
 
 **Status:** played on a silent test instance at 108 BPM and measured, not heard by a human. All five blocks landed with empty
-`hinweise` and no error; the kit block and the three note blocks reported no deaf field except `clip` on the note blocks (see
-Play). Every kit sound the card uses (bd, sd, hh, oh, ht, mt, lt, cp, cr) gave level on stream 1. `harmonie` with `G D Em C`
+`hinweise` and no error; the kit block and the three note blocks reported no deaf field. Every kit sound the card uses (bd, sd, hh, oh, ht, mt, lt, cp, cr) gave level on stream 1. `harmonie` with `G D Em C`
 answers G major. Levels at the peak, after the faders (kit, bass, chords, top line): about -15, -22, -17 and -16 dB, so the four
 parts sit within 7 dB. By the median the top line (`lead-mono`, fader at -8) lay about 16 dB above the kit and 27 dB above the
 `keys-piano` chords, because a held lead against decaying piano hits has no gaps: lower its fader before you trust the balance. The
@@ -1380,6 +1386,14 @@ first. G14's breaks drop the kick and keep the reese; here a break keeps the cho
 card: keep the tempo and the snare, swap the sub for a reese in long notes and the chords for a sparse stab, and take the
 ninths out.
 
+**Played in a second session** (three facts, not measured on a card): the studio clock often sits at half of 174 (86 to 87),
+which is two genre bars per bar on screen; set the tempo instead of writing the feel at half speed, because at 86 BPM the
+snare lands every 1.4 s and the roll is gone. Writing every pitched part as degrees of the live harmony lane (`.akkordton(n)`
+for the chord's tones, `.harm(n)` for the key's; see `djk-live`, `references/strudel.md`) lets one `harmonie` call move the
+whole band at once. A 16th shaker or conga roll on a free
+stream (`note("c4*16")` with a velocity ladder) adds the roll the break alone does not give; it reads `sharp` almost by
+construction, so take the top off with `erz/<n>/eq/hoch` -3 to -4 rather than pulling the layer down.
+
 **Vary:** a pluck instead of the pad (`pluck-synth` "Pluck Liquid") on the same chords, played on steps 3, 6 and 11 of each
 bar with `.clip(0.3)`; a vibraphone an octave above the Rhodes on the first hit of each bar only; the kick on step 7 in every
 other bar instead of only in bar 4. Move the snare to the G14 position (step 9) if the human wants the half-time reading,
@@ -1417,9 +1431,8 @@ kick steps (1 and 11): the bar goes stiff and the roll is gone. Keep the hits on
 
 **Status:** the four blocks were played on a silent test instance at 174 BPM and measured, not heard by a human. All four
 land without error and with empty `hinweise`; every kit sound (bd, sd, hh, oh, cr) gives level on its own. The drums
-(stream 1) show no deaf field. The sub (stream 2), the Rhodes and the pad (stream 3) list `clip` in `status.taub`: on a
-live stream `clip` is deaf and the length of a hit comes from its step in the pattern, which holds the chord; `clip`
-shortens a note only on a jam track or clip. A live stream has three slots, so the pad replaces the Rhodes on stream 3;
+(stream 1) show no deaf field. The sub (stream 2), the Rhodes and the pad (stream 3) show no deaf field: `clip` sets the
+length of a hit on a live stream too, as a share of its step in the pattern, which holds the chord. A live stream has three slots, so the pad replaces the Rhodes on stream 3;
 both together need the pad on stream 5 through a Baukasten graph (without a graph stream 5 is silent) or a jam track. All
 blocks sit in F minor. The preset names come from the factory register; how they sound in this key is not heard.
 

@@ -84,11 +84,11 @@ def preset(graph, name, werte, art, unter, charakter, genre, einsatz, energie, t
 
 
 VCSL_ZEILE = {
-    'vcsl-grand-piano': 'VCSL (CC0) Steinway B sustains, close microphone, velocity layer 3: JHPiano_Sus_Close_<note>_vl3_rr1.wav for C2 E2 G#2 C3 E3 G#3 C4 E4 G#4 C5 E5 G#5 C6',
+    'vcsl-grand-piano': 'VCSL (CC0) Steinway B sustains, close microphone, velocity layers 2 and 4 (split at 64): JHPiano_Sus_Close_<note>_<vl2|vl4>_rr1.wav for C2 E2 G#2 C3 E3 G#3 C4 E4 G#4 C5 E5 G#5 C6',
     'vcsl-upright-piano': 'VCSL (CC0) Knight upright sustains, velocity layer 1: Player_vl1_rr1_<note>.wav for A1 C#2 F2 A2 C#3 F3 A3 C#4 F4 A4 C#5 F5 A5',
     'vcsl-harpsichord': 'VCSL (CC0) English harpsichord, normal sustains: ZuckermannKitHarpsi_Normal_Sus_<note>_rr1.wav for C2 E2 G#2 C3 E3 G#3 C4 E4 G#4 C5',
     'vcsl-pipe-organ': "VCSL (CC0) Renaissance organ 8': RenOrgan_8foot_Room_<note>_rr1.wav for C1 E1 G#1 C2 E2 G#2 C3 E3 G#3 C4 E4 G#4 C5 E5",
-    'vcsl-vibraphone': 'VCSL (CC0) vibraphone, soft mallets, velocity layer 2: Vibes_soft_<note>_v2_rr1_Main.wav for F2 A2 C3 E3 G3 B3 D4 F4 A4 C5 E5',
+    'vcsl-vibraphone': 'VCSL (CC0) vibraphone, soft mallets, velocity layers 1 and 2 (split at 64): Vibes_soft_<note>_<v1|v2>_rr1_Main.wav for F2 A2 C3 E3 G3 B3 D4 F4 A4 C5 E5',
 }
 
 
@@ -99,7 +99,7 @@ def vcsl(graph, name, release, tone, unter, charakter, genre, einsatz, energie, 
 
 def acoustic():
     vcsl('vcsl-grand-piano', 'Grand Piano Concert', 0.5, 18000, 'piano', ['warm', 'clean', 'smooth'], ['downtempo', 'ambient', 'dnb'],
-         ['intro', 'breakdown'], 2, 'Concert grand from CC0 recordings: thirteen zones, natural release, full tone; for slow chords and breakdowns.')
+         ['intro', 'breakdown'], 2, 'Concert grand from CC0 recordings: thirteen notes in two velocity layers, natural release, full tone; for slow chords and breakdowns.')
     vcsl('vcsl-grand-piano', 'Grand Piano House Stab', 0.12, 9000, 'piano', ['bright', 'punchy', 'tight'], ['house', 'deep_house', 'garage'],
          ['drop'], 3, 'Grand piano with a short release and a rounded top: minor seventh chord stabs for house and garage.')
     vcsl('vcsl-upright-piano', 'Upright Piano Felt', 0.4, 3500, 'piano', ['warm', 'soft', 'smooth'], ['deep_house', 'downtempo', 'ambient'],
@@ -113,7 +113,7 @@ def acoustic():
     vcsl('vcsl-pipe-organ', 'Organ Long Hall', 1.6, 2500, 'organ', ['soft', 'dark', 'warm'], ['ambient', 'downtempo'],
          ['intro', 'breakdown'], 1, 'The 8-foot rank with a long release and a closed top: a held organ bed for ambient work.')
     vcsl('vcsl-vibraphone', 'Vibraphone Soft Ring', 1.2, 18000, 'mallet', ['warm', 'soft', 'smooth'], ['downtempo', 'deep_house', 'ambient'],
-         ['breakdown', 'intro'], 2, 'Vibraphone with soft mallets and a long ring; chords and slow figures.')
+         ['breakdown', 'intro'], 2, 'Vibraphone with soft mallets in two velocity layers and a long ring; chords and slow figures.')
     vcsl('vcsl-vibraphone', 'Vibraphone Short', 0.2, 18000, 'mallet', ['bright', 'tight', 'clean'], ['dnb', 'idm', 'downtempo'],
          ['drop', 'build'], 3, 'Vibraphone damped after a short release: tight mallet figures for liquid and broken beats.')
 

@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { tiefVergleich, praesenzZiel, urteilTakt, urteilStrom, notenAusText, tonklang, urteil, SCHARF_DB, SCHARF_SPITZE_DB } from '../mischung.ts';
+import { stromKanaele, tiefVergleich, praesenzZiel, urteilTakt, urteilStrom, notenAusText, tonklang, urteil, SCHARF_DB, SCHARF_SPITZE_DB } from '../mischung.ts';
 import { ZWOELFTEL_HZ } from '../../ui/project/sound_contract.ts';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -284,4 +284,34 @@ test('mischung strom with vergleich: needs exactly two streams, answers the low 
   const ohneStrom = await aufruf(c, { vergleich: true });
   assert.equal(ohneStrom.fehler, true);
   assert.equal(ohneStrom.j.fehler, 'vergleich_ungueltig');
+});
+
+test('W25 F4 stromKanaele: numbers mean erz/N, names stay, a wrong or doubled entry is refused with the valid names', () => {
+  const gueltig = ['deck/1', 'erz/1', 'erz/2', 'erz/3', 'erz/5', 'master'];
+  assert.deepEqual(stromKanaele([1, 2, 3], gueltig), { namen: ['erz/1', 'erz/2', 'erz/3'] });
+  assert.deepEqual(stromKanaele([5, 'master', 'deck/1', '2'], gueltig), { namen: ['erz/5', 'master', 'deck/1', 'erz/2'] });
+  const acht = stromKanaele([8], gueltig);
+  assert.match(acht.fehler, /"8" \(erz\/8\)/);
+  assert.match(acht.fehler, /deck\/1, erz\/1, erz\/2, erz\/3, erz\/5, master/, 'the valid names are listed');
+  assert.match(stromKanaele(['erz/9x'], gueltig).fehler, /"erz\/9x"/);
+  assert.ok(stromKanaele([5, 'erz/5'], gueltig).fehler, 'the same channel twice, once as number');
+  assert.ok(stromKanaele([1.5], gueltig).fehler && stromKanaele([null], gueltig).fehler && stromKanaele([], gueltig).fehler && stromKanaele('erz/1', gueltig).fehler);
+});
+
+test('W25 F4 mischung strom: numbers reach the ring as erz/N; a wrong entry is a strom_ungueltig refusal naming it and the valid channels', async (t) => {
+  const takte = [10, 11].map((n) => takt({ takt: n }));
+  const { c, gesehen } = await mitServer(t, (pfad) => {
+    if (pfad === '/lage') return { uhr: { beat: 100, bpm: 128, takt: 26 }, decks: [] };
+    if (pfad === '/ohr/takte') return { bpm: 128, pro_takt: 4, takte_geliefert: 2, kanaele: { 'erz/1': takte, 'erz/2': takte, 'erz/3': takte } };
+    if (pfad === '/strudel') return { text: 's("hh*16")' };
+    return { code: 404, j: { fehler: 'x' } };
+  });
+  const r = await aufruf(c, { strom: [1, 2, 3], takte: 2 });
+  assert.equal(r.fehler, false, JSON.stringify(r.j));
+  assert.deepEqual(Object.keys(r.j.stroeme), ['erz/1', 'erz/2', 'erz/3']);
+  assert.ok(gesehen.some((u) => /^\/ohr\/takte\?kanaele=erz(%2F|\/)1(%2C|,)erz(%2F|\/)2(%2C|,)erz(%2F|\/)3&takte=2/.test(u)), gesehen.join(' '));
+  const bad = await aufruf(c, { strom: [1, 8] });
+  assert.equal(bad.j.fehler, 'strom_ungueltig');
+  assert.match(bad.j.text, /"8" \(erz\/8\)/);
+  assert.match(bad.j.text, /erz\/5/);
 });

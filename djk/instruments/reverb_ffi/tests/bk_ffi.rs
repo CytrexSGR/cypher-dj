@@ -826,3 +826,29 @@ fn stifte_ohne_matrix_geben_minus_zwei() {
     assert_eq!(cypher_bk_stift(h, 2, 0, 0, 0.5), -1);
     cypher_bk_frei(h);
 }
+
+/// A graph that asks for 17..=32 voices is accepted (the core holds a 32-lane program), 24 notes in one block queue without a
+/// refusal and sound; a 33-voice graph is refused with a null handle and a text, as every refused graph is.
+#[test]
+fn ein_graph_mit_32_stimmen_wird_gehalten_und_33_abgelehnt() {
+    let g32 = G.replace("\"stimmen\":2", "\"stimmen\":32");
+    assert_ne!(g32, G);
+    let h = neu(&g32);
+    assert!(!h.is_null(), "32 voices are accepted");
+    for k in 0..24u32 {
+        assert_eq!(cypher_bk_note_an(h, k, 40 + k as u8, 0.8), 0, "note {k}");
+    }
+    let x = bloecke(h, 256, 8);
+    assert!(x.iter().all(|s| s.is_finite()), "finite");
+    assert!(x.iter().any(|s| s.abs() > 0.1), "non-silent");
+    assert_eq!(cypher_bk_alle_aus(h, 0), 0);
+    cypher_bk_frei(h);
+
+    let g33 = G.replace("\"stimmen\":2", "\"stimmen\":33");
+    let c = CString::new(g33).unwrap();
+    let mut fehler = [0 as std::ffi::c_char; 256];
+    let h = cypher_bk_neu(c.as_ptr(), 48_000.0, fehler.as_mut_ptr(), fehler.len());
+    assert!(h.is_null(), "33 voices are refused");
+    let text = unsafe { std::ffi::CStr::from_ptr(fehler.as_ptr()) }.to_string_lossy().into_owned();
+    assert!(text.contains("Stimmen"), "{text}");
+}

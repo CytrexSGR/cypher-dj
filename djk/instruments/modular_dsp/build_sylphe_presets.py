@@ -18,6 +18,8 @@ from build_sylphe import K, KK, OPTIONEN, NAME, SRC_TRIM
 
 ZIEL = pathlib.Path(__file__).resolve().parents[2] / "ui" / "presets" / "factory" / "modular"
 NOTIZ = "Level matched to synth-hydra by render (2026-12-03): about -20 LUFS on the test phrase, output limiter at -1.5 dBFS."
+# Level of each preset as a factor on the value in the table, from `lautheit_tabelle --presets` (lautheit.json rule); {} = none
+PEGEL_FAKTOR = {"Drift Scan": 2.0654, "Dust Texture": 0.7763, "Frozen Choir": 1.5136, "Glass Shimmer": 2.2131, "Grain Pluck": 0.9886, "Low Rumble": 0.7674, "Orchestra Cloud": 1.9275, "Rhythmic Stutter": 1.0715, "Slow Bloom": 2.3442, "Vowel Swarm": 0.8414}
 
 
 def norm(kid, wert):
@@ -97,7 +99,7 @@ def main():
         slugs.add(slug)
         # The vol values in the table were matched by render before the graph got a level trim per source (SRC_TRIM): dividing by the trim
         # keeps each preset exactly as loud as it was (vowel and noise presets would otherwise drop by up to 22 dB).
-        ue = dict(ue, vol=ue["vol"] / SRC_TRIM[ue.get("src", 0)])
+        ue = dict(ue, vol=ue["vol"] / SRC_TRIM[ue.get("src", 0)] * PEGEL_FAKTOR.get(name, 1.0))
         werte = {f"knob{k[0]}": round(norm(k[1], ue[k[1]]) if k[1] in ue else vorgabe(k[1]), 5) for k in K}
         doc = {"schema": 1, "name": name, "geraet_typ": "instrument", "geraet": "baukasten", "graph": NAME, "werte": werte,
                "beschreibung": {"art": art, "unterart": unter, "charakter": char, "genre": genre, "einsatz": eins, "energie": en, "text": text},

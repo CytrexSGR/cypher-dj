@@ -4,7 +4,7 @@
  "geraet_typ": "instrument",
  "geraet": "rb338",
  "werte": {
-  "lautstaerke": 0.2511886432,
+  "lautstaerke": 0.6025595861,
   "wellenform": true,
   "cutoff": 1600,
   "resonanz": 0.5,

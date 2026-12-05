@@ -28,6 +28,8 @@ import math
 import pathlib
 import sys
 
+import ausbau as A
+
 HIER = pathlib.Path(__file__).resolve().parent
 # Variant: "greif" (synth-greif) or "greif2" (synth-greif2, `--greif2`): the same graph and knobs, other tables (see tabellen_greif2)
 VARIANTE = "greif2" if "--greif2" in sys.argv else "greif"
@@ -123,6 +125,9 @@ KEY_HZ = 1.0             # key follow adds knob x note Hz to the cutoff
 SUB_TRIM = 0.30
 SUB_SQUARE = 0.35        # level of the square relative to the sine at Shape 1
 ST_PER_DB = 12 / (20 * math.log10(2))   # transponiere: gain = 2^(st/12), so dB x 1.9932 semitones
+# Fixed output trim of the loudness rule (docs/presets/LAUTHEIT.md): the `hz` of the Volume transponiere, so Volume still moves from it.
+# Value = `lautheit_tabelle --trim synth-greif[2]`; both are cut by the chord bound (-3 dBFS), so they stay below the -21.4 LUFS window.
+OUT_TRIM = {"greif": 1.0487, "greif2": 0.9719}[VARIANTE]
 GLIDE_ZEITEN = (0.015, 0.04, 0.1, 0.25)
 CHORUS_MODUS = 2
 DELAY_FB = 0.4
@@ -480,11 +485,13 @@ def graph():
     # --- master: delay output + sub, times Volume (dB through transponiere)
     vol = "vol_g.aus"
     n("vol_st", "mul", b=ST_PER_DB); e(k(63), "vol_st.a")
-    n("vol_g", "transponiere", hz=1.0); e("vol_st.aus", "vol_g.st")
+    n("vol_g", "transponiere", hz=OUT_TRIM); e("vol_st.aus", "vol_g.st")
     n("aus", "ausgang")
     for c in "lr":
         mul(f"master_{c}", add(f"mix_{c}", f"delay.{c}", sub), vol)
         e(f"master_{c}.aus", f"aus.{c}")
+    # mod wheel: vibrato on the pitch Hz (every consumer of gl_sel.aus is a pitch port; 0 at rest, +-35 cents at 5.5 Hz at full wheel; spec 2026-12-04-mod-wheel-vibrato)
+    A.modrad({"knoten": knoten, "kanten": kanten}, "gl_sel.aus", "hz")
     return {"format": "baukasten/2", "name": NAME, "stimmen": STIMMEN,
             "regler_namen": {str(x[0]): x[2] for x in K}, "knoten": knoten, "kanten": kanten}
 

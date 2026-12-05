@@ -11,6 +11,8 @@ import { sinusWav } from './support/sinus_wav.mjs';
 import { wavMitSchleife } from './support/schleifen_files.mjs';
 import { baueInstrument, instrumentGraph, instrumentLauf, liesInstrument } from '../sampler/instrument.ts';
 import { importiereSfz, exportiereSfz } from '../sampler/sfz_instrument.ts';
+import { baukastenRender, fehlt } from './support/render_example.mjs';
+import { lufsFenster, packLautheit, ZIEL_LUFS } from '../sampler/loudness.ts';
 
 function aufbau(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'smp-sfz-'));
@@ -52,7 +54,9 @@ test('import: Windows paths, default_path, case-insensitive names, rate scaling,
   const i = g.instrument;
   assert.equal(i.name, 'piano');
   assert.equal(i.zonen.length, 3);
-  assert.deepEqual(i.zonen.map((x) => [x.lo, x.hi, x.vlo, x.vhi, x.grund, x.gain_db, x.pan]), [
+  // one uniform loudness offset sits on top of the file's volumes (-2, -6, -2 dB): the differences between the zones stay
+  const versatz = i.zonen[0].gain_db + 2;
+  assert.deepEqual(i.zonen.map((x) => [x.lo, x.hi, x.vlo, x.vhi, x.grund, r6(x.gain_db - versatz), x.pan]), [
     [36, 50, 1, 127, 48, -2, -1], [51, 53, 1, 127, 52.2, -6, 0], [55, 55, 1, 127, 55, -2, 0]]);
   assert.deepEqual(i.zonen.map((x) => x.b - x.a), [24000, 24000, 12000], 'frames at 48 kHz, nothing trimmed');
   assert.deepEqual(i.zonen.map((x) => x.datei), ['Piano/SAMPLES/Low/C3.WAV', 'Piano/SAMPLES/Low/E3.wav', 'Piano/SAMPLES/G3.wav']);
@@ -260,7 +264,7 @@ test('round trip: the cross-fade values are written as cypherdj_* opcodes and re
 
 // ---- the engine ----
 
-const RENDER = process.env.CYPHERDJ_RENDER ?? path.join(import.meta.dirname, '..', '..', 'instruments', 'target', 'release', 'examples', 'render');
+const RENDER = baukastenRender();
 
 /** Positive-going zero crossings per second of a 16 bit stereo 48 kHz WAV between two times (left channel). */
 function frequenz(wav, von, bis) {
@@ -271,7 +275,7 @@ function frequenz(wav, von, bis) {
   return n > 1 ? (n - 1) * 48000 / (letzte - erste) : 0;
 }
 
-test('engine: an imported SFZ instrument plays the zone of each key at its own pitch in the offline render', { skip: fs.existsSync(RENDER) ? false : `no render binary at ${RENDER} (set CYPHERDJ_RENDER)` }, async (t) => {
+test('engine: an imported SFZ instrument plays the zone of each key at its own pitch in the offline render', { skip: fs.existsSync(RENDER) ? false : fehlt(RENDER) }, async (t) => {
   const z = aufbau(t);
   // the zone of each of the four keys of the render (A2 = 45, C#3 = 49, E3 = 52, A3 = 57) holds a sine of its own pitch and plays it as recorded (root = key)
   const hz = { 45: 300, 49: 500, 52: 700, 57: 1100 };
@@ -288,4 +292,29 @@ test('engine: an imported SFZ instrument plays the zone of each key at its own p
     const gemessen = frequenz(wav, n * 0.5 + 0.1, n * 0.5 + 0.45);
     assert.ok(Math.abs(gemessen - f) / f < 0.02, `note ${n}: ${gemessen} Hz, expected ${f}`);
   });
+});
+
+// ---- loudness (instrument loudness plan, task 6) ----
+
+test('loudness: an SFZ of a quiet and one of a loud sine both land at the target, the volumes of the regions keep their differences', async (t) => {
+  const z = aufbau(t);
+  for (const [ordner, pegel] of [['leise', 0.02], ['laut', 0.8]]) {
+    for (const [n, hz] of [['C3', 261.6256], ['C4', 523.2511]]) sinusWav(path.join(z.lib, `${ordner}/${n}.wav`), { hz, sekunden: 2.2, rate: 48000, kanaele: 1, pegel });
+    schreibe(z.lib, `${ordner}/${ordner}.sfz`, '<region> sample=C3.wav lokey=0 hikey=65 pitch_keycenter=60 volume=-3\n<region> sample=C4.wav lokey=66 hikey=127 pitch_keycenter=72\n');
+  }
+  for (const [ordner, pegel] of [['leise', 0.02], ['laut', 0.8]]) {
+    const i = (await importiereSfz({ wurzel: 'Lib', datei: `${ordner}/${ordner}.sfz` }, z.o)).instrument;
+    assert.equal(r6(i.zonen[1].gain_db - i.zonen[0].gain_db), 3, 'the volume of the first region is 3 dB below the second, as in the file');
+    // the phrase rendered by hand from the known sines: note 60 plays the first zone, note 72 the second, each at its level, velocity 100 (curve 0.5 + 0.5 * 100/127), centre pan
+    const leistung = ([hz, gdb]) => {
+      const amp = pegel * 10 ** (gdb / 20) * (0.5 + 0.5 * 100 / 127);
+      const x = Float32Array.from({ length: 96000 }, (_, k) => amp * Math.sin(2 * Math.PI * hz * k / 48000));
+      return 10 ** ((lufsFenster(x, x, 0, 96000) + 0.691) / 10);
+    };
+    const l = -0.691 + 10 * Math.log10((leistung([261.6256, i.zonen[0].gain_db]) + leistung([523.2511, i.zonen[1].gain_db])) / 2);
+    // the chord bound (eight notes at velocity 127 in phase, <= -3 dBFS) caps a sine pack at the target or just below it
+    const akkord = 20 * Math.log10(8 * pegel * 10 ** (Math.max(...i.zonen.map((x) => x.gain_db)) / 20));
+    assert.ok(l <= ZIEL_LUFS + 0.5 && (Math.abs(l - ZIEL_LUFS) <= 0.5 || Math.abs(akkord + 3) < 0.01), `${ordner}: ${l.toFixed(2)} LUFS, chord ${akkord.toFixed(2)} dBFS`);
+    assert.ok(Math.abs(packLautheit(i.zonen, (a, b) => packVon(i, z.o).subarray(a * 2, b * 2)) - l) <= 0.1, 'the measure of the page server agrees with the hand render');
+  }
 });

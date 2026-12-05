@@ -658,10 +658,11 @@ class Kern {
   // Ohr (§6.2): Hüllkurven-Ring, ein Analysator je Kanal (auf dem Heap, vertrag_baender()), im Konstruktor angelegt.
   cdj_huellen_kopf* huellen_ = nullptr;
   static constexpr int HUELLEN_KANAELE = CDJ_HUELLEN_KANAELE;  // 16 Ring-Kanäle (§6.2), nicht MIX_KANAELE (18)
-  std::unique_ptr<cypherdj::dsp::AnalyseBaender> huellen_an_[HUELLEN_KANAELE];
-  int64_t huellen_naechstes_s0_ = -1;  // erwartetes nächstes s0; weicht ein Block ab (M1), werden alle 16 neu ausgerichtet
+  static constexpr int HUELLEN_ALLE = HUELLEN_KANAELE + static_cast<int>(CDJ_HUELLEN_ZUSATZ);   // + the extension channel(s) behind them (stream 10, slot 16)
+  std::unique_ptr<cypherdj::dsp::AnalyseBaender> huellen_an_[HUELLEN_ALLE];
+  int64_t huellen_naechstes_s0_ = -1;  // erwartetes nächstes s0; weicht ein Block ab (M1), werden alle (16 + Zusatz) neu ausgerichtet
   static constexpr int HUELLEN_MAX_FENSTER = MIX_BLOCK / 48 + 1;  // MINOR 4: fest statt VLA
-  cypherdj::dsp::HuellenWerte huellen_werte_[HUELLEN_KANAELE][HUELLEN_MAX_FENSTER];  // Puffer, nicht im Callback allokiert
+  cypherdj::dsp::HuellenWerte huellen_werte_[HUELLEN_ALLE][HUELLEN_MAX_FENSTER];  // Puffer, nicht im Callback allokiert
   // Scheibe 25
   Klick kanal_klick_[MIX_KANAELE];
   // Plan 2026-09-27 (Strudel Stufe 1): Erzeuger-Schlange und Kit-Stimmen, Eingänge der Mixer-Kanäle

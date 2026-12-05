@@ -1,0 +1,106 @@
+// Wave 26 lane GEWISSEN: the hand tool `gewissen` (the counter per voice) against a stub page server over stdio: the read is a GET, the four actions are
+// POSTs with the aktion in the header, and ueberblick carries the short form only when a stream is due.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { baueUeberblick } from '../hand_ueberblick.ts';
+import { gewissenFeld } from '../hand_gewissen.ts';
+import { HAND_KLASSEN } from '../../ui/http/hand_klassen.ts';
+
+const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
+const zeile = (strom, rolle, takte_alt, gewissen, urteil) => ({ strom, rolle, rolle_quelle: 'gesetzt', gewicht: 1, material_seit_takt: 1, takte_alt, nie_aus: false, quelle: 'muster', gewissen, urteil });
+const STAND = { takt: 4891, quelle: 'seit_start', faktor: 1, schwellen: { faellig: 24, ruhen: 48, ueberfaellig: 72 },
+  stand: [zeile(5, 'lead', 201, 603, 'ueberfaellig'), zeile(7, 'perkussion', 290, 232, 'ueberfaellig'), zeile(3, 'figur', 18, 27, 'faellig'), zeile(1, 'geruest', 18, 7, 'frisch')] };
+
+async function aufbau(t, antworten) {
+  const gesehen = [];
+  const s = http.createServer((q, a) => {
+    let b = ''; q.on('data', (c) => { b += c; }); q.on('end', () => {
+      const koerper = b ? JSON.parse(b) : null;
+      gesehen.push({ methode: q.method, pfad: q.url, koerper, aktion: q.headers['x-djk-aktion'], werkzeug: q.headers['x-djk-werkzeug'], quelle: q.headers['x-djk-quelle'] });
+      const [code, j] = antworten(q.method, q.url, koerper);
+      a.writeHead(code, { 'content-type': 'application/json' }); a.end(JSON.stringify(j));
+    });
+  });
+  await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
+  const c = new Client({ name: 'test', version: '0' });
+  await c.connect(new StdioClientTransport({ command: process.execPath, args: [HAND, '--seite', `http://127.0.0.1:${s.address().port}`] }));
+  t.after(async () => { await c.close(); s.close(); });
+  return { c, gesehen };
+}
+const ruf = (c, args) => c.callTool({ name: 'gewissen', arguments: args });
+const text = (r) => JSON.parse(r.content[0].text);
+
+test('stand is the default: a GET of /gewissen, the page answer unchanged', async (t) => {
+  const { c, gesehen } = await aufbau(t, () => [200, STAND]);
+  const r = await ruf(c, {});
+  assert.ok(!r.isError);
+  assert.deepEqual(text(r), STAND);
+  assert.deepEqual(gesehen.map((g) => [g.methode, g.pfad, g.aktion, g.werkzeug, g.quelle]), [['GET', '/gewissen', 'stand', 'gewissen', 'cypher']]);
+  await ruf(c, { aktion: 'stand' });
+  assert.equal(gesehen[1].methode, 'GET');
+});
+
+test('the four actions are POSTs with the aktion in the body and in the header, and only the fields they take', async (t) => {
+  const { c, gesehen } = await aufbau(t, (m, u, k) => [200, { ok: true, aktion: k?.aktion, ...STAND }]);
+  await ruf(c, { aktion: 'rolle', strom: 5, rolle: 'lead' });
+  await ruf(c, { aktion: 'gelobt' });
+  await ruf(c, { aktion: 'zu_viel', strom: 7 });
+  await ruf(c, { aktion: 'faktor', wert: 0.5 });
+  assert.deepEqual(gesehen.map((g) => [g.methode, g.pfad, g.aktion, g.koerper]), [
+    ['POST', '/gewissen', 'rolle', { aktion: 'rolle', strom: 5, rolle: 'lead' }],
+    ['POST', '/gewissen', 'gelobt', { aktion: 'gelobt' }],
+    ['POST', '/gewissen', 'zu_viel', { aktion: 'zu_viel', strom: 7 }],
+    ['POST', '/gewissen', 'faktor', { aktion: 'faktor', wert: 0.5 }]]);
+});
+
+test('a refusal of the page is a tool error with its field; an unknown field or action is refused before it is sent', async (t) => {
+  const { c, gesehen } = await aufbau(t, () => [409, { fehler: 'strom_still', text: 'stream 6 is silent: there is nothing to count' }]);
+  const r = await ruf(c, { aktion: 'zu_viel', strom: 6 });
+  assert.equal(r.isError, true);
+  assert.equal(text(r).fehler, 'strom_still');
+  const f = await ruf(c, { aktion: 'rolle', stream: 5 });
+  assert.equal(f.isError, true);
+  assert.match(f.content[0].text, /argument_ungueltig/);
+  const a = await c.callTool({ name: 'gewissen', arguments: { aktion: 'loeschen' } });
+  assert.equal(a.isError, true);
+  assert.equal(gesehen.length, 1, 'only the first one was sent');
+});
+
+test('the tool text carries the definition: weights, thresholds, what counts, the actions', async (t) => {
+  const { c } = await aufbau(t, () => [200, STAND]);
+  const x = (await c.listTools()).tools.find((y) => y.name === 'gewissen');
+  assert.ok(x);
+  assert.deepEqual(Object.keys(x.inputSchema.properties), ['aktion', 'strom', 'rolle', 'wert']);
+  for (const wort of ['geruest 0.4', 'textur 0.6', 'perkussion 0.8', 'bass 1.0', 'figur 1.5', 'lead 3.0', '24', '48', '72', 'nie_aus', 'lowering is not resting', 'gelobt', 'zu_viel', 'faktor', 'ueberfaellig', 'seit_start']) {
+    assert.ok(x.description.includes(wort), `the description names ${wort}`);
+  }
+  const szene = (await c.listTools()).tools.find((y) => y.name === 'szene');
+  assert.match(szene.description, /when the human praised what plays, call gewissen gelobt/);
+});
+
+test('class: the read is a read, the actions are writes (the class of the stream write)', () => {
+  const k = HAND_KLASSEN.gewissen;
+  assert.deepEqual([k.stufe, k.aktionen.stand.stufe, HAND_KLASSEN.strudel.stufe], ['schreiben', 'lesen', 'schreiben']);
+});
+
+test('the short form: highest voice and how many are due, nothing while all are fresh or the route is missing', () => {
+  assert.deepEqual(gewissenFeld(STAND), { hoechster: { strom: 5, rolle: 'lead', takte_alt: 201, gewissen: 603, urteil: 'ueberfaellig' }, faellige: 3 });
+  assert.equal(gewissenFeld({ stand: [zeile(1, 'geruest', 18, 7, 'frisch')] }), null);
+  assert.equal(gewissenFeld({ stand: [] }), null);
+  assert.equal(gewissenFeld(null), null);
+  assert.equal(gewissenFeld({ fehler: 'x' }), null);
+});
+
+test('ueberblick carries gewissen only when a stream is due; without the source it is as before', () => {
+  const lage = { uhr: { takt: 4891, bpm: 130 }, regler: {}, studio: { stroeme: [] }, plaetze: [] };
+  const q = { lage, strudel: {}, graphen: null, graphPlaetze: null, routing: null, maschine: null, loopdeck: null, mitschnitt: null, pegel: null, kits: null, loops: null, bestand: null, presets: null, klang: null };
+  assert.deepEqual(baueUeberblick({ ...q, gewissen: STAND }).gewissen, { hoechster: { strom: 5, rolle: 'lead', takte_alt: 201, gewissen: 603, urteil: 'ueberfaellig' }, faellige: 3 });
+  assert.equal('gewissen' in baueUeberblick({ ...q, gewissen: { stand: [zeile(1, 'geruest', 3, 1, 'frisch')] } }), false);
+  assert.equal('gewissen' in baueUeberblick(q), false);
+  assert.equal('gewissen' in baueUeberblick({ ...q, gewissen: null }), false);
+});

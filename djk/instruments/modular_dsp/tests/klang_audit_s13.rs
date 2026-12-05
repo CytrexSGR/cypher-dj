@@ -66,11 +66,15 @@ fn staerkste_linie(x: &[f32]) -> f64 {
 
 fn rueck_alt() -> String {
     let j = ersetze(RUECK, r#"{"id": "farbe", "art": "regler", "nr": 2, "min": 1, "max": 8, "log": 1},"#, r#"{"id": "farbe", "art": "regler", "nr": 2, "min": 200, "max": 1200, "log": 1},"#);
-    let j = ersetze(&j, r#"{"von": "farbe.aus", "nach": "farbe_hz.a"}, {"von": "tune_hz.aus", "nach": "farbe_hz.b"}, {"von": "farbe_hz.aus", "nach": "bp.cutoff"},"#, r#"{"von": "farbe.aus", "nach": "bp.cutoff"},"#);
-    // no note.hz -> schleife.hz: the line length comes from knob 1 in ms (the pre-S13 design)
-    let j = ersetze(&j, r#"{"id": "tune", "art": "regler", "nr": 1, "min": 0.5, "max": 2, "log": 1},
-    {"id": "tune_hz", "art": "mul"},"#, r#"{"id": "zeit", "art": "regler", "nr": 1, "min": 2, "max": 40, "log": 1},"#);
-    ersetze(&j, r#"{"von": "note.hz", "nach": "tune_hz.a"}, {"von": "tune.aus", "nach": "tune_hz.b"}, {"von": "tune_hz.aus", "nach": "schleife.hz"},"#, r#"{"von": "zeit.aus", "nach": "schleife.zeit"},"#)
+    // the graphs are written one edge per line (the mod wheel patcher), so the anchors span lines
+    let j = ersetze(&j, concat!("{\"von\": \"farbe.aus\", \"nach\": \"farbe_hz.a\"},\n    {\"von\": \"tune_hz.aus\", \"nach\": \"farbe_hz.b\"},\n",
+        "    {\"von\": \"farbe_hz.aus\", \"nach\": \"bp.cutoff\"},"), r#"{"von": "farbe.aus", "nach": "bp.cutoff"},"#);
+    // no note.hz -> schleife.hz: the line length comes from knob 1 in ms (the pre-S13 design). `tune_hz` stays as a node because
+    // the mod wheel branch reads it; it feeds nothing in the old design.
+    let j = ersetze(&j, r#"{"id": "tune", "art": "regler", "nr": 1, "min": 0.5, "max": 2, "log": 1},"#,
+        r#"{"id": "zeit", "art": "regler", "nr": 1, "min": 2, "max": 40, "log": 1},"#);
+    ersetze(&j, "{\"von\": \"tune.aus\", \"nach\": \"tune_hz.b\"},\n    {\"von\": \"mr_in.aus\", \"nach\": \"schleife.hz\"},",
+        r#"{"von": "zeit.aus", "nach": "schleife.zeit"},"#)
 }
 
 /// strongest spectral line while the note is held (0.5 .. 0.67 s after the start)
@@ -109,7 +113,10 @@ fn rueckkopplung_tune_knob_detunes_the_voice_around_the_note() {
 
 /// the string without its output limiter (pegel straight to the output): the true peak of the attack
 fn ohne_begrenzer(j: &str) -> String {
-    ersetze(j, "{\"von\": \"pegel.aus\", \"nach\": \"begr.x\"},\n    {\"von\": \"begr.l\", \"nach\": \"aus.l\"}, {\"von\": \"begr.r\", \"nach\": \"aus.r\"}", "{\"von\": \"pegel.aus\", \"nach\": \"aus.x\"}")
+    // the limiter and the output trim behind it (one edge per line, as the mod wheel patcher writes the graphs)
+    let kette = ["pegel.aus", "begr.x", "begr.l", "pegel_aus_l.a", "pegel_aus_l.aus", "aus.l", "begr.r", "pegel_aus_r.a", "pegel_aus_r.aus", "aus.r"];
+    let kanten: Vec<String> = kette.chunks(2).map(|k| format!("{{\"von\": \"{}\", \"nach\": \"{}\"}}", k[0], k[1])).collect();
+    ersetze(j, &kanten.join(",\n    "), "{\"von\": \"pegel.aus\", \"nach\": \"aus.x\"}")
 }
 fn saite_alt() -> String { ersetze(SAITE, "{\"von\": \"exc_lp.tp\", \"nach\": \"gleichfrei.x\"}", "{\"von\": \"anreg.aus\", \"nach\": \"gleichfrei.x\"}") }
 
@@ -272,5 +279,6 @@ fn bassmusik_held_chord_has_no_dc() {
     let (neu, vor) = (bass_dc(BASS), bass_dc(&alt));
     println!("MESS bassmusik held chord DC: new {neu:.5} ({:.1} dBFS), old pwm 0.3 {vor:.5} ({:.1} dBFS)", 20.0 * neu.max(1e-9).log10(), 20.0 * vor.log10());
     assert!(neu < 0.0032, "{neu}");
-    assert!(vor > 0.01, "Fehlerfall: the old pwm left DC: {vor}");
+    // 0.01 before the output trim of the loudness plan (0.67213) moved it: the DC scales with the level
+    assert!(vor > 0.0067, "Fehlerfall: the old pwm left DC: {vor}");
 }

@@ -6,7 +6,7 @@
 //! beide Seiten) über `setze_eingang`, spielt keine Noten und rendert Länge der Datei + 1,5 s Ausklang. Nur so rendern
 //! Effekt-Graphen (`eingang`) etwas anderes als Stille.
 //! `--wurzel DIR` (S10) is the sample root for `sampler` nodes (default: none, a sampler graph is then refused).
-use baukasten_dsp::uebersetze_mit_wurzel;
+use baukasten_dsp::{je_breite, uebersetze_breit_mit_wurzel, Programm};
 use std::io::Write;
 
 /// WAV lesen: 48 kHz, PCM 16 bit oder IEEE float 32, mono oder stereo. Mono geht auf beide Seiten.
@@ -48,6 +48,47 @@ fn lies_wav(pfad: &str) -> Vec<(f32, f32)> {
     if kanaele == 1 { wert.iter().map(|&v| (v, v)).collect() } else { wert.chunks_exact(2).map(|c| (c[0], c[1])).collect() }
 }
 
+/// The whole phrase on a program of either width: the notes (or the input file) go through `sample_stereo`, the result is the stereo signal.
+fn spiele_alles<const N: usize>(p: &mut Programm<N>, bpm: f64, fest: &[(usize, f32)], fahren: &[usize], eingang: &Option<Vec<(f32, f32)>>) -> Vec<(f32, f32)> {
+    let mut x: Vec<(f32, f32)> = Vec::new();
+    p.setze_takt(0.0, bpm / 60.0 / 48_000.0);
+    for (n, w) in fest {
+        p.setze_regler(*n, *w);
+    }
+    let gesamt: f32 = match eingang {
+        Some(e) => e.len() as f32 + 1.5 * 48_000.0,
+        None => 5.0 * 48_000.0,
+    };
+    let spiele = |p: &mut Programm<N>, s: f32, x: &mut Vec<(f32, f32)>| {
+        for _ in 0..(s * 48_000.0) as usize {
+            for n in fahren {
+                p.setze_regler(*n, x.len() as f32 / gesamt);
+            }
+            x.push(p.sample_stereo())
+        }
+    };
+    if let Some(e) = eingang {
+        for (i, (l, r)) in e.iter().chain(std::iter::repeat(&(0.0, 0.0)).take(72_000)).enumerate() {
+            for n in fahren {
+                p.setze_regler(*n, i as f32 / gesamt);
+            }
+            p.setze_eingang(*l, *r);
+            x.push(p.sample_stereo());
+        }
+    } else {
+        for n in [45u8, 49, 52, 57] {
+            p.note_an(n, 0.8);
+            spiele(p, 0.5, &mut x);
+            p.note_aus(n);
+        }
+        for n in [45u8, 49, 52, 57] { p.note_an(n, 0.8); }
+        spiele(p, 1.5, &mut x);
+        p.alle_aus();
+        spiele(p, 1.5, &mut x);
+    }
+    x
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     if a.len() < 3 {
@@ -84,43 +125,9 @@ fn main() {
         }
     }
     let json = std::fs::read_to_string(&a[1]).expect("graph not readable");
-    let mut p = uebersetze_mit_wurzel(&json, 48_000.0, wurzel.as_deref()).unwrap_or_else(|e| { eprintln!("graph invalid: {e}"); std::process::exit(2) });
-    let mut x: Vec<(f32, f32)> = Vec::new();
-    p.setze_takt(0.0, bpm / 60.0 / 48_000.0);
-    for (n, w) in &fest {
-        p.setze_regler(*n, *w);
-    }
-    let gesamt: f32 = match &eingang {
-        Some(e) => e.len() as f32 + 1.5 * 48_000.0,
-        None => 5.0 * 48_000.0,
-    };
-    let spiele = |p: &mut baukasten_dsp::Programm, s: f32, x: &mut Vec<(f32, f32)>| {
-        for _ in 0..(s * 48_000.0) as usize {
-            for n in &fahren {
-                p.setze_regler(*n, x.len() as f32 / gesamt);
-            }
-            x.push(p.sample_stereo())
-        }
-    };
-    if let Some(e) = &eingang {
-        for (i, (l, r)) in e.iter().chain(std::iter::repeat(&(0.0, 0.0)).take(72_000)).enumerate() {
-            for n in &fahren {
-                p.setze_regler(*n, i as f32 / gesamt);
-            }
-            p.setze_eingang(*l, *r);
-            x.push(p.sample_stereo());
-        }
-    } else {
-        for n in [45u8, 49, 52, 57] {
-            p.note_an(n, 0.8);
-            spiele(&mut p, 0.5, &mut x);
-            p.note_aus(n);
-        }
-        for n in [45u8, 49, 52, 57] { p.note_an(n, 0.8); }
-        spiele(&mut p, 1.5, &mut x);
-        p.alle_aus();
-        spiele(&mut p, 1.5, &mut x);
-    }
+    let mut b = uebersetze_breit_mit_wurzel(&json, 48_000.0, wurzel.as_deref()).unwrap_or_else(|e| { eprintln!("graph invalid: {e}"); std::process::exit(2) });
+    // a graph of 17..=32 voices (wide sampler instruments) runs on the wide program, every other graph on the narrow one
+    let x = je_breite!(mut b, p => spiele_alles(p, bpm, &fest, &fahren, &eingang));
     let spitze = x.iter().fold(0f32, |m, (l, r)| m.max(l.abs()).max(r.abs()));
     let mut f = std::fs::File::create(&a[2]).expect("out not writable");
     let daten = (x.len() * 4) as u32;

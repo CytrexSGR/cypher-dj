@@ -22,6 +22,7 @@ import {
 } from './session_helpers.ts';
 import { neueUeberlappungen, ueberlappungHinweis } from './clips_ueberlappen.ts';
 import { geltendeAblehnung, ladeAblehnungFelder } from './core_laedt_nicht.ts';
+import { transportLaeuft, wiedergabeNeuHinweis } from './playback_neu_hint.ts';
 import type { ProjSitzung } from './session.ts';
 
 // wave 22 A3: the lanes a command list created, so the caller does not have to guess the id: each auto_neu names the lane that carries its strip and target
@@ -121,6 +122,7 @@ export async function aendernImLauf(this: ProjSitzung, d: Koerper, quelle: Quell
   // Spec 6.31 (Leistung): die Probe IST die Ausführung; aendere rechnet sie nicht noch einmal. Gültig, weil vollziehe nach dem Warten auf die
   // Quittungen prüft, dass o.projekt noch genau der Stand ist, gegen den sie gerechnet wurde (sonst 409 rev_veraltet).
   const projekt = o.projekt;
+  const lief = transportLaeuft(this.lage.arr);   // P2: the transport state at the time of the change
   // task 8: the value before a page write of a gesture (not for the take's own write)
   if (erwartet === undefined && quelle === 'andreas') this.aufAuto.merkeBasen(projekt, probe.projekt);
   const antwort = await this.vollziehe(o, quelle, probe.regler_aenderungen,
@@ -133,8 +135,12 @@ export async function aendernImLauf(this: ProjSitzung, d: Koerper, quelle: Quell
   const geladen: Hinweis[] = gelt ? [{ index: 0, hinweis: 'kern_laedt_nicht', ...ladeAblehnungFelder(gelt) }] : [];
   // E6: a change that leaves two clips of one track overlapping (both fire); at most 5 are named, none is a refusal
   const ueberlappt: Hinweis[] = antwort.code === 200 ? neueUeberlappungen(alt, o.projekt).slice(0, 5).map(ueberlappungHinweis) : [];
+  // the hint is written for Cypher (it tells to avoid a crackle the human hears): a page gesture never carries it
+  const kernAntwort = (antwort.j as { kern?: unknown }).kern;
+  const neuGeladen = antwort.code === 200 && quelle === 'cypher' ? wiedergabeNeuHinweis(lief, kernAntwort, o.projekt.wiedergabe_rev) : null;
   const alle = antwort.code === 200
-    ? [...hinweise, ...(probe.hinweise ?? []), ...this.einsRueckweg(o, d.befehle, quelle), ...stufen, ...geladen, ...ueberlappt] : hinweise;
+    ? [...hinweise, ...(probe.hinweise ?? []), ...this.einsRueckweg(o, d.befehle, quelle), ...stufen, ...geladen, ...ueberlappt,
+      ...(neuGeladen ? [neuGeladen] : [])] : hinweise;
   // strudel-clip: one report per generated clip (muster); noten_auslagern: one report per new clip (clips)
   const neu = antwort.code === 200 ? neueLanes(alt, o.projekt, befehle as { befehl?: string; strang_id?: string; spur_id?: string; ziel?: string }[]) : [];
   const mitBerichten = (j: object): object => ({

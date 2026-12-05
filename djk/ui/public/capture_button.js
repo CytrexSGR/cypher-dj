@@ -66,7 +66,11 @@ export function bindeMitschnitt({ knopf, ruf, zeit = {}, sichtbar }) {
       if (laeuft) {
         const r = await http('POST', '/mitschnitt/stopp', {});
         setze(false, 0);
-        if (r.code === 200 && r.j.ok) zeigeMeldung(`Saved: ${dateiName(r.j.datei)}`, r.j.datei, false);
+        if (r.code === 200 && r.j.ok) {
+          const dateien = Array.isArray(r.j.segmente) ? r.j.segmente.map((g) => g?.datei).filter((d) => typeof d === 'string') : [];
+          if (dateien.length > 1) zeigeMeldung(`Saved: ${dateiName(dateien[0])} and ${dateien.length - 1} more file${dateien.length > 2 ? 's' : ''}`, dateien.join('\n'), false);   // a cut set: the plain name is no file
+          else zeigeMeldung(`Saved: ${dateiName(dateien[0] ?? r.j.datei)}`, dateien[0] ?? r.j.datei, false);
+        }
         else zeigeMeldung(grundText(r), r.j?.detail, true);
       } else {
         const r = await http('POST', '/mitschnitt/start', {});

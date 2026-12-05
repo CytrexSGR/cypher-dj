@@ -888,12 +888,12 @@ export const GLIED_GAIN_MIN = -60;
 export const GLIED_GAIN_MAX = 12;
 // Normalised (0..1) defaults of the four lane parameters, the start values of auto_neu when the track has no value of its own. Inverse of
 // rb_dsp/src/parameter.rs Def::wert (:47-52, Schief: norm^(1/faktor)·(max−min)+min) for the defaults of defs() (:72, entries :74-87):
-// cutoff 800 Hz on Schief 40..5000 with faktor 2^-2, lautstaerke −12 dB on Schief 10^(−48/20)..1 with faktor schief_pegel(−48, 0)
+// cutoff 800 Hz on Schief 40..5000 with faktor 2^-2, lautstaerke −2.3 dB on Schief 10^(−48/20)..1 with faktor schief_pegel(−48, 0)
 // (:63-69; db_zu_faktor :58, schief :61); resonanz and env_mod are Linear 0..1, so their defaults 0.3 and 0.4 are already normalised.
 const dbFaktor = (db: number): number => 10 ** (db / 20);
 const pegelSchief = Math.log(0.5) / Math.log((dbFaktor(-24) - dbFaktor(-48)) / (1 - dbFaktor(-48)));
 export const RB_VORGABE_NORM: Readonly<Record<'lautstaerke' | 'cutoff' | 'resonanz' | 'env_mod', number>> = {
-  lautstaerke: ((dbFaktor(-12) - dbFaktor(-48)) / (1 - dbFaktor(-48))) ** pegelSchief,
+  lautstaerke: ((dbFaktor(-2.3) - dbFaktor(-48)) / (1 - dbFaktor(-48))) ** pegelSchief,
   cutoff: ((800 - 40) / (5000 - 40)) ** 0.25,
   resonanz: 0.3,
   env_mod: 0.4,

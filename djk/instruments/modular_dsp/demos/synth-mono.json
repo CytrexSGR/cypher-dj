@@ -160,6 +160,8 @@
     {"id": "amp_g", "art": "add", "b": 1.0},
     {"id": "vca2", "art": "mul"},
     {"id": "pegel", "art": "mul", "b": 0.62},
+    {"id": "pegel_aus_l", "art": "mul", "b": 0.534072},
+    {"id": "pegel_aus_r", "art": "mul", "b": 0.534072},
     {"id": "aus", "art": "ausgang"},
     {"id": "k_drift", "art": "regler", "nr": 32, "min": 0, "max": 1, "vorgabe": 0.25},
     {"id": "d_pitch1", "art": "drift", "rate": 0.3, "fest": 0.4, "saat": 31},
@@ -284,7 +286,14 @@
     {"id": "csub_acc", "art": "mul"},
     {"id": "csub_lv", "art": "mul"},
     {"id": "csub_gain", "art": "mul", "b": 0.3},
-    {"id": "csub_sum", "art": "add"}
+    {"id": "csub_sum", "art": "add"},
+    {"id": "mr_sel", "art": "mul", "b": 1000.0},
+    {"id": "mr_null", "art": "konst", "wert": 0.0},
+    {"id": "mr_lfo", "art": "lfo", "form": 0, "rate": 5.5},
+    {"id": "mr_tief", "art": "mul", "b": 35.0},
+    {"id": "mr_vib", "art": "mul"},
+    {"id": "mr_w", "art": "wahl", "n": 2, "blende": 0},
+    {"id": "mr_in", "art": "add"}
   ],
   "kanten": [
     {"von": "note.gate", "nach": "gp.a", "verzoegerung": 1},
@@ -496,7 +505,7 @@
     {"von": "d_pitch1.aus", "nach": "dr_pitch1_a.a"},
     {"von": "k_drift.aus", "nach": "dr_pitch1_a.b"},
     {"von": "dr_pitch1_a.aus", "nach": "dr_pitch1.a"},
-    {"von": "dr_pitch1.aus", "nach": "hz_m.cent"},
+    {"von": "mr_in.aus", "nach": "hz_m.cent"},
     {"von": "k_detune.aus", "nach": "det2.a"},
     {"von": "d_pitch2.aus", "nach": "dr_pitch2_a.a"},
     {"von": "k_drift.aus", "nach": "dr_pitch2_a.b"},
@@ -667,8 +676,10 @@
     {"von": "fx_dlw_l.aus", "nach": "fx_hl0.l"},
     {"von": "fx_dlw_r.aus", "nach": "fx_hl0.r"},
     {"von": "fx_k_hmix.aus", "nach": "fx_hl0.mix"},
-    {"von": "fx_hl0.l", "nach": "aus.l"},
-    {"von": "fx_hl0.r", "nach": "aus.r"},
+    {"von": "fx_hl0.l", "nach": "pegel_aus_l.a"},
+    {"von": "pegel_aus_l.aus", "nach": "aus.l"},
+    {"von": "fx_hl0.r", "nach": "pegel_aus_r.a"},
+    {"von": "pegel_aus_r.aus", "nach": "aus.r"},
     {"von": "chaos_k_rate.aus", "nach": "chaos_node.rate"},
     {"von": "chaos_node.aus", "nach": "chaos_cut_t.a"},
     {"von": "chaos_k_cut.aus", "nach": "chaos_cut_t.b"},
@@ -686,6 +697,15 @@
     {"von": "csub_k.aus", "nach": "csub_lv.b"},
     {"von": "csub_lv.aus", "nach": "csub_gain.a"},
     {"von": "pegel.aus", "nach": "csub_sum.a"},
-    {"von": "csub_gain.aus", "nach": "csub_sum.b"}
+    {"von": "csub_gain.aus", "nach": "csub_sum.b"},
+    {"von": "note.mod", "nach": "mr_sel.a"},
+    {"von": "note.mod", "nach": "mr_tief.a"},
+    {"von": "mr_lfo.aus", "nach": "mr_vib.a"},
+    {"von": "mr_tief.aus", "nach": "mr_vib.b"},
+    {"von": "mr_null.aus", "nach": "mr_w.e1"},
+    {"von": "mr_vib.aus", "nach": "mr_w.e2"},
+    {"von": "mr_sel.aus", "nach": "mr_w.wahl"},
+    {"von": "dr_pitch1.aus", "nach": "mr_in.a"},
+    {"von": "mr_w.aus", "nach": "mr_in.b"}
   ]
 }

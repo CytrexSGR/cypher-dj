@@ -21,7 +21,8 @@ export const TRANSPORT = {
     p.tempo_bpm = a.bpm;
   },
 
-  // Meter n/4 (plan production, Task 13): one per project, denominator 4. Not a playback change: the core still counts bars of 4 beats.
+  // Meter n/4 (plan production, Task 13): one per project, denominator 4. Not a playback change: the page server sends the beats per bar
+  // to the core (/k/taktart), which counts bars of n beats.
   taktart_setzen(p, a) {
     erlaube(a, 'taktart');
     if (!taktartOk(a.taktart)) ab('argument_ungueltig', `taktart: [n, 4] with n = ${TAKTART_ZAEHLER_MIN}..${TAKTART_ZAEHLER_MAX} expected`);

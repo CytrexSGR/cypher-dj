@@ -20,13 +20,24 @@ fn spiele(json: &str, knoepfe: &[(usize, f32)]) -> Vec<(f32, f32)> {
     y
 }
 
+/// The loudness trim (`pegel_aus_*` in front of the output, `level_setzen.py`) is a pure gain change that the old skeleton does
+/// not have; the null test puts it to 1.0 (x * 1.0 is x) and keeps proving that the knobs change nothing at their defaults.
+fn ohne_pegel(json: &str) -> String {
+    let mut g: serde_json::Value = serde_json::from_str(json).unwrap();
+    for k in g["knoten"].as_array_mut().unwrap() {
+        if k["id"].as_str().is_some_and(|i| i.starts_with("pegel_aus_")) { k["b"] = serde_json::json!(1.0); }
+    }
+    g.to_string()
+}
+
 #[test]
 fn standard_ist_bitgleich_der_alten_saege() {
     let alt = spiele(ALT, &[]);
     assert!(alt.iter().any(|(l, _)| l.abs() > 0.05), "positive control: the old graph is audible");
-    assert_eq!(spiele(NEU, &[]), alt, "missing knobs (0.5)");
+    let neu = ohne_pegel(NEU);
+    assert_eq!(spiele(&neu, &[]), alt, "missing knobs (0.5)");
     let alle: Vec<(usize, f32)> = (1..=10).map(|n| (n, 0.5)).collect();
-    assert_eq!(spiele(NEU, &alle), alt, "all ten knobs pushed explicitly at 0.5");
+    assert_eq!(spiele(&neu, &alle), alt, "all ten knobs pushed explicitly at 0.5");
 }
 
 #[test]

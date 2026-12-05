@@ -82,7 +82,7 @@ test('Öffnen sendet nichts; Laden und Griff kommen am Kern an; falsches Ziel 40
   await warte(300);
   assert.equal(o.gesendet, 0, 'Öffnen, /strom, /bestand, /konfig: 0 Befehle');
   assert.deepEqual(fs.readdirSync(ab), [], 'Öffnen kopiert nichts');
-  assert.equal(s.ereignisse[0].a, 'stand');
+  assert.equal((await s.anfangsbild())?.a, 'stand');
 
   const nightshift = '1ac28792d355a38b';
   const l = await postJson(url, '/laden', { deck: 1, material_id: nightshift });
@@ -352,7 +352,9 @@ test('1.15 A2 /regler + /lage: gate, util, mb, lim, spektrum show in lage only a
 
 // S5r Task 4: graph knobs <channel>/bk/1..8 travel through /regler like every other control
 test('S5r /regler: deck/1/bk/3 reaches the kernel as /k/teil, lage shows it once it differs from 0.5, bk/65 and erz/4/bk/1 are 400, knobs 9..64 pass', async (t) => {
-  const { url, log } = await stapel(t);
+  const { url, log, o } = await stapel(t);
+  // W26 E3: lage shows a knob row only while a graph sits on the channel. A graph name without a file is "cannot be read": no judgement, rows compare with 0.5.
+  o.setzeGraphenGeladen({ 'deck/1': 'ohne-datei', 'deck/2': 'ohne-datei', 'pad/1': 'ohne-datei', 'pad/2': 'ohne-datei' });
   const s = sse(url);
   await warte(100);
   const l0 = await (await fetch(`${url}/lage`)).json();
@@ -386,7 +388,8 @@ test('S5r /regler: deck/1/bk/3 reaches the kernel as /k/teil, lage shows it once
 
 // S14: graph knobs of the send returns fx/3, fx/4 travel through /regler as global controls
 test('S14 /regler: fx/3/bk/2 reaches the kernel as /k/teil, lage shows it once it differs from 0.5; fx/5, fx/2, bk/65 are 400, bk/9, bk/32 and bk/64 pass', async (t) => {
-  const { url, log } = await stapel(t);
+  const { url, log, o } = await stapel(t);
+  o.setzeGraphenGeladen({ 'fx/3': 'ohne-datei', 'fx/4': 'ohne-datei' });   // W26 E3: a graph on the channel, unreadable file: rows compare with 0.5
   const s = sse(url);
   await warte(100);
   const n0 = log.filter((z) => z.typ === 'an_kern' && z.adresse === '/k/teil').length;
@@ -525,8 +528,7 @@ test('Befund 5: Konfig sagt Prüfmodus an → /griff 200 wie bisher (Gegenprobe)
 test('Befund 5: ohne Konfig lernt der Server es vom Kern (/e/protokollfehler /test/hand unbekannte_adresse), neue Generation setzt zurück', async (t) => {
   const { o, log, url } = await stapel(t, [], { echteBegruessung: true });
   const s = sse(url);
-  await warte(100);
-  assert.equal(s.ereignisse[0].f.pruefmodus, 'unbekannt');
+  assert.equal((await s.anfangsbild())?.f.pruefmodus, 'unbekannt');
   assert.equal((await (await fetch(url + '/konfig')).json()).kern_pruefmodus, 'unbekannt');
   assert.equal((await postJson(url, '/griff', GRIFF)).code, 200, 'unbekannt: senden');
   const udp = dgram.createSocket('udp4');

@@ -25,11 +25,35 @@ const MAIN: [(&str, &str, &str); 18] = [
     ("granular-drone.json", "1", "bb6c5481885e5d25"),
 ];
 
+/// Output trims that the loudness rule (`level_setzen.py`, `pegel_tabelle.json`) set on these graphs after the pins were taken:
+/// (graph, node, the trim the pins were taken at). A trim is a pure gain change of the graph, not of the engine, so the pin puts
+/// it back and keeps proving that the engine renders the pre-sylphe graph bit for bit.
+const ALTE_PEGEL: &[(&str, &str, f64)] = &[
+    ("granular-pad.json", "pegel_l", 0.25),
+    ("granular-pad.json", "pegel_r", 0.25),
+    ("granular-textur.json", "pegel_l", 1.0),
+    ("granular-textur.json", "pegel_r", 1.0),
+    ("granular-drone.json", "pegel_l", 0.18),
+    ("granular-drone.json", "pegel_r", 0.18),
+];
+
+fn ohne_pegel_tabelle(name: &str, json: &str) -> String {
+    let mut g: serde_json::Value = serde_json::from_str(json).unwrap();
+    for k in g["knoten"].as_array_mut().unwrap() {
+        let id = k["id"].as_str().unwrap().to_string();
+        if let Some((_, _, b)) = ALTE_PEGEL.iter().find(|(g, n, _)| *g == name && *n == id) {
+            k["b"] = serde_json::json!(b);
+        }
+    }
+    serde_json::to_string(&g).unwrap()
+}
+
 #[test]
 fn die_drei_granular_graphen_rendern_bitgleich_zu_main() {
     let alle = graphen();
     for (name, einst, soll) in MAIN {
         let json = &alle.iter().find(|(n, _)| n == name).unwrap_or_else(|| panic!("{name} missing")).1;
+        let json = &ohne_pegel_tabelle(name, json);
         let knopf = (einst != "start").then(|| einst.parse::<f32>().unwrap());
         let mut p = lade(json).unwrap_or_else(|f| panic!("{name}: {f}"));
         let ist = format!("{:016x}", fingerabdruck(&spiele(&mut p, knopf)));

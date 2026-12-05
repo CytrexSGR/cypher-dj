@@ -136,15 +136,19 @@ class _Bauer:
     class BauFehler(Exception):
         pass
 
-    def __init__(self, packs, fehler=None):
-        self.packs, self.fehler, self.aufrufe = packs, fehler, 0
+    def __init__(self, packs, fehler=None, fehler_nach=None):
+        self.packs, self.fehler, self.fehler_nach, self.aufrufe = packs, fehler, fehler_nach, 0
 
-    def sorge_fuer_packs(self, aus, melde=None):
+    def sorge_fuer_packs(self, aus, melde=None, nach_pack=None):
         self.aufrufe += 1
         if self.fehler:
             raise self.BauFehler(self.fehler)
         for n, d in self.packs.items():
             (Path(aus) / f"{n}.f32").write_bytes(d)
+            if nach_pack:
+                nach_pack(n)
+            if n == self.fehler_nach:
+                raise self.BauFehler("network gone")
         return {n: "neu" for n in self.packs}
 
 
@@ -167,6 +171,56 @@ def test_vcsl_falscher_hash_wird_neu_gebaut(tmp_path):
     (ziel / "samples" / "vcsl-a.f32").write_bytes(b"stale")
     assert graphen.installiere_vcsl(ziel, manifest, lambda: _Bauer(packs)) == ["vcsl-a.f32"]
     assert (ziel / "samples" / "vcsl-a.f32").read_bytes() == b"aaaa"
+
+
+def test_vcsl_graph_folgt_seinem_pack(tmp_path):
+    packs = {"vcsl-a": b"aaaa"}
+    manifest = _manifest(tmp_path, packs)
+    demos = tmp_path / "demos"
+    demos.mkdir()
+    (demos / "vcsl-a.json").write_text('{"neu":1}')
+    ziel = tmp_path / "bk"
+    (ziel / "samples").mkdir(parents=True)
+    (ziel / "samples" / "vcsl-a.f32").write_bytes(b"stale")
+    (ziel / "vcsl-a.json").write_text('{"alt":1}')
+    (ziel / "x.json").write_text('{"x":1}')
+    assert graphen.installiere_vcsl(ziel, manifest, lambda: _Bauer(packs), graphen_quelle=demos) == ["vcsl-a.f32"]
+    assert json.loads((ziel / "vcsl-a.json").read_text()) == {"neu": 1}
+    # second run: the pack is in place, an edited graph stays
+    (ziel / "vcsl-a.json").write_text('{"eigen":1}')
+    assert graphen.installiere_vcsl(ziel, manifest, lambda: pytest.fail("loaded"), graphen_quelle=demos) == []
+    assert json.loads((ziel / "vcsl-a.json").read_text()) == {"eigen": 1}
+    assert json.loads((ziel / "x.json").read_text()) == {"x": 1}
+    assert sorted(p.name for p in ziel.iterdir()) == ["samples", "vcsl-a.json", "x.json"]  # no temporary sibling left
+
+
+def test_vcsl_graph_folgt_dem_pack_auch_wenn_ein_spaeteres_pack_scheitert(tmp_path):
+    packs = {"vcsl-a": b"aaaa", "vcsl-b": b"bbbb"}
+    manifest = _manifest(tmp_path, packs)
+    demos = tmp_path / "demos"
+    demos.mkdir()
+    for n in packs:
+        (demos / f"{n}.json").write_text(f'{{"neu":"{n}"}}')
+    ziel = tmp_path / "bk"
+    ziel.mkdir()
+    for n in packs:
+        (ziel / f"{n}.json").write_text('{"alt":1}')
+    with pytest.raises(graphen.WerkzeugFehlt):
+        graphen.installiere_vcsl(ziel, manifest, lambda: _Bauer(packs, fehler_nach="vcsl-a"), graphen_quelle=demos)
+    assert json.loads((ziel / "vcsl-a.json").read_text()) == {"neu": "vcsl-a"}  # installed pack, its graph came with it
+    assert json.loads((ziel / "vcsl-b.json").read_text()) == {"alt": 1}  # its pack is not installed, the graph stays
+    # next run: pack a is in place (not rebuilt), pack b is built and brings its graph
+    assert graphen.installiere_vcsl(ziel, manifest, lambda: _Bauer({"vcsl-b": b"bbbb"}), graphen_quelle=demos) == ["vcsl-b.f32"]
+    assert json.loads((ziel / "vcsl-b.json").read_text()) == {"neu": "vcsl-b"}
+
+
+def test_vcsl_ohne_demo_datei_wird_nur_das_pack_gebaut(tmp_path):
+    packs = {"vcsl-a": b"aaaa"}
+    ziel = tmp_path / "bk"
+    leer = tmp_path / "leer"
+    leer.mkdir()
+    assert graphen.installiere_vcsl(ziel, _manifest(tmp_path, packs), lambda: _Bauer(packs), graphen_quelle=leer) == ["vcsl-a.f32"]
+    assert not (ziel / "vcsl-a.json").exists()
 
 
 def test_vcsl_fehler_wird_zu_werkzeug_fehlt_mit_hinweis(tmp_path):

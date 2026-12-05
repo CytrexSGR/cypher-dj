@@ -324,13 +324,13 @@ test('spurBeschreibung: rb338 is bass/acid when the vocabulary has it, else the 
   assert.equal(spurBeschreibung({ art: 'bk', graph: 'drums-909' }, null).art, 'drums');
 });
 
-test('anzeigeWert mirrors the server for every rb338 parameter (also gainDb and skew); volume default is -12 dB', () => {
+test('anzeigeWert mirrors the server for every rb338 parameter (also gainDb and skew); volume default is -2.3 dB', () => {
   const t = parameterTabelle({ art: 'rb338' });
   assert.ok(t.length >= 7);
   for (const p of t) for (const k of [0, 0.1, 0.5, p.vorgabe, 0.97, 1]) assert.equal(anzeigeWert(p, k), serverAnzeige(p, k), `${p.name} ${k}`);
   const v = Object.fromEntries(t.map((p) => [p.name, p]));
-  assert.ok(Math.abs(anzeigeWert(v.lautstaerke, v.lautstaerke.vorgabe) + 12) < 1e-6);
-  assert.equal(anzeigeText(v.lautstaerke, v.lautstaerke.vorgabe), '-12.0 dB');
+  assert.ok(Math.abs(anzeigeWert(v.lautstaerke, v.lautstaerke.vorgabe) + 2.3) < 1e-6);
+  assert.equal(anzeigeText(v.lautstaerke, v.lautstaerke.vorgabe), '-2.3 dB');
   assert.equal(anzeigeText(v.cutoff, 0.5), anzeigeText({ ...v.cutoff }, 0.5));
   assert.match(anzeigeText(v.cutoff, 0.5), / Hz$/);
   assert.ok(Math.abs(anzeigeWert(v.cutoff, 0.5) - serverAnzeige(v.cutoff, 0.5)) < 1e-9);

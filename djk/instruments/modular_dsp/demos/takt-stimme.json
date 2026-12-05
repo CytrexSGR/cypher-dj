@@ -96,7 +96,7 @@
     {"id": "k_reso_lock", "art": "regler", "nr": 43, "min": -1, "max": 1, "mitte": 0, "rastet": 1},
     {"id": "k_vol_lock", "art": "regler", "nr": 44, "min": 0, "max": 2, "mitte": 1, "rastet": 1},
     {"id": "k_pan_lock", "art": "regler", "nr": 45, "min": -1, "max": 1, "mitte": 0, "rastet": 1},
-    {"id": "takt", "art": "takt", "datei": "amiga-rauschen.f32", "grund": 261.6256, "grenzen": [0, 1024, 2048, 3072, 4096], "pegel": 0.8},
+    {"id": "takt", "art": "takt", "datei": "amiga-rauschen.f32", "grund": 261.6256, "grenzen": [0, 1024, 2048, 3072, 4096], "pegel": 0.56486},
     {"id": "aus", "art": "ausgang"}
   ],
   "kanten": [

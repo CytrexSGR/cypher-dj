@@ -40,6 +40,10 @@ void Erzeuger::setze_midi(int strom, int port, int midi_kanal) {
   s.midi_kanal = neu_kanal;
 }
 
+void Erzeuger::bk_takt(CypherBk* bk, const Karte& k, int64_t s) noexcept {
+  cypher_bk_takt(bk, k.beat_at(static_cast<double>(s)), k.bpm_at(static_cast<double>(s)) / 60.0 / RATE);
+}
+
 void Erzeuger::bk_zur_freigabe(CypherBk* bk) {
   if (!bk) return;
   if (n_bk_frei_ < ERZ_BK_FREI) bk_frei_[n_bk_frei_++] = bk;
@@ -354,9 +358,10 @@ void Erzeuger::block(const Karte& k, int64_t n0, int n, float* const* ein_l, flo
   for (int i = 0; i < ERZ_STROEME; ++i) {  // Baukasten S3a: abgelöste Graphen klingen ERZ_AUSKLANG Frames linear aus
     BkAus& a = bk_aus_[i];
     if (!a.bk) continue;
-    if (werk_) { bk_ausklang_werk(i, n0, n, ein_l, ein_r); continue; }  // S3b: aus dem Ausklang-Platz
+    if (werk_) { bk_ausklang_werk(i, k, n0, n, ein_l, ein_r); continue; }  // S3b: aus dem Ausklang-Platz
     {
       cypherdj::dsp::DenormalSchutz schutz;
+      bk_takt(a.bk, k, n0);   // wave 26 C1
       if (cypher_bk_block(a.bk, bk_l_, bk_r_, (size_t)n) != 0) ++bk_stand_.panik;
       bk_addiere(bk_l_, bk_r_, a.strom, n, ein_l, ein_r, a.pos, ERZ_AUSKLANG);
     }
@@ -551,6 +556,7 @@ void Erzeuger::block(const Karte& k, int64_t n0, int n, float* const* ein_l, flo
     if (s.bk) {  // Baukasten S3a: Graph rechnen, Noten dieses Blocks sind gemeldet
       cypherdj::dsp::DenormalSchutz schutz;
       bk_regler_melden(s.bk, si);  // S5r K5
+      bk_takt(s.bk, k, n0);        // wave 26 C1: beat and tempo of this block
       if (cypher_bk_block(s.bk, bk_l_, bk_r_, (size_t)n) != 0) ++bk_stand_.panik;
       bk_addiere(bk_l_, bk_r_, si, n, ein_l, ein_r, 0, 0);
     }
@@ -599,17 +605,18 @@ void Erzeuger::bk_noten(Strom& s, const Karte& k, int64_t von, int64_t bis) {
 
 // Baukasten S3b: abgelöster Graph des Stroms a im Ausklang-Platz ERZ_STROEME + a. Er bekommt keine Noten mehr, spielt seinen
 // vorgerechneten Block mit der Rampe ab pos und rechnet den nächsten voraus, solange die Rampe nicht zu Ende ist.
-void Erzeuger::bk_ausklang_werk(int a, int64_t n0, int n, float* const* ein_l, float* const* ein_r) {
+void Erzeuger::bk_ausklang_werk(int a, const Karte& k, int64_t n0, int n, float* const* ein_l, float* const* ein_r) {
   BkAus& x = bk_aus_[a];
   const int p = ERZ_STROEME + a;
   const Abholung h = werk_->abholen(p, n0, n);
   if (h == Abholung::VERSPAETET) { ++bk_stand_.verspaetet; return; }  // Stille, der Faden besitzt den Graphen noch
-  if (h != Abholung::GUELTIG) werk_->anlauf(p, x.bk, n);              // verworfen oder leer: selbst rechnen
+  if (h != Abholung::GUELTIG) { bk_takt(x.bk, k, n0); werk_->anlauf(p, x.bk, n); }   // verworfen oder leer: selbst rechnen (wave 26 C1: with the tempo of this block)
 #ifndef CYPHERDJ_MUTATION_BK_WERK_AUSKLANG_STUMM  // Fehlerfall: der Ausklang-Platz rechnet, aber sein Block wird nie gemischt
   bk_addiere(werk_->l(p), werk_->r(p), x.strom, n, ein_l, ein_r, x.pos, ERZ_AUSKLANG);
 #endif
   x.pos += n;
   if (x.pos >= ERZ_AUSKLANG) { bk_zur_freigabe(x.bk); x = BkAus{}; return; }
+  bk_takt(x.bk, k, n0 + n);   // wave 26 C1: the thread computes the next block, the handle is still ours until auftrag
   werk_->auftrag(p, x.bk, n0 + n, n);
 }
 
@@ -642,6 +649,7 @@ void Erzeuger::bk_vorlauf(Strom& s, int a, const Karte& k, int64_t n0, int n, fl
   const bool wechsle = s.bk_neu_gesetzt && !bk_aus_[a].bk && werk_->frei(ERZ_STROEME + a);
   if (h != Abholung::GUELTIG) {  // D5 Anlauf: dieses Fenster selbst; wartet ein Wechsel, bekommt der alte keine Noten (m11)
     if (!s.bk_neu_gesetzt) bk_noten(s, k, n0, n0 + n);
+    bk_takt(s.bk, k, n0);   // wave 26 C1: the block the callback computes itself
     werk_->anlauf(a, s.bk, n);
   }
 #ifdef CYPHERDJ_MUTATION_BK_WERK_RAMPE_SPAET  // Fehlerfall: der alte spielt den Wechselblock voll, die Rampe beginnt erst danach
@@ -658,6 +666,7 @@ void Erzeuger::bk_vorlauf(Strom& s, int a, const Karte& k, int64_t n0, int n, fl
     if (rampe >= ERZ_AUSKLANG) bk_zur_freigabe(s.bk);
     else {
       bk_aus_[a] = BkAus{s.bk, a, rampe};
+      bk_takt(s.bk, k, n0 + n);   // wave 26 C1
       werk_->auftrag(ERZ_STROEME + a, s.bk, n0 + n, n);
     }
     bk_wechsel(s, s.bk_neu);
@@ -666,6 +675,7 @@ void Erzeuger::bk_vorlauf(Strom& s, int a, const Karte& k, int64_t n0, int n, fl
   }
   if (s.bk_neu_gesetzt) return;  // ein Wechsel wartet (Ausklang-Platz besetzt): keine Noten an den alten (m11)
   bk_noten(s, k, n0 + n, n0 + 2 * n);
+  bk_takt(s.bk, k, n0 + n);   // wave 26 C1: the beat of the first sample of the lead block
   werk_->auftrag(a, s.bk, n0 + n, n);
 }
 

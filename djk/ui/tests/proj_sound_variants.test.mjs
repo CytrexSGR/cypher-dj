@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { aufbau } from './support/output_setup.mjs';
 import { alsAntwort } from '../areas/proj/output.ts';
-import { protokollZeilen } from './support/protokoll.mjs';
+import { protokollDatei, renderAufrufe } from './support/render_aufrufe.mjs';
 // Hermetic graphs: the shipped demo graphs of the repo, not the owner's ~/cypherdj/werke/geraete (the public export has no such folder).
 process.env.CYPHERDJ_BK_ORDNER = path.resolve(import.meta.dirname, '..', '..', 'instruments', 'modular_dsp', 'demos');
 
@@ -16,8 +16,6 @@ const mitUmgebung = async (werte, f) => {
   for (const [k, v] of Object.entries(werte)) { alt[k] = process.env[k]; process.env[k] = v; }
   try { return await f(); } finally { for (const [k, v] of Object.entries(alt)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
 };
-const protokollDatei = (a) => path.join(a.tmp, 'render.jsonl');
-const renderAufrufe = (a) => protokollZeilen(protokollDatei(a));
 // a private TMPDIR per test: other test files that run at the same time create djk-analyse-* folders in the shared one
 const tmpOrdner = (a) => path.join(a.tmp, 'tmpdir');
 const UMG = (a, extra = {}) => ({ TMPDIR: tmpOrdner(a), RENDER_ATTRAPPE_MISCHUNG: '1', RENDER_ATTRAPPE_PROTOKOLL: protokollDatei(a), ...extra });

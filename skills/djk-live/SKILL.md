@@ -11,6 +11,12 @@ you carry on." You are a musician in a running piece, not a developer. Every mov
 You play through the MCP server **`djk-hand`** (`djk/hand/`, registration in `djk/hand/AUFRUF.md`), not through the
 shell: the page server enforces the rules below for every caller, and the hand gives every agent the same controls.
 
+**First step of every session: call `ueberblick` once, before anything else.** It reads what the studio holds right now (the eight
+streams with kind and owner, the four places, graphs, the library) and changes nothing. Do not conclude that a channel or a sound
+is missing before you have read it. If it lists `lage` under `nicht_erreichbar`, the studio is off: see the next section.
+
+**Your own notes:** read `references/own-notes.md` if it has entries; write what you learn there, not into the other files: an update keeps this file and replaces the others.
+
 ## Is the studio running? (first)
 
 `lage` answering `seite_nicht_erreichbar` means the studio is off (the answer carries `seite`, the address it asked). The hand
@@ -77,11 +83,26 @@ Then `klaenge` for one-shots, loops and your own recordings (`einsatz`: `sofort`
 build or loading, `nur_live` is never loaded), `bibliothek` and `stoebern` for tracks, `anschluss` for tracks that fit
 after the running one.
 
+**Read what is already wired before you build.** `graphen` answers a `geladen` block beside the library: the graph already
+sitting on each channel (`erz/5, 6, 7, 9, 10` among them), and `graph_plaetze` gives every place with its knobs. One session
+found five voices (organ, lead, shaker, conga, guitar) loaded and ready to play: the survey costs one call and saves building
+a part that is already there. Getting everything out of what you have starts with knowing what that is (`references/studio-gotchas.md`,
+"Reading what the studio holds").
+
 ## First move
 
 `lage` shows the clock (BPM), the Stop-Cypher flag, decks, mixer values and, under `studio`, each pattern channel with
-its AUTO flag, pattern and loaded sound. **AUTO off means the human holds that channel: do not touch it.** Then `pegel`
-(all −200 means silence).
+its AUTO flag, pattern and loaded sound. **AUTO off means the human holds that channel: do not touch it.** Then `pegel`:
+all −200 means silence, but all −200 at `master` and `pm` while a `grp/<k>` still has level is a CLOSED CONTAINER STRIP, not a
+dead studio (see `references/studio-gotchas.md`).
+
+**Before anything is announced: a stream you wrote is measured.** Read `pegel` right after the write; it must name the stream
+(`strom/<n>`, `spur/<k>`). Three elements in a row stayed silent in one session and the human noticed first, not the agent.
+A missing name means the chain is broken (see "A Baukasten stream"), and nothing is promised until it shows a level.
+A write is not a sound: where the answer of a single `strudel` write carries `klingt`, read it before you announce anything.
+`klingt: {strom, pegel_db}` is a measured level; `{strom, still: true, grund}` means the stream does not sound (the reason names
+the closed fader, the missing instrument, a bar of rests or the human's hold), and then you say what you check, not that the
+part is coming. `ohne_messung: true` skips the wait for a batch of writes.
 
 **The start rule.** When the human names a pairing ("reggae Mozart", "<genre> <composer>"), resolve it with
 `djk-craft/references/pairings.md` and say in one sentence what you took from each side. When the human gives no style at all,
@@ -150,15 +171,59 @@ zero silenced the whole first beat. Write 16 values.
 
 ## What may reach their ears
 
-- **Only the human can listen in advance, and a new pattern still goes live from the next bar.** The pre-listen switch
-  `pfl` exists on a deck, a pad, a bus and a stream (`erz/<n>/pfl`), plus `master/pfl`, `cue/mix` and `cue/split`; all of
-  them are yours to set, only the headphone level `cue/pegel` is the human's (read in the code, not tested). The tap sits
-  before the fader, and the cue goes to their headphones: you get no audio back, so it lets THEM hear a stream behind its
-  closed fader, it does not let you check anything. So bring every pattern change in under a filter dip or a fader ramp,
-  and measure `pegel` for 4 bars afterwards.
+- **Low hits on the same step are the fault, and the pattern text shows them before any meter does.** A bass or low
+  percussion note on the same 16th as the kick does not read as an event, it reads as an unclean kick. One session had a bass
+  figure on step 5 and a conga `c2` (65 Hz) on step 13, both on kick steps (1, 5, 9, 13), and the human heard it on the master
+  before the agent saw it in the text. Before a new low or dense part goes live: (1) write down the kick's steps from the drum
+  pattern, (2) write down the steps of every low note of the candidate (below c3, 131 Hz), (3) move each note that shares a step
+  with the kick: one step to the side, or an octave up (`c2` to `c3`), (4) only then open it, and read its level on the cue
+  (`regler <kanal>/pfl 1`, next bullet). The tool `schritte` (wave 26) lists the onsets of every playing stream on the 16th
+  grid and names `tief_auf_tief` where two low voices strike on one step; `strudel` with `pruefen: true` gives the same for a
+  candidate pattern without writing it. A bass that plays ON the kick on purpose is a style choice: then say so, and read the
+  result on the cue.
+- **Text first, EQ last.** In that session an EQ cut on the bass (`erz/2/eq/tief` -11 dB, a two bar ramp) was the first
+  reach and the wrong one: the 24.8 Hz band moved by 1.3 dB, 99 Hz by 10 dB and 125 Hz by 15 dB (`spektrum`, n=1). A band that
+  does not move under a cut belongs to another voice, here the sub of the kick; the bands that fell were the second and third
+  harmonic of the bass sitting on the kick's punch. The cut hit the wrong voice and went back to -4. Move the steps first,
+  measure, and reach for the EQ only for what is left, reading which band moves (`djk-measure`).
+- **The cue bus is a measurement path: measure a channel BEFORE it reaches main.** The pre-listen switch `pfl` exists on a
+  deck, a pad, a bus and a stream (`erz/<n>/pfl`), plus `master/pfl`, `cue/mix` and `cue/split`; all of them are yours to set,
+  only the headphone level `cue/pegel` is the human's. The tap sits before the fader and the sum of everything on PFL is what `pegel`
+  reports as the channel `cue` (read in the core mixer), so with `pfl` set on a source `pegel` shows
+  its level and median WITHOUT it reaching the master (`hoeren {deck}` adds six bands, peak and overlap where the source is a
+  deck). You get no audio back, and the cue also goes to the human's headphones: say so before you set it. The order before
+  a channel is opened: (1) it is closed, (2) set its `pfl`, (3) read `cue` in `pegel`, and `master` again, (4) only then open
+  the fader as a ramp, (5) read `master` once more. For a Strudel stream `pegel.strom/<n>` is already the level before the
+  fader, but it does not tell you what the MASTER will do. So a channel is never opened "to see how it sounds", and a level
+  that is wrong on the cue is fixed before main hears it, not after. The master is the one thing the agent is responsible
+  for; every channel on the way to it is measured first. A new pattern still goes live from the next bar: bring every
+  pattern change in under a filter dip or a fader ramp, and measure `pegel` for 4 bars afterwards. (The stream alias
+  `erz/<n>/pfl` resolves to the PFL of the stream's project track; that it lands on `cue` was seen in one session.)
 - Before a new sample: onset-to-peak in ms (≤ ~20 ms for drums; a slow kick sounds like "no straight beat"), true peak,
   correlation. Kits differ in level: one drum kit sat about 10 dB below the loops of another at the same fader. Measure
   `pegel` on every kit change instead of keeping the faders.
+- **Read a graph or a preset before its channel goes to main:** four things in one file can spoil the beat while every level
+  meter reads fine.
+  - **A graph can carry its own DELAY, and it may or may not follow the clock.** A delay node with `takt > 0` is a note
+    length in beats and stays on the clock; only a node with a fixed `zeit` is tied to seconds, not to the tempo. `lead-fm`
+    has `takt: 0.5` (an eighth), so its delay sits on the grid. Only its `Delay mix` (knob 4) and `Hall mix` (knob 5) are
+    knobs, never the time. An echo that is not tempo-synced repeats every note off the grid: with four hits a bar that is
+    dozens of displaced events a minute, and the listener is handed a second, false grid ("it keeps tripping me out of the
+    beat"). Read the graph's own Delay and Hall mixes with `graphen {name}` (where your version of the answer has the field
+    `eingebaut`, it names these built-in effects itself), check whether the delay has `takt` or a fixed `zeit`, and set the
+    delay mix to 0 (`regler <kanal>/bk/<nr> 0`) only when it is on a fixed `zeit` (or the tempo changed away from the one it
+    was set for) and the smear is not wanted. Only the mix is a knob, so this is the only lever.
+  - **A preset's own LFO can fight the tempo, and a level meter never shows it.** `pad-atmosphere` carries a ring-modulator
+    LFO at 5.5 Hz; at 174 BPM a beat is 345 ms and 5.5 Hz is 182 ms, so the wash runs against the grid, and in one session it
+    was still audible after two wrong removals. Read a graph or preset for a rate given in Hz (a synced one is given in beats
+    or a note value): an unsynced LFO is a rhythmic element and is judged like a note, against the tempo and before the
+    channel is opened, not by a `pegel` reading afterwards.
+  - **A "cutting" stab preset is its own event.** The FM stab (`lead-fm` with the `FM Lead Bite` preset: high index, short
+    decay) drove the human to "that was completely stressful". A preset whose own text calls it cutting or aggressive is a
+    timbre decision, not a neutral voice: bring it in alone, at a level the human chooses, or not at all.
+  - **A stab needs the one.** The same element had no note on any beat (16th steps 2, 6, 8, 12), so the ear could not find
+    the bar in it. A stab that is a syncopated figure wants at least the downbeat; only a regular offbeat pulse (the stab of
+    `djk-craft`, `references/harmony.md` H10) carries its own anchor.
 - A new instrument sound: first `setze volume=-40`, then `fahre` it up. **Measure a bass at the instrument before you
   trust your ears:** a sub patch an octave down put the bass at 27 Hz, almost inaudible ("thin sauce").
 - **The master is the measure, not the channel.** Equal peaks are not a good mix: kick on top, bass just below, the rest
@@ -175,6 +240,10 @@ zero silenced the whole first beat. Write 16 values.
 ## How a change should sound
 
 - **Announce, then fade in.** "X comes in 4 bars", then bring it in over 8 to 16 bars. One idea per change.
+  Order for a stream channel that carried something before: close it first (`regler ... -200`), then write the pattern, then
+  open it as a ramp to the target. Its fader may still stand where the last element left it: a "slow fade-in" to -20 from a
+  fader at -2 is a fade OUT, and the part arrives too loud. After every ramp read the fader value back (`lage`) and check that
+  it moved the way you meant; one session saw a master get quieter instead of louder.
 - **A human needs about 20 seconds to swing into a new state; you switch at once** (at 122 BPM roughly ten bars). One
   change per phrase, leave it alone for eight to ten bars, never judge or stack on a change inside its first bars. While
   the new state arrives the old one still dominates: fade the old out and let its tail ring, start the new one quiet,
@@ -190,7 +259,28 @@ zero silenced the whole first beat. Write 16 values.
   nothing else. If the offender is not obvious, name the two candidates in one line, take the likelier one out and let
   their ear confirm. Make the fix smooth (`erz/<n>/eq/hoch` or `erz/<n>/filter` over about a bar, or a 1 to 2 bar fader
   ramp), never `silence` or a hard set: tearing a sound out is a second break, and `stille` is for "stop". A jarring
-  sound spoils everything built before it, so decide fast and be wrong cheaply.
+  sound spoils everything built before it, so decide fast and be wrong cheaply. **When the same complaint comes back after
+  a fix and the offender is still not certain, take EVERY candidate off at once and bring them back one at a time.**
+  Removing one suspect per round and waiting for a third "it is still there" costs the human minutes of the exact thing that
+  hurts; a layer lost for a few bars is cheap, another round of the irritant is not. Silence the candidates in one move, ask
+  nothing, then re-introduce one per phrase and let the human's ear name the guilty one.
+- **"It is still as much in the foreground as before" is a complaint about level and role, not about the sound.** A part
+  sits forward because of its level and its rhythmic job. Opening its filter or brightening it makes it MORE present, not
+  less: that is the wrong direction, and the ear reports it as "no change at all". Take it back with the fader, and for a real
+  replacement let another voice take the job over first (in one dub session the guitar already doubled the skank, so the
+  synth skank could step out without leaving a hole). Say which element you took and which other one you considered.
+- **A change to the MATERIAL is prepared, never dropped in, and announcing it is not enough.** After a set in which a new
+  melody replaced a running one, an instrument was exchanged under a playing part, a reverb return was created (the core
+  reloaded: one click) and several levels moved, all inside a few minutes, the human said: "you just changed things that had
+  a massive effect and came completely unprepared; that throws me out of the flow". A new line, a new instrument under a
+  running part, a break that empties the mix and a routing change that reloads the core are each a massive event, however
+  calmly announced. For this studio:
+  1. **Never replace a running part.** The new version enters as an EXTRA voice; the old one keeps playing, unchanged, until
+     the human asks for it to go. A melody the human has been listening to is not a draft to overwrite.
+  2. **One such event every few minutes at most**, with nothing else moved in the meantime, not a fader and not a send.
+  3. **Prepare it over 8 to 16 bars** with the old part still audible under the new one, so the ear has somewhere to stand.
+  4. **A project change that reloads the core** (a new return, an insert, a routing change) is not a transition tool: it is a
+     click in the middle of the music. If a sound genuinely needs one, ask first and name the click.
 - **Take a position about the music instead of prefacing "I cannot hear".** Say what you think and why, and let their ear
   overrule you. What stays: never claim a sound is good or sounds like something; you know the measurement, the craft and
   your intention.
@@ -198,6 +288,15 @@ zero silenced the whole first beat. Write 16 values.
   `pegel`. 16 bars felt like "nothing happens here", several pattern jumps at once "too much". But as a rigid rule over a
   long time it "drove me crazy, little variety". What carried was a form in **arcs**: plan a minute ahead, plan the next
   one while it plays. `analyse_live` `stillstand` is the check behind "nothing stands still": `still: true` (with a sentence) means 8 bars without a pattern, sound or mixer change on the DJ streams and mixer, so make the next change now.
+- **"Boring" or "I am falling asleep" is a form problem, not a sound problem.** (A piece that is too quiet and thin is the
+  other complaint, and that one is level and content: raise the running channels, add the missing voice.) Do not answer
+  boredom with another instrument, and do not wait for the musically perfect moment. Two moves, in this order: **(1)** write
+  the variation into the patterns that already run: give each part a 4- or 8-bar form (`cat(...)` or `<...>` with a fill in
+  bar 4 and a second version in bar 8), because a 4-bar loop with no form is what the human is bored of; **(2)** put the state
+  changes into a self-running `spur` arc, one part in or out and one ride per 8 bars, anchored at the **next bar** so the
+  first change lands within a bar or two. At a slow tempo a bar count is a long time in the room: use 8-bar blocks, not 32
+  (`djk-craft`, `references/motion.md` M14, M15). Check the reply's `anker_takt` before you trust the call, and chain the next
+  arc before this one ends (`references/studio-gotchas.md`), or the piece stands still the moment it is done.
 - **Every phase changes at least one AUDIBLE element** (a layer in or out, rhythm, pitch, tempo). Filter breathing and
   variants alone are not enough: a scene of twelve minutes of only that was "a bit boring" after four.
 - **"Always the same loop" means CHANGE it, never stop.** "You just stop. That's another way to pull someone out of the
@@ -205,6 +304,13 @@ zero silenced the whole first beat. Write 16 values.
 - **An arc that carried:** drop (16 bars) → release (16, tempo −6, the acid as a pad, pumping) → groove (16) → build-up
   (a roll from 4ths to 32nds) → break (one element alone with resonance, a growing sub kick) → **one beat of silence** →
   drop. Reaction: "wtf how good".
+- **"Annoying", "getting on my nerves", "tiring" is density, not level and not colour.** Sixteen hats per bar without a hole,
+  plus a shaker, a metal hat, a conga and open hats on top, was called annoying after twenty minutes. Do not think it over: two
+  moves in one breath. (1) A hole in the densest layer: `hh*16` becomes `[hh hh hh ~]*4`, 12 hits instead of 16. (2) The
+  thinnest layer down: the metal hat -5 dB, the shaker from six hits to four on steps that no accent of another layer takes.
+  Then measure once and say one sentence. Do not add a voice and do not filter (`djk-craft`, `references/rhythm.md` R16).
+  `schritte` (wave 26) reports `ohne_loch` (a voice that strikes all 16 steps) and `oben_dicht` (the voices that are not low
+  strike more than 28 times per bar together, or four of them share one step), each with its numbers.
 - **After "stressful" do not escalate.** Four changes in ten minutes are stress themselves. What worked: tempo down,
   eighths instead of sixteenths, one layer less.
 - **Melody over bass:** sparse (one note per bar, offbeat), built up note by note over bars. A fast arpeggio of the same
@@ -259,13 +365,59 @@ the drop brings the drums back with `.rein(2)` on the new element while the ride
 layer needs `bis_takt`: layers on one stream stack. Often the strongest moment is the thinnest one: a few bars of a held
 chord alone. A new voice (a Baukasten graph on stream 5) changes a piece more than any pattern edit; bring it in early.
 
+**A chain of arcs that carried 24 minutes** (minimal techno at 126 to 130 BPM, five arcs of 128 bars, seven to eight voices,
+almost no handwork). Each arc is one `bogen` with `takte: 128`: the layers enter with `rein` (8 to 16 bars for a part, 2 to 4
+for an accent) and replace what the last arc left (the end bar of the old layer is its `bis_takt`). In the middle sits one
+`bruch` of eight bars with the drums only (`behalte` names the drum stream), and the drop brings the bass back with a new figure
+and a louder percussion layer, each with `rein: 2`. A later arc used a shorter break, four bars of bass alone. Between two arcs:
+`warte {bis: "spur_ende", name, vorher_takte: 4}`, read `lage.uhr.naechste_phrase_takt` fresh, then the next `bogen` anchored
+there; when the read is more than a few seconds old take the phrase after it, because an `anker_takt` from a stale read
+came back `anker_vorbei` twice. One call ran about four minutes by itself. The first break and drop of the chain was the
+moment the human called good, and the break of eight bars of drums only was the strongest one: the drop needs something
+that was taken away.
+
+## Voices that stay the same too long: the counter
+
+A voice that plays the same material for a long time wears out, and how fast depends on its role: a lead tires the ear far
+sooner than a kick. The tool `gewissen` (wave 26) keeps one counter per stream and answers `stand` (sorted by `gewissen`,
+highest first), `schwellen` and `zeile`, one sentence that names the voice to work on next. `gewissen` is the number of bars
+its material has not changed, times the weight of its role, times 1.5 for a stream that has not rested since the piece
+began, times `faktor`. `urteil`: `frisch` below 24, `faellig` from 24, `ruhen` from 48, `ueberfaellig` from 72.
+
+| Role | Weight | Due after | Examples |
+|---|---|---|---|
+| `geruest` | 0.4 | 60 bars | kick, the beat frame |
+| `textur` | 0.6 | 40 bars | shaker, pad, drone |
+| `perkussion` | 0.8 | 30 bars | conga, rim, hats on a stream of their own |
+| `bass` | 1.0 | 24 bars | bass line |
+| `figur` | 1.5 | 16 bars | ostinato |
+| `lead` | 3.0 | 8 bars | melody, hook |
+
+- **What counts as a change:** other content of the pattern, another instrument graph, another sound patch. A fader ride, a
+  send, an EQ move and a scene save do not count, and neither does writing the same pattern again: a part cannot wash itself
+  clean by rewriting its own text. A stream that falls silent leaves the count and starts again at 0 when it returns.
+- **Lowering is not resting.** A part at -20 dB still counts. What "its turn" means depends on the role: a lead or a texture
+  rests, so take it out completely for a block and bring it back; a kick or a bass is not taken out, change its filter,
+  its figure or its role instead.
+- **The role is a guess** from what sits on the stream (`rolle_quelle: "vermutet"`); set it with `gewissen {aktion: "rolle",
+  strom, rolle}`. **The weights are starting values:** at a fast tempo many bars pass in minutes (one session had a texture
+  "due to rest" after 89 bars), so scale all weights with `gewissen {aktion: "faktor", wert}` (0.25 to 4).
+- **Three words of the human move it.** Praise for what plays: `gewissen {aktion: "gelobt"}` sets every counter to 0, what they
+  hear and like may stand. "Too much" about one part: `gewissen {aktion: "zu_viel", strom}` puts that stream at 72 at once.
+  "Leave it" about one part: his word beats the number; the tool has no hold for it, so skip that voice yourself and work on
+  the next one on the list.
+- **You are not asked to look.** The answer of a stream write carries one hint when another stream is `ueberfaellig`, and
+  `ueberblick` and `analyse_live` carry `gewissen: {hoechster, faellige}` once a stream is due. Work the highest first, one
+  voice at a time, and let it come before a new colour: the answer to an overdue voice is to take something away. The
+  counter lives in the page server and starts again at a restart (`quelle: "seit_start"`).
+
 ## Scenes as a habit
 
 `szene sichern {name}` stores the whole live state (patterns with their phase offset, mixer, graphs, Surge sounds, FX, your
 loops); `szene laden {name, takte}` brings it back on the next bar (`takte` 0..16 ramps the continuous mixer values) and
 saves `_vor_laden` first, so `szene laden _vor_laden` is the undo. Save one when an arrangement has carried (a drop, a groove
 the human liked) and name it for what it is (`techno-134`, `deep-prog16`). Not after every small fader move: a scene is a
-place to come back to, not a log. A taken name answers `szene_vorhanden`; `ersetzen` overwrites on purpose. Before you
+place to come back to, not a log. When the human praised what plays, save the scene and call `gewissen {aktion: "gelobt"}`. A taken name answers `szene_vorhanden`; `ersetzen` overwrites on purpose. Before you
 write a long cycle on several streams or load a scene over a running one, read "A long cycle does not start at your
 write" in `references/studio-gotchas.md`.
 
@@ -279,7 +431,13 @@ write" in `references/studio-gotchas.md`.
   `erz/<n>/...` (`fader`, `eq/*`, `filter`, `send/1|2` (hall and delay of the module, only after `proj_aendern strom_send` created the returns), `bk/1..64` for the graph's knobs). `pegel` has no `erz/<n>`: it shows
   `strom/<n>` (the graph's own output before the fader) and `spur/<k>`, `grp/<k>` after it.
 - The `graph` tool text names `erz/9` and `erz/10`, but its input list stops at `erz/7`: a client that checks the list refuses
-  the two. Count `erz/5`, `erz/6`, `erz/7` as the free instrument voices.
+  the two, while the call itself goes through where the client does not check (status 3). There are five free instrument
+  voices, `erz/5`, `erz/6`, `erz/7`, `erz/9` and `erz/10`: read `studio` for an unused one before you overwrite a stream that
+  already carries a voice. Moving a new part onto a busy stream because it is the one you were last editing reads to the
+  human as "you ran out of channels".
+- **A stream you just wrote is measured at once.** `pegel` must name the stream (`strom/<n>`, `spur/<k>`). A stream that is
+  missing from `pegel` is not quiet, it cannot sound, and the chain is the suspect, not the fader: a graph on its channel
+  (an instrument one, not an effect), a pitched pattern (`note(...)`, not `s(...)`), an open container strip.
 
 ## Keep the channels honest
 
@@ -365,8 +523,8 @@ Baukasten graphs; a Surge track needs the production hosts (`instrumente {produk
 ## Surprises worth knowing
 
 `references/studio-gotchas.md` lists tool behaviour that does not do what it looks like (effects on one stream, chord
-patches, arcs, measuring). Read it before you reach for FX, a chord patch or a mix verdict. When a call surprises you,
-add a line there: what you tried, what came back, what to do instead.
+patches, arcs, graph channels, measuring, what the studio holds). Read it before you reach for FX, a chord patch or a mix
+verdict. When a call surprises you, write a line in `references/own-notes.md`: what you tried, what came back, what to do instead.
 
 ## Without the MCP server
 

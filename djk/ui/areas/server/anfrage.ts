@@ -18,14 +18,19 @@ import { oszi } from '../../ear.ts';
 import { ereignisseVon } from '../live/strudel_ereignisse.ts';
 import { leseLebt, leseMusterStand, setzeAutonom } from '../../../generator/src/pattern_state.mjs';
 import { pultContainerPfad } from '../../../contract/pult.ts';
+import { stromVonKanal } from '../../../contract/streams.ts';
 import { geraetePanel } from '../../devices_parameter.ts';
 import { listeGraphen, findeGraph, ladePanel } from '../../graphs.ts';
+import { kanalBelegung } from '../../graph_belegt.ts';
+import { eingebautVonDatei } from '../../graphs_eingebaut.ts';
 import { studioPult, studioModul, studioBlock, liesGraphDatei, istStudioFehler } from '../../graph_studio.ts';   // wave 4: GET /graph/studio
 import { liesModulation, schreibeModulation } from '../../modulation.ts';
 import { liesKatalog } from '../../modulation_catalog.ts';
 import { leseBestand, istOffenesDeck } from '../../server_kopf.ts';
 import { strudelGruppe } from '../live/strudel_group.ts';
+import { schritteAntwort } from '../live/schritte_route.ts';
 import { Oberflaeche } from '../../server.ts';
+import { liegenGeblieben, rampenPfade, spurPfade } from '../spur/liegen.ts';
 
 // Host guard (DNS rebinding), then the key: a valid bearer token makes the request an agent request whatever x-djk-quelle says.
 // The Surge host groups sit on stream channels erz/2 (bass) and erz/3 (melodie); the standstill book is keyed by channel.
@@ -129,11 +134,13 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
     { methode: 'POST', pfad: '/abbruch', schutz: F, handler: async (_q, a) => {   // Plan Hand T8: Cypher bricht die eigenen Teile ab
       if (this.quelle() !== 'cypher') return this.json(a, 403, { fehler: 'nur_cypher', text: 'the human stops Cypher with Stop Cypher' });
       const felder = { id: Number(++this.id), quelle: 'cypher', plan: 'cypher', teile: '*' };
+      const liegen = liegenGeblieben.call(this, [...rampenPfade(this.fahrtEnde, this.kern.uhr?.beat ?? 0),   // W25 F2: what the stop leaves where
+        ...[...this.spuren.values()].filter((l) => l.quelle === 'cypher').flatMap(spurPfade)]);
       this.kern.sende('/k/abbruch', felder);
       this.gesendet++;
       this.fahrtEnde.clear();
       await this.cypherSpurenAbbrechen();   // Studio S6: „alle meine Rampen“
-      return this.json(a, 200, { ok: true, felder });
+      return this.json(a, 200, { ok: true, felder, ...(liegen.length ? { liegen_geblieben: liegen } : {}) });
     } },
     { methode: 'GET', pfad: '/pegel', schutz: O, handler: (_q, a, url) => {   // Schnappschuss der letzten N Sekunden je Kanal
       const roh = url.searchParams.get('sek');
@@ -150,7 +157,7 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
     } },
     { methode: 'POST', pfad: '/bogen', schutz: F, handler: async (q, a) => await this.bogenStart(await this.koerper(q), a) },   // strand 11 task 7.5
     { methode: 'POST', pfad: '/spur/aendern', schutz: F, handler: async (q, a) => await this.spurAendern(await this.koerper(q), a) },   // 1.12 S7
-    { methode: 'POST', pfad: '/regler', schutz: F, handler: async (q, a) => await this.regler(await this.koerper(q), a) },   // Plan Hand
+    { methode: 'POST', pfad: '/regler', schutz: F, handler: async (q, a) => await this.regler(await this.koerper(q), a, kopfWert(q.headers['x-djk-werkzeug'])) },   // Plan Hand
     { methode: 'POST', pfad: '/taste', schutz: F, handler: async (q, a) => this.taste(await this.koerper(q), a) },   // Riegel 2026-09-30
     { methode: 'POST', pfad: '/laden', schutz: F, handler: async (q, a) => await this.laden(await this.koerper(q), a) },   // Riegel 2026-09-30
     { methode: 'POST', pfad: '/tempo', schutz: F, handler: async (q, a) => await this.tempo(await this.koerper(q), a) },   // Plan Tempo-Folge: Master-Tempo, Andreas' Hand
@@ -176,7 +183,7 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
     { methode: 'GET', pfad: '/ohr/takte', schutz: O, handler: (_q, a, url) => this.ohrTakteAus(url, a) },
     { methode: 'GET', pfad: '/fx', schutz: O, handler: (_q, a) => this.json(a, 200, this.stand.fx) },   // [FX1, FX2] oder null je Einheit
     { methode: 'GET', pfad: '/fx/zuweisung', schutz: O, handler: (_q, a) => this.json(a, 200, this.stand.fxZuweisung) },
-    { methode: 'GET', pfad: '/graphen', schutz: O, handler: (_q, a) => this.json(a, 200, { ...listeGraphen(undefined, { ordner: this.opt.samplerOrdner }), geladen: this.stand.graphen_geladen, geladen_geprueft_vor_ms: this.graphenVomKernMs === null ? null : Date.now() - this.graphenVomKernMs }) },   // Baukasten S12/S16
+    { methode: 'GET', pfad: '/graphen', schutz: O, handler: (_q, a) => this.json(a, 200, { ...listeGraphen(undefined, { ordner: this.opt.samplerOrdner }), geladen: this.stand.graphen_geladen, belegt: kanalBelegung(this.proj.zugang.offen()?.projekt ?? null, this.stand.graphen_geladen, (n) => findeGraph(n)?.art ?? null), geladen_geprueft_vor_ms: this.graphenVomKernMs === null ? null : Date.now() - this.graphenVomKernMs }) },   // Baukasten S12/S16
     // wave 4 (D5): the studio as a graph, read only. ?ebene=pult | modul&container=A..D | block&platz=<slot id>
     { methode: 'GET', pfad: '/graph/studio', schutz: O, handler: (_q, a, url) => {
       const ebene = url.searchParams.get('ebene') ?? 'pult';
@@ -214,7 +221,7 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
       if (art !== 'bk') return this.json(a, 200, geraetePanel({ art }));
       const graph = url.searchParams.get('graph') ?? '';
       if (!findeGraph(graph)) return this.json(a, 404, { fehler: 'unbekannt' });
-      return this.json(a, 200, geraetePanel({ art: 'bk', graph }));
+      return this.json(a, 200, { ...geraetePanel({ art: 'bk', graph }), ...eingebautVonDatei(graph) });   // + eingebaut / leise_vorgaben when the graph has something to say
     } },
     { methode: 'POST', pfad: '/graph', schutz: F, handler: async (q, a) => this.graphLaden(await this.koerper(q), a) },
     { methode: 'GET', pfad: '/graph/plaetze', schutz: O, handler: (_q, a, url) => {   // Wave 4 lane A: every graph slot as one record, ?ebene=pult|modul
@@ -285,6 +292,11 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
       const r = await ereignisseVon(await this.koerper(q));
       return this.json(a, r.code, r.j);
     } },
+    { methode: 'GET', pfad: '/schritte', schutz: O, handler: (_q, a, url) => {   // wave 26 V1: the step map of the streams that play, nothing is written
+      const t = url.searchParams.get('takte');
+      return schritteAntwort.call(this, t === null ? {} : { takte: /^\d+$/.test(t) ? Number(t) : t }, a);
+    } },
+    { methode: 'POST', pfad: '/schritte', schutz: F, handler: async (q, a) => schritteAntwort.call(this, await this.koerper(q), a) },   // same map, with a candidate pattern that is not written
     { methode: 'POST', pfad: ['/strudel', '/strudel/autonom', '/strudel/gruppe'], schutz: F, handler: async (q, a, url) => {
       if (url.pathname === '/strudel/gruppe') return await strudelGruppe.call(this, await this.koerper(q), a);
       if (url.pathname === '/strudel/autonom') {
@@ -314,7 +326,7 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
       return this.json(a, 200, { ok: true, ansage: this.ansageZeile });
     } },
     { methode: 'GET', pfad: '/klang', schutz: O, handler: (_q, a) => this.json(a, 200, this.leseWirtMeldungen()) },   // Task 3: was die Wirte gerade melden (wirt-<gruppe>.json), null ohne Datei
-    { methode: 'POST', pfad: '/klang', schutz: F, handler: async (q, a) => { const d = await this.koerper(q); if (!this.aktionPasst(q, d, a)) return; await this.klang(d, a); if (a.statusCode === 200 && ['lade', 'setze', 'fahre', 'param'].includes(String(d.aktion))) { const kanal = KLANG_KANAL[String(d.gruppe)]; if (kanal) this.bewegung.vermerke(kanal, 'klang'); } } },   // the book keys the stream channel; `params` is a read
+    { methode: 'POST', pfad: '/klang', schutz: F, handler: async (q, a) => { const d = await this.koerper(q); if (!this.aktionPasst(q, d, a)) return; await this.klang(d, a); if (a.statusCode === 200 && ['lade', 'setze', 'fahre', 'param'].includes(String(d.aktion))) { const kanal = KLANG_KANAL[String(d.gruppe)]; if (kanal) { this.bewegung.vermerke(kanal, 'klang'); if (d.aktion === 'lade') this.gewissen.material(stromVonKanal(kanal)!, 'klang'); } } } },   // the book keys the stream channel; `params` is a read
     { methode: 'GET', pfad: '/welle', schutz: O, handler: async (_q, a, url) => await this.welleAus(url, a) },
     { methode: 'GET', pfad: '/fassung', schutz: O, handler: (_q, a, url) => this.fassungAus(url, a) },
   ];

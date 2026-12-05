@@ -8,6 +8,7 @@ import { belegeTestInstanz } from './support/instance.mjs';
 import { echterServer } from './support/echter_server.mjs';
 
 belegeTestInstanz();
+process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = '30000';   // the 2 s wall-clock check child loses on a starved core (CI 392: a 400 time limit); the cap only bounds a hang
 const T = { timeout: 300_000 };
 const CYPHER = { 'x-djk-quelle': 'cypher' };
 const BPM = 240;   // 4 beats per second: a landing bar is one second away at most
@@ -171,7 +172,8 @@ test('a single POST /strudel sent while the group waits lands after the group wr
   fs.mkdirSync(s.ordner(2), { recursive: true });
   fs.writeFileSync(`${s.ordner(2)}/strom1.js`, 'note("c1")\n');
   const gruppeAntwort = s.post('/strudel/gruppe', { muster: [MUSTER(2, 'note("gruppe")')] });   // no stand-in: stream 2 never answers
-  for (let i = 0; i < 400 && !liesJson(`${s.ordner(2)}/strom1.von.json`)?.gruppe; i++) await schlafe(10);
+  // wait for the CONDITION (the group wrote its pair); the cap only bounds a real hang: the check child of the group needs more than the old 4 s on a starved runner
+  for (let i = 0; i < 6000 && !liesJson(`${s.ordner(2)}/strom1.von.json`)?.gruppe; i++) await schlafe(10);
   assert.equal(fs.readFileSync(`${s.ordner(2)}/strom1.js`, 'utf8'), 'note("gruppe")\n');
   const einzel = await s.post('/strudel', { strom: 2, text: 'note("einzeln")' });
   assert.equal(einzel.code, 200, JSON.stringify(einzel.j));

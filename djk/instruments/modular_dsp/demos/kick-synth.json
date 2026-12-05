@@ -34,6 +34,7 @@
     {"id": "pegel", "art": "mul"},
     {"id": "pol", "art": "wahl", "n": 2, "e1": 1, "e2": -1, "blende": 5},
     {"id": "aus_pol", "art": "mul"},
+    {"id": "pegel_aus_x", "art": "mul", "b": 0.42747},
     {"id": "aus", "art": "ausgang"}
   ],
   "kanten": [
@@ -75,6 +76,7 @@
     {"von": "k_pol.aus", "nach": "pol.wahl"},
     {"von": "pegel.aus", "nach": "aus_pol.a"},
     {"von": "pol.aus", "nach": "aus_pol.b"},
-    {"von": "aus_pol.aus", "nach": "aus.x"}
+    {"von": "aus_pol.aus", "nach": "pegel_aus_x.a"},
+    {"von": "pegel_aus_x.aus", "nach": "aus.x"}
   ]
 }

@@ -42,7 +42,7 @@ use std::collections::BTreeMap;
 /// product to be 0, and writes them into the step (`betrag`). A factor made by a step that comes later in the list is
 /// only usable when that step has no inputs (`regler`, `konst`): it is moved in front of the `chaos` (it reads the knob and
 /// nothing else, so its place does not matter); any other later factor leaves the `chaos` unguarded.
-pub fn vorbereiten(mut schritte: Vec<Schritt>) -> Vec<Schritt> {
+pub fn vorbereiten<const N: usize>(mut schritte: Vec<Schritt<N>>) -> Vec<Schritt<N>> {
     let ein: Vec<Vec<Quelle>> = schritte.iter().map(eingaenge).collect();
     let aus: Vec<Vec<usize>> = schritte.iter().map(ausgaenge).collect();
     let mut erzeuger: BTreeMap<usize, usize> = BTreeMap::new();
@@ -106,8 +106,8 @@ pub fn vorbereiten(mut schritte: Vec<Schritt>) -> Vec<Schritt> {
     for (&i, (_, holen)) in &plan {
         vor.insert(i, holen.clone());
     }
-    let mut teile: Vec<Option<Schritt>> = schritte.into_iter().map(Some).collect();
-    let mut neu: Vec<Schritt> = Vec::with_capacity(teile.len());
+    let mut teile: Vec<Option<Schritt<N>>> = schritte.into_iter().map(Some).collect();
+    let mut neu: Vec<Schritt<N>> = Vec::with_capacity(teile.len());
     for i in 0..teile.len() {
         if let Some(holen) = vor.get(&i) {
             for &p in holen {

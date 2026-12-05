@@ -112,9 +112,9 @@ test('every recipe graph (demos/recipes) opens with an automatic panel that pass
   });
 });
 
-test('rb338 table: defaults and display mapping come from rb_abbildung (volume default -12 dB, cutoff at 0.5 is 350 Hz)', () => {
+test('rb338 table: defaults and display mapping come from rb_abbildung (volume default -2.3 dB, cutoff at 0.5 is 350 Hz)', () => {
   const t = Object.fromEntries(parameterTabelle({ art: 'rb338' }).map((p) => [p.name, p]));
-  assert.ok(Math.abs(anzeigeWert(t.lautstaerke, t.lautstaerke.vorgabe) + 12) < 1e-6, 'volume default displays -12 dB');
+  assert.ok(Math.abs(anzeigeWert(t.lautstaerke, t.lautstaerke.vorgabe) + 2.3) < 1e-6, 'volume default displays -2.3 dB');
   assert.ok(Math.abs(anzeigeWert(t.cutoff, 0.5) - 350) <= 1, 'cutoff at 0.5 displays 350 Hz');
   assert.ok(Math.abs(anzeigeWert(t.cutoff, t.cutoff.vorgabe) - 800) < 1e-6);
   assert.ok(Math.abs(anzeigeWert(t.decay, t.decay.vorgabe) - 0.6) < 1e-9);

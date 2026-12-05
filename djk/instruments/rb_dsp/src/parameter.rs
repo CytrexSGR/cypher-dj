@@ -76,7 +76,7 @@ pub fn schief_pegel(min_db: f32, max_db: f32) -> f32 {
 /// Die sieben Parameter wie in Rb338Params::default().
 pub fn defs() -> [Def; 7] {
     [
-        Def { id: "lautstaerke", name: "Volume", vorgabe: db_zu_faktor(-12.0),
+        Def { id: "lautstaerke", name: "Volume", vorgabe: db_zu_faktor(-2.3),
               bereich: Bereich::Schief { min: db_zu_faktor(-48.0), max: db_zu_faktor(0.0), faktor: schief_pegel(-48.0, 0.0) },
               glaettung: Glaettung::Log(20.0) },
         Def { id: "wellenform", name: "Square", vorgabe: 0.0, bereich: Bereich::Schalter, glaettung: Glaettung::Keine },

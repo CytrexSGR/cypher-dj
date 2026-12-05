@@ -20,6 +20,8 @@ import pathlib
 import re
 import sys
 
+import ausbau as A
+
 NAME = "synth-hydra"
 TITEL = "Hydra"
 STIMMEN = 8
@@ -98,7 +100,9 @@ K = [(i + 1, *k) for i, k in enumerate(K_ROHE)]       # (nr, id, name, min, max,
 KK = {k[1]: k for k in K}
 assert len(K) == 64 and len(KK) == 64, len(K)
 
-OUT_GAIN = 1.5           # fixed gain of the voice sum (the fm block divides by the number of carriers)
+# fixed gain of the voice sum (the fm block divides by the number of carriers). Was 1.5; x 0.66137 by the loudness rule (lautheit.json):
+# the eight-note chord at velocity 127 at -3 dBFS.
+OUT_GAIN = 0.992
 SPLIT_HZ = 180           # below this the stereo stage is mono
 KEY_HZ = 1.0             # key follow adds knob x note Hz to the cutoff
 
@@ -209,6 +213,8 @@ def graph():
         # keytrack: high notes get a little less index, low notes a little more (fixed)
         {"quelle": "note.hz", "ziel": "fm.index", "tiefe": -0.3, "glatt": 5},
     ]
+    # mod wheel: vibrato on the cent port of vib (0 at rest, +-35 cents at 5.5 Hz at full wheel; spec 2026-12-04-mod-wheel-vibrato)
+    A.modrad({'knoten': knoten, 'kanten': kanten}, "vib.cent", "cent")
     return {"format": "baukasten/3", "name": NAME, "stimmen": STIMMEN, "regler_namen": {str(x[0]): x[2] for x in K}, "knoten": knoten, "kanten": kanten,
             "modulation": modulation}
 

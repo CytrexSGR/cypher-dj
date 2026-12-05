@@ -3,26 +3,34 @@
 // touches the audio graph or the realtime thread. The ring carries the master behind the master limiter, so the file is
 // what leaves the kern (with a voice on stimme_eingang it is the sum of music and voice).
 //
-// Differences to cypherdj-mitschnitt (which holds at most 600 s in memory): no length limit, the samples go to a WAV file
-// (float32 stereo 48 kHz) continuously through a writer thread, the header is brought up to date about once a second (a
-// killed recorder still leaves a readable file), and a ring overrun or a kern restart does not end the recording.
+// Differences to cypherdj-mitschnitt (which holds at most 600 s in memory): the samples go to a WAV file (float32 stereo
+// 48 kHz) continuously through a writer thread, the header is brought up to date about once a second (a killed recorder
+// still leaves a readable file), and a ring overrun or a kern restart does not end the recording.
+//  - segments (wave 28): a WAV file holds at most 4 GiB (186 min), so after --segment-minuten (default 60) the recorder closes
+//    the file and goes on in the next one. The cut is at a block boundary of the reader: no frame is lost or written twice,
+//    the segments joined are the recording. The files are <name>-01.wav, <name>-02.wav ...; the first one is renamed from
+//    the plain name when the first cut happens, so a recording that never reaches a cut keeps the plain name. Beside them
+//    <name>.segmente.json {rate, kanaele, segmente: [{datei, start_sample, samples}], gesamt_samples} is rewritten at every
+//    cut (the closed segments) and at the end (all of them, also for a recording of one file).
 //  - overrun (the reader fell behind more than the ring holds): a new reader starts at the current write position, the
 //    missing frames are filled with silence (same time axis, so the file keeps its length), noted as a gap.
 //  - jump (sample_minus_w changed: the kern restarted with a new time axis): a new reader starts, nothing is filled (the
 //    length of the pause is unknown in kern samples), noted as a jump with the wall clock time.
 //  - the ring stands still (no kern): the recorder waits and notes it; when the kern comes back it goes on.
-// Stop: SIGINT, SIGTERM, or the file given with --stopp appearing. --max-minuten is a safety limit (default 180, at most
-// 185: a WAV header holds 4 GiB). While it runs, the ring stays mapped: djk-start then refuses to start the same instance
-// (fuser sees the mapping), so stop the recording before a deliberate djk-stop / djk-start.
+// Stop: SIGINT, SIGTERM, the file given with --stopp appearing, or less than --min-frei-mb (default 2048 = 2 GiB) free on
+// the disk of the file (end reason platte_voll; there is no length limit in minutes any more). While it runs, the ring
+// stays mapped: djk-start then refuses to start the same instance (fuser sees the mapping), so stop the recording before a
+// deliberate djk-stop / djk-start.
 //
-// Call: cypherdj-setmitschnitt --aus <file.wav> [--ring path] [--stopp file] [--max-minuten N]
-// Beside the WAV: <file.wav>.json with start time (wall clock), s0 (kern sample of the first frame), frames, gaps, jumps,
-// end reason. Every 10 s one line on stderr with the peak of the last 10 s in dBFS.
+// Call: cypherdj-setmitschnitt --aus <file.wav> [--ring path] [--stopp file] [--segment-minuten N] [--min-frei-mb N]
+// Beside the WAV: <file.wav>.json with start time (wall clock), s0 (kern sample of the first frame), frames (all segments),
+// gaps, jumps, end reason, the segment files. Every 10 s one line on stderr with the peak of the last 10 s in dBFS.
 // Return: 0 written, 2 call, 3 ring missing or invalid, 5 writing failed.
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -33,6 +41,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -71,6 +80,7 @@ std::string iso(int64_t ns) {
 class WavDatei {
  public:
   bool oeffne(const std::string& pfad) {
+    bytes_ = 0;
     fd_ = ::open(pfad.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     if (fd_ < 0) return false;
     return kopf();
@@ -116,7 +126,9 @@ class WavDatei {
   }
   bool schliessen() {
     const bool ok = kopf() && ::fsync(fd_) == 0;
-    return ::close(fd_) == 0 && ok;
+    const bool zu = ::close(fd_) == 0;
+    fd_ = -1;
+    return zu && ok;
   }
   uint64_t frames() const { return bytes_ / 8; }
 
@@ -124,6 +136,13 @@ class WavDatei {
   static constexpr size_t KOPF = 58;
   int fd_ = -1;
   uint64_t bytes_ = 0;
+};
+
+// One closed segment of the recording (the writer thread fills the list, main reads it after the join).
+struct Segment {
+  std::string datei;        // file name without the folder
+  int64_t start_sample = 0;
+  int64_t samples = 0;
 };
 
 struct Ereignis {
@@ -151,20 +170,24 @@ const cdj_ring_kopf* ring_oeffnen(const std::string& pfad) {
 int main(int argc, char** argv) {
   if (!cdj::instanz_gueltig("cypherdj-setmitschnitt")) return 2;
   std::string aus, ring_pfad, stopp;
-  double max_min = 180.0;   // a WAV header holds at most 4 GiB = 186 min of float stereo
+  double segment_min = 60.0;     // a WAV header holds at most 4 GiB = 186 min of float stereo: a segment stays below 180 min
+  double min_frei_mb = 2048.0;   // stop with the reason platte_voll below this much free space
   bool falsch = false;
   for (int i = 1; i < argc; ++i) {
     const bool wert = i + 1 < argc;
     if (!std::strcmp(argv[i], "--aus") && wert) aus = argv[++i];
     else if (!std::strcmp(argv[i], "--ring") && wert) ring_pfad = argv[++i];
     else if (!std::strcmp(argv[i], "--stopp") && wert) stopp = argv[++i];
-    else if (!std::strcmp(argv[i], "--max-minuten") && wert) {
-      if (!cdj::lies_zahl(argv[++i], max_min) || !(max_min > 0.0 && max_min <= 185.0))
-        return cdj::wert_falsch("cypherdj-setmitschnitt", "--max-minuten", argv[i], "number in (0, 185] (WAV limit 4 GiB)");
+    else if (!std::strcmp(argv[i], "--segment-minuten") && wert) {
+      if (!cdj::lies_zahl(argv[++i], segment_min) || !(segment_min > 0.0 && segment_min <= 180.0))
+        return cdj::wert_falsch("cypherdj-setmitschnitt", "--segment-minuten", argv[i], "number in (0, 180] (WAV limit 4 GiB)");
+    } else if (!std::strcmp(argv[i], "--min-frei-mb") && wert) {
+      if (!cdj::lies_zahl(argv[++i], min_frei_mb) || !(min_frei_mb >= 0.0))
+        return cdj::wert_falsch("cypherdj-setmitschnitt", "--min-frei-mb", argv[i], "number >= 0");
     } else falsch = true;
   }
   if (falsch || aus.empty()) {
-    std::fprintf(stderr, "usage: cypherdj-setmitschnitt --aus <file.wav> [--ring path] [--stopp file] [--max-minuten N]\n");
+    std::fprintf(stderr, "usage: cypherdj-setmitschnitt --aus <file.wav> [--ring path] [--stopp file] [--segment-minuten N] [--min-frei-mb N]\n");
     return 2;
   }
   if (ring_pfad.empty()) {
@@ -187,16 +210,63 @@ int main(int argc, char** argv) {
   sigaction(SIGINT, &sa, nullptr);
   sigaction(SIGTERM, &sa, nullptr);
 
-  // writer thread: takes whole blocks from the queue, writes them, patches the header about once a second
+  // writer thread: takes whole blocks from the queue, writes them, patches the header about once a second; a cut marker
+  // in the queue closes the file and opens the next segment (the marker sits between two blocks, so no frame moves).
+  struct Posten {
+    std::vector<float> b;
+    bool schnitt = false;
+  };
+  const std::string basis = aus.size() > 4 && aus.compare(aus.size() - 4, 4, ".wav") == 0 ? aus.substr(0, aus.size() - 4) : aus;
+  const std::string ordner_name = aus.find('/') == std::string::npos ? std::string() : aus.substr(0, aus.rfind('/') + 1);
+  auto dateiname = [&](const std::string& pfad) { return pfad.substr(ordner_name.size()); };
+  std::vector<Segment> segmente;
+  int64_t seg_start = 0;       // first frame of the open segment
+  std::string seg_pfad = aus;  // the open segment
+  int seg_nr = 1;
+  auto segmente_schreiben = [&] {
+    int64_t gesamt_samples = 0;
+    for (const Segment& g : segmente) gesamt_samples += g.samples;
+    const std::string pfad = basis + ".segmente.json";
+    if (FILE* f = std::fopen((pfad + ".teil").c_str(), "w")) {
+      std::fprintf(f, "{\"rate\":48000,\"kanaele\":2,\"segmente\":[");
+      for (size_t i = 0; i < segmente.size(); ++i)
+        std::fprintf(f, "%s{\"datei\":%s,\"start_sample\":%lld,\"samples\":%lld}", i ? "," : "",
+                     cdj::json_text(segmente[i].datei).c_str(), static_cast<long long>(segmente[i].start_sample),
+                     static_cast<long long>(segmente[i].samples));
+      std::fprintf(f, "],\"gesamt_samples\":%lld}\n", static_cast<long long>(gesamt_samples));
+      std::fclose(f);
+      std::rename((pfad + ".teil").c_str(), pfad.c_str());
+    }
+  };
   std::mutex m;
   std::condition_variable cv;
-  std::deque<std::vector<float>> schlange;
+  std::deque<Posten> schlange;
   bool fertig = false;
   std::atomic<bool> schreibfehler{false};
+  // close the open segment and put it on the list; with `weiter` the next one is opened
+  auto schnitt_ausfuehren = [&](bool weiter) {
+    if (!wav.schliessen()) schreibfehler = true;
+    const int64_t n = static_cast<int64_t>(wav.frames());
+    if (seg_nr == 1 && weiter) {   // the first cut: the plain name becomes -01
+      char nr[32];
+      std::snprintf(nr, sizeof nr, "-%02d.wav", 1);
+      const std::string neu_pfad = basis + nr;
+      if (std::rename(seg_pfad.c_str(), neu_pfad.c_str()) == 0) seg_pfad = neu_pfad;
+      else schreibfehler = true;
+    }
+    segmente.push_back({dateiname(seg_pfad), seg_start, n});
+    seg_start += n;
+    segmente_schreiben();
+    if (!weiter) return;
+    char nr[32];
+    std::snprintf(nr, sizeof nr, "-%02d.wav", ++seg_nr);
+    seg_pfad = basis + nr;
+    if (!wav.oeffne(seg_pfad)) schreibfehler = true;
+  };
   std::thread schreiber([&] {
     auto letzter_kopf = std::chrono::steady_clock::now();
     for (;;) {
-      std::vector<float> b;
+      Posten p;
       {
         std::unique_lock<std::mutex> g(m);
         cv.wait_for(g, std::chrono::milliseconds(200), [&] { return fertig || !schlange.empty(); });
@@ -204,10 +274,15 @@ int main(int argc, char** argv) {
           if (fertig) break;
           continue;
         }
-        b = std::move(schlange.front());
+        p = std::move(schlange.front());
         schlange.pop_front();
       }
-      if (!schreibfehler && !wav.schreibe(b.data(), b.size() / 2)) schreibfehler = true;
+      if (p.schnitt) {
+        schnitt_ausfuehren(true);
+        letzter_kopf = std::chrono::steady_clock::now();
+        continue;
+      }
+      if (!schreibfehler && !wav.schreibe(p.b.data(), p.b.size() / 2)) schreibfehler = true;
       if (std::chrono::steady_clock::now() - letzter_kopf > std::chrono::seconds(1)) {
         wav.kopf();
         letzter_kopf = std::chrono::steady_clock::now();
@@ -218,7 +293,14 @@ int main(int argc, char** argv) {
     if (b.empty()) return;
     {
       std::lock_guard<std::mutex> g(m);
-      schlange.push_back(std::move(b));
+      schlange.push_back({std::move(b), false});
+    }
+    cv.notify_one();
+  };
+  auto schnitt_abgeben = [&] {
+    {
+      std::lock_guard<std::mutex> g(m);
+      schlange.push_back({{}, true});
     }
     cv.notify_one();
   };
@@ -228,7 +310,10 @@ int main(int argc, char** argv) {
   int64_t s0 = -1;           // kern sample of frame 0 of the file
   int64_t erwartet = -1;     // kern sample of the next frame (same time axis)
   int64_t gesamt = 0;        // frames handed to the writer
-  const int64_t max_frames = static_cast<int64_t>(max_min * 60.0 * 48000.0);
+  const int64_t segment_frames = std::max<int64_t>(1, static_cast<int64_t>(segment_min * 60.0 * 48000.0));
+  int64_t seg_gesamt_start = 0;   // value of `gesamt` at the last cut
+  int64_t letzte_platzprobe = 0;
+  const std::string ordner_pfad = ordner_name.empty() ? std::string(".") : ordner_name;
   std::string ende = "signal";
   float spitze = 0.0f;
   int64_t letzte_meldung = start_ns;
@@ -240,7 +325,22 @@ int main(int argc, char** argv) {
   bool neu = true;   // the next lies() is the first of a reader: it only fixes the start
   while (!g_halt) {
     if (!stopp.empty() && access(stopp.c_str(), F_OK) == 0) { ende = "stoppdatei"; break; }
-    if (gesamt >= max_frames) { ende = "max_minuten"; break; }
+    const int64_t jetzt0 = wanduhr_ns();
+    if (letzte_platzprobe == 0 || jetzt0 - letzte_platzprobe >= 1000000000LL) {   // free space, once a second
+      letzte_platzprobe = jetzt0;
+      struct statvfs sv;
+      if (statvfs(ordner_pfad.c_str(), &sv) == 0 &&
+          static_cast<double>(sv.f_bavail) * static_cast<double>(sv.f_frsize) < min_frei_mb * 1048576.0) {
+        std::fprintf(stderr, "setmitschnitt: less than %.0f MiB free on the disk of %s, stopping\n", min_frei_mb, aus.c_str());
+        ende = "platte_voll";
+        break;
+      }
+    }
+    if (gesamt - seg_gesamt_start >= segment_frames) {   // block boundary: everything handed so far belongs to the open segment
+      schnitt_abgeben();
+      seg_gesamt_start = gesamt;
+      std::fprintf(stderr, "setmitschnitt: segment cut at %.1f s\n", gesamt / 48000.0);
+    }
     mt.l.clear();
     mt.r.clear();
     mt.fehler.clear();
@@ -319,15 +419,26 @@ int main(int argc, char** argv) {
   }
   cv.notify_one();
   schreiber.join();
-  const bool ok = wav.schliessen() && !schreibfehler;
+  if (seg_nr > 1 && wav.frames() == 0) {   // stopped right after a cut: the empty last file is not a segment
+    if (!wav.schliessen()) schreibfehler = true;
+    ::unlink(seg_pfad.c_str());
+    segmente_schreiben();
+  } else {
+    schnitt_ausfuehren(false);
+  }
+  const bool ok = !schreibfehler;
+  const int64_t frames_gesamt = segmente.empty() ? 0 : segmente.back().start_sample + segmente.back().samples;
 
   const std::string jpfad = aus + ".json";
   if (FILE* f = std::fopen((jpfad + ".teil").c_str(), "w")) {
     std::fprintf(f, "{\"datei\":%s,\"start\":%s,\"start_unix_ns\":%lld,\"s0\":%lld,\"rate\":48000,\"frames\":%llu,"
-                    "\"sekunden\":%.3f,\"ende\":%s,\"ok\":%s,\"ereignisse\":[",
+                    "\"sekunden\":%.3f,\"ende\":%s,\"ok\":%s,\"segmente\":[",
                  cdj::json_text(aus).c_str(), cdj::json_text(iso(start_ns)).c_str(), static_cast<long long>(start_ns),
-                 static_cast<long long>(s0), static_cast<unsigned long long>(wav.frames()), wav.frames() / 48000.0,
+                 static_cast<long long>(s0), static_cast<unsigned long long>(frames_gesamt), frames_gesamt / 48000.0,
                  cdj::json_text(ende).c_str(), ok ? "true" : "false");
+    for (size_t i = 0; i < segmente.size(); ++i)
+      std::fprintf(f, "%s%s", i ? "," : "", cdj::json_text(segmente[i].datei).c_str());
+    std::fprintf(f, "],\"ereignisse\":[");
     for (size_t i = 0; i < ereignisse.size(); ++i)
       std::fprintf(f, "%s{\"art\":%s,\"bei_s\":%.3f,\"frames\":%lld,\"zeit\":%s}", i ? "," : "",
                    cdj::json_text(ereignisse[i].art).c_str(), ereignisse[i].bei_frame / 48000.0,
@@ -337,7 +448,7 @@ int main(int argc, char** argv) {
     std::rename((jpfad + ".teil").c_str(), jpfad.c_str());
   }
   std::printf("{\"datei\":%s,\"sekunden\":%.3f,\"ereignisse\":%zu,\"ende\":%s}\n", cdj::json_text(aus).c_str(),
-              wav.frames() / 48000.0, ereignisse.size(), cdj::json_text(ende).c_str());
+              frames_gesamt / 48000.0, ereignisse.size(), cdj::json_text(ende).c_str());
   if (!ok) {
     std::fprintf(stderr, "%s: writing failed\n", aus.c_str());
     return 5;

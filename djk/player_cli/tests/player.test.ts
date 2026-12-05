@@ -35,6 +35,9 @@ async function warteBis(bedingung: () => boolean, was: string, kappeMs = 60000):
   }
 }
 
+// what the leitstand sends to the core when the connection to it is (re)established (conductor/src/intake.ts verbunden())
+const NACH_VERBINDUNG = new Set(['/k/ki/spur', '/k/ki/stufe', '/k/led', '/k/vorschlag_kanal']);
+
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.resolve(HIER, '..', 'player.ts');
 const DJK = path.resolve(HIER, '..', '..');
@@ -251,7 +254,12 @@ test('Negativ-Kontrolle: zustand (RPC lage) sendet 0 Nachrichten an den Kern; Po
     // /k/hallo ist der Verbindungs-Handshake des Leitstands (§4.1: 100 ms ohne /uhr → hallo, dann alle 50 ms bis willkommen),
     // keine Folge von zustand; auf einem belasteten Rechner feuert er sporadisch (gemessen 4-5 Stück). Gezählt werden
     // darum die Befehle ohne ihn; die Positiv-Kontrolle unten zählt weiter ungefiltert (/k/teil).
-    const befehle = gezaehlt.slice(vorZustand).filter((a) => a !== '/k/hallo');
+    // The same goes for the state the leitstand pushes again after it LOST the core and found it again (Annahme.verbunden: /k/ki/spur, /k/ki/stufe, /k/led,
+    // /k/vorschlag_kanal): on a loaded host the mock core's /uhr stalls for 100 ms, the watcher leaves "verbunden" and the push follows the next /k/willkommen,
+    // anywhere in the counting window. The leitstand journals every such loss as kern_weg, written before the push it causes, so the journal says whether the
+    // push belongs to a reconnect (then it is no result of zustand) or not (then it is counted). Every other address is always counted.
+    const verloren = (fs.readFileSync(path.join(tmp2, 'sets', '2026-09-26_1001', 'journal.jsonl'), 'utf8').match(/"kern_weg"/g) ?? []).length;
+    const befehle = gezaehlt.slice(vorZustand).filter((a) => a !== '/k/hallo' && !(verloren > 0 && NACH_VERBINDUNG.has(a)));
     assert.equal(befehle.length, 0,
       `zustand sollte 0 Kern-Befehle ausloesen, gemessen ${befehle.length} (${JSON.stringify(befehle)})`);
 

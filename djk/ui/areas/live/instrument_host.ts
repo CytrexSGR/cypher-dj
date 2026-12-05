@@ -44,11 +44,22 @@ export function studioLage(this: Oberflaeche): { stroeme: unknown[]; klang: Reco
 }
 // GET /lage (Plan Hand D5): verdichteter Stand für einen Zug
 // 1.15 A7b (D11): the last spectrum frame, or {leer:true} while the selector is 0 (known from the /e/regler echo: no source has the name '') or no frame came yet.
+// U1 (wave 25): an empty answer says why. The selector is 0 after every start of the core, so "off" is the usual reason; a silent master is none (a chosen
+// source with no signal still delivers frames, of about -200 dB).
+const SPEKTRUM_AUS = {
+  leer: true, grund: 'aus',
+  text: 'The analyser is off: spektrum/kanal is 0 (the value after every start of the core), so no frame is measured. '
+    + 'Set it with regler spektrum/kanal (1..4 = containers A..D = deck/1, deck/2, pad/1, pad/2, 5..8 = bus/1..4, 9 = master sum), then ask again after about 100 ms. '
+    + 'A silent master is not the reason: a chosen source with no signal still answers frames of about -90 dB or lower.' };
 export function spektrum(this: Oberflaeche): Record<string, unknown> {
   const l = this.spektrumLetzt;
   const sel = this.stand.regler['spektrum/kanal'];
-  if (!l) return { leer: true };
-  if (sel !== undefined && l.kanal !== SPEKTRUM_QUELLEN[sel]) return { leer: true };   // a late frame of the previous source
+  if (sel === 0 || (sel === undefined && !l)) return SPEKTRUM_AUS;
+  const wartet = (): Record<string, unknown> => ({ leer: true, grund: 'wartet',
+    text: `The source ${SPEKTRUM_QUELLEN[sel as number] ?? 'chosen'} is selected and its first frame has not arrived yet (the window refills first): ask again after about 100 ms. `
+      + 'If it stays empty, choose the source again with regler spektrum/kanal.' });
+  if (!l) return wartet();
+  if (sel !== undefined && l.kanal !== SPEKTRUM_QUELLEN[sel]) return wartet();   // a late frame of the previous source
   return { leer: false, kanal: l.kanal, rahmen: l.rahmen, pegel: l.pegel, alter_ms: Date.now() - l.zeit };
 }
 // The four places of the open live project (the only truth for what sits in each container); null without one (no project, or a production project)
@@ -80,7 +91,8 @@ export async function plaetzeSetzen(this: Oberflaeche, d: Record<string, unknown
     const fehler = r.j.fehler === 'typ_doppelt' ? 'typ_einmalig' : r.j.fehler === 'platz_belegt' ? 'loopdeck_voll' : r.j.fehler;
     return this.json(a, r.code, { ...r.j, fehler });
   }
-  this.json(a, 200, { ok: true, plaetze: this.plaetzeLage(), rev: r.j.rev, ...(parken ? { parken: true } : {}) });
+  const hinweis = aktuell.typ !== typ ? this.weiterTrimZurueck(platz, `${typ} place`) : undefined;   // W26 E6b: the place changed kind
+  this.json(a, 200, { ok: true, plaetze: this.plaetzeLage(), rev: r.j.rev, ...(parken ? { parken: true } : {}), ...(hinweis !== undefined ? { hinweise: [hinweis] } : {}) });
 }
 // Review Hand M7: Cyphers Befehle tragen plan 'cypher', damit /k/abbruch sie (auch wartende Deck-Teile) trifft
 export function planVon(this: Oberflaeche): string { return this.quelle() === 'cypher' ? 'cypher' : ''; }

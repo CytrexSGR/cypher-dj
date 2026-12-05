@@ -18,7 +18,7 @@ const schiefPegel = (minDb: number, maxDb: number): number => {                 
 };
 
 export const RB_DEFS: Readonly<Record<string, RbDef>> = {
-  lautstaerke: { art: 'schief', min: dbFaktor(-48), max: dbFaktor(0), faktor: schiefPegel(-48, 0), vorgabe: dbFaktor(-12) },
+  lautstaerke: { art: 'schief', min: dbFaktor(-48), max: dbFaktor(0), faktor: schiefPegel(-48, 0), vorgabe: dbFaktor(-2.3) },
   wellenform: { art: 'schalter', vorgabe: 0 },
   cutoff: { art: 'schief', min: 40, max: 5000, faktor: schief(-2), vorgabe: 800 },
   resonanz: { art: 'linear', min: 0, max: 1, vorgabe: 0.3 },

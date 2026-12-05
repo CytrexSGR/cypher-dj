@@ -200,7 +200,8 @@ fn laedt_mit_4_stimmen_60_knoepfen_ohne_latenz() {
     // East: three oscillators with three waves each, the four filters; West: sine, folder, gate low-pass; effects
     assert!(art("ladder") == 1 && art("sem") == 1 && art("ms20") == 1 && art("diode") == 1, "the four filters");
     assert!(art("falter") == 1 && art("sinus") == 2 && art("saege") == 2 && art("puls") == 2 && art("dreieck") == 2);
-    assert!(art("drift") == 4 && art("chaos") == 1 && art("sh") == 1 && art("lfo") == 0 && art("delay") == 1 && art("hall") == 1);
+    // the only lfo is the mod wheel vibrato (mr_lfo)
+    assert!(art("drift") == 4 && art("chaos") == 1 && art("sh") == 1 && knoten(&j).iter().filter(|k| k["art"] == "lfo" && !k["id"].as_str().unwrap().starts_with("mr_")).count() == 0 && art("delay") == 1 && art("hall") == 1);
     // version 2: two function generators, a real low-pass gate, one patch field
     assert!(art("funktion") == 2 && art("lpg") == 1 && art("matrix") == 1, "funktion x2, lpg, matrix");
     let kanten = j["kanten"].as_array().unwrap();
@@ -507,7 +508,8 @@ fn echtes_lpg_zupft_die_west_stimme() {
         let x = halten_mit(&kn, &Feld::Leer, 48, 1.5);
         let (anfang, spaet) = (pegel_db(&x, 0.0, 0.08), pegel_db(&x, 0.5, 0.6));
         println!("MESS bongo {name}: {anfang:.1} dB in the first 80 ms, {spaet:.1} dB at 0.5..0.6 s");
-        assert!(anfang > -40.0, "{name}: the strike is silent ({anfang:.1} dB)");
+        // -45 since the fixed output trim of the loudness rule took 3 dB off the VCA strike (-38.3 to -41.3); the tail is below -280 dB
+        assert!(anfang > -45.0, "{name}: the strike is silent ({anfang:.1} dB)");
         assert!(spaet <= anfang - 30.0, "{name}: {spaet:.1} dB against {anfang:.1} dB: not a pluck");
     }
 }

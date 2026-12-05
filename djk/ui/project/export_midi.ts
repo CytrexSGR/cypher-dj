@@ -13,10 +13,12 @@ import { rolleFxAus } from './fx_ausrollen.ts';
 import { hkWert } from './envelope.ts';
 import type { Note, Projekt } from './model.ts';
 import type { SmfSchreibNote } from './smf.ts';
+import { wendeStufenAn } from './export_midi_stages.ts';
 
 // bend / pegel (tracker effect commands, D21): only a Baukasten track with effects has them; beats relative to `von`, glides already cut into steps
 export interface MidiTeil {
   spur_id: string; nr: number; name: string; noten: SmfSchreibNote[]; bend?: { beat: number; st: number }[]; pegel?: { beat: number; faktor: number }[];
+  nicht_angewandt?: string[]   // stages of the track's MIDI chain the export could not apply (export_midi_stages.ts), absent when none
   kanal: number   // MIDI channel 0..15: bend and controller 11 act on a whole channel, so every part gets its own; a drum kit takes channel 10 (9)
 }
 const TROMMEL_KANAL = 9;
@@ -54,7 +56,8 @@ function schritte(l: readonly [number, number, number][], tick: number, von: num
   return aus;
 }
 
-export function midiTeile(p: Projekt, von: number, bis: number, gf?: GeraetFxFn): MidiTeil[] {
+// opt.stufen false: the notes as stored; else (default) the deterministic stages of the track's MIDI chain are applied (export_midi_stages.ts)
+export function midiTeile(p: Projekt, von: number, bis: number, gf?: GeraetFxFn, opt: { stufen?: boolean } = {}): MidiTeil[] {
   const aus: MidiTeil[] = [];
   let melodisch = 0;
   for (const s of p.spuren) {
@@ -72,13 +75,20 @@ export function midiTeile(p: Projekt, von: number, bis: number, gf?: GeraetFxFn)
       if (c.fx?.length) rolleFxAus(c, fxRahmen(p, s, gf), ruf); else fuerAusgerollteNoten(c, ruf);   // GLD and RTG change the notes
     }
     if (!noten.length) continue;
+    let nicht: string[] = [];
+    if (opt.stufen !== false && s.art === 'instrument' && s.midi && !s.midi.aus) {
+      const r = wendeStufenAn(noten, s.midi, p, von, bis);
+      noten.length = 0; noten.push(...r.noten); nicht = r.nicht_angewandt;
+      if (!noten.length) continue;
+    }
     noten.sort((x, y) => x.beat - y.beat || x.ton - y.ton);
     const fx = fxEreignisse(p, s, gf);
     const r = fxRahmen(p, s), tick = 1 / (r.lpb * r.ticks);
     const bend = fx ? schritte(fx.bend, tick, von, bis, 0).map((q) => ({ beat: q.beat, st: q.wert })) : [];
     const pegel = fx ? schritte(fx.pegel, tick, von, bis, 1).map((q) => ({ beat: q.beat, faktor: q.wert })) : [];
     const trommel = s.geraet?.art === 'intern' && s.geraet.name === 'kit';
-    aus.push({ spur_id: s.id, nr: s.nr, name: s.name, noten, kanal: trommel ? TROMMEL_KANAL : melodiKanal(melodisch++),
+    aus.push({ spur_id: s.id, nr: s.nr, name: s.name, noten, ...(nicht.length ? { nicht_angewandt: nicht } : {}),
+      kanal: trommel ? TROMMEL_KANAL : melodiKanal(melodisch++),
       ...(bend.length ? { bend } : {}), ...(pegel.length ? { pegel } : {}) });
   }
   return aus;

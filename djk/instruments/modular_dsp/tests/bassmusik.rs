@@ -34,7 +34,8 @@ fn jeder_knob_an_beiden_enden_bleibt_im_rahmen() {
             let (d, s) = (db(&x), spitze(&x));
             println!("MESS Knob {nr} = {weg}: {d:.1} dBFS, Spitze {s:.3}");
             // Cutoff 0 (80 Hz) bei Wobble-Mitte darf leise sein, ein Bass ist dort fast nur Sub
-            let unten = if nr == 1 && weg == 0.0 { -40.0 } else { -32.0 };
+            // -36: the loudness rule (pegel_tabelle.json) lowered the graph by 3.5 dB (was -32)
+            let unten = if nr == 1 && weg == 0.0 { -40.0 } else { -36.0 };
             if !(unten..=-9.0).contains(&d) || s >= 0.95 {
                 fehler.push(format!("Knob {nr} = {weg}: {d:.1} dBFS, Spitze {s:.3}"));
             }

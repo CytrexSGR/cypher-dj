@@ -18,6 +18,11 @@ import { strudelZeitlimitMs } from '../../server_kopf.ts';
 import { musterSatz } from './pattern_satz.ts';
 import { Oberflaeche } from '../../server.ts';
 import { autoAusText } from '../../auto_off_text.ts';
+import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
+import { kanalVonStrom } from '../../../contract/streams.ts';
+import { faktenAusAusgabe, inhaltAusAusgabe, stromHinweise, type StromZustand } from './strudel_hints.ts';
+import { schreibHinweise } from './schritte_hints.ts';
+import { strudelPruefen } from './strudel_pruefen.ts';
 
 export function strudel(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse, intern: { versatz?: number; abBeat?: number } = {}): Promise<void> {
   const lauf = this.musterKette.then(() => this.strudelEins(d, a, intern));
@@ -29,6 +34,9 @@ export async function strudelEins(this: Oberflaeche, d: Record<string, unknown>,
   const strom = Oberflaeche.strom(d.strom);
   if (strom === null) return this.json(a, 400, { fehler: 'strom' });
   if (d.bezeichnung !== undefined && d.bezeichnung !== null && !(typeof d.bezeichnung === 'string' && d.bezeichnung.length >= 1 && d.bezeichnung.length <= 60 && !/[\u0000-\u001f\u007f]/.test(d.bezeichnung))) return this.json(a, 400, { fehler: 'bezeichnung', text: 'bezeichnung: string of 1..60 characters, no control characters' });
+  // wave 26 V4: the dry run evaluates, says what a write would say and writes nothing (not even a stream track); a value that is no boolean must not fall through to a write
+  if (d.pruefen !== undefined && d.pruefen !== null && typeof d.pruefen !== 'boolean') return this.json(a, 400, { fehler: 'pruefen', text: 'pruefen: true or false' });
+  if (d.pruefen === true) { const r = await strudelPruefen.call(this, strom, d.text); return this.json(a, r.code, r.j); }
   // Plan Hand T7 (Review M4): Cypher schreibt als cypher und ohne --als-andreas; djk-muster hält AUTO ein (rc 4)
   const von = this.quelle();
   if (von === 'cypher' && this.kiGestoppt) return this.json(a, 409, { fehler: 'ki_gestoppt' });
@@ -75,14 +83,36 @@ export async function strudelEins(this: Oberflaeche, d: Record<string, unknown>,
     return this.json(a, 400, { fehler: `Line 1: check failed (${grund.slice(0, 200)})` });
   }
   this.opt.log?.({ typ: 'muster', von, laenge: d.text.length });
+  // the counter of material age (W26 W1): streams not seen yet are taken from their files first (this one was just written, so it is left out), then this write
+  this.gewissenSehen(strom);
+  const fakten = faktenAusAusgabe(r.aus);
+  this.gewissen.muster(strom, { text: d.text, inhalt: inhaltAusAusgabe(r.aus), spielt: fakten ? fakten.ereignisse > 0 : null });
   // the switch bar: a track move knows its beat; a direct pattern takes effect at the next bar the erzeuger can still reach
   this.musterAnkerTakt.set(strom, Math.floor((typeof intern.abBeat === 'number' ? intern.abBeat : this.abVon('takt')) / this.proTakt()) + 1);
   // a plain silence (what the stille tool writes) needs no track: it must not make one on a stream that never sounded
   if (offen && d.text.trim() === 'silence' && !stromSpur(offen.projekt, strom)) return this.json(a, 200, { ok: true, hinweise: [] });
   let spur: { id: string; neu: boolean };
   try { spur = await this.sorgeFuerStromSpur(strom, von); } catch (e) { const r = alsAntwort(e, this.bereichKontext()); return this.json(a, r.code, r.j); }
-  const hinweise = [...r.aus.matchAll(/^djk-muster: hinweis: (.*)$/gm)].map((m) => m[1]);   // the Strudel warnings of the evaluation, as the clip path says them
+  const warnungen = [...r.aus.matchAll(/^djk-muster: hinweis: (.*)$/gm)].map((m) => m[1]);   // the Strudel warnings of the evaluation come first, as the clip path says them
+  const w25 = stromHinweise(strom, faktenAusAusgabe(r.aus), stromZustand.call(this, strom));   // wave 25 S1: the stream cannot sound this pattern
+  // wave 26 V3: the findings on the step map that this pattern takes part in, after the hints of wave 25 (a stream that cannot sound the pattern has none);
+  // not for the internal writes of a track or a scene restore
+  const w26: string[] = [];
+  if (intern.abBeat === undefined && intern.versatz === undefined) {
+    w26.push(...(await schreibHinweise.call(this, [{ strom, text: d.text, fakten: faktenAusAusgabe(r.aus) }], w25.length > 0 ? new Set([strom]) : undefined)).get(strom) ?? []);
+  }
+  // W26 W3: ONE hint when another stream is overdue: the last in rank, never the fourth hint of these waves; a write of silence gets none
+  const dieseWellen = [...w25, ...w26].slice(0, 3);
+  const gewissen = d.text.trim() === 'silence' || dieseWellen.length >= 3 ? null : this.gewissen.hinweis(strom, this.gewissenRolle);
+  const hinweise = [...warnungen, ...dieseWellen, ...(gewissen ? [gewissen] : [])];
   this.json(a, 200, { ok: true, strom_spur: spur.id, ...(spur.neu ? { strom_spur_neu: true } : {}), hinweise });
+}
+// What a stream sounds through right now, for the hints of a pattern write: the instrument graph of its channel, the effect graph of its strom track,
+// and how its erzeuger turns the pattern into notes (status.json `noten`: kit or midi; null while it has not reported).
+export function stromZustand(this: Oberflaeche, strom: number): StromZustand {
+  const kanal = kanalVonStrom(strom);
+  const noten = leseMusterStand(this.musterOrdner(strom)).status?.noten;
+  return { instrument: (kanal && this.stand.graphen_geladen[kanal]) || null, effekt: this.bkInsertVonStrom(strom)?.graph || null, noten: typeof noten === 'string' ? noten : null };
 }
 // The stream that AUTO holds for a target: the alias and host forms of stromVonZiel, and a row `spur/<nr>/...` of a strom track of the open project
 // (the direct form of the carve-out) holds the stream of that track, so the AUTO switch cannot be bypassed through the row.
@@ -95,7 +125,15 @@ export function stromVonZielOffen(this: Oberflaeche, ziel: string): number | nul
   return spur?.strom !== undefined && (ALLE_STROEME as readonly number[]).includes(spur.strom) ? spur.strom : null;
 }
 // The strom track of stream n in the strudel module: created on first use (one strom_spur_neu command), later calls leave the project alone.
-export async function sorgeFuerStromSpur(this: Oberflaeche, strom: number, quelle: 'andreas' | 'cypher'): Promise<{ id: string; neu: boolean }> {
+// One creation at a time per server (W25 F6): several requests in flight (four ramps to four new streams in one batch) each read the same project revision,
+// the first command moved it and the others were refused rev_veraltet. Queued, each one looks again after the one before it and finds or makes its track.
+const stromSpurKette = new WeakMap<object, Promise<unknown>>();
+export function sorgeFuerStromSpur(this: Oberflaeche, strom: number, quelle: 'andreas' | 'cypher'): Promise<{ id: string; neu: boolean }> {
+  const lauf = (stromSpurKette.get(this) ?? Promise.resolve()).then(() => sorgeFuerStromSpurEinzeln.call(this, strom, quelle));
+  stromSpurKette.set(this, lauf.catch(() => undefined));
+  return lauf;
+}
+async function sorgeFuerStromSpurEinzeln(this: Oberflaeche, strom: number, quelle: 'andreas' | 'cypher'): Promise<{ id: string; neu: boolean }> {
   const o = this.proj.zugang.offen();
   const da = o && stromSpur(o.projekt, strom);
   if (o && da) return { id: da.id, neu: false };

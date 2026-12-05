@@ -1,330 +1,64 @@
 {
- "format": "baukasten/2",
- "name": "vcsl-pipe-organ",
- "stimmen": 8,
- "regler_namen": {
-  "1": "Release",
-  "2": "Tone"
- },
- "knoten": [
-  {
-   "id": "note",
-   "art": "note"
-  },
-  {
-   "id": "k_release",
-   "art": "regler",
-   "nr": 1,
-   "min": 0.08,
-   "max": 2.5,
-   "log": 1,
-   "mitte": 0.2,
-   "vorgabe": 0.5
-  },
-  {
-   "id": "k_tone",
-   "art": "regler",
-   "nr": 2,
-   "min": 1500,
-   "max": 18000,
-   "log": 1,
-   "vorgabe": 1.0
-  },
-  {
-   "id": "smp",
-   "art": "sampler",
-   "datei": "vcsl-pipe-organ.f32",
-   "zonen": [
-    0,
-    57600,
-    35.944,
-    0,
-    37,
-    1,
-    127,
-    1,
-    0,
-    19200,
-    45705,
-    0,
-    57600,
-    115200,
-    39.981,
-    38,
-    41,
-    1,
-    127,
-    1,
-    0,
-    76800,
-    103040,
-    0,
-    115200,
-    172800,
-    43.987,
-    42,
-    45,
-    1,
-    127,
-    1,
-    0,
-    134400,
-    160772,
-    0,
-    172800,
-    230400,
-    47.987,
-    46,
-    49,
-    1,
-    127,
-    1,
-    0,
-    192000,
-    218439,
-    0,
-    230400,
-    288000,
-    51.992,
-    50,
-    53,
-    1,
-    127,
-    1,
-    0,
-    249600,
-    276115,
-    0,
-    288000,
-    345600,
-    55.995,
-    54,
-    57,
-    1,
-    127,
-    1,
-    0,
-    307200,
-    333559,
-    0,
-    345600,
-    403200,
-    59.99,
-    58,
-    61,
-    1,
-    127,
-    1,
-    0,
-    364800,
-    391235,
-    0,
-    403200,
-    460800,
-    63.993,
-    62,
-    65,
-    1,
-    127,
-    1,
-    0,
-    422400,
-    448767,
-    0,
-    460800,
-    518400,
-    67.997,
-    66,
-    69,
-    1,
-    127,
-    1,
-    0,
-    480000,
-    506357,
-    0,
-    518400,
-    576000,
-    71.99,
-    70,
-    73,
-    1,
-    127,
-    1,
-    0,
-    537600,
-    564035,
-    0,
-    576000,
-    633600,
-    75.999,
-    74,
-    77,
-    1,
-    127,
-    1,
-    0,
-    595200,
-    621631,
-    0,
-    633600,
-    691200,
-    79.994,
-    78,
-    82,
-    1,
-    127,
-    1,
-    0,
-    652800,
-    679218,
-    0,
-    691200,
-    748800,
-    84.006,
-    83,
-    86,
-    1,
-    127,
-    1,
-    0,
-    710400,
-    736810,
-    0,
-    748800,
-    806400,
-    87.998,
-    87,
-    127,
-    1,
-    127,
-    1,
-    0,
-    768000,
-    794396,
-    0
-   ],
-   "loop_blende": 20
-  },
-  {
-   "id": "env",
-   "art": "adsr",
-   "a": 0.001,
-   "d": 0,
-   "s": 1,
-   "r": 0.3
-  },
-  {
-   "id": "vl",
-   "art": "mul"
-  },
-  {
-   "id": "vr",
-   "art": "mul"
-  },
-  {
-   "id": "fl",
-   "art": "svf",
-   "pole": 2,
-   "reso": 0
-  },
-  {
-   "id": "fr",
-   "art": "svf",
-   "pole": 2,
-   "reso": 0
-  },
-  {
-   "id": "pl",
-   "art": "mul",
-   "b": 1.0
-  },
-  {
-   "id": "pr",
-   "art": "mul",
-   "b": 1.0
-  },
-  {
-   "id": "aus",
-   "art": "ausgang"
-  }
- ],
- "kanten": [
-  {
-   "von": "note.hz",
-   "nach": "smp.hz"
-  },
-  {
-   "von": "note.trig",
-   "nach": "smp.trig"
-  },
-  {
-   "von": "note.gate",
-   "nach": "smp.gate"
-  },
-  {
-   "von": "note.vel",
-   "nach": "smp.vel"
-  },
-  {
-   "von": "note.gate",
-   "nach": "env.gate"
-  },
-  {
-   "von": "note.trig",
-   "nach": "env.trig"
-  },
-  {
-   "von": "k_release.aus",
-   "nach": "env.r"
-  },
-  {
-   "von": "smp.l",
-   "nach": "vl.a"
-  },
-  {
-   "von": "smp.r",
-   "nach": "vr.a"
-  },
-  {
-   "von": "env.aus",
-   "nach": "vl.b"
-  },
-  {
-   "von": "env.aus",
-   "nach": "vr.b"
-  },
-  {
-   "von": "vl.aus",
-   "nach": "fl.x"
-  },
-  {
-   "von": "vr.aus",
-   "nach": "fr.x"
-  },
-  {
-   "von": "k_tone.aus",
-   "nach": "fl.cutoff"
-  },
-  {
-   "von": "k_tone.aus",
-   "nach": "fr.cutoff"
-  },
-  {
-   "von": "fl.tp",
-   "nach": "pl.a"
-  },
-  {
-   "von": "fr.tp",
-   "nach": "pr.a"
-  },
-  {
-   "von": "pl.aus",
-   "nach": "aus.l"
-  },
-  {
-   "von": "pr.aus",
-   "nach": "aus.r"
-  }
- ]
+  "format": "baukasten/2",
+  "name": "vcsl-pipe-organ",
+  "stimmen": 8,
+  "regler_namen": {"1": "Release", "2": "Tone"},
+  "knoten": [
+    {"id": "note", "art": "note"},
+    {"id": "k_release", "art": "regler", "nr": 1, "min": 0.08, "max": 2.5, "log": 1, "mitte": 0.2, "vorgabe": 0.5},
+    {"id": "k_tone", "art": "regler", "nr": 2, "min": 1500, "max": 18000, "log": 1, "vorgabe": 1.0},
+    {"id": "smp", "art": "sampler", "datei": "vcsl-pipe-organ.f32", "zonen": [0, 57600, 35.944, 0, 37, 1, 127, 1, 0, 19200, 45705, 0, 57600, 115200, 39.981, 38, 41, 1, 127, 1, 0, 76800, 103040, 0, 115200, 172800, 43.987, 42, 45, 1, 127, 1, 0, 134400, 160772, 0, 172800, 230400, 47.987, 46, 49, 1, 127, 1, 0, 192000, 218439, 0, 230400, 288000, 51.992, 50, 53, 1, 127, 1, 0, 249600, 276115, 0, 288000, 345600, 55.995, 54, 57, 1, 127, 1, 0, 307200, 333559, 0, 345600, 403200, 59.99, 58, 61, 1, 127, 1, 0, 364800, 391235, 0, 403200, 460800, 63.993, 62, 65, 1, 127, 1, 0, 422400, 448767, 0, 460800, 518400, 67.997, 66, 69, 1, 127, 1, 0, 480000, 506357, 0, 518400, 576000, 71.99, 70, 73, 1, 127, 1, 0, 537600, 564035, 0, 576000, 633600, 75.999, 74, 77, 1, 127, 1, 0, 595200, 621631, 0, 633600, 691200, 79.994, 78, 82, 1, 127, 1, 0, 652800, 679218, 0, 691200, 748800, 84.006, 83, 86, 1, 127, 1, 0, 710400, 736810, 0, 748800, 806400, 87.998, 87, 127, 1, 127, 1, 0, 768000, 794396, 0], "loop_blende": 20},
+    {"id": "env", "art": "adsr", "a": 0.001, "d": 0, "s": 1, "r": 0.3},
+    {"id": "vl", "art": "mul"},
+    {"id": "vr", "art": "mul"},
+    {"id": "fl", "art": "svf", "pole": 2, "reso": 0},
+    {"id": "fr", "art": "svf", "pole": 2, "reso": 0},
+    {"id": "pl", "art": "mul", "b": 0.24702},
+    {"id": "pr", "art": "mul", "b": 0.24702},
+    {"id": "aus", "art": "ausgang"},
+    {"id": "mr_sel", "art": "mul", "b": 1000.0},
+    {"id": "mr_null", "art": "konst", "wert": 0.0},
+    {"id": "mr_lfo", "art": "lfo", "form": 0, "rate": 5.5},
+    {"id": "mr_tief", "art": "mul", "b": 35.0},
+    {"id": "mr_vib", "art": "mul"},
+    {"id": "mr_f", "art": "transponiere", "hz": 1.0},
+    {"id": "mr_f1", "art": "add", "b": -1.0},
+    {"id": "mr_d", "art": "mul"},
+    {"id": "mr_w", "art": "wahl", "n": 2, "blende": 0},
+    {"id": "mr_in", "art": "add"}
+  ],
+  "kanten": [
+    {"von": "mr_in.aus", "nach": "smp.hz"},
+    {"von": "note.trig", "nach": "smp.trig"},
+    {"von": "note.gate", "nach": "smp.gate"},
+    {"von": "note.vel", "nach": "smp.vel"},
+    {"von": "note.gate", "nach": "env.gate"},
+    {"von": "note.trig", "nach": "env.trig"},
+    {"von": "k_release.aus", "nach": "env.r"},
+    {"von": "smp.l", "nach": "vl.a"},
+    {"von": "smp.r", "nach": "vr.a"},
+    {"von": "env.aus", "nach": "vl.b"},
+    {"von": "env.aus", "nach": "vr.b"},
+    {"von": "vl.aus", "nach": "fl.x"},
+    {"von": "vr.aus", "nach": "fr.x"},
+    {"von": "k_tone.aus", "nach": "fl.cutoff"},
+    {"von": "k_tone.aus", "nach": "fr.cutoff"},
+    {"von": "fl.tp", "nach": "pl.a"},
+    {"von": "fr.tp", "nach": "pr.a"},
+    {"von": "pl.aus", "nach": "aus.l"},
+    {"von": "pr.aus", "nach": "aus.r"},
+    {"von": "note.mod", "nach": "mr_sel.a"},
+    {"von": "note.mod", "nach": "mr_tief.a"},
+    {"von": "mr_lfo.aus", "nach": "mr_vib.a"},
+    {"von": "mr_tief.aus", "nach": "mr_vib.b"},
+    {"von": "mr_vib.aus", "nach": "mr_f.cent"},
+    {"von": "mr_f.aus", "nach": "mr_f1.a"},
+    {"von": "mr_f1.aus", "nach": "mr_d.a"},
+    {"von": "note.hz", "nach": "mr_d.b"},
+    {"von": "mr_null.aus", "nach": "mr_w.e1"},
+    {"von": "mr_d.aus", "nach": "mr_w.e2"},
+    {"von": "mr_sel.aus", "nach": "mr_w.wahl"},
+    {"von": "note.hz", "nach": "mr_in.a"},
+    {"von": "mr_w.aus", "nach": "mr_in.b"}
+  ]
 }

@@ -15,6 +15,8 @@ from build_phoenix import K, KK, NAME, norm, vorgabe
 
 ZIEL = pathlib.Path(__file__).resolve().parents[2] / "ui" / "presets" / "factory" / "modular"
 NOTIZ = "Factory sounds of Phoenix: the held A2 of our own synth-poly, juno-pad, fm-epiano and hartsync-pad graphs (phoenix/*.phx)."
+# Level of each preset as a factor on the value in the table, from `lautheit_tabelle --presets` (lautheit.json rule); {} = none
+PEGEL_FAKTOR = {"Frozen": 0.9661, "Stretched": 0.9441, "Glass Keys": 1.0116, "Poly to Juno": 1.0, "Drift Morph": 1.0}
 
 # slug suffix, name, overrides by knob id, (art, unterart, charakter, genre, einsatz, energie), text
 P = [
@@ -46,6 +48,7 @@ def main():
     for suffix, name, ue, (art, unter, char, genre, eins, en), text in P:
         assert set(ue) <= set(KK), set(ue) - set(KK)
         assert 10 <= len(text) <= 160, (name, len(text))
+        ue = dict(ue, lvl=ue["lvl"] * PEGEL_FAKTOR.get(name, 1.0))
         werte = {f"knob{k[0]}": round(norm(k[1], ue[k[1]]) if k[1] in ue else vorgabe(k[1]), 5) for k in K}
         doc = {"schema": 1, "name": name, "geraet_typ": "instrument", "geraet": "baukasten", "graph": NAME, "werte": werte,
                "beschreibung": {"art": art, "unterart": unter, "charakter": char, "genre": genre, "einsatz": eins, "energie": en, "text": text},

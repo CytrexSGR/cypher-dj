@@ -21,12 +21,22 @@
     {"id": "dcblock", "art": "svf", "cutoff": 25, "reso": 0},
     {"id": "env", "art": "adsr", "a": 0.003, "d": 0.3, "s": 0.8, "r": 0.15},
     {"id": "vca", "art": "mul"},
-    {"id": "pegel", "art": "mul", "b": 0.15},
-    {"id": "aus", "art": "ausgang"}
+    {"id": "pegel", "art": "mul", "b": 0.117585},
+    {"id": "aus", "art": "ausgang"},
+    {"id": "mr_sel", "art": "mul", "b": 1000.0},
+    {"id": "mr_null", "art": "konst", "wert": 0.0},
+    {"id": "mr_lfo", "art": "lfo", "form": 0, "rate": 5.5},
+    {"id": "mr_tief", "art": "mul", "b": 35.0},
+    {"id": "mr_vib", "art": "mul"},
+    {"id": "mr_f", "art": "transponiere", "hz": 1.0},
+    {"id": "mr_f1", "art": "add", "b": -1.0},
+    {"id": "mr_d", "art": "mul"},
+    {"id": "mr_w", "art": "wahl", "n": 2, "blende": 0},
+    {"id": "mr_in", "art": "add"}
   ],
   "kanten": [
-    {"von": "note.hz", "nach": "saege.hz"},
-    {"von": "note.hz", "nach": "puls.hz"},
+    {"von": "mr_in.aus", "nach": "saege.hz"},
+    {"von": "mr_in.aus", "nach": "puls.hz"},
     {"von": "saege.aus", "nach": "pegel_saege.a"},
     {"von": "puls.aus", "nach": "pegel_puls.a"},
     {"von": "pegel_saege.aus", "nach": "mix.a"},
@@ -47,6 +57,19 @@
     {"von": "dcblock.hp", "nach": "vca.a"},
     {"von": "env.aus", "nach": "vca.b"},
     {"von": "vca.aus", "nach": "pegel.a"},
-    {"von": "pegel.aus", "nach": "aus.x"}
+    {"von": "pegel.aus", "nach": "aus.x"},
+    {"von": "note.mod", "nach": "mr_sel.a"},
+    {"von": "note.mod", "nach": "mr_tief.a"},
+    {"von": "mr_lfo.aus", "nach": "mr_vib.a"},
+    {"von": "mr_tief.aus", "nach": "mr_vib.b"},
+    {"von": "mr_vib.aus", "nach": "mr_f.cent"},
+    {"von": "mr_f.aus", "nach": "mr_f1.a"},
+    {"von": "mr_f1.aus", "nach": "mr_d.a"},
+    {"von": "note.hz", "nach": "mr_d.b"},
+    {"von": "mr_null.aus", "nach": "mr_w.e1"},
+    {"von": "mr_d.aus", "nach": "mr_w.e2"},
+    {"von": "mr_sel.aus", "nach": "mr_w.wahl"},
+    {"von": "note.hz", "nach": "mr_in.a"},
+    {"von": "mr_w.aus", "nach": "mr_in.b"}
   ]
 }

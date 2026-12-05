@@ -4,14 +4,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
 import { fuehreListeAus } from '../project/commands.ts';
 import { neuesProjekt } from '../project/model.ts';
 import { pfadVon, pfadVonGruppe, schluesselPlan, schluesselQuellen } from '../project/render.ts';
 import { reglerEinzeln, alsAntwort, exportSicht } from '../areas/proj/output.ts';
 import { streifenBedarf, streifenSicht } from '../areas/proj/loudness_streifen.ts';
 import { aufbau } from './support/output_setup.mjs';
-import { protokollZeilen } from './support/protokoll.mjs';
+import { protokollDatei, renderAufrufe } from './support/render_aufrufe.mjs';
 
 const SHA = 'c'.repeat(64);
 const lauf = (p, b) => fuehreListeAus(p, b, { quelle: 'andreas' }).projekt;
@@ -144,8 +143,6 @@ const mitUmgebung = async (werte, f) => {
   for (const [k, v] of Object.entries(werte)) { alt[k] = process.env[k]; process.env[k] = v; }
   try { return await f(); } finally { for (const [k, v] of Object.entries(alt)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
 };
-const protokollDatei = (a) => path.join(a.tmp, 'render.jsonl');
-const renderAufrufe = (a) => protokollZeilen(protokollDatei(a));
 const MISCHUNG = (a) => ({ RENDER_ATTRAPPE_MISCHUNG: '1', RENDER_ATTRAPPE_PROTOKOLL: protokollDatei(a) });
 const spurNummern = (x) => x.wiedergabe.spuren.map((s) => s.nr).join(',');
 const dateien = (a) => fs.readdirSync(a.arbeitsordner).filter((n) => /^wiedergabe-\d+\.json$/.test(n)).sort();

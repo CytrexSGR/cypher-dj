@@ -36,10 +36,32 @@ fn schlag(datei: &str, nr: usize, f: f32, note: u8) -> Vec<f32> {
     y
 }
 
+/// Output trims that the loudness rule (recipe PEGEL in `build_recipes.py`) set after the old fingerprints were taken:
+/// (graph, the trim the fingerprint was taken at). A trim is a pure gain change of the graph, not of the engine, so the pin
+/// puts it back and keeps proving that the Key follow knob at 0 leaves the sound as it was.
+const ALTE_PEGEL: &[(&str, f64)] = &[
+    ("recipes/percussion-tom.json", 1.209),
+    ("recipes/percussion-conga.json", 1.5135),
+    ("recipes/percussion-metallic.json", 0.7857),
+    ("recipes/percussion-rim.json", 2.1824),
+];
+
+fn graph_mit_altem_pegel(datei: &str) -> String {
+    let mut g: serde_json::Value = serde_json::from_str(&graph(datei)).unwrap();
+    if let Some((_, b)) = ALTE_PEGEL.iter().find(|(n, _)| *n == datei) {
+        for k in g["knoten"].as_array_mut().unwrap() {
+            if matches!(k["id"].as_str(), Some("pegel_l" | "pegel_r")) {
+                k["b"] = serde_json::json!(b);
+            }
+        }
+    }
+    serde_json::to_string(&g).unwrap()
+}
+
 #[test]
 fn start_ist_der_alte_klang() {
     for (datei, nr, alt) in GRAPHEN {
-        let mut p = lade(&graph(datei)).unwrap();
+        let mut p = lade(&graph_mit_altem_pegel(datei)).unwrap();
         assert_eq!(p.regler_vorgaben()[nr - 1], 0.0, "{datei}: Key follow starts at 0");
         let h = fingerabdruck(&spiele(&mut p, None));
         println!("PIN {datei} {h:#018x}");

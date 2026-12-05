@@ -37,6 +37,14 @@ const NEUE: [usize; 36] = [29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 4
 
 fn lade() -> Programm { uebersetze(GRAPH, SR).unwrap() }
 
+/// The loudness trim of the graph (`pegel_aus_l`, set by `level_setzen.py`) in dB. The absolute floors of the audibility test
+/// were taken before the trim existed, so they move with it: a knob must stay as audible against the output as before.
+fn pegel_db() -> f64 {
+    let g: serde_json::Value = serde_json::from_str(GRAPH).unwrap();
+    let b = g["knoten"].as_array().unwrap().iter().find(|k| k["id"] == "pegel_aus_l").map_or(1.0, |k| k["b"].as_f64().unwrap());
+    20.0 * b.log10()
+}
+
 fn setze(p: &mut Programm, k: &[(usize, f32)]) {
     for (nr, v) in k {
         p.setze_regler(*nr, *v);
@@ -79,7 +87,8 @@ fn grundklang_alle_regler_auf_halb() {
     let (r, s, d, m) = (db(rms(&y)), spitze(&y), dc(&y), mono_gegen_stereo(&y));
     let breite = db(rms(&y.iter().map(|(l, r)| ((l - r) / 2.0, 0.0)).collect::<Vec<_>>()) * 2f64.sqrt()) - db(rms(&y));
     println!("MESS default chord: rms {r:.1} dB, peak {s:.3}, dc {:.1} dBFS, mono/stereo {m:.1} dB, side/total {breite:.1} dB", db(d));
-    assert!((-21.0..-14.0).contains(&r), "level like the recipes (lead-supersaw -17.9 dB, juno-pad -19.9 dB): {r}");
+    // the output trim sits the chord at the loudness target (-21.4 LUFS, about -22.9 dB RMS here); it was -21..-14 dB before the trim
+    assert!((-24.5..-21.5).contains(&r), "level at the loudness target (-22.9 dB RMS at this probe): {r}");
     assert!(s < 0.9, "peak {s}");
     assert!(db(d) < -50.0, "dc {} dBFS", db(d));
     assert!(m > -3.0, "mono sum falls {m} dB below the stereo level");
@@ -272,7 +281,7 @@ fn zwei_akkorde(k: &[(usize, f32)]) -> Vec<(f32, f32)> {
     halte(&mut p, &zweite, 0.8, 0.8)
 }
 
-/// Every build-out knob with the gate that makes it audible, 0 against 1 (the other knobs at their `vorgabe`): the output differs by more than -60 dBFS RMS.
+/// Every build-out knob with the gate that makes it audible, 0 against 1 (the other knobs at their `vorgabe`): the output differs by more than -60 dBFS RMS (at the level before the output trim, so the floor is -60 dBFS plus the trim in dB).
 /// Knob 54 (glide) is checked by its own test with the voice reuse it needs.
 const NEUE_MIT_TOR: &[(usize, &[(usize, f32)])] = &[
     (29, &[]), (30, &[]),
@@ -293,7 +302,7 @@ fn jeder_neue_regler_ist_hoerbar() {
         let mit = |v: f32| { let mut k = tor.to_vec(); k.push((*nr, v)); akkord_mit_ende(&k, 0.8) };
         let d = diff_db(&mit(0.0), &mit(1.0));
         println!("MESS audible knob {nr:2}: 0 against 1 differs by {d:.1} dBFS RMS");
-        if d <= -60.0 { schwach.push((*nr, d)); }
+        if d <= -60.0 + pegel_db() { schwach.push((*nr, d)); }
     }
     assert!(schwach.is_empty(), "knobs inaudible with their gate open: {schwach:?}");
     assert_eq!(NEUE_MIT_TOR.len() + 1, NEUE.len(), "all build-out knobs but glide are in the table");

@@ -8,7 +8,7 @@ The device is described in docs/presets/devices/GERAET-synth-poly.md.
 
 Signal flow per voice (stereo from the oscillator on):
 
-    note.hz --vibrato--> osc_hz --> unison (centre saw + three detuned pairs, JP-8000 spacing) + pulse + sub + noise
+    note.hz -> glide -> osc_hz (vibrato, LFO 2, drift, mod wheel on its cent port) --> unison (centre saw + three detuned pairs, JP-8000 spacing) + pulse + sub + noise
         --> Juno-style high-pass --> filter (ladder | SEM | diode, `wahl`) --> VCA (amp ADSR, velocity) --> soft limit
     all voices --> chorus (I | II | I+II) on the mid signal, dry stereo kept --> out
 
@@ -442,6 +442,9 @@ uebernimm(info.ergebnis())
 
 for nr, n in INFO["namen"].items():
     NAMEN[str(nr)] = n
+
+# mod wheel: vibrato on the cent port of osc_hz (0 at rest, +-35 cents at 5.5 Hz at full wheel; spec 2026-12-04-mod-wheel-vibrato)
+A.modrad(g, "osc_hz.cent", "cent")
 
 graph = {"format": "baukasten/2", "name": "synth-poly", "stimmen": STIMMEN, "regler_namen": NAMEN, "knoten": K, "kanten": E}
 

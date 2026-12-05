@@ -106,6 +106,9 @@ VORGABE = {"drums-909": {}, "drums-808": {}}
 LEVEL_KNOBS = range(33, 40)
 # the Level knob runs 0..2 * PEGEL, so knob 0.5 gives PEGEL
 PEGEL = {"drums-909": 1.0, "drums-808": 1.2}
+# Fixed output trim after the kit (loudness rule, docs/presets/LAUTHEIT.md): the reference pattern lands on the target. It is a gain
+# after every drum of the kit, so the balance inside the kit and the Level knob are untouched. Value of `lautheit_tabelle --trim`.
+TRIM = {"drums-909": 0.44501, "drums-808": 0.55721}
 
 
 def graph(modell, knobs, fix, name):
@@ -128,8 +131,9 @@ def graph(modell, knobs, fix, name):
         kn.append(r)
         ka.append({"von": "k_%s.aus" % inp, "nach": "kit." + inp})
         names[str(nr)] = label
+    kn.append({"id": "pegel_aus_x", "art": "mul", "b": TRIM[name]})
     kn.append({"id": "aus", "art": "ausgang"})
-    ka.append({"von": "kit.aus", "nach": "aus.x"})
+    ka += [{"von": "kit.aus", "nach": "pegel_aus_x.a"}, {"von": "pegel_aus_x.aus", "nach": "aus.x"}]
     return {"format": "baukasten/2", "name": name, "stimmen": 16, "regler_namen": names, "knoten": kn, "kanten": ka}
 
 

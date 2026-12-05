@@ -244,8 +244,9 @@ fn parameter_wirken_am_ausgang() {
     assert!((db - 48.0).abs() < 0.01, "Lautstärke-Abstand {db} dB");
 }
 
+/// The default volume is -2.3 dB since the loudness plan (task 11: the RB-338 sits at the target; it was -12 dB before).
 #[test]
-fn vorgabe_lautstaerke_minus_12_db() {
+fn vorgabe_lautstaerke_minus_2_3_db() {
     let pegel = |vorher: Option<f32>| {
         let h = neu();
         if let Some(w) = vorher { setze(h, c"lautstaerke", w); }
@@ -255,7 +256,7 @@ fn vorgabe_lautstaerke_minus_12_db() {
         x.iter().map(|v| (*v as f64).powi(2)).sum::<f64>()
     };
     let db = 10.0 * (pegel(None) / pegel(Some(1.0))).log10();
-    assert!((db + 12.0).abs() < 1e-3, "Vorgabe {db} dB unter 0 dB");
+    assert!((db + 2.3).abs() < 1e-3, "Vorgabe {db} dB unter 0 dB");
 }
 
 #[test]

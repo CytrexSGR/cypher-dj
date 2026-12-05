@@ -160,12 +160,12 @@ fn ohne_allokation() {
     assert!(summe.is_finite());
 }
 
-/// Four settings, pinned as RMS and peak of the phrase (not a hash: the pin survives a changed libm). Values measured with the shipped sound.
+/// Four settings, pinned as RMS and peak of the phrase (not a hash: the pin survives a changed libm). Values measured with the shipped sound (re-measured 2026-12-04 after the loudness rule moved the output gain, x 0.9141).
 const PINS: [(&str, &[(usize, f32)], f64, f64); 4] = [
-    ("defaults", &[], -28.94, 0.2030),
-    ("frozen", &[(1, 0.4), (2, 0.5), (3, 0.25), (4, 0.5), (9, 0.7107)], -27.67, 0.1722),
-    ("dark and moving", &[(1, 0.1), (2, 1.0), (4, 0.2), (10, 0.5)], -28.98, 0.1428),
-    ("morph and spread", &[(1, 0.4), (2, 0.5), (14, 0.5), (15, 1.0 / 3.0), (16, 0.7)], -27.86, 0.1675),
+    ("defaults", &[], -29.72, 0.1856),
+    ("frozen", &[(1, 0.4), (2, 0.5), (3, 0.25), (4, 0.5), (9, 0.7107)], -28.45, 0.1574),
+    ("dark and moving", &[(1, 0.1), (2, 1.0), (4, 0.2), (10, 0.5)], -29.76, 0.1305),
+    ("morph and spread", &[(1, 0.4), (2, 0.5), (14, 0.5), (15, 1.0 / 3.0), (16, 0.7)], -28.64, 0.1531),
 ];
 
 #[test]

@@ -136,3 +136,21 @@ def test_sound_limit_is_60_seconds(tmp_path):
     j["klaenge"][0]["frames"] = n + 1
     (tmp_path / "gross" / "kit.json").write_text(json.dumps(j))
     assert "frames" in ablage.pruefe_kit(tmp_path / "gross")
+
+
+def test_gain_db_kit_key_follows_the_core_range_and_survives_a_copy(tmp_path):
+    ablage.schreibe_kit(tmp_path, "k", _klaenge())
+    kit = tmp_path / "k"
+    j = json.loads((kit / "kit.json").read_text())
+    for ok in (-24, -6.2, 0, 12):
+        j["gain_db"] = ok
+        (kit / "kit.json").write_text(json.dumps(j))
+        assert ablage.pruefe_kit(kit) is None, ok
+    for schlecht in (-24.5, 12.5, "3", None, True, [1]):
+        j["gain_db"] = schlecht
+        (kit / "kit.json").write_text(json.dumps(j))
+        assert "gain_db" in ablage.pruefe_kit(kit), schlecht
+    j["gain_db"] = -4.5
+    (kit / "kit.json").write_text(json.dumps(j))
+    assert ablage.kopiere_kit(tmp_path, "k", "k2") == "neu"
+    assert json.loads((tmp_path / "k2" / "kit.json").read_text())["gain_db"] == -4.5

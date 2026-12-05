@@ -249,6 +249,10 @@ class Erzeuger {
   BkStand bk_stand_;
   float bk_l_[MIX_BLOCK], bk_r_[MIX_BLOCK];  // Baukasten S3a: Ausgabe eines Graphen vor dem Addieren
   void bk_zur_freigabe(CypherBk* bk);
+  // Wave 26 C1: beat and tempo of the map at sample s to the graph, like the mixer, the inserts and the bk tracks pass them (cypher_bk_takt: beat of the first
+  // sample of the next block, beats per sample). Before every block the graph computes: tempo bound blocks (delay `takt`, LFO `takt`) count in beats of the studio.
+  // Callback thread, no allocation; only on a handle nobody computes on (not between auftrag and abholen).
+  static void bk_takt(CypherBk* bk, const Karte& k, int64_t s) noexcept;
   void bk_addiere(const float* q_l, const float* q_r, int strom, int n, float* const* ein_l, float* const* ein_r, int ausblende_ab,
                   int ausblende_n);
   // Baukasten S3b
@@ -258,7 +262,7 @@ class Erzeuger {
   void bk_wechsel(Strom& s, CypherBk* bk);
   // Graph-Ereignisse mit Sample < bis an den Graphen (Versatz relativ zu von, frühere am Fensteranfang), dann die Offs bis bis.
   void bk_noten(Strom& s, const Karte& k, int64_t von, int64_t bis);
-  void bk_ausklang_werk(int a, int64_t n0, int n, float* const* ein_l, float* const* ein_r);
+  void bk_ausklang_werk(int a, const Karte& k, int64_t n0, int n, float* const* ein_l, float* const* ein_r);
   void bk_vorlauf(Strom& s, int a, const Karte& k, int64_t n0, int n, float* const* ein_l, float* const* ein_r);
   uint64_t gezaehlt_ = 0;
   int64_t midi_vorhalt_ = 0;  // Glanz 2.7 (F19), im Callback gesetzt

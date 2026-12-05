@@ -249,7 +249,8 @@ fn pegel_gleichanteil_und_endlichkeit_bei_grundstellung_und_presets() {
         ablegen(&format!("2_pegel_{name}"), serde_json::json!({"peak_dbfs": sp, "mean": mittel, "nonfinite": schlecht, "subnormal": denormal}),
             Some((&format!("{name}.wav"), &r.x)));
         m.insert(name.clone(), sp.into());
-        assert!(sp <= -1.0 && sp > -12.0, "{name}: peak {sp:.2} dBFS");
+        // lower bound -18 (was -12): the loudness rule (pegel_tabelle.json) put this graph 9 dB down (presets measured down to -16.2)
+        assert!(sp <= -1.0 && sp > -18.0, "{name}: peak {sp:.2} dBFS");
         assert!(mittel.abs() < 1e-4, "{name}: DC {mittel:e}");
         assert_eq!(schlecht, 0, "{name}");
         assert_eq!(denormal, 0, "{name}");

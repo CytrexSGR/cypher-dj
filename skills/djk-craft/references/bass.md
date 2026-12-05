@@ -243,6 +243,14 @@ beat before or after the chord: it should change with it.
 
 **Pitfall:** Pad and bass both playing the root. The bass loses its job and the low end gets muddy.
 
+**When the chords modulate, the bass can stay a pedal point.** One held low note (the tonic) under chords that move keeps the
+floor steady and lets the harmony travel above it. Written out in notes, it needs no transposition, and a transposed bass
+changes the low end by itself: the same line a fourth higher (`G1` to `C2`) moved the sub from a felt 24 Hz to a booming 32 Hz
+(`djk-live`, `references/studio-gotchas.md`, "The bass and its sub"). Use the pedal when a live harmony lane modulates (H18) and
+the bass must not follow it: write the pedal in plain notes, since a part on `.harm(...)` follows the lane. Played in one
+session, not measured as a general rule; a pedal against chords that stay far from its key reads as tension, so end it on the
+bar where the chords return.
+
 ## B10: Call and response with the kick
 
 **When:** The kick is broken or syncopated, or the human wants the bass to feel like it answers the drums.

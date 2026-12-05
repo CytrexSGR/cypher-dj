@@ -9,6 +9,11 @@ You build a track from the idea to an exported file through the MCP server **`dj
 studio's page server; you change it only with command lists, never with files. The human sees every change on the page at
 once and can undo each one.
 
+**First step of every session: call `ueberblick` once, before anything else.** It reads what the studio holds right now (the
+streams, the places, graphs, the library) and changes nothing; then read the project with `proj_lage`.
+
+**Your own notes:** read `references/own-notes.md` if it has entries; write what you learn there, not into the other files: an update keeps this file and replaces the others.
+
 ## The loop you work in
 
 | Step | Tool |
@@ -155,7 +160,7 @@ the value again: `auto_neu` answers the ids it made as `lanes_neu`, `proj_auto {
   client gives up first, so set a long client timeout; a second `urteil` during a run is answered `beschaeftigt`.
 - `mischung {ziel}` gives a rough verdict on the playing master against a genre curve. It is a hint, not a grade.
 - To print a track, group or return to audio, use `proj_resample`: `proj_bounce` and `proj_zusammenfuehren` refuse a chain with inserts (`merge_inserts`). Files of the mix, every track alone and every return: `proj_export_spuren`. Both are in `references/sampler.md`.
-- The MIDI of the parts as a file next to the stems and the master: `proj_export_midi {}` writes `<slug>.mid` with all parts and one file per instrument track for the loop range (or `von_beat` to `bis_beat`). It renders nothing and works with the transport running. Audio, stream and machine tracks and muted tracks are not in it, and `ausgelassen` in the answer names each one with its reason. The chord, arp and groove stages of a track are not applied, so the file holds the clip notes.
+- The MIDI of the parts as a file next to the stems and the master: `proj_export_midi {}` writes `<slug>.mid` with all parts and one file per instrument track for the loop range (or `von_beat` to `bis_beat`). It renders nothing and works with the transport running. Audio, stream and machine tracks and muted tracks are not in it, and `ausgelassen` in the answer names each one with its reason. The deterministic stages of a track's MIDI chain are applied (chord, scale, synced arp, velocity curve and fixed value, groove swing; `stufen: false` writes the clip notes as stored); the random ones (random or free arp, velocity `zufall`, `chance` below 100, groove `humanise`) are not in the file, and `nicht_angewandt` in the answer names them per track.
 - `proj_export {}` renders the loop range to a WAV file and reports `lufs_i`, `lra` and `true_peak_dbtp`. A true peak
   above -1 dBTP or a loudness far from what the human asked for is a fault you name. It is also the cheapest measuring loop for loudness corrections. With `ziel {lufs_i, true_peak_dbtp}` read `lufs_abstand`:
   `ziel_ok` ignores the loudness distance and turns false only on the peak; `ziel_regel` says it in the answer (the distances, the tolerance used, loudness none, true peak any excess).

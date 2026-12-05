@@ -20,6 +20,10 @@ export interface Satz {
 const KOPF_BYTES = 64;
 const SATZ_BYTES = 64;
 const KANAELE_IM_RING = 16;
+// Wave 28 K4: behind the 16-channel block the ring may carry extension channels (slot 16 = stream 10): header reserve[0] = how many (0 in a ring from
+// before), record r of extension channel x at KOPF + cap * 16 * 64 + ((r % cap) * n + x) * 64. This reader knows exactly one and uses none when the header
+// says any other number (the stride would be a guess).
+const ZUSATZ_KANAELE = 1;
 const MAGIC = 'CDJH';
 const VERSION = 1;
 const RATE_HZ = 1000;
@@ -27,6 +31,7 @@ const RATE_HZ = 1000;
 interface Kopf {
   cap: number;
   w: bigint;
+  zusatz: number;   // extension channels this reader can address (0 or ZUSATZ_KANAELE)
 }
 
 function liesKopf(fd: number): Kopf | null {
@@ -40,7 +45,10 @@ function liesKopf(fd: number): Kopf | null {
   const cap = buf.readUInt32LE(16);
   if (version !== VERSION || rate !== RATE_HZ || kanaele !== KANAELE_IM_RING) return null;
   const w = buf.readBigUInt64LE(32);
-  return { cap, w };
+  // the extension counts only when the header names exactly what this reader knows and the file really holds the block (a ring grown by the kern is complete before the flag is set)
+  const hauptBytes = KOPF_BYTES + cap * KANAELE_IM_RING * SATZ_BYTES;
+  const zusatz = buf.readUInt32LE(20) === ZUSATZ_KANAELE && fs.fstatSync(fd).size >= hauptBytes + cap * ZUSATZ_KANAELE * SATZ_BYTES ? ZUSATZ_KANAELE : 0;
+  return { cap, w, zusatz };
 }
 
 function liesSatz(buf: Buffer, off: number): Satz {
@@ -90,6 +98,7 @@ export class OhrLeser {
     try {
       const kopf = liesKopf(fd);
       if (!kopf) return 0;
+      if (this.kanaele.some((k) => k >= KANAELE_IM_RING + kopf.zusatz)) return 0;   // an extension channel this ring does not carry (a ring from before): no data, never another channel's
       const wNeu = kopf.w;
       if (wNeu <= this.wAlt) {
         this.wAlt = wNeu; // ein Neustart des Schreibers (w kleiner als bekannt) fängt sauber neu an
@@ -113,11 +122,24 @@ export class OhrLeser {
         fs.readSync(fd, gesamt, 0, biscap * zeilenBytes, KOPF_BYTES + zeileVon * zeilenBytes);
         fs.readSync(fd, gesamt, biscap * zeilenBytes, (anzahl - biscap) * zeilenBytes, KOPF_BYTES);
       }
+      // the extension block, only when a channel of it is asked for: the same record range, one 64-byte record per row
+      let zusatzPuffer: Buffer | null = null;
+      if (this.kanaele.some((k) => k >= KANAELE_IM_RING)) {
+        const zb = kopf.zusatz * SATZ_BYTES;
+        const basis = KOPF_BYTES + kopf.cap * zeilenBytes;
+        zusatzPuffer = Buffer.alloc(anzahl * zb);
+        if (anzahl <= biscap) {
+          fs.readSync(fd, zusatzPuffer, 0, anzahl * zb, basis + zeileVon * zb);
+        } else {
+          fs.readSync(fd, zusatzPuffer, 0, biscap * zb, basis + zeileVon * zb);
+          fs.readSync(fd, zusatzPuffer, biscap * zb, (anzahl - biscap) * zb, basis);
+        }
+      }
       for (let i = 0; i < anzahl; ++i) {
         for (const kanal of this.kanaele) {
-          const off = i * zeilenBytes + kanal * SATZ_BYTES;
           const arr = this.puffer.get(kanal)!;
-          arr.push(liesSatz(gesamt, off));
+          if (kanal < KANAELE_IM_RING) arr.push(liesSatz(gesamt, i * zeilenBytes + kanal * SATZ_BYTES));
+          else arr.push(liesSatz(zusatzPuffer!, i * kopf.zusatz * SATZ_BYTES + (kanal - KANAELE_IM_RING) * SATZ_BYTES));
         }
       }
       for (const arr of this.puffer.values()) if (arr.length > this.halte) arr.splice(0, arr.length - this.halte);   // once per call, not per record
@@ -590,28 +612,29 @@ export class Hoerscheinstelle {
 // ---- Oscilloscope: condenses the 1 ms envelope records of one channel (Hand tool `oszilloskop`, GET /oszi) ----
 // This is the envelope ring (peak, band RMS per 48-sample window), not samples: a true sample jump is invisible here.
 // Channels the kern writes into the ring (core_signalbox.cpp huellen_block: ring index = mixer order). 8..11 are the Baukasten streams
-// erz/5..7 and erz/9 (stream 10 has no slot in any kern). A kern from before that fix wrote the slots 8 and 9 for erz/6 and erz/7 and nothing
-// for erz/5 and erz/9, so ringKanal() asks the capability file before it names a slot.
+// erz/5..7 and erz/9; erz/10 sits in the extension channel 16 behind the 16-channel block (wave 28 K4; a kern from before has no slot for it). A kern from
+// before the slot fix wrote the slots 8 and 9 for erz/6 and erz/7 and nothing for erz/5 and erz/9, so ringKanal() asks the capability file before it
+// names a slot.
 export const OSZI_KANAELE: Record<string, number> = {
   'deck/1': 0, 'deck/2': 1, 'deck/3': 2, 'deck/4': 3, 'erz/1': 4, 'erz/2': 5, 'erz/3': 6, 'erz/4': 7,
-  'erz/5': 8, 'erz/6': 9, 'erz/7': 10, 'erz/9': 11, 'pad/1': 12, 'pad/2': 13, master: 14, cue: 15,
+  'erz/5': 8, 'erz/6': 9, 'erz/7': 10, 'erz/9': 11, 'pad/1': 12, 'pad/2': 13, master: 14, cue: 15, 'erz/10': 16,
 };
-const STROM_KANAELE = ['erz/5', 'erz/6', 'erz/7', 'erz/9'];
+const STROM_KANAELE = ['erz/5', 'erz/6', 'erz/7', 'erz/9', 'erz/10'];
 const KERN_ALT_SLOTS: Record<string, number> = { 'erz/6': 8, 'erz/7': 9 };   // measured on the kern before the slot fix
 export type RingKanal = { slot: number } | { fehler: 'kanal' | 'kein_ring_kanal' };
 
 // Which ring slot carries the channel on the RUNNING kern: the capability file next to the ring lists `huellen_slots` (kern-faehigkeiten.json,
 // written by the kern at start). Without that key the kern is an old one: its stream slots are shifted, so only what was measured there is named.
 export function ringKanal(kanal: string, huellenPfad: string): RingKanal {
-  if (!Object.hasOwn(OSZI_KANAELE, kanal) && kanal !== 'erz/10') return { fehler: 'kanal' };
-  if (!STROM_KANAELE.includes(kanal) && kanal !== 'erz/10') return { slot: OSZI_KANAELE[kanal] };
+  if (!Object.hasOwn(OSZI_KANAELE, kanal)) return { fehler: 'kanal' };
+  if (!STROM_KANAELE.includes(kanal)) return { slot: OSZI_KANAELE[kanal] };
   let slots: Record<string, unknown> | null = null;
   try {
     const j = JSON.parse(fs.readFileSync(path.join(path.dirname(huellenPfad), 'kern-faehigkeiten.json'), 'utf8')) as { huellen_slots?: unknown };
     if (j.huellen_slots !== null && typeof j.huellen_slots === 'object') slots = j.huellen_slots as Record<string, unknown>;
   } catch { /* missing or unreadable: an old kern */ }
   const s = slots === null ? KERN_ALT_SLOTS[kanal] : slots[kanal];
-  return typeof s === 'number' && Number.isInteger(s) && s >= 0 && s < KANAELE_IM_RING ? { slot: s } : { fehler: 'kein_ring_kanal' };
+  return typeof s === 'number' && Number.isInteger(s) && s >= 0 && s < KANAELE_IM_RING + ZUSATZ_KANAELE ? { slot: s } : { fehler: 'kein_ring_kanal' };
 }
 export const OSZI_PUNKTE_MAX = 600;
 export const OSZI_BODEN_DB = -200;                // silence, finite on purpose (no -Infinity in JSON)
@@ -619,7 +642,7 @@ export const OSZI_EINSATZ_SCHWELLE_DB = 6;        // onset: block level rises th
 export const OSZI_KLICK_SCHWELLE_DB = 20;         // click suspect: one ms peak exceeds both neighbours by more than this
 const OSZI_BLOCK_MS = 10;                         // onset detection works on the median peak of 10 ms blocks
 const OSZI_VORLAUF_BLOECKE = 5;
-const OSZI_PAUSE_MS = 100;                        // no second onset within this time
+export const OSZI_TOTZEIT_MS = 50;                // dead time after an onset (W27 A1: it replaces the fixed 100 ms pause); a hit this close after an onset is one onset with it (a 30 ms flam; the 10 ms blocks need the room)
 const OSZI_HOERBAR_DB = -70;                      // blocks below this never start an onset; click needs the peak above it
 const OSZI_PUMP_HOERBAR_DB = -60;                 // beats whose low band stays below this do not count for the pump depth
 
@@ -696,16 +719,34 @@ export function oszi(saetze: Satz[], opt: OsziOpt): OsziAntwort {
     const w = sp.slice(b * OSZI_BLOCK_MS, (b + 1) * OSZI_BLOCK_MS).sort((x, y) => x - y);
     bloecke.push(dbAmp((w[OSZI_BLOCK_MS / 2 - 1] + w[OSZI_BLOCK_MS / 2]) / 2));
   }
-  let sperreBis = -1;
+  // The detector has no fixed pause. After an onset it follows the level: the peak block since the onset is remembered, and the next onset must rise over the
+  // quietest block AFTER that peak (within the lead-in), so a long attack ramp is one onset and a hit on the tail of the last one is a new one as soon as the
+  // tail has fallen below it. Only a short dead time (OSZI_TOTZEIT_MS) is fixed. The date is refined from the 10 ms block to the first ms that crosses the threshold.
+  const lin = (db: number): number => 10 ** (db / 20);
+  let einsatzBlock = -Infinity, spitzeBlock = -1, spitzePegel = -Infinity;
   for (let b = OSZI_VORLAUF_BLOECKE; b < bloecke.length; ++b) {
     const t = b * OSZI_BLOCK_MS;
-    if (t < sperreBis || bloecke[b] < OSZI_HOERBAR_DB) continue;
-    const vorher = Math.min(...bloecke.slice(b - OSZI_VORLAUF_BLOECKE, b));
-    const anstieg = bloecke[b] - Math.max(vorher, -90);
-    if (anstieg >= einsatzSchwelle) {
-      einsaetze.push({ t_ms: rel(t), db: rund1(anstieg) });
-      sperreBis = t + OSZI_PAUSE_MS;
+    const ab = Math.max(b - OSZI_VORLAUF_BLOECKE, spitzeBlock + 1);
+    if (t - einsatzBlock * OSZI_BLOCK_MS >= OSZI_TOTZEIT_MS && ab < b && bloecke[b] >= OSZI_HOERBAR_DB) {
+      const vorher = Math.max(Math.min(...bloecke.slice(ab, b)), -90);
+      if (bloecke[b] - vorher >= einsatzSchwelle) {
+        // refine: from the quietest record around the block boundary (the foot of the hit; the tail of the hit before decays into it) the first record
+        // that stands einsatzSchwelle over the quiet reference
+        const grenze = lin(vorher) * lin(einsatzSchwelle);
+        const bis = Math.min(sp.length, t + OSZI_BLOCK_MS / 2);
+        let i = (b - 1) * OSZI_BLOCK_MS;
+        for (let k = i; k < bis; ++k) if (sp[k] <= sp[i]) i = k;
+        while (i < bis && sp[i] < grenze) ++i;
+        einsaetze.push({ t_ms: rel(i), db: rund1(bloecke[b] - vorher) });
+        einsatzBlock = b;
+        spitzeBlock = b;
+        spitzePegel = bloecke[b];
+        continue;
+      }
     }
+    // inside the dead time a second hit (a flam) is part of the same onset: its rise moves the peak, so the next onset needs a fall first
+    const hit = ab < b && bloecke[b] - Math.max(Math.min(...bloecke.slice(ab, b)), -90) >= einsatzSchwelle;
+    if (spitzeBlock >= 0 && (bloecke[b] >= spitzePegel || hit)) { spitzeBlock = b; spitzePegel = Math.max(spitzePegel, bloecke[b]); }
   }
 
   // pump depth: per whole beat of the master-clock grid (Satz.beat) max/min of the smoothed low-band envelope, averaged
@@ -795,6 +836,7 @@ export interface TaktMessung {
   rms_db: number;               // power sum of the six band RMS values, averaged over the bar
   baender_db: number[];         // six bands: RMS over the bar in dB (sub, tief, tiefmitte, mitte, praesenz, hoch)
   einsaetze: number;            // onsets inside the bar (transient density)
+  einsatz_ms?: number[];        // W25 F5: where those onsets lie, ms after the first record of the bar (records are 1 ms); only when the bar has onsets
   praesenz_rel_db: number;      // 2-6 kHz against the body (90 Hz-2 kHz), bar mean power, dB
   praesenz_rel_spitze_db: number; // the same ratio in the loudest 100 ms block of the bar
 }
@@ -860,10 +902,11 @@ export function takteMessen(saetze: Satz[], opt: { proTakt: number; takte: numbe
       spitzeV = Math.max(spitzeV, verhaeltnis(body / PRAESENZ_BLOCK_MS, pr / PRAESENZ_BLOCK_MS));
     }
     const mittel = verhaeltnis((bandL[1] + bandL[2] + bandL[3]) / n, bandL[4] / n);
+    const imTakt = einsaetze.map((e) => reihe.length - 1 + e.t_ms).filter((idx) => idx >= von && idx < bis).map((idx) => idx - von);
     return {
       takt: g.takt + 1, n, spitze_db: rund1(dbAmp(sp)), rms_db: rund1(leistungDb(leist / n)),
       baender_db: bandL.map((l) => rund1(leistungDb(l / n))),
-      einsaetze: einsaetze.filter((e) => { const idx = reihe.length - 1 + e.t_ms; return idx >= von && idx < bis; }).length,
+      einsaetze: imTakt.length, ...(imTakt.length > 0 ? { einsatz_ms: imTakt } : {}),
       praesenz_rel_db: rund1(mittel), praesenz_rel_spitze_db: rund1(Math.max(spitzeV, mittel)),
     };
   });

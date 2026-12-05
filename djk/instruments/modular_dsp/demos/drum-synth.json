@@ -205,6 +205,7 @@
     {"id": "vel", "art": "mul"},
     {"id": "k_master", "art": "regler", "nr": 40, "min": 0, "max": 2, "vorgabe": 0.5},
     {"id": "master", "art": "mul"},
+    {"id": "pegel_aus_x", "art": "mul", "b": 1.25531},
     {"id": "aus", "art": "ausgang"}
   ],
   "kanten": [
@@ -471,6 +472,7 @@
     {"von": "note.vel", "nach": "vel.b"},
     {"von": "vel.aus", "nach": "master.a"},
     {"von": "k_master.aus", "nach": "master.b"},
-    {"von": "master.aus", "nach": "aus.x"}
+    {"von": "master.aus", "nach": "pegel_aus_x.a"},
+    {"von": "pegel_aus_x.aus", "nach": "aus.x"}
   ]
 }

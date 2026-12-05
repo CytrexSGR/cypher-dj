@@ -1,0 +1,279 @@
+{
+ "synth-mono": {
+  "einfuegen": true,
+  "b": 0.534072
+ },
+ "synth-poly": {
+  "einfuegen": true,
+  "b": 0.649515
+ },
+ "synth-neuro": {
+  "einfuegen": true,
+  "b": 0.424792
+ },
+ "lead": {
+  "knoten": [
+   "pegel"
+  ],
+  "b": 0.107312
+ },
+ "hartsync-lead": {
+  "knoten": [
+   "pegel"
+  ],
+  "b": 0.0907602
+ },
+ "ms20-goa-lead": {
+  "knoten": [
+   "pegel"
+  ],
+  "b": 0.0841938
+ },
+ "diode-acid-bass": {
+  "knoten": [
+   "pegel"
+  ],
+  "b": 0.127631
+ },
+ "diode-goa-linie": {
+  "knoten": [
+   "pegel"
+  ],
+  "b": 0.230634
+ },
+ "hartsync-bass": {
+  "knoten": [
+   "pegel"
+  ],
+  "b": 0.110685
+ },
+ "ms20-bass": {
+  "knoten": [
+   "pegel"
+  ],
+  "b": 0.117585
+ },
+ "juno-pad": {
+  "einfuegen": true,
+  "b": 0.995
+ },
+ "juno-pad-dyn": {
+  "einfuegen": true,
+  "b": 1.33354
+ },
+ "juno-pad-echo": {
+  "einfuegen": true,
+  "b": 1.47085
+ },
+ "juno-pad-hall": {
+  "einfuegen": true,
+  "b": 1.015
+ },
+ "sem-pad": {
+  "knoten": [
+   "pegel"
+  ],
+  "b": 0.2418
+ },
+ "sem-house-akkord": {
+  "knoten": [
+   "pegel"
+  ],
+  "b": 0.238938
+ },
+ "hartsync-pad": {
+  "einfuegen": true,
+  "b": 0.693449
+ },
+ "formant-neuro-bass": {
+  "knoten": [
+   "pegel"
+  ],
+  "b": 0.159348
+ },
+ "mseg-neuro-bass": {
+  "knoten": [
+   "pegel"
+  ],
+  "b": 0.536048
+ },
+ "rueckkopplung": {
+  "knoten": [
+   "pegel"
+  ],
+  "b": 0.94
+ },
+ "bassmusik": {
+  "einfuegen": true,
+  "b": 0.67213
+ },
+ "wavetable-chor": {
+  "einfuegen": true,
+  "b": 0.946462
+ },
+ "wavetable-reese": {
+  "knoten": [
+   "pegel_l",
+   "pegel_r"
+  ],
+  "b": 0.0929994
+ },
+ "wavetable-supersaw": {
+  "einfuegen": true,
+  "b": 0.750379
+ },
+ "fm-lead": {
+  "einfuegen": true,
+  "b": 0.327541
+ },
+ "fm-bass": {
+  "knoten": [
+   "pegel"
+  ],
+  "b": 0.105697
+ },
+ "fm-epiano": {
+  "einfuegen": true,
+  "b": 0.626138
+ },
+ "fm-glocke": {
+  "einfuegen": true,
+  "b": 0.626587
+ },
+ "saite-gitarre": {
+  "knoten": [
+   "pegel"
+  ],
+  "b": 0.47745
+ },
+ "saite-harfe": {
+  "knoten": [
+   "pegel"
+  ],
+  "b": 0.366277
+ },
+ "saite-klavier": {
+  "knoten": [
+   "pegel"
+  ],
+  "b": 0.215078
+ },
+ "saite-karplus": {
+  "knoten": [
+   "pegel"
+  ],
+  "b": 0.612021
+ },
+ "saite": {
+  "einfuegen": true,
+  "b": 0.890841
+ },
+ "resonator-glocke": {
+  "einfuegen": true,
+  "b": 0.642594
+ },
+ "resonator-marimba": {
+  "einfuegen": true,
+  "b": 0.51768
+ },
+ "resonator-metall": {
+  "einfuegen": true,
+  "b": 1.10913
+ },
+ "kamm-goa-zupf": {
+  "einfuegen": true,
+  "b": 0.781206
+ },
+ "granular-pad": {
+  "knoten": [
+   "pegel_l",
+   "pegel_r"
+  ],
+  "b": 0.169045
+ },
+ "granular-textur": {
+  "knoten": [
+   "pegel_l",
+   "pegel_r"
+  ],
+  "b": 1.0401
+ },
+ "granular-drone": {
+  "knoten": [
+   "pegel_l",
+   "pegel_r"
+  ],
+  "b": 0.09957
+ },
+ "goa-blubber-lead": {
+  "knoten": [
+   "pegel"
+  ],
+  "b": 0.528386
+ },
+ "roehre-lead": {
+  "knoten": [
+   "pegel"
+  ],
+  "b": 0.175734
+ },
+ "saege-ladder": {
+  "einfuegen": true,
+  "b": 1.31
+ },
+ "bass-banddrive": {
+  "einfuegen": true,
+  "b": 0.343558
+ },
+ "chip-puls": {
+  "einfuegen": true,
+  "b": 0.436965
+ },
+ "chip-dreieck": {
+  "einfuegen": true,
+  "b": 0.178095
+ },
+ "sampler-fairlight": {
+  "knoten": [
+   "pl",
+   "pr"
+  ],
+  "b": 0.41478
+ },
+ "amiga": {
+  "einfuegen": true,
+  "b": 0.28028
+ },
+ "gated-hall-snare": {
+  "einfuegen": true,
+  "b": 0.88147
+ },
+ "metall-hihat": {
+  "einfuegen": true,
+  "b": 0.68585
+ },
+ "metall-crash": {
+  "einfuegen": true,
+  "b": 0.63506
+ },
+ "metall-ride": {
+  "einfuegen": true,
+  "b": 0.81817
+ },
+ "resonator-conga": {
+  "einfuegen": true,
+  "b": 1.11
+ },
+ "kick-synth": {
+  "einfuegen": true,
+  "b": 0.42747
+ },
+ "chip-rauschen": {
+  "einfuegen": true,
+  "b": 1.30124
+ },
+ "drum-synth": {
+  "einfuegen": true,
+  "b": 1.25531
+ }
+}

@@ -11,6 +11,16 @@ const PAD_HALL: &str = include_str!("../demos/juno-pad-hall.json");
 
 fn akkord(regler: &[(usize, f32)]) -> Vec<(f32, f32)> { spiele_graph(PAD_HALL, &[45, 49, 52, 57], regler) }
 
+/// The pad variants carry their own output trim (loudness plan: each variant is trimmed to the target on its own), so a bit
+/// comparison between two variants runs on graphs with `pegel_aus_*` put back to 1.0 (x * 1.0 is x): the state these pins were taken at.
+fn ohne_pegel(g: &str) -> String {
+    let mut j: serde_json::Value = serde_json::from_str(g).unwrap();
+    for k in j["knoten"].as_array_mut().unwrap() {
+        if k["id"].as_str().is_some_and(|i| i.starts_with("pegel_aus_")) { k["b"] = serde_json::json!(1.0); }
+    }
+    j.to_string()
+}
+
 #[test]
 fn grundstellung_ist_hoerbar() {
     let x = akkord(&[]);
@@ -87,7 +97,7 @@ fn hall_klingt_nach_dem_loslassen_nach() {
 fn mit_mix_null_bitgleich_mit_pad_v2() {
     let j = PAD_HALL.replace(r#""mix": 0.25"#, r#""mix": 0"#);
     assert_ne!(j, PAD_HALL, "Muster nicht gefunden");
-    let (mut a, mut b) = (uebersetze(PAD, SR).unwrap(), uebersetze(&j, SR).unwrap());
+    let (mut a, mut b) = (uebersetze(&ohne_pegel(PAD), SR).unwrap(), uebersetze(&ohne_pegel(&j), SR).unwrap());
     for p in [&mut a, &mut b] {
         for nr in 1..=REGLER {
             p.setze_regler(nr, 0.5);

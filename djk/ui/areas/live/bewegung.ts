@@ -17,11 +17,15 @@ export type BewegungsQuelle = 'muster' | 'graph' | 'klang' | 'regler' | 'szene' 
 export class BewegungsBuch {
   private readonly eintraege = new Map<string, { ms: number; quelle: BewegungsQuelle }>();
   private szeneMs: number | null = null;
+  private readonly hoerer: ((schluessel: string, quelle: BewegungsQuelle) => void)[] = [];
   readonly startMs: number;
   constructor(startMs: number) { this.startMs = startMs; }
+  /** Another reader of the same events (the counter of material age, gewissen.ts): called for every noted event, in the order they come. */
+  hoere(f: (schluessel: string, quelle: BewegungsQuelle) => void): void { this.hoerer.push(f); }
   vermerke(schluessel: string, quelle: BewegungsQuelle, ms: number = Date.now()): void {
     const alt = this.eintraege.get(schluessel);
     if (alt === undefined || ms >= alt.ms) this.eintraege.set(schluessel, { ms, quelle });
+    for (const f of this.hoerer) f(schluessel, quelle);
   }
   vermerkeSzene(ms: number = Date.now()): void { if (this.szeneMs === null || ms > this.szeneMs) this.szeneMs = ms; }
   /** The newest known change of a key: its own entry, a scene load, or the start of the book. */

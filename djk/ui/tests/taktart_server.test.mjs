@@ -66,9 +66,10 @@ test('/lage carries taktart [3,4] in 3/4; the key is absent in 4/4 and with no p
 test('SSE taktart {proTakt:3} after taktart_setzen [3,4], {proTakt:4} after undo, no taktart event in a 4/4 session', async (t) => {
   const s = await aufbau(t);
   const strom = sse(s.url); t.after(() => strom.zu());
+  assert.ok(await strom.anfangsbild(), 'the stream is connected before the test acts: the empty check below proves nothing on a stream that was not');
   const rev = await oeffne(s);
   await post(s.url, '/regler', { pfad: 'master/pegel', nach: -3 });
-  await new Promise((r) => setTimeout(r, 150));
+  await new Promise((r) => setTimeout(r, 150));   // negative check: nothing arrives, so a short quiet period is all there is to wait for
   assert.deepEqual(strom.ereignisse.filter((e) => e.a === 'taktart'), [], '4/4 session: no event');
   const r = await s.aendern([3, 4], rev);
   assert.ok(await bis(() => strom.ereignisse.some((e) => e.a === 'taktart')));

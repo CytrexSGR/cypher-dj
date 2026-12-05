@@ -30,7 +30,7 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   strom_ohne_erzeuger: 'no erzeuger process serves that stream, so a pattern for it would stay silent; start djk-stroeme first',
   bogen: 'the arc is not valid; the text names the field',
   bogen_schleife: 'an arc cannot loop; repeat it with warte bis spur_ende and a new bogen',
-  anker_vorbei: 'the requested anchor bar is no longer ahead; pick the bar named in fruehester_takt or a later one',
+  anker_vorbei: 'the requested anchor bar is no longer ahead; pick the bar named in fruehester_takt or a later one, or anchor symbolically with ab: "takt", "phrase" or "phrase+1" (spur and bogen), which the server resolves at the moment of the call',
   szene_vorhanden: 'a scene of that name exists: a live scene is replaced with aktion ersetzen, a jam scene by saving it without nur_neu; or pick another name',
   szene_unbekannt: 'no scene of that name in the open project (a live scene or a jam scene of the module); read the scene names first',
   takt_ungueltig: 'the bar is not a whole number from 1 to the length of that take',

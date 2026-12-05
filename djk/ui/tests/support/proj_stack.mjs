@@ -8,21 +8,7 @@ export const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 // The cap counts 20 ms steps (a loaded runner stretches it, as before); the wall clock bounds it at 10x so a starved timer cannot hold a file for minutes.
 export async function bis(pruef, ms = 3000) { for (let t = 0, t0 = Date.now(); t < ms && !pruef() && Date.now() - t0 < ms * 10; t += 20) await warte(20); return pruef(); }
 
-export function sse(url) {
-  const ereignisse = [];
-  const ac = new AbortController();
-  (async () => {
-    const r = await fetch(`${url}/strom`, { signal: ac.signal });
-    const dec = new TextDecoder();
-    let puffer = '';
-    for await (const teil of r.body) {
-      puffer += dec.decode(teil, { stream: true });
-      let i;
-      while ((i = puffer.indexOf('\n\n')) >= 0) { ereignisse.push(JSON.parse(puffer.slice(6, i))); puffer = puffer.slice(i + 2); }
-    }
-  })().catch(() => {});
-  return { ereignisse, zu: () => ac.abort() };
-}
+export { sse } from './sse_stream.mjs';
 
 const RUF_CAP_MS = 180000;
 export async function ruf(url, methode, pfad, koerper, kopf = {}) {

@@ -44,11 +44,38 @@ const MAIN: [(&str, &str, &str); 36] = [
     ("recipes/lead-fm.json", "1", "da834041a44832fd"),
 ];
 
+/// Output trims that the loudness rule (`level_setzen.py`, `pegel_tabelle.json`, recipe PEGEL) set on these graphs after the
+/// pins were taken: (graph, node, the trim the pins were taken at). A trim is a pure gain change of the graph, not of the
+/// engine, so the pin puts it back and keeps proving that the engine renders the pre-`fm` graph bit for bit. The nodes
+/// `pegel_aus_*` that the script inserts in front of the output go to 1.0 (x * 1.0 is x).
+const ALTE_PEGEL: &[(&str, &str, f64)] = &[
+    ("fm-bass.json", "pegel", 0.36),
+    ("recipes/bass-fm.json", "pegel_l", 0.744),
+    ("recipes/bass-fm.json", "pegel_r", 0.744),
+    ("recipes/lead-fm.json", "pegel_l", 0.1525),
+    ("recipes/lead-fm.json", "pegel_r", 0.1525),
+];
+
+fn ohne_pegel_tabelle(name: &str, json: &str) -> String {
+    let mut g: serde_json::Value = serde_json::from_str(json).unwrap();
+    for k in g["knoten"].as_array_mut().unwrap() {
+        let id = k["id"].as_str().unwrap().to_string();
+        if id.starts_with("pegel_aus_") {
+            k["b"] = serde_json::json!(1.0);
+        }
+        if let Some((_, _, b)) = ALTE_PEGEL.iter().find(|(g, n, _)| *g == name && *n == id) {
+            k["b"] = serde_json::json!(b);
+        }
+    }
+    serde_json::to_string(&g).unwrap()
+}
+
 #[test]
 fn die_sechs_fm_graphen_rendern_bitgleich_zu_main() {
     let alle = graphen();
     for (name, einst, soll) in MAIN {
         let json = &alle.iter().find(|(n, _)| n == name).unwrap_or_else(|| panic!("{name} missing")).1;
+        let json = &ohne_pegel_tabelle(name, json);
         let knopf = (einst != "start").then(|| einst.parse::<f32>().unwrap());
         let mut p = lade(json).unwrap_or_else(|f| panic!("{name}: {f}"));
         let ist = format!("{:016x}", fingerabdruck(&spiele(&mut p, knopf)));

@@ -20,7 +20,7 @@ use crate::adsr::{Adsr, AdsrZeiten};
 use crate::kamm::Kamm;
 use crate::lfo::Lfo;
 use crate::krume::Krume;
-use crate::programm::{Spur, MAX_STIMMEN};
+use crate::programm::{SpurN, MAX_STIMMEN};
 use crate::sampler::{Eingabe, Einstellung as SampEinst, NotenWahl, Sampler};
 use crate::svf::Svf;
 use crate::wahl::{Einstellung as WahlEinst, Stimme as Wahl, MAX_EIN};
@@ -197,7 +197,7 @@ fn lfo_phase(beat: f64, beats: f64) -> f32 {
     ((beat - 0.0) / beats).rem_euclid(1.0) as f32
 }
 
-pub struct Takt {
+pub struct Takt<const N: usize = MAX_STIMMEN> {
     stimmen: usize,
     daten: Box<[f32]>,
     grenzen: Option<Box<[usize]>>,
@@ -227,19 +227,19 @@ pub struct Takt {
     /// `lief` of each branch group: it ran in the previous sample
     lief: [bool; GRUPPEN],
     // per voice state
-    f_env: [Adsr; MAX_STIMMEN],
-    amp_env: [Adsr; MAX_STIMMEN],
-    samp: [[Sampler; MAX_STIMMEN]; 5],
-    br: [Krume; MAX_STIMMEN],
-    srr: [Krume; MAX_STIMMEN],
-    bw_hp: [Svf; MAX_STIMMEN],
-    bw_lp: [Svf; MAX_STIMMEN],
-    od_pre: [Adaa1; MAX_STIMMEN],
-    od_post: [Adaa1; MAX_STIMMEN],
-    f_multi: [Svf; MAX_STIMMEN],
-    f_ladder: [Ladder; MAX_STIMMEN],
-    reso_glatt: Spur,
-    f_legacy: [Svf; MAX_STIMMEN],
+    f_env: [Adsr; N],
+    amp_env: [Adsr; N],
+    samp: [[Sampler; N]; 5],
+    br: [Krume; N],
+    srr: [Krume; N],
+    bw_hp: [Svf; N],
+    bw_lp: [Svf; N],
+    od_pre: [Adaa1; N],
+    od_post: [Adaa1; N],
+    f_multi: [Svf; N],
+    f_ladder: [Ladder; N],
+    reso_glatt: SpurN<N>,
+    f_legacy: [Svf; N],
     kamm_minus: Vec<Kamm>,
     kamm_plus: Vec<Kamm>,
     eq: Box<crate::eq::EqBlock>,
@@ -251,7 +251,7 @@ fn eq_frei(name: &str) -> f32 {
     crate::eq::FREI.iter().find(|(n, _)| *n == name).map(|(_, v)| *v).unwrap_or(0.0)
 }
 
-impl Takt {
+impl<const N: usize> Takt<N> {
     /// `stimmen` voices; `daten` the stereo frames of the one sample file; `grenzen` the slice table of the SLICE mode (none: the
     /// whole file is one slice); `grund` the root frequency of all five players; `pegel` the fixed output gain.
     pub fn neu(stimmen: usize, sr: f32, daten: Box<[f32]>, grenzen: Option<Box<[usize]>>, grund: f32, pegel: f32) -> Self {
@@ -282,19 +282,19 @@ impl Takt {
             od_post_w: Wahl::default(),
             lfo: std::array::from_fn(|_| LfoZug::neu(stimmen)),
             lief: [true; GRUPPEN],
-            f_env: [Adsr::default(); MAX_STIMMEN],
-            amp_env: [Adsr::default(); MAX_STIMMEN],
-            samp: [[Sampler::default(); MAX_STIMMEN]; 5],
-            br: [Krume::default(); MAX_STIMMEN],
-            srr: [Krume::default(); MAX_STIMMEN],
-            bw_hp: [Svf::default(); MAX_STIMMEN],
-            bw_lp: [Svf::default(); MAX_STIMMEN],
-            od_pre: [Adaa1::default(); MAX_STIMMEN],
-            od_post: [Adaa1::default(); MAX_STIMMEN],
-            f_multi: [Svf::default(); MAX_STIMMEN],
-            f_ladder: [Ladder::default(); MAX_STIMMEN],
-            reso_glatt: [0.0; MAX_STIMMEN],
-            f_legacy: [Svf::default(); MAX_STIMMEN],
+            f_env: [Adsr::default(); N],
+            amp_env: [Adsr::default(); N],
+            samp: [[Sampler::default(); N]; 5],
+            br: [Krume::default(); N],
+            srr: [Krume::default(); N],
+            bw_hp: [Svf::default(); N],
+            bw_lp: [Svf::default(); N],
+            od_pre: [Adaa1::default(); N],
+            od_post: [Adaa1::default(); N],
+            f_multi: [Svf::default(); N],
+            f_ladder: [Ladder::default(); N],
+            reso_glatt: [0.0; N],
+            f_legacy: [Svf::default(); N],
             kamm_minus: (0..stimmen).map(|_| Kamm::neu(sr)).collect(),
             kamm_plus: (0..stimmen).map(|_| Kamm::neu(sr)).collect(),
             eq: Box::new(crate::eq::EqBlock::neu(sr, [1, 0, 0, 0], [0; 4])),
@@ -316,19 +316,19 @@ impl Takt {
             z.zuruecksetzen();
         }
         self.lief = [true; GRUPPEN];
-        self.f_env = [Adsr::default(); MAX_STIMMEN];
-        self.amp_env = [Adsr::default(); MAX_STIMMEN];
-        self.samp = [[Sampler::default(); MAX_STIMMEN]; 5];
-        self.br = [Krume::default(); MAX_STIMMEN];
-        self.srr = [Krume::default(); MAX_STIMMEN];
-        self.bw_hp = [Svf::default(); MAX_STIMMEN];
-        self.bw_lp = [Svf::default(); MAX_STIMMEN];
-        self.od_pre = [Adaa1::default(); MAX_STIMMEN];
-        self.od_post = [Adaa1::default(); MAX_STIMMEN];
-        self.f_multi = [Svf::default(); MAX_STIMMEN];
-        self.f_ladder = [Ladder::default(); MAX_STIMMEN];
-        self.reso_glatt = [0.0; MAX_STIMMEN];
-        self.f_legacy = [Svf::default(); MAX_STIMMEN];
+        self.f_env = [Adsr::default(); N];
+        self.amp_env = [Adsr::default(); N];
+        self.samp = [[Sampler::default(); N]; 5];
+        self.br = [Krume::default(); N];
+        self.srr = [Krume::default(); N];
+        self.bw_hp = [Svf::default(); N];
+        self.bw_lp = [Svf::default(); N];
+        self.od_pre = [Adaa1::default(); N];
+        self.od_post = [Adaa1::default(); N];
+        self.f_multi = [Svf::default(); N];
+        self.f_ladder = [Ladder::default(); N];
+        self.reso_glatt = [0.0; N];
+        self.f_legacy = [Svf::default(); N];
         self.kamm_minus.iter_mut().take(stimmen).for_each(|k| k.zuruecksetzen());
         self.kamm_plus.iter_mut().take(stimmen).for_each(|k| k.zuruecksetzen());
         self.eq.zuruecksetzen();
@@ -337,19 +337,19 @@ impl Takt {
     /// The state a branch group starts from when it is read again.
     fn gruppe_zuruecksetzen(&mut self, g: usize) {
         match g {
-            G_OD_PRE => self.od_pre = [Adaa1::default(); MAX_STIMMEN],
-            G_MULTI => self.f_multi = [Svf::default(); MAX_STIMMEN],
+            G_OD_PRE => self.od_pre = [Adaa1::default(); N],
+            G_MULTI => self.f_multi = [Svf::default(); N],
             G_LADDER => {
-                self.f_ladder = [Ladder::default(); MAX_STIMMEN];
-                self.reso_glatt = [0.0; MAX_STIMMEN];
+                self.f_ladder = [Ladder::default(); N];
+                self.reso_glatt = [0.0; N];
             }
             G_LEGACY => {
-                self.f_legacy = [Svf::default(); MAX_STIMMEN];
+                self.f_legacy = [Svf::default(); N];
                 self.f_leg_typ = Wahl::default();
             }
             G_KAMM_MINUS => self.kamm_minus.iter_mut().for_each(|k| k.zuruecksetzen()),
             G_KAMM_PLUS => self.kamm_plus.iter_mut().for_each(|k| k.zuruecksetzen()),
-            _ => self.od_post = [Adaa1::default(); MAX_STIMMEN],
+            _ => self.od_post = [Adaa1::default(); N],
         }
     }
 
@@ -364,8 +364,8 @@ impl Takt {
     /// Only the speed the speed selector reads (and any speed still fading out) is evaluated; inside it only the waves the wave
     /// selector reads. The random instances see the phase only at a wrap (a falling phase), where the graph draws; the
     /// held value is kept in between, so a draw lands where the graph has it. An LFO of depth 0 gives the zeros the graph gives and moves all its selectors on.
-    fn lfos(&mut self, ein: &[Spur; EIN_ZAHL], n: usize, beat: f64) -> [Mod; MAX_STIMMEN] {
-        let mut summe = [[[0.0f32; 3]; 8]; MAX_STIMMEN];
+    fn lfos(&mut self, ein: &[SpurN<N>; EIN_ZAHL], n: usize, beat: f64) -> [Mod; N] {
+        let mut summe = [[[0.0f32; 3]; 8]; N];
         let t: [f32; 8] = std::array::from_fn(|d| lfo_phase(beat, LFO_BEATS[d]));
         for l in 0..3 {
             let b = L1 + 4 * l;
@@ -375,7 +375,7 @@ impl Takt {
             z.ziel.aktualisiere(&self.e_lfo_ziel, ziel_k);
             let braucht = z.tempo.braucht(8);
             let mit_wert = tiefe != 0.0;
-            let mut y = [[0.0f32; MAX_STIMMEN]; 8];
+            let mut y = [[0.0f32; N]; 8];
             for d in 0..8 {
                 let (laeuft, neu) = tor(&mut z.lief[d], (braucht >> d) & 1 == 1);
                 if neu {
@@ -395,7 +395,7 @@ impl Takt {
                         z.halt[i][d] = z.zufall[i][d].bei_phase(t[d], 4);
                     }
                 }
-                let mut halt = [0.0f32; MAX_STIMMEN];
+                let mut halt = [0.0f32; N];
                 for i in 0..n {
                     halt[i] = z.halt[i][d];
                 }
@@ -434,7 +434,7 @@ impl Takt {
                 }
             }
         }
-        let mut m = [Mod::default(); MAX_STIMMEN];
+        let mut m = [Mod::default(); N];
         for i in 0..n {
             let s: [f32; 8] = std::array::from_fn(|dz| add3(summe[i][dz][0], summe[i][dz][1], summe[i][dz][2]) * c(LFO_SKALA[dz]));
             m[i] = Mod { pitch: s[0], cut: s[1], reso: s[2], slice: s[3], br: s[4], od: s[5], pan: s[6], vol: s[7] };
@@ -444,7 +444,7 @@ impl Takt {
 
     /// One sample of all voices: left and right output per voice (voices >= `n` stay 0). `beat` is the host beat (for the LFOs).
     #[allow(clippy::too_many_arguments)]
-    pub fn block(&mut self, ein: &[Spur; EIN_ZAHL], n: usize, beat: f64, sr: f32, k_reso: f32) -> (Spur, Spur) {
+    pub fn block(&mut self, ein: &[SpurN<N>; EIN_ZAHL], n: usize, beat: f64, sr: f32, k_reso: f32) -> (SpurN<N>, SpurN<N>) {
         let n = n.min(self.stimmen);
         let k = |j: usize| ein[j][0];
         let (src_mode, play, tune, fine, slice, repitch, src_lvl) = (k(SRC_MODE), k(PLAY), k(TUNE), k(FINE), k(SLICE), k(REPITCH), k(SRC_LVL));
@@ -481,11 +481,11 @@ impl Takt {
         let lfo_mod = self.lfos(ein, n, beat);
 
         // --- loop 1: up to the base-width filter and the cutoff, per voice
-        let mut bw = [0.0f32; MAX_STIMMEN];
-        let mut cut_hz = [0.0f32; MAX_STIMMEN];
-        let mut reso = [0.0f32; MAX_STIMMEN];
-        let mut od_drive = [0.0f32; MAX_STIMMEN];
-        let mut amp_e = [0.0f32; MAX_STIMMEN];
+        let mut bw = [0.0f32; N];
+        let mut cut_hz = [0.0f32; N];
+        let mut reso = [0.0f32; N];
+        let mut od_drive = [0.0f32; N];
+        let mut amp_e = [0.0f32; N];
         for i in 0..n {
             let lfo = lfo_mod[i];
             let (hz, gate, trig) = (ein[HZ][i], ein[GATE][i], ein[TRIG][i]);
@@ -556,7 +556,7 @@ impl Takt {
         let (eq_l, _) = self.eq.prozess(sl, sr_, &p, &self.eq_vorgabe);
 
         // --- loop 2: the filter machine, overdrive post, amp and pan
-        let (mut l_aus, mut r_aus) = ([0.0f32; MAX_STIMMEN], [0.0f32; MAX_STIMMEN]);
+        let (mut l_aus, mut r_aus) = ([0.0f32; N], [0.0f32; N]);
         for i in 0..n {
             let lfo = lfo_mod[i];
             let (x, cu, re) = (bw[i], cut_hz[i], reso[i]);

@@ -90,7 +90,7 @@ Kern::Kern(double start_bpm, cdj_ring_kopf* ring, Befehlsring* befehle, Ereignis
   std::memset(cue_l_, 0, sizeof cue_l_);
   std::memset(cue_r_, 0, sizeof cue_r_);
   // Ohr (§6.2): ein Analysator je Kanal, auf dem Heap (nicht im Callback), zunächst auf Sample 0 ausgerichtet.
-  for (int k = 0; k < HUELLEN_KANAELE; ++k) {
+  for (int k = 0; k < HUELLEN_ALLE; ++k) {
     huellen_an_[k] = std::make_unique<cypherdj::dsp::AnalyseBaender>(cypherdj::dsp::vertrag_baender());
     huellen_an_[k]->zuruecksetzen(0);
   }

@@ -46,13 +46,20 @@
     {"id": "r_s", "art": "mul", "b": 0.001},
     {"id": "vk_m", "art": "mul", "b": 0.5},
     {"id": "vk", "art": "add", "b": 0.5},
-    {"id": "lvl_g", "art": "mul", "b": 2.5},
+    {"id": "lvl_g", "art": "mul", "b": 2.285},
     {"id": "gain", "art": "mul"},
     {"id": "lp_l", "art": "svf", "pole": 2},
     {"id": "amp_l", "art": "mul"},
     {"id": "lp_r", "art": "svf", "pole": 2},
     {"id": "amp_r", "art": "mul"},
-    {"id": "aus", "art": "ausgang"}
+    {"id": "aus", "art": "ausgang"},
+    {"id": "mr_sel", "art": "mul", "b": 1000.0},
+    {"id": "mr_null", "art": "konst", "wert": 0.0},
+    {"id": "mr_lfo", "art": "lfo", "form": 0, "rate": 5.5},
+    {"id": "mr_tief", "art": "mul", "b": 35.0},
+    {"id": "mr_vib", "art": "mul"},
+    {"id": "mr_w", "art": "wahl", "n": 2, "blende": 0},
+    {"id": "mr_in", "art": "add", "a": 0.0}
   ],
   "kanten": [
     {"von": "note.hz", "nach": "tr.hz"},
@@ -94,6 +101,15 @@
     {"von": "res.aus", "nach": "lp_r.reso"},
     {"von": "lp_r.tp", "nach": "amp_r.a"},
     {"von": "gain.aus", "nach": "amp_r.b"},
-    {"von": "amp_r.aus", "nach": "aus.r"}
+    {"von": "amp_r.aus", "nach": "aus.r"},
+    {"von": "note.mod", "nach": "mr_sel.a"},
+    {"von": "note.mod", "nach": "mr_tief.a"},
+    {"von": "mr_lfo.aus", "nach": "mr_vib.a"},
+    {"von": "mr_tief.aus", "nach": "mr_vib.b"},
+    {"von": "mr_null.aus", "nach": "mr_w.e1"},
+    {"von": "mr_vib.aus", "nach": "mr_w.e2"},
+    {"von": "mr_sel.aus", "nach": "mr_w.wahl"},
+    {"von": "mr_in.aus", "nach": "tr.cent"},
+    {"von": "mr_w.aus", "nach": "mr_in.b"}
   ]
 }

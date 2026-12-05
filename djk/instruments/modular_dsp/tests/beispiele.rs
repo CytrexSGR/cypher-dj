@@ -580,6 +580,8 @@ fn s22_sampler_fairlight_detune_knob_spreads_the_layers() {
 }
 
 /// The graph of S10 to S13 (one sampler, the detune baked into `orchester-schlag.f32`), kept as a fixture to compare levels.
+/// the output trim `pl`/`pr` of demos/sampler-fairlight.json (pegel_tabelle.json)
+const FAIRLIGHT_PEGEL: f64 = 0.41478;
 const SAMPLER_FAIRLIGHT_ALT: &str = include_str!("common/sampler-fairlight-s10.json");
 
 /// Knob 3 at its top is the old sound (+-9 cent): a single A2 for 0.25 s has the level of the old graph with the old
@@ -596,8 +598,10 @@ fn s22_sampler_fairlight_detune_at_the_top_keeps_the_old_level() {
     let mut neu = lade_sampler();
     neu.setze_regler(3, 1.0);
     let neu = pegel(&mut neu);
-    println!("MESS sampler-fairlight A2 first 0.25 s: old graph {alt:.2} dB, knob 3 = 1 {neu:.2} dB, difference {:+.2} dB", neu - alt);
-    assert!((neu - alt).abs() <= 0.5, "difference {:+.2} dB", neu - alt);
+    // the old graph keeps its 0.475 trim; the new one sits at FAIRLIGHT_PEGEL since the loudness rule
+    let soll = 20.0 * (FAIRLIGHT_PEGEL / 0.475).log10();
+    println!("MESS sampler-fairlight A2 first 0.25 s: old graph {alt:.2} dB, knob 3 = 1 {neu:.2} dB, difference {:+.2} dB (trim {soll:+.2})", neu - alt);
+    assert!((neu - alt - soll).abs() <= 0.5, "difference {:+.2} dB, trim {soll:+.2} dB", neu - alt);
 }
 
 /// S22 negative control for the slice wiring: the detune test above uses three equal sines, so it cannot tell whether
@@ -616,9 +620,11 @@ fn s22_sampler_fairlight_reads_three_different_slices() {
     let x: Vec<(f32, f32)> = (0..8_000).map(|_| p.sample_stereo()).collect();
     let mitte = &x[3_000..7_000];
     let (l, r) = (mitte.iter().map(|v| v.0 as f64).sum::<f64>() / 4_000.0, mitte.iter().map(|v| v.1 as f64).sum::<f64>() / 4_000.0);
-    println!("MESS slice wiring plateau: L {l:.4} (want 0.1496), R {r:.4} (want 0.2209)");
-    assert!((l - 0.1496).abs() < 0.012, "left plateau {l}");
-    assert!((r - 0.2209).abs() < 0.012, "right plateau {r}");
+    // the output trim moved from 0.475 to FAIRLIGHT_PEGEL with the loudness rule (docs/presets/LAUTHEIT.md)
+    let k = FAIRLIGHT_PEGEL / 0.475;
+    println!("MESS slice wiring plateau: L {l:.4} (want {:.4}), R {r:.4} (want {:.4})", 0.1496 * k, 0.2209 * k);
+    assert!((l - 0.1496 * k).abs() < 0.012, "left plateau {l}");
+    assert!((r - 0.2209 * k).abs() < 0.012, "right plateau {r}");
 }
 
 // ---- S21: fx-federhall (spring reverb through faltung) and fx-filter-fahrt (32-bar filter ride) ----

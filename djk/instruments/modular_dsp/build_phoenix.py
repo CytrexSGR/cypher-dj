@@ -16,13 +16,17 @@ import math
 import pathlib
 import sys
 
+import ausbau as A
+
 NAME = "synth-phoenix"
 TITEL = "Phoenix"
 STIMMEN = 8
 DATEIEN = ["phoenix-a2.phx", "phoenix-juno.phx", "phoenix-epiano.phx", "phoenix-hartsync.phx"]   # index = SOUND / SOUND B value
 NAMEN = ["Poly", "Juno", "E-Piano", "Hardsync"]    # what the panel names each file (1..32 characters); one entry per file of DATEIEN
 assert len(NAMEN) == len(DATEIEN)
-OUT_GAIN = 2.5            # fixed gain after Level: the file's level bound keeps the partials quiet (the A2 peaks at 0.16), this and the Level default of 0.61 put a single note at about -14 dBFS and the eight-note probe chord under -3 dBFS
+# fixed gain after Level. The file's level bound keeps the partials quiet (the A2 peaks at 0.16); this and the Level default of 0.61
+# put the eight-note chord at velocity 127 at -3 dBFS. Was 2.5; x 0.9141 by the loudness rule (lautheit.json).
+OUT_GAIN = 2.285
 AUSKLANG_MS = 8000        # the voice keeps running this long after the gate falls: the longest Release
 HIER = pathlib.Path(__file__).resolve().parent
 
@@ -109,6 +113,10 @@ def graph():
     for z in "lr":
         e(f"ph.{z}", f"lp_{z}.x"); e("cut.aus", f"lp_{z}.cutoff"); e("res.aus", f"lp_{z}.reso")
         e(f"lp_{z}.tp", f"amp_{z}.a"); e("gain.aus", f"amp_{z}.b"); e(f"amp_{z}.aus", f"aus.{z}")
+    # mod wheel: vibrato on the cent port of tr (0 at rest, +-35 cents at 5.5 Hz at full wheel; spec 2026-12-04-mod-wheel-vibrato)
+    A.modrad({'knoten': knoten, 'kanten': kanten}, "tr.cent", "cent")
+    # tr.cent had no edge and no value, so the join has no old term: say so with an explicit 0.0 (the port default) on mr_in.a
+    next(x for x in knoten if x["id"] == "mr_in")["a"] = 0.0
     return {"format": "baukasten/2", "name": NAME, "stimmen": STIMMEN, "regler_namen": {str(x[0]): x[2] for x in K}, "knoten": knoten, "kanten": kanten}
 
 

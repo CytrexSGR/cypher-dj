@@ -17,6 +17,8 @@ use schritt::{spur, lese_spur, kandidaten, summe_lr, key_lr, in_stimme0, phase_w
 /// Höchstzahl der Stimmen eines Graphen; `stimmen` im JSON darf 1..=MAX_STIMMEN sein.
 pub const MAX_STIMMEN: usize = 16;
 pub type Spur = [f32; MAX_STIMMEN];
+/// A lane of a program that runs `N` voices wide; `Spur` is the 16-wide one.
+pub type SpurN<const N: usize> = [f32; N];
 /// Number of knobs a graph may define (`regler` nodes `nr` 1..=REGLER). Widened from 8 to 32 and then to 64 on 2026-11-11;
 /// the hosts (core tables, VST3 parameters, page) follow in their own sweep.
 pub const REGLER: usize = 64;
@@ -30,38 +32,38 @@ pub enum Quelle {
 }
 
 
-pub struct Programm {
+pub struct Programm<const N: usize = MAX_STIMMEN> {
     pub name: String,
     pub stimmen: usize,
     sr: f32,
     /// Glättungsfaktor der Resonanz (einpolig, 5 ms; Spec E10)
     k_reso: f32,
-    schritte: Vec<Schritt>,
+    schritte: Vec<Schritt<N>>,
     /// `regler` nodes taken out of `schritte` (falten.rs), sorted by knob number; `falt_bereich[k]` = their range for knob k
     gefaltet: Vec<falten::Gefaltet>,
     falt_bereich: [(u32, u32); REGLER],
     /// false: the folded nodes are evaluated in every sample (reference for tests)
     falten: bool,
-    slots: Vec<Spur>,
-    vorher: Vec<Spur>,
+    slots: Vec<SpurN<N>>,
+    vorher: Vec<SpurN<N>>,
     /// Slots, die eine Kante mit Verzögerung liest: nur diese werden am Ende des Samples nach `vorher` kopiert
     verzoegert: Vec<usize>,
-    note: [u8; MAX_STIMMEN],
-    hz: Spur,
+    note: [u8; N],
+    hz: SpurN<N>,
     /// Frequency factor of the host's pitch bend (`setze_bend`), 1.0 = none. Multiplies the `note` block's hz output only.
     bend: f32,
     /// Mod wheel of the host (`setze_mod`) 0..1: what the `note` block's `mod` output carries on every lane. 0 = wheel at rest.
     modrad: f32,
-    gate: Spur,
-    vel: Spur,
-    trig: Spur,
+    gate: SpurN<N>,
+    vel: SpurN<N>,
+    trig: SpurN<N>,
     /// 1 im Sample der ersten Note einer Stimme seit Laden oder `zuruecksetzen` (für `glatt.setzen`: kein Glide aus 0 Hz)
-    erste: Spur,
-    gespielt: [bool; MAX_STIMMEN],
+    erste: SpurN<N>,
+    gespielt: [bool; N],
     /// in diesem Sample neu angeschlagen, während dieselbe Note schon hielt: ein Note-off desselben Samples gilt der alten
     /// Note und bleibt ohne Wirkung (Host schickt beim Akkordwechsel Note-on vor Note-off; Slice 2b, D5)
-    wieder: [bool; MAX_STIMMEN],
-    alter: [u64; MAX_STIMMEN],
+    wieder: [bool; N],
+    alter: [u64; N],
     uhr: u64,
     /// Wie oft der Wächter ein nicht endliches Sample abgefangen und alle Zustände zurückgesetzt hat
     pub rettungen: u32,
@@ -108,7 +110,7 @@ pub enum Fehlerprobe {
 
 fn hz(note: u8) -> f32 { 440.0 * 2f32.powf((note as f32 - 69.0) / 12.0) }
 
-impl Programm {
+impl<const N: usize> Programm<N> {
 
     /// Ein Sample als Mittel beider Seiten aus `sample_stereo` (dort stehen Summe und Wächter). Halbiert vor dem Addieren.
     #[inline]
@@ -158,7 +160,7 @@ impl Programm {
                     slots[*v] = *vel;
                     slots[*t] = *trig;
                     slots[*e] = *erste;
-                    slots[*m] = [modrad; MAX_STIMMEN];
+                    slots[*m] = [modrad; N];
                 }
                 // the arithmetic steps write the `n` voices in use straight into the slot: no temporary track, no copy of 16 lanes
                 // (lanes n.. of a slot are never read, every consumer loops over `n`)
@@ -169,7 +171,7 @@ impl Programm {
                 }
                 Schritt::Saege { hz: q, sync, aus, zyklus, osz, hart, hart_aus } => {
                     let (f, sy) = (spur(*q, slots, vorher), spur(*sync, slots, vorher));
-                    let (mut o, mut z, mut v) = ([0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN]);
+                    let (mut o, mut z, mut v) = ([0.0; N], [0.0; N], [0.0; N]);
                     match hart {
                         None => for i in 0..n {
                             (o[i], z[i]) = osz[i].saege((f[i] / sr).clamp(0.0, 0.5), sy[i]);
@@ -189,7 +191,7 @@ impl Programm {
                 }
                 Schritt::Puls { hz: q, pwm, sync, aus, zyklus, osz, hart, hart_aus } => {
                     let (f, w, sy) = (spur(*q, slots, vorher), spur(*pwm, slots, vorher), spur(*sync, slots, vorher));
-                    let (mut o, mut z, mut v) = ([0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN]);
+                    let (mut o, mut z, mut v) = ([0.0; N], [0.0; N], [0.0; N]);
                     match hart {
                         None => for i in 0..n {
                             (o[i], z[i]) = osz[i].puls((f[i] / sr).clamp(0.0, 0.5), 0.5 + 0.45 * w[i].clamp(-1.0, 1.0), sy[i]);
@@ -209,7 +211,7 @@ impl Programm {
                 }
                 Schritt::Dreieck { hz: q, sync, aus, zyklus, osz, hart, hart_aus } => {
                     let (f, sy) = (spur(*q, slots, vorher), spur(*sync, slots, vorher));
-                    let (mut o, mut z, mut v) = ([0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN]);
+                    let (mut o, mut z, mut v) = ([0.0; N], [0.0; N], [0.0; N]);
                     match hart {
                         None => for i in 0..n {
                             (o[i], z[i]) = osz[i].dreieck((f[i] / sr).clamp(0.0, 0.5), sy[i]);
@@ -229,7 +231,7 @@ impl Programm {
                 }
                 Schritt::Sinus { hz: q, fm, sync, aus, zyklus, osz, hart_aus } => {
                     let (f, m, sy) = (spur(*q, slots, vorher), spur(*fm, slots, vorher), spur(*sync, slots, vorher));
-                    let (mut o, mut z, mut v) = ([0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN]);
+                    let (mut o, mut z, mut v) = ([0.0; N], [0.0; N], [0.0; N]);
                     for i in 0..n {
                         (o[i], z[i]) = osz[i].sample(((f[i] + m[i]) / sr).clamp(-0.5, 0.5), sy[i]);
                         v[i] = osz[i].hart();
@@ -239,7 +241,7 @@ impl Programm {
                     slots[*hart_aus] = v;
                 }
                 Schritt::Rauschen { aus, r } => {
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         o[i] = r[i].sample();
                     }
@@ -247,7 +249,7 @@ impl Programm {
                 }
                 Schritt::Lfo { rate, trig: t, aus, form, neustart, takt, versatz, einmal, l } => {
                     let (r, t) = (spur(*rate, slots, vorher), spur(*t, slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     if *takt > 0.0 {
                         // D8: Phase aus dem Host-Beat, alle Stimmen gleich; rate und neustart wirken nicht.
                         // S21: the phase origin sits at beat `versatz`; with `einmal` the phase is clamped to 0..1, so the
@@ -267,7 +269,7 @@ impl Programm {
                 }
                 Schritt::Sh { x, trig: t, rate, glatt, aus, x_ext, trig_ext, takt, s } => {
                     let (x, t, r, g) = (spur(*x, slots, vorher), spur(*t, slots, vorher), spur(*rate, slots, vorher), spur(*glatt, slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     // beat clock: phase from the host beat, as in `lfo` with `takt`
                     let ph = if *takt > 0.0 { (beat / *takt as f64).rem_euclid(1.0) as f32 } else { 0.0 };
                     for i in 0..n {
@@ -278,7 +280,7 @@ impl Programm {
                 }
                 Schritt::Mseg { gate: g, trig: t, aus, c, e } => {
                     let (g, t) = (spur(*g, slots, vorher), spur(*t, slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         o[i] = e[i].prozess(g[i] > 0.5, t[i] > 0.5, c, sr);
                     }
@@ -286,7 +288,7 @@ impl Programm {
                 }
                 Schritt::Folger { x, an, ab, aus, f } => {
                     let (x, a, b) = (spur(*x, slots, vorher), spur(*an, slots, vorher), spur(*ab, slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         o[i] = f[i].prozess(x[i], a[i], b[i], sr);
                     }
@@ -301,7 +303,7 @@ impl Programm {
                 }
                 Schritt::Svf { x, cutoff, reso, tp, bp, hp, vier, f } => {
                     let (x, c, r) = (spur(*x, slots, vorher), spur(*cutoff, slots, vorher), spur(*reso, slots, vorher));
-                    let (mut t, mut b, mut h) = ([0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN]);
+                    let (mut t, mut b, mut h) = ([0.0; N], [0.0; N], [0.0; N]);
                     for i in 0..n {
                         (t[i], b[i], h[i]) = f[i].prozess(x[i], c[i], r[i], *vier, sr);
                     }
@@ -311,7 +313,7 @@ impl Programm {
                 }
                 Schritt::Allpass { x, fc, fc2, aus, ordnung, f } => {
                     let (x, c, c2) = (spur(*x, slots, vorher), spur(*fc, slots, vorher), spur(*fc2, slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         o[i] = f[i].prozess(x[i], c[i], c2[i], *ordnung, sr);
                     }
@@ -319,7 +321,7 @@ impl Programm {
                 }
                 Schritt::Kreuz { x, fc1, fc2, lo, mid, hi, baender, f } => {
                     let (x, c1, c2) = (spur(*x, slots, vorher), spur(*fc1, slots, vorher), spur(*fc2, slots, vorher));
-                    let (mut l, mut m, mut h) = ([0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN]);
+                    let (mut l, mut m, mut h) = ([0.0; N], [0.0; N], [0.0; N]);
                     for i in 0..n {
                         (l[i], m[i], h[i]) = f[i].prozess(x[i], c1[i], c2[i], *baender, sr);
                     }
@@ -330,7 +332,7 @@ impl Programm {
                 Schritt::Paula { hz, trig, gate: _, platz, start, rueckwaerts, wl, wr, b, v } => {
                     let (h, t, pl) = (spur(*hz, slots, vorher), spur(*trig, slots, vorher), spur(*platz, slots, vorher));
                     let (st, ru) = (spur(*start, slots, vorher), spur(*rueckwaerts, slots, vorher));
-                    let (mut ol, mut or) = ([0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN]);
+                    let (mut ol, mut or) = ([0.0; N], [0.0; N]);
                     for i in 0..n {
                         (ol[i], or[i]) = v[i].prozess(b, h[i], t[i], pl[i], st[i], ru[i], sr);
                     }
@@ -339,7 +341,7 @@ impl Programm {
                 }
                 Schritt::Notenwahl { hz, aus, noten } => {
                     let h = spur(*hz, slots, vorher);
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         o[i] = crate::notenwahl::index(h[i], noten);
                     }
@@ -347,7 +349,7 @@ impl Programm {
                 }
                 Schritt::Lfsr { hz, aus, kurz, l } => {
                     let h = spur(*hz, slots, vorher);
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         o[i] = l[i].prozess(h[i], *kurz, sr);
                     }
@@ -357,7 +359,7 @@ impl Programm {
                     let (x, t, h) = (spur(*x, slots, vorher), spur(*trig, slots, vorher), spur(*halt, slots, vorher));
                     let (st, fa, fo) = (spur(*steigen, slots, vorher), spur(*fallen, slots, vorher), spur(*form, slots, vorher));
                     let (z, te) = (spur(*zyklus, slots, vorher), spur(*tempo, slots, vorher));
-                    let (mut oa, mut oe, mut os) = ([0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN]);
+                    let (mut oa, mut oe, mut os) = ([0.0; N], [0.0; N], [0.0; N]);
                     for i in 0..n {
                         (oa[i], oe[i], os[i]) = f[i].prozess(x[i], t[i], h[i], st[i], fa[i], fo[i], z[i], te[i], sr);
                     }
@@ -368,7 +370,7 @@ impl Programm {
                 Schritt::Lpg { x, cv, modus, abkling, reso, versatz, aus, l } => {
                     let (x, c, m) = (spur(*x, slots, vorher), spur(*cv, slots, vorher), spur(*modus, slots, vorher));
                     let (ab, r, v) = (spur(*abkling, slots, vorher), spur(*reso, slots, vorher), spur(*versatz, slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         o[i] = l[i].prozess(x[i], c[i], m[i], ab[i], r[i], v[i], sr);
                     }
@@ -377,7 +379,7 @@ impl Programm {
                 Schritt::Mod { z } => z.prozess(n, slots, vorher, hz, gate, vel, regler),
                 Schritt::Matrix { e, morph, a, m } => {
                     let mo = lese_spur(*morph, slots, vorher);
-                    let mut o = [[0.0f32; MAX_STIMMEN]; 16];
+                    let mut o = [[0.0f32; N]; 16];
                     m.prozess(n, |i| spur(e[i], slots, vorher), |v| mo.bei(v), &mut o);
                     for j in 0..16 {
                         slots[a[j]] = o[j];
@@ -395,7 +397,7 @@ impl Programm {
                         pc += 1;
                         continue;
                     }
-                    let (mut a, mut b) = ([0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN]);
+                    let (mut a, mut b) = ([0.0; N], [0.0; N]);
                     for i in 0..n {
                         (a[i], b[i]) = c[i].prozess(r[i], t[i], *form, sr);
                     }
@@ -404,7 +406,7 @@ impl Programm {
                 }
                 Schritt::Schieber { x, hz, auf, ab, f } => {
                     let (x, h) = (spur(*x, slots, vorher), spur(*hz, slots, vorher));
-                    let (mut u, mut d) = ([0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN]);
+                    let (mut u, mut d) = ([0.0; N], [0.0; N]);
                     for i in 0..n {
                         (u[i], d[i]) = f[i].prozess(x[i], h[i], sr);
                     }
@@ -413,7 +415,7 @@ impl Programm {
                 }
                 Schritt::Sem { x, cutoff, reso, form, aus, bp, f } => {
                     let (x, c, r, fo) = (spur(*x, slots, vorher), spur(*cutoff, slots, vorher), spur(*reso, slots, vorher), spur(*form, slots, vorher));
-                    let (mut a, mut b) = ([0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN]);
+                    let (mut a, mut b) = ([0.0; N], [0.0; N]);
                     for i in 0..n {
                         (a[i], b[i]) = f[i].prozess(x[i], c[i], r[i], fo[i], sr);
                     }
@@ -423,7 +425,7 @@ impl Programm {
                 Schritt::Diode { x, cutoff, reso, antrieb, bass, aus, f } => {
                     let (x, c, r) = (spur(*x, slots, vorher), spur(*cutoff, slots, vorher), spur(*reso, slots, vorher));
                     let (a, b) = (spur(*antrieb, slots, vorher), spur(*bass, slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         o[i] = f[i].prozess(x[i], c[i], r[i], a[i], b[i], sr);
                     }
@@ -431,7 +433,7 @@ impl Programm {
                 }
                 Schritt::Saett { x, antrieb, aus, a } => {
                     let (x, g) = (spur(*x, slots, vorher), spur(*antrieb, slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         let v = a[i].verarbeite(x[i] as f64 * 10f64.powf(g[i].clamp(-40.0, 40.0) as f64 / 20.0));
                         o[i] = v as f32;
@@ -448,7 +450,7 @@ impl Programm {
                 }
                 Schritt::Leitung { x, zeit, hz, aus, l, glatt_k, gleit } => {
                     let (x, z, h) = (spur(*x, slots, vorher), spur(*zeit, slots, vorher), spur(*hz, slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         // Gesamtverzögerung d (D2); die Kante hat schon ein Sample beigetragen (D3)
                         let d = if h[i] > 0.0 { sr as f64 / h[i] as f64 } else { z[i] as f64 * sr as f64 / 1000.0 };
@@ -461,7 +463,7 @@ impl Programm {
                 Schritt::Tonhoehe { x, st, cent, fenster, mix, aus, t } => {
                     let (x, s, c) = (spur(*x, slots, vorher), spur(*st, slots, vorher), spur(*cent, slots, vorher));
                     let (fe, m) = (spur(*fenster, slots, vorher), spur(*mix, slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         o[i] = t[i].prozess(x[i], s[i], c[i], fe[i], m[i]);
                     }
@@ -469,7 +471,7 @@ impl Programm {
                 }
                 Schritt::Ladder { x, cutoff, reso, aus, f, reso_glatt } => {
                     let (x, c, r) = (spur(*x, slots, vorher), spur(*cutoff, slots, vorher), spur(*reso, slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         reso_glatt[i] += (r[i].clamp(0.0, 1.0) - reso_glatt[i]) * k_reso;
                         o[i] = f[i].prozess(x[i], c[i], reso_glatt[i], sr);
@@ -479,7 +481,7 @@ impl Programm {
                 Schritt::Adsr { gate: g, trig: t, zeiten, aus, e } => {
                     let (g, t) = (spur(*g, slots, vorher), spur(*t, slots, vorher));
                     let z = zeiten.map(|q| spur(q, slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         let zi = AdsrZeiten { a: z[0][i], d: z[1][i], s: z[2][i], r: z[3][i] };
                         o[i] = e[i].prozess(g[i] > 0.5, t[i] > 0.5, &zi, sr);
@@ -502,7 +504,7 @@ impl Programm {
                 }
                 Schritt::Wahl { ein, wahl, aus, e, v } => {
                     // read only the `e.n` candidates in use, one voice at a time (the block never looks at the others)
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     {
                         let (kand, w) = (kandidaten(ein, e.n, slots, vorher), lese_spur(*wahl, slots, vorher));
                         for i in 0..n {
@@ -516,7 +518,7 @@ impl Programm {
                     let (x, m) = (spur(*x, slots, vorher), spur(*mix, slots, vorher));
                     let summe: f32 = x.iter().take(n).sum();
                     let (a, b) = if nullen_an { c.prozess(summe, m[0]) } else { c.prozess_voll(summe, m[0]) };
-                    let (mut ol, mut or) = ([0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN]);
+                    let (mut ol, mut or) = ([0.0; N], [0.0; N]);
                     ol[0] = a;
                     or[0] = b;
                     slots[*l] = ol;
@@ -534,7 +536,7 @@ impl Programm {
                         h.setze(hall_dsp::HallEinstellung { mix: m as f64, ..h.einstellung() });
                     }
                     h.verarbeite_stereo(&mut sl, &mut sr_);
-                    let (mut ol, mut or) = ([0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN]);
+                    let (mut ol, mut or) = ([0.0; N], [0.0; N]);
                     ol[0] = sl[0];
                     or[0] = sr_[0];
                     slots[*wl] = ol;
@@ -554,7 +556,7 @@ impl Programm {
                         sr_ += x[v] + r[v];
                     }
                     let (a, b) = d.prozess(sl, sr_, z, f, m);
-                    let (mut ol, mut or) = ([0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN]);
+                    let (mut ol, mut or) = ([0.0; N], [0.0; N]);
                     ol[0] = a;
                     or[0] = b;
                     slots[*wl] = ol;
@@ -612,7 +614,7 @@ impl Programm {
                     in_stimme0(slots, *wl, *wr, k.prozess_voll(s.0, s.1, ks.0, ks.1, w));
                 }
                 Schritt::Takt { ein: q, l, r, t } => {
-                    let e: [Spur; crate::takt::EIN_ZAHL] = std::array::from_fn(|j| spur(q[j], slots, vorher));
+                    let e: [SpurN<N>; crate::takt::EIN_ZAHL] = std::array::from_fn(|j| spur(q[j], slots, vorher));
                     (slots[*l], slots[*r]) = t.block(&e, n, beat, sr, k_reso);
                 }
                 Schritt::Fdn { x, l, r, p, wl, wr, vorgabe, f } => {
@@ -635,7 +637,7 @@ impl Programm {
                 Schritt::Pan { x, l, r, pan, breite, wl, wr, vorgabe } => {
                     let (x, l, r) = (spur(*x, slots, vorher), spur(*l, slots, vorher), spur(*r, slots, vorher));
                     let (p, b) = (spur(*pan, slots, vorher), spur(*breite, slots, vorher));
-                    let (mut ol, mut or) = ([0.0f32; MAX_STIMMEN], [0.0f32; MAX_STIMMEN]);
+                    let (mut ol, mut or) = ([0.0f32; N], [0.0f32; N]);
                     for v in 0..n {
                         let (pv, bv) = (if p[v].is_finite() { p[v] } else { vorgabe.0 }, if b[v].is_finite() { b[v] } else { vorgabe.1 });
                         (ol[v], or[v]) = crate::pan::pan_breite(x[v] + l[v], x[v] + r[v], pv, bv);
@@ -645,7 +647,7 @@ impl Programm {
                 }
                 Schritt::Krume { x, bits, rate, aus, bits0, rate0, k } => {
                     let (x, b, r) = (spur(*x, slots, vorher), spur(*bits, slots, vorher), spur(*rate, slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         let bi = if b[i].is_finite() { b[i] } else { *bits0 };
                         let ri = if r[i].is_finite() { r[i] } else { *rate0 };
@@ -667,8 +669,8 @@ impl Programm {
                     let (h, t, g) = (spur(*hz, slots, vorher), spur(*trig, slots, vorher), spur(*gate, slots, vorher));
                     let (sc, ru) = (spur(*scheibe, slots, vorher), spur(*rueck, slots, vorher));
                     let (te, ha, au) = (spur(*tempo, slots, vorher), spur(*halb, slots, vorher), spur(*ausklang, slots, vorher));
-                    let (mut ol, mut or) = ([0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN]);
-                    let (mut fl, mut fr) = ([0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN]);
+                    let (mut ol, mut or) = ([0.0; N], [0.0; N]);
+                    let (mut fl, mut fr) = ([0.0; N], [0.0; N]);
                     if let Some(zt) = zonen.as_ref() {
                         let ve = spur(*vel, slots, vorher);
                         for i in 0..n {
@@ -718,7 +720,7 @@ impl Programm {
                 }
                 Schritt::Roehre { x, antrieb, bias, aus, antrieb0, bias0, zwei, satz, r1, r2 } => {
                     let (x, a, b) = (spur(*x, slots, vorher), spur(*antrieb, slots, vorher), spur(*bias, slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         let ai = if a[i].is_finite() { a[i] } else { *antrieb0 };
                         let bi = (if b[i].is_finite() { b[i] } else { *bias0 }) as f64;
@@ -734,7 +736,7 @@ impl Programm {
                     let (h, tr, p) = (spur(*hz, slots, vorher), spur(*trig, slots, vorher), spur(*pos, slots, vorher));
                     let (d, b) = (spur(*verstimmung, slots, vorher), spur(*breite, slots, vorher));
                     let (pm, wa, ti, st) = (spur(*pm, slots, vorher), spur(*warp, slots, vorher), spur(*tiefe, slots, vorher), spur(*stapel, slots, vorher));
-                    let (mut ol, mut or, mut om) = ([0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN]);
+                    let (mut ol, mut or, mut om) = ([0.0; N], [0.0; N], [0.0; N]);
                     for i in 0..n {
                         (ol[i], or[i], om[i]) = w[i].prozess(t, e, sr, WtEingabe { hz: h[i], trig: tr[i], pos: p[i], verstimmung: d[i], breite: b[i], pm: pm[i], warp: wa[i], tiefe: ti[i], stapel: st[i] });
                     }
@@ -743,8 +745,8 @@ impl Programm {
                     slots[*aus] = om;
                 }
                 Schritt::Phoenix { ein: q, wl, wr, d, p } => {
-                    let s: [Spur; 12] = std::array::from_fn(|j| spur(q[j], slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let s: [SpurN<N>; 12] = std::array::from_fn(|j| spur(q[j], slots, vorher));
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         let x = PhEingabe { hz: s[0][i], trig: s[1][i], gate: s[2][i], pos: s[3][i], tempo: s[4][i], rauschen: s[5][i], kipp: s[6][i],
                                             morph: s[7][i], spreiz: s[8][i], klang: s[9][i], klang_b: s[10][i], vel: s[11][i] };
@@ -754,8 +756,8 @@ impl Programm {
                     slots[*wr] = o;
                 }
                 Schritt::Resonator { ein: q, aus, e, satz, v } => {
-                    let s: [Spur; 9] = std::array::from_fn(|j| spur(q[j], slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let s: [SpurN<N>; 9] = std::array::from_fn(|j| spur(q[j], slots, vorher));
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         let x = RsEingabe { hz: s[0][i], trig: s[1][i], staerke: s[2][i], x: s[3][i], material: s[4][i], helligkeit: s[5][i], groesse: s[6][i], position: s[7][i], inharmonie: s[8][i] };
                         o[i] = v[i].prozess(satz, e, sr, x);
@@ -763,14 +765,14 @@ impl Programm {
                     slots[*aus] = o;
                 }
                 Schritt::Metall { ein: q, aus, huelle, e, m } => {
-                    let x: [Spur; 8] = std::array::from_fn(|j| spur(q[j], slots, vorher));
+                    let x: [SpurN<N>; 8] = std::array::from_fn(|j| spur(q[j], slots, vorher));
                     (slots[*aus], slots[*huelle]) = crate::metall::prozess_stimmen(m, e, sr, n, &x);
                 }
                 Schritt::Fm { hz, gate, trig, vel, index, rueck, zeit, op, aus, e, v } => {
                     let (h, g, t) = (spur(*hz, slots, vorher), spur(*gate, slots, vorher), spur(*trig, slots, vorher));
                     let (ve, ix, rk, z) = (spur(*vel, slots, vorher), spur(*index, slots, vorher), spur(*rueck, slots, vorher), spur(*zeit, slots, vorher));
-                    let ops: [Spur; crate::fm::NOP] = std::array::from_fn(|k| spur(op[k], slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let ops: [SpurN<N>; crate::fm::NOP] = std::array::from_fn(|k| spur(op[k], slots, vorher));
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         let eo: [f32; crate::fm::NOP] = std::array::from_fn(|k| ops[k][i]);
                         o[i] = v[i].prozess(e, sr, crate::fm::Eingabe { hz: h[i], gate: g[i], trig: t[i], vel: ve[i], index: ix[i], rueck: rk[i], zeit: z[i], op: eo });
@@ -791,7 +793,7 @@ impl Programm {
                     } else {
                         0.0
                     };
-                    let (mut ol, mut or) = ([0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN]);
+                    let (mut ol, mut or) = ([0.0; N], [0.0; N]);
                     for i in 0..n {
                         let ein = GrEingabe { hz: h[i], trig: tr[i], gate: ga[i], groesse: gr[i], dichte: di[i], pos: po[i], pos_zufall: pz[i], tonhoehe: th[i],
                                               ton_zufall: tz[i], breite: br[i], fenster: fe[i], frieren: fr[i], streuung: st[i], quelle: qu[i], form: ff[i], erlaubt };
@@ -804,7 +806,7 @@ impl Programm {
                     let (xi, h, tr, ve) = (spur(*x, slots, vorher), spur(*hz, slots, vorher), spur(*trig, slots, vorher), spur(*vel, slots, vorher));
                     let (au, da, he) = (spur(*ausklang, slots, vorher), spur(*daempfung, slots, vorher), spur(*hell, slots, vorher));
                     let (la, km) = (spur(*lage, slots, vorher), spur(*koerper_mix, slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         o[i] = s[i].prozess(e, sr, SaEingabe { x: xi[i], hz: h[i], trig: tr[i], vel: ve[i], ausklang: au[i], daempfung: da[i], hell: he[i], lage: la[i], koerper_mix: km[i] });
                     }
@@ -813,7 +815,7 @@ impl Programm {
                 Schritt::Kamm { x, hz, fb, daempf, mix, aus, k } => {
                     let (xi, h, f) = (spur(*x, slots, vorher), spur(*hz, slots, vorher), spur(*fb, slots, vorher));
                     let (d, m) = (spur(*daempf, slots, vorher), spur(*mix, slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         o[i] = k[i].prozess(xi[i], h[i], f[i], d[i], m[i]);
                     }
@@ -822,7 +824,7 @@ impl Programm {
                 Schritt::Formant { x, vokal, versatz, q, mix, aus, f } => {
                     let (xi, v, s) = (spur(*x, slots, vorher), spur(*vokal, slots, vorher), spur(*versatz, slots, vorher));
                     let (qq, m) = (spur(*q, slots, vorher), spur(*mix, slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         o[i] = f[i].prozess(xi[i], v[i], s[i], qq[i], m[i], sr);
                     }
@@ -830,7 +832,7 @@ impl Programm {
                 }
                 Schritt::Ms20 { x, cutoff, reso, antrieb, tp, hp, modus, f } => {
                     let (x, c, r, a) = (spur(*x, slots, vorher), spur(*cutoff, slots, vorher), spur(*reso, slots, vorher), spur(*antrieb, slots, vorher));
-                    let (mut t, mut h) = ([0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN]);
+                    let (mut t, mut h) = ([0.0; N], [0.0; N]);
                     for i in 0..n {
                         (t[i], h[i]) = f[i].prozess(x[i], c[i], r[i], a[i], *modus, sr);
                     }
@@ -840,7 +842,7 @@ impl Programm {
                 Schritt::Trommeln { ein: q, aus, e, t } => {
                     let (tr, ve, h) = (spur(q[0], slots, vorher), spur(q[1], slots, vorher), spur(q[2], slots, vorher));
                     let o = {
-                        let (sl, vo): (&[Spur], &[Spur]) = (slots, vorher);
+                        let (sl, vo): (&[SpurN<N>], &[SpurN<N>]) = (slots, vorher);
                         crate::trommeln::prozess_stimmen(t, e, sr, n, &tr, &ve, &h, &|k, i| match q[k] {
                             Quelle::Slot(s) => sl[s][i],
                             Quelle::Vorher(s) => vo[s][i],
@@ -851,7 +853,7 @@ impl Programm {
                 }
                 Schritt::Falter { x, antrieb, symmetrie, form, aus, ueber, f } => {
                     let (x, a, s, fo) = (spur(*x, slots, vorher), spur(*antrieb, slots, vorher), spur(*symmetrie, slots, vorher), spur(*form, slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         o[i] = f[i].prozess(x[i], a[i], s[i], fo[i], *ueber);
                     }
@@ -859,7 +861,7 @@ impl Programm {
                 }
                 Schritt::Drift { rate, fest, aus, d, .. } => {
                     let (r, f) = (spur(*rate, slots, vorher), spur(*fest, slots, vorher));
-                    let mut o = [0.0; MAX_STIMMEN];
+                    let mut o = [0.0; N];
                     for i in 0..n {
                         o[i] = d[i].prozess(r[i], f[i], sr);
                     }
@@ -933,15 +935,15 @@ impl Programm {
                             }
                         }
                         for &sl in block.iter() {
-                            slots[sl] = [0.0; MAX_STIMMEN];
-                            vorher[sl] = [0.0; MAX_STIMMEN];
+                            slots[sl] = [0.0; N];
+                            vorher[sl] = [0.0; N];
                         }
                         *lief = true;
                     }
                 }
                 Schritt::WahlMisch { vor, ein, aus } => {
                     if let Schritt::WahlVor { e, v, .. } = &kopf[*vor] {
-                        let mut o = [0.0; MAX_STIMMEN];
+                        let mut o = [0.0; N];
                         {
                             let kand = kandidaten(ein, e.n, slots, vorher);
                             for i in 0..n {
@@ -956,9 +958,9 @@ impl Programm {
             pc += 1;
         }
         self.beat += self.bps;
-        *trig = [0.0; MAX_STIMMEN];
-        *erste = [0.0; MAX_STIMMEN];
-        self.wieder = [false; MAX_STIMMEN];
+        *trig = [0.0; N];
+        *erste = [0.0; N];
+        self.wieder = [false; N];
         for &s in self.verzoegert.iter() {
             self.vorher[s] = self.slots[s];
         }

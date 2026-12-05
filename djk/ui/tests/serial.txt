@@ -77,6 +77,7 @@ routes_golden.test.mjs
 collection_listen.test.mjs
 collection.test.mjs
 sampler_render.test.mjs
+sampler_render_voices.test.mjs
 safety_net.test.mjs
 server_deck_operation.test.mjs
 server_sound_fx.test.mjs
@@ -162,6 +163,8 @@ hand_container_latch.test.mjs
 slots_route.test.mjs
 controls_alias_route.test.mjs
 controls_alias_route_zwei.test.mjs
+controls_parallel.test.mjs
+ride_antworten.test.mjs
 strudel_module_route.test.mjs
 strudel_group_route.test.mjs
 graph_studio_route.test.mjs
@@ -173,6 +176,7 @@ proj_files_aktionen_route.test.mjs
 proj_files_route.test.mjs
 proj_umbenennen_route.test.mjs
 proj_versionen_route.test.mjs
+proj_versionen_comparison_route.test.mjs
 paths_instance2.test.mjs
 space_ir.test.mjs
 track_anchor.test.mjs
@@ -201,3 +205,15 @@ pattern_satz_route.test.mjs
 controls_listening_slip_text.test.mjs
 strudel_hints.test.mjs
 jam_hints.test.mjs
+strudel_hints_route.test.mjs
+gewissen_route.test.mjs
+track_phrase_ab.test.mjs
+bogen_pegelziele.test.mjs
+graph_belegt.test.mjs
+state_bk_lines.test.mjs
+weiter_trim.test.mjs
+ear_zusatz.test.mjs
+schritte_pruefen.test.mjs
+schritte_route.test.mjs
+schritte_write.test.mjs
+taub_hints.test.mjs

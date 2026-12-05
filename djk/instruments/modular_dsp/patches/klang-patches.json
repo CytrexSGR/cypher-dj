@@ -24,9 +24,9 @@
     "breakdown"
    ],
    "energie": 2,
-   "text": "Concert grand from CC0 recordings: thirteen zones, natural release, full tone; for slow chords and breakdowns."
+   "text": "Concert grand from CC0 recordings: thirteen notes in two velocity layers, natural release, full tone; for slow chords and breakdowns."
   },
-  "notiz": "VCSL (CC0) Steinway B sustains, close microphone, velocity layer 3: JHPiano_Sus_Close_<note>_vl3_rr1.wav for C2 E2 G#2 C3 E3 G#3 C4 E4 G#4 C5 E5 G#5 C6; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
+  "notiz": "VCSL (CC0) Steinway B sustains, close microphone, velocity layers 2 and 4 (split at 64): JHPiano_Sus_Close_<note>_<vl2|vl4>_rr1.wav for C2 E2 G#2 C3 E3 G#3 C4 E4 G#4 C5 E5 G#5 C6; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
   "datum": "2026-11-30"
  },
  {
@@ -55,7 +55,7 @@
    "energie": 3,
    "text": "Grand piano with a short release and a rounded top: minor seventh chord stabs for house and garage."
   },
-  "notiz": "VCSL (CC0) Steinway B sustains, close microphone, velocity layer 3: JHPiano_Sus_Close_<note>_vl3_rr1.wav for C2 E2 G#2 C3 E3 G#3 C4 E4 G#4 C5 E5 G#5 C6; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
+  "notiz": "VCSL (CC0) Steinway B sustains, close microphone, velocity layers 2 and 4 (split at 64): JHPiano_Sus_Close_<note>_<vl2|vl4>_rr1.wav for C2 E2 G#2 C3 E3 G#3 C4 E4 G#4 C5 E5 G#5 C6; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
   "datum": "2026-11-30"
  },
  {
@@ -231,9 +231,9 @@
     "intro"
    ],
    "energie": 2,
-   "text": "Vibraphone with soft mallets and a long ring; chords and slow figures."
+   "text": "Vibraphone with soft mallets in two velocity layers and a long ring; chords and slow figures."
   },
-  "notiz": "VCSL (CC0) vibraphone, soft mallets, velocity layer 2: Vibes_soft_<note>_v2_rr1_Main.wav for F2 A2 C3 E3 G3 B3 D4 F4 A4 C5 E5; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
+  "notiz": "VCSL (CC0) vibraphone, soft mallets, velocity layers 1 and 2 (split at 64): Vibes_soft_<note>_<v1|v2>_rr1_Main.wav for F2 A2 C3 E3 G3 B3 D4 F4 A4 C5 E5; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
   "datum": "2026-11-30"
  },
  {
@@ -263,7 +263,7 @@
    "energie": 3,
    "text": "Vibraphone damped after a short release: tight mallet figures for liquid and broken beats."
   },
-  "notiz": "VCSL (CC0) vibraphone, soft mallets, velocity layer 2: Vibes_soft_<note>_v2_rr1_Main.wav for F2 A2 C3 E3 G3 B3 D4 F4 A4 C5 E5; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
+  "notiz": "VCSL (CC0) vibraphone, soft mallets, velocity layers 1 and 2 (split at 64): Vibes_soft_<note>_<v1|v2>_rr1_Main.wav for F2 A2 C3 E3 G3 B3 D4 F4 A4 C5 E5; packs and file list in vcsl/SOURCES.md; measured by render, not heard yet (2026-11-30).",
   "datum": "2026-11-30"
  },
  {

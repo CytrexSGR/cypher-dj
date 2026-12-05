@@ -258,3 +258,19 @@ test('the reported export path still exists after the hook, even with the clock 
   assert.ok(fs.existsSync(r.body.datei), 'the reported file exists');
   assert.equal(dateien(path.join(a.offen().ordner, 'export')).length, 4);
 });
+
+test('export_midi: the stage chain of a track is applied; the answer names the random stages (nicht_angewandt); stufen false writes the notes as stored', async (t) => {
+  const a = await aufbau(t);
+  const bass = a.offen().projekt.spuren.find((s) => s.id === 's2');
+  bass.midi = { akkord: { intervalle: [7] }, chance: 50 };
+  const r = await rufe(a, 'exportiereMidi', { von_beat: 0, bis_beat: 16 });
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.dateien.map((x) => [x.datei, x.noten]), [[`${a.offen().slug}.mid`, 3], ['02-bass.mid', 2], ['03-lead.mid', 1]]);
+  assert.deepEqual(r.body.nicht_angewandt, [{ spur_id: 's2', name: 'Bass', stufen: ['chance'] }]);
+  assert.ok(r.body.hinweise.some((h) => /Bass/.test(h) && /chance/.test(h)));
+  const roh = await rufe(a, 'exportiereMidi', { von_beat: 0, bis_beat: 16, stufen: false });
+  assert.equal(roh.code, 200, JSON.stringify(roh.body));
+  assert.deepEqual(roh.body.dateien.map((x) => x.noten), [2, 1, 1]);
+  assert.equal('nicht_angewandt' in roh.body, false);
+  assert.equal((await rufe(a, 'exportiereMidi', { stufen: 'nein' })).body.fehler, 'argument_ungueltig');
+});

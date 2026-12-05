@@ -379,6 +379,10 @@ ab.summe_erweitern(G, "dr_cut_sum", "ch_cut_sum.aus", ab.mul(G, "dr_cut_t", ab.m
 namen_von(ui.ergebnis())
 
 
+# mod wheel: vibrato on the cent port of tune_hz (0 at rest, +-35 cents at 5.5 Hz at full wheel; spec 2026-12-04-mod-wheel-vibrato)
+ab.modrad(G, "tune_hz.cent", "cent")
+
+
 def graph():
     return {"format": "baukasten/2", "name": "synth-neuro", "stimmen": 1,
             "regler_namen": dict(sorted(namen.items(), key=lambda kv: int(kv[0]))),

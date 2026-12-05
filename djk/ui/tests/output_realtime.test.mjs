@@ -7,7 +7,7 @@ import path from 'node:path';
 import { aufbau } from './support/output_setup.mjs';
 import { warteBis } from './support/proj_context.mjs';
 import { alsAntwort, brauchtEchtzeit } from '../areas/proj/output.ts';
-import { protokollZeilen, protokollRoh } from './support/protokoll.mjs';
+import { renderAufrufe } from './support/render_aufrufe.mjs';
 
 const ruf = async (f) => { try { return { code: 200, body: await f() }; } catch (e) { return alsAntwort(e); } };
 const sauber = { lauf: null, wartend: 0, abbruch: 0 };
@@ -18,7 +18,6 @@ const mitUmgebung = async (werte, f) => {
   for (const [k, v] of Object.entries(werte)) { alt[k] = process.env[k]; process.env[k] = v; }
   try { return await f(); } finally { for (const [k, v] of Object.entries(alt)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
 };
-const renderAufrufe = (a) => protokollZeilen(path.join(a.tmp, 'render.jsonl'));
 
 // a project with a host stage on `strang` (an: true unless `bypass`), the manager says `status`, healthy since `seit` ms
 async function mitHost(t, { strang = 's2', bypass = false, status = 'bereit', seitMs = 5000, kern = {} } = {}) {

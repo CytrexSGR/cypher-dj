@@ -72,18 +72,17 @@ cdj_ring_kopf* oeffne_ring(const char* inst) {
 
 // Legt den Hüllkurven-Ring an (§6.2) oder öffnet einen vorhandenen gültigen; nullptr mit Meldung sonst. Ohr ist nicht
 // lebenswichtig: ein Fehlschlag ist kein Abbruch des Kerns, der Kern läuft dann ohne Hüllkurven-Ring weiter.
-cdj_huellen_kopf* oeffne_huellen(const char* inst) {
-  char ordner[128], pfad[160];
-  cdj_shm_ordner(ordner, sizeof ordner, inst);
-  if (mkdir(ordner, 0700) != 0 && errno != EEXIST) { std::perror(ordner); return nullptr; }
-  std::snprintf(pfad, sizeof pfad, "%s/huellen", ordner);
+// Wave 28 K4: a ring file of the size from before the extension block (header and 16 channels only) is grown in place: the first 16 channels are not
+// touched, so a page server that has it mapped keeps reading the same bytes; the header flag n_zusatz is set last, after the new bytes exist (zero).
+cdj_huellen_kopf* oeffne_huellen_pfad(const char* pfad) {
   int fd = open(pfad, O_RDWR | O_CREAT, 0600);
   if (fd < 0) { std::perror(pfad); return nullptr; }
   struct stat st;
   fstat(fd, &st);
   const bool neu = st.st_size == 0;
-  if (neu && ftruncate(fd, (off_t)CDJ_HUELLEN_BYTES) != 0) { std::perror("ftruncate"); close(fd); return nullptr; }
-  if (!neu && st.st_size != (off_t)CDJ_HUELLEN_BYTES) {
+  const bool vorher = st.st_size == (off_t)CDJ_HUELLEN_BYTES_HAUPT;   // the ring of before the extension
+  if ((neu || vorher) && ftruncate(fd, (off_t)CDJ_HUELLEN_BYTES) != 0) { std::perror("ftruncate"); close(fd); return nullptr; }
+  if (!neu && !vorher && st.st_size != (off_t)CDJ_HUELLEN_BYTES) {
     std::fprintf(stderr, "%s hat %lld Bytes statt %zu: kein Hüllkurven-Ring der Version 1\n", pfad,
                  (long long)st.st_size, CDJ_HUELLEN_BYTES);
     close(fd);
@@ -99,11 +98,22 @@ cdj_huellen_kopf* oeffne_huellen(const char* inst) {
     std::fprintf(stderr, "%s: Kopf ungültig (Magic, Version, Rate, Kanäle oder Kapazität)\n", pfad);
     munmap(p, CDJ_HUELLEN_BYTES);
     return nullptr;
+  } else if (vorher) {
+    h->reserve[0] = CDJ_HUELLEN_ZUSATZ;
+    std::fprintf(stderr, "Hüllkurven-Ring %s um den Zusatz-Kanal (stream 10) erweitert\n", pfad);
   }
   if (mlock(p, CDJ_HUELLEN_BYTES) != 0) std::perror("mlock Hüllkurven-Ring");
   std::fprintf(stderr, "Hüllkurven-Ring %s %s, w=%llu\n", pfad, neu ? "angelegt" : "fortgesetzt",
                (unsigned long long)cdj_lade(&h->w));
   return h;
+}
+
+cdj_huellen_kopf* oeffne_huellen(const char* inst) {
+  char ordner[128], pfad[160];
+  cdj_shm_ordner(ordner, sizeof ordner, inst);
+  if (mkdir(ordner, 0700) != 0 && errno != EEXIST) { std::perror(ordner); return nullptr; }
+  std::snprintf(pfad, sizeof pfad, "%s/huellen", ordner);
+  return oeffne_huellen_pfad(pfad);
 }
 
 // Scheibe 31: Seitenfehler eines Fadens dieses Prozesses (Felder 10 und 12 von /proc/self/task/<tid>/stat).

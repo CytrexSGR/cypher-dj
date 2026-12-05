@@ -27,6 +27,7 @@
     {"id": "g2", "art": "mul"},
     {"id": "halb", "art": "mul", "b": 0.5},
     {"id": "aus_m", "art": "mul"},
+    {"id": "pegel_aus_x", "art": "mul", "b": 1.30124},
     {"id": "aus", "art": "ausgang"}
   ],
   "kanten": [
@@ -60,6 +61,7 @@
     {"von": "modus.aus", "nach": "halb.a"},
     {"von": "halb.aus", "nach": "aus_m.a"},
     {"von": "g2.aus", "nach": "aus_m.b"},
-    {"von": "aus_m.aus", "nach": "aus.x"}
+    {"von": "aus_m.aus", "nach": "pegel_aus_x.a"},
+    {"von": "pegel_aus_x.aus", "nach": "aus.x"}
   ]
 }

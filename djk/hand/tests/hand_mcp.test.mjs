@@ -24,7 +24,7 @@ const NAMEN = ['lage', 'bestand', 'laden', 'deck_start', 'deck_stopp', 'sprung',
   'live_oeffnen', 'modul_export', 'modul_leeren', 'modul_stems', 'modul_stand', 'modul_tonart', 'modul_blend',
   'module_suchen', 'modul_einsetzen', 'modul_speichern',
   'oszilloskop', 'seq', 'tracker', 'sampler', 'proj_analyse', 'analyse_live', 'analyse_referenz', 'klang_runde', 'mix_runde', 'steckfeld', 'modulation', 'loopdeck', 'graph_studio', 'session',
-  'import_datei', 'bibliothek_bauen', 'proj_dateien', 'proj_umbenennen', 'proj_versionen', 'proj_version_sichern', 'proj_version_zurueck', 'kits', 'preset_vorhoeren', 'tags', 'verwandt', 'jam', 'mix_aufnahme', 'vox', 'inhalt', 'maschine'];   // browser plan 2   // ANALYZE slices 1 and 2; FIND SOUND: klang_runde;   // live-module task 10; SEQ deck slice 1 task 6: seq; Sampler A1 task 9: sampler
+  'import_datei', 'bibliothek_bauen', 'proj_dateien', 'proj_umbenennen', 'proj_versionen', 'proj_version_sichern', 'proj_version_zurueck', 'kits', 'preset_vorhoeren', 'tags', 'verwandt', 'jam', 'mix_aufnahme', 'vox', 'inhalt', 'maschine', 'ueberblick', 'gewissen', 'schritte'];   // browser plan 2   // ANALYZE slices 1 and 2; FIND SOUND: klang_runde;   // live-module task 10; SEQ deck slice 1 task 6: seq; Sampler A1 task 9: sampler
   //   // 1.16 rest U5; 1.9 T2.5 proj_kits; 1.14 comping S1 T9; D1 S2 (Spec 3.5), Paket 1.18 E-b, Paket 1.13 Warp, Slice 6 Stems
 
 async function aufbau(t, antworten, env) {
@@ -2208,7 +2208,7 @@ test('djk-hand: oszilloskop asks /oszi and answers figures first, then an envelo
   assert.equal(e.isError, true); assert.match(e.content[0].text, /kein_ring/);
   const td = (await c.listTools()).tools.find((x) => x.name === 'oszilloskop');
   assert.match(td.description, /1 ms/); assert.match(td.description, /not samples/i);
-  assert.ok(td.inputSchema.properties.kanal.enum.includes('erz/4') && td.inputSchema.properties.kanal.enum.length === 16 && td.inputSchema.properties.kanal.enum.includes('erz/9'));
+  assert.ok(td.inputSchema.properties.kanal.enum.includes('erz/4') && td.inputSchema.properties.kanal.enum.length === 17 && td.inputSchema.properties.kanal.enum.includes('erz/9') && td.inputSchema.properties.kanal.enum.includes('erz/10'));   // wave 28 K4: 16 slots plus the extension channel of stream 10
 });
 
 // Places plan, slice 1 task 1: the page server opens deck 4, so the hand names four decks everywhere a deck is asked for
@@ -2437,6 +2437,16 @@ test('djk-hand mix_aufnahme (journey tours T2): start, stopp and stand map to th
   assert.deepEqual(lies(await c.callTool({ name: 'mix_aufnahme', arguments: { aktion: 'stand' } })), { laeuft: false });
   assert.deepEqual(gesehen.map((x) => [x.methode, x.pfad, x.koerper]), [
     ['POST', '/mitschnitt/start', { name: 'probe' }], ['POST', '/mitschnitt/start', {}], ['POST', '/mitschnitt/stopp', {}], ['GET', '/mitschnitt/stand', null]]);
+});
+
+test('djk-hand mix_aufnahme (wave 28 K2): segment_min goes to the start route, the schema bounds it, the text names the segment files and the disk stop', async (t) => {
+  const { c, gesehen } = await aufbau(t, () => [200, { ok: true, datei: '/x/a.wav', seit: 's' }]);
+  await c.callTool({ name: 'mix_aufnahme', arguments: { aktion: 'start', name: 'lang', segment_min: 30 } });
+  await c.callTool({ name: 'mix_aufnahme', arguments: { aktion: 'start', segment_min: 60 } });
+  assert.deepEqual(gesehen.map((x) => x.koerper), [{ name: 'lang', segment_min: 30 }, { segment_min: 60 }]);
+  const werkzeug = (await c.listTools()).tools.find((x) => x.name === 'mix_aufnahme');
+  assert.deepEqual([werkzeug.inputSchema.properties.segment_min.minimum, werkzeug.inputSchema.properties.segment_min.maximum], [1, 180]);
+  for (const wort of ['segment_min', '-01.wav', 'segmente', 'platte_voll', '2 GiB', 'beendet']) assert.ok(werkzeug.description.includes(wort), wort);
 });
 
 test('the hand lists proj_export_spuren with abgabe in its schema and passes the arguments to /proj/export_spuren', async (t) => {

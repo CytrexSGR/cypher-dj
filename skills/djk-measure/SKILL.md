@@ -8,6 +8,8 @@ description: 'Use before you say how something in the cypher-dj studio sounds, o
 Your ears are not at the computer. A sentence about how something sounds is a **reading** from a meter, or a guess. This
 skill tells you which meter gives the reading, what it costs, and when the reading is not worth the number it shows.
 
+**Your own notes:** read `references/own-notes.md` if it has entries; write what you learn there, not into the other files: an update keeps this file and replaces the others.
+
 ## Every reading, in this order
 
 1. **Name the question** in one line, as the human would ask it ("does the new bass mask the kick?"). A reading without
@@ -54,6 +56,8 @@ The reading is done when you can name the meter, the window, the fresh value and
 | Do the written notes of two streams clash, or leave the key? | `mischung {strom: [...]}` | `tonklang`: `ausserhalb_anteil` per stream, `paare` a semitone apart; read from the pattern text, not from the audio |
 | Which notes does a clip hold? Which pitches does a recording hold? | `proj_noten {clip_id}` | MIDI clip: `noten`, `ton_zaehlung`; audio clip: `erkennen: true` detects notes of one voice (`noten_mehrstimmig` otherwise: separate stems first) |
 | Notes outside the harmony lane? | `studio` → `status.harmonie.fremd`, together with `mischung.tonart.passt` | a count, not a sound |
+| A lead will not stand in front though its own level is right | `mischung {strom: ["erz/3", "erz/7"], takte: 4}` | compare `scharf_db` across the streams: the one far over target is the masker, not the lead |
+| Do the hits of a new percussion part sit on the grid? | `oszilloskop {kanal, sek}` before it goes on the mix | the onset times: every gap must be a whole multiple of a 16th (60000 / bpm / 4 ms, 86.2 ms at 174 BPM) |
 | Does the sidechain pump? Do the hits land? A click? | `oszilloskop {kanal, sek}` | `pumptiefe_db` (one number for the window, `unknown` without a tempo), `pump_je_schlag` (the dip in dB of each beat and where in the beat its minimum sits), onsets, click suspects, the envelope line |
 | Does the bass sit under the kick, which of the two leads below 120 Hz? | `mischung {strom: [kick, bass], vergleich: true}` (exactly two channels) | `vergleich.differenz_db` per band, `fuehrt_unter_120_hz`, `zeile` |
 | Has anything changed lately, or does the set stand still? | `analyse_live` | `stillstand.still` (true after 8 bars without a pattern, sound or mixer change on the DJ streams and mixer, not on jam tracks), `zeile`, bars per stream |
@@ -67,6 +71,18 @@ time in a session.
 
 - **Peak is not loudness.** `pegel` shows the sample peak after the fader: an 808 kick and a quiet pad can show the same
   peak. Loudness comes from `proj_lautheit`, `proj_analyse` or the master meter of `analyse_live`.
+- **A stream scope reads before the fader.** `oszilloskop` and `pegel strom/<n>` of a Baukasten stream show what the stream
+  puts out, hot, whatever its fader says: a graph sat at -0.2 dBFS there while its channel was set far lower. Neither tells you
+  what the master hears. Read `spur/<k>` or `master` as well, and never judge the level of the mix from the stream.
+- **Check a percussion part against the grid before it goes on the mix.** A hat whose onsets came 100 and 160 ms apart in turn
+  had a cycle of 260 ms, which is 3.015 beats at 174 BPM: it never locked to the grid and the human heard "the new element
+  feels off the beat". Read the onsets with `oszilloskop` first; every gap a multiple of the 16th, or the part waits.
+- **When a lead will not stand out, look at what sits in its band before you touch the lead.** `mischung {strom: [...]}`
+  gives `scharf_db` per stream (its 2 to 6 kHz presence against the genre curve). A lead reading below target while another
+  part reads far over it is not too quiet: the other part stands in its band (a metal hat at +13 dB in one session). Cut
+  presence on the masker (`regler <kanal>/eq/hoch`, a few dB as a ramp) rather than brightening or raising the lead, which
+  only adds level to the fight. A stream fed with `note(...)` is judged for sharpness, one fed with `s()` is named percussion
+  and not judged, so a masker made of samples stays invisible there.
 - **`pegel` names a stream three ways, none of them `erz/<n>`:** `strom/<n>` is the stream's own output (before the fader,
   and hot), `spur/<k>` its track and `grp/<k>` its group, both after the fader. `regler erz/5/fader` shows up on a `spur/<k>`.
 - **The genre curves of `mischung` are a direction, never a fader target.** They are `ziel_grob`; the bass band is driven
@@ -83,6 +99,11 @@ time in a session.
   Do not read "no difference" as "no duck": compare two `proj_export` runs of the whole range.
 - **A track's number runs through the master chain unless you ask otherwise.** With a limiter on the master, loud tracks read the same true peak
   and `proj_lautheit` values stop adding up. Measure the balance with `ohne_master: true` (the group chains stay, the answer says `vor_master`), then set the master.
+- **A cut is also a reading: see which bands moved and which did not.** In one session an unclean low end was met with a -11 dB
+  cut on the bass band (`spektrum` before and after, n=1): 24.8 Hz moved 1.3 dB, 99 Hz moved 10 dB, 125 Hz moved 15 dB. The band that
+  stays put belongs to another voice (the sub of the kick); the bands that fall are the harmonics of the voice you cut. If the
+  band you wanted to change did not move, you cut the wrong voice: take the cut back and look for the cause in the pattern
+  text (two low hits on one step, `djk-live`) before you try a second cut. The text comes first, the EQ last.
 - **A tone reading does not survive a change of layers.** Read the same value again in every phase of the arrangement.
 - **The master meter only advances while someone reads it.** `lufs_i` over a whole set needs reads during the playback;
   `luecke_s` says how much it missed.

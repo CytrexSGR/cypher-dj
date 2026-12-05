@@ -193,3 +193,39 @@ test('alias erz/5/bk/3 resolves to strom/5/bk/3 for the instrument graph', async
   const teil = s.log.filter((z) => z.typ === 'an_kern' && z.adresse === '/k/teil').at(-1);
   assert.equal(teil?.felder.pfad, 'strom/5/bk/3');
 });
+
+// Wave 25 S2: taking the instrument off a stream that has no sound of its own says so (ohne_instrument + text); streams with a fallback stay quiet about it
+test('taking the instrument off a Baukasten stream answers ohne_instrument and a text that names the way back', async (t) => {
+  const s = await aufbau(t, 40, { spuren: [5] });
+  assert.equal((await s.graph({ kanal: 'erz/5', name: 'inst' })).code, 200);
+  const w = await s.graph({ kanal: 'erz/5', name: '' });
+  assert.equal(w.code, 200, JSON.stringify(w.j));
+  assert.equal(w.j.ohne_instrument, true, JSON.stringify(w.j));
+  assert.match(w.j.text, /^stream 5 has no instrument now: nothing sounds there until one is loaded \(graph \{kanal: "erz\/5", name\}\)/);
+  const nochmal = await s.graph({ kanal: 'erz/5', name: '' });
+  assert.equal(nochmal.j.ohne_instrument, true, 'removing what is not there: still no instrument, still said');
+});
+
+test('taking an effect off a Baukasten stream that has no instrument says the same', async (t) => {
+  const s = await aufbau(t, 41);
+  assert.equal((await s.graph({ kanal: 'erz/9', name: 'eff' })).code, 200);
+  const w = await s.graph({ kanal: 'erz/9', name: '' });
+  assert.deepEqual([w.code, w.j.entfernt, w.j.ohne_instrument], [200, true, true], JSON.stringify(w.j));
+  assert.match(w.j.text, /^stream 9 has no instrument now/);
+});
+
+test('taking the instrument off the streams with a sound of their own: no ohne_instrument (the core plays the previous target)', async (t) => {
+  const s = await aufbau(t, 42);
+  assert.equal((await s.graph({ kanal: 'erz/2', name: 'inst' })).code, 200);
+  const w = await s.graph({ kanal: 'erz/2', name: '' });
+  assert.equal(w.code, 200, JSON.stringify(w.j));
+  assert.equal('ohne_instrument' in w.j, false, JSON.stringify(w.j));
+  assert.equal('text' in w.j, false);
+});
+
+test('an instrument that stays on the stream (a load) carries neither field', async (t) => {
+  const s = await aufbau(t, 43, { spuren: [6] });
+  const r = await s.graph({ kanal: 'erz/6', name: 'inst' });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.equal('ohne_instrument' in r.j, false);
+});

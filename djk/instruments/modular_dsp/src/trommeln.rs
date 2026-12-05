@@ -39,7 +39,7 @@
 //! voice computes nothing and holds no state that decays into subnormals; the bus clears its filters after half a second of
 //! silence.
 use crate::metall::{blep_tabelle, gewichte, schritte as metall_schritte, Bank, Kette, BAENDER, RAUSCH_BAND};
-use crate::programm::{Spur, MAX_STIMMEN};
+use crate::programm::{SpurN, MAX_STIMMEN};
 use crate::svf::Stufe;
 use saett_dsp::Adaa1;
 
@@ -791,14 +791,14 @@ impl Bus {
     pub fn zuruecksetzen(&mut self) { *self = Bus::neu(); }
 }
 
-/// The kit: sixteen voices and the bus.
-pub struct Kit {
-    pub v: [Stimme; MAX_STIMMEN],
+/// The kit: `N` voices and the bus.
+pub struct Kit<const N: usize = MAX_STIMMEN> {
+    pub v: [Stimme; N],
     pub bus: Bus,
 }
 
-impl Kit {
-    pub fn neu(e: &Einstellung) -> Kit { Kit { v: std::array::from_fn(|i| Stimme::neu(i, e)), bus: Bus::neu() } }
+impl<const N: usize> Kit<N> {
+    pub fn neu(e: &Einstellung) -> Self { Kit { v: std::array::from_fn(|i| Stimme::neu(i, e)), bus: Bus::neu() } }
 
     pub fn zuruecksetzen(&mut self, e: &Einstellung) {
         self.v = std::array::from_fn(|i| Stimme::neu(i, e));
@@ -809,10 +809,12 @@ impl Kit {
 /// One sample of the kit over `n` voices. `lies(k, i)` reads input `k` (index into `EIN`) of voice `i`. Returns the summed,
 /// driven and filtered output for voice 0 (the other voices carry 0).
 #[inline]
-pub fn prozess_stimmen(kit: &mut Kit, e: &Einstellung, sr: f32, n: usize, trig: &Spur, vel: &Spur, hz: &Spur, lies: &dyn Fn(usize, usize) -> f32) -> Spur {
-    let n = n.min(MAX_STIMMEN);
+pub fn prozess_stimmen<const N: usize>(
+    kit: &mut Kit<N>, e: &Einstellung, sr: f32, n: usize, trig: &SpurN<N>, vel: &SpurN<N>, hz: &SpurN<N>, lies: &dyn Fn(usize, usize) -> f32,
+) -> SpurN<N> {
+    let n = n.min(N);
     let mut hut = false;
-    let mut neu: [Option<Wahl>; MAX_STIMMEN] = [None; MAX_STIMMEN];
+    let mut neu: [Option<Wahl>; N] = [None; N];
     for i in 0..n {
         if trig[i] > 0.5 {
             neu[i] = waehle(note_aus_hz(hz[i]), e.modell);
@@ -844,7 +846,7 @@ pub fn prozess_stimmen(kit: &mut Kit, e: &Einstellung, sr: f32, n: usize, trig: 
         endlich(lies(k, 0), vorgabe).clamp(lo, hi)
     };
     let y = kit.bus.prozess(summe, e, sr, rd(I_DRIVE), rd(I_FILTER), rd(I_RESO), rd(I_PEGEL));
-    let mut aus = [0.0; MAX_STIMMEN];
+    let mut aus = [0.0; N];
     aus[0] = y;
     aus
 }

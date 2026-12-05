@@ -313,7 +313,7 @@ type KitKlang = { note: number; name: string; datei: string; frames: number; que
 
 /** The sounds of a kit's kit.json (schema 1 or 2: the entries come back whole, so the schema-2 keys of the other sounds survive), each with its file present;
  *  anything else is `kit_fremd`. */
-function liesKitKlaenge(kit: string, wurzel: string): { schema: 1 | 2; klaenge: KitKlang[] } {
+function liesKitKlaenge(kit: string, wurzel: string): { schema: 1 | 2; gain_db?: number; klaenge: KitKlang[] } {
   const fremd = (grund: string): SchnittFehler => new SchnittFehler(409, 'kit_fremd', `kit ${kit} cannot be copied: ${grund}`);
   if (!KIT_NAME.test(kit)) throw fremd('not a kit name');
   let j: { schema?: unknown; klaenge?: unknown };
@@ -326,7 +326,8 @@ function liesKitKlaenge(kit: string, wurzel: string): { schema: 1 | 2; klaenge: 
     noten.add(k.note);
     if (!fs.statSync(path.join(wurzel, kit, k.datei), { throwIfNoEntry: false })?.isFile()) throw fremd(`${k.datei} is missing`);
   }
-  return { schema: j.schema as 1 | 2, klaenge: j.klaenge as KitKlang[] };
+  const gain_db = (j as { gain_db?: unknown }).gain_db;   // the kit level key belongs to the kit and goes with every copy of it (core kit.cpp lade_kit)
+  return { schema: j.schema as 1 | 2, ...(typeof gain_db === 'number' ? { gain_db } : {}), klaenge: j.klaenge as KitKlang[] };
 }
 
 /** A copy of the kit `a.kit` with the sound at note `a.ton` replaced (same name, new file `<ton>.f32`) or added (name: its proposed bank and the smallest free
@@ -339,7 +340,7 @@ export function kitMitKlang(a: { kit: string; ton: number; daten: Float32Array; 
   if (frames < 1) throw arg('daten: no audio');
   const wurzel = kitsOrdner(o);
   pruefeKitSchreiben(wurzel);
-  const { schema, klaenge: alt } = liesKitKlaenge(a.kit, wurzel);
+  const { schema, gain_db, klaenge: alt } = liesKitKlaenge(a.kit, wurzel);
   const ersetzt = alt.find((k) => k.note === a.ton);
   if (!ersetzt && alt.length >= KIT_MAX_KLAENGE) throw new SchnittFehler(409, 'kit_voll', `kit ${a.kit} holds ${alt.length} sounds, the most a kit takes; replace one instead`);
   const abgedeckt = alt.find((k) => k.note !== a.ton && k.tasten && a.ton >= k.tasten[0] && a.ton <= k.tasten[1]);
@@ -371,7 +372,7 @@ export function kitMitKlang(a: { kit: string; ton: number; daten: Float32Array; 
     mitSperre(ordner, () => {
       for (const k of alt) if (k.note !== a.ton) dateiSchreiben(path.join(ordner, k.datei), fs.readFileSync(path.join(wurzel, a.kit, k.datei)));
       dateiSchreiben(path.join(ordner, datei), klangDaten(a.daten, 0, frames));
-      dateiSchreiben(path.join(ordner, 'kit.json'), JSON.stringify({ schema, name: neuName, klaenge: liste }, null, 1));
+      dateiSchreiben(path.join(ordner, 'kit.json'), JSON.stringify({ schema, name: neuName, ...(gain_db !== undefined ? { gain_db } : {}), klaenge: liste }, null, 1));
     });
   } catch (e) {
     try { fs.rmSync(ordner, { recursive: true, force: true }); } catch { /* the original error is the one to report */ }

@@ -74,7 +74,11 @@ def plane(liste: dict, auswahl=None, ohne_praefix=()) -> dict:
 
 
 def baue(liste: dict, quelle: Path, ziel: Path, name: str, max_sek: float,
-         auswahl=None, rollen=None, ohne_praefix=()) -> dict:
+         auswahl=None, rollen=None, ohne_praefix=(), gain_db=None) -> dict:
+    """`gain_db`: the optional kit-level key of kit.json (the core scales every sound by it when it loads the kit, range -24..12);
+    None writes no key, the sound bytes never depend on it."""
+    if gain_db is not None and not (-24.0 <= gain_db <= 12.0):
+        raise ValueError(f"gain_db {gain_db:g} is outside -24..12")
     plan = plane(liste, auswahl, ohne_praefix)
     if sum(len(v) for v in plan.values()) > MAX_KLAENGE:
         raise FachlicherAbbruch(f"mehr als {MAX_KLAENGE} Klänge: Noten 112+ belegt das Zusatz-Kit rec")
@@ -135,7 +139,7 @@ def baue(liste: dict, quelle: Path, ziel: Path, name: str, max_sek: float,
     ziel.mkdir(parents=True, exist_ok=True)
     for e, x in zip(klaenge, daten):
         (ziel / e["datei"]).write_bytes(x.tobytes())
-    kit = {"schema": 1, "name": name, "klaenge": klaenge}
+    kit = {"schema": 1, "name": name, **({"gain_db": gain_db} if gain_db is not None else {}), "klaenge": klaenge}
     (ziel / "kit.json").write_text(json.dumps(kit, indent=1))
     return kit
 
@@ -149,13 +153,14 @@ def main(argv=None) -> int:
     ap.add_argument("--max-sek", type=float, default=4.0)
     ap.add_argument("--auswahl", help="auswahl.json {rolle: [absolute Quellen]} ersetzt/ergänzt Rollen")
     ap.add_argument("--rollen", help="rollen.json: normiert Klänge der genannten Rollen auf spitze_db")
+    ap.add_argument("--gain-db", type=float, help="kit-level key gain_db written into kit.json (-24..12); the core applies it when it loads the kit")
     ap.add_argument("--ohne-praefix", action="append", default=[], help="Rollen mit diesem Präfix weglassen (wiederholbar)")
     a = ap.parse_args(argv)
     ziel = Path(a.ziel).expanduser()
     lies = lambda p: json.loads(Path(p).expanduser().read_text()) if p else None  # noqa: E731
     try:
         kit = baue(lies(a.liste), Path(a.quelle), ziel, a.name or ziel.name, a.max_sek,
-                   auswahl=lies(a.auswahl), rollen=lies(a.rollen), ohne_praefix=a.ohne_praefix)
+                   auswahl=lies(a.auswahl), rollen=lies(a.rollen), ohne_praefix=a.ohne_praefix, gain_db=a.gain_db)
     except FachlicherAbbruch as e:
         print(f"kit_bauen: {e}", file=sys.stderr)
         return 1

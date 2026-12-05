@@ -27,8 +27,8 @@
     {"id": "dcblock_l", "art": "svf", "cutoff": 15, "reso": 0},
     {"id": "dcblock_r", "art": "svf", "cutoff": 15, "reso": 0},
     {"id": "aus", "art": "ausgang"},
-    {"id": "pegel_l", "art": "mul", "b": 1.7848},
-    {"id": "pegel_r", "art": "mul", "b": 1.7848}
+    {"id": "pegel_l", "art": "mul", "b": 2.2557},
+    {"id": "pegel_r", "art": "mul", "b": 2.2557}
   ],
   "kanten": [
     {"von": "ring_lfo.aus", "nach": "ring_mod.a"},

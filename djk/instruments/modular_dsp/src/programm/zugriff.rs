@@ -1,10 +1,10 @@
 //! Accessors and host-facing setters of `Programm` (moved out of programm.rs, pure move; a second impl block).
-use super::{Fehlerprobe, Programm, MAX_STIMMEN, REGLER, hz};
+use super::{Fehlerprobe, Programm, REGLER, hz};
 use super::schritt::Schritt;
 
-impl Programm {
+impl<const N: usize> Programm<N> {
     /// Nur für `uebersetzen`: Schritte und Slot-Zahl kommen fertig geprüft.
-    pub(crate) fn neu(name: String, stimmen: usize, sr: f32, schritte: Vec<Schritt>, n_slots: usize, verzoegert: Vec<usize>,
+    pub(crate) fn neu(name: String, stimmen: usize, sr: f32, schritte: Vec<Schritt<N>>, n_slots: usize, verzoegert: Vec<usize>,
                       regler_namen: Vec<(usize, String)>, latenz: usize, regler_vorgabe: [f32; REGLER], regler_rastet: u64) -> Self {
         // a `regler` step has no inputs, so it can leave the list after `nullen` (which may move it) and before `zerlege`
         // (unless a delayed edge reads it, see falten.rs)
@@ -21,20 +21,20 @@ impl Programm {
             gefaltet,
             falt_bereich,
             falten: true,
-            slots: vec![[0.0; MAX_STIMMEN]; n_slots],
-            vorher: vec![[0.0; MAX_STIMMEN]; n_slots],
+            slots: vec![[0.0; N]; n_slots],
+            vorher: vec![[0.0; N]; n_slots],
             verzoegert,
-            note: [0; MAX_STIMMEN],
-            hz: [0.0; MAX_STIMMEN],
+            note: [0; N],
+            hz: [0.0; N],
             bend: 1.0,
             modrad: 0.0,
-            gate: [0.0; MAX_STIMMEN],
-            vel: [0.0; MAX_STIMMEN],
-            trig: [0.0; MAX_STIMMEN],
-            erste: [0.0; MAX_STIMMEN],
-            gespielt: [false; MAX_STIMMEN],
-            wieder: [false; MAX_STIMMEN],
-            alter: [0; MAX_STIMMEN],
+            gate: [0.0; N],
+            vel: [0.0; N],
+            trig: [0.0; N],
+            erste: [0.0; N],
+            gespielt: [false; N],
+            wieder: [false; N],
+            alter: [0; N],
             uhr: 0,
             rettungen: 0,
             latenz,
@@ -97,7 +97,7 @@ impl Programm {
     }
 
     #[cfg(test)]
-    pub(crate) fn schritte_fuer_test(&self) -> &[Schritt] { &self.schritte }
+    pub(crate) fn schritte_fuer_test(&self) -> &[Schritt<N>] { &self.schritte }
 
     /// (position, jump target) of every branch guard and the number of steps; for the translation tests
     #[cfg(test)]
@@ -202,7 +202,7 @@ impl Programm {
     }
 
     pub fn alle_aus(&mut self) {
-        self.wieder = [false; MAX_STIMMEN];
+        self.wieder = [false; N];
         for v in 0..self.stimmen {
             if self.gate[v] > 0.5 {
                 self.uhr += 1;
@@ -251,19 +251,19 @@ impl Programm {
     /// die Reglerwege bleiben, sie gehören dem Plugin.
     pub fn zuruecksetzen(&mut self) {
         for s in self.slots.iter_mut().chain(self.vorher.iter_mut()) {
-            *s = [0.0; MAX_STIMMEN];
+            *s = [0.0; N];
         }
-        self.note = [0; MAX_STIMMEN];
-        self.hz = [0.0; MAX_STIMMEN];
+        self.note = [0; N];
+        self.hz = [0.0; N];
         self.bend = 1.0;
         self.modrad = 0.0;
-        self.gate = [0.0; MAX_STIMMEN];
-        self.vel = [0.0; MAX_STIMMEN];
-        self.trig = [0.0; MAX_STIMMEN];
-        self.erste = [0.0; MAX_STIMMEN];
-        self.gespielt = [false; MAX_STIMMEN];
-        self.wieder = [false; MAX_STIMMEN];
-        self.alter = [0; MAX_STIMMEN];
+        self.gate = [0.0; N];
+        self.vel = [0.0; N];
+        self.trig = [0.0; N];
+        self.erste = [0.0; N];
+        self.gespielt = [false; N];
+        self.wieder = [false; N];
+        self.alter = [0; N];
         self.uhr = 0;
         for s in self.schritte.iter_mut() {
             s.zuruecksetzen();

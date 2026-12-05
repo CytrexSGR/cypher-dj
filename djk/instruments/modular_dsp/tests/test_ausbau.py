@@ -319,3 +319,78 @@ def test_harness_faengt_einen_unterschied(arbeit):
     cfg = M.Graph(neu=M.POLY, alt_ref=M.DRIFT_VOR, neue=(28,), null_zustand={28: 0.25})
     ok, erg = M.laufen("kontrolle", cfg, arbeit=arbeit / "h2")
     assert not ok and not erg["null"]["standard"]["identisch"]
+
+
+# ---- the mod wheel block (plan mod-wheel-vibrato, task 1) ----------------------------------------------------------------------------
+
+def _gut_geformt(g):
+    ids = [k["id"] for k in g["knoten"]]
+    assert len(ids) == len(set(ids)), "duplicate node id"
+    ziele_von = {}
+    for e in g["kanten"]:
+        ziele_von.setdefault(e["nach"].split(".")[0], []).append(e["von"].split(".")[0])
+    erreicht, stapel = set(), ["aus"]
+    while stapel:
+        n = stapel.pop()
+        if n not in erreicht:
+            erreicht.add(n)
+            stapel += ziele_von.get(n, [])
+    assert not set(ids) - erreicht, f"dead nodes: {sorted(set(ids) - erreicht)}"
+
+
+def _modrad_faelle():
+    cent = spielzeug()
+    A.modrad(cent, "osc_hz.cent", "cent")
+    hz = spielzeug()
+    A.modrad(hz, "note.hz", "hz")
+    return {"cent": (cent, "mr_in.aus", "osc_hz.cent"), "hz": (hz, "mr_in.aus", "osc_hz.hz")}
+
+
+@pytest.mark.parametrize("modus", ["cent", "hz"])
+def test_modrad_nullgleich_und_vom_uebersetzer_angenommen(modus, arbeit):
+    alt = spielzeug()
+    g, port, verbraucher = _modrad_faelle()[modus]
+    _gut_geformt(g)
+    # the join: the consumer reads mr_in.aus, the old signal feeds mr_in.a, the wheel term is last
+    assert [e["von"] for e in A.eingang_von(g, verbraucher)] == [port]
+    assert A.eingang_von(g, "mr_in.b")[0]["von"] == "mr_w.aus"
+    assert A.knoten_von(g, "mr_w")["blende"] == 0 and A.knoten_von(g, "mr_lfo")["rate"] == A.MODRAD_RATE
+    assert A.knoten_von(g, "mr_sel")["b"] == A.MODRAD_SEL and A.knoten_von(g, "mr_tief")["b"] == A.MODRAD_TIEFE
+    # the vibrato branch feeds nothing but mr_w.e2
+    for k in ("mr_lfo", "mr_tief", "mr_vib") + (("mr_f", "mr_f1", "mr_d") if modus == "hz" else ()):
+        ziele = {e["nach"] for e in g["kanten"] if e["von"].split(".")[0] == k}
+        assert all(z.split(".")[0].startswith("mr_") and z != "mr_w.e1" for z in ziele), (k, ziele)
+    assert [e["nach"] for e in g["kanten"] if e["von"] == "mr_vib.aus"] == (["mr_w.e2"] if modus == "cent" else ["mr_f.cent"])
+    pa, pg = arbeit / f"mr-{modus}.alt.json", arbeit / f"mr-{modus}.neu.json"
+    pa.write_text(json.dumps(alt))
+    pg.write_text(json.dumps(g))
+    for probe in ("linie", "rampe"):
+        wa, wn = arbeit / f"mr-{modus}.alt.wav", arbeit / f"mr-{modus}.neu.wav"
+        M.render(pa, wa, {}, probe)
+        M.render(pg, wn, {}, probe)
+        assert M.gleich(wa, wn), f"mod wheel block ({modus}) is not byte-equal to the toy at wheel 0 ({probe})"
+
+
+def test_modrad_zweimal_wird_abgelehnt():
+    g = spielzeug()
+    A.modrad(g, "osc_hz.cent", "cent")
+    with pytest.raises(ValueError, match="wheel path exists"):
+        A.modrad(g, "osc_hz.cent", "cent")
+
+
+def test_modrad_cent_braucht_einen_cent_port():
+    with pytest.raises(ValueError):
+        A.modrad(spielzeug(), "osc_hz.hz", "cent")
+    with pytest.raises(ValueError):
+        A.modrad(spielzeug(), "saw_g.b", "cent")     # not a transponiere
+
+
+def test_modrad_hz_mit_nur_laesst_die_anderen_verbraucher_am_alten_port():
+    g = spielzeug()
+    A.modrad(g, "osc_hz.aus", "hz", nur=["saw.hz"])
+    assert [e["von"] for e in A.eingang_von(g, "saw.hz")] == ["mr_in.aus"]
+    assert [e["von"] for e in A.eingang_von(g, "puls.hz")] == ["osc_hz.aus"]
+    assert A.eingang_von(g, "mr_in.a")[0]["von"] == "osc_hz.aus"
+    _gut_geformt(g)
+    with pytest.raises(ValueError):
+        A.modrad(spielzeug(), "osc_hz.aus", "hz", nur=["lad.x"])    # osc_hz does not feed it

@@ -160,7 +160,7 @@ export function rampePflicht(this: Oberflaeche, pfad: string, nach: number, takt
   // unknown level (right after a page restart): treat it as quiet, so a set above -20 dB still needs a ramp
   return typeof jetzt === 'number' ? nach - jetzt > 6 : nach > -20;
 }
-export async function regler(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): Promise<void> {
+export async function regler(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse, werkzeug: string | null = null): Promise<void> {
   const pfad = d.pfad, nach = d.nach, takte = d.takte ?? 0, ab = d.ab ?? 'takt', form = d.form ?? 's';
   if (typeof pfad !== 'string' || !PFAD.test(pfad)) return this.json(a, 400, { fehler: 'pfad' });
   const projekt = this.proj.zugang.offen()?.projekt ?? null;
@@ -236,8 +236,14 @@ export async function regler(this: Oberflaeche, d: Record<string, unknown>, a: h
     dauer_beats: takte * proTakt, nach: kernWert, form: form === 's' ? 1 : 0, politik: pfad === 'keylock' || pfad === 'color/art' ? 1 : 0, gruppe: '', hoerschein: hoerscheinId };
   this.kern.sende('/k/teil', felder);
   this.gesendet++;
-  this.json(a, 200, { ok: true, felder, ...(verschobenAuf !== undefined ? { verschoben_auf: verschobenAuf } : {}),
-    quittung: await this.warteQuittung(felder.id, verschobenAuf !== undefined ? undefined : felder.ab_beat) });   // verschoben: nur das kurze Fenster (Sofort-Ablehnungen des Kerns), nicht bis zum Startbeat
+  // W25 F1: where the path stands when the ramp starts, as far as the page server knows (the value the core last reported). Not for a ramp that waits behind
+  // another one (it starts from the end of that one) and not without a known value: then the field is absent.
+  const standJetzt = this.stand.regler[kernPfad] ?? this.stand.regler[pfad];
+  const von = takte > 0 && verschobenAuf === undefined && typeof standJetzt === 'number' && Number.isFinite(standJetzt) ? standJetzt : undefined;
+  const quittung = await this.warteQuittung(felder.id, verschobenAuf !== undefined ? undefined : felder.ab_beat);   // verschoben: nur das kurze Fenster (Sofort-Ablehnungen des Kerns), nicht bis zum Startbeat
+  const trimPlatz = /\/trim$/.test(pfad) ? containerVonPfad(pfad) : null;
+  if (trimPlatz !== null) this.trimMerken(trimPlatz, werkzeug, kernWert, takte, quittung);   // W26 E6b: only weiter's own trim write is remembered
+  this.json(a, 200, { ok: true, felder, ...(von !== undefined ? { von } : {}), ...(verschobenAuf !== undefined ? { verschoben_auf: verschobenAuf } : {}), quittung });
 }
 // erz/<n>/komp/* and the knobs of a bk effect graph live in a project insert of the strom track: the value goes through the project as the caller's
 // source (undo, save); a ramp has no row to ride on, so takte must be 0 (the insert rows were `ueber_projekt` for ramps already).

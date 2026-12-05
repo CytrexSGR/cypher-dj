@@ -9,6 +9,8 @@ The other djk skills tell you how to work the studio. This one tells you what to
 one technique with a pattern that plays as it stands, the reason it works, the knobs to vary it, and what to check. Load only
 the file you need; do not read them all.
 
+**Your own notes:** read `references/own-notes.md` if it has entries; write what you learn there, not into the other files: an update keeps this file and replaces the others.
+
 **A new piece always takes two files:** the genre card in `references/genres.md`, and `references/motion.md` before you
 save the first scene or build a draft. A groove that is right for eight bars is boring after two minutes when nothing in it
 moves; measured drafts that skipped this changed in one bar out of forty.
@@ -25,6 +27,7 @@ and start. A neutral start gives you no measure for the next decision.
 |---|---|
 | a genre or a mood ("hypnotic techno", "deep house", "dub", "acid", "drum and bass", "ambient", "drone", "hip hop", "boom bap", "trap", "pop", "liquid") | `references/genres.md` first (drum and bass is G14, ambient and drone is G15, hip hop with boom bap and trap is G16, pop with verse and chorus is G17, liquid drum and bass is G18), then the files it points to |
 | a pairing of two styles ("reggae Mozart", "techno Bach", "dub techno Satie"), or no style given at all | `references/pairings.md` first, then the groove's card in `references/genres.md` |
+| a written subject and its development ("compose", "be the <genre> Mozart") | `references/pairings.md`, "Reggae Mozart": the theme-and-development recipe is not tied to dub |
 | drums, groove, swing, percussion, fills | `references/rhythm.md` |
 | the bassline, sub, rumble, kick and bass together | `references/bass.md` |
 | key, chords, stabs, pads, turning chords into a melody | `references/harmony.md` |
@@ -58,7 +61,7 @@ When the human describes a problem in their words, start here:
 | "the reverb smears" | the tail runs into the next hit, or reverb on low parts | `mix.md` X9 |
 | "a bit more", "a little less" | one named step on the same control, not a new idea | `mix.md` X18 |
 | "which of these is it?", "muddy" with several plausible causes | three candidates from different corners, heard by the owner and picked | `mix.md` X19 |
-| "tiring", "exhausting", "I cannot listen for long" | hits per second with no gap (16th hats plus a ride), not a level problem: thinning is the fix, not filtering | `rhythm.md` R16 |
+| "annoying", "getting on my nerves", "tiring", "exhausting", "I cannot listen for long" (and no single melody is named) | hits per second with no gap (16th hats plus a ride, shaker, conga on top), not a level problem and not a missing colour: take onsets away before you add a voice. A hole in the densest layer, the thinnest layer down, measure, one sentence. Thinning is the fix, not filtering | `rhythm.md` R16, first |
 | "the percussion went monotonous" | one pitch on a fixed grid: add a second pitch, change the figure, leave a hole | `rhythm.md` R17 |
 | "it sounds like a keyboard demo", every note equally round | all notes the same length: vary `clip` inside the bar | `rhythm.md` R19 |
 | "too upright", "no swagger" | the backbeat sits exactly on the grid: a late snare and late quiet hits, the kick stays on the grid | `rhythm.md` R18 |
@@ -74,6 +77,10 @@ When the human describes a problem in their words, start here:
 | "the chords are flat", "four blocks" | one position for every chord, nothing leaning into the next | `harmony.md` H20, H21 |
 | "the kick and the bass fight" with both written right | the bass takes the offbeats while the kick keeps the beat; the sub and the mid layer split the low band | `bass.md` B16, B8 |
 | "I hear every blend" in hypnotic techno | the blend is too short or moves the level | `motion.md` M18 |
+| "the melody gets on my nerves", "too much melody" (a melody IS named) | a foreground hook that repeats without a rest: not a level problem, and a new layer on top makes it worse. Take the hook out between its statements and give it a longer form | `motion.md` M19, `pairings.md` "Reggae Mozart" |
+| "loops hinder us in the expression", "it is only a loop" about a melody | a foreground line that repeats its own beginning: write a through-composed span (statement once, development, contrast, return and close), not the same bars twice | `pairings.md` "Reggae Mozart", `motion.md` M19 |
+| "the percussion should vary with the melody" | a percussion layer running its own independent loop: make it answer the line, silent where the melody speaks, dense on its runs, one bar fully empty before the next entry | `rhythm.md` R17, `sequences.md` S14 |
+| "it is still as much in the foreground as before", "too present" | level and role, not timbre: brightening a part makes it MORE present, so a filter change cannot take it back. The fader plus a change of role can, and a real replacement is an arrangement step: the new voice takes the job over before the old one steps out | `mix.md` X18, `arrangement.md` A21 |
 
 ## Eight rules that hold in every genre
 
@@ -83,8 +90,15 @@ When the human describes a problem in their words, start here:
 2. **Plain sound first.** Notes and rhythm must work with a simple patch. Sound design comes after the idea holds.
 3. **A formula, then variation.** Start from a basic figure that repeats. Vary one thing at a time: velocity, note length,
    pitch, or one step. Repetition with small changes is what makes electronic music hypnotic, not a lack of ideas.
+   **The rhythm repeats; the line develops.** A drum, bass or riff layer is a formula that varies (the hypnotic figure of G6
+   is the formula itself). A foreground **melody the human is meant to follow is the exception**: a line that returns to its
+   own beginning reads as a loop and carries no expression, however pretty the eight bars are. Write it through-composed:
+   state the theme once, develop it, contrast it, close, instead of repeating the theme.
 4. **Few elements, each with a job.** Kick, bass, one or two percussion layers, one main riff or chord part, one counter part.
    Each element gets its own place in time (which steps) and in frequency (which range).
+   When a groove turns thin or annoying, count onsets before you reach for a new voice: more than 28 hits per bar from the
+   voices that are not low, or four voices on one step, is a layer too many (one session's counts), and the move is to take
+   onsets away. A low note never shares a step with the kick unless that is the style; check the steps in the text first.
 5. **Mix while you write.** Every element enters at a sensible level, with its EQ pocket and its sends. There is no later mix
    pass that rescues a crowded arrangement.
 6. **Nothing stands still for more than eight bars.** A small change every 4 to 8 bars (a fill, one riff note, an open hat),
@@ -93,8 +107,13 @@ When the human describes a problem in their words, start here:
    a break before it, and a break needs something to take away. In a live set `analyse_live` answers `stillstand`:
    `still: true` after eight bars with no pattern, sound or mixer move on the streams; it does not read jam tracks.
 7. **One step, then listen.** Change one thing, let it play for a few bars, measure. You do not hear: say what you measured and
-   let the human's ear decide.
-8. **The human's word is a direction for one element.** "More groove" changes the groove, not the whole track.
+   let the human's ear decide. Four moves at once (two EQ bands, a reverb send, a delay send) leave nobody able to say which
+   one worked; the next move waits for the measurement of the last. A syncopated stab or hit figure needs the one (a note on the
+   downbeat), or the ear cannot find the bar in it.
+8. **The human's word is a direction for one element.** "More groove" changes the groove, not the whole track. "More" about one
+   part does not make it louder than everything else: after every raise, read whether that channel has taken the loudest place
+   (in one session the melody ended up the loudest channel of the mix after repeated "more"). "Too present" is about level and
+   role, not timbre (see the problem table).
 
 ## Writing a card's pattern in this studio
 
@@ -115,7 +134,8 @@ pattern (`strudel`) or as a clip (`proj_muster`). What you need to know:
   number of variants of each; the answer of a refused write lists them too (`klang_unbekannt`). On a drum stream an unknown
   name is dropped without a word, so look the names up first.
 - **Dynamics:** `.velocity("0.9 0.5")` (0..1) for accents; `.clip(0.5)` shortens notes to half their step, `.clip(1)` makes
-  them touch.
+  them touch. `clip` works on a jam track and in a clip only: on a live
+  stream it is deaf and a note lasts its whole step, so a card played on a stream (`strudel`) writes its short notes as 16ths with rests.
 - **Periods of 1, 2, 4, 8 or 16 bars close cleanly.** Any other whole period up to 16 bars (3, 6, 12 ...) is kept but jumps where the 32-bar module wraps (the answer says `naht: true`); a pattern with no period up to 16 bars is cut at 16 bars.
   Three-against-four figures are written to close inside one bar (see `sequences.md`).
 - **Randomness loops after 16 bars.** `rand`, `?`, `degradeBy`, `sometimes` differ from bar to bar, but the clip keeps 16 bars of

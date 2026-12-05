@@ -20,6 +20,7 @@ import { ZONEN_MAX } from './instrument_names.ts';
 import { liesSchleife, type Schleife } from './schleifen.ts';
 import { SchnittFehler, type Ordner } from './schnitt.ts';
 import { parseSfz, schreibeSfz, SFZ_TEXT_MAX, type Huelle, type SfzRegion, type SfzZone } from './sfz.ts';
+import { gleicheAnPegel } from './loudness.ts';
 
 const MIN_FRAMES = 4;
 const LOOP_MIN = 64;
@@ -211,6 +212,7 @@ export async function importiereSfz(a: { wurzel: string; datei: string; name?: s
       if (schleifeAusserhalb > 0) hinweise.push(`${schleifeAusserhalb} loop${schleifeAusserhalb === 1 ? '' : 's'} lie outside their zone or are shorter than ${LOOP_MIN} frames: played without a loop`);
       if (wurzelKlemme > 0) hinweise.push(`${wurzelKlemme} root${wurzelKlemme === 1 ? '' : 's'} (pitch_keycenter and tuning) lie outside the MIDI range 0 to 127 and were set to its edge`);
       if (pegelKlemme > 0) hinweise.push(`${pegelKlemme} volume${pegelKlemme === 1 ? '' : 's'} above 18 dB were set to 18 dB (the engine's gain limit is 8x)`);
+      gleicheAnPegel(zonen, tmp);   // one uniform offset on top of the source's own volumes: the pack plays C3 and C4 at the target loudness
       const ueberlapp = ueberlappende(behalten);
       if (ueberlapp > 0) hinweise.push(`${ueberlapp} regions overlap another one in key and velocity range without a seq_length/seq_position round robin: SFZ plays them together, this engine plays one of them per note (round robin)`);
 

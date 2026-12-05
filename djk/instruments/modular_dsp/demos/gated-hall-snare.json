@@ -16,6 +16,8 @@
     {"id": "k_mix", "art": "regler", "nr": 2, "min": 0, "max": 1},
     {"id": "key", "art": "mul"},
     {"id": "gate", "art": "gate", "schwelle": -30, "hyst": 6, "tiefe": 60, "attack": 0.5, "release": 30},
+    {"id": "pegel_aus_l", "art": "mul", "b": 0.88147},
+    {"id": "pegel_aus_r", "art": "mul", "b": 0.88147},
     {"id": "aus", "art": "ausgang"}
   ],
   "kanten": [
@@ -33,7 +35,9 @@
     {"von": "hall.l", "nach": "gate.l"},
     {"von": "hall.r", "nach": "gate.r"},
     {"von": "key.aus", "nach": "gate.kl"},
-    {"von": "gate.l", "nach": "aus.l"},
-    {"von": "gate.r", "nach": "aus.r"}
+    {"von": "gate.l", "nach": "pegel_aus_l.a"},
+    {"von": "pegel_aus_l.aus", "nach": "aus.l"},
+    {"von": "gate.r", "nach": "pegel_aus_r.a"},
+    {"von": "pegel_aus_r.aus", "nach": "aus.r"}
   ]
 }

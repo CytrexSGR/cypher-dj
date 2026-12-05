@@ -45,8 +45,8 @@ fn abbildung_und_vorgabe_bitgleich() {
             assert_eq!(ffi.to_bits(), plug.to_bits(), "{id} bei {n}: {ffi} statt {plug}");
         }
     }
-    // Vorgabe-Lautstärke −12 dB (Spec 2.4)
-    assert!((20.0 * defs[parameter::LAUTSTAERKE].vorgabe.log10() + 12.0).abs() < 1e-5);
+    // default volume -2.3 dB (instrument loudness task 11)
+    assert!((20.0 * defs[parameter::LAUTSTAERKE].vorgabe.log10() + 2.3).abs() < 1e-5);
 }
 
 fn plugin_glaetter<'a>(p: &'a Rb338Params, id: &str) -> Option<&'a Smoother<f32>> {

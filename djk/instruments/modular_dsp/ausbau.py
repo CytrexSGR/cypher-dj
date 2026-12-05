@@ -130,6 +130,61 @@ def summe_erweitern(g, id, quelle, term):
     return p
 
 
+# ---- mod wheel -------------------------------------------------------------------------------------------------------------------
+
+MODRAD_TIEFE = 35.0      # vibrato depth in cents at full wheel
+MODRAD_RATE = 5.5        # vibrato rate in Hz (a dedicated LFO, not a device LFO)
+MODRAD_SEL = 1000.0      # selector gain: any wheel value >= 0.0005 (CC 1 and up) leaves the rest branch
+
+
+def modrad(g, ziel, modus, nur=None, note=NOTE):
+    """Append the mod wheel vibrato path (spec 2026-12-04-mod-wheel-vibrato) to graph `g`; returns "mr_in.aus". All new ids start
+    with `mr_`; a graph has at most one wheel path.
+
+    The vibrato (LFO, depth, and in hz mode the exp2) sits in the branch of the `wahl` `mr_w` that is read only while the wheel
+    moves, so branch skipping jumps over it at rest; at wheel 0 `mr_w` passes `mr_null` (0.0) and the join `old + 0.0` is bit-exact.
+      "cent": `ziel` is the `cent` port of a `transponiere` that feeds every oscillator; the old edge or value moves to `mr_in.a`.
+      "hz":   `ziel` is an output port carrying the pitch in Hz; its consumers (all, or only the input ports in `nur`) read
+              `mr_in = ziel + hz offset` instead. `nur` naming a port that `ziel` does not feed raises ValueError."""
+    if modus not in ("cent", "hz"):
+        raise ValueError(f"unknown mode {modus!r}")
+    if any(k["id"] == "mr_in" for k in g["knoten"]):
+        raise ValueError("wheel path exists")
+    if modus == "cent":
+        nk, port = ziel.split(".")
+        if port != "cent" or knoten_von(g, nk)["art"] != "transponiere":
+            raise ValueError(f"cent mode needs the cent port of a transponiere, got {ziel}")
+    else:
+        verbraucher = [e["nach"] for e in g["kanten"] if e["von"] == ziel]
+        if nur is not None:
+            fremd = [p for p in nur if p not in verbraucher]
+            if fremd:
+                raise ValueError(f"{ziel} does not feed {fremd}")
+        elif not verbraucher:
+            raise ValueError(f"{ziel} feeds nothing")
+    mod = f"{note}.mod"
+    sel = mul(g, "mr_sel", mod, MODRAD_SEL)
+    knoten(g, "mr_null", "konst", wert=0.0)
+    knoten(g, "mr_lfo", "lfo", form=0, rate=MODRAD_RATE)
+    tief = mul(g, "mr_tief", mod, MODRAD_TIEFE)
+    vib = mul(g, "mr_vib", "mr_lfo.aus", tief)
+    if modus == "cent":
+        term = vib
+    else:
+        knoten(g, "mr_f", "transponiere", hz=1.0)
+        kante(g, vib, "mr_f.cent")
+        f1 = add(g, "mr_f1", "mr_f.aus", -1.0)
+        term = mul(g, "mr_d", f1, ziel)
+    w = _wahl(g, "mr_w", 2, ["mr_null.aus", term], sel, blende=0)
+    if modus == "cent":
+        return einspeisen(g, "mr_in", ziel, w)
+    mr_in = add(g, "mr_in", ziel, w)
+    for e in g["kanten"]:
+        if e["von"] == ziel and not e["nach"].startswith("mr_") and (nur is None or e["nach"] in nur):
+            e["von"] = mr_in
+    return mr_in
+
+
 # ---- knob construction -----------------------------------------------------------------------------------------------------------
 
 def _vlin(v, lo, hi):

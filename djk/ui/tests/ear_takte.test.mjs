@@ -42,6 +42,18 @@ test('takteMessen: onsets per bar (transient density) are counted against the wh
   assert.ok(h.every((x) => x.einsaetze >= 14 && x.einsaetze <= 17), JSON.stringify(h.map((x) => x.einsaetze)));
 });
 
+test('takteMessen (W25 F5): einsatz_ms says where the onsets lie in the bar, ms after its first record; a bar without onsets has no field', () => {
+  const kick = huellkurve(treffer(9, 0.5, 60, 0.6, 0.05, 0), { bpm: BPM, beat0: 0 });
+  const k = takteMessen(kick, { proTakt: 4, takte: 3 });
+  for (const x of k) {
+    assert.equal(x.einsatz_ms.length, x.einsaetze);
+    assert.ok(x.einsatz_ms.every((ms, i) => ms >= 0 && ms < x.n && (i === 0 || ms > x.einsatz_ms[i - 1])), JSON.stringify(x.einsatz_ms));
+    assert.ok(x.einsatz_ms.every((ms, i) => Math.abs(ms - i * 500) <= 20), `on the beats: ${JSON.stringify(x.einsatz_ms)}`);
+  }
+  const still = takteMessen(huellkurve(new Float32Array(48000 * 9), { bpm: BPM }), { proTakt: 4, takte: 2 });
+  assert.ok(still.length > 0 && still.every((x) => !('einsatz_ms' in x)));
+});
+
 test('takteMessen: presence against body, sustained and in the loudest 100 ms (synthetic: harsh 3 kHz saw versus a calm bass)', () => {
   const harsch = takteMessen(huellkurve(mische(saege(9, 3000, 0.3), sinus(9, 200, 0.1)), { bpm: BPM }), { proTakt: 4, takte: 8 });
   const ruhig = takteMessen(huellkurve(mische(sinus(9, 55, 0.4), sinus(9, 220, 0.2), sinus(9, 440, 0.05)), { bpm: BPM }), { proTakt: 4, takte: 8 });
@@ -71,7 +83,7 @@ test('ringKanal: the stream slots come from the kern capability file; an old ker
   fs.writeFileSync(path.join(ordner, 'kern-faehigkeiten.json'), JSON.stringify({ pid: 1, nur_cue: 'vorhoer', huellen_slots: { 'erz/5': 8, 'erz/6': 9, 'erz/7': 10, 'erz/9': 11 } }));
   assert.deepEqual(ringKanal('erz/5', pfad), { slot: 8 });
   assert.deepEqual(ringKanal('erz/9', pfad), { slot: 11 });
-  assert.deepEqual(ringKanal('erz/10', pfad), { fehler: 'kein_ring_kanal' }, 'stream 10 has no slot in any kern');
+  assert.deepEqual(ringKanal('erz/10', pfad), { fehler: 'kein_ring_kanal' }, 'a kern of before the extension channel has no slot for stream 10');
   assert.deepEqual(ringKanal('erz/2', pfad), { slot: 5 });
 });
 

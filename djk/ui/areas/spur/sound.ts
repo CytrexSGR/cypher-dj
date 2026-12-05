@@ -16,12 +16,13 @@ import { instanz, REPO_PFADE, baukastenOrdnerVorgabe } from '../../paths.ts';
 import type { Oberflaeche } from '../../server.ts';
 import { autoAusText } from '../../auto_off_text.ts';
 
+const KLANG_AKTIONEN = ['lade', 'setze', 'fahre', 'zeige', 'speichere', 'hoere', 'liste', 'param', 'params', 'ist', 'fenster'];
 // Task 3: Surge-Klänge. Die Python-Logik von djk-klang bleibt (kein Nachbau); der Server spawnt sie ohne Shell.
 // fahre geht NICHT dorthin, sondern als Wirt-Befehl (Spur klang-<gruppe>), damit /abbruch und Stop Cypher es halten können.
 export async function klang(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): Promise<void> {
   const aktion = d.aktion;
   const lesend = aktion === 'zeige' || aktion === 'liste';
-  if (typeof aktion !== 'string' || !['lade', 'setze', 'fahre', 'zeige', 'speichere', 'hoere', 'liste', 'param', 'params', 'ist', 'fenster'].includes(aktion)) return this.json(a, 400, { fehler: 'aktion' });
+  if (typeof aktion !== 'string' || !KLANG_AKTIONEN.includes(aktion)) return this.json(a, 400, { fehler: 'aktion', text: `unknown aktion ${JSON.stringify(aktion ?? null)}; valid: ${KLANG_AKTIONEN.join(', ')}` });
   const gruppe = d.gruppe;
   if (aktion !== 'liste' && (typeof gruppe !== 'string' || !KLANG_GRUPPEN.includes(gruppe))) return this.json(a, 400, { fehler: 'gruppe', text: 'gruppe must be bass or melodie' });
   // Werte mit - vorne läsen djk-klang als Schalter (argparse): abweisen, bevor sie in argv landen
@@ -30,7 +31,8 @@ export async function klang(this: Oberflaeche, d: Record<string, unknown>, a: ht
   const bad = (was: string) => this.json(a, 400, { fehler: 'argument', text: `${was}: required, at most 200 characters, must not start with "-"` });
   const argv: string[] = [];
   if (aktion === 'lade' || aktion === 'speichere') {
-    const n = text(d.name);
+    // a whole line of `liste` (source, tab, path) is accepted as the name: the source column is not part of the patch name
+    const n = text(typeof d.name === 'string' && aktion === 'lade' ? d.name.replace(/^(own|factory)\t/, '') : d.name);
     if (n === null) return bad('name');
     if (aktion === 'speichere' && !SPUR_NAME.test(n)) return this.json(a, 400, { fehler: 'name', text: 'name must match [a-z0-9_-]{1,32}' });
     argv.push(n);
@@ -116,7 +118,12 @@ export async function klang(this: Oberflaeche, d: Record<string, unknown>, a: ht
     k.on('close', (c) => { if (!unten) { unten = true; fertig({ code: c, out, err, gekappt }); } });
   });
   if (r.fehler !== undefined) return this.json(a, 500, { fehler: 'klang_start', text: r.fehler });
-  if (r.code === 0) return this.json(a, 200, { ok: true, text: r.out, ...(r.gekappt ? { abgeschnitten: true } : {}) });
+  if (r.code === 0) {
+    // lade on a channel that an instrument graph plays: the Surge patch loads but the graph is what sounds
+    const kanal = gruppe === 'bass' ? 'erz/2' : 'erz/3', graph = aktion === 'lade' ? this.stand.graphen_geladen[kanal] : undefined;
+    const hinweise = graph ? [`the instrument graph ${graph} sits on ${kanal}: the patch is loaded but will not be heard. Take the graph off with graph {kanal: "${kanal}", name: ""}`] : [];
+    return this.json(a, 200, { ok: true, text: r.out, ...(r.gekappt ? { abgeschnitten: true } : {}), ...(hinweise.length ? { hinweise } : {}) });
+  }
   const zeilen = r.err.split('\n').map((z) => z.trim()).filter((z) => z !== '');
   return this.json(a, 400, { fehler: zeilen.at(-1) ?? (r.code === null ? 'timeout' : `exit ${r.code}`), text: r.err });
 }

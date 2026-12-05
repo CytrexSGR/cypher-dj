@@ -16,6 +16,7 @@
     {"id": "griff", "art": "mul"},
     {"id": "crash", "art": "metall", "gruppe": 0, "schnitt": 30},
     {"id": "pegel", "art": "mul", "b": 1.2},
+    {"id": "pegel_aus_x", "art": "mul", "b": 0.63506},
     {"id": "aus", "art": "ausgang"}
   ],
   "kanten": [
@@ -32,6 +33,7 @@
     {"von": "k_rauschen.aus", "nach": "crash.rauschen"},
     {"von": "k_hp.aus", "nach": "crash.hp"},
     {"von": "crash.aus", "nach": "pegel.a"},
-    {"von": "pegel.aus", "nach": "aus.x"}
+    {"von": "pegel.aus", "nach": "pegel_aus_x.a"},
+    {"von": "pegel_aus_x.aus", "nach": "aus.x"}
   ]
 }

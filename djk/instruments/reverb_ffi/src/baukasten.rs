@@ -6,7 +6,7 @@
 //! Sample-Versatz relativ zum Anfang des nächsten `cypher_bk_block` in eine Warteschlange fester Größe; ein Versatz hinter
 //! dem Block wandert in den Folgeblock. Am selben Sample: alle_aus vor aus vor regler_bei vor an, sonst in Meldereihenfolge. Ein Panic
 //! im Block kommt nicht über die Grenze: Stille, Zurücksetzen, Warteschlange leer, `panik` zählt.
-use baukasten_dsp::{uebersetze_mit_wurzel, Programm, REGLER};
+use baukasten_dsp::{je_breite, uebersetze_breit_mit_wurzel, Breite, REGLER};
 use std::ffi::{c_char, CStr};
 use std::os::unix::ffi::OsStrExt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -52,7 +52,8 @@ impl Ev {
 }
 
 pub struct CypherBk {
-    p: Programm,
+    /// The program, 16 lanes wide, or 32 for a graph that asks for 17..=32 voices
+    p: Breite,
     warte: [Ev; BK_MAX_EREIGNISSE],
     n_warte: usize,
     verloren: u32,
@@ -106,7 +107,7 @@ impl CypherBk {
             let d = self.ziel[i] - self.ist[i];
             let schritt = self.ist[i] + self.a * d;
             self.ist[i] = if d.abs() < REGLER_EINRASTEN || schritt == self.ist[i] { self.ziel[i] } else { schritt };
-            self.p.setze_regler(i + 1, self.ist[i]);
+            je_breite!(mut self.p, p => p.setze_regler(i + 1, self.ist[i]));
         }
     }
 
@@ -115,25 +116,25 @@ impl CypherBk {
     fn setze_sofort(&mut self, i: usize, w: f32) {
         self.ziel[i] = w;
         self.ist[i] = w;
-        self.p.setze_regler(i + 1, w);
+        je_breite!(mut self.p, p => p.setze_regler(i + 1, w));
     }
 
     /// Bend, level and mod wheel back to neutral (0 semitones, factor 1, wheel 0), glides stopped.
     fn bend_pegel_neutral(&mut self) {
         self.mod_w = 0.0;
         self.mod_rest = 0;
-        self.p.setze_mod(0.0);
+        je_breite!(mut self.p, p => p.setze_mod(0.0));
         self.bend_st = 0.0;
         self.bend_rest = 0;
         self.pegel = 1.0;
         self.pegel_rest = 0;
-        self.p.setze_bend(1.0);
+        je_breite!(mut self.p, p => p.setze_bend(1.0));
     }
 
     /// The bend factor `2^(st/12)` reaches the program; computed only when the bend changes, exactly 1.0 for 0 semitones.
     #[inline]
     fn bend_anwenden(&mut self) {
-        self.p.setze_bend(if self.bend_st == 0.0 { 1.0 } else { (self.bend_st / 12.0).exp2() });
+        je_breite!(mut self.p, p => p.setze_bend(if self.bend_st == 0.0 { 1.0 } else { (self.bend_st / 12.0).exp2() }));
     }
 
     fn bend_setzen(&mut self, st: f32, gleit: u32) {
@@ -153,7 +154,7 @@ impl CypherBk {
         if gleit == 0 {
             self.mod_w = wert;
             self.mod_rest = 0;
-            self.p.setze_mod(wert);
+            je_breite!(mut self.p, p => p.setze_mod(wert));
         } else {
             self.mod_start = self.mod_w;
             self.mod_ziel = wert;
@@ -195,7 +196,7 @@ impl CypherBk {
                 let k = (self.mod_gleit - self.mod_rest) as f32 / self.mod_gleit as f32;
                 self.mod_start + (self.mod_ziel - self.mod_start) * k
             };
-            self.p.setze_mod(self.mod_w);
+            je_breite!(mut self.p, p => p.setze_mod(self.mod_w));
         }
         if self.pegel_rest > 0 {
             self.pegel_rest -= 1;
@@ -233,11 +234,11 @@ impl CypherBk {
             while k < self.n_warte && self.warte[k].t() as usize <= i {
                 match self.warte[k] {
                     Ev::AlleAus { .. } => {
-                        self.p.alle_aus();
+                        je_breite!(mut self.p, p => p.alle_aus());
                         self.bend_pegel_neutral();
                     }
-                    Ev::Aus { ton, .. } => self.p.note_aus(ton),
-                    Ev::An { ton, vel, .. } => self.p.note_an(ton, vel),
+                    Ev::Aus { ton, .. } => je_breite!(mut self.p, p => p.note_aus(ton)),
+                    Ev::An { ton, vel, .. } => je_breite!(mut self.p, p => p.note_an(ton, vel)),
                     Ev::Regler { nr, wert, .. } => self.setze_sofort(nr as usize, wert),
                     Ev::Bend { st, gleit, .. } => self.bend_setzen(st, gleit),
                     Ev::Pegel { faktor, gleit, .. } => self.pegel_setzen(faktor, gleit),
@@ -247,9 +248,9 @@ impl CypherBk {
             }
             self.regler_schritt();
             if let Some((el, er)) = ein {
-                self.p.setze_eingang(el[i], er[i]);
+                je_breite!(mut self.p, p => p.setze_eingang(el[i], er[i]));
             }
-            let (mut a, mut b) = self.p.sample_stereo();
+            let (mut a, mut b) = je_breite!(mut self.p, p => p.sample_stereo());
             if self.pegel != 1.0 {
                 a *= self.pegel;
                 b *= self.pegel;
@@ -302,19 +303,19 @@ pub extern "C" fn cypher_bk_neu_wurzel(json: *const c_char, fs: f64, wurzel: *co
     let text = unsafe { CStr::from_ptr(json) };
     // SAFETY: wurzel ist null oder nullterminiert (Vertrag des Kopfes)
     let wurzel = (!wurzel.is_null()).then(|| unsafe { CStr::from_ptr(wurzel) });
-    let r = catch_unwind(|| -> Result<Programm, String> {
+    let r = catch_unwind(|| -> Result<Breite, String> {
         let s = text.to_str().map_err(|e| format!("kein UTF-8: {e}"))?;
         let w = wurzel.map(|c| std::path::Path::new(std::ffi::OsStr::from_bytes(c.to_bytes())));
-        let mut p = uebersetze_mit_wurzel(s, fs as f32, w).map_err(|e| e.to_string())?;
-        p.zuruecksetzen();
+        let mut p = uebersetze_breit_mit_wurzel(s, fs as f32, w).map_err(|e| e.to_string())?;
+        je_breite!(mut p, q => q.zuruecksetzen());
         Ok(p)
     });
     match r {
         Ok(Ok(p)) => Box::into_raw(Box::new(CypherBk {
-            rastet: p.rastende(),
+            rastet: je_breite!(p, q => q.rastende()),
             // the knobs start at the graph's `vorgabe` (target and smoothed state alike: no 20 ms glide from 0.5)
-            ziel: p.regler_vorgaben(),
-            ist: p.regler_vorgaben(),
+            ziel: je_breite!(p, q => q.regler_vorgaben()),
+            ist: je_breite!(p, q => q.regler_vorgaben()),
             p,
             warte: [Ev::AlleAus { t: 0 }; BK_MAX_EREIGNISSE],
             n_warte: 0,
@@ -491,7 +492,8 @@ pub extern "C" fn cypher_bk_regler_vorgabe(h: *mut CypherBk, nr: u32) -> f32 {
     if !(1..=REGLER as u32).contains(&nr) {
         return -1.0;
     }
-    bk.p.regler_vorgaben()[nr as usize - 1]
+    let vorgaben = je_breite!(bk.p, p => p.regler_vorgaben());
+    vorgaben[nr as usize - 1]
 }
 
 /// S20: like `cypher_bk_regler`, but the smoothed state jumps to the target at once (no 20 ms ramp). The arrangement sink uses it when it
@@ -510,7 +512,7 @@ pub extern "C" fn cypher_bk_regler_sofort(h: *mut CypherBk, nr: u32, wert: f32) 
         let w = wert.clamp(0.0, 1.0);
         bk.ziel[i] = w;
         bk.ist[i] = w;
-        bk.p.setze_regler(nr as usize, w);
+        je_breite!(mut bk.p, p => p.setze_regler(nr as usize, w));
     }
     0
 }
@@ -538,7 +540,7 @@ fn stift_setzen(h: *mut CypherBk, satz: u32, zeile: u32, spalte: u32, wert: f32,
         return -1;
     }
     let (s, z, c) = (satz as usize, zeile as usize, spalte as usize);
-    let ok = if sofort { bk.p.stift_sofort(s, z, c, wert) } else { bk.p.stift_setzen(s, z, c, wert) };
+    let ok = je_breite!(mut bk.p, p => if sofort { p.stift_sofort(s, z, c, wert) } else { p.stift_setzen(s, z, c, wert) });
     if ok { 0 } else { -2 }
 }
 
@@ -548,14 +550,14 @@ fn stift_setzen(h: *mut CypherBk, satz: u32, zeile: u32, spalte: u32, wert: f32,
 pub extern "C" fn cypher_bk_stifte_grund(h: *mut CypherBk, vorgabe: u32, sofort: u32) -> i32 {
     // SAFETY: wie cypher_bk_note_an
     let Some(bk) = (unsafe { h.as_mut() }) else { return -1 };
-    if bk.p.stifte_grund(vorgabe != 0, sofort != 0) { 0 } else { -2 }
+    if je_breite!(mut bk.p, p => p.stifte_grund(vorgabe != 0, sofort != 0)) { 0 } else { -2 }
 }
 
 /// 1 when the graph has a `matrix` block, 0 without it and for h null. No allocation.
 #[no_mangle]
 pub extern "C" fn cypher_bk_hat_matrix(h: *const CypherBk) -> u32 {
     // SAFETY: wie cypher_bk_hat_eingang
-    unsafe { h.as_ref() }.map_or(0, |bk| bk.p.hat_matrix() as u32)
+    unsafe { h.as_ref() }.map_or(0, |bk| je_breite!(bk.p, p => p.hat_matrix()) as u32)
 }
 
 /// S20: resets the program as after `cypher_bk_neu` (voices, oscillators, filters, envelopes, slots, noise, delay and reverb
@@ -566,7 +568,7 @@ pub extern "C" fn cypher_bk_hat_matrix(h: *const CypherBk) -> u32 {
 pub extern "C" fn cypher_bk_zuruecksetzen(h: *mut CypherBk) {
     // SAFETY: wie cypher_bk_note_an
     let Some(bk) = (unsafe { h.as_mut() }) else { return };
-    if catch_unwind(AssertUnwindSafe(|| bk.p.zuruecksetzen())).is_err() {
+    if catch_unwind(AssertUnwindSafe(|| je_breite!(mut bk.p, p => p.zuruecksetzen()))).is_err() {
         bk.panik += 1;
     }
     bk.bend_pegel_neutral();
@@ -591,7 +593,7 @@ pub extern "C" fn cypher_bk_block(h: *mut CypherBk, aus_l: *mut f32, aus_r: *mut
     if catch_unwind(AssertUnwindSafe(|| bk.block(None, &mut *l, &mut *r))).is_ok() {
         return 0;
     }
-    bk.p.zuruecksetzen();
+    je_breite!(mut bk.p, p => p.zuruecksetzen());
     bk.bend_pegel_neutral();
     bk.n_warte = 0;
     bk.panik += 1;
@@ -620,7 +622,7 @@ pub extern "C" fn cypher_bk_effekt(h: *mut CypherBk, ein_l: *const f32, ein_r: *
     if catch_unwind(AssertUnwindSafe(|| bk.block(Some((el, er)), &mut *l, &mut *r))).is_ok() {
         return 0;
     }
-    bk.p.zuruecksetzen();
+    je_breite!(mut bk.p, p => p.zuruecksetzen());
     bk.bend_pegel_neutral();
     bk.n_warte = 0;
     bk.panik += 1;
@@ -635,7 +637,7 @@ pub extern "C" fn cypher_bk_effekt(h: *mut CypherBk, ein_l: *const f32, ein_r: *
 pub extern "C" fn cypher_bk_takt(h: *mut CypherBk, beat0: f64, bps: f64) {
     // SAFETY: wie cypher_bk_note_an
     if let Some(bk) = unsafe { h.as_mut() } {
-        bk.p.setze_takt(beat0, bps);
+        je_breite!(mut bk.p, p => p.setze_takt(beat0, bps));
     }
 }
 
@@ -643,21 +645,21 @@ pub extern "C" fn cypher_bk_takt(h: *mut CypherBk, beat0: f64, bps: f64) {
 #[no_mangle]
 pub extern "C" fn cypher_bk_hat_eingang(h: *const CypherBk) -> u32 {
     // SAFETY: wie cypher_bk_latenz
-    unsafe { h.as_ref() }.map_or(0, |b| b.p.hat_eingang() as u32)
+    unsafe { h.as_ref() }.map_or(0, |b| je_breite!(b.p, p => p.hat_eingang()) as u32)
 }
 
 /// Latenz des Graphen in Samples (Programm::latenz), h null: 0
 #[no_mangle]
 pub extern "C" fn cypher_bk_latenz(h: *const CypherBk) -> u32 {
     // SAFETY: h aus cypher_bk_neu oder null
-    unsafe { h.as_ref() }.map_or(0, |b| b.p.latenz() as u32)
+    unsafe { h.as_ref() }.map_or(0, |b| je_breite!(b.p, p => p.latenz()) as u32)
 }
 
 /// Wächter-Eingriffe des Graphen (Programm::rettungen), h null: 0
 #[no_mangle]
 pub extern "C" fn cypher_bk_rettungen(h: *const CypherBk) -> u32 {
     // SAFETY: wie cypher_bk_latenz
-    unsafe { h.as_ref() }.map_or(0, |b| b.p.rettungen)
+    unsafe { h.as_ref() }.map_or(0, |b| je_breite!(b.p, p => p.rettungen))
 }
 
 #[no_mangle]

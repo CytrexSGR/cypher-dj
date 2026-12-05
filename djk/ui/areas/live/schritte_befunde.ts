@@ -1,0 +1,139 @@
+// The findings on the step map (wave 26 V2), each with its numbers and a decision, never a refusal:
+//   tief_auf_tief  steps where two low voices strike together (a bass on the kick; some styles do it on purpose, so the hint says what is the case);
+//   ohne_loch      a voice that strikes every step of the bar, in every bar of the map;
+//   oben_dicht     the voices above the low end strike more than SCHWELLEN.oben_je_takt times per bar together, or SCHWELLEN.oben_je_schritt of them on one step.
+// Pure: the input is the map of schritte.ts. A stream without an instrument (ohne_klang) cannot sound, so it takes part in no finding (wave 25 says it cannot).
+import { FADER_ZU_DB, hzVon, tonName, type Karte, type Stimme } from './schritte.ts';
+
+/**
+ * The two limits of oben_dicht. They come from ONE session (the third playing session of 2026-12-04: the human got tired of sixteen hats per bar with four more
+ * layers on top; 28 hits per bar and four voices on one step were what that groove had), not from a survey. Change them here, nowhere else: the answer names
+ * them under `schwellen` and the tests read them from here.
+ */
+export const SCHWELLEN = { oben_je_takt: 28, oben_je_schritt: 4 } as const;
+
+export type TiefEintrag = { schritt: number; wer: string[]; gehalten?: string[]; takte?: number[] };
+export type LochEintrag = { strom: number; name: string; schritte: number };
+export type ObenDicht = { einsaetze_je_takt: number; stimmen: string[]; dichte_schritte?: number[] };
+export type Befunde = { tief_auf_tief: TiefEintrag[]; ohne_loch: LochEintrag[]; oben_dicht?: ObenDicht };
+
+// what the hints need and the public entries do not carry (kept beside them, not in them: the answer stays what the contract says)
+type Intern = {
+  beats: number;
+  tief: { eintrag: TiefEintrag; stroeme: number[]; stimmen: Stimme[] }[];
+  loch: { eintrag: LochEintrag; kit: boolean }[];
+  oben?: { schritt: number[]; erste: string[]; dichtest: string; kit: boolean; max: number };
+};
+const intern = new WeakMap<Befunde, Intern>();
+
+const strom = (s: string): string => s.replace(/^strom /, 'stream ');
+const sortiert = (a: Stimme, b: Stimme): number => a.strom - b.strom || a.name.localeCompare(b.name);
+// the kick first (the reading order of a clash is the kick and then what strikes with it), then by stream
+const kickZuerst = (a: Stimme, b: Stimme): number => Number(b.rolle === 'kick') - Number(a.rolle === 'kick') || sortiert(a, b);
+
+/** A low voice at a step is named the way the map prints it: "strom 1 bd", "strom 2 g1 49 Hz"; a kick graph by its name (its note is no pitch to play). */
+function etikett(v: Stimme, schritt: number, takt: number): string {
+  if (v.art === 'kit' || v.rolle === 'kick') return `strom ${v.strom} ${v.name}`;
+  const m = v.takte[takt].tief.get(schritt) ?? v.ton;
+  return m === null || m === undefined ? `strom ${v.strom} ${v.name}` : `strom ${v.strom} ${tonName(m)} ${hzVon(m)} Hz`;
+}
+// two low voices clash when they belong to different streams, or when a kick and a pitched low note share a stream; two low kit sounds of one stream do not
+const stoesst = (a: Stimme, b: Stimme): boolean => a.strom !== b.strom || (a.rolle === 'kick' && b.ton !== null && b.art === 'instrument') || (b.rolle === 'kick' && a.ton !== null && a.art === 'instrument');
+
+/**
+ * The findings of a map. `nur.strom` keeps the findings that stream takes part in (the write of a pattern names only its own).
+ */
+export function befundeVon(karte: Karte, nur?: { strom: number }): Befunde {
+  const stumm = new Set(karte.stroeme.filter((s) => s.ohne_klang).map((s) => s.strom));
+  const haelt = (nr: number): { fader?: number; auto: boolean } => { const s = karte.stroeme.find((x) => x.strom === nr); return { ...(s?.fader_db !== undefined && s.fader_db <= FADER_ZU_DB ? { fader: s.fader_db } : {}), auto: s?.auto_aus === true }; };
+  const hoerbar = karte.stimmen.filter((v) => !stumm.has(v.strom));
+  const beats = Math.round(karte.proTakt);
+
+  // (a) low on low
+  const nachSchlussel = new Map<string, { schritt: number; stimmen: Stimme[]; wer: string[]; takte: number[] }>();
+  for (let k = 0; k < karte.takte; k++) {
+    for (let s = 1; s <= karte.schritte; s++) {
+      const tief = hoerbar.filter((v) => v.tief && v.takte[k].tief.has(s));
+      const dabei = tief.filter((v) => tief.some((w) => w !== v && stoesst(v, w))).sort(kickZuerst);
+      if (dabei.length < 2) continue;
+      const wer = dabei.map((v) => etikett(v, s, k));
+      const schl = `${s}|${wer.join('|')}`;
+      const alt = nachSchlussel.get(schl);
+      if (alt) alt.takte.push(karte.takt + k); else nachSchlussel.set(schl, { schritt: s, stimmen: dabei, wer, takte: [karte.takt + k] });
+    }
+  }
+  const tief = [...nachSchlussel.values()].sort((a, b) => a.schritt - b.schritt).filter((e) => nur === undefined || e.stimmen.some((v) => v.strom === nur.strom)).map((e) => {
+    const gehalten = [...new Set(e.stimmen.map((v) => v.strom))].flatMap((nr) => { const h = haelt(nr); return [...(h.fader !== undefined ? [`strom ${nr}: fader at ${h.fader} dB`] : []), ...(h.auto ? [`strom ${nr}: AUTO held by the human`] : [])]; });
+    const eintrag: TiefEintrag = { schritt: e.schritt, wer: e.wer, ...(gehalten.length > 0 ? { gehalten } : {}), ...(karte.takte > 1 && e.takte.length < karte.takte ? { takte: e.takte } : {}) };
+    return { eintrag, stroeme: [...new Set(e.stimmen.map((v) => v.strom))], stimmen: e.stimmen };
+  });
+
+  // (b) no hole: every step of the bar, in every bar of the map
+  const loch = hoerbar.filter((v) => v.takte.every((b) => b.schritte.length === karte.schritte) && (nur === undefined || v.strom === nur.strom))
+    .sort(sortiert).map((v) => ({ eintrag: { strom: v.strom, name: v.name, schritte: karte.schritte }, kit: v.art === 'kit' }));
+
+  // (c) dense above the low end: the densest bar decides the count, any bar can hold a step of four
+  const oben = hoerbar.filter((v) => !v.tief);
+  let dichtest = -1, dichtesterTakt = 0;
+  for (let k = 0; k < karte.takte; k++) {
+    const n = oben.reduce((a, v) => a + v.takte[k].schritte.length + v.takte[k].abseits.length, 0);
+    if (n > dichtest) { dichtest = n; dichtesterTakt = k; }
+  }
+  const schritte4 = new Set<number>(); let max = 0; const erste: string[] = [];
+  for (let k = 0; k < karte.takte; k++) {
+    for (let s = 1; s <= karte.schritte; s++) {
+      const hier = oben.filter((v) => v.takte[k].schritte.includes(s));
+      if (hier.length >= SCHWELLEN.oben_je_schritt) { schritte4.add(s); max = Math.max(max, hier.length); if (erste.length === 0) erste.push(...hier.map((v) => `strom ${v.strom} ${v.name}`)); }
+    }
+  }
+  const zu = dichtest > SCHWELLEN.oben_je_takt;
+  let obenDicht: ObenDicht | undefined, obenIntern: Intern['oben'];
+  if ((zu || schritte4.size > 0) && (nur === undefined || oben.some((v) => v.strom === nur.strom))) {
+    const anzahl = (v: Stimme): number => v.takte[dichtesterTakt].schritte.length + v.takte[dichtesterTakt].abseits.length;
+    const stimmen = oben.filter((v) => anzahl(v) > 0).sort((a, b) => anzahl(b) - anzahl(a));   // stable: equal counts keep the order of the map
+    obenDicht = { einsaetze_je_takt: dichtest, stimmen: stimmen.map((v) => `strom ${v.strom} ${v.name} ${anzahl(v)}`), ...(schritte4.size > 0 ? { dichte_schritte: [...schritte4].sort((a, b) => a - b) } : {}) };
+    obenIntern = { schritt: [...schritte4].sort((a, b) => a - b), erste, dichtest: stimmen[0]?.name ?? 'x', kit: stimmen[0]?.art === 'kit', max };
+  }
+  const b: Befunde = { tief_auf_tief: tief.map((t) => t.eintrag), ohne_loch: loch.map((l) => l.eintrag), ...(obenDicht ? { oben_dicht: obenDicht } : {}) };
+  intern.set(b, { beats, tief, loch, ...(obenIntern ? { oben: obenIntern } : {}) });
+  return b;
+}
+
+const liste = (xs: number[]): string => (xs.length === 1 ? `step ${xs[0]}` : `steps ${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+const loechrig = (nm: string, kit: boolean, beats: number): string => { const n = kit ? nm : 'x'; return `[${n} ${n} ${n} ~]*${beats}`; };
+
+/** The hints of the findings, the most urgent first, at most `max`: low on low, then dense, then no hole. Each names its numbers and says what to do. */
+export function befundHinweise(b: Befunde, max: number): string[] {
+  const i = intern.get(b);
+  if (!i || max <= 0) return [];
+  const aus: string[] = [];
+  // low on low: one hint per pair of voices, all its steps together
+  const gruppen = new Map<string, { schritte: number[]; e: TiefEintrag }>();
+  for (const t of i.tief) { const g = gruppen.get(t.eintrag.wer.join('|')); if (g) g.schritte.push(t.eintrag.schritt); else gruppen.set(t.eintrag.wer.join('|'), { schritte: [t.eintrag.schritt], e: t.eintrag }); }
+  for (const g of gruppen.values()) {
+    const gehalten = new Map<string, string[]>();
+    for (const h of g.e.gehalten ?? []) { const m = /^strom (\d+): (.*)$/.exec(h); if (m) gehalten.set(m[1], [...(gehalten.get(m[1]) ?? []), m[2]]); }
+    const held = [...gehalten.entries()].map(([nr, was]) => `stream ${nr} is held (${was.join(', ')}): it clashes the moment it sounds.`).join(' ');
+    aus.push(`Low hits together on ${liste(g.schritte)}: ${g.e.wer.map(strom).join(' and ')}. Move the note off ${g.schritte.length === 1 ? 'that step' : 'those steps'} or raise it to c3 or above; reach for the EQ only after the steps are clean `
+      + `(a bass on the kick is deliberate in some styles, then leave it).${held ? ` ${held}` : ''}`);
+  }
+  if (b.oben_dicht && i.oben) {
+    const o = b.oben_dicht;
+    const teile: string[] = [];
+    if (o.einsaetze_je_takt > SCHWELLEN.oben_je_takt) teile.push(`${o.einsaetze_je_takt} hits per bar above the low end (limit ${SCHWELLEN.oben_je_takt}): ${o.stimmen.map(strom).join(', ')}.`);
+    if (i.oben.schritt.length > 0) teile.push(`${i.oben.max} voices strike ${liste(i.oben.schritt)} together: ${i.oben.erste.join(', ')}.`);
+    aus.push(`${teile.join(' ')} Thin it: one hole per beat in the densest layer (${loechrig(i.oben.dichtest, i.oben.kit, i.beats)}), then the thinnest layer down; do not filter.`);
+  }
+  for (const l of i.loch) {
+    aus.push(`Stream ${l.eintrag.strom} ${l.eintrag.name} strikes all ${l.eintrag.schritte} steps of the bar, no hole. Leave one hole per beat (${loechrig(l.eintrag.name, l.kit, i.beats)}) and keep its other hits.`);
+  }
+  return aus.slice(0, max);
+}
+
+/** The findings as answer fields: only what says something, and the two limits. */
+export function befundAntwort(b: Befunde): Record<string, unknown> {
+  const hinweise = befundHinweise(b, 3);
+  return { ...(b.tief_auf_tief.length > 0 ? { tief_auf_tief: b.tief_auf_tief } : {}), ...(b.ohne_loch.length > 0 ? { ohne_loch: b.ohne_loch } : {}),
+    ...(b.oben_dicht ? { oben_dicht: b.oben_dicht } : {}), schwellen: { oben_dicht_je_takt: SCHWELLEN.oben_je_takt, oben_dicht_je_schritt: SCHWELLEN.oben_je_schritt },
+    ...(hinweise.length > 0 ? { hinweise } : {}) };
+}

@@ -268,5 +268,80 @@ int main() {
     t.kern->verbinde_huellen(nullptr);
     std::free(h5);
   }
+  // Fall 12 (wave 28 K4, stream 10): the ring has no 17th slot, so stream 10 sits in the extension channel behind the 16 (CDJ_HUELLEN_STROM_SLOTS X(10, 16)).
+  // A Baukasten graph sounds on stream 10: the extension channel must carry the peak of strom_l[9], on the same 48-sample grid as the master, while slots 8..11
+  // and 4..6 stay silent. A ring whose header says no extension (a ring from before) is written in its 16 channels only and its extension bytes stay untouched.
+  {
+    for (const bool mit : {true, false}) {
+      Lauf t(ab.pfad, "config/controller/softcontroller.json");
+      constexpr size_t WACHE = 4096;
+      auto* roh = (unsigned char*)std::aligned_alloc(64, CDJ_HUELLEN_BYTES + WACHE);
+      std::memset(roh, 0xA5, CDJ_HUELLEN_BYTES + WACHE);   // 0xA5 everywhere: an untouched byte shows
+      auto* h6 = (cdj_huellen_kopf*)roh;
+      cdj_huellen_init(h6);
+      if (!mit) h6->reserve[0] = 0;
+      t.kern->verbinde_huellen(h6);
+      char f[256] = {};
+      CypherBk* g = cypher_bk_neu(G, 48000.0, f, sizeof f);
+      PRUEF(g != nullptr);
+      auto s = t.neu(cdj::Befehl::ERZ_STROM, "erzeuger");
+      s.nr = 10;
+      s.form = -1;
+      s.politik = 1;
+      s.zeiger = g;
+      t.sende(s);
+      auto* fe = new cdj::ErzFenster{};
+      fe->strom = 10;
+      fe->sendung = 1;
+      fe->ab_beat = 0.0;
+      fe->bis_beat = 8.0;
+      cdj::ErzEv e{1.0, 57, 1, 1.0f};
+      e.dauer = 4.0;
+      fe->ev[fe->n++] = e;
+      auto c = t.neu(cdj::Befehl::ERZ_FENSTER, "erzeuger");
+      c.zeiger = fe;
+      t.sende(c);
+      t.zyklen(10 * N);
+      const uint64_t v0 = cdj_lade(&h6->w);
+      float puffer = 0.0f;
+      for (int zyk = 0; zyk < 400; ++zyk) {
+        t.zyklen(t.kern->sample() + N);
+        const cdj::Quellpuffer& q = t.kern->quellpuffer();
+        for (int i = 0; i < N; ++i) puffer = std::max(puffer, std::fabs(q.strom_l[9][i]));
+      }
+      const uint64_t v1 = cdj_lade(&h6->w);
+      PRUEF(puffer > 0.01f);
+      auto spitze = [&](unsigned kanal) {
+        float m = 0.0f;
+        for (const auto& x : lies(h6, v0, v1, kanal)) m = std::max(m, x.spitze);
+        return m;
+      };
+      PRUEF(spitze(8) == 0.0f && spitze(9) == 0.0f && spitze(10) == 0.0f && spitze(11) == 0.0f);
+      PRUEF(spitze(4) == 0.0f && spitze(5) == 0.0f && spitze(6) == 0.0f);
+      PRUEF(roh[CDJ_HUELLEN_BYTES] == 0xA5 && roh[CDJ_HUELLEN_BYTES + WACHE - 1] == 0xA5);   // nothing behind the ring
+      if (mit) {
+        float z = 0.0f;
+        bool raster = true, gleich = true;
+        for (uint64_t r = v0; r < v1; ++r) {
+          const cdj_huellen_satz* x = cdj_huellen_zusatz_ort(h6, r, 0);
+          z = std::max(z, x->spitze);
+          if (x->sample != cdj_huellen_ort(h6, r, 14)->sample || x->beat != cdj_huellen_ort(h6, r, 14)->beat) gleich = false;
+          if ((x->sample + 1) % 48 != 0) raster = false;
+        }
+        PRUEF(std::fabs(z - puffer) < 0.01f * puffer + 0.001f);
+        PRUEF(raster && gleich);
+        std::printf("Fall 12: extension channel (stream 10) = %.3f (stream 10 buffer %.3f), grid %s\n", z, puffer, raster && gleich ? "ok" : "BAD");
+      } else {
+        const unsigned char* ze = (const unsigned char*)cdj_huellen_zusatz_ort(h6, 0, 0);
+        bool unberuehrt = true;
+        for (size_t i = 0; i < (size_t)CDJ_HUELLEN_CAP * 64; ++i)
+          if (ze[i] != 0xA5) unberuehrt = false;
+        PRUEF(unberuehrt);   // a ring without the extension flag: not one byte of the extension region is written
+        std::printf("Fall 12: ring without the extension flag: extension untouched\n");
+      }
+      t.kern->verbinde_huellen(nullptr);
+      std::free(roh);
+    }
+  }
   PRUEF_ENDE();
 }

@@ -12,6 +12,7 @@
     {"id": "k_hp", "art": "regler", "nr": 5, "min": 800, "max": 5000, "log": 1},
     {"id": "ride", "art": "metall", "gruppe": 0},
     {"id": "pegel", "art": "mul", "b": 1.2},
+    {"id": "pegel_aus_x", "art": "mul", "b": 0.81817},
     {"id": "aus", "art": "ausgang"}
   ],
   "kanten": [
@@ -23,6 +24,7 @@
     {"von": "k_rauschen.aus", "nach": "ride.rauschen"},
     {"von": "k_hp.aus", "nach": "ride.hp"},
     {"von": "ride.aus", "nach": "pegel.a"},
-    {"von": "pegel.aus", "nach": "aus.x"}
+    {"von": "pegel.aus", "nach": "pegel_aus_x.a"},
+    {"von": "pegel_aus_x.aus", "nach": "aus.x"}
   ]
 }

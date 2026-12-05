@@ -35,6 +35,21 @@ export const kitsOrdnerVon = (o?: KitOpt): string => o?.kitsOrdner ?? kitsOrdner
 // 8E-4d: the per-sound keys that exist only in kit.json schema 2 (core kit.cpp SCHEMA2_SCHLUESSEL)
 export const SCHEMA2_SCHLUESSEL = ['halbton', 'start', 'ende', 'attack_ms', 'release_ms', 'halten', 'choke', 'tasten'] as const;
 
+// Kit level key (wave 28 K1), top level of kit.json in both schemas, optional: dB the core applies to every sound when it loads the kit.
+export const KIT_GAIN_MIN_DB = -24, KIT_GAIN_MAX_DB = 12;
+
+/** Mirror of the gain_db rule of kit.cpp lade_kit: null when the key is absent or a number in -24..12, else the sentence. */
+export function pruefeKitPegel(kit: Record<string, unknown>): string | null {
+  if (!Object.hasOwn(kit, 'gain_db')) return null;
+  const g = kit.gain_db;
+  const gut = typeof g === 'number' && g >= KIT_GAIN_MIN_DB && g <= KIT_GAIN_MAX_DB;
+  return gut ? null : `gain_db must be a number from ${KIT_GAIN_MIN_DB} to ${KIT_GAIN_MAX_DB} dB`;
+}
+
+/** The linear factor of the kit level key as the core computes it (float32; 1 when the key is absent or 0, so the data stay untouched). */
+export const kitPegelFaktor = (kit: { gain_db?: unknown }): number =>
+  typeof kit.gain_db === 'number' && kit.gain_db !== 0 ? Math.fround(10 ** (kit.gain_db / 20)) : 1;
+
 /** Mirror of the schema 2 rules of kit.cpp lade_kit for one sound; null when fine, else the sentence. `kl` is the raw entry, `frames` already checked. */
 export function pruefeKlangParameter(kl: Record<string, unknown>, note: number, frames: number, schema: number): string | null {
   const wer = `note ${note}: `;
@@ -95,6 +110,7 @@ async function pruefeIntern(ordner: string): Promise<Pruefung> {
   const k = j as { schema?: unknown; klaenge?: unknown };
   if (typeof j !== 'object' || j === null || (k.schema !== 1 && k.schema !== 2)) return kaputt('kit.json must be an object with schema 1 or 2');
   if (!Array.isArray(k.klaenge) || k.klaenge.length === 0) return kaputt('kit.json needs a non-empty list "klaenge"');
+  { const g = pruefeKitPegel(k as Record<string, unknown>); if (g !== null) return kaputt(g); }
   const noten = new Set<number>(), dateien: string[] = [];
   let bytes = 0;
   for (const e of k.klaenge as unknown[]) {
@@ -394,7 +410,9 @@ export async function renderKitVorschau(name: string, pad: number | null, o?: Ve
   const p = await pruefeIntern(ordner);
   if (!p.ok) throw new KitFehler(400, p.grund, p.text);
   const j = JSON.parse(await fs.promises.readFile(path.join(ordner, 'kit.json'), 'utf8')) as
-    { klaenge: ({ note: number; datei: string; frames: number } & KlangParam)[] };
+    { gain_db?: number; klaenge: ({ note: number; datei: string; frames: number } & KlangParam)[] };
+  const pegel = kitPegelFaktor(j);   // the core scales every sound once when it loads the kit; the preview does the same
+  const skaliere = (f: Float32Array): void => { if (pegel !== 1) for (let i = 0; i < f.length; i++) f[i] = Math.fround(f[i] * pegel); };
   let klaenge = [...j.klaenge].sort((a, b) => a.note - b.note);
   if (pad !== null) {
     klaenge = klaenge.filter((k) => k.note === pad);
@@ -406,7 +424,9 @@ export async function renderKitVorschau(name: string, pad: number | null, o?: Ve
     if (i > 0) { teile.push(Buffer.alloc(VORSCHAU_PAUSE_FRAMES * 8)); frames += VORSCHAU_PAUSE_FRAMES; }
     if (hatKlangParameter(k)) {   // 8E-4d: the static parameters of schema 2 (pitch, window, envelope), the same formulas as the core
       const roh = await fs.promises.readFile(path.join(ordner, k.datei));
-      const f = rendereKlang(new Float32Array(roh.buffer.slice(roh.byteOffset, roh.byteOffset + roh.length)), k, VORSCHAU_KLANG_FRAMES);
+      const quelle = new Float32Array(roh.buffer.slice(roh.byteOffset, roh.byteOffset + roh.length));
+      skaliere(quelle);
+      const f = rendereKlang(quelle, k, VORSCHAU_KLANG_FRAMES);
       teile.push(Buffer.from(f.buffer)); frames += f.length >> 1;
       continue;
     }
@@ -415,6 +435,7 @@ export async function renderKitVorschau(name: string, pad: number | null, o?: Ve
     try {
       const b = Buffer.alloc(n * 8);
       await fd.read(b, 0, b.length, 0);
+      if (pegel !== 1) { const f = new Float32Array(b.buffer, b.byteOffset, b.length >> 2); skaliere(f); }
       teile.push(b);
     } finally { await fd.close(); }
     frames += n;

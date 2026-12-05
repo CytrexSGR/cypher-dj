@@ -78,7 +78,7 @@ test('POST /sampler/instrument without a track, the list and the progress', asyn
   assert.equal(typeof r.j.text, 'string');
   assert.equal('spur_id' in r.j, false);
   const l = await ruf(z.url, 'GET', '/sampler/instrumente');
-  assert.deepEqual(l.j.instrumente, [{ id: i.id, name: 'Test Piano', noten: 4, zonen: 5, bytes: i.bytes, erstellt: i.erstellt }]);
+  assert.deepEqual(l.j.instrumente, [{ id: i.id, name: 'Test Piano', noten: 4, zonen: 5, bytes: i.bytes, erstellt: i.erstellt, stimmen: 16 }]);
   assert.deepEqual(z.alleDateien(), [`bk/ins-${i.id}.json`, `bk/panels/ins-${i.id}.json`, `bk/samples/ins-${i.id}.f32`, `sampler/instrumente/${i.id}/instrument.json`]);
   const g = JSON.parse(fs.readFileSync(path.join(z.d.bk, `ins-${i.id}.json`), 'utf8'));
   assert.equal(g.knoten.find((n) => n.id === 'smp').zonen.length, 60);

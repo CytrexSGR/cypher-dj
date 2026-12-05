@@ -1,7 +1,7 @@
 //! Echtzeit-Gegenprobe: sample, note_an, note_aus, alle_aus, setze_regler und zuruecksetzen fordern keinen Speicher an,
 //! für jeden Beispielgraphen;
 //! uebersetze schon (Positivkontrolle, sonst wäre der Zähler blind). Muster: hall_ffi/tests/rb_keine_allokation.rs.
-use baukasten_dsp::uebersetze_mit_wurzel;
+use baukasten_dsp::{je_breite, uebersetze_breit_mit_wurzel, uebersetze_mit_wurzel, Breite};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -338,7 +338,37 @@ fn echtzeitpfad_allokiert_nicht() {
         assert_eq!(ANFORDERUNGEN.load(Ordering::SeqCst), start, "Echtzeitpfad hat Speicher angefordert: {}", p.name);
         assert!(summe.is_finite());
     }
+    breites_programm_allokiert_nicht(&wurzel);
     umschalten_der_zweige_allokiert_nicht();
+}
+
+/// A 32-voice zone graph (`ZONEN_1` asking for 32 voices) held as a `Breite`: 32 notes, sampling, a note off and `alle_aus` ask for no
+/// memory. Called from `echtzeitpfad_allokiert_nicht` (the counter is global), `wurzel` holds `zonen.f32` already.
+fn breites_programm_allokiert_nicht(wurzel: &std::path::Path) {
+    let graph = ZONEN_1.replace("\"stimmen\":4", "\"stimmen\":32");
+    assert_ne!(graph, ZONEN_1, "the replacement took");
+    let vor = ANFORDERUNGEN.load(Ordering::SeqCst);
+    let mut b = uebersetze_breit_mit_wurzel(&graph, 48_000.0, Some(wurzel)).unwrap();
+    assert!(ANFORDERUNGEN.load(Ordering::SeqCst) > vor, "Positivkontrolle: the wide translation must allocate");
+    assert!(matches!(b, Breite::Breit(_)), "32 voices are held wide");
+    let start = ANFORDERUNGEN.load(Ordering::SeqCst);
+    let mut summe = 0.0f32;
+    for k in 0..32u8 {
+        je_breite!(mut b, p => p.note_an(36 + 2 * k, 0.7));
+    }
+    for i in 0..48_000u32 {
+        if i == 10_000 { je_breite!(mut b, p => p.note_an(120, 0.9)); }
+        if i == 20_000 { je_breite!(mut b, p => p.note_aus(40)); }
+        let (l, r) = je_breite!(mut b, p => p.sample_stereo());
+        summe += l + r;
+    }
+    je_breite!(mut b, p => p.alle_aus());
+    for _ in 0..4800 {
+        let (l, r) = je_breite!(mut b, p => p.sample_stereo());
+        summe += l + r;
+    }
+    assert_eq!(ANFORDERUNGEN.load(Ordering::SeqCst), start, "the 32-wide program asked for memory in the real-time path");
+    assert!(summe.is_finite() && summe != 0.0, "{summe}");
 }
 
 /// Branches of a `wahl` (zweige.rs): all 64 knobs jump to new values every 2048 samples, so every switch `wahl` changes its

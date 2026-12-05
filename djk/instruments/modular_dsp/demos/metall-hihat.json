@@ -21,6 +21,7 @@
     {"id": "farbe", "art": "add"},
     {"id": "hat", "art": "metall", "gruppe": 1, "schnitt": 8},
     {"id": "pegel", "art": "mul", "b": 1.6},
+    {"id": "pegel_aus_x", "art": "mul", "b": 0.68585},
     {"id": "aus", "art": "ausgang"}
   ],
   "kanten": [
@@ -44,6 +45,7 @@
     {"von": "k_rauschen.aus", "nach": "hat.rauschen"},
     {"von": "k_hp.aus", "nach": "hat.hp"},
     {"von": "hat.aus", "nach": "pegel.a"},
-    {"von": "pegel.aus", "nach": "aus.x"}
+    {"von": "pegel.aus", "nach": "pegel_aus_x.a"},
+    {"von": "pegel_aus_x.aus", "nach": "aus.x"}
   ]
 }

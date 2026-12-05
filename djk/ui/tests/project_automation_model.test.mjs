@@ -243,13 +243,13 @@ test('S2 T1.5 mute and solo points without form are stored as sprung when a proj
 test('S2 T1.6 RB_VORGABE_NORM pins the normalised RB defaults (inverse of the Rust mapping)', () => {
   // djk/instruments/rb_dsp/src/parameter.rs: Def::wert :47-52 (Schief: norm^(1/faktor)*(max-min)+min), db_zu_faktor :58, schief :61,
   // schief_pegel :63-69, defs() :72, entries :74-87. resonanz 0.3 and env_mod 0.4 are Linear 0..1 (direct); cutoff 800 Hz is Schief 40..5000,
-  // faktor 2^-2; lautstaerke -12 dB is Schief 10^(-48/20)..1 with faktor schief_pegel(-48, 0).
+  // faktor 2^-2; lautstaerke -2.3 dB is Schief 10^(-48/20)..1 with faktor schief_pegel(-48, 0).
   assert.equal(RB_VORGABE_NORM.resonanz, 0.3); assert.equal(RB_VORGABE_NORM.env_mod, 0.4);
   const cutoff = ((800 - 40) / (5000 - 40)) ** 0.25;
   assert.ok(Math.abs(RB_VORGABE_NORM.cutoff - cutoff) < 1e-12, String(RB_VORGABE_NORM.cutoff));
   assert.ok(Math.abs(RB_VORGABE_NORM.cutoff - 0.6256) < 1e-3, 'hand value ~0.6256');
-  // independent hand value, worked out from schief_pegel(-48, 0) at -12 dB (not the formula of the implementation)
-  assert.ok(Math.abs(RB_VORGABE_NORM.lautstaerke - 0.71034) < 1e-4, `lautstaerke: ${RB_VORGABE_NORM.lautstaerke}`);
+  // independent hand value, worked out from schief_pegel(-48, 0) at -2.3 dB (not the formula of the implementation)
+  assert.ok(Math.abs(RB_VORGABE_NORM.lautstaerke - 0.93680) < 1e-4, `lautstaerke: ${RB_VORGABE_NORM.lautstaerke}`);
   const vorC = RB_VORGABE_NORM.cutoff ** 4 * (5000 - 40) + 40;
   assert.ok(Math.abs(vorC - 800) < 1e-9, `cutoff maps back to 800 Hz: ${vorC}`);
 });

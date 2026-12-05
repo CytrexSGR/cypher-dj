@@ -2161,6 +2161,18 @@ add_executable(cypherdj-setmitschnitt src/tools/set_recording_main.cpp)
 target_link_libraries(cypherdj-setmitschnitt PRIVATE cypherdj_kernbib)
 target_compile_options(cypherdj-setmitschnitt PRIVATE -Wall -Wextra)
 add_test(NAME test_setmitschnitt_probe COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/check/set_recording_probe.py $<TARGET_FILE:cypherdj-setmitschnitt>)
+# Wave 28 K3: the reference of the deterministic MIDI stages. The tool plays a fixed set of clips through every stage kind (one at a time, chains of three) and prints the
+# note events as JSON; the output is checked in as ui/tests/fixtures/midi_stufen_kern.json (the page test feeds the same input to the TypeScript port). The core test
+# asserts that the tool still produces exactly that file; regenerate it with: midi_stufen_kern --aus <repo>/djk/ui/tests/fixtures/midi_stufen_kern.json
+add_executable(midi_stufen_kern tests/midi_stages_core_main.cpp)
+target_include_directories(midi_stufen_kern PRIVATE tests)
+target_link_libraries(midi_stufen_kern PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)
+add_test(NAME test_midi_stufen_kern COMMAND midi_stufen_kern --gegen ${CMAKE_CURRENT_SOURCE_DIR}/../ui/tests/fixtures/midi_stufen_kern.json)
+# Wave 28 K4: how the core opens the envelope ring file (new, grown from the size before the extension block, refused when the size is odd)
+add_executable(test_huellen_start tests/hulls_start_main.cpp src/programm/start.cpp src/programm/process.cpp)
+target_include_directories(test_huellen_start PRIVATE include src)
+target_link_libraries(test_huellen_start PRIVATE cypherdj_kernbib)
+add_test(NAME test_huellen_start COMMAND test_huellen_start)
 # Voice player (demo 2026-11-07): JACK client that stays on the core's input pair ein_<k> and plays queued speech clips
 add_executable(cypherdj-stimme src/tools/voice_main.cpp)
 target_link_libraries(cypherdj-stimme PRIVATE PkgConfig::JACK Threads::Threads)
@@ -2631,10 +2643,11 @@ endforeach()
 # (largest gap while freezing under 2x normal), kosten_arr_hash_bk_spur and _128 (the spur pool must run 49xx of 5000 blocks in parallel; the hash itself matches the pin),
 # test_generator_bk_factory_mock (hit its 60 s timeout in the loaded stage; a worker-pool stand-in that spins), test_setmitschnitt_probe (failed once in the live CI run on
 # the loaded laptop, passes alone).
+# test_generator_bk_bar (wave 26): its two-worker cases measure an echo distance sample-exact and rely on the workers being on time.
 foreach(t test_deck_geplant_pruef_platz test_deck_geplant_pruef_platz_reihum test_deck_geplant_pruef_fenster test_deck_geplant_pruef_fenster_reihum
          test_stretcher test_stretcher_bungee test_arr_track_pool test_arr_launcher_warp test_net_arr_tap test_net_arr_swap_clock
          test_generator_bk_factory test_net_arr_freeze_clock test_generator_key kosten_arr_hash_bk_spur kosten_arr_hash_bk_spur_128 test_generator_bk_factory_mock
-         test_setmitschnitt_probe)
+         test_setmitschnitt_probe test_generator_bk_bar)
   if(TEST ${t})
     set_tests_properties(${t} PROPERTIES LABELS ruhig)
   endif()

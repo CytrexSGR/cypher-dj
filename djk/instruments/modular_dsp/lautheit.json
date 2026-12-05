@@ -2,10 +2,44 @@
  "ziel_lufs": -21.4,
  "fenster_db": 1.5,
  "akkord_spitze_dbfs": -3.0,
- "geprueft": [],
- "offen": [
-  "drums-909",
-  "drums-808",
+ "geprueft": [
+  "bass-acid",
+  "bass-analog",
+  "bass-fm",
+  "bass-pluck",
+  "bass-reese",
+  "bass-rolling",
+  "bass-sub",
+  "bass-wobble",
+  "keys-bell",
+  "keys-chord",
+  "keys-electric-piano",
+  "keys-mallet",
+  "keys-organ",
+  "keys-piano",
+  "lead-acid",
+  "lead-arp",
+  "lead-fm",
+  "lead-mono",
+  "lead-poly",
+  "lead-supersaw",
+  "lead-sync",
+  "pad-analog",
+  "pad-atmosphere",
+  "pad-choir",
+  "pad-drone",
+  "pad-granular",
+  "pad-strings",
+  "pluck-mallet",
+  "pluck-stab",
+  "pluck-string",
+  "pluck-synth",
+  "synth-phoenix",
+  "synth-hydra",
+  "synth-sylphe",
+  "synth-kraken",
+  "synth-greif",
+  "synth-greif2",
   "synth-mono",
   "synth-poly",
   "synth-neuro",
@@ -34,11 +68,6 @@
   "fm-bass",
   "fm-epiano",
   "fm-glocke",
-  "gated-hall-snare",
-  "metall-hihat",
-  "metall-crash",
-  "metall-ride",
-  "resonator-conga",
   "saite-gitarre",
   "saite-harfe",
   "saite-klavier",
@@ -51,60 +80,29 @@
   "granular-pad",
   "granular-textur",
   "granular-drone",
-  "sampler-fairlight",
+  "goa-blubber-lead",
+  "roehre-lead",
+  "saege-ladder",
+  "bass-banddrive",
+  "chip-puls",
+  "chip-dreieck",
   "vcsl-grand-piano",
   "vcsl-upright-piano",
   "vcsl-harpsichord",
   "vcsl-pipe-organ",
   "vcsl-vibraphone",
-  "goa-blubber-lead",
-  "roehre-lead",
-  "saege-ladder",
-  "kick-synth",
-  "bass-banddrive",
-  "synth-greif",
-  "synth-greif2",
+  "sampler-fairlight",
   "amiga",
-  "chip-puls",
-  "chip-dreieck",
+  "drums-909",
+  "drums-808",
+  "gated-hall-snare",
+  "metall-hihat",
+  "metall-crash",
+  "metall-ride",
+  "resonator-conga",
+  "kick-synth",
   "chip-rauschen",
-  "synth-kraken",
   "drum-synth",
-  "synth-hydra",
-  "synth-sylphe",
-  "takt-stimme",
-  "synth-phoenix",
-  "bass-sub",
-  "bass-reese",
-  "bass-acid",
-  "bass-fm",
-  "bass-wobble",
-  "bass-analog",
-  "bass-rolling",
-  "bass-pluck",
-  "lead-mono",
-  "lead-poly",
-  "lead-supersaw",
-  "lead-acid",
-  "lead-sync",
-  "lead-fm",
-  "lead-arp",
-  "pad-strings",
-  "pad-choir",
-  "pad-atmosphere",
-  "pad-analog",
-  "pad-granular",
-  "pad-drone",
-  "keys-piano",
-  "keys-electric-piano",
-  "keys-organ",
-  "keys-mallet",
-  "keys-chord",
-  "keys-bell",
-  "pluck-synth",
-  "pluck-mallet",
-  "pluck-string",
-  "pluck-stab",
   "drums-kick",
   "drums-snare",
   "drums-clap",
@@ -114,9 +112,911 @@
   "percussion-shaker",
   "percussion-conga",
   "percussion-rim",
-  "percussion-metallic"
+  "percussion-metallic",
+  "takt-stimme"
  ],
- "ausnahmen": {},
+ "offen": [],
+ "ausnahmen": {
+  "bass-pluck": {
+   "abweichung_db": 13.2,
+   "grund": "-13.2 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target"
+  },
+  "bass-pluck/bass-pluck-pluck": {
+   "abweichung_db": 13.2,
+   "grund": "-13.2 dB from the target"
+  },
+  "bass-rolling": {
+   "abweichung_db": 10.2,
+   "grund": "-10.2 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target"
+  },
+  "bass-rolling/bass-rolling-rolling": {
+   "abweichung_db": 10.2,
+   "grund": "-10.2 dB from the target"
+  },
+  "bass-rolling/bass-rolling-rolling-trance-offbeat": {
+   "abweichung_db": 9.9,
+   "akkord_dbfs": -2.9,
+   "grund": "-9.8 dB from the target; chord peak -2.9 dBFS (preset knob values on top of the graph trim)"
+  },
+  "keys-bell": {
+   "abweichung_db": 8.0,
+   "grund": "-8.0 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target"
+  },
+  "keys-bell/keys-bell-bell": {
+   "abweichung_db": 8.0,
+   "grund": "-8.0 dB from the target"
+  },
+  "keys-chord": {
+   "abweichung_db": 3.8,
+   "grund": "-3.8 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target"
+  },
+  "keys-chord/keys-chord-chord-stab-short": {
+   "abweichung_db": 3.3,
+   "grund": "-3.3 dB from the target"
+  },
+  "keys-chord/keys-chord-chord-stacked-keys": {
+   "abweichung_db": 3.8,
+   "grund": "-3.8 dB from the target"
+  },
+  "keys-chord/keys-chord-chord-warm-wide": {
+   "abweichung_db": 4.2,
+   "grund": "-4.2 dB from the target"
+  },
+  "keys-electric-piano": {
+   "abweichung_db": 14.7,
+   "grund": "-14.7 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target"
+  },
+  "keys-electric-piano/keys-electric-piano-electric-piano": {
+   "abweichung_db": 14.7,
+   "grund": "-14.7 dB from the target"
+  },
+  "keys-electric-piano/keys-electric-piano-ep-bright-garage": {
+   "abweichung_db": 13.0,
+   "grund": "-12.9 dB from the target"
+  },
+  "keys-electric-piano/keys-electric-piano-ep-deep-house-min7": {
+   "abweichung_db": 13.5,
+   "akkord_dbfs": -2.8,
+   "grund": "-13.5 dB from the target; chord peak -2.9 dBFS (preset knob values on top of the graph trim)"
+  },
+  "keys-mallet": {
+   "abweichung_db": 10.1,
+   "grund": "-10.0 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target"
+  },
+  "keys-mallet/keys-mallet-mallet": {
+   "abweichung_db": 10.1,
+   "grund": "-10.0 dB from the target"
+  },
+  "keys-organ": {
+   "abweichung_db": 3.8,
+   "grund": "-3.7 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target"
+  },
+  "keys-organ/keys-organ-organ": {
+   "abweichung_db": 3.8,
+   "grund": "-3.7 dB from the target"
+  },
+  "keys-organ/keys-organ-organ-house-stab": {
+   "abweichung_db": 1.8,
+   "akkord_dbfs": -1.7,
+   "grund": "-1.8 dB from the target; chord peak -1.8 dBFS (preset knob values on top of the graph trim)"
+  },
+  "keys-organ/keys-organ-organ-soft-bed": {
+   "abweichung_db": 6.4,
+   "grund": "-6.3 dB from the target"
+  },
+  "keys-piano": {
+   "abweichung_db": 18.9,
+   "grund": "-18.9 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target"
+  },
+  "keys-piano/keys-piano-piano": {
+   "abweichung_db": 18.9,
+   "grund": "-18.9 dB from the target"
+  },
+  "lead-acid": {
+   "abweichung_db": 4.7,
+   "grund": "beispiele_konvention.rs keeps the pre-clamp peak under 0.9 on its probe and wins. Level -4.7 dB off the target."
+  },
+  "lead-acid/lead-acid-acid-lead": {
+   "abweichung_db": 4.7,
+   "grund": "Factory preset, -4.7 dB off the target; its own knob values decide it, not retuned (P4)."
+  },
+  "lead-arp": {
+   "abweichung_db": 5.9,
+   "grund": "-5.8 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target"
+  },
+  "lead-arp/lead-arp-arp-lead": {
+   "abweichung_db": 5.9,
+   "grund": "-5.8 dB from the target"
+  },
+  "lead-fm": {
+   "abweichung_db": 3.7,
+   "grund": "-3.6 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target"
+  },
+  "lead-fm/lead-fm-fm-lead": {
+   "abweichung_db": 3.7,
+   "grund": "-3.6 dB from the target"
+  },
+  "lead-fm/lead-fm-fm-lead-bite": {
+   "akkord_dbfs": -1.0,
+   "grund": "chord peak -1.1 dBFS (preset knob values on top of the graph trim)"
+  },
+  "lead-poly/lead-poly-poly-lead-pluck": {
+   "akkord_dbfs": -2.4,
+   "grund": "chord peak -2.5 dBFS (preset knob values on top of the graph trim)"
+  },
+  "lead-sync/lead-sync-sync-lead-break": {
+   "abweichung_db": 2.0,
+   "grund": "+2.0 dB from the target"
+  },
+  "pad-analog/pad-analog-pad-analog-warm-house": {
+   "akkord_dbfs": -2.9,
+   "grund": "chord peak -3.0 dBFS (preset knob values on top of the graph trim)"
+  },
+  "pad-drone/pad-drone-pad-drone-dark-techno": {
+   "abweichung_db": 1.9,
+   "grund": "-1.8 dB from the target"
+  },
+  "pad-strings": {
+   "abweichung_db": 2.5,
+   "grund": "-2.5 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target"
+  },
+  "pad-strings/pad-strings-strings": {
+   "abweichung_db": 2.5,
+   "grund": "-2.5 dB from the target"
+  },
+  "pad-strings/pad-strings-strings-dub-pad": {
+   "abweichung_db": 2.2,
+   "akkord_dbfs": -1.1,
+   "grund": "-2.1 dB from the target; chord peak -1.2 dBFS (preset knob values on top of the graph trim)"
+  },
+  "pad-strings/pad-strings-strings-warm-disco": {
+   "abweichung_db": 1.6,
+   "akkord_dbfs": -1.8,
+   "grund": "-1.5 dB from the target; chord peak -1.8 dBFS (preset knob values on top of the graph trim)"
+  },
+  "pluck-mallet": {
+   "abweichung_db": 10.5,
+   "grund": "-10.5 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target"
+  },
+  "pluck-mallet/pluck-mallet-mallet-pluck": {
+   "abweichung_db": 10.5,
+   "grund": "-10.5 dB from the target"
+  },
+  "pluck-stab": {
+   "abweichung_db": 21.4,
+   "grund": "-21.3 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target"
+  },
+  "pluck-stab/pluck-stab-stab": {
+   "abweichung_db": 21.4,
+   "grund": "-21.3 dB from the target"
+  },
+  "pluck-stab/pluck-stab-stab-break-echo": {
+   "abweichung_db": 22.4,
+   "grund": "-22.4 dB from the target"
+  },
+  "pluck-stab/pluck-stab-stab-minor-deep": {
+   "abweichung_db": 21.2,
+   "akkord_dbfs": -2.7,
+   "grund": "-21.1 dB from the target; chord peak -2.8 dBFS (preset knob values on top of the graph trim)"
+  },
+  "pluck-stab/pluck-stab-stab-tight-short": {
+   "abweichung_db": 24.0,
+   "grund": "-24.0 dB from the target"
+  },
+  "pluck-string": {
+   "abweichung_db": 7.4,
+   "grund": "-7.3 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target"
+  },
+  "pluck-string/pluck-string-plucked-string": {
+   "abweichung_db": 7.4,
+   "grund": "-7.3 dB from the target"
+  },
+  "pluck-synth": {
+   "abweichung_db": 17.5,
+   "grund": "-17.4 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target"
+  },
+  "pluck-synth/pluck-synth-pluck-house-bright": {
+   "abweichung_db": 19.6,
+   "grund": "-19.5 dB from the target"
+  },
+  "pluck-synth/pluck-synth-pluck-liquid": {
+   "abweichung_db": 18.2,
+   "grund": "-18.1 dB from the target"
+  },
+  "pluck-synth/pluck-synth-synth-pluck": {
+   "abweichung_db": 17.5,
+   "grund": "-17.4 dB from the target"
+  },
+  "synth-phoenix": {
+   "abweichung_db": 1.7,
+   "grund": "-1.6 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target"
+  },
+  "synth-phoenix/synth-phoenix-eingefroren": {
+   "abweichung_db": 1.5,
+   "grund": "within the window; the graph entry does not apply to this preset"
+  },
+  "synth-phoenix/synth-phoenix-gedehnt": {
+   "abweichung_db": 1.5,
+   "grund": "within the window; the graph entry does not apply to this preset"
+  },
+  "synth-phoenix/synth-phoenix-glasklavier": {
+   "abweichung_db": 4.4,
+   "grund": "-4.3 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-phoenix/synth-phoenix-verwandlung": {
+   "abweichung_db": 1.8,
+   "grund": "-1.8 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-phoenix/synth-phoenix-wanderung": {
+   "abweichung_db": 2.1,
+   "grund": "-2.0 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra": {
+   "abweichung_db": 3.9,
+   "grund": "-3.9 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target"
+  },
+  "synth-hydra/synth-hydra-acid-fm-lead": {
+   "abweichung_db": 1.5,
+   "grund": "within the window; the graph entry does not apply to this preset"
+  },
+  "synth-hydra/synth-hydra-brass-stab": {
+   "abweichung_db": 1.6,
+   "grund": "-1.5 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/synth-hydra-drawbar-organ": {
+   "abweichung_db": 1.7,
+   "grund": "-1.6 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/synth-hydra-e-piano": {
+   "abweichung_db": 10.6,
+   "grund": "-10.5 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/synth-hydra-evolving-pad": {
+   "abweichung_db": 1.5,
+   "grund": "within the window; the graph entry does not apply to this preset"
+  },
+  "synth-hydra/synth-hydra-fm-bass-growl": {
+   "abweichung_db": 4.4,
+   "grund": "-4.3 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/synth-hydra-fm-bass-round": {
+   "abweichung_db": 3.6,
+   "grund": "-3.5 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/synth-hydra-glass-bell": {
+   "abweichung_db": 4.3,
+   "grund": "-4.2 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/synth-hydra-glass-pad": {
+   "abweichung_db": 1.5,
+   "grund": "within the window; the graph entry does not apply to this preset"
+  },
+  "synth-hydra/synth-hydra-glass-pluck": {
+   "abweichung_db": 14.5,
+   "grund": "-14.4 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/synth-hydra-index-stab": {
+   "abweichung_db": 10.2,
+   "grund": "-10.1 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/synth-hydra-metal-hit": {
+   "abweichung_db": 15.9,
+   "grund": "-15.8 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/synth-hydra-metal-texture": {
+   "abweichung_db": 1.5,
+   "grund": "within the window; the graph entry does not apply to this preset"
+  },
+  "synth-hydra/synth-hydra-noise-perc": {
+   "abweichung_db": 18.2,
+   "grund": "-18.1 dB from the target: the Volume knob is at its maximum (a noise burst, short and sparse)"
+  },
+  "synth-hydra/synth-hydra-soft-pluck": {
+   "abweichung_db": 17.0,
+   "grund": "-16.9 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-hydra/synth-hydra-sub-fm-techno": {
+   "abweichung_db": 4.2,
+   "grund": "-4.2 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-sylphe": {
+   "abweichung_db": 6.8,
+   "grund": "-6.8 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target"
+  },
+  "synth-sylphe/synth-sylphe-drift-scan": {
+   "abweichung_db": 1.5,
+   "grund": "within the window; the graph entry does not apply to this preset"
+  },
+  "synth-sylphe/synth-sylphe-dust-texture": {
+   "abweichung_db": 8.7,
+   "grund": "-8.7 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-sylphe/synth-sylphe-frozen-choir": {
+   "abweichung_db": 1.5,
+   "grund": "within the window; the graph entry does not apply to this preset"
+  },
+  "synth-sylphe/synth-sylphe-glass-shimmer": {
+   "abweichung_db": 2.7,
+   "grund": "-2.6 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-sylphe/synth-sylphe-grain-pluck": {
+   "abweichung_db": 13.7,
+   "grund": "-13.7 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-sylphe/synth-sylphe-low-rumble": {
+   "abweichung_db": 2.6,
+   "grund": "-2.5 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-sylphe/synth-sylphe-orchestra-cloud": {
+   "abweichung_db": 4.8,
+   "grund": "-4.8 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-sylphe/synth-sylphe-rhythmic-stutter": {
+   "abweichung_db": 5.7,
+   "grund": "-5.6 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-sylphe/synth-sylphe-slow-bloom": {
+   "abweichung_db": 1.5,
+   "grund": "within the window; the graph entry does not apply to this preset"
+  },
+  "synth-sylphe/synth-sylphe-vowel-swarm": {
+   "abweichung_db": 5.4,
+   "grund": "-5.3 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+  },
+  "synth-greif": {
+   "abweichung_db": 2.3,
+   "grund": "The eight-note chord at velocity 127 reaches -3.0 dBFS before the loudness reaches the window (P5 wins); -2.2 dB off the target."
+  },
+  "synth-greif/synth-greif-bell-keys": {
+   "abweichung_db": 9.1,
+   "grund": "The eight-note chord at velocity 127 reaches -3.1 dBFS before the loudness reaches the window (P5 wins); -9.1 dB off the target."
+  },
+  "synth-greif/synth-greif-chaos-drift-pad": {
+   "abweichung_db": 2.4,
+   "grund": "The eight-note chord at velocity 127 reaches -3.1 dBFS before the loudness reaches the window (P5 wins); -2.4 dB off the target."
+  },
+  "synth-greif/synth-greif-glass-lead": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because its graph carries an exception and an exception on the graph would otherwise cover its presets."
+  },
+  "synth-greif/synth-greif-octave-choir": {
+   "abweichung_db": 2.5,
+   "grund": "The eight-note chord at velocity 127 reaches -3.1 dBFS before the loudness reaches the window (P5 wins); -2.4 dB off the target."
+  },
+  "synth-greif/synth-greif-phase-growl": {
+   "abweichung_db": 2.4,
+   "grund": "The eight-note chord at velocity 127 reaches -3.1 dBFS before the loudness reaches the window (P5 wins); -2.3 dB off the target."
+  },
+  "synth-greif/synth-greif-pluck-stab": {
+   "abweichung_db": 16.2,
+   "grund": "The eight-note chord at velocity 127 reaches -3.1 dBFS before the loudness reaches the window (P5 wins); -16.1 dB off the target."
+  },
+  "synth-greif/synth-greif-shift-drone": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because its graph carries an exception and an exception on the graph would otherwise cover its presets."
+  },
+  "synth-greif/synth-greif-slow-scan-pad": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because its graph carries an exception and an exception on the graph would otherwise cover its presets."
+  },
+  "synth-greif/synth-greif-sub-anchor": {
+   "abweichung_db": 2.4,
+   "grund": "The eight-note chord at velocity 127 reaches -3.1 dBFS before the loudness reaches the window (P5 wins); -2.3 dB off the target."
+  },
+  "synth-greif/synth-greif-sync-edge": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because its graph carries an exception and an exception on the graph would otherwise cover its presets."
+  },
+  "synth-greif/synth-greif-sync-stab-bass": {
+   "abweichung_db": 3.1,
+   "grund": "The eight-note chord at velocity 127 reaches -3.1 dBFS before the loudness reaches the window (P5 wins); -3.1 dB off the target."
+  },
+  "synth-greif/synth-greif-vowel-lead": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because its graph carries an exception and an exception on the graph would otherwise cover its presets."
+  },
+  "synth-greif2": {
+   "abweichung_db": 2.8,
+   "grund": "The eight-note chord at velocity 127 reaches -3.0 dBFS before the loudness reaches the window (P5 wins); -2.7 dB off the target."
+  },
+  "synth-greif2/synth-greif2-bell-keys": {
+   "abweichung_db": 9.4,
+   "grund": "The eight-note chord at velocity 127 reaches -3.1 dBFS before the loudness reaches the window (P5 wins); -9.4 dB off the target."
+  },
+  "synth-greif2/synth-greif2-chaos-drift-pad": {
+   "abweichung_db": 1.7,
+   "grund": "The eight-note chord at velocity 127 reaches -3.1 dBFS before the loudness reaches the window (P5 wins); -1.6 dB off the target."
+  },
+  "synth-greif2/synth-greif2-glass-lead": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because its graph carries an exception and an exception on the graph would otherwise cover its presets."
+  },
+  "synth-greif2/synth-greif2-octave-choir": {
+   "abweichung_db": 3.4,
+   "grund": "The eight-note chord at velocity 127 reaches -3.1 dBFS before the loudness reaches the window (P5 wins); -3.3 dB off the target."
+  },
+  "synth-greif2/synth-greif2-phase-growl": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because its graph carries an exception and an exception on the graph would otherwise cover its presets."
+  },
+  "synth-greif2/synth-greif2-pluck-stab": {
+   "abweichung_db": 19.1,
+   "grund": "The eight-note chord at velocity 127 reaches -3.0 dBFS before the loudness reaches the window (P5 wins); -19.1 dB off the target."
+  },
+  "synth-greif2/synth-greif2-shift-drone": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because its graph carries an exception and an exception on the graph would otherwise cover its presets."
+  },
+  "synth-greif2/synth-greif2-slow-scan-pad": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because its graph carries an exception and an exception on the graph would otherwise cover its presets."
+  },
+  "synth-greif2/synth-greif2-sub-anchor": {
+   "abweichung_db": 2.3,
+   "grund": "The eight-note chord at velocity 127 reaches -3.0 dBFS before the loudness reaches the window (P5 wins); -2.3 dB off the target."
+  },
+  "synth-greif2/synth-greif2-sync-edge": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because its graph carries an exception and an exception on the graph would otherwise cover its presets."
+  },
+  "synth-greif2/synth-greif2-sync-stab-bass": {
+   "abweichung_db": 2.7,
+   "grund": "The eight-note chord at velocity 127 reaches -3.1 dBFS before the loudness reaches the window (P5 wins); -2.6 dB off the target."
+  },
+  "synth-greif2/synth-greif2-vowel-lead": {
+   "abweichung_db": 2.0,
+   "grund": "The eight-note chord at velocity 127 reaches -3.0 dBFS before the loudness reaches the window (P5 wins); -1.9 dB off the target."
+  },
+  "synth-kraken/synth-kraken-bongo-pluck": {
+   "abweichung_db": 10.1,
+   "grund": "The eight-note chord at velocity 127 reaches -3.2 dBFS before the loudness reaches the window (P5 wins); -10.1 dB off the target. Volume is at its top value."
+  },
+  "synth-mono": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-mono/synth-mono-acid-303": {
+   "abweichung_db": 5.9,
+   "grund": "Factory preset, +5.8 dB off the target, chord peak -10.0 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-mono/synth-mono-dnb-sub": {
+   "abweichung_db": 3.1,
+   "grund": "Factory preset, -3.0 dB off the target, chord peak -16.1 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-mono/synth-mono-dub-bass": {
+   "abweichung_db": 2.4,
+   "grund": "Factory preset, -2.4 dB off the target, chord peak -11.1 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-mono/synth-mono-evolving-lead": {
+   "abweichung_db": 6.6,
+   "grund": "Factory preset, +6.6 dB off the target, chord peak -8.0 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-mono/synth-mono-goa-lead": {
+   "abweichung_db": 6.5,
+   "grund": "Factory preset, +6.5 dB off the target, chord peak -10.2 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-mono/synth-mono-hoover-growl": {
+   "abweichung_db": 7.1,
+   "grund": "Factory preset, +7.0 dB off the target, chord peak -10.4 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-mono/synth-mono-house-bass": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-mono/synth-mono-ms-20-screamer": {
+   "abweichung_db": 7.8,
+   "grund": "Factory preset, +7.8 dB off the target, chord peak -10.1 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-mono/synth-mono-rolling-techno-bass": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-mono/synth-mono-sync-lead": {
+   "abweichung_db": 6.9,
+   "grund": "Factory preset, +6.8 dB off the target, chord peak -11.9 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-poly": {
+   "abweichung_db": 2.4,
+   "grund": "The chord bound wins (P5): the eight-note chord at 127 reaches -3.0 dBFS; level -2.4 dB off the target."
+  },
+  "synth-poly/synth-poly-brass": {
+   "abweichung_db": 2.6,
+   "akkord_dbfs": -1.4,
+   "grund": "Factory preset, +2.5 dB off the target, chord peak -1.5 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-poly/synth-poly-detroit-strings": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-poly/synth-poly-dnb-atmosphere": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-poly/synth-poly-goa-lead-stack": {
+   "abweichung_db": 2.6,
+   "akkord_dbfs": -0.4,
+   "grund": "Factory preset, +2.6 dB off the target, chord peak -0.5 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-poly/synth-poly-house-chord-stab": {
+   "abweichung_db": 7.8,
+   "grund": "Factory preset, -7.7 dB off the target, chord peak -5.1 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-poly/synth-poly-juno-pad": {
+   "abweichung_db": 1.5,
+   "akkord_dbfs": -1.2,
+   "grund": "Factory preset, +0.8 dB off the target, chord peak -1.3 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-poly/synth-poly-pluck": {
+   "abweichung_db": 14.6,
+   "grund": "Factory preset, -14.5 dB off the target, chord peak -5.6 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-poly/synth-poly-slow-sweep-pad": {
+   "abweichung_db": 1.5,
+   "akkord_dbfs": -2.5,
+   "grund": "Factory preset, -0.1 dB off the target, chord peak -2.5 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-poly/synth-poly-sync-lead": {
+   "abweichung_db": 1.5,
+   "akkord_dbfs": -2.4,
+   "grund": "Factory preset, -0.7 dB off the target, chord peak -2.4 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-poly/synth-poly-trance-supersaw": {
+   "abweichung_db": 1.5,
+   "akkord_dbfs": -2.3,
+   "grund": "Factory preset, +0.9 dB off the target, chord peak -2.3 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-neuro": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-neuro/synth-neuro-classic-reese": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-neuro/synth-neuro-deep-rumble": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-neuro/synth-neuro-fold-scream": {
+   "abweichung_db": 2.0,
+   "grund": "Factory preset, +2.0 dB off the target, chord peak -13.7 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-neuro/synth-neuro-fold-talker": {
+   "abweichung_db": 3.2,
+   "grund": "Factory preset, -3.1 dB off the target, chord peak -16.1 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-neuro/synth-neuro-goa-zap": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-neuro/synth-neuro-neuro-growl": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-neuro/synth-neuro-notch-sweep": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-neuro/synth-neuro-sub-only": {
+   "abweichung_db": 2.8,
+   "grund": "Factory preset, +2.7 dB off the target, chord peak -16.6 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-neuro/synth-neuro-talking-bass": {
+   "abweichung_db": 2.2,
+   "grund": "Factory preset, -2.1 dB off the target, chord peak -16.4 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-neuro/synth-neuro-techno-rumble-bass": {
+   "abweichung_db": 2.0,
+   "grund": "Factory preset, +1.9 dB off the target, chord peak -14.3 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "sem-house-akkord": {
+   "abweichung_db": 8.5,
+   "grund": "The chord bound wins (P5): the eight-note chord at 127 reaches -3.0 dBFS; level -8.5 dB off the target."
+  },
+  "rueckkopplung": {
+   "abweichung_db": 6.6,
+   "grund": "The singing loop (knob 4 up) must stay at or under 0.75 behind the output trim, so the trim is lowered below the window. Level -6.6 dB off the target."
+  },
+  "wavetable-chor": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "wavetable-chor/wavetable-chor-reverse-sigh": {
+   "abweichung_db": 1.5,
+   "akkord_dbfs": -2.4,
+   "grund": "Factory preset, +0.8 dB off the target, chord peak -2.5 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "wavetable-chor/wavetable-chor-vowel-bloom": {
+   "abweichung_db": 1.5,
+   "akkord_dbfs": -1.5,
+   "grund": "Factory preset, +1.4 dB off the target, chord peak -1.6 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "wavetable-supersaw": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "wavetable-supersaw/wavetable-supersaw-morph-stab": {
+   "abweichung_db": 1.5,
+   "akkord_dbfs": -0.3,
+   "grund": "Factory preset, +0.3 dB off the target, chord peak -0.4 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "wavetable-supersaw/wavetable-supersaw-triangle-swell": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "fm-epiano": {
+   "abweichung_db": 10.2,
+   "grund": "The chord bound wins (P5): the eight-note chord at 127 reaches -3.0 dBFS; level -10.1 dB off the target."
+  },
+  "fm-glocke": {
+   "abweichung_db": 5.0,
+   "grund": "The chord bound wins (P5): the eight-note chord at 127 reaches -3.0 dBFS; level -5.0 dB off the target."
+  },
+  "saite-gitarre": {
+   "abweichung_db": 18.9,
+   "grund": "The chord bound wins (P5): the eight-note chord at 127 reaches -3.0 dBFS; level -18.8 dB off the target."
+  },
+  "saite-harfe": {
+   "abweichung_db": 13.4,
+   "grund": "The chord bound wins (P5): the eight-note chord at 127 reaches -3.0 dBFS; level -13.3 dB off the target."
+  },
+  "saite-klavier": {
+   "abweichung_db": 13.0,
+   "grund": "The chord bound wins (P5): the eight-note chord at 127 reaches -3.0 dBFS; level -12.9 dB off the target."
+  },
+  "saite-karplus": {
+   "abweichung_db": 13.2,
+   "grund": "The chord bound wins (P5): the eight-note chord at 127 reaches -3.0 dBFS; level -13.1 dB off the target."
+  },
+  "saite": {
+   "abweichung_db": 5.1,
+   "grund": "The chord bound wins (P5): the eight-note chord at 127 reaches -3.0 dBFS; level -5.1 dB off the target."
+  },
+  "resonator-glocke": {
+   "abweichung_db": 8.0,
+   "grund": "The chord bound wins (P5): the eight-note chord at 127 reaches -3.0 dBFS; level -8.0 dB off the target."
+  },
+  "resonator-marimba": {
+   "abweichung_db": 20.0,
+   "grund": "The chord bound wins (P5): the eight-note chord at 127 reaches -3.0 dBFS; level -20.0 dB off the target."
+  },
+  "resonator-metall": {
+   "abweichung_db": 5.4,
+   "grund": "The chord bound wins (P5): the eight-note chord at 127 reaches -3.0 dBFS; level -5.4 dB off the target."
+  },
+  "kamm-goa-zupf": {
+   "abweichung_db": 23.6,
+   "grund": "The chord bound wins (P5): the eight-note chord at 127 reaches -3.0 dBFS; level -23.6 dB off the target."
+  },
+  "goa-blubber-lead": {
+   "abweichung_db": 5.3,
+   "grund": "The chord bound wins (P5): the eight-note chord at 127 reaches -3.0 dBFS; level -5.3 dB off the target."
+  },
+  "saege-ladder": {
+   "abweichung_db": 7.7,
+   "grund": "The worst case of the pad and saw tests (every knob up, eight voices) must stay under full scale, so the output trim is lowered below the window. Level -7.6 dB off the target."
+  },
+  "saege-ladder/saege-ladder-saw-bass": {
+   "abweichung_db": 5.8,
+   "grund": "Factory preset, -5.7 dB off the target; its own knob values decide it, not retuned (P4)."
+  },
+  "saege-ladder/saege-ladder-saw-pluck": {
+   "abweichung_db": 21.4,
+   "akkord_dbfs": -1.9,
+   "grund": "Factory preset, -21.4 dB off the target, chord peak -2.0 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "saege-ladder/saege-ladder-soft-pad": {
+   "abweichung_db": 3.5,
+   "grund": "Factory preset, -3.5 dB off the target; its own knob values decide it, not retuned (P4)."
+  },
+  "bass-banddrive": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "bass-banddrive/bass-banddrive-acid-squelch": {
+   "abweichung_db": 6.4,
+   "grund": "Factory preset, -6.3 dB off the target, chord peak -18.9 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "bass-banddrive/bass-banddrive-clean-sub-grit": {
+   "abweichung_db": 2.8,
+   "grund": "Factory preset, +2.7 dB off the target, chord peak -16.1 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "bass-banddrive/bass-banddrive-electro-growl": {
+   "abweichung_db": 8.1,
+   "grund": "Factory preset, -8.0 dB off the target, chord peak -17.0 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "bass-banddrive/bass-banddrive-neuro-stab": {
+   "abweichung_db": 12.7,
+   "grund": "Factory preset, -12.6 dB off the target, chord peak -19.7 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "bass-banddrive/bass-banddrive-overdriven-rock": {
+   "abweichung_db": 1.7,
+   "grund": "Factory preset, -1.7 dB off the target, chord peak -17.0 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "bass-banddrive/bass-banddrive-wide-reese": {
+   "abweichung_db": 1.6,
+   "grund": "Factory preset, -1.5 dB off the target, chord peak -17.0 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "chip-puls": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "chip-puls/chip-puls-nes-lead": {
+   "abweichung_db": 2.8,
+   "grund": "Factory preset, +2.7 dB off the target, chord peak -12.2 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "chip-puls/chip-puls-thin-pluck": {
+   "abweichung_db": 21.5,
+   "grund": "Factory preset, -21.4 dB off the target, chord peak -11.4 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "vcsl-grand-piano": {
+   "abweichung_db": 8.8,
+   "grund": "The chord bound wins (P5): the eight-note chord at 127 reaches -3.0 dBFS; level -8.7 dB off the target."
+  },
+  "vcsl-upright-piano": {
+   "abweichung_db": 7.3,
+   "grund": "The chord bound wins (P5): the eight-note chord at 127 reaches -3.0 dBFS; level -7.3 dB off the target."
+  },
+  "vcsl-harpsichord": {
+   "abweichung_db": 10.6,
+   "grund": "The chord bound wins (P5): the eight-note chord at 127 reaches -3.0 dBFS; level -10.6 dB off the target."
+  },
+  "vcsl-vibraphone": {
+   "abweichung_db": 3.3,
+   "grund": "The chord bound wins (P5): the eight-note chord at 127 reaches -3.0 dBFS; level -3.3 dB off the target."
+  },
+  "sampler-fairlight": {
+   "abweichung_db": 11.0,
+   "grund": "The chord bound wins (P5): the eight-note chord at 127 reaches -3.0 dBFS; level -10.9 dB off the target."
+  },
+  "amiga": {
+   "abweichung_db": 1.5,
+   "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "amiga/amiga-dusty-noise": {
+   "abweichung_db": 14.0,
+   "akkord_dbfs": -19.9,
+   "grund": "Factory preset, -13.9 dB off the target, chord peak -20.0 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "resonator-conga": {
+   "abweichung_db": 12.4,
+   "grund": "beispiele_konvention.rs keeps the pre-clamp peak under 0.9 on its probe and wins. Level -12.4 dB off the target."
+  },
+  "chip-rauschen/chip-rauschen-hat": {
+   "abweichung_db": 5.6,
+   "grund": "Factory preset, -5.5 dB off the target, pattern peak -4.3 dBFS; no level knob or the chord bound stops it (P4)."
+  },
+  "drum-synth": {
+   "abweichung_db": 7.0,
+   "akkord_dbfs": -2.9,
+   "grund": "The chord bound wins (P5): the drum pattern at velocity 127 reaches -3.0 dBFS; level -6.9 dB off the target."
+  },
+  "drums-kick": {
+   "abweichung_db": 3.3,
+   "grund": "The chord bound wins (P5): the drum pattern at velocity 127 reaches -3.0 dBFS; level -3.2 dB off the target."
+  },
+  "drums-kick/drums-kick-kick": {
+   "abweichung_db": 3.3,
+   "grund": "Factory preset, -3.2 dB off the target, pattern peak -3.0 dBFS; no level knob or the chord bound stops it (P4)."
+  },
+  "drums-snare": {
+   "abweichung_db": 2.4,
+   "grund": "The chord bound wins (P5): the drum pattern at velocity 127 reaches -3.0 dBFS; level -2.3 dB off the target."
+  },
+  "drums-snare/drums-snare-snare": {
+   "abweichung_db": 2.4,
+   "grund": "Factory preset, -2.3 dB off the target, pattern peak -3.0 dBFS; no level knob or the chord bound stops it (P4)."
+  },
+  "drums-clap": {
+   "abweichung_db": 4.5,
+   "grund": "The chord bound wins (P5): the drum pattern at velocity 127 reaches -3.0 dBFS; level -4.4 dB off the target."
+  },
+  "drums-clap/drums-clap-clap": {
+   "abweichung_db": 4.5,
+   "grund": "Factory preset, -4.4 dB off the target, pattern peak -3.0 dBFS; no level knob or the chord bound stops it (P4)."
+  },
+  "drums-hihat": {
+   "abweichung_db": 7.2,
+   "grund": "The chord bound wins (P5): the drum pattern at velocity 127 reaches -3.0 dBFS; level -7.1 dB off the target."
+  },
+  "drums-hihat/drums-hihat-hi-hat": {
+   "abweichung_db": 7.2,
+   "grund": "Factory preset, -7.1 dB off the target, pattern peak -3.0 dBFS; no level knob or the chord bound stops it (P4)."
+  },
+  "percussion-tom": {
+   "abweichung_db": 2.0,
+   "grund": "The chord bound wins (P5): the drum pattern at velocity 127 reaches -3.0 dBFS; level -1.9 dB off the target."
+  },
+  "percussion-tom/percussion-tom-tom": {
+   "abweichung_db": 2.0,
+   "grund": "Factory preset, -1.9 dB off the target, pattern peak -3.0 dBFS; no level knob or the chord bound stops it (P4)."
+  },
+  "percussion-tom/percussion-tom-tom-soft-low": {
+   "akkord_dbfs": -2.9,
+   "grund": "Factory preset, -1.3 dB off the target, pattern peak -3.0 dBFS; no level knob or the chord bound stops it (P4)."
+  },
+  "percussion-tom/percussion-tom-tom-techno-low": {
+   "abweichung_db": 3.3,
+   "akkord_dbfs": -2.9,
+   "grund": "Factory preset, -3.2 dB off the target, pattern peak -3.0 dBFS; no level knob or the chord bound stops it (P4)."
+  },
+  "percussion-tom/percussion-tom-tom-trance-fill": {
+   "abweichung_db": 2.7,
+   "akkord_dbfs": -2.9,
+   "grund": "Factory preset, -2.6 dB off the target, pattern peak -3.0 dBFS; no level knob or the chord bound stops it (P4)."
+  },
+  "percussion-shaker": {
+   "abweichung_db": 6.3,
+   "grund": "The chord bound wins (P5): the drum pattern at velocity 127 reaches -3.0 dBFS; level -6.2 dB off the target."
+  },
+  "percussion-shaker/percussion-shaker-shaker": {
+   "abweichung_db": 6.3,
+   "grund": "Factory preset, -6.2 dB off the target, pattern peak -3.0 dBFS; no level knob or the chord bound stops it (P4)."
+  },
+  "percussion-shaker/percussion-shaker-shaker-break-fast": {
+   "abweichung_db": 6.5,
+   "akkord_dbfs": 0.0,
+   "grund": "Factory preset, -6.4 dB off the target, pattern peak -0.1 dBFS; no level knob or the chord bound stops it (P4)."
+  },
+  "percussion-shaker/percussion-shaker-shaker-trance-open": {
+   "abweichung_db": 2.9,
+   "akkord_dbfs": -0.1,
+   "grund": "Factory preset, -2.8 dB off the target, pattern peak -0.1 dBFS; no level knob or the chord bound stops it (P4)."
+  },
+  "percussion-conga": {
+   "abweichung_db": 4.5,
+   "grund": "The chord bound wins (P5): the drum pattern at velocity 127 reaches -3.0 dBFS; level -4.4 dB off the target."
+  },
+  "percussion-conga/percussion-conga-conga": {
+   "abweichung_db": 4.5,
+   "grund": "Factory preset, -4.4 dB off the target, pattern peak -3.0 dBFS; no level knob or the chord bound stops it (P4)."
+  },
+  "percussion-conga/percussion-conga-conga-dry-break": {
+   "abweichung_db": 5.1,
+   "grund": "Factory preset, -5.0 dB off the target, pattern peak -3.0 dBFS; no level knob or the chord bound stops it (P4)."
+  },
+  "percussion-conga/percussion-conga-conga-soft-room": {
+   "abweichung_db": 3.4,
+   "grund": "Factory preset, -3.3 dB off the target, pattern peak -3.1 dBFS; no level knob or the chord bound stops it (P4)."
+  },
+  "percussion-rim": {
+   "abweichung_db": 3.9,
+   "grund": "The chord bound wins (P5): the drum pattern at velocity 127 reaches -3.0 dBFS; level -3.8 dB off the target."
+  },
+  "percussion-rim/percussion-rim-rim-click-house": {
+   "abweichung_db": 5.5,
+   "grund": "Factory preset, -5.4 dB off the target, pattern peak -3.0 dBFS; no level knob or the chord bound stops it (P4)."
+  },
+  "percussion-rim/percussion-rim-rim-progressive-click": {
+   "abweichung_db": 6.2,
+   "grund": "Factory preset, -6.1 dB off the target, pattern peak -3.1 dBFS; no level knob or the chord bound stops it (P4)."
+  },
+  "percussion-rim/percussion-rim-rim-side-stick": {
+   "abweichung_db": 3.9,
+   "grund": "Factory preset, -3.8 dB off the target, pattern peak -3.0 dBFS; no level knob or the chord bound stops it (P4)."
+  },
+  "percussion-rim/percussion-rim-rim-snap-break": {
+   "abweichung_db": 6.2,
+   "grund": "Factory preset, -6.1 dB off the target, pattern peak -3.1 dBFS; no level knob or the chord bound stops it (P4)."
+  },
+  "percussion-metallic/percussion-metallic-metallic-bell-tick": {
+   "abweichung_db": 2.0,
+   "akkord_dbfs": -2.6,
+   "grund": "Factory preset, +1.9 dB off the target, pattern peak -2.6 dBFS; no level knob or the chord bound stops it (P4)."
+  },
+  "juno-pad": {
+   "abweichung_db": 1.6,
+   "grund": "The worst case of the pad and saw tests (every knob up, eight voices) must stay under full scale, so the output trim is lowered below the window. Level -1.6 dB off the target."
+  },
+  "juno-pad-hall": {
+   "abweichung_db": 3.5,
+   "grund": "The worst case of the pad and saw tests (every knob up, eight voices) must stay under full scale, so the output trim is lowered below the window. Level -3.5 dB off the target."
+  },
+  "juno-pad-hall/juno-pad-hall-juno-pad-hall": {
+   "abweichung_db": 3.5,
+   "grund": "Factory preset, -3.5 dB off the target; its own knob values decide it, not retuned (P4)."
+  }
+ },
  "aus": {
   "labor": "delay and filter box with feedback paths (an effect, device doc GERAET-labor); without an input it is a feedback bench, not an instrument",
   "falter-demo": "a one-block demo of the wavefolder (saw into the fold), named as an exception in the plan; not an instrument of the roster"

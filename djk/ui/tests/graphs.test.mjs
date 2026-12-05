@@ -622,6 +622,24 @@ test('GET /geraete/panel and the automatic panel on /graphen/panel: auto without
   assert.equal((await (await hol(`${url}/geraete/panel?art=surge`)).json()).parameter.length, 367);
   assert.equal((await hol(`${url}/geraete/panel?art=bk&graph=gibt-es-nicht`)).status, 404);
   assert.equal((await hol(`${url}/geraete/panel?art=xx`)).status, 400);
+  assert.equal('eingebaut' in g || 'leise_vorgaben' in g, false, 'a graph with nothing built in: neither key');
+});
+
+test('GET /geraete/panel carries eingebaut for an instrument graph with a delay and a reverb (graphen {name}), and nothing for an effect graph', async (t) => {
+  const dir = baueOrdner();
+  const bau = (nr, art, extra = {}) => ({ id: `k${nr}`, art: 'regler', nr, min: 0, max: 0.4, ...extra });
+  graphDatei(dir, 'echo.json', { ...INST, name: 'echo', regler_namen: { 1: 'Echo mix', 2: 'Hall mix' },
+    knoten: [...INST.knoten, bau(1, 'regler'), bau(2, 'regler'), { id: 'd', art: 'delay', zeit: 330 }, { id: 'h', art: 'hall' }],
+    kanten: [{ von: 'k1.aus', nach: 'd.mix' }, { von: 'k2.aus', nach: 'h.mix' }] });
+  graphDatei(dir, 'fxecho.json', { ...EFF, name: 'fxecho', knoten: [...EFF.knoten, { id: 'd', art: 'delay', zeit: 330 }] });
+  const { url } = await stapel(t, { bkOrdner: dir });
+  const e = await (await hol(`${url}/geraete/panel?art=bk&graph=echo`)).json();
+  assert.deepEqual(e.eingebaut, [
+    { art: 'delay', baustein: 'delay', block: 'd', tempo_gebunden: false, zeit_s: 0.33, mix_knopf: { nr: 1, name: 'Echo mix', vorgabe: 0.2 } },
+    { art: 'hall', baustein: 'hall', block: 'h', mix_knopf: { nr: 2, name: 'Hall mix', vorgabe: 0.2 } }]);
+  assert.equal(e.parameter.length, 2, 'the rest of the panel answer is unchanged');
+  const f = await (await hol(`${url}/geraete/panel?art=bk&graph=fxecho`)).json();
+  assert.equal('eingebaut' in f, false);
 });
 
 test('reglerBereiche: rastet 1 on a latched knob only, the other entry keeps the old shape (no rastet key)', () => {

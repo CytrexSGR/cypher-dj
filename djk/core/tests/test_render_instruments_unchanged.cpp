@@ -5,7 +5,8 @@
 //   routing   the group project of test_render.cpp case 9 (two audio tracks into group 1), rendered with a group fader and a track pan
 // The FNV-1a hash over the master samples (L then R) plus the render geometry (frames, start sample, limiter lead) of each project is
 // pinned in tests/data/render_instrumente_unveraendert.hash, recorded on main 8afd2d88 BEFORE the first change of the package
-// (call with --schreibe). Every later change that touches the unchanged path of the sinks, the dispatcher or the render turns it red.
+// (call with --schreibe). Re-recorded once for rb_audio on 2026-12-04: the loudness plan moved the RB-338 default volume from -12 dB to -2.3 dB (rb-only peak 0.047 -> 0.145,
+// RMS 0.0125 -> 0.0382, +9.7 dB); bk, routing and routing_regler kept their hashes. Every later change that touches the unchanged path of the sinks, the dispatcher or the render turns it red.
 // Instrument checks: a hash over silence is not a hash. Every render must carry signal, and for rb_audio each of its two tracks must
 // contribute (muting either one changes the master and leaves signal).
 // Call: test_render_instrumente_unveraendert [--schreibe]

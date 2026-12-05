@@ -2,7 +2,7 @@
 //! `regler` steps out of the step list; `setze_regler` writes their slots when the knob value changes, and translation and
 //! `zuruecksetzen` write all of them. Same value formula as the step had (one function), same slots, same lanes.
 use super::schritt::Schritt;
-use super::{Programm, MAX_STIMMEN, REGLER};
+use super::{Programm, REGLER};
 
 /// A `regler` node taken out of the step list: its output slot and its value rule.
 #[derive(Clone, Copy, Debug)]
@@ -54,7 +54,7 @@ impl Gefaltet {
 /// Takes the `regler` steps out of the list, except those whose output slot a delayed edge reads: such a step stays where it is, so
 /// that a branch re-entry still zeroes its slot and `vorher` together with the branch (the delayed reader sees 0 in the first
 /// sample). Returns the other steps (order kept) and the folded knobs sorted by knob number.
-pub(crate) fn herausnehmen(schritte: Vec<Schritt>, verzoegert: &[usize]) -> (Vec<Schritt>, Vec<Gefaltet>) {
+pub(crate) fn herausnehmen<const N: usize>(schritte: Vec<Schritt<N>>, verzoegert: &[usize]) -> (Vec<Schritt<N>>, Vec<Gefaltet>) {
     let mut rest = Vec::with_capacity(schritte.len());
     let mut gefaltet = Vec::new();
     for s in schritte {
@@ -80,7 +80,7 @@ pub(crate) fn bereiche(gefaltet: &[Gefaltet]) -> [(u32, u32); REGLER] {
     b
 }
 
-impl Programm {
+impl<const N: usize> Programm<N> {
     /// Writes the slots of the folded nodes of knob `i` (0-based) from the stored knob value. No allocation.
     #[inline]
     pub(crate) fn schreibe_gefaltet(&mut self, i: usize) {
@@ -114,7 +114,7 @@ impl Programm {
 
     /// Per-sample evaluation of the folded nodes (reference mode only).
     #[inline]
-    pub(crate) fn werte_gefaltet_je_sample(gefaltet: &[Gefaltet], slots: &mut [[f32; MAX_STIMMEN]], regler: &[f32; REGLER], n: usize) {
+    pub(crate) fn werte_gefaltet_je_sample(gefaltet: &[Gefaltet], slots: &mut [[f32; N]], regler: &[f32; REGLER], n: usize) {
         for g in gefaltet {
             slots[g.aus][..n].fill(g.wert(regler[g.nr]));
         }

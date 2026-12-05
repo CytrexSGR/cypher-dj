@@ -55,7 +55,7 @@ pub enum Wirkung {
 }
 
 /// The branch rule for a kind of step: `None` = never inside a branch. No placeholder arm: a new kind must be decided here.
-pub fn wirkung(s: &Schritt) -> Option<Wirkung> {
+pub fn wirkung<const N: usize>(s: &Schritt<N>) -> Option<Wirkung> {
     use Wirkung::*;
     match s {
         Schritt::Konst { .. } | Schritt::Regler { .. } | Schritt::Notenwahl { .. } | Schritt::Transponiere { .. } | Schritt::Mul { .. } | Schritt::Add { .. } => Some(Exakt),
@@ -98,7 +98,7 @@ pub fn wirkung(s: &Schritt) -> Option<Wirkung> {
 }
 
 /// Every input of a step, in a fixed order. For `Wahl` the candidates `e1`..`e8` come first, the selector is entry 8.
-pub fn eingaenge(s: &Schritt) -> Vec<Quelle> {
+pub fn eingaenge<const N: usize>(s: &Schritt<N>) -> Vec<Quelle> {
     fn mit(mut v: Vec<Quelle>, h: &Option<Quelle>) -> Vec<Quelle> {
         v.extend(h.iter().copied());
         v
@@ -185,7 +185,7 @@ pub fn eingaenge(s: &Schritt) -> Vec<Quelle> {
 }
 
 /// Every output slot of a step.
-pub fn ausgaenge(s: &Schritt) -> Vec<usize> {
+pub fn ausgaenge<const N: usize>(s: &Schritt<N>) -> Vec<usize> {
     match s {
         Schritt::Note { hz, gate, vel, trig, erste, modrad } => vec![*hz, *gate, *vel, *trig, *erste, *modrad],
         Schritt::Konst { aus, .. } | Schritt::Regler { aus, .. } | Schritt::Rauschen { aus, .. } | Schritt::Lfo { aus, .. }
@@ -226,7 +226,7 @@ pub fn ausgaenge(s: &Schritt) -> Vec<usize> {
     }
 }
 
-fn wirkung_von(neu: &[Schritt], i: Option<usize>) -> Option<Wirkung> { i.and_then(|i| wirkung(&neu[i])) }
+fn wirkung_von<const N: usize>(neu: &[Schritt<N>], i: Option<usize>) -> Option<Wirkung> { i.and_then(|i| wirkung(&neu[i])) }
 
 /// One entry of the new step order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -245,7 +245,7 @@ pub struct Befund {
 }
 
 /// The exclusive branch of every candidate of every switch `wahl`: `(wahl, k) -> original step indices, ascending`.
-fn kegel(schritte: &[Schritt], ein: &[Vec<Quelle>], aus: &[Vec<usize>], fest: &BTreeSet<usize>) -> BTreeMap<(usize, usize), Vec<usize>> {
+fn kegel<const N: usize>(schritte: &[Schritt<N>], ein: &[Vec<Quelle>], aus: &[Vec<usize>], fest: &BTreeSet<usize>) -> BTreeMap<(usize, usize), Vec<usize>> {
     let mut erzeuger: BTreeMap<usize, usize> = BTreeMap::new();
     for (i, a) in aus.iter().enumerate() {
         for s in a {
@@ -315,7 +315,7 @@ fn kegel(schritte: &[Schritt], ein: &[Vec<Quelle>], aus: &[Vec<usize>], fest: &B
 ///  * its output is read through a delayed edge (the re-entry zeroes the branch's slots, which would show in that read).
 /// Taking one out can put another into that state (an oscillator whose master was taken out), so this runs to a fixed point;
 /// every round only adds, so it ends.
-fn fest_stehende(schritte: &[Schritt], ein: &[Vec<Quelle>], aus: &[Vec<usize>]) -> BTreeSet<usize> {
+fn fest_stehende<const N: usize>(schritte: &[Schritt<N>], ein: &[Vec<Quelle>], aus: &[Vec<usize>]) -> BTreeSet<usize> {
     let mut fest: BTreeSet<usize> = BTreeSet::new();
     let mut erzeuger: BTreeMap<usize, usize> = BTreeMap::new();
     let mut verzoegert: BTreeSet<usize> = BTreeSet::new();
@@ -357,9 +357,9 @@ fn fest_stehende(schritte: &[Schritt], ein: &[Vec<Quelle>], aus: &[Vec<usize>]) 
 
 /// Moves the exclusive branches of the switch `wahl` steps to just before their `wahl` and splits it (see the module text).
 /// Returns the steps unchanged when there is nothing to split or when the plan fails its own check.
-pub fn zerlege(schritte: Vec<Schritt>) -> Vec<Schritt> { zerlege_mit_befund(schritte).0 }
+pub fn zerlege<const N: usize>(schritte: Vec<Schritt<N>>) -> Vec<Schritt<N>> { zerlege_mit_befund(schritte).0 }
 
-pub fn zerlege_mit_befund(schritte: Vec<Schritt>) -> (Vec<Schritt>, Befund) {
+pub fn zerlege_mit_befund<const N: usize>(schritte: Vec<Schritt<N>>) -> (Vec<Schritt<N>>, Befund) {
     let ein: Vec<Vec<Quelle>> = schritte.iter().map(eingaenge).collect();
     let aus: Vec<Vec<usize>> = schritte.iter().map(ausgaenge).collect();
     let fest = fest_stehende(&schritte, &ein, &aus);
@@ -467,9 +467,9 @@ pub fn zerlege_mit_befund(schritte: Vec<Schritt>) -> (Vec<Schritt>, Befund) {
 
     // build the steps
     let mut befund = Befund::default();
-    let mut teile: Vec<Option<Schritt>> = schritte.into_iter().map(Some).collect();
-    let mut misch: BTreeMap<usize, Schritt> = BTreeMap::new();
-    let mut neu: Vec<Schritt> = Vec::with_capacity(plan.len());
+    let mut teile: Vec<Option<Schritt<N>>> = schritte.into_iter().map(Some).collect();
+    let mut misch: BTreeMap<usize, Schritt<N>> = BTreeMap::new();
+    let mut neu: Vec<Schritt<N>> = Vec::with_capacity(plan.len());
     let mut vor_index: BTreeMap<usize, usize> = BTreeMap::new();
     let mut neu_index: BTreeMap<usize, usize> = BTreeMap::new(); // original index of a plain step -> index in the new order
     for p in plan.iter() {

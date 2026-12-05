@@ -1,282 +1,64 @@
 {
- "format": "baukasten/2",
- "name": "vcsl-harpsichord",
- "stimmen": 8,
- "regler_namen": {
-  "1": "Release",
-  "2": "Tone"
- },
- "knoten": [
-  {
-   "id": "note",
-   "art": "note"
-  },
-  {
-   "id": "k_release",
-   "art": "regler",
-   "nr": 1,
-   "min": 0.08,
-   "max": 2.5,
-   "log": 1,
-   "mitte": 0.15,
-   "vorgabe": 0.5
-  },
-  {
-   "id": "k_tone",
-   "art": "regler",
-   "nr": 2,
-   "min": 1500,
-   "max": 18000,
-   "log": 1,
-   "vorgabe": 1.0
-  },
-  {
-   "id": "smp",
-   "art": "sampler",
-   "datei": "vcsl-harpsichord.f32",
-   "zonen": [
-    0,
-    48000,
-    48.058,
-    0,
-    50,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    48000,
-    96000,
-    52.023,
-    51,
-    54,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    96000,
-    144000,
-    56.008,
-    55,
-    57,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    144000,
-    192000,
-    59.985,
-    58,
-    61,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    192000,
-    240000,
-    63.995,
-    62,
-    65,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    240000,
-    288000,
-    67.988,
-    66,
-    70,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    288000,
-    336000,
-    72.014,
-    71,
-    74,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    336000,
-    384000,
-    76.002,
-    75,
-    77,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    384000,
-    432000,
-    79.951,
-    78,
-    81,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0,
-    432000,
-    480000,
-    83.963,
-    82,
-    127,
-    1,
-    127,
-    1,
-    0,
-    0,
-    0,
-    0
-   ],
-   "loop_blende": 20
-  },
-  {
-   "id": "env",
-   "art": "adsr",
-   "a": 0.001,
-   "d": 0,
-   "s": 1,
-   "r": 0.3
-  },
-  {
-   "id": "vl",
-   "art": "mul"
-  },
-  {
-   "id": "vr",
-   "art": "mul"
-  },
-  {
-   "id": "fl",
-   "art": "svf",
-   "pole": 2,
-   "reso": 0
-  },
-  {
-   "id": "fr",
-   "art": "svf",
-   "pole": 2,
-   "reso": 0
-  },
-  {
-   "id": "pl",
-   "art": "mul",
-   "b": 0.7
-  },
-  {
-   "id": "pr",
-   "art": "mul",
-   "b": 0.7
-  },
-  {
-   "id": "aus",
-   "art": "ausgang"
-  }
- ],
- "kanten": [
-  {
-   "von": "note.hz",
-   "nach": "smp.hz"
-  },
-  {
-   "von": "note.trig",
-   "nach": "smp.trig"
-  },
-  {
-   "von": "note.gate",
-   "nach": "smp.gate"
-  },
-  {
-   "von": "note.vel",
-   "nach": "smp.vel"
-  },
-  {
-   "von": "note.gate",
-   "nach": "env.gate"
-  },
-  {
-   "von": "note.trig",
-   "nach": "env.trig"
-  },
-  {
-   "von": "k_release.aus",
-   "nach": "env.r"
-  },
-  {
-   "von": "smp.l",
-   "nach": "vl.a"
-  },
-  {
-   "von": "smp.r",
-   "nach": "vr.a"
-  },
-  {
-   "von": "env.aus",
-   "nach": "vl.b"
-  },
-  {
-   "von": "env.aus",
-   "nach": "vr.b"
-  },
-  {
-   "von": "vl.aus",
-   "nach": "fl.x"
-  },
-  {
-   "von": "vr.aus",
-   "nach": "fr.x"
-  },
-  {
-   "von": "k_tone.aus",
-   "nach": "fl.cutoff"
-  },
-  {
-   "von": "k_tone.aus",
-   "nach": "fr.cutoff"
-  },
-  {
-   "von": "fl.tp",
-   "nach": "pl.a"
-  },
-  {
-   "von": "fr.tp",
-   "nach": "pr.a"
-  },
-  {
-   "von": "pl.aus",
-   "nach": "aus.l"
-  },
-  {
-   "von": "pr.aus",
-   "nach": "aus.r"
-  }
- ]
+  "format": "baukasten/2",
+  "name": "vcsl-harpsichord",
+  "stimmen": 8,
+  "regler_namen": {"1": "Release", "2": "Tone"},
+  "knoten": [
+    {"id": "note", "art": "note"},
+    {"id": "k_release", "art": "regler", "nr": 1, "min": 0.08, "max": 2.5, "log": 1, "mitte": 0.15, "vorgabe": 0.5},
+    {"id": "k_tone", "art": "regler", "nr": 2, "min": 1500, "max": 18000, "log": 1, "vorgabe": 1.0},
+    {"id": "smp", "art": "sampler", "datei": "vcsl-harpsichord.f32", "zonen": [0, 48000, 48.058, 0, 50, 1, 127, 1, 0, 0, 0, 0, 48000, 96000, 52.023, 51, 54, 1, 127, 1, 0, 0, 0, 0, 96000, 144000, 56.008, 55, 57, 1, 127, 1, 0, 0, 0, 0, 144000, 192000, 59.985, 58, 61, 1, 127, 1, 0, 0, 0, 0, 192000, 240000, 63.995, 62, 65, 1, 127, 1, 0, 0, 0, 0, 240000, 288000, 67.988, 66, 70, 1, 127, 1, 0, 0, 0, 0, 288000, 336000, 72.014, 71, 74, 1, 127, 1, 0, 0, 0, 0, 336000, 384000, 76.002, 75, 77, 1, 127, 1, 0, 0, 0, 0, 384000, 432000, 79.951, 78, 81, 1, 127, 1, 0, 0, 0, 0, 432000, 480000, 83.963, 82, 127, 1, 127, 1, 0, 0, 0, 0], "loop_blende": 20},
+    {"id": "env", "art": "adsr", "a": 0.001, "d": 0, "s": 1, "r": 0.3},
+    {"id": "vl", "art": "mul"},
+    {"id": "vr", "art": "mul"},
+    {"id": "fl", "art": "svf", "pole": 2, "reso": 0},
+    {"id": "fr", "art": "svf", "pole": 2, "reso": 0},
+    {"id": "pl", "art": "mul", "b": 0.34332},
+    {"id": "pr", "art": "mul", "b": 0.34332},
+    {"id": "aus", "art": "ausgang"},
+    {"id": "mr_sel", "art": "mul", "b": 1000.0},
+    {"id": "mr_null", "art": "konst", "wert": 0.0},
+    {"id": "mr_lfo", "art": "lfo", "form": 0, "rate": 5.5},
+    {"id": "mr_tief", "art": "mul", "b": 35.0},
+    {"id": "mr_vib", "art": "mul"},
+    {"id": "mr_f", "art": "transponiere", "hz": 1.0},
+    {"id": "mr_f1", "art": "add", "b": -1.0},
+    {"id": "mr_d", "art": "mul"},
+    {"id": "mr_w", "art": "wahl", "n": 2, "blende": 0},
+    {"id": "mr_in", "art": "add"}
+  ],
+  "kanten": [
+    {"von": "mr_in.aus", "nach": "smp.hz"},
+    {"von": "note.trig", "nach": "smp.trig"},
+    {"von": "note.gate", "nach": "smp.gate"},
+    {"von": "note.vel", "nach": "smp.vel"},
+    {"von": "note.gate", "nach": "env.gate"},
+    {"von": "note.trig", "nach": "env.trig"},
+    {"von": "k_release.aus", "nach": "env.r"},
+    {"von": "smp.l", "nach": "vl.a"},
+    {"von": "smp.r", "nach": "vr.a"},
+    {"von": "env.aus", "nach": "vl.b"},
+    {"von": "env.aus", "nach": "vr.b"},
+    {"von": "vl.aus", "nach": "fl.x"},
+    {"von": "vr.aus", "nach": "fr.x"},
+    {"von": "k_tone.aus", "nach": "fl.cutoff"},
+    {"von": "k_tone.aus", "nach": "fr.cutoff"},
+    {"von": "fl.tp", "nach": "pl.a"},
+    {"von": "fr.tp", "nach": "pr.a"},
+    {"von": "pl.aus", "nach": "aus.l"},
+    {"von": "pr.aus", "nach": "aus.r"},
+    {"von": "note.mod", "nach": "mr_sel.a"},
+    {"von": "note.mod", "nach": "mr_tief.a"},
+    {"von": "mr_lfo.aus", "nach": "mr_vib.a"},
+    {"von": "mr_tief.aus", "nach": "mr_vib.b"},
+    {"von": "mr_vib.aus", "nach": "mr_f.cent"},
+    {"von": "mr_f.aus", "nach": "mr_f1.a"},
+    {"von": "mr_f1.aus", "nach": "mr_d.a"},
+    {"von": "note.hz", "nach": "mr_d.b"},
+    {"von": "mr_null.aus", "nach": "mr_w.e1"},
+    {"von": "mr_d.aus", "nach": "mr_w.e2"},
+    {"von": "mr_sel.aus", "nach": "mr_w.wahl"},
+    {"von": "note.hz", "nach": "mr_in.a"},
+    {"von": "mr_w.aus", "nach": "mr_in.b"}
+  ]
 }

@@ -33,10 +33,20 @@ std::unique_ptr<Kit> lade_kit(const std::string& ordner, std::string* fehler) {
   }
   if (!j.is_object() || !j.contains("schema") || (j["schema"] != 1 && j["schema"] != 2)) return fail("schema ist nicht 1 oder 2");
   const bool schema2 = j["schema"] == 2;   // 8E-4d: the per-sound keys of schema 2 (ADR 024 amendment)
+  // Kit level key gain_db (both schemas, optional, -24..12 dB, default 0): applied to every sound once, below, while the data are read
+  // (non-realtime; the callback and the bit-for-bit path of the arrangement sink never see it). 0 and absent leave the bytes untouched.
+  double gain_db = 0.0;
+  if (j.contains("gain_db")) {
+    if (!j["gain_db"].is_number() || !(j["gain_db"].get<double>() >= KIT_GAIN_MIN_DB && j["gain_db"].get<double>() <= KIT_GAIN_MAX_DB))
+      return fail("gain_db is outside -24..12 or not a number");
+    gain_db = j["gain_db"].get<double>();
+  }
+  const float gain = gain_db == 0.0 ? 1.0f : static_cast<float>(std::pow(10.0, gain_db / 20.0));
   if (!j.contains("klaenge") || !j["klaenge"].is_array()) return fail("klaenge fehlt");
   auto kit = std::make_unique<Kit>();
   kit->name = j.value("name", std::string());
   kit->ordner = ordner;
+  kit->gain_db = gain_db;
   int64_t bytes = 0;
   for (const auto& k : j["klaenge"]) {
     if (!k.is_object() || !k.contains("note") || !k["note"].is_number_integer()) return fail("klang ohne ganze note");
@@ -58,6 +68,8 @@ std::unique_ptr<Kit> lade_kit(const std::string& ordner, std::string* fehler) {
     f.read(reinterpret_cast<char*>(kl.daten.data()), (std::streamsize)(frames * 8));
     for (float x : kl.daten)
       if (!std::isfinite(x)) return fail(datei + ": NaN oder Inf");
+    if (gain != 1.0f)
+      for (float& x : kl.daten) x *= gain;
     kl.name = k.value("name", datei);
     {   // K2 Task 1.1: Duck-Auslöser aus dem Namen, einmal beim Laden (im Callback kein Stringvergleich)
       const std::string& nm = kl.name;

@@ -484,6 +484,21 @@ filter ride on the remaining layer gives back the motion the thinning cost.
 answered with a `ziel`). Count the bright hits per bar in the text and name the rate per second when you report: it is the
 measurement the human can hold against their ear.
 
+**Two moves in one breath when the human is already annoyed.** A hypnotic frame brings `hh*16`; with a shaker (6 hits), a metal
+hat (2), a conga (5) and open hats (4) on top, one session was called annoying after twenty minutes, and the fix took two moves:
+
+```strudel
+// kit
+// bars: 1
+s("[hh hh hh ~]*4").velocity(0.4)
+```
+
+(1) A hole per beat in the densest layer: 12 hits instead of 16. (2) The thinnest layer down: the metal hat 5 dB, the shaker
+from six hits to four and onto steps 2, 6, 10 and 14, because its old steps (1, 4, 6, 9, 12, 14) fell exactly on the accents of
+the returning hats. Then measure once and say one sentence. Counts that flag a layer: a voice that strikes all 16 steps, the
+voices that are not low striking more than 28 times per bar together, or four of them on one step (the thresholds of one
+session, not a law). Take onsets away before you add a voice.
+
 **Pitfall:** Pulling the hat fader down instead. The wall stays, only quieter, and the tiredness stays with it.
 
 ## R17: A percussion layer that is not monotonous

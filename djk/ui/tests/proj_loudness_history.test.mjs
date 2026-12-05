@@ -10,6 +10,7 @@ import { aufbau } from './support/output_setup.mjs';
 import { alsAntwort, kurvenFenster, ruhendeClips } from '../areas/proj/output.ts';
 import { stilleAngaben } from '../areas/proj/loudness_kurve.ts';
 import { protokollZeilen } from './support/protokoll.mjs';
+import { protokollDatei, renderAufrufe } from './support/render_aufrufe.mjs';
 
 // TMPDIR of its own: proj_lautheit_ablauf counts the djk-lautheit-* folders of the shared temp dir and would see ours while this file runs beside it
 // (and this file counts its own the same way)
@@ -25,8 +26,6 @@ const mitUmgebung = async (werte, f) => {
   for (const [k, v] of Object.entries(werte)) { alt[k] = process.env[k]; process.env[k] = v; }
   try { return await f(); } finally { for (const [k, v] of Object.entries(alt)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
 };
-const protokollDatei = (a) => path.join(a.tmp, 'render.jsonl');
-const renderAufrufe = (a) => protokollZeilen(protokollDatei(a));
 const ZEITLICH = (a, mehr = {}) => ({ RENDER_ATTRAPPE_MISCHUNG: '1', RENDER_ATTRAPPE_ZEITLICH: '1', RENDER_ATTRAPPE_PROTOKOLL: protokollDatei(a), ...mehr });
 const tmpReste = () => fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith('djk-lautheit-')).sort();
 const zeile = (r, n) => r.body.verlauf.spuren.find((s) => s.nr === n);

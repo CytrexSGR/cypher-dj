@@ -230,7 +230,7 @@ int main() {
     auto spiel = [](bool tabelle) {
       CypherRb* h = cypher_rb_neu(48000.0);
       if (tabelle) {
-        cypher_rb_setze(h, "lautstaerke", 0.71034f);
+        cypher_rb_setze(h, "lautstaerke", 0.9368f);
         cypher_rb_setze(h, "cutoff", 0.62565f);
         cypher_rb_setze(h, "resonanz", 0.3f);
         cypher_rb_setze(h, "env_mod", 0.4f);

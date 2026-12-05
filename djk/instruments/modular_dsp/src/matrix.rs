@@ -12,7 +12,6 @@
 //! note sounds). The state snaps to the target below `STIFT_EINRASTEN` or when a step no longer moves it, the rule and the
 //! reason of `REGLER_EINRASTEN` in `reverb_ffi/src/baukasten.rs`: a float one-pole never reaches its target by itself, and
 //! without the snap a removed pin would stay on the list for ever.
-use crate::programm::MAX_STIMMEN;
 
 pub const SAETZE: usize = 2;
 pub const ZEILEN: usize = 16;
@@ -189,10 +188,10 @@ impl Matrix {
     /// One sample: `e(i)` is the source row `i` (a track of voices), `morph(v)` the morph per voice; the 16 outputs are summed into `aus`
     /// (voices `0..n`). Smooths the weight states, drops finished zero positions from the list.
     #[inline]
-    pub fn prozess(&mut self, n: usize, e: impl Fn(usize) -> [f32; MAX_STIMMEN], morph: impl Fn(usize) -> f32, aus: &mut [[f32; MAX_STIMMEN]; SPALTEN]) {
-        *aus = [[0.0; MAX_STIMMEN]; SPALTEN];
+    pub fn prozess<const N: usize>(&mut self, n: usize, e: impl Fn(usize) -> [f32; N], morph: impl Fn(usize) -> f32, aus: &mut [[f32; N]; SPALTEN]) {
+        *aus = [[0.0; N]; SPALTEN];
         let a = self.a;
-        let mut m = [0.0f32; MAX_STIMMEN];
+        let mut m = [0.0f32; N];
         for v in 0..n {
             m[v] = morph(v).clamp(0.0, 1.0);
         }

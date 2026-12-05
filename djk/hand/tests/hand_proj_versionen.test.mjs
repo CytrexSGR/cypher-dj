@@ -61,3 +61,15 @@ test('an error answer comes back as the tool error with fehler and text', async 
   const r2 = await g.c.callTool({ name: 'proj_version_sichern', arguments: { name: '' } });
   assert.equal(r2.isError, true); assert.equal(text(r2).fehler, 'version_name_leer'); assert.match(text(r2).text, /needs a name/);
 });
+
+test('proj_versionen with vergleich [a, b] is GET /proj/versionen?vergleich=a&vergleich=b and passes the answer on; the text names the fields and the cut', async (t) => {
+  const { c, gesehen } = await verbinde(t, () => [200, { vergleich: { von: 'a', nach: 'jetzt', gleich: false, zeile: 'tempo 120 to 132 BPM' } }]);
+  const v = (await c.listTools()).tools.find((x) => x.name === 'proj_versionen');
+  assert.equal(v.inputSchema.properties.vergleich.minItems, 2); assert.equal(v.inputSchema.properties.vergleich.maxItems, 2);
+  for (const w of ['jetzt', 'zeile', 'mehr', 'version_unbekannt', 'under 4 KB']) assert.match(v.description, new RegExp(w), w);
+  const r = await c.callTool({ name: 'proj_versionen', arguments: { vergleich: ['a', 'jetzt'] } });
+  assert.deepEqual(text(r).vergleich.zeile, 'tempo 120 to 132 BPM');
+  assert.deepEqual(gesehen.map((g) => [g.methode, g.pfad]), [['GET', '/proj/versionen?vergleich=a&vergleich=jetzt']]);
+  await c.callTool({ name: 'proj_versionen', arguments: {} });
+  assert.equal(gesehen[1].pfad, '/proj/versionen');
+});

@@ -6,13 +6,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
 import { fuehreListeAus } from '../project/commands.ts';
 import { neuesProjekt } from '../project/model.ts';
 import { reglerAusProjekt, renderArgumente, schluesselQuellen, schluesselReturns } from '../project/render.ts';
 import { alsAntwort, gruppeStummImMix, reglerEinzeln, reglerGruppe, reglerReturn, stummImMix } from '../areas/proj/output.ts';
 import { aufbau } from './support/output_setup.mjs';
-import { protokollZeilen } from './support/protokoll.mjs';
+import { protokollDatei, renderAufrufe as aufrufe } from './support/render_aufrufe.mjs';
 
 const SHA = 'c'.repeat(64);
 const lauf = (p, b) => fuehreListeAus(p, b, { quelle: 'andreas' }).projekt;
@@ -75,8 +74,6 @@ const mitUmgebung = async (werte, f) => {
   for (const [k, v] of Object.entries(werte)) { alt[k] = process.env[k]; process.env[k] = v; }
   try { return await f(); } finally { for (const [k, v] of Object.entries(alt)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
 };
-const protokollDatei = (a) => path.join(a.tmp, 'render.jsonl');
-const aufrufe = (a) => protokollZeilen(protokollDatei(a));
 const lautheit = async (a) => {
   try {
     return { code: 200, body: await mitUmgebung({ RENDER_ATTRAPPE_MISCHUNG: '1', RENDER_ATTRAPPE_PROTOKOLL: protokollDatei(a), TMPDIR: a.tmp }, () => a.ausgabe.lautheit({ von_beat: 0, bis_beat: 8 })) };

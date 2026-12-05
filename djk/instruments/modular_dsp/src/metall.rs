@@ -31,7 +31,7 @@
 //! **Real time.** No allocation, lock or panic in `prozess_stimmen`; every input is checked for being finite and
 //! clamped. Below -100 dB the envelope snaps to 0, the voice goes idle (filters and BLEP buffer cleared, nothing is
 //! computed), so no state decays into subnormals.
-use crate::programm::{Spur, MAX_STIMMEN};
+use crate::programm::SpurN;
 use crate::svf::Stufe;
 
 /// Oscillator frequencies at `tune` 1 (TR-808, see the module comment).
@@ -379,10 +379,10 @@ impl Stimme {
 
 /// One sample of all `n` voices of a node. `ein` holds the inputs in the order of `EIN`. Returns (audio, envelope).
 #[inline]
-pub fn prozess_stimmen(v: &mut [Stimme; MAX_STIMMEN], e: &Einstellung, sr: f32, n: usize, ein: &[Spur; 8]) -> (Spur, Spur) {
-    let n = n.min(MAX_STIMMEN);
+pub fn prozess_stimmen<const N: usize>(v: &mut [Stimme; N], e: &Einstellung, sr: f32, n: usize, ein: &[SpurN<N>; 8]) -> (SpurN<N>, SpurN<N>) {
+    let n = n.min(N);
     let schlag = e.gruppe && ein[0][..n].iter().any(|t| *t > 0.5);
-    let (mut aus, mut huelle) = ([0.0; MAX_STIMMEN], [0.0; MAX_STIMMEN]);
+    let (mut aus, mut huelle) = ([0.0; N], [0.0; N]);
     for i in 0..n {
         let x = Eingabe { trig: ein[0][i], vel: ein[1][i], decay: ein[2][i], tune: ein[3][i], farbe: ein[4][i], rauschen: ein[5][i], hp: ein[6][i], choke: ein[7][i] };
         // a voice struck in this sample is not choked: its trig wins inside `prozess`

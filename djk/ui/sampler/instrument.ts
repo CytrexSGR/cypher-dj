@@ -1,6 +1,6 @@
 // Sample player stage 2, strand S: instruments from folders. A folder of multisamples (note, velocity layer and take in the file names) becomes
 //   <graph folder>/samples/ins-<id>.f32     the pack: every sample behind each other (stereo float32 48 kHz), never rewritten in place
-//   <graph folder>/ins-<id>.json            the generated device (16 voices, the sampler block in zone mode)
+//   <graph folder>/ins-<id>.json            the generated device (16 voices, 32 with release zones or a key span above 40; the sampler block in zone mode)
 //   <graph folder>/panels/ins-<id>.json     its panel
 //   <store>/instrumente/<id>/instrument.json  the instrument itself, written last: an instrument exists only with this file
 // Zone table of the sampler node (contract of strand R, 12 numbers per zone): a, b, grund, lo, hi, vlo, vhi, gain (linear), pan, loop_a, loop_b, art.
@@ -24,6 +24,7 @@ import { liesSchleife, schleifeImPack } from './schleifen.ts';
 import { SchnittFehler, samplerOrdner, type Ordner } from './schnitt.ts';
 import { erkenneGrundton, TON_SCHWELLE } from './tone_hoehe.ts';
 import { pruefeBkSchreiben } from './bk_schutz.ts';
+import { gleicheAnPegel } from './loudness.ts';
 import type { Huelle } from './sfz.ts';
 
 export const SR = 48000;
@@ -124,7 +125,21 @@ export function zonenFlach(zonen: InstrumentZone[]): number[] {
   return zonen.flatMap((z) => [z.a, z.b, z.grund, z.lo, z.hi, z.vlo, z.vhi, zahl6(10 ** (z.gain_db / 20)), z.pan, z.loop?.[0] ?? 0, z.loop?.[1] ?? 0, z.art === 'release' ? 1 : 0]);
 }
 
-/** The device graph of an instrument (16 voices). */
+/** Voices of the generated device: 32 with release zones or a played key span above 40 keys (count of distinct keys in the union of lo..hi, clamped to 0..127), else 16. */
+export function stimmenVon(zonen: InstrumentZone[]): 16 | 32 {
+  if (hatRelease(zonen)) return 32;
+  const tasten = new Set<number>();
+  for (const z of gespielt(zonen)) for (let k = Math.max(0, z.lo); k <= Math.min(127, z.hi); k++) tasten.add(k);
+  return tasten.size > 40 ? 32 : 16;
+}
+/** The voice count stored in the graph file of an instrument; undefined when the file is missing or unreadable. */
+export function graphStimmen(id: string, o: Ordner = {}): number | undefined {
+  try {
+    const n = (JSON.parse(fs.readFileSync(dateienVon(id, o).graph, 'utf8')) as { stimmen?: unknown }).stimmen;
+    return typeof n === 'number' ? n : undefined;
+  } catch { return undefined; }
+}
+/** The device graph of an instrument (16 voices, 32 by `stimmenVon`). */
 export function instrumentGraph(i: { id: string; zonen: InstrumentZone[]; huelle?: Huelle; blenden?: Blenden }): Record<string, unknown> {
   const knoepfe = knoepfeVon(i.zonen, i.huelle), mitRel = hatRelease(i.zonen);
   const knoten: Record<string, unknown>[] = [
@@ -164,7 +179,7 @@ export function instrumentGraph(i: { id: string; zonen: InstrumentZone[]; huelle
       { von: `amp_${z}.aus`, nach: `sum_${z}.a` }, { von: `rm_${z}.aus`, nach: `sum_${z}.b` }, { von: `sum_${z}.aus`, nach: `aus.${z}` });
   }
   if (mitRel) kanten.push({ von: 'rls.aus', nach: 'rg.a' }, { von: 'vkurve.aus', nach: 'rg.b' });
-  return { format: 'baukasten/2', name: instrumentName(i.id), stimmen: 16, regler_namen: Object.fromEntries(knoepfe.map((k) => [String(k.nr), k.name])), knoten, kanten };
+  return { format: 'baukasten/2', name: instrumentName(i.id), stimmen: stimmenVon(i.zonen), regler_namen: Object.fromEntries(knoepfe.map((k) => [String(k.nr), k.name])), knoten, kanten };
 }
 
 /** The panel of an instrument (cypherdj-panel/2): one section with the nine knobs k1..k9 (k10 with release zones) and the six `front` knobs (seven with release zones). */
@@ -440,6 +455,7 @@ export async function baueInstrument(a: { wurzel: string; ordner: string; name?:
         lauf.fertig = k + 1;
       }
     } finally { await fd.close(); }
+    gleicheAnPegel(zonen, tmp);   // one uniform gain offset: the pack plays C3 and C4 at the target loudness (plan: instrument loudness)
     fs.renameSync(tmp, f.pack);
     const i: Instrument = { schema: 1, id, name, quelle: { wurzel: a.wurzel, ordner: ordnerRel.split(/[\\/]/).filter((s) => s !== '' && s !== '.').join('/') }, erstellt: new Date().toISOString(), frames, zonen,
       ...(blendenAn(a.blenden) ? { blenden: a.blenden } : {}), konvention: versatz === 1 ? 'C4=60' : 'C3=60', ...(analyse.varianten.length > 0 ? { varianten: analyse.varianten } : {}) };

@@ -12,6 +12,7 @@
     {"id": "k_pegel", "art": "regler", "nr": 5, "min": 0.1, "max": 0.5, "log": 1},
     {"id": "fell", "art": "resonator", "satz": 5, "anregung": 1, "burst": 2},
     {"id": "pegel", "art": "mul"},
+    {"id": "pegel_aus_x", "art": "mul", "b": 1.11},
     {"id": "aus", "art": "ausgang"}
   ],
   "kanten": [
@@ -24,6 +25,7 @@
     {"von": "k_groesse.aus", "nach": "fell.groesse"},
     {"von": "fell.aus", "nach": "pegel.a"},
     {"von": "k_pegel.aus", "nach": "pegel.b"},
-    {"von": "pegel.aus", "nach": "aus.x"}
+    {"von": "pegel.aus", "nach": "pegel_aus_x.a"},
+    {"von": "pegel_aus_x.aus", "nach": "aus.x"}
   ]
 }

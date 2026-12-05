@@ -78,7 +78,8 @@ test('T4.3 AK-O6 mapping: the factory preset dark-dub (cutoff 200 Hz) becomes a 
   assert.deepEqual(Object.keys(parameter).sort(), [...RB_PARAMETER].sort());
   assert.ok(naeher(normZuWert('cutoff', parameter.cutoff), 200, 0.005), String(normZuWert('cutoff', parameter.cutoff)));
   assert.equal(parameter.wellenform, 1, 'the square wave switch of the preset (true)');
-  assert.ok(naeher(normZuWert('lautstaerke', parameter.lautstaerke), 0.2511886432, 1e-4));
+  // -5 dB as linear gain: the loudness plan (task 11) moved the RB-338 presets from their old levels (this one was -12 dB, 0.2511886432) to the target
+  assert.ok(naeher(normZuWert('lautstaerke', parameter.lautstaerke), 0.5623413252, 1e-4));
   for (const v of Object.values(parameter)) assert.ok(v >= 0 && v <= 1);
 });
 

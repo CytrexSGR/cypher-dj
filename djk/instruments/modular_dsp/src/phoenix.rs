@@ -21,8 +21,8 @@
 //! Everything is allocated in `neu`. `prozess` never allocates, locks or does I/O; non-finite values never reach the state.
 use crate::fm::sinus;
 use crate::phoenix_datei::PhoenixDatei;
-use crate::phoenix_rauschen::{plan, Rauschen};
 use crate::programm::MAX_STIMMEN;
+use crate::phoenix_rauschen::{plan, Rauschen};
 
 /// Partial slots per voice.
 pub const MAX_TEILTOENE: usize = 64;
@@ -140,9 +140,9 @@ impl PhoenixStimme {
 
 fn endlich(x: f32, lo: f32, hi: f32) -> f32 { if x.is_finite() { x.clamp(lo, hi) } else { 0.0 } }
 
-/// The block: 16 voices and their noise generators.
-pub struct Phoenix {
-    stimmen: Box<[PhoenixStimme; MAX_STIMMEN]>,
+/// The block: `N` voices and their noise generators.
+pub struct Phoenix<const N: usize = MAX_STIMMEN> {
+    stimmen: Box<[PhoenixStimme; N]>,
     rauschen: Box<[Rauschen]>,
     /// noise of sound B under MORPH: same seeds as `rauschen`, so both run in lockstep and mix like the bands
     rauschen_b: Box<[Rauschen]>,
@@ -152,10 +152,15 @@ pub struct Phoenix {
 }
 
 impl Phoenix {
-    pub fn neu(e: &Einstellung) -> Self {
+    /// The 16-voice block; `neu_n` is the same for any lane width (a bare `Phoenix::neu(..)` stays 16 wide, as before).
+    pub fn neu(e: &Einstellung) -> Self { Self::neu_n(e) }
+}
+
+impl<const N: usize> Phoenix<N> {
+    pub fn neu_n(e: &Einstellung) -> Self {
         let p = plan();
-        let rauschen: Vec<Rauschen> = (0..MAX_STIMMEN).map(|v| Rauschen::neu_geteilt(p.clone(), e.saat.wrapping_add(v as u32))).collect();
-        let rauschen_b: Vec<Rauschen> = (0..MAX_STIMMEN).map(|v| Rauschen::neu_geteilt(p.clone(), e.saat.wrapping_add(v as u32))).collect();
+        let rauschen: Vec<Rauschen> = (0..N).map(|v| Rauschen::neu_geteilt(p.clone(), e.saat.wrapping_add(v as u32))).collect();
+        let rauschen_b: Vec<Rauschen> = (0..N).map(|v| Rauschen::neu_geteilt(p.clone(), e.saat.wrapping_add(v as u32))).collect();
         let mut e = *e;
         e.teiltoene = e.teiltoene.clamp(1, MAX_TEILTOENE);
         e.ausklang_ms = endlich(e.ausklang_ms, 0.0, 1.0e7);
@@ -176,11 +181,11 @@ impl Phoenix {
     pub fn schritte(&self) -> u64 { self.schritte }
 
     /// True while voice `v` is running.
-    pub fn aktiv(&self, v: usize) -> bool { v < MAX_STIMMEN && self.stimmen[v].aktiv }
+    pub fn aktiv(&self, v: usize) -> bool { v < N && self.stimmen[v].aktiv }
 
     /// One output sample of voice `v`. `dateien` holds the loaded sounds of the node.
     pub fn prozess(&mut self, v: usize, e: &Eingabe, dateien: &[PhoenixDatei]) -> f32 {
-        if v >= MAX_STIMMEN || dateien.is_empty() { return 0.0; }
+        if v >= N || dateien.is_empty() { return 0.0; }
         let s = &mut self.stimmen[v];
         let trig = e.trig > 0.5;
         let flanke = trig && !s.trig_vor;
