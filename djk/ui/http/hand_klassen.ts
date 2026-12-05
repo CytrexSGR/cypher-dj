@@ -26,7 +26,7 @@ export const RANG: Readonly<Record<Stufe, number>> = { lesen: 0, schreiben: 1, z
 
 export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   // read
-  lage: L, bestand: L, modul_stand: L, spuren: L, studio: L, loops: L, pegel: L, spektrum: L, oszilloskop: L, hoeren: L,
+  lage: L, bestand: L, modul_stand: L, spuren: L, studio: L, loops: L, pegel: L, oszilloskop: L, hoeren: L,
   warte: L, graphen: L, graph_plaetze: L, graph_studio: L, bibliothek: L, anschluss: L, stoebern: L, klaenge: L, bestand_karte: L, sets: L, set_zeige: L,
   proj_liste: L, module_suchen: L, proj_kits: L, proj_lage: L, insert_info: L, proj_routing: L, proj_verlauf: L, proj_versionen: L, proj_kommentare: L,
   proj_warp: L, proj_auto: L, geraete_lage: L, presets_suchen: L, presets_lesen: L, kollektionen: L, verwandt: L,
@@ -44,6 +44,8 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   proj_zusammenfuehren: S, proj_bounce: S, proj_resample: S, proj_aufnahme: S, proj_strom_aufnehmen: S, proj_noten: S,
   proj_auto_zustand: S, take_vorhoeren: S, proj_stems: S, proj_stems_abbrechen: S, presets_speichern: S,
   presets_anwenden: S, modul_blend: S, import_datei: S, preset_vorhoeren: S,
+  // the analyser: the read is a read, the kanal argument sets the analyser source (a mixer control, like regler spektrum/kanal)
+  spektrum: { ...S, aktionen: { lesen: L } },
   // a live recording: a new file, never overwrites
   mix_aufnahme: { ...S, aktionen: { stand: L } },
   // the counter per voice: the read is a read, the four actions (rolle, gelobt, zu_viel, faktor) are writes of the class the stream write has

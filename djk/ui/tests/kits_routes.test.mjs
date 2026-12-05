@@ -152,6 +152,24 @@ test('GET /kits/klaenge lists the sounds of a kit; an unknown or invalid name an
   }
 });
 
+test('wave 31 S3: GET /kits/klaenge answers a composite name with the sounds of its parts; liste stays the folders; a missing part is named', async (t) => {
+  const s = await stapel(t);
+  schreibeKit(path.join(s.kits, 'techno'), { noten: [36, 38] });
+  schreibeKit(path.join(s.kits, 'rec'), { noten: [38, 40] });   // bd:38 is in both parts: the later part wins
+  const r = await s.ruf('GET', '/kits/klaenge?name=techno%2Brec');
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.deepEqual(r.j.teile, ['techno', 'rec']);
+  assert.deepEqual(r.j.klaenge.map((k) => `${k.name}@${k.note}:${k.aus}${k.ueberdeckt ? `/hides ${k.ueberdeckt}` : ''}`),
+    ['bd:36@36:techno', 'bd:38@166:rec/hides techno', 'bd:40@168:rec']);
+  assert.match(r.j.text, /later part \(rec\) wins/);
+  assert.deepEqual((await s.ruf('GET', '/kits')).j.kits.map((k) => k.name).sort(), ['rec', 'techno']);   // no composite among the folders
+  const f = await s.ruf('GET', '/kits/klaenge?name=techno%2Brec-h');
+  assert.deepEqual([f.code, f.j.grund], [404, 'kit_unbekannt']);
+  assert.match(f.j.text, /the part rec-h is not in the kit folder\. A stream started with it plays techno alone/);
+  const g = await s.ruf('GET', '/kits/klaenge?name=a%2Bb%2Bc');
+  assert.deepEqual([g.code, g.j.grund], [400, 'argument_ungueltig']);
+});
+
 test('error body has grund, text and fehler', async (t) => {
   const s = await stapel(t);
   const r = await s.ruf('GET', '/kits/export?name=nix');

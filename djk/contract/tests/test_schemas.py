@@ -75,4 +75,4 @@ def test_zuordnung_ohne_doppelte_schluessel():
     assert doppelt == [], f"{len(doppelt)} doppelte Schluessel: {doppelt}"
     with pytest.raises(ValueError, match="doppelte Schluessel: a"):
         ps.lade_json_ohne_doppelte('{"a": 1, "a": 2, "b": {"c": 1}}')
-    assert len(ps.lade_zuordnung()["ausserhalb"]) == 333
+    assert len(ps.lade_zuordnung()["ausserhalb"]) == 339

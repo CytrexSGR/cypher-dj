@@ -225,6 +225,14 @@ test('U9 pointers: lage and studio name ueberblick in their first sentence, the 
   }
 });
 
+test('wave 31 S3 ueberblick: a drum stream on a composite kit names its parts, a plain kit names none', async (t) => {
+  const bau = await aufbau(t, (m, u, k) => (u === '/strudel?strom=1' ? [200, { autonom: true, ziel: 'kit:techno+rec', kit_teile: ['techno', 'rec'] }] : antwortenVoll(m, u, k)));
+  const e = (await rufe(bau.c, 'ueberblick')).j.stroeme.liste.find((x) => x.strom === 1);
+  assert.deepEqual([e.art, e.name, e.kit_teile], ['kit', 'techno+rec', ['techno', 'rec']]);
+  const schlicht = (await rufe((await aufbau(t, antwortenVoll)).c, 'ueberblick')).j.stroeme.liste.find((x) => x.strom === 1);
+  assert.equal(schlicht.kit_teile, undefined);
+});
+
 test('U10 streams: the kind comes from what the routes prove, not from the stream number', async (t) => {
   // dead Surge generators on 2 and 3 (ziel null, route answers): no kind, no sound name, erzeuger false
   const tot = await aufbau(t, (m, u, k) => (u.startsWith('/strudel?strom=') && [2, 3].includes(Number(u.split('=')[1])) ? [200, { autonom: true, ziel: null }] : antwortenVoll(m, u, k)));

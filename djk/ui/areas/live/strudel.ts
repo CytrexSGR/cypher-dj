@@ -20,7 +20,8 @@ import { Oberflaeche } from '../../server.ts';
 import { autoAusText } from '../../auto_off_text.ts';
 import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
 import { kanalVonStrom } from '../../../contract/streams.ts';
-import { ersetztHinweis, faktenAusAusgabe, inhaltAusAusgabe, stromHinweise, tonhoeheHinweise, type StromZustand } from './strudel_hints.ts';
+import { ersetztHinweis, faktenAusAusgabe, inhaltAusAusgabe, stromHinweise, tonhoeheHinweise, umschreibHinweis, type StromZustand } from './strudel_hints.ts';
+import { tiefReglerHinweis } from './tief_controls.ts';
 import { schreibHinweise } from './schritte_hints.ts';
 import { strudelPruefen } from './strudel_pruefen.ts';
 
@@ -108,8 +109,16 @@ export async function strudelEins(this: Oberflaeche, d: Record<string, unknown>,
   // W26 W3: ONE hint when another stream is overdue: the last in rank; of waves 25 to 28 never more than three hints; a write of silence gets none
   // W28 G2: several pitches on a graph that plays one pitch
   const g2 = tonhoeheHinweise(strom, faktenAusAusgabe(r.aus), stromZustand.call(this, strom));
-  const dieseWellen = [...w25, ...w26, ...g2, ...s1].slice(0, 3);
-  const gewissen = d.text.trim() === 'silence' || dieseWellen.length >= 3 ? null : this.gewissen.hinweis(strom, this.gewissenRolle);
+  // W31 G3: the third rewrite of this stream by the agent within 8 bars (asked only when there is room, so a hint that is given is never cut off)
+  const frueher = [...w25, ...w26, ...g2, ...s1];
+  const g3 = entscheidung && frueher.length < 3 && d.text.trim() !== 'silence' ? this.gewissen.umschreibung(strom, von) : null;
+  const g3Text = g3 ? [umschreibHinweis(strom, g3)] : [];
+  // W31 G5: the graph of this stream brings a sub of its own while another stream holds the bass (asked only when there is room)
+  const g5 = entscheidung && von === 'cypher' && frueher.length + g3Text.length < 3 && d.text.trim() !== 'silence' ? await tiefReglerHinweis.call(this, strom).catch(() => null) : null;
+  const dieseWellen = [...frueher, ...g3Text, ...(g5 ? [g5] : [])].slice(0, 3);
+  // W31 G2: a voice that is far overdue gets its own line instead of the plain hint, at most once per 16 bars (the agent's write only; a human's answer is not read by it)
+  const gewissen = d.text.trim() === 'silence' || dieseWellen.length >= 3 ? null
+    : (von === 'cypher' ? this.gewissen.ruf(this.gewissenRolle, strom)?.zeile : undefined) ?? this.gewissen.hinweis(strom, this.gewissenRolle);
   const hinweise = [...warnungen, ...dieseWellen, ...(gewissen ? [gewissen] : [])];
   this.json(a, 200, { ok: true, strom_spur: spur.id, ...(spur.neu ? { strom_spur_neu: true } : {}), hinweise });
 }

@@ -1,6 +1,8 @@
 // The kit routes of the page server (browser plan 5).
 //   GET  /kits                              { kits: [{ name, pads, quelle }] }                       open
 //   GET  /kits/klaenge?name=[&quelle=projekt] { name, klaenge: [{ note, name, tasten? }], namen: [{ name, varianten, sekunden: [..] }] } the sounds of a kit; 404 kit_unbekannt   open
+//        name=<base>+<extra> (the kit a stream plays, `kit:techno+rec`): { name, teile, klaenge: [{ note, name, aus, ueberdeckt? }], namen: [{ name, varianten, sekunden, aus, ring? }], text } the sounds of both parts as the
+//        stream resolves them (the later part wins on a name both hold; its notes count from 128); a missing part is a 404 kit_unbekannt that names it, a malformed name a 400
 //   GET  /kits/export?name=[&quelle=projekt] the kit as a zip download                              owner, loopback Host
 //   POST /kits/import?name=                  raw zip body (x-djk-roh: 1) -> { ok, name, umbenannt? }  owner
 //   POST /kits/umbenennen {name, neu, quelle?} · /kits/kopie {name, neu?, quelle?} · /kits/loeschen {name, trotzdem?, quelle?} -> { ok, name }   page
@@ -32,6 +34,7 @@ import { stelleKlangEin } from '../../project/kit_sound.ts';
 import { stimmeKit } from '../../project/kit_voices.ts';
 import { legeKitAusDateien, legeKitAusOrdner, type AusOrdnerOpt } from '../../sampler/kit_ordner.ts';
 import { kitKlaenge, klangNamenVon } from '../proj/kits.ts';
+import { teileVon, verbundZeige } from '../proj/kit_verbund.ts';
 import { kitsOrdnerVorgabe } from '../../paths.ts';
 import { kitSchreibGrund } from '../../sampler/bk_schutz.ts';
 
@@ -227,6 +230,12 @@ export function kitsBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt: Ki
     try {
       const name = url.searchParams.get('name') ?? '';
       const projekt = url.searchParams.get('quelle') === 'projekt';
+      // wave 31 S3: a stream's kit can be a composite <base>+<extra> that no folder holds: the sounds of its parts as the stream resolves them (global kits only, as the stream reads them)
+      if (teileVon(name) !== null) {
+        const v = verbundZeige(name, kitsOrdnerVon(kitOpt()));
+        if ('code' in v) throw new KitFehler(v.code, v.grund, v.text);
+        return json(a, 200, v);
+      }
       const po = projektOrdner();
       const ordner = projekt ? (po !== null && KIT_NAME.test(name) ? path.join(po, 'kits', name) : null) : path.join(kitsOrdnerVorgabe(), name);
       const k = projekt ? (ordner === null ? null : klaengeAus(ordner)) : kitKlaenge(name);

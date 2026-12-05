@@ -228,3 +228,7 @@ bogen_gewissen.test.mjs
 jam_schritte_route.test.mjs
 jam_befunde_route.test.mjs
 strudel_group_hints_route.test.mjs
+gewissen_ruf_route.test.mjs
+gewissen_umschreiben_route.test.mjs
+filter_ritt_route.test.mjs
+tief_controls_route.test.mjs

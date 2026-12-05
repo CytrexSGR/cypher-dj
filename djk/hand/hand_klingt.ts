@@ -2,6 +2,7 @@
 // loudest-channel hint after a fader raise (N2). All of it is built from routes the page server already has (/pegel, /lage, /graphen, /proj/aktuell).
 import { type Json, http, isObj, proTaktVon } from './hand_core.ts';
 import { masterStillZu, ringZusatz } from './hand_signal.ts';
+import { streifenZuHinweis } from './hand_ueberblick.ts';
 
 export const STILL_DB = -90;   // a channel at or below this reads as silence (the line pegel nur_hoerbar draws)
 
@@ -126,6 +127,28 @@ async function stilleGrund(strom: number, code: string, lage: Json, spur: number
   return { grund: `no level on stream ${strom} in the ${sek} s after the switch bar, although the fader is open and a sound source reports in; a note that starts later than that is not seen`, pruefen: `the pattern (does a note fall in the first ${sek} s?), then the fader, the instrument and AUTO` };
 }
 
+// W31 G6 follow-up: the master is silent and the strip of the place that holds the stream is closed: the level read on the stream is not heard. One plain
+// sentence with the wording of `ueberblick` (streifenZuHinweis). The place is found from the stream's track: its group, up the nesting, to a place that holds it.
+const STREIFEN = ['deck/1', 'deck/2', 'pad/1', 'pad/2'], BUCHSTABE = ['A', 'B', 'C', 'D'];
+export function streifenZuSatz(strom: number, pegel: Json, lage: Json, projekt: Json | null): string | null {
+  const master = isObj(pegel.master) && zahl(pegel.master.max_db) ? pegel.master.max_db : null;
+  if (master === null || master > STILL_DB || projekt === null || !Array.isArray(projekt.plaetze) || !isObj(lage.regler)) return null;
+  const spur = Array.isArray(projekt.spuren) ? projekt.spuren.find((x) => isObj(x) && x.art === 'strom' && x.strom === strom) : undefined;
+  const gruppen = Array.isArray(projekt.gruppen) ? projekt.gruppen.filter(isObj) : [];
+  let id: unknown = isObj(spur) && isObj(spur.ausgang) && spur.ausgang.art === 'gruppe' ? spur.ausgang.id : undefined;
+  for (let n = 0; n < 8 && typeof id === 'string'; n++) {
+    const i = projekt.plaetze.findIndex((x) => isObj(x) && x.gruppe === id);
+    if (i >= 0 && i < 4) {
+      const db = lage.regler[`${STREIFEN[i]}/fader`];
+      const typ = String((projekt.plaetze[i] as Json).typ);
+      return zahl(db) && db <= FADER_ZU_DB ? `the master is silent, so this level is not heard: ${streifenZuHinweis(BUCHSTABE[i], STREIFEN[i], typ, db)}` : null;
+    }
+    const g = gruppen.find((x) => x.id === id);
+    id = g !== undefined && isObj(g.ausgang) ? g.ausgang.id : undefined;
+  }
+  return null;
+}
+
 // What the hand measured on stream `strom` after the write of `code`: {klingt, hinweis?}. Never throws.
 export async function messeKlingt(strom: number, code: string): Promise<{ klingt: Json; hinweis?: string; mehr?: string[] }> {
   const ungeprueft = (grund: string) => ({ klingt: { strom, ungeprueft: true, grund } });
@@ -151,9 +174,10 @@ export async function messeKlingt(strom: number, code: string): Promise<{ klingt
     const fader = isObj(lage.regler) ? lage.regler[`erz/${strom}/fader`] : undefined;
     const zu = zahl(fader) && fader <= FADER_ZU_DB;
     // W28 S2 and S3: what the level ring adds (the low end against the kick behind a closed fader with a sounding generator; the reason for a stream without a slot)
+    const streifenSatz = streifenZuSatz(strom, pegel, lage, proj !== null && isObj(proj.projekt) ? proj.projekt : null);
     const mitRing = async (klingt: Json, hinweis: string | undefined, tiefNoetig: boolean) => {
       const z = await ringZusatz(strom, tiefNoetig, uhr.naechster_takt);
-      return { klingt: { ...klingt, ...(z.ring !== undefined ? { ring: z.ring } : {}), ...(z.tief !== undefined ? { tief: z.tief } : {}) },
+      return { klingt: { ...klingt, ...(streifenSatz !== null ? { streifen_zu: streifenSatz } : {}), ...(z.ring !== undefined ? { ring: z.ring } : {}), ...(z.tief !== undefined ? { tief: z.tief } : {}) },
         ...(hinweis !== undefined ? { hinweis } : {}), ...(z.satz !== undefined ? { mehr: [z.satz] } : {}) };
     };
     if (nach !== null && nach > STILL_DB && !zu) return mitRing({ strom, pegel_db: rund(nach) }, undefined, false);

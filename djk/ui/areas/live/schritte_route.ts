@@ -65,7 +65,8 @@ function stromArt(this: Oberflaeche, strom: number): Omit<StromEingabe, 'takte' 
   const fader = this.stand.regler[`erz/${strom}/fader`];
   return { strom, art, name: graph || SURGE_NAME[strom] || `strom ${strom}`, kick: graph !== '' && /kick/i.test(graph),
     ...(typeof fader === 'number' ? { fader_db: fader } : {}), ...(stand.autonom === false ? { auto_aus: true } : {}),
-    ...(art === 'instrument' && istBkStrom(strom) && (graph === '' || effekt !== '') ? { ohne_klang: true } : {}), stand };
+    ...(art === 'instrument' && istBkStrom(strom) && (graph === '' || effekt !== '') ? { ohne_klang: true } : {}),
+    ...(typeof stand.zeit === 'number' ? { geschrieben: stand.zeit } : {}), ...(typeof stand.von === 'string' ? { von: stand.von } : {}), stand };
 }
 
 /** Whether the stream is played as a kit (s(...) sounds of a kit) and not as an instrument (notes): the kind the check of deaf fields needs. */

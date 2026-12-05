@@ -14,7 +14,12 @@ export const SCHWELLEN = { oben_je_takt: 28, oben_je_schritt: 4 } as const;
 
 export type TiefEintrag = { schritt: number; wer: string[]; gehalten?: string[]; takte?: number[] };
 export type LochEintrag = { strom: number; name: string; schritte: number };
-export type ObenDicht = { einsaetze_je_takt: number; stimmen: string[]; dichte_schritte?: number[] };
+/**
+ * einsaetze_je_takt, stimmen, dichte_schritte: the densest bar of the window (wave 26). Wave 31 S2 adds, only when they say something: for a window of several bars
+ * `dichtester_takt` (its bar number) and, when some bar is over the limit, `takte_ueber` (the bars over it) and `andere_takte` (the least and the most hits of the
+ * bars that are not over it); `zuerst_duennen` names the layer to thin first (the one written last) when the server knows it.
+ */
+export type ObenDicht = { einsaetze_je_takt: number; stimmen: string[]; dichte_schritte?: number[]; dichtester_takt?: number; takte_ueber?: number[]; andere_takte?: { von: number; bis: number }; zuerst_duennen?: string };
 export type Befunde = { tief_auf_tief: TiefEintrag[]; ohne_loch: LochEintrag[]; oben_dicht?: ObenDicht };
 
 // what the hints need and the public entries do not carry (kept beside them, not in them: the answer stays what the contract says)
@@ -22,7 +27,7 @@ type Intern = {
   beats: number;
   tief: { eintrag: TiefEintrag; stroeme: number[]; stimmen: Stimme[] }[];
   loch: { eintrag: LochEintrag; kit: boolean; bez: string }[];
-  oben?: { schritt: number[]; erste: string[]; dichtest: string; kit: boolean; max: number };
+  oben?: { schritt: number[]; erste: string[]; dichtest: string; kit: boolean; max: number; takte: number; jeTakt: number[]; takt0: number; ueber: number[]; zuerst?: { name: string; kit: boolean; trommeln: boolean } };
 };
 const intern = new WeakMap<Befunde, Intern>();
 
@@ -42,6 +47,23 @@ function etikett(v: Stimme, schritt: number, takt: number, wer: (v: Stimme) => s
 }
 // two low voices clash when they belong to different streams, or when a kick and a pitched low note share a stream; two low kit sounds of one stream do not
 const stoesst = (a: Stimme, b: Stimme): boolean => a.strom !== b.strom || (a.rolle === 'kick' && b.ton !== null && b.art === 'instrument') || (b.rolle === 'kick' && a.ton !== null && a.art === 'instrument');
+
+/**
+ * The layer to thin first (wave 31 S2): of the streams that carry the dense bar, the one that was written last. The write that asks (`nur`) is the last write; failing it a
+ * candidate (a pattern about to be written); failing that the newest write of the agent among them (a write of the human is nothing to thin, nor is a held stream).
+ * null: nobody can be named (nothing is known about the writes). `trommeln`: another layer named is a kit, the drums that already play.
+ */
+function zuerstDuennen(karte: Karte, stimmen: Stimme[], nur: { strom: number } | undefined, wer: (v: Stimme) => string, nenne: (nr: number) => string): { label: string; dichtest: string; kit: boolean; trommeln: boolean } | null {
+  const stroemeNr = [...new Set(stimmen.map((v) => v.strom))];
+  const info = (nr: number) => karte.stroeme.find((x) => x.strom === nr);
+  const neuester = (nrs: number[]): number | undefined => nrs.filter((nr) => info(nr)?.geschrieben !== undefined).sort((a, b) => info(b)!.geschrieben! - info(a)!.geschrieben!)[0];
+  const kandidaten = stroemeNr.filter((nr) => info(nr)?.kandidat === true);
+  const vomAgent = stroemeNr.filter((nr) => info(nr)?.von === 'cypher' && info(nr)?.auto_aus !== true);
+  const nr = nur !== undefined && stroemeNr.includes(nur.strom) ? nur.strom : kandidaten.length > 0 ? (neuester(kandidaten) ?? kandidaten[0]) : neuester(vomAgent);
+  if (nr === undefined) return null;
+  const v = stimmen.find((x) => x.strom === nr)!;   // the densest voice of that stream (stimmen are sorted by hits)
+  return { label: v.art === 'kit' ? nenne(nr) : wer(v), dichtest: v.name, kit: v.art === 'kit', trommeln: stimmen.some((x) => x.strom !== nr && x.art === 'kit') };
+}
 
 /**
  * The findings of a map. `nur.strom` keeps the findings that stream takes part in (the write of a pattern names only its own).
@@ -82,11 +104,8 @@ export function befundeVon(karte: Karte, nur?: { strom: number }): Befunde {
 
   // (c) dense above the low end: the densest bar decides the count, any bar can hold a step of four
   const oben = hoerbar.filter((v) => !v.tief);
-  let dichtest = -1, dichtesterTakt = 0;
-  for (let k = 0; k < karte.takte; k++) {
-    const n = oben.reduce((a, v) => a + v.takte[k].schritte.length + v.takte[k].abseits.length, 0);
-    if (n > dichtest) { dichtest = n; dichtesterTakt = k; }
-  }
+  const jeTakt = Array.from({ length: karte.takte }, (_, k) => oben.reduce((a, v) => a + v.takte[k].schritte.length + v.takte[k].abseits.length, 0));
+  const dichtest = Math.max(-1, ...jeTakt), dichtesterTakt = Math.max(0, jeTakt.indexOf(dichtest));
   const schritte4 = new Set<number>(); let max = 0; const erste: string[] = [];
   for (let k = 0; k < karte.takte; k++) {
     for (let s = 1; s <= karte.schritte; s++) {
@@ -99,8 +118,16 @@ export function befundeVon(karte: Karte, nur?: { strom: number }): Befunde {
   if ((zu || schritte4.size > 0) && (nur === undefined || oben.some((v) => v.strom === nur.strom))) {
     const anzahl = (v: Stimme): number => v.takte[dichtesterTakt].schritte.length + v.takte[dichtesterTakt].abseits.length;
     const stimmen = oben.filter((v) => anzahl(v) > 0).sort((a, b) => anzahl(b) - anzahl(a));   // stable: equal counts keep the order of the map
-    obenDicht = { einsaetze_je_takt: dichtest, stimmen: stimmen.map((v) => `${wer(v)} ${anzahl(v)}`), ...(schritte4.size > 0 ? { dichte_schritte: [...schritte4].sort((a, b) => a - b) } : {}) };
-    obenIntern = { schritt: [...schritte4].sort((a, b) => a - b), erste, dichtest: stimmen[0]?.name ?? 'x', kit: stimmen[0]?.art === 'kit', max };
+    // wave 31 S2: the bars over the limit and what the others carry (a window of one bar has nothing to compare)
+    const ueber = jeTakt.flatMap((n, k) => (n > SCHWELLEN.oben_je_takt ? [k] : []));
+    const andere = jeTakt.filter((n) => n <= SCHWELLEN.oben_je_takt);
+    const mehrere = karte.takte > 1;
+    const zuerst = zuerstDuennen(karte, stimmen, nur, wer, nenne);
+    obenDicht = { einsaetze_je_takt: dichtest, stimmen: stimmen.map((v) => `${wer(v)} ${anzahl(v)}`), ...(schritte4.size > 0 ? { dichte_schritte: [...schritte4].sort((a, b) => a - b) } : {}),
+      ...(mehrere ? { dichtester_takt: karte.takt + dichtesterTakt } : {}), ...(mehrere && ueber.length > 0 ? { takte_ueber: ueber.map((k) => karte.takt + k) } : {}),
+      ...(mehrere && ueber.length > 0 && andere.length > 0 ? { andere_takte: { von: Math.min(...andere), bis: Math.max(...andere) } } : {}), ...(zuerst ? { zuerst_duennen: zuerst.label } : {}) };
+    obenIntern = { schritt: [...schritte4].sort((a, b) => a - b), erste, dichtest: stimmen[0]?.name ?? 'x', kit: stimmen[0]?.art === 'kit', max, takte: karte.takte, jeTakt, takt0: karte.takt, ueber,
+      ...(zuerst ? { zuerst: { name: zuerst.dichtest, kit: zuerst.kit, trommeln: zuerst.trommeln } } : {}) };
   }
   const b: Befunde = { tief_auf_tief: tief.map((t) => t.eintrag), ohne_loch: loch.map((l) => l.eintrag), ...(obenDicht ? { oben_dicht: obenDicht } : {}) };
   intern.set(b, { beats, tief, loch, ...(obenIntern ? { oben: obenIntern } : {}) });
@@ -126,11 +153,29 @@ export function befundHinweise(b: Befunde, max: number): string[] {
       + `(a bass on the kick is deliberate in some styles, then leave it).${held ? ` ${held}` : ''}`);
   }
   if (b.oben_dicht && i.oben) {
-    const o = b.oben_dicht;
+    const o = b.oben_dicht, ob = i.oben;
     const teile: string[] = [];
-    if (o.einsaetze_je_takt > SCHWELLEN.oben_je_takt) teile.push(`${o.einsaetze_je_takt} hits per bar above the low end (limit ${SCHWELLEN.oben_je_takt}): ${o.stimmen.map(strom).join(', ')}.`);
-    if (i.oben.schritt.length > 0) teile.push(`${i.oben.max} voices strike ${liste(i.oben.schritt)} together: ${i.oben.erste.join(', ')}.`);
-    aus.push(`${teile.join(' ')} Thin it: one hole per beat in the densest layer (${loechrig(i.oben.dichtest, i.oben.kit, i.beats)}), then the thinnest layer down; do not filter.`);
+    const voices = o.stimmen.map(strom).join(', ');
+    const ueber = ob.ueber.length;
+    if (o.einsaetze_je_takt > SCHWELLEN.oben_je_takt) {
+      const nr = (k: number): number => ob.takt0 + k;
+      const rest = ob.jeTakt.filter((n) => n <= SCHWELLEN.oben_je_takt);
+      const spanne = (xs: number[]): string => (Math.min(...xs) === Math.max(...xs) ? `${xs[0]}` : `${Math.min(...xs)} to ${Math.max(...xs)}`);
+      if (ob.takte === 1 || (ueber === ob.takte && new Set(ob.jeTakt).size === 1)) teile.push(`${o.einsaetze_je_takt} hits per bar above the low end (limit ${SCHWELLEN.oben_je_takt}): ${voices}.`);
+      else if (ueber === ob.takte) teile.push(`Every bar of the ${ob.takte} is over the limit of ${SCHWELLEN.oben_je_takt} (${spanne(ob.jeTakt)} hits above the low end): ${voices}.`);
+      else if (ueber === 1) {
+        const k = ob.ueber[0];
+        teile.push(`Bar ${nr(k)} (${k + 1} of ${ob.takte}) has ${ob.jeTakt[k]} hits above the low end against ${SCHWELLEN.oben_je_takt}, the other bars ${spanne(rest)}: ${voices}. A fill bar may be dense on purpose; leave it if it is one.`);
+      } else {
+        const bars = ob.ueber.map(nr).map(String);
+        teile.push(`Bars ${bars.slice(0, -1).join(', ')} and ${bars[bars.length - 1]} of ${ob.takte} have ${spanne(ob.ueber.map((k) => ob.jeTakt[k]))} hits above the low end against ${SCHWELLEN.oben_je_takt}, the other bars ${spanne(rest)}: ${voices}.`);
+      }
+    }
+    if (ob.schritt.length > 0) teile.push(`${ob.max} voices strike ${liste(ob.schritt)} together: ${ob.erste.join(', ')}.`);
+    const duenn = ob.zuerst
+      ? `Thin ${strom(o.zuerst_duennen ?? '')} first, the layer written last (one hole per beat, ${loechrig(ob.zuerst.name, ob.zuerst.kit, i.beats)}); ${ob.zuerst.trommeln ? 'leave the drums that already play; ' : ''}do not filter.`
+      : `Thin it: one hole per beat in the densest layer (${loechrig(ob.dichtest, ob.kit, i.beats)}), then the thinnest layer down; do not filter.`;
+    aus.push(`${teile.join(' ')} ${duenn}`);
   }
   for (const l of i.loch) {
     const bez = strom(l.bez);

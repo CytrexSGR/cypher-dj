@@ -335,5 +335,5 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
     return standardRolle({ strom: st, ziel: typeof ziel === 'string' ? ziel : null, graph: this.stand.graphen_geladen[STROM_KANAL[st as keyof typeof STROM_KANAL]] ?? null });
   };
   this.gewissenRolle = rolleVon;
-  this.router.melde(gewissenBereich(this.bereichKontext(), { buch: this.gewissen, vorschlag: rolleVon, sehen: () => this.gewissenSehen(null) }));
+  this.router.melde(gewissenBereich(this.bereichKontext(), { buch: this.gewissen, vorschlag: rolleVon, sehen: () => this.gewissenSehen(null), gestoppt: () => this.kiGestoppt }));
 }

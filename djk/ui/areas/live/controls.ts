@@ -25,6 +25,7 @@ import { ueberProjekt, ueberProjektText, OFFENE_DECKS } from '../../server_kopf.
 import { Oberflaeche } from '../../server.ts';
 import { autoAusText } from '../../auto_off_text.ts';
 import { reglerBewegtHinweise } from './path_hints.ts';
+import { filterRittHinweis, knopfVonPfad } from './filter_ritt.ts';
 import { faderStromVon, hoechsterFaderHinweise, spielendeStroeme } from './hoechster_fader.ts';
 
 /** The refusal text of a closed strip without a hearing check: the rule stays, the text says what Cypher can do instead. */
@@ -245,7 +246,11 @@ export async function regler(this: Oberflaeche, d: Record<string, unknown>, a: h
   const hinweise = this.quelle() === 'cypher' ? reglerBewegtHinweise.call(this, pfad) : [];
   const stromFader = this.quelle() === 'cypher' && takte > 0 ? faderStromVon.call(this, pfad) : null;   // W28 B3: a ramp that makes a stream the highest fader
   if (stromFader !== null) hinweise.push(...hoechsterFaderHinweise.call(this, new Map([[stromFader, kernWert]]), spielendeStroeme.call(this)));   // W28 B2: a running arc or track that moves this path; read before the wait for the core
+  const knopf = this.quelle() === 'cypher' && takte > 0 ? knopfVonPfad.call(this, pfad) : null;   // W31 G4: a ride on a filter knob of a sub stream; the step map child runs while the core answers
+  const rittHinweis = knopf ? filterRittHinweis.call(this, knopf.strom, knopf.name, 'knopf').catch(() => null) : null;
   const quittung = await this.warteQuittung(felder.id, verschobenAuf !== undefined ? undefined : felder.ab_beat);   // verschoben: nur das kurze Fenster (Sofort-Ablehnungen des Kerns), nicht bis zum Startbeat
+  const ritt = rittHinweis ? await rittHinweis : null;
+  if (ritt) hinweise.push(ritt);
   const trimPlatz = /\/trim$/.test(pfad) ? containerVonPfad(pfad) : null;
   if (trimPlatz !== null) this.trimMerken(trimPlatz, werkzeug, kernWert, takte, quittung);   // W26 E6b: only weiter's own trim write is remembered
   this.json(a, 200, { ok: true, felder, ...(von !== undefined ? { von } : {}), ...(verschobenAuf !== undefined ? { verschoben_auf: verschobenAuf } : {}), quittung,

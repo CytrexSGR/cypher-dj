@@ -46,5 +46,6 @@ export function knoepfeForm(r: Antwort, panel: Antwort | undefined): Antwort {
   // what the graph brings with it (server side, from the graph file): built-in delays, reverbs and free modulators, a slow default attack, one pitch only; present only when there is something
   const mit: [string, unknown][] = (['eingebaut', 'leise_vorgaben'] as const).filter((f) => Array.isArray((panel.j as Zeile)[f])).map((f) => [f, (panel.j as Zeile)[f]]);
   if (istZeile((panel.j as Zeile).tonhoehe)) mit.push(['tonhoehe', (panel.j as Zeile).tonhoehe]);   // wave 28 G2: the graph plays one pitch until a knob is opened
+  if (Array.isArray((panel.j as Zeile).tief_regler)) mit.push(['tief_regler', (panel.j as Zeile).tief_regler]);   // wave 31 G5: knobs that add a sub of their own
   return { code: 200, j: { ...r.j, graphen: [{ ...g, knoepfe, ...Object.fromEntries(mit) }] } as Json };
 }

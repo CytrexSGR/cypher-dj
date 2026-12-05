@@ -102,8 +102,9 @@ in the studio. When a call surprises you, write it into `own-notes.md` (an updat
   shows which: `deck/1`, `deck/2`, `pad/1`, `pad/2` are the places A to D). With that fader closed the streams measure at
   `spur/<k>` and `grp/<k>` but `pm` and `master` stay at -200, `master/pegel` changes nothing, `mischung` answers
   `nichts_gehoert` ("the engine stands or the master is silent") and `spektrum` reads `{"leer": true}`. All -200 at
-  `master` and `pm` while a `grp/<k>` still has level is therefore a closed container strip, not a dead studio. Raise the
-  container fader as a ramp. Container strip faders end at 0 dB (`ausserhalb_bereich` above).
+  `master` and `pm` while a `grp/<k>` still has level is therefore a closed container strip, not a dead studio. `ueberblick`
+  names the closed strip per place with the call that opens it as a ramp (`regler pad/1/fader -8 4`), and the `klingt` of a
+  stream write says so too. Raise the container fader as a ramp. Container strip faders end at 0 dB (`ausserhalb_bereich` above).
 - **When it is not clear which strip holds the Strudel module, try the four container faders.** The ones that accept open
   silently; a place that holds a track, a machine or a project without places refuses with `kein_hoerschein`, and that
   refusal is the tell that this strip is NOT a bare module (in one set `deck/2`, `pad/1` and `pad/2` opened, `deck/1`
@@ -194,6 +195,11 @@ in the studio. When a call surprises you, write it into `own-notes.md` (an updat
   until its "Key follow" knob is opened (`percussion-conga`: `vorgabe` 0), so a two-note figure needs `regler
   erz/<n>/bk/<nr> 1` first (`nr` from `regler_namen`); otherwise every hit of the figure is the same tone and the layer
   reads as monotonous.
+- **A pad graph can carry its own sub under a written bass.** `graphen {name}` lists such knobs as `tief_regler`
+  (`juno-pad-hall`: `Sub`, nr 7, default 0.25). A pad written while another stream holds the bass answers one hint with the
+  call that closes the knob (`regler erz/<n>/bk/7 0`); make that call before the pad's channel goes to main, so the kick and
+  the bass keep the low end. The tool finds a sub only by a knob whose name holds the word sub: read the knobs of a pad you
+  do not know.
 - **A drum or percussion graph on a free stream is a drum voice the human's DRUMS stream does not own.** Load it with
   `graph {kanal: "erz/7", name}` (for example `metall-hihat`) and trigger it with `note(...)`: such a graph takes its MIDI
   note, which the project's own clip shows (`proj_lage` listed `ton: 42` for the `metall-hihat` track). When the human
@@ -262,6 +268,18 @@ in the studio. When a call surprises you, write it into `own-notes.md` (an updat
   (the free instrument voices `erz/5..7` and your own patterns), or let the human move the held channel. The AUTO switch is
   human-only: `lage.studio.stroeme[].autonom` shows whose a stream is (`false` with `von: <name>` means held); ask the human
   to flip it on the page, and afterwards the stream reads `autonom: true, von: cypher` and the fader is yours too.
+- **An `oben_dicht` hint names the bar that is over the limit.** Every number of a finding is the number the map shows: a
+  chord struck once is one hit on one step. On a window of several bars (`schritte {takte: 4}`) the finding names the bar
+  over the limit (`takte_ueber`, `dichtester_takt`) and what the other bars carry (`andere_takte`). One bar over is usually
+  the fill bar, where the drum fill, the melody figure and a percussion layer land together (one liquid set: 36 hits against
+  28, ordinary bars about 24): it may be dense on purpose, leave it. Every bar over: thin. `zuerst_duennen` names the layer
+  written last; thin that one (a 16th shaker to one hole per beat, a chord comp from four hits to three) and leave the drums
+  that already play and that the human hears as the groove. A one-bar write check cannot tell a fill bar from a dense
+  groove, so ask for the window of four bars before you decide. If a finding and the map ever disagree, say so to the human
+  and do not rewrite a part they are hearing to chase the number.
+- **Prepare one variation and write it once.** Try a change with `pruefen: true` until it is right, then write it. The
+  third write to the same stream within eight bars answers a hint ("3 writes in N bars"): stop rewriting that part and let
+  it run; the human hears every version.
 - **A name is lowercase only** (`^[a-z0-9_-]{1,32}$`) for `szene`, `aufbau`, `spur`, `bogen` and `rec`: `melodie-AB` is refused
   at the argument, use `melodie-ab`.
 
@@ -300,6 +318,12 @@ in the studio. When a call surprises you, write it into `own-notes.md` (an updat
   the line back to `G1:minor` dropped the sub band from +11.5 to +2 dB over the dub target (`mischung {ziel: "dub"}`, one
   session). Check `baender.sub` after a transposition, or cut `erz/2/eq/tief`. When the harmony moves under a bass, a
   pedal point avoids the transposition altogether (`djk-craft`, `references/bass.md`).
+- **A filter ride on a sub is felt, not heard.** Opening a Surge bass's `a_filter1_cutoff` from -17.4 to 0 over about 40
+  bars (60 s) neither lifted nor thinned the sub: its track median moved from -22 to -18.6 dB and the master peak stayed
+  at -9.2 dBFS. The ride does set the stream's `gewissen` age back (a sound ride counts for the `bass` role), but it gives
+  the ear no change it can name, and the answer of such a ride says so once per stream. When a bass is due, change its
+  figure, or put the audible ride (cutoff, tone, resonance) on a part with harmonics (a pad, a chord part) and leave the
+  sub's filter where the patch has it. The hint knows a filter by the name of the control only.
 
 ## Stopping
 
@@ -349,3 +373,8 @@ places, the stream places, the returns and the project tracks), `bestand_karte`,
 
 - `bd`, `cp`, `hh`, `oh`, `rim` exist in the live drum kit and in the production kit `techno`; `s(...)` sounds only on a
   drum stream or a kit track.
+- **A drum stream can play a composite kit.** A stream's `ziel` can be `kit:techno+rec`: the base kit and the recordings
+  kit. `ueberblick` names its parts in `kit_teile`, and `kits {aktion: "zeige", name: "techno+rec"}` lists the sounds of both
+  parts with the part each comes from. The later part wins on a sound name both hold, and the notes of the second part
+  count from 128. A part that is missing from the kit folder is named in `kit_unbekannt`; the stream then plays the base
+  kit alone, so the standard names (`bd sd hh oh cp cr`) still sound. `kits {aktion: "liste"}` lists only the folders.

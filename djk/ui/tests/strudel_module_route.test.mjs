@@ -117,6 +117,11 @@ test('GET /strudel answers ziel from the heartbeat of the stream folder, null wi
   fs.writeFileSync(`${muster}/lebt.json`, JSON.stringify({ zeit: Date.now(), strom: 1, ziel: 'kit:battery' }));
   j = await (await hol(`${url}/strudel?strom=1`)).json();
   assert.equal(j.ziel, 'kit:battery');
+  assert.equal(j.kit_teile, undefined, 'a plain kit names no parts');
+  fs.writeFileSync(`${muster}/lebt.json`, JSON.stringify({ zeit: Date.now(), strom: 1, ziel: 'kit:techno+rec' }));
+  j = await (await hol(`${url}/strudel?strom=1`)).json();
+  assert.deepEqual([j.ziel, j.kit_teile], ['kit:techno+rec', ['techno', 'rec']], 'wave 31 S3: a composite kit names its parts');
+  fs.writeFileSync(`${muster}/lebt.json`, JSON.stringify({ zeit: Date.now(), strom: 1, ziel: 'kit:battery' }));
   assert.ok('text' in j && 'von' in j && 'status' in j && 'autonom' in j);
   assert.equal((await (await hol(`${url}/strudel?strom=2`)).json()).ziel, null, 'another stream folder has no heartbeat');
   // a stream process that died must not keep naming its kit: the same 6 s rule as the "no generator" hint

@@ -21,6 +21,9 @@ export type StromEingabe = {
   ohne_klang?: boolean;
   /** a jam track that rests or is muted: its notes are in the map but it takes part in no finding */
   ruht?: boolean;
+  /** when the pattern of the stream was last written (ms since the epoch) and by whom ('cypher' or 'andreas'); only the findings read them (wave 31 S2) */
+  geschrieben?: number;
+  von?: string;
   takte: Takt[];
 };
 export type Json = Record<string, unknown>;
@@ -47,7 +50,7 @@ export type Stimme = {
   /** kick: a kit bd or a kick graph; tief: any other low sound */
   rolle: Rolle;
 };
-export type StromInfo = { strom: number; kandidat: boolean; fader_db?: number; auto_aus?: boolean; ohne_klang?: boolean; ruht?: boolean; art: 'kit' | 'instrument'; name: string; einsaetze: number[] };
+export type StromInfo = { strom: number; kandidat: boolean; fader_db?: number; auto_aus?: boolean; ohne_klang?: boolean; ruht?: boolean; art: 'kit' | 'instrument'; name: string; einsaetze: number[]; geschrieben?: number; von?: string };
 /** `jam`: the map of the tracks of a jam module (areas/proj/jam_schritte.ts): `strom` is the track number and StromInfo.name the track's name as the module names it */
 export type Karte = { takt: number; takte: number; schritte: number; proTakt: number; stimmen: Stimme[]; stroeme: StromInfo[]; jam?: true };
 
@@ -88,9 +91,7 @@ export function baueKarte(o: { takt: number; takte: number; proTakt: number; str
   const stroeme: StromInfo[] = [];
   for (const st of o.stroeme) {
     const nachName = new Map<string, Stimme>();
-    const einsaetze: number[] = [];
     st.takte.forEach((t, k) => {
-      einsaetze.push(t.ereignisse.length);
       for (const e of t.ereignisse) {
         const name = st.art === 'kit' ? (e.s ?? 'kit') : st.name;
         let v = nachName.get(name);
@@ -104,7 +105,8 @@ export function baueKarte(o: { takt: number; takte: number; proTakt: number; str
         const idx = Math.round(s);
         const auf = Math.abs(s - idx) < 1e-3 && idx >= 0 && idx < n;
         const dieser = tiefDiese(e.s, e.ton, st.art, st.kick === true);
-        if (auf) { if (!bar.schritte.includes(idx + 1)) bar.schritte.push(idx + 1); } else bar.abseits.push(`${Math.floor(s) + 1}+${bruch(s - Math.floor(s))}`);
+        // a chord is one hit: the notes struck together are one entry, on the grid and off it (wave 31 S1)
+        if (auf) { if (!bar.schritte.includes(idx + 1)) bar.schritte.push(idx + 1); } else { const stelle = `${Math.floor(s) + 1}+${bruch(s - Math.floor(s))}`; if (!bar.abseits.includes(stelle)) bar.abseits.push(stelle); }
         if (dieser.tief) {
           v.tief = true;
           if (dieser.kick) v.rolle = 'kick'; else if (v.rolle === 'normal') v.rolle = 'tief';
@@ -114,8 +116,11 @@ export function baueKarte(o: { takt: number; takte: number; proTakt: number; str
       }
     });
     for (const v of nachName.values()) for (const b of v.takte) b.schritte.sort((a, c) => a - c);
+    // the hits of the stream per bar are the hits the map shows: the places of every voice, not the notes of the evaluation (a chord of four notes is one hit)
+    const einsaetze = st.takte.map((_, k) => [...nachName.values()].reduce((a, v) => a + v.takte[k].schritte.length + v.takte[k].abseits.length, 0));
     stroeme.push({ strom: st.strom, kandidat: st.kandidat === true, ...(st.fader_db !== undefined ? { fader_db: st.fader_db } : {}), ...(st.auto_aus ? { auto_aus: true } : {}),
-      ...(st.ohne_klang ? { ohne_klang: true } : {}), ...(st.ruht ? { ruht: true } : {}), art: st.art, name: st.name, einsaetze });
+      ...(st.ohne_klang ? { ohne_klang: true } : {}), ...(st.ruht ? { ruht: true } : {}), ...(st.geschrieben !== undefined ? { geschrieben: st.geschrieben } : {}), ...(st.von !== undefined ? { von: st.von } : {}),
+      art: st.art, name: st.name, einsaetze });
   }
   return { takt: o.takt, takte: o.takte, schritte: n, proTakt: o.proTakt, stimmen, stroeme, ...(o.jam ? { jam: true as const } : {}) };
 }

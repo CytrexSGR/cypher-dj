@@ -18,7 +18,9 @@ skill tells you which meter gives the reading, what it costs, and when the readi
 2. **Pick the meter** from the table below: the live set (decks, streams, master as it goes out) or the project
    (tracks, groups, returns, rendered offline). Live meters see one moment or a few bars; project meters see a range.
 3. **Check freshness** before you read a single value. A meter answers from a buffer, and a buffer can be old or empty:
-   `steht: true` (analyse_live: the engine wrote nothing new), `veraltet: true` or `leer: true` (spektrum), `luecke_s`
+   `steht: true` (analyse_live: the engine wrote nothing new), `veraltet: true` (spektrum: a stale frame), `leer: true` (spektrum: no frame; with
+   `grund: "aus"` the analyser is off, which is normal after every start: `spektrum {kanal: 9}` switches it to the master
+   sum and answers the first fresh frame in the same call, 1..4 a container, 5..8 a bus, 0 off), `luecke_s`
    above 0 (master meter: seconds it did not see), `-200` (silence or a closed fader, never "very quiet"), `kein_ring`
    (the core is off), `unter_messgrenze` (below -70 LUFS). A stale reading is no reading: say so and measure again.
 4. **Compare, do not judge alone.** A number means something against a second number: the same meter before and after

@@ -13,6 +13,20 @@ export function gewissenFeld(antwort: unknown): Json | null {
   return { hoechster: { strom: h.strom, rolle: h.rolle, takte_alt: h.takte_alt, gewissen: h.gewissen, urteil: h.urteil }, faellige };
 }
 
+/** W31 G2: the line of a far overdue voice for the answers that come anyway: `warte` calls this after it waited and adds the line to `hinweise` of its answer.
+ *  The page decides (once per 16 bars per voice, never for a voice left alone or behind a closed fader, never while Stop Cypher is on); a route that does not
+ *  answer is no fault, the wait answers as before. */
+export function mitGewissensruf(w: Werkzeug): Werkzeug {
+  return { ...w, lauf: async (p) => {
+    const r = await w.lauf(p);
+    if (r.code !== 200 || r.text !== undefined) return r;
+    const g = await http('GET', '/gewissen/ruf').catch(() => null);
+    const zeile = g !== null && g.code === 200 ? g.j.zeile : null;
+    if (typeof zeile !== 'string' || zeile === '') return r;
+    return { ...r, j: { ...r.j, hinweise: [...(Array.isArray(r.j.hinweise) ? r.j.hinweise : []), zeile] } };
+  } };
+}
+
 const AKTIONEN = ['stand', 'rolle', 'gelobt', 'zu_viel', 'faktor', 'lassen'] as const;
 const ROLLEN = ['geruest', 'textur', 'perkussion', 'bass', 'figur', 'lead'] as const;
 

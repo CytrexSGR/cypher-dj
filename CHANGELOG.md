@@ -3,6 +3,27 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-05, forty-fifth update (source only, no new package)
+
+What an agent learned in a live session of one hour (liquid drum and bass, 174 BPM), now said by the tools
+themselves. The skills carry the same sentences.
+
+- **The step map counts like its own map.** A chord struck once is one hit on one step; before, a four-note
+  chord four times a bar was reported as 16 hits. The dense finding names the bar that is over the limit, what
+  the other bars carry, and the layer written last as the one to thin first. One bar over is said to be a
+  likely fill bar.
+- **Composite kits.** A drum stream that plays `techno+rec` can be looked up: `kits zeige` lists the sounds of
+  both parts with the part each comes from, and the stream facts name the parts.
+- **The analyser in one call.** `spektrum {kanal: 9}` switches the analyser on and answers the first fresh
+  frame; the answer of a switched off analyser names that call.
+- **A voice that is far overdue calls itself** in the answers an agent gets anyway (`warte`, a stream write),
+  at most once per 16 bars, never for a voice the human left alone, behind a closed fader or without an
+  instrument.
+- **Hints at the moment they matter.** The third rewrite of the same stream within eight bars; a filter ride
+  on a sub bass (felt, not heard); a pad whose graph brings its own sub while another stream holds the bass,
+  with the call that closes that knob (`graphen` lists such knobs as `tief_regler`); a closed place strip in
+  `ueberblick` and in the `klingt` of a stream write, with the call that opens it as a ramp.
+
 ## 2026-12-05, forty-fourth update (source only, no new package)
 
 Leftovers of the update before, found by its reviewers. Measured and tested; nothing to hear.

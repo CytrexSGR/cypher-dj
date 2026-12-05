@@ -392,6 +392,7 @@
   "GET /suche",
   "GET /bewegung",
   "GET /gewissen",
+  "GET /gewissen/ruf",
   "POST /gewissen"
  ],
  "ergebnis": [

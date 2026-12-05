@@ -42,7 +42,11 @@ function stromEintrag(strom: number, studio: Json | undefined, strudel: Json | n
   if (keinErzeuger) e.erzeuger = false;
   if (z !== undefined) e.ziel = z;
   let spielt_mit: string | null | undefined;
-  if (z?.startsWith('kit:')) { e.art = 'kit'; e.name = z.slice(4); e.rolle = 'drums'; spielt_mit = 's()'; }
+  if (z?.startsWith('kit:')) {
+    const kit = z.slice(4);
+    e.art = 'kit'; e.name = kit; e.rolle = 'drums'; spielt_mit = 's()';
+    if (kit.includes('+')) e.kit_teile = kit.split('+');   // wave 31 S3: a composite kit names its parts; kits {aktion: "zeige", name} lists their sounds
+  }
   else if (graph !== undefined) {
     e.art = 'baukasten'; e.graph = graph;
     if (graphArt?.get(graph) === 'effekt') { e.graph_art = 'effekt'; spielt_mit = null; } else spielt_mit = 'note()';
@@ -67,6 +71,21 @@ function stromEintrag(strom: number, studio: Json | undefined, strudel: Json | n
   const k = obj(pegel?.[`strom/${strom}`]);
   if (pegel !== null) { e.signal_vor_fader = k !== null && Number(k.max_db) > STILL_DB; if (k !== null && typeof k.max_db === 'number') e.spitze_db = k.max_db; }
   return e;
+}
+
+// W31 G6: a closed container strip holds back the WHOLE place (the module of a Strudel place included), so the hint says what opens it. The place types the
+// agent may open without a hearing check (strudel, leer, loops, stems; a SEQ deck while no track is loaded) open as a ramp; a machine place has no track to
+// check, so only the human's hand opens it; a track place needs a hearing check first. The type table is containerFrei (ui/hand_operation.ts).
+export const OEFFNEN_DB = -8, OEFFNEN_TAKTE = 4;
+export function streifenZuHinweis(buchstabe: string, streifen: string, typ: string, db: number): string {
+  const kopf = `place ${buchstabe}: fader at ${db} dB holds the sound back`;
+  const ruf = `regler ${streifen}/fader ${OEFFNEN_DB} ${OEFFNEN_TAKTE}`;
+  if (typ === 'strudel' || typ === 'leer' || typ === 'loops' || typ === 'stems') {
+    return `${kopf}: its whole ${typ === 'leer' ? 'empty' : typ} place is silent while the strip is closed. Open it as a ramp, e.g. ${ruf} (to ${OEFFNEN_DB} dB over ${OEFFNEN_TAKTE} bars), and set the level the mix needs after`;
+  }
+  if (typ === 'seq') return `${kopf}: a SEQ deck with no track loaded opens as a ramp, e.g. ${ruf}; with a track it needs a valid hearing check (hoeren) first`;
+  if (typ === 'maschine') return `${kopf}: a machine place plays no track, so there is nothing to hearing-check and only the human's hand opens its strip; say so`;
+  return `${kopf}: this place needs a valid hearing check (hoeren) before its strip opens; ${ruf} is refused without one`;
 }
 
 export function baueUeberblick(q: Quellen): Json {
@@ -131,7 +150,7 @@ export function baueUeberblick(q: Quellen): Json {
       const fader = regler(lage, `${STREIFEN[i]}/fader`); if (fader !== undefined) e.fader_db = fader;
       const trim = regler(lage, `${STREIFEN[i]}/trim`); if (trim !== undefined && trim !== 0) e.trim_db = trim;
       const sig = stripSignal(i); if (sig !== undefined) e.signal = sig;
-      if (typeof e.fader_db === 'number' && e.fader_db <= FADER_ZU_DB) hinweise.push(`place ${BUCHSTABE[i]}: fader at ${e.fader_db} dB holds the sound back`);
+      if (typeof e.fader_db === 'number' && e.fader_db <= FADER_ZU_DB) hinweise.push(streifenZuHinweis(BUCHSTABE[i], STREIFEN[i], String(x.typ), e.fader_db));
       if (typeof e.trim_db === 'number' && Math.abs(e.trim_db) >= TRIM_WEIT_DB) hinweise.push(`place ${BUCHSTABE[i]}: trim ${e.trim_db} dB is far from 0`);
       return e;
     });
@@ -206,7 +225,7 @@ async function lies(methode: 'GET' | 'POST', pfad: string, daten?: Json): Promis
 
 export const WERKZEUGE_UEBERBLICK: Werkzeug[] = [
   { name: 'ueberblick', description: 'Read this once at the start of a session, before anything else: what the studio holds right now, in one read-only call (it changes nothing). '
-      + 'stroeme: the Strudel streams 1, 2, 3, 5, 6, 7, 9, 10 (eight in all, there is no ninth), each with kanal, kind (kit, surge, baukasten, midi, keins), name or graph, the pattern kind to write (spielt_mit), who holds it (autonom false = the human holds it, my writes are refused), whether it plays something (muster, false for silence or an empty text), fader_db and trim_db, and signal_vor_fader: the output BEFORE the fader over the last 3 s, so true is not yet sound in the room and false can be a pattern that rarely plays. A Baukasten stream without a graph says art keins and spielt_mit null (one hint names them all: it carries no instrument, load one with graph); a stream without generator says erzeuger false (and appears under fehlt with what starts it); a stream on an effect graph says graph_art effekt (an instrument pattern stays silent there). '
+      + 'stroeme: the Strudel streams 1, 2, 3, 5, 6, 7, 9, 10 (eight in all, there is no ninth), each with kanal, kind (kit, surge, baukasten, midi, keins), name or graph (a drum stream on a composite kit says kit_teile, the parts of techno+rec: kits {aktion: zeige, name: "techno+rec"} lists their sounds), the pattern kind to write (spielt_mit), who holds it (autonom false = the human holds it, my writes are refused), whether it plays something (muster, false for silence or an empty text), fader_db and trim_db, and signal_vor_fader: the output BEFORE the fader over the last 3 s, so true is not yet sound in the room and false can be a pattern that rarely plays. A Baukasten stream without a graph says art keins and spielt_mit null (one hint names them all: it carries no instrument, load one with graph); a stream without generator says erzeuger false (and appears under fehlt with what starts it); a stream on an effect graph says graph_art effekt (an instrument pattern stays silent there). '
       + 'plaetze: the four DJ places A to D (strips deck/1, deck/2, pad/1, pad/2) with typ, inhalt, fader_db, trim_db when not 0, and signal (the strip AFTER its fader, that one is what the place sounds); maschinen and loopdecks carry the signal of their place. '
       + 'gewissen {hoechster: {strom, rolle, takte_alt, gewissen, urteil}, faellige}: only when a stream has held the same material long enough to be due (the counter per voice, tool gewissen). '
       + 'effekte: send returns with graph and kind, which stream sends where, the Colour FX kind chosen now. graphen: which place carries a graph. vorrat: counts of tracks, loops, kits, graphs, presets and Surge sounds, each with the tool that lists it. '

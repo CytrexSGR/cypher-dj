@@ -96,3 +96,9 @@ export function ersetztHinweis(strom: number, e: { takte_alt: number; quelle: st
   return `stream ${strom} ${lage}: the write replaces it at the next bar. To add a voice keep the old line and stack the new one; `
     + 'replace a running part only when the human asked for it or after preparing it for 8 to 16 bars.';
 }
+
+/** Wave 31 G3: the agent rewrote one stream three times or more within a few bars: prepare one variation with the dry run and write once. */
+export function umschreibHinweis(strom: number, u: { n: number; takte: number }): string {
+  return `stream ${strom}: ${u.n} writes in ${u.takte} ${u.takte === 1 ? 'bar' : 'bars'}. `
+    + 'Try the next one with pruefen: true (it evaluates and writes nothing) and write once, when it is the one you want.';
+}

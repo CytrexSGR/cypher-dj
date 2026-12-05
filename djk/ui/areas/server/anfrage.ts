@@ -25,12 +25,14 @@ import { listeGraphen, findeGraph, ladePanel } from '../../graphs.ts';
 import { kanalBelegung } from '../../graph_belegt.ts';
 import { eingebautVonDatei } from '../../graphs_eingebaut.ts';
 import { tonhoeheFeld } from '../../graphs_tonhoehe.ts';
+import { tiefFeld } from '../../graphs_tief.ts';
 import { studioPult, studioModul, studioBlock, liesGraphDatei, istStudioFehler } from '../../graph_studio.ts';   // wave 4: GET /graph/studio
 import { liesModulation, schreibeModulation } from '../../modulation.ts';
 import { liesKatalog } from '../../modulation_catalog.ts';
 import { leseBestand, istOffenesDeck } from '../../server_kopf.ts';
 import { strudelGruppe } from '../live/strudel_group.ts';
 import { schritteAntwort } from '../live/schritte_route.ts';
+import { kitTeileFeld } from '../proj/kit_verbund.ts';
 import { Oberflaeche } from '../../server.ts';
 import { liegenGeblieben, rampenPfade, spurPfade } from '../spur/liegen.ts';
 
@@ -223,7 +225,7 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
       if (art !== 'bk') return this.json(a, 200, geraetePanel({ art }));
       const graph = url.searchParams.get('graph') ?? '';
       if (!findeGraph(graph)) return this.json(a, 404, { fehler: 'unbekannt' });
-      return this.json(a, 200, { ...geraetePanel({ art: 'bk', graph }), ...eingebautVonDatei(graph), ...tonhoeheFeld(graph) });   // + eingebaut / leise_vorgaben / tonhoehe when the graph has something to say
+      return this.json(a, 200, { ...geraetePanel({ art: 'bk', graph }), ...eingebautVonDatei(graph), ...tonhoeheFeld(graph), ...tiefFeld(graph) });   // + eingebaut / leise_vorgaben / tonhoehe / tief_regler when the graph has something to say
     } },
     { methode: 'POST', pfad: '/graph', schutz: F, handler: async (q, a) => this.graphLaden(await this.koerper(q), a) },
     { methode: 'GET', pfad: '/graph/plaetze', schutz: O, handler: (_q, a, url) => {   // Wave 4 lane A: every graph slot as one record, ?ebene=pult|modul
@@ -288,7 +290,7 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
       const ordner = this.musterOrdner(strom);
       // only while the heartbeat is fresh (the rule of the "no generator" hint): a dead stream process names no kit
       const ziel = this.erzeugerLebt(strom) ? leseLebt(ordner)?.ziel : null;
-      return this.json(a, 200, { ...leseMusterStand(ordner), ziel: typeof ziel === 'string' ? ziel : null });
+      return this.json(a, 200, { ...leseMusterStand(ordner), ziel: typeof ziel === 'string' ? ziel : null, ...kitTeileFeld(ziel) });   // wave 31 S3: kit_teile when the kit is a composite
     } },
     { methode: 'POST', pfad: '/strudel/ereignisse', schutz: F, handler: async (q, a) => {   // large view: the events of one pattern, nothing is written
       const r = await ereignisseVon(await this.koerper(q));

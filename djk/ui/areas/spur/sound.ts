@@ -15,6 +15,7 @@ import type { Eintrag } from '../../server_kopf.ts';
 import { instanz, REPO_PFADE, baukastenOrdnerVorgabe } from '../../paths.ts';
 import type { Oberflaeche } from '../../server.ts';
 import { autoAusText } from '../../auto_off_text.ts';
+import { filterRittHinweis } from '../live/filter_ritt.ts';
 
 const KLANG_AKTIONEN = ['lade', 'setze', 'fahre', 'zeige', 'speichere', 'hoere', 'liste', 'param', 'params', 'ist', 'fenster'];
 // Task 3: Surge-Klänge. Die Python-Logik von djk-klang bleibt (kein Nachbau); der Server spawnt sie ohne Shell.
@@ -103,7 +104,10 @@ export async function klang(this: Oberflaeche, d: Record<string, unknown>, a: ht
     if (this.quelle() === 'cypher') { const sperre = this.klangSperre(gruppe as string); if (sperre) return this.json(a, 409, sperre); }
     const befehl = { befehl: 'fahre', name: p, bis: ziel, dauer: sek, spur: `klang-${gruppe}`, form: 'linear', ...(von !== undefined ? { von } : {}) };
     const r = await wirtRuf(this.wirtSock(gruppe as string), befehl);
-    return r.ok ? this.json(a, 200, { ok: true, ...(r.ersetzt ? { ersetzt: r.ersetzt } : {}) }) : this.json(a, 409, { fehler: 'wirt', gruppe, text: String(r.fehler ?? 'wirt refused') });
+    if (!r.ok) return this.json(a, 409, { fehler: 'wirt', gruppe, text: String(r.fehler ?? 'wirt refused') });
+    // W31 G4: a ride (it takes time) on a filter parameter of a sub stream
+    const ritt = this.quelle() === 'cypher' && sek > 0 ? await filterRittHinweis.call(this, gruppe === 'bass' ? 2 : 3, p, 'surge').catch(() => null) : null;
+    return this.json(a, 200, { ok: true, ...(r.ersetzt ? { ersetzt: r.ersetzt } : {}), ...(ritt ? { hinweise: [ritt] } : {}) });
   }
   if (!lesend && this.quelle() === 'cypher') { const sperre = this.klangSperre(gruppe as string); if (sperre) return this.json(a, 409, sperre); }
   const inst = instanz();

@@ -1,7 +1,7 @@
 // Wave 26 V2: the findings on the step map (areas/live/schritte_befunde.ts): low hits together, a voice without a hole, dense layers above the low end.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { baueKarte } from '../areas/live/schritte.ts';
+import { baueKarte, karteAntwort } from '../areas/live/schritte.ts';
 import { befundeVon, befundAntwort, befundHinweise, SCHWELLEN } from '../areas/live/schritte_befunde.ts';
 
 const on = (pos, s = null, ton = null) => ({ pos, s, ton });
@@ -156,4 +156,146 @@ test('the answer carries a finding only when it says something; no finding, no h
   assert.ok(a.tief_auf_tief && a.ohne_loch && a.hinweise);
   assert.equal(a.oben_dicht, undefined);
   assert.equal(a.hinweise.length, 3);
+});
+
+// ---- wave 31 S1: a chord struck once is one hit on one step, in every number the map and its findings give ------------------------------------------
+// The session: a four-note chord figure on a Surge stream, 4 hits per bar; the finding said "surge-melodie 16" while the map showed 4 steps.
+const akkord = (pos, versatz = 0) => [60, 63, 67, 70].map((t) => on(pos + versatz, null, t));
+const figur = (versatz = 0) => takt(...[0, 1, 2, 3].flatMap((p) => akkord(p, versatz)));
+const hh16 = takt(...Array.from({ length: 16 }, (_, i) => on(i / 4, 'hh')));
+
+test('S1 a four-note chord struck four times a bar is 4 hits: the voice, the stream count and the whole groove say 4', () => {
+  const k = karte([{ strom: 3, art: 'instrument', name: 'surge-melodie', takte: [figur()] }]);
+  assert.deepEqual(k.stimmen[0].takte[0].schritte, [1, 5, 9, 13]);
+  const a = karteAntwort(k);
+  assert.equal(a.stroeme[0].einsaetze, 4, 'hits, not notes');
+  assert.equal(a.gesamt.einsaetze_je_takt, 4);
+  assert.equal(befundeVon(k).oben_dicht, undefined);
+});
+
+test('S1 the same chord off the grid is still 4 hits: one entry per place, not one per note', () => {
+  const k = karte([{ strom: 3, art: 'instrument', name: 'surge-melodie', takte: [figur(0.08)] }]);
+  const v = k.stimmen[0].takte[0];
+  assert.deepEqual(v.schritte, []);
+  assert.equal(v.abseits.length, 4, v.abseits.join());
+  assert.equal(new Set(v.abseits).size, 4, 'four different places');
+  const a = karteAntwort(k);
+  assert.equal(a.stroeme[0].einsaetze, 4);
+  assert.equal(a.gesamt.einsaetze_je_takt, 4);
+});
+
+test('S1 next to a drum pattern: hh 16 and a chord figure of 4 hits are 20 hits, no oben_dicht, on the grid and off it', () => {
+  for (const versatz of [0, 0.08]) {
+    const k = karte([{ strom: 1, art: 'kit', name: 'strom 1', takte: [takt(...[0, 1, 2, 3].map((p) => on(p, 'bd')), ...hh16.ereignisse)] },
+      { strom: 3, art: 'instrument', name: 'surge-melodie', takte: [figur(versatz)] }]);
+    const b = befundeVon(k);
+    assert.equal(b.oben_dicht, undefined, `versatz ${versatz}: 20 hits against the limit of ${SCHWELLEN.oben_je_takt}`);
+    assert.equal(karteAntwort(k).gesamt.einsaetze_je_takt, 24, 'bd 4, hh 16, chord 4');
+    assert.equal(karteAntwort(k).stroeme.find((s) => s.strom === 3).einsaetze, 4);
+  }
+});
+
+test('S1 when the bar is dense, the chord voice is named with its hits, not its notes', () => {
+  const oh = takt(...Array.from({ length: 8 }, (_, i) => on(i / 2 + 0.25, 'oh')));
+  const k = karte([{ strom: 1, art: 'kit', name: 'strom 1', takte: [hh16] }, { strom: 5, art: 'kit', name: 'x', takte: [oh] },
+    { strom: 3, art: 'instrument', name: 'surge-melodie', takte: [takt(...Array.from({ length: 8 }, (_, i) => akkord(i / 2 + 0.1)).flat())] }]);
+  const b = befundeVon(k);
+  assert.equal(b.oben_dicht.einsaetze_je_takt, 32, '16 hh, 8 oh, 8 chord hits');
+  assert.deepEqual(b.oben_dicht.stimmen, ['strom 1 hh 16', 'strom 5 oh 8', 'strom 3 surge-melodie 8']);
+});
+
+// ---- wave 31 S2: which bar is over, what the other bars carry, which layer to thin first ------------------------------------------------------------
+// The session: the warning came on the fill bar, where the drum fill, the melody figure and a percussion layer land together (36 hits against 28, the others about 24).
+// four bars: hh 16 in each, a percussion layer of 4, 6, 6 and 8 hits, a melody of 2, 2, 2 and 12 hits: 22, 24, 24 and 36 hits above the low end
+const perc = (n) => takt(...Array.from({ length: n }, (_, i) => on(i * (4 / n) + 0.25, 'cb')));
+const mel = (n) => takt(...Array.from({ length: n }, (_, i) => on(i * (4 / n) + 0.5, null, 60 + (i % 5))));
+const fuellbar = (extra = {}) => karte([
+  { strom: 1, art: 'kit', name: 'strom 1', ...(extra.drums ?? {}), takte: [hh16, hh16, hh16, hh16] },
+  { strom: 5, art: 'kit', name: 'x', ...(extra.perc ?? {}), takte: [perc(4), perc(6), perc(6), perc(8)] },
+  { strom: 3, art: 'instrument', name: 'surge-melodie', ...(extra.mel ?? {}), takte: [mel(2), mel(2), mel(2), mel(12)] }], { takte: 4 });
+
+test('S2 one bar of four is over: the finding names the bar, the limit and what the other bars carry; the hint says a fill bar may be dense on purpose', () => {
+  const b = befundeVon(fuellbar());
+  assert.equal(b.oben_dicht.einsaetze_je_takt, 36, 'the old field stays');
+  assert.deepEqual(b.oben_dicht.stimmen, ['strom 1 hh 16', 'strom 3 surge-melodie 12', 'strom 5 cb 8'], 'the old field stays');
+  assert.equal(b.oben_dicht.dichtester_takt, 14, 'the map starts at bar 11: the fourth bar is bar 14');
+  assert.deepEqual(b.oben_dicht.takte_ueber, [14]);
+  assert.deepEqual(b.oben_dicht.andere_takte, { von: 22, bis: 24 });
+  const h = befundHinweise(b, 3).find((x) => /^Bar 14/.test(x));
+  assert.ok(h, JSON.stringify(befundHinweise(b, 3)));
+  assert.match(h, /^Bar 14 \(4 of 4\) has 36 hits above the low end against 28, the other bars 22 to 24: stream 1 hh 16, stream 3 surge-melodie 12, stream 5 cb 8\./);
+  assert.match(h, /A fill bar may be dense on purpose; leave it if it is one\./);
+});
+
+test('S2 every bar is over: the hint says so with the range and no word about a fill bar', () => {
+  const dicht = takt(...Array.from({ length: 30 }, (_, i) => on(i / 8, 'hh')));
+  const k = karte([{ strom: 1, art: 'kit', name: 'strom 1', takte: [dicht, dicht, takt(...Array.from({ length: 34 }, (_, i) => on(i / 9, 'hh'))), dicht] }], { takte: 4 });
+  const b = befundeVon(k);
+  assert.deepEqual(b.oben_dicht.takte_ueber, [11, 12, 13, 14]);
+  assert.equal(b.oben_dicht.andere_takte, undefined, 'there is no other bar');
+  const h = befundHinweise(b, 3)[0];
+  assert.match(h, /^Every bar of the 4 is over the limit of 28 \(30 to 34 hits above the low end\): /);
+  assert.doesNotMatch(h, /fill bar/);
+});
+
+test('S2 two of four bars are over: both are named, the others are the range of the rest, and a fill bar is not mentioned', () => {
+  const dicht = takt(...Array.from({ length: 30 }, (_, i) => on(i / 8, 'hh')));
+  const duenn = takt(...Array.from({ length: 20 }, (_, i) => on(i / 5, 'hh')));
+  const b = befundeVon(karte([{ strom: 1, art: 'kit', name: 'strom 1', takte: [duenn, dicht, duenn, dicht] }], { takte: 4 }));
+  assert.deepEqual(b.oben_dicht.takte_ueber, [12, 14]);
+  assert.deepEqual(b.oben_dicht.andere_takte, { von: 20, bis: 20 });
+  const h = befundHinweise(b, 3)[0];
+  assert.match(h, /^Bars 12 and 14 of 4 have 30 hits above the low end against 28, the other bars 20: /);
+  assert.doesNotMatch(h, /fill bar/);
+});
+
+test('S2 a window of one bar keeps the wording of before and carries no bar fields', () => {
+  const hh = takt(...Array.from({ length: 16 }, (_, i) => on(i / 4, 'hh')));
+  const oh = takt(...Array.from({ length: 8 }, (_, i) => on(i / 2 + 0.25, 'oh')));
+  const m = takt(...Array.from({ length: 6 }, (_, i) => on(i * 0.5, null, 60 + i)));
+  const b = befundeVon(karte([{ strom: 1, art: 'kit', name: 'strom 1', takte: [hh] }, { strom: 5, art: 'kit', name: 'x', takte: [oh] }, { strom: 3, art: 'instrument', name: 'surge-melodie', takte: [m] }]));
+  assert.deepEqual(Object.keys(b.oben_dicht), ['einsaetze_je_takt', 'stimmen']);
+  assert.match(befundHinweise(b, 3)[0], /^30 hits per bar above the low end \(limit 28\): stream 1 hh 16, stream 5 oh 8, stream 3 surge-melodie 6\. Thin it: one hole per beat in the densest layer/);
+});
+
+test('S2 the layer to thin first is the one written last by the writer: the write that asks wins, then a candidate, then the newest write among the layers', () => {
+  const seit = (strom, zeit, von = 'cypher') => ({ geschrieben: zeit, von });
+  // nothing known: the old advice, no field
+  const nichts = befundeVon(fuellbar());
+  assert.equal(nichts.oben_dicht.zuerst_duennen, undefined);
+  assert.match(befundHinweise(nichts, 3)[0], /Thin it: one hole per beat in the densest layer \(\[hh hh hh ~\]\*4\), then the thinnest layer down; do not filter\.$/);
+  // the newest write among the layers named
+  const neu = fuellbar({ drums: seit(1, 1000), perc: seit(5, 2000), mel: seit(3, 3000) });
+  const b = befundeVon(neu);
+  assert.equal(b.oben_dicht.zuerst_duennen, 'strom 3 surge-melodie');
+  const h = befundHinweise(b, 3)[0];
+  assert.match(h, /Thin stream 3 surge-melodie first, the layer written last \(one hole per beat, \[x x x ~\]\*4\); leave the drums that already play; do not filter\.$/);
+  // the write that asks wins over a newer write of another layer
+  assert.equal(befundeVon(neu, { strom: 5 }).oben_dicht.zuerst_duennen, 'strom 5', 'a kit stream is named by its number');
+  assert.match(befundHinweise(befundeVon(neu, { strom: 5 }), 3)[0], /Thin stream 5 first, the layer written last \(one hole per beat, \[cb cb cb ~\]\*4\); leave the drums that already play/);
+  // a candidate (a pattern about to be written) wins over the clock
+  assert.equal(befundeVon(fuellbar({ drums: seit(1, 1000), mel: seit(3, 3000), perc: { kandidat: true } })).oben_dicht.zuerst_duennen, 'strom 5');
+  // a write of the human is no layer to thin, a held stream neither; the next newest of the agent is named
+  assert.equal(befundeVon(fuellbar({ drums: seit(1, 1000), perc: seit(5, 2000), mel: seit(3, 3000, 'andreas') })).oben_dicht.zuerst_duennen, 'strom 5');
+  assert.equal(befundeVon(fuellbar({ drums: seit(1, 1000), perc: seit(5, 2000), mel: { ...seit(3, 3000), auto_aus: true } })).oben_dicht.zuerst_duennen, 'strom 5');
+  // only the human wrote: nobody is named
+  assert.equal(befundeVon(fuellbar({ drums: seit(1, 1000, 'andreas'), mel: seit(3, 3000, 'andreas') })).oben_dicht.zuerst_duennen, undefined);
+});
+
+test('S2 when the layer written last is the drums, the hint does not tell to leave them; with no drums among the layers there is nothing to leave', () => {
+  const dicht = (n) => takt(...Array.from({ length: n }, (_, i) => on(i / (n / 4), null, 60 + (i % 7))));
+  const b = befundeVon(karte([{ strom: 1, art: 'kit', name: 'strom 1', geschrieben: 9000, von: 'cypher', takte: [hh16] },
+    { strom: 3, art: 'instrument', name: 'surge-melodie', geschrieben: 2, von: 'cypher', takte: [dicht(8)] }, { strom: 6, art: 'instrument', name: 'pad-warm', geschrieben: 1, von: 'cypher', takte: [dicht(8)] }]));
+  assert.equal(b.oben_dicht.zuerst_duennen, 'strom 1');
+  const h = befundHinweise(b, 3)[0];
+  assert.match(h, /Thin stream 1 first, the layer written last \(one hole per beat, \[hh hh hh ~\]\*4\); do not filter\.$/);
+  assert.doesNotMatch(h, /leave the drums/);
+  const nurTon = befundeVon(karte([{ strom: 3, art: 'instrument', name: 'surge-melodie', geschrieben: 5, von: 'cypher', takte: [dicht(20)] }, { strom: 6, art: 'instrument', name: 'pad-warm', geschrieben: 9, von: 'cypher', takte: [dicht(12)] }]));
+  assert.equal(nurTon.oben_dicht.zuerst_duennen, 'strom 6 pad-warm');
+  assert.doesNotMatch(befundHinweise(nurTon, 3)[0], /leave the drums/);
+});
+
+test('S2 the fields of the finding stay what they were when no layer is known and the window is one bar: nothing new is said', () => {
+  const k = karte([{ strom: 1, art: 'kit', name: 'strom 1', takte: [takt(on(0, 'hh'), on(0, 'oh'), on(0, 'sd'), on(0, 'cp'), on(2, 'hh'))] }]);
+  assert.deepEqual(Object.keys(befundeVon(k).oben_dicht), ['einsaetze_je_takt', 'stimmen', 'dichte_schritte']);
 });

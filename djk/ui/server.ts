@@ -79,7 +79,7 @@ import { OhrLeser, K as OHR_K, Hoerscheinstelle, type Hoerschein } from './ear.t
 // @ts-expect-error reines .mjs ohne Typen (djk/generator); muster_stand lädt Strudel NICHT (Plan-Review M3)
 import { PegelPuffer } from './level_buffer.ts';
 import { leseLebt } from '../generator/src/pattern_state.mjs';
-import { ALLE_STROEME, istBkStrom } from '../contract/streams.ts';   // S18: stream <-> channel table
+import { ALLE_STROEME, istBkStrom, kanalVonStrom } from '../contract/streams.ts';   // S18: stream <-> channel table
 import { pultContainerPfad } from '../contract/pult.ts';
 import { graphenNachNeustart } from './graphs.ts';   // Baukasten S12
 
@@ -128,6 +128,7 @@ export class Oberflaeche {
   readonly bewegung = new BewegungsBuch(Date.now());   // standstill reading (GET /bewegung)
   readonly gewissen = new Gewissen({ takt: () => { const b = Number((this.kern.uhr as unknown as { beat?: number } | null)?.beat); return Number.isFinite(b) ? Math.floor(b / this.proTakt()) + 1 : null; },
     zaehlt: (strom) => !istBkStrom(strom) || this.erzeugerLebt(strom),
+    klingt: (strom) => strom <= 3 || Boolean(this.stand.graphen_geladen[kanalVonStrom(strom) ?? '']),   // same source as tief_controls.ts: the kit and the two Surge streams always, a Baukasten stream once a graph sits on it
     unhoerbar: (strom) => { const f = this.stand.regler[`erz/${strom}/fader`]; return typeof f === 'number' && f <= -60; } });   // counter of material age per stream (GET /gewissen), fed by the same events as the book
   private readonly pegelPuffer = new PegelPuffer();   // ungedrosselt, vor der SSE-Drossel gefüttert (GET /pegel)
   private readonly wartend = new Map<string, NodeJS.Timeout>();

@@ -120,3 +120,12 @@ test('U1 GET /spektrum: leer:true names the reason and the selector values', asy
   assert.equal(r.leer, false);
   assert.ok(!('grund' in r) && !('text' in r), 'a frame carries no reason');
 });
+
+test('W31 G1 GET /spektrum with the analyser off: the text names the one call (spektrum with kanal 9)', async (t) => {
+  const { lies } = await oeffneStrom(t);
+  const r = await lies();
+  assert.equal(r.leer, true);
+  assert.equal(r.grund, 'aus');
+  assert.match(r.text, /spektrum with kanal 9/);
+  assert.match(r.text, /regler/, 'and the control it moves');
+});

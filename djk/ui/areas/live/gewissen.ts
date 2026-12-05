@@ -17,10 +17,15 @@ import { ALLE_STROEME } from '../../../contract/streams.ts';
 export const NIE_AUS_TAKTE = 8;
 /** S1 (wave 28): a second change of material by the same writer within this many bars is a correction of the first, not the replacement of a running part. */
 export const KORREKTUR_TAKTE = 4;
+/** W31 G3 (churn): the third write of one stream by the agent within this many bars gets one hint; it stays quiet for the same span after it spoke. */
+export const UMSCHREIB_TAKTE = 8;
+export const UMSCHREIB_ANZAHL = 3;
 
 export type MaterialQuelle = 'muster' | 'graph' | 'klang' | 'seit_start' | 'gelobt';
 /** `unhoerbar`: the stream's fader is closed (at or below -60 dB): it still counts, but it is marked and never named as the next one to work on. */
-export interface GewissenOptionen { takt(): number | null; zaehlt?(strom: number): boolean; unhoerbar?(strom: number): boolean }
+export interface GewissenOptionen { takt(): number | null; zaehlt?(strom: number): boolean; unhoerbar?(strom: number): boolean;
+  /** W31 G2: the stream has an instrument that can sound (one without holds a pattern and plays nothing); the far overdue line never calls it. */
+  klingt?(strom: number): boolean }
 export interface MaterialZeile { strom: number; spielt: boolean; seit_takt: number | null; nie_aus: boolean; quelle: MaterialQuelle }
 
 interface Strom {
@@ -35,6 +40,8 @@ interface Strom {
   schrift: { takt: number; von: string } | null;   // the last pattern write by a known writer (S1: a correction is no replacement)
   pause: number;                   // bars of this material that were left alone on purpose and are over (S6a): they do not count
   lassen: { ab: number; bis: number } | null;   // S6a: left alone from bar `ab` until bar `bis`: the counter stands still
+  schreibt: number[];              // W31 G3: the bars of the agent's writes that started or changed this stream's material (within UMSCHREIB_TAKTE of the newest)
+  umschreibGesagt: number | null;  // W31 G3: the bar at which the churn hint was last given for this stream
 }
 /** S1: the material that a write would replace: how many bars the old material played, and where that count comes from (seit_start: a lower bound). */
 export interface Ersetzt { takte_alt: number; quelle: MaterialQuelle }
@@ -61,7 +68,7 @@ export class GewissenBuch {
     const t = this.o.takt();
     if (t === null || !Number.isFinite(t)) return null;
     if (this.zuletzt !== null && t < this.zuletzt) {
-      for (const s of this.stroeme.values()) { if (s.seit !== null) { s.seit = t; s.pause = 0; s.lassen = null; } s.schrift = null; if (s.stillSeit !== null) s.stillSeit = t; s.mindestens = null; }
+      for (const s of this.stroeme.values()) { if (s.seit !== null) { s.seit = t; s.pause = 0; s.lassen = null; } s.schrift = null; s.schreibt = []; s.umschreibGesagt = null; if (s.stillSeit !== null) s.stillSeit = t; s.mindestens = null; }
       if (this.stueckBeginn !== null) this.stueckBeginn = t;
       this.beginnTakt = t;
     }
@@ -76,7 +83,7 @@ export class GewissenBuch {
   }
   protected neu(): Strom {
     // before its first sight a stream counts as silent since the piece began
-    return { spielt: false, text: '', inhalt: null, seit: null, quelle: 'seit_start', stillSeit: this.stueckLaeuft ? this.stueckBeginn : null, ausGewesen: false, mindestens: null, schrift: null, pause: 0, lassen: null };
+    return { spielt: false, text: '', inhalt: null, seit: null, quelle: 'seit_start', stillSeit: this.stueckLaeuft ? this.stueckBeginn : null, ausGewesen: false, mindestens: null, schrift: null, pause: 0, lassen: null, schreibt: [], umschreibGesagt: null };
   }
   protected keinerSpielt(): boolean { for (const s of this.stroeme.values()) if (s.spielt) return false; return true; }
 
@@ -115,15 +122,35 @@ export class GewissenBuch {
     }
     let ersetzt: Ersetzt | null = null;
     // the writer is noted when the material starts or changes, not for the same music written again: that is no decision of its own
-    if (!s.spielt) { this.beginnSpielen(s, t, 'muster'); if (t !== null && e.von !== undefined) s.schrift = { takt: t, von: e.von }; }
+    if (!s.spielt) { this.beginnSpielen(s, t, 'muster'); if (t !== null && e.von !== undefined) s.schrift = { takt: t, von: e.von }; this.merkeSchrieb(s, t, e.von); }
     else if (!(gleicherText || (e.inhalt !== null && s.inhalt !== null && e.inhalt === s.inhalt))) {
       if (!korrektur && t !== null && s.seit !== null) ersetzt = { takte_alt: Math.max(0, t - s.seit), quelle: s.quelle };
       this.frisch(s, t); s.quelle = 'muster'; s.mindestens = null;
       if (t !== null && e.von !== undefined) s.schrift = { takt: t, von: e.von };
+      this.merkeSchrieb(s, t, e.von);
     }
     s.text = text;
     s.inhalt = e.inhalt ?? (gleicherText ? s.inhalt : null);
     return ersetzt;
+  }
+
+  /** W31 G3: a write of the agent that started or changed material is noted with its bar (silence, the same music again and the human's writes are not). */
+  private merkeSchrieb(s: Strom, t: number | null, von: string | undefined): void {
+    if (t === null || von !== 'cypher') return;
+    s.schreibt = [...s.schreibt.filter((x) => t - x <= UMSCHREIB_TAKTE), t];
+  }
+
+  /** W31 G3: after a write by `von`: how many writes of this writer reached the stream within UMSCHREIB_TAKTE bars and over how many bars, when that is
+   *  UMSCHREIB_ANZAHL or more and the hint has not been given for the stream within the same span; else null. Asking marks the hint as given. */
+  umschreibung(strom: number, von: string): { n: number; takte: number } | null {
+    const t = this.jetzt();
+    const s = this.stroeme.get(strom);
+    if (!s || t === null || von !== 'cypher') return null;
+    const f = s.schreibt.filter((x) => t - x <= UMSCHREIB_TAKTE);
+    if (f.length < UMSCHREIB_ANZAHL) return null;
+    if (s.umschreibGesagt !== null && t >= s.umschreibGesagt && t - s.umschreibGesagt <= UMSCHREIB_TAKTE) return null;
+    s.umschreibGesagt = t;
+    return { n: f.length, takte: Math.max(1, t - f[0]!) };
   }
 
   /** The same question as `muster` for a write that is NOT made (the dry run): what would it replace? Nothing moves, and a correction counts as a replacement here. */
@@ -176,6 +203,10 @@ export type Rolle = keyof typeof GEWICHT;
 export const ROLLEN = Object.keys(GEWICHT) as Rolle[];
 export const SCHWELLEN = { faellig: 24, ruhen: 48, ueberfaellig: 72 } as const;
 export const NIE_AUS_FAKTOR = 1.5;
+/** W31 G2: a voice whose counter is at least twice the overdue line (its age at least twice the bars at which its role is overdue) is far overdue. */
+export const SEHR_UEBERFAELLIG = 2 * SCHWELLEN.ueberfaellig;
+/** W31 G2: a far overdue voice is called at most once per this many bars. */
+export const RUF_TAKTE = 16;
 export const FAKTOR_MIN = 0.25;
 export const FAKTOR_MAX = 4;
 export type Urteil = 'frisch' | 'faellig' | 'ruhen' | 'ueberfaellig' | 'gelassen';
@@ -214,6 +245,8 @@ export class GewissenFehler extends Error {
   constructor(code: number, fehler: string, text: string) { super(text); this.code = code; this.fehler = fehler; this.text = text; }
 }
 export interface GewissenZeile { strom: number; rolle: Rolle; rolle_quelle: 'vermutet' | 'gesetzt'; gewicht: number; material_seit_takt: number; takte_alt: number; nie_aus: boolean; quelle: MaterialQuelle; gewissen: number; urteil: Urteil; gelassen_bis?: number; unhoerbar?: true }
+/** W31 G2: the call about a far overdue voice: the numbers and the line an answer carries. `grenze_takte`: the bars at which this voice's role becomes overdue. */
+export interface GewissenRuf { strom: number; rolle: Rolle; takte_alt: number; gewissen: number; grenze_takte: number; zeile: string }
 export interface GewissenStand {
   takt: number | null; quelle: 'seit_start'; zaehlt_seit_takt: number | null; faktor: number;
   schwellen: typeof SCHWELLEN; stand: GewissenZeile[]; zeile: string | null; grenzen: string;
@@ -222,6 +255,10 @@ export interface GewissenStand {
 export class Gewissen extends GewissenBuch {
   private readonly rollen = new Map<number, Rolle>();
   private faktorWert = 1;
+  /** W31 G2: the bar at which each voice was last called. */
+  private readonly gerufen = new Map<number, number>();
+  /** W31 G4: the streams that were told once (this session of the page server) that a filter ride on a sub is felt, not heard. */
+  private readonly rittGesagt = new Set<number>();
   /** Stream numbers the counter may speak about: the stream plays and its generator lives. */
   private sichtbar(n: number): boolean { return this.o.zaehlt === undefined || this.o.zaehlt(n); }
 
@@ -299,6 +336,33 @@ export class Gewissen extends GewissenBuch {
     const z = this.stand(vorschlag).stand.find((x) => x.strom !== ausser && x.urteil === 'ueberfaellig' && !x.unhoerbar);
     return z ? `stream ${z.strom} (${z.rolle}) has played the same material for ${z.takte_alt} bars (${z.gewissen}): its turn before a new colour; ${ZUG[z.rolle].kurz}` : null;
   }
+
+  /** W31 G4: the role the counter gives the stream now (the one set, else the suggestion). */
+  rolleVon(strom: number, vorschlag: (strom: number) => Rolle): Rolle { return this.rollen.get(strom) ?? vorschlag(strom); }
+  /** W31 G4: has the sub hint been given for this stream in this session? */
+  rittSchonGesagt(strom: number): boolean { return this.rittGesagt.has(strom); }
+  rittVermerken(strom: number): void { this.rittGesagt.add(strom); }
+
+  /** W31 G2: the line for the answers an agent gets anyway while it plays: the highest voice that is far overdue and not called within the last RUF_TAKTE bars,
+   *  never a voice left alone on purpose, behind a closed fader or without an instrument,
+   *  never `ausser` (the stream just written). It marks the voice as called: asking
+   *  again within the window answers null, and so does a bar with nothing far overdue. */
+  ruf(vorschlag: (strom: number) => Rolle, ausser: number | null): GewissenRuf | null {
+    const st = this.stand(vorschlag);
+    const t = st.takt;
+    if (t === null) return null;
+    const z = st.stand.find((x) => {
+      if (x.strom === ausser || x.gewissen < SEHR_UEBERFAELLIG || x.urteil === 'gelassen' || x.unhoerbar || this.o.klingt?.(x.strom) === false) return false;
+      const letzter = this.gerufen.get(x.strom);
+      return letzter === undefined || t < letzter || t - letzter >= RUF_TAKTE;   // a mark ahead of the clock is from before a restart
+    });
+    if (!z) return null;
+    this.gerufen.set(z.strom, t);
+    const grenze = Math.round(SCHWELLEN.ueberfaellig / (z.gewicht * (z.nie_aus ? NIE_AUS_FAKTOR : 1) * this.faktorWert));
+    return { strom: z.strom, rolle: z.rolle, takte_alt: z.takte_alt, gewissen: z.gewissen, grenze_takte: grenze,
+      zeile: `stream ${z.strom} (${z.rolle}) has played the same material for ${z.takte_alt} bars (${z.gewissen}), more than twice the ${grenze} bars at which a ${z.rolle} is overdue: `
+        + `its turn is now; ${ZUG[z.rolle].kurz}` };
+  }
 }
 
 function zeileVon(alle: GewissenZeile[]): string | null {
@@ -316,6 +380,8 @@ export interface GewissenRoutenOptionen {
   vorschlag(strom: number): Rolle;
   /** Reads the streams' pattern files into the book before it answers (first sight and changes made behind its back). */
   sehen(): void;
+  /** W31 G2: Stop Cypher is on: GET /gewissen/ruf says nothing and marks nothing. */
+  gestoppt?(): boolean;
 }
 const AKTIONEN = ['rolle', 'gelobt', 'zu_viel', 'faktor', 'lassen'] as const;
 
@@ -326,7 +392,7 @@ export function istKlangFahrt(d: Record<string, unknown>): boolean {
   return false;
 }
 
-/** GET /gewissen: the counter per stream. POST /gewissen {aktion: rolle {strom, rolle} | gelobt | zu_viel {strom} | faktor {wert} | lassen {strom, takte?}}: the human's words that move it. */
+/** GET /gewissen: the counter per stream. GET /gewissen/ruf (W31 G2): `{zeile, strom, rolle, takte_alt, gewissen, grenze_takte}` of a far overdue voice, else `{zeile: null}`. POST /gewissen {aktion: rolle {strom, rolle} | gelobt | zu_viel {strom} | faktor {wert} | lassen {strom, takte?}}: the human's words that move it. */
 export function gewissenBereich(ctx: BereichKontext, o: GewissenRoutenOptionen): Bereich {
   const antwort = (): GewissenStand => { o.sehen(); return o.buch.stand(o.vorschlag); };
   const strom = (x: unknown): number => {
@@ -335,6 +401,13 @@ export function gewissenBereich(ctx: BereichKontext, o: GewissenRoutenOptionen):
   };
   const routen = (): Route[] => [
     { methode: 'GET', pfad: '/gewissen', schutz: 'offen', handler: (_q, a) => json(a, 200, antwort()) },
+    // W31 G2: the line of a far overdue voice for the hand's `warte`; it marks the voice as called (once per RUF_TAKTE bars), so it is not a plain read
+    { methode: 'GET', pfad: '/gewissen/ruf', schutz: 'offen', handler: (_q, a) => {
+      if (o.gestoppt?.() === true) return json(a, 200, { zeile: null });
+      o.sehen();
+      const r = o.buch.ruf(o.vorschlag, null);
+      json(a, 200, r ?? { zeile: null });
+    } },
     { methode: 'POST', pfad: '/gewissen', schutz: 'fremdePost', handler: async (q, a) => {
       let d: Record<string, unknown>;
       try { d = await koerper(q); } catch { return json(a, 400, { fehler: 'koerper', text: 'the body is not a JSON object' }); }

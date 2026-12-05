@@ -49,7 +49,8 @@ export function studioLage(this: Oberflaeche): { stroeme: unknown[]; klang: Reco
 const SPEKTRUM_AUS = {
   leer: true, grund: 'aus',
   text: 'The analyser is off: spektrum/kanal is 0 (the value after every start of the core), so no frame is measured. '
-    + 'Set it with regler spektrum/kanal (1..4 = containers A..D = deck/1, deck/2, pad/1, pad/2, 5..8 = bus/1..4, 9 = master sum), then ask again after about 100 ms. '
+    + 'One call switches it on and answers the first frame: spektrum with kanal 9 (1..4 = containers A..D = deck/1, deck/2, pad/1, pad/2, 5..8 = bus/1..4, 9 = master sum). '
+    + 'Without the hand: set spektrum/kanal to 9 with regler (POST /regler), then ask again after about 100 ms. '
     + 'A silent master is not the reason: a chosen source with no signal still answers frames of about -90 dB or lower.' };
 export function spektrum(this: Oberflaeche): Record<string, unknown> {
   const l = this.spektrumLetzt;

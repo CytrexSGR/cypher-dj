@@ -163,7 +163,8 @@ test('C6 warte bis_takt: a bar that has begun already answers at once, with the 
   const r = await rufe(c, 'warte', { bis_takt: 5 });   // at 3 beats a bar bar 5 starts at beat 12, the clock is at 30
   assert.equal(r.fehler, false, JSON.stringify(r.j));
   assert.equal(r.j.grund, 'schon_da');
-  assert.equal(gesehen.length, 1);
+  // one look at the clock, no polling (the one read of the far overdue line, wave 31 G2, is not a look at the clock)
+  assert.equal(gesehen.filter((g) => g.pfad === '/lage').length, 1);
   const r2 = await rufe(c, 'warte', { bis_takt: 12 });   // bar 12 starts at beat 33
   assert.equal(r2.j.grund, 'takt');
 });

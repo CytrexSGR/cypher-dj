@@ -215,3 +215,42 @@ test('R3 a kit voice with the name of its track (compared without case) is named
   const l = befundHinweise(befundeVon(jamKarte(modul([spur(1, 'Kick', kitG('rack'), alle, {}, { loop_beats: 4 })]), kk)), 3);
   assert.ok(l.some((h) => /^Track 1 "Kick" strikes all 16 steps of the bar, no hole\. Leave one hole per beat \(\[kick kick kick ~\]\*4\)/.test(h)), l.join(' | '));
 });
+
+// ---- wave 31 S1: a chord struck once is one hit on one step, on the jam side too ------------------------------------------------------------------
+test('S1 a four-note chord struck four times a bar is 4 hits on the track, alone and next to a drum track, on the grid and off it', () => {
+  for (const versatz of [0, 0.08]) {
+    const akk = (b) => [60, 63, 67, 70].map((t) => note(b + versatz, t));
+    const chord = spur(2, 'Chords', bk('pad-warm'), [0, 1, 2, 3].flatMap(akk));
+    const alone = jamKarte(modul([chord]), kitKlaenge);
+    const a = karteAntwort(alone);
+    assert.equal(a.stroeme[0].einsaetze, 4, `versatz ${versatz}: hits, not notes`);
+    assert.equal(a.gesamt.einsaetze_je_takt, 4);
+    assert.equal(a.stroeme[0].stimmen[0].schritte.length + (a.stroeme[0].stimmen[0].abseits?.length ?? 0), 4);
+    const drums = spur(1, 'Drums', kitG('drums'), [...vierAufDieEins, ...Array.from({ length: 16 }, (_, i) => note(i / 4, 42))]);
+    const beside = jamKarte(modul([drums, chord]), kitKlaenge);
+    assert.equal(befundeVon(beside).oben_dicht, undefined, 'hh 16 and 4 chord hits are 20 against 28');
+    assert.equal(karteAntwort(beside).stroeme.find((s) => s.strom === 2).einsaetze, 4);
+  }
+});
+
+// ---- wave 31 S2: the dense finding names the bar and the track to thin first on the jam side --------------------------------------------------------
+test('S2 a jam module with one dense bar: the finding names the bar, the other bars and the track the write asks about as the one to thin first', () => {
+  const hh = Array.from({ length: 64 }, (_, i) => note(i / 4, 42));            // 16 hits in every one of the four bars of the loop
+  const fuellung = (b0) => Array.from({ length: 12 }, (_, i) => note(b0 + i / 3 + 0.1, 60 + (i % 4)));   // 12 more in bar 4 only
+  const p = modul([
+    spur(1, 'Drums', kitG('drums'), [...hh, ...Array.from({ length: 4 }, (_, i) => note(i, 36))]),
+    spur(2, 'Chords', bk('pad-warm'), [...[0, 4, 8].map((b) => note(b + 0.1, 60)), ...fuellung(12)]),
+    spur(3, 'Perc', kitG('drums'), [0, 1, 2, 3].flatMap((b) => [0.5, 1.5, 2.5, 3.5].map((x) => note(b * 4 + x, 38)))),
+  ], { loop: { an: true, von_beat: 0, bis_beat: 16 } });
+  const k = jamKarte(p, kitKlaenge);
+  const b = befundeVon(k, { strom: 2 });
+  assert.ok(b.oben_dicht, JSON.stringify(b));
+  assert.equal(b.oben_dicht.zuerst_duennen, 'track 2 "Chords"', 'the write that asks, as the module names the track');
+  assert.ok(b.oben_dicht.dichtester_takt >= 1 && b.oben_dicht.dichtester_takt <= 4);
+  const h = befundHinweise(b, 3).find((x) => /Thin track 2 "Chords" first/.test(x));
+  assert.ok(h, JSON.stringify(befundHinweise(b, 3)));
+  assert.match(h, /the layer written last \(one hole per beat, \[x x x ~\]\*4\); leave the drums that already play; do not filter\./);
+  // the map without a write that asks has no time of a write on the jam side: nobody is named, the advice of before stays
+  const ohne = befundeVon(k);
+  assert.equal(ohne.oben_dicht?.zuerst_duennen, undefined);
+});

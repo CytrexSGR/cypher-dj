@@ -408,6 +408,10 @@ began, times `faktor`. `urteil`: `frisch` below 24, `faellig` from 24, `ruhen` f
 - **The role is a guess** from what sits on the stream (`rolle_quelle: "vermutet"`); set it with `gewissen {aktion: "rolle",
   strom, rolle}`. **The weights are starting values:** at a fast tempo many bars pass in minutes (one session had a texture
   "due to rest" after 89 bars), so scale all weights with `gewissen {aktion: "faktor", wert}` (0.25 to 4).
+- **A far overdue voice calls itself.** When `warte` or the answer of your stream write says a voice has played the same
+  material for more than twice the limit of its role, that voice is next: change its figure, its sound or its role before
+  anything else. The line comes at most once per 16 bars per voice, never for a voice the human left alone (`lassen`), one
+  behind a closed fader or a stream without an instrument, and never while Stop Cypher is on.
 - **Three words of the human move it.** Praise for what plays: `gewissen {aktion: "gelobt"}` sets every counter to 0, what they
   hear and like may stand. "Too much" about one part: `gewissen {aktion: "zu_viel", strom}` puts that stream at 72 at once.
   "Leave it" about one part: his word beats the number. Wave 28 defines the action `lassen {strom, takte?}` for it (default 32

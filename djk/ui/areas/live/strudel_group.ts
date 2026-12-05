@@ -15,7 +15,8 @@ import { legeGruppeAb, stellWiederHer, GRUPPE_MUSTER } from '../../../generator/
 import { musterSatz } from './pattern_satz.ts';
 import { beatJetzt, grenzeBeats, landeBeat, auswerten } from './strudel_group_bar.ts';
 import { autoAusText } from '../../auto_off_text.ts';
-import { ersetztHinweis, faktenForm, stromHinweise, tonhoeheHinweise, type MusterFakten } from './strudel_hints.ts';
+import { ersetztHinweis, faktenForm, stromHinweise, tonhoeheHinweise, umschreibHinweis, type MusterFakten } from './strudel_hints.ts';
+import { tiefReglerHinweis } from './tief_controls.ts';
 import { stromZustand } from './strudel.ts';
 import { schreibHinweise } from './schritte_hints.ts';
 
@@ -198,11 +199,22 @@ async function strudelGruppeLauf(this: Oberflaeche, d: Record<string, unknown>):
   const w25 = new Map(liste.map((x) => [x.strom, stromHinweise(x.strom, pr.fakten[x.strom] ?? null, stromZustand.call(this, x.strom))]));
   const gelandet = liste.filter((x) => ausgang[x.strom] === 'gelandet');
   const w26 = await schreibHinweise.call(this, gelandet.map((x) => ({ strom: x.strom, text: x.text, fakten: pr.fakten[x.strom] ?? null })), new Set(gelandet.filter((x) => w25.get(x.strom)!.length > 0).map((x) => x.strom)));
-  const stroeme = liste.map((x) => ausgang[x.strom] === 'gelandet'
-    ? { strom: x.strom, nr: staende[x.strom]?.nr, ab_beat: staende[x.strom]?.ab_beat, hinweise: [...(pr.hinweise[x.strom] ?? []), ...[...w25.get(x.strom)!, ...(w26.get(x.strom) ?? []),
-      ...tonhoeheHinweise(x.strom, pr.fakten[x.strom] ?? null, stromZustand.call(this, x.strom)), ...(ersetzt.has(x.strom) ? [ersetztHinweis(x.strom, ersetzt.get(x.strom)!)] : [])].slice(0, 3)] }
-    : { strom: x.strom, verpasst: ausgang[x.strom] === 'verpasst' ? 'verpasst' : 'keine_antwort' });
+  // W31 G3: the third rewrite of a stream by the agent within 8 bars adds one hint when there is room among the three
+  const umschreibt = (andere: string[], x: Eintrag): string[] => {
+    const u = andere.length < 3 && x.text.trim() !== 'silence' ? this.gewissen.umschreibung(x.strom, von) : null;
+    return [...andere, ...(u ? [umschreibHinweis(x.strom, u)] : [])].slice(0, 3);
+  };
+  // W31 G5: the graph of a stream brings a sub of its own while another stream holds the bass (asked only when the three places are not taken)
+  const mitG5 = async (andere: string[], x: Eintrag): Promise<string[]> => {
+    const bis3 = umschreibt(andere, x);
+    const t = von === 'cypher' && bis3.length < 3 && x.text.trim() !== 'silence' ? await tiefReglerHinweis.call(this, x.strom).catch(() => null) : null;
+    return t ? [...bis3, t] : bis3;
+  };
+  const stroeme = await Promise.all(liste.map(async (x) => ausgang[x.strom] === 'gelandet'
+    ? { strom: x.strom, nr: staende[x.strom]?.nr, ab_beat: staende[x.strom]?.ab_beat, hinweise: [...(pr.hinweise[x.strom] ?? []), ...await mitG5([...w25.get(x.strom)!, ...(w26.get(x.strom) ?? []),
+      ...tonhoeheHinweise(x.strom, pr.fakten[x.strom] ?? null, stromZustand.call(this, x.strom)), ...(ersetzt.has(x.strom) ? [ersetztHinweis(x.strom, ersetzt.get(x.strom)!)] : [])], x)] }
+    : { strom: x.strom, verpasst: ausgang[x.strom] === 'verpasst' ? 'verpasst' : 'keine_antwort' }));
   this.opt.log?.({ typ: 'muster_gruppe', gruppe, stroeme: liste.map((x) => x.strom), ab_beat: ab, verpasst: schlecht.map((x) => x.strom) });
-  const gewissen = this.gewissen.hinweis(null, this.gewissenRolle);   // W26 W3: ONE hint when a stream outside this group is overdue
+  const gewissen = (von === 'cypher' ? this.gewissen.ruf(this.gewissenRolle, null)?.zeile : undefined) ?? this.gewissen.hinweis(null, this.gewissenRolle);   // W26 W3: ONE hint when a stream outside this group is overdue; W31 G2: the far overdue line first
   return { code: 200, j: { ok: true, gruppe, ab_beat: ab, takt: ab / proTakt + 1, stroeme, ...(gewissen ? { hinweise: [gewissen] } : {}) } };
 }

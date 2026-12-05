@@ -22,6 +22,7 @@ import { ankerAbstand, bogenPegelziele, liegenGeblieben, spurPfade } from './lie
 import { bogenPruefen } from './bogen_hints.ts';
 import { startRampenHinweise } from '../live/path_hints.ts';
 import { bogenHoechsterHinweise } from '../live/hoechster_fader.ts';
+import { filterRittFahrten } from '../live/filter_ritt.ts';
 
 const NACH_AB = /^nach:([a-z0-9_-]{1,32})$/;
 
@@ -132,7 +133,8 @@ export async function spurStart(this: Oberflaeche, d: Record<string, unknown>, a
   const abstand = ankerAbstand(anker, u.beat, proTaktA, r.spur.fahrten.length ? Math.min(...r.spur.fahrten.map((f) => f.ab_takt)) : 1);   // W25 F3
   if (nachName !== undefined) delete abstand.hinweise;   // chaining puts the anchor at the end of the running arc on purpose: no "anchor sooner" advice
   const hinw = [...(abstand.hinweise ?? []), ...startRampenHinweise.call(this, r.spur.fahrten, anker, intern.bogen ? 'arc' : 'track'),
-    ...bogenHoechsterHinweise.call(this, r.spur.fahrten)];   // W28 B2: a running regler ramp on a path this start moves; B3: a stream fader that ends as the highest
+    ...bogenHoechsterHinweise.call(this, r.spur.fahrten),   // W28 B2: a running regler ramp on a path this start moves; B3: a stream fader that ends as the highest
+    ...(quelle === 'cypher' ? await filterRittFahrten.call(this, r.spur.fahrten).catch(() => []) : [])];   // W31 G4: a filter ride on a sub
   const hinweisFeld = hinw.length > 0 ? { hinweise: hinw } : {};
   if (probe) {
     const pruefung = intern.ohnePruefung ? {} : await bogenPruefen.call(this, r.spur.fahrten);   // W28 B1: per section the hints single stream writes give
