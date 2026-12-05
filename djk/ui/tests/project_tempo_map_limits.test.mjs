@@ -87,8 +87,9 @@ test('the loop hint appears on tempo_punkt and loop_setzen, not when the tempos 
   assert.equal(a.hinweise[0].hinweis, 'tempo_loop_naht');
   assert.equal(a.hinweise[0].index, 0);
   assert.match(a.hinweise[0].text, /loop/);
-  assert.doesNotMatch(a.hinweise[0].text, /jumps/, 'later passes keep the end tempo, the tempo does not jump at every seam');
-  assert.match(a.hinweise[0].text, /after the first pass/);
+  assert.doesNotMatch(a.hinweise[0].text, /jumps/, 'the core ramps at the seam, the tempo does not jump');
+  assert.match(a.hinweise[0].text, /every pass after the first begins with a one-beat ramp from 140 BPM back to 120 BPM/, 'what the core does at the wrap (wave 29 K1)');
+  assert.doesNotMatch(a.hinweise[0].text, /holds|keeps/);
   assert.doesNotMatch(a.hinweise[0].text, /[äöüß]/);
   // the same tempo at both ends of the loop: no hint
   assert.equal(lauf(p, punkt(2, 140)).hinweise, undefined);
@@ -102,6 +103,18 @@ test('the loop hint appears on tempo_punkt and loop_setzen, not when the tempos 
   assert.equal(lauf(q, { befehl: 'loop_setzen', an: false, von_beat: 8, bis_beat: 16 }).hinweise, undefined);
   assert.equal(lauf(b.projekt, { befehl: 'spur_neu', art: 'audio', name: 'B' }).hinweise, undefined);
   assert.equal(lauf(b.projekt, { befehl: 'loop_setzen', an: true, von_beat: 8, bis_beat: 16 }).hinweise, undefined, 'nothing changed');
+});
+
+test('the loop hint says what happens when the core adds no seam ramp (a change in the first beat or over the loop end)', () => {
+  const p = basis({ befehl: 'loop_setzen', an: true, von_beat: 8, bis_beat: 16 });
+  const a = lauf(p, punkt(8.5, 100), punkt(12, 140));   // an entry inside the first beat of the loop
+  assert.equal(a.hinweise.length, 2, 'one hint per command that changes the ends of the loop');
+  assert.match(a.hinweise[1].text, /no ramp is added at the wrap/);
+  assert.doesNotMatch(a.hinweise[1].text, /one-beat ramp/);
+  const b = lauf(p, punkt(15, 140, { rampe_beats: 2 }));   // a ramp over the loop end
+  assert.match(b.hinweise[0].text, /no ramp is added at the wrap/);
+  const c = lauf(p, punkt(9, 140));   // an entry right behind the first beat leaves room for the ramp
+  assert.match(c.hinweise[0].text, /one-beat ramp/);
 });
 
 test('tempoHinweise: pure function of the old and the new state, carries the index', () => {

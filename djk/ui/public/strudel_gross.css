@@ -133,6 +133,8 @@
 .sg-gewissen[data-urteil="ruhen"] { color: var(--warn); border-color: var(--warn); background: color-mix(in srgb, var(--warn) 20%, transparent); }
 .sg-gewissen[data-urteil="ueberfaellig"] { color: var(--bg); border-color: var(--kill); background: var(--kill); }
 .sg-gewissen[data-urteil="gelassen"] { color: var(--dim); border-style: dashed; }
+/* Wave 29 P3: a voice behind a closed fader (nobody hears it) is dimmed whatever its step, so it is never the highlighted mark. */
+.sg-gewissen[data-unhoerbar] { color: var(--dim); border-color: var(--line); background: transparent; opacity: .55; }
 
 /* Wave 28 U2: the step map under the columns of the large view (its own grid row; a column keeps its size and scrolls, the panel is capped). */
 .sg-karte { display: none; }

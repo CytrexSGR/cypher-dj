@@ -1,7 +1,7 @@
 // MIDI import planner (project/midi_import.ts): the plan runs through the real command path; fixtures are built from bytes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { leseSmf } from '../project/smf.ts';
+import { leseSmf, smfTempi } from '../project/smf.ts';
 import { planeImport, MidiImportFehler, polyphonie, graphFuerProgramm, orchesterProgramm, GRAPH_FADER_DB } from '../project/midi_import.ts';
 import { graphLatenz, graphenOrdner } from '../graphs.ts';
 import fs from 'node:fs';
@@ -156,6 +156,56 @@ test('40 tempi: the map is cut at 31 entries with a hint that names the beat whe
   assert.equal(p.tempo_karte.at(-1).beat, 62);
   const h = plan.bericht.hinweise.find((x) => x.code === 'midi_tempo_karte_gekuerzt');
   assert.ok(h && /beat 62/.test(h.text), JSON.stringify(h));
+});
+
+// wave 29 T4: the export writes a ramp as one tempo event per beat (smfTempi); the import reads such a run back as ONE ramp entry
+const eventeAusKarte = (karte, basis, bis) => {
+  const t = smfTempi(karte, basis, 0, bis);
+  return t.map((x, i) => [x.bpm, Math.round((x.beat - (i ? t[i - 1].beat : 0)) * 192)]);
+};
+const kartenPlan = (liste, p = neuesProjekt('t')) => planeImport(leseSmf(mitTempi(liste)), p, {}, ctx);
+
+test('T4: a ramp of 32 beats written as steps per beat comes back as one ramp, not as 32 entries that hit the limit of 31', () => {
+  const karte = [{ beat: 64, bpm: 140 }, { beat: 96, bpm: 100, rampe_beats: 32 }];
+  const plan = kartenPlan(eventeAusKarte(karte, 120, 160));
+  const p = lauf(neuesProjekt('t'), plan);
+  assert.equal(p.tempo_bpm, 120);
+  assert.deepEqual(p.tempo_karte, [{ beat: 64, bpm: 140 }, { beat: 96, bpm: 100, rampe_beats: 32 }]);
+  assert.equal(plan.bericht.hinweise.some((h) => h.code === 'midi_tempo_karte_gekuerzt'), false);
+  const h = plan.bericht.hinweise.find((x) => x.code === 'midi_tempo_rampe');
+  assert.ok(h && /1 tempo ramp/.test(h.text) && /33 tempo events/.test(h.text), JSON.stringify(h));
+});
+
+test('T4: a step, three ramps (12, 3 and 5 beats, rising and falling) and the steps between them', () => {
+  const karte = [{ beat: 8, bpm: 150 }, { beat: 16, bpm: 90, rampe_beats: 12 }, { beat: 48, bpm: 130, rampe_beats: 3 }, { beat: 60, bpm: 110, rampe_beats: 5 }];
+  const p = lauf(neuesProjekt('t'), kartenPlan(eventeAusKarte(karte, 120, 80)));
+  assert.deepEqual(p.tempo_karte, [{ beat: 8, bpm: 150 }, { beat: 16, bpm: 90, rampe_beats: 12 }, { beat: 48, bpm: 130, rampe_beats: 3 },
+    { beat: 60, bpm: 110, rampe_beats: 5 }]);
+});
+
+test('T4: tempo events one beat apart that are no ramp of this export stay steps; a run of two events is no ramp', () => {
+  const treppe = [[100, 0], [110, 192], [105, 192], [140, 192], [90, 192], [120, 192]];   // no common ramp through these
+  const p = lauf(neuesProjekt('t'), kartenPlan(treppe));
+  assert.deepEqual(p.tempo_karte, [{ beat: 1, bpm: 110 }, { beat: 2, bpm: 105 }, { beat: 3, bpm: 140 }, { beat: 4, bpm: 90 }, { beat: 5, bpm: 120 }]);
+  const zwei = lauf(neuesProjekt('t'), kartenPlan([[100, 0], [120, 192 * 4], [130, 192]]));
+  assert.deepEqual(zwei.tempo_karte, [{ beat: 4, bpm: 120 }, { beat: 5, bpm: 130 }]);
+});
+
+test('T4: a long run of tempo events one beat apart that is no ramp is planned in bounded time and cut at 31 entries', () => {
+  const lang = [[100, 0]];
+  for (let i = 0; i < 6000; i++) lang.push([i % 2 ? 110 : 131, 192]);   // 6000 events, no ramp through them
+  const t0 = process.hrtime.bigint();
+  const plan = kartenPlan(lang);
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  assert.ok(ms < 3000, `planned in ${Math.round(ms)} ms`);
+  assert.equal(lauf(neuesProjekt('t'), plan).tempo_karte.length, 31);
+  assert.ok(plan.bericht.hinweise.some((h) => h.code === 'midi_tempo_karte_gekuerzt'));
+});
+
+test('T4: a ramp that is cut by the end of the export (no target event) is not guessed', () => {
+  const karte = [{ beat: 8, bpm: 80, rampe_beats: 16 }];
+  const p = lauf(neuesProjekt('t'), kartenPlan(eventeAusKarte(karte, 120, 16)));   // the file ends at beat 16, halfway
+  assert.equal(p.tempo_karte.every((e) => e.rampe_beats === undefined), true);
 });
 
 test('a file with one tempo writes no map command', () => {

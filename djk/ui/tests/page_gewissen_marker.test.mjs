@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installiere, attrappe } from './helpers/pages_mock.mjs';
-import { STUFE, markeVon, menuePunkte, abfrageMs, fehlerSatz, ROLLEN } from '../public/gewissen_marker.js';
+import { STUFE, markeVon, menuePunkte, abfrageMs, fehlerSatz, ROLLEN, darfFragen, ABFRAGE_LIMIT_MS } from '../public/gewissen_marker.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8');
@@ -157,4 +157,90 @@ test('praised, leave it and a role send their bodies; a refusal is shown to the 
   postAntwort = null;
   const m = attrappe.body.querySelectorAll('#meldung')[0];
   assert.match(m.textContent, /Counter: aktion: one of/); assert.equal(m.className, 'fehler');
+});
+
+// ---- wave 29 P1: ask only while the view and the tab are shown, and give the request a limit
+const sichtbarSetzen = (tab, deck) => { document.visibilityState = tab; attrappe.body.querySelectorAll('#deck-c')[0].hidden = !deck; };
+
+test('wave 29 P1: the rule is pure: the tab and the view must both be shown', () => {
+  assert.equal(darfFragen({ tab: 'visible', ansicht: true }), true);
+  assert.equal(darfFragen({ tab: undefined, ansicht: true }), true, 'no visibility API: counts as shown');
+  assert.equal(darfFragen({ tab: 'hidden', ansicht: true }), false);
+  assert.equal(darfFragen({ tab: 'visible', ansicht: false }), false);
+  assert.ok(ABFRAGE_LIMIT_MS >= 1000 && ABFRAGE_LIMIT_MS <= 5000, 'a limit of a few seconds, below the longest interval');
+});
+
+test('wave 29 P1: a hidden tab or a hidden view asks nothing; the first follow-up after it is shown asks at once', async () => {
+  gewAntwort = { stand: [zeile(1, 'faellig', { takte_alt: 26 })] };
+  await frage(Date.now() + 9e6);
+  const n = gets();
+  sichtbarSetzen('hidden', true);
+  await frage(Date.now() + 9e6 + 20000);
+  assert.equal(gets(), n, 'tab hidden: no ask however long ago the last one was');
+  sichtbarSetzen('visible', false);
+  await frage(Date.now() + 9e6 + 40000);
+  assert.equal(gets(), n, 'view hidden: no ask');
+  assert.equal(marke(1).hidden, false, 'the marks keep what they show');
+  sichtbarSetzen('visible', true);
+  await frage(Date.now() + 9e6 + 60000);
+  assert.equal(gets(), n + 1, 'shown again: asks');
+});
+
+test('wave 29 P1: a request that never answers is cut at the limit, the marks keep their picture and the next ask goes out', async () => {
+  const echt = globalThis.fetch, echtZeit = globalThis.setTimeout;
+  const signale = [], limits = [];
+  globalThis.fetch = (url, opt = {}) => new Promise((_ok, nein) => { signale.push(opt.signal); opt.signal?.addEventListener('abort', () => nein(new Error('aborted'))); });
+  globalThis.setTimeout = (f, ms) => { limits.push([f, ms]); return echtZeit(() => {}, 0); };
+  try {
+    const t = Date.now() + 11e6;
+    gew.auffrischeGewissen(t);
+    assert.equal(signale.length, 1, 'the request carries an abort signal');
+    assert.equal(limits.at(-1)[1], ABFRAGE_LIMIT_MS, 'and a timer of the limit');
+    gew.auffrischeGewissen(t + 30000);
+    assert.equal(signale.length, 1, 'while it is out no second request goes');
+    limits.at(-1)[0]();   // the limit passes
+    await new Promise((r) => echtZeit(r, 10));
+    assert.equal(signale[0].aborted, true);
+    assert.equal(marke(1).hidden, false, 'the picture of the last answer stays');
+    gew.auffrischeGewissen(t + 60000);
+    assert.equal(signale.length, 2, 'after the cut the next ask goes out');
+    limits.at(-1)[0]();   // cut this one too, so no request stays out for the tests after
+    await new Promise((r) => echtZeit(r, 10));
+  } finally { globalThis.fetch = echt; globalThis.setTimeout = echtZeit; }
+  await warte();
+});
+
+// ---- wave 29 P3: the mark of a voice behind a closed fader
+test('wave 29 P3: a voice behind a closed fader gets a dimmed mark with its own title and never the strongest step', () => {
+  const laut = markeVon(zeile(1, 'ueberfaellig', { takte_alt: 80, gewissen: 80 })), still = markeVon(zeile(1, 'ueberfaellig', { takte_alt: 80, gewissen: 80, unhoerbar: true }));
+  assert.equal(laut.unhoerbar, undefined, 'an audible voice carries no flag');
+  assert.equal(still.unhoerbar, true);
+  assert.equal(still.text, laut.text, 'it still says how old the material is');
+  assert.match(still.titel, /behind a closed fader/);
+  assert.match(still.titel, /Stream 1 \(bass\)/);
+  assert.ok(still.stufe < laut.stufe, 'never the strongest step');
+  assert.equal(markeVon(zeile(1, 'frisch', { unhoerbar: true })), null, 'fresh stays without a mark, closed fader or not');
+  assert.match(markeVon(zeile(2, 'gelassen', { takte_alt: 12, unhoerbar: true })).titel, /behind a closed fader/);
+});
+
+test('wave 29 P3: the page dims the mark of such a voice (data-unhoerbar) and takes it back when the fader opens', async () => {
+  sichtbarSetzen('visible', true);
+  gewAntwort = { stand: [zeile(1, 'ueberfaellig', { takte_alt: 80, gewissen: 80, unhoerbar: true }), zeile(2, 'ueberfaellig', { takte_alt: 80, gewissen: 80 })] };
+  await frage(Date.now() + 13e6);
+  assert.equal(marke(1).dataset.unhoerbar, '1'); assert.match(marke(1).title, /behind a closed fader/);
+  assert.notEqual(marke(1).dataset.stufe, '3');
+  assert.ok(!marke(2).dataset.unhoerbar, 'the audible voice is not dimmed'); assert.equal(marke(2).dataset.stufe, '3');
+  gewAntwort = { stand: [zeile(1, 'ueberfaellig', { takte_alt: 80, gewissen: 80 })] };
+  await frage(Date.now() + 14e6);
+  assert.ok(!marke(1).dataset.unhoerbar, 'the fader opened: the mark is as strong as before'); assert.equal(marke(1).dataset.stufe, '3');
+  assert.doesNotMatch(marke(1).title, /closed fader/);
+});
+
+test('wave 29 P3: the dimmed mark is drawn with existing tokens only, after the steps, so it never shows the highlight', () => {
+  const css = fs.readFileSync(path.join(PUBLIC, 'strudel_gross.css'), 'utf8');
+  const regel = /\.sg-gewissen\[data-unhoerbar\]\s*\{([^}]*)\}/.exec(css);
+  assert.ok(regel, 'a rule for the dimmed mark');
+  assert.ok(css.indexOf(regel[0]) > css.indexOf('.sg-gewissen[data-urteil="ueberfaellig"]'), 'it comes after every step and wins over them');
+  assert.match(regel[1], /background:\s*transparent/); assert.match(regel[1], /color:\s*var\(--dim\)/); assert.match(regel[1], /border-color:\s*var\(--line\)/); assert.match(regel[1], /opacity/);
+  assert.doesNotMatch(regel[1], /#[0-9a-f]{3,8}\b|rgb\(/i, 'no new colour');
 });

@@ -274,6 +274,7 @@ void ArrBkSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, Arr
       blenden_.fetch_add(1, std::memory_order_relaxed);
       {
         cypherdj::dsp::DenormalSchutz schutz;
+        cypher_bk_takt(alt, beat0_, bps_);   // wave 29 K2: the tail fades out at the beat and tempo of this block, as the regular block below gets them
         cypher_bk_block(alt, puf_l, puf_r, static_cast<size_t>(m));
       }
       for (int i = 0; i < m; ++i) {

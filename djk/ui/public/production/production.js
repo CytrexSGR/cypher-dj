@@ -407,6 +407,8 @@ export function fehlerText(r) {
   if (TRACKER_GRUENDE.has(code) && typeof r?.j?.detail === 'string' && r.j.detail !== '') return `${FEHLER_TEXT[code]}: ${r.j.detail}`;
   // kein_instrument has two meanings: a plugin that is no instrument, and a sampler import that gives no zone (a .sfz, a folder): the server text names which
   if (code === 'kein_instrument' && typeof r?.j?.text === 'string' && r.j.text !== '') return `${r.j.text.charAt(0).toUpperCase()}${r.j.text.slice(1)}`;
+  // tempo_karte has two meanings: a tempo ramp refused under a map (POST /tempo), and a recording across a tempo change (POST /proj/aufnahme): the server text names which
+  if (code === 'tempo_karte' && typeof r?.j?.text === 'string' && r.j.text !== '') return r.j.text;
   return mehrdeutigText(r) ?? FEHLER_TEXT[code] ?? `Rejected: ${code ?? `HTTP ${r?.status}`}`;
 }
 // D1 V2 Nachzug (7c, 7d): eine angenommene Änderung, die der Kern nicht nachvollzieht, ist kein stiller Erfolg. /proj/aendern (und
@@ -437,7 +439,7 @@ export const HINWEIS_TEXT = {
   // 1.12: a write to a parameter on which a lane lies (the server's text names the lane; this one is the fallback)
   lane_treibt: 'This parameter is driven by an automation lane while the arrangement plays: the value is saved as the rest value',
   // Tempo map: the loop ends at another tempo than it starts at (the server's text names both tempi; this one is the fallback)
-  tempo_loop_naht: 'The loop ends at another tempo than it starts at: after the first pass the loop starts at the tempo of its end',
+  tempo_loop_naht: 'The loop ends at another tempo than it starts at: every pass after the first begins with a one-beat ramp back to the tempo of the loop start',
 };
 // the server text names the lane by id and target ("lane a1 (fader)"); the page names it by its readable label ("the Volume lane")
 function laneHinweisText(h) {

@@ -7,7 +7,7 @@ import { type Json, http, mitRev, fehlerAntwort, type Werkzeug } from './hand_co
 type Antwort = { code: number; j: Json };
 
 const MAX_SPUREN = 8;
-const ARGUMENTE = ['neu', 'tempo', 'vorlage', 'spur', 'instrument', 'name', 'muster', 'bezeichnung', 'ueberschreiben', 'stumm', 'szene', 'sichern', 'loeschen', 'start', 'stopp', 'nach_produktion', 'zurueck', 'take', 'takes', 'szenen', 'takte'];
+const ARGUMENTE = ['neu', 'tempo', 'vorlage', 'spur', 'instrument', 'name', 'muster', 'bezeichnung', 'ueberschreiben', 'stumm', 'szene', 'sichern', 'loeschen', 'start', 'stopp', 'nach_produktion', 'zurueck', 'take', 'takes', 'szenen', 'takte', 'schritte', 'pruefen'];
 const KEIN_MODUL = 'no module is open: create one with jam {neu: "<name>"} (a workbench module for jamming)';
 const KEIN_TAKE = 'a take exists once the transport has played with the jam open: start it with jam {start: true} and play (a take also counts while it runs); jam {takes: true} lists the takes';
 const HINWEIS_ENTWURF = 'The module is still open and keeps playing. Open the draft with proj_oeffnen {slug}: opening switches the project and silences the jam, so say so first and wait for a word.';
@@ -53,8 +53,8 @@ function pruefe(p: Json): Antwort | null {
     if (p[k] === undefined || p[k] === false) return false;
     return p[k] === true ? true : ungueltig(`${k}: true expected`);
   };
-  const takes = schalter('takes'), produktion = schalter('nach_produktion');
-  for (const x of [takes, produktion]) if (typeof x !== 'boolean') return x;
+  const takes = schalter('takes'), produktion = schalter('nach_produktion'), schritte = schalter('schritte'), pruefen = schalter('pruefen');
+  for (const x of [takes, produktion, schritte, pruefen]) if (typeof x !== 'boolean') return x;
   const start = schalter('start'), stopp = schalter('stopp'), sichern = schalter('sichern'), loeschen = schalter('loeschen');
   for (const x of [start, stopp, sichern, loeschen]) if (typeof x !== 'boolean') return x;
   if (p.stumm !== undefined && typeof p.stumm !== 'boolean') return ungueltig('stumm: true or false expected');
@@ -71,9 +71,9 @@ function pruefe(p: Json): Antwort | null {
   if (p.takte !== undefined && (typeof p.takte !== 'number' || !Number.isInteger(p.takte) || p.takte < 1 || p.takte > 64)) return ungueltig('takte: a whole number from 1 to 64 expected');
   if (p.zurueck !== undefined && (typeof p.zurueck !== 'number' || !Number.isInteger(p.zurueck) || p.zurueck < 1)) return ungueltig('zurueck: a bar number (whole number from 1) expected');
   const zurueck = p.zurueck !== undefined;
-  const gruppen = [p.neu !== undefined, p.spur !== undefined, p.szene !== undefined, start, stopp, takes, produktion, zurueck].filter(Boolean).length;
-  if (gruppen > 1) return ungueltig('one thing per call: neu, spur, szene, start, stopp, takes, nach_produktion or zurueck');
-  if (gruppen === 0) return ungueltig('nothing to do: give neu, spur, szene, start, stopp, takes, nach_produktion or zurueck (jam {} reads the module)');
+  const gruppen = [p.neu !== undefined, p.spur !== undefined, p.szene !== undefined, start, stopp, takes, schritte, produktion, zurueck].filter(Boolean).length;
+  if (gruppen > 1) return ungueltig('one thing per call: neu, spur, szene, start, stopp, takes, schritte, nach_produktion or zurueck');
+  if (gruppen === 0) return ungueltig('nothing to do: give neu, spur, szene, start, stopp, takes, schritte, nach_produktion or zurueck (jam {} reads the module)');
   if (p.take !== undefined && !produktion && !zurueck) return ungueltig('take belongs to nach_produktion or zurueck');
   if ((p.szenen !== undefined || p.takte !== undefined) && !produktion) return ungueltig('szenen and takte belong to nach_produktion');
   if (p.take !== undefined && p.szenen !== undefined) return ungueltig('take or szenen, not both');
@@ -86,7 +86,9 @@ function pruefe(p: Json): Antwort | null {
     if (p.muster !== undefined && p.stumm !== undefined) return ungueltig('muster and stumm in one call: one step at a time');
     if (p.instrument !== undefined && geraetVon(p.instrument) === null) return ungueltig('instrument: bk:<graph>, kit:<name>, rb338 or surge:<patch> expected');
     if ((p.bezeichnung !== undefined || p.ueberschreiben !== undefined) && p.muster === undefined) return ungueltig('bezeichnung and ueberschreiben belong to muster');
-  } else if (['instrument', 'name', 'muster', 'bezeichnung', 'ueberschreiben', 'stumm'].some((k) => p[k] !== undefined)) return ungueltig('instrument, name, muster, bezeichnung and stumm need spur');
+    if (pruefen && p.muster === undefined) return ungueltig('pruefen belongs to muster');
+    if (pruefen && p.instrument !== undefined) return ungueltig('pruefen writes nothing: not together with instrument (it would make the track)');
+  } else if (['instrument', 'name', 'muster', 'bezeichnung', 'ueberschreiben', 'stumm', 'pruefen'].some((k) => p[k] !== undefined)) return ungueltig('instrument, name, muster, bezeichnung, pruefen and stumm need spur');
   return null;
 }
 
@@ -166,7 +168,7 @@ async function spurStufen(p: Json, spuren: Spur[]): Promise<Antwort> {
   if (spurId === undefined) return fehlerAntwort(400, 'spur_unbekannt', `the module has ${spuren.length} tracks (1 to ${spuren.length}); add track ${spuren.length + 1} with jam {spur: ${spuren.length + 1}, instrument: ...}`);
   const r = p.muster !== undefined
     ? await http('POST', '/proj/jam/muster', { spur_id: spurId, code: p.muster, ...(p.bezeichnung === undefined ? {} : { bezeichnung: p.bezeichnung }),
-      ...(p.ueberschreiben === undefined ? {} : { ueberschreiben: p.ueberschreiben }) })
+      ...(p.ueberschreiben === undefined ? {} : { ueberschreiben: p.ueberschreiben }), ...(p.pruefen === true ? { pruefen: true } : {}) })
     : await http('POST', '/proj/jam/ruhe', { spur_id: spurId, ruht: p.stumm });
   const s = sprichZiele(sprich(r));
   return s.code >= 400 || angelegt === undefined ? s : { code: s.code, j: { ...s.j, instrument_gesetzt: angelegt } };
@@ -181,6 +183,7 @@ async function jam(p: Json): Promise<Antwort> {
   if (f) return f;
   if (p.neu !== undefined) return sprich(await neuesModul(p));
   if (p.takes === true) return sprich(await http('GET', '/proj/jam/takes'));
+  if (p.schritte === true) return sprich(await http('GET', '/proj/jam/schritte'));
   if (p.nach_produktion === true) {
     const r = sprich(await http('POST', '/proj/jam/produktion', p.szenen !== undefined ? { szenen: p.szenen, ...(p.takte === undefined ? {} : { takte: p.takte }) }
       : p.take !== undefined ? { take: p.take } : {}));
@@ -207,7 +210,11 @@ export const WERKZEUGE_JAM: Werkzeug[] = [
     + '{spur: n, instrument: bk:<graph> | kit:<name> | rb338 | surge:<patch>, name?} adds track n (the next free number) or changes the instrument of track n (1 to 8; a ninth is spur_voll; '
     + 'a Surge track without its host is wirt_fehlt, start it with instrumente {produktion}). '
     + '{spur: n, muster: code, bezeichnung?, ueberschreiben?} writes a Strudel pattern into track n (label every write); answers takt_ab (the bar it lands on, null with sofort true when the transport stands), '
-    + 'periode_takte, loop_takte, naht, ohne_ziel, hinweise (Strudel warnings such as a skipped arithmetic on a control pattern: the pattern plays unchanged there), and ruht true with a hinweis when the track rests (the pattern is written but silent until stumm false); refused with muster_fehler / muster_zu_gross / muster_zeit (the evaluation text) and handarbeit_vorhanden (hand work in the track: ueberschreiben true replaces it). '
+    + 'periode_takte, loop_takte, naht, ohne_ziel, hinweise (Strudel warnings such as a skipped arithmetic on a control pattern: the pattern plays unchanged there; then up to 3 hints on the step map '
+    + 'that this track takes part in, with the tracks named as jam {} names them: low hits together with another track, too dense above the low end, a track with no hole), and ruht true with a hinweis when the track rests (the pattern is written but silent until stumm false); refused with muster_fehler / muster_zu_gross / muster_zeit (the evaluation text) and handarbeit_vorhanden (hand work in the track: ueberschreiben true replaces it). '
+    + '{spur: n, muster: code, pruefen: true} is the dry run: it evaluates and answers what the write would (the errors as refusals, hinweise, karte = the row of track n in the map with that pattern, and the findings it takes part in) and writes nothing, no bar is set. '
+    + '{schritte: true} reads the step map of the module as it will sound, read-only and under 4 KB: stroeme [{strom = track number, spur = its name, stimmen [{name, schritte, raster, tief, ...}], ruht}] on the 16th grid of the first bar, '
+    + 'gesamt, text (one line per voice) and the findings tief_auf_tief, ohne_loch, oben_dicht with hinweise (what to do); gekuerzt names what a large module left out. Look at it before a bass or a second percussion layer goes in. '
     + '{spur: n, stumm: true | false} rests or lifts the rest of track n at the next bar line (answers takt_ab). '
     + '{szene: name, sichern: true} saves the current state of all tracks as a scene (same name overwrites, at most 16); {szene: name} launches it at the next bar line (answers takt_ab and the tracks that change); '
     + '{szene: name, loeschen: true} deletes it (szene_unbekannt, szenen_voll). '
@@ -246,8 +253,10 @@ export const WERKZEUGE_JAM: Werkzeug[] = [
       takte: { type: 'integer', minimum: 1, maximum: 64, description: 'with szenen: bars per scene (default 8)' },
       zurueck: { type: 'integer', minimum: 1, description: 'bar of a take whose track states come back at the next bar line (the mixer is not reset); with take n for another take' },
       takes: { type: 'boolean', description: 'true lists the takes of the module (take, zeit, takte, wer, laeuft)' },
+      schritte: { type: 'boolean', description: 'true reads the step map of the module\'s tracks with the findings (low hits together, too dense, no hole), read-only' },
+      pruefen: { type: 'boolean', description: 'with spur and muster: the dry run, answers the hints and the map row of the track and writes nothing' },
     } },
-    aktion: (p) => (p.stopp === true ? 'stopp' : p.nach_produktion === true ? 'nach_produktion' : p.takes === true ? 'takes' : null),
+    aktion: (p) => (p.stopp === true ? 'stopp' : p.nach_produktion === true ? 'nach_produktion' : p.takes === true ? 'takes' : p.schritte === true ? 'schritte' : null),
     lauf: jam },
 ];
 

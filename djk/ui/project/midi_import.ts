@@ -7,6 +7,7 @@ import {
   MAX_BEAT, MAX_BK_SPUREN, MAX_CLIPS, MAX_NOTEN, MAX_SPUREN, TEMPO_MAX, TEMPO_MIN, taktartOk, neueId, type Projekt,
 } from './model.ts';
 import { rbNorm } from './rb_mapping.ts';
+import { beatZuSek } from '../public/production/tempo_map.js';
 
 // The poly profile never hands out more than 8 Baukasten tracks on its own: MAX_BK_SPUREN is 32 since groove machines K5 (16 since 2026-11-18), the
 // rest belongs to the live
@@ -133,14 +134,49 @@ function dauerSekunden(d: SmfDatei, bisTick: number): number | null {
 }
 
 const TEMPO_KARTE_MAX = 31;   // entries of a tempo map (the model's limit, tempo_map_model.ts)
+const RAMPE_SUCHE_MAX = 4096;   // beats a ramp search looks ahead: bounds the work in a long run of events one beat apart
+type KartenEintrag = { beat: number; bpm: number; rampe_beats?: number };
+const RAMPE_TOLERANZ = 1e-3;  // relative: the events carry whole microseconds per quarter note and the report rounds to 0.01 bpm
+
+/** Do the events i..ende (one beat apart) read as a ramp from `vor` bpm that starts on beat b[i] and reaches b[ende].bpm after ende - i beats? */
+function passtRampe(b: KartenEintrag[], i: number, ende: number, vor: number): boolean {
+  const ziel = b[ende].bpm, n = ende - i, s = b[i].beat;
+  if (Math.abs(ziel - vor) < 0.05) return false;                      // a constant tempo written on every beat is no ramp
+  const karte = [{ beat: s, bpm: ziel, rampe_beats: n }];
+  for (let k = 0; k < n; k++) {                                       // the export writes 60 / (seconds of the beat) for every beat of the ramp
+    const erwartet = 60 / (beatZuSek(karte, vor, s + k + 1) - beatZuSek(karte, vor, s + k));
+    if (Math.abs(erwartet - b[i + k].bpm) > RAMPE_TOLERANZ * erwartet) return false;
+  }
+  return true;
+}
 /**
- * Every tempo event of the file as the base tempo and a tempo map of steps (D1): beat = tick / ticksProViertel. An event closer than one beat to the
- * one before it folds into it (the later bpm wins, hint `midi_tempo_gefaltet`); a bpm outside the project range is clamped (`midi_tempo_geklemmt`);
+ * A ramp of the export is one tempo event per beat (the average tempo of that beat) and one event with the target tempo where it ends. A run of such
+ * events whose values are exactly those of a time-linear ramp from the tempo before it becomes ONE entry `{beat, bpm: target, rampe_beats}`; every
+ * other event stays a step. A ramp at the very start of the file or one cut off by the end of the file has no known start or target and stays steps.
+ */
+function rampenLesen(b: KartenEintrag[]): { liste: KartenEintrag[]; rampen: number; ereignisse: number } {
+  const aus: KartenEintrag[] = b.length ? [b[0]] : [];
+  let rampen = 0, ereignisse = 0, i = 1;
+  while (i < b.length) {
+    if (aus.length > TEMPO_KARTE_MAX) { for (; i < b.length; i++) aus.push(b[i]); break; }   // the rest is cut anyway: no search there
+    let j = i;
+    while (j + 1 < b.length && j - i < RAMPE_SUCHE_MAX && Math.abs(b[j + 1].beat - b[j].beat - 1) < 1e-9) j++;
+    let n = 0;
+    for (let ende = j; ende >= i + 2 && n === 0; ende--) if (passtRampe(b, i, ende, aus[aus.length - 1].bpm)) n = ende - i;
+    if (n > 0) { aus.push({ beat: b[i].beat, bpm: b[i + n].bpm, rampe_beats: n }); rampen++; ereignisse += n + 1; i += n + 1; } else { aus.push(b[i]); i++; }
+  }
+  return { liste: aus, rampen, ereignisse };
+}
+
+/**
+ * Every tempo event of the file as the base tempo and a tempo map (D1): beat = tick / ticksProViertel. An event closer than one beat to the
+ * one before it folds into it (the later bpm wins, hint `midi_tempo_gefaltet`); events one beat apart that make up a ramp of the export become one
+ * ramp entry (hint `midi_tempo_rampe`); a bpm outside the project range is clamped (`midi_tempo_geklemmt`);
  * more than 31 entries (or beats beyond the project's end) are cut (`midi_tempo_karte_gekuerzt`, naming the beat where the map ends).
  */
-function tempoKarteAusDatei(d: SmfDatei, hinweise: BerichtHinweis[]): { basis: number; eintraege: { beat: number; bpm: number }[] } {
+function tempoKarteAusDatei(d: SmfDatei, hinweise: BerichtHinweis[]): { basis: number; eintraege: KartenEintrag[] } {
   const tpq = d.ticksProViertel;
-  const behalten: { beat: number; bpm: number }[] = [];
+  const behalten: KartenEintrag[] = [];
   let gefaltet = 0;
   for (const t of d.tempi) {
     const beat = t.tick / tpq, l = behalten[behalten.length - 1];
@@ -148,13 +184,17 @@ function tempoKarteAusDatei(d: SmfDatei, hinweise: BerichtHinweis[]): { basis: n
   }
   if (gefaltet > 0) hinweise.push({ code: 'midi_tempo_gefaltet',
     text: `${gefaltet} tempo event${gefaltet === 1 ? '' : 's'} less than a beat after the one before were folded into it (the later tempo wins)` });
+  const r = rampenLesen(behalten);
+  if (r.rampen > 0) hinweise.push({ code: 'midi_tempo_rampe',
+    text: `${r.rampen} tempo ramp${r.rampen === 1 ? ' was' : 's were'} read from ${r.ereignisse} tempo events one beat apart `
+      + '(a ramp of the export is written as one tempo event per beat)' });
   let geklemmt = 0;
-  const klemme = (x: { beat: number; bpm: number }): { beat: number; bpm: number } => {
+  const klemme = (x: KartenEintrag): KartenEintrag => {
     const bpm = Math.min(TEMPO_MAX, Math.max(TEMPO_MIN, x.bpm));
     if (bpm !== x.bpm) geklemmt++;
-    return { beat: x.beat, bpm: runde(bpm, 2) };
+    return { beat: x.beat, bpm: runde(bpm, 2), ...(x.rampe_beats === undefined ? {} : { rampe_beats: x.rampe_beats }) };
   };
-  const alle = behalten.map(klemme);
+  const alle = r.liste.map(klemme);
   if (geklemmt > 0) hinweise.push({ code: 'midi_tempo_geklemmt',
     text: `${geklemmt} tempo${geklemmt === 1 ? '' : 's'} of the file lay outside ${TEMPO_MIN} to ${TEMPO_MAX} bpm and were set to the nearest limit` });
   const spaeter = alle.slice(1);
@@ -199,7 +239,7 @@ export function planeImport(d: SmfDatei, projekt: Projekt | null, eingabe: Impor
   const leer = projekt === null || projekt.spuren.length === 0;
   const wollen = quelleBpm !== null && (modus === 'uebernehmen' || (modus === 'auto' && leer));
   let gesetzt: number | null = null;
-  let kartenEintraege: { beat: number; bpm: number }[] = [];   // the later tempo events of the file, as a tempo map
+  let kartenEintraege: KartenEintrag[] = [];   // the later tempo events of the file, as a tempo map
   if (wollen && quelleBpm !== null) {
     if (quelleBpm < TEMPO_MIN || quelleBpm > TEMPO_MAX) {
       hinweise.push({ code: 'midi_tempo_ausserhalb',

@@ -3,6 +3,35 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-05, forty-third update (source only, no new package)
+
+A small round after the two before it: the jam gets the step map the live streams already have, and the tempo map
+loses its rough edges. Measured and tested; nothing of it has been heard by a human yet.
+
+**Jam**
+- A module has a step map: `GET /proj/jam/schritte`, tool `jam {schritte: true}`. It names every voice of every
+  track on the sixteen steps of the bar and says where two low voices hit together; a drum graph names its drums.
+- A pattern write to a jam track answers the findings its track takes part in, and `jam {spur, muster, pruefen:
+  true}` answers them without writing anything.
+- The group write of the live streams says when it replaces a part that has been playing, like the single write.
+
+**Tempo map**
+- A loop over a tempo change no longer carries the tempo of its end into the next pass: every pass after the first
+  begins with a one-beat ramp back to the tempo of the loop start, and the hint of the checker says so.
+- The MIDI import reads a ramp of the export (one tempo event per beat) back as one ramp entry, so a round trip
+  keeps the map entry for entry.
+- `POST /tempo` and the `tempo` tool say what to do when a playing map refuses a ramp. On the lane the text and
+  the button of a map that is switched off have their own strip, no entry lies under them.
+- The real-time export under a map was measured against the map: every probe within one sample.
+
+**Page**
+- The counter marks and the step map panel no longer hang on a server that does not answer, say once when the
+  server is away, and stop asking while the tab is hidden. A voice behind a closed fader is dimmed.
+
+**Core and tests**
+- A graph track that is swapped out fades with the tempo of its block (tempo bound delays keep time in the tail).
+- Three tests that failed under load now measure what they mean to measure.
+
 ## 2026-12-05, forty-second update (source only, no new package)
 
 Two things again. A project of the production side can now change its tempo over the arrangement. And the tools

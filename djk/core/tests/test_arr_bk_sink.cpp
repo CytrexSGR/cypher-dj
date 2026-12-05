@@ -17,6 +17,9 @@
 //     playback and out-of-range tracks are not lane-capable; a track whose snapshot gives it an instance is, also before a block took it over and while a
 //     swap is pending (another instance, another generation, spur_weg; card t_7458afe1: the take-over and the fade are the slot's own work); leer: true
 //     without an instance in use or to take over and for a rested instance with no event or start pending, false while anything is queued, due, in use or fading.
+//  12 (wave 29 K2) the old instance of a swap is rendered with the beat and the tempo of the swap block: a delay bound to the tempo (takt 0.5 beat) in the instance that is
+//     faded out sounds its echo at the time of the tempo of that block (140 BPM), bit for bit the FFI called directly with cypher_bk_takt of that block, and not the echo
+//     of the tempo the instance had one block earlier (174 BPM).
 // Mutations: ARR_BK_VERSATZ_NULL (1), ARR_BK_OHNE_ZURUECKSETZEN (2), ARR_BK_REGLER_NUR_START (3), ARR_BK_WECHSEL_HART (4),
 // ARR_BK_OHNE_AKTIV (4).
 #include <algorithm>
@@ -185,6 +188,58 @@ Fall4 fall4(int art) {
   cypher_bk_frei(ha);
   cypher_bk_frei(hb);
   return f;
+}
+
+// Case 12: note gate -> delay of half a beat (no feedback, no smoothing) -> out; tempo 174 BPM up to block 39, 140 BPM from the swap block 40 on. `art` 0: the sink with a swap to
+// another instance at block 40; 1: the FFI called directly, the fade of the old output applied by hand, takt of block 40 given; 2: the same without the takt of block 40 (the stale
+// tempo). Returns the left output of 44 blocks of 256.
+const char* G_ECHO =
+    R"({"format":"baukasten/2","name":"echo","stimmen":1,"knoten":[{"id":"n","art":"note"},{"id":"d","art":"delay","takt":0.5,"fb":0,"mix":1,"glatt":0},{"id":"o","art":"ausgang"}],)"
+    R"("kanten":[{"von":"n.gate","nach":"d.l"},{"von":"n.gate","nach":"d.r"},{"von":"d.l","nach":"o.l"},{"von":"d.r","nach":"o.r"}]})";
+std::vector<float> fall12(int art) {
+  const int T = 40;   // the swap block
+  const double bps_alt = 174.0 / 60.0 / 48000.0, bps_neu = 140.0 / 60.0 / 48000.0;
+  std::vector<float> aus;
+  CypherBk* ha = bkt::neu(G_ECHO);
+  CypherBk* hb = bkt::neu(G_ECHO);
+  if (art == 0) {
+    Treiber t;
+    cdj::ArrBkSenke se(t.arr);
+    t.arr.setze_senke_intern(&se);
+    cdj::ArrSnapshot* a = Bau(1).spur(1, ArrArt::intern).fertig();
+    bkt::spur(a, 1, ha, 1);
+    t.laden(a);
+    for (int b = 0; b < 44; ++b) {
+      const int64_t s0 = 256 * b;
+      if (b == T) {
+        cdj::ArrSnapshot* n = Bau(2).spur(1, ArrArt::intern).fertig();
+        bkt::spur(n, 1, hb, 1);
+        t.laden(n);
+      }
+      se.takt(static_cast<double>(s0) / SPB, b < T ? bps_alt : bps_neu);
+      if (b == 8) se.note(0, s0 + 16, 57, 100, true);
+      std::vector<float> l(256, 0.0f), r(256, 0.0f);
+      se.block(0, s0, 256, l.data(), r.data());
+      aus.insert(aus.end(), l.begin(), l.end());
+    }
+    PRUEF(se.verloren() == 0);
+  } else {
+    for (int b = 0; b < 44; ++b) {
+      const int64_t s0 = 256 * b;
+      std::vector<float> x(256, 0.0f);
+      if (b <= T) {
+        if (b < T || art == 1) cypher_bk_takt(ha, static_cast<double>(s0) / SPB, b < T ? bps_alt : bps_neu);
+        if (b == 8) cypher_bk_note_an(ha, 16, 57, 100.0f / 127.0f);
+        x = ffi_block(ha, 256);
+        if (b == T)
+          for (int i = 0; i < 256; ++i) x[static_cast<size_t>(i)] *= static_cast<float>(256 - 1 - i) / 256.0f;
+      }
+      aus.insert(aus.end(), x.begin(), x.end());
+    }
+  }
+  cypher_bk_frei(ha);
+  cypher_bk_frei(hb);
+  return aus;
 }
 
 // Case 7 (32-knob widening): graph G_T with its regler node on knob `gn`, the sink alone, one held note. `params` is the knob list of the
@@ -525,6 +580,31 @@ int main() {
     const std::vector<float> ohne3 = fall11(-1.0f, 3), mit3 = fall11(1.0f, 3);   // sent again for the new instance (the launcher's re-send): it acts
     const double r3 = energie(mit3, 256 * 26, 256 * 38) / energie(ohne3, 256 * 26, 256 * 38);
     PRUEF(r3 > 3.8 && r3 < 4.2);                         // 1.0 against the unnamed 0.5: twice the amplitude
+  }
+  {  // 12: the faded-out instance of a swap gets the beat and the tempo of the swap block (wave 29 K2)
+    const std::vector<float> sink = fall12(0), soll = fall12(1), alt_tempo = fall12(2);
+    const int64_t T = 256 * 40;
+    double e_echo = 0.0, e_unterschied = 0.0;
+    bool davor_gleich = true;
+    for (int64_t i = 0; i < T; ++i) davor_gleich = davor_gleich && sink[static_cast<size_t>(i)] == soll[static_cast<size_t>(i)];
+    for (int64_t i = T; i < T + 256; ++i) {
+      e_echo += static_cast<double>(soll[static_cast<size_t>(i)]) * soll[static_cast<size_t>(i)];
+      const double d = static_cast<double>(soll[static_cast<size_t>(i)]) - alt_tempo[static_cast<size_t>(i)];
+      e_unterschied += d * d;
+    }
+    bool gleich = true;
+    double abw = 0.0;
+    for (int64_t i = T; i < static_cast<int64_t>(sink.size()); ++i) {
+      gleich = gleich && sink[static_cast<size_t>(i)] == soll[static_cast<size_t>(i)];
+      abw = std::fmax(abw, std::fabs(static_cast<double>(sink[static_cast<size_t>(i)]) - soll[static_cast<size_t>(i)]));
+    }
+    std::printf("case 12: before the swap bit-identical %d; swap block energy %.3f, difference of the stale tempo (174 BPM) to the swap tempo (140 BPM) %.3f; sink against the FFI of the swap block: bit-identical %d, largest difference %.3g\n",
+                davor_gleich, e_echo, e_unterschied, gleich, abw);
+    std::fflush(stdout);
+    PRUEF(davor_gleich);
+    PRUEF(e_echo > 1e-3);                        // there is a tail to fade
+    PRUEF(e_unterschied > 1e-2 * e_echo);        // positive control: the stale tempo gives another block (the echo of 174 BPM lies inside it, the one of 140 BPM does not)
+    PRUEF(gleich);
   }
   {  // 9: lane membership
     Treiber t;

@@ -10,8 +10,11 @@
 //   - the run, the snapshot, the loop bracket or the origin changed (a new start, a swap, a loop edit): cancelled and armed again from the project beat of this block;
 //   - otherwise this pass and the next one are armed (never further: a stop or an edit cancels what is armed), as far as the 64 segments of the clock leave room (4 are left
 //     for the hand; an export run and the offline render may use all of them).
-// Loop passes after the first start at the tempo the previous pass ended with and follow the map from its first entry on (the documented behaviour, spec D8): a loop whose
-// end tempo differs from its start tempo is the hint of task 7, not a core refusal.
+// The loop seam (wave 29 K1, spec D8: the map applies on every pass at the same project beats): a loop pass after the first arrives at the wrap with the tempo the previous pass
+// ended with. When that differs from the map's tempo at the loop start, the pass begins with a one-beat ramp from the arriving tempo to the map's tempo at the loop start (the rule
+// every step follows: ADR 004 rule 5, no jump), armed on the core beat of the wrap with the rest of the pass; after that beat the pass plays the map as the first pass did.
+// No seam ramp (the pass then starts at the arriving tempo as before): a map entry that starts inside the first beat of the loop or is in progress at the loop start (the ramp
+// would overlap it), or one that runs over the loop end (the arriving tempo is then not the map's), and no room in the 64 segments for its two segments.
 // An export run (`/k/arr/export_lauf`) is linear from its von_beat: the window it computed at its start is recomputed once the map is armed (export_fenster).
 // No allocation, no lock: the whole file is callback-safe.
 #pragma once
@@ -46,6 +49,19 @@ inline double tempo_bei(const ArrSnapshot& s, double p) noexcept {
   return davor;
 }
 
+// The tempo the seam ramp of a loop [von, bis) goes to (the map's tempo at von), or 0 when the loop needs none: the map has the same tempo at both ends, or an entry reaches into
+// the first beat of the loop or over its end (see the header comment).
+inline double tempo_naht_ziel(const ArrSnapshot& s, double von, double bis) noexcept {
+  if (s.n_tempo <= 0) return 0.0;
+  for (int i = 0; i < s.n_tempo; ++i) {
+    const double ende = s.tempo_beat[i] + s.tempo_rampe[i];
+    if (s.tempo_beat[i] < von + 1.0 && ende > von) return 0.0;   // overlaps the first beat of the pass
+    if (s.tempo_beat[i] < bis && ende > bis) return 0.0;         // runs over the wrap
+  }
+  const double ziel = tempo_bei(s, von);
+  return std::fabs(tempo_bei(s, bis) - ziel) < 1e-9 ? 0.0 : ziel;
+}
+
 // What the arming remembers between two cycles.
 struct TempoKarteStand {
   int zustand = 0;              // D7, /zustand/arr/tempo_karte: 0 no map, 1 aktiv (the core arms it), 2 uebersteuert (the hand ramped), 3 aus (switched off); 2 and 3 hold until /k/arr/tempo_karte an 1
@@ -59,6 +75,7 @@ struct TempoKarteStand {
   double p_start = 0.0;         // project beat from which the first armed pass counts
   uint64_t pass = 0;            // the pass being armed
   int idx = 0;                  // the next entry of it
+  bool naht = false;            // the seam ramp of the pass being armed is decided (armed or not needed)
   bool export_fix = false;      // the window of the running export was recomputed
 };
 
@@ -135,21 +152,31 @@ inline void tempo_karte_zyklus(Tempoplan& plan, Arrangement& a, TempoKarteStand&
     st.urs0 = l.urs;
     st.p_start = l.spielt ? a.projekt_beat_bei(plan.karte(), n0) : l.start_beat;
     st.idx = 0;
+    st.naht = false;
   }
   const bool export_lauf = a.export_laeuft();
   // The offline render arms the whole map at once (ARR_TEMPO_KARTE_MAX entries need 63 of the 64 segments): the render computes its frames once, right after the start
   // acknowledgement, so a late entry that waited for room would be missing from them.
   const int kapazitaet = (export_lauf || l.offline) ? MAX_SEGMENTE : MAX_SEGMENTE - 4;
   while (st.pass <= l.durchlauf + 1 && (st.klammer || st.pass == st.pass0)) {
+    const double offset = st.urs0 + static_cast<double>(st.pass - st.pass0) * (st.bis - st.von) - st.start_beat;
+    if (st.klammer && st.pass > st.pass0 && !st.naht) {   // the loop seam: first, so the entries of the pass find it on the clock
+      const double ziel = tempo_naht_ziel(*snap, st.von, st.bis);
+      if (ziel > 0.0) {
+        if (plan.karte().anzahl() + 2 > kapazitaet) break;   // no room now: the next cycle decides again
+        plan.arme_projekt_naht(st.von + offset, ziel, n0);
+      }
+      st.naht = true;
+    }
     const int frei = (kapazitaet - plan.karte().anzahl()) / 2;
     if (frei <= 0) break;   // no room now: the next cycle goes on at the same entry
     const double p_von = st.pass == st.pass0 ? st.p_start : st.von;
     const double p_bis = st.klammer ? st.bis : INFINITY;
-    const double offset = st.urs0 + static_cast<double>(st.pass - st.pass0) * (st.bis - st.von) - st.start_beat;
     st.idx = plan.arme_projekt(snap->tempo_beat, snap->tempo_bpm, snap->tempo_rampe, snap->n_tempo, st.idx, frei, p_von, p_bis, offset, n0).naechster;
     if (st.idx < snap->n_tempo) break;
     ++st.pass;
     st.idx = 0;
+    st.naht = false;
   }
   if (!export_lauf) {
     st.export_fix = false;

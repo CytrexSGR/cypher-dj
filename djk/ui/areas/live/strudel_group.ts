@@ -15,7 +15,7 @@ import { legeGruppeAb, stellWiederHer, GRUPPE_MUSTER } from '../../../generator/
 import { musterSatz } from './pattern_satz.ts';
 import { beatJetzt, grenzeBeats, landeBeat, auswerten } from './strudel_group_bar.ts';
 import { autoAusText } from '../../auto_off_text.ts';
-import { faktenForm, stromHinweise, tonhoeheHinweise, type MusterFakten } from './strudel_hints.ts';
+import { ersetztHinweis, faktenForm, stromHinweise, tonhoeheHinweise, type MusterFakten } from './strudel_hints.ts';
 import { stromZustand } from './strudel.ts';
 import { schreibHinweise } from './schritte_hints.ts';
 
@@ -186,13 +186,21 @@ async function strudelGruppeLauf(this: Oberflaeche, d: Record<string, unknown>):
       }
     });
   }
-  for (const x of liste) if (ausgang[x.strom] === 'gelandet') this.gewissen.muster(x.strom, { text: x.text, inhalt: pr.inhalt[x.strom] ?? null, spielt: pr.fakten[x.strom] ? pr.fakten[x.strom]!.ereignisse > 0 : null });
+  // W28 S1 (wave 29 J4 on the group write): what a landed pattern replaced, per stream; the writer is passed as for a single write, so a correction by the same
+  // writer within a few bars is no replacement
+  const ersetzt = new Map<number, { takte_alt: number; quelle: string }>();
+  for (const x of liste) {
+    if (ausgang[x.strom] !== 'gelandet') continue;
+    const e = this.gewissen.muster(x.strom, { text: x.text, inhalt: pr.inhalt[x.strom] ?? null, spielt: pr.fakten[x.strom] ? pr.fakten[x.strom]!.ereignisse > 0 : null, von });
+    if (e) ersetzt.set(x.strom, e);
+  }
   // wave 25 S1: the stream cannot sound its pattern; wave 26 V3: the findings on the step map that each landed pattern takes part in (one map with all of them in place)
   const w25 = new Map(liste.map((x) => [x.strom, stromHinweise(x.strom, pr.fakten[x.strom] ?? null, stromZustand.call(this, x.strom))]));
   const gelandet = liste.filter((x) => ausgang[x.strom] === 'gelandet');
   const w26 = await schreibHinweise.call(this, gelandet.map((x) => ({ strom: x.strom, text: x.text, fakten: pr.fakten[x.strom] ?? null })), new Set(gelandet.filter((x) => w25.get(x.strom)!.length > 0).map((x) => x.strom)));
   const stroeme = liste.map((x) => ausgang[x.strom] === 'gelandet'
-    ? { strom: x.strom, nr: staende[x.strom]?.nr, ab_beat: staende[x.strom]?.ab_beat, hinweise: [...(pr.hinweise[x.strom] ?? []), ...[...w25.get(x.strom)!, ...(w26.get(x.strom) ?? []), ...tonhoeheHinweise(x.strom, pr.fakten[x.strom] ?? null, stromZustand.call(this, x.strom))].slice(0, 3)] }
+    ? { strom: x.strom, nr: staende[x.strom]?.nr, ab_beat: staende[x.strom]?.ab_beat, hinweise: [...(pr.hinweise[x.strom] ?? []), ...[...w25.get(x.strom)!, ...(w26.get(x.strom) ?? []),
+      ...tonhoeheHinweise(x.strom, pr.fakten[x.strom] ?? null, stromZustand.call(this, x.strom)), ...(ersetzt.has(x.strom) ? [ersetztHinweis(x.strom, ersetzt.get(x.strom)!)] : [])].slice(0, 3)] }
     : { strom: x.strom, verpasst: ausgang[x.strom] === 'verpasst' ? 'verpasst' : 'keine_antwort' });
   this.opt.log?.({ typ: 'muster_gruppe', gruppe, stroeme: liste.map((x) => x.strom), ab_beat: ab, verpasst: schlecht.map((x) => x.strom) });
   const gewissen = this.gewissen.hinweis(null, this.gewissenRolle);   // W26 W3: ONE hint when a stream outside this group is overdue

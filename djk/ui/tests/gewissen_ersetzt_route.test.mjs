@@ -1,5 +1,5 @@
 // Wave 28 S1 on the real page server: a single stream write that replaces a part that is playing says so (the counter of wave 26 knows both materials);
-// not for a correction by the same writer within 4 bars, not for an arc's internal write, not for the group write; the dry run carries the field `ersetzt`.
+// not for a correction by the same writer within 4 bars, not for an arc's internal write; the dry run carries the field `ersetzt`. The group write says the same per stream (wave 29 J4, strudel_group_hints_route.test.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -22,6 +22,7 @@ import { zurueckSzene } from './jam_zurueck.ts';
 import { type Ausstehend, JamWarte } from './jam_wait.ts';
 import { type Quelle, type Quittung, quittungAbgelehnt } from './core_path.ts';
 import { kitDa, kitKlaenge } from './kits.ts';
+import { jamKarte, jamPruefung, jamSchritteAntwort } from './jam_schritte.ts';
 import { bkReglerVon } from './bk_controls.ts';
 import type { KernLage } from './state.ts';
 import { uebersetzeAusCache } from './pattern_run.ts';
@@ -87,12 +88,14 @@ export class JamLauf {
 
   // ---- the routes ------------------------------------------------------------------------------------------------------------------
   async muster(d: Koerper, quelle: Quelle): Promise<Antwort> {
-    this.felder(d, ['spur_id', 'code', 'bezeichnung', 'ueberschreiben']);
+    this.felder(d, ['spur_id', 'code', 'bezeichnung', 'ueberschreiben', 'pruefen']);
     const spurId = this.text(d.spur_id, 'spur_id', 200), code = this.text(d.code, 'code', 8192);
     const bezeichnung = this.text(d.bezeichnung, 'bezeichnung', 200, false);
     if (d.ueberschreiben !== undefined && typeof d.ueberschreiben !== 'boolean') throw this.ungueltig('ueberschreiben: true or false expected');
+    if (d.pruefen !== undefined && typeof d.pruefen !== 'boolean') throw this.ungueltig('pruefen: true or false expected');
+    const pruefen = d.pruefen === true;   // wave 29 J3: the dry run writes nothing and asks nothing of Stop Cypher
     const o = this.modul();
-    this.d.riegel(quelle);
+    if (!pruefen) this.d.riegel(quelle);
     const clip = this.spurClip(o.projekt, spurId);
     const befehl = { befehl: 'clip_aus_muster', clip_id: clip.id, code, jam: true, ...(d.ueberschreiben === true ? { ueberschreiben: true } : {}) };
     await this.d.musterVorlauf([befehl], o.projekt);   // the 32-bar evaluation runs here, asynchronously; the commands below only read the cache
@@ -100,6 +103,13 @@ export class JamLauf {
     const berichte: MusterMeldung[] = [];
     this.rechne(o.projekt, [befehl], quelle, (m) => berichte.push(m));   // refuses on a broken pattern, hand work, a wrong target: nothing is written
     const bericht = berichte[0], loopTakte = bericht?.loop_takte ?? 1;
+    const fund = this.befunde(o, befehl, quelle, spurId);   // wave 29 J2: the findings of the step map the written track takes part in
+    if (pruefen) {
+      return { code: 200, j: { ok: true, pruefen: true, geschrieben: false, periode_takte: bericht?.periode_takte ?? null, loop_takte: loopTakte,
+        naht: bericht?.naht === true, ohne_ziel: bericht?.ohne_ziel ?? [], hinweise: [...(bericht?.hinweise ?? []), ...fund.hinweise],
+        ...(bericht?.ohne_ziel_gruende ? { ohne_ziel_gruende: bericht.ohne_ziel_gruende } : {}), karte: fund.zeile, ...fund.befunde,
+        ...(fund.karte_fehler ? { karte_fehler: fund.karte_fehler } : {}) } };   // a dry run never reads 'not measured' as clean
+    }
     const bereich = await this.laenge(o, loopTakte, quelle);
     if ('code' in bereich) return bereich;
     const bereichGesetzt = bereich.bereichGesetzt;
@@ -107,10 +117,21 @@ export class JamLauf {
       ...(bezeichnung !== undefined ? { bezeichnung } : {}) });
     if ('code' in platz) return platz;
     return { code: 200, j: { ...platz, periode_takte: bericht?.periode_takte ?? null, loop_takte: loopTakte, naht: bericht?.naht === true,
-      ohne_ziel: bericht?.ohne_ziel ?? [], hinweise: bericht?.hinweise ?? [],
+      ohne_ziel: bericht?.ohne_ziel ?? [], hinweise: [...(bericht?.hinweise ?? []), ...fund.hinweise],
       ...(bericht?.ohne_ziel_gruende ? { ohne_ziel_gruende: bericht.ohne_ziel_gruende } : {}),
       ...(bereichGesetzt ? { bereich_gesetzt: true } : {}),
       ...(clip.ruht === true ? { ruht: true, hinweis: 'track rests, jam {spur, stumm: false} to hear it' } : {}) } };
+  }
+
+  // The step map of the module as it would sound after the write (what waits for its bar included) and what it says about the written track.
+  // A map that cannot be made says nothing: a hint never refuses a write
+  private befunde(o: Offen, befehl: unknown, quelle: Quelle, spurId: string): ReturnType<typeof jamPruefung> & { karte_fehler?: string } {
+    const s = o.projekt.spuren.find((x) => x.id === spurId)!;
+    try {
+      let basis = o.projekt;
+      try { basis = this.warte.vorschau(o.projekt); } catch { /* a waiting change that no longer fits: the applied project is the base */ }
+      return jamPruefung(jamKarte(this.rechne(basis, [befehl], quelle), kitKlaenge), s.nr, s.name);
+    } catch (e) { return { ...jamPruefung(null, s.nr, s.name), karte_fehler: e instanceof Error && e.message ? e.message : 'no map' }; }
   }
 
   async ruhe(d: Koerper, quelle: Quelle): Promise<Antwort> {
@@ -234,6 +255,17 @@ export class JamLauf {
   // A project change was made: when it changed the stored scenes (a save, a delete, a rename, an undo or a redo of one) the page reads the jam again
   nachAenderung(alt: Projekt, neu: Projekt): void {
     if (JSON.stringify(alt.werkbank?.jam_szenen) !== JSON.stringify(neu.werkbank?.jam_szenen)) this.d.verteile({ a: 'jam', f: { art: 'szenen' } });
+  }
+
+  // Wave 29 J1: the step map of the module as it will sound (what waits for its bar included), with the findings of the stream map. Read-only.
+  schritte(): Antwort {
+    const o = this.d.offen();
+    if (!o || !o.projekt.werkbank) throw new ProjFehler(409, 'kein_modul');
+    let p = o.projekt;
+    try { p = this.warte.vorschau(o.projekt); } catch { /* a waiting change that no longer fits: the applied project is the map */ }
+    const wartet = this.warte.alle().length;
+    return { code: 200, j: { modul: { slug: o.slug, name: o.projekt.name }, ...jamSchritteAntwort(jamKarte(p, kitKlaenge)),
+      ...(wartet > 0 ? { ausstehend: wartet } : {}) } };
   }
 
   lage(): Antwort {

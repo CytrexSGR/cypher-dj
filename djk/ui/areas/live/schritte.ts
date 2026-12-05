@@ -19,6 +19,8 @@ export type StromEingabe = {
   auto_aus?: boolean;
   /** an instrument stream without an instrument (Baukasten stream without a graph, or an effect graph): its notes cannot sound */
   ohne_klang?: boolean;
+  /** a jam track that rests or is muted: its notes are in the map but it takes part in no finding */
+  ruht?: boolean;
   takte: Takt[];
 };
 export type Json = Record<string, unknown>;
@@ -45,8 +47,9 @@ export type Stimme = {
   /** kick: a kit bd or a kick graph; tief: any other low sound */
   rolle: Rolle;
 };
-export type StromInfo = { strom: number; kandidat: boolean; fader_db?: number; auto_aus?: boolean; ohne_klang?: boolean; art: 'kit' | 'instrument'; name: string; einsaetze: number[] };
-export type Karte = { takt: number; takte: number; schritte: number; proTakt: number; stimmen: Stimme[]; stroeme: StromInfo[] };
+export type StromInfo = { strom: number; kandidat: boolean; fader_db?: number; auto_aus?: boolean; ohne_klang?: boolean; ruht?: boolean; art: 'kit' | 'instrument'; name: string; einsaetze: number[] };
+/** `jam`: the map of the tracks of a jam module (areas/proj/jam_schritte.ts): `strom` is the track number and StromInfo.name the track's name as the module names it */
+export type Karte = { takt: number; takte: number; schritte: number; proTakt: number; stimmen: Stimme[]; stroeme: StromInfo[]; jam?: true };
 
 const NAMEN = ['c', 'db', 'd', 'eb', 'e', 'f', 'gb', 'g', 'ab', 'a', 'bb', 'b'];
 /** MIDI note -> name in the scheme of Strudel (c3 = 48): 31 -> g1 */
@@ -79,7 +82,7 @@ export function lineal(n: number): string {
 }
 
 /** Build the map of the bars `takte` (the first one is bar number `takt`, counted from 1) from the onsets of the streams. */
-export function baueKarte(o: { takt: number; takte: number; proTakt: number; stroeme: StromEingabe[] }): Karte {
+export function baueKarte(o: { takt: number; takte: number; proTakt: number; stroeme: StromEingabe[]; jam?: true }): Karte {
   const n = Math.max(1, Math.round(o.proTakt * 4));
   const stimmen: Stimme[] = [];
   const stroeme: StromInfo[] = [];
@@ -112,9 +115,9 @@ export function baueKarte(o: { takt: number; takte: number; proTakt: number; str
     });
     for (const v of nachName.values()) for (const b of v.takte) b.schritte.sort((a, c) => a - c);
     stroeme.push({ strom: st.strom, kandidat: st.kandidat === true, ...(st.fader_db !== undefined ? { fader_db: st.fader_db } : {}), ...(st.auto_aus ? { auto_aus: true } : {}),
-      ...(st.ohne_klang ? { ohne_klang: true } : {}), art: st.art, name: st.name, einsaetze });
+      ...(st.ohne_klang ? { ohne_klang: true } : {}), ...(st.ruht ? { ruht: true } : {}), art: st.art, name: st.name, einsaetze });
   }
-  return { takt: o.takt, takte: o.takte, schritte: n, proTakt: o.proTakt, stimmen, stroeme };
+  return { takt: o.takt, takte: o.takte, schritte: n, proTakt: o.proTakt, stimmen, stroeme, ...(o.jam ? { jam: true as const } : {}) };
 }
 
 const gleich = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
@@ -137,7 +140,8 @@ export function karteAntwort(karte: Karte): Json {
   for (const v of karte.stimmen) (nachStrom.get(v.strom) ?? nachStrom.set(v.strom, []).get(v.strom)!).push(v);
   for (const si of karte.stroeme) {
     const vs = nachStrom.get(si.strom) ?? [];
-    stroemeAus.push({ strom: si.strom, ...(si.kandidat ? { kandidat: true } : {}), ...(si.ohne_klang ? { ohne_klang: true } : {}),
+    stroemeAus.push({ strom: si.strom, ...(karte.jam ? { spur: si.name } : {}), ...(si.kandidat ? { kandidat: true } : {}), ...(si.ohne_klang ? { ohne_klang: true } : {}),
+      ...(si.ruht ? { ruht: true } : {}),
       ...(si.fader_db !== undefined && si.fader_db <= FADER_ZU_DB ? { fader_db: si.fader_db } : {}), ...(si.auto_aus ? { auto_aus: true } : {}),
       stimmen: vs.map((v): Json => {
         const erste = v.takte[0];

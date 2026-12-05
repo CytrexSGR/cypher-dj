@@ -10,14 +10,20 @@
 // basis of the map before a start, task 9):
 //   (d) the acceptance map (step to 140 at beat 64, ramp from 96 over 32 beats to 100, ramp from 160 over 16 beats to 150) played linear: the sample at which ten project beats
 //       are reached equals the sample of the Karte alone (the clock of case (c)) within one block (256 samples)
-//   (e) a loop whose end tempo differs from its start tempo: pass 2 and 3 hold the loop end tempo until the first entry, then follow (the documented behaviour of D8)
+//   (e) a loop whose end tempo differs from its start tempo: every pass after the first begins with a one-beat ramp back to the loop start tempo (wave 29 K1), then follows the map as pass 1
 //   (f) 31 entries in a loop over all of them: no entry is refused across passes (no karte_voll), the passes run alike between the entries
 //   (g) OPEN row arr_voices.cpp:186-221: an unwarped clip wholly behind the last ramp ends where its seconds give: its window is 4 beats at the tempo of the map there
 //   (h) an export run (/k/arr/export_lauf) under a map is accepted and its frames equal the map integral of its range
+// Wave 29 K1 changes (e) and adds (i): the loop seam. A pass that arrives at the wrap with another tempo than the map has at the loop start ramps back to it over one beat
+//   that begins at the wrap (ADR 004 rule 5, no jump), then plays the map as the first pass did (spec D8).
+//   (i) a loop over bars 15..19 (beats 56..72) with a step from 128 to 140 at bar 17 (the harness Kern starts at 128 BPM): three passes, the beat lengths of pass 2 and 3 equal pass 1
+//       except the first beat after the wrap, which is the one-beat ramp from 140 to 128
+//   (j) the cases without a seam ramp (tempo_naht_ziel): same tempo at both ends, an entry in the first beat of the loop, one in progress at the loop start, one over the end
 // The receipts carry beat_at(llround(sample_at(beat))): the sample is an integer, so a receipt beat can differ from the asked beat by half a sample (about 2e-5 beat at
 // 128 BPM). The checks below are exact on the sample and use half a sample as the tolerance of the beat.
 #include <cmath>
 #include <cstdio>
+#include <array>
 #include <cstdlib>
 #include <fstream>
 #include <memory>
@@ -77,8 +83,8 @@ struct Aufbau {
   const cdj::Karte& karte() const { return x->kern->karte(); }
   void bis(int64_t s) { x->zyklen(s); }
   // the start receipt 2 (the transport plays), then the core beat of the origin
-  bool starte(int quant, double* urs_beat) {
-    const int64_t id = x->start(0.0, quant);
+  bool starte(int quant, double* urs_beat, double beat = 0.0) {
+    const int64_t id = x->start(beat, quant);
     for (int i = 0; i < 4000 && !x->quittung(id, 2); ++i) x->zyklen(x->kern->sample() + N);
     if (!x->quittung(id, 2)) return false;
     const cdj::ArrZustand z = arr().zustand(karte(), x->kern->sample());
@@ -215,7 +221,7 @@ int main() {
     std::printf("d: worst deviation %lld samples (limit %d)\n", (long long)schlimmst, N);
     PRUEF(a.x->kern->tempoplan_projekt_abgelehnt() == 0);
   }
-  {  // (e) loop end tempo (140) differs from the loop start tempo (128): the later passes hold 140 until the first entry, then follow
+  {  // (e) loop end tempo (140) differs from the loop start tempo (128): every later pass ramps back to 128 over its first beat (wave 29 K1), then follows the map
     Aufbau a("test_kern_arr_tempo_karte_e", "{\"basis_bpm\":128,\"punkte\":[[8,140,1]]}");
     a.x->loop(true, 0.0, 32.0);
     a.x->zyklen(a.x->kern->sample() + 2 * N);
@@ -246,11 +252,68 @@ int main() {
         std::printf("e: pass %d: beats 1..8 take %lld samples, 9..10 take %lld\n", p + 1, (long long)(k[1][p] - k[0][p]), (long long)d910[p]);
       for (size_t p = 0; p < d910.size(); ++p) std::printf("e: beats 9..10 behind the entry: %lld samples\n", (long long)d910[p]);
       PRUEF(std::llabs((k[1][0] - k[0][0]) - vor128) <= 2);   // pass 1 starts at the base tempo
-      PRUEF(std::llabs((k[1][1] - k[0][1]) - vor140) <= 2);   // pass 2 holds the loop end tempo up to the first entry
-      PRUEF(std::llabs((k[1][2] - k[0][2]) - vor140) <= 2);
+      (void)vor140;
+      PRUEF(std::llabs((k[1][1] - k[0][1]) - vor128) <= 2);   // pass 2: the seam ramp is over before beat 1, so beats 1..8 play at the base tempo again
+      PRUEF(std::llabs((k[1][2] - k[0][2]) - vor128) <= 2);
       for (int p = 1; p < 3; ++p) PRUEF(std::llabs(d910[p] - d910[0]) <= 1);   // behind the entry every pass is alike
     }
     PRUEF(a.x->kern->tempoplan_projekt_abgelehnt() == 0);
+  }
+  {  // (i) the loop seam over bars 15..19 with a step at bar 17 (K1)
+    Aufbau a("test_kern_arr_tempo_karte_i", "{\"basis_bpm\":128,\"punkte\":[[64,140,1]]}");
+    a.x->loop(true, 56.0, 72.0);
+    a.x->zyklen(a.x->kern->sample() + 2 * N);
+    double urs = 0.0;
+    PRUEF(a.starte(2, &urs, 52.0));
+    // beat 56 itself cannot be caught (the project beat jumps onto it at the wrap), so the first beat of a pass is measured as the span 71 -> 57 of the next pass minus
+    // the last beat of the previous pass
+    const std::vector<double> ps = {57.0, 63.0, 64.0, 65.0, 71.0};
+    const std::vector<std::vector<int64_t>> k = a.messe(ps, 4, 80000);
+    bool alle = true;
+    for (const auto& v : k) alle = alle && v.size() >= 4;
+    PRUEF(alle);
+    if (alle) {
+      const int64_t b128 = std::llround(60.0 / 128.0 * 48000.0), b140 = std::llround(60.0 / 140.0 * 48000.0), rampe_ab = std::llround(60.0 / 134.0 * 48000.0);
+      for (int p = 0; p < 3; ++p) {
+        const int64_t d1 = k[1][p] - k[0][p], d2 = k[2][p] - k[1][p], d3 = k[3][p] - k[2][p], d4 = k[4][p] - k[3][p];
+        const int64_t erste = k[0][p + 1] - k[4][p] - b140;   // the first beat after the wrap, pass p + 2
+        std::printf("i: pass %d: 57..63 %lld, 63..64 %lld, 64..65 %lld, 65..71 %lld; first beat of pass %d %lld (128 BPM: %lld, 140 BPM: %lld, ramp 140 to 128: %lld)\n", p + 1,
+                    (long long)d1, (long long)d2, (long long)d3, (long long)d4, p + 2, (long long)erste, (long long)b128, (long long)b140, (long long)rampe_ab);
+        PRUEF(std::llabs(d1 - 6 * b128) <= 6);
+        PRUEF(std::llabs(d2 - b128) <= 2);
+        PRUEF(std::llabs(d3 - rampe_ab) <= 2);   // the step itself, a one-beat ramp from 128 to 140
+        PRUEF(std::llabs(d4 - 6 * b140) <= 6);
+        PRUEF(std::llabs(erste - rampe_ab) <= 3);   // the seam: a one-beat ramp from 140 to 128, not a beat at 140
+      }
+    }
+    PRUEF(a.x->kern->tempoplan_projekt_abgelehnt() == 0);
+  }
+  {  // (j) when the seam has no ramp
+    cdj::ArrSnapshot sn;
+    auto lege = [&](double basis, std::vector<std::array<double, 3>> e) {
+      sn.tempo_basis = basis;
+      sn.n_tempo = static_cast<int>(e.size());
+      for (size_t i = 0; i < e.size(); ++i) {
+        sn.tempo_beat[i] = e[i][0];
+        sn.tempo_bpm[i] = e[i][1];
+        sn.tempo_rampe[i] = e[i][2];
+      }
+    };
+    lege(128.0, {{64, 140, 1}});
+    PRUEF(cdj::tempo_naht_ziel(sn, 56.0, 72.0) == 128.0);                                // the case of (i)
+    PRUEF(cdj::tempo_naht_ziel(sn, 56.0, 60.0) == 0.0);                                  // the same tempo at both ends
+    lege(128.0, {{56.5, 140, 1}, {64, 128, 1}});
+    PRUEF(cdj::tempo_naht_ziel(sn, 56.0, 72.0) == 0.0);                                  // an entry inside the first beat
+    lege(128.0, {{50, 140, 10}, {64, 128, 1}});
+    PRUEF(cdj::tempo_naht_ziel(sn, 56.0, 72.0) == 0.0);                                  // an entry in progress at the loop start
+    lege(128.0, {{56, 140, 1}});
+    PRUEF(cdj::tempo_naht_ziel(sn, 56.0, 72.0) == 0.0);                                  // an entry on the first beat itself
+    lege(128.0, {{70, 140, 4}});
+    PRUEF(cdj::tempo_naht_ziel(sn, 56.0, 72.0) == 0.0);                                  // an entry over the loop end
+    lege(128.0, {{57, 140, 1}});
+    PRUEF(cdj::tempo_naht_ziel(sn, 56.0, 72.0) == 128.0);                                // an entry right behind the first beat leaves room
+    lege(0.0, {});
+    PRUEF(cdj::tempo_naht_ziel(sn, 56.0, 72.0) == 0.0);                                  // no map
   }
   {  // (f) 31 entries over a loop 0..64: nothing is refused over three passes, the passes are alike between the entries
     std::string punkte;

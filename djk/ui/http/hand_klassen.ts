@@ -133,7 +133,7 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   modulation: { ...ueberschreibt('replaces the modulation slots in a graph file of the graph folder, no undo (als writes a copy)'), aktionen: { zeige: L } },
   tags: { ...S, aktionen: { lesen: L, suchen: L, vokabular: L, gespeichert: L } },
   bibliothek_bauen: { ...S, aktionen: { stand: L, quellen: L } },
-  jam: { ...S, aktionen: { stopp: stoppt('stops the transport of the module'), nach_produktion: S, takes: L } },
+  jam: { ...S, aktionen: { stopp: stoppt('stops the transport of the module'), nach_produktion: S, takes: L, schritte: L } },
   vox: { ...S, aktionen: { regionen: L, woerter: L } },   // transkript stores a transcript in the cache, loop writes new loop files; regionen and woerter only read
 };
 

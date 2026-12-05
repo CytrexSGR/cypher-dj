@@ -62,6 +62,9 @@ class Tempoplan {
   // entries are looked at per call. n0 is the block start as for rampe(). Callback-safe.
   ArmErgebnis arme_projekt(const double* beat, const double* bpm, const double* rampe_beats, int n, int ab_index, int max_n, double p_von, double p_bis,
                            double offset, int64_t n0);
+  // Wave 29 K1, the loop seam: arms ONE ramp of the source "projekt" that starts on the core beat ab_beat (the wrap of a loop pass), lasts one beat (the minimum, ADR 004 rule 4)
+  // and ends at ziel_bpm. Like every ramp it starts from the tempo valid then. A refusal (overlap, karte_voll) counts in projekt_abgelehnt() like a refused entry. Callback-safe.
+  Einsortiert arme_projekt_naht(double ab_beat, double ziel_bpm, int64_t n0);
   // Cancels every not started entry of one source (a started ramp runs on). Returns how many were cancelled. Callback-safe.
   int storno_quelle(const char* quelle);
   int eintraege_ausser(const char* quelle) const;  // entries of any other source (started or not)

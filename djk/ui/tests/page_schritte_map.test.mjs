@@ -174,3 +174,28 @@ test('the panel does not take the room of the code columns: its own grid row, ca
   assert.match(css, /\.sk-reihen \{[^}]*overflow-y: auto/, 'a long list scrolls inside the cap');
   assert.ok(stehtOffen);
 });
+
+test('wave 29 P2: a server that stays down is said once; after an answer came back the next failure speaks again', async () => {
+  const { instanzen } = await import('../public/instanzen.js');
+  const meldung = () => attrappe.body.querySelectorAll('#meldung')[0];
+  let zaehler = 0, ausfall = true;
+  const alt = schritteAntwort;
+  attrappe.antworten['GET /schritte'] = () => (ausfall ? { code: 503, j: {} } : { j: alt });
+  const naechste = async (t) => { zaehler += 1; instanzen.get(1).server = { ...instanzen.get(1).server, text: `s("bd*${zaehler}")` }; karte.auffrischeSchrittekarte(t); await warte(); };
+  const gesagt = () => { const t = meldung().textContent; meldung().textContent = ''; return t; };
+  let t = 100000;
+  meldung().textContent = '';
+  await naechste(t += 5000);
+  assert.equal(gesagt(), 'Step map: no answer from the page server', 'the first failure speaks');
+  assert.equal(meldung().className, 'fehler');
+  for (let i = 0; i < 3; i += 1) { await naechste(t += 5000); assert.equal(gesagt(), '', `failure ${i + 2} of the same outage stays quiet`); }
+  ausfall = false;
+  await naechste(t += 5000);
+  assert.equal(gesagt(), '', 'an answer is no message');
+  ausfall = true;
+  await naechste(t += 5000);
+  assert.equal(gesagt(), 'Step map: no answer from the page server', 'after an answer the next failure may speak again');
+  await naechste(t += 5000);
+  assert.equal(gesagt(), '', 'and then it is quiet again');
+  attrappe.antworten['GET /schritte'] = () => ({ j: schritteAntwort });
+});

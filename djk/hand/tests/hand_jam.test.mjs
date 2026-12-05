@@ -381,3 +381,48 @@ test('muster prints the reasons of ignored controls as one sentence per field', 
   assert.match(j.ohne_ziel_saetze[1], /^cutoff: .*filter/);
   assert.ok(!j.ohne_ziel_saetze.some((s) => s.startsWith('x')));
 });
+
+test('W29 J1: schritte reads GET /proj/jam/schritte, is a read (class lesen, aktion header schritte); the description tells when to look', async (t) => {
+  const karte = { modul: { slug: 'm', name: 'M' }, takt: 1, takte: 4, raster: 16, stroeme: [{ strom: 1, spur: 'T1', stimmen: [] }], hinweise: ['x'] };
+  const { c, ruf, gesehen } = await aufbau(t, (m, u) => (u === '/proj/jam/schritte' ? [200, karte] : null));
+  const r = await ruf({ schritte: true });
+  assert.ok(!r.isError, text(r));
+  assert.deepEqual(JSON.parse(text(r)), karte);
+  assert.deepEqual(gesehen.map((x) => [x.methode, x.pfad, x.aktion]), [['GET', '/proj/jam/schritte', 'schritte']]);
+  assert.equal(klasseVon('jam', 'schritte').stufe, 'lesen');
+  const w = (await c.listTools()).tools.find((x) => x.name === 'jam');
+  assert.match(w.description, /\{schritte: true\}.*before a bass or a second percussion layer/s);
+});
+
+test('W29 J1: without a module schritte answers kein_modul with the neu text; schritte with other groups or arguments is refused locally', async (t) => {
+  const { ruf, gesehen } = await aufbau(t, (m, u) => (u === '/proj/jam/schritte' ? [409, { fehler: 'kein_modul' }] : null));
+  const r = await ruf({ schritte: true });
+  assert.ok(r.isError);
+  assert.match(text(r), /kein_modul/);
+  assert.match(JSON.parse(text(r)).text, NEU_HINWEIS);
+  const n = gesehen.length;
+  for (const args of [{ schritte: true, takes: true }, { schritte: true, spur: 1, muster: 'note("c3")' }, { schritte: 1 }, { schritte: true, pruefen: true }]) {
+    const x = await ruf(args);
+    assert.ok(x.isError, JSON.stringify(args));
+    assert.match(text(x), /argument_ungueltig/, JSON.stringify(args));
+  }
+  assert.equal(gesehen.length, n, 'nothing was sent');
+});
+
+test('W29 J3: pruefen with spur and muster sends pruefen true to the same route and the answer comes through; elsewhere it is refused locally', async (t) => {
+  const antwort = { ok: true, pruefen: true, geschrieben: false, hinweise: ['Low hits together on step 1'], karte: { strom: 2, spur: 'T2', stimmen: [] } };
+  const { ruf, posts } = await aufbau(t, (m, u) => (u === '/proj/jam/muster' ? [200, antwort] : null));
+  const r = await ruf({ spur: 2, muster: 'note("c1")', pruefen: true });
+  assert.ok(!r.isError, text(r));
+  assert.deepEqual(JSON.parse(text(r)), antwort);
+  assert.deepEqual(posts().map((x) => [x.pfad, x.koerper]), [['/proj/jam/muster', { spur_id: 's2', code: 'note("c1")', pruefen: true }]]);
+  const n = posts().length;
+  for (const args of [{ spur: 2, stumm: true, pruefen: true }, { spur: 2, pruefen: true }, { spur: 4, instrument: 'rb338', muster: 'note("c1")', pruefen: true }, { spur: 2, muster: 'note("c1")', pruefen: 'ja' }, { pruefen: true }]) {
+    const x = await ruf(args);
+    assert.ok(x.isError, JSON.stringify(args));
+    assert.match(text(x), /argument_ungueltig/, JSON.stringify(args));
+  }
+  assert.equal(posts().length, n);
+  await ruf({ spur: 2, muster: 'note("c1")' });
+  assert.equal('pruefen' in posts().at(-1).koerper, false, 'a plain write does not carry pruefen');
+});

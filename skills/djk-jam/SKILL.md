@@ -32,6 +32,8 @@ streams, the four places, graphs, the library) and changes nothing. Then `jam {}
 **Label every write.** `bezeichnung` is a few words ("bass, offbeat", "hats open up"). The human reads it on the page and it
 stays in the log; without it the take cannot be read back.
 
+**Before a bass or a second percussion layer goes in, look at the map.** `jam {schritte: true}` answers the step map of the module (what each track strikes on which of the 16 steps, low hits that land together, bars that are too dense) and changes nothing: read it, put the new part on free steps, and test the line with `jam {spur, muster, pruefen: true}`, which answers the hints and the row the track would have and writes nothing. A write answers up to three of the same findings in `hinweise` too, so when one names your track, move that part before you add the next.
+
 ## Starting
 
 `jam {neu: "Night drive", tempo: 128}` creates and opens a module. `jam {neu: "Night drive", vorlage: "techno-130-start"}`
@@ -213,6 +215,6 @@ jam. Say that the draft is ready, say that opening it stops the jam, and wait fo
 
 `kein_modul` (create one with `neu`), `spur_unbekannt`, `spur_voll`, `muster_fehler`, `szene_unbekannt`, `szenen_voll`,
 `handarbeit_vorhanden`, `wirt_fehlt`, `ki_gestoppt`, `live_laeuft`, `argument_ungueltig` (one thing per call: `neu`, `spur`,
-`szene`, `start`, `stopp`, `takes`, `nach_produktion` or `zurueck`; `take` belongs to `nach_produktion` or `zurueck`, `szenen` and `takte` to `nach_produktion`), `takt_ungueltig` (the bar is not from 1 to the length of that take), `kein_take` (no take
+`szene`, `start`, `stopp`, `takes`, `schritte`, `nach_produktion` or `zurueck`; `take` belongs to `nach_produktion` or `zurueck`, `pruefen` to a pattern write, `szenen` and `takte` to `nach_produktion`), `takt_ungueltig` (the bar is not from 1 to the length of that take), `kein_take` (no take
 yet, or that number is unknown: a take exists after `jam {start: true}` and some play, `jam {takes: true}` shows the list). Every
 refusal names the next step. Read it, do that, and do not repeat the same call.

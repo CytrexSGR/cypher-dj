@@ -5,8 +5,12 @@
 // Bauordners (wie ~/.cache, nicht /dev/shm) und ist vor dem Laden aus dem Seiten-Cache geworfen: das Laden liest wirklich.
 // Größe: CYPHERDJ_ARR_LUECKE_MB (Vorgabe 200; die Abnahme A10 fährt 500).
 // Mutation: ARR_NETZ_WARTET (das Netz wartet aufs Laden) macht den Test rot.
+// Wave 29 K3: the arrival time of a /uhr is the kernel's receive stamp of the packet (SO_TIMESTAMPNS), not the time at which this thread read it. Before, a pause of the reading
+// thread itself (preempted by the loading thread or by other tests of a full run) showed as a gap of the clock followed by a burst of packets read back to back, and a pause of
+// 10 ms over the quiet reference was enough to fail the test. The reading thread is part of the test, not of what the test measures.
 #include <poll.h>
 #include <sys/socket.h>
+#include <sys/uio.h>
 #include <time.h>
 
 #include <algorithm>
@@ -26,11 +30,13 @@
 
 namespace v = cypherdj::osc;
 
-static int64_t jetzt_ns() {
+static int64_t uhr_ns(clockid_t id) {
   timespec t;
-  clock_gettime(CLOCK_MONOTONIC, &t);
+  clock_gettime(id, &t);
   return static_cast<int64_t>(t.tv_sec) * 1000000000LL + t.tv_nsec;
 }
+static int64_t jetzt_ns() { return uhr_ns(CLOCK_MONOTONIC); }   // loop deadlines and the callback's clock
+static int64_t echtzeit_ns() { return uhr_ns(CLOCK_REALTIME); }  // the clock of the kernel's receive stamps: the measurement windows are given in it
 
 // größte Lücke vor einem /uhr-Paket (ms), das in [von, bis) ankam (auch die Lücke, die vor von begann)
 struct Messung {
@@ -83,32 +89,55 @@ int main() {
 
   Messung m;
   bool geladen = false;   // Quittung 3 von /k/arr/laden (id 91) gesehen
+  int ohne_stempel = 0;   // packets that came without a kernel receive stamp (read time used instead; must stay 0)
+  const int an = 1;
+  PRUEF(setsockopt(g.sock, SOL_SOCKET, SO_TIMESTAMPNS, &an, sizeof an) == 0);
   // empfängt bis bis_ns (oder bis geladen, wenn bis_geladen): Ankunftszeit jedes /uhr, Quittung 3 der Ladung
   auto empfang = [&](int64_t bis_ns, bool bis_geladen) {
     char buf[2048];
     while (jetzt_ns() < bis_ns && !(bis_geladen && geladen)) {
       pollfd pf{g.sock, POLLIN, 0};
       if (poll(&pf, 1, 1) <= 0) continue;
-      const ssize_t r = recv(g.sock, buf, sizeof buf, MSG_DONTWAIT);
+      iovec iov{buf, sizeof buf};
+      alignas(cmsghdr) char steuer[CMSG_SPACE(sizeof(timespec))];
+      msghdr mh{};
+      mh.msg_iov = &iov;
+      mh.msg_iovlen = 1;
+      mh.msg_control = steuer;
+      mh.msg_controllen = sizeof steuer;
+      const ssize_t r = recvmsg(g.sock, &mh, MSG_DONTWAIT);
+      int64_t angekommen = -1;   // when the packet reached the socket
+      for (cmsghdr* c = CMSG_FIRSTHDR(&mh); c; c = CMSG_NXTHDR(&mh, c))
+        if (c->cmsg_level == SOL_SOCKET && c->cmsg_type == SCM_TIMESTAMPNS) {
+          timespec ts{};
+          std::memcpy(&ts, CMSG_DATA(c), sizeof ts);
+          angekommen = static_cast<int64_t>(ts.tv_sec) * 1000000000LL + ts.tv_nsec;
+        }
       cdj::osc::Nachricht n;
       if (r <= 0 || !cdj::osc::lesen(buf, static_cast<size_t>(r), n)) continue;
-      if (!std::strcmp(n.adresse, "/uhr")) m.t.push_back(jetzt_ns());
+      if (!std::strcmp(n.adresse, "/uhr")) {
+        if (angekommen < 0) {
+          ++ohne_stempel;
+          angekommen = echtzeit_ns();
+        }
+        m.t.push_back(angekommen);
+      }
       else if (!std::strcmp(n.adresse, "/q") && n.werte[0].h == 91 && n.werte[2].i == 3) geladen = true;
     }
   };
   empfang(jetzt_ns() + 500'000'000, false);     // einschwingen
-  const int64_t ohne_von = jetzt_ns() - 500'000'000;   // the settling half second counts as reference too: more noise samples of this machine
+  const int64_t ohne_von = echtzeit_ns() - 500'000'000;   // the settling half second counts as reference too: more noise samples of this machine
   empfang(jetzt_ns() + 1'000'000'000, false);   // ohne Laden
-  const int64_t mit_von = jetzt_ns();
+  const int64_t mit_von = echtzeit_ns();
   {
     cdj::osc::Schreiber s(v::k_arr_laden);
     s.h(91).s("andreas").i(1);
     g.sende(s);
   }
   empfang(jetzt_ns() + 20'000'000'000LL, true);
-  const int64_t lade_ende = jetzt_ns();
+  const int64_t lade_ende = echtzeit_ns();
   empfang(jetzt_ns() + 300'000'000, false);
-  const int64_t mit_bis = jetzt_ns();
+  const int64_t mit_bis = echtzeit_ns();
   stop = true;
   callback.join();
   netz_faden.join();
@@ -119,6 +148,7 @@ int main() {
               (long long)mb, ohne, mit, (lade_ende - mit_von) / 1e6, geladen ? 1 : 0);
   PRUEF(geladen);
   PRUEF(m.t.size() > 200);
+  PRUEF(ohne_stempel == 0);
   PRUEF(mit <= ohne + 10.0);
   if (const cdj::ArrSnapshot* s = kern->arrangement().snapshot()) {
     ringe->rueckgabe.schiebe(const_cast<cdj::ArrSnapshot*>(s));

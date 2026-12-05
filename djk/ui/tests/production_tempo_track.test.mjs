@@ -230,12 +230,23 @@ test('the switch-on button says so when the server answers 200 with ok:false (th
   assert.equal(gut.z.melde.length, 0);
 });
 
-test('off state css: the status text ends left of the button and the button is not dimmed with the lane', () => {
+test('off state layout (wave 29 T2): entries live in a clipped area, status and button in a strip beside it that nothing scrolls under', () => {
+  const b = baue(projekt(), { arr: { tempo_karte: 'uebersteuert' } });
+  const flaeche = b.leiste.querySelector('[data-p="tempo-flaeche"]'), streifen = b.leiste.querySelector('[data-p="tempo-streifen"]');
+  assert.ok(flaeche && streifen, 'the lane has an entry area and a strip');
+  assert.equal(flaeche.parent, b.leiste); assert.equal(streifen.parent, b.leiste);
+  for (const f of b.punkte()) assert.equal(flaeche.contains(f), true, 'every entry is in the clipped area');
+  for (const f of ['tempo-rampe', 'tempo-basis']) for (const e of b.leiste.querySelectorAll(`[data-p="${f}"]`)) assert.equal(flaeche.contains(e), true, f);
+  for (const f of ['tempo-status', 'tempo-an']) assert.equal(streifen.contains(b.leiste.querySelector(`[data-p="${f}"]`)), true, `${f} is in the strip`);
+  assert.equal(flaeche.contains(streifen), false);
+  const frei = baue(projekt(), { arr: { tempo_karte: 'an' } });
+  assert.equal(frei.leiste.querySelector('[data-p="tempo-streifen"]').hidden, true, 'no strip while the map plays and has entries: the whole lane is for entries');
   const css = readFileSync(new URL('../public/production/production.css', import.meta.url), 'utf8');
   assert.doesNotMatch(css, /\.p-tempo-leiste\.aus\s*\{[^}]*opacity/);
   assert.match(css, /\.p-tempo-leiste\.aus \.p-tempo-punkt[^{]*\{[^}]*opacity/);
-  const rechts = Number(/\.p-tempo-status\s*\{[^}]*right:\s*(\d+)px/.exec(css)?.[1]);
-  assert.ok(rechts >= 90, `the status text must sit at least 90 px from the right edge (the button is about 78 px wide), got ${rechts}`);
+  assert.match(css, /\.p-tempo-leiste\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*minmax\(0, 1fr\) auto/, 'entry area and strip are two columns, not layers');
+  assert.match(css, /\.p-tempo-flaeche\s*\{[^}]*position:\s*relative;[^}]*overflow:\s*hidden/, 'the entry area clips what scrolls out of it');
+  assert.doesNotMatch(/\.p-tempo-(status|an)\s*\{[^}]*position:\s*absolute/.exec(css)?.[0] ?? '', /absolute/, 'status and button are never laid over the entries');
 });
 
 test('page wiring: the lane is in the skeleton above the marker strip, its binder is in the list, the css row has the 16 px of the marker strip', () => {
@@ -246,4 +257,12 @@ test('page wiring: the lane is in the skeleton above the marker strip, its binde
   assert.match(css, /\.p-tempo-leiste\s*\{[^}]*grid-row:\s*1;[^}]*height:\s*16px/);
   assert.match(css, /\.p-marker-leiste\s*\{[^}]*grid-row:\s*2;/);
   assert.match(css, /\.p-arr \{[^}]*grid-template-rows: 16px 16px auto 28px minmax\(0, 1fr\) 14px/);
+});
+
+// Wave 29 T5: a recording refused across a tempo change answers 409 tempo_karte with its own text; the page must show that text, not the ramp sentence.
+test('a refused recording shows the server text of tempo_karte; a refusal without text keeps the ramp sentence', async () => {
+  const { fehlerText } = await import('../public/production/production.js');
+  const text = 'Recording does not follow a tempo map yet; remove the map to record, or record in a project without one.';
+  assert.equal(fehlerText({ status: 409, j: { fehler: 'tempo_karte', text } }), text);
+  assert.match(fehlerText({ status: 409, j: { fehler: 'tempo_karte' } }), /A tempo ramp is not sent while the project has a tempo map/);
 });

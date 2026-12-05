@@ -157,6 +157,9 @@ const rendertLaeuft = async (a, n = 1) => assert.equal(await warteBis(() => rend
 const lauftAusgabe = async (a) => assert.equal(await warteBis(() => a.ausgabe.zustand().lauf !== null, 30000), true, 'the run holds the lock');
 const arr = (a, status) => { a.zustand.kernStatus = status; a.arrMeldung(); };
 const lebende = (a) => { try { return execFileSync('pgrep', ['-f', a.tmp], { encoding: 'utf8' }).trim().split('\n').filter(Boolean); } catch { return []; } };
+// A SIGKILLed render is gone only once the kernel has scheduled its exit (the render runs under nice 19: on a loaded core that takes seconds). So wait for the
+// condition, not for a time: 20 s is below the 30 s after which a render that was NOT killed would end by itself (RENDER_ATTRAPPE_HALT cap), so a missing kill still fails.
+const keineLebenden = async (a) => { await warteBis(() => lebende(a).length === 0, 20000); assert.deepEqual(lebende(a), [], 'Gruppe getötet'); };
 // zwei weitere Audio-Spuren s4, s5 mit dekodiertem Kick-Clip (Katalog: sha a…), von der Quelle wählbar
 async function mitPaar(a, quelle = 'andreas') {
   await a.aendern([{ befehl: 'spur_neu', art: 'audio', name: 'Pad' }, { befehl: 'spur_neu', art: 'audio', name: 'Perc' },
@@ -382,7 +385,7 @@ test('Merge T3-13: ein anderes Projekt wird im Render geöffnet (Slug ≠) → v
 });
 
 test('Merge T3-14 bis 16: Render scheitert (RC 4), keine lesbare Antwort, Zeitlimit → 502 render_fehler, nichts bleibt liegen; ohne Störung 200', async (t) => {
-  const a = await aufbau(t, { tempo: 120, opt: { zeitlimitMs: 10000 } });
+  const a = await aufbau(t, { tempo: 120 });
   const rev0 = a.projekt().rev;
   const rc = await merge(a, S12, { RENDER_ATTRAPPE_RC: '4' });
   assert.deepEqual([rc.code, rc.body.fehler], [502, 'render_fehler']);
@@ -391,11 +394,15 @@ test('Merge T3-14 bis 16: Render scheitert (RC 4), keine lesbare Antwort, Zeitli
   const kaputt = await merge(a, S12, { RENDER_ATTRAPPE_AUSGABE: 'kaputt' });
   assert.deepEqual([kaputt.code, kaputt.body.fehler], [502, 'render_fehler']);
   assert.ok(!fs.existsSync(mergeOrdner(a)), '.teil und Regler-Datei weg');
-  const zeit = await merge(a, S12, halt(a).env);                              // never released: only the time limit ends it
+  // the 10 s limit is set only for the one render that is held and never released: only the time limit ends it. The render of the steps before and after runs
+  // under nice 19 and must not meet this short limit on a loaded runner, so they run under the default limit (4 x the length + 60 s).
+  a.optionen.zeitlimitMs = 10000;
+  const zeit = await merge(a, S12, halt(a).env);
+  delete a.optionen.zeitlimitMs;
   assert.deepEqual([zeit.code, zeit.body.fehler], [502, 'render_fehler']);
-  assert.deepEqual(lebende(a), [], 'Gruppe getötet'); assert.ok(!fs.existsSync(mergeOrdner(a)));
+  await keineLebenden(a); assert.ok(!fs.existsSync(mergeOrdner(a)));
   assert.equal(a.projekt().rev, rev0);
-  // Negativ-Kontrolle: derselbe Aufbau ohne Störung (mit demselben Zeitlimit und SCHLAF 0)
+  // Negativ-Kontrolle: derselbe Aufbau ohne Störung (SCHLAF 0, default limit)
   const ok = await merge(a, S12, SCHLAF(0));
   assert.deepEqual([ok.code, ok.body.rev], [200, rev0 + 1]);
 });
@@ -406,7 +413,7 @@ test('Merge T3-17: Serverstopp im Render (D13) → 502 render_fehler, kein Waise
   await rendertLaeuft(a); a.ausgabe.schliesse();
   const r = await lauf;
   assert.deepEqual([r.code, r.body.fehler], [502, 'render_fehler']);
-  assert.deepEqual(lebende(a), []); assert.ok(!fs.existsSync(mergeOrdner(a)));
+  await keineLebenden(a); assert.ok(!fs.existsSync(mergeOrdner(a)));
   const b = await aufbau(t, { tempo: 120 });
   const rev0 = b.projekt().rev;
   b.ausgabe.schliesse();

@@ -225,3 +225,6 @@ track_after.test.mjs
 controls_moving.test.mjs
 controls_hoechster.test.mjs
 bogen_gewissen.test.mjs
+jam_schritte_route.test.mjs
+jam_befunde_route.test.mjs
+strudel_group_hints_route.test.mjs

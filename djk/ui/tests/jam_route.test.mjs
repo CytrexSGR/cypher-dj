@@ -73,7 +73,9 @@ test('C7 the jam write carries the Strudel warnings in hinweise (also the second
     assert.ok(Array.isArray(r.j.hinweise) && r.j.hinweise.some((h) => /arithmetic on control pattern/.test(h)), `${i}: ${JSON.stringify(r.j.hinweise)}`);
   }
   const sauber = await ruf(e.url, 'POST', '/proj/jam/muster', { spur_id: e.leer, code: 'note("c2*4")', ueberschreiben: true });
-  assert.deepEqual(sauber.j.hinweise, []);
+  // no Strudel warning; since wave 29 J2 the step map speaks too: the pattern's c2 kicks meet the module's hand-made bass (e2 on beat 0) on step 1
+  assert.deepEqual(sauber.j.hinweise.filter((h) => !/^Low hits together on step 1: track 1 "Kick"/.test(h)), []);
+  assert.equal(sauber.j.hinweise.length, 1);
 });
 
 test('playing: the pattern waits for its bar, one /k/arr/laden_ab, events ausstehend then geschaltet', async (t) => {

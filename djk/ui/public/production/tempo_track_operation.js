@@ -6,7 +6,9 @@
 //                  with the tempo that plays there
 //   Delete/Backspace on a focused entry: tempo_punkt_weg
 // While the core reports the map as `aus` or `uebersteuert` (`st.arr.tempo_karte`, task 18; absent before) the lane is greyed, says why and has the button
-// that sends proj_transport {aktion: 'tempo_karte_an'}. The strip changes the project only through ctx.aendere (the server's checker has the last word).
+// that sends proj_transport {aktion: 'tempo_karte_an'}. The lane has two columns (wave 29 T2): the entry area `tempo-flaeche` (position relative, clips what
+// scrolls out of it) and, only while there is something to say, the strip `tempo-streifen` with the status text and the button. The strip is beside the
+// entries, never over them, so no entry lies under it at any scroll position. The lane changes the project only through ctx.aendere (the checker has the last word).
 import { xZuBeat, rasten, rasterBeats, beatsProTakt } from './timeline.js';
 import { tempoMarken, tempoLeisteZustand, tempoZielBeat, tempoZugErkannt, tempoZugBefehle, tempoEditorBefehle, tempoNeuBefehle, tempoLoeschBefehle,
   TEMPO_AN_AKTION, TEMPO_AN_TEXT } from './tempo_track.js';
@@ -32,6 +34,10 @@ export function bindeTempoSpur(ctx) {
     return r.befehle.length ? ctx.aendere(label, r.befehle) : Promise.resolve(true);
   };
 
+  const flaeche = document.createElement('div');       // the entries, the ramp bars, the base tempo and the editor: clipped at the strip
+  flaeche.className = 'p-tempo-flaeche'; flaeche.setAttribute('data-p', 'tempo-flaeche');
+  const streifen = document.createElement('div');      // the status text and the button: a column beside the entry area
+  streifen.className = 'p-tempo-streifen'; streifen.setAttribute('data-p', 'tempo-streifen'); streifen.hidden = true;
   const statusFeld = document.createElement('span');
   statusFeld.className = 'p-tempo-status'; statusFeld.setAttribute('data-p', 'tempo-status'); statusFeld.setAttribute('role', 'status'); statusFeld.hidden = true;
   const anKnopf = document.createElement('button');
@@ -44,7 +50,9 @@ export function bindeTempoSpur(ctx) {
   });
   const basisFeld = document.createElement('span');   // the base tempo at beat 0 (shown while no entry sits there)
   basisFeld.className = 'p-tempo-basis'; basisFeld.setAttribute('data-p', 'tempo-basis'); basisFeld.hidden = true;
-  leiste.append(statusFeld, anKnopf, basisFeld);
+  streifen.append(statusFeld, anKnopf);
+  flaeche.append(basisFeld);
+  leiste.append(flaeche, streifen);
 
   function schliesseEditor(zurueck) {
     if (!bearbeitet) return;
@@ -80,7 +88,7 @@ export function bindeTempoSpur(ctx) {
       return f;
     };
     const bpm = feld('bpm', String(e.bpm), 'Tempo in BPM', 44), rampe = feld('rampe', e.rampe_beats === undefined ? '' : String(e.rampe_beats), 'Ramp length in beats (empty = a step)', 44);
-    leiste.append(bpm, rampe);
+    flaeche.append(bpm, rampe);
     bearbeitet = { beat: e.beat, bpm, rampe }; lage = null;
     punkte.get(schluessel(e.beat))?.setAttribute('hidden', '');
     bpm.focus();
@@ -134,12 +142,12 @@ export function bindeTempoSpur(ctx) {
     for (const e of m.eintraege) {
       const k = schluessel(e.quelle);
       let b = punkte.get(k);
-      if (!b) { b = baueKnopf(e.quelle); punkte.set(k, b); leiste.append(b); }
+      if (!b) { b = baueKnopf(e.quelle); punkte.set(k, b); flaeche.append(b); }
       b.textContent = e.label;   // text, never markup
       b.title = `${e.label} BPM at beat ${e.quelle}`;
       const ramp = e.rampe_beats !== undefined && e.rampe_beats > 1;
       let r = rampen.get(k);
-      if (ramp && !r) { r = document.createElement('i'); r.className = 'p-tempo-rampe'; r.setAttribute('data-p', 'tempo-rampe'); rampen.set(k, r); leiste.append(r); }
+      if (ramp && !r) { r = document.createElement('i'); r.className = 'p-tempo-rampe'; r.setAttribute('data-p', 'tempo-rampe'); rampen.set(k, r); flaeche.append(r); }
       else if (!ramp && r) { r.remove(); rampen.delete(k); }
       if (bearbeitet && Math.abs(bearbeitet.beat - e.quelle) < 1e-9) b.setAttribute('hidden', '');
     }
@@ -174,6 +182,7 @@ export function bindeTempoSpur(ctx) {
       statusFeld.textContent = z.aus || !m.eintraege.length ? z.text : '';
       statusFeld.hidden = !statusFeld.textContent;
       anKnopf.hidden = !z.aus;
+      streifen.hidden = statusFeld.hidden && anKnopf.hidden;
       leiste.title = z.titel;
     }
     setzeLage(m, z);
@@ -181,7 +190,7 @@ export function bindeTempoSpur(ctx) {
 
   leiste.setAttribute('role', 'group'); leiste.setAttribute('aria-label', 'Tempo map');
   leiste.addEventListener('dblclick', (e) => {
-    if (e.target !== leiste || !st.projekt || st.projekt.live || zustand().aus) return;   // only the empty lane: an entry has its own double click
+    if ((e.target !== leiste && e.target !== flaeche) || !st.projekt || st.projekt.live || zustand().aus) return;   // only the empty lane: an entry has its own double click
     const beat = Math.max(0, rasten(xZuBeat(st.ansicht, e.offsetX), schritt()));
     sende('Add tempo entry', tempoNeuBefehle(st.projekt, beat));
   });

@@ -17,6 +17,7 @@ let gelesen = false;
 let gefragt = null;      // the key of the patterns the picture on screen answers
 let letzteMs = -Infinity;
 let unterwegs = false;
+let stumm = false;       // the outage was said: quiet until an answer came back
 let bild = '';           // the markup of the last answer (the DOM is only touched when it changed)
 
 const speicher = () => { try { return localStorage; } catch { return null; } };
@@ -67,11 +68,16 @@ export function baueSchrittekarte() {
 }
 
 async function hole(zeichen, jetzt) {
+  // the limit of 8 s: a server that never answers does not hold the panel (the next bar asks again)
   unterwegs = true; letzteMs = jetzt;
   let j = null;
-  try { const r = await fetch('/schritte'); if (r.ok) j = await r.json(); } catch { /* the picture stays; the next bar asks again */ }
+  try { const r = await fetch('/schritte', { signal: AbortSignal.timeout(8000) }); if (r.ok) j = await r.json(); } catch { /* the picture stays; the next bar asks again */ }
   unterwegs = false;
-  if (j === null) return melde('Step map: no answer from the page server', true);
+  if (j === null) {   // said once per outage: the next bar asks again, and the next failure speaks only after an answer came in between
+    if (!stumm) { stumm = true; melde('Step map: no answer from the page server', true); }
+    return;
+  }
+  stumm = false;
   gefragt = zeichen;
   const p = $('#sg-karte');
   if (!p) return;

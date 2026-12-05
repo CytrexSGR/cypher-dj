@@ -106,6 +106,12 @@ ArmErgebnis Tempoplan::arme_projekt(const double* beat, const double* bpm, const
   return r;
 }
 
+Einsortiert Tempoplan::arme_projekt_naht(double ab_beat, double ziel_bpm, int64_t n0) {
+  const Einsortiert e = rampe(--projekt_id_, "projekt", ab_beat, ziel_bpm, 1.0, n0);
+  if (e != Einsortiert::angenommen && e != Einsortiert::verspaetet) ++projekt_abgelehnt_;
+  return e;
+}
+
 int Tempoplan::storno_quelle(const char* quelle) {
   int weg = 0;
   for (int i = 0; i < n_;) {

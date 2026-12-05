@@ -86,3 +86,20 @@ test('importKoerper sends the selection only when a part is unticked; extra fiel
   assert.deepEqual(importKoerper('QQ==', 'song', ['2.10'], ['a', 'b']), { daten_b64: 'QQ==', name: 'song', profil: 'poly', auswahl: ['2.10'] });
   assert.equal(vorschauKoerper('QQ==', 'song').profil, 'poly', 'the preview plans with the same profile as the import');
 });
+
+// Wave 29 T4: the file's tempo changes become a tempo map; the head line says "not carried over" only where the planner did not map them.
+const mitWechsel = () => leseSmf(smf([
+  spur([nameMeta('conductor'), tempoMeta(120), tempoMeta(140, 192 * 64)]),   // 120 bpm, then 140 bpm at beat 64
+  spur([nameMeta('Lead'), ...note(0, 60, 100, 96)]),
+]));
+const wechselAntwort = (p) => ({ vorschau: true, offen: true, bericht: { ...planeImport(mitWechsel(), p, {}, ctx).bericht, datei_name: 'song' } });
+
+test('tempo changes that became a tempo map are not reported as "not carried over"; unmapped ones still are', () => {
+  const karte = vorschauModell(wechselAntwort(neuesProjekt('t')), true);
+  assert.equal(karte.kopf.some((x) => /tempo change/.test(x)), true, karte.kopf.join(' | '));
+  assert.doesNotMatch(karte.kopf.join(' | '), /not carried over/);
+  assert.match(karte.kopf.join(' | '), /1 tempo change \(tempo map\)/);
+  const voll = neuesProjekt('t');
+  voll.spuren.push({ id: 's1', nr: 1, name: 'x', art: 'audio', clips: [] });
+  assert.match(vorschauModell(wechselAntwort(voll), true).kopf.join(' | '), /1 tempo change not carried over/);
+});

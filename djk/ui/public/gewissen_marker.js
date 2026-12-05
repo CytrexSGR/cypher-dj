@@ -15,6 +15,12 @@ export function abfrageMs(proTakt, rate) {
   return Math.min(8000, Math.max(2000, Math.round((2 * proTakt) / rate)));
 }
 
+/** The longest a GET /gewissen may take before the page cuts it (the shortest interval is 2 s): a request that never answers must not freeze the marks. */
+export const ABFRAGE_LIMIT_MS = 3000;
+
+/** The page asks only while it can be seen: the browser tab is shown (`tab`: document.visibilityState, undefined without the API) and the Strudel view is (`ansicht`). */
+export const darfFragen = ({ tab, ansicht }) => tab !== 'hidden' && ansicht === true;
+
 const bars = (n) => `${n} bar${n === 1 ? '' : 's'}`;
 
 /** The mark of one stream from its row of GET /gewissen: null while fresh (or without a row), else { urteil, stufe, text, titel }. */
@@ -25,6 +31,10 @@ export function markeVon(zeile) {
   const alt = Number.isFinite(zeile.takte_alt) ? zeile.takte_alt : null;
   const text = u === 'gelassen' ? `‖${alt !== null ? ` ${bars(alt)}` : ''}` : (alt !== null ? bars(alt) : URTEIL_WORT[u]);
   const rolle = zeile.rolle ? ` (${zeile.rolle})` : '';
+  if (zeile.unhoerbar === true) {   // nobody hears it: it still counts, but the mark is dimmed and never as strong as a voice that is heard
+    const titel = `Stream ${zeile.strom}${rolle} is behind a closed fader: nobody hears it, so it is never named as the next one to work on (${u === 'gelassen' ? 'left alone' : `counter ${zeile.gewissen}, ${URTEIL_WORT[u]}`}). Click for the menu.`;
+    return { urteil: u, stufe: Math.min(stufe, 1), text, titel, unhoerbar: true };
+  }
   const titel = u === 'gelassen'
     ? `Stream ${zeile.strom}${rolle}: you said to leave it, its counter is paused. Click for the menu.`
     : `Stream ${zeile.strom}${rolle} has played the same material for ${alt ?? '?'} bars: counter ${zeile.gewissen} (${URTEIL_WORT[u]}). Click for the menu.`;

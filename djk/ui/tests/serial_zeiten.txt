@@ -210,3 +210,6 @@
 50.0 controls_moving.test.mjs
 180.0 controls_hoechster.test.mjs
 40.0 bogen_gewissen.test.mjs
+6.0 jam_schritte_route.test.mjs
+18.0 jam_befunde_route.test.mjs
+40.0 strudel_group_hints_route.test.mjs

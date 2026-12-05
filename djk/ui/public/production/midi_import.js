@@ -36,10 +36,11 @@ export function vorschauModell(antwort, offen) {
   const b = antwort?.bericht;
   if (!b) return null;
   const d = b.datei, t = b.tempo, k = b.taktart;
+  const unmapped = (b.hinweise ?? []).some((h) => h.code === 'midi_tempowechsel');   // the planner says so where it did not build a tempo map
   const tempo = t.quelle_bpm === null || t.quelle_bpm === undefined ? 'no tempo in the file'
     : t.gesetzt_bpm === null ? `${rund(t.quelle_bpm)} BPM in the file (project tempo kept)` : `${rund(t.quelle_bpm)} BPM (taken over)`;
   const kopf = [`${d.spuren_mit_noten} of ${d.midi_spuren} MIDI tracks have notes`, `${d.noten} notes`, `${dauer(d.dauer_s)}`, tempo,
-    ...(t.aenderungen > 0 ? [`${t.aenderungen} tempo change${t.aenderungen === 1 ? '' : 's'} not carried over`] : []),
+    ...(t.aenderungen > 0 ? [`${t.aenderungen} tempo change${t.aenderungen === 1 ? '' : 's'} ${unmapped ? 'not carried over' : '(tempo map)'}`] : []),
     ...(k.abweichend ? [`time signature ${k.quelle[0]}/${k.quelle[1]} in the file, the project is ${(k.projekt ?? [4, 4])[0]}/${(k.projekt ?? [4, 4])[1]}`]
       : k.quelle && (k.projekt ?? [4, 4])[0] !== 4 ? [`time signature ${k.quelle[0]}/${k.quelle[1]} (the project takes it)`] : [])];
   const zeilen = b.spuren.map((x) => ({
