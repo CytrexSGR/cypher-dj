@@ -170,6 +170,9 @@ body.bereich-instrumente #bestand .tabelle { display: none !important; }
 .fp-breit.frontplatte { width: 100%; box-sizing: border-box; }
 .instrument-koerper .bkliste.mit-platte > .frontplatte.fp-breit { width: 100%; }
 @media (max-width: 1199px) { .fp-breit .fp-modul { flex-basis: calc(var(--spalten, 4) * 92px + 20px); max-width: none; } .fp-breit .fp-reihe { gap: 8px; } .fp-breit .fp-modul, .fp-breit .fp-modul.fp-teiler { border-width: 1px; border-radius: 8px; } }
+/* a row of modules with one column count (fp-gleich, panel.js): a grid of equal cells, so a module that wraps alone onto the next line is as wide as its neighbours and has
+   the same knob grid (before: flex-grow made it fill the whole row, its four knobs spread out). On a wide page a module keeps its cap of 200 px a column inside its cell. */
+.fp-breit.fp-mit-reihen .fp-reihe.fp-gleich { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--spalten, 4) * 92px + 20px), 1fr)); }
 /* pages: tab bar between header and body */
 .fp-seiten { display: flex; gap: 4px; margin: -2px 0 10px; }
 .fp-seite { font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; padding: 4px 12px; border-radius: 6px; background: none; border: 1px solid var(--line); color: var(--dim); }

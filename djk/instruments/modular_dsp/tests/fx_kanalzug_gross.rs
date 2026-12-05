@@ -245,12 +245,96 @@ fn beide_rueckkopplungen_am_anschlag_klingen_ab() {
     }
 }
 
+#[test]
+fn die_schleife_klingt_bei_jeder_einstellung_ab() {
+    // The strip is part of the feedback loop, so the make-up gains of its sections are part of the loop gain. Every make-up at its maximum
+    // (Input +12 dB, Comp +24 dB, Squash +30 dB, five EQ bands +24 dB), the compressors fully released (thresholds at 0 dB, nothing compresses),
+    // saturation and de-esser on, both delay lines at full level and full feedback, all four destinations, both signs: after a short burst of
+    // pink noise (small enough that the amplified strip stays inside the lines' clamp) the echo must lose at least 30 dB between the first
+    // second after the burst and the second ending 40 s later. Before the loop was normalised this grew until it hit the clamp.
+    let mut x = rosa(SR as usize / 4, 3e-5);
+    x.extend(vec![0.0f32; 45 * SR as usize]);
+    let ende = SR as usize / 4;
+    for dest in 0..4 {
+        for (fl, fr) in [(1.0f32, 1.0f32), (1.0, 0.0), (0.0, 0.0)] {
+            let mut k: Vec<(usize, f32)> = vec![(1, 1.0), (COMP, 1.0), (7, 1.0), (11, 1.0), (SAT, 1.0), (DEESS, 1.0), (SQ, 1.0), (STH, 1.0), (20, 1.0),
+                                                  (EQ, 1.0), (DEL, 1.0), (SYNC, 0.0), (TL, 0.5), (TR, 0.6), (LL, 1.0), (LR, 1.0), (FL, fl), (FR, fr), (DEST, k_dest(dest))];
+            k.extend([25usize, 29, 33, 37, 41].iter().map(|&g| (g, 1.0f32)));
+            k.extend(BAND_AN.iter().map(|&b| (b, 1.0f32)));
+            let y = lauf(&mut lade(&k), &x);
+            let (erst, spaet) = (rms(&y[ende..ende + SR as usize]), rms(&y[ende + 40 * SR as usize..ende + 41 * SR as usize]));
+            let fall = 20.0 * (erst.max(1e-12) / spaet.max(1e-12)).log10();
+            println!("MESS fx-kanalzug-gross worst-case loop, destination {dest}, feedback {fl}/{fr}: first second rms {erst:.5}, second 40 s later {spaet:.6}, fall {fall:.1} dB");
+            assert!(fall >= 30.0, "destination {dest}, feedback {fl}/{fr}: the echo falls only {fall:.1} dB in 40 s ({erst} -> {spaet})");
+        }
+    }
+}
+
+#[test]
+fn zz_sonde_shelf_ueberhoehung() {
+    for (an, gain_pos, q_pos, fs) in [(23usize, 0.375f32, 1.0f32, [90.0f64, 105.0, 119.0, 135.0, 160.0]), (23, 0.375, 0.5, [90.0, 105.0, 119.0, 135.0, 160.0])] {
+        for f in fs {
+            let mut p = still(&[(EQ, 1.0), (an, 1.0), (an + 1, 0.5), (an + 2, gain_pos), (an + 3, q_pos)]);
+            let x = sinus(f, 2 * SR as usize, 0.001);
+            let y = lauf(&mut p, &x);
+            let g = 20.0 * (rms(&y[SR as usize..]) / rms(&x.iter().map(|&v| (v, v)).collect::<Vec<_>>()[SR as usize..])).log10();
+            println!("SONDE band {an} gain {gain_pos} q {q_pos} f {f}: {g:.1} dB");
+        }
+    }
+}
+
+#[test]
+fn die_shelves_ueberhoehen_nie_ueber_ihren_nennwert() {
+    // The feedback compensation knows the gain knob of a band, not its Q. A shelf with a high Q overshoots at its corner (the RBJ shelf:
+    // about a * Q, at -6 dB and Q 18 +19 dB at 119 Hz), also at negative gain, so the open-loop gain of the strip would pass 1 where the
+    // compensation does not look. Open loop (delay off), the strip's gain of a shelf at any gain and any Q of the knob must stay within
+    // 0.3 dB of max(0 dB, nominal gain) (0.95 x 0.3 dB is still below 1), with Q at the top of its knob.
+    let mut schlimmst = f64::MIN;
+    for an in [23usize, 39] {
+        let fm = if an == 23 { 100.0f64 } else { 10_000.0 };
+        for gain_db in [-24.0f64, -12.0, -6.0, -1.0, 1.0, 6.0, 12.0, 24.0] {
+            for q_pos in [0.5f32, 1.0] {
+                let gp = k_db(-24.0, 0.0, 24.0, gain_db);
+                // 24 frequencies in the octave steps around the corner, 0.4 octave apart (the peak sits near the corner)
+                for i in 0..24 {
+                    let f = fm * 2f64.powf(-1.6 + 0.2 * i as f64);
+                    let mut p = still(&[(EQ, 1.0), (an, 1.0), (an + 1, 0.5), (an + 2, gp), (an + 3, q_pos)]);
+                    let x = sinus(f, SR as usize / 2, 0.001);
+                    let y = lauf(&mut p, &x);
+                    let h = 20.0 * (rms(&y[SR as usize / 4..]) / rms(&x[SR as usize / 4..].iter().map(|&v| (v, v)).collect::<Vec<_>>())).log10() as f64;
+                    let grenze = gain_db.max(0.0) + 0.3;
+                    schlimmst = schlimmst.max(h - gain_db.max(0.0));
+                    assert!(h <= grenze, "shelf band knob {an}, gain {gain_db} dB, Q position {q_pos}, {f:.0} Hz: {h:.1} dB, limit {grenze:.1} dB");
+                }
+            }
+        }
+    }
+    println!("MESS fx-kanalzug-gross shelf overshoot over max(0, nominal): worst {schlimmst:.2} dB");
+}
+
+#[test]
+fn der_ausgleich_der_schleife_laesst_die_wiederholungen_im_verhaeltnis_des_feedbacks() {
+    // Comp make-up +12 dB (knob 0.75), threshold 0 dB so nothing compresses, feedback +0.4 into Comp: the make-up is inside the loop, and the
+    // normalisation takes it out again, so each repeat is still the feedback times the one before (not 4 times that, which would grow)
+    let mut x = vec![0.0f32; 48_000];
+    x[100] = 0.01;
+    let mut k = echo_aufbau(0.4, k_dest(2));
+    k.extend([(COMP, 1.0), (7, 1.0), (11, 0.75)]);
+    let y = lauf(&mut still(&k), &x);
+    let p = spitzen(&y, 4);
+    println!("MESS fx-kanalzug-gross comp make-up +12 dB in the loop, feedback 0.4: peaks {p:?}");
+    assert!(p.len() >= 4, "four peaks expected");
+    assert!((p[1].1 / p[0].1 - 1.4).abs() < 0.03, "first repeat over the dry impulse {}", p[1].1 / p[0].1);
+    assert!((p[2].1 / p[1].1 - 0.4).abs() < 0.02, "second repeat over first {}", p[2].1 / p[1].1);
+    assert!((p[3].1 / p[2].1 - 0.4).abs() < 0.02, "third repeat over second {}", p[3].1 / p[2].1);
+}
+
 /// Render fingerprints of the graph at its start position and at all knobs 0.2 and 0.8 (`render_hilfe::spiele`). The numbers were
 /// written by the first green run of the finished device (run with a wrong pin, copy the `PIN` lines); they guard later drift.
 #[test]
 fn render_abdruecke() {
     render_hilfe::pin_start("fx-kanalzug-gross", GRAPH, &render_hilfe::panel_start("fx-kanalzug-gross"), 0xa7d84b5a4d6b9f11);   // panel start table (set before the first sample)
-    render_hilfe::pin_pruefen("fx-kanalzug-gross", GRAPH, &[(None, 0x1b053c4fa334ab7b), (Some(0.2), 0xc902e2de7857b821), (Some(0.8), 0xf5ac4db00218f0c2)]);
+    render_hilfe::pin_pruefen("fx-kanalzug-gross", GRAPH, &[(None, 0x1b053c4fa334ab7b), (Some(0.2), 0xc902e2de7857b821), (Some(0.8), 0x40237db21096acda)]);
 }
 
 // ------------------------------------------------------------------------------------------------------------ measured properties

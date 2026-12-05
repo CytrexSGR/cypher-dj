@@ -483,8 +483,8 @@ The lists above are the headline. Also in there:
   cross-fade, and a sibling folder of release samples plays when a key is let go, with its own level knob. Built
   instruments are kept on the shelf tab INSTRUMENTS. The sample data of an instrument is one memory-mapped pack of up
   to 2 GiB
-- **ANALYZE window (STUDIO)**: measures a track, a group, a return or the master, and optionally a second one, from a
-  render of the loop range (also while the loop plays): a spectrum in semitone bands with the column under the
+- **ANALYZE window (STUDIO and PRODUCTION)**: measures a track, a group, a return or the master, and optionally a second one, from a
+  render of the loop range (also while the loop plays; in PRODUCTION the whole arrangement up to 1024 beats while the loop is off): a spectrum in semitone bands with the column under the
   playhead, a time picture, stereo correlation and width in four bands, loudness (LUFS-I, short-term and momentary
   maxima, LRA, true peak, crest), the masking between the two strips and objective hints (a bass that is not mono, a
   true peak over -1 dBTP, a narrow resonance, two strips fighting in the bass). A reference can take the place of the
@@ -638,11 +638,13 @@ mostly against a silent test sink. Not benchmarks.
 | Audio callback while GPU stem jobs run next to it (back-to-back BS-RoFormer jobs, arrangement with four Halls playing, quantum 256 and 128) | no frame gaps and no xruns | 2026-11-07 |
 | Return Halls on worker threads (arrangement with four Halls, USB audio interface) | callback p99.9 lower at quantum 256 and 128, no xruns | 2026-11-06 |
 | Link follower against the studio clock (silent test instance, ten minutes, 128 to 140 to 100 BPM) | beat and bar one within 0.388 ms while the core keeps its cycle (32 ms at worst in the second after a cycle overrun of that instance); tempo within 0.00014 BPM after a ramp; a foreign tempo change gone after 51 ms and never in the studio | 2026-12-05 |
+| Link follower against the production studio's core (silent, 90 seconds at 174 BPM, output latency 13.3 ms) | beat within 0.14 ms | 2026-12-05 |
 | MIDI clock output (own receiver on the clock port, 128 to 140 to 174 BPM) | 8026 ticks, every one on the exact frame of the tempo map; start on a bar one and stop once per switch; 18 ticks lost in cycles the test instance's core overran; cycle cost with the clock on inside the spread of off | 2026-12-05 |
 
 ## Known limits of the beta
 
-- **Link and MIDI clock are measured on a silent test instance, not yet with a second device on a real network.** While the core
+- **Link and MIDI clock are measured on a silent test instance and once on the silent production studio (0.14 ms), not yet with a second
+  device on a real network.** While the core
   keeps its cycle a Link follower sits within 0.4 ms of the studio's beat and bar one (see [Measured](#measured)); the test instance's
   core overran its cycle about once a second during the run, and in the second after such an overrun the error reached up to 32 ms
   and a MIDI clock tick can be lost (18 of about 8000). Finding each other was unreliable at first (two of the library's sockets could end up on
@@ -651,7 +653,7 @@ mostly against a silent test sink. Not benchmarks.
   The output latency used for Link is read once at the start, a later change of the audio device is not followed, and it was
   only read on a silent sink. The port `cypherdj-kern:clock` has no place in the page's device wiring; it is connected from
   outside. Bar one for Link and for the clock start is every fourth beat of the studio clock, whatever the time signature of a
-  project says. CLOCK reads `CLOCK ?` after a fresh start until it is switched for the first time.
+  project says.
 - **Decks keep their pitch at any master tempo, in real time, including during a tempo ramp.** After each
   deck event (start, jump, hotcue) a bridge of about 0.1 s plays in varispeed until the stretcher takes over.
   A deck started by hand does not start while a tempo change is pending or ramping: from the moment the tempo

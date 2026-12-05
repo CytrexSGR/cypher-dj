@@ -3,6 +3,31 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-05, fiftieth update (source only, no new package)
+
+The ANALYZE window is in PRODUCTION too, a message of the page is visible in every view, and two echo devices no longer ring on for ever.
+
+- **ANALYZE in PRODUCTION:** a new ANALYZE button in front of the master meter opens the same window as in STUDIO: spectrum, time picture,
+  stereo, loudness, masking and hints for any track, group, return, the master or the live output. It measures the loop range while the
+  loop is on and the whole arrangement otherwise (up to 1024 beats), and a line in the window says which bars were measured. A suggestion
+  that is applied is one undo step. In both views the window now pauses its measuring while its view is hidden.
+- **Messages in every view:** the message line of the page is an overlay at the bottom of the window. A refused switch or a failed action
+  shows its text in LIVE, STUDIO, PRODUCTION, TRACKER and the library alike, and fades after six seconds. A standing alarm (for example the
+  digital output being off) stays until it is clicked.
+- **CLOCK shows its state from the start:** the button reads off instead of `CLOCK ?` after a fresh start.
+- **Panels:** the two range labels under a knob hang inward and no longer run into their neighbours; the voice boxes of Diatonic Four,
+  Diatonic Eight and Filter Voices keep one width when the window is narrow.
+- **Channel Strip XL (Vocal Throw):** the make-up gains of the strip were inside the echo's feedback loop, so with a boost the echo grew
+  instead of dying away. They are now taken out of the loop, and the Q of the two shelf bands ends at 0.8 (a narrow shelf has a peak above
+  its gain). The three factory presets keep their repeat ratios.
+- **Echo with Drive:** the drive of `fx-echo` raised the loop gain as well; an echo with Drive now dies away at the rate its feedback says.
+  Presets with Drive sound cleaner in the late repeats than before.
+- **A test for every tail:** each factory preset and each effect panel start is rendered with a burst and must fall by 30 dB within
+  eight seconds, or be on a short list of devices that ring on by design (a drone, an oscillating lab patch).
+
+Measured: Link on the production studio's own core, silent, 90 seconds at 174 BPM: a follower stayed within 0.14 ms of the studio's beat.
+Not judged by a listener: the tails after the two loop fixes.
+
 ## 2026-12-05, forty-ninth update (source only, no new package)
 
 The track structure on the deck: a prepared track shows its sections and offers them as cues. And the studio can lead the tempo of

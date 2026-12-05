@@ -7,6 +7,9 @@ test('state: the core reported 0 or 1, no report is unknown (null), never silent
   assert.equal(clockStand({ clock: 0 }), false);
   assert.equal(clockStand({ clock: 1 }), true);
   assert.equal(clockStand({}), null);
+  assert.equal(clockStand({ keylock: 1 }), false, 'the core has spoken and never reported clock: off, not unknown');
+  assert.equal(clockStand({ keylock: null }), null);
+  assert.equal(clockStand({ keylock: 1, clock: 1 }), true);
   assert.equal(clockStand({ clock: null }), null);
   assert.equal(clockStand(undefined), null);
 });

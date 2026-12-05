@@ -163,8 +163,16 @@ output.vorgabe { color: var(--dim); font-weight: 500; }
 .kopfzeile { display: flex; align-items: baseline; gap: 16px; padding-bottom: 8px; }
 .kopfzeile h2 { margin: 0; font-size: 12px; letter-spacing: .2em; color: var(--dim); }
 #bestand-info { color: var(--dim); font-size: 13px; }
-#meldung { margin-left: auto; font-size: 14px; font-weight: 600; }
-#meldung.fehler { color: var(--kill); } #meldung.ok { color: var(--gut); }
+/* The message line (melde() in page_state.js): ONE fixed overlay at the bottom centre of every view, out of the layout flow, so it never moves anything and the
+   hidden sections (the library bar in GRAPH, parts of PRODUCTION) cannot hide it. A timed text takes no clicks, so it covers no control; a standing alarm hides on click; empty means no box at all. */
+#meldung { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 1001; width: max-content; max-width: min(900px, calc(100vw - 32px));
+  padding: 7px 16px; border: 1px solid var(--line); border-radius: 10px; background: rgba(14, 15, 18, .96); box-shadow: 0 6px 24px rgba(0, 0, 0, .5);
+  font-size: 14px; font-weight: 600; line-height: 1.35; text-align: center; overflow-wrap: anywhere; pointer-events: none; animation: meldung-aus 6s ease-in forwards; }
+#meldung:empty { display: none; }
+#meldung[data-dauer] { animation: none; pointer-events: auto; cursor: pointer; }   /* a standing alarm can be clicked away (page_state.js): it would cover the library bar for as long as it stands */
+#meldung[data-weg] { display: none; }
+#meldung.fehler { color: var(--kill); border-color: var(--kill); } #meldung.ok { color: var(--gut); }
+@keyframes meldung-aus { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
 .tabelle { flex: 1; overflow: auto; min-height: 0; }
 table { width: 100%; border-collapse: collapse; }
 th { position: sticky; top: 0; background: var(--panel); text-align: left; font-size: 11px; letter-spacing: .14em;

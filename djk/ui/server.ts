@@ -690,7 +690,10 @@ export class Oberflaeche {
     // Keylock 3b (Prüfung MINOR 4): der Knopf steht immer da, 1 an, 0 aus, null unbekannt (noch keine Meldung vom Kern; der Kern
     // schickt sie jedem neuen Abonnenten beim ersten /k/hallo)
     regler.keylock = typeof this.stand.regler.keylock === 'number' ? this.stand.regler.keylock : null;
-    if (typeof this.stand.regler.clock === 'number') regler.clock = this.stand.regler.clock;   // CLOCK: only once the core reported it
+    // CLOCK: the core reports the row `clock` only on a change (§5.7) and not in its hello, so a switch that was never touched is silent. The hello row of keylock
+    // says the core has spoken; from then on a clock that was never reported stands at its default, off (a kern restart restores an on switch and reports it at once).
+    // null only while no kern word of this generation is known.
+    regler.clock = typeof this.stand.regler.clock === 'number' ? this.stand.regler.clock : (typeof this.stand.regler.keylock === 'number' ? 0 : null);
     const jetztMs = Date.now();   // 1.10 slice 4a: the stages that sent in the last 500 ms; a stage that stops sending (bypass, removed) simply falls out
     const insGr = Object.fromEntries(Object.entries(this.insGr).filter(([, g]) => jetztMs - g.t < INS_GR_FRIST_MS).sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }))
       .map(([k, g]) => [k, Math.round(g.db * 10) / 10]));

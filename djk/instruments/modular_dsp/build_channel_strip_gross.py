@@ -19,7 +19,19 @@ the gate and the compressor as `kennlinie`, the de-esser, the on/off switches as
   lines is added to the input of ONE section chosen by the destination knob (Input, Gate, Comp, Squash), so it passes the rest of the
   strip before it reaches the delay again: through the gate it gives gated repeats, through the compressors ducked ones. The loop is legal
   because it runs through a `leitung`; the line clamps at +-4. Both lines hear the same input, so their feedbacks add up in the loop: each
-  feedback knob stops at +-0.475, which keeps the summed loop gain at or below 0.95 whatever the two knobs say.
+  feedback knob stops at +-0.475, which keeps the summed loop gain of the two lines at or below 0.95.
+
+Loop gain (fixed 2026-12-05: the factory preset "Vocal Throw" held its echo for 12 bars). The lines are only half of the loop, the strip is
+the other half. A make-up gain inside the loop (Input gain +12 dB, Comp makeup +24 dB, Squash makeup +30 dB, an EQ band at +24 dB) multiplies
+the fed back signal on every round trip: 0.8 of feedback and +3 dB of comp make-up made a loop gain of 1.13, so the echo grew until the
+compressor held it at a steady level. The feedback that enters in front of a section is therefore divided by the largest gain the sections
+behind it can add (`ausgleich_knopf`, `ausgleich_wenn`): 1 / max(1, gain) for Input gain, for Comp makeup and Squash makeup (each only while
+its section is on) and for every EQ band that is on (and the EQ with it). Gate, de-esser, compressor, squash, saturation and an EQ at 0 dB
+add no gain, so the loop gain of the whole path stays at or below 0.95 at every setting, also with the compressors fully released.
+The EQ bands are the exception to "add no gain" only through their resonance: a bell peaks exactly at its gain knob, but an RBJ shelf with a
+high Q overshoots its nominal gain at the corner (about a * Q, also at negative gain, where the compensation does nothing). So the Q knob of
+the two shelves (bands 1 and 5) stops at 0.8, where the peak is at most 0.2 dB above max(0 dB, gain); the bells keep Q up to 18. With all
+make-ups at 0 dB nothing changes; a boost inside the loop shortens the repeats by that boost instead of building them up.
 """
 import pathlib
 
@@ -72,6 +84,27 @@ def gain_knopf(g, nr, kid, lo, hi, mitte=0.0):
     """a dB knob: the display regler (dB) and the linear gain regler (geometric halves around 1); returns the linear port"""
     g.anzeige(nr, f"{kid}_db", min=lo, max=hi, mitte=mitte)
     return g.regler(nr, f"{kid}_lin", min=10 ** (lo / 20), max=10 ** (hi / 20), log=1, mitte=10 ** (mitte / 20))
+
+
+Q_SHELF_MAX = 0.8   # top of the Q knob of a shelf band, see the loop gain note in the header
+
+EINS_UND_WENIG = 1.00001   # a `regler` with `mitte` needs min != mitte: the flat lower half runs from 1.00001 to 1
+
+
+def ausgleich_knopf(g, nr, kid, hoch_db):
+    """the factor 1 / max(1, gain) of a dB knob with 0 dB at its centre and `hoch_db` at its top: flat 1 on the lower half, then geometric
+    down to 10 ** (-hoch_db / 20), the same shape as the linear gain of the knob, so above the centre it cancels that gain exactly"""
+    return g.regler(nr, kid, min=EINS_UND_WENIG, max=10 ** (-hoch_db / 20), log=1, mitte=1.0)
+
+
+def ausgleich_wenn(g, kid, faktor, an):
+    """`faktor` while the switch signal `an` is 1, 1 while it is 0"""
+    g.knoten(f"{kid}_m1", "add", b=-1.0)
+    g.kante(faktor, f"{kid}_m1.a")
+    t = g.mul(f"{kid}_t", f"{kid}_m1.aus", an)
+    g.knoten(kid, "add", b=1.0)
+    g.kante(t, f"{kid}.a")
+    return f"{kid}.aus"
 
 
 def summe(g, kid, a, b=None):
@@ -139,6 +172,7 @@ def kanalzug_gross():
     for s, c in enumerate("lr"):
         g.kante(cin[s], f"comp.{c}")
     cm = tuple(g.mul(f"cmake_{c}", f"comp.{c}", make_lin) for c in "lr")
+    comp_ag = ausgleich_wenn(g, "ag_comp", ausgleich_knopf(g, K_CMAKE, "cmake_ag", 24), comp_an)
 
     de_an, de_aus = g.schalter(K_DEESS, "deess")
     g.regler(K_DEFREQ, "defreq", min=4000, max=9000)
@@ -194,10 +228,12 @@ def kanalzug_gross():
         g.kante(sin[s], f"squash.{c}")
         g.kante(f"skey_{c}.hp", f"squash.k{c}")
     sm = tuple(g.mul(f"smake_{c}", f"squash.{c}", smake) for c in "lr")
+    squash_ag = ausgleich_wenn(g, "ag_squash", ausgleich_knopf(g, K_SMAKE, "smake_ag", 30), sq_an)
     nach_sq = g.blende("squash_mix", sin, sm, sq_an, sq_aus)
 
     # ---------------------------------------------------------------------------------------------------------------- EQ
     eq_an, _ = g.schalter(K_EQ, "eqon")
+    eq_ag = []   # per band 1 / max(1, gain) while the band and the EQ are on
     qa = {"id": "eqa", "art": "eq"}
     qb = {"id": "eqb", "art": "eq"}
     for b, (sid, titel, typ, f0, f1, fm, qm) in enumerate(BAENDER):
@@ -205,9 +241,13 @@ def kanalzug_gross():
         an, _aus = g.schalter(nr, f"b{b + 1}on")
         g.regler(nr + 1, f"f{b + 1}", min=f0, max=f1, log=1, mitte=fm)
         g.regler(nr + 2, f"g{b + 1}", min=-24, max=24, mitte=0)
-        g.regler(nr + 3, f"q{b + 1}", min=0.5, max=18, log=1, mitte=qm)
+        # a shelf's Q stops at 0.8: the shelf prototype is monotone up to 0.707 and at 0.8 its corner overshoots max(0 dB, nominal gain) by
+        # at most 0.2 dB over the whole gain range (computed on the analog prototype), which the 0.95 margin of the loop absorbs; at 1 it is
+        # 1.1 dB and at 18 about +19 dB at -6 dB gain
+        g.regler(nr + 3, f"q{b + 1}", min=0.5, max=Q_SHELF_MAX if typ != 1 else 18, log=1, mitte=qm)
         both = g.mul(f"bon{b + 1}", an, eq_an)
         gm = g.mul(f"bg{b + 1}", f"g{b + 1}.aus", both)
+        eq_ag.append(ausgleich_wenn(g, f"ag_b{b + 1}", ausgleich_knopf(g, nr + 2, f"g{b + 1}_ag", 24), both))
         ziel, i = (qa, b + 1) if b < 4 else (qb, 1)
         ziel[f"t{i}"] = typ
         g.kante(f"f{b + 1}.aus", f"{ziel['id']}.f{i}")
@@ -289,10 +329,19 @@ def kanalzug_gross():
     fl = g.mul("fbl", "dl_l.aus", "flx.aus")
     fr = g.mul("fbr", "dl_r.aus", "frx.aus")
     rueck = g.mul("rueck", summe(g, "fbs", fl, fr), del_an)
+    # the gain the sections behind the entry can add, undone on the way in (see the header): Input sees all, Gate and Comp the make-ups
+    # of Comp, Squash and the EQ, Squash the make-up of Squash and the EQ
+    ag_eq = eq_ag[0]
+    for b in range(1, 5):
+        ag_eq = g.mul(f"ag_eq{b + 1}", ag_eq, eq_ag[b])
+    ag_3 = g.mul("ag_s3", squash_ag, ag_eq)
+    ag_12 = g.mul("ag_s12", comp_ag, ag_3)
+    ag_0 = g.mul("ag_s0", ausgleich_knopf(g, K_IN, "gain_ag", 12), ag_12)
+    ausgleich = [ag_0, ag_12, ag_12, ag_3]
     for i in range(4):
         g.knoten(f"dest{i}", "wahl", n=4, blende=20, **{f"e{j + 1}": 1.0 if j == i else 0.0 for j in range(4)})
         g.regler_in(K_DEST, f"dest{i}.wahl")
-        fb = g.mul(f"rk{i}", rueck, f"dest{i}.aus")
+        fb = g.mul(f"rk{i}", g.mul(f"rkg{i}", rueck, ausgleich[i]), f"dest{i}.aus")
         for c in "lr":
             g.kante(fb, f"e{i}_{c}.b")
     summen = (summe(g, "xo_l", nach_mp[0], dly[0]), summe(g, "xo_r", nach_mp[1], dly[1]))

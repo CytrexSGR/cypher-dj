@@ -7,9 +7,15 @@ Signal path, per side s (L, R):
   input -> [ping-pong wahl: own input | mono sum on L, silence on R] -> leitung (tape wow, 3 ms + wow) -> sum_s
   sum_s -> 8 delays (7 beat divisions + Free) -> wahl (Time)            each delay returns its input plus the echo (mix 1), the
   wahl output minus sum_s is the echo alone                             sum is subtracted again after the wahl
-  echo -> svf high-pass -> svf low-pass -> saett (Drive) -> mul Feedback -> [ping-pong wahl: own side | other side]
+  echo -> svf high-pass -> svf low-pass -> saett (Drive) -> mul 1/Drive gain -> mul Feedback -> [ping-pong wahl: own side | other side]
        -> sum_s of the next round (edge with verzoegerung 1, graph rule G-d)
   echo * (1 - Duck * saett(folger(mono input))) * Mix + input * (1 - Mix) -> output
+
+Loop gain (fixed 2026-12-05): `saett` is tanh(gain * x) with the Drive knob as the gain (0 .. 18 dB), so its slope at small levels is the drive
+gain itself. With Drive at 9 dB and Feedback at 75 % the loop gain of a quiet echo was 0.75 * 2.8 = 2.1: the repeats grew until the saturation
+held them (the preset "Dub Throw" never died). The saturator output is now divided by the drive gain (tanh(g x) / g: slope 1 at the origin,
+at most 1 everywhere), so the loop gain is the Feedback knob (at most 0.95) at every level and every Drive setting. Drive still shapes the
+loud repeats, but a quiet repeat passes clean.
 """
 import json
 import pathlib
@@ -117,6 +123,8 @@ for i in range(8):
         e("d%d.%s" % (i, s), "zeit_%s.e%d" % (s, i + 1))
 
 # ---- echo alone, feedback path
+# 1 / drive gain: the Drive knob's range in dB, mapped to the inverse linear gain (the same two halves, so it cancels the saturator's gain)
+n("drive_ag", "regler", nr=KN["Drive"], min=1, max=10 ** (-18 / 20), log=1, mitte=10 ** (-3 / 20))
 for s in "lr":
     n("minus_%s" % s, "mul", b=-1)
     n("echo_%s" % s, "add")
@@ -127,13 +135,16 @@ for s in "lr":
     n("lp_%s" % s, "svf", reso=0)
     n("sat_%s" % s, "saett")
     n("fb_%s" % s, "mul")
+    n("ag_%s" % s, "mul")
     e("echo_%s.aus" % s, "hp_%s.x" % s)
     e(knopf("Low cut"), "hp_%s.cutoff" % s)
     e("hp_%s.hp" % s, "lp_%s.x" % s)
     e(knopf("High cut"), "lp_%s.cutoff" % s)
     e("lp_%s.tp" % s, "sat_%s.x" % s)
     e(knopf("Drive"), "sat_%s.antrieb" % s)
-    e("sat_%s.aus" % s, "fb_%s.a" % s)
+    e("sat_%s.aus" % s, "ag_%s.a" % s)
+    e("drive_ag.aus", "ag_%s.b" % s)
+    e("ag_%s.aus" % s, "fb_%s.a" % s)
     e(knopf("Feedback"), "fb_%s.b" % s)
 for s, o in (("l", "r"), ("r", "l")):
     n("quelle_%s" % s, "wahl", n=2, blende=30)

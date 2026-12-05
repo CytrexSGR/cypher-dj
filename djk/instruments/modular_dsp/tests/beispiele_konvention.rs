@@ -466,6 +466,7 @@ const REGLER_OHNE_WIRKUNG_AUF_DER_PROBE: &[(&str, usize, &str)] = &[
     ("fx-kanalzug-gross", 35, KANALZUG_EQ_FLACH),
     ("fx-kanalzug-gross", 39, KANALZUG_EQ_FLACH),
     ("fx-kanalzug-gross", 40, KANALZUG_EQ_FLACH),
+    ("fx-kanalzug-gross", 42, KANALZUG_EQ_FLACH),
     ("fx-kanalzug-gross", 59, KANALZUG_GROSS_RUECK),
     ("fx-diatonik-acht", 39, "Key, Scale and Source only change what an Interval does; the probe leaves every Interval at 0.5 = step 0, which is the source itself (a copy). tests/fx_diatonik_acht.rs `grundpruefung` moves them with the voices open"),
     ("fx-diatonik-acht", 40, "Key, Scale and Source only change what an Interval does; the probe leaves every Interval at 0.5 = step 0, which is the source itself (a copy). tests/fx_diatonik_acht.rs `grundpruefung` moves them with the voices open"),

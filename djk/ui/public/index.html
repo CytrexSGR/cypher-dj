@@ -240,7 +240,6 @@
     <div class="reiter"><button data-reiter="tracks" class="an">TRACKS</button><button data-reiter="loops">LOOPS</button><button data-reiter="library" title="Browse the whole library by folder, artist and tag">BROWSE</button><button data-reiter="sets">SETS</button><button data-reiter="module" title="Saved live modules: place one into the open project">MODULES</button></div>
     <input id="suche" type="search" placeholder="Search title or key" aria-label="Search title or key" autocomplete="off">
     <span id="bestand-info"></span>
-    <span id="meldung" role="status"></span>
   </div>
   <div class="effekte" id="effekte" hidden>
     <div class="w-pan w-dock live-dock" id="live-dock" data-w="dock-wurzel" aria-label="Device dock"></div>
@@ -313,6 +312,7 @@
 <aside id="browser" aria-label="Browser" hidden></aside>
 <section id="graph" aria-label="Graph"></section>
 
+<div id="meldung" role="status" aria-live="polite"></div>
 <section id="geraet-fenster" aria-label="Device window" hidden></section>
 
 <template id="deck-vorlage">

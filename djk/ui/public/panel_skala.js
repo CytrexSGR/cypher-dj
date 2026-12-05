@@ -71,3 +71,10 @@ export function formatiereWert(w, format, unit) {
   }
 }
 export const FORMATE = ['hz', 'db', 'ms', 'percent', 'raw'];
+
+/** The two range labels under a knob (texts of formatiereWert at 0 and 1): when both end on the same unit the minimum drops it ("-100.0" and "0.0 dB"), so the pair is short
+ *  enough for the cell and the labels of neighbouring knobs do not touch. */
+export function bereichTexte(unten, oben) {
+  const m = / (\S+)$/.exec(unten);
+  return m && oben.endsWith(` ${m[1]}`) ? [unten.slice(0, -m[0].length), oben] : [unten, oben];
+}

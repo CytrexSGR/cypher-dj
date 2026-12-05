@@ -155,3 +155,30 @@ test('huelle renders a drawing; the spectrum display is a placeholder without a 
   assert.equal(reg.length, 1);
   assert.equal(live.zelle('sp').alles().filter((x) => x.tag === 'canvas').length, 1);
 });
+
+test('K4: only a row of four or more numbered voices of one column count is an equal-cell grid (fp-gleich); other rows stay flex', () => {
+  const sek = (id, cols, n) => ({ id, title: id.toUpperCase(), cols, controls: [knob('c' + id, n)] });
+  const p = panelMit({ layout: { rows: [['voice1', 'voice2', 'voice3', 'voice4'], ['voice5', 'voice6', 'voice7'], ['filter', 'out'], ['osc', 'flt', 'env', 'amp'], ['v1', 'v2', 'x3', 'v4']] } });
+  p.sections = [sek('voice1', 2, 1), sek('voice2', 2, 2), sek('voice3', 2, 3), sek('voice4', 2, 4), sek('voice5', 2, 5), sek('voice6', 2, 6), sek('voice7', 2, 1),
+    sek('filter', 3, 2), sek('out', 3, 3), sek('osc', 2, 1), sek('flt', 2, 2), sek('env', 2, 3), sek('amp', 2, 4), sek('v1', 2, 1), sek('v2', 2, 2), sek('x3', 2, 3), sek('v4', 2, 4)];
+  const { host } = baue(p, { breit: true });
+  const r = host.finde('fp-reihe');
+  assert.equal(r[0].klassen.has('fp-gleich'), true);
+  assert.equal(r[0].style.vars['--spalten'], '2');
+  assert.equal(r[1].klassen.has('fp-gleich'), false, 'three voices: flex');
+  assert.equal(r[2].klassen.has('fp-gleich'), false, 'filter + out of one column count (bass-acid) keep growing: not a voice row');
+  assert.equal(r[3].klassen.has('fp-gleich'), false, 'four modules without numbered names');
+  assert.equal(r[4].klassen.has('fp-gleich'), false, 'one name breaks the stem');
+  assert.match(fs.readFileSync(new URL('../public/panel.css', import.meta.url), 'utf8'), /\.fp-reihe\.fp-gleich \{ display: grid; grid-template-columns: repeat\(auto-fill, minmax\(/);
+});
+
+test('K3: the end labels hang inward from the knob box and a shared unit is written once', () => {
+  const p = panelMit();
+  p.sections[1].controls[0].format = 'raw';
+  const { zelle } = baue(p, { breit: true });
+  const t = zelle('b').finde('fp-skala')[0].finde('fp-skalatext');
+  assert.deepEqual(t.map((x) => x.attr['text-anchor']), ['start', 'end']);
+  assert.deepEqual(t.map((x) => x.attr.x), ['-6.00', '70.00']);
+  const a = zelle('a').finde('fp-skala')[0].finde('fp-skalatext');
+  assert.deepEqual(a.map((x) => x.textContent), ['0.00 Hz', '1.00 kHz'], 'different units stay whole');
+});

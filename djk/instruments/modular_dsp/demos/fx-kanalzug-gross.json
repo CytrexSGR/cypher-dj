@@ -355,6 +355,29 @@
    "art": "mul"
   },
   {
+   "id": "cmake_ag",
+   "art": "regler",
+   "nr": 11,
+   "min": 1.00001,
+   "max": 0.06309573444801933,
+   "log": 1,
+   "mitte": 1.0
+  },
+  {
+   "id": "ag_comp_m1",
+   "art": "add",
+   "b": -1.0
+  },
+  {
+   "id": "ag_comp_t",
+   "art": "mul"
+  },
+  {
+   "id": "ag_comp",
+   "art": "add",
+   "b": 1.0
+  },
+  {
    "id": "deess_an",
    "art": "wahl",
    "n": 3,
@@ -681,6 +704,29 @@
    "art": "mul"
   },
   {
+   "id": "smake_ag",
+   "art": "regler",
+   "nr": 20,
+   "min": 1.00001,
+   "max": 0.03162277660168379,
+   "log": 1,
+   "mitte": 1.0
+  },
+  {
+   "id": "ag_squash_m1",
+   "art": "add",
+   "b": -1.0
+  },
+  {
+   "id": "ag_squash_t",
+   "art": "mul"
+  },
+  {
+   "id": "ag_squash",
+   "art": "add",
+   "b": 1.0
+  },
+  {
    "id": "squash_mix_tl",
    "art": "mul"
   },
@@ -776,7 +822,7 @@
    "art": "regler",
    "nr": 26,
    "min": 0.5,
-   "max": 18,
+   "max": 0.8,
    "log": 1,
    "mitte": 0.707
   },
@@ -787,6 +833,29 @@
   {
    "id": "bg1",
    "art": "mul"
+  },
+  {
+   "id": "g1_ag",
+   "art": "regler",
+   "nr": 25,
+   "min": 1.00001,
+   "max": 0.06309573444801933,
+   "log": 1,
+   "mitte": 1.0
+  },
+  {
+   "id": "ag_b1_m1",
+   "art": "add",
+   "b": -1.0
+  },
+  {
+   "id": "ag_b1_t",
+   "art": "mul"
+  },
+  {
+   "id": "ag_b1",
+   "art": "add",
+   "b": 1.0
   },
   {
    "id": "b2on_an",
@@ -848,6 +917,29 @@
    "art": "mul"
   },
   {
+   "id": "g2_ag",
+   "art": "regler",
+   "nr": 29,
+   "min": 1.00001,
+   "max": 0.06309573444801933,
+   "log": 1,
+   "mitte": 1.0
+  },
+  {
+   "id": "ag_b2_m1",
+   "art": "add",
+   "b": -1.0
+  },
+  {
+   "id": "ag_b2_t",
+   "art": "mul"
+  },
+  {
+   "id": "ag_b2",
+   "art": "add",
+   "b": 1.0
+  },
+  {
    "id": "b3on_an",
    "art": "wahl",
    "n": 3,
@@ -905,6 +997,29 @@
   {
    "id": "bg3",
    "art": "mul"
+  },
+  {
+   "id": "g3_ag",
+   "art": "regler",
+   "nr": 33,
+   "min": 1.00001,
+   "max": 0.06309573444801933,
+   "log": 1,
+   "mitte": 1.0
+  },
+  {
+   "id": "ag_b3_m1",
+   "art": "add",
+   "b": -1.0
+  },
+  {
+   "id": "ag_b3_t",
+   "art": "mul"
+  },
+  {
+   "id": "ag_b3",
+   "art": "add",
+   "b": 1.0
   },
   {
    "id": "b4on_an",
@@ -966,6 +1081,29 @@
    "art": "mul"
   },
   {
+   "id": "g4_ag",
+   "art": "regler",
+   "nr": 37,
+   "min": 1.00001,
+   "max": 0.06309573444801933,
+   "log": 1,
+   "mitte": 1.0
+  },
+  {
+   "id": "ag_b4_m1",
+   "art": "add",
+   "b": -1.0
+  },
+  {
+   "id": "ag_b4_t",
+   "art": "mul"
+  },
+  {
+   "id": "ag_b4",
+   "art": "add",
+   "b": 1.0
+  },
+  {
    "id": "b5on_an",
    "art": "wahl",
    "n": 3,
@@ -1012,7 +1150,7 @@
    "art": "regler",
    "nr": 42,
    "min": 0.5,
-   "max": 18,
+   "max": 0.8,
    "log": 1,
    "mitte": 0.707
   },
@@ -1023,6 +1161,29 @@
   {
    "id": "bg5",
    "art": "mul"
+  },
+  {
+   "id": "g5_ag",
+   "art": "regler",
+   "nr": 41,
+   "min": 1.00001,
+   "max": 0.06309573444801933,
+   "log": 1,
+   "mitte": 1.0
+  },
+  {
+   "id": "ag_b5_m1",
+   "art": "add",
+   "b": -1.0
+  },
+  {
+   "id": "ag_b5_t",
+   "art": "mul"
+  },
+  {
+   "id": "ag_b5",
+   "art": "add",
+   "b": 1.0
   },
   {
    "id": "eqa",
@@ -1485,6 +1646,43 @@
    "art": "mul"
   },
   {
+   "id": "ag_eq2",
+   "art": "mul"
+  },
+  {
+   "id": "ag_eq3",
+   "art": "mul"
+  },
+  {
+   "id": "ag_eq4",
+   "art": "mul"
+  },
+  {
+   "id": "ag_eq5",
+   "art": "mul"
+  },
+  {
+   "id": "ag_s3",
+   "art": "mul"
+  },
+  {
+   "id": "ag_s12",
+   "art": "mul"
+  },
+  {
+   "id": "gain_ag",
+   "art": "regler",
+   "nr": 1,
+   "min": 1.00001,
+   "max": 0.251188643150958,
+   "log": 1,
+   "mitte": 1.0
+  },
+  {
+   "id": "ag_s0",
+   "art": "mul"
+  },
+  {
    "id": "dest0",
    "art": "wahl",
    "n": 4,
@@ -1502,6 +1700,10 @@
    "max": 1
   },
   {
+   "id": "rkg0",
+   "art": "mul"
+  },
+  {
    "id": "rk0",
    "art": "mul"
   },
@@ -1514,6 +1716,10 @@
    "e2": 1.0,
    "e3": 0.0,
    "e4": 0.0
+  },
+  {
+   "id": "rkg1",
+   "art": "mul"
   },
   {
    "id": "rk1",
@@ -1530,6 +1736,10 @@
    "e4": 0.0
   },
   {
+   "id": "rkg2",
+   "art": "mul"
+  },
+  {
    "id": "rk2",
    "art": "mul"
   },
@@ -1542,6 +1752,10 @@
    "e2": 0.0,
    "e3": 0.0,
    "e4": 1.0
+  },
+  {
+   "id": "rkg3",
+   "art": "mul"
   },
   {
    "id": "rk3",
@@ -1855,6 +2069,22 @@
   {
    "von": "cmake_lin.aus",
    "nach": "cmake_r.b"
+  },
+  {
+   "von": "cmake_ag.aus",
+   "nach": "ag_comp_m1.a"
+  },
+  {
+   "von": "ag_comp_m1.aus",
+   "nach": "ag_comp_t.a"
+  },
+  {
+   "von": "comp_an.aus",
+   "nach": "ag_comp_t.b"
+  },
+  {
+   "von": "ag_comp_t.aus",
+   "nach": "ag_comp.a"
   },
   {
    "von": "pos13.aus",
@@ -2181,6 +2411,22 @@
    "nach": "smake_r.b"
   },
   {
+   "von": "smake_ag.aus",
+   "nach": "ag_squash_m1.a"
+  },
+  {
+   "von": "ag_squash_m1.aus",
+   "nach": "ag_squash_t.a"
+  },
+  {
+   "von": "squash_an.aus",
+   "nach": "ag_squash_t.b"
+  },
+  {
+   "von": "ag_squash_t.aus",
+   "nach": "ag_squash.a"
+  },
+  {
    "von": "e3_l.aus",
    "nach": "squash_mix_tl.a"
   },
@@ -2261,6 +2507,22 @@
    "nach": "bg1.b"
   },
   {
+   "von": "g1_ag.aus",
+   "nach": "ag_b1_m1.a"
+  },
+  {
+   "von": "ag_b1_m1.aus",
+   "nach": "ag_b1_t.a"
+  },
+  {
+   "von": "bon1.aus",
+   "nach": "ag_b1_t.b"
+  },
+  {
+   "von": "ag_b1_t.aus",
+   "nach": "ag_b1.a"
+  },
+  {
    "von": "f1.aus",
    "nach": "eqa.f1"
   },
@@ -2295,6 +2557,22 @@
   {
    "von": "bon2.aus",
    "nach": "bg2.b"
+  },
+  {
+   "von": "g2_ag.aus",
+   "nach": "ag_b2_m1.a"
+  },
+  {
+   "von": "ag_b2_m1.aus",
+   "nach": "ag_b2_t.a"
+  },
+  {
+   "von": "bon2.aus",
+   "nach": "ag_b2_t.b"
+  },
+  {
+   "von": "ag_b2_t.aus",
+   "nach": "ag_b2.a"
   },
   {
    "von": "f2.aus",
@@ -2333,6 +2611,22 @@
    "nach": "bg3.b"
   },
   {
+   "von": "g3_ag.aus",
+   "nach": "ag_b3_m1.a"
+  },
+  {
+   "von": "ag_b3_m1.aus",
+   "nach": "ag_b3_t.a"
+  },
+  {
+   "von": "bon3.aus",
+   "nach": "ag_b3_t.b"
+  },
+  {
+   "von": "ag_b3_t.aus",
+   "nach": "ag_b3.a"
+  },
+  {
    "von": "f3.aus",
    "nach": "eqa.f3"
   },
@@ -2369,6 +2663,22 @@
    "nach": "bg4.b"
   },
   {
+   "von": "g4_ag.aus",
+   "nach": "ag_b4_m1.a"
+  },
+  {
+   "von": "ag_b4_m1.aus",
+   "nach": "ag_b4_t.a"
+  },
+  {
+   "von": "bon4.aus",
+   "nach": "ag_b4_t.b"
+  },
+  {
+   "von": "ag_b4_t.aus",
+   "nach": "ag_b4.a"
+  },
+  {
    "von": "f4.aus",
    "nach": "eqa.f4"
   },
@@ -2403,6 +2713,22 @@
   {
    "von": "bon5.aus",
    "nach": "bg5.b"
+  },
+  {
+   "von": "g5_ag.aus",
+   "nach": "ag_b5_m1.a"
+  },
+  {
+   "von": "ag_b5_m1.aus",
+   "nach": "ag_b5_t.a"
+  },
+  {
+   "von": "bon5.aus",
+   "nach": "ag_b5_t.b"
+  },
+  {
+   "von": "ag_b5_t.aus",
+   "nach": "ag_b5.a"
   },
   {
    "von": "f5.aus",
@@ -2801,11 +3127,75 @@
    "nach": "rueck.b"
   },
   {
+   "von": "ag_b1.aus",
+   "nach": "ag_eq2.a"
+  },
+  {
+   "von": "ag_b2.aus",
+   "nach": "ag_eq2.b"
+  },
+  {
+   "von": "ag_eq2.aus",
+   "nach": "ag_eq3.a"
+  },
+  {
+   "von": "ag_b3.aus",
+   "nach": "ag_eq3.b"
+  },
+  {
+   "von": "ag_eq3.aus",
+   "nach": "ag_eq4.a"
+  },
+  {
+   "von": "ag_b4.aus",
+   "nach": "ag_eq4.b"
+  },
+  {
+   "von": "ag_eq4.aus",
+   "nach": "ag_eq5.a"
+  },
+  {
+   "von": "ag_b5.aus",
+   "nach": "ag_eq5.b"
+  },
+  {
+   "von": "ag_squash.aus",
+   "nach": "ag_s3.a"
+  },
+  {
+   "von": "ag_eq5.aus",
+   "nach": "ag_s3.b"
+  },
+  {
+   "von": "ag_comp.aus",
+   "nach": "ag_s12.a"
+  },
+  {
+   "von": "ag_s3.aus",
+   "nach": "ag_s12.b"
+  },
+  {
+   "von": "gain_ag.aus",
+   "nach": "ag_s0.a"
+  },
+  {
+   "von": "ag_s12.aus",
+   "nach": "ag_s0.b"
+  },
+  {
    "von": "pos59.aus",
    "nach": "dest0.wahl"
   },
   {
    "von": "rueck.aus",
+   "nach": "rkg0.a"
+  },
+  {
+   "von": "ag_s0.aus",
+   "nach": "rkg0.b"
+  },
+  {
+   "von": "rkg0.aus",
    "nach": "rk0.a"
   },
   {
@@ -2826,6 +3216,14 @@
   },
   {
    "von": "rueck.aus",
+   "nach": "rkg1.a"
+  },
+  {
+   "von": "ag_s12.aus",
+   "nach": "rkg1.b"
+  },
+  {
+   "von": "rkg1.aus",
    "nach": "rk1.a"
   },
   {
@@ -2846,6 +3244,14 @@
   },
   {
    "von": "rueck.aus",
+   "nach": "rkg2.a"
+  },
+  {
+   "von": "ag_s12.aus",
+   "nach": "rkg2.b"
+  },
+  {
+   "von": "rkg2.aus",
    "nach": "rk2.a"
   },
   {
@@ -2866,6 +3272,14 @@
   },
   {
    "von": "rueck.aus",
+   "nach": "rkg3.a"
+  },
+  {
+   "von": "ag_s3.aus",
+   "nach": "rkg3.b"
+  },
+  {
+   "von": "rkg3.aus",
    "nach": "rk3.a"
   },
   {

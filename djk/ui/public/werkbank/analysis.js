@@ -7,15 +7,19 @@
 // Slice 2: the source LIVE OUTPUT polls GET /analyse/live every 100 ms (spectrum with ballistics and held maxima, a rolling picture of 30 s, stereo,
 // loudness, hints computed here); COMPARE WITH also takes stored references and a file dropped from the shelf (the page then measures the
 // reference once and levels it itself); SAVE REF stores the shown range as a reference.
+// The window is bound once per view: STUDIO (top bar, the strips of the module, the range of the route's default) and PRODUCTION (transport bar, every
+// track, group and return, the loop range or the whole arrangement; production/analysis_bindung.js). `opt` says what differs: where the button goes (ort),
+// the source list (quellen), the selected track (wahl), the playhead (kopfBeat), the range sent with every request (bereich, null = the route's default),
+// and why the window cannot work now (sperre, null = it can).
 // The answer is the contract of project/klang_vertrag.ts. UI texts English.
 import { beatsProTakt } from '../production/timeline.js';
 import { ZIEH_TYP } from '../production/drag.js';
 import { abgleich as rechneAbgleich, abweichungText } from '../sound_match.js';
-import { ANALYSE_TEXT, HZ_LINIEN, hzZuX, xZuHz, dbZuY, linienText, notenName, bandBei, spalteBei, spalteDb, quellenListe, zahlText, taktLinien, breiteText, zeitbildBytes, vektorPunkte, zeichneVektor, zeitbildRgba, bildAnteil, minSekText, ballistik, maxHalten, neuesRollbild, rollbildSchiebe, vergleichOptionen, liveHinweise, haltHinweise } from './analysis_zeichnen.js';
+import { ANALYSE_TEXT, HZ_LINIEN, bereichText, hzZuX, xZuHz, dbZuY, linienText, notenName, bandBei, spalteBei, spalteDb, quellenListe, zahlText, taktLinien, breiteText, zeitbildBytes, vektorPunkte, zeichneVektor, zeitbildRgba, bildAnteil, minSekText, ballistik, maxHalten, neuesRollbild, rollbildSchiebe, vergleichOptionen, liveHinweise, haltHinweise } from './analysis_zeichnen.js';
 
 const ENTPRELL_MS = 800;
 const PEGEL_MIN_DB = -60;   // a stereo band shows its correlation only above this level
-const FENSTER_ID = 'analyse';
+const FENSTER_ID = 'analyse', FENSTER_BREITE = 740;
 const LIVE_MS = 100, LIVE_ABGLEICH_MS = 500, REF_DAUER_S = 15, WEG_MS = 3000;
 const LIVE_ZAHLEN = [['Momentary (LUFS)', 'lufs_m'], ['Momentary max (LUFS)', 'lufs_m_max'], ['True peak (dBTP)', 'tp'], ['True peak max (dBTP)', 'tp_max'], ['Crest (dB)', 'crest']];
 const ROLLEN_STANDARD = ['other'];
@@ -41,9 +45,9 @@ const fehlerText = (antwortText, r) => {
 };
 const gueltig = (j) => !!j && typeof j === 'object' && Array.isArray(j.quelle?.spektrum?.hz) && !!j.quelle.zeitbild && Number.isFinite(j.rev);
 
-export function bindeAnalyse(ctx) {
+export function bindeAnalyse(ctx, opt = {}) {
   // built here, not at module level: analysis_zeichnen.js reaches this file through an import cycle (mix.js -> sound.js -> werkbank.js) when a test loads it first
-  const TEXT = { ...ANALYSE_TEXT, quelle: 'SOURCE', stumm: 'silent in the mix', keineHinweise: 'Nothing to note.', keinSignal: 'no signal', spektrum: 'SPECTRUM', zeitbild: 'OVER TIME',
+  const TEXT = { ...ANALYSE_TEXT, quelle: 'SOURCE', stumm: 'silent in the mix', keineHinweise: 'Nothing to note.', keinSignal: 'no signal', leerBereich: 'Nothing to measure: the range holds no clip or is shorter than one beat', spektrum: 'SPECTRUM', zeitbild: 'OVER TIME',
     stereo: 'STEREO', zahlen: 'LOUDNESS', hinweise: 'HINTS', korrelation: 'Correlation', breite: 'Width', hoverLeer: 'Move over the spectrum to read a band',
     vergleichTitel: 'Compare with a strip or a reference. Drop a track or sample from the shelf here.', abgleich: 'VS REFERENCE', nah: 'Close to the reference (within 3 dB)',
     merken: 'SAVE REF', merkenTitel: 'Store the shown range as a reference', ok: 'SAVE', abbruch: 'CANCEL', weg: '×', wegFrage: 'REMOVE?', wegTitel: 'Remove this reference',
@@ -53,13 +57,17 @@ export function bindeAnalyse(ctx) {
     maskierungLeer: 'No conflicts found.', maskierungAn: 'APPLY', maskierungAnTitel: 'Insert the proposed EQ stage (one undo step)', maskierungVoll: 'The chain has five stages',
     zaehme: 'TAME RESONANCES', zaehmeTitel: 'Put dynamic EQ bands (Bell, Q 8, above threshold, range -6 dB) on the resonances found (one undo step)' };
   const { st, $ } = ctx;
-  const knopf = el('button', 'w-export w-analyse-auf', 'analyse-auf', TEXT.knopf);
+  const o = { quellen: quellenListe, wahl: () => st.wahl, kopfBeat: () => ctx.kopfBeat(), bereich: () => null, sperre: null, klasse: 'w-export w-analyse-auf', ort: (k) => $('kopf').append(k), ...opt };
+  const knopf = el('button', o.klasse, 'analyse-auf', TEXT.knopf);
   knopf.type = 'button'; knopf.title = TEXT.knopfTitel; knopf.disabled = true;
-  $('kopf').append(knopf);
+  if (o.attribut) knopf.setAttribute(o.attribut, 'analyse-auf');
+  o.ort(knopf);
+  const grund = () => (o.sperre ? o.sperre(st.projekt) : null);   // why the window cannot work now; null = it can
+  const sichtbar = () => st.sichtbar !== false;   // a view that is not shown measures and polls nothing
 
   // state of the open window (all null/false while closed)
   let offen = false, gen = 0;
-  let antwort = null, laeuft = false, veraltet = false, uhr = null, gesehenRev = null, listeSchluessel = '', antwortQuelle = null;
+  let antwort = null, antwortGrund = null, antwortGekappt = false, laeuft = false, veraltet = false, uhr = null, gesehenRev = null, listeSchluessel = '', antwortQuelle = null;
   let wahlQuelle = null, wahlVergleich = '';   // 'spur:s1' style values, 'live'; comparison '' = none, 'ref:<id>', 'datei'
   let referenzen = [], rollen = ROLLEN_STANDARD, datei = null;   // stored references, their roles, the file dropped on the window
   let live = null, liveUhr = null, liveLaeuft = false, liveNr = 0, liveFehler = '';   // the live mode: its state object while it is the source
@@ -71,9 +79,9 @@ export function bindeAnalyse(ctx) {
 
   const istLive = () => wahlQuelle === 'live';
   const istRef = () => wahlVergleich === 'datei' || wahlVergleich.startsWith('ref:');
-  const liste = () => quellenListe(st.projekt);
+  const liste = () => o.quellen(st.projekt);
   const standard = () => {
-    const l = liste(), s = st.wahl ? `spur:${st.wahl}` : null;
+    const l = liste(), w = o.wahl(), s = w ? `spur:${w}` : null;
     return s && l.some((x) => x.wert === s) ? s : 'master';
   };
   // a vanished choice goes back (source: the selected track, comparison: none); the selectors show it
@@ -116,7 +124,7 @@ export function bindeAnalyse(ctx) {
   // ---- the requests ------------------------------------------------------------------------------------------------------------------------------
   const setzeStand = (t) => { if (ui) ui.stand.textContent = t; };
   function messe() {
-    if (!offen || !st.projekt || istLive()) return;
+    if (!offen || !st.projekt || istLive() || !sichtbar()) return;
     if (laeuft) { veraltet = true; return; }   // at most one in flight: the answer to the running one is dropped
     sende();
   }
@@ -126,7 +134,9 @@ export function bindeAnalyse(ctx) {
     if (istLive()) return;
     const l = liste(), q = l.find((x) => x.wert === wahlQuelle), v = wahlVergleich === '' || istRef() ? null : l.find((x) => x.wert === wahlVergleich);
     if (!q) return;
-    const koerper = { quelle: q.quelle, ...(v ? { vergleich: v.quelle } : istRef() ? { vergleich: vergleichQuelle() } : {}), ohne_freeze: true };   // the window never freezes a track (the hand tool does)
+    const b = o.bereich(st.projekt);
+    if (b?.grund === 'leer') { setzeStand(TEXT.leerBereich); return; }   // nothing to render: no request
+    const koerper = { quelle: q.quelle, ...(v ? { vergleich: v.quelle } : istRef() ? { vergleich: vergleichQuelle() } : {}), ...(b ? { von_beat: b.von, bis_beat: b.bis } : {}), ohne_freeze: true };   // the window never freezes a track (the hand tool does)
     laeuft = true; veraltet = false;
     const meine = gen;
     setzeStand(TEXT.misst);
@@ -136,7 +146,7 @@ export function bindeAnalyse(ctx) {
     if (!offen) return;
     if (veraltet || meine !== gen) { messe(); return; }   // stale: dropped, one fresh request
     if (r.status === 200 && gueltig(r.j)) {
-      antwort = r.j; antwortNr += 1; zeichnung.basis = null; antwortQuelle = q.quelle;
+      antwort = r.j; antwortNr += 1; zeichnung.basis = null; antwortQuelle = q.quelle; antwortGrund = b?.grund ?? null; antwortGekappt = b?.gekappt === true;
       farben = { quelle: q.farbe, vergleich: v?.farbe ?? '' };
       zeichnung.spektrum = ''; zeichnung.zeitbild = '';
       setzeStand(`rev ${r.j.rev}`);
@@ -165,9 +175,11 @@ export function bindeAnalyse(ctx) {
   }
   async function sucheMaskierung() {
     if (maskierungLaeuft) return;
+    const b = o.bereich(st.projekt);
+    if (b?.grund === 'leer') { setzeStand(TEXT.leerBereich); return; }
     maskierungLaeuft = true; ui.maskierungKnopf.disabled = true; setzeStand(TEXT.misst);
     let r;
-    try { r = await ctx.holeJson('/proj/analyse', { alle_paare: true, ohne_freeze: true }); } catch (e) { r = { status: 0, j: { fehler: 'netz', text: String(e?.message ?? e) } }; }
+    try { r = await ctx.holeJson('/proj/analyse', { alle_paare: true, ...(b ? { von_beat: b.von, bis_beat: b.bis } : {}), ohne_freeze: true }); } catch (e) { r = { status: 0, j: { fehler: 'netz', text: String(e?.message ?? e) } }; }
     maskierungLaeuft = false;
     if (!offen || !ui) return;
     ui.maskierungKnopf.disabled = false;
@@ -191,7 +203,7 @@ export function bindeAnalyse(ctx) {
   async function liveRunde() {
     liveUhr = null;
     if (!offen || !istLive()) return;
-    if (!document.hidden) {   // no polling for a hidden page; the timer keeps going
+    if (!document.hidden && sichtbar()) {   // no polling for a hidden page or view; the timer keeps going
       liveLaeuft = true;
       const meine = gen;
       let r;
@@ -367,6 +379,7 @@ export function bindeAnalyse(ctx) {
   }
   function leereAnzeige() {
     if (!ui) return;
+    ui.bereich.textContent = '';
     ui.zahlen.replaceChildren(); zeigeStereo(null, true); zeigeHinweise([]);
   }
   // VS REFERENCE: one line about the reference and its up to three deviations; a strip comparison shows nothing here
@@ -396,6 +409,7 @@ export function bindeAnalyse(ctx) {
     zeigeStereo(q.stereo, q.stumm || !q.stereo);
     zeigeHinweise(a.hinweise?.length ? a.hinweise.map((h) => h.text) : []);
     zeigeZaehmen(a);
+    ui.bereich.textContent = bereichText(a.von_beat, a.bis_beat, beatsProTakt(st.projekt?.taktart), antwortGrund, antwortGekappt);
     aktualisiereKopf();
     zeichne();
   }
@@ -532,10 +546,17 @@ export function bindeAnalyse(ctx) {
   }
 
   // one hook for the whole page life; idle while the window is closed (hooks cannot be removed)
-  ctx.vorBild.push(() => { if (offen && ui) zeichne(ctx.kopfBeat()); });
+  ctx.vorBild.push(() => { if (offen && ui) zeichne(o.kopfBeat()); });
 
   // ---- the window --------------------------------------------------------------------------------------------------------------------------------
-  function bauen(koerper, leiste) {
+  // the window is 720 px wide: in a narrow page layer (PRODUCTION at 1280 px) the default place would push its close button out of the page
+  function einpassen(f) {
+    const r = f?.e?.parentNode?.getBoundingClientRect?.();
+    if (!r?.width || !Number.isFinite(f.x) || f.x + FENSTER_BREITE <= r.width) return;
+    f.x = Math.max(0, r.width - FENSTER_BREITE); f.e.style.left = `${f.x}px`;
+  }
+  function bauen(koerper, leiste, f) {
+    einpassen(f);
     offen = true; gen += 1; antwort = null; zeichnung.spektrum = ''; zeichnung.zeitbild = ''; zeichnung.hover = null; zeichnung.rollBild = null;
     listeSchluessel = ''; wahlQuelle = null; wahlVergleich = ''; gesehenRev = st.projekt?.rev ?? null;
     live = null; liveUhr = null; liveLaeuft = false; liveFehler = ''; liveRef = { schluessel: '', messung: null }; liveAbg = null; datei = null; wegUhr = null; antwortQuelle = null;
@@ -576,13 +597,14 @@ export function bindeAnalyse(ctx) {
     vektor.title = 'Vectorscope of the live output: up = mid (mono), sideways = side; a vertical line is mono, a circle is wide, a horizontal line cancels in mono';
     stereo.append(balken, breite, ...baender, vektor);
     const zahlen = el('table', 'w-analyse-zahlen', 'analyse-zahlen'), hinweise = el('ul', 'w-analyse-hinweise', 'analyse-hinweise');
+    const bereich = el('div', 'w-analyse-bereich', 'analyse-bereich', ''); bereich.title = 'The bars of the project this measurement covers';
     const abschnitt = (t, ...k) => { const s = el('section', 'w-analyse-abschnitt'); s.append(el('h4', undefined, undefined, t), ...k); return s; };
     const maskierung = el('ul', 'w-analyse-hinweise', 'analyse-maskierung'), maskierungKnopf = el('button', 'w-effekt-knopf', 'analyse-maskierung-suchen', TEXT.maskierungSuche);
     maskierungKnopf.type = 'button'; maskierungKnopf.title = TEXT.maskierungTitel;
     const abgleichInhalt = el('div', 'w-analyse-ref');
     const abgleich = abschnitt(TEXT.abgleich, abgleichInhalt); abgleich.setAttribute('data-w', 'analyse-abgleich'); abgleich.hidden = true;
-    koerper.append(kopf, reihe, abschnitt(TEXT.spektrum, spektrum, lesung), abgleich, abschnitt(TEXT.zeitbild, zeitbild), abschnitt(TEXT.stereo, stereo), abschnitt(TEXT.zahlen, zahlen), abschnitt(TEXT.hinweise, hinweise), abschnitt(TEXT.maskierung, maskierungKnopf, maskierung));
-    ui = { maskierung, maskierungKnopf, vektor, neu, merkenKnopf, quelle, vergleich, stand, spektrum, lesung, zeitbild, korrelationWert, korrelationMin, korrelationText, breite, baender, zahlen, hinweise,
+    koerper.append(kopf, bereich, reihe, abschnitt(TEXT.spektrum, spektrum, lesung), abgleich, abschnitt(TEXT.zeitbild, zeitbild), abschnitt(TEXT.stereo, stereo), abschnitt(TEXT.zahlen, zahlen), abschnitt(TEXT.hinweise, hinweise), abschnitt(TEXT.maskierung, maskierungKnopf, maskierung));
+    ui = { bereich, maskierung, maskierungKnopf, vektor, neu, merkenKnopf, quelle, vergleich, stand, spektrum, lesung, zeitbild, korrelationWert, korrelationMin, korrelationText, breite, baender, zahlen, hinweise,
       refWeg, abgleichAn, abgleichEtikett, reihe, name, rolle, abgleich, abgleichInhalt };
     baueRollen();
     quelle.addEventListener('change', () => { const vorher = istLive(); wahlQuelle = quelle.value; pruefeWahl(); quelleGeaendert(vorher); });
@@ -653,10 +675,16 @@ export function bindeAnalyse(ctx) {
   }
 
   knopf.addEventListener('click', () => {
-    if (!st.projekt) return;
-    ctx.fenster.oeffne({ id: FENSTER_ID, titel: TEXT.titel, untertitel: '', art: FENSTER_ID, pruefe: () => !!st.projekt, bauen });
+    if (!st.projekt || grund()) return;
+    ctx.fenster.oeffne({ id: FENSTER_ID, titel: TEXT.titel, untertitel: '', art: FENSTER_ID, pruefe: () => !!st.projekt && !grund(), bauen });
   });
-  const zeigeKnopf = () => { knopf.disabled = !st.projekt; };
+  const zeigeKnopf = () => {
+    const g = grund();
+    knopf.disabled = !st.projekt || !!g;
+    knopf.title = g ?? TEXT.knopfTitel;
+  };
+  // a view that comes back measures again (what changed while it was away) and takes up the live polling
+  ctx.beimSichtwechsel.push((an) => { if (an && offen && ui) { gesehenRev = st.projekt?.rev ?? null; if (istLive()) starteLive(); else messe(); } });
   ctx.beimProjekt.push(zeigeKnopf);
   zeigeKnopf();
 }

@@ -736,6 +736,7 @@
     "plaetze": "null",
     "quittungen": "[]",
     "regler": {
+     "clock": "null",
      "keylock": "null"
     },
     "studio": {

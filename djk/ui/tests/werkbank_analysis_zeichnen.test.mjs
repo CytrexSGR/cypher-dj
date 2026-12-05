@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { hzZuX, xZuHz, dbZuY, notenName, bandBei, spalteBei, zeitbildBytes, vektorPunkte, zeichneVektor, spalteDb, quellenListe, zahlText, abfrageSchluessel, linienText, taktLinien, breiteText, zeitbildRgba, bildAnteil, bildFarbe, HZ_LINIEN, ANALYSE_TEXT }
+import { hzZuX, xZuHz, dbZuY, notenName, bandBei, spalteBei, zeitbildBytes, vektorPunkte, zeichneVektor, spalteDb, quellenListe, zahlText, abfrageSchluessel, linienText, taktLinien, breiteText, zeitbildRgba, bildAnteil, bildFarbe, HZ_LINIEN, ANALYSE_TEXT, produktionQuellen, produktionBereich, bereichText, ANALYSE_MAX_BEATS }
   from '../public/werkbank/analysis_zeichnen.js';
+import { analyseSperre, ANALYSE_KEIN_PROJEKT } from '../public/production/analysis_bindung.js';
 import { tonName } from '../public/production/pianoroll.js';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
@@ -211,4 +212,39 @@ test('vectorscope points decode from base64 and draw a dot per pair', () => {
   assert.equal(dots.length, 3);   // background + two dots
   near(dots[1][0] + 0.75, 100, 1e-9); near(dots[1][1] + 0.75, 50, 1e-9);
   near(dots[2][0] + 0.75, 50, 1e-9); near(dots[2][1] + 0.75, 0, 1e-9);
+});
+
+// PRODUCTION binding: sources, range, range text, button lock.
+const prodProjekt = (extra = {}) => ({
+  spuren: [{ id: 's1', name: 'Drums', farbe: '#e0563b', clips: [{ start_beat: 0, laenge_beats: 32 }] }, { id: 's2', name: 'Bass', clips: [{ start_beat: 16, laenge_beats: 48 }] }],
+  gruppen: [{ id: 'g2', nr: 2, name: 'Top' }, { id: 'g1', nr: 1, name: 'Rhythm' }],
+  returns: [{ id: 'r2', nr: 2, name: 'Echo' }, { id: 'r1', nr: 1, name: 'Space' }, { id: 'r9', nr: 3, name: 'Deck', loopdeck: true }],
+  loop: { an: false, von_beat: 4, bis_beat: 12 }, ...extra });
+
+test('production sources: tracks, groups, returns by name, then MASTER; loop deck returns stay out', () => {
+  const q = produktionQuellen(prodProjekt());
+  assert.deepEqual(q.map((x) => x.text), ['Drums', 'Bass', 'GROUP Rhythm', 'GROUP Top', 'FX 1 Space', 'FX 2 Echo', ANALYSE_TEXT.master]);
+  assert.deepEqual(q.map((x) => x.quelle), [{ art: 'spur', id: 's1' }, { art: 'spur', id: 's2' }, { art: 'gruppe', id: 'g1' }, { art: 'gruppe', id: 'g2' },
+    { art: 'return', id: 'r1' }, { art: 'return', id: 'r2' }, { art: 'master' }]);
+  assert.deepEqual(produktionQuellen(null).map((x) => x.quelle), [{ art: 'master' }]);
+});
+
+test('production range: loop when on, else beat 0 to the last clip end, capped at 1024', () => {
+  assert.deepEqual(produktionBereich(prodProjekt()), { von: 0, bis: 64, grund: 'arrangement', gekappt: false });
+  assert.deepEqual(produktionBereich(prodProjekt({ loop: { an: true, von_beat: 4, bis_beat: 12 } })), { von: 4, bis: 12, grund: 'loop', gekappt: false });
+  assert.equal(produktionBereich(prodProjekt({ spuren: [] })).grund, 'leer');
+  assert.equal(produktionBereich(null), null);
+  const gross = produktionBereich(prodProjekt({ spuren: [{ id: 's1', name: 'x', clips: [{ start_beat: 0, laenge_beats: 5000 }] }] }));
+  assert.deepEqual(gross, { von: 0, bis: ANALYSE_MAX_BEATS, grund: 'arrangement', gekappt: true });
+});
+
+test('range text names the bars', () => {
+  assert.equal(bereichText(0, 64, 4, 'arrangement'), 'Bars 1 to 16 \u00b7 whole arrangement');
+  assert.equal(bereichText(8, 12, 4, 'loop'), 'Bar 3 \u00b7 loop range');
+  assert.equal(bereichText(0, 1024, 4, 'arrangement', true), 'Bars 1 to 256 \u00b7 whole arrangement \u00b7 first 1024 beats');
+});
+
+test('the button is only off without a project, and says why', () => {
+  assert.equal(analyseSperre({}), null);
+  assert.equal(analyseSperre(null), ANALYSE_KEIN_PROJEKT);
 });

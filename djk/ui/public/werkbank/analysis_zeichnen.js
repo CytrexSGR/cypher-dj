@@ -93,6 +93,36 @@ export function quellenListe(projekt) {
   return [...spuren, ...returns, { wert: 'master', quelle: { art: 'master' }, text: ANALYSE_TEXT.master, farbe: '' }];
 }
 
+// PRODUCTION: every track (in the order of the arrangement), every group and every return by name, then MASTER. The loop deck returns stay out as in the
+// mixer (returnListe). A track is told from a group by the word GROUP; a return by FX and its number as in the workbench.
+export function produktionQuellen(projekt) {
+  const spuren = (projekt?.spuren ?? []).map((s) => ({ wert: `spur:${s.id}`, quelle: { art: 'spur', id: s.id }, text: s.name, farbe: s.farbe ?? '' }));
+  const gruppen = [...(projekt?.gruppen ?? [])].sort((a, b) => a.nr - b.nr)
+    .map((g) => ({ wert: `gruppe:${g.id}`, quelle: { art: 'gruppe', id: g.id }, text: `GROUP ${g.name}`, farbe: g.farbe ?? '' }));
+  const returns = returnListe(projekt).map((r) => ({ wert: `return:${r.id}`, quelle: { art: 'return', id: r.id }, text: `FX ${r.nr} ${r.name}`, farbe: r.farbe ?? '' }));
+  return [...spuren, ...gruppen, ...returns, { wert: 'master', quelle: { art: 'master' }, text: ANALYSE_TEXT.master, farbe: '' }];
+}
+
+// PRODUCTION range of a measurement: the loop range when the loop is on, else beat 0 to the end of the last clip (the rule of the route), at most
+// ANALYSE_MAX_BEATS (the limit of the route: it refuses a longer range). grund: 'loop' | 'arrangement' | 'leer' (nothing to measure: no clip, or under one beat).
+export const ANALYSE_MAX_BEATS = 1024;
+export function produktionBereich(projekt) {
+  if (!projekt) return null;
+  let von = 0, bis = 0, grund = 'arrangement';
+  if (projekt.loop?.an) { von = projekt.loop.von_beat; bis = projekt.loop.bis_beat; grund = 'loop'; }
+  else for (const s of projekt.spuren ?? []) for (const c of s.clips ?? []) bis = Math.max(bis, c.start_beat + c.laenge_beats);
+  if (!(von >= 0) || !(bis - von >= 1)) return { von, bis, grund: 'leer', gekappt: false };
+  const gekappt = bis - von > ANALYSE_MAX_BEATS;
+  return { von, bis: gekappt ? von + ANALYSE_MAX_BEATS : bis, grund, gekappt };
+}
+// The bars of a range: from the bar that holds `von` to the bar that holds the last beat before `bis`. "Bars 1 to 16", "Bar 3".
+export function bereichText(von, bis, beatsProTakt = 4, grund = null, gekappt = false) {
+  const a = Math.floor(von / beatsProTakt) + 1, b = Math.max(a, Math.ceil(bis / beatsProTakt));
+  const bars = a === b ? `Bar ${a}` : `Bars ${a} to ${b}`;
+  const wo = grund === 'loop' ? ' \u00b7 loop range' : grund === 'arrangement' ? ' \u00b7 whole arrangement' : '';
+  return `${bars}${wo}${gekappt ? ` \u00b7 first ${ANALYSE_MAX_BEATS} beats` : ''}`;
+}
+
 export const zahlText = (x, stellen = 1) => (Number.isFinite(x) ? x.toFixed(stellen) : ANALYSE_TEXT.leer);
 
 const schl = (q) => (q ? (q.id === undefined ? q.art : `${q.art}:${q.id}`) : '');

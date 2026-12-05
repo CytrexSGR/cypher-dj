@@ -24,10 +24,12 @@ export function linkMeldung(code, j) {
 export const LINK_TITEL = 'Ableton Link: other Link programs on the network follow the studio\'s tempo and bar; the studio leads, their tempo changes are overwritten. The number counts the other participants.';
 
 // CLOCK: the MIDI clock switch, the controller row `clock` (0 off, 1 on). Like KEY it is set over /regler and shown from the core's own report.
-/** true, false, or null while the core has not reported the row yet. */
+/** true, false, or null while no word of the core is known. The core reports the row only on a change, never in its hello, so an untouched switch is silent:
+ *  once the core has spoken (its hello row `keylock` is here) a clock never reported stands at its default, off. */
 export function clockStand(regler) {
   const w = regler?.clock;
-  return typeof w === 'number' ? w >= 0.5 : null;
+  if (typeof w === 'number') return w >= 0.5;
+  return typeof regler?.keylock === 'number' ? false : null;
 }
 /** The body of the click: the opposite, at once; unknown asks for on. */
 export function clockAnfrage(stand) {

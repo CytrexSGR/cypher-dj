@@ -8,7 +8,7 @@ import { spektrumFlaeche } from './spectrum.js';
 import { anzeigeText, anzeigeWert, zeitInSekunden } from './panel_display.js';
 import { huellPunkte, lfoPunkte, filterPunkte, cutoffX, nullDbY, wtRahmen, wtGewarpt, wtLage, wtLinie, wtNull, wtTiefe } from './panel_curves.js';
 import { GLYPHEN_PFAD } from './panel_glyphen.js';
-import { skaliere, diskretWert, diskretIndex, formatiereWert, klemme01 } from './panel_skala.js';
+import { skaliere, diskretWert, diskretIndex, formatiereWert, klemme01, bereichTexte } from './panel_skala.js';
 import { ruhendeSteuerungen } from './panel_wirkung.js';
 import { markenWinkel, neueSchleife } from './mod_display.js';
 import { bauer as bauerBauen } from './panel_bauer.js';
@@ -383,9 +383,9 @@ export function baueFrontplatte(host, opt) {
       g.append(t);
       return w;
     };
-    const text = (w, s, r, anker) => {
-      const t = el('text', 'fp-skalatext', s, true), [x, y] = punkt(32, 32, r, w);
-      t.setAttribute('x', x.toFixed(2)); t.setAttribute('y', (y + 2.5).toFixed(2)); t.setAttribute('text-anchor', anker ?? (Math.abs(x - 32) < 4 ? 'middle' : x < 32 ? 'end' : 'start'));
+    const text = (w, s, r, anker, xFest, dy = 0) => {
+      const t = el('text', 'fp-skalatext', s, true), [x0, y] = punkt(32, 32, r, w), x = xFest ?? x0;
+      t.setAttribute('x', x.toFixed(2)); t.setAttribute('y', (y + 2.5 + dy).toFixed(2)); t.setAttribute('text-anchor', anker ?? (Math.abs(x - 32) < 4 ? 'middle' : x < 32 ? 'end' : 'start'));
       g.append(t);
     };
     for (let i = 0; i < n; i++) {
@@ -393,8 +393,12 @@ export function baueFrontplatte(host, opt) {
       if (sc.labels) text(w, sc.labels[i], 38);
     }
     if (!sc.labels) {   // range ends under the lower end marks of the sweep
-      text(knobWinkel(0), wertText(c, nr, 0, regler, parameter), 40, 'middle');
-      text(knobWinkel(1), wertText(c, nr, 1, regler, parameter), 40, 'middle');
+      // The two ends hang INWARD from the edges of the knob drawing (viewBox x -14 to 78, drawn 1:1): the left one starts at x -6, the right one ends at x 70. A label never
+      // reaches into the neighbouring cell (the columns are at least 84 wide), and the shared unit is written once (bereichTexte), so the pair fits under one knob.
+      const [lo, hi] = bereichTexte(wertText(c, nr, 0, regler, parameter), wertText(c, nr, 1, regler, parameter));
+      const zwei = lo.length + hi.length > 15;   // a pair wider than the 76 units between the anchors (about 4.4 units a character) goes on two rows
+      text(knobWinkel(0), lo, 40, 'start', -6);
+      text(knobWinkel(1), hi, 40, 'end', 70, zwei ? 9 : 0);
     }
     return g;
   };
@@ -491,6 +495,11 @@ export function baueFrontplatte(host, opt) {
     for (const ids of zeilen) {
       const r = el('div', 'fp-reihe');
       ids.forEach((id, i) => { const m = sektionen.get(id); if (i > 0) m.classList.add('fp-teiler'); r.append(m); });
+      // the voices of a device (ids with one stem and a number: voice1..voice4, v1..v4; four or more in a row, one column count): the row is a grid of equal cells, so a voice
+      // that wraps alone onto a new line keeps the width and the knob grid of its neighbours instead of growing across the whole row (panel.css .fp-gleich). Other rows stay flex.
+      const sp = new Set(ids.map((id) => { const s = panel.sections.find((x) => x.id === id); return s ? String(s.cols ?? Math.min(4, s.controls.length)) : ''; }));
+      const staemme = new Set(ids.map((id) => /^(.*\D)?\d+$/.test(id) ? id.replace(/\d+$/, '') : null));
+      if (ids.length >= 4 && sp.size === 1 && !sp.has('') && staemme.size === 1 && !staemme.has(null)) { r.classList.add('fp-gleich'); r.style.setProperty('--spalten', [...sp][0]); }
       reihen.push({ el: r, ids });
       koerper.append(r);
     }

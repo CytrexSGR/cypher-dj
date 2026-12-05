@@ -270,3 +270,25 @@ fn echtzeitpfad_allokiert_nicht() {
     assert_eq!(anforderungen(), start, "the real-time path asked for memory");
     assert!(summe.is_finite());
 }
+
+#[test]
+fn ein_leises_echo_klingt_bei_jeder_saettigung_ab() {
+    // The saturator in the loop is tanh(g x) with g the Drive gain; without a correction its slope at small levels is g and the loop gain of a
+    // quiet echo is Feedback * g (0.75 * 2.8 at Drive 9 dB: the repeats of the preset Dub Throw never died). A quiet 440 Hz burst, Feedback 0.75,
+    // 1/16 notes at 120 BPM, Drive at 0, 9 and 18 dB, ping-pong off and on: six seconds after the burst the repeats must lie 30 dB under the
+    // first second of the loop.
+    let mut x: Vec<(f32, f32)> = (0..24_000).map(|i| { let v = 0.01 * (std::f32::consts::TAU * 440.0 * i as f32 / 48_000.0).sin(); (v, v) }).collect();
+    x.extend(std::iter::repeat((0.0, 0.0)).take(7 * 48_000));
+    for pp in [0.0f32, 1.0] {
+        for drive_db in [0.0f32, 9.0, 18.0] {
+            // the Drive knob is 0..18 dB with 3 dB at its centre: two linear halves
+            let k_drive = if drive_db <= 3.0 { 0.5 * drive_db / 3.0 } else { 0.5 + 0.5 * (drive_db - 3.0) / 15.0 };
+            let mut p = lade(&[(ZEIT, zeit_pos(0)), (FB, 0.8), (DRIVE, k_drive), (HOCH, 1.0), (TIEF, 0.0), (WOW, 0.0), (MIX, 1.0), (PINGPONG, pp)]);
+            let y: Vec<f32> = lauf(&mut p, &x).iter().map(|v| v.0).collect();
+            let (erst, spaet) = (rms(&y[24_000..24_000 + 48_000]), rms(&y[y.len() - 48_000..]));
+            let fall = 20.0 * (erst / spaet.max(1e-12)).log10();
+            println!("MESS fx-echo quiet echo, feedback 0.75, drive {drive_db} dB, ping-pong {pp}: first second {erst:.5}, last second {spaet:.7}, fall {fall:.1} dB");
+            assert!(fall >= 30.0, "drive {drive_db} dB, ping-pong {pp}: the echo falls only {fall:.1} dB");
+        }
+    }
+}

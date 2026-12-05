@@ -28,9 +28,16 @@ if (typeof window !== 'undefined') window.djkAnsicht = deckAnsicht;  // für die
 
 let meldungZeit = 0;
 export function melde(text, fehler = false, dauerhaft = false) {
+  // #meldung is the one message line of the page: a fixed overlay at the bottom of every view (style.css), so a text shows in DJ, STUDIO, PRODUCTION, TRACKER and GRAPH
+  // alike and never moves the layout. The class stays 'fehler' or 'ok'; the fade (6 s, like the text's lifetime) is a CSS animation that data-dauer switches off.
   const m = $('#meldung');
+  // A standing alarm (dauerhaft) covers the bar at the bottom until the cause is gone, so a click hides it; the indicators in the header stay. A new text shows again.
+  if (!m.dataset?.klick && m.addEventListener) { if (m.dataset) m.dataset.klick = '1'; m.addEventListener('click', () => m.setAttribute?.('data-weg', '')); }
+  if (m.textContent !== text) m.removeAttribute?.('data-weg');
   m.textContent = text;
   m.className = fehler ? 'fehler' : 'ok';
+  if (dauerhaft) m.setAttribute?.('data-dauer', ''); else m.removeAttribute?.('data-dauer');
+  m.style.animation = 'none'; void m.offsetWidth; m.style.animation = '';   // a new text starts the fade again
   clearTimeout(meldungZeit);
   if (!dauerhaft) meldungZeit = setTimeout(() => { m.textContent = ''; }, 6000);
 }

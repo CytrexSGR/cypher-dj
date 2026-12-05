@@ -212,7 +212,8 @@
    ],
    "regler": {
     "master/pegel": -3,
-    "keylock": 1
+    "keylock": 1,
+    "clock": 0
    },
    "fx": [
     null,
@@ -612,7 +613,8 @@
    ],
    "regler": {
     "master/pegel": -3,
-    "keylock": 1
+    "keylock": 1,
+    "clock": 0
    },
    "fx": [
     null,
