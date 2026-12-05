@@ -1,0 +1,44 @@
+{
+ "schema": 1,
+ "name": "Dynamics Reverser / Drum Punch",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-dynamik-wende",
+ "werte": {
+  "knob1": 0.3333,
+  "knob2": 0.55,
+  "knob3": 0.2057,
+  "knob4": 0.4147,
+  "knob5": 0.5,
+  "knob6": 0.2273,
+  "knob7": 0.0,
+  "knob8": 0.0,
+  "knob9": 0.0
+ },
+ "beschreibung": {
+  "art": "compressor",
+  "unterart": "channel",
+  "charakter": [
+   "punchy",
+   "tight",
+   "dry"
+  ],
+  "genre": [
+   "techno",
+   "house",
+   "breaks"
+  ],
+  "einsatz": [
+   "mixdown",
+   "drop"
+  ],
+  "energie": 3,
+  "text": "Expansion upward: everything over the threshold is pushed up with a slope of 2, capped at 6 dB, so hits stand out of the loop."
+ },
+ "tags": [
+  "fx-dynamik-wende"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

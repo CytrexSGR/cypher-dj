@@ -1,0 +1,1624 @@
+{
+ "format": "baukasten/2",
+ "name": "fx-kanalzug",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "Input gain",
+  "2": "Invert phase",
+  "3": "Gate on",
+  "4": "Gate threshold",
+  "5": "Gate release",
+  "6": "Comp on",
+  "7": "Comp threshold",
+  "8": "Comp ratio",
+  "9": "Comp attack",
+  "10": "Comp release",
+  "11": "Comp makeup",
+  "12": "Saturate",
+  "13": "De-ess on",
+  "14": "De-ess freq",
+  "15": "EQ on",
+  "36": "Output gain",
+  "37": "Transformer",
+  "16": "Band 1 on",
+  "17": "Band 1 freq",
+  "18": "Band 1 gain",
+  "19": "Band 1 Q",
+  "20": "Band 2 on",
+  "21": "Band 2 freq",
+  "22": "Band 2 gain",
+  "23": "Band 2 Q",
+  "24": "Band 3 on",
+  "25": "Band 3 freq",
+  "26": "Band 3 gain",
+  "27": "Band 3 Q",
+  "28": "Band 4 on",
+  "29": "Band 4 freq",
+  "30": "Band 4 gain",
+  "31": "Band 4 Q",
+  "32": "Band 5 on",
+  "33": "Band 5 freq",
+  "34": "Band 5 gain",
+  "35": "Band 5 Q"
+ },
+ "knoten": [
+  {
+   "id": "ein",
+   "art": "eingang"
+  },
+  {
+   "id": "gain_db",
+   "art": "regler",
+   "nr": 1,
+   "min": -60,
+   "max": 12,
+   "mitte": 0
+  },
+  {
+   "id": "gain_db_senke",
+   "art": "mul"
+  },
+  {
+   "id": "gain_lin",
+   "art": "regler",
+   "nr": 1,
+   "min": 0.001,
+   "max": 3.981072,
+   "log": 1,
+   "mitte": 1
+  },
+  {
+   "id": "pol",
+   "art": "wahl",
+   "n": 3,
+   "e1": 1,
+   "e2": 1,
+   "e3": -1,
+   "blende": 5
+  },
+  {
+   "id": "pos2",
+   "art": "regler",
+   "nr": 2,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "pol_g",
+   "art": "mul"
+  },
+  {
+   "id": "in_l",
+   "art": "mul"
+  },
+  {
+   "id": "in_r",
+   "art": "mul"
+  },
+  {
+   "id": "gate_an",
+   "art": "wahl",
+   "n": 3,
+   "e1": 0,
+   "e2": 1,
+   "e3": 1,
+   "blende": 10
+  },
+  {
+   "id": "pos3",
+   "art": "regler",
+   "nr": 3,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "gate_aus",
+   "art": "wahl",
+   "n": 3,
+   "e1": 1,
+   "e2": 0,
+   "e3": 0,
+   "blende": 10
+  },
+  {
+   "id": "gth",
+   "art": "regler",
+   "nr": 4,
+   "min": -55,
+   "max": 0,
+   "mitte": -40
+  },
+  {
+   "id": "gth_blk",
+   "art": "add",
+   "b": -5.0
+  },
+  {
+   "id": "grel",
+   "art": "regler",
+   "nr": 5,
+   "min": 5,
+   "max": 500,
+   "log": 1,
+   "mitte": 100
+  },
+  {
+   "id": "gate",
+   "art": "kennlinie",
+   "funktion": -3.0,
+   "knie": 0,
+   "attack": 0.5,
+   "gain_max": 30.0,
+   "daempf_max": 1,
+   "key": 1
+  },
+  {
+   "id": "gate_vor_l",
+   "art": "mul",
+   "b": 0.03162277660168379
+  },
+  {
+   "id": "gate_vor_r",
+   "art": "mul",
+   "b": 0.03162277660168379
+  },
+  {
+   "id": "gate_mix_tl",
+   "art": "mul"
+  },
+  {
+   "id": "gate_mix_wl",
+   "art": "mul"
+  },
+  {
+   "id": "gate_mix_sl",
+   "art": "add"
+  },
+  {
+   "id": "gate_mix_tr",
+   "art": "mul"
+  },
+  {
+   "id": "gate_mix_wr",
+   "art": "mul"
+  },
+  {
+   "id": "gate_mix_sr",
+   "art": "add"
+  },
+  {
+   "id": "comp_an",
+   "art": "wahl",
+   "n": 3,
+   "e1": 0,
+   "e2": 1,
+   "e3": 1,
+   "blende": 10
+  },
+  {
+   "id": "pos6",
+   "art": "regler",
+   "nr": 6,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "comp_aus",
+   "art": "wahl",
+   "n": 3,
+   "e1": 1,
+   "e2": 0,
+   "e3": 0,
+   "blende": 10
+  },
+  {
+   "id": "cth",
+   "art": "regler",
+   "nr": 7,
+   "min": -60,
+   "max": 0,
+   "mitte": -24
+  },
+  {
+   "id": "cratio",
+   "art": "regler",
+   "nr": 8,
+   "min": 1,
+   "max": 20,
+   "log": 1
+  },
+  {
+   "id": "cratio_senke",
+   "art": "mul"
+  },
+  {
+   "id": "catt",
+   "art": "regler",
+   "nr": 9,
+   "min": 0.1,
+   "max": 50,
+   "log": 1,
+   "mitte": 10
+  },
+  {
+   "id": "crel",
+   "art": "regler",
+   "nr": 10,
+   "min": 5,
+   "max": 500,
+   "log": 1,
+   "mitte": 120
+  },
+  {
+   "id": "cmake_db",
+   "art": "regler",
+   "nr": 11,
+   "min": -24,
+   "max": 24,
+   "mitte": 0
+  },
+  {
+   "id": "cmake_db_senke",
+   "art": "mul"
+  },
+  {
+   "id": "cmake_lin",
+   "art": "regler",
+   "nr": 11,
+   "min": 0.0630957,
+   "max": 15.848932,
+   "log": 1,
+   "mitte": 1
+  },
+  {
+   "id": "cslope",
+   "art": "wahl",
+   "n": 8,
+   "modus": 1,
+   "e1": 0.0,
+   "e2": 0.34816,
+   "e3": 0.57511,
+   "e4": 0.72304,
+   "e5": 0.81947,
+   "e6": 0.88232,
+   "e7": 0.92329,
+   "e8": 0.95
+  },
+  {
+   "id": "pos8",
+   "art": "regler",
+   "nr": 8,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "comp",
+   "art": "kennlinie",
+   "knie": 6,
+   "daempf_max": 40,
+   "gain_max": 0
+  },
+  {
+   "id": "cmake_l",
+   "art": "mul"
+  },
+  {
+   "id": "cmake_r",
+   "art": "mul"
+  },
+  {
+   "id": "deess_an",
+   "art": "wahl",
+   "n": 3,
+   "e1": 0,
+   "e2": 1,
+   "e3": 1,
+   "blende": 10
+  },
+  {
+   "id": "pos13",
+   "art": "regler",
+   "nr": 13,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "deess_aus",
+   "art": "wahl",
+   "n": 3,
+   "e1": 1,
+   "e2": 0,
+   "e3": 0,
+   "blende": 10
+  },
+  {
+   "id": "defreq",
+   "art": "regler",
+   "nr": 14,
+   "min": 4000,
+   "max": 9000
+  },
+  {
+   "id": "def1",
+   "art": "mul",
+   "b": 0.625
+  },
+  {
+   "id": "def2",
+   "art": "mul",
+   "b": 1.6
+  },
+  {
+   "id": "deess",
+   "art": "kennlinie",
+   "funktion": 0.9,
+   "schwelle": -38,
+   "knie": 6,
+   "attack": 0.5,
+   "release": 30,
+   "daempf_max": 18,
+   "gain_max": 0
+  },
+  {
+   "id": "dx_l",
+   "art": "kreuz",
+   "baender": 3
+  },
+  {
+   "id": "dx_r",
+   "art": "kreuz",
+   "baender": 3
+  },
+  {
+   "id": "dsum_l",
+   "art": "add"
+  },
+  {
+   "id": "dsum_r",
+   "art": "add"
+  },
+  {
+   "id": "deess_mix_tl",
+   "art": "mul"
+  },
+  {
+   "id": "deess_mix_wl",
+   "art": "mul"
+  },
+  {
+   "id": "deess_mix_sl",
+   "art": "add"
+  },
+  {
+   "id": "deess_mix_tr",
+   "art": "mul"
+  },
+  {
+   "id": "deess_mix_wr",
+   "art": "mul"
+  },
+  {
+   "id": "deess_mix_sr",
+   "art": "add"
+  },
+  {
+   "id": "sat_an",
+   "art": "wahl",
+   "n": 3,
+   "e1": 0,
+   "e2": 1,
+   "e3": 1,
+   "blende": 10
+  },
+  {
+   "id": "pos12",
+   "art": "regler",
+   "nr": 12,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "sat_aus",
+   "art": "wahl",
+   "n": 3,
+   "e1": 1,
+   "e2": 0,
+   "e3": 0,
+   "blende": 10
+  },
+  {
+   "id": "sat_l",
+   "art": "saett"
+  },
+  {
+   "id": "sat_r",
+   "art": "saett"
+  },
+  {
+   "id": "sat_mix_tl",
+   "art": "mul"
+  },
+  {
+   "id": "sat_mix_wl",
+   "art": "mul"
+  },
+  {
+   "id": "sat_mix_sl",
+   "art": "add"
+  },
+  {
+   "id": "sat_mix_tr",
+   "art": "mul"
+  },
+  {
+   "id": "sat_mix_wr",
+   "art": "mul"
+  },
+  {
+   "id": "sat_mix_sr",
+   "art": "add"
+  },
+  {
+   "id": "comp_mix_tl",
+   "art": "mul"
+  },
+  {
+   "id": "comp_mix_wl",
+   "art": "mul"
+  },
+  {
+   "id": "comp_mix_sl",
+   "art": "add"
+  },
+  {
+   "id": "comp_mix_tr",
+   "art": "mul"
+  },
+  {
+   "id": "comp_mix_wr",
+   "art": "mul"
+  },
+  {
+   "id": "comp_mix_sr",
+   "art": "add"
+  },
+  {
+   "id": "eqon_an",
+   "art": "wahl",
+   "n": 3,
+   "e1": 0,
+   "e2": 1,
+   "e3": 1,
+   "blende": 10
+  },
+  {
+   "id": "pos15",
+   "art": "regler",
+   "nr": 15,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "eqon_aus",
+   "art": "wahl",
+   "n": 3,
+   "e1": 1,
+   "e2": 0,
+   "e3": 0,
+   "blende": 10
+  },
+  {
+   "id": "b1on_an",
+   "art": "wahl",
+   "n": 3,
+   "e1": 0,
+   "e2": 1,
+   "e3": 1,
+   "blende": 10
+  },
+  {
+   "id": "pos16",
+   "art": "regler",
+   "nr": 16,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "b1on_aus",
+   "art": "wahl",
+   "n": 3,
+   "e1": 1,
+   "e2": 0,
+   "e3": 0,
+   "blende": 10
+  },
+  {
+   "id": "f1",
+   "art": "regler",
+   "nr": 17,
+   "min": 20,
+   "max": 800,
+   "log": 1,
+   "mitte": 100
+  },
+  {
+   "id": "g1",
+   "art": "regler",
+   "nr": 18,
+   "min": -24,
+   "max": 24,
+   "mitte": 0
+  },
+  {
+   "id": "q1",
+   "art": "regler",
+   "nr": 19,
+   "min": 0.5,
+   "max": 18,
+   "log": 1,
+   "mitte": 0.707
+  },
+  {
+   "id": "bon1",
+   "art": "mul"
+  },
+  {
+   "id": "bg1",
+   "art": "mul"
+  },
+  {
+   "id": "b2on_an",
+   "art": "wahl",
+   "n": 3,
+   "e1": 0,
+   "e2": 1,
+   "e3": 1,
+   "blende": 10
+  },
+  {
+   "id": "pos20",
+   "art": "regler",
+   "nr": 20,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "b2on_aus",
+   "art": "wahl",
+   "n": 3,
+   "e1": 1,
+   "e2": 0,
+   "e3": 0,
+   "blende": 10
+  },
+  {
+   "id": "f2",
+   "art": "regler",
+   "nr": 21,
+   "min": 100,
+   "max": 2000,
+   "log": 1,
+   "mitte": 400
+  },
+  {
+   "id": "g2",
+   "art": "regler",
+   "nr": 22,
+   "min": -24,
+   "max": 24,
+   "mitte": 0
+  },
+  {
+   "id": "q2",
+   "art": "regler",
+   "nr": 23,
+   "min": 0.5,
+   "max": 18,
+   "log": 1,
+   "mitte": 1.0
+  },
+  {
+   "id": "bon2",
+   "art": "mul"
+  },
+  {
+   "id": "bg2",
+   "art": "mul"
+  },
+  {
+   "id": "b3on_an",
+   "art": "wahl",
+   "n": 3,
+   "e1": 0,
+   "e2": 1,
+   "e3": 1,
+   "blende": 10
+  },
+  {
+   "id": "pos24",
+   "art": "regler",
+   "nr": 24,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "b3on_aus",
+   "art": "wahl",
+   "n": 3,
+   "e1": 1,
+   "e2": 0,
+   "e3": 0,
+   "blende": 10
+  },
+  {
+   "id": "f3",
+   "art": "regler",
+   "nr": 25,
+   "min": 500,
+   "max": 8000,
+   "log": 1,
+   "mitte": 2000
+  },
+  {
+   "id": "g3",
+   "art": "regler",
+   "nr": 26,
+   "min": -24,
+   "max": 24,
+   "mitte": 0
+  },
+  {
+   "id": "q3",
+   "art": "regler",
+   "nr": 27,
+   "min": 0.5,
+   "max": 18,
+   "log": 1,
+   "mitte": 1.0
+  },
+  {
+   "id": "bon3",
+   "art": "mul"
+  },
+  {
+   "id": "bg3",
+   "art": "mul"
+  },
+  {
+   "id": "b4on_an",
+   "art": "wahl",
+   "n": 3,
+   "e1": 0,
+   "e2": 1,
+   "e3": 1,
+   "blende": 10
+  },
+  {
+   "id": "pos28",
+   "art": "regler",
+   "nr": 28,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "b4on_aus",
+   "art": "wahl",
+   "n": 3,
+   "e1": 1,
+   "e2": 0,
+   "e3": 0,
+   "blende": 10
+  },
+  {
+   "id": "f4",
+   "art": "regler",
+   "nr": 29,
+   "min": 1000,
+   "max": 20000,
+   "log": 1,
+   "mitte": 6000
+  },
+  {
+   "id": "g4",
+   "art": "regler",
+   "nr": 30,
+   "min": -24,
+   "max": 24,
+   "mitte": 0
+  },
+  {
+   "id": "q4",
+   "art": "regler",
+   "nr": 31,
+   "min": 0.5,
+   "max": 18,
+   "log": 1,
+   "mitte": 1.0
+  },
+  {
+   "id": "bon4",
+   "art": "mul"
+  },
+  {
+   "id": "bg4",
+   "art": "mul"
+  },
+  {
+   "id": "b5on_an",
+   "art": "wahl",
+   "n": 3,
+   "e1": 0,
+   "e2": 1,
+   "e3": 1,
+   "blende": 10
+  },
+  {
+   "id": "pos32",
+   "art": "regler",
+   "nr": 32,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "b5on_aus",
+   "art": "wahl",
+   "n": 3,
+   "e1": 1,
+   "e2": 0,
+   "e3": 0,
+   "blende": 10
+  },
+  {
+   "id": "f5",
+   "art": "regler",
+   "nr": 33,
+   "min": 5000,
+   "max": 20000,
+   "log": 1,
+   "mitte": 10000
+  },
+  {
+   "id": "g5",
+   "art": "regler",
+   "nr": 34,
+   "min": -24,
+   "max": 24,
+   "mitte": 0
+  },
+  {
+   "id": "q5",
+   "art": "regler",
+   "nr": 35,
+   "min": 0.5,
+   "max": 18,
+   "log": 1,
+   "mitte": 0.707
+  },
+  {
+   "id": "bon5",
+   "art": "mul"
+  },
+  {
+   "id": "bg5",
+   "art": "mul"
+  },
+  {
+   "id": "eqa",
+   "art": "eq",
+   "t1": 2,
+   "t2": 1,
+   "t3": 1,
+   "t4": 1
+  },
+  {
+   "id": "eqb",
+   "art": "eq",
+   "t1": 3
+  },
+  {
+   "id": "out_db",
+   "art": "regler",
+   "nr": 36,
+   "min": -60,
+   "max": 12,
+   "mitte": 0
+  },
+  {
+   "id": "out_db_senke",
+   "art": "mul"
+  },
+  {
+   "id": "out_lin",
+   "art": "regler",
+   "nr": 36,
+   "min": 0.001,
+   "max": 3.981072,
+   "log": 1,
+   "mitte": 1
+  },
+  {
+   "id": "trafo",
+   "art": "regler",
+   "nr": 37,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "trafo_aus",
+   "art": "regler",
+   "nr": 37,
+   "min": 1,
+   "max": 0
+  },
+  {
+   "id": "out_l",
+   "art": "mul"
+  },
+  {
+   "id": "out_r",
+   "art": "mul"
+  },
+  {
+   "id": "tr_l",
+   "art": "saett",
+   "antrieb": 3
+  },
+  {
+   "id": "trz_l",
+   "art": "mul",
+   "b": 0.7079457843841379
+  },
+  {
+   "id": "tr_r",
+   "art": "saett",
+   "antrieb": 3
+  },
+  {
+   "id": "trz_r",
+   "art": "mul",
+   "b": 0.7079457843841379
+  },
+  {
+   "id": "trafo_mix_tl",
+   "art": "mul"
+  },
+  {
+   "id": "trafo_mix_wl",
+   "art": "mul"
+  },
+  {
+   "id": "trafo_mix_sl",
+   "art": "add"
+  },
+  {
+   "id": "trafo_mix_tr",
+   "art": "mul"
+  },
+  {
+   "id": "trafo_mix_wr",
+   "art": "mul"
+  },
+  {
+   "id": "trafo_mix_sr",
+   "art": "add"
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "gain_db.aus",
+   "nach": "gain_db_senke.a"
+  },
+  {
+   "von": "pos2.aus",
+   "nach": "pol.wahl"
+  },
+  {
+   "von": "gain_lin.aus",
+   "nach": "pol_g.a"
+  },
+  {
+   "von": "pol.aus",
+   "nach": "pol_g.b"
+  },
+  {
+   "von": "ein.l",
+   "nach": "in_l.a"
+  },
+  {
+   "von": "pol_g.aus",
+   "nach": "in_l.b"
+  },
+  {
+   "von": "ein.r",
+   "nach": "in_r.a"
+  },
+  {
+   "von": "pol_g.aus",
+   "nach": "in_r.b"
+  },
+  {
+   "von": "pos3.aus",
+   "nach": "gate_an.wahl"
+  },
+  {
+   "von": "pos3.aus",
+   "nach": "gate_aus.wahl"
+  },
+  {
+   "von": "gth.aus",
+   "nach": "gth_blk.a"
+  },
+  {
+   "von": "in_l.aus",
+   "nach": "gate_vor_l.a"
+  },
+  {
+   "von": "gate_vor_l.aus",
+   "nach": "gate.l"
+  },
+  {
+   "von": "in_l.aus",
+   "nach": "gate.kl"
+  },
+  {
+   "von": "in_r.aus",
+   "nach": "gate_vor_r.a"
+  },
+  {
+   "von": "gate_vor_r.aus",
+   "nach": "gate.r"
+  },
+  {
+   "von": "in_r.aus",
+   "nach": "gate.kr"
+  },
+  {
+   "von": "gth_blk.aus",
+   "nach": "gate.schwelle"
+  },
+  {
+   "von": "grel.aus",
+   "nach": "gate.release"
+  },
+  {
+   "von": "in_l.aus",
+   "nach": "gate_mix_tl.a"
+  },
+  {
+   "von": "gate_aus.aus",
+   "nach": "gate_mix_tl.b"
+  },
+  {
+   "von": "gate.l",
+   "nach": "gate_mix_wl.a"
+  },
+  {
+   "von": "gate_an.aus",
+   "nach": "gate_mix_wl.b"
+  },
+  {
+   "von": "gate_mix_tl.aus",
+   "nach": "gate_mix_sl.a"
+  },
+  {
+   "von": "gate_mix_wl.aus",
+   "nach": "gate_mix_sl.b"
+  },
+  {
+   "von": "in_r.aus",
+   "nach": "gate_mix_tr.a"
+  },
+  {
+   "von": "gate_aus.aus",
+   "nach": "gate_mix_tr.b"
+  },
+  {
+   "von": "gate.r",
+   "nach": "gate_mix_wr.a"
+  },
+  {
+   "von": "gate_an.aus",
+   "nach": "gate_mix_wr.b"
+  },
+  {
+   "von": "gate_mix_tr.aus",
+   "nach": "gate_mix_sr.a"
+  },
+  {
+   "von": "gate_mix_wr.aus",
+   "nach": "gate_mix_sr.b"
+  },
+  {
+   "von": "pos6.aus",
+   "nach": "comp_an.wahl"
+  },
+  {
+   "von": "pos6.aus",
+   "nach": "comp_aus.wahl"
+  },
+  {
+   "von": "cratio.aus",
+   "nach": "cratio_senke.a"
+  },
+  {
+   "von": "cmake_db.aus",
+   "nach": "cmake_db_senke.a"
+  },
+  {
+   "von": "pos8.aus",
+   "nach": "cslope.wahl"
+  },
+  {
+   "von": "cslope.aus",
+   "nach": "comp.funktion"
+  },
+  {
+   "von": "cth.aus",
+   "nach": "comp.schwelle"
+  },
+  {
+   "von": "catt.aus",
+   "nach": "comp.attack"
+  },
+  {
+   "von": "crel.aus",
+   "nach": "comp.release"
+  },
+  {
+   "von": "gate_mix_sl.aus",
+   "nach": "comp.l"
+  },
+  {
+   "von": "gate_mix_sr.aus",
+   "nach": "comp.r"
+  },
+  {
+   "von": "comp.l",
+   "nach": "cmake_l.a"
+  },
+  {
+   "von": "cmake_lin.aus",
+   "nach": "cmake_l.b"
+  },
+  {
+   "von": "comp.r",
+   "nach": "cmake_r.a"
+  },
+  {
+   "von": "cmake_lin.aus",
+   "nach": "cmake_r.b"
+  },
+  {
+   "von": "pos13.aus",
+   "nach": "deess_an.wahl"
+  },
+  {
+   "von": "pos13.aus",
+   "nach": "deess_aus.wahl"
+  },
+  {
+   "von": "defreq.aus",
+   "nach": "def1.a"
+  },
+  {
+   "von": "defreq.aus",
+   "nach": "def2.a"
+  },
+  {
+   "von": "cmake_l.aus",
+   "nach": "dx_l.x"
+  },
+  {
+   "von": "def1.aus",
+   "nach": "dx_l.fc1"
+  },
+  {
+   "von": "def2.aus",
+   "nach": "dx_l.fc2"
+  },
+  {
+   "von": "dx_l.mid",
+   "nach": "deess.l"
+  },
+  {
+   "von": "cmake_r.aus",
+   "nach": "dx_r.x"
+  },
+  {
+   "von": "def1.aus",
+   "nach": "dx_r.fc1"
+  },
+  {
+   "von": "def2.aus",
+   "nach": "dx_r.fc2"
+  },
+  {
+   "von": "dx_r.mid",
+   "nach": "deess.r"
+  },
+  {
+   "von": "dx_l.lo",
+   "nach": "dsum_l.a"
+  },
+  {
+   "von": "dx_l.hi",
+   "nach": "dsum_l.b"
+  },
+  {
+   "von": "deess.l",
+   "nach": "dsum_l.c"
+  },
+  {
+   "von": "dx_r.lo",
+   "nach": "dsum_r.a"
+  },
+  {
+   "von": "dx_r.hi",
+   "nach": "dsum_r.b"
+  },
+  {
+   "von": "deess.r",
+   "nach": "dsum_r.c"
+  },
+  {
+   "von": "cmake_l.aus",
+   "nach": "deess_mix_tl.a"
+  },
+  {
+   "von": "deess_aus.aus",
+   "nach": "deess_mix_tl.b"
+  },
+  {
+   "von": "dsum_l.aus",
+   "nach": "deess_mix_wl.a"
+  },
+  {
+   "von": "deess_an.aus",
+   "nach": "deess_mix_wl.b"
+  },
+  {
+   "von": "deess_mix_tl.aus",
+   "nach": "deess_mix_sl.a"
+  },
+  {
+   "von": "deess_mix_wl.aus",
+   "nach": "deess_mix_sl.b"
+  },
+  {
+   "von": "cmake_r.aus",
+   "nach": "deess_mix_tr.a"
+  },
+  {
+   "von": "deess_aus.aus",
+   "nach": "deess_mix_tr.b"
+  },
+  {
+   "von": "dsum_r.aus",
+   "nach": "deess_mix_wr.a"
+  },
+  {
+   "von": "deess_an.aus",
+   "nach": "deess_mix_wr.b"
+  },
+  {
+   "von": "deess_mix_tr.aus",
+   "nach": "deess_mix_sr.a"
+  },
+  {
+   "von": "deess_mix_wr.aus",
+   "nach": "deess_mix_sr.b"
+  },
+  {
+   "von": "pos12.aus",
+   "nach": "sat_an.wahl"
+  },
+  {
+   "von": "pos12.aus",
+   "nach": "sat_aus.wahl"
+  },
+  {
+   "von": "deess_mix_sl.aus",
+   "nach": "sat_l.x"
+  },
+  {
+   "von": "deess_mix_sr.aus",
+   "nach": "sat_r.x"
+  },
+  {
+   "von": "deess_mix_sl.aus",
+   "nach": "sat_mix_tl.a"
+  },
+  {
+   "von": "sat_aus.aus",
+   "nach": "sat_mix_tl.b"
+  },
+  {
+   "von": "sat_l.aus",
+   "nach": "sat_mix_wl.a"
+  },
+  {
+   "von": "sat_an.aus",
+   "nach": "sat_mix_wl.b"
+  },
+  {
+   "von": "sat_mix_tl.aus",
+   "nach": "sat_mix_sl.a"
+  },
+  {
+   "von": "sat_mix_wl.aus",
+   "nach": "sat_mix_sl.b"
+  },
+  {
+   "von": "deess_mix_sr.aus",
+   "nach": "sat_mix_tr.a"
+  },
+  {
+   "von": "sat_aus.aus",
+   "nach": "sat_mix_tr.b"
+  },
+  {
+   "von": "sat_r.aus",
+   "nach": "sat_mix_wr.a"
+  },
+  {
+   "von": "sat_an.aus",
+   "nach": "sat_mix_wr.b"
+  },
+  {
+   "von": "sat_mix_tr.aus",
+   "nach": "sat_mix_sr.a"
+  },
+  {
+   "von": "sat_mix_wr.aus",
+   "nach": "sat_mix_sr.b"
+  },
+  {
+   "von": "gate_mix_sl.aus",
+   "nach": "comp_mix_tl.a"
+  },
+  {
+   "von": "comp_aus.aus",
+   "nach": "comp_mix_tl.b"
+  },
+  {
+   "von": "sat_mix_sl.aus",
+   "nach": "comp_mix_wl.a"
+  },
+  {
+   "von": "comp_an.aus",
+   "nach": "comp_mix_wl.b"
+  },
+  {
+   "von": "comp_mix_tl.aus",
+   "nach": "comp_mix_sl.a"
+  },
+  {
+   "von": "comp_mix_wl.aus",
+   "nach": "comp_mix_sl.b"
+  },
+  {
+   "von": "gate_mix_sr.aus",
+   "nach": "comp_mix_tr.a"
+  },
+  {
+   "von": "comp_aus.aus",
+   "nach": "comp_mix_tr.b"
+  },
+  {
+   "von": "sat_mix_sr.aus",
+   "nach": "comp_mix_wr.a"
+  },
+  {
+   "von": "comp_an.aus",
+   "nach": "comp_mix_wr.b"
+  },
+  {
+   "von": "comp_mix_tr.aus",
+   "nach": "comp_mix_sr.a"
+  },
+  {
+   "von": "comp_mix_wr.aus",
+   "nach": "comp_mix_sr.b"
+  },
+  {
+   "von": "pos15.aus",
+   "nach": "eqon_an.wahl"
+  },
+  {
+   "von": "pos15.aus",
+   "nach": "eqon_aus.wahl"
+  },
+  {
+   "von": "pos16.aus",
+   "nach": "b1on_an.wahl"
+  },
+  {
+   "von": "pos16.aus",
+   "nach": "b1on_aus.wahl"
+  },
+  {
+   "von": "b1on_an.aus",
+   "nach": "bon1.a"
+  },
+  {
+   "von": "eqon_an.aus",
+   "nach": "bon1.b"
+  },
+  {
+   "von": "g1.aus",
+   "nach": "bg1.a"
+  },
+  {
+   "von": "bon1.aus",
+   "nach": "bg1.b"
+  },
+  {
+   "von": "f1.aus",
+   "nach": "eqa.f1"
+  },
+  {
+   "von": "bg1.aus",
+   "nach": "eqa.g1"
+  },
+  {
+   "von": "q1.aus",
+   "nach": "eqa.q1"
+  },
+  {
+   "von": "pos20.aus",
+   "nach": "b2on_an.wahl"
+  },
+  {
+   "von": "pos20.aus",
+   "nach": "b2on_aus.wahl"
+  },
+  {
+   "von": "b2on_an.aus",
+   "nach": "bon2.a"
+  },
+  {
+   "von": "eqon_an.aus",
+   "nach": "bon2.b"
+  },
+  {
+   "von": "g2.aus",
+   "nach": "bg2.a"
+  },
+  {
+   "von": "bon2.aus",
+   "nach": "bg2.b"
+  },
+  {
+   "von": "f2.aus",
+   "nach": "eqa.f2"
+  },
+  {
+   "von": "bg2.aus",
+   "nach": "eqa.g2"
+  },
+  {
+   "von": "q2.aus",
+   "nach": "eqa.q2"
+  },
+  {
+   "von": "pos24.aus",
+   "nach": "b3on_an.wahl"
+  },
+  {
+   "von": "pos24.aus",
+   "nach": "b3on_aus.wahl"
+  },
+  {
+   "von": "b3on_an.aus",
+   "nach": "bon3.a"
+  },
+  {
+   "von": "eqon_an.aus",
+   "nach": "bon3.b"
+  },
+  {
+   "von": "g3.aus",
+   "nach": "bg3.a"
+  },
+  {
+   "von": "bon3.aus",
+   "nach": "bg3.b"
+  },
+  {
+   "von": "f3.aus",
+   "nach": "eqa.f3"
+  },
+  {
+   "von": "bg3.aus",
+   "nach": "eqa.g3"
+  },
+  {
+   "von": "q3.aus",
+   "nach": "eqa.q3"
+  },
+  {
+   "von": "pos28.aus",
+   "nach": "b4on_an.wahl"
+  },
+  {
+   "von": "pos28.aus",
+   "nach": "b4on_aus.wahl"
+  },
+  {
+   "von": "b4on_an.aus",
+   "nach": "bon4.a"
+  },
+  {
+   "von": "eqon_an.aus",
+   "nach": "bon4.b"
+  },
+  {
+   "von": "g4.aus",
+   "nach": "bg4.a"
+  },
+  {
+   "von": "bon4.aus",
+   "nach": "bg4.b"
+  },
+  {
+   "von": "f4.aus",
+   "nach": "eqa.f4"
+  },
+  {
+   "von": "bg4.aus",
+   "nach": "eqa.g4"
+  },
+  {
+   "von": "q4.aus",
+   "nach": "eqa.q4"
+  },
+  {
+   "von": "pos32.aus",
+   "nach": "b5on_an.wahl"
+  },
+  {
+   "von": "pos32.aus",
+   "nach": "b5on_aus.wahl"
+  },
+  {
+   "von": "b5on_an.aus",
+   "nach": "bon5.a"
+  },
+  {
+   "von": "eqon_an.aus",
+   "nach": "bon5.b"
+  },
+  {
+   "von": "g5.aus",
+   "nach": "bg5.a"
+  },
+  {
+   "von": "bon5.aus",
+   "nach": "bg5.b"
+  },
+  {
+   "von": "f5.aus",
+   "nach": "eqb.f1"
+  },
+  {
+   "von": "bg5.aus",
+   "nach": "eqb.g1"
+  },
+  {
+   "von": "q5.aus",
+   "nach": "eqb.q1"
+  },
+  {
+   "von": "comp_mix_sl.aus",
+   "nach": "eqa.l"
+  },
+  {
+   "von": "eqa.l",
+   "nach": "eqb.l"
+  },
+  {
+   "von": "comp_mix_sr.aus",
+   "nach": "eqa.r"
+  },
+  {
+   "von": "eqa.r",
+   "nach": "eqb.r"
+  },
+  {
+   "von": "out_db.aus",
+   "nach": "out_db_senke.a"
+  },
+  {
+   "von": "eqb.l",
+   "nach": "out_l.a"
+  },
+  {
+   "von": "out_lin.aus",
+   "nach": "out_l.b"
+  },
+  {
+   "von": "eqb.r",
+   "nach": "out_r.a"
+  },
+  {
+   "von": "out_lin.aus",
+   "nach": "out_r.b"
+  },
+  {
+   "von": "out_l.aus",
+   "nach": "tr_l.x"
+  },
+  {
+   "von": "tr_l.aus",
+   "nach": "trz_l.a"
+  },
+  {
+   "von": "out_r.aus",
+   "nach": "tr_r.x"
+  },
+  {
+   "von": "tr_r.aus",
+   "nach": "trz_r.a"
+  },
+  {
+   "von": "out_l.aus",
+   "nach": "trafo_mix_tl.a"
+  },
+  {
+   "von": "trafo_aus.aus",
+   "nach": "trafo_mix_tl.b"
+  },
+  {
+   "von": "trz_l.aus",
+   "nach": "trafo_mix_wl.a"
+  },
+  {
+   "von": "trafo.aus",
+   "nach": "trafo_mix_wl.b"
+  },
+  {
+   "von": "trafo_mix_tl.aus",
+   "nach": "trafo_mix_sl.a"
+  },
+  {
+   "von": "trafo_mix_wl.aus",
+   "nach": "trafo_mix_sl.b"
+  },
+  {
+   "von": "out_r.aus",
+   "nach": "trafo_mix_tr.a"
+  },
+  {
+   "von": "trafo_aus.aus",
+   "nach": "trafo_mix_tr.b"
+  },
+  {
+   "von": "trz_r.aus",
+   "nach": "trafo_mix_wr.a"
+  },
+  {
+   "von": "trafo.aus",
+   "nach": "trafo_mix_wr.b"
+  },
+  {
+   "von": "trafo_mix_tr.aus",
+   "nach": "trafo_mix_sr.a"
+  },
+  {
+   "von": "trafo_mix_wr.aus",
+   "nach": "trafo_mix_sr.b"
+  },
+  {
+   "von": "trafo_mix_sl.aus",
+   "nach": "aus.l"
+  },
+  {
+   "von": "trafo_mix_sr.aus",
+   "nach": "aus.r"
+  }
+ ]
+}

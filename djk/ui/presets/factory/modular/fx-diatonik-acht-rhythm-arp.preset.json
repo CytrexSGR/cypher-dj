@@ -1,0 +1,76 @@
+{
+ "schema": 1,
+ "name": "Diatonic Eight / Rhythm Arp",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-diatonik-acht",
+ "werte": {
+  "knob33": 0.5,
+  "knob34": 0.5,
+  "knob35": 0.5,
+  "knob36": 0.6667,
+  "knob37": 0.5,
+  "knob38": 0.0,
+  "knob39": 0.0,
+  "knob40": 0.1429,
+  "knob41": 0.0,
+  "knob25": 0.5,
+  "knob1": 0.875,
+  "knob9": 0.5,
+  "knob17": 0.0,
+  "knob26": 0.5714,
+  "knob2": 0.75,
+  "knob10": 0.25,
+  "knob18": 0.25,
+  "knob27": 0.6429,
+  "knob3": 0.75,
+  "knob11": 0.75,
+  "knob19": 0.5,
+  "knob28": 0.75,
+  "knob4": 0.75,
+  "knob12": 0.25,
+  "knob20": 0.5357,
+  "knob29": 0.6429,
+  "knob5": 0.625,
+  "knob13": 0.75,
+  "knob21": 0.5714,
+  "knob30": 0.5714,
+  "knob6": 0.625,
+  "knob14": 0.25,
+  "knob22": 0.6071,
+  "knob31": 0.6429,
+  "knob7": 0.5,
+  "knob15": 0.75,
+  "knob23": 0.6429,
+  "knob32": 0.75,
+  "knob8": 0.5,
+  "knob16": 0.25,
+  "knob24": 0.6786
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "multitap",
+  "charakter": [
+   "tight",
+   "bright",
+   "evolving"
+  ],
+  "genre": [
+   "trance",
+   "techno",
+   "progressive"
+  ],
+  "einsatz": [
+   "build",
+   "drop"
+  ],
+  "energie": 4,
+  "text": "A one-bar arpeggio in C minor: the voices step through the chord every 125 ms and a one-second loop echo repeats the figure without shifting it again."
+ },
+ "tags": [
+  "fx-diatonik-acht"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

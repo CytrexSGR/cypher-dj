@@ -1,0 +1,318 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-flanger-klassik"
+ },
+ "title": "Classic Flanger",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "sweepsec",
+    "oscsec",
+    "envsec"
+   ],
+   [
+    "flangesec",
+    "levelsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "sweepsec",
+   "title": "SWEEP",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "manual",
+     "type": "knob",
+     "label": "Manual",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "bounce",
+     "type": "knob",
+     "label": "Bounce",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "percent",
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "oscsec",
+   "title": "OSCILLATOR",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "oscsw",
+     "type": "switch",
+     "label": "Oscillator",
+     "bind": {
+      "param": "k17"
+     },
+     "default": 1
+    },
+    {
+     "id": "sync",
+     "type": "switch",
+     "label": "Sync",
+     "bind": {
+      "param": "k4"
+     },
+     "default": 0,
+     "wirkt": {
+      "ueber": [
+       "oscsw",
+       0.5
+      ]
+     },
+     "wirkt_text": "Oscillator is off: switch it on"
+    },
+    {
+     "id": "rate",
+     "type": "knob",
+     "label": "Rate",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "hz",
+     "default": 0.5,
+     "wirkt": {
+      "alle": [
+       {
+        "ueber": [
+         "oscsw",
+         0.5
+        ]
+       },
+       {
+        "unter": [
+         "sync",
+         0.5
+        ]
+       }
+      ]
+     },
+     "wirkt_text": "Needs Oscillator on and Sync off"
+    },
+    {
+     "id": "div",
+     "type": "selector",
+     "label": "Division",
+     "bind": {
+      "param": "k5"
+     },
+     "options": [
+      "1/8",
+      "1/4",
+      "1/2",
+      "1 bar",
+      "2 bars",
+      "4 bars",
+      "8 bars",
+      "16 bars"
+     ],
+     "default": 2,
+     "wirkt": {
+      "alle": [
+       {
+        "ueber": [
+         "oscsw",
+         0.5
+        ]
+       },
+       {
+        "ueber": [
+         "sync",
+         0.5
+        ]
+       }
+      ]
+     },
+     "wirkt_text": "Needs Oscillator on and Sync on"
+    },
+    {
+     "id": "retrig",
+     "type": "switch",
+     "label": "Retrig",
+     "bind": {
+      "param": "k15"
+     },
+     "default": 0,
+     "wirkt": {
+      "alle": [
+       {
+        "ueber": [
+         "oscsw",
+         0.5
+        ]
+       },
+       {
+        "unter": [
+         "sync",
+         0.5
+        ]
+       }
+      ]
+     },
+     "wirkt_text": "Needs Oscillator on and Sync off"
+    }
+   ]
+  },
+  {
+   "id": "envsec",
+   "title": "ENVELOPE",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "envsw",
+     "type": "switch",
+     "label": "Envelope",
+     "bind": {
+      "param": "k16"
+     },
+     "default": 0,
+     "span": 2
+    },
+    {
+     "id": "thr",
+     "type": "knob",
+     "label": "Threshold",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "db",
+     "default": 0.5,
+     "wirkt": {
+      "ueber": [
+       "envsw",
+       0.5
+      ]
+     },
+     "wirkt_text": "Envelope is off: switch it on"
+    },
+    {
+     "id": "rel",
+     "type": "knob",
+     "label": "Release",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "ms",
+     "default": 0.5,
+     "wirkt": {
+      "ueber": [
+       "envsw",
+       0.5
+      ]
+     },
+     "wirkt_text": "Envelope is off: switch it on"
+    }
+   ]
+  },
+  {
+   "id": "flangesec",
+   "title": "FLANGER",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "depth",
+     "type": "knob",
+     "label": "Depth",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 1
+    },
+    {
+     "id": "feedback",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.3
+    },
+    {
+     "id": "fbinv",
+     "type": "switch",
+     "label": "Feedback Inv",
+     "bind": {
+      "param": "k7"
+     },
+     "default": 0,
+     "wirkt": {
+      "ueber": [
+       "feedback",
+       0.01
+      ]
+     },
+     "wirkt_text": "Feedback is at zero: raise it"
+    },
+    {
+     "id": "lowcut",
+     "type": "knob",
+     "label": "Low Cut",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "hz",
+     "default": 0
+    },
+    {
+     "id": "mode",
+     "type": "selector",
+     "label": "Mode",
+     "bind": {
+      "param": "k14"
+     },
+     "options": [
+      "Shallow",
+      "Deep",
+      "Wide"
+     ],
+     "default": 1,
+     "span": 2
+    }
+   ]
+  },
+  {
+   "id": "levelsec",
+   "title": "LEVEL",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "inp",
+     "type": "knob",
+     "label": "Input",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "outp",
+     "type": "knob",
+     "label": "Output",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

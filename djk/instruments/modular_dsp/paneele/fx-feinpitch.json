@@ -1,0 +1,184 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-feinpitch"
+ },
+ "title": "Fine Pitch",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "pitch",
+    "delays"
+   ],
+   [
+    "modsec",
+    "loop",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "pitch",
+   "title": "PITCH",
+   "cols": 4,
+   "controls": [
+    {
+     "id": "pitcha",
+     "type": "knob",
+     "label": "Pitch A",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "cent"
+    },
+    {
+     "id": "pitchb",
+     "type": "knob",
+     "label": "Pitch B",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "cent"
+    },
+    {
+     "id": "pmix",
+     "type": "knob",
+     "label": "Pitch Mix",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "flex",
+     "type": "switch",
+     "label": "Flex",
+     "bind": {
+      "param": "k11"
+     },
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "delays",
+   "title": "DELAY",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "delaya",
+     "type": "knob",
+     "label": "Delay A",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "ms",
+     "default": 0.15
+    },
+    {
+     "id": "delayb",
+     "type": "knob",
+     "label": "Delay B",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "ms",
+     "default": 0.22
+    },
+    {
+     "id": "sync",
+     "type": "selector",
+     "label": "Tempo Sync",
+     "bind": {
+      "param": "k12"
+     },
+     "options": [
+      "Off",
+      "Sync"
+     ],
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "modsec",
+   "title": "MOD",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "depth",
+     "type": "knob",
+     "label": "Mod Depth",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "raw",
+     "default": 0.3,
+     "unit": "cent"
+    },
+    {
+     "id": "rate",
+     "type": "knob",
+     "label": "Mod Rate",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "hz",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "loop",
+   "title": "LOOP",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "feedback",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "percent",
+     "default": 0
+    },
+    {
+     "id": "tone",
+     "type": "knob",
+     "label": "Tone",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "hz",
+     "default": 1
+    }
+   ]
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

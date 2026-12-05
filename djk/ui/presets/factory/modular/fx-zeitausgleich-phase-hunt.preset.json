@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "name": "Time Align / Phase Hunt",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-zeitausgleich",
+ "werte": {
+  "knob1": 0.4257,
+  "knob2": 0.5,
+  "knob3": 1.0,
+  "knob4": 0.5,
+  "knob5": 0.5,
+  "knob6": 0.5
+ },
+ "beschreibung": {
+  "art": "utility",
+  "unterart": "phase",
+  "charakter": [
+   "thin",
+   "dry",
+   "metallic"
+  ],
+  "genre": [
+   "breaks",
+   "idm",
+   "electro"
+  ],
+  "einsatz": [
+   "transition",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "Search setting: polarity over, 1.5 ms forward; sweep Coarse and Fine for the deepest null, then Invert off; the other track needs a Time Align at 0."
+ },
+ "tags": [
+  "fx-zeitausgleich"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

@@ -1,0 +1,207 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-rotor"
+ },
+ "title": "Rotor",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "speedsec",
+    "cabsec"
+   ],
+   [
+    "modsec",
+    "motionsec",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "speedsec",
+   "title": "SPEED",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "rotor",
+     "type": "knob",
+     "label": "Rotor Speed",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "hz",
+     "default": 0.3925
+    },
+    {
+     "id": "horn",
+     "type": "knob",
+     "label": "Horn Speed",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "hz",
+     "default": 0.7879
+    },
+    {
+     "id": "balance",
+     "type": "knob",
+     "label": "Balance",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "cabsec",
+   "title": "CABINET",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "typ",
+     "type": "selector",
+     "label": "Type",
+     "bind": {
+      "param": "k2"
+     },
+     "options": [
+      "Standard",
+      "Giant"
+     ],
+     "default": 0
+    },
+    {
+     "id": "hicut",
+     "type": "knob",
+     "label": "Hicut",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "hz",
+     "default": 0.2
+    }
+   ]
+  },
+  {
+   "id": "modsec",
+   "title": "MODULATION",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "modamount",
+     "type": "knob",
+     "label": "Mod Amount",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.2
+    },
+    {
+     "id": "modrate",
+     "type": "knob",
+     "label": "Mod Rate",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "x Rotor"
+    },
+    {
+     "id": "modsource",
+     "type": "knob",
+     "label": "Mod Source",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "scale": {
+      "labels": [
+       "Sine",
+       "Tri",
+       "Peak",
+       "Rand",
+       "Ramp",
+       "Square",
+       "S&H",
+       "Env",
+       "ADSR"
+      ]
+     },
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "motionsec",
+   "title": "MOTION",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "slow",
+     "type": "selector",
+     "label": "Slow",
+     "bind": {
+      "param": "k10"
+     },
+     "options": [
+      "Off",
+      "On"
+     ],
+     "default": 0
+    },
+    {
+     "id": "brake",
+     "type": "selector",
+     "label": "Brake",
+     "bind": {
+      "param": "k11"
+     },
+     "options": [
+      "Off",
+      "On"
+     ],
+     "default": 0
+    },
+    {
+     "id": "retrigger",
+     "type": "selector",
+     "label": "Retrigger",
+     "bind": {
+      "param": "k12"
+     },
+     "options": [
+      "Off",
+      "On"
+     ],
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.9
+    }
+   ]
+  }
+ ]
+}

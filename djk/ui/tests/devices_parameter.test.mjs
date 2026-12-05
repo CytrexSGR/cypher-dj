@@ -91,7 +91,7 @@ test('every shipped graph with regler nodes gets an auto panel that passes pruef
       assert.deepEqual(pruefePanel(p, name, regler), [], name);
       n++;
     }
-    assert.equal(n, 120);   // + synth-hydra, bass-wobble-mod, fx-micropitch, fx-harmonizer, fx-shimmer, the two equalisers fx-eq4 and fx-eq-pult, + Cypher Drive, Echo, Tremolo, Chorus, Flanger, Phaser, Space and its three rooms
+    assert.equal(n, 150);   // + synth-hydra, bass-wobble-mod, fx-micropitch, fx-harmonizer, fx-shimmer, the two equalisers fx-eq4 and fx-eq-pult, + Cypher Drive, Echo, Tremolo, Chorus, Flanger, Phaser, Space and its three rooms
   });
 });
 

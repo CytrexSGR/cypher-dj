@@ -36,6 +36,19 @@ const MIX_OHNE_KNOB: &[(&str, &str)] = &[
     ("fx-delay-sync", "wet-only effect return (arr-bk slice 4): the delay's own mix stays at 1 and the dry is subtracted; the wet level is the Level knob and the send level"),
     ("fx-echo", "wet-only delay lines inside an external feedback loop; the dry/wet is the Mix knob after the loop"),
     ("fx-shimmer", "wet-only hall inside the shimmer feedback loop (hall, pitch shift, leitung); the dry/wet is the Mix knob after the loop"),
+    ("fx-taps", "the tap block and the smear diffusion run wet-only (the device subtracts the block's input from its output); the dry/wet is the Mix knob after tone and smear"),
+    ("fx-filterstimmen", "the four voice delays run wet-only (the device subtracts the feedback delay's output from theirs); the dry/wet is the Mix knob after the voices"),
+    ("fx-pitch-glatt", "the reverse block is one mode of a selector (Mode Reverse), not a blend: its mix stays at 1 and the dry/wet is the Mix knob after the delays"),
+    ("fx-pitch-glatt-dual", "as fx-pitch-glatt, in both units: the reverse block is one mode of a selector, not a blend; the dry/wet is the Mix knob of each unit"),
+    ("fx-feinpitch", "the beat synced delays are the Tempo Sync half of a selector in the loop of each voice, wet-only (the dry is subtracted); the dry/wet is the Mix knob after the voices"),
+    ("fx-rueck-pitch", "wet-only reverse delays inside external feedback loops (reverse delay, pitch shift, leitung); the dry/wet is the Mix knob after the voices"),
+    ("fx-hall-weit", "wet-only fdn inside an external feedback loop; the dry/wet is the Mix knob after the loop"),
+    ("fx-hall-stereoraum", "wet-only fdn and multitap (each with its own mix fixed at 1, the multitap's dry copy subtracted); the dry/wet is the Mix knob after them"),
+    ("fx-hall-typen", "wet-only fdn and multitap (each with its own mix fixed at 1, the multitap's dry copy subtracted); the dry/wet is the Mix knob after them"),
+    ("fx-drei-mikro", "wet-only fdn and multitaps (each with its own mix fixed at 1, the multitap's dry copy subtracted); the dry/wet is the Mix knob after them"),
+    ("fx-hall-zerr", "wet-only delay, reverb and reverse nodes at mix 1 inside the tail; the dry/wet is the Mix knob after the tail"),
+    ("fx-hall-schimmer", "wet-only hall inside the pitch-shift feedback loop (reverb, delay, band split, two shifters, leitung); the dry/wet is the Mix knob after the loop"),
+    ("fx-feder-physik", "wet-only spring tank at mix 1 (the dry is subtracted again); the Mix knob scales the wet after the damping stage, so that Mix 0 leaves the dry path alone"),
 ];
 
 fn beispiele_dir() -> PathBuf {
@@ -397,6 +410,7 @@ const REGLER_OHNE_WIRKUNG_AUF_DER_PROBE: &[(&str, usize, &str)] = &[
     // slice 1: Cypher Drive
     ("fx-drive", 7, DRIVE_CRUSH_RATE),
     ("fx-breite", 2, BREITE_MONO_PROBE),
+    ("fx-eq-para", 15, "EQ in scales the four gain knobs, which start at 0 dB; the probe moves one knob, so the product stays 0 and the bells stay neutral. tests/fx_eq_para.rs `eq_aus_nimmt_die_glocken_und_laesst_die_cuts` sweeps it with the gains up"),
     ("fx-drive", 10, DRIVE_BAENDER_VOLL),
     ("fx-drive", 11, DRIVE_BAENDER_VOLL),
     ("fx-drive", 12, DRIVE_BAENDER_VOLL),
@@ -428,7 +442,66 @@ const REGLER_OHNE_WIRKUNG_AUF_DER_PROBE: &[(&str, usize, &str)] = &[
     ("fx-phaser-sync", 2, MODULATION_FREI_RATE),
     ("fx-kennlinie", 6,
      "the gain limit acts only on an expansion (Function below 0); the probe has Function at +0.5. fx_kennlinie.rs `grundpruefung` sweeps it at 0.1"),
+    // wave 32: Dynamics Reverser
+    ("fx-dynamik-wende", 1, DYNAMIK_WENDE_UNTER_SCHWELLE),
+    ("fx-dynamik-wende", 2, DYNAMIK_WENDE_NEUTRAL),
+    ("fx-dynamik-wende", 3, DYNAMIK_WENDE_NEUTRAL),
+    ("fx-dynamik-wende", 4, DYNAMIK_WENDE_NEUTRAL),
+    ("fx-dynamik-wende", 5, DYNAMIK_WENDE_NEUTRAL),
+    ("fx-dynamik-wende", 6, DYNAMIK_WENDE_NEUTRAL),
+    ("fx-dynamik-wende", 9, DYNAMIK_WENDE_NEUTRAL),
+    ("fx-kanalzug", 5, KANALZUG_TOR_ZU),
+    ("fx-kanalzug", 15, KANALZUG_EQ_FLACH),
+    ("fx-kanalzug", 16, KANALZUG_EQ_FLACH),
+    ("fx-kanalzug", 20, KANALZUG_EQ_FLACH),
+    ("fx-kanalzug", 24, KANALZUG_EQ_FLACH),
+    ("fx-kanalzug", 28, KANALZUG_EQ_FLACH),
+    ("fx-kanalzug", 32, KANALZUG_EQ_FLACH),
+    ("fx-kanalzug", 33, KANALZUG_EQ_FLACH),
+    ("fx-kanalzug-gross", 5, KANALZUG_TOR_ZU),
+    ("fx-kanalzug-gross", 22, KANALZUG_EQ_FLACH),
+    ("fx-kanalzug-gross", 23, KANALZUG_EQ_FLACH),
+    ("fx-kanalzug-gross", 27, KANALZUG_EQ_FLACH),
+    ("fx-kanalzug-gross", 31, KANALZUG_EQ_FLACH),
+    ("fx-kanalzug-gross", 35, KANALZUG_EQ_FLACH),
+    ("fx-kanalzug-gross", 39, KANALZUG_EQ_FLACH),
+    ("fx-kanalzug-gross", 40, KANALZUG_EQ_FLACH),
+    ("fx-kanalzug-gross", 59, KANALZUG_GROSS_RUECK),
+    ("fx-diatonik-acht", 39, "Key, Scale and Source only change what an Interval does; the probe leaves every Interval at 0.5 = step 0, which is the source itself (a copy). tests/fx_diatonik_acht.rs `grundpruefung` moves them with the voices open"),
+    ("fx-diatonik-acht", 40, "Key, Scale and Source only change what an Interval does; the probe leaves every Interval at 0.5 = step 0, which is the source itself (a copy). tests/fx_diatonik_acht.rs `grundpruefung` moves them with the voices open"),
+    ("fx-diatonik-acht", 41, "Key, Scale and Source only change what an Interval does; the probe leaves every Interval at 0.5 = step 0, which is the source itself (a copy). tests/fx_diatonik_acht.rs `grundpruefung` moves them with the voices open"),
+    ("fx-diatonik-vier", 28, "Glide only shapes the move between two shifts; the probe leaves every Interval at 0.5 = step 0 and Master Tune at 0, so the shift never moves. tests/fx_diatonik_vier.rs `glide_gleitet_den_schritt` steps an Interval while sound runs"),
+    ("fx-diatonik-vier", 33, "Key, Scale and Source only change what an Interval does; the probe leaves every Interval at 0.5 = step 0, which is the source itself (a copy). tests/fx_diatonik_vier.rs `grundpruefung` moves them with the voices open"),
+    ("fx-diatonik-vier", 34, "Key, Scale and Source only change what an Interval does; the probe leaves every Interval at 0.5 = step 0, which is the source itself (a copy). tests/fx_diatonik_vier.rs `grundpruefung` moves them with the voices open"),
+    ("fx-diatonik-vier", 37, "Key, Scale and Source only change what an Interval does; the probe leaves every Interval at 0.5 = step 0, which is the source itself (a copy). tests/fx_diatonik_vier.rs `grundpruefung` moves them with the voices open"),
+    ("fx-phaser-klassik", 3, PHASER_KLASSIK_QUELLE),
+    ("fx-phaser-klassik", 4, PHASER_KLASSIK_FREI),
+    ("fx-phaser-klassik", 6, PHASER_KLASSIK_FREI),
+    ("fx-phaser-klassik", 7, PHASER_KLASSIK_QUELLE),
+    ("fx-phaser-klassik", 8, PHASER_KLASSIK_QUELLE),
+    ("fx-flanger-klassik", 3, FLANGER_KLASSIK_FREI),
+    ("fx-flanger-klassik", 15, FLANGER_KLASSIK_FREI),
+    // wave 32: nine rooms
+    ("fx-hall-typen", 5, HALL_TYPEN_GLEITEN),
+    ("fx-hall-typen", 16, HALL_TYPEN_ECHO_AUS),
+    ("fx-hall-typen", 17, HALL_TYPEN_ECHO_AUS),
+    ("fx-hall-typen", 18, HALL_TYPEN_ECHO_AUS),
+    ("fx-hall-typen", 19, HALL_TYPEN_ECHO_AUS),
+    ("fx-hall-typen", 22, HALL_TYPEN_KOMP_AUS),
+    ("fx-hall-typen", 23, HALL_TYPEN_KOMP_AUS),
+    ("fx-hall-typen", 24, HALL_TYPEN_KOMP_AUS),
+    ("fx-hall-typen", 25, HALL_TYPEN_KOMP_AUS),
+    ("fx-hall-typen", 26, HALL_TYPEN_KOMP_AUS),
 ];
+
+const DYNAMIK_WENDE_UNTER_SCHWELLE: &str = "at the 0.5 fill the two cal selectors net out and Input cal lowers the detector level to -26 dBFS or less on the probe, under the Threshold of -20 dB, so the curve (Function) is not reached; the panel start (cal at 0 dB) reaches it. tests/fx_dynamik_wende.rs `der_nackte_zustand_laesst_die_kurve_ruhen` pins it, `grundpruefung` sweeps Function at the start table";
+const DYNAMIK_WENDE_NEUTRAL: &str = "Threshold, times, limits and the bass cut (a filter in the detector only) act only while Function (knob 1) is away from its middle; the probe leaves it at 0.5 = constant gain (the neutral start of the device, as on the source). tests/fx_dynamik_wende.rs `grundpruefung` sweeps every knob with Function on a reversal (an expansion for the gain limit)";
+const PHASER_KLASSIK_QUELLE: &str = "Manual (knob 3) acts only with Source Manual, Threshold and Release (knobs 7, 8) only with Source Envelope; the 0.5 fill is Source Oscillator (selector 0.5). tests/fx_phaser_klassik.rs `jeder_regler_wirkt` sets the matching source and measures each";
+const PHASER_KLASSIK_FREI: &str = "Rate (knob 4) and Retrig (knob 6) act only with Sync Free (selector 0); at the 0.5 fill Sync sits on a note value and the sweep follows the beat (the panel start is Free). tests/fx_phaser_klassik.rs `jeder_regler_wirkt` sets the start table (Sync Free) and measures each";
+const FLANGER_KLASSIK_FREI: &str = "Rate (knob 3) and Retrig (knob 15) act only with Sync off, the free oscillator; at the 0.5 fill Sync selects the beat-locked oscillator (the panel start is off). tests/fx_flanger_klassik.rs `jeder_regler_wirkt` sets the start table (Sync off) and measures each";
+const HALL_TYPEN_GLEITEN: &str = "Glide acts only while Room Size moves away from the middle size, where the smoothers start; the probe sets it once before the first sample. tests/fx_hall_typen.rs `jeder_regler_wirkt` sweeps it next to a Room Size away from the middle";
+const HALL_TYPEN_ECHO_AUS: &str = "the echo times, level and feedback act only while Delay Position (knob 20) is Pre or Post; the 0.5 fill is Off (off by design, so the default is the plain reverb). tests/fx_hall_typen.rs `jeder_regler_wirkt` sweeps them with Delay Position on Pre";
+const HALL_TYPEN_KOMP_AUS: &str = "the compressor knobs act only while Comp Position (knob 21) is Pre or Post; the 0.5 fill is Off (off by design, so the default is the plain reverb). tests/fx_hall_typen.rs `jeder_regler_wirkt` sweeps them with Comp Position on Pre";
 
 const TAKT_TOR: &str = "a gated knob of the TAKT voice: Slice acts in Grid mode only (default Oneshot); the filter envelope shape needs Env depth away from 0; amp Decay needs Sustain below 1; amp Release is silent because the placeholder hit has ended at the note off; Overdrive needs OD position Pre or Post (default Off); the LFO speed, wave and destination need a Depth away from 0. tests/takt_stimme.rs `gesteuerte_regler_wirken_ueber_ihr_tor` sweeps each with its gate open";
 
@@ -568,3 +641,6 @@ fn wavetable_freie_regler_wirken_ueber_ihr_tor() {
     }).into_iter().flatten().collect();
     assert!(aus.is_empty(), "{aus:?}");
 }
+const KANALZUG_TOR_ZU: &str = "the gate release is heard only after the gate has closed; the probe stays above the gate threshold at its start value, so the gate never closes. fx_kanalzug.rs `das_gate_schliesst_30_db_unter_der_schwelle` closes it";
+const KANALZUG_EQ_FLACH: &str = "the EQ section starts flat (all band gains at 0 dB at the graph start), so the band and section switches and a shelf frequency change nothing on the probe. fx_kanalzug.rs `die_eq_hebt_um_24_db_bei_1_khz` raises a band first";
+const KANALZUG_GROSS_RUECK: &str = "the feedback destination is heard only with a feedback away from 0 and the delays level up; the probe starts with both feedbacks at 0. fx_kanalzug_gross.rs `das_rueckfuehrungsziel_bestimmt_ob_das_echo_das_tor_passiert` sweeps it with a feedback";

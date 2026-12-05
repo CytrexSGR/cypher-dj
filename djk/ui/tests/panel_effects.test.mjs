@@ -14,7 +14,12 @@ const NAMEN = ['fx-bandecho', 'fx-chorus', 'fx-crunch', 'fx-delay-sync', 'fx-dio
   'fx-filter-fahrt', 'fx-filter-regler', 'fx-filter-wobble', 'fx-filterbox', 'fx-flanger', 'fx-flanger-sync', 'fx-folger-filter', 'fx-harmonizer', 'fx-micropitch',
   'fx-formant-sprech', 'fx-kamm-metall', 'fx-labor', 'fx-lofi-sp1200', 'fx-ms20-schrei', 'fx-phaser', 'fx-phaser-sync', 'fx-eq4', 'fx-eq-pult', 'fx-polaritaet', 'fx-remix',
   'fx-resonator', 'fx-roehre', 'fx-sem-fahrt', 'fx-sh-filter', 'fx-shimmer', 'fx-space', 'fx-takt-pump', 'fx-tremolo', 'fx-vocoder-robot', 'fx-wahl-filter',
-  'space-kammer', 'space-platte', 'space-raum'];
+  'space-kammer', 'space-platte', 'space-raum',
+  // the thirty devices of 2026-12-05
+  'fx-eq-para', 'fx-eq-kerb', 'fx-zeitausgleich', 'fx-dynamik-wende', 'fx-zerrstufe', 'fx-phaser-klassik', 'fx-flanger-klassik', 'fx-chor-drei',
+  'fx-tremolo-fm', 'fx-rotor', 'fx-kanalzug', 'fx-kanalzug-gross', 'fx-taps', 'fx-filterstimmen', 'fx-pitch-roh', 'fx-pitch-roh-dual',
+  'fx-pitch-glatt', 'fx-pitch-glatt-dual', 'fx-feinpitch', 'fx-rueck-pitch', 'fx-diatonik-acht', 'fx-diatonik-vier', 'fx-werkbank', 'fx-hall-weit',
+  'fx-hall-stereoraum', 'fx-hall-typen', 'fx-drei-mikro', 'fx-hall-zerr', 'fx-hall-schimmer', 'fx-feder-physik'];
 
 const lies = (name) => JSON.parse(fs.readFileSync(new URL(`${name}.json`, PANEELE), 'utf8'));
 const graph = (name) => JSON.parse(fs.readFileSync(werksgraphPfad(name), 'utf8'));

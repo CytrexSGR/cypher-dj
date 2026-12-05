@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Rotor / chorale",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-rotor",
+ "werte": {
+  "knob1": 0.9,
+  "knob2": 0.0,
+  "knob3": 0.3673,
+  "knob4": 0.3925,
+  "knob5": 0.5,
+  "knob6": 0.1385,
+  "knob7": 0.1,
+  "knob8": 0.5,
+  "knob9": 0.0,
+  "knob10": 0.0,
+  "knob11": 0.0,
+  "knob12": 0.0
+ },
+ "beschreibung": {
+  "art": "modulation",
+  "unterart": "vibrato",
+  "charakter": [
+   "warm",
+   "smooth",
+   "wide"
+  ],
+  "genre": [
+   "deep_house",
+   "ambient",
+   "downtempo"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "Slow rotation, rotor 0.7 Hz and horn 0.8 Hz, balanced, a light speed drift; the slow position of an organ cabinet."
+ },
+ "tags": [
+  "fx-rotor"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-04T00:00:00.000Z",
+ "geaendert": "2026-12-04T00:00:00.000Z"
+}

@@ -1,0 +1,51 @@
+{
+ "schema": 1,
+ "name": "Drive Stage / Singing Lead Fuzz",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-zerrstufe",
+ "werte": {
+  "knob1": 1.0,
+  "knob2": 0.8,
+  "knob3": 0.2,
+  "knob4": 0.4,
+  "knob5": 0.0,
+  "knob6": 0.25,
+  "knob7": 0.0,
+  "knob8": 1.0,
+  "knob9": 0.0,
+  "knob10": 0.3333,
+  "knob11": 0.5,
+  "knob12": 0.7,
+  "knob13": 0.6896,
+  "knob14": 0.3667,
+  "knob15": 0.5,
+  "knob16": 0.4667
+ },
+ "beschreibung": {
+  "art": "saturation",
+  "unterart": "distortion",
+  "charakter": [
+   "aggressive",
+   "smooth",
+   "thick"
+  ],
+  "genre": [
+   "trance",
+   "electro",
+   "progressive"
+  ],
+  "einsatz": [
+   "drop",
+   "breakdown"
+  ],
+  "energie": 5,
+  "text": "A lead that sings and sustains: compressed before a hard Drive, Sag letting each note sag, an octave above and a mid peak at 2.2 kHz."
+ },
+ "tags": [
+  "fx-zerrstufe"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

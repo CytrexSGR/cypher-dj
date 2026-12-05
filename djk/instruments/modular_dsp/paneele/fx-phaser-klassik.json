@@ -1,0 +1,287 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-phaser-klassik"
+ },
+ "title": "Classic Phaser",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "srcsec",
+    "oscsec",
+    "envsec"
+   ],
+   [
+    "tonesec",
+    "levelsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "srcsec",
+   "title": "SOURCE",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "src",
+     "type": "selector",
+     "label": "Source",
+     "bind": {
+      "param": "k2"
+     },
+     "options": [
+      "Manual",
+      "Oscillator",
+      "Envelope"
+     ],
+     "default": 1,
+     "span": 2
+    },
+    {
+     "id": "manual",
+     "type": "knob",
+     "label": "Manual",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.5,
+     "wirkt": {
+      "ist": [
+       "src",
+       [
+        0
+       ]
+      ]
+     },
+     "wirkt_text": "Source is not Manual: pick Manual",
+     "span": 2
+    }
+   ]
+  },
+  {
+   "id": "oscsec",
+   "title": "OSCILLATOR",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "sync",
+     "type": "selector",
+     "label": "Sync",
+     "bind": {
+      "param": "k5"
+     },
+     "options": [
+      "Free",
+      "1/16",
+      "1/8",
+      "1/4",
+      "1/2",
+      "1 bar",
+      "2 bars",
+      "4 bars"
+     ],
+     "default": 0,
+     "span": 2,
+     "wirkt": {
+      "ist": [
+       "src",
+       [
+        1
+       ]
+      ]
+     },
+     "wirkt_text": "Source is not Oscillator: pick Oscillator"
+    },
+    {
+     "id": "rate",
+     "type": "knob",
+     "label": "Rate",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "hz",
+     "default": 0.5,
+     "wirkt": {
+      "alle": [
+       {
+        "ist": [
+         "src",
+         [
+          1
+         ]
+        ]
+       },
+       {
+        "ist": [
+         "sync",
+         [
+          0
+         ]
+        ]
+       }
+      ]
+     },
+     "wirkt_text": "Needs Source Oscillator and Sync Free"
+    },
+    {
+     "id": "retrig",
+     "type": "switch",
+     "label": "Retrig",
+     "bind": {
+      "param": "k6"
+     },
+     "default": 0,
+     "wirkt": {
+      "alle": [
+       {
+        "ist": [
+         "src",
+         [
+          1
+         ]
+        ]
+       },
+       {
+        "ist": [
+         "sync",
+         [
+          0
+         ]
+        ]
+       }
+      ]
+     },
+     "wirkt_text": "Needs Source Oscillator and Sync Free"
+    }
+   ]
+  },
+  {
+   "id": "envsec",
+   "title": "ENVELOPE",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "thr",
+     "type": "knob",
+     "label": "Threshold",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "db",
+     "default": 0.5,
+     "wirkt": {
+      "ist": [
+       "src",
+       [
+        2
+       ]
+      ]
+     },
+     "wirkt_text": "Source is not Envelope: pick Envelope"
+    },
+    {
+     "id": "rel",
+     "type": "knob",
+     "label": "Release",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "ms",
+     "default": 0.5,
+     "wirkt": {
+      "ist": [
+       "src",
+       [
+        2
+       ]
+      ]
+     },
+     "wirkt_text": "Source is not Envelope: pick Envelope"
+    }
+   ]
+  },
+  {
+   "id": "tonesec",
+   "title": "PHASER",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "depth",
+     "type": "knob",
+     "label": "Depth",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "feedback",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "age",
+     "type": "knob",
+     "label": "Age",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "mode",
+     "type": "selector",
+     "label": "Mode",
+     "bind": {
+      "param": "k11"
+     },
+     "options": [
+      "Shallow",
+      "Deep",
+      "Wide"
+     ],
+     "default": 1,
+     "span": 3
+    }
+   ]
+  },
+  {
+   "id": "levelsec",
+   "title": "LEVEL",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "inp",
+     "type": "knob",
+     "label": "Input",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "outp",
+     "type": "knob",
+     "label": "Output",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

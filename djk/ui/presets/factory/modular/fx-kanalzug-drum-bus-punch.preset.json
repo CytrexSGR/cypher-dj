@@ -1,0 +1,72 @@
+{
+ "schema": 1,
+ "name": "Channel Strip / Drum Bus Punch",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-kanalzug",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.0,
+  "knob3": 0.0,
+  "knob4": 0.5,
+  "knob5": 0.5,
+  "knob6": 1.0,
+  "knob7": 0.625,
+  "knob8": 0.4628,
+  "knob9": 0.8413,
+  "knob10": 0.4362,
+  "knob11": 0.5625,
+  "knob12": 1.0,
+  "knob13": 0.0,
+  "knob14": 0.5,
+  "knob15": 1.0,
+  "knob16": 1.0,
+  "knob17": 0.3413,
+  "knob18": 0.5625,
+  "knob19": 0.5,
+  "knob20": 1.0,
+  "knob21": 0.5,
+  "knob22": 0.4375,
+  "knob23": 0.5315,
+  "knob24": 1.0,
+  "knob25": 0.75,
+  "knob26": 0.5417,
+  "knob27": 0.339,
+  "knob28": 0.0,
+  "knob29": 0.5,
+  "knob30": 0.5,
+  "knob31": 0.5,
+  "knob32": 1.0,
+  "knob33": 0.6315,
+  "knob34": 0.5417,
+  "knob35": 0.5,
+  "knob36": 0.5,
+  "knob37": 0.6
+ },
+ "beschreibung": {
+  "art": "compressor",
+  "unterart": "channel",
+  "charakter": [
+   "punchy",
+   "thick",
+   "tight"
+  ],
+  "genre": [
+   "techno",
+   "tech_house",
+   "breaks"
+  ],
+  "einsatz": [
+   "drop",
+   "mixdown"
+  ],
+  "energie": 4,
+  "text": "Compressor 4:1, slow 30 ms attack lets the hits through, Saturate on, +3 dB at 60 Hz, 3 dB out of the boxy 400 Hz; a punchy drum bus."
+ },
+ "tags": [
+  "fx-kanalzug"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

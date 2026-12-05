@@ -215,7 +215,7 @@ undo step. The button is disabled until a project is open. The dialog was tested
 
 ## Presets
 
-A browser for presets of our own devices (EQ, Hall, compressor, saturator, RB-338, Cypher Modular): 371 factory presets,
+A browser for presets of our own devices (EQ, Hall, compressor, saturator, RB-338, Cypher Modular): 461 factory presets,
 your own, and collections of samples, presets and devices. The Hall presets cannot be applied yet: applying one is refused, because the Hall of a return is another device. Presets are described with words from one closed vocabulary,
 and the agent can search them by those words. Drag a preset onto a track, a stage or a strip row, or save the current
 state of a target as a new preset.

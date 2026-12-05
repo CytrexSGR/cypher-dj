@@ -1,0 +1,604 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-pitch-glatt-dual"
+ },
+ "title": "Smooth Shifter Dual",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "ina",
+    "shifta",
+    "delaysa"
+   ],
+   [
+    "fba",
+    "outa"
+   ],
+   [
+    "inb",
+    "shiftb",
+    "delaysb"
+   ],
+   [
+    "fbb",
+    "outb"
+   ],
+   [
+    "route"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "ina",
+   "title": "A IN",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "inputa",
+     "type": "knob",
+     "label": "Input",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "repeata",
+     "type": "selector",
+     "label": "Repeat",
+     "bind": {
+      "param": "k15"
+     },
+     "options": [
+      "Off",
+      "On"
+     ],
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "shifta",
+   "title": "A SHIFT",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "modea",
+     "type": "selector",
+     "label": "Mode",
+     "bind": {
+      "param": "k2"
+     },
+     "options": [
+      "Pitch",
+      "Micro",
+      "Extend",
+      "Delay",
+      "Random",
+      "Flange",
+      "Reverse"
+     ],
+     "default": 0,
+     "span": 3
+    },
+    {
+     "id": "pitcha",
+     "type": "knob",
+     "label": "Pitch",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "raw",
+     "default": 0.6666666666666666,
+     "unit": "st"
+    },
+    {
+     "id": "algorithma",
+     "type": "selector",
+     "label": "Algorithm",
+     "bind": {
+      "param": "k3"
+     },
+     "options": [
+      "Simple",
+      "Smooth"
+     ],
+     "default": 1
+    }
+   ]
+  },
+  {
+   "id": "delaysa",
+   "title": "A DELAY",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "delaya",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "ms",
+     "default": 0.05
+    },
+    {
+     "id": "tapdelaya",
+     "type": "knob",
+     "label": "Tap Delay",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "ms",
+     "default": 0.25
+    },
+    {
+     "id": "outdelaya",
+     "type": "knob",
+     "label": "Out Delay",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "ms",
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "fba",
+   "title": "A FEEDBACK",
+   "cols": 4,
+   "controls": [
+    {
+     "id": "feedbacka",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0
+    },
+    {
+     "id": "tapfeedbacka",
+     "type": "knob",
+     "label": "Tap Feedback",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0
+    },
+    {
+     "id": "fblowa",
+     "type": "knob",
+     "label": "FB Low",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB"
+    },
+    {
+     "id": "fbhigha",
+     "type": "knob",
+     "label": "FB High",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB"
+    }
+   ]
+  },
+  {
+   "id": "outa",
+   "title": "A OUT",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "taplevela",
+     "type": "knob",
+     "label": "Tap Level",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "db",
+     "default": 0
+    },
+    {
+     "id": "levela",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "db",
+     "default": 1
+    },
+    {
+     "id": "mixa",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "percent",
+     "default": 1
+    }
+   ]
+  },
+  {
+   "id": "inb",
+   "title": "B IN",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "inputb",
+     "type": "knob",
+     "label": "Input",
+     "bind": {
+      "param": "k29"
+     },
+     "format": "db",
+     "default": 0.5,
+     "wirkt": {
+      "ist": [
+       "link",
+       [
+        1
+       ]
+      ]
+     },
+     "wirkt_text": "Link follows unit A: set Link to Off"
+    },
+    {
+     "id": "repeatb",
+     "type": "selector",
+     "label": "Repeat",
+     "bind": {
+      "param": "k30"
+     },
+     "options": [
+      "Off",
+      "On"
+     ],
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "shiftb",
+   "title": "B SHIFT",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "modeb",
+     "type": "selector",
+     "label": "Mode",
+     "bind": {
+      "param": "k17"
+     },
+     "options": [
+      "Pitch",
+      "Micro",
+      "Extend",
+      "Delay",
+      "Random",
+      "Flange",
+      "Reverse"
+     ],
+     "default": 0,
+     "span": 3,
+     "wirkt": {
+      "ist": [
+       "link",
+       [
+        1
+       ]
+      ]
+     },
+     "wirkt_text": "Link follows unit A: set Link to Off"
+    },
+    {
+     "id": "pitchb",
+     "type": "knob",
+     "label": "Pitch",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "raw",
+     "default": 0.6666666666666666,
+     "unit": "st"
+    },
+    {
+     "id": "algorithmb",
+     "type": "selector",
+     "label": "Algorithm",
+     "bind": {
+      "param": "k18"
+     },
+     "options": [
+      "Simple",
+      "Smooth"
+     ],
+     "default": 1,
+     "wirkt": {
+      "ist": [
+       "link",
+       [
+        1
+       ]
+      ]
+     },
+     "wirkt_text": "Link follows unit A: set Link to Off"
+    }
+   ]
+  },
+  {
+   "id": "delaysb",
+   "title": "B DELAY",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "delayb",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k19"
+     },
+     "format": "ms",
+     "default": 0.05,
+     "wirkt": {
+      "ist": [
+       "link",
+       [
+        1
+       ]
+      ]
+     },
+     "wirkt_text": "Link follows unit A: set Link to Off"
+    },
+    {
+     "id": "tapdelayb",
+     "type": "knob",
+     "label": "Tap Delay",
+     "bind": {
+      "param": "k20"
+     },
+     "format": "ms",
+     "default": 0.25,
+     "wirkt": {
+      "ist": [
+       "link",
+       [
+        1
+       ]
+      ]
+     },
+     "wirkt_text": "Link follows unit A: set Link to Off"
+    },
+    {
+     "id": "outdelayb",
+     "type": "knob",
+     "label": "Out Delay",
+     "bind": {
+      "param": "k21"
+     },
+     "format": "ms",
+     "default": 0,
+     "wirkt": {
+      "ist": [
+       "link",
+       [
+        1
+       ]
+      ]
+     },
+     "wirkt_text": "Link follows unit A: set Link to Off"
+    }
+   ]
+  },
+  {
+   "id": "fbb",
+   "title": "B FEEDBACK",
+   "cols": 4,
+   "controls": [
+    {
+     "id": "feedbackb",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k22"
+     },
+     "format": "percent",
+     "default": 0,
+     "wirkt": {
+      "ist": [
+       "link",
+       [
+        1
+       ]
+      ]
+     },
+     "wirkt_text": "Link follows unit A: set Link to Off"
+    },
+    {
+     "id": "tapfeedbackb",
+     "type": "knob",
+     "label": "Tap Feedback",
+     "bind": {
+      "param": "k23"
+     },
+     "format": "percent",
+     "default": 0,
+     "wirkt": {
+      "ist": [
+       "link",
+       [
+        1
+       ]
+      ]
+     },
+     "wirkt_text": "Link follows unit A: set Link to Off"
+    },
+    {
+     "id": "fblowb",
+     "type": "knob",
+     "label": "FB Low",
+     "bind": {
+      "param": "k24"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB",
+     "wirkt": {
+      "ist": [
+       "link",
+       [
+        1
+       ]
+      ]
+     },
+     "wirkt_text": "Link follows unit A: set Link to Off"
+    },
+    {
+     "id": "fbhighb",
+     "type": "knob",
+     "label": "FB High",
+     "bind": {
+      "param": "k25"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB",
+     "wirkt": {
+      "ist": [
+       "link",
+       [
+        1
+       ]
+      ]
+     },
+     "wirkt_text": "Link follows unit A: set Link to Off"
+    }
+   ]
+  },
+  {
+   "id": "outb",
+   "title": "B OUT",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "taplevelb",
+     "type": "knob",
+     "label": "Tap Level",
+     "bind": {
+      "param": "k26"
+     },
+     "format": "db",
+     "default": 0,
+     "wirkt": {
+      "ist": [
+       "link",
+       [
+        1
+       ]
+      ]
+     },
+     "wirkt_text": "Link follows unit A: set Link to Off"
+    },
+    {
+     "id": "levelb",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k28"
+     },
+     "format": "db",
+     "default": 1,
+     "wirkt": {
+      "ist": [
+       "link",
+       [
+        1
+       ]
+      ]
+     },
+     "wirkt_text": "Link follows unit A: set Link to Off"
+    },
+    {
+     "id": "mixb",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k27"
+     },
+     "format": "percent",
+     "default": 1,
+     "wirkt": {
+      "ist": [
+       "link",
+       [
+        1
+       ]
+      ]
+     },
+     "wirkt_text": "Link follows unit A: set Link to Off"
+    }
+   ]
+  },
+  {
+   "id": "route",
+   "title": "ROUTE",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "cross",
+     "type": "selector",
+     "label": "Cross",
+     "bind": {
+      "param": "k31"
+     },
+     "options": [
+      "Mono",
+      "Stereo",
+      "Both"
+     ],
+     "default": 0
+    },
+    {
+     "id": "link",
+     "type": "selector",
+     "label": "Link",
+     "bind": {
+      "param": "k32"
+     },
+     "options": [
+      "Reverse",
+      "Off",
+      "Link"
+     ],
+     "default": 1
+    },
+    {
+     "id": "width",
+     "type": "knob",
+     "label": "Width",
+     "bind": {
+      "param": "k33"
+     },
+     "format": "percent",
+     "default": 1
+    }
+   ]
+  }
+ ]
+}

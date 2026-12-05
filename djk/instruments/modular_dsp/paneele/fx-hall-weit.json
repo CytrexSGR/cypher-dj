@@ -1,0 +1,181 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-hall-weit"
+ },
+ "title": "Vast",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "raum",
+    "ton",
+    "fahne",
+    "halt",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "raum",
+   "title": "ROOM",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "decay",
+     "type": "knob",
+     "label": "Decay",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true,
+     "span": 3
+    },
+    {
+     "id": "size",
+     "type": "knob",
+     "label": "Size",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    },
+    {
+     "id": "pre",
+     "type": "knob",
+     "label": "Predelay",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "ms",
+     "default": 0.5,
+     "span": 2
+    }
+   ]
+  },
+  {
+   "id": "ton",
+   "title": "TONE",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "low",
+     "type": "knob",
+     "label": "Low",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "high",
+     "type": "knob",
+     "label": "High",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "res",
+     "type": "knob",
+     "label": "Resonance",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "fahne",
+   "title": "TAIL",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "depth",
+     "type": "knob",
+     "label": "Mod depth",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "rate",
+     "type": "knob",
+     "label": "Mod rate",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "fb",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "halt",
+   "title": "HOLD",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "freeze",
+     "type": "switch",
+     "label": "Freeze",
+     "bind": {
+      "param": "k11"
+     },
+     "default": 0
+    },
+    {
+     "id": "kill",
+     "type": "switch",
+     "label": "Kill",
+     "bind": {
+      "param": "k12"
+     },
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

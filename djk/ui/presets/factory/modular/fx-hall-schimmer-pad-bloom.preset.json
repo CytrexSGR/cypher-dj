@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Shimmer Hall / pad bloom",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-hall-schimmer",
+ "werte": {
+  "knob1": 0.5714,
+  "knob2": 0.7614,
+  "knob3": 0.6462,
+  "knob4": 0.8,
+  "knob5": 0.7,
+  "knob6": 0.4335,
+  "knob7": 0.35,
+  "knob8": 0.5,
+  "knob9": 0.6,
+  "knob10": 0.55,
+  "knob11": 0,
+  "knob12": 0
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "shimmer",
+  "charakter": [
+   "wet",
+   "airy",
+   "evolving"
+  ],
+  "genre": [
+   "ambient",
+   "progressive",
+   "trance"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 3,
+  "text": "Long hall whose tail climbs in octaves and fifths: decay 10 s, size 1.5, feedback 55 %, mix 40 %, made for a held chord or a pad."
+ },
+ "tags": [
+  "fx-hall-schimmer"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

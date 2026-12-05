@@ -1,0 +1,53 @@
+{
+ "schema": 1,
+ "name": "Three Mic Room / drum room swell",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-drei-mikro",
+ "werte": {
+  "knob1": 0.25,
+  "knob2": 0.2,
+  "knob3": 0.375,
+  "knob4": 0.8,
+  "knob5": 0.7,
+  "knob6": 0.4154,
+  "knob7": 0.15,
+  "knob8": 1.0,
+  "knob9": 0.35,
+  "knob10": 0.6695,
+  "knob11": 0.3413,
+  "knob12": 0.5833,
+  "knob13": 0.3654,
+  "knob14": 0.8,
+  "knob15": 0.6667,
+  "knob16": 0.625,
+  "knob17": 0.625,
+  "knob18": 0.8
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "room",
+  "charakter": [
+   "punchy",
+   "wet",
+   "tight"
+  ],
+  "genre": [
+   "techno",
+   "tech_house",
+   "breaks"
+  ],
+  "einsatz": [
+   "drop",
+   "build"
+  ],
+  "energie": 4,
+  "text": "Hard hits open two wide room mics for 120 ms and shut them again: a crushed close mic with a short room that breathes with the kit; mix 80 %."
+ },
+ "tags": [
+  "fx-drei-mikro"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

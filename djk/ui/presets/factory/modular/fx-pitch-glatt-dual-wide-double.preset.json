@@ -1,0 +1,68 @@
+{
+ "schema": 1,
+ "name": "Smooth Shifter Dual / wide-double",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-pitch-glatt-dual",
+ "werte": {
+  "knob1": 0.6917,
+  "knob10": 0.5,
+  "knob11": 0.0,
+  "knob12": 0.5,
+  "knob13": 0.75,
+  "knob14": 0.5,
+  "knob15": 0.0,
+  "knob16": 0.6417,
+  "knob17": 0.16666666666666666,
+  "knob18": 1.0,
+  "knob19": 0.0,
+  "knob2": 0.16666666666666666,
+  "knob20": 0.0,
+  "knob21": 0.16,
+  "knob22": 0.0,
+  "knob23": 0.0,
+  "knob24": 0.5,
+  "knob25": 0.5,
+  "knob26": 0.0,
+  "knob27": 0.5,
+  "knob28": 0.75,
+  "knob29": 0.5,
+  "knob3": 1.0,
+  "knob30": 0.0,
+  "knob31": 0.0,
+  "knob32": 0.5,
+  "knob33": 1.0,
+  "knob4": 0.0,
+  "knob5": 0.0,
+  "knob6": 0.12,
+  "knob7": 0.0,
+  "knob8": 0.0,
+  "knob9": 0.5
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "simple",
+  "charakter": [
+   "wide",
+   "thin",
+   "subtle"
+  ],
+  "genre": [
+   "house",
+   "electro",
+   "breaks"
+  ],
+  "einsatz": [
+   "mixdown",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "Micro mode, A 9 cent up and B 9 cent down, out delays 12 and 20 ms, mix 50 %, full width; a wide double that thins out in mono."
+ },
+ "tags": [
+  "fx-pitch-glatt-dual"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

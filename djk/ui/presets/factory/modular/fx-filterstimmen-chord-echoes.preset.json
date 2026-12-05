@@ -1,0 +1,61 @@
+{
+ "schema": 1,
+ "name": "Filter Voices / Chord Echoes",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-filterstimmen",
+ "werte": {
+  "knob1": 0.4,
+  "knob2": 0.5,
+  "knob3": 0.5,
+  "knob4": 0.5,
+  "knob5": 1.0,
+  "knob6": 0.4632,
+  "knob7": 0.3158,
+  "knob8": 0.5,
+  "knob9": 0.5,
+  "knob10": 0.1562,
+  "knob11": 0.3125,
+  "knob12": 0.4688,
+  "knob13": 0.625,
+  "knob14": 0.3471,
+  "knob15": 0.3722,
+  "knob16": 0.4057,
+  "knob17": 0.4308,
+  "knob18": 0.8378,
+  "knob19": 0.8378,
+  "knob20": 0.8378,
+  "knob21": 0.8378,
+  "knob22": 0.7778,
+  "knob23": 0.7778,
+  "knob24": 0.7778,
+  "knob25": 0.7778,
+  "knob26": 0.0
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "multitap",
+  "charakter": [
+   "wide",
+   "wet",
+   "evolving"
+  ],
+  "genre": [
+   "deep_house",
+   "downtempo",
+   "ambient"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "Four narrow band passes on A, C, E and G, dotted eighths at 120 BPM, repeats fed back through the chord: a drum loop starts to ring as a minor seventh."
+ },
+ "tags": [
+  "fx-filterstimmen"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

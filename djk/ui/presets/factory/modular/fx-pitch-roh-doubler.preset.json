@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "name": "Raw Shifter / doubler",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-pitch-roh",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.5,
+  "knob3": 0.4,
+  "knob4": 0.125,
+  "knob5": 0.0,
+  "knob6": 0.5,
+  "knob7": 1.0
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "simple",
+  "charakter": [
+   "wide",
+   "thin",
+   "metallic"
+  ],
+  "genre": [
+   "house",
+   "electro",
+   "breaks"
+  ],
+  "einsatz": [
+   "mixdown",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "No interval, a slow 20 cent sweep up and down, 15 ms delay, no feedback, mix 50 %; a seasick double that fattens a snare or a vocal."
+ },
+ "tags": [
+  "fx-pitch-roh"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

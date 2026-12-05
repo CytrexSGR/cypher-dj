@@ -1,0 +1,53 @@
+{
+ "schema": 1,
+ "name": "Three Mic Room / long dark hall",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-drei-mikro",
+ "werte": {
+  "knob1": 0.75,
+  "knob2": 0.5667,
+  "knob3": 0.875,
+  "knob4": 0.4333,
+  "knob5": 0.3333,
+  "knob6": 0.7895,
+  "knob7": 0.75,
+  "knob8": 0.0,
+  "knob9": 0.6,
+  "knob10": 0.3413,
+  "knob11": 0.6505,
+  "knob12": 0.25,
+  "knob13": 0.9037,
+  "knob14": 0.4,
+  "knob15": 0.2667,
+  "knob16": 0.375,
+  "knob17": 0.6667,
+  "knob18": 0.5
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "room",
+  "charakter": [
+   "deep",
+   "wide",
+   "soft"
+  ],
+  "genre": [
+   "ambient",
+   "progressive",
+   "downtempo"
+  ],
+  "einsatz": [
+   "breakdown",
+   "outro"
+  ],
+  "energie": 2,
+  "text": "Far room mics behind a slow gate: the hall opens when the sound is clear of the floor, rings 5.5 s with the highs taken down, mix 50 %."
+ },
+ "tags": [
+  "fx-drei-mikro"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

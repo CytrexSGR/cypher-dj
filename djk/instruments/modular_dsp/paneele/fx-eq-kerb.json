@@ -1,0 +1,207 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-eq-kerb"
+ },
+ "title": "Notch Set",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "lowcut",
+    "b1",
+    "b2",
+    "highcut"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "lowcut",
+   "title": "LOW CUT",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "lowcut",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "hz",
+     "default": 0.115497
+    }
+   ]
+  },
+  {
+   "id": "b1",
+   "title": "BAND 1",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "b1_f",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "hz",
+     "default": 0.486213
+    },
+    {
+     "id": "b1_fine",
+     "type": "knob",
+     "label": "Fine",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "ct"
+    },
+    {
+     "id": "b1_depth",
+     "type": "knob",
+     "label": "Depth",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.08
+    },
+    {
+     "id": "b1_width",
+     "type": "selector",
+     "label": "Width",
+     "bind": {
+      "param": "k6"
+     },
+     "options": [
+      "5.6 %",
+      "10 %",
+      "50 %"
+     ],
+     "default": 1,
+     "span": 2
+    },
+    {
+     "id": "b1_in",
+     "type": "switch",
+     "label": "In",
+     "bind": {
+      "param": "k8"
+     },
+     "default": 1
+    },
+    {
+     "id": "b1_type",
+     "type": "selector",
+     "label": "Type",
+     "bind": {
+      "param": "k7"
+     },
+     "options": [
+      "Notch",
+      "Peak"
+     ],
+     "default": 0,
+     "span": 3
+    }
+   ]
+  },
+  {
+   "id": "b2",
+   "title": "BAND 2",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "b2_f",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "hz",
+     "default": 0.759585
+    },
+    {
+     "id": "b2_fine",
+     "type": "knob",
+     "label": "Fine",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "ct"
+    },
+    {
+     "id": "b2_depth",
+     "type": "knob",
+     "label": "Depth",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "percent",
+     "default": 0.08
+    },
+    {
+     "id": "b2_width",
+     "type": "selector",
+     "label": "Width",
+     "bind": {
+      "param": "k12"
+     },
+     "options": [
+      "5.6 %",
+      "10 %",
+      "50 %"
+     ],
+     "default": 1,
+     "span": 2
+    },
+    {
+     "id": "b2_in",
+     "type": "switch",
+     "label": "In",
+     "bind": {
+      "param": "k14"
+     },
+     "default": 1
+    },
+    {
+     "id": "b2_type",
+     "type": "selector",
+     "label": "Type",
+     "bind": {
+      "param": "k13"
+     },
+     "options": [
+      "Notch",
+      "Peak"
+     ],
+     "default": 0,
+     "span": 3
+    }
+   ]
+  },
+  {
+   "id": "highcut",
+   "title": "HIGH CUT",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "highcut",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "hz",
+     "default": 1
+    }
+   ]
+  }
+ ]
+}

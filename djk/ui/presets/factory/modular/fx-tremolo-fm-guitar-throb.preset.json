@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Tremolo FM / guitar throb",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-tremolo-fm",
+ "werte": {
+  "knob1": 0.85,
+  "knob2": 0.8,
+  "knob3": 0.699,
+  "knob4": 0.125,
+  "knob5": 0.2632,
+  "knob6": 0.1667,
+  "knob7": 0.25,
+  "knob8": 0.4,
+  "knob9": 0.1667,
+  "knob10": 0.375,
+  "knob11": 0.0,
+  "knob12": 0.0
+ },
+ "beschreibung": {
+  "art": "modulation",
+  "unterart": "tremolo",
+  "charakter": [
+   "warm",
+   "wide",
+   "punchy"
+  ],
+  "genre": [
+   "garage",
+   "disco",
+   "downtempo"
+  ],
+  "einsatz": [
+   "mixdown",
+   "build"
+  ],
+  "energie": 3,
+  "text": "Triangle tremolo near 5 Hz, 80 % deep; a random second source pushes its rate and depth around every four cycles, with a short detuned tail."
+ },
+ "tags": [
+  "fx-tremolo-fm"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-04T00:00:00.000Z",
+ "geaendert": "2026-12-04T00:00:00.000Z"
+}

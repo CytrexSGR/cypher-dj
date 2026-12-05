@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Rotor / envelope swirl",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-rotor",
+ "werte": {
+  "knob1": 0.8,
+  "knob2": 1.0,
+  "knob3": 0.5111,
+  "knob4": 0.7185,
+  "knob5": 0.65,
+  "knob6": 0.3264,
+  "knob7": 0.7,
+  "knob8": 0.5975,
+  "knob9": 0.875,
+  "knob10": 0.0,
+  "knob11": 0.0,
+  "knob12": 0.0
+ },
+ "beschreibung": {
+  "art": "modulation",
+  "unterart": "tremolo",
+  "charakter": [
+   "airy",
+   "evolving",
+   "dark"
+  ],
+  "genre": [
+   "progressive",
+   "downtempo",
+   "idm"
+  ],
+  "einsatz": [
+   "transition",
+   "build"
+  ],
+  "energie": 3,
+  "text": "Giant cabinet, horn favoured, both speeds follow the playing level: loud notes spin up, quiet passages slow down."
+ },
+ "tags": [
+  "fx-rotor"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-04T00:00:00.000Z",
+ "geaendert": "2026-12-04T00:00:00.000Z"
+}

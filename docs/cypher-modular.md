@@ -215,6 +215,25 @@ automatic panel. The plate opens enlarged on a device page, with a live spectrum
 - **Six more effects**, two presets each: Cypher FDN (`fx-fdn`, the `fdn` reverb), Cypher MultiTap (`fx-multitap`, up to 64 taps),
   Cypher Federtank (`fx-federtank`, a spring tank), Cypher Width (`fx-breite`, the `pan` block), Cypher Kennlinie (`fx-kennlinie`, a
   dynamics curve from compression to expansion) and Cypher Reverse (`fx-rueckwaerts`). Built and measured for cost, not yet judged by a listener.
+- **Thirty more effects** (2026-12-05), three presets each, built from the blocks above with full control sets (6 to 61 knobs):
+  - equalisers and utilities: Four Band EQ (`fx-eq-para`), Notch Set (`fx-eq-kerb`), Time Align (`fx-zeitausgleich`), Dynamics
+    Reverser (`fx-dynamik-wende`, compression through to expansion and reversed dynamics), Drive Stage (`fx-zerrstufe`);
+  - modulation: Classic Phaser (`fx-phaser-klassik`), Classic Flanger (`fx-flanger-klassik`), Triple Chorus (`fx-chor-drei`),
+    Tremolo FM (`fx-tremolo-fm`), Rotor (`fx-rotor`, two rotating systems);
+  - channel strips and delays: Channel Strip (`fx-kanalzug`), Channel Strip XL (`fx-kanalzug-gross`), Taps (`fx-taps`),
+    Filter Voices (`fx-filterstimmen`);
+  - pitch: Raw Shifter and Raw Shifter Dual (`fx-pitch-roh`, `fx-pitch-roh-dual`, no splice search, with its glitch), Smooth
+    Shifter and Smooth Shifter Dual (`fx-pitch-glatt`, `fx-pitch-glatt-dual`), Fine Pitch (`fx-feinpitch`), Reverse Shards
+    (`fx-rueck-pitch`), Diatonic Eight and Diatonic Four (`fx-diatonik-acht`, `fx-diatonik-vier`: the intervals follow a key and
+    scale set by hand, there is no pitch detection), Patch Bench (`fx-werkbank`);
+  - reverbs: Vast (`fx-hall-weit`), Stereo Room (`fx-hall-stereoraum`), Nine Rooms (`fx-hall-typen`), Three Mic Room
+    (`fx-drei-mikro`), Torn Hall (`fx-hall-zerr`), Shimmer Hall (`fx-hall-schimmer`), Spring Lab (`fx-feder-physik`).
+  Their start values live in the panel: loaded on the page a device starts as designed; loaded by a tool or as an insert stage of a
+  project every knob starts in the middle until a factory preset is applied (an effect graph carries no start values of its own).
+  Each has its document under `docs/presets/devices/` with what it does not do. Ranges are chosen, not measured against any
+  hardware. Built and measured for function and cost, not yet judged by a listener. The cost of each is in its document:
+  from under 1 percent of one core for the equalisers to about 15 percent for the largest (Channel Strip XL, Nine Rooms,
+  Diatonic Four), measured at 48 kHz on a busy machine.
 - **Cypher Labor** (`labor`, `fx-labor`): a two-channel feedback processor in one block: a model of a one-bit
   delay chip, a resonant filter whose resonance depends on the level, clipping, channel and cross feedback and one
   modulator, run sample by sample at twice the base rate. As an instrument a note pings both filters (key tracking,
@@ -256,6 +275,6 @@ In `djk/instruments/modular_dsp/demos/`: `juno-pad` (eight voices, chorus; with 
 `-hall`, `-echo` and `-dyn` variants), `lead` (sync lead), `bassmusik` (wobble bass with growl), `saite` (a plucked
 string), `rueckkopplung` (a feedback patch), `saege-ladder`, and since then `fm-*` (bass, electric piano, bell, lead),
 `wavetable-*` (supersaw, reese, choir), `granular-*`, `resonator-*`, `metall-*` (hi-hat, ride, crash), `saite-*`
-(guitar, harp, piano, Karplus-Strong), `hartsync-*`, `sampler-fairlight`, `synth-mono`, `synth-poly`, `synth-neuro`, `drums-909`, `drums-808` and the `fx-*` effect graphs (among them `fx-filterbox`). 371 factory presets of our own devices ship with the preset browser, 323 of them for Cypher Modular graphs. Greif 2, the three Juno Pad variants and the sync lead example are no longer offered in the instrument pickers because they duplicate other graphs; they still load by name, and their sounds stay in the sound list. The subfolder
+(guitar, harp, piano, Karplus-Strong), `hartsync-*`, `sampler-fairlight`, `synth-mono`, `synth-poly`, `synth-neuro`, `drums-909`, `drums-808` and the `fx-*` effect graphs (among them `fx-filterbox`). 461 factory presets of our own devices ship with the preset browser, 413 of them for Cypher Modular graphs. Greif 2, the three Juno Pad variants and the sync lead example are no longer offered in the instrument pickers because they duplicate other graphs; they still load by name, and their sounds stay in the sound list. The subfolder
 `recipes/` holds 46 more, one per sub-type of the instrument vocabulary (bass 8, drums 5, fx 5, keys 6, lead 7, pad 6,
 percussion 5, pluck 4), each built from a written recipe card.

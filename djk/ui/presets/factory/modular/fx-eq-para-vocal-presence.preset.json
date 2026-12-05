@@ -1,0 +1,50 @@
+{
+ "schema": 1,
+ "name": "Four Band EQ / Vocal Presence",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-eq-para",
+ "werte": {
+  "knob1": 0.4556,
+  "knob2": 0.7153,
+  "knob3": 0.786,
+  "knob4": 0.4333,
+  "knob5": 0.9391,
+  "knob6": 0.5,
+  "knob7": 0.6333,
+  "knob8": 0.8749,
+  "knob9": 1.0,
+  "knob10": 0.5833,
+  "knob11": 0.6896,
+  "knob12": 0.5,
+  "knob13": 0.5,
+  "knob14": 1.0,
+  "knob15": 1.0
+ },
+ "beschreibung": {
+  "art": "eq",
+  "unterart": "tonal",
+  "charakter": [
+   "bright",
+   "airy",
+   "clean"
+  ],
+  "genre": [
+   "house",
+   "disco",
+   "progressive"
+  ],
+  "einsatz": [
+   "build",
+   "drop"
+  ],
+  "energie": 3,
+  "text": "Low cut at 90 Hz, 2 dB out of the mud at 200 Hz, 4 dB bell at 3 kHz and a broad 2.5 dB lift at 11 kHz."
+ },
+ "tags": [
+  "fx-eq-para"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

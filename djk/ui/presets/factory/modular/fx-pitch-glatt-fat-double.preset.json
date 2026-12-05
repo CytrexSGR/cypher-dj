@@ -1,0 +1,50 @@
+{
+ "schema": 1,
+ "name": "Smooth Shifter / fat-double",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-pitch-glatt",
+ "werte": {
+  "knob1": 0.6111,
+  "knob10": 0.5,
+  "knob11": 0.75,
+  "knob12": 0.5,
+  "knob13": 0.75,
+  "knob14": 0.5,
+  "knob15": 0.0,
+  "knob2": 0.16666666666666666,
+  "knob3": 1.0,
+  "knob4": 0.0,
+  "knob5": 0.125,
+  "knob6": 0.0,
+  "knob7": 0.0,
+  "knob8": 0.0,
+  "knob9": 0.5
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "simple",
+  "charakter": [
+   "wide",
+   "thin",
+   "subtle"
+  ],
+  "genre": [
+   "house",
+   "electro",
+   "breaks"
+  ],
+  "einsatz": [
+   "mixdown",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "Micro mode at 20 cent down, the tap delay 25 ms at -6 dB, mix 50 %; a fat double that widens a snare or a synth without a chorus wobble."
+ },
+ "tags": [
+  "fx-pitch-glatt"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

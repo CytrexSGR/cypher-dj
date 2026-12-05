@@ -1,0 +1,61 @@
+{
+ "schema": 1,
+ "name": "Filter Voices / Hat Rattle",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-filterstimmen",
+ "werte": {
+  "knob1": 0.4,
+  "knob2": 0.5,
+  "knob3": 0.5,
+  "knob4": 0.5,
+  "knob5": 1.0,
+  "knob6": 0.4062,
+  "knob7": 0.3684,
+  "knob8": 0.5,
+  "knob9": 0.5,
+  "knob10": 0.05,
+  "knob11": 0.1,
+  "knob12": 0.15,
+  "knob13": 0.2,
+  "knob14": 0.7254,
+  "knob15": 0.7841,
+  "knob16": 0.8257,
+  "knob17": 0.8674,
+  "knob18": 0.7437,
+  "knob19": 0.7437,
+  "knob20": 0.7437,
+  "knob21": 0.7437,
+  "knob22": 0.75,
+  "knob23": 0.75,
+  "knob24": 0.75,
+  "knob25": 0.75,
+  "knob26": 0.0
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "multitap",
+  "charakter": [
+   "bright",
+   "tight",
+   "wide"
+  ],
+  "genre": [
+   "techno",
+   "tech_house",
+   "minimal"
+  ],
+  "einsatz": [
+   "build",
+   "transition"
+  ],
+  "energie": 4,
+  "text": "Band passes from 3 to 8 kHz on sixteenth note echoes of 125 BPM, spread over the stereo field: hats and shakers turn into a fast, ringing rattle."
+ },
+ "tags": [
+  "fx-filterstimmen"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

@@ -1,0 +1,474 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-kanalzug"
+ },
+ "title": "Channel Strip",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "input",
+    "gate",
+    "comp",
+    "deess"
+   ],
+   [
+    "eq",
+    "b1",
+    "b2",
+    "b3",
+    "b4",
+    "b5"
+   ],
+   [
+    "out"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "input",
+   "title": "INPUT",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "in_gain",
+     "type": "knob",
+     "label": "Gain",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "in_pol",
+     "type": "switch",
+     "label": "Invert",
+     "bind": {
+      "param": "k2"
+     },
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "gate",
+   "title": "GATE",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "g_on",
+     "type": "switch",
+     "label": "On",
+     "bind": {
+      "param": "k3"
+     },
+     "default": 0
+    },
+    {
+     "id": "g_th",
+     "type": "knob",
+     "label": "Threshold",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "g_rel",
+     "type": "knob",
+     "label": "Release",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "ms",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "comp",
+   "title": "COMPRESSOR",
+   "cols": 4,
+   "controls": [
+    {
+     "id": "c_on",
+     "type": "switch",
+     "label": "On",
+     "bind": {
+      "param": "k6"
+     },
+     "default": 1
+    },
+    {
+     "id": "c_th",
+     "type": "knob",
+     "label": "Threshold",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "c_ratio",
+     "type": "knob",
+     "label": "Ratio",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": ":1"
+    },
+    {
+     "id": "c_make",
+     "type": "knob",
+     "label": "Makeup",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "c_att",
+     "type": "knob",
+     "label": "Attack",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "c_rel",
+     "type": "knob",
+     "label": "Release",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "c_sat",
+     "type": "switch",
+     "label": "Saturate",
+     "bind": {
+      "param": "k12"
+     },
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "deess",
+   "title": "DE-ESS",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "d_on",
+     "type": "switch",
+     "label": "On",
+     "bind": {
+      "param": "k13"
+     },
+     "default": 0
+    },
+    {
+     "id": "d_freq",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "hz",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "eq",
+   "title": "EQ",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "e_on",
+     "type": "switch",
+     "label": "On",
+     "bind": {
+      "param": "k15"
+     },
+     "default": 1
+    }
+   ]
+  },
+  {
+   "id": "b1",
+   "title": "BAND 1",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "b1_on",
+     "type": "switch",
+     "label": "On",
+     "bind": {
+      "param": "k16"
+     },
+     "default": 1
+    },
+    {
+     "id": "b1_f",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k17"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "b1_g",
+     "type": "knob",
+     "label": "Gain",
+     "bind": {
+      "param": "k18"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "b1_q",
+     "type": "knob",
+     "label": "Q",
+     "bind": {
+      "param": "k19"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "b2",
+   "title": "BAND 2",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "b2_on",
+     "type": "switch",
+     "label": "On",
+     "bind": {
+      "param": "k20"
+     },
+     "default": 1
+    },
+    {
+     "id": "b2_f",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k21"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "b2_g",
+     "type": "knob",
+     "label": "Gain",
+     "bind": {
+      "param": "k22"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "b2_q",
+     "type": "knob",
+     "label": "Q",
+     "bind": {
+      "param": "k23"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "b3",
+   "title": "BAND 3",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "b3_on",
+     "type": "switch",
+     "label": "On",
+     "bind": {
+      "param": "k24"
+     },
+     "default": 1
+    },
+    {
+     "id": "b3_f",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k25"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "b3_g",
+     "type": "knob",
+     "label": "Gain",
+     "bind": {
+      "param": "k26"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "b3_q",
+     "type": "knob",
+     "label": "Q",
+     "bind": {
+      "param": "k27"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "b4",
+   "title": "BAND 4",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "b4_on",
+     "type": "switch",
+     "label": "On",
+     "bind": {
+      "param": "k28"
+     },
+     "default": 1
+    },
+    {
+     "id": "b4_f",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k29"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "b4_g",
+     "type": "knob",
+     "label": "Gain",
+     "bind": {
+      "param": "k30"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "b4_q",
+     "type": "knob",
+     "label": "Q",
+     "bind": {
+      "param": "k31"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "b5",
+   "title": "BAND 5",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "b5_on",
+     "type": "switch",
+     "label": "On",
+     "bind": {
+      "param": "k32"
+     },
+     "default": 1
+    },
+    {
+     "id": "b5_f",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k33"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "b5_g",
+     "type": "knob",
+     "label": "Gain",
+     "bind": {
+      "param": "k34"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "b5_q",
+     "type": "knob",
+     "label": "Q",
+     "bind": {
+      "param": "k35"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "out",
+   "title": "OUTPUT",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "o_gain",
+     "type": "knob",
+     "label": "Gain",
+     "bind": {
+      "param": "k36"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "o_trafo",
+     "type": "knob",
+     "label": "Transformer",
+     "bind": {
+      "param": "k37"
+     },
+     "format": "percent",
+     "default": 0
+    }
+   ]
+  }
+ ]
+}

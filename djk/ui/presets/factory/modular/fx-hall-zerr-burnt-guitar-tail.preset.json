@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Torn Hall / burnt guitar tail",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-hall-zerr",
+ "werte": {
+  "knob1": 0.5714,
+  "knob2": 0.7366,
+  "knob3": 0.5658,
+  "knob4": 0.3,
+  "knob5": 0.3889,
+  "knob6": 0.3333,
+  "knob7": 0.75,
+  "knob8": 0.4167,
+  "knob9": 0.4,
+  "knob10": 0.5929,
+  "knob11": 0.5833,
+  "knob12": 0
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "hall",
+  "charakter": [
+   "dirty",
+   "dark",
+   "thick"
+  ],
+  "genre": [
+   "ambient",
+   "downtempo",
+   "idm"
+  ],
+  "einsatz": [
+   "breakdown",
+   "intro"
+  ],
+  "energie": 3,
+  "text": "A long dark tail run through the overdrive: decay 4 s, 60 ms pre-delay, highs cut, mids up, slow wobble, mix 40 %."
+ },
+ "tags": [
+  "fx-hall-zerr"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

@@ -1,0 +1,216 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-chor-drei"
+ },
+ "title": "Triple Chorus",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "chorussec",
+    "voicesec"
+   ],
+   [
+    "detunesec",
+    "envsec",
+    "tonesec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "chorussec",
+   "title": "CHORUS",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "rate",
+     "type": "knob",
+     "label": "Rate",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "delay",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "mode",
+     "type": "selector",
+     "label": "Mode",
+     "bind": {
+      "param": "k12"
+     },
+     "options": [
+      "Chorus",
+      "Chorale"
+     ],
+     "default": 0,
+     "span": 3
+    }
+   ]
+  },
+  {
+   "id": "voicesec",
+   "title": "VOICES",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "dl",
+     "type": "knob",
+     "label": "Depth L",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "dc",
+     "type": "knob",
+     "label": "Depth C",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "dr",
+     "type": "knob",
+     "label": "Depth R",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "detunesec",
+   "title": "DETUNE",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "dmix",
+     "type": "knob",
+     "label": "Detune Mix",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.3
+    },
+    {
+     "id": "detune",
+     "type": "knob",
+     "label": "Detune",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "raw",
+     "default": 0.8,
+     "unit": "cent",
+     "wirkt": {
+      "ueber": [
+       "dmix",
+       0.01
+      ]
+     },
+     "wirkt_text": "Detune Mix is at zero: raise it"
+    },
+    {
+     "id": "swirl",
+     "type": "knob",
+     "label": "Swirl",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "percent",
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "envsec",
+   "title": "ENVELOPE",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "envmix",
+     "type": "knob",
+     "label": "Env Mix",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "envrate",
+     "type": "knob",
+     "label": "Env Rate",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "tonesec",
+   "title": "TONE",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "tone",
+     "type": "knob",
+     "label": "Tone",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "source",
+     "type": "selector",
+     "label": "Source",
+     "bind": {
+      "param": "k14"
+     },
+     "options": [
+      "General",
+      "Synth",
+      "Bass",
+      "Guitar"
+     ],
+     "default": 0
+    }
+   ]
+  }
+ ]
+}

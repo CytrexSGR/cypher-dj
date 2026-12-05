@@ -1,0 +1,50 @@
+{
+ "schema": 1,
+ "name": "Smooth Shifter / falling-echoes",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-pitch-glatt",
+ "werte": {
+  "knob1": 0.5278,
+  "knob10": 0.125,
+  "knob11": 0.0,
+  "knob12": 0.45,
+  "knob13": 0.8333,
+  "knob14": 0.5,
+  "knob15": 0.0,
+  "knob2": 0.5,
+  "knob3": 1.0,
+  "knob4": 0.6579,
+  "knob5": 0.0,
+  "knob6": 0.0,
+  "knob7": 0.6923,
+  "knob8": 0.0,
+  "knob9": 0.375
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "simple",
+  "charakter": [
+   "dark",
+   "evolving",
+   "wet"
+  ],
+  "genre": [
+   "deep_house",
+   "ambient",
+   "downtempo"
+  ],
+  "einsatz": [
+   "breakdown",
+   "outro"
+  ],
+  "energie": 3,
+  "text": "A fourth down on every pass, 150 ms delay, feedback 60 %, the high shelf 9 dB down; each repeat sinks and darkens like a slowing tape."
+ },
+ "tags": [
+  "fx-pitch-glatt"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Stereo Room / concert hall",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-hall-stereoraum",
+ "werte": {
+  "knob1": 0.5357,
+  "knob2": 0.5112,
+  "knob3": 0.5868,
+  "knob4": 0.85,
+  "knob5": 0.5,
+  "knob6": 0.5,
+  "knob7": 0.625,
+  "knob8": 0.417,
+  "knob9": 0.3333,
+  "knob10": 0.5,
+  "knob11": 0.5,
+  "knob12": 0.0
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "room",
+  "charakter": [
+   "wide",
+   "deep",
+   "soft"
+  ],
+  "genre": [
+   "ambient",
+   "progressive",
+   "downtempo"
+  ],
+  "einsatz": [
+   "breakdown",
+   "outro"
+  ],
+  "energie": 2,
+  "text": "A large hall from far back: decay 3.2 s, 42 ms pre-delay, late reflections ahead of the early ones, highs softened above 2.5 kHz, mix 35 %."
+ },
+ "tags": [
+  "fx-hall-stereoraum"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

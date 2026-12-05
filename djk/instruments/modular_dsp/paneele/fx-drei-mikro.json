@@ -1,0 +1,250 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-drei-mikro"
+ },
+ "title": "Three Mic Room",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "mic2",
+    "mic3",
+    "tor"
+   ],
+   [
+    "komp",
+    "raum",
+    "pegel"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "mic2",
+   "title": "MIC 2",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "d2",
+     "type": "knob",
+     "label": "Mic 2 Distance",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "l2",
+     "type": "knob",
+     "label": "Mic 2 Lateral",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "mic3",
+   "title": "MIC 3",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "d3",
+     "type": "knob",
+     "label": "Mic 3 Distance",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "l3",
+     "type": "knob",
+     "label": "Mic 3 Lateral",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "tor",
+   "title": "GATE",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "gth",
+     "type": "knob",
+     "label": "Gate Threshold",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "grel",
+     "type": "knob",
+     "label": "Gate Release",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "ghold",
+     "type": "knob",
+     "label": "Gate Hold",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "gpre",
+     "type": "switch",
+     "label": "Gate Pre",
+     "bind": {
+      "param": "k8"
+     },
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "komp",
+   "title": "MIC 1 COMPRESSOR",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "cth",
+     "type": "knob",
+     "label": "Comp Threshold",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "crat",
+     "type": "knob",
+     "label": "Comp Ratio",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": ":1"
+    },
+    {
+     "id": "crel",
+     "type": "knob",
+     "label": "Comp Release",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "cg",
+     "type": "knob",
+     "label": "Comp Gain",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "raum",
+   "title": "ROOM",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "decay",
+     "type": "knob",
+     "label": "Room Decay",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "s"
+    },
+    {
+     "id": "dif",
+     "type": "knob",
+     "label": "Diffusion",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "hg",
+     "type": "knob",
+     "label": "High Frequency Gain",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "lg",
+     "type": "knob",
+     "label": "Low Frequency Gain",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "pegel",
+   "title": "OUT",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "fad",
+     "type": "knob",
+     "label": "Room Mic Fader",
+     "bind": {
+      "param": "k17"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k18"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

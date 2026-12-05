@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "name": "Raw Shifter / drone",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-pitch-roh",
+ "werte": {
+  "knob1": 0.625,
+  "knob2": 0.0,
+  "knob3": 0.7,
+  "knob4": 0.5714,
+  "knob5": 0.9297,
+  "knob6": 0.7,
+  "knob7": 0.5
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "simple",
+  "charakter": [
+   "dark",
+   "evolving",
+   "wet"
+  ],
+  "genre": [
+   "ambient",
+   "idm",
+   "downtempo"
+  ],
+  "einsatz": [
+   "breakdown",
+   "outro"
+  ],
+  "energie": 3,
+  "text": "An octave down on every round trip, 67.5 ms delay, feedback 90 %, a 35 cent sweep, mix 70 %; the loop sinks into a mechanical drone."
+ },
+ "tags": [
+  "fx-pitch-roh"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

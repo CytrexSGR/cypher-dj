@@ -1,0 +1,222 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-zerrstufe"
+ },
+ "title": "Drive Stage",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "zufuhr",
+    "kern",
+    "ton"
+   ],
+   [
+    "tor",
+    "pegel"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "kern",
+   "title": "DRIVE",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "drive",
+     "type": "knob",
+     "label": "Drive",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 0.4
+    },
+    {
+     "id": "sus",
+     "type": "knob",
+     "label": "Sustain",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    },
+    {
+     "id": "sag",
+     "type": "knob",
+     "label": "Sag",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "percent",
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "id": "zufuhr",
+   "title": "FEED",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "odn",
+     "type": "knob",
+     "label": "Octave down",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "oup",
+     "type": "knob",
+     "label": "Octave up",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "grit",
+     "type": "knob",
+     "label": "Grit",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "db",
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "id": "ton",
+   "title": "TONE",
+   "cols": 4,
+   "controls": [
+    {
+     "id": "bass",
+     "type": "knob",
+     "label": "Bass",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "mids",
+     "type": "knob",
+     "label": "Mids",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "midf",
+     "type": "knob",
+     "label": "Mids freq",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "treb",
+     "type": "knob",
+     "label": "Treble",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "tor",
+   "title": "GATE",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "gate",
+     "type": "switch",
+     "label": "Gate",
+     "bind": {
+      "param": "k8"
+     },
+     "default": 1
+    },
+    {
+     "id": "gatt",
+     "type": "selector",
+     "label": "Attack",
+     "bind": {
+      "param": "k9"
+     },
+     "options": [
+      "Slow",
+      "Fast"
+     ],
+     "default": 1
+    },
+    {
+     "id": "thr",
+     "type": "knob",
+     "label": "Threshold",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "db",
+     "default": 0.166667
+    }
+   ]
+  },
+  {
+   "id": "pegel",
+   "title": "LEVEL",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "ein",
+     "type": "knob",
+     "label": "In",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.8
+    },
+    {
+     "id": "aus",
+     "type": "knob",
+     "label": "Out",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

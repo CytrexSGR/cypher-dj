@@ -1,0 +1,205 @@
+{
+ "format": "baukasten/2",
+ "name": "fx-zeitausgleich",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "Coarse",
+  "2": "Fine",
+  "3": "Invert",
+  "4": "Time",
+  "5": "Samples",
+  "6": "Distance"
+ },
+ "knoten": [
+  {
+   "id": "ein",
+   "art": "eingang"
+  },
+  {
+   "id": "coarse",
+   "art": "regler",
+   "nr": 1,
+   "min": -10.1,
+   "max": 10.1,
+   "mitte": 0
+  },
+  {
+   "id": "fine",
+   "art": "regler",
+   "nr": 2,
+   "min": -100,
+   "max": 100,
+   "mitte": 0
+  },
+  {
+   "id": "invert",
+   "art": "regler",
+   "nr": 3,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "pol",
+   "art": "wahl",
+   "n": 3,
+   "e1": 1,
+   "e2": 1,
+   "e3": -1,
+   "blende": 5
+  },
+  {
+   "id": "time",
+   "art": "regler",
+   "nr": 4,
+   "min": -10.1,
+   "max": 10.1,
+   "mitte": 0
+  },
+  {
+   "id": "samples",
+   "art": "regler",
+   "nr": 5,
+   "min": -484.8,
+   "max": 484.8,
+   "mitte": 0
+  },
+  {
+   "id": "distance",
+   "art": "regler",
+   "nr": 6,
+   "min": -3.3,
+   "max": 3.3,
+   "mitte": 0
+  },
+  {
+   "id": "fm",
+   "art": "mul",
+   "b": 0.001
+  },
+  {
+   "id": "sm",
+   "art": "mul",
+   "b": 0.020833333
+  },
+  {
+   "id": "dm",
+   "art": "mul",
+   "b": 2.915451895
+  },
+  {
+   "id": "s1",
+   "art": "add"
+  },
+  {
+   "id": "s2",
+   "art": "add",
+   "c": 10.25
+  },
+  {
+   "id": "ll",
+   "art": "leitung",
+   "max": 52,
+   "glatt": 10
+  },
+  {
+   "id": "lr",
+   "art": "leitung",
+   "max": 52,
+   "glatt": 10
+  },
+  {
+   "id": "pl",
+   "art": "mul"
+  },
+  {
+   "id": "pr",
+   "art": "mul"
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "fine.aus",
+   "nach": "fm.a"
+  },
+  {
+   "von": "samples.aus",
+   "nach": "sm.a"
+  },
+  {
+   "von": "distance.aus",
+   "nach": "dm.a"
+  },
+  {
+   "von": "coarse.aus",
+   "nach": "s1.a"
+  },
+  {
+   "von": "fm.aus",
+   "nach": "s1.b"
+  },
+  {
+   "von": "time.aus",
+   "nach": "s1.c"
+  },
+  {
+   "von": "sm.aus",
+   "nach": "s1.d"
+  },
+  {
+   "von": "s1.aus",
+   "nach": "s2.a"
+  },
+  {
+   "von": "dm.aus",
+   "nach": "s2.b"
+  },
+  {
+   "von": "ein.l",
+   "nach": "ll.x"
+  },
+  {
+   "von": "ein.r",
+   "nach": "lr.x"
+  },
+  {
+   "von": "s2.aus",
+   "nach": "ll.zeit"
+  },
+  {
+   "von": "s2.aus",
+   "nach": "lr.zeit"
+  },
+  {
+   "von": "ll.aus",
+   "nach": "pl.a"
+  },
+  {
+   "von": "lr.aus",
+   "nach": "pr.a"
+  },
+  {
+   "von": "invert.aus",
+   "nach": "pol.wahl"
+  },
+  {
+   "von": "pol.aus",
+   "nach": "pl.b"
+  },
+  {
+   "von": "pol.aus",
+   "nach": "pr.b"
+  },
+  {
+   "von": "pl.aus",
+   "nach": "aus.l"
+  },
+  {
+   "von": "pr.aus",
+   "nach": "aus.r"
+  }
+ ]
+}

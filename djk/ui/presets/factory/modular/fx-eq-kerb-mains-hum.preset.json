@@ -1,0 +1,49 @@
+{
+ "schema": 1,
+ "name": "Notch Set / Mains Hum",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-eq-kerb",
+ "werte": {
+  "knob1": 0.943,
+  "knob2": 0.1659,
+  "knob3": 0.1326,
+  "knob4": 0.5,
+  "knob5": 0.4,
+  "knob6": 0.0,
+  "knob7": 0.0,
+  "knob8": 1.0,
+  "knob9": 0.233,
+  "knob10": 0.5,
+  "knob11": 0.4,
+  "knob12": 0.0,
+  "knob13": 0.0,
+  "knob14": 1.0
+ },
+ "beschreibung": {
+  "art": "eq",
+  "unterart": "corrective",
+  "charakter": [
+   "thin",
+   "dry",
+   "tight"
+  ],
+  "genre": [
+   "breaks",
+   "electro",
+   "idm"
+  ],
+  "einsatz": [
+   "mixdown",
+   "transition"
+  ],
+  "energie": 2,
+  "text": "Two narrow 60 dB notches at 50 and 100 Hz for mains hum and its first harmonic; fine knobs tune them onto a drifting hum."
+ },
+ "tags": [
+  "fx-eq-kerb"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

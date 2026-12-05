@@ -1,0 +1,240 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-pitch-glatt"
+ },
+ "title": "Smooth Shifter",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "inp",
+    "shift",
+    "delays"
+   ],
+   [
+    "fbsec",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "inp",
+   "title": "IN",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "input",
+     "type": "knob",
+     "label": "Input",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "repeat",
+     "type": "selector",
+     "label": "Repeat",
+     "bind": {
+      "param": "k15"
+     },
+     "options": [
+      "Off",
+      "On"
+     ],
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "shift",
+   "title": "SHIFT",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "mode",
+     "type": "selector",
+     "label": "Mode",
+     "bind": {
+      "param": "k2"
+     },
+     "options": [
+      "Pitch",
+      "Micro",
+      "Extend",
+      "Delay",
+      "Random",
+      "Flange",
+      "Reverse"
+     ],
+     "default": 0,
+     "span": 2
+    },
+    {
+     "id": "pitch",
+     "type": "knob",
+     "label": "Pitch",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "raw",
+     "default": 0.6666666666666666,
+     "unit": "st"
+    },
+    {
+     "id": "algorithm",
+     "type": "selector",
+     "label": "Algorithm",
+     "bind": {
+      "param": "k3"
+     },
+     "options": [
+      "Simple",
+      "Smooth"
+     ],
+     "default": 1
+    }
+   ]
+  },
+  {
+   "id": "delays",
+   "title": "DELAY",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "delay",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "ms",
+     "default": 0.05,
+     "wirkt": {
+      "ist": [
+       "mode",
+       [
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      ]
+     },
+     "wirkt_text": "Mode is Pitch or Micro: pick Extend, Delay, Random, Flange or Reverse"
+    },
+    {
+     "id": "tapdelay",
+     "type": "knob",
+     "label": "Tap Delay",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "ms",
+     "default": 0.25
+    },
+    {
+     "id": "outdelay",
+     "type": "knob",
+     "label": "Out Delay",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "ms",
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "fbsec",
+   "title": "FEEDBACK",
+   "cols": 4,
+   "controls": [
+    {
+     "id": "feedback",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0
+    },
+    {
+     "id": "tapfeedback",
+     "type": "knob",
+     "label": "Tap Feedback",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0
+    },
+    {
+     "id": "fblow",
+     "type": "knob",
+     "label": "FB Low",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB"
+    },
+    {
+     "id": "fbhigh",
+     "type": "knob",
+     "label": "FB High",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "dB"
+    }
+   ]
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "taplevel",
+     "type": "knob",
+     "label": "Tap Level",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "db",
+     "default": 0
+    },
+    {
+     "id": "level",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "db",
+     "default": 1
+    },
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "percent",
+     "default": 1
+    }
+   ]
+  }
+ ]
+}

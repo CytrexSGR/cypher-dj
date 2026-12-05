@@ -186,11 +186,19 @@ const PANEL_ERLAUBT = [
   // refuses); knob 6 of each of the four Space graphs
   ...['fx-space', 'space-raum', 'space-platte', 'space-kammer'].flatMap((n) => [[n, 6]]),
 ];
+// The thirty devices of 2026-12-05 were built with the panel as the home of their start values: the panel pushes them on load, the graph keeps the 0.5 fill like
+// every effect graph (an insert stage stores a knob at 0.5 as absent). They are allowed as a whole instead of pair by pair; a device loaded without its panel
+// starts with every knob at 0.5 until a preset is applied.
+const PANEL_TRAEGT_STARTWERTE = ['fx-eq-para', 'fx-eq-kerb', 'fx-zeitausgleich', 'fx-dynamik-wende', 'fx-zerrstufe', 'fx-phaser-klassik', 'fx-flanger-klassik',
+  'fx-chor-drei', 'fx-tremolo-fm', 'fx-rotor', 'fx-kanalzug', 'fx-kanalzug-gross', 'fx-taps', 'fx-filterstimmen', 'fx-pitch-roh', 'fx-pitch-roh-dual',
+  'fx-pitch-glatt', 'fx-pitch-glatt-dual', 'fx-feinpitch', 'fx-rueck-pitch', 'fx-diatonik-acht', 'fx-diatonik-vier', 'fx-werkbank', 'fx-hall-weit',
+  'fx-hall-stereoraum', 'fx-hall-typen', 'fx-drei-mikro', 'fx-hall-zerr', 'fx-hall-schimmer', 'fx-feder-physik'];
 // where the plan's own knobs start: from this number on (and the Drift knob) the panel default must EQUAL the graph's vorgabe
 const ERWEITERT = { 'synth-mono': { ab: 33, extra: [32] }, 'synth-poly': { ab: 29, extra: [28] }, 'synth-neuro': { ab: 25, extra: [] } };
 
 test('panel defaults: every shipped panel control bound to a knob equals the graph vorgabe, except the 49 listed pairs of knobs that keep 0.5', () => {
   assert.equal(PANEL_ERLAUBT.length, 49);
+  assert.equal(PANEL_TRAEGT_STARTWERTE.length, 30);
   const benutzt = new Set();
   let geprueft = 0;
   for (const f of fs.readdirSync(path.join(BK, 'paneele')).filter((x) => x.endsWith('.json'))) {
@@ -207,6 +215,7 @@ test('panel defaults: every shipped panel control bound to a knob equals the gra
       const erw = ERWEITERT[graph];
       const planKnopf = erw && (nr >= erw.ab || erw.extra.includes(nr));
       if (Math.abs(wert - graphWert) <= 1e-6) continue;
+      if (PANEL_TRAEGT_STARTWERTE.includes(graph)) { assert.equal(graphWert, 0.5, `${graph} k${nr}: the graph keeps the 0.5 fill`); continue; }
       const i = PANEL_ERLAUBT.findIndex(([p, k]) => p === graph && k === nr);
       assert.ok(i >= 0 && !planKnopf && graphWert === 0.5, `${graph} k${nr}: panel default ${wert} but graph vorgabe ${graphWert}${planKnopf ? ' (a knob of this plan: must be equal)' : ''}`);
       benutzt.add(i);

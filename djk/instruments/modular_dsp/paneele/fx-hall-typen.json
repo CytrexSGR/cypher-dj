@@ -1,0 +1,448 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-hall-typen"
+ },
+ "title": "Nine Rooms",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "typ",
+    "raum",
+    "mod"
+   ],
+   [
+    "echo",
+    "komp",
+    "ton",
+    "pegel"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "typ",
+   "title": "TYPE",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "fam",
+     "type": "selector",
+     "label": "Type",
+     "bind": {
+      "param": "k1"
+     },
+     "options": [
+      "Hall",
+      "Chamber",
+      "Room",
+      "Plate",
+      "Ambience"
+     ],
+     "default": 2,
+     "span": 2
+    },
+    {
+     "id": "var",
+     "type": "selector",
+     "label": "Variant",
+     "bind": {
+      "param": "k2"
+     },
+     "options": [
+      "1",
+      "2"
+     ],
+     "default": 0,
+     "span": 2
+    }
+   ]
+  },
+  {
+   "id": "raum",
+   "title": "ROOM",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "decay",
+     "type": "knob",
+     "label": "Decay",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "s"
+    },
+    {
+     "id": "size",
+     "type": "knob",
+     "label": "Room Size",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "gl",
+     "type": "knob",
+     "label": "Glide",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "pre",
+     "type": "knob",
+     "label": "Predelay",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "dif",
+     "type": "knob",
+     "label": "Diffusion",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "egk",
+     "type": "knob",
+     "label": "Early Level",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "tgk",
+     "type": "knob",
+     "label": "Tail Level",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "pdon",
+     "type": "switch",
+     "label": "Predelay On",
+     "bind": {
+      "param": "k34"
+     },
+     "default": 1
+    },
+    {
+     "id": "dfon",
+     "type": "switch",
+     "label": "Diffusion On",
+     "bind": {
+      "param": "k35"
+     },
+     "default": 1
+    }
+   ]
+  },
+  {
+   "id": "mod",
+   "title": "MOTION",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "mdep",
+     "type": "knob",
+     "label": "Mod Depth",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "mrate",
+     "type": "knob",
+     "label": "Mod Rate",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "lofi",
+     "type": "knob",
+     "label": "Lo-Fi",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "echo",
+   "title": "DELAY",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "dtl",
+     "type": "knob",
+     "label": "Delay Left",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "dtr",
+     "type": "knob",
+     "label": "Delay Right",
+     "bind": {
+      "param": "k17"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "dlv",
+     "type": "knob",
+     "label": "Delay Level",
+     "bind": {
+      "param": "k18"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "dfb",
+     "type": "knob",
+     "label": "Delay Feedback",
+     "bind": {
+      "param": "k19"
+     },
+     "format": "percent",
+     "default": 0.5,
+     "span": 2
+    },
+    {
+     "id": "dpos",
+     "type": "selector",
+     "label": "Delay Position",
+     "bind": {
+      "param": "k20"
+     },
+     "options": [
+      "Pre",
+      "Off",
+      "Post"
+     ],
+     "default": 1,
+     "span": 3
+    }
+   ]
+  },
+  {
+   "id": "komp",
+   "title": "COMPRESSOR",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "cth",
+     "type": "knob",
+     "label": "Comp Threshold",
+     "bind": {
+      "param": "k22"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "crat",
+     "type": "knob",
+     "label": "Comp Ratio",
+     "bind": {
+      "param": "k23"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": ":1"
+    },
+    {
+     "id": "cg",
+     "type": "knob",
+     "label": "Comp Gain",
+     "bind": {
+      "param": "k26"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "cat",
+     "type": "knob",
+     "label": "Comp Attack",
+     "bind": {
+      "param": "k24"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "crel",
+     "type": "knob",
+     "label": "Comp Release",
+     "bind": {
+      "param": "k25"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "cpos",
+     "type": "selector",
+     "label": "Comp Position",
+     "bind": {
+      "param": "k21"
+     },
+     "options": [
+      "Pre",
+      "Off",
+      "Post"
+     ],
+     "default": 1,
+     "span": 3
+    }
+   ]
+  },
+  {
+   "id": "ton",
+   "title": "EQ",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "lg",
+     "type": "knob",
+     "label": "EQ Low Gain",
+     "bind": {
+      "param": "k27"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "lf",
+     "type": "knob",
+     "label": "EQ Low Freq",
+     "bind": {
+      "param": "k28"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "mq",
+     "type": "knob",
+     "label": "EQ Mid Q",
+     "bind": {
+      "param": "k31"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    },
+    {
+     "id": "mg",
+     "type": "knob",
+     "label": "EQ Mid Gain",
+     "bind": {
+      "param": "k29"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "mf",
+     "type": "knob",
+     "label": "EQ Mid Freq",
+     "bind": {
+      "param": "k30"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "hg",
+     "type": "knob",
+     "label": "EQ High Gain",
+     "bind": {
+      "param": "k32"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "hf",
+     "type": "knob",
+     "label": "EQ High Freq",
+     "bind": {
+      "param": "k33"
+     },
+     "format": "hz",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "pegel",
+   "title": "LEVELS",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "inp",
+     "type": "knob",
+     "label": "Input",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "out",
+     "type": "knob",
+     "label": "Output",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

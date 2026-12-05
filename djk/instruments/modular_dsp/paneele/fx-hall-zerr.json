@@ -1,0 +1,177 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-hall-zerr"
+ },
+ "title": "Torn Hall",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "hall",
+    "ton"
+   ],
+   [
+    "zerr",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "hall",
+   "title": "HALL",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "decay",
+     "type": "knob",
+     "label": "Decay",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "s"
+    },
+    {
+     "id": "size",
+     "type": "knob",
+     "label": "Size",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    },
+    {
+     "id": "wobble",
+     "type": "knob",
+     "label": "Wobble",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "predelay",
+     "type": "knob",
+     "label": "Pre-Delay",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "ms",
+     "default": 0.5,
+     "span": 2
+    },
+    {
+     "id": "sync",
+     "type": "selector",
+     "label": "Tempo Sync",
+     "bind": {
+      "param": "k12"
+     },
+     "options": [
+      "Off",
+      "Sync"
+     ],
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "ton",
+   "title": "TONE",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "lows",
+     "type": "knob",
+     "label": "Lows",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "highs",
+     "type": "knob",
+     "label": "Highs",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "mids",
+     "type": "knob",
+     "label": "Mids",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "freq",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "hz",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "zerr",
+   "title": "TEAR",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "drive",
+     "type": "knob",
+     "label": "Drive",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.25
+    },
+    {
+     "id": "level",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

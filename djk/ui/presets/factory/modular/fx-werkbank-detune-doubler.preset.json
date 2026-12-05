@@ -1,0 +1,56 @@
+{
+ "schema": 1,
+ "name": "Patch Bench / Detune Doubler",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-werkbank",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.5,
+  "knob3": 0.5,
+  "knob4": 0.06,
+  "knob5": 0.0,
+  "knob6": 0.1033,
+  "knob7": 0.0,
+  "knob8": 0.9771,
+  "knob9": 0.5038,
+  "knob10": 0.0,
+  "knob11": 0.4963,
+  "knob12": 0.0,
+  "knob13": 0.9147,
+  "knob14": 0.0,
+  "knob15": 0.9147,
+  "knob16": 0.3471,
+  "knob17": 0.1,
+  "knob18": 0.0,
+  "knob19": 1.0,
+  "knob20": 0.0,
+  "knob21": 0.0
+ },
+ "beschreibung": {
+  "art": "modulation",
+  "unterart": "chorus",
+  "charakter": [
+   "wide",
+   "smooth",
+   "bright"
+  ],
+  "genre": [
+   "house",
+   "progressive",
+   "electro"
+  ],
+  "einsatz": [
+   "mixdown",
+   "build"
+  ],
+  "energie": 2,
+  "text": "Split into two short branches, nine cents up and nine down, 18 and 31 ms apart: a wide doubler that thickens a single voice."
+ },
+ "tags": [
+  "fx-werkbank"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

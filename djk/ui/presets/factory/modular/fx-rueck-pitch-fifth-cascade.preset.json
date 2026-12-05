@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "name": "Reverse Shards / Fifth Cascade",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-rueck-pitch",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.5,
+  "knob3": 0.5,
+  "knob4": 0.5,
+  "knob5": 0.6458,
+  "knob6": 0.3958,
+  "knob7": 0.5,
+  "knob8": 0.5,
+  "knob9": 0.6364,
+  "knob10": 0.5769,
+  "knob11": 0.4167,
+  "knob12": 0.548,
+  "knob13": 0.0
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "multitap",
+  "charakter": [
+   "airy",
+   "wet",
+   "evolving"
+  ],
+  "genre": [
+   "trance",
+   "progressive",
+   "house"
+  ],
+  "einsatz": [
+   "build",
+   "breakdown"
+  ],
+  "energie": 3,
+  "text": "Reversed echoes climb a fifth with every repeat on voice A while voice B sinks a fourth; a short reverb joins them, half wet."
+ },
+ "tags": [
+  "fx-rueck-pitch"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

@@ -1,0 +1,61 @@
+{
+ "schema": 1,
+ "name": "Filter Voices / Dub Fade",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-filterstimmen",
+ "werte": {
+  "knob1": 0.35,
+  "knob2": 0.5,
+  "knob3": 0.5,
+  "knob4": 0.5,
+  "knob5": 1.0,
+  "knob6": 0.4948,
+  "knob7": 0.5789,
+  "knob8": 0.5,
+  "knob9": 0.5,
+  "knob10": 0.1,
+  "knob11": 0.2,
+  "knob12": 0.3,
+  "knob13": 0.4,
+  "knob14": 0.7347,
+  "knob15": 0.6344,
+  "knob16": 0.534,
+  "knob17": 0.4337,
+  "knob18": 0.1507,
+  "knob19": 0.1507,
+  "knob20": 0.1507,
+  "knob21": 0.1507,
+  "knob22": 0.75,
+  "knob23": 0.75,
+  "knob24": 0.75,
+  "knob25": 0.75,
+  "knob26": 0.25
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "dub",
+  "charakter": [
+   "dark",
+   "wet",
+   "smooth"
+  ],
+  "genre": [
+   "downtempo",
+   "techno",
+   "garage"
+  ],
+  "einsatz": [
+   "breakdown",
+   "transition"
+  ],
+  "energie": 3,
+  "text": "Low pass echoes at 1/8 to 1/2 notes of 125 BPM, each voice darker than the one before, 55 percent feedback: a dub tail that sinks into the low end."
+ },
+ "tags": [
+  "fx-filterstimmen"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

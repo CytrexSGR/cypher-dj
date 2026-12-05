@@ -1,0 +1,298 @@
+{
+ "format": "baukasten/2",
+ "name": "fx-eq-para",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "Low cut",
+  "2": "Low freq",
+  "3": "Low width",
+  "4": "Low gain",
+  "5": "Mid freq",
+  "6": "Mid width",
+  "7": "Mid gain",
+  "8": "High freq",
+  "9": "High width",
+  "10": "High gain",
+  "11": "Multi freq",
+  "12": "Multi width",
+  "13": "Multi gain",
+  "14": "High cut",
+  "15": "EQ in"
+ },
+ "knoten": [
+  {
+   "id": "ein",
+   "art": "eingang"
+  },
+  {
+   "id": "a",
+   "art": "eq",
+   "t1": 5,
+   "s1": 0,
+   "t2": 1,
+   "t3": 1,
+   "t4": 1
+  },
+  {
+   "id": "b",
+   "art": "eq",
+   "t1": 1,
+   "t2": 6,
+   "s2": 0
+  },
+  {
+   "id": "lowcut",
+   "art": "regler",
+   "nr": 1,
+   "min": 12,
+   "max": 1000,
+   "log": 1
+  },
+  {
+   "id": "lowf",
+   "art": "regler",
+   "nr": 2,
+   "min": 20,
+   "max": 500,
+   "log": 1
+  },
+  {
+   "id": "loww",
+   "art": "regler",
+   "nr": 3,
+   "min": 5.7636,
+   "max": 0.6667,
+   "log": 1,
+   "mitte": 1.4142
+  },
+  {
+   "id": "lowg",
+   "art": "regler",
+   "nr": 4,
+   "min": -15,
+   "max": 15
+  },
+  {
+   "id": "midf",
+   "art": "regler",
+   "nr": 5,
+   "min": 180,
+   "max": 3600,
+   "log": 1
+  },
+  {
+   "id": "midw",
+   "art": "regler",
+   "nr": 6,
+   "min": 5.7636,
+   "max": 0.6667,
+   "log": 1,
+   "mitte": 1.4142
+  },
+  {
+   "id": "midg",
+   "art": "regler",
+   "nr": 7,
+   "min": -15,
+   "max": 15
+  },
+  {
+   "id": "highf",
+   "art": "regler",
+   "nr": 8,
+   "min": 800,
+   "max": 16000,
+   "log": 1
+  },
+  {
+   "id": "highw",
+   "art": "regler",
+   "nr": 9,
+   "min": 5.7636,
+   "max": 0.6667,
+   "log": 1,
+   "mitte": 1.4142
+  },
+  {
+   "id": "highg",
+   "art": "regler",
+   "nr": 10,
+   "min": -15,
+   "max": 15
+  },
+  {
+   "id": "multif",
+   "art": "regler",
+   "nr": 11,
+   "min": 12,
+   "max": 20000,
+   "log": 1
+  },
+  {
+   "id": "multiw",
+   "art": "regler",
+   "nr": 12,
+   "min": 5.7636,
+   "max": 0.6667,
+   "log": 1,
+   "mitte": 1.4142
+  },
+  {
+   "id": "multig",
+   "art": "regler",
+   "nr": 13,
+   "min": -15,
+   "max": 15
+  },
+  {
+   "id": "highcut",
+   "art": "regler",
+   "nr": 14,
+   "min": 400,
+   "max": 20000,
+   "log": 1
+  },
+  {
+   "id": "io",
+   "art": "regler",
+   "nr": 15,
+   "min": 0,
+   "max": 1,
+   "rastet": 1
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  },
+  {
+   "id": "sw_lowg",
+   "art": "mul"
+  },
+  {
+   "id": "sw_midg",
+   "art": "mul"
+  },
+  {
+   "id": "sw_highg",
+   "art": "mul"
+  },
+  {
+   "id": "sw_multig",
+   "art": "mul"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "ein.l",
+   "nach": "a.l"
+  },
+  {
+   "von": "ein.r",
+   "nach": "a.r"
+  },
+  {
+   "von": "a.l",
+   "nach": "b.l"
+  },
+  {
+   "von": "a.r",
+   "nach": "b.r"
+  },
+  {
+   "von": "b.l",
+   "nach": "aus.l"
+  },
+  {
+   "von": "b.r",
+   "nach": "aus.r"
+  },
+  {
+   "von": "lowcut.aus",
+   "nach": "a.f1"
+  },
+  {
+   "von": "highcut.aus",
+   "nach": "b.f2"
+  },
+  {
+   "von": "lowf.aus",
+   "nach": "a.f2"
+  },
+  {
+   "von": "loww.aus",
+   "nach": "a.q2"
+  },
+  {
+   "von": "lowg.aus",
+   "nach": "sw_lowg.a"
+  },
+  {
+   "von": "io.aus",
+   "nach": "sw_lowg.b"
+  },
+  {
+   "von": "sw_lowg.aus",
+   "nach": "a.g2"
+  },
+  {
+   "von": "midf.aus",
+   "nach": "a.f3"
+  },
+  {
+   "von": "midw.aus",
+   "nach": "a.q3"
+  },
+  {
+   "von": "midg.aus",
+   "nach": "sw_midg.a"
+  },
+  {
+   "von": "io.aus",
+   "nach": "sw_midg.b"
+  },
+  {
+   "von": "sw_midg.aus",
+   "nach": "a.g3"
+  },
+  {
+   "von": "highf.aus",
+   "nach": "a.f4"
+  },
+  {
+   "von": "highw.aus",
+   "nach": "a.q4"
+  },
+  {
+   "von": "highg.aus",
+   "nach": "sw_highg.a"
+  },
+  {
+   "von": "io.aus",
+   "nach": "sw_highg.b"
+  },
+  {
+   "von": "sw_highg.aus",
+   "nach": "a.g4"
+  },
+  {
+   "von": "multif.aus",
+   "nach": "b.f1"
+  },
+  {
+   "von": "multiw.aus",
+   "nach": "b.q1"
+  },
+  {
+   "von": "multig.aus",
+   "nach": "sw_multig.a"
+  },
+  {
+   "von": "io.aus",
+   "nach": "sw_multig.b"
+  },
+  {
+   "von": "sw_multig.aus",
+   "nach": "b.g1"
+  }
+ ]
+}

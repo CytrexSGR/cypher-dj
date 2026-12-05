@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "name": "Reverse Shards / Octave Swell",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-rueck-pitch",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.5,
+  "knob3": 0.45,
+  "knob4": 0.6,
+  "knob5": 0.75,
+  "knob6": 0.5,
+  "knob7": 0.7105,
+  "knob8": 0.7615,
+  "knob9": 0.5,
+  "knob10": 0.5,
+  "knob11": 0.5714,
+  "knob12": 0.6637,
+  "knob13": 0.0
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "multitap",
+  "charakter": [
+   "bright",
+   "airy",
+   "smooth"
+  ],
+  "genre": [
+   "ambient",
+   "downtempo",
+   "trance"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "Slow reversed swells an octave up, the same swells at pitch behind them, and a long reverb; Balance leans to the lower voice."
+ },
+ "tags": [
+  "fx-rueck-pitch"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

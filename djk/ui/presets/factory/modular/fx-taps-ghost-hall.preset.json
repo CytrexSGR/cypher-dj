@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Taps / Ghost Hall",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-taps",
+ "werte": {
+  "knob1": 0.45,
+  "knob2": 0.8186,
+  "knob3": 0.9308,
+  "knob4": 0.0,
+  "knob5": 0.65,
+  "knob6": 0.8,
+  "knob7": 1.0,
+  "knob8": 0.3,
+  "knob9": 0.8,
+  "knob10": 0.0,
+  "knob11": 0.5,
+  "knob12": 0.0
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "multitap",
+  "charakter": [
+   "dark",
+   "wide",
+   "evolving"
+  ],
+  "genre": [
+   "ambient",
+   "progressive",
+   "deep_house"
+  ],
+  "einsatz": [
+   "intro",
+   "transition"
+  ],
+  "energie": 2,
+  "text": "48 taps over 4 s bunched toward the end, fading down, darker tone, heavy smear: a glitchy reverb-like cloud that loses its attacks."
+ },
+ "tags": [
+  "fx-taps"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

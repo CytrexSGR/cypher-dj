@@ -1,0 +1,72 @@
+{
+ "schema": 1,
+ "name": "Diatonic Four / Triad Pad",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-diatonik-vier",
+ "werte": {
+  "knob26": 0.5,
+  "knob27": 0.5,
+  "knob25": 0.55,
+  "knob31": 0.5,
+  "knob32": 0.0,
+  "knob30": 0.4,
+  "knob33": 0.0,
+  "knob34": 0.0,
+  "knob37": 0.0,
+  "knob35": 0.5,
+  "knob36": 0.5,
+  "knob28": 0.2,
+  "knob29": 0.5714,
+  "knob17": 0.5714,
+  "knob1": 0.75,
+  "knob5": 0.1,
+  "knob9": 0.0,
+  "knob13": 0.0,
+  "knob21": 0.5,
+  "knob18": 0.6429,
+  "knob2": 0.75,
+  "knob6": 0.9,
+  "knob10": 0.06,
+  "knob14": 0.0,
+  "knob22": 0.53,
+  "knob19": 0.75,
+  "knob3": 0.6667,
+  "knob7": 0.3,
+  "knob11": 0.12,
+  "knob15": 0.0,
+  "knob23": 0.47,
+  "knob20": 0.3929,
+  "knob4": 0.6667,
+  "knob8": 0.7,
+  "knob12": 0.18,
+  "knob16": 0.0,
+  "knob24": 0.5
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "multitap",
+  "charakter": [
+   "warm",
+   "wide",
+   "smooth"
+  ],
+  "genre": [
+   "ambient",
+   "house"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown",
+   "build"
+  ],
+  "energie": 2,
+  "text": "A C major triad from one note: third, fifth, octave and fourth below, panned wide a few milliseconds apart, slightly out of tune with each other."
+ },
+ "tags": [
+  "fx-diatonik-vier"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

@@ -1,0 +1,208 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-taps"
+ },
+ "title": "Taps",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "taps",
+    "shape",
+    "color"
+   ],
+   [
+    "chop",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "taps",
+   "title": "TAPS",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "taps",
+     "type": "knob",
+     "label": "Taps",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    },
+    {
+     "id": "laenge",
+     "type": "knob",
+     "label": "Length",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "pre",
+     "type": "knob",
+     "label": "Pre-delay",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "ms",
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "shape",
+   "title": "SHAPE",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "spread",
+     "type": "knob",
+     "label": "Spread",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    },
+    {
+     "id": "taper",
+     "type": "knob",
+     "label": "Taper",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    },
+    {
+     "id": "width",
+     "type": "knob",
+     "label": "Width",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "raw",
+     "default": 1,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "color",
+   "title": "COLOR",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "tone",
+     "type": "knob",
+     "label": "Tone",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    },
+    {
+     "id": "slurm",
+     "type": "knob",
+     "label": "Slurm",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "percent",
+     "default": 0.3
+    }
+   ]
+  },
+  {
+   "id": "chop",
+   "title": "CHOP",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "mode",
+     "type": "selector",
+     "label": "Mode",
+     "bind": {
+      "param": "k10"
+     },
+     "options": [
+      "Off",
+      "Triangle",
+      "Sawtooth",
+      "Ramp",
+      "Square",
+      "Random",
+      "Swell",
+      "Trigger"
+     ],
+     "default": 0,
+     "span": 2
+    },
+    {
+     "id": "zeit",
+     "type": "knob",
+     "label": "Time",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "percent",
+     "default": 0.5,
+     "wirkt": {
+      "ist": [
+       "mode",
+       [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+       ]
+      ]
+     },
+     "wirkt_text": "Pick a chop mode first"
+    },
+    {
+     "id": "sync",
+     "type": "switch",
+     "label": "Tempo sync",
+     "bind": {
+      "param": "k12"
+     },
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

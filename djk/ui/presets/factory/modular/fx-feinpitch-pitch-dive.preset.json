@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Fine Pitch / pitch-dive",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-feinpitch",
+ "werte": {
+  "knob1": 0.5,
+  "knob10": 0.5406,
+  "knob11": 0.0,
+  "knob12": 0.0,
+  "knob2": 0.5,
+  "knob3": 1.0,
+  "knob4": 1.0,
+  "knob5": 0.5053,
+  "knob6": 0.5211,
+  "knob7": 0.4,
+  "knob8": 0.2991,
+  "knob9": 0.8846
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "simple",
+  "charakter": [
+   "dark",
+   "evolving",
+   "wet"
+  ],
+  "genre": [
+   "ambient",
+   "idm",
+   "downtempo"
+  ],
+  "einsatz": [
+   "breakdown",
+   "transition"
+  ],
+  "energie": 3,
+  "text": "A climbs and B sinks by 50 cent on every round trip, 120 and 180 ms, feedback 80 %, tone 3.5 kHz; hit Flex for a doubled dive on a snare or an effect."
+ },
+ "tags": [
+  "fx-feinpitch"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

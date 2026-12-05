@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "name": "Time Align / Far Cab Mic",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-zeitausgleich",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.44,
+  "knob3": 0.0,
+  "knob4": 0.5,
+  "knob5": 0.5,
+  "knob6": 0.4545
+ },
+ "beschreibung": {
+  "art": "utility",
+  "unterart": "phase",
+  "charakter": [
+   "tight",
+   "thick",
+   "clean"
+  ],
+  "genre": [
+   "techno",
+   "electro",
+   "breaks"
+  ],
+  "einsatz": [
+   "mixdown",
+   "drop"
+  ],
+  "energie": 2,
+  "text": "Pulls a far cab mic 0.3 m (0.87 ms) forward; the close mic track needs a Time Align at 0 too, or the pair stays 10.25 ms apart and combs."
+ },
+ "tags": [
+  "fx-zeitausgleich"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

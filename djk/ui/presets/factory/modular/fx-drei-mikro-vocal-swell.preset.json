@@ -1,0 +1,53 @@
+{
+ "schema": 1,
+ "name": "Three Mic Room / vocal swell",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-drei-mikro",
+ "werte": {
+  "knob1": 0.5417,
+  "knob2": 0.4,
+  "knob3": 0.625,
+  "knob4": 0.6,
+  "knob5": 0.5333,
+  "knob6": 0.5758,
+  "knob7": 0.5312,
+  "knob8": 1.0,
+  "knob9": 0.4,
+  "knob10": 0.4307,
+  "knob11": 0.5396,
+  "knob12": 0.5,
+  "knob13": 0.5728,
+  "knob14": 0.6,
+  "knob15": 0.4667,
+  "knob16": 0.4167,
+  "knob17": 0.5833,
+  "knob18": 0.6
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "room",
+  "charakter": [
+   "wide",
+   "smooth",
+   "soft"
+  ],
+  "genre": [
+   "house",
+   "deep_house",
+   "downtempo"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "A close voice that stays dry in quiet lines: the room mics open on the loud ones, hold half a second, then close; decay 2.4 s, mix 60 %."
+ },
+ "tags": [
+  "fx-drei-mikro"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

@@ -1,0 +1,603 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-diatonik-acht"
+ },
+ "title": "Diatonic Eight",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "voice1",
+    "voice2",
+    "voice3",
+    "voice4"
+   ],
+   [
+    "voice5",
+    "voice6",
+    "voice7",
+    "voice8"
+   ],
+   [
+    "tonart",
+    "loop",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "voice1",
+   "title": "VOICE 1",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "interval1",
+     "type": "knob",
+     "label": "Interval",
+     "bind": {
+      "param": "k25"
+     },
+     "format": "raw",
+     "default": 0.5714,
+     "unit": "steps",
+     "scale": {
+      "ticks": 15
+     }
+    },
+    {
+     "id": "level1",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "db",
+     "default": 0.75
+    },
+    {
+     "id": "delay1",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k17"
+     },
+     "format": "ms",
+     "default": 0.0
+    },
+    {
+     "id": "pan1",
+     "type": "knob",
+     "label": "Pan",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "raw",
+     "default": 0.15,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "voice2",
+   "title": "VOICE 2",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "interval2",
+     "type": "knob",
+     "label": "Interval",
+     "bind": {
+      "param": "k26"
+     },
+     "format": "raw",
+     "default": 0.6429,
+     "unit": "steps",
+     "scale": {
+      "ticks": 15
+     }
+    },
+    {
+     "id": "level2",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "db",
+     "default": 0.75
+    },
+    {
+     "id": "delay2",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k18"
+     },
+     "format": "ms",
+     "default": 0.12
+    },
+    {
+     "id": "pan2",
+     "type": "knob",
+     "label": "Pan",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "raw",
+     "default": 0.85,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "voice3",
+   "title": "VOICE 3",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "interval3",
+     "type": "knob",
+     "label": "Interval",
+     "bind": {
+      "param": "k27"
+     },
+     "format": "raw",
+     "default": 0.75,
+     "unit": "steps",
+     "scale": {
+      "ticks": 15
+     }
+    },
+    {
+     "id": "level3",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "db",
+     "default": 0.625
+    },
+    {
+     "id": "delay3",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k19"
+     },
+     "format": "ms",
+     "default": 0.26
+    },
+    {
+     "id": "pan3",
+     "type": "knob",
+     "label": "Pan",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "raw",
+     "default": 0.325,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "voice4",
+   "title": "VOICE 4",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "interval4",
+     "type": "knob",
+     "label": "Interval",
+     "bind": {
+      "param": "k28"
+     },
+     "format": "raw",
+     "default": 0.3929,
+     "unit": "steps",
+     "scale": {
+      "ticks": 15
+     }
+    },
+    {
+     "id": "level4",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "db",
+     "default": 0.625
+    },
+    {
+     "id": "delay4",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k20"
+     },
+     "format": "ms",
+     "default": 0.38
+    },
+    {
+     "id": "pan4",
+     "type": "knob",
+     "label": "Pan",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "raw",
+     "default": 0.675,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "voice5",
+   "title": "VOICE 5",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "interval5",
+     "type": "knob",
+     "label": "Interval",
+     "bind": {
+      "param": "k29"
+     },
+     "format": "raw",
+     "default": 0.5357,
+     "unit": "steps",
+     "scale": {
+      "ticks": 15
+     }
+    },
+    {
+     "id": "level5",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "db",
+     "default": 0.0
+    },
+    {
+     "id": "delay5",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k21"
+     },
+     "format": "ms",
+     "default": 0.5029
+    },
+    {
+     "id": "pan5",
+     "type": "knob",
+     "label": "Pan",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "raw",
+     "default": 0.05,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "voice6",
+   "title": "VOICE 6",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "interval6",
+     "type": "knob",
+     "label": "Interval",
+     "bind": {
+      "param": "k30"
+     },
+     "format": "raw",
+     "default": 0.6786,
+     "unit": "steps",
+     "scale": {
+      "ticks": 15
+     }
+    },
+    {
+     "id": "level6",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "db",
+     "default": 0.0
+    },
+    {
+     "id": "delay6",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k22"
+     },
+     "format": "ms",
+     "default": 0.52
+    },
+    {
+     "id": "pan6",
+     "type": "knob",
+     "label": "Pan",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "raw",
+     "default": 0.95,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "voice7",
+   "title": "VOICE 7",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "interval7",
+     "type": "knob",
+     "label": "Interval",
+     "bind": {
+      "param": "k31"
+     },
+     "format": "raw",
+     "default": 0.3214,
+     "unit": "steps",
+     "scale": {
+      "ticks": 15
+     }
+    },
+    {
+     "id": "level7",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "db",
+     "default": 0.0
+    },
+    {
+     "id": "delay7",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k23"
+     },
+     "format": "ms",
+     "default": 0.5371
+    },
+    {
+     "id": "pan7",
+     "type": "knob",
+     "label": "Pan",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "raw",
+     "default": 0.25,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "voice8",
+   "title": "VOICE 8",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "interval8",
+     "type": "knob",
+     "label": "Interval",
+     "bind": {
+      "param": "k32"
+     },
+     "format": "raw",
+     "default": 0.8214,
+     "unit": "steps",
+     "scale": {
+      "ticks": 15
+     }
+    },
+    {
+     "id": "level8",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "db",
+     "default": 0.0
+    },
+    {
+     "id": "delay8",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k24"
+     },
+     "format": "ms",
+     "default": 0.5543
+    },
+    {
+     "id": "pan8",
+     "type": "knob",
+     "label": "Pan",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "raw",
+     "default": 0.75,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "tonart",
+   "title": "KEY AND SCALE",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "key",
+     "type": "knob",
+     "label": "Key",
+     "bind": {
+      "param": "k39"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "einheitlos": true,
+     "scale": {
+      "labels": [
+       "C",
+       "C#",
+       "D",
+       "D#",
+       "E",
+       "F",
+       "F#",
+       "G",
+       "G#",
+       "A",
+       "A#",
+       "B"
+      ]
+     }
+    },
+    {
+     "id": "source",
+     "type": "knob",
+     "label": "Source",
+     "bind": {
+      "param": "k41"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "einheitlos": true,
+     "scale": {
+      "labels": [
+       "C",
+       "C#",
+       "D",
+       "D#",
+       "E",
+       "F",
+       "F#",
+       "G",
+       "G#",
+       "A",
+       "A#",
+       "B"
+      ]
+     }
+    },
+    {
+     "id": "scale",
+     "type": "selector",
+     "label": "Scale",
+     "bind": {
+      "param": "k40"
+     },
+     "options": [
+      "Major",
+      "Natural Minor",
+      "Dorian",
+      "Phrygian",
+      "Lydian",
+      "Mixolydian",
+      "Harmonic Minor",
+      "Melodic Minor"
+     ],
+     "default": 0,
+     "span": 3
+    }
+   ]
+  },
+  {
+   "id": "loop",
+   "title": "LOOP",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "loopdelay",
+     "type": "knob",
+     "label": "Loop Delay",
+     "bind": {
+      "param": "k36"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "loopfeedback",
+     "type": "knob",
+     "label": "Loop Feedback",
+     "bind": {
+      "param": "k37"
+     },
+     "format": "percent",
+     "default": 0.4167
+    },
+    {
+     "id": "randomize",
+     "type": "knob",
+     "label": "Randomize",
+     "bind": {
+      "param": "k38"
+     },
+     "format": "percent",
+     "default": 0.2
+    }
+   ]
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "in",
+     "type": "knob",
+     "label": "Input",
+     "bind": {
+      "param": "k33"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k35"
+     },
+     "format": "percent",
+     "default": 0.6
+    },
+    {
+     "id": "out",
+     "type": "knob",
+     "label": "Output",
+     "bind": {
+      "param": "k34"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

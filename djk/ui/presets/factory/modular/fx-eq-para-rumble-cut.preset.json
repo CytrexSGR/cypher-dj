@@ -1,0 +1,50 @@
+{
+ "schema": 1,
+ "name": "Four Band EQ / Rumble Cut",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-eq-para",
+ "werte": {
+  "knob1": 0.2722,
+  "knob2": 0.3413,
+  "knob3": 0.5,
+  "knob4": 0.5,
+  "knob5": 0.5724,
+  "knob6": 0.5,
+  "knob7": 0.5,
+  "knob8": 0.7686,
+  "knob9": 0.5,
+  "knob10": 0.5,
+  "knob11": 0.4339,
+  "knob12": 0.5,
+  "knob13": 0.4,
+  "knob14": 0.9088,
+  "knob15": 1.0
+ },
+ "beschreibung": {
+  "art": "eq",
+  "unterart": "corrective",
+  "charakter": [
+   "tight",
+   "clean",
+   "transparent"
+  ],
+  "genre": [
+   "techno",
+   "house",
+   "minimal"
+  ],
+  "einsatz": [
+   "mixdown",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "Low cut at 40 Hz and high cut at 14 kHz, 3 dB out of the boxy 300 Hz; clears sub rumble and top hiss from a loop."
+ },
+ "tags": [
+  "fx-eq-para"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

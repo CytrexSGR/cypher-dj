@@ -1,0 +1,52 @@
+{
+ "schema": 1,
+ "name": "Classic Flanger / negative hollow",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-flanger-klassik",
+ "werte": {
+  "knob1": 0.1,
+  "knob2": 0.45,
+  "knob3": 0.4347,
+  "knob4": 0.0,
+  "knob5": 0.2857,
+  "knob6": 0.6316,
+  "knob7": 1.0,
+  "knob8": 0.5,
+  "knob9": 0.5,
+  "knob10": 0.0,
+  "knob11": 0.0,
+  "knob12": 0.5,
+  "knob13": 0.4917,
+  "knob14": 1.0,
+  "knob15": 0.0,
+  "knob16": 0.0,
+  "knob17": 1.0
+ },
+ "beschreibung": {
+  "art": "modulation",
+  "unterart": "flanger",
+  "charakter": [
+   "thin",
+   "wide",
+   "evolving"
+  ],
+  "genre": [
+   "ambient",
+   "house",
+   "progressive"
+  ],
+  "einsatz": [
+   "breakdown",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "Depth -80 %, inverted feedback, Wide, free sweep at 0.3 Hz; the notches turn into a hollow, vowel like drift across both sides."
+ },
+ "tags": [
+  "fx-flanger-klassik"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-04T00:00:00.000Z",
+ "geaendert": "2026-12-04T00:00:00.000Z"
+}

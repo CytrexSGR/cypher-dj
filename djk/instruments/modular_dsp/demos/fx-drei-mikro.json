@@ -1,0 +1,1535 @@
+{
+ "format": "baukasten/2",
+ "name": "fx-drei-mikro",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "Mic 2 Distance",
+  "2": "Mic 2 Lateral",
+  "3": "Mic 3 Distance",
+  "4": "Mic 3 Lateral",
+  "5": "Gate Threshold",
+  "6": "Gate Release",
+  "7": "Gate Hold",
+  "8": "Gate Pre",
+  "9": "Comp Threshold",
+  "10": "Comp Ratio",
+  "11": "Comp Release",
+  "12": "Comp Gain",
+  "13": "Room Decay",
+  "14": "Diffusion",
+  "15": "High Frequency Gain",
+  "16": "Low Frequency Gain",
+  "17": "Room Mic Fader",
+  "18": "Mix"
+ },
+ "knoten": [
+  {
+   "id": "ein",
+   "art": "eingang"
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  },
+  {
+   "id": "d2",
+   "art": "regler",
+   "nr": 1,
+   "min": 0,
+   "max": 1,
+   "mitte": 0.4
+  },
+  {
+   "id": "l2",
+   "art": "regler",
+   "nr": 2,
+   "min": -1,
+   "max": 1,
+   "mitte": -0.5
+  },
+  {
+   "id": "d3",
+   "art": "regler",
+   "nr": 3,
+   "min": 0,
+   "max": 1,
+   "mitte": 0.8
+  },
+  {
+   "id": "l3",
+   "art": "regler",
+   "nr": 4,
+   "min": -1,
+   "max": 1,
+   "mitte": 0.5
+  },
+  {
+   "id": "gth",
+   "art": "regler",
+   "nr": 5,
+   "min": -60,
+   "max": 0,
+   "mitte": -30
+  },
+  {
+   "id": "grel",
+   "art": "regler",
+   "nr": 6,
+   "min": 5,
+   "max": 2000,
+   "log": 1,
+   "mitte": 300
+  },
+  {
+   "id": "ghold",
+   "art": "regler",
+   "nr": 7,
+   "min": 0,
+   "max": 2000,
+   "mitte": 400
+  },
+  {
+   "id": "gpre",
+   "art": "regler",
+   "nr": 8,
+   "min": 0,
+   "max": 1,
+   "mitte": 1e-06
+  },
+  {
+   "id": "cth",
+   "art": "regler",
+   "nr": 9,
+   "min": -40,
+   "max": 0,
+   "mitte": -20
+  },
+  {
+   "id": "crat",
+   "art": "regler",
+   "nr": 10,
+   "min": 1,
+   "max": 20,
+   "log": 1,
+   "mitte": 5
+  },
+  {
+   "id": "cinv",
+   "art": "regler",
+   "nr": 10,
+   "min": 1,
+   "max": 0.05,
+   "log": 1,
+   "mitte": 0.2
+  },
+  {
+   "id": "crel",
+   "art": "regler",
+   "nr": 11,
+   "min": 20,
+   "max": 1000,
+   "log": 1,
+   "mitte": 100
+  },
+  {
+   "id": "cg",
+   "art": "regler",
+   "nr": 12,
+   "min": 0,
+   "max": 24,
+   "mitte": 6
+  },
+  {
+   "id": "decay",
+   "art": "regler",
+   "nr": 13,
+   "min": 0.3,
+   "max": 7,
+   "log": 1,
+   "mitte": 2
+  },
+  {
+   "id": "dif",
+   "art": "regler",
+   "nr": 14,
+   "min": 0,
+   "max": 1,
+   "mitte": 0.5
+  },
+  {
+   "id": "hg",
+   "art": "regler",
+   "nr": 15,
+   "min": -18,
+   "max": 0,
+   "mitte": -3
+  },
+  {
+   "id": "hk",
+   "art": "regler",
+   "nr": 15,
+   "min": 1500,
+   "max": 12000,
+   "log": 1,
+   "mitte": 8000
+  },
+  {
+   "id": "lg",
+   "art": "regler",
+   "nr": 16,
+   "min": -12,
+   "max": 12,
+   "mitte": 0
+  },
+  {
+   "id": "lt",
+   "art": "regler",
+   "nr": 16,
+   "min": 0.6,
+   "max": 1.6,
+   "mitte": 1
+  },
+  {
+   "id": "fad",
+   "art": "regler",
+   "nr": 17,
+   "min": -60,
+   "max": 6,
+   "mitte": -6
+  },
+  {
+   "id": "mix",
+   "art": "regler",
+   "nr": 18,
+   "min": 0,
+   "max": 1,
+   "mitte": 0.5
+  },
+  {
+   "id": "eins",
+   "art": "konst",
+   "wert": 1.0
+  },
+  {
+   "id": "fgst",
+   "art": "mul",
+   "b": 1.9931535
+  },
+  {
+   "id": "fg",
+   "art": "transponiere",
+   "hz": 1
+  },
+  {
+   "id": "fgo",
+   "art": "add",
+   "b": -0.001
+  },
+  {
+   "id": "fgn",
+   "art": "mul",
+   "b": 1.001001001001001
+  },
+  {
+   "id": "cgnst",
+   "art": "mul",
+   "b": 1.9931535
+  },
+  {
+   "id": "cgn",
+   "art": "transponiere",
+   "hz": 1
+  },
+  {
+   "id": "q_room",
+   "art": "eq",
+   "t1": 2,
+   "f1": 300.0,
+   "t2": 3,
+   "f2": 4000.0
+  },
+  {
+   "id": "f",
+   "art": "fdn",
+   "mix": 1.0,
+   "pre": 0.0
+  },
+  {
+   "id": "dc",
+   "art": "mul",
+   "b": 1.17
+  },
+  {
+   "id": "mdm",
+   "art": "mul",
+   "b": 0.5
+  },
+  {
+   "id": "md",
+   "art": "add",
+   "b": 0.1
+  },
+  {
+   "id": "tpm",
+   "art": "mul",
+   "b": 26
+  },
+  {
+   "id": "tp",
+   "art": "add",
+   "b": 6
+  },
+  {
+   "id": "mt2",
+   "art": "multitap",
+   "spread": 0.3,
+   "taper": -0.5,
+   "breite": 1.0,
+   "fb": 0.0,
+   "mix": 1.0,
+   "max": 200.0
+  },
+  {
+   "id": "lam2",
+   "art": "mul",
+   "b": 70.0
+  },
+  {
+   "id": "la2",
+   "art": "add",
+   "b": 25.0
+  },
+  {
+   "id": "gdn2",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "gdi2",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "gd2",
+   "art": "mul",
+   "b": 0.7
+  },
+  {
+   "id": "zt2",
+   "art": "mul",
+   "b": 120.0
+  },
+  {
+   "id": "pn2",
+   "art": "pan",
+   "breite": 1.0
+  },
+  {
+   "id": "ne2l",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "er2l",
+   "art": "add"
+  },
+  {
+   "id": "fr2l",
+   "art": "mul",
+   "b": 0.7
+  },
+  {
+   "id": "di2l",
+   "art": "mul"
+  },
+  {
+   "id": "sp2l",
+   "art": "mul",
+   "b": 0.7
+  },
+  {
+   "id": "cd2l",
+   "art": "add"
+  },
+  {
+   "id": "cs2l",
+   "art": "add"
+  },
+  {
+   "id": "lt2l",
+   "art": "leitung",
+   "max": 130,
+   "glatt": 60
+  },
+  {
+   "id": "ne2r",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "er2r",
+   "art": "add"
+  },
+  {
+   "id": "fr2r",
+   "art": "mul",
+   "b": 0.7
+  },
+  {
+   "id": "di2r",
+   "art": "mul"
+  },
+  {
+   "id": "sp2r",
+   "art": "mul",
+   "b": 0.7
+  },
+  {
+   "id": "cd2r",
+   "art": "add"
+  },
+  {
+   "id": "cs2r",
+   "art": "add"
+  },
+  {
+   "id": "lt2r",
+   "art": "leitung",
+   "max": 130,
+   "glatt": 60
+  },
+  {
+   "id": "mt3",
+   "art": "multitap",
+   "spread": -0.3,
+   "taper": -0.5,
+   "breite": 1.0,
+   "fb": 0.0,
+   "mix": 1.0,
+   "max": 200.0
+  },
+  {
+   "id": "lam3",
+   "art": "mul",
+   "b": 70.0
+  },
+  {
+   "id": "la3",
+   "art": "add",
+   "b": 25.0
+  },
+  {
+   "id": "gdn3",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "gdi3",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "gd3",
+   "art": "mul",
+   "b": 0.7
+  },
+  {
+   "id": "zt3",
+   "art": "mul",
+   "b": 120.0
+  },
+  {
+   "id": "pn3",
+   "art": "pan",
+   "breite": 1.0
+  },
+  {
+   "id": "ne3l",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "er3l",
+   "art": "add"
+  },
+  {
+   "id": "fr3l",
+   "art": "mul",
+   "b": 0.7
+  },
+  {
+   "id": "di3l",
+   "art": "mul"
+  },
+  {
+   "id": "sp3l",
+   "art": "mul",
+   "b": 0.7
+  },
+  {
+   "id": "cd3l",
+   "art": "add"
+  },
+  {
+   "id": "cs3l",
+   "art": "add"
+  },
+  {
+   "id": "lt3l",
+   "art": "leitung",
+   "max": 130,
+   "glatt": 60
+  },
+  {
+   "id": "ne3r",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "er3r",
+   "art": "add"
+  },
+  {
+   "id": "fr3r",
+   "art": "mul",
+   "b": 0.7
+  },
+  {
+   "id": "di3r",
+   "art": "mul"
+  },
+  {
+   "id": "sp3r",
+   "art": "mul",
+   "b": 0.7
+  },
+  {
+   "id": "cd3r",
+   "art": "add"
+  },
+  {
+   "id": "cs3r",
+   "art": "add"
+  },
+  {
+   "id": "lt3r",
+   "art": "leitung",
+   "max": 130,
+   "glatt": 60
+  },
+  {
+   "id": "q_m1",
+   "art": "eq",
+   "t1": 5,
+   "f1": 150.0,
+   "s1": 0,
+   "t2": 6,
+   "f2": 8000.0,
+   "s2": 0
+  },
+  {
+   "id": "m1tl",
+   "art": "mul",
+   "b": 0.1
+  },
+  {
+   "id": "m1l",
+   "art": "add"
+  },
+  {
+   "id": "m1tr",
+   "art": "mul",
+   "b": 0.1
+  },
+  {
+   "id": "m1r",
+   "art": "add"
+  },
+  {
+   "id": "cr1",
+   "art": "add",
+   "b": -1
+  },
+  {
+   "id": "cf",
+   "art": "mul"
+  },
+  {
+   "id": "cp",
+   "art": "kennlinie",
+   "knie": 6.0,
+   "attack": 20.0,
+   "daempf_max": 40.0,
+   "gain_max": 0.0
+  },
+  {
+   "id": "gpn",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "gpi",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "k1m",
+   "art": "add"
+  },
+  {
+   "id": "gts",
+   "art": "mul",
+   "b": -1.9931535
+  },
+  {
+   "id": "gsk",
+   "art": "transponiere",
+   "hz": 1
+  },
+  {
+   "id": "gd",
+   "art": "gate",
+   "schwelle": 0.0,
+   "hyst": 6.0,
+   "tiefe": 60.0,
+   "attack": 0.3,
+   "release": 1.0
+  },
+  {
+   "id": "ko2",
+   "art": "add"
+  },
+  {
+   "id": "kown2",
+   "art": "mul"
+  },
+  {
+   "id": "kpre2",
+   "art": "mul"
+  },
+  {
+   "id": "kk2",
+   "art": "add"
+  },
+  {
+   "id": "ks2",
+   "art": "mul"
+  },
+  {
+   "id": "ko3",
+   "art": "add"
+  },
+  {
+   "id": "kown3",
+   "art": "mul"
+  },
+  {
+   "id": "kpre3",
+   "art": "mul"
+  },
+  {
+   "id": "kk3",
+   "art": "add"
+  },
+  {
+   "id": "ks3",
+   "art": "mul"
+  },
+  {
+   "id": "fh",
+   "art": "funktion",
+   "steigen": 0.0001
+  },
+  {
+   "id": "fg1",
+   "art": "funktion",
+   "steigen": 0.002
+  },
+  {
+   "id": "hz",
+   "art": "mul",
+   "b": 0.002
+  },
+  {
+   "id": "rz",
+   "art": "mul",
+   "b": 0.001
+  },
+  {
+   "id": "gg",
+   "art": "mul"
+  },
+  {
+   "id": "nmx",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "imx",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "c1l",
+   "art": "mul"
+  },
+  {
+   "id": "g2l",
+   "art": "mul"
+  },
+  {
+   "id": "wbl",
+   "art": "add"
+  },
+  {
+   "id": "g3l",
+   "art": "mul"
+  },
+  {
+   "id": "wal",
+   "art": "add"
+  },
+  {
+   "id": "oll",
+   "art": "saett",
+   "antrieb": -6.021
+  },
+  {
+   "id": "ovl",
+   "art": "mul",
+   "b": 2
+  },
+  {
+   "id": "drl",
+   "art": "mul"
+  },
+  {
+   "id": "nwl",
+   "art": "mul"
+  },
+  {
+   "id": "ol",
+   "art": "add"
+  },
+  {
+   "id": "c1r",
+   "art": "mul"
+  },
+  {
+   "id": "g2r",
+   "art": "mul"
+  },
+  {
+   "id": "wbr",
+   "art": "add"
+  },
+  {
+   "id": "g3r",
+   "art": "mul"
+  },
+  {
+   "id": "war",
+   "art": "add"
+  },
+  {
+   "id": "olr",
+   "art": "saett",
+   "antrieb": -6.021
+  },
+  {
+   "id": "ovr",
+   "art": "mul",
+   "b": 2
+  },
+  {
+   "id": "drr",
+   "art": "mul"
+  },
+  {
+   "id": "nwr",
+   "art": "mul"
+  },
+  {
+   "id": "or",
+   "art": "add"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "fad.aus",
+   "nach": "fgst.a"
+  },
+  {
+   "von": "fgst.aus",
+   "nach": "fg.st"
+  },
+  {
+   "von": "fg.aus",
+   "nach": "fgo.a"
+  },
+  {
+   "von": "fgo.aus",
+   "nach": "fgn.a"
+  },
+  {
+   "von": "cg.aus",
+   "nach": "cgnst.a"
+  },
+  {
+   "von": "cgnst.aus",
+   "nach": "cgn.st"
+  },
+  {
+   "von": "ein.l",
+   "nach": "q_room.l"
+  },
+  {
+   "von": "ein.r",
+   "nach": "q_room.r"
+  },
+  {
+   "von": "lg.aus",
+   "nach": "q_room.g1"
+  },
+  {
+   "von": "hg.aus",
+   "nach": "q_room.g2"
+  },
+  {
+   "von": "q_room.l",
+   "nach": "f.l"
+  },
+  {
+   "von": "q_room.r",
+   "nach": "f.r"
+  },
+  {
+   "von": "decay.aus",
+   "nach": "dc.a"
+  },
+  {
+   "von": "dc.aus",
+   "nach": "f.decay"
+  },
+  {
+   "von": "hk.aus",
+   "nach": "f.hoch"
+  },
+  {
+   "von": "lt.aus",
+   "nach": "f.tief"
+  },
+  {
+   "von": "dif.aus",
+   "nach": "mdm.a"
+  },
+  {
+   "von": "mdm.aus",
+   "nach": "md.a"
+  },
+  {
+   "von": "md.aus",
+   "nach": "f.mod"
+  },
+  {
+   "von": "dif.aus",
+   "nach": "tpm.a"
+  },
+  {
+   "von": "tpm.aus",
+   "nach": "tp.a"
+  },
+  {
+   "von": "q_room.l",
+   "nach": "mt2.l"
+  },
+  {
+   "von": "q_room.r",
+   "nach": "mt2.r"
+  },
+  {
+   "von": "tp.aus",
+   "nach": "mt2.taps"
+  },
+  {
+   "von": "d2.aus",
+   "nach": "lam2.a"
+  },
+  {
+   "von": "lam2.aus",
+   "nach": "la2.a"
+  },
+  {
+   "von": "la2.aus",
+   "nach": "mt2.laenge"
+  },
+  {
+   "von": "d2.aus",
+   "nach": "gdn2.a"
+  },
+  {
+   "von": "gdn2.aus",
+   "nach": "gdi2.a"
+  },
+  {
+   "von": "gdi2.aus",
+   "nach": "gd2.a"
+  },
+  {
+   "von": "d2.aus",
+   "nach": "zt2.a"
+  },
+  {
+   "von": "l2.aus",
+   "nach": "pn2.pan"
+  },
+  {
+   "von": "q_room.l",
+   "nach": "ne2l.a"
+  },
+  {
+   "von": "mt2.l",
+   "nach": "er2l.a"
+  },
+  {
+   "von": "ne2l.aus",
+   "nach": "er2l.b"
+  },
+  {
+   "von": "er2l.aus",
+   "nach": "fr2l.a"
+  },
+  {
+   "von": "q_room.l",
+   "nach": "di2l.a"
+  },
+  {
+   "von": "gd2.aus",
+   "nach": "di2l.b"
+  },
+  {
+   "von": "f.l",
+   "nach": "sp2l.a"
+  },
+  {
+   "von": "di2l.aus",
+   "nach": "cd2l.a"
+  },
+  {
+   "von": "fr2l.aus",
+   "nach": "cd2l.b"
+  },
+  {
+   "von": "cd2l.aus",
+   "nach": "cs2l.a"
+  },
+  {
+   "von": "sp2l.aus",
+   "nach": "cs2l.b"
+  },
+  {
+   "von": "cs2l.aus",
+   "nach": "lt2l.x"
+  },
+  {
+   "von": "zt2.aus",
+   "nach": "lt2l.zeit"
+  },
+  {
+   "von": "lt2l.aus",
+   "nach": "pn2.l"
+  },
+  {
+   "von": "q_room.r",
+   "nach": "ne2r.a"
+  },
+  {
+   "von": "mt2.r",
+   "nach": "er2r.a"
+  },
+  {
+   "von": "ne2r.aus",
+   "nach": "er2r.b"
+  },
+  {
+   "von": "er2r.aus",
+   "nach": "fr2r.a"
+  },
+  {
+   "von": "q_room.r",
+   "nach": "di2r.a"
+  },
+  {
+   "von": "gd2.aus",
+   "nach": "di2r.b"
+  },
+  {
+   "von": "f.r",
+   "nach": "sp2r.a"
+  },
+  {
+   "von": "di2r.aus",
+   "nach": "cd2r.a"
+  },
+  {
+   "von": "fr2r.aus",
+   "nach": "cd2r.b"
+  },
+  {
+   "von": "cd2r.aus",
+   "nach": "cs2r.a"
+  },
+  {
+   "von": "sp2r.aus",
+   "nach": "cs2r.b"
+  },
+  {
+   "von": "cs2r.aus",
+   "nach": "lt2r.x"
+  },
+  {
+   "von": "zt2.aus",
+   "nach": "lt2r.zeit"
+  },
+  {
+   "von": "lt2r.aus",
+   "nach": "pn2.r"
+  },
+  {
+   "von": "q_room.l",
+   "nach": "mt3.l"
+  },
+  {
+   "von": "q_room.r",
+   "nach": "mt3.r"
+  },
+  {
+   "von": "tp.aus",
+   "nach": "mt3.taps"
+  },
+  {
+   "von": "d3.aus",
+   "nach": "lam3.a"
+  },
+  {
+   "von": "lam3.aus",
+   "nach": "la3.a"
+  },
+  {
+   "von": "la3.aus",
+   "nach": "mt3.laenge"
+  },
+  {
+   "von": "d3.aus",
+   "nach": "gdn3.a"
+  },
+  {
+   "von": "gdn3.aus",
+   "nach": "gdi3.a"
+  },
+  {
+   "von": "gdi3.aus",
+   "nach": "gd3.a"
+  },
+  {
+   "von": "d3.aus",
+   "nach": "zt3.a"
+  },
+  {
+   "von": "l3.aus",
+   "nach": "pn3.pan"
+  },
+  {
+   "von": "q_room.l",
+   "nach": "ne3l.a"
+  },
+  {
+   "von": "mt3.l",
+   "nach": "er3l.a"
+  },
+  {
+   "von": "ne3l.aus",
+   "nach": "er3l.b"
+  },
+  {
+   "von": "er3l.aus",
+   "nach": "fr3l.a"
+  },
+  {
+   "von": "q_room.l",
+   "nach": "di3l.a"
+  },
+  {
+   "von": "gd3.aus",
+   "nach": "di3l.b"
+  },
+  {
+   "von": "f.l",
+   "nach": "sp3l.a"
+  },
+  {
+   "von": "di3l.aus",
+   "nach": "cd3l.a"
+  },
+  {
+   "von": "fr3l.aus",
+   "nach": "cd3l.b"
+  },
+  {
+   "von": "cd3l.aus",
+   "nach": "cs3l.a"
+  },
+  {
+   "von": "sp3l.aus",
+   "nach": "cs3l.b"
+  },
+  {
+   "von": "cs3l.aus",
+   "nach": "lt3l.x"
+  },
+  {
+   "von": "zt3.aus",
+   "nach": "lt3l.zeit"
+  },
+  {
+   "von": "lt3l.aus",
+   "nach": "pn3.l"
+  },
+  {
+   "von": "q_room.r",
+   "nach": "ne3r.a"
+  },
+  {
+   "von": "mt3.r",
+   "nach": "er3r.a"
+  },
+  {
+   "von": "ne3r.aus",
+   "nach": "er3r.b"
+  },
+  {
+   "von": "er3r.aus",
+   "nach": "fr3r.a"
+  },
+  {
+   "von": "q_room.r",
+   "nach": "di3r.a"
+  },
+  {
+   "von": "gd3.aus",
+   "nach": "di3r.b"
+  },
+  {
+   "von": "f.r",
+   "nach": "sp3r.a"
+  },
+  {
+   "von": "di3r.aus",
+   "nach": "cd3r.a"
+  },
+  {
+   "von": "fr3r.aus",
+   "nach": "cd3r.b"
+  },
+  {
+   "von": "cd3r.aus",
+   "nach": "cs3r.a"
+  },
+  {
+   "von": "sp3r.aus",
+   "nach": "cs3r.b"
+  },
+  {
+   "von": "cs3r.aus",
+   "nach": "lt3r.x"
+  },
+  {
+   "von": "zt3.aus",
+   "nach": "lt3r.zeit"
+  },
+  {
+   "von": "lt3r.aus",
+   "nach": "pn3.r"
+  },
+  {
+   "von": "f.l",
+   "nach": "m1tl.a"
+  },
+  {
+   "von": "ein.l",
+   "nach": "m1l.a"
+  },
+  {
+   "von": "m1tl.aus",
+   "nach": "m1l.b"
+  },
+  {
+   "von": "m1l.aus",
+   "nach": "q_m1.l"
+  },
+  {
+   "von": "f.r",
+   "nach": "m1tr.a"
+  },
+  {
+   "von": "ein.r",
+   "nach": "m1r.a"
+  },
+  {
+   "von": "m1tr.aus",
+   "nach": "m1r.b"
+  },
+  {
+   "von": "m1r.aus",
+   "nach": "q_m1.r"
+  },
+  {
+   "von": "crat.aus",
+   "nach": "cr1.a"
+  },
+  {
+   "von": "cr1.aus",
+   "nach": "cf.a"
+  },
+  {
+   "von": "cinv.aus",
+   "nach": "cf.b"
+  },
+  {
+   "von": "cf.aus",
+   "nach": "cp.funktion"
+  },
+  {
+   "von": "cth.aus",
+   "nach": "cp.schwelle"
+  },
+  {
+   "von": "crel.aus",
+   "nach": "cp.release"
+  },
+  {
+   "von": "q_m1.l",
+   "nach": "cp.l"
+  },
+  {
+   "von": "q_m1.r",
+   "nach": "cp.r"
+  },
+  {
+   "von": "gpre.aus",
+   "nach": "gpn.a"
+  },
+  {
+   "von": "gpn.aus",
+   "nach": "gpi.a"
+  },
+  {
+   "von": "q_m1.l",
+   "nach": "k1m.a"
+  },
+  {
+   "von": "q_m1.r",
+   "nach": "k1m.b"
+  },
+  {
+   "von": "gth.aus",
+   "nach": "gts.a"
+  },
+  {
+   "von": "gts.aus",
+   "nach": "gsk.st"
+  },
+  {
+   "von": "pn2.l",
+   "nach": "ko2.a"
+  },
+  {
+   "von": "pn2.r",
+   "nach": "ko2.b"
+  },
+  {
+   "von": "ko2.aus",
+   "nach": "kown2.a"
+  },
+  {
+   "von": "gpi.aus",
+   "nach": "kown2.b"
+  },
+  {
+   "von": "k1m.aus",
+   "nach": "kpre2.a"
+  },
+  {
+   "von": "gpre.aus",
+   "nach": "kpre2.b"
+  },
+  {
+   "von": "kown2.aus",
+   "nach": "kk2.a"
+  },
+  {
+   "von": "kpre2.aus",
+   "nach": "kk2.b"
+  },
+  {
+   "von": "kk2.aus",
+   "nach": "ks2.a"
+  },
+  {
+   "von": "gsk.aus",
+   "nach": "ks2.b"
+  },
+  {
+   "von": "ks2.aus",
+   "nach": "gd.kl"
+  },
+  {
+   "von": "pn3.l",
+   "nach": "ko3.a"
+  },
+  {
+   "von": "pn3.r",
+   "nach": "ko3.b"
+  },
+  {
+   "von": "ko3.aus",
+   "nach": "kown3.a"
+  },
+  {
+   "von": "gpi.aus",
+   "nach": "kown3.b"
+  },
+  {
+   "von": "k1m.aus",
+   "nach": "kpre3.a"
+  },
+  {
+   "von": "gpre.aus",
+   "nach": "kpre3.b"
+  },
+  {
+   "von": "kown3.aus",
+   "nach": "kk3.a"
+  },
+  {
+   "von": "kpre3.aus",
+   "nach": "kk3.b"
+  },
+  {
+   "von": "kk3.aus",
+   "nach": "ks3.a"
+  },
+  {
+   "von": "gsk.aus",
+   "nach": "ks3.b"
+  },
+  {
+   "von": "ks3.aus",
+   "nach": "gd.kr"
+  },
+  {
+   "von": "eins.aus",
+   "nach": "gd.l"
+  },
+  {
+   "von": "eins.aus",
+   "nach": "gd.r"
+  },
+  {
+   "von": "gd.l",
+   "nach": "fh.x"
+  },
+  {
+   "von": "ghold.aus",
+   "nach": "hz.a"
+  },
+  {
+   "von": "hz.aus",
+   "nach": "fh.fallen"
+  },
+  {
+   "von": "gd.l",
+   "nach": "fg1.trig"
+  },
+  {
+   "von": "fh.aus",
+   "nach": "fg1.halt"
+  },
+  {
+   "von": "grel.aus",
+   "nach": "rz.a"
+  },
+  {
+   "von": "rz.aus",
+   "nach": "fg1.fallen"
+  },
+  {
+   "von": "fg1.aus",
+   "nach": "gg.a"
+  },
+  {
+   "von": "fgn.aus",
+   "nach": "gg.b"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "nmx.a"
+  },
+  {
+   "von": "nmx.aus",
+   "nach": "imx.a"
+  },
+  {
+   "von": "cp.l",
+   "nach": "c1l.a"
+  },
+  {
+   "von": "cgn.aus",
+   "nach": "c1l.b"
+  },
+  {
+   "von": "pn2.l",
+   "nach": "g2l.a"
+  },
+  {
+   "von": "gg.aus",
+   "nach": "g2l.b"
+  },
+  {
+   "von": "c1l.aus",
+   "nach": "wbl.a"
+  },
+  {
+   "von": "g2l.aus",
+   "nach": "wbl.b"
+  },
+  {
+   "von": "pn3.l",
+   "nach": "g3l.a"
+  },
+  {
+   "von": "gg.aus",
+   "nach": "g3l.b"
+  },
+  {
+   "von": "wbl.aus",
+   "nach": "wal.a"
+  },
+  {
+   "von": "g3l.aus",
+   "nach": "wal.b"
+  },
+  {
+   "von": "wal.aus",
+   "nach": "oll.x"
+  },
+  {
+   "von": "oll.aus",
+   "nach": "ovl.a"
+  },
+  {
+   "von": "ein.l",
+   "nach": "drl.a"
+  },
+  {
+   "von": "imx.aus",
+   "nach": "drl.b"
+  },
+  {
+   "von": "ovl.aus",
+   "nach": "nwl.a"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "nwl.b"
+  },
+  {
+   "von": "drl.aus",
+   "nach": "ol.a"
+  },
+  {
+   "von": "nwl.aus",
+   "nach": "ol.b"
+  },
+  {
+   "von": "ol.aus",
+   "nach": "aus.l"
+  },
+  {
+   "von": "cp.r",
+   "nach": "c1r.a"
+  },
+  {
+   "von": "cgn.aus",
+   "nach": "c1r.b"
+  },
+  {
+   "von": "pn2.r",
+   "nach": "g2r.a"
+  },
+  {
+   "von": "gg.aus",
+   "nach": "g2r.b"
+  },
+  {
+   "von": "c1r.aus",
+   "nach": "wbr.a"
+  },
+  {
+   "von": "g2r.aus",
+   "nach": "wbr.b"
+  },
+  {
+   "von": "pn3.r",
+   "nach": "g3r.a"
+  },
+  {
+   "von": "gg.aus",
+   "nach": "g3r.b"
+  },
+  {
+   "von": "wbr.aus",
+   "nach": "war.a"
+  },
+  {
+   "von": "g3r.aus",
+   "nach": "war.b"
+  },
+  {
+   "von": "war.aus",
+   "nach": "olr.x"
+  },
+  {
+   "von": "olr.aus",
+   "nach": "ovr.a"
+  },
+  {
+   "von": "ein.r",
+   "nach": "drr.a"
+  },
+  {
+   "von": "imx.aus",
+   "nach": "drr.b"
+  },
+  {
+   "von": "ovr.aus",
+   "nach": "nwr.a"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "nwr.b"
+  },
+  {
+   "von": "drr.aus",
+   "nach": "or.a"
+  },
+  {
+   "von": "nwr.aus",
+   "nach": "or.b"
+  },
+  {
+   "von": "or.aus",
+   "nach": "aus.r"
+  }
+ ]
+}

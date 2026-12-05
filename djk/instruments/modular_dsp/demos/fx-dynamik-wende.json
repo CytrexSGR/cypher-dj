@@ -1,0 +1,331 @@
+{
+ "format": "baukasten/2",
+ "name": "fx-dynamik-wende",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "Function",
+  "2": "Threshold",
+  "3": "Attack",
+  "4": "Release",
+  "5": "Atten limit",
+  "6": "Gain limit",
+  "7": "Input cal",
+  "8": "Output cal",
+  "9": "Bass cut"
+ },
+ "knoten": [
+  {
+   "id": "ein",
+   "art": "eingang"
+  },
+  {
+   "id": "funktion",
+   "art": "regler",
+   "nr": 1,
+   "min": -3,
+   "max": 2,
+   "mitte": 0
+  },
+  {
+   "id": "schwelle",
+   "art": "regler",
+   "nr": 2,
+   "min": -60,
+   "max": 0,
+   "mitte": -20
+  },
+  {
+   "id": "attack",
+   "art": "regler",
+   "nr": 3,
+   "min": 0.1,
+   "max": 200,
+   "log": 1,
+   "mitte": 5
+  },
+  {
+   "id": "release",
+   "art": "regler",
+   "nr": 4,
+   "min": 5,
+   "max": 1000,
+   "log": 1,
+   "mitte": 100
+  },
+  {
+   "id": "daempf_max",
+   "art": "regler",
+   "nr": 5,
+   "min": 1,
+   "max": 30,
+   "mitte": 20
+  },
+  {
+   "id": "gain_max",
+   "art": "regler",
+   "nr": 6,
+   "min": 1,
+   "max": 30,
+   "mitte": 12
+  },
+  {
+   "id": "basscut",
+   "art": "regler",
+   "nr": 9,
+   "min": 0,
+   "max": 1,
+   "rastet": 1
+  },
+  {
+   "id": "incal",
+   "art": "regler",
+   "nr": 7,
+   "min": 0,
+   "max": 1,
+   "rastet": 1
+  },
+  {
+   "id": "ciw",
+   "art": "wahl",
+   "n": 4,
+   "blende": 20
+  },
+  {
+   "id": "ci0",
+   "art": "konst",
+   "wert": 1.0
+  },
+  {
+   "id": "ci1",
+   "art": "konst",
+   "wert": 0.316227766
+  },
+  {
+   "id": "ci2",
+   "art": "konst",
+   "wert": 0.1
+  },
+  {
+   "id": "ci3",
+   "art": "konst",
+   "wert": 0.031622777
+  },
+  {
+   "id": "outcal",
+   "art": "regler",
+   "nr": 8,
+   "min": 0,
+   "max": 1,
+   "rastet": 1
+  },
+  {
+   "id": "cow",
+   "art": "wahl",
+   "n": 4,
+   "blende": 20
+  },
+  {
+   "id": "co0",
+   "art": "konst",
+   "wert": 1.0
+  },
+  {
+   "id": "co1",
+   "art": "konst",
+   "wert": 3.16227766
+  },
+  {
+   "id": "co2",
+   "art": "konst",
+   "wert": 10.0
+  },
+  {
+   "id": "co3",
+   "art": "konst",
+   "wert": 31.622776602
+  },
+  {
+   "id": "mil",
+   "art": "mul"
+  },
+  {
+   "id": "mir",
+   "art": "mul"
+  },
+  {
+   "id": "bm",
+   "art": "mul",
+   "b": 130.0
+  },
+  {
+   "id": "bf",
+   "art": "add",
+   "b": 20.0
+  },
+  {
+   "id": "dh",
+   "art": "eq",
+   "t1": 5,
+   "s1": 0
+  },
+  {
+   "id": "q",
+   "art": "kennlinie",
+   "key": 1
+  },
+  {
+   "id": "mol",
+   "art": "mul"
+  },
+  {
+   "id": "mor",
+   "art": "mul"
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "incal.aus",
+   "nach": "ciw.wahl"
+  },
+  {
+   "von": "ci0.aus",
+   "nach": "ciw.e1"
+  },
+  {
+   "von": "ci1.aus",
+   "nach": "ciw.e2"
+  },
+  {
+   "von": "ci2.aus",
+   "nach": "ciw.e3"
+  },
+  {
+   "von": "ci3.aus",
+   "nach": "ciw.e4"
+  },
+  {
+   "von": "outcal.aus",
+   "nach": "cow.wahl"
+  },
+  {
+   "von": "co0.aus",
+   "nach": "cow.e1"
+  },
+  {
+   "von": "co1.aus",
+   "nach": "cow.e2"
+  },
+  {
+   "von": "co2.aus",
+   "nach": "cow.e3"
+  },
+  {
+   "von": "co3.aus",
+   "nach": "cow.e4"
+  },
+  {
+   "von": "ein.l",
+   "nach": "mil.a"
+  },
+  {
+   "von": "ein.r",
+   "nach": "mir.a"
+  },
+  {
+   "von": "ciw.aus",
+   "nach": "mil.b"
+  },
+  {
+   "von": "ciw.aus",
+   "nach": "mir.b"
+  },
+  {
+   "von": "basscut.aus",
+   "nach": "bm.a"
+  },
+  {
+   "von": "bm.aus",
+   "nach": "bf.a"
+  },
+  {
+   "von": "bf.aus",
+   "nach": "dh.f1"
+  },
+  {
+   "von": "mil.aus",
+   "nach": "dh.l"
+  },
+  {
+   "von": "mir.aus",
+   "nach": "dh.r"
+  },
+  {
+   "von": "mil.aus",
+   "nach": "q.l"
+  },
+  {
+   "von": "mir.aus",
+   "nach": "q.r"
+  },
+  {
+   "von": "dh.l",
+   "nach": "q.kl"
+  },
+  {
+   "von": "dh.r",
+   "nach": "q.kr"
+  },
+  {
+   "von": "funktion.aus",
+   "nach": "q.funktion"
+  },
+  {
+   "von": "schwelle.aus",
+   "nach": "q.schwelle"
+  },
+  {
+   "von": "attack.aus",
+   "nach": "q.attack"
+  },
+  {
+   "von": "release.aus",
+   "nach": "q.release"
+  },
+  {
+   "von": "daempf_max.aus",
+   "nach": "q.daempf_max"
+  },
+  {
+   "von": "gain_max.aus",
+   "nach": "q.gain_max"
+  },
+  {
+   "von": "q.l",
+   "nach": "mol.a"
+  },
+  {
+   "von": "q.r",
+   "nach": "mor.a"
+  },
+  {
+   "von": "cow.aus",
+   "nach": "mol.b"
+  },
+  {
+   "von": "cow.aus",
+   "nach": "mor.b"
+  },
+  {
+   "von": "mol.aus",
+   "nach": "aus.l"
+  },
+  {
+   "von": "mor.aus",
+   "nach": "aus.r"
+  }
+ ]
+}

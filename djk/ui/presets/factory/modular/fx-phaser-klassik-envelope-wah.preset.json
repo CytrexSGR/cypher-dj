@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "name": "Classic Phaser / envelope wah",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-phaser-klassik",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 1.0,
+  "knob3": 0.5,
+  "knob4": 0.5,
+  "knob5": 0.0,
+  "knob6": 0.0,
+  "knob7": 0.25,
+  "knob8": 0.4404,
+  "knob9": 0.7727,
+  "knob10": 0.0,
+  "knob11": 0.0,
+  "knob12": 0.5,
+  "knob13": 0.5
+ },
+ "beschreibung": {
+  "art": "modulation",
+  "unterart": "phaser",
+  "charakter": [
+   "tight",
+   "bright",
+   "aggressive"
+  ],
+  "genre": [
+   "electro",
+   "breaks",
+   "tech_house"
+  ],
+  "einsatz": [
+   "drop",
+   "mixdown"
+  ],
+  "energie": 4,
+  "text": "Shallow (three notches) opened by the input level: loud hits sweep up, release 200 ms, feedback 70 %; a vocal wah on bass and drums."
+ },
+ "tags": [
+  "fx-phaser-klassik"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-04T00:00:00.000Z",
+ "geaendert": "2026-12-04T00:00:00.000Z"
+}

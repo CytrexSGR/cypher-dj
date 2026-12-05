@@ -1,0 +1,215 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-tremolo-fm"
+ },
+ "title": "Tremolo FM",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "tremsec",
+    "modsec"
+   ],
+   [
+    "delaysec",
+    "motionsec",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "tremsec",
+   "title": "TREMOLO",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "depth",
+     "type": "knob",
+     "label": "Depth",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 0.75
+    },
+    {
+     "id": "speed",
+     "type": "knob",
+     "label": "Speed",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "shape",
+     "type": "knob",
+     "label": "Shape",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "scale": {
+      "labels": [
+       "Sine",
+       "Tri",
+       "Peak",
+       "Rand",
+       "Ramp",
+       "Square",
+       "S&H",
+       "Env",
+       "ADSR"
+      ]
+     },
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "modsec",
+   "title": "MODULATION",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "moddepth",
+     "type": "knob",
+     "label": "Mod Depth Amount",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.46
+    },
+    {
+     "id": "modspeed",
+     "type": "knob",
+     "label": "Mod Speed Amount",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0.64
+    },
+    {
+     "id": "modrate",
+     "type": "knob",
+     "label": "Mod Rate",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "x Speed"
+    },
+    {
+     "id": "modsource",
+     "type": "knob",
+     "label": "Mod Source",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "raw",
+     "default": 0.125,
+     "scale": {
+      "labels": [
+       "Sine",
+       "Tri",
+       "Peak",
+       "Rand",
+       "Ramp",
+       "Square",
+       "S&H",
+       "Env",
+       "ADSR"
+      ]
+     },
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "delaysec",
+   "title": "DELAYS",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "feedback",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.3
+    },
+    {
+     "id": "spread",
+     "type": "knob",
+     "label": "Spread",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "raw",
+     "default": 0.2,
+     "unit": "cent"
+    }
+   ]
+  },
+  {
+   "id": "motionsec",
+   "title": "MOTION",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "slow",
+     "type": "selector",
+     "label": "Slow",
+     "bind": {
+      "param": "k11"
+     },
+     "options": [
+      "Off",
+      "On"
+     ],
+     "default": 0
+    },
+    {
+     "id": "brake",
+     "type": "selector",
+     "label": "Brake",
+     "bind": {
+      "param": "k12"
+     },
+     "options": [
+      "Off",
+      "On"
+     ],
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.9
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,146 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-pitch-roh"
+ },
+ "title": "Raw Shifter",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "inp",
+    "shift",
+    "loop",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "inp",
+   "title": "IN",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "input",
+     "type": "knob",
+     "label": "Input",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "shift",
+   "title": "SHIFT",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "control",
+     "type": "selector",
+     "label": "Control",
+     "bind": {
+      "param": "k7"
+     },
+     "options": [
+      "Manual",
+      "Both",
+      "Sweep"
+     ],
+     "default": 0,
+     "span": 2
+    },
+    {
+     "id": "pitch",
+     "type": "knob",
+     "label": "Pitch",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st",
+     "wirkt": {
+      "ist": [
+       "control",
+       [
+        0,
+        1
+       ]
+      ]
+     },
+     "wirkt_text": "Control is Sweep: pick Manual or Both"
+    },
+    {
+     "id": "sweep",
+     "type": "knob",
+     "label": "Sweep",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "cent",
+     "wirkt": {
+      "ist": [
+       "control",
+       [
+        1,
+        2
+       ]
+      ]
+     },
+     "wirkt_text": "Control is Manual: pick Both or Sweep"
+    }
+   ]
+  },
+  {
+   "id": "loop",
+   "title": "DELAY",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "delay",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "feedback",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

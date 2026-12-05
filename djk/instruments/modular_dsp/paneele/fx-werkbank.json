@@ -1,0 +1,320 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-werkbank"
+ },
+ "title": "Patch Bench",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "delay1",
+    "pitch1",
+    "filter1",
+    "mod"
+   ],
+   [
+    "delay2",
+    "pitch2",
+    "filter2",
+    "route"
+   ],
+   [
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "delay1",
+   "title": "DELAY 1",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "d1",
+     "type": "knob",
+     "label": "Time",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "ms",
+     "default": 0.5333
+    },
+    {
+     "id": "fb1",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "delay2",
+   "title": "DELAY 2",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "d2",
+     "type": "knob",
+     "label": "Time",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "ms",
+     "default": 0.7333
+    },
+    {
+     "id": "fb2",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.375
+    }
+   ]
+  },
+  {
+   "id": "pitch1",
+   "title": "PITCH 1",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "p1",
+     "type": "knob",
+     "label": "Shift",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "raw",
+     "default": 0.7917,
+     "unit": "cent"
+    },
+    {
+     "id": "pd1",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "ms",
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "id": "pitch2",
+   "title": "PITCH 2",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "p2",
+     "type": "knob",
+     "label": "Shift",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "cent"
+    },
+    {
+     "id": "pd2",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "ms",
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "id": "filter1",
+   "title": "FILTER 1",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "f1t",
+     "type": "selector",
+     "label": "Type",
+     "bind": {
+      "param": "k20"
+     },
+     "options": [
+      "Low-pass",
+      "Band-pass",
+      "High-pass"
+     ],
+     "default": 0,
+     "span": 2
+    },
+    {
+     "id": "f1",
+     "type": "knob",
+     "label": "Frequency",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "hz",
+     "default": 0.6834
+    },
+    {
+     "id": "fq",
+     "type": "knob",
+     "label": "Q",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "raw",
+     "default": 0.2273,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "filter2",
+   "title": "FILTER 2",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "f2t",
+     "type": "selector",
+     "label": "Type",
+     "bind": {
+      "param": "k21"
+     },
+     "options": [
+      "Low-pass",
+      "Band-pass",
+      "High-pass"
+     ],
+     "default": 0,
+     "span": 2
+    },
+    {
+     "id": "f2",
+     "type": "knob",
+     "label": "Frequency",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "hz",
+     "default": 0.8471
+    }
+   ]
+  },
+  {
+   "id": "route",
+   "title": "PATCH",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "route",
+     "type": "selector",
+     "label": "Routing",
+     "bind": {
+      "param": "k19"
+     },
+     "options": [
+      "Series",
+      "Split"
+     ],
+     "default": 0,
+     "span": 2
+    },
+    {
+     "id": "hc",
+     "type": "knob",
+     "label": "High Cut",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "hz",
+     "default": 0.699
+    }
+   ]
+  },
+  {
+   "id": "mod",
+   "title": "LFO",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "lrate",
+     "type": "knob",
+     "label": "Rate",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "hz",
+     "default": 0.3843
+    },
+    {
+     "id": "ldepth",
+     "type": "knob",
+     "label": "Depth",
+     "bind": {
+      "param": "k17"
+     },
+     "format": "percent",
+     "default": 0.2
+    },
+    {
+     "id": "amod",
+     "type": "knob",
+     "label": "Amp Mod",
+     "bind": {
+      "param": "k18"
+     },
+     "format": "percent",
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "in",
+     "type": "knob",
+     "label": "In",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "out",
+     "type": "knob",
+     "label": "Out",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

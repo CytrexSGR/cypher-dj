@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Tremolo FM / pad drift",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-tremolo-fm",
+ "werte": {
+  "knob1": 0.8,
+  "knob2": 0.55,
+  "knob3": 0.3368,
+  "knob4": 0.0,
+  "knob5": 0.4211,
+  "knob6": 0.4,
+  "knob7": 0.3,
+  "knob8": 0.5,
+  "knob9": 0.3333,
+  "knob10": 0.125,
+  "knob11": 0.0,
+  "knob12": 0.0
+ },
+ "beschreibung": {
+  "art": "modulation",
+  "unterart": "tremolo",
+  "charakter": [
+   "warm",
+   "evolving",
+   "soft"
+  ],
+  "genre": [
+   "ambient",
+   "downtempo",
+   "progressive"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "Sine tremolo at 0.6 Hz, 55 % deep, a slow triangle that wanders its depth and speed, a 40 % feedback cloud detuned 12 cents; a drifting pad swell."
+ },
+ "tags": [
+  "fx-tremolo-fm"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-04T00:00:00.000Z",
+ "geaendert": "2026-12-04T00:00:00.000Z"
+}

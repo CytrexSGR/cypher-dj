@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Torn Hall / drum bus crush",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-hall-zerr",
+ "werte": {
+  "knob1": 0.4167,
+  "knob2": 0.6991,
+  "knob3": 0.1695,
+  "knob4": 0.0,
+  "knob5": 0.5556,
+  "knob6": 0.6111,
+  "knob7": 0.95,
+  "knob8": 0.3333,
+  "knob9": 0.0,
+  "knob10": 0.8533,
+  "knob11": 0.4444,
+  "knob12": 0
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "hall",
+  "charakter": [
+   "aggressive",
+   "dirty",
+   "metallic"
+  ],
+  "genre": [
+   "techno",
+   "hardstyle",
+   "breaks"
+  ],
+  "einsatz": [
+   "drop",
+   "mixdown"
+  ],
+  "energie": 5,
+  "text": "A small hard room pushed into heavy overdrive: size 0.4, drive nearly full, highs up, mix 25 %, blended under a drum bus."
+ },
+ "tags": [
+  "fx-hall-zerr"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

@@ -1,0 +1,196 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-rueck-pitch"
+ },
+ "title": "Reverse Shards",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "voice_a",
+    "voice_b",
+    "balsec"
+   ],
+   [
+    "hall",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "voice_a",
+   "title": "VOICE A",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "pitch_a",
+     "type": "knob",
+     "label": "Pitch",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "raw",
+     "default": 0.6458,
+     "unit": "cent"
+    },
+    {
+     "id": "delay_a",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "ms",
+     "default": 0.5809
+    },
+    {
+     "id": "feedback_a",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "percent",
+     "default": 0.6364
+    }
+   ]
+  },
+  {
+   "id": "voice_b",
+   "title": "VOICE B",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "pitch_b",
+     "type": "knob",
+     "label": "Pitch",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "raw",
+     "default": 0.25,
+     "unit": "cent"
+    },
+    {
+     "id": "delay_b",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "ms",
+     "default": 0.6144
+    },
+    {
+     "id": "feedback_b",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "balsec",
+   "title": "VOICES",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "balance",
+     "type": "knob",
+     "label": "Balance",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    },
+    {
+     "id": "oktave",
+     "type": "selector",
+     "label": "Octave up",
+     "bind": {
+      "param": "k13"
+     },
+     "options": [
+      "Off",
+      "On"
+     ],
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "hall",
+   "title": "REVERB",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "revmix",
+     "type": "knob",
+     "label": "Reverb",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "decay",
+     "type": "knob",
+     "label": "Decay",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "s"
+    }
+   ]
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "in",
+     "type": "knob",
+     "label": "In",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "out",
+     "type": "knob",
+     "label": "Out",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

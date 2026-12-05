@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Stereo Room / drum room",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-hall-stereoraum",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.1,
+  "knob3": 0.2559,
+  "knob4": 0.15,
+  "knob5": 0.9,
+  "knob6": 0.6195,
+  "knob7": 0.1875,
+  "knob8": 0.7604,
+  "knob9": 0.75,
+  "knob10": 0.5,
+  "knob11": 0.5,
+  "knob12": 0.0
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "room",
+  "charakter": [
+   "tight",
+   "punchy",
+   "wet"
+  ],
+  "genre": [
+   "techno",
+   "tech_house",
+   "breaks"
+  ],
+  "einsatz": [
+   "drop",
+   "build"
+  ],
+  "energie": 3,
+  "text": "A short, dense room close to the front: decay 0.65 s, strong early reflections, lows taken down 5 dB, mix 30 %, makes a kit bigger."
+ },
+ "tags": [
+  "fx-hall-stereoraum"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

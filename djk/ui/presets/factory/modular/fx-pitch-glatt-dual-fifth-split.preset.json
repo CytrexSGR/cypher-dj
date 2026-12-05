@@ -1,0 +1,68 @@
+{
+ "schema": 1,
+ "name": "Smooth Shifter Dual / fifth-split",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-pitch-glatt-dual",
+ "werte": {
+  "knob1": 0.8611,
+  "knob10": 0.5,
+  "knob11": 0.625,
+  "knob12": 0.4,
+  "knob13": 0.75,
+  "knob14": 0.5,
+  "knob15": 0.0,
+  "knob16": 0.6667,
+  "knob17": 0.0,
+  "knob18": 1.0,
+  "knob19": 0.0,
+  "knob2": 0.0,
+  "knob20": 0.125,
+  "knob21": 0.0,
+  "knob22": 0.0,
+  "knob23": 0.0,
+  "knob24": 0.5,
+  "knob25": 0.5,
+  "knob26": 0.625,
+  "knob27": 0.4,
+  "knob28": 0.75,
+  "knob29": 0.5,
+  "knob3": 1.0,
+  "knob30": 0.0,
+  "knob31": 0.0,
+  "knob32": 0.0,
+  "knob33": 1.0,
+  "knob4": 0.0,
+  "knob5": 0.125,
+  "knob6": 0.0,
+  "knob7": 0.0,
+  "knob8": 0.0,
+  "knob9": 0.5
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "simple",
+  "charakter": [
+   "wide",
+   "bright",
+   "evolving"
+  ],
+  "genre": [
+   "progressive",
+   "house",
+   "trance"
+  ],
+  "einsatz": [
+   "breakdown",
+   "drop"
+  ],
+  "energie": 3,
+  "text": "Link Reverse: A a fifth up, B a fifth down, splice search on, a 25 ms tap at -9 dB, mix 40 %; one move of Pitch A splits the voice in two directions."
+ },
+ "tags": [
+  "fx-pitch-glatt-dual"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

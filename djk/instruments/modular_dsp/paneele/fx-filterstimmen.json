@@ -1,0 +1,350 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-filterstimmen"
+ },
+ "title": "Filter Voices",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "v1",
+    "v2",
+    "v3",
+    "v4"
+   ],
+   [
+    "global",
+    "feedback",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "v1",
+   "title": "VOICE 1",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "t1",
+     "type": "knob",
+     "label": "Time",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "ms",
+     "default": 0.104167
+    },
+    {
+     "id": "f1",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "hz",
+     "default": 0.365637
+    },
+    {
+     "id": "q1",
+     "type": "knob",
+     "label": "Q",
+     "bind": {
+      "param": "k18"
+     },
+     "format": "raw",
+     "default": 0.487469,
+     "einheitlos": true
+    },
+    {
+     "id": "l1",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k22"
+     },
+     "format": "db",
+     "default": 0.75
+    }
+   ]
+  },
+  {
+   "id": "v2",
+   "title": "VOICE 2",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "t2",
+     "type": "knob",
+     "label": "Time",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "ms",
+     "default": 0.208333
+    },
+    {
+     "id": "f2",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "hz",
+     "default": 0.46598
+    },
+    {
+     "id": "q2",
+     "type": "knob",
+     "label": "Q",
+     "bind": {
+      "param": "k19"
+     },
+     "format": "raw",
+     "default": 0.487469,
+     "einheitlos": true
+    },
+    {
+     "id": "l2",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k23"
+     },
+     "format": "db",
+     "default": 0.75
+    }
+   ]
+  },
+  {
+   "id": "v3",
+   "title": "VOICE 3",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "t3",
+     "type": "knob",
+     "label": "Time",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "ms",
+     "default": 0.3125
+    },
+    {
+     "id": "f3",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "hz",
+     "default": 0.566323
+    },
+    {
+     "id": "q3",
+     "type": "knob",
+     "label": "Q",
+     "bind": {
+      "param": "k20"
+     },
+     "format": "raw",
+     "default": 0.487469,
+     "einheitlos": true
+    },
+    {
+     "id": "l3",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k24"
+     },
+     "format": "db",
+     "default": 0.75
+    }
+   ]
+  },
+  {
+   "id": "v4",
+   "title": "VOICE 4",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "t4",
+     "type": "knob",
+     "label": "Time",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "ms",
+     "default": 0.416667
+    },
+    {
+     "id": "f4",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k17"
+     },
+     "format": "hz",
+     "default": 0.666667
+    },
+    {
+     "id": "q4",
+     "type": "knob",
+     "label": "Q",
+     "bind": {
+      "param": "k21"
+     },
+     "format": "raw",
+     "default": 0.487469,
+     "einheitlos": true
+    },
+    {
+     "id": "l4",
+     "type": "knob",
+     "label": "Level",
+     "bind": {
+      "param": "k25"
+     },
+     "format": "db",
+     "default": 0.75
+    }
+   ]
+  },
+  {
+   "id": "global",
+   "title": "ALL VOICES",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "typ",
+     "type": "selector",
+     "label": "Filter type",
+     "bind": {
+      "param": "k26"
+     },
+     "options": [
+      "Band pass",
+      "Low pass",
+      "High pass",
+      "All pass",
+      "Notch"
+     ],
+     "default": 0,
+     "span": 2
+    },
+    {
+     "id": "dsc",
+     "type": "knob",
+     "label": "Delay x",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "x"
+    },
+    {
+     "id": "foff",
+     "type": "knob",
+     "label": "Freq offset",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st"
+    },
+    {
+     "id": "qsc",
+     "type": "knob",
+     "label": "Q x",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "x"
+    },
+    {
+     "id": "pan",
+     "type": "knob",
+     "label": "Pan",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "raw",
+     "default": 1,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "feedback",
+   "title": "FEEDBACK",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "fbt",
+     "type": "knob",
+     "label": "Time",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "fb",
+     "type": "knob",
+     "label": "Amount",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.263158
+    }
+   ]
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "in",
+     "type": "knob",
+     "label": "Input",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "out",
+     "type": "knob",
+     "label": "Output",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

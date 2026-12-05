@@ -3,6 +3,25 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-05, forty-seventh update (source only, no new package)
+
+Thirty new effect devices for Cypher Modular, each with a panel, three presets, a document and measured
+properties. They are built from the blocks that were already there; no new block, no change to the core. Built
+and measured, not yet judged by a listener.
+
+- **Equalisers and utilities:** Four Band EQ, Notch Set, Time Align, Dynamics Reverser, Drive Stage.
+- **Modulation:** Classic Phaser, Classic Flanger, Triple Chorus, Tremolo FM, Rotor.
+- **Channel strips and delays:** Channel Strip, Channel Strip XL (61 knobs), Taps, Filter Voices.
+- **Pitch:** Raw Shifter and its dual, Smooth Shifter and its dual, Fine Pitch, Reverse Shards, Diatonic Eight and
+  Diatonic Four (key and scale are set by hand), Patch Bench.
+- **Reverbs:** Vast, Stereo Room, Nine Rooms, Three Mic Room, Torn Hall, Shimmer Hall, Spring Lab.
+
+132 devices and 461 factory presets ship now. The document of each device says what it does not do and what it
+costs (from under 1 to about 15 percent of one core).
+
+On the page a device starts as designed, because its panel sets the start values. Loaded by a tool or as an
+insert stage, every knob starts in the middle until a factory preset is applied.
+
 ## 2026-12-05, forty-sixth update (source only, no new package)
 
 The tempo map of a production project, second part: what refused under a map now works.

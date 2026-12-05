@@ -1,0 +1,214 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-hall-schimmer"
+ },
+ "title": "Shimmer Hall",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "hall",
+    "pitch"
+   ],
+   [
+    "loop",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "hall",
+   "title": "HALL",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "decay",
+     "type": "knob",
+     "label": "Decay",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "s"
+    },
+    {
+     "id": "size",
+     "type": "knob",
+     "label": "Size",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    }
+   ]
+  },
+  {
+   "id": "pitch",
+   "title": "PITCH",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "pitch_a",
+     "type": "knob",
+     "label": "Pitch A",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "raw",
+     "default": 0.8,
+     "einheitlos": true,
+     "span": 2,
+     "scale": {
+      "labels": [
+       "-24",
+       "-19",
+       "-12",
+       "-7",
+       "-5",
+       "0",
+       "+5",
+       "+7",
+       "+12",
+       "+19",
+       "+24"
+      ]
+     }
+    },
+    {
+     "id": "pitch_b",
+     "type": "knob",
+     "label": "Pitch B",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "raw",
+     "default": 0.7,
+     "einheitlos": true,
+     "span": 2,
+     "scale": {
+      "labels": [
+       "-24",
+       "-19",
+       "-12",
+       "-7",
+       "-5",
+       "0",
+       "+5",
+       "+7",
+       "+12",
+       "+19",
+       "+24"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "loop",
+   "title": "LOOP",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "feedback",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "percent",
+     "default": 0.6
+    },
+    {
+     "id": "low",
+     "type": "knob",
+     "label": "Low Level",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "mid",
+     "type": "knob",
+     "label": "Mid Level",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "high",
+     "type": "knob",
+     "label": "High Level",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "delay",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "ms",
+     "default": 0.5,
+     "span": 2
+    },
+    {
+     "id": "sync",
+     "type": "selector",
+     "label": "Tempo Sync",
+     "bind": {
+      "param": "k11"
+     },
+     "options": [
+      "Off",
+      "Sync"
+     ],
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "freeze",
+     "type": "selector",
+     "label": "Freeze",
+     "bind": {
+      "param": "k12"
+     },
+     "options": [
+      "Off",
+      "On"
+     ],
+     "default": 0
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Shimmer Hall / dark sub wash",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-hall-schimmer",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.713,
+  "knob3": 0.75,
+  "knob4": 0.2,
+  "knob5": 0.5,
+  "knob6": 0.5658,
+  "knob7": 0.7,
+  "knob8": 0.45,
+  "knob9": 0.15,
+  "knob10": 0.55,
+  "knob11": 0,
+  "knob12": 0
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "shimmer",
+  "charakter": [
+   "wet",
+   "dark",
+   "thick"
+  ],
+  "genre": [
+   "ambient",
+   "downtempo",
+   "deep_house"
+  ],
+  "einsatz": [
+   "breakdown",
+   "intro"
+  ],
+  "energie": 2,
+  "text": "Tail that sinks an octave per round into a dark wash: decay 8 s, size 2, lows up, highs down, mix 30 %, made for a chord stab or a vocal."
+ },
+ "tags": [
+  "fx-hall-schimmer"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

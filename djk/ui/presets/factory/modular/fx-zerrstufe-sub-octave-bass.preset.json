@@ -1,0 +1,51 @@
+{
+ "schema": 1,
+ "name": "Drive Stage / Sub Octave Bass",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-zerrstufe",
+ "werte": {
+  "knob1": 0.7,
+  "knob2": 0.5,
+  "knob3": 0.7,
+  "knob4": 0.0,
+  "knob5": 0.5,
+  "knob6": 0.0,
+  "knob7": 0.3333,
+  "knob8": 1.0,
+  "knob9": 1.0,
+  "knob10": 0.25,
+  "knob11": 0.6,
+  "knob12": 0.6,
+  "knob13": 0.3892,
+  "knob14": 0.3,
+  "knob15": 0.5,
+  "knob16": 0.475
+ },
+ "beschreibung": {
+  "art": "saturation",
+  "unterart": "distortion",
+  "charakter": [
+   "thick",
+   "deep",
+   "dirty"
+  ],
+  "genre": [
+   "techno",
+   "acid",
+   "electro"
+  ],
+  "einsatz": [
+   "drop",
+   "mixdown"
+  ],
+  "energie": 4,
+  "text": "A bass line with a sub octave under it: Drive at half, compressed after the stage, Grit and Bass lifting the low end, Treble rolled off."
+ },
+ "tags": [
+  "fx-zerrstufe"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Shimmer Hall / breakdown rise",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-hall-schimmer",
+ "werte": {
+  "knob1": 0.6429,
+  "knob2": 0.6505,
+  "knob3": 0.5658,
+  "knob4": 0.8,
+  "knob5": 0.9,
+  "knob6": 0.5,
+  "knob7": 0.2,
+  "knob8": 0.5,
+  "knob9": 0.8,
+  "knob10": 0.8,
+  "knob11": 1,
+  "knob12": 0
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "shimmer",
+  "charakter": [
+   "wet",
+   "bright",
+   "evolving"
+  ],
+  "genre": [
+   "trance",
+   "progressive",
+   "techno"
+  ],
+  "einsatz": [
+   "build",
+   "transition"
+  ],
+  "energie": 4,
+  "text": "Fast climbing shimmer for a build: octave and octave plus fifth, delay on a note value, feedback 80 %, highs up, mix 50 %."
+ },
+ "tags": [
+  "fx-hall-schimmer"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

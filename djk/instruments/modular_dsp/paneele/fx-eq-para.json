@@ -1,0 +1,228 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-eq-para"
+ },
+ "title": "Four Band EQ",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "lowcut",
+    "low",
+    "mid",
+    "high",
+    "multi",
+    "highcut"
+   ],
+   [
+    "io"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "lowcut",
+   "title": "LOW CUT",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "lowcut",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "hz",
+     "default": 0.115497
+    }
+   ]
+  },
+  {
+   "id": "low",
+   "title": "LOW BAND",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "lowf",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "hz",
+     "default": 0.341303
+    },
+    {
+     "id": "loww",
+     "type": "knob",
+     "label": "Width",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "Q"
+    },
+    {
+     "id": "lowg",
+     "type": "knob",
+     "label": "Gain",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "mid",
+   "title": "MID BAND",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "midf",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "hz",
+     "default": 0.572414
+    },
+    {
+     "id": "midw",
+     "type": "knob",
+     "label": "Width",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "Q"
+    },
+    {
+     "id": "midg",
+     "type": "knob",
+     "label": "Gain",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "high",
+   "title": "HIGH BAND",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "highf",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "hz",
+     "default": 0.768622
+    },
+    {
+     "id": "highw",
+     "type": "knob",
+     "label": "Width",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "Q"
+    },
+    {
+     "id": "highg",
+     "type": "knob",
+     "label": "Gain",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "multi",
+   "title": "MULTI BAND",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "multif",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "hz",
+     "default": 0.689619
+    },
+    {
+     "id": "multiw",
+     "type": "knob",
+     "label": "Width",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "Q"
+    },
+    {
+     "id": "multig",
+     "type": "knob",
+     "label": "Gain",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "highcut",
+   "title": "HIGH CUT",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "highcut",
+     "type": "knob",
+     "label": "Freq",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "hz",
+     "default": 1
+    }
+   ]
+  },
+  {
+   "id": "io",
+   "title": "BANDS",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "io",
+     "type": "switch",
+     "label": "EQ in",
+     "bind": {
+      "param": "k15"
+     },
+     "default": 1
+    }
+   ]
+  }
+ ]
+}

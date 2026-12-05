@@ -1,0 +1,241 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-pitch-roh-dual"
+ },
+ "title": "Raw Shifter Dual",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "unita",
+    "unitb"
+   ],
+   [
+    "route",
+    "outsec"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "unita",
+   "title": "UNIT A",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "inputa",
+     "type": "knob",
+     "label": "Input",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "pitcha",
+     "type": "knob",
+     "label": "Pitch",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "raw",
+     "default": 0.5033333333333333,
+     "unit": "st"
+    },
+    {
+     "id": "sweepa",
+     "type": "knob",
+     "label": "Sweep",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "cent"
+    },
+    {
+     "id": "delaya",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "feedbacka",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.2
+    }
+   ]
+  },
+  {
+   "id": "unitb",
+   "title": "UNIT B",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "inputb",
+     "type": "knob",
+     "label": "Input",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "db",
+     "default": 0.5,
+     "wirkt": {
+      "ist": [
+       "link",
+       [
+        1
+       ]
+      ]
+     },
+     "wirkt_text": "Link follows unit A: set Link to Off"
+    },
+    {
+     "id": "pitchb",
+     "type": "knob",
+     "label": "Pitch",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "raw",
+     "default": 0.49666666666666665,
+     "unit": "st"
+    },
+    {
+     "id": "sweepb",
+     "type": "knob",
+     "label": "Sweep",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "cent",
+     "wirkt": {
+      "ist": [
+       "link",
+       [
+        1
+       ]
+      ]
+     },
+     "wirkt_text": "Link follows unit A: set Link to Off"
+    },
+    {
+     "id": "delayb",
+     "type": "knob",
+     "label": "Delay",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "ms",
+     "default": 0.5,
+     "wirkt": {
+      "ist": [
+       "link",
+       [
+        1
+       ]
+      ]
+     },
+     "wirkt_text": "Link follows unit A: set Link to Off"
+    },
+    {
+     "id": "feedbackb",
+     "type": "knob",
+     "label": "Feedback",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0.2,
+     "wirkt": {
+      "ist": [
+       "link",
+       [
+        1
+       ]
+      ]
+     },
+     "wirkt_text": "Link follows unit A: set Link to Off"
+    }
+   ]
+  },
+  {
+   "id": "route",
+   "title": "ROUTE",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "cross",
+     "type": "selector",
+     "label": "Cross",
+     "bind": {
+      "param": "k13"
+     },
+     "options": [
+      "Mono",
+      "Stereo",
+      "Both"
+     ],
+     "default": 0,
+     "span": 2
+    },
+    {
+     "id": "link",
+     "type": "selector",
+     "label": "Link",
+     "bind": {
+      "param": "k14"
+     },
+     "options": [
+      "Reverse",
+      "Off",
+      "Link"
+     ],
+     "default": 1,
+     "span": 2
+    }
+   ]
+  },
+  {
+   "id": "outsec",
+   "title": "OUT",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "width",
+     "type": "knob",
+     "label": "Width",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "percent",
+     "default": 1
+    },
+    {
+     "id": "mix",
+     "type": "knob",
+     "label": "Mix",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "percent",
+     "default": 0.5
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,49 @@
+{
+ "schema": 1,
+ "name": "Raw Shifter Dual / diverging-echoes",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-pitch-roh-dual",
+ "werte": {
+  "knob1": 0.5,
+  "knob10": 0.0,
+  "knob11": 1.0,
+  "knob12": 0.5,
+  "knob13": 0.5,
+  "knob14": 0.0,
+  "knob2": 0.5375,
+  "knob3": 0.6953,
+  "knob4": 0.375,
+  "knob5": 0.0,
+  "knob6": 0.5,
+  "knob7": 0.5,
+  "knob8": 0.6953,
+  "knob9": 0.375
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "simple",
+  "charakter": [
+   "wide",
+   "evolving",
+   "dirty"
+  ],
+  "genre": [
+   "techno",
+   "electro",
+   "idm"
+  ],
+  "einsatz": [
+   "build",
+   "transition"
+  ],
+  "energie": 3,
+  "text": "Link Reverse: A +0.9 st, B the mirror; Cross Stereo at 60 % feedback, 45 ms; the repeats run apart, one side up and the other down."
+ },
+ "tags": [
+  "fx-pitch-roh-dual"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

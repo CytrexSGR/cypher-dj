@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "name": "Spring Lab / tight snare",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-feder-physik",
+ "werte": {
+  "knob1": 0.4167,
+  "knob2": 0.2371,
+  "knob3": 0.3,
+  "knob4": 0.0,
+  "knob5": 0.6827,
+  "knob6": 0.4673,
+  "knob7": 0.5,
+  "knob8": 0,
+  "knob9": 0.5,
+  "knob10": 0,
+  "knob11": 0.0,
+  "knob12": 0.0,
+  "knob13": 0.0
+ },
+ "beschreibung": {
+  "art": "reverb",
+  "unterart": "spring",
+  "charakter": [
+   "wet",
+   "tight",
+   "metallic"
+  ],
+  "genre": [
+   "breaks",
+   "electro",
+   "dnb"
+  ],
+  "einsatz": [
+   "drop",
+   "mixdown"
+  ],
+  "energie": 3,
+  "text": "One spring in the small tank, decay 0.8 s, lows damped at 300 Hz and a metal peak at 4.5 kHz: a short boing behind a snare or a rim."
+ },
+ "tags": [
+  "fx-feder-physik"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}

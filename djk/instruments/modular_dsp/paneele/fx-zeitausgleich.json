@@ -1,0 +1,103 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "fx-zeitausgleich"
+ },
+ "title": "Time Align",
+ "akzent": "tuerkis",
+ "layout": {
+  "rows": [
+   [
+    "adjust",
+    "entry",
+    "polar"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "adjust",
+   "title": "ADJUST",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "coarse",
+     "type": "knob",
+     "label": "Coarse",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "fine",
+     "type": "knob",
+     "label": "Fine",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "us"
+    }
+   ]
+  },
+  {
+   "id": "entry",
+   "title": "OTHER UNITS",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "time",
+     "type": "knob",
+     "label": "Time",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "ms",
+     "default": 0.5
+    },
+    {
+     "id": "samples",
+     "type": "knob",
+     "label": "Samples",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "smp"
+    },
+    {
+     "id": "distance",
+     "type": "knob",
+     "label": "Distance",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "m"
+    }
+   ]
+  },
+  {
+   "id": "polar",
+   "title": "POLARITY",
+   "cols": 1,
+   "controls": [
+    {
+     "id": "invert",
+     "type": "switch",
+     "label": "Invert",
+     "bind": {
+      "param": "k3"
+     },
+     "default": 0
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,76 @@
+{
+ "schema": 1,
+ "name": "Diatonic Eight / Choir Stack",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-diatonik-acht",
+ "werte": {
+  "knob33": 0.5,
+  "knob34": 0.5,
+  "knob35": 0.55,
+  "knob36": 0.0,
+  "knob37": 0.0,
+  "knob38": 0.35,
+  "knob39": 0.0,
+  "knob40": 0.0,
+  "knob41": 0.0,
+  "knob25": 0.5714,
+  "knob1": 0.75,
+  "knob9": 0.1,
+  "knob17": 0.0,
+  "knob26": 0.6429,
+  "knob2": 0.75,
+  "knob10": 0.9,
+  "knob18": 0.08,
+  "knob27": 0.75,
+  "knob3": 0.6667,
+  "knob11": 0.3,
+  "knob19": 0.16,
+  "knob28": 0.3929,
+  "knob4": 0.6667,
+  "knob12": 0.7,
+  "knob20": 0.24,
+  "knob29": 0.8214,
+  "knob5": 0.5,
+  "knob13": 0.05,
+  "knob21": 0.32,
+  "knob30": 0.25,
+  "knob6": 0.5,
+  "knob14": 0.95,
+  "knob22": 0.4,
+  "knob31": 0.8929,
+  "knob7": 0.4886,
+  "knob15": 0.4,
+  "knob23": 0.48,
+  "knob32": 1.0,
+  "knob8": 0.4886,
+  "knob16": 0.6,
+  "knob24": 0.5086
+ },
+ "beschreibung": {
+  "art": "delay",
+  "unterart": "multitap",
+  "charakter": [
+   "warm",
+   "wide",
+   "smooth"
+  ],
+  "genre": [
+   "ambient",
+   "house"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown",
+   "build"
+  ],
+  "energie": 2,
+  "text": "Eight voices stacked in C major from the third up to two octaves above, panned wide and a few tens of milliseconds apart: a pad from one note."
+ },
+ "tags": [
+  "fx-diatonik-acht"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "angelegt": "2026-12-05T00:00:00.000Z",
+ "geaendert": "2026-12-05T00:00:00.000Z"
+}
