@@ -1,5 +1,6 @@
 // Tempo and keylock controls.
 import { keylockStand, keylockAnfrage, keylockMeldung } from './messages.js';
+import { linkText, linkKlassen, linkAnfrage, linkMeldung, clockStand, clockAnfrage, clockMeldung, clockText } from './link_clock.js';
 import { $, melde, zustand } from './page_state.js';
 
 // Plan Tempo-Folge: Master-Tempo. Enter im Feld oder − / + (Shift: 0,1); der Kern fährt es ab der nächsten Eins
@@ -39,7 +40,52 @@ async function schalteKeylock() {
   } catch (e) { melde(`Page server unreachable: ${e.message}`, true); }
 }
 
+// LINK: the Link bridge's state ({laeuft, an, teilnehmer}) comes in the start frame and as an SSE event `link`; a click asks the page server to switch.
+export function zeigeLink(stand) {
+  if (stand) zustand.link = stand;
+  const k = $('#link');
+  if (!k) return;
+  const s = zustand.link;
+  k.textContent = linkText(s);
+  for (const c of ['an', 'fehlt']) k.classList.toggle(c, linkKlassen(s).includes(c));
+  k.setAttribute('aria-pressed', String(!!(s?.laeuft && s.an)));
+}
+async function schalteLink() {
+  const body = linkAnfrage(zustand.link);
+  try {
+    const r = await fetch('/link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json();
+    window.djkGesendet.push({ link: body.an, code: r.status, antwort: j });
+    const m = linkMeldung(r.status, j);
+    if (m) melde(m, true);
+  } catch (e) { melde(`Page server unreachable: ${e.message}`, true); }
+}
+
+// CLOCK: the MIDI clock switch, the row `clock`; set over /regler, shown from the core's own report (unknown until it reported).
+export function zeigeClock() {
+  const k = $('#clock');
+  if (!k) return;
+  const an = clockStand(zustand.regler);
+  k.classList.toggle('an', an === true);
+  k.classList.toggle('unbekannt', an === null);
+  k.textContent = clockText(an);
+  k.setAttribute('aria-pressed', an === null ? 'mixed' : String(an));
+}
+async function schalteClock() {
+  const body = clockAnfrage(clockStand(zustand.regler));
+  try {
+    const r = await fetch('/regler', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json();
+    window.djkGesendet.push({ clock: body.nach, code: r.status, antwort: j });
+    const m = clockMeldung(r.status, j);
+    if (m) melde(m, true);
+  } catch (e) { melde(`Page server unreachable: ${e.message}`, true); }
+}
+
 export function bindeTempo() {
+  $('#clock')?.addEventListener('click', schalteClock);
+  zeigeClock();
+  $('#link')?.addEventListener('click', schalteLink);
   $('#keylock')?.addEventListener('click', schalteKeylock);
   zeigeKeylock();
   const f = $('#bpm');

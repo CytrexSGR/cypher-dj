@@ -228,6 +228,8 @@ P_LS_ABO=$(( KW_ABO + V ))
 P_WS=$(( KW_WS + V ))
 P_OF_ABO=$(( 47150 + V )); P_OF=$(( 47300 + V ))
 P_ERZ=$(( 47160 + V )); U_ERZ=cypherdj-erzeuger$SFX
+P_LINK=$(( 47175 + V )); U_LINK=cypherdj-link$SFX   # the Link bridge: beside the core, never in UNITS (it must not abort a start)
+AUSGANG_US=0   # output latency behind the core's master port; read from the audio server before the bridge starts
 [ -n "$I" ] && ARBEITSBESTAND=${ARBEITSBESTAND/\/cypherdj\//\/cypherdj-$I\/}
 URL=http://127.0.0.1:$P_OF/
 
@@ -358,7 +360,8 @@ KERN_CPUS=$(sed -n 's/^KERN_CPUS=//p' <<<"$KERNE_AUS"); STEMS_CPUS=$(sed -n 's/^
 if [ "$KERN_KERNE" = - ]; then KERN_TXT="kern process CYPHERDJ_KERN_CPUS"; else KERN_TXT="kern process $KERN_KERNE physical cores"; fi
 echo "Cores: $KERN_TXT (CPUs $KERN_CPUS), stems CPUs $STEMS_CPUS" >&2
 VARS=(--var "MASTER=$KMASTER" --var "CUE_ARG=$CUE_ARG" --var "TON_FREI=$TF_ARG" --var "KERN_ARGS=$KERN_ARGS" --var "KERN_CPUS=$KERN_CPUS" --var "STEMS_CPUS=$STEMS_CPUS"
-      --var "NODE=$NODE" --var "KERN_CLIENT=$KERN_CLIENT" --var "LEITSTAND_ARGS=$LS_ARGS" --var "OBERFLAECHE_ARGS=$OF_ARGS")
+      --var "NODE=$NODE" --var "KERN_CLIENT=$KERN_CLIENT" --var "LEITSTAND_ARGS=$LS_ARGS" --var "OBERFLAECHE_ARGS=$OF_ARGS"
+      --var "KERN_PORT=$P_KERN" --var "LINK_PORT=$P_LINK" --var "AUSGANG_US=$AUSGANG_US")
 
 # The page unit reads umgebung.env itself (EnvironmentFile of the template, which beats --setenv): a test instance gets a copy without the store variables,
 # so that its own folders win; the other lines (python, music, ...) stay. The owner's unit keeps the original file, byte for byte.
@@ -375,7 +378,7 @@ fi
 
 if [ "$MODUS" = vorlagen ]; then
   mkdir -p "$VORLAGEN_NACH"
-  for u in kern notbahn leitstand; do
+  for u in kern notbahn leitstand link; do
     python3 "$HIER/unit.py" --rendern "$VORLAGEN_NACH/cypherdj-$u.service.d/betrieb.conf" \
       --unit "$DJK/units/cypherdj-$u.service" --dropin "$VORL/cypherdj-$u.service.d/betrieb.conf" "${VARS[@]}" || exit 2
   done
@@ -538,7 +541,7 @@ port_frei() {  # $1 tcp|udp, $2 port, $3 wofür
   [ -z "$z" ] && return 0
   BELEGT+=("port $2/$1 ($3) is in use by $(echo "$z" | grep -o 'users:(([^)]*' | head -1 | sed 's/users:((//')")
 }
-port_frei udp "$P_KERN" "kern commands"; port_frei udp "$P_LS_ABO" "leitstand subscriber"
+port_frei udp "$P_LINK" "link bridge"; port_frei udp "$P_KERN" "kern commands"; port_frei udp "$P_LS_ABO" "leitstand subscriber"
 port_frei tcp "$P_WS" "leitstand websocket"; port_frei udp "$P_OF_ABO" "page subscriber"; port_frei tcp "$P_OF" "page"
 for f in "/dev/shm/cypherdj$SFX/bus" "/dev/shm/cypherdj$SFX/zustand"; do
   [ -e "$f" ] && fuser -s "$f" 2>/dev/null && BELEGT+=("$f is held by another process (foreign kern or notbahn)")
@@ -709,6 +712,26 @@ C=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$URL")
 [ "$C" = 200 ] || abbruch "page answers $C instead of 200" "$U_OF"
 echo "  page       ready   ($URL)"
 echo "  loops $LOOPS"
+# The Link bridge (beside the core, after the page: the page server asks it for its state). Not in UNITS: a bridge that does not come up only
+# warns, the studio never depends on it. It starts with Link off; the page's LINK button switches it on. djk-stop removes it by name.
+# The output latency behind the core's master port comes from the audio server (latency.py); the core adds its own delay (ausgang_vorhalt).
+systemctl --user stop "$U_LINK.service" 2>/dev/null; systemctl --user reset-failed "$U_LINK.service" 2>/dev/null   # leftover of a run without djk-stop
+if [ -x "$DJK/link/build/cypherdj-link" ]; then
+  if AUSGANG_US=$(python3 "$HIER/latency.py" "$KERN_CLIENT:master_L" 2>/dev/null) && [[ "$AUSGANG_US" =~ ^[0-9]+$ ]]; then :
+  else AUSGANG_US=0; echo "  warning    output latency of the master unknown: the Link beat is early by it"; fi
+  VARS+=(--var "AUSGANG_US=$AUSGANG_US")   # the later --var wins over the 0 of the first list
+  mapfile -t LINK_ARGS < <(python3 "$HIER/unit.py" --unit "$DJK/units/cypherdj-link.service" --dropin "$VORL/cypherdj-link.service.d/betrieb.conf" \
+    --djk "$DJK" "${VARS[@]}")
+  systemd-run --user --quiet --collect --unit="$U_LINK" ${I:+--setenv=CYPHERDJ_INSTANZ=$I} "${LINK_ARGS[@]}" 2>&1 | sed 's/^/    /' >&2
+  if [ "${PIPESTATUS[0]}" = 0 ] && warte 3 "$U_LINK" lauscht u "$P_LINK"; then
+    echo "  link       ready   (udp $P_LINK, output latency $AUSGANG_US us, Link off until switched on)"
+  else
+    echo "  warning    link bridge did not start${TOT:+ ($TOT)}; LINK shows as not running (journalctl --user -u $U_LINK)"
+    systemctl --user stop "$U_LINK.service" 2>/dev/null; systemctl --user reset-failed "$U_LINK.service" 2>/dev/null; TOT=""
+  fi
+else
+  echo "  link       not built (djk/link/build/cypherdj-link missing): LINK shows as not running"
+fi
 if [ "$STRUDEL" = 1 ]; then  # Plan 2026-09-27 + Studio S1: drei Strudel-Erzeuger (Drums, Bass, Melodie), je Unit, Port, Ordner
   for s in 1 2 3; do
     ZIEL=""

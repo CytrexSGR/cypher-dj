@@ -44,8 +44,13 @@ Bb -2; C# 7, E# 11 as ARA allows; accepted range -15 to 15); `intervalle` is ARA
 | `onsets` | false | `s`, `staerke` | 1 or more, by `s` |
 | `lautheit` | false | `lufs_integriert`, `true_peak_db` (numbers or null), `lufs_je_takt` (array of numbers or null) | exactly 1 |
 | `kurve` | false | `sr`, `hop` (integers >= 1), `f0_ct`, `konf` (arrays of equal length, 1 to 2^20 frames) | exactly 1 |
-| `abschnitte` | false | `name`, `von_s`, `bis_s` (> `von_s`), `von_viertel`, `bis_viertel`; no producer in slice 1 | 1 or more, by `von_s` |
+| `abschnitte` | false | `name`, `von_s`, `bis_s` (> `von_s`), `von_viertel`, `bis_viertel`; producer `werkstatt.abschnitte` | 1 or more, by `von_s` |
 | `groove` | false | `swing`, `versatz_ms` (16 numbers); no producer in slice 1 | exactly 1 |
+
+*Sections* (`abschnitte`) have a producer since the track structure on the deck: `werkstatt.abschnitte` (version "3", grade `erkannt`) runs at prepare time,
+after a re-render and by the batch tool `werkstatt.lauf_abschnitte`. Names are `intro`, `break`, `drop`, `outro`, `voll` (a full stretch that is no drop) and `unbekannt` (`aufbau` is off); they come from the thin runs of the loudness and bass share per bar. A reader treats
+adjacent entries of one name as one section; a mix-in cue goes to the first bar of the first `voll` section when that is not bar 1. A hand correction lives in the overlay
+`abschnitte.korrektur.json`; a producer run replaces only `abschnitte.json` and never overwrites the overlay.
 
 *`konf`* (optional on `tonarten` and `akkorde`, number or null) is a detector-specific confidence; its meaning belongs to the producer. For `akkorde` by
 `inhalt.akkorde` it is the cosine margin of the chosen chord template over the best other one (range -1..1); below `AKKORD_KONF_SCHWELLE` (0.0) a reader

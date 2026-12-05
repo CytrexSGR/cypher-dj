@@ -59,9 +59,10 @@ function eintrag(name: string, text: string): GraphEintrag | null {
 // uebersetzen.rs, Programm::latenz, D4); the page server does not link the engine, so this repeats the rule on the file: a limiter delays by
 // round(vorlauf * 48) - 1 (vorlauf in ms, default 2), a falter or a labor with ueber = 1 (their default) by the half-band filter, 69 samples (eq_dsp
 // ueberabtastung MITTE), and a node's latency is its own plus the largest latency of its inputs; edges with a delay (verzoegerung 1, or into a
-// leitung's x) do not count; the graph's latency is the largest at an `ausgang`. Macros are not expanded: a macro node counts the sum of the latency
-// blocks inside it, an upper bound (a graph may be left out of a choice too early, never offered with latency). Keep in step with the engine.
-const LATENZ_SR = 48000, LATENZ_HALBBAND = 69;
+// leitung's x) do not count; the graph's latency is the largest at an `ausgang`. Macros are expanded first, as the engine does (makro.rs aufloesen: inner nodes
+// `<instance>/<node>`, inner edges, outer edges through the macro's `ein` and `aus`), so parallel latency blocks inside a macro count once, like in the engine. Keep in step with the engine.
+export const LATENZ_SR = 48000;   // the engine runs its graphs at 48 kHz (cypher_bk_neu)
+const LATENZ_HALBBAND = 69;
 const LATENZ_FREI: Record<string, Record<string, number>> = { limiter: { vorlauf: 2 }, falter: { ueber: 1 }, labor: { ueber: 1 } };
 type RohKnoten = { art?: unknown; [w: string]: unknown };
 function knotenLatenz(k: RohKnoten): number {
@@ -72,18 +73,47 @@ function knotenLatenz(k: RohKnoten): number {
   if (art === 'labor') return Math.trunc(w('ueber')) === 0 || Math.trunc(w('ueber')) === 2 ? 0 : LATENZ_HALBBAND;
   return 0;
 }
+type RohKante = { von?: unknown; nach?: unknown; verzoegerung?: unknown };
+const liste = (z: unknown): string[] => (typeof z === 'string' ? [z] : Array.isArray(z) ? z.filter((x): x is string => typeof x === 'string') : []);
+/** The graph with every `makro:<name>` node replaced by the nodes and edges of the macro, like the engine's makro::aufloesen (no checks: the engine refuses what is malformed). */
+function makrosAufloesen(knotenRoh: unknown[], kantenRoh: unknown[], makros: unknown): { knoten: RohKnoten[]; kanten: RohKante[] } {
+  const defs = (typeof makros === 'object' && makros !== null ? makros : {}) as Record<string, { knoten?: unknown; kanten?: unknown; ein?: Record<string, unknown>; aus?: Record<string, unknown> }>;
+  const instanz = new Map<string, (typeof defs)[string]>();
+  const knoten: RohKnoten[] = [];
+  const kanten: RohKante[] = [];
+  for (const k of knotenRoh) {
+    if (typeof k !== 'object' || k === null) continue;
+    const kn = k as RohKnoten, art = typeof kn.art === 'string' ? kn.art : '';
+    const m = art.startsWith('makro:') && typeof kn.id === 'string' ? defs[art.slice(6)] : undefined;
+    if (!m || !Array.isArray(m.knoten)) { knoten.push(kn); continue; }
+    instanz.set(kn.id as string, m);
+    for (const ik of m.knoten) if (typeof ik === 'object' && ik !== null) knoten.push({ ...(ik as RohKnoten), id: `${kn.id}/${(ik as RohKnoten).id}` });
+    for (const e of Array.isArray(m.kanten) ? m.kanten : []) {
+      const { von, nach, verzoegerung } = (e ?? {}) as RohKante;
+      if (typeof von === 'string' && typeof nach === 'string') kanten.push({ von: `${kn.id}/${von}`, nach: `${kn.id}/${nach}`, verzoegerung });
+    }
+  }
+  for (const e of kantenRoh) {
+    const { von, nach, verzoegerung } = (e ?? {}) as RohKante;
+    if (typeof von !== 'string' || typeof nach !== 'string') continue;
+    const [vk, vp] = von.split('.'), [nk, np] = nach.split('.');
+    const vm = instanz.get(vk), nm = instanz.get(nk);
+    const v = vm ? (typeof vm.aus?.[vp] === 'string' ? `${vk}/${vm.aus[vp]}` : null) : von;
+    if (v === null) continue;
+    if (nm) for (const z of liste(nm.ein?.[np])) kanten.push({ von: v, nach: `${nk}/${z}`, verzoegerung });
+    else kanten.push({ von: v, nach, verzoegerung });
+  }
+  return { knoten, kanten };
+}
 export function graphLatenz(graph: unknown): number {
   const g = graph as { knoten?: unknown; kanten?: unknown; makros?: unknown } | null;
   if (typeof g !== 'object' || g === null || !Array.isArray(g.knoten)) return 0;
+  const flach = makrosAufloesen(g.knoten, Array.isArray(g.kanten) ? g.kanten : [], g.makros);
   const knoten = new Map<string, RohKnoten>();
-  for (const k of g.knoten) if (typeof k === 'object' && k !== null && typeof (k as { id?: unknown }).id === 'string') knoten.set((k as { id: string }).id, k as RohKnoten);
-  const makroLatenz = (name: string): number => {
-    const m = (g.makros as Record<string, { knoten?: unknown }> | undefined)?.[name];
-    return Array.isArray(m?.knoten) ? m.knoten.reduce((s: number, k: unknown) => s + (typeof k === 'object' && k !== null ? knotenLatenz(k as RohKnoten) : 0), 0) : 0;
-  };
+  for (const k of flach.knoten) if (typeof k.id === 'string') knoten.set(k.id, k);
   const ein = new Map<string, string[]>();   // node -> sources over edges without delay
-  for (const e of Array.isArray(g.kanten) ? g.kanten : []) {
-    const { von, nach, verzoegerung } = (e ?? {}) as { von?: unknown; nach?: unknown; verzoegerung?: unknown };
+  for (const e of flach.kanten) {
+    const { von, nach, verzoegerung } = e;
     if (typeof von !== 'string' || typeof nach !== 'string') continue;
     const [vk] = von.split('.'), [nk, np] = nach.split('.');
     if (!knoten.has(vk) || !knoten.has(nk) || verzoegerung === 1 || (knoten.get(nk)?.art === 'leitung' && np === 'x')) continue;
@@ -96,7 +126,7 @@ export function graphLatenz(graph: unknown): number {
     if (offen.has(id)) return 0;   // a loop without delay: the engine refuses the graph
     offen.add(id);
     const k = knoten.get(id)!;
-    const eigen = typeof k.art === 'string' && k.art.startsWith('makro:') ? makroLatenz(k.art.slice(6)) : knotenLatenz(k);
+    const eigen = knotenLatenz(k);
     const r = eigen + Math.max(0, ...(ein.get(id) ?? []).map(lat));
     offen.delete(id);
     memo.set(id, r);

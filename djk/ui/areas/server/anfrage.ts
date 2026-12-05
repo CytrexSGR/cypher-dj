@@ -165,10 +165,13 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
     { methode: 'POST', pfad: '/taste', schutz: F, handler: async (q, a) => this.taste(await this.koerper(q), a) },   // Riegel 2026-09-30
     { methode: 'POST', pfad: '/laden', schutz: F, handler: async (q, a) => await this.laden(await this.koerper(q), a) },   // Riegel 2026-09-30
     { methode: 'POST', pfad: '/tempo', schutz: F, handler: async (q, a) => await this.tempo(await this.koerper(q), a) },   // Plan Tempo-Folge: Master-Tempo, Andreas' Hand
+    { methode: 'GET', pfad: '/link', schutz: O, handler: (_q, a) => this.json(a, 200, this.link.lesen()) },   // LINK: the bridge's state
+    { methode: 'POST', pfad: '/link', schutz: F, handler: async (q, a) => { const r = await this.link.schalte((await this.koerper(q)).an, this.quelle(), this.kiGestoppt); this.json(a, r.code, r.j); } },
     { methode: 'GET', pfad: '/loops', schutz: O, handler: (_q, a) => this.json(a, 200, leseLoops(this.loopOrdner())) },
     { methode: 'POST', pfad: '/loops/aus-katalog', schutz: F, handler: async (q, a) => this.loopAusKatalog(await this.koerper(q), a) },   // Browser S6
     { methode: 'POST', pfad: '/loop', schutz: F, handler: async (q, a) => this.loop(await this.koerper(q), a) },   // Riegel 2026-09-30
     { methode: 'GET', pfad: '/deck/hotcues', schutz: O, handler: (_q, a, url) => this.hotcuesAus(Number(url.searchParams.get('deck')), a) },
+    { methode: 'GET', pfad: '/deck/abschnitte', schutz: O, handler: (_q, a, url) => this.deckAbschnitteAus(Number(url.searchParams.get('deck')), a) },   // track structure task 3
     { methode: 'GET', pfad: '/deck/loop', schutz: O, handler: (_q, a, url) => {   // aktiver Deck-Loop für die Anzeige, {} ohne
       const st = this.deckStand(Number(url.searchParams.get('deck')));
       const l = st ? this.loopVon(st) : null;
@@ -270,6 +273,7 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
       if (url.pathname === '/deck/raster/fix') return this.deckRasterFix(d, a);
       return this.deckHotcue(d, a);
     } },
+    { methode: 'POST', pfad: '/deck/cues_uebernehmen', schutz: F, handler: async (q, a) => this.deckCuesUebernehmen(await this.koerper(q), a) },   // track structure task 6
     { methode: 'GET', pfad: '/harmonie', schutz: O, handler: (_q, a) => this.json(a, 200, this.harmonie.lesen(this.harmonieTakte()) ?? { tonart: null, folge: [], takte_je_akkord: null, ab_takt: null, jetzt: { takt: this.harmonieTakte().jetzt, akkord: null }, naechster_wechsel_takt: null }) },
     { methode: 'POST', pfad: '/harmonie', schutz: F, handler: async (q, a) => {
       const d = await this.koerper(q);

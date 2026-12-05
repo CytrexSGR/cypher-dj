@@ -50,6 +50,7 @@ export function einsZurueck(this: Oberflaeche, st: { f: Fassung; eins: number },
     if (ziel === null) return;
     const k = Math.round(v / fpb);
     haengeKorrekturAn(mo, einsZeile(st.f, ziel, k, quelle));
+    this.abschnittLauf.starte(st.f.material_id);   // task 7: the sections follow the new bar one (a failing child only logs)
     this.opt.log?.({ typ: 'eins_korrektur', quelle, material_id: st.f.material_id, fassung: st.f.fassung, eins: ziel, beats: k });
   } catch (e) { this.opt.log?.({ typ: 'eins_korrektur_fehler', material_id: st.f.material_id, fehler: (e as Error).message }); }
 }

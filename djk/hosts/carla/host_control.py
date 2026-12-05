@@ -173,7 +173,7 @@ class Steuerung:
                 for n in namen:
                     if n not in self.bereiche:
                         raise ValueError(f"{n} nicht fahrbar (kein stufenloser Parameter in surge_bereiche.json)")
-                return {"ok": True, "werte": {n: self.istwert(n) for n in namen}}
+                return {"ok": True, "werte": self.istwerte(namen)}
             if art == "fenster":  # plan 2026-11-11 task 9: Surge's own editor on the --lv2 path
                 return fenster_zeigen(self.host, befehl["an"])
             if art == "halte":
@@ -295,13 +295,24 @@ class Steuerung:
                 self.sichern_ab = jetzt + SICHERN_NACH
 
     def istwert(self, name: str) -> float:
-        if name in self.ist:
-            return self.ist[name]
-        if name.startswith("makro_"):   # a Surge macro lives in customcontroller/entry, not in a named patch element: read the host's own parameter value
-            b = self.bereiche[name]
-            return entnormiert(b["punkte"], float(self.host.get_current_parameter_value(0, b["index"])))
-        werte = dict(klang.werte(klang.xml_aus_patch(self.zustand()), f"^{name}$"))
-        return float(re.search(r'value="([^"]*)"', werte[name]).group(1))
+        return self.istwerte([name])[name]
+
+    def istwerte(self, namen: list) -> dict:
+        """Display values of several parameters. The plugin state (save_plugin_state, file write, XML scan) costs tens of
+        milliseconds, so it is read at most ONCE per call, and only when a name is neither driven nor a macro."""
+        werte, xml = {}, None
+        for name in namen:
+            if name in self.ist:
+                werte[name] = self.ist[name]
+            elif name.startswith("makro_"):   # a Surge macro lives in customcontroller/entry, not in a named patch element: read the host's own parameter value
+                b = self.bereiche[name]
+                werte[name] = entnormiert(b["punkte"], float(self.host.get_current_parameter_value(0, b["index"])))
+            else:
+                if xml is None:
+                    xml = klang.xml_aus_patch(self.zustand())
+                w = dict(klang.werte(xml, f"^{name}$"))
+                werte[name] = float(re.search(r'value="([^"]*)"', w[name]).group(1))
+        return werte
 
     def takt(self, jetzt: float) -> None:
         faellig = [n for t, n in self.offen if t <= jetzt]

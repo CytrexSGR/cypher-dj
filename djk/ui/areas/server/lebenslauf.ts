@@ -186,6 +186,7 @@ export async function stoppe(this: Oberflaeche): Promise<void> {
   if (this.offenerPlanTimer) { clearTimeout(this.offenerPlanTimer); this.offenerPlanTimer = null; }   // the restore that waits for the guard time
   if (this.wiederTimer) { clearTimeout(this.wiederTimer); this.wiederTimer = null; }
   this.vorbereiter.stoppe();
+  this.abschnittLauf.stoppe();
   await this.katalogJob.schliesse();   // browser plan 1: kills a running catalogue build, at most 2 s
   await this.vorhoeren.ende();
   // The awaits above take seconds while HTTP and the kern client run on: write what changed meanwhile (merkeNeustartStand holds since gestoppt).

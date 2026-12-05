@@ -43,3 +43,9 @@ AKKORDE_VERSION = "nnls7.2"
 # grund `keine_harmonie`): a confident wrong chord is worse than none.
 HARMONIE_SCHWELLE = 0.8
 AKKORD_KONF_SCHWELLE = 0.0      # the lane threshold: below it a reader treats the chord as unsure
+
+# sections (intro, break, drop, outro, voll) from the thin runs of the time map: werkstatt/abschnitte.py. Bump the version when the rule there
+# changes, so the batch tool (werkstatt/run_abschnitte.py) recomputes every track. "3": the rule reads loudness and bass share against the
+# track's own full level (no kick class, no constants); "1" and "2" were the kick-and-bass classes.
+ABSCHNITTE_ERZEUGER = "werkstatt.abschnitte"
+ABSCHNITTE_VERSION = "3"

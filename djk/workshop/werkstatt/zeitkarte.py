@@ -19,6 +19,8 @@ Quantities per bar
                 be infinite). 0 = mono.
   korrelation   Pearson-free correlation sum(L*R) / sqrt(sum(L^2) * sum(R^2)), -1..1, as klang.lautheit.korrelation.
   pump_db       pump depth, see `pump_je_takt`.
+  tief_boden_db floor of the 50-250 Hz envelope between the hits in dB, see `tief_boden_je_takt`: a kick alone
+                leaves a deep floor, a sustained bass fills it.
 """
 import numpy as np
 from scipy import signal
@@ -33,6 +35,8 @@ BASS_BAENDER = ("sub", "tief")
 KICK_BAND = (30, 250)
 HAT_BAND = (6000, 16000)
 BREITE_MAX = 10.0
+TIEF_BODEN_BAND = (50, 250)       # the low floor: kick body and bass fundamentals
+TIEF_BODEN_PERZENTIL = 10         # per beat, the envelope's 10th percentile is the floor between the hits
 PUMP_BAND = (50, 800)             # bass and low mids (sub fundamentals included, so a ducked bass is seen)
 PUMP_GLATT_MS = 10                # RMS smoothing of the band envelope
 PUMP_STILLE_MS = 1e-9             # a beat whose band power is at or below this is skipped
@@ -234,16 +238,44 @@ def pump_je_takt(x, takte):
     return out
 
 
+def tief_boden_je_takt(x, takte):
+    """Floor of the low band in dB per bar.
+
+    Power of the band 50-250 Hz (TIEF_BODEN_BAND, zero-phase band pass, both channels summed), averaged in 1 ms
+    blocks, smoothed with a PUMP_GLATT_MS moving mean, in dB. Each bar is cut into four equal beats (as in
+    `pump_je_takt`); the floor of a beat is the TIEF_BODEN_PERZENTIL-th percentile of the envelope inside it, so
+    the decay between two kicks is read, not the kick. The bar value is the mean over the beats that carry signal,
+    rounded to 2, None where none does. A kick alone leaves a deep floor, a continuous bass holds it up."""
+    x = _stereo(x)
+    a, e = _grenzen(takte)
+    p = _bandleistung(x, *TIEF_BODEN_BAND)
+    n = len(p) // 48
+    roh = p[:n * 48].reshape(n, 48).mean(axis=1)                    # 1 ms blocks
+    del p
+    glatt = uniform_filter1d(roh, PUMP_GLATT_MS, mode="nearest")
+    db = 10.0 * np.log10(np.maximum(glatt, 1e-12))
+    out = []
+    for i, j in zip(a, e):
+        boeden = []
+        for k in range(4):
+            b0 = int(round((i + (j - i) * k / 4) / 48))
+            b1 = min(n, int(round((i + (j - i) * (k + 1) / 4) / 48)))
+            if b1 - b0 < 2 * PUMP_GLATT_MS or roh[b0:b1].mean() <= PUMP_STILLE_MS:
+                continue
+            boeden.append(float(np.percentile(db[b0:b1], TIEF_BODEN_PERZENTIL)))
+        out.append(round(float(np.mean(boeden)), 2) if boeden else None)
+    return out
+
+
 # ---------------------------------------------------------------- breaks
-def breaks_finden(lufs, bassanteil=None, schwelle_db=BREAK_SCHWELLE_DB, bass_bruchteil=BREAK_BASS_BRUCHTEIL,
-                  luecke=BREAK_LUECKE, min_takte=BREAK_MIN_TAKTE):
-    """Breaks = runs of bars that are either `schwelle_db` below the full loudness of the track (percentile
-    BREAK_REF_QUANTIL of all bars, a track-wide reference, so a long break cannot drag its own reference down)
-    or whose bass share is below `bass_bruchteil` of the track median bass share (`bassanteil` optional).
-    A track that is quiet or bass-poor all the way through has no break, both criteria are relative to the track.
-    Gaps of up to `luecke` full bars between two runs are closed. Runs shorter than `min_takte` are dropped, so
-    are runs touching the first or the last bar (intro and outro, also a bass-less intro, are not breaks). None
-    bars are never hit by their own criterion. Returns [{start_takt, laenge_takte, tiefe_db, grund, bass_weg}]:
+def duenne_laeufe(lufs, bassanteil=None, schwelle_db=BREAK_SCHWELLE_DB, bass_bruchteil=BREAK_BASS_BRUCHTEIL, luecke=BREAK_LUECKE):
+    """ALL thin runs of a track: runs of bars that are either `schwelle_db` below the full loudness of the track
+    (percentile BREAK_REF_QUANTIL of all bars, a track-wide reference, so a long run cannot drag its own reference
+    down) or whose bass share is below `bass_bruchteil` of the track median bass share (`bassanteil` optional).
+    Both criteria are relative to the track itself. Gaps of up to `luecke` full bars between two runs are closed.
+    Runs of any length are returned, also runs that touch the first or the last bar (the sections of
+    `werkstatt.abschnitte` name them intro and outro). None bars are never hit by their own criterion; a track
+    without a single finite loudness has no run. Returns [{start_takt, laenge_takte, tiefe_db, grund, bass_weg}]:
     tiefe_db = mean distance of the run's bars to the full loudness, grund = "lautheit" | "bass" | "beides"
     (which criteria hit anywhere in the run), bass_weg = the bass criterion hit in at least half of the bars."""
     n = len(lufs)
@@ -277,16 +309,27 @@ def breaks_finden(lufs, bassanteil=None, schwelle_db=BREAK_SCHWELLE_DB, bass_bru
         j = i
         while j < n and hit[j]:
             j += 1
-        if j - i >= min_takte and i > 0 and j < n:
-            a = abstand[i:j]
-            a = a[np.isfinite(a)]
-            hl, hb = bool(laut[i:j].any()), bool(bass[i:j].any())
-            out.append({"start_takt": i, "laenge_takte": j - i,
-                        "tiefe_db": round(float(a.mean()), 2) if len(a) else None,
-                        "grund": "beides" if hl and hb else ("bass" if hb else "lautheit"),
-                        "bass_weg": bool(bass[i:j].sum() * 2 >= j - i)})
+        a = abstand[i:j]
+        a = a[np.isfinite(a)]
+        hl, hb = bool(laut[i:j].any()), bool(bass[i:j].any())
+        out.append({"start_takt": i, "laenge_takte": j - i,
+                    "tiefe_db": round(float(a.mean()), 2) if len(a) else None,
+                    "grund": "beides" if hl and hb else ("bass" if hb else "lautheit"),
+                    "bass_weg": bool(bass[i:j].sum() * 2 >= j - i)})
         i = j
     return out
+
+
+def breaks_finden(lufs, bassanteil=None, schwelle_db=BREAK_SCHWELLE_DB, bass_bruchteil=BREAK_BASS_BRUCHTEIL,
+                  luecke=BREAK_LUECKE, min_takte=BREAK_MIN_TAKTE):
+    """Breaks = the thin runs of `duenne_laeufe` (same criteria, same gap closing) that are at least `min_takte`
+    bars long and touch neither the first nor the last bar: runs shorter than `min_takte` are drum fills, runs
+    touching an end (intro and outro, also a bass-less intro) are not breaks. A track that is quiet or bass-poor
+    all the way through has no break. Returns [{start_takt, laenge_takte, tiefe_db, grund, bass_weg}], fields as in
+    `duenne_laeufe`."""
+    n = len(lufs)
+    return [r for r in duenne_laeufe(lufs, bassanteil, schwelle_db, bass_bruchteil, luecke)
+            if r["laenge_takte"] >= min_takte and r["start_takt"] > 0 and r["start_takt"] + r["laenge_takte"] < n]
 
 
 # ---------------------------------------------------------------- whole track
@@ -316,6 +359,7 @@ def zeitkarte_berechnen(material, x):
     g["kicks"], g["hats"] = anschlaege_je_takt(x, takte)
     g["breite"], g["korrelation"] = breite_je_takt(x, takte)
     g["pump_db"] = pump_je_takt(x, takte)
+    g["tief_boden_db"] = tief_boden_je_takt(x, takte)
     for k, werte in g.items():
         nn = sum(w is None for w in werte)
         if nn:

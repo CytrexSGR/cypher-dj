@@ -2,6 +2,8 @@
 // the graph picker, which loads through POST /graph/platz. app.js calls bindeGraph() once; the view switch calls zeige()/verberge(); while visible the current
 // level is polled every 2 s (no stream work). svgText() is pure (answer in, markup out) so a test can build the SVG for a fixture.
 import { layoutSchichten } from './layout.js';
+import { graphAblehnung } from '../graph_ablehnung.js';
+import { latenzGrund } from '../effects.js';
 
 export const GRAPH_TEXT = {
   pult: 'Console',
@@ -106,6 +108,19 @@ function kantenPfad(a, c, boxen, versatz = 0, nr = 0, von = 1, belegt = []) {
  * The SVG of one answer of GET /graph/studio. `platzNamen`: slot id -> graph name (GET /graph/plaetze), for the badges.
  * Returns { svg, grenzen: {x, y, b, h}, badges } where `svg` is the inner markup (no <svg> tag) and `grenzen` the content box in svg units.
  */
+/** The choices of the picker of one place: the graphs of the kinds the place takes, sorted, the loaded one always in; an effect graph whose latency exceeds the place's
+ *  `latenz_max` (GET /graph/plaetze) stays listed but `gesperrt`, with the reason in its text ("0.5 ms latency: not on this place"). */
+export function waehlerOptionen(platz, graphen) {
+  const aktuell = platz.graph ?? '';
+  const eintraege = (graphen ?? []).filter((g) => platz.arten.includes(g.art));
+  const namen = eintraege.map((g) => g.name).sort();
+  if (aktuell && !namen.includes(aktuell)) namen.unshift(aktuell);
+  return namen.map((name) => {
+    const g = eintraege.find((x) => x.name === name);
+    const grund = g && g.art === 'effekt' && name !== aktuell ? latenzGrund(g.latenz, platz.id, platz.latenz_max) : '';
+    return { name, text: grund ? `${name} (${grund})` : name, gesperrt: grund !== '' };
+  });
+}
 export function svgText(antwort, platzNamen = {}) {
   const alle = antwort?.knoten ?? [];
   const block = antwort?.ebene === 'block';
@@ -305,18 +320,18 @@ export function bindeGraph({ wurzel = document.querySelector('#graph'), holeJson
     const w = $('waehler');
     w.hidden = false;
     if (!platz || !platz.arten?.length) { w.innerHTML = `<div class="g-w-text">${esc(id)}: ${GRAPH_TEXT.keinePlatz}</div><button type="button" data-w="zu">Close</button>`; return; }
-    const optionen = (graphenListe() ?? []).filter((g) => platz.arten.includes(g.art)).map((g) => g.name).sort();
     const aktuell = platz.graph ?? '';
-    if (aktuell && !optionen.includes(aktuell)) optionen.unshift(aktuell);
+    const optionen = waehlerOptionen(platz, graphenListe() ?? []);
     w.innerHTML = `<label>${esc(id)}</label><select data-w="wahl" aria-label="Graph for ${esc(id)}"><option value=""${aktuell ? '' : ' selected'}>${GRAPH_TEXT.aus}</option>`
-      + `${optionen.map((n) => `<option value="${esc(n)}"${n === aktuell ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select> <button type="button" data-w="zu">Close</button>`;
+      + `${optionen.map((o) => `<option value="${esc(o.name)}"${o.name === aktuell ? ' selected' : ''}${o.gesperrt ? ' disabled' : ''}>${esc(o.text)}</option>`).join('')}</select> <button type="button" data-w="zu">Close</button>`;
     w.dataset.platz = id;
   }
   const schliesseWaehler = () => { const w = $('waehler'); w.hidden = true; w.innerHTML = ''; };
   async function ladeInPlatz(id, name) {
     let r;
     try { r = await post('/graph/platz', { id, name: name || null }); } catch (e) { melde(`Page server unreachable: ${e.message}`, true); return; }
-    if (!r.ok) melde(`Graph refused: ${r.j?.text ?? r.j?.fehler ?? r.code}`, true);
+    const abgelehnt = graphAblehnung(r);
+    if (abgelehnt) melde(`Graph refused: ${abgelehnt}`, true);
     schliesseWaehler();
     st.letzte = '';
     void hole();

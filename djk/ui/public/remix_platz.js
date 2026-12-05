@@ -4,6 +4,7 @@
 // memory of that: the target is read off the core state (`graphen` = { channel: graph name }, the page's graphenGeladen), so a reload of the page
 // or a load by Cypher's tools shows up the same way.
 import { CONTAINER, containerName } from './kanaele.js';
+import { graphAblehnung } from './graph_ablehnung.js';
 
 // Display name of a remix target channel: 'master' -> MASTER, a container strip -> its letter.
 export const zielName = (kanal) => (kanal === 'master' ? 'MASTER' : containerName(kanal) ?? '');
@@ -58,9 +59,7 @@ export function hinweis(graphen) {
 
 // The text of a refusal of POST /graph (answer of the page server): the reason as one short line.
 export function ablehnung(r) {
-  if (!r) return 'no answer';
-  if (!r.ok) return String(r.j?.text ?? r.j?.fehler ?? r.code);
-  if (r.j?.quittung?.status === 6) return String(r.j.quittung.grund ?? 'refused');
-  if (!r.j?.quittung) return 'no answer from the core yet';
-  return '';
+  const g = graphAblehnung(r);
+  if (g) return g;
+  return r.j?.quittung ? '' : 'no answer from the core yet';
 }

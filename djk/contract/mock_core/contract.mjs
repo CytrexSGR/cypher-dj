@@ -171,7 +171,8 @@ export const GRUENDE = new Set(['zu_spaet', 'regler_beim_menschen', 'regler_verp
   'nur_andreas', 'auto_ziel_unbekannt',
   'laeuft', 'host_fehlt', 'kein_rueckweg', 'belegt', 'schreiber_ueberlauf', 'zelle_leer',
   'live_ohne_container', 'dj_doppelt', 'send_ausser_modul',
-  'zellen_ungueltig']);   // container core V3 and session view K2 (typed only, the mock does not send them)
+  'zellen_ungueltig',
+  'latenz']);   // container core V3 and session view K2 (typed only, the mock does not send them); latenz: insert latency over 128 samples (§16.2)
 
 // §1.5 channels (container core): the four containers are the channel strips, then the four buses. Player N (deck/1..4, stem/* and the
 // player state) sounds through container N. DECKS, ERZ and PADS are gone; istDeck and deckNr mean "path of a player".
@@ -214,6 +215,7 @@ for (const [p, info] of Object.entries({
   'duck/tiefe': R(DB, -24, 0, 0), 'duck/release': R(LIN, 50, 600, 200),
   'color/art': R(STUFE, 0, 5, 0), 'color/param': R(LIN, 0, 1, 0.5),   // SOUND COLOR FX, alle dürfen
   keylock: R(SCHALTER, 0, 1, 1),   // Keylock Task 3 (Fassung 4): EIN Knopf für alle Quellen, alle dürfen
+  clock: R(SCHALTER, 0, 1, 0),   // Link and clock task 8: the MIDI clock switch, one global row like keylock, default off
 })) REGLER.set(p, { ...info, kanal: null });
 for (let n = 1; n <= 128; n++) {   // D1 K1 (§1.5), E3: 128 Slots: Spur-Regler des Arrangements, global, alle dürfen; Fader bis +6 dB (Spec 6.16)
   REGLER.set(`spur/${n}/fader`, { ...R(DB, -200, 6, 0), kanal: null });

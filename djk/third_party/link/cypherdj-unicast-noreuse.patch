@@ -1,0 +1,17 @@
+# Local change to the pinned Ableton Link copy: no SO_REUSEADDR on the unicast sockets (openUnicastSocket in Context.hpp).
+# Why: this host reserves ports in the ephemeral range, so ephemeral binds collide and unicast datagrams reach the wrong socket; peers then never join.
+# Date: 2026-12-05. Apply with: patch -p1 -d djk/third_party/link/include < cypherdj-unicast-noreuse.patch
+--- a/ableton/platforms/asio/Context.hpp
++++ b/ableton/platforms/asio/Context.hpp
+@@ -138,8 +138,9 @@
+                    : Socket<BufferSize>{*mpService, ::LINK_ASIO_NAMESPACE::ip::udp::v6()};
+     socket.mpImpl->mSocket.set_option(
+       ::LINK_ASIO_NAMESPACE::ip::multicast::enable_loopback(addr.is_loopback()));
+-    socket.mpImpl->mSocket.set_option(
+-      ::LINK_ASIO_NAMESPACE::ip::udp::socket::reuse_address(true));
++    // Local change: no SO_REUSEADDR on unicast sockets. They bind an ephemeral port and must be the only owner of it:
++    // with a reserved block inside the ephemeral range the kernel hands port N to several sockets (also of other processes)
++    // and unicast replies and measurement pings reach the wrong one.
+     if (addr.is_v4())
+     {
+       socket.mpImpl->mSocket.set_option(

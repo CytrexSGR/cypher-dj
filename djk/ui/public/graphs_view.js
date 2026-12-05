@@ -1,5 +1,6 @@
 // Effect graphs and device panels per channel (graph choice, host areas, panel header, sound save).
-import { htmlText, hostName, instrumentWahlHtml, graphWahlHtml, bkSpeichernHtml, bkMarke } from './effects.js';
+import { htmlText, hostName, instrumentWahlHtml, graphWahlHtml, bkSpeichernHtml, bkMarke, latenzMaxAusPlaetzen } from './effects.js';
+import { graphAblehnung } from './graph_ablehnung.js';
 import { vorgaben as panelVorgaben } from './panel.js';
 import { surgeFensterKnopf, SURGE_FENSTER, surgeFensterSenden } from './surge_adapter.js';
 import { istVonHost, rb338HostZuPanel, hostKnobName } from './host_adapter.js';
@@ -19,6 +20,8 @@ import { neueHostKarten } from './live_dock/instrument_host_map.js';
 // (SSE: stand.graphen_geladen, then a:'graphen'). Pickers sit on the strips of the four containers and of the instrument streams of the Strudel module, in the detail view
 // and in the SEND RETURNS block (fx/3, fx/4).
 export let graphenInfo = { graphen: [], uebersprungen: [] };
+/** D4: samples of latency each console place takes (GET /graph/plaetze `latenz_max`, by place id); a place not listed (or the list not loaded yet) is not limited here, the server decides. */
+export let platzLatenz = {};
 export let graphenGeladen = {};
 export function graphVon(k) {
   const n = graphenGeladen[k];
@@ -308,12 +311,13 @@ export async function holeHostNamen() {
   } catch { /* the default name Surge XT stays */ }
 }
 beiAchse(() => zeigeGraphWahl());   // the page-wide grouping changed: the pickers that are not focused redraw; nothing is sent
-export function zeigeGraphWahl() {
+/** `erzwingen`: also the picker that has the focus (after a choice the list is closed, and a refused choice must not stay shown). */
+export function zeigeGraphWahl(erzwingen = false) {
   for (const platz of $$('[data-graphplatz]')) {
     const k = platz.dataset.graphplatz;
-    if (platz.contains(document.activeElement)) continue;   // do not pull the list away while it is open
+    if (!erzwingen && platz.contains(document.activeElement)) continue;   // do not pull the list away while it is open
     const achse = leseAchse();
-    platz.innerHTML = (platz.closest('#instrumente') ? instrumentWahlHtml(k, graphenInfo.graphen, graphenGeladen[k] ?? '', hostNamen[k], katFuer(k, achse), achse) : graphWahlHtml(k, graphenInfo.graphen, graphenGeladen[k] ?? '', hostNamen[k], achse))
+    platz.innerHTML = (platz.closest('#instrumente') ? instrumentWahlHtml(k, graphenInfo.graphen, graphenGeladen[k] ?? '', hostNamen[k], katFuer(k, achse), achse) : graphWahlHtml(k, graphenInfo.graphen, graphenGeladen[k] ?? '', hostNamen[k], achse, platzLatenz[k]))
       + bkSpeichernHtml(k, bkMarke(k, bkGespeichert, graphenGeladen[k], zustand.regler, panelVon(graphenGeladen[k])?.regler), bkGespeichert !== null, graphenGeladen[k]);   // S17
   }
 }
@@ -345,6 +349,7 @@ export async function holeGraphen() {
   try {
     const j = await (await fetch('/graphen')).json();
     if (Array.isArray(j.graphen)) { graphenInfo = { graphen: j.graphen, uebersprungen: j.uebersprungen ?? [] }; graphenGeladen = j.geladen ?? graphenGeladen; if (j.geladen) graphenErhalten = true; }
+    try { const p = await (await fetch('/graph/plaetze?ebene=pult')).json(); platzLatenz = latenzMaxAusPlaetzen(p.plaetze); } catch { /* without the list nothing is greyed out */ }
     panelCache.clear();
     zeigeGraphWahl();
     zeigeRemix();
@@ -371,11 +376,11 @@ export async function waehleGraph(kanal, name) {
   if (gewaehlt) for (const a of ACHSEN) merkeInstrKat(kanal, stufenGruppeVon(gewaehlt, a), a);   // the group of the chosen instrument, on both axes: what shows after "Off"
   if (lernen.wartet?.pfad?.startsWith(`${kanal}/bk/`)) lernSchicken('/lernen', { pfad: null });   // the knob it waited for is about to change meaning
   if (name) { const info = await holePanel(name); if (info) await schickeVorgaben(kanal, panelVorgaben(info.panel)); }   // every graph with knobs has a panel (file or automatic)
-  try { r = await postJson('/graph', { kanal, name }); } catch (e) { melde(`Page server unreachable: ${e.message}`, true); zeigeGraphWahl(); return; }
+  try { r = await postJson('/graph', { kanal, name }); } catch (e) { melde(`Page server unreachable: ${e.message}`, true); zeigeGraphWahl(true); return; }
   window.djkGesendet.push({ graph: { kanal, name }, code: r.code, antwort: r.j });
-  if (!r.ok) melde(`Graph refused: ${r.j?.text ?? r.j?.fehler ?? r.code}`, true);
-  else if (r.j?.quittung?.status === 6) melde(`Graph refused: ${r.j.quittung.grund}`, true);
+  const abgelehnt = graphAblehnung(r);
+  if (abgelehnt) melde(`Graph refused: ${abgelehnt}`, true);
   else if (!r.j?.quittung) melde('Graph: no answer from the core yet (a large sampler loads slowly); check the picker', true);
   else if (r.j?.warnung) melde(`Graph loaded, but: ${r.j.warnung}`, true);   // kit-mode stream: Andreas is warned, not locked
-  zeigeGraphWahl();   // back to what is really loaded when refused
+  zeigeGraphWahl(true);   // back to what is really loaded when refused: the select that was just used still has the focus and keeps the refused name otherwise
 }

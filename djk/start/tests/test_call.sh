@@ -11,6 +11,7 @@
 #   A3 Weitergabe: --kern-konfig mit udp_port 47170 und eigenem Arbeitsbestand -> Oberfläche bekommt --kern-port,
 #      --arbeitsbestand, --leitstand-ws; Leitstand --kern-port und --kern-konfig.
 #   A4 Prüfmodus: Vorgabe setzt --pruefmodus beim Kern, --ohne-pruefmodus nicht.
+#   A10 Link bridge: drop-in rendered with the instance ports, named in djk-stop, not in UNITS.
 #   A5 Riegel: "stumm" mitten im Namen -> 3; cypher_stumm, cypher_stumm-<i>, cypherdj-pruef-* -> 0.
 # Rückgabe: 0 alle Punkte OK, 1 mindestens einer FEHL.
 set -uo pipefail
@@ -237,6 +238,23 @@ rm -rf "$O/v"; lauf "$O/a9.txt" "$START/djk-start" "${VN[@]}" "$O/v" --tempo; R=
 [ "$R" = 2 ] && grep -q -- "--tempo" "$O/a9.txt"; pruef $? "A9 --tempo without a value: return $R"
 lauf "$O/a9.txt" "$START/djk-start" --help; R=$?
 [ "$R" = 0 ] && grep -q -- "^  --tempo " "$O/a9.txt"; pruef $? "A9 --help describes --tempo: return $R"
+
+# A10 Link bridge (Link and clock task 4): the template mode renders cypherdj-link.service.d/betrieb.conf with the instance's ports (instance i: offset
+#     9000, so kern 56100 and bridge 56175) and an --ausgang-us value (0 here, nothing is measured in this mode); both unit-name lists of djk-stop and the
+#     list of still-loaded units name the bridge, and it is not in UNITS (a static check of the script text: this test loads no unit).
+rm -rf "$O/v"; lauf "$O/a10.txt" "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+LK=$(grep '^ExecStart=%h' "$O/v/cypherdj-link.service.d/betrieb.conf" 2>/dev/null)
+[ "$R" = 0 ] && [[ "$LK" == *"cypherdj-link --kern-port 56100 --port 56175 --ausgang-us 0" ]]
+pruef $? "A10 template mode renders the link drop-in with the instance ports ($R): $LK"
+rm -rf "$O/v"; lauf "$O/a10.txt" "$START/djk-start" --vorlagen-nach "$O/v"; R=$?
+LK=$(grep '^ExecStart=%h' "$O/v/cypherdj-link.service.d/betrieb.conf" 2>/dev/null)
+[ "$R" = 0 ] && [[ "$LK" == *"cypherdj-link --kern-port 47100 --port 47175 --ausgang-us 0" ]]
+pruef $? "A10 production template keeps the base ports ($R): $LK"
+[ "$(grep -c '^for n in .* erzeuger-bk link oberflaeche ' "$START/djk-stop")" = 1 ] && [ "$(grep -c '^    for n in .* erzeuger-bk link oberflaeche ' "$START/djk-stop")" = 1 ]
+pruef $? "A10 both unit-name lists of djk-stop name link before oberflaeche"
+grep -q '"cypherdj-link\$SFX.service"' "$START/djk-stop"; pruef $? "A10 djk-stop checks the bridge in the still-loaded list"
+! grep -E '^UNITS=.*(U_LINK|cypherdj-link)' "$START/djk-start" >/dev/null && ! grep -E '^ *UNITS\+=\(.*U_LINK' "$START/djk-start" >/dev/null
+pruef $? "A10 the bridge is not in UNITS (it never aborts a start)"
 
 echo "ERGEBNIS $OK OK, $FEHL FEHL"
 [ "$FEHL" = 0 ]

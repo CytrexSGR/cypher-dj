@@ -897,7 +897,7 @@ foreach(mut OHNE_WURZEL WURZEL_OHNE_SAMPLES)
   set_tests_properties(test_netz_erz_bk_sampler_${mut_klein}_mutation PROPERTIES WILL_FAIL TRUE)
 endforeach()
 # Baukasten S12 task 1: `bk:` (empty name) replays the stored non-graph target; test_net_erz must fail when the stored target
-# is overwritten by graph targets, the stored kanal is ignored, a missing target is answered with success, or the replay is gone.
+# is overwritten by graph targets, the stored channel is ignored, a missing target is answered with success, or the replay is gone.
 foreach(mut LEER_VORHER_UEBERSCHRIEBEN LEER_OHNE_VORHER_ERFOLG LEER_OHNE_REPLAY)
   string(TOLOWER ${mut} mut_klein)
   add_executable(test_netz_erz_bk_${mut_klein}_mutation tests/test_net_erz.cpp src/net_erz.cpp)
@@ -994,7 +994,7 @@ test_mutation(test_kern_lernen_weitergereicht_mutation test_core_learn CYPHERDJ_
 test_mutation(test_kern_lernen_frist_mutation test_core_learn CYPHERDJ_MUTATION_LERN_OHNE_FRIST ${KERN_QUELLEN35})          # no timeout
 test_mutation(test_kern_lernen_nie_scharf_mutation test_core_learn CYPHERDJ_MUTATION_LERN_NIE_SCHARF ${KERN_QUELLEN35})      # acknowledged, never armed
 test_mutation(test_kern_lernen_port_egal_mutation test_core_learn CYPHERDJ_MUTATION_LERN_PORT_EGAL ${KERN_QUELLEN35})      # every midi_ein port is translated with the table of port 1
-# the net thread swaps kanal and nr on the wire (test_net_learn case 16); own object as above
+# the net thread swaps channel and nr on the wire (test_net_learn case 16); own object as above
 add_executable(test_netz_lernen_gelernt_mutation tests/test_net_learn.cpp src/net.cpp)
 target_include_directories(test_netz_lernen_gelernt_mutation PRIVATE include tests ${DJK}/contract)
 target_compile_definitions(test_netz_lernen_gelernt_mutation PRIVATE CYPHERDJ_MUTATION_LERN_GELERNT_VERTAUSCHT=1 CYPHERDJ_DJK="${DJK}")

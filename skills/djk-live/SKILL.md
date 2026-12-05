@@ -153,6 +153,8 @@ once per evening. It needs a prepared set (`set_vorbereiten` before the evening)
 | Automation over bars | `spur {name, fahrten:[…], ab}` · `spuren` · `spur_stopp`. A loop: `schleife_takte` 1..64 plays the moves as one pass again and again until `spur_stopp` (every move inside the pass, a ramp ends at bar n+1 at the latest, no `strom:` target); `aendern: true` changes a running loop of yours from its next pass, never inside the current one (`keine_schleife` on a spur without a loop, `nur_andreas` on his). A hand on a target, AUTO off or Stop Cypher ends your loop |
 | Beat FX | `fx_zuweisung {einheit 1\|2\|3, kanal, an}`, then `fx {einheit 1\|2, art, beats, wet, an}`; `beats` 0.25 · 0.5 · 1 · 2 · 3 · 4 · 5 · 6 · 7 · 8 · 9 · 10 · 11 · 12 · 14 · 16, anything else is 400 `beats` (the page offers fewer at 4/4). Unit 3 is no `fx` unit: it is the insert on `fx/3` that carries the remix graph, see `references/studio-gotchas.md`. Never switch wet hard on or off: step it, one `fx` per quarter bar |
 | Tempo | `tempo {bpm 60..200}`: a 4-beat ramp from the next bar |
+| Tempo for other programs and devices | `tempo {link: true\|false}` switches Ableton Link, `tempo {clock: true\|false}` the MIDI clock output (`bpm` is optional then); `lage` shows `uhr.link {an, teilnehmer}` and `regler.clock`. The studio always leads: a tempo change made in another Link program is overwritten and never reaches the studio. `link_bruecke_fehlt` = the Link program is not running, say so instead of retrying |
+| Where a deck is in its track | `lage`, field `abschnitt` of the deck: the section the playhead is in and the bars until the next change (`bis_wechsel_takte`, `danach`); only on a prepared track with sections. `pad {deck, aktion: vorschlaege}` lists the suggested cue places, `pad {deck, aktion: uebernehmen}` puts them into the free pads (set pads stay). Sections are a reading of loudness and bass share per bar, not a listening model: a continuous track can show none, and a band edge can sit a bar or two early |
 | Listen behind a closed fader | `hoeren {deck}`: `vergleich.trim_vorschlag_db` is the absolute target for `deck/N/trim` (clamped to ±24); `trim_unbekannt` means no suggestion |
 | Stop what you started | `abbrechen` (also stops running `klang fahre` fades) |
 | Wait on the clock | `warte {takte 1..64}` (a count from now) or `warte {bis_takt N}` (until bar N begins, counted from 1 as in `lage.uhr`; a bar that has begun answers at once, `schon_da`; at most 128 bars ahead). To land a pattern on bar N: a pattern plays from the next bar, so `warte {bis_takt: N-1}` and write at once. A stopped clock ends `bis_takt` only at its deadline (`warte_frist`), so look at `lage` when it takes long |
@@ -503,6 +505,10 @@ Cypher blocks it (`ki_gestoppt`). Pattern channels, loop boxes, recordings and d
 tempo and during the ramp (keylock in real time, the KEY button); after each deck event a bridge of about 0.1 s plays in
 varispeed. What does not follow: `loop_klang` sounds (stored rate) and running `klang fahre` / `spur` rides (their
 duration is computed in seconds at the start).
+
+Other programs and devices can follow the studio, never lead it: `tempo {link: true}` publishes tempo and bar one to every
+Ableton Link program on the network, `tempo {clock: true}` sends a MIDI clock that starts a device on the next bar one. Both
+are off until someone switches them on; switch them only when the human asks for it.
 
 ## Locks (held by the server, do not work around them)
 

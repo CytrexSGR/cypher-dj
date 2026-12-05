@@ -291,3 +291,69 @@ test('B2 am Server: schließt die Seite die Anfrage, endet ffmpeg sofort (nicht 
   while (dekodierer(d) > 0 && Date.now() - t0 < 3000) await new Promise((r) => setTimeout(r, 25));
   assert.ok(Date.now() - t0 < 1500, `ffmpeg endete ${Date.now() - t0} ms nach dem Abbruch (Laufzeit wäre 4 s)`);
 });
+
+// ---- Track structure task 4: bands and hollow suggested marks (the fourth parameter `flaechen`) ----
+import { Laufansicht, Uebersicht } from '../public/wave.js';
+
+function aufnehmer() {   // a 2D context stub that records every call as [name, ...args]
+  const calls = [];
+  const g = new Proxy({}, { get: (_, k) => (k === 'measureText' ? () => ({ width: 20 }) : (...a) => { calls.push([k, ...a]); }), set: () => true });
+  return { g, calls };
+}
+function leinwand(g, breite = 400, hoehe = 60) {
+  return { width: breite, height: hoehe, getContext: () => g, getBoundingClientRect: () => ({ width: breite, height: hoehe }) };
+}
+class Aus { constructor(w, h) { this.width = w; this.height = h; } getContext() { return aufnehmer().g; } }
+globalThis.OffscreenCanvas ??= Aus;
+const WELLE = { spalten: 1000, hop: 1000, daten: new Uint8Array(4000), gain: [1, 1, 1, 1] };   // 1 000 000 frames
+const RASTER = { ersterSchlagFrame: 0, framesProBeat: 1000, eins: 0 };
+const FLAECHEN = {
+  baender: [{ frame: 0, bis: 300000, farbe: '#58d66b', text: 'intro' }, { frame: 300000, bis: 700000, farbe: '#ff5a1f', text: 'drop' }],
+  vorschlaege: [{ frame: 500000, farbe: '#f5e05a', text: 'mix in' }],
+};
+
+test('Uebersicht: a band is one fillRect in the lowest 4 pixels, the cached image stays, a mark is hollow', () => {
+  const { g, calls } = aufnehmer();
+  const u = new Uebersicht(leinwand(g)); u.setzeWelle(WELLE);
+  u.zeichne(0, 100000, []);
+  const ohne = calls.length; calls.length = 0;
+  const bild = u.bild;
+  u.zeichne(0, 100000, [], FLAECHEN);
+  assert.equal(u.bild, bild, 'the cached image is the same object');
+  assert.ok(calls.length > ohne);
+  const baender = calls.filter((c) => c[0] === 'fillRect' && c[2] === 56 && c[4] === 4);
+  assert.equal(baender.length, 2, 'one fillRect per band at hh - 4');
+  assert.deepEqual(baender[0].slice(1), [0, 56, 120, 4]);
+  assert.ok(calls.some((c) => c[0] === 'strokeRect' && c[1] > 150 && c[1] < 250), 'hollow box for the suggestion');
+  assert.ok(!calls.some((c) => c[0] === 'fillRect' && c[1] > 190 && c[1] < 215 && c[4] > 4 && c[3] > 4), 'the box is never filled');
+});
+
+test('Laufansicht: strip for visible bands, line and label only for starts inside the window, hollow mark', () => {
+  const { g, calls } = aufnehmer();
+  const l = new Laufansicht(leinwand(g)); l.setzeWelle(WELLE, RASTER);
+  l.takte = 16;   // window 64 beats = 64 000 frames
+  l.zeichne(10000, null, []);
+  const ohne = calls.length; calls.length = 0;
+  l.zeichne(10000, null, [], FLAECHEN);
+  assert.ok(calls.length > ohne);
+  assert.ok(calls.some((c) => c[0] === 'fillRect' && c[4] === 3 && c[2] === 57), 'a 3-px strip at the bottom');
+  const texte = calls.filter((c) => c[0] === 'fillText').map((c) => c[1]);
+  assert.ok(texte.includes('intro'), 'the section that begins inside the window is labelled');
+  assert.ok(!texte.includes('drop') && !texte.includes('mix in'), 'boundaries outside the window are not labelled');
+  l.zeichne(500000, null, [], FLAECHEN);
+  const t2 = calls.filter((c) => c[0] === 'fillText').map((c) => c[1]);
+  assert.ok(t2.includes('mix in'));
+  assert.ok(calls.some((c) => c[0] === 'strokeRect'), 'hollow box');
+});
+
+test('both views draw exactly the old calls when flaechen is absent or null', () => {
+  for (const [K, bau] of [[Laufansicht, (g) => { const l = new Laufansicht(leinwand(g)); l.setzeWelle(WELLE, RASTER); return l; }],
+    [Uebersicht, (g) => { const u = new Uebersicht(leinwand(g)); u.setzeWelle(WELLE); return u; }]]) {
+    const a = aufnehmer(), b = aufnehmer(), c = aufnehmer();
+    const va = bau(a.g), vb = bau(b.g), vc = bau(c.g);
+    const z = (v, ...x) => (K === Laufansicht ? v.zeichne(10000, null, [], ...x) : v.zeichne(10000, 50000, [], ...x));
+    z(va); z(vb, null); z(vc, { baender: [], vorschlaege: [] });
+    assert.deepEqual(b.calls, a.calls);
+    assert.deepEqual(c.calls, a.calls, 'empty lists draw nothing either');
+  }
+});

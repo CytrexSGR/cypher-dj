@@ -45,7 +45,9 @@ export function rasterRunden(q: number, r: number, eins: number): number {
   return rasterStelle(q, r > 0 ? r : 1, eins);
 }
 
-export type Hotcue = { quell_beat: number; art: 'shot' | 'loop'; laenge?: number };
+// name, farbe and von are optional and written only by the take-over of suggested cues (POST /deck/cues_uebernehmen);
+// files written before them and readers that do not know them do without.
+export type Hotcue = { quell_beat: number; art: 'shot' | 'loop'; laenge?: number; name?: string; farbe?: string; von?: 'analyse' };
 export type Fassung = { material_id: string; basis_bpm: number; fassung: number };
 
 export const hotcueDatei = (ordner: string, f: Fassung): string =>

@@ -184,7 +184,7 @@ const PANEL_ERLAUBT = [
 // every effect graph (an insert stage stores a knob at 0.5 as absent). They are allowed as a whole instead of pair by pair; a device loaded without its panel
 // starts with every knob at 0.5 until a preset is applied.
 const steuerungenVon = (x) => (Array.isArray(x) ? x.flatMap(steuerungenVon) : x && typeof x === 'object' ? [...(x.bind ? [x] : []), ...Object.values(x).flatMap(steuerungenVon)] : []);
-const PANEL_TRAEGT_STARTWERTE = ['fx-eq-para', 'fx-eq-kerb', 'fx-zeitausgleich', 'fx-dynamik-wende', 'fx-zerrstufe', 'fx-phaser-klassik', 'fx-flanger-klassik',
+const PANEL_TRAEGT_STARTWERTE = ['fx-eq-pult', 'fx-eq-para', 'fx-eq-kerb', 'fx-zeitausgleich', 'fx-dynamik-wende', 'fx-zerrstufe', 'fx-phaser-klassik', 'fx-flanger-klassik',
   'fx-chor-drei', 'fx-tremolo-fm', 'fx-rotor', 'fx-kanalzug', 'fx-kanalzug-gross', 'fx-taps', 'fx-filterstimmen', 'fx-pitch-roh', 'fx-pitch-roh-dual',
   'fx-pitch-glatt', 'fx-pitch-glatt-dual', 'fx-feinpitch', 'fx-rueck-pitch', 'fx-diatonik-acht', 'fx-diatonik-vier', 'fx-werkbank', 'fx-hall-weit',
   'fx-hall-stereoraum', 'fx-hall-typen', 'fx-drei-mikro', 'fx-hall-zerr', 'fx-hall-schimmer', 'fx-feder-physik'];
@@ -193,7 +193,7 @@ const ERWEITERT = { 'synth-mono': { ab: 33, extra: [32] }, 'synth-poly': { ab: 2
 
 test('panel defaults: every shipped panel control bound to a knob equals the graph vorgabe, except the 16 listed selector and touch pairs (same position, not the same number)', () => {
   assert.equal(PANEL_ERLAUBT.length, 16);
-  assert.equal(PANEL_TRAEGT_STARTWERTE.length, 30);
+  assert.equal(PANEL_TRAEGT_STARTWERTE.length, 31);   // the thirty of wave 32 and fx-eq-pult (its four gains start flat)
   const benutzt = new Set();
   let geprueft = 0;
   for (const f of fs.readdirSync(path.join(BK, 'paneele')).filter((x) => x.endsWith('.json'))) {

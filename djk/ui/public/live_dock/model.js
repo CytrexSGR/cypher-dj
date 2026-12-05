@@ -227,11 +227,11 @@ export function wechselWahl(kanal, stand) {
   ];
 }
 
-/** The effects offered on an effect slot; the loaded one is marked, Remove comes last while one is loaded. */
+/** The effects offered on an effect slot; the loaded one is marked, Remove comes last while one is loaded, a device over the place's latency (`stand.latenzMax[kanal]`) is greyed. */
 export function effektWahl(kanal, stand) {
   const geladen = stand?.geladen?.[kanal] ?? '';
-  const liste = graphWahlOptionen(kanal, stand?.graphen, geladen).filter((x) => x.wert !== '')
-    .map((x) => ({ text: x.text, wert: x.wert, aus: x.wert === geladen }));
+  const liste = graphWahlOptionen(kanal, stand?.graphen, geladen, undefined, stand?.latenzMax?.[kanal]).filter((x) => x.wert !== '')
+    .map((x) => ({ text: x.text, wert: x.wert, aus: x.wert === geladen || x.gesperrt === true, ...(x.gesperrt ? { grund: x.grund } : {}) }));   // a device the place cannot take is greyed with the reason in its text
   if (liste.length && geladen !== '') liste.push({ text: 'Remove', wert: '', aus: false });
   return liste;
 }

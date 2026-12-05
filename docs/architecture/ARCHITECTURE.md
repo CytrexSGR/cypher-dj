@@ -157,7 +157,7 @@ interface comes later as another, read-only process (ADR 001, 019).
 | `cypherdj-erzeuger@strudel` (slice 7) | Node, `@strudel/core`/`mini` 1.2.6 only `queryArc`, worker without rights | no | patterns to windows with beat stamp | 06 test a |
 | `cypherdj-klang@sunvox` (slice 7) | C++ around `sunvox.so` 2.1.4d, `node.async` | yes | synth sound from core events | 06 test b, ADR 010 |
 | `cypherdj-wirt@<gruppe>` (slice 8) | Carla 2.5.8 as a library, own `HOME`, Xvfb, `node.async` | yes | instruments, send effects | 05 §4.5, 10 NP N9, ADR 009 |
-| `cypherdj-link` (later) | C++, Ableton Link SDK 4.0 | no | tempo and phase to the outside | 02 §3.3, ADR 004 |
+| `cypherdj-link` | C++ (`djk/link`, its own CMake project), Ableton Link 4.0 (pinned copy in `djk/third_party/link`), publish only; built since the Link and clock plan, 2026-12 | no | tempo and phase to the outside; the studio leads (INTERFACES §2.2) | 02 §3.3, ADR 004 |
 
 ---
 
@@ -571,7 +571,7 @@ session days (V0 comes before it), calculated from the table; estimate.
 | Claude Code CLI 2.1.280 | player, splitter | proprietary | available |
 | torch, demucs 4.0.1, beat_this 1.1.0, Essentia 2.1b6, NumPy, SciPy, scikit-learn | workshop, planner, analysis | BSD, MIT, MIT, AGPL-3.0 (test tool only), BSD | the venv `proben/07-werkstatt-zerleger/venv` has only torch 2.5.1+cpu (`torch.version.cuda` None), no `websockets`, no `pytest`; the system has torch 2.10.0+cu128, websockets 16.0, pytest 8.4.2, but neither demucs nor beat_this (measured 2026-09-23). W1 creates a new venv with `--system-site-packages`; the weights of beat_this and Demucs are nowhere yet (`~/.cache/torch` is missing), the first run downloads them from the network |
 | ComfyUI with MiniMax Music 3 on the GPU machine (`:8288`) | generation | service | running according to skill `cypher-musik`; not touched here |
-| later: Ableton Link SDK 4.0, `@strudel/core`/`mini` 1.2.6, SunVox library 2.1.4d, Carla 2.5.8, LSP, x42, Surge XT, Airwindows | sync, generators, sound, plugins | GPL-2.0+, AGPL-3.0+, MIT, GPL, LGPL/GPL/MIT | cloned or built in the proben folders |
+| Ableton Link 4.0 (pinned copy in `djk/third_party/link`, used by `cypherdj-link` only, GPL-2.0+); later: `@strudel/core`/`mini` 1.2.6, SunVox library 2.1.4d, Carla 2.5.8, LSP, x42, Surge XT, Airwindows | sync, generators, sound, plugins | GPL-2.0+, AGPL-3.0+, MIT, GPL, LGPL/GPL/MIT | cloned or built in the proben folders |
 
 ### 8.3 Layout in the repo (proposal for the plans)
 
@@ -677,7 +677,7 @@ Inventory under `~/cypher-dj/bestand/` and set journals under `~/cypher-dj/sets/
 | 001 | `adr/001-process-and-app-form.md` | Real-time core plus satellites as systemd user units; "the app" is this composite | accepted |
 | 002 | `adr/002-core-language.md` | C++20, Notbahn (the fallback path) in C, real-time discipline enforced by mechanics | accepted |
 | 003 | `adr/003-audio-connection.md` | JACK API under pw-jack, quantum 256 as default, one interface only for the DJ nodes | provisional, M1 pending |
-| 004 | `adr/004-clock-and-link.md` | Sample counter plus tempo map in the core, continuous inside, re-anchored outside, Link as a later bridge | accepted (Link: provisional, M12) |
+| 004 | `adr/004-clock-and-link.md` | Sample counter plus tempo map in the core, continuous inside, re-anchored outside, Link as the bridge `cypherdj-link` (built 2026-12, publish only), MIDI clock on the port `clock` | accepted (Link: built, M12 open) |
 | 005 | `adr/005-time-base-beats.md` | Beats as f64 on the core clock, lateness per command type | accepted |
 | 006 | `adr/006-keylock-engine.md` | Rubber Band R3 offline and live (at most 2 per work thread, start with pass-through), Bungee second choice, double nodes postponed, never R2/SoundTouch/Signalsmith | provisional, M3/M4/M18/M19 pending |
 | 007 | `adr/007-deck-grammar.md` | Own build following the Mixxx pattern with a target beat per command, hand quantize per listening path | accepted |

@@ -1,0 +1,18 @@
+# cypherdj-link: the Link bridge (tempo and phase to Ableton Link, the studio leads).
+# A separate program beside the core: it subscribes to the core's /uhr events over UDP and pushes the studio's tempo and bar one to
+# the Link session. It is no JACK client and never touches the core's audio cycle; if it dies, the studio plays on.
+# It always starts with Link off: the page server switches it on (the player's LINK button) and keeps the wish across restarts.
+# Never "systemctl --user enable" or "link" by hand: djk-start starts it transient, from the drop-in rendered with the instance's ports.
+[Unit]
+Description=cypherdj Link bridge (tempo and phase to Ableton Link, the studio leads)
+PartOf=cypherdj.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=%h/cypher-dj/djk/link/build/cypherdj-link --kern-port 47100 --port 47175
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=cypherdj.target

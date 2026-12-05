@@ -137,13 +137,15 @@ int main() {
     }
 
     // Baukasten S3c: /k/kanal/graph ,hsss lädt <bk_ordner>/<name>.json im Netz-Faden und prüft: ein Effekt-Graph (eingang,
-    // Latenz 0) wird als KANAL_GRAPH mit zeiger eingereiht; ein Instrument → kein_eingang, Limiter → pruefung (Latenz),
+    // Latenz 0) wird als KANAL_GRAPH mit zeiger eingereiht; ein Instrument → kein_eingang, Latenz > 128 oder auf master > 0 → latenz,
     // leerer Name → eingereiht mit zeiger null (entfernen), Kanal außerhalb deck/1..4, fx/3, fx/4 → ausserhalb_bereich.
     {
       const fs::path beispiele = fs::path(CYPHERDJ_DJK) / "instruments/modular_dsp/demos";
       fs::copy_file(beispiele / "fx-echo-achtel.json", dir / "bk/fx-echo-achtel.json", fs::copy_options::overwrite_existing);
       fs::copy_file(beispiele / "juno-pad.json", dir / "bk/juno-pad.json", fs::copy_options::overwrite_existing);
-      std::ofstream(dir / "bk/fx-limit.json") << R"({"format":"baukasten/2","name":"fx-limit","stimmen":1,"knoten":[{"id":"e","art":"eingang"},{"id":"lim","art":"limiter"},{"id":"o","art":"ausgang"}],"kanten":[{"von":"e.l","nach":"lim.l"},{"von":"e.r","nach":"lim.r"},{"von":"lim.l","nach":"o.l"},{"von":"lim.r","nach":"o.r"}]})";
+      // the latency of a limiter graph is its look-ahead (vorlauf ms at 48 kHz, minus one sample): 1 ms is 47 samples, 5 ms is 239
+      for (const auto& [name, vorlauf] : {std::pair<const char*, const char*>{"fx-lat-klein", "1.0"}, {"fx-lat-gross", "5.0"}})
+        std::ofstream(dir / "bk" / (std::string(name) + ".json")) << R"({"format":"baukasten/2","name":")" << name << R"(","stimmen":1,"knoten":[{"id":"e","art":"eingang"},{"id":"lim","art":"limiter","decke":-1,"vorlauf":)" << vorlauf << R"(,"release":50},{"id":"o","art":"ausgang"}],"kanten":[{"von":"e.l","nach":"lim.l"},{"von":"e.r","nach":"lim.r"},{"von":"lim.l","nach":"o.l"},{"von":"lim.r","nach":"o.r"}]})";
       const auto graph = [&](int64_t id, const char* quelle, const char* kanal, const char* name) {
         cdj::osc::Schreiber s(v::k_kanal_graph);
         s.h(id).s(quelle).s(kanal).s(name);
@@ -156,8 +158,25 @@ int main() {
       if (kb.zeiger) cypher_bk_frei(static_cast<CypherBk*>(const_cast<void*>(kb.zeiger)));
       graph(82, "andreas", "deck/2", "juno-pad");         // (2) Instrument: kein_eingang
       PRUEF(g.warte("/q", 200) && g.m.werte[0].h == 82 && g.m.werte[2].i == 6 && !std::strcmp(g.s(5), "kein_eingang"));
-      graph(83, "andreas", "deck/2", "fx-limit");         // (3) Latenz > 0: pruefung
-      PRUEF(g.warte("/q", 200) && g.m.werte[0].h == 83 && g.m.werte[2].i == 6 && !std::strcmp(g.s(5), "pruefung"));
+      // (3) latency rule (coordinator 2026-12-05): a strip or send insert takes up to LATENZ_KANAL_INSERT_MAX samples, uncompensated;
+      // master takes none; above the bound every place refuses with the reason "latenz" (not "pruefung").
+      graph(83, "andreas", "deck/2", "fx-lat-gross");     // 239 samples on a strip: latenz
+      PRUEF(g.warte("/q", 200) && g.m.werte[0].h == 83 && g.m.werte[2].i == 6 && !std::strcmp(g.s(5), "latenz"));
+      graph(95, "andreas", "master", "fx-lat-gross");     // above the bound on master: latenz
+      PRUEF(g.warte("/q", 200) && g.m.werte[0].h == 95 && g.m.werte[2].i == 6 && !std::strcmp(g.s(5), "latenz"));
+      graph(96, "andreas", "master", "fx-lat-klein");     // inside the bound but on master: latenz (the sum stays sample exact)
+      PRUEF(g.warte("/q", 200) && g.m.werte[0].h == 96 && g.m.werte[2].i == 6 && !std::strcmp(g.s(5), "latenz"));
+      PRUEF(!bef->hole(kb));
+      for (const char* k : {"deck/1", "deck/2", "pad/1", "pad/2", "fx/3", "fx/4"}) {   // inside the bound on a strip or send: queued
+        kb = cdj::Befehl{};
+        graph(97, "andreas", k, "fx-lat-klein");
+        PRUEF(bef->hole(kb) && kb.art == cdj::Befehl::KANAL_GRAPH && kb.id == 97 && kb.zeiger != nullptr && !std::strcmp(kb.pfad, k));
+        if (kb.zeiger) PRUEF(cypher_bk_latenz(static_cast<CypherBk*>(const_cast<void*>(kb.zeiger))) > 0);
+        if (kb.zeiger) cypher_bk_frei(static_cast<CypherBk*>(const_cast<void*>(kb.zeiger)));
+      }
+      graph(98, "andreas", "master", "fx-echo-achtel");   // latency 0 on master: still accepted
+      PRUEF(bef->hole(kb) && kb.art == cdj::Befehl::KANAL_GRAPH && kb.id == 98 && kb.zeiger != nullptr && !std::strcmp(kb.pfad, "master"));
+      if (kb.zeiger) cypher_bk_frei(static_cast<CypherBk*>(const_cast<void*>(kb.zeiger)));
       kb = cdj::Befehl{};
       graph(84, "cypher", "deck/1", "");                  // (4) leerer Name (und cypher darf): eingereiht, zeiger null
       PRUEF(bef->hole(kb) && kb.art == cdj::Befehl::KANAL_GRAPH && kb.id == 84 && kb.zeiger == nullptr &&

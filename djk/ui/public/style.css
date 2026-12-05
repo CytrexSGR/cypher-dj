@@ -33,6 +33,14 @@ button:focus-visible, .regler:focus-visible { outline: 2px solid var(--farbe, va
 .feld.tempo #keylock { width: auto; padding: 0 7px; font-size: 12px; font-weight: 700; letter-spacing: .08em; margin-left: 6px; }
 .feld.tempo #keylock.an { opacity: 1; background: var(--a); color: #0e0f12; border-color: var(--a); }
 .feld.tempo #keylock.unbekannt { border-style: dashed; }
+/* LINK: beside KEY; `an` filled like KEY, `fehlt` (the bridge does not run) dashed and dimmed */
+.feld.tempo #link { width: auto; padding: 0 7px; font-size: 12px; font-weight: 700; letter-spacing: .08em; margin-left: 6px; white-space: nowrap; }
+.feld.tempo #link.an { opacity: 1; background: var(--a); color: #0e0f12; border-color: var(--a); }
+.feld.tempo #link.fehlt { border-style: dashed; opacity: .35; }
+/* CLOCK: beside LINK; `an` filled like KEY, `unbekannt` (the core has not reported it) dashed */
+.feld.tempo #clock { width: auto; padding: 0 7px; font-size: 12px; font-weight: 700; letter-spacing: .08em; margin-left: 6px; white-space: nowrap; }
+.feld.tempo #clock.an { opacity: 1; background: var(--a); color: #0e0f12; border-color: var(--a); }
+.feld.tempo #clock.unbekannt { border-style: dashed; }
 .schlaege { display: flex; gap: 6px; }
 .schlaege i { width: 22px; height: 22px; border-radius: 5px; background: var(--line); }
 .schlaege i.an { background: var(--text); }
@@ -370,6 +378,8 @@ body.lib-zu #bestand .tabelle { display: none; }
 .pad.leer { border-style: dashed; color: var(--dim); }
 .pad.shot { background: #58d66b; border-color: #58d66b; color: #0e0f12; }
 .pad.loop { background: #2fd6c3; border-color: #2fd6c3; color: #0e0f12; }
+[data-cuesvorschlag] { min-width: 24px; white-space: nowrap; }
+[data-cuesvorschlag]:disabled { opacity: 0.35; }
 .loopreihe [data-loopan] { margin-left: 4px; }
 .lauf { cursor: grab; touch-action: none; }
 .lauf:active { cursor: grabbing; }

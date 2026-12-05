@@ -12,6 +12,7 @@ import contextvars
 import os
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -225,6 +226,16 @@ def lies_vorab(ablage, mid, sha):
     return g if g.get("schema") == 1 and g.get("sha256") == sha else None
 
 
+def _abschnitte_nach(material, x, zeilen, melde):
+    """Write the sections layer of the content store from the decoded source. A prepare never fails because of it."""
+    try:
+        melde("save", teil="sections")
+        from .run_abschnitte import abschnitte_schreiben     # lazy: lauf_zeitkarte imports this module
+        abschnitte_schreiben(material, x, zeilen)
+    except Exception as e:
+        print(f"einlesen: sections not written: {type(e).__name__}: {str(e)[:120]}", file=sys.stderr)
+
+
 def einlesen(quelle, bestand, basis_bpm=128.0, karte=None, geraet="cpu", auftrag_id=None, titel=None, melde=None,
              vorab=None, nur_analyse=False):
     """Neues Material mit Fassung r1. Liegt das Material schon im Bestand: nichts schreiben, Status 'vorhanden'.
@@ -325,6 +336,7 @@ def einlesen(quelle, bestand, basis_bpm=128.0, karte=None, geraet="cpu", auftrag
                                                      "c2": c2, "ta": ta, "warnungen": warnungen}))
             fsync_baum(mo)
             rename_ohne_ueberschreiben(mo, bestand / mid)
+            _abschnitte_nach(material, x, (), melde)
             aufraeumen(arbeit)
             for k in kinder:
                 k.abbrechen()
@@ -346,6 +358,7 @@ def einlesen(quelle, bestand, basis_bpm=128.0, karte=None, geraet="cpu", auftrag
         versiegeln(mo / "fassungen" / name)
         fsync_baum(mo)
         rename_ohne_ueberschreiben(mo, bestand / mid)
+        _abschnitte_nach(material, x, (), melde)
         con = oeffne(bestand)
         eintragen(con, bestand / mid, basis_bpm)
         con.close()
@@ -444,6 +457,7 @@ def korrigieren(material_id, bestand, basis_bpm=128.0, neu=False):
     fsync_baum(arbeit / name)
     rename_ohne_ueberschreiben(arbeit / name, mo / "fassungen" / name)
     os.chmod(mo / "fassungen" / name, 0o555)
+    _abschnitte_nach(material, x, zeilen, lambda *a, **k: None)
     con = oeffne(bestand)
     eintragen(con, mo, basis_bpm)
     con.close()

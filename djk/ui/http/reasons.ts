@@ -26,6 +26,7 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   stift_abgelehnt: 'the core refused a pin of the patch field; nothing was changed (pins that were already accepted were put back)',
   deck_laeuft: 'a deck is playing; the project tempo can only be set when no deck plays',
   ki_gestoppt: 'Stop Cypher is set',
+  link_bruecke_fehlt: 'the Link bridge is not running (unit cypherdj-link): LINK cannot be switched; start the studio again, or build djk/link',
   nur_rampe: 'Cypher raises master/pegel, a bus fader or a loops/stems container fader or trim by more than 6 dB only as a ramp of at least 1 bar (takte >= 1)',
   strom_ohne_erzeuger: 'no erzeuger process serves that stream, so a pattern for it would stay silent; start djk-stroeme first',
   bogen: 'the arc is not valid; the text names the field',
@@ -221,6 +222,7 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   param_unbekannt: 'that plugin has no parameter with this index',
   plugin_unbekannt: 'that plugin is not in the plugin index (scan first, or take the ID from the plugin list)',
   plugin_blockiert: 'that plugin failed its scan and is blocked until Andreas unblocks it',
+  latenz: 'this effect graph delays the signal by more than the slot can take (at most 128 samples on a channel strip or send return, none on the master)',   // core refusal of /k/kanal/graph, §16.2
   kein_effekt: 'that plugin is an instrument or another kind, not an effect: only effects can be inserted',
   kein_schluessel: 'that plugin has no sidechain input (it needs 4 audio inputs, the key is inputs 3 and 4)',   // strand 2 task 3.4
   kein_instrument: 'that plugin is an effect or another kind, not an instrument: only instruments can be the device of a track',

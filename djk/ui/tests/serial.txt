@@ -121,6 +121,7 @@ decks_vier.test.mjs
 midi_import_route.test.mjs
 project_surge_patch.test.mjs
 graph_master.test.mjs
+graph_latency.test.mjs
 graph_source_effect.test.mjs
 hand_channel_offen.test.mjs
 werkbank_route.test.mjs
@@ -236,3 +237,8 @@ gewissen_ruf_route.test.mjs
 gewissen_umschreiben_route.test.mjs
 filter_ritt_route.test.mjs
 tief_controls_route.test.mjs
+link_bridge.test.mjs
+server_deck_abschnitte.test.mjs
+server_cues_uebernehmen.test.mjs
+abschnitt_run.test.mjs
+clock_controls.test.mjs

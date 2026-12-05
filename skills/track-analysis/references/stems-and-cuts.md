@@ -33,7 +33,9 @@ name, field and refusal below is the one the tool schema or its description give
 `onsets`, `lautheit`, `abschnitte`, `groove` and more, each entry with a grade: `erkannt` (detected), `justiert`
 (corrected), `bestaetigt` (confirmed). Times are source seconds; the region view of a clip also gives song beats (`beat`).
 `analyse: true` starts the analysis, `korrigieren` writes a correction that a new analysis never removes. A grade of
-`erkannt` is a measurement, not a grid you can trust: the checks of the main file still apply. `proj_warp {clip_id}` adds
+`erkannt` is a measurement, not a grid you can trust: the checks of the main file still apply. `abschnitte` (intro, break, drop, outro) are
+written when a track is prepared: a reading of loudness and bass share per bar against the track's own full level, so an edge can
+sit a bar or two off and a continuous track has none. A section corrected by hand (`korrigieren`) wins over the producer and survives a new run. `proj_warp {clip_id}` adds
 the transients and the tempo (`mittel_bpm`, `min_bpm`, `max_bpm`) of the warp.
 
 ### Is bar one known? `warp.eins_unsicher`

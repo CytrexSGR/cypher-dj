@@ -113,9 +113,12 @@ bool Netz::erz_paket(const v::Adresse* a, const osc::Nachricht& m) {
         std::snprintf(fehler, sizeof fehler, "kein eingang");
 #endif
 #ifndef CYPHERDJ_MUTATION_KANAL_GRAPH_NETZ_LATENZ_OFFEN
-      } else if (cypher_bk_latenz(g) > 0) {  // D6: der Kern hat kein Latenzkonto
-        grund = "pruefung";
-        std::snprintf(fehler, sizeof fehler, "Latenz %u Samples", cypher_bk_latenz(g));
+      } else if (cypher_bk_latenz(g) > (std::strcmp(b.pfad, "master") == 0 ? 0u : LATENZ_KANAL_INSERT_MAX)) {
+        // D6, relaxed 2026-12-05: still no latency account (nothing is compensated), but a strip or send insert takes a small
+        // fixed latency; master stays at 0 so the sum stays sample exact.
+        grund = "latenz";
+        std::snprintf(fehler, sizeof fehler, "Latenz %u Samples (erlaubt: %u)", cypher_bk_latenz(g),
+                      std::strcmp(b.pfad, "master") == 0 ? 0u : LATENZ_KANAL_INSERT_MAX);
 #endif
       }
       if (grund) {

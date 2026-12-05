@@ -348,3 +348,16 @@ test('abBeat on raster 3 (3/4 bars): at 100.0 gives 102, at 102.01 gives 105', (
   assert.equal(abBeat(100.0, 0.01, 3), 102);
   assert.equal(abBeat(102.01, 0.01, 3), 105);
 });
+
+test('task 6: hotcuesErbe copies name, farbe and von to the new version', () => {
+  const alt = { 1: { quell_beat: 246, art: 'shot', name: 'drop', farbe: '#ff5a1f', von: 'analyse' }, 2: { quell_beat: 184, art: 'shot' } };
+  const h = hotOrdnerMit({ [`${M}_128000_r1.json`]: alt });
+  const e = erbeMit(h, rasterOrdnerMit({}), { 1: { eins: 2, esf: 3129 }, 2: { eins: 2, esf: 2805 } }, fass(2));
+  assert.deepEqual(e.hotcues[1], { quell_beat: 246.0144, art: 'shot', name: 'drop', farbe: '#ff5a1f', von: 'analyse' });
+  assert.deepEqual(e.hotcues[2], { quell_beat: 184.0144, art: 'shot' }, 'an entry without the fields gets none');
+});
+
+test('task 6: a cue file written before name, farbe and von reads as exactly that entry', () => {
+  const h = hotOrdnerMit({ [`${M}_128000_r1.json`]: '{"1": {"quell_beat": 8, "art": "shot"}}' });
+  assert.deepEqual(leseHotcues(path.join(h, `${M}_128000_r1.json`)), { 1: { quell_beat: 8, art: 'shot' } });
+});

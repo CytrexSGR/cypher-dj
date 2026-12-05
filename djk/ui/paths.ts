@@ -12,7 +12,7 @@ import { strudelOrdner } from '../contract/orte.ts';
 export const HIER = path.dirname(fileURLToPath(import.meta.url));
 export const OEFFENTLICH = path.join(HIER, 'public');
 export const REPO = path.resolve(HIER, '..', '..');
-export const PORT_BASIS = { http: 47300, kern: 47100, abo: 47150, leitstandWs: 47200 } as const;
+export const PORT_BASIS = { http: 47300, kern: 47100, abo: 47150, leitstandWs: 47200, link: 47175 } as const;
 export const REPO_PFADE = {
   musterSets: path.join(REPO, 'sets'),
   musterStarter: path.join(REPO, 'djk', 'starter', 'muster'),
@@ -30,9 +30,9 @@ export function versatz(i: string = instanz()): number {
   if (!/^[a-m]$/.test(i)) throw new Error(`CYPHERDJ_INSTANZ=${i}: erlaubt sind a bis m (ROADMAP Z2; j bis m nur für die Seiten-Tests)`);
   return 1000 * (i.charCodeAt(0) - 96);
 }
-export function ports(i: string = instanz()): { port: number; kernPort: number; aboPort: number; leitstandWs: number } {
+export function ports(i: string = instanz()): { port: number; kernPort: number; aboPort: number; leitstandWs: number; linkPort: number } {
   const k = versatz(i);
-  return { port: PORT_BASIS.http + k, kernPort: PORT_BASIS.kern + k, aboPort: PORT_BASIS.abo + k, leitstandWs: PORT_BASIS.leitstandWs + k };
+  return { port: PORT_BASIS.http + k, kernPort: PORT_BASIS.kern + k, aboPort: PORT_BASIS.abo + k, leitstandWs: PORT_BASIS.leitstandWs + k, linkPort: PORT_BASIS.link + k };
 }
 export function shmOrdner(i: string = instanz()): string { return `/dev/shm/cypherdj${i ? `-${i}` : ''}`; }
 // Wave 22 B6: a file under /dev/shm/cypherdj[-i] lives in RAM and is gone at djk-stop or a reboot. The answers that name such a file carry `fluechtig: true`

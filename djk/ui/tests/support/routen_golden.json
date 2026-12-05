@@ -38,10 +38,13 @@
   "POST /taste",
   "POST /laden",
   "POST /tempo",
+  "GET /link",
+  "POST /link",
   "GET /loops",
   "POST /loops/aus-katalog",
   "POST /loop",
   "GET /deck/hotcues",
+  "GET /deck/abschnitte",
   "GET /deck/loop",
   "GET /deck/raster",
   "GET /hoeren",
@@ -66,6 +69,7 @@
   "POST /fx/routing",
   "POST /fx|/fx/zuweisung",
   "POST /deck/sprung|/deck/scrub|/deck/hotcue|/deck/loop|/deck/loop/sichern|/deck/raster|/deck/raster/fix",
+  "POST /deck/cues_uebernehmen",
   "GET /harmonie",
   "POST /harmonie",
   "GET /strudel",
@@ -417,6 +421,11 @@
      "hallPool": "null",
      "kanalLimiter": "null",
      "kern": "string",
+     "link": {
+      "an": "boolean",
+      "laeuft": "boolean",
+      "teilnehmer": "number"
+     },
      "pruefmodus": "string",
      "regler": {},
      "spurPool": "null"

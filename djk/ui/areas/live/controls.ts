@@ -236,7 +236,7 @@ export async function regler(this: Oberflaeche, d: Record<string, unknown>, a: h
   }
   // Keylock 3b (NITPICK): der Knopf mit Politik 1 (zu spät -> sofort ausgeführt, Quittung 5 statt 4 zu_spaet)
   const felder = { id, quelle: this.quelle(), plan: this.planVon(), teil: 0, pfad: kernPfad, ab_beat: abBeat,
-    dauer_beats: takte * proTakt, nach: kernWert, form: form === 's' ? 1 : 0, politik: pfad === 'keylock' || pfad === 'color/art' ? 1 : 0, gruppe: '', hoerschein: hoerscheinId };
+    dauer_beats: takte * proTakt, nach: kernWert, form: form === 's' ? 1 : 0, politik: pfad === 'keylock' || pfad === 'clock' || pfad === 'color/art' ? 1 : 0, gruppe: '', hoerschein: hoerscheinId };
   this.kern.sende('/k/teil', felder);
   this.gesendet++;
   // W25 F1: where the path stands when the ramp starts, as far as the page server knows (the value the core last reported). Not for a ramp that waits behind

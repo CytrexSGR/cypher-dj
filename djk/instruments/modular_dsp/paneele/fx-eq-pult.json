@@ -39,7 +39,7 @@
       "param": "k2"
      },
      "format": "db",
-     "default": 0.5
+     "default": 0
     },
     {
      "id": "lc",
@@ -49,7 +49,7 @@
       "param": "k3"
      },
      "format": "db",
-     "default": 0.5
+     "default": 0
     }
    ]
   },
@@ -76,7 +76,7 @@
       "param": "k5"
      },
      "format": "db",
-     "default": 0.5
+     "default": 0
     },
     {
      "id": "bw",
@@ -114,7 +114,7 @@
       "param": "k8"
      },
      "format": "db",
-     "default": 0.5
+     "default": 0
     }
    ]
   }

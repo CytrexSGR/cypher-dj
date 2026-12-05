@@ -91,6 +91,8 @@ import * as SZ from './areas/spur/szene.ts';
 import * as KL from './areas/spur/sound.ts';
 import * as SC from './areas/spur/schleifen.ts';
 import * as DK from './areas/live/deck.ts';
+import * as AB from './areas/live/abschnitte.ts';
+import { AbschnittLauf } from './abschnitt_run.ts';
 import * as GF from './areas/live/graph_fx.ts';
 import * as NS from './areas/live/restart.ts';
 import * as TS from './areas/live/tempo_state.ts';
@@ -103,6 +105,7 @@ import * as WI from './areas/live/instrument_host.ts';
 import * as WT from './areas/live/weiter_trim.ts';
 import * as LW from './areas/live/loop_wave.ts';
 import * as LB from './areas/server/lebenslauf.ts';
+import { LinkBruecke } from './areas/live/link_bridge.ts';
 import * as AN from './areas/server/anfrage.ts';
 import * as KX from './areas/server/context.ts';
 import * as BE from './areas/server/areas.ts';
@@ -123,6 +126,7 @@ export class Oberflaeche {
   private tablet: { adresse: string; port: number } | null = null;
   private readonly kopplung: Kopplung;
   private readonly seitenfehler: Seitenfehler;
+  readonly link: LinkBruecke;   // LINK: the talk to the Link bridge (areas/live/link_bridge.ts)
   private readonly stroeme = new Set<http.ServerResponse>();
   private readonly letzte = new Map<string, number>();
   readonly bewegung = new BewegungsBuch(Date.now());   // standstill reading (GET /bewegung)
@@ -198,6 +202,7 @@ export class Oberflaeche {
   private readonly quellenMerk = new Map<string, { b: object; t: number; j: unknown }>();
   private readonly jetzt = (): number => Date.now();
   private readonly vorbereiter: Vorbereiter;
+  readonly abschnittLauf: AbschnittLauf;   // task 7: recomputes the sections after FIX (low priority, one child at a time)
   private readonly vorhoeren: Vorhoeren;
   private readonly sammlungen: Sammlungen;
   private readonly muster: MusterBibliothek;
@@ -217,6 +222,7 @@ export class Oberflaeche {
     this.muster = new MusterBibliothek({ eigen: opt.musterBibliothek ?? ablageOrdner('muster'), sets: opt.musterSets ?? REPO_PFADE.musterSets, starter: opt.musterStarter ?? REPO_PFADE.musterStarter });
     this.vorbereiter = new Vorbereiter({ python: python,
       cwd: REPO_PFADE.werkstatt, bestand: opt.bestand, modul: opt.einleserModul, log: opt.log });
+    this.abschnittLauf = new AbschnittLauf({ python, cwd: REPO_PFADE.werkstatt, bestand: opt.bestand, log: opt.log });
     this.ohr = new OhrLeser(this.huellenPfad(), [OHR_K.deck1, OHR_K.deck2, OHR_K.deck3, OHR_K.deck4, OHR_K.master]);
     this.pruefmodus = this.pruefmodusAusKonfig();
     this.kern = new KernAnbindung({ kernPort: opt.kernPort, aboPort: opt.aboPort, name: 'oberflaeche' }, {
@@ -226,6 +232,7 @@ export class Oberflaeche {
       unlesbar: (grund) => opt.log?.({ typ: 'unlesbar', grund }),
     });
     this.seitenfehler = new Seitenfehler(this.hotcueOrdner());   // R7
+    this.link = new LinkBruecke({ port: opt.linkPort ?? ports().linkPort, datei: () => path.join(this.hotcueOrdner(), 'link_stand.json'), verteile: (n) => this.verteile(n), log: opt.log });
     this.router.melde({ name: 'oberflaeche', routen: () => this.routenOberflaeche() });
     this.kopplung = new Kopplung(kopplungPfadVon(opt.tablet?.kopplungPfad, instanz()));
     this.schluessel = new HandSchluessel(handOrdnerVon(opt.hand?.ordner, instanz()));
@@ -235,7 +242,7 @@ export class Oberflaeche {
     BE.verdrahteBereiche.call(this, opt, python, inst);
   }
 
-  starte(...a: Parameters<typeof LB.starte>) { return LB.starte.call(this, ...a); }
+  async starte(...a: Parameters<typeof LB.starte>) { await this.link.starte(); return LB.starte.call(this, ...a); }
 
   // The project that was open last comes back after a restart of the page server: its slug lives in offenes_projekt.json next to neustart_stand.json (same
   // temp file and rename). It is written at every open and removed by a close on purpose (POST /proj/schliessen); djk-stop leaves it alone. The reopen goes
@@ -252,7 +259,7 @@ export class Oberflaeche {
   private routenKopplung(...a: Parameters<typeof LB.routenKopplung>) { return LB.routenKopplung.call(this, ...a); }
 
   private gestoppt = false;
-  stoppe(...a: Parameters<typeof LB.stoppe>) { return LB.stoppe.call(this, ...a); }
+  stoppe(...a: Parameters<typeof LB.stoppe>) { this.link.stoppe(); return LB.stoppe.call(this, ...a); }
   private pruefmodusAusKonfig(...a: Parameters<typeof WI.pruefmodusAusKonfig>) { return WI.pruefmodusAusKonfig.call(this, ...a); }
   private setzePruefmodus(...a: Parameters<typeof WI.setzePruefmodus>) { return WI.setzePruefmodus.call(this, ...a); }
 
@@ -284,6 +291,7 @@ export class Oberflaeche {
       const g = f.generation as number;
       if (this.generation !== null && g !== this.generation) {
         this.setzePruefmodus(this.pruefmodusAusKonfig(), 'neue_generation');
+        AB.vergissKernHotcues.call(this);
         this.stand.regler = {};   // Bug t_bffc3708: the values of the old kern are not the new kern's; it reports its own on its first hallo (before: /lage showed the old ones)
       }
       this.generation = g;
@@ -312,7 +320,9 @@ export class Oberflaeche {
       const n = String(f.deck), z = this.stand.decks[n];
       this.geladenSeit[n] = { vorher: z ? Oberflaeche.deckSchluessel(z) : null, bestaetigt: false };
       this.stand.geladen[n] = f;
+      AB.vergissKernHotcues.call(this, Number(f.deck));
     }
+    if (d.adresse === '/e/hotcue') AB.merkeHotcueEreignis.call(this, f);
     if (d.adresse === '/e/geladen') this.hotcuesWieder(Number(f.deck), f as unknown as Fassung);   // Plan E9 D5
     if (d.adresse === '/e/geladen') this.rasterWieder(Number(f.deck), f as unknown as Fassung, false);   // Plan Grid D3
     if (d.adresse === '/e/neustart') {   // der Neustart-Zustand kennt keine Hotcues; /e/geladen kommt dann nicht
@@ -450,6 +460,7 @@ export class Oberflaeche {
   // merkt sich /e/geladen, was /zustand/deck bis dahin meldete (vorher). Ein /zustand/deck mit genau diesem vorigen Material, solange das neue nicht
   // bestätigt ist, ist der Wettlauf aus Auftrag 15 und ändert nichts. Bestätigt es das geladene, gilt das; meldet es ein anderes, wird stand.geladen
   // darauf nachgezogen (auch für das Wiedersenden nach /e/neustart), Status 0 heißt leer und leert stand.geladen.
+  readonly kernHotcues: AB.KernHotcues = {};   // pads the core reports per deck (/e/hotcue), see areas/live/abschnitte.ts
   private readonly geladenSeit: Record<string, { vorher: string | null; bestaetigt: boolean }> = {};
   private static deckSchluessel(x: Record<string, unknown>): string { return `${String(x.material_id)}|${Number(x.basis_bpm)}|${Number(x.fassung)}`; }
   private zieheGeladenNach(...a: Parameters<typeof DK.zieheGeladenNach>) { return DK.zieheGeladenNach.call(this, ...a); }
@@ -505,6 +516,9 @@ export class Oberflaeche {
   private hotcuesErbeVon(...a: Parameters<typeof DK.hotcuesErbeVon>) { return DK.hotcuesErbeVon.call(this, ...a); }
   private deckHotcue(...a: Parameters<typeof DK.deckHotcue>) { return DK.deckHotcue.call(this, ...a); }
   private hotcuesAus(...a: Parameters<typeof DK.hotcuesAus>) { return DK.hotcuesAus.call(this, ...a); }
+  private abschnittLage(...a: Parameters<typeof AB.abschnittLage>) { return AB.abschnittLage.call(this, ...a); }
+  private deckAbschnitteAus(...a: Parameters<typeof AB.deckAbschnitteAus>) { return AB.deckAbschnitteAus.call(this, ...a); }
+  private deckCuesUebernehmen(...a: Parameters<typeof AB.deckCuesUebernehmen>) { return AB.deckCuesUebernehmen.call(this, ...a); }
   private hotcuesWieder(...a: Parameters<typeof DK.hotcuesWieder>) { return DK.hotcuesWieder.call(this, ...a); }
 
   // Plan 2 (Spec E5): Andreas' Muster aus dem Feld. Geprüft und geschrieben NICHT hier, sondern von djk-muster in einem
@@ -666,6 +680,7 @@ export class Oberflaeche {
         basis_bpm: z.basis_bpm, faktor: z.faktor, hoerweg: z.hoerweg ?? null,   // Keylock 3b: 1 = Tonhöhe gehalten (Ring), 0 = Varispeed/direkt
         quell_beat: Math.round(Number(z.quell_beat) * 100) / 100, takt_im_track: rel < 0 ? null : Math.floor(rel / 4) + 1,
         beats_bis_ende: z.beats_bis_ende === Infinity ? null : z.beats_bis_ende, loop: l, offen: kanalOffen(this.stand.regler, pultContainerPfad[n - 1]),
+        ...this.abschnittLage(n, st, z),
         hoerschein: hs ? { urteil: hs.urteil, gueltig_bis_takt: Math.floor(hs.gueltig_bis_beat / 4) + 1, gruende: hs.gruende } : null };
     });
     const bkVorgabe = new Map<string, BkVorgabe>();
@@ -675,13 +690,14 @@ export class Oberflaeche {
     // Keylock 3b (Prüfung MINOR 4): der Knopf steht immer da, 1 an, 0 aus, null unbekannt (noch keine Meldung vom Kern; der Kern
     // schickt sie jedem neuen Abonnenten beim ersten /k/hallo)
     regler.keylock = typeof this.stand.regler.keylock === 'number' ? this.stand.regler.keylock : null;
+    if (typeof this.stand.regler.clock === 'number') regler.clock = this.stand.regler.clock;   // CLOCK: only once the core reported it
     const jetztMs = Date.now();   // 1.10 slice 4a: the stages that sent in the last 500 ms; a stage that stops sending (bypass, removed) simply falls out
     const insGr = Object.fromEntries(Object.entries(this.insGr).filter(([, g]) => jetztMs - g.t < INS_GR_FRIST_MS).sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }))
       .map(([k, g]) => [k, Math.round(g.db * 10) / 10]));
     const proTakt = this.proTakt();
     return { uhr: { naechster_takt: Math.floor(this.abVon('takt') / proTakt) + 1, naechste_phrase_takt: Math.floor(this.abVon('phrase') / proTakt) + 1,
       beat: Math.round(beat * 100) / 100, takt: Math.floor(beat / proTakt) + 1, schlag: Math.floor(((beat % proTakt) + proTakt) % proTakt) + 1,
-      bpm: u?.bpm ?? null }, ...(proTakt !== 4 ? { taktart: [proTakt, 4] } : {}), ki: { gestoppt: this.kiGestoppt }, ...(this.harmonie.lesen(this.harmonieTakte()) ? { harmonie: this.harmonie.lesen(this.harmonieTakte()) } : {}), decks, regler, fx: this.stand.fx,
+      bpm: u?.bpm ?? null, ...this.link.lage() }, ...(proTakt !== 4 ? { taktart: [proTakt, 4] } : {}), ki: { gestoppt: this.kiGestoppt }, ...(this.harmonie.lesen(this.harmonieTakte()) ? { harmonie: this.harmonie.lesen(this.harmonieTakte()) } : {}), decks, regler, fx: this.stand.fx,
       fx_routing: this.stand.fxRouting, fx_zuweisung: this.stand.fxZuweisung.map((z) => Object.keys(z).filter((k) => z[k])), plaetze: this.plaetzeLage(), container: this.proj.sitzung.lage.container.map((art) => ({ art: CONTAINER_ART[art] })), ...(Object.keys(insGr).length ? { ins_gr: insGr } : {}), ...(this.stand.kanalLimiter ? { kanal_limiter: { ...this.stand.kanalLimiter } } : {}), ...(this.stand.hallPool ? { hall_pool: { ...this.stand.hallPool } } : {}), ...(this.stand.spurPool ? { spur_pool: { ...this.stand.spurPool } } : {}), quittungen: this.cypherQuittungen.slice(-10), studio: this.studioLage(), ausgang: leseAusgang(this.opt.digitalout) };
   }
 
@@ -722,7 +738,7 @@ export class Oberflaeche {
 
   private strom(q: http.IncomingMessage, a: http.ServerResponse): void {
     a.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
-    a.write(`data: ${JSON.stringify({ a: 'stand', f: { ...this.stand, kern: this.kern.zustand, pruefmodus: this.pruefmodus } })}\n\n`);
+    a.write(`data: ${JSON.stringify({ a: 'stand', f: { ...this.stand, kern: this.kern.zustand, pruefmodus: this.pruefmodus, link: this.link.anzeige() } })}\n\n`);
     if (this.ansageZeile) a.write(`data: ${JSON.stringify({ a: 'ansage', f: this.ansageZeile })}\n\n`);   // demo overlay
     a.write(`data: ${JSON.stringify({ a: 'hand', f: this.handStand() })}\n\n`);
     this.stroeme.add(a);
@@ -858,7 +874,7 @@ export class Oberflaeche {
 async function main(): Promise<void> {
   const { values: v } = parseArgs({ options: {
     port: { type: 'string' }, 'kern-port': { type: 'string' }, 'abo-port': { type: 'string' },
-    'leitstand-ws': { type: 'string' }, bestand: { type: 'string' }, arbeitsbestand: { type: 'string' }, log: { type: 'string' },
+    'leitstand-ws': { type: 'string' }, 'link-port': { type: 'string' }, bestand: { type: 'string' }, arbeitsbestand: { type: 'string' }, log: { type: 'string' },
     'kern-pruefmodus': { type: 'string' }, 'ziel-kurve': { type: 'string' }, loops: { type: 'string' }, mediathek: { type: 'string' }, analyse: { type: 'string' }, korrekturen: { type: 'string' }, python: { type: 'string' }, katalog: { type: 'string' }, sammlungen: { type: 'string' }, 'welle-cache': { type: 'string' }, 'muster-ordner': { type: 'string' }, 'muster-bibliothek': { type: 'string' }, 'muster-sets': { type: 'string' }, kit: { type: 'string' }, digitalout: { type: 'string' },
     'proj-wurzel': { type: 'string' }, 'arr-ordner': { type: 'string' }, tempo: { type: 'string' },   // D1 S3 (Auftrag 14 e): Proben gegen den echten Server mit eigenen Ordnern
   } });
@@ -876,6 +892,7 @@ async function main(): Promise<void> {
     kernPort: v['kern-port'] ? Number(v['kern-port']) : vorgabe.kernPort,
     aboPort: v['abo-port'] ? Number(v['abo-port']) : vorgabe.aboPort,
     leitstandWs: v['leitstand-ws'] ? Number(v['leitstand-ws']) : vorgabe.leitstandWs,
+    linkPort: v['link-port'] ? Number(v['link-port']) : vorgabe.linkPort,
     bestand: v.bestand ?? ablageOrdner('bestand'),
     arbeitsbestand: v.arbeitsbestand ?? arbeitsbestandVorgabe(instanz()),
     mutationen: (process.env.OBERFLAECHE_MUTATION ?? '').split(',').filter(Boolean),

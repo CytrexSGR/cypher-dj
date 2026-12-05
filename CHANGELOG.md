@@ -3,6 +3,52 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-05, forty-ninth update (source only, no new package)
+
+The track structure on the deck: a prepared track shows its sections and offers them as cues. And the studio can lead the tempo of
+other programs and devices: a LINK switch for Ableton Link and a CLOCK switch for a MIDI clock.
+
+- **Bands on both waveforms:** intro, break, drop and outro are drawn as colour bands, and the suggested cue places as hollow marks.
+- **CUES:** one press puts `mix in`, `drop`, `outro` and the other drops and long breaks into the free pads, named and coloured. Set pads
+  stay as they are.
+- **For the agent:** `lage` names the section of a deck and the bars until the next one; the `pad` actions `vorschlaege` and
+  `uebernehmen` read and take over the suggestions.
+- **LINK:** a new LINK button in the top bar. Switched on, every Ableton Link program on the network (a phone app, another computer) plays at the
+  studio's tempo with its bar one on the studio's bar one, and the button shows how many other participants there are. The studio always
+  leads: a tempo change made in another Link program is overwritten within a fraction of a second and never reaches the studio. Link
+  runs in a small program of its own (`cypherdj-link`) beside the studio, so a fault in it cannot stop the music. It starts off, and
+  the setting is kept across restarts. Where the program is not built or not running, LINK is dimmed and says so.
+- **CLOCK:** a new CLOCK button next to it sends a MIDI clock (24 ticks per beat) on the port `cypherdj-kern:clock` from the studio's own
+  tempo map, so a ramp is followed too. Switching on starts the device on the next bar one, switching off stops it. The port is connected
+  to a device with the audio server's patchbay (for example `pw-link`); the page has no patch place for it. The setting is kept across
+  restarts, and after a restart the device is stopped and started again on a bar one.
+- **LINK and CLOCK for the agent:** the tool `tempo` takes `link` and `clock` besides `bpm`; `lage` shows `uhr.link` and `regler.clock`.
+- **Where sections come from:** the producer runs when a track is prepared, after a bar one correction and by the batch tool
+  `werkstatt.lauf_abschnitte`. A correction by hand is kept. Sections are the stretches where loudness or bass share fall below the track's own full level (intro,
+  break, outro) and the full stretch after a long break (drop).
+
+Measured, not judged by a listener: on 30 tracks 20 have a break and 14 a drop; the level test passed 14 of 20 drop boundaries and 12 of 37
+break boundaries on the kick band.
+
+LINK and CLOCK measured on a silent test instance: a Link follower stays within 0.4 ms of the studio's bar one while the core keeps
+its cycle, a foreign tempo change is gone after 51 ms, and every one of 8026 MIDI clock ticks sat on its exact frame. Not yet tried with a
+second device on a real network (see features, "Known limits").
+
+- **Link finds its partners reliably:** on a computer that reserves a port range two sockets of the Link library could share a port, and a
+  partner then never joined (about one try in three between two programs on one computer). The bridge's copy of the library was changed
+  in one place; a follower now found it in 20 of 20 tries.
+- **Devices with a small latency load on the live places:** six of the thirty effects of the forty-seventh update report 23 samples
+  of latency (Diatonic Eight, Diatonic Four, Filter Voices, Reverse Shards, Patch Bench, Stereo Room) and were refused on every live
+  place with "Graph refused: pruefung". FX3, FX4 and the deck and pad strips now take a device with up to 128 samples (the strip then
+  sounds that much later, about half a millisecond; nothing is compensated); the master insert still takes none. A refusal says in
+  words what does not fit and where the device fits, and the choosers grey out what a place cannot take. On a send set the device's
+  own Mix to 100 %: the send already carries the dry signal.
+- **Knob labels** of a panel no longer break inside a word ("Threshold" in Channel Strip XL).
+- **The Surge XT panel shows the real values:** reading the 50 values of the panel took two to three seconds and timed out for the melody
+  host, so the panel showed defaults and an error line. It now takes less than a tenth of a second.
+
+- **The mixer EQ device starts flat:** `fx-eq-pult` started with its four gains raised; they now start at 0 dB.
+
 ## 2026-12-05, forty-eighth update (source only, no new package)
 
 A device starts as its panel says, wherever it is loaded; and the leftovers of the two updates before.

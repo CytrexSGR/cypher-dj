@@ -9,7 +9,7 @@ import { live, liveEreignis, liveOffen, merkeArr, pruefeLiveSpaeter, zeichneLive
 import { produktion, werkbank, tracker } from './seitenrahmen.js';
 import { $, BUCHSTABE, deckAnsicht, melde, zeigePruefmodus, zustand } from './page_state.js';
 import { busMix, gateMix, zeigeBusMesser, zeigeGateMesser, zeigeMasterLimiter, zeigeWerkzeug } from './effects_view.js';
-import { zeigeKeylock } from './tempo_view.js';
+import { zeigeKeylock, zeigeLink, zeigeClock } from './tempo_view.js';
 import { GRUND_TEXT, eintragVon, zeigeDeck, zeigePegel, zeigeSchlag } from './deck_view.js';
 import { fxRoutingVomKern, fxVomKern, fxZuweisungVomKern, setzeFxLaengen } from './beat_fx_view.js';
 import { bkMarkeSpaeter, holeBkSpaeter, setzeGraphenGeladen } from './graphs_view.js';
@@ -88,6 +88,8 @@ export function strom() {
         zeigeWerkzeug();   // A8: a state (load, reconnect) fills the Gate/Utility strips; they have no polling like the compressor
         if ('spektrum/kanal' in f.regler) { for (const a of spektrumAnsichten) a.setzeQuelle(f.regler['spektrum/kanal']); spektrumLeihe.beiStand(f.regler['spektrum/kanal']); }   // A7b; a key left by a reload while the device page was open
         zeigeKeylock();   // Keylock 3
+        zeigeClock();   // CLOCK
+        zeigeLink(f.link);   // LINK: the start frame carries the bridge's state
         DECKS.forEach(zeigeDeck); pruefeLiveSpaeter(0);   // live modules: the stream (re)connects, read the live container again
         if (Array.isArray(f.fx)) f.fx.forEach((x, u) => { if (x) fxVomKern(u, x); });
         if (f.fxZuweisung) f.fxZuweisung.forEach((m, u) => { for (const [kanal, an] of Object.entries(m)) fxZuweisungVomKern(u, kanal, an ? 1 : 0); });
@@ -110,6 +112,7 @@ export function strom() {
       case 'session': liveEreignis(a, f); break;   // loop deck pop-up: the state of one column changed ({spur_id, lauf})
       case 'maschine': liveEreignis(a, f); break;   // machine write ({platz, rev}): read the project when its revision differs
       case 'seq': liveEreignis(a, f); break;   // SEQ deck: a step or the deck itself was written ({platz, rev})
+      case 'link': zeigeLink(f); break;   // LINK: the bridge's state changed (running, on, participants)
       case 'pruefmodus': zeigePruefmodus(f.stand); break;
       case 'kern': $('#v-kern').classList.toggle('an', f.zustand === 'verbunden'); break;
       case '/uhr':
@@ -129,6 +132,7 @@ export function strom() {
         }
         if (/\/bk\/([1-9]|[1-5][0-9]|6[0-4])$/.test(f.pfad)) bkMarkeSpaeter();   // S17: the saved/differs marker follows the graph knobs
         if (f.pfad === 'keylock') { zeigeKeylock(); DECKS.forEach(zeigeDeck); }   // Keylock 3: Taste und VARI
+        if (f.pfad === 'clock') zeigeClock();   // CLOCK: the core's report moves the button
         if (f.pfad === 'color/art' || f.pfad === 'color/param') zeigeColor();
         if (f.pfad === 'spektrum/kanal') for (const a of spektrumAnsichten) a.setzeQuelle(f.wert);   // A7b
         { const m = /^(.+?\/\d)\/(?:gate|util|mb|lim)\/[\w/]+$/.exec(f.pfad); if (m) zeigeWerkzeug(m[1]); }   // A8, A8b (bus multiband and limiter)

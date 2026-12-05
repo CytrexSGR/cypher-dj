@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { installiere, attrappe } from './helpers/pages_mock.mjs';
 
 installiere();
-const { svgText, bindeGraph, GRAPH_TEXT } = await import('../public/graph/graph_view.js');
+const { svgText, bindeGraph, GRAPH_TEXT, waehlerOptionen } = await import('../public/graph/graph_view.js');
 const UI = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const PULT = {
@@ -375,4 +375,15 @@ test('W28 U3: with two nested back edges above, the detour takes the free side b
   assert.equal(new Set(pfade.map(bahn)).size, 3, `three lanes: ${pfade.map(bahn)}`);
   const unterste = Math.max(...[...svg.matchAll(/data-id="(sum|ol|nwl|hall|le)"><rect x="[-\d.]+" y="([-\d.]+)" width="[\d.]+" height="([\d.]+)"/g)].map((m) => +m[2] + +m[3]));
   assert.equal(bahn(pfade[0]), unterste + 14, 'the free side: 14 below the lowest box of the band');
+});
+
+test('D4 waehlerOptionen: an effect over the latenz_max of the place stays listed but disabled with the reason; the loaded graph and instruments are untouched', () => {
+  const g = [{ name: 'a', art: 'effekt', latenz: 0 }, { name: 'b', art: 'effekt', latenz: 23 }, { name: 'c', art: 'effekt', latenz: 215 }, { name: 'i', art: 'instrument', latenz: 40 }];
+  const master = waehlerOptionen({ id: 'master', arten: ['effekt'], latenz_max: 0, graph: null }, g);
+  assert.deepEqual(master.map((o) => [o.name, o.gesperrt]), [['a', false], ['b', true], ['c', true]]);
+  assert.equal(master[1].text, 'b (0.5 ms latency: not on the master)');
+  const deck = waehlerOptionen({ id: 'deck/1', arten: ['effekt'], latenz_max: 128, graph: 'c' }, g);
+  assert.deepEqual(deck.map((o) => [o.name, o.gesperrt]), [['a', false], ['b', false], ['c', false]], 'c is loaded: never disabled');
+  const strom = waehlerOptionen({ id: 'strom/5', arten: ['instrument'], latenz_max: 0, graph: null }, g);
+  assert.deepEqual(strom.map((o) => [o.name, o.gesperrt]), [['i', false]], 'an instrument place has no latency rule here');
 });

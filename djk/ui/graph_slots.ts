@@ -6,7 +6,7 @@
 // row prefix the knobs are written to (`knopf_praefix`), so a client never needs the four knob address families.
 import { PULT_ALIAS_STROEME, pultBkN } from '../contract/pult.ts';
 import { KONSOLE_PLAETZE, type PlatzArt } from './graph_platz_table.ts';
-import { INSTRUMENT_STROEME, kanalVonStrom } from '../contract/streams.ts';
+import { ALLE_STROEME, INSTRUMENT_STROEME, kanalVonStrom } from '../contract/streams.ts';
 import { alleInserts, bkSlot, BK_LIVE_SLOTS, MAX_INS_BK, type Insert, type Projekt, type Spur } from './project/model.ts';
 import type { GraphArt } from './graphs.ts';
 import { stromEffekt } from './graph_belegt.ts';
@@ -21,7 +21,7 @@ export interface GraphPlatz {
   /** `ref`: container letter A..D, send/master path, stream number, track number, group id, return number, 'master' (arrangement master) */
   ort: { art: PlatzArt; ref: string | number };
   arten: GraphArt[];
-  /** samples of latency the host takes: console 0 (the core has no latency account), stream 0 (no limit is enforced), project insert 128, project bk track 4096 */
+  /** samples of latency the host takes: console strips and sends 128 (uncompensated, the strip sounds that late), master 0 (the sum stays sample exact), stream 0 (no limit is enforced), project insert 128, project bk track 4096 */
   latenz_max: number;
   besitzer: 'kern' | 'projekt';
   /** name of the loaded graph, null = empty */
@@ -50,6 +50,14 @@ export interface PlatzEingabe {
 /** Latency limits of the project hosts (core/include/cypherdj/arr_inserts.h INS_LAT_MAX, arr_playback.h ARR_BK_INSTR_LAT_MAX). */
 export const LATENZ_INSERT_MAX = 128;
 export const LATENZ_BK_SPUR_MAX = 4096;
+/** D4: the console channel inserts (deck/1, deck/2, pad/1, pad/2, fx/3, fx/4) and the effect insert of every stream channel (erz/<n>: a bk insert of the strom track, INS_LAT_MAX) take a graph with up to LATENZ_INSERT_MAX samples of latency,
+ *  uncompensated (the core keeps no latency account: the strip sounds that many samples late). The master insert stays at 0: recording, the limiter chain and the published beat
+ *  are sample exact. Anything else (an unknown channel) takes none. One function for the table, POST /graph and the pickers. */
+const STROM_KANAELE: string[] = ALLE_STROEME.map((n) => kanalVonStrom(n) as string);
+export function latenzMaxVonKanal(kanal: string): number {
+  if (kanal === 'master') return 0;
+  return KONSOLE_PLAETZE.some((p) => p.id === kanal) || STROM_KANAELE.includes(kanal) ? LATENZ_INSERT_MAX : 0;
+}
 const KNOPF_VORGABE = 0.5;
 
 function knoepfe(graph: string | null, nachschlag: PlatzEingabe['graph'], wert: (k: number) => number | undefined): GraphPlatz['knoepfe'] {
@@ -71,7 +79,7 @@ export function baueGraphPlaetze(e: PlatzEingabe): GraphPlatz[] {
   for (const p of KONSOLE_PLAETZE) {
     const graph = e.geladen[p.id] || null;
     const praefix = `${p.id}/bk/`;
-    aus.push({ id: p.id, ebene: 'pult', ort: { art: p.art, ref: p.ref }, arten: ['effekt'], latenz_max: 0, besitzer: 'kern', graph,
+    aus.push({ id: p.id, ebene: 'pult', ort: { art: p.art, ref: p.ref }, arten: ['effekt'], latenz_max: latenzMaxVonKanal(p.id), besitzer: 'kern', graph,
       knopf_praefix: praefix, knoepfe: knoepfe(graph, e.graph, (k) => e.regler[`${praefix}${k}`]) });
   }
   for (const n of PULT_ALIAS_STROEME) {

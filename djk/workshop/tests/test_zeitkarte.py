@@ -243,6 +243,26 @@ def test_breaks_intro_outro_und_einzelner_takt_und_none():
     assert zk.breaks_finden([]) == [] and zk.breaks_finden([None] * 10, [None] * 10) == []
 
 
+def test_duenne_laeufe_liefert_auch_die_ende_laeufe_und_kurze():
+    lufs = [-20.0] * 8 + [-10.0] * 40 + [-20.0] * 8             # quiet intro and outro
+    assert [(r["start_takt"], r["laenge_takte"]) for r in zk.duenne_laeufe(lufs)] == [(0, 8), (48, 8)]
+    lufs, bass = folge(40)
+    lufs[20], bass[20] = -25.0, 0.0                             # one bar
+    lufs[30:32], bass[30:32] = [-25.0, -25.0], [0.0, 0.0]       # two bars
+    lufs[38:40], bass[38:40] = [-25.0, -25.0], [0.0, 0.0]       # two bars at the end
+    assert [(r["start_takt"], r["laenge_takte"]) for r in zk.duenne_laeufe(lufs, bass)] == [(20, 1), (30, 2), (38, 2)]
+    assert zk.breaks_finden(lufs, bass) == [r for r in zk.duenne_laeufe(lufs, bass) if r["start_takt"] == 30]
+
+
+def test_duenne_laeufe_schliesst_luecken_wie_breaks_und_kennt_den_bass():
+    lufs, bass = folge(100)
+    for i in list(range(0, 3)) + list(range(4, 9)):             # a one bar gap inside a run that touches the first bar
+        lufs[i], bass[i] = -17.0, 0.05
+    r = zk.duenne_laeufe(lufs, bass)
+    assert [(x["start_takt"], x["laenge_takte"], x["grund"]) for x in r] == [(0, 9, "beides")]
+    assert zk.duenne_laeufe([]) == [] and zk.duenne_laeufe([None] * 10, [None] * 10) == []
+
+
 # ---------------------------------------------------------------- whole
 def material(karte=BPM120, eins=0, unsicher=False, dauer=16.0):
     return {"material_id": "t0", "quelle": {"datei": "x", "sr": 48000, "kanaele": 2, "dauer_s": dauer},
@@ -258,7 +278,7 @@ def test_gesamt_schema_und_json_ohne_nan():
     assert len(z["takte"]) == 8
     t0 = z["takte"][0]
     assert set(t0) == {"nr", "start_s", "ende_s", "eins", "lufs", "schwerpunkt_hz", "bassanteil", "kicks", "hats",
-                       "breite", "korrelation", "pump_db"}
+                       "breite", "korrelation", "pump_db", "tief_boden_db"}
     assert any("Eins" in w for w in z["warnungen"])
     assert z["breaks_anzahl"] == len(z["breaks"]) == 0
     assert z["tempo"]["bpm_mittel"] == pytest.approx(120.0, abs=0.01)
@@ -299,3 +319,23 @@ def test_gesamt_monodatei_eindimensional_und_eine_spalte():
 def test_gesamt_zu_kurzes_audio_ohne_takt():
     z = zk.zeitkarte_berechnen(material(), stereo(sinus(100, 0.5)))
     assert z["takte"] == [] and z["warnungen"]
+
+
+# ---------------------------------------------------------------- low floor
+def test_tief_boden_kick_allein_liegt_20_db_unter_kick_mit_bass():
+    n = 4 * SR
+    t = np.arange(int(0.45 * SR)) / SR
+    kick = 0.5 * np.exp(-t / 0.12) * np.sin(2 * np.pi * 50 * t)
+    y = np.zeros(n)
+    for b in range(8):
+        i = int(b * 0.5 * SR)
+        y[i:i + len(kick)] += kick
+    bass = 0.25 * np.sin(2 * np.pi * 70 * np.arange(n) / SR)
+    takte = takte_const(2)
+    allein = zk.tief_boden_je_takt(stereo(y), takte)
+    mit = zk.tief_boden_je_takt(stereo(y + bass), takte)
+    assert all(a is not None and m is not None and m - a >= 20 for a, m in zip(allein, mit))
+
+
+def test_tief_boden_stille_ist_none():
+    assert zk.tief_boden_je_takt(np.zeros((4 * SR, 2), np.float32), takte_const(2)) == [None, None]

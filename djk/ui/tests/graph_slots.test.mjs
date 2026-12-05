@@ -1,7 +1,7 @@
 // Wave 4 lane A (D1): the pure builder of the graph slot table. No server: inputs are built by hand.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { baueGraphPlaetze, parsePlatzId, knopfPraefix, plaetzeVonStrang, KONSOLE_PLAETZE } from '../graph_slots.ts';
+import { baueGraphPlaetze, parsePlatzId, knopfPraefix, plaetzeVonStrang, KONSOLE_PLAETZE, LATENZ_INSERT_MAX, latenzMaxVonKanal } from '../graph_slots.ts';
 import { neuesProjekt, BK_LIVE_SLOTS } from '../project/model.ts';
 
 const GRAPHEN = {
@@ -23,12 +23,12 @@ test('empty project: console and stream slots only, ids in table order', () => {
   assert.ok(l.every((p) => p.graph === null && p.knoepfe.length === 0));
 });
 
-test('console slots: effect only, no latency account, kern owned, native knob prefix', () => {
+test('console slots: effect only, latency bound 128 (master 0), kern owned, native knob prefix', () => {
   const l = baueGraphPlaetze(leer());
   for (const id of ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'fx/3', 'fx/4', 'master']) {
     const p = nach(l, id);
     assert.deepEqual(p.arten, ['effekt'], id);
-    assert.equal(p.latenz_max, 0, id);
+    assert.equal(p.latenz_max, id === 'master' ? 0 : 128, id);   // D4: a series insert takes a small fixed latency, uncompensated; the master sum stays sample exact
     assert.equal(p.besitzer, 'kern', id);
     assert.equal(p.ebene, 'pult', id);
     assert.equal(p.knopf_praefix, `${id}/bk/`, id);
@@ -152,4 +152,13 @@ test('parsePlatzId knows every family and nothing else', () => {
   for (const falsch of ['deck/3', 'fx/1', 'fx/2', 'bus/1', 'strom/4', 'strom/8', 'strom/11', 'erz/2', 'ins/bk/0', 'ins/komp/1', 'spur/1', 'spur/0/bk', '', 'master/x']) {
     assert.equal(parsePlatzId(falsch), null, falsch);
   }
+});
+
+test('latenzMaxVonKanal: strips, sends and the effect insert of every stream channel erz/<n> take 128 samples, the master none, an unknown channel none (D4)', () => {
+  assert.equal(LATENZ_INSERT_MAX, 128);
+  for (const k of ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'fx/3', 'fx/4', 'erz/1', 'erz/2', 'erz/3', 'erz/5', 'erz/6', 'erz/7', 'erz/9', 'erz/10']) assert.equal(latenzMaxVonKanal(k), 128, k);
+  assert.equal(latenzMaxVonKanal('master'), 0);
+  assert.equal(latenzMaxVonKanal('unbekannt'), 0, 'an unknown channel takes nothing');
+  // the table and the function say the same for every console place
+  for (const p of baueGraphPlaetze(leer()).filter((x) => x.ebene === 'pult')) assert.equal(latenzMaxVonKanal(p.id), p.latenz_max, p.id);
 });

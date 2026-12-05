@@ -16,6 +16,8 @@ These files are copied verbatim into `djk/third_party/`. Each one is pinned by s
 | Bungee | git 8cb6977 | MPL-2.0 | `djk/third_party/bungee/` (keylock and warp engine, built by default; `-DCYPHERDJ_BUNGEE=OFF` builds without it) |
 | Eigen (Core only, via Bungee) | git c29c800 | MPL-2.0 | `djk/third_party/bungee/submodules/eigen/` |
 | PFFFT (via Bungee) | git 02fe771 | BSD-style (FFTPACK) | `djk/third_party/bungee/submodules/pffft/` |
+| Ableton Link | Link-4.0-7-g13c5744 | GPL-2.0-or-later (dual licensed; proprietary licence available from Ableton) | `djk/third_party/link/` (used only by the separate program cypherdj-link in djk/link, the Link bridge; not linked into the core or the page). One local change: `openUnicastSocket` in `ableton/platforms/asio/Context.hpp` sets no `SO_REUSEADDR` (patch kept as `djk/third_party/link/cypherdj-unicast-noreuse.patch`, recorded in `herkunft.json`) |
+| asio (standalone, via Ableton Link) | 1.36.0 | BSL-1.0 | `djk/third_party/link/modules/asio-standalone/asio/` |
 | bs-roformer-infer (model code only) | 0.1.5 | MIT | `djk/third_party/bs_roformer/` (the BS-RoFormer network for stem separation, copied unchanged from the wheel) |
 
 Generated with Faust 2.70.3 and included as C++ in `djk/core/include/cypherdj/gen/`: the reverb

@@ -168,7 +168,22 @@ export function hostName(wirt) {
   const m = typeof wirt?.art === 'string' ? /^(?:vst3|sfz):(.+)$/.exec(wirt.art) : null;
   return m ? m[1].slice(0, 40) : 'Surge XT';
 }
-export function graphWahlOptionen(kanal, graphen, geladenName, host) {
+/** D4: why an effect graph does not fit a place, as the short suffix of a disabled choice ("0.5 ms latency: not on the master"); '' when it fits or nothing is known.
+ *  `latenzMax`: samples the place takes (GET /graph/plaetze); undefined = unknown = no limit shown. The rate is the engine's 48 kHz. */
+export function latenzGrund(samples, kanal, latenzMax) {
+  if (!(samples > 0) || !Number.isFinite(latenzMax) || samples <= latenzMax) return '';
+  const ms = `${(samples * 1000 / 48000).toFixed(1)} ms latency`;
+  return latenzMax === 0 ? `${ms}: not on ${kanal === 'master' ? 'the master' : 'this place'}` : `${ms}: too long for this place`;
+}
+/** {place id: latenz_max} of the answer of GET /graph/plaetze (`plaetze`); anything else gives {}. */
+export function latenzMaxAusPlaetzen(plaetze) {
+  const aus = {};
+  for (const p of Array.isArray(plaetze) ? plaetze : []) if (p && typeof p.id === 'string' && Number.isFinite(p.latenz_max)) aus[p.id] = p.latenz_max;
+  return aus;
+}
+/** `latenzMax`: samples this channel takes (undefined = no limit known). An effect graph over it stays in the list, disabled, with the reason after its name
+ *  (`gesperrt`, `grund`); the loaded graph is never disabled. */
+export function graphWahlOptionen(kanal, graphen, geladenName, host, latenzMax) {
   const art = GRAPH_KANAL_ART[kanal];
   if (!art) return [];
   const gewaehlt = geladenName ?? '';
@@ -178,17 +193,18 @@ export function graphWahlOptionen(kanal, graphen, geladenName, host) {
   const inst = art === 'instrument';
   const leer = GRAPH_HOST_KANAELE.includes(kanal) ? { wert: '', text: host || 'Surge XT', gewaehlt: gewaehlt === '', host: true } : { wert: '', text: inst ? 'Off' : '—', gewaehlt: gewaehlt === '' };
   // kategorie and prinzip stay as the file gave them (possibly absent or unknown): gruppeVon decides the group, so no graph drops out of a picker
-  const aus = [leer, ...eintraege.map((g) => ({ wert: g.name, text: g.name, gewaehlt: g.name === gewaehlt, ...(inst ? { kategorie: g.kategorie || 'sonst', ...(g.prinzip ? { prinzip: g.prinzip } : {}), ...(g.stufe ? { stufe: g.stufe } : {}), ...(g.text ? { beschreibung: g.text } : {}) } : {}) }))];
+  const sperre = (g) => (inst || g.name === gewaehlt ? '' : latenzGrund(g.latenz, kanal, latenzMax));
+  const aus = [leer, ...eintraege.map((g) => ({ wert: g.name, text: sperre(g) ? `${g.name} (${sperre(g)})` : g.name, gewaehlt: g.name === gewaehlt, ...(sperre(g) ? { gesperrt: true, grund: sperre(g) } : {}), ...(inst ? { kategorie: g.kategorie || 'sonst', ...(g.prinzip ? { prinzip: g.prinzip } : {}), ...(g.stufe ? { stufe: g.stufe } : {}), ...(g.text ? { beschreibung: g.text } : {}) } : {}) }))];
   if (gewaehlt !== '' && !namen.includes(gewaehlt)) aus.push({ wert: gewaehlt, text: gewaehlt, gewaehlt: true, ...(inst ? { kategorie: 'sonst' } : {}) });   // loaded but not in the list: do not lie
   return aus;
 }
-const optionHtml = (x) => `<option value="${htmlText(x.wert)}"${x.gewaehlt ? ' selected' : ''}>${htmlText(x.text)}</option>`;
+const optionHtml = (x) => `<option value="${htmlText(x.wert)}"${x.gewaehlt ? ' selected' : ''}${x.gesperrt ? ' disabled' : ''}>${htmlText(x.text)}</option>`;
 /** The group of an option on an axis; the empty entry belongs to no group but the host one (the host plays erz/2 and erz/3 while nothing is loaded). */
 const optionsGruppe = (x, achse) => (x.wert === '' ? (x.host ? 'host' : null) : stufenGruppeVon(x, achse));
 /** The single picker (effects, strips, send returns, detail): effects flat, instruments grouped with <optgroup> by the page-wide axis (`achse`, 'prinzip' = synthesis type
  *  by default, or 'rolle'); the empty entry stays first and ungrouped. The text of an instrument is its name plus the short name of the other axis. */
-export function graphWahlHtml(kanal, graphen, geladenName, host, achse = 'prinzip') {
-  const o = graphWahlOptionen(kanal, graphen, geladenName, host);
+export function graphWahlHtml(kanal, graphen, geladenName, host, achse = 'prinzip', latenzMax) {
+  const o = graphWahlOptionen(kanal, graphen, geladenName, host, latenzMax);
   if (!o.length) return '';
   let inhalt;
   if (GRAPH_KANAL_ART[kanal] === 'instrument') {

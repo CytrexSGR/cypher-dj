@@ -118,6 +118,16 @@ test('graphLatenz: limiter is round(vorlauf*48) - 1, falter and labor 69 only wh
   assert.equal(kette('svf'), 0);
   assert.equal(lat([{ id: 'n', art: 'note' }]), 0);
 });
+test('graphLatenz: a macro is expanded like the engine does: parallel latency blocks in a macro count once, a chain counts twice', () => {
+  const lim = (id) => ({ id, art: 'limiter', vorlauf: 2 });   // 95 samples each
+  const parallel = { format: 'baukasten/2', name: 'x', stimmen: 1,
+    knoten: [{ id: 'e', art: 'eingang' }, { id: 'm', art: 'makro:zwei' }, { id: 'o', art: 'ausgang' }],
+    kanten: [{ von: 'e.l', nach: 'm.x' }, { von: 'm.y', nach: 'o.x' }],
+    makros: { zwei: { knoten: [lim('a'), lim('b'), { id: 's', art: 'summe' }], kanten: [{ von: 'a.aus', nach: 's.a' }, { von: 'b.aus', nach: 's.b' }], ein: { x: ['a.x', 'b.x'] }, aus: { y: 's.aus' } } } };
+  assert.equal(graphLatenz(parallel), 95, 'two limiters side by side: the engine flattens the macro and the longest path is one limiter');
+  const kette = { ...parallel, makros: { zwei: { knoten: [lim('a'), lim('b')], kanten: [{ von: 'a.aus', nach: 'b.x' }], ein: { x: 'a.x' }, aus: { y: 'b.aus' } } } };
+  assert.equal(graphLatenz(kette), 190, 'positive control: two limiters in a row add up');
+});
 test('graphLatenz: a graph with an allpass node reports latenz 0', () => {
   const g = (ordnung) => lat([{ id: 'ein', art: 'eingang' }, { id: 'n', art: 'allpass', fc: 300, ordnung, fc2: 2000 }], [{ von: 'ein.l', nach: 'n.x' }, { von: 'n.aus', nach: 'o.x' }]);
   assert.equal(g(1), 0);

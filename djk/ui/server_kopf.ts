@@ -91,6 +91,7 @@ export interface TabletOptionen {
 export interface ServerOptionen {
   tablet?: TabletOptionen;
   hand?: { ordner?: string; logOrdner?: string; streng?: boolean };   // agent keys (ordner), call log (logOrdner), strict = a bare cypher header is refused
+  linkPort?: number;   // the Link bridge's UDP port on loopback (default ports().linkPort, 47175 + 1000 per test instance)
   port: number; kernPort: number; aboPort: number; leitstandWs: number; bestand: string; arbeitsbestand: string;
   tempo?: number;   // W28 S7: djk-start --tempo BPM (60 to 200): the tempo the kern is set to at its first contact and after every kern start of this run; wins over the stored one
   wiederOeffnenFristMs?: number;   // how long the start waits for the kern before it gives up reopening the remembered project (default 15000)

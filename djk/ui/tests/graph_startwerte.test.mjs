@@ -53,7 +53,7 @@ test('the thirty devices of wave 32 start at the panel defaults, every knob a pa
   }
 });
 
-test('nothing else changes: every graph outside the thirty starts at its own defaults, but the sixteen selector and touch pairs the graph_vorgaben test lists', () => {
+test('nothing else changes: every graph outside the thirty starts at its own defaults, but the sixteen selector and touch pairs and the four gains of fx-eq-pult', () => {
   // the panel of an older device shows the value the device has always started with; the only numbers that differ are the option values of selectors
   // (index / (n-1) lands in the zone the graph reads at 0.5) and the touch knob of the remix pad (pushed 0, read as not touched at 0.5)
   let paare = 0;
@@ -64,12 +64,12 @@ test('nothing else changes: every graph outside the thirty starts at its own def
     if (g === null) { assert.equal(s, null, n); continue; }   // a json file that is no graph
     for (let i = 0; i < 64; i++) if (s[i] !== g[i]) { paare++; graphen.add(n); assert.equal(g[i], 0.5, `${n} k${i + 1}: only a knob the graph keeps at 0.5 may move`); }
   }
-  assert.equal(paare, 16);
-  assert.deepEqual([...graphen].sort(), ['fx-chorus', 'fx-drive', 'fx-echo', 'fx-filterbox', 'fx-flanger-sync', 'fx-labor', 'fx-phaser-sync', 'fx-polaritaet', 'fx-remix', 'fx-tremolo', 'fx-wahl-filter']);
+  assert.equal(paare, 20);   // sixteen selector and touch pairs (same zone, same sound) and the four gains of fx-eq-pult (flat start, decided 2026-12-05)
+  assert.deepEqual([...graphen].sort(), ['fx-chorus', 'fx-drive', 'fx-echo', 'fx-eq-pult', 'fx-filterbox', 'fx-flanger-sync', 'fx-labor', 'fx-phaser-sync', 'fx-polaritaet', 'fx-remix', 'fx-tremolo', 'fx-wahl-filter']);
 });
 
-test('fx-crunch, fx-eq-pult and the Space graphs start as the graph says: panel and graph agree on every knob', () => {
-  for (const n of ['fx-crunch', 'fx-eq-pult', 'fx-space', 'space-raum', 'space-platte', 'space-kammer', 'fx-filter-regler', 'granular-drone']) {
+test('fx-crunch and the Space graphs start as the graph says: panel and graph agree on every knob', () => {
+  for (const n of ['fx-crunch', 'fx-space', 'space-raum', 'space-platte', 'space-kammer', 'fx-filter-regler', 'granular-drone']) {
     assert.deepEqual(startwerteVon(n, ORDNER), vorgabenVon(n, ORDNER), n);
   }
 });

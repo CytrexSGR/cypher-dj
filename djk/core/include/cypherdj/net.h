@@ -28,6 +28,10 @@
 namespace cdj {
 
 constexpr int MAX_ABONNENTEN = 8;
+// Largest latency (samples) an effect graph may report on a strip or send insert (/k/kanal/graph, not master). The core keeps no
+// latency account: the strip sounds that many samples late, nothing is compensated. Same bound as an insert stage of a production
+// track (ui/graph_slots.ts LATENZ_INSERT_MAX). Master takes 0: its sum stays sample exact (recording, limiter chain, published beat).
+constexpr uint32_t LATENZ_KANAL_INSERT_MAX = 128;
 constexpr int64_t SPEKTRUM_ABSTAND_NS = 40'000'000LL;  // 1.15 A7b, §5.5e: 25 Hz
 constexpr int64_t ZUSTAND_ABSTAND_NS = 50'000'000LL;  // §5.4: 20 Hz
 constexpr const char* KERN_VERSION = "0.5.0-djk31";

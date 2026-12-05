@@ -1,6 +1,6 @@
 # ADR 004: The one clock, sync to the outside, and Link
 
-- **Status:** accepted; Link bridge provisional, measurement M12 pending; drift against interface crystal M1 still open
+- **Status:** accepted; built: Link bridge `cypherdj-link` (publish only) and MIDI clock output, 2026-12; measured in the acceptance of 2026-12-05 on a silent test instance: Link follower within 0.388 ms of beat and bar one while the core keeps its cycle (up to 32 ms in the second after a cycle overrun of that instance's core), tempo within 0.00014 BPM after a ramp, a foreign tempo gone after 50.9 ms, re-aligned at the first clock event after a core restart; MIDI clock 8026 ticks with frame error 0, start on a bar one, 18 ticks lost in overrun cycles; output latency 107 samples plus a device part of 0 on the silent sink (the real device path is unmeasured); discovery between two peers on one host was unreliable; drift against interface crystal M1 still open
 - **Date:** 2026-09-23
 - **Requirements carried:** A9, A11, A12, A20
 - **Related to:** ADR 005, 020, 016
@@ -37,6 +37,7 @@ graph's frame time; the draft "Spielbarkeit" (playability) wanted to close gaps 
 7. **Outward:** MIDI clock (24 ppq, start on bar one) from the core over JACK MIDI; **Ableton Link in its own bridge
    unit** `cypherdj-link`, which reads `/uhr`; the core always leads, foreign tempo changes are only reported
    (directive on 02 question 1). **JACK transport never.** Both only from slice 9.
+   Built 2026-12 (Link and clock plan): the bridge is a program of its own beside the core (`djk/link`, `INTERFACES.md` §2.2), it subscribes to `/uhr`, forces tempo and bar one into the Link session (quantum 4, bar one is a core beat that is a multiple of 4) and sends nothing to the core but its hello. The MIDI clock is written by the core on its own JACK port `clock` (§7.1) from the tempo map, behind the controller row `clock`.
 
 ## Alternatives and why not
 

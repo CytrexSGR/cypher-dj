@@ -22,11 +22,11 @@ function betriebUndInstanz(H) {
     loops: P.loopOrdnerVorgabe(P.instanz()), welle: P.welleCacheVorgabe(P.instanz()), ab: P.arbeitsbestandVorgabe(P.instanz()) }));
   assert.deepEqual(bild(undefined), { shm: '/dev/shm/cypherdj', raster: path.join(H, 'cypherdj/werke/korrekturen/raster'), hotcues: path.join(H, 'cypherdj/werke/korrekturen/hotcues'),
     huellen: '/dev/shm/cypherdj/huellen', muster: '/dev/shm/cypherdj/erzeuger', wirt: '/dev/shm/cypherdj', kits: path.join(H, '.config/cypherdj/kits'), zusatz: 'rec',
-    ports: { port: 47300, kernPort: 47100, aboPort: 47150, leitstandWs: 47200 }, loops: path.join(H, '.config/cypherdj/loops'),
+    ports: { port: 47300, kernPort: 47100, aboPort: 47150, leitstandWs: 47200, linkPort: 47175 }, loops: path.join(H, '.config/cypherdj/loops'),
     welle: path.join(H, '.cache/cypherdj/welle'), ab: '/dev/shm/cypherdj/material' });
   assert.deepEqual(bild('c'), { shm: '/dev/shm/cypherdj-c', raster: '/dev/shm/cypherdj-c/raster', hotcues: '/dev/shm/cypherdj-c/hotcues',
     huellen: '/dev/shm/cypherdj-c/huellen', muster: '/dev/shm/cypherdj-c/erzeuger', wirt: '/dev/shm/cypherdj-c', kits: path.join(H, '.config/cypherdj/kits'), zusatz: 'rec-c',
-    ports: { port: 50300, kernPort: 50100, aboPort: 50150, leitstandWs: 50200 }, loops: '/dev/shm/cypherdj-c/loops',
+    ports: { port: 50300, kernPort: 50100, aboPort: 50150, leitstandWs: 50200, linkPort: 50175 }, loops: '/dev/shm/cypherdj-c/loops',
     welle: '/dev/shm/cypherdj-c/welle', ab: '/dev/shm/cypherdj-c/material' });
 }
 

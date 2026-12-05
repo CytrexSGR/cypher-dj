@@ -398,6 +398,26 @@ def test_u5_ist_liest_zustand_und_gefahrenen_wert(tmp_path):
     assert h.geladen == []  # reading loads nothing: no click
 
 
+def test_u5_ist_liest_den_zustand_einmal_je_anfrage(tmp_path):
+    # Defect: every name cost one full save_plugin_state + file read + XML scan (40 to 65 ms each on the real host),
+    # so 50 names ran into the 3 s bound of the page server. The plugin state is read ONCE per request.
+    class Zaehler(FahrHost):
+        saves = 0
+
+        def save_plugin_state(self, pid, pfad):
+            Zaehler.saves += 1
+            return super().save_plugin_state(pid, pfad)
+
+    namen = ["a_osc1_octave", "a_osc1_pitch", "a_osc1_param0", "a_osc1_param1", "a_osc1_param2", "a_osc1_param3", "a_osc1_param4"]
+    bereiche = {n: dict(BEREICHE["a_filter1_cutoff"]) for n in namen}
+    h = Zaehler()
+    s = Steuerung(h, str(tmp_path), None, bereiche)
+    vorher = Zaehler.saves  # the constructor saved the template once
+    r = s.bearbeite({"befehl": "ist", "namen": namen}, 0.0)
+    assert r["ok"] is True and list(r["werte"]) == namen
+    assert Zaehler.saves - vorher == 1
+
+
 def test_u5_ist_lehnt_unbekannte_und_falsche_namen_ab(tmp_path):
     s = Steuerung(FahrHost(), str(tmp_path), None, BEREICHE)
     r = s.bearbeite({"befehl": "ist", "namen": ["a_filter1_type"]}, 0.0)

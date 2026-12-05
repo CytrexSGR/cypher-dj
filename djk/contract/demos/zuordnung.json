@@ -113,6 +113,7 @@
     "20.41#2": "one GraphPlatz record (§20.41, graph slots and studio graph), page API (server HTTP/SSE), no schema in djk/contract/schemas/, field list in pseudo-notation, no example JSON",
     "20.41#3": "answer of POST /graph/platz (§20.41, graph slots and studio graph), page API (server HTTP/SSE), no schema in djk/contract/schemas/, field list in pseudo-notation, no example JSON",
     "20.41#4": "answer of GET /graph/studio (§20.41, graph slots and studio graph), page API (server HTTP/SSE), no schema in djk/contract/schemas/, field list in pseudo-notation, no example JSON",
+    "20.41#5": "answer of GET /graph/studio (§20.41, graph slots and studio graph), page API (server HTTP/SSE), no schema in djk/contract/schemas/, field list in pseudo-notation, no example JSON",
     "20.32#1": "{v: 1, geschrieben (ISO time), t (§20.32), page API (server HTTP/SSE), no schema in djk/contract/schemas/, field list in pseudo-notation, no example JSON (registered 2026-11-27 with the scenes of strand 11 slice 5)",
     "20.32#2": "{ok, name, takt, muster [streams (§20.32), page API (server HTTP/SSE), no schema in djk/contract/schemas/, field list in pseudo-notation, no example JSON (registered 2026-11-27 with the scenes of strand 11 slice 5)",
     "20.32#3": "{ok, name, anker_takt, muster, r (§20.32), page API (server HTTP/SSE), no schema in djk/contract/schemas/, field list in pseudo-notation, no example JSON (registered 2026-11-27 with the scenes of strand 11 slice 5)",

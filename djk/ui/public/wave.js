@@ -100,7 +100,8 @@ export class Laufansicht {
   // kopf: ohne Angabe steht der Kopf in der Mitte und die Welle läuft (Deck); mit Angabe steht die Welle um `frame`
   // still und der Kopf wandert zum Frame `kopf` (Loop-Zelle wie Traktors Remix-Slots, Abweichung vom Plan T4, intern).
   // marken: [{frame, farbe}] (Plan E9: Hotcues), als 2-px-Strich über die volle Höhe
-  zeichne(frame, kopf = null, marken = []) {
+  // flaechen: {baender, vorschlaege} (section bands and hollow suggested cues), drawn before the cue marks; null draws nothing
+  zeichne(frame, kopf = null, marken = [], flaechen = null) {
     const c = this.c, r = c.getBoundingClientRect();
     if (c.width !== Math.round(r.width) || c.height !== Math.round(r.height)) { c.width = Math.round(r.width); c.height = Math.round(r.height); }
     const g = this.g, w = c.width, hh = c.height;
@@ -118,6 +119,7 @@ export class Laufansicht {
       g.beginPath(); g.moveTo(x, 0); g.lineTo(x, hh); g.stroke();
       if (e && k >= eins) { g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillText(String(Math.floor((k - eins) / 4) + 1), x + 3, 12); }
     }
+    if (flaechen) flaechenLauf(g, flaechen, links, fpp, w, hh);
     for (const m of marken) {   // Loop (bis): Bereich halbtransparent; Nummer im Kästchen oben an der Marke
       const mx = (m.frame - links) / fpp;
       if (m.bis !== undefined) {
@@ -131,6 +133,32 @@ export class Laufansicht {
     const kx = kopf === null ? w / 2 : (kopf - links) / fpp;
     g.fillStyle = '#fff'; g.fillRect((kx | 0) - 1, 0, 2, hh);
   }
+}
+
+// Section bands and hollow suggested cues on the running view: a 3-px strip at the bottom for the visible part, at every band start
+// inside the window a 1-px line in the band colour with the name at the bottom left (the top holds the cue numbers).
+function flaechenLauf(g, f, links, fpp, w, hh) {
+  g.font = '11px ui-monospace, monospace';
+  for (const b of f.baender ?? []) {
+    const x0 = (b.frame - links) / fpp, x1 = (b.bis - links) / fpp;
+    if (x1 <= 0 || x0 >= w) continue;
+    g.fillStyle = b.farbe; g.fillRect(Math.max(0, x0), hh - 3, Math.max(1, Math.min(w, x1) - Math.max(0, x0)), 3);
+    if (x0 >= 0 && x0 <= w) {
+      g.fillRect(Math.round(x0), 0, 1, hh);
+      if (b.text) g.fillText(b.text, Math.round(x0) + 3, hh - 6);
+    }
+  }
+  for (const v of f.vorschlaege ?? []) hohlMarke(g, v, (v.frame - links) / fpp, w, hh, 13);
+}
+
+// A suggested cue: a 1-px line at 60 % alpha over the full height and a hollow box with the text at the top (never filled).
+function hohlMarke(g, v, mx, w, hh, h) {
+  if (mx < -2 || mx > w + 2) return;
+  const x = Math.round(mx);
+  g.globalAlpha = 0.6; g.fillStyle = v.farbe; g.fillRect(x, 0, 1, hh); g.globalAlpha = 1;
+  g.strokeStyle = v.farbe;
+  g.strokeRect(x + 1.5, 0.5, (v.text ? g.measureText(v.text).width : 0) + 6, h);
+  if (v.text) { g.fillStyle = v.farbe; g.fillText(v.text, x + 4, h - 3); }
 }
 
 // Nummer einer Marke als farbiges Kästchen oben rechts am Strich (Traktor: Cue-Nummer im Fenster)
@@ -147,7 +175,7 @@ export const laengeFrames = (w) => w.spalten * w.hop;
 export class Uebersicht {
   constructor(canvas) { this.c = canvas; this.g = canvas.getContext('2d'); this.w = null; this.bild = null; }
   setzeWelle(w) { this.w = w; this.bild = null; }
-  zeichne(frame, fensterFrames, marken = []) {
+  zeichne(frame, fensterFrames, marken = [], flaechen = null) {
     const c = this.c, r = c.getBoundingClientRect();
     if (c.width !== Math.round(r.width) || c.height !== Math.round(r.height)) { c.width = Math.round(r.width); c.height = Math.round(r.height); this.bild = null; }
     const g = this.g, w = c.width, hh = c.height;
@@ -164,6 +192,14 @@ export class Uebersicht {
     const gesamt = this.w.spalten * this.w.hop, x = (frame / gesamt) * w, fx = (fensterFrames / gesamt) * w;
     g.fillStyle = 'rgba(11,13,17,0.55)'; g.fillRect(0, 0, x, hh);
     g.strokeStyle = 'rgba(255,255,255,0.35)'; g.strokeRect(x - fx / 2, 0.5, fx, hh - 1);
+    if (flaechen) {   // bands in the lowest 4 pixels, suggestions hollow at the top; the cached image is not touched
+      for (const b of flaechen.baender ?? []) {
+        const mx = (b.frame / gesamt) * w, bx = (b.bis / gesamt) * w;
+        g.fillStyle = b.farbe; g.fillRect(mx, hh - 4, Math.max(1, bx - mx), 4);
+      }
+      g.font = '10px ui-monospace, monospace';
+      for (const v of flaechen.vorschlaege ?? []) hohlMarke(g, v, (v.frame / gesamt) * w, w, hh, 11);
+    }
     for (const m of marken) {
       const mx = (m.frame / gesamt) * w | 0;
       if (m.bis !== undefined) { g.fillStyle = m.bereich ?? m.farbe; g.fillRect(mx, 0, Math.max(2, (m.bis / gesamt) * w - mx), hh); }

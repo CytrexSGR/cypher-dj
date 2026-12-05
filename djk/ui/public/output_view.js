@@ -15,7 +15,7 @@ export function bild() {
     if (!a.raster) { a.lauf.zeichne(0); a.ueber.zeichne(0, 0); continue; }
     const f = (a.ziehBasis ?? (a.raster.ersterSchlagFrame + a.kopf.beat(jetzt) * a.raster.framesProBeat)) + (a.zieh ?? 0);
     const marken = hotcueMarken(a);
-    a.lauf.zeichne(f, null, marken); a.ueber.zeichne(f, a.lauf.takte * 4 * a.raster.framesProBeat, marken);
+    a.lauf.zeichne(f, null, marken, a.flaechen); a.ueber.zeichne(f, a.lauf.takte * 4 * a.raster.framesProBeat, marken, a.flaechen);
   }
   window.djkBild.push(performance.now() - jetzt); if (window.djkBild.length > 600) window.djkBild.shift();
   requestAnimationFrame(bild);

@@ -196,7 +196,7 @@ export async function kanalAnwenden({ senden, regler, id, kanal, kanalName, pres
     try { r = await senden('/graph', plan.graph); } catch (e) { return { ok: false, text: `${plan.graph.name} was not loaded, no knob was set: ${e.message}` }; }
     const status = r?.j?.quittung?.status;
     if (r?.code !== 200 || ![2, 3, 5].includes(status)) {
-      const grund = r?.code !== 200 ? (r?.j?.text ?? r?.j?.fehler ?? `HTTP ${r?.code}`) : (r?.j?.quittung?.grund ?? (r?.j?.quittung ? `status ${status}` : 'the core did not answer'));
+      const grund = r?.code !== 200 ? (r?.j?.text ?? r?.j?.fehler ?? `HTTP ${r?.code}`) : (r?.j?.text ?? r?.j?.quittung?.grund ?? (r?.j?.quittung ? `status ${status}` : 'the core did not answer'));
       return { ok: false, text: `${plan.graph.name} was not loaded, no knob was set: ${grund}` };
     }
   }

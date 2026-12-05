@@ -9,7 +9,7 @@ import { fokus } from '../controller_fokus.js';
 import { setzeKomp, kompWert } from '../effects_gemeinsam.js';
 import { grJetzt, gateGrJetzt, masterLimiterJetzt, limiterJetzt, fxGewaehlt, setzeFxGewaehlt } from '../effects_view.js';
 import { fxInhalt } from '../effects_bindung.js';
-import { graphenGeladen, graphenInfo, panelVon, holePanel, kanalAdapter, hostNamen, hostKarten, SURGE_GRUPPE } from '../graphs_view.js';
+import { graphenGeladen, graphenInfo, platzLatenz, panelVon, holePanel, kanalAdapter, hostNamen, hostKarten, SURGE_GRUPPE } from '../graphs_view.js';
 import { sendeGriff, griffStellung } from '../controls_view.js';
 import { LIMITER_GRUND } from '../effects.js';
 import { KOMP_SECHS } from '../comp_controls_table.js';
@@ -81,6 +81,7 @@ export function liveStand() {
     regler: zustand.regler ?? {},
     geladen: { ...(graphenGeladen ?? {}) },
     graphen: graphenInfo?.graphen ?? [],
+    latenzMax: { ...platzLatenz },
     front,
     hostFront,
     hostNamen: { ...hostNamen },

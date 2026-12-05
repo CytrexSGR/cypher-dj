@@ -5,6 +5,7 @@ import { $, $$, deckAnsicht, melde, zustand } from './page_state.js';
 import { exportTaste } from './live_view.js';
 import { exportiereVonDeck, wechsleExportDeck } from './loopdeck/view.js';   // loop deck P5
 import { uhrKopf } from './loop_rec_view.js';
+import { holeAbschnitte, padTitel } from './deck_abschnitte.js';
 const LOOP_LAENGEN = [1, 2, 4, 8, 16, 32, 64];                      // Plan E9: Loop-Reihe (Beats)
 const FARBE_SHOT = '#58d66b', FARBE_LOOP = '#2fd6c3';       // Plan E9: Hotcue-Marken
 
@@ -38,14 +39,15 @@ function zeigeRaster(n, j) {
 export async function holeHotcues(n) {
   try { deckAnsicht[n].hotcues = await (await fetch(`/deck/hotcues?deck=${n}`)).json(); } catch { return; }
   zeigePads(n);
+  holeAbschnitte(n);   // the `da` flags of the suggestions follow the pads
 }
 function zeigePads(n) {
   const h = deckAnsicht[n].hotcues ?? {};
   for (const p of $$(`.deck[data-deck="${n}"] .pad`)) {
     const e = h[p.dataset.nr];
     p.className = `pad ${e ? e.art : 'leer'}`;
-    p.title = e ? `Cue ${p.dataset.nr}: ${e.art.toUpperCase()}${e.art === 'loop' ? ` ${e.laenge}` : ''} · click = play · shift+click = SHOT/LOOP · right click = delete`
-      : `Cue ${p.dataset.nr}: empty · click = set here (while a loop runs: store that loop)`;
+    p.title = padTitel(p.dataset.nr, e);
+    p.style.background = e?.farbe ?? ''; p.style.borderColor = e?.farbe ?? '';
   }
 }
 // Marken der Wellen: Hotcues (Loop-Cues mit Bereich) und der aktive Deck-Loop (heller Bereich, ohne Nummer)
@@ -53,8 +55,8 @@ export function hotcueMarken(a) {
   if (!a.raster) return [];
   const f = (q) => a.raster.ersterSchlagFrame + q * a.raster.framesProBeat;
   const m = Object.entries(a.hotcues ?? {}).map(([nr, h]) => (h.art === 'loop'
-    ? { frame: f(h.quell_beat), bis: f(h.quell_beat + (h.laenge ?? 4)), farbe: FARBE_LOOP, bereich: 'rgba(47,214,195,0.16)', text: nr }
-    : { frame: f(h.quell_beat), farbe: FARBE_SHOT, text: nr }));
+    ? { frame: f(h.quell_beat), bis: f(h.quell_beat + (h.laenge ?? 4)), farbe: FARBE_LOOP, bereich: 'rgba(47,214,195,0.16)', text: h.name ? `${nr} ${h.name}` : nr }
+    : { frame: f(h.quell_beat), farbe: h.farbe ?? FARBE_SHOT, text: h.name ? `${nr} ${h.name}` : nr }));
   if (a.loop?.laenge) m.unshift({ frame: f(a.loop.start), bis: f(a.loop.start + a.loop.laenge), farbe: '#ffd23f', bereich: 'rgba(255,210,63,0.22)' });
   return m;
 }
@@ -236,6 +238,22 @@ export function bindeDeckBedienung(n, d) {
   });
   $('[data-gridfix]', d).addEventListener('click', async () => {
     const j = await deckPost('/deck/raster/fix', { deck: n }, 'Grid FIX');
-    if (j) zeigeRaster(n, j);
+    if (j) { zeigeRaster(n, j); beobachteAbschnitte(n); }
   });
+  $('[data-cuesvorschlag]', d)?.addEventListener('click', async () => {
+    const j = await deckPost('/deck/cues_uebernehmen', { deck: n }, 'CUES');
+    if (!j) return;
+    melde(j.text);
+    holeHotcues(n);
+  });
+}
+// After FIX the page server recomputes the sections in the background: ask every 2 s, at most 60 s, until the stand changes.
+function beobachteAbschnitte(n) {
+  const a = deckAnsicht[n], vorher = a.abschnittStand, schluessel = a.id;
+  let versuche = 0;
+  const t = setInterval(async () => {
+    if (++versuche > 30 || a.id !== schluessel) return clearInterval(t);
+    await holeAbschnitte(n);
+    if (a.abschnittStand !== vorher) clearInterval(t);
+  }, 2000);
 }

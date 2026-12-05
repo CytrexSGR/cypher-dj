@@ -102,11 +102,11 @@ def pult():
     draht(kn, kanten, "hc", "g4")
     sek = [
         {"id": "low", "title": "LOW", "cols": 3, "controls": [
-            knob("lf", "Freq", 1, "hz"), knob("lb", "Boost", 2, "db"), knob("lc", "Cut", 3, "db")]},
+            knob("lf", "Freq", 1, "hz"), knob("lb", "Boost", 2, "db", default=0), knob("lc", "Cut", 3, "db", default=0)]},
         {"id": "high", "title": "HIGH BOOST", "cols": 3, "controls": [
-            knob("hf", "Freq", 4, "hz"), knob("hb", "Boost", 5, "db"), knob("bw", "Bandwidth", 6, "raw")]},
+            knob("hf", "Freq", 4, "hz"), knob("hb", "Boost", 5, "db", default=0), knob("bw", "Bandwidth", 6, "raw")]},
         {"id": "cut", "title": "HIGH CUT", "cols": 2, "controls": [
-            knob("cf", "Freq", 7, "hz"), knob("hc", "Cut", 8, "db")]},
+            knob("cf", "Freq", 7, "hz"), knob("hc", "Cut", 8, "db", default=0)]},
     ]
     return graph("fx-eq-pult", namen, kn, kanten), panel("fx-eq-pult", "Cypher EQ Pult", [["low", "high", "cut"]], sek)
 

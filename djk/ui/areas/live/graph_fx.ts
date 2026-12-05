@@ -20,6 +20,7 @@ import { GRAPH_ABGELEHNT } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
 import { FX_BEATS_KERN } from '../../project/taktart_live.ts';
 import { autoAusText } from '../../auto_off_text.ts';
+import { kernAblehnungText, latenzAblehnung } from '../../graph_latency.ts';   // D4: latency of a graph against the place
 
 export function fx(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): void {
   const anteil = (x: unknown) => typeof x === 'number' && x >= 0 && x <= 1;
@@ -105,6 +106,9 @@ export async function graphSetzen(this: Oberflaeche, d: Record<string, unknown>,
     const wo = platz === kanal ? '' : art === 'effekt' && stromKanal !== null ? ` (${alle.length > 1 ? 'slots' : 'slot'} ${alle.join(', ')}, the insert${alle.length > 1 ? 's' : ''} of the strom track of stream ${stromKanal}; graph_plaetze lists ${alle.length > 1 ? 'them' : 'it'} there)` : ` (slot ${platz})`;
     return { code: 409, j: { fehler: 'belegt', kanal, graph: jetzt, art, platz, text: `${kanal} carries the ${instrument ? 'effect' : 'instrument'} graph ${jetzt}${wo}: take it off first with graph {kanal: "${kanal}", name: ""}` } };
   }
+  // D4: an effect graph whose latency exceeds the place is refused before anything reaches the core (no default rows, no load message). The strips, the sends and the effect
+  // insert of every stream channel erz/<n> take up to 128 samples uncompensated, the master none (latenzMaxVonKanal).
+  if (neuG && !instrument) { const l = latenzAblehnung(kanal, name, neuG.latenz); if (l) return l; }
   const strom = erz ? (stromKanal as number) : 0;
   // S15 (break 7): a stream whose erzeuger runs in kit mode sends kit indices, a graph would get wrong or no notes. Unknown mode passes.
   // Cypher is refused; Andreas's own page loads and gets a warning (no lock in his tools without his yes).
@@ -147,6 +151,14 @@ export async function graphSetzen(this: Oberflaeche, d: Record<string, unknown>,
     // an explicit refusal: the running graph keeps its own values, not the defaults of the graph that was refused (no answer at all keeps the pushed rows:
     // the load may still happen, the page's graph list shows the truth)
     await this.kernWeg().setzeRegler(vorher.map((z) => ({ pfad: z.pfad, wert: z.wert })), quelle === 'cypher' ? 'cypher' : 'andreas');   // waits for the end status as well
+  }
+  // a refusal of the core: `latenz` (the core's word beats the page's measurement: an older page server state, a race) is the same 409 as the pre-check, every other reason
+  // keeps the 200 with the quittung like /regler and carries a `text` a player understands
+  if (quittung && GRAPH_ABGELEHNT.includes(quittung.status)) {
+    const grund = typeof quittung.grund === 'string' ? quittung.grund : '';
+    const samples = neuG?.latenz ?? 0;
+    if (grund === 'latenz') return { code: 409, j: { fehler: 'latenz_zu_hoch', kanal, graph: name, latenz_samples: samples, text: kernAblehnungText('latenz', kanal, name, samples) } };
+    return { code: 200, j: { ok: true, kanal, name, quittung, text: kernAblehnungText(grund, kanal, name, samples) } };
   }
   // an instrument graph sounds in a container only through a strom track that reads its stream: say so when none does (a hint, not a refusal)
   const ohneSpur = erz && name !== '' && !this.stromSpurDa(strom);

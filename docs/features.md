@@ -85,6 +85,13 @@ of the beta. The short version is the [README](../README.md).
   four physical cores by default (`CYPHERDJ_KERN_KERNE`) and the remaining ones to stem separation
 - Live master tempo from 60 to 200 BPM, ramped over a bar: the decks and the loop decks (key-locked,
   pitch kept), the pattern channels and recordings follow it
+- Ableton Link (the `LINK` button in the top bar): every Link program on the network plays at the studio's tempo with its
+  bar one on the studio's bar one. The studio leads: a tempo change made in another Link program is overwritten and never
+  reaches the studio. It runs in a small program of its own, off at every start until switched on, and the button shows the
+  number of other participants
+- MIDI clock (the `CLOCK` button): 24 ticks per beat on the port `cypherdj-kern:clock`, derived from the studio's tempo map
+  (a tempo ramp is followed); switching on starts a connected device on the next bar one, switching off stops it. The port
+  is connected to a device with the audio server's patchbay, for example `pw-link`
 
 **Prepare**
 - A workshop that reads a track once: loudness, key, tempo map and beat grid, then renders it to the set
@@ -516,6 +523,17 @@ The lists above are the headline. Also in there:
   insert, a headphone cue/master blend, level meters per channel
 - **Grid by hand**: nudge a track's grid, set bar one on the real downbeat, and keep it for that track
 - **Cue pads** as jump cues or loop cues, quantized to the grid
+- **Track structure on the deck**: a prepared track shows where its intro ends, where the breaks and drops are and where the outro
+  begins, as colour bands on both waveforms, with hollow marks for suggested cues. One press of CUES puts cues named after those
+  places (`mix in`, `drop`, `outro`, other drops and long breaks) into the free pads and leaves set pads alone; the pad takes the cue's
+  colour. The agent reads the same structure in `lage` ("in a break, the drop comes in 8 bars") and through the `pad` actions
+  `vorschlaege` and `uebernehmen`. Sections come from the time map per bar: stretches that are thin in loudness or bass share against the track's own full level become
+  intro, break and outro, and the full stretch after a long break is a drop (names: intro, break, drop, outro; the full stretches between are
+  `voll` and draw no band), with no stems and no vocals; the batch tool `werkstatt.lauf_abschnitte` fills the library. Measured on 30 tracks of the test library: 20 of 30 tracks have a break, 14 a drop, 19 an outro and 11 an intro; a track has a median
+  of 3 sections (range 0 to 8) besides the full stretches. At the boundaries the level test passed for 14 of 20 drops (a rise of the
+  30 to 250 Hz level by 12 dB) and 17 of 20 on the bar loudness (3 dB), but only for 12 of 37 breaks on the kick band and 22 of 37 on the
+  loudness, so most breaks do not take the low band down by 12 dB. The rule reads loudness and bass share, it does not hear a kick. Limits:
+  only eight pads, a continuous techno track can show no break at all, and the `aufbau` class is off. On ten overview pictures 37 of 49 band edges sat on a visible change of the low band, 5 within two bars, 7 did not. Not judged by a listener yet.
 - **Sets**: collect tracks for a planned set and prepare all of them in one go
 - **Extra pattern streams**: five more channels (erz/5 to erz/7, erz/9 and erz/10) can each carry a Cypher
   Modular graph, started with `djk-start --strudel --bk-stroeme`; they can be recorded onto production tracks. The
@@ -619,9 +637,21 @@ mostly against a silent test sink. Not benchmarks.
 | Stems against the warped original (real track, beats 16 to 48, at 124 and 128 BPM), measured with the previous separator, Demucs | warp markers 0.000 samples apart, frame count exact, one undo restores the project exactly | 2026-10-31 |
 | Audio callback while GPU stem jobs run next to it (back-to-back BS-RoFormer jobs, arrangement with four Halls playing, quantum 256 and 128) | no frame gaps and no xruns | 2026-11-07 |
 | Return Halls on worker threads (arrangement with four Halls, USB audio interface) | callback p99.9 lower at quantum 256 and 128, no xruns | 2026-11-06 |
+| Link follower against the studio clock (silent test instance, ten minutes, 128 to 140 to 100 BPM) | beat and bar one within 0.388 ms while the core keeps its cycle (32 ms at worst in the second after a cycle overrun of that instance); tempo within 0.00014 BPM after a ramp; a foreign tempo change gone after 51 ms and never in the studio | 2026-12-05 |
+| MIDI clock output (own receiver on the clock port, 128 to 140 to 174 BPM) | 8026 ticks, every one on the exact frame of the tempo map; start on a bar one and stop once per switch; 18 ticks lost in cycles the test instance's core overran; cycle cost with the clock on inside the spread of off | 2026-12-05 |
 
 ## Known limits of the beta
 
+- **Link and MIDI clock are measured on a silent test instance, not yet with a second device on a real network.** While the core
+  keeps its cycle a Link follower sits within 0.4 ms of the studio's beat and bar one (see [Measured](#measured)); the test instance's
+  core overran its cycle about once a second during the run, and in the second after such an overrun the error reached up to 32 ms
+  and a MIDI clock tick can be lost (18 of about 8000). Finding each other was unreliable at first (two of the library's sockets could end up on
+  one port on a computer that reserves a port range); the copy of the library the bridge uses was changed in one place, and a
+  follower then found the bridge in 20 of 20 tries, within 1.3 s. If a program still does not see the studio, switch LINK off and on.
+  The output latency used for Link is read once at the start, a later change of the audio device is not followed, and it was
+  only read on a silent sink. The port `cypherdj-kern:clock` has no place in the page's device wiring; it is connected from
+  outside. Bar one for Link and for the clock start is every fourth beat of the studio clock, whatever the time signature of a
+  project says. CLOCK reads `CLOCK ?` after a fresh start until it is switched for the first time.
 - **Decks keep their pitch at any master tempo, in real time, including during a tempo ramp.** After each
   deck event (start, jump, hotcue) a bridge of about 0.1 s plays in varispeed until the stretcher takes over.
   A deck started by hand does not start while a tempo change is pending or ramping: from the moment the tempo
@@ -647,7 +677,7 @@ mostly against a silent test sink. Not benchmarks.
 - Stems are not sample-identical to the warped original: summed after warping they left a residual of about -8 dB when
   measured with the previous separator (31 October, not repeated with BS-RoFormer), so do not play them together with
   the unmuted original.
-- An energy fingerprint and cue suggestions are planned for the workshop, not built. An
+- An energy fingerprint is planned for the workshop, not built. An
   experimental cue-suggestion pipeline is included as a separate research tool.
 - Key detection is weak on major keys (the test library is almost all minor).
 - Learning from the human's judgement is planned, not built.

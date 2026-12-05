@@ -109,7 +109,7 @@ export function eintragVon(id) { return zustand.bestand.find((e) => e.material_i
 // sofort, nach jedem await wird geprüft, ob noch dieselbe Fassung gemeint ist; Fehler lassen das Deck leer statt alt.
 async function ladeDeckWelle(n, f) {
   const a = deckAnsicht[n], schluessel = `${f.material_id}|${f.basis_bpm}|${f.fassung}`;
-  a.id = schluessel; a.raster = null;
+  a.id = schluessel; a.raster = null; a.flaechen = null;
   a.lauf.setzeWelle(null, null); a.ueber.setzeWelle(null);
   try {
     const q = `material=${f.material_id}&bpm=${f.basis_bpm}&fassung=${f.fassung}`;
@@ -120,7 +120,7 @@ async function ladeDeckWelle(n, f) {
     a.raster = { basisSchlag: fj.erster_schlag_frame, ersterSchlagFrame: fj.erster_schlag_frame, framesProBeat: SR * 60 / f.basis_bpm, eins: fj.erste_eins_quell_beat };
     const w = leseWelle(buf);
     a.lauf.setzeWelle(w, a.raster); a.ueber.setzeWelle(w);
-    holeHotcues(n);   // Plan E9: Marken und Pads der geladenen Fassung
+    holeHotcues(n);   // Plan E9: marks and pads of the loaded version; it also fetches the section bands (holeAbschnitte)
     holeRaster(n);    // Plan Grid
   } catch (err) { if (a.id === schluessel) melde(`Waveform deck ${BUCHSTABE[n]}: ${err.message}`, true); }
 }
