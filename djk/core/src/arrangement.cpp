@@ -803,6 +803,7 @@ void Arrangement::block(const Karte& k, int64_t s0, int m, float* aus_l, float* 
   ins_.takt(status_ == ArrStatus::spielt ? projekt_beat(k, static_cast<double>(s0)) : k.beat_at(static_cast<double>(s0)), k.bpm_at(static_cast<double>(s0)) / 60.0 / 48000.0);
   ins_.makros_planen(snap_ ? snap_->kette : nullptr, snap_ ? snap_->rack : nullptr, m);   // 1.10 slice 4c: the macro values of the racks become parameter values, before any parameter is read
   ins_.schluessel_planen(m);
+  ins_.setze_bk_sonderlauf(sonderlauf());   // a freeze, tap or export run computes every Baukasten stage in every block (no stage sleep), as the offline render does
   // 1.10 slice 5 U2b (E6, E7): the key sources of this block (containers A..D, streams 1..16) go into the key buffers of the stages that listen to them. They are there before any strip runs, for every consumer. A nullptr
   // input captures nothing: the buffer keeps the zero schluessel_planen() wrote, so a deck that stopped gives a silent key, never the samples of the block before.
 #ifndef CYPHERDJ_MUTATION_SC_DJ_NULL   // error case: the DJ pointers are ignored, the keys of deck and erz stay silent

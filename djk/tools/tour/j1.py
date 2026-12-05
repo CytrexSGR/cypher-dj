@@ -457,10 +457,14 @@ def schritt_eq(t, z):
         m = messe_bass(_signal(z), z, [p.name for p in z.dateien])
         w.update(m)
         schlecht = []
-        if m["deck1_abfall_db"] < BASS_ABFALL_DB:
-            schlecht.append(f"the low band of deck 1 dropped {m['deck1_abfall_db']:.1f} dB beyond its fader")
-        if m["deck2_anstieg_db"] < BASS_ABFALL_DB:
-            schlecht.append(f"the low band of deck 2 rose {m['deck2_anstieg_db']:.1f} dB beyond its fader")
+        # Two ways to show the swap, either is enough: the level beyond the fader (readable only down to the program floor in the marker's bin), or
+        # the marker's prominence over that floor (readable however high the floor is). A missing swap fails both: the marker keeps its prominence.
+        if max(m["deck1_abfall_db"], m["deck1_prom_wechsel_db"]) < BASS_ABFALL_DB:
+            schlecht.append(f"the low band of deck 1 dropped {m['deck1_abfall_db']:.1f} dB beyond its fader and its marker went from "
+                            f"{m['deck1_prom_vor_db']:.1f} to {m['deck1_prom_nach_db']:.1f} dB over the program")
+        if max(m["deck2_anstieg_db"], m["deck2_prom_wechsel_db"]) < BASS_ABFALL_DB:
+            schlecht.append(f"the low band of deck 2 rose {m['deck2_anstieg_db']:.1f} dB beyond its fader and its marker went from "
+                            f"{m['deck2_prom_vor_db']:.1f} to {m['deck2_prom_nach_db']:.1f} dB over the program")
         if schlecht:
             t.rot("the bass swap does not show in the recording: " + "; ".join(schlecht))
 

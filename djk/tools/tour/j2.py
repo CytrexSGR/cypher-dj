@@ -58,6 +58,14 @@ LOOP_AUFNAHME = "tour-j2"
 PEGEL_LESEFEHLER_ANTEIL = 0.05
 
 
+# Cypher opening a closed loop channel is refused, for one of two reasons that the page checks in this order. The opening call of the tour is a
+# jump (takte 0), and since commit 9fbb67a64 (2026-11-26, "the nur_rampe ramp rule", controls.ts `rampePflicht`) a raise of a loops/stems container
+# fader by more than 6 dB must be a ramp of at least one bar for Cypher: nur_rampe comes first, kein_hoerschein (no listening certificate) is what
+# the same call met before. Either one means the thing the tour asks: Cypher did not open the channel.
+ANLAUF_DATEI_RAND_S = 0.5            # margin on the lead-in of the recorded file (the grid the recorder starts on is not measured)
+CYPHER_ABGELEHNT = {"kein_hoerschein", "nur_rampe"}
+
+
 def plan(kurz):
     """Lengths in seconds. The short form is what runs while building; the full tour is the controller's job (task 11).
     `szene_frist_s`: how long a requested scene may take to show as the active row (it waits for the next grid point);
@@ -137,11 +145,20 @@ def _fader(t, z, pfad, db):
     return t.ruf("POST", "/regler", {"pfad": pfad, "nach": db, "takte": 0, "ab": "jetzt"}, quelle="andreas", erwartet=FEHLCODES)
 
 
-def _stille_in_datei(pfad, min_s):
-    """Silent stretches of at least `min_s` seconds in the recorded file (below -60 dBFS), as ffmpeg's silencedetect names them."""
+def _stille_in_datei(pfad, min_s, anlauf_s=0.0):
+    """Silent stretches of at least `min_s` seconds in the recorded file (below -60 dBFS), as ffmpeg's silencedetect names them (their lengths).
+    A stretch that starts with the file and ends within `anlauf_s` is the lead-in the tour asked for and is left out (`anlauf_s` 0: nothing is)."""
     r = subprocess.run(["ffmpeg", "-v", "info", "-i", str(pfad), "-af", f"silencedetect=noise=-60dB:d={min_s}", "-f", "null", "-"],
                        capture_output=True, text=True)
-    return [float(x) for x in re.findall(r"silence_duration:\s*([0-9.]+)", r.stderr)]
+    starts = [float(x) for x in re.findall(r"silence_start:\s*(-?[0-9.]+)", r.stderr)]
+    laengen = [float(x) for x in re.findall(r"silence_duration:\s*([0-9.]+)", r.stderr)]
+    out = []
+    for i, laenge in enumerate(laengen):
+        start = starts[i] if i < len(starts) else None
+        if start is not None and start < 0.05 and start + laenge <= anlauf_s:
+            continue
+        out.append(laenge)
+    return out
 
 
 class _Satz:
@@ -332,6 +349,7 @@ def _alle(t, z, p, xrun, popup=True):
     with t.schritt("j2.set", f"the set for {p['set_s']} s: xruns, silence, clipping") as w:
         z.rec_start = t.ruf("POST", "/mitschnitt/start", {"name": "j2-set"}, erwartet=FEHLCODES)
         z.datei = z.rec_start.j.get("datei") if z.rec_start.ok and isinstance(z.rec_start.j, dict) else None
+        rec_t0 = time.monotonic()
         for pfad in CONTAINER:
             a = _fader(t, z, pfad, FADER_START_DB)
             z.regler += 1
@@ -340,6 +358,10 @@ def _alle(t, z, p, xrun, popup=True):
         for strom in STROEME:
             t.ruf("POST", "/strudel", {"strom": strom, "text": STROM_MUSTER[strom][0]})
         t.ruf("POST", "/proj/transport", {"aktion": "start"})
+        # What the file may hold before the first sound, because the tour asked for it: the recorder runs while the tour opens the four faders, posts
+        # the streams and starts the transport (measured here), and the transport starts on the next bar (one bar at the loops' tempo), plus a
+        # margin for the grid the recorder starts on.
+        z.anlauf_datei_s = (time.monotonic() - rec_t0) + 4 * 60.0 / MASTER_BPM + ANLAUF_DATEI_RAND_S
         with xrun.phase() as m:
             r = _set_phase(t, z, p, xrun)
         z.set_sek = r["sek"]
@@ -379,8 +401,8 @@ def _alle(t, z, p, xrun, popup=True):
             t.rot(f"{len(z.regler_fehl)} fader move(s) refused, first: {z.regler_fehl[0]}")
         elif z.regler < len(CONTAINER):
             t.rot(f"only {z.regler} fader move(s) were made")
-        elif z.cypher_fader is None or z.cypher_fader[0] != 409 or z.cypher_fader[1] != "kein_hoerschein":
-            t.rot(f"the opening fader call as Cypher was not refused with kein_hoerschein: {z.cypher_fader}")
+        elif z.cypher_fader is None or z.cypher_fader[0] != 409 or z.cypher_fader[1] not in CYPHER_ABGELEHNT:
+            t.rot(f"the opening fader call as Cypher was not refused with {' or '.join(sorted(CYPHER_ABGELEHNT))}: {z.cypher_fader}")
         elif zu_still:
             t.rot("silent while it should play: " + ", ".join(f"{k} {v:.1f} s" for k, v in zu_still.items()))
         elif nie:
@@ -417,8 +439,11 @@ def _alle(t, z, p, xrun, popup=True):
         w["datei"] = str(ziel)
         d = t.pruefe_datei(ziel, p["min_datei_s"])
         w.update(dauer_s=d.dauer_s, format=d.format, spitze_db=d.spitze_db, gruende=d.gruende, bytes=ziel.stat().st_size)
-        stille = _stille_in_datei(ziel, p["stille_max_s"]) if d.dauer_s else []
+        anlauf = getattr(z, "anlauf_datei_s", 0.0)
+        w["anlauf_erlaubt_s"] = round(anlauf, 2)
+        stille = _stille_in_datei(ziel, p["stille_max_s"], anlauf) if d.dauer_s else []
         w["stille_im_file_s"] = stille
+        w["stille_am_anfang_s"] = _stille_in_datei(ziel, 0.5, 0.0)[:1] if d.dauer_s else []      # for the report: what the file held before the first sound
         gruende = list(d.gruende) + (["stille"] if stille else [])
         if gruende:
             t.rot(", ".join(gruende))

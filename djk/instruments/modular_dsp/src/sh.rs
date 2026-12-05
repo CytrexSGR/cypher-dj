@@ -22,11 +22,15 @@ pub struct Sh {
     rest: u32,
     schritt: f32,
     zufall: Rauschen,
+    /// last clock increment per sample of the rate clock (for `nach_schlaf`)
+    inc: f32,
+    /// samples slept before the rate clock ran past its first sample: moved on by the first rate that comes
+    offen: u64,
 }
 
 impl Sh {
     pub fn neu(stimme: usize) -> Self {
-        Self { phase: 0.0, beat_phase: 0.0, erste: true, trig_vorher: false, ziel: 0.0, y: 0.0, rest: 0, schritt: 0.0, zufall: Rauschen::neu(stimme + 301) }
+        Self { phase: 0.0, beat_phase: 0.0, erste: true, trig_vorher: false, ziel: 0.0, y: 0.0, rest: 0, schritt: 0.0, zufall: Rauschen::neu(stimme + 301), inc: 0.0, offen: 0 }
     }
 
     /// rising edge above 0.5
@@ -46,6 +50,8 @@ impl Sh {
             return true;
         }
         let inc = if rate_hz.is_finite() { (rate_hz / sr).clamp(0.0, 0.5) } else { 0.0 };
+        self.inc = inc;
+        if self.offen != 0 { self.phase = (self.phase as f64 + std::mem::take(&mut self.offen) as f64 * inc as f64).rem_euclid(1.0) as f32; }
         self.phase += inc;
         if self.phase >= 1.0 {
             self.phase -= 1.0;
@@ -53,6 +59,17 @@ impl Sh {
         } else {
             false
         }
+    }
+
+    /// The device slept `n` samples (V3): the free clock phase moves on by `n` increments, a glide in progress ends at its target.
+    /// The beat clock needs nothing (it follows the host beat).
+    pub fn nach_schlaf(&mut self, n: u64) {
+        if self.inc == 0.0 { self.offen = self.offen.saturating_add(n); } else {
+            self.phase = (self.phase as f64 + n as f64 * self.inc as f64).rem_euclid(1.0) as f32;
+        }
+        self.y = self.ziel;
+        self.rest = 0;
+        self.schritt = 0.0;
     }
 
     /// host beat: phase 0..1 per step; a tick when the phase wraps (falls)

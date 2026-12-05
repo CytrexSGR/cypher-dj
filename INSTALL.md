@@ -1,4 +1,4 @@
-# Installing cypher-dj (beta)
+# Installing cypher-dj
 
 The package is tested on Ubuntu 24.04 and 26.04 (x86_64); building from source is described for Ubuntu 24.04 and was run there. Steps marked **checked** were run on a fresh Ubuntu 24.04.5 VM on 22 November 2026
 (sections 1, 2, 4, 5, 8 to 11 and part of 6), and the demo played (master peaks -10.9 / -6.4 dBFS). Section 3 (tests) and
@@ -7,8 +7,8 @@ only run on the development machine. Please report what breaks.
 
 ## From the package
 
-On Ubuntu 24.04 and 26.04 (x86_64) the .deb is the short way (the same package for both; on 26.04 the package
-install, start and demo were run in a fresh VM on 24 November 2026). Download it from the [releases page](https://github.com/CytrexSGR/cypher-dj/releases), then:
+On Ubuntu 24.04 and 26.04 (x86_64) the .deb is the short way (the same package for both; install, start and
+demo are run in a fresh VM of each before a release, last on 6 December 2026). Download it from the [releases page](https://github.com/CytrexSGR/cypher-dj/releases), then:
 
 ```sh
 sudo apt install ./cypher-dj_<version>_amd64.deb
@@ -89,19 +89,23 @@ use it to generate test material.
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r djk/requirements.txt
-for t in core fallback previewer; do
+for t in core fallback previewer link; do
   cmake -S djk/$t -B djk/$t/build -G Ninja -DCMAKE_BUILD_TYPE=Release
 done
-ninja -C djk/core/build cypherdj-kern cypherdj-render cypherdj-setmitschnitt cypherdj-stimme cypherdj-mitschnitt
+ninja -C djk/core/build cypherdj-kern cypherdj-render cypherdj-setmitschnitt cypherdj-stimme cypherdj-mitschnitt cypherdj-noten
 ninja -C djk/fallback/build
 ninja -C djk/previewer/build
+ninja -C djk/link/build cypherdj-link
 ```
 
 That builds only the programs. The core's build folder also defines about 4,000 test and mutation targets; to run
 the core's tests (section 3), build everything first with `ninja -C djk/core/build`.
 
 This gives `cypherdj-kern` (the real-time core), `cypherdj-notbahn` (a fallback path that keeps audio
-going if the core dies) and `cypherdj-vorhoerer` (the headphone previewer).
+going if the core dies), `cypherdj-vorhoerer` (the headphone previewer), `cypherdj-noten` (the built-in note detector of the note
+editor) and `cypherdj-link` (the Ableton Link bridge). The bridge is optional: `djk-start` starts it only when
+`djk/link/build/cypherdj-link` exists, and without it the start prints `link not built` and the LINK button of the page shows the
+bridge as not running. The Link library is a header-only copy in `djk/third_party/link/`, so the build needs no download.
 
 ## 3. Tests
 
@@ -180,10 +184,15 @@ for stem separation in PRODUCTION. The model code itself is in `djk/third_party/
 Stem separation runs on the GPU only. It needs a CUDA GPU with about 4.5 GB of free video memory (the threshold is
 `CYPHERDJ_STEMS_GPU_FREI_MB`, default 4500); without one, Separate Stems is refused and there is no CPU fallback.
 
-The workshop also installs SwiftF0 and onnxruntime (`anforderungen-noten.txt`). SwiftF0 is MIT licensed, by Lars Nieradzik; its
-model (about 135 kB) is inside the pip package. The repository has no separate third-party file, so this paragraph is the
-notice. With them the note detection uses the network for voices above 60 Hz; without them it uses the built-in detector,
-which ships in the package.
+The workshop also installs SwiftF0 and onnxruntime (`anforderungen-noten.txt`). SwiftF0 is MIT licensed; its model (about 135 kB)
+is inside the pip package, and both packages are listed in [THIRD_PARTY.md](THIRD_PARTY.md). With them the note detection
+also uses a small neural network (SwiftF0) for voices above 60 Hz; without them it uses the built-in detector, which ships in the
+package.
+
+The optional lyrics transcription (the word transcript of a track) runs faster-whisper on the GPU. `setup.sh` installs its
+packages from `anforderungen-worte.txt` (faster-whisper 1.2.1, ctranslate2 4.9.0, av 19.0.2, tokenizers 0.22.2, huggingface_hub
+1.12.0). The model `large-v3` is never downloaded by the program: it must already be in your local Hugging Face cache, otherwise
+the step reports `modell_fehlt` and does nothing.
 
 ## 8. Your paths
 
@@ -319,7 +328,8 @@ to `CYPHERDJ_MEDIATHEK`, else `~/.local/share/cypherdj/mediathek/katalog.sqlite`
 is never replaced: `bauen` returns 3 and `zeige` prints `state: foreign` and `built by another program, read only`; point `CYPHERDJ_KATALOG` at another file to
 build your own. Other returns: 4 a folder is missing (an unplugged drive; nothing is changed; `--ohne-fehlende` builds
 without it), 5 the file system cannot take the catalog (it needs hard links, so not exFAT or FAT), 6 the scan found
-nothing but your catalog has rows (`--leer-erlaubt` empties it on purpose), 2 usage or no tool to read the files.
+nothing, or lost the rows below a folder it could not read, but your catalog has rows (nothing is replaced; `--leer-erlaubt`
+replaces it on purpose), 2 usage or no tool to read the files.
 
 `mutagen` (in `djk/requirements.txt`) is optional: it reads tags and durations. Without it the build says so, reads
 durations with soundfile or ffprobe, and stores no tags. A second `bauen` with nothing changed hashes no files.
@@ -366,7 +376,7 @@ COLLECT does it for every source that lies outside the project folder, and a fin
 copies: it never moves or deletes a source. Each copy is checked against the sha of the clip and removed if it
 differs. It runs at the lowest priority (`nice -n 19`, `ionice -c 3`) and streams, so a large file is never held in
 memory. It waits while the transport runs, a deck plays or a loop box or studio stream is live (COLLECT answers that
-music is playing and does not start); a file gets 120 seconds plus one second per MB. A source on a disk that is
+music is playing and does not start); a file gets one second per MB, but at least 120 seconds. A source on a disk that is
 not mounted is reported as missing and tried again at the next opening.
 
 ## 11. Start

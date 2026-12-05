@@ -52,6 +52,13 @@ pub struct Stimme {
     blendet: bool,
 }
 
+impl Stimme {
+    /// The device slept (V3): the position is taken at once at the next sample, no crossfade over the time that passed
+    pub fn springen(&mut self) {
+        *self = Stimme::default();
+    }
+}
+
 impl Default for Stimme {
     fn default() -> Self { Stimme { w: [0.0; MAX_EIN], ziel: 0, gesetzt: false, blendet: false } }
 }

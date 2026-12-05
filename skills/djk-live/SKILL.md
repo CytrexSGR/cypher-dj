@@ -13,7 +13,7 @@ shell: the page server enforces the rules below for every caller, and the hand g
 
 **First step of every session: call `ueberblick` once, before anything else.** It reads what the studio holds right now (the eight
 streams with kind and owner, the four places, graphs, the library) and changes nothing. Do not conclude that a channel or a sound
-is missing before you have read it. If it lists `lage` under `nicht_erreichbar`, the studio is off: see the next section.
+is missing before you have read it. If `fehlt` holds `route lage did not answer`, the studio is off: see the next section.
 
 **Your own notes:** read `references/own-notes.md` if it has entries; write what you learn there, not into the other files: an update keeps this file and replaces the others.
 
@@ -47,13 +47,13 @@ which port (instance a: 48300) and with which flags.
 
 ## Record the set (at the start)
 
-Once the studio plays and before your first move: `mix_aufnahme {aktion: "start", name?}`. It writes the master mix of the
-whole session to a WAV, so what you played can be heard again. Check it: `mix_aufnahme {aktion: "stand"}` answers
-`laeuft: true` and, after the first seconds, `spitze_db`. The recorder survives a restart of the page server; `kern_fehlt`
-means the audio core is not running. It ends by itself after 180 minutes and the tool cannot change that (read in the
-code): in a long session `stopp`, then `start` with a new name before the cap, and read `stand` again. `stopp` answers
-`luecken` and `spruenge`; both 0 is a clean take. `rec` is another thing: it records the Strudel generators into the loop
-library for the loop decks, not the master mix.
+Once the studio plays and before your first move: `mix_aufnahme {aktion: "start", name?, segment_min?}`. It writes the master
+mix of the whole session to WAV files, so what you played can be heard again. A long set is cut into files without a gap after
+`segment_min` minutes (1 to 180, default 60); there is no limit in minutes, and the recorder stops by itself with the end reason
+`platte_voll` when less than 2 GiB are free. Check it: `mix_aufnahme {aktion: "stand"}` answers `laeuft: true` and, after the
+first seconds, `spitze_db`. The recorder survives a restart of the page server; `kern_fehlt` means the audio core is not
+running. `stopp` answers `{ok, datei, sekunden, luecken, spruenge, segmente}`; `datei` is the name the recording was started under and is not a file once it was cut, the files are the entries of `segmente` (`<name>-01.wav`, `<name>-02.wav`, with `<name>.segmente.json` beside them; a recording that never reaches the first cut stays `<name>.wav`); `luecken` and `spruenge` both 0 is a clean
+take. `rec` is another thing: it records the Strudel generators into the loop library for the loop decks, not the master mix.
 
 ## Before every move: think about what it does
 
@@ -136,7 +136,7 @@ once per evening. It needs a prepared set (`set_vorbereiten` before the evening)
 | Surge sound (BASS, MELODY) | `klang {gruppe: bass\|melodie, aktion: liste\|lade\|setze\|fahre\|zeige\|speichere\|hoere}`, e.g. `fahre parameter:"volume" ziel:-16 sekunden:15 von:-40` |
 | Add instruments while running | `instrumente` (`melodie: surge\|fluegel`) |
 | RB-338 on BASS, Cypher Modular on MELODY | `djk/start/djk-instrumente --bass rb338` / `--melodie baukasten` (swaps only that host). Their knobs go through `klang … param` / `params`; RB-338 names: `Volume`, `Square`, `Cutoff`, `Resonance`, `Env Mod`, `Decay`, `Accent` (0..1). Surge names (`a_filter1_*`) do not apply. A smooth ride: 8 steps per bar |
-| Find a track | `bibliothek {text?, camelot?, bpm:"124-130"?, genre?}`, then `laden`, or `vorbereiten` (about a minute) if not yet rendered |
+| Find a track | `bibliothek {text?, camelot?, bpm:"124-130"?, genre?}`, then `laden`, or `vorbereiten` (about a minute) if not yet rendered. `bestand {suche?, max?}` lists the tracks that can be loaded with their key and original BPM: read it before you pick a track for `laden` |
 | Sets | `sets` · `set_zeige` · `set_lege` · `set_vorbereiten` · `weiter {set?, energie?, wahl?}` (next set track on a free closed deck) |
 | Levels | `pegel {sek 1..10}`: per channel `max_db`, `median_db` |
 | Several mixer moves on one bar | `regler {griffe: [{pfad, nach, takte?, ab?, form?}, ...]}` (1 to 8 moves): they land on the same bar line, so a drop of four moves costs one bar and not four. The answer has one entry per move and `gleicher_takt`; a refused move does not stop the others and the call ends as `teilweise`. Each move counts as one write for the rate limit. Fader and trim of one container strip go in separate calls (`streifen_getrennt`) |
@@ -156,6 +156,7 @@ once per evening. It needs a prepared set (`set_vorbereiten` before the evening)
 | Tempo for other programs and devices | `tempo {link: true\|false}` switches Ableton Link, `tempo {clock: true\|false}` the MIDI clock output (`bpm` is optional then); `lage` shows `uhr.link {an, teilnehmer}` and `regler.clock`. The studio always leads: a tempo change made in another Link program is overwritten and never reaches the studio. `link_bruecke_fehlt` = the Link program is not running, say so instead of retrying |
 | Where a deck is in its track | `lage`, field `abschnitt` of the deck: the section the playhead is in and the bars until the next change (`bis_wechsel_takte`, `danach`); only on a prepared track with sections. `pad {deck, aktion: vorschlaege}` lists the suggested cue places, `pad {deck, aktion: uebernehmen}` puts them into the free pads (set pads stay). Sections are a reading of loudness and bass share per bar, not a listening model: a continuous track can show none, and a band edge can sit a bar or two early |
 | Listen behind a closed fader | `hoeren {deck}`: `vergleich.trim_vorschlag_db` is the absolute target for `deck/N/trim` (clamped to ±24); `trim_unbekannt` means no suggestion |
+| Start, stop and jump a deck | `deck_start {deck, ab?, quell_beat?}` starts on the next bar by default, only on a closed deck (`ziel_ungehoert` on an open one) · `deck_stopp {deck, ab?}` stops (default: now) · `sprung {deck, ziel \| delta}` jumps to a source beat or by beats, snapped to the raster, phase kept; refused on an open deck, because that material is heard |
 | Stop what you started | `abbrechen` (also stops running `klang fahre` fades) |
 | Wait on the clock | `warte {takte 1..64}` (a count from now) or `warte {bis_takt N}` (until bar N begins, counted from 1 as in `lage.uhr`; a bar that has begun answers at once, `schon_da`; at most 128 bars ahead). To land a pattern on bar N: a pattern plays from the next bar, so `warte {bis_takt: N-1}` and write at once. A stopped clock ends `bis_takt` only at its deadline (`warte_frist`), so look at `lage` when it takes long |
 
@@ -181,7 +182,7 @@ zero silenced the whole first beat. Write 16 values.
   muster}}` gives the same map alone, with `takte` up to 8 for a part that changes). Then by hand, before it goes live: (1) write down the kick's steps from the drum
   pattern, (2) write down the steps of every low note of the candidate (below c3, 131 Hz), (3) move each note that shares a step
   with the kick: one step to the side, or an octave up (`c2` to `c3`), (4) only then open it, and read its level on the cue
-  (`regler <kanal>/pfl 1`, next bullet). The tool `schritte` (wave 26) lists the onsets of every playing stream on the 16th
+  (`regler <kanal>/pfl 1`, next bullet). The tool `schritte` lists the onsets of every playing stream on the 16th
   grid and names `tief_auf_tief` where two low voices strike on one step, `ohne_loch` for a voice that strikes all 16 steps and
   `oben_dicht` when the voices that are not low are too dense. A write of a stream carries up to three of these findings as
   hints, and never refuses for them. A bass that plays ON the kick on purpose is a style choice: then say so, and read the
@@ -217,8 +218,8 @@ zero silenced the whole first beat. Write 16 values.
     has `takt: 0.5` (an eighth), so its delay sits on the grid. Only its `Delay mix` (knob 4) and `Hall mix` (knob 5) are
     knobs, never the time. An echo that is not tempo-synced repeats every note off the grid: with four hits a bar that is
     dozens of displaced events a minute, and the listener is handed a second, false grid ("it keeps tripping me out of the
-    beat"). Read the graph's own Delay and Hall mixes with `graphen {name}` (where your version of the answer has the field
-    `eingebaut`, it names these built-in effects itself), check whether the delay has `takt` or a fixed `zeit`, and set the
+    beat"). Read the graph's own Delay and Hall mixes with `graphen {name}` (its answer has the field
+    `eingebaut`, which names these built-in effects itself), check whether the delay has `takt` or a fixed `zeit`, and set the
     delay mix to 0 (`regler <kanal>/bk/<nr> 0`) only when it is on a fixed `zeit` (or the tempo changed away from the one it
     was set for) and the smear is not wanted. Only the mix is a knob, so this is the only lever.
   - **A preset's own LFO can fight the tempo, and a level meter never shows it.** `pad-atmosphere` carries a ring-modulator
@@ -317,7 +318,7 @@ zero silenced the whole first beat. Write 16 values.
   moves in one breath. (1) A hole in the densest layer: `hh*16` becomes `[hh hh hh ~]*4`, 12 hits instead of 16. (2) The
   thinnest layer down: the metal hat -5 dB, the shaker from six hits to four on steps that no accent of another layer takes.
   Then measure once and say one sentence. Do not add a voice and do not filter (`djk-craft`, `references/rhythm.md` R16).
-  `schritte` (wave 26) reports `ohne_loch` (a voice that strikes all 16 steps) and `oben_dicht` (the voices that are not low
+  `schritte` reports `ohne_loch` (a voice that strikes all 16 steps) and `oben_dicht` (the voices that are not low
   strike more than 28 times per bar together, or four of them share one step), each with its numbers.
 - **After "stressful" do not escalate.** Four changes in ten minutes are stress themselves. What worked: tempo down,
   eighths instead of sixteenths, one layer less.
@@ -387,7 +388,7 @@ that was taken away.
 ## Voices that stay the same too long: the counter
 
 A voice that plays the same material for a long time wears out, and how fast depends on its role: a lead tires the ear far
-sooner than a kick. The tool `gewissen` (wave 26) keeps one counter per stream and answers `stand` (sorted by `gewissen`,
+sooner than a kick. The tool `gewissen` keeps one counter per stream and answers `stand` (sorted by `gewissen`,
 highest first), `schwellen` and `zeile`, one sentence that names the voice to work on next. `gewissen` is the number of bars
 its material has not changed, times the weight of its role, times 1.5 for a stream that has not rested since the piece
 began, times `faktor`. `urteil`: `frisch` below 24, `faellig` from 24, `ruhen` from 48, `ueberfaellig` from 72.
@@ -416,41 +417,39 @@ began, times `faktor`. `urteil`: `frisch` below 24, `faellig` from 24, `ruhen` f
   behind a closed fader or a stream without an instrument, and never while Stop Cypher is on.
 - **Three words of the human move it.** Praise for what plays: `gewissen {aktion: "gelobt"}` sets every counter to 0, what they
   hear and like may stand. "Too much" about one part: `gewissen {aktion: "zu_viel", strom}` puts that stream at 72 at once.
-  "Leave it" about one part: his word beats the number. Wave 28 defines the action `lassen {strom, takte?}` for it (default 32
-  bars: the counter of that stream is frozen and its `urteil` reads `gelassen`); where the tool text of your version does not
-  list it, skip that voice yourself and work on the next one on the list.
+  "Leave it" about one part: his word beats the number. `gewissen {aktion: "lassen", strom, takte?}` does that (default 32
+  bars: the counter of that stream is frozen and its `urteil` reads `gelassen`).
 - **You are not asked to look.** The answer of a stream write carries one hint when another stream is `ueberfaellig`, and
   `ueberblick` and `analyse_live` carry `gewissen: {hoechster, faellige}` once a stream is due. Work the highest first, one
   voice at a time, and let it come before a new colour: the answer to an overdue voice is to take something away. The
   counter lives in the page server and starts again at a restart (`quelle: "seit_start"`).
 
-## Defined for wave 28 (read your tool text before you rely on it)
+## What the answers of arcs, single writes, the counter and graphs carry
 
-Three lanes of wave 28 build the following in parallel. This is what the plan defines for each, no more; a version whose tool
-text does not mention a point does not have it yet.
+The tool text of each tool is the authority; this is what its answers add.
 
-- **Arcs** (`bogen`, `spur`). B1: the probe and the start check every `strom:` move like a single stream write and answer
+- **Arcs** (`bogen`, `spur`). The probe and the start check every `strom:` move like a single stream write and answer
   hints per section (`abschnitte: [{ab_takt, hinweise}]`, at most three per section; `geprueft: true` when nothing was found);
-  the start is never refused for a hint. B2: a `regler` on a path that a running arc or track will move again answers a hint
+  the start is never refused for a hint. A `regler` on a path that a running arc or track will move again answers a hint
   that names the arc and the value its next move sets, and an arc start that touches a path of a running `regler` ramp names
-  the ramp; neither refuses. B3: the loudest-channel hint also covers a `regler` ramp and the last fader target of each
-  stream in an arc. B4: `ab: "nach:<name>"` starts an arc or track at the first bar after the end of the running one of that
-  name, the way to chain arcs without a gap; it is refused when no such arc runs.
-- **Answers of the single write and the meters.** S1: a write that replaces a part that has played a while with different
+  the ramp; neither refuses. The loudest-channel hint also covers a `regler` ramp and the last fader target of each
+  stream in an arc. `ab: "nach:<name>"` starts an arc or track at the first bar after the end of the running one of that
+  name, the way to chain arcs without a gap; it is refused (409 `nach_ohne_bogen`) when no such arc runs.
+- **Answers of the single write and the meters.** A write that replaces a part that has played a while with different
   material answers a hint to add a voice instead, or to prepare the change for 8 to 16 bars; not within 4 bars of your own
-  write to that stream, not for an arc; the dry run shows it as `ersetzt: {strom, takte_alt}`. S2: when `klingt` finds the
+  write to that stream, not for an arc; the dry run shows it as `ersetzt: {strom, takte_alt}`. When `klingt` finds the
   fader closed and the generator sounding, it adds `klingt.tief`, the low-end comparison with the kick stream (close the fader,
-  write, read `klingt`, open). S3: for a stream without a slot in the level ring (stream 10) `klingt`, the grid verdict and
-  `oszilloskop` say in `grund` that it cannot be read before its fader and what is read instead. S4: when the master is silent and
-  a `grp/<k>` carries level, `pegel` and `mischung` name the closed container strip. S5: `mischung` takes pitch and sounds from the
+  write, read `klingt`, open). For a stream without a slot in the level ring (stream 10) `klingt`, the grid verdict and
+  `oszilloskop` say in `grund` that it cannot be read before its fader and what is read instead. When the master is silent and
+  a `grp/<k>` carries level, `pegel` and `mischung` name the closed container strip. `mischung` takes pitch and sounds from the
   evaluation facts of the pattern instead of its text and names a kit or sample stream with onsets in the 2 to 6 kHz band as a
   possible masker of the melody.
-- **The counter.** S6: `lassen {strom, takte?}` (above); for the roles `geruest` and `bass` a ride of the sound (`klang fahre`, a
-  `regler` ramp on `erz/<n>/bk/<k>`, the Surge filter) counts as a change and sets the age back, for the other roles it does
-  not; a graph whose name starts with `resonator-`, `pluck-`, `keys-` or `lead-` gets the role `lead` by default.
-- **Graphs.** G1: `graphen {name}` lists in `eingebaut` the LFOs, pulses and sequencers that are not tied to the tempo (a fixed
+- **The counter.** For the roles `geruest` and `bass` a ride of the sound (`klang fahre`, a `regler` ramp on
+  `erz/<n>/bk/<k>`, the Surge filter) counts as a change and sets the age back, for the other roles it does not; a graph
+  whose name starts with `resonator-`, `pluck-`, `keys-` or `lead-` gets the role `lead` by default.
+- **Graphs.** `graphen {name}` lists in `eingebaut` the LFOs, pulses and sequencers that are not tied to the tempo (a fixed
   rate or a knob in Hz) with `tempo_gebunden: false`, a tempo bound one with its length in beats; the tool text says what a
-  free pulse does to a groove at a tempo it was not made for. G2: `graphen {name}` names the key-follow knob of a percussion
+  free pulse does to a groove at a tempo it was not made for. `graphen {name}` names the key-follow knob of a percussion
   graph that plays one pitch until it is opened (`tonhoehe: {folgt_noten: false, knopf: {nr, name, vorgabe}}`), and a stream
   write hints when a pattern writes several pitches to a graph that does not follow the keys.
 
@@ -473,9 +472,7 @@ write" in `references/studio-gotchas.md`.
 - A stream is a track of the Strudel module and sounds through the strip of the container that holds the module. The mixer name is
   `erz/<n>/...` (`fader`, `eq/*`, `filter`, `send/1|2` (hall and delay of the module, only after `proj_aendern strom_send` created the returns), `bk/1..64` for the graph's knobs). `pegel` has no `erz/<n>`: it shows
   `strom/<n>` (the graph's own output before the fader) and `spur/<k>`, `grp/<k>` after it.
-- The `graph` tool text names `erz/9` and `erz/10`, but its input list stops at `erz/7`: a client that checks the list refuses
-  the two, while the call itself goes through where the client does not check (status 3). There are five free instrument
-  voices, `erz/5`, `erz/6`, `erz/7`, `erz/9` and `erz/10`: read `studio` for an unused one before you overwrite a stream that
+- There are five free instrument voices, `erz/5`, `erz/6`, `erz/7`, `erz/9` and `erz/10` (the `graph` tool takes all five): read `studio` for an unused one before you overwrite a stream that
   already carries a voice. Moving a new part onto a busy stream because it is the one you were last editing reads to the
   human as "you ran out of channels".
 - **A stream you just wrote is measured at once.** `pegel` must name the stream (`strom/<n>`, `spur/<k>`). A stream that is
@@ -524,8 +521,7 @@ level, a bus fader or a loops or stems container fader or trim by more than 6 dB
 hearing check → `kein_hoerschein` (call `hoeren`; at a verdict of `zu_laut`/`zu_leise`, correct `deck/<n>/trim` by the
 measured `pegel_diff_db` and listen again). Bus channels and the loops and stems strips need no hearing check.
 Starting a deck (`deck_start`) or jumping on it while its fader is open → `ziel_ungehoert`: pre-listen on a closed deck.
-Loading into a loop deck cell (`box laden`, `loop_nach_box`, `loopdeck laden`) has no hearing rule in the code; the `regler` tool text still names
-`box_offen_oder_faehrt` for loading during your own ramp on that place, but no code path of this version raises it.
+Loading into a loop deck cell (`box laden`, `loop_nach_box`, `loopdeck laden`) has no hearing rule.
 - **HTTP 200 means nothing:** read `quittung.status` (6 = rejected) and `grund`.
 - A new ramp that overlaps your own open ramp on the same path is queued behind it (`verschoben_auf` in the reply); a
   rejection exactly at the start beat then shows only in `lage` (`quittungen`).
@@ -561,8 +557,10 @@ studio refuses that switch for you with `live_laeuft`. The way through:
 1. Save: `aufbau sichern {name}` and `szene sichern {name}` (both cheap, neither changes the sound). The pattern texts
    from `studio` are the deepest copy: they are what `clip_aus_muster` writes into a production project.
 2. Say in a message of its own that the room will go silent for the production step, and wait for a word.
-3. `stille` (saves `_vor_stille` by itself), then the whole production block in one go.
+3. `stille {alles: true}` (saves `_vor_stille` by itself), then the whole production block in one go.
 4. `aufbau laden {name}` brings the jam back in one call; check with `pegel`.
+
+The live container is a persistent project with four module places A to D. `live_oeffnen` opens it (and creates it on first use), `modul_stand` reads what sits in each place, `modul_leeren {slot, takte}` fades a module out over 0, 1, 2, 4, 8 or 16 bars and frees the place.
 
 Hopping between live and production costs the room every time. Production tracks render offline from `kit`, RB-338 and
 Baukasten graphs; a Surge track needs the production hosts (`instrumente {produktion: [1]}`, else `wirt_fehlt`).

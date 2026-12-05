@@ -335,7 +335,11 @@ void ArrInserts::leere(int s) {
   else if (s < INS_G_UTIL0) lim_[s - INS_G_LIM0]->leeren();
   else if (s < INS_G_BK0) util_[s - INS_G_UTIL0]->leeren();
   else if (s < INS_G_GATE0) {   // arr-bk slice 3: the instance starts from the beginning (phases, envelopes, delay lines); the knobs stay
-    if (CypherBk* h = bk_[s - INS_G_BK0].h) cypher_bk_zuruecksetzen(h);
+    BkSlot& b = bk_[s - INS_G_BK0];
+    if (b.h) cypher_bk_zuruecksetzen(b.h);
+    b.schlaf = b.grenze > 0;   // a reset device answers zeros until sound comes in: a stage that may sleep sleeps at once
+    b.stille = b.schlaf ? b.halte : 0;
+    b.geschlafen = 0;          // the device is back at its start: time runs from here
   } else if (s < INS_G_MB0) {   // strand 1 slice 4: detector empty, the settings stay; the next block it runs starts OPEN (rechne), as the mixer's gate does
     gate_[s - INS_G_GATE0]->leeren();
     gate_lief_[s - INS_G_GATE0] = false;
@@ -511,6 +515,7 @@ void ArrInserts::tausche(const ArrKette* ketten) {
           b.gen = neu_bk_gen[s - INS_G_BK0];
           b.aktiv.store(b.h, std::memory_order_release);
           if (b.h) cypher_bk_zuruecksetzen(b.h);   // a shared instance may carry state of an earlier use
+          bk_ruhe_neu(b);
           gesetzt_[s] = false;   // the knobs jump to their values on the new instance
           if (nl != lat_[s]) trocken_leere(s);
         } else if (neuer) {   // a new owner: a tail of the old one is cut (the stage starts cleared below)
@@ -519,6 +524,7 @@ void ArrInserts::tausche(const ArrKette* ketten) {
           b.h = neu_bk[s - INS_G_BK0];
           b.gen = neu_bk_gen[s - INS_G_BK0];
           b.aktiv.store(b.h, std::memory_order_release);
+          bk_ruhe_neu(b);
           gesetzt_[s] = false;
         }
         lat_[s] = nl;
@@ -574,25 +580,6 @@ void ArrInserts::ruhe() {
   maske_.leeren();
   spiegel_neu();
   ruhig_ = true;
-}
-
-// arr-bk slice 3: the slot has no owner any more (tail ended, stage removed, rest): the instance is not ours any more, so it is unpublished and the loader may free it.
-void ArrInserts::bk_besitz_frei(int s) {
-  if (s < INS_G_BK0 || s >= INS_G_GATE0) return;
-  BkSlot& b = bk_[s - INS_G_BK0];
-  b.h = nullptr;
-  b.gen = 0;
-  b.alt = nullptr;
-  b.blende.store(nullptr, std::memory_order_release);
-  b.aktiv.store(nullptr, std::memory_order_release);
-  gesetzt_[s] = false;
-}
-
-bool ArrInserts::nutzt(const CypherBk* h) const noexcept {
-  if (!h) return false;
-  for (const BkSlot& b : bk_)   // aktiv first, blende second: tausche() publishes blende before it overwrites aktiv
-    if (b.aktiv.load(std::memory_order_acquire) == h || b.blende.load(std::memory_order_acquire) == h) return true;
-  return false;
 }
 
 void ArrInserts::rechne(int s, float* l, float* r, int m, bool ziel_an, float* tl, float* tr, ArrArbeit* a) {
@@ -717,41 +704,6 @@ void ArrInserts::rechne(int s, float* l, float* r, int m, bool ziel_an, float* t
     static_assert(INS_BLOCK <= cypherdj::dsp::kMaxFrames, "the transient shaper and the imager take a whole block in one call");
     if (s < INS_G_BILD0) trans_[s - INS_G_TRANS0]->verarbeite(l, r, l, r, m);
     else bild_[s - INS_G_BILD0]->verarbeite(l, r, l, r, m);
-  }
-}
-
-// arr-bk slice 3: one block of the Baukasten effect graph of slot s, in place from the caller's point of view. cypher_bk_effekt takes separate input and output, so the graph writes into the
-// scratch of the lane and the result is copied back. A changed instance (tausche() set `alt`) is rendered too, on the same input, and the two outputs are crossfaded linearly over this block;
-// the old instance is then reset and unpublished. The output is clamped to INS_BK_AUS_MAX (a non-finite sample is left to the guard in stufe(), which silences the block and counts it).
-void ArrInserts::rechne_bk(int s, float* l, float* r, int m, ArrArbeit& a) {
-  BkSlot& b = bk_[s - INS_G_BK0];
-  if (!b.h || m <= 0 || m > INS_BLOCK) return;   // no instance (a hand-built snapshot): the stage passes the signal through
-  float* const nl = a.bke_l[0];
-  float* const nr = a.bke_r[0];
-  cypherdj::dsp::DenormalSchutz schutz;
-  cypher_bk_takt(b.h, takt_beat0_, takt_bps_);
-  if (cypher_bk_effekt(b.h, l, r, nl, nr, static_cast<size_t>(m)) != 0) ++a.nan_zaehler;   // a panic inside gives silence, a reset and rc -1: the output is zeros, the event is counted
-  if (b.alt) {
-    float* const ol = a.bke_l[1];
-    float* const orr = a.bke_r[1];
-    cypher_bk_takt(b.alt, takt_beat0_, takt_bps_);
-    cypher_bk_effekt(b.alt, l, r, ol, orr, static_cast<size_t>(m));
-    for (int t = 0; t < m; ++t) {
-#ifdef CYPHERDJ_MUTATION_INS_BK_WECHSEL_HART
-      const float g = 0.0f;   // error case: the old instance is cut at the first sample of the block (a step)
-#else
-      const float g = static_cast<float>(m - 1 - t) / static_cast<float>(m);
-#endif
-      nl[t] += g * (ol[t] - nl[t]);
-      nr[t] += g * (orr[t] - nr[t]);
-    }
-    cypher_bk_zuruecksetzen(b.alt);   // a later take-over of the same instance (an undo) starts clean
-    b.alt = nullptr;
-    b.blende.store(nullptr, std::memory_order_release);
-  }
-  for (int t = 0; t < m; ++t) {
-    l[t] = std::isfinite(nl[t]) ? std::clamp(nl[t], -INS_BK_AUS_MAX, INS_BK_AUS_MAX) : nl[t];
-    r[t] = std::isfinite(nr[t]) ? std::clamp(nr[t], -INS_BK_AUS_MAX, INS_BK_AUS_MAX) : nr[t];
   }
 }
 

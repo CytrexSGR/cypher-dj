@@ -1,0 +1,398 @@
+//! Sleep eligibility of an effect graph (insert stage sleep, decisions V1 to V3 of round two).
+//!
+//! A host may skip the whole device while the stage's input, output and INNER peak have been below `SCHWELLE` without a gap for the
+//! hold time, as long as the device would only have answered zeros. The device measures what is inside it (`Programm::innere_spitze`:
+//! the largest value written into any audio memory and any output of a node that carries host audio), so no ring-down time is
+//! estimated. This module decides, once per loaded graph:
+//!
+//! * eligible: every block kind of the graph is in `TABELLE` with a known audio memory class (not `Unbekannt`) and a time class that
+//!   can be caught up in O(1) after a sleep (not `Nein`), and nothing makes sound from time alone and can reach the output. A modulation
+//!   source (LFO, noise, a knob, a clock) that only drives parameter or modulation ports is fine (exception: the `symmetrie` port of
+//!   `falter`, a DC term that makes silence in non-silent out). In doubt the answer is "not eligible".
+//! * `grenze`: the LONGEST single audio-holding buffer of the graph in samples (delay line at max time, pitch shifter window,
+//!   reverse window, look-ahead, pre-delay, reverb line, comb line; the all-pass chains of `fdn` and `feder` count into it, they
+//!   are shorter than the lines they feed and their content reaches a measured line write within their own length). The hold is
+//!   `halte_samples(grenze)`: that length plus one second, at least 2 s. Why one buffer is enough: every buffer of an eligible kind
+//!   is overwritten sample by sample through a measured write (column `Ueber` of `TABELLE`). When every write and every node
+//!   output has been below `SCHWELLE` for longer than the longest buffer, each buffer has been rewritten once with silent samples,
+//!   so nothing audible is left in it. The buffers do not need to be summed: they all run in parallel on the same clock. A loop that
+//!   still rings shows in the inner peak and keeps the stage awake by itself. `Urteil::summe` (the sum of all buffers) is reported
+//!   for information only.
+//!
+//! The check of silence is a taint fixpoint over the flattened graph: a node output is "tainted" when it can be non-zero while every
+//! host audio input is zero. Sources are tainted, `mul` needs both inputs tainted, `add` and `wahl` one, an audio block
+//! (zero in, zero out) is tainted by its audio ports only, never by its parameter ports. Tainted data on the output, or on a
+//! modulation matrix target that is an audio port, makes the graph not eligible; tainted data that ends on parameter
+//! ports (a quantized pitch) is harmless. A buffer stage that STORES tainted data is not: its buffer is not advanced while the device sleeps
+//! (a delayed LFO would come back out of phase), so a graph where time-driven data enters the audio port of a stage with audio memory is not eligible. The untainted nodes are the ones the inner peak watches (`getaintet`).
+use crate::format::Graph;
+use crate::uebersetzen::ARTEN;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// One threshold for the input peak, the output peak and the inner peak. The input threshold sits before the graph's gain, which the
+/// graph format does not bound: an input just under the threshold would have come out at threshold times gain, so at a gain of 40 dB
+/// (a factor of 100) the stage drops up to -100 dBFS, and a graph with a higher gain drops a louder residue. 1e-7 is -140 dBFS.
+pub const SCHWELLE: f32 = 1e-7;
+
+/// Hold in samples: the longest audio-holding buffer plus one second, at least 2 s
+pub fn halte_samples(grenze: u64, sr: f32) -> u64 {
+    ((2.0 * sr as f64).ceil() as u64).max(grenze + (sr as f64).ceil() as u64)
+}
+
+/// Result of the check
+#[derive(Debug, Clone, PartialEq)]
+pub struct Urteil {
+    /// the graph may sleep on silence
+    pub tauglich: bool,
+    /// the longest single audio-holding buffer in samples (the base of the hold), 0 when not eligible
+    pub grenze: u64,
+    /// sum of the maximum lengths of all audio-holding buffers in samples, for the report only (0 when not eligible)
+    pub summe: u64,
+    /// the node that owns the longest buffer: `kind (node id)`, empty when the graph has no audio memory or is not eligible
+    pub laengster: String,
+    /// why not (or the empty string): names the deciding block kind or node
+    pub grund: String,
+}
+
+impl Urteil {
+    fn nein(grund: String) -> Urteil { Urteil { tauglich: false, grenze: 0, summe: 0, laengster: String::new(), grund } }
+}
+
+/// How a block kind treats silence
+enum Klasse {
+    /// the host input: zero while the host is silent
+    Eingang,
+    /// a source of values or sound that does not depend on the audio input (knob, LFO, noise, oscillator, clock, ...):
+    /// its outputs count as tainted
+    Quelle,
+    /// `mul`: tainted when both inputs are
+    Und,
+    /// `add`, `wahl`: tainted when any of the listed ports is
+    Oder(&'static [&'static str]),
+    /// a block whose outputs are zero while its audio ports are zero; the ports named here are the audio ports
+    Audio(&'static [&'static str]),
+    /// the output
+    Ausgang,
+}
+
+const X: &[&str] = &["x"];
+const XSYM: &[&str] = &["x", "symmetrie"];
+const XLR: &[&str] = &["x", "l", "r"];
+const XLRK: &[&str] = &["x", "l", "r", "kl", "kr"];
+const E8: &[&str] = &["e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8"];
+const ADD4: &[&str] = &["a", "b", "c", "d"];
+
+fn klasse(art: &str) -> Option<Klasse> {
+    use Klasse::*;
+    Some(match art {
+        "eingang" => Eingang,
+        "ausgang" => Ausgang,
+        // values and sound that come from time or from the host's notes alone
+        "note" | "konst" | "regler" | "lfo" | "drift" | "chaos" | "lfsr" | "mseg" | "adsr" | "funktion" | "notenwahl" | "sh"
+        | "glatt" | "folger" | "transponiere" | "saege" | "puls" | "dreieck" | "sinus" | "rauschen" => Quelle,
+        "mul" => Und,
+        "add" => Oder(ADD4),
+        "wahl" => Oder(E8),
+        // blocks with an audio-holding buffer (bound in `speicher`) or only filter state (bound 0)
+        "leitung" | "chorus" | "kamm" | "tonhoehe" => Audio(X),
+        "delay" | "limiter" | "rueckwaerts" | "multitap" | "fdn" | "feder" | "phaser" | "eq" | "pan" => Audio(XLR),
+        "gate" | "kennlinie" => Audio(XLRK),
+        "svf" | "ladder" | "ms20" | "sem" | "diode" | "allpass" | "kreuz" | "krume" | "saett" | "formant" | "schieber" | "roehre" => Audio(X),
+        // `falter` adds the DC term `symmetrie` to the folded signal (`u = x*g + symmetrie`, falter.rs): a fixed 0 is silent in, silent
+        // out; a knob or a modulation there makes the output non-zero from time alone, so that port counts as an input of the taint
+        "falter" => Audio(XSYM),
+        "vocoder" => Audio(XLR),
+        "komp" => Audio(XLRK),
+        _ => return None,
+    })
+}
+
+/// Wert eines festen Knotenwerts: given value, else the declared default, else 0
+fn wert(art: &str, werte: &BTreeMap<String, f32>, name: &str) -> f32 {
+    if let Some(v) = werte.get(name) { return *v; }
+    ARTEN.iter().find(|d| d.art == art).and_then(|d| d.frei.iter().find(|(n, _)| *n == name).map(|(_, v)| *v)).unwrap_or(0.0)
+}
+
+/// Samples of a power-of-two ring that holds at least `n` samples (as the blocks allocate them)
+fn pot(n: f64) -> u64 { (n.max(1.0) as u64).next_power_of_two() }
+
+/// The audio-holding buffers of one node: (sum of all their lengths, the longest single one), in samples. All voices run in parallel
+/// and hold the same stretch of time, so a block counts once. The lengths are those of the rings the blocks allocate (power of two
+/// where the block rounds up); generous on purpose, a longer bound only means a longer hold.
+fn speicher(art: &str, werte: &BTreeMap<String, f32>, sr: f64) -> (u64, u64) {
+    let ms = sr / 1000.0;
+    let w = |n: &str| wert(art, werte, n) as f64;
+    // `n` buffers of the same length
+    let gleich = |n: u64, laenge: u64| (n * laenge, laenge);
+    match art {
+        "leitung" => gleich(1, pot((w("max") * ms).ceil().max(1.0) + 8.0)),
+        // two channels, power-of-two ring of max time + 8
+        "delay" => gleich(2, pot(w("max") * ms + 8.0)),
+        // the longest of the three modes (5.35 ms)
+        "chorus" => gleich(1, pot(5.35 * ms + 8.0)),
+        // look-ahead: four per-sample vectors of the look-ahead length
+        "limiter" => gleich(4, crate::limiter::vorlauf(w("vorlauf") as f32, sr as f32) as u64 + 2),
+        // comb line down to 20 Hz, per voice
+        "kamm" => gleich(1, (sr / crate::kamm::MIN_HZ).ceil() as u64 + 4),
+        // window up to the largest window (200 ms) plus search and compare span, power-of-two ring
+        "tonhoehe" => gleich(1, pot(crate::tonhoehe::FENSTER_MAX as f64 * ms + 2.0 * ms + 5.0 * ms + 16.0)),
+        // two channels, ring of twice the segment of the node's own max time (rueckwaerts.rs `neu`)
+        "rueckwaerts" => {
+            let max_ms = w("max").clamp(20.0, crate::rueckwaerts::MAX_MS_GRENZE as f64);
+            let segment = (((max_ms * sr * 0.001) as u64) & !1).max(2);
+            gleich(2, pot((2 * segment + 4) as f64))
+        }
+        // two channels, ring of the largest allowed max time (10 s)
+        "multitap" => gleich(2, pot(crate::multitap::MAX_MS as f64 * ms + 8.0)),
+        // 8 lines at the node's own largest size factor, two pre-delays, two chains of four all-passes (counted into the longest)
+        "fdn" => {
+            let k = sr / 48_000.0;
+            let mg = (w("max_groesse") as f32).clamp(0.25, crate::fdn::MAX_GROESSE) as f64;
+            let mod_max = (crate::fdn::MOD_MS as f64 * ms).ceil();
+            let mut summe = 0u64;
+            let mut laengst = 0u64;
+            let mut zaehle = |n: u64| { summe += n; laengst = laengst.max(n); };
+            for b in crate::fdn::BASIS {
+                zaehle(pot((((b as f64 * k).round().max(8.0) * mg).ceil() + mod_max + 2.0) + 4.0));
+            }
+            let vor = pot((crate::fdn::PRE_MAX as f64 * ms).ceil() + 4.0);
+            zaehle(vor);
+            zaehle(vor);
+            for d in [142.0f64, 107.0, 379.0, 277.0] {
+                let n = ((d * k).round().max(1.0) as u64 + 1).next_power_of_two();
+                zaehle(n);
+                zaehle(n);
+            }
+            (summe, laengst)
+        }
+        // three springs per side, each a line of the longest transit (65 ms) at the longest spring ratio and the right-channel
+        // ratio plus a chain of 48 all-passes of 2 samples (counted into the longest: far shorter than the line)
+        "feder" => {
+            let linie = pot((65.0 * ms * 1.39 * 1.061).ceil() + 8.0 + 4.0);
+            let kette = 3u64;
+            let je = linie + 48 * kette;
+            (6 * je, linie.max(kette))
+        }
+        _ => (0, 0),
+    }
+}
+
+
+/// What a block kind keeps as audio
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Speicher {
+    /// no audio memory: the output shows everything that rings (filters, shapers, sources, arithmetic)
+    Kein,
+    /// audio memory; the block reports the peak of what it writes (`Gedaechtnis`)
+    Schreibt,
+    /// audio memory the block does not report yet: a graph with this kind is not eligible
+    Unbekannt,
+}
+
+/// How a block kind's time-driven state is caught up after a sleep (`Programm::schlaf_vorbei`)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Zeit {
+    /// nothing runs on time alone
+    Keine,
+    /// a free phase or decay that moves on by the slept samples in O(1) (LFO, clock, chorus and fdn phases, pitch heads, hold clocks)
+    Weiter,
+    /// random: any value is as good as another
+    Zufall,
+    /// a smoother or glide that takes its target at the wake
+    Springt,
+    /// time-driven state that cannot be advanced in O(1): a graph with this kind is not eligible
+    Nein,
+}
+
+use Speicher::{Kein, Schreibt, Unbekannt};
+use Zeit::{Keine, Nein, Springt, Weiter, Zufall};
+
+/// Is every audio-holding buffer of the kind overwritten continuously, sample by sample, through a measured write? The hold argument
+/// (a hold longer than the longest buffer leaves only silent samples in it) needs `Ja` for every `Schreibt` kind. A kind that can
+/// keep content longer than its buffer without writing (a frozen or waiting buffer that is not rewritten and not reported) must
+/// either report the peak of the content it holds or be `Unbekannt`; `Nein` here makes the graph not eligible.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ueber {
+    /// the kind has no audio memory: nothing to overwrite
+    Entfaellt,
+    /// every buffer is written in every sample and the written value is noted (`Spitze::merke`): the code line is in the table
+    Ja,
+    /// the kind can hold content without writing it: not eligible
+    Nein,
+}
+
+use Ueber::{Entfaellt, Ja};
+
+/// The one table: every `ARTEN` kind with its audio memory class, its time class and whether its buffers are overwritten
+/// continuously (a test fails for a missing kind, and for a `Schreibt` kind without `Ja`). The code lines are those of the write
+/// and its measurement in the block's `prozess`.
+pub const TABELLE: &[(&str, Speicher, Zeit, Ueber)] = &[
+    ("note", Kein, Keine, Entfaellt), ("konst", Kein, Keine, Entfaellt), ("regler", Kein, Keine, Entfaellt), ("mul", Kein, Keine, Entfaellt),
+    ("add", Kein, Keine, Entfaellt), ("eingang", Kein, Keine, Entfaellt), ("ausgang", Kein, Keine, Entfaellt),
+    ("transponiere", Kein, Keine, Entfaellt), ("notenwahl", Kein, Keine, Entfaellt),
+    ("wahl", Kein, Springt, Entfaellt),
+    // sources that run on time: caught up by phase or decay
+    ("lfo", Kein, Weiter, Entfaellt), ("sh", Kein, Weiter, Entfaellt), ("folger", Kein, Weiter, Entfaellt), ("krume", Kein, Weiter, Entfaellt),
+    ("glatt", Kein, Springt, Entfaellt),
+    ("rauschen", Kein, Zufall, Entfaellt), ("drift", Kein, Zufall, Entfaellt), ("lfsr", Kein, Zufall, Entfaellt),
+    // filters, shapers, equalisers, panners: only filter state, the node output shows its ring
+    ("svf", Kein, Keine, Entfaellt), ("ladder", Kein, Keine, Entfaellt), ("ms20", Kein, Keine, Entfaellt), ("sem", Kein, Keine, Entfaellt),
+    ("diode", Kein, Keine, Entfaellt), ("allpass", Kein, Keine, Entfaellt), ("kreuz", Kein, Keine, Entfaellt), ("saett", Kein, Keine, Entfaellt),
+    ("formant", Kein, Keine, Entfaellt), ("falter", Kein, Keine, Entfaellt), ("roehre", Kein, Keine, Entfaellt), ("vocoder", Kein, Keine, Entfaellt),
+    ("eq", Kein, Keine, Entfaellt), ("pan", Kein, Keine, Entfaellt),
+    // dynamics: the detector state settles to rest, the wake advances it by the slept time with its own decay law
+    ("gate", Kein, Springt, Entfaellt), ("komp", Kein, Springt, Entfaellt), ("kennlinie", Kein, Springt, Entfaellt),
+    // blocks with audio memory that report their write peak. Ja: the write is in every sample and unconditional, with the measure:
+    // leitung.rs:68 (`Leitung::prozess`, also the lines of kamm, fdn and feder), echo.rs:94 (delay), multitap.rs:203,
+    // rueckwaerts.rs:130 (both channels in the sample loop), chorus.rs:103 and :141 (also at mix 0), tonhoehe.rs:150, limiter.rs:50.
+    // fdn: the lines are written through `Leitung::prozess` in every sample (fdn.rs:245), also in freeze (the loop recirculates through
+    // those measured writes); feder: feder.rs:211 in every sample
+    ("leitung", Schreibt, Springt, Ja), ("delay", Schreibt, Springt, Ja), ("multitap", Schreibt, Springt, Ja), ("kamm", Schreibt, Springt, Ja),
+    ("rueckwaerts", Schreibt, Weiter, Ja), ("chorus", Schreibt, Weiter, Ja), ("tonhoehe", Schreibt, Weiter, Ja), ("fdn", Schreibt, Weiter, Ja),
+    ("feder", Schreibt, Springt, Ja), ("limiter", Schreibt, Springt, Ja),
+    // free phases or envelopes that are not caught up (yet): not eligible
+    ("saege", Kein, Nein, Entfaellt), ("puls", Kein, Nein, Entfaellt), ("dreieck", Kein, Nein, Entfaellt), ("sinus", Kein, Nein, Entfaellt),
+    ("phaser", Kein, Nein, Entfaellt), ("schieber", Kein, Nein, Entfaellt), ("adsr", Kein, Nein, Entfaellt), ("mseg", Kein, Nein, Entfaellt),
+    ("chaos", Kein, Nein, Entfaellt), ("funktion", Kein, Nein, Entfaellt),
+    // audio memory not reported, or a generator that is no effect: unknown
+    ("hall", Unbekannt, Nein, Entfaellt), ("faltung", Unbekannt, Nein, Entfaellt), ("labor", Unbekannt, Nein, Entfaellt),
+    ("remix", Unbekannt, Nein, Entfaellt), ("granular", Unbekannt, Nein, Entfaellt), ("saite", Unbekannt, Nein, Entfaellt),
+    ("resonator", Unbekannt, Nein, Entfaellt), ("sampler", Unbekannt, Nein, Entfaellt), ("wavetable", Unbekannt, Nein, Entfaellt),
+    ("phoenix", Unbekannt, Nein, Entfaellt), ("fm", Unbekannt, Nein, Entfaellt), ("metall", Unbekannt, Nein, Entfaellt),
+    ("paula", Unbekannt, Nein, Entfaellt), ("trommeln", Unbekannt, Nein, Entfaellt), ("takt", Unbekannt, Nein, Entfaellt),
+    ("matrix", Unbekannt, Nein, Entfaellt), ("lpg", Unbekannt, Nein, Entfaellt),
+];
+
+/// (audio memory, time) of a block kind, `None` for a kind the table does not know
+pub fn tabelle(art: &str) -> Option<(Speicher, Zeit)> {
+    TABELLE.iter().find(|(a, _, _, _)| *a == art).map(|(_, s, z, _)| (*s, *z))
+}
+
+/// Whether the kind's buffers are overwritten continuously (`None`: unknown kind)
+pub fn ueberschrieben(art: &str) -> Option<Ueber> {
+    TABELLE.iter().find(|(a, _, _, _)| *a == art).map(|(_, _, _, u)| *u)
+}
+
+/// Why a kind makes a graph not eligible (None: the kind is fine)
+fn art_grund(art: &str, id: &str) -> Option<String> {
+    match tabelle(art) {
+        None => Some(format!("block kind `{art}` (node {id}): not in the sleep table")),
+        Some((Unbekannt, _)) => Some(format!("block kind `{art}` (node {id}): audio memory unknown")),
+        Some((_, Nein)) => Some(format!("block kind `{art}` (node {id}): its time-driven state cannot be caught up after a sleep")),
+        Some((Schreibt, _)) if ueberschrieben(art) != Some(Ja) => Some(format!("block kind `{art}` (node {id}): can keep audio longer than its buffer without writing it")),
+        Some(_) if klasse(art).is_none() => Some(format!("block kind `{art}` (node {id}): no silence class")),
+        Some(_) => None,
+    }
+}
+
+/// The node ids whose outputs can be non-zero while the host input is silent, grown to a fixpoint (a delayed edge may close a loop).
+/// The nodes NOT in the set carry host audio: the inner peak watches their outputs, and their audio memory counts.
+pub(crate) fn getaintet(g: &Graph) -> BTreeSet<String> {
+    let art_von: BTreeMap<&str, (&str, &BTreeMap<String, f32>)> = g.knoten.iter().map(|k| (k.id.as_str(), (k.art.as_str(), &k.werte))).collect();
+    let mut nz: BTreeSet<&str> = BTreeSet::new();
+    for k in &g.knoten {
+        // a constant of 0 is silent; every other source counts as tainted; a kind without a class counts as tainted (nobody watches it)
+        let quelle = match klasse(&k.art) {
+            Some(Klasse::Quelle) => k.art != "konst" || wert("konst", &k.werte, "wert") != 0.0,
+            Some(_) => false,
+            None => true,
+        };
+        if quelle { nz.insert(k.id.as_str()); }
+    }
+    // does `port` of `id` see tainted data (an edge from a tainted node, or a fixed non-zero value without an edge)
+    let port_nz = |nz: &BTreeSet<&str>, id: &str, port: &str| -> bool {
+        let ziel = format!("{id}.{port}");
+        let mut kante = false;
+        for e in &g.kanten {
+            if e.nach == ziel {
+                kante = true;
+                let von = e.von.split_once('.').map_or(e.von.as_str(), |(n, _)| n);
+                if nz.contains(von) { return true; }
+            }
+        }
+        if kante { return false; }
+        let Some((art, werte)) = art_von.get(id) else { return false };
+        let w = wert(art, werte, port);
+        w != 0.0 && !w.is_nan()
+    };
+    loop {
+        let mut geaendert = false;
+        for k in &g.knoten {
+            if nz.contains(k.id.as_str()) { continue; }
+            let neu = match klasse(&k.art) {
+                Some(Klasse::Und) => port_nz(&nz, &k.id, "a") && port_nz(&nz, &k.id, "b"),
+                Some(Klasse::Oder(ports)) | Some(Klasse::Audio(ports)) => ports.iter().any(|p| port_nz(&nz, &k.id, p)),
+                _ => false,
+            };
+            if neu { nz.insert(k.id.as_str()); geaendert = true; }
+        }
+        if !geaendert { break; }
+    }
+    nz.into_iter().map(str::to_string).collect()
+}
+
+/// Checks the graph and sums its buffer bound at `sr`.
+pub fn pruefe(json: &str, sr: f32) -> Urteil {
+    let g = match Graph::lies(json).and_then(|g| crate::makro::aufloesen(g).map_err(|e| e.to_string())) {
+        Ok(g) => g,
+        Err(e) => return Urteil::nein(format!("graph unreadable: {e}")),
+    };
+    if !(sr.is_finite() && sr > 0.0) {
+        return Urteil::nein("bad sample rate".to_string());
+    }
+    let mut art_von: BTreeMap<&str, &str> = BTreeMap::new();
+    let (mut summe, mut grenze) = (0u64, 0u64);
+    let mut laengster = String::new();
+    for k in &g.knoten {
+        if let Some(grund) = art_grund(&k.art, &k.id) { return Urteil::nein(grund); }
+        let (s, l) = speicher(&k.art, &k.werte, sr as f64);
+        summe += s;
+        if l > grenze { grenze = l; laengster = format!("{} ({})", k.art, k.id); }
+        art_von.insert(k.id.as_str(), k.art.as_str());
+    }
+    let nz = getaintet(&g);
+    let port_nz = |id: &str, port: &str| -> bool {
+        let ziel = format!("{id}.{port}");
+        let mut kante = false;
+        for e in &g.kanten {
+            if e.nach == ziel {
+                kante = true;
+                let von = e.von.split_once('.').map_or(e.von.as_str(), |(n, _)| n);
+                if nz.contains(von) { return true; }
+            }
+        }
+        if kante { return false; }
+        let Some(k) = g.knoten.iter().find(|k| k.id == id) else { return false };
+        let w = wert(&k.art, &k.werte, port);
+        w != 0.0 && !w.is_nan()
+    };
+    // only the output is audible: tainted data that ends on parameter ports (a quantized pitch) is harmless
+    for k in &g.knoten {
+        if matches!(klasse(&k.art), Some(Klasse::Ausgang)) {
+            if let Some(p) = ["x", "l", "r"].iter().find(|p| port_nz(&k.id, p)) {
+                return Urteil::nein(format!("a source that runs on its own reaches the output `{}.{p}`", k.id));
+            }
+        }
+    }
+    // a stage with audio memory that stores time-driven data (an LFO into a delay line) keeps a copy that a sleep does not advance
+    for k in &g.knoten {
+        if matches!(tabelle(&k.art), Some((Schreibt, _))) && nz.contains(k.id.as_str()) {
+            return Urteil::nein(format!("block kind `{}` (node {}): stores time-driven data that a sleep would not advance", k.art, k.id));
+        }
+    }
+    // a modulation slot must not drive an audio port
+    for s in &g.modulation {
+        let Some((id, port)) = s.ziel.split_once('.') else {
+            return Urteil::nein(format!("modulation target `{}` unreadable", s.ziel));
+        };
+        let Some(art) = art_von.get(id) else {
+            return Urteil::nein(format!("modulation target `{}` names no node", s.ziel));
+        };
+        if let Some(Klasse::Audio(ports)) = klasse(art) {
+            if ports.contains(&port) {
+                return Urteil::nein(format!("modulation target `{}` is an audio port ({art})", s.ziel));
+            }
+        }
+    }
+    Urteil { tauglich: true, grenze: grenze.max(1), summe: summe.max(1), laengster, grund: String::new() }
+}

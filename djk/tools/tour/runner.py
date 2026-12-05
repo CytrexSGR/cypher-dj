@@ -108,6 +108,19 @@ def live_laut(url=LIVE_URL):
     return db is not None and db > STUMM_DB
 
 
+def _rmtree_schreibbar(pfad):
+    """rmtree for a folder of this run's own making: the instance's content store writes its renderings into read-only folders (dr-xr-xr-x, files
+    r--r--r--), which a plain rmtree cannot empty. Only folders below `pfad` are made writable, and only when removal fails there."""
+    def schreibbar(p):
+        if not os.path.islink(p):                                  # a link may point out of the folder: never follow it
+            with contextlib.suppress(OSError):
+                os.chmod(p, 0o700)
+    for wurzel, ordner, _ in os.walk(pfad):
+        for d in ordner:
+            schreibbar(os.path.join(wurzel, d))
+    shutil.rmtree(pfad, ignore_errors=True)
+
+
 class Instanz:
     """A test instance b..f: starts it the way the dauerlauf does, with its own folders, and stops it again."""
 
@@ -200,24 +213,34 @@ class Instanz:
         self._projekte_unser = False
 
     def start(self):
-        """Refuses a running instance, starts djk-start and the starter stages, waits until /lage answers 200."""
+        """Refuses a running instance, runs the starter stages, starts djk-start, waits until /lage answers 200."""
         if dauerlauf.einheiten_aktiv(self.buchstabe):
             raise RuntimeError(f"instance {self.buchstabe} already has active units: a foreign instance is never taken over")
+        # The instance writes its own state into this folder (library, hotcues, recordings, hand token). What is in it before the run is not this
+        # run's: it is refused, never deleted, never mixed with (a second run on the same letter once failed on the stock the first one left).
+        # A folder that is not there yet, or empty, is this run's own: stopp() removes it again.
+        vorhanden = Path(self.shm).exists() and sorted(os.listdir(self.shm))
+        if vorhanden:
+            raise RuntimeError(f"{self.shm} already holds {len(vorhanden)} entries ({', '.join(vorhanden[:5])}{', ...' if len(vorhanden) > 5 else ''}) "
+                               f"that this run did not create: it is left as it is. Remove them yourself or take another instance letter.")
+        self._shm_unser = True
         self._gestartet = True
         try:
             self._ordner_anlegen()
             self._projekte_anlegen()
+            # The starter stages come first, as in the product's own command (djk/start/cypher-dj runs djk-starter, then djk-start): djk-start
+            # refuses an instance whose kit folder holds no kit (rc 2, "kit techno missing"), which is what a fresh installation looks like.
+            for stufe in self.stufen:
+                r = self._sh([os.path.join(DJK, "start", "djk-starter"), "--instanz", self.buchstabe, "--nur", stufe])
+                self.starter_rc[stufe] = r.returncode
+                if r.returncode not in (0, 4):
+                    raise RuntimeError(f"djk-starter {stufe} failed (rc {r.returncode}): {(r.stderr or r.stdout).strip()[-300:]}")
             z = [os.path.join(DJK, "start", "djk-start"), "--instanz", self.buchstabe]
             if "--kit-ordner" not in self.optionen:
                 z += ["--kit-ordner", self.kit_ordner]
             r = self._sh(z + self.optionen)
             if r.returncode != 0:
                 raise RuntimeError(f"djk-start failed (rc {r.returncode}): {(r.stderr or r.stdout).strip()[-300:]}")
-            for stufe in self.stufen:
-                r = self._sh([os.path.join(DJK, "start", "djk-starter"), "--instanz", self.buchstabe, "--nur", stufe])
-                self.starter_rc[stufe] = r.returncode
-                if r.returncode not in (0, 4):
-                    raise RuntimeError(f"djk-starter {stufe} failed (rc {r.returncode}): {(r.stderr or r.stdout).strip()[-300:]}")
             ende = time.monotonic() + LAGE_FRIST_S
             while True:
                 if _http(self.url + "/lage", "GET", None, {}, 5).code == 200:
@@ -246,6 +269,9 @@ class Instanz:
         for d in self._angelegt:
             shutil.rmtree(d, ignore_errors=True)
         self._angelegt = []
+        if getattr(self, "_shm_unser", False):
+            _rmtree_schreibbar(self.shm)        # the folder did not exist (or was empty) at start: all of it is this run's
+            self._shm_unser = False
         self._gestartet = False
 
     def __enter__(self):

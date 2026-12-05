@@ -76,7 +76,8 @@ pub enum Schritt<const N: usize = MAX_STIMMEN> {
     Sem { x: Quelle, cutoff: Quelle, reso: Quelle, form: Quelle, aus: usize, bp: usize, f: [Sem; N] },
     /// tanh mit ADAA1 (saett_dsp::Adaa1, f64), `antrieb` in dB vor der Kennlinie
     Saett { x: Quelle, antrieb: Quelle, aus: usize, a: [Adaa1; N] },
-    Glatt { x: Quelle, setzen: Quelle, aus: usize, zeit: f32, z: SpurN<N> },
+    /// `springen`: the device slept (V3), the next sample takes the input as it is (no glide over the time that passed)
+    Glatt { x: Quelle, setzen: Quelle, aus: usize, zeit: f32, z: SpurN<N>, springen: bool },
     /// je Stimme eine Leitung (Slice 4f); `x` kommt immer verzögert (Vorher), die Leitung verzögert um den Rest d − 1
     /// `glatt_k` the coefficient of one glide stage (1 = no glide, the default), `gleit` the glide state of each voice
     Leitung { x: Quelle, zeit: Quelle, hz: Quelle, aus: usize, l: Vec<Leitung>, glatt_k: f64, gleit: Vec<crate::leitung::Gleit> },
@@ -312,6 +313,108 @@ impl<const N: usize> Schritt<N> {
             | Schritt::Pan { .. }
             | Schritt::Eingang { .. }
             | Schritt::Ausgang { .. } => {}
+        }
+    }
+}
+
+use crate::spitze::{groesser, Gedaechtnis};
+
+impl<const N: usize> Schritt<N> {
+    /// Largest value the step's audio memory took since the last call (0 for a step without audio memory); starts over.
+    pub(crate) fn spitze_nehmen(&mut self) -> f32 {
+        match self {
+            Schritt::Leitung { l, .. } => l.iter_mut().fold(0.0, |m, v| groesser(m, v.spitze_nehmen())),
+            Schritt::Tonhoehe { t, .. } => t.iter_mut().fold(0.0, |m, v| groesser(m, v.spitze_nehmen())),
+            Schritt::Kamm { k, .. } => k.iter_mut().fold(0.0, |m, v| groesser(m, v.spitze_nehmen())),
+            Schritt::Delay { d, .. } => d.spitze_nehmen(),
+            Schritt::Limiter { b, .. } => b.spitze_nehmen(),
+            Schritt::Chorus { c, .. } => c.spitze_nehmen(),
+            Schritt::Fdn { f, .. } => f.spitze_nehmen(),
+            Schritt::Rueckwaerts { f, .. } => f.spitze_nehmen(),
+            Schritt::Multitap { m, .. } => m.spitze_nehmen(),
+            Schritt::Feder { f, .. } => f.spitze_nehmen(),
+            _ => 0.0,
+        }
+    }
+
+    /// Kind name of a step with audio memory (None for the others), for the report of what keeps a stage awake
+    pub(crate) fn speicher_art(&self) -> Option<&'static str> {
+        Some(match self {
+            Schritt::Leitung { .. } => "leitung",
+            Schritt::Tonhoehe { .. } => "tonhoehe",
+            Schritt::Kamm { .. } => "kamm",
+            Schritt::Delay { .. } => "delay",
+            Schritt::Limiter { .. } => "limiter",
+            Schritt::Chorus { .. } => "chorus",
+            Schritt::Fdn { .. } => "fdn",
+            Schritt::Rueckwaerts { .. } => "rueckwaerts",
+            Schritt::Multitap { .. } => "multitap",
+            Schritt::Feder { .. } => "feder",
+            _ => return None,
+        })
+    }
+
+    /// Translation: the step's audio memory counts (true) or not (a step that a source feeds, or any step of a non-effect graph)
+    pub(crate) fn spitze_zaehle(&mut self, ja: bool) {
+        match self {
+            Schritt::Leitung { l, .. } => l.iter_mut().for_each(|v| v.spitze_zaehle(ja)),
+            Schritt::Tonhoehe { t, .. } => t.iter_mut().for_each(|v| v.spitze_zaehle(ja)),
+            Schritt::Kamm { k, .. } => k.iter_mut().for_each(|v| v.spitze_zaehle(ja)),
+            Schritt::Delay { d, .. } => d.spitze_zaehle(ja),
+            Schritt::Limiter { b, .. } => b.spitze_zaehle(ja),
+            Schritt::Chorus { c, .. } => c.spitze_zaehle(ja),
+            Schritt::Fdn { f, .. } => f.spitze_zaehle(ja),
+            Schritt::Rueckwaerts { f, .. } => f.spitze_zaehle(ja),
+            Schritt::Multitap { m, .. } => m.spitze_zaehle(ja),
+            Schritt::Feder { f, .. } => f.spitze_zaehle(ja),
+            _ => {}
+        }
+    }
+
+    /// Run-time switch of the inner peak (tests and cost measurement)
+    pub(crate) fn spitze_schalte(&mut self, an: bool) {
+        match self {
+            Schritt::Leitung { l, .. } => l.iter_mut().for_each(|v| v.spitze_schalte(an)),
+            Schritt::Tonhoehe { t, .. } => t.iter_mut().for_each(|v| v.spitze_schalte(an)),
+            Schritt::Kamm { k, .. } => k.iter_mut().for_each(|v| v.spitze_schalte(an)),
+            Schritt::Delay { d, .. } => d.spitze_schalte(an),
+            Schritt::Limiter { b, .. } => b.spitze_schalte(an),
+            Schritt::Chorus { c, .. } => c.spitze_schalte(an),
+            Schritt::Fdn { f, .. } => f.spitze_schalte(an),
+            Schritt::Rueckwaerts { f, .. } => f.spitze_schalte(an),
+            Schritt::Multitap { m, .. } => m.spitze_schalte(an),
+            Schritt::Feder { f, .. } => f.spitze_schalte(an),
+            _ => {}
+        }
+    }
+
+    /// The device slept `n` samples (V3), O(1) per step: free-running phases move on, smoothers jump to their targets at the next
+    /// sample. Beat-driven sources need nothing (the host beat is current), random sources need nothing.
+    pub(crate) fn nach_schlaf(&mut self, n: u64) {
+        match self {
+            Schritt::Lfo { l, takt, .. } if *takt <= 0.0 => l.iter_mut().for_each(|v| v.weiter(n)),
+            Schritt::Glatt { springen, .. } => *springen = true,
+            Schritt::Leitung { gleit, .. } => gleit.iter_mut().for_each(|g| g.springen()),
+            Schritt::Tonhoehe { t, .. } => t.iter_mut().for_each(|v| v.nach_schlaf(n)),
+            Schritt::Kamm { k, .. } => k.iter_mut().for_each(|v| v.nach_schlaf()),
+            Schritt::Delay { d, .. } => d.nach_schlaf(),
+            Schritt::Chorus { c, .. } => c.weiter(n),
+            Schritt::Fdn { f, .. } => f.nach_schlaf(n),
+            Schritt::Multitap { m, .. } => m.nach_schlaf(),
+            Schritt::Mod { z } => z.springen(),
+            Schritt::Folger { f, .. } => f.iter_mut().for_each(|v| v.weiter(n)),
+            Schritt::Sh { s, takt, .. } if *takt <= 0.0 => s.iter_mut().for_each(|v| v.nach_schlaf(n)),
+            Schritt::Sh { s, .. } => s.iter_mut().for_each(|v| v.nach_schlaf(0)),
+            Schritt::Krume { k, .. } => k.iter_mut().for_each(|v| v.weiter(n)),
+            Schritt::Rueckwaerts { f, .. } => f.nach_schlaf(n),
+            Schritt::Limiter { b, .. } => b.nach_schlaf(n),
+            Schritt::Gate { g, .. } => g.nach_stille(n),
+            Schritt::Komp { k, .. } => k.nach_stille(n),
+            Schritt::Kennlinie { k, .. } => k.nach_stille(n),
+            Schritt::Feder { f, .. } => f.nach_schlaf(),
+            Schritt::Wahl { v, .. } => v.iter_mut().for_each(|x| x.springen()),
+            Schritt::WahlVor { v, .. } => v.iter_mut().for_each(|x| x.springen()),
+            _ => {}
         }
     }
 }

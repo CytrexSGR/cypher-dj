@@ -102,17 +102,32 @@ class PadQuelle(Quelle):
     def __init__(self, hand, material):
         self.hand, self.material = hand, material           # material: {KICK: id, HAT: id} of the prepared tracks
 
+    ZUSTAND_FRIST_S = 20.0
+
     def spiele(self, art):
         self.still()
         r = self.hand.rufe("laden", {"deck": PLATZ, "material_id": self.material[art]})
         if r.get("_fehler"):
             raise QuelleFehler(f"laden refused: {r.get('grund') or r.get('fehler') or r}")
+        # The page answers deck_start only once the core has reported the deck (status 1 in /lage, else 409 kein_kernstand): laden returns when the
+        # load is sent, not when it is done. Waiting for the report is the precondition; a report that never comes is a finding of its own.
+        ende = time.monotonic() + self.ZUSTAND_FRIST_S
+        stand = None
+        while True:
+            lage = self.hand.rufe("lage")
+            stand = next((d for d in (lage.get("decks") or []) if d.get("deck") == PLATZ), None)
+            if stand and (stand.get("status") or 0) >= 1 and str(stand.get("material_id")) == str(self.material[art]):
+                break
+            if time.monotonic() > ende:
+                raise QuelleFehler(f"deck {PLATZ} did not report the loaded track within {self.ZUSTAND_FRIST_S:.0f} s after laden: /lage reads {stand}")
+            SCHLAF(0.5)
         r = self.hand.rufe("deck_start", {"deck": PLATZ, "ab": "takt"})
         if r.get("_fehler"):
             raise QuelleFehler(f"deck_start refused: {r.get('grund') or r.get('fehler') or r}")
 
     def still(self):
-        self.hand.rufe("deck_stopp", {"deck": PLATZ}, erwartet={"deck_leer", "nicht_laeuft", "deck_steht"})
+        # an empty deck has no core state yet: the page answers kein_kernstand before it could answer deck_leer, so that is an empty deck as well
+        self.hand.rufe("deck_stopp", {"deck": PLATZ}, erwartet={"deck_leer", "nicht_laeuft", "deck_steht", "kein_kernstand"})
 
 
 def _ruht(t):

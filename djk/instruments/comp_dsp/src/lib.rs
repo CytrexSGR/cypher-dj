@@ -60,6 +60,26 @@ fn naechste_stufe(v: f64, stufen: &[f64]) -> f64 {
     best
 }
 
+/// `sum_{j=j1}^{j2} A^(n-j) a^j` (0 when `j2 < j1`), factored on the larger ratio so no power overflows
+fn geo(a: f64, big_a: f64, n: u64, j1: u64, j2: u64) -> f64 {
+    if j2 < j1 {
+        return 0.0;
+    }
+    let m = (j2 - j1 + 1) as f64;
+    let term = |j: u64| a.powf(j as f64) * big_a.powf((n - j) as f64);
+    if (a - big_a).abs() <= 1e-12 * a.max(big_a) {
+        return m * term(j1);
+    }
+    if a > big_a {
+        // terms grow with j: factor out the last one, ratio A/a < 1
+        let q = big_a / a;
+        term(j2) * (1.0 - q.powf(m)) / (1.0 - q)
+    } else {
+        let q = a / big_a;
+        term(j1) * (1.0 - q.powf(m)) / (1.0 - q)
+    }
+}
+
 pub struct Komp {
     fs: f64,
     /// effective settings (stepped when glue is on)
@@ -148,6 +168,51 @@ impl Komp {
         self.y_f = 0.0;
         self.y_s = 0.0;
         self.yl = 0.0;
+        self.hp_z = [[0.0; 2]; 2];
+    }
+
+    /// The device slept `n` samples of silence (insert stage sleep): advances the detector by the slept time with the block's own
+    /// laws, in closed form, O(1), no allocation. The silent detector level is -120 dB (`PEGEL_MIN`), whose reduction `c` (0 for any
+    /// threshold above it) is the target of the branches. Release branch: `y1 = max(c, a y1 + (1-a) c)` gives
+    /// `c + max(y1-c, 0) a^n`; auto release: the fast branch likewise, the slow one-pole `c + (y_s-c) a_s^n`, `y1` their maximum (the
+    /// two curves cross at most once, the fast one dominates first); the smoother `yl = A yl + (1-A) y1` is summed over both stretches
+    /// with geometric sums. A mix of 0 never ran the detector, so nothing moves.
+    pub fn nach_stille(&mut self, n: u64) {
+        if n == 0 || self.e.mix <= 0.0 {
+            return;
+        }
+        let e = self.e;
+        let x_g = 20.0 * PEGEL_MIN.log10();
+        let c = x_g - gain_computer(x_g, e.schwelle_db, e.ratio, e.knie_db);
+        let nf = n as f64;
+        let big_a = self.a_att;
+        let yl0 = self.yl;
+        let yl_neu;
+        if self.auto_rel {
+            let (af, as_) = (self.a_rel_fast, self.a_s);
+            let df = (self.y_f - c).max(0.0);
+            let ds = self.y_s - c;
+            // last sample at which the fast branch is still the larger (0: the slow one from the first sample on; n: the fast one throughout)
+            let wechsel = if ds <= 0.0 {
+                n
+            } else if df < ds || !(df > 0.0) {
+                0
+            } else {
+                let j = ((ds / df).ln() / (af / as_).ln()).floor();
+                if j.is_finite() && j > 0.0 { (j as u64).min(n) } else { 0 }
+            };
+            let summe = df * geo(af, big_a, n, 1, wechsel) + ds * geo(as_, big_a, n, wechsel + 1, n);
+            yl_neu = c + (yl0 - c) * big_a.powf(nf) + (1.0 - big_a) * summe;
+            self.y_f = c + df * af.powf(nf);
+            self.y_s = c + ds * as_.powf(nf);
+            self.y1 = self.y_f.max(self.y_s);
+        } else {
+            let a = self.a_rel;
+            let d0 = (self.y1 - c).max(0.0);
+            yl_neu = c + (yl0 - c) * big_a.powf(nf) + (1.0 - big_a) * d0 * geo(a, big_a, n, 1, n);
+            self.y1 = c + d0 * a.powf(nf);
+        }
+        self.yl = yl_neu;
         self.hp_z = [[0.0; 2]; 2];
     }
 

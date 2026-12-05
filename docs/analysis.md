@@ -14,6 +14,11 @@ them.
   to beat is larger.
 - **Bar one** (the downbeat): detected, but unreliable. Set it by hand where it is wrong (Set 1.1.1 Here in the warp
   editor, or the grid controls on a deck); a correction by hand always wins over a measurement.
+- **Sections**: the stretches where loudness or bass share fall below the track's own full level (intro, break, outro)
+  and the full stretch after a long break (drop). The deck shows them and offers them as cues (the `CUES` button puts
+  them into the free pads; set pads stay as they are). They are found when a track is prepared and again after a bar one
+  correction; a correction by hand is kept. Measured on 30 tracks, not judged by a listener: 20 have a break and 14 a
+  drop; the level test on the kick band passed 14 of 20 drop boundaries and 12 of 37 break boundaries.
 - **Key and energy** for the whole library, with BPM filled in where it was missing. Key detection agreed with Mixed In
   Key on 76.7 % of 120 held-out tracks exactly and on 82.5 % within a neighbouring key (26 September 2026). It is weak on
   major keys: the test library is almost all minor.

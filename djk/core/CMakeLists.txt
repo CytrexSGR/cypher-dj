@@ -319,6 +319,7 @@ set(ARR_QUELLEN src/arrangement.cpp src/arr_voices.cpp src/arr_output.cpp src/ar
     src/arr_inserts.cpp # 1.10 slice 4a: pooled compressor inserts of the strips
     src/arr_inserts_dsp.cpp # Z-plan W2-K4: the DSP setters of the inserts (setze_dsp, setze_komp), moved out of arr_inserts.cpp
     src/arr_inserts_mb.cpp # the multiband stage, moved out of arr_inserts.cpp (size limit)
+    src/arr_inserts_bk.cpp # the Baukasten effect stage and its sleep, moved out of arr_inserts.cpp (size limit)
     src/arr_inserts_lin.cpp # plan linear EQ: the engine pool of the linear-phase eq stages (design thread, mailbox)
     src/arr_host_stufe.cpp # plan 1.11 T4: the effect-host insert stage (send, return guard, delayed dry path)
     src/arr_host_measurement.cpp # plan 1.11 T5: the round-trip measurement of an effect host

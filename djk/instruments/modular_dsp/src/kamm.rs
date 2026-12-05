@@ -90,6 +90,11 @@ impl Kamm {
                k_glatt: 1.0 - (-1.0 / (GLATT_S * sr)).exp() }
     }
 
+    /// After a sleep: the tuning smoother starts at its target again
+    pub fn nach_schlaf(&mut self) {
+        self.erst = true;
+    }
+
     pub fn zuruecksetzen(&mut self) {
         self.l.zuruecksetzen();
         self.tp = 0.0;
@@ -173,4 +178,10 @@ mod tests {
         // integer delay: exact
         assert!(lagrange_fehler(7.0, 1.0).abs() < 1e-12);
     }
+}
+
+impl crate::spitze::Gedaechtnis for Kamm {
+    fn spitze_nehmen(&mut self) -> f32 { self.l.spitze_nehmen() }
+    fn spitze_zaehle(&mut self, ja: bool) { self.l.spitze_zaehle(ja) }
+    fn spitze_schalte(&mut self, an: bool) { self.l.spitze_schalte(an) }
 }

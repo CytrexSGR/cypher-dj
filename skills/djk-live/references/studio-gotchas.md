@@ -60,18 +60,18 @@ in the studio. When a call surprises you, write it into `own-notes.md` (an updat
   human had just called boring came back anchored 25 bars out: over a minute of the state the human was tired of before the
   first move fired. The reply carries `anker_takt`: compare it with `lage.uhr.naechster_takt` and re-anchor (`ab: "takt"`,
   or `anker_takt` for a fixed bar) when the gap is more than a bar or two. Reach for `ab: "phrase"` when you WANT the first
-  move on the phrase grid. For a `spur` or `bogen` call, a newer version also answers how many bars away the anchor is
-  (`takte_bis_anker`) and a hint when it is far; where the field is missing, do the comparison yourself.
+  move on the phrase grid. The answer of a `spur` or `bogen` call also says how many bars away the anchor is
+  (`takte_bis_anker`) and carries a hint when it is far.
   A bar number you read a few seconds ago is already stale: two `bogen` calls in one session came back `anker_vorbei`
   (the second time a slow write lay between the read and the call). What works: `probe: true` with an `anker_takt`, then read
   `lage.uhr.naechste_phrase_takt` fresh and pass that value in the real call, or take the phrase after it when time is short.
-  Where the version has the symbolic anchors `ab: "phrase"` and `ab: "phrase+1"`, the server resolves them when the call
+  The symbolic anchors `ab: "phrase"` and `ab: "phrase+1"` are resolved by the server when the call
   arrives, and the text of an `anker_vorbei` refusal names them.
 - **`abbrechen` and `spur_stopp` stop the moves, not the values.** A ride cut halfway leaves its path where it stood: an
   aborted `erz/1/filter` ride kept the drum channel's DJ filter at +0.9 and thinned the drums long after the arc was gone,
   and a break the arc had opened (drums and bass at -60) was never closed, because the moves that would have brought them
   back are dropped with the track. After aborting OR stopping, read `lage.regler` and set every path the arc was moving to
-  the value you want. A newer version lists the paths a stop left behind (`liegen_geblieben`, with their values).
+  the value you want. The answer of the stop lists the paths it left behind (`liegen_geblieben`, with their values).
 - **A `regler` ramp is a spur entry.** The reply carries `pfad: "spur/<n>/fader"` with `ab_beat` and `dauer_beats`, so a
   ramp of yours shows up in `spuren` like any arc, and `abbrechen` ends it like any arc: the value stays where the abort
   caught it (in one session an 8-bar fade to -60 read -52.9 dB when it was cut).
@@ -137,10 +137,8 @@ in the studio. When a call surprises you, write it into `own-notes.md` (an updat
 
 - `graphen` answers short by default (name, art, kategorie); `graphen {art: "instrument", text: "bass"}` narrows it,
   `graphen {name}` gives one graph with its knobs. A wrong name in `graph` is a refusal, not a sound.
-- The streams are 5, 6, 7, 9, 10 (4 and 8 are not used), so there are five free voices, not three. The `graph` tool text
-  accepts `erz/9` and `erz/10`, but its input enum lists only `erz/2`, `erz/3`, `erz/5`, `erz/6`, `erz/7` among the streams:
-  a client that checks the enum may refuse the two, one that does not check it got through (`graph {kanal: "erz/9", name:
-  "percussion-conga"}` was verified); the page server itself takes them. They need the extra generator (`kein_erzeuger`
+- The streams are 5, 6, 7, 9, 10 (4 and 8 are not used), so there are five free voices, not three. The `graph` tool takes
+  `erz/9` and `erz/10` like the others (`graph {kanal: "erz/9", name: "percussion-conga"}` was verified). They need the extra generator (`kein_erzeuger`
   otherwise). Read `studio` for an unused stream before you overwrite one that already carries a voice: moving a new part
   onto a busy stream because it is the one you were last editing reads to the human as "you ran out of channels".
 - **A stream carries what was loaded on it, and some channels hold an EFFECT graph.** `graph {kanal: "erz/10", name:
@@ -162,12 +160,12 @@ in the studio. When a call surprises you, write it into `own-notes.md` (an updat
   survive it, because the Surge BASS and MELODY instances are bound to those two streams; no other `erz` channel has a
   fallback. To change a voice, load the new graph over the old one (`graph {kanal, name: "bass-rolling"}`). In one session
   this cost a whole round of promised elements (counter voice, kick, bass run) that were never audible, and the human
-  noticed, not the agent. A newer version of the page server says so in the answer of the removal (`ohne_instrument`).
+  noticed, not the agent. The answer of the removal says so (`ohne_instrument`).
 - **A graph channel wants `note()`, not `s()`, and stays silent without complaining.** `s("hh*16")` on `erz/5` to `erz/10`
   triggers nothing: `strudel` answers `ok`, `oszilloskop` reads -200 dB, the strip is missing from `pegel`. `note("...")`
   plays it. Rule of thumb: drum samples go through `s()` on a drum stream, graphs through `note()`. When a freshly written
-  channel stays silent, that is the first suspect, before the fader and before the pattern. A newer version of the page
-  server adds a hint to `hinweise` in these cases; read the list, and do not take its absence for proof that it sounds.
+  channel stays silent, that is the first suspect, before the fader and before the pattern. The write adds a
+  hint to `hinweise` in these cases; read the list, and do not take its absence for proof that it sounds.
 - **While a graph sits on `erz/2` or `erz/3`, `klang lade` on that instance is inaudible.** The graph owns the channel and
   swallows the note events, while `klang` still answers `ok`, so the swap looks done and sounds unchanged. To put a
   different Surge instrument there, take the graph off first with `graph {kanal: "erz/2", name: ""}` (this one is safe
@@ -227,7 +225,7 @@ in the studio. When a call surprises you, write it into `own-notes.md` (an updat
 
 ## Writing patterns
 
-- **Check a pattern without writing it.** `strudel` with `pruefen: true` (wave 26) evaluates the pattern, answers the errors, the
+- **Check a pattern without writing it.** `strudel` with `pruefen: true` evaluates the pattern, answers the errors, the
   warnings and the hints, and shows the 16th-step map of the candidate against what plays; it writes nothing. Use it for a new
   low or dense part. The old trick, a free stream without a graph as a test bench, only checks the syntax: nothing sounds there,
   and a foreign pattern left sitting on the channel (write `silence` back) is the cost.

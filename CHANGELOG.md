@@ -3,6 +3,53 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-06, fifty-second update (1.0.0)
+
+Release 1.0.0, the first full release: the public beta ends here. The package is the state that ran as release candidate 2 the evening
+before, installed and started in a fresh machine of each of the two Ubuntu versions (21 of 21 checks on both). Effect stages that have
+nothing to do rest, which ends the crackling of a project with many heavy effects; the tracker view is part of 1.0; the documents and
+pictures were checked against the program.
+
+- **Effect stages that rest:** a Cypher Modular effect on a production track, group, return or the master is no longer computed while
+  silence goes in, silence comes out and nothing is left in its delay memories. It waits at least two seconds and at least as long as its
+  longest delay memory plus one second (Diatonic Eight 3.7 seconds, the longest hall 11.9 seconds), and wakes on the first sample that
+  arrives. While it rests its LFOs, envelopes and smoothers move on, so it sounds after the wake as if it had run. 59 of the 75 effect
+  devices can rest; a device with a convolution, a resonator, a free-running source of its own or a loop that sustains itself is computed
+  all the time, as before. Render, freeze, resample and export compute every block. `CYPHERDJ_INSERT_RUHE=0` in the environment of the
+  core turns the rest off.
+- **The fault it ends:** a project with ten heavy pitch devices as inserts crackled now and then, and worst while the transport stood
+  still. Every stage was computed all the time, and with the transport stopped the tracks are computed one after the other.
+- **TRACKER is part of 1.0:** the tracker view, its keyboard entry, sections and text view, the FX column and the instrument shelf lose
+  their LAB mark. The import of MOD files stays a lab (not every effect command is mapped). The tracker is covered by its tests; it is on
+  none of the six journeys and its sound was not yet judged by a listener.
+- **Documents checked against the code:** every public document was compared with the program claim by claim and corrected: README (with
+  a new order), INSTALL, the feature manual, the reference, the production manual, the six journeys, the six skills and the tool
+  reference. Counts are the ones the program has today (135 agent tools, 461 factory presets, 184 craft cards for 18 genres). Two
+  corrections matter for a playing agent: before a project is switched the agent calls `stille {alles: true}` (plain `stille` stops only
+  the pattern channels), and the tool `proj_bk` is described with its real channels and refusals.
+- **Pictures retaken:** the screenshots of the views were taken again on a test instance with demo content, with the header of today.
+- **Header:** the page says `djk 1.0`.
+- **Package tour:** the tour through the agent tools that runs in the fresh machine sends the agent key the routes require; in
+  candidate 1 every step of it was refused.
+- **The six tours run on 1.0:** the automated tours of the journeys were run against this state on 5 December 2026. Own sounds, DJ,
+  live set (a set of thirty minutes without a dropout or a silence), sound design and the agent's tour are green; the song tour passed
+  27 steps and skipped four that need a MIDI keyboard, an audio input, the Surge host or third-party plug-ins on the machine. No step
+  showed a fault of the program. Seven steps had been red because the tours had fallen behind it (a louder RB-338, the ramp rule for
+  container faders, 135 tools instead of 128) and were brought up to date.
+
+Measured on the production studio, silent, with the project of ten pitch inserts open: the core needed 7.5 to 8.4 ms per block of 5.3 ms
+before (transport stopped, more than 1400 dropouts in 20 seconds) and needs 0.6 to 1.2 ms now, stopped, and 1.5 to 2.8 ms while it
+plays, with no dropout in either case. Not judged by a listener: whether a wake is inaudible on every device.
+
+## 2026-12-05, fifty-first update (1.0.0~rc1)
+
+Release candidate 1 of 1.0.0 and the first package since 0.4.0~rc3. The program is the fiftieth update unchanged; the package carries
+everything from the twenty-second update on.
+
+- One package for Ubuntu 24.04 and 26.04, built from the public export. Before it is released it is installed and started in a fresh
+  machine of each of the two Ubuntu versions: install, start, demo, sound, the tour through the agent tools and stop.
+- New in the package since 0.4.0~rc3: the Link bridge `cypherdj-link` with its unit, next to everything the updates below describe.
+
 ## 2026-12-05, fiftieth update (source only, no new package)
 
 The ANALYZE window is in PRODUCTION too, a message of the page is visible in every view, and two echo devices no longer ring on for ever.

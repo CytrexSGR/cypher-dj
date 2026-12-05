@@ -5,6 +5,7 @@ import math
 import os
 import re
 import struct
+import subprocess
 import sys
 import threading
 import types
@@ -805,10 +806,20 @@ class TestJ3:
         assert s["j3.datei"]["werte"]["erwartetes_ende_s"] == 14.0 and rc == 1
 
     def test_the_delay_tail_after_the_clip_end_is_green_but_not_much_more(self, seite, tmp_path):
-        for ende, urteil in ((15.05, "OK"), (15.5, "FEHL")):            # the real run ends at 15.05 s (echo tail)
-            rc, s, _ = self.lauf(seite, tmp_path, self.wav_export(tmp_path, f"t{ende}.wav", ton_sek=ende), export_ohne=self.ohne(tmp_path),
+        for ende, urteil in ((15.05, "OK"), (15.5, "OK"), (20.0, "FEHL")):      # the real runs end at 15.05 s (11-24) and 15.5 s (12-05, louder preset)
+            rc, s, _ = self.lauf(seite, tmp_path, self.wav_export(tmp_path, f"t{ende}.wav", sek=24.0, ton_sek=ende), export_ohne=self.ohne(tmp_path),
                                  export_warp=self.wav_export(tmp_path, "warp.wav", ton_sek=14.0))
             assert s["j3.datei"]["urteil"] == urteil, ende
+
+    def test_the_tail_bound_follows_the_level_at_the_clip_end(self):
+        """A quiet end leaves a short tail, a loud one a longer tail: 6.9 dB per echo of 0.5 s down to the end criterion, plus one echo."""
+        import numpy as np
+        def antwort(pegel_db, spitze_db):
+            return {"huelle_db": [pegel_db] * 400, "spitze_db": spitze_db}
+        laut = J3MOD.ausklang_grenze_s(antwort(-12.0, -3.0), 14.0)      # criterion is 50 dB under the peak, -53: 41 dB over it, 6 echoes, 7 with the slack
+        leise = J3MOD.ausklang_grenze_s(antwort(-45.0, -3.0), 14.0)     # 8 dB over: 2 echoes, 3 with the slack
+        assert laut == pytest.approx(14.0 + 7 * 0.5) and leise == pytest.approx(14.0 + 3 * 0.5)
+        assert J3MOD.ausklang_grenze_s(antwort(-70.0, -3.0), 14.0) == pytest.approx(14.5)      # already silent: one echo of slack
 
     def test_a_warp_shift_that_is_too_big_is_red(self, seite, tmp_path):
         rc, s, _ = self.lauf(seite, tmp_path, self.gut(tmp_path), export_ohne=self.ohne(tmp_path),
@@ -1132,14 +1143,14 @@ def j5env(tmp_path, monkeypatch):
 class TestJ5:
     SCHRITTE = ["j5.registrieren", "j5.werkzeuge", "j5.acht_takte", "j5.spielt", "j5.uebernahme", "j5.stopp_cypher", "j5.spur"]
 
-    def test_code_count_is_the_count_of_the_tool_lines_in_hand_ts(self):
+    def test_code_count_is_the_count_of_the_test_rule(self):
+        """The tour counts the tools like the hand's own count test (`djk/hand/tests/support/werkzeugzahl.mjs`, which reads hand.ts, the modules split off
+        it and the modules that carry a `WERKZEUGE_` list), not by a rule of its own: the node rule is asked for its number."""
         from tour import j5
-        ordner = os.path.join(L.DJK, "hand")
-        zeilen = []
-        for n in sorted(os.listdir(ordner)):   # hand.ts and the modules split off it carry the tool entries
-            if n.endswith(".ts") and (n == "hand.ts" or "Moved unchanged out of hand.ts" in open(os.path.join(ordner, n), encoding="utf-8").read(600)):
-                zeilen += open(os.path.join(ordner, n), encoding="utf-8").read().split("\n")
-        assert j5.code_zahl() == len([z for z in zeilen if z.startswith("  { name: '")]) > 50
+        r = subprocess.run(["node", "-e", "import('./djk/hand/tests/support/werkzeugzahl.mjs').then(m => console.log(m.WERKZEUGE_IM_CODE))"],
+                           cwd=L.DJK + "/..", capture_output=True, text=True, timeout=60)
+        assert r.returncode == 0, r.stderr[-300:]
+        assert j5.code_zahl() == int(r.stdout.strip()) > 100
 
     def test_registration_line_is_in_the_manual(self):
         from tour import j5
@@ -1309,6 +1320,9 @@ class J2Seite:
                         db = master if db is None else db
                         kan[k] = {"n": 20, "max_db": db, "median_db": db}
                     return self._senden(200, {"sek": 1, "kanaele": kan})
+                if pfad == "/regler" and getattr(seite, "ramp_pflicht", False) and quelle != "andreas" and isinstance(koerper, dict) \
+                        and str(koerper.get("pfad", "")).startswith("deck/") and not koerper.get("takte"):
+                    return self._senden(409, {"fehler": "nur_rampe", "pfad": koerper["pfad"], "text": "A raise needs a ramp of at least one bar."})
                 if pfad == "/regler" and seite.hoerschein and quelle != "andreas" and isinstance(koerper, dict) \
                         and str(koerper.get("pfad", "")).startswith("deck/"):
                     return self._senden(409, {"ok": False, "grund": "kein_hoerschein", "text": "Only a human opens this channel."})
@@ -1514,6 +1528,23 @@ class TestJ2:
         gefunden = j2._stille_in_datei(luecke, 0.5)
         assert len(gefunden) == 1 and 1.3 < gefunden[0] < 1.7
 
+    def test_the_lead_in_the_tour_asked_for_is_left_out_but_nothing_else(self, tmp_path):
+        """2026-12-05: the file began with 2.9 s of silence (the tour opens the faders and starts the transport after the recorder, on the next bar)."""
+        from tour import j2
+        anfang, mitte = tmp_path / "anfang.wav", tmp_path / "mitte.wav"
+        luecke_wav(mitte, 1.0, 1.5)
+        a = 10 ** (-12 / 20)
+        ton = b"".join(struct.pack("<hh", *(int(a * 32767 * math.sin(2 * math.pi * 220 * i / 48000)),) * 2) for i in range(48000 * 2))
+        with wave.open(str(anfang), "wb") as w:
+            w.setnchannels(2)
+            w.setsampwidth(2)
+            w.setframerate(48000)
+            w.writeframes(b"\0\0\0\0" * int(48000 * 2.9) + ton)
+        assert len(j2._stille_in_datei(anfang, 0.5)) == 1                      # without a lead-in allowance it is found
+        assert j2._stille_in_datei(anfang, 0.5, anlauf_s=3.0) == []              # the tour's own lead-in is allowed
+        assert len(j2._stille_in_datei(anfang, 0.5, anlauf_s=2.0)) == 1           # a later first sound than the tour explains stays red
+        assert len(j2._stille_in_datei(mitte, 0.5, anlauf_s=5.0)) == 1            # a gap in the middle is never a lead-in
+
     def test_recording_with_a_silent_stretch_is_red(self, umgebung):
         j2, seite, tmp = umgebung
         luecke_wav(tmp / "set.wav", 1.0, 1.5)
@@ -1523,7 +1554,7 @@ class TestJ2:
 
     def test_recording_is_checked_for_silence_by_the_step_not_only_by_the_file_check(self, umgebung, monkeypatch):
         j2, seite, _ = umgebung
-        monkeypatch.setattr(j2, "_stille_in_datei", lambda pfad, min_s: [3.0])
+        monkeypatch.setattr(j2, "_stille_in_datei", lambda pfad, min_s, anlauf_s=0.0: [3.0])
         s, _ = self.lauf(umgebung, FalscheXrun(0))
         assert s["j2.datei"]["urteil"] == "FEHL" and "stille" in s["j2.datei"]["grund"]
 
@@ -1592,6 +1623,13 @@ class TestJ2:
         assert "aufrufe_als_andreas" in (Path(b.ausgabe) / "bericht.json").read_text()
         regler = [q for p, q in seite.quellen if p == "/regler"]
         assert regler.count("cypher") == 1 and regler.count("andreas") == len(regler) - 1
+
+    def test_a_refusal_for_the_ramp_rule_counts_as_refused(self, umgebung):
+        """Since 9fbb67a64 the jump that opens the channel is refused with nur_rampe before the listening certificate is asked."""
+        j2, seite, _ = umgebung
+        seite.ramp_pflicht = True
+        s, _ = self.lauf(umgebung, FalscheXrun(0))
+        assert s["j2.container"]["urteil"] == "OK" and s["j2.container"]["werte"]["fader_als_cypher"] == "409 nur_rampe"
 
     def test_the_same_fader_call_as_cypher_being_accepted_is_red(self, umgebung):
         j2, seite, _ = umgebung
@@ -1876,7 +1914,7 @@ def mix_signal(versatz_ms=0.0, halber_schlag=False, cent=0.0, bass_tausch=True, 
         if i0 < 0 or i0 + n > len(x):
             return
         tt = np.arange(n) / rate
-        x[i0:i0 + n] += amp * np.exp(-tt / 0.04) * np.sin(2 * np.pi * 60 * tt)
+        x[i0:i0 + n] += amp * np.exp(-tt / 0.04) * (np.sin(2 * np.pi * 60 * tt) + np.sin(2 * np.pi * 250 * tt))      # body and punch: the grid is read at 100 to 400 Hz
 
     for k in range(int(z.a_beat), int(z.stopp_beat)):
         zeit = anker + (k - z.a_beat) * P124
@@ -1978,6 +2016,19 @@ class TestJ1Messung:
         st = self._schritt(tmp_path, j1.schritt_eq, wackel=True, boden_db=-68.0)
         assert st["urteil"] == "OK", st
         assert st["werte"]["deck1_abfall_db"] > 12 + 1 and st["werte"]["deck2_anstieg_db"] > 12 + 2.5, st["werte"]
+
+    def test_basstausch_unter_hohem_boden_ist_ueber_die_prominenz_gruen(self, tmp_path):
+        """A program floor of -62 dB in the marker bins (the recording of 2026-12-05 read 11.9 and 11.4 dB beyond the fader against 12 required,
+        2026-11-24 read 20 to 24): the levels beyond the fader stay under 12 dB because the killed marker cannot be read below the floor, but
+        the markers went from standing 10 to 20 dB out of the program to standing in it, and the other way round."""
+        st = self._schritt(tmp_path, j1.schritt_eq, wackel=True, boden_db=-62.0)
+        assert st["urteil"] == "OK", st
+        assert st["werte"]["deck1_abfall_db"] < 12 and st["werte"]["deck2_anstieg_db"] < 12, st["werte"]
+        assert st["werte"]["deck1_prom_wechsel_db"] > 12 + 2 and st["werte"]["deck2_prom_wechsel_db"] > 12 + 2, st["werte"]
+
+    def test_ohne_basstausch_unter_hohem_boden_ist_rot(self, tmp_path):
+        st = self._schritt(tmp_path, j1.schritt_eq, bass_tausch=False, wackel=True, boden_db=-62.0)
+        assert st["urteil"] == "FEHL" and "does not show" in st["grund"], st
 
     def test_ohne_basstausch_mit_wackelnder_marke_und_boden_ist_rot(self, tmp_path):
         """The wider band must not make the step pass when the low kill is missing: deck 2's marker then stays at its faded level."""

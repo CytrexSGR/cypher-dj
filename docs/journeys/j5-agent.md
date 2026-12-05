@@ -1,4 +1,4 @@
-# Journey: let an agent play the studio
+# Journey 5: let an agent play the studio
 
 An AI agent can play Cypher DJ through the same controls you have: it loads and mixes tracks, builds arrangements, moves faders
 and filters, and changes the tempo. This page takes you from nothing to an agent that plays eight bars while you stay in
@@ -15,6 +15,9 @@ MCP over standard input and output. It needs Node.js and the studio running (the
 
 Replace `/path/to/cypher-dj` with your checkout. Restart the session; the tools appear as `djk-hand`.
 
+If you installed the studio with the `cypher-dj` launcher, `cypher-dj mcp` prints the entry (a JSON line) that you put into the MCP configuration of your agent, which then starts the same server itself, and
+[First steps](../first-steps.md) registers it under the name `cypher-dj`. The name is your choice; use one name per studio.
+
 **Any other MCP client**, the generic form:
 
 ```json
@@ -28,29 +31,32 @@ Replace `/path/to/cypher-dj` with your checkout. Restart the session; the tools 
 }
 ```
 
-**Hermes Agent**, one script: `bash hermes/install.sh` installs a profile named `music` that carries the MCP server, the three
-studio skills and a short operating manual for the model. Choose a model with `hermes -p music setup`, then
+**Hermes Agent**, one script: `bash hermes/install.sh` installs a profile named `music` that carries the MCP server, the six
+studio skills (`djk-live`, `djk-jam`, `djk-production`, `track-analysis`, `djk-craft`, `djk-measure`) and a short operating
+manual for the model. Choose a model with `hermes -p music setup`, then
 `hermes -p music chat`. Details in [`hermes/README.md`](../../hermes/README.md).
 
 `--seite` is the address of the studio page. A second studio instance on another port gets its own entry with its own
 `--seite`. If the studio is not running, every tool answers that the page cannot be reached: start the studio, not the agent.
 
-The server lists more than a hundred tools, and the tour below checks that it lists as many as the code has. The full list with
+The server lists 135 tools at this release (37 of them `proj_*`), and the tour below checks that it lists as many as the code has. The full list with
 every argument is `djk/hand/AUFRUF.md`.
 
 ## 2. What the agent can do
 
 Every call the agent makes carries the source `cypher`. Within that:
 
-- Read the state: `lage` (clock, tempo, decks, mixer values, Stop Cypher flag), `pegel` (levels), `studio`, `proj_lage`.
+- Read the state: at the start of a session `ueberblick` once (what there is to play with: the streams, the four places, the effects
+  and the stock of sounds), then `lage` again and again (clock, tempo, decks, mixer values, Stop Cypher flag), `pegel` (levels),
+  `studio`, `proj_lage`.
 - Play: load tracks into the decks, start and stop them, set loops and hot cues, move mixer controls, also as a ramp over
   bars (`regler`), set the tempo (`tempo`), use the effects and the Strudel streams.
 - Build: create a project (`proj_neu`), add tracks (`proj_aendern`), write a pattern into a clip (`proj_muster`), start the
   transport (`proj_transport`), freeze, bounce and export.
 
 A short example of eight bars: create a project, add a kit track, write `s("bd*4, ~ hh ~ hh")` as an eight bar clip on it
-and start the transport. The agent does this with five tool calls (`proj_neu`, `proj_aendern`, `proj_lage` to read the
-track id, `proj_muster`, `proj_transport`), and the master level rises at once.
+and start the transport. The agent does this with six tool calls (`proj_neu`, `proj_kits` to find the kit name, `proj_aendern`, `proj_lage` to read
+the track id, `proj_muster`, `proj_transport`), and the master level rises at once.
 
 ## 3. What the agent cannot do
 
@@ -100,8 +106,8 @@ A single control moves as a ramp over several bars with `regler` (see above). Fo
 at different bars, the agent starts an **automation track**: a list of moves laid on the bar grid.
 
 - `spur` starts a track. It has a name and a list of moves; each move has a target (`deck/2/filter`), the bar it starts at
-  (`ab_takt`, 1 is the start of the track), its length in bars (`takte`), the end value (`nach`) and the shape (`s`, the
-  default, or `linear`). The track is anchored on the next bar line, and the answer tells the beat it starts at and the beat
+  (`ab_takt`, 1 is the start of the track), its length in bars (`takte`), the end value (`nach`) and the shape (`form`: `s`, the
+  default, or `linear`). The moves go in the list `fahrten`. The track is anchored on the next bar line, and the answer tells the beat it starts at and the beat
   it ends at.
 - `spuren` lists the running tracks with their owner, targets and start and end beat.
 - `spur_stopp` stops a track by its name. The control stays at the value it had at that moment.
@@ -131,5 +137,5 @@ value stays put for the next bar, that the track is gone from `spuren` and that 
 7. an automation track: the agent starts a four bar ramp with `spur`, the value follows the bar grid, `spuren` lists the
    track and `spur_stopp` ends a second ramp half way.
 
-Run it with `python3 djk/tools/tour/j5.py --instanz b`; it starts the instance, writes `bericht.md` and `bericht.json` and
+Run it with `python3 djk/tools/tour_cli.py j5 --instanz b`; the runner starts the instance, writes `bericht.md` and `bericht.json` and
 stops the instance again. It skips the sound step when the live studio is playing music.

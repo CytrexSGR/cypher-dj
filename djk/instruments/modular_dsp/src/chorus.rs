@@ -27,6 +27,7 @@ pub struct Chorus {
     trocken: u32,
     /// samples taken by the dry shortcut so far (diagnostic for tests and cost reports)
     ausgelassen: u64,
+    spitze: crate::spitze::Spitze,
 }
 
 /// Samples the low-pass states are replayed over when the wet path starts again after a dry stretch. The 9 kHz low-pass has
@@ -70,6 +71,7 @@ impl Chorus {
             tp: [Stufe::default(); 2],
             trocken: 0,
             ausgelassen: 0,
+            spitze: Default::default(),
         }
     }
 
@@ -98,6 +100,7 @@ impl Chorus {
             return self.prozess_voll(x, mix);
         }
         self.pos = (self.pos + 1) & self.maske;
+        self.spitze.merke(x);
         self.buf[self.pos] = x;
         self.phase += self.rate;
         if self.phase >= 1.0 {
@@ -135,6 +138,7 @@ impl Chorus {
     #[inline]
     pub fn prozess_voll(&mut self, x: f32, mix: f32) -> (f32, f32) {
         self.pos = (self.pos + 1) & self.maske;
+        self.spitze.merke(x);
         self.buf[self.pos] = x;
         if !self.an {
             return (x, x);
@@ -153,6 +157,11 @@ impl Chorus {
         (x + mix * na, x + mix * nb)
     }
 
+    /// After a sleep of `n` samples: the triangle moved on by that much (O(1)), as it did in a twin that kept running
+    pub fn weiter(&mut self, n: u64) {
+        self.phase = (self.phase + n as f64 * self.rate).rem_euclid(1.0);
+    }
+
     pub fn zuruecksetzen(&mut self) {
         self.buf.iter_mut().for_each(|v| *v = 0.0);
         self.pos = 0;
@@ -160,6 +169,12 @@ impl Chorus {
         self.tp = [Stufe::default(); 2];
         self.trocken = 0;
     }
+}
+
+impl crate::spitze::Gedaechtnis for Chorus {
+    fn spitze_nehmen(&mut self) -> f32 { self.spitze.nehmen() }
+    fn spitze_zaehle(&mut self, ja: bool) { self.spitze.zaehle(ja) }
+    fn spitze_schalte(&mut self, an: bool) { self.spitze.schalte(an) }
 }
 
 #[cfg(test)]

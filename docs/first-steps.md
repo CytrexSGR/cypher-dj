@@ -174,9 +174,11 @@ Three first sentences to say:
 1. "What is the studio doing right now?" The agent reads the state: tempo, decks, mixer and whether you pressed Stop Cypher.
 2. "Make a new project with a kit track and write four kicks and hats on the second and fourth beat into a four bar clip." This is the same
    thing as section 4, done by the agent.
-3. "Stop everything." The agent tool `stille` silences the Strudel instances and the streams from the next bar. It does
-   not stop decks or the project transport: the agent uses `deck_stopp` for a deck and `proj_transport` with `stopp` for the
-   project, and `abbrechen` ends its own running ramps.
+3. "Stop everything." The agent calls `stille` with `alles` set: it silences the Strudel instances from the next bar and
+   also stops running decks, groove machines, loop decks and the arrangement transport. It reports what it could not stop
+   under `nicht_gestoppt`; a transport you started yourself is not stopped by the agent. Without `alles`, `stille`
+   silences only the Strudel streams: `deck_stopp` stops one deck, `proj_transport` with `stopp` stops the project, and
+   `abbrechen` ends the agent's own running ramps.
 
 You stay in charge. The button `Stop Cypher` in the top bar refuses the agent's writes until you press `Release`.
 The agent cannot press it, cannot open a closed deck fader, and cannot touch a control you are holding. All of this is in
@@ -205,4 +207,4 @@ The agent cannot press it, cannot open a closed deck fader, and cannot touch a c
 **Where to get help.** Run `cypher-dj doctor` and read its fix lines. If that does not solve it, run `cypher-dj report`
 and open a [test report issue](../../../issues/new?template=test-report.md) with the file attached (the [README](../README.md) says what helps most). The step-by-step
 install and every setting are in [INSTALL.md](../INSTALL.md), what the software does and what it does not yet do is in
-[features](features.md#known-limits-of-the-beta).
+[features](features.md#known-limits).

@@ -71,6 +71,7 @@ class Arrangement {
   void setze_dj_als_master() { dj_master_ = true; }
   // strand 13 slice 5: render and tests only. A linear-phase EQ stage whose rows changed is designed on the calling thread before the block goes on (bit-exact repeats), instead of by the design thread.
   void setze_lin_synchron() { ins_.setze_lin_synchron(true); }
+  void setze_bk_ruhe(bool ja) { ins_.setze_bk_ruhe(ja); }   // stage sleep of the Baukasten inserts (arr_inserts.h): the live core only (suspended during a freeze, tap or export run), off for the render and the tests
   void setze_senke_intern(ArrSenke* s) { senke_intern_ = s; spur_plan_gueltig_ = false; }
   void setze_senke_wirt(int slot, ArrSenke* s) {
     if (slot >= 1 && slot <= ARR_WIRT_SLOTS) senke_wirt_[slot - 1] = s;

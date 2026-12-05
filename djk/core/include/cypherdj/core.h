@@ -145,6 +145,7 @@ class Kern {
   void setze_arr_senke_intern(ArrSenke* s) { arr_->setze_senke_intern(s); }
   void setze_arr_nur_schluessel(int streifen, bool ziel_aus, bool sends_aus) { arr_->setze_nur_schluessel(streifen, ziel_aus, sends_aus); }   // 1.10 T9: render only
   void setze_arr_trocken_aus() { arr_->setze_trocken_aus(); } void setze_arr_lin_synchron() { arr_->setze_lin_synchron(); }   // 1.10 T10 and strand 13 slice 5: render only (the linear-phase EQ designs on the render thread, deterministic)
+  void setze_arr_insert_ruhe(bool ja) { arr_->setze_bk_ruhe(ja); }   // stage sleep of the Baukasten inserts: main.cpp turns it on for the live core (CYPHERDJ_INSERT_RUHE)
   void setze_arr_dj_als_master() { arr_->setze_dj_als_master(); }   // DJ view places (decision 8): render only, a DJ-channel output sums into the master offline
   // 1.10 slice 3 (P8 a): the Halls of the return strips take the base values of their controls now. Main thread, before the first cycle (the render
   // calls it after setting the project controls), so export and playback start with the same Hall settings.

@@ -13,7 +13,8 @@ as an automated tour (`j4`, see the end of the chapter).
 3. Draw a short clip with a few notes (four bars are enough for a first listen).
 
 A Cypher Modular patch is a graph of building blocks, not a file of knob positions. The knobs on the panel are the
-graph's `regler` nodes (see [Cypher Modular](../cypher-modular.md)).
+graph's `regler` nodes (see [Cypher Modular](../cypher-modular.md)). A device starts with the values its panel shows, so what
+you hear after loading is the start sound of the panel.
 
 ## 2. Change it
 
@@ -34,13 +35,15 @@ by at least 1.5 dB. A track that exports silent is a failure of its own.
 ## 4. Save it as a preset
 
 1. In the PRESETS list, press SAVE AS PRESET. The form unfolds.
-2. Set the Device selector at the top of PRESETS to "Cypher Modular". Until a device is picked, the name field
+2. Set the Device selector at the top of PRESETS to the Cypher Modular entry (the list shows the type after the name, here
+   "Cypher Modular · Instrument"). Until a device is picked, the name field
    reads "Pick a device to save its current settings" and SAVE CURRENT stays disabled.
 3. If the project has several instrument tracks of that device, the "Save from" selector next to the name picks
    the track whose current settings are saved (for example "Track 1 bass-banddrive").
 4. Type a name and fill in the description, which is required: Kind, Sub-kind, character (1 to 6 words), use
    (1 to 5 words), Energy and one sentence of text. Character and use take words from a fixed list (for example
-   "dark", "deep" and "drop"); a word outside the list is refused with the allowed words in the message.
+   "dark", "deep" and "drop"); a word outside the list is refused with the allowed words in the message. Two more fields
+   are optional: tags (comma separated) and genre (up to 6 words, may be empty).
 5. Press SAVE CURRENT. The message line says "Saved" followed by the name.
 
 Set the Origin selector to "Mine": the preset is listed there, next to the factory ones. A preset belongs to its

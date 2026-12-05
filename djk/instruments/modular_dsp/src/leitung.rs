@@ -39,6 +39,11 @@ impl Gleit {
     pub fn zuruecksetzen(&mut self) {
         *self = Gleit::default();
     }
+
+    /// After a sleep: the next sample takes its target as it is (the stage followed the knob while it slept)
+    pub fn springen(&mut self) {
+        self.belegt = false;
+    }
 }
 
 pub struct Leitung {
@@ -46,19 +51,21 @@ pub struct Leitung {
     maske: usize,
     pos: usize,
     max: f64,
+    spitze: crate::spitze::Spitze,
 }
 
 impl Leitung {
     /// `max` größte Verzögerung in Samples
     pub fn neu(max: usize) -> Self {
         let laenge = (max + 4).next_power_of_two();
-        Leitung { buf: vec![0.0; laenge], maske: laenge - 1, pos: 0, max: max as f64 }
+        Leitung { buf: vec![0.0; laenge], maske: laenge - 1, pos: 0, max: max as f64, spitze: Default::default() }
     }
 
     /// Schreibt `x` und liest den Wert von vor `verz` Samples (0 = `x` selbst); `verz` wird auf 0..max geklemmt,
     /// nicht Endliches gilt als `max`
     #[inline]
     pub fn prozess(&mut self, x: f32, verz: f64) -> f32 {
+        self.spitze.merke(x);
         let x = if x.is_finite() { x.clamp(-GRENZE, GRENZE) } else { 0.0 };
         let x = if x.abs() < NULL { 0.0 } else { x };
         self.pos = (self.pos + 1) & self.maske;
@@ -77,4 +84,10 @@ impl Leitung {
         self.buf.iter_mut().for_each(|v| *v = 0.0);
         self.pos = 0;
     }
+}
+
+impl crate::spitze::Gedaechtnis for Leitung {
+    fn spitze_nehmen(&mut self) -> f32 { self.spitze.nehmen() }
+    fn spitze_zaehle(&mut self, ja: bool) { self.spitze.zaehle(ja) }
+    fn spitze_schalte(&mut self, an: bool) { self.spitze.schalte(an) }
 }

@@ -294,21 +294,44 @@ def test_schreibe_quelle_wav_datei(tmp_path):
         assert (w.getnchannels(), w.getframerate(), w.getnframes()) == (2, 48000, 4 * 24000)
 
 
-def test_pad_quelle_laedt_und_startet():
-    class H:
-        def __init__(self):
-            self.k = []
+class _PadHand:
+    """A hand whose /lage reports deck 3 after `meldet_nach` reads (None: never); every call is logged."""
+    def __init__(self, meldet_nach=0):
+        self.k, self.gelesen, self.meldet_nach = [], 0, meldet_nach
 
-        def rufe(self, n, a=None, **kw):
-            self.k.append((n, a))
-            return {}
-    h = H()
+    def rufe(self, n, a=None, **kw):
+        self.k.append((n, a, kw.get("erwartet")))
+        if n == "lage":
+            self.gelesen += 1
+            gemeldet = self.meldet_nach is not None and self.gelesen > self.meldet_nach
+            return {"decks": [{"deck": 3, "status": 1, "material_id": self.material} if gemeldet else {"deck": 3, "status": 0, "offen": False}]}
+        if n == "laden":
+            self.material = a["material_id"]
+        return {}
+
+
+def test_pad_quelle_laedt_wartet_auf_den_kernstand_und_startet(monkeypatch):
+    monkeypatch.setattr(TAKE, "SCHLAF", lambda s: None)
+    h = _PadHand(meldet_nach=2)
     q = TAKE.PadQuelle(h, {TAKE.KICK: "mk", TAKE.HAT: "mh"})
     q.spiele(TAKE.HAT)
     assert q.eingang == {"art": "intern", "name": "pad/1"}
-    assert h.k[-2:] == [("laden", {"deck": 3, "material_id": "mh"}), ("deck_start", {"deck": 3, "ab": "takt"})]
+    namen = [k[0] for k in h.k]
+    assert namen.count("lage") == 3 and namen[-1] == "deck_start" and h.k[-1][1] == {"deck": 3, "ab": "takt"}
+    assert namen.index("laden") < namen.index("lage"), "the report is waited for after laden"
+    assert ("laden", {"deck": 3, "material_id": "mh"}, None) in h.k
     q.still()
-    assert h.k[-1][0] == "deck_stopp"
+    assert h.k[-1][0] == "deck_stopp" and "kein_kernstand" in h.k[-1][2]      # an empty deck answers kein_kernstand, not deck_leer
+
+
+def test_pad_quelle_ohne_meldung_von_deck_3_nennt_den_stand(monkeypatch):
+    monkeypatch.setattr(TAKE, "SCHLAF", lambda s: None)
+    h = _PadHand(meldet_nach=None)
+    q = TAKE.PadQuelle(h, {TAKE.KICK: "mk", TAKE.HAT: "mh"})
+    q.ZUSTAND_FRIST_S = 0.0
+    with pytest.raises(TAKE.QuelleFehler, match="did not report.*'status': 0"):
+        q.spiele(TAKE.HAT)
+    assert "deck_start" not in [k[0] for k in h.k]
 
 
 class _Antwort:

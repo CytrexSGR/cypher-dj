@@ -59,6 +59,7 @@ pub struct RueckBlock {
     kopf: [Kopf; 2],
     /// reversed output of the last sample, fed back
     nass: [f32; 2],
+    spitze: crate::spitze::Spitze,
 }
 
 fn sauber(v: f32, lo: f32, hi: f32, vor: f32) -> f32 {
@@ -79,6 +80,7 @@ impl RueckBlock {
             pos: 0,
             kopf: [Kopf { l: 0, t: 0 }; 2],
             nass: [0.0; 2],
+            spitze: Default::default(),
         };
         b.zuruecksetzen();
         b
@@ -125,6 +127,7 @@ impl RueckBlock {
         let mut nass = [0.0f32; 2];
         for (s, (&ein, buf)) in [l, r].iter().zip(self.buf.iter_mut()).enumerate() {
             let w = ein + fb * self.nass[s];
+            self.spitze.merke(w);
             let w = if w.is_finite() { w.clamp(-GRENZE, GRENZE) } else { 0.0 };
             buf[pos] = if w.abs() < NULL { 0.0 } else { w };
             for (k, kopf) in self.kopf.iter().enumerate() {
@@ -144,8 +147,24 @@ impl RueckBlock {
         }
     }
 
+    /// The device slept `n` samples (V3): each head moves on by `n` samples inside its segment (the heads stay half a segment apart); the
+    /// buffers hold silence (the stage fed zeros for longer than the ring), so only the position matters.
+    pub fn nach_schlaf(&mut self, n: u64) {
+        for k in self.kopf.iter_mut() {
+            if k.l > 0 {
+                k.t = ((k.t.min(k.l) as u64 + n) % k.l as u64) as usize;
+            }
+        }
+    }
+
     fn segment_neu(&self, zeit_ms: f32) -> usize {
         let ms_max = self.max as f32 * 1000.0 / self.sr;
         Self::segment(self.sr, zeit_ms, ms_max).min(self.max)
     }
+}
+
+impl crate::spitze::Gedaechtnis for RueckBlock {
+    fn spitze_nehmen(&mut self) -> f32 { self.spitze.nehmen() }
+    fn spitze_zaehle(&mut self, ja: bool) { self.spitze.zaehle(ja) }
+    fn spitze_schalte(&mut self, an: bool) { self.spitze.schalte(an) }
 }

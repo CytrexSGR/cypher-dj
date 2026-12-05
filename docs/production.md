@@ -21,7 +21,7 @@ their source (the PRE and POST switch on the return).
 
 An audio clip with warp on follows the project tempo, also through tempo changes. An unwarped clip keeps its speed and may not
 cross a tempo change, with one exception: audio that was frozen, resampled, bounced, merged or recorded under the tempo map
-carries a stamp of the map over its range and stays valid while the map under it stays (see the changelog of 2026-12-05).
+carries a stamp of the map over its range and stays valid while the map under it stays (see the section Tempo map).
 
 - **Where the markers come from**: in this order, the workshop's analysis of the track (beat grid snapped to the kick),
   a Traktor grid, the bar count of a loop, the library BPM. A long track without an analysis is warped from the best
@@ -30,6 +30,9 @@ carries a stamp of the map over its range and stays valid while the map under it
   Double click adds or deletes a marker, dragging moves it (with Shift its beat). Further: double or halve the tempo,
   Set 1.1.1 Here (bar one at this spot), Warp From Here (straight from here, or start here), Set Project Tempo from the
   clip.
+- **Tempo buttons in the warp controls of the clip inspector**: `×2` doubles the tempo of the whole warp (the same piece
+  of the track takes twice as many beats, so the clip gets twice as long), `:2` halves it (the clip gets half as long),
+  and `SET PROJECT TEMPO` sets the project tempo to the tempo of this clip, so the clip plays at its own speed.
 - **Modes**:
   - RE-PITCH: varispeed, pitch follows the tempo
   - COMPLEX: time-stretched with Bungee (grain 512), pitch kept
@@ -42,7 +45,37 @@ carries a stamp of the map over its range and stays valid while the map under it
   a few milliseconds behind the attack) or On the hit (every marker snaps to the attack next to it, so the hit lands on
   the grid). The stored markers stay untouched; the export renders the same way.
 
+## Tempo map
+
+A production project can change its tempo over the arrangement. The tempo lane sits above the ruler and is labelled
+Tempo map. An entry is a step or a ramp at a chosen beat: 60 to 200 BPM, at most 31 entries per project. A ramp shows as
+`→ 100 / 32` (to 100 BPM over 32 beats). Undo and redo cover every change.
+
+- **Add**: double click the empty lane.
+- **Edit**: double click an entry; the editor has two fields, the tempo in BPM and the ramp length in beats (empty means
+  a step). Enter confirms, Escape closes.
+- **Move**: drag an entry. **Delete**: select it and press Delete or Backspace.
+- **The hand wins**: when you take the tempo control by hand, the map is overridden and the lane says so (`Map off (the hand took the
+  tempo)`). The button Map on again in the lane switches it back on.
+- **Playback and export** follow the map, and so do MIDI export (the tempo entries inside the exported range are written; a ramp becomes one event per beat, and an entry equal to the previous tempo is skipped) and MIDI import (the
+  tempo events of a file become entries; events less than a beat apart are folded, tempi outside 60 to 200 bpm are clamped
+  and at most 31 entries are kept; a ramp of the export is read back as one ramp where its values allow it).
+- **In a loop** the entries apply on every pass at the same project beats. A loop that ends at another tempo than it
+  starts begins every pass after the first with a one-beat ramp back to the tempo of the loop start, unless a tempo change reaches into the first beat of the loop or over its end; then no ramp is added at the wrap.
+- **Unwarped audio** cannot cross a tempo change: warp the clip first. A project without a tempo map plays and saves as
+  before.
+- **Freeze, resample, bounce, merge, the offline export and recording** run under the map. The audio they make across a
+  tempo change carries a stamp of the map over its range. It stays valid while the map under it stays; editing the map
+  inside it, or moving it to a stretch with another map, is refused with a text that says what to do (warp the clip, or
+  render it again). While the map is overridden or switched off, freeze, resample and recording refuse
+  (`tempo_karte_nicht_aktiv`) instead of making audio that does not fit.
+- **Loop recording** needs the same tempo at both loop ends and says so otherwise.
+- **Agent**: `proj_aendern` with `tempo_karte_setzen`, `tempo_punkt` and `tempo_punkt_weg`; `proj_transport` with
+  `tempo_karte_an` and `tempo_karte_aus`. A live ramp of an agent is refused while a map plays.
+
 ## Stems
+
+Stem separation is labs: it is not part of the 1.0 promise, it needs an NVIDIA GPU and it can change. See [features](features.md), "Labs".
 
 Right click an audio clip, Separate Stems. BS-RoFormer (the BS-RoFormer-SW model) splits the clip's source range on the
 GPU into drums, bass, other, vocals, guitar and piano. Drums, bass, other and vocals are always placed. Guitar and piano
@@ -70,11 +103,16 @@ Limits:
 ## Inserts, sidechain, macros
 
 Each track, group, return and the production master has an insert chain of up to five stages. A stage is one of our own
-devices from a pool that the whole project shares: 160 compressors and 160 EQs (one of each for every track, group, return and the master), 32 saturators, 8 limiters, 8 utilities (stereo width and bass mono), 16 noise gates and 8 multiband compressors (three bands: Low, Mid, High), plus a Cypher Modular effect graph as a stage. The chain of a
+devices from a pool that the whole project shares: 160 compressors and 160 EQs (one of each for every track, group, return and the master), 32 saturators, 32 transient shapers, 16 imagers (three bands), 8 limiters, 8 utilities (stereo width and bass mono), 16 noise gates and 8 multiband compressors (three bands: Low, Mid, High), plus up to 16 Cypher Modular effect stages. The EQ has a `LINEAR` switch: the eight bands as a linear-phase filter in the render (export, bounce, stems), at most 16 such stages per project, with a fixed latency of 2048 samples (42.7 ms at 48 kHz) that the render absorbs. While the project plays, a `LINEAR` stage is the normal EQ with no extra latency; its dynamic bands and key are off. The chain of a
 return sits after its Hall, the chain of the master before the master fader (so the export carries it). A bypass is a
 10 ms blend; every stage shows its gain reduction. Stages that add latency (EQ 69 samples, saturator 80, limiter 86
 samples at 48 kHz) are compensated across tracks and groups, up to 1024 samples per place. The limiter looks ahead 1.5 ms
 and detects true peaks between the samples (4x oversampled); a test tone at +6 dBFS stays under a ceiling of -1 dBFS. Because the master chain runs before the master fader, the ceiling holds with the fader at 0 dB or below.
+
+A Cypher Modular effect stage that has nothing to do rests: with silence going in, silence coming out and nothing left in its
+delay memories it is not computed while the project plays, and it wakes on the first sample that arrives. A project with many heavy
+effect stages on tracks that are silent for a while costs only what sounds. Which devices can rest and how long they wait is in
+[cypher-modular.md](cypher-modular.md).
 
 A compressor can be keyed by another track (the Key selector on the stage). Through the agent's tools and in the project
 file it can also be keyed by a group, a return, a DJ deck (1 to 4) or the drum channel; a key that would depend on the
@@ -199,6 +237,8 @@ range on a take lane to comp it into the track; the edges get seam fades. A take
 only. Instrument tracks have take lanes too: a MIDI recording in replace mode keeps every loop pass as its own take lane
 (a note held across the loop end is cut there), the track gets the last complete pass, and comping and auditioning work as on
 audio tracks, without seam fades. Stream tracks have no take lanes.
+
+Takes and comping are labs: they are not part of the 1.0 promise and can change. Bounce, merge and resample are part of 1.0. See [features](features.md), "Labs".
 
 Merge Tracks renders two or more tracks into one new audio track. Bounce Track in Place replaces a track's clips with its
 rendered audio and keeps the old ones in a lane named Before bounce; Bounce to New Track puts the render on a new track;
@@ -342,8 +382,8 @@ Limits:
 
 ## Tracker
 
-The TRACKER view, the fifth one in the header, shows the open production project as tracker rows: one column per
-instrument track, one cell per note, the song list as the arrangement. It is not a separate document. What you write
+The TRACKER view, the fourth one in the header, shows the open production project as tracker rows: one column per
+instrument track, one cell per note, the song list as the arrangement. The tracker view is part of 1.0. It is built and covered by its tests, but it is on none of the six journeys and a person has not yet judged its sound by ear; only IMPORT MOD is a lab (see [features](features.md), "Labs"). It is not a separate document. What you write
 there is in PRODUCTION at once, and the other way round.
 
 - **Keyboard entry.** Click the grid, switch EDIT on (click EDIT or press Escape) and type notes on the two key rows
@@ -356,7 +396,7 @@ there is in PRODUCTION at once, and the other way round.
   VSL volume slide, LVL set level, RTG retrigger, PAN pan, OFS sample offset and REV reverse. They are stored as
   commands and unrolled for playback, offline render and MIDI export.
 - **Text form.** The agent can read and write a pattern as text through its tools.
-- **IMPORT MOD.** Reads a ProTracker module into a new tracker module, samples and patterns included, as one undo step.
+- **IMPORT MOD (lab).** Reads a ProTracker module into a new tracker module, samples and patterns included, as one undo step.
   What has no target (later tempo changes, position jumps, pattern loops) is counted in the report, not guessed.
 - **TO DJ.** Hands the current section (up to 64 beats) to a SEQ deck, one pattern per instrument track. From there it
   is a SEQ deck like any other and runs in time with the master.

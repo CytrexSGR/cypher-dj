@@ -1,5 +1,5 @@
 //! Accessors and host-facing setters of `Programm` (moved out of programm.rs, pure move; a second impl block).
-use super::{Fehlerprobe, Programm, REGLER, hz};
+use super::{Fehlerprobe, Programm, Quelle, REGLER, hz};
 use super::schritt::Schritt;
 
 impl<const N: usize> Programm<N> {
@@ -51,6 +51,9 @@ impl<const N: usize> Programm<N> {
             nullen_uebersprungen: 0,
             uebersprungen: 0,
             fehlerprobe: Fehlerprobe::Keine,
+            wache: Vec::new(),
+            messen: true,
+            innen: 0.0,
         };
         p.schreibe_alle_gefaltet();
         p
@@ -69,6 +72,66 @@ impl<const N: usize> Programm<N> {
     pub fn setze_mod(&mut self, wert: f32) {
         if !wert.is_nan() {
             self.modrad = wert.clamp(0.0, 1.0);
+        }
+    }
+
+    /// Nur für `uebersetzen`: the output slots whose values count into the inner peak
+    pub(crate) fn setze_wache(&mut self, wache: Vec<u32>) { self.wache = wache; }
+
+    /// Inner peak of the device (insert stage sleep, V1): the largest |value| since the last call of (a) every sample a block wrote into its
+    /// audio memory (delay lines, loops, pitch windows, reverb lines, look-ahead) and (b) every output of a node that carries host audio.
+    /// A non-finite value comes back as NaN or infinity. Starts over; allocates nothing. Call it after each effect call.
+    pub fn innere_spitze(&mut self) -> f32 {
+        let mut m = std::mem::take(&mut self.innen);
+        for s in self.schritte.iter_mut() {
+            m = crate::spitze::groesser(m, s.spitze_nehmen());
+        }
+        m
+    }
+
+    /// Test and report hook: the write peak of every block with audio memory, by kind, and the watched-slot peak as `"knoten"`; it takes the
+    /// peaks like `innere_spitze`, so call one or the other per block.
+    #[doc(hidden)]
+    pub fn innere_spitzen_je_art(&mut self) -> Vec<(&'static str, f32)> {
+        let mut v = vec![("knoten", std::mem::take(&mut self.innen))];
+        for s in self.schritte.iter_mut() {
+            if let Some(a) = s.speicher_art() { v.push((a, s.spitze_nehmen())); }
+        }
+        v
+    }
+
+    /// The device slept `n` samples (V3): call it before the block that wakes it. O(1) per step: free-running phases move on, smoothers
+    /// take their targets, a sleeping delay time does not glide. Allocates nothing.
+    pub fn schlaf_vorbei(&mut self, n: u64) {
+        let (sr, falten) = (self.sr, self.falten);
+        for s in self.schritte.iter_mut() {
+            // a free-running LFO moves on at the rate its knob has NOW when that value is at hand (a fixed value, or the slot of a folded
+            // `regler`, which `setze_regler` keeps current); a rate from anywhere else is not known without running the graph, so the
+            // phase keeps the last increment (`Schritt::nach_schlaf`)
+            if let Schritt::Lfo { rate, takt, l, .. } = s {
+                if *takt <= 0.0 {
+                    let quelle = *rate;
+                    for (v, lv) in l.iter_mut().enumerate() {
+                        let r = match quelle {
+                            Quelle::Fest(x) => Some(x),
+                            Quelle::Slot(i) if falten && Self::ist_gefaltet(&self.gefaltet, i) => Some(self.slots[i][v]),
+                            _ => None,
+                        };
+                        lv.weiter_mit(n, r, sr);
+                    }
+                    continue;
+                }
+            }
+            s.nach_schlaf(n);
+        }
+    }
+
+    /// Switches the inner peak off (false) or on (true, the default): for tests and the cost measurement; the sleep needs it on.
+    pub fn setze_messen(&mut self, an: bool) {
+        self.messen = an;
+        self.innen = 0.0;
+        for s in self.schritte.iter_mut() {
+            s.spitze_schalte(an);
         }
     }
 

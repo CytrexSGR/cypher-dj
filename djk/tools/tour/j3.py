@@ -46,13 +46,18 @@ MAX_UNTER_LIVE_DB = 6.0        # the export peak may be at most 6 dB below the l
 # The expected ends are known: the unwarped clip is as long as the range, the warped one ends at length * ZIEL_BPM / project tempo.
 # Measured on instance e (lauf3 in the evidence folder): both reference exports (before the mix) end at 16.0 s and 14.0 s, the
 # difference is exactly 2.00 s, so the warp shift may be off by one release and a few 50 ms windows: WARP_TOLERANZ_S.
-# The final export (after the mix) ends later than the clip: the delay return (send -6 dB, feedback 45 %, echoes every 0.5 s,
-# each 6.9 dB lower) rings on. With the send off the same export ends at exactly 14.0 s, with it at 15.05 s, where the echo
-# drops below the -60 dBFS floor of the sound test. So the end may lie 0.3 s before and AUSKLANG_S after the clip end; a render cut
-# short is off by seconds, not by this.
+# The final export (after the mix) ends later than the clip, by design: the delay return (send -6 dB, feedback 45 %, echoes every 0.5 s,
+# each 6.9 dB lower) rings on until an echo falls under the end criterion of `analysiere` (the larger of -60 dBFS and 50 dB under the peak).
+# How long that takes depends on how loud the sound is at the clip end, so the bound is computed from the file itself: the level of the last
+# 0.25 s of the clip, minus 6.9 dB per echo, until under the criterion, plus one echo of slack (`ausklang_grenze_s`).
+# The tail grew from 1.05 s (15.05 s, 2026-11-24) to 1.5 s (15.5 s, 2026-12-05) with commit 958d9246d (the acid preset's `lautstaerke` 0.2512
+# to 0.9772 and the RB-338 default from -12 to -2.3 dB, plus 11.8 dB by design, the Instrument loudness plan of 2026-12-04): two echoes more
+# above the same floor. A fixed bound of 1.2 s would have to follow every loudness decision; this one follows the level itself.
+# A render cut short is off by seconds, not by this; so is one that runs on past the echoes.
+ECHO_ABSTAND_S = 0.5
+ECHO_ABFALL_DB = 6.9
 WARP_TOLERANZ_S = 0.25
 ENDE_VOR_S = 0.3
-AUSKLANG_S = 1.2
 
 # ---- extension: expectations (measured on test instance d, see docs/veroeffentlichung/public/docs/journeys/j3-production.md)
 MIDI_NOTEN = [(36, 7), (40, 7), (43, 7), (48, 8)]   # (note, length in beats) of the tour's MIDI file, one note every two bars
@@ -144,6 +149,17 @@ def _export_rufen(t, hand, arg):
     if n[0] > 1:
         t.werte(export_versuche=n[0], export_wartete_s=round(time.monotonic() - t0, 1))
     return antwort["r"]
+
+
+def ausklang_grenze_s(a, erwartet_s):
+    """Latest end of the sound the delay tail allows: the clip end plus one echo spacing for every ECHO_ABFALL_DB the level at the clip end lies
+    over the end criterion of `analysiere`, plus one echo of slack. `a` is the answer of `analysiere`."""
+    huelle = a.get("huelle_db") or []
+    i0, i1 = max(0, int((erwartet_s - 0.25) / FENSTER_S)), min(len(huelle), int(erwartet_s / FENSTER_S) + 1)
+    pegel = max(huelle[i0:i1]) if i1 > i0 else a["spitze_db"]
+    schwelle = max(STILLE_DB, a["spitze_db"] - TON_UNTER_SPITZE_DB)
+    echos = max(0, math.ceil((pegel - schwelle) / ECHO_ABFALL_DB))
+    return erwartet_s + (echos + 1) * ECHO_ABSTAND_S
 
 
 def analysiere(pfad):
@@ -385,8 +401,9 @@ def _datei(t, hand, z):
             gruende.append("ton_endet_frueh")
         erw = z.get("erwartetes_ende_s")
         if erw is not None:
-            t.werte(erwartetes_ende_s=round(erw, 2))
-            if not erw - ENDE_VOR_S <= a["ende_s"] <= erw + AUSKLANG_S:
+            grenze = ausklang_grenze_s(a, erw)
+            t.werte(erwartetes_ende_s=round(erw, 2), spaetestes_ende_s=round(grenze, 2))
+            if not erw - ENDE_VOR_S <= a["ende_s"] <= grenze:
                 gruende.append("ende_falsch")           # the render stops early (or runs on): the sound must end where the song ends
         if live is None or live <= STILLE_DB:
             gruende.append("kein_livepegel")        # nothing to judge the export against: j3.mix did not measure a live level

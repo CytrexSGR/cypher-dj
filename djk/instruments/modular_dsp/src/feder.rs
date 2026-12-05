@@ -81,6 +81,22 @@ pub struct FederTank {
     erst: bool,
 }
 
+impl crate::spitze::Gedaechtnis for FederTank {
+    fn spitze_nehmen(&mut self) -> f32 {
+        let mut m = 0.0f32;
+        for f in self.federn.iter_mut().flatten() {
+            m = crate::spitze::groesser(m, f.leitung.spitze_nehmen());
+        }
+        m
+    }
+    fn spitze_zaehle(&mut self, ja: bool) {
+        self.federn.iter_mut().flatten().for_each(|f| f.leitung.spitze_zaehle(ja));
+    }
+    fn spitze_schalte(&mut self, an: bool) {
+        self.federn.iter_mut().flatten().for_each(|f| f.leitung.spitze_schalte(an));
+    }
+}
+
 impl FederTank {
     /// `tief` (Hz, 20..1000) is the high-pass corner and `chirp` (0.3..0.8) the dispersion coefficient; both are fixed here
     pub fn neu(sr: f32, tief: f32, chirp: f32) -> Self {
@@ -207,6 +223,9 @@ impl FederTank {
         let m = mix * self.nass;
         (ein[0] + m * wet[0], ein[1] + m * wet[1])
     }
+
+    /// The device slept (V3): levels and transit times take their targets at the next sample (as after a load); the lines are kept
+    pub fn nach_schlaf(&mut self) { self.erst = true; }
 
     pub fn zuruecksetzen(&mut self) {
         for f in self.federn.iter_mut().flatten() {

@@ -112,9 +112,13 @@ void ArrInserts::setze_dsp(int s, int m) {
     g.release_ms = e[INS_P_GATE_RELEASE];
     gate_[s - INS_G_GATE0]->setze(g);
   } else if (s >= INS_G_BK0) {   // arr-bk slice 3: the knobs k1..k64 (rows 1..64) go to the instance; the first application (also after a take-over) jumps, later changes are smoothed over 20 ms by the instance
-    if (CypherBk* h = bk_[s - INS_G_BK0].h)
+    const BkSlot& b = bk_[s - INS_G_BK0];
+    // a sleeping stage runs no device call, and the glide of a knob runs inside that call: while it sleeps a changed knob jumps (the device then holds the value a never-slept twin has long reached), so the waking block
+    // starts on the latest values (D3). A knob change does not wake the stage.
+    const bool schlaeft = bk_ruhe_ && b.schlaf;
+    if (CypherBk* h = b.h)
       for (int k = 1; k <= BK_KNOEPFE; ++k) {
-        if (neu) cypher_bk_regler_sofort(h, static_cast<uint32_t>(k), e[k]);
+        if (neu || (schlaeft && e[k] != angewandt_[s][k])) cypher_bk_regler_sofort(h, static_cast<uint32_t>(k), e[k]);
         else if (e[k] != angewandt_[s][k]) cypher_bk_regler(h, static_cast<uint32_t>(k), e[k]);
       }
   } else if (s >= INS_G_UTIL0) {

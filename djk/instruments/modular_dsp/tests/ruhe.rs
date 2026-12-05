@@ -1,0 +1,1136 @@
+//! Insert stage sleep (D2, round 2): which effect graphs may sleep on silence, what the device reports from inside (its inner peak),
+//! and that a stage which slept answers like one that did not.
+//!
+//! The rule of the stage (mirrored here by `Stufe`): it sleeps when the input peak, the output peak AND the inner peak of the device
+//! have been below `SCHWELLE` without a gap for the hold time `halte_samples(grenze)`: the longest single audio-holding buffer plus
+//! one second, at least 2 s (round 3; round 2 held twice the SUM of the buffers). The inner peak is the largest value any
+//! audio-holding buffer received and any untainted audio node put out during the call; it is what shows a loop that rings on behind a
+//! closed mix knob.
+use baukasten_dsp::ruhe::{halte_samples, pruefe, tabelle, ueberschrieben, Speicher, Ueber, Zeit, SCHWELLE};
+use baukasten_dsp::{uebersetze, Programm, ARTEN, REGLER};
+
+const SR: f32 = 48_000.0;
+const BLOCK: usize = 256;
+
+fn graph(knoten: &str, kanten: &str) -> String {
+    format!(r#"{{"format":"baukasten/2","name":"t","stimmen":1,"knoten":[{knoten}],"kanten":[{kanten}]}}"#)
+}
+
+const EIN_AUS: &str = r#"{"id":"e","art":"eingang"},{"id":"o","art":"ausgang"}"#;
+
+/// the stage's own sleep rule on the three peaks of a block
+struct Stufe { stille: u64, halte: u64 }
+impl Stufe {
+    fn neu(grenze: u64) -> Self { Stufe { stille: 0, halte: halte_samples(grenze, SR) } }
+    /// true once the stage would sleep (a NaN or any value at the threshold counts as loud)
+    fn block(&mut self, ein: f32, aus: f32, innen: f32) -> bool {
+        if ein < SCHWELLE && aus < SCHWELLE && innen < SCHWELLE { self.stille += BLOCK as u64; } else { self.stille = 0; }
+        self.stille >= self.halte
+    }
+}
+
+/// one block of the device: (input peak, output peak, inner peak, output)
+fn rechne(p: &mut Programm, ein: &mut dyn FnMut(usize) -> (f32, f32), n0: usize) -> (f32, f32, f32, Vec<(f32, f32)>) {
+    let (mut pe, mut pa) = (0.0f32, 0.0f32);
+    let mut y = Vec::with_capacity(BLOCK);
+    for i in 0..BLOCK {
+        let (l, r) = ein(n0 + i);
+        pe = pe.max(l.abs()).max(r.abs());
+        p.setze_eingang(l, r);
+        let (a, b) = p.sample_stereo();
+        pa = if a.is_nan() || b.is_nan() { f32::NAN } else { pa.max(a.abs()).max(b.abs()) };
+        y.push((a, b));
+    }
+    (pe, pa, p.innere_spitze(), y)
+}
+
+fn stille(_: usize) -> (f32, f32) { (0.0, 0.0) }
+
+/// pink-ish noise at about -12 dBFS (peak 0.25), deterministic
+struct Rosa { s: u64, b: [f32; 3] }
+impl Rosa {
+    fn neu() -> Self { Rosa { s: 0x9E37_79B9_7F4A_7C15, b: [0.0; 3] } }
+    fn weiss(&mut self) -> f32 {
+        self.s ^= self.s << 13; self.s ^= self.s >> 7; self.s ^= self.s << 17;
+        ((self.s >> 40) as f32 / (1u64 << 24) as f32) * 2.0 - 1.0
+    }
+    fn next(&mut self) -> f32 {
+        let w = self.weiss();
+        self.b[0] = 0.99765 * self.b[0] + w * 0.0990460;
+        self.b[1] = 0.96300 * self.b[1] + w * 0.2965164;
+        self.b[2] = 0.57000 * self.b[2] + w * 1.0526913;
+        (self.b[0] + self.b[1] + self.b[2] + w * 0.1848) * 0.06
+    }
+}
+fn rauschen(sekunden: f32) -> Vec<(f32, f32)> {
+    let mut r = Rosa::neu();
+    (0..(sekunden * SR) as usize).map(|_| (r.next(), r.next())).collect()
+}
+
+#[test]
+fn durchreichen_ist_tauglich_mit_grenze_eins() {
+    let u = pruefe(&graph(EIN_AUS, r#"{"von":"e.l","nach":"o.l"},{"von":"e.r","nach":"o.r"}"#), SR);
+    assert!(u.tauglich, "{}", u.grund);
+    assert_eq!(u.grenze, 1);
+    // no audio memory: the hold is the 2 s floor
+    assert_eq!(halte_samples(u.grenze, SR), 2 * SR as u64);
+}
+
+#[test]
+fn delay_grenze_ist_ein_ring_in_zweierpotenz() {
+    // max 1000 ms at 48 kHz: 48000 + 8 -> ring of 65536 per channel; the longest single buffer is one ring, the sum both
+    let g = graph(
+        &format!(r#"{EIN_AUS},{{"id":"d","art":"delay","max":1000,"zeit":300,"fb":0}}"#),
+        r#"{"von":"e.l","nach":"d.l"},{"von":"e.r","nach":"d.r"},{"von":"d.l","nach":"o.l"},{"von":"d.r","nach":"o.r"}"#,
+    );
+    let u = pruefe(&g, SR);
+    assert!(u.tauglich, "{}", u.grund);
+    assert_eq!(u.grenze, 65_536);
+    assert_eq!(u.summe, 2 * 65_536);
+    // the hold is the longest buffer plus one second: 65536 + 48000 samples
+    assert_eq!(halte_samples(u.grenze, SR), 65_536 + 48_000);
+}
+
+/// The bound is the longest buffer whatever the feedback: the ring-down terms of round one are gone, the loop is watched instead.
+#[test]
+fn rueckkopplung_aendert_die_grenze_nicht() {
+    let mit = |fb: &str| pruefe(&graph(
+        &format!(r#"{EIN_AUS},{{"id":"k","art":"regler","nr":2,"min":0,"max":0.9}},{{"id":"d","art":"delay","max":2000,"zeit":300{fb}}}"#),
+        r#"{"von":"e.l","nach":"d.l"},{"von":"e.r","nach":"d.r"},{"von":"d.l","nach":"o.l"},{"von":"d.r","nach":"o.r"}"#,
+    ), SR);
+    for fb in ["", r#","fb":0.9"#, r#","fb":0"#] {
+        let u = mit(fb);
+        assert!(u.tauglich, "{}", u.grund);
+        assert_eq!(u.grenze, 131_072, "fb {fb}");
+    }
+}
+
+/// 1. Echo with feedback 0.9 and the mix knob at 0, one impulse, then silence. The output stays exactly silent, the inner peak shows
+/// the loop: the stage stays awake while the loop rings and sleeps only after the loop has fallen below the threshold plus the hold.
+#[test]
+fn echo_schleife_bei_mix_null_haelt_die_stufe_wach() {
+    let g = graph(
+        &format!(r#"{EIN_AUS},{{"id":"d","art":"delay","max":100,"zeit":50,"fb":0.9,"mix":0,"daempf":0,"glatt":0}}"#),
+        r#"{"von":"e.l","nach":"d.l"},{"von":"e.r","nach":"d.r"},{"von":"d.l","nach":"o.l"},{"von":"d.r","nach":"o.r"}"#,
+    );
+    let u = pruefe(&g, SR);
+    assert!(u.tauglich, "{}", u.grund);
+    let mut p = uebersetze(&g, SR).unwrap();
+    let mut stufe = Stufe::neu(u.grenze);
+    let impuls = |n: usize| if n == 0 { (1.0, 1.0) } else { (0.0, 0.0) };
+    let mut schlief = None;
+    let mut n = 0usize;
+    while n < 30 * SR as usize {
+        let (pe, pa, innen, _) = rechne(&mut p, &mut |i| impuls(i), n);
+        // block 0 carries the dry impulse itself; after it the closed mix knob leaves the output exactly silent
+        assert!(n == 0 || pa == 0.0, "the closed mix knob must leave the output silent, got {pa} at {n}");
+        n += BLOCK;
+        if stufe.block(pe, pa, innen) { schlief = Some(n); break; }
+    }
+    // 0.9^k < 1e-7 needs k = 153 passes of 50 ms (2400 samples): 7.65 s; plus the hold of 2 s
+    let t = schlief.expect("never slept") as f32 / SR;
+    assert!(t > 7.6 + 2.0, "slept at {t} s while the loop still rang");
+    assert!(t < 7.8 + 2.0 + 0.5, "slept late, at {t} s");
+}
+
+/// 1b. Raising the mix during the silence gives the same echoes as a twin that never slept: while the loop rings the stage is awake,
+/// so both run; the sleeping one has to be bit equal to the one that never could.
+#[test]
+fn mix_waehrend_der_stille_hoert_dieselben_echos() {
+    let g = graph(
+        &format!(r#"{EIN_AUS},{{"id":"k","art":"regler","nr":1,"min":0,"max":1}},{{"id":"d","art":"delay","max":100,"zeit":50,"fb":0.9,"daempf":0,"glatt":0}}"#),
+        r#"{"von":"k.aus","nach":"d.mix"},{"von":"e.l","nach":"d.l"},{"von":"e.r","nach":"d.r"},{"von":"d.l","nach":"o.l"},{"von":"d.r","nach":"o.r"}"#,
+    );
+    let u = pruefe(&g, SR);
+    let (mut a, mut b) = (uebersetze(&g, SR).unwrap(), uebersetze(&g, SR).unwrap());
+    let mut stufe = Stufe::neu(u.grenze);
+    let impuls = |n: usize| if n == 0 { (1.0, 1.0) } else { (0.0, 0.0) };
+    a.setze_regler(1, 0.0);
+    b.setze_regler(1, 0.0);
+    let mut schlaeft = false;
+    let mut n = 0usize;
+    // 3 s with the mix closed: B follows the stage's rule (it would skip blocks once asleep); at this point it must be awake
+    while n < 3 * SR as usize {
+        let (_, _, _, ya) = rechne(&mut a, &mut |i| impuls(i), n);
+        let (pe, pa, innen, yb) = rechne(&mut b, &mut |i| impuls(i), n);
+        assert_eq!(ya, yb);
+        n += BLOCK;
+        schlaeft = stufe.block(pe, pa, innen);
+    }
+    assert!(!schlaeft, "the stage would sleep while the loop rings");
+    a.setze_regler(1, 1.0);
+    b.setze_regler(1, 1.0);
+    // one echo comes every 2400 samples: look at 12 blocks
+    let mut pa_max = 0.0f32;
+    for k in 0..12 {
+        let (_, pa, _, ya) = rechne(&mut a, &mut |_| (0.0, 0.0), n + k * BLOCK);
+        let (_, _, _, yb) = rechne(&mut b, &mut |_| (0.0, 0.0), n + k * BLOCK);
+        assert_eq!(ya, yb);
+        pa_max = pa_max.max(pa);
+    }
+    assert!(pa_max > 1e-3, "the ringing loop must be audible once the mix opens, got {pa_max}");
+}
+
+/// 2. A loop of gain 1 (fx-pitch-glatt with Repeat at its maximum): eligible, never sleeps while it rings, sleeps when it was never fed.
+#[test]
+fn schleife_mit_gewinn_eins_ist_tauglich_und_haelt_wach() {
+    let json = include_str!("../demos/fx-pitch-glatt.json");
+    let u = pruefe(json, SR);
+    assert!(u.tauglich, "{}", u.grund);
+    let mut p = uebersetze(json, SR).unwrap();
+    p.setze_regler(15, 1.0); // Repeat
+    let mut stufe = Stufe::neu(u.grenze);
+    let mut r = Rosa::neu();
+    let noise: Vec<(f32, f32)> = (0..SR as usize).map(|_| (r.next(), r.next())).collect();
+    let mut n = 0usize;
+    // one second of noise, Repeat holds the last 400 ms
+    while n < noise.len() {
+        let (pe, pa, innen, _) = rechne(&mut p, &mut |i| noise.get(i).copied().unwrap_or((0.0, 0.0)), n);
+        n += BLOCK;
+        stufe.block(pe, pa, innen);
+    }
+    // then silence: 40 s, never asleep, and the inner peak stays well above the threshold at the end
+    let mut innen_zuletzt = 0.0f32;
+    for k in 0..(40 * SR as usize / BLOCK) {
+        let (pe, pa, innen, _) = rechne(&mut p, &mut stille, n + k * BLOCK);
+        innen_zuletzt = innen;
+        assert!(!stufe.block(pe, pa, innen), "slept at block {k} while the repeat loop runs");
+    }
+    assert!(innen_zuletzt > 1e-3, "inner peak {innen_zuletzt}");
+    // with the loop running and the mix turned to 0 the output is silent but the stage stays awake all the same
+    p.setze_regler(12, 0.0);
+    let mut aus_max = 0.0f32;
+    let mut innen_min = f32::MAX;
+    for k in 0..(3 * SR as usize / BLOCK) {
+        let (_, pa, innen, _) = rechne(&mut p, &mut stille, n + k * BLOCK);
+        if k > 40 { aus_max = aus_max.max(pa); innen_min = innen_min.min(innen); }
+    }
+    assert!(innen_min > 1e-3, "mix 0: inner peak {innen_min}");
+    let _ = aus_max;
+    // never fed: silence from reset sleeps after the hold
+    let mut q = uebersetze(json, SR).unwrap();
+    let mut s = Stufe::neu(u.grenze);
+    let mut geschlafen = false;
+    for k in 0..(halte_samples(u.grenze, SR) as usize / BLOCK + 8) {
+        let (pe, pa, innen, _) = rechne(&mut q, &mut stille, k * BLOCK);
+        assert!(innen < SCHWELLE && pa < SCHWELLE, "block {k}: out {pa} inner {innen}");
+        geschlafen = s.block(pe, pa, innen);
+    }
+    assert!(geschlafen);
+}
+
+/// 3. Every kind of ARTEN is classified in the table, and a graph with an unclassified kind is not eligible
+#[test]
+fn jede_art_steht_in_der_tabelle() {
+    let fehlt: Vec<&str> = ARTEN.iter().map(|a| a.art).filter(|a| tabelle(a).is_none()).collect();
+    assert!(fehlt.is_empty(), "kinds missing from ruhe::TABELLE: {fehlt:?}");
+    // and the table names no kind that does not exist
+    for (art, _, _, _) in baukasten_dsp::ruhe::TABELLE {
+        assert!(ARTEN.iter().any(|a| a.art == *art), "table row for unknown kind {art}");
+    }
+}
+
+/// 3b. Every kind that keeps audio in a buffer and counts as known (`Schreibt`) overwrites it continuously through a measured write: the
+/// column says so for every kind, and a kind without audio memory has nothing to overwrite. A kind that could keep content without writing
+/// it would have to be `Unbekannt` (or report what it holds).
+#[test]
+fn jede_art_hat_die_spalte_ueberschrieben_klassifiziert() {
+    for a in ARTEN {
+        let (s, _) = tabelle(a.art).unwrap_or_else(|| panic!("{} missing", a.art));
+        let u = ueberschrieben(a.art).unwrap_or_else(|| panic!("{} has no overwrite class", a.art));
+        match s {
+            Speicher::Schreibt => assert_eq!(u, Ueber::Ja, "{}: a known audio memory must be overwritten continuously", a.art),
+            Speicher::Kein | Speicher::Unbekannt => assert_eq!(u, Ueber::Entfaellt, "{}", a.art),
+        }
+    }
+    assert_eq!(ueberschrieben("kein-solcher"), None);
+}
+
+#[test]
+fn art_ohne_klassifizierung_macht_den_graphen_untauglich() {
+    // `hall` stays unknown: the reverb crate gives no peak of its buffers
+    let (s, _) = tabelle("hall").expect("hall is in the table");
+    assert_eq!(s, Speicher::Unbekannt);
+    let g = graph(
+        &format!(r#"{EIN_AUS},{{"id":"h","art":"hall"}}"#),
+        r#"{"von":"e.l","nach":"h.l"},{"von":"e.r","nach":"h.r"},{"von":"h.l","nach":"o.l"},{"von":"h.r","nach":"o.r"}"#,
+    );
+    let u = pruefe(&g, SR);
+    assert!(!u.tauglich);
+    assert!(u.grund.contains("hall"), "{}", u.grund);
+    // a kind with time-driven state that cannot be advanced makes the graph not eligible too
+    let (_, z) = tabelle("chaos").unwrap();
+    assert_eq!(z, Zeit::Nein);
+}
+
+/// 4a. A free-running LFO tremolo: signal, a silence far longer than the hold, signal. From the wake on the sleeper (which was told how
+/// long it slept) equals the twin that ran through the silence.
+fn lfo_zwilling(lfo: &str, takt: bool) {
+    let g = graph(
+        &format!(r#"{EIN_AUS},{{"id":"k","art":"regler","nr":1,"min":0.5,"max":8}},{lfo},{{"id":"x","art":"mul"}},{{"id":"y","art":"mul"}}"#),
+        r#"{"von":"k.aus","nach":"m.rate"},{"von":"e.l","nach":"x.a"},{"von":"m.aus","nach":"x.b"},{"von":"e.r","nach":"y.a"},{"von":"m.aus","nach":"y.b"},{"von":"x.aus","nach":"o.l"},{"von":"y.aus","nach":"o.r"}"#,
+    );
+    let u = pruefe(&g, SR);
+    assert!(u.tauglich, "{}", u.grund);
+    let (mut a, mut b) = (uebersetze(&g, SR).unwrap(), uebersetze(&g, SR).unwrap());
+    for p in [&mut a, &mut b] { p.setze_regler(1, 0.37); }
+    let ton = |n: usize| { let v = 0.5 * (std::f32::consts::TAU * 440.0 * n as f32 / SR).sin(); (v, 0.7 * v) };
+    let signal = |n: usize| if n < 14_400 { ton(n) } else { (0.0, 0.0) };
+    let beat = |p: &mut Programm, n: usize| if takt { p.setze_takt(n as f64 * 2.0 / SR as f64, 2.0 / SR as f64); };
+    // 0.3 s of signal and 0.7 s of silence: both run
+    let mut n = 0usize;
+    while n < SR as usize {
+        beat(&mut a, n); beat(&mut b, n);
+        rechne(&mut a, &mut |i| signal(i), n);
+        rechne(&mut b, &mut |i| signal(i), n);
+        n += BLOCK;
+    }
+    // 30 s of silence further: the twin runs, the sleeper does not and is told afterwards
+    let schlaf = 30 * SR as usize / BLOCK * BLOCK;
+    for k in 0..schlaf / BLOCK {
+        beat(&mut a, n + k * BLOCK);
+        rechne(&mut a, &mut stille, n + k * BLOCK);
+    }
+    n += schlaf;
+    b.schlaf_vorbei(schlaf as u64);
+    let mut abstand = 0.0f32;
+    for k in 0..(SR as usize / BLOCK) {
+        beat(&mut a, n + k * BLOCK); beat(&mut b, n + k * BLOCK);
+        let sig = |i: usize| ton(i - n);
+        let (_, _, _, ya) = rechne(&mut a, &mut |i| sig(i), n + k * BLOCK);
+        let (_, _, _, yb) = rechne(&mut b, &mut |i| sig(i), n + k * BLOCK);
+        for (x, y) in ya.iter().zip(&yb) { abstand = abstand.max((x.0 - y.0).abs()).max((x.1 - y.1).abs()); }
+    }
+    assert!(abstand < 1e-5, "{lfo}: sleeper differs from the twin by {abstand}");
+}
+
+#[test]
+fn lfo_tremolo_nach_dem_schlaf_gleich_dem_zwilling() {
+    lfo_zwilling(r#"{"id":"m","art":"lfo","form":0}"#, false);
+    lfo_zwilling(r#"{"id":"m","art":"lfo","form":1}"#, false);
+}
+
+#[test]
+fn takt_lfo_tremolo_nach_dem_schlaf_gleich_dem_zwilling() {
+    lfo_zwilling(r#"{"id":"m","art":"lfo","form":0,"takt":1}"#, true);
+}
+
+/// 4b. A delay time changed during the sleep does not glide in the waking block: the twin ran the glide through the silence
+#[test]
+fn delayzeit_waehrend_des_schlafs_gleitet_nicht() {
+    let g = graph(
+        &format!(r#"{EIN_AUS},{{"id":"k","art":"regler","nr":1,"min":10,"max":90}},{{"id":"d","art":"delay","max":100,"fb":0.3,"mix":1,"daempf":0,"glatt":100}}"#),
+        r#"{"von":"k.aus","nach":"d.zeit"},{"von":"e.l","nach":"d.l"},{"von":"e.r","nach":"d.r"},{"von":"d.l","nach":"o.l"},{"von":"d.r","nach":"o.r"}"#,
+    );
+    let u = pruefe(&g, SR);
+    assert!(u.tauglich, "{}", u.grund);
+    let (mut a, mut b) = (uebersetze(&g, SR).unwrap(), uebersetze(&g, SR).unwrap());
+    for p in [&mut a, &mut b] { p.setze_regler(1, 0.1); }
+    let mut r = Rosa::neu();
+    let burst: Vec<(f32, f32)> = (0..9600).map(|_| (r.next(), r.next())).collect();
+    let signal = |n: usize| burst.get(n).copied().unwrap_or((0.0, 0.0));
+    let mut n = 0usize;
+    // the burst and its echoes ring out well below the threshold: 0.3^k * 0.25 < 1e-7 after 14 repeats of at most 90 ms
+    while n < 2 * SR as usize {
+        rechne(&mut a, &mut |i| signal(i), n);
+        rechne(&mut b, &mut |i| signal(i), n);
+        n += BLOCK;
+    }
+    // the knob moves in the silence; the twin glides through 30 s of it, the sleeper skips them
+    a.setze_regler(1, 0.9);
+    b.setze_regler(1, 0.9);
+    let schlaf = 30 * SR as usize / BLOCK * BLOCK;
+    for k in 0..schlaf / BLOCK { rechne(&mut a, &mut stille, n + k * BLOCK); }
+    n += schlaf;
+    b.schlaf_vorbei(schlaf as u64);
+    let mut r2 = Rosa::neu();
+    let burst2: Vec<(f32, f32)> = (0..9600).map(|_| (r2.next(), r2.next())).collect();
+    let mut abstand = 0.0f32;
+    for k in 0..(SR as usize / BLOCK) {
+        let sig = |i: usize| burst2.get(i - n).copied().unwrap_or((0.0, 0.0));
+        let (_, _, _, ya) = rechne(&mut a, &mut |i| sig(i), n + k * BLOCK);
+        let (_, _, _, yb) = rechne(&mut b, &mut |i| sig(i), n + k * BLOCK);
+        for (x, y) in ya.iter().zip(&yb) { abstand = abstand.max((x.0 - y.0).abs()).max((x.1 - y.1).abs()); }
+    }
+    assert!(abstand < 1e-5, "sleeper glides: differs from the twin by {abstand}");
+}
+
+
+#[test]
+fn kante_mit_verzoegerung_die_eine_schleife_schliesst_ist_jetzt_tauglich_und_wird_beobachtet() {
+    let g = graph(
+        &format!(r#"{EIN_AUS},{{"id":"a","art":"add"}},{{"id":"f","art":"svf"}}"#),
+        r#"{"von":"e.l","nach":"a.a"},{"von":"f.tp","nach":"a.b","verzoegerung":1},{"von":"a.aus","nach":"f.x"},{"von":"f.tp","nach":"o.l"},{"von":"f.tp","nach":"o.r"}"#,
+    );
+    let u = pruefe(&g, SR);
+    assert!(u.tauglich, "{}", u.grund);
+}
+
+#[test]
+fn schleife_ueber_regler_mul_auch_mit_gewinn_eins_ist_tauglich_ohne_nachhall_zuschlag() {
+    let mit = |max: f32| graph(
+        &format!(r#"{EIN_AUS},{{"id":"k","art":"regler","nr":1,"min":0,"max":{max}}},{{"id":"a","art":"add"}},{{"id":"l","art":"leitung","max":100}},{{"id":"m","art":"mul"}}"#),
+        r#"{"von":"e.l","nach":"a.a"},{"von":"m.aus","nach":"a.b","verzoegerung":1},{"von":"a.aus","nach":"l.x"},{"von":"l.aus","nach":"m.a"},{"von":"k.aus","nach":"m.b"},{"von":"l.aus","nach":"o.l"},{"von":"l.aus","nach":"o.r"}"#,
+    );
+    for max in [0.9, 1.0] {
+        let u = pruefe(&mit(max), SR);
+        assert!(u.tauglich, "max {max}: {}", u.grund);
+        // one line of 4800 samples + 8 -> ring of 8192
+        assert_eq!(u.grenze, 8_192, "max {max}");
+    }
+}
+
+#[test]
+fn grenze_ist_der_laengste_puffer_die_summe_nur_zur_auskunft() {
+    let g = graph(
+        &format!(r#"{EIN_AUS},{{"id":"a","art":"leitung","max":100}},{{"id":"b","art":"leitung","max":200}}"#),
+        r#"{"von":"e.l","nach":"a.x"},{"von":"a.aus","nach":"b.x"},{"von":"b.aus","nach":"o.l"},{"von":"b.aus","nach":"o.r"}"#,
+    );
+    let u = pruefe(&g, SR);
+    assert!(u.tauglich, "{}", u.grund);
+    // 4800 + 8 -> ring of 8192, 9600 + 8 -> ring of 16384: the hold base is the longer one, not the sum
+    assert_eq!(u.grenze, 16_384);
+    assert_eq!(u.summe, 8_192 + 16_384);
+    assert_eq!(halte_samples(u.grenze, SR), 2 * SR as u64, "16384 + 48000 is below the 2 s floor");
+}
+
+#[test]
+fn lfo_nur_an_parametern_ist_tauglich() {
+    let g = graph(
+        &format!(r#"{EIN_AUS},{{"id":"m","art":"lfo"}},{{"id":"f","art":"svf","pole":2}}"#),
+        r#"{"von":"e.l","nach":"f.x"},{"von":"m.aus","nach":"f.cutoff"},{"von":"f.tp","nach":"o.l"},{"von":"f.tp","nach":"o.r"}"#,
+    );
+    let u = pruefe(&g, SR);
+    assert!(u.tauglich, "{}", u.grund);
+}
+
+#[test]
+fn lfo_durch_leitung_an_einen_parameter_ist_untauglich() {
+    // the delayed copy of the LFO sits in a buffer a sleep does not advance
+    let g = graph(
+        &format!(r#"{EIN_AUS},{{"id":"m","art":"lfo"}},{{"id":"d","art":"leitung","max":100}},{{"id":"f","art":"svf","pole":2}}"#),
+        r#"{"von":"m.aus","nach":"d.x"},{"von":"d.aus","nach":"f.cutoff"}"#,
+    );
+    let u = pruefe(&g, SR);
+    assert!(!u.tauglich, "{u:?}");
+    assert!(u.grund.contains("stores time-driven data"), "{}", u.grund);
+}
+
+#[test]
+fn lfo_mal_eingang_bleibt_tauglich() {
+    // a tremolo: the multiplication needs the audio too
+    let g = graph(
+        &format!(r#"{EIN_AUS},{{"id":"m","art":"lfo"}},{{"id":"x","art":"mul"}}"#),
+        r#"{"von":"e.l","nach":"x.a"},{"von":"m.aus","nach":"x.b"},{"von":"x.aus","nach":"o.l"},{"von":"x.aus","nach":"o.r"}"#,
+    );
+    let u = pruefe(&g, SR);
+    assert!(u.tauglich, "{}", u.grund);
+}
+
+#[test]
+fn oszillator_am_ausgang_ist_untauglich() {
+    let g = graph(
+        &format!(r#"{EIN_AUS},{{"id":"s","art":"sinus"}}"#),
+        r#"{"von":"s.aus","nach":"o.l"},{"von":"e.r","nach":"o.r"}"#,
+    );
+    let u = pruefe(&g, SR);
+    // a free oscillator is not eligible: either its phase cannot be caught up (the table says so) or it reaches the output
+    assert!(!u.tauglich);
+    assert!(!u.grund.is_empty());
+}
+
+#[test]
+fn rauschen_durch_delay_zum_ausgang_ist_untauglich() {
+    let g = graph(
+        &format!(r#"{EIN_AUS},{{"id":"n","art":"rauschen"}},{{"id":"d","art":"delay"}}"#),
+        r#"{"von":"n.aus","nach":"d.x"},{"von":"d.l","nach":"o.l"},{"von":"d.r","nach":"o.r"}"#,
+    );
+    let u = pruefe(&g, SR);
+    assert!(!u.tauglich);
+    assert!(u.grund.contains("output"), "{}", u.grund);
+}
+
+#[test]
+fn rauschen_ueber_audioblock_nur_an_parametern_ist_tauglich() {
+    // a noise value quantized by krume that only steers the cutoff of a filter on the host audio
+    let g = graph(
+        &format!(r#"{EIN_AUS},{{"id":"n","art":"rauschen"}},{{"id":"q","art":"krume"}},{{"id":"f","art":"svf"}}"#),
+        r#"{"von":"n.aus","nach":"q.x"},{"von":"q.aus","nach":"f.cutoff"},{"von":"e.l","nach":"f.x"},{"von":"f.tp","nach":"o.l"},{"von":"f.tp","nach":"o.r"}"#,
+    );
+    let u = pruefe(&g, SR);
+    assert!(u.tauglich, "{}", u.grund);
+}
+
+#[test]
+fn feste_konstante_am_ausgang_ist_untauglich_null_nicht() {
+    let mit = |wert: f32| {
+        graph(
+            &format!(r#"{EIN_AUS},{{"id":"k","art":"konst","wert":{wert}}},{{"id":"s","art":"add"}}"#),
+            r#"{"von":"e.l","nach":"s.a"},{"von":"k.aus","nach":"s.b"},{"von":"s.aus","nach":"o.l"},{"von":"s.aus","nach":"o.r"}"#,
+        )
+    };
+    assert!(!pruefe(&mit(0.1), SR).tauglich);
+    assert!(pruefe(&mit(0.0), SR).tauglich);
+}
+
+#[test]
+fn unbekannte_oder_ungebundene_art_ist_untauglich() {
+    let g = graph(
+        &format!(r#"{EIN_AUS},{{"id":"h","art":"hall"}}"#),
+        r#"{"von":"e.l","nach":"h.l"},{"von":"e.r","nach":"h.r"},{"von":"h.l","nach":"o.l"},{"von":"h.r","nach":"o.r"}"#,
+    );
+    let u = pruefe(&g, SR);
+    assert!(!u.tauglich);
+    assert!(u.grund.contains("hall"), "{}", u.grund);
+}
+
+#[test]
+fn kaputter_graph_ist_untauglich() {
+    assert!(!pruefe("{kein json", SR).tauglich);
+}
+
+#[test]
+fn modulationsziel_audioport_ist_untauglich() {
+    let g = r#"{"format":"baukasten/3","name":"t","stimmen":1,"knoten":[{"id":"e","art":"eingang"},{"id":"o","art":"ausgang"},{"id":"m","art":"lfo"},{"id":"f","art":"svf"}],
+        "kanten":[{"von":"e.l","nach":"f.x"},{"von":"f.tp","nach":"o.l"},{"von":"f.tp","nach":"o.r"}],
+        "modulation":[{"quelle":"m.aus","ziel":"f.x","tiefe":0.5}]}"#;
+    assert!(!pruefe(g, SR).tauglich);
+}
+
+
+/// Production graphs of the studio. The loops of the two smooth pitch graphs repeat at gain 1: they are eligible now, the loop is watched.
+const STUDIO: &[(&str, &str)] = &[
+    ("fx-feinpitch", include_str!("../demos/fx-feinpitch.json")),
+    ("fx-pitch-roh", include_str!("../demos/fx-pitch-roh.json")),
+    ("fx-pitch-roh-dual", include_str!("../demos/fx-pitch-roh-dual.json")),
+    ("fx-pitch-glatt", include_str!("../demos/fx-pitch-glatt.json")),
+    ("fx-pitch-glatt-dual", include_str!("../demos/fx-pitch-glatt-dual.json")),
+    ("fx-werkbank", include_str!("../demos/fx-werkbank.json")),
+    ("fx-diatonik-vier", include_str!("../demos/fx-diatonik-vier.json")),
+    ("fx-diatonik-acht", include_str!("../demos/fx-diatonik-acht.json")),
+    ("fx-hall-typen", include_str!("../demos/fx-hall-typen.json")),
+    ("fx-hall-schimmer", include_str!("../demos/fx-hall-schimmer.json")),
+    ("fx-hall-weit", include_str!("../demos/fx-hall-weit.json")),
+    ("fx-kanalzug-gross", include_str!("../demos/fx-kanalzug-gross.json")),
+];
+
+/// 6. The studio graphs must be eligible; the listing of every fx graph prints (eligible, hold seconds, reason)
+#[test]
+fn liste_der_fx_graphen_und_studiograph_tauglichkeit() {
+    let mut nein = vec![];
+    for (name, json) in STUDIO {
+        let u = pruefe(json, SR);
+        if !u.tauglich { nein.push(format!("{name}: {}", u.grund)); }
+    }
+    for (name, json, u) in alle_fx() {
+        let _ = json;
+        println!("LISTE\t{name}\t{}\t{:.1}\t{}", u.tauglich, if u.tauglich { halte_samples(u.grenze, SR) as f64 / SR as f64 } else { 0.0 }, u.grund);
+    }
+    assert!(nein.is_empty(), "NOT ELIGIBLE: {nein:?}");
+}
+
+/// The round-2 hold of the same graph: twice the SUM of its buffers, at least 2 s (the sizes are those of today's accounting, which
+/// follows each node's own max time; round 2 used the global maxima for `rueckwaerts` and `fdn`, its printed values for the five
+/// graphs of the report were 271.5 s feinpitch, 183.9 s pitch-glatt-dual, 91.9 s pitch-glatt, 45.5 s diatonik-acht, 26.7 s diatonik-vier)
+fn halte_alt_s(summe: u64) -> f64 { (2.0f64).max(2.0 * summe as f64 / SR as f64) }
+
+/// 6b. The hold of every eligible fx graph, old rule and new rule, and the buffer that sets it. The studio graphs hold at most 15 s each.
+#[test]
+fn halte_tabelle_aller_fx_graphen() {
+    let mut zu_lang = vec![];
+    for (name, _, u) in alle_fx() {
+        if !u.tauglich { println!("HALTE\t{name}\tnot eligible\t{}", u.grund); continue; }
+        let neu = halte_samples(u.grenze, SR) as f64 / SR as f64;
+        println!("HALTE\t{name}\told {:.1} s\tnew {:.1} s\tlongest buffer {} samples = {}\tsum {}", halte_alt_s(u.summe), neu, u.grenze, u.laengster, u.summe);
+        if STUDIO.iter().any(|(n, _)| *n == name) && neu > 15.0 { zu_lang.push(format!("{name}: {neu:.1} s, {}", u.laengster)); }
+    }
+    assert!(zu_lang.is_empty(), "studio graphs above 15 s hold: {zu_lang:?}");
+}
+
+/// Production graphs answer every silence from reset with nothing (output AND inner peak), the stage may sleep
+#[test]
+fn studiographen_sind_tauglich_mit_grenze() {
+    for (name, json) in STUDIO {
+        let u = pruefe(json, SR);
+        assert!(u.tauglich, "{name}: {}", u.grund);
+        assert!(u.grenze >= 1, "{name}");
+    }
+}
+
+fn alle_fx() -> Vec<(String, String, baukasten_dsp::ruhe::Urteil)> {
+    let mut dir: Vec<_> = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/demos")).unwrap().map(|e| e.unwrap().path()).collect();
+    dir.sort();
+    let mut v = vec![];
+    for pfad in dir {
+        let name = pfad.file_name().unwrap().to_string_lossy().to_string();
+        if !(name.starts_with("fx-") && name.ends_with(".json")) { continue; }
+        let json = std::fs::read_to_string(&pfad).unwrap();
+        let u = pruefe(&json, SR);
+        v.push((name.trim_end_matches(".json").to_string(), json, u));
+    }
+    v
+}
+
+/// factory presets of a graph: (file name, knob positions 1..=REGLER)
+fn presets(graph: &str) -> Vec<(String, Vec<(usize, f32)>)> {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/presets/factory/modular");
+    let mut v = vec![];
+    let Ok(rd) = std::fs::read_dir(&dir) else { return v };
+    let mut pfade: Vec<_> = rd.filter_map(|e| e.ok()).map(|e| e.path()).collect();
+    pfade.sort();
+    for pfad in pfade {
+        let name = pfad.file_name().unwrap().to_string_lossy().to_string();
+        if !name.ends_with(".preset.json") { continue; }
+        let Ok(j) = serde_json::from_str::<serde_json::Value>(&std::fs::read_to_string(&pfad).unwrap()) else { continue };
+        if j["graph"] != graph { continue; }
+        let mut k = vec![];
+        if let Some(w) = j["werte"].as_object() {
+            for (key, val) in w {
+                if let (Some(nr), Some(x)) = (key.strip_prefix("knob").and_then(|n| n.parse::<usize>().ok()), val.as_f64()) {
+                    if (1..=REGLER).contains(&nr) { k.push((nr, x as f32)); }
+                }
+            }
+        }
+        v.push((name, k));
+    }
+    v
+}
+
+/// 5a. Over every eligible shipped fx graph, with the panel defaults and with each factory preset: silence from reset for 3 s gives
+/// output AND inner peak below the threshold in every block. A self-humming device is a finding, not something to hide.
+#[test]
+fn stille_ab_reset_gibt_aus_und_innen_unter_der_schwelle() {
+    let mut befunde = vec![];
+    let (mut graphen, mut laeufe) = (0, 0);
+    for (name, json, u) in alle_fx() {
+        if !u.tauglich { continue; }
+        graphen += 1;
+        let mut stand: Vec<(String, Vec<(usize, f32)>)> = vec![("defaults".to_string(), vec![])];
+        stand.extend(presets(&name));
+        for (pname, knoepfe) in stand {
+            let Ok(mut p) = uebersetze(&json, SR) else { continue };
+            for &(nr, w) in &knoepfe { p.setze_regler(nr, w); }
+            laeufe += 1;
+            let mut schlimm = (0.0f32, 0.0f32);
+            for k in 0..(3 * SR as usize / BLOCK) {
+                let (_, pa, innen, _) = rechne(&mut p, &mut stille, k * BLOCK);
+                if !(pa < SCHWELLE) { schlimm.0 = schlimm.0.max(pa); if pa.is_nan() { schlimm.0 = f32::NAN; } }
+                if !(innen < SCHWELLE) { schlimm.1 = schlimm.1.max(innen); if innen.is_nan() { schlimm.1 = f32::NAN; } }
+            }
+            if schlimm != (0.0, 0.0) { befunde.push(format!("{name} [{pname}]: output {:e} inner {:e}", schlimm.0, schlimm.1)); }
+        }
+    }
+    println!("STILLE {graphen} graphs, {laeufe} runs, {} findings", befunde.len());
+    for b in &befunde { println!("BEFUND {b}"); }
+    // Finding: the triode stage (`roehre`) has a static output at zero input of a few 1e-7 (its bias point), above the threshold of 1e-7.
+    // Those graphs are eligible but never sleep. The threshold is not raised for them; a new humming graph is a new finding and fails here.
+    let bekannt = ["fx-roehre", "fx-hall-zerr"];
+    let fremd: Vec<&String> = befunde.iter().filter(|b| !bekannt.iter().any(|k| b.starts_with(&format!("{k} ")))).collect();
+    assert!(fremd.is_empty(), "devices that hum on their own, not known: {fremd:?}");
+    for k in bekannt {
+        assert!(befunde.iter().any(|b| b.starts_with(&format!("{k} "))), "{k} no longer hums: remove it from the known findings");
+    }
+}
+
+/// 5b. Per eligible graph: 2 s of pink noise at -12 dBFS, then silence until the stage sleeps or 120 s pass (the longest hold of a
+/// studio graph is a few seconds now; round 2 had 272 s). The time each graph needs is printed. A graph still awake at the end is listed with the blocks that hold audio
+/// and the peak each one still writes: that names the loop that keeps it awake. Only the known case may stay awake.
+#[test]
+fn nach_rauschen_schlaeft_jeder_taugliche_graph_oder_wird_benannt() {
+    let grenze_s = 120.0f32;
+    let rauschen = rauschen(2.0);
+    let (mut schlaeft, mut wach) = (vec![], vec![]);
+    for (name, json, u) in alle_fx() {
+        if !u.tauglich { continue; }
+        let Ok(mut p) = uebersetze(&json, SR) else { continue };
+        let mut stufe = Stufe::neu(u.grenze);
+        let mut n = 0usize;
+        let mut ende = None;
+        let (mut innen_zuletzt, mut aus_zuletzt) = (0.0f32, 0.0f32);
+        while (n as f32) < (2.0 + grenze_s) * SR {
+            let (pe, pa, innen, _) = rechne(&mut p, &mut |i| rauschen.get(i).copied().unwrap_or((0.0, 0.0)), n);
+            n += BLOCK;
+            innen_zuletzt = innen; aus_zuletzt = pa;
+            if n > rauschen.len() && stufe.block(pe, pa, innen) { ende = Some(n as f32 / SR - 2.0); break; }
+            if n <= rauschen.len() { stufe.block(pe, pa, innen); }
+        }
+        // still awake: one more silent block, asked per block kind who still writes
+        let mut je_art = String::new();
+        if ende.is_none() {
+            rechne_nichts(&mut p);
+            for (art, v) in p.innere_spitzen_je_art() {
+                if !(v < SCHWELLE) { je_art.push_str(&format!(" {art}={v:.3e}")); }
+            }
+        }
+        match ende {
+            Some(t) => { println!("SCHLAF\t{name}\t{t:.1}\thold {:.1}", stufe.halte as f32 / SR); schlaeft.push(name); }
+            None => { println!("WACH\t{name}\toutput {aus_zuletzt:e}\tinner {innen_zuletzt:e}\thold {:.1}\tloud:{je_art}", stufe.halte as f32 / SR); wach.push(name); }
+        }
+    }
+    println!("SCHLAF-SUMME {} sleep, {} awake after {grenze_s} s: {wach:?}", schlaeft.len(), wach.len());
+    // Finding: fx-hall-schimmer at its panel defaults feeds the shimmer loop back with a gain above 1 behind a saturator (knob 10 at 0.5 is
+    // 0.3, times 4): after a played note it rings on at -22 dBFS for good. The output is audible, so the stage is right to stay awake.
+    let bekannt = ["fx-hall-schimmer"];
+    let fremd: Vec<&String> = wach.iter().filter(|w| !bekannt.contains(&w.as_str())).collect();
+    assert!(fremd.is_empty(), "graphs still awake after {grenze_s} s: {fremd:?}");
+}
+
+/// one silent block without taking the peaks, so that `innere_spitzen_je_art` sees what the loop writes
+fn rechne_nichts(p: &mut Programm) {
+    for _ in 0..BLOCK {
+        p.setze_eingang(0.0, 0.0);
+        p.sample_stereo();
+    }
+}
+
+/// 7. Cost of the inner peak: the studio graphs awake with noise at the input, microseconds per block of 256 with and without it
+#[test]
+fn kosten_der_inneren_spitze() {
+    let rausch = rauschen(1.0);
+    let (mut summe_mit, mut summe_ohne) = (0.0f64, 0.0f64);
+    for (name, json) in STUDIO {
+        let mut zeit = [f64::MAX; 2];
+        for runde in 0..5 {
+            for (idx, messen) in [(0usize, true), (1usize, false)] {
+                let mut p = uebersetze(json, SR).unwrap();
+                p.setze_messen(messen);
+                for nr in 1..=REGLER { p.setze_regler(nr, 0.5); }
+                let t = std::time::Instant::now();
+                let mut n = 0usize;
+                let mut s = 0.0f32;
+                while n + BLOCK <= rausch.len() {
+                    let (_, pa, innen, _) = rechne(&mut p, &mut |i| rausch[i % rausch.len()], n);
+                    s += pa + innen;
+                    n += BLOCK;
+                }
+                let dt = t.elapsed().as_secs_f64() / (n / BLOCK) as f64 * 1e6;
+                std::hint::black_box(s);
+                let _ = runde;
+                zeit[idx] = zeit[idx].min(dt);
+            }
+        }
+        println!("KOSTEN\t{name}\t{:.2} us/block with\t{:.2} us/block without\t{:+.2} %", zeit[0], zeit[1], (zeit[0] / zeit[1] - 1.0) * 100.0);
+        summe_mit += zeit[0];
+        summe_ohne += zeit[1];
+    }
+    println!("KOSTEN-SUMME\t{:.2} us/block with\t{:.2} us/block without\t{:+.2} %", summe_mit, summe_ohne, (summe_mit / summe_ohne - 1.0) * 100.0);
+}
+
+/// 4c. A device woken before it ever ran a sample (a reset stage that slept at once) still stands where the twin stands that ran
+/// through the silence: the slept samples count at the first rate that comes.
+#[test]
+fn nie_gelaufene_zeitquellen_holen_den_schlaf_beim_ersten_takt_nach() {
+    use baukasten_dsp::{krume::Krume, lfo::Lfo, sh::Sh};
+    let n = 573_217u64; // 11.9 s, an odd number of samples
+    let sr = SR;
+    // LFO
+    let (mut a, mut b) = (Lfo::neu(0), Lfo::neu(0));
+    for _ in 0..n { a.sample(3.3, 0, false, sr); }
+    b.weiter(n);
+    for i in 0..5_000 {
+        let (x, y) = (a.sample(3.3, 0, false, sr), b.sample(3.3, 0, false, sr));
+        assert!((x - y).abs() < 1e-6, "lfo sample {i}: {x} against {y}");
+    }
+    // Krume (hold clock)
+    let (mut a, mut b) = (Krume::default(), Krume::default());
+    for i in 0..n { a.prozess(((i % 97) as f32 - 48.0) / 48.0 * 0.0, 8.0, 1_000.0, sr); }
+    b.weiter(n);
+    for i in 0..5_000 {
+        let x_in = ((i % 97) as f32 - 48.0) / 48.0;
+        let (x, y) = (a.prozess(x_in, 8.0, 1_000.0, sr), b.prozess(x_in, 8.0, 1_000.0, sr));
+        // b took its first sample at once (a fresh device); a took it in the silence: compare after the first wrap of the hold clock
+        if i > 100 { assert!((x - y).abs() < 1e-6, "krume sample {i}: {x} against {y}"); }
+    }
+    // Sample and hold on its own noise: the clock stands where the twin's stands (the random values themselves differ, random needs
+    // nothing: the stream is not moved on, V3)
+    let (mut a, mut b) = (Sh::neu(0), Sh::neu(0));
+    for _ in 0..n { a.takt_rate(7.0, sr); }
+    b.nach_schlaf(n);
+    // the twin adds f32 increments 573k times (its f32 clock phase drifts by tens of samples over that many adds: measured 29), the sleeper adds once: ticks agree within 60 samples (1.3 ms)
+    let (mut pa, mut pb) = (vec![], vec![]);
+    for i in 0..40_000usize {
+        if a.takt_rate(7.0, sr) { pa.push(i as i64); }
+        if b.takt_rate(7.0, sr) && i > 0 { pb.push(i as i64); }
+    }
+    pa.retain(|&i| i > 0);
+    assert_eq!(pa.len(), pb.len(), "{pa:?} against {pb:?}");
+    for (x, y) in pa.iter().zip(&pb) { assert!((x - y).abs() <= 60, "sh clock tick at {x} against {y}"); }
+    let takte = pa.len();
+    assert!(takte >= 4, "the clock ticked {takte} times in the window");
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Round 3: the short hold (the longest single buffer plus one second) against a twin that never sleeps
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/// a knob event of a run: (sample, knob number, value)
+type Ereignis = (usize, usize, f32);
+
+struct Lauf {
+    /// largest difference between the sleeping device (zeros while it sleeps) and the twin
+    abstand: f32,
+    /// first sample at which the stage slept
+    erster_schlaf: Option<usize>,
+    /// blocks the stage skipped
+    schlafbloecke: usize,
+    /// largest output of the twin from sample `ab` on (the proof that there was something to lose)
+    spitze_ab: f32,
+}
+
+/// The stage's rule on a device, against a twin that runs every block: the sleeper skips a block while asleep and the input stays below
+/// the threshold, delivers zeros for it, and is told the slept samples (`schlaf_vorbei`) before the first block that wakes it. The
+/// distance of the two outputs is what a lost echo or a wrong catch-up would show.
+fn zwilling_lauf(g: &str, dauer: usize, ein: &dyn Fn(usize) -> (f32, f32), ereignisse: &[Ereignis], ab: usize) -> Lauf {
+    let u = pruefe(g, SR);
+    assert!(u.tauglich, "{}", u.grund);
+    let (mut a, mut b) = (uebersetze(g, SR).unwrap(), uebersetze(g, SR).unwrap());
+    let mut stufe = Stufe::neu(u.grenze);
+    let (mut schlaeft, mut geschlafen) = (false, 0u64);
+    let mut l = Lauf { abstand: 0.0, erster_schlaf: None, schlafbloecke: 0, spitze_ab: 0.0 };
+    let mut n = 0usize;
+    while n < dauer {
+        for &(t, nr, w) in ereignisse {
+            if t >= n && t < n + BLOCK { a.setze_regler(nr, w); b.setze_regler(nr, w); }
+        }
+        let (_, _, _, ya) = rechne(&mut a, &mut |i| ein(i), n);
+        let pe = (0..BLOCK).map(|i| { let (x, y) = ein(n + i); x.abs().max(y.abs()) }).fold(0.0f32, f32::max);
+        let yb: Vec<(f32, f32)> = if schlaeft && pe < SCHWELLE {
+            geschlafen += BLOCK as u64;
+            l.schlafbloecke += 1;
+            vec![(0.0, 0.0); BLOCK]
+        } else {
+            if schlaeft {
+                b.schlaf_vorbei(geschlafen);
+                (schlaeft, geschlafen, stufe.stille) = (false, 0, 0);
+            }
+            let (pe, pa, innen, y) = rechne(&mut b, &mut |i| ein(i), n);
+            if stufe.block(pe, pa, innen) {
+                schlaeft = true;
+                l.erster_schlaf.get_or_insert(n + BLOCK);
+            }
+            y
+        };
+        for (x, y) in ya.iter().zip(&yb) {
+            l.abstand = l.abstand.max((x.0 - y.0).abs()).max((x.1 - y.1).abs());
+            if n >= ab { l.spitze_ab = l.spitze_ab.max(x.0.abs()).max(x.1.abs()); }
+        }
+        n += BLOCK;
+    }
+    l
+}
+
+fn impuls_bei_null(h: f32) -> impl Fn(usize) -> (f32, f32) { move |n| if n == 0 { (h, h) } else { (0.0, 0.0) } }
+
+/// a 0.3 s burst of a sine at 220 Hz at `amp` starting at sample `ab`, silence elsewhere
+fn ton_bei(ab: usize, amp: f32) -> impl Fn(usize) -> (f32, f32) {
+    move |n| if n >= ab && n < ab + 14_400 { let v = amp * (std::f32::consts::TAU * 220.0 * (n - ab) as f32 / SR).sin(); (v, v) } else { (0.0, 0.0) }
+}
+
+/// 8. A delay at its maximum time (4 s) with no feedback and one impulse: the echo comes at 4 s, the hold (longest ring 262144 + 1 s =
+/// 6.5 s) is longer, so the stage is awake when it arrives and the sleeper hears it like the twin. With the old 2 s floor it was not.
+#[test]
+fn delay_am_maximum_ohne_rueckkopplung_echo_kommt_an() {
+    let g = graph(
+        &format!(r#"{EIN_AUS},{{"id":"d","art":"delay","max":4000,"zeit":4000,"fb":0,"mix":1,"daempf":0,"glatt":0}}"#),
+        r#"{"von":"e.l","nach":"d.l"},{"von":"e.r","nach":"d.r"},{"von":"d.l","nach":"o.l"},{"von":"d.r","nach":"o.r"}"#,
+    );
+    let u = pruefe(&g, SR);
+    assert!(u.tauglich, "{}", u.grund);
+    assert_eq!(u.grenze, 262_144);
+    assert_eq!(halte_samples(u.grenze, SR), 262_144 + 48_000);
+    let echo = 4 * SR as usize;
+    let l = zwilling_lauf(&g, 12 * SR as usize, &impuls_bei_null(1.0), &[], echo - BLOCK);
+    assert!(l.spitze_ab > 0.9, "the twin must carry the echo, got {}", l.spitze_ab);
+    assert!(l.abstand < 1e-6, "the echo was lost: distance {}", l.abstand);
+    // the stage went to sleep only after the echo: 4 s plus the hold of the quiet stretch after it
+    let t = l.erster_schlaf.expect("never slept") as f32 / SR;
+    assert!(t > 4.0 + 6.4 && t < 4.0 + 7.0, "slept at {t} s");
+}
+
+/// 9. Round 2 echo case with the short hold: feedback 0.9, mix knob at 0 (silent output, ringing loop), then the mix opens at 3 s.
+/// The twin and the sleeper agree to the sample, and the sleeper never skipped a block while the loop rang above the threshold.
+#[test]
+fn echo_schleife_mix_null_dann_auf_kein_echo_geht_verloren() {
+    let g = graph(
+        &format!(r#"{EIN_AUS},{{"id":"k","art":"regler","nr":1,"min":0,"max":1}},{{"id":"d","art":"delay","max":100,"zeit":50,"fb":0.9,"daempf":0,"glatt":0}}"#),
+        r#"{"von":"k.aus","nach":"d.mix"},{"von":"e.l","nach":"d.l"},{"von":"e.r","nach":"d.r"},{"von":"d.l","nach":"o.l"},{"von":"d.r","nach":"o.r"}"#,
+    );
+    let ev = [(0usize, 1usize, 0.0f32), (3 * SR as usize, 1, 1.0)];
+    let l = zwilling_lauf(&g, 5 * SR as usize, &impuls_bei_null(1.0), &ev, 3 * SR as usize);
+    assert!(l.spitze_ab > 1e-3, "the ringing loop must be audible once the mix opens, got {}", l.spitze_ab);
+    assert!(l.abstand < 1e-6, "distance {}", l.abstand);
+    assert!(l.erster_schlaf.is_none(), "the stage slept while the loop rang: {:?}", l.erster_schlaf);
+}
+
+/// 9b. The gain-1 loop (fx-pitch-glatt, Repeat at its maximum) fed for a second, then 20 s of silence: never asleep, equal to the twin
+#[test]
+fn schleife_mit_gewinn_eins_kein_schlaf_und_gleich_dem_zwilling() {
+    let json = include_str!("../demos/fx-pitch-glatt.json");
+    let rausch = rauschen(1.0);
+    let ev = [(0usize, 15usize, 1.0f32)];
+    let l = zwilling_lauf(json, 21 * SR as usize, &|i| rausch.get(i).copied().unwrap_or((0.0, 0.0)), &ev, 10 * SR as usize);
+    assert!(l.erster_schlaf.is_none(), "slept at {:?}", l.erster_schlaf);
+    assert!(l.spitze_ab > 1e-3, "the repeat loop must still be audible at 10 s, got {}", l.spitze_ab);
+    assert!(l.abstand < 1e-6, "distance {}", l.abstand);
+}
+
+/// 10. One test per kind with audio memory (`Schreibt`): a graph fed a 0.3 s noise burst, then silence, run against the twin with the
+/// short hold. Every echo, ring and freeze the kind can hold must keep the stage awake or come out the same after the sleep. `echo` is the
+/// sample from which the twin must still carry audio (the proof that there was something to lose), 0 when the kind rings from the start.
+fn art_haelt_wach(name: &str, g: &str, dauer_s: usize, echo: usize, ev: &[Ereignis], immer_wach: bool) {
+    art_haelt_wach_mit(name, g, dauer_s, echo, ev, immer_wach, true)
+}
+
+/// `etwas_da`: the twin must carry audio from `echo` on (false for a kind that holds nothing in this state)
+#[allow(clippy::too_many_arguments)]
+fn art_haelt_wach_mit(name: &str, g: &str, dauer_s: usize, echo: usize, ev: &[Ereignis], immer_wach: bool, etwas_da: bool) {
+    // 0.3 s of pink noise at the start: something long enough for every window of the kinds to catch
+    let burst = rauschen(0.3);
+    let l = zwilling_lauf(g, dauer_s * SR as usize, &|i| burst.get(i).copied().unwrap_or((0.0, 0.0)), ev, echo);
+    println!("ART\t{name}\tfirst sleep {:?} s\tskipped blocks {}\ttwin peak from {} s {:.3e}\tdistance {:.2e}", l.erster_schlaf.map(|s| s as f32 / SR), l.schlafbloecke, echo as f32 / SR, l.spitze_ab, l.abstand);
+    assert!(!etwas_da || l.spitze_ab > 1e-4, "{name}: nothing left to lose in the twin from {echo}, got {}", l.spitze_ab);
+    assert!(l.abstand < 1e-4, "{name}: the sleeper differs from the twin by {}", l.abstand);
+    if immer_wach { assert!(l.erster_schlaf.is_none(), "{name}: slept at {:?} while it holds audio for good", l.erster_schlaf); }
+}
+
+fn stereo(knoten: &str) -> String {
+    graph(
+        &format!(r#"{EIN_AUS},{knoten}"#),
+        r#"{"von":"e.l","nach":"x.l"},{"von":"e.r","nach":"x.r"},{"von":"x.l","nach":"o.l"},{"von":"x.r","nach":"o.r"}"#,
+    )
+}
+
+fn mono(knoten: &str) -> String {
+    graph(
+        &format!(r#"{EIN_AUS},{knoten}"#),
+        r#"{"von":"e.l","nach":"x.x"},{"von":"x.aus","nach":"o.l"},{"von":"x.aus","nach":"o.r"}"#,
+    )
+}
+
+#[test]
+fn art_leitung_haelt_wach() {
+    // a 1.9 s line: the echo comes at 1.9 s, beyond the 2 s floor only by the ring (131072 + 1 s = 3.7 s hold)
+    art_haelt_wach("leitung", &mono(r#"{"id":"x","art":"leitung","max":2000,"zeit":1900,"glatt":0}"#), 8, 90_000, &[], false);
+}
+
+#[test]
+fn art_delay_haelt_wach() {
+    art_haelt_wach("delay", &stereo(r#"{"id":"x","art":"delay","max":2000,"zeit":1900,"fb":0.5,"mix":1,"daempf":0,"glatt":0}"#), 12, 90_000, &[], false);
+}
+
+#[test]
+fn art_multitap_haelt_wach() {
+    art_haelt_wach("multitap", &stereo(r#"{"id":"x","art":"multitap","max":5000,"taps":1,"laenge":4800,"fb":0,"mix":1,"glatt":0}"#), 12, 220_000, &[], false);
+}
+
+#[test]
+fn art_kamm_haelt_wach() {
+    art_haelt_wach("kamm", &mono(r#"{"id":"x","art":"kamm","hz":60,"fb":0.95,"daempf":0,"mix":1}"#), 6, 0, &[], false);
+}
+
+#[test]
+fn art_rueckwaerts_haelt_wach() {
+    // the reversed segment of 3 s comes out after 3 s; fb 0 so nothing rings on
+    art_haelt_wach("rueckwaerts", &stereo(r#"{"id":"x","art":"rueckwaerts","max":3000,"zeit":3000,"fb":0,"mix":1}"#), 12, 2 * SR as usize + 90_000, &[], false);
+}
+
+#[test]
+fn art_chorus_haelt_wach() {
+    // at mix 0 the chorus keeps writing its ring: the impulse in it must not make the sleeper differ once the mix opens
+    let g = graph(
+        &format!(r#"{EIN_AUS},{{"id":"k","art":"regler","nr":1,"min":0,"max":1}},{{"id":"x","art":"chorus","modus":2}}"#),
+        r#"{"von":"k.aus","nach":"x.mix"},{"von":"e.l","nach":"x.x"},{"von":"x.l","nach":"o.l"},{"von":"x.r","nach":"o.r"}"#,
+    );
+    art_haelt_wach("chorus", &g, 5, 0, &[(0, 1, 1.0)], false);
+}
+
+#[test]
+fn art_tonhoehe_haelt_wach() {
+    art_haelt_wach("tonhoehe", &mono(r#"{"id":"x","art":"tonhoehe","st":5,"fenster":200,"mix":1}"#), 5, 0, &[], false);
+}
+
+#[test]
+fn art_fdn_im_freeze_haelt_nichts_und_schlaeft() {
+    // `freeze` is a fixed value of the graph and mutes the input (fdn.rs:216): a frozen line is never filled, so there is nothing to
+    // hold, the stage may sleep, and the sleeper equals the twin. (A frozen loop WITH content cannot occur: the loop recirculates
+    // through measured writes and would keep the stage awake by itself.)
+    let g = stereo(r#"{"id":"x","art":"fdn","mix":0.5,"freeze":1,"decay":3}"#);
+    let l = zwilling_lauf(&g, 6 * SR as usize, &impuls_bei_null(0.8), &[], BLOCK);
+    assert!(l.abstand < 1e-6, "distance {}", l.abstand);
+    assert_eq!(l.spitze_ab, 0.0, "a frozen line must stay empty");
+    assert!(l.erster_schlaf.is_some());
+}
+
+#[test]
+fn art_fdn_haelt_wach() {
+    art_haelt_wach("fdn", &stereo(r#"{"id":"x","art":"fdn","mix":0.5,"decay":2}"#), 14, 0, &[], false);
+}
+
+#[test]
+fn art_feder_haelt_wach() {
+    art_haelt_wach("feder", &stereo(r#"{"id":"x","art":"feder","mix":0.5,"decay":2}"#), 12, 0, &[], false);
+}
+
+#[test]
+fn art_limiter_haelt_wach() {
+    // an impulse of 0.8 under the ceiling: the look-ahead holds it for 2 ms, the smoother nothing; the sleeper must equal the twin
+    art_haelt_wach("limiter", &stereo(r#"{"id":"x","art":"limiter","decke":-24,"vorlauf":5,"release":1000}"#), 5, 0, &[], false);
+}
+
+/// 11. A compressor with a 2 s release: a loud burst, silence, the first note after the sleep equals the twin within 1e-3. The stage
+/// sleeps 2 s after the burst while the compressor still pulls the gain down; the wake has to put that state where the twin has it.
+#[test]
+fn kompressor_release_zwei_sekunden_erste_note_gleich_dem_zwilling() {
+    let g = stereo(r#"{"id":"x","art":"komp","schwelle":-40,"ratio":12,"knie":0,"attack":1,"release":2000,"makeup":0}"#);
+    let eingabe = |n: usize| {
+        let (a, b) = (ton_bei(0, 0.9)(n), ton_bei(3 * SR as usize, 0.3)(n));
+        (a.0 + b.0, a.1 + b.1)
+    };
+    // the burst, 3 s of silence (asleep from 2.3 s), a note at 3 s
+    let l = zwilling_lauf(&g, 4 * SR as usize, &eingabe, &[], 3 * SR as usize);
+    assert!(l.erster_schlaf.is_some_and(|t| t < 3 * SR as usize), "the stage must have slept before the note: {:?}", l.erster_schlaf);
+    assert!(l.spitze_ab > 0.01, "the note must be audible in the twin, got {}", l.spitze_ab);
+    assert!(l.abstand < 1e-3, "the first note after the sleep differs from the twin by {}", l.abstand);
+}
+
+/// 12. A gate with a 5 s release: the same, with the gate open for the burst and closing in the silence
+#[test]
+fn gate_release_fuenf_sekunden_erste_note_gleich_dem_zwilling() {
+    let g = stereo(r#"{"id":"x","art":"gate","schwelle":-30,"hyst":6,"tiefe":60,"attack":10,"release":5000}"#);
+    let eingabe = |n: usize| {
+        let (a, b) = (ton_bei(0, 0.9)(n), ton_bei(3 * SR as usize, 0.3)(n));
+        (a.0 + b.0, a.1 + b.1)
+    };
+    let l = zwilling_lauf(&g, 4 * SR as usize, &eingabe, &[], 3 * SR as usize);
+    assert!(l.erster_schlaf.is_some_and(|t| t < 3 * SR as usize), "the stage must have slept before the note: {:?}", l.erster_schlaf);
+    assert!(l.spitze_ab > 0.001, "the note must be audible in the twin, got {}", l.spitze_ab);
+    assert!(l.abstand < 1e-3, "the first note after the sleep differs from the twin by {}", l.abstand);
+}
+
+/// 12b. The other dynamics kinds the same way: the sleeper after a hold equals the twin on the first note
+#[test]
+fn kennlinie_folger_limiter_erste_note_gleich_dem_zwilling() {
+    let eingabe = |n: usize| {
+        let (a, b) = (ton_bei(0, 0.9)(n), ton_bei(3 * SR as usize, 0.3)(n));
+        (a.0 + b.0, a.1 + b.1)
+    };
+    let faelle = [
+        ("kennlinie", stereo(r#"{"id":"x","art":"kennlinie","funktion":1,"schwelle":-30,"knie":0,"attack":2,"release":2000,"daempf_max":40,"gain_max":0}"#)),
+        // the envelope follower scales the signal (a control source times audio): the level is the state that the sleep advances
+        ("folger", graph(
+            &format!(r#"{EIN_AUS},{{"id":"f","art":"folger","an":5,"ab":2500}},{{"id":"m","art":"mul"}},{{"id":"n","art":"mul"}}"#),
+            r#"{"von":"e.l","nach":"f.x"},{"von":"e.l","nach":"m.a"},{"von":"f.aus","nach":"m.b"},{"von":"e.r","nach":"n.a"},{"von":"f.aus","nach":"n.b"},{"von":"m.aus","nach":"o.l"},{"von":"n.aus","nach":"o.r"}"#,
+        )),
+        // the limiter after a loud burst: the gain smoother is still on its way back up to 1 at the sleep, 1 s release
+        ("limiter", stereo(r#"{"id":"x","art":"limiter","decke":-24,"vorlauf":5,"release":1000}"#)),
+    ];
+    for (name, g) in faelle {
+        let l = zwilling_lauf(&g, 4 * SR as usize, &eingabe, &[], 3 * SR as usize);
+        println!("DYN\t{name}\tfirst sleep {:?}\ttwin peak {:.3e}\tdistance {:.2e}", l.erster_schlaf.map(|s| s as f32 / SR), l.spitze_ab, l.abstand);
+        assert!(l.erster_schlaf.is_some_and(|t| t < 3 * SR as usize), "{name}: the stage must have slept before the note: {:?}", l.erster_schlaf);
+        assert!(l.spitze_ab > 0.001, "{name}: the note must be audible in the twin, got {}", l.spitze_ab);
+        assert!(l.abstand < 1e-3, "{name}: the first note after the sleep differs from the twin by {}", l.abstand);
+    }
+}
+
+/// 13. The state advance itself, block against block (no stage in between): a loud burst, `n` silent samples run through or told with
+/// `nach_stille`, then the same note. Compressor in both release modes, gate open and closed, over short and long sleeps.
+#[test]
+fn nach_stille_gleich_dem_durchlauf_komp_und_gate() {
+    use baukasten_dsp::gate::Gate;
+    use komp_dsp::{Einstellung, Komp};
+    let burst = |i: usize| 0.9 * (std::f32::consts::TAU * 220.0 * i as f32 / SR).sin();
+    for n in [1u64, 37, 480, 4_800, 48_000, 96_000, 240_000] {
+        for auto in [false, true] {
+            let mk = || {
+                let mut k = Komp::neu(SR as f64);
+                k.setze(&Einstellung { schwelle_db: -40.0, ratio: 12.0, knie_db: 6.0, attack_ms: 1.0, release_ms: 2000.0, ..Einstellung::default() });
+                k.setze_charakter(false, auto);
+                k
+            };
+            let (mut a, mut b) = (mk(), mk());
+            let (mut l, mut r): (Vec<f32>, Vec<f32>) = ((0..14_400).map(burst).collect(), (0..14_400).map(burst).collect());
+            a.block(&mut l, &mut r, None);
+            let (mut l, mut r): (Vec<f32>, Vec<f32>) = ((0..14_400).map(burst).collect(), (0..14_400).map(burst).collect());
+            b.block(&mut l, &mut r, None);
+            for _ in 0..n / 4800 { a.block(&mut vec![0.0; 4800], &mut vec![0.0; 4800], None); }
+            let rest = (n % 4800) as usize;
+            if rest > 0 { a.block(&mut vec![0.0; rest], &mut vec![0.0; rest], None); }
+            b.nach_stille(n);
+            assert!((a.gr_db() - b.gr_db()).abs() < 1e-3, "komp auto {auto} n {n}: gain reduction {} against {}", a.gr_db(), b.gr_db());
+            let note = |k: &mut Komp| { let mut l: Vec<f32> = (0..2_400).map(|i| 0.3 * (std::f32::consts::TAU * 330.0 * i as f32 / SR).sin()).collect(); let mut r = l.clone(); k.block(&mut l, &mut r, None); l };
+            let (ya, yb) = (note(&mut a), note(&mut b));
+            let d = ya.iter().zip(&yb).map(|(x, y)| (x - y).abs()).fold(0.0f32, f32::max);
+            assert!(d < 1e-3, "komp auto {auto} n {n}: first note differs by {d}");
+        }
+        // gate: open after the burst (the envelope of 10 ms keeps it open for a while), closing in the silence; release 5 s
+        for schwelle in [-30.0f32, -60.0] {
+            let mut a = Gate::neu(schwelle, 6.0, 60.0, 10.0, 5000.0, SR);
+            let mut b = Gate::neu(schwelle, 6.0, 60.0, 10.0, 5000.0, SR);
+            for i in 0..14_400 { a.prozess(burst(i), burst(i)); b.prozess(burst(i), burst(i)); }
+            for _ in 0..n { a.prozess(0.0, 0.0); }
+            b.nach_stille(n);
+            assert_eq!(a.offen(), b.offen(), "gate {schwelle} n {n}");
+            assert!((a.verstaerkung() - b.verstaerkung()).abs() < 1e-4 * a.verstaerkung().max(1e-3), "gate {schwelle} n {n}: gain {} against {}", a.verstaerkung(), b.verstaerkung());
+            for i in 0..2_400 {
+                let x = 0.3 * (std::f32::consts::TAU * 330.0 * i as f32 / SR).sin();
+                let (ya, yb) = (a.prozess(x, x), b.prozess(x, x));
+                assert!((ya.0 - yb.0).abs() < 1e-3, "gate {schwelle} n {n} sample {i}: {} against {}", ya.0, yb.0);
+            }
+        }
+    }
+}
+
+/// 14. A falter with a knob or modulation on `symmetrie` is a source (a DC term makes silence in non-silent out): not eligible when
+/// that output reaches the output; eligible when `symmetrie` is fixed at 0 (constant or absent).
+#[test]
+fn falter_symmetrie_regler_ist_eine_quelle_fest_null_nicht() {
+    let mit = |sym: &str, kante: &str| graph(
+        &format!(r#"{EIN_AUS},{{"id":"k","art":"regler","nr":1,"min":-1,"max":1}},{{"id":"x","art":"falter","antrieb":6{sym}}}"#),
+        &format!(r#"{{"von":"e.l","nach":"x.x"}}{kante},{{"von":"x.aus","nach":"o.l"}},{{"von":"x.aus","nach":"o.r"}}"#),
+    );
+    // absent: 0 by default
+    assert!(pruefe(&mit("", ""), SR).tauglich);
+    // fixed 0
+    assert!(pruefe(&mit(r#","symmetrie":0"#, ""), SR).tauglich);
+    // fixed non-zero: a DC offset that is there without input
+    assert!(!pruefe(&mit(r#","symmetrie":0.2"#, ""), SR).tauglich);
+    // a knob on it
+    let u = pruefe(&mit("", r#",{"von":"k.aus","nach":"x.symmetrie"}"#), SR);
+    assert!(!u.tauglich, "{u:?}");
+    assert!(u.grund.contains("output"), "{}", u.grund);
+}
+
+/// 15. A free-running LFO whose rate knob changed during the sleep moves on at the rate the knob has at the wake (the value is at hand
+/// in the slot of the folded knob); the twin that ran through the silence ran at the new rate too.
+#[test]
+fn lfo_rate_regler_waehrend_des_schlafs_laeuft_mit_dem_neuen_wert_weiter() {
+    let g = graph(
+        &format!(r#"{EIN_AUS},{{"id":"k","art":"regler","nr":1,"min":0.5,"max":8}},{{"id":"m","art":"lfo","form":0}},{{"id":"x","art":"mul"}},{{"id":"y","art":"mul"}}"#),
+        r#"{"von":"k.aus","nach":"m.rate"},{"von":"e.l","nach":"x.a"},{"von":"m.aus","nach":"x.b"},{"von":"e.r","nach":"y.a"},{"von":"m.aus","nach":"y.b"},{"von":"x.aus","nach":"o.l"},{"von":"y.aus","nach":"o.r"}"#,
+    );
+    let (mut a, mut b) = (uebersetze(&g, SR).unwrap(), uebersetze(&g, SR).unwrap());
+    for p in [&mut a, &mut b] { p.setze_regler(1, 0.2); }
+    let ton = |n: usize| { let v = 0.5 * (std::f32::consts::TAU * 440.0 * n as f32 / SR).sin(); (v, 0.7 * v) };
+    let mut n = 0usize;
+    while n < SR as usize {
+        rechne(&mut a, &mut |i| ton(i), n);
+        rechne(&mut b, &mut |i| ton(i), n);
+        n += BLOCK;
+    }
+    // the knob moves at the start of the silence; the twin runs 30 s at the new rate, the sleeper is told afterwards
+    a.setze_regler(1, 0.9);
+    b.setze_regler(1, 0.9);
+    let schlaf = 30 * SR as usize / BLOCK * BLOCK;
+    for k in 0..schlaf / BLOCK { rechne(&mut a, &mut stille, n + k * BLOCK); }
+    n += schlaf;
+    b.schlaf_vorbei(schlaf as u64);
+    let mut abstand = 0.0f32;
+    for k in 0..(SR as usize / BLOCK) {
+        let sig = |i: usize| ton(i - n);
+        let (_, _, _, ya) = rechne(&mut a, &mut |i| sig(i), n + k * BLOCK);
+        let (_, _, _, yb) = rechne(&mut b, &mut |i| sig(i), n + k * BLOCK);
+        for (x, y) in ya.iter().zip(&yb) { abstand = abstand.max((x.0 - y.0).abs()).max((x.1 - y.1).abs()); }
+    }
+    assert!(abstand < 1e-4, "the LFO phase after the sleep differs from the twin by {abstand}");
+}

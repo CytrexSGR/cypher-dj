@@ -18,6 +18,7 @@ Run: `python3 djk/tools/tour/j5.py --instanz b [--kurz]`. The instance is starte
 import argparse
 import math
 import os
+import re
 import sys
 import time
 
@@ -40,13 +41,18 @@ TAKTE = 8
 
 
 def code_zahl(quelle=None):
-    """Tools in hand.ts: one entry per line that starts with `  { name: '` (the counting rule of werkzeugzahl.mjs)."""
-    if quelle is None:   # hand.ts plus the modules split off it (header "Moved unchanged out of hand.ts")
+    """Tools of the hand: one entry per line that starts with `  { name: '`, in hand.ts and in the tool modules (the counting rule of werkzeugzahl.mjs and hand_source.mjs)."""
+    if quelle is None:   # hand.ts plus the tool modules: the rule of djk/hand/tests/support/hand_source.mjs
         ordner = os.path.join(L.DJK, "hand")
         dateien = [os.path.join(ordner, "hand.ts")]
         for n in sorted(os.listdir(ordner)):
-            if n.endswith(".ts") and n != "hand.ts" and "Moved unchanged out of hand.ts" in open(os.path.join(ordner, n), encoding="utf-8").read(600):
-                dateien.append(os.path.join(ordner, n))
+            if n.endswith(".ts") and n != "hand.ts":
+                with open(os.path.join(ordner, n), encoding="utf-8") as f:
+                    text = f.read()
+                # a module split off hand.ts keeps the header "Moved unchanged out of hand.ts" in its first 600 characters; a module written as a tool module
+                # from the start (hand_vox.ts, hand_schritte.ts, ...) has no such header and is told by its `export const WERKZEUGE_` list
+                if "Moved unchanged out of hand.ts" in text[:600] or re.search(r"^export const WERKZEUGE_", text, re.M):
+                    dateien.append(os.path.join(ordner, n))
     else:
         dateien = [quelle]
     zahl = 0
@@ -115,7 +121,7 @@ def _schritte(t, z, befehl, live_url, frist_s, tempo_frist_s, anlauf_s):
         if len(set(namen)) != len(namen):
             t.rot("a tool name is listed twice")
         if len(namen) != code:
-            t.rot(f"the server lists {len(namen)} tools, hand.ts has {code}")
+            t.rot(f"the server lists {len(namen)} tools, the hand sources have {code}")
 
     with t.schritt("j5.acht_takte", f"the agent builds {TAKTE} bars through tool calls: project, kit track, pattern clip", pflicht=True) as w:
         _ok(hand.rufe("proj_neu", {"name": f"tour-j5-{int(time.time())}"}), "proj_neu")

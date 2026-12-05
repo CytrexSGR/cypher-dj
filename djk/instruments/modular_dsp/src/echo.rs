@@ -38,6 +38,7 @@ pub struct Echo {
     k_tp: f32,
     tp: [f32; 2],
     pingpong: bool,
+    spitze: crate::spitze::Spitze,
 }
 
 impl Echo {
@@ -50,7 +51,7 @@ impl Echo {
         let k_glatt = if glatt_ms > 0.0 { 1.0 - (-1.0 / (glatt_ms as f64 * je_ms as f64)).exp() } else { 1.0 };
         let k_tp = if daempf_hz > 0.0 { 1.0 - (-2.0 * std::f32::consts::PI * daempf_hz.min(0.45 * sr) / sr).exp() } else { 1.0 };
         Echo { buf: [vec![0.0; laenge], vec![0.0; laenge]], maske: laenge - 1, pos: 0, je_ms, max_ms, fest, ap: [(0.0, 0.0); 2],
-               zeit: 0.0, erst: true, k_glatt, k_tp, tp: [0.0; 2], pingpong }
+               zeit: 0.0, erst: true, k_glatt, k_tp, tp: [0.0; 2], pingpong, spitze: Default::default() }
     }
 
     /// Thiran auf Seite `s`: liest w[n − N] (vor dem Schreiben steht w[n − 1] bei `pos`)
@@ -89,8 +90,11 @@ impl Echo {
         let (rl, rr) = (fb * self.tp[0], fb * self.tp[1]);
         let (wl, wr) = if self.pingpong { ((l + r) * 0.5 + rr, rl) } else { (l + rl, r + rr) };
         self.pos = (self.pos + 1) & self.maske;
-        self.buf[0][self.pos] = null(wl);
-        self.buf[1][self.pos] = null(wr);
+        let (wl, wr) = (null(wl), null(wr));
+        self.spitze.merke(wl);
+        self.spitze.merke(wr);
+        self.buf[0][self.pos] = wl;
+        self.buf[1][self.pos] = wr;
         (l + mix * yl, r + mix * yr)
     }
 
@@ -101,6 +105,12 @@ impl Echo {
             || self.ap.iter().any(|(x, y)| (*x != 0.0 && x.abs() < f64::MIN_POSITIVE) || (*y != 0.0 && y.abs() < f64::MIN_POSITIVE))
     }
 
+    /// After a sleep: the time smoother starts at its target again (the sleeping stage followed the knobs; a twin that kept running has
+    /// long arrived), the damping state of silence is zero
+    pub fn nach_schlaf(&mut self) {
+        self.erst = true;
+    }
+
     pub fn zuruecksetzen(&mut self) {
         self.buf.iter_mut().for_each(|b| b.iter_mut().for_each(|v| *v = 0.0));
         self.pos = 0;
@@ -109,4 +119,10 @@ impl Echo {
         self.erst = true;
         self.tp = [0.0; 2];
     }
+}
+
+impl crate::spitze::Gedaechtnis for Echo {
+    fn spitze_nehmen(&mut self) -> f32 { self.spitze.nehmen() }
+    fn spitze_zaehle(&mut self, ja: bool) { self.spitze.zaehle(ja) }
+    fn spitze_schalte(&mut self, an: bool) { self.spitze.schalte(an) }
 }

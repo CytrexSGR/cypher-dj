@@ -123,6 +123,21 @@ def ton_band_db(x, f, von_s, bis_s, halb=1.0):
     return 10 * math.log10(a2 + 1e-24)
 
 
+PROM_OFFSETS_HZ = (-12, -9, -6, -4, 4, 6, 9, 12)      # probe bands next to the marker: the program floor in the marker's own bin
+PROM_BODEN_DB = -90.0                                  # a synthetic signal without any program has no floor: do not read -240 dB as one
+
+
+def ton_prominenz_db(x, f, von_s, bis_s):
+    """How far the marker stands out of the program around it (dB): its band level minus the median of the probe bands beside it.
+
+    The level of a killed marker is not readable below the program floor of its bin, and since the loudness plan of 2026-12-04 that floor sits
+    about 20 dB under the marker's level before the swap, so a kill deeper than that shows as no more than that. Prominence does not need the
+    floor to be low: a marker that went into the program reads near 0 dB (-6 to +3 in the recordings), one that is there reads 10 to 20."""
+    import numpy as np
+    nachbarn = [ton_band_db(x, f + o, von_s, bis_s) for o in PROM_OFFSETS_HZ]
+    return ton_band_db(x, f, von_s, bis_s) - max(float(np.median(nachbarn)), PROM_BODEN_DB)
+
+
 def halb_anteil(einsatz, von_s, bis_s, periode_s):
     """How much of the onset strength lies half a beat after the strongest phase, relative to the strongest phase (0 = nothing, 1 = as strong)."""
     import numpy as np
@@ -169,9 +184,18 @@ def _gebraucht(z, *namen):
     assert not fehlt, "the steps before did not record: " + ", ".join(fehlt)
 
 
+KICK_BAND_GITTER = (100.0, 400.0)     # the band the grid is read in: the kick's punch, above the bass notes (see messe_gitter)
+
+
 def messe_gitter(x, z):
-    """Kick offsets of deck 2 against deck 1's grid, in ms: {'ueberlappung': .., 'allein': ..} plus the phases."""
-    einsatz = einsaetze(huellkurve(x))
+    """Kick offsets of deck 2 against deck 1's grid, in ms: {'ueberlappung': .., 'allein': ..} plus the phases.
+
+    The grid is read in 100 to 400 Hz, not in the 40 to 200 Hz of the other steps. Since the recordings of 2026-12-05 (the demo
+    was rebalanced by commit d0c8cf71c on 2026-12-04, probable cause, not isolated) the bass content of track two rises about as fast as its kick:
+    in 40 to 200 Hz the folded profile of deck 2 playing alone has two peaks
+    (about 313 and 338 ms against 318 for deck 1) and the higher one wins, which read +19.3 ms on the recording of 2026-12-05 21:03. In 100 to 400 Hz,
+    on the same recording, deck 2 reads -1.1 ms (both playing) and +0.2 ms (alone); on the recording of 2026-11-24 -2.7 and -1.0 ms."""
+    einsatz = einsaetze(huellkurve(x, *KICK_BAND_GITTER))
     plan = Zeitplan(z, einsatz)
     p = plan.periode
     ref = spitze_ms(profil(einsatz, plan.s(z.a_beat + 4), plan.s(z.b_beat - 2), p), p)       # deck 1 alone
@@ -217,6 +241,12 @@ def messe_bass(x, z, namen):
         # compensation adds. The compensated floor is highest in the early windows, so the best bound on the killed marker is a low quartile.
         vor = float(np.percentile(vor_je_fenster, 50 if richtung < 0 else 25))
         danach = ton_band_db(x, f, *nach)
+        prom_vor = float(np.median([ton_prominenz_db(x, f, plan.s(b), plan.s(b + breite))
+                                    for b in np.arange(z.swap_beat - 16, z.swap_beat - breite + 0.01, 1.0)]))
+        prom_nach = ton_prominenz_db(x, f, *nach)
+        out[f"deck{nr}_prom_vor_db"] = round(prom_vor, 1)
+        out[f"deck{nr}_prom_nach_db"] = round(prom_nach, 1)
+        out[f"deck{nr}_prom_wechsel_db"] = round(prom_vor - prom_nach if nr == 1 else prom_nach - prom_vor, 1)
         erwartet = vor + richtung * fader                       # what the fader alone would leave
         out[f"deck{nr}_vor_db"] = round(vor, 1)
         out[f"deck{nr}_nach_db"] = round(danach, 1)

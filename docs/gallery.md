@@ -1,15 +1,15 @@
 # Screenshots
 
-Taken on the development machine with our own songs, the factory sample packs and, in the DJ view, one track from the
-owner's library; the folder tree of the library is scrolled away or collapsed.
+Taken on the development machine with demo content: the factory sample packs and projects and patterns made for the
+pictures. The folder tree of a library is scrolled away or collapsed.
 
 ![DJ view with four places around one mixer: a track deck, the SEQ deck SEQ 2, the Strudel place and the LOOP 1 deck, with the scene row under the header](screens/dj-view.png)
 
-![The LOOP 1 place: four tracks of eight cells, launch grid, STOP ALL, and the channel strip row opened with STRIP (EQ, HALL and DELAY sends, effect slot)](screens/loop-deck.png)
+![The LOOP 1 place: four tracks of eight cells, launch grid, STOP ALL, and the channel strip row of each track opened with STRIP](screens/loop-deck.png)
 
-![SEQ deck in its large view: a kit pattern and three Cypher Modular patterns with pitch, velocity and curve lanes; empty lanes hidden, PLAY per deck](screens/seq-deck.png)
+![SEQ deck in its large view: a kit pattern and three Cypher Modular patterns with pitch and curve lanes; empty lanes hidden, PLAY per deck](screens/seq-deck.png)
 
-![TRACKER view: the live container as tracker rows, with the song order, linked patterns and the instrument list](screens/tracker.png)
+![TRACKER view: the open project as tracker rows, with the song order and the instrument list](screens/tracker.png)
 
 ![Cypher Remix, the beat-synchronous remix station on FX3: scene, isolate, release, the touch pad and the source switches](screens/remix.png)
 
@@ -17,9 +17,9 @@ owner's library; the folder tree of the library is scrolled away or collapsed.
 
 ![PRODUCTION view: four stems under the muted original, the warp editor in COMPLEX mode](screens/production-warp-stems.png)
 
-![PRODUCTION view: an arrangement with MIDI clips, a resampled audio track, DRUMS and MUSIC groups and a return; the bass clip open in the piano roll](screens/production-view.png)
+![PRODUCTION view: an arrangement with MIDI clips and one clip open in the piano roll](screens/production-view.png)
 
-![Cypher Modular: the eight instrument knobs of a patch in the expanded EFFECTS view](screens/instrument-knobs.png)
+![A Cypher Modular instrument on a DJ channel: its front panel with the mixer knobs in the INSTRUMENTS drawer](screens/instrument-knobs.png)
 
 ![Device page of Mono Synth, MAIN tab: oscillators, mixer with sub and clean sub, filter with response curve, tuning, envelopes, LFO, voice and amp](screens/device-page-mono-synth.png)
 
@@ -35,7 +35,7 @@ owner's library; the folder tree of the library is scrolled away or collapsed.
 
 ![Media library, LOOPS tab: factory loops found by a search word, each with LOAD LOOP 1, LOAD LOOP 2 and a button into Strudel](screens/library-browser.png)
 
-![Effects strip under the DJ view: a compressor and a gate on every source channel, the master bus](screens/effects.png)
+![EFFECTS drawer of the DJ view: a card per channel with its gate and compressor, the effect returns FX3 and FX4, and the MASTER card](screens/effects.png)
 
 ![Cue tool: whole-track overview, 3-band waveform and eight cue pads](screens/cue-tool.png)
 

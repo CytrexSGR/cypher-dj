@@ -54,6 +54,10 @@ impl Ev {
 pub struct CypherBk {
     /// The program, 16 lanes wide, or 32 for a graph that asks for 17..=32 voices
     p: Breite,
+    /// Sleep bound (`baukasten_dsp::ruhe`), once per loaded graph: 0 = the graph must be computed in every block, else the
+    /// length in samples of its longest single audio-holding buffer (at least 1); the host holds that plus one second, as every buffer
+    /// is overwritten continuously and the buffers run in parallel
+    ruhe: u64,
     warte: [Ev; BK_MAX_EREIGNISSE],
     n_warte: usize,
     verloren: u32,
@@ -312,6 +316,9 @@ pub extern "C" fn cypher_bk_neu_wurzel(json: *const c_char, fs: f64, wurzel: *co
     });
     match r {
         Ok(Ok(p)) => Box::into_raw(Box::new(CypherBk {
+            // the text was valid UTF-8 and a graph above: the check cannot fail to read it; a panic inside counts as "not eligible"
+            ruhe: catch_unwind(|| text.to_str().ok().map(|s| baukasten_dsp::ruhe::pruefe(s, fs as f32)))
+                .ok().flatten().filter(|u| u.tauglich).map_or(0, |u| u.grenze.max(1)),
             rastet: je_breite!(p, q => q.rastende()),
             // the knobs start at the graph's `vorgabe` (target and smoothed state alike: no 20 ms glide from 0.5)
             ziel: je_breite!(p, q => q.regler_vorgaben()),
@@ -653,6 +660,35 @@ pub extern "C" fn cypher_bk_hat_eingang(h: *const CypherBk) -> u32 {
 pub extern "C" fn cypher_bk_latenz(h: *const CypherBk) -> u32 {
     // SAFETY: h aus cypher_bk_neu oder null
     unsafe { h.as_ref() }.map_or(0, |b| je_breite!(b.p, p => p.latenz()) as u32)
+}
+
+/// Sleep bound of the graph in samples (see `CypherBk::ruhe`): 0 = not eligible for sleeping (or h null), else the length of the
+/// longest single audio-holding buffer (not the sum: the buffers run in parallel). Fixed at load; the host reads it once per take-over.
+#[no_mangle]
+pub extern "C" fn cypher_bk_ruhe(h: *const CypherBk) -> u64 {
+    // SAFETY: wie cypher_bk_latenz
+    unsafe { h.as_ref() }.map_or(0, |b| b.ruhe)
+}
+
+/// Inner peak of the graph since the last call (insert stage sleep): the largest |value| any audio memory of the graph took in and any
+/// output of a node that carries host audio held, over the blocks run since the last call; starts over. A non-finite value comes back as
+/// NaN or infinity. The host calls it once after every block it runs; a stage sleeps only while this and the input and output peaks stay
+/// below the threshold. h null: 0. Allokiert nicht; nicht nebenläufig mit block.
+#[no_mangle]
+pub extern "C" fn cypher_bk_innere_spitze(h: *mut CypherBk) -> f32 {
+    // SAFETY: wie cypher_bk_note_an
+    unsafe { h.as_mut() }.map_or(0.0, |b| je_breite!(mut b.p, p => p.innere_spitze()))
+}
+
+/// The graph slept `samples` samples (the host skipped its blocks): call before the block that wakes it. Moves the free-running phases
+/// (LFO, clocks, chorus, reverb modulation, pitch heads) on by that time, lets smoothers (delay time, gains, modulation matrix) take their
+/// targets, puts the dynamics at rest. O(1), h null: no effect. Allokiert nicht; nicht nebenläufig mit block.
+#[no_mangle]
+pub extern "C" fn cypher_bk_schlaf_vorbei(h: *mut CypherBk, samples: u64) {
+    // SAFETY: wie cypher_bk_note_an
+    if let Some(b) = unsafe { h.as_mut() } {
+        je_breite!(mut b.p, p => p.schlaf_vorbei(samples));
+    }
 }
 
 /// Wächter-Eingriffe des Graphen (Programm::rettungen), h null: 0

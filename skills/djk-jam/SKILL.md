@@ -192,7 +192,7 @@ To ride a knob yourself, write `proj_aendern` with `geraet_param_setzen {spur_id
 limited to about two per second, so your ride is a staircase of half-second steps). A knob changed with `spur_aendern` and the whole `geraet` reloads
 the device and is not recorded as a ride. A fader ride is `spur_aendern {spur_id, fader_db}`.
 
-**What does not carry over.** A tempo change inside the take is not carried into the draft yet (the draft has one tempo). Pan, mute and solo
+**What does not carry over.** A tempo change inside the take is not carried into the draft. Pan, mute and solo
 moves, and rides of RB-338 and Surge parameters or of inserts, are not recorded.
 
 **Without a take: a scene order.** If you saved scenes, the draft can be built from them without playing a take:
@@ -204,8 +204,8 @@ jam {nach_produktion: true, szenen: [{szene: "intro", takte: 8}, {szene: "build"
 Each scene starts where the one before ended; a plain name gets `takte` bars (call level, default 8), `{szene, takte}` its own (1 to 64). Every section is a marker; the same name repeated in a row is one section. A track a scene does not name keeps its
 previous state. An unknown scene name is `szene_unbekannt` with the name in `detail`.
 
-**The sound as a file.** `mix_aufnahme {aktion: "start", name}` records the master mix of the whole studio to a WAV file and `stopp` ends it; the answer holds `luecken` and `spruenge`,
-and both 0 is a clean take. Use it for a jam the human wants to keep or send, in addition to the draft: the draft keeps the notes, the file keeps what was heard. Everything that sounds
+**The sound as a file.** `mix_aufnahme {aktion: "start", name}` records the master mix of the whole studio to WAV files and `stopp` ends it; a long recording is cut into files by itself (`segment_min`, default 60 minutes), and the answer of `stopp` holds `segmente` (the files; `datei` is only the start name and is not a file once the recording was cut), `luecken` and `spruenge`,
+and `luecken` and `spruenge` both 0 is a clean take. Use it for a jam the human wants to keep or send, in addition to the draft: the draft keeps the notes, the file keeps what was heard. Everything that sounds
 is on it, so start it when the room should be on the file, and do not start a second one (`mitschnitt_laeuft`).
 
 **Do not open the draft on your own while the music plays.** Opening it with `proj_oeffnen {slug}` switches the project and silences the

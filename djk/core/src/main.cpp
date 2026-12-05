@@ -195,6 +195,10 @@ int main(int argc, char** argv) {
   }
   g_kern = new cdj::Kern(start_bpm, ring, befehle, ereignisse);
   g_kern->setze_pruef_cue(pruef_cue);
+  {   // stage sleep of the Baukasten inserts: a stage with nothing to do costs nothing. CYPHERDJ_INSERT_RUHE=0 turns it off (the render and the tests never turn it on; a freeze, tap or export run suspends it while it runs)
+    const char* ruhe = std::getenv("CYPHERDJ_INSERT_RUHE");
+    g_kern->setze_arr_insert_ruhe(!(ruhe && std::strcmp(ruhe, "0") == 0));
+  }
   // Scheibe 35, Plan E7: Mapping beim Start aus <Konfig-Ordner nach Z2>/controller/<controller_geraet>.json. Fehlt oder
   // bricht es, läuft der Kern ohne Controller und meldet den Fehler mit Zeile (die Musik hängt nicht an der Hand).
   const std::string std_pfad = cdj::standard_konfig_pfad(inst);

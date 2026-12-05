@@ -67,6 +67,8 @@ pub mod notenwahl;
 pub mod tonhoehe;
 pub mod takt;
 pub mod multitap;
+pub mod ruhe;
+pub mod spitze;
 pub mod kennlinie;
 pub mod feder;
 pub mod phoenix;

@@ -120,6 +120,7 @@ now. `hoeren` plays a place without writing, `waehlen` writes the pick as one un
 A station round and the build path `dub-akkord` (`bauweg`, `kick_id`) change structure instead of one knob.
 Read `references/sound-and-machines.md` before the first round, and for a kick tuned to the bass (`kick-synth`), `modulation` (the slot matrix of a graph), `steckfeld`, `graph_plaetze`, `graph_studio`,
 foreign plugins (`plugins`) and the groove machine (`maschine`, also how a machine becomes an arrangement).
+`proj_bk {aktion: "lage" | "merken" | "laden"}` handles the sound snapshot of the open project, the Baukasten graph on `erz/2`, `erz/3`, `deck/1|2` and `pad/1|2` (`fx/3`, `fx/4` on request) with the knob values: `lage` compares the saved with the live state, `merken` saves what is loaded now (one undo step), `laden` applies the saved sound. Refused: `ki_gestoppt`, `bk_nicht_geladen`, `bk_nichts_geladen`, `kein_projekt`; a channel whose stream has AUTO off is skipped (`auto_aus`).
 
 ## Slices, kits and sample instruments
 
@@ -216,10 +217,8 @@ the ceiling. Raise `gain` in small steps; the limiter should reduce by about 3 d
 ## Limits and other meters
 
 - At most 128 tracks, 16 groups, 8 returns, 32 Baukasten tracks per project (rack members count), 8 kit devices and 8 rack devices; a command that would pass one is refused.
-- One tempo and one meter per project: a tempo change inside a MIDI file is counted in the import report and not mapped. Plugin instruments share the two Surge host places (a third is `slot_belegt`); plugin effects sit on `host` stages, `insert_info` gives their `max_stufen` (`references/sound-and-machines.md`).
-- `taktart_setzen {taktart: [n, 4]}` (n 2 to 12) sets another meter; other denominators are refused. The ruler and the bar fields follow it, but the
-  tool text says the core still counts metronome accent, count-in and start quantise in bars of four beats, and the pattern tool documents one cycle as four
-  beats. In such a project read a pattern clip back (`proj_noten`: `laenge_beats`, `beat_bis`) before you plan bar lengths.
+- One meter per project and, unless a tempo map is set, one tempo. A project can carry a tempo map of at most 31 entries (`proj_aendern` `tempo_karte_setzen`, `tempo_punkt`, `tempo_punkt_weg`; `proj_transport` `tempo_karte_an`/`tempo_karte_aus`; 60 to 200 BPM). `proj_midi_import` turns the tempo changes of a file into map entries (`karte_eintraege`), and freeze, resample, bounce, merge and recording run under the map and carry `karten_stempel`. Plugin instruments share the two Surge host places (a third is `slot_belegt`); plugin effects sit on `host` stages, `insert_info` gives their `max_stufen` (`references/sound-and-machines.md`).
+- `taktart_setzen {taktart: [n, 4]}` (n 2 to 12) sets another meter; other denominators are refused. The ruler, the bar fields, the metronome accent, the count-in, the start quantise and the recording start follow the meter (a bar is n beats). Pattern clips stay four beats per cycle at every meter, so read a pattern clip back (`proj_noten`: `laenge_beats`, `beat_bis`) before you plan how many cycles fill a bar.
 
 ## When something goes wrong
 
@@ -234,7 +233,7 @@ the ceiling. Raise `gain` in small steps; the limiter should reduce by about 3 d
 | `kit_unbekannt`, `klang_unbekannt` | a name that does not exist | read the list in the answer, pick from it |
 | `muster_fehler` | the pattern does not parse | fix the line and column it names |
 | `wirt_fehlt` | the Surge host of a production slot is down | `instrumente {produktion: [slot]}`, then again |
-| `live_laeuft` | the live set sounds; a project switch would silence it | save, announce, `stille`, then switch (skill `djk-live`) |
+| `live_laeuft` | the live set sounds; a project switch would silence it | save, announce, `stille {alles: true}` (plain `stille` leaves decks and the transport running), then switch (skill `djk-live`) |
 | `wiedergabe_nicht_geladen` | the core refused to load the playback of this revision; a start would play an older one or nothing | read `text` (`ursachen` names a graph and the sample file it lacks), fix that, change something so a new revision loads, `proj_lage` again |
 
 **The core can refuse a whole playback for one bad thing**, with no word from the commands. When it did, `proj_lage` carries `kern.nicht_geladen` (`rev_nicht_geladen`, `kern_grund`, `text`, `ursachen`),
@@ -244,4 +243,4 @@ A `proj_aendern` that leaves two clips of one track overlapping answers the hint
 
 After a mistake that reached the project, `proj_undo` is the clean way back, `proj_redo` brings an undone step back until the next change, and `proj_verlauf` lists the steps with
 who made them. `proj_versionen` and `proj_version_sichern` keep named states; save one before a large change. `proj_versionen {vergleich: [a, b]}` (two ids from the list, `"jetzt"` is the open state) changes nothing and answers what changed from a to b in project terms: `vergleich.zeile` is the three biggest changes in one line, `gleich` is true when nothing differs, and the other fields (tempo, key, length, tracks, clips, notes, markers) are there only when they say something. Read it before `proj_version_zurueck`. `proj_version_zurueck {id}` restores one (it saves the current state as
-"before restore" and reopens the project, so it is refused like any project switch). `proj_liste` lists the projects.
+"before restore" and reopens the project, so it is refused like any project switch). `proj_liste` lists the projects; `proj_umbenennen {slug, name}` renames a stored project (the shown name only, the folder and slug stay; the open project cannot be renamed, `projekt_offen`).

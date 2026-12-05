@@ -6,7 +6,9 @@ chapter is that nothing drops out: no gap in the sound, no clipping, no audio dr
 
 The tour `python3 djk/tools/tour_cli.py j2 --instanz <letter>` plays exactly this set on a test instance and measures
 it. `--kurz` plays two minutes with a scene change every 20 seconds instead of thirty minutes with one every two
-minutes. The tour step in brackets names the check that goes with each stage.
+minutes. The tour step in brackets names the check that goes with each stage. Use one of the instance letters `b` to `f`: the
+tour starts and stops its own test instance, so it does not touch your studio. If the live studio is playing, the tour does
+nothing and ends with exit code 77.
 
 ## 1. Open the live set
 
@@ -15,13 +17,15 @@ sessions. The four containers A to D are the four places of the DJ view. [`j2.au
 
 ## 2. Fill the containers
 
-Each container has a header with the buttons **EMPTY**, **TRACK**, **STRUDEL**, **SEQ**, **LOOPS** and **STEMS**; the one you
+Each container has a header with the buttons **EMPTY**, **TRACK**, **STRUDEL**, **SEQ**, **LOOPS**, **STEMS** and **MACHINE**; the one you
 choose decides what the container holds, and the mixer strip in the middle is named after it ("A loops", "C strudel").
+This chapter uses LOOPS, STRUDEL and SEQ; MACHINE puts an RB-338 or TAKT-16 groove machine there.
 
 - **Loops.** Choose **LOOPS** for container A and for container B. Each loop deck (panels **LOOP 1** and **LOOP 2**)
-  has four tracks of eight cells; the numbers 1 to 8 on the left are the rows. Open **LIBRARY**, then its tab **LOOPS**,
-  and drag a loop onto an empty cell ("Empty: click to select it as load target (or drop a loop here)"). A scene is one
-  row: fill the same row on three tracks, then the next row with other loops.
+  has four tracks of eight cells; the numbers 1 to 8 on the left are the rows. Open **LIBRARY**, then its tab **LOOPS**.
+  Click an empty cell to select it as the load target ("Empty: click to select it as load target (or drop a loop here)"),
+  then click **LOAD LOOP 1** (or **LOAD LOOP 2**) on a loop row, or drag the loop onto the cell. Without a selected cell the
+  loop goes into the first empty cell. A scene is one row: fill the same row on three tracks, then the next row with other loops.
 - **Strudel.** Choose **STRUDEL** for container C. The streams are the tabs **DRUMS**, **BASS** and **MELODY**. Write a pattern
   into the text box of each, for example `s("bd*4, [~ hh]*4")`, and click **PLAY ⏎**.
 - **SEQ.** Choose **SEQ** for container D and click **+ pattern**. Click steps in its lanes (for example a kick on every
@@ -56,11 +60,13 @@ deck yet, put one there with **LOOPS**.
 
 ## 5. Stop and keep the recording
 
-Click the red **REC** key again (the header key reads "● REC 00:00" while it runs). For ten seconds it shows "Saved: <file name>"; hold the mouse over it to see the full
-path. The file is a stereo WAV of the master from the first click to the second. [`j2.mitschnitt`]
+Click the red **● REC** key (the same header key, now showing the running clock) again. For ten seconds it shows
+`Saved: <file name>`; hold the mouse over it to see the full path. A recording that was cut into several files reads
+`Saved: <file name> and N more files` (`and 1 more file` for two). Without a cut the file is a stereo WAV of the master from the first click to the second. [`j2.mitschnitt`]
 
 The tour opens the file and checks: it decodes without errors, it is as long as the set, no sample reaches 0 dBFS,
-there is no silent stretch of two seconds or more. [`j2.datei`]
+there is no silent stretch of two seconds or more. The quiet at the very start, while the tour opens the faders and starts the transport
+on the next bar, does not count; the report names how much of it the tour allowed. [`j2.datei`]
 
 If the key says the core is not running, start the studio first. If it says a recording is already running, stop that
 one first. Both answers leave your sound untouched.
@@ -68,15 +74,17 @@ one first. Both answers leave your sound untouched.
 ## 6. A controller on the set
 
 An Akai APC20 can drive scenes and faders. The tour cannot check this: it needs the device in the room. The step is
-reported as skipped, never as passed, and it belongs to the owner session J2. [`j2.apc20`]
+reported as skipped, never as passed, and has to be checked by hand with the device connected. [`j2.apc20`]
 
 ## 7. The loop deck pop-up: strips, slices, warp, devices
 
-Open the pop-up from a loop deck place; **×** or Esc closes it. It shows the same cells as the place, plus a strip for
+Open the pop-up with the **⤢** button in the head of a loop deck place (a double click on the deck name does the same);
+**×** or Esc closes it. It shows the same cells as the place, plus a strip for
 each track (fader, mute), a column of scenes, and a bottom area with the tabs **CLIP** and **DEVICES**. The clip editor has
 a **SLICES** tab ("SLICE BY" 1/8 cuts the cell into eight parts, a pad launches one of them, the play order is yours) and a
 **WARP** tab (**KEYLOCK** ON stretches the cell to the master tempo and keeps its pitch, OFF follows the tempo as
-re-pitch; the transpose moves the pitch on top). **DEVICES** puts an effect on the track.
+re-pitch; **SOURCE** tells the tab what tempo in BPM the cell was cut at). **TRANSPOSE** sits in the **CLIP** tab next to GAIN,
+START and LOOP and works only while KEYLOCK is on. **DEVICES** puts an effect on the track.
 
 The tour cannot click in a browser, so it drives the same routes the pop-up writes through and measures what you would
 hear. For this it loads one synthetic cell of four beats whose eight slices are eight different steady tones, so that a

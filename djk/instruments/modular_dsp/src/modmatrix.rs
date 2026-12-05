@@ -333,6 +333,15 @@ impl<const N: usize> ModZiel<N> {
         self.phase = if self.audio { 0 } else { (self.phase + 1) % BLOCK };
     }
 
+    /// The device slept (V3): the ramp and the depth smoothers take their targets at the next evaluation, as after a load.
+    pub(crate) fn springen(&mut self) {
+        self.phase = 0;
+        self.bereit = false;
+        for z in &mut self.tiefe_z {
+            *z = [f32::NAN; N];
+        }
+    }
+
     /// Back to the translated start (plug-in reset, rescue).
     pub(crate) fn zuruecksetzen(&mut self) {
         self.phase = 0;

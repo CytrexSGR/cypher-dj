@@ -4,13 +4,16 @@
 running Cypher DJ studio. It works the same controls you have on the studio page, through the studio's MCP server
 `djk-hand`. You choose the model.
 
+The profile is a lab feature: it is not part of the 1.0 promise (see Labs in the [README](../README.md#labs)), and it can
+change or be removed without notice.
+
 What the profile carries:
 
 - **The studio's tools.** The MCP server `djk/hand/hand.ts` of this checkout, with all its tools. Hermes keeps them behind
   its tool search, so the model loads only the ones it needs.
 - **Six skills**, from the folder [`skills/`](../skills/) of this repository (the installer copies them into the
   profile). `djk-live` (playing together with you over the decks), `djk-jam` (jamming in a module with eight tracks and scenes), `djk-production` (building a track in the arrangement),
-  `track-analysis` (turning a recording into loops, stems and cue points) and `djk-craft` (what to play: genres, grooves, bass,
+  `track-analysis` (turning a recording into loops, stems and cue points), `djk-craft` (what to play: genres, grooves, bass,
   chords and melody, sequences, arrangement, sound and mix, as cards with patterns that play) and `djk-measure` (which meter
   answers which question about the sound).
 - **An operating manual for the model** ([`SOUL.md`](music/SOUL.md)): its role in the room (it plays, you steer), how a
@@ -24,7 +27,8 @@ What the profile carries:
 
 ## Install
 
-You need Hermes Agent 0.22 or newer, Node.js, and this checkout with the studio installed (see `INSTALL.md`).
+You need Hermes Agent 0.22 or newer, Node.js 22.18 or newer, and a source checkout of the project with the studio installed
+(see [`INSTALL.md`](../INSTALL.md)). The `.deb` package does not contain the `hermes/` folder; it ships the skills only.
 
     bash hermes/install.sh
 

@@ -68,6 +68,7 @@ pub struct Multitap {
     fb_zeit_a: f64,
     fb_zeit: f64,
     erst: bool,
+    spitze: crate::spitze::Spitze,
 }
 
 impl Multitap {
@@ -105,6 +106,7 @@ impl Multitap {
             fb_zeit_a: 0.0,
             fb_zeit: 0.0,
             erst: true,
+            spitze: Default::default(),
         }
     }
 
@@ -197,9 +199,17 @@ impl Multitap {
         let v = self.fb_zeit.clamp(MIN_SAMPLES, self.max_samples) - 1.0;
         let (fl, fr) = (lagrange4(&self.buf[0], self.maske, self.pos, v), lagrange4(&self.buf[1], self.maske, self.pos, v));
         self.pos = (self.pos + 1) & self.maske;
-        self.buf[0][self.pos] = Self::schreibe(l + fb * fl);
-        self.buf[1][self.pos] = Self::schreibe(r + fb * fr);
+        let (wl_, wr_) = (Self::schreibe(l + fb * fl), Self::schreibe(r + fb * fr));
+        self.spitze.merke(wl_);
+        self.spitze.merke(wr_);
+        self.buf[0][self.pos] = wl_;
+        self.buf[1][self.pos] = wr_;
         (l + mix * wl, r + mix * wr)
+    }
+
+    /// After a sleep: tap times, levels and the feedback head start at their targets (no glide from the values of before the sleep)
+    pub fn nach_schlaf(&mut self) {
+        self.erst = true;
     }
 
     pub fn zuruecksetzen(&mut self) {
@@ -217,4 +227,10 @@ impl Multitap {
         self.fb_zeit = 0.0;
         self.erst = true;
     }
+}
+
+impl crate::spitze::Gedaechtnis for Multitap {
+    fn spitze_nehmen(&mut self) -> f32 { self.spitze.nehmen() }
+    fn spitze_zaehle(&mut self, ja: bool) { self.spitze.zaehle(ja) }
+    fn spitze_schalte(&mut self, an: bool) { self.spitze.schalte(an) }
 }

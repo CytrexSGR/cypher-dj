@@ -658,6 +658,9 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             (true, true) => Err(Fehler::Wert { knoten: k.to_string(), wert: "hart".to_string(), grund: "hart and sync exclude each other" }),
         }
     };
+    // inner peak (sleep V1): only an effect graph counts, and only blocks that no source feeds
+    let effekt = g.knoten.iter().any(|k| k.art == "eingang");
+    let getaintet = if effekt { crate::ruhe::getaintet(&g) } else { BTreeSet::new() };
     let mut schritte = Vec::with_capacity(reihe.len());
     let mut geladen = 0usize;
     let mut lat: BTreeMap<&str, usize> = BTreeMap::new();
@@ -763,7 +766,7 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             "lfsr" => Schritt::Lfsr { hz: q("hz"), aus: aus(k, "aus"), kurz: w("kurz") == 1.0, l: [Lfsr::default(); N] },
             "sem" => Schritt::Sem { x: q("x"), cutoff: q("cutoff"), reso: q("reso"), form: q("form"), aus: aus(k, "aus"), bp: aus(k, "bp"), f: [Sem::default(); N] },
             "saett" => Schritt::Saett { x: q("x"), antrieb: q("antrieb"), aus: aus(k, "aus"), a: [Adaa1::default(); N] },
-            "glatt" => Schritt::Glatt { x: q("x"), setzen: q("setzen"), aus: aus(k, "aus"), zeit: w("zeit"), z: [0.0; N] },
+            "glatt" => Schritt::Glatt { x: q("x"), setzen: q("setzen"), aus: aus(k, "aus"), zeit: w("zeit"), z: [0.0; N], springen: false },
             "ladder" => Schritt::Ladder {
                 x: q("x"),
                 cutoff: q("cutoff"),
@@ -1170,6 +1173,8 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             "ausgang" => Schritt::Ausgang { x: q("x"), l: q("l"), r: q("r") },
             andere => unreachable!("Art {andere} ist oben geprüft"),
         };
+        let mut s = s;
+        s.spitze_zaehle(effekt && !getaintet.contains(*k));
         schritte.push(s);
     }
     let latenz = reihe.iter().filter(|k| art_von[**k].art == "ausgang").map(|k| lat[*k]).max().unwrap_or(0);
@@ -1189,5 +1194,16 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             return Err(Fehler::Wert { knoten: k.id.clone(), wert: "rastet".to_string(), grund: "knobs with the same nr must agree on rastet" });
         }
     }
-    Ok(Programm::neu(g.name, g.stimmen, sr, schritte, n_slots, verzoegert.into_iter().collect(), regler_namen, latenz, vorgaben, rastend))
+    let wache: Vec<u32> = if effekt {
+        reihe.iter()
+            .filter(|k| !getaintet.contains(**k) && !matches!(art_von[**k].art, "eingang" | "ausgang"))
+            .flat_map(|k| art_von[*k].aus.iter().map(move |p| (*k, *p)))
+            .map(|(k, p)| slot[&(k.to_string(), p.to_string())] as u32)
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let mut p = Programm::neu(g.name, g.stimmen, sr, schritte, n_slots, verzoegert.into_iter().collect(), regler_namen, latenz, vorgaben, rastend);
+    p.setze_wache(wache);
+    Ok(p)
 }

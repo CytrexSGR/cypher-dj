@@ -91,6 +91,11 @@ impl<const N: usize> Programm<N> {
         }
     }
 
+    /// Is `slot` the output of a folded `regler` node (its slot holds the current knob value at any time)?
+    pub(crate) fn ist_gefaltet(gefaltet: &[Gefaltet], slot: usize) -> bool {
+        gefaltet.iter().any(|g| g.aus == slot)
+    }
+
     /// Writes every folded slot from the stored knob values (translation, `zuruecksetzen`, `setze_falten(true)`).
     pub(crate) fn schreibe_alle_gefaltet(&mut self) {
         let n = self.stimmen;

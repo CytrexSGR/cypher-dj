@@ -1,7 +1,7 @@
 # Third-party software
 
 cypher-dj is licensed under the GNU Affero General Public License v3.0 or later (see `LICENSE`).
-This file lists what it is built on. Versions are the ones the beta was built and tested with.
+This file lists what it is built on. Versions are the ones the release was built and tested with.
 
 ## Included in this repository
 
@@ -21,7 +21,7 @@ These files are copied verbatim into `djk/third_party/`. Each one is pinned by s
 | bs-roformer-infer (model code only) | 0.1.5 | MIT | `djk/third_party/bs_roformer/` (the BS-RoFormer network for stem separation, copied unchanged from the wheel) |
 
 Generated with Faust 2.70.3 and included as C++ in `djk/core/include/cypherdj/gen/`: the reverb
-(`zita_rev1_stereo` from Faust's `reverbs.lib`, Julius O. Smith III, STK-4.3 license, MIT-style).
+(`zita_rev1_stereo` from Faust's `reverbs.lib`, STK-4.3 license, MIT-style).
 Sources in `djk/core/gen/*.dsp`, rebuild with `djk/core/gen/generate.sh`.
 
 Re-implemented from a third-party table: the routings of the 32 DX7 algorithms of the `fm` block of Cypher Modular come from the
@@ -39,12 +39,25 @@ this repository.
 | OpenSSL | 3.0 | Apache-2.0 | sha256 in the loader |
 | Strudel | 1.2.6 | AGPL-3.0-or-later | pattern engine of the generators, loaded as modules |
 | Essentia | 2.1-beta6 | AGPL-3.0 | key and energy analysis in the workshop |
-| Model Context Protocol SDK | | MIT | agent interface ("the hand") |
+| Model Context Protocol server package (`@modelcontextprotocol/server`) | 2.4.0 | Apache-2.0 | agent interface ("the hand"); the SDK package `@modelcontextprotocol/sdk` 1.30.0 (MIT) is used only for its tests |
+| ajv (npm) | 8.20.0 | MIT | JSON schema checks of the contract between the conductor and its clients |
+| smol-toml (npm) | 1.9.0 | BSD-3-Clause | reads the TOML configuration of the conductor |
+| ws (npm) | 8.21.3 | MIT | WebSocket connections of the conductor (`djk/conductor`) |
 | Node.js | 22 | MIT | web interface, generators, agent interface |
 | Python, NumPy, SciPy, scikit-learn, soundfile, jsonschema | 3.12 | various permissive | workshop and analysis |
+| pandas, joblib (Python) | 3.0 and 1.5 or newer | BSD-3-Clause | key and energy analysis |
+| referencing, pytest (Python) | 0.37 and 8.4 or newer | MIT | schema loading and the Python tests |
+| Pillow (Python) | 10.2 or newer | MIT-CMU | the screens of the Traktor Kontrol S8 and the Maschine MK2 |
+| mutagen (Python, optional) | 1.47 or newer | **GPL-2.0-or-later** | tags and durations of your own files in `djk-bibliothek`; without it the catalog has no tags |
+| beat_this (Python) | 1.1.0 | MIT | beat and downbeat tracking in the workshop |
+| soxr (Python) | 1.1.0 | LGPL-2.1-or-later | resampling in the workshop |
+| swift-f0, onnxruntime (Python, optional) | 0.3.0, 1.32.0 | MIT | the neural pitch path of the note editor (model inside the swift-f0 package) |
+| faster-whisper, ctranslate2, av, tokenizers, huggingface_hub (Python, optional) | 1.2.1, 4.9.0, 19.0.2, 0.22.2, 1.12.0 | MIT, MIT, BSD-3-Clause, Apache-2.0, Apache-2.0 | lyrics transcription in the workshop. The model `large-v3` is not part of this repository and is never downloaded by cypher-dj: you put it into your Hugging Face cache and check its terms there |
 | realfft (Rust crate) | 3.5.0 | MIT | FFT for the band engine of the EQ, the Hall and Cypher Modular blocks (`djk/instruments/`) |
 | rustfft (Rust crate, via realfft) | 6.4.1 | MIT OR Apache-2.0 | the FFT behind realfft |
-| nih-plug (Rust crate, with its VST3 bindings) | | ISC; the VST3 bindings are GPL-3.0 | VST3 wrappers of the own instruments in `djk/instruments/` (EQ, Hall, Comp, RB-338, Labor), which are GPL-3.0-or-later for that reason |
+| nih-plug (Rust crate, with its VST3 bindings) | git de421011 | ISC; the VST3 bindings are GPL-3.0 | VST3 wrappers of the own instruments in `djk/instruments/` (EQ, Hall, Comp, Saturation, RB-338, Labor, Cypher Modular), which are GPL-3.0-or-later for that reason |
+| serde, serde_json (Rust crates) | 1.0.229, 1.0.152 | MIT OR Apache-2.0 | graph and preset files of Cypher Modular |
+| libc (Rust crate) | 0.2.190 | MIT OR Apache-2.0 | memory-mapped sample packs of Cypher Modular |
 
 ## Separate programs (own processes, talked to over JACK, MIDI or OSC)
 
@@ -58,7 +71,7 @@ this repository.
 
 | Component | License | Note |
 |---|---|---|
-| BS-RoFormer-SW weights (`BS-Rofo-SW-Fixed.ckpt`) | **not stated** | splits an audio clip into drums, bass, other, vocals, guitar and piano. The weights (about 700 MB) are not in this repository: `python -m werkstatt.weights_stems` fetches them from the Hugging Face repository `enerjazzer/BS-ROFO-SW-Fixed` and checks their sha256. That repository does not state a license for them. Check their terms before any commercial use |
+| BS-RoFormer-SW weights (`BS-Rofo-SW-Fixed.ckpt`) | **not stated** | splits an audio clip into drums, bass, other and vocals, which are always placed, and guitar and piano, which are placed only when they are audible (otherwise their signal stays in other). The weights (about 700 MB) are not in this repository: `python -m werkstatt.weights_stems` fetches them from the Hugging Face repository `enerjazzer/BS-ROFO-SW-Fixed` and checks their sha256. That repository does not state a license for them. Check their terms before any commercial use |
 | rotary-embedding-torch 0.9.1, einops 0.8.2, beartype 0.23.1 | MIT | runtime packages of the model, installed into the workshop's virtual environment |
 | PyTorch, torchaudio | BSD-3-Clause | runtime for the model |
 

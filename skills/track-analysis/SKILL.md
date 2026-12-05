@@ -90,7 +90,7 @@ Five traps, each paid for once.
 **`atempo` does not hit the length.** It rounds per block; of 16 files, 7 were more than 5 ms off, up to 14 ms. Over ten
 loop passes that is 140 ms, audible. Do not fix it by stretching 0.5 % too long on purpose and trimming to the sample
 count: that fixes the length and stretches the content, so the beats come 0.5 % too slow (about 2.4 ms per beat, 73 ms
-over 32 beats, measured on hand-cut loops; `docs/architecture/dossiers/08-analyse-passung.md`, P3). Fix: stretch exactly
+over 32 beats, measured on hand-cut loops). Fix: stretch exactly
 to the target length (Rubber Band `-D <seconds>`, or `atempo` with the exact rate and padding), trim only the rounding
 remainder (`atrim=end_sample=N`), and measure the beat drift of the result against a rigid grid: it must be zero.
 
@@ -122,7 +122,7 @@ meters say so themselves: `-200` (`pegel`), `leer` and `veraltet` (`spektrum`), 
 - Wait for those flags to clear, instead of guessing a wait per run; the wait depends on the tail of the previous sample.
 - Before "silent" becomes a finding: a **second, independent instrument**. A recording of the system output (`parec` on
   the monitor of the default sink, with a moment of lead-in) depends on nothing the engine does. Inside the studio,
-  `mix_aufnahme` writes the master mix to a WAV that `analyse_referenz {aktion: messen, quelle: {art: datei, pfad}}` reads:
+  `mix_aufnahme` writes the master mix to WAV files (cut every `segment_min` minutes, default 60: `<name>-01.wav`, `<name>-02.wav` ...) that `analyse_referenz {aktion: messen, quelle: {art: datei, pfad}}` reads, one file at a time:
   independent of the meter buffers, not of the engine.
 
 ## Listening means measuring, and measuring needs a zero point

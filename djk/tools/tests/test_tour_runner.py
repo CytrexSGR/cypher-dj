@@ -5,6 +5,7 @@ import os
 import socket
 import struct
 import subprocess
+import types
 import sys
 import threading
 import time
@@ -328,6 +329,68 @@ def test_instanz_start_refuses_a_foreign_running_instance(monkeypatch):
     with pytest.raises(RuntimeError, match="already"):
         L.Instanz("b").start()
     assert started == []
+
+
+def _attrappe_start(monkeypatch, befehle, shm_inhalt=()):
+    """djk-start, djk-starter and the page are fakes: every command is logged, djk-start leaves some state in the instance folder."""
+    monkeypatch.setattr(L.dauerlauf, "einheiten_aktiv", lambda i: [])
+    monkeypatch.setattr(L.dauerlauf, "_sh", lambda *a, **k: subprocess.CompletedProcess(a, 0, "inactive", ""))
+
+    def lauf(args, *a, **k):
+        befehle.append(list(args))
+        if args[0].endswith("djk-start"):
+            for n in shm_inhalt:
+                os.makedirs(os.path.join(L.Instanz._test_shm, n), exist_ok=True)
+        return subprocess.CompletedProcess(args, 0, "", "")
+    monkeypatch.setattr(L.subprocess, "run", lauf)
+    monkeypatch.setattr(L, "_http", lambda *a, **k: types.SimpleNamespace(code=200))
+
+
+def test_instanz_runs_the_starter_stages_before_djk_start_and_removes_the_folder_it_created(tmp_path, monkeypatch):
+    befehle = []
+    i = L.Instanz("c")
+    i.shm = str(tmp_path / "cypherdj-c")
+    i.kit_ordner = f"{i.shm}/tour/kits"
+    i.env.update(CYPHERDJ_KIT_ORDNER=i.kit_ordner, CYPHERDJ_BK_ORDNER=f"{i.shm}/tour/baukasten", CYPHERDJ_IMPORTE=f"{i.shm}/importe")
+    i.iso_ordner = [f"{i.shm}/tour/iso/{n}" for n in ("sampler", "klaenge")]
+    L.Instanz._test_shm = i.shm
+    _attrappe_start(monkeypatch, befehle, shm_inhalt=("bestand", "hotcues"))
+    i.start()
+    namen = [os.path.basename(b[0]) for b in befehle]
+    assert namen.index("djk-start") > max(k for k, n in enumerate(namen) if n == "djk-starter"), namen      # a fresh installation has no kit for djk-start yet
+    assert (Path(i.shm) / "hotcues").is_dir()
+    i.stopp()
+    assert not Path(i.shm).exists(), "the run created the folder, so it takes it away again"
+
+
+def test_the_removal_empties_read_only_store_folders_and_follows_no_link(tmp_path):
+    """The content store of an instance writes into folders dr-xr-xr-x: a plain rmtree cannot take them away."""
+    fremd = tmp_path / "fremd"
+    fremd.mkdir()
+    fremd.chmod(0o755)
+    ordner = tmp_path / "cypherdj-c" / "bestand" / "x" / "fassungen" / "128000_r1"
+    ordner.mkdir(parents=True)
+    (ordner / "basis.f32").write_bytes(b"0")
+    (ordner / "basis.f32").chmod(0o444)
+    ordner.chmod(0o555)
+    (tmp_path / "cypherdj-c" / "ausweg").symlink_to(fremd)
+    L._rmtree_schreibbar(str(tmp_path / "cypherdj-c"))
+    assert not (tmp_path / "cypherdj-c").exists()
+    assert fremd.is_dir() and (fremd.stat().st_mode & 0o777) == 0o755, "the folder behind the link was not touched"
+
+
+def test_instanz_start_refuses_stock_it_did_not_create_and_leaves_it_alone(tmp_path, monkeypatch):
+    befehle = []
+    i = L.Instanz("c")
+    i.shm = str(tmp_path / "cypherdj-c")
+    (Path(i.shm) / "bestand").mkdir(parents=True)
+    (Path(i.shm) / "hand.token").write_text("x")
+    _attrappe_start(monkeypatch, befehle)
+    with pytest.raises(RuntimeError, match="did not create"):
+        i.start()
+    assert befehle == []
+    i.stopp()                                   # nothing was started: nothing is touched
+    assert (Path(i.shm) / "bestand").is_dir() and (Path(i.shm) / "hand.token").read_text() == "x"
 
 
 def test_instanz_env_names_the_per_instance_folders():

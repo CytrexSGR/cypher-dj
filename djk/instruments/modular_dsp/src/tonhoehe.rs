@@ -48,6 +48,10 @@ pub struct Tonhoehe {
     /// glided window in ms and the coefficient of one glide stage
     fenster_gleit: Gleit,
     k_fenster: f64,
+    /// head speed and unity target of the last sample (what a sleep of n samples advances by)
+    rate_z: f64,
+    einklang_z: bool,
+    spitze: crate::spitze::Spitze,
 }
 
 impl Tonhoehe {
@@ -68,7 +72,18 @@ impl Tonhoehe {
             buf: vec![0.0; laenge], maske: laenge - 1, pos: 0, sr, koepfe, deglitch, phase, versatz: [0.0; 4], unity: 0.0,
             suche, vergleich, max_verz: (laenge - vergleich - 8) as f64,
             fenster_gleit: Gleit::default(), k_fenster: Gleit::koeffizient(FENSTER_GLEIT_MS, sr),
+            rate_z: 0.0, einklang_z: false, spitze: Default::default(),
         }
+    }
+
+    /// After a sleep of `n` samples (O(1)): the heads moved on by `n` times their last speed (they keep their spacing), the window glide
+    /// and the unity crossfade stand at their targets, as in a twin that kept running through the silence
+    pub fn nach_schlaf(&mut self, n: u64) {
+        for i in 0..self.koepfe {
+            self.phase[i] = (self.phase[i] + n as f64 * self.rate_z).rem_euclid(1.0);
+        }
+        self.fenster_gleit.springen();
+        self.unity = if self.einklang_z { 1.0 } else { 0.0 };
     }
 
     pub fn zuruecksetzen(&mut self) {
@@ -132,6 +147,7 @@ impl Tonhoehe {
     /// One sample. `st` semitones (-24..24), `cent` (-100..100), `fenster` ms (10..200), `mix` 0..1 (dry is the input delayed by half a window)
     #[inline]
     pub fn prozess(&mut self, x: f32, st: f32, cent: f32, fenster: f32, mix: f32) -> f32 {
+        self.spitze.merke(x);
         let x = if x.is_finite() { x.clamp(-GRENZE, GRENZE) } else { 0.0 };
         let x = if x.abs() < NULL { 0.0 } else { x };
         let st = if st.is_finite() { st.clamp(-24.0, 24.0) } else { 0.0 };
@@ -147,6 +163,7 @@ impl Tonhoehe {
         let fenster = self.fenster_gleit.schritt(fenster as f64, self.k_fenster);
         let w = fenster * 1e-3 * self.sr;
         let rate = (1.0 - ratio) / w;
+        (self.rate_z, self.einklang_z) = (rate, einklang);
         // advance; a head that wrapped is re-aimed at the end of the loop below
         let mut umbruch = [false; 4];
         for i in 0..self.koepfe {
@@ -191,4 +208,10 @@ impl Tonhoehe {
         let y = trocken + (wirk - trocken) * mix;
         if y.is_finite() { if y.abs() < NULL { 0.0 } else { y } } else { 0.0 }
     }
+}
+
+impl crate::spitze::Gedaechtnis for Tonhoehe {
+    fn spitze_nehmen(&mut self) -> f32 { self.spitze.nehmen() }
+    fn spitze_zaehle(&mut self, ja: bool) { self.spitze.zaehle(ja) }
+    fn spitze_schalte(&mut self, an: bool) { self.spitze.schalte(an) }
 }

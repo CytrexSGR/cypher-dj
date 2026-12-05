@@ -76,12 +76,11 @@ time in a session.
 - **A stream scope reads before the fader.** `oszilloskop` and `pegel strom/<n>` of a Baukasten stream show what the stream
   puts out, hot, whatever its fader says: a graph sat at -0.2 dBFS there while its channel was set far lower. Neither tells you
   what the master hears. Read `spur/<k>` or `master` as well, and never judge the level of the mix from the stream.
-- **Check a percussion part against the grid before it goes on the mix, below 150 BPM.** Ask `mischung {strom: ["erz/<n>"]}`
+- **Check a percussion part against the grid before it goes on the mix, up to 200 BPM.** Ask `mischung {strom: ["erz/<n>"]}`
   for the grid verdict (`raster`); it says `off the grid` per bar when fewer than 70 % of the onsets lie within 12 ms of the
-  best of three grids. Above 150 BPM in 4/4 the 16th is shorter than the onset detector pause (100 ms): a straight 16th hat at
-  174 BPM reads as steps of 100 and 160 ms (a 260 ms cycle, 3.016 16ths) that drift against the grid whatever the player did,
-  so the verdict gives no answer there; judge such a part by ear and by its pattern. Below that, the part waits until it is on
-  the grid. A part that is off the beat has three causes, in the order to check: a delay or echo that is not tied to the tempo (a graph on a
+  best of three grids. The detector has a dead time of 50 ms and dates straight 16ths up to 200 BPM in 4/4 within 2 ms. A 16th
+  shorter than 73 ms (about 205 BPM) gives no verdict, and between 200 and 205 BPM it may; you judge such a part by ear and by its pattern. Until the verdict
+  reads on the grid, the part waits. A part that is off the beat has three causes, in the order to check: a delay or echo that is not tied to the tempo (a graph on a
   stream gets the studio tempo and beat from a core built after 2026-12-04, so a `takt` delay follows the clock; an older core ran
   it at 128 BPM, and a fixed `zeit` never follows),
   a free pulse (an LFO or pulse in Hz, `djk-live` `references/studio-gotchas.md`), onsets off the grid (the verdict above).
@@ -126,7 +125,7 @@ time in a session.
   (hats, claps) is named percussion and not judged for sharpness or density. `tonklang` is read from the note names of the pattern
   text (`strudel {strom}`), not from the audio; degrees that follow the harmony lane cannot clash. History is the ring
   (about 15 s), so at slow tempo fewer bars come back (`takte_geliefert`). Nobody has heard these verdicts yet (`grenzen`).
-- **A set you played can be measured afterwards.** `mix_aufnahme` (operated in `djk-live`) writes the master mix to a WAV;
+- **A set you played can be measured afterwards.** `mix_aufnahme` (operated in `djk-live`) writes the master mix to WAV files (a long set is cut into files of `segment_min` minutes: read a file named in `segmente`);
   `analyse_referenz {aktion: messen, quelle: {art: datei, pfad}}` reads loudness, stereo and spectrum of the first 900 s of the file (the whole
   file if it is shorter), or of the range you give; with `dauer_s` and a file longer than twice that, of its loudest window. Check `luecken` and `spruenge` of `stopp` first: both 0 is a clean take. `fluechtig: true` in the answer means the file lies in a RAM folder of a test instance and is gone when it stops.
 - **Soloing changes what you measure and what the audience hears.** Measure a strip with `proj_analyse` instead of soloing

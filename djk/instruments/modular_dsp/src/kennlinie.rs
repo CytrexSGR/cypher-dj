@@ -64,6 +64,14 @@ impl Kennlinie {
         self.huelle = 0.0;
     }
 
+    /// The device slept `n` samples of silence: the envelope falls on with the release coefficient of the last sample, `(1 - k)^n`
+    /// (its own decay law), in O(1). The gain is a function of the envelope, so nothing else is state.
+    pub fn nach_stille(&mut self, n: u64) {
+        let f = (1.0 - self.k_rel as f64).clamp(0.0, 1.0).powf(n as f64) as f32;
+        self.huelle *= f;
+        if self.huelle < NULL { self.huelle = 0.0; }
+    }
+
     /// One sample. `funktion` -3..2, `schwelle` -60..0 dB, `attack` 0.1..200 ms, `release` 5..2000 ms, `daempf_max` 1..40 dB,
     /// `gain_max` 0..30 dB; (`kl`, `kr`) is the key, used only when the block was made with `key`.
     #[inline]

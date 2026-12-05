@@ -93,6 +93,13 @@ pub struct Programm<const N: usize = MAX_STIMMEN> {
     /// steps a `Zweig` has jumped over since loading (diagnostic: how much work the branches save)
     uebersprungen: u64,
     fehlerprobe: Fehlerprobe,
+    /// Output slots of the nodes that carry audio of the host (no source feeds them, not the host input, not the output): `sample_stereo`
+    /// notes the largest |value| of each sample into `innen` (the inner peak, part b; part a is kept by the blocks with audio memory)
+    wache: Vec<u32>,
+    /// the inner peak is measured (the default; a test turns it off to time the rest)
+    messen: bool,
+    /// largest |value| the watched slots held since the last `innere_spitze` (NaN is sticky)
+    innen: f32,
 }
 
 /// Ways to break the branch rule on purpose, so that tests can show they would notice (tests/zweige.rs: every property
@@ -440,11 +447,12 @@ impl<const N: usize> Programm<N> {
                     }
                     slots[*aus] = o;
                 }
-                Schritt::Glatt { x, setzen, aus, zeit, z } => {
+                Schritt::Glatt { x, setzen, aus, zeit, z, springen } => {
                     let (x, s) = (spur(*x, slots, vorher), spur(*setzen, slots, vorher));
                     let k = if *zeit > 0.0 { 1.0 - (-1.0 / (*zeit * sr)).exp() } else { 1.0 };
+                    let sprung = std::mem::take(springen);
                     for i in 0..n {
-                        if s[i] >= 0.5 { z[i] = x[i] } else { z[i] += (x[i] - z[i]) * k }
+                        if sprung || s[i] >= 0.5 { z[i] = x[i] } else { z[i] += (x[i] - z[i]) * k }
                     }
                     slots[*aus] = *z;
                 }
@@ -961,6 +969,16 @@ impl<const N: usize> Programm<N> {
         *trig = [0.0; N];
         *erste = [0.0; N];
         self.wieder = [false; N];
+        if self.messen {
+            // integer max of the absolute bit patterns: branch-free, a NaN lies above infinity and stays (see spitze.rs)
+            let mut m = self.innen.to_bits() & 0x7fff_ffff;
+            for &s in self.wache.iter() {
+                for &v in self.slots[s as usize][..n].iter() {
+                    m = m.max(v.to_bits() & 0x7fff_ffff);
+                }
+            }
+            self.innen = f32::from_bits(m);
+        }
         for &s in self.verzoegert.iter() {
             self.vorher[s] = self.slots[s];
         }

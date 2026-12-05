@@ -10,10 +10,14 @@ pub struct Krume {
     held: f32,
     /// the first sample after creation or reset is always taken
     first: bool,
+    /// last hold-clock increment per sample (for `weiter`)
+    inc: f64,
+    /// samples slept before a second sample ran: the rate is unknown until then
+    offen: u64,
 }
 
 impl Default for Krume {
-    fn default() -> Self { Krume { p: 0.0, held: 0.0, first: true } }
+    fn default() -> Self { Krume { p: 0.0, held: 0.0, first: true, inc: 0.0, offen: 0 } }
 }
 
 impl Krume {
@@ -26,7 +30,9 @@ impl Krume {
             self.p = 0.0;
             self.held = quant(x, bits);
         } else {
-            self.p += (rate.clamp(1.0, sr) / sr) as f64;
+            self.inc = (rate.clamp(1.0, sr) / sr) as f64;
+            if self.offen != 0 { self.p += std::mem::take(&mut self.offen) as f64 * self.inc; }
+            self.p += self.inc;
             if self.p >= 1.0 {
                 self.p -= self.p.floor();
                 self.held = quant(x, bits);
@@ -36,6 +42,15 @@ impl Krume {
     }
 
     pub fn zuruecksetzen(&mut self) { *self = Krume::default(); }
+
+    /// The device slept `n` samples (V3): the hold clock moves on by `n` increments (the held value of silence is 0 already)
+    pub fn weiter(&mut self, n: u64) {
+        if self.inc == 0.0 {
+            self.offen = self.offen.saturating_add(n);
+            return;
+        }
+        self.p = (self.p + n as f64 * self.inc).rem_euclid(1.0);
+    }
 }
 
 #[inline]

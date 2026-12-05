@@ -75,4 +75,41 @@ impl Gate {
         self.offen = false;
         self.g = self.tief;
     }
+
+    /// The device slept `n` samples of silence (key and audio zero): advances envelope, hysteresis and gain by the slept time with the
+    /// block's own laws, in O(1), so the first block after the sleep equals the one that ran through the silence. The envelope decays
+    /// by `a_huelle^n`; an open gate closes at the first sample whose envelope is below the closing threshold (the samples before
+    /// it still pull the gain towards 1 with the attack, the ones from it on towards the floor with the release).
+    pub fn nach_stille(&mut self, n: u64) {
+        if n == 0 { return; }
+        let a = self.a_huelle as f64;
+        let h0 = self.huelle as f64;
+        // 1-based index of the first silent sample at which the open gate closes (n + 1: it stays open)
+        let schliesst = if !self.offen {
+            0
+        } else if !(h0 > 0.0) || h0 * a < self.zu as f64 {
+            1
+        } else {
+            let m = ((self.zu as f64 / h0).ln() / a.ln()).floor() as u64 + 1;
+            m.min(n + 1)
+        };
+        let (mut g, tief) = (self.g as f64, self.tief as f64);
+        // `cnt` samples towards `ziel`: the coefficient is the one the per-sample code picks (attack upwards, release otherwise)
+        let folge = |g: f64, ziel: f64, cnt: u64| -> f64 {
+            if cnt == 0 { return g; }
+            let k = if ziel > g { self.k_att } else { self.k_rel } as f64;
+            ziel + (g - ziel) * (1.0 - k).clamp(0.0, 1.0).powf(cnt as f64)
+        };
+        if self.offen {
+            let offene = schliesst - 1;
+            g = folge(g, 1.0, offene);
+            g = folge(g, tief, n - offene);
+        } else {
+            g = folge(g, tief, n);
+        }
+        self.g = g as f32;
+        self.offen = self.offen && schliesst > n;
+        let h = (h0 * a.powf(n as f64)) as f32;
+        self.huelle = if h < NULL { 0.0 } else { h };
+    }
 }

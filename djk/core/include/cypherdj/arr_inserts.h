@@ -124,6 +124,15 @@ static_assert(INS_PARAM_MAX >= INS_EQ_PARAM && INS_PARAM_MAX >= INS_KOMP_PARAM &
                   INS_PARAM_MAX >= INS_GATE_PARAM && INS_PARAM_MAX >= INS_MB_PARAM && INS_PARAM_MAX >= INS_TRANS_PARAM && INS_PARAM_MAX >= INS_BILD_PARAM,
               "INS_PARAM_MAX is the maximum over all stage kinds");
 constexpr float INS_BK_AUS_MAX = 8.0f;    // |sample| guard of a Baukasten stage output (as the host return guard, HOST_RUECK_MAX)
+// Stage sleep (V2): absolute peak below which the input, the output and the inner peak of the graph (cypher_bk_innere_spitze) each count as silent. 1e-7 is -140 dBFS. The same number is used for all three.
+// The threshold on the INPUT sits before the graph's gain, so an input just under it that a graph amplifies is still treated as silence: the gain before the threshold is not looked at. A graph that amplifies by
+// 40 dB turns an input of 0.9e-7 into an output of 9e-6 (-101 dBFS), and the stage sleeps through that input; it wakes on the first input at or above 1e-7. That is the accepted bound: 1e-7 is -140 dBFS, far under
+// any 24-bit signal. The inner peak and the output keep the stage awake whenever the graph itself holds or makes sound above the threshold. A NaN or any larger peak is "not silent".
+constexpr float INS_BK_RUHE_SCHWELLE = 1e-7f;
+// Stage sleep (V2): shortest hold time, samples (2 s at the 48 kHz of the core); the hold is the larger of this and the longest single buffer of the graph (cypher_bk_ruhe) plus INS_BK_RUHE_PUFFER_PLUS. All buffers are
+// overwritten continuously and run in parallel, so once every write and node output stayed below the threshold for longer than the longest buffer, each buffer holds silence; no sum, no ring-down term (a loop is seen by the inner peak).
+constexpr int64_t INS_BK_RUHE_MIN = 2 * 48000;
+constexpr int64_t INS_BK_RUHE_PUFFER_PLUS = 48000;   // one second added to the longest buffer (the margin of the hold)
 // first global slot index of each kind (the order of ins_global())
 constexpr int INS_G_EQ0 = ARR_INS_KOMP;
 constexpr int INS_G_SAETT0 = INS_G_EQ0 + ARR_INS_EQ;
@@ -234,6 +243,14 @@ class ArrInserts final : public ArrBkLeser {
     takt_beat0_ = beat0;
     takt_bps_ = bps;
   }
+  // Stage sleep (decision D1..D5): a bk stage whose graph is eligible (cypher_bk_ruhe) and whose input and own output stayed below INS_BK_RUHE_SCHWELLE for its hold time does not call the device; it delivers
+  // zeros and wakes on the first block whose input peak reaches the threshold (that block is computed whole, no fade, no reset). Off by default, the live core turns it on (CYPHERDJ_INSERT_RUHE, main.cpp); freeze, tap and export runs suspend it (setze_bk_sonderlauf), only the separate offline render never has it on.
+  void setze_bk_ruhe(bool ja) noexcept { bk_ruhe_ = ja; }
+  // A freeze, a tap and the export run of the production master are transport runs inside the callback of the live core, on this same arrangement: they must capture what the offline render computes, so for their
+  // duration the sleep is suspended (a sleeping stage wakes at once and every stage computes every block). Set once per block by Arrangement::block; the stage sleeps again after its hold when the run is over.
+  void setze_bk_sonderlauf(bool ja) noexcept { bk_sonder_ = ja; }
+  uint64_t bk_aufrufe(int slot) const { return slot >= INS_G_BK0 && slot < INS_G_GATE0 ? bk_[slot - INS_G_BK0].gerufen : 0; }   // test hook: device calls of the stage in global slot `slot`
+  bool bk_schlaeft(int slot) const { return slot >= INS_G_BK0 && slot < INS_G_GATE0 && bk_[slot - INS_G_BK0].schlaf; }          // test hook: the stage sleeps now
   const CypherBk* bk_instanz(int slot) const { return slot >= INS_G_BK0 && slot < INS_G_GATE0 ? bk_[slot - INS_G_BK0].h : nullptr; }   // test seam: the instance the slot runs (nullptr: none)
 
   // ---- structure
@@ -417,8 +434,20 @@ class ArrInserts final : public ArrBkLeser {
     CypherBk* alt = nullptr;                 // the instance that fades out in the next block of the stage (the graph changed)
     std::atomic<const CypherBk*> aktiv{nullptr};    // published with release order: h
     std::atomic<const CypherBk*> blende{nullptr};   // published before aktiv is overwritten: alt, until its fade has run
+    // Stage sleep (D1..D5). All of this is slot state like lief_, pos_ and angewandt_: written only by the lane that owns the strip of the slot (slot_eigen_) in setze_dsp, rechne_bk and leere,
+    // or by a serial writer (tausche, bk_besitz_frei) while no lane runs. Nothing here is read by another thread.
+    uint64_t grenze = 0;                     // cypher_bk_ruhe(h) of the instance in use, read once per take-over: 0 = this graph is computed in every block, else the length of its longest single buffer (samples)
+    int64_t halte = 0;                       // hold time in samples: max(INS_BK_RUHE_MIN, grenze + INS_BK_RUHE_PUFFER_PLUS)
+    int64_t geschlafen = 0;                  // samples the stage slept since it last computed (or was reset): told to the device before the block that wakes it (cypher_bk_schlaf_vorbei, V3)
+    int64_t stille = 0;                      // samples in a row of the awake stage whose input and own output were below INS_BK_RUHE_SCHWELLE (capped at halte)
+    bool schlaf = false;                     // the stage sleeps: cypher_bk_effekt is not called, the stage delivers zeros
+    uint64_t gerufen = 0;                    // test hook: calls of cypher_bk_effekt for the instance in use (the one that fades out is not counted)
   };
   BkSlot bk_[ARR_INS_BK];
+  bool bk_ruhe_ = false;                    // D4: stage sleep is on (only the live core turns it on; the offline render and every test keep it off, so they compute every block as before)
+  bool bk_sonder_ = false;                  // a freeze, tap or export run is on: the sleep is suspended for this block (setze_bk_sonderlauf)
+  void bk_wecken(BkSlot& b);                // the stage wakes: tells the device how long it slept (once, O(1)), starts a new quiet count
+  void bk_ruhe_neu(BkSlot& b);              // after b.h changed: reads the bound once, a new or reset stage with no input yet sleeps at once
   double takt_beat0_ = 0.0, takt_bps_ = 0.0;
   ArrHostStufe host_;                       // plan 1.11: the host stages, fixed storage (4 x 2 x ARR_HOST_LAT_MAX floats), part of the object
   Wert p_[ARR_INS_ALLE][INS_PARAM_MAX];

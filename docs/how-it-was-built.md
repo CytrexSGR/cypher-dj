@@ -15,7 +15,7 @@ written against them. Some of what he said, and what came of it:
 |---|---|
 | "the conductor must never play in anything unheard" | the agent may not open a deck the core has not measured |
 | first turn the dominant element down with the EQ, usually the bass, then swap the elements | 3-band EQ with kill; planned agent moves that would open a second sub-bass channel are cancelled |
-| "I had Mixed In Key. Having the keys automatically was a quantum leap" | a key analysis of its own, without Mixed In Key (76.7 % agreement, see below) |
+| "I had Mixed In Key. Having the keys automatically was a quantum leap" | a key analysis of its own, without Mixed In Key (76.7 % agreement, see [track analysis](analysis.md)) |
 | "keeping the pitch is a given for me" | every track is time-stretched once to the set tempo with Rubber Band, pitch kept, so a 124.8 BPM track plays at 128 in its own key. The loop decks do the same when the master tempo changes |
 
 **Seeing where a track changes.** Describing how he prepares, Andreas said he mostly sets cues live,
@@ -46,5 +46,5 @@ fresh agent per task, review, finish), adapted along the way:
   (for stems, for example: the drum hits scatter more than the gate allowed).
 - **The ear has the last word.** Measurable things are measured by the agent; whether it sounds right is decided by
   Andreas, in one listening session at the end of a build.
-- **Test instances.** The live studio runs as instance a; builds and load tests run on separate instances with their own
-  ports, so a test never plays into a set.
+- **Test instances.** The live studio runs on the default port 47300; builds and load tests run on separate test
+  instances (a to i) with their own ports, so a test never plays into a set.

@@ -17,11 +17,11 @@ use crate::leitung::Leitung;
 
 const LINIEN: usize = 8;
 /// Base lengths in samples at 48 kHz (primes, 29.7 ms .. 97.0 ms), scaled by `sr / 48000`
-const BASIS: [f32; LINIEN] = [1427.0, 1783.0, 1973.0, 2153.0, 2539.0, 2927.0, 3433.0, 4657.0];
+pub(crate) const BASIS: [f32; LINIEN] = [1427.0, 1783.0, 1973.0, 2153.0, 2539.0, 2927.0, 3433.0, 4657.0];
 /// Largest `groesse` the buffers can ever be sized for
 pub const MAX_GROESSE: f32 = 4.0;
 /// Modulation depth at `modul` 1, in ms
-const MOD_MS: f32 = 0.5;
+pub(crate) const MOD_MS: f32 = 0.5;
 /// Pre-delay limit in ms
 pub const PRE_MAX: f32 = 500.0;
 /// Corner between the low and the high decay band, Hz
@@ -91,6 +91,22 @@ pub struct FdnBlock {
     zaehler: u32,
 }
 
+impl crate::spitze::Gedaechtnis for FdnBlock {
+    fn spitze_nehmen(&mut self) -> f32 {
+        let mut m = 0.0f32;
+        for l in self.linien.iter_mut().chain(self.vor.iter_mut()) {
+            m = crate::spitze::groesser(m, l.spitze_nehmen());
+        }
+        m
+    }
+    fn spitze_zaehle(&mut self, ja: bool) {
+        self.linien.iter_mut().chain(self.vor.iter_mut()).for_each(|l| l.spitze_zaehle(ja));
+    }
+    fn spitze_schalte(&mut self, an: bool) {
+        self.linien.iter_mut().chain(self.vor.iter_mut()).for_each(|l| l.spitze_schalte(an));
+    }
+}
+
 impl FdnBlock {
     /// `max_groesse` is clamped to 0.25..4 and sizes the line buffers; `breite` 0..1
     pub fn neu(sr: f32, max_groesse: f32, freeze: bool, breite: f32) -> Self {
@@ -131,6 +147,16 @@ impl FdnBlock {
     /// Fixed start phases, spread over the circle
     fn start_phase(i: usize) -> f32 {
         std::f32::consts::TAU * ((i as f32 * 0.381_966) % 1.0)
+    }
+
+    /// The device slept `n` samples (V3): the free line-modulation phases move on, the smoothed values jump to their targets at the next
+    /// sample (`gestartet` false), the lines hold their content (nothing was playing).
+    pub fn nach_schlaf(&mut self, n: u64) {
+        for i in 0..LINIEN {
+            let w = (self.phase[i] as f64 + n as f64 * self.phase_schritt[i] as f64).rem_euclid(std::f64::consts::TAU);
+            self.phase[i] = w as f32;
+        }
+        self.gestartet = false;
     }
 
     pub fn zuruecksetzen(&mut self) {
