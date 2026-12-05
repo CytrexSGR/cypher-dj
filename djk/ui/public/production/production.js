@@ -407,7 +407,8 @@ export function fehlerText(r) {
   if (TRACKER_GRUENDE.has(code) && typeof r?.j?.detail === 'string' && r.j.detail !== '') return `${FEHLER_TEXT[code]}: ${r.j.detail}`;
   // kein_instrument has two meanings: a plugin that is no instrument, and a sampler import that gives no zone (a .sfz, a folder): the server text names which
   if (code === 'kein_instrument' && typeof r?.j?.text === 'string' && r.j.text !== '') return `${r.j.text.charAt(0).toUpperCase()}${r.j.text.slice(1)}`;
-  // tempo_karte has two meanings: a tempo ramp refused under a map (POST /tempo), and a recording across a tempo change (POST /proj/aufnahme): the server text names which
+  // tempo_karte is answered at many places: freeze, bounce, merge, resample (areas/proj/ausgabe*.ts), recording (recording.ts), a tempo ramp under a map (output_controls.ts)
+  // and the loop of the live core (loop_wave.ts). Each carries its own English text, so the server text is shown first; without one the table sentence (a ramp) stands.
   if (code === 'tempo_karte' && typeof r?.j?.text === 'string' && r.j.text !== '') return r.j.text;
   return mehrdeutigText(r) ?? FEHLER_TEXT[code] ?? `Rejected: ${code ?? `HTTP ${r?.status}`}`;
 }

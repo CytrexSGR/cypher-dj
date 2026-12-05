@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { innen } from './support/inside.mjs';
 import { TMP, OHNE_STRUDEL, warte, stapel, sse, post, postJson, geladenesDeck, zustand, CYPHER, bis, fakeWirt, neustart } from './server_test_help.mjs';
+process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = '60000';   // the 2 s limit of the pattern check child is a load limit, not what these tests examine
 // Own temp folder of this file (created in the helper module, one process per file), removed at the end.
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 

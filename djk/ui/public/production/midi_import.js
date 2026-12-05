@@ -31,6 +31,18 @@ export function base64Von(bytes) {
 const rund = (x, n = 1) => Math.round(x * 10 ** n) / 10 ** n;
 const dauer = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${rund(s)} s`);
 
+// The part of the head line about tempo changes: the entries of the tempo map that is created (a ramp of 32 beats is one entry, not its 33 tempo events
+// of the file), and where the map was cut, the cut. Where no map is created, the raw count of the file's tempo changes and that they are not carried over.
+function tempoKarteKopf(t, unmapped) {
+  const n = t.karte_eintraege, g = t.karte_gekuerzt;
+  if (n > 0) {
+    const kopf = `${n} tempo map entr${n === 1 ? 'y' : 'ies'}`;
+    return [g ? `${kopf}, cut at beat ${rund(g.letzter_beat, 3)}: ${g.nicht_abgebildet} later tempo change${g.nicht_abgebildet === 1 ? '' : 's'} not mapped` : kopf];
+  }
+  if (!(t.aenderungen > 0)) return [];
+  return [`${t.aenderungen} tempo change${t.aenderungen === 1 ? '' : 's'} ${unmapped || g ? 'not carried over' : '(tempo map)'}`];
+}
+
 // The preview as plain data: head line, one row per part, hints. `offen`: a project is open (the import needs one).
 export function vorschauModell(antwort, offen) {
   const b = antwort?.bericht;
@@ -40,7 +52,7 @@ export function vorschauModell(antwort, offen) {
   const tempo = t.quelle_bpm === null || t.quelle_bpm === undefined ? 'no tempo in the file'
     : t.gesetzt_bpm === null ? `${rund(t.quelle_bpm)} BPM in the file (project tempo kept)` : `${rund(t.quelle_bpm)} BPM (taken over)`;
   const kopf = [`${d.spuren_mit_noten} of ${d.midi_spuren} MIDI tracks have notes`, `${d.noten} notes`, `${dauer(d.dauer_s)}`, tempo,
-    ...(t.aenderungen > 0 ? [`${t.aenderungen} tempo change${t.aenderungen === 1 ? '' : 's'} ${unmapped ? 'not carried over' : '(tempo map)'}`] : []),
+    ...tempoKarteKopf(t, unmapped),
     ...(k.abweichend ? [`time signature ${k.quelle[0]}/${k.quelle[1]} in the file, the project is ${(k.projekt ?? [4, 4])[0]}/${(k.projekt ?? [4, 4])[1]}`]
       : k.quelle && (k.projekt ?? [4, 4])[0] !== 4 ? [`time signature ${k.quelle[0]}/${k.quelle[1]} (the project takes it)`] : [])];
   const zeilen = b.spuren.map((x) => ({

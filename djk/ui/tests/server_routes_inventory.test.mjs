@@ -12,6 +12,7 @@ import { KOPIE_TEXT, HAND_PRUEFMODUS_TEXT } from '../public/messages.js';
 import { kodiere } from '../../contract/mock_core/osc.mjs';
 import { K, TEST_INSTANZ } from './support/instance.mjs';
 import { TMP, NIGHTSHIFT, LEBEND, STRUDEL_PAKETE, OHNE_STRUDEL, BESTAND, warte, stapel, sse, post, postJson, geladenesDeck, zustand, eins, CYPHER, bis, neustart, K2 } from './server_test_help.mjs';
+process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = '60000';   // the 2 s limit of the pattern check child is a load limit, not what these tests examine
 // Own temp folder of this file (created in the helper module, one process per file), removed at the end.
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
@@ -393,12 +394,15 @@ test('S14 /regler: fx/3/bk/2 reaches the kernel as /k/teil, lage shows it once i
   const s = sse(url);
   await warte(100);
   const n0 = log.filter((z) => z.typ === 'an_kern' && z.adresse === '/k/teil').length;
-  const r = await postJson(url, '/regler', { pfad: 'fx/3/bk/2', nach: 0.8, ab: 'jetzt' }, CYPHER);
+  // ab 'takt': the move is stamped at the next bar line, so a starved stand-in still gets it in time. With 'jetzt' the stamp is a few ms ahead, a stand-in that
+  // got its turn later answered the packet "zu_spaet" (receipt 4), never echoed the row, and lage stayed without it ("undefined !== 0.8" in CI runs 408 and 410;
+  // reproduced with 16 busy processes on the test's core). The echo comes at the bar line, so wait for it.
+  const r = await postJson(url, '/regler', { pfad: 'fx/3/bk/2', nach: 0.8, ab: 'takt' }, CYPHER);
   assert.equal(r.code, 200, JSON.stringify(r.j));
   assert.equal(r.j.felder.pfad, 'fx/3/bk/2');
   assert.equal(log.filter((z) => z.typ === 'an_kern' && z.adresse === '/k/teil').length, n0 + 1, 'exactly one /k/teil to the kernel');
-  await warte(300);
-  const l = await (await fetch(`${url}/lage`)).json();
+  let l = null;
+  await bis(async () => { l = await (await fetch(`${url}/lage`)).json(); return 'fx/3/bk/2' in l.regler; }, 15000);
   assert.equal(l.regler['fx/3/bk/2'], 0.8, JSON.stringify(l.regler));
   assert.ok(!('fx/3/bk/1' in l.regler), 'untouched knob stays invisible');
   for (const [pfad, w] of [['fx/3/bk/9', 0.2], ['fx/4/bk/32', 0.7], ['fx/3/bk/64', 0.4]]) assert.equal((await postJson(url, '/regler', { pfad, nach: w, ab: 'jetzt' }, CYPHER)).code, 200, pfad);
@@ -701,7 +705,15 @@ test('/strudel (Plan-Review M3): ohne json 415, fremde Herkunft 403, eigene Herk
   assert.equal((await postJson(url, '/strudel', { text: 's("bd")' }, { origin: url })).code, 200);   // Negativ-Kontrolle
 });
 
+// These two tests examine the 2 s limit of the pattern check child itself: they run with the default, all others with the raised limit above.
+const limitStandard = (t) => {
+  const roh = process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS;
+  delete process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS;
+  t.after(() => { process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = roh; });
+};
+
 test('/strudel (Plan-Review M3): Muster läuft ohne Schreibrecht und mit Zeitlimit, Server bleibt bedienbar', { skip: OHNE_STRUDEL }, async (t) => {
+  limitStandard(t);
   const d = fs.mkdtempSync(path.join(TMP, 'djk-muster-'));
   const opfer = path.join(fs.mkdtempSync(path.join(TMP, 'djk-opfer-')), 'geschrieben');
   const { url } = await stapel(t, [], { musterOrdner: d, live: true });
@@ -720,6 +732,7 @@ test('/strudel (Plan-Review M3): Muster läuft ohne Schreibrecht und mit Zeitlim
 });
 
 test('/strudel (Review F1–F4, F11): Reihenfolge, localhost, Endlosschleife, langer Körper, fehlender Ordner', { skip: OHNE_STRUDEL }, async (t) => {
+  limitStandard(t);
   const eltern = fs.mkdtempSync(path.join(TMP, 'djk-muster-'));
   const d = path.join(eltern, 'erzeuger');   // F4: existiert noch nicht
   const { url } = await stapel(t, [], { musterOrdner: d, live: true });

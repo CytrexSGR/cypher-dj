@@ -264,8 +264,8 @@ export class JamLauf {
     let p = o.projekt;
     try { p = this.warte.vorschau(o.projekt); } catch { /* a waiting change that no longer fits: the applied project is the map */ }
     const wartet = this.warte.alle().length;
-    return { code: 200, j: { modul: { slug: o.slug, name: o.projekt.name }, ...jamSchritteAntwort(jamKarte(p, kitKlaenge)),
-      ...(wartet > 0 ? { ausstehend: wartet } : {}) } };
+    const kopf = { modul: { slug: o.slug, name: o.projekt.name } };   // modul and ausstehend count against the byte limit of the whole answer
+    return { code: 200, j: jamSchritteAntwort(jamKarte(p, kitKlaenge), kopf, wartet > 0 ? { ausstehend: wartet } : {}) };
   }
 
   lage(): Antwort {

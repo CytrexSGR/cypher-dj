@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { echterServer } from './support/echter_server.mjs';
 import { belegeTestInstanz } from './support/instance.mjs';
+process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = '60000';   // the 2 s limit of the pattern check child is a load limit, not what these tests examine
 
 belegeTestInstanz();
 const CYPHER = { 'x-djk-quelle': 'cypher' };

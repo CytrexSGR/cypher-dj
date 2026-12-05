@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { echterServer } from './support/echter_server.mjs';
 import { belegeTestInstanz } from './support/instance.mjs';
 import { schreibeLebt } from '../../generator/src/pattern_state.mjs';
+process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = '60000';   // the 2 s limit of the pattern check child is a load limit, not what these tests examine
 
 belegeTestInstanz();
 const CYPHER = { 'x-djk-quelle': 'cypher' };

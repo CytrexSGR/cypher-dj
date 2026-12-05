@@ -92,6 +92,12 @@ export async function stapel(t, mutationen = [], { bestand = BESTAND, vorher, ke
   // The first /uhr tick of the stand-in may still be on its way when the connection is up (and under load it is: "keine_uhr" 409 from POST /spur in
   // Studio S6 T2, 77 ms into the test, seen 2026-11-16). Every handler that anchors on the core beat answers keine_uhr without it, so wait for it here.
   for (let i = 0; i < 150 && !o.kern.uhr; i++) await warte(20);
+  // The first /k/willkommen made the server ask the core which graphs it holds (/k/graph/frage); the stand-in answers every slot as empty (/e/graph) and then
+  // sends the receipts, and merkeGraph drops each graph the server believes loaded. On a starved machine that answer came after a test had set
+  // o.setzeGraphenGeladen(...) and wiped it (seen in S14 /regler with 16 busy processes on the test's core: graphen_geladen was {} at the assert).
+  // So the stapel is only handed over once the start question is answered to its end (receipt status 3).
+  const graphFrage = log.find((z) => z.typ === 'an_kern' && z.adresse === '/k/graph/frage');
+  if (graphFrage) await bis(() => (o.quittungen.get(Number(graphFrage.felder.id)) ?? []).some((q) => Number(q.status) === 3), 30000);
   const start = log.filter((z) => z.typ === 'an_kern' && z.adresse !== '/k/graph/frage').map((z) => z.adresse).sort();
   assert.deepEqual(start, ['/k/arr/arm', '/k/arr/auto'], 'the start sends exactly the release and the disarm command');
   assert.equal(o.gesendet, 2, 'the start sends exactly the release and the disarm command');

@@ -72,9 +72,12 @@ test('GET /bewegung: a mixer move through POST /regler reads as 0 bars ago, the 
   // the kern reports a control only on change: the first POST is already a move
   let nach = null;
   await new Promise((ok) => setTimeout(ok, 2100));   // the replay window right after the start of the server
-  const r = await fetch(`${url}/regler`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pfad: 'color/param', nach: 0.6, ab: 'jetzt' }) });
+  // ab 'takt': stamped at the next bar line, so a starved stand-in still gets the packet in time and echoes the row there. With 'jetzt' the stamp is a few ms ahead;
+  // a stand-in that got its turn later refused the packet "zu_spaet" (receipt 4) and never echoed, so the book never saw a move ("seit_start" in CI runs 407 and 408;
+  // 3 of 3 runs with 16 busy processes on the test's core). The echo comes at the bar line (1.9 s at 128 BPM): wait for it, the cap only bounds a hang.
+  const r = await fetch(`${url}/regler`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pfad: 'color/param', nach: 0.6, ab: 'takt' }) });
   assert.equal(r.status, 200, await r.clone().text());
-  for (let n = 0; n < 100; n++) {   // the kern echo arrives a moment later
+  for (let n = 0; n < 750; n++) {   // the kern echo arrives at the bar line
     await new Promise((ok) => setTimeout(ok, 20));
     nach = await (await fetch(`${url}/bewegung`)).json();
     if (nach.mischer.quelle === 'regler') break;

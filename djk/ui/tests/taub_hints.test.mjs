@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { belegeTestInstanz } from './support/instance.mjs';
 import { echterServer } from './support/echter_server.mjs';
 import { taubHinweise, faktenForm } from '../areas/live/strudel_hints.ts';
+process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = '60000';   // the 2 s limit of the pattern check child is a load limit, not what these tests examine
 
 belegeTestInstanz();
 const T = { timeout: 300_000 };

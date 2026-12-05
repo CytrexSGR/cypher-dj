@@ -30,7 +30,7 @@ test('Routen und Schutz: lesen ohne Projekt (null bzw. kein_projekt), POST nur J
 });
 
 test('neu und öffnen mit der Kern-Attrappe: Wiedergabe geladen (Quittung 3), erz/4 und alle Spur-Regler (4 · MAX_SPUREN) angenommen, Liste, aktuell, Verlauf', async (t) => {
-  const { url, log } = await stapel(t);
+  const { url, log } = await stapel(t, { reglerVorbelegt: false });   // wave 30 R1: a core that reported nothing gets the whole table (one that holds the defaults gets nothing)
   const n = await ruf(url, 'POST', '/proj/neu', { name: 'First Track' });
   assert.equal(n.code, 200, JSON.stringify(n.j));
   assert.equal(n.j.slug, 'first-track');

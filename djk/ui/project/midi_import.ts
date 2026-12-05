@@ -7,7 +7,6 @@ import {
   MAX_BEAT, MAX_BK_SPUREN, MAX_CLIPS, MAX_NOTEN, MAX_SPUREN, TEMPO_MAX, TEMPO_MIN, taktartOk, neueId, type Projekt,
 } from './model.ts';
 import { rbNorm } from './rb_mapping.ts';
-import { beatZuSek } from '../public/production/tempo_map.js';
 
 // The poly profile never hands out more than 8 Baukasten tracks on its own: MAX_BK_SPUREN is 32 since groove machines K5 (16 since 2026-11-18), the
 // rest belongs to the live
@@ -45,7 +44,11 @@ export interface ImportBericht {
   datei: {
     format: 0 | 1; ticks_pro_viertel: number; midi_spuren: number; spuren_mit_noten: number; noten: number; laenge_beats: number; dauer_s: number | null;
   };
-  tempo: { quelle_bpm: number | null; gesetzt_bpm: number | null; aenderungen: number; aenderungen_liste: { beat: number; bpm: number }[] };
+  tempo: {
+    quelle_bpm: number | null; gesetzt_bpm: number | null; aenderungen: number; aenderungen_liste: { beat: number; bpm: number }[];
+    karte_eintraege?: number;                                       // the entries of the tempo map the import creates (absent where no map is created)
+    karte_gekuerzt?: { letzter_beat: number; nicht_abgebildet: number };   // present where the map was cut: beat of its last entry, tempo changes left out
+  };
   taktart: { quelle: [number, number] | null; projekt: [number, number]; abweichend: boolean; wechsel: number };
   spuren: BerichtSpur[];
   nicht_angelegt: { schluessel: string; grund: string }[];
@@ -136,58 +139,165 @@ function dauerSekunden(d: SmfDatei, bisTick: number): number | null {
 const TEMPO_KARTE_MAX = 31;   // entries of a tempo map (the model's limit, tempo_map_model.ts)
 const RAMPE_SUCHE_MAX = 4096;   // beats a ramp search looks ahead: bounds the work in a long run of events one beat apart
 type KartenEintrag = { beat: number; bpm: number; rampe_beats?: number };
-const RAMPE_TOLERANZ = 1e-3;  // relative: the events carry whole microseconds per quarter note and the report rounds to 0.01 bpm
+// relative: the events carry whole microseconds per quarter note (about 1e-6 of the tempo); a file of another program may round to 0.01 bpm (5e-5 at 100)
+const RAMPE_RAUSCHEN = 4e-6;   // relative: what the whole microseconds of the events round off (at most 1.7e-6), with room
+// The core rounds the start of a ramp to a whole sample (half a sample is up to 3.5e-5 beats), which moves the beat values of a steep ramp by
+// that much times the change per beat in relation to the tempo.
+const RAMPE_RAUSCHEN_STEIL = 4e-5;
+// A target that is not in the file but computed from the values of the ramp is off by this much and by the noise of that ramp; the next ramp starts
+// from it, so the error of a run of ramps that follow each other directly adds up. A ramp may deviate by 3 times its noise, `unsicher` (what the
+// tempo it starts from is off by) included.
+const RAMPE_UNSICHER_JE_ZIEL = 8e-6;
+const EPS = 1e-9;
+// Work bound of one import: the walks over the events (`abstandRampe`) of all ramp searches together. A shallow ramp (about 0.15 BPM per beat or less,
+// where the noise lets every length fit) makes the candidates and the look-ahead over them cost about run^3; this many steps (well under a second)
+// are spent and the rest of the file is read as steps (hint `midi_tempo_rampe_grenze`), so a file never blocks the page server.
+const RAMPE_ARBEIT_MAX = 20_000_000;
+let rampeArbeit = RAMPE_ARBEIT_MAX;
 
-/** Do the events i..ende (one beat apart) read as a ramp from `vor` bpm that starts on beat b[i] and reaches b[ende].bpm after ende - i beats? */
-function passtRampe(b: KartenEintrag[], i: number, ende: number, vor: number): boolean {
-  const ziel = b[ende].bpm, n = ende - i, s = b[i].beat;
-  if (Math.abs(ziel - vor) < 0.05) return false;                      // a constant tempo written on every beat is no ramp
-  const karte = [{ beat: s, bpm: ziel, rampe_beats: n }];
-  for (let k = 0; k < n; k++) {                                       // the export writes 60 / (seconds of the beat) for every beat of the ramp
-    const erwartet = 60 / (beatZuSek(karte, vor, s + k + 1) - beatZuSek(karte, vor, s + k));
-    if (Math.abs(erwartet - b[i + k].bpm) > RAMPE_TOLERANZ * erwartet) return false;
-  }
-  return true;
-}
 /**
- * A ramp of the export is one tempo event per beat (the average tempo of that beat) and one event with the target tempo where it ends. A run of such
- * events whose values are exactly those of a time-linear ramp from the tempo before it becomes ONE entry `{beat, bpm: target, rampe_beats}`; every
- * other event stays a step. A ramp at the very start of the file or one cut off by the end of the file has no known start or target and stays steps.
+ * How far are the events i..i+anzahl-1 from the per-beat values of a time-linear ramp of `n` beats from `vor` bpm to `ziel` bpm (largest relative
+ * deviation in units of the noise that ramp has), or Infinity when they are further than 3 units? In such a ramp the squared tempo grows by the
+ * same amount per beat
+ * (P(x)^2 = vor^2 + (ziel^2 - vor^2) x / n at beat x of the ramp), and the value the export writes for the stretch from x to z (a whole beat, the last
+ * one possibly shorter) is 60 / (its seconds) = (P(x) + P(z)) / 2.
  */
-function rampenLesen(b: KartenEintrag[]): { liste: KartenEintrag[]; rampen: number; ereignisse: number } {
-  const aus: KartenEintrag[] = b.length ? [b[0]] : [];
-  let rampen = 0, ereignisse = 0, i = 1;
-  while (i < b.length) {
-    if (aus.length > TEMPO_KARTE_MAX) { for (; i < b.length; i++) aus.push(b[i]); break; }   // the rest is cut anyway: no search there
-    let j = i;
-    while (j + 1 < b.length && j - i < RAMPE_SUCHE_MAX && Math.abs(b[j + 1].beat - b[j].beat - 1) < 1e-9) j++;
-    let n = 0;
-    for (let ende = j; ende >= i + 2 && n === 0; ende--) if (passtRampe(b, i, ende, aus[aus.length - 1].bpm)) n = ende - i;
-    if (n > 0) { aus.push({ beat: b[i].beat, bpm: b[i + n].bpm, rampe_beats: n }); rampen++; ereignisse += n + 1; i += n + 1; } else { aus.push(b[i]); i++; }
+function abstandRampe(b: KartenEintrag[], i: number, anzahl: number, n: number, vor: number, ziel: number, unsicher: number): number {
+  if (!(ziel > 0) || Math.abs(ziel - vor) < 0.05) return Infinity;    // a constant tempo written on every beat is no ramp
+  const c = (ziel * ziel - vor * vor) / n;
+  const p = (x: number): number => Math.sqrt(vor * vor + c * x);
+  const rauschen = RAMPE_RAUSCHEN + unsicher + RAMPE_RAUSCHEN_STEIL * Math.abs(ziel - vor) / (n * (ziel + vor) / 2);
+  let rest = 0;
+  rampeArbeit -= anzahl;
+  for (let k = 0; k < anzahl; k++) {
+    const erwartet = (p(k) + p(Math.min(k + 1, n))) / 2, d = Math.abs(erwartet - b[i + k].bpm) / (erwartet * rauschen);
+    if (d > 3) return Infinity;
+    if (d > rest) rest = d;
   }
-  return { liste: aus, rampen, ereignisse };
+  return rest;
+}
+
+/**
+ * Does the event k continue the ramp of `n` beats from `vor` to `ziel` past its end (as the per-beat value of the beat after it, were the ramp longer)?
+ * Then the ramp was cut here by the end of the file or is longer, not followed by an entry that happens to lie on its line: a ramp is not guessed there.
+ */
+function setztFort(b: KartenEintrag[], k: number, n: number, vor: number, ziel: number, unsicher: number): boolean {
+  if (k >= b.length) return false;
+  const c = (ziel * ziel - vor * vor) / n;
+  const p = (x: number): number => Math.sqrt(Math.max(0, vor * vor + c * x));
+  const erwartet = (p(n) + p(n + 1)) / 2;
+  const rauschen = RAMPE_RAUSCHEN + unsicher + RAMPE_RAUSCHEN_STEIL * Math.abs(ziel - vor) / (n * (ziel + vor) / 2);
+  return Math.abs(erwartet - b[k].bpm) <= 3 * erwartet * rauschen;
+}
+
+type RampenFund = { n: number; bpm: number; verbraucht: number; abstand: number; unsicher: number };   // unsicher: of the tempo the next entry starts from
+/**
+ * The lengths a ramp that starts with event i (the tempo before it is `vor`) can have, each with its target. What the export writes for a ramp of n
+ * beats from beat s: one event per beat at s, s+1, ... (the average tempo of that beat; the last one of a fractional ramp is for the rest of a beat),
+ * then one event with the target tempo at s+n unless the next entry begins exactly there (its first event takes the place). So the run of events one
+ * beat apart from i is followed
+ *  - for a whole length n: by the target event one beat after the last value (or the first event of the next entry, at the same place), and
+ *  - for a fractional length: by one event less than a beat after the last value (the target, or the first event of the next entry).
+ * Every length that fits is a candidate (the per-beat values of a ramp do not say where it ends, so a shorter ramp fits as well). The target is the
+ * event at the end when it fits the ramp, else it comes from the closed form (the average tempo of the whole ramp is its seconds per beat: target =
+ * 120 n / seconds - vor) and the event at the end is the next entry. Of the candidates, those whose deviation is at most twice the best one (but at
+ * least 2 units of noise) are kept, the one that takes the most events first. A ramp at the very start of the file has no tempo before it, and one cut
+ * off by the end of the file has no end: both stay steps.
+ */
+function rampenKandidaten(b: KartenEintrag[], i: number, vor: number, unsicher: number): RampenFund[] {
+  if (rampeArbeit <= 0) return [];                                    // work bound spent: no ramp is searched any more
+  let j = i;
+  while (j + 1 < b.length && j - i < RAMPE_SUCHE_MAX && Math.abs(b[j + 1].beat - b[j].beat - 1) < EPS) j++;
+  if (j - i < 1) return [];
+  const sek: number[] = [0];                                          // seconds of the first q events taken as whole beats
+  for (let q = 0; q <= j - i; q++) sek.push(sek[q] + 60 / b[i + q].bpm);
+  const funde: RampenFund[] = [];
+  // one candidate per length: the target event where it fits (exact), else the closed form; its deviation is the better of the two
+  // The closed form is only worth its walk over the events when the event after them does not continue the curve (`setztFort`, one step): for a
+  // true ramp every shorter length would otherwise walk all its events (run^2 / 2 steps) just to be rejected.
+  const versuch = (n: number, anzahl: number, ereignis: number, geschlossen: number, verbraucht: number): void => {
+    const a = abstandRampe(b, i, anzahl, n, vor, ereignis, unsicher);
+    const fort = setztFort(b, i + anzahl, n, vor, geschlossen, unsicher);
+    const g = fort && a === Infinity ? Infinity : abstandRampe(b, i, anzahl, n, vor, geschlossen, unsicher);
+    if (a < Infinity) funde.push({ n, bpm: ereignis, verbraucht: verbraucht + 1, abstand: Math.min(a, g), unsicher: 0 });
+    else if (g < Infinity && !fort) funde.push({ n, bpm: geschlossen, verbraucht, abstand: g,
+      unsicher: unsicher + RAMPE_UNSICHER_JE_ZIEL + RAMPE_RAUSCHEN_STEIL * Math.abs(geschlossen - vor) / (n * (geschlossen + vor) / 2) });
+  };
+  if (j + 1 < b.length) {                                             // fractional length: an event less than a beat after the last value
+    const f = b[j + 1].beat - b[j].beat, K = j - i;
+    if (f > EPS && f < 1 - EPS) versuch(K + f, K + 1, b[j + 1].bpm, 120 * (K + f) / (sek[K] + 60 * f / b[j].bpm) - vor, K + 1);
+  }
+  for (let m = j - i; m >= 2 && rampeArbeit > 0; m--) versuch(m, m, b[i + m].bpm, 120 * m / sek[m] - vor, m);   // whole length
+  if (funde.length === 0 || rampeArbeit <= 0) return [];             // spent in this search: its candidates are incomplete, so none is taken
+  const grenze = Math.max(2 * Math.min(...funde.map((x) => x.abstand)), 2);
+  return funde.filter((x) => x.abstand <= grenze).sort((a, c) => c.verbraucht - a.verbraucht || a.abstand - c.abstand);
+}
+
+/**
+ * How many events does the reading use up in the entries it makes (events folded away do not count) when it takes up to `tiefe` more entries from
+ * event i on, each the best of what `rampenKandidaten` offers or a step? An event less than a beat after the end of the entry before folds into it.
+ * A ramp split in two fits the events as well as the ramp itself, and a step followed by a ramp fits two events as a short ramp does; what tells them
+ * apart is how many events the same number of entries explains.
+ */
+function reichweite(b: KartenEintrag[], i: number, vor: number, unsicher: number, ende: number, tiefe: number): number {
+  while (i < b.length && b[i].beat < ende - EPS) i++;
+  if (tiefe === 0 || i >= b.length) return 0;
+  let weit = 1 + reichweite(b, i + 1, b[i].bpm, 0, b[i].beat + 1, tiefe - 1);
+  for (const r of rampenKandidaten(b, i, vor, unsicher)) {
+    weit = Math.max(weit, r.verbraucht + reichweite(b, i + r.verbraucht, r.bpm, r.unsicher, b[i].beat + r.n, tiefe - 1));
+  }
+  return weit;
+}
+
+/** The ramp that starts with event i (tempo before it: `vor`), or null when the event is a step: the candidate that explains the most (`reichweite`). */
+function rampeAb(b: KartenEintrag[], i: number, vor: number, unsicher: number): RampenFund | null {
+  const k = rampenKandidaten(b, i, vor, unsicher);
+  if (k.length === 0) return null;
+  let beste: RampenFund | null = null, weit = 1 + reichweite(b, i + 1, b[i].bpm, 0, b[i].beat + 1, 1);   // the step is the one to beat
+  for (const r of k) {
+    const w = r.verbraucht + reichweite(b, i + r.verbraucht, r.bpm, r.unsicher, b[i].beat + r.n, 1);
+    if (w > weit) { weit = w; beste = r; }
+  }
+  return beste;
+}
+
+/**
+ * The tempo events of the file (beat = tick / ticks per quarter) as entries. An event less than a beat after the end of the entry before it (a step
+ * ends one beat after it begins, a ramp where it is over) folds into it, the later bpm winning. A run of events that makes up a ramp of the export
+ * (see `rampeAb`) becomes ONE entry `{beat, bpm: target, rampe_beats}`; every other event stays a step. The first event is the base tempo.
+ */
+function rampenLesen(b: KartenEintrag[]): { liste: KartenEintrag[]; rampen: number; ereignisse: number; gefaltet: number; aufgegeben: boolean } {
+  rampeArbeit = RAMPE_ARBEIT_MAX;
+  const aus: KartenEintrag[] = b.length ? [b[0]] : [];
+  let rampen = 0, ereignisse = 0, gefaltet = 0, i = 1, ende = b.length ? b[0].beat + 1 : 0, unsicher = 0;
+  while (i < b.length) {
+    const e = b[i], l = aus[aus.length - 1];
+    if (e.beat < ende - EPS) { l.bpm = e.bpm; unsicher = 0; gefaltet++; i++; continue; }
+    const r = aus.length > TEMPO_KARTE_MAX ? null : rampeAb(b, i, l.bpm, unsicher);   // the rest is cut anyway: no search there
+    if (r) { aus.push({ beat: e.beat, bpm: r.bpm, rampe_beats: r.n }); rampen++; ereignisse += r.verbraucht; ende = e.beat + r.n; i += r.verbraucht;
+      unsicher = r.unsicher; }
+    else { aus.push({ beat: e.beat, bpm: e.bpm }); ende = e.beat + 1; unsicher = 0; i++; }
+  }
+  return { liste: aus, rampen, ereignisse, gefaltet, aufgegeben: rampeArbeit <= 0 };
 }
 
 /**
  * Every tempo event of the file as the base tempo and a tempo map (D1): beat = tick / ticksProViertel. An event closer than one beat to the
- * one before it folds into it (the later bpm wins, hint `midi_tempo_gefaltet`); events one beat apart that make up a ramp of the export become one
+ * one before it folds into it (the later bpm wins, hint `midi_tempo_gefaltet`); events that make up a ramp of the export become one
  * ramp entry (hint `midi_tempo_rampe`); a bpm outside the project range is clamped (`midi_tempo_geklemmt`);
  * more than 31 entries (or beats beyond the project's end) are cut (`midi_tempo_karte_gekuerzt`, naming the beat where the map ends).
  */
-function tempoKarteAusDatei(d: SmfDatei, hinweise: BerichtHinweis[]): { basis: number; eintraege: KartenEintrag[] } {
+function tempoKarteAusDatei(d: SmfDatei, hinweise: BerichtHinweis[]):
+  { basis: number; eintraege: KartenEintrag[]; gekuerzt: { letzter_beat: number; nicht_abgebildet: number } | null } {
   const tpq = d.ticksProViertel;
-  const behalten: KartenEintrag[] = [];
-  let gefaltet = 0;
-  for (const t of d.tempi) {
-    const beat = t.tick / tpq, l = behalten[behalten.length - 1];
-    if (l && beat - l.beat < 1 - 1e-9) { l.bpm = t.bpm; gefaltet++; } else behalten.push({ beat, bpm: t.bpm });
-  }
-  if (gefaltet > 0) hinweise.push({ code: 'midi_tempo_gefaltet',
-    text: `${gefaltet} tempo event${gefaltet === 1 ? '' : 's'} less than a beat after the one before were folded into it (the later tempo wins)` });
-  const r = rampenLesen(behalten);
+  const r = rampenLesen(d.tempi.map((t) => ({ beat: t.tick / tpq, bpm: t.bpm })));
+  if (r.gefaltet > 0) hinweise.push({ code: 'midi_tempo_gefaltet',
+    text: `${r.gefaltet} tempo event${r.gefaltet === 1 ? '' : 's'} less than a beat after the one before were folded into it (the later tempo wins)` });
   if (r.rampen > 0) hinweise.push({ code: 'midi_tempo_rampe',
-    text: `${r.rampen} tempo ramp${r.rampen === 1 ? ' was' : 's were'} read from ${r.ereignisse} tempo events one beat apart `
-      + '(a ramp of the export is written as one tempo event per beat)' });
+    text: `${r.rampen} tempo ramp${r.rampen === 1 ? ' was' : 's were'} read from ${r.ereignisse} tempo events `
+      + '(a ramp of the export is written as one tempo event per beat and one where it ends)' });
+  if (r.aufgegeben) hinweise.push({ code: 'midi_tempo_rampe_grenze',
+    text: 'the search for tempo ramps hit its work limit (a very long, shallow ramp); the tempo events from there on stay steps' });
   let geklemmt = 0;
   const klemme = (x: KartenEintrag): KartenEintrag => {
     const bpm = Math.min(TEMPO_MAX, Math.max(TEMPO_MIN, x.bpm));
@@ -199,10 +309,12 @@ function tempoKarteAusDatei(d: SmfDatei, hinweise: BerichtHinweis[]): { basis: n
     text: `${geklemmt} tempo${geklemmt === 1 ? '' : 's'} of the file lay outside ${TEMPO_MIN} to ${TEMPO_MAX} bpm and were set to the nearest limit` });
   const spaeter = alle.slice(1);
   const passt = spaeter.filter((x, i) => i < TEMPO_KARTE_MAX && x.beat <= MAX_BEAT);
-  if (passt.length < spaeter.length) hinweise.push({ code: 'midi_tempo_karte_gekuerzt',
-    text: `the tempo map is cut after ${passt.length} entries: it ends at beat ${runde(passt.length ? passt[passt.length - 1].beat : 0, 3)}, `
-      + `${spaeter.length - passt.length} later tempo change${spaeter.length - passt.length === 1 ? '' : 's'} of the file are not mapped` });
-  return { basis: alle[0].bpm, eintraege: passt };
+  const gekuerzt = passt.length < spaeter.length
+    ? { letzter_beat: runde(passt.length ? passt[passt.length - 1].beat : 0, 3), nicht_abgebildet: spaeter.length - passt.length } : null;
+  if (gekuerzt) hinweise.push({ code: 'midi_tempo_karte_gekuerzt',
+    text: `the tempo map is cut after ${passt.length} entries: it ends at beat ${gekuerzt.letzter_beat}, `
+      + `${gekuerzt.nicht_abgebildet} later tempo change${gekuerzt.nicht_abgebildet === 1 ? '' : 's'} of the file are not mapped` });
+  return { basis: alle[0].bpm, eintraege: passt, gekuerzt };
 }
 
 export function planeImport(d: SmfDatei, projekt: Projekt | null, eingabe: ImportEingabe, ctx: ImportKontext): ImportPlan {
@@ -240,6 +352,7 @@ export function planeImport(d: SmfDatei, projekt: Projekt | null, eingabe: Impor
   const wollen = quelleBpm !== null && (modus === 'uebernehmen' || (modus === 'auto' && leer));
   let gesetzt: number | null = null;
   let kartenEintraege: KartenEintrag[] = [];   // the later tempo events of the file, as a tempo map
+  let kartenGekuerzt: { letzter_beat: number; nicht_abgebildet: number } | null = null;
   if (wollen && quelleBpm !== null) {
     if (quelleBpm < TEMPO_MIN || quelleBpm > TEMPO_MAX) {
       hinweise.push({ code: 'midi_tempo_ausserhalb',
@@ -248,6 +361,7 @@ export function planeImport(d: SmfDatei, projekt: Projekt | null, eingabe: Impor
     } else {
       const k = tempoKarteAusDatei(d, hinweise);
       kartenEintraege = k.eintraege;
+      kartenGekuerzt = k.gekuerzt;
       if (projekt === null || Math.abs(projekt.tempo_bpm - k.basis) > 1e-9) gesetzt = k.basis;
     }
   } else if (quelleBpm !== null && modus === 'auto' && projekt && Math.abs(projekt.tempo_bpm - quelleBpm) > 0.01) {
@@ -417,7 +531,9 @@ export function planeImport(d: SmfDatei, projekt: Projekt | null, eingabe: Impor
         noten: d.notenZahl,
         laenge_beats: runde(endeNoten / tpq, 3), dauer_s: dauerSekunden(d, endeNoten) },
       tempo: { quelle_bpm: quelleBpm, gesetzt_bpm: gesetzt, aenderungen: wiederholt.length,
-        aenderungen_liste: wiederholt.slice(0, 5).map((t) => ({ beat: runde(t.tick / tpq, 3), bpm: runde(t.bpm, 2) })) },
+        aenderungen_liste: wiederholt.slice(0, 5).map((t) => ({ beat: runde(t.tick / tpq, 3), bpm: runde(t.bpm, 2) })),
+        ...(kartenEintraege.length > 0 ? { karte_eintraege: kartenEintraege.length } : {}),
+        ...(kartenGekuerzt ? { karte_gekuerzt: kartenGekuerzt } : {}) },
       taktart: { quelle: takt0, projekt: projektTakt, abweichend, wechsel: taktWechsel },
       spuren, nicht_angelegt: nichtAngelegt,
       summe: { spuren: spuren.length, clips: spuren.length, noten: notenNeu, ohne_klang: ohneKlang },

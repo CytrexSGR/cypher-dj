@@ -13,6 +13,7 @@ import { schreibeLeerenRing } from './support/ring.mjs';
 import { innen } from './support/inside.mjs';
 import { baueBestand } from './support/inventory.mjs';
 import { K, TEST_INSTANZ, belegeTestInstanz, serverInstanzSetzen, starteOberflaeche } from './support/instance.mjs';
+process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = '60000';   // the 2 s limit of the pattern check child is a load limit, not what these tests examine
 belegeTestInstanz();
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));

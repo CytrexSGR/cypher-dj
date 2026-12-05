@@ -641,6 +641,9 @@ target_compile_definitions(kern_limiter_fassung_ohne PRIVATE CYPHERDJ_MUTATION_O
 # tests/target/kosten25.sh). Liegt in einem Unterordner, den das Einsammeln der Tests nicht erfasst.
 add_executable(kern_kosten25 tests/cost/cost25.cpp)
 target_link_libraries(kern_kosten25 PRIVATE cypherdj_kernbib)
+# Wave 30 C3: does loading arrangement audio (MAP_POPULATE + mlock in ArrAudioCache::hole) stall the other threads of the process? A measurement tool, no test.
+add_executable(measurement_arr_audio_stall tests/cost/measurement_arr_audio_stall.cpp)
+target_link_libraries(measurement_arr_audio_stall PRIVATE cypherdj_kernbib)
 # The positive probe of the cost tool (the layout rows must be started by the core, 300 cycles each). _gruen: the shipped layouts must pass (exit 0).
 # _rot: the same file with deck/1/gate/an renamed to erz/1/gate/an (a strip the console no longer has) must make the probe tear (typisch and voll: 2 rows).
 add_test(NAME kern_kosten25_probe_gruen COMMAND kern_kosten25 300)
@@ -1656,6 +1659,7 @@ target_compile_definitions(test_netz_arr_luecke_mutation PRIVATE CYPHERDJ_MUTATI
 target_link_libraries(test_netz_arr_luecke_mutation PRIVATE cypherdj_kernbib cypherdj::json cypherdj::toml)
 add_test(NAME test_netz_arr_luecke_mutation COMMAND test_netz_arr_luecke_mutation)
 set_tests_properties(test_netz_arr_luecke_mutation PROPERTIES WILL_FAIL TRUE)
+set_tests_properties(test_net_arr_gap test_netz_arr_luecke_mutation PROPERTIES SKIP_RETURN_CODE 77)   # wave 30 C2: no kernel receive stamp (SO_TIMESTAMPNS): skipped with a sentence, not failed
 # D1 K1 Fix 9: Ergebnis bei 1 s vollem Ergebnisring verworfen (ohne Endquittung); test_arr_loader Fall 5 muss scheitern
 add_executable(test_arr_lader_ergebnis_mutation tests/test_arr_loader.cpp src/arr_loader.cpp)
 target_include_directories(test_arr_lader_ergebnis_mutation PRIVATE include tests)

@@ -52,7 +52,9 @@ export function befundeVon(karte: Karte, nur?: { strom: number }): Befunde {
   const hoerbar = karte.stimmen.filter((v) => !stumm.has(v.strom));
   // how a stream or a jam track is named in the findings: "strom 3" (hints say "stream 3"), a track as the module names it: track 2 "Bass"
   const nenne = (nr: number): string => (karte.jam ? `track ${nr} "${karte.stroeme.find((x) => x.strom === nr)?.name ?? nr}"` : `strom ${nr}`);
-  const wer = (v: Stimme): string => (karte.jam && v.art === 'instrument' ? nenne(v.strom) : `${nenne(v.strom)} ${v.name}`);
+  // a jam voice that has the name of its track (compared without case) is said once: track 1 "Kick", not track 1 "Kick" kick; streams are unchanged
+  const spurName = (nr: number): string => String(karte.stroeme.find((x) => x.strom === nr)?.name ?? nr).toLowerCase();
+  const wer = (v: Stimme): string => (karte.jam && (v.art === 'instrument' || v.name.toLowerCase() === spurName(v.strom)) ? nenne(v.strom) : `${nenne(v.strom)} ${v.name}`);
   const beats = Math.round(karte.proTakt);
 
   // (a) low on low

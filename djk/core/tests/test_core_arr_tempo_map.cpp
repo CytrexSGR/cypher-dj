@@ -19,6 +19,8 @@
 //   (i) a loop over bars 15..19 (beats 56..72) with a step from 128 to 140 at bar 17 (the harness Kern starts at 128 BPM): three passes, the beat lengths of pass 2 and 3 equal pass 1
 //       except the first beat after the wrap, which is the one-beat ramp from 140 to 128
 //   (j) the cases without a seam ramp (tempo_naht_ziel): same tempo at both ends, an entry in the first beat of the loop, one in progress at the loop start, one over the end
+// Wave 30 C1 adds (k): a seam ramp that finds no room in the 64 segments before its wrap is dropped for that pass (the pass starts at the arriving tempo), never armed late;
+//   the next wrap with room gets its seam ramp. Driven on a Tempoplan of its own, because the map alone cannot starve the kern of segments.
 // The receipts carry beat_at(llround(sample_at(beat))): the sample is an integer, so a receipt beat can differ from the asked beat by half a sample (about 2e-5 beat at
 // 128 BPM). The checks below are exact on the sample and use half a sample as the tolerance of the beat.
 #include <cmath>
@@ -381,6 +383,64 @@ int main() {
     a.x->stopp(0);
     a.x->zyklen(a.x->kern->sample() + 8 * N);
     PRUEF(!a.arr().export_laeuft());
+  }
+  {  // (k) wave 30 C1: a seam ramp that finds no room before its wrap is dropped for that pass, never armed late
+    // The kern cannot be starved of segments by the map alone (every entry frees its 2 segments soon after it began), so this case drives tempo_karte_zyklus on a Tempoplan of
+    // its own over the arrangement of a real playback, in the order of a kern cycle (verwerfe_vor, tempo_karte_zyklus, faellige). Loop 56..136 (80 beats), a step to 140 at
+    // project beat 135 (the last beat: the entry keeps its ramp segment until the wrap), the playback started at 52 (origin core beat 4, so the first wrap is core beat 88).
+    // 29 filler ramps of the hand (1 beat each, to 140, the tempo there: they change nothing) lie behind the wrap at core beats 89, 91 .. 145, each with its own 2 segments;
+    // the 29th is added after the entry of pass 1 is armed (the hand may use the 4 segments the map leaves). Behind the wrap that makes 59 segments, the seam ramp needs 2
+    // more of the 60 the map may use: the first room appears 2 beats behind the wrap, where the old code armed the seam ramp late, from the block start, over a filler
+    // (refused) or as a ramp inside the pass. Then the playback is moved to pass 2 and the cycles go on: the seam ramp of the next wrap has its room and is armed on time.
+    Aufbau a("test_kern_arr_tempo_karte_k", "{\"basis_bpm\":128,\"punkte\":[[135,140,1]]}");
+    a.x->loop(true, 56.0, 136.0);
+    a.x->zyklen(a.x->kern->sample() + 2 * N);
+    double urs = 0.0;
+    PRUEF(a.starte(2, &urs, 52.0));
+    for (int i = 0; i < 20000 && a.arr().projekt_beat_bei(a.karte(), a.x->kern->sample()) < 100.0; ++i) a.bis(a.x->kern->sample() + N);
+    cdj::Arrangement& arr = const_cast<cdj::Arrangement&>(a.arr());
+    const uint64_t pass_a = cdj::ArrTempoKarteZugriff::lage(arr).durchlauf;
+    const int64_t n_a = a.x->kern->sample();
+    cdj::Tempoplan plan(128.0);   // the kern has made no ramp before core beat 87, so the sample axis of this plan is the kern's up to there
+    cdj::TempoKarteStand st;
+    const double wrap = urs + 84.0;
+    auto sample_von = [&](double beat) { return static_cast<int64_t>(std::llround(plan.karte().sample_at(beat))); };
+    auto zyklus = [&](int64_t n0) {   // one kern cycle of the plan
+      plan.verwerfe_vor(n0);
+      cdj::tempo_karte_zyklus(plan, arr, st, n0);
+      plan.faellige(n0, N, [](const cdj::RampeEintrag&, int32_t, int64_t, double) {});
+    };
+    auto filler = [&](int i) { return plan.rampe(1000 + i, "andreas", wrap + 1.0 + 2.0 * i, 140.0, 1.0, n_a) == cdj::Einsortiert::angenommen; };
+    for (int i = 0; i < 28; ++i) PRUEF(filler(i));
+    zyklus(n_a);
+    PRUEF(plan.wartend_quelle("projekt") == 1);   // the step of pass 1
+    PRUEF(filler(28));
+    int64_t n = n_a + N;
+    double schlimmst = 0.0;   // the largest tempo difference from 140 BPM between the wrap and 6 beats behind it
+    int anzahl_vor = 0, anzahl_nach = 0;
+    for (int i = 0; i < 20000 && n < sample_von(wrap + 6.0); ++i, n += N) {
+      if (n >= sample_von(wrap - 0.5) && !anzahl_vor) anzahl_vor = plan.karte().anzahl();
+      zyklus(n);
+      if (n >= sample_von(wrap) && !anzahl_nach) anzahl_nach = plan.karte().anzahl();
+      if (n >= sample_von(wrap) && n < sample_von(wrap + 6.0)) schlimmst = std::max(schlimmst, std::fabs(plan.karte().bpm_at(static_cast<double>(n)) - 140.0));
+      PRUEF(cdj::ArrTempoKarteZugriff::lage(arr).durchlauf == pass_a);
+    }
+    std::printf("k: segments 0.5 beat before the wrap %d, at the first cycle behind it %d (the map may use 60); largest tempo difference from 140 BPM behind the wrap %.9f; "
+                "refused entries %lld\n", anzahl_vor, anzahl_nach, schlimmst, (long long)plan.projekt_abgelehnt());
+    PRUEF(anzahl_vor >= 59);
+    PRUEF(schlimmst < 1e-6);                   // no ramp starts inside the pass
+    PRUEF(plan.projekt_abgelehnt() == 0);      // and nothing armed late over a filler
+    // pass 2 of the playback: the room is back (fillers over 2 beats, the next wrap 80 beats on), the seam ramp of the next wrap is armed in time
+    for (int i = 0; i < 20000 && cdj::ArrTempoKarteZugriff::lage(arr).durchlauf == pass_a; ++i) a.bis(a.x->kern->sample() + N);
+    PRUEF(cdj::ArrTempoKarteZugriff::lage(arr).durchlauf == pass_a + 1);
+    for (int i = 0; i < 20; ++i, n += N) zyklus(n);
+    const double bpm_vor = plan.karte().bpm_at(static_cast<double>(sample_von(wrap + 79.9)));
+    const double bpm_nach = plan.karte().bpm_at(static_cast<double>(sample_von(wrap + 81.5)));
+    std::printf("k: next wrap (core beat %.0f): tempo 0.1 beat before it %.6f, 0.5 beat behind its seam ramp %.6f (the loop start tempo is 128); refused entries %lld\n",
+                wrap + 80.0, bpm_vor, bpm_nach, (long long)plan.projekt_abgelehnt());
+    PRUEF(std::fabs(bpm_vor - 140.0) < 1e-6);
+    PRUEF(std::fabs(bpm_nach - 128.0) < 1e-6);
+    PRUEF(plan.projekt_abgelehnt() == 0);
   }
   PRUEF_ENDE();
 }

@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { KARTEN_TEXT } from './support/tempo_texte.mjs';
 import { installiere, El } from './helpers/pages_mock.mjs';
 import { tempoLabel, tempoMarken, tempoLeisteZustand, tempoZugBefehle, tempoEditorBefehle, tempoNeuBefehle, tempoLoeschBefehle, tempoZielBeat,
   tempoZugErkannt, TEMPO_AUS_TEXT, TEMPO_AN_AKTION } from '../public/production/tempo_track.js';
@@ -265,4 +266,18 @@ test('a refused recording shows the server text of tempo_karte; a refusal withou
   const text = 'Recording does not follow a tempo map yet; remove the map to record, or record in a project without one.';
   assert.equal(fehlerText({ status: 409, j: { fehler: 'tempo_karte', text } }), text);
   assert.match(fehlerText({ status: 409, j: { fehler: 'tempo_karte' } }), /A tempo ramp is not sent while the project has a tempo map/);
+});
+
+// Wave 30 M3: many places answer 409 tempo_karte (freeze, bounce, merge, resample, recording, a ramp, the live loop). The page shows the text of the server for each
+// of the four time operations, word for word, on the plain path and on the path of the freeze and export buttons.
+test('a freeze, bounce, merge or resample refused under a tempo map shows its own server text, not the ramp sentence', async () => {
+  const { fehlerText } = await import('../public/production/production.js');
+  const { ausgabeFehler } = await import('../public/production/output.js');
+  for (const art of ['freeze', 'bounce', 'merge', 'resample']) {
+    const r = { status: 409, j: { fehler: 'tempo_karte', text: KARTEN_TEXT[art] } };
+    assert.equal(fehlerText(r), KARTEN_TEXT[art], art);
+    assert.equal(ausgabeFehler(r, fehlerText), KARTEN_TEXT[art], `${art} on the freeze and export path`);
+    assert.doesNotMatch(fehlerText(r), /tempo ramp is not sent/, art);
+  }
+  assert.match(KARTEN_TEXT.merge, /^Merging does not work under a tempo map/);   // the page text of merge says "Merging", the others say the operation
 });

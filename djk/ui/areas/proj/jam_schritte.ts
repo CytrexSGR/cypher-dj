@@ -90,39 +90,48 @@ const kuerzeStimmen = (j: Json, n: number): void => {
   for (const s of (j.stroeme as Json[]) ?? []) if (Array.isArray(s.stimmen) && s.stimmen.length > n) s.stimmen = (s.stimmen as Json[]).slice(0, n);
 };
 const stimmenVon = (j: Json): Json[] => ((j.stroeme as Json[]) ?? []).flatMap((s) => (s.stimmen as Json[]) ?? []);
-// from the least to the most valuable: what the other fields repeat goes first
+// from the least to the most valuable: what the other fields repeat goes first. A stage is named under `gekuerzt` only when it removed something.
+const kuerzeListe = (j: Json, feld: string, n: number): void => { const l = j[feld]; if (Array.isArray(l) && l.length > n) j[feld] = l.slice(0, n); };
 const STUFEN: Stufe[] = [
   ['je_takt', (j) => { for (const v of stimmenVon(j)) { delete v.je_takt; delete v.wechselt; } }],
   ['abseits', (j) => { for (const v of stimmenVon(j)) delete v.abseits; }],
   ['befunde', (j) => {
-    if (Array.isArray(j.tief_auf_tief) && j.tief_auf_tief.length > 6) j.tief_auf_tief = j.tief_auf_tief.slice(0, 6);
+    kuerzeListe(j, 'tief_auf_tief', 6);
     const o = j.oben_dicht as { stimmen?: string[] } | undefined;
     if (o?.stimmen && o.stimmen.length > 6) o.stimmen = o.stimmen.slice(0, 6);
   }],
+  ['ohne_loch', (j) => kuerzeListe(j, 'ohne_loch', 6)],
   ['schritte', (j) => { for (const v of stimmenVon(j)) { delete v.schritte; delete v.tiefe_schritte; } }],
   ['text', (j) => { delete j.text; }],
-  ['tief_auf_tief', (j) => { if (Array.isArray(j.tief_auf_tief) && j.tief_auf_tief.length > 3) j.tief_auf_tief = j.tief_auf_tief.slice(0, 3); }],
+  ['tief_auf_tief', (j) => kuerzeListe(j, 'tief_auf_tief', 3)],
+  ['ohne_loch', (j) => kuerzeListe(j, 'ohne_loch', 3)],
   ['stimmen', (j) => kuerzeStimmen(j, 3)],
-  ['hinweise', (j) => { if (Array.isArray(j.hinweise) && j.hinweise.length > 2) j.hinweise = j.hinweise.slice(0, 2); }],
+  ['hinweise', (j) => kuerzeListe(j, 'hinweise', 2)],
   ['stimmen', (j) => kuerzeStimmen(j, 1)],
-  ['hinweise', (j) => { if (Array.isArray(j.hinweise) && j.hinweise.length > 1) j.hinweise = j.hinweise.slice(0, 1); }],
+  ['hinweise', (j) => kuerzeListe(j, 'hinweise', 1)],
+  ['ohne_loch', (j) => kuerzeListe(j, 'ohne_loch', 1)],
   ['stroeme', (j) => { j.stroeme = []; }],
 ];
 
-/** The answer of GET /proj/jam/schritte: the shape of the tool `schritte` (a track's entry also names `spur`), under JAM_SCHRITTE_BYTES. */
-export function jamSchritteAntwort(karte: Karte | null): Json {
+/**
+ * The answer of GET /proj/jam/schritte: the shape of the tool `schritte` (a track's entry also names `spur`), under JAM_SCHRITTE_BYTES as a whole. `kopf` (the
+ * fields in front, `modul`) and `fuss` (the fields behind, `ausstehend`) belong to the answer and count against the limit, as does `gekuerzt` itself;
+ * `gekuerzt` names the stages that removed something and no other.
+ */
+export function jamSchritteAntwort(karte: Karte | null, kopf: Json = {}, fuss: Json = {}): Json {
   if (!karte) {
-    return { takt: 1, takte: 0, raster: 16, stroeme: [], gesamt: { einsaetze_je_takt: 0, belegte_16tel: 0, je_schritt: [] },
+    return { ...kopf, takt: 1, takte: 0, raster: 16, stroeme: [], gesamt: { einsaetze_je_takt: 0, belegte_16tel: 0, je_schritt: [] },
       text: 'no track of the module has notes yet',
-      ...befundAntwort({ tief_auf_tief: [], ohne_loch: [] }) };
+      ...befundAntwort({ tief_auf_tief: [], ohne_loch: [] }), ...fuss };
   }
   const j: Json = { ...karteAntwort(karte), ...befundAntwort(befundeVon(karte)) };
-  const weg = new Set<string>();
+  const weg: string[] = [];
+  const ganz = (): Json => ({ ...kopf, ...j, ...(weg.length > 0 ? { gekuerzt: weg } : {}), ...fuss });
   for (const [name, kuerze] of STUFEN) {
-    if (groesse(j) < JAM_SCHRITTE_BYTES) break;
+    if (groesse(ganz()) < JAM_SCHRITTE_BYTES) break;
+    const vor = groesse(j);
     kuerze(j);
-    weg.add(name);
+    if (groesse(j) < vor && !weg.includes(name)) weg.push(name);
   }
-  if (weg.size > 0) j.gekuerzt = [...weg];
-  return j;
+  return ganz();
 }

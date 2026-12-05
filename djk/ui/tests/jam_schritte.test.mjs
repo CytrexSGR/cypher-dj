@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { jamKarte, jamSchritteAntwort, JAM_SCHRITTE_BYTES } from '../areas/proj/jam_schritte.ts';
-import { befundeVon, befundHinweise } from '../areas/live/schritte_befunde.ts';
+import { befundeVon, befundHinweise, befundAntwort } from '../areas/live/schritte_befunde.ts';
+import { karteAntwort } from '../areas/live/schritte.ts';
 
 const note = (beat, ton, laenge = 0.25) => ({ id: `n${beat}-${ton}`, beat, laenge, ton, vel: 100 });
 const bk = (graph) => ({ art: 'intern', name: 'bk', graph, parameter: {} });
@@ -131,4 +132,86 @@ test('a drum graph (drums-909) picks its sound by the note number: its voices ar
   const c = befundeVon(jamKarte(mitKick, kitKlaenge));
   assert.equal(c.tief_auf_tief.length, 1);
   assert.deepEqual(c.tief_auf_tief[0].wer, ['track 1 "Drums" kick', 'track 2 "Bass" g1 49 Hz']);
+});
+
+// ---- wave 30 R2: `gekuerzt` names what was cut, the limit holds for the whole answer, ohne_loch is shortened --------------------------------------------
+const bytesVon = (j) => Buffer.byteLength(JSON.stringify(j));
+const SOUNDS = ['bd', 'sd', 'hh', 'oh', 'cp', 'rim', 'lt', 'mt'];
+const GROSS = SOUNDS.map((s, i) => ({ note: 36 + i, name: `${s}:0` }));
+// eight tracks of eight voices; `dicht`: every voice strikes every step (a finding `ohne_loch` for each of the 64 voices)
+const achtMalAcht = (dicht) => jamKarte(modul(Array.from({ length: 8 }, (_, i) => spur(i + 1, `Drum rack number ${i + 1}`, kitG('gross'),
+  SOUNDS.flatMap((_s, j) => Array.from({ length: 16 }, (_x, st) => (dicht || (st + j + i) % 2 === 0 ? note(st / 4, 36 + j) : null)).filter(Boolean)), {}, { loop_beats: 4 }))),
+  (n) => (n === 'gross' ? GROSS : null));
+
+test('R2 gekuerzt names only the stages that cut something: a map just over the limit with its module name names the one stage that cut', () => {
+  // the largest sparse map that fits by itself; the module name then brings the whole answer to the limit
+  const mitSpuren = (n) => jamKarte(modul(Array.from({ length: n }, (_, i) => spur(i + 1, `Drum rack ${i + 1}`, kitG('gross'),
+    SOUNDS.flatMap((_s, j) => Array.from({ length: 16 }, (_x, st) => ((st + j + i) % 4 === 0 ? note(st / 4, 36 + j) : null)).filter(Boolean)), {}, { loop_beats: 4 }))),
+  (n) => (n === 'gross' ? GROSS : null));
+  let k = null, rest = 0;
+  for (let n = 1; n <= 8; n++) {
+    const kn = mitSpuren(n), b = bytesVon({ modul: { slug: 'm', name: '' }, ...karteAntwort(kn), ...befundAntwort(befundeVon(kn)) });   // the uncut size
+    if (b < JAM_SCHRITTE_BYTES - 60) { k = kn; rest = JAM_SCHRITTE_BYTES - b; }
+  }
+  assert.ok(k && rest > 0, 'a sparse map that fits exists');
+  const name = 'x'.repeat(rest + 1);
+  const a = jamSchritteAntwort(k, { modul: { slug: 'm', name } });
+  assert.deepEqual(a.gekuerzt, ['befunde'], 'je_takt and abseits are walked through first, remove nothing here and are not named; the findings stage cut and was enough');
+  assert.ok(bytesVon(a) < JAM_SCHRITTE_BYTES, `${bytesVon(a)} bytes`);
+  assert.equal(a.oben_dicht.stimmen.length, 6, 'the list the stage cut');
+  assert.ok(Array.isArray(a.stroeme[0].stimmen[0].schritte), 'the step lists are kept: no later stage ran');
+  // negative control: without the long name the same map fits and nothing is cut
+  assert.equal(jamSchritteAntwort(k, { modul: { slug: 'm', name: '' } }).gekuerzt, undefined);
+});
+
+test('R2 the limit holds for the whole answer: a module name of 200 characters and the waiting count are inside it', () => {
+  for (const dicht of [false, true]) {
+    const k = achtMalAcht(dicht);
+    const a = jamSchritteAntwort(k, { modul: { slug: 'm'.repeat(40), name: 'N'.repeat(200) } }, { ausstehend: 12 });
+    assert.ok(bytesVon(a) < JAM_SCHRITTE_BYTES, `dicht ${dicht}: ${bytesVon(a)} bytes with modul and ausstehend`);
+    assert.equal(a.modul.name.length, 200, 'the name itself is never cut');
+    assert.equal(a.ausstehend, 12);
+    assert.deepEqual(Object.keys(a).slice(0, 1), ['modul'], 'modul first as before');
+    assert.equal(Object.keys(a).filter((x) => x === 'ausstehend').length, 1);
+    assert.ok(Array.isArray(a.gekuerzt) && a.gekuerzt.length > 0);
+    assert.equal(a.gekuerzt.length, new Set(a.gekuerzt).size, 'a stage is named once');
+  }
+});
+
+test('R2 ohne_loch is a stage: 64 voices without a hole are cut to the first entries, the answer says so and stays under the limit', () => {
+  const k = achtMalAcht(true);
+  const voll = befundAntwort(befundeVon(k));
+  assert.equal(voll.ohne_loch.length, 64, 'the uncut findings name every voice');
+  assert.ok(bytesVon(jamSchritteAntwort(k)) < JAM_SCHRITTE_BYTES);
+  const a = jamSchritteAntwort(k, { modul: { slug: 'm', name: 'Jam' } });
+  assert.ok(bytesVon(a) < JAM_SCHRITTE_BYTES, `${bytesVon(a)} bytes`);
+  assert.ok(a.gekuerzt.includes('ohne_loch'), a.gekuerzt.join());
+  assert.ok(a.ohne_loch.length < 64 && a.ohne_loch.length > 0, `${a.ohne_loch.length} entries stay`);
+  assert.deepEqual(a.ohne_loch, voll.ohne_loch.slice(0, a.ohne_loch.length), 'the first entries stay, in order');
+});
+
+test('R2 a stage that removes nothing is not named; a map that fits has no gekuerzt, with modul and ausstehend counted', () => {
+  const k = jamKarte(modul([spur(1, 'Kick', bk('drums-kick'), vierAufDieEins)]), kitKlaenge);
+  const a = jamSchritteAntwort(k, { modul: { slug: 'm', name: 'Jam' } }, { ausstehend: 1 });
+  assert.equal(a.gekuerzt, undefined);
+  assert.equal(a.ausstehend, 1);
+});
+
+// ---- wave 30 R3: a voice with the name of its track is said once ------------------------------------------------------------------------------------
+test('R3 a kit voice with the name of its track (compared without case) is named once: track 1 "Kick"; another sound keeps its name; streams unchanged', () => {
+  const kk = (n) => (n === 'rack' ? [{ note: 36, name: 'kick:0' }, { note: 38, name: 'sd:0' }] : null);
+  const bass = spur(2, 'Sub Bass', bk('bass-sub'), [note(0, 31)]);
+  const nenn = (name, ton) => {
+    const b = befundeVon(jamKarte(modul([spur(1, name, kitG('rack'), [note(0, ton), note(1, ton), note(2, ton), note(3, ton)]), bass]), kk));
+    return b.tief_auf_tief[0].wer[0];
+  };
+  assert.equal(nenn('Kick', 36), 'track 1 "Kick"', 'same name apart from case');
+  assert.equal(nenn('KICK', 36), 'track 1 "KICK"', 'compared without case');
+  assert.equal(nenn('Drums', 36), 'track 1 "Drums" kick', 'another track name: the sound stays');
+  const b = befundeVon(jamKarte(modul([spur(1, 'Kick', kitG('rack'), [0, 1, 2, 3].map((x) => note(x, 36))), bass]), kk));
+  assert.match(befundHinweise(b, 3)[0], /^Low hits together on step 1: track 1 "Kick" and track 2 "Sub Bass" g1 49 Hz\./);
+  // a no-hole finding says it once too
+  const alle = Array.from({ length: 16 }, (_, i) => note(i / 4, 36));
+  const l = befundHinweise(befundeVon(jamKarte(modul([spur(1, 'Kick', kitG('rack'), alle, {}, { loop_beats: 4 })]), kk)), 3);
+  assert.ok(l.some((h) => /^Track 1 "Kick" strikes all 16 steps of the bar, no hole\. Leave one hole per beat \(\[kick kick kick ~\]\*4\)/.test(h)), l.join(' | '));
 });

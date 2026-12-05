@@ -117,9 +117,7 @@ export function alleRetRegler(p: Projekt): Soll[] {
 // A used slot gets the values of its stage, a free slot the pool defaults with the switch off: the core keeps the rows of the
 // previously opened project, and a stage added later sends
 // only the rows that differ from the defaults (commands.ts insertReglerAenderungen), so a stale free slot would sound through it.
-// bekannt (optional): the core's last reported value of a row (null = unknown). A row of a slot that NO stage uses is left out when
-// bekannt(pfad) equals the value it would get (the pool default): the core already holds it. A used slot's rows are always sent.
-export function alleInsertRegler(p: Projekt, bekannt?: (pfad: string) => number | null): Soll[] {
+export function alleInsertRegler(p: Projekt): Soll[] {
   const aus: Soll[] = [];
   for (const art of ['komp', 'eq', 'saett', 'lim', 'host', 'utility', 'bk', 'gate', 'mb', 'trans', 'bild'] as const) {
     const benutzt = new Map(alleInserts(p).filter((x) => x.insert.art === art).map((x) => [x.insert.slot, x.insert] as const));
@@ -127,7 +125,6 @@ export function alleInsertRegler(p: Projekt, bekannt?: (pfad: string) => number 
       const belegt = benutzt.get(slot);
       const i = belegt ?? { id: '', art, slot, an: false, werte: insertVorgabe(art) } as const;
       for (const [pfad, wert] of Object.entries(insertZeilen(i))) {
-        if (!belegt && bekannt && bekannt(pfad) === wert) continue;
         aus.push({ pfad, wert });
       }
     }
@@ -145,9 +142,16 @@ export function alleRackRegler(p: Projekt): Soll[] {
   }
   return aus;
 }
-export const alleRegler = (p: Projekt, bekannt?: (pfad: string) => number | null): Soll[] => [
-  ...alleSpurRegler(p), ...alleGruppenRegler(p), { pfad: 'pm/fader', wert: p.master?.fader_db ?? 0 },
-  ...alleSendRegler(p), ...alleRetRegler(p), ...alleInsertRegler(p, bekannt), ...alleRackRegler(p)];
+// The controls of a project open, as the page tells the core. `bekannt` (optional): the last value of a row the core reported, null = unknown. A control is
+// left out when the core already holds the value and goes out when that value is unknown or differs: a fresh core or a new generation reports nothing,
+// so it gets the whole table; the next project sets only the rows it names differently from the one before (a row that project left away from the default
+// differs from the default and is sent when the next project does not name it). The core holds a 32 bit float, so the values are compared as such.
+export const alleRegler = (p: Projekt, bekannt?: (pfad: string) => number | null): Soll[] => {
+  const alle = [
+    ...alleSpurRegler(p), ...alleGruppenRegler(p), { pfad: 'pm/fader', wert: p.master?.fader_db ?? 0 },
+    ...alleSendRegler(p), ...alleRetRegler(p), ...alleInsertRegler(p), ...alleRackRegler(p)];
+  return bekannt ? alle.filter((r) => bekannt(r.pfad) !== Math.fround(r.wert)) : alle;
+};
 
 // Rückweg (Spec 3.4): /e/regler spur/<n>/<feld> mit Halter mensch → Befehl spur_aendern, oder null (keine Spur auf n, Wert schon da)
 const REGLER_PFAD = /^spur\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\/(fader|pan|mute|solo|filter)$/;

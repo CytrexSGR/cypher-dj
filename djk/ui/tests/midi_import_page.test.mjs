@@ -96,10 +96,28 @@ const wechselAntwort = (p) => ({ vorschau: true, offen: true, bericht: { ...plan
 
 test('tempo changes that became a tempo map are not reported as "not carried over"; unmapped ones still are', () => {
   const karte = vorschauModell(wechselAntwort(neuesProjekt('t')), true);
-  assert.equal(karte.kopf.some((x) => /tempo change/.test(x)), true, karte.kopf.join(' | '));
+  assert.equal(karte.kopf.some((x) => /tempo map entry/.test(x)), true, karte.kopf.join(' | '));
   assert.doesNotMatch(karte.kopf.join(' | '), /not carried over/);
-  assert.match(karte.kopf.join(' | '), /1 tempo change \(tempo map\)/);
+  assert.match(karte.kopf.join(' | '), /1 tempo map entry/);
   const voll = neuesProjekt('t');
   voll.spuren.push({ id: 's1', nr: 1, name: 'x', art: 'audio', clips: [] });
   assert.match(vorschauModell(wechselAntwort(voll), true).kopf.join(' | '), /1 tempo change not carried over/);
+});
+
+// Wave 30 M2: the head line counts the entries of the map that is created, not the raw tempo events of the file, and names a cut.
+const mitTempi = (liste) => leseSmf(smf([spur(liste.map(([bpm, dt]) => tempoMeta(bpm, dt)).concat(note(0, 60, 80, 48)))]));
+const kopfVon = (d, p = neuesProjekt('t')) => vorschauModell({ vorschau: true, offen: true, bericht: { ...planeImport(d, p, {}, ctx).bericht, datei_name: 'song' } }, true).kopf.join(' | ');
+
+test('M2: the head line says "N tempo map entries" (a ramp of 32 beats is 33 events but one entry), and names a cut', () => {
+  assert.match(kopfVon(mitTempi([[120, 0], [140, 192 * 64]])), /1 tempo map entry\b/);
+  const rampe = mitTempi([[120, 0], [140, 192 * 8], ...Array.from({ length: 32 }, (_, i) => [140 - (i + 1) * 40 / 32, 192])]);
+  const kopf = kopfVon(rampe);
+  assert.match(kopf, /\d+ tempo map entries/);
+  assert.doesNotMatch(kopf, /tempo changes? \(tempo map\)/);
+  const lang = mitTempi(Array.from({ length: 40 }, (_, i) => [80 + i, i === 0 ? 0 : 192 * 2]));
+  assert.match(kopfVon(lang), /31 tempo map entries, cut at beat 62: 8 later tempo changes not mapped/);
+  // cut completely: no map is created, so no "(tempo map)" and no entries
+  const weit = kopfVon(mitTempi([[120, 0], [140, 192 * 100001]]));
+  assert.match(weit, /1 tempo change not carried over/);
+  assert.doesNotMatch(weit, /tempo map/);
 });

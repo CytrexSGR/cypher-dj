@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { stapel } from './support/media_library.mjs';
-import { ruf, anKern, musterAnwaermen } from './support/proj_stack.mjs';
+import { ruf, anKern, musterAnwaermen, CYPHER } from './support/proj_stack.mjs';
+import { innen } from './support/inside.mjs';
 
 process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = '60000';
 await musterAnwaermen(import.meta.url);
@@ -17,7 +18,7 @@ const BASS_FREI = 'note("~ ~ ~ ~ c3 ~ ~ ~")';   // c3 is not low: no clash
 const VOLL = 'note("c4*16")';        // all 16 steps
 
 async function modul(t) {
-  const { url, log } = await stapel(t, { attrappe: { toml: 'start_bpm = 200\n', env: {} } });
+  const { url, log, o } = await stapel(t, { attrappe: { toml: 'start_bpm = 200\n', env: {} } });
   const neu = await ruf(url, 'POST', '/proj/neu', { name: 'Jam', werkbank: true });
   assert.equal(neu.code, 200, JSON.stringify(neu.j));
   const a = await ruf(url, 'POST', '/proj/aendern', { rev: neu.j.projekt.rev, label: 'Setup', befehle: [
@@ -27,9 +28,9 @@ async function modul(t) {
     { befehl: 'werkbank_spur_neu', name: 'Pad', geraet: bk('fm-epiano'), loop_beats: 16 }] });
   assert.equal(a.code, 200, JSON.stringify(a.j));
   const p = (await ruf(url, 'GET', '/proj/aktuell')).j.projekt;
-  return { url, log, ids: p.spuren.map((s) => s.id) };
+  return { url, log, o, ids: p.spuren.map((s) => s.id) };
 }
-const muster = (e, i, code, extra = {}) => ruf(e.url, 'POST', '/proj/jam/muster', { spur_id: e.ids[i], code, ...extra });
+const muster = (e, i, code, extra = {}, kopf = {}) => ruf(e.url, 'POST', '/proj/jam/muster', { spur_id: e.ids[i], code, ...extra }, kopf);
 const zustand = async (e) => (await ruf(e.url, 'GET', '/proj/aktuell')).j.projekt;
 // the findings of the step map; the warning 'the pattern has no events' is the evaluation's own and stays
 const keinBefund = (hinweise) => hinweise.every((h) => !/Low hits together|strikes all|hits per bar/.test(h));
@@ -43,7 +44,7 @@ test('J2 the write that makes a clash names it: the written track, as the module
   const b = await muster(e, 1, BASS);
   assert.equal(b.code, 200, JSON.stringify(b.j));
   assert.equal(b.j.hinweise.length, 1, JSON.stringify(b.j.hinweise));
-  assert.match(b.j.hinweise[0], /^Low hits together on step 1: track 1 "Kick" kick and track 2 "Sub Bass" c1 33 Hz\. Move the note off that step or raise it to c3 or above;/);
+  assert.match(b.j.hinweise[0], /^Low hits together on step 1: track 1 "Kick" and track 2 "Sub Bass" c1 33 Hz\. Move the note off that step or raise it to c3 or above;/);
   assert.doesNotMatch(b.j.hinweise[0], /stream/i);
   assert.equal(b.j.sofort, true, 'the write is applied');
   assert.equal((await zustand(e)).spuren[1].clips[0].muster.code, BASS);
@@ -96,7 +97,7 @@ test('J3 the dry run answers the hints and the candidate row and writes nothing:
   const r = await muster(e, 1, BASS, { pruefen: true });
   assert.equal(r.code, 200, JSON.stringify(r.j));
   assert.deepEqual([r.j.ok, r.j.pruefen, r.j.geschrieben], [true, true, false]);
-  assert.match(r.j.hinweise[0], /^Low hits together on step 1: track 1 "Kick" kick and track 2 "Sub Bass" c1 33 Hz\./);
+  assert.match(r.j.hinweise[0], /^Low hits together on step 1: track 1 "Kick" and track 2 "Sub Bass" c1 33 Hz\./);
   assert.deepEqual([r.j.karte.strom, r.j.karte.spur, r.j.karte.stimmen[0].schritte, r.j.karte.stimmen[0].raster], [2, 'Sub Bass', [1], 'x...............']);
   assert.deepEqual(r.j.tief_auf_tief.map((x) => x.schritt), [1]);
   assert.deepEqual([r.j.loop_takte, r.j.naht, r.j.ohne_ziel], [1, false, []]);
@@ -144,4 +145,31 @@ test('J3 the dry run counts what waits for its bar while the transport plays, an
   assert.match(r.j.hinweise[0], /^Low hits together on step 1: track 1 "Kick"/, 'the kick that only waits is part of the map the bass meets');
   assert.equal(anKern(e.log, '/k/arr/laden_ab').length, gesendet, 'nothing was sent to the kern');
   assert.equal(r.j.takt_ab, undefined);
+});
+
+// ---- wave 30 R5: the dry run asks nothing of Stop Cypher, on purpose ---------------------------------------------------------------------------------
+// The test calls the jam route handler (what `/proj/jam/muster` runs) with the source cypher: on HTTP the central brake of the hand (http/hand_schutz.ts
+// bremsRegel) stands in front of every agent POST that the tool table does not class as a read, and refuses the dry run of the tool `jam` too.
+test('R5 with Stop Cypher on the dry run (pruefen: true) answers 200 and writes nothing, while the real write is refused ki_gestoppt as before', async (t) => {
+  const e = await modul(t);
+  assert.equal((await muster(e, 0, JETZT, {}, CYPHER)).code, 200, 'the agent writes while it may');
+  await innen(e.o).kiStopp(true);
+  assert.equal(innen(e.o).kiGestoppt, true, 'Stop Cypher is on');
+  const jam = e.o.proj.sitzung.jam;
+  const vorher = await zustand(e), vorherLabels = await labels(e);
+  const trocken = await jam.muster({ spur_id: e.ids[1], code: BASS, pruefen: true }, 'cypher');
+  assert.equal(trocken.code, 200, JSON.stringify(trocken.j));
+  assert.deepEqual([trocken.j.ok, trocken.j.pruefen, trocken.j.geschrieben], [true, true, false]);
+  assert.match(trocken.j.hinweise[0], /^Low hits together on step 1: track 1 "Kick" and track 2 "Sub Bass"/, 'it still says what the write would do');
+  const nachTrocken = await zustand(e);
+  assert.equal(nachTrocken.rev, vorher.rev, 'the module revision');
+  assert.deepEqual(nachTrocken.spuren, vorher.spuren, 'no track changed');
+  assert.deepEqual(await labels(e), vorherLabels, 'no history entry');
+  assert.equal(anKern(e.log, '/k/arr/laden_ab').length, 0, 'nothing went to the core');
+  // the real write is refused as before, and writes nothing either
+  await assert.rejects(() => jam.muster({ spur_id: e.ids[1], code: BASS }, 'cypher'), (f) => f.code === 409 && f.grund === 'ki_gestoppt');
+  assert.deepEqual((await zustand(e)).spuren, vorher.spuren);
+  assert.deepEqual(await labels(e), vorherLabels);
+  // negative control: Andreas writes under Stop Cypher (it never held him)
+  assert.equal((await jam.muster({ spur_id: e.ids[1], code: BASS }, 'andreas')).code, 200);
 });

@@ -49,8 +49,8 @@ test('an empty module has an empty map; two low tracks on one step: the map name
   assert.deepEqual(r.j.stroeme[0].stimmen[0].schritte, [1, 5, 9, 13]);
   assert.equal(r.j.stroeme[0].stimmen[0].raster, 'x...x...x...x...');
   assert.equal(r.j.takte, 4, 'the module loop is 16 beats');
-  assert.deepEqual(r.j.tief_auf_tief.map((x) => [x.schritt, x.wer]), [[1, ['track 1 "Kick" kick', 'track 2 "Bass" c1 33 Hz']]]);
-  assert.match(r.j.hinweise[0], /^Low hits together on step 1: track 1 "Kick" kick and track 2 "Bass" c1 33 Hz\. Move the note off that step/);
+  assert.deepEqual(r.j.tief_auf_tief.map((x) => [x.schritt, x.wer]), [[1, ['track 1 "Kick"', 'track 2 "Bass" c1 33 Hz']]]);
+  assert.match(r.j.hinweise[0], /^Low hits together on step 1: track 1 "Kick" and track 2 "Bass" c1 33 Hz\. Move the note off that step/);
   assert.ok(Buffer.byteLength(JSON.stringify(r.j)) < 4096);
   assert.match(r.j.text, /^step +1\.\.\.5\.\.\.9\.\.\.13\.\./);
 });

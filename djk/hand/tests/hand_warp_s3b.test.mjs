@@ -1,5 +1,6 @@
 // Paket 1.13 Warp, Slice 3b (AK28-Teil): Cypher setzt Marker, ×2 und Set 1.1.1 über das Werkzeug proj_aendern und liest sie mit proj_warp zurück, durch den ECHTEN Seiten-Server
 // (Stapel mit Kern-Attrappe, Katalog und Karte), nicht durch eine Attrappe. Der Verlauf nennt cypher; ein Ablehnungsgrund kommt mit Text zurück.
+// Run it with --test-concurrency=1 (see the header of hand_presets_real.test.mjs): without it a second hand file on the same test instance takes the lock first and this one fails with "Testinstanz <letter> belegt".
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';

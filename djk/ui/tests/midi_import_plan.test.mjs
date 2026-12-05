@@ -429,3 +429,36 @@ test('the graphs of the orchestral families exist on this instance, are instrume
     assert.equal(graphLatenz(g), 0, `${n} has latency`);
   }
 });
+
+// wave 30 M2: the report counts the entries of the map that is created (`tempo.karte_eintraege`), `aenderungen` stays the raw count of tempo events
+test('M2: tempo.karte_eintraege counts the entries of the map, aenderungen the raw tempo events of the file', () => {
+  // one step: 1 event, 1 entry
+  const eins = planeImport(leseSmf(mitTempi([[120, 0], [140, 192 * 64]])), neuesProjekt('t'), {}, ctx).bericht.tempo;
+  assert.equal(eins.aenderungen, 1);
+  assert.equal(eins.karte_eintraege, 1);
+  assert.equal('karte_gekuerzt' in eins, false);
+  // a ramp of 32 beats after a step: 33 + 1 raw events, 2 map entries
+  const karte = [{ beat: 64, bpm: 140 }, { beat: 96, bpm: 100, rampe_beats: 32 }];
+  const rampe = planeImport(leseSmf(mitTempi(eventeAusKarte(karte, 120, 160))), neuesProjekt('t'), {}, ctx).bericht.tempo;
+  assert.equal(rampe.aenderungen > 30, true, String(rampe.aenderungen));
+  assert.equal(rampe.karte_eintraege, 2);
+  // no tempo change at all: no map, the field is not there
+  const keine = planeImport(leseSmf(datei()), neuesProjekt('t'), {}, ctx).bericht.tempo;
+  assert.equal('karte_eintraege' in keine, false);
+  assert.equal('karte_gekuerzt' in keine, false);
+  // the project holds a track and the tempo is not taken over: no map, the field is not there
+  const voll = fuehreListeAus(neuesProjekt('t'), [{ befehl: 'spur_neu', art: 'instrument', name: 'x' }], {}).projekt;
+  const behalten = planeImport(leseSmf(mitTempi([[120, 0], [140, 192 * 64]])), voll, {}, ctx).bericht.tempo;
+  assert.equal('karte_eintraege' in behalten, false);
+});
+
+test('M2: a map that is cut says so in tempo.karte_gekuerzt (the last beat kept, how many tempo changes are not mapped), a map cut completely has no entries', () => {
+  const f = mitTempi(Array.from({ length: 40 }, (_, i) => [80 + i, i === 0 ? 0 : 192 * 2]));
+  const t = planeImport(leseSmf(f), neuesProjekt('t'), {}, ctx).bericht.tempo;
+  assert.equal(t.karte_eintraege, 31);
+  assert.deepEqual(t.karte_gekuerzt, { letzter_beat: 62, nicht_abgebildet: 8 });
+  // the only later tempo lies beyond the last beat of a project: nothing is kept
+  const weit = planeImport(leseSmf(mitTempi([[120, 0], [140, 192 * 100001]])), neuesProjekt('t'), {}, ctx).bericht.tempo;
+  assert.equal('karte_eintraege' in weit, false);
+  assert.deepEqual(weit.karte_gekuerzt, { letzter_beat: 0, nicht_abgebildet: 1 });
+});

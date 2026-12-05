@@ -1,6 +1,10 @@
 // Package 1.16 rest U5, T5.6 end to end: the REAL hand (stdio) against the REAL page server (Oberflaeche in process, core stand-in, test
 // instance from CYPHERDJ_TEST_INSTANZ, e for this package: port 52300). The presets and collections live in private temp folders.
 // Run it inside both instance locks of the stream (see the stream's rules).
+// Run it with --test-concurrency=1, as the runner does (djk/tools/alles.sh, suite hand). The five hand files that start a page server (this one, hand_warp_s3b,
+// hand_auto_arm_echt, hand_stems_echt, and the last test of hand_mcp) take the lock of ONE test instance; a wrapper that sets CYPHERDJ_TEST_INSTANZ for the whole run gives every file the same letter, so
+// `node --test tests/*.test.mjs` without the flag starts them side by side and the loser fails at once with "Testinstanz <letter> belegt" (instance.mjs). That is
+// the whole difference between the local run and the runner: the files pass one after the other (12 of 12, 36 s).
 import { WERKZEUGE_IM_CODE } from './support/werkzeugzahl.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';

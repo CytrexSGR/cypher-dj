@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { belegeTestInstanz } from './support/instance.mjs';
 import { echterServer } from './support/echter_server.mjs';
+process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = '60000';   // the 2 s limit of the pattern check child is a load limit, not what these tests examine
 
 belegeTestInstanz();
 const T = { timeout: 300_000 };

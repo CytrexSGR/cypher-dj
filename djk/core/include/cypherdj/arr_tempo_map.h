@@ -14,7 +14,8 @@
 // ended with. When that differs from the map's tempo at the loop start, the pass begins with a one-beat ramp from the arriving tempo to the map's tempo at the loop start (the rule
 // every step follows: ADR 004 rule 5, no jump), armed on the core beat of the wrap with the rest of the pass; after that beat the pass plays the map as the first pass did.
 // No seam ramp (the pass then starts at the arriving tempo as before): a map entry that starts inside the first beat of the loop or is in progress at the loop start (the ramp
-// would overlap it), or one that runs over the loop end (the arriving tempo is then not the map's), and no room in the 64 segments for its two segments.
+// would overlap it), or one that runs over the loop end (the arriving tempo is then not the map's), and no room in the 64 segments for its two segments before the wrap (the
+// seam ramp is never armed late, wave 30 C1: room that comes back behind the wrap is too late, the pass has begun and a ramp inside it would not be the map).
 // An export run (`/k/arr/export_lauf`) is linear from its von_beat: the window it computed at its start is recomputed once the map is armed (export_fenster).
 // No allocation, no lock: the whole file is callback-safe.
 #pragma once
@@ -163,8 +164,13 @@ inline void tempo_karte_zyklus(Tempoplan& plan, Arrangement& a, TempoKarteStand&
     if (st.klammer && st.pass > st.pass0 && !st.naht) {   // the loop seam: first, so the entries of the pass find it on the clock
       const double ziel = tempo_naht_ziel(*snap, st.von, st.bis);
       if (ziel > 0.0) {
-        if (plan.karte().anzahl() + 2 > kapazitaet) break;   // no room now: the next cycle decides again
-        plan.arme_projekt_naht(st.von + offset, ziel, n0);
+        // Wave 30 C1: a seam ramp is armed before its wrap or not at all. Behind the wrap (the sample of the wrap is before this block, Tempoplan::rampe's own test) it would start
+        // at the block start, a tempo ramp in the middle of the pass that can overlap an entry armed after it: it is dropped for this pass and the pass starts at the arriving tempo.
+        const bool spaet = std::llround(plan.karte().sample_at(st.von + offset)) < n0;
+        if (!spaet) {
+          if (plan.karte().anzahl() + 2 > kapazitaet) break;   // no room yet, the wrap is still ahead: the next cycle decides again
+          plan.arme_projekt_naht(st.von + offset, ziel, n0);
+        }
       }
       st.naht = true;
     }

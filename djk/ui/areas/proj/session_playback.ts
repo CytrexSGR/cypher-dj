@@ -20,11 +20,12 @@ import type { StartLauf } from '../../project/machine_render.ts';
 export async function synchronisiere(this: ProjSitzung, quelle: Quelle, wiederanlauf = false): Promise<Record<string, unknown>> {
   const o = this.brauchOffen();
   const soll: Soll[] = wiederanlauf ? this.unbekannteSpurRegler(o.projekt)
-    : alleRegler(o.projekt, (pfad) => this.lage.reglerWert(pfad));   // free pool rows the core already holds at the default are left out
+    : alleRegler(o.projekt, (pfad) => this.lage.reglerImKern(pfad));   // a control the core already holds at that value is left out (mapping.ts alleRegler)
   // A switch is a fresh start (Andreas, 2026-11-02): the hand holder of the regulators written below ends first, in the same order as the writes.
   // Not on a restart of the page server in front of a running core (wiederanlauf): there the core wins. Only Andreas's own switch breaks his hand (D9):
   // when Cypher opens or creates, nothing is sent and the core's refusal stays visible in kern.regler_fehler.
-  if (!wiederanlauf && quelle === 'andreas') await this.handFreiMitLog(soll, quelle);
+  // The whole table, not only the rows that are sent: a row the hand holds at the value of the new project is released too.
+  if (!wiederanlauf && quelle === 'andreas') await this.handFreiMitLog(alleRegler(o.projekt), quelle);
   // Spec 6.32: die Sperre zusätzlich unmittelbar vor Laden und Loop (gesperrt: am Offen merken, nicht senden; die Freigabe holt es nach).
   // Die erste Linie ist sperreLaden(), das während eines Öffnens ablehnt; dies ist die zweite.
   const [wiedergabe, regler, loop, metronom, ki] = await Promise.all([

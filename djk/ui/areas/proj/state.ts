@@ -37,6 +37,7 @@ export class KernLage {
   private offset: number | null = null;
   private readonly decks = new Map<number, number>();
   private readonly regler = new Map<string, number>();
+  private readonly huellenZeilen = new Set<string>();   // rows whose last report was the mirror of a cell envelope (halter huelle): the value is not the knob's
   private readonly mod = new Map<number, number>();   // strand 6: the latest /zustand/mod output per modulator number (-1..1, before depth)
   private readonly midi = new Map<number, MidiZaehler>();   // strand 7 task 3.3: the latest /zustand/arr/midi per track slot (1..128)
   // When the open project was last audible: a track, a group or the production master peaked above KLINGT_AB_DB (/pegel spur/N, grp/N, pm).
@@ -49,7 +50,10 @@ export class KernLage {
       case '/uhr': this.uhr = { beat: Number(f.beat), bpm: Number(f.bpm) }; this.paarBeat = this.uhr.beat; break;
       case '/zustand/deck': this.decks.set(Number(f.deck), Number(f.status)); break;
       case '/zustand/mod': if (Number.isFinite(Number(f.nr)) && Number.isFinite(Number(f.wert))) this.mod.set(Number(f.nr), Number(f.wert)); break;
-      case '/e/regler': this.regler.set(String(f.pfad), Number(f.wert)); break;
+      case '/e/regler':
+        this.regler.set(String(f.pfad), Number(f.wert));
+        if (f.halter === 'huelle') this.huellenZeilen.add(String(f.pfad)); else this.huellenZeilen.delete(String(f.pfad));
+        break;
       case '/pegel': if (PROJEKT_KANAL.test(String(f.kanal)) && Number(f.spitze_db) > KLINGT_AB_DB) this.klingtMs = this.jetzt(); break;
       case '/zustand/arr/midi': {
         const spur = Number(f.spur), z = { gehalten: Number(f.gehalten), ein: Number(f.ein), aus: Number(f.aus), verloren: Number(f.verloren) };
@@ -75,22 +79,31 @@ export class KernLage {
         if (Number.isInteger(c) && c >= 1 && c <= 4 && (art === 0 || art === 1 || art === 2)) this.container[c - 1] = art;
         break;
       }
-      case '/k/willkommen': this.generation = Number(f.generation); break;
+      case '/k/willkommen': {
+        // A hello of another generation than the known one (the page registers again at a restarted core, the restart event may have been missed
+        // or comes after this hello) is a new core as well: forget first, so the /e/neustart that follows finds g === alt and nothing stale is left.
+        const alt = this.generation, g = Number(f.generation);
+        this.generation = g;
+        if (alt !== null && g !== alt) this.vergiss();
+        break;
+      }
       case '/e/neustart': {
         const alt = this.generation, g = Number(f.generation);
         this.generation = g;
         // Spec 6.30: ein neuer Kern kennt nichts von dem, was der alte gemeldet hat (Decks, Boxen, Regler, Arrangement); bis er es
         // neu meldet, ist es unbekannt. Die Uhr bleibt (sie kommt ohnehin laufend nach).
-        if (g !== alt) {
-          this.decks.clear(); this.regler.clear(); this.mod.clear(); this.midi.clear();
-          this.arr = null; this.tempoKarte = undefined; this.insHost = null; this.offset = null; this.paarBeat = null;
-          this.container = [1, 1, 1, 1];
-        }
+        if (g !== alt) this.vergiss();
         return { neustart: g !== alt };
       }
       default: break;
     }
     return { neustart: false };
+  }
+
+  private vergiss(): void {
+    this.decks.clear(); this.regler.clear(); this.huellenZeilen.clear(); this.mod.clear(); this.midi.clear();
+    this.arr = null; this.tempoKarte = undefined; this.insHost = null; this.offset = null; this.paarBeat = null;
+    this.container = [1, 1, 1, 1];
   }
 
   // SEQ scenes: what szenenZielBeat needs; null until a pair is known (or after a new core). The loop ends are project data, the caller passes them.
@@ -103,6 +116,9 @@ export class KernLage {
   insHost: ReturnType<typeof insHostListe> | null = null;
   modAusgang(nr: number): number | null { return this.mod.get(nr) ?? null; }
   reglerWert(pfad: string): number | null { return this.regler.get(pfad) ?? null; }
+  // The value the core holds in the knob of a row, as far as the page knows it: the last report, null while the core reported none or the last report was
+  // the mirror of an envelope (that value is what the envelope applies, not what the knob holds). A project open leaves out the rows this says are equal.
+  reglerImKern(pfad: string): number | null { return this.huellenZeilen.has(pfad) ? null : this.reglerWert(pfad); }
   midiZaehler(spur: number): MidiZaehler | null { return this.midi.get(spur) ?? null; }   // null while the core has reported none for this track
   deckLaeuft(): boolean { for (const s of this.decks.values()) if (s >= 2) return true; return false; }
   // The open project sounded within the last two seconds (a pattern with rests longer than that reads as silent: the guard is a help, not a lock).

@@ -8,6 +8,7 @@ import { leseBestand } from '../server.ts';
 import { baueBestand } from './support/inventory.mjs';
 import { schreibeRing } from './support/ring.mjs';
 import { TMP, NIGHTSHIFT, OHNE_STRUDEL, BESTAND, warte, stapel, sse, post, postJson, geladenesDeck, zustand, eins, CYPHER, bis, neustart, K1, K2, KMASTER } from './server_test_help.mjs';
+process.env.CYPHERDJ_STRUDEL_ZEITLIMIT_MS = '60000';   // the 2 s limit of the pattern check child is a load limit, not what these tests examine
 // Own temp folder of this file (created in the helper module, one process per file), removed at the end.
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 

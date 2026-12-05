@@ -787,33 +787,29 @@ test('bk: an effect return (arr-bk slice 4) has the Hall off and one bk stage; w
   assert.equal(mitGraph(p, [{ befehl: 'return_neu', effekt: { graph: 'fx-delay-sync', werte: { k1: 0.7 } } }]).projekt.returns[0].inserts[0].werte.k1, 0.7);
 });
 
-// ---- project open leaves out free pool rows the core already holds (plan strand 1, task 3.3) ----------------------------------------------------
-test('alleInsertRegler(p, bekannt): a free slot row the core holds at the default is left out; used slots and unknown or different values stay', async () => {
-  const { alleInsertRegler } = await import('../areas/proj/mapping.ts');
+// ---- project open sends only the insert rows the core does not hold (plan strand 1 task 3.3; wave 30 R1 extends it to every control and to used slots) ----
+test('alleRegler(p, bekannt): an insert row the core holds at the value it would get is left out, used slots too; unknown or different values stay', async () => {
+  const { alleRegler } = await import('../areas/proj/mapping.ts');
   const { MAX_INS } = await import('../project/model.ts');
   const p = setze(mit(1), 's1', 'komp');
   p.spuren[0].inserts[0].slot = 3;
-  const full = alleInsertRegler(p);
+  const full = alleRegler(p).filter((r) => r.pfad.startsWith('ins/'));
   const ROWS = { ...Object.fromEntries(['komp', 'eq', 'saett', 'lim', 'utility', 'bk'].map((art) => [art, INSERT_ARTEN[art].parameter.length])), host: 1 };   // rows per slot from the contract
-  const proArt = (liste, art) => liste.filter((r) => r.pfad.startsWith(`ins/${art}/`));
-  for (const art of Object.keys(ROWS)) {
-    assert.ok(proArt(full, art).length > 0, art);
-  }
-  assert.equal(proArt(full, 'komp').length, MAX_INS.komp * ROWS.komp, 'without bekannt: the whole komp list');
-  assert.deepEqual(alleInsertRegler(p, undefined), full, 'bekannt undefined = today\'s list');
-  const vorgabe = new Map(full.map((r) => [r.pfad, r.wert]));
+  const ins = (liste, art) => liste.filter((r) => r.pfad.startsWith(`ins/${art}/`));
+  const nurIns = (bekannt) => alleRegler(p, bekannt).filter((r) => r.pfad.startsWith('ins/'));
+  assert.equal(ins(full, 'komp').length, MAX_INS.komp * ROWS.komp, 'without bekannt: the whole komp list');
+  assert.deepEqual(alleRegler(p, undefined).filter((r) => r.pfad.startsWith('ins/')), full, 'bekannt undefined = the whole list');
+  const vorgabe = new Map(full.map((r) => [r.pfad, Math.fround(r.wert)]));   // the core reports the 32 bit float it holds
   const eqBekannt = (pfad) => (pfad.startsWith('ins/eq/') ? vorgabe.get(pfad) : null);
-  const l = alleInsertRegler(p, eqBekannt);
-  assert.equal(proArt(l, 'eq').length, 0, 'no free eq row');
-  assert.equal(proArt(l, 'komp').length, MAX_INS.komp * ROWS.komp, 'komp: used slot 3 and unknown free rows all stay');
-  assert.equal(l.filter((r) => r.pfad.startsWith('ins/komp/3/')).length, ROWS.komp);
-  assert.equal(l.filter((r) => r.pfad.startsWith('ins/komp/1/')).length, ROWS.komp, 'free slot with unknown value stays');
+  const l = nurIns(eqBekannt);
+  assert.equal(ins(l, 'eq').length, 0, 'no eq row: the core holds them all');
+  assert.equal(ins(l, 'komp').length, MAX_INS.komp * ROWS.komp, 'komp: unknown rows all stay');
   const abw = (pfad) => (pfad === 'ins/eq/5/an' ? vorgabe.get(pfad) + 1 : eqBekannt(pfad));
-  const m = alleInsertRegler(p, abw);
-  assert.deepEqual(proArt(m, 'eq'), [{ pfad: 'ins/eq/5/an', wert: vorgabe.get('ins/eq/5/an') }], 'only the row whose known value differs');
-  const alles = alleInsertRegler(p, (pfad) => vorgabe.get(pfad));
-  assert.ok(alles.every((r) => r.pfad.startsWith('ins/komp/3/')), 'a used slot is sent even if the core holds the same value');
-  assert.equal(alles.length, ROWS.komp);
+  assert.deepEqual(ins(nurIns(abw), 'eq'), [{ pfad: 'ins/eq/5/an', wert: vorgabe.get('ins/eq/5/an') }], 'only the row whose known value differs');
+  assert.deepEqual(nurIns((pfad) => vorgabe.get(pfad)), [], 'the core holds everything, used slot 3 included: nothing is sent');
+  // negative control: a used slot whose known value differs is sent
+  const einer = nurIns((pfad) => (pfad === 'ins/komp/3/an' ? vorgabe.get(pfad) + 1 : vorgabe.get(pfad)));
+  assert.deepEqual(einer.map((r) => r.pfad), ['ins/komp/3/an']);
 });
 
 // ---- gate and mb kinds (strand 1 slice 4): noise gate (16 x 8 rows) and three-band compressor (8 x 24 rows); no key, no preset, latency 0 --------------

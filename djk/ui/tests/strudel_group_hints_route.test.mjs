@@ -119,3 +119,30 @@ test('at most three hints per stream on the group write: the clashes of the step
   assert.ok(drei[1].length <= 3, JSON.stringify(drei[1]));
   assert.equal(drei[1].some((x) => /the write replaces it/.test(x)), false, 'three findings of the step map fill the three places');
 });
+
+// Wave 30 R4: since wave 29 the group write passes its writer to the counter, so a single write of the same writer within four bars after a group write is a
+// correction (no replace hint); another writer's single write at the same distance is a replacement.
+test('R4 a single write by the same writer within 4 bars after a group write is a correction: no replace hint; another writer gets the hint', T, async (t) => {
+  const s = await live(t, 'gh4', 84);
+  const einzeln = async (strom, text, kopf) => { const r = await s.post('/strudel', { strom, text }, kopf); assert.equal(r.code, 200, JSON.stringify(r.j)); return r.j.hinweise; };
+  s.bar(10);
+  await s.gruppe([M(3, 'note("c4 ~ ~ ~")')]);
+  s.bar(60);
+  const ers = await s.gruppe([M(3, 'note("e4 ~ ~ ~")')]);
+  assert.equal(ers[3].length, 1, 'the group write replaces material of 50 bars: the hint');
+  s.bar(62);
+  assert.deepEqual(await einzeln(3, 'note("g4 ~ ~ ~")', CYPHER), [], 'same writer, two bars after the group write: a correction');
+  // negative controls: another writer's single write two bars after the agent's group write, and the same writer's write after more than four bars
+  s.bar(70);
+  await s.gruppe([M(3, 'note("a4 ~ ~ ~")')]);   // the agent's group write (eight bars after its last write: it replaces, the answer is not looked at here)
+  s.bar(72);
+  const h = await einzeln(3, 'note("b4 ~ ~ ~")', {});   // the human writes two bars later
+  assert.equal(h.length, 1, JSON.stringify(h));
+  assert.match(h[0], /^stream 3 played this material for 2 bars: /, 'another writer: the write replaces and says so');
+  s.bar(74);
+  const spaet = await einzeln(3, 'note("c5 ~ ~ ~")', {});
+  assert.equal(spaet.length, 0, 'the human again two bars after the human: a correction');
+  s.bar(90);
+  const lang = await einzeln(3, 'note("d5 ~ ~ ~")', {});
+  assert.equal(lang.length, 1, 'more than four bars after the last write by the same writer: a replacement again');
+});

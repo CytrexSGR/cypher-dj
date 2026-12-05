@@ -3,6 +3,24 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-05, forty-fourth update (source only, no new package)
+
+Leftovers of the update before, found by its reviewers. Measured and tested; nothing to hear.
+
+- **A new project in a blink.** Creating or opening a project sent all 4041 mixer controls to the core and took
+  2.5 seconds. Now only the controls the core does not already hold at that value are sent: 40 to 100 ms. After
+  a restart of the core the whole table goes out again.
+- **Tempo map through MIDI.** The import reads a ramp of the export from its values alone, so a ramp that is
+  followed at once by a step or by another ramp, and a ramp of a fractional length, come back as one entry
+  (pinned for ramps of 2 to 37 beats on an eighth grid; the documents name the ramps that stay steps). The
+  report counts the map entries it creates. A very long ramp no longer holds the page server.
+- **Tempo map in a loop.** The ramp back to the tempo of the loop start is armed before the wrap or not at all;
+  it can no longer start late inside a pass.
+- **Jam step map.** `gekuerzt` names only what was cut, the size limit holds for the whole answer, and a voice
+  with the name of its track is said once.
+- **Tests.** Three tests that passed only on the second attempt on a loaded runner are fixed at the cause; the
+  test of the clock gaps compares windows of equal length.
+
 ## 2026-12-05, forty-third update (source only, no new package)
 
 A small round after the two before it: the jam gets the step map the live streams already have, and the tempo map

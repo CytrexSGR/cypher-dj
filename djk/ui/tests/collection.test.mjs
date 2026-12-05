@@ -123,8 +123,12 @@ test('Sets: alles vorbereiten reiht nur prepare-Posten ein, höchstens 2 zugleic
   assert.deepEqual([st[0], st[1], st[3]].sort(), ['laeuft', 'laeuft', 'wartet'], JSON.stringify(st));   // zwei laufen, einer wartet
   assert.equal(st[2], 'missing');
   fs.writeFileSync(freigabe, '');
-  for (let i = 0; i < 400 && e.laeufe().length < 3; i++) await warte(100);   // der Wartende läuft nach (Timer 2 s); the cap only bounds a hang
-  assert.equal(e.laeufe().length, 3);
+  // Count the runs by their end marker, not by e.laeufe(): the two runs that start together append their argument lines and their '---' to one file, and when the
+  // lines of both come first (A args, B args, '---', '---') the split by '---' drops the empty piece between the markers and counts 1 for 2 runs. Then the waiting third
+  // run made 2, never 3, and the loop below ran into its cap (40 s, "2 !== 3" in CI run 408).
+  const gelaufen = () => (fs.existsSync(e.log) ? fs.readFileSync(e.log, 'utf8').split('\n').filter((z) => z === '---').length : 0);
+  for (let i = 0; i < 400 && gelaufen() < 3; i++) await warte(100);   // der Wartende läuft nach (Timer 2 s); the cap only bounds a hang
+  assert.equal(gelaufen(), 3);
 });
 
 test('Traktor-Import: nur Traktor-Listen mit Inhalt, Import legt Set in Listen-Reihenfolge ohne Doppel an', async (t) => {
