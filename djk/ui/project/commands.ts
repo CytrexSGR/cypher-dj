@@ -27,7 +27,7 @@ import {
   BefehlFehler, ab, laneRuhewerte, hatLaneRuhewerte, laneHinweise, GRUPPE_LEICHT, MIXER, PRO_BEFEHL, mergeTabellen, type ReglerAenderung, type StiftAenderung,
   type BefehlErgebnis, type LaneHinweis, type Befehl, type Args, type Kontext,
 } from './commands_helpers.ts';
-import { tempoImClip, tempoHinweise, tempoStand, type TempoHinweis } from './tempo_check.ts';
+import { tempoImClipPruefung, tempoHinweise, tempoStand, type TempoHinweis } from './tempo_check.ts';
 import { SPUR } from './commands_track.ts';
 import { CLIP } from './commands_clip.ts';
 import { GRUPPE } from './commands_group.ts';
@@ -475,12 +475,8 @@ type TransientenQuelle = (sha256: string) => number[] | null;
 export function pruefeGrenzen(entwurf: Projekt, o: { transienten?: TransientenQuelle; geraetFx?: GeraetFxFn; vorher?: Projekt } = {}): void {
   const fehler = pruefeFehler(entwurf);
   if (fehler !== null) ab('projekt_ungueltig', fehler);
-  const imClip = tempoImClip(entwurf);   // D6: an unwarped clip never overlaps a ramp
-  if (imClip) {
-    const kartenFehler = o.vorher !== undefined && JSON.stringify(o.vorher.tempo_karte) !== JSON.stringify(entwurf.tempo_karte);
-    ab('tempo_im_clip', kartenFehler ? `${imClip.clip_id} is not warped and would sit on the tempo change at beat ${imClip.beat}; warp the clip first`
-      : `${imClip.clip_id} would cross the tempo change at beat ${imClip.beat}; warp it first or keep it inside one tempo`);
-  }
+  const imClip = tempoImClipPruefung(entwurf, o.vorher);   // D6 and E4: an unwarped clip never overlaps a ramp unless the map under its stamp is unchanged
+  if (imClip) ab('tempo_im_clip', imClip.text);
   const g = zaehleAusgerollt(entwurf);                                         // Spec 6.17: die Grenzen gelten nach dem Ausrollen
   // Spec 6.34: englisch (der Text kam bisher deutsch an die Seite, die bei zu_gross den Text der Antwort zeigt)
   if (g.clips > MAX_CLIPS || g.noten > MAX_NOTEN) {
@@ -540,7 +536,8 @@ export function fuehreListeAus(projekt: Projekt, befehle: unknown[],
     pluginIndex?: Kontext['pluginIndex']; musterUebersetze?: Kontext['musterUebersetze']; kitKlaenge?: Kontext['kitKlaenge'];
     bkRegler?: Kontext['bkRegler']; musterMeldung?: Kontext['musterMeldung']; clipMeldung?: Kontext['clipMeldung'];
     geraetFx?: GeraetFxFn; steckfeldVon?: Kontext['steckfeldVon']; graphKnoten?: Kontext['graphKnoten'];
-    ordner?: Kontext['ordner'] } = {}): BefehlErgebnis {
+    ordner?: Kontext['ordner']; karteStempeln?: Kontext['karteStempeln'];
+    stempelVon?: Kontext['stempelVon'] } = {}): BefehlErgebnis {
   if (!Array.isArray(befehle) || befehle.length === 0) ab('argument_ungueltig', 'befehle: a non-empty list expected');
   if (!o.voll && befehle.every((b) => istLeicht(projekt, b))) return fuehreLeichtAus(projekt, befehle);
   const entwurf = (o.voll ? null : notenEntwurf(projekt, befehle)) ?? structuredClone(projekt);
@@ -554,7 +551,8 @@ export function fuehreListeAus(projekt: Projekt, befehle: unknown[],
     ...(o.bkRegler ? { bkRegler: o.bkRegler } : {}),
     ...(o.musterMeldung ? { musterMeldung: o.musterMeldung } : {}), ...(o.clipMeldung ? { clipMeldung: o.clipMeldung } : {}),
     ...(o.steckfeldVon ? { steckfeldVon: o.steckfeldVon } : {}), ...(o.graphKnoten ? { graphKnoten: o.graphKnoten } : {}),
-    ...(o.ordner ? { ordner: o.ordner } : {}) };
+    ...(o.ordner ? { ordner: o.ordner } : {}), ...(o.karteStempeln ? { karteStempeln: o.karteStempeln } : {}),
+    ...(o.stempelVon ? { stempelVon: o.stempelVon } : {}) };
   const hinweise: (LaneHinweis | TempoHinweis)[] = [];
   ctx.maschinenZeilen = new Map();                         // groove machines: the rows the list touches are checked once, against the final draft
   befehle.forEach((b, i) => {

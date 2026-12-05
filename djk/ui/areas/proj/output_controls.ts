@@ -1,6 +1,7 @@
 // Export and loudness helpers of the output area: the error and status table, the answer types, the export paths and ranges, and the mix controls of one
 // track, group or return (reglerEinzeln, reglerGruppe, reglerReturn, stummImMix ...). Split from output.ts, which re-exports everything exported here.
 import crypto from 'node:crypto';
+import { beatsAusSek, hatKarte } from '../../project/tempo_rechnung.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import type http from 'node:http';
@@ -33,7 +34,7 @@ const STATUS: Record<string, number> = {
   argument_ungueltig: 400, pfad_fehlt: 404, pfad_ausserhalb: 403, pfad_nicht_lesbar: 403, ordner_nicht_schreibbar: 403,   // export to a chosen folder
   export_bereich: 400, spur_unbekannt: 400, keine_wirtspur: 400, spur_leer: 400, zu_gross: 400,
   kein_projekt: 409, ki_gestoppt: 409, beschaeftigt: 409, transport_laeuft: 409, nicht_geladen: 409, kein_kernstand: 409, deck_laeuft: 409,
-  audio_fehlt: 409, veraltet: 409, wirt_fehlt: 409, wirt_fehler: 409, wirt_spiegel_fehler: 409,
+  audio_fehlt: 409, veraltet: 409, wirt_fehlt: 409, wirt_fehler: 409, wirt_spiegel_fehler: 409, tempo_karte_nicht_aktiv: 409,
   merge_leer: 409, merge_gruppen: 409, merge_teil_solo: 409, merge_sends: 409, merge_inserts: 409, merge_freeze_noetig: 409, merge_andreas_spur: 409,
   merge_keine_spur_frei: 409,
   resample_leer: 409, resample_fehler: 502,                                  // 1.10 slice 7 (T6)
@@ -145,9 +146,10 @@ export function freezeAbgelehnt(grund: string, karte = false): never {
   if (grund === 'nicht_geladen') return fehl('nicht_geladen', 'the core has not loaded the current arrangement');
   if (grund === 'ueberlappung') return fehl('transport_laeuft', 'the core is playing or already freezing; stop the transport first');
   // Spec 6.33: eine offene Tempo-Rampe (gleich aus welcher Quelle) lässt den Kern ablehnen; nichts ist geschehen, später noch einmal
-  // the map's own ramps: waiting does not help
-  if (grund === 'tempo_rampe' && karte) return fehl('tempo_karte',
-    'Freeze does not work under a tempo map yet; the export (offline or real time) plays the map, or remove the map to freeze.');
+  // under a map the ramp that stops a freeze is a live one of another source
+  if (grund === 'tempo_rampe' && karte) {
+    return fehl('beschaeftigt', 'a live tempo ramp is open (not the map of the project); let it end or stop it, then freeze again');
+  }
   if (grund === 'tempo_rampe') return fehl('beschaeftigt', 'the core is still ramping the tempo; a freeze waits until the ramp is done');
   if (grund === 'abbruch') {
     return fehl('freeze_fehler', 'the core aborted the freeze (transport start or stop, loading, hand key or a tempo ramp); nothing was saved');
@@ -161,8 +163,9 @@ export function abgriffAbgelehnt(grund: string, karte = false): never {
   if (grund === 'ki_gestoppt' || grund === 'ki_stopp') return fehl('ki_gestoppt', 'Stop Cypher is set');
   if (grund === 'nicht_geladen') return fehl('nicht_geladen', 'the core has not loaded the current arrangement');
   if (grund === 'ueberlappung') return fehl('transport_laeuft', 'the core is playing, freezing or already tapping; stop the transport first');
-  if (grund === 'tempo_rampe' && karte) return fehl('tempo_karte',
-    'Resample does not work under a tempo map yet; the export (offline or real time) plays the map, or remove the map to resample.');
+  if (grund === 'tempo_rampe' && karte) {
+    return fehl('beschaeftigt', 'a live tempo ramp is open (not the map of the project); let it end or stop it, then resample again');
+  }
   if (grund === 'tempo_rampe') return fehl('beschaeftigt', 'the core is still ramping the tempo; a resample waits until the ramp is done');
   if (grund === 'zu_gross') return fehl('zu_gross', 'the core accepts at most 256 beats for a resample');
   if (grund === 'abbruch') {
@@ -377,8 +380,8 @@ export function belegteSpuren(p: Projekt, von: number, bis: number, lauf?: Start
   return p.spuren.filter((s) => {
     if (maschinenKlingt(p, s, lauf)) return true;
     if (s.freeze) {
-      // one tempo: unreachable under a map (bounce, resample and merge refuse first, D5)
-      const f0 = s.freeze.von_beat ?? 0, f1 = f0 + (s.freeze.frames / SAMPLERATE) * (p.tempo_bpm / 60);
+      const f0 = s.freeze.von_beat ?? 0;
+      const f1 = hatKarte(p) ? f0 + beatsAusSek(p, f0, s.freeze.frames / SAMPLERATE) : f0 + (s.freeze.frames / SAMPLERATE) * (p.tempo_bpm / 60);
       return f0 < bis && f1 > von;
     }
     if (istWirt(s)) return false;

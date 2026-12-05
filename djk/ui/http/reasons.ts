@@ -49,7 +49,7 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   quelle_fehlt: 'the sample file is missing',
   beat_ungueltig: 'that start position is not allowed',
   aktion_unbekannt: 'unknown transport action (start or stopp)',
-  tempo_abgelehnt: 'the core refused the tempo change',
+  tempo_abgelehnt: 'the core refused the tempo change: a tempo ramp of another source is still running; let it end, then try again',
   rampe_haengt: 'the tempo ramp did not finish in the core',
   log_voraus: 'the change history is ahead of the project file; open the project again',
   kein_kern: 'the core is not running',
@@ -121,6 +121,7 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   patch_unbekannt: 'that Surge patch is not in the library (the names `klang liste` prints: own sounds and the factory patches)',
   richtung_wirkungslos: 'that direction word moves filter 1, and filter 1 is off in the patch the Surge host plays: load a patch with filter 1 on, or use another word',
   preset_unbekannt: 'that preset does not exist',
+  tempo_karte_nicht_aktiv: 'the core does not play the tempo map (overridden by a hand ramp, or switched off), so a freeze, resample or recording would not fit the map; switch the map on (tempo_karte_an) and try again',
   wirt_spiegel_fehler: 'the Surge host did not take the track\'s parameter map, so a freeze would render a sound that differs from the project; check the Surge host and try again',
   wirt_wert_unbekannt: 'the current value of a Surge parameter is not known: the project does not hold it and the Surge host did not tell it',
   takes_voll: 'a track holds at most 32 take lanes',
@@ -581,7 +582,7 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   keine_tempo_karte: 'The project has no tempo map: set an entry with tempo_punkt or on the tempo lane first.',
   karte_laeuft: 'The tempo map is playing: the start follows the map and sends no ramp.',
   tempo_karte: 'A tempo ramp is not sent while the project has a tempo map: change the map on the tempo lane, or switch the map off.',
-  tempo_im_clip: 'An unwarped audio clip cannot cross a tempo change; warp the clip, move it, or move the tempo change out of the clip.',
+  tempo_im_clip: 'An unwarped audio clip cannot cross a tempo change unless it was rendered under the same tempo map; warp the clip, move it back, or render it again after the edit.',
 };
 
 // Text zu einem Grund; ein Grund ohne Eintrag bekommt einen englischen Rückfall (der Test hält die Tabelle vollständig)

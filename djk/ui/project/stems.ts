@@ -4,7 +4,7 @@
 import { fuehreListeAus } from './commands.ts';
 import { MAX_GRUPPEN, MAX_SPUREN, SAMPLERATE, sucheClip, sucheSpur, type AudioClip, type Herkunft, type Projekt, type Warp } from './model.ts';
 import { beatBeiQuelle, quellSekunde } from './warp.ts';
-import { clipBpm, stempelKarte, type TempoEintrag } from './tempo_rechnung.ts';
+import { clipSek, stempelKarte, type TempoEintrag } from './tempo_rechnung.ts';
 
 // Six stems since 2026-11-06 (BS-RoFormer-SW, plan 2026-11-06-stems-roformer-gpu); werkstatt.stems drops empty guitar and piano (D4), the result
 // line names the placed ones, in this order.
@@ -30,7 +30,7 @@ export interface StemsPlan {
 const gewarpt = (c: AudioClip): c is AudioClip & { warp: Warp } => c.warp?.an === true;
 function quellS(p: Projekt, c: AudioClip, beat: number): number {
   if (gewarpt(c)) return quellSekunde(c.warp.marker, beat - c.start_beat + c.warp.versatz_beats);
-  return c.offset_s + (beat - c.start_beat) * 60 / clipBpm(p, c.start_beat);
+  return c.offset_s + clipSek(p, c, beat);
 }
 
 export function stemsPlan(p: Projekt, a: { clip_id?: unknown; spur_id?: unknown; von_beat?: unknown; bis_beat?: unknown }): StemsPlan {

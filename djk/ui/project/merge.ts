@@ -3,7 +3,7 @@
 import { fuehreListeAus } from './commands.ts';
 import { gruppenKette, routingRegler } from './render.ts';
 import { nachkommen } from './routing_rules.ts';
-import { stempelKarte } from './tempo_rechnung.ts';
+import { beatsAusSek, hatKarte, stempelKarte, type MitTempo } from './tempo_rechnung.ts';
 import { brauchtFreeze, istWirt } from './freeze.ts';
 import {
   MAX_SPUREN, istSendZiel, SAMPLERATE, herkunft, kanonisch, spurSicht, sucheSpur, type Gruppe, type Herkunft, type Projekt, type Spur,
@@ -64,11 +64,12 @@ export function mergeSicht(p: Projekt, ids: string[], unter?: string): string {
 // slice 3: the sends of a track sorted by return id, so that two lists compare by content
 export const sendsSortiert = (s: Spur): { id: string; db: number }[] => [...(s.sends ?? [])].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
-// one tempo: unreachable under a map (the callers refuse first, D5)
-export function liegtAusserhalb(s: Spur, von: number, bis: number, tempo: number): boolean {
+// E2: the end of a freeze is the beat its seconds reach from its start, under a map by the map
+export function liegtAusserhalb(s: Spur, von: number, bis: number, p: MitTempo): boolean {
   if (s.clips.some((c) => c.start_beat < von - EPS || c.start_beat + c.laenge_beats > bis + EPS)) return true;
   if (!s.freeze) return false;
-  const f0 = s.freeze.von_beat ?? 0, f1 = f0 + (s.freeze.frames / SAMPLERATE) * (tempo / 60);
+  const f0 = s.freeze.von_beat ?? 0;
+  const f1 = hatKarte(p) ? f0 + beatsAusSek(p, f0, s.freeze.frames / SAMPLERATE) : f0 + (s.freeze.frames / SAMPLERATE) * (p.tempo_bpm / 60);
   return f0 < von - EPS || f1 > bis + EPS;
 }
 
@@ -122,7 +123,7 @@ export function mergePlan(p: Projekt, a: { spur_ids?: unknown; von_beat?: unknow
   return {
     spurIds: ids, von, bis, ausgang: [...ziele][0], index: Math.max(...spuren.map((s) => p.spuren.indexOf(s))) + 1,
     name: ((opt.praefix ?? 'Merge: ') + spuren.map((s) => s.name).join(' + ')).slice(0, 80), solo: spuren.every((s) => s.solo),
-    ausserhalb: spuren.some((s) => liegtAusserhalb(s, von, bis, p.tempo_bpm)), tempo: p.tempo_bpm, sicht: mergeSicht(p, ids, opt.unter),
+    ausserhalb: spuren.some((s) => liegtAusserhalb(s, von, bis, p)), tempo: p.tempo_bpm, sicht: mergeSicht(p, ids, opt.unter),
     sends: sendsSortiert(spuren[0]).map((x) => ({ ...x })),
     ...(opt.unter !== undefined ? { unter: opt.unter } : {}),
   };
@@ -163,7 +164,7 @@ export function mergeWiedergabe(p: Projekt, ids: string[]): Projekt {
 // D5: eine Kopie, jeder Befehl einzeln über fuehreListeAus (Muster project/stems.ts); die Quell-Spuren werden stumm.
 export function baueMergeProjekt(p0: Projekt, z: MergePlan, datei: { sha256: string; pfad: string }, quelle: Herkunft):
   { projekt: Projekt; spurId: string; lanesVerworfen: number } {
-  const lauf = (p: Projekt, b: unknown): Projekt => fuehreListeAus(p, [b], { quelle }).projekt;
+  const lauf = (p: Projekt, b: unknown): Projekt => fuehreListeAus(p, [b], { quelle, karteStempeln: p0 }).projekt;
   let p = lauf(p0, { befehl: 'spur_neu', art: 'audio', name: z.name });
   const id = p.spuren[p.spuren.length - 1].id;                                   // spur_neu hängt hinten an
   p = lauf(p, { befehl: 'spur_verschieben', spur_id: id, index: z.index });

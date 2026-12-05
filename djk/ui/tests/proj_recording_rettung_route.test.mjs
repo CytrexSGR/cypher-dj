@@ -189,3 +189,18 @@ test('gerettetListe yields the fields plan 2 needs: datei, spur_id, gerettet tru
   assert.equal(l.length, 1);
   assert.deepEqual([l[0].datei, l[0].spur_id, l[0].gerettet], [datei, a.spuren[0].id, true]);
 });
+
+test('Tempo map 2 task 15: under a tempo map the rescue places a take of 1735068 frames at 56 as 76 beats with the stamp of 56..132', async (t) => {
+  const a = await aufbau(t);
+  const p0 = await projekt(a.url);
+  const k = await ruf(a.url, 'POST', '/proj/aendern', { rev: p0.rev, label: 'Map', befehle: [{ befehl: 'tempo_karte_setzen',
+    eintraege: [{ beat: 64, bpm: 140 }, { beat: 96, bpm: 100, rampe_beats: 32 }] }] });
+  assert.equal(k.code, 200, JSON.stringify(k.j));
+  const datei = hinterlasse(a, { kennung: 9, frames: 1_735_068, startBeat: 56 });
+  await oeffneNeu(a);
+  const r = await ruf(a.url, 'POST', PLATZ, { datei });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  const c = (await projekt(a.url)).spuren[0].clips.find((x) => x.id === r.j.clip_id);
+  assert.ok(Math.abs(c.laenge_beats - 76) < 1e-5, `length ${c.laenge_beats}`);
+  assert.equal(c.karten_stempel.bpm, 120);
+});

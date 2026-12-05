@@ -7,7 +7,7 @@ import { instanz, renderProgramm } from '../../paths.ts';
 import { KENNUNG_MAX, MAX_SPUREN, sucheSpur, wirtSlots, type Projekt, type Spur } from '../../project/model.ts';
 import type { Meta } from '../../project/history.ts';
 import { aendereStand } from '../../project/state.ts';
-import { hatKarte } from '../../project/tempo_rechnung.ts';
+import { dauerMs, fristMsKarte, hatKarte, renderBpm } from '../../project/tempo_rechnung.ts';
 import { rendere, RenderFehler } from '../../project/render.ts';
 import { type Lautheit } from '../../project/loudness.ts';
 import { STILLE_DB } from './loudness_kurve.ts';
@@ -27,9 +27,6 @@ import type { Ausgabe } from './output.ts';
 // ein Undo. Keine Sperre über die Render-Dauer (wie Export und Lautheit), kein Einfrieren (D7), nach dem Render eine frische Prüfung (D12).
 export async function zusammenfuehre(ag: Ausgabe, d: Record<string, unknown>): Promise<ZusammenfuehrAntwort> {
   const quelle = ag.ctx.quelle();                                          // vor dem ersten await (Muster stems.ts:224)
-  // D5: the merge is fixed in seconds at one tempo
-  if (hatKarte(ag.offen().projekt)) fehl('tempo_karte',
-    'Merging does not work under a tempo map yet; the export (offline or real time) plays the map, or remove the map to merge.');
   for (const k of ['von_beat', 'bis_beat']) if (typeof d[k] !== 'number') fehl('argument_ungueltig', `${k}: a number is required`);
   const ids = Array.isArray(d.spur_ids) ? d.spur_ids.filter((x): x is string => typeof x === 'string') : [];
   await ag.warteNachEigenemFreeze();                                 // 1.9 T12
@@ -51,10 +48,10 @@ export async function zusammenfuehre(ag: Ausgabe, d: Record<string, unknown>): P
     fs.writeFileSync(regler, JSON.stringify(mergeRegler(o0.projekt, z.spurIds)));
     ag.renderAbbruch = new AbortController();
     if (ag.geschlossen) ag.renderAbbruch.abort();
-    const dauerMs = (bis - von) * 60_000 / o0.projekt.tempo_bpm;
+    const dauer = dauerMs(o0.projekt, von, bis);
     const r = await rendere({ programm: (ag.opt.render ?? (() => [renderProgramm()]))(), nr: wiedergabe.nr, von_beat: von, bis_beat: bis,
-      bpm: o0.projekt.tempo_bpm, aus: teil, arbeitsordner: ag.zugang.arbeitsordner(), spurRegler: regler, ohneZustand: true,
-      instanz: (ag.opt.instanz ?? instanz)(), zeitlimitMs: ag.opt.zeitlimitMs ?? Math.ceil(4 * dauerMs) + 60_000,
+      bpm: renderBpm(o0.projekt, von), aus: teil, arbeitsordner: ag.zugang.arbeitsordner(), spurRegler: regler, ohneZustand: true,
+      instanz: (ag.opt.instanz ?? instanz)(), zeitlimitMs: ag.opt.zeitlimitMs ?? Math.ceil(4 * dauer) + 60_000,
       abbruch: ag.renderAbbruch.signal, abgriff: 'produktion' });
     if (r.spitze_db <= STILLE_DB) fehl('merge_leer', 'the tracks render to silence in this range');
     fs.linkSync(teil, ziel);                                                 // nie ersetzen (P4)
@@ -98,9 +95,6 @@ export async function bounce(ag: Ausgabe, d: Record<string, unknown>): Promise<B
   const quelle = ag.ctx.quelle();                                          // before the first await
   ag.pruefeSchreiben();                                                    // ki_gestoppt
   const o0 = ag.offen();                                                   // kein_projekt
-  // D5 (covers the one-tempo seconds below)
-  if (hatKarte(o0.projekt)) fehl('tempo_karte',
-    'Bounce does not work under a tempo map yet; the export (offline or real time) plays the map, or remove the map to bounce.');
   ag.pruefeFrei();                                                         // beschaeftigt
   await ag.warteNachEigenemFreeze();
   if (ag.arr && ag.arr.status !== 0) fehl('transport_laeuft', 'stop the transport first');
@@ -122,10 +116,10 @@ export async function bounce(ag: Ausgabe, d: Record<string, unknown>): Promise<B
     fs.writeFileSync(regler, JSON.stringify(bounceRegler(o0.projekt, z)));
     ag.renderAbbruch = new AbortController();
     if (ag.geschlossen) ag.renderAbbruch.abort();
-    const dauerMs = (z.bis - z.von) * 60_000 / o0.projekt.tempo_bpm;
+    const dauer = dauerMs(o0.projekt, z.von, z.bis);
     const r = await rendere({ programm: (ag.opt.render ?? (() => [renderProgramm()]))(), nr: wiedergabe.nr, von_beat: z.von, bis_beat: z.bis,
-      bpm: o0.projekt.tempo_bpm, aus: teil, arbeitsordner: ag.zugang.arbeitsordner(), spurRegler: regler, ohneZustand: true,
-      instanz: (ag.opt.instanz ?? instanz)(), zeitlimitMs: ag.opt.zeitlimitMs ?? Math.ceil(4 * dauerMs) + 60_000,
+      bpm: renderBpm(o0.projekt, z.von), aus: teil, arbeitsordner: ag.zugang.arbeitsordner(), spurRegler: regler, ohneZustand: true,
+      instanz: (ag.opt.instanz ?? instanz)(), zeitlimitMs: ag.opt.zeitlimitMs ?? Math.ceil(4 * dauer) + 60_000,
       abbruch: ag.renderAbbruch.signal, abgriff: 'produktion' });
     if (r.spitze_db <= STILLE_DB) fehl('merge_leer', 'the tracks render to silence in this range');
     fs.linkSync(teil, ziel);                                                 // never replace (D14)
@@ -173,14 +167,12 @@ export async function resample(ag: Ausgabe, d: Record<string, unknown>): Promise
   const quelle = ag.ctx.quelle();                                          // before the first await
   ag.pruefeSchreiben();
   const o0 = ag.offen();
-  // D5 (covers the one-tempo frist and tempo check below)
-  if (hatKarte(o0.projekt)) fehl('tempo_karte',
-    'Resample does not work under a tempo map yet; the export (offline or real time) plays the map, or remove the map to resample.');
   ag.pruefeFrei();
   const z = resamplePlan(o0.projekt, d, ag.songBereich());                 // wirft ResampleFehler
   await ag.warteNachEigenemFreeze();                                       // 1.9 T12 as in the freeze, export and bounce (Audit U06)
   if (ag.arr === null) fehl('kein_kernstand', 'the core has not reported its arrangement state yet');
   if (ag.arr.status !== 0) fehl('transport_laeuft', 'stop the transport first');
+  ag.pruefeKarteAktiv();
   ag.belege({ art: 'resample', strang_id: z.strangId });
   let ziel: string | null = null;
   const ordner = path.join(o0.ordner, 'resample');
@@ -193,7 +185,7 @@ export async function resample(ag: Ausgabe, d: Record<string, unknown>): Promise
     const frei = ag.zugang.sperreLaden();                                  // 409 beschaeftigt while a project is being opened or created
     try {
       await ag.zugang.beendeVorhoeren();
-      await ag.zugang.tempoAnMaster();                                     // the WAV is fixed in seconds: master = project tempo
+      await ag.zugang.tempoAnMaster(z.von);                    // the WAV is fixed in seconds: master = project tempo, under a map its tempo at the start
       const t = await tappe(ag, z);
       const quellDatei = path.join(ag.zugang.arbeitsordner(), t.datei);
       const spitze = await spitzeDbVonF32(quellDatei);
@@ -237,9 +229,11 @@ async function tappe(ag: Ausgabe, z: ResamplePlan): Promise<{ datei: string; ken
     fehl('nicht_geladen', `the core plays arrangement ${ag.arr?.nr ?? '-'}, the project is at ${o.projekt.wiedergabe_rev}`);
   }
   if (ag.arr.status !== 0) fehl('transport_laeuft', 'stop the transport first');
+  ag.pruefeKarteAktiv();                                                   // again right before the send: the ramp to the start tempo ran in between
   const kennung = ag.zugang.naechsteNummer();                              // one counter of the instance (spec 6.25), never twice
   if (!Number.isInteger(kennung) || kennung < 0 || kennung > KENNUNG_MAX) fehl('zu_gross', `file ids of this instance are used up (${kennung})`);
-  const fristMs = Math.ceil((z.bis - z.von + 4) * 60_000 / o.projekt.tempo_bpm) + (ag.opt.zugabeMs ?? 5000);
+  const fristMs = Math.ceil(hatKarte(o.projekt) ? fristMsKarte(o.projekt, z.von, z.bis, 4) : (z.bis - z.von + 4) * 60_000 / o.projekt.tempo_bpm)
+    + (ag.opt.zugabeMs ?? 5000);
   const ende = ag.warteAuf(`a:${z.art}:${z.nr}:${kennung}`, fristMs);      // before sending: /e/abgriff must not pass by
   let id = -1;
   try {

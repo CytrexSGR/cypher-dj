@@ -4,6 +4,8 @@
 // track: the 1.13 merge with one source allowed, or all members of a group), einfuegen (paste bounced audio: post-fader render onto an audio track
 // at a beat, overwriting its main lane there).
 import { fuehreListeAus, teileClipsAn } from './commands.ts';
+import { dauerSek } from '../public/production/tempo_map.js';
+import { beatsAusSek, hatKarte } from './tempo_rechnung.ts';
 import { nachkommen } from './routing_rules.ts';
 import { brauchtFreeze } from './freeze.ts';
 import {
@@ -130,13 +132,18 @@ function planOhneSicht(p: Projekt, d: Record<string, unknown>, quelle: Herkunft)
   if (z.art !== 'audio') ab('bounce_ziel_art', `${z.name} is not an audio track; paste bounced audio onto an audio track`);
   nichtAndreas(z, quelle, 'paste onto');
   ohneInserts(z, 'target');
-  const bisZiel = beat + (bis - von);
+  const bisZiel = beat + einfuegeLaenge(p, beat, von, bis);
   if (!(beat >= 0) || bisZiel > MAX_BEAT) ab('argument_ungueltig', `ziel_beat: ${beat} to ${bisZiel} must lie inside 0..${MAX_BEAT}`);
   const loop = schneidetLoop(z, beat, bisZiel);
   if (loop) ab('ersetzen_loop', loop);
   return { art, spurIds: ids, von, bis, quelle, name: (BOUNCE_PRAEFIX + quellen.map((s) => s.name).join(' + ')).slice(0, 80),
     ziel: { spurId: z.id, beat }, sicht: '' };
 }
+
+// E2: a pasted bounce is as long as the seconds of its source range at the target; without a map the old length bis - von. The plan, the build and the
+// freshness check all take their end beat from this one length.
+const einfuegeLaenge = (p: Projekt, beat: number, von: number, bis: number): number =>
+  hatKarte(p) ? beatsAusSek(p, beat, dauerSek(p.tempo_karte!, p.tempo_bpm, von, bis)) : bis - von;
 
 // the comp rule (commands.ts comp_waehlen): a loop clip of the main lane that has an edge strictly inside gives its id, else null
 export function schneidetLoop(s: Spur, von: number, bis: number): string | null {
@@ -186,7 +193,8 @@ export function baueBounceProjekt(p0: Projekt, z: BouncePlan, datei: { sha256: s
   const p = structuredClone(p0);
   const spurId = z.art === 'an_ort' ? z.spurIds[0] : z.ziel!.spurId;
   const s = sucheSpur(p, spurId) ?? ab('veraltet', `track ${spurId} no longer exists`);
-  const von = z.art === 'an_ort' ? z.von : z.ziel!.beat, laenge = z.bis - z.von;
+  const von = z.art === 'an_ort' ? z.von : z.ziel!.beat;
+  const laenge = z.art === 'einfuegen' ? einfuegeLaenge(p, von, z.von, z.bis) : z.bis - z.von;
   let takeId: string | undefined;
   if (z.art === 'an_ort') {
     // D7: the main clips move with their ids into a new lane at the end; the main lane gets one new clip (a new id from neueId)
@@ -203,8 +211,10 @@ export function baueBounceProjekt(p0: Projekt, z: BouncePlan, datei: { sha256: s
     s.clips = s.clips.filter((c) => !(c.start_beat < bis - EPS && ende(c) > von + EPS));
   }
   const vorher = new Set([...s.clips.map((c) => c.id)]);
+  // E4: the new clip carries the map over the range it was rendered from (a paste: the source range, not the target)
+  const stempeln = { karteStempeln: p0, ...(z.art === 'einfuegen' ? { stempelVon: [z.von, z.bis] as [number, number] } : {}) };
   let q = fuehreListeAus(p, [{ befehl: 'clip_neu', spur_id: spurId, art: 'audio', start_beat: von, laenge_beats: laenge, sha256: datei.sha256,
-    pfad_hinweis: datei.pfad, name: z.name }], { quelle: z.quelle }).projekt;
+    pfad_hinweis: datei.pfad, name: z.name }], { quelle: z.quelle, ...stempeln }).projekt;
   const neu = sucheSpur(q, spurId)!.clips.find((c) => !vorher.has(c.id))!;
   q = fuehreListeAus(q, [{ befehl: 'clip_aendern', clip_id: neu.id, gain_db: PAN_MITTE_DB }], { quelle: z.quelle }).projekt;
   const t = sucheSpur(q, spurId)!;
@@ -223,7 +233,8 @@ export function pruefeBounceNochGleich(p: Projekt, z: BouncePlan): string | null
   if (z.art === 'an_ort' && (sucheSpur(p, z.spurIds[0])?.takes ?? []).length >= MAX_TAKES_PRO_SPUR) return 'takes_voll';
   if (z.art === 'einfuegen') {
     const ziel = sucheSpur(p, z.ziel!.spurId);
-    if (ziel && schneidetLoop(ziel, z.ziel!.beat, z.ziel!.beat + z.bis - z.von)) return 'ersetzen_loop';
+    const bisZiel = hatKarte(p) ? z.ziel!.beat + einfuegeLaenge(p, z.ziel!.beat, z.von, z.bis) : z.ziel!.beat + z.bis - z.von;
+    if (ziel && schneidetLoop(ziel, z.ziel!.beat, bisZiel)) return 'ersetzen_loop';
   }
   return bounceSicht(p, z) === z.sicht ? null : 'veraltet';
 }

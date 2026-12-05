@@ -15,6 +15,7 @@
 //    beat = the copy start and `angeschnitten: true`. An entry exactly on the copy start leaves nothing to carry.
 //  - Single-value kinds (stimmung, lautheit, kurve, groove) have no position: the entry passes through unchanged, placed at the clip start, once.
 import { beatBeiQuelle } from '../project/warp.ts';
+import { stempelBeat } from '../public/production/tempo_map.js';
 import { kopienVon } from '../project/playback.ts';
 import type { AudioClip } from '../project/model_types.ts';
 import { EINZELWERT_ARTEN, position } from './envelope.ts';
@@ -48,7 +49,7 @@ export function bereichsSicht(clip: AudioClip, tempoBpm: number, u: Umschlag, qu
     if (Array.isArray(tempo) && tempo.length >= 2) eintraege = eintraege.map((e) => ({ ...e, viertel: sekundeZuViertel(tempo, position(u.art, e)) }));
   }
   const w = clip.warp?.an && clip.warp.marker.length >= 2 ? clip.warp : null;
-  const clipBeat = (s: number): number => (w ? beatBeiQuelle(w.marker, s) - w.versatz_beats : (s - clip.offset_s) * tempoBpm / 60);
+  const clipBeat = (s: number): number => (w ? beatBeiQuelle(w.marker, s) - w.versatz_beats : clip.karten_stempel ? stempelBeat(clip.karten_stempel, s - clip.offset_s) : (s - clip.offset_s) * tempoBpm / 60);
   const lage = eintraege.map((e) => { const s = position(u.art, e); return { e, s, b: clipBeat(s) }; });   // ascending in s, so ascending in b
   const segmente = SEGMENT_ARTEN.has(u.art);
   const kopien = kopienVon(clip);

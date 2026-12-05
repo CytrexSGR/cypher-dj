@@ -66,6 +66,11 @@ async function mitHost(t, { refuse } = {}) {
   a.zugang.tempoAnMaster = (beat) => { beats.push(beat); return tempo(beat); };
   const sende = a.ctx.sende;
   a.ctx.sende = (adresse, felder) => {
+    if (adresse === '/k/tempo/rampe') {   // the core double ends the master ramp: the clock passes its end beat, as the freeze test does
+      const id = sende(adresse, felder);
+      setTimeout(() => a.vomKern('/uhr', { beat: 1e6, bpm: felder.ziel_bpm, sample: 1n }), 5);
+      return id;
+    }
     if (adresse !== '/k/arr/export_lauf') return sende(adresse, felder);
     const nr = ++a.zustand.id;
     if (refuse) { a.zustand.quittungen.set(nr, { status: 6, grund: refuse }); return nr; }

@@ -9,6 +9,7 @@
 #include <cmath>
 
 #include "arr_gain_intern.h"
+#include "cypherdj/arr_tempo_map.h"
 #include "cypherdj/arrangement.h"
 
 namespace cdj {
@@ -256,6 +257,8 @@ void Arrangement::clips_starten(const Karte& k, int64_t a, int64_t b) {
 // Clips, die am Ort a schon begonnen haben und noch klingen müssten (Transport-Start mitten im Clip, Tausch, Naht),
 // setzen bei a mit Kurz-Einblende ein; die Quellposition folgt aus ihrem (vergangenen) Einsatz-Sample.
 void Arrangement::stimmen_einstieg(const Karte& k, int64_t a) {
+  Karte uhr;   // tempo map 2 task 3: the project clock of the playback's map (on the stack, built once and only for an unwarped clip under a map)
+  bool uhr_da = false, uhr_ok = false;
   for (int i = 0; i < ARR_SPUREN; ++i) {
     const ArrSpur& sp = snap_->spur[i];
     if (sp.art != ArrArt::audio) continue;
@@ -294,11 +297,26 @@ void Arrangement::stimmen_einstieg(const Karte& k, int64_t a) {
         }
         ++warp_kein_platz_;
       }
+      // Tempo map 2 task 3 (E3): under a map the clip start of an unwarped clip is on the map's own clock, not on the clock extrapolated backwards at the tempo of this entry,
+      // which is wrong as soon as the map changes between the clip start and a. Without a map, or when the map does not fit the clock, today's expression runs.
+      int64_t s0 = s_c, ein_n = -1;
+      if (snap_->n_tempo > 0 && !c.warp) {
+        if (!uhr_da) {
+          uhr_da = true;
+          uhr_ok = projekt_uhr(*snap_, uhr);
+        }
+        if (uhr_ok) {
+          const double pa = projekt_beat(k, static_cast<double>(a));
+          s0 = a - std::llround(uhr.sample_at(pa) - uhr.sample_at(c.start_beat));
+          ein_n = c.ein_beats > 0.0 ? std::llround(uhr.sample_at(c.start_beat + c.ein_beats) - uhr.sample_at(c.start_beat)) : 0;
+        }
+      }
 #ifdef CYPHERDJ_MUTATION_ARR_EINSTIEG_OHNE_RAMPE
-      stimme_starten(k, c, i, a, s_c, false);   // Fehlerfall: harter Einstieg (Knack)
+      Stimme* v = stimme_starten(k, c, i, a, s0, false);   // Fehlerfall: harter Einstieg (Knack)
 #else
-      stimme_starten(k, c, i, a, s_c, true);
+      Stimme* v = stimme_starten(k, c, i, a, s0, true);
 #endif
+      if (v && ein_n >= 0) v->ein_n = ein_n;
     }
   }
 }

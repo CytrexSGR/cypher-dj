@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fuehreListeAus } from '../project/commands.ts';
 import { neuesProjekt } from '../project/model.ts';
-import { tempoImClip, tempoHinweise } from '../project/tempo_check.ts';
+import { tempoImClipPruefung, tempoHinweise } from '../project/tempo_check.ts';
 import { grundText } from '../http/reasons.ts';
 import { SHA_A } from './support/project.mjs';
 
@@ -52,7 +52,7 @@ test('a clip move across a step is refused with the clip text, inside a constant
 test('a warped clip across a ramp passes', () => {
   const p = basis(audio(8, 8, { warp: WARP }), punkt(10, 150, { rampe_beats: 4 }));
   assert.equal(p.tempo_karte.length, 1);
-  assert.equal(tempoImClip(p), null);
+  assert.equal(tempoImClipPruefung(p), null);
 });
 
 test('a warp that is switched off counts as unwarped', () => {
@@ -66,13 +66,6 @@ test('every loop copy counts: the clip text names the clip, not the copy', () =>
   const e = fehler(p, punkt(5, 140));
   assert.equal(e?.grund, 'tempo_im_clip');
   assert.doesNotMatch(e.detail, /~/);
-});
-
-test('tempoImClip: without a map nothing is found, with one the first unwarped clip that meets a ramp', () => {
-  const p = basis(audio(0, 8), audio(16, 8));
-  assert.equal(tempoImClip(p), null);
-  const q = { ...p, tempo_karte: [{ beat: 20, bpm: 140 }] };
-  assert.deepEqual(tempoImClip(q), { clip_id: 'c2', beat: 20 });
 });
 
 test('a project without a map pays nothing and answers without hints', () => {

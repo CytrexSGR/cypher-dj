@@ -19,7 +19,9 @@ their source (the PRE and POST switch on the return).
 
 ## Warp
 
-An audio clip with warp on follows the project tempo, also through tempo changes.
+An audio clip with warp on follows the project tempo, also through tempo changes. An unwarped clip keeps its speed and may not
+cross a tempo change, with one exception: audio that was frozen, resampled, bounced, merged or recorded under the tempo map
+carries a stamp of the map over its range and stays valid while the map under it stays (see the changelog of 2026-12-05).
 
 - **Where the markers come from**: in this order, the workshop's analysis of the track (beat grid snapped to the kick),
   a Traktor grid, the bar count of a loop, the library BPM. A long track without an analysis is warped from the best

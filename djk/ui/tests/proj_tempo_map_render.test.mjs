@@ -9,7 +9,6 @@ import { alsAntwort } from '../areas/proj/output.ts';
 import { rendereProjektDatei } from '../project/render_file.ts';
 import { neuesProjekt } from '../project/model.ts';
 import { kurvenFenster, kurvenReihe } from '../areas/proj/loudness_kurve.ts';
-import { KARTEN_TEXT } from './support/tempo_texte.mjs';
 import { dauerSek } from '../public/production/tempo_map.js';
 import { tmpOrdner } from './support/project.mjs';
 
@@ -57,7 +56,7 @@ test('render_datei: the render gets the tempo at the start beat under a map, the
   assert.equal(bei8[bei8.indexOf('--bpm') + 1], '90');
 });
 
-test('lautheit under a map: the render of every strip starts at the tempo of the start beat; without a map the arguments are the old ones', async (t) => {
+test('lautheit under a map: the render of every strip starts at the tempo of the start beat without a map the arguments are the old ones', async (t) => {
   const a = await aufbau(t, { tempo: 120 });
   const env = { RENDER_ATTRAPPE_PROTOKOLL: protokollDatei(a) };
   const ohne = await mitUmgebung(env, () => ruf(() => a.ausgabe.lautheit({ von_beat: 8, bis_beat: 16 })));
@@ -65,31 +64,26 @@ test('lautheit under a map: the render of every strip starts at the tempo of the
   assert.ok(renderAufrufe(a).length > 0 && renderAufrufe(a).every((x) => bpmArg(x) === 120));
   fs.rmSync(protokollDatei(a));
   await setzeKarte(a);
-  const vorher = a.freezes().length;   // the run without a map froze s3
-  // a Surge track with sounding notes would be frozen at the base tempo: refused under a map, nothing sent
-  const roh = await mitUmgebung(env, () => ruf(() => a.ausgabe.lautheit({ von_beat: 8, bis_beat: 16 })));
-  assert.equal(roh.code, 409, JSON.stringify(roh.body));
-  assert.equal(roh.body.fehler, 'tempo_karte');
-  assert.equal(a.freezes().length, vorher, 'no freeze sent under a map');
-  assert.equal(renderAufrufe(a).length, 0, 'nothing rendered');
-  // with that track moved to the internal engine nothing needs a freeze and the render follows the map
+  const vorher = a.freezes().length;   // the run without a map froze s3, which stays frozen
+  // with that track on the internal engine nothing needs a freeze (the freeze under a map is tested in proj_tempo_map_export_freeze.test.mjs)
   const r2 = await a.s.aendern({ rev: a.projekt().rev, label: 'Intern', befehle: [{ befehl: 'spur_aendern', spur_id: 's3', geraet: { art: 'intern' } }] }, 'andreas');
   assert.equal(r2.code, 200, JSON.stringify(r2.j));
   const mit = await mitUmgebung(env, () => ruf(() => a.ausgabe.lautheit({ von_beat: 8, bis_beat: 16 })));
   assert.equal(mit.code, 200, JSON.stringify(mit.body));
-  assert.equal(a.freezes().length, vorher);
+  assert.equal(a.freezes().length, vorher, 'nothing was frozen');
   assert.ok(renderAufrufe(a).length > 0 && renderAufrufe(a).every((x) => bpmArg(x) === 90), 'tempo at beat 8 is 90');
 });
 
-test('freeze under a map is refused with the text before anything else', async (t) => {
+test('freeze under a map is accepted: the core is asked, the lock is taken', async (t) => {
   const a = await aufbau(t, { tempo: 120 });
   await setzeKarte(a);
+  // the map is 90 at beat 8: the master ramps there first; the core double ends the ramp when the clock passes it
+  const u = setInterval(() => { if (a.protokoll.gesendet.some((g) => g.adresse === '/k/tempo/rampe')) a.vomKern('/uhr', { beat: 1e6, bpm: 90, sample: 1n }); }, 5);
+  t.after(() => clearInterval(u));
   const r = await ruf(() => a.ausgabe.freeze({ spur_id: 's3', an: true }));
-  assert.equal(r.code, 409, JSON.stringify(r.body));
-  assert.equal(r.body.fehler, 'tempo_karte');
-  assert.equal(r.body.text, KARTEN_TEXT.freeze);
-  assert.equal(a.freezes().length, 0);
-  assert.equal(a.protokoll.reihenfolge.includes('sperre'), false, 'no lock taken, nothing sent');
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  assert.equal(a.freezes().length, 1, 'the freeze was sent to the core');
+  assert.equal(a.protokoll.reihenfolge.includes('sperre'), true, 'the lock was taken');
 });
 
 test('the strip stamp carries the map only when one is set', async (t) => {

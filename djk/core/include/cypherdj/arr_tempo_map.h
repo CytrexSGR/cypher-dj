@@ -6,7 +6,7 @@
 // armed for and plays once; arming the same entries again for the next pass is what makes a loop follow the map on every pass.
 //
 // tempo_karte_zyklus runs once per cycle, before the plan reports starts (core.cpp), and needs no state of the callback but TempoKarteStand:
-//   - no map, no run (stopped, a freeze or a tap): the not started "projekt" entries are cancelled (a started ramp runs on, no jump);
+//   - no map, no run (stopped): the not started "projekt" entries are cancelled (a started ramp runs on, no jump);
 //   - the run, the snapshot, the loop bracket or the origin changed (a new start, a swap, a loop edit): cancelled and armed again from the project beat of this block;
 //   - otherwise this pass and the next one are armed (never further: a stop or an edit cancels what is armed), as far as the 64 segments of the clock leave room (4 are left
 //     for the hand; an export run and the offline render may use all of them).
@@ -16,7 +16,9 @@
 // No seam ramp (the pass then starts at the arriving tempo as before): a map entry that starts inside the first beat of the loop or is in progress at the loop start (the ramp
 // would overlap it), or one that runs over the loop end (the arriving tempo is then not the map's), and no room in the 64 segments for its two segments before the wrap (the
 // seam ramp is never armed late, wave 30 C1: room that comes back behind the wrap is too late, the pass has begun and a ramp inside it would not be the map).
-// An export run (`/k/arr/export_lauf`) is linear from its von_beat: the window it computed at its start is recomputed once the map is armed (export_fenster).
+// A freeze (`/k/arr/freeze`), a tap (`/k/arr/abgriff`) and an export run (`/k/arr/export_lauf`) arm the map like a playback does (tempo map 2 task 1): each is linear from its
+// von_beat and may use all 64 segments. The window the run computed at its start (on the clock without the map) is recomputed once, as soon as the run's pass is fully armed
+// (lauf_fenster). A run whose transport plays while its pass is not fully armed (no room in the segments) is ended, never played with a wrong window.
 // No allocation, no lock: the whole file is callback-safe.
 #pragma once
 
@@ -63,6 +65,15 @@ inline double tempo_naht_ziel(const ArrSnapshot& s, double von, double bis) noex
   return std::fabs(tempo_bei(s, bis) - ziel) < 1e-9 ? 0.0 : ziel;
 }
 
+// The project clock of a playback's map from beat 0 at sample 0 (the closed form of tempo_map.js tempoSegmente); false when it does not fit. A transport start, a swap or a wrap
+// inside an unwarped clip finds the clip start on it (stimmen_einstieg, tempo map 2 task 3): the source position of a sample is the map integral since the clip start.
+inline bool projekt_uhr(const ArrSnapshot& s, Karte& k) noexcept {
+  k.neu(s.tempo_basis, 0);
+  for (int i = 0; i < s.n_tempo; ++i)
+    if (!k.rampe(s.tempo_beat[i], s.tempo_bpm[i], s.tempo_rampe[i])) return false;
+  return true;
+}
+
 // What the arming remembers between two cycles.
 struct TempoKarteStand {
   int zustand = 0;              // D7, /zustand/arr/tempo_karte: 0 no map, 1 aktiv (the core arms it), 2 uebersteuert (the hand ramped), 3 aus (switched off); 2 and 3 hold until /k/arr/tempo_karte an 1
@@ -77,14 +88,15 @@ struct TempoKarteStand {
   uint64_t pass = 0;            // the pass being armed
   int idx = 0;                  // the next entry of it
   bool naht = false;            // the seam ramp of the pass being armed is decided (armed or not needed)
-  bool export_fix = false;      // the window of the running export was recomputed
+  bool lauf_fix = false;        // the window of the running freeze, tap or export was recomputed
 };
 
 // Access to the private state of the arrangement that the arming needs (a friend, so arrangement.h does not grow).
 struct ArrTempoKarteZugriff {
   struct Lage {
-    bool aktiv;          // a start waits or plays; not a freeze, not a tap
+    bool aktiv;          // a start waits or plays (a playback, a freeze, a tap or an export run)
     bool spielt;
+    bool lauf;           // a freeze, a tap or an export run (linear from its von_beat, all 64 segments, the window is recomputed once armed)
     bool klammer;
     bool offline;        // the offline render (never the live kern): no hand needs room, and `frames` is computed from the map armed in the first cycle
     double urs, von, bis, start_beat;
@@ -93,7 +105,8 @@ struct ArrTempoKarteZugriff {
   static Lage lage(const Arrangement& a) noexcept {
     Lage l{};
     l.spielt = a.status_ == ArrStatus::spielt;
-    l.aktiv = (l.spielt || a.status_ == ArrStatus::wartet) && !a.freeze_ && !a.abg_;
+    l.aktiv = l.spielt || a.status_ == ArrStatus::wartet;
+    l.lauf = a.freeze_ || a.abg_ || a.exp_;
     l.klammer = a.klammer();
     l.offline = a.dj_master_;   // render only (setze_dj_als_master)
     l.urs = a.ursprung_;
@@ -104,18 +117,39 @@ struct ArrTempoKarteZugriff {
     l.gen = a.snap_gen_;
     return l;
   }
-  // An export run computed its window at its start on the clock without the map; recompute the end on the clock with the entries armed (the window length in beats is fixed).
-  static void export_fenster(Arrangement& a, const Karte& k) noexcept {
-    ArrExportLauf* f = a.exp_;
-    if (!f) return;
-    const int64_t ank = f->start_s - a.start_s_;   // the path latency that was added at the start
-    const int64_t ende = std::llround(k.sample_at(a.ursprung_ + (f->bis_beat - f->von_beat)));
-    f->frames = ende - a.start_s_;
-    a.stopp_s_ = ende + ank;
+  // A freeze, a tap or an export run computed its window at its start on the clock without the map; recompute the end on the clock with the entries armed (the window length
+  // in beats is fixed). A guard only: the buffer of a freeze or tap holds 60 BPM, and no map goes below that.
+  static void lauf_fenster(Arrangement& a, const Karte& k, int64_t n0) noexcept {
+    if (a.export_laeuft()) {
+      ArrExportLauf* f = a.exp_;
+      const int64_t ank = f->start_s - a.start_s_;   // the path latency that was added at the start
+      const int64_t ende = std::llround(k.sample_at(a.ursprung_ + (f->bis_beat - f->von_beat)));
+      f->frames = ende - a.start_s_;
+      a.stopp_s_ = ende + ank;
+    } else if (a.freeze_) {
+      ArrFreeze* f = a.freeze_;
+      const int64_t ende = std::llround(k.sample_at(a.ursprung_ + (f->bis_beat - f->von_beat) + ARR_FREEZE_NACHLAUF));
+      f->frames = ende - a.start_s_;
+      a.stopp_s_ = ende;
+      if (f->frames > f->kap) a.freeze_abbrechen(n0, k);
+    } else if (a.abg_) {
+      ArrAbgriff* f = a.abg_;
+      const int64_t ank = f->start_s - a.start_s_;   // the path latency that was added at the start
+      const int64_t ende = std::llround(k.sample_at(a.ursprung_ + (f->bis_beat - f->von_beat)));
+      f->frames = ende - a.start_s_;
+      a.stopp_s_ = ende + ank;
+      if (f->frames > f->kap) a.abgriff_abbrechen(n0, k);
+    }
+  }
+  // The run ends: its transport plays but the map is not (fully) armed for it.
+  static void lauf_abbrechen(Arrangement& a, const Karte& k, int64_t n0) noexcept {
+    if (a.freeze_) a.freeze_abbrechen(n0, k);
+    else if (a.abg_) a.abgriff_abbrechen(n0, k);
+    else if (a.exp_) a.export_abbrechen(n0, k);
   }
 };
 
-// The map is on the clock of this run: a playback with a map, a start that waits or plays (not a freeze, not a tap), and the state aktiv. Only then the hand's ramp is an override
+// The map is on the clock of this run: a playback, a freeze, a tap or an export run with a map, a start that waits or plays, and the state aktiv. Only then the hand's ramp is an override
 // and a ramp of another source is refused (D7).
 inline bool tempo_karte_gilt(const Arrangement& a, const TempoKarteStand& st) noexcept {
   const ArrSnapshot* snap = a.snapshot();
@@ -128,9 +162,12 @@ inline void tempo_karte_zyklus(Tempoplan& plan, Arrangement& a, TempoKarteStand&
   if (!snap || snap->n_tempo <= 0) st.zustand = 0;          // no map: nothing to switch
   else if (st.zustand == 0) st.zustand = 1;                 // a map starts aktiv; 2 and 3 survive a swap that keeps a map
   if (!snap || snap->n_tempo <= 0 || !l.aktiv || st.zustand != 1) {
+    // A freeze, a tap or an export run whose window was already computed with the map must not go on at constant tempo (switched off by /k/arr/tempo_karte an 0, or the map gone):
+    // its length is the map's, its sound would not be. The run ends (abort 7), never a file with a wrong length.
+    if (l.lauf && l.aktiv && st.lauf_fix) ArrTempoKarteZugriff::lauf_abbrechen(a, plan.karte(), n0);
     if (st.scharf) plan.storno_quelle("projekt");
     st.scharf = false;
-    st.export_fix = false;
+    st.lauf_fix = false;
     return;
   }
   if (st.scharf) {
@@ -155,10 +192,9 @@ inline void tempo_karte_zyklus(Tempoplan& plan, Arrangement& a, TempoKarteStand&
     st.idx = 0;
     st.naht = false;
   }
-  const bool export_lauf = a.export_laeuft();
   // The offline render arms the whole map at once (ARR_TEMPO_KARTE_MAX entries need 63 of the 64 segments): the render computes its frames once, right after the start
-  // acknowledgement, so a late entry that waited for room would be missing from them.
-  const int kapazitaet = (export_lauf || l.offline) ? MAX_SEGMENTE : MAX_SEGMENTE - 4;
+  // acknowledgement, so a late entry that waited for room would be missing from them. A freeze, a tap and an export run need the room for the same reason.
+  const int kapazitaet = (l.lauf || l.offline) ? MAX_SEGMENTE : MAX_SEGMENTE - 4;
   while (st.pass <= l.durchlauf + 1 && (st.klammer || st.pass == st.pass0)) {
     const double offset = st.urs0 + static_cast<double>(st.pass - st.pass0) * (st.bis - st.von) - st.start_beat;
     if (st.klammer && st.pass > st.pass0 && !st.naht) {   // the loop seam: first, so the entries of the pass find it on the clock
@@ -184,11 +220,15 @@ inline void tempo_karte_zyklus(Tempoplan& plan, Arrangement& a, TempoKarteStand&
     st.idx = 0;
     st.naht = false;
   }
-  if (!export_lauf) {
-    st.export_fix = false;
-  } else if (!st.export_fix) {
-    ArrTempoKarteZugriff::export_fenster(a, plan.karte());
-    st.export_fix = true;
+  if (!l.lauf) {
+    st.lauf_fix = false;
+  } else if (st.pass > st.pass0) {   // the pass of the run is fully armed: the window is the map's, once
+    if (!st.lauf_fix) {
+      ArrTempoKarteZugriff::lauf_fenster(a, plan.karte(), n0);
+      st.lauf_fix = true;
+    }
+  } else if (l.spielt) {   // the transport plays and the pass is not armed: never a wrong window
+    ArrTempoKarteZugriff::lauf_abbrechen(a, plan.karte(), n0);
   }
 }
 

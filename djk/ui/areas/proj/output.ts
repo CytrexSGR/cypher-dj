@@ -45,7 +45,7 @@ import { pfadVon, pfadVonGruppe, reglerAusProjekt, rendere, schluesselPlan, schl
 import { streifenSicht } from './loudness_streifen.ts';
 import { messeLautheit, type Lautheit } from '../../project/loudness.ts';
 import { mitGrenze } from '../../project/pool.ts';
-import { dauerMs, hatKarte, renderBpm, stempelKarte, type TempoEintrag } from '../../project/tempo_rechnung.ts';
+import { dauerMs, fristMsKarte, hatKarte, renderBpm, stempelKarte, type TempoEintrag } from '../../project/tempo_rechnung.ts';
 import {
   GRUND_RUHT, OHNE_LAUTHEIT, RENDER_PARALLEL, STILLE_DB, Zeilen, leseKurve, leereReihe, messeRender, ruhendeClips, stilleAngaben, untermessgrenze, type
   GruppenLautheit, type GruppenReihe, type LautheitAntwort, type LautheitVerlauf, type Messung, type SpurLautheit, type SpurReihe,
@@ -127,6 +127,9 @@ export class Ausgabe {
   abgabeAbbruch: AbortController | null = null;                 // running delivery conversions of an export, which schliesse() stops
   readonly zu = new AbortController();                          // the loudness measurements of an export (ffmpeg), which schliesse() kills
   arr: { nr: number; status: number } | null = null;
+  // the core's map state (/zustand/arr/tempo_karte: 0 none, 1 aktiv, 2 uebersteuert, 3 aus); undefined = not reported. The core arms the map for a freeze or
+  // a tap only in aktiv, so under 2 and 3 its audio is at constant tempo while the clip length is computed over the map.
+  kartenZustand: number | undefined = undefined;
   private generation: number | null = null;
   private letzteMeldungMs = Date.now();
   private readonly wartend = new Map<string, (e: FreezeEnde) => void>();
@@ -152,6 +155,7 @@ export class Ausgabe {
   ereignis(adresse: string, f: Record<string, unknown>): void {
     this.letzteMeldungMs = Date.now();                                   // jede Meldung ist ein Lebenszeichen des Kerns
     if (adresse === '/zustand/arr') { this.arr = { nr: Number(f.nr), status: Number(f.status) }; return; }
+    if (adresse === '/zustand/arr/tempo_karte') { this.kartenZustand = Number(f.zustand); return; }
     if (adresse === '/e/freeze') {
       const k = `${Number(f.spur)}:${Number(f.kennung)}`;
       const w = this.wartend.get(k);
@@ -184,7 +188,18 @@ export class Ausgabe {
       this.generation = g;
       if (g === alt) return;
       this.arr = null;
+      this.kartenZustand = undefined;
       for (const [k, w] of [...this.wartend]) { this.wartend.delete(k); w({ art: 'neustart' }); }
+    }
+  }
+
+  // A project with a map is frozen or tapped only while the core plays the map (aktiv); the states 2 (uebersteuert) and 3 (aus) stay after a stop
+  // until the hand switches the map on (action tempo_karte_an). Refuse instead of making audio that does not fit the clip length.
+  pruefeKarteAktiv(): void {
+    const z = this.kartenZustand;
+    if ((z === 2 || z === 3) && hatKarte(this.offen().projekt)) {
+      const wie = z === 2 ? 'overridden by a hand ramp' : 'switched off';
+      fehl('tempo_karte_nicht_aktiv', `the core has the tempo map ${wie}; switch it on (tempo_karte_an) first, then run this again`);
     }
   }
 
@@ -226,8 +241,6 @@ export class Ausgabe {
     if (typeof an !== 'boolean') return fehl('argument_ungueltig', 'an: true or false is required');
     this.pruefeSchreiben();
     const o = this.offen();
-    if (hatKarte(o.projekt)) fehl('tempo_karte',
-      'Freeze does not work under a tempo map yet; the export (offline or real time) plays the map, or remove the map to freeze.');
     const spur = sucheSpur(o.projekt, spurId) ?? fehl('spur_unbekannt', `there is no track ${spurId}`);
     if (!istWirt(spur)) fehl('keine_wirtspur', `${spur.name} is not a Surge track`);
     if (Boolean(spur.freeze) === an) return { rev: o.projekt.rev, projekt: o.projekt };   // schon so: kein Fehler, nichts geändert
@@ -276,9 +289,6 @@ export class Ausgabe {
 
   // Freeze an: Prüfungen, dann die Sperre (Spec 6.33: vor tempoAnMaster), Echtzeit-Durchlauf, Eintrag, Freigabe in jedem Ausgang
   private async friereEinUndSetze(spurId: string, name: string): Promise<{ rev: number; projekt: Projekt }> {
-    // Every freeze path ends here (freeze(), export, loudness, analysis): frozen audio is fixed in seconds at the base tempo and would drift against a map
-    if (hatKarte(this.offen().projekt)) fehl('tempo_karte',
-      'Freeze does not work under a tempo map yet; the export (offline or real time) plays the map, or remove the map to freeze.');
     const vorher = sucheSpur(this.offen().projekt, spurId) ?? fehl('spur_unbekannt', `there is no track ${spurId}`);
     const b = klingendeNoten(vorher) > 0 ? freezeBereich(vorher) : null;
     if (b === null) return fehl('spur_leer', `${vorher.name} has no notes that sound`);
@@ -288,6 +298,7 @@ export class Ausgabe {
     if (this.arr === null) fehl('kein_kernstand', 'the core has not reported its arrangement state yet');
     await this.warteNachEigenemFreeze();
     if (this.arr.status !== 0) fehl('transport_laeuft', 'stop the transport first');
+    this.pruefeKarteAktiv();
     this.pruefeWirt([...wirtSlots(vorher)].sort());
     // 1.9 U5 (O28): the host plays the project's Surge parameter map before the core freezes
     const spiegel = await this.zugang.wirtSpiegel?.();
@@ -297,7 +308,7 @@ export class Ausgabe {
     const frei = this.zugang.sperreLaden();                             // wirft 409 beschaeftigt, solange ein Öffnen oder Anlegen läuft (6.32)
     try {
       await this.zugang.beendeVorhoeren();                             // 1.14 (R8): the freeze needs the main playback loaded (nicht_geladen)
-      await this.zugang.tempoAnMaster();                                 // das eingefrorene Audio ist in Sekunden fest: Master = Projekttempo
+      await this.zugang.tempoAnMaster(b.von_beat);                       // master = project tempo, under a map its tempo at the start
       const r = await this.friereEin(spurId, b);
       return await this.setze(spurId, r.freeze, `Freeze ${name}`, r.sicht);
     } catch (e) {
@@ -331,10 +342,12 @@ export class Ausgabe {
       fehl('nicht_geladen', `the core plays arrangement ${this.arr?.nr ?? '-'}, the project is at ${o.projekt.wiedergabe_rev}`);
     }
     if (this.arr.status !== 0) fehl('transport_laeuft', 'stop the transport first');
+    this.pruefeKarteAktiv();                                            // again right before the send: the ramp to the start tempo ran in between
     const arbeitsordner = this.zugang.arbeitsordner();
     const nr = spur.nr, kennung = this.zugang.naechsteNummer();         // Spec 6.25: aus dem einen Zähler der Instanz, nie zweimal
     if (!Number.isInteger(kennung) || kennung < 0 || kennung > KENNUNG_MAX) fehl('zu_gross', `freeze ids of this instance are used up (${kennung})`);
-    const fristMs = Math.ceil((b.bis_beat - b.von_beat + FREEZE_NACHLAUF_BEATS + 4) * 60_000 / o.projekt.tempo_bpm) + (this.opt.zugabeMs ?? 5000);
+    const fristMs = Math.ceil(hatKarte(o.projekt) ? fristMsKarte(o.projekt, b.von_beat, b.bis_beat, FREEZE_NACHLAUF_BEATS + 4)
+      : (b.bis_beat - b.von_beat + FREEZE_NACHLAUF_BEATS + 4) * 60_000 / o.projekt.tempo_bpm) + (this.opt.zugabeMs ?? 5000);
     const ende = this.warteAufFreeze(nr, kennung, fristMs);             // vor dem Senden: /e/freeze darf nicht vorbeilaufen
     let id = -1;
     try {
@@ -346,7 +359,7 @@ export class Ausgabe {
       const q = await this.bisSchluss(this.ctx.warteQuittung(id, undefined, false, 4000));
       if (q === 'geschlossen') fehl('freeze_fehler', 'the server is shutting down; the freeze was abandoned and nothing was saved');
       if (q === null) fehl('kein_kernstand', 'no answer from the core to /k/arr/freeze');
-      if (q.status === 6 || q.status === 7) freezeAbgelehnt(q.grund);
+      if (q.status === 6 || q.status === 7) freezeAbgelehnt(q.grund, hatKarte(this.offen().projekt));
       const e = await ende.versprechen;
       if (e.art === 'neustart') fehl('freeze_fehler', 'the core restarted during the freeze; nothing was saved');
       if (e.art === 'geschlossen') fehl('freeze_fehler', 'the server is shutting down; the freeze was abandoned and nothing was saved');
@@ -354,7 +367,7 @@ export class Ausgabe {
       if (e.art === 'frist') fehl('freeze_fehler', `no /e/freeze within ${fristMs} ms; nothing was saved`);
       if (e.status !== 0) {
         const g = this.abbruch.get(id) ?? '';
-        if (g) freezeAbgelehnt(g);
+        if (g) freezeAbgelehnt(g, hatKarte(this.offen().projekt));
         fehl('freeze_fehler', e.status === 1 ? 'the core aborted the freeze; nothing was saved' : 'the core did not write the freeze file; nothing was saved');
       }
       this.freezeDatei = freezeDateiName(nr, kennung);                   // /e/freeze 0: der Kern hat sie für diesen Lauf geschrieben (R4, F1)
@@ -453,9 +466,6 @@ export class Ausgabe {
   // Spec 2.5: Wirt-Spuren vorher einfrieren, eine nach der anderen (mit Sperre wie /proj/freeze, Spec 6.23, 6.33), dann die Export-Wiedergabe schreiben
   // (nie geladen; der Aufrufer löscht die Datei). was: für die Meldung „new notes … during the <was>“.
   async friereEinUndSchreibe(was: string): Promise<{ jetzt: ProjOffen; p: Projekt; w: { nr: number; datei: string } }> {
-    // Under a tempo map nothing may freeze (it would be frozen at the base tempo); refuse before the first track, not half way through
-    if (hatKarte(this.offen().projekt) && this.offen().projekt.spuren.some(brauchtFreeze)) fehl('tempo_karte',
-      'Freeze does not work under a tempo map yet; the export (offline or real time) plays the map, or remove the map to freeze.');
     // 1.9 (E3): the hosts of every slot that must be frozen are checked before the first freeze, so a dead second host does not leave the first track frozen
     this.pruefeWirt([...new Set(this.offen().projekt.spuren.filter(brauchtFreeze).flatMap(wirtSlots))].sort());
     let erster = true;

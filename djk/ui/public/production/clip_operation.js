@@ -80,7 +80,7 @@ export function bindeClips(ctx) {
     const t = trefferClip(st.projekt, st.ansicht, e.offsetX, e.offsetY, ctx.zeilen());
     st.hover = t ? { id: t.clip.id, zone: t.zone } : null;
     ueber.style.cursor = t && (t.zone === 'links' || t.zone === 'rechts') ? 'ew-resize' : '';
-    ueber.title = t ? `${t.clip.name ? `${t.clip.name}: ` : ''}${clipSekText(t.clip, st.projekt.tempo_karte, st.projekt.tempo_bpm || 120)} · ${TITEL}` : TITEL;   // tempo map task 17
+    ueber.title = t ? `${t.clip.name ? `${t.clip.name}: ` : ''}${clipSekText(t.clip, st.projekt.tempo_karte, st.projekt.tempo_bpm || 120)}${t.clip.karten_stempel ? ' · rendered under the tempo map' : ''} · ${TITEL}` : TITEL;   // tempo map task 17
   });
   ueber.addEventListener('pointerleave', () => { if (!st.hover && !ueber.style.cursor) return; st.hover = null; ueber.style.cursor = ''; });
 

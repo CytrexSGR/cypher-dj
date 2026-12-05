@@ -9,7 +9,9 @@
 // <arr_ordner>/freeze-<spur>-<kennung>.f32 (Nullen, frames · 8 Bytes, eine vorhandene Datei wird nie ersetzt: Status 2,
 // Spec 6.25), ohne Ordner meldet /e/freeze Status 2. Stopp, Start, Laden, die Hand-Taste, eine Tempo-Rampe und /k/set/neu
 // brechen ab (Quittung 7 abbruch, /e/freeze 1; Spec 6.33, Fix L1: bei /k/set/neu am Sample 0 der neuen Achse), der KI-Stopp
-// Cyphers Freeze (7 ki_stopp). Solange eine Tempo-Rampe offen ist
+// Cyphers Freeze (7 ki_stopp).
+// Under a tempo map (tempo map slice 2, E1) the freeze lasts the map's duration of bis − von + 2 beats and counts as a run of the map.
+// Solange eine Tempo-Rampe offen ist
 // (wartet auf ihren Einsatz oder läuft), lehnt /k/arr/freeze mit tempo_rampe ab (Spec 6.33). Vereinfacht: keine
 // Spur-Prüfung (die Attrappe liest keine Wiedergabe), kein Puffer, Quant immer 0.
 import fs from 'node:fs';
@@ -21,6 +23,7 @@ import path from 'node:path';
 // ab außer /k/arr/stopp (Spec 6.27, gemeinsamer Fall djk/contract/cases/arr_ki_stopp.json).
 import { llround } from './clock.mjs';
 import { AUTO_ZIELE } from './contract.mjs';   // field 0..3 of the lane override (§4.11 /k/arr/auto)
+import { dauerSek } from '../../ui/public/production/tempo_map.js';
 
 const N = 256;
 const VORHALT = 2 * N;   // the core: erz_midi_vorhalt(n), exactly the host round trip (was 2 * N + 25 until 2026-11-10)
@@ -120,10 +123,18 @@ function tempoKarteAusDatei(K, nr) {
   if (!K.cfg.arr_ordner) return null;
   try {
     const j = JSON.parse(fs.readFileSync(path.join(K.cfg.arr_ordner, `wiedergabe-${nr}.json`), 'utf8'));
-    return Array.isArray(j.tempo_karte?.punkte) && j.tempo_karte.punkte.length > 0;
+    return Array.isArray(j.tempo_karte?.punkte) && j.tempo_karte.punkte.length > 0 ? j.tempo_karte : false;
   } catch {
     return null;
   }
+}
+// Tempo map slice 2 (E1): frames of a run from `von` to `bis + nachlauf` beats over the map of the loaded playback (rows [beat, bpm, rampe_beats], the head's
+// `basis_bpm`), or null without a map (the caller keeps its base tempo expression).
+export function tempoKarteFrames(K, von, bis, nachlauf) {
+  const k = K.arr.tempoKarte.karte;
+  if (!k) return null;
+  const punkte = k.punkte.map(([beat, bpm, rampe]) => ({ beat, bpm, rampe_beats: rampe }));
+  return llround(dauerSek(punkte, k.basis_bpm, von, bis + nachlauf) * 48000);
 }
 function tempoKarteZustand(K, z) {
   const t = K.arr.tempoKarte;
@@ -133,11 +144,12 @@ function tempoKarteZustand(K, z) {
   t.gemeldet = z;
   K.aus('/zustand/arr/tempo_karte', [z]);
 }
-// The map is on the clock: a playback with a map, a start that waits or plays (not a freeze), the state aktiv. Like the core a ramp of another source is refused then (6 tempo_karte),
+// The map is on the clock: a playback with a map, a start, freeze or tap that waits or plays,
+// the state aktiv. Like the core a ramp of another source is refused then (6 tempo_karte),
 // a ramp of andreas sets the state 2. Returns true when the ramp is refused (core.mjs /k/tempo/rampe calls it for every ramp in range).
 function tempoKarteRampe(K, a, b) {
   const t = K.arr.tempoKarte;
-  if (!t.da || t.zustand !== 1 || !(K.arr.status === 1 || K.arr.status === 2) || K.arr.freeze) return false;
+  if (!t.da || t.zustand !== 1 || !(K.arr.status === 1 || K.arr.status === 2)) return false;
   if (a.quelle !== 'andreas') {
     K.q(b, 6, 'tempo_karte');
     return true;
@@ -227,7 +239,10 @@ function ladenTausch(K, s, nr, b) {
   const maschinen = maschinenAusDatei(K, nr);
   if (maschinen) K.arr.maschinen = maschinen;
   const karte = tempoKarteAusDatei(K, nr);
-  if (karte !== null) K.arr.tempoKarte.da = karte;
+  if (karte !== null) {
+    K.arr.tempoKarte.da = karte !== false;
+    K.arr.tempoKarte.karte = karte || null;
+  }
   tempoKarteZustand(K);
 }
 // Studio jam (/k/arr/laden_ab): the pending load waits for its master beat on the mock clock. A newer one replaces it, /k/arr/stopp and /k/set/neu drop it (7 abbruch).
@@ -515,7 +530,8 @@ const modul = {
       K.q(b, 1);
       const kb = K.uhr.beat(K.jetzt + VORHALT + N);   // Quant 0: die Attrappe kennt keinen laufenden DJ-Teil
       const start_s = llround(K.uhr.sample(kb));
-      const ende = llround(K.uhr.sample(kb + (a.bis_beat - a.von_beat) + 2));
+      const karteFrames = tempoKarteFrames(K, a.von_beat, a.bis_beat, 2);   // E1: over the map, not over the base tempo
+      const ende = karteFrames === null ? llround(K.uhr.sample(kb + (a.bis_beat - a.von_beat) + 2)) : start_s + karteFrames;
       Object.assign(A, { status: 1, start_beat: a.von_beat, ursprung: kb, start_s, b_start: null, cypher: a.quelle === 'cypher',
         freeze: { b, spur: a.spur, kennung: a.kennung, ende, frames: ende - start_s } });
       melde(K, K.jetzt);

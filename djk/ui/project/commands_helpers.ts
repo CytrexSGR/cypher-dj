@@ -22,6 +22,7 @@ import { type Patch } from './patch.ts';
 import { klingtGleich, TAKE_KOPIE_EPS } from './takes.ts';
 import { WarpFehler } from './warp.ts';
 import type { TempoHinweis } from './tempo_check.ts';
+import type { MitTempo } from './tempo_rechnung.ts';
 
 export class BefehlFehler extends Error {
   readonly grund: string;
@@ -771,6 +772,10 @@ export interface Kontext {
   clipMeldung?: (m: ClipMeldung) => void;   // a command that creates a clip whose id the caller cannot know (noten_auslagern) reports it here
   // absolute project folder of the open project (absent in pure tests): commands that turn an absolute file path into a project-relative one
   ordner?: string;
+  /** E4: the project whose tempo map stamps the audio clips `clip_neu` creates (a render, a bounce or a recording); internal, never an argument of a command */
+  karteStempeln?: MitTempo;
+  /** E4: with `karteStempeln`, the beat range the stamp is cut from when it is not the clip's own range (a pasted bounce); internal */
+  stempelVon?: [number, number];
   /** groove machines: the rows (machine group id + slot) whose cells a command of the running list wrote, with the index of the last such command; the list
    *  runner checks them ONCE against the final draft (so the order of the commands does not decide acceptance). Absent = check at once. */
   maschinenZeilen?: Map<string, { gruppe: string; slot: number; index: number }>;

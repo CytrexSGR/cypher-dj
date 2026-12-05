@@ -152,7 +152,7 @@ export async function aufbau(t, { tempo = 120, kern = { art: 'ok' }, abgriff = {
     ...echt,
     offen: () => (zustand.zu ? null : echt.offen()),
     sperreLaden: () => { protokoll.reihenfolge.push('sperre'); const frei = echt.sperreLaden(); return () => { protokoll.reihenfolge.push('frei'); frei(); }; },
-    tempoAnMaster: async () => { protokoll.reihenfolge.push('tempo'); return echt.tempoAnMaster(); },
+    tempoAnMaster: async (beat) => { protokoll.reihenfolge.push('tempo'); (protokoll.tempoBeats ??= []).push(beat); return echt.tempoAnMaster(beat); },
     uebernimm: (w, meta) => {
       protokoll.reihenfolge.push('uebernimm');
       protokoll.uebernommen.push({ rev: w.projekt.rev, label: meta.label, quelle: meta.quelle, wiedergabe: w.betrifft_wiedergabe });

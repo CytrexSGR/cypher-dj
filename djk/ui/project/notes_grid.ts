@@ -3,6 +3,7 @@
 import { beatBeiQuelle, quellSekunde, type Marker } from './warp.ts';
 import { klassen, tonartOk } from '../public/harmonie.js';
 import type { AudioClip } from './model.ts';
+import { stempelBeat, stempelSek } from '../public/production/tempo_map.js';
 
 export type ClipRaster = { hoerbarS: [number, number]; beatBeiS: (s: number) => number; sBeiBeat: (b: number) => number };
 
@@ -19,6 +20,14 @@ export function clipRaster(clip: AudioClip, bpm: number): ClipRaster {
     };
   }
   const o = clip.offset_s ?? 0;
+  const st = clip.karten_stempel;
+  if (st) {
+    return {
+      hoerbarS: [o, o + stempelSek(st, clip.laenge_beats)],
+      beatBeiS: (s) => clip.start_beat + stempelBeat(st, s - o),
+      sBeiBeat: (b) => o + stempelSek(st, b - clip.start_beat),
+    };
+  }
   return {
     hoerbarS: [o, o + (clip.laenge_beats * 60) / bpm],
     beatBeiS: (s) => clip.start_beat + ((s - o) * bpm) / 60,

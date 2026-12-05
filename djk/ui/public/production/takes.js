@@ -2,7 +2,7 @@
 // derived highlight (spec R6) and the body of the audition request (R8). The row geometry is layout.js (zeilenTabelle), the heads takes_operation.js.
 // Page words: "take lane" for the user, `take` in the code, never `lane` (that word means automation on this page).
 import { warpAn } from './warp.js';
-import { bpmBei, dauerSek } from './tempo_map.js';
+import { bpmBei, dauerSek, stempelBeat } from './tempo_map.js';
 
 export const TAKE_TEXT = {
   knopf_titel: 'Show the take lanes of this track',
@@ -58,7 +58,8 @@ function istMidiTakeKopie(haupt, take) {
 const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // Is the main clip a copy of (a part of) the take clip, same material at the same place on the take's own timeline? R6, mirrors project/takes.ts istTakeKopie:
-// same sha; main.start_beat - take.start_beat == (main.offset_s - take.offset_s) * bpm / 60 within 1e-6 beats. Warp clips (both warped, equal markers)
+// same sha; main.start_beat - take.start_beat == (main.offset_s - take.offset_s) * bpm / 60 within 1e-6 beats (a stamped take: the beats of its stamp
+// at that offset difference, the same expression as the server). Warp clips (both warped, equal markers)
 // compare versatz_beats instead of offset_s; a warp on one side only is no copy; loop clips never count. Ranges are not looked at here (genutzteBereiche).
 // `tempo`: one bpm, or the project ({ tempo_bpm, tempo_karte }): under a map the offset difference is compared as seconds between the two start beats.
 export function istTakeKopie(haupt, take, tempo) {
@@ -69,6 +70,9 @@ export function istTakeKopie(haupt, take, tempo) {
   const abstand = haupt.start_beat - take.start_beat;
   if (warpAn(haupt) !== warpAn(take)) return false;
   if (warpAn(haupt)) return gleich(haupt.warp.marker, take.warp.marker) && Math.abs(abstand - (haupt.warp.versatz_beats - take.warp.versatz_beats)) <= EPS;
+  if (take.karten_stempel) {   // tempo map 2 task 17: a stamped take is read by its own stamp, in beats, exactly as project/takes.ts does
+    return Math.abs(abstand - stempelBeat(take.karten_stempel, haupt.offset_s - take.offset_s)) <= EPS;
+  }
   if (tempo !== null && typeof tempo === 'object') {
     const { tempo_karte: karte, tempo_bpm: basis } = tempo;
     if (Array.isArray(karte) && karte.length) {

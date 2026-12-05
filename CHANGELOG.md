@@ -3,6 +3,31 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-05, forty-sixth update (source only, no new package)
+
+The tempo map of a production project, second part: what refused under a map now works.
+
+- **Freeze, resample, bounce, merge and the offline export run under a tempo map.** The core plays the map
+  during a freeze and a tap, and every length of audio in seconds is converted by the map from the clip's start
+  beat. In the core, frozen and tapped audio under a map equals the live playback (difference below 1e-8).
+- **Recording across a tempo change.** A MIDI take and an audio take lie on the beats the map gives. Loop
+  recording needs the same tempo at both loop ends and says so otherwise.
+- **Audio made under the map remembers it.** A clip that was rendered or recorded across a tempo change carries
+  a stamp of the map over its range (`karten_stempel`). It stays where it is while the map under it stays; an
+  edit of the map inside it, or a move to a stretch with another map, is refused with a text that says what to
+  do (warp it, or render it again). A project without a map and without such clips loads, plays and saves
+  byte for byte as before.
+- **A transport start inside unwarped audio** finds its place by the map, not by the tempo at the start.
+- **The map must be playing.** While the hand has overridden the map or it is switched off, freeze, resample
+  and recording refuse (`tempo_karte_nicht_aktiv`) instead of making audio that does not fit the map.
+- The loop seam hint names the unwarped clips that sound during the seam beat and by how many milliseconds
+  they run off the grid.
+
+Measured on a test instance with a map of 120 BPM, a step to 140 and a ramp to 100: clicks of frozen,
+resampled, bounced and merged audio within 34 samples of the grid from three start places, a MIDI take within
+50 samples, the length of an audio take exact to the sample. Not yet judged by a listener; the click inside a
+recorded audio take was not measured on the instance.
+
 ## 2026-12-05, forty-fifth update (source only, no new package)
 
 What an agent learned in a live session of one hour (liquid drum and bass, 174 BPM), now said by the tools

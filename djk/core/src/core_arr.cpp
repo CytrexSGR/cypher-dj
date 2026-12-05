@@ -338,8 +338,9 @@ void Kern::einsortieren_freeze(const Befehl& c, double beat0) {
   if (ist_cypher(c.quelle) && sw_->ki_gestoppt()) return ab("ki_gestoppt");   // Spec 2.12
 #ifndef CYPHERDJ_MUTATION_ARR_FREEZE_OHNE_RAMPENPRUEFUNG
   // Spec 6.33: eine offene Tempo-Rampe (angenommen, Einsatz an der nächsten Takt-Eins noch aus, oder laufend) veränderte
-  // die Datei. Der Tempo-Plan hält jeden Eintrag bis zu seinem Ende; nur der Kern weiß das verlässlich.
-  if (plan_.eintraege() > 0) return ab("tempo_rampe");
+  // die Datei. Der Tempo-Plan hält jeden Eintrag bis zu seinem Ende; nur der Kern weiß das verlässlich. Tempo map 2 task 1: the map's own ramps
+  // ("projekt") do not count, the run arms them itself; one that still runs on the clock after a stop does.
+  if (plan_.eintraege_ausser("projekt") > 0 || plan_.karte().k_at(static_cast<double>(sample_)) != 0.0) return ab("tempo_rampe");
 #endif
   const int64_t vorhalt = erz_midi_vorhalt(zyklus_n_);
   const char* grund = "";
@@ -434,7 +435,8 @@ void Kern::einsortieren_abgriff(const Befehl& c, double beat0) {
     abgriff_melden(f, ARR_ABGRIFF_ABGELEHNT);
   };
   if (ist_cypher(c.quelle) && sw_->ki_gestoppt()) return ab("ki_gestoppt");
-  if (plan_.eintraege() > 0) return ab("tempo_rampe");   // an open tempo ramp moves the grid under the run (spec 6.33)
+  // an open tempo ramp moves the grid under the run (spec 6.33); not the map's own ("projekt"), unless it still runs on the clock after a stop
+  if (plan_.eintraege_ausser("projekt") > 0 || plan_.karte().k_at(static_cast<double>(sample_)) != 0.0) return ab("tempo_rampe");
   const int64_t vorhalt = erz_midi_vorhalt(zyklus_n_);
   const char* grund = "";
   if (!arr_->abgriff(f, dj_laeuft() ? 2 : 0, ist_cypher(c.quelle), sample_, vorhalt, zyklus_n_, plan_.karte(), grund)) return ab(grund);

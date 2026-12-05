@@ -22,6 +22,7 @@ import { LOOP_MAX_FRAMES, MAX_RETURNS, MASCHINEN_ZELLEN, MZ_WIEDERGABE_MAX, zell
   MOD_ANGRIFF_VORGABE, MOD_ABFALL_VORGABE, MOD_EMPFINDLICH_VORGABE } from './model.ts';
 import { skalaMaske } from '../public/harmonie.js';
 import { tempoKopf, type WTempoKarte } from './tempo_playback.ts';
+import { beatsAusSek } from './tempo_rechnung.ts';
 import { rolleZeileAus, MaschinenFehler, type Strom } from './machine_ausrollen.ts';
 import { artenVon } from './machine_kind.ts';
 import { startKette, type StartLauf } from './machine_render.ts';
@@ -657,7 +658,7 @@ function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
       const datei = path.join(o.arbeitsordner, s.freeze.datei);
       if (!(o.existiert ?? fs.existsSync)(datei)) throw new WiedergabeFehler('datei_fehlt', datei);
       clips += 1;                                            // die sha256 steht im Projekt (beim Einfrieren berechnet, Spec 6.2): die Datei wird nicht gelesen
-      const laenge = s.freeze.frames / SAMPLERATE * p.tempo_bpm / 60;   // under a map no freeze exists (dropped on a map change, refused to make)
+      const laenge = beatsAusSek(p, s.freeze.von_beat ?? 0, s.freeze.frames / SAMPLERATE);   // E2: under a map the beats the seconds cover from the start beat
       return { nr: s.nr, art: 'audio', clips: [{ id: `${s.id}/freeze`, start_beat: s.freeze.von_beat ?? 0, laenge_beats: laenge,
         sha256: s.freeze.sha256, datei, frames: s.freeze.frames, offset_frames: 0, gain_db: 0, ein_beats: 0, aus_beats: 0 }] };
     }

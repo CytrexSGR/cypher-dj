@@ -260,24 +260,33 @@ test('page wiring: the lane is in the skeleton above the marker strip, its binde
   assert.match(css, /\.p-arr \{[^}]*grid-template-rows: 16px 16px auto 28px minmax\(0, 1fr\) 14px/);
 });
 
-// Wave 29 T5: a recording refused across a tempo change answers 409 tempo_karte with its own text; the page must show that text, not the ramp sentence.
-test('a refused recording shows the server text of tempo_karte; a refusal without text keeps the ramp sentence', async () => {
+// Tempo map 2: a loop recording refused across unequal loop ends answers 409 tempo_karte with its own text; the page must show that text, not the ramp sentence.
+test('a refused loop recording shows the server text of tempo_karte; a refusal without text keeps the ramp sentence', async () => {
   const { fehlerText } = await import('../public/production/production.js');
-  const text = 'Recording does not follow a tempo map yet; remove the map to record, or record in a project without one.';
+  const text = KARTEN_TEXT.aufnahme_loop(120, 100);
   assert.equal(fehlerText({ status: 409, j: { fehler: 'tempo_karte', text } }), text);
   assert.match(fehlerText({ status: 409, j: { fehler: 'tempo_karte' } }), /A tempo ramp is not sent while the project has a tempo map/);
 });
 
-// Wave 30 M3: many places answer 409 tempo_karte (freeze, bounce, merge, resample, recording, a ramp, the live loop). The page shows the text of the server for each
-// of the four time operations, word for word, on the plain path and on the path of the freeze and export buttons.
-test('a freeze, bounce, merge or resample refused under a tempo map shows its own server text, not the ramp sentence', async () => {
+// Tempo map 2: freeze, bounce, merge and resample no longer refuse under a map. What is left: the loop recording text, the live ramp texts of freeze and
+// resample, and the map edit text of a stamped clip (tempo_im_clip, shown from its detail). The page shows each word for word, not the ramp sentence.
+test('the refusals that are left under a tempo map show their own server text, not the ramp sentence', async () => {
   const { fehlerText } = await import('../public/production/production.js');
   const { ausgabeFehler } = await import('../public/production/output.js');
-  for (const art of ['freeze', 'bounce', 'merge', 'resample']) {
-    const r = { status: 409, j: { fehler: 'tempo_karte', text: KARTEN_TEXT[art] } };
-    assert.equal(fehlerText(r), KARTEN_TEXT[art], art);
-    assert.equal(ausgabeFehler(r, fehlerText), KARTEN_TEXT[art], `${art} on the freeze and export path`);
-    assert.doesNotMatch(fehlerText(r), /tempo ramp is not sent/, art);
+  const faelle = [
+    ['tempo_karte', KARTEN_TEXT.aufnahme_loop(120, 100), 'text'],
+    ['beschaeftigt', KARTEN_TEXT.live_rampe_freeze, 'text'],
+    ['beschaeftigt', KARTEN_TEXT.live_rampe_resample, 'text'],
+    ['tempo_im_clip', KARTEN_TEXT.im_clip_karten_edit, 'detail'],
+  ];
+  for (const [code, text, feld] of faelle) {
+    const r = { status: 409, j: { fehler: code, [feld]: text } };
+    const t = fehlerText(r);
+    assert.doesNotMatch(t, /tempo ramp is not sent/, text);
+    if (code === 'tempo_karte' || code === 'tempo_im_clip') {
+      assert.equal(t, text);
+      assert.equal(ausgabeFehler(r, fehlerText), text, `${code} on the freeze and export path`);
+    }
   }
-  assert.match(KARTEN_TEXT.merge, /^Merging does not work under a tempo map/);   // the page text of merge says "Merging", the others say the operation
+  for (const art of ['freeze', 'bounce', 'resample', 'merge']) assert.equal(KARTEN_TEXT[art], undefined, `${art} no longer refuses under a map`);
 });

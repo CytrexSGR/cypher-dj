@@ -8,6 +8,7 @@ import { findeClip } from './draft.js';
 import { beatBeiQuelle, quellSekunde, warpAn } from './warp.js';
 import { beatsProTakt } from './timeline.js';
 import { lokalBpm } from './layout.js';
+import { stempelBeat, stempelSek } from './tempo_map.js';
 import { rasteEin, tonartOk } from '../harmonie.js';
 import { spalten, SR } from '../wave.js';
 
@@ -77,7 +78,11 @@ export function neuerNotenAdapter(ctx, clipId, { wellen, kurven = new Map(), lag
       raster = { beatBeiS: (s) => clip.start_beat + beatBeiQuelle(marker, s) - versatz, sBeiBeat: (b) => quellSekunde(marker, b - clip.start_beat + versatz) };
     } else if (clip) {
       const o = clip.offset_s ?? 0;
-      if (tempoOk) {
+      if (clip.karten_stempel) {   // tempo map 2 task 17: a stamped clip is read by its stamp (a map relative to the clip start)
+        const st = clip.karten_stempel;
+        hoerbarS = [o, o + stempelSek(st, clip.laenge_beats)];
+        raster = { beatBeiS: (s) => clip.start_beat + stempelBeat(st, s - o), sBeiBeat: (b) => o + stempelSek(st, b - clip.start_beat) };
+      } else if (tempoOk) {
         hoerbarS = [o, o + (clip.laenge_beats * 60) / bpm];
         raster = { beatBeiS: (s) => clip.start_beat + ((s - o) * bpm) / 60, sBeiBeat: (b) => o + ((b - clip.start_beat) * 60) / bpm };
       } else hoerbarS = [o, o];

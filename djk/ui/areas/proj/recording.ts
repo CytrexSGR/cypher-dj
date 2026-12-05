@@ -26,7 +26,9 @@ import {
 } from '../../project/recording.ts';
 import { aufnahmeVon, MAX_BEAT, MAX_SPUREN, type EingangExtern, type EingangIntern, type Projekt, type SpurAufnahme } from '../../project/model.ts';
 import { quittungsFristMs } from './recording_deadline.ts';
-import { clipBpm, langsamsteBpm, tempoWechselAb, tempoWechselZwischen } from '../../project/tempo_rechnung.ts';
+import { beatsAusSek, clipBpm, hatKarte, langsamsteBpm, type MitTempo } from '../../project/tempo_rechnung.ts';
+import { takeBeat } from '../../project/tempo_take.ts';
+import { loopTempoGleich } from '../../project/tempo_check.ts';
 import { takteProLive } from '../../project/taktart_live.ts';
 import { tastenSenke, type TastenArm } from '../controller/tasten.ts';
 import { geraeteDatei } from '../../paths.ts';
@@ -47,6 +49,7 @@ interface Lauf {
   laufend: boolean;                         // 1.8 S4b (D8): began inside a running transport; stopping ends the recording only
   punch: { ein: boolean; aus: boolean; von_beat: number; bis_beat: number } | null;   // 1.8 S4b (D6): punch range at the start; null = whole pass
   loop: { von_beat: number; bis_beat: number } | null;   // 4.2: the loop at the start (null = off); in replace mode every pass of the run is a MIDI take
+  karte: MitTempo | null;                   // tempo map 2 (E6): a copy of the project's map at the start; null without a map
   overdub: boolean;                         // 1.8 T8 (R7): the overdub switch at the start; it decides how the MIDI take meets the clips of the range
   verworfen: string | null;                 // Grund der Quittung 7 (Kern verwirft), solange der Lauf schon als laufend galt
   abschluss: Promise<Antwort> | null;       // gesetzt, sobald der Lauf endet (eine Instanz für alle drei Wege)
@@ -102,6 +105,7 @@ export class Aufnahme {
   private readonly schreibeLauf: (ordner: string, d: LaufDatei) => boolean;     // B11: replaceable for tests
   private readonly entferneLauf: (ordner: string, kennung: number) => void;
   private readonly tasten: TastenArm | null;      // N1: the focus arm of the keys (null: the page server has none)
+  private readonly kartenZustand: () => number | undefined;   // the core's map state as the output area mirrors it (0 none, 1 aktiv, 2 uebersteuert, 3 aus)
   private readonly minFreiBytes: number;           // 1.8 T9 (D19, AK28): less free space than this on a folder refuses the start (kein_platz)
   private readonly statfs: (ordner: string) => { bavail: number; bsize: number };
   // 1.8 S2b (D9): ausgang_vorhalt of the last /zustand/rec. 1.8 T2: it contains the delay compensation (pdc_latenz) of the playback loaded in the
@@ -113,8 +117,9 @@ export class Aufnahme {
   private zustandWartend: (() => void)[] = [];
   constructor(
     ctx: BereichKontext, zugang: ProjZugang, fristMs = 30000, geraeteKonfig?: string, zustandMs = 1500, ladeMs = 5000, platz: Platz = {},
-    tasten: TastenArm | null = null, laufDatei: LaufDateiOpt = {},
+    tasten: TastenArm | null = null, laufDatei: LaufDateiOpt = {}, kartenZustand: () => number | undefined = () => undefined,
   ) {
+    this.kartenZustand = kartenZustand;
     this.schreibeLauf = laufDatei.schreibe ?? schreibeLaufDatei;
     this.entferneLauf = laufDatei.entferne ?? entferneLaufDatei;
     this.tasten = tasten;
@@ -332,13 +337,21 @@ export class Aufnahme {
     if (scharf.some((s) => (s.art === 'audio' ? eingangVon(s).art !== 'intern' && eingangVon(s).art !== 'extern' : eingangVon(s).art !== 'midi'))) {
       throw new ProjFehler(409, 'eingang_fehlt');
     }
-    // tempo map: a take across a tempo change comes later. A start inside a running transport has no known start beat yet: every change may lie ahead
-    // With the loop on, every pass wraps back to loop.von_beat and the MIDI passes convert with the one start tempo: no change may lie in the looped stretch.
-    const lp = o.projekt.loop;
-    const ab = laufend ? 0 : lp.an ? Math.min(beat, lp.von_beat) : beat;
-    const wechselt = lp.an ? tempoWechselZwischen(o.projekt, ab, lp.bis_beat) : tempoWechselAb(o.projekt, ab);
-    if (wechselt) throw new ProjFehler(409, 'tempo_karte', {
-      text: 'Recording does not follow a tempo map yet; remove the map to record, or record in a project without one.' });
+    // tempo map 2 (E6): a take may cross a tempo change; with the loop on every pass wraps back to the loop start, so both loop ends need the same tempo
+    if (!loopTempoGleich(o.projekt)) {
+      const r2 = (x: number) => Math.round(x * 100) / 100, lp = o.projekt.loop;
+      const [va, vb] = [r2(clipBpm(o.projekt, lp.von_beat)), r2(clipBpm(o.projekt, lp.bis_beat))];
+      throw new ProjFehler(409, 'tempo_karte', {
+        text: `Loop recording needs the same tempo at both loop ends; the tempo map plays ${va} BPM at the loop start and `
+        + `${vb} BPM at its end: make them equal, or switch the loop off to record across the change.` });
+    }
+    // The core plays the map only in its state aktiv; under uebersteuert (2) and aus (3) a take would get beats and a stamp of a map not played.
+    const kz = this.kartenZustand();
+    if ((kz === 2 || kz === 3) && hatKarte(o.projekt)) {
+      throw new ProjFehler(409, 'tempo_karte_nicht_aktiv', {
+        text: `the core does not play the tempo map (${kz === 2 ? 'overridden by a hand ramp' : 'switched off'}), `
+        + 'so a take would get beats and a stamp of a map that was not played; switch the map on (tempo_karte_an) first, then record again' });
+    }
     this.pruefePlatz(o.ordner);                                                    // 409 kein_platz, before anything goes to the core
     // before the lock and before anything goes to the core: a refusal leaves no trace
     const { versatz, kompensiert, hinweise } = await this.plane(scharf, quelle);
@@ -421,6 +434,7 @@ export class Aufnahme {
       const startBeat = laufend ? (this.einsatzBeat ?? beat) : beat;
       this.lauf = { ordner: o.ordner, kennung, recId, startBeat, bpm: clipBpm(o.projekt, startBeat), quelle, seit: Date.now(), verworfen: null, abschluss: null,
         nachlauf, laufend, punch,
+        karte: hatKarte(o.projekt) ? { tempo_bpm: o.projekt.tempo_bpm, tempo_karte: structuredClone(o.projekt.tempo_karte) } : null,
         overdub: au.overdub, loop: o.projekt.loop.an ? { von_beat: o.projekt.loop.von_beat, bis_beat: o.projekt.loop.bis_beat } : null,
         spuren: scharf.map((s) => ({ id: s.id, nr: s.nr, name: s.name, versatz_samples: versatz.get(s.nr) ?? 0,
           ...(s.art === 'instrument' ? { art: 'instrument' as const } : {}) })) };
@@ -540,14 +554,15 @@ export class Aufnahme {
           return;
         }
         const zusatz = m.status === 1 ? ' (gaps)' : m.status === 2 ? ' (aborted)' : m.status === 3 ? ' (disk full)' : '';
-        const laengeBeats = (w.frames / 48000) * (l.bpm / 60);
+        const laengeBeats = l.karte ? beatsAusSek(l.karte, l.startBeat, w.frames / 48000) : (w.frames / 48000) * (l.bpm / 60);
         // D6: the punch range of the project at the start, resolved against the take: both edges = the range; only ein = from its start to the end of the take
         // (the raw end, tail included: no cut there); only aus = from the start of the take to its end
         const punch = l.punch === null ? undefined
           : { von_beat: l.punch.ein ? l.punch.von_beat : l.startBeat, bis_beat: l.punch.aus ? l.punch.bis_beat : l.startBeat + laengeBeats };
         neu = nehmeTakeAuf(neu, { spurId: s.id, startBeat: l.startBeat, laengeBeats, sha256: w.sha256, pfadHinweis: wav,
           name: `Take ${l.kennung}${zusatz}`, versatzSamples: s.versatz_samples, nachlaufSamples: l.nachlauf,
-          abgebrochen: m.status === 2 || m.status === 3, ...(punch ? { punch } : {}) });   // D9, D6
+          abgebrochen: m.status === 2 || m.status === 3, ...(punch ? { punch } : {}),
+          ...(l.karte ? { karte: l.karte, sekunden: w.frames / 48000 } : {}) });   // D9, D6, tempo map 2 (E6)
         ergebnis.push({ spur_id: s.id, frames: w.frames, luecken: m.luecken, status: m.status, datei: wav,
           versatz_samples: s.versatz_samples, nachlauf_samples: l.nachlauf, ...(punch ? { punch } : {}) });
       } catch (e) {
@@ -597,14 +612,14 @@ export class Aufnahme {
       const b = JSON.parse(fs.readFileSync(datei.replace(/\.bin$/, '.json'), 'utf8')) as { ende_sample?: unknown };
       if (typeof b.ende_sample === 'number' && b.ende_sample >= m.start_sample) ende = b.ende_sample - (abgebrochen ? versatz : l.nachlauf);
     } catch { /* no sidecar */ }
-    const endeBeat = l.startBeat + (ende - m.start_sample) * proSample;
+    const endeBeat = l.karte ? takeBeat(l.karte, l.startBeat, l.loop, (ende - m.start_sample) / 48000) : l.startBeat + (ende - m.start_sample) * proSample;
     const punch = l.punch === null ? undefined
       : { von_beat: l.punch.ein ? l.punch.von_beat : l.startBeat, bis_beat: l.punch.aus ? l.punch.bis_beat : endeBeat };
     const zusatz = m.status === 1 ? ' (gaps)' : m.status === 3 ? ' (disk full)' : '';
     for (const s of spuren) {
       const a: MidiTakeAngabe = { spurIds: [s.id], startBeat: l.startBeat, bpm: l.bpm, startSample: m.start_sample, ereignisse,
         versatzSamples: s.versatz_samples, overdub: l.overdub, endeBeat, name: `Take ${l.kennung}${zusatz}`,
-          ...(punch ? { punch } : {}), ...(l.loop ? { loop: l.loop } : {}) };
+          ...(punch ? { punch } : {}), ...(l.loop ? { loop: l.loop } : {}), ...(l.karte ? { karte: l.karte } : {}) };
       try {
         const zahlen = midiDurchlaufZahlen(neu, a, s.id);   // before the placing: it reads the lanes the track had
         neu = nehmeMidiAuf(neu, a);
@@ -683,9 +698,9 @@ const eingangCode = (e: EingangIntern | EingangExtern): number => (e.art === 'ex
 
 export function aufnahmeBereich(ctx: BereichKontext, zugang: ProjZugang,
   opt: { fristMs?: number; geraeteKonfig?: string; zustandMs?: number;
-    ladeMs?: number; tasten?: TastenArm; laufDatei?: LaufDateiOpt } & Platz = {}): Bereich & { aufnahme: Aufnahme } {
+    ladeMs?: number; tasten?: TastenArm; laufDatei?: LaufDateiOpt; kartenZustand?: () => number | undefined } & Platz = {}): Bereich & { aufnahme: Aufnahme } {
   const a = new Aufnahme(ctx, zugang, opt.fristMs, opt.geraeteKonfig, opt.zustandMs, opt.ladeMs,
-    { minFreiBytes: opt.minFreiBytes, statfs: opt.statfs }, opt.tasten ?? null, opt.laufDatei ?? {});
+    { minFreiBytes: opt.minFreiBytes, statfs: opt.statfs }, opt.tasten ?? null, opt.laufDatei ?? {}, opt.kartenZustand);
   const antworte = async (r: http.ServerResponse, f: () => Antwort | Promise<Antwort>): Promise<void> => {
     let x: Antwort;
     try { x = await f(); } catch (e) { x = alsAntwort(e, ctx); }

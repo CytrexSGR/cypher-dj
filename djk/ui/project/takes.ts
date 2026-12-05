@@ -2,6 +2,7 @@
 // Page mirror in public/production/takes.js (branch comping-seite); tests/project_comping_takes.test.mjs runs this side on the shared fixtures.
 import { isDeepStrictEqual } from 'node:util';
 import type { AudioClip, MidiClip } from './model.ts';
+import { stempelBeat } from '../public/production/tempo_map.js';
 
 export const TAKE_KOPIE_EPS = 1e-6;   // beats, spec R6 (splits round to 1e-9 per step)
 
@@ -21,7 +22,8 @@ export function istTakeKopie(main: AudioClip, take: AudioClip, bpm: number): boo
   if (wm && wt) {
     return JSON.stringify(wm.marker) === JSON.stringify(wt.marker) && Math.abs(abstand - (wm.versatz_beats - wt.versatz_beats)) <= TAKE_KOPIE_EPS;
   }
-  return Math.abs(abstand - ((main.offset_s - take.offset_s) * bpm) / 60) <= TAKE_KOPIE_EPS;
+  const beats = take.karten_stempel ? stempelBeat(take.karten_stempel, main.offset_s - take.offset_s) : ((main.offset_s - take.offset_s) * bpm) / 60;
+  return Math.abs(abstand - beats) <= TAKE_KOPIE_EPS;
 }
 
 // Fields the no-op rule of comp_waehlen does not compare: the identity, the timeline (checked by istTakeKopie through the R6 relation), the fades
@@ -29,7 +31,7 @@ export function istTakeKopie(main: AudioClip, take: AudioClip, bpm: number): boo
 // and the derived decode state.
 const ZEIT_FELDER: ReadonlySet<string> = new Set(
   ['id', 'name', 'entstehung', 'start_beat', 'laenge_beats', 'offset_s', 'fade_ein_beats', 'fade_aus_beats',
-    'quelle', 'dekodiert', 'warp']);
+    'quelle', 'dekodiert', 'warp', 'karten_stempel']);
 
 // A copy that also sounds the same: istTakeKopie plus every other field of the clip (stumm, gain_db, and whatever AudioClip
 // gets later) equal, and for warped clips every warp field except versatz_beats (istTakeKopie decides that one).

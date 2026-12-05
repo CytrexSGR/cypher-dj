@@ -74,7 +74,7 @@ export function pruefeResampleNochGleich(p: Projekt, z: ResamplePlan): 'veraltet
 // D8: a copy, each command one by one through fuehreListeAus (pattern baueMergeProjekt); the source stays untouched
 export function baueResampleProjekt(p0: Projekt, z: ResamplePlan, datei: { sha256: string; pfad: string }, quelle: Herkunft):
   { projekt: Projekt; spurId: string } {
-  const lauf = (p: Projekt, b: unknown): Projekt => fuehreListeAus(p, [b], { quelle }).projekt;
+  const lauf = (p: Projekt, b: unknown): Projekt => fuehreListeAus(p, [b], { quelle, karteStempeln: p0 }).projekt;
   const name = `${z.name} (resampled)`.slice(0, 80);
   let p = lauf(p0, { befehl: 'spur_neu', art: 'audio', name });
   const id = p.spuren[p.spuren.length - 1].id;                                   // spur_neu appends at the end

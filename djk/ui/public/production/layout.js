@@ -3,7 +3,7 @@
 // Loop-Zone (Klammer ziehen) und unten die Positions-Zone (Startposition setzen).
 import { beatZuX, rasten } from './timeline.js';
 import { quellSekunde, warpAn } from './warp.js';
-import { bpmBei } from './tempo_map.js';
+import { bpmBei, stempelSek } from './tempo_map.js';
 import { gruppenEltern, gruppenSchluessel, spurGruppe } from './routing.js';
 
 export const SPUR_HOEHE = 64;
@@ -137,7 +137,7 @@ export function quellSpalten(clip, tempo, hop, pxProBeat, rx, sr = 48000) {
     const lb = clip.loop_beats ?? null, b0 = clip.warp.versatz_beats + (lb ? (rx / pxProBeat) % lb : rx / pxProBeat);
     return [(quellSekunde(clip.warp.marker, b0) * sr) / hop, (quellSekunde(clip.warp.marker, b0 + 1 / pxProBeat) * sr) / hop];
   }
-  const bpm = lokalBpm(tempo, clip.start_beat), sek = (px) => (clip.offset_s ?? 0) + (px / pxProBeat) * 60 / bpm;
+  const bpm = lokalBpm(tempo, clip.start_beat), sek = (px) => (clip.offset_s ?? 0) + (clip.karten_stempel ? stempelSek(clip.karten_stempel, px / pxProBeat) : (px / pxProBeat) * 60 / bpm);
   return [(sek(rx) * sr) / hop, (sek(rx + 1) * sr) / hop];
 }
 

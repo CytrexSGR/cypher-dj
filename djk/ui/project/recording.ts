@@ -1,6 +1,8 @@
 // 1.8 Slice 1: reine Teile der Take-Übernahme. Rohdatei (f32 verschränkt, 48 kHz, Stereo) -> WAV (IEEE float, Kopf 58 Byte wie core/include/cypherdj/wav.h),
 // und der Clip auf der Spur nach der Ersetzen-Regel (Spec 1.8 R7) mit den vorhandenen Befehlen, damit ein Verlaufseintrag entsteht.
-import { clipBpm } from './tempo_rechnung.ts';
+import { beatsAusSek, clipBpm, type MitTempo } from './tempo_rechnung.ts';
+import { bpmBei, dauerSek } from '../public/production/tempo_map.js';
+import { takeBeat } from './tempo_take.ts';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -104,6 +106,7 @@ export interface TakeAngabe {
   spurId: string; startBeat: number; laengeBeats: number; sha256: string; pfadHinweis: string; name: string;
   versatzSamples?: number; nachlaufSamples?: number; abgebrochen?: boolean;
   punch?: { von_beat: number; bis_beat: number };
+  karte?: MitTempo; sekunden?: number;   // E6: the map the take played under and the seconds of its file; the length, offset and fades follow the map
 }
 export const PUNCH_FADE_SAMPLES = 96;   // AK20: ARR_NAHT of the core (2 ms at 48 kHz)
 const EPS = 1e-9;
@@ -126,7 +129,8 @@ function nehme(projekt: Projekt, a: TakeAngabe): Projekt {
   const bpm = clipBpm(projekt, a.startBeat);                             // the take lies in one constant stretch (a start across a change is refused)
   const proSample = bpm / 60 / RATE;                       // beats per sample
   const abzug = a.abgebrochen ? versatz : nachlauf;                      // D9: a take with a tail loses the tail, an early-ended one its own offset
-  const laenge = abzug === 0 ? a.laengeBeats : Math.max(0, a.laengeBeats - abzug * proSample);
+  const laenge = a.karte && a.sekunden !== undefined ? beatsAusSek(a.karte, a.startBeat, Math.max(0, a.sekunden - abzug / RATE))
+    : abzug === 0 ? a.laengeBeats : Math.max(0, a.laengeBeats - abzug * proSample);
   if (!(laenge > 0)) throw new TakeFehler('leer', 'the take holds no audio after the latency offset');
   const takeVon = a.startBeat, takeBis = a.startBeat + laenge;
   const von = a.punch ? Math.max(takeVon, a.punch.von_beat) : takeVon, bis = a.punch ? Math.min(takeBis, a.punch.bis_beat) : takeBis;
@@ -172,21 +176,21 @@ function nehme(projekt: Projekt, a: TakeAngabe): Projekt {
   if (vorhanden + 2 > MAX_CLIPS) throw new TakeFehler('zu_gross', `${vorhanden + 2} clips (at most ${MAX_CLIPS})`);
   const vorher = new Set(spur.clips.map((c) => c.id));
   // laenge_beats: slice 1: the length as it was, bit for bit
-  p = lauf(p, { befehl: 'clip_neu', spur_id: a.spurId, art: 'audio', start_beat: von, laenge_beats: a.punch ? bis - von : laenge,
-    
-    sha256: a.sha256, pfad_hinweis: a.pfadHinweis, name: a.name });
+  const clipNeu = { befehl: 'clip_neu', spur_id: a.spurId, art: 'audio', start_beat: von, laenge_beats: a.punch ? bis - von : laenge,
+    sha256: a.sha256, pfad_hinweis: a.pfadHinweis, name: a.name };
+  p = a.karte ? fuehreListeAus(p, [clipNeu], { karteStempeln: a.karte }).projekt : lauf(p, clipNeu);
   spur = sucheSpur(p, a.spurId)!;
   const haupt = spur.clips.find((c) => !vorher.has(c.id)) as AudioClip;
   // the sample the player's signal begins at (the latency offset) plus the part of the take in front of the punch-in; the lane copy below carries it
-  const versatzS = versatz / RATE + (von - takeVon) * 60 / bpm;
+  const versatzS = versatz / RATE + (a.karte ? dauerSek(a.karte.tempo_karte, a.karte.tempo_bpm, takeVon, von) : (von - takeVon) * 60 / bpm);
   if (versatzS !== 0) haupt.offset_s = versatzS;
   if (schnittVorn || schnittHinten) {   // seam fades, only where a main-lane clip touches the new clip at a cut edge
-    const fade = (PUNCH_FADE_SAMPLES / RATE) * bpm / 60;
+    const fadeBei = (kante: number): number => (PUNCH_FADE_SAMPLES / RATE) * (a.karte ? bpmBei(a.karte.tempo_karte, a.karte.tempo_bpm, kante) : bpm) / 60;
     const ende = (c: Clip): number => c.start_beat + c.laenge_beats;
     for (const m of spur.clips.filter((c): c is AudioClip => c.art === 'audio' && c !== haupt)) {
-      const ziel = Math.min(fade, Math.min(m.laenge_beats, haupt.laenge_beats) / 2);
-      if (schnittVorn && Math.abs(ende(m) - von) <= EPS) { compFade(m, 'fade_aus_beats', ziel); compFade(haupt, 'fade_ein_beats', ziel); }
-      if (schnittHinten && Math.abs(m.start_beat - bis) <= EPS) { compFade(haupt, 'fade_aus_beats', ziel); compFade(m, 'fade_ein_beats', ziel); }
+      const kurz = Math.min(m.laenge_beats, haupt.laenge_beats) / 2, zielVorn = Math.min(fadeBei(von), kurz), zielHinten = Math.min(fadeBei(bis), kurz);
+      if (schnittVorn && Math.abs(ende(m) - von) <= EPS) { compFade(m, 'fade_aus_beats', zielVorn); compFade(haupt, 'fade_ein_beats', zielVorn); }
+      if (schnittHinten && Math.abs(m.start_beat - bis) <= EPS) { compFade(haupt, 'fade_aus_beats', zielHinten); compFade(m, 'fade_ein_beats', zielHinten); }
     }
   }
   const lane = spur.takes!.filter((t) => t.art === undefined).at(-1)!;
@@ -217,6 +221,7 @@ export interface MidiTakeAngabe {
   name?: string;
   // 4.2: the loop of the run (project.loop at the start, only when on); replace mode keeps every pass as a take
   loop?: { von_beat: number; bis_beat: number };
+  karte?: MitTempo;                                    // tempo map 2 (E6): the map of the run; the beats of the events then follow it, not `bpm`
 }
 interface MidiNote { start: number; ende: number; ton: number; vel: number }
 const runde9 = (x: number): number => Math.round(x * 1e9) / 1e9;
@@ -228,7 +233,8 @@ const runde9 = (x: number): number => Math.round(x * 1e9) / 1e9;
 // every other message is not a note. Notes of no length are dropped.
 function paareNoten(a: MidiTakeAngabe): MidiNote[] {
   const proSample = a.bpm / (60 * RATE), versatz = a.versatzSamples ?? 0;
-  const beat = (sample: number): number => runde9(a.startBeat + (sample - a.startSample - versatz) * proSample);
+  const beat = (sample: number): number => runde9(a.karte ? takeBeat(a.karte, a.startBeat, a.loop ?? null, (sample - a.startSample - versatz) / RATE)
+    : a.startBeat + (sample - a.startSample - versatz) * proSample);
   const offen = new Map<number, { start: number; vel: number }>();   // by pitch
   const fertig: MidiNote[] = [];
   const schliesse = (ton: number, ende: number): void => {

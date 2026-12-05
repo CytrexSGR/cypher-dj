@@ -8,6 +8,7 @@ import { audioNotenPruefung } from './notes_contract.ts';
 import { huellkurvenPruefung, mzBahnenPruefung } from './envelope.ts';
 import { insertSpaeterNamen } from './insert_spaeter.ts';
 import { seqSichtPruefung } from './seq.ts';
+import { kartenStempelFehler } from './karten_stempel.ts';
 import { stiftFehler } from '../steckfeld.ts';
 import { modulationFehler } from '../modulation_slots.ts';
 import { type InsertTraeger, makroVon } from './model_ids.ts';
@@ -483,7 +484,7 @@ export function pruefeClip(c: unknown, wo: string, spurArt: string, warpErlaubt:
   const basis = ['id', 'art', 'name', 'start_beat', 'laenge_beats'];
   if (c.art === 'audio') {
     const o = felder(c, wo, [...basis, 'quelle', 'dekodiert', 'offset_s', 'gain_db', 'fade_ein_beats', 'fade_aus_beats'],
-      ['loop_beats', 'warp', 'stumm', 'entstehung', 'huellkurven', 'audio_noten']);
+      ['loop_beats', 'warp', 'stumm', 'entstehung', 'huellkurven', 'audio_noten', 'karten_stempel']);
     if (typeof o.id !== 'string' || !ID.test(o.id)) werfe(`${wo}.id`, 'ID erwartet');
     text(o.name, `${wo}.name`, 80);
     zahlIn(o.start_beat, `${wo}.start_beat`, 0, MAX_BEAT);
@@ -511,6 +512,11 @@ export function pruefeClip(c: unknown, wo: string, spurArt: string, warpErlaubt:
       if (!warpErlaubt) werfe(`${wo}.audio_noten`, `unbekanntes Feld (audio_noten gibt es erst ab ${FORMAT_ALT2})`);
       const f = audioNotenPruefung(o.audio_noten);
       if (f) werfe(`${wo}.audio_noten`, f.text);
+    }
+    if ('karten_stempel' in o) {                                // tempo map 2: like entstehung, /2 and later only; never null
+      if (!warpErlaubt) werfe(`${wo}.karten_stempel`, `unbekanntes Feld (karten_stempel gibt es erst ab ${FORMAT_ALT2})`);
+      const f = kartenStempelFehler(o.karten_stempel, o.laenge_beats as number);
+      if (f) werfe(`${wo}.karten_stempel`, f);
     }
     pruefeHuellkurven(o, wo, warpErlaubt, spur);
     return o as unknown as Clip;

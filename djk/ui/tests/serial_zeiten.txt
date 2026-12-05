@@ -213,6 +213,10 @@
 6.0 jam_schritte_route.test.mjs
 18.0 jam_befunde_route.test.mjs
 40.0 strudel_group_hints_route.test.mjs
+15.0 proj_tempo_map_freeze.test.mjs
+15.0 proj_tempo_map_resample.test.mjs
+15.0 proj_tempo_map_bounce.test.mjs
+15.0 proj_tempo_map_export_freeze.test.mjs
 60.0 gewissen_ruf_route.test.mjs
 75.0 gewissen_umschreiben_route.test.mjs
 55.0 filter_ritt_route.test.mjs

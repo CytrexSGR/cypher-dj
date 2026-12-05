@@ -318,6 +318,7 @@ export interface AudioClip {
   entstehung?: Entstehung;                                     // S15 (nur /2): where a stream take came from; absent in every older file, never null
   audio_noten?: AudioNotenFeld;                                // note editor (/2 and /3 only): detected notes with pitch targets; absent when none, never null
   huellkurven?: Huellkurve[];                                  // 1.12 slice 5 (/2 only, D7): clip envelopes, absent when none (project/envelope.ts)
+  karten_stempel?: KartenStempel;         // /2 and later: the map over the clip relative to its start; absent when no change, never null (karten_stempel.ts)
 }
 // naechste_noten_id am Clip: nur noch in Dateien des ersten S2int-Baus (Spec 6.28 Nachsatz zu 6.26); pruefeProjekt übernimmt ihn ins Projekt
 export interface MidiClip {
@@ -801,6 +802,7 @@ export const HARMONIE_MAX = 512;
 
 /** A tempo map entry: the tempo starts to move at `beat` and reaches `bpm` at `beat + rampe_beats` (absent = 1, a step); linear in time. */
 export interface TempoPunkt { beat: number; bpm: number; rampe_beats?: number }
+export interface KartenStempel { bpm: number; punkte: TempoPunkt[] }
 /** A named point on the arrangement timeline (project/marker.ts): stored sorted by beat, one per beat, ids m<n>. */
 export interface Marker { id: string; beat: number; name: string; farbe?: number }
 /** A note at a beat of the arrangement (project/kommentar.ts): stored sorted by beat, ids k<n>, text 1..280 characters, zeit ISO (UTC), quelle = who wrote

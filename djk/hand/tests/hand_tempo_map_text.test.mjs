@@ -20,3 +20,16 @@ test('T4: proj_midi_import says the tempo changes of the file become tempo map e
   assert.match(t, /tempo map/);
   assert.match(t, /midi_tempo_rampe/);
 });
+
+// Tempo map 2: freeze, bounce, resample, merge, the export and recording follow the map; the hand says so and names the stamp.
+test('tempo map 2: proj_aendern names karten_stempel and no longer says freeze is refused', async () => {
+  const { WERKZEUGE_PROJ } = await import('../hand_proj.ts');
+  const t = WERKZEUGE_PROJ.find((w) => w.name === 'proj_aendern').description;
+  assert.match(t, /karten_stempel/);
+  assert.match(t, /tempo_im_clip when the map under it changes/);
+  assert.match(t, /loop recording needs the same tempo at both loop ends \(tempo_karte\)/);
+  assert.doesNotMatch(t, /freeze, bounce, resample, merge and a recording across a change are refused/);
+  for (const n of ['proj_freeze', 'proj_bounce', 'proj_resample', 'proj_zusammenfuehren', 'proj_aufnahme']) {
+    assert.match(WERKZEUGE_PROJ.find((w) => w.name === n).description, /tempo map[^.]*karten_stempel/, n);
+  }
+});

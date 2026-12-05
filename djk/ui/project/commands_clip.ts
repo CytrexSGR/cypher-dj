@@ -20,7 +20,9 @@ import {
   ab, erlaube, zahlOk, zahl, flagge, text, idArg, spurVon, laneStart, clipVon, midiVon, runde9, SHA, warpArg, WARP_FELDER, warpClip, mitWarp, gueltig,
   objekte, notenFelder, listeArg, fuegeNotenEin, fuegeNotenEinMitIds, type Args, type Handler,
 } from './commands_helpers.ts';
-import { clipBpm } from './tempo_rechnung.ts';
+import { clipBpm, clipSek } from './tempo_rechnung.ts';
+import { kartenStempel, schneideStempel, stempelNachAenderung } from './karten_stempel.ts';
+import { stempelSek } from '../public/production/tempo_map.js';
 
 // The view descriptor of a pattern clip (field `seq` of clip_neu and clip_aendern): checked, copied.
 function seqSichtArg(x: unknown): SeqSicht {
@@ -104,7 +106,7 @@ function aendereGewaehlt(clip: MidiClip, a: Args): void {
 }
 
 export const CLIP = {
-  clip_neu(p, a) {
+  clip_neu(p, a, ctx) {
     erlaube(a, 'spur_id', 'art', 'start_beat', 'laenge_beats', 'loop_beats', 'sha256', 'name', 'pfad_hinweis', 'noten', 'warp', 'seq');
     const s = spurVon(p, idArg(a, 'spur_id'));
     if (a.art !== 'audio' && a.art !== 'midi') ab('argument_ungueltig', 'art: audio or midi expected');
@@ -122,9 +124,14 @@ export const CLIP = {
       const hinweis = a.pfad_hinweis === undefined ? ''
         : (typeof a.pfad_hinweis === 'string' && a.pfad_hinweis.length <= 4096 ? a.pfad_hinweis : ab('argument_ungueltig', 'pfad_hinweis: Text expected'));
       const vonPfad = hinweis.split('/').pop()?.replace(/\.[^.]*$/, '').slice(0, 80);
-      s.clips.push({ id, art: 'audio', name: text(a, 'name', 80) ?? (vonPfad || 'Audio'), start_beat: start, laenge_beats: laenge,
+      const clip: AudioClip = { id, art: 'audio', name: text(a, 'name', 80) ?? (vonPfad || 'Audio'), start_beat: start, laenge_beats: laenge,
         quelle: { sha256: a.sha256, pfad_hinweis: hinweis }, dekodiert: 'nein', offset_s: 0, gain_db: 0, fade_ein_beats: 0, fade_aus_beats: 0,
-        ...(loop === null ? {} : { loop_beats: loop }), ...(warp === null ? {} : { warp }) });
+        ...(loop === null ? {} : { loop_beats: loop }), ...(warp === null ? {} : { warp }) };
+      if (ctx.karteStempeln && !clip.warp?.an) {   // E4: audio rendered or recorded under the map carries the map over its own range
+        const st = kartenStempel(ctx.karteStempeln, ...(ctx.stempelVon ?? [start, start + laenge]));
+        if (st) clip.karten_stempel = st;
+      }
+      s.clips.push(clip);
     } else {
       if (a.warp !== undefined) ab('feld_nur_audio', 'warp');
       if (a.sha256 !== undefined || a.pfad_hinweis !== undefined) ab('argument_ungueltig', 'sha256/pfad_hinweis: only for audio clips');
@@ -231,8 +238,14 @@ export const CLIP = {
         if (f) ab(f.grund, f.text);
       }
     }
+    const alt = { start: clip.start_beat, laenge: clip.laenge_beats };
     if (start !== undefined) clip.start_beat = start;
     if (laenge !== undefined) clip.laenge_beats = laenge;
+    if (clip.art === 'audio' && clip.karten_stempel && !clip.warp?.an) {   // E4: a cut or a left trim cuts the stamp; the checker decides about the rest
+      const links = start !== undefined && laenge !== undefined && offset !== undefined && Math.abs(start + laenge - (alt.start + alt.laenge)) < 1e-9;
+      const st = stempelNachAenderung(p, clip.karten_stempel, alt, { start: clip.start_beat, laenge: clip.laenge_beats }, links);
+      if (st) clip.karten_stempel = st; else delete clip.karten_stempel;
+    }
     // Spec 6.17: loop_beats ≤ laenge_beats. Ausdrücklich zu lang ist ein Fehler; eine kürzere Länge zieht den Loop mit.
     if (loop !== undefined) {
       if (loop !== null && loop > clip.laenge_beats + 1e-9) ab('argument_ungueltig', `loop_beats: at most laenge_beats (${clip.laenge_beats})`);
@@ -283,8 +296,15 @@ export const CLIP = {
     const id = neueId(p, 'clip');
     let zweiter: Clip;
     if (clip.art === 'audio') {
+      const st = clip.karten_stempel;   // E4: a stamped clip reads its seconds from its stamp and both parts get their cut of it
       const zw: AudioClip = { ...structuredClone(clip), id, start_beat: beat, laenge_beats: rest,
-        offset_s: runde9(clip.offset_s + rel * 60 / clipBpm(p, clip.start_beat)), fade_ein_beats: 0, fade_aus_beats: Math.min(clip.fade_aus_beats, rest) };
+        offset_s: runde9(clip.offset_s + (st ? stempelSek(st, rel) : rel * 60 / clipBpm(p, clip.start_beat))), fade_ein_beats: 0,
+        fade_aus_beats: Math.min(clip.fade_aus_beats, rest) };
+      if (st) {
+        const [links, rechts] = [schneideStempel(st, 0, rel), schneideStempel(st, rel, clip.laenge_beats)];
+        if (links) clip.karten_stempel = links; else delete clip.karten_stempel;
+        if (rechts) zw.karten_stempel = rechts; else delete zw.karten_stempel;
+      }
       // Paket 1.13: der zweite Teil beginnt rel Beats weiter im Inhalt, exakt in Beats und unabhängig vom Tempo
       if (zw.warp) zw.warp = { ...zw.warp, versatz_beats: runde9(zw.warp.versatz_beats + rel) };
       zweiter = zw;
@@ -475,7 +495,7 @@ export const CLIP = {
     const laenge = runde9(ende - erste.start_beat);
     if (erste.art === 'audio') {
       const nenner = (c: AudioClip) => JSON.stringify({ ...c, id: 0, start_beat: 0, laenge_beats: 0, offset_s: 0, fade_ein_beats: 0, fade_aus_beats: 0,
-        dekodiert: 0, loop_beats: 0,
+        dekodiert: 0, loop_beats: 0, karten_stempel: 0,
         warp: c.warp ? { ...c.warp, versatz_beats: 0 } : c.warp });
       const nein = (grund: string): never => ab('verbinden_audio', `${clips.map((c) => c.id).join(', ')}: ${grund}`);
       clips.forEach((c, i) => {
@@ -486,13 +506,18 @@ export const CLIP = {
         if (Math.abs(n.start_beat - (v.start_beat + v.laenge_beats)) > 1e-9) {
           nein('the clips do not touch: glue of different audio needs a bounce of the track');
         }
-        const weiter = (v.warp?.an || Math.abs(n.offset_s - (v.offset_s + v.laenge_beats * 60 / clipBpm(p, v.start_beat))) < 1e-6)
+        const weiter = (v.warp?.an || Math.abs(n.offset_s - (v.offset_s + clipSek(p, v, v.start_beat + v.laenge_beats))) < 1e-6)
           && (!v.warp || Math.abs(n.warp!.versatz_beats - (v.warp.versatz_beats + v.laenge_beats)) < 1e-9);
         if (!weiter) nein('the source does not continue where the previous clip ends: glue of different audio needs a bounce of the track');
         if (v.fade_aus_beats > 0 || n.fade_ein_beats > 0) nein('a fade at the join would be lost');
       });
       const letzte = clips[clips.length - 1] as AudioClip;
       (erste as AudioClip).fade_aus_beats = letzte.fade_aus_beats;
+      // E4: the joined clip takes the stamp of the map over its whole range (a map edit in the same list is not caught: unreachable from the page)
+      if (clips.some((c) => (c as AudioClip).karten_stempel)) {
+        const st = kartenStempel(p, erste.start_beat, ende);
+        if (st) (erste as AudioClip).karten_stempel = st; else delete (erste as AudioClip).karten_stempel;
+      }
     } else {
       const belegt = new Set<string>(), noten: Note[] = [], fxKarte = new Map<string, FxEintrag>();
       for (const c of clips) {

@@ -76,3 +76,9 @@ export function tempoWechselIn(karte, von, bis) {
   if (leer(karte)) return null;
   return [...karte].sort((a, b) => a.beat - b.beat).find((e) => e.beat < bis && rampeEnde(e) > von) ?? null;
 }
+
+/** Seconds from the start of a stamped clip to clip beat `rel` (the stamp is a map relative to the clip start). */
+export const stempelSek = (st, rel) => dauerSek(st.punkte, st.bpm, 0, rel);
+
+/** The clip beat at `sek` seconds from the start of a stamped clip. */
+export const stempelBeat = (st, sek) => sekZuBeat(st.punkte, st.bpm, sek);

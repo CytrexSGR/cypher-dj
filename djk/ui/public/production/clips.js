@@ -3,6 +3,7 @@
 // Projektstand: den rechnet der Server, die Seite zeigt ihn (während eines Zugs über draft.js). Lagen rasten auf das
 // GRID der Transportleiste (timeline.js rasten); Fades rasten nicht (frei wie in jeder DAW).
 import { rasten } from './timeline.js';
+import { stempelBeat, stempelSek } from './tempo_map.js';
 import { CLIP_KOPF, clipKasten, spurIndexBeiTabelle, zeilenFuer, spurZeile, lokalBpm } from './layout.js';
 import { beatBeiQuelle, warpAn } from './warp.js';
 
@@ -106,7 +107,7 @@ export function kuerzeLinks(clip, dBeat, raster, tempo) {   // tempo: one bpm or
   // Paket 1.13: gewarpt wandert der Inhalt in Beats (versatz_beats), nicht in Sekunden; nie vor den Anfang der Quelle (Beat der Quellsekunde 0)
   const gewarpt = warpAn(clip);
   if (clip.art === 'audio') {
-    const frei = gewarpt ? clip.warp.versatz_beats - beatBeiQuelle(clip.warp.marker, 0) : (clip.offset_s * bpm) / 60;
+    const frei = gewarpt ? clip.warp.versatz_beats - beatBeiQuelle(clip.warp.marker, 0) : clip.karten_stempel ? stempelBeat(clip.karten_stempel, clip.offset_s) : (clip.offset_s * bpm) / 60;
     start = Math.max(start, clip.start_beat - frei);
   }
   start = runde(start);
@@ -114,7 +115,7 @@ export function kuerzeLinks(clip, dBeat, raster, tempo) {   // tempo: one bpm or
   if (d === 0) return [];
   const laenge = runde(ende - start);
   if (clip.art === 'audio') {
-    const inhalt = gewarpt ? { versatz_beats: runde(clip.warp.versatz_beats + d) } : { offset_s: Math.max(0, runde(clip.offset_s + (d * 60) / bpm)) };
+    const inhalt = gewarpt ? { versatz_beats: runde(clip.warp.versatz_beats + d) } : { offset_s: Math.max(0, runde(clip.offset_s + (clip.karten_stempel ? stempelSek(clip.karten_stempel, d) : (d * 60) / bpm))) };
     const b = nurAnders(clip, { start_beat: start, laenge_beats: laenge, ...inhalt, ...fadesFuer(clip, laenge) });
     return b ? [b] : [];
   }
