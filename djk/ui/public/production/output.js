@@ -134,8 +134,8 @@ function abgabeTag(a, masterName) {
     if (n.startsWith(`${basis}.`) && n.lastIndexOf('.') > basis.length) return n.slice(basis.length + 1, n.lastIndexOf('.'));
   }
   const k = zahl(a.rate_hz) ? `${Math.floor(a.rate_hz / 1000)}k` : '';
-  const t = a.format === 'mp3' ? `${a.kbps}kbps` : a.bits === 32 ? '32float' : `${a.bits}bit`;
-  return k ? `${t}-${k}` : String(a.format ?? 'file');
+  const t = zahl(a.kbps) ? `${a.kbps}kbps` : a.bits === 32 ? '32float' : zahl(a.bits) ? `${a.bits}bit` : '';
+  return k && t ? `${t}-${k}` : String(a.format ?? 'file');
 }
 function abgabenText(j) {
   const liste = Array.isArray(j.abgaben) ? j.abgaben : [], master = dateiName(j.datei);

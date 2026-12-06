@@ -808,7 +808,7 @@ export interface Marker { id: string; beat: number; name: string; farbe?: number
 /** A note at a beat of the arrangement (project/kommentar.ts): stored sorted by beat, ids k<n>, text 1..280 characters, zeit ISO (UTC), quelle = who wrote
  *  it, erledigt only when true. Andreas leaves them while listening; the AI instance reads and closes them (hand tool proj_kommentare). */
 export interface Kommentar { id: string; beat: number; text: string; zeit: string; quelle: Herkunft; erledigt?: true }
-export interface AbgabeMeta { titel?: string; kuenstler?: string; album?: string; jahr?: number; genre?: string; isrc?: string }
+export interface AbgabeMeta { titel?: string; kuenstler?: string; album?: string; jahr?: number; genre?: string; isrc?: string; cover?: string }
 export interface Projekt {
   format: typeof FORMAT; name: string; rev: number; wiedergabe_rev: number; tempo_bpm: number; taktart: [number, number];
   naechste_id?: { spur?: number; clip?: number; gruppe?: number; lane?: number; return?: number; insert?: number; take?: number; verbund?: number;

@@ -84,20 +84,25 @@ void ArrSpurLauf::job(void* ctx, int lane) {
 
 // One lane: its own list from the front, then the other lists from the end. Every unit is claimed with one CAS; a unit seen as claimed is skipped, so
 // after one full pass nothing is free (a unit never goes back to free).
+// The abort flag is read before every claim: a worker the caller left behind at the hard limit returns after the unit it holds (decision 3).
 void ArrSpurLauf::bahn_laufen(int lane) {
   const ArrSpurPlan& p = *plan_;
-  for (int k = 0; k < p.n(lane); ++k)
-    if (nimm(p.spur(lane, k))) einheit(lane, p.spur(lane, k));
+  const uint32_t ph = phase_.load(std::memory_order_acquire);
+  // No mutation: when the caller sets the flag every unit of the phase is claimed already (the caller drains every list before its join), so the flag and the
+  // phase in the claim word are a second line no test can tell from the first.
+  auto weiter = [&] { return !abbruch_.load(std::memory_order_acquire); };
+  for (int k = 0; k < p.n(lane) && weiter(); ++k)
+    if (nimm(p.spur(lane, k), lane, ph)) einheit(lane, p.spur(lane, k), ph);
   if (SpurHaken* h = haken_)   // seam: a worker steals only after every worker the test counts on computed a unit of its own list and the held unit is held (else a fast one empties the lists of the slow ones)
     if (lane >= 1) haken_warten([&] { return h->worker_fertig.load() >= h->warte_worker.load() && h->drin.load() >= h->warte_drin.load(); });
   for (int off = 1; off < p.bahnen(); ++off) {
     const int b = (lane + off) % p.bahnen();
-    for (int k = p.n(b) - 1; k >= 0; --k)
-      if (nimm(p.spur(b, k))) einheit(lane, p.spur(b, k));
+    for (int k = p.n(b) - 1; k >= 0 && weiter(); --k)
+      if (nimm(p.spur(b, k), lane, ph)) einheit(lane, p.spur(b, k), ph);
   }
 }
 
-void ArrSpurLauf::einheit(int lane, int spur) {
+void ArrSpurLauf::einheit(int lane, int spur, uint32_t ph) {
   SpurHaken* h = haken_;
   if (h) {
     if (h->vor) h->vor(lane);
@@ -118,8 +123,25 @@ void ArrSpurLauf::einheit(int lane, int spur) {
     const int64_t abkling = alt - alt / KOSTEN_ABKLING;
     kosten_ns_[spur].store(d > abkling ? d : abkling, std::memory_order_relaxed);
   }
-  zustand_[spur].store(2, std::memory_order_release);
-  ++lane_n_[lane].n;
+  if (fest_) {   // decision 2: the result goes into the track bus only while the unit is still claimed by this lane in this phase
+    eingelesen(spur);   // a read f left open (it cannot: the Arrangement closes it before its sink call) ends here
+    uint32_t erw = wort(ph, lane, Z_GENOMMEN);
+#ifdef CYPHERDJ_MUTATION_SPUR_SCHREIBT_VERWORFENE
+    zustand_[spur].store(wort(ph, lane, Z_SCHREIBT), std::memory_order_release);   // error case: a dropped unit still writes the track bus the caller already filled with the fade
+    const bool meins = true;
+#else
+    const bool meins = zustand_[spur].compare_exchange_strong(erw, wort(ph, lane, Z_SCHREIBT), std::memory_order_acq_rel);
+#endif
+    if (meins) {
+      fest_(ctx_, spur, arbeit_[lane]);
+      zustand_[spur].store(wort(ph, lane, Z_FERTIG), std::memory_order_release);
+    } else {
+      verworfen_.fetch_add(1, std::memory_order_relaxed);
+    }
+  } else {
+    zustand_[spur].store(wort(ph, lane, Z_FERTIG), std::memory_order_release);
+  }
+  lane_n_[lane].n.fetch_add(1, std::memory_order_relaxed);
   if (h) {
     if (h->nach) h->nach(lane);
     if (lane >= 1 && !fertig0_[lane].exchange(true)) h->worker_fertig.fetch_add(1);
@@ -241,15 +263,22 @@ bool ArrSpurLauf::konto_pruefen(HallPool& pool, [[maybe_unused]] int modus) {
   return true;
 }
 
-void ArrSpurLauf::laufen(const ArrSpurPlan& plan, HallPool& pool, ArrArbeit* arbeit, Einheit f, void* ctx, Rest rest, void* rest_ctx, uint32_t mxcsr, int64_t start_ns, int m) {
-  // the join of the last phase is complete, so no unit may still be claimed; then every planned unit is free again
+void ArrSpurLauf::laufen(const ArrSpurPlan& plan, HallPool& pool, ArrArbeit* arbeit, Einheit f, void* ctx, Rest rest, void* rest_ctx, uint32_t mxcsr, int64_t start_ns, int m,
+                         Einheit fest, bool abkoppeln) {
+  // the join of the last phase is complete (or its late units were dropped), so no unit may still be claimed; then every planned unit is free again in the new phase
   for (int i = 0; i < ARR_SPUREN; ++i)
-    if (zustand_[i].load(std::memory_order_relaxed) == 1) ++z.unfertig;
+    if (haelt(zustand_[i].load(std::memory_order_relaxed))) ++z.unfertig;
+  const uint32_t ph = (phase_.load(std::memory_order_relaxed) + 1) & PHASE_MASKE;
+  phase_.store(ph, std::memory_order_relaxed);   // published to the workers by schicke (seq_cst)
+  abbruch_.store(false, std::memory_order_relaxed);
   for (int b = 0; b < plan.bahnen(); ++b)
-    for (int k = 0; k < plan.n(b); ++k) zustand_[plan.spur(b, k)].store(0, std::memory_order_relaxed);
+    for (int k = 0; k < plan.n(b); ++k) zustand_[plan.spur(b, k)].store(wort(ph, 0, Z_FREI), std::memory_order_relaxed);
+  n_weg_ = 0;
+  abgek_bits_ = 0;
   plan_ = &plan;
   arbeit_ = arbeit;
   f_ = f;
+  fest_ = fest;
   ctx_ = ctx;
   for (int b = 0; b < BAHNEN; ++b) {
     erste_[b].store(false, std::memory_order_relaxed);
@@ -307,7 +336,7 @@ void ArrSpurLauf::laufen(const ArrSpurPlan& plan, HallPool& pool, ArrArbeit* arb
       for (int b = 0; b < plan.bahnen(); ++b)
         for (int k = 0; k < plan.n(b); ++k) {
           const int sp = plan.spur(b, k);
-          if (zustand_[sp].load(std::memory_order_acquire) != 1) continue;
+          if (!haelt(zustand_[sp].load(std::memory_order_acquire))) continue;
           const int64_t c = kosten_ns_[sp].load(std::memory_order_relaxed);
           if (c > erlaubt_ns) erlaubt_ns = c;
         }
@@ -317,8 +346,45 @@ void ArrSpurLauf::laufen(const ArrSpurPlan& plan, HallPool& pool, ArrArbeit* arb
       if (haken_) haken_->am_join.fetch_add(1);
     }
 #ifndef CYPHERDJ_MUTATION_SPUR_OHNE_JOIN   // error case: the caller does not wait for a started job and returns while a worker still computes
-    pool.warte(w, grenze_ns);
+#ifdef CYPHERDJ_MUTATION_SPUR_WARTET_UNBEGRENZT
+    pool.warte(w, grenze_ns);   // error case: the old join, a job running at the hard limit is waited for until it is done (the stall of 2026-12-06)
+#else
+    // decision 1: at the hard limit the caller stops waiting. The old join, no limit: without a commit function (the units write the bus themselves) and when the
+    // caller forbids the drop (abkoppeln false: a freeze, tap or export run, review M1)
+    const bool bis_grenze = fest_ && abkoppeln;
+    if (bis_grenze ? !pool.warte_bis(w, grenze_ns) : !pool.warte(w, grenze_ns)) {
+      if (bis_grenze && pool.abgekoppelt(w)) {
+        abgek_bits_ |= 1u << w;
+        abbruch_.store(true, std::memory_order_release);   // the late worker claims nothing more
+      }
+    }
 #endif
+#endif
+  }
+  if (abgek_bits_ != 0) {
+    for (int w = 0; w < n_w; ++w)
+      if (abgek_bits_ & (1u << w)) ++z.abgekoppelt;
+    // Every free unit was claimed by the caller or a worker before the join, and every worker that is not decoupled is done: a unit still claimed belongs to a
+    // decoupled worker. It is dropped (1 -> 3); a unit that is writing its bus (4) is waited for, that is one copy of the block.
+    for (int b = 0; b < plan.bahnen(); ++b)
+      for (int k = 0; k < plan.n(b); ++k) {
+        const int sp = plan.spur(b, k);
+        for (;;) {
+          uint32_t v = zustand_[sp].load(std::memory_order_acquire);
+          const uint32_t st = st_von(v);
+          if (st == Z_SCHREIBT || st == Z_LIEST) {   // no limit, but one copy of the block only (see the class comment)
+            cpu_pause();
+            continue;
+          }
+          if (st != Z_GENOMMEN) break;
+          if (!zustand_[sp].compare_exchange_strong(v, (v & ~7u) | Z_WEG, std::memory_order_acq_rel)) continue;
+          weg_spur_[n_weg_] = sp;
+          weg_worker_[n_weg_] = lane_von(v) - 1;
+          ++n_weg_;
+          ++z.ausgesetzt;
+          break;
+        }
+      }
   }
   if (gestartet) ++z.blocks_parallel;
   if (gewartet) {

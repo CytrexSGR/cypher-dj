@@ -35,3 +35,11 @@ test('a standing alarm takes a click and hides on it; a timed text takes none', 
   assert.match(js, /addEventListener\('click', \(\) => m\.setAttribute\?\.\('data-weg', ''\)\)/);
   assert.match(js, /removeAttribute\?\.\('data-weg'\)/);
 });
+
+test('a standing alarm hides itself after a few seconds, started once per new text', () => {
+  const js = fs.readFileSync(path.join(PUB, 'page_state.js'), 'utf8');
+  const ms = Number(js.match(/ALARM_WEG_MS = (\d+)/)?.[1]);
+  assert.ok(ms >= 5000 && ms <= 15000, `ALARM_WEG_MS ${ms}`);
+  assert.match(js, /setTimeout\(\(\) => m\.setAttribute\?\.\('data-weg', ''\), ALARM_WEG_MS\)/);
+  assert.match(js, /if \(neuerText \|\| !dauerhaft\)/);
+});

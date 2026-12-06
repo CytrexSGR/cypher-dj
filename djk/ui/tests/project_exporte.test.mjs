@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { BEGLEITER_REST, EXPORT_NAME, raeumeExporteAuf, genannteExporte, baueNachExport } from '../project/exporte.ts';
 import { Einsammler } from '../project/einsammeln.ts';
-import { abgabeName, leseAbgaben } from '../project/abgabe.ts';
+import { abgabeName, leseAbgaben, LOSSY } from '../project/abgabe.ts';
 
 const tmp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-exporte-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 const aufbau = (t, namen) => {
@@ -276,7 +276,7 @@ test('every name abgabeName produces for a valid entry is recognised as a compan
   for (const rate_hz of [44100, 48000, 88200, 96000]) {
     for (const bits of [16, 24, 32]) eintraege.push({ format: 'wav', bits, rate_hz, ...(bits === 16 ? { dither: 'aus' } : {}) });
     for (const bits of [16, 24]) eintraege.push({ format: 'flac', bits, rate_hz, ...(bits === 16 ? { dither: 'aus' } : {}) });
-    if (rate_hz <= 48000) for (const kbps of [192, 256, 320]) eintraege.push({ format: 'mp3', kbps, rate_hz });
+    for (const [format, l] of Object.entries(LOSSY)) if (l.raten.includes(rate_hz)) for (const kbps of l.kbps) eintraege.push({ format, kbps, rate_hz });   // mp3, aac, ogg, opus
   }
   const m = 's-20261101-100000', namen = [];
   for (const e of eintraege) {
@@ -290,6 +290,22 @@ test('every name abgabeName produces for a valid entry is recognised as a compan
   const r = raeumeExporteAuf({ exportOrdner: a.ex, papierkorb: a.bin, behalte: 3 });
   assert.deepEqual(r.verschoben, [`${m}.wav`, ...[...namen].sort()]);
   assert.equal(r.behalten, 3);
+});
+
+test('a cover copy next to a master is a companion: it moves with the master and never counts', (t) => {
+  const m = 's-20261101-100000';
+  const a = aufbau(t, [`${m}.wav`, `${m}.cover.png`, `${m}.256kbps-44k.m4a`, 's-20261102-100000.wav', 's-20261102-100000.cover.jpg', 's-20261103-100000.wav', 's-20261104-100000.wav']);
+  const r = raeumeExporteAuf({ exportOrdner: a.ex, papierkorb: a.bin, behalte: 3 });
+  assert.deepEqual(r.verschoben, [`${m}.wav`, `${m}.256kbps-44k.m4a`, `${m}.cover.png`]);
+  assert.equal(r.behalten, 3);
+  assert.deepEqual(ls(a.ex), ['s-20261102-100000.cover.jpg', 's-20261102-100000.wav', 's-20261103-100000.wav', 's-20261104-100000.wav']);
+});
+
+test('genannteExporte maps a note naming an .m4a, .ogg, .opus or cover file to its master', (t) => {
+  const d = tmp(t);
+  fs.writeFileSync(path.join(d, 'notes.md'), 'sent s-20261102-100000.256kbps-44k.m4a, s-20261103-100000.160kbps-48k.opus and `s-20261104-100000.cover.png`.\n');
+  const g = genannteExporte([d]);
+  for (const n of ['s-20261102-100000.wav', 's-20261103-100000.wav', 's-20261104-100000.wav']) assert.ok(g.has(n), n);
 });
 
 test('a per-track folder with mix.flac counts as an export in the clean-up', (t) => {

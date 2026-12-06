@@ -161,7 +161,8 @@ pub enum Schritt<const N: usize = MAX_STIMMEN> {
     Wavetable { hz: Quelle, trig: Quelle, pos: Quelle, verstimmung: Quelle, breite: Quelle, pm: Quelle, warp: Quelle, tiefe: Quelle, stapel: Quelle, wl: usize, wr: usize, aus: usize, e: WtEinstellung, t: std::sync::Arc<Tabelle>, w: Box<[WtStimme; N]> },
     /// Per voice: Phoenix, a bank of up to 64 partials plus shaped noise read from the PHXP files `d` (phoenix.rs, appended after the bkknoten nodes).
     /// `ein` in the order of `ARTEN`; `l` and `r` get the same mono value. The voices and noise generators live in the boxed `p`.
-    Phoenix { ein: [Quelle; 12], wl: usize, wr: usize, d: Box<[PhoenixDatei]>, p: Box<Phoenix<N>> },
+    /// `spitze`: 1 for every sample with a running voice (inner peak of an instrument, ruhe.rs `STIMMGEBUNDEN`)
+    Phoenix { ein: [Quelle; 12], wl: usize, wr: usize, d: Box<[PhoenixDatei]>, p: Box<Phoenix<N>>, spitze: crate::spitze::Spitze },
     /// Per voice: modal resonator bank, up to 32 modes (resonator.rs). `satz` is the node's mode set, shared read-only by
     /// all voices; the voices are boxed so the step enum does not grow by their size. `ein` in the order of `RsEingabe`.
     Resonator { ein: [Quelle; 9], aus: usize, e: RsEinstellung, satz: Box<Satz>, v: Box<[RsStimme; N]> },
@@ -169,7 +170,8 @@ pub enum Schritt<const N: usize = MAX_STIMMEN> {
     /// the voices are boxed so the step enum does not grow by their size.
     Metall { ein: [Quelle; 8], aus: usize, huelle: usize, e: MtEinstellung, m: Box<[MtStimme; N]> },
     /// Per voice: six-operator FM (fm.rs); the voices are boxed so the step enum does not grow by their size
-    Fm { hz: Quelle, gate: Quelle, trig: Quelle, vel: Quelle, index: Quelle, rueck: Quelle, zeit: Quelle, op: Box<[Quelle; crate::fm::NOP]>, aus: usize, e: crate::fm::Einstellung, v: Box<[crate::fm::Stimme; N]> },
+    /// `spitze`: the largest operator envelope of its voices (inner peak of an instrument, ruhe.rs `STIMMGEBUNDEN`)
+    Fm { hz: Quelle, gate: Quelle, trig: Quelle, vel: Quelle, index: Quelle, rueck: Quelle, zeit: Quelle, op: Box<[Quelle; crate::fm::NOP]>, aus: usize, e: crate::fm::Einstellung, v: Box<[crate::fm::Stimme; N]>, spitze: crate::spitze::Spitze },
     /// Per voice: granular engine with a fixed grain pool (granular.rs, type 36). `x` is recorded once per sample as the sum over
     /// the voices into the node's ring buffer (`m`, shared read-only by the voices); `frieren` is read from voice 0 for it.
     Granular { hz: Quelle, trig: Quelle, gate: Quelle, x: Quelle, groesse: Quelle, dichte: Quelle, pos: Quelle, pos_zufall: Quelle, tonhoehe: Quelle,
@@ -333,6 +335,9 @@ impl<const N: usize> Schritt<N> {
             Schritt::Rueckwaerts { f, .. } => f.spitze_nehmen(),
             Schritt::Multitap { m, .. } => m.spitze_nehmen(),
             Schritt::Feder { f, .. } => f.spitze_nehmen(),
+            // instrument mode (ruhe.rs `STIMMGEBUNDEN`): voice state that the output does not show
+            Schritt::Fm { spitze, .. } | Schritt::Phoenix { spitze, .. } => spitze.nehmen(),
+            Schritt::Trommeln { t, .. } => t.spitze.nehmen(),
             _ => 0.0,
         }
     }
@@ -350,6 +355,10 @@ impl<const N: usize> Schritt<N> {
             Schritt::Rueckwaerts { .. } => "rueckwaerts",
             Schritt::Multitap { .. } => "multitap",
             Schritt::Feder { .. } => "feder",
+            // no audio memory, but voice state the output does not show (instrument mode): reported the same way
+            Schritt::Fm { .. } => "fm",
+            Schritt::Phoenix { .. } => "phoenix",
+            Schritt::Trommeln { .. } => "trommeln",
             _ => return None,
         })
     }
@@ -367,6 +376,8 @@ impl<const N: usize> Schritt<N> {
             Schritt::Rueckwaerts { f, .. } => f.spitze_zaehle(ja),
             Schritt::Multitap { m, .. } => m.spitze_zaehle(ja),
             Schritt::Feder { f, .. } => f.spitze_zaehle(ja),
+            Schritt::Fm { spitze, .. } | Schritt::Phoenix { spitze, .. } => spitze.zaehle(ja),
+            Schritt::Trommeln { t, .. } => t.spitze.zaehle(ja),
             _ => {}
         }
     }
@@ -384,6 +395,8 @@ impl<const N: usize> Schritt<N> {
             Schritt::Rueckwaerts { f, .. } => f.spitze_schalte(an),
             Schritt::Multitap { m, .. } => m.spitze_schalte(an),
             Schritt::Feder { f, .. } => f.spitze_schalte(an),
+            Schritt::Fm { spitze, .. } | Schritt::Phoenix { spitze, .. } => spitze.schalte(an),
+            Schritt::Trommeln { t, .. } => t.spitze.schalte(an),
             _ => {}
         }
     }
@@ -414,6 +427,8 @@ impl<const N: usize> Schritt<N> {
             Schritt::Feder { f, .. } => f.nach_schlaf(),
             Schritt::Wahl { v, .. } => v.iter_mut().for_each(|x| x.springen()),
             Schritt::WahlVor { v, .. } => v.iter_mut().for_each(|x| x.springen()),
+            // instrument mode: the voices are at rest, the bus smoothers take their targets (adsr, mseg, fm, phoenix need nothing at rest)
+            Schritt::Trommeln { t, .. } => t.bus.nach_schlaf(),
             _ => {}
         }
     }

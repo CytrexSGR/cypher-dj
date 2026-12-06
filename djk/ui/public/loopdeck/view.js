@@ -391,7 +391,10 @@ async function sendeExport(quelle, spur, wort) {
   const r = await senden('/loopdeck/laden', koerper);
   if (!r.ok) return false;
   const a = ansichten.get(ziel.deck); if (a) a.ziel = null;
-  melde(`${wort()} to LOOP ${ziel.deck} track ${r.j.spur ?? '?'}, cell ${r.j.zelle ?? '?'}`);
+  // `hinweis` is the server's warning that the cell is not the plain loop asked for (a capped SEQ render): it is shown with the confirmation, in the error
+  // style so it is not mistaken for a clean export.
+  const hinweis = typeof r.j.hinweis === 'string' && r.j.hinweis ? `. ${r.j.hinweis}` : '';
+  melde(`${wort()} to LOOP ${ziel.deck} track ${r.j.spur ?? '?'}, cell ${r.j.zelle ?? '?'}${hinweis}`, hinweis !== '');
   await ladeStand();
   return true;
 }

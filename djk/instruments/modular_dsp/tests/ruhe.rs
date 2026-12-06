@@ -6,8 +6,11 @@
 //! one second, at least 2 s (round 3; round 2 held twice the SUM of the buffers). The inner peak is the largest value any
 //! audio-holding buffer received and any untainted audio node put out during the call; it is what shows a loop that rings on behind a
 //! closed mix knob.
+//!
+//! Instrument mode (task 3.1 of the real-time headroom plan, end of the file): which instrument graphs may sleep while no voice is held,
+//! the verdicts of the listening project's graphs, and twins of a woken instrument against one that ran through the silence.
 use baukasten_dsp::ruhe::{halte_samples, pruefe, tabelle, ueberschrieben, Speicher, Ueber, Zeit, SCHWELLE};
-use baukasten_dsp::{uebersetze, Programm, ARTEN, REGLER};
+use baukasten_dsp::{uebersetze, uebersetze_mit_wurzel, Programm, ARTEN, REGLER};
 
 const SR: f32 = 48_000.0;
 const BLOCK: usize = 256;
@@ -1133,4 +1136,413 @@ fn lfo_rate_regler_waehrend_des_schlafs_laeuft_mit_dem_neuen_wert_weiter() {
         for (x, y) in ya.iter().zip(&yb) { abstand = abstand.max((x.0 - y.0).abs()).max((x.1 - y.1).abs()); }
     }
     assert!(abstand < 1e-4, "the LFO phase after the sleep differs from the twin by {abstand}");
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Instrument mode (real-time headroom plan 2026-12-06, task 3.1): idle instrument tracks may sleep during playback
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/// Every shipped graph that is not an instrument (it has a host input, or no `note` node), by path under `demos/`, sorted
+fn nicht_instrumente() -> Vec<(String, String)> {
+    fn sammle(dir: &std::path::Path, basis: &std::path::Path, v: &mut Vec<(String, String)>) {
+        let mut pfade: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).collect();
+        pfade.sort();
+        for p in pfade {
+            if p.is_dir() { sammle(&p, basis, v); continue; }
+            if p.extension().and_then(|e| e.to_str()) != Some("json") { continue; }
+            let json = std::fs::read_to_string(&p).unwrap();
+            let Ok(j) = serde_json::from_str::<serde_json::Value>(&json) else { continue };
+            let Some(knoten) = j["knoten"].as_array() else { continue };
+            let hat = |art: &str| knoten.iter().any(|k| k["art"] == art);
+            if hat("note") && !hat("eingang") { continue; }
+            v.push((p.strip_prefix(basis).unwrap().to_string_lossy().to_string(), json));
+        }
+    }
+    let basis = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("demos");
+    let mut v = vec![];
+    sammle(&basis, &basis, &mut v);
+    v
+}
+
+/// Guard: the instrument mode leaves the verdict of every other graph as it was (eligible, bound, sum, longest buffer, reason), pinned
+/// in `tests/daten/ruhe-urteile-effekt.tsv` as written by the code before the instrument mode. `RUHE_URTEILE_SCHREIBEN=1` rewrites it.
+#[test]
+fn urteil_der_effektgraphen_bleibt_wie_es_war() {
+    let zeilen: Vec<String> = nicht_instrumente().iter().map(|(name, json)| {
+        let u = pruefe(json, SR);
+        format!("{name}\t{}\t{}\t{}\t{}\t{}", u.tauglich, u.grenze, u.summe, u.laengster, u.grund)
+    }).collect();
+    let pfad = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/daten/ruhe-urteile-effekt.tsv");
+    let ist = zeilen.join("\n") + "\n";
+    if std::env::var("RUHE_URTEILE_SCHREIBEN").as_deref() == Ok("1") {
+        std::fs::write(&pfad, &ist).unwrap();
+    }
+    let soll = std::fs::read_to_string(&pfad).expect("pinned verdicts missing");
+    assert!(zeilen.len() > 60, "only {} graphs found", zeilen.len());
+    let alt: Vec<&str> = soll.lines().collect();
+    let neu: Vec<&str> = ist.lines().collect();
+    let anders: Vec<String> = alt.iter().zip(&neu).filter(|(a, b)| a != b).map(|(a, b)| format!("was: {a}\n now: {b}")).collect();
+    assert!(anders.is_empty() && alt.len() == neu.len(), "verdicts changed ({} against {} lines):\n{}", alt.len(), neu.len(), anders.join("\n"));
+}
+
+/// The graphs of the tracks of a listening project of 2026-12-06 (four live under `demos/recipes/`)
+const HOERPROBE: &[(&str, &str)] = &[
+    ("synth-hydra", include_str!("../demos/synth-hydra.json")),
+    ("synth-mono", include_str!("../demos/synth-mono.json")),
+    ("pad-strings", include_str!("../demos/recipes/pad-strings.json")),
+    ("synth-sylphe", include_str!("../demos/synth-sylphe.json")),
+    ("pluck-stab", include_str!("../demos/recipes/pluck-stab.json")),
+    ("pad-analog", include_str!("../demos/recipes/pad-analog.json")),
+    ("synth-phoenix", include_str!("../demos/synth-phoenix.json")),
+    ("bass-analog", include_str!("../demos/recipes/bass-analog.json")),
+    ("drums-909", include_str!("../demos/drums-909.json")),
+];
+
+/// Pinned verdict of every graph of the listening project: (graph, eligible, bound, longest, reason contains). Four may sleep; the others
+/// name the kind that keeps them awake, nothing is forced eligible.
+#[test]
+fn hoerprobe_urteile_sind_festgehalten() {
+    let soll: &[(&str, bool, u64, &str, &str)] = &[
+        // the fm voice and its envelopes are driven by the voice alone; the chorus sits after the voice product (ring of 512)
+        ("synth-hydra", true, 512, "chorus (chor)", ""),
+        ("synth-mono", false, 0, "", "block kind `hall` (node fx_hl0): audio memory unknown"),
+        ("pad-strings", false, 0, "", "block kind `wavetable` (node section): audio memory unknown"),
+        ("synth-sylphe", false, 0, "", "block kind `granular` (node korn): audio memory unknown"),
+        ("pluck-stab", false, 0, "", "block kind `hall` (node hall): audio memory unknown"),
+        ("pad-analog", false, 0, "", "block kind `phaser` (node phaser): its time-driven state cannot be caught up after a sleep"),
+        // a released voice runs on for `ausklang` (8 s): the step's inner peak shows it
+        ("synth-phoenix", true, 1, "", ""),
+        // saw and square die in the product with the envelope (vca1) before the compressor and the chorus
+        ("bass-analog", true, 512, "chorus (chorus)", ""),
+        ("drums-909", true, 1, "", ""),
+    ];
+    for ((name, json), (n2, tauglich, grenze, laengster, grund)) in HOERPROBE.iter().zip(soll) {
+        assert_eq!(name, n2);
+        let u = pruefe(json, SR);
+        println!("HOERPROBE\t{name}\t{}\t{}\t{}\t{}", u.tauglich, u.grenze, u.laengster, u.grund);
+        assert_eq!((u.tauglich, u.grenze, u.laengster.as_str(), u.grund.as_str()), (*tauglich, *grenze, *laengster, *grund), "{name}");
+    }
+}
+
+/// an instrument graph: a `note` node `n`, an output `o`, one voice unless said otherwise
+fn instr(knoten: &str, kanten: &str) -> String {
+    format!(r#"{{"format":"baukasten/2","name":"t","stimmen":2,"knoten":[{{"id":"n","art":"note"}},{{"id":"o","art":"ausgang"}},{knoten}],"kanten":[{kanten}]}}"#)
+}
+
+/// saw times envelope: the voice product
+const VCA: &str = r#"{"id":"s","art":"saege"},{"id":"env","art":"adsr","a":0.001,"d":0.1,"s":0.5,"r":0.2},{"id":"vca","art":"mul"}"#;
+const VCA_K: &str = r#"{"von":"n.hz","nach":"s.hz"},{"von":"n.gate","nach":"env.gate"},{"von":"n.trig","nach":"env.trig"},{"von":"s.aus","nach":"vca.a"},{"von":"env.aus","nach":"vca.b"}"#;
+
+#[test]
+fn osc_mal_adsr_ist_tauglich_mit_der_grenze_des_laengsten_puffers() {
+    let u = pruefe(&instr(VCA, &format!(r#"{VCA_K},{{"von":"vca.aus","nach":"o.x"}}"#)), SR);
+    assert!(u.tauglich, "{}", u.grund);
+    assert_eq!(u.grenze, 1);
+    assert_eq!(halte_samples(u.grenze, SR), 2 * SR as u64);
+    // a delay after the voice product: the hold is its ring plus one second
+    let u = pruefe(&instr(&format!(r#"{VCA},{{"id":"d","art":"delay","max":1000}}"#),
+        &format!(r#"{VCA_K},{{"von":"vca.aus","nach":"d.l"}},{{"von":"vca.aus","nach":"d.r"}},{{"von":"d.l","nach":"o.l"}},{{"von":"d.r","nach":"o.r"}}"#)), SR);
+    assert!(u.tauglich, "{}", u.grund);
+    assert_eq!((u.grenze, u.laengster.as_str()), (65_536, "delay (d)"));
+    assert_eq!(halte_samples(u.grenze, SR), 65_536 + 48_000);
+}
+
+#[test]
+fn drone_ist_untauglich() {
+    let u = pruefe(&instr(r#"{"id":"s","art":"saege"}"#, r#"{"von":"n.hz","nach":"s.hz"},{"von":"s.aus","nach":"o.x"}"#), SR);
+    assert!(!u.tauglich);
+    assert!(u.grund.contains("reaches the output"), "{}", u.grund);
+    // the pitch of the last note itself is not silent either
+    let u = pruefe(&instr(r#"{"id":"k","art":"konst","wert":0}"#, r#"{"von":"n.hz","nach":"o.x"}"#), SR);
+    assert!(!u.tauglich && u.grund.contains("reaches the output"), "{u:?}");
+}
+
+#[test]
+fn osc_durch_delay_mal_adsr_ist_untauglich() {
+    let u = pruefe(&instr(&format!(r#"{VCA},{{"id":"d","art":"delay","max":100}}"#),
+        r#"{"von":"n.hz","nach":"s.hz"},{"von":"n.gate","nach":"env.gate"},{"von":"s.aus","nach":"d.l"},{"von":"d.l","nach":"vca.a"},{"von":"env.aus","nach":"vca.b"},{"von":"vca.aus","nach":"o.x"}"#), SR);
+    assert!(!u.tauglich);
+    assert!(u.grund.contains("stores time-driven data"), "{}", u.grund);
+}
+
+#[test]
+fn lfo_an_cutoff_einer_gegateten_stimme_ist_tauglich() {
+    let u = pruefe(&instr(&format!(r#"{VCA},{{"id":"m","art":"lfo"}},{{"id":"f","art":"svf"}}"#),
+        &format!(r#"{VCA_K},{{"von":"vca.aus","nach":"f.x"}},{{"von":"m.aus","nach":"f.cutoff"}},{{"von":"f.tp","nach":"o.x"}}"#)), SR);
+    assert!(u.tauglich, "{}", u.grund);
+}
+
+#[test]
+fn takt_oder_lfo_am_gate_ist_untauglich() {
+    // an LFO as clock: the envelope opens without a note
+    let lfo = instr(r#"{"id":"s","art":"saege"},{"id":"m","art":"lfo"},{"id":"env","art":"adsr"},{"id":"vca","art":"mul"}"#,
+        r#"{"von":"m.aus","nach":"env.gate"},{"von":"s.aus","nach":"vca.a"},{"von":"env.aus","nach":"vca.b"},{"von":"vca.aus","nach":"o.x"}"#);
+    let u = pruefe(&lfo, SR);
+    assert!(!u.tauglich);
+    assert!(u.grund.contains("gate or trigger does not come from the voice"), "{}", u.grund);
+    // the step sequencer clock `takt` on the gate: its kind is not admitted at all
+    let takt = instr(r#"{"id":"s","art":"saege"},{"id":"t","art":"takt"},{"id":"env","art":"adsr"},{"id":"vca","art":"mul"}"#,
+        r#"{"von":"t.l","nach":"env.gate"},{"von":"s.aus","nach":"vca.a"},{"von":"env.aus","nach":"vca.b"},{"von":"vca.aus","nach":"o.x"}"#);
+    let u = pruefe(&takt, SR);
+    assert!(!u.tauglich);
+    assert!(u.grund.contains("takt"), "{}", u.grund);
+    // a fixed gate: an fm voice whose gate has no edge holds its default 1
+    let fm = instr(r#"{"id":"f","art":"fm"}"#, r#"{"von":"n.hz","nach":"f.hz"},{"von":"n.trig","nach":"f.trig"},{"von":"f.aus","nach":"o.x"}"#);
+    let u = pruefe(&fm, SR);
+    assert!(!u.tauglich);
+    assert!(u.grund.contains("`fm`") && u.grund.contains("gate or trigger"), "{}", u.grund);
+}
+
+/// The velocity keeps its value after the note-off: a voice scaled by it alone sounds on
+#[test]
+fn velocity_als_pegel_ist_untauglich() {
+    let u = pruefe(&instr(r#"{"id":"s","art":"saege"},{"id":"vca","art":"mul"}"#,
+        r#"{"von":"n.hz","nach":"s.hz"},{"von":"s.aus","nach":"vca.a"},{"von":"n.vel","nach":"vca.b"},{"von":"vca.aus","nach":"o.x"}"#), SR);
+    assert!(!u.tauglich);
+    assert!(u.grund.contains("reaches the output"), "{}", u.grund);
+}
+
+/// A tone source heard through a parameter of the gated voice (audio-rate filter modulation) keeps its time class
+#[test]
+fn ton_an_einem_parameter_der_stimme_ist_untauglich() {
+    let u = pruefe(&instr(&format!(r#"{VCA},{{"id":"m","art":"sinus","hz":3}},{{"id":"f","art":"svf"}}"#),
+        &format!(r#"{VCA_K},{{"von":"vca.aus","nach":"f.x"}},{{"von":"m.aus","nach":"f.cutoff"}},{{"von":"f.tp","nach":"o.x"}}"#)), SR);
+    assert!(!u.tauglich);
+    assert!(u.grund.contains("`sinus` (node m)") && u.grund.contains("f.cutoff"), "{}", u.grund);
+    // the same source as a modulation slot
+    let g = r#"{"format":"baukasten/3","name":"t","stimmen":1,"knoten":[{"id":"n","art":"note"},{"id":"o","art":"ausgang"},{"id":"s","art":"saege"},{"id":"env","art":"adsr"},{"id":"vca","art":"mul"},{"id":"m","art":"sinus","hz":3},{"id":"f","art":"svf"}],
+        "kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"n.gate","nach":"env.gate"},{"von":"s.aus","nach":"vca.a"},{"von":"env.aus","nach":"vca.b"},{"von":"vca.aus","nach":"f.x"},{"von":"f.tp","nach":"o.x"}],
+        "modulation":[{"quelle":"m.aus","ziel":"f.cutoff","tiefe":0.5}]}"#;
+    let u = pruefe(g, SR);
+    assert!(!u.tauglich);
+    assert!(u.grund.contains("modulation target `f.cutoff`"), "{}", u.grund);
+}
+
+/// The matrix adds to a modulated port, a unipolar slot even from a silent source: a modulated voice product is not a gate
+#[test]
+fn modulierter_vca_ist_untauglich() {
+    let g = r#"{"format":"baukasten/3","name":"t","stimmen":1,"knoten":[{"id":"n","art":"note"},{"id":"o","art":"ausgang"},{"id":"s","art":"saege"},{"id":"env","art":"adsr"},{"id":"vca","art":"mul"},{"id":"m","art":"lfo"}],
+        "kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"n.gate","nach":"env.gate"},{"von":"s.aus","nach":"vca.a"},{"von":"env.aus","nach":"vca.b"},{"von":"vca.aus","nach":"o.x"}],
+        "modulation":[{"quelle":"m.aus","ziel":"vca.b","tiefe":0.5}]}"#;
+    let u = pruefe(g, SR);
+    assert!(!u.tauglich);
+    assert!(u.grund.contains("reaches the output"), "{}", u.grund);
+}
+
+#[test]
+fn mseg_nur_mit_freigabe_auf_null() {
+    let mit = |werte: &str| pruefe(&instr(&format!(r#"{{"id":"s","art":"saege"}},{{"id":"env","art":"mseg"{werte}}},{{"id":"vca","art":"mul"}}"#),
+        r#"{"von":"n.hz","nach":"s.hz"},{"von":"n.gate","nach":"env.gate"},{"von":"n.trig","nach":"env.trig"},{"von":"s.aus","nach":"vca.a"},{"von":"env.aus","nach":"vca.b"},{"von":"vca.aus","nach":"o.x"}"#), SR);
+    // the default: three stages, sustain after stage 2, release stage 3 to 0
+    assert!(mit("").tauglich, "{}", mit("").grund);
+    // a loop whose release stage goes to 0
+    assert!(mit(r#","stufen":4,"halt":0,"von":1,"bis":3,"p3":0.2,"p4":0"#).tauglich);
+    // a release stage above 0 can rise from silence
+    let u = mit(r#","stufen":4,"halt":2,"p3":0,"p4":0.5"#);
+    assert!(!u.tauglich && u.grund.contains("`mseg`"), "{u:?}");
+    // no sustain and no loop: the stages run on after the strike whatever the gate
+    let u = mit(r#","halt":0"#);
+    assert!(!u.tauglich && u.grund.contains("`mseg`"), "{u:?}");
+}
+
+/// note events of a run: (sample, note, velocity), velocity 0 = note-off
+type NotenEreignis = (usize, u8, f32);
+
+struct InstrLauf {
+    /// largest difference between the sleeping device (zeros while it sleeps) and the twin, from sample 0
+    abstand: f32,
+    /// first sample at which the device slept
+    erster_schlaf: Option<usize>,
+    /// blocks it skipped
+    schlafbloecke: usize,
+    /// last sample at which the sleeper's output was at or above the threshold before its first sleep
+    letzter_ton: usize,
+    /// largest output of the twin after the first sleep (proof that the wake had something to play)
+    spitze_danach: f32,
+}
+
+/// The rule of the Baukasten sink (task 3.2) on an instrument, against a twin that computes every block: a block is loud when its
+/// output or the inner peak is at or above the threshold or it carries a note event; the device sleeps after the hold, is woken
+/// before the block of the next note event (`schlaf_vorbei` with the slept samples) and delivers zeros while asleep.
+fn instrument_zwilling(a: Programm, b: Programm, grenze: u64, dauer: usize, noten: &[NotenEreignis]) -> InstrLauf {
+    instrument_zwilling_mit(a, b, grenze, dauer, noten, &[])
+}
+
+/// as `instrument_zwilling`, with knob events (sample, knob, value) applied to both, also while the sleeper sleeps (the host sets knobs
+/// on a sleeping instance)
+fn instrument_zwilling_mit(mut a: Programm, mut b: Programm, grenze: u64, dauer: usize, noten: &[NotenEreignis], knoepfe: &[Ereignis]) -> InstrLauf {
+    let mut stufe = Stufe::neu(grenze);
+    let (mut schlaeft, mut geschlafen) = (false, 0u64);
+    let mut l = InstrLauf { abstand: 0.0, erster_schlaf: None, schlafbloecke: 0, letzter_ton: 0, spitze_danach: 0.0 };
+    let mut n = 0usize;
+    while n < dauer {
+        let ereignis = noten.iter().any(|(t, _, _)| (n..n + BLOCK).contains(t));
+        if schlaeft && ereignis {
+            b.schlaf_vorbei(geschlafen);
+            (schlaeft, geschlafen, stufe.stille) = (false, 0, 0);
+        }
+        let mut pa = 0.0f32;
+        for &(t, nr, w) in knoepfe {
+            if (n..n + BLOCK).contains(&t) { a.setze_regler(nr, w); b.setze_regler(nr, w); }
+        }
+        for i in 0..BLOCK {
+            for &(t, ton, vel) in noten {
+                if t == n + i {
+                    if vel > 0.0 { a.note_an(ton, vel); b.note_an(ton, vel); } else { a.note_aus(ton); b.note_aus(ton); }
+                }
+            }
+            let ya = a.sample_stereo();
+            let yb = if schlaeft { (0.0, 0.0) } else { b.sample_stereo() };
+            l.abstand = l.abstand.max((ya.0 - yb.0).abs()).max((ya.1 - yb.1).abs());
+            let laut = yb.0.abs().max(yb.1.abs());
+            pa = if laut.is_nan() { f32::NAN } else { pa.max(laut) };
+            if l.erster_schlaf.is_some() { l.spitze_danach = l.spitze_danach.max(ya.0.abs()).max(ya.1.abs()); }
+            if l.erster_schlaf.is_none() && !(laut < SCHWELLE) { l.letzter_ton = n + i; }
+        }
+        if schlaeft {
+            geschlafen += BLOCK as u64;
+            l.schlafbloecke += 1;
+        } else {
+            let innen = b.innere_spitze();
+            let ein = if ereignis { 1.0 } else { 0.0 };
+            if stufe.block(ein, pa, innen) {
+                schlaeft = true;
+                l.erster_schlaf.get_or_insert(n + BLOCK);
+            }
+        }
+        n += BLOCK;
+    }
+    l
+}
+
+fn s(sek: f32) -> usize { (sek * SR) as usize }
+
+/// FM with a long modulator release behind a short carrier release: the output falls silent at once, the modulator envelope (the step's
+/// inner peak) keeps the device awake until it rests. Woken by the next note, the sleeper plays bit for bit what the twin plays: the
+/// envelopes rest at exactly 0 and a trig with `sync` restarts the operator phases.
+#[test]
+fn fm_modulator_haelt_wach_und_der_schlaefer_gleicht_dem_zwilling() {
+    let g = instr(r#"{"id":"f","art":"fm","algo":0,"o1_r":0.05,"o2_r":4,"o2_pegel":0.8,"o3_pegel":0,"o4_pegel":0}"#,
+        r#"{"von":"n.hz","nach":"f.hz"},{"von":"n.gate","nach":"f.gate"},{"von":"n.trig","nach":"f.trig"},{"von":"n.vel","nach":"f.vel"},{"von":"f.aus","nach":"o.x"}"#);
+    let u = pruefe(&g, SR);
+    assert!(u.tauglich, "{}", u.grund);
+    let noten = [(0, 57, 0.8), (s(0.5), 57, 0.0), (s(30.0), 60, 0.9), (s(30.5), 60, 0.0)];
+    let l = instrument_zwilling(uebersetze(&g, SR).unwrap(), uebersetze(&g, SR).unwrap(), u.grenze, s(33.0), &noten);
+    let schlaf = l.erster_schlaf.expect("never slept");
+    println!("FM\tlast sound {:.2} s\tfirst sleep {:.2} s\tskipped {}\tdistance {:e}", l.letzter_ton as f32 / SR, schlaf as f32 / SR, l.schlafbloecke, l.abstand);
+    // the carrier is silent about 0.1 s after the note-off; the modulator rests only after its own release (4 s to -60 dB, the
+    // snap at 1e-6 after 8 s): the hold of 2 s counts from there
+    assert!(l.letzter_ton < s(0.8), "the output rang until {}", l.letzter_ton);
+    assert!(schlaf > s(0.5 + 8.0 + 2.0) - BLOCK, "slept at {schlaf} while the modulator envelope rang");
+    assert!(schlaf < s(30.0));
+    assert!(l.spitze_danach > 0.1, "the second note must sound: {}", l.spitze_danach);
+    assert_eq!(l.abstand, 0.0, "the woken fm voice differs from the twin");
+}
+
+/// The kit of the listening project: two strikes, a sleep, a strike after the wake equals the twin bit for bit (an idle voice computes
+/// nothing, the bus clears its filters after half a second of silence). With the bus level at 0 the voices still ring inside: the
+/// device stays awake for them although the output is silent.
+#[test]
+fn trommeln_schlafen_gleich_dem_zwilling_und_klingen_hinter_dem_pegel_nach() {
+    let json = include_str!("../demos/drums-909.json");
+    let u = pruefe(json, SR);
+    assert!(u.tauglich, "{}", u.grund);
+    let noten = [(0, 36, 1.0), (10, 36, 0.0), (s(0.25), 46, 0.8), (s(0.3), 46, 0.0), (s(12.0), 38, 0.9), (s(12.1), 38, 0.0)];
+    let l = instrument_zwilling(uebersetze(json, SR).unwrap(), uebersetze(json, SR).unwrap(), u.grenze, s(14.0), &noten);
+    println!("KIT\tlast sound {:.2} s\tfirst sleep {:?}\tdistance {:e}", l.letzter_ton as f32 / SR, l.erster_schlaf.map(|t| t as f32 / SR), l.abstand);
+    assert!(l.erster_schlaf.is_some_and(|t| t < s(12.0)), "{:?}", l.erster_schlaf);
+    assert!(l.spitze_danach > 0.05);
+    assert_eq!(l.abstand, 0.0);
+    // the bus drive and filter turned while the kit sleeps: the twin glides there in 8 ms, the woken bus takes them at once
+    let knoepfe = [(s(6.0), 7, 0.95), (s(6.0), 8, 0.2)];
+    let l = instrument_zwilling_mit(uebersetze(json, SR).unwrap(), uebersetze(json, SR).unwrap(), u.grenze, s(14.0), &noten, &knoepfe);
+    println!("KIT-KNOPF	first sleep {:?}	distance {:e}", l.erster_schlaf.map(|t| t as f32 / SR), l.abstand);
+    assert!(l.erster_schlaf.is_some_and(|t| t < s(6.0)), "{:?}", l.erster_schlaf);
+    // the twin's one-pole smoother stalls where its step falls below half an ulp, about 1e-5 short of the target (measured distance
+    // 1.0e-5); the woken bus sits on the target. Without the wake (`Bus::nach_schlaf`) the distance is 0.34: the bus glides from the old values.
+    assert!(l.abstand < 1e-4, "the woken bus must stand where the twin's stands: {:e}", l.abstand);
+    // bus level 0 (`pegel` of the kit): silent output, the inner peak shows the ringing open hat
+    let g = instr(r#"{"id":"kit","art":"trommeln","pegel":0}"#, r#"{"von":"n.trig","nach":"kit.trig"},{"von":"n.vel","nach":"kit.vel"},{"von":"n.hz","nach":"kit.hz"},{"von":"kit.aus","nach":"o.x"}"#);
+    let u = pruefe(&g, SR);
+    assert!(u.tauglich, "{}", u.grund);
+    let mut p = uebersetze(&g, SR).unwrap();
+    p.note_an(46, 1.0);
+    let mut innen_max = 0.0f32;
+    for k in 0..s(0.2) / BLOCK {
+        let (_, pa, innen, _) = rechne(&mut p, &mut stille, k * BLOCK);
+        assert_eq!(pa, 0.0, "the closed bus level must leave the output silent");
+        innen_max = innen_max.max(innen);
+    }
+    assert!(innen_max > 1e-3, "the ringing hat must show in the inner peak: {innen_max}");
+}
+
+/// A held note behind a volume knob at 0 is silent at the output; the watched voice (gate, envelope, product) keeps the device awake.
+/// After the release the inner peak falls below the threshold although `hz` and `vel` of the note keep their values (they are not watched).
+#[test]
+fn gehaltene_note_hinter_lautstaerke_null_haelt_wach() {
+    let g = instr(&format!(r#"{VCA},{{"id":"vol","art":"regler","nr":1,"min":0,"max":1}},{{"id":"amp","art":"mul"}}"#),
+        &format!(r#"{VCA_K},{{"von":"vca.aus","nach":"amp.a"}},{{"von":"vol.aus","nach":"amp.b"}},{{"von":"amp.aus","nach":"o.x"}}"#));
+    let u = pruefe(&g, SR);
+    assert!(u.tauglich, "{}", u.grund);
+    let mut p = uebersetze(&g, SR).unwrap();
+    p.setze_regler(1, 0.0);
+    p.note_an(60, 0.7);
+    for k in 0..s(1.0) / BLOCK {
+        let (_, pa, innen, _) = rechne(&mut p, &mut stille, k * BLOCK);
+        assert_eq!(pa, 0.0);
+        assert!(innen > 0.4, "block {k}: the held voice must show in the inner peak, got {innen}");
+    }
+    p.note_aus(60);
+    let mut letzt = 1.0f32;
+    for k in 0..s(3.0) / BLOCK { letzt = rechne(&mut p, &mut stille, k * BLOCK).2; }
+    assert_eq!(letzt, 0.0, "after the release only hz and vel are left, and they are not watched");
+}
+
+/// Every eligible graph of the listening project falls asleep after a note and plays the next one after the wake. Bit equality is
+/// asked where no free phase is heard (phoenix: a strike sets every partial phase and the noise); hydra (LFO vibrato, chorus) and the
+/// analog bass (saw and square start from another phase) print their distance.
+#[test]
+fn taugliche_hoerprobe_graphen_schlafen_und_wachen() {
+    let wurzel = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("phoenix");
+    for (name, json) in HOERPROBE {
+        let u = pruefe(json, SR);
+        if !u.tauglich { continue; }
+        let lade = || uebersetze_mit_wurzel(json, SR, Some(&wurzel)).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let halte = halte_samples(u.grenze, SR) as usize;
+        // phoenix: a released voice runs for `ausklang` (8 s) before the hold starts
+        let wieder = s(1.0) + halte + s(if *name == "synth-phoenix" { 12.0 } else { 4.0 });
+        let noten = [(0, 48, 0.8), (s(0.5), 48, 0.0), (wieder, 55, 0.8), (wieder + s(0.5), 55, 0.0)];
+        let l = instrument_zwilling(lade(), lade(), u.grenze, wieder + s(2.0), &noten);
+        println!("WACH\t{name}\thold {:.1} s\tlast sound {:.2} s\tfirst sleep {:?}\tskipped {}\tdistance {:e}\tnext note peak {:.3}",
+            halte as f32 / SR, l.letzter_ton as f32 / SR, l.erster_schlaf.map(|t| t as f32 / SR), l.schlafbloecke, l.abstand, l.spitze_danach);
+        assert!(l.erster_schlaf.is_some_and(|t| t < wieder), "{name}: never slept before the next note");
+        assert!(l.spitze_danach > 1e-2, "{name}: the next note is silent");
+        if *name == "synth-phoenix" { assert_eq!(l.abstand, 0.0, "{name}"); }
+    }
+}
+
+/// The inner peak is only watched where a host reads it: an instrument that may not sleep (`ruhe` 0) does not pay for it, an
+/// eligible one does
+#[test]
+fn innere_spitze_nur_im_tauglichen_instrument() {
+    let tauglich = instr(VCA, &format!(r#"{VCA_K},{{"von":"vca.aus","nach":"o.x"}}"#));
+    // velocity as the only level: sounds on after the note-off, not eligible
+    let untauglich = instr(r#"{"id":"s","art":"saege"},{"id":"vca","art":"mul"}"#,
+        r#"{"von":"n.hz","nach":"s.hz"},{"von":"s.aus","nach":"vca.a"},{"von":"n.vel","nach":"vca.b"},{"von":"vca.aus","nach":"o.x"}"#);
+    let spitze = |json: &str| {
+        let mut p = uebersetze(json, SR).unwrap();
+        p.note_an(57, 0.8);
+        let mut aus = 0.0f32;
+        for _ in 0..BLOCK {
+            let y = p.sample_stereo();
+            aus = aus.max(y.0.abs()).max(y.1.abs());
+        }
+        (aus, p.innere_spitze())
+    };
+    assert!(pruefe(&tauglich, SR).tauglich && !pruefe(&untauglich, SR).tauglich);
+    let (aus, innen) = spitze(&tauglich);
+    assert!(aus > 0.01 && innen > 0.01, "the eligible instrument must report its peak: out {aus}, inner {innen}");
+    let (aus, innen) = spitze(&untauglich);
+    assert!(aus > 0.01, "the instrument must sound: {aus}");
+    assert_eq!(innen, 0.0, "a graph that never sleeps must not watch its slots");
 }

@@ -7,7 +7,12 @@ An explicit CYPHERDJ_KERN_CPUS (--kern-cpus) wins for the kern (stems = the othe
 A core count above the range is clamped (to cores - 1, at least 1) with a note on stderr; text that is not a number is an error.
 The kern process inherits the mask (CPUAffinity of the unit); the Hall choice inside the kern (waehle_hall_cpus) works inside it, there is no second source.
 
-Call: cores.py [--sysfs DIR] [--n 4] [--kern-cpus LIST] [--stems-cpus LIST]
+A test instance (--instanz) keeps off the studio: without an explicit kern list it takes its n cores from the physical cores that have no CPU in --meide
+(the studio CPUs; empty means the production plan), the LAST n of them by lowest CPU (on the dev box 4-7 12-15). With no free core it keeps the plain choice and prints a note.
+Its stems CPUs (without an explicit --stems-cpus) are all online CPUs minus the studio CPUs minus its kern CPUs; if that is empty it keeps the plain choice (all other online CPUs) and prints a note.
+An explicit kern list that overlaps the studio CPUs is an error unless --teilen (CYPHERDJ_KERN_CPUS_TEILEN=1).
+
+Call: cores.py [--sysfs DIR] [--n 4] [--kern-cpus LIST] [--stems-cpus LIST] [--instanz] [--meide LIST] [--teilen]
 Output (stdout, three lines): KERN_CPUS=<ranges, space separated, for CPUAffinity>  STEMS_CPUS=<ranges, comma separated>  KERN_KERNE=<n or ->
 Errors: return code 2, message on stderr. Notes (clamping, overlap): stderr, return code 0."""
 from __future__ import annotations
@@ -72,12 +77,18 @@ def physische_kerne(sysfs: str, aktiv: set[int]) -> list[list[int]]:
     return sorted(gruppen.values(), key=lambda g: g[0])
 
 
-def plane(n: int, kern_cpus: str = "", stems_cpus: str = "", sysfs: str = SYSFS) -> tuple[set[int], set[int], int | None, list[str]]:
-    """(kern CPUs, stems CPUs, n or None with explicit kern_cpus, notes). Raises ValueError with a readable message naming the variable."""
+def plane(n: int, kern_cpus: str = "", stems_cpus: str = "", sysfs: str = SYSFS,
+          meide: set[int] | None = None, instanz: bool = False, teilen: bool = False) -> tuple[set[int], set[int], int | None, list[str]]:
+    """(kern CPUs, stems CPUs, n or None with explicit kern_cpus, notes). Raises ValueError with a readable message naming the variable.
+    instanz: a test instance keeps off the studio CPUs `meide` (empty: the production plan's kern set), see the module doc."""
     notes: list[str] = []
     aktiv = online(sysfs)
     if not aktiv:
         raise ValueError(f"no online CPUs under {sysfs}")
+    if instanz:
+        meide = set(meide or ())
+        if not meide:
+            meide = plane(VORGABE_N, sysfs=sysfs)[0]
     if kern_cpus.strip():
         try:
             kern = liste_lesen(kern_cpus)
@@ -86,6 +97,8 @@ def plane(n: int, kern_cpus: str = "", stems_cpus: str = "", sysfs: str = SYSFS)
         if not kern <= aktiv:
             raise ValueError(f"CYPHERDJ_KERN_CPUS names CPUs that are not online: {bereiche(kern - aktiv, ',')}")
         n_aus = None
+        if instanz and not teilen and kern & meide:
+            raise ValueError(f"CYPHERDJ_KERN_CPUS overlaps the studio CPUs ({bereiche(kern & meide, ',')}); set CYPHERDJ_KERN_CPUS_TEILEN=1 to share")
     else:
         kerne = physische_kerne(sysfs, aktiv)
         if len(kerne) < 2:
@@ -94,7 +107,17 @@ def plane(n: int, kern_cpus: str = "", stems_cpus: str = "", sysfs: str = SYSFS)
         n = max(1, min(n, len(kerne) - 1))
         if n != gewollt:
             notes.append(f"CYPHERDJ_KERN_KERNE = {gewollt} is outside 1 to {len(kerne) - 1} (physical cores of this machine: {len(kerne)}), using {n}")
-        kern = {c for g in kerne[:n] for c in g}
+        wahl = kerne[:n]
+        if instanz:
+            frei = [g for g in kerne if not set(g) & meide]
+            if frei:
+                wahl = frei[-min(n, len(frei)):]
+                if len(wahl) != n:
+                    notes.append(f"test instance: only {len(wahl)} physical core(s) outside the studio CPUs {bereiche(meide, ',')}, using {len(wahl)} instead of {n}")
+                    n = len(wahl)
+            else:
+                notes.append(f"no core outside the studio CPUs ({bereiche(meide, ',')}) is free, using the shared choice")
+        kern = {c for g in wahl for c in g}
         n_aus = n
     if stems_cpus.strip():
         try:
@@ -107,6 +130,13 @@ def plane(n: int, kern_cpus: str = "", stems_cpus: str = "", sysfs: str = SYSFS)
             notes.append(f"CYPHERDJ_STEMS_CPUS overlaps the kern CPUs ({bereiche(stems & kern, ',')}): the stems share cores with the real-time kern")
     else:
         stems = aktiv - kern
+        if instanz:
+            # the non-real-time work of a test instance keeps off the studio CPUs too
+            frei = stems - meide
+            if frei:
+                stems = frei
+            elif stems:
+                notes.append(f"test instance: no CPU outside the studio CPUs ({bereiche(meide, ',')}) is left for the stems, using the shared choice")
     if not stems:
         raise ValueError("no CPU is left for the stems")
     return kern, stems, n_aus, notes
@@ -118,11 +148,18 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--n", default=str(VORGABE_N))
     ap.add_argument("--kern-cpus", default="")
     ap.add_argument("--stems-cpus", default="")
+    ap.add_argument("--instanz", action="store_true", help="test instance: keep off the studio CPUs")
+    ap.add_argument("--meide", default="", help="studio CPUs a test instance avoids (empty: the production plan)")
+    ap.add_argument("--teilen", action="store_true", help="allow an explicit kern list that overlaps the studio CPUs")
     a = ap.parse_args(argv)
     try:
         if not re.fullmatch(r"\d+", a.n):
             raise ValueError(f"CYPHERDJ_KERN_KERNE must be a whole number, is '{a.n}'")
-        kern, stems, n, notes = plane(int(a.n), a.kern_cpus, a.stems_cpus, a.sysfs)
+        try:
+            meide = liste_lesen(a.meide)
+        except ValueError as e:
+            raise ValueError(f"--meide: {e}") from None
+        kern, stems, n, notes = plane(int(a.n), a.kern_cpus, a.stems_cpus, a.sysfs, meide, a.instanz, a.teilen)
     except ValueError as e:
         print(f"djk-start: {e}. Nothing started.", file=sys.stderr)
         return 2

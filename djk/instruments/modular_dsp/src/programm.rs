@@ -42,6 +42,8 @@ pub struct Programm<const N: usize = MAX_STIMMEN> {
     /// `regler` nodes taken out of `schritte` (falten.rs), sorted by knob number; `falt_bereich[k]` = their range for knob k
     gefaltet: Vec<falten::Gefaltet>,
     falt_bereich: [(u32, u32); REGLER],
+    /// `konst`, `mul`, `add`, `transponiere` and `wahl` nodes that only knobs and constants feed, taken out of `schritte` (falten.rs)
+    kette: falten::Kette<N>,
     /// false: the folded nodes are evaluated in every sample (reference for tests)
     falten: bool,
     slots: Vec<SpurN<N>>,
@@ -140,13 +142,15 @@ impl<const N: usize> Programm<N> {
         let (zweige_an, probe) = (self.zweige, self.fehlerprobe);
         let (bend, modrad) = (self.bend, self.modrad);
         let Programm {
-            schritte, gefaltet, falten, slots, vorher, hz, gate, vel, trig, erste, regler, ein, uebersprungen,
+            schritte, gefaltet, kette, falten, slots, vorher, hz, gate, vel, trig, erste, regler, ein, uebersprungen,
             nullen: nullen_an, nullen_uebersprungen: nullen_zaehler, ..
         } = self;
         let nullen_an = *nullen_an;
         if !*falten {
             Self::werte_gefaltet_je_sample(gefaltet, slots, regler, n);
+            kette.alle_schmutzig();
         }
+        kette.lauf(slots, n);
         let (mut links, mut rechts) = (0.0f32, 0.0f32);
         let laenge = schritte.len();
         let mut pc = 0;
@@ -752,7 +756,7 @@ impl<const N: usize> Programm<N> {
                     slots[*wr] = or;
                     slots[*aus] = om;
                 }
-                Schritt::Phoenix { ein: q, wl, wr, d, p } => {
+                Schritt::Phoenix { ein: q, wl, wr, d, p, spitze } => {
                     let s: [SpurN<N>; 12] = std::array::from_fn(|j| spur(q[j], slots, vorher));
                     let mut o = [0.0; N];
                     for i in 0..n {
@@ -760,6 +764,8 @@ impl<const N: usize> Programm<N> {
                                             morph: s[7][i], spreiz: s[8][i], klang: s[9][i], klang_b: s[10][i], vel: s[11][i] };
                         o[i] = p.prozess(i, &x, d);
                     }
+                    // inner peak (ruhe.rs): a running voice counts as sound, also through a silent stretch of its file
+                    if spitze.an() { for i in 0..n { if p.aktiv(i) { spitze.merke(1.0); } } }
                     slots[*wl] = o;
                     slots[*wr] = o;
                 }
@@ -776,7 +782,7 @@ impl<const N: usize> Programm<N> {
                     let x: [SpurN<N>; 8] = std::array::from_fn(|j| spur(q[j], slots, vorher));
                     (slots[*aus], slots[*huelle]) = crate::metall::prozess_stimmen(m, e, sr, n, &x);
                 }
-                Schritt::Fm { hz, gate, trig, vel, index, rueck, zeit, op, aus, e, v } => {
+                Schritt::Fm { hz, gate, trig, vel, index, rueck, zeit, op, aus, e, v, spitze } => {
                     let (h, g, t) = (spur(*hz, slots, vorher), spur(*gate, slots, vorher), spur(*trig, slots, vorher));
                     let (ve, ix, rk, z) = (spur(*vel, slots, vorher), spur(*index, slots, vorher), spur(*rueck, slots, vorher), spur(*zeit, slots, vorher));
                     let ops: [SpurN<N>; crate::fm::NOP] = std::array::from_fn(|k| spur(op[k], slots, vorher));
@@ -785,6 +791,8 @@ impl<const N: usize> Programm<N> {
                         let eo: [f32; crate::fm::NOP] = std::array::from_fn(|k| ops[k][i]);
                         o[i] = v[i].prozess(e, sr, crate::fm::Eingabe { hz: h[i], gate: g[i], trig: t[i], vel: ve[i], index: ix[i], rueck: rk[i], zeit: z[i], op: eo });
                     }
+                    // inner peak (ruhe.rs): a modulator envelope ringing behind a silent carrier keeps the device awake
+                    if spitze.an() { for s in v[..n].iter() { spitze.merke(s.huelle_max()); } }
                     slots[*aus] = o;
                 }
                 Schritt::Granular { hz, trig, gate, x, groesse, dichte, pos, pos_zufall, tonhoehe, ton_zufall, breite, fenster, frieren, streuung, quelle, fenster_form, budget, wl, wr, e, m, g } => {

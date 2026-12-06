@@ -695,7 +695,7 @@ test('djk-hand proj_freeze und proj_export (Paket S3): Körper, Quelle cypher, s
   const werkzeuge = (await c.listTools()).tools;
   const fz = werkzeuge.find((x) => x.name === 'proj_freeze'), ex = werkzeuge.find((x) => x.name === 'proj_export');
   assert.deepEqual(fz.inputSchema.required, ['spur_id', 'an']);
-  assert.deepEqual(Object.keys(ex.inputSchema.properties).sort(), ['abgabe', 'abgriff', 'ausklang_beats', 'bis_beat', 'ohne_meta', 'ordner', 'von_beat', 'ziel']);   // ordner: export into a chosen folder; 1.10 Slice 2: abgriff neu; export delivery: abgabe, ziel, ohne_meta
+  assert.deepEqual(Object.keys(ex.inputSchema.properties).sort(), ['abgabe', 'abgriff', 'ausklang_beats', 'bis_beat', 'cover', 'ohne_meta', 'ordner', 'von_beat', 'ziel']);   // ordner: export into a chosen folder; 1.10 Slice 2: abgriff neu; export delivery: abgabe, ziel, ohne_meta
   for (const g of ['real time', 'ki_gestoppt', 'transport_laeuft', 'beschaeftigt', 'spur_leer', 'freeze_fehler']) assert.ok(fz.description.includes(g), `proj_freeze nennt ${g}`);
   for (const g of ['real time', 'ki_gestoppt', 'export_bereich', 'audio_fehlt', 'render_fehler', 'regler_quelle', 'lufs_i']) assert.ok(ex.description.includes(g), `proj_export nennt ${g}`);
   for (const g of ['abgabe_meta_setzen', 'ohne_meta', 'TSRC', 'TBPM', 'INITIALKEY', 'originator_reference']) assert.ok(ex.description.includes(g), `proj_export names ${g}`);

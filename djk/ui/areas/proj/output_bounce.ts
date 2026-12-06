@@ -240,7 +240,10 @@ async function tappe(ag: Ausgabe, z: ResamplePlan): Promise<{ datei: string; ken
     id = ag.ctx.sende('/k/arr/abgriff', { quelle: ag.ctx.quelle(), art: z.art, nr: z.nr, punkt: z.punkt === 'pre' ? 0 : 1, von_beat: z.von,
       bis_beat: z.bis, kennung });
     ag.abbruch.set(id, '');
-    const q = await ag.ctx.warteQuittung(id, undefined, false, 4000);   // 4 s: the default 400 ms reported a loaded core as not answering
+    // 4 s: the default 400 ms reported a loaded core as not answering. The stop of the server (schliesse) ends this wait too, as it does for the freeze:
+    // a stop that came before the core's receipt used to be held for the whole 4 s and then answered kein_kernstand
+    const q = await ag.bisSchluss(ag.ctx.warteQuittung(id, undefined, false, 4000));
+    if (q === 'geschlossen') fehl('resample_fehler', 'the server is shutting down; the resample was abandoned and nothing was saved');
     if (q === null) fehl('kein_kernstand', 'no answer from the core to /k/arr/abgriff');
     if (q.status === 6 || q.status === 7) abgriffAbgelehnt(q.grund, hatKarte(ag.offen().projekt));
     const e = await ende.versprechen;

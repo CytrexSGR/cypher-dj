@@ -17,6 +17,10 @@
 #   CYPHERDJ_KERN_CPUS="<list>", CYPHERDJ_STEMS_CPUS="<list>"  (environment) set the kern or the stems CPUs explicitly and win. Changed behaviour of CYPHERDJ_KERN_CPUS
 #                   (until 2026-11-06 the stems were fixed at 2-7,10-15): the stems are now all OTHER online CPUs, a CPU that is not online is a start error (2), and the list
 #                   is written back normalised as ranges ("0 1 8 9" -> "0-1 8-9"). CYPHERDJ_STEMS_CPUS overlapping the kern CPUs gives a note, not an error.
+#   Test instance (--instanz): its kern CPUs come from the cores the studio does not use (the CPUAffinity of the loaded cypherdj-kern.service, else the production plan; dev box:
+#                   4-7 12-15; with fewer free cores it uses those and prints a note). CYPHERDJ_STUDIO_CPUS="<list>" (test seam, may be empty) replaces the unit query.
+#                   An explicit CYPHERDJ_KERN_CPUS that overlaps the studio CPUs is refused (2) unless CYPHERDJ_KERN_CPUS_TEILEN=1. Start line "Cores: test instance, ...".
+#                   Its stems CPUs (no explicit CYPHERDJ_STEMS_CPUS) are the online CPUs minus the studio CPUs minus its kern CPUs; if none is left it keeps all other online CPUs and prints a note.
 #   CYPHERDJ_PYTHON=<absoluter Pfad>   (Umgebung, keine Option) Python der Oberfläche (Werkstatt-Aufträge, waveform.py); ohne: die Vorgabe der Seite (pythonVorgabe).
 #                   [--kern-konfig DATEI] [--leitstand-konfig DATEI] [--kit-ordner DIR] [--ohne-pruefmodus] [--journal voll|schlank] [--tempo BPM]
 #         djk-start --zustand [--instanz a..i]
@@ -245,7 +249,7 @@ zustand() {
   echo "  output   master ${MASTER}L + ${MASTER}R${CUE:+, cue ${CUE}L + ${CUE}R}$([ "$TON_FREI" = 1 ] && echo '  (REAL OUTPUT, --ton-frei)')"
   [ -n "${KERN_MASTER:-}" ] && [ "$KERN_MASTER" != "$MASTER" ] && echo "  kern     names under pw-jack: master ${KERN_MASTER}L/R${KERN_CUE:+, cue ${KERN_CUE}L/R}"
   echo "  ports    kern udp $P_KERN, leitstand ws $P_WS, page $P_OF"
-  echo "  kern     $([ "$PRUEF" = 1 ] && echo 'test mode (--pruefmodus, hand of the page arrives)' || echo 'without test mode (page hand does not arrive)')"
+  echo "  kern     $([ "$PRUEF" = 1 ] && echo 'page control on (--pruefmodus: the page reaches the kern)' || echo 'page control off (without --pruefmodus: the page does not reach the kern)')"
   echo "  material $ARBEITSBESTAND"
   echo "  open     $URL"
 }
@@ -353,12 +357,31 @@ fi
 # the kern process (CPUAffinity of the unit; core 0 holds the JACK callback and the rest, the others the Hall workers, which the kern picks inside this mask), all other
 # online CPUs belong to the stems (demucs, handed to the page as CYPHERDJ_STEMS_CPUS). Explicit CYPHERDJ_KERN_CPUS (kern) and CYPHERDJ_STEMS_CPUS (stems) win.
 # CYPHERDJ_SYSFS_CPU: another sysfs tree (tests).
+# A test instance ($I) keeps off the studio's CPUs (plan 2026-12-06 decision 6): the studio set is CYPHERDJ_STUDIO_CPUS (test seam, may be empty) or else the
+# CPUAffinity of the loaded studio unit cypherdj-kern.service (read only; empty when it is not loaded, then cores.py uses the production plan). An explicit
+# CYPHERDJ_KERN_CPUS that overlaps the studio set is refused (2) unless CYPHERDJ_KERN_CPUS_TEILEN=1.
+# The stems CPUs of an instance exclude the studio set too (online minus studio minus its kern; if that is empty cores.py keeps today's choice and prints a note).
+KERNE_INST=(); STUDIO_CPUS=""
+if [ -n "$I" ]; then
+  if [ -n "${CYPHERDJ_STUDIO_CPUS+x}" ]; then STUDIO_CPUS=$CYPHERDJ_STUDIO_CPUS
+  elif [ "$(systemctl --user show -p LoadState --value cypherdj-kern.service 2>/dev/null)" = loaded ]; then
+    STUDIO_CPUS=$(systemctl --user show -p CPUAffinity --value cypherdj-kern.service 2>/dev/null)
+  fi
+  [[ "$STUDIO_CPUS" =~ ^[0-9,\ -]*$ ]] || { echo "djk-start: studio CPU list '$STUDIO_CPUS' malformed. Nothing started." >&2; exit 2; }
+  KERNE_INST=(--instanz --meide "$STUDIO_CPUS")
+  [ "${CYPHERDJ_KERN_CPUS_TEILEN:-}" = 1 ] && KERNE_INST+=(--teilen)
+fi
 KERNE_AUS=$(python3 "$HIER/cores.py" --sysfs "${CYPHERDJ_SYSFS_CPU:-/sys/devices/system/cpu}" --n "${CYPHERDJ_KERN_KERNE:-4}" \
-  --kern-cpus "${CYPHERDJ_KERN_CPUS:-}" --stems-cpus "${CYPHERDJ_STEMS_CPUS:-}") || exit 2
+  --kern-cpus "${CYPHERDJ_KERN_CPUS:-}" --stems-cpus "${CYPHERDJ_STEMS_CPUS:-}" ${KERNE_INST[@]+"${KERNE_INST[@]}"}) || exit 2
 KERN_CPUS=$(sed -n 's/^KERN_CPUS=//p' <<<"$KERNE_AUS"); STEMS_CPUS=$(sed -n 's/^STEMS_CPUS=//p' <<<"$KERNE_AUS"); KERN_KERNE=$(sed -n 's/^KERN_KERNE=//p' <<<"$KERNE_AUS")
 [[ "$KERN_CPUS" =~ ^[0-9][0-9\ ,-]*$ && "$STEMS_CPUS" =~ ^[0-9][0-9,-]*$ ]] || { echo "djk-start: CPU lists '$KERN_CPUS' / '$STEMS_CPUS' malformed. Nothing started." >&2; exit 2; }
 if [ "$KERN_KERNE" = - ]; then KERN_TXT="kern process CYPHERDJ_KERN_CPUS"; else KERN_TXT="kern process $KERN_KERNE physical cores"; fi
-echo "Cores: $KERN_TXT (CPUs $KERN_CPUS), stems CPUs $STEMS_CPUS" >&2
+if [ -n "$I" ]; then
+  if [ -n "$STUDIO_CPUS" ]; then _stu=$STUDIO_CPUS; else _stu=$(python3 "$HIER/cores.py" --sysfs "${CYPHERDJ_SYSFS_CPU:-/sys/devices/system/cpu}" | sed -n 's/^KERN_CPUS=//p'); fi
+  echo "Cores: test instance, kern CPUs $KERN_CPUS (outside the studio CPUs $_stu), stems CPUs $STEMS_CPUS" >&2
+else
+  echo "Cores: $KERN_TXT (CPUs $KERN_CPUS), stems CPUs $STEMS_CPUS" >&2
+fi
 VARS=(--var "MASTER=$KMASTER" --var "CUE_ARG=$CUE_ARG" --var "TON_FREI=$TF_ARG" --var "KERN_ARGS=$KERN_ARGS" --var "KERN_CPUS=$KERN_CPUS" --var "STEMS_CPUS=$STEMS_CPUS"
       --var "NODE=$NODE" --var "KERN_CLIENT=$KERN_CLIENT" --var "LEITSTAND_ARGS=$LS_ARGS" --var "OBERFLAECHE_ARGS=$OF_ARGS"
       --var "KERN_PORT=$P_KERN" --var "LINK_PORT=$P_LINK" --var "AUSGANG_US=$AUSGANG_US")
@@ -653,8 +676,8 @@ verbunden() { pw-link -l | grep -A8 -x "$1" | grep -q -- "|-> *$2"; }
 T0=$(date '+%Y-%m-%d %H:%M:%S')
 echo "djk-start: cypherdj$SFX, load $(cut -d' ' -f1-3 /proc/loadavg)"
 if [ "$PRUEF" = 1 ]; then
-  echo "  test mode  ON: kern runs with --pruefmodus, so the page's hand (/test/hand) arrives; default until slice 35"
-  echo "             (hand_osc). Not for the real set. Off with --ohne-pruefmodus (EMERGENCY.md §3)."
+  echo "  page control ON: kern runs with --pruefmodus, so the page's faders and buttons (/test/hand) reach the kern; default until slice 35"
+  echo "             (hand_osc). Off with --ohne-pruefmodus (EMERGENCY.md §3)."
 else
   echo "  kern runs without --pruefmodus (--ohne-pruefmodus): the page's faders and buttons do NOT reach the kern."
 fi

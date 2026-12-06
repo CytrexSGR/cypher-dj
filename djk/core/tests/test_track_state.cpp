@@ -1,5 +1,5 @@
-// mehrkern slice 3.2, task 7: the kern reports the track phases on the Hall pool (event SPUR_ZUSTAND, /zustand/spur_pool ,iiiiiiiii: an, modus, blocks_parallel,
-// einheiten_worker, einheiten_caller, seriell_summe, haengt, spaet, zurueck), the way it reports the Hall pool (test_hall_zustand): at once on a change of an, modus,
+// mehrkern slice 3.2, task 7: the kern reports the track phases on the Hall pool (event SPUR_ZUSTAND, /zustand/spur_pool ,iiiiiiiiiii: an, modus, blocks_parallel,
+// einheiten_worker, einheiten_caller, seriell_summe, haengt, spaet, zurueck, and since task 3.2 of 2026-12-06 bk_schlafend, bk_geschlafen_bloecke of the instrument sleep, 0 here), the way it reports the Hall pool (test_hall_zustand): at once on a change of an, modus,
 // haengt, spaet and otherwise every 24 000 samples (2 Hz). The running counters and zurueck change every block (a take-back of an unstarted job is normal, not late):
 // they ride along with the beat only and never cause a message of their own.
 //   1  no pool, tracks  an 0, modus 0, worker 0, parallel 0; seriell GROWS (every block with tracks is a serial phase, also without a pool); 2 or 3 messages in 200 blocks
@@ -99,6 +99,7 @@ int main() {
                   l->spur_blocks_parallel, l->spur_einheiten_worker, l->spur_einheiten_caller, l->spur_seriell, l->spur_haengt, l->spur_spaet, l->spur_zurueck, zaehle(x));
       PRUEF(l->spur_an == 0 && l->spur_modus == 0 && l->spur_blocks_parallel == 0 && l->spur_einheiten_worker == 0 && l->spur_haengt == 0 && l->spur_spaet == 0 && l->spur_zurueck == 0);
       PRUEF(l->spur_seriell > 0);   // the serial phases are counted without a pool as well (the docs say so)
+      PRUEF(l->spur_bk_schlafend == 0 && l->spur_bk_geschlafen_bloecke == 0);   // task 3.2: no Baukasten track here, and the sleep is off in tests
     }
     // without a pool the state never changes: first cycle and the beat only
     PRUEF(zaehle(x) >= 2 && zaehle(x) <= 3);

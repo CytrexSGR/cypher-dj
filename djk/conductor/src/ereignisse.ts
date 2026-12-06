@@ -109,7 +109,7 @@ const ZUSTAND_OHNE: Readonly<Record<string, readonly string[]>> = {
   '/zustand/arr': ['projekt_beat'],
   '/zustand/warp': [],
   '/zustand/rec': ['projekt_beat'],
-  '/zustand/spur_pool': ['blocks_parallel', 'einheiten_worker', 'einheiten_caller', 'seriell_summe', 'zurueck'],
+  '/zustand/spur_pool': ['blocks_parallel', 'einheiten_worker', 'einheiten_caller', 'seriell_summe', 'zurueck', 'bk_schlafend', 'bk_geschlafen_bloecke'],   // task 3.2: the instrument sleep moves with the music
   '/zustand/hall_pool': [],
   '/zustand/ins_host': [],
   '/nb': ['w'],

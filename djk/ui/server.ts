@@ -141,7 +141,7 @@ export class Oberflaeche {
   private readonly stand = { regler: {} as Record<string, number>, decks: {} as Record<string, Felder>, geladen: {} as Record<string, Felder>,
     fx: [null, null] as (Felder | null)[], fxZuweisung: [{}, {}, {}] as Record<string, boolean>[],   // index 0 = FX1, 1 = FX2, 2 = FX3 (the remix insert on fx/3: any source channel, never master)
     hallPool: null as { an: boolean; faeden: number; spaet: number; zurueck: number } | null,   // mehrkern Task 5: the kern's /zustand/hall_pool (2 Hz and on change); null until it came, i.e. an old kern only: a kern without a pool sends nine zeros, which become {an: false, modus: 'aus', ...}
-    spurPool: null as { an: boolean; modus: 'aus' | 'an' | 'auto'; blocks_parallel: number; einheiten_worker: number; einheiten_caller: number; seriell: number; haengt: number; spaet: number; zurueck: number } | null,   // mehrkern slice 3.2 Task 8: the kern's /zustand/spur_pool (2 Hz and on change); null until it came, i.e. no pool or an old kern
+    spurPool: null as { an: boolean; modus: 'aus' | 'an' | 'auto'; blocks_parallel: number; einheiten_worker: number; einheiten_caller: number; seriell: number; haengt: number; spaet: number; zurueck: number; bk_schlafend: number; bk_geschlafen_bloecke: number } | null,   // mehrkern slice 3.2 Task 8: the kern's /zustand/spur_pool (2 Hz and on change); null until it came, i.e. no pool or an old kern
     kanalLimiter: null as { gebaut: boolean; latenz_samples: number } | null,   // 1.15 A5c: the kern's own word (/e/kanal_limiter); null until it came, a new kern says it again on its first hallo
     fxRouting: 'post_fader' as 'post_fader' | 'insert',   // Ohr T18: wo der Beat-FX in den Kanalzügen sitzt (Stand des Kerns)
     graphen_geladen: {} as Record<string, string> };   // Baukasten S12/S16: channel -> graph as the kern reports it (/e/graph); optimistic after a POST
@@ -358,7 +358,8 @@ export class Oberflaeche {
     if (neuerKern || gebremst) this.stand.hallPool = null;   // mehrkern Task 5: a new kern says it again within 0.5 s, or has no pool
     if (neuerKern || gebremst) this.stand.spurPool = null;   // mehrkern slice 3.2 Task 8: a new kern says it again within 0.5 s, or has no pool
     if (d.adresse === '/zustand/spur_pool') this.stand.spurPool = { an: Number(f.an) === 1, modus: (['aus', 'an', 'auto'] as const)[Number(f.modus)] ?? 'aus', blocks_parallel: Number(f.blocks_parallel),
-      einheiten_worker: Number(f.einheiten_worker), einheiten_caller: Number(f.einheiten_caller), seriell: Number(f.seriell_summe), haengt: Number(f.haengt), spaet: Number(f.spaet), zurueck: Number(f.zurueck) };   // real boolean and mode text for /lage, nothing from the config
+      einheiten_worker: Number(f.einheiten_worker), einheiten_caller: Number(f.einheiten_caller), seriell: Number(f.seriell_summe), haengt: Number(f.haengt), spaet: Number(f.spaet), zurueck: Number(f.zurueck),
+      bk_schlafend: Number(f.bk_schlafend ?? 0), bk_geschlafen_bloecke: Number(f.bk_geschlafen_bloecke ?? 0) };   // real boolean and mode text for /lage, nothing from the config; task 3.2: the instrument sleep (0 from a kern without it)
     if (d.adresse === '/zustand/hall_pool') this.stand.hallPool = { an: Number(f.an) === 1, faeden: Number(f.faeden), spaet: Number(f.spaet), zurueck: Number(f.zurueck) };   // mehrkern Task 5: real boolean for /lage
     if (d.adresse === '/e/kanal_limiter') this.stand.kanalLimiter = { gebaut: Number(f.gebaut) === 1, latenz_samples: Number(f.latenz_samples) };   // A5c: real boolean for the page (=== true)
     if (d.adresse === '/e/fx/routing') this.stand.fxRouting = Number(f.routing) === 1 ? 'insert' : 'post_fader';

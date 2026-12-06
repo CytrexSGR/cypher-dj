@@ -253,7 +253,9 @@
     "seriell": 0,
     "haengt": 0,
     "spaet": 0,
-    "zurueck": 0
+    "zurueck": 0,
+    "bk_schlafend": 0,
+    "bk_geschlafen_bloecke": 0
    },
    "studio": {
     "stroeme": [
@@ -654,7 +656,9 @@
     "seriell": 0,
     "haengt": 0,
     "spaet": 0,
-    "zurueck": 0
+    "zurueck": 0,
+    "bk_schlafend": 0,
+    "bk_geschlafen_bloecke": 0
    },
    "studio": {
     "stroeme": [

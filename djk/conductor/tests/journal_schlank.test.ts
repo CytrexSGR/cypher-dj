@@ -104,9 +104,9 @@ test('mode schlank: status lines only when the data differ from the last journal
   assert.equal(w('schlank', 'kern', '/zustand/rec', rec(), m), true);
   assert.equal(w('schlank', 'kern', '/zustand/rec', rec({ projekt_beat: 2 }), m), false);
   assert.equal(w('schlank', 'kern', '/zustand/rec', rec({ luecken: 1 }), m), true);
-  const pool = (o: Record<string, number> = {}) => ({ an: 1, modus: 1, blocks_parallel: 1, einheiten_worker: 1, einheiten_caller: 1, seriell_summe: 1, haengt: 0, spaet: 0, zurueck: 0, ...o });
+  const pool = (o: Record<string, number> = {}) => ({ an: 1, modus: 1, blocks_parallel: 1, einheiten_worker: 1, einheiten_caller: 1, seriell_summe: 1, haengt: 0, spaet: 0, zurueck: 0, bk_schlafend: 0, bk_geschlafen_bloecke: 0, ...o });
   assert.equal(w('schlank', 'kern', '/zustand/spur_pool', pool(), m), true);
-  for (const f of ['blocks_parallel', 'einheiten_worker', 'einheiten_caller', 'seriell_summe', 'zurueck']) {
+  for (const f of ['blocks_parallel', 'einheiten_worker', 'einheiten_caller', 'seriell_summe', 'zurueck', 'bk_schlafend', 'bk_geschlafen_bloecke']) {
     assert.equal(w('schlank', 'kern', '/zustand/spur_pool', pool({ [f]: 77 }), m), false, `${f} is ignored`);
   }
   assert.equal(w('schlank', 'kern', '/zustand/spur_pool', pool({ spaet: 1 }), m), true, 'spaet is compared');

@@ -133,7 +133,7 @@ def surge():
     if os.path.isfile(p):
         melde("OK", "Surge XT is installed")
     else:
-        melde("NOTE", "Surge XT is not installed; bass and melody use the built-in instruments", "install it with djk/hosts/carla/install_surge.sh")
+        melde("NOTE", "Surge XT is not installed; bass and melody use the built-in instruments", "optional: put the Surge XT LV2 bundle at ~/.local/lib/cypherdj/lv2/Surge XT.lv2/ (see INSTALL.md, Instruments)")
 
 
 def carla():

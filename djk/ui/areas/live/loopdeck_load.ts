@@ -41,7 +41,7 @@ export interface LadeAbhaengig {
 // a catalogue one-shot: the file to copy, its identity and the length the catalogue knows (frames at 48 kHz, 0 = unknown)
 export interface Einmal { datei: string; sha: string; frames: number }
 export type Quelle = { loop: string } | { sha: string } | { modul: string; stem?: string } | { von_deck: number } | { von_seq: number };
-export interface Geladen { name: string; sha256: string; pfad: string; abs: string; frames: number; art: 'loop' | 'einmal'; beats?: number; bpm?: number }
+export interface Geladen { name: string; sha256: string; pfad: string; abs: string; frames: number; art: 'loop' | 'einmal'; beats?: number; bpm?: number; hinweis?: string }
 
 const dateiTeil = (s: string): string => s.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'cell';
 export const klemmeBpm = (b: number): number => Math.min(TEMPO_MAX, Math.max(TEMPO_MIN, b));

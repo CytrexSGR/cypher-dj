@@ -23,6 +23,7 @@
 #include "cypherdj/arr_pdc.h"
 #include "cypherdj/arr_returns.h"
 #include "cypherdj/arr_track_phase.h"
+#include "cypherdj/arr_sperr_sink.h"   // real-time headroom task 2.2: the gate of a silent track
 #include "cypherdj/arr_types.h"   // W2-K1: the sink interface, freeze, tap, state and launcher types
 #include "cypherdj/arr_playback.h"
 #include "cypherdj/midi_stufe.h"
@@ -241,6 +242,7 @@ class Arrangement {
   int pdc_historie(int key) const { return pdc_.historie(key); }             // test seam: samples a delay place holds (0: no ring in use)
   // mehrkern task 4: the pool the return Halls compute on (reverb_pool.h); nullptr = serial. Not owned. Before the first block.
   void setze_hall_pool(HallPool* p) {
+    spur_abkopplung_aufloesen(0);   // task 2.2: a worker the track phase left behind still uses this arrangement: it ends and is collected before the pool goes (main at exit)
     ret_.setze_pool(p);
     spur_pool_ = p;
     spur_plan_gueltig_ = false;   // the lane count follows the pool: the plan is rebuilt at the start of the next block
@@ -261,6 +263,10 @@ class Arrangement {
   void setze_zyklus_start(int64_t ns) { zyklus_start_ns_ = ns; }
   int64_t zyklus_start() const { return zyklus_start_ns_; }   // test seam: what the kern handed in for the last sub-block
   const ArrSpurLauf& spur_lauf() const { return spur_lauf_; }                 // counters of the scheduler
+  // Real-time headroom task 2.2: no swap while a decoupled worker still reads the snapshot; collects the done ones, false = the swap waits (counts tausch_verschoben). Callback thread, before block().
+  bool tausch_frei(int64_t s);   // s: the sample an all-off of a returning track gets; tausche() waits for a late worker as the last resort
+  bool spur_ausgesetzt(int spur) const { return spur >= 0 && spur < ARR_SPUREN && spur_halter_[spur] >= 0; }   // the track is silent: a late worker still holds its unit
+  uint32_t spur_abgekoppelt() const { return spur_abgek_; }                  // bit w: pool worker w is decoupled (callback thread)
   const ArrArbeit& spur_arbeit(int b) const { return spur_arbeit_[b < 0 ? 0 : (b >= ARR_ARBEIT_BAHNEN ? ARR_ARBEIT_BAHNEN - 1 : b)]; }   // test seam: the lane struct (einheiten)
   const ArrSpurPlan& spur_plan() const { return spur_plan_; }                 // test seam: the plan as built
   const ArrStreifenMaske& kette_einheit() const { return kette_einheit_; }   // test seam (strand 12 B2): the tracks whose chain ran in their track unit in the last block
@@ -879,10 +885,27 @@ class Arrangement {
   int64_t zyklus_start_ns_ = 0;                 // callback only: see setze_zyklus_start
   SpurTest spur_test_;
   static void spur_einheit(void* ctx, int spur, ArrArbeit& a);
+  static void spur_festschreiben(void* ctx, int spur, ArrArbeit& a);   // decision 2: the commit of a lane unit (scratch -> track bus), only while the unit owns its state
   static void spur_rest(void* ctx);
-  void spur_rest_lauf();
+  void spur_rest_lauf(int64_t s0, int m);
   void spur_nach_join();   // on the caller after the join (or after the serial path): a rest track that has become lane-capable drops the plan
-  void spur_einheit_ausfuehren(int spur, int64_t s0, int m, ArrArbeit& a);
+  // A lane unit: sink, trim, chain (kette) into the scratch of `a`, then the commit (fest: serial path). It copies the snapshot sn, chain pointer and trim at its start (review M2).
+  void spur_einheit_ausfuehren(int spur, const ArrSnapshot* sn, int64_t s0, int m, ArrArbeit& a, const ArrStreifenMaske& kette, bool fest);
+  void spur_bus_schreiben(int spur, int m, ArrArbeit& a);   // the copy of the commit: fade-in of a track back from a drop, the last sample for the next fade
+  // Real-time headroom task 2.2: the pool worker still holding the unit of track i (-1: none); the track fades out when dropped, is silent (sink gated) until collected, fades in after. Callback thread.
+  int8_t spur_halter_[ARR_SPUREN];
+  uint32_t spur_abgek_ = 0;                      // bit w: worker w is decoupled (mirror of HallPool::abgekoppelt for the workers this phase left behind)
+  int16_t spur_einblenden_[ARR_SPUREN] = {};     // samples of the fade-in still to go (ramp from 0 over SPUR_BLENDE, counted across blocks); written by the track's commit and by the caller between phases
+  float letzt_l_[ARR_SPUREN] = {}, letzt_r_[ARR_SPUREN] = {};   // the last sample a commit wrote (the start of the fade of a drop)
+  bool spur_aus_verpasst_[ARR_SPUREN] = {};      // the gate swallowed a note-off or an all-off of the track: the sink gets an all-off when the track comes back
+  ArrStreifenMaske kette_phase_;                 // kette_einheit_ of the last forked phase: the only mask a lane unit reads (the caller rewrites kette_einheit_ every block)
+  const ArrSnapshot* q_snap_ = nullptr;          // the snapshot of the last forked phase: the only snapshot a lane unit reads (snap_ changes in noten_block for a moment)
+  static constexpr int SPUR_BLENDE = 64;
+  mutable ArrSperrSenke spur_sperre_;   // the gate of a silent track (arr_sperr_sink.h)
+  ArrSenke* senke_roh(const ArrSnapshot* s, int spur) const;   // senke_fuer without the gate (the units, the collection)
+  void spur_einsammeln(uint32_t bits, int64_t s0);             // workers collected (bit w): their lane's chain reports are merged, their tracks come back
+  void spur_ersatz(int spur, int m);                           // the fade of a dropped track into its bus
+  void spur_abkopplung_aufloesen(int64_t s);   // waits for every decoupled worker (one unit each) and collects it; never the real-time path of a block: a swap that comes anyway, a pool change, a freeze, tap or export run (review M1)
   // Strand 12 B2 (mehrkern 3.3): the tracks whose trim and insert chain run inside their own track unit, on the lane that renders them, instead of in mischen().
   // Written on the caller only, in spur_quelle() before the fork (kette_einheit_planen); the units and mischen() read it. A track qualifies iff it has a chain or tail (ins_.hat),
   // it is a lane unit of spur_plan_ (not a rest track), no sink fades a track out (n_weg_ == 0), no stage it owns listens to a key (row sc or structural), it is no key source
@@ -890,7 +913,9 @@ class Arrangement {
   ArrStreifenMaske kette_einheit_;
   bool kette_einheit_aus_ = false;              // test seam: true = every chain stays in mischen() (the reference of the old order)
   void kette_einheit_planen();
-  void trim_anwenden(int i, int m);             // container core K7: the track trim in front of everything the strip does (the unit for a qualified track, mischen() for the others)
+  void trim_anwenden(int i, int m) { trim_anwenden(i, m, bus_l_[i], bus_r_[i]); }   // container core K7: the track trim in front of everything the strip does (the unit for a qualified track, mischen() for the others)
+  void trim_anwenden(int i, int m, float* l, float* r) { trim_wert_anwenden(w_[i][ARR_F_TRIM], m, l, r); }   // the same on a buffer of the track (the unit's scratch, task 2.2)
+  static void trim_wert_anwenden(const Wert& tr, int m, float* l, float* r);   // the trim of a copied value (a lane unit copies it at its start, review M2)
   int64_t q_s0_ = 0;                          // position of the running phase Q, written before schicke
   int q_m_ = 0;
   static constexpr int SPUR_MIN_LAST = 512;     // live units times block length below which the phase stays serial; task 9 sweep: 4 units already win (-60 us at 256, -25 us at 128), fewer were not measured

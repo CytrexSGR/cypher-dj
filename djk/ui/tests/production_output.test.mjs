@@ -112,6 +112,13 @@ test('ergebnisText: unchanged for an answer without abgaben or ziel', () => {
   assert.deepEqual(ergebnisText({ ...basis, abgaben: [] }), ergebnisText(basis), 'an empty list changes nothing');
 });
 
+test('ergebnisText: a failed aac, ogg or opus entry is labelled by its kbps, never undefined', () => {
+  const k = (format, kbps, rate_hz) => ({ format, rate_hz, kbps, datei: null, fehler: 'no encoder', lufs_i: null, lra: null, true_peak_dbtp: null });
+  const r = ergebnisText({ ...basis, abgaben: [k('aac', 256, 44100), k('ogg', 192, 48000), k('opus', 160, 48000)] });
+  assert.equal(r.text, `${heute} · 256kbps-44k FAILED · 192kbps-48k FAILED · 160kbps-48k FAILED`);
+  assert.ok(!r.titel.includes('undefined'));
+});
+
 test('ergebnisText: deliveries, a failed one, the target lines and the warning flag', () => {
   const zwei = ergebnisText({ ...basis, abgaben: [ab16, abMp3] });
   assert.equal(zwei.text, `${heute} · 16bit-44k TP −0.2 · 320kbps-44k TP +0.3`);

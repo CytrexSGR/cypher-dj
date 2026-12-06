@@ -8,7 +8,7 @@
 //   b  a + one SEQ deck on place 2   (two patterns on Baukasten graphs = two Baukasten tracks)
 //   c  a + SEQ decks on places 2 and 4 (four Baukasten tracks)
 // Per cell the kern's /zustand/kern (cb_max_us per 1 s window, 20 Hz) and /zustand/spur_pool (2 Hz: an, modus, blocks_parallel, einheiten_worker,
-// einheiten_caller, seriell_summe, haengt, spaet, zurueck) are recorded through the same subscription the leitstand uses. The result is a JSON file
+// einheiten_caller, seriell_summe, haengt, spaet, zurueck, abgekoppelt, ausgesetzt, tausch_verschoben, bk_schlafend, bk_geschlafen_bloecke) are recorded through the same subscription the leitstand uses. The result is a JSON file
 // `<out>/<tag>.json` (cells with max and median of the cb_max windows, the pool counters at start and end and their difference) and the raw JSONL
 // `<out>/<tag>_monitor.jsonl`. Run it only against a test instance (djk-start --instanz <a..i>), never against the live studio.
 import fs from 'node:fs';

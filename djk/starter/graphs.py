@@ -102,12 +102,31 @@ def installiere_proben(ziel: Path) -> list[str]:
 PHOENIX_ORDNER = Path(__file__).resolve().parents[1] / "instruments" / "modular_dsp" / "phoenix"
 
 
+# sha256 of every earlier factory version of the shipped Phoenix files (git history): such a file in a sample folder is replaced by the
+# current one, because it was never edited by its owner (2026-12-06: the files were retuned, they had played up to 8.5 cents sharp)
+PHOENIX_ALTE_FABRIK = frozenset({
+    "0b2a5123bdfc4c1d3095a6ecc3cfdeca1cb54d9cef16ab4504ce753a9a25ba7a",
+    "7ea9b320b1f9a89570c50bfa307a084d9f916552ea2f998f242f806824a83cbd",
+    "9a85467afc03d4b6906640e576a56e50a744669d27d516cba6fb59063eb8dea0",
+    "aa0e57330e45a002d88a568f67ab36ffcce57a8c524e2af0211692ada4c9a4e5",
+    "ade62ceb4980493b98abdc48e8609f40260e83a37f200b8f6503431855394ae3",
+    "bf771f0035c5379848088d363460c7b186c4276e45eb985362d465841270db60",
+    "c14c42bd795d4ac2648b1cbc78d9f1c4f115be7ce3054b769d88d010779561fc",
+    "c81a9c821fb3d79620e98b7e9889fdb33c4b186de44dfc18554ea14788feba1c",
+    "f112f053f5431c921c26f0393ed549180cd84768ad661fb9bbc5f22632a72c24",
+})
+
+
 def installiere_phoenix(ziel: Path) -> list[str]:
-    """Copies every shipped Phoenix partial file (instruments/modular_dsp/phoenix/*.phx) into <ziel>/samples when absent;
-    returns the names written. An existing file is kept whatever it contains."""
+    """Copies every shipped Phoenix partial file (instruments/modular_dsp/phoenix/*.phx) into <ziel>/samples when absent, and over a file
+    that is an earlier factory version (PHOENIX_ALTE_FABRIK); returns the names written. Any other existing file is kept."""
     neu: list[str] = []
     for q in sorted(PHOENIX_ORDNER.glob("*.phx")):
-        if schreibe_wenn_fehlt(q.read_bytes(), ziel / "samples" / q.name):
+        z = ziel / "samples" / q.name
+        if z.is_file() and _sha256(z) in PHOENIX_ALTE_FABRIK:
+            z.write_bytes(q.read_bytes())
+            neu.append(q.name)
+        elif schreibe_wenn_fehlt(q.read_bytes(), z):
             neu.append(q.name)
     return neu
 

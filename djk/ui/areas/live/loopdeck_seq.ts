@@ -41,6 +41,7 @@ export async function ladeSeq(dep: SeqLadeAbhaengig, ordner: string, deck: numbe
       }
       throw e;
     }
+    if (dep.abbruch?.aborted) throw new LadenFehler(409, 'abgebrochen', 'The request is gone.');   // no reading and writing of the WAV for nobody
     if (r.rms_db <= -199) throw new LadenFehler(409, 'seq_still', 'The render of the SEQ deck is silent.');
     // the second pass: frames [ab, ab + plan.frames) of the stereo float WAV, into a raw file
     // the render holds round(2L) frames, the pass round(L): at most one frame short of 2 * round(L); then the pass starts one frame earlier
@@ -70,7 +71,8 @@ export async function ladeSeq(dep: SeqLadeAbhaengig, ordner: string, deck: numbe
     if (w.frames !== plan.frames) throw new Error(`${w.frames} frames written, ${plan.frames} expected`);
     geschrieben = false;   // the caller owns the WAV from here on
     return { name: plan.name, sha256: w.sha256, pfad: `loops/${datei}`, abs: wav, frames: plan.frames, art: 'loop', beats: plan.beats,
-      bpm: klemmeBpm(plan.bpm) };
+      bpm: klemmeBpm(plan.bpm),
+      ...(plan.gekappt ? { hinweis: plan.gekappt.text } : {}) };
   } catch (e) {
     if (geschrieben) fs.rmSync(wav, { force: true });
     throw e;

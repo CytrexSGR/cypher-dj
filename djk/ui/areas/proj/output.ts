@@ -380,7 +380,7 @@ export class Ausgabe {
   }
 
   // The wait `p` (a receipt), or 'geschlossen' as soon as schliesse() runs, whichever comes first; `p` itself is left to run out on its own
-  private async bisSchluss<T>(p: Promise<T>): Promise<T | 'geschlossen'> {
+  async bisSchluss<T>(p: Promise<T>): Promise<T | 'geschlossen'> {
     if (this.zu.signal.aborted) return 'geschlossen';
     let abhoeren = (): void => {};
     const zu = new Promise<'geschlossen'>((ok) => {

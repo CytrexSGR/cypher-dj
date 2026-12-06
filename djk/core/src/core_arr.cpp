@@ -48,7 +48,7 @@ void Kern::arr_nachreichen() {
   const double beat0 = plan_.karte().beat_at((double)sample_);
   int i = 0;
   for (; i < arr_warte_n_; ++i) {
-    if (arr_warte_[i].art == Befehl::ARR_LADEN && arr_alt_offen_) break;
+    if (arr_warte_[i].art == Befehl::ARR_LADEN && (arr_alt_offen_ || !arr_->tausch_frei(sample_))) break;   // real-time headroom task 2.2: no swap while a track worker is decoupled
     if (arr_warte_[i].art == Befehl::ARR_FREEZE) einsortieren_freeze(arr_warte_[i], beat0);   // Paket K3
     else if (arr_warte_[i].art == Befehl::ARR_ABGRIFF) einsortieren_abgriff(arr_warte_[i], beat0);   // 1.10 slice 7
     else if (arr_warte_[i].art == Befehl::ARR_EXPORT_LAUF) einsortieren_export(arr_warte_[i], beat0);   // plan 1.11 T12
@@ -63,7 +63,9 @@ bool Kern::arr_befehl_wartet(const Befehl& c) {
   (void)c;
   return false;
 #else
-  if (arr_warte_n_ == 0 && !(c.art == Befehl::ARR_LADEN && arr_alt_offen_)) return false;
+  // real-time headroom task 2.2: a load also waits while a pool worker of the track phase still computes a unit of the snapshot in force (Arrangement::tausch_frei
+  // collects it when it is done and counts tausch_verschoben otherwise); the commands behind it keep their order
+  if (arr_warte_n_ == 0 && !(c.art == Befehl::ARR_LADEN && (arr_alt_offen_ || !arr_->tausch_frei(sample_)))) return false;
 #ifndef CYPHERDJ_MUTATION_ARR_WARTE_VORZIEHEN
   if (arr_warte_n_ == ARR_WARTE) {   // K1-Fix 10: voll: abgelehnt, nicht vorgezogen (die Reihenfolge bleibt)
     quittung(c.id, c.quelle, 4, sample_, plan_.karte().beat_at((double)sample_), "zu_spaet");
@@ -680,7 +682,9 @@ void Kern::spur_zustand(int64_t n0, int n) {
   const auto sat = [](uint64_t x) { return static_cast<int32_t>(x > 0x7fffffffu ? 0x7fffffffu : x); };
   const HallPool::Konto K = HallPool::SPUR;
   // an: the track phases can fork right now (mode on, a pool with workers that run SCHED_FIFO, the track account not switched off)
-  const int32_t v[4] = {p && modus != 0 && p->faeden() > 0 && p->fifo() && p->an(K) ? 1 : 0, modus, p ? sat(p->haengt(K)) : 0, p ? sat(p->spaet(K)) : 0};
+  const ArrSpurLauf::Zaehler& zl = arr_->spur_lauf().z;
+  // real-time headroom task 2.2: a worker left behind at the hard limit is sent at once like a hang; the dropped track blocks and the deferred swaps ride along
+  const int32_t v[5] = {p && modus != 0 && p->faeden() > 0 && p->fifo() && p->an(K) ? 1 : 0, modus, p ? sat(p->haengt(K)) : 0, p ? sat(p->spaet(K)) : 0, sat(zl.abgekoppelt)};
   const int32_t zurueck = p ? sat(p->zurueck(K)) : 0;   // beat only (see above)
   const bool geaendert = std::memcmp(v, spur_gemeldet_, sizeof v) != 0;
   const bool takt = (n0 + 24000 - 1) / 24000 * 24000 < n0 + n;
@@ -700,7 +704,12 @@ void Kern::spur_zustand(int64_t n0, int n) {
   e.spur_blocks_parallel = spur_zaehler31(z.blocks_parallel + a);
   e.spur_einheiten_worker = spur_zaehler31(sl.einheiten_worker() + a);
   e.spur_einheiten_caller = spur_zaehler31(z.einheiten_caller + a);
-  e.spur_seriell = spur_zaehler31(z.seriell_weg + z.seriell_wenig + z.seriell_fifo + z.seriell_plan + z.seriell_aus + z.seriell_spaet + a);
+  e.spur_seriell = spur_zaehler31(z.seriell_weg + z.seriell_wenig + z.seriell_fifo + z.seriell_plan + z.seriell_aus + z.seriell_spaet + z.seriell_abgekoppelt + a);
+  e.spur_abgekoppelt = v[4];
+  e.spur_ausgesetzt = sat(z.ausgesetzt);
+  e.spur_tausch_verschoben = sat(z.tausch_verschoben);
+  e.spur_bk_schlafend = arr_bk_->schlafend();   // task 3.2: the instrument sleep, beat only (it changes whenever a track falls asleep or wakes)
+  e.spur_bk_geschlafen_bloecke = spur_zaehler31(arr_bk_->geschlafen_bloecke());
   melde(e);
 }
 

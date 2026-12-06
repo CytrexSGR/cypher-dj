@@ -433,6 +433,9 @@ body.bereich-effekte #bestand .reiter, body.bereich-effekte #bestand #suche, bod
 .nachzeile [data-nachdeck] { padding: 0 6px; font-weight: 700; color: var(--l1); }
 .nachzeile [data-nachdeck="2"] { color: var(--l2); }
 .nachzeile [data-nachdeck][hidden] { display: none; }
+/* the Strudel head row (.recziel) otherwise sets weight 600 for its keys: they take the weight of the deck row, only the label stays bold */
+.nachzeile.recziel { font-weight: 400; }
+.nachzeile.recziel label { font-weight: 600; }
 .cuewahl [data-cueart="shot"].an { background: #58d66b; border-color: #58d66b; color: #0e0f12; }
 .cuewahl [data-cueart="loop"].an { background: #2fd6c3; border-color: #2fd6c3; color: #0e0f12; }
 .cuewahl [data-muell] { margin-left: 8px; }

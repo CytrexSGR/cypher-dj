@@ -155,7 +155,7 @@ export const TRANSPORT = {
   // Release metadata of the project (abgabe_meta) for the tags of delivery files: a given field is set, null removes it, {aus: true} alone removes all.
   // The object is never left empty. Playback never reads it.
   abgabe_meta_setzen(p, a) {
-    erlaube(a, 'titel', 'kuenstler', 'album', 'jahr', 'genre', 'isrc', 'aus');
+    erlaube(a, 'titel', 'kuenstler', 'album', 'jahr', 'genre', 'isrc', 'cover', 'aus');
     if (a.aus !== undefined) {
       if (a.aus !== true || META_FELDER.some((k) => a[k] !== undefined)) ab('argument_ungueltig', 'aus: true alone expected (no other field)');
       delete p.abgabe_meta;

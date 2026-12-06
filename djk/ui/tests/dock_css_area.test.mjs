@@ -43,3 +43,13 @@ test('the parameter rows in a window are not indented like the old INSERTS row (
   const produktion = fs.readFileSync(path.join(PUBLIC, 'production', 'production.css'), 'utf8');
   assert.match(produktion, /\.p-ins-popover \{[^}]*margin: 2px 0 4px 126px/, 'the rule this overrides still exists; if it goes, drop the override');
 });
+
+test('return (effect) cards wrap their stage knobs in every dock view; instrument, group, master and shelf cards keep one knob row', () => {
+  const regeln = css.split('}').map((b) => b.split('{')).filter(([k, d]) => d !== undefined && /flex-wrap: wrap/.test(d) && /\.w-karte-knoepfe/.test(k));
+  const ruecklauf = regeln.filter(([k]) => /\.w-karte-dock\[data-return-id\] \.w-karte-knoepfe/.test(k));
+  assert.equal(ruecklauf.length, 1, 'one wrap rule for the return cards');
+  assert.match(ruecklauf[0][1], /max-width: 240px/);
+  for (const [k] of regeln) assert.ok(/\[data-return-id\]/.test(k) || /^\s*#effekte \.w-karte-knoepfe\s*$/.test(k.split('\n').pop()), `no other wrap rule: ${k.trim()}`);
+  const shelf = fs.readFileSync(path.join(PUBLIC, 'werkbank', 'regal.css'), 'utf8');
+  assert.ok(!/\.w-karte-knoepfe[^{]*\{[^}]*flex-wrap/.test(shelf), 'the shelf SAVE AS row is never capped or wrapped');
+});

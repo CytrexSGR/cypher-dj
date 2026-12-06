@@ -139,7 +139,7 @@ export const AUSGABEN = {
   '/zustand/arr/midi': f('iiiii', 'spur gehalten ein aus verloren'),   // strand 7 task 3.3 (§5.13), type entry only: the Attrappe never sends it
   '/zustand/mod': f('if', 'nr wert'),   // strand 6 D11 (§5.13), type entry only: the Attrappe has no modulators and never sends it
   '/zustand/warp': f('iiiii', 'stimmen unterlauf kein_platz spaet faeden'),   // 1.13 Slice 2 (§5.13): Zähler des Warp-Werks
-  '/zustand/spur_pool': f('iiiiiiiii', 'an modus blocks_parallel einheiten_worker einheiten_caller seriell_summe haengt spaet zurueck'),   // mehrkern slice 3.2 (§5.13): track phases on the Hall pool
+  '/zustand/spur_pool': f('iiiiiiiiiiiiii', 'an modus blocks_parallel einheiten_worker einheiten_caller seriell_summe haengt spaet zurueck abgekoppelt ausgesetzt tausch_verschoben bk_schlafend bk_geschlafen_bloecke'),   // mehrkern slice 3.2 (§5.13): track phases on the Hall pool; the last three since real-time headroom task 2.2, the last two since task 3.2
   '/zustand/hall_pool': f('iiii', 'an faeden spaet zurueck'),   // mehrkern Task 5 (§5.13): Zustand des Hall-Pools
   '/e/aufnahme': f('iiihhii', 'spur kennung status frames start_sample luecken art'),
   '/e/auto_punkt': f('sdf', 'pfad projekt_beat wert'),                                                      // 1.12 Slice 3 (§5.13)

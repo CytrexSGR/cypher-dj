@@ -142,16 +142,15 @@ void Arrangement::ziele_pruefen() {
   }
 }
 
-// Container core K7: the track trim of track i over m samples, in place (strand 12 B2: one function for the unit and for mischen())
-void Arrangement::trim_anwenden(int i, int m) {
-  const Wert& tr = w_[i][ARR_F_TRIM];
+// Container core K7: the track trim over m samples, in place (strand 12 B2: one function for the unit and for mischen(); task 2.2: on a value the unit copied)
+void Arrangement::trim_wert_anwenden(const Wert& tr, int m, float* l, float* r) {
   if (!tr.vl && (tr.w == 0.0f || tr.w != tr.w)) return;
   auto klemm = [](float v) { return v != v ? 0.0f : std::min(24.0f, std::max(-24.0f, v)); };
   float g = db_lin(klemm(tr.w));
   for (int t = 0; t < m; ++t) {
     if (tr.vl && (t == 0 || tr.vl[t] != tr.vl[t - 1])) g = db_lin(klemm(tr.vl[t]));
-    bus_l_[i][t] *= g;
-    bus_r_[i][t] *= g;
+    l[t] *= g;
+    r[t] *= g;
   }
 }
 

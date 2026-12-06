@@ -115,7 +115,7 @@
   "percussion-metallic",
   "takt-stimme"
  ],
- "offen": [],
+ "offen": ["bass-wobble-mod"],
  "ausnahmen": {
   "bass-pluck": {
    "abweichung_db": 13.2,
@@ -329,7 +329,8 @@
   },
   "synth-phoenix": {
    "abweichung_db": 1.7,
-   "grund": "-1.6 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target"
+   "grund": "-1.6 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target; chord bound -2.9: the retuned partial files (f0_ref, 2026-12-06) moved the chord peak by +0.07 dB",
+   "akkord_dbfs": -2.9
   },
   "synth-phoenix/synth-phoenix-eingefroren": {
    "abweichung_db": 1.5,
@@ -349,7 +350,8 @@
   },
   "synth-phoenix/synth-phoenix-wanderung": {
    "abweichung_db": 2.1,
-   "grund": "-2.0 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+   "grund": "-2.0 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows); chord bound -2.9: the retuned partial files (f0_ref, 2026-12-06) moved the chord peak by +0.07 dB",
+   "akkord_dbfs": -2.9
   },
   "synth-hydra": {
    "abweichung_db": 3.9,

@@ -297,7 +297,8 @@ bool Netz::arr_ereignis(const Ereignis& e) {
   }
   if (e.art == Ereignis::SPUR_ZUSTAND) {   // mehrkern slice 3.2 task 7, §5.13
     osc::Schreiber s(v::zustand_spur_pool);
-    s.i(e.spur_an).i(e.spur_modus).i(e.spur_blocks_parallel).i(e.spur_einheiten_worker).i(e.spur_einheiten_caller).i(e.spur_seriell).i(e.spur_haengt).i(e.spur_spaet).i(e.spur_zurueck);
+    s.i(e.spur_an).i(e.spur_modus).i(e.spur_blocks_parallel).i(e.spur_einheiten_worker).i(e.spur_einheiten_caller).i(e.spur_seriell).i(e.spur_haengt).i(e.spur_spaet).i(e.spur_zurueck).i(e.spur_abgekoppelt).i(e.spur_ausgesetzt).i(e.spur_tausch_verschoben)
+        .i(e.spur_bk_schlafend).i(e.spur_bk_geschlafen_bloecke);   // task 3.2
     an_alle(s);
     return true;
   }

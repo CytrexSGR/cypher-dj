@@ -325,8 +325,9 @@ fn sixty_seconds_load_and_one_frame_more_is_refused() {
 #[test]
 fn a_tempo_source_shared_with_a_wahl_candidate_is_not_skipped() {
     let q = quelle();
-    // t (knob 2, 1..3) -> m -> smp.tempo and m -> w.e1; smp.l -> w.e2; t -> c -> w.e3 gives a branch that is really skipped; the knob 1 selects candidate 2
-    let json = r#"{"format":"baukasten/2","name":"s","stimmen":1,"knoten":[{"id":"n","art":"note"},{"id":"k","art":"regler","nr":1,"min":0,"max":1},{"id":"t","art":"regler","nr":2,"min":1,"max":3},{"id":"m","art":"mul","b":1},{"id":"s","art":"sampler","datei":"q.f32","noten_wahl":1,"grenzen":[0,5625,11250]},{"id":"c","art":"mul","b":0.5},{"id":"w","art":"wahl","n":3,"norm":1,"blende":0},{"id":"o","art":"ausgang"}],"kanten":[{"von":"t.aus","nach":"c.a"},{"von":"c.aus","nach":"w.e3"},{"von":"n.hz","nach":"s.hz"},{"von":"n.trig","nach":"s.trig"},{"von":"n.gate","nach":"s.gate"},{"von":"t.aus","nach":"m.a"},{"von":"m.aus","nach":"s.tempo"},{"von":"m.aus","nach":"w.e1"},{"von":"s.l","nach":"w.e2"},{"von":"k.aus","nach":"w.wahl"},{"von":"w.aus","nach":"o.x"}]}"#;
+    // t (knob 2, 1..3) * gate -> m -> smp.tempo and m -> w.e1; smp.l -> w.e2; gate -> c -> w.e3 gives a branch that is really skipped; the knob 1
+    // selects candidate 2. The gate keeps m and c per-sample steps: a node fed only by knobs and constants leaves the steps (fold chain).
+    let json = r#"{"format":"baukasten/2","name":"s","stimmen":1,"knoten":[{"id":"n","art":"note"},{"id":"k","art":"regler","nr":1,"min":0,"max":1},{"id":"t","art":"regler","nr":2,"min":1,"max":3},{"id":"m","art":"mul","b":1},{"id":"s","art":"sampler","datei":"q.f32","noten_wahl":1,"grenzen":[0,5625,11250]},{"id":"c","art":"mul","b":0.5},{"id":"w","art":"wahl","n":3,"norm":1,"blende":0},{"id":"o","art":"ausgang"}],"kanten":[{"von":"n.gate","nach":"c.a"},{"von":"c.aus","nach":"w.e3"},{"von":"n.hz","nach":"s.hz"},{"von":"n.trig","nach":"s.trig"},{"von":"n.gate","nach":"s.gate"},{"von":"t.aus","nach":"m.a"},{"von":"n.gate","nach":"m.b"},{"von":"m.aus","nach":"s.tempo"},{"von":"m.aus","nach":"w.e1"},{"von":"s.l","nach":"w.e2"},{"von":"k.aus","nach":"w.wahl"},{"von":"w.aus","nach":"o.x"}]}"#;
     let lauf = |zweige: bool| {
         let mut p = programm(json, &q);
         p.setze_zweige(zweige);

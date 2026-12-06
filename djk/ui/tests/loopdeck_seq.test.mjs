@@ -87,6 +87,19 @@ test('ladeSeq cuts the second pass: 192000 frames, 8 beats, 120 bpm, only 0.5 sa
   assert.match(g.sha256, /^[0-9a-f]{64}$/);
 });
 
+test('a common multiple over 60 s: the cell is the longest pattern in whole bars and the answer carries the hint', async (t) => {
+  const p = projekt(7, 120);
+  const q = lauf(p, { befehl: 'seq_folge_neu', gruppe_id: p.gruppen[0].id, name: 'bass', geraet: { art: 'intern', name: 'bk', graph: 'synth-mono', parameter: {} } });
+  Object.assign(q.spuren[1].clips[0], { loop_beats: 9, noten: [NOTE] });
+  const z = aufbau(t, q);
+  const g = await ladeSeq({ zugang: z.zugang, render: fake(0.1, 0.5) }, z.ordner, 1, 2, laengeOk);
+  assert.deepEqual([g.beats, g.frames], [12, 288000]);
+  assert.match(g.hinweis, /252 beats.*12 beats/);
+  const y = aufbau(t, projekt());
+  const ohne = await ladeSeq({ zugang: y.zugang, render: fake(0.1, 0.5) }, y.ordner, 1, 2, laengeOk);
+  assert.equal(ohne.hinweis, undefined, 'a plain pass carries no hint');
+});
+
 test('a silent render is seq_still and leaves no WAV and no work folder', async (t) => {
   const z = aufbau(t, projekt());
   const e = await fehler(() => ladeSeq({ zugang: z.zugang, render: fake(0, 0) }, z.ordner, 1, 2, laengeOk));

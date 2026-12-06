@@ -42,7 +42,8 @@ async function mitHost(t, { strang = 's2', bypass = false, status = 'bereit', se
       const n = kern.frames ?? Math.round((felder.bis_beat - felder.von_beat) * 60 / 120 * 48000);
       const inhalt = Buffer.alloc(n * 8);
       inhalt.writeFloatLE(0.25, 0);
-      fs.writeFileSync(felder.pfad, inhalt, { flag: 'wx' });
+      // a stopped server has removed its work folder by now; the real core then fails its own write, the stand-in ends quietly
+      try { fs.writeFileSync(felder.pfad, inhalt, { flag: 'wx' }); } catch (e) { if (e.code === 'ENOENT') return; throw e; }
       a.vomKern('/e/export_lauf', { frames: BigInt(n), spitze: 0.25, luecken: kern.luecken ?? 0, ungesund: kern.ungesund ?? 0, grund: kern.grund ?? '' });
       a.arrMeldung();
     }, 20);
@@ -211,4 +212,22 @@ test('the new reasons have an English text in every reason table', async () => {
     assert.ok(typeof GRUND_TEXT[g] === 'string' && typeof FEHLER_TEXT[g] === 'string' && BEREICH_GRUENDE.includes(g), g);
     assert.equal(alsAntwort({ grund: g }).code, 502, g);
   }
+});
+
+// The stop of the server (schliesse) ends the wait for the core's receipt of /k/arr/export_lauf at once, as it does for the freeze (it used to be held for
+// the whole 4 s of the receipt wait). The receipt is held and never released: only an export that stops waiting on its own ends.
+test('real-time export: schliesse() while the receipt of export_lauf is awaited ends it at once (export_luecke, shutting down), run free', async (t) => {
+  const { a } = await mitHost(t);
+  const echt = a.ctx.warteQuittung;
+  let frei = null;
+  a.ctx.warteQuittung = function (...x) { return a.exportAnfragen.length === 0 || frei !== null ? echt.apply(this, x) : new Promise((ok) => { frei = ok; }); };   // only the first wait after the send is held
+  t.after(() => frei?.(null));
+  const lauf = mitUmgebung({ RENDER_ATTRAPPE_PROTOKOLL: path.join(a.tmp, 'render.jsonl') }, () => ruf(() => a.ausgabe.exportiere({})));
+  assert.ok(await warteBis(() => a.exportAnfragen.length === 1 && frei !== null, 10_000), 'export_lauf is sent and waits for the receipt');
+  a.ausgabe.schliesse();
+  const r = await Promise.race([lauf, new Promise((ok) => setTimeout(() => ok('haengt'), 10_000))]);
+  assert.notEqual(r, 'haengt', 'the export held the stop');
+  assert.deepEqual([r.code, r.body.fehler], [502, 'export_luecke'], JSON.stringify(r.body));
+  assert.match(r.body.text, /server is shutting down/, r.body.text);
+  assert.deepEqual(a.ausgabe.zustand(), sauber);
 });

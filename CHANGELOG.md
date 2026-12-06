@@ -3,6 +3,39 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-06, fifty-third update
+
+- **No crackle when a big project plays:** an instrument track without notes now rests while the arrangement plays, as resting effect
+  stages already did; it wakes on its next note at the exact sample. This holds for graphs that cannot sound without a held note (Hydra,
+  Phoenix, analog bass, the 909 kit, and others the check admits); graphs with their own tail (hall, granular, phaser) keep computing. The
+  Nine Rooms hall computes its control chain only when a knob moves (774 to 444 microseconds per block). A track whose worker misses the
+  deadline now fades out for that block instead of holding the whole output. Measured live on a 17-track listening project at 256 samples:
+  no dropout from start to end, as long as nothing else heavy runs on the core's CPUs.
+- **Phoenix in tune:** the four factory partial files played up to 8.5 cents sharp at tune centre; their reference pitch is corrected and a
+  test keeps every file within 1 cent. The next `cypher-dj start` replaces the old factory files in your sample folder; a file you changed
+  yourself is kept.
+- **Test instances** started with `djk-start --instanz` take their CPU cores outside the studio's own, so a second instance no longer
+  competes with the one you play.
+- **Cover art and three more export formats:** the delivery files of an export can now be AAC (an `.m4a` file), OGG Vorbis and Opus, next to
+  WAV, FLAC and MP3, each with a quality setting in the EXPORT dialog and in the agent tool `proj_export` (AAC 128 to 320 kbit/s, OGG 128 to 320,
+  Opus 96 to 256 at 48 kHz). A project or a single export can carry a cover image (PNG or JPEG, up to 10 MB): it is embedded as the front cover
+  into the FLAC, MP3, AAC, OGG and Opus files and copied next to the master as `<master>.cover.png` or `.jpg`; a WAV carries no picture inside.
+  The EXPORT dialog has a `Cover` field in the metadata, the agent sets it with `abgabe_meta_setzen` or per export with `cover`. OGG and Opus
+  carry the same tags as FLAC (title, artist, album, year, genre, ISRC, BPM, key); an `.m4a` carries the standard tags only, because
+  free-form tags would cost it the picture.
+- **A stop is no longer held:** stopping the server while a resample or a real-time export waits for the core's receipt ends that wait at
+  once (it used to hold the stop for up to 4 seconds).
+- **SEQ to loop deck with uneven patterns:** when the patterns of a SEQ deck (for example 7 and 9 beats) would only meet again after more
+  than 60 seconds, LOOP→ now takes the longest pattern rounded up to whole bars instead of refusing; the page says so in the export message.
+- **Page:** a standing alarm hides itself after 10 seconds (a click still hides it at once);
+  effect and master cards in the dock show all their knobs (the FDN hall its MIX knob); track tiles of a DJ place read
+  T1, T2 and so on; user-made sets no longer show up as untracked files in a source checkout.
+- **Package texts:** `cypher-dj doctor` and the instrument host point to the manual Surge XT install described in INSTALL.md (the old
+  pointer named a script that cannot work in the package); `cypher-dj status` says "page control on" instead of "test mode".
+- **Documents:** the first steps were run command by command on a fresh package install of 1.0.0 (Ubuntu 24.04 and 26.04 in a container);
+  the Surge XT install is now described step by step. The overview collage shows the current screenshots, and every number in the analysis
+  manual names its measurement. The device `bass-wobble-mod` is in the device register.
+
 ## 2026-12-06, fifty-second update (1.0.0)
 
 Release 1.0.0, the first full release: the public beta ends here. The package is the state that ran as release candidate 2 the evening

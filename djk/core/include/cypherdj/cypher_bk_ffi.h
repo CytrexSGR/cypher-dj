@@ -48,7 +48,7 @@ int32_t cypher_bk_mod_bei(CypherBk* h, uint32_t versatz, float wert, uint32_t gl
 uint32_t cypher_bk_hat_eingang(const CypherBk* h);            // 1 Effekt-Graph, 0 Instrument oder null
 uint32_t cypher_bk_latenz(const CypherBk* h);
 uint64_t cypher_bk_ruhe(const CypherBk* h);                    // 0 muss in jedem Block laufen, sonst Laenge des laengsten einzelnen Puffers in Samples (>= 1); null: 0
-float cypher_bk_innere_spitze(CypherBk* h);                   // inner peak since the last call (largest |value| in the graph's audio memory and on its audio nodes, NaN/inf when non-finite); starts over; call once after each block run; null: 0; no allocation
+float cypher_bk_innere_spitze(CypherBk* h);                   // inner peak since the last call (largest |value| in the graph's audio memory and on its audio nodes; in an instrument graph also its hidden voice state: fm operator envelopes, running phoenix voices, trommeln voices; NaN/inf when non-finite); starts over; call once after each block run (insert stage sleep, instrument track sleep); null: 0; no allocation
 void cypher_bk_schlaf_vorbei(CypherBk* h, uint64_t samples);   // the graph slept `samples` samples: call before the block that wakes it; moves free phases on, smoothers take their targets; O(1); null: no effect; no allocation
 uint32_t cypher_bk_rettungen(const CypherBk* h);
 uint32_t cypher_bk_verloren(const CypherBk* h);

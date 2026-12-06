@@ -288,6 +288,7 @@ export type ExportAntwort = Pick<RenderAntwort, 'frames' | 'spitze_db' | 'regler
   & { datei: string; abgriff: Abgriff; ueber_decke: boolean; limiter_db_max?: number; dj_schluessel?: true; echtzeit?: true; dauer_s?: number }
   & { fluechtig?: true } & Lautheit
   & { abgaben?: AbgabeErgebnis[] }   // present exactly when the request carried `abgabe`, same order
+  & { cover?: string }   // present exactly when a cover was used: the copy of the image next to the master (<master>.cover.png|jpg)
   // the three fields are present exactly when the request carried `ziel`; ziel_pruefung is the check of the master
   & { ziel?: LautheitZiel; ziel_pruefung?: ZielPruefung; ziel_ok?: boolean | null; ziel_regel?: ZielRegel };
 // What ziel_ok did with the numbers (wave 22 B5): the distances of the master (measured minus target, 0.1 dB, positive = louder), the tolerance used for each

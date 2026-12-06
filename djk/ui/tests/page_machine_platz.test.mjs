@@ -343,7 +343,7 @@ test('takt16 place shows a compact track field: 16 tiles, lit by cells, dimmed w
   assert.equal(kacheln[0].textContent, 'T1');
   assert.equal(kacheln[1].textContent, 'Kick…', 'a long name is shortened');
   assert.equal(kacheln[2].textContent, 'T3', 'the default name M<place>.<nr> shows as T<nr>');
-  assert.equal(kacheln[3].textContent, 'M2.4', 'a name of another place is the own name of the track and stays');
+  assert.equal(kacheln[3].textContent, 'T4', 'a default name of another place (a box carried over) shows as T<nr> too');
   assert.ok(kacheln[0].classList.contains('an'), 'T1 has a cell in the running pattern 1');
   assert.ok(!kacheln[1].classList.contains('an'));
   assert.ok(kacheln[2].classList.contains('stumm'), 'a muted track is dimmed');

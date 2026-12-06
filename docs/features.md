@@ -251,8 +251,9 @@ listed in [Labs](#labs) at the end of this page.
   file matches what was heard (see [Measured](#measured)). Without a loop bracket the export takes the whole song.
   The master is always written: WAV, 48 kHz, 32 bit float
 - Delivery files next to the master, made from it with ffmpeg: WAV (16 bit, 24 bit or 32 bit float), FLAC (16 or 24
-  bit) or MP3 (192, 256 or 320 kbit/s constant bit rate), at 44.1, 48, 88.2 or 96 kHz (MP3 at 44.1 or 48 kHz). Up to
-  four files per export. Sample rate conversion uses libsoxr, and a 16 bit file gets TPDF dither (or none, your choice)
+  bit), MP3 (192, 256 or 320 kbit/s constant bit rate), AAC as `.m4a` (128, 192, 256 or 320 kbit/s), OGG Vorbis (128 to
+  320 kbit/s) or Opus (96 to 256 kbit/s, always 48 kHz), at 44.1, 48, 88.2 or 96 kHz (MP3, AAC and OGG at 44.1 or 48 kHz).
+  Up to four files per export. Sample rate conversion uses libsoxr, and a 16 bit file gets TPDF dither (or none, your choice)
 - A loudness target (streaming: -14 LUFS and -1 dBTP, or a true peak ceiling alone) is a check on the master and on every
   delivery file, each measured on the file itself. Nothing is normalised: a true peak above the ceiling is a warning,
   the distance in LU is information
@@ -260,7 +261,12 @@ listed in [Labs](#labs) at the end of this page.
   the master: WAV tags plus a BWF `bext` chunk, FLAC also with BPM and key, MP3 as ID3v2.3 with TSRC, TBPM and TKEY. Key
   and tempo are written only where the format has a place for them and the project key is a major or minor scale. A
   switch in the export dialog (`ohne_meta` for the agent) leaves the release tags out; ffmpeg still writes its own
-  encoder tag
+  encoder tag. OGG and Opus carry the same Vorbis comments as FLAC (including ISRC, BPM and key); an `.m4a` carries the
+  standard tags only (title, artist, album, genre, year)
+- Cover art: the project can carry a cover image (PNG or JPEG, up to 10 MB, a path in the metadata) or a single export
+  names one (`cover` for the agent, which wins). It is embedded as the front cover into the FLAC, MP3, AAC, OGG and Opus
+  files and copied next to the master as `<master>.cover.png` or `.jpg`; a WAV carries no picture inside. A cover file that
+  has gone or is no image refuses the export before anything renders; `ohne_meta` leaves the project cover out
 - The EXPORT dialog offers presets (Master only, Release: WAV 16 bit 44.1 kHz, Promo: MP3 320, Release and promo, Custom),
   the loudness target and the metadata. A second mode writes the mix and every track as one file each, in WAV or FLAC at
   the chosen depth and rate, with no tags. Delivery files move to the bin together with their master when old exports
@@ -727,7 +733,8 @@ mostly against a silent test sink. Not benchmarks.
   The master meter measures the master output as heard, so a playing deck or the set limiter is included; its
   integrated value counts only what was measured while the page or the agent read it. A/B on the master is matched
   from one offline measurement of the loop range, not continuously.
-- Export formats: delivery files are WAV, FLAC and MP3 only, with no cover art, no OGG, Opus or AAC. No loudness
+- Export formats: delivery files are WAV, FLAC, MP3, AAC, OGG and Opus; no DDP image for a CD pressing, and a WAV gets no
+  picture inside (its cover is a copy next to it). The cover is a path typed into the dialog, with no picker. No loudness
   normalisation: a target only reports, and the mix is never changed. Dither exists at 16 bit only. The files of a
   per-track set do not add up exactly to the mix, because each one passes the master chain alone. The per-track set is
   not available while a plugin stage is on.

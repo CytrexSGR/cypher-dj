@@ -52,7 +52,7 @@ test('Export with a malformed abgabe is refused before the render starts', async
   const faelle = [
     ['not an array', 'abgabe', 'x'], ['an object', 'abgabe', { format: 'wav' }], ['empty', 'abgabe', []],
     ['5 entries', 'abgabe', [w, { format: 'wav', bits: 24 }, { format: 'wav', bits: 32 }, { format: 'flac', bits: 16 }, { format: 'mp3' }]],
-    ['unknown format', 'abgabe[0].format', [{ format: 'ogg' }]], ['unknown field', 'abgabe[0].lufs', [{ format: 'wav', lufs: -14 }]],
+    ['unknown format', 'abgabe[0].format', [{ format: 'wma' }]], ['unknown field', 'abgabe[0].lufs', [{ format: 'wav', lufs: -14 }]],
     ['kbps on wav', 'abgabe[0].kbps', [{ format: 'wav', kbps: 320 }]], ['bits 24 on mp3', 'abgabe[0].bits', [{ format: 'mp3', bits: 24 }]],
     ['dither at 24 bit', 'abgabe[0].dither', [{ format: 'wav', bits: 24, dither: 'tpdf' }]],
     ['mp3 at 96000 Hz', 'abgabe[0].rate_hz', [{ format: 'mp3', rate_hz: 96000 }]],
@@ -376,4 +376,98 @@ test('Real-time export writes the tags too', async (t) => {
   assert.equal(r.code, 200, JSON.stringify(r.body));
   assert.equal(r.body.echtzeit, true);
   assert.equal(tagsVon(r.body.abgaben[0].datei).title, META.titel);
+});
+
+// ---- cover art and the formats aac, ogg, opus -----------------------------------------------------------------------------------------
+const bildVon = (datei) => JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name', '-of', 'json', datei]).toString()).streams
+  .filter((x) => x.codec_type === 'video').map((x) => x.codec_name);
+const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==';
+const mitBild = (a) => { const f = path.join(a.tmp, 'cover.png'); fs.writeFileSync(f, Buffer.from(PNG_B64, 'base64')); return f; };
+const NEU = [{ format: 'aac' }, { format: 'ogg' }, { format: 'opus', rate_hz: 48000 }];
+
+test('aac, ogg and opus deliveries: names, codecs, tags and the measured entry', async (t) => {
+  const a = await mitMeta(t);
+  const r = await ruf(() => a.ausgabe.exportiere({ von_beat: 0, bis_beat: 8, abgabe: NEU }));
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  const stamm = path.basename(r.body.datei, '.wav');
+  assert.deepEqual(r.body.abgaben.map((x) => path.basename(x.datei)), [`${stamm}.256kbps-44k.m4a`, `${stamm}.192kbps-44k.ogg`, `${stamm}.160kbps-48k.opus`]);
+  assert.equal('cover' in r.body, false, 'no cover, no cover field');
+  assert.ok(r.body.abgaben.every((x) => 'lufs_i' in x && x.fehler === undefined));
+  assert.equal(tagsVon(r.body.abgaben[0].datei).title, META.titel);
+  assert.equal(tagsVon(r.body.abgaben[0].datei).isrc, undefined, 'm4a: standard atoms only');
+  for (const x of r.body.abgaben.slice(1)) {
+    const g = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream_tags', '-of', 'json', x.datei]).toString()).streams[0].tags;
+    const k = Object.fromEntries(Object.entries(g).map(([n, v]) => [n.toLowerCase(), v]));
+    assert.deepEqual([k.title, k.artist, k.isrc, k.bpm, k.initialkey], [META.titel, 'Cytrex', 'DEXXX2600001', '128', 'Am'], x.format);
+  }
+});
+
+test('cover of the project: embedded in flac, mp3, aac, ogg and opus, copied next to the master, none inside a wav', async (t) => {
+  const a = await mitMeta(t);
+  const bild = mitBild(a);
+  await a.vorbei([{ befehl: 'abgabe_meta_setzen', cover: bild }]);
+  const r = await ruf(() => a.ausgabe.exportiere({ von_beat: 0, bis_beat: 8, abgabe: [...FORMATE, ...NEU].slice(0, 4) }));
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  const stamm = r.body.datei.replace(/\.wav$/, '');
+  assert.equal(r.body.cover, `${stamm}.cover.png`);
+  assert.deepEqual(fs.readFileSync(r.body.cover), fs.readFileSync(bild));
+  const [w, f, m, c] = r.body.abgaben;
+  assert.deepEqual(bildVon(w.datei), [], 'a wav carries no picture');
+  for (const x of [f, m, c]) assert.deepEqual(bildVon(x.datei), ['png'], x.format);
+  const r2 = await ruf(() => a.ausgabe.exportiere({ von_beat: 0, bis_beat: 8, abgabe: [{ format: 'ogg' }, { format: 'opus', rate_hz: 48000 }] }));
+  assert.equal(r2.code, 200, JSON.stringify(r2.body));
+  for (const x of r2.body.abgaben) assert.deepEqual(bildVon(x.datei), ['png'], x.format);
+  assert.deepEqual(fs.readdirSync(exportOrdner(a)).filter((n) => n.endsWith('.teil') || n.endsWith('.meta')), []);
+});
+
+test('cover of the request wins over the project, ohne_meta leaves the project cover out', async (t) => {
+  const a = await mitMeta(t);
+  const bild = mitBild(a), anders = path.join(a.tmp, 'anders.png');
+  fs.copyFileSync(bild, anders);
+  await a.vorbei([{ befehl: 'abgabe_meta_setzen', cover: path.join(a.tmp, 'gibt-es-nicht.png') }]);
+  const r = await ruf(() => a.ausgabe.exportiere({ von_beat: 0, bis_beat: 8, abgabe: [{ format: 'flac' }], cover: anders }));
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  assert.deepEqual(bildVon(r.body.abgaben[0].datei), ['png']);
+  const o = await ruf(() => a.ausgabe.exportiere({ von_beat: 0, bis_beat: 8, abgabe: [{ format: 'flac' }], ohne_meta: true }));
+  assert.equal(o.code, 200, JSON.stringify(o.body));
+  assert.equal('cover' in o.body, false);
+  assert.deepEqual(bildVon(o.body.abgaben[0].datei), []);
+});
+
+test('a bad cover is refused before the render starts: project cover gone, request cover not an image or not absolute', async (t) => {
+  const a = await mitMeta(t);
+  await a.vorbei([{ befehl: 'abgabe_meta_setzen', cover: path.join(a.tmp, 'weg.png') }]);
+  const text = path.join(a.tmp, 'text.png');
+  fs.writeFileSync(text, 'no image');
+  await mitUmgebung({ RENDER_ATTRAPPE_PROTOKOLL: protokoll(a) }, async () => {
+    const r0 = await ruf(() => a.ausgabe.exportiere({ von_beat: 0, bis_beat: 8 }));
+    assert.equal(r0.code, 400, JSON.stringify(r0.body));
+    assert.equal(r0.body.text, 'cover: not a readable PNG or JPEG file');
+    assert.match(String(r0.body.detail), /abgabe_meta\.cover: there is no such file/);
+    for (const [cover, muster] of [[text, /neither a PNG nor a JPEG/], ['rel.png', /absolute path/], [7, /absolute path/], [a.tmp, /not a file/]]) {
+      const r = await ruf(() => a.ausgabe.exportiere({ von_beat: 0, bis_beat: 8, cover }));
+      assert.equal(r.code, 400, JSON.stringify(cover));
+      assert.equal(r.body.fehler, 'argument_ungueltig');
+      assert.match(String(r.body.detail), muster);
+    }
+  });
+  assert.equal(fs.existsSync(protokoll(a)), false, 'the render stand-in was never started');
+});
+
+test('a cover copy that fails after the render does not fail the export: the master stays, no cover field', async (t) => {
+  const a = await aufbau(t, { tempo: 120 });
+  const bild = mitBild(a), jetzt = a.ausgabe.opt.jetzt ?? (() => new Date());
+  a.ausgabe.opt.jetzt = () => { fs.rmSync(bild, { force: true }); return jetzt(); };   // the cover vanishes after the check, before the copy (the master name is made right before the render)
+  const r = await ruf(() => a.ausgabe.exportiere({ von_beat: 0, bis_beat: 8, cover: bild }));
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  assert.ok(fs.existsSync(r.body.datei), 'the master is there');
+  assert.equal('cover' in r.body, false);
+});
+
+test('cover without abgabe: the master gets its copy, nothing else changes', async (t) => {
+  const a = await aufbau(t, { tempo: 120 });
+  const r = await ruf(() => a.ausgabe.exportiere({ von_beat: 0, bis_beat: 8, cover: mitBild(a) }));
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  assert.equal(r.body.cover, r.body.datei.replace(/\.wav$/, '.cover.png'));
+  assert.equal('abgaben' in r.body, false);
 });

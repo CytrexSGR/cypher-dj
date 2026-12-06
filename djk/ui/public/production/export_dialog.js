@@ -20,19 +20,26 @@ export const spurenVorgaben = ['master', 'release', 'eigen'];   // the presets t
 export const DOPPELT_TEXT = 'Two formats would write the same file: change the bit depth or the sample rate of one row, or remove it';
 export const SPUREN_HOST_TEXT = 'Not available while a plugin stage is on (the per-track export renders offline)';
 export const ZIEL_VORGABEN = { aus: null, streaming: { lufs_i: -14, true_peak_dbtp: -1 }, spitze: { true_peak_dbtp: -1 } };
-const META_FELDER = ['titel', 'kuenstler', 'album', 'jahr', 'genre', 'isrc'];
+const META_FELDER = ['titel', 'kuenstler', 'album', 'jahr', 'genre', 'isrc', 'cover'];
 const RATEN = [44100, 48000, 88200, 96000];
 const BITS = { wav: [16, 24, 32], flac: [16, 24] };
-const KBPS = [192, 256, 320];
+// the lossy formats: the bit rates, the default one and the rates each takes (project/abgabe.ts LOSSY)
+export const LOSSY = {
+  mp3: { kbps: [192, 256, 320], standard: 320, raten: [44100, 48000], name: 'MP3' },
+  aac: { kbps: [128, 192, 256, 320], standard: 256, raten: [44100, 48000], name: 'AAC (m4a)' },
+  ogg: { kbps: [128, 192, 256, 320], standard: 192, raten: [44100, 48000], name: 'OGG Vorbis' },
+  opus: { kbps: [96, 128, 160, 192, 256], standard: 160, raten: [48000], name: 'Opus' },
+};
 const kopie = (x) => JSON.parse(JSON.stringify(x));
 
 // the controls that apply to one row: a list of choices, or null / false when the control is hidden
 export function zeilenSteuerung(z) {
-  if (z.format === 'mp3') return { bits: null, dither: false, kbps: KBPS, raten: [44100, 48000] };
+  const l = LOSSY[z.format];
+  if (l) return { bits: null, dither: false, kbps: l.kbps, raten: l.raten };
   return { bits: BITS[z.format] ?? null, dither: z.bits === 16, kbps: null, raten: RATEN };
 }
 export function neueZeile(format) {
-  if (format === 'mp3') return { format: 'mp3', kbps: 320, rate_hz: 44100 };
+  if (LOSSY[format]) return { format, kbps: LOSSY[format].standard, rate_hz: LOSSY[format].raten.includes(44100) ? 44100 : LOSSY[format].raten[0] };
   if (format === 'flac') return { format: 'flac', bits: 24, rate_hz: 44100 };
   return { format: 'wav', bits: 16, rate_hz: 44100, dither: 'tpdf' };
 }
@@ -41,7 +48,8 @@ export function zeileAendern(z, feld, wert) {
   if (feld === 'format') {
     const n = neueZeile(wert);
     if (zeilenSteuerung(n).raten.includes(z.rate_hz)) n.rate_hz = z.rate_hz;
-    if (n.format !== 'mp3' && n.bits !== undefined && BITS[n.format].includes(z.bits)) { n.bits = z.bits; if (z.bits === 16) n.dither = z.dither ?? 'tpdf'; else delete n.dither; }
+    if (z.kbps !== undefined && LOSSY[n.format]?.kbps.includes(z.kbps)) n.kbps = z.kbps;
+    if (!LOSSY[n.format] && n.bits !== undefined && BITS[n.format].includes(z.bits)) { n.bits = z.bits; if (z.bits === 16) n.dither = z.dither ?? 'tpdf'; else delete n.dither; }
     return n;
   }
   const n = { ...z, [feld]: wert };
@@ -49,7 +57,7 @@ export function zeileAendern(z, feld, wert) {
   return n;
 }
 // the file name of a row as the server builds it (project/abgabe.ts abgabeName): dither is not part of it
-const zeilenSchluessel = (z) => `${z.format}|${z.format === 'mp3' ? z.kbps : z.bits}|${z.rate_hz}`;
+const zeilenSchluessel = (z) => `${z.format}|${LOSSY[z.format] ? z.kbps : z.bits}|${z.rate_hz}`;
 export const doppelteZeilen = (zeilen) => new Set(zeilen.map(zeilenSchluessel)).size < zeilen.length;
 // the row "+ Add format" appends: the first valid combination no row has yet (rates outer, then WAV 16/24/32, FLAC 16/24); all used: a plain WAV row
 export function naechsteZeile(zeilen) {
@@ -62,7 +70,7 @@ export function naechsteZeile(zeilen) {
 }
 function zeileGueltig(z) {
   if (typeof z !== 'object' || z === null || Array.isArray(z)) return false;
-  const s = z.format === 'wav' || z.format === 'flac' || z.format === 'mp3' ? zeilenSteuerung(z) : null;
+  const s = z.format === 'wav' || z.format === 'flac' || LOSSY[z.format] ? zeilenSteuerung(z) : null;
   if (!s || !s.raten.includes(z.rate_hz)) return false;
   const erlaubt = new Set(['format', 'rate_hz', ...(s.bits ? ['bits'] : []), ...(s.kbps ? ['kbps'] : []), ...(s.dither ? ['dither'] : [])]);
   if (Object.keys(z).some((k) => !erlaubt.has(k))) return false;
@@ -144,11 +152,12 @@ export function jahrNormal(text) {
 }
 // a text field the server would refuse (project/abgabe_meta.ts: no control character, a tab included, inside the value; the ends are trimmed first)
 const STEUER = /[\u0000-\u001f\u007f]/;
-export const metaPruefung = (meta) => ({ jahr: jahrNormal(meta?.jahr) !== null, isrc: isrcNormal(meta?.isrc) !== null,
+export const coverGueltig = (t) => { const v = String(t ?? '').trim(); return v === '' || (!STEUER.test(v) && v.length <= 500 && /^\/.*\.(png|jpe?g)$/i.test(v)); };
+export const metaPruefung = (meta) => ({ cover: coverGueltig(meta?.cover), jahr: jahrNormal(meta?.jahr) !== null, isrc: isrcNormal(meta?.isrc) !== null,
   ...Object.fromEntries(['titel', 'kuenstler', 'album', 'genre'].map((k) => [k, !STEUER.test(String(meta?.[k] ?? '').trim())])) });
 export const META_FEHLER_TEXT = { jahr: 'Year: a whole year from 1900 to 2100', isrc: 'ISRC: 12 characters like DEXXX2600001',
   titel: 'Title: no tab or line break allowed', kuenstler: 'Artist: no tab or line break allowed', album: 'Album: no tab or line break allowed',
-  genre: 'Genre: no tab or line break allowed' };
+  genre: 'Genre: no tab or line break allowed', cover: 'Cover: the absolute path of a .png, .jpg or .jpeg file' };
 // what the remembered custom rows of the mix (`eigene`) become after the rows changed: the set shows ONE row and must not overwrite them
 export const eigeneNach = (z, eigene) => (z.modus === 'spuren' ? eigene : kopie(z.zeilen));
 
@@ -231,7 +240,7 @@ export function bindeExportDialog(ctx, starte) {
     d.zeilen.replaceChildren();
     d.zeilen.hidden = z.vorgabe !== 'eigen';
     if (z.vorgabe !== 'eigen') { sperre(); return; }
-    const formate = spuren() ? [['wav', 'WAV'], ['flac', 'FLAC']] : [['wav', 'WAV'], ['flac', 'FLAC'], ['mp3', 'MP3']];   // the set has no mp3
+    const formate = spuren() ? [['wav', 'WAV'], ['flac', 'FLAC']] : [['wav', 'WAV'], ['flac', 'FLAC'], ...Object.entries(LOSSY).map(([f, l]) => [f, l.name])];   // the set has no lossy format
     z.zeilen.forEach((zl, i) => {
       const s = zeilenSteuerung(zl), r = el('div', 'p-export-abgabe');
       r.dataset.p = 'export-abgabe';
@@ -370,9 +379,9 @@ export function bindeExportDialog(ctx, starte) {
     d.modusHinweis = el('div', 'p-export-hinweis'); d.modusHinweis.dataset.p = 'export-modus-hinweis'; d.modusHinweis.hidden = true;
     const hinweisZiel = el('div', 'p-export-hinweis', 'Nothing is normalised: the export is checked, not changed.');
     const felder = el('div', 'p-export-meta');
-    const meta = [['titel', 'Title'], ['kuenstler', 'Artist'], ['album', 'Album'], ['jahr', 'Year'], ['genre', 'Genre'], ['isrc', 'ISRC']];
+    const meta = [['titel', 'Title'], ['kuenstler', 'Artist'], ['album', 'Album'], ['jahr', 'Year'], ['genre', 'Genre'], ['isrc', 'ISRC'], ['cover', 'Cover (PNG/JPEG path)']];
     for (const [k, t] of meta) {
-      const i = el('input'); i.type = 'text'; i.dataset.p = `export-${k}`; i.autocomplete = 'off'; i.maxLength = k === 'jahr' ? 4 : k === 'isrc' ? 20 : 200;
+      const i = el('input'); i.type = 'text'; i.dataset.p = `export-${k}`; i.autocomplete = 'off'; i.maxLength = k === 'jahr' ? 4 : k === 'isrc' ? 20 : k === 'cover' ? 500 : 200;
       i.setAttribute('aria-label', t); i.placeholder = t;
       i.addEventListener('input', () => { i.classList.remove('fehler'); i.removeAttribute('aria-invalid'); d.meldung.textContent = ''; });
       d[k] = i; felder.append(i);

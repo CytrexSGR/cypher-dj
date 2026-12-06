@@ -114,6 +114,14 @@ grep -q '^\[NOTE\].*no usable GPU' "$T/out"; check $? "cuda: no GPU, no torch ->
 # version names the project format
 grep -q '^\[OK\] cypher-dj .*project format cypherdj-projekt/[0-9]' "$T/out"; check $? "version: line carries the project format"
 
+# Surge XT not installed: the NOTE names the manual path, never the source-checkout script
+run "$T/good" "$DOCTOR"; grep -q '^\[NOTE\].*Surge XT is not installed.*lv2/Surge XT.lv2/' "$T/out"; check $? "surge missing: NOTE names the manual install path"
+! grep -q 'installiere_surge\|install_surge' "$T/out"; check $? "surge missing: NOTE does not name the checkout script"
+# the script itself, run where no bundle exists (package layout): clear English message, rc 2, nothing written
+PK="$T/pkg/djk/hosts/carla"; mkdir -p "$PK"; cp "$HIER/../../hosts/carla/install_surge.sh" "$PK/"
+HOME="$T/home" bash "$PK/install_surge.sh" >"$T/sout" 2>"$T/serr"; SRC=$?
+[ "$SRC" = 2 ] && grep -q 'package does not ship' "$T/serr" && grep -q 'lv2/Surge XT.lv2/manifest.ttl' "$T/serr" && ! grep -q 'fehlt' "$T/serr" && [ ! -e "$T/home/.local/lib/cypherdj/lv2/Surge XT.lv2" ]; check $? "install_surge.sh without bundle: rc 2, English instruction, nothing written (rc $SRC)"
+
 # catalogue: missing, empty, filled
 KD="$T/home/.local/share/cypherdj/mediathek"; mkdir -p "$KD"
 run "$T/good" "$DOCTOR"; grep -q '^\[NOTE\].*catalog is not built' "$T/out"; check $? "catalog missing: NOTE"

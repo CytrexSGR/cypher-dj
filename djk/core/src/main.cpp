@@ -199,6 +199,10 @@ int main(int argc, char** argv) {
     const char* ruhe = std::getenv("CYPHERDJ_INSERT_RUHE");
     g_kern->setze_arr_insert_ruhe(!(ruhe && std::strcmp(ruhe, "0") == 0));
   }
+  {   // task 3.2: an idle instrument track whose graph is eligible sleeps during playback too. CYPHERDJ_SPUR_RUHE=0 turns it off (the render and the tests never turn it on; a freeze, tap or export run suspends it)
+    const char* ruhe = std::getenv("CYPHERDJ_SPUR_RUHE");
+    g_kern->setze_arr_spur_ruhe(!(ruhe && std::strcmp(ruhe, "0") == 0));
+  }
   // Scheibe 35, Plan E7: Mapping beim Start aus <Konfig-Ordner nach Z2>/controller/<controller_geraet>.json. Fehlt oder
   // bricht es, läuft der Kern ohne Controller und meldet den Fehler mit Zeile (die Musik hängt nicht an der Hand).
   const std::string std_pfad = cdj::standard_konfig_pfad(inst);
@@ -867,7 +871,7 @@ int main(int argc, char** argv) {
   if (gr_prio.joinable()) gr_prio.join();
   if (hall_prio.joinable()) hall_prio.join();
   jack_deactivate(g_client);
-  g_kern->setze_hall_pool(nullptr);   // mehrkern Task 4: the callback is stopped; the pool goes with the end of main
+  g_kern->setze_hall_pool(nullptr);   // mehrkern Task 4: the callback is stopped; the pool goes with the end of main. Task 2.2: waits for every worker the track phase left behind and collects it first (Arrangement::setze_hall_pool)
   g_kern->keylock_faeden_stoppen();  // Keylock Task 2.5: Join (Wecker plus höchstens 20 ms Warten je Faden)
   {   // mehrkern Task 5: the pool's end state, like the Graph-Werk line below: an 0 with counters means it switched itself off (more than 4 late events in 64 blocks)
     std::fprintf(stderr, "Hall pool: on %d, %d workers, %llu late, %llu taken back%s\n", hall_pool->an() ? 1 : 0, hall_pool->faeden(), (unsigned long long)hall_pool->spaet(),
@@ -878,7 +882,7 @@ int main(int argc, char** argv) {
     const cdj::ArrSpurLauf::Zaehler& z = sl.z;
     std::fprintf(stderr, "Track phases: mode %d, %llu phases on the pool, %llu units on workers, %llu on the caller, %llu serial phases, %llu hung, %llu late, %llu taken back%s\n", g_kern->arrangement().spur_pool_modus(),
                  (unsigned long long)z.blocks_parallel, (unsigned long long)sl.einheiten_worker(), (unsigned long long)z.einheiten_caller,
-                 (unsigned long long)(z.seriell_weg + z.seriell_wenig + z.seriell_fifo + z.seriell_plan + z.seriell_aus + z.seriell_spaet), (unsigned long long)hall_pool->haengt(cdj::HallPool::SPUR),
+                 (unsigned long long)(z.seriell_weg + z.seriell_wenig + z.seriell_fifo + z.seriell_plan + z.seriell_aus + z.seriell_spaet + z.seriell_abgekoppelt), (unsigned long long)hall_pool->haengt(cdj::HallPool::SPUR),
                  (unsigned long long)hall_pool->spaet(cdj::HallPool::SPUR), (unsigned long long)hall_pool->zurueck(cdj::HallPool::SPUR),
                  (!hall_pool->an(cdj::HallPool::SPUR) && hall_pool->faeden() > 0) ? " (the track phases switched themselves off)" : "");
   }

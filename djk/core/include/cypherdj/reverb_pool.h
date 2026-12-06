@@ -7,8 +7,10 @@
 //
 //   state    written by          transition                      meaning
 //   -------  ------------------  ------------------------------  ------------------------------------------------------
-//   frei     caller (warte,      fertig  -> frei  (warte)        no job; the job fields belong to the caller
-//            hole_zurueck)       zurueck -> frei  (hole_zurueck)
+//   frei     caller (warte,      fertig  -> frei  (warte,        no job; the job fields belong to the caller
+//            warte_bis,          warte_bis, einsammeln)
+//            einsammeln,         zurueck -> frei  (hole_zurueck)
+//            hole_zurueck)
 //   bereit   caller (schicke)    frei    -> bereit (seq_cst)     job fields written, worker may start it
 //   laeuft   worker              bereit  -> laeuft (CAS acq_rel) the worker owns the job, the caller must not touch ctx
 //   fertig   worker              laeuft  -> fertig (seq_cst)     job done, its writes are visible after warte (acquire)
@@ -17,8 +19,15 @@
 //                                                                hole_zurueck leaves this state at once for frei.
 //   halt     destructor         any idle -> halt                workers exit; set after every job is dropped or finished
 //
+// Decoupled ("abgekoppelt", a caller-only flag next to the state, not a state of its own): warte_bis left a running job at its hard limit. The job is
+// not touched: the state stays laeuft and the worker moves it to fertig whenever it is done. While the flag is set the worker is not frei: schicke
+// refuses it, alle_frei() is false (no switch-off, no wieder_an), hole_zurueck fails (the job has started). einsammeln (called by block_anfang for every
+// decoupled worker) does what warte does at fertig once the job is fertig (acquire, fertig -> frei) and clears the flag; a plain warte on a decoupled
+// worker waits for fertig without a limit and collects it the same way. The destructor waits for a decoupled job like for any running one.
+//
 // Exactly one side wins the race for a ready job: either the worker CAS bereit->laeuft or the caller CAS bereit->zurueck.
-// A running job is never abandoned: warte returns only at fertig, so after the join no worker touches the caller's data.
+// warte never abandons a running job: it returns only at fertig, so after the join no worker touches the caller's data. warte_bis is the one exception:
+// after it returned false the worker may still write the job's data until einsammeln succeeds; the caller must keep that data alive and unread until then.
 //
 // Wake protocol: the worker announces its sleep in `schlaeft` (seq_cst), re-reads the state and futex-waits on the value it saw; schicke
 // stores bereit (seq_cst) and wakes when `schlaeft` is set. Only the worker clears `schlaeft` (a caller-side clear loses the wake after a
@@ -38,11 +47,13 @@
 // events of an account within the last 64 blocks switch THAT account off (an(k) false; the HALL account stays off, the SPUR account is switched on again by its scheduler, see wieder_an); the switch is taken at the next block_anfang()
 // where every worker is frei. An off account lets schicke return false: the caller computes everything itself. The pool never switches an account on by itself; the scheduler of the track phases does (wieder_an, modes an and auto, after a back-off that doubles per switch-off: arr_track_phase.h).
 // Hard limit: warte(w, grenze_ns) reports a job that is still running when the absolute CLOCK_MONOTONIC time grenze_ns passes (false, haengt(k)
-// counts it once); the job is never abandoned, warte keeps waiting. A hang of the SPUR account switches it off at the next block start.
+// counts it once); the job is never abandoned, warte keeps waiting. warte_bis(w, grenze_ns) reports the same way (haengt(k) once, for HALL also the late
+// event warte would count on return) but returns false at the limit and leaves the worker decoupled (see above). A hang of the SPUR account switches it off
+// at the next block start where every worker is frei, so not before a decoupled job is collected.
 // MXCSR: schicke can carry the caller's MXCSR; the worker runs that job under it and returns to its own (FTZ|DAZ) afterwards.
 // FIFO: fifo() is true when every worker has reported SCHED_FIFO (written by prioritaet on its thread, read by the callback).
 //
-// Callback rule: schicke, hole_zurueck, warte, spaet_melden, wieder_an, fertig, bereit, frist_um, block_anfang, spaet, zurueck, haengt, fifo, an do not allocate, lock or do I/O. The only
+// Callback rule: schicke, hole_zurueck, warte, warte_bis, einsammeln, abgekoppelt, n_abgekoppelt, spaet_melden, wieder_an, fertig, bereit, frist_um, block_anfang, spaet, zurueck, haengt, fifo, an do not allocate, lock or do I/O. The only
 // syscalls are futex wake and futex wait. Constructor, destructor, setze_bloecke_us and prioritaet() are not for the callback.
 // Threading contract: all calls except the const readers are made by ONE thread (the callback thread).
 #pragma once
@@ -110,6 +121,17 @@ class HallPool {
   // Waits for the end of the job of worker w (fertig) and frees the worker. Returns only at fertig.
   // grenze_ns: absolute CLOCK_MONOTONIC time, 0 = none. Returns false when the job was still running at that time (it keeps waiting).
   bool warte(int w, int64_t grenze_ns = 0);
+  // As warte, but never waits past the limit: true when the job of worker w reached fertig before grenze_ns (the worker is frei again, as after warte),
+  // false when it was still running at grenze_ns. Then the worker is decoupled (abgekoppelt(w)): the job runs on untouched, haengt(k) counts it once
+  // (the SPUR account is switched off at the next block start where every worker is frei), and the worker stays out of use until einsammeln.
+  // grenze_ns <= 0: no limit (waits for fertig, true). False at once and without counting for a worker that is already decoupled.
+  bool warte_bis(int w, int64_t grenze_ns);
+  // Collects a decoupled worker whose job is fertig: frees it (the job's writes are visible to the caller from here on) and clears the flag. True when it
+  // did; false when w is not decoupled or its job is still running. block_anfang() calls it for every decoupled worker.
+  bool einsammeln(int w);
+  // True while worker w is decoupled (warte_bis returned false and nobody collected it yet). Readable from any thread.
+  bool abgekoppelt(int w) const { return w >= 0 && w < n_ && w_[w].abgekoppelt.load(std::memory_order_acquire); }
+  int n_abgekoppelt() const;
   // One late event in account k (same window and switch-off as a take-back). For the scheduler's join wait.
   void spaet_melden(Konto k) { spaet_zaehlen(k); }
   // True while worker w has finished its job and warte has not collected it yet (state fertig). No waiting, no time.
@@ -121,8 +143,9 @@ class HallPool {
   // Switches an account that went off back on (the track phases in modes an and auto, after their back-off; callback thread, only when every worker is frei). Clears the window and the pending
   // switch-off of that account. False (and nothing done) when a worker still holds a job or there are no workers.
   bool wieder_an(Konto k);
-  // Start of a block (callback thread): slides the lateness window and takes a due switch-off when every worker is frei.
-  void block_anfang();
+  // Start of a block (callback thread): collects every decoupled worker whose job is fertig (einsammeln), then takes a due switch-off when every worker
+  // is frei and slides the lateness window. Returns the bit set of the workers collected in this call (bit w), 0 when none.
+  uint32_t block_anfang();
 
   uint64_t spaet() const { return spaet(HALL); }
   uint64_t zurueck() const { return zurueck(HALL); }
@@ -168,10 +191,14 @@ class HallPool {
     std::atomic<bool> fifo{false};          // written by prioritaet (hall_prio thread), read by fifo()
     int cpu = -1;
     std::atomic<bool> faden_bereit{false};
+    std::atomic<bool> abgekoppelt{false};   // written by the caller only (warte_bis, einsammeln, warte); atomic for the readers on other threads
     std::thread th;
   };
 
   void arbeit(int i);
+  // Waits until the job of x is fertig. A limit grenze_ns > 0 that passes is reported once in account k (haengt, SPUR switch-off due) and sets
+  // verpasst; with abkoppeln the wait ends there (false, x.wartet cleared), otherwise it goes on without a limit. True at fertig (state not changed).
+  bool bis_fertig(W& x, Konto k, int64_t grenze_ns, bool abkoppeln, bool& verpasst);
   void spaet_zaehlen(Konto k);
   bool alle_frei() const;
 

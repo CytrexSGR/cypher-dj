@@ -20,13 +20,22 @@
 //  12 (wave 29 K2) the old instance of a swap is rendered with the beat and the tempo of the swap block: a delay bound to the tempo (takt 0.5 beat) in the instance that is
 //     faded out sounds its echo at the time of the tempo of that block (140 BPM), bit for bit the FFI called directly with cypher_bk_takt of that block, and not the echo
 //     of the tempo the instance had one block earlier (174 BPM).
+//  13 (task 3.2, sleep during playback, switch on, transport running) an eligible graph after one note: once its hold of quiet samples has passed, cypher_bk_block is not
+//     called any more, the bus is zero, schlafend() and geschlafen_bloecke() count it.
+//  14 a note wakes it: the block of its event is computed whole, the onset sits at the note's offset in that block; the output is bit for bit the FFI called directly
+//     with cypher_bk_schlaf_vorbei(slept samples) before that block (an LFO graph: without that call the output differs, so the slept time reaches the instance).
+//  15 switch off: every block is computed, bit for bit the FFI called directly, nothing sleeps.
+//  16 a graph that is not eligible (a quiet tone source reaches the output) keeps computing during playback.
+//  17 a graph whose tail sits inside (a feedback delay at mix 0: the output is silent, the delay line is not) stays awake: the inner peak keeps it.
+//  18 the stop-time rest takes everything below -140 dBFS as silence: the not-eligible graph of 16, whose output never reaches exact zero, rests after 1 s.
 // Mutations: ARR_BK_VERSATZ_NULL (1), ARR_BK_OHNE_ZURUECKSETZEN (2), ARR_BK_REGLER_NUR_START (3), ARR_BK_WECHSEL_HART (4),
-// ARR_BK_OHNE_AKTIV (4).
+// ARR_BK_OHNE_AKTIV (4), ARR_BK_SCHLAF_OHNE_ZEIT (14), ARR_BK_SCHLAF_OHNE_INNEN (17), ARR_BK_RUHE_EXAKT_NULL (18).
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "arr_build.h"
@@ -359,6 +368,99 @@ std::vector<float> fall10(float basis, float ref_wert, float tausch, float melde
   return aus;
 }
 
+// Cases 13 to 18 (task 3.2): the sink alone on track 1 (index 0), blocks of 256, notes handed in the block that holds them. `spielt`: the arrangement is started (status wartet, the
+// sink is not registered there, so only the rest rule sees it): the transport runs and nothing rests. Records per block the cypher_bk_block calls and the sleep flag.
+using Noten = std::vector<std::tuple<int64_t, int, int>>;   // (sample, note, velocity; 0 = note off)
+const double BPS13 = 128.0 / 60.0 / 48000.0;
+struct Lauf13 {
+  std::vector<float> l;
+  std::vector<uint64_t> rufe;   // aufrufe(0) after each block
+  std::vector<char> schlaf;     // schlaeft(0) after each block
+  uint64_t grenze = 0;          // cypher_bk_ruhe of the graph
+  uint64_t geschlafen_bloecke = 0;
+  int schlafend = 0, ruhend = 0;
+};
+Lauf13 lauf13(const std::string& g, bool ruhe, bool spielt, int bloecke, const Noten& noten) {
+  Lauf13 x;
+  Treiber t;
+  CypherBk* h = bkt::neu(g);
+  PRUEF(h != nullptr);
+  if (!h) return x;
+  x.grenze = cypher_bk_ruhe(h);
+  cdj::ArrSnapshot* a = Bau().spur(1, ArrArt::intern).fertig();
+  bkt::spur(a, 1, h, 1);
+  t.laden(a);
+  if (spielt) PRUEF(t.arr.start(0.0, 0, false, t.s, 537, 256, t.k));
+  cdj::ArrBkSenke se(t.arr);
+  se.setze_ruhe(ruhe);
+  for (int b = 0; b < bloecke; ++b) {
+    const int64_t s0 = 256 * static_cast<int64_t>(b);
+    se.takt(static_cast<double>(s0) / SPB, BPS13);
+    for (const auto& [ziel, ton, vel] : noten)
+      if (ziel >= s0 && ziel < s0 + 256) se.note(0, ziel, static_cast<uint8_t>(ton), static_cast<uint8_t>(vel), vel > 0);
+    std::vector<float> l(256, 0.0f), r(256, 0.0f);
+    se.block(0, s0, 256, l.data(), r.data());
+    x.l.insert(x.l.end(), l.begin(), l.end());
+    x.rufe.push_back(se.aufrufe(0));
+    x.schlaf.push_back(se.schlaeft(0) ? 1 : 0);
+  }
+  x.geschlafen_bloecke = se.geschlafen_bloecke();
+  x.schlafend = se.schlafend();
+  x.ruhend = se.ruhend();
+  PRUEF(se.verloren() == 0);
+  cypher_bk_frei(h);
+  return x;
+}
+// The FFI called directly in the order of the sink, computing exactly the blocks the sink computed (x.rufe); `mit_zeit`: cypher_bk_schlaf_vorbei(slept samples) before the
+// first block after a skipped stretch. Knobs as the sink sets them (none named: 0.5, at once in the take-over block), before the wake.
+std::vector<float> ref13(const std::string& g, const Lauf13& x, const Noten& noten, bool mit_zeit) {
+  std::vector<float> aus;
+  CypherBk* h = bkt::neu(g);
+  int64_t geschlafen = 0;
+  for (size_t b = 0; b < x.rufe.size(); ++b) {
+    const int64_t s0 = 256 * static_cast<int64_t>(b);
+    const bool rechnet = x.rufe[b] > (b > 0 ? x.rufe[b - 1] : 0);
+    for (int k = 1; k <= cdj::BK_KNOEPFE; ++k) {
+      if (b == 0) cypher_bk_regler_sofort(h, static_cast<uint32_t>(k), 0.5f);
+      else cypher_bk_regler(h, static_cast<uint32_t>(k), 0.5f);
+    }
+    if (rechnet && geschlafen > 0) {
+      if (mit_zeit) cypher_bk_schlaf_vorbei(h, static_cast<uint64_t>(geschlafen));
+      geschlafen = 0;
+    }
+    cypher_bk_takt(h, static_cast<double>(s0) / SPB, BPS13);
+    for (const auto& [ziel, ton, vel] : noten)
+      if (ziel >= s0 && ziel < s0 + 256) {
+        if (vel > 0) cypher_bk_note_an(h, static_cast<uint32_t>(ziel - s0), static_cast<uint8_t>(ton), static_cast<float>(vel) / 127.0f);
+        else cypher_bk_note_aus(h, static_cast<uint32_t>(ziel - s0), static_cast<uint8_t>(ton));
+      }
+    std::vector<float> l(256, 0.0f);
+    if (rechnet) l = ffi_block(h, 256);
+    else geschlafen += 256;
+    aus.insert(aus.end(), l.begin(), l.end());
+  }
+  cypher_bk_frei(h);
+  return aus;
+}
+float spitze13(const std::vector<float>& l, int64_t von, int64_t bis) {
+  float m = 0.0f;
+  for (int64_t i = von; i < bis && i < static_cast<int64_t>(l.size()); ++i) m = std::fmax(m, std::fabs(l[static_cast<size_t>(i)]));
+  return m;
+}
+// saw x gate x LFO (0.7 Hz): the LFO runs free, so the output after a sleep depends on the time the instance is told it slept
+const char* G_LFO =
+    R"({"format":"baukasten/2","name":"lfo","stimmen":2,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},{"id":"v","art":"mul"},{"id":"m","art":"lfo","rate":0.7},{"id":"y","art":"mul"},{"id":"o","art":"ausgang"}],)"
+    R"("kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"s.aus","nach":"v.a"},{"von":"n.gate","nach":"v.b"},{"von":"v.aus","nach":"y.a"},{"von":"m.aus","nach":"y.b"},{"von":"y.aus","nach":"o.x"}]})";
+// G_T plus a free sine at 1e-9 on the output: never exact zero, always below the threshold, and not eligible (a tone source reaches the output)
+const char* G_LEISE =
+    R"({"format":"baukasten/2","name":"leise","stimmen":2,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},{"id":"v","art":"mul"},{"id":"q","art":"sinus","hz":3},{"id":"k","art":"konst","wert":1e-9},)"
+    R"({"id":"qk","art":"mul"},{"id":"a","art":"add"},{"id":"o","art":"ausgang"}],)"
+    R"("kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"s.aus","nach":"v.a"},{"von":"n.gate","nach":"v.b"},{"von":"q.aus","nach":"qk.a"},{"von":"k.aus","nach":"qk.b"},{"von":"v.aus","nach":"a.a"},{"von":"qk.aus","nach":"a.b"},{"von":"a.aus","nach":"o.x"}]})";
+// saw x gate into a feedback delay at mix 0: the output is the dry voice (silent after the note-off), the delay line rings on inside (fb 0.95 every 100 ms)
+const char* G_INNEN =
+    R"({"format":"baukasten/2","name":"innen","stimmen":2,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},{"id":"v","art":"mul"},{"id":"d","art":"delay","zeit":100,"fb":0.95,"mix":0,"max":200,"daempf":20000,"glatt":0},{"id":"o","art":"ausgang"}],)"
+    R"("kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"s.aus","nach":"v.a"},{"von":"n.gate","nach":"v.b"},{"von":"v.aus","nach":"d.l"},{"von":"v.aus","nach":"d.r"},{"von":"d.l","nach":"o.l"},{"von":"d.r","nach":"o.r"}]})";
+
 }  // namespace
 
 int main() {
@@ -689,6 +791,76 @@ int main() {
     PRUEF(!bk.leer(0));                               // a pending start wakes it too
     cypher_bk_frei(h);
     cypher_bk_frei(h2);
+  }
+  {  // 13 and 14: sleep during playback after the hold, wake by a note with its onset at the note's offset, bit for bit the FFI with the slept time
+    for (const char* g : {bkt::G_T, G_LFO}) {
+      const int64_t weck = 610 * 256 + 77;   // the wake note: block 610, offset 77
+      const Noten noten = {{100, 57, 100}, {4000, 57, 0}, {weck, 57, 100}};
+      const Lauf13 x = lauf13(g, true, true, 700, noten);
+      const int64_t halte = cdj::bk_ruhe_halte(x.grenze);
+      std::printf("case 13/14 (%s): bound %llu, hold %lld, calls at block 400 %llu, at 609 %llu, at 699 %llu; asleep at 609 %d; blocks slept %llu\n", g == bkt::G_T ? "saw x gate" : "saw x gate x lfo",
+                  (unsigned long long)x.grenze, (long long)halte, (unsigned long long)x.rufe[400], (unsigned long long)x.rufe[609], (unsigned long long)x.rufe[699], x.schlaf[609],
+                  (unsigned long long)x.geschlafen_bloecke);
+      std::fflush(stdout);
+      PRUEF(x.grenze > 0);                                     // the test graph is eligible (task 3.1)
+      PRUEF(halte < 380 * 256);                                // the hold ends before block 400 (the note-off is in block 15)
+      PRUEF(x.schlaf[400] && x.rufe[609] == x.rufe[400]);      // asleep: the instance is not computed any more
+      PRUEF(spitze13(x.l, 16 * 256, 610 * 256) == 0.0f);       // and the bus stays silent
+      PRUEF(x.geschlafen_bloecke >= 200);
+      PRUEF(x.rufe[610] == x.rufe[609] + 1 && !x.schlaf[610]);  // 14: the block of the note is computed
+      PRUEF(spitze13(x.l, 610 * 256, weck) == 0.0f);           // nothing before the note's offset
+      PRUEF(spitze13(x.l, weck, 611 * 256) > 1e-3f);           // the onset at the offset
+      PRUEF(x.rufe[699] == x.rufe[610] + 89);                  // the held note keeps it awake
+      PRUEF(x.schlafend == 0);
+      const std::vector<float> soll = ref13(g, x, noten, true);
+      bool gleich = soll == x.l;
+      PRUEF(gleich);
+      if (!gleich)
+        for (size_t i = 0; i < soll.size(); ++i)
+          if (soll[i] != x.l[i]) {
+            std::fprintf(stderr, "case 14: first difference at sample %zu: sink %.9g, FFI %.9g\n", i, x.l[i], soll[i]);
+            break;
+          }
+      if (g == G_LFO) {   // positive control: without the slept time the free LFO stands elsewhere and the woken note sounds different
+        const std::vector<float> ohne = ref13(g, x, noten, false);
+        PRUEF(!std::equal(ohne.begin() + 610 * 256, ohne.end(), x.l.begin() + 610 * 256));
+      }
+      const Lauf13 y = lauf13(g, true, true, 500, {{100, 57, 100}, {4000, 57, 0}});   // counters: asleep now
+      PRUEF(y.schlafend == 1 && y.geschlafen_bloecke > 0);
+    }
+  }
+  {  // 15: switch off: every block computed, bit for bit the FFI, nothing sleeps
+    const Noten noten = {{100, 57, 100}, {4000, 57, 0}, {610 * 256 + 77, 57, 100}};
+    const Lauf13 x = lauf13(G_LFO, false, true, 700, noten);
+    bool alle = true;
+    for (size_t b = 0; b < x.rufe.size(); ++b) alle = alle && x.rufe[b] == b + 1 && !x.schlaf[b];
+    PRUEF(alle);
+    PRUEF(x.geschlafen_bloecke == 0 && x.schlafend == 0);
+    PRUEF(ref13(G_LFO, x, noten, true) == x.l);
+  }
+  {  // 16: a graph that is not eligible keeps computing during playback
+    const Lauf13 x = lauf13(G_LEISE, true, true, 800, {{100, 57, 100}, {4000, 57, 0}});
+    PRUEF(x.grenze == 0);
+    PRUEF(x.rufe.back() == 800 && x.schlafend == 0 && x.geschlafen_bloecke == 0);
+  }
+  {  // 17: a tail inside the graph (the delay line rings on behind a silent output) keeps the track awake past its hold
+    const Lauf13 x = lauf13(G_INNEN, true, true, 1500, {{100, 57, 100}, {4000, 57, 0}});
+    const float aussen = spitze13(x.l, 40 * 256, 1500 * 256);
+    std::printf("case 17: bound %llu, hold %lld, output peak after the note %.3g, calls %llu of 1500, asleep %d\n", (unsigned long long)x.grenze, (long long)cdj::bk_ruhe_halte(x.grenze), aussen,
+                (unsigned long long)x.rufe.back(), x.schlaf.back());
+    std::fflush(stdout);
+    PRUEF(x.grenze > 0);
+    PRUEF(aussen < cdj::INS_BK_RUHE_SCHWELLE);                  // the output alone would let it sleep after the hold
+    PRUEF(cdj::bk_ruhe_halte(x.grenze) < 1000 * 256);
+    PRUEF(x.rufe.back() == 1500 && !x.schlaf.back());
+  }
+  {  // 18: the stop-time rest: below -140 dBFS is silence (the output of G_LEISE never reaches exact zero)
+    const Lauf13 x = lauf13(G_LEISE, false, false, 800, {{100, 57, 100}, {4000, 57, 0}});
+    const float rest = spitze13(x.l, 40 * 256, 200 * 256);
+    std::printf("case 18: output after the note %.3g, at rest %d, calls %llu of 800\n", rest, x.ruhend, (unsigned long long)x.rufe.back());
+    std::fflush(stdout);
+    PRUEF(rest > 0.0f && rest < cdj::INS_BK_RUHE_SCHWELLE);   // not exact zero, below the threshold
+    PRUEF(x.ruhend == 1 && x.rufe.back() < 800);
   }
   PRUEF_ENDE();
 }

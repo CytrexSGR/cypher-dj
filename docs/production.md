@@ -347,8 +347,9 @@ follows the lane); the engine does not read it yet, so the lane changes nothing 
 **Delivery files.** EXPORT opens a dialog. The master (WAV, 48 kHz, 32 bit float) is always written and never changed;
 up to four delivery files are made from it with ffmpeg and named like the master with a tag before the extension, for
 example `<master>.16bit-44k.wav` or `<master>.320kbps-44k.mp3`. Formats: WAV with 16 bit, 24 bit or 32 bit float, FLAC with
-16 or 24 bit, MP3 with 192, 256 or 320 kbit/s constant bit rate. Sample rates are 44.1, 48, 88.2 and 96 kHz (MP3: 44.1 or
-48 kHz). The conversion uses libsoxr; a 16 bit file gets TPDF dither, which can be switched off, and there is none at 24
+16 or 24 bit, MP3 with 192, 256 or 320 kbit/s constant bit rate, AAC as `.m4a` (128 to 320 kbit/s), OGG Vorbis (128 to
+320 kbit/s) and Opus (96 to 256 kbit/s, always 48 kHz). Sample rates are 44.1, 48, 88.2 and 96 kHz (MP3, AAC and OGG: 44.1
+or 48 kHz). The conversion uses libsoxr; a 16 bit file gets TPDF dither, which can be switched off, and there is none at 24
 bit. The presets are Master only, Release (WAV 16 bit 44.1 kHz), Promo (MP3 320), Release and promo, and Custom. If one
 file cannot be written (ffmpeg missing, built without libmp3lame or libsoxr), the master and the other files stay and the
 page names the one that failed.
@@ -360,10 +361,15 @@ measured. Nothing is normalised and the mix is never limited to the target.
 
 **Metadata.** The release data of the project (title, artist, album, year, genre, ISRC) is written into the delivery
 files and never into the master. The title is the project name unless you set one. WAV carries title, artist, album,
-date, genre and ISRC plus a BWF `bext` chunk. FLAC adds BPM and INITIALKEY, MP3 is ID3v2.3 with TSRC, TBPM and TKEY.
+date, genre and ISRC plus a BWF `bext` chunk. FLAC, OGG and Opus add BPM and INITIALKEY, MP3 is ID3v2.3 with TSRC, TBPM and TKEY,
+and an `.m4a` carries title, artist, album, genre and year only.
 Tempo and key appear only where the format has a place for them, and the key only when the project key is a major or
 minor scale. The switch "Write metadata into the delivery files" turns the release tags off; ffmpeg still writes its own
 encoder tag.
+
+**Cover art.** A PNG or JPEG image (up to 10 MB, typed in as a path in the dialog) is embedded as the front cover into the
+FLAC, MP3, AAC, OGG and Opus files and copied next to the master as `<master>.cover.png` or `.jpg`. A WAV carries no
+picture. The cover follows its master into the bin when old exports are tidied.
 
 **One file per track.** The second mode of the dialog writes the mix, every unmuted track alone and every fed return
 (wet only) as one file each into a new folder of the export folder. With a delivery format (WAV or FLAC, one format, no
@@ -375,7 +381,7 @@ The agent exports through `proj_export` (with `abgabe`, `ziel` and `ohne_meta`) 
 set with `abgabe_meta_setzen` in `proj_aendern`.
 
 Limits:
-- Delivery files are WAV, FLAC and MP3. No cover art, and no OGG, Opus or AAC.
+- Delivery files are WAV, FLAC, MP3, AAC, OGG and Opus. A cover image goes into the FLAC, MP3, AAC, OGG and Opus files and next to the master; a WAV carries no picture inside.
 - No loudness normalisation: a target only reports.
 - Dither exists at 16 bit only.
 - The files of a per-track set do not add up exactly to the mix: each one passes the master chain alone.

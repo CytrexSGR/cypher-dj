@@ -42,6 +42,7 @@
   {"name": "wavetable-supersaw", "art": "bk", "familie": "poly", "akzent": "blau", "doku": "docs/presets/devices/GERAET-wavetable-supersaw.md"},
   {"name": "fm-lead", "art": "bk", "familie": "mono", "akzent": "orange", "doku": "docs/presets/devices/GERAET-fm-lead.md"},
   {"name": "fm-bass", "art": "bk", "familie": "mono", "akzent": "orange", "doku": "docs/presets/devices/GERAET-fm-bass.md"},
+  {"name": "bass-wobble-mod", "art": "bk", "familie": "mono", "akzent": "orange", "doku": "docs/presets/devices/GERAET-bass-wobble-mod.md"},
   {"name": "fm-epiano", "art": "bk", "familie": "poly", "akzent": "blau", "doku": "docs/presets/devices/GERAET-fm-epiano.md"},
   {"name": "fm-glocke", "art": "bk", "familie": "poly", "akzent": "blau", "doku": "docs/presets/devices/GERAET-fm-glocke.md"},
   {"name": "gated-hall-snare", "art": "bk", "familie": "drums", "akzent": "rot", "doku": "docs/presets/devices/GERAET-gated-hall-snare.md"},

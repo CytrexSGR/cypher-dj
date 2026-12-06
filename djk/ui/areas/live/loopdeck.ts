@@ -438,7 +438,7 @@ export class LoopdeckBereich {
     throw new LoopFehler(409, 'deck_voll');
   }
 
-  async ladeZelle(deck: 1 | 2, ziel: { spur?: number; zelle?: number }, q: LadeQuelle, wer: Quelle, abbruch?: AbortSignal): Promise<{ spur: number; zelle: number; zelle_id: string }> {
+  async ladeZelle(deck: 1 | 2, ziel: { spur?: number; zelle?: number }, q: LadeQuelle, wer: Quelle, abbruch?: AbortSignal): Promise<{ spur: number; zelle: number; zelle_id: string; hinweis?: string }> {
     this.riegel(wer);
     ganz({ deck }, 'deck', 1, 2);
     if (ziel.spur !== undefined) ganz(ziel as Record<string, unknown>, 'spur', 1, LOOP_SPUREN);
@@ -476,8 +476,9 @@ export class LoopdeckBereich {
       if (this.audioBytes(nach, geladen) > AUDIO_BUDGET_BYTES) throw new LoopFehler(409, 'audio_budget');
       const fertig = await this.schreibe(befehle, label, wer);
       const id = loopDeckSpuren(fertig, loopDeckGruppe(fertig, deck)!)[z.spur - 1].zellen![z.zelle - 1]!.id;
+      const hinweis = geladen.hinweis;
       geladen = null;   // the project owns the WAV from here on
-      return { spur: z.spur, zelle: z.zelle, zelle_id: id };
+      return { spur: z.spur, zelle: z.zelle, zelle_id: id, ...(hinweis ? { hinweis } : {}) };
     } catch (e) {
       if (geladen) fs.rmSync(geladen.abs, { force: true });
       throw e;

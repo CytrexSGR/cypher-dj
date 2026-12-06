@@ -12,7 +12,7 @@ import { reglerAusProjekt, rendere, schluesselPlan, schluesselReturns, type Abgr
 import { leseZiel, messeLautheit, type LautheitZiel } from '../../project/loudness.ts';
 import { STILLE_DB } from './loudness_kurve.ts';
 import { kernToml } from './config.ts';
-import { AbgabeFehler, abgabeName, abgabeTags, legeAb, leseAbgaben, wandle, type Abgabe } from '../../project/abgabe.ts';
+import { AbgabeFehler, abgabeName, abgabeTags, kopiereCover, legeAb, leseAbgaben, leseCover, wandle, type Abgabe, type Cover } from '../../project/abgabe.ts';
 import { schreibeWavAusF32Stueckweise } from '../../project/recording.ts';
 import { schreibeSmf, smfTempi, bendGeklemmt, SMF_BEND_MAX } from '../../project/smf.ts';
 import { dauerMs as kartenDauerMs, hatKarte, renderBpm } from '../../project/tempo_rechnung.ts';
@@ -73,6 +73,16 @@ export async function exportiere(ag: Ausgabe, d: Record<string, unknown>): Promi
   // ohne_meta: only true; it keeps the release tags of the project out of the delivery files
   if (d.ohne_meta !== undefined && d.ohne_meta !== true) fehl('argument_ungueltig', 'ohne_meta: true expected (leave it out to write the tags)');
   const ohneMeta = d.ohne_meta === true;
+  // cover: the image embedded into flac, mp3, aac, ogg and opus deliveries and copied next to the master; the request field wins over the project's
+  // abgabe_meta.cover, which ohne_meta leaves out. Checked here, before anything is frozen or rendered (a vanished project cover refuses the export)
+  let cover: Cover | undefined;
+  const coverQuelle = d.cover !== undefined ? d.cover : ohneMeta ? undefined : ag.offen().projekt.abgabe_meta?.cover;
+  if (coverQuelle !== undefined) {
+    try { cover = leseCover(coverQuelle, d.cover !== undefined ? 'cover' : 'abgabe_meta.cover'); } catch (e) {
+      if (e instanceof AbgabeFehler) fehl('argument_ungueltig', 'cover: not a readable PNG or JPEG file', e.message);
+      throw e;
+    }
+  }
   const gewaehlt = zielOrdner(ag, d);                                 // null: <project>/export as before
   // loudness target (project/loudness.ts): a check of the master and of every delivery, refused here when malformed
   let lautZiel: LautheitZiel | undefined;
@@ -82,7 +92,7 @@ export async function exportiere(ag: Ausgabe, d: Record<string, unknown>): Promi
   // note edits (B4): the renders of the open project are the playback. Wait for them first (60 s), so the range, the transport and the audio files
   // below are read after the wait; a render that does not come refuses the export rather than writing the source sound
   await ag.wartePaNoten();
-  const felder = ['von_beat', 'bis_beat', 'abgriff', 'ausklang_beats', 'abgabe', 'ziel', 'ohne_meta', 'ordner'];
+  const felder = ['von_beat', 'bis_beat', 'abgriff', 'ausklang_beats', 'abgabe', 'ziel', 'ohne_meta', 'ordner', 'cover'];
   const { von, bis: bisOhne } = ag.pruefeBereich({ ...d, ausklang_beats: undefined }, felder);
   const bis = bisOhne + ausklang;
   if (bis - von > EXPORT_MAX_BEATS) {
@@ -97,7 +107,8 @@ export async function exportiere(ag: Ausgabe, d: Record<string, unknown>): Promi
       const lebend = ag.offen().projekt;                              // the tags read the project as it is at the start of the capture
       const echtzeit = await exportiereEchtzeit(ag, von, bis, gewaehlt);
       // after the real-time path has returned: it held the loading lock until its finally, and a conversion must not hold it
-      if (abgaben) echtzeit.abgaben = await schreibeAbgaben(ag, echtzeit.datei, abgaben, ohneMeta ? () => ({}) : (a) => abgabeTags(lebend, a.format));
+      if (abgaben) echtzeit.abgaben = await schreibeAbgaben(ag, echtzeit.datei, abgaben, ohneMeta ? () => ({}) : (a) => abgabeTags(lebend, a.format), cover);
+      if (cover) { const k = await coverKopie(ag, cover, echtzeit.datei); if (k) echtzeit.cover = k; }
       if (lautZiel) pruefeAntwortZiel(echtzeit, lautZiel);
       // as the offline path: after the deliveries and the target check
       ag.ctx.log({ typ: 'proj_export', slug: ag.offen().slug, von_beat: von, bis_beat: bis, ...echtzeit });
@@ -135,7 +146,8 @@ export async function exportiere(ag: Ausgabe, d: Record<string, unknown>): Promi
     const antwort: ExportAntwort = { datei: ziel, frames: r.frames, spitze_db: r.spitze_db, regler_quelle: r.regler_quelle, abgriff,
       ueber_decke: r.ueber_decke ?? false, limiter_db_max: r.limiter_db_max ?? 0,
       ...(hatDjSchluessel(p) ? { dj_schluessel: true as const } : {}), ...mitFluechtig(ziel), ...lautheit };
-    if (abgaben) antwort.abgaben = await schreibeAbgaben(ag, ziel, abgaben, ohneMeta ? () => ({}) : (a) => abgabeTags(p, a.format));
+    if (abgaben) antwort.abgaben = await schreibeAbgaben(ag, ziel, abgaben, ohneMeta ? () => ({}) : (a) => abgabeTags(p, a.format), cover);
+    if (cover) { const k = await coverKopie(ag, cover, ziel); if (k) antwort.cover = k; }
     if (lautZiel) pruefeAntwortZiel(antwort, lautZiel);
     ag.ctx.log({ typ: 'proj_export', slug: jetzt.slug, nr: w.nr, von_beat: von, bis_beat: bis, ...antwort });
     nachExportLauf(ag, ziel, gewaehlt !== null);
@@ -143,10 +155,20 @@ export async function exportiere(ag: Ausgabe, d: Record<string, unknown>): Promi
   } catch (e) { throw ag.nachFehler(e); } finally { ag.gib(); }
 }
 
+// The cover copy next to the master is a nicety: when it fails after the render (disk full, cover deleted meanwhile) the export still succeeded, so the
+// failure is logged and the answer has no `cover` instead of the export throwing before the log entry and the tidy-up.
+async function coverKopie(ag: Ausgabe, cover: Cover, master: string): Promise<string | undefined> {
+  try { return await kopiereCover(cover, master); } catch (e) {
+    ag.ctx.log({ typ: 'export_cover_fehler', datei: master, fehler: (e as Error).message });
+    return undefined;
+  }
+}
+
 // Delivery files of an export: one conversion per entry, serially, each measured on its own file. A failed delivery does not fail the export (its entry
 // has datei null and fehler). schliesse() aborts the running conversion; the entry that ran and every later one then say the server is shutting down.
-// `tags` gives the metadata of an entry (none yet).
-async function schreibeAbgaben(ag: Ausgabe, master: string, abgaben: Abgabe[], tags: (a: Abgabe) => Record<string, string>): Promise<AbgabeErgebnis[]> {
+// `tags` gives the metadata of an entry; `cover` is embedded where the format has a place for it (a wav takes none).
+async function schreibeAbgaben(ag: Ausgabe, master: string, abgaben: Abgabe[], tags: (a: Abgabe) => Record<string, string>,
+  cover?: Cover): Promise<AbgabeErgebnis[]> {
   const ac = ag.abgabeAbbruch = new AbortController();
   if (ag.geschlossen) ac.abort();                                    // schliesse() came before this point
   const aus: AbgabeErgebnis[] = [];
@@ -156,7 +178,7 @@ async function schreibeAbgaben(ag: Ausgabe, master: string, abgaben: Abgabe[], t
       if (ac.signal.aborted) { aus.push(nichts(a, 'the server is shutting down')); continue; }
       try {
         const ziel = abgabeName(master, a);
-        await wandle({ quelle: master, ziel, abgabe: a, tags: tags(a), ffmpeg: ag.opt.ffmpeg, abbruch: ac.signal });
+        await wandle({ quelle: master, ziel, abgabe: a, tags: tags(a), cover, ffmpeg: ag.opt.ffmpeg, abbruch: ac.signal });
         aus.push({ ...a, datei: ziel, ...(await messeLautheit(ziel, ag.opt.ffmpeg, undefined, { abbruch: ac.signal })) });
       } catch (e) {
         aus.push(nichts(a, ac.signal.aborted ? 'the server is shutting down' : (e as Error)?.message ?? String(e)));
@@ -299,7 +321,9 @@ async function exportLauf(ag: Ausgabe, roh: string, von: number, bis: number, fr
   let id = -1;
   try {
     id = ag.ctx.sende('/k/arr/export_lauf', { quelle: ag.ctx.quelle(), pfad: roh, von_beat: von, bis_beat: bis });
-    const q = await ag.ctx.warteQuittung(id, undefined, false, 4000);   // 4 s: the default 400 ms reported a loaded core as not answering
+    // 4 s: the default 400 ms reported a loaded core as not answering; the stop of the server (schliesse) ends this wait at once (as for the freeze)
+    const q = await ag.bisSchluss(ag.ctx.warteQuittung(id, undefined, false, 4000));
+    if (q === 'geschlossen') fehl('export_luecke', 'the server is shutting down; the export was abandoned');
     if (q === null) fehl('kein_kernstand', 'no answer from the core to /k/arr/export_lauf');
     if (q.status === 6 || q.status === 7) exportAbgelehnt(ag, q.grund);
     const e = await ende.versprechen;

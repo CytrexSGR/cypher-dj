@@ -324,6 +324,7 @@ set(ARR_QUELLEN src/arrangement.cpp src/arr_voices.cpp src/arr_output.cpp src/ar
     src/arr_host_stufe.cpp # plan 1.11 T4: the effect-host insert stage (send, return guard, delayed dry path)
     src/arr_host_measurement.cpp # plan 1.11 T5: the round-trip measurement of an effect host
     src/arr_track_phase.cpp # mehrkern slice 3.1: the sticky plan of the track phase
+    src/arr_track_abkopplung.cpp # real-time headroom task 2.2: the decoupled track workers, moved out of arrangement.cpp (size limit)
     src/arr_monitor.cpp # 1.8 Slice 3: monitor of the external inputs (R10)
     src/arr_warp.cpp    # Paket 1.13 Slice 2: Seite des Arrangements am Warp-Werk (nur die Schnittstelle warp_factory.h, kein Bungee)
     src/zell_map.cpp  # S1b K1: the cell read map (arr_launcher.cpp, and the warp work since K4)
@@ -2359,7 +2360,7 @@ add_test(NAME test_arr_kit_lader_nachholen_mutation COMMAND test_arr_kit_lader_n
 set_tests_properties(test_arr_kit_lader_nachholen_mutation PROPERTIES WILL_FAIL TRUE)
 
 # Baukasten S20 task 4: faults of the Baukasten sink and the device dispatch of the internal tracks (WILL_FAIL)
-foreach(m VERSATZ_NULL OHNE_ZURUECKSETZEN REGLER_NUR_START WECHSEL_HART OHNE_AKTIV)
+foreach(m VERSATZ_NULL OHNE_ZURUECKSETZEN REGLER_NUR_START WECHSEL_HART OHNE_AKTIV SCHLAF_OHNE_ZEIT SCHLAF_OHNE_INNEN RUHE_EXAKT_NULL)   # task 3.2 (2026-12-06): the last three, sleep during playback and the rest threshold
   string(TOLOWER ${m} mk)
   test_mutation(test_arr_bk_senke_${mk}_mutation test_arr_bk_sink CYPHERDJ_MUTATION_ARR_BK_${m} ${ARR_QUELLEN} src/clock.cpp)
 endforeach()
@@ -2452,6 +2453,9 @@ test_mutation(spur_flag_bleibt_mutation test_arr_track_phase CYPHERDJ_MUTATION_S
 test_mutation(spur_zurueck_zaehlt_spaet_mutation test_reverb_pool CYPHERDJ_MUTATION_SPUR_ZUERUECK_ZAEHLT_SPAET src/reverb_pool.cpp)
 test_mutation(spur_konto_geteilt_mutation test_reverb_pool CYPHERDJ_MUTATION_SPUR_KONTO_GETEILT src/reverb_pool.cpp)
 test_mutation(spur_grenze_blind_mutation test_reverb_pool CYPHERDJ_MUTATION_SPUR_GRENZE_BLIND src/reverb_pool.cpp)
+# real-time headroom task 2.1 (WILL_FAIL): warte_bis keeps waiting past the limit (test_reverb_pool case 16a), block_anfang never collects a decoupled worker (case 16a)
+test_mutation(pool_abkoppeln_wartet_mutation test_reverb_pool CYPHERDJ_MUTATION_POOL_ABKOPPELN_WARTET src/reverb_pool.cpp)
+test_mutation(pool_nicht_einsammeln_mutation test_reverb_pool CYPHERDJ_MUTATION_POOL_NICHT_EINSAMMELN src/reverb_pool.cpp)
 # mehrkern slice 3.2 task 5 (WILL_FAIL): every worker passes lane 1 (test_arr_track_pool case 1, the per-lane unit count), and the caller's MXCSR is not handed to the workers (case 3)
 set(TM_FALL 1)  # detector case
 test_mutation(spur_alle_bahn_1_mutation test_arr_track_pool CYPHERDJ_MUTATION_SPUR_ALLE_BAHN_1 ${ARR_QUELLEN} src/clock.cpp)
@@ -2468,6 +2472,27 @@ set(TM_FALL 11)  # detector case
 test_mutation(spur_ohne_join_mutation test_arr_track_pool CYPHERDJ_MUTATION_SPUR_OHNE_JOIN ${ARR_QUELLEN} src/clock.cpp)
 unset(TM_FALL)
 # the track pool retries only in mode auto (cases 19 and 31: the studio's mode an stays off for good)
+# real-time headroom task 2.2 (WILL_FAIL, case 11): the old unbounded join (the block waits for the held unit), a dropped unit still writes the track bus, the dropped
+# track jumps to silence instead of fading, the track comes back without a fade-in, the callback feeds the sink of a held track (a bend reaches it)
+set(TM_FALL 11)  # detector case
+test_mutation(spur_wartet_unbegrenzt_mutation test_arr_track_pool CYPHERDJ_MUTATION_SPUR_WARTET_UNBEGRENZT ${ARR_QUELLEN} src/clock.cpp)
+test_mutation(spur_schreibt_verworfene_mutation test_arr_track_pool CYPHERDJ_MUTATION_SPUR_SCHREIBT_VERWORFENE ${ARR_QUELLEN} src/clock.cpp)
+test_mutation(spur_ersatz_sprung_mutation test_arr_track_pool CYPHERDJ_MUTATION_SPUR_ERSATZ_SPRUNG ${ARR_QUELLEN} src/clock.cpp)
+test_mutation(spur_ohne_einblenden_mutation test_arr_track_pool CYPHERDJ_MUTATION_SPUR_OHNE_EINBLENDEN ${ARR_QUELLEN} src/clock.cpp)
+test_mutation(spur_senke_ungesperrt_mutation test_arr_track_pool CYPHERDJ_MUTATION_SPUR_SENKE_UNGESPERRT ${ARR_QUELLEN} src/clock.cpp)
+unset(TM_FALL)
+# the snapshot swap goes ahead while a worker still computes a unit of the old snapshot (case 37: the swap does not wait)
+set(TM_FALL 37)  # detector case
+test_mutation(spur_tausch_trotz_abkopplung_mutation test_arr_track_pool CYPHERDJ_MUTATION_SPUR_TAUSCH_TROTZ_ABKOPPLUNG ${ARR_QUELLEN} src/clock.cpp)
+unset(TM_FALL)
+# review M1 of task 2.2: a freeze run drops a late unit (case 38: the frozen data gets a fade and a hole)
+set(TM_FALL 38)  # detector case
+test_mutation(spur_abkoppeln_im_sonderlauf_mutation test_arr_track_pool CYPHERDJ_MUTATION_SPUR_ABKOPPELN_IM_SONDERLAUF ${ARR_QUELLEN} src/clock.cpp)
+unset(TM_FALL)
+# review M3 of task 2.2: the launcher voice of a held track stays in its bus and reaches the mix without trim and chain (case 39)
+set(TM_FALL 39)  # detector case
+test_mutation(spur_gehalten_bus_bleibt_mutation test_arr_track_pool CYPHERDJ_MUTATION_SPUR_GEHALTEN_BUS_BLEIBT ${ARR_QUELLEN} src/clock.cpp)
+unset(TM_FALL)
 set(TM_FALL 31)  # detector case
 test_mutation(spur_neu_nur_auto_mutation test_arr_track_pool CYPHERDJ_MUTATION_SPUR_NEU_NUR_AUTO ${ARR_QUELLEN} src/clock.cpp)
 unset(TM_FALL)

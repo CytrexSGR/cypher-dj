@@ -172,8 +172,8 @@ sleep 1; T=$(date '+%Y-%m-%d %H:%M:%S')
 KB=$(journalctl --user -u "cypherdj-kern-$I" --since "$T" -o cat --no-pager | grep -o 'Prüfmodus [a-z]*' | tail -1)
 "$START/djk-stop" --instanz "$I" > /dev/null 2>&1
 [ "$R" = 0 ] && [ "$KA" = "Prüfmodus an" ] && grep -qi "pruefmodus" "$O/p12a.txt" && [ "$R2" = 0 ] && [ "$KB" = "Prüfmodus aus" ] \
-  && ! grep -q "test mode  ON" "$O/p12b.txt" && grep -q "without --pruefmodus" "$O/p12b.txt"
-pruef $? "P12 Prüfmodus: Vorgabe $R -> '${KA:-?}' ($(grep -i -m1 'test mode' "$O/p12a.txt")), --ohne-pruefmodus $R2 -> '${KB:-?}'"
+  && ! grep -q "page control ON" "$O/p12b.txt" && grep -q "without --pruefmodus" "$O/p12b.txt"
+pruef $? "P12 Prüfmodus: Vorgabe $R -> '${KA:-?}' ($(grep -i -m1 "page control" "$O/p12a.txt")), --ohne-pruefmodus $R2 -> '${KB:-?}'"
 
 # P13 toter Satellit: Leitstand scheitert mit Rückgabe 2 (unbekannter Schlüssel), djk-start soll nicht 10 s warten
 { cat "$O/leitstand.toml"; echo 'gibt_es_nicht = 1'; } > "$O/leitstand-kaputt.toml"

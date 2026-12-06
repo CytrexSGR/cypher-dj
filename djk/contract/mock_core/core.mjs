@@ -373,7 +373,7 @@ export class Kern {
       this.aus('/zustand/kern', [this.generation, BLOCK, BigInt(s0), 0, this.stat.ausgelassen,
         Math.round(Math.max(0, ...cb)), Math.round(p99), Math.round(Math.max(0, ...aw)), 0, wartend, this.ki?.gestoppt ? 1 : 0, 0n]);   // ereignisse_verloren: die Attrappe verliert keine
     }
-    if (Math.floor((s1 - 1) / 24000) !== Math.floor((s0 - 1) / 24000)) this.aus('/zustand/spur_pool', [0, 0, 0, 0, 0, 0, 0, 0, 0]);   // mehrkern slice 3.2 Task 8: the dummy has no pool, like a kern without one: an 0, modus aus, 2 Hz
+    if (Math.floor((s1 - 1) / 24000) !== Math.floor((s0 - 1) / 24000)) this.aus('/zustand/spur_pool', [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);   // mehrkern slice 3.2 Task 8: the dummy has no pool, like a kern without one: an 0, modus aus, 2 Hz
   }
 }
 

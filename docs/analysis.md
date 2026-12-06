@@ -10,18 +10,23 @@ them.
 - **Tempo map and beat grid**: beats from `beat_this`, then `phase.py` measures the constant offset of the grid
   against the kick hits and snaps it. Tracks that cannot be measured cleanly keep the raw grid. A separate kick messer
   (`kick_meter.py`, one event per expected beat) checks warped exports against their source.
-  On the two tracks checked against Ableton Live's warp markers, the median offset is about 1 ms; the spread from beat
-  to beat is larger.
+  On two tracks, Ableton Live's own warp grid sat within 1.3 ms of the kick hits, while the raw `beat_this` grid was
+  11.6 and 5.2 ms late (median, spread of 10 to 20 ms beat to beat; October 2026). The offset that `phase.py` measures and
+  removes is of that size. The grid after the correction has not been measured against Ableton, so no accuracy figure
+  is claimed for it; the instrument itself was calibrated on synthetic kicks to a median error of 0.23 ms (header of
+  `djk/workshop/werkstatt/phase.py`).
 - **Bar one** (the downbeat): detected, but unreliable. Set it by hand where it is wrong (Set 1.1.1 Here in the warp
   editor, or the grid controls on a deck); a correction by hand always wins over a measurement.
 - **Sections**: the stretches where loudness or bass share fall below the track's own full level (intro, break, outro)
   and the full stretch after a long break (drop). The deck shows them and offers them as cues (the `CUES` button puts
   them into the free pads; set pads stay as they are). They are found when a track is prepared and again after a bar one
   correction; a correction by hand is kept. Measured on 30 tracks, not judged by a listener: 20 have a break and 14 a
-  drop; the level test on the kick band passed 14 of 20 drop boundaries and 12 of 37 break boundaries.
+  drop; the level test on the kick band passed 14 of 20 drop boundaries and 12 of 37 break boundaries
+  (table: `messungen/2026-12-04-struktur-am-deck/S7-table.md` in the development repository).
 - **Key and energy** for the whole library, with BPM filled in where it was missing. Key detection agreed with Mixed In
   Key on 76.7 % of 120 held-out tracks exactly and on 82.5 % within a neighbouring key (26 September 2026). It is weak on
-  major keys: the test library is almost all minor.
+  major keys: the test library is almost all minor (source: `docs/architecture/stand/tonart-energie.md` in the development
+  repository, holdout A).
 - **Rendering**: every track is time-stretched once to the set tempo with Rubber Band, pitch kept.
 - **Stems** on request, see [production.md](production.md#stems).
 

@@ -40,6 +40,10 @@ impl Spitze {
         m
     }
 
+    /// The peak is taken (counted and switched on): a block whose measure costs more than one compare asks before it computes it
+    #[inline(always)]
+    pub fn an(&self) -> bool { self.maske != 0 }
+
     fn setze_maske(&mut self) { self.maske = if self.zaehlt && self.schalter { BETRAG } else { 0 }; }
 
     /// Translation: this block counts (or not)

@@ -214,3 +214,68 @@ fn der_akkord_bleibt_unter_minus_drei_dbfs() {
     for suffix in ["eingefroren", "verwandlung", "glasklavier", "gedehnt", "wanderung"] { fall(suffix, &preset_regler(suffix)); }
     assert!(falsch.is_empty(), "{falsch:#?}");
 }
+
+/// Pitch of a rendered note in Hz: the power-weighted centre of gravity of the spectrum within +-2 % of each of the first four harmonics of
+/// `soll` (Hann window, 4x zero-padded FFT), every harmonic divided by its number. A detuned or chorused sound is a cluster of close lines;
+/// the centre of the cluster is the pitch that is heard. The same estimate as `_grundton` in build_phoenix_samples.py.
+fn grundton_hz(x: &[f32], soll: f64) -> f64 {
+    use realfft::RealFftPlanner;
+    let n = x.len();
+    let lang = (n * 4).next_power_of_two();
+    let mut puffer = vec![0.0f32; lang];
+    for (i, v) in x.iter().enumerate() {
+        let w = 0.5 - 0.5 * (2.0 * std::f64::consts::PI * i as f64 / n as f64).cos();
+        puffer[i] = *v * w as f32;
+    }
+    let fft = RealFftPlanner::<f32>::new().plan_fft_forward(lang);
+    let mut ausgabe = fft.make_output_vec();
+    fft.process(&mut puffer, &mut ausgabe).unwrap();
+    let bin_hz = 48_000.0 / lang as f64;
+    let (mut zaehler, mut nenner) = (0.0f64, 0.0f64);
+    for k in 1..=4 {
+        let (lo, hi) = ((soll * k as f64 * 0.98 / bin_hz) as usize, (soll * k as f64 * 1.02 / bin_hz) as usize);
+        for i in lo..=hi {
+            let q = f64::from(ausgabe[i].norm_sqr());
+            zaehler += i as f64 * bin_hz * q / k as f64;
+            nenner += q;
+        }
+    }
+    zaehler / nenner
+}
+
+/// Cents of `f` above `soll`.
+fn cent(f: f64, soll: f64) -> f64 { 1200.0 * (f / soll).log2() }
+
+/// Pitch of A3 (note 57, 220 Hz) held for 1.5 s with the given knobs, measured over the last second, in cents above 220 Hz. Noise is off
+/// (knob 3 at 0): it has no pitch and pulls the centre of gravity toward the middle of the window.
+fn gemessene_cent(regler: &[(usize, f32)]) -> f64 {
+    let mut p = lade();
+    p.setze_regler(3, 0.0);
+    for (nr, v) in regler { p.setze_regler(*nr, *v); }
+    let y: Vec<f32> = (0..72_000).map(|i| {
+        if i == 0 { p.note_an(57, 0.8); }
+        let (l, r) = p.sample_stereo();
+        0.5 * (l + r)
+    }).collect();
+    cent(grundton_hz(&y[24_000..72_000], 220.0), 220.0)
+}
+
+/// The positions the build script (`STIMM_POSITIONEN` in build_phoenix_samples.py) tunes the files on.
+const STIMM_POSITIONEN: [f32; 6] = [0.1, 0.25, 0.4, 0.55, 0.7, 0.9];
+
+/// At tune centre (knob 13 at 0.5, Speed at 0.5 = the file stands still) every factory file plays the note that was asked for: the mean
+/// over the six positions is within 1 ct of A3. The sources detune and drift, so the pitch of a file moves with POSITION (synth-poly by
+/// about 9 ct, the juno pad by 6 ct); no single f0_ref can hide that, so each position only has to stay within 15 ct.
+#[test]
+fn jede_fabrikdatei_spielt_in_der_stimmung() {
+    let mut falsch = Vec::new();
+    for i in 0..4usize {
+        let c: Vec<f64> = STIMM_POSITIONEN.iter().map(|pos| gemessene_cent(&[(5, i as f32 / 3.0), (13, 0.5), (1, *pos), (2, 0.5)])).collect();
+        let mittel = c.iter().sum::<f64>() / c.len() as f64;
+        let weit = c.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+        println!("MESS synth-phoenix tuning file {i}: mean {mittel:+.2} ct, furthest {weit:.2} ct, per position {:?}", c.iter().map(|v| (v * 100.0).round() / 100.0).collect::<Vec<_>>());
+        if mittel.abs() > 1.0 { falsch.push(format!("file {i}: mean {mittel:+.2} ct")); }
+        if weit > 15.0 { falsch.push(format!("file {i}: {weit:.2} ct at one position")); }
+    }
+    assert!(falsch.is_empty(), "{falsch:#?}");
+}

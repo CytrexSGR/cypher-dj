@@ -173,7 +173,7 @@ def test_real_repo_counts():
     m = wc.manifest_modular(os.path.join(REPO, "djk/ui/presets/factory/modular"), os.path.join(REPO, "djk/instruments/modular_dsp/demos"))
     assert len(m) == 413 and all(e["graph_datei"] for e in m)
     g = wc.manifest_geraete(os.path.join(REPO, "djk/instruments/modular_dsp/geraete.json"), os.path.join(REPO, "djk/instruments/modular_dsp/demos"))
-    assert len(g) == 132
+    assert len(g) == 133
     assert sum(e["weg"] == "skip" for e in g) == 1
 
 

@@ -2,7 +2,7 @@
 // Pure: no file access, the open project is only read. The copy is NOT a live project (no `live`, `plaetze`, `returns`, `session`; the group has no
 // `seq` marker and no `ausgang`), so the deck group plays into the master and the production tap of the render holds it.
 import type { Gruppe, MidiClip, Projekt, Spur } from './model.ts';
-import { wirtSlots } from './model.ts';
+import { LOOP_MAX_FRAMES, wirtSlots } from './model.ts';
 import { seqFolgen, seqGruppe } from './seq.ts';
 
 export interface SeqExportPlan {
@@ -12,6 +12,9 @@ export interface SeqExportPlan {
   abBeat: number;     // where the second pass starts: the frames [abBeat, abBeat + beats) are the loop
   frames: number;     // frames of one pass at 48 kHz
   bpm: number; name: string;
+  /** Set when the common multiple of the pattern lengths would pass the loop length limit (60 s): the pass is the longest pattern rounded up to whole
+   *  bars instead. Patterns whose length does not divide the pass are cut at the loop point (a phase jump there). */
+  gekappt?: { kgv_beats: number; text: string };
 }
 export interface SeqExportRefusal { code: number; grund: string; text: string }
 
@@ -46,9 +49,21 @@ export function seqExportPlan(p: Projekt, platz: number): SeqExportPlan | SeqExp
 
   const takt = (p.taktart[0] * 4) / p.taktart[1];
   // one pass = the least common multiple of all pattern lengths and the bar, so every pattern ends exactly where the pass ends and the loop closes
-  // without a phase jump (4 and 6 beats in 4/4: 12). A pass that gets too long is refused as zu_lang by the caller.
-  const beats = kgvBeats([takt, ...hoerbar.flatMap((s) => klingend(s).map((c) => c.loop_beats ?? c.laenge_beats))]);
-  const frames = Math.round((beats * 60 / p.tempo_bpm) * 48000);
+  // without a phase jump (4 and 6 beats in 4/4: 12). A pass that gets too long (over the loop limit) falls back to the longest pattern,
+  // see `gekappt`; zu_lang is left for that one.
+  const laengen = hoerbar.flatMap((s) => klingend(s).map((c) => c.loop_beats ?? c.laenge_beats));
+  const rahmen = (b: number): number => Math.round((b * 60 / p.tempo_bpm) * 48000);
+  let beats = kgvBeats([takt, ...laengen]), gekappt: SeqExportPlan['gekappt'];
+  // The common multiple of lengths such as 7, 9 and 11 beats is far over the 60 s of a loop cell (zu_lang). Then the pass is the longest pattern rounded
+  // up to whole bars (a closed loop of the longest pattern; the shorter ones repeat inside it, and a length that does not divide it is cut at the end).
+  if (rahmen(beats) > LOOP_MAX_FRAMES) {
+    const kgv = beats;
+    beats = Math.ceil(Math.max(...laengen) / takt - 1e-9) * takt;
+    gekappt = { kgv_beats: kgv,
+      text: `The pattern lengths close only after ${Math.round(kgv * 1000) / 1000} beats, over the 60 s of a loop cell; the loop is ${beats} beats `
+      + '(the longest pattern, whole bars), so a pattern whose length does not divide it jumps in phase at the loop point.' };
+  }
+  const frames = rahmen(beats);
 
   // the copy: deep, then pruned; nothing below touches `p`
   const c = structuredClone(p) as Projekt;
@@ -80,5 +95,6 @@ export function seqExportPlan(p: Projekt, platz: number): SeqExportPlan | SeqExp
   c.master = { fader_db: 0 };
   c.loop = { ...c.loop, an: false };
   c.metronom = { ...c.metronom, an: false };
-  return { projekt: c, beats, vonBeat: 0, bisBeat: 2 * beats, abBeat: beats, frames, bpm: p.tempo_bpm, name: `SEQ ${'ABCD'[platz - 1]}` };
+  return { projekt: c, beats, vonBeat: 0, bisBeat: 2 * beats, abBeat: beats, frames, bpm: p.tempo_bpm, name: `SEQ ${'ABCD'[platz - 1]}`,
+    ...(gekappt ? { gekappt } : {}) };
 }

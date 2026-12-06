@@ -670,10 +670,12 @@ pub extern "C" fn cypher_bk_ruhe(h: *const CypherBk) -> u64 {
     unsafe { h.as_ref() }.map_or(0, |b| b.ruhe)
 }
 
-/// Inner peak of the graph since the last call (insert stage sleep): the largest |value| any audio memory of the graph took in and any
-/// output of a node that carries host audio held, over the blocks run since the last call; starts over. A non-finite value comes back as
-/// NaN or infinity. The host calls it once after every block it runs; a stage sleeps only while this and the input and output peaks stay
-/// below the threshold. h null: 0. Allokiert nicht; nicht nebenläufig mit block.
+/// Inner peak of the graph since the last call (insert stage sleep, and the sleep of an instrument track during playback): the largest |value|
+/// any audio memory of the graph took in and any output of a node that carries host audio held, over the blocks run since the last call; in
+/// an instrument graph (a `note` node, no host input) also the voice state the output does not show (the operator envelopes of `fm`, 1 per
+/// running `phoenix` voice, the `trommeln` voices before the bus). Starts over. A non-finite value comes back as NaN or infinity. The host
+/// calls it once after every block it runs; an insert stage sleeps only while this and its input and output peaks stay below the threshold,
+/// an instrument track only while this and its output stay below it and no event comes. h null: 0. Allokiert nicht; nicht nebenläufig mit block.
 #[no_mangle]
 pub extern "C" fn cypher_bk_innere_spitze(h: *mut CypherBk) -> f32 {
     // SAFETY: wie cypher_bk_note_an

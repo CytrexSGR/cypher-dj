@@ -658,9 +658,12 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             (true, true) => Err(Fehler::Wert { knoten: k.to_string(), wert: "hart".to_string(), grund: "hart and sync exclude each other" }),
         }
     };
-    // inner peak (sleep V1): only an effect graph counts, and only blocks that no source feeds
+    // inner peak (sleep V1): an effect graph, or an instrument (a `note` node, no host input: ruhe.rs instrument mode) that may sleep
+    // (`ruhe > 0`: only then does a host read the peak); an instrument that must run in every block does not pay for it. Only
+    // blocks that no source feeds are watched
     let effekt = g.knoten.iter().any(|k| k.art == "eingang");
-    let getaintet = if effekt { crate::ruhe::getaintet(&g) } else { BTreeSet::new() };
+    let messen = effekt || (crate::ruhe::instrument(&g) && crate::ruhe::pruefe_graph(&g, sr).tauglich);
+    let getaintet = if messen { crate::ruhe::getaintet(&g) } else { BTreeSet::new() };
     let mut schritte = Vec::with_capacity(reihe.len());
     let mut geladen = 0usize;
     let mut lat: BTreeMap<&str, usize> = BTreeMap::new();
@@ -1068,6 +1071,7 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
                     wr: aus(k, "r"),
                     d: d.into_boxed_slice(),
                     p: Box::new(crate::phoenix::Phoenix::neu_n(&e)),
+                    spitze: crate::spitze::Spitze::default(),
                 }
             }
             "resonator" => {
@@ -1102,6 +1106,7 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
                 aus: aus(k, "aus"),
                 e: crate::fm::Einstellung::aus_werten(&w),
                 v: Box::new(std::array::from_fn(crate::fm::Stimme::mit_nr)),
+                spitze: crate::spitze::Spitze::default(),
             },
             "granular" => {
                 // the input `quelle` connected: all sources are built and every grain picks one; the sample file (if any) is read here
@@ -1174,7 +1179,7 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             andere => unreachable!("Art {andere} ist oben geprüft"),
         };
         let mut s = s;
-        s.spitze_zaehle(effekt && !getaintet.contains(*k));
+        s.spitze_zaehle(messen && !getaintet.contains(*k));
         schritte.push(s);
     }
     let latenz = reihe.iter().filter(|k| art_von[**k].art == "ausgang").map(|k| lat[*k]).max().unwrap_or(0);
@@ -1194,10 +1199,12 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             return Err(Fehler::Wert { knoten: k.id.clone(), wert: "rastet".to_string(), grund: "knobs with the same nr must agree on rastet" });
         }
     }
-    let wache: Vec<u32> = if effekt {
+    let wache: Vec<u32> = if messen {
         reihe.iter()
             .filter(|k| !getaintet.contains(**k) && !matches!(art_von[**k].art, "eingang" | "ausgang"))
             .flat_map(|k| art_von[*k].aus.iter().map(move |p| (*k, *p)))
+            // the outputs of `note` that keep their value without a voice (instrument mode) are sources, not watched
+            .filter(|(k, p)| crate::ruhe::wache_port(art_von[*k].art, p))
             .map(|(k, p)| slot[&(k.to_string(), p.to_string())] as u32)
             .collect()
     } else {

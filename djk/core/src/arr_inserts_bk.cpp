@@ -30,7 +30,7 @@ void ArrInserts::bk_besitz_frei(int s) {
 // stage that may sleep starts asleep (a new or reset instance has no input yet and answers zeros). The counter is a test hook and starts over with the instance.
 void ArrInserts::bk_ruhe_neu(BkSlot& b) {
   b.grenze = b.h ? cypher_bk_ruhe(b.h) : 0;
-  b.halte = b.grenze > 0 ? std::max<int64_t>(INS_BK_RUHE_MIN, static_cast<int64_t>(std::min<uint64_t>(b.grenze, uint64_t{1} << 40)) + INS_BK_RUHE_PUFFER_PLUS) : 0;
+  b.halte = bk_ruhe_halte(b.grenze);
   b.schlaf = b.grenze > 0;
   b.stille = b.schlaf ? b.halte : 0;
   b.geschlafen = 0;

@@ -91,8 +91,10 @@
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-chip-gr { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--d3, #2fd6c3); pointer-events: none; }
 /* The gain reduction bar of a card (grMeter, the live MASTER card): next to the meter, coloured like the chip GR bar, growing down from the top. */
 #effekte .w-karte-gr i { top: 0; bottom: auto; background: var(--d3, #2fd6c3); }
+/* Up to eight stage knobs of an effect card (and of the master card) wrap to a second line instead of widening the card (the dock row never scrolls sideways for them). Only these cards: instrument, group and shelf cards keep one row, so their knobs never wrap and the shelf SAVE AS field keeps the card width. */
 /* Eight knobs on a card narrower than eight knobs wrap to a second line instead of widening the card (the dock row never scrolls sideways for them). */
 #effekte .w-karte-knoepfe { flex-wrap: wrap; max-width: 100%; }
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-dock[data-return-id] .w-karte-knoepfe { flex-wrap: wrap; max-width: 240px; }   /* a card is as wide as its content, so the cap makes the rows: four knobs per row */
 #werkbank .w-chip-punkt, #werkbank .w-chip-marke { display: none; }
 #produktion .w-chip-punkt { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--dim); display: inline-block; vertical-align: middle; margin-right: 3px; }
 #produktion .w-chip-punkt.bereit { background: var(--gut); }

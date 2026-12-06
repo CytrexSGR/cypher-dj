@@ -56,12 +56,13 @@ export function hallKnoepfe(werk, ziel, r, farbe) {
     werk.frisch.push(k.frisch); k.frisch(); ziel.append(k);
   }
 }
-// the knobs of the first Baukasten stage of a strip (an effect card, the master card)
+// the knobs of the first Baukasten stage of a strip (an effect card, the master card): up to MAX_STUFE, in as many rows as the card width needs (dock.css wraps them)
+const MAX_STUFE = 8;
 export function stufenKnoepfe(werk, ziel, strangId, insert, farbe, meine) {
   werk.quelle.panelVon(insert.graph).then((info) => {
     const s = werk.strangVon(strangId);
     if (meine !== werk.gen || !s) return;
-    panelKnoepfe(werk, ziel, info, baueInsertAdapter(werk.host.adapterCtx, { id: s.id, name: s.name }, insert.id), farbe, 4, meine);
+    panelKnoepfe(werk, ziel, info, baueInsertAdapter(werk.host.adapterCtx, { id: s.id, name: s.name }, insert.id), farbe, MAX_STUFE, meine);
   });
 }
 // the LEVEL knob: a fader on the taper of the fader, written like the fader of the strip

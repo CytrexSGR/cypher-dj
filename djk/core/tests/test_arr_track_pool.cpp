@@ -15,8 +15,9 @@
 //   8 q_aus_zur_laufzeit:    mode aus at runtime is serial, an again forks; another pool with fewer workers rebuilds the plan with the new lane count
 //   9 q_keine_allokation:    no allocation on the caller and on every worker in 1000 blocks; positive control: a sink that allocates is counted on a worker
 //  10 q_haken:               a worker held inside a unit: the caller waits at the join (never abandons the job), the output stays equal
-//  11 q_haken_haengt_in_einheit:   a worker held inside a unit: the caller finishes everything else, waits at the join (the block is not complete), the hard limit counts spur_haengt,
-//                                   after the release the output is equal, the next block has the track account off and the Hall account on
+//  11 q_abkoppeln:                  (real-time headroom task 2.2, replaces the join that never abandoned a job) a worker held inside a unit past a 1 ms hard limit: the block returns,
+//                                   the held track fades from its last sample to 0 and stays silent with its sink gated until the worker is collected, then fades in; every other
+//                                   track equals the serial reference, the block after the collection is bit-equal; the hang switches the track account off, the Halls stay
 //  12 q_gestartet_ohne_einheit:     a worker held right after it took its job: the join waits (the fake clock moves 200 us), a late event; five such blocks switch SPUR off, the Halls go on
 //  13 q_warte_langsam:              a unit that takes long on a worker: one late event per block, four do not switch off, the fifth does; phase H still computes on workers
 //  14 q_arbeiter_langsam:           a worker that misses its deadline before it starts: the take-back counts late for SPUR only; four do not switch off, the fifth does
@@ -45,12 +46,20 @@
 //                                   stage removed: a tail, saett moved) and its way back stay equal
 //  35 q_ketten_ausnahmen:           a key consumer (row sc), its key source and a freeze-tapped track keep their chain in mischen() (mask bit clear), every other chain runs in its unit;
 //                                   output equal to the old order before, during and after the freeze
+//  36 q_scratch_bitgleich:         task 2.2 decision 2: units render into lane scratch and commit; without a stall every bus and the master equal the serial arrangement
+//  37 q_tausch_wartet:             task 2.2: no swap while a worker is decoupled (tausch_frei says no and counts); tausche itself waits for the late unit and collects it
+//  38 q_sonderlauf_ohne_abkoppeln: review M1: a stall during a freeze is waited for (nothing decoupled or dropped), every bus and the frozen data equal the serial reference
+//  39 q_gehalten_mit_launcher:     review M3: a held track with a launcher voice: its bus is zeros while it is held (the raw voice never reaches the mix)
+// Mutations (task 2.2): SPUR_WARTET_UNBEGRENZT (the old unbounded join), SPUR_SCHREIBT_VERWORFENE (a dropped unit writes the bus), SPUR_ERSATZ_SPRUNG (no fade), SPUR_OHNE_EINBLENDEN
+//            (no fade-in), SPUR_SENKE_UNGESPERRT (the callback feeds the sink of a held track) must turn case 11 red; SPUR_TAUSCH_TROTZ_ABKOPPLUNG must turn case 37 red.
+//            SPUR_ABKOPPELN_IM_SONDERLAUF (a freeze run drops a late unit) must turn case 38 red; SPUR_GEHALTEN_BUS_BLEIBT (the launcher voice of a held track stays in its bus)
+//            must turn case 39 red.
 // Mutations: KETTE_EINHEIT_MIT_SCHLUESSEL (a key consumer runs its chain in its unit, before the key copy) must turn case 35 red.
 // Mutations: SPUR_GRENZE_AB_LAUF (limit from the entry) must turn case 21 red; SPUR_WARTE_AB_LAUF (join wait from the entry) must turn case 22 red.
 // Mutations: SPUR_WARTE_OHNE_KOSTEN (the join-wait rule ignores the cost estimate) must turn case 24 red.
 // Mutations: SPUR_KOSTEN_WANDZEIT (the unit is measured on the wall clock) must turn case 28 red.
 // Mutations: SPUR_LIVE_NACH_GAIN (the old mute criterion) must turn case 20 red.
-// Mutations: SPUR_OHNE_JOIN (the caller does not wait for started jobs) must turn case 11 red.
+// Mutations: SPUR_OHNE_JOIN (the caller does not wait for started jobs: nothing is dropped, the late unit writes the bus) must turn case 11 red.
 // Mutations: SPUR_NEU_NUR_AUTO (only mode auto retries) must turn cases 19 and 31 red; SPUR_NEU_OHNE_STAFFEL (the wait never grows) must turn case 31 red; SPUR_NEU_OHNE_GESUND (a healthy run never forgets) must turn case 31 g red. Case 32: bit-equal over a retry.
 // Mutations: SPUR_ALLE_BAHN_1 (every worker uses lane 1) must turn case 1 red; SPUR_OHNE_MXCSR (no MXCSR hand-over) must turn case 3 red;
 //            SPUR_PROTOKOLL_GEMEINSAM (every lane writes log ring 0) must turn case 1 red (the first block's 96 log entries do not fit one ring; under TSan the shared slot is a data race).
@@ -60,6 +69,7 @@
 #include <atomic>
 #include <chrono>
 #include <climits>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -884,54 +894,359 @@ int vergleiche_pm(const Welt& a, const Welt& ref) {
   return (bit_gleich(a.t.arr.pm_l(), ref.t.arr.pm_l(), M) ? 0 : 1) + (bit_gleich(a.t.arr.pm_r(), ref.t.arr.pm_r(), M) ? 0 : 1);
 }
 
-// 11: a worker held inside a unit
+// Real-time headroom task 2.2: AtomSenke (a function of track and sample, no state: a skipped block changes nothing that follows) that also counts what the
+// callback sends to a track's sink outside its block: note-offs (note_raus), all-offs and bends (senke_fuer)
+struct TorSenke : AtomSenke {
+  std::atomic<int> aus[cdj::ARR_SPUREN];
+  std::atomic<int> alle[cdj::ARR_SPUREN];
+  std::atomic<int> biege[cdj::ARR_SPUREN];
+  TorSenke() {
+    for (int i = 0; i < cdj::ARR_SPUREN; ++i) {
+      aus[i].store(0);
+      alle[i].store(0);
+      biege[i].store(0);
+    }
+  }
+  void note(int spur, int64_t, uint8_t, uint8_t, bool an) noexcept override {
+    if (!an) aus[spur].fetch_add(1);
+  }
+  void alle_aus(int spur, int64_t) noexcept override { alle[spur].fetch_add(1); }
+  void bend_rad(int spur, int64_t, int) noexcept override { biege[spur].fetch_add(1); }
+};
+
+// every track bus except track x, bit for bit; returns the number of differing buffers
+int vergleiche_ausser(const Welt& a, const Welt& ref, int x) {
+  int ungleich = 0;
+  for (int i = 0; i < cdj::ARR_SPUREN; ++i)
+    if (i != x && (!bit_gleich(a.t.arr.spur_bus_l(i), ref.t.arr.spur_bus_l(i), M) || !bit_gleich(a.t.arr.spur_bus_r(i), ref.t.arr.spur_bus_r(i), M))) ++ungleich;
+  return ungleich;
+}
+
+// 11 (real-time headroom task 2.2; until then the caller waited for a held unit however long it took): a worker held inside a unit past a 1 ms hard limit.
+//   a  the block returns within the limit + 2 ms while the worker still holds the unit; the held track sounds a fade from its last sample to 0 over 64 samples,
+//      every other track is equal to the serial reference; one worker decoupled, one track dropped, one hang
+//   b  the next block with the hold still on: the held track is silent, its sink is not called (a bend and a live note-off to it do not reach the sink), every other
+//      track renders once, nothing is claimed at the start of a phase
+//   c  release: the late unit renders and discards its result (the bus stays silent); the next block collects the worker, the track fades in from 0 over 64 samples, the
+//      swallowed note-off arrives as one all-off; the block after is bit-equal to the reference; the hang switched the track account off, the Halls stay on
 void fall11() {
+  Pool pool(3);
+  TorSenke sa, sr;
+  Welt a(&sa), ref(&sr);
+  a.t.arr.setze_hall_pool(&pool.p);
+  a.t.arr.setze_spur_pool(1);
+  cdj::SpurTest st = kein_tor();
+  st.grenze_ns = 1'000'000;   // the hard limit 1 ms after the entry into the phase (the cycle start is unknown here)
+  a.t.arr.setze_spur_test(st);
+  cdj::SpurHaken hk;
+  a.t.arr.setze_spur_haken(&hk);
+  a.laden(snap(1, 0, 0, nullptr, 0, 12), 0);
+  ref.laden(snap(1, 0, 0, nullptr, 0, 12), 0);
+  const cdj::Arrangement& arr = a.t.arr;
+  const cdj::ArrSpurLauf& sl = arr.spur_lauf();
+  constexpr int X = 1;   // the first unit of lane 1 (round robin over 12 tracks and 4 lanes: lane 1 holds 1, 5, 9)
+  a.block(0);
+  ref.block(0);
+  PRUEF(vergleiche(a, ref) == 0);
+  const float letzt_l = arr.spur_bus_l(X)[M - 1], letzt_r = arr.spur_bus_r(X)[M - 1];
+  PRUEF(letzt_l != 0.0f && letzt_r != 0.0f);
+  a.t.arr.live_note(X, M, 60, 100, true);   // a held live key: its off comes while the track is gated
+  ref.t.arr.live_note(X, M, 60, 100, true);
+
+  // a
+  hk.halte_bahn = 1;
+  hk.warte_drin = 1;     // the caller does not start its first unit before the worker on lane 1 holds track X
+  hk.warte_worker = 2;   // the other two workers computed a unit before anybody steals
+  hk.frei = false;
+  const auto t0 = std::chrono::steady_clock::now();
+  a.block(M);
+  const double ms_a = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+  ref.block(M);
+  // the plan asks for the limit + 1 ms; the caller sleeps in a futex wait with a timeout up to the limit and wakes under SCHED_OTHER here (measured up to 0.85 ms late in
+  // ten runs), so the bound is the limit + 2 ms. The old join would wait for the seam's 3 s cap. Under TSan the block's own work is several times slower (measured
+  // 3.7 ms in one run): the bound there is 20 ms, still far below the cap.
+#if defined(__SANITIZE_THREAD__)
+  constexpr double BLOCK_MAX_MS = 20.0;
+#else
+  constexpr double BLOCK_MAX_MS = 3.0;
+#endif
+  PRUEF(ms_a < BLOCK_MAX_MS);
+  PRUEF(hk.drin.load() == 1 && pool.p.abgekoppelt(0) && !pool.p.fertig(0));   // the block is complete, the worker still holds its unit
+  PRUEF(sl.z.abgekoppelt == 1 && sl.z.ausgesetzt == 1 && arr.spur_ausgesetzt(X) && arr.spur_abgekoppelt() == 1u);
+  PRUEF(pool.p.haengt(cdj::HallPool::SPUR) == 1);
+  {
+    const float* l = arr.spur_bus_l(X);
+    const float* r = arr.spur_bus_r(X);
+    bool rampe = l[0] == letzt_l && r[0] == letzt_r;
+    for (int t = 0; t < M; ++t) {
+      const float g = t < 64 ? 1.0f - static_cast<float>(t) / 64.0f : 0.0f;
+      rampe = rampe && l[t] == letzt_l * g && r[t] == letzt_r * g;
+    }
+    PRUEF(rampe);
+  }
+  PRUEF(vergleiche_ausser(a, ref, X) == 0);
+  PRUEF(sa.n[X].load() == 1);
+
+  // b
+  a.t.arr.live_bend(X, 2 * M, 9000);
+  a.t.arr.live_note(X, 2 * M, 60, 0, false);
+  ref.t.arr.live_note(X, 2 * M, 60, 0, false);
+  a.block(2 * M);
+  ref.block(2 * M);
+  PRUEF(arr.spur_ausgesetzt(X) && pool.p.abgekoppelt(0));
+  PRUEF(energie(arr.spur_bus_l(X), M) == 0.0 && energie(arr.spur_bus_r(X), M) == 0.0);
+  PRUEF(vergleiche_ausser(a, ref, X) == 0);
+  bool einmal = sa.n[X].load() == 1;
+  for (int i = 0; i < 12; ++i)
+    if (i != X) einmal = einmal && sa.n[i].load() == 3;
+  PRUEF(einmal);
+  PRUEF(sl.z.unfertig == 0 && sl.z.ausgesetzt == 2 && sl.z.seriell_abgekoppelt == 1);
+  PRUEF(sa.biege[X].load() == 0 && sa.aus[X].load() == 0);   // the gate kept the callback away from the sink the late worker renders
+
+  // c
+  hk.frei.store(true);
+  PRUEF(warte_auf([&] { return pool.p.fertig(0); }));
+  PRUEF(sa.n[X].load() == 2 && sl.verworfen() == 1);   // the late unit rendered block M and discarded it ...
+  PRUEF(energie(arr.spur_bus_l(X), M) == 0.0 && energie(arr.spur_bus_r(X), M) == 0.0);   // ... without touching the bus
+  a.block(3 * M);
+  ref.block(3 * M);
+  PRUEF(!arr.spur_ausgesetzt(X) && !pool.p.abgekoppelt(0) && arr.spur_abgekoppelt() == 0u);
+  PRUEF(sa.alle[X].load() == 1 && sa.aus[X].load() == 0);
+  {
+    const float* l = arr.spur_bus_l(X);
+    const float* r = arr.spur_bus_r(X);
+    const float* rl = ref.t.arr.spur_bus_l(X);
+    const float* rr = ref.t.arr.spur_bus_r(X);
+    bool rampe = l[0] == 0.0f && r[0] == 0.0f;
+    for (int t = 0; t < M; ++t) {
+      const float g = t < 64 ? static_cast<float>(t) / 64.0f : 1.0f;
+      rampe = rampe && l[t] == (t < 64 ? rl[t] * g : rl[t]) && r[t] == (t < 64 ? rr[t] * g : rr[t]);
+    }
+    PRUEF(rampe);
+  }
+  PRUEF(vergleiche_ausser(a, ref, X) == 0);
+  a.block(4 * M);
+  ref.block(4 * M);
+  PRUEF(vergleiche(a, ref) == 0);
+  PRUEF(!pool.p.an(cdj::HallPool::SPUR) && pool.p.an(cdj::HallPool::HALL));
+  std::printf("case 11 q_abkoppeln: block with the held unit %.3f ms, abgekoppelt=%llu ausgesetzt=%llu verworfen=%llu haengt=%llu spur_an=%d\n", ms_a,
+              (unsigned long long)sl.z.abgekoppelt, (unsigned long long)sl.z.ausgesetzt, (unsigned long long)sl.verworfen(),
+              (unsigned long long)pool.p.haengt(cdj::HallPool::SPUR), (int)pool.p.an(cdj::HallPool::SPUR));
+}
+
+// 36 (task 2.2, decision 2): without a stall every unit renders into its lane's scratch and commits; 8 rb and 4 wirt tracks, 3 workers, 400 blocks: every bus and the
+// master equal the serial arrangement, nothing dropped or discarded
+void fall36() {
   Pool pool(3);
   AtomSenke sa, sr;
   Welt a(&sa), ref(&sr);
   a.t.arr.setze_hall_pool(&pool.p);
   a.t.arr.setze_spur_pool(1);
-  cdj::SpurTest st;
-  st.min_last = 0;
-  st.grenze_ns = 1;   // the hard limit sits 1 ns after the start: any job still running at the join is a hang
-  st.seriell_ns = 1;   // the serial phase after the switch-off is not what this case looks at (a slow one would switch the account on again)
+  a.t.arr.setze_spur_test(kein_tor());
+  cdj::SpurHaken hk;
+  hk.warte_worker = 3;
+  a.t.arr.setze_spur_haken(&hk);
+  a.laden(snap(1, 8, 0, nullptr, 0, 4), 0);
+  ref.laden(snap(1, 8, 0, nullptr, 0, 4), 0);
+  int ungleich = 0;
+  for (int b = 0; b < 400; ++b) {
+    const int64_t s0 = static_cast<int64_t>(b) * M;
+    for (int i = 0; i < 8; ++i) {
+      speise(a.rb, i, b, s0);
+      speise(ref.rb, i, b, s0);
+    }
+    a.block(s0);
+    ref.block(s0);
+    ungleich += vergleiche(a, ref);
+  }
+  const cdj::ArrSpurLauf& sl = a.t.arr.spur_lauf();
+  PRUEF(ungleich == 0);
+  PRUEF(sl.z.blocks_parallel > 0 && sl.einheiten_worker() > 0);
+  PRUEF(sl.verworfen() == 0 && sl.z.abgekoppelt == 0 && sl.z.ausgesetzt == 0);
+  std::printf("case 36 q_scratch_bitgleich: %d differing buffers, blocks_parallel=%llu worker units=%llu\n", ungleich, (unsigned long long)sl.z.blocks_parallel,
+              (unsigned long long)sl.einheiten_worker());
+}
+
+// 37 (task 2.2): no snapshot swap while a worker is decoupled. tausch_frei() says no and counts it; a swap that comes anyway (tausche itself) waits for the late
+// unit and collects the worker before it touches anything
+void fall37() {
+  Pool pool(3);
+  AtomSenke sa;
+  Welt a(&sa);
+  a.t.arr.setze_hall_pool(&pool.p);
+  a.t.arr.setze_spur_pool(1);
+  cdj::SpurTest st = kein_tor();
+  st.grenze_ns = 1'000'000;
   a.t.arr.setze_spur_test(st);
   cdj::SpurHaken hk;
-  hk.halte_bahn = 2;
-  hk.warte_drin = 1;     // the caller does not start its first unit before the worker on lane 2 holds one (it cannot take that unit first)
-  hk.warte_worker = 2;   // the other two workers computed before anybody steals
+  a.t.arr.setze_spur_haken(&hk);
+  a.laden(snap(1, 0, 0, nullptr, 0, 12), 0);
+  a.block(0);
+  hk.halte_bahn = 1;
+  hk.warte_drin = 1;
+  hk.warte_worker = 2;
   hk.frei = false;
+  a.block(M);
+  PRUEF(pool.p.abgekoppelt(0) && a.t.arr.spur_ausgesetzt(1));
+  PRUEF(!a.t.arr.tausch_frei(2 * M) && a.t.arr.spur_lauf().z.tausch_verschoben == 1);
+  std::thread los([&] {
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    hk.frei.store(true);
+  });
+  const auto t0 = std::chrono::steady_clock::now();
+  a.t.s = 2 * M;
+  a.t.laden(snap(2, 0, 0, nullptr, 0, 12));
+  const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+  los.join();
+  PRUEF(ms >= 15.0);   // the swap waited for the late unit
+  PRUEF(!pool.p.abgekoppelt(0) && a.t.arr.spur_abgekoppelt() == 0u && !a.t.arr.spur_ausgesetzt(1));
+  PRUEF(a.t.arr.tausch_frei(2 * M));
+  a.block(2 * M);
+  PRUEF(energie(a.t.arr.spur_bus_l(1), M) > 0.0);   // back, with its fade-in
+  std::printf("case 37 q_tausch_wartet: the swap waited %.1f ms, tausch_verschoben=%llu\n", ms, (unsigned long long)a.t.arr.spur_lauf().z.tausch_verschoben);
+}
+
+// 38 (review M1): a freeze, tap or export run never drops a unit. During a freeze of track X a worker is held inside the unit of X past a 1 ms hard limit and
+// released after 5 ms: the caller waits at the join (the hang is reported, nothing is decoupled, dropped or discarded), every bus equals the serial reference in
+// every block, and the frozen data equals the reference's sample for sample
+void fall38() {
+  Pool pool(3);
+  AtomSenke sa, sr;
+  Welt a(&sa), ref(&sr);
+  a.t.arr.setze_hall_pool(&pool.p);
+  a.t.arr.setze_spur_pool(1);
+  a.t.arr.setze_spur_test(kein_tor());
+  cdj::SpurHaken hk;
   a.t.arr.setze_spur_haken(&hk);
   a.laden(snap(1, 0, 0, nullptr, 0, 12), 0);
   ref.laden(snap(1, 0, 0, nullptr, 0, 12), 0);
-  std::atomic<bool> fertig{false};
-  std::thread blk([&] {
-    a.block(0);
-    fertig.store(true);
+  const cdj::ArrSpurLauf& sl = a.t.arr.spur_lauf();
+  constexpr int X = 1;   // the first unit of lane 1 (as in case 11)
+  int b = 0, ungleich = 0;
+  auto lauf = [&] {
+    const int64_t s0 = static_cast<int64_t>(b) * M;
+    a.block(s0);
+    ref.block(s0);
+    ungleich += vergleiche(a, ref);
+    ++b;
+  };
+  for (int k = 0; k < 4; ++k) lauf();
+  auto auftrag = [](int spur) {
+    cdj::ArrFreeze f;
+    f.spur = spur;
+    f.kennung = 8;
+    f.von_beat = 0.0;
+    f.bis_beat = 2.0;
+    f.kap = static_cast<int64_t>(8.0 * 48000.0);
+    f.daten.assign(static_cast<size_t>(f.kap) * 2, 0.0f);
+    return f;
+  };
+  cdj::ArrFreeze fa = auftrag(X + 1), fr = auftrag(X + 1);
+  const char* grund = "";
+  PRUEF(a.t.arr.freeze(&fa, 0, false, static_cast<int64_t>(b) * M, 0, M, a.t.k, grund));
+  PRUEF(ref.t.arr.freeze(&fr, 0, false, static_cast<int64_t>(b) * M, 0, M, ref.t.k, grund));
+  for (int k = 0; k < 30; ++k) lauf();
+  PRUEF(a.t.arr.freeze_laeuft());
+  const uint64_t parallel_vor = sl.z.blocks_parallel;
+  cdj::SpurTest st = kein_tor();
+  st.grenze_ns = 1'000'000;   // the hard limit 1 ms after the entry into the phase, from this block on
+  a.t.arr.setze_spur_test(st);
+  hk.halte_bahn = 1;
+  hk.warte_drin = 1;
+  hk.warte_worker = 2;
+  hk.frei = false;
+  std::thread los([&] {
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    hk.frei.store(true);
   });
-  const bool im_join = warte_auf([&] { return hk.am_join.load() >= 1; });
-  const bool haengt = warte_auf([&] { return pool.p.haengt(cdj::HallPool::SPUR) >= 1; });
-  std::this_thread::sleep_for(std::chrono::milliseconds(3));
-  PRUEF(im_join);
-  PRUEF(haengt);
-  PRUEF(!fertig.load());                                          // the caller did not abandon the held job: the block is not complete
-  PRUEF(sa.gesamt.load() == 11);                                  // every other unit is done: nobody waited behind the held one
-  PRUEF_EIN_HAENGER(pool.p.haengt(cdj::HallPool::SPUR));
-  PRUEF(pool.p.an(cdj::HallPool::SPUR));                          // the switch-off is taken at the next block start, with every worker frei
-  hk.frei.store(true);
-  blk.join();
-  PRUEF(fertig.load());
+  const auto t0 = std::chrono::steady_clock::now();
+  lauf();
+  const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+  los.join();
+  PRUEF(sl.z.blocks_parallel == parallel_vor + 1);   // the block forked: the hold sat on a worker
+  PRUEF(ms >= 4.0);                                   // the caller waited for the held unit past the limit
+  PRUEF(pool.p.haengt(cdj::HallPool::SPUR) >= 1);     // the limit was reported
+  PRUEF(sl.z.abgekoppelt == 0 && sl.z.ausgesetzt == 0 && sl.verworfen() == 0);
+  PRUEF(!pool.p.abgekoppelt(0) && a.t.arr.spur_abgekoppelt() == 0u && !a.t.arr.spur_ausgesetzt(X));
+  int frost_bloecke = 0;
+  for (int k = 0; k < 2000 && (a.t.arr.freeze_laeuft() || ref.t.arr.freeze_laeuft()); ++k, ++frost_bloecke) lauf();
+  PRUEF(!a.t.arr.freeze_laeuft() && !ref.t.arr.freeze_laeuft());
+  PRUEF(a.t.arr.hole_freeze_fertig() == &fa && ref.t.arr.hole_freeze_fertig() == &fr);
+  PRUEF(ungleich == 0);
+  PRUEF(fa.daten == fr.daten);   // the frozen data has no hole
+  double e = 0.0;
+  for (float v : fa.daten) e += static_cast<double>(v) * v;
+  PRUEF(e > 0.0);   // control: the freeze took a signal
+  std::printf("case 38 q_sonderlauf_ohne_abkoppeln: the held block took %.1f ms, haengt=%llu abgekoppelt=%llu ausgesetzt=%llu ungleich=%d frost_bloecke=%d\n", ms,
+              (unsigned long long)pool.p.haengt(cdj::HallPool::SPUR), (unsigned long long)sl.z.abgekoppelt, (unsigned long long)sl.z.ausgesetzt, ungleich, frost_bloecke);
+}
+
+// 39 (review M3): a held track with a launcher voice. Loop deck K2 adds its voices to the track bus before phase Q; while a late worker holds the unit of X the
+// bus of X is zeros (decision 1), not the raw voice (mischen() would mix it without trim and chain). Every other track equals the reference; after the release
+// the worker is collected and the block after that equals the reference again
+void fall39() {
+  constexpr int X = 1;
+  const uint64_t ID = cdj::arr_id("s2");
+  auto ton = Audio::gleich(4 * SPB, 0.5f);
+  auto bau = [&](int64_t nr) {
+    cdj::ArrSnapshot* s = snap(nr, 0, 0, nullptr, 0, 12);
+    cdj::ArrSpur& sp = s->spur[X];
+    sp.kennung = ID;
+    std::snprintf(sp.kennung_text, sizeof sp.kennung_text, "s2");
+    cdj::ArrZelle z;
+    z.art = cdj::ArrZellArt::loop;
+    z.audio = &ton->a;
+    z.frames = ton->a.frames;
+    z.beats = 4.0;
+    z.gain = 1.0f;
+    z.modus = 2;
+    sp.zellen[0] = z;
+    sp.n_zellen = 1;
+    return s;
+  };
+  Pool pool(3);
+  AtomSenke sa, sr;
+  Welt a(&sa), ref(&sr);
+  a.t.arr.setze_hall_pool(&pool.p);
+  a.t.arr.setze_spur_pool(1);
+  cdj::SpurTest st = kein_tor();
+  st.grenze_ns = 1'000'000;
+  a.t.arr.setze_spur_test(st);
+  cdj::SpurHaken hk;
+  a.t.arr.setze_spur_haken(&hk);
+  a.laden(bau(1), 0);
+  ref.laden(bau(1), 0);
+  PRUEF(a.t.arr.launch_start(ID, 1, 0.0, 0.0, 1, false) == cdj::LaunchGrund::ok);
+  PRUEF(ref.t.arr.launch_start(ID, 1, 0.0, 0.0, 1, false) == cdj::LaunchGrund::ok);
+  const cdj::Arrangement& arr = a.t.arr;
+  a.block(0);
   ref.block(0);
   PRUEF(vergleiche(a, ref) == 0);
-  PRUEF(sa.gesamt.load() == 12);
-  a.block(M);
+  hk.halte_bahn = 1;
+  hk.warte_drin = 1;
+  hk.warte_worker = 2;
+  hk.frei = false;
+  a.block(M);   // the unit of X is dropped: the fade of its last sample
   ref.block(M);
+  PRUEF(arr.spur_ausgesetzt(X) && pool.p.abgekoppelt(0));
+  a.block(2 * M);   // held: the launcher voice was added to the bus of X before phase Q
+  ref.block(2 * M);
+  float spitze_ref = 0.0f;
+  for (int t = 0; t < M; ++t) spitze_ref = std::max(spitze_ref, std::fabs(ref.t.arr.spur_bus_l(X)[t]));
+  PRUEF(spitze_ref > 0.4f);   // control: the voice plays on X
+  PRUEF(arr.spur_ausgesetzt(X));
+  const double e_l = energie(arr.spur_bus_l(X), M), e_r = energie(arr.spur_bus_r(X), M);
+  PRUEF(e_l == 0.0 && e_r == 0.0);
+  PRUEF(vergleiche_ausser(a, ref, X) == 0);
+  hk.frei.store(true);
+  PRUEF(warte_auf([&] { return pool.p.fertig(0); }));
+  a.block(3 * M);   // collected: X fades in
+  ref.block(3 * M);
+  PRUEF(!arr.spur_ausgesetzt(X) && !pool.p.abgekoppelt(0));
+  a.block(4 * M);
+  ref.block(4 * M);
   PRUEF(vergleiche(a, ref) == 0);
-  PRUEF(!pool.p.an(cdj::HallPool::SPUR));
-  PRUEF(pool.p.an(cdj::HallPool::HALL));
-  std::this_thread::sleep_for(std::chrono::milliseconds(20));   // a broken join (mutation) leaves a job running on this world: let it end before the world goes
-  std::printf("case 11 q_haken_haengt_in_einheit: haengt=%llu spur_an=%d hall_an=%d\n", (unsigned long long)pool.p.haengt(cdj::HallPool::SPUR), (int)pool.p.an(cdj::HallPool::SPUR),
-              (int)pool.p.an(cdj::HallPool::HALL));
+  std::printf("case 39 q_gehalten_mit_launcher: energy of the held bus %.3g/%.3g, reference peak %.3f\n", e_l, e_r, static_cast<double>(spitze_ref));
 }
 
 // a stalled block: the worker on lane 2 is held (vor_claim: right after it took its job, else inside its first unit), the caller reaches the join, the
@@ -2188,10 +2503,10 @@ void fall35() {
 }
 
 int main(int argc, char** argv) {
-  void (*falle[])() = {fall1, fall2, fall3, fall4, fall5, fall6, fall7, fall8, fall9, fall10, fall11, fall12, fall13, fall14, fall15, fall16, fall17, fall18, fall19, fall20, fall21, fall22, fall23, fall24, fall25, fall26, fall27, fall28, fall29, fall30, fall31, fall32, fall33, fall34, fall35};
-  if (argc > 1) {   // a single case for debugging: test_arr_spur_pool <1..35>
+  void (*falle[])() = {fall1, fall2, fall3, fall4, fall5, fall6, fall7, fall8, fall9, fall10, fall11, fall12, fall13, fall14, fall15, fall16, fall17, fall18, fall19, fall20, fall21, fall22, fall23, fall24, fall25, fall26, fall27, fall28, fall29, fall30, fall31, fall32, fall33, fall34, fall35, fall36, fall37, fall38, fall39};
+  if (argc > 1) {   // a single case for debugging: test_arr_spur_pool <1..39>
     const int n = std::atoi(argv[1]);
-    if (n >= 1 && n <= 35) falle[n - 1]();
+    if (n >= 1 && n <= 39) falle[n - 1]();
   } else {
     for (auto f : falle) {
       f();

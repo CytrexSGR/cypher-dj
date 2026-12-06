@@ -63,9 +63,10 @@ HallPool::~HallPool() {
   anhalten_.store(0, std::memory_order_release);
   for (int i = 0; i < n_; ++i) {
     uint32_t erw = BEREIT;
-    // a job nobody collected is dropped (never started), a running one is waited for
+    // a job nobody collected is dropped (never started), a running one is waited for (a decoupled one too: its worker still writes the caller's data)
     if (w_[i].st.compare_exchange_strong(erw, ZURUECK, std::memory_order_acq_rel)) w_[i].st.store(FREI, std::memory_order_release);
     while (w_[i].st.load(std::memory_order_acquire) == LAEUFT) std::this_thread::yield();
+    w_[i].abgekoppelt.store(false, std::memory_order_release);
   }
   halt_.store(true, std::memory_order_seq_cst);
   for (int i = 0; i < n_; ++i) {
@@ -129,7 +130,8 @@ void HallPool::arbeit(int i) {
 bool HallPool::schicke(int w, Job f, void* ctx, int arg, Konto k, uint32_t mxcsr) {
   if (w < 0 || w >= n_ || !f || (k != HALL && k != SPUR) || !an_[k].load(std::memory_order_acquire)) return false;
   W& x = w_[w];
-  if (x.st.load(std::memory_order_acquire) != FREI) return false;
+  // A decoupled worker is never frei (laeuft or fertig until einsammeln); the flag check states the rule on its own
+  if (x.abgekoppelt.load(std::memory_order_relaxed) || x.st.load(std::memory_order_acquire) != FREI) return false;
   x.f = f;
   x.ctx = ctx;
   x.arg = arg;
@@ -172,54 +174,115 @@ bool HallPool::hole_zurueck(int w, bool als_spaet) {
   return true;
 }
 
+bool HallPool::bis_fertig(W& x, Konto k, int64_t grenze_ns, bool abkoppeln, bool& verpasst) {
+  // true: stop waiting here (abkoppeln); the report itself happens at the moment the limit passes, a test thread may wait for it
+  auto grenze_erreicht = [&]() -> bool {
+#ifndef CYPHERDJ_MUTATION_SPUR_GRENZE_BLIND   // warte never reports a missed limit (test_hall_pool case 13 must go red)
+    verpasst = true;
+    haengt_[k].fetch_add(1, std::memory_order_relaxed);
+    if (k == SPUR) aus_faellig_[SPUR] = true;
+    return abkoppeln;
+#else
+    grenze_ns = 0;   // as if there were no limit: wait on, nothing counted
+    return false;
+#endif
+  };
+  uint32_t s;
+  const int64_t bis = mono_ns() + spin_ns_;
+  while ((s = x.st.load(std::memory_order_acquire)) != FERTIG) {
+    const int64_t jetzt = mono_ns();
+    if (grenze_ns > 0 && !verpasst && jetzt > grenze_ns && grenze_erreicht()) return false;
+    if (jetzt > bis) {
+      bool fertig_ = true;
+      for (;;) {
+        x.wartet.store(1, std::memory_order_seq_cst);
+        s = x.st.load(std::memory_order_seq_cst);
+        if (s == FERTIG) break;
+        if (grenze_ns > 0 && !verpasst) {   // sleep at most until the limit, then report it and (warte) keep waiting without one
+          const int64_t rest = grenze_ns - mono_ns();
+          if (rest <= 0) {
+            if (grenze_erreicht()) {
+              fertig_ = false;
+              break;
+            }
+            continue;
+          }
+          futex_zeit(&x.st, s, rest);
+        } else {
+          futex(&x.st, FUTEX_WAIT_PRIVATE, s);
+        }
+      }
+      x.wartet.store(0, std::memory_order_seq_cst);   // only the caller clears it (also when it leaves a decoupled job: nobody waits any more)
+      return fertig_;
+    }
+    cpu_pause();
+  }
+  return true;
+}
+
 bool HallPool::warte(int w, int64_t grenze_ns) {
   if (w < 0 || w >= n_) return true;
   W& x = w_[w];
   uint32_t s = x.st.load(std::memory_order_acquire);
   if (s == FREI) return true;   // nothing outstanding
   const Konto k = x.konto;
-  const bool war_fertig = s == FERTIG;   // a job that was done on entry is never late, whatever the caller did before
-  bool ok = true;   // false: the job was still running when grenze_ns passed
-  auto grenze_verpasst = [&] {
-    ok = false;
-#ifndef CYPHERDJ_MUTATION_SPUR_GRENZE_BLIND   // warte never reports a missed limit (test_hall_pool case 13 must go red)
-    haengt_[k].fetch_add(1, std::memory_order_relaxed);
-    if (k == SPUR) aus_faellig_[SPUR] = true;
-#else
-    ok = true;
-#endif
-  };
-  if (!war_fertig) {
-    const int64_t bis = mono_ns() + spin_ns_;
-    while ((s = x.st.load(std::memory_order_acquire)) != FERTIG) {
-      const int64_t jetzt = mono_ns();
-      if (grenze_ns > 0 && ok && jetzt > grenze_ns) grenze_verpasst();
-      if (jetzt > bis) {
-        for (;;) {
-          x.wartet.store(1, std::memory_order_seq_cst);
-          s = x.st.load(std::memory_order_seq_cst);
-          if (s == FERTIG) break;
-          if (grenze_ns > 0 && ok) {   // sleep at most until the limit, then report it and keep waiting without one
-            const int64_t rest = grenze_ns - mono_ns();
-            if (rest <= 0) {
-              grenze_verpasst();
-              continue;
-            }
-            futex_zeit(&x.st, s, rest);
-          } else {
-            futex(&x.st, FUTEX_WAIT_PRIVATE, s);
-          }
-        }
-        x.wartet.store(0, std::memory_order_seq_cst);   // only the caller clears it
-        break;
-      }
-      cpu_pause();
-    }
+  bool verpasst = false;   // true: the job was still running when grenze_ns passed
+  if (x.abgekoppelt.load(std::memory_order_relaxed)) {   // a decoupled job: its hang and lateness were counted when warte_bis left it; wait and collect
+    if (s != FERTIG) bis_fertig(x, k, 0, false, verpasst);
+    x.st.store(FREI, std::memory_order_release);
+    x.abgekoppelt.store(false, std::memory_order_release);
+    return true;
   }
+  const bool war_fertig = s == FERTIG;   // a job that was done on entry is never late, whatever the caller did before
+  if (!war_fertig) bis_fertig(x, k, grenze_ns, false, verpasst);
   const bool spaet = k == HALL && !war_fertig && mono_ns() - x.t_schicke > frist_ns_.load(std::memory_order_relaxed);
   x.st.store(FREI, std::memory_order_release);
   if (spaet) spaet_zaehlen(k);
-  return ok;
+  return !verpasst;
+}
+
+bool HallPool::warte_bis(int w, int64_t grenze_ns) {
+  if (w < 0 || w >= n_) return true;
+  W& x = w_[w];
+  if (x.abgekoppelt.load(std::memory_order_relaxed)) return false;   // left behind earlier: only einsammeln (or warte) takes it back
+  uint32_t s = x.st.load(std::memory_order_acquire);
+  if (s == FREI) return true;
+  const Konto k = x.konto;
+  const bool war_fertig = s == FERTIG;
+  bool verpasst = false;
+#ifdef CYPHERDJ_MUTATION_POOL_ABKOPPELN_WARTET   // warte_bis keeps waiting past the limit like warte (test_hall_pool case 16 must go red)
+  const bool abkoppeln = false;
+#else
+  const bool abkoppeln = true;
+#endif
+  const bool fertig_ = war_fertig || bis_fertig(x, k, grenze_ns, abkoppeln, verpasst);
+  // the late event of a HALL job is counted once: here when it is left behind (warte would count it on return), never again at einsammeln
+  const bool spaet = k == HALL && !war_fertig && mono_ns() - x.t_schicke > frist_ns_.load(std::memory_order_relaxed);
+  if (!fertig_) {
+    x.abgekoppelt.store(true, std::memory_order_release);   // the job is not touched: laeuft now, fertig later
+    if (spaet) spaet_zaehlen(k);
+    return false;
+  }
+  x.st.store(FREI, std::memory_order_release);
+  if (spaet) spaet_zaehlen(k);
+  return !verpasst;
+}
+
+bool HallPool::einsammeln(int w) {
+  if (w < 0 || w >= n_) return false;
+  W& x = w_[w];
+  if (!x.abgekoppelt.load(std::memory_order_relaxed)) return false;
+  if (x.st.load(std::memory_order_acquire) != FERTIG) return false;   // acquire: the job's writes are visible from here on
+  x.st.store(FREI, std::memory_order_release);
+  x.abgekoppelt.store(false, std::memory_order_release);
+  return true;
+}
+
+int HallPool::n_abgekoppelt() const {
+  int n = 0;
+  for (int i = 0; i < n_; ++i)
+    if (w_[i].abgekoppelt.load(std::memory_order_acquire)) ++n;
+  return n;
 }
 
 bool HallPool::fertig(int w) const {
@@ -236,7 +299,7 @@ bool HallPool::frist_um(int w) const {
 }
 
 bool HallPool::alle_frei() const {
-  for (int i = 0; i < n_; ++i)
+  for (int i = 0; i < n_; ++i)   // a decoupled worker is laeuft or fertig until einsammeln, so it is never frei here
     if (w_[i].st.load(std::memory_order_acquire) != FREI) return false;
   return true;
 }
@@ -250,7 +313,12 @@ bool HallPool::wieder_an(Konto k) {
   return true;
 }
 
-void HallPool::block_anfang() {
+uint32_t HallPool::block_anfang() {
+  uint32_t eingesammelt = 0;
+#ifndef CYPHERDJ_MUTATION_POOL_NICHT_EINSAMMELN   // a decoupled worker is never collected (test_hall_pool case 16 must go red)
+  for (int i = 0; i < n_; ++i)
+    if (w_[i].abgekoppelt.load(std::memory_order_relaxed) && einsammeln(i)) eingesammelt |= 1u << i;
+#endif
   for (int k = 0; k < N_KONTEN; ++k)
     if (aus_faellig_[k] && alle_frei()) {
       an_[k].store(false, std::memory_order_release);
@@ -265,6 +333,7 @@ void HallPool::block_anfang() {
     fenster_summe_[k] -= fenster_[k][fenster_pos_];
     fenster_[k][fenster_pos_] = 0;
   }
+  return eingesammelt;
 }
 
 bool HallPool::fifo() const {

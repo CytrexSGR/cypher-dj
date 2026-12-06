@@ -1,0 +1,78 @@
+fx-bandecho.json	true	65536	131072	delay (echo)	
+fx-breite.json	true	1	1		
+fx-chor-drei.json	false	0	0		block kind `schieber` (node shl): its time-driven state cannot be caught up after a sleep
+fx-chorus.json	true	2048	8192	leitung (tal)	
+fx-crunch.json	true	512	1232	leitung (dly_l)	
+fx-delay-sync.json	true	131072	262144	delay (echo)	
+fx-diatonik-acht.json	true	131072	1441896	leitung (v1dl)	
+fx-diatonik-vier.json	true	131072	852072	leitung (v1dl)	
+fx-diode-acid.json	true	1	1		
+fx-drei-mikro.json	false	0	0		block kind `funktion` (node fh): its time-driven state cannot be caught up after a sleep
+fx-drive.json	false	0	0		a source that runs on its own reaches the output `aus.l`
+fx-dynamik-wende.json	true	1	1		
+fx-echo-achtel.json	true	131072	262144	delay (echo)	
+fx-echo.json	true	262144	3933184	delay (d0)	
+fx-eq-kerb.json	true	1	1		
+fx-eq-para.json	true	1	1		
+fx-eq-pult.json	true	1	1		
+fx-eq4.json	true	1	1		
+fx-fdn.json	true	32768	191232	fdn (f)	
+fx-feder-physik.json	true	8192	50016	feder (q)	
+fx-federhall.json	false	0	0		block kind `faltung` (node tank): audio memory unknown
+fx-federtank.json	true	8192	50016	feder (q)	
+fx-feinpitch.json	true	262144	6586368	delay (ad0)	
+fx-filter-fahrt.json	true	1	1		
+fx-filter-regler.json	true	1	1		
+fx-filter-wobble.json	true	1	1		
+fx-filterbox.json	true	2404	4808	kamm (ka_l)	
+fx-filterstimmen.json	true	262144	2359400	delay (vd1)	
+fx-flanger-klassik.json	true	512	2048	leitung (al)	
+fx-flanger-sync.json	true	1024	2048	leitung (lel)	
+fx-flanger.json	true	512	1024	leitung (ll)	
+fx-folger-filter.json	true	1	1		
+fx-formant-sprech.json	true	1	1		
+fx-hall-schimmer.json	true	262144	4025344	delay (d1)	
+fx-hall-stereoraum.json	true	524288	1370984	multitap (mt)	
+fx-hall-typen.json	true	524288	1633024	multitap (mt)	
+fx-hall-weit.json	true	524288	1506048	rueckwaerts (r)	
+fx-hall-zerr.json	true	262144	4387584	delay (d1)	
+fx-harmonizer.json	true	32768	49152	leitung (le)	
+fx-kamm-metall.json	true	2404	4808	kamm (kl)	
+fx-kanalzug-gross.json	true	32768	100352	leitung (dl_l)	
+fx-kanalzug.json	true	1	1		
+fx-kennlinie.json	true	1	1		
+fx-labor.json	false	0	0		block kind `labor` (node lab): audio memory unknown
+fx-lofi-sp1200.json	true	1	1		
+fx-micropitch.json	true	16384	34816	tonhoehe (vl)	
+fx-ms20-schrei.json	true	1	1		
+fx-multitap.json	true	524288	1048576	multitap (q)	
+fx-phaser-klassik.json	true	1	1		
+fx-phaser-sync.json	true	1	1		
+fx-phaser.json	false	0	0		block kind `phaser` (node ph): its time-driven state cannot be caught up after a sleep
+fx-pitch-glatt-dual.json	true	65536	589824	rueckwaerts (arv)	
+fx-pitch-glatt.json	true	65536	294912	rueckwaerts (rv)	
+fx-pitch-roh-dual.json	true	16384	49152	tonhoehe (at)	
+fx-pitch-roh.json	true	16384	24576	tonhoehe (t)	
+fx-polaritaet.json	true	1	1		
+fx-remix.json	false	0	0		block kind `remix` (node rmx): audio memory unknown
+fx-resonator.json	false	0	0		block kind `resonator` (node glas): audio memory unknown
+fx-roehre.json	true	1	1		
+fx-rotor.json	false	0	0		block kind `adsr` (node mad): its time-driven state cannot be caught up after a sleep
+fx-rueck-pitch.json	true	524288	2355048	rueckwaerts (reva)	
+fx-rueckwaerts.json	true	524288	1048576	rueckwaerts (r)	
+fx-sem-fahrt.json	true	1	1		
+fx-sh-filter.json	true	1	1		
+fx-shimmer.json	false	0	0		block kind `hall` (node hall): audio memory unknown
+fx-space.json	false	0	0		block kind `faltung` (node raum): audio memory unknown
+fx-takt-pump.json	false	0	0		a source that runs on its own reaches the output `aus.l`
+fx-taps.json	false	0	0		block kind `funktion` (node swell): its time-driven state cannot be caught up after a sleep
+fx-tremolo-fm.json	false	0	0		block kind `adsr` (node mad): its time-driven state cannot be caught up after a sleep
+fx-tremolo.json	true	1	1		
+fx-vocoder-robot.json	false	0	0		block kind `saege` (node s1): its time-driven state cannot be caught up after a sleep
+fx-wahl-filter.json	true	1	1		
+fx-werkbank.json	true	32768	327784	leitung (adl)	
+fx-zeitausgleich.json	true	4096	8192	leitung (ll)	
+fx-zerrstufe.json	false	0	0		a source that runs on its own reaches the output `aus.l`
+space-kammer.json	false	0	0		block kind `faltung` (node raum): audio memory unknown
+space-platte.json	false	0	0		block kind `faltung` (node raum): audio memory unknown
+space-raum.json	false	0	0		block kind `faltung` (node raum): audio memory unknown

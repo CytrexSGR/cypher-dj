@@ -70,10 +70,33 @@ struct SpurTest {
   int64_t seriell_ns = 0;   // > 0: the measured duration of every serial phase with the track account off (seriell_gemessen), instead of the real clock
 };
 
-// The scheduler of phase Q: sticky lane lists, one atomic state per unit (0 free, 1 claimed, 2 done), claimed with one CAS. A lane runs its own list from
-// the front, then steals from the END of the other lists. The caller (lane 0) runs its list, steals until nothing is free, runs the serial remainder, then
-// joins: a job that never started is taken back (nothing waits for an unstarted job), a job that started is waited for. Lane 0 is the callback, lane w + 1
-// is pool worker w; every lane works on its own ArrArbeit. Nothing here allocates, locks or does I/O.
+// The scheduler of phase Q: sticky lane lists, one atomic state word per unit, claimed with one CAS. A lane runs its own list from the front, then steals from
+// the END of the other lists. The caller (lane 0) runs its list, steals until nothing is free, runs the serial remainder, then joins: a job that never started
+// is taken back (nothing waits for an unstarted job), a job that started is waited for up to the hard limit (HallPool::warte_bis). Lane 0 is the callback, lane
+// w + 1 is pool worker w; every lane works on its own ArrArbeit. Nothing here allocates, locks or does I/O.
+//
+// Real-time headroom task 2.2 (decisions 1 to 3 of plan 2026-12-06-echtzeit-luft): the state word of a unit is phase << 5 | lane << 3 | state, the state
+//   0 frei -> 1 genommen (the claiming lane, CAS against the own phase) -> 4 schreibt (the unit copies its scratch into the track bus) -> 2 fertig
+//   1 genommen -> 3 weg (the caller at the hard limit; the unit discards its result when its CAS 1 -> 4 fails)
+//   1 genommen -> 5 liest -> 1 genommen (lies_beginnt / eingelesen: the unit copies its input from the track bus)
+// 5 exists because a unit reads the track bus at its start (the launcher voices of loop deck K2 are in it) and the caller writes the fade of a dropped track
+// into that bus: the caller never drops a unit in 5, it waits until the read is done, as for 4; a unit that finds 3 when it wants to read does not read the
+// bus (found by TSan in the review round).
+// With a commit function (laufen's `fest`) a unit renders into the scratch of its lane and commits only through 1 -> 4 -> 2. A job still running at the hard
+// limit is left behind (the worker is decoupled, HallPool::warte_bis): the caller sets the abort flag (every lane reads it before every claim, so a late
+// worker returns after its current unit), moves every unit still claimed to 3 (the track is dropped for this block, ausgesetzt()) and waits for a unit in
+// 4 until it is 2 (one copy of the block). A late worker can never claim in a later phase (the phase in the word) and never reads a plan the caller rebuilds
+// (the Arrangement rebuilds nothing while a worker is decoupled).
+// The wait for a unit in 5 or 4 has no limit of its own: the caller spins until the worker stores 1 or 2. It covers one copy of at most ARR_BLOCK samples per
+// channel and track (the input read of Arrangement::spur_einheit_ausfuehren, the commit Arrangement::spur_bus_schreiben), so it is short unless the worker is
+// preempted inside that copy; the old join waited for the whole unit.
+// Shared reads of a late unit (known, bounded risk): the Arrangement hands a unit only values that stay put while its worker is decoupled (the plan, the
+// snapshot of the phase, the chain mask of the phase) and the unit copies its chain pointer and trim value at its start (review M2). Inside the insert chain
+// the unit still reads the macro and parameter values of ArrInserts (mk_, p_ and their course pointers), which the callback rewrites every block: a late
+// unit may compute with stale or next-block values. Its result is discarded (state 3), so this costs nothing audible; the course pointers are read once.
+// TODO (review M4, not built): while a worker is decoupled every later phase runs serial on the caller (Arrangement::spur_seriell_weil, seriell_abgekoppelt),
+// which loads the callback with all units until the late job ends. Proposal of the review: fork with the workers that are not decoupled; the decoupled
+// worker's lane list is run by the others (stealing), the held tracks are marked dropped before the fork, the plan stays as built.
 class ArrSpurLauf {
  public:
   static constexpr int BAHNEN = ARR_ARBEIT_BAHNEN;
@@ -95,6 +118,10 @@ class ArrSpurLauf {
     uint64_t seriell_teuer = 0;       // serial phases with the account off that took longer than the hard limit of the pool (the fallback cannot keep real time)
     uint64_t neu_teuer = 0;           // switch-ons without the back-off because of such a phase (also counted in auto_neu)
     uint64_t unfertig = 0;            // a unit still claimed (not done) at the start of a phase: must stay 0
+    uint64_t abgekoppelt = 0;         // workers left behind at the hard limit (one per worker and join; HallPool::warte_bis returned false)
+    uint64_t ausgesetzt = 0;          // track blocks dropped: a unit taken away from a late worker, and every later block in which the track stays silent until its worker is collected
+    uint64_t tausch_verschoben = 0;   // blocks in which a snapshot swap waited because a worker was still decoupled (counted by the Arrangement and the kern)
+    uint64_t seriell_abgekoppelt = 0; // serial phases because a worker was still decoupled (no fork, no plan rebuild until it is collected)
   };
   Zaehler z;
 
@@ -145,25 +172,61 @@ class ArrSpurLauf {
 
   // One phase on the pool. `arbeit` points at BAHNEN lane structs. `rest` runs on the caller after its units, before the join. mxcsr: the caller's.
   // start_ns: the nominal start of the sub-block (CLOCK_MONOTONIC, 0 = unknown), m its length: the hard wait limit is start + GRENZE_PROZENT of the period.
-  void laufen(const ArrSpurPlan& plan, HallPool& pool, ArrArbeit* arbeit, Einheit f, void* ctx, Rest rest, void* rest_ctx, uint32_t mxcsr, int64_t start_ns = 0, int m = 256);
+  // fest (optional): the commit of a unit. With it f renders into the scratch of its lane only, and fest(ctx, spur, a) copies the scratch into the track
+  // bus guarded by the unit state (1 -> 4 -> 2); a unit the caller dropped at the hard limit (3) is discarded. Without it f writes the bus itself (no drop).
+  // abkoppeln: false keeps the commit but never drops a unit (the join waits at the hard limit as before task 2.2): a freeze, tap or export run (review M1).
+  void laufen(const ArrSpurPlan& plan, HallPool& pool, ArrArbeit* arbeit, Einheit f, void* ctx, Rest rest, void* rest_ctx, uint32_t mxcsr, int64_t start_ns = 0, int m = 256,
+              Einheit fest = nullptr, bool abkoppeln = true);
+  // The units the last laufen() dropped at the hard limit: the track and the pool worker that still holds it (caller thread, after laufen).
+  int n_ausgesetzt() const { return n_weg_; }
+  int ausgesetzt_spur(int k) const { return weg_spur_[k]; }
+  int ausgesetzt_worker(int k) const { return weg_worker_[k]; }
+  uint32_t abgekoppelt_bits() const { return abgek_bits_; }   // bit w: worker w was left behind in the last laufen()
 
-  uint64_t einheiten_bahn(int b) const { return b >= 0 && b < BAHNEN ? lane_n_[b].n : 0; }   // scheduler units per lane (caller thread, between phases)
-  uint64_t einheiten_worker() const { return lane_n_[1].n + lane_n_[2].n + lane_n_[3].n; }
+  // scheduler units per lane (caller thread, between phases; relaxed: a decoupled worker may still count its last unit)
+  uint64_t einheiten_bahn(int b) const { return b >= 0 && b < BAHNEN ? lane_n_[b].n.load(std::memory_order_relaxed) : 0; }
+  uint64_t einheiten_worker() const { return einheiten_bahn(1) + einheiten_bahn(2) + einheiten_bahn(3); }
+  uint64_t verworfen() const { return verworfen_.load(std::memory_order_relaxed); }   // units that found themselves dropped when they wanted to commit
+  // The input read of a unit, called by the unit function f on the lane that holds the unit: lies_beginnt moves 1 genommen -> 5 liest and says whether the
+  // unit may read the track bus (false: the caller dropped it, the bus is the caller's); eingelesen moves 5 -> 1 after the read. With a commit function only.
+  bool lies_beginnt(int spur) {
+    uint32_t v = zustand_[spur].load(std::memory_order_acquire);
+    return st_von(v) == Z_GENOMMEN && zustand_[spur].compare_exchange_strong(v, (v & ~7u) | Z_LIEST, std::memory_order_acq_rel);
+  }
+  void eingelesen(int spur) {
+    const uint32_t v = zustand_[spur].load(std::memory_order_relaxed);
+    if (st_von(v) == Z_LIEST) zustand_[spur].store((v & ~7u) | Z_GENOMMEN, std::memory_order_release);
+  }
   void setze_haken(SpurHaken* h);   // also re-arms the seam waits (a test that ran into the wall-clock cap must not make the next one skip its waits)
 
  private:
   struct alignas(64) LaneN {
-    uint64_t n = 0;
+    std::atomic<uint64_t> n{0};
   };
+  // the unit state word (see the class comment)
+  enum : uint32_t { Z_FREI = 0, Z_GENOMMEN = 1, Z_FERTIG = 2, Z_WEG = 3, Z_SCHREIBT = 4, Z_LIEST = 5 };
+  static bool haelt(uint32_t w) { return st_von(w) == Z_GENOMMEN || st_von(w) == Z_LIEST; }   // a lane holds the unit (claimed, not done)
+  static constexpr uint32_t PHASE_MASKE = 0x07ffffffu;
+  static uint32_t wort(uint32_t phase, int lane, uint32_t st) { return phase << 5 | static_cast<uint32_t>(lane) << 3 | st; }
+  static uint32_t st_von(uint32_t w) { return w & 7u; }
+  static int lane_von(uint32_t w) { return static_cast<int>((w >> 3) & 3u); }
   static void job(void* ctx, int lane);
   void bahn_laufen(int lane);
-  void einheit(int lane, int spur);
-  bool nimm(int spur) {
-    uint8_t frei = 0;
-    return zustand_[spur].load(std::memory_order_relaxed) == 0 && zustand_[spur].compare_exchange_strong(frei, 1, std::memory_order_acq_rel);
+  void einheit(int lane, int spur, uint32_t ph);
+  bool nimm(int spur, int lane, uint32_t ph) {
+    uint32_t frei = wort(ph, 0, Z_FREI);
+    return zustand_[spur].load(std::memory_order_relaxed) == frei && zustand_[spur].compare_exchange_strong(frei, wort(ph, lane, Z_GENOMMEN), std::memory_order_acq_rel);
   }
 
-  std::atomic<uint8_t> zustand_[ARR_SPUREN] = {};
+  std::atomic<uint32_t> zustand_[ARR_SPUREN] = {};
+  std::atomic<uint32_t> phase_{0};         // the phase number of the current laufen() (caller writes, lanes read at the start of their job)
+  std::atomic<bool> abbruch_{false};       // set by the caller at the hard limit: no lane claims another unit in this phase
+  std::atomic<uint64_t> verworfen_{0};
+  Einheit fest_ = nullptr;
+  int n_weg_ = 0;                          // units dropped by the last laufen() (caller only)
+  int weg_spur_[ARR_SPUREN] = {};
+  int weg_worker_[ARR_SPUREN] = {};
+  uint32_t abgek_bits_ = 0;
   // per track: peak hold with slow decay of the duration of one unit in THREAD CPU time (written by the thread that computed it, read at the join; zeroed when the sink changes)
   std::atomic<int64_t> kosten_ns_[ARR_SPUREN] = {};
   int64_t einheit_zeit() const;   // the unit clock on the computing thread: the seam's unit clock, else the seam wall clock, else CLOCK_THREAD_CPUTIME_ID

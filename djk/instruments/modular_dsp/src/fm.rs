@@ -845,6 +845,14 @@ impl Stimme {
         summe
     }
 
+    /// Largest envelope value of the operators the algorithm uses (sleep, instrument mode): a modulator can still ring behind a
+    /// carrier that is already silent, and a strike starts its attack from that value. Exactly 0 once every envelope rests.
+    #[inline]
+    pub fn huelle_max(&self) -> f32 {
+        let ops = algorithmus(self.algo).ops;
+        self.huelle[..ops].iter().fold(0.0f32, |m, h| m.max(h.wert))
+    }
+
     /// One sample of the voice: the carrier sum divided by the number of carriers.
     #[inline]
     pub fn prozess(&mut self, e: &Einstellung, sr: f32, x: Eingabe) -> f32 {

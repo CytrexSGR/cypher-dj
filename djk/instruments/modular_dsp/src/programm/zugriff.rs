@@ -8,7 +8,7 @@ impl<const N: usize> Programm<N> {
                       regler_namen: Vec<(usize, String)>, latenz: usize, regler_vorgabe: [f32; REGLER], regler_rastet: u64) -> Self {
         // a `regler` step has no inputs, so it can leave the list after `nullen` (which may move it) and before `zerlege`
         // (unless a delayed edge reads it, see falten.rs)
-        let (schritte, gefaltet) = super::falten::herausnehmen(crate::nullen::vorbereiten(schritte), &verzoegert);
+        let (schritte, gefaltet, kette) = super::falten::herausnehmen(crate::nullen::vorbereiten(schritte), &verzoegert);
         let falt_bereich = super::falten::bereiche(&gefaltet);
         let schritte = crate::zweige::zerlege(schritte);
         let eingang = schritte.iter().any(|s| matches!(s, Schritt::Eingang { .. }));
@@ -20,6 +20,7 @@ impl<const N: usize> Programm<N> {
             schritte,
             gefaltet,
             falt_bereich,
+            kette,
             falten: true,
             slots: vec![[0.0; N]; n_slots],
             vorher: vec![[0.0; N]; n_slots],
@@ -80,7 +81,9 @@ impl<const N: usize> Programm<N> {
 
     /// Inner peak of the device (insert stage sleep, V1): the largest |value| since the last call of (a) every sample a block wrote into its
     /// audio memory (delay lines, loops, pitch windows, reverb lines, look-ahead) and (b) every output of a node that carries host audio.
-    /// A non-finite value comes back as NaN or infinity. Starts over; allocates nothing. Call it after each effect call.
+    /// A non-finite value comes back as NaN or infinity. Starts over; allocates nothing. Call it after each effect call. In an instrument
+    /// (ruhe.rs instrument mode) it also takes the voice state the output does not show: the operator envelopes of `fm`, the running
+    /// voices of `phoenix` (1 each), the voices of `trommeln` before the bus.
     pub fn innere_spitze(&mut self) -> f32 {
         let mut m = std::mem::take(&mut self.innen);
         for s in self.schritte.iter_mut() {
@@ -104,6 +107,7 @@ impl<const N: usize> Programm<N> {
     /// take their targets, a sleeping delay time does not glide. Allocates nothing.
     pub fn schlaf_vorbei(&mut self, n: u64) {
         let (sr, falten) = (self.sr, self.falten);
+        self.kette.nach_schlaf();
         for s in self.schritte.iter_mut() {
             // a free-running LFO moves on at the rate its knob has NOW when that value is at hand (a fixed value, or the slot of a folded
             // `regler`, which `setze_regler` keeps current); a rate from anywhere else is not known without running the graph, so the
@@ -332,6 +336,7 @@ impl<const N: usize> Programm<N> {
             s.zuruecksetzen();
         }
         self.ein = (0.0, 0.0);
+        self.kette.zuruecksetzen();
         // the slots were zeroed above; the knobs stay, so the folded slots take their values again
         if self.falten {
             self.schreibe_alle_gefaltet();

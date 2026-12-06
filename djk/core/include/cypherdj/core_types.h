@@ -141,7 +141,7 @@ struct Ereignis {
     AUTO_PUNKT = 41,                 // 1.12 S3 (§5.13 /e/auto_punkt): pfad = spur/<n>/<field>, beat = project beat at the grip sample, wert = hand value, sample = end of the block that sent it
     MIX_ZUSTAND = 42,                // 1.15 A6 (§5.5d /zustand/mix): pfad = channel, pegel[0..4] = gate, multiband low/mid/high, limiter reduction in dB (>= 0), 10 Hz, only where a tool runs
     HALL_ZUSTAND = 44,               // mehrkern Task 5 (§5.13 /zustand/hall_pool): hall_an, hall_faeden, hall_spaet, hall_zurueck; on change and at 2 Hz; without a HallPool an 0, faeden 0
-    SPUR_ZUSTAND = 45,               // mehrkern slice 3.2 task 7 (§5.13 /zustand/spur_pool): spur_an, spur_modus, spur_blocks_parallel, spur_einheiten_worker, spur_einheiten_caller, spur_seriell, spur_haengt, spur_spaet, spur_zurueck; on change of an/modus/haengt/spaet and at 2 Hz (the running counters and zurueck only with the beat); without a pool the pool-side values are 0, but seriell still counts the serial phases of the tracks
+    SPUR_ZUSTAND = 45,               // mehrkern slice 3.2 task 7 (§5.13 /zustand/spur_pool): spur_an, spur_modus, spur_blocks_parallel, spur_einheiten_worker, spur_einheiten_caller, spur_seriell, spur_haengt, spur_spaet, spur_zurueck, spur_abgekoppelt, spur_ausgesetzt, spur_tausch_verschoben, spur_bk_schlafend, spur_bk_geschlafen_bloecke (task 3.2, beat only); on change of an/modus/haengt/spaet/abgekoppelt and at 2 Hz (the running counters and zurueck only with the beat); without a pool the pool-side values are 0, but seriell still counts the serial phases of the tracks
     ARR_ABGRIFF = 46,                // 1.10 slice 7: finished or refused tap job (zeiger = ArrAbgriff*), status 0 done, 1 aborted, ARR_ABGRIFF_ABGELEHNT free only; the load thread writes the file, the net sends /e/abgriff
     INS_HOST = 47,                   // plan 1.11 T5 (/e/ins_host): deck = h, status = the stage's health after the command (edge check AND server flag, 0/1)
     INS_MESS = 48,                   // plan 1.11 T5 (/e/ins_mess): deck = h, status = round trip in samples or -1, grund = "" or laeuft, host_fehlt, kein_rueckweg
@@ -214,6 +214,9 @@ struct Ereignis {
   // mehrkern slice 3.2 task 7, SPUR_ZUSTAND (§5.13): spur_blocks_parallel, spur_einheiten_*, spur_seriell are the low 31 bits of the kern's 64-bit counters (wrap, never negative);
   // spur_haengt, spur_spaet, spur_zurueck saturate at INT32_MAX like the Hall pool's
   int32_t spur_an, spur_modus, spur_blocks_parallel, spur_einheiten_worker, spur_einheiten_caller, spur_seriell, spur_haengt, spur_spaet, spur_zurueck;
+  // real-time headroom task 2.2: workers left behind at the hard limit, track blocks dropped (a silenced track per block), swaps that waited for a decoupled worker; saturate at INT32_MAX
+  int32_t spur_abgekoppelt, spur_ausgesetzt, spur_tausch_verschoben;
+  int32_t spur_bk_schlafend, spur_bk_geschlafen_bloecke;   // task 3.2, SPUR_ZUSTAND: instrument tracks asleep now; track blocks the sleep skipped since kern start (low 31 bits, wraps)
   int32_t host_gesund[ARR_INS_HOST], host_rundweg[ARR_INS_HOST];   // plan 1.11 T5, INS_HOST_ZUSTAND (8 hosts since strand 1 slice 5)
   int32_t host_schluessel_da;   // strand 2 task 3.3 fix B1, INS_HOST_ZUSTAND: 1 the key ports arr_inskey_<h>_L/R are registered, 0 JACK refused them
   int32_t rec_scharf;   // 1.8, REC_ZUSTAND: Zahl der scharfen Spuren (Audio)

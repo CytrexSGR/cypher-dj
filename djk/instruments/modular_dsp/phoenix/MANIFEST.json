@@ -2,41 +2,41 @@
   "phoenix-a2.phx": {
     "bytes": 30128,
     "f0_quelle": 3,
-    "f0_ref": 110.0,
+    "f0_ref": 110.35843658447266,
     "frames": 48,
     "mean_live_partials": 52.85,
     "partials": 64,
-    "sha256": "c81a9c821fb3d79620e98b7e9889fdb33c4b186de44dfc18554ea14788feba1c",
+    "sha256": "7675db89e2620440b5ed304d224839e19068a16d9957c738faac16036cb4125f",
     "source": "demos/synth-poly.json, first held note A2, 0.5 s"
   },
   "phoenix-epiano.phx": {
     "bytes": 30128,
     "f0_quelle": 3,
-    "f0_ref": 110.0,
+    "f0_ref": 109.96826934814453,
     "frames": 48,
     "mean_live_partials": 5.54,
     "partials": 64,
-    "sha256": "f112f053f5431c921c26f0393ed549180cd84768ad661fb9bbc5f22632a72c24",
+    "sha256": "f6c6f01112d61974cc87e21e31ade5796e611537025fc8112f3e787e50080521",
     "source": "demos/fm-epiano.json, first held note A2, 0.5 s"
   },
   "phoenix-hartsync.phx": {
     "bytes": 30128,
     "f0_quelle": 3,
-    "f0_ref": 110.0,
+    "f0_ref": 109.9495620727539,
     "frames": 48,
     "mean_live_partials": 53.1,
     "partials": 64,
-    "sha256": "ade62ceb4980493b98abdc48e8609f40260e83a37f200b8f6503431855394ae3",
+    "sha256": "5b68adfef56492633a0bb21783ff170195b5713c107a6f163551ce155f9663ed",
     "source": "demos/hartsync-pad.json, first held note A2, 0.5 s"
   },
   "phoenix-juno.phx": {
     "bytes": 30128,
     "f0_quelle": 3,
-    "f0_ref": 110.0,
+    "f0_ref": 109.64308166503906,
     "frames": 48,
     "mean_live_partials": 20.25,
     "partials": 64,
-    "sha256": "bf771f0035c5379848088d363460c7b186c4276e45eb985362d465841270db60",
+    "sha256": "d87c1ee3b4dcedbf11a48f5495a58936ba0f21598aeea8a15985923ccce13939",
     "source": "demos/juno-pad.json, first held note A2, 0.5 s"
   }
 }

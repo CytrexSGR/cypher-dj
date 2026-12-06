@@ -30,6 +30,8 @@ Arrangement::Arrangement(const sw::ReglerTabelle& tab, bool mit_hall) : ret_(mit
   spur_arbeit_ = std::make_unique<ArrArbeit[]>(ARR_ARBEIT_BAHNEN);
   for (int b = 0; b < ARR_ARBEIT_BAHNEN; ++b) spur_arbeit_[b].bahn = b;
   for (int i = 0; i < ARR_SPUREN; ++i) stufen_->st[i].setze_spur(i);   // strand 7 task 1.3: the track number the stage passes to ArrSenke::note
+  for (int8_t& h : spur_halter_) h = -1;   // task 2.2: no track is held by a late worker
+  spur_sperre_.aus_verpasst = spur_aus_verpasst_;
 }
 
 // Loop lane strip K3: the unit settings reach the instances that are open or still ringing, as Mixer::fx_einheit_setze does for its channels. An idle instance (input closed, nothing ringing) is not touched, so it never
@@ -142,6 +144,11 @@ ArrZustand Arrangement::zustand(const Karte& k, int64_t s) const {
 }
 
 const ArrSnapshot* Arrangement::tausche(const ArrSnapshot* neu, int64_t s, const Karte& k) {
+  // Task 2.2: a late worker still reads the snapshot in force, its track's sink and chain. The kern holds a load back while tausch_frei() is false; any other way
+  // here (unload, a test) waits for the late unit to end and collects it: the old stall, once, instead of a use of a freed snapshot.
+#ifndef CYPHERDJ_MUTATION_SPUR_TAUSCH_TROTZ_ABKOPPLUNG   // error case: the swap goes ahead while a worker still computes a unit of the old snapshot
+  spur_abkopplung_aufloesen(s);
+#endif
   if (sonderlauf()) stopp(0, s, k);   // Paket K3: eine neue Wiedergabe bricht den Freeze ab (1.10 slice 7: und den Abgriff)
   const ArrSnapshot* alt = snap_;
   auto_tausch(neu, s);   // Automation Slice 1: needs the old snapshot (snap_), so before it is replaced
@@ -505,6 +512,8 @@ void Arrangement::spur_plan_bauen() {
     if (weg_[w].spur >= 0 && weg_[w].spur < ARR_SPUREN) weg[weg_[w].spur] = true;
   spur_plan_.baue(senken, spur_bahnen(), weg);
   spur_plan_gueltig_ = true;
+  for (int i = 0; i < ARR_SPUREN; ++i)   // task 2.2: a fade-in only a commit consumes ends when the track left the lane lists (a rest track renders its bus itself)
+    if (!spur_plan_.in_liste(i)) spur_einblenden_[i] = 0;
 }
 
 // 1.9 U8 T9 (E12): the member macro targets of every rack track. Caller thread, once per block before phase Q and before any block() (so a lane unit only READS what is written here,
@@ -543,7 +552,13 @@ void Arrangement::glied_makros_(int64_t s0, int m) {
 // rebuilds the plan for the next one. Card t_7458afe1: until then a fade made the whole phase serial, and a project open (which fades the tracks of the project before)
 // computed every track of both projects on the callback in one block.
 void Arrangement::spur_quelle(int64_t s0, int m) {
-  if (snap_ && senke_rack_ && senke_rack_->vor_phase(s0)) spur_plan_gueltig_ = false;   // caller, before any unit: the rack sink's work that touches other tracks' state
+  // Review M1: a freeze, tap or export run must capture every sample: it never drops a unit (laufen below waits at its join as before task 2.2), and a worker an
+  // earlier block left behind is waited for here (one unit) before the run's block renders its tracks.
+#ifndef CYPHERDJ_MUTATION_SPUR_ABKOPPELN_IM_SONDERLAUF
+  if (spur_abgek_ != 0 && sonderlauf()) spur_abkopplung_aufloesen(s0);
+#endif
+  const bool abgek = spur_abgek_ != 0;   // task 2.2: a late worker still computes a unit: no plan rebuild, no work that touches other tracks' sink state, no fork
+  if (!abgek && snap_ && senke_rack_ && senke_rack_->vor_phase(s0)) spur_plan_gueltig_ = false;   // caller, before any unit: the rack sink's work that touches other tracks' state
 #ifdef CYPHERDJ_MUTATION_SPUR_WEG_SERIELL
   if (n_weg_ > 0 || !snap_) {   // error case: the old rule, a fading track makes the whole phase serial
 #else
@@ -567,29 +582,61 @@ void Arrangement::spur_quelle(int64_t s0, int m) {
     spur_plan_gueltig_ = false;
     spur_lauf_.auto_neu_beginnen();   // a mode change starts the story of automatic retries afresh
   }
-  if (!spur_plan_gueltig_) spur_plan_bauen();
-  q_s0_ = s0;   // the block position of this phase: the remainder and the units read it (also the workers, after schicke)
-  q_m_ = m;
+  if (!spur_plan_gueltig_ && !abgek) spur_plan_bauen();
   kette_einheit_planen();   // strand 12 B2: which track chains run inside their unit; written here, before the fork, read-only for the lanes
+  if (abgek)   // the chain of a held track belongs to the late worker until it is collected: mischen() leaves trim and chain alone (the serial path below zeroes the bus)
+    for (int i = 0; i < ARR_SPUREN; ++i)
+      if (spur_halter_[i] >= 0) kette_einheit_.setze(i);
   if (spur_seriell_weil(m)) {
     // the account is off: the serial phase is measured, a fallback slower than the pool's own limit switches the pool on again (ArrSpurLauf::seriell_gemessen)
     const bool messen = spur_konto_aus_;
     const int64_t t0 = messen ? spur_lauf_.jetzt() : 0;
     ArrArbeit& a0 = spur_arbeit_[0];
     for (int b = 0; b < spur_plan_.bahnen(); ++b)
-      for (int k = 0; k < spur_plan_.n(b); ++k) spur_einheit_ausfuehren(spur_plan_.spur(b, k), s0, m, a0);
-    spur_rest_lauf();
+      for (int k = 0; k < spur_plan_.n(b); ++k) {
+        const int sp = spur_plan_.spur(b, k);
+        if (spur_halter_[sp] >= 0) {   // decision 1: a held track stays silent, its sink is not called
+          // Review M3: the bus is not zero since the block start: the launcher voices of loop deck K2 add to it before phase Q, and with the chain bit forced
+          // above mischen() would mix them without trim and chain. Zeros, as decision 1 says.
+#ifndef CYPHERDJ_MUTATION_SPUR_GEHALTEN_BUS_BLEIBT   // error case: the launcher voices of a held track reach the mix raw
+          std::memset(bus_l_[sp], 0, sizeof(float) * static_cast<size_t>(m));
+          std::memset(bus_r_[sp], 0, sizeof(float) * static_cast<size_t>(m));
+#endif
+          ++spur_lauf_.z.ausgesetzt;
+          continue;
+        }
+        spur_einheit_ausfuehren(sp, snap_, s0, m, a0, kette_einheit_, true);
+      }
+    spur_rest_lauf(s0, m);
     if (messen) spur_lauf_.seriell_gemessen(spur_lauf_.jetzt() - t0, m);
     spur_nach_join();
     if (n_weg_ > 0) spur_plan_gueltig_ = false;   // the fading tracks were rest tracks for this block only
     return;
   }
+  q_s0_ = s0;   // the block position of this phase: the remainder and the units read it (also the workers, after schicke); written only for a fork, so a late
+  q_m_ = m;     // worker of an earlier phase never sees it change
+  q_snap_ = snap_;
+  kette_phase_ = kette_einheit_;
   uint32_t mxcsr = 0;
 #if defined(__x86_64__) || defined(__i386__)
   mxcsr = _mm_getcsr();   // the callback has no FTZ/DAZ; the workers run the units under this value
 #endif
-  spur_lauf_.laufen(spur_plan_, *spur_pool_, spur_arbeit_.get(), &Arrangement::spur_einheit, this, &Arrangement::spur_rest, this, mxcsr, zyklus_start_ns_, m);
-  spur_nach_join();   // laufen() returns only when every started job is FERTIG (warte reports a missed limit but never returns before): no unit runs any more
+#ifdef CYPHERDJ_MUTATION_SPUR_ABKOPPELN_IM_SONDERLAUF
+  const bool abkoppeln = true;   // error case: a freeze, tap or export run drops a late unit: its captured data gets a fade and a gap
+#else
+  const bool abkoppeln = !sonderlauf();   // review M1: a run that captures waits at the join (the old stall, but no hole in the data)
+#endif
+  spur_lauf_.laufen(spur_plan_, *spur_pool_, spur_arbeit_.get(), &Arrangement::spur_einheit, this, &Arrangement::spur_rest, this, mxcsr, zyklus_start_ns_, m,
+                    &Arrangement::spur_festschreiben, abkoppeln);
+  // laufen() returns when every started job is FERTIG or was left behind at the hard limit (decision 1): every unit a late worker still held is dropped, its
+  // track sounds a fade from its last sample, and stays silent until the worker is collected at a later block start
+  spur_abgek_ |= spur_lauf_.abgekoppelt_bits();
+  for (int k = 0; k < spur_lauf_.n_ausgesetzt(); ++k) {
+    const int sp = spur_lauf_.ausgesetzt_spur(k);
+    spur_halter_[sp] = static_cast<int8_t>(spur_lauf_.ausgesetzt_worker(k));
+    spur_ersatz(sp, m);
+  }
+  spur_nach_join();
   if (n_weg_ > 0) spur_plan_gueltig_ = false;
 }
 
@@ -597,6 +644,10 @@ void Arrangement::spur_quelle(int64_t s0, int m) {
 bool Arrangement::spur_seriell_weil(int m) {
   ArrSpurLauf::Zaehler& z = spur_lauf_.z;
   spur_konto_aus_ = false;
+  if (spur_abgek_ != 0) {   // task 2.2: a late worker of an earlier phase is not collected yet: no fork (its lane, its plan and its unit states are still in use)
+    ++z.seriell_abgekoppelt;
+    return true;
+  }
   if (spur_modus_gesehen_ == 0) {
     ++z.seriell_aus;
     return true;
@@ -635,11 +686,61 @@ bool Arrangement::spur_seriell_weil(int m) {
   return false;
 }
 
-void Arrangement::spur_einheit_ausfuehren(int spur, int64_t s0, int m, ArrArbeit& a) {
-  if (ArrSenke* se = senke_fuer(snap_, spur)) se->block_bahn(spur, s0, m, bus_l_[spur], bus_r_[spur], a);
-  if (kette_einheit_.test(spur)) {   // strand 12 B2: trim and chain of the track on this lane, in the order mischen() uses (trim, then the chain); the shared effects go through `a`
-    trim_anwenden(spur, m);
-    ins_.kette_bahn(spur, &snap_->kette[spur], bus_l_[spur], bus_r_[spur], m, a);
+// Decision 2: the unit renders into the scratch of its lane, starting from the bus as the block start left it (zero, or the launcher voices of loop deck K2, which
+// add to the track bus before phase Q), and the commit copies the scratch into the bus. Bit-equal to rendering in place.
+//
+// Review M2: everything the unit reads of the Arrangement after its sink call is copied before it, by value: the snapshot pointer (passed in: q_snap_ is written
+// only for a fork, and snap_ itself points at the pending snapshot for a moment in noten_block), its chain pointer and the trim value (the callback resets
+// the course pointer vl of every Wert at the end of each block). A worker that stalls inside the sink and is left behind therefore reads nothing the callback
+// rewrites in the meantime. What remains shared is read inside ins_.kette_bahn: the macro and parameter values of the stages (ArrInserts::eff, mk_); a late
+// unit may read them stale or from the next block. That is a known, bounded risk: such a unit is dropped (state 3), its result is discarded, and the course
+// pointer is read once per value (ArrInserts::eff_stapel), so a reset to null between the test and the read cannot happen.
+void Arrangement::spur_einheit_ausfuehren(int spur, const ArrSnapshot* sn, int64_t s0, int m, ArrArbeit& a, const ArrStreifenMaske& kette, bool fest) {
+  const bool mit_kette = kette.test(spur);
+  const ArrKette* const kp = sn ? &sn->kette[spur] : nullptr;
+  Wert trim;
+  if (mit_kette) trim = w_[spur][ARR_F_TRIM];
+  float* l = a.einheit_l;
+  float* r = a.einheit_r;
+  // A lane unit reads the bus under state 5 (the caller writes the fade of a dropped track into it and waits for a read in progress). A unit the caller dropped
+  // before its read renders from silence: its result is discarded anyway, and its sink still moves on by one block, as for a unit dropped later.
+  // No mutation: an unguarded read gives the same output in every test (the dropped result is discarded); only TSan sees the race.
+  if (fest || spur_lauf_.lies_beginnt(spur)) {
+    std::memcpy(l, bus_l_[spur], sizeof(float) * static_cast<size_t>(m));
+    std::memcpy(r, bus_r_[spur], sizeof(float) * static_cast<size_t>(m));
+    if (!fest) spur_lauf_.eingelesen(spur);
+  } else {
+    std::memset(l, 0, sizeof(float) * static_cast<size_t>(m));
+    std::memset(r, 0, sizeof(float) * static_cast<size_t>(m));
+  }
+  if (ArrSenke* se = senke_roh(sn, spur)) se->block_bahn(spur, s0, m, l, r, a);
+  if (mit_kette && kp) {   // strand 12 B2: trim and chain of the track on this lane, in the order mischen() uses (trim, then the chain); the shared effects go through `a`
+    trim_wert_anwenden(trim, m, l, r);
+    ins_.kette_bahn(spur, kp, l, r, m, a);
+  }
+  if (fest) spur_bus_schreiben(spur, m, a);
+}
+
+// The copy of the commit. A track back from a drop fades in over SPUR_BLENDE samples from 0, counted across sub-blocks (a sub-block of m < SPUR_BLENDE samples
+// leaves the rest of the ramp to the next commit); the last sample is kept for the fade of a later drop.
+void Arrangement::spur_bus_schreiben(int spur, int m, ArrArbeit& a) {
+  float* l = a.einheit_l;
+  float* r = a.einheit_r;
+  if (const int rest = spur_einblenden_[spur]; rest > 0) {
+    const int pos = SPUR_BLENDE - rest;
+    const int n = m < rest ? m : rest;
+    for (int t = 0; t < n; ++t) {
+      const float g = static_cast<float>(pos + t) / static_cast<float>(SPUR_BLENDE);
+      l[t] *= g;
+      r[t] *= g;
+    }
+    spur_einblenden_[spur] = static_cast<int16_t>(rest - n);
+  }
+  std::memcpy(bus_l_[spur], l, sizeof(float) * static_cast<size_t>(m));
+  std::memcpy(bus_r_[spur], r, sizeof(float) * static_cast<size_t>(m));
+  if (m > 0) {
+    letzt_l_[spur] = l[m - 1];
+    letzt_r_[spur] = r[m - 1];
   }
 }
 
@@ -673,21 +774,29 @@ void Arrangement::kette_einheit_planen() {
 
 void Arrangement::spur_einheit(void* ctx, int spur, ArrArbeit& a) {
   Arrangement* self = static_cast<Arrangement*>(ctx);
-  self->spur_einheit_ausfuehren(spur, self->q_s0_, self->q_m_, a);
+  self->spur_einheit_ausfuehren(spur, self->q_snap_, self->q_s0_, self->q_m_, a, self->kette_phase_, false);
 }
 
-void Arrangement::spur_rest(void* ctx) { static_cast<Arrangement*>(ctx)->spur_rest_lauf(); }
+void Arrangement::spur_festschreiben(void* ctx, int spur, ArrArbeit& a) {
+  Arrangement* self = static_cast<Arrangement*>(ctx);
+  self->spur_bus_schreiben(spur, self->q_m_, a);
+}
+
+void Arrangement::spur_rest(void* ctx) {
+  Arrangement* self = static_cast<Arrangement*>(ctx);
+  self->spur_rest_lauf(self->q_s0_, self->q_m_);
+}
 
 // The serial remainder (Wirt, a rack that is not lane-capable, tracks in a device-change transition, tracks a sink fades out) in track order, on the caller. It overlaps with the workers:
 // it touches nothing but its own tracks and their member slots. Whether a rest track may go back to a lane is asked in spur_nach_join(), after the join.
-void Arrangement::spur_rest_lauf() {
+void Arrangement::spur_rest_lauf(int64_t s0, int m) {
   for (int k = 0; k < spur_plan_.n_rest(); ++k) {
     const int i = spur_plan_.rest(k);
     ArrSenke* se = senke_fuer(snap_, i);
     for (int w = 0; w < n_weg_; ++w)   // Fix F2: every sink the track left fades it out in this block, before its new sink (the order of the old serial loop)
-      if (weg_[w].spur == i && weg_[w].senke != se) weg_[w].senke->block(i, q_s0_, q_m_, bus_l_[i], bus_r_[i]);
+      if (weg_[w].spur == i && weg_[w].senke != se) weg_[w].senke->block(i, s0, m, bus_l_[i], bus_r_[i]);
     if (!se) continue;
-    se->block(i, q_s0_, q_m_, bus_l_[i], bus_r_[i]);
+    se->block(i, s0, m, bus_l_[i], bus_r_[i]);
 #ifdef CYPHERDJ_MUTATION_SPUR_RACK_REST_EINZELN
     if (se->parallel_faehig(i)) spur_plan_gueltig_ = false;   // error case: asked right after the track's own block, while a rack later in the order still holds the dirt: a clean rack stays in the remainder for good
 #endif
@@ -703,10 +812,14 @@ void Arrangement::spur_rest_lauf() {
 // start of the next block. The question of a rack reads the state of ALL racks (cleanliness), so it is asked here, on the caller, when no unit runs, and only once the whole
 // remainder ran (a rack that waits behind a dirty one in the track order must not be judged before the dirty one cleaned up).
 void Arrangement::spur_nach_join() {
-  ins_.nach_join(spur_arbeit_.get(), ARR_ARBEIT_BAHNEN);   // strand 12 B2: the chain reports of the units (mask bits, finished tails, NaN counts) in lane order, before anything reads the insert mask
+  // strand 12 B2: the chain reports of the units (mask bits, finished tails, NaN counts) in lane order, before anything reads the insert mask. Task 2.2: the lane of a
+  // decoupled worker is merged when the worker is collected (spur_einsammeln), not before: the late worker may still write it. The merge is bit sets and a sum, any order.
+  for (int b = 0; b < ARR_ARBEIT_BAHNEN; ++b)
+    if (b == 0 || !(spur_abgek_ & (1u << (b - 1)))) ins_.nach_join(&spur_arbeit_[b], 1);
 #ifdef CYPHERDJ_MUTATION_SPUR_RACK_REST_EINZELN
   return;   // error case: only the per-track check inside spur_rest_lauf exists
 #endif
+  if (spur_abgek_ != 0) return;   // the rack sink's cleanliness question reads every rack, a late worker may still compute one: asked after the collection
   for (int k = 0; k < spur_plan_.n_rest(); ++k) {
     const int i = spur_plan_.rest(k);
     const ArrSenke* se = senke_fuer(snap_, i);
@@ -735,7 +848,10 @@ void Arrangement::block(const Karte& k, int64_t s0, int m, float* aus_l, float* 
     for (int i = 0; i < DJ_KANAELE; ++i) dj_aus_l_[i] = dj_aus_r_[i] = dj_fx3_l_[i] = dj_fx3_r_[i] = nullptr;           // DJ view places: the pairs of dj_ausgang() likewise
     return;
   }
-  if (spur_pool_) spur_pool_->block_anfang();   // mehrkern slice 3.1: once per block with work, after the quiet path (the lateness window counts blocks that did pool work); phases Q and H share this block clock
+  if (spur_pool_) {   // mehrkern slice 3.1: once per block with work, after the quiet path (the lateness window counts blocks that did pool work); phases Q and H share this block clock
+    const uint32_t eingesammelt = spur_pool_->block_anfang();   // task 2.2: collects every decoupled worker whose late job ended
+    spur_einsammeln(eingesammelt & spur_abgek_, s0);
+  }
   auto_von_ = auto_bis_ = 0;   // Automation Slice 1: a new block, no lane sample yet
   for (int i = 0; i < ARR_SPUREN; ++i) {
     std::memset(bus_l_[i], 0, sizeof(float) * static_cast<size_t>(m));

@@ -57,6 +57,10 @@ impl Stimme {
     pub fn springen(&mut self) {
         *self = Stimme::default();
     }
+
+    /// Switch mode: the weights are crossfading right now. While false, a sample with unchanged inputs changes nothing.
+    #[inline]
+    pub(crate) fn blendet(&self) -> bool { self.blendet }
 }
 
 impl Default for Stimme {

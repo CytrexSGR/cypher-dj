@@ -11,7 +11,15 @@
 //   Change of instance (another graph, a changed graph file, the track leaves bk or the sink): the old instance is rendered for one more
 //   block with a linear fade to 0, then released. The block publishes the instance in use (nutzt): the loader frees an instance only when no
 //   snapshot holds it and the sink does not use it. A tail inside the graph (delay, reverb) is cut by this fade. An instance at rest (below) has no tail: no fade block.
-//   Rest: with the transport standing and 1 s of exact silence the instance is reset and not computed any more until a note or a start.
+//   Rest: with the transport standing and 1 s of silence (every output sample below INS_BK_RUHE_SCHWELLE, -140 dBFS; a NaN is not silent) the instance is reset and not computed any more until a
+//   note or a start.
+//   Sleep (real-time headroom plan 2026-12-06, task 3.2): an idle instrument track also sleeps while the transport plays, as an insert stage does (arr_inserts_bk.cpp). Only when the switch is on
+//   (setze_ruhe, CYPHERDJ_SPUR_RUHE in main.cpp: the live core; the offline render and the tests keep it off), no freeze, tap or export run is on (the flag of ArrInserts, one source for both
+//   sleeps) and the graph is eligible (cypher_bk_ruhe > 0, read at the take-over, hold bk_ruhe_halte). After every computed block the block is loud when an output sample or the inner peak
+//   (cypher_bk_innere_spitze) is at or above INS_BK_RUHE_SCHWELLE or the block carried an event; after `halte` quiet samples the track sleeps: pins, knobs and tempo are still applied every
+//   block, cypher_bk_block is not called and nothing is added to the bus. Any note, all-off, bend, pegel, mod or per-note knob event and a transport start wake it: cypher_bk_schlaf_vorbei with
+//   the slept samples before the block that wakes it (no reset: LFO and drift phases move on), then that whole block is computed. A suspended or switched-off sleep wakes the track the same way.
+//   A graph that is not eligible computes every block while the transport plays; the rest above still applies to it, and to a sleeping track once the transport stands.
 //   The takt (beat at the block start, beats per sample) comes from the kern before the arrangement block.
 //   Pin matrix (graph with a `matrix` block, kraken patch field): the pins of the snapshot (ArrSpur::stifte_da, ArrSnapshot::stifte) are applied at a take-over and whenever the serial of the snapshot (ArrSnapshot::folge)
 //   differs from the one this slot applied last (the start value of stift_folge is UINT64_MAX, a sentinel that no snapshot has, so the first block always applies), before the knob loop and so before the FFI block; at once
@@ -32,7 +40,7 @@ namespace cdj {
 
 constexpr int ARR_BK_WARTE = 256;          // events per track until the next block (= BK_MAX_EREIGNISSE of the FFI)
 constexpr int BK_STIFTE_SATZ = 256;           // pins per set of the matrix (16 x 16); the slot keeps 2 sets
-constexpr int64_t ARR_BK_RUHE = 48000;     // 1 s of exact silence with the transport standing, then the instance rests
+constexpr int64_t ARR_BK_RUHE = 48000;     // 1 s of silence (below INS_BK_RUHE_SCHWELLE) with the transport standing, then the instance rests
 
 class ArrBkSenke final : public ArrSenke, public ArrBkLeser {
  public:
@@ -94,6 +102,12 @@ class ArrBkSenke final : public ArrSenke, public ArrBkLeser {
   uint64_t blenden() const { return blenden_.load(std::memory_order_relaxed); }     // fade blocks of an old instance rendered at a change (an instance at rest has none)
   int ruhend() const;                                // tracks whose instance rests (reset after 1 s of silence)
   int spielend() const;                              // tracks that hold an instance
+  // Sleep during playback (task 3.2): on/off, before the callback starts (main.cpp); off by default, so the render and every test compute every block unless a test turns it on.
+  void setze_ruhe(bool ja) noexcept { ruhe_ = ja; }
+  int schlafend() const;                             // tracks whose instance sleeps now (callback thread, after the track phase)
+  uint64_t geschlafen_bloecke() const { return geschlafen_bloecke_.load(std::memory_order_relaxed); }   // track blocks skipped by the sleep since start
+  uint64_t aufrufe(int spur) const { return spur >= 0 && spur < ARR_SENKEN_PLAETZE ? sp_[spur].gerufen : 0; }   // test hook: cypher_bk_block calls of the slot's instance in use (not the fade of an old one)
+  bool schlaeft(int spur) const { return spur >= 0 && spur < ARR_SENKEN_PLAETZE && sp_[spur].schlaf; }          // test hook: the slot sleeps now
 
  private:
   struct Ev {
@@ -128,6 +142,12 @@ class ArrBkSenke final : public ArrSenke, public ArrBkLeser {
     bool ruht = false;                  // reset after 1 s of silence, not computed until a note or a start
     int64_t still = 0;                  // samples of exact silence in a row
     bool neu = false;                   // an instance was just taken over: the knobs jump to their values
+    uint64_t grenze = 0;                // cypher_bk_ruhe of the instance in use, read at the take-over: 0 = not eligible for the sleep
+    int64_t halte = 0;                  // samples of quiet blocks before the track sleeps (bk_ruhe_halte)
+    int64_t stille = 0;                 // quiet samples in a row of the awake track (capped at halte)
+    int64_t geschlafen = 0;             // samples slept since it fell asleep: told to the instance before the block that wakes it
+    bool schlaf = false;                // asleep: cypher_bk_block is not called, the track adds nothing
+    uint64_t gerufen = 0;               // test hook: cypher_bk_block calls of the instance in use
     float stift_wert[2 * BK_STIFTE_SATZ];       // pending live pins by index satz * 256 + zeile * 16 + spalte (stift())
     uint64_t stift_gen[2 * BK_STIFTE_SATZ];     // the generation each pending pin was sent under
     uint64_t stift_offen[2 * BK_STIFTE_SATZ / 64] = {};   // bit i: stift_wert[i] is pending
@@ -150,6 +170,8 @@ class ArrBkSenke final : public ArrSenke, public ArrBkLeser {
   void schiebe(Spur& p, const Ev& e) noexcept;
   static float basis_(Spur& p, const ArrSpur& q, int k) noexcept;   // groove machines K4: base value or snapshot knob
   static void lade_vorgaben(Spur& p, const CypherBk* h) noexcept;   // knopf_vorgabe from the graph of the instance (take-over only)
+  static void ruhe_neu(Spur& p) noexcept;                           // sleep state of a slot whose instance changed: the bound of the new one, awake
+  static void wecken(Spur& p) noexcept;                             // the sleeping slot wakes: cypher_bk_schlaf_vorbei with the slept samples
 
   const Arrangement& arr_;
   const ArrBkLeser* zweiter_ = nullptr;
@@ -157,6 +179,8 @@ class ArrBkSenke final : public ArrSenke, public ArrBkLeser {
   double beat0_ = 0.0, bps_ = 0.0;
   std::atomic<uint64_t> verloren_{0};
   std::atomic<uint64_t> blenden_{0};
+  std::atomic<uint64_t> geschlafen_bloecke_{0};
+  bool ruhe_ = false;   // the sleep during playback is switched on (live core only)
   ArrArbeit arbeit0_;   // lane 0 struct of block()
 };
 

@@ -57,7 +57,7 @@ void Kern::arr_ab_setzen(const Befehl& c, double beat0) {
   arr_ab_.spaet = c.ab_beat <= beat0;
   std::memcpy(arr_ab_.quelle, c.quelle, sizeof arr_ab_.quelle);
   quittung(c.id, c.quelle, 1, sample_, beat0);
-  if (arr_ab_.spaet && !arr_alt_offen_) arr_ab_faellig(sample_);
+  if (arr_ab_.spaet && !arr_alt_offen_ && arr_->tausch_frei(sample_)) arr_ab_faellig(sample_);   // task 2.2: else arr_ab_teil swaps it once no track worker is decoupled
 }
 
 // Called for every sub-block [s0, s0 + m) of Kern::audio; returns the length of the sub-block to run. The swap sample is d = llround(sample_at(beat)). Due (d <= s0)
@@ -70,6 +70,7 @@ int Kern::arr_ab_teil(int64_t s0, int m) {
   arr_->vorschau(ki ? nullptr : arr_ab_.snap, d);
   if (d > s0) return d < s0 + m ? static_cast<int>(d - s0) : m;
   if (arr_alt_offen_) return m;   // a second return in this cycle would be lost: wait for arr_nachreichen (at most one cycle)
+  if (!arr_->tausch_frei(s0)) return m;   // real-time headroom task 2.2: a track worker still computes a unit of the snapshot in force: the swap waits for a later sub-block
   arr_ab_faellig(s0);
   return m;
 }

@@ -6,6 +6,8 @@
 // 6 pool_stress (spin_ns 0, mixed immediate take-back and join, job durations 0..50 us, watchdog).
 // Task 4 (mehrkern slice 3): 8 pool_konten_getrennt, 9 pool_spur_zurueck_nicht_spaet, 10 pool_spur_frist, 11 pool_mxcsr, 12 pool_fifo, 13 pool_haengt,
 // 14 pool_stress_spur, 15 pool_spaet_melden (two accounts HALL/SPUR, MXCSR hand-over, FIFO state, hard wait limit).
+// Real-time headroom task 2.1: 16 pool_abkoppeln (warte_bis leaves a running job at its limit: the worker is decoupled, refused by schicke, collected by
+// block_anfang once fertig; a job done in time is not decoupled; a plain warte collects a decoupled worker; the destructor waits for a decoupled job).
 // Late events are made deterministic with the test seam anhalten(): a held worker leaves the job bereit and the caller takes it back.
 #include <time.h>
 #include <unistd.h>
@@ -274,7 +276,8 @@ int main() {
         if (p.schicke(w, schreibe, &s[w], r)) ++geschickt;
       // take-backs are late events: at most 2 per 64 rounds here, so the pool stays on for the whole window
       if (r % 32 == 0 && p.hole_zurueck(0)) schreibe(&s[0], r);
-      for (int w = 0; w < 3; ++w) p.warte(w);
+      for (int w = 0; w < 2; ++w) p.warte(w);
+      PRUEF(p.warte_bis(2, jetzt_ns() + 1'000'000'000LL));   // the bounded join is a callback call too (in time here: nothing decoupled)
     }
     const long im_fenster = abfang_aus();
     std::printf("4: allocations in 2000 rounds = %ld\n", im_fenster);
@@ -648,6 +651,123 @@ int main() {
     PRUEF(!p.an(HallPool::SPUR));
     PRUEF(p.an(HallPool::HALL) && p.an());
     PRUEF(p.spaet(HallPool::SPUR) == 5 && p.spaet() == 0 && p.zurueck(HallPool::SPUR) == 0);
+  }
+
+  {  // 16 pool_abkoppeln
+    struct Halt {
+      Slot slot;
+      std::atomic<int> gestartet{0}, frei{0};
+    };
+    auto halte = [](void* ctx, int arg) {   // holds the worker inside a started job until the test releases it
+      Halt* x = static_cast<Halt*>(ctx);
+      x->gestartet.store(1, std::memory_order_release);
+      while (!x->frei.load(std::memory_order_acquire)) usleep(50);
+      schreibe(&x->slot, arg);
+    };
+    {  // (a) a started job held past a 2 ms limit: warte_bis returns false within limit + 1 ms, the worker is decoupled until block_anfang collects it
+      HallPool p(ein(2, 5'000'000));
+      p.block_anfang();
+      Halt h;
+      PRUEF(p.schicke(0, halte, &h, 7, HallPool::SPUR));
+      while (!h.gestartet.load(std::memory_order_acquire)) cdj::cpu_pause();
+      std::thread netz([&] {   // safety net: a pool that keeps waiting must end red, not hang
+        const int64_t bis = jetzt_ns() + 500'000'000LL;
+        while (!h.frei.load(std::memory_order_acquire) && jetzt_ns() < bis) usleep(1000);
+        h.frei.store(1, std::memory_order_release);
+      });
+      const int64_t grenze = jetzt_ns() + 2'000'000;
+      const bool ok = p.warte_bis(0, grenze);
+      const int64_t ueber_ns = jetzt_ns() - grenze;
+      std::printf("16a: warte_bis returned %d, %lld us after the limit\n", ok ? 1 : 0, (long long)(ueber_ns / 1000));
+      PRUEF(!ok);
+      PRUEF(ueber_ns <= 1'000'000);
+      PRUEF(h.gestartet.load() == 1 && p.abgekoppelt(0));
+      PRUEF(p.n_abgekoppelt() == 1 && !p.abgekoppelt(1));
+      PRUEF(p.haengt(HallPool::SPUR) == 1 && p.haengt() == 0);
+      Slot s;
+      PRUEF(!p.schicke(0, schreibe, &s, 1));                    // refused on every account
+      PRUEF(!p.schicke(0, schreibe, &s, 1, HallPool::SPUR));
+      PRUEF(!p.hole_zurueck(0, false));                         // started: nothing to take back
+      PRUEF(!p.warte_bis(0, jetzt_ns() + 2'000'000));           // already decoupled: false at once, not counted again
+      PRUEF(p.haengt(HallPool::SPUR) == 1);
+      PRUEF(!p.einsammeln(0));                                  // still running
+      PRUEF(p.block_anfang() == 0u);                            // not collected while it runs
+      PRUEF(p.abgekoppelt(0));
+      PRUEF(p.an(HallPool::SPUR));                              // the due switch-off waits for a frei pool
+      PRUEF(!p.wieder_an(HallPool::HALL));                      // no switch-on while a job is decoupled
+      PRUEF(p.schicke(1, schreibe, &s, 2));                     // the other worker keeps working
+      PRUEF(p.warte_bis(1, jetzt_ns() + 1'000'000'000LL));
+      PRUEF(stimmt(s, 2));
+      h.frei.store(1, std::memory_order_release);
+      netz.join();
+      while (!p.fertig(0)) usleep(100);
+      PRUEF(p.abgekoppelt(0));                                  // fertig, but nobody collected it yet
+      PRUEF(!p.schicke(0, schreibe, &s, 3));
+      PRUEF(p.block_anfang() == 1u);                            // collected at the block start
+      PRUEF(!p.abgekoppelt(0) && p.n_abgekoppelt() == 0);
+      PRUEF(stimmt(h.slot, 7));                                 // the job finished its writes, visible after the collection
+      PRUEF(!p.an(HallPool::SPUR));                             // the hang switched SPUR off in the same block start
+      PRUEF(p.an(HallPool::HALL));
+      PRUEF(p.schicke(0, schreibe, &s, 4));                     // the worker is usable again
+      p.warte(0);
+      PRUEF(stimmt(s, 4));
+      PRUEF(!p.einsammeln(0));                                  // nothing decoupled
+      PRUEF(p.spaet(HallPool::SPUR) == 0 && p.spaet() == 0);
+    }
+    {  // (b) a job that finishes before the limit: true, nothing decoupled, nothing counted
+      HallPool p(ein(2, 5'000'000));
+      p.block_anfang();
+      Slot s;
+      PRUEF(p.schicke(1, schreibe, &s, 5, HallPool::SPUR));
+      PRUEF(p.warte_bis(1, jetzt_ns() + 2'000'000'000LL));
+      PRUEF(stimmt(s, 5));
+      PRUEF(p.n_abgekoppelt() == 0 && p.haengt(HallPool::SPUR) == 0);
+      PRUEF(p.schicke(1, schreibe, &s, 6, HallPool::SPUR));    // frei again at once
+      PRUEF(p.warte_bis(1, 0));                                 // no limit: waits for fertig
+      PRUEF(stimmt(s, 6));
+      PRUEF(p.block_anfang() == 0u);
+      PRUEF(p.an(HallPool::SPUR) && p.an(HallPool::HALL));
+    }
+    {  // a HALL job left behind: haengt and the late event once in HALL, never again at the collection; a plain warte collects a decoupled worker
+      HallPool p(ein(1, 1000));
+      p.block_anfang();
+      Halt h;
+      PRUEF(p.schicke(0, halte, &h, 8));
+      while (!h.gestartet.load(std::memory_order_acquire)) cdj::cpu_pause();
+      PRUEF(!p.warte_bis(0, jetzt_ns() + 2'000'000));
+      PRUEF(p.abgekoppelt(0));
+      PRUEF(p.haengt() == 1 && p.spaet() == 1);
+      std::thread frei([&] {
+        usleep(5000);
+        h.frei.store(1, std::memory_order_release);
+      });
+      PRUEF(p.warte(0));                                        // waits without a limit and collects
+      frei.join();
+      PRUEF(!p.abgekoppelt(0) && stimmt(h.slot, 8));
+      PRUEF(p.haengt() == 1 && p.spaet() == 1);
+      PRUEF(p.block_anfang() == 0u);
+      Slot s;
+      PRUEF(p.schicke(0, schreibe, &s, 9));
+      p.warte(0);
+      PRUEF(stimmt(s, 9));
+    }
+    {  // (c) the destructor with a decoupled running job neither crashes nor hangs: it waits for the job (released after 10 ms)
+      Halt h;
+      std::thread frei;
+      {
+        HallPool p(ein(1, 5'000'000));
+        PRUEF(p.schicke(0, halte, &h, 10, HallPool::SPUR));
+        while (!h.gestartet.load(std::memory_order_acquire)) cdj::cpu_pause();
+        PRUEF(!p.warte_bis(0, jetzt_ns() + 1'000'000));
+        PRUEF(p.abgekoppelt(0));
+        frei = std::thread([&] {
+          usleep(10000);
+          h.frei.store(1, std::memory_order_release);
+        });
+      }
+      frei.join();
+      PRUEF(stimmt(h.slot, 10));   // the job ran to its end before the pool went away
+    }
   }
 
   PRUEF_ENDE();

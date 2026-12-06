@@ -789,16 +789,22 @@ impl Bus {
     }
 
     pub fn zuruecksetzen(&mut self) { *self = Bus::neu(); }
+
+    /// After a sleep (instrument mode): the smoothed controls take their targets at the next sample, as a twin that ran has glided there
+    pub fn nach_schlaf(&mut self) { self.fertig = false; }
 }
 
 /// The kit: `N` voices and the bus.
 pub struct Kit<const N: usize = MAX_STIMMEN> {
     pub v: [Stimme; N],
     pub bus: Bus,
+    /// inner peak of an instrument (sleep, ruhe.rs `STIMMGEBUNDEN`): every voice sample before the bus, so a voice that rings behind a
+    /// closed bus level keeps the device awake. Kept by `zuruecksetzen` (it belongs to the translation).
+    pub spitze: crate::spitze::Spitze,
 }
 
 impl<const N: usize> Kit<N> {
-    pub fn neu(e: &Einstellung) -> Self { Kit { v: std::array::from_fn(|i| Stimme::neu(i, e)), bus: Bus::neu() } }
+    pub fn neu(e: &Einstellung) -> Self { Kit { v: std::array::from_fn(|i| Stimme::neu(i, e)), bus: Bus::neu(), spitze: crate::spitze::Spitze::default() } }
 
     pub fn zuruecksetzen(&mut self, e: &Einstellung) {
         self.v = std::array::from_fn(|i| Stimme::neu(i, e));
@@ -839,7 +845,9 @@ pub fn prozess_stimmen<const N: usize>(
     }
     let mut summe = 0.0f32;
     for i in 0..n {
-        summe += kit.v[i].prozess(e, sr);
+        let y = kit.v[i].prozess(e, sr);
+        kit.spitze.merke(y);
+        summe += y;
     }
     let rd = |k: usize| {
         let (_, vorgabe, lo, hi) = PARAMETER[k - KOPF];

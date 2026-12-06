@@ -36,7 +36,8 @@ function zaehltAlsExport(ordner: string, e: fs.Dirent): boolean {
 // Delivery files (export delivery plan) are companions of their master `<stem>.wav`: plain files `<stem>.<rest>` where <rest> is exactly a name that
 // abgabeName (project/abgabe.ts) can produce. Anything else next to a master (notes, `.asd`, a leftover `.teil`) is not ours and stays untouched, as
 // before. Companions never count, move with their master and stay with it.
-export const BEGLEITER_REST = /^(?:(?:16bit|24bit|32float)-(?:44k|48k|88k|96k)\.(?:wav|flac)|(?:192|256|320)kbps-(?:44k|48k)\.mp3)$/;
+export const BEGLEITER_REST =
+  /^(?:(?:16bit|24bit|32float)-(?:44k|48k|88k|96k)\.(?:wav|flac)|\d{2,3}kbps-(?:44k|48k)\.(?:mp3|m4a|ogg|opus)|cover\.(?:png|jpg))$/;
 function begleiter(eintraege: fs.Dirent[], master: string): string[] {
   if (!master.endsWith('.wav')) return [];
   const stamm = `${master.slice(0, -4)}.`;

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { ABGABE_MAX, AbgabeFehler, abgabeArgumente, abgabeName, leseAbgaben, wandle } from '../project/abgabe.ts';
+import { ABGABE_MAX, AbgabeFehler, abgabeArgumente, abgabeName, abgabeTags, kopiereCover, leseAbgaben, leseCover, wandle } from '../project/abgabe.ts';
 import { wavKopf } from '../project/recording.ts';
 
 test('leseAbgaben fills defaults and keeps only the fields of the format', () => {
@@ -15,8 +15,14 @@ test('leseAbgaben fills defaults and keeps only the fields of the format', () =>
   assert.equal(ABGABE_MAX, 4);
 });
 
+test('leseAbgaben knows aac, ogg and opus with their defaults', () => {
+  assert.deepEqual(leseAbgaben([{ format: 'aac' }]), [{ format: 'aac', kbps: 256, rate_hz: 44100 }]);
+  assert.deepEqual(leseAbgaben([{ format: 'ogg', kbps: 320, rate_hz: 48000 }]), [{ format: 'ogg', kbps: 320, rate_hz: 48000 }]);
+  assert.deepEqual(leseAbgaben([{ format: 'opus', rate_hz: 48000 }]), [{ format: 'opus', kbps: 160, rate_hz: 48000 }]);
+});
+
 test('leseAbgaben refuses what no format allows', () => {
-  for (const v of [null, {}, [], Array(5).fill({ format: 'mp3' }), [{ format: 'ogg' }], [{ format: 'wav', kbps: 320 }], [{ format: 'mp3', bits: 24 }],
+  for (const v of [null, {}, [], Array(5).fill({ format: 'mp3' }), [{ format: 'wma' }], [{ format: 'aac', bits: 16 }], [{ format: 'opus', rate_hz: 44100 }], [{ format: 'opus', kbps: 320 }], [{ format: 'aac', kbps: 96 }], [{ format: 'ogg', dither: 'tpdf' }], [{ format: 'wav', kbps: 320 }], [{ format: 'mp3', bits: 24 }],
     [{ format: 'wav', bits: 24, dither: 'tpdf' }], [{ format: 'mp3', rate_hz: 96000 }], [{ format: 'flac', bits: 32 }], [{ format: 'wav', rate_hz: 22050 }],
     [{ format: 'wav', bits: 16 }, { format: 'wav', bits: 16, dither: 'aus' }], [{ format: 'wav', farbe: 1 }]]) assert.throws(() => leseAbgaben(v), AbgabeFehler);
   assert.throws(() => leseAbgaben([{ format: 'mp3' }], ['wav', 'flac']), AbgabeFehler);
@@ -25,17 +31,21 @@ test('leseAbgaben refuses what no format allows', () => {
 test('leseAbgaben error text names the field', () => {
   assert.throws(() => leseAbgaben([{ format: 'wav', kbps: 320 }]), /kbps/);
   assert.throws(() => leseAbgaben([{ format: 'mp3', rate_hz: 96000 }]), /rate_hz/);
-  assert.throws(() => leseAbgaben([{ format: 'ogg' }]), /format/);
+  assert.throws(() => leseAbgaben([{ format: 'wma' }]), /format/);
+  assert.throws(() => leseAbgaben([{ format: 'opus', kbps: 320, rate_hz: 48000 }]), /kbps must be one of 96, 128, 160, 192, 256 for opus/);
 });
 
 test('abgabeName puts the tag between the master name and the extension', () => {
   assert.equal(abgabeName('/x/song-20261126-101500.wav', { format: 'wav', bits: 16, rate_hz: 44100, dither: 'tpdf' }), '/x/song-20261126-101500.16bit-44k.wav');
   assert.equal(abgabeName('/x/song-20261126-101500.wav', { format: 'wav', bits: 32, rate_hz: 96000 }), '/x/song-20261126-101500.32float-96k.wav');
   assert.equal(abgabeName('/x/song-20261126-101500-2.wav', { format: 'mp3', kbps: 320, rate_hz: 44100 }), '/x/song-20261126-101500-2.320kbps-44k.mp3');
+  assert.equal(abgabeName('/x/s.wav', { format: 'aac', kbps: 256, rate_hz: 44100 }), '/x/s.256kbps-44k.m4a');
+  assert.equal(abgabeName('/x/s.wav', { format: 'ogg', kbps: 192, rate_hz: 48000 }), '/x/s.192kbps-48k.ogg');
+  assert.equal(abgabeName('/x/s.wav', { format: 'opus', kbps: 160, rate_hz: 48000 }), '/x/s.160kbps-48k.opus');
 });
 
 test('abgabeArgumente builds the documented vectors', () => {
-  const kopf = ['-nostdin', '-hide_banner', '-loglevel', 'error', '-i', 'in.wav', '-map_metadata', '-1'];
+  const kopf = ['-nostdin', '-hide_banner', '-loglevel', 'error', '-i', 'in.wav', '-map', '0:a', '-map_metadata', '-1'];
   assert.deepEqual(abgabeArgumente({ format: 'wav', bits: 16, rate_hz: 44100, dither: 'tpdf' }, 'in.wav', 'out.teil'),
     [...kopf, '-af', 'aresample=44100:resampler=soxr:precision=28:dither_method=triangular', '-c:a', 'pcm_s16le', '-f', 'wav', 'out.teil']);
   assert.deepEqual(abgabeArgumente({ format: 'wav', bits: 16, rate_hz: 48000, dither: 'aus' }, 'in.wav', 'out.teil'),
@@ -44,10 +54,38 @@ test('abgabeArgumente builds the documented vectors', () => {
     [...kopf, '-af', 'aresample=96000:resampler=soxr:precision=28', '-c:a', 'pcm_f32le', '-f', 'wav', '-metadata', 'title=T', 'out.teil']);
   assert.deepEqual(abgabeArgumente({ format: 'flac', bits: 24, rate_hz: 44100 }, 'in.wav', 'out.teil'),
     [...kopf, '-af', 'aresample=44100:resampler=soxr:precision=28', '-c:a', 'flac', '-compression_level', '8', '-sample_fmt', 's32', '-bits_per_raw_sample', '24', '-f', 'flac', 'out.teil']);
-  assert.deepEqual(abgabeArgumente({ format: 'flac', bits: 16, rate_hz: 44100, dither: 'tpdf' }, 'in.wav', 'out.teil').slice(8),
+  assert.deepEqual(abgabeArgumente({ format: 'flac', bits: 16, rate_hz: 44100, dither: 'tpdf' }, 'in.wav', 'out.teil').slice(10),
     ['-af', 'aresample=44100:resampler=soxr:precision=28:dither_method=triangular', '-c:a', 'flac', '-compression_level', '8', '-sample_fmt', 's16', '-f', 'flac', 'out.teil']);
   assert.deepEqual(abgabeArgumente({ format: 'mp3', kbps: 256, rate_hz: 48000 }, 'in.wav', 'out.teil', { artist: 'a=b' }),
     [...kopf, '-af', 'aresample=48000:resampler=soxr:precision=28', '-c:a', 'libmp3lame', '-b:a', '256k', '-id3v2_version', '3', '-f', 'mp3', '-metadata', 'artist=a=b', 'out.teil']);
+  const raten = '-af', r48 = 'aresample=48000:resampler=soxr:precision=28';
+  assert.deepEqual(abgabeArgumente({ format: 'aac', kbps: 256, rate_hz: 48000 }, 'in.wav', 'out.teil').slice(10),
+    [raten, r48, '-c:a', 'aac', '-b:a', '256k', '-f', 'ipod', 'out.teil']);
+  assert.deepEqual(abgabeArgumente({ format: 'ogg', kbps: 192, rate_hz: 48000 }, 'in.wav', 'out.teil').slice(10),
+    [raten, r48, '-c:a', 'libvorbis', '-b:a', '192k', '-f', 'ogg', 'out.teil']);
+  assert.deepEqual(abgabeArgumente({ format: 'opus', kbps: 160, rate_hz: 48000 }, 'in.wav', 'out.teil').slice(10),
+    [raten, r48, '-c:a', 'libopus', '-b:a', '160k', '-vbr', 'on', '-f', 'opus', 'out.teil']);
+});
+
+test('abgabeArgumente with a cover: a second input for flac, aac and mp3, the ffmetadata file for ogg and opus, nothing for wav', () => {
+  const c = { datei: '/x/c.jpg', mime: 'image/jpeg', ext: 'jpg', breite: 1, hoehe: 1 };
+  const flac = abgabeArgumente({ format: 'flac', bits: 24, rate_hz: 44100 }, 'in.wav', 'o.teil', {}, c);
+  assert.deepEqual(flac.slice(4, 14), ['-i', 'in.wav', '-i', '/x/c.jpg', '-map', '0:a', '-map', '1:v', '-c:v', 'copy']);
+  assert.ok(flac.join(' ').includes('-disposition:v attached_pic'));
+  const mp3 = abgabeArgumente({ format: 'mp3', kbps: 320, rate_hz: 44100 }, 'in.wav', 'o.teil', {}, c).join(' ');
+  assert.ok(mp3.includes('-metadata:s:v title=Cover') && mp3.includes('-map 1:v'));
+  assert.ok(abgabeArgumente({ format: 'aac', kbps: 256, rate_hz: 44100 }, 'in.wav', 'o.teil', {}, c).join(' ').includes('-map 1:v'));
+  const ogg = abgabeArgumente({ format: 'ogg', kbps: 192, rate_hz: 44100 }, 'in.wav', 'o.teil', {}, c, '/x/m.meta').join(' ');
+  assert.ok(ogg.includes('-f ffmetadata -i /x/m.meta') && ogg.includes('-map_metadata:g 1') && !ogg.includes('-map 1:v'));
+  const wav = abgabeArgumente({ format: 'wav', bits: 24, rate_hz: 44100 }, 'in.wav', 'o.teil', {}, c, '/x/m.meta');
+  assert.deepEqual(wav, abgabeArgumente({ format: 'wav', bits: 24, rate_hz: 44100 }, 'in.wav', 'o.teil', {}));
+});
+
+test('abgabeTags: ogg and opus carry the Vorbis-style names like flac, aac only the standard atoms, mp3 keeps the ID3 names; the cover is never a tag', () => {
+  const p = { name: 'N', tempo_bpm: 120, tonart: { grundton: 9, skala: 'minor' }, abgabe_meta: { isrc: 'DEXXX2600001', cover: '/x/c.png' } };
+  for (const f of ['flac', 'ogg', 'opus']) assert.deepEqual(abgabeTags(p, f), { title: 'N', ISRC: 'DEXXX2600001', BPM: '120', INITIALKEY: 'Am' });
+  assert.deepEqual(abgabeTags(p, 'aac'), { title: 'N' });   // m4a: standard atoms only
+  assert.deepEqual(abgabeTags(p, 'mp3'), { title: 'N', TSRC: 'DEXXX2600001', TBPM: '120', TKEY: 'Am' });
 });
 
 // ---- real ffmpeg -------------------------------------------------------------------------------------------------------------------
@@ -126,6 +164,63 @@ test('wandle mp3 320 / 44100', async () => {
   await wandle({ quelle: src, ziel: z, abgabe: { format: 'mp3', kbps: 320, rate_hz: 44100 } });
   const s = strom(z);
   assert.equal(s.codec_name, 'mp3'); assert.equal(s.sample_rate, '44100'); assert.equal(s.bit_rate, '320000');
+});
+
+// a 2x2 PNG and a 1x1 JPEG: the smallest real images
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==', 'base64');
+const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64');
+const bild = (n, b) => { const f = ziel(n); fs.writeFileSync(f, b); return f; };
+
+test('leseCover recognises PNG and JPEG by content and refuses the rest with a text that names the field', () => {
+  const png = leseCover(bild('c.png', PNG)), jpg = leseCover(bild('c.jpg', JPG));
+  assert.deepEqual([png.mime, png.ext, png.breite, png.hoehe], ['image/png', 'png', 2, 2]);
+  assert.deepEqual([jpg.mime, jpg.ext, jpg.breite, jpg.hoehe], ['image/jpeg', 'jpg', 1, 1]);
+  assert.equal(leseCover(bild('falsch.png', JPG)).mime, 'image/jpeg');   // the content decides, not the extension
+  assert.throws(() => leseCover(bild('text.png', Buffer.from('hello'))), /cover: the file is neither a PNG nor a JPEG/);
+  assert.throws(() => leseCover('rel.png'), /cover: the absolute path/);
+  assert.throws(() => leseCover(42), AbgabeFehler);
+  assert.throws(() => leseCover(ziel('gibt-es-nicht.png'), 'abgabe_meta.cover'), /abgabe_meta.cover: there is no such file/);
+  assert.throws(() => leseCover(dir), /not a file/);
+});
+
+test('wandle embeds the cover: flac, mp3 and aac as an attached picture, ogg and opus as METADATA_BLOCK_PICTURE; the title tag stays', async () => {
+  for (const [art, rest] of [['png', PNG], ['jpg', JPG]]) {
+    const c = leseCover(bild(`cov.${art}`, rest));
+    for (const abgabe of [{ format: 'flac', bits: 24, rate_hz: 44100 }, { format: 'mp3', kbps: 192, rate_hz: 44100 }, { format: 'aac', kbps: 128, rate_hz: 44100 },
+      { format: 'ogg', kbps: 128, rate_hz: 44100 }, { format: 'opus', kbps: 96, rate_hz: 48000 }]) {
+      const z = ziel(`mit-${art}.${abgabe.format}.${abgabe.format === 'aac' ? 'm4a' : abgabe.format}`);
+      await wandle({ quelle: src, ziel: z, abgabe, tags: { title: 'Mit Bild' }, cover: c });
+      const j = probe(z, 'stream=codec_name,codec_type:format_tags=title,TITLE:stream_tags=title');
+      const typen = j.streams.map((x) => `${x.codec_type}:${x.codec_name}`);
+      assert.ok(typen.some((t) => t === `video:${art === 'png' ? 'png' : 'mjpeg'}`), `${z}: ${typen}`);
+      const titel = j.format?.tags?.title ?? j.format?.tags?.TITLE ?? j.streams.map((x) => x.tags?.title).find(Boolean);
+      assert.ok(titel === 'Mit Bild' || ['ogg', 'opus'].includes(abgabe.format), `${z}: title ${titel}`);
+    }
+  }
+  keineTeile();
+  assert.deepEqual(fs.readdirSync(dir).filter((n) => n.endsWith('.meta')), []);
+});
+
+test('wandle without a cover writes audio only for the new formats and the right codec', async () => {
+  for (const [abgabe, codec] of [[{ format: 'aac', kbps: 256, rate_hz: 44100 }, 'aac'], [{ format: 'ogg', kbps: 192, rate_hz: 44100 }, 'vorbis'], [{ format: 'opus', kbps: 160, rate_hz: 48000 }, 'opus']]) {
+    const z = ziel(`n-${abgabe.format}.${abgabe.format === 'aac' ? 'm4a' : abgabe.format}`);
+    await wandle({ quelle: src, ziel: z, abgabe });
+    const j = probe(z);
+    assert.equal(j.streams.length, 1);
+    assert.equal(j.streams[0].codec_name, codec);
+  }
+});
+
+test('kopiereCover copies next to the wav and never replaces', async () => {
+  const c = leseCover(bild('k.png', PNG));
+  const wav = ziel('master-1.wav');
+  const z = await kopiereCover(c, wav);
+  assert.equal(z, ziel('master-1.cover.png'));
+  assert.deepEqual(fs.readFileSync(z), PNG);
+  fs.writeFileSync(z, 'mine');
+  assert.equal(await kopiereCover(c, wav), z);
+  assert.equal(fs.readFileSync(z, 'utf8'), 'mine');
+  keineTeile();
 });
 
 test('wandle writes a tag with quotes, equals sign and emoji that reads back identical', async () => {

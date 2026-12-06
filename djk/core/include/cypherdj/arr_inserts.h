@@ -47,6 +47,7 @@
 // (one writer per parameter). A strip without a rack takes no pass; the override is cleared when the table goes away.
 #pragma once
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -133,6 +134,11 @@ constexpr float INS_BK_RUHE_SCHWELLE = 1e-7f;
 // overwritten continuously and run in parallel, so once every write and node output stayed below the threshold for longer than the longest buffer, each buffer holds silence; no sum, no ring-down term (a loop is seen by the inner peak).
 constexpr int64_t INS_BK_RUHE_MIN = 2 * 48000;
 constexpr int64_t INS_BK_RUHE_PUFFER_PLUS = 48000;   // one second added to the longest buffer (the margin of the hold)
+// The hold of a sleeping Baukasten graph (an insert stage, and the instrument sleep of ArrBkSenke during playback): 0 for a graph that is not eligible (grenze 0, cypher_bk_ruhe), else
+// max(INS_BK_RUHE_MIN, grenze + INS_BK_RUHE_PUFFER_PLUS) samples, the bound capped at 2^40 so the sum cannot overflow.
+inline int64_t bk_ruhe_halte(uint64_t grenze) noexcept {
+  return grenze > 0 ? std::max<int64_t>(INS_BK_RUHE_MIN, static_cast<int64_t>(std::min<uint64_t>(grenze, uint64_t{1} << 40)) + INS_BK_RUHE_PUFFER_PLUS) : 0;
+}
 // first global slot index of each kind (the order of ins_global())
 constexpr int INS_G_EQ0 = ARR_INS_KOMP;
 constexpr int INS_G_SAETT0 = INS_G_EQ0 + ARR_INS_EQ;
@@ -249,6 +255,7 @@ class ArrInserts final : public ArrBkLeser {
   // A freeze, a tap and the export run of the production master are transport runs inside the callback of the live core, on this same arrangement: they must capture what the offline render computes, so for their
   // duration the sleep is suspended (a sleeping stage wakes at once and every stage computes every block). Set once per block by Arrangement::block; the stage sleeps again after its hold when the run is over.
   void setze_bk_sonderlauf(bool ja) noexcept { bk_sonder_ = ja; }
+  bool bk_sonderlauf() const noexcept { return bk_sonder_; }   // the flag of the current block: the instrument sleep of ArrBkSenke reads it too (one source for both sleeps)
   uint64_t bk_aufrufe(int slot) const { return slot >= INS_G_BK0 && slot < INS_G_GATE0 ? bk_[slot - INS_G_BK0].gerufen : 0; }   // test hook: device calls of the stage in global slot `slot`
   bool bk_schlaeft(int slot) const { return slot >= INS_G_BK0 && slot < INS_G_GATE0 && bk_[slot - INS_G_BK0].schlaf; }          // test hook: the stage sleeps now
   const CypherBk* bk_instanz(int slot) const { return slot >= INS_G_BK0 && slot < INS_G_GATE0 ? bk_[slot - INS_G_BK0].h : nullptr; }   // test seam: the instance the slot runs (nullptr: none)
@@ -299,7 +306,7 @@ class ArrInserts final : public ArrBkLeser {
   // state of its own strip (stages it owns per the mirror slot_eigen_), the scratch of `a`, and reports shared effects through `a`:
   // a cleared strip bit in a.maske_loeschen, a finished tail in a.slot_frei, NaNs in a.nan_zaehler. It never reads or writes besitzer_ or maske_.
   // Mehrkern 3.3 is built (strand 12 B2): Arrangement::spur_einheit_ausfuehren calls kette_bahn() for a track inside its own track unit, on the lane that renders it, and
-  // Arrangement::spur_nach_join calls nach_join() over all lanes after the join. Only a track without any key relation runs there (hoert_schluessel() false, not in schluessel_maske(),
+  // Arrangement::spur_nach_join calls nach_join() over all lanes after the join (real-time headroom task 2.2: the lane of a worker left behind at the hard limit when it is collected). Only a track without any key relation runs there (hoert_schluessel() false, not in schluessel_maske(),
   // not a track-post source of je_post_quelle()), with no freeze or track-pre tap and outside the serial remainder; key consumers and sources, rest tracks, groups, returns and the PM
   // stay in mischen() (kette(), serial). schluessel_planen() and makros_planen() run in Arrangement::block() before phase Q, so a lane reads only what they wrote.
   // Caller only, after schluessel_planen(): a stage the strip owns listens to a key (structural or row sc) in this block.
@@ -370,7 +377,8 @@ class ArrInserts final : public ArrBkLeser {
     if (ueber_[s][p]) return ueber_w_[s][p];   // a rack macro drives the parameter: its own row is ignored (spec D13)
 #endif
     if (lane_[s][p]) return lane_w_[s][p];     // 1.12 slice 6: a lane drives the parameter for this block (one value per block, already clamped)
-    return p_[s][p].vl ? p_[s][p].vl[m - 1] : p_[s][p].w;
+    const float* const vl = p_[s][p].vl;   // read once: a late lane unit (task 2.2) may read it while the callback resets it to null
+    return vl ? vl[m - 1] : p_[s][p].w;
   }
   void stufe(int s, bool ziel_an, float* l, float* r, int m, ArrArbeit& a);
   void leere(int s);

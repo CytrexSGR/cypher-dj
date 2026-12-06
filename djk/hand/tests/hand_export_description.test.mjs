@@ -32,11 +32,11 @@ test('proj_export takes abgabe (array, at most 4 entries) and its text names the
   assert.equal(a.type, 'array');
   assert.equal(a.maxItems, 4);
   assert.equal(a.minItems, 1);
-  assert.deepEqual(a.items.properties.format.enum, ['wav', 'flac', 'mp3']);
+  assert.deepEqual(a.items.properties.format.enum, ['wav', 'flac', 'mp3', 'aac', 'ogg', 'opus']);
   assert.deepEqual(a.items.properties.bits.enum, [16, 24, 32]);
   assert.deepEqual(a.items.properties.rate_hz.enum, [44100, 48000, 88200, 96000]);
   assert.deepEqual(a.items.properties.dither.enum, ['tpdf', 'aus']);
-  assert.deepEqual(a.items.properties.kbps.enum, [192, 256, 320]);
+  assert.deepEqual(a.items.properties.kbps.enum, [96, 128, 160, 192, 256, 320]);
   for (const g of ['abgaben', '16bit-44k']) assert.ok(w.description.includes(g), `${g} missing from the proj_export text`);
   assert.ok(w.description.includes('Foreign plugins'), 'the real-time sentence stays');
 });

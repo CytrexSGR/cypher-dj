@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parameterTabelle, autoPanel, geraetePanel, anzeigeWert, pfadeVon } from '../devices_parameter.ts';
+import { parameterTabelle, autoPanel, geraetePanel, anzeigeWert, pfadeVon, ladeRegister } from '../devices_parameter.ts';
 import { pruefePanel, reglerBereiche } from '../graphs.ts';
 import { REPO } from '../paths.ts';
 
@@ -163,4 +163,12 @@ test('RB338_PARAM_NAMEN (the one source for the server) are the FloatParam/BoolP
   const namen = [...src.matchAll(/(?:FloatParam|BoolParam)::new\("([^"]+)"/g)].map((m) => m[1]);
   assert.equal(namen.length, 7);
   assert.deepEqual([...RB338_PARAM_NAMEN].sort(), namen.sort());
+});
+
+test('the wobble bass on the modulation matrix is in the device register, with the accent its panel carries', () => {
+  const e = ladeRegister().find((x) => x.art === 'bk' && x.name === 'bass-wobble-mod');
+  assert.ok(e, 'bass-wobble-mod is registered');
+  const panel = JSON.parse(fs.readFileSync(path.join(pfadeVon(REPO).paneele, 'bass-wobble-mod.json'), 'utf8'));
+  assert.equal(e.akzent, panel.akzent);
+  assert.ok(fs.existsSync(path.join(REPO, e.doku)), 'its device document exists');
 });

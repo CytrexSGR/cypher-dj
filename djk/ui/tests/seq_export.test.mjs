@@ -138,6 +138,20 @@ test('polymetre: patterns of 3 and 5 beats in 4/4 make a pass of 60 beats, every
   gueltig(r.projekt);
 });
 
+test('patterns of 7 and 9 beats: the common multiple (252 beats, over 60 s) falls back to the longest pattern in whole bars, and says so', () => {
+  const r = seqExportPlan(deck([4, 4], [7, 9]), 2);
+  assert.deepEqual([r.beats, r.bisBeat, r.abBeat, r.frames], [12, 24, 12, 288000]);
+  assert.equal(r.gekappt.kgv_beats, 252);
+  assert.match(r.gekappt.text, /252 beats.*12 beats.*phase/);
+  gueltig(r.projekt);
+  for (const s of r.projekt.spuren) assert.equal(s.clips[0].laenge_beats, 24, 'two passes of the clip');
+});
+
+test('a common multiple inside 60 s is kept and says nothing: 4 and 6 beats, and 3 and 5 beats', () => {
+  assert.equal(seqExportPlan(deck([4, 4], [4, 6]), 2).gekappt, undefined);
+  assert.equal(seqExportPlan(deck([4, 4], [3, 5]), 2).gekappt, undefined);
+});
+
 test('inserts that key on a track, return or group the copy does not have lose the key and keep the copy valid', () => {
   const p = deck();
   p.spuren[1].mute = true;                      // bass is not in the copy

@@ -191,7 +191,7 @@ for g in $GRUPPEN; do
     fi
     # Surge XT ist nur nötig, wenn diese Gruppe wirklich Surge startet (rb338 und Flügel brauchen es nicht)
     if [ "$ART" = lv2 ] && [ ! -f "$HOME/.local/lib/cypherdj/lv2/Surge XT.lv2/manifest.ttl" ]; then
-      echo "djk-instrumente: Surge XT missing (djk/hosts/carla/install_surge.sh)" >&2; exit 2
+      echo "djk-instrumente: Surge XT missing (put the LV2 bundle at ~/.local/lib/cypherdj/lv2/Surge XT.lv2/, see INSTALL.md)" >&2; exit 2
     fi
     # Eine tote, noch geladene Unit (failed, ohne --collect-Abräumung) blockiert den Namen: zurücksetzen.
     systemctl --user reset-failed "$U.service" 2>/dev/null

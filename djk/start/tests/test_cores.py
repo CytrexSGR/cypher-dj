@@ -117,3 +117,109 @@ def test_aufruf_ausgabe_und_fehler(tmp_path):
     assert r.returncode == 2 and "whole number" in r.stderr and "Traceback" not in r.stderr
     r = subprocess.run([sys.executable, str(HIER.parent / "cores.py"), "--sysfs", root, "--kern-cpus", "0 1"], capture_output=True, text=True)
     assert r.stdout.split("\n")[2] == "KERN_KERNE=-"
+
+
+STUDIO = {0, 1, 2, 3, 8, 9, 10, 11}
+
+
+def test_instanz_vorgabe_ausserhalb_des_studios(tmp_path):
+    root = rechner16(tmp_path)
+    for meide in (None, set(), STUDIO):   # no list: the production plan stands in for the studio
+        k, s, n, notes = kerne.plane(4, sysfs=root, instanz=True, meide=meide)
+        assert kerne.bereiche(k, " ") == "4-7 12-15" and n == 4
+        assert not (k & STUDIO)
+        # 16 CPUs: studio + kern take all of them, so the stems keep the shared choice (the studio CPUs) and say so
+        assert s == STUDIO and len(notes) == 1 and "no CPU outside the studio CPUs" in notes[0]
+
+
+def test_instanz_nimmt_die_letzten_freien_kerne(tmp_path):
+    root = rechner16(tmp_path)
+    k, _, n, notes = kerne.plane(2, sysfs=root, instanz=True, meide={0, 8})   # free: cores 1-7, the last two by lowest CPU
+    assert kerne.bereiche(k, " ") == "6-7 14-15" and n == 2 and notes == []
+
+
+def test_instanz_weniger_freie_kerne_als_gewollt(tmp_path):
+    root = rechner16(tmp_path)
+    k, _, n, notes = kerne.plane(4, sysfs=root, instanz=True, meide=set(range(16)) - {5, 13, 6, 14})
+    assert kerne.bereiche(k, " ") == "5-6 13-14" and n == 2
+    assert len(notes) == 2 and "only 2 physical core(s)" in notes[0] and "for the stems" in notes[1]
+
+
+def test_instanz_alles_belegt_alte_wahl_mit_hinweis(tmp_path):
+    root = rechner16(tmp_path)
+    k, _, n, notes = kerne.plane(4, sysfs=root, instanz=True, meide=set(range(16)))
+    assert kerne.bereiche(k, " ") == "0-3 8-11" and n == 4
+    assert len(notes) == 2 and "no core outside the studio CPUs" in notes[0] and "for the stems" in notes[1]
+
+
+def test_instanz_stems_ohne_studio_cpus(tmp_path):
+    root = rechner16(tmp_path)
+    k, s, _, notes = kerne.plane(4, sysfs=root, instanz=True, meide={0, 1, 8, 9})   # studio on cores 0-1: kern takes 4-7 12-15
+    assert kerne.bereiche(k, " ") == "4-7 12-15" and kerne.bereiche(s, ",") == "2-3,10-11" and notes == []
+    assert not (s & {0, 1, 8, 9}) and not (s & k)
+    k, s, _, notes = kerne.plane(2, sysfs=root, instanz=True, meide={0, 8})   # kern 6-7 14-15, the studio keeps 0 and 8
+    assert kerne.bereiche(s, ",") == "1-5,9-13" and notes == []
+
+
+def test_instanz_stems_leer_alte_wahl_mit_hinweis(tmp_path):
+    root = rechner16(tmp_path)
+    k, s, _, notes = kerne.plane(4, sysfs=root, instanz=True, meide=STUDIO)
+    assert s == STUDIO and not (s & k)   # plain choice: all other online CPUs
+    assert len(notes) == 1 and "test instance: no CPU outside the studio CPUs (0-3,8-11) is left for the stems" in notes[0]
+
+
+def test_instanz_stems_explizit_gewinnt_auch_im_studio(tmp_path):
+    root = rechner16(tmp_path)
+    _, s, _, notes = kerne.plane(4, stems_cpus="1-2", sysfs=root, instanz=True, meide=STUDIO)
+    assert s == {1, 2} and notes == []   # explicit list is taken as given
+
+
+def test_instanz_stems_mit_teilen_und_expliziter_kern_liste(tmp_path):
+    root = rechner16(tmp_path)
+    k, s, _, _ = kerne.plane(4, kern_cpus="3 11", sysfs=root, instanz=True, meide=STUDIO, teilen=True)
+    assert k == {3, 11} and s == {4, 5, 6, 7, 12, 13, 14, 15}   # outside the studio and the kern
+
+
+def test_instanz_explizite_liste_ueberlappt_fehler(tmp_path):
+    root = rechner16(tmp_path)
+    with pytest.raises(ValueError, match=r"CYPHERDJ_KERN_CPUS overlaps the studio CPUs \(3,11\).*CYPHERDJ_KERN_CPUS_TEILEN=1"):
+        kerne.plane(4, kern_cpus="3 11 4 12", sysfs=root, instanz=True, meide=STUDIO)
+    with pytest.raises(ValueError, match="overlaps the studio CPUs"):   # no list given: the production plan is the studio
+        kerne.plane(4, kern_cpus="0", sysfs=root, instanz=True)
+
+
+def test_instanz_explizite_liste_ohne_ueberlappung_oder_mit_teilen(tmp_path):
+    root = rechner16(tmp_path)
+    k, _, n, _ = kerne.plane(4, kern_cpus="4-5 12-13", sysfs=root, instanz=True, meide=STUDIO)
+    assert k == {4, 5, 12, 13} and n is None
+    k, _, _, _ = kerne.plane(4, kern_cpus="3 11", sysfs=root, instanz=True, meide=STUDIO, teilen=True)
+    assert k == {3, 11}
+
+
+def test_produktion_unveraendert_auch_mit_meide_und_teilen(tmp_path):
+    root = rechner16(tmp_path)
+    ohne = kerne.plane(4, sysfs=root)
+    assert kerne.plane(4, sysfs=root, meide=STUDIO, teilen=True) == ohne   # without instanz meide is ignored
+    assert kerne.plane(4, kern_cpus="3 11", sysfs=root, meide=STUDIO) == kerne.plane(4, kern_cpus="3 11", sysfs=root)
+
+
+def test_aufruf_instanz(tmp_path):
+    root = rechner16(tmp_path)
+    prog = str(HIER.parent / "cores.py")
+    r = subprocess.run([sys.executable, prog, "--sysfs", root, "--instanz", "--meide", "0-3 8-11"], capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.split("\n")[:3] == ["KERN_CPUS=4-7 12-15", "STEMS_CPUS=0-3,8-11", "KERN_KERNE=4"]
+    r = subprocess.run([sys.executable, prog, "--sysfs", root, "--instanz"], capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.split("\n")[0] == "KERN_CPUS=4-7 12-15"
+    r = subprocess.run([sys.executable, prog, "--sysfs", root, "--instanz", "--meide", "0-3,8-11", "--kern-cpus", "3 4"], capture_output=True, text=True)
+    assert r.returncode == 2 and "overlaps the studio CPUs" in r.stderr and "Traceback" not in r.stderr
+    r = subprocess.run([sys.executable, prog, "--sysfs", root, "--instanz", "--meide", "0-3,8-11", "--kern-cpus", "3 4", "--teilen"], capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.split("\n")[0] == "KERN_CPUS=3-4"
+    r = subprocess.run([sys.executable, prog, "--sysfs", root, "--meide", "x"], capture_output=True, text=True)
+    assert r.returncode == 2 and "--meide" in r.stderr
+    r = subprocess.run([sys.executable, prog, "--sysfs", root, "--instanz", "--meide", "0-1 8-9"], capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout == "KERN_CPUS=4-7 12-15\nSTEMS_CPUS=2-3,10-11\nKERN_KERNE=4\n" and r.stderr == ""
+    r = subprocess.run([sys.executable, prog, "--sysfs", root, "--instanz", "--meide", "0-3 8-11"], capture_output=True, text=True)
+    assert r.returncode == 0 and "for the stems" in r.stderr and r.stdout.split("\n")[1] == "STEMS_CPUS=0-3,8-11"
+    # production call (no --instanz) stays byte for byte
+    r = subprocess.run([sys.executable, prog, "--sysfs", root], capture_output=True, text=True)
+    assert r.stdout == "KERN_CPUS=0-3 8-11\nSTEMS_CPUS=4-7,12-15\nKERN_KERNE=4\n"

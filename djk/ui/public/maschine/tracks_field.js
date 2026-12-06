@@ -45,7 +45,7 @@ export function baueSpurenFeld(slot, opt) {
       const stumm = !!a.kanal?.[String(k.nr)]?.mute;
       const zellen = e?.spuren?.[k.nr - 1]?.zellen;
       const an = !!s?.spielt && zellen?.[s.spielt - 1] != null;
-      k.knoten.textContent = feldLabel(s, k.nr, platz);
+      k.knoten.textContent = feldLabel(s, k.nr);   // no place number: a default name of any place (a box carried over from another place) shows as T<nr>
       k.knoten.title = `${s?.name || `M${platz}.${k.nr}`}${stumm ? ' (muted)' : ''}`;
       k.knoten.classList.toggle('an', an); k.knoten.classList.toggle('stumm', stumm);
       k.knoten.setAttribute('aria-pressed', String(stumm));

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   SPEICHER_SCHLUESSEL, FORMAT_VORGABEN, ZIEL_VORGABEN, ZEILEN_MAX, dialogVorgabe, exportAnfrage, metaBefehl, isrcNormal, jahrNormal, startErlaubt,
-  bereichText, neueZeile, zeileAendern, zeilenSteuerung, speicherInhalt, DOPPELT_TEXT, doppelteZeilen, naechsteZeile, SPUREN_HOST_TEXT, spurenVorgaben, wechselModus,
+  coverGueltig, LOSSY, metaPruefung, bereichText, neueZeile, zeileAendern, zeilenSteuerung, speicherInhalt, DOPPELT_TEXT, doppelteZeilen, naechsteZeile, SPUREN_HOST_TEXT, spurenVorgaben, wechselModus,
 } from '../public/production/export_dialog.js';
 
 const projekt = { name: 'Night Drive', tempo_bpm: 128, taktart: [4, 4], loop: { an: false, von_beat: 16, bis_beat: 48 } };
@@ -16,7 +16,7 @@ test('exportAnfrage: the default state sends the request of today', () => {
   assert.deepEqual(exportAnfrage(dialogVorgabe(projekt, null)), { weg: '/proj/export', koerper: {} });
   assert.deepEqual(dialogVorgabe(projekt, null), {
     vorgabe: 'master', zeilen: [], ziel: 'aus', ausklang_beats: 0, modus: 'mix', mit_meta: true,
-    meta: { titel: '', kuenstler: '', album: '', jahr: '', genre: '', isrc: '' },
+    meta: { titel: '', kuenstler: '', album: '', jahr: '', genre: '', isrc: '', cover: '' },
   });
 });
 
@@ -289,4 +289,35 @@ test('the message line shows its full text: title on every message, an error wra
   const css = fs.readFileSync(new URL('../public/production/production.css', import.meta.url), 'utf8');
   assert.match(js, /m\.textContent = text; m\.title = text;/);
   assert.match(css, /\.p-meldung\.fehler \{[^}]*white-space: normal;[^}]*overflow-wrap: anywhere;/);
+});
+
+test('the lossy formats: defaults, controls and the rows of the dialog', () => {
+  assert.deepEqual(neueZeile('aac'), { format: 'aac', kbps: 256, rate_hz: 44100 });
+  assert.deepEqual(neueZeile('ogg'), { format: 'ogg', kbps: 192, rate_hz: 44100 });
+  assert.deepEqual(neueZeile('opus'), { format: 'opus', kbps: 160, rate_hz: 48000 });
+  assert.deepEqual(zeilenSteuerung(neueZeile('opus')), { bits: null, dither: false, kbps: [96, 128, 160, 192, 256], raten: [48000] });
+  assert.deepEqual(zeilenSteuerung(neueZeile('aac')).kbps, [128, 192, 256, 320]);
+  // a change of format keeps what is still valid: the rate, the bit rate
+  assert.deepEqual(zeileAendern({ format: 'mp3', kbps: 192, rate_hz: 48000 }, 'format', 'aac'), { format: 'aac', kbps: 192, rate_hz: 48000 });
+  assert.deepEqual(zeileAendern({ format: 'mp3', kbps: 320, rate_hz: 44100 }, 'format', 'opus'), { format: 'opus', kbps: 160, rate_hz: 48000 });
+  assert.deepEqual(zeileAendern({ format: 'opus', kbps: 96, rate_hz: 48000 }, 'format', 'flac'), { format: 'flac', bits: 24, rate_hz: 48000 });
+  // the request body carries them as they are, and two rows with the same file name are still caught
+  const z = { ...dialogVorgabe(projekt, null), vorgabe: 'eigen', zeilen: [neueZeile('aac'), neueZeile('ogg'), neueZeile('opus')] };
+  assert.deepEqual(exportAnfrage(z).koerper.abgabe.map((r) => r.format), ['aac', 'ogg', 'opus']);
+  assert.equal(doppelteZeilen([neueZeile('aac'), neueZeile('aac')]), true);
+  assert.equal(doppelteZeilen([neueZeile('aac'), neueZeile('ogg'), neueZeile('mp3')]), false);
+  assert.deepEqual(Object.keys(LOSSY), ['mp3', 'aac', 'ogg', 'opus']);
+  // the set has no lossy format: one row back to wav or flac
+  assert.ok(['wav', 'flac'].includes(wechselModus({ ...z, modus: 'mix' }, 'spuren').zeilen[0]?.format ?? 'wav'));
+});
+
+test('the cover path: shown from the project, sent as a project command, checked like the server does', () => {
+  const mit = { ...projekt, abgabe_meta: { cover: '/home/a/cover.png' } };
+  assert.equal(dialogVorgabe(mit, null).meta.cover, '/home/a/cover.png');
+  assert.deepEqual(metaBefehl(projekt, { ...dialogVorgabe(projekt, null), meta: { ...dialogVorgabe(projekt, null).meta, cover: ' /home/a/c.JPG ' } }),
+    { befehl: 'abgabe_meta_setzen', cover: '/home/a/c.JPG' });
+  assert.deepEqual(metaBefehl(mit, { ...dialogVorgabe(mit, null), meta: { ...dialogVorgabe(mit, null).meta, cover: '' } }), { befehl: 'abgabe_meta_setzen', aus: true });
+  for (const ok of ['', '/a/b.png', '/a/b.jpg', '/a/b.JPEG']) assert.equal(coverGueltig(ok), true, ok);
+  for (const bad of ['a/b.png', '/a/b.gif', '/a/b', '/a/b\n.png']) assert.equal(coverGueltig(bad), false, bad);
+  assert.equal(metaPruefung({ cover: '/a/b.bmp' }).cover, false);
 });

@@ -25,8 +25,10 @@ If the real-time limits are missing, the start prints the fix.
 what is missing. `cypher-dj report` writes a scrubbed support file into the current folder that you can attach to an issue.
 
 Surge XT is not part of the package. Without it the melody channel plays the Cypher Modular instrument and the bass
-channel the RB-338, so the package sounds without it. If you want Surge, install its LV2 plugin by hand (section 6);
-the next `cypher-dj start` picks it up.
+channel the RB-338, so the package sounds without it. If you want Surge, put the Surge XT LV2 bundle (version 1.3.4 is the one
+the studio was tested with) into `~/.local/lib/cypherdj/lv2/`, so that `~/.local/lib/cypherdj/lv2/Surge XT.lv2/manifest.ttl` exists;
+the next `cypher-dj start` picks it up. The `install_surge.sh` script under `/opt/cypher-dj/djk/hosts/carla/` only copies a bundle from a
+source checkout; in the package it prints this same instruction instead. `cypher-dj doctor` points here too.
 
 Building from source stays below.
 
@@ -155,7 +157,9 @@ Node read access to `~/strudel` only).
 ## 6. Instruments (optional)
 
 Carla 2.5 and the Surge XT LV2 plugin. Carla from Ubuntu's apt (2.5.8) carried RB-338 and Cypher Modular in the
-fresh-VM run (`sudo apt install carla`); Surge was not part of it. `djk/start/djk-instrumente` describes where it looks for them.
+fresh-VM run (`sudo apt install carla`); Surge was not part of it. The studio looks for Surge XT as the LV2 bundle
+`~/.local/lib/cypherdj/lv2/Surge XT.lv2` (in a source checkout `djk/hosts/carla/install_surge.sh` copies it there from `proben/`, which is
+not in git: put the bundle there by hand). `djk/start/djk-instrumente` describes where it looks for the instruments.
 
 The own instruments are Rust crates built as VST3 plugins (nih-plug). With the Rust toolchain from section 1:
 

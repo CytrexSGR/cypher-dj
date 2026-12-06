@@ -30,7 +30,8 @@ SYS="$O/sys"; mkdir -p "$SYS"
 for c in $(seq 0 15); do mkdir -p "$SYS/cpu$c/topology"; echo $((c % 8)) > "$SYS/cpu$c/topology/core_id"; echo 0 > "$SYS/cpu$c/topology/physical_package_id"; done
 echo 0-15 > "$SYS/online"
 export CYPHERDJ_SYSFS_CPU="$SYS"
-unset CYPHERDJ_KERN_KERNE CYPHERDJ_KERN_CPUS CYPHERDJ_STEMS_CPUS
+unset CYPHERDJ_KERN_KERNE CYPHERDJ_KERN_CPUS CYPHERDJ_STEMS_CPUS CYPHERDJ_KERN_CPUS_TEILEN
+export CYPHERDJ_STUDIO_CPUS="0-3 8-11"   # never read the real studio unit from a test
 
 # A1 fehlende Werte
 for opt in --instanz --master --cue --kern-konfig --leitstand-konfig --vorlagen-nach; do
@@ -178,31 +179,89 @@ pruef $([ "$R" = 0 ]; echo $?) "A7 Negativ-Kontrolle ohne --kit-ordner: Rückgab
 #    CYPHERDJ_KERN_KERNE=2 changes both; an explicit CYPHERDJ_KERN_CPUS wins (stems = the rest); an explicit CYPHERDJ_STEMS_CPUS wins for the stems;
 #    a core count outside the range is clamped (with a note); a core count that is no number, and a CPU that does not exist -> return 2, nothing filled.
 kerne_lauf() { rm -rf "$O/v"; env -u CYPHERDJ_KERN_CPUS -u CYPHERDJ_STEMS_CPUS -u CYPHERDJ_KERN_KERNE CYPHERDJ_UMGEBUNG=/nicht/da CYPHERDJ_SYSFS_CPU="$SYS" "$@" > "$O/a7.txt" 2>&1; }
-kerne_lauf timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+kerne_lauf timeout 3 "$START/djk-start" --vorlagen-nach "$O/v"; R=$?
 AFF=$(grep '^CPUAffinity=' "$O/v/cypherdj-kern.service.d/betrieb.conf" 2>/dev/null); STE=$(grep '^Environment=CYPHERDJ_STEMS_CPUS=' "$O/v/cypherdj-oberflaeche.service" 2>/dev/null)
 [ "$R" = 0 ] && [ "$AFF" = "CPUAffinity=\"0-3 8-11\"" ] && [ "$STE" = "Environment=CYPHERDJ_STEMS_CPUS=4-7,12-15" ] && grep -q "^Cores: kern process 4 physical cores (CPUs 0-3 8-11), stems CPUs 4-7,12-15$" "$O/a7.txt"
 pruef $? "A7 default 4 cores: $AFF, $STE (return $R)"
-kerne_lauf env CYPHERDJ_KERN_KERNE=2 timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+kerne_lauf env CYPHERDJ_KERN_KERNE=2 timeout 3 "$START/djk-start" --vorlagen-nach "$O/v"; R=$?
 AFF=$(grep '^CPUAffinity=' "$O/v/cypherdj-kern.service.d/betrieb.conf" 2>/dev/null); STE=$(grep '^Environment=CYPHERDJ_STEMS_CPUS=' "$O/v/cypherdj-oberflaeche.service" 2>/dev/null)
 [ "$R" = 0 ] && [ "$AFF" = "CPUAffinity=\"0-1 8-9\"" ] && [ "$STE" = "Environment=CYPHERDJ_STEMS_CPUS=2-7,10-15" ]
 pruef $? "A7 CYPHERDJ_KERN_KERNE=2: $AFF, $STE (return $R)"
-kerne_lauf env CYPHERDJ_KERN_CPUS="0 1 8 9" timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+kerne_lauf env CYPHERDJ_KERN_CPUS="0 1 8 9" timeout 3 "$START/djk-start" --vorlagen-nach "$O/v"; R=$?
 AFF=$(grep '^CPUAffinity=' "$O/v/cypherdj-kern.service.d/betrieb.conf" 2>/dev/null); STE=$(grep '^Environment=CYPHERDJ_STEMS_CPUS=' "$O/v/cypherdj-oberflaeche.service" 2>/dev/null)
 [ "$R" = 0 ] && [ "$AFF" = "CPUAffinity=\"0-1 8-9\"" ] && [ "$STE" = "Environment=CYPHERDJ_STEMS_CPUS=2-7,10-15" ] && grep -q "^Cores: kern process CYPHERDJ_KERN_CPUS (CPUs 0-1 8-9)" "$O/a7.txt"
 pruef $? "A7 explicit CYPHERDJ_KERN_CPUS wins: $AFF, $STE (return $R)"
-kerne_lauf env CYPHERDJ_STEMS_CPUS="6-7" timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+kerne_lauf env CYPHERDJ_STEMS_CPUS="6-7" timeout 3 "$START/djk-start" --vorlagen-nach "$O/v"; R=$?
 AFF=$(grep '^CPUAffinity=' "$O/v/cypherdj-kern.service.d/betrieb.conf" 2>/dev/null); STE=$(grep '^Environment=CYPHERDJ_STEMS_CPUS=' "$O/v/cypherdj-oberflaeche.service" 2>/dev/null)
 [ "$R" = 0 ] && [ "$AFF" = "CPUAffinity=\"0-3 8-11\"" ] && [ "$STE" = "Environment=CYPHERDJ_STEMS_CPUS=6-7" ]
 pruef $? "A7 explicit CYPHERDJ_STEMS_CPUS wins for the stems: $STE (return $R)"
-kerne_lauf env CYPHERDJ_KERN_KERNE=8 timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+kerne_lauf env CYPHERDJ_KERN_KERNE=8 timeout 3 "$START/djk-start" --vorlagen-nach "$O/v"; R=$?
 AFF=$(grep '^CPUAffinity=' "$O/v/cypherdj-kern.service.d/betrieb.conf" 2>/dev/null); STE=$(grep '^Environment=CYPHERDJ_STEMS_CPUS=' "$O/v/cypherdj-oberflaeche.service" 2>/dev/null)
 [ "$R" = 0 ] && [ "$AFF" = "CPUAffinity=\"0-6 8-14\"" ] && [ "$STE" = "Environment=CYPHERDJ_STEMS_CPUS=7,15" ] && grep -q "note: CYPHERDJ_KERN_KERNE = 8 is outside 1 to 7.*using 7" "$O/a7.txt"
 pruef $? "A7 core count 8 is clamped: $AFF, $STE (return $R)"
-kerne_lauf env CYPHERDJ_KERN_KERNE=vier timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+kerne_lauf env CYPHERDJ_KERN_KERNE=vier timeout 3 "$START/djk-start" --vorlagen-nach "$O/v"; R=$?
 [ "$R" = 2 ] && grep -q "whole number" "$O/a7.txt" && [ ! -e "$O/v/cypherdj-kern.service.d/betrieb.conf" ]
 pruef $? "A7 negative control core count 'vier': return $R, nothing filled"
-kerne_lauf env CYPHERDJ_KERN_CPUS="0 99" timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+kerne_lauf env CYPHERDJ_KERN_CPUS="0 99" timeout 3 "$START/djk-start" --vorlagen-nach "$O/v"; R=$?
 [ "$R" = 2 ] && grep -q "not online" "$O/a7.txt"; pruef $? "A7 negative control CPU 99: return $R"
+
+
+# A7 test instance off the studio CPUs (plan 2026-12-06 task 1.2): with --instanz the kern CPUs are cores the studio does not use. The studio set comes from
+#    CYPHERDJ_STUDIO_CPUS (test seam; the real script reads the CPUAffinity of the loaded cypherdj-kern.service). The cases above run in production mode
+#    (no --instanz) and pin that nothing changed there; the start line names the cores of an instance. Negative controls: overlap refused, shared on request.
+inst_lauf() { rm -rf "$O/v"; env -u CYPHERDJ_KERN_CPUS -u CYPHERDJ_STEMS_CPUS -u CYPHERDJ_KERN_KERNE -u CYPHERDJ_KERN_CPUS_TEILEN CYPHERDJ_UMGEBUNG=/nicht/da CYPHERDJ_SYSFS_CPU="$SYS" "$@" > "$O/a7.txt" 2>&1; }
+affin() { grep '^CPUAffinity=' "$O/v/cypherdj-kern.service.d/betrieb.conf" 2>/dev/null; }
+stems() { grep '^Environment=CYPHERDJ_STEMS_CPUS=' "$O/v/cypherdj-oberflaeche.service" 2>/dev/null; }
+inst_lauf env CYPHERDJ_STUDIO_CPUS="0-3 8-11" timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+AFF=$(affin); STE=$(stems)
+[ "$R" = 0 ] && [ "$AFF" = "CPUAffinity=\"4-7 12-15\"" ] && [ "$STE" = "Environment=CYPHERDJ_STEMS_CPUS=0-3,8-11" ] && grep -q "^Cores: test instance, kern CPUs 4-7 12-15 (outside the studio CPUs 0-3 8-11), stems CPUs 0-3,8-11$" "$O/a7.txt"
+pruef $? "A7 instance with the studio on 0-3 8-11 gets 4-7 12-15: $AFF, $STE (return $R)"
+inst_lauf env CYPHERDJ_STUDIO_CPUS="" timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+AFF=$(affin)
+[ "$R" = 0 ] && [ "$AFF" = "CPUAffinity=\"4-7 12-15\"" ] && grep -q "outside the studio CPUs 0-3 8-11)" "$O/a7.txt"
+pruef $? "A7 instance with no studio unit loaded (empty set) uses the production plan as the studio set: $AFF (return $R)"
+inst_lauf env CYPHERDJ_STUDIO_CPUS="0-1 8-9" timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+AFF=$(affin)
+[ "$R" = 0 ] && [ "$AFF" = "CPUAffinity=\"4-7 12-15\"" ]; pruef $? "A7 instance with a smaller studio set (0-1 8-9) takes the last 4 free cores: $AFF (return $R)"
+inst_lauf env CYPHERDJ_STUDIO_CPUS="0-1 8-9" CYPHERDJ_KERN_KERNE=2 timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+AFF=$(affin)
+[ "$R" = 0 ] && [ "$AFF" = "CPUAffinity=\"6-7 14-15\"" ]; pruef $? "A7 instance, 2 cores: the last 2 free cores: $AFF (return $R)"
+inst_lauf env CYPHERDJ_STUDIO_CPUS="0-5 8-13" timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+AFF=$(affin)
+[ "$R" = 0 ] && [ "$AFF" = "CPUAffinity=\"6-7 14-15\"" ] && grep -q "note: .*only 2 physical core" "$O/a7.txt"
+pruef $? "A7 instance with only 2 free cores uses them and prints a note: $AFF (return $R)"
+inst_lauf env CYPHERDJ_STUDIO_CPUS="0-7 8-15" timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+AFF=$(affin)
+[ "$R" = 0 ] && [ "$AFF" = "CPUAffinity=\"0-3 8-11\"" ] && grep -q "no core outside the studio CPUs" "$O/a7.txt"
+pruef $? "A7 instance with no free core keeps the plain choice and prints a note: $AFF (return $R)"
+inst_lauf env CYPHERDJ_STUDIO_CPUS="0-3 8-11" CYPHERDJ_KERN_CPUS="2 3 4 5" timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+[ "$R" = 2 ] && grep -q "overlaps the studio CPUs (2-3)" "$O/a7.txt" && grep -q "CYPHERDJ_KERN_CPUS_TEILEN=1" "$O/a7.txt" && ! grep -q Traceback "$O/a7.txt" && [ ! -e "$O/v/cypherdj-kern.service.d/betrieb.conf" ]
+pruef $? "A7 negative control: explicit kern list overlapping the studio: return $R, nothing filled: $(head -1 "$O/a7.txt")"
+inst_lauf env CYPHERDJ_STUDIO_CPUS="0-3 8-11" CYPHERDJ_KERN_CPUS="2 3 4 5" CYPHERDJ_KERN_CPUS_TEILEN=1 timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+AFF=$(affin)
+[ "$R" = 0 ] && [ "$AFF" = "CPUAffinity=2-5" ]; pruef $? "A7 overlap with CYPHERDJ_KERN_CPUS_TEILEN=1 is accepted: $AFF (return $R)"
+inst_lauf env CYPHERDJ_STUDIO_CPUS="0-3 8-11" CYPHERDJ_KERN_CPUS="4-5 12-13" timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+AFF=$(affin)
+[ "$R" = 0 ] && [ "$AFF" = "CPUAffinity=\"4-5 12-13\"" ]; pruef $? "A7 explicit kern list outside the studio is accepted: $AFF (return $R)"
+inst_lauf env CYPHERDJ_STUDIO_CPUS="0-3;touch x" timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+[ "$R" = 2 ] && grep -q "malformed" "$O/a7.txt"; pruef $? "A7 negative control malformed studio list: return $R"
+# stems CPUs of an instance (plan 2026-12-06 follow-up): online minus the studio set minus its kern; empty -> the plain choice with a note
+inst_lauf env CYPHERDJ_STUDIO_CPUS="0-1 8-9" timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+AFF=$(affin); STE=$(stems)
+[ "$R" = 0 ] && [ "$AFF" = "CPUAffinity=\"4-7 12-15\"" ] && [ "$STE" = "Environment=CYPHERDJ_STEMS_CPUS=2-3,10-11" ] && grep -q "stems CPUs 2-3,10-11$" "$O/a7.txt" && ! grep -q "for the stems" "$O/a7.txt"
+pruef $? "A7 instance stems CPUs exclude the studio set (0-1 8-9): $AFF, $STE (return $R)"
+inst_lauf env CYPHERDJ_STUDIO_CPUS="0-3 8-11" timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+STE=$(stems)
+[ "$R" = 0 ] && [ "$STE" = "Environment=CYPHERDJ_STEMS_CPUS=0-3,8-11" ] && grep -q "note: test instance: no CPU outside the studio CPUs (0-3,8-11) is left for the stems" "$O/a7.txt"
+pruef $? "A7 instance with no CPU left for the stems keeps the plain choice and prints a note: $STE (return $R)"
+inst_lauf env CYPHERDJ_STUDIO_CPUS="0-1 8-9" CYPHERDJ_STEMS_CPUS="0-1" timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
+STE=$(stems)
+[ "$R" = 0 ] && [ "$STE" = "Environment=CYPHERDJ_STEMS_CPUS=0-1" ]; pruef $? "A7 instance: an explicit CYPHERDJ_STEMS_CPUS still wins: $STE (return $R)"
+# production mode ignores the studio set and the share flag (byte for byte as before)
+kerne_lauf env CYPHERDJ_STUDIO_CPUS="4-7" CYPHERDJ_KERN_CPUS_TEILEN=1 timeout 3 "$START/djk-start" --vorlagen-nach "$O/v"; R=$?
+AFF=$(affin)
+[ "$R" = 0 ] && [ "$AFF" = "CPUAffinity=\"0-3 8-11\"" ] && grep -q "^Cores: kern process 4 physical cores (CPUs 0-3 8-11), stems CPUs 4-7,12-15$" "$O/a7.txt"
+pruef $? "A7 production mode is unchanged by the studio set: $AFF (return $R)"
 
 # A8 --journal (lean operating journal): a test instance passes no --journal to the leitstand (mode voll), --journal voll|schlank is handed on, another
 #    value and a missing value are return 2 naming the option, --help lists it. The production default (no --instanz passes schlank) is pinned in the

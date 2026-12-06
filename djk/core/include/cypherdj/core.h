@@ -146,6 +146,7 @@ class Kern {
   void setze_arr_nur_schluessel(int streifen, bool ziel_aus, bool sends_aus) { arr_->setze_nur_schluessel(streifen, ziel_aus, sends_aus); }   // 1.10 T9: render only
   void setze_arr_trocken_aus() { arr_->setze_trocken_aus(); } void setze_arr_lin_synchron() { arr_->setze_lin_synchron(); }   // 1.10 T10 and strand 13 slice 5: render only (the linear-phase EQ designs on the render thread, deterministic)
   void setze_arr_insert_ruhe(bool ja) { arr_->setze_bk_ruhe(ja); }   // stage sleep of the Baukasten inserts: main.cpp turns it on for the live core (CYPHERDJ_INSERT_RUHE)
+  void setze_arr_spur_ruhe(bool ja) { arr_bk_->setze_ruhe(ja); }      // task 3.2: idle instrument tracks sleep during playback; main.cpp turns it on for the live core (CYPHERDJ_SPUR_RUHE)
   void setze_arr_dj_als_master() { arr_->setze_dj_als_master(); }   // DJ view places (decision 8): render only, a DJ-channel output sums into the master offline
   // 1.10 slice 3 (P8 a): the Halls of the return strips take the base values of their controls now. Main thread, before the first cycle (the render
   // calls it after setting the project controls), so export and playback start with the same Hall settings.
@@ -519,7 +520,7 @@ class Kern {
   uint64_t zelle_verloren_ = 0;             // launcher receipts dropped, as last read
   void hall_zustand(int64_t n0, int n);   // mehrkern Task 5: /zustand/hall_pool (§5.13), on change and at 2 Hz
   void spur_zustand(int64_t n0, int n);   // mehrkern slice 3.2 task 7: /zustand/spur_pool (§5.13), on change and at 2 Hz
-  int32_t spur_gemeldet_[4] = {-1, -1, -1, -1};   // an, modus, haengt, spaet: the values whose change is sent at once (zurueck is normal traffic: beat only)
+  int32_t spur_gemeldet_[5] = {-1, -1, -1, -1, -1};   // an, modus, haengt, spaet, abgekoppelt: the values whose change is sent at once (zurueck is normal traffic: beat only)
   uint64_t spur_test_aufschlag_ = 0;              // TESTS ONLY: added to the four running counters before they are packed to 31 bits
   HallPool* hall_pool_ = nullptr;         // not owned; set before the first cycle, cleared after the callback stopped
   int32_t hall_gemeldet_[4] = {-1, -1, -1, -1};

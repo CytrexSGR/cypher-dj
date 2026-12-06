@@ -381,8 +381,8 @@ static_assert(zustand_ins_host.typen.size() - 1 == zustand_ins_host.felder);
 // §5.13 /zustand/hall_pool ,iiii
 inline constexpr Adresse zustand_hall_pool{"/zustand/hall_pool", ",iiii", Richtung::vom_kern, false, 4};
 static_assert(zustand_hall_pool.typen.size() - 1 == zustand_hall_pool.felder);
-// §5.13 /zustand/spur_pool ,iiiiiiiii
-inline constexpr Adresse zustand_spur_pool{"/zustand/spur_pool", ",iiiiiiiii", Richtung::vom_kern, false, 9};
+// §5.13 /zustand/spur_pool ,iiiiiiiiiiiiii
+inline constexpr Adresse zustand_spur_pool{"/zustand/spur_pool", ",iiiiiiiiiiiiii", Richtung::vom_kern, false, 14};
 static_assert(zustand_spur_pool.typen.size() - 1 == zustand_spur_pool.felder);
 // §5.14 /zustand/ein ,ihhhh
 inline constexpr Adresse zustand_ein{"/zustand/ein", ",ihhhh", Richtung::vom_kern, false, 5};
@@ -690,7 +690,7 @@ namespace zustand_mod { enum : std::size_t { nr = 0, wert = 1 }; }
 namespace zustand_zelle { enum : std::size_t { spur = 0, zelle = 1, verwaist = 2, ab_beat = 3, versatz_beats = 4, wartend = 5, wartend_ab = 6 }; }
 namespace zustand_ins_host { enum : std::size_t { h_1 = 0, gesund_1 = 1, rundweg_1 = 2, h_2 = 3, gesund_2 = 4, rundweg_2 = 5, h_3 = 6, gesund_3 = 7, rundweg_3 = 8, h_4 = 9, gesund_4 = 10, rundweg_4 = 11, h_5 = 12, gesund_5 = 13, rundweg_5 = 14, h_6 = 15, gesund_6 = 16, rundweg_6 = 17, h_7 = 18, gesund_7 = 19, rundweg_7 = 20, h_8 = 21, gesund_8 = 22, rundweg_8 = 23, schluessel_da = 24 }; }
 namespace zustand_hall_pool { enum : std::size_t { an = 0, faeden = 1, spaet = 2, zurueck = 3 }; }
-namespace zustand_spur_pool { enum : std::size_t { an = 0, modus = 1, blocks_parallel = 2, einheiten_worker = 3, einheiten_caller = 4, seriell_summe = 5, haengt = 6, spaet = 7, zurueck = 8 }; }
+namespace zustand_spur_pool { enum : std::size_t { an = 0, modus = 1, blocks_parallel = 2, einheiten_worker = 3, einheiten_caller = 4, seriell_summe = 5, haengt = 6, spaet = 7, zurueck = 8, abgekoppelt = 9, ausgesetzt = 10, tausch_verschoben = 11, bk_schlafend = 12, bk_geschlafen_bloecke = 13 }; }
 namespace zustand_ein { enum : std::size_t { verbunden = 0, midi_gesehen = 1, midi_verloren = 2, midi_sample = 3, flanke_sample = 4 }; }
 namespace zustand_rec { enum : std::size_t { status = 0, kennung = 1, scharf = 2, luecken = 3, projekt_beat = 4, ausgang_vorhalt = 5, quantum = 6, rec_midi_scharf = 7 }; }
 namespace e_aufnahme { enum : std::size_t { spur = 0, kennung = 1, status = 2, frames = 3, start_sample = 4, luecken = 5, art = 6 }; }

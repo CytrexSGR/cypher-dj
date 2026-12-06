@@ -344,3 +344,20 @@ test('Resample while a recording runs: beschaeftigt, nothing sent, no lock, no t
   a.zugang.aufnahmeAktiv = () => false;
   assert.equal((await resample(a, { strang_id: 's2', von_beat: 0, bis_beat: 4 })).code, 200);
 });
+
+// The stop of the server (schliesse) ends the wait for the core's receipt of the tap at once, as it does for the freeze: it used to be held for the whole
+// 4 s of the receipt wait and then answered kein_kernstand. The receipt is held here and never released: only a resample that stops waiting on its own ends.
+test('schliesse() ends a resample that still waits for the core\'s receipt at once with resample_fehler (shutting down), not kein_kernstand', async (t) => {
+  const a = await aufbau(t, { tempo: 120, kern: { art: 'ohne_quittung' }, opt: { stilleMs: 60_000, zugabeMs: 60_000 } });
+  let frei = null;
+  a.ctx.warteQuittung = () => new Promise((ok) => { frei = ok; });
+  t.after(() => frei?.(null));
+  const lauf = resample(a, { strang_id: 's2', von_beat: 0, bis_beat: 4 });
+  assert.ok(await warteBis(() => gesendet(a) === 1 && frei !== null), 'the tap is sent and waits for the receipt');
+  a.ausgabe.schliesse();
+  const r = await Promise.race([lauf, new Promise((ok) => setTimeout(() => ok('haengt'), 10_000))]);
+  assert.notEqual(r, 'haengt', 'the resample held the stop: it waits for a receipt that never comes');
+  assert.deepEqual([r.code, r.body.fehler, r.body.text], [502, 'resample_fehler', 'the server is shutting down; the resample was abandoned and nothing was saved']);
+  assert.deepEqual(a.ausgabe.zustand(), sauber);
+  assert.deepEqual(tapDateien(a), []);
+});

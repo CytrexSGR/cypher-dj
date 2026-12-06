@@ -51,6 +51,9 @@ struct alignas(64) ArrArbeit {
   float dry_l[INS_BLOCK] = {}, dry_r[INS_BLOCK] = {};   // ArrInserts dry copy while a stage blends (task 2)
   float bke_l[2][INS_BLOCK] = {}, bke_r[2][INS_BLOCK] = {};   // ArrInserts Baukasten stage output (arr-bk slice 3): [0] the instance, [1] the one that fades out
   float pdc_tmp[ARR_PDC_RING] = {};               // ArrPdc shift scratch (task 2)
+  // Real-time headroom task 2.2 (decision 2): a lane unit renders its track (sink, trim, chain) here and copies it into the track bus only while it still owns
+  // the unit (ArrSpurLauf: 1 -> 4 -> 2). A unit the caller dropped at the hard limit leaves the bus alone, so a late worker never writes what the caller reads.
+  float einheit_l[INS_BLOCK] = {}, einheit_r[INS_BLOCK] = {};
   uint32_t nan_zaehler = 0;                       // ArrInserts NaN count of this lane, summed after the join (task 2)
   ArrStreifenMaske maske_loeschen;                // strip bits whose tail ended (task 2; multi-word since strand 1 task 2.1)
   ArrSlotMaske slot_frei;                         // slot bits whose tail ended (task 2; multi-word since strand 1 task 2.1)

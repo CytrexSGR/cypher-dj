@@ -90,7 +90,16 @@ int erster_fx_ab(const ArrFxPunkt* e, int n, double b) {   // first index with b
 
 }  // namespace
 
+// Task 2.2 (decision 1): a track whose unit a late pool worker still computes is gated: every caller of senke_fuer for the snapshot in force gets a sink that does
+// nothing (it remembers a note-off), so the callback never writes the sink state of that track while the worker reads it. The units use senke_roh.
 ArrSenke* Arrangement::senke_fuer(const ArrSnapshot* s, int spur) const {
+#ifndef CYPHERDJ_MUTATION_SPUR_SENKE_UNGESPERRT   // error case: the callback goes on feeding the sink of a track a late worker still renders
+  if (s && s == snap_ && spur >= 0 && spur < ARR_SPUREN && spur_halter_[spur] >= 0) return &spur_sperre_;
+#endif
+  return senke_roh(s, spur);
+}
+
+ArrSenke* Arrangement::senke_roh(const ArrSnapshot* s, int spur) const {
   if (!s) return nullptr;
   const ArrSpur& sp = s->spur[spur];
   if (sp.art == ArrArt::intern) return senke_intern_;
@@ -299,6 +308,10 @@ void Arrangement::noten_block(const Karte& k, int64_t s0, int m) {
 // Strand 7 task 1.3: the one way a note leaves the Arrangement. A track with an active stage in the snapshot in force queues the note in its stage (the stage sends it,
 // or what it makes of it, to the sink named here in stufen_lauf); every other track sends to the sink at once, as before.
 void Arrangement::note_raus(int spur, ArrSenke* se, int64_t ziel, uint8_t ton, uint8_t vel, bool an, uint64_t schluessel, uint16_t maske) noexcept {
+  if (spur >= 0 && spur < ARR_SPUREN && spur_halter_[spur] >= 0) {   // task 2.2: a gated track (also through a sink pointer kept from before the drop)
+    spur_sperre_.note(spur, ziel, ton, vel, an);
+    return;
+  }
   if (snap_ && snap_->spur[spur].midi.an) {
     stufen_->st[spur].ein(se, ziel, ton, vel, an, schluessel, maske);
     return;
@@ -471,7 +484,7 @@ void Arrangement::stufen_lauf(const Karte& k, int64_t s0, int m) noexcept {
   if (!snap_) return;
   for (int i = 0; i < ARR_SPUREN; ++i) {
     const ArrMidiParam& p = snap_->spur[i].midi;
-    if (!p.an) continue;
+    if (!p.an || spur_halter_[i] >= 0) continue;   // task 2.2: the stage of a gated track keeps its outputs until the track is back
     ArrSenke* se = senke_fuer(snap_, i);
     if (!se) continue;
     const int64_t v = se->vorhalt();

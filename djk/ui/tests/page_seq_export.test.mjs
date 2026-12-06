@@ -108,3 +108,15 @@ test('a click disables the four buttons and shows "rendering…"; the digit retu
   assert.equal(b(4).disabled, false);
   assert.deepEqual(posts(a).at(-1).koerper, { deck: 1, spur: 4, quelle: { von_seq: 3 } });
 });
+
+test('a server hinweis is shown with the export message in the error style; without one the message stays plain', async () => {
+  let nr = 0;
+  const { ld } = await start({ laden: () => (++nr === 1 ? { j: { ok: true, spur: 2, zelle: 1, hinweis: 'Capped to 12 beats.' } } : { j: { ok: true, spur: 2, zelle: 2 } }) });
+  await ld.exportiereVonSeq(1, 2);
+  const m = document.querySelector('#meldung');
+  assert.match(m.textContent, /SEQ A exported to LOOP 1 track 2, cell 1\. Capped to 12 beats\./);
+  assert.equal(m.className, 'fehler');
+  await ld.exportiereVonSeq(1, 2);
+  assert.equal(m.textContent, 'SEQ A exported to LOOP 1 track 2, cell 2');
+  assert.equal(m.className, 'ok');
+});

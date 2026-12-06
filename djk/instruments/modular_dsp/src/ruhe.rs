@@ -1,4 +1,5 @@
-//! Sleep eligibility of an effect graph (insert stage sleep, decisions V1 to V3 of round two).
+//! Sleep eligibility of an effect graph (insert stage sleep, decisions V1 to V3 of round two) and of an instrument graph (instrument
+//! mode below: an idle track during playback).
 //!
 //! A host may skip the whole device while the stage's input, output and INNER peak have been below `SCHWELLE` without a gap for the
 //! hold time, as long as the device would only have answered zeros. The device measures what is inside it (`Programm::innere_spitze`:
@@ -25,7 +26,20 @@
 //! modulation matrix target that is an audio port, makes the graph not eligible; tainted data that ends on parameter
 //! ports (a quantized pitch) is harmless. A buffer stage that STORES tainted data is not: its buffer is not advanced while the device sleeps
 //! (a delayed LFO would come back out of phase), so a graph where time-driven data enters the audio port of a stage with audio memory is not eligible. The untainted nodes are the ones the inner peak watches (`getaintet`).
-use crate::format::Graph;
+//!
+//! **Instrument mode** (real-time headroom plan 2026-12-06, decision 5): a graph with a `note` node and no host input (`instrument`)
+//! is checked with the voice in the place of the host input. While no voice is held the outputs `gate`, `trig` and `erste` of `note`
+//! are zero; `hz`, `vel` (it keeps the last velocity after the note-off) and `mod` are sources. The voice-gated generators
+//! (`STIMMGEBUNDEN`: `adsr`, `mseg` with a release to 0, `fm`, `phoenix`, `trommeln`) count as audio blocks of their gate and
+//! trigger ports: zero while gate and trigger are zero and the generator has released. Their state at rest needs no catch-up, and
+//! what they still hold is watched: their output (an untainted node), and through their step's inner peak the operator envelopes of
+//! `fm`, the running voices of `phoenix` and the voices of `trommeln` before the bus. A tone source
+//! (`TON`) whose taint dies in a `mul` with an untainted factor (a product with the voice) before any audio memory needs no catch-up:
+//! its phase is only heard after the next note-on, where the sleeper starts from another phase than a twin that ran (the class of
+//! difference the insert sleep accepts). A tone source that reaches a parameter port of a node outside its tainted region keeps the
+//! time class requirement of the table. A port that a modulation slot drives counts as fed by a source. The host wakes the device on
+//! every voice event; this module only says whether the device may sleep while no voice is held.
+use crate::format::{Graph, Knoten};
 use crate::uebersetzen::ARTEN;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -105,6 +119,66 @@ fn klasse(art: &str) -> Option<Klasse> {
         "komp" => Audio(XLRK),
         _ => return None,
     })
+}
+
+/// The outputs of `note` that are zero while no voice is held (instrument mode); `hz`, `vel` and `mod` keep their value after the
+/// note-off and count as sources
+pub const NOTE_STIMME: &[&str] = &["gate", "trig", "erste"];
+
+const GATE_TRIG: &[&str] = &["gate", "trig"];
+const TRIG: &[&str] = &["trig"];
+
+/// Voice-gated generators of the instrument mode: the kind and the ports that start or hold it. Each is zero while those ports are
+/// zero and it has released, and it comes to rest without a time-driven state that a sleep would have to advance:
+/// * `adsr` (adsr.rs `prozess`): a low gate sends attack and decay to the release, the release multiplies by a factor below 1 and
+///   snaps to exactly 0 (`Ruhe`) below 1e-6, above the sleep threshold, so a silent adsr is at rest.
+/// * `mseg` (mseg.rs): only with a sustain stage or a loop and every stage from the release stage on at level 0 (`mseg_ruht`): a low
+///   gate then runs from the current level to 0 and holds 0 (`Fertig`). Without sustain or loop its stages run on after the strike
+///   whatever the gate, and a release stage above 0 can rise from silence: not admitted.
+/// * `fm` (fm.rs `Huelle`): every operator envelope goes to its release on a low gate and snaps to exactly 0; the operator phases are
+///   tone phases (and are reset by a trig with `sync`); the step reports the largest envelope of its live operators as inner peak,
+///   so a modulator that still rings behind a silent carrier keeps the device awake.
+/// * `phoenix` (phoenix.rs `prozess`): a voice that never had a note, or whose gate fell more than `ausklang` ms ago, returns 0 and
+///   does no work; until then it keeps scanning its file, also through a silent stretch. The step reports every sample with a running
+///   voice as inner peak (1), so a sleeping phoenix has no running voice.
+/// * `trommeln` (trommeln.rs): a struck voice decays to `Art::Still` below 1e-4; the step reports every voice sample as inner peak (a
+///   voice can ring behind a closed bus level), the bus smoothers take their targets at the wake (`Schritt::nach_schlaf`).
+pub const STIMMGEBUNDEN: &[(&str, &[&str])] = &[("adsr", GATE_TRIG), ("mseg", GATE_TRIG), ("fm", GATE_TRIG), ("phoenix", GATE_TRIG), ("trommeln", TRIG)];
+
+/// Tone sources whose free phase is only heard after the next note-on when their taint dies in a product with the voice. `rauschen`
+/// needs no catch-up anyway (`Zufall`); the oscillators of `fm` are inside the voice-gated block; `wavetable` stays unknown.
+pub const TON: &[&str] = &["saege", "puls", "dreieck", "sinus"];
+
+/// The graph is checked in instrument mode: it has a `note` node and no host input
+pub fn instrument(g: &Graph) -> bool { g.knoten.iter().any(|k| k.art == "note") && !g.knoten.iter().any(|k| k.art == "eingang") }
+
+/// Does the inner peak watch output `port` of an untainted node of kind `art`? Every output, except the outputs of `note` that are
+/// sources (only reached in instrument mode, where the `note` node itself is not tainted)
+pub fn wache_port(art: &str, port: &str) -> bool { art != "note" || NOTE_STIMME.contains(&port) }
+
+/// `mseg` with a sustain stage or a loop whose stages from the release on are all at level 0: a low gate runs to 0 and stays there
+fn mseg_ruht(werte: &BTreeMap<String, f32>) -> bool {
+    let w = |n: &str| wert("mseg", werte, n);
+    let stufen = w("stufen").clamp(1.0, 8.0) as usize;
+    let freigabe = if w("von") > 0.0 { w("bis") } else { w("halt") };
+    if freigabe <= 0.0 { return false; }
+    (freigabe as usize..stufen).all(|i| w(&format!("p{}", i + 1)) == 0.0)
+}
+
+/// The ports of a node that start or hold it, when it is an admitted voice-gated generator in instrument mode
+fn stimmgebunden(k: &Knoten, instrument: bool) -> Option<&'static [&'static str]> {
+    if !instrument { return None; }
+    let (_, ports) = STIMMGEBUNDEN.iter().find(|(a, _)| *a == k.art)?;
+    if k.art == "mseg" && !mseg_ruht(&k.werte) { return None; }
+    Some(ports)
+}
+
+/// The silence class of a node: in instrument mode an admitted voice-gated generator is an audio block of its gate and trigger
+fn klasse_von(k: &Knoten, instrument: bool) -> Option<Klasse> {
+    match stimmgebunden(k, instrument) {
+        Some(ports) => Some(Klasse::Audio(ports)),
+        None => klasse(&k.art),
+    }
 }
 
 /// Wert eines festen Knotenwerts: given value, else the declared default, else 0
@@ -286,28 +360,43 @@ fn art_grund(art: &str, id: &str) -> Option<String> {
 }
 
 /// The node ids whose outputs can be non-zero while the host input is silent, grown to a fixpoint (a delayed edge may close a loop).
-/// The nodes NOT in the set carry host audio: the inner peak watches their outputs, and their audio memory counts.
+/// The nodes NOT in the set carry host audio: the inner peak watches their outputs, and their audio memory counts. In instrument mode
+/// (`instrument`) the voice takes the place of the host input; the `note` node is then not in the set, only its outputs that are not
+/// in `NOTE_STIMME` are sources (`wache_port`).
 pub(crate) fn getaintet(g: &Graph) -> BTreeSet<String> {
+    getaintet_mit(g, instrument(g))
+}
+
+fn getaintet_mit(g: &Graph, instrument: bool) -> BTreeSet<String> {
     let art_von: BTreeMap<&str, (&str, &BTreeMap<String, f32>)> = g.knoten.iter().map(|k| (k.id.as_str(), (k.art.as_str(), &k.werte))).collect();
+    // instrument mode: a port that a modulation slot drives counts as fed by a source (the matrix adds to it, a unipolar or inverted
+    // slot even from a silent source)
+    let moduliert: BTreeSet<&str> = if instrument { g.modulation.iter().map(|s| s.ziel.as_str()).collect() } else { BTreeSet::new() };
     let mut nz: BTreeSet<&str> = BTreeSet::new();
     for k in &g.knoten {
         // a constant of 0 is silent; every other source counts as tainted; a kind without a class counts as tainted (nobody watches it)
-        let quelle = match klasse(&k.art) {
+        let quelle = match klasse_von(k, instrument) {
+            Some(Klasse::Quelle) if instrument && k.art == "note" => false,
             Some(Klasse::Quelle) => k.art != "konst" || wert("konst", &k.werte, "wert") != 0.0,
             Some(_) => false,
             None => true,
         };
         if quelle { nz.insert(k.id.as_str()); }
     }
+    // does the output `von` (`node.port`) carry tainted data
+    let von_nz = |nz: &BTreeSet<&str>, von: &str| -> bool {
+        let (n, p) = von.split_once('.').unwrap_or((von, ""));
+        nz.contains(n) || (instrument && art_von.get(n).is_some_and(|(art, _)| !wache_port(art, p)))
+    };
     // does `port` of `id` see tainted data (an edge from a tainted node, or a fixed non-zero value without an edge)
     let port_nz = |nz: &BTreeSet<&str>, id: &str, port: &str| -> bool {
         let ziel = format!("{id}.{port}");
+        if moduliert.contains(ziel.as_str()) { return true; }
         let mut kante = false;
         for e in &g.kanten {
             if e.nach == ziel {
                 kante = true;
-                let von = e.von.split_once('.').map_or(e.von.as_str(), |(n, _)| n);
-                if nz.contains(von) { return true; }
+                if von_nz(nz, &e.von) { return true; }
             }
         }
         if kante { return false; }
@@ -319,7 +408,7 @@ pub(crate) fn getaintet(g: &Graph) -> BTreeSet<String> {
         let mut geaendert = false;
         for k in &g.knoten {
             if nz.contains(k.id.as_str()) { continue; }
-            let neu = match klasse(&k.art) {
+            let neu = match klasse_von(k, instrument) {
                 Some(Klasse::Und) => port_nz(&nz, &k.id, "a") && port_nz(&nz, &k.id, "b"),
                 Some(Klasse::Oder(ports)) | Some(Klasse::Audio(ports)) => ports.iter().any(|p| port_nz(&nz, &k.id, p)),
                 _ => false,
@@ -331,34 +420,91 @@ pub(crate) fn getaintet(g: &Graph) -> BTreeSet<String> {
     nz.into_iter().map(str::to_string).collect()
 }
 
-/// Checks the graph and sums its buffer bound at `sr`.
+/// Instrument mode: why a node makes the graph not eligible, judged with the taint (None: the node is fine here; a tone source is
+/// judged by `ton_reicht` after the output check)
+fn instrument_grund(k: &Knoten, nz: &BTreeSet<String>) -> Option<String> {
+    let (art, id) = (k.art.as_str(), k.id.as_str());
+    if STIMMGEBUNDEN.iter().any(|(a, _)| *a == art) {
+        if stimmgebunden(k, true).is_none() {
+            return Some(format!("block kind `mseg` (node {id}): without a sustain stage or loop, or with a release stage above 0, its stages run on with the gate low and are not caught up after a sleep"));
+        }
+        if nz.contains(id) {
+            return Some(format!("block kind `{art}` (node {id}): its gate or trigger does not come from the voice alone, so it sounds or runs on its own"));
+        }
+        return None;
+    }
+    if TON.contains(&art) { return None; }
+    art_grund(art, id)
+}
+
+/// Instrument mode: the tainted region that tone source `start` feeds may only end in a product with an untainted factor (or at the
+/// output, which the output check refuses on its own). An edge from the region into any other port of an untainted node, or a
+/// modulation slot fed from the region, hears its phase at any time: the source keeps the table's time class `Nein`.
+fn ton_reicht(g: &Graph, nz: &BTreeSet<String>, start: &str) -> Option<String> {
+    let art_von: BTreeMap<&str, &Knoten> = g.knoten.iter().map(|k| (k.id.as_str(), k)).collect();
+    let knoten = |s: &str| -> String { s.split_once('.').map_or(s, |(n, _)| n).to_string() };
+    let mut offen = vec![start.to_string()];
+    let mut gesehen: BTreeSet<String> = BTreeSet::from([start.to_string()]);
+    let art = art_von.get(start).map_or("", |k| k.art.as_str());
+    while let Some(id) = offen.pop() {
+        for e in g.kanten.iter().filter(|e| knoten(&e.von) == id) {
+            let n = knoten(&e.nach);
+            if nz.contains(&n) {
+                if gesehen.insert(n.clone()) { offen.push(n); }
+                continue;
+            }
+            match art_von.get(n.as_str()).and_then(|k| klasse_von(k, true)) {
+                Some(Klasse::Und) | Some(Klasse::Ausgang) => {}
+                _ => return Some(format!("block kind `{art}` (node {start}): its phase is heard at the port `{}` outside the voice product, a sleep would not advance it", e.nach)),
+            }
+        }
+        for s in &g.modulation {
+            if knoten(&s.quelle) == id || s.via.as_deref().is_some_and(|v| knoten(v) == id) {
+                return Some(format!("block kind `{art}` (node {start}): its phase drives the modulation target `{}`, a sleep would not advance it", s.ziel));
+            }
+        }
+    }
+    None
+}
+
+/// Checks the graph and sums its buffer bound at `sr`. A graph with a `note` node and no host input is checked in instrument mode
+/// (module doc): the verdict then says whether the device may sleep while no voice is held.
 pub fn pruefe(json: &str, sr: f32) -> Urteil {
-    let g = match Graph::lies(json).and_then(|g| crate::makro::aufloesen(g).map_err(|e| e.to_string())) {
-        Ok(g) => g,
-        Err(e) => return Urteil::nein(format!("graph unreadable: {e}")),
-    };
+    match Graph::lies(json).and_then(|g| crate::makro::aufloesen(g).map_err(|e| e.to_string())) {
+        Ok(g) => pruefe_graph(&g, sr),
+        Err(e) => Urteil::nein(format!("graph unreadable: {e}")),
+    }
+}
+
+/// `pruefe` on a graph that is already read and has its macros resolved (the translator asks it once per load)
+pub fn pruefe_graph(g: &Graph, sr: f32) -> Urteil {
     if !(sr.is_finite() && sr > 0.0) {
         return Urteil::nein("bad sample rate".to_string());
     }
-    let mut art_von: BTreeMap<&str, &str> = BTreeMap::new();
+    let instrument = instrument(g);
+    let mut art_von: BTreeMap<&str, &Knoten> = BTreeMap::new();
     let (mut summe, mut grenze) = (0u64, 0u64);
     let mut laengster = String::new();
+    // instrument mode: the kinds are judged with the taint (a voice-gated generator is fine when the voice alone drives it)
+    let nz_instrument = if instrument { getaintet_mit(g, true) } else { BTreeSet::new() };
     for k in &g.knoten {
-        if let Some(grund) = art_grund(&k.art, &k.id) { return Urteil::nein(grund); }
+        let grund = if instrument { instrument_grund(k, &nz_instrument) } else { art_grund(&k.art, &k.id) };
+        if let Some(grund) = grund { return Urteil::nein(grund); }
         let (s, l) = speicher(&k.art, &k.werte, sr as f64);
         summe += s;
         if l > grenze { grenze = l; laengster = format!("{} ({})", k.art, k.id); }
-        art_von.insert(k.id.as_str(), k.art.as_str());
+        art_von.insert(k.id.as_str(), k);
     }
-    let nz = getaintet(&g);
+    let nz = if instrument { nz_instrument } else { getaintet(g) };
     let port_nz = |id: &str, port: &str| -> bool {
         let ziel = format!("{id}.{port}");
         let mut kante = false;
         for e in &g.kanten {
             if e.nach == ziel {
                 kante = true;
-                let von = e.von.split_once('.').map_or(e.von.as_str(), |(n, _)| n);
+                let (von, p) = e.von.split_once('.').unwrap_or((e.von.as_str(), ""));
                 if nz.contains(von) { return true; }
+                if instrument && art_von.get(von).is_some_and(|k| !wache_port(&k.art, p)) { return true; }
             }
         }
         if kante { return false; }
@@ -385,13 +531,19 @@ pub fn pruefe(json: &str, sr: f32) -> Urteil {
         let Some((id, port)) = s.ziel.split_once('.') else {
             return Urteil::nein(format!("modulation target `{}` unreadable", s.ziel));
         };
-        let Some(art) = art_von.get(id) else {
+        let Some(k) = art_von.get(id) else {
             return Urteil::nein(format!("modulation target `{}` names no node", s.ziel));
         };
-        if let Some(Klasse::Audio(ports)) = klasse(art) {
+        if let Some(Klasse::Audio(ports)) = klasse_von(k, instrument) {
             if ports.contains(&port) {
-                return Urteil::nein(format!("modulation target `{}` is an audio port ({art})", s.ziel));
+                return Urteil::nein(format!("modulation target `{}` is an audio port ({})", s.ziel, k.art));
             }
+        }
+    }
+    // instrument mode: a tone source may only be heard through the voice product
+    if instrument {
+        for k in g.knoten.iter().filter(|k| TON.contains(&k.art.as_str())) {
+            if let Some(grund) = ton_reicht(g, &nz, &k.id) { return Urteil::nein(grund); }
         }
     }
     Urteil { tauglich: true, grenze: grenze.max(1), summe: summe.max(1), laengster, grund: String::new() }
