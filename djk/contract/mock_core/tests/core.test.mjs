@@ -28,7 +28,7 @@ test('Fehlerfall: Mutation "Rampe in Samples statt Beats" verschiebt das Ende (I
   assert.equal(r.ok, false);
 });
 
-// Storno selbst quittiert [1, 2] ohne fertig, wie der Kern von 08 (Andreas 2026-09-25, review-08.json).
+// Storno selbst quittiert [1, 2] ohne fertig, wie der Kern von 08 (Andreas 2026-09-25, archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/review-08.json).
 // Liefert K.sofort für /k/storno ein fertig (3), bekommt der Handler hier eine Ausnahme.
 test('storno: wartende Rampe storniert (8), Storno selbst 1-2; Storno einer gestarteten -> abgelehnt zu_spaet', () => {
   const r = fahre([

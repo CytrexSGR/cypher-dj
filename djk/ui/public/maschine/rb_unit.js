@@ -22,7 +22,7 @@ import { RB_BASIS, schritteAusZelle, zelleAusSchritten, setzeSchritt } from './r
 const NAMEN = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'];
 const SCHWARZ = new Set([1, 3, 6, 8, 10]);
 const TASTEN_TEXT = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B', 'C'];
-export const RB_KNOEPFE = [['cutoff', 'CUTOFF'], ['resonanz', 'RESONANCE'], ['env_mod', 'ENV MOD'], ['decay', 'DECAY'], ['accent', 'ACCENT'], ['lautstaerke',
+export const RB_KNOEPFE = [['cutoff', 'CUTOFF'], ['resonanz', 'RESONANCE'], ['env_mod', 'ENV MOD'], ['decay', 'DECAY'], ['accent', 'ACCENT'], ['tune', 'TUNE'], ['lautstaerke',
   'VOLUME']];
 export const HINWEIS = 'This pattern has notes the face does not show (kept as they are)';
 const EPS = 1e-6;
@@ -165,7 +165,7 @@ export function baueRbEinheit(slot, ctx, nr) {
     const box = el('div', 'rb-knopf-box'); box.dataset.regler = key;
     const k = knopf(reglerWert(key) ?? KNOPF_NEUTRAL, (v) => beiKnopf(key, v), { klasse: 'knopf rb-knopf', label: text, titel: text, min: 0, max: 1,
       neutral: KNOPF_NEUTRAL, rund: 1000,
-      schritt: 0.02 });
+      schritt: key === 'tune' ? 1 / 24 : 0.02 });
     k.knoten.dataset.regler = key;
     gesteEnde(k.knoten, () => { if (schmutzig.has(key)) schreibeRegler(key, lokalWerte[key]); });
     // the knob itself already ran beiKnopf(neutral) (strip.js dblclick: value, lokalWerte, ctx.live); this writes the cell

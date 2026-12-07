@@ -3,7 +3,7 @@
 // host (aendere, fuegePluginEin); other views list the rows and say where to place them.
 import { baueAbschnitt } from './abschnitt.js';
 import { GERAET_TYP, geraetNutzlast, instrumentBefehl, effektBefehl } from '../production/drag.js';
-import { eintraege, geraeteHtml, filterHtml, geraetKey, pluginZeilenHtml, pluginNutzlast, pluginGrund, pluginSpurBefehl } from '../production/devices_browser.js';
+import { eintraege, geraeteHtml, filterHtml, geraetKey, pluginZeilenHtml, pluginNutzlast, pluginGrund, pluginSpurBefehl, nachlesenNach } from '../production/devices_browser.js';
 import { leseAchse, beiAchse } from '../instrument_groups.js';
 import { FAVORITEN_SLUG as FAVORITEN, ZULETZT_SLUG } from '../usage.js';
 import { postenVonGeraet } from '../collections.js';
@@ -164,6 +164,7 @@ export function baueGeraeteAbschnitt(host, dienste = {}) {
       if (!kannPlatzieren && pluginNutzlast(p)) { li.draggable = false; li.title = 'Open PRODUCTION to place devices'; }
     });
   }
+  let scanTimer = 0;
   async function ladePlugins() {
     const q = new URLSearchParams({ text: suche.value.trim(), art: '', format: format.value });
     const r = await host.holeGet(`/plugins?${q}`);
@@ -172,6 +173,9 @@ export function baueGeraeteAbschnitt(host, dienste = {}) {
     pluginsDa = true;
     if (r.status === 200 && Array.isArray(liste)) { plugins = liste; stand.textContent = ''; zeichnePlugins(); }
     else stand.textContent = `Plugins: ${r.j?.text ?? 'not available'}`;
+    clearTimeout(scanTimer);
+    const nach = nachlesenNach(r, a.wurzel.isConnected);   // a scan runs: read again until it ends
+    if (nach) { stand.textContent = 'Scanning…'; scanTimer = setTimeout(ladePlugins, nach); }
   }
   async function scanne() {
     stand.textContent = 'Scanning…';

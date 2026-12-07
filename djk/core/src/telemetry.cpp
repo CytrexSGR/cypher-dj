@@ -23,7 +23,7 @@ void Zyklusmesser::anfang(uint32_t treiber_frame, uint64_t zyklus_us, int64_t je
     const int32_t d = static_cast<int32_t>(treiber_frame - letzter_frame_ - letzte_n_);
     if (d != 0) {
       // Jede Unstetigkeit der Frame-Zeit ist eine Lücke. Ausgelassene Perioden nur bei kleinen positiven Sprüngen
-      // (bis 16 Perioden, wie proben/10-robustheit-betrieb/src/xrunmesser.c); größere oder negative Sprünge sind ein
+      // (bis 16 Perioden, wie archiv/vor-aufraeumen-2026-12-07:proben/10-robustheit-betrieb/src/xrunmesser.c); größere oder negative Sprünge sind ein
       // Treiberwechsel (ADR 004: außen neu verankern, gemeldet mit zyklen = 0).
       const bool klein = d > 0 && d <= 16 * static_cast<int32_t>(letzte_n_);
       const int32_t zyk = klein ? static_cast<int32_t>((d + letzte_n_ - 1) / letzte_n_) : 0;

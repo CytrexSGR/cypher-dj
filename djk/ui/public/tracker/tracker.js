@@ -1,4 +1,4 @@
-// TRACKER view (plan 2026-11-18-tracker.md, task 2): the fifth view. An encapsulated module like the workbench (werkbank/werkbank.js): app.js calls
+// TRACKER view (plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-11-18-tracker.md, task 2): the fifth view. An encapsulated module like the workbench (werkbank/werkbank.js): app.js calls
 // bindeTracker() once and passes the view switch (zeige/verberge) and every message of /strom (ereignis). Unlike the workbench it shows ANY open
 // project (no marker needed) and never closes or replaces one. The SONG column (song.js) writes the section and pattern commands; later tasks append to BINDER.
 // ctx: like the workbench ctx (st, $, holeJson, holeGet, melde, lies, merke, beimProjekt, beimEreignis, vorBild, beimSichtwechsel, schreiber, aendere,

@@ -1,4 +1,4 @@
-// TRACKER view, the grid (plan 2026-11-18-tracker.md, task 2): the grid itself as DOM rows, the INSTRUMENTS column and the status line.
+// TRACKER view, the grid (plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-11-18-tracker.md, task 2): the grid itself as DOM rows, the INSTRUMENTS column and the status line.
 // The model is grid_model.js (pure projection); this file draws it, moves the cursor and turns the M / S buttons and the column buttons into
 // actions. The only write of this task is spur_aendern {mute|solo} through ctx.aendere. The cursor keys are pure functions (bewegeCursor) so a later task can
 // extend them; later tasks hang their own keys on ctx.beimTaste (a hook returns true when it used the key).
@@ -162,7 +162,7 @@ export function bindeRaster(ctx) {
   // --- drawing ---
   function zellHtml(s, si, sp, z, u, fx) {
     const zelle = u === 'fx' ? s.fxspalten[fx]?.[z] ?? null : s.notenspalten[sp]?.[z] ?? null;
-    const text = u === 'fx' ? fxText(zelle, st.zahlen) : zellText(zelle, u, st.zahlen);
+    const text = u === 'fx' ? fxText(zelle, st.zahlen) : zellText(zelle, u, st.zahlen, s.kit === true);
     const klassen = ['t-c', `u-${u}`];
     if (u === 'fx' ? zelle === null : (u === 'note' ? !zelle?.note && !zelle?.aus : !zelle?.note)) klassen.push('leer');
     if (u === 'fx' && zelle?.kurve) klassen.push('kurve');

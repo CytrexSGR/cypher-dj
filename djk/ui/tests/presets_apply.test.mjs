@@ -38,7 +38,7 @@ function rustWert(x, konst = {}) {
 function rustDefs() {
   const src = fs.readFileSync(path.join(REPO, 'djk/instruments/rb_dsp/src/parameter.rs'), 'utf8');
   const konst = Object.fromEntries([...src.matchAll(/^pub const ([A-Z][A-Z0-9_]*): f32 = ([^;]+);/gm)].map((m) => [m[1], m[2]]));
-  const rumpf = /pub fn defs\(\) -> \[Def; 7\] \{([\s\S]*?)\n\}/.exec(src)[1];
+  const rumpf = /pub fn defs\(\) -> \[Def; 8\] \{([\s\S]*?)\n\}/.exec(src)[1];
   const aus = {};
   for (const m of rumpf.matchAll(/Def \{ id: "(\w+)",[^]*?vorgabe: ([^,]+(?:\([^)]*\))?),\s*bereich: Bereich::(\w+)(?: \{ min: ([^,]+(?:\([^)]*\))?), max: ([^,]+(?:\([^)]*\))?)(?:, faktor: ([^}]+?))? \})?,/g)) {
     aus[m[1]] = { vorgabe: rustWert(m[2], konst), art: m[3], ...(m[4] ? { min: rustWert(m[4], konst), max: rustWert(m[5], konst) } : {}), ...(m[6] ? { faktor: rustWert(m[6], konst) } : {}) };
@@ -47,13 +47,13 @@ function rustDefs() {
 }
 const nah = (a, b, rel = 1e-6) => Math.abs(a - b) <= rel * Math.max(1, Math.abs(b));
 
-test('rb338 mapping: drift pin against parameter.rs defs() (kind, range, skew factor, default) for all seven parameters', () => {
+test('rb338 mapping: drift pin against parameter.rs defs() (kind, range, skew factor, default) for all eight parameters', () => {
   const r = rustDefs();
   assert.deepEqual(Object.keys(r), RB_PARAMETER);
   assert.deepEqual(Object.keys(RB_DEFS), RB_PARAMETER);
   for (const [name, d] of Object.entries(r)) {
     const t = RB_DEFS[name];
-    assert.equal(t.art, { Linear: 'linear', Schief: 'schief', Schalter: 'schalter' }[d.art], name);
+    assert.equal(t.art, { Linear: 'linear', Schief: 'schief', Schalter: 'schalter', Ganz: 'ganz' }[d.art], name);
     for (const k of ['min', 'max', 'faktor', 'vorgabe']) {
       if (d[k] === undefined) { assert.equal(t[k], k === 'vorgabe' ? t[k] : undefined, `${name}.${k}`); continue; }
       assert.ok(nah(t[k], d[k]), `${name}.${k}: ${t[k]} vs Rust ${d[k]}`);
@@ -107,7 +107,7 @@ test('plan: rb338 preset on an rb338 track → one spur_aendern with normalised 
   assert.deepEqual([b.befehl, b.spur_id, b.geraet.art, b.geraet.name, b.geraet.preset], ['spur_aendern', 's1', 'intern', 'rb338', 'werk:rb338/dark-dub']);
   assert.ok(nah(b.geraet.parameter.cutoff, rbNorm('cutoff', 200)));
   assert.equal(b.geraet.parameter.wellenform, 1);
-  assert.deepEqual(Object.keys(b.geraet.parameter).sort(), [...RB_PARAMETER].sort());
+  assert.deepEqual(Object.keys(b.geraet.parameter).sort(), RB_PARAMETER.filter((k) => k !== 'tune').sort());   // a preset from before TUNE leaves it alone
   assert.deepEqual(plan.uebersprungen, []); assert.equal(plan.hinweise, undefined);
   assert.match(plan.label, /Dark Dub/);
   // the plan runs as one command list on the project (valid values)

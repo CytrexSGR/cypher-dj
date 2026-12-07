@@ -4,7 +4,7 @@
 const KNOB_ANZAHL_MAX = 64;
 
 /** Panel parameter of the RB-338 hand panel -> parameter name of the plug-in in the host (lib.rs). */
-export const RB338_HOST_NAME = { lautstaerke: 'Volume', wellenform: 'Square', cutoff: 'Cutoff', resonanz: 'Resonance', env_mod: 'Env Mod', decay: 'Decay', accent: 'Accent' };
+export const RB338_HOST_NAME = { lautstaerke: 'Volume', wellenform: 'Square', cutoff: 'Cutoff', resonanz: 'Resonance', env_mod: 'Env Mod', decay: 'Decay', accent: 'Accent', tune: 'Tune' };
 
 /** Panel name k<n> <-> host name `Knob n`. */
 export const knobHostName = (param) => { const m = /^k([1-9]|[1-5][0-9]|6[0-4])$/.exec(param); return m ? `Knob ${m[1]}` : null; };

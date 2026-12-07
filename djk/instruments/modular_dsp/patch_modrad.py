@@ -18,7 +18,7 @@ import ausbau as A  # noqa: E402
 
 
 def schreibe(pfad, g):
-    """The layout of patch_mono_ausbau.py: regler_namen wrapped six to a line, one node or edge per line."""
+    """One node or edge per line, regler_namen wrapped six to a line."""
     out = ["{"]
     keys = list(g)
     for i, k in enumerate(keys):

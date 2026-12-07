@@ -467,6 +467,25 @@ int main() {
     PRUEF(s.quittung(lang, 6) && s.quittung(lang, 6)->grund == "ausserhalb_bereich");
   }
 
+  // 10) Jump at the track end (t_1c118872): without a loop the core refuses a jump whose target lies outside the material
+  //     (receipt 6 ausserhalb_bereich) instead of acknowledging it as executed. Control: a jump inside is fine.
+  {
+    Lauf e;
+    e.zyklen(10 * N);
+    e.laden(1, "e9e9000000000001");   // 64 beats
+    e.zyklen(20 * N);
+    e.fader(1, 0.0f, 2.0);
+    e.start(1, 8.0, 40.0);            // source beat 40 at master beat 8
+    const int64_t ok = e.sprung(1, 12.0, 2.0, 1, 0.0);        // inside
+    const int64_t ende = e.sprung(1, 16.0, 20.0, 1, 0.0);     // source ~70 > 64: beyond the end
+    const int64_t davor = e.sprung(1, 20.0, -200.0, 1, 0.0);  // before the start
+    e.zyklen(24 * SPB);
+    PRUEF(e.quittung(ok, 2));
+    PRUEF(e.quittung(ende, 6) && e.quittung(ende, 6)->grund == "ausserhalb_bereich");
+    PRUEF(!e.quittung(ende, 2));
+    PRUEF(e.quittung(davor, 6) && e.quittung(davor, 6)->grund == "ausserhalb_bereich");
+  }
+
   fs::remove_all(AB);
   PRUEF_ENDE();
 }

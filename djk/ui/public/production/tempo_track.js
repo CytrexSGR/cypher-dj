@@ -2,9 +2,8 @@
 // No DOM; the DOM is tempo_track_operation.js. An entry { beat, bpm, rampe_beats? } is drawn at beatZuX(beat); a ramp (rampe_beats > 1) is a bar up to
 // the beat where it ends. The commands are built here and refuse on the page what the server would refuse, with the server's wording where it has one.
 import { bpmBei, rampeEnde } from './tempo_map.js';
-import { markerZielBeat, markerZugErkannt, markerSichtbar, MARKER_ZUG_PX } from './marker.js';
+import { markerZielBeat, markerZugErkannt, markerSichtbar } from './marker.js';
 
-export const TEMPO_LEISTE_HOEHE = 16;       // px (production.css .p-tempo-leiste has the same value)
 export const TEMPO_BPM_MIN = 60;            // the project's tempo range (project/model_types.ts TEMPO_MIN / TEMPO_MAX)
 export const TEMPO_BPM_MAX = 200;
 export const TEMPO_RAMPE_MAX = 100000;      // beats, as MAX_BEAT of the model
@@ -12,7 +11,6 @@ export const TEMPO_AUS_TEXT = 'Map off (the hand took the tempo)';
 export const TEMPO_AN_TEXT = 'Map on again';
 export const TEMPO_AN_AKTION = 'tempo_karte_an';   // proj_transport {aktion}
 export const TEMPO_LIVE_TEXT = 'The live container has no tempo map';
-export const TEMPO_ZUG_PX = MARKER_ZUG_PX;
 export const tempoZugErkannt = markerZugErkannt;
 export const tempoSichtbar = markerSichtbar;
 const EPS = 1e-9;

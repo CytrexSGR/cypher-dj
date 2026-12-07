@@ -1,4 +1,4 @@
-// Scheibe 11, Task 13: Angriffsfälle a3 bis a5 aus proben/09-ki-steuerung/nachpruefung/angriff.mjs, portiert.
+// Scheibe 11, Task 13: Angriffsfälle a3 bis a5 aus archiv/vor-aufraeumen-2026-12-07:proben/09-ki-steuerung/nachpruefung/angriff.mjs, portiert.
 // Jeder Fall mit Negativ-Kontrolle (derselbe Aufbau ohne den auslösenden Umstand) wie im Original.
 // Ergebnis des Prototyps (angriff_ergebnis.json): a3 Sprung 0,4; a4 Sprung 0,3675; a5 Plan abgebrochen, A bei 0,5941.
 #include "check.h"

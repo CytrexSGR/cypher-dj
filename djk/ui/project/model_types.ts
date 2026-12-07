@@ -855,7 +855,7 @@ export const ID = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/;          // kein „/": Wiede
 export const FARBE = /^#[0-9a-fA-F]{6}$/;
 export const SHA = /^[0-9a-f]{64}$/;
 // Parameter des RB-338 (Spec 2.4 und 6.4, aus rb_dsp::parameter::IDS). Alles andere lehnen Befehle als argument_unbekannt ab.
-export const RB_PARAMETER: readonly string[] = ['lautstaerke', 'wellenform', 'cutoff', 'resonanz', 'env_mod', 'decay', 'accent'];
+export const RB_PARAMETER: readonly string[] = ['lautstaerke', 'wellenform', 'cutoff', 'resonanz', 'env_mod', 'decay', 'accent', 'tune'];
 // Baukasten S20: a graph as the device of an instrument track. Knobs k1..k64 (0..1; absent = the graph's `vorgabe`). The graph name rule equals
 // GRAPH_NAME in graphs.ts and kit_name_ok in the kern (pinned by tests/project_bk_device.test.mjs). MAX_BK_SPUREN equals ARR_BK_MAX in
 // core/include/cypherdj/arr_playback.h (pinned by tests/project_bk_device.test.mjs, regex on the header; 8 until 2026-11-18, 16 until groove machines K5).

@@ -185,7 +185,7 @@ function kurvenFuer(art: SpurArt, maschine: Maschine, s: Spur, f: Fenster, kit: 
   }
   for (const [name, w] of Object.entries(kit)) {
     if (geschrieben.has(name)) continue;
-    if (art === 'rb' && !RB_ZIEL.includes(name)) continue;   // wellenform, decay, accent: track parameter, see maschineZuArrangement
+    if (art === 'rb' && !RB_ZIEL.includes(name)) continue;   // wellenform, decay, accent, tune: track parameter, see maschineZuArrangement
     const d = rund(w - basis(art, s, name));
     if (Math.abs(d) > KIT_EPS) out.push({ ziel: `geraet.${name}`, punkte: [{ beat: 0, wert: d }] });
   }
@@ -238,7 +238,7 @@ export function maschineZuArrangement(ziel: Projekt, quelle: { maschine: Maschin
     if (fl.length === 0) { stumm.push(name); return; }
     const geraet = structuredClone(s.geraet ?? { art: 'intern' }) as { parameter?: Record<string, number> };
     if (arten[t] === 'rb') {
-      for (const knopf of ['wellenform', 'decay', 'accent']) {
+      for (const knopf of ['wellenform', 'decay', 'accent', 'tune']) {
         const werte = fen[t].fenster.flatMap((_, i) => (s.mzellen?.[abschnitte[i].muster - 1] ? [kits[t][i][knopf] ?? basis(arten[t], s, knopf)] : []));
         if (werte.length === 0) continue;
         const lo = Math.min(...werte), hi = Math.max(...werte);

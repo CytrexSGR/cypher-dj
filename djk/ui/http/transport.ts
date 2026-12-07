@@ -1,14 +1,14 @@
 // HTTP-Bausteine der Oberfläche (Plan 2026-10-15-d1-s1, Task 8). Wortgleich aus server.ts herausgezogen, kein neues Verhalten.
 import type http from 'node:http';
 import { grundText } from './reasons.ts';
+import { herkunftOk } from '../../contract/lokal_schutz.ts';
 
 // Plan-Review M3: jede Webseite im Browser kann an 127.0.0.1 POSTen. Nur json (erzwingt beim Browser einen Preflight, den
 // dieser Server nicht beantwortet → 415 sonst) und nur ohne Origin oder mit der eigenen (→ 403 sonst). Rangfolge: erst Content-Type.
 export function fremdePost(q: http.IncomingMessage, port: number, auch?: string): 403 | 415 | null {   // auch: one more own origin (the tablet listener's)
   if (!String(q.headers['content-type'] ?? '').toLowerCase().startsWith('application/json')) return 415;
-  const herkunft = q.headers.origin;   // Review F2: die Seite darf auch unter localhost geöffnet sein
-  if (herkunft !== undefined && herkunft !== `http://127.0.0.1:${port}` && herkunft !== `http://localhost:${port}` && herkunft !== auch) return 403;
-  return null;
+  // Review F2: die Seite darf auch unter localhost geöffnet sein (the origin rule lives in contract/lokal_schutz.ts, shared with hub and cue server)
+  return herkunftOk(q.headers.origin, port, auch) ? null : 403;
 }
 
 export function json(a: http.ServerResponse, code: number, daten: unknown): void {

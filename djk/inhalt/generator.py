@@ -1,6 +1,6 @@
 """Names and versions of the producers that write content (slice 1, task 8). One place, so a change is one edit and the tests can pin it.
 
-C6, decided on bench M22 (messungen/M22-inhalt/BERICHT_tonart.md, branch ara2/bank c3761eef5): key_energy 0.728/0.773 exact on holdout/reference
+C6, decided on bench M22 (archiv/vor-aufraeumen-2026-12-07:messungen/M22-inhalt/BERICHT_tonart.md, branch ara2/bank c3761eef5): key_energy 0.728/0.773 exact on holdout/reference
 against 0.375/0.363 for the own chroma. Mode `offen` instead of `bestand`: it finds 89-95 % of major tracks instead of 39-53 % and loses 4-6
 points only on a 99 % minor truth set. Tuning: the own spectral-peak estimator follows a +-30 ct shift (median error 8 ct); Essentia's
 TuningFrequencyExtractor does not. When its R is low the reading is still written (grade stays `erkannt`) and the CLI line carries the low R

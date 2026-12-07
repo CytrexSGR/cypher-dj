@@ -1,4 +1,4 @@
-// Effekt-Sektion Schritt 1 (Plan 2026-10-11-effekt-sektion.md): Kompressor je Quellkanal im Mixer, nach EQ/Filter, vor dem
+// Effekt-Sektion Schritt 1 (Plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-10-11-effekt-sektion.md): Kompressor je Quellkanal im Mixer, nach EQ/Filter, vor dem
 // Fader. Gelesen wird master_summe_l() (vor master/pegel und Limiter) und der Cue-Ausgang (PFL).
 //  (a) komp/an 0: bitgleich zu einem Mixer, dessen Kompressor nie lief; nach an → aus wieder bitgleich (Zustand geleert)
 //  (b) komp/an 1, T −20, R 4 auf einem 0-dBFS-Sinus in deck/2: Master-Spitze −15 dBFS ±0,3, Anzeige ≈ 15 dB

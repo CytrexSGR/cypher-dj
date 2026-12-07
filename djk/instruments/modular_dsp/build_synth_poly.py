@@ -159,7 +159,8 @@ edge("osc_hz.aus", "sub_hz.hz")
 # Unison: centre saw + three pairs (kopien 2 = one copy at -x, one at +x). The outer pair gets the Detune value in cent, the middle
 # and inner pairs 0.5716 and 0.1774 of it: the JP-8000 spacing. All 7 copies cost the same as one `wavetable` with kopien 7.
 # Table 4 ("analog": sine, triangle, saw, square) resting on the saw frame at pos 2/3 is the old saw table exactly (the null test proves it):
-# the same step patch_wavetable_hull.py made for wavetable-reese. The one position signal `pos` feeds all four nodes.
+# the same step the removed one-off script patch_wavetable_huelle.py made (archiv/vor-aufraeumen-2026-12-07) for wavetable-reese.
+# The one position signal `pos` feeds all four nodes.
 POS_SAEGE = 0.6666667                             # frame 2 of 4 (the saw) = pos 2/3, the centre of knob 45
 node("uc", "wavetable", tabelle=4, kopien=1, saat=11)
 for nm, saat in (("u1", 14), ("u2", 12), ("u3", 13)):

@@ -1,5 +1,5 @@
 // OSC 1.0 kodieren und lesen (INTERFACES §2, §4, §5). Typen: i h d f s.
-// Vorlage: proben/02-uhr-sync-planer/kern/absender.mjs (osc, parse); hier mit f, s, Längenprüfung.
+// Vorlage: archiv/vor-aufraeumen-2026-12-07:proben/02-uhr-sync-planer/kern/absender.mjs (osc, parse); hier mit f, s, Längenprüfung.
 export type OscWert = number | bigint | string;
 
 export interface OscNachricht {

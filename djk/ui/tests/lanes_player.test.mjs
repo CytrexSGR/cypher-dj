@@ -192,3 +192,15 @@ test('without lane or knob value the base comes from the plugin (asked once); a 
   const fremd = JSON.parse(JSON.stringify(q)); fremd.spuren[0].inserts.find((i) => i.id === id).art = 'eq';
   const c = modSpieler(fremd); modEv(c.s, 1); assert.equal(c.s.modTimerLaeuft(), false);
 });
+
+// The core reports status 3 (freeze) for every special run, the real-time export included (arrangement.cpp zustand: sonderlauf), with the true run beat. The export
+// of a project with a host stage plays its plugin lanes from these events (j3.plugin: the offline export ignored the lane before).
+test('status 3 (special run: real-time export, freeze) plays the plugin lanes like status 2; status 1 and 0 do not', () => {
+  const { p, id } = mitHost();
+  const { s, aus } = spieler(mitLane(p, id, 3, RAMPE));
+  tick(s, 0, 3); tick(s, 0.04, 3);
+  assert.equal(aus.length, 2, 'two ticks of an export run send two values');
+  assert.ok(Math.abs(aus[1][1]['3'] - 0.08 / 4) < 1e-9);
+  assert.equal(s.spielt(), true);
+  tick(s, 0.08, 1); assert.equal(s.spielt(), false, 'waiting: no lane in charge');
+});

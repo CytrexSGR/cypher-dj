@@ -5,7 +5,7 @@ Alles in BEAT-ZEIT statt Sekunden: jede zeitliche Größe (Band-Energie, Anschl�
 Modulation) wird auf das Sechzehntel-Raster des Stücks gelegt. Dadurch sind zwei Stücke
 mit verschiedenem Quelltempo direkt vergleichbar, ohne sie vorher zu strecken.
 
-Bänder verschachteln sich in die Bänder des Pegelmessers (meter_page.js: Sub 30-90,
+Bänder verschachteln sich in die Bänder des Pegelmessers (archiv/vor-aufraeumen-2026-12-07:meter_page.js: Sub 30-90,
 Tiefen 90-250, Mitte 250-2000, Höhen >2000) und in die Mixer-EQ-Gruppen
 (Tief <250, Mitte 250-2000, Hoch >2000).
 """

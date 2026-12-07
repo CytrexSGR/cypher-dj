@@ -6,7 +6,7 @@ Zuordnung ohne Kern-Protokoll: der Aufnehmer schreibt den Blockanfang seines ers
 jack_get_cycle_times) in <wav>.json; der Prüfer hat jedes /uhr des Kerns protokolliert (sample, mono_ns je Zyklus).
 Dasselbe mono_ns heißt derselbe Zyklus desselben Treibers, also Aufnahme-Frame 0 = Kern-Sample K0.
 Einsatz = erstes Sample mit |x| > 0,05 nach mindestens 2000 stillen Samples (Vorlage
-proben/01-audio-kern/a-cpp-jack/analyse_klick.py). Versatz d = K0 + Einsatz - llround(sample_at(b)).
+archiv/vor-aufraeumen-2026-12-07:proben/01-audio-kern/a-cpp-jack/analyse_klick.py). Versatz d = K0 + Einsatz - llround(sample_at(b)).
 
 Vor dem Urteil über den Kern wird das Instrument geprüft: Lücken oder Überläufe im Aufnehmer und Sprünge im /uhr-Strom
 während der Aufnahme machen den Lauf unbrauchbar (Rückgabe 2, Lauf wiederholen), nicht rot. Mit --meta (meta.txt von

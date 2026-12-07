@@ -1,4 +1,4 @@
-// The DOCK: the device cards under the tracks, shared by the views that show it (STUDIO and PRODUCTION). Spec 2026-11-16-werkbank-dock-sequencer-design.md, A.
+// The DOCK: the device cards under the tracks, shared by the views that show it (STUDIO and PRODUCTION). Spec archiv/vor-aufraeumen-2026-12-07:docs/superpowers/specs/2026-11-16-werkbank-dock-sequencer-design.md, A.
 // Row SYNTHS: one card per instrument track (the selected one highlighted, a click selects it): letter, name, graph, one chip per insert, + INSERT, CHANGE, OPEN
 // and up to six front knobs of the device, then a card + INSTRUMENT TRACK. Row EFFECTS: one card per return (name, up to four front knobs, LEVEL, ON, OPEN,
 // delete, a chip FROM naming the tracks that send), a card + LOAD EFFECT, and at the right end the MASTER card (insert chips, + INSERT, LEVEL, meter).

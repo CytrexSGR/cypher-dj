@@ -181,3 +181,14 @@ test('Review S4-6: ordner gilt für Muster nicht: 400 filter_nicht_anwendbar, le
   assert.equal((await hole(s.url, '/stoebern?typ=strudel&ordner=')).j.gesamt, 5, 'leerer Wert ist kein Filter');
   assert.equal((await hole(s.url, '/stoebern?typ=strudel')).j.gesamt, 5, 'Negativkontrolle: ohne ordner die volle Liste');
 });
+
+test('liste: a missing sets folder, or one that holds only the journal folder, gives no track or archive entries and does not throw', async (t) => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-mb-')); t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const eigen = path.join(d, 'muster'); fs.mkdirSync(eigen); fs.writeFileSync(path.join(eigen, 'mein.js'), 's("bd*4")\n');
+  const fehlt = await new MusterBibliothek({ eigen, sets: path.join(d, 'gibt-es-nicht') }).liste();
+  assert.deepEqual(fehlt.map((e) => e.id), ['eigen:mein']);
+  const sets = path.join(d, 'sets'); fs.mkdirSync(path.join(sets, 'djk', '2026-12-07_0900'), { recursive: true });   // the Leitstand journal folder, no track.mjs
+  const nurJournal = await new MusterBibliothek({ eigen, sets }).liste();
+  assert.deepEqual(nurJournal.map((e) => e.id), ['eigen:mein']);
+  assert.ok(!nurJournal.some((e) => e.quelle === 'track' || e.quelle === 'dirigent'));
+});

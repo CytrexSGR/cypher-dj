@@ -126,7 +126,7 @@ void ArrRbSenke::auto_parameter_summand(int spur, int param, float delta) noexce
 
 namespace {
 // RB_PARAMETER order (djk/ui/project/model_types.ts, rb_dsp parameter.rs IDS)
-constexpr const char* RB_BASIS_NAME[7] = {"lautstaerke", "wellenform", "cutoff", "resonanz", "env_mod", "decay", "accent"};
+constexpr const char* RB_BASIS_NAME[8] = {"lautstaerke", "wellenform", "cutoff", "resonanz", "env_mod", "decay", "accent", "tune"};
 }  // namespace
 
 void ArrRbSenke::geraet_wert(int spur, int param, float wert, int64_t) noexcept {

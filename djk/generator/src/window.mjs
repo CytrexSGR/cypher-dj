@@ -1,5 +1,5 @@
 // Ereignisse eines Muster-Plans im Beat-Fenster [a, b) und die Teilung auf Bundles (Plan 2026-09-27).
-// 1 Zyklus = 1 Takt = proTakt Beats (4 ohne Angabe, wie proben/06-erzeuger-muster/uhr/sender.mjs; Plan studio-taktart: n/4 -> n).
+// 1 Zyklus = 1 Takt = proTakt Beats (4 ohne Angabe, wie archiv/vor-aufraeumen-2026-12-07:proben/06-erzeuger-muster/uhr/sender.mjs; Plan studio-taktart: n/4 -> n).
 import { noteFuer } from './kit.mjs';
 import { SCOPE } from './strudel.mjs';
 import { PARAMETER, PARAMETER_KIT, BEKANNT_MIDI, BEKANNT_KIT } from './fields_bekannt.mjs';

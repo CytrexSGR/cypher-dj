@@ -3,7 +3,7 @@
 //      (writes katalog.sqlite with both files and aufbau.json; reads the files only)
 //   2  CYPHERDJ_KATALOG=/dev/shm/inhalt3-ziel/katalog.sqlite DJK=<worktree>/djk djk/start/djk-start --instanz e
 //   3  node check/acceptance_inhalt3.mjs --url http://127.0.0.1:52300 --aufbau /dev/shm/inhalt3-ziel/aufbau.json [--ausgabe <folder>]
-// Criteria (plan docs/superpowers/plans/2026-12-02-content-model-slice3.md, B4; bench messungen/M22-inhalt/BERICHT_teil2.md):
+// Criteria (plan docs/superpowers/plans/2026-12-02-content-model-slice3.md, B4; bench archiv/vor-aufraeumen-2026-12-07:messungen/M22-inhalt/BERICHT_teil2.md):
 //   Z1  the harmonic track: the analysis writes chords (producer inhalt.akkorde nnls7.2, at least 10 chords, konf on every detected chord) and at least
 //       0.9 of their time is diatonic to the source's key (the bench measured 0.97 on these tracks)
 //   Z2  a chord correction (one chord renamed to D major, grade justiert) is read back from the merged content and from the clip's region view,

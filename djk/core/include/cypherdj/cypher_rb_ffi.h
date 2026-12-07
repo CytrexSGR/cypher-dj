@@ -6,7 +6,7 @@
 // Am selben Sample: alle_aus vor Note-Ein (egal in welcher Reihenfolge gemeldet); mehrere Note-Ein: die zuletzt gemeldete
 // klingt. Velocity vel/127, über 127 geklemmt, Akzent ab 120. Bis zum ersten Note-Ein nach neu/zuruecksetzen ruht die
 // Stimme: eine Note bei Versatz k ist bitgleich die um k verschobene Note bei Versatz 0 (A3).
-// Parameter: IDs aus rb338 (lautstaerke, wellenform, cutoff, resonanz, env_mod, decay, accent), normiert 0..1, Abbildung,
+// Parameter: IDs aus rb338 (lautstaerke, wellenform, cutoff, resonanz, env_mod, decay, accent, tune), normiert 0..1, Abbildung,
 // Vorgabe (Lautstärke -2.3 dB) und Glättung wie das Plugin; wirksam ab dem nächsten block. Rückgabe 0, -1 ID unbekannt
 // oder Zeiger null, -2 NaN. zuruecksetzen ändert keine Parameter. Transport-Start (live und Render gleich): vorgaben,
 // setze für jeden Parameter der Wiedergabe, zuruecksetzen, dann die Noten des Laufs melden. Kein Aufruf nebenläufig mit

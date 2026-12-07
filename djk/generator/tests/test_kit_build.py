@@ -180,7 +180,7 @@ def test_neue_rolle_perc_aus_auswahl(tmp_path):
 
 def test_cli_ohne_auswahl_bitgleich_zum_echten_battery_kit(tmp_path):
     echt = Path.home() / ".config/cypherdj/kits/battery"
-    liste = Path(__file__).resolve().parents[3] / "battery.json"
+    liste = Path(__file__).resolve().parents[1] / "battery.json"
     import os
     import pytest
     if not os.environ.get("CYPHERDJ_KLANG_BATTERY_SAMPLES"):

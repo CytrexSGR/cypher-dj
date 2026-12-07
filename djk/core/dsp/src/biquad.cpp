@@ -7,7 +7,7 @@ namespace cypherdj::dsp {
 namespace {
 constexpr double kPi = 3.14159265358979323846;
 // Güten der Butterworth-Pole 4. Ordnung: q = 1 / (2 sin((2k−1)π/8)), k = 1, 2
-// (so auch proben/04-mixer-effekte/nachpruefung/lauf2/kreuz_isolator.py).
+// (so auch archiv/vor-aufraeumen-2026-12-07:proben/04-mixer-effekte/nachpruefung/lauf2/kreuz_isolator.py).
 const double kQ1 = 1.0 / (2.0 * std::sin(1.0 * kPi / 8.0));  // 1,3066
 const double kQ2 = 1.0 / (2.0 * std::sin(3.0 * kPi / 8.0));  // 0,5412
 }  // namespace

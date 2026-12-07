@@ -71,6 +71,10 @@ export const pluginNutzlast = (e) => {
 // the command that creates the plugin instrument track (no slot: the server takes the first free host slot; slot_belegt when both are used)
 export const pluginSpurBefehl = (n) => ({ label: `Add ${n.titel ?? 'plugin'} track`,
   befehl: { befehl: 'spur_neu', art: 'instrument', name: String(n.titel ?? 'Plugin').slice(0, 80), geraet: { art: 'wirt', name: 'plugin', plugin_id: n.plugin_id } } });
+// POST /plugins/rescan answers when the scan STARTS; GET /plugins carries {scan: {laeuft}}. While a scan runs the list is read again after
+// SCAN_NACHLESEN_MS, or it stays the one from before the scan (2026-12-06: RESCAN showed "No plugins found" while the scan found 393)
+export const SCAN_NACHLESEN_MS = 1000;
+export const nachlesenNach = (r, verbunden) => (verbunden && r?.status === 200 && r.j?.scan?.laeuft === true ? SCAN_NACHLESEN_MS : 0);
 export function pluginZeilenHtml(liste) {
   if (!liste.length) return '<li class="geraete-leer">No plugins found</li>';
   return liste.map((e, n) => {
@@ -86,7 +90,7 @@ export function bindeGeraeteBrowser(ctx) {
   const wurzel = document.getElementById('geraete-browser');
   if (!wurzel) return;
   let katalog = null, geladen = false, achse = leseAchse();   // achse: the grouping the rows were drawn with (a drag looks its entry up in the same order)
-  let plugins = [], pluginsGeladen = false, pluginTimer = null;
+  let plugins = [], pluginsGeladen = false, pluginTimer = null, scanTimer = 0;
   wurzel.innerHTML = '<div data-teil="geraete">' + geraeteHtml(null) + '</div>'
     + '<div class="plugin-gruppe" data-teil="plugins"><h4>PLUGINS</h4><div class="plugin-kopf">'
     + '<input type="search" class="plugin-suche" placeholder="Search plugins" aria-label="Search plugins">'
@@ -147,6 +151,9 @@ export function bindeGeraeteBrowser(ctx) {
     const liste = Array.isArray(r.j) ? r.j : r.j?.plugins;   // GET /plugins answers {plugins, scan}
     if (r.status === 200 && Array.isArray(liste)) { plugins = liste; pluginsGeladen = true; pl.innerHTML = pluginZeilenHtml(plugins); stand.textContent = ''; }
     else { stand.textContent = `Plugins: ${ctx.antwortText?.(r) ?? 'not available'}`; }
+    clearTimeout(scanTimer);
+    const nach = nachlesenNach(r, wurzel.isConnected);
+    if (nach) { stand.textContent = 'Scanning…'; scanTimer = setTimeout(ladePlugins, nach); }
   }
   suche.addEventListener('input', () => { clearTimeout(pluginTimer); pluginTimer = setTimeout(ladePlugins, 200); });
   format.addEventListener('change', ladePlugins);

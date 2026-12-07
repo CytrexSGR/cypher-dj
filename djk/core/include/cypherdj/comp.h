@@ -1,4 +1,4 @@
-// Kompressor je Quellkanal (Effekt-Sektion, Plan 2026-10-11-effekt-sektion.md): Cypher Komp (Rust komp_dsp über
+// Kompressor je Quellkanal (Effekt-Sektion, Plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-10-11-effekt-sektion.md): Cypher Komp (Rust komp_dsp über
 // hall_ffi), Feed-forward nach Giannoulis, Massberg, Reiss 2012; im Mixer zwischen verarbeite_vor und verarbeite_nach,
 // also nach EQ und Filter, vor dem Fader (Andreas 2026-10-11: „1 ja so“). Knie fest 6 dB, kein Sidechain im Kern.
 #pragma once

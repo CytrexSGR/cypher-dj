@@ -27,9 +27,6 @@ export const langsamsteBpm = (p: MitTempo): number => Math.min(p.tempo_bpm, ...(
 /** True when any ramp of the map ends after `beat`. */
 export const tempoWechselAb = (p: MitTempo, beat: number): boolean => (p.tempo_karte ?? []).some((e) => rampeEnde(e) > beat);
 
-/** True when a tempo change (a ramp end after `von`) starts before `bis`: the stretch von..bis is not one constant tempo. */
-export const tempoWechselZwischen = (p: MitTempo, von: number, bis: number): boolean => (p.tempo_karte ?? []).some((e) => rampeEnde(e) > von && e.beat < bis);
-
 /** Members to spread into a stamp: `{}` without a map, `{ tempo_karte }` with one (a stamp without a map stays byte-identical). */
 export const stempelKarte = (p: MitTempo): { tempo_karte?: TempoEintrag[] } => (hatKarte(p) ? { tempo_karte: p.tempo_karte } : {});
 

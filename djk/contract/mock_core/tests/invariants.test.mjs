@@ -1,5 +1,5 @@
 // node --test tests/invariants.test.mjs: I1 Sub nie doppelt, I2 Master nie leer (Angriffe a1 und a2 aus
-// proben/09-ki-steuerung/nachpruefung/angriff.mjs in Vertragsform), hand_stoppt_a_raus
+// archiv/vor-aufraeumen-2026-12-07:proben/09-ki-steuerung/nachpruefung/angriff.mjs in Vertragsform), hand_stoppt_a_raus
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fahre } from '../sequences_fast.mjs';

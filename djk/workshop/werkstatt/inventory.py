@@ -45,11 +45,6 @@ def sha256_datei(pfad):
     return h.hexdigest()
 
 
-def material_id_von(pfad):
-    """§1.4: erste 16 Hex-Zeichen des SHA-256 der Quelldatei."""
-    return sha256_datei(pfad)[:16]
-
-
 def fassung_name(basis_bpm, r):
     return f"{int(round(basis_bpm * 1000))}_r{int(r)}"
 

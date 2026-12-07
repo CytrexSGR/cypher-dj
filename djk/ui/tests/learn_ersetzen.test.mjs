@@ -166,7 +166,7 @@ test('step entries: stufen is written with a taste entry on a knob row, read bac
 test("ersetzeKnoepfe modus 'folgen': rack macro and bk entries of the place go, other targets and rack entries of other places stay", (t) => {
   const d = ordner(t), s = new LernSpeicher(d);
   platz2(s);
-  s.zuordne({ pfad: 'rack/1/m2', kanal: 16, nr: 30, platz: 2 });
+  s.zuordne({ pfad: 'rack/1/m2', kanal: 16, nr: 40, platz: 2 });   // source of a new entry: the follow drives it, so it goes
   s.zuordne({ pfad: 'rack/1/m3', kanal: 16, nr: 31, platz: 3 });
   const r = s.ersetzeKnoepfe(2, [{ pfad: 'rack/4/m1', kanal: 16, nr: 40 }, { pfad: 'spur/3/bk/1', kanal: 16, nr: 13 }], 'folgen');
   assert.deepEqual(r.plaetze, [2]);
@@ -174,10 +174,19 @@ test("ersetzeKnoepfe modus 'folgen': rack macro and bk entries of the place go, 
   assert.deepEqual(ziele(s, 3), ['rack/1/m3']);
 });
 
+test("ersetzeKnoepfe modus 'folgen' without memory: a rack macro the user learned by hand on a control the follow does not drive stays", (t) => {
+  const d = ordner(t), s = new LernSpeicher(d);
+  platz2(s);
+  s.zuordne({ pfad: 'rack/1/m2', kanal: 16, nr: 30, platz: 2 });   // hand entry, CC 30 is not driven by the follow
+  s.zuordne({ pfad: 'rack/1/m3', kanal: 16, nr: 40, platz: 2 });   // CC 40 is driven by the follow
+  s.ersetzeKnoepfe(2, [{ pfad: 'rack/4/m1', kanal: 16, nr: 40 }], 'folgen');
+  assert.deepEqual(ziele(s, 2), ['deck/1/fader', 'deck/1/pfl', 'erz/5/bk/1', 'erz/5/bk/2', 'rack/1/m2', 'rack/4/m1']);
+});
+
 test("ersetzeKnoepfe modus 'folgen': with only rack entries in neu a bk entry on another control stays and one on a group control goes", (t) => {
   const d = ordner(t), s = new LernSpeicher(d);
   platz2(s);   // erz/5/bk/1 on CC 13, erz/5/bk/2 on CC 14
-  s.zuordne({ pfad: 'rack/1/m1', kanal: 16, nr: 30, platz: 2 });
+  s.zuordne({ pfad: 'rack/1/m1', kanal: 16, nr: 15, platz: 2 });   // CC 15 is a source of neu (any channel)
   const r = s.ersetzeKnoepfe(2, [{ pfad: 'rack/2/m1', kanal: 0, nr: 14 }, { pfad: 'rack/2/m2', kanal: 0, nr: 15 }], 'folgen');
   assert.deepEqual(r.plaetze, [2]);
   assert.deepEqual(ziele(s, 2), ['deck/1/fader', 'deck/1/pfl', 'erz/5/bk/1', 'rack/2/m1', 'rack/2/m2']);

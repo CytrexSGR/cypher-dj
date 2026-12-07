@@ -37,7 +37,7 @@ const krDateien = (dir) => fs.readdirSync(dir).filter((f) => KR_NAME.test(f.repl
 const NOTEN = [0, 1, 2, 3].map((k) => ({ beat: k, laenge: 0.5, ton: 36 + k, vel: 100 }));
 
 // a render variant is described by the graph and the knob values of its track; `schlecht` names a graph the "translator" refuses
-function aufbau({ schlecht = null, projOrdner = null, analyseFehlt = null, maschine = null } = {}) {
+function aufbau({ schlecht = null, projOrdner = null, analyseFehlt = null, maschine = null, schlechtGrund = 'render_fehler' } = {}) {
   const dir = ordner();
   const projekt = lauf(neuesProjekt('T'), [
     { befehl: 'spur_neu', art: 'instrument', name: 'Chord', geraet: { art: 'intern', name: 'bk', graph: 'sem-house-akkord', parameter: { ...KNOEPFE } } },
@@ -70,7 +70,7 @@ function aufbau({ schlecht = null, projOrdner = null, analyseFehlt = null, masch
       const g = v.projekt.spuren.find((s) => s.id === spurId).geraet;
       return { g: g.graph, p: g.parameter, i };
     });
-    if (schlecht && beschr.some((b) => schlecht(b, dir))) throw new AusgabeFehler('render_fehler', 'the translator refused the graph: port filter.x is unwired');
+    if (schlecht && beschr.some((b) => schlecht(b, dir))) throw new AusgabeFehler(schlechtGrund, 'the translator refused the graph: port filter.x is unwired');
     return nimm({ rev: projekt.rev, slug: 'p', tempo_bpm: 120, teile: beschr.map((b) => ({ datei: JSON.stringify(b), spitze_db: -3, frames: 96000 })) });
   } };
   // the fake features: another graph is brighter, more resonance is brighter still
@@ -855,6 +855,22 @@ test('a station whose alternatives only failed in the analysis is not marked ski
   await x.r.ende();
   assert.equal(x.r.starte({ spur_id: 's1', bauweg: 'dub-akkord' }).station.id, 'hohl');
   await x.r.warteFertig();
+  await x.r.ende();
+});
+
+test('a station refused only for a missing sample file is not marked skipped and nothing is stored: the next start offers it again', async () => {
+  const po = neuerProjOrdner();
+  const x = aufbau({ schlecht: (b) => Object.keys(b.p ?? {}).length > 0, schlechtGrund: 'probe_datei_fehlt', projOrdner: po });
+  x.r.starte({ spur_id: 's1', bauweg: 'dub-akkord' });
+  await x.r.warteFertig();
+  const l = x.r.lage();
+  assert.equal(l.grund, 'station_leer');
+  assert.ok(l.station.abgelehnt.length > 0 && l.station.abgelehnt.every((a) => a.grund === 'probe_datei_fehlt'));
+  assert.equal(l.station.uebersprungen, undefined, 'a missing file is a state of the moment');
+  assert.equal(x.r.st.uebersprungen.get(WEG_K)?.has('hohl') ?? false, false);
+  assert.ok(!fs.existsSync(path.join(po, SIDECAR)), 'no mark is stored across a restart');
+  await x.r.ende();
+  assert.equal(x.r.starte({ spur_id: 's1', bauweg: 'dub-akkord' }).station.id, 'hohl');
   await x.r.ende();
 });
 

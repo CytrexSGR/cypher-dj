@@ -1,4 +1,4 @@
-// Scheibe 11, Task 12: die 12 Tests aus proben/09-ki-steuerung/stellwerk.test.mjs, portiert auf Vertragsversion 1.
+// Scheibe 11, Task 12: die 12 Tests aus archiv/vor-aufraeumen-2026-12-07:proben/09-ki-steuerung/stellwerk.test.mjs, portiert auf Vertragsversion 1.
 // Szenario wie scenario.mjs: 48 kHz, 128 BPM, Takt = 90 000 Samples, Block 256, eingereicht bei Takt 9.
 // Umrechnung: A.gain 0,8 -> deck/1/fader -1,9382 dB (Kurve fader_db: Stellung = Amplitude), A.bass an -> deck/1/kill/tief 0,
 // B.gain 0 -> deck/2/fader -200, B.bass aus -> deck/2/kill/tief 1. Abweichungen vom Prototyp stehen je Fall mit Grund.

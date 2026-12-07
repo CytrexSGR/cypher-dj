@@ -50,7 +50,6 @@ export function hostDotTitel(h) {
   return `${HOST_STATUS_TEXT[h.status] ?? h.status}${h.grund ? `: ${h.grund}` : ''}`;
 }
 export const KOMP_VOLL_TEXT = 'No free compressor';
-export const KOMP_NEU_TEXT = 'Add a compressor';
 // The compressor parameters, a literal list on purpose (the page cannot import the generated .ts table); tests/production_inserts.test.mjs binds
 // name, range, default and unit to djk/ui/project/insert_schluessel.ts. schritt: the slider step; label: the English name on the page.
 export const KOMP_PARAMETER = [
@@ -296,7 +295,6 @@ export function straenge(p) {
 }
 export const anzahl = (p, art) => straenge(p).reduce((n, s) => n + s.inserts.filter((i) => i.art === art).length, 0);
 export const frei = (p, art) => MAX_ART[art] - anzahl(p, art);
-export const anzahlKomp = (p) => anzahl(p, 'komp');
 export const freieKomp = (p) => frei(p, 'komp');
 // the five places of a strip: the stages in order, then null for the free ones
 export const plaetze = (strang) => Array.from({ length: MAX_PLAETZE }, (_, i) => strang?.inserts?.[i] ?? null);

@@ -1,4 +1,4 @@
-// Baukasten S3c Task 5 (Plan 2026-10-29-baukasten-s3c-effekt.md, D10, D11; INTERFACES §4.10 /k/kanal/graph): der Befehl
+// Baukasten S3c Task 5 (Plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-10-29-baukasten-s3c-effekt.md, D10, D11; INTERFACES §4.10 /k/kanal/graph): der Befehl
 // KANAL_GRAPH bis in den Mixer, ohne JACK und ohne Netz (das Netz prüft test_netz_erz). Rahmen wie test_core_fx_routing.cpp.
 //  1. Setzen von andreas: Quittungen 1, 2, 3; nach der Blende hat deck/2 (Träger 200 Hz) im Master die halbe Spitze (−6,02 dB ±0,05).
 //  2. Entfernen (zeiger null): Quittungen 1, 2, 3, danach wieder volle Spitze; genau ein ERZ_BK_ALT mit dem gesetzten Zeiger.
@@ -9,7 +9,7 @@
 //  9. (S5r) Graph-Regler <kanal>/bk/1: deck/2/bk/1 setzt den Pegel des Graphen auf deck/2 (Eingang x Regler -> Ausgang), pad/1/bk/1
 //     ändert deck/2 nicht, ein getauschter Graph steht auf dem aktuellen Wert, keine Allokation über die Reglerfahrt.
 //  7. Wechsel A -> B -> A vor demselben Block: jeder Zeiger kommt genau einmal zurück (kein Doppel-Free), A bleibt gesetzt.
-// S6 Task 2 (Plan 2026-10-31-baukasten-s6-send-graphen.md, send returns fx/3 and fx/4, notation fx/3, fx/4 only):
+// S6 Task 2 (Plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-10-31-baukasten-s6-send-graphen.md, send returns fx/3 and fx/4, notation fx/3, fx/4 only):
 // 10. fx3_graph_set_and_audible: pass-through graph on fx/3 with deck/2/send/3 at 0 dB adds the send to the master (+6.02 dB),
 //     quittungen 1, 2, 3, no allocation in the cycle.
 // 11. fx4_ki_stopp: cypher may set fx/4; after the KI stop cypher gets ki_gestoppt and the graph comes back once, andreas may.

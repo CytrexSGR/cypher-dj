@@ -114,7 +114,7 @@ ReglerTabelle::ReglerTabelle() {
       if (!bus) neu(pf("ziel"), k, Rolle::ziel, 0, 4, 0, 0, false, false, true, true, stufen(0, 4));
       neu(pf("xseite"), k, Rolle::xseite, 0, 2, 1, 0, false, false, true, true, stufen(0, 2));
       neu(pf("pfl"), k, Rolle::pfl, 0, 1, 0, 0, false, false, true, true, K_SCHALTER);
-      if (!bus) {   // Kompressor je Quellkanal (Plan 2026-10-11-effekt-sektion.md): nach EQ/Filter, vor dem Fader; alle dürfen
+      if (!bus) {   // Kompressor je Quellkanal (Plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-10-11-effekt-sektion.md): nach EQ/Filter, vor dem Fader; alle dürfen
         neu(pf("komp/an"), k, Rolle::komp_an, 0, 1, 0, 0, false, false, true, true, K_SCHALTER);
         neu(pf("komp/schwelle"), k, Rolle::komp_schwelle, -60, 0, -18, MS(10), false, false, false, false, linear(-60, 0));
         neu(pf("komp/ratio"), k, Rolle::komp_ratio, 1, 20, 4, MS(10), false, false, false, false, linear(1, 20));

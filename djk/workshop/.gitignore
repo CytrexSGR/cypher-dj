@@ -6,3 +6,5 @@ __pycache__/
 pip_plan*.json
 pruef/
 .venv
+# Written again by werkstatt.lauf_raster (32k lines); the table lives in 05-raster.md. Earlier copy: tag archiv/vor-aufraeumen-2026-12-07.
+berichte/05-raster.json

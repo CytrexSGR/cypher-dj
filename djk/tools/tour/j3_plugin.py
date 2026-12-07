@@ -5,7 +5,7 @@ import time
 
 from tour import j3 as J3
 
-LSP_URI_TEIL = "lsp-plug.in/plugins/lv2/limiter_stereo"      # the uid of the plugin in the catalogue (test_effect_real.py: LSP)
+LSP_URI_TEIL = "lsp-plug.in/plugins/lv2/limiter_stereo"      # the LV2 URI of the plugin; catalogues carry it in `uid` or `pfad` (test_effect_real.py: LSP)
 BEATS = 16
 NOTEN_BEATS = 12
 HOST_FRIST_S = 60.0                      # how long the host stage may stay `startet`
@@ -23,7 +23,7 @@ def _carla_da():
 
 def _lsp(katalog):
     for e in katalog.get("plugins") or []:
-        if e.get("format") == "lv2" and LSP_URI_TEIL in str(e.get("uid", "")) and e.get("status", "ok") == "ok":
+        if e.get("format") == "lv2" and any(LSP_URI_TEIL in str(e.get(k, "")) for k in ("uid", "pfad")) and e.get("status", "ok") == "ok":
             return e
     return None
 

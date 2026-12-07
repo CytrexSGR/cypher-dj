@@ -613,7 +613,7 @@ void Kern::decks_zustand(int64_t n0, int n) {
   }
 }
 
-// Effekt-Sektion (Plan 2026-10-11-effekt-sektion.md): je Quellkanal mit laufendem Kompressor die Absenkung, 10 Hz
+// Effekt-Sektion (Plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-10-11-effekt-sektion.md): je Quellkanal mit laufendem Kompressor die Absenkung, 10 Hz
 void Kern::komp_zustand(int64_t n0, int n) {
   constexpr int64_t ABSTAND = 4800;
   const int64_t naechstes = (n0 + ABSTAND - 1) / ABSTAND * ABSTAND;
@@ -708,6 +708,13 @@ void Kern::deck_ausfuehren(DeckAktion& a, int64_t s) {
     // Loop-Drift: mit dem längsten Durchlauf (ceil der exakten Länge), der kann ein Frame länger sein als loop_laenge()
     if (dk.loop_aktiv() && (dk.loop_anfang() + d_f < 0 || dk.loop_anfang() + d_f + dk.loop_laenge_max() > m->frames))
       return quittung(a.id, a.quelle, 6, s, b, "ausserhalb_bereich");
+    // Track end / start: a jump whose target lies outside the material (running) or cannot move a stopped deck at all
+    // (position already clamped at the edge) is refused, not acknowledged as executed. A stopped deck still clamps partly.
+    if (!dk.loop_aktiv() && d_f != 0) {
+      const int64_t kopf = dk.frame_bei(s), ziel = kopf + d_f;
+      if (dk.laeuft() ? (ziel < 0 || ziel >= m->frames) : (std::clamp<int64_t>(ziel, 0, m->frames) == kopf))
+        return quittung(a.id, a.quelle, 6, s, b, "ausserhalb_bereich");
+    }
     dk.springe(s, d_f);
     frist_neu(w, d, s);
     return quittung(a.id, a.quelle, ok, s, b);

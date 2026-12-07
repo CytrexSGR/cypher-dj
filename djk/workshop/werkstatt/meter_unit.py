@@ -85,16 +85,6 @@ def anschlaege(x, sr, fenster_ms=5.0, schwelle=0.3, ruhe_ms=40.0):
     return np.array(out)
 
 
-def f0_je_note(x, sr, einsaetze, lo, hi, dauer_s):
-    """f0 in der Mitte jeder Note (mittlere 60 %), je Note eine FFT mit Zero-Padding; Median."""
-    fs = []
-    for t in einsaetze:
-        a = int((t + 0.2 * dauer_s) * sr); b = int((t + 0.8 * dauer_s) * sr)
-        if b <= len(x) and b - a > 1024:
-            fs.append(f0_peak(x[a:b], sr, lo, hi, nfft=1 << 20))
-    return float(np.median(fs)) if fs else float("nan"), len(fs)
-
-
 def paare(t_ist, t_soll, fang_s=0.05):
     """Je Soll-Einsatz der naechste Ist-Einsatz im Fangbereich; Abstand in ms."""
     d = []

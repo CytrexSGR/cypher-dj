@@ -1,6 +1,6 @@
 // Kern-Attrappe, Maschine: simulierte Uhr, Befehlsannahme, Teile-Lebenslauf, Quittungen, Abonnenten.
 // Fachlogik steckt in Modulen (regler, hand, decks, hoerschein, invarianten, frist, ki, erzeuger), die sich
-// mit Befehlen, Teil-Arten und Haken anmelden. Mechanik je Block aus proben/09-ki-steuerung/stellwerk.mjs:
+// mit Befehlen, Teil-Arten und Haken anmelden. Mechanik je Block aus archiv/vor-aufraeumen-2026-12-07:proben/09-ki-steuerung/stellwerk.mjs:
 // Ereignispunkte im Block nach Sample und Vorrang sortieren (Hand vor Plan am selben Sample), Block an den
 // Ereignissen teilen, Beats je Block mit der gerade gültigen Tempo-Karte in Samples umrechnen.
 

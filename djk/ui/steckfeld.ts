@@ -6,7 +6,6 @@ export const STIFT_SAETZE = 2;
 export const STIFT_ZEILEN = 16;
 export const STIFT_SPALTEN = 16;
 export const STIFTE_MAX = 512;
-export const STECKFELD_NAME_MAX = 16;
 /** the labels and default pins of the matrix node of a graph */
 export interface Steckfeld { zeilen: string[]; spalten: string[]; stifte: Stift[] }
 

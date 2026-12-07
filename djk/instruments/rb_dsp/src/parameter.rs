@@ -11,7 +11,7 @@ pub const DECAY_MIN_S: f32 = 0.2;
 pub const DECAY_MAX_S: f32 = 2.0;
 
 /// Die IDs in der Reihenfolge des Plugins (`#[id = …]` in Rb338Params).
-pub const IDS: [&str; 7] = ["lautstaerke", "wellenform", "cutoff", "resonanz", "env_mod", "decay", "accent"];
+pub const IDS: [&str; 8] = ["lautstaerke", "wellenform", "cutoff", "resonanz", "env_mod", "decay", "accent", "tune"];
 pub const LAUTSTAERKE: usize = 0;
 pub const WELLENFORM: usize = 1;
 pub const CUTOFF: usize = 2;
@@ -19,6 +19,11 @@ pub const RESONANZ: usize = 3;
 pub const ENV_MOD: usize = 4;
 pub const DECAY: usize = 5;
 pub const ACCENT: usize = 6;
+/// TUNE: transpose of the unit in whole semitones, appended last so the indexes of the other parameters stay.
+pub const TUNE: usize = 7;
+/// Range of the TUNE knob (semitones).
+pub const TUNE_MIN: f32 = -12.0;
+pub const TUNE_MAX: f32 = 12.0;
 
 #[derive(Clone, Copy, Debug)]
 pub enum Bereich {
@@ -26,6 +31,8 @@ pub enum Bereich {
     Schief { min: f32, max: f32, faktor: f32 },
     /// BoolParam: Wert 1.0 über 0,5, sonst 0.0
     Schalter,
+    /// whole steps (nih-plug IntRange::Linear::unnormalize: round(normalised * (max - min)) + min)
+    Ganz { min: f32, max: f32 },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -52,6 +59,7 @@ impl Def {
     pub fn wert(&self, normiert: f32) -> f32 {
         match self.bereich {
             Bereich::Schalter => if normiert > 0.5 { 1.0 } else { 0.0 },
+            Bereich::Ganz { min, max } => (normiert.clamp(0.0, 1.0) * (max - min)).round() + min,
             Bereich::Linear { min, max } => (normiert.clamp(0.0, 1.0) * (max - min)) + min,
             Bereich::Schief { min, max, faktor } => (normiert.clamp(0.0, 1.0).powf(faktor.recip()) * (max - min)) + min,
         }
@@ -73,8 +81,8 @@ pub fn schief_pegel(min_db: f32, max_db: f32) -> f32 {
     0.5f32.log((mitte - min) / (max - min))
 }
 
-/// Die sieben Parameter wie in Rb338Params::default().
-pub fn defs() -> [Def; 7] {
+/// Die acht Parameter wie in Rb338Params::default().
+pub fn defs() -> [Def; 8] {
     [
         Def { id: "lautstaerke", name: "Volume", vorgabe: db_zu_faktor(-2.3),
               bereich: Bereich::Schief { min: db_zu_faktor(-48.0), max: db_zu_faktor(0.0), faktor: schief_pegel(-48.0, 0.0) },
@@ -89,6 +97,7 @@ pub fn defs() -> [Def; 7] {
         Def { id: "decay", name: "Decay", vorgabe: 0.6, bereich: Bereich::Schief { min: DECAY_MIN_S, max: DECAY_MAX_S, faktor: schief(-1.0) },
               glaettung: Glaettung::Keine },
         Def { id: "accent", name: "Accent", vorgabe: 0.6, bereich: Bereich::Linear { min: 0.0, max: 1.0 }, glaettung: Glaettung::Keine },
+        Def { id: "tune", name: "Tune", vorgabe: 0.0, bereich: Bereich::Ganz { min: TUNE_MIN, max: TUNE_MAX }, glaettung: Glaettung::Keine },
     ]
 }
 
@@ -158,9 +167,9 @@ impl Glaetter {
 /// Parameterstand einer Stimme: Werte setzen (normiert), je Sample die geglätteten Werte holen. Keine Allokation.
 #[derive(Clone, Copy)]
 pub struct Parameter {
-    defs: [Def; 7],
-    werte: [f32; 7],
-    glaetter: [Glaetter; 7],
+    defs: [Def; 8],
+    werte: [f32; 8],
+    glaetter: [Glaetter; 8],
     sr: f32,
 }
 
@@ -168,8 +177,8 @@ impl Parameter {
     /// Alle auf der Vorgabe, Glätter darauf eingerastet (wie update_smoother(reset) beim Aktivieren des Plugins).
     pub fn neu(sr: f32) -> Self {
         let defs = defs();
-        let mut glaetter = [Glaetter::neu(Glaettung::Keine); 7];
-        let mut werte = [0.0; 7];
+        let mut glaetter = [Glaetter::neu(Glaettung::Keine); 8];
+        let mut werte = [0.0; 8];
         for (i, d) in defs.iter().enumerate() {
             glaetter[i] = Glaetter::neu(d.glaettung);
             glaetter[i].reset(d.vorgabe);
@@ -218,6 +227,7 @@ impl Parameter {
             env_mod: self.glaetter[ENV_MOD].naechster(),
             decay_s: self.werte[DECAY],
             accent: self.werte[ACCENT],
+            tune: self.werte[TUNE],
         };
         (p, self.glaetter[LAUTSTAERKE].naechster())
     }

@@ -261,7 +261,7 @@ int main() {
     x.t.laden(bauen(s));
     PRUEF(x.t.arr.geraet_wert_live(cdj::arr_id("nope"), 3, 0.4f) == LaunchGrund::spur_bereich);
     PRUEF(x.t.arr.geraet_wert_live(0, 3, 0.4f) == LaunchGrund::spur_bereich);
-    PRUEF(x.t.arr.geraet_wert_live(ID, 7, 0.4f) == LaunchGrund::ausserhalb_bereich);    // rb338 has the parameters 0..6
+    PRUEF(x.t.arr.geraet_wert_live(ID, 8, 0.4f) == LaunchGrund::ausserhalb_bereich);    // rb338 has the parameters 0..7
     PRUEF(x.t.arr.geraet_wert_live(ID, -1, 0.4f) == LaunchGrund::ausserhalb_bereich);
     PRUEF(x.t.arr.geraet_wert_live(ID, 3, 1.5f) == LaunchGrund::ausserhalb_bereich);
     PRUEF(x.t.arr.geraet_wert_live(ID, 3, -0.1f) == LaunchGrund::ausserhalb_bereich);

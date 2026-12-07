@@ -1,4 +1,4 @@
-// TRACKER view, TO DJ (plan 2026-11-18-tracker.md, task 24): the section the cursor is in becomes patterns of a SEQ deck of the DJ view. The place (1..4) is the
+// TRACKER view, TO DJ (plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-11-18-tracker.md, task 24): the section the cursor is in becomes patterns of a SEQ deck of the DJ view. The place (1..4) is the
 // select of the bar (kopf.js), the button is the one of the bar; this module only wires them. On a click: the usual confirmation of the live container
 // (opening LIVE closes the open project), POST /live/oeffnen, POST /seq/modul {slug, platz, abschnitt}, then the DJ view. The project itself is not changed.
 // The length is checked here first, so a section that cannot go does not even close the project.

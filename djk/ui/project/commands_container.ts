@@ -10,8 +10,6 @@ import { legeLoopdeckAn } from './commands_loopdeck.ts';
 import { legeSeqGruppeAn } from './commands_group.ts';
 import { benenneMaschine } from './commands_machine.ts';
 
-export const CONTAINER_LABEL = { platz_setzen: 'Set place', strom_spur_neu: 'New strom track', strom_send: 'Strom send' } as const;
-
 // The HALL and DELAY return of the strudel module: the same room and dotted delay as a loop deck's (commands_loopdeck.ts), so one sound per kind
 const STROM_HALL = { decay: 0.25, groesse: 0.15, pre: 0, highcut: 0.7 } as const;
 const STROM_DELAY = { graph: 'fx-delay-sync', werte: { k1: 0.3889, k2: 0.5 } } as const;

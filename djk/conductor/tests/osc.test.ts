@@ -10,7 +10,7 @@ test('kodiert /k/hallo byte-genau (Adresse 12, Typen 8, Name 12, zwei int32)', (
 });
 
 test('gleiche Bytes wie absender.mjs der Probe 02 für i, d, h', () => {
-  // proben/02-uhr-sync-planer/kern/absender.mjs: osc('/klick', 'idh', [41, 40.25, 123456789012])
+  // archiv/vor-aufraeumen-2026-12-07:proben/02-uhr-sync-planer/kern/absender.mjs: osc('/klick', 'idh', [41, 40.25, 123456789012])
   const b = kodiere('/klick', 'idh', [41, 40.25, 123456789012n]);
   assert.equal(b.toString('hex'),
     '2f6b6c69636b0000' + '2c69646800000000' + '00000029' + '4044200000000000' + '0000001cbe991a14');

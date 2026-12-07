@@ -21,7 +21,7 @@ ORDNUNG = 4
 # Präsenz 2000 bis 6000, Hoch 6000 bis 16000 Hz
 BAENDER = [("sub", 30.0, 90.0), ("tief", 90.0, 250.0), ("tiefmitte", 250.0, 800.0),
            ("mitte", 800.0, 2000.0), ("praesenz", 2000.0, 6000.0), ("hoch", 6000.0, 16000.0)]
-# ITU-R BS.1770-4 Tabelle 1 und 2 (48 kHz), wörtlich wie proben/08-analyse-passung/fa.py K_SOS
+# ITU-R BS.1770-4 Tabelle 1 und 2 (48 kHz), wörtlich wie archiv/vor-aufraeumen-2026-12-07:proben/08-analyse-passung/fa.py K_SOS
 K_SOS = [[1.53512485958697, -2.69169618940638, 1.19839281085285, 1.0, -1.69065929318241, 0.73248077421585],
          [1.0, -2.0, 1.0, 1.0, -1.99004745483398, 0.99007225036621]]
 

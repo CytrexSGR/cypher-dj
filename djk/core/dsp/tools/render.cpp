@@ -1,5 +1,5 @@
 // Rendert Knack-Szenarien als float-WAV (mono, 48 kHz) für tests/knack.py.
-// Reiz wie proben/04-mixer-effekte/reize.py: 780-Hz-Sinus, Amplitude 0,5, 6 s, 50 ms Einblendung.
+// Reiz wie archiv/vor-aufraeumen-2026-12-07:proben/04-mixer-effekte/reize.py: 780-Hz-Sinus, Amplitude 0,5, 6 s, 50 ms Einblendung.
 // Ereignis am Blockanfang 563·256 = 144128 (3,002667 s), wie probe_a2_kill.sh (--at 3.0).
 //   render <szenario> <aus.wav>
 //   szenario: ohne | kill | fader_aus | filter | kill_verlauf_linear | kill_verlauf_o2

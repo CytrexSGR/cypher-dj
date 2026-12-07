@@ -153,10 +153,7 @@ export const LOCK_PARTNER = {
   23: { partner: 44, min: 0, max: 2 },      // factor
   24: { partner: 45, min: -1, max: 1 },     // added
 };
-const PARTNER_NRN = new Set(Object.values(LOCK_PARTNER).map((p) => p.partner));
-export const istLockPartner = (nr) => PARTNER_NRN.has(nr);
 export const lockPartnerVon = (nr) => LOCK_PARTNER[nr]?.partner ?? null;
-export const lockPartnerNeutral = () => LOCK_NEUTRAL;
 
 const HZ_MIN = 20;
 const HZ_MAX = 20000;

@@ -1,6 +1,7 @@
 // S17: the sound snapshot of the open project at the page server (capture on demand, restore on open and after a kern restart).
 // The Baukasten graphs themselves are loaded through the server's graph bridge (BereichKontext.baukasten, the same checks as POST /graph);
-// the graph knobs <kanal>/bk/1..64 go through KernWeg like every other control. Plan 2026-11-01-baukasten-s17.md.
+// the graph knobs <kanal>/bk/1..64 go through KernWeg like every other control.
+// Plan: archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-11-01-baukasten-s17.md.
 import type { BereichKontext } from '../../http/router.ts';
 import {
   BK_KANAELE, BK_REGLER_ZAHL, BK_VORGABE_WERT, bkDefVonId, bkKanalVon, bkKernZeile, bkReglerAuffuellen, vorgabenVonGraph, type BkKanalDef,

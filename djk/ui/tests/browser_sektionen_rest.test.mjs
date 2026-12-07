@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pfadeZeilen, pluginZusatz, ladePfade, fuegePluginOrdnerHinzu, entfernePluginOrdner, entsperre } from '../public/browser/sektion_devices.js';
+import { nachlesenNach, SCAN_NACHLESEN_MS } from '../public/production/devices_browser.js';
 
 const aktHost = (antworten = {}) => {
   const g = { posts: [], gets: [], meldungen: [] };
@@ -254,4 +255,14 @@ test('KIT DELETE asks, a kit in use asks again and sends trotzdem; PREVIEW, RENA
   assert.match(r.text, /"drums" was installed as "drums-3fa91c2e"/);
   assert.equal((await importiereKit(aktHost(), { name: 'x.zip' }, { route: { art: 'zip' }, sende: async () => assert.fail('no') })).status, 'fehler');
   assert.equal((await importiereKit(aktHost(), { name: 'x.zip' }, { route, sende: async () => ({ status: 404, j: null }) })).status, 'nicht_da');
+});
+
+test('the plugin list is read again while a scan runs, and only then (RESCAN answers at the start of the scan)', () => {
+  const laeuft = { status: 200, j: { plugins: [], scan: { laeuft: true } } };
+  assert.equal(nachlesenNach(laeuft, true), SCAN_NACHLESEN_MS);
+  assert.equal(nachlesenNach(laeuft, false), 0, 'a section no longer on the page stops reading');
+  assert.equal(nachlesenNach({ status: 200, j: { plugins: [{}], scan: { laeuft: false } } }, true), 0);
+  assert.equal(nachlesenNach({ status: 200, j: [] }, true), 0, 'an answer without scan state is final');
+  assert.equal(nachlesenNach({ status: 404 }, true), 0);
+  assert.equal(nachlesenNach(null, true), 0);
 });

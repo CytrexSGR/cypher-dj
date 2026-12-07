@@ -60,7 +60,7 @@ test('registry: RB-338 in the bass host gives the plate knobs and the name after
   assert.equal(zaehler.rb, 1);
   assert.equal(karten.eintrag('erz/2'), e);
   assert.equal(e.name, 'RB-338');
-  assert.deepEqual(e.liste.map((x) => x.param), ['cutoff', 'resonanz', 'env_mod', 'decay', 'accent', 'lautstaerke']);
+  assert.deepEqual(e.liste.map((x) => x.param), ['cutoff', 'resonanz', 'env_mod', 'decay', 'accent', 'tune', 'lautstaerke']);
   assert.equal(e.adapter.get('cutoff'), 0.25, 'the host reading of the load');
   assert.equal(karten.eintrag('erz/4'), null, 'a channel that is no host channel');
   assert.equal(zaehler.klang, 1);

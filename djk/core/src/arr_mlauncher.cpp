@@ -267,7 +267,7 @@ LaunchGrund Arrangement::geraet_wert_live(uint64_t kennung, int param, float wer
   const int idx = mlaunch_spur_suchen(kennung);
   if (idx < 0 || snap_->spur[idx].maschine <= 0) return LaunchGrund::spur_bereich;
   const ArrSpur& sp = snap_->spur[idx];
-  const int grenze = sp.art == ArrArt::intern && std::strcmp(sp.geraet, "bk") == 0 ? 64 : 7;   // bk: knobs 0..63, rb338: the RB_PARAMETER order
+  const int grenze = sp.art == ArrArt::intern && std::strcmp(sp.geraet, "bk") == 0 ? 64 : 8;   // bk: knobs 0..63, rb338: the RB_PARAMETER order
   if (param < 0 || param >= grenze || !std::isfinite(wert) || wert < 0.0f || wert > 1.0f) return LaunchGrund::ausserhalb_bereich;
   for (int i = 0; i < mlive_n_; ++i)
     if (mlive_[i].kennung == kennung && mlive_[i].param == param) {   // the last value of a knob wins, in the place of the older one

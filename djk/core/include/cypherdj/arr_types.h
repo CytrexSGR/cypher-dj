@@ -121,7 +121,7 @@ class ArrSenke {
     (void)spur; (void)ziel; (void)wert7;
   }
   // Groove machines K4 (plan task K4, addendum L): the BASE value of device parameter `param` of the machine track `spur` (0-based track index): rb338 an index into
-  // [lautstaerke, wellenform, cutoff, resonanz, env_mod, decay, accent] (0..6, the RB_PARAMETER order), bk the knob 0..63 (k1..k64); `wert` 0..1, `ziel` the sample it is meant for (block
+  // [lautstaerke, wellenform, cutoff, resonanz, env_mod, decay, accent, tune] (0..7, the RB_PARAMETER order), bk the knob 0..63 (k1..k64); `wert` 0..1, `ziel` the sample it is meant for (block
   // granularity is enough). Sent by the MIDI launcher for the kit at a launch, again after a snapshot swap, and for the live command /k/arr/geraet_wert. The value holds until the next
   // geraet_wert for the parameter or until a new snapshot changes the device value. A live override row (spur/<slot>/bk/<k>), a device lane and a hand turn still win over it. Called on the
   // callback thread before block() of the same block, whether the transport runs or not. Default: ignored.

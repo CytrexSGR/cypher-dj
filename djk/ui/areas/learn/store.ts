@@ -142,7 +142,7 @@ export class LernSpeicher {
   ersetzeKnoepfe(platz: number, neu: Neu[], modus: ErsetzModus = 'bk', eigeneQuellen: readonly Neu[] = [], opt: ErsetzOpt = {}): { plaetze: number[]; gesetzt: Neu[]; kollidiert: Neu[] } {
     const alle = this.gesund();
     const eigen = alle[platz - 1].eintraege;
-    // modus 'folgen': an own rack macro entry always goes; an effect stage entry (ins/...) goes only when its source is one the follow drives (`eigeneQuellen`, the
+    // modus 'folgen': an own rack macro entry (rack/<slot>/m<n>) and an effect stage entry (ins/...) in the fallback go only when its source is one the follow drives (`eigeneQuellen`, the
     // encoders of the model, or a source of `neu`): an insert knob the user learned by hand on another control stays. A bk entry goes when `neu` has a bk entry
     // (the focus had a base), when its source is one of `neu`, or when its source is one the follow drives (a knob beyond the rows of a short stage).
     const neuHatBk = neu.some((z) => BK_ZIEL.test(z.pfad));
@@ -157,7 +157,7 @@ export class LernSpeicher {
         if (opt.auchWeg?.some((w) => w.pfad === z && gleicheQuelle(e, w.typ ?? 'cc', w.kanal, w.nr))) return false;   // the same CC number on another channel is a hand entry, it stays (C3)
         if (opt.nurGemerkt) return false;
         // fallback for entries the follow wrote before its memory was kept in a file (no memory file yet): by kind of row and by source
-        return RACK_ZIEL.test(z) || (INS_ZIEL.test(z) && quelleFolgen(e)) || (BK_ZIEL.test(z) && (neuHatBk || quelleFolgen(e)));
+        return (RACK_ZIEL.test(z) && quelleFolgen(e)) || (INS_ZIEL.test(z) && quelleFolgen(e)) || (BK_ZIEL.test(z) && (neuHatBk || quelleFolgen(e)));
       }
       return BK_ZIEL.test(z);
     };

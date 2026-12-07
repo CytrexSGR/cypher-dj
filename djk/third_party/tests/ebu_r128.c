@@ -1,4 +1,4 @@
-/* EBU-Tech-3341-Probe für die gepinnte libebur128 (Vorlage: proben/04-mixer-effekte/meter_probe.c).
+/* EBU-Tech-3341-Probe für die gepinnte libebur128 (Vorlage: archiv/vor-aufraeumen-2026-12-07:proben/04-mixer-effekte/meter_probe.c).
    Aufruf: ebu_r128 <pegel_dbfs> <soll_lufs> <grenze_lu> <standard|histogramm>   oder   ebu_r128 stille
    Stereo-Sinus 1 kHz, 20 s, 48 kHz. Rückgabewert 0, wenn |I - soll| <= grenze (bzw. Stille: I = -inf). */
 #include "ebur128.h"

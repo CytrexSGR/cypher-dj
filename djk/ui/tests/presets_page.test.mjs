@@ -12,7 +12,6 @@ import {
   presetAusKernKomp, panelHtml, PresetPanel, alsServerFilter, beschreibungAusEntwurf, pruefeEntwurf, beschreibungsFehlerText, wortText, energieText,
 } from '../public/presets.js';
 import { ladeVokabular } from '../presets/vocabulary.ts';
-import { AUTO_BEREICH } from '../public/effects.js';
 import { falte, passt } from '../presets/model.ts';
 import { GERAETE } from '../presets/devices.ts';
 import { Router } from '../http/router.ts';
@@ -93,10 +92,11 @@ test('value texts', () => {
 });
 
 test('kern compressor mapping: fields exist in the kern automation table with the plugin ranges', () => {
+  const KOMP_BEREICH = { schwelle: [-60, 0], ratio: [1, 20], attack: [0.1, 100], release: [10, 1000], makeup: [0, 24], mix: [0, 1] };
   const komp = GERAETE.find((g) => g.id === 'komp');
   for (const [name, feld] of Object.entries(KERN_KOMP)) {
     const def = komp.parameter.find((p) => p.name === name).def;
-    assert.deepEqual(AUTO_BEREICH[`komp/${feld}`], [def.min, def.max], feld);
+    assert.deepEqual(KOMP_BEREICH[feld], [def.min, def.max], feld);
   }
   assert.deepEqual(kernKompAusPreset({ thresh: -18, ratio: 4, knee: 6, extsc: false }), { felder: { schwelle: -18, ratio: 4 }, uebrig: ['knee', 'extsc'] });
   assert.deepEqual(presetAusKernKomp((f) => ({ schwelle: -10, ratio: 2, mix: Number.NaN })[f]), { thresh: -10, ratio: 2 });

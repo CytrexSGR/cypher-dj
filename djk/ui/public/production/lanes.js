@@ -174,7 +174,6 @@ export const ZUG_SCHWELLE = 3;                       // px: a twitch of the hand
 export const NACHBAR_ABSTAND = 1 / 16;               // a dragged point stops this far from its neighbour (beats)
 const STUMM_WERT = -200;
 const STUMM = -200, STUMM_GRENZE = -120, STUMM_RAMPE = -60;
-const FORMEN = ['linear', 's', 'sprung'];
 
 // Value of the lane in dB at the project beat: before the first point the first value holds, after the last point the last one. Between two points the
 // form of the right one decides (linear | s: 3u^2 - 2u^3 | sprung: the left value holds up to the beat of the right point); two points at one beat make a
@@ -293,7 +292,6 @@ export function setzePunkt(punkte, beat, wert, raster, ziel) {
 // Delete point i; the last point of a lane cannot be deleted (a lane has at least one point; the whole lane goes with auto_loeschen)
 export const loeschePunkt = (punkte, i) => (punkte.length <= 1 || i < 0 || i >= punkte.length ? null : punkte.filter((_, k) => k !== i));
 
-export const formGueltig = (f) => FORMEN.includes(f);
 // 1.12 S3 task 5: the lane line turns orange while the hand overrides its field (list: auto_uebersteuert of the server). UEBER_FARBE is the one source of
 // the orange: production.js writes it into the CSS variable --ueber, the stylesheet only uses var(--ueber).
 export const UEBER_FARBE = '#ff8a1f';

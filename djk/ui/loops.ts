@@ -92,14 +92,6 @@ export function leseLoopVersatz(dir: string, name: string): { versatz: number; f
     return null;
   }
 }
-export function schreibeLoopVersatz(dir: string, name: string, v: number): void {
-  const datei = path.join(dir, name, 'loop.json');
-  const j = JSON.parse(fs.readFileSync(datei, 'utf8')) as Record<string, unknown>;
-  j.versatz_frames = v;
-  const tmp = `${datei}.${process.pid}.neu`;
-  fs.writeFileSync(tmp, JSON.stringify(j));
-  fs.renameSync(tmp, datei);
-}
 
 // The cut itself: `frames` stereo float32 frames of the rendering file from `startFrame`; outside the file silence. Shared by the loop library
 // (schreibeLoopAusFassung) and the live module export, so both cut the same samples.

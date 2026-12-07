@@ -94,13 +94,47 @@ int main() {
   // 3 Parameter-IDs aus rb338
   {
     CypherRb* h = cypher_rb_neu(48000.0);
-    for (const char* id : {"lautstaerke", "wellenform", "cutoff", "resonanz", "env_mod", "decay", "accent"})
+    for (const char* id : {"lautstaerke", "wellenform", "cutoff", "resonanz", "env_mod", "decay", "accent", "tune"})
       PRUEF(cypher_rb_setze(h, id, 0.5f) == 0);
     PRUEF(cypher_rb_setze(h, "volume", 0.5f) == -1);
     PRUEF(cypher_rb_setze(h, nullptr, 0.5f) == -1);
     PRUEF(cypher_rb_setze(h, "cutoff", std::nanf("")) == -2);
     PRUEF(cypher_rb_note_an(h, 0, 200, 100) == -2);
     cypher_rb_frei(h);
+  }
+  // 3b TUNE (Halbtonschritte -12..+12, normiert 0.5 = 0): die Vorgabe ist bitgleich zu einem ausdrücklichen 0, +12 verdoppelt die
+  //    Grundfrequenz (Autokorrelation einer gerenderten Note, Filter offen, ohne Hüllkurve).
+  {
+    auto note = [](float tune_norm, bool setzen) {
+      CypherRb* h = cypher_rb_neu(48000.0);
+      cypher_rb_vorgaben(h);
+      cypher_rb_setze(h, "cutoff", 1.0f);
+      cypher_rb_setze(h, "resonanz", 0.0f);
+      cypher_rb_setze(h, "env_mod", 0.0f);
+      cypher_rb_setze(h, "accent", 0.0f);
+      if (setzen) PRUEF(cypher_rb_setze(h, "tune", tune_norm) == 0);
+      cypher_rb_zuruecksetzen(h);
+      cypher_rb_note_an(h, 0, 45, 100);   // 110 Hz
+      std::vector<float> aus;
+      for (int b = 0; b < 24; ++b) { auto x = block(h); aus.insert(aus.end(), x.begin(), x.end()); }
+      cypher_rb_frei(h);
+      return aus;
+    };
+    auto grund = [](const std::vector<float>& x) {   // erstes lokales Maximum der Autokorrelation nach dem ersten Nulldurchgang
+      const size_t n = x.size();
+      auto r = [&](size_t lag) { double a = 0; for (size_t i = 2000; i + lag < n; ++i) a += double(x[i]) * x[i + lag]; return a; };
+      size_t lag = 20;
+      while (lag < 1500 && r(lag) > 0) ++lag;
+      double best = -1e30; size_t bl = lag;
+      for (size_t l = lag; l < 1500; ++l) { const double v = r(l); if (v > best) { best = v; bl = l; } }
+      for (size_t l = lag; l < bl; ++l) if (r(l) >= 0.95 * best && r(l) >= r(l - 1) && r(l) >= r(l + 1)) { bl = l; break; }
+      return 48000.0 / double(bl);
+    };
+    const auto vorgabe = note(0.5f, false), null = note(0.5f, true), hoch = note(1.0f, true);
+    PRUEF(vorgabe == null);   // bitgleich
+    const double f0 = grund(null), f12 = grund(hoch);
+    PRUEF(std::fabs(f0 - 110.0) < 2.0);
+    PRUEF(std::fabs(f12 / f0 - 2.0) < 0.02);
   }
   // 4 null ist harmlos und still
   {

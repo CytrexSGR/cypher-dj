@@ -190,7 +190,7 @@ GRAPHEN = {
             ("velocity to cutoff", {56: 1.0}), ("master tune", {57: 1.0}),
             ("filter attack", {29: 1.0}), ("filter release", {30: 0.0}), ("velocity depth", {55: 1.0}, "rampe"), ("lfo shape saw", {44: 0.0, 24: 1.0}),
         ]),
-    # synth-poly upgrade wave 1 (Task B of 2026-11-18-synth-upgrade-new-blocks.md): table position, warp, stack, phase mod and chaos on top of the
+    # synth-poly upgrade wave 1 (Task B of archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-11-18-synth-upgrade-new-blocks.md): table position, warp, stack, phase mod and chaos on top of the
     # build-out. Old side = the graph at the commit the branch was cut from (`git merge-base HEAD main`); null cases = default, EVERY factory preset
     # synth-poly has (the glob matches all ten), the chord/velocity probe. Run: python3 measure_null.py run synth-poly-aufw --alt $(git merge-base HEAD main)
     # knob positions: 45 position (centre = the saw), 52/64 bipolar (0.5 = off), 59 warp mode = mode / 3, 60 depth -1..1, 61 stack = option,

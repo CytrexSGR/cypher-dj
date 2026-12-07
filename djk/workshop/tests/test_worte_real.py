@@ -35,7 +35,7 @@ def _grund():
     if frei < worte.GPU_FREI_MB:
         return f"only {frei} MB free on the GPU, {worte.GPU_FREI_MB} needed"
     if not PROBE.is_file():
-        return f"{PROBE} is missing"
+        return f"{PROBE} is missing (vox/ was removed from the tree, see tag archiv/vor-aufraeumen-2026-12-07:vox/allgreen0.wav)"
     return None
 
 

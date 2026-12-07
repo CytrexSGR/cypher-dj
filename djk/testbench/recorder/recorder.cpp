@@ -1,7 +1,7 @@
 // cypherdj-aufnehmer: JACK-Aufnehmer am Ziel (INTERFACES.md §19.5, nie pw-record: 01 §4.4). Nimmt zwei Ports auf,
 // schreibt WAV (float32) und daneben <datei>.json mit dem Blockanfang des ersten aufgenommenen Frames (mono_ns wie /uhr),
 // damit die Auswertung jedes Aufnahme-Frame einem Kern-Sample zuordnen kann. Zählt eigene Lücken und Ring-Überläufe.
-// Vorlage: proben/01-audio-kern/a-cpp-jack/aufnehmer.cpp.
+// Vorlage: archiv/vor-aufraeumen-2026-12-07:proben/01-audio-kern/a-cpp-jack/aufnehmer.cpp.
 // Aufruf: pw-jack -p 256 cypherdj-aufnehmer --quelle <präfix> --datei <x.wav> --sekunden <s> [--bereit <datei>]
 // Der Präfix bekommt L und R angehängt, z. B. cypherdj-pruef-a-1:monitor_F.
 // Gruppe: wie Kern und Notbahn node.group = "cypherdj-<i>". Ohne eigene Gruppe setzt pipewire-jack jeden JACK-Client in

@@ -1,5 +1,5 @@
 // Prüfklick nach ROADMAP Z1: je Schlag ein kurzer Klick mit Einsatz genau auf llround(sample_at(b)) für ganze b,
-// Schlag 1 des Takts lauter. Klickform wie proben/01-audio-kern/a-cpp-jack/klick_kern.cpp Z. 384 f., damit
+// Schlag 1 des Takts lauter. Klickform wie archiv/vor-aufraeumen-2026-12-07:proben/01-audio-kern/a-cpp-jack/klick_kern.cpp Z. 384 f., damit
 // analyse_klick.py ihn misst. Keine Allokation: block() ist für den Callback.
 #pragma once
 

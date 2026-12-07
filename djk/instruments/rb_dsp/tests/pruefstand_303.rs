@@ -266,7 +266,7 @@ const ACID: [(u8, bool, bool); 16] = [
 
 /// Peak and RMS of the acid line (as examples/acid_wav.rs: 128 BPM 16ths, four times, cutoff 500 Hz, env mod 0.6) through any voice.
 fn acid(reso: f32, an: &mut dyn FnMut(u8, f32, bool), aus: &mut dyn FnMut(), pro: &mut dyn FnMut(&StimmParams) -> f32) -> (f32, f64) {
-    let p = StimmParams { rechteck: false, cutoff: 500.0, resonanz: reso, env_mod: 0.6, decay_s: 0.6, accent: 0.6 };
+    let p = StimmParams { rechteck: false, cutoff: 500.0, resonanz: reso, env_mod: 0.6, decay_s: 0.6, accent: 0.6, tune: 0.0 };
     let schritt = (SR * 60.0 / 128.0 / 4.0).round() as usize;
     let (mut spitze, mut e, mut n) = (0f32, 0f64, 0usize);
     let mut nimm = |y: f32| { spitze = spitze.max(y.abs()); e += (y as f64).powi(2); n += 1; };

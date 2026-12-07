@@ -1,5 +1,5 @@
-// Der Dehner (siehe include/cypherdj/stretcher.h). Vorlagen: messungen/M03-deck-echtzeit/src/m3deck.cpp 100 bis 210
-// (vorbereiten Art „zieh“, uebernehmen, fuelle), messungen/M04-tempo-rampen/src/m4kern.h (R3Zeit::render: Speiseweise
+// Der Dehner (siehe include/cypherdj/stretcher.h). Vorlagen: archiv/vor-aufraeumen-2026-12-07:messungen/M03-deck-echtzeit/src/m3deck.cpp 100 bis 210
+// (vorbereiten Art „zieh“, uebernehmen, fuelle), archiv/vor-aufraeumen-2026-12-07:messungen/M04-tempo-rampen/src/m4kern.h (R3Zeit::render: Speiseweise
 // d03, Regler: Verzögerungsmodell) und m4lauf.h 102 bis 125 (Faktor-Takt, Mittelpunkt-Regel). Zählungen in Samples.
 // Nach dem Anlegen keine Allokation im Arbeits-Thread: Puffer, Instanzen und Histogramme entstehen im Konstruktor, und
 // jede Instanz rechnet dort einmal warm (Rubber Band 3.3.0 legt beim ersten echten process/retrieve rund 31 000 Blöcke

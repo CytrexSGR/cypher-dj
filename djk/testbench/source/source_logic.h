@@ -1,7 +1,7 @@
 // source_logic.h: Signal der Prüfquelle ohne JACK (offline prüfbar). Kanal L: Dauerton 220 Hz, Amplitude 0,1
 // (412,5 Schwingungen je Takt bei 128 BPM: jede harte Naht springt, Nulldurchgänge liegen nie 16 Samples unter 1e-4);
 // Kanal R: Klick je Schlag mit Einsatz auf llround(n * spb), Takt-Eins 0,5, sonst 0,25, Form wie der Prüfklick (Z1,
-// proben/01-audio-kern/a-cpp-jack/klick_kern.cpp Z. 385). Ring-Block wie der Kern (§6.1): Daten, Taktfelder, dann w.
+// archiv/vor-aufraeumen-2026-12-07:proben/01-audio-kern/a-cpp-jack/klick_kern.cpp Z. 385). Ring-Block wie der Kern (§6.1): Daten, Taktfelder, dann w.
 #pragma once
 #include <math.h>
 #include <stdint.h>

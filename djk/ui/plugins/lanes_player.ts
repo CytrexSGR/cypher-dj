@@ -42,7 +42,9 @@ export class PluginLanenSpieler {
   spielt(): boolean { return this.letzterBeat !== null; }
 
   zustand(f: Record<string, unknown>): void {
-    if (Number(f.status) !== 2) { this.zuletzt.clear(); this.letzterBeat = null; this.modPruefen(); return; }
+    // status 2: the transport plays; status 3: a special run of the core (real-time export, freeze, tap) reports 3 but carries the true run beat (core arrangement.cpp zustand)
+    const st = Number(f.status);
+    if (st !== 2 && st !== 3) { this.zuletzt.clear(); this.letzterBeat = null; this.modPruefen(); return; }
     const jetzt = Number(f.projekt_beat);
     if (!Number.isFinite(jetzt)) return;
     if (this.letzterBeat === null || jetzt < this.letzterBeat || jetzt - this.letzterBeat > SPRUNG_BEATS) this.zuletzt.clear();   // start, wrap or jump

@@ -1,4 +1,4 @@
-/* djk MVP-Oberfläche (Scheibe 60m). Farben aus Andreas' Pult (pult.html) und Deck (deck/index.html, 22.09.). */
+/* djk MVP-Oberfläche (Scheibe 60m). Colours from the earlier root-level pult.html and deck/index.html (tag archiv/vor-aufraeumen-2026-12-07:pult.html and :deck/index.html). */
 :root {
   --bg: #0e0f12; --panel: #16181e; --panel2: #1c1f27; --line: #2a2d36; --text: #e8e8ec; --dim: #8a8d98;
   --d3: #7fb6ff; --a: #2fd6c3; --b: #e0a33e; --c: #b48cff; --c2: #8c9bff; --c3: #e08cff; --kill: #ff5a1f; --gut: #58d66b; --warn: #ffb020;

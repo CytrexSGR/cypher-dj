@@ -1,4 +1,4 @@
-// TRACKER view, keyboard and transport (plan 2026-11-18-tracker.md, task 6). The binder hangs one key hook on ctx.beimTaste: the key map is tasten.js (pure),
+// TRACKER view, keyboard and transport (plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-11-18-tracker.md, task 6). The binder hangs one key hook on ctx.beimTaste: the key map is tasten.js (pure),
 // the writes are the builders of eingabe.js and auswahl.js (pure), this file only wires them to the grid, the bar and the transport.
 //
 // Rules: every write goes through ctx.aendereAus((p) => builder(p, ...)), so a builder computes on the newest project at its turn; one key press = one
@@ -16,7 +16,7 @@ export const BEDIENUNG_TEXT = {
   editAus: 'EDIT is off: press Escape or click EDIT to type into the grid',
   keinKlang: 'The pitch is outside C-0..G-8 and is not sounded',
   tempo: 'Tempo: a number from 60 to 200',
-  okt: 'OCT: a whole number from 0 to 8',
+  okt: 'OCT: a whole number from 0 to 8 (-2 to 8 on a kit track, for the pads below C-0)',
   schritt: 'STEP: a whole number from 0 to 16',
   zwischenablageLeer: 'The clipboard is empty',
   audio: 'Audio track: it takes no notes or values',
@@ -26,7 +26,7 @@ export const BEDIENUNG_TEXT = {
   knopfBelegt: 'This cell holds an effect command, a curve or another knob: clear it first (Delete)',
   ticks: 'TICKS: a whole number from 1 to 24',
 };
-export const OKT_MAX = 8, SCHRITT_MAX = 16, TICKS_MAX = 24;
+export const OKT_MAX = 8, OKT_MIN_KIT = -2, SCHRITT_MAX = 16, TICKS_MAX = 24;
 const WERT_SPALTEN = ['vol', 'dly', 'chn', 'rpt', 'ins'];
 const ZIFFERN = { vol: (zahlen) => (zahlen === 'dec' ? 3 : 2), chn: () => 2, rpt: () => 1, dly: () => 2, ins: () => 2 };
 
@@ -282,7 +282,7 @@ export function bindeBedienung(ctx) {
   // --- bar fields ---
   const ganz = (text, max) => (/^\d{1,2}$/.test(String(text).trim()) && Number(text) <= max ? Number(text) : null);
   $('okt').addEventListener('change', () => {
-    const n = ganz($('okt').value, OKT_MAX);
+    const text = String($('okt').value).trim(), n = /^-\d$/.test(text) && Number(text) >= OKT_MIN_KIT ? Number(text) : ganz(text, OKT_MAX);
     if (n === null) ctx.melde(BEDIENUNG_TEXT.okt, true); else st.okt = n;
     zeigeKopf();
   });
@@ -319,7 +319,7 @@ export function bindeBedienung(ctx) {
       case 'note': {
         if (audio) return true;
         const ton = 12 * (st.okt + 2) + a.halbton;
-        const klingt = ton >= 24 && ton <= 127;
+        const klingt = ton >= (s.kit ? 0 : 24) && ton <= 127;
         if (klingt) hoere(s.spur_id, ton);
         if (!st.edit) { if (!klingt) ctx.melde(BEDIENUNG_TEXT.keinKlang, true); else { ctx.melde(BEDIENUNG_TEXT.editAus); editErinnere(); } return true; }   // sounds, writes nothing: say why
         const o = ortVon(r), vel = letzteVol.get(s.spur_id);
@@ -340,7 +340,7 @@ export function bindeBedienung(ctx) {
       case 'buchstabe': return fxEingabe(a, r, s);
       case 'ziffer': case 'vorzeichen': return c.unterspalte === 'fx' ? (a.art === 'ziffer' && fxEingabe(a, r, s)) : ziffer(a, r, s);
       case 'schritt': st.schritt = Math.min(SCHRITT_MAX, Math.max(0, st.schritt + a.d)); zeigeKopf(); return true;
-      case 'oktave': st.okt = Math.min(OKT_MAX, Math.max(0, st.okt + a.d)); zeigeKopf(); return true;
+      case 'oktave': st.okt = Math.min(OKT_MAX, Math.max(s.kit ? OKT_MIN_KIT : 0, st.okt + a.d)); zeigeKopf(); return true;
       case 'auswahl': auswahl = erweitere(auswahl, c, a.dz, a.ds, r); markiere(); return true;
       case 'alles': auswahl = allesWahl(auswahl, c, r); markiere(); return true;
       case 'escape':

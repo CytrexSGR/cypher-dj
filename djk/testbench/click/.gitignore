@@ -3,3 +3,5 @@
 *.jsonl
 *.bereit
 __pycache__/
+# Since 2026-12-07 (overrides the comments above): run results stay local. Earlier tracked runs: tag archiv/vor-aufraeumen-2026-12-07.
+ergebnisse/

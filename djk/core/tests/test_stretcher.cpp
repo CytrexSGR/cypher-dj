@@ -13,7 +13,7 @@
 //   hinzufügt; (a), dass Versatz und Regler die Lage im Mittel halten. Ein Start der Referenz am UNkorrigierten Kopf mit
 //   nachträglichem Abzug des Versatzes trägt nicht: der verschobene Start ändert die Streuung von R3 selbst (bis 58,6
 //   Samples bei 170 BPM, task-01-fix/f3b_roh_prototyp.txt, Variante 2).
-// Klick-Lage gemessen wie M4 (messungen/M04-tempo-rampen/auswerten.py phase()): Kreuzkorrelation mit der Klick-Vorlage in
+// Klick-Lage gemessen wie M4 (archiv/vor-aufraeumen-2026-12-07:messungen/M04-tempo-rampen/auswerten.py phase()): Kreuzkorrelation mit der Klick-Vorlage in
 // ±3000 Samples um das Soll, parabolisch, auf die Klick-Mitte bezogen (71,5 Samples). Positiv: zu spät.
 //
 // Aufruf ohne Argument: alle Tests. `test_dehner faeden`: nur Test 7 (TSan-Bau build-tsan). `test_dehner einmessen`:

@@ -5,6 +5,7 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import { pruefer, SCHEMA_WS } from './contract.ts';
 import type { Zeitpunkt } from './time.ts';
+import { lokalOk } from '../../contract/lokal_schutz.ts';
 
 export const ROLLEN = ['spieler', 'mcp', 'analyse', 'werkstatt', 'ansage', 'anzeige', 'pruefstand'] as const;
 export type Rolle = (typeof ROLLEN)[number];
@@ -72,7 +73,15 @@ export class Hub {
 
   starte(): Promise<void> {
     return new Promise((ok, fehler) => {
-      const wss = new WebSocketServer({ host: '127.0.0.1', port: this.opt.port });
+      // Any web page can open a WebSocket to 127.0.0.1 (no same-origin rule): refuse a foreign Origin and a foreign Host (DNS rebinding) with 403 before
+      // the upgrade. No Origin (node clients, the hand, tests) passes; a loopback page on another port passes (the control page of the UI server).
+      const eigenerPort = (): number => (wss.address() as { port: number }).port;   // the bound port (a port of 0 binds an ephemeral one)
+      const wss: WebSocketServer = new WebSocketServer({
+        host: '127.0.0.1', port: this.opt.port,
+        verifyClient: ({ req }, entscheide) => {
+          if (lokalOk(req, eigenerPort(), false)) entscheide(true); else entscheide(false, 403, 'foreign origin or host');
+        },
+      });
       wss.once('error', fehler);
       wss.once('listening', () => { wss.off('error', fehler); ok(); });
       wss.on('connection', (ws) => this.verbunden(ws));

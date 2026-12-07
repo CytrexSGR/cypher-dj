@@ -1,4 +1,4 @@
-// Automation Slice 1, Task 1: Lane im Projektmodell (Prüfung, Zähler, Sicht, Auswertung). Plan 2026-10-31-automation-slice1.md.
+// Automation Slice 1, Task 1: Lane im Projektmodell (Prüfung, Zähler, Sicht, Auswertung). Plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-10-31-automation-slice1.md.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {

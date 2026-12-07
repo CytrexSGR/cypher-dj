@@ -95,10 +95,6 @@ def kick_reihe(x, sr, karte, ab_anfang=True):
     return q, np.array([env[i:j].max() if j > i else 0.0 for i, j in zip(a, b)])
 
 
-def _kickstaerke(x, sr, karte):
-    return kick_reihe(x, sr, karte, ab_anfang=False)[1]
-
-
 def erster_kick(x, sr, karte, tore=True, reihe=None):
     """Erster Kick im Kartenbereich. Rueckgabe {anwendbar, beat, lage, grund}; beat/lage None, wenn nicht anwendbar.
     Kick = Staerke >= 0,5 und die drei Folgebeats >= 0,4 des 90. Perzentils. Anwendbar nur, wenn die Karte hoechstens

@@ -1,3 +1,5 @@
 .pytest_cache/
 .cache/
 __pycache__/
+# Raw per-track data of the measurement runs; the evaluations (messung*.json, bericht.md) stay tracked.
+berichte/rohdaten*.json

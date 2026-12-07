@@ -45,7 +45,7 @@ fn vorgabe() -> Klang {
     let d = defs();
     Klang {
         p: StimmParams { rechteck: d[1].vorgabe > 0.5, cutoff: d[2].vorgabe, resonanz: d[3].vorgabe, env_mod: d[4].vorgabe,
-                         decay_s: d[5].vorgabe, accent: d[6].vorgabe },
+                         decay_s: d[5].vorgabe, accent: d[6].vorgabe, tune: 0.0 },
         lautstaerke: d[0].vorgabe,
     }
 }
@@ -63,7 +63,7 @@ fn wert(text: &str, key: &str) -> f64 {
 fn preset_klang(text: &str) -> Klang {
     Klang {
         p: StimmParams { rechteck: wert(text, "wellenform") > 0.5, cutoff: wert(text, "cutoff") as f32, resonanz: wert(text, "resonanz") as f32,
-                         env_mod: wert(text, "env_mod") as f32, decay_s: wert(text, "decay") as f32, accent: wert(text, "accent") as f32 },
+                         env_mod: wert(text, "env_mod") as f32, decay_s: wert(text, "decay") as f32, accent: wert(text, "accent") as f32, tune: 0.0 },
         lautstaerke: wert(text, "lautstaerke") as f32,
     }
 }

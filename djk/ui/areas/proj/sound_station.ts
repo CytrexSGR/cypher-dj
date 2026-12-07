@@ -455,7 +455,8 @@ export class KlangStation {
           const y = alsAntwort(f).body;
           const benannt = y.fehler === 'probe_datei_fehlt' || y.fehler === 'maschine_nicht_offline';
           // a failed analysis is a failure of the moment; a graph the translator refuses is the station's own fault
-          if (y.text === ANALYSE_FEHLT) r.vorlaeufig.add(x.alt.id);
+          // a file that is missing or a machine that cannot play offline is a state of the moment as well (the file may be installed, the machine removed)
+          if (y.text === ANALYSE_FEHLT || benannt) r.vorlaeufig.add(x.alt.id);
           this.ablehnen(r, x, benannt ? y.fehler : 'render_fehler', (benannt ? mitEinzelheit(y) : y.text) || y.fehler);
         }
       }

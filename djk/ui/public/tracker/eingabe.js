@@ -6,7 +6,7 @@
 // are in sounding time, so the notes of one column never overlap. Notes are found through the projection, so a note that was pushed to
 // another column there is edited in that column. Looped clips: only the first copy (rows before loop_beats) can be edited.
 
-import { abschnitte, klingStart, projiziere, trackerEinstellung, tonName, byteZuWert, wertZuByte, zeileVon, FX_CODES, FX_MAX_SPALTE } from './grid_model.js';
+import { abschnitte, klingStart, projiziere, trackerEinstellung, tonName, kitTonName, byteZuWert, wertZuByte, zeileVon, FX_CODES, FX_MAX_SPALTE } from './grid_model.js';
 
 const EPS = 1e-9;
 const r9 = (x) => Math.round(x * 1e9) / 1e9;
@@ -81,11 +81,12 @@ const spalteFeld = (c) => (c >= 1 ? { spalte: c + 1 } : {});
 
 // --- notes --------------------------------------------------------------------------------------------------------------------------------
 export function noteSchreiben(p, ort, ton, { vel, akkord, platz } = {}) {
-  if (!Number.isInteger(ton) || ton < 24 || ton > 127) return fehler('Note out of range: C-0 to G-8 can be typed');
+  if (!Number.isInteger(ton) || ton < 0 || ton > 127) return fehler('Note out of range: C-0 to G-8 can be typed');
   if (vel !== undefined && !(Number.isInteger(vel) && vel >= 1 && vel <= 127)) return fehler('Velocity 1..127 expected');
   if (platz !== undefined && !(Number.isInteger(platz) && platz >= 1 && platz <= 32)) return fehler('Slot 1..32 expected');
   const k = kontext(p, ort);
   if (k.fehler) return k;
+  if (ton < 24 && !k.sp?.kit) return fehler('Note out of range: C-0 to G-8 can be typed (pads below C-0 only on a kit track)');
   let c = k.c;
   if (akkord) {
     const belegt = (i) => k.sp.notenspalten[i]?.[k.zeile]?.note !== undefined;
@@ -97,7 +98,7 @@ export function noteSchreiben(p, ort, ton, { vel, akkord, platz } = {}) {
   const kc = { ...k, c };
   const col = spaltenNoten(p, kc);
   const eigene = col.find((n) => n.abschnitt === k.ab.id && n.zeile === k.zeile) ?? null;
-  const label = `Note ${tonName(ton)}`;
+  const label = `Note ${k.sp?.kit ? kitTonName(ton) : tonName(ton)}`;
   let clip;
   if (eigene) clip = eigene.clip;
   else { clip = clipUeber(k.spur, k.linie); if (clip?.fehler) return clip; }

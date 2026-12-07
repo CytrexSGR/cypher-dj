@@ -144,7 +144,7 @@ def _text(s: str) -> bytes:
 
 
 def kodiere(adresse: str, typen: str, werte: list) -> bytes:
-    """OSC 1.0, Big Endian (Vorlage proben/02-uhr-sync-planer/kern/absender.mjs); typen mit führendem Komma.
+    """OSC 1.0, Big Endian (Vorlage archiv/vor-aufraeumen-2026-12-07:proben/02-uhr-sync-planer/kern/absender.mjs); typen mit führendem Komma.
     Gleitkomma "NaN", "inf", "-inf" wie in den Folgen; null an h ist 0 (t_send_us, FORMAT.md Punkt 16)."""
     b = _text(adresse) + _text(typen)
     for t, v in zip(typen[1:], werte):

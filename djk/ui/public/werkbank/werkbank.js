@@ -1,4 +1,4 @@
-// Workbench view (stage 1, plan 2026-11-15-werkbank-stage1.md, D4, D5, D15): the fourth view STUDIO. An encapsulated module like PRODUCTION
+// Workbench view (stage 1, plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-11-15-werkbank-stage1.md, D4, D5, D15): the fourth view STUDIO. An encapsulated module like PRODUCTION
 // (production/production.js): app.js calls bindeWerkbank() once and passes the view switch (zeige/verberge) and every message of /strom (ereignis).
 // The view has its own small context (writer, loader, hooks) and five region binders that dock only through ctx; it edits the project the server has
 // open, and only when that project is a module (marker werkbank: {schema: 1}). It never closes or replaces a project on its own: opening or creating

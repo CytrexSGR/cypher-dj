@@ -18,15 +18,16 @@ const GOLD = {
   env_mod: [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0],
   decay: [0.2, 0.21800001, 0.272, 0.362, 0.48800004, 0.65, 0.848, 1.082, 1.3520001, 1.6579999, 2.0],
   accent: [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0],
+  tune: [-12.0, -10.0, -7.0, -5.0, -2.0, 0.0, 2.0, 5.0, 7.0, 10.0, 12.0],
 };
 const naeher = (a, b, rel) => Math.abs(a - b) <= rel * Math.max(Math.abs(b), 1e-12);
 
 test('T4.3 golden: the TS table is the table of the Rust test, number for number', () => {
   const rs = fs.readFileSync(new URL('../../instruments/rb_dsp/tests/abbildung_golden.rs', import.meta.url), 'utf8');
-  const kopf = /const GOLD: \[\(&str, \[f32; 11\]\); 7\] = \[([\s\S]*?)\n\];/.exec(rs);
+  const kopf = /const GOLD: \[\(&str, \[f32; 11\]\); 8\] = \[([\s\S]*?)\n\];/.exec(rs);
   assert.ok(kopf, 'GOLD table not found in abbildung_golden.rs');
   const zeilen = [...kopf[1].matchAll(/\("([a-z_]+)", \[([^\]]*)\]\)/g)].map((m) => [m[1], m[2].split(',').map((x) => parseFloat(x))]);
-  assert.equal(zeilen.length, 7);
+  assert.equal(zeilen.length, 8);
   for (const [id, werte] of zeilen) assert.deepEqual(werte, GOLD[id], id);
   assert.deepEqual(zeilen.map((z) => z[0]), RB_PARAMETER, 'same parameters in the same order as the project model');
 });
@@ -41,7 +42,7 @@ test('T4.3 forward: normZuWert at the 11 golden points (1e-5 relative; the Rust 
 });
 
 test('T4.3 inverse: round-trip within 1e-6 on a fine grid, and the golden values map back to the golden points', () => {
-  for (const id of RB_PARAMETER.filter((x) => x !== 'wellenform')) {
+  for (const id of RB_PARAMETER.filter((x) => x !== 'wellenform' && x !== 'tune')) {
     for (let i = 0; i <= 100; i += 1) {
       const n = i / 100;
       const zurueck = wertZuNorm(id, normZuWert(id, n));
@@ -62,7 +63,7 @@ test('T4.3 inverse: values outside the range are clamped, not extrapolated', () 
   assert.equal(wertZuNorm('lautstaerke', 0), 0);
 });
 
-test('T4.3 defaults: the seven plugin defaults agree with RB_VORGABE_NORM of the model where both exist', () => {
+test('T4.3 defaults: the eight plugin defaults agree with RB_VORGABE_NORM of the model where both exist', () => {
   for (const k of Object.keys(RB_VORGABE_NORM)) assert.ok(naeher(RB_VORGABE_NORM7[k], RB_VORGABE_NORM[k], 1e-9), `${k}: ${RB_VORGABE_NORM7[k]} vs ${RB_VORGABE_NORM[k]}`);
   assert.ok(naeher(normZuWert('cutoff', RB_VORGABE_NORM7.cutoff), 800, 1e-9));
   assert.ok(naeher(normZuWert('decay', RB_VORGABE_NORM7.decay), 0.6, 1e-9));
@@ -75,7 +76,7 @@ test('T4.3 AK-O6 mapping: the factory preset dark-dub (cutoff 200 Hz) becomes a 
   const p = speicher.lies('werk', 'rb338', 'dark-dub');
   assert.equal(p.werte.cutoff, 200);
   const parameter = presetZuParameter(p.werte);
-  assert.deepEqual(Object.keys(parameter).sort(), [...RB_PARAMETER].sort());
+  assert.deepEqual(Object.keys(parameter).sort(), RB_PARAMETER.filter((k) => k !== 'tune').sort());   // a preset from before TUNE has no such key
   assert.ok(naeher(normZuWert('cutoff', parameter.cutoff), 200, 0.005), String(normZuWert('cutoff', parameter.cutoff)));
   assert.equal(parameter.wellenform, 1, 'the square wave switch of the preset (true)');
   // -5 dB as linear gain: the loudness plan (task 11) moved the RB-338 presets from their old levels (this one was -12 dB, 0.2511886432) to the target

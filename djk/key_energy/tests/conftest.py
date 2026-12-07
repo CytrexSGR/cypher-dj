@@ -11,7 +11,7 @@ import pytest
 @pytest.fixture(autouse=True)
 def ohne_lastbremse(monkeypatch):
     # only the modules the test already imported (importing them here would pull essentia/TensorFlow into every test)
-    for name in ("key_energy.analysis", "key_energy.energy_model", "key_energy.check_holdout"):
+    for name in ("key_energy.analysis", "key_energy.energy_model"):
         mod = sys.modules.get(name)
         if mod is not None and hasattr(mod, "last_warten"):
             monkeypatch.setattr(mod, "last_warten", lambda *a, **k: None)

@@ -1,4 +1,4 @@
-// TRACKER view, SAVE MODULE and the tracker module shelf (plan 2026-11-18-tracker.md, task 23). A tracker module is a production project with the marker
+// TRACKER view, SAVE MODULE and the tracker module shelf (plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-11-18-tracker.md, task 23). A tracker module is a production project with the marker
 // `tracker` (project/tracker.ts); every change is saved at once, so "saving" is two things only: SAVE MODULE on a project without the marker sets it
 // (tracker_setzen {an: true}, one undo step: the project then shows on the shelf), and with the marker the same button asks for a name and copies the
 // project (POST /proj/kopie, SAVE AS). The MODULES button opens the shelf: the entries of GET /proj/liste with tracker: true, sorted by name; a click opens

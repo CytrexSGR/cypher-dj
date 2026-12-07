@@ -1,4 +1,4 @@
-// TRACKER view, the tracker bar (plan 2026-11-18-tracker.md, task 2). In this task only the column switches (VOL DLY CHN RPT FX), HEX/DEC, FOLLOW and the
+// TRACKER view, the tracker bar (plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-11-18-tracker.md, task 2). In this task only the column switches (VOL DLY CHN RPT FX), HEX/DEC, FOLLOW and the
 // AUDIO fold act here; PLAY, STOP, PATTERN/SONG, BPM, LPB, OCT, STEP and EDIT are enabled and wired by operation.js (task 6); SAVE MODULE and
 // MODULES are present and disabled here, regal.js enables and wires them (task 23); TO DJ likewise (zu_dj.js); TICKS (a selector 1..24, task 17) is enabled by operation.js. Every item carries data-t: play, stopp, modus, bpm, lpb, ticks, okt, schritt, edit, follow, sp-vol, sp-dly, sp-chn,
 // sp-rpt, sp-fx, zahlen, audio, module, speichern, zu-dj-platz (the SEQ place of TO DJ, wired by zu_dj.js), zu-dj, plus name (the project name). ctx.beimZeichnen refreshes the values and the pressed states.

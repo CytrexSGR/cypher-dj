@@ -1,4 +1,4 @@
-// OSC 1.0 kodieren und lesen, ohne liblo (INTERFACES.md §19.4). Vorlage: proben/02-uhr-sync-planer/kern/uhrkern.cpp
+// OSC 1.0 kodieren und lesen, ohne liblo (INTERFACES.md §19.4). Vorlage: archiv/vor-aufraeumen-2026-12-07:proben/02-uhr-sync-planer/kern/uhrkern.cpp
 // Z. 322 ff. Typen: s (Zeichenkette), i (int32), h (int64), f (float32), d (float64), alle Big Endian, 4-Byte-Raster.
 // Keine Allokation: Schreiber und Leser arbeiten auf festen Puffern.
 #pragma once

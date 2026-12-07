@@ -1,6 +1,6 @@
 // S17: sound snapshot of a project (which Baukasten graph sits on which live channel and the graph knob values, 8..64 numbers).
 // Pure leaf module: no runtime import of model.ts or commands.ts (those import this file), results are { grund, text } /
-// { wo, text } that the callers turn into their own error type. Plan 2026-11-01-baukasten-s17.md.
+// { wo, text } that the callers turn into their own error type. Plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-11-01-baukasten-s17.md.
 
 import { KONSOLE_PLAETZE } from '../graph_platz_table.ts';
 import { INSTRUMENT_STROEME, stromVonKanal } from '../../contract/streams.ts';

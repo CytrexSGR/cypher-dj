@@ -2,7 +2,7 @@
 # Abnahme der Scheibe 13 (Kern-Attrappe), ROADMAP Steckbrief 13. Aufruf aus beliebigem Ordner:
 #   CYPHERDJ_INSTANZ=c djk/contract/mock_core/acceptance.sh <teil>
 # Teile: last | einheit | uhr | golden | matrix | ton | ports | echtzeit | leitstand | alles
-# Berichte unter djk/contract/mock_core/berichte/ (klein, werden committet). WURZEL überschreibt ~/cypher-dj.
+# Berichte unter djk/contract/mock_core/berichte/ (small; the raw runner output einheit.txt, golden.json, echtzeit.json stays local, see djk/contract/.gitignore). WURZEL überschreibt ~/cypher-dj.
 # Rückgabe je Teil: 0 bestanden, 1 nicht bestanden, 2 Aufruffehler.
 set -u
 WURZEL="${WURZEL:-$HOME/cypher-dj}"

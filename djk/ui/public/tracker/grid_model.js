@@ -56,6 +56,13 @@ export function tonName(ton) {
   const n = NAMEN[ton % 12], oct = Math.floor(ton / 12) - 2;
   return n.length === 1 ? `${n}-${oct}` : `${n}${oct}`;
 }
+// A kit track plays pads, not pitches: the pads 0..23 (kick, hi-hat, ... of a kit) lie below C-0, so on a kit track they are written P00..P23 and
+// can be typed; from MIDI 24 on the names stay the note names. Melodic tracks keep `lo ` below C-0.
+export const kitTonName = (ton) => (ton >= 0 && ton < 24 ? `P${String(ton).padStart(2, '0')}` : tonName(ton));
+export function padAusName(text) {
+  const m = /^[Pp](\d{2})$/.exec(String(text).trim());
+  return m && Number(m[1]) < 24 ? Number(m[1]) : null;
+}
 // the real name of any pitch in the piano roll's writing (status line of a note below the grid range)
 const echterName = (ton) => `${NAMEN[ton % 12]}${Math.floor(ton / 12) - 2}`;
 export function tonAusName(text) {
@@ -255,7 +262,7 @@ export function projiziere(p, { abschnitt_id, lpb, rollen } = {}) {
       }
     }
     return { spur_id: s.id, buchstabe: buchstabe(i), name: s.name, art: audio ? 'audio' : 'instrument', geraet_text: geraetText(s),
-      bk: geraet?.art === 'intern' && geraet.name === 'bk', knopf_basis: basis,
+      bk: geraet?.art === 'intern' && geraet.name === 'bk', kit: geraet?.art === 'intern' && geraet.name === 'kit', knopf_basis: basis,
       ...(!audio && typeof rollen === 'function' && (rollen(geraet) ?? {}).slot !== undefined ? { ins: true } : {}),
       notenspalten: noten.spalten, ...(noten.verdeckt > 0 ? { verdeckt: noten.verdeckt } : {}), fxspalten: fx, clips };
   });
@@ -266,10 +273,10 @@ export function projiziere(p, { abschnitt_id, lpb, rollen } = {}) {
 const vorz = (v) => (v < 0 ? '-' : ' ') + pad(Math.abs(v), 2);
 const dlyWert = (z) => (z?.note ? z.note.versatz : z?.aus ? z.aus.dly : undefined);
 
-export function zellText(zelle, unterspalte, zahlen) {
+export function zellText(zelle, unterspalte, zahlen, kit = false) {
   const n = zelle?.note;
   switch (unterspalte) {
-    case 'note': return n ? tonName(n.ton) : zelle?.aus ? '===' : '...';
+    case 'note': return n ? (kit ? kitTonName(n.ton) : tonName(n.ton)) : zelle?.aus ? '===' : '...';
     case 'vol': return n ? (zahlen === 'dec' ? pad(n.vel, 3) : pad(n.vel.toString(16).toUpperCase(), 2)) : zahlen === 'dec' ? '...' : '..';
     case 'dly': { const v = dlyWert(zelle); return v === undefined || v === 0 ? '...' : Math.abs(v) >= 100 ? String(v) : vorz(v); }
     case 'chn': return n?.chance !== undefined ? pad(n.chance, 2) : '..';
@@ -352,7 +359,7 @@ export function statusText(raster, cursor, zahlen, opt = {}) {
   switch (u) {
     case 'note':
       if (n && z.schief) return `${wo}off the grid at beat ${zwei(n.beat_abs)}; retyping puts it on the row line`;
-      if (n) return `${wo}${n.ton < 24 ? `${echterName(n.ton)} (MIDI ${n.ton}, below the grid range)` : `${tonName(n.ton)} (MIDI ${n.ton})`}`;
+      if (n) return `${wo}${n.ton < 24 ? s.kit ? `${kitTonName(n.ton)} (pad ${n.ton})` : `${echterName(n.ton)} (MIDI ${n.ton}, below the grid range)` : `${tonName(n.ton)} (MIDI ${n.ton})`}`;
       return `${wo}${z?.aus ? 'note off' : 'empty'}`;
     case 'vol': return `${wo}${n ? `velocity ${n.vel} of 127` : 'empty'}`;
     case 'dly':

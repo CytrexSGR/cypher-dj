@@ -19,7 +19,7 @@
 //   POST /maschine/muster {platz, aktion: 'kopieren' | 'leeren', muster, nach?, spur?, nach_spur?}   copy or clear a pattern (machine_pattern_route.ts)
 //   POST /maschine/aufnahme {platz, spur, an, modus?: 'overdub' | 'ersetzen'}   arms or ends the recording take of a unit
 //   POST /maschine/note {platz, spur, ton, vel}   plays one note through the unit (vel 0 = off) and records it when armed
-//   POST /maschine/aufnahme_zurueck {platz, spur}   undoes the newest recorded pass
+//   POST /maschine/aufnahme_zurueck {platz, spur}   undoes the newest recorded pass, also after the take ended; refused aufnahme_ueberholt once a hand edit changed a recorded pattern
 //        a take writes once per pass (machine_recording.ts); the stand shows `spuren[i].aufnahme`, the event {platz, spur, aufnahme}
 //   POST /maschine/kanal {platz, ziel: 1..n | 'master', fader_db?, pan?, mute?, dist?, pcf?: {an, modus, freq, reso}, komp?, delay?, delay_fb?}
 //        the mixer strip of a unit or the master column (machine_channel.ts); one write, one undo step; answers like the other writes, plus
@@ -896,7 +896,7 @@ export class MaschinenBereich {
         const j = a.j as { rev: number; projekt: Projekt };
         const markiert = this.merkeAendert(platz, o.projekt, j.projekt);
         const ids = new Set(PLAETZE.flatMap((n) => maschineAm(j.projekt, n)?.spuren.map((s) => s.id) ?? []));
-        this.werte.behalte(ids); this.aufn.behalte(ids); this.ketten.behalte();   // a cleared machine forgets its knob values and ends its takes and chains
+        this.werte.behalte(ids); this.aufn.behalte(ids); this.aufn.nachSchreiben(); this.ketten.behalte();   // a cleared machine forgets its knob values and ends its takes and chains
         this.ctx.verteile({ a: 'maschine', f: { platz, rev: j.rev } });
         if (markiert) this.sendeLauf(j.projekt, platz);   // the flip of `aendert` is one event
         const gruppe_id = maschineAm(j.projekt, platz)?.g.id ?? vorher;

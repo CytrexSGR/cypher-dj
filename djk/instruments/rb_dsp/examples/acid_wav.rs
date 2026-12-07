@@ -30,7 +30,7 @@ fn main() {
     let ziel = a.next().expect("usage: acid_wav OUT.wav [neu|alt] [RESO]");
     let art = a.next().unwrap_or_else(|| "neu".into());
     let reso: f32 = a.next().map(|s| s.parse().unwrap()).unwrap_or(0.8);
-    let p = StimmParams { rechteck: false, cutoff: 500.0, resonanz: reso, env_mod: 0.6, decay_s: 0.6, accent: 0.6 };
+    let p = StimmParams { rechteck: false, cutoff: 500.0, resonanz: reso, env_mod: 0.6, decay_s: 0.6, accent: 0.6, tune: 0.0 };
     let mut st = if art == "alt" { Voice::Alt(StimmeW1::default()) } else { Voice::Neu(Stimme::default()) };
     let schritt = (SR * 60.0 / 128.0 / 4.0).round() as usize;
     let mut x: Vec<f32> = Vec::new();

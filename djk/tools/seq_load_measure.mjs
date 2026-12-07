@@ -3,7 +3,7 @@
 //
 //   node djk/tools/seq_load_measure.mjs --port <page port of a TEST instance> --out <dir> --tag <name> [--zellen a,b,c] [--sekunden 60] [--ohne-decks]
 //
-// Cells, each `--sekunden` long with the transport running (all through real HTTP against the page server, like seq_measure.mjs):
+// Cells, each `--sekunden` long with the transport running (all through real HTTP against the page server, like the older seq_messen.mjs, now at archiv/vor-aufraeumen-2026-12-07:djk/tools/seq_messen.mjs):
 //   a  two track decks (1 and 3) playing, no SEQ deck
 //   b  a + one SEQ deck on place 2   (two patterns on Baukasten graphs = two Baukasten tracks)
 //   c  a + SEQ decks on places 2 and 4 (four Baukasten tracks)

@@ -1,4 +1,4 @@
-// TRACKER view, the SONG column (plan 2026-11-18-tracker.md, task 10): the list of sections (number, name, length in rows) with one small pattern cell per
+// TRACKER view, the SONG column (plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-11-18-tracker.md, task 10): the list of sections (number, name, length in rows) with one small pattern cell per
 // track, the buttons that send the section commands of task 8 for the selected section, and the pattern menu of a cell. DOM items (data-t): song-liste,
 // song-neu, song-dup-link, song-dup-kopie, song-loeschen, song-hoch, song-runter, song-zeilen (ROWS), song-name (NAME), song-menue, song-muster (one per
 // pattern of the track, data-clip = the clip to link with), song-leer (NEW), song-eigen (UNIQUE); a section row is `.t-lied-zeile[data-abschnitt]`, a

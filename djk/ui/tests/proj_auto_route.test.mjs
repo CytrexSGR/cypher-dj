@@ -1,5 +1,5 @@
 // Automation Slice 1, task 9 (AK24 part): proj_lage carries lanes without points, GET /proj/auto reads them back, Cypher creates lanes via proj_aendern;
-// the AI stop blocks writing, not reading; two quick changes pass through the session path one after the other. Plan 2026-10-31-automation-slice1.md.
+// the AI stop blocks writing, not reading; two quick changes pass through the session path one after the other. Plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-10-31-automation-slice1.md.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

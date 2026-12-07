@@ -24,7 +24,6 @@ let platzMini = ladeMini(speicherOderNull());   // the fold state of a Track pla
 const PLAETZE = [1, 2, 3, 4];
 /** The type of every place, in place order ('leer' without a live project): the shape the SEQ view and the mini fold read. */
 const typen = () => PLAETZE.map((n) => typVon(zustand.plaetze, n));
-export const aktuelleTypen = typen;
 
 // ---------- reading /lage ----------
 let lageNr = 0, lageGelesen = false;   // lageGelesen: the banner of a closed live set waits for the first answer, so it never flashes while the page starts

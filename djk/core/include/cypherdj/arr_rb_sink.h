@@ -82,7 +82,7 @@ class ArrRbSenke final : public ArrSenke {
     uint8_t art;   // 0 Note-Ein, 1 Note-Aus, 2 alle aus
     uint8_t ton, vel;
   };
-  static constexpr int RB_BASIS_PARAMS = 7;   // the RB-338 parameters in RB_PARAMETER order (rb_dsp parameter.rs IDS)
+  static constexpr int RB_BASIS_PARAMS = 8;   // the RB-338 parameters in RB_PARAMETER order (rb_dsp parameter.rs IDS)
   struct Spur {
     CypherRb* h = nullptr;
     Ev ev[ARR_RB_WARTE];

@@ -3,6 +3,23 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-07, fifty-fourth update
+
+- **Foreign web pages cannot reach the studio:** the conductor's WebSocket hub and the cue server now check the Origin and Host of every
+  request. A page open in your browser on another site can no longer connect to the hub or post to the cue server, and a DNS rebinding
+  trick is refused by the Host check. The studio's own pages, local clients without an Origin (the agent hand, the device bridges, the
+  command line player) and tests keep working unchanged.
+- **RB-338 TUNE:** each unit has a TUNE knob that transposes it in whole semitones (-12 to +12, default 0).
+- **Plugin parameter lanes in a real-time export:** automation lanes of plugin parameters now play while a project is exported in real
+  time, as they do in playback.
+- **Plugin list during a scan:** the list is read again while a RESCAN runs, so it no longer stays empty until the next refresh.
+- **Tracker:** on a kit track the pads below C-0 (0 to 23) can be typed and show as P00 to P23.
+- **Deck jumps outside the track** without a loop are refused with `ausserhalb_bereich` instead of being acknowledged and ignored.
+- **Taking back a recording** after the take ended keeps the levels of a recorded pattern that was edited by hand, and is refused with
+  `aufnahme_ueberholt` when the take was changed since.
+- **Smaller tree:** one-off acceptance scripts, recorded run results, a loop automation module nothing used, an unfinished device class
+  and a prototype page are gone (67 files, about 9,000 lines). Nothing you can play or call changed.
+
 ## 2026-12-06, fifty-third update
 
 - **No crackle when a big project plays:** an instrument track without notes now rests while the arrangement plays, as resting effect

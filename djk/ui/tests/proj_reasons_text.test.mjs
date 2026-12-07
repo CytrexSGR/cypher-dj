@@ -148,3 +148,7 @@ test('R2: /proj/aendern mit leerer Befehlsliste (Spec-Review R5) antwortet mit e
     assert.ok(englisch(r.j.text), `text englisch: ${JSON.stringify(r.j)}`);
   }
 });
+
+test('routing_grenze: the fallback text names the limits and what to do', () => {
+  assert.match(GRUND_TEXT.routing_grenze, /16 groups.*8 returns.*128 tracks.*delete/);
+});

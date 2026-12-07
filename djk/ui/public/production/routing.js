@@ -99,7 +99,6 @@ export function hallText(feld, x) {
   if (e === 'x') return `x${v.toFixed(2)}`;
   return `${v >= 10 ? v.toFixed(0) : v.toFixed(2)} ${e}`;
 }
-export const HALL_FELDER_ANZEIGE = [['pre', 'Pre-Delay'], ['groesse', 'Size'], ['decay', 'Decay'], ['tief', 'Low Decay'], ['highcut', 'High Cut'], ['fahne', 'Level']];
 
 // ---- 1.10 slice 6: groups in the arrangement ------------------------------------------------------------------------------------------------
 // What a folded group header must still show (review focus 1): dots for armed, solo, muted and an open lane among everything below it, tracks and

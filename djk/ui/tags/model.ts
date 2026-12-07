@@ -7,9 +7,7 @@ import { LOOP_NAME } from '../loops.ts';
 
 export type TagHerkunft = 'gemessen' | 'abgeleitet' | 'nutzer' | 'agent';
 export type ItemArt = 'datei' | 'preset' | 'kit' | 'geraet' | 'projekt' | 'take' | 'export' | 'loop';
-export const ITEM_ARTEN: readonly ItemArt[] = ['datei', 'preset', 'kit', 'geraet', 'projekt', 'take', 'export', 'loop'];
 export const EINWERTIG = ['tempo', 'tonart', 'energie'] as const;
-export const TAG_ARTEN = ['typ', 'charakter', 'genre', 'einsatz', 'energie', 'tonart', 'tempo', 'frei'] as const;
 export const FREI = /^[a-z0-9][a-z0-9 -]{0,23}$/;   // the preset TAG rule
 const TONART = /^(1[0-2]|[1-9])[AB]$/;
 const GERAET = /^[a-z0-9][a-z0-9_-]{0,47}$/;

@@ -31,8 +31,6 @@ import time
 
 VID_NI = 0x17CC
 
-# --- usbfs ------------------------------------------------------------------
-USBDEVFS_CONTROL = 0xC0185500
 USBDEVFS_CLAIMINTERFACE = 0x8004550F
 USBDEVFS_DISCONNECT_CLAIM = 0x8108551B
 USBDEVFS_SUBMITURB = 0x8038550A
@@ -55,52 +53,6 @@ def ioctl(fd, code, ptr):
 
 
 USBDEVFS_BULK = 0xC0185502          # _IOWR('U', 2, struct usbdevfs_bulktransfer)
-
-
-def max_in_report(report_descriptor, default=64, runden=64):
-    """
-    Groessten IN-Report aus dem HID-Report-Deskriptor bestimmen -- pro REPORT-ID
-    aufsummiert (ein Report ist die Summe seiner Felder, nicht das groesste Feld).
-
-    WICHTIG: usbfs verwirft Transfers, deren Puffer kleiner ist als der Report
-    (Status -EOVERFLOW). Ein fest verdrahteter Puffer -- hier war er 65 Byte fuer
-    den MK2 -- laesst Geraete mit groesseren Reports (Traktor Kontrol S8: 109 Byte)
-    STUMM erscheinen, weil der Reaper sie stillschweigend wegwirft.
-    Rueckgabe auf ein Vielfaches von `runden` aufgerundet.
-    """
-    rid = size = count = 0
-    bits_je_report = {}
-    i, n = 0, len(report_descriptor or b"")
-    while i < n:
-        b = report_descriptor[i]
-        i += 1
-        ln = (0, 1, 2, 4)[b & 3]
-        val = int.from_bytes(report_descriptor[i:i + ln], "little") if ln else 0
-        if b == 0x85:
-            rid = val
-        elif b == 0x75:
-            size = val
-        elif b == 0x95:
-            count = val
-        elif b == 0x81:                                   # Input
-            bits_je_report[rid] = bits_je_report.get(rid, 0) + size * count
-        i += ln
-    best = max(((b + 7) // 8 + 1 for b in bits_je_report.values()), default=0)
-    best = max(best, default)
-    return (best + runden - 1) // runden * runden
-
-
-class ControlTransfer(ctypes.Structure):
-    """struct usbdevfs_ctrltransfer {
-           __u8 bRequestType, bRequest; __u16 wValue, wIndex, wLength;
-           __u32 timeout; void *data; }   -- 24 Byte mit Ausrichtung"""
-    _fields_ = [("bRequestType", ctypes.c_ubyte), ("bRequest", ctypes.c_ubyte),
-                ("wValue", ctypes.c_ushort), ("wIndex", ctypes.c_ushort),
-                ("wLength", ctypes.c_ushort), ("timeout", ctypes.c_uint),
-                ("data", ctypes.c_void_p)]
-
-
-assert ctypes.sizeof(ControlTransfer) == 24
 
 
 class BulkTransfer(ctypes.Structure):
@@ -249,80 +201,6 @@ class UsbfsTransport:
             return done.actual_length
         raise TimeoutError("interrupt OUT ohne Abschluss (%d B)" % len(data))
 
-    # -- Feature-Report (SET_REPORT per Control-Transfer) -------------------
-    def control(self, bmRequestType, bRequest, wValue=0, wIndex=0, length=0,
-                data=None, timeout_ms=2000):
-        """
-        Beliebiger Control-Transfer. Fuer die Suche nach dem hersteller-
-        spezifischen Handschlag (bmRequestType 0x40/0xC0) unverzichtbar.
-        """
-        payload = b"" if data is None else bytes(data)
-        n = len(payload) if data is not None else length
-        buf = ctypes.create_string_buffer(max(n, 1))
-        if payload:
-            ctypes.memmove(buf, payload, len(payload))
-        ctrl = ControlTransfer(bmRequestType, bRequest, wValue, wIndex, n,
-                               timeout_ms, ctypes.cast(buf, ctypes.c_void_p))
-        got = ioctl(self.fd, USBDEVFS_CONTROL, ctypes.byref(ctrl))
-        return bytes(buf.raw[:got])
-
-    def set_feature(self, report_id, data, interface=None, timeout_ms=2000):
-        """
-        Feature-Report schreiben (SET_REPORT).
-        NI nutzt das u. a. zum Freischalten/Initialisieren der Screens
-        (Verdacht: MK2 0xd0/0xd1, S8 0xf8/0xf9).
-        bmRequestType 0x21 = Host->Geraet, Klasse, Empfaenger Interface.
-        """
-        iface = self.iface if interface is None else interface
-        payload = bytes([report_id]) + bytes(data)
-        buf = ctypes.create_string_buffer(payload, len(payload))
-        ctrl = ControlTransfer(0x21, 0x09, (3 << 8) | report_id, iface, len(payload),
-                               timeout_ms, ctypes.cast(buf, ctypes.c_void_p))
-        return ioctl(self.fd, USBDEVFS_CONTROL, ctypes.byref(ctrl))
-
-    def get_feature(self, report_id, length, interface=None, timeout_ms=2000):
-        """
-        Feature-Report LESEN (GET_REPORT). Bei NI-Geraeten der uebliche Handschlag:
-        der Host fragt Faehigkeiten/Zustand ab. bmRequestType 0xA1 = Geraet->Host.
-        """
-        iface = self.iface if interface is None else interface
-        buf = ctypes.create_string_buffer(length)
-        ctrl = ControlTransfer(0xA1, 0x01, (3 << 8) | report_id, iface, length,
-                               timeout_ms, ctypes.cast(buf, ctypes.c_void_p))
-        n = ioctl(self.fd, USBDEVFS_CONTROL, ctypes.byref(ctrl))
-        return bytes(buf.raw[:n])
-
-    # -- HID-Grundinitialisierung -------------------------------------------
-    def clear_halt(self, endpoint):
-        """Gestallten Endpunkt aufheben: CLEAR_FEATURE(ENDPOINT_HALT)."""
-        return self.control(0x02, 0x01, 0, endpoint, length=0)
-
-    def set_idle(self, dauer=0, report_id=0):
-        """SET_IDLE -- was usbhid sonst erledigt. Ohne das kann ein Geraet
-        schweigen, obwohl es Daten haette."""
-        return self.control(0x21, 0x0A, (dauer << 8) | report_id, self.iface, length=0)
-
-    def set_protocol(self, protokoll=1):
-        """SET_PROTOCOL: 1 = Report-Protokoll (nicht Boot)."""
-        return self.control(0x21, 0x0B, protokoll, self.iface, length=0)
-
-    def hid_init(self):
-        """
-        Was usbhid beim Binden tut und mein eigener Treiber bisher NICHT getan hat.
-        Belegt: nach mehreren Claim/Close-Zyklen und einem gestallten Control-Transfer
-        (EPIPE) sendete das Geraet gar nichts mehr -- vorher 30 Reports in 20 s.
-        """
-        ergebnis = {}
-        for name, fn in (("clear_halt in", lambda: self.clear_halt(self.ep_in)),
-                         ("clear_halt out", lambda: self.clear_halt(self.ep_out)),
-                         ("set_idle 0", lambda: self.set_idle(0)),
-                         ("set_protocol report", lambda: self.set_protocol(1))):
-            try:
-                fn()
-                ergebnis[name] = "ok"
-            except OSError as exc:
-                ergebnis[name] = str(exc)
-        return ergebnis
 
     # -- Bulk (fuer die Vendor-Screens, z. B. Traktor Kontrol S8) -----------
     def bulk_out(self, data, timeout_ms=3000, endpoint=None):
@@ -449,16 +327,6 @@ MK2_DESCRIPTOR = {
     "screen": {"width": 256, "height": 64, "bands": 8,
                "packing": "row_major_32_bytes_per_row"},
 }
-
-
-def pack_pixel(fb, x, y):
-    """
-    Pixel in einen 2048-Byte-Rahmen packen.
-
-    Am Geraet gemessen (Sichtpruefung): ZEILENWEISE gepackt, nicht seitenweise.
-        Band = y//8 ; Byteindex = Band*256 + (y%8)*32 + x//8 ; Bit = x%8
-    """
-    fb[(y // 8) * 256 + (y % 8) * 32 + (x // 8)] |= 1 << (x % 8)
 
 
 class FrameBuffer(bytearray):
@@ -660,184 +528,6 @@ class Mk2:
         fb[:] = framebuffer[:2048]
         for pk in fb.bands(rid):
             self.transport.interrupt_out(pk)
-
-
-# --- NI-Farbscreens (Vendor-Bulk, 480x272 BGR565) ---------------------------
-# Format aus Encdrs Quellcode gelesen (encdr/src/screen/protocol.rs) und am S8 zu
-# pruefen -- NICHT uebernommen, sondern als Hypothese formuliert:
-#   16-Byte-Kopf [0x84, 0x00, display, 0x60, 0,0,0,0, x_be, y_be, w_be, h_be]
-#   dann Opcodes: 0x00 nnnnnn = roh, 0x01 nnnnnn = RLE (n Paare), 0x02 = ueberspringen
-#   0x03,0,0,0 = Blit/Tausch, 0x40,0,0,0 = Ende
-# Gezaehlt wird in PAAREN (2 Pixel = 4 Byte BGR565).
-def encode_screen_fill(display, color_4bytes, width=480, height=272,
-                       x=0, y=0, w=None, h=None):
-    w = width if w is None else w
-    h = height if h is None else h
-    f = bytearray([0x84, 0x00, display & 0xFF, 0x60, 0, 0, 0, 0])
-    f += x.to_bytes(2, "big") + y.to_bytes(2, "big")
-    f += w.to_bytes(2, "big") + h.to_bytes(2, "big")
-    pairs = (w * h) // 2
-    f += bytes([0x01, (pairs >> 16) & 0xFF, (pairs >> 8) & 0xFF, pairs & 0xFF])
-    f += bytes(color_4bytes)
-    # Der Display-Index steht AUCH im Footer (7. Byte) -- ohne ihn reagiert nur
-    # das linke Display, egal was im Kopf steht. Belegt: screens[1].full_blit.footer
-    # lautet 0x03,0,0,0,0x40,0,0x01,0 gegenueber 0x03,0,0,0,0x40,0,0x00,0 fuer links.
-    f += bytes([0x03, 0, 0, 0, 0x40, 0, display & 0xFF, 0])
-    return bytes(f)
-
-
-def encode_screen_raw(display, pixels_bgr565_be, width, height, x=0, y=0):
-    """Rohvariante ohne RLE (fuer Muster, die nicht einfarbig sind)."""
-    f = bytearray([0x84, 0x00, display & 0xFF, 0x60, 0, 0, 0, 0])
-    f += x.to_bytes(2, "big") + y.to_bytes(2, "big")
-    f += width.to_bytes(2, "big") + height.to_bytes(2, "big")
-    pairs = len(pixels_bgr565_be) // 4
-    f += bytes([0x00, (pairs >> 16) & 0xFF, (pairs >> 8) & 0xFF, pairs & 0xFF])
-    f += bytes(pixels_bgr565_be)
-    f += bytes([0x03, 0, 0, 0, 0x40, 0, display & 0xFF, 0])
-    return bytes(f)
-
-
-def rgb888_to_bgr565_be(r, g, b):
-    """2 Pixel = 4 Byte. Kanalreihenfolge ist am Geraet noch zu bestaetigen."""
-    v = ((b >> 3) << 11) | ((g >> 2) << 5) | (r >> 3)      # BGR565
-    return bytes([(v >> 8) & 0xFF, v & 0xFF]) * 2
-
-
-# --- Maschine Jam -----------------------------------------------------------
-# Am Geraet gemessen 2026-11-14 (Report-Deskriptor 550 B + Live-Tests):
-#   Interface 0 (usbhid), Interrupt 0x01 OUT / 0x81 IN, Full Speed (12 Mbps) -- anders als MK2.
-#   Kein 24-Bit-RGB-Feld im ganzen Deskriptor: alle LED-Reports sind EIN Byte je LED.
-JAM_DESCRIPTOR = {
-    "name": "NI Maschine Jam", "vid": VID_NI, "pid": 0x1500,
-    "iface": 0, "ep_in": 0x81, "ep_out": 0x01,
-    "reports": {
-        "buttons": {"id": 0x01, "in": True, "size": 17},   # 4 Bit x 2 Knobs + 1 Bit x 120
-        "strips":  {"id": 0x02, "in": True, "size": 49},   # 8 x (16 Bit ts + 2 x 16 Bit Finger)
-        "unknown": {"id": 0x40, "in": True, "size": 25},   # 12 x 16 Bit -- [offen]
-        "led_buttons": {"id": 0x80, "out": True, "size": 54},
-        "led_matrix":  {"id": 0x81, "out": True, "size": 81},
-        "led_strips":  {"id": 0x82, "out": True, "size": 89},
-        "cfg": {"id": 0xF4, "out": True, "size": 4},
-    },
-    "n_buttons": 120,
-    "n_strips": 8,
-    "strip_segments": 11,
-    # [vermutet, an der Hardware noch nicht bestaetigt] 80 = 64 Matrix-Pads + 16 Gruppen/Nummern
-    "led_layout": {"0x80": 53, "0x81": 80, "0x82": 88},
-}
-
-
-class Jam:
-    """Schicht 3 fuer die Maschine Jam. Tastennamen sind noch [offen] -- es gibt nur Indizes,
-    bis eine gefuehrte Aufnahme sie belegt (die einzige Fremdquelle mit Namen hat sich beim
-    MK2 in vier Punkten geirrt)."""
-
-    DESCRIPTOR = JAM_DESCRIPTOR
-
-    def __init__(self, verbose=False):
-        dev = find_ni(0x1500)
-        if not dev:
-            raise RuntimeError("keine Maschine Jam (17cc:1500) gefunden")
-        iface, _, _ = hid_interface(dev["name"])
-        if iface is None:
-            iface = 0
-        self.dev = dev
-        self.transport = UsbfsTransport(dev, iface, 0x81, 0x01, verbose=verbose)
-        # Zustand je Report-Byte-Offset (2..16), damit der Zugriff ohne Umrechnung passt
-        self._buttons = bytearray(17)
-        self._strips = [None] * 8
-        self._knob_prev = [None] * 2
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc):
-        self.close()
-
-    def close(self):
-        self.transport.close()
-
-    def read_events(self, seconds=None):
-        for data in self.transport.read_reports(seconds):
-            rid = data[0]
-            if rid == 0x01 and len(data) >= 17:
-                for ev in self._decode_buttons(data):
-                    yield ev
-            elif rid == 0x02 and len(data) >= 49:
-                for ev in self._decode_strips(data):
-                    yield ev
-
-    def _decode_buttons(self, data):
-        # 4 Bit x 2 = Knobs (Rohwert 0..15), dann 120 Button-Bits LSB-first je Byte
-        knobs = data[1]
-        for k in range(2):
-            val = (knobs >> (4 * k)) & 0x0F
-            if self._knob_prev[k] is not None and val != self._knob_prev[k]:
-                delta = (val - self._knob_prev[k] + 8) % 16 - 8
-                if delta:
-                    yield Event("knob", index=k, value=delta)
-            self._knob_prev[k] = val
-        for i in range(2, 17):
-            new, old = data[i], self._buttons[i]
-            if new == old:
-                continue
-            for bit in range(8):
-                if (new ^ old) & (1 << bit):
-                    yield Event("button", index=(i - 2) * 8 + bit,
-                                name=None, value=bool(new & (1 << bit)))
-            self._buttons[i] = new
-
-    def _decode_strips(self, data):
-        for s in range(8):
-            ts, f1, f2 = struct.unpack_from("<HHH", data, 1 + 6 * s)
-            cur = (ts, f1, f2)
-            if self._strips[s] is not None and cur != self._strips[s]:
-                old_ts, old_f1, old_f2 = self._strips[s]
-                for finger, (new, old) in enumerate(((f1, old_f1), (f2, old_f2))):
-                    if new != old:
-                        yield Event("strip", index=s, name="finger%d" % (finger + 1),
-                                    value=new)
-            self._strips[s] = cur
-
-    # -- Ausgang ------------------------------------------------------------
-    def set_led_buttons(self, values):
-        """values: Liste von 53 Bytes oder {index: byte}."""
-        data = bytearray(54)
-        data[0] = 0x80
-        if isinstance(values, dict):
-            for i, v in values.items():
-                data[1 + i] = v & 0xFF
-        else:
-            for i, v in enumerate(values[:53]):
-                data[1 + i] = v & 0xFF
-        self.transport.interrupt_out(bytes(data))
-
-    def set_led_matrix(self, values):
-        """80 Bytes (64 Matrix-Pads + 16 Gruppen/Nummern -- Aufteilung [offen])."""
-        data = bytearray(81)
-        data[0] = 0x81
-        if isinstance(values, dict):
-            for i, v in values.items():
-                data[1 + i] = v & 0xFF
-        else:
-            for i, v in enumerate(values[:80]):
-                data[1 + i] = v & 0xFF
-        self.transport.interrupt_out(bytes(data))
-
-    def set_led_strips(self, per_strip):
-        """per_strip: {strip: [11 Segmente]} oder Liste von 8 Listen."""
-        data = bytearray(89)
-        data[0] = 0x82
-        if isinstance(per_strip, dict):
-            for s, segs in per_strip.items():
-                for seg, v in enumerate(segs[:11]):
-                    data[1 + s * 11 + seg] = v & 0xFF
-        else:
-            for s, segs in enumerate(per_strip[:8]):
-                for seg, v in enumerate(segs[:11]):
-                    data[1 + s * 11 + seg] = v & 0xFF
-        self.transport.interrupt_out(bytes(data))
 
 
 # --- CLI --------------------------------------------------------------------

@@ -2,7 +2,7 @@
 
 Werkzeug 1 (eigen): Spektralspitzen und gewichtetes Kreismittel aus fa.py (`spitzen`, wie `stimmung_cent`),
 dazu die Richtungsschaerfe R = |Summe| / Summe der Betraege. Werkzeug 2: Essentia TuningFrequencyExtractor,
-Median ueber die Rahmen (wie proben/08-analyse-passung/nachpruefung/essentia_gegenprobe.py; AGPL-3.0, nur
+Median ueber die Rahmen (wie archiv/vor-aufraeumen-2026-12-07:proben/08-analyse-passung/nachpruefung/essentia_gegenprobe.py; AGPL-3.0, nur
 Pruefmittel). Korrigiert wird nur, wenn R >= 0,1, beide auf hoechstens 10 Cent (Kreisabstand) uebereinstimmen
 und ihr Kreismittel unter `stimmung_max_cent` (35) liegt; sonst keine Korrektur und eine Warnung.
 Vorzeichen: stimmung_cent < 0 heisst zu tief; die Korrektur ist die angewandte Verschiebung = -Mittel

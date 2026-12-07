@@ -1,4 +1,4 @@
-// TRACKER view, IMPORT MOD (plan 2026-11-18-tracker.md, task 26): a button and a file input in the tracker bar (and in the empty pane). The chosen ProTracker
+// TRACKER view, IMPORT MOD (plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-11-18-tracker.md, task 26): a button and a file input in the tracker bar (and in the empty pane). The chosen ProTracker
 // module goes to POST /tracker/import_mod as base64 (behind the confirmation of the live container, like every open); the server makes a new tracker module in
 // one history step and answers the report, which the bar shows as one line: what came along, what was left out, with the counts.
 // Every item carries data-t: import (the button), import-datei (the file input), import-bericht (the report line, in the bar).

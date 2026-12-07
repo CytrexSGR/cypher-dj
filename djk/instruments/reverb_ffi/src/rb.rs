@@ -221,7 +221,7 @@ pub unsafe extern "C" fn cypher_rb_alle_aus(h: *mut CypherRb, versatz: u32) -> i
     catch_unwind(AssertUnwindSafe(|| h.melde(Wartend::AlleAus { t: versatz }))).unwrap_or(-1)
 }
 
-/// Parameter per ID aus rb338 (`lautstaerke`, `wellenform`, `cutoff`, `resonanz`, `env_mod`, `decay`, `accent`), Wert
+/// Parameter per ID aus rb338 (`lautstaerke`, `wellenform`, `cutoff`, `resonanz`, `env_mod`, `decay`, `accent`, `tune`), Wert
 /// normiert 0..1 (außerhalb wird geklemmt). Wirkt ab dem nächsten Block, geglättet wie im Plugin. Rückgabe 0, −1 ID
 /// unbekannt oder ein Zeiger null, −2 Wert keine Zahl.
 /// # Safety

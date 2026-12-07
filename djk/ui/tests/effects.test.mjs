@@ -12,9 +12,8 @@ import { FX_KANAELE, FX_INDEX } from '../public/live_kanaele.js';
 import { CONTAINER, STROEME, fxIndex, stromKanal } from '../public/kanaele.js';
 import { REGLER } from '../../conductor/src/controls_info.ts';
 import { GRAPH_KANAL_ART, BK_KNOB_KANAELE, BK_KNOB_MIT_GRAPH, GRAPH_HOST_KANAELE } from '../public/effects.js';
-import { SC_KICK, kennlinie, kennlinienPfad, KOMP_PRESETS, AUTO_BEREICH, punktAusStelle, fxInhaltText } from '../public/effects.js';
-import { AUTO_BEREICH as SERVER_AUTO, pruefeAutomation } from '../loop_automation.ts';
-import { AUTO_VORLAGEN, vorlagePunkte, knobListe, KNOB_GRUPPE, htmlText, bkKnobListe, bkKnobHtml, graphWahlOptionen, graphWahlHtml, instrumentWahlHtml, instrumentKategorien, hostName, GRAPH_KATEGORIEN, lernKnopfHtml, lernStand } from '../public/effects.js';
+import { SC_KICK, kennlinie, kennlinienPfad, KOMP_PRESETS, fxInhaltText } from '../public/effects.js';
+import { knobListe, KNOB_GRUPPE, htmlText, bkKnobListe, bkKnobHtml, graphWahlOptionen, graphWahlHtml, instrumentWahlHtml, instrumentKategorien, hostName, GRAPH_KATEGORIEN, lernKnopfHtml, lernStand } from '../public/effects.js';
 
 test('Cypher Modular S2 knobListe: nur gemeldete Knobs, Namen aus dem Graphen, sonst „Knob n“; Surge ohne Knobs → leer', () => {
   const l = knobListe({ Volume: 0.75, 'Knob 1': 0.25, 'Knob 2': 1.5, 'Knob 8': 0 }, { 'Knob 1': 'Cutoff' });
@@ -55,13 +54,6 @@ test('Presets der Seite = Presets des VST3; Sidechain = der Container des Kick (
   }
 });
 
-test('Automation: Bereiche der Seite = Bereiche des Servers; Punkt aus der Stelle gerastet und begrenzt', () => {
-  assert.deepEqual(AUTO_BEREICH, SERVER_AUTO);
-  assert.deepEqual(punktAusStelle(0, 0, 480, 120, 8, [-60, 0]), [0, 0]);
-  assert.deepEqual(punktAusStelle(240, 120, 480, 120, 8, [-60, 0]), [4, -60]);
-  assert.deepEqual(punktAusStelle(479, 60, 480, 120, 8, [-1, 1]), [7.75, 0]);   // nie auf beats selbst
-});
-
 test('Inhalt je Kanal aus der Lage: Container aus plaetze (Typ und Modul je Platz), Strudel mit Klang', () => {
   const lage = { decks: [{ deck: 1, status: 3, titel: 'Uppermost', camelot: '1A' }, { deck: 2, status: 0 }],
     boxen: { 1: { status: 3, name: 'stale-loop', beats: 8 } },   // the retired loop boxes are not read any more
@@ -75,22 +67,6 @@ test('Inhalt je Kanal aus der Lage: Container aus plaetze (Typ und Modul je Plat
   assert.equal(fxInhaltText('deck/2', { decks: [] }), 'empty', 'no live project: empty');
   assert.equal(fxInhaltText('erz/1', lage), '▶ stack(s("bd*4"))');
   assert.equal(fxInhaltText('erz/2', lage), 'rb338 · silence · AUTO off');
-});
-
-test('Automations-Vorlagen: jede passt zu ihrem Ziel und besteht die Prüfung des Servers, auf 1 bis 32 Durchgängen', () => {
-  let n = 0;
-  for (const [pfad, liste] of Object.entries(AUTO_VORLAGEN)) {
-    assert.ok(pfad in SERVER_AUTO, pfad);
-    for (const v of liste) for (const beats of [1, 4, 8, 32]) for (const d of [1, 8, 32]) {
-      const punkte = vorlagePunkte(v, beats * d);
-      const r = pruefeAutomation([{ pfad, punkte, durchgaenge: d }], beats);
-      assert.ok('automation' in r, `${pfad} ${v.name} ${beats}x${d}: ${JSON.stringify(r)}`);
-      n++;
-    }
-  }
-  assert.ok(n > 200);
-  // Gegenprobe: ein Wert außerhalb des Bereichs fällt durch
-  assert.ok('fehler' in pruefeAutomation([{ pfad: 'send/2', punkte: vorlagePunkte({ punkte: [[0, -70]] }, 8) }], 8));
 });
 
 test('Cypher Modular S2 htmlText: Knob-Namen aus der Graphdatei gehen als Text, nicht als HTML auf die Seite (Review F2)', () => {

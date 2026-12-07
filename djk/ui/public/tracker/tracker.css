@@ -1,4 +1,4 @@
-/* TRACKER view (plan 2026-11-18-tracker.md, task 2). Applies only under body.tracker; the other views stay untouched.
+/* TRACKER view (plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-11-18-tracker.md, task 2). Applies only under body.tracker; the other views stay untouched.
    Frame like the spec's screen: the bar over the width, SONG column left, the grid in the middle, INSTRUMENTS right, the status line at the bottom. */
 #tracker { display: none; }
 body.tracker, body.tracker.lib-zu, body.tracker.lib-gross {

@@ -2,10 +2,10 @@
 
 Alle Funktionen arbeiten auf float-Arrays mit 48 kHz, Indizes sind Frames der Aufnahme.
 - stille:        Dauer-Signal (Prüfton): Läufe, in denen alle Kanäle mindestens `mindest` Samples unter `schwelle` liegen
-                 (Schwelle und Mindestlänge wie proben/10-robustheit-betrieb/f2/absturz/auswertung2.py).
+                 (Schwelle und Mindestlänge wie archiv/vor-aufraeumen-2026-12-07:proben/10-robustheit-betrieb/f2/absturz/auswertung2.py).
 - bloecke:       Block-Klassierung je Quantum: stille / gleich (wie der vorige Block) / neu (Vorlage auswertung2.py).
 - spruenge:      Naht-Messer: |x[n] - x[n-1]| > schwelle (Vorlage nachpruefung/src/sprung.c), Klick-Einsätze ausgenommen.
-- einsaetze:     Klick-Einsätze wie proben/01-audio-kern/a-cpp-jack/analyse_klick.py.
+- einsaetze:     Klick-Einsätze wie archiv/vor-aufraeumen-2026-12-07:proben/01-audio-kern/a-cpp-jack/analyse_klick.py.
 - phasen, raster_versatz, klick_pausen: Raster am Ziel ohne Kern-Protokoll (Phase jedes Klicks gegen das Beat-Raster).
 - raster_luecken: Lücken am Ziel beim Kern mit Prüfklick: lässt der Kern einen Zyklus aus, läuft seine Uhr innen stetig
                  weiter und jeder spätere Klick kommt um eine Periode später an (Scheibe 08, evaluation_gaps.py).

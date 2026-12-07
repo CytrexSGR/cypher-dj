@@ -466,3 +466,30 @@ test('UNDO PASS goes pass by pass across a mode change', async (t) => {
   assert.deepEqual(z.noten().map((n) => n.ton), [36], 'pass 1 undone');
   assert.equal((await zurueck()).code, 409, 'nothing more to undo');
 });
+
+// plan 2 acceptance 2026-12-03: after the take ended, aufnahme_zurueck undoes the last take, but never over newer hand work in that pattern
+test('undo after the end is refused (aufnahme_ueberholt) once a hand edit changed the recorded pattern', async (t) => {
+  const z = await aufbau(t);
+  await z.bereit();
+  await z.an(9.0, 40); z.uhr(11.0); await z.ruhe();
+  await z.bereich.aufnahme({ platz: 1, spur: 1, an: false }, 'andreas');
+  const h = await z.bereich.noten({ platz: 1, spur: 1, slot: 1, dazu: [{ beat: 2, laenge: 0.25, ton: 60, vel: 90 }] }, 'andreas');
+  assert.equal(h.code, 200, JSON.stringify(h.j));
+  const vorher = z.noten().map((n) => n.ton).sort();
+  assert.deepEqual(vorher, [36, 40, 60]);
+  const c = await z.bereich.aufnahmeZurueck({ platz: 1, spur: 1 }, 'andreas');
+  assert.deepEqual([c.code, fehler(c)], [409, 'aufnahme_ueberholt']);
+  assert.match(c.j.text, /edited/);
+  assert.deepEqual(z.noten().map((n) => n.ton).sort(), vorher, 'the hand work is untouched');
+});
+
+test('undo after the end still works after an edit of ANOTHER slot of that machine', async (t) => {
+  const z = await aufbau(t);
+  await z.bereit();
+  await z.an(9.0, 40); z.uhr(11.0); await z.ruhe();
+  await z.bereich.aufnahme({ platz: 1, spur: 1, an: false }, 'andreas');
+  const h = await z.bereich.noten({ platz: 1, spur: 1, slot: 2, dazu: [{ beat: 2, laenge: 0.25, ton: 60, vel: 90 }] }, 'andreas');
+  assert.equal(h.code, 200, JSON.stringify(h.j));
+  assert.equal((await z.bereich.aufnahmeZurueck({ platz: 1, spur: 1 }, 'andreas')).code, 200);
+  assert.deepEqual(z.noten().map((n) => n.ton), [36]);
+});

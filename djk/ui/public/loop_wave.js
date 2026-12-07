@@ -2,7 +2,6 @@
 // The module's loop is the clip of its muted track "Loop" in the live project; its file is the loop cut to `loop_beats` at the project tempo, so the
 // whole waveform spans the loop. The playhead comes from the arrangement transport (the live container is the open project): the position inside the
 // loop is (project beat - clip start - warp offset) modulo the loop length. No DOM state here apart from the canvas that is passed in.
-import { spalten, zeichneSpalte } from './wave.js';
 
 // The loop of a module group: { sha, beats, start, versatz } or null. `projekt` is the live project, `gruppeId` the group of the slot.
 export function loopVonGruppe(projekt, gruppeId) {
@@ -26,28 +25,6 @@ export function raster(beats) {
   const r = [];
   for (let b = 0; b < beats; b++) r.push({ beat: b, eins: b % 4 === 0, takt: Math.floor(b / 4) + 1 });
   return r;
-}
-
-// Static layer: waveform over the whole width, beat lines, bar lines with their number. g = 2D context, w = DJKW wave or null, b, h in device pixels.
-export function zeichneGrund(g, welle, beats, b, h, dpr = 1) {
-  g.clearRect(0, 0, b, h);
-  g.fillStyle = 'rgba(255,255,255,0.03)';
-  g.fillRect(0, 0, b, h);
-  const mitte = h / 2;
-  if (welle) {
-    const proPixel = welle.spalten / b;
-    for (let x = 0; x < b; x++) zeichneSpalte(g, x, mitte, spalten(welle, x * proPixel, (x + 1) * proPixel), welle.gain);
-  }
-  for (const r of raster(beats)) {
-    const x = Math.round((r.beat / beats) * b);
-    g.fillStyle = r.eins ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.18)';
-    g.fillRect(x, 0, r.eins ? Math.max(1, Math.round(dpr)) : 1, h);
-    if (r.eins) {
-      g.fillStyle = 'rgba(255,255,255,0.75)';
-      g.font = `${Math.round(9 * dpr)}px sans-serif`;
-      g.fillText(String(r.takt), x + 3 * dpr, 10 * dpr);
-    }
-  }
 }
 
 // Moving layer: the played part of the loop darkened, the playhead as a white line. pos = loopPosition() or null.

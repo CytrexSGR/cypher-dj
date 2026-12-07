@@ -5,7 +5,7 @@
 // returns at once; the next live write or ramp on the same knob cancels it.
 import { type Json, http, httpGrund, proTaktVon, type Werkzeug } from './hand_core.ts';
 
-const RB_NAMEN = ['lautstaerke', 'wellenform', 'cutoff', 'resonanz', 'env_mod', 'decay', 'accent'];
+const RB_NAMEN = ['lautstaerke', 'wellenform', 'cutoff', 'resonanz', 'env_mod', 'decay', 'accent', 'tune'];
 const RASTER = ['1/4', '1/2', '1', 'takt', '4takte', 'ende'];
 export const RAMPE_MAX_PRO_SEKUNDE = 30;
 const RAMPE_TAKTE_MAX = 64;
@@ -108,7 +108,7 @@ async function live(p: Json): Promise<{ code: number; j: Json }> {
 
 export const WERKZEUGE_MASCHINE: Werkzeug[] = [
   { name: 'maschine', description: 'The groove machines: a machine is a drum or bass box on a DJ place (place 1..4), either an RB-338 (typ rb338, two tracks = '
-    + 'unit 1 and unit 2, each a bass synth with the knobs lautstaerke, wellenform, cutoff, resonanz, env_mod, decay, accent) '
+    + 'unit 1 and unit 2, each a bass synth with the knobs lautstaerke, wellenform, cutoff, resonanz, env_mod, decay, accent, tune) '
     + 'or a TAKT-16 (typ takt16, 16 tracks, knobs k1..k64). Each track holds 16 cells (patterns 1..16); launching pattern r starts row r on every track at one '
       + 'grid point (an empty slot stops its track). '
     + 'A free box (typ frei) holds 1..16 tracks, each an RB-338 voice or a Cypher Modular graph: neu {platz, typ: "frei", spuren: ["rb338", '

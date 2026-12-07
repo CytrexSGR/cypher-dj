@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mutationsmatrix für das Stellwerk (Scheibe 11, Vorbild 09 NP b2 und proben/09-ki-steuerung/fassung2/mutationen.py).
+"""Mutationsmatrix für das Stellwerk (Scheibe 11, Vorbild 09 NP b2 und archiv/vor-aufraeumen-2026-12-07:proben/09-ki-steuerung/fassung2/mutationen.py).
 
 Je Regel genau ein Eingriff in die Quellen (Textersatz, der genau einmal passen muss), der diese Regel abschaltet; dann
 Bau und alle Prüfungen: Unit-Tests, die fünf Golden-Folgen des Vertrags, die Folgenleser-Proben. Erwartung: je

@@ -16,6 +16,7 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   werk_preset: 'a factory preset cannot be deleted',
   nur_json: 'this server only takes JSON requests (content-type application/json)',
   fremde_herkunft: 'request from another origin refused',
+  aufnahme_ueberholt: 'the recorded pattern was edited after the take ended; undo would overwrite that work (use the project undo)',
   // Körper und Bereich proj (areas/proj)
   json: 'the request body is not valid JSON',
   koerper_kein_objekt: 'the request body must be a JSON object',
@@ -167,7 +168,7 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   uebernahme_fehler: 'the take could not be placed on the track; the raw file is kept',
   spur_bereich: `at most ${MAX_SPUREN} tracks`,
   routing_zyklus: 'that routing would feed a group into itself or into one of its own members',
-  routing_grenze: 'at most 16 groups and 8 returns exist',
+  routing_grenze: 'a routing limit is reached: at most 16 groups, 8 returns and 128 tracks exist; delete an unused one and try again',
   ziel_unbekannt: 'that routing or automation target does not exist (insert and rack lanes: the stage or rack must be on that strip)',
   lane_unbekannt: 'that automation lane does not exist',
   lane_doppelt: 'that track already has an automation lane for this target',

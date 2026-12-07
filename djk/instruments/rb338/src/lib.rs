@@ -33,6 +33,8 @@ pub struct Rb338Params {
     pub decay: FloatParam,
     #[id = "accent"]
     pub accent: FloatParam,
+    #[id = "tune"]
+    pub tune: IntParam,
 }
 
 impl Default for Rb338Params {
@@ -55,6 +57,7 @@ impl Default for Rb338Params {
             decay: FloatParam::new("Decay", 0.6, FloatRange::Skewed { min: 0.2, max: 2.0, factor: FloatRange::skew_factor(-1.0) })
                 .with_unit(" s"),
             accent: FloatParam::new("Accent", 0.6, FloatRange::Linear { min: 0.0, max: 1.0 }),
+            tune: IntParam::new("Tune", 0, IntRange::Linear { min: -12, max: 12 }).with_unit(" st"),
         }
     }
 }
@@ -129,6 +132,7 @@ impl Plugin for Rb338 {
                 env_mod: self.params.env_mod.smoothed.next(),
                 decay_s: self.params.decay.value(),
                 accent: self.params.accent.value(),
+                tune: self.params.tune.value() as f32,
             };
             let s = self.stimme.prozess(&p, self.sr) * self.params.lautstaerke.smoothed.next();
             for smp in kanaele.iter_mut() { *smp = s; }

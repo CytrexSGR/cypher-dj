@@ -24,11 +24,13 @@ pub struct StimmParams {
     pub env_mod: f32,  // 0..1
     pub decay_s: f32,
     pub accent: f32,   // 0..1
+    /// TUNE: per-unit transpose in whole semitones (-12..+12), added to the pitch of every note; 0 leaves the pitch bit-identical.
+    pub tune: f32,
 }
 
 impl Default for StimmParams {
     fn default() -> Self {
-        Self { rechteck: false, cutoff: 800.0, resonanz: 0.3, env_mod: 0.4, decay_s: 0.6, accent: 0.6 }
+        Self { rechteck: false, cutoff: 800.0, resonanz: 0.3, env_mod: 0.4, decay_s: 0.6, accent: 0.6, tune: 0.0 }
     }
 }
 
@@ -43,6 +45,8 @@ pub struct Stimme {
     ziel_note: f32,
     ist_note: f32,
     ist_hz: f32,
+    /// the TUNE (semitones) that `ist_hz` was computed with
+    tune_ist: f32,
     sweep: f32,
     akzent: bool,
     glide: bool,
@@ -59,7 +63,7 @@ impl Stimme {
             self.glide = true;
         } else {
             self.ist_note = self.ziel_note;
-            self.ist_hz = hz(self.ist_note);
+            self.ist_hz = hz(self.ist_note + self.tune_ist);
             self.glide = false;
             self.akzent = velocity >= ACCENT_AB;
             self.fenv.start();
@@ -86,11 +90,15 @@ impl Stimme {
 
     #[inline]
     pub fn prozess(&mut self, p: &StimmParams, sr: f32) -> f32 {
+        if p.tune != self.tune_ist {
+            self.tune_ist = p.tune;
+            self.ist_hz = hz(self.ist_note + self.tune_ist);
+        }
         if self.glide {
             let k = 1.0 - (-1.0 / (SLIDE_S * sr)).exp();
             self.ist_note += (self.ziel_note - self.ist_note) * k;
             if (self.ziel_note - self.ist_note).abs() < 1e-4 { self.ist_note = self.ziel_note; self.glide = false; }
-            self.ist_hz = hz(self.ist_note);
+            self.ist_hz = hz(self.ist_note + self.tune_ist);
         }
         let inc = self.ist_hz / sr;
         let roh = if p.rechteck { self.osz.rechteck(inc) } else { self.osz.saege(inc) };

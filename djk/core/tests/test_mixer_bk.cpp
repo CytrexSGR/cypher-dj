@@ -1,4 +1,4 @@
-// Baukasten S3c Task 4: Effekt-Graph im Kanalzug von deck/1..4 (Plan 2026-10-29-baukasten-s3c-effekt.md, D3, D4).
+// Baukasten S3c Task 4: Effekt-Graph im Kanalzug von deck/1..4 (Plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-10-29-baukasten-s3c-effekt.md, D3, D4).
 // Gelesen wird master_summe_l()/r() (vor master/pegel und Limiter). Signal: 1-kHz-Sinus 0,5 auf deck/1 (Index 0).
 //  (a) ohne Graph bitgleich zu einem Mixer, der nie einen Graphen hatte; nach Entfernen und Blende wieder bitgleich
 //  (b) Durchreich-Graph: nach der Blende bitgleich zu ohne Graph (der Split-Weg ist bitgleich, test_kanalzug_teilung)
@@ -12,7 +12,7 @@
 //  (j) zwei Wechsel vor demselben Block: der ungehörte geht sofort frei, der gehörte blendet weiter aus
 //      (bitgleich zu einem einzelnen Wechsel); zurück auf den gehörten Graphen beendet die Blende
 //  (k) Ablage: neun Freigaben ohne Abholen -> acht in bk_frei, eine verloren; gleicher Zeiger ändert nichts
-//  S6 Task 1 (send returns fx/3, fx/4; plan 2026-10-31-baukasten-s6-send-graphen.md), signal DC on deck/1, sends read via fx_l():
+//  S6 Task 1 (send returns fx/3, fx/4; plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-10-31-baukasten-s6-send-graphen.md), signal DC on deck/1, sends read via fx_l():
 //  (m) send graph audible: pass-through graph on fx/3 adds exactly the send bus to the master sum
 //  (n) fx/3/rueckweg scales (-200 dB bit-identical to no graph, -6.0206 dB halves, ramped path vl exercised)
 //  (o) fx/4 signal does not reach a graph on fx/3 (no cross-wiring)

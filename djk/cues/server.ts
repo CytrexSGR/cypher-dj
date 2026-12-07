@@ -14,6 +14,7 @@ import { ladeBibliothek, ladeListen, ladeTraktor, verschiebeTraktor, traktorVers
 import { dekodiereKopf, rechneUndCache } from './wave.ts';
 import { EingabeFehler, lade, sha1ErsteMib, speichere, zaehleAlle } from './store.ts';
 import { VorhoererKlient } from './previewer-client.ts';
+import { hostOk, herkunftOk } from '../contract/lokal_schutz.ts';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const OEFFENTLICH = path.join(HIER, 'public');
@@ -191,6 +192,10 @@ export class CueServer {
   }
 
   private async anfrage(q: http.IncomingMessage, a: http.ServerResponse): Promise<void> {
+    // Host guard before any routing (DNS rebinding); a state-changing request (not GET/HEAD) from a foreign page is refused: a text/plain POST or
+    // PUT from any web page is a simple request without a preflight. No Origin (curl, node, tests) and the own page pass.
+    if (!hostOk(q.headers.host, this.port)) { this.json(a, 421, { fehler: 'falscher_host' }); return; }
+    if (q.method !== 'GET' && q.method !== 'HEAD' && !herkunftOk(q.headers.origin, this.port)) { this.json(a, 403, { fehler: 'fremde_herkunft' }); return; }
     const u = new URL(q.url ?? '/', 'http://127.0.0.1');
     try {
       if (q.method === 'GET' && u.pathname === '/api/tracks') { this.json(a, 200, this.liste()); return; }

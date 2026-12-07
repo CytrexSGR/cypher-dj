@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Kit für den Kern bauen (ADR 024): aus einer Strudel-Sample-Liste (battery.json: {name: [pfad, ...], "_base": url})
 je Klang eine .f32 (48 kHz, Stereo, float32 verschränkt) und kit.json mit note, name "<s>:<n>", datei, frames.
-Aufruf: kit_build.py --liste ~/cypher-dj/battery.json --quelle /path/to/Battery4-Samples
+Aufruf: kit_build.py --liste djk/generator/battery.json --quelle /path/to/Battery4-Samples
                      --ziel ~/.config/cypherdj/kits/battery [--name battery] [--max-sek 4]"""
 import argparse
 import json

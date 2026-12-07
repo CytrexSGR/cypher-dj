@@ -37,6 +37,9 @@ interface Take {
   geleert: Set<number>;              // slots already cleared by this take's replace (replace clears once per slot, again after a change to replace)
   geflusht: Map<number, string>;     // slot -> the pass (anchor/pass number) flushed last
   stufen: Stufe[]; flug: Promise<unknown>; zu: boolean; verworfen: boolean; gesendet: string;
+  stand: Map<number, string> | null;   // an ended take: slot -> the cell as this take's own last write left it (a different cell later = hand work)
+  eigen: boolean;                       // the write in flight is this take's own (flush or undo)
+  ueberholt: boolean;                   // the levels were dropped because a hand edit changed a recorded pattern
 }
 
 // the slot and anchor a note played at `beat` belongs to: a launch that is due (`wartend_ab` reached) already counts; a pending stop is silence
@@ -75,7 +78,7 @@ export class MaschinenAufnahme {
       alt.modus = modus; alt.quelle = quelle; this.melde(alt); return;
     }
     const t: Take = { platz, nr, spur_id, modus, quelle, pend: new Map(), offen: new Map(), geleert: new Set(), geflusht: new Map(), stufen: alt?.stufen ?? [],   // a re-arm continues the levels of the ended take
-      flug: alt?.flug ?? Promise.resolve(), zu: false, verworfen: false, gesendet: '' };
+      flug: alt?.flug ?? Promise.resolve(), zu: false, verworfen: false, gesendet: '', stand: null, eigen: false, ueberholt: false };
     this.takes.set(spur_id, t);
     this.melde(t);
   }
@@ -95,7 +98,22 @@ export class MaschinenAufnahme {
     for (const slot of [...t.pend.keys()]) this.flushe(t, slot);
     await t.flug;
     // the take ends, its undo levels stay (aufnahme_zurueck) until the machine goes (behalte) or a new core generation (vergiss)
-    if (this.takes.get(t.spur_id) === t) { if (t.stufen.length === 0) this.takes.delete(t.spur_id); this.melde(t, true); }
+    if (this.takes.get(t.spur_id) === t) { if (t.stufen.length === 0) this.takes.delete(t.spur_id); else this.merkeStand(t); this.melde(t, true); }
+  }
+
+  // the cells of the slots an ended take recorded into, as they are now
+  private merkeStand(t: Take): void {
+    t.stand = new Map([...new Set(t.stufen.map((x) => x.slot))].map((slot) => [slot, JSON.stringify(this.zelle(t.spur_id, slot))]));
+  }
+
+  // after a project write: an ended take whose recorded pattern was changed by anything but its own write loses its undo levels, so aufnahme_zurueck never
+  // overwrites newer hand work (the refusal says why)
+  nachSchreiben(): void {
+    for (const t of this.takes.values()) {
+      if (!t.zu || t.eigen || t.stand === null || t.stufen.length === 0) continue;
+      if ([...t.stand].every(([slot, j]) => JSON.stringify(this.zelle(t.spur_id, slot)) === j)) continue;
+      t.stufen = []; t.stand = null; t.ueberholt = true;
+    }
   }
 
   private zelle(spur_id: string, slot: number): MaschinenZelle | null {
@@ -194,6 +212,7 @@ export class MaschinenAufnahme {
     let a: Antwort;
     try {
       a = await this.h.schreibe(t.platz, t.quelle, `Machine ${t.platz}: record unit ${t.nr}`, (p) => {
+        t.eigen = true;
         vorher = new Set(); entfernt = []; geplant = false;
         const e = this.h.maschineDa(p, t.platz);
         const s = e.spuren.find((x) => x.id === t.spur_id), z = s?.mzellen?.[slot - 1];
@@ -205,7 +224,8 @@ export class MaschinenAufnahme {
         entfernt = z.noten.filter((n) => weg.has(n.id)).map(({ id, ...rest }) => ({ ...rest, alt: id }));
         return [cmd];
       });
-    } catch (e) { this.h.log({ ereignis: 'maschine_aufnahme_fehler', text: String(e) }); return; }
+    } catch (e) { t.eigen = false; this.h.log({ ereignis: 'maschine_aufnahme_fehler', text: String(e) }); return; }
+    t.eigen = false;
     if (a.code !== 200) {
       const grund = (a.j as { fehler?: string } | null)?.fehler ?? String(a.code);
       this.h.log({ ereignis: 'maschine_aufnahme_abgelehnt', text: `flush of unit ${t.nr} slot ${slot} refused: ${grund}` });
@@ -232,9 +252,13 @@ export class MaschinenAufnahme {
     if (!t) throw new ProjFehler(409, 'argument_ungueltig', { text: 'nothing recorded to undo' });
     const lauf = t.flug.then(async (): Promise<Antwort> => {
       const st = t.stufen.at(-1);
+      if (!st && t.ueberholt) throw new ProjFehler(409, 'aufnahme_ueberholt', { text: 'the recorded pattern was edited after the take ended; undo would overwrite that work (use the project undo)' });
       if (!st) throw new ProjFehler(409, 'argument_ungueltig', { text: 'nothing recorded to undo' });
       let vorher = new Set<string>();
-      const a = await this.h.schreibe(platz, quelle, `Machine ${platz}: undo recorded pass`, (p) => {
+      let a: Antwort;
+      try {
+        a = await this.h.schreibe(platz, quelle, `Machine ${platz}: undo recorded pass`, (p) => {
+        t.eigen = true;
         vorher = new Set();
         const s = this.h.maschineDa(p, platz).spuren.find((x) => x.id === spur_id), z = s?.mzellen?.[st.slot - 1];
         if (!s || !z) return [];
@@ -242,9 +266,11 @@ export class MaschinenAufnahme {
         if (weg.length === 0 && st.entfernt.length === 0) return [];
         vorher = da;
         return [{ befehl: 'maschine_noten_setzen', spur_id: s.id, slot: st.slot, weg, dazu: st.entfernt.map(ohneAlt) }];
-      });
+        });
+      } finally { t.eigen = false; }
       if (a.code === 200) {
         t.stufen.splice(t.stufen.lastIndexOf(st), 1);
+        if (t.zu) this.merkeStand(t);
         // the restored notes got new ids: older levels that named the old ids (they added those notes) follow them
         const z = (a.j as { projekt?: Projekt }).projekt?.spuren.find((x) => x.id === spur_id)?.mzellen?.[st.slot - 1];
         const neu = new Map<string, string[]>();

@@ -18,10 +18,10 @@ function ordner(graphen) {
   return dir;
 }
 
-test('rb338: the seven #[id] names of lib.rs in file order', () => {
+test('rb338: the eight #[id] names of lib.rs in file order', () => {
   const src = fs.readFileSync(path.join(REPO, 'djk', 'instruments', 'rb338', 'src', 'lib.rs'), 'utf8');
   const ids = [...src.matchAll(/#\[id = "([^"]+)"\]/g)].map((m) => m[1]);
-  assert.equal(ids.length, 7);
+  assert.equal(ids.length, 8);
   assert.deepEqual(parameterTabelle({ art: 'rb338' }).map((p) => p.name), ids);
 });
 
@@ -157,11 +157,11 @@ test('geraetePanel serves the hand panels of rb338 and surge (quelle datei) and 
   });
 });
 
-test('RB338_PARAM_NAMEN (the one source for the server) are the FloatParam/BoolParam names of lib.rs', async () => {
+test('RB338_PARAM_NAMEN (the one source for the server) are the FloatParam/BoolParam/IntParam names of lib.rs', async () => {
   const { RB338_PARAM_NAMEN } = await import('../devices_parameter.ts');
   const src = fs.readFileSync(path.join(REPO, 'djk', 'instruments', 'rb338', 'src', 'lib.rs'), 'utf8');
-  const namen = [...src.matchAll(/(?:FloatParam|BoolParam)::new\("([^"]+)"/g)].map((m) => m[1]);
-  assert.equal(namen.length, 7);
+  const namen = [...src.matchAll(/(?:FloatParam|BoolParam|IntParam)::new\("([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(namen.length, 8);
   assert.deepEqual([...RB338_PARAM_NAMEN].sort(), namen.sort());
 });
 

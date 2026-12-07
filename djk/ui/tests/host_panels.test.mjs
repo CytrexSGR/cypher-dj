@@ -13,9 +13,9 @@ import { parameterTabelle, pfadeVon } from '../devices_parameter.ts';
 
 const zeitgeber = () => { const f = []; return { setTimeout: (fn) => { f.push(fn); return f.length; }, lauf: async () => { for (const x of f.splice(0)) await x(); } }; };
 
-test('RB-338: every panel parameter of the shipped hand panel maps to a host name; the host names are the seven plug-in names, one each', () => {
+test('RB-338: every panel parameter of the shipped hand panel maps to a host name; the host names are the eight plug-in names, one each', () => {
   assert.deepEqual(Object.keys(RB338_HOST_NAME).sort(), Object.keys(RB_DEFS).sort());
-  assert.equal(new Set(Object.values(RB338_HOST_NAME)).size, 7);
+  assert.equal(new Set(Object.values(RB338_HOST_NAME)).size, 8);
   const lib = fs.readFileSync(path.join(pfadeVon().wurzel, 'djk', 'instruments', 'rb338', 'src', 'lib.rs'), 'utf8');
   for (const n of Object.values(RB338_HOST_NAME)) assert.ok(lib.includes(`::new("${n}"`), `${n} is a plug-in parameter name in lib.rs`);
   const panel = JSON.parse(fs.readFileSync(path.join(pfadeVon().paneele, 'rb338.json'), 'utf8'));

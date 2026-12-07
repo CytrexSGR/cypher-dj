@@ -1,13 +1,17 @@
 // rb338 value mapping (package 1.16 rest T3a.1, stream coordination C2: one module for every stream; pure, no I/O).
-// The project stores the seven RB-338 parameters normalised 0..1 (model.ts RB_PARAMETER); presets store plain values
+// The project stores the eight RB-338 parameters normalised 0..1 (model.ts RB_PARAMETER); presets store plain values
 // (presets/devices.ts rb338). rbPlain is a copy of djk/instruments/rb_dsp/src/parameter.rs Def::wert (nih-plug FloatRange::unnormalize)
-// for the seven entries of defs(); rbNorm is its inverse: Linear (v-min)/(max-min), Schief ((v-min)/(max-min))^faktor, Schalter 1/0.
+// for the eight entries of defs(); rbNorm is its inverse: Linear (v-min)/(max-min), Schief ((v-min)/(max-min))^faktor, Schalter 1/0.
 // tests/presets_apply.test.mjs parses defs() and fails when a kind, range, skew factor or default differs from RB_DEFS.
 // Merge with 1.9 U4 (e7d6edfa): the same mapping existed twice; this module keeps RB_DEFS/rbPlain/rbNorm and adds the 1.9 names
 // (normZuWert, wertZuNorm, RB_VORGABE_NORM7, presetZuParameter) on top. The golden table of rb_dsp/tests/abbildung_golden.rs pins them
 // in tests/project_rb_mapping.test.mjs at 1e-5 relative.
 import { RB_PARAMETER } from './model.ts';
-export type RbBereich = { art: 'linear'; min: number; max: number } | { art: 'schief'; min: number; max: number; faktor: number } | { art: 'schalter' };
+export type RbBereich =
+  | { art: 'linear'; min: number; max: number }
+  | { art: 'schief'; min: number; max: number; faktor: number }
+  | { art: 'ganz'; min: number; max: number }
+  | { art: 'schalter' };
 export type RbDef = RbBereich & { vorgabe: number };
 
 const dbFaktor = (db: number): number => (db > -100 ? 10 ** (db * 0.05) : 0);               // util::db_to_gain
@@ -25,6 +29,7 @@ export const RB_DEFS: Readonly<Record<string, RbDef>> = {
   env_mod: { art: 'linear', min: 0, max: 1, vorgabe: 0.4 },
   decay: { art: 'schief', min: 0.2, max: 2, faktor: schief(-1), vorgabe: 0.6 },
   accent: { art: 'linear', min: 0, max: 1, vorgabe: 0.6 },
+  tune: { art: 'ganz', min: -12, max: 12, vorgabe: 0 },   // semitones, whole steps (IntRange::Linear)
 };
 
 const def = (name: string): RbDef => {
@@ -38,6 +43,7 @@ const klemme = (x: number): number => Math.min(1, Math.max(0, x));
 export function rbPlain(name: string, norm: number): number {
   const d = def(name);
   if (d.art === 'schalter') return norm > 0.5 ? 1 : 0;
+  if (d.art === 'ganz') return Math.round(klemme(norm) * (d.max - d.min)) + d.min;
   if (d.art === 'linear') return klemme(norm) * (d.max - d.min) + d.min;
   return klemme(norm) ** (1 / d.faktor) * (d.max - d.min) + d.min;
 }
@@ -48,6 +54,7 @@ export function rbNorm(name: string, plain: number | boolean): number {
   const v = typeof plain === 'boolean' ? (plain ? 1 : 0) : plain;
   if (d.art === 'schalter') return v > 0.5 ? 1 : 0;
   const lin = klemme((v - d.min) / (d.max - d.min));
+  if (d.art === 'ganz') return klemme((Math.round(v) - d.min) / (d.max - d.min));
   return d.art === 'linear' ? lin : lin ** d.faktor;
 }
 

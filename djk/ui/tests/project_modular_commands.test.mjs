@@ -1,4 +1,4 @@
-// S17 task 1: the command bk_setzen. Plan 2026-11-01-baukasten-s17.md.
+// S17 task 1: the command bk_setzen. Plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-11-01-baukasten-s17.md.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fuehreAus, BefehlFehler, BEFEHL_NAMEN } from '../project/commands.ts';

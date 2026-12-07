@@ -1,2 +1,6 @@
 node_modules/
 .pytest_cache/
+# Raw runner output of the mock core acceptance (acceptance.sh); earlier copies: tag archiv/vor-aufraeumen-2026-12-07.
+mock_core/berichte/einheit.txt
+mock_core/berichte/golden.json
+mock_core/berichte/echtzeit.json

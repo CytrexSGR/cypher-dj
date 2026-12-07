@@ -11,7 +11,7 @@ import { GERAETE } from '../presets/devices.ts';
 
 const UI = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = path.join(UI, '..', '..');
-const SKIP = new Set(['tests', 'check', 'node_modules', 'prototype-wave']);
+const SKIP = new Set(['tests', 'check', 'node_modules']);
 
 const VERBOTEN = [/Baukasten/, /(^|[^\p{L}])Komp($|[^\p{L}])/u, /Saett/, /Sättigung/, /Cypher Komp/];
 

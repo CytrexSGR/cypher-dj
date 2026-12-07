@@ -12,7 +12,7 @@ test('Rundreise aller Typen, int64 als BigInt ohne Genauigkeitsverlust', () => {
   assert.deepEqual(m.werte, [id, 'cypher', 'p17', 3, 'deck/2/fader', 448, 32, -15, 0, 0, 'b_rein', 'h12']);
 });
 
-// Referenz: die Kodierfunktion osc() aus proben/02-uhr-sync-planer/kern/absender.mjs Z. 19-31, wörtlich
+// Referenz: die Kodierfunktion osc() aus archiv/vor-aufraeumen-2026-12-07:proben/02-uhr-sync-planer/kern/absender.mjs Z. 19-31, wörtlich
 const pad4 = (n) => (n + 4) & ~3;
 function vorlage(addr, tags, args) {
   const parts = [];

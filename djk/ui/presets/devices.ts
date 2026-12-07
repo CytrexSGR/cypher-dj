@@ -112,6 +112,7 @@ export const GERAETE: readonly GeraetDef[] = [
     zahl('env_mod', 'Env Mod', 0, 1),
     zahl('decay', 'Decay', 0.2, 2, 's'),
     zahl('accent', 'Accent', 0, 1),
+    { ...zahl('tune', 'Tune', -12, 12, 'st'), ganz: true },
   ] },
   { id: 'baukasten', typ: 'instrument', titel: 'Cypher Modular', quelle: 'djk/instruments/modular/src/lib.rs', parameter: [
     zahl('lautstaerke', 'Volume', GAIN_MIN, 1, 'gain'),

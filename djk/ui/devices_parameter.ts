@@ -30,9 +30,9 @@ export function anzeigeWert(p: Parameter, norm: number): number {
   if (p.skew !== undefined) return k ** (1 / p.skew) * (p.max - p.min) + p.min;
   return p.log && p.min > 0 && p.max > 0 ? p.min * (p.max / p.min) ** k : p.min + k * (p.max - p.min);
 }
-/** The seven parameter names of the RB-338 plug-in as a host reports them (lib.rs FloatParam/BoolParam::new): what POST /klang param and the host learn may set on an RB-338 host.
+/** The eight parameter names of the RB-338 plug-in as a host reports them (lib.rs FloatParam/BoolParam::new): what POST /klang param and the host learn may set on an RB-338 host.
  *  The one source; tests/devices_parameter.test.mjs pins it to lib.rs. */
-export const RB338_PARAM_NAMEN: ReadonlySet<string> = new Set(['Volume', 'Square', 'Cutoff', 'Resonance', 'Env Mod', 'Decay', 'Accent']);
+export const RB338_PARAM_NAMEN: ReadonlySet<string> = new Set(['Volume', 'Square', 'Cutoff', 'Resonance', 'Env Mod', 'Decay', 'Accent', 'Tune']);
 
 export type Geraet = { art: 'bk'; graph: string } | { art: 'rb338' } | { art: 'surge' };
 
@@ -43,7 +43,7 @@ const kuerze = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n).trim
 // labels and units are written here.
 const RB_ANZEIGE: Record<string, { label: string; einheit?: string; stufen?: string[] }> = {
   lautstaerke: { label: 'Volume', einheit: 'dB' }, wellenform: { label: 'Wave', stufen: ['Saw', 'Square'] }, cutoff: { label: 'Cutoff', einheit: 'Hz' },
-  resonanz: { label: 'Resonance' }, env_mod: { label: 'Env Mod' }, decay: { label: 'Decay', einheit: 's' }, accent: { label: 'Accent' },
+  resonanz: { label: 'Resonance' }, env_mod: { label: 'Env Mod' }, decay: { label: 'Decay', einheit: 's' }, accent: { label: 'Accent' }, tune: { label: 'Tune', einheit: 'st' },
 };
 function rb338Tabelle(): Parameter[] {
   return Object.entries(RB_DEFS).map(([name, d]) => {
@@ -51,7 +51,7 @@ function rb338Tabelle(): Parameter[] {
     const vorgabe = RB_VORGABE_NORM7[name] as number;
     const kopf = { name, label: a.label, ...(a.einheit ? { einheit: a.einheit } : {}), vorgabe, ...(a.stufen ? { stufen: [...a.stufen] } : {}) };
     if (d.art === 'schalter') return { ...kopf, min: 0, max: 1, log: false };
-    if (d.art === 'linear') return { ...kopf, min: d.min, max: d.max, log: false };
+    if (d.art === 'linear' || d.art === 'ganz') return { ...kopf, min: d.min, max: d.max, log: false };
     return name === 'lautstaerke' ? { ...kopf, min: -48, max: 0, log: false, skew: d.faktor, gainDb: true } : { ...kopf, min: d.min, max: d.max, log: false, skew: d.faktor };
   });
 }

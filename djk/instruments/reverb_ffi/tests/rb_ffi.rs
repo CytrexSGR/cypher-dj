@@ -211,7 +211,7 @@ fn velocity_null_ist_note_aus() {
 #[test]
 fn parameter_ueber_die_ids_aus_rb338() {
     let h = neu();
-    for id in [c"lautstaerke", c"wellenform", c"cutoff", c"resonanz", c"env_mod", c"decay", c"accent"] {
+    for id in [c"lautstaerke", c"wellenform", c"cutoff", c"resonanz", c"env_mod", c"decay", c"accent", c"tune"] {
         assert_eq!(setze(h, id, 0.5), 0, "{id:?}");
     }
     assert_eq!(setze(h, c"volume", 0.5), -1, "Spec-Name statt ID: unbekannt");

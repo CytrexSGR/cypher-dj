@@ -1,4 +1,4 @@
-// S17 task 1: the sound snapshot field `baukasten` in the project model. Plan 2026-11-01-baukasten-s17.md.
+// S17 task 1: the sound snapshot field `baukasten` in the project model. Plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-11-01-baukasten-s17.md.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

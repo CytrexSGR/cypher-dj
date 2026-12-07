@@ -1,4 +1,4 @@
-// TRACKER view, NEW MODULE (plan 2026-11-18-tracker.md, task 22): a menu with EMPTY, 8-BIT · 4 CHANNELS and CHIP. A click creates a tracker project through
+// TRACKER view, NEW MODULE (plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-11-18-tracker.md, task 22): a menu with EMPTY, 8-BIT · 4 CHANNELS and CHIP. A click creates a tracker project through
 // POST /proj/neu {name, tracker: true, vorlage?}, behind the same confirmation of the live container as every open (mitBestaetigung), and the view takes the
 // answer over. The menu sits in the tracker bar (when a project is open) and in the empty pane (when none is), so a tracker can be made from nothing.
 // The menu is an overlay under the bar (tracker.css): it closes on Escape and on a click beside it. Every item carries data-t: neu (the button), neu-menue, neu-leer, neu-8bit-4kanal, neu-chip, neu-name (the name field of EMPTY).

@@ -11,7 +11,7 @@ fn main() {
     // Modus „halten <note>“: ein gehaltener Ton, Filter fest (env_mod 0), für die Alias-Messung
     if a.get(4).map(String::as_str) == Some("halten") {
         let note: u8 = a[5].parse().unwrap();
-        let p = StimmParams { rechteck: false, cutoff, resonanz: reso, env_mod: 0.0, decay_s: 10.0, accent: 0.0 };
+        let p = StimmParams { rechteck: false, cutoff, resonanz: reso, env_mod: 0.0, decay_s: 10.0, accent: 0.0, tune: 0.0 };
         let mut s = Stimme::default();
         s.an(note, 0.8, false);
         let mut aus = Vec::new();
@@ -23,7 +23,7 @@ fn main() {
         std::io::stdout().write_all(&aus).unwrap();
         return;
     }
-    let p = StimmParams { rechteck: false, cutoff, resonanz: reso, env_mod: 0.8, decay_s: 0.35, accent: 0.8 };
+    let p = StimmParams { rechteck: false, cutoff, resonanz: reso, env_mod: 0.8, decay_s: 0.35, accent: 0.8, tune: 0.0 };
     // A-Moll-Figur mit Oktavsprüngen, Akzenten (127) und Slides
     let noten: [(u8, u8, bool); 16] = [
         (33, 127, false), (45, 100, false), (33, 100, false), (48, 127, true), (45, 100, false), (33, 100, false), (52, 127, false), (45, 100, true),

@@ -11,7 +11,8 @@
 // track whose device has a slot role: INS is the slot of the note, two decimal digits 01..32, `..` none, only on a note; a track without the role has
 // no INS column, as the screen), then for each effect column
 // two spaces and `XXX vv`. NOTE: `C-3` (piano roll naming, MIDI 60 = C-3), `...` empty, `===` note off, `lo` a note below C-0 (it can be
-// kept, not typed). VOL and the effect value are hex. DLY: signed decimal, a percentage of a sixteenth (`...` none; on a note off the delay of
+// kept, not typed), on a kit track `P00`..`P23` are the pads below C-0 (typed like any note). VOL and the effect value are hex.
+// DLY: signed decimal, a percentage of a sixteenth (`...` none; on a note off the delay of
 // its end). CHN chance 01..99, RPT repeats 2..8 (`..` and `.` none). An effect cell is `...` empty, a code of FX_CODES with its value in two
 // hex digits (`VIB 46`, `ARP 37`: an effect command, stored in its column), `K01`..`K64` a knob value (jump point of that knob at the row),
 // or `~~~` a drawn curve (shown, never written). The head ends with `hidden: <letter> <n> ...` when a track has notes that the projection does
@@ -30,7 +31,7 @@ import { grundText } from '../http/reasons.ts';
 import type { Projekt } from './model.ts';
 import type { GeraetFxFn } from './playback.ts';
 // @ts-ignore plain JS modules shared with the page
-import { abschnitte, projiziere, trackerEinstellung, tonName, tonAusName, FX_CODES } from '../public/tracker/grid_model.js';
+import { abschnitte, projiziere, trackerEinstellung, tonName, tonAusName, kitTonName, padAusName, FX_CODES } from '../public/tracker/grid_model.js';
 // @ts-ignore plain JS module shared with the page
 import { noteSchreiben, notenAus, wertSetzen, zelleLeeren, knopfWert, fxSetzen } from '../public/tracker/eingabe.js';
 
@@ -50,10 +51,11 @@ const bereinigt = (s: string): string => String(s ?? '').replace(/"/g, "'").repl
 // ---------- cell state (what the projection shows, and what a text cell says) ----------
 type Zustand = { note: string; ins: number | null; vol: number | null; dly: number | null; chn: number | null; rpt: number | null };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const zustandVon = (z: any): Zustand => {
+const zustandVon = (z: any, kit = false): Zustand => {
   const n = z?.note;
   if (n) {
-    return { note: n.ton < 24 ? 'lo' : tonName(n.ton), ins: n.platz ?? null, vol: n.vel, dly: n.versatz || null, chn: n.chance ?? null, rpt: n.wdh ?? null };
+    return { note: kit ? kitTonName(n.ton) : n.ton < 24 ? 'lo' : tonName(n.ton), ins: n.platz ?? null, vol: n.vel, dly: n.versatz || null,
+             chn: n.chance ?? null, rpt: n.wdh ?? null };
   }
   if (z?.aus) return { note: '===', ins: null, vol: null, dly: z.aus.dly || null, chn: null, rpt: null };
   return { note: '...', ins: null, vol: null, dly: null, chn: null, rpt: null };
@@ -105,7 +107,7 @@ export function liesBereich(p: Projekt, o: LiesOptionen, gf?: GeraetFxFn): strin
   const zeilen = [kopf, legende];
   for (let z = von; z <= bis; z++) {
     const bloecke = spuren.map((s) => {
-      const sp = s.notenspalten.map((col: unknown[]) => zelleText(zustandVon(col[z]), s.ins === true)).join(' / ');
+      const sp = s.notenspalten.map((col: unknown[]) => zelleText(zustandVon(col[z], s.kit === true), s.ins === true)).join(' / ');
       return sp + s.fxspalten.map((col: unknown[]) => `  ${fxZelle(col[z])}`).join('');
     });
     zeilen.push(`${hex(z).padEnd(4)}| ${bloecke.join(' | ')}`.trimEnd());
@@ -128,7 +130,11 @@ function wunsch(t: string[], zeile: number, ins: boolean): Wunsch {
   const [n, i, v, d, c, r] = ins ? t : [t[0], undefined, ...t.slice(1)];
   let ton: number | null = null, note: string;
   if (n === '...' || n === '===' || n === 'lo') note = n;
-  else { ton = tonAusName(n); if (ton === null) throw f(zeile, `note ${n} expected (C-0 to G-8, ... empty, === note off, lo)`); note = tonName(ton); }
+  else {
+    ton = tonAusName(n) ?? padAusName(n);
+    if (ton === null) throw f(zeile, `note ${n} expected (C-0 to G-8, P00 to P23 on a kit track, ... empty, === note off, lo)`);
+    note = kitTonName(ton);
+  }
   if (i !== undefined && i !== '..' && !(/^\d{1,2}$/.test(i) && Number(i) >= 1 && Number(i) <= 32)) throw f(zeile, `INS ${i}: a slot 01..32 or .. expected`);
   if (v !== '..' && !/^[0-9A-Fa-f]{2}$/.test(v)) throw f(zeile, `VOL ${v}: two hex digits or .. expected`);
   if (d !== '...' && !/^[+-]?\d{1,3}$/.test(d)) throw f(zeile, `DLY ${d}: a signed number or ... expected`);
@@ -263,8 +269,9 @@ export function schreibeBereich(p: Projekt, text: string, gf?: GeraetFxFn): Erge
     for (const [clip_id, noten] of je) pins.push({ befehl: 'noten_aendern', clip_id, noten });
   }
   const anfang = r;
+  const kitSpur = (spurId: string): boolean => anfang.spuren.find((s: { spur_id: string }) => s.spur_id === spurId)?.kit === true;
   const hatAnfang = (spurId: string, c: number, zeile: number): Zustand => zustandVon(
-    anfang.spuren.find((s: { spur_id: string }) => s.spur_id === spurId).notenspalten[c]?.[zeile] ?? null);
+    anfang.spuren.find((s: { spur_id: string }) => s.spur_id === spurId).notenspalten[c]?.[zeile] ?? null, kitSpur(spurId));
   let draft = p;
   let gepinnt = pins.length === 0;
   // the pins go in before the first builder runs, never for a text that changes nothing
@@ -291,7 +298,7 @@ export function schreibeBereich(p: Projekt, text: string, gf?: GeraetFxFn): Erge
       const basis = { abschnitt_id: ab.id, spur_id: spurId, zeile: z.nr, lpb: e.lpb };
       bl.spalten.forEach((w, c) => {
         const ort = { ...basis, spalte: c, unterspalte: 'note' };
-        const jetzt = (): Zustand => zustandVon(sicht(spurId).notenspalten[c]?.[z.nr] ?? null);
+        const jetzt = (): Zustand => zustandVon(sicht(spurId).notenspalten[c]?.[z.nr] ?? null, kitSpur(spurId));
         let hat = hatAnfang(spurId, c, z.nr);
         if (w.note !== hat.note) {
           if (w.note === '...') wende(zelleLeeren(d(), ort), z.zeile);
@@ -343,7 +350,7 @@ export function schreibeBereich(p: Projekt, text: string, gf?: GeraetFxFn): Erge
   for (const z of reihen) {
     z.bloecke.forEach((bl, bi) => bl.spalten.forEach((w, c) => {
       const sp = fertig.spuren.find((s: { spur_id: string }) => s.spur_id === spuren[bi]);
-      const got = zustandVon(sp.notenspalten[c]?.[z.nr] ?? null);
+      const got = zustandVon(sp.notenspalten[c]?.[z.nr] ?? null, sp.kit === true);
       const insOk = w.ins === undefined || got.ins === w.ins || w.note === '===';
       const gleich = got.note === w.note && got.dly === w.dly && insOk && (w.note === '...' || w.note === '===' || (got.chn === w.chn && got.rpt === w.rpt
         && (w.vol === null || got.vol === w.vol)));

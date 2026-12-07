@@ -1,4 +1,4 @@
-// TRACKER view, the INSTRUMENTS column (plan 2026-11-18-tracker.md, task 21; fix round F4): the instrument tracks with their device, and for a track whose
+// TRACKER view, the INSTRUMENTS column (plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-11-18-tracker.md, task 21; fix round F4): the instrument tracks with their device, and for a track whose
 // device has a slot role (the amiga device) its slot bank as a compact list (number, name, rate). No slot is chosen at first, so new notes get no `platz`.
 // A click chooses the slot new notes get (st.platz, ctx.platzVon), a second click on the same slot lifts the choice. The editor (LOAD, CLEAR, NAME, LOOP,
 // FROM, LEN, LEVEL, FINE) shows only for the track the cursor stands in (or whose slot was clicked last) and only for its chosen slot. LOAD opens the file

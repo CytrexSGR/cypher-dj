@@ -1,4 +1,4 @@
-// Workbench DOCK (spec 2026-11-16-werkbank-dock-sequencer-design.md, A): the host file of STUDIO. The dock itself (the device cards under the tracks and the
+// Workbench DOCK (spec archiv/vor-aufraeumen-2026-12-07:docs/superpowers/specs/2026-11-16-werkbank-dock-sequencer-design.md, A): the host file of STUDIO. The dock itself (the device cards under the tracks and the
 // notes) and the window layer live in ../dock/ and are shared with PRODUCTION; they talk to their view only through a host object (documented at the top of
 // ../dock/dock.js). This file builds that host for STUDIO from the view context (werkbankDockHost, once per ctx) and binds the dock (bindeDock).
 import { oeffneMenue } from '../production/context_menu.js';

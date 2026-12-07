@@ -139,13 +139,6 @@ export function maschineEreignis(a, f) {
   if (a === 'proj' || a === 'stand') { if (zeigt) ladeMaschinen(); else veraltet = true; }
 }
 
-/** For tests: forget everything built and read so far. */
-export function maschinenZuruecksetzen() {
-  for (const k of knoten.values()) k.wurzel.remove();
-  knoten.clear(); grossPlatz = null; for (const k of Object.keys(stand)) delete stand[k];
-  geladen = false; ladend = false; nochmal = false; veraltet = false; Object.assign(uhr, neueUhr()); schliesseWahl();
-}
-
 // ---------- the MACHINE choice ----------
 let offen = null;   // {wurzel, anker, taste, aussen}
 export function schliesseWahl() {
